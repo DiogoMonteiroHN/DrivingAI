@@ -4,6 +4,7 @@
 //! drivingai-gravador gravar [--porta 20777] [--saida sessao.dai] [--minutos 60]
 //! drivingai-gravador info FICHEIRO.dai
 //! drivingai-gravador reproduzir FICHEIRO.dai [--porta 20777] [--velocidade 1]
+//! drivingai-gravador ao-vivo [FICHEIRO.dai] [--porta 20777] [--ecra 20780] [--velocidade 1] [--rede sim]
 //! ```
 //! Segurança: escuta e envia **só em 127.0.0.1**; nunca substitui um ficheiro que já existe.
 
@@ -24,6 +25,11 @@ Uso:
   drivingai-gravador gravar [--porta 20777] [--saida sessao.dai] [--minutos 60]
   drivingai-gravador info FICHEIRO.dai
   drivingai-gravador reproduzir FICHEIRO.dai [--porta 20777] [--velocidade 1]
+  drivingai-gravador ao-vivo [FICHEIRO.dai] [--porta 20777] [--ecra 20780] [--velocidade 1] [--rede sim]
+
+ao-vivo: o engenheiro e o ecrã ao vivo (abre o endereço no browser). Com um ficheiro
+.dai usa a sessão gravada; sem ficheiro ouve o jogo. --rede sim deixa ver no tablet
+ou telemóvel da mesma rede (com código).
 
 No jogo: Definições > Telemetria > UDP ligado, IP 127.0.0.1, porta 20777,
 formato 2026, frequência 60 Hz. Para parar a gravação: Ctrl+C.";
@@ -34,6 +40,7 @@ fn main() -> ExitCode {
         Some("gravar") => gravar(&args[1..]),
         Some("info") => info(&args[1..]),
         Some("reproduzir") => reproduzir(&args[1..]),
+        Some("ao-vivo") => ao_vivo(&args[1..]),
         _ => {
             println!("{AJUDA}");
             return ExitCode::SUCCESS;
@@ -251,6 +258,93 @@ fn reproduzir(args: &[String]) -> Res {
         sent += 1;
     }
     println!("Enviados {sent} pacotes.");
+    Ok(())
+}
+
+fn ao_vivo(args: &[String]) -> Res {
+    use drivingai_engineer::{Decision, DriverPrefs};
+    use drivingai_live::{LiveConfig, LiveHub, LiveServer};
+    use drivingai_pipeline::Pipeline;
+
+    check_args(args, &["--porta", "--ecra", "--velocidade", "--rede"], 1)?;
+    let lan = match opt(args, "--rede") {
+        None | Some("nao") | Some("não") => false,
+        Some("sim") => true,
+        Some(v) => return Err(format!("--rede: sim ou nao (não {v})").into()),
+    };
+    let screen_port: u16 = match opt(args, "--ecra") {
+        None => LiveConfig::default().port,
+        Some(p) => p
+            .parse()
+            .map_err(|_| format!("porta do ecrã inválida: {p}"))?,
+    };
+    let speed: f64 = match opt(args, "--velocidade") {
+        None => 1.0,
+        Some(s) => s
+            .parse()
+            .ok()
+            .filter(|v: &f64| *v > 0.0 && *v <= 100.0)
+            .ok_or("--velocidade: >0 e ≤100")?,
+    };
+    let hub = LiveHub::new();
+    let server = LiveServer::start(
+        LiveConfig {
+            port: screen_port,
+            lan,
+            ..Default::default()
+        },
+        hub.clone(),
+    )?;
+    let mut pipe = Pipeline::new(hub, DriverPrefs::default(), drivingai_live::DEFAULT_LIVE_HZ);
+    let started = Instant::now();
+    println!("Ecrã ao vivo: {}", server.url("IP-DESTE-PC"));
+    if let Some(code) = server.pairing_code() {
+        println!("Código para o tablet/telemóvel: {code}");
+    }
+    let say = |decs: Vec<Decision>| {
+        for d in decs {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = d;
+            println!("[rádio] {}", m.text);
+        }
+    };
+    if let Some(path) = positional(args) {
+        let reader = Reader::new(BufReader::new(File::open(path)?))?;
+        let mut clock = Instant::now();
+        let mut prev_us: Option<u64> = None;
+        println!("A usar a sessão gravada {path} (×{speed}). Ctrl+C para sair.");
+        for rec in reader {
+            let rec = rec?;
+            clock += replay_gap(prev_us, rec.offset_us, speed);
+            prev_us = Some(rec.offset_us);
+            if let Some(wait) = clock.checked_duration_since(Instant::now()) {
+                std::thread::sleep(wait);
+            }
+            say(pipe.on_datagram(&rec.data, started.elapsed().as_millis() as u64));
+        }
+        println!("Fim da sessão gravada. O ecrã fica aberto mais 60 s.");
+        std::thread::sleep(Duration::from_secs(60));
+    } else {
+        let port = port(args)?;
+        let socket = UdpSocket::bind(("127.0.0.1", port))?;
+        socket.set_read_timeout(Some(Duration::from_millis(500)))?;
+        println!("À espera do jogo em 127.0.0.1:{port}. Ctrl+C para sair.");
+        let mut buf = vec![0u8; 64 * 1024];
+        loop {
+            match socket.recv_from(&mut buf) {
+                Ok((n, _)) => say(pipe.on_datagram(
+                    &buf[..n.min(drivingai_recording::MAX_DATAGRAM)],
+                    started.elapsed().as_millis() as u64,
+                )),
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) => {}
+                Err(_) => std::thread::sleep(Duration::from_millis(10)),
+            }
+        }
+    }
+    drop(server);
     Ok(())
 }
 

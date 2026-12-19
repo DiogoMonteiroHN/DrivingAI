@@ -16,6 +16,19 @@ pub const MIN_STEP_M: f32 = 0.1;
 /// Pacotes Lap Data a esperar pelo tempo oficial da volta antes de o estimar.
 pub const LAP_TIME_WAIT_PACKETS: u32 = 60;
 
+/// O jogo voltou atrás (flashback). Tudo o que aconteceu depois deste ponto deixa de
+/// existir: as outras partes (rádio, transcrição, clips, ecrã ao vivo) devem apagá-lo, para
+/// a sessão ficar como se tivesse sido feita sem flashback.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Flashback {
+    /// Volta para onde o jogo voltou.
+    pub lap: u8,
+    /// Distância na volta (m) para onde voltou.
+    pub distance_m: f32,
+    /// Tempo de volta (ms) nesse ponto.
+    pub lap_time_ms: u32,
+}
+
 /// Volta já terminada à espera de que o jogo mande o tempo oficial.
 #[derive(Debug)]
 struct Pending {
@@ -26,6 +39,7 @@ struct Pending {
     /// Valor de "última volta" que o jogo mandava durante esta volta (desatualizado).
     stale_last_ms: u32,
     waited: u32,
+    flashbacks: u16,
 }
 
 #[derive(Debug, Default)]
@@ -42,6 +56,12 @@ pub struct F1SessionTracker {
     last_telemetry: Option<CarTelemetry>,
     laps: SessionLaps,
     ignored: u64,
+    /// Flashbacks na volta atual (só para regras de competição; nunca se mostra).
+    current_flashbacks: u16,
+    /// Último flashback ainda não lido pelas outras partes.
+    flashback: Option<Flashback>,
+    /// Muda a cada sessão nova (outra pista, reinício): quem usa o tracker esquece tudo.
+    generation: u32,
 }
 
 impl F1SessionTracker {
@@ -58,6 +78,28 @@ impl F1SessionTracker {
 
     pub fn track_length_m(&self) -> Option<f32> {
         self.track_length_m
+    }
+
+    /// Volta em curso, como o jogo a numera (também quando o agente arranca a meio).
+    pub fn current_lap(&self) -> Option<u8> {
+        self.current_lap
+    }
+
+    /// Número da sessão desde o arranque: muda quando começa uma sessão nova (outra pista,
+    /// "reiniciar sessão"), para as outras partes esquecerem o que era da anterior.
+    pub fn session_generation(&self) -> u32 {
+        self.generation
+    }
+
+    /// Devolve (e esquece) o último flashback, para o rádio, a transcrição, os clips e o ecrã
+    /// ao vivo apagarem o que ficou "no futuro".
+    pub fn take_flashback(&mut self) -> Option<Flashback> {
+        self.flashback.take()
+    }
+
+    /// Amostras da volta em curso (para o treinador ao vivo e o ecrã).
+    pub fn current_samples(&self) -> &[Sample] {
+        &self.samples
     }
 
     /// Pacotes ignorados (malformados ou de outro formato).
@@ -123,9 +165,11 @@ impl F1SessionTracker {
     fn reset(&mut self) {
         let uid = self.session_uid;
         let ignored = self.ignored;
+        let generation = self.generation.wrapping_add(1);
         *self = Self::new();
         self.session_uid = uid;
         self.ignored = ignored;
+        self.generation = generation;
     }
 
     fn on_lap_data(&mut self, car: &LapData) -> Option<&Lap> {
@@ -146,13 +190,51 @@ impl F1SessionTracker {
                     samples: std::mem::take(&mut self.samples),
                     stale_last_ms: self.stale_last_ms,
                     waited: 0,
+                    flashbacks: self.current_flashbacks,
                 });
+                self.current_flashbacks = 0;
                 closed |= self.try_close_pending(car.last_lap_time_ms, false);
                 self.current_pit = false;
             }
             Some(cur) if lap_num != cur => {
                 // Flashback para uma volta anterior: o jogo deitou fora as voltas seguintes.
+                self.samples.clear();
+                self.current_pit = false;
                 if lap_num.wrapping_sub(cur) > 128 {
+                    let to = car.lap_distance_m.max(0.0);
+                    self.flashback = Some(Flashback {
+                        lap: lap_num,
+                        distance_m: to,
+                        lap_time_ms: car.current_lap_time_ms,
+                    });
+                    // A volta para onde se voltou continua: recupera o que já tinha até ao
+                    // ponto do flashback (e os flashbacks dela), em vez de começar do nada.
+                    let back = match &self.pending {
+                        Some(p) if p.number == lap_num => {
+                            Some((p.samples.as_slice(), p.flashbacks, p.pit))
+                        }
+                        _ => self
+                            .laps
+                            .laps()
+                            .iter()
+                            .rev()
+                            .find(|l| l.number == lap_num)
+                            .map(|l| (l.samples(), l.flashbacks, l.pit)),
+                    };
+                    let (kept, flashbacks, pit) =
+                        back.map_or((Vec::new(), 0, false), |(s, f, p)| {
+                            (
+                                s.iter()
+                                    .take_while(|x| x.distance_m < to)
+                                    .copied()
+                                    .collect(),
+                                f,
+                                p,
+                            )
+                        });
+                    self.samples = kept;
+                    self.current_pit = pit;
+                    self.current_flashbacks = flashbacks.saturating_add(1);
                     self.laps.truncate_from(lap_num);
                     if self
                         .pending
@@ -162,8 +244,6 @@ impl F1SessionTracker {
                         self.pending = None;
                     }
                 }
-                self.samples.clear();
-                self.current_pit = false;
             }
             _ => {}
         }
@@ -193,6 +273,12 @@ impl F1SessionTracker {
                 if lap_time_ms < last.time_ms {
                     let keep = self.samples.partition_point(|s| s.distance_m < distance);
                     self.samples.truncate(keep);
+                    self.current_flashbacks = self.current_flashbacks.saturating_add(1);
+                    self.flashback = Some(Flashback {
+                        lap: self.current_lap.unwrap_or(0),
+                        distance_m: distance,
+                        lap_time_ms,
+                    });
                 } else {
                     return;
                 }
@@ -243,6 +329,7 @@ impl F1SessionTracker {
         let p = self.pending.take().expect("pendente existe");
         let mut lap = Lap::new(p.number, time_ms, p.valid, len, p.samples);
         lap.pit = p.pit;
+        lap.flashbacks = p.flashbacks;
         self.laps.push(lap);
         true
     }

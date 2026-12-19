@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>A minha licença</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;family=Barlow+Semi+Condensed:ital,wght@1,700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#2A2724}
+a{color:#F4EFE6}
+.n{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+.lbl{font:600 11px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#AFA698}
+</style>
+</helmet>
+<div style="min-height: 1000px; background: #2A2724; color: #F4EFE6; font-family: Inter, sans-serif">
+<header style="display: flex; flex-wrap: wrap; align-items: stretch; border-bottom: 1px solid #47423B">
+<span style="padding: 14px 24px;  border-right: 1px solid #47423B"><span style="display:inline-flex;align-items:center;gap:10px"><img src="/_blob/227c4d659ecd2121d2773ad1393c9441" alt="" style="height:25px;display:block"><span style="font-family:'Barlow Semi Condensed',sans-serif;font-style:italic;font-weight:700;font-size:22px;letter-spacing:0">LapsMate</span></span></span>
+<nav style="display: flex; flex-wrap: wrap">
+<a href="Dashboard.dc.html" style="padding: 18px 20px; text-decoration: none; font-size: 14px; color: #D9D1C4">Sessões</a>
+<a href="Practice.dc.html" style="padding: 18px 20px; text-decoration: none; font-size: 14px; color: #D9D1C4">Treinos</a>
+<a href="#" style="padding: 18px 20px; text-decoration: none; font-size: 14px; font-weight: 600; box-shadow: inset 0 -3px 0 #F4EFE6">Licença</a>
+</nav>
+<span style="margin-left: auto; padding: 18px 24px; font-size: 14px; color: #AFA698">Perfil público: ligado</span>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; border-bottom: 1px solid #47423B">
+<div style="flex: 1 1 420px; padding: 32px 24px; border-right: 1px solid #47423B">
+<div class="lbl">A minha licença</div>
+<div style="display: flex; align-items: center; gap: 24px; margin-top: 14px">
+<div class="n" style="width: 120px; height: 120px; background: #CD1E26; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 84px; font-weight: 700">B</div>
+<div>
+<div class="n" style="font-size: 44px; font-weight: 700; line-height: 1">INTERNACIONAL B</div>
+<div style="font-size: 15px; color: #D9D1C4; margin-top: 6px">Estilo: <b>limpo e consistente</b> · desde março</div>
+</div>
+</div>
+<div style="margin-top: 24px">
+<div style="display: flex; justify-content: space-between; font-size: 14px"><span>Para a licença A</span><span class="n" style="font-size: 18px">640 / 1000 pts</span></div>
+<div style="height: 10px; background: #47423B; margin-top: 6px"><div style="height: 10px; width: 64%; background: #F0C239"></div></div>
+<div style="font-size: 13px; color: #AFA698; margin-top: 8px">Falta: segurança ≥ 80 (tens 78) · mais 3 corridas limpas · programa “simulação de corrida”</div>
+</div>
+</div>
+<div style="flex: 2 1 560px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+<div style="padding: 32px 24px; border-right: 1px solid #47423B"><div class="lbl">Segurança</div><div class="n" style="font-size: 64px; font-weight: 700; color: #F0C239">78</div><div style="font-size: 13px; color: #D9D1C4">1,2 incidentes /100 km · 0 acidentes causados</div></div>
+<div style="padding: 32px 24px; border-right: 1px solid #47423B"><div class="lbl">Ritmo</div><div class="n" style="font-size: 64px; font-weight: 700; color: #5CC98B">71</div><div style="font-size: 13px; color: #D9D1C4">+0,9 % face à referência do teu nível</div></div>
+<div style="padding: 32px 24px; border-right: 1px solid #47423B"><div class="lbl">Consistência</div><div class="n" style="font-size: 64px; font-weight: 700; color: #B77CF2">86</div><div style="font-size: 13px; color: #D9D1C4">±0,21 s por volta</div></div>
+<div style="padding: 32px 24px"><div class="lbl">Limites de pista</div><div class="n" style="font-size: 64px; font-weight: 700; color: #5CC98B">82</div><div style="font-size: 13px; color: #D9D1C4">3 voltas apagadas nas últimas 10 sessões</div></div>
+</div>
+</div>
+
+<section style="padding: 24px; border-bottom: 1px solid #47423B">
+<div class="lbl">Escada de licenças</div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 12px">
+<sc-for list="{{ladder}}" as="l" hint-placeholder-count="7">
+<div style="{{l.style}}"><div class="n" style="font-size: 22px; font-weight: 700">{{l.name}}</div></div>
+</sc-for>
+</div>
+</section>
+
+<section style="display: flex; flex-wrap: wrap">
+<div style="flex: 1 1 520px; padding: 24px; border-right: 1px solid #47423B">
+<div class="lbl">Últimos movimentos</div>
+<div style="margin-top: 10px; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #47423B; font-size: 15px"><span>Corrida limpa · 0 incidentes</span><span class="n" style="font-size: 20px; color: #5CC98B">+40</span></div>
+<div style="display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #47423B; font-size: 15px"><span>Programa “calibração da travagem” concluído</span><span class="n" style="font-size: 20px; color: #5CC98B">+15</span></div>
+<div style="display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #47423B; font-size: 15px"><span>Contacto na T1 que fez outro piloto rodar</span><span class="n" style="font-size: 20px; color: #EE6A52">−60</span></div>
+<div style="display: flex; justify-content: space-between; padding: 10px 0; font-size: 15px"><span>2 voltas apagadas por limites de pista</span><span class="n" style="font-size: 20px; color: #EE6A52">−10</span></div>
+</div>
+</div>
+<div style="flex: 1 1 380px; padding: 24px">
+<div class="lbl">O que os adversários veem (se o perfil for público)</div>
+<div style="margin-top: 12px; padding: 16px; border-left: 4px solid #F0C239; background: #35322D; font-size: 16px; line-height: 1.5">“Carro atrás: licença B, estilo limpo.”</div>
+<p style="margin: 12px 0 0; font-size: 13px; color: #AFA698; line-height: 1.5">Pilotos que não usam a app não têm licença: o engenheiro só comenta o que fizeram nesta corrida, sem guardar nada.</p>
+<a href="ShareCard.dc.html" style="display: inline-block; margin-top: 14px; padding: 12px 16px; border: 1px solid #F4EFE6; text-decoration: none; font-weight: 600; font-size: 14px">Partilhar a minha licença</a>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const L = ['KART','INICIAÇÃO','NACIONAL','INT. C','INT. B','INT. A','ELITE'];
+    return { ladder: L.map((name, i) => ({ name, style: 'padding:14px 12px;text-align:center;' + (i < 4 ? 'background:#3A3631;color:#AFA698' : i === 4 ? 'background:#CD1E26;color:#FFFFFF' : 'border:1px solid #5A544B;color:#D9D1C4') })) };
+  }
+}
+</script>
+</body>
+</html>

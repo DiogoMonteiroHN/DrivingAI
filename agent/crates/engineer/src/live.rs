@@ -113,6 +113,43 @@ impl LiveCoach {
         &self.corners
     }
 
+    /// Um flashback apagou as voltas com número `>= n`: esquece as referências que eram
+    /// dessas voltas (nesta condição e nas outras). Devolve `true` se a referência atual
+    /// foi esquecida (fica sem conselhos de curva até haver outra).
+    pub fn forget_laps_from(&mut self, n: u8) -> bool {
+        let gone = |l: &Lap| l.number.wrapping_sub(n) < 100;
+        self.others.retain(|_, (r, _)| !gone(r));
+        if !self.reference.as_ref().is_some_and(gone) {
+            return false;
+        }
+        self.reference = None;
+        self.corners.clear();
+        self.said_before.clear();
+        self.pending_before.clear();
+        self.next = 0;
+        self.calls_this_lap = 0;
+        true
+    }
+
+    /// Depois de um flashback para `d` metros da volta (às vezes da volta anterior, com as
+    /// amostras dela recuperadas): as curvas que já ficaram para trás não voltam a ser
+    /// avaliadas, as janelas "antes da curva" já passadas não voltam a falar, e o limite de
+    /// conselhos da volta conta os `calls_made` que ficaram (os desfeitos já não contam).
+    pub fn resume_at(&mut self, d: f32, calls_made: usize) {
+        self.next = self
+            .corners
+            .iter()
+            .position(|c| c.window_m.1 > d)
+            .unwrap_or(self.corners.len());
+        let len = self.reference.as_ref().map_or(0.0, |r| r.track_length_m);
+        self.said_before = self
+            .corners
+            .iter()
+            .map(|c| d >= before_window(c, len).1)
+            .collect();
+        self.calls_this_lap = calls_made;
+    }
+
     /// Usa esta volta como referência (melhor volta ou volta-alvo).
     pub fn set_reference(&mut self, lap: Lap) -> bool {
         self.install(lap, false)

@@ -55,6 +55,8 @@ impl Topic {
 pub struct DriverPrefs {
     pub timing: CallTiming,
     pub detail: Detail,
+    /// `false` (por defeito): só fala nas retas e zonas calmas. `true`: também nas curvas.
+    pub speak_in_corners: bool,
     muted: BTreeSet<Topic>,
     /// Velocidade da voz em % (50–200) e volume em % (0–100).
     pub voice_rate_pct: u8,
@@ -66,6 +68,7 @@ impl Default for DriverPrefs {
         Self {
             timing: CallTiming::default(),
             detail: Detail::default(),
+            speak_in_corners: false,
             muted: BTreeSet::new(),
             voice_rate_pct: 100,
             voice_volume_pct: 80,
@@ -129,7 +132,7 @@ impl DriverPrefs {
             .collect();
         let has = |phrases: &[&str]| phrases.iter().any(|x| t.contains(x));
         let word = |ws: &[&str]| words.iter().any(|w| ws.contains(w));
-        let negated = word(&["nao", "sem", "chega", "pare", "para"]);
+        let negated = word(&["nao", "sem", "chega", "pare"]) || has(&["para de "]);
         let request = word(&[
             "diz", "dizes", "digas", "diga", "avisa", "avises", "avise", "fala", "fales", "fale",
             "prefiro", "quero", "podes", "pode",
@@ -190,6 +193,23 @@ impl DriverPrefs {
             return PrefChange::Applied("Entendido, digo-te à saída da curva.".into());
         }
 
+        // "fala/podes falar (comigo) (também) nas curvas" — o verbo de falar tem de estar
+        // logo antes, para "onde perco tempo nas curvas" não mudar nada.
+        if let Some(neg) = speak_where(&words, &["curvas", "curva"]) {
+            self.speak_in_corners = !neg;
+            return PrefChange::Applied(if neg {
+                "Entendido, só falo nas retas.".into()
+            } else {
+                "Entendido, também falo nas curvas.".into()
+            });
+        }
+        if has(&["so nas retas", "apenas nas retas"])
+            && speak_where(&words, &["retas"]) == Some(false)
+        {
+            self.speak_in_corners = false;
+            return PrefChange::Applied("Entendido, só falo nas retas.".into());
+        }
+
         let voice = word(&["fala", "fale", "falas", "voz", "falar"]);
         if voice && word(&["devagar", "lento", "lenta", "calma"]) {
             self.voice_rate_pct = self.voice_rate_pct.saturating_sub(15).max(50);
@@ -234,6 +254,34 @@ impl DriverPrefs {
         }
         PrefChange::NotUnderstood
     }
+}
+
+/// Procura "fala(r)/fale(s) [comigo|me|so|apenas|tambem] (nas|na|durante a|a meio da) <onde>".
+/// Devolve `Some(true)` se o verbo vem negado logo antes ("não fales…", "não me fales…"),
+/// `Some(false)` se não, e `None` se a frase não é um pedido sobre onde falar.
+fn speak_where(words: &[&str], places: &[&str]) -> Option<bool> {
+    const VERB: [&str; 6] = ["fala", "fale", "falar", "fales", "falas", "falem"];
+    const FILL: [&str; 9] = [
+        "comigo", "me", "so", "apenas", "tambem", "a", "meio", "da", "durante",
+    ];
+    for (i, w) in words.iter().enumerate() {
+        if !VERB.contains(w) {
+            continue;
+        }
+        let mut j = i + 1;
+        while j < words.len()
+            && j <= i + 4
+            && (FILL.contains(&words[j]) || words[j] == "nas" || words[j] == "na")
+        {
+            j += 1;
+        }
+        if j < words.len() && places.contains(&words[j]) && j > i + 1 {
+            let neg = (i >= 1 && words[i - 1] == "nao")
+                || (i >= 2 && words[i - 2] == "nao" && words[i - 1] == "me");
+            return Some(neg);
+        }
+    }
+    None
 }
 
 /// Temas mencionados, por palavras inteiras ou começos de palavra.
@@ -354,6 +402,54 @@ mod tests {
         assert!(matches!(r, PrefChange::Applied(m) if m.contains("Bandeiras")));
         p.apply_command("volta a falar dos pneus");
         assert!(!p.is_muted(Topic::Tyres));
+    }
+
+    #[test]
+    fn where_to_speak_is_the_drivers_choice() {
+        let mut p = DriverPrefs::default();
+        assert!(!p.speak_in_corners);
+        p.apply_command("podes falar nas curvas");
+        assert!(p.speak_in_corners);
+        p.apply_command("não fales nas curvas");
+        assert!(!p.speak_in_corners);
+        p.apply_command("fala comigo nas curvas também");
+        assert!(p.speak_in_corners);
+        p.apply_command("fala só nas retas");
+        assert!(!p.speak_in_corners);
+    }
+
+    #[test]
+    fn rev_para_is_not_a_negation() {
+        let mut p = DriverPrefs::default();
+        p.apply_command("podes falar nas curvas para me ajudar");
+        assert!(p.speak_in_corners);
+    }
+
+    #[test]
+    fn rev_dont_talk_on_straights_is_not_only_straights() {
+        let mut p = DriverPrefs {
+            speak_in_corners: true,
+            ..Default::default()
+        };
+        p.apply_command("não fales nas retas");
+        assert!(p.speak_in_corners);
+    }
+
+    #[test]
+    fn rev_info_request_without_question_mark() {
+        let mut p = DriverPrefs::default();
+        p.apply_command("diz-me onde perco tempo nas curvas");
+        assert!(!p.speak_in_corners);
+    }
+
+    #[test]
+    fn rev_complaint_does_not_switch_pref_off() {
+        let mut p = DriverPrefs {
+            speak_in_corners: true,
+            ..Default::default()
+        };
+        p.apply_command("não tenho aderência nas curvas, diz-me o que fazer");
+        assert!(p.speak_in_corners);
     }
 
     #[test]

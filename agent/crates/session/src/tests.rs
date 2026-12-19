@@ -431,3 +431,111 @@ fn new_session_forgets_track_and_telemetry() {
     tr.push(&other);
     assert_eq!(tr.track_length_m(), None);
 }
+
+#[test]
+fn flashback_is_reported_once_and_kept_hidden_on_the_lap() {
+    let mut tr = F1SessionTracker::new();
+    tr.push(&session(1000, UID));
+    full_lap(&mut tr, 1, 600.0, 16.0, 0, None);
+    assert!(tr.take_flashback().is_none());
+    // Flashback para os 300 m da mesma volta.
+    tr.push(&lap_data(1, 300.0, 4_700, false, 0));
+    let fb = tr.take_flashback().expect("flashback");
+    assert_eq!((fb.lap, fb.distance_m, fb.lap_time_ms), (1, 300.0, 4_700));
+    assert!(tr.take_flashback().is_none(), "só uma vez");
+    assert!(tr.current_samples().iter().all(|s| s.distance_m <= 300.0));
+    let mut d = 301.0f32;
+    while d < 1000.0 {
+        tr.push(&lap_data(1, d, (d * 16.0) as u32, false, 0));
+        d += 1.0;
+    }
+    let lap = tr.push(&lap_data(2, 0.0, 0, false, 16_000)).unwrap();
+    assert!(
+        lap.is_complete(),
+        "a volta fica limpa, como se não houvesse flashback"
+    );
+    assert_eq!(lap.flashbacks, 1);
+}
+
+#[test]
+fn flashback_into_previous_lap_keeps_what_was_done_before() {
+    let mut tr = F1SessionTracker::new();
+    tr.push(&session(1000, UID));
+    full_lap(&mut tr, 1, 1000.0, 16.0, 0, None);
+    tr.push(&lap_data(2, 0.0, 0, false, 16_000));
+    full_lap(&mut tr, 2, 1000.0, 15.0, 16_000, None);
+    // Já na volta 3, flashback para os 950 m da volta 2.
+    tr.push(&lap_data(3, 0.0, 0, false, 15_000));
+    tr.push(&lap_data(3, 100.0, 1_500, false, 15_000));
+    tr.push(&lap_data(2, 950.0, 14_250, false, 16_000));
+    let fb = tr.take_flashback().expect("flashback");
+    assert_eq!((fb.lap, fb.distance_m), (2, 950.0));
+    assert_eq!(tr.current_lap(), Some(2));
+    // O que se fez da volta 2 até aos 950 m continua lá.
+    assert!(
+        tr.current_samples()
+            .first()
+            .is_some_and(|s| s.distance_m < 1.0)
+    );
+    assert!(
+        tr.current_samples()
+            .last()
+            .is_some_and(|s| s.distance_m <= 950.0)
+    );
+    let mut d = 951.0f32;
+    while d < 1000.0 {
+        tr.push(&lap_data(2, d, (d * 15.0) as u32 + 50, false, 16_000));
+        d += 1.0;
+    }
+    let lap = tr
+        .push(&lap_data(3, 0.0, 0, false, 15_100))
+        .cloned()
+        .expect("volta 2 fecha");
+    assert_eq!(lap.number, 2);
+    assert!(lap.is_complete(), "a volta refeita conta inteira");
+    assert!(lap.usable());
+    assert_eq!(lap.time_ms, 15_100);
+    assert_eq!(lap.flashbacks, 1);
+    assert_eq!(tr.laps().laps().len(), 2);
+}
+
+#[test]
+fn flashback_count_adds_to_the_lap_it_goes_back_to() {
+    let mut tr = F1SessionTracker::new();
+    tr.push(&session(1000, UID));
+    full_lap(&mut tr, 1, 900.0, 16.0, 0, None);
+    // Dois flashbacks dentro da volta 1…
+    tr.push(&lap_data(1, 500.0, 7_000, false, 0));
+    tr.push(&lap_data(1, 400.0, 6_000, false, 0));
+    let mut d = 401.0f32;
+    while d < 1000.0 {
+        tr.push(&lap_data(1, d, (d * 16.0) as u32, false, 0));
+        d += 1.0;
+    }
+    // …a volta fecha à espera do tempo oficial; flashback a partir da volta 2.
+    tr.push(&lap_data(2, 0.0, 0, false, 0));
+    tr.push(&lap_data(2, 50.0, 800, false, 0));
+    tr.push(&lap_data(1, 980.0, 15_600, false, 0));
+    let mut d = 981.0f32;
+    while d < 1000.0 {
+        tr.push(&lap_data(1, d, (d * 16.0) as u32 + 10, false, 0));
+        d += 1.0;
+    }
+    let lap = tr
+        .push(&lap_data(2, 0.0, 0, false, 16_050))
+        .cloned()
+        .unwrap();
+    assert_eq!(lap.flashbacks, 3);
+}
+
+#[test]
+fn a_new_session_changes_the_generation() {
+    let mut tr = F1SessionTracker::new();
+    tr.push(&session(1000, UID));
+    let g = tr.session_generation();
+    full_lap(&mut tr, 1, 300.0, 16.0, 0, None);
+    assert_eq!(tr.session_generation(), g);
+    tr.push(&session(5000, UID + 1));
+    assert_ne!(tr.session_generation(), g);
+    assert_eq!(tr.current_lap(), None);
+}

@@ -9,6 +9,10 @@ description: Subscrições mensais/anuais (Stripe Billing, ou Merchant of Record
 - Stripe (+ Stripe Tax) vs Merchant of Record (Lemon Squeezy/Paddle, que tratam do IVA europeu). Ver `docs/PLANO.md`.
 - Preços: só fixar depois de medir o custo por utilizador (IA + voz + storage). Até lá usar `[PREÇO]`.
 
+
+## Países (decidido)
+- Só se vende e só se regista na **UE-27 e no Brasil**. No Checkout do Stripe, limitar os países de faturação a essa lista e recusar no webhook (servidor) cartões/moradas de fora.
+- IVA: UE via OSS (Stripe Tax); Brasil — ⚠️ confirmar com o contabilista o tratamento fiscal de vendas a consumidores brasileiros.
 ## Regras
 - O estado da subscrição vem SEMPRE do webhook assinado do fornecedor, nunca do browser.
 - Verificar a assinatura do webhook; guardar o id do evento para ser idempotente.

@@ -17,6 +17,9 @@ dependencies = [
 name = "drivingai-gravador"
 version = "0.1.0"
 dependencies = [
+ "drivingai-engineer",
+ "drivingai-live",
+ "drivingai-pipeline",
  "drivingai-recording",
  "drivingai-telemetry-f1",
 ]
@@ -26,6 +29,17 @@ name = "drivingai-live"
 version = "0.1.0"
 dependencies = [
  "drivingai-core",
+]
+
+[[package]]
+name = "drivingai-pipeline"
+version = "0.1.0"
+dependencies = [
+ "drivingai-core",
+ "drivingai-engineer",
+ "drivingai-live",
+ "drivingai-session",
+ "drivingai-telemetry-f1",
 ]
 
 [[package]]

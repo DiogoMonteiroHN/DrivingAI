@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Super Admin — back-office</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;family=Barlow+Semi+Condensed:ital,wght@1,700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#2A2724}
+a{color:#F4EFE6}
+.n{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+.lbl{font:600 11px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#AFA698}
+input,select{min-height:40px;padding:0 10px;border:1px solid #5A544B;background:#322F2B;color:#F4EFE6;font:14px Inter,sans-serif}
+</style>
+</helmet>
+<div style="min-height: 1600px; background: #2A2724; color: #F4EFE6; font-family: Inter, sans-serif; display: flex; flex-wrap: wrap">
+<nav aria-label="Secções do Super Admin" style="flex: 1 1 240px; max-width: 280px; border-right: 1px solid #47423B">
+<div class="n" style="padding: 18px 20px; font-size: 22px; font-weight: 700; letter-spacing: .04em; border-bottom: 1px solid #47423B"><span style="display:inline-flex;align-items:center;gap:10px"><img src="/_blob/227c4d659ecd2121d2773ad1393c9441" alt="" style="height:25px;display:block"><span style="font-family:'Barlow Semi Condensed',sans-serif;font-style:italic;font-weight:700;font-size:22px;letter-spacing:0">LapsMate</span></span> <span class="lbl" style="margin-left:8px">Admin</span></div>
+<sc-for list="{{sections}}" as="x" hint-placeholder-count="10">
+<a href="#" style="{{x.style}}">{{x.label}}</a>
+</sc-for>
+<div style="padding: 16px 20px; font-size: 12px; color: #AFA698">2FA ativo · cada alteração fica no registo de auditoria</div>
+</nav>
+
+<main style="flex: 999 1 640px; min-width: 0">
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid #47423B">
+<div style="padding: 20px 24px; border-right: 1px solid #47423B"><div class="lbl">Receita este mês</div><div class="n" style="font-size: 36px; font-weight: 700">[—] €</div></div>
+<div style="padding: 20px 24px; border-right: 1px solid #47423B"><div class="lbl">Subscritores Pro / Equipa</div><div class="n" style="font-size: 36px; font-weight: 700">[—] / [—]</div></div>
+<div style="padding: 20px 24px; border-right: 1px solid #47423B"><div class="lbl">Custo de IA por utilizador</div><div class="n" style="font-size: 36px; font-weight: 700">[—] €</div></div>
+<div style="padding: 20px 24px"><div class="lbl">Conversão do site</div><div class="n" style="font-size: 36px; font-weight: 700">[—] %</div></div>
+</div>
+
+<section style="padding: 24px; border-bottom: 1px solid #47423B">
+<h2 class="n" style="margin: 0; font-size: 32px; font-weight: 700">DADOS DA EMPRESA E LEGAL</h2>
+<div style="font-size: 13px; color: #AFA698; margin-top: 4px">Preenchem automaticamente os Termos, a Privacidade, os Cookies, o rodapé e as faturas (4 línguas). Cada alteração cria uma nova versão.</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 14px">
+<div><label class="lbl" for="e1" style="display: block">Nome da empresa</label><input id="e1" placeholder="[EMPRESA]" style="margin-top: 6px; width: 100%; box-sizing: border-box"></div>
+<div><label class="lbl" for="e2" style="display: block">NIF</label><input id="e2" placeholder="[NIF]" style="margin-top: 6px; width: 100%; box-sizing: border-box"></div>
+<div><label class="lbl" for="e3" style="display: block">Morada</label><input id="e3" placeholder="[MORADA]" style="margin-top: 6px; width: 100%; box-sizing: border-box"></div>
+<div><label class="lbl" for="e4" style="display: block">Email de contacto</label><input id="e4" placeholder="[EMAIL]" style="margin-top: 6px; width: 100%; box-sizing: border-box"></div>
+</div>
+<div style="margin-top: 10px; font-size: 13px; color: #AFA698">Também: email de privacidade · entidade de resolução de litígios · idade mínima · fornecedores (subcontratantes) · <a href="#" style="color: #F4EFE6">Pré-visualizar páginas legais</a></div>
+</section>
+
+<section style="padding: 24px; border-bottom: 1px solid #47423B">
+<h1 class="n" style="margin: 0; font-size: 40px; font-weight: 700">PAGAMENTOS E FATURAÇÃO</h1>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 32px; margin-top: 18px">
+<div><div class="lbl">Stripe</div><div style="margin-top: 6px; font-size: 15px"><span style="display: inline-block; width: 8px; height: 8px; background: #5CC98B"></span> Ligado · modo de testes · webhooks OK</div><a href="#" style="font-size: 13px; color: #AFA698">Gerir chaves (guardadas só no servidor)</a></div>
+<div><div class="lbl">IVA</div><div style="margin-top: 6px; font-size: 15px">Stripe Tax · UE (OSS) e Brasil</div></div>
+<div><label class="lbl" for="fat" style="display: block">Software de faturação certificado (AT)</label><select id="fat" style="margin-top: 6px; width: 100%"><option>Escolher: InvoiceXpress · Moloni · Vendus…</option></select></div>
+<div><div class="lbl">Fatura automática</div><div style="margin-top: 6px; font-size: 15px">A cada pagamento bem-sucedido do Stripe</div></div>
+</div>
+</section>
+
+<section style="padding: 24px; border-bottom: 1px solid #47423B">
+<h2 class="n" style="margin: 0; font-size: 32px; font-weight: 700">PAÍSES E ZONAS</h2>
+<p style="margin: 6px 0 14px; font-size: 14px; color: #AFA698">Os países nunca abrem sozinhos, nem quando se junta uma língua. Abre-se uma zona inteira ou país a país, depois da lista de verificação.</p>
+<table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr><th class="lbl" style="text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid #5A544B">Zona</th><th class="lbl" style="text-align:left;padding:8px 12px;border-bottom:1px solid #5A544B">Estado</th><th class="lbl" style="text-align:left;padding:8px 12px;border-bottom:1px solid #5A544B">Línguas</th><th class="lbl" style="text-align:left;padding:8px 12px;border-bottom:1px solid #5A544B">Moeda</th><th class="lbl" style="text-align:left;padding:8px 12px;border-bottom:1px solid #5A544B">À espera</th><th class="lbl" style="text-align:left;padding:8px 0;border-bottom:1px solid #5A544B">Notas</th></tr></thead><tbody><tr><td style="padding:10px 12px 10px 0;border-bottom:1px solid #47423B;font-weight:600">União Europeia (27)</td><td style="padding:10px 12px;border-bottom:1px solid #47423B;color:#5CC98B;font-weight:600">Aberto</td><td style="padding:10px 12px;border-bottom:1px solid #47423B;color:#D9D1C4">PT-PT · ES · EN</td><td style="padding:10px 12px;border-bottom:1px solid #47423B;color:#D9D1C4">EUR</td><td class="n" style="padding:10px 12px;border-bottom:1px solid #47423B;font-size:18px">—</td><td style="padding:10px 0;border-bottom:1px solid #47423B;font-size:13px;color:#AFA698">Abre e fecha inteira (lei da UE)</td></tr><tr><td style="padding:10px 12px 10px 0;border-bottom:1px solid #47423B;font-weight:600">Brasil</td><td style="padding:10px 12px;border-bottom:1px solid #47423B;color:#5CC98B;font-weight:600">Aberto</td><td style="padding:10px 12px;border-bottom:1px solid #47423B;color:#D9D1C4">PT-BR</td><td style="padding:10px 12px;border-bottom:1px solid #47423B;color:#D9D1C4">BRL (Adaptive)</td><td class="n" style="padding:10px 12px;border-bottom:1px solid #47423B;font-size:18px">—</td><td style="padding:10px 0;border-bottom:1px solid #47423B;font-size:13px;color:#AFA698"></td></tr><tr><td style="padding:10px 12px 10px 0;border-bottom:1px solid #47423B;font-weight:600">Reino Unido</td><td style="padding:10px 12px;border-bottom:1px solid #47423B;color:#F0C239;font-weight:600">Lista de espera</td><td style="padding:10px 12px;border-bottom:1px solid #47423B;color:#D9D1C4">EN-GB</td><td style="padding:10px 12px;border-bottom:1px solid #47423B;color:#D9D1C4">GBP</td><td class="n" style="padding:10px 12px;border-bottom:1px solid #47423B;font-size:18px">[N]</td><td style="padding:10px 0;border-bottom:1px solid #47423B;font-size:13px;color:#AFA698">Falta impostos e textos legais</td></tr><tr><td style="padding:10px 12px 10px 0;border-bottom:1px solid #47423B;font-weight:600">Suíça, Noruega, Islândia</td><td style="padding:10px 12px;border-bottom:1px solid #47423B;color:#7D766B;font-weight:600">Fechado</td><td style="padding:10px 12px;border-bottom:1px solid #47423B;color:#D9D1C4">—</td><td style="padding:10px 12px;border-bottom:1px solid #47423B;color:#D9D1C4">—</td><td class="n" style="padding:10px 12px;border-bottom:1px solid #47423B;font-size:18px">[N]</td><td style="padding:10px 0;border-bottom:1px solid #47423B;font-size:13px;color:#AFA698"></td></tr><tr><td style="padding:10px 12px 10px 0;border-bottom:1px solid #47423B;font-weight:600">América do Norte</td><td style="padding:10px 12px;border-bottom:1px solid #47423B;color:#7D766B;font-weight:600">Fechado</td><td style="padding:10px 12px;border-bottom:1px solid #47423B;color:#D9D1C4">EN</td><td style="padding:10px 12px;border-bottom:1px solid #47423B;color:#D9D1C4">USD</td><td class="n" style="padding:10px 12px;border-bottom:1px solid #47423B;font-size:18px">[N]</td><td style="padding:10px 0;border-bottom:1px solid #47423B;font-size:13px;color:#AFA698">Falta língua EN-US e impostos</td></tr></tbody></table>
+<div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:16px;align-items:flex-start">
+<div style="flex:1 1 320px;padding:14px 16px;background:#322F2B;border:1px solid #47423B"><div class="lbl">Antes de abrir "Reino Unido"</div><div style="margin-top:8px;font-size:14px;line-height:1.9;color:#D9D1C4">✓ Língua EN-GB pronta<br>✕ Impostos do Reino Unido (IVA fora da UE)<br>✓ Pagamentos Stripe disponíveis<br>✕ Textos legais do país</div></div>
+<div style="display:flex;gap:10px"><span style="padding:10px 16px;border:1px solid #5A544B;color:#D9D1C4;font-weight:600">Nova zona</span><span style="padding:10px 16px;background:#5A544B;color:#AFA698;font-weight:700">Abrir (falta 2)</span></div>
+</div></section>
+<section style="padding: 24px; border-bottom: 1px solid #47423B">
+<h2 class="n" style="margin: 0; font-size: 32px; font-weight: 700">PLANOS E PREÇOS</h2>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 14px">
+<div><label class="lbl" for="p1" style="display: block">Pro mensal (€)</label><input id="p1" value="[PREÇO]" style="margin-top: 6px; width: 100%; box-sizing: border-box"></div>
+<div><label class="lbl" for="p2" style="display: block">Pro anual (€)</label><input id="p2" value="[PREÇO]" style="margin-top: 6px; width: 100%; box-sizing: border-box"></div>
+<div><label class="lbl" for="p3" style="display: block">Equipa · 3 pilotos (€)</label><input id="p3" value="[PREÇO]" style="margin-top: 6px; width: 100%; box-sizing: border-box"></div>
+<div><label class="lbl" for="p4" style="display: block">Lugar extra (€)</label><input id="p4" value="[PREÇO]" style="margin-top: 6px; width: 100%; box-sizing: border-box"></div>
+</div>
+</section>
+
+<section style="padding: 24px; border-bottom: 1px solid #47423B">
+<h2 class="n" style="margin: 0; font-size: 32px; font-weight: 700">CONVITES</h2>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 14px">
+<div><label class="lbl" for="c1" style="display: block">Desconto por convidado que paga</label><input id="c1" value="1,00 €" style="margin-top: 6px; width: 100%; box-sizing: border-box"></div>
+<div><label class="lbl" for="c2" style="display: block">Aplicar</label><select id="c2" style="margin-top: 6px; width: 100%"><option>Uma vez</option><option>Todos os meses</option></select></div>
+<div><label class="lbl" for="c3" style="display: block">Benefício do convidado</label><input id="c3" value="[N] dias de Pro" style="margin-top: 6px; width: 100%; box-sizing: border-box"></div>
+<div><label class="lbl" for="c4" style="display: block">Esperar reembolso (dias)</label><input id="c4" value="14" style="margin-top: 6px; width: 100%; box-sizing: border-box"></div>
+</div>
+</section>
+
+<section style="padding: 24px">
+<h2 class="n" style="margin: 0; font-size: 32px; font-weight: 700">IA E VOZ</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 14px">
+<div><label class="lbl" for="a1" style="display: block">Perguntas ao vivo (rápido)</label><select id="a1" style="margin-top: 6px; width: 100%"><option>[Modelo rápido a testar]</option></select></div>
+<div><label class="lbl" for="a2" style="display: block">Debrief e setup (cloud)</label><select id="a2" style="margin-top: 6px; width: 100%"><option>[Modelo inteligente a testar]</option></select></div>
+<div><label class="lbl" for="a3" style="display: block">Voz</label><select id="a3" style="margin-top: 6px; width: 100%"><option>Masculina · PT-PT / PT-BR / ES / EN</option></select></div>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1600}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const L = ['Visão geral','Dados da empresa e legal','Pagamentos e faturação','Planos e preços','Países e zonas','Línguas pedidas','Convites','Utilizadores e equipas','IA e voz','Conteúdos e traduções','Regras por pista','Marketing e cookies','Erros da app','Auditoria e segurança'];
+    return { sections: L.map((label, i) => ({ label, style: 'display:block;padding:12px 20px;text-decoration:none;font-size:14px;border-bottom:1px solid #47423B;' + (i === 1 ? 'background:#3A3631;box-shadow:inset 4px 0 0 #F4EFE6;font-weight:600' : 'color:#D9D1C4') })) };
+  }
+}
+</script>
+</body>
+</html>

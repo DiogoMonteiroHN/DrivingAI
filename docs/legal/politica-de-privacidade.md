@@ -7,6 +7,7 @@
 
 ## 2. Que dados tratamos
 - **Conta:** nome e apelido, data de nascimento (para confirmar a idade), email, morada completa e país (para os campeonatos e classificações por país e região, para a faturação e para o envio de prémios), língua, palavra-passe (cifrada), plano, e o nome de piloto público que escolheres.
+- **Relatórios de erros da app:** quando a app falha, enviamos dados técnicos (versão, Windows, placa gráfica, registo técnico) com um identificador anónimo do PC, para corrigir o problema. Sem nome, email nem conversas. Podes desligar nas definições. Guardados 90 dias.
 - **Página pública (só se a ligares):** o que escolheres mostrar — voltas, licença, datas, país. Nunca a idade, a morada, o email ou o NIF.
 - **Telemetria dos jogos:** voltas, tempos, posição na pista, velocidade, pedais, volante, mudanças, pneus, combustível, setups, condições, incidentes e penalizações.
 - **Perfil do piloto:** nível, licença, indicadores (segurança, ritmo, consistência, estilo), programas de treino, notas e decisões do debrief, preferências de voz.

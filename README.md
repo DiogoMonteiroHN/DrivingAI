@@ -4,6 +4,13 @@ Engenheiro de corrida com IA para sim racing: avisos de voz em tempo real enquan
 
 > Em planeamento. Nome provisório. Não afiliado à Formula One Group, FIA, EA, iRacing ou Kunos Simulazioni; os nomes dos jogos aparecem apenas para indicar compatibilidade.
 
+## Para quem continua o trabalho
+O projeto é desenvolvido em **duas contas Claude alternadas** e o GitHub é a única fonte de verdade. Começar sempre por aqui:
+- **Estado do projeto (o que está feito, em curso e a seguir):** [`docs/ESTADO.md`](docs/ESTADO.md)
+- **Forma de trabalhar (passos, testes, revisão, duas contas):** [`docs/COMO-TRABALHAMOS.md`](docs/COMO-TRABALHAMOS.md)
+- **Histórico de alterações:** [`CHANGELOG.md`](CHANGELOG.md)
+
+## Documentos
 - **Plano:** [`docs/PLANO.md`](docs/PLANO.md)
 - **Pesquisa de regulamentos:** [`docs/pesquisa/regulamentos.md`](docs/pesquisa/regulamentos.md)
 - **Maquetes:** https://claude.ai/artifact/FZXJxCrLvVSptw15LjyDnz (privadas por agora)

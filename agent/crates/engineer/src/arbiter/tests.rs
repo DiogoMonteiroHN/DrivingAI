@@ -1,0 +1,235 @@
+use super::*;
+
+fn msg(key: &str, topic: Topic, p: Priority, now: u64) -> Message {
+    Message::new(key, topic, p, format!("texto {key}"), now, 10_000)
+}
+
+fn st(now: u64) -> DrivingState {
+    DrivingState {
+        now_ms: now,
+        ..Default::default()
+    }
+}
+
+fn said(d: Option<Decision>) -> Option<String> {
+    match d {
+        Some(Decision::Say(m)) => Some(m.key),
+        Some(Decision::Interrupt(m)) => Some(format!("!{}", m.key)),
+        None => None,
+    }
+}
+
+#[test]
+fn safety_goes_first() {
+    let p = DriverPrefs::default();
+    let mut a = Arbiter::new();
+    a.push(msg("tip", Topic::Braking, Priority::Normal, 0), &p);
+    a.push(msg("praise", Topic::CornerSpeed, Priority::Low, 0), &p);
+    a.push(msg("car_left", Topic::Safety, Priority::Critical, 10), &p);
+    assert_eq!(said(a.poll(st(100), &p)).as_deref(), Some("car_left"));
+    assert_eq!(said(a.poll(st(5_000), &p)).as_deref(), Some("tip"));
+    assert_eq!(said(a.poll(st(10_000 - 1), &p)).as_deref(), Some("praise"));
+}
+
+#[test]
+fn critical_interrupts_and_ignores_corners_and_gaps() {
+    let p = DriverPrefs::default();
+    let mut a = Arbiter::new();
+    a.push(msg("yellow", Topic::Safety, Priority::Critical, 0), &p);
+    let s = DrivingState {
+        now_ms: 10,
+        in_corner: true,
+        speaking: true,
+    };
+    assert_eq!(said(a.poll(s, &p)).as_deref(), Some("!yellow"));
+}
+
+#[test]
+fn waits_for_straights_unless_driver_wants_corners() {
+    let mut p = DriverPrefs::default();
+    let mut a = Arbiter::new();
+    a.push(msg("tip", Topic::Braking, Priority::Normal, 0), &p);
+    let corner = DrivingState {
+        now_ms: 100,
+        in_corner: true,
+        speaking: false,
+    };
+    assert_eq!(a.poll(corner, &p), None);
+    // Também espera com mensagens importantes (penalização): só a segurança fura a regra.
+    a.push(msg("pen", Topic::TrackLimits, Priority::High, 50), &p);
+    assert_eq!(a.poll(corner, &p), None);
+    p.apply_command("podes falar nas curvas");
+    assert_eq!(said(a.poll(corner, &p)).as_deref(), Some("pen"));
+}
+
+#[test]
+fn never_two_messages_on_top_of_each_other() {
+    let p = DriverPrefs::default();
+    let mut a = Arbiter::new();
+    a.push(msg("a", Topic::Braking, Priority::Normal, 0), &p);
+    a.push(msg("b", Topic::Throttle, Priority::Normal, 0), &p);
+    assert!(a.poll(st(0), &p).is_some());
+    let speaking = DrivingState {
+        now_ms: 500,
+        speaking: true,
+        ..Default::default()
+    };
+    assert_eq!(a.poll(speaking, &p), None);
+    a.finished_speaking(2_000);
+    assert_eq!(a.poll(st(3_000), &p), None, "intervalo mínimo");
+    assert_eq!(said(a.poll(st(4_600), &p)).as_deref(), Some("b"));
+}
+
+#[test]
+fn old_messages_expire() {
+    let p = DriverPrefs::default();
+    let mut a = Arbiter::new();
+    a.push(
+        Message::new("c3", Topic::Braking, Priority::Normal, "curva 3", 0, 3_000),
+        &p,
+    );
+    assert_eq!(a.poll(st(3_000), &p), None);
+    assert!(a.pending().is_empty());
+    assert_eq!(a.dropped(), 1);
+}
+
+#[test]
+fn same_key_replaces_and_muted_topics_never_enter() {
+    let mut p = DriverPrefs::default();
+    p.apply_command("não me fales dos pneus");
+    let mut a = Arbiter::new();
+    a.push(msg("tyres", Topic::Tyres, Priority::Normal, 0), &p);
+    assert!(a.pending().is_empty());
+    a.push(
+        Message::new("c1", Topic::Braking, Priority::Normal, "velha", 0, 9_000),
+        &p,
+    );
+    a.push(
+        Message::new("c1", Topic::Braking, Priority::Normal, "nova", 10, 9_000),
+        &p,
+    );
+    assert_eq!(a.pending().len(), 1);
+    assert_eq!(a.pending()[0].text, "nova");
+    // Limites de pista e segurança passam sempre.
+    p.mute(Topic::TrackLimits);
+    a.push(msg("lim", Topic::TrackLimits, Priority::High, 0), &p);
+    assert_eq!(a.pending().len(), 2);
+}
+
+#[test]
+fn full_queue_keeps_the_important_ones() {
+    let p = DriverPrefs::default();
+    let mut a = Arbiter::new();
+    for i in 0..MAX_QUEUE {
+        a.push(
+            msg(&format!("low{i}"), Topic::Gaps, Priority::Low, i as u64),
+            &p,
+        );
+    }
+    a.push(msg("crit", Topic::Safety, Priority::Critical, 100), &p);
+    assert_eq!(a.pending().len(), MAX_QUEUE);
+    assert!(a.pending().iter().any(|m| m.key == "crit"));
+    assert!(
+        !a.pending().iter().any(|m| m.key == "low0"),
+        "sai a mais antiga das menos importantes"
+    );
+    a.push(msg("low_new", Topic::Gaps, Priority::Low, 200), &p);
+    assert!(
+        !a.pending().iter().any(|m| m.key == "low_new"),
+        "não entra uma igual com a fila cheia"
+    );
+}
+
+#[test]
+fn corner_zones() {
+    let c = Corner {
+        number: 1,
+        apex_m: 500.0,
+        min_speed_kmh: 90.0,
+        apex_gear: 2,
+        brake_m: 420.0,
+        turn_in_m: 460.0,
+        throttle_m: 560.0,
+        window_m: (370.0, 660.0),
+    };
+    assert!(in_corner(&[c], 500.0));
+    assert!(!in_corner(&[c], 300.0));
+    assert!(!in_corner(&[c], f32::NAN));
+    assert!(!in_corner(&[], 500.0));
+}
+
+#[test]
+fn coach_calls_become_messages() {
+    let call = crate::live::Call {
+        corner: 4,
+        topic: Topic::Braking,
+        loss_ms: 300.0,
+        text: "Curva 4: trava nos 100.".into(),
+    };
+    let m = Message::from_call(call, 1_000);
+    assert_eq!(m.key, "corner.4");
+    assert_eq!(m.priority, Priority::Normal);
+    assert_eq!(m.expires_ms, 1_000 + CORNER_TIP_TTL_MS);
+}
+
+// ---- Testes do revisor ----
+
+#[test]
+fn rev_critical_does_not_cut_another_critical() {
+    let p = DriverPrefs::default();
+    let mut a = Arbiter::new();
+    a.push(msg("car_left", Topic::Safety, Priority::Critical, 0), &p);
+    a.push(msg("yellow", Topic::Safety, Priority::Critical, 0), &p);
+    assert_eq!(said(a.poll(st(10), &p)).as_deref(), Some("car_left"));
+    let speaking = DrivingState {
+        now_ms: 30,
+        speaking: true,
+        ..Default::default()
+    };
+    // A voz ainda está a dizer "car_left" (crítica): a seguinte deve esperar, não cortar.
+    assert_eq!(
+        said(a.poll(speaking, &p)),
+        None,
+        "crítica cortou outra crítica"
+    );
+}
+
+#[test]
+fn rev_clear_after_flashback_does_not_mute_the_radio() {
+    let p = DriverPrefs::default();
+    let mut a = Arbiter::new();
+    a.push(msg("a", Topic::Braking, Priority::Normal, 600_000), &p);
+    assert!(a.poll(st(600_000), &p).is_some());
+    // Nova sessão / flashback: o tempo volta a 0 e o chamador limpa a fila.
+    a.clear();
+    a.push(msg("b", Topic::Braking, Priority::Normal, 1_000), &p);
+    assert_eq!(
+        said(a.poll(st(5_000), &p)).as_deref(),
+        Some("b"),
+        "rádio mudo durante 10 min"
+    );
+}
+
+#[test]
+fn rev_time_going_backwards_without_clear() {
+    let p = DriverPrefs::default();
+    let mut a = Arbiter::new();
+    a.push(msg("a", Topic::Braking, Priority::Normal, 100_000), &p);
+    assert!(a.poll(st(100_000), &p).is_some());
+    a.push(msg("b", Topic::Braking, Priority::Normal, 20_000), &p);
+    assert_eq!(said(a.poll(st(25_000), &p)).as_deref(), Some("b"));
+}
+
+#[test]
+fn rev_eviction_is_counted_as_dropped() {
+    let p = DriverPrefs::default();
+    let mut a = Arbiter::new();
+    for i in 0..MAX_QUEUE {
+        a.push(
+            msg(&format!("low{i}"), Topic::Gaps, Priority::Low, i as u64),
+            &p,
+        );
+    }
+    a.push(msg("crit", Topic::Safety, Priority::Critical, 100), &p);
+    assert_eq!(a.dropped(), 1, "a mensagem expulsa não foi contada");
+}

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>App Windows — LapsMate</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;family=Barlow+Semi+Condensed:ital,wght@1,700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#1F1D1A}
+a{color:#F4EFE6}a:hover{color:#FFFFFF}
+.n{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+.lbl{font:600 11px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#AFA698}
+</style>
+</helmet>
+<div style="width: 480px; height: 860px; box-sizing: border-box; padding: 20px; background: #1F1D1A; font-family: Inter, sans-serif; color: #F4EFE6">
+<div style="height: 100%; box-sizing: border-box; background: #2A2724; border: 1px solid #47423B; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 0 0 0 16px; border-bottom: 1px solid #47423B">
+<span style="display:inline-flex;align-items:center;gap:10px"><img src="/_blob/227c4d659ecd2121d2773ad1393c9441" alt="" style="height:23px;display:block"><span style="font-family:'Barlow Semi Condensed',sans-serif;font-style:italic;font-weight:700;font-size:20px;letter-spacing:0">LapsMate</span></span>
+<div style="display: flex">
+<button aria-label="Minimizar para a bandeja" style="width: 48px; height: 44px; border: 0; background: transparent; color: #AFA698; font-size: 18px">–</button>
+<button aria-label="Fechar" style="width: 48px; height: 44px; border: 0; background: transparent; color: #AFA698; font-size: 18px">×</button>
+</div>
+</div>
+
+<div style="padding: 20px 16px; border-bottom: 1px solid #47423B">
+<div style="display: flex; align-items: center; gap: 10px"><span style="width: 10px; height: 10px; background: #5CC98B"></span><span class="lbl" style="color: #5CC98B">Ligado</span></div>
+<div class="n" style="font-size: 34px; font-weight: 700; margin-top: 8px; line-height: 1">EA SPORTS F1® 25</div>
+<div style="font-size: 14px; color: #D9D1C4; margin-top: 6px">Qualificação · o engenheiro está a ouvir</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 1px solid #47423B">
+<div style="padding: 16px; border-right: 1px solid #47423B"><div class="lbl">Falar</div><div class="n" style="font-size: 26px; font-weight: 600; margin-top: 4px">Botão 14</div><a href="#" style="font-size: 13px; color: #AFA698">Mudar</a></div>
+<div style="padding: 16px"><div class="lbl">Uso do PC</div><div class="n" style="font-size: 26px; font-weight: 600; margin-top: 4px">0,6% CPU</div><div style="font-size: 13px; color: #AFA698">0% GPU · 48 MB</div></div>
+</div>
+
+<div style="padding: 16px; border-bottom: 1px solid #47423B">
+<div class="lbl" style="margin-bottom: 10px">Modo</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
+<button onClick="{{m.pick}}" style="{{m.style}}"><span class="n" style="font-size: 20px; font-weight: 600; display: block">{{m.label}}</span><span style="font-size: 13px; color: #AFA698">{{m.hint}}</span></button>
+</sc-for>
+</div>
+</div>
+
+<div style="padding: 14px 16px; border-bottom: 1px solid #47423B">
+<div class="lbl" style="margin-bottom: 8px">Voz do engenheiro · também por voz: “fala mais devagar”</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="display: flex; align-items: center; gap: 8px"><button aria-label="Mais devagar" style="width: 44px; height: 40px; border: 1px solid #5A544B; background: transparent; color: #F4EFE6; font-size: 18px">−</button><div style="flex: 1; text-align: center"><div class="n" style="font-size: 22px; font-weight: 600">1.2×</div><div style="font-size: 11px; color: #AFA698">velocidade</div></div><button aria-label="Mais depressa" style="width: 44px; height: 40px; border: 1px solid #5A544B; background: transparent; color: #F4EFE6; font-size: 18px">+</button></div>
+<div style="display: flex; align-items: center; gap: 8px"><button aria-label="Mais baixo" style="width: 44px; height: 40px; border: 1px solid #5A544B; background: transparent; color: #F4EFE6; font-size: 18px">−</button><div style="flex: 1; text-align: center"><div class="n" style="font-size: 22px; font-weight: 600">80%</div><div style="font-size: 11px; color: #AFA698">volume</div></div><button aria-label="Mais alto" style="width: 44px; height: 40px; border: 1px solid #5A544B; background: transparent; color: #F4EFE6; font-size: 18px">+</button></div>
+</div>
+</div>
+
+<div style="padding: 16px; flex: 1">
+<div class="lbl">Rádio</div>
+<div style="font-size: 15px; margin-top: 6px; line-height: 1.45">“T4: trava no marcador dos 100. Na volta passada saíste com as 4 rodas.”</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid #47423B">
+<a href="Live.dc.html" style="padding: 16px; text-align: center; text-decoration: none; border-right: 1px solid #47423B; font-weight: 600; font-size: 14px">Ecrã ao vivo</a>
+<a href="Dashboard.dc.html" style="padding: 16px; text-align: center; text-decoration: none; background: #F4EFE6; color: #1E1C1A; font-weight: 600; font-size: 14px">Análise da sessão</a>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":480,"height":860}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { mode: 'quali' }; }
+  renderVals() {
+    const list = [['quali','Volta rápida','Qualificação: ir ao limite'],['race','Corrida','Consistência e pneus'],['learn','Aprender a pista','Uma dica por volta, com calma']];
+    const base = 'min-height:52px;padding:8px 12px;text-align:left;cursor:pointer;font-family:Inter,sans-serif;color:#F4EFE6;';
+    return { modes: list.map(([id,label,hint]) => ({ label, hint,
+      style: base + (this.state.mode === id ? 'background:#3A3631;border:0;border-left:4px solid #F4EFE6' : 'background:transparent;border:0;border-left:4px solid #47423B'),
+      pick: () => this.setState({ mode: id }) })) };
+  }
+}
+</script>
+</body>
+</html>

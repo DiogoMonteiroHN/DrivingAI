@@ -1,6 +1,14 @@
 # Como construímos o DrivingAI
 
 ## Regras
+0. **Tudo no GitHub (decidido):** cada passo é enviado para o GitHub (commit + push) logo que existe, e `docs/ESTADO.md` é atualizado no fim de cada passo, para se poder continuar com outra conta Claude a qualquer momento. Fontes dos artefactos em `docs/artefactos/`.
+   - **Duas contas Claude, alternadas (decidido, 19/12/2026):** o Diogo desenvolve com duas contas; quando uma fica sem tokens, continua na outra. Por isso:
+     - a única fonte de verdade é o GitHub: nada fica só numa sessão, num artefacto ou no scratchpad;
+     - ao começar numa conta, ler `docs/ESTADO.md` e fazer `git fetch` de todos os branches (o trabalho da outra conta pode estar num branch ainda não juntado);
+     - antes de parar (ou quando os tokens estão a acabar), commit + push do que houver, mesmo a meio, e uma linha no `docs/ESTADO.md` a dizer onde ficou;
+     - as duas contas não mexem no mesmo branch ao mesmo tempo; cada sessão diz em `docs/ESTADO.md` que branch tem;
+     - artefactos (painel, maquetes) e tarefas agendadas existem por conta: os links de cada conta ficam em `docs/ESTADO.md` e as fontes em `docs/artefactos/`;
+     - chaves (MuAPI e outras) configuradas nas duas contas, nunca no repositório.
 1. **Um passo de cada vez.** Cada passo é pequeno, tem um objetivo claro e um "está feito quando…".
 2. **Um branch por passo**, a partir do `main` (ex.: `passo/02-parser-f1-25`).
 3. **Testes locais primeiro** (rápidos, nesta sessão):
@@ -9,7 +17,7 @@
    - Telemetria: testes com pacotes gravados (fixtures) — sem precisar do jogo.
    - **Windows no GitHub Actions** (`.github/workflows/windows.yml`): em cada PR para `main` que mexa no agente, compila e testa em Windows; mais tarde também gera o instalador. Só o que precisa mesmo de Windows, para gastar poucos minutos.
 4. **Revisão por outra IA antes do `main` (só Claude, sem outros fornecedores):** um revisor independente — um agente Claude novo, sem o contexto de quem escreveu, e/ou a skill `/code-review` — lê o diff e procura erros; corrijo o que for confirmado e volto a correr os testes.
-5. **Pull request para o `main`** com: o que mudou, como foi testado, resultado da revisão. O `main` só recebe passos testados e revistos.
+5. **Pull request para o `main`** com: o que mudou, como foi testado, resultado da revisão. O `main` só recebe passos testados e revistos. **Merge automático (decidido, 19/12/2026):** quando os testes passam e a revisão independente está tratada, o Claude junta o PR ao `main` sem perguntar (para desenvolver depressa). O Diogo é avisado no fim, com o link do PR.
 6. **Teste final com o jogo (decidido):** construímos tudo primeiro, testado com sessões simuladas e revisto; no fim o Diogo corre no F1 25 para testar tudo de uma vez (telemetria real, voz, FPS) e afinamos.
 7. **O que só dá para testar com o jogo** (telemetria real, voz, FPS): o Diogo instala o build gerado pelo GitHub Actions no PC e grava/testa com instruções curtas.
 
