@@ -132,6 +132,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-19 · [#17](https://github.com/DiogoMonteiroHN/DrivingAI/pull/17) — Passo 7 (parte 1): voz com pedaços gravados + Passo 13 (parte 1): registos e relatórios de erro
 - 2026-12-19 · [#16](https://github.com/DiogoMonteiroHN/DrivingAI/pull/16) — Passo 8 (parte 1): botão do volante para falar
 - 2026-12-19 · [#15](https://github.com/DiogoMonteiroHN/DrivingAI/pull/15) — Página de progresso no GitHub (substitui o artefacto)
 - 2026-12-19 · [#14](https://github.com/DiogoMonteiroHN/DrivingAI/pull/14) — Forma de trabalhar: merge automático no main
