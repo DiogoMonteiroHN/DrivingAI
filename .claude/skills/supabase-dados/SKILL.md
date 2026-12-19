@@ -20,7 +20,8 @@ description: Esquema da base de dados Supabase (Postgres), Storage e Auth do Dri
 - Exportar e apagar (RGPD): cobre `sessions`, `laps`, ficheiros do Storage `laps/<user_id>/…`, `radio_messages`, `progress_rollups`, setups, licença e preferências; ao apagar, os resumos de equipa deixam de o incluir automaticamente (cálculo pelos membros atuais).
 
 ## Tabelas iniciais
-- `profiles` (id = auth.users.id, nome, plano)
+- `profiles` (id = auth.users.id, nome, apelido, data_nascimento, país, nome_público, plano) — obrigatórios no registo; morada e NIF ficam em `billing_details` (só na primeira compra, vindos do Stripe; RLS só do próprio e do servidor)
+- `public_profile_settings` (user_id, mostrar_melhor_volta, mostrar_ultima_volta, mostrar_licença, mostrar_datas, mostrar_país, pistas visíveis…) — tudo `false` por defeito
 - `sessions` (id, user_id, jogo, ano_regras, pista, carro, tipo_sessao, condicoes jsonb, criado_em)
 - `laps` (id, session_id, numero, tempo_ms, s1_ms, s2_ms, s3_ms, valida, ficheiro_storage)
 - `corner_metrics` (lap_id, curva, travagem_m, vmin_kmh, aceleracao_m, delta_ms)

@@ -143,8 +143,15 @@ O perfil vive **na conta da cloud** (Supabase) e aparece no site (página "A min
 ### 4.12 Página pública: classificações e biblioteca de setups
 Uma área pública no site (também ótima para SEO e para o tráfego pago):
 - **Classificações** por **jogo → categoria/carro → pista → condições**, filtradas por **nível de licença** (Kart, Iniciação, Nacional, C, B, A, Elite): melhores voltas, mais consistentes, mais limpos, quem mais evoluiu no mês. Só aparecem perfis públicos (o piloto pode pô-lo privado nas definições).
-- **Perfil público do piloto:** licença, indicadores, melhores voltas, setups partilhados, cartões.
-- **Biblioteca de setups:** cada setup mostra jogo, carro, pista, condições (seco/chuva), tipo (qualificação/corrida), a licença e o tempo de quem o fez, e avaliações de quem o usou.
+- **Página própria do piloto** (`lapsmate.com/p/<nome>`), **privada por defeito**. O piloto escolhe, item a item, o que mostra:
+  - por pista: a **melhor volta** e/ou a **última volta**, com a data e as condições;
+  - a **licença** e os indicadores (ritmo, consistência, condução limpa);
+  - os setups que partilhou, os cartões e o progresso (ex.: "−1,9 s em Spa este mês");
+  - a data das voltas, o país (bandeira) e o jogo/plataforma.
+  - Nunca mostra: idade/data de nascimento, morada, e-mail ou NIF.
+- **Biblioteca da comunidade: setups e voltas por carro, pista e condições.** Cada setup (e a volta feita com ele) mostra jogo, carro, pista, **condições (seco/chuva fraca/chuva forte e temperatura da pista)**, tipo (qualificação/corrida), a licença e o tempo de quem o fez, e avaliações de quem o usou.
+  - **Voltas abertas para estudar:** quem partilha uma volta deixa os outros compará-la curva a curva com a sua (travagens, velocidades, mudanças), como no duelo da equipa (4.20), mas com a comunidade. Só voltas que o piloto escolheu partilhar.
+  - Filtros por temperatura ("pista entre 35 e 45 °C") e por condição, porque um setup bom com calor pode ser mau com frio.
   - **Para quem está a começar:** filtrar por "setups de pilotos do meu nível" ou "fáceis de conduzir" e **copiar** com um clique.
   - **Copiar conforme o jogo:** iRacing (ficheiro `.sto`) e ACC (ficheiro `.json`) por ficheiro; no F1 25 os setups não se importam por ficheiro — mostramos os valores para pôr na garagem do jogo (a confirmar se há forma de importar).
   - **Validado pelas regras:** cada setup indica se é válido para a sessão (setup fixo, parc fermé, BoP do momento).
@@ -206,6 +213,12 @@ O engenheiro adapta tudo às condições do momento, como um engenheiro real. O 
 - No plano Equipa, o piloto escolhe um colega (ou o melhor da equipa) e compara a sua volta com a dele **curva a curva**: onde trava, a velocidade no meio, onde acelera e o tempo ganho ou perdido em cada curva.
 - No painel: os dois traços de velocidade e o mapa com as curvas pintadas (verde onde és mais rápido, vermelho onde perdes). Na pista: o colega como "fantasma" de referência ("na curva 6 o Rui ganha-te 0,2 s: trava nos 100 e leva mais 8 km/h").
 - Só com colegas da mesma equipa e com voltas nas mesmas condições (4.17). A transcrição do rádio continua privada.
+
+### 4.21 Dados do piloto no registo (e na faturação)
+- **No registo (obrigatório):** nome e apelido, **data de nascimento** (para a idade e para os menores), **país** e e-mail. O nome de piloto público é à parte (pode ser um nickname).
+- **Menores:** abaixo dos 13 anos não se pode registar; entre os 13 e os 16 (idade do consentimento digital varia por país da UE: em Portugal 13) há regras próprias; para pagar é preciso ser maior ou ter o pagamento feito por um adulto. ⚠️ Confirmar as idades por país.
+- **Na primeira compra (obrigatório nesse momento):** morada de faturação e NIF/número fiscal (opcional para consumidor final em Portugal — a confirmar com o software de faturação certificado), recolhidos no checkout do Stripe e passados à faturação. Não se pede a morada a quem só usa o plano grátis: o RGPD obriga a pedir só o que é preciso (minimização), e o plano grátis não precisa de morada.
+- Tudo editável na conta; nada disto aparece na página pública (4.12).
 
 ## 5. Regras e regulamentos
 
