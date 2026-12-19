@@ -349,6 +349,9 @@ Os PCs com Windows têm hardware muito diferente. A app verifica tudo **na prime
 - **Sem datas prometidas** (só "em preparação" / "a seguir") e sem números de clientes inventados.
 - Alimentada pelos mesmos dados do painel de progresso interno, mas o Super Admin escolhe o que aparece e com que texto (o interno tem pormenores técnicos que não vão para o público).
 - Ligada a partir do site de vendas ("Vê o que já temos e o que vem aí") e boa para SEO e para anúncios ("compatível com F1® 25").
+- **Separado por parte do produto (decidido):** filtro no topo — **App para Windows**, **Engenheiro** (o motor que decide o que dizer), **Cloud e painel** (site da conta, análise, setups), **Site** e **Línguas e vozes** — cada uma com o seu estado (ex.: "App para Windows: versão 0.3, beta fechada").
+- **Histórico de atualizações ("Novidades"):** lista por data, do mais recente para o mais antigo, com a versão, a parte do produto e 1–3 frases simples do que mudou para o piloto (ex.: "Engenheiro 0.5 — agora diz-te onde travar pelas placas da pista"). Também aparece dentro da app quando ela se atualiza (4.28) e pode ter RSS.
+- **De onde vem:** cada pull request juntado ao `main` acrescenta uma linha em `CHANGELOG.md` (por parte do produto, em linguagem técnica) e uma frase simples para o público em `docs/novidades/<data>.md`; o Super Admin aprova o texto público antes de aparecer.
 
 ## 5. Regras e regulamentos
 

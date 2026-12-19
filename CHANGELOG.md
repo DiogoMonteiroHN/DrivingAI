@@ -1,0 +1,25 @@
+# Histórico de atualizações (interno)
+
+Por parte do produto. Cada PR juntado ao `main` acrescenta uma linha aqui. A versão pública, em linguagem simples, fica em `docs/novidades/` e só aparece no site depois de aprovada no Super Admin.
+
+## App para Windows (agente)
+- 2026-12-19 — Passo 5: motor de regras por curva (placas de travagem, mudança, velocidade), treinador ao vivo, preferências do piloto, referência por condição (#10)
+- 2026-12-19 — Passo 4: voltas por distância, microsetores, volta ideal, leitura de sessões F1 25 (#8)
+- 2026-12 — Passo 3: gravador e reprodutor de sessões (`drivingai-gravador`) (#3)
+- 2026-12 — Passo 2: leitura da telemetria UDP do F1 25 (2026 Season Pack) (#2)
+- 2026-12 — Passo 1: esqueleto do projeto e verificações em Windows (#1)
+
+## Engenheiro
+- 2026-12-19 — Regras por curva, frases do rádio com as placas, preferências por voz; segurança nunca silenciada (#10)
+
+## Cloud e painel
+- Ainda sem código (planeado: Supabase, painel, histórico, clips).
+
+## Site
+- Ainda sem código (maquetes: site de vendas claro/escuro, página "O que já temos").
+
+## Línguas e vozes
+- Em curso: biblioteca de frases gravadas (Gemini TTS) em PT-PT, PT-BR, ES-ES e EN-GB (branch `passo/voz-biblioteca`).
+
+## Marca e documentos
+- 2026-12-19 — Marca LapsMate: brand book, logótipo claro/escuro, histórico no plano (#9); nome e logótipo (#6)
