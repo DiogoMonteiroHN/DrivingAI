@@ -49,6 +49,8 @@ O código é **open source**; a versão alojada (cloud + IA) é **paga por subsc
 - Compara a volta atual com a melhor do piloto e com uma referência, **por distância**.
 - Métricas por curva: ponto de travagem, velocidade mínima, ponto de aceleração, delta.
 - **Travagem dita em metros, pelas placas da pista** (200/150/100/50 m): "Curva 1: estás a travar na placa dos 150. Trava nos 100." Cada pista guarda a posição das placas.
+- **Mudança por curva:** em que mudança fazer cada curva ("Curva 1 em 3.ª"), a partir da melhor volta do piloto, dos colegas e dos pilotos do mesmo nível.
+- **Velocidade indicada por curva (sobretudo para iniciantes):** a velocidade a que deve chegar ao meio da curva ("Curva 1: 118 km/h no meio"), ajustada ao nível e à volta-alvo. No modo "A começar" o briefing e o mapa mostram, por curva: placa de travagem, mudança e velocidade.
 - Fala nas retas, no máximo uma mensagem por setor (exceto alertas críticos). Frases curtas com números.
 
 ### 4.2 Modos de condução
