@@ -289,6 +289,25 @@ O engenheiro adapta tudo às condições do momento, como um engenheiro real. O 
 - **Sem reinstalar:** ao aceitar, a app descarrega e atualiza-se sozinha em segundos (updater do Tauri, pacote assinado), mantendo definições, preferências e voltas. Se falhar, volta à versão anterior.
 - Correções de segurança críticas podem ser marcadas como obrigatórias, mas também só se instalam com o jogo parado e com aviso.
 
+### 4.29 Verificação do sistema antes de jogar (decidido)
+Os PCs com Windows têm hardware muito diferente. A app verifica tudo **na primeira vez e antes de cada sessão** (em segundos, sem pesar), e mostra o resultado em verde / amarelo / vermelho, com o que fazer em cada caso:
+- **Windows** (versão suportada) e **WebView2** (necessário para a app; se faltar, a app instala-o).
+- **Placa gráfica e drivers:** marca, modelo e versão do driver; se tem **codificador de vídeo** (NVIDIA/AMD/Intel) para os clips (4.27). Sem codificador, os clips desligam-se sozinhos em vez de pesar no jogo.
+- **Processador, memória e espaço em disco** (para gravações e clips).
+- **Áudio:** saída para a voz do engenheiro e microfone para falar; teste de voz com um clique.
+- **Volante e pedais:** deteta o equipamento (todas as marcas) e o botão escolhido para falar.
+- **Telemetria do jogo:** porta UDP livre (20777 por defeito), firewall do Windows, e **se o jogo está mesmo a enviar dados** — se não, mostra o passo a passo para ligar a telemetria UDP no menu do jogo.
+- **Rede:** ligação à cloud (para debrief, setups e clips); sem internet, a app continua a funcionar só com o engenheiro local.
+- Se algo estiver vermelho, a app diz o que não vai funcionar e **desliga essa parte** em vez de arriscar encravar durante o jogo.
+
+### 4.30 Relatórios de erros para o Super Admin (decidido)
+- Se a app **encravar, fechar sozinha ou der um erro**, envia um relatório para o servidor e ele aparece no **Super Admin → Erros**, agrupado por erro, versão da app, Windows e placa gráfica (para ver logo se é um problema de um tipo de hardware).
+- O relatório leva: versão da app, Windows, hardware (placa gráfica, driver, processador, memória), o resultado da verificação do sistema (4.29), o jogo e o passo onde falhou, e o registo técnico dos últimos minutos.
+- **Não leva dados pessoais** (nome, e-mail, morada) nem conversas do rádio; cada relatório tem só um identificador anónimo do PC. Na app há uma opção para desligar o envio automático (fica ligada por defeito) e para ver o que foi enviado.
+- **Botão "Reportar problema"** na app e no site: o piloto descreve o que aconteceu e junta o relatório técnico com um clique. Aparece no mesmo sítio do Super Admin, com resposta por e-mail.
+- No Super Admin: lista de erros com quantos pilotos afetou, alerta por e-mail quando aparece um erro novo ou quando uma versão nova tem muitos erros (para parar essa atualização).
+- Guardado no nosso próprio servidor (Supabase), sem serviços pagos de terceiros; apagado ao fim de 90 dias.
+
 ## 5. Regras e regulamentos
 
 Duas camadas; vale a mais restritiva:

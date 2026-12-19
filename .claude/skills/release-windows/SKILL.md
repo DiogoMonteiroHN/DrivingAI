@@ -28,3 +28,7 @@ description: Build, assinatura, instalador e atualizações do agente para Windo
 ## Desempenho (bloqueia release)
 - Teste de carga: CPU médio < 1%, RAM < 100 MB, 0% GPU durante 30 min a 60 Hz.
 - Prioridade de processo "abaixo do normal"; nenhuma sobreposição no ecrã por defeito.
+
+## Verificação do sistema e relatórios de erros (decidido)
+- Verificação na primeira vez e antes de cada sessão: Windows, WebView2, GPU/driver/codificador de vídeo, CPU/RAM/disco, áudio e microfone, volante/pedais, porta UDP e firewall, chegada real de pacotes do jogo, rede. Resultado verde/amarelo/vermelho; o que falha é desligado em vez de arriscar.
+- Relatórios de erros: panic hook do Rust + falhas do processo → envio para o servidor (endpoint próprio, HTTPS, token da app) → Super Admin "Erros", agrupados por assinatura, versão e hardware. Sem dados pessoais nem rádio; identificador anónimo do PC; envio ligado por defeito com opção de desligar e ver o que foi enviado; retenção 90 dias. Botão "Reportar problema".
