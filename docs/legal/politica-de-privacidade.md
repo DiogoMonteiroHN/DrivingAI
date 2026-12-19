@@ -6,12 +6,12 @@
 [EMPRESA], NIF [NIF], [MORADA], Portugal. Contacto para privacidade: [EMAIL].
 
 ## 2. Que dados tratamos
-- **Conta:** nome e apelido, data de nascimento (para confirmar a idade), email, país, língua, palavra-passe (cifrada), plano, e o nome de piloto público que escolheres.
+- **Conta:** nome e apelido, data de nascimento (para confirmar a idade), email, morada completa e país (para os campeonatos e classificações por país e região, para a faturação e para o envio de prémios), língua, palavra-passe (cifrada), plano, e o nome de piloto público que escolheres.
 - **Página pública (só se a ligares):** o que escolheres mostrar — voltas, licença, datas, país. Nunca a idade, a morada, o email ou o NIF.
 - **Telemetria dos jogos:** voltas, tempos, posição na pista, velocidade, pedais, volante, mudanças, pneus, combustível, setups, condições, incidentes e penalizações.
 - **Perfil do piloto:** nível, licença, indicadores (segurança, ritmo, consistência, estilo), programas de treino, notas e decisões do debrief, preferências de voz.
 - **Voz e transcrição:** quando falas com o engenheiro, o áudio é convertido em texto para responder. Não guardamos o áudio. Guardamos a transcrição de cada sessão (o que o engenheiro disse, as tuas perguntas e respostas, e a conversa do debrief), para a poderes rever e para o engenheiro se lembrar do que foi dito.
-- **Pagamentos:** tratados pelo Stripe; recebemos só o estado da subscrição, o país e os dados de faturação (nome, morada e NIF, pedidos apenas na primeira compra, para emitir a fatura). Não vemos o número do cartão.
+- **Pagamentos:** tratados pelo Stripe; recebemos só o estado da subscrição, o país e os dados de faturação (nome, morada e NIF; o NIF é pedido na primeira compra, para emitir a fatura). Não vemos o número do cartão.
 - **Convites:** código usado, quem convidou, estado do pagamento do convidado.
 - **Site:** dados técnicos (IP, browser, dispositivo) e, se aceitares cookies de marketing, dados de campanhas (ver Política de Cookies).
 

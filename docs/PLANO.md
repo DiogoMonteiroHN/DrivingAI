@@ -214,11 +214,43 @@ O engenheiro adapta tudo às condições do momento, como um engenheiro real. O 
 - No painel: os dois traços de velocidade e o mapa com as curvas pintadas (verde onde és mais rápido, vermelho onde perdes). Na pista: o colega como "fantasma" de referência ("na curva 6 o Rui ganha-te 0,2 s: trava nos 100 e leva mais 8 km/h").
 - Só com colegas da mesma equipa e com voltas nas mesmas condições (4.17). A transcrição do rádio continua privada.
 
-### 4.21 Dados do piloto no registo (e na faturação)
-- **No registo (obrigatório):** nome e apelido, **data de nascimento** (para a idade e para os menores), **país** e e-mail. O nome de piloto público é à parte (pode ser um nickname).
-- **Menores:** abaixo dos 13 anos não se pode registar; entre os 13 e os 16 (idade do consentimento digital varia por país da UE: em Portugal 13) há regras próprias; para pagar é preciso ser maior ou ter o pagamento feito por um adulto. ⚠️ Confirmar as idades por país.
-- **Na primeira compra (obrigatório nesse momento):** morada de faturação e NIF/número fiscal (opcional para consumidor final em Portugal — a confirmar com o software de faturação certificado), recolhidos no checkout do Stripe e passados à faturação. Não se pede a morada a quem só usa o plano grátis: o RGPD obriga a pedir só o que é preciso (minimização), e o plano grátis não precisa de morada.
-- Tudo editável na conta; nada disto aparece na página pública (4.12).
+### 4.21 Dados do piloto no registo (decidido)
+- **Obrigatórios no registo, para todos:** nome e apelido, **data de nascimento**, e-mail, **morada completa** (rua e número, código postal, localidade, distrito/região, **país**). O nome público de piloto é à parte (pode ser um nickname).
+- **Para quê (finalidade, escrita na política de privacidade):** campeonatos e classificações por país e por região (4.22), faturação, e envio de prémios dos campeonatos.
+- **NIF:** pedido na primeira compra (no checkout), opcional para consumidor final — ⚠️ confirmar com o software de faturação certificado.
+- **Menores:** abaixo dos 13 anos não se pode registar; idade do consentimento digital varia na UE (Portugal: 13) — ⚠️ confirmar por país; para pagar é preciso ser maior ou ter o pagamento feito por um adulto.
+- **Confirmar que a morada está certa, sem custos:**
+  1. **Formato por país** (código postal, campos obrigatórios) com os dados abertos de moradas do Google *libaddressinput* (licença Apache 2.0, gratuitos): ex. Portugal `NNNN-NNN`, Espanha 5 dígitos, Brasil `NNNNN-NNN`.
+  2. **Sugestões ao escrever** com o **Photon** (pesquisa de moradas do OpenStreetMap, gratuito): o piloto escolhe a morada da lista, o que corrige erros de escrita e confirma que a rua existe naquele código postal. No início usa-se o serviço público com moderação; com muitos registos, instala-se o Photon no nosso servidor (sem custo de licença). ⚠️ Confirmar limites de uso do serviço público.
+  3. **País coerente:** o país da morada é comparado com o país do acesso (a Vercel dá-o de graça) e, na primeira compra, com o país do cartão no Stripe. Se não bater, pede-se confirmação (pode ser VPN ou viagem) — nunca se bloqueia só por isso.
+  4. **Campeonatos com prémios:** antes de entregar um prémio, confirmar a identidade e a morada do vencedor (ex.: documento ou comprovativo), só a quem ganha.
+- Tudo editável na conta (mudar de país muda a seleção do campeonato só na época seguinte). Nada disto aparece na página pública (4.12), exceto a bandeira do país se o piloto quiser.
+
+### 4.22 Campeonatos por país e entre países
+- **Campeonatos e classificações por país** (ex.: só Portugal), **por região/distrito** e **entre países** (ex.: Portugal vs Espanha, Ibérico, Lusófono PT + BR), sempre por jogo, carro, pista e nível de licença.
+- **Seleções nacionais:** os melhores de cada país formam a equipa do país em eventos entre países; pontos por país somados.
+- Formato: épocas (ex.: mensais), calendário de pistas, pontos, desqualificação por condução suja (licença, 4.11) e por voltas inválidas. Prémios configuráveis no Super Admin.
+- Anti-batota: só contam voltas lidas da telemetria pelo agente, válidas para o jogo e completas; voltas suspeitas (tempos impossíveis, saltos de posição) vão para revisão.
+
+### 4.23 Desafio semanal da comunidade
+- Todas as semanas: **a mesma pista, o mesmo carro e as mesmas condições para todos**, com classificação por licença e por país.
+- O engenheiro prepara o piloto ("o desafio desta semana é Spa à chuva: trava nos 150 na curva 1") e no fim da semana há um resumo e um cartão para partilhar com o resultado e o link de convite.
+- Cria hábito de voltar e dá **conteúdo semanal para as redes** (vencedores, a curva mais difícil, a maior melhoria).
+
+### 4.24 Plano de corrida antes de começar
+- Antes da corrida, o estratega (por trás do engenheiro) propõe o plano: **número de paragens, pneus de cada stint, combustível** (ou nível de energia) e a volta de paragem, com a previsão do tempo (4.17) e o desgaste medido nos treinos.
+- Plano B pronto: "se chover antes da volta 12, paramos para intermédios".
+- Durante a corrida o engenheiro segue o plano e avisa quando mudar ("Safety Car: boa altura para parar").
+
+### 4.25 Pedais e volante (todas as marcas)
+- **Análise pela telemetria do jogo**, que funciona com qualquer marca (Fanatec, Logitech, Thrustmaster, Moza, Simucube…): se chegas a 100% de travão, se travas aos solavancos, se largas o travão cedo demais, se tens acelerador a meio na reta, volante com correções a mais.
+- **Dicas de calibração e force feedback por marca e modelo:** o piloto escolhe o equipamento no perfil e recebe valores recomendados para o jogo e para o software da marca (Fanatec, Logitech G HUB, Thrustmaster, Moza Pit House…). ⚠️ Valores a recolher e confirmar por modelo.
+- **Mais tarde (a confirmar):** ler o equipamento diretamente no Windows (entrada padrão do volante/pedais, só leitura) para verificar a calibração (ex.: o travão não chega a 100%) sem depender do jogo.
+
+### 4.26 Avaliação após um mês (testemunhos verdadeiros)
+- Ao fim de **30 dias de utilização**, a app pede uma avaliação de forma insistente: ecrã próprio ao abrir a app, que volta a aparecer até ser respondido (estrelas + frase + quanto melhorou, com os números reais dele).
+- **Para usar no site** é preciso uma caixa à parte em que o piloto aceita mostrar o nome (ou nickname), a foto e a frase. Mostramos os números reais (ex.: "−1,2 s em Spa em 30 dias").
+- ⚠️ **Regras da UE para avaliações (o que é proibido):** dar vantagens só a quem avalia bem, esconder avaliações negativas ou bloquear a app a quem não avalia. Por isso: pede-se a todos, a resposta pode ser negativa e todas contam para a média publicada; pode haver um botão "agora não" que adia (volta a aparecer), mas não bloqueia o serviço pago; o site diz que as avaliações são de utilizadores verificados.
 
 ## 5. Regras e regulamentos
 
@@ -321,7 +353,7 @@ Como numa equipa real (e na mecânica de "programas de treino" de alguns jogos),
 - **Track Titan, Coach Dave Delta, Garage 61, VRS**: análise pós-sessão e setups; sem regras reais.
 - **O nosso diferencial:** regras reais (parc fermé, limites de pista por curva) + voz ao vivo em PT-PT + análise simples para iniciantes + volta-alvo adaptativa ao piloto + setup validado.
 
-Backlog de ideias (ver pesquisa): spotter completo; chuva e evolução da pista; estratégia ao vivo; análise de inputs/hardware (FFB em clipping, pedais); progressão e "lição da semana"; ligas (SimGrid); biblioteca de pistas; consolas; importação MoTeC e track days reais; VR só com voz.
+Backlog de ideias (ver pesquisa): spotter completo; progressão e "lição da semana"; ligas privadas entre amigos; biblioteca de pistas; consolas; importação MoTeC e track days reais; VR só com voz.
 
 ## 6B. Melhorias antes de vender
 1. Perfil e nível do piloto + volta-alvo adaptativa (§4.6).
