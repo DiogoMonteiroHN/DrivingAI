@@ -287,7 +287,11 @@ O engenheiro adapta tudo às condições do momento, como um engenheiro real. O 
   - **Modo leve:** 720p a 30 imagens/s com menos qualidade (≈ 2–3 Mbit/s), buffer mais curto (15 s) e só os momentos principais (volta recorde e desafio semanal).
   - **PC normal ou forte:** 720p a 30 imagens/s (≈ 4–5 Mbit/s), buffer de 20–30 s, todos os momentos.
   - **Vigilância durante o jogo:** se a app notar que o PC está a sofrer (processador ou placa gráfica perto do máximo, ou a telemetria do jogo a chegar com atrasos), pausa a gravação sozinha e diz-lho no fim da sessão — nunca a meio da condução.
-  - **Envio para a cloud só depois da sessão** e com velocidade limitada, para não roubar internet a quem joga online.
+  - **Envio para a cloud só depois da sessão (decidido), com velocidade que se adapta:**
+    - **À internet do piloto:** a app mede a velocidade de envio real da ligação (nos próprios envios, sem testes pesados) e usa só uma parte dela (ex.: até metade), para o resto da casa não sentir.
+    - **Ao que o piloto está a fazer:** usa o serviço de transferências em segundo plano do próprio Windows (BITS), que só aproveita a internet que está livre e abranda sozinho quando outra aplicação precisa (jogos online, chamadas, streaming). Se começar outra sessão de jogo, o envio **pausa** e continua no fim.
+    - **Ligações limitadas:** em redes com limite de dados (o Windows indica-o, ex.: hotspot do telemóvel) não envia, a não ser que o piloto autorize.
+    - Nas definições: "enviar só quando o PC está parado", limite máximo de velocidade, ou enviar já.
 - ⚠️ Confirmar as regras de vídeo dos jogos (EA, iRacing…) para partilhar imagens do jogo nas redes; para já, uso pessoal e partilha pelo próprio piloto.
 
 ### 4.28 Atualizações da app no Windows (decidido)
