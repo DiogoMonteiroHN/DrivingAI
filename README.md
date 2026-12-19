@@ -1,0 +1,17 @@
+# DrivingAI
+
+Engenheiro de corrida com IA para sim racing: avisos de voz em tempo real enquanto conduzes, análise de cada volta na web e sugestões de setup que respeitam as regras reais da categoria (incluindo parc fermé).
+
+> Em planeamento. Nome provisório. Não afiliado à Formula One Group, FIA, EA, iRacing ou Kunos Simulazioni; os nomes dos jogos aparecem apenas para indicar compatibilidade.
+
+- **Plano:** [`docs/PLANO.md`](docs/PLANO.md)
+- **Pesquisa de regulamentos:** [`docs/pesquisa/regulamentos.md`](docs/pesquisa/regulamentos.md)
+- **Maquetes:** https://claude.ai/artifact/FZXJxCrLvVSptw15LjyDnz (privadas por agora)
+- **Skills para o Claude Code:** [`.claude/skills/`](.claude/skills/)
+
+## Arquitetura (resumo)
+- **Agente no PC (Windows 11, Rust + Tauri):** lê a telemetria do jogo, fala contigo, consome < 1% de CPU.
+- **Cloud (Vercel + Supabase):** painel web, histórico e engenheiro de setup com IA.
+
+## Contribuir
+O projeto é open source. Licença a definir (proposta: AGPL-3.0).

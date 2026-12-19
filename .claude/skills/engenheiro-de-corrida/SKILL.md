@@ -1,0 +1,32 @@
+---
+name: engenheiro-de-corrida
+description: Regras do engenheiro de corrida em tempo real — avisos de voz locais (travagens, saídas de curva, pneus), modos de condução (qualificação, corrida, poupar pneus/combustível, atacar, defender) e voz (Piper/Kokoro, STT com push-to-talk). Usar ao escrever lógica de avisos ou de voz no agente.
+---
+
+# Engenheiro de corrida (tempo real, no PC)
+
+## Latência e recursos
+- Os avisos durante a volta são decididos LOCALMENTE por regras (sem LLM): objetivo < 100 ms do evento à voz.
+- Orçamento do agente: < 1% CPU médio, < 100 MB RAM, 0% GPU. Nada de modelos de linguagem locais.
+- TTS local (Piper; Kokoro como opção) ou frases pré-geradas em cache. STT só enquanto o botão de push-to-talk está carregado.
+
+## Quando falar
+- Nunca a meio de uma curva rápida: fila de mensagens com prioridade, faladas nas retas ou zonas calmas (detetadas pela posição na volta).
+- No máximo 1 mensagem por setor, salvo alertas críticos (pneu furado, dano, bandeira).
+- Frases curtas, concretas, com número: "Trava 5 m mais tarde na T1", não "melhora a travagem".
+
+## Modos
+| Modo | Foco |
+|---|---|
+| Qualificação | volta única no limite: travagem tardia, rotação, zebras |
+| Corrida | consistência, temperatura e desgaste dos pneus |
+| Poupar pneus | evitar patinagem e deslizamento, saídas suaves (curvas em U) |
+| Poupar combustível | lift-and-coast, mudanças mais cedo |
+| Atacar / Defender | linhas para ultrapassar / proteger o interior |
+
+## Comparação
+- Comparar com a melhor volta do piloto e com uma volta de referência, por distância na volta (não por tempo).
+- Métricas por curva: ponto de travagem, velocidade mínima, ponto de aceleração, tempo ganho/perdido.
+
+## IA na cloud
+- Só para perguntas do piloto e estratégia/setup (entre voltas, nas boxes). Nunca bloquear o loop de tempo real à espera da cloud.

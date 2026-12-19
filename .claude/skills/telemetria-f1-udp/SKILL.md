@@ -1,0 +1,27 @@
+---
+name: telemetria-f1-udp
+description: Ler e interpretar a telemetria UDP dos jogos EA SPORTS F1 (F1 24, F1 25 e 2026 Season Pack) no agente Rust. Usar ao escrever ou alterar o parser de pacotes, a deteção de sessão/parc fermé, ou o botão "UDP Action" para falar com o engenheiro.
+---
+
+# Telemetria UDP dos jogos F1 (EA)
+
+## Fonte de verdade
+- A especificação oficial é publicada pela EA nos fóruns ("F1® 25 UDP Specification", e a versão do 2026 Season Pack). Guarda uma cópia em `docs/especificacoes/` e cita a versão no código.
+- Nunca adivinhar offsets: cada struct do parser tem de corresponder à especificação, com `#[repr(C, packed)]` e um teste com um pacote real gravado.
+
+## Regras do agente
+- Escutar em `127.0.0.1:20777` (configurável). O jogo escolhe o formato UDP (ex.: 2025) no menu de telemetria: ler `packetFormat` e `gameYear` do cabeçalho e recusar formatos desconhecidos com um aviso claro.
+- Frequência: o jogo envia até 60 Hz. O parser não pode alocar memória por pacote; reutilizar buffers.
+- Pacotes essenciais: Motion, Session, Lap Data, Event, Car Setups, Car Telemetry, Car Status, Car Damage, Session History, Tyre Sets.
+- Eventos (`Event`): tratar `BUTN` (botões) — `uint32 buttonStatus` com bit flags, incluindo "UDP Action 1–12" = `0x00100000` … `0x80000000` (cada uma o dobro da anterior; valores de uma cópia não oficial da especificação — confirmar na oficial). O utilizador associa uma UDP Action a um botão livre do volante nos controlos do jogo; o agente usa-a como push-to-talk.
+- Session: `m_parcFermeRules` (0 desligado, 1 ligado) e `m_ruleSet` dizem se o parc fermé está ativo. Infração ID 49 = "Parc Fermé change".
+- Car Setups (ID 5): só o próprio carro em multijogador.
+- Bug conhecido (F1 25): pacotes de botão antes do início da corrida podem vir com `gameYear`, `frameIdentifier` e `overallFrameIdentifier` a 0 — não usar esses campos para validar eventos de botão.
+
+## Sessão e regras
+- Detetar o tipo de sessão (treinos, qualificação, sprint, corrida, contra-relógio) a partir do pacote Session e entregar ao módulo `regulamentos` para decidir se há parc fermé.
+- Gravar cada volta comprimida (ex.: zstd) para envio à cloud; nunca enviar a 60 Hz em tempo real.
+
+## Testes
+- Fixtures: ficheiros `.bin` de pacotes reais em `agent/tests/fixtures/f1-25/`.
+- Cada tipo de pacote tem um teste de parse com valores conhecidos.

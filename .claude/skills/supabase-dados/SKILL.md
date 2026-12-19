@@ -1,0 +1,20 @@
+---
+name: supabase-dados
+description: Esquema da base de dados Supabase (Postgres), Storage e Auth do DrivingAI — utilizadores, sessões, voltas, resumos por curva, setups, subscrições. Usar ao criar migrações, políticas RLS ou consultas.
+---
+
+# Dados no Supabase
+
+## Princípios
+- Telemetria bruta NUNCA vai para tabelas: cada volta é um ficheiro comprimido no Storage (`laps/<user_id>/<session_id>/<lap>.zst`).
+- Nas tabelas ficam só resumos (tempos, setores, perdas por curva, pneus), para não estourar o plano.
+- RLS ligada em todas as tabelas; cada linha tem `user_id` e a política é `user_id = auth.uid()`.
+- Migrações em `supabase/migrations/`, nunca alterações manuais no painel.
+
+## Tabelas iniciais
+- `profiles` (id = auth.users.id, nome, plano)
+- `sessions` (id, user_id, jogo, ano_regras, pista, carro, tipo_sessao, condicoes jsonb, criado_em)
+- `laps` (id, session_id, numero, tempo_ms, s1_ms, s2_ms, s3_ms, valida, ficheiro_storage)
+- `corner_metrics` (lap_id, curva, travagem_m, vmin_kmh, aceleracao_m, delta_ms)
+- `setups` (id, session_id, origem [jogo|ia], valores jsonb)
+- `subscriptions` (user_id, fornecedor, estado, plano, renova_em) — escrita só pelo webhook de pagamentos (service role).
