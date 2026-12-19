@@ -1,5 +1,5 @@
 """Gera as versões -claro/-escuro do logótipo e do ícone a partir do original (corretor branco opaco).
-Uso: python3 gerar-versoes.py (na pasta docs/marca/logo)."""
+Uso: python3 gerar-versoes.py (de qualquer pasta). Requer: numpy, Pillow."""
 import os
 import numpy as np
 from PIL import Image, ImageFilter
@@ -35,6 +35,8 @@ rows = (alpha[y0:y1, x0:x1] > 0.15).any(axis=1)
 gap = None
 for i in range(len(rows)//3, len(rows)):
     if not rows[i]: gap = i; break
+if gap is None:
+    raise SystemExit('Não encontrei o espaço entre o monograma e o nome: o original mudou?')
 iy1 = y0 + gap
 build([36,35,31], os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lapsmate-icone-claro.png'), (x0,y0,x1,iy1+4))
 build([244,239,230], os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lapsmate-icone-escuro.png'), (x0,y0,x1,iy1+4))

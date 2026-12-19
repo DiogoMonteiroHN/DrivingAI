@@ -37,6 +37,6 @@ A fonte da verdade é `docs/marca/BRAND-BOOK.md` (logótipo, cores claro/escuro,
 - Comparações: piloto na cor do texto vs referência em cobre (diferem em luminosidade e tom). Nunca azul.
 - Tempos em monoespaçada; deltas com sinal (+/−) e cor.
 - Animações com propósito (desenhar traço de velocidade, entrar secções) e respeitar `prefers-reduced-motion`.
-- Contraste ≥ 4.5:1; botões ≥ 44 px; funcionar em telemóvel.
+- Contraste ≥ 4,5:1 (no fundo; ver BRAND-BOOK para as superfícies); botões ≥ 44 px; funcionar em telemóvel.
 - Prints reais do painel no site — nada de números inventados no marketing.
 - Marcas: nunca usar "F1"/logos EA/FIA como marca nossa; só "compatível com …" e o aviso de não afiliação no rodapé.

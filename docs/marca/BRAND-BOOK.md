@@ -17,7 +17,7 @@ O LapsMate usa-se durante horas, muitas vezes à noite, ao lado do jogo. **Cansa
 - **Escuros quentes, não pretos azulados:** o modo escuro usa grafite quente `#2A2724`, não `#000` nem cinzentos frios.
 - **O utilizador escolhe o modo (claro ou escuro), sempre.** Nunca muda sozinho nem segue o modo do computador. A escolha fica guardada na conta (e no browser antes do login) e vale no site, no painel, no ecrã ao vivo e na app do PC.
 - **Modo inicial, até o utilizador escolher:** escuro no ecrã ao vivo e na app do PC; claro (papel) no site e no painel.
-- **Modo noite** (opção que o piloto liga e desliga; nunca automática): baixa o brilho do texto (`#E8DFD0`) e tira saturação aos verdes e roxos.
+- **Modo noite** (opção que o piloto liga e desliga; nunca automática): baixa o brilho do texto (`#E8DFD0`) e usa dados menos saturados: roxo `#A88AD6`, verde `#6FB88E`, amarelo `#D9B451`, vermelho `#DC7A63` (todos ≥ 4,5:1 em `#2A2724`; valores a confirmar com o designer).
 - Sem animações a piscar nem fundos animados; no ecrã ao vivo só se mexe o que é dado.
 
 ## 3. Logótipo
@@ -25,11 +25,12 @@ O monograma **LM** desenha as duas letras como o traçado de uma pista visto de 
 
 | Ficheiro | Quando usar |
 |---|---|
-| `lapsmate-logo-claro.png` | Logótipo completo em fundos claros (papel, branco) |
+| `lapsmate-logo-claro.png` | Logótipo completo em fundos claros (papel; branco só em materiais impressos) |
 | `lapsmate-logo-escuro.png` | Logótipo completo em fundos escuros (grafite) |
 | `lapsmate-icone-claro.png` / `lapsmate-icone-escuro.png` | Só o monograma: cabeçalhos da app e do site, ícone da app |
 | `lapsmate-avatar.png` | Avatar redondo das redes sociais |
 | `lapsmate-logo-original.png` | Original gerado (não usar diretamente) |
+| `lapsmate-logo-transparente.png`, `lapsmate-logo-fundo-escuro.png`, `lapsmate-icone-transparente.png`, `lapsmate-icone-fundo-escuro.png` | **Antigos, não usar:** o branco do corretor fica transparente. Substituídos pelas versões `-claro`/`-escuro`. |
 
 As versões `-claro`/`-escuro` têm o corretor com o branco opaco (corrige o problema das versões transparentes antigas). São geradas por `gerar-versoes.py`.
 
@@ -39,7 +40,7 @@ As versões `-claro`/`-escuro` têm o corretor com o branco opaco (corrige o pro
 - **Área livre** à volta: pelo menos a altura do "L" do monograma, em todos os lados.
 - **Tamanho mínimo:** logótipo completo 96 px de largura; monograma 32 px. Abaixo disso (favicon 16–24 px) usar a versão de favicon com traço grosso — **por fazer** pelo designer.
 - **Não fazer:** mudar as cores, esticar, rodar, pôr sombra ou contorno, pôr sobre fotos com muito detalhe, pôr o corretor noutra cor, usar o monograma sem o corretor, juntar logótipos de jogos ou da F1.
-- **Por fazer (designer):** redesenho em vetor (SVG), versão de favicon, confirmar termos de uso da imagem gerada com IA (ver `docs/nome/proposta-de-nomes.md`).
+- **Por fazer (designer):** redesenho em vetor (SVG), versão de favicon, ícone quadrado da app (256×256 e .ico), confirmar termos de uso da imagem gerada com IA (ver `docs/nome/proposta-de-nomes.md`).
 
 ## 4. Cores
 
@@ -86,7 +87,8 @@ As versões `-claro`/`-escuro` têm o corretor com o branco opaco (corrige o pro
 | Vermelho — perdes muito / travão | `#EE6A52` | `#C23A22` |
 | Cobre — DRS, Overtake, referência nas comparações | `#E0915A` | `#9C5222` |
 
-- Todas com contraste ≥ 4,5:1 no respetivo fundo (exceto "apagado", só decorativo).
+- Contraste ≥ 4,5:1 no **fundo** de cada modo (exceto "apagado", só decorativo). Nas **superfícies** alguns tons ficam abaixo (escuro: vermelho 4,3:1 na superfície e 3,9:1 na superfície 2; roxo 4,1:1 na superfície 2; claro: verde, amarelo e vermelho ≈ 4,3:1 na superfície 2): aí usar as cores de dados só em elementos grandes (números ≥ 24 px, barras, quadrados do mapa), nunca em texto pequeno.
+- O botão vermelho no fundo escuro tem 2,7:1 com o fundo: o texto branco (5,5:1) é que identifica o botão; nos ecrãs escuros o botão leva um contorno de 1 px `#EE6A52` para chegar a 3:1.
 - **Vermelho corretor ≠ vermelho de dados.** O `#CD1E26` é marca e ação (botões); o `#EE6A52`/`#C23A22` é "perdes tempo". Nunca usar o vermelho corretor em gráficos.
 - **Comparações:** o piloto na cor do texto, a referência em cobre (diferem em luminosidade e tom; funciona para daltónicos).
 - O amarelo deixa de ser cor de botão: passa a ser só dado.
@@ -110,7 +112,7 @@ Todas são gratuitas (Google Fonts, licença OFL) e ficam alojadas no nosso serv
 ## 7. Aplicação por produto
 | Produto | Modo | Notas |
 |---|---|---|
-| **App no PC (Windows)** | Escuro | Mínima: monograma + estado, botão falar, modo, rádio. Ícone da app: monograma claro sobre grafite. |
+| **App no PC (Windows)** | Escuro de início; o utilizador escolhe | Mínima: monograma + estado, botão falar, modo, rádio. Ícone da app: `lapsmate-icone-escuro.png` (traço claro) sobre grafite — **por fazer:** versão quadrada em alta resolução / vetor (ícone Windows 256×256) pelo designer. |
 | **Ecrã ao vivo** (2.º ecrã, tablet, telemóvel) | Escuro de início; o utilizador escolhe | Canvas 2D por software, 20–30 Hz. Cores de dados de 4.4. |
 | **Painel web** (análise, setup, debrief, licença…) | Claro de início; o utilizador escolhe (botão claro/escuro) | Cabeçalho com a composição horizontal do logótipo. |
 | **Site de vendas** | Claro de início (papel); o utilizador escolhe | Botão principal vermelho corretor, um por ecrã; no telemóvel botão fixo em baixo. Tabela "a concorrência vs LapsMate" com ✓/✕, sem nomear concorrentes. |
@@ -125,28 +127,28 @@ Todas são gratuitas (Google Fonts, licença OFL) e ficam alojadas no nosso serv
 - Marcas de terceiros só como texto: "compatível com F1® 25 e iRacing", com aviso de não afiliação no rodapé.
 
 ## 9. Domínios
-Verificado a **19/12/2026** nos serviços RDAP oficiais dos registos (404 = sem registo). **A disponibilidade pode mudar a qualquer momento; confirmar no momento da compra.** Ainda não registámos nada.
+Consultado a **19/12/2026** nos serviços RDAP oficiais dos registos. "Sem registo" quer dizer que o RDAP não devolveu nenhum registo — **não prova que se possa comprar** (pode estar reservado, ser premium ou o RDAP estar incompleto). **Confirmar no registador no momento da compra.** Ainda não registámos nada.
 
-| Domínio | Estado a 19/12 | Recomendação | Para quê |
+| Domínio | RDAP a 19/12 | Recomendação (se o registador confirmar) | Para quê |
 |---|---|---|---|
-| **lapsmate.com** | livre | **Registar já** | Site principal (global) |
-| **lapsmate.app** | livre | **Registar já** | App e links curtos: `lapsmate.app/r/CÓDIGO` (convites), redireciona para o .com |
+| **lapsmate.com** | sem registo | **Registar já** | Site principal (global) |
+| **lapsmate.app** | sem registo | **Registar já** | App e links curtos: `lapsmate.app/r/CÓDIGO` (convites), redireciona para o .com |
 | **lapsmate.pt** | por confirmar (sem RDAP público) | Registar | Portugal; redireciona para `/pt` |
-| **lapsmate.com.br** | livre | Registar | Brasil; redireciona para `/br` (exige CPF/CNPJ no registro.br) |
+| **lapsmate.com.br** | sem registo | Registar | Brasil; redireciona para `/br` (o registro.br pede CPF/CNPJ — confirmar) |
 | **lapsmate.es** | por confirmar | Registar | Espanha; redireciona para `/es` |
 | **lapsmate.eu** | por confirmar | Opcional | Proteção na UE |
-| lapsmate.net | livre | Opcional | Proteção |
-| lapsmate.io | livre | Opcional | Proteção / documentação técnica |
+| lapsmate.net | sem registo | Opcional | Proteção |
+| lapsmate.io | sem registo | Opcional | Proteção / documentação técnica |
 | lapsmate.gg | por confirmar | Opcional | Comunidade de jogos |
-| lapsmate.racing | livre | Opcional | Campanhas |
-| lapsmate.co | livre | Não | Confunde-se com .com |
+| lapsmate.racing | sem registo | Opcional | Campanhas |
+| lapsmate.co | sem registo | Não | Confunde-se com .com |
 | lapmate.com / lapmate.app (sem "s") | **registados por terceiros** | — | Risco de confusão; ver nota de marcas |
 
 **Mínimo para começar:** lapsmate.com + lapsmate.app + lapsmate.pt + lapsmate.com.br. O resto é proteção, a decidir com o orçamento.
 
 **Preços:** dependem do registador e mudam; confirmar no momento da compra (por isso não pomos valores aqui).
 
-**Onde registar:** um registador que aceite todas as extensões e tenha DNS bom e barato (ex.: Cloudflare Registrar a preço de custo para .com/.net/.app; .pt num registador acreditado pelo DNS.PT; .com.br no registro.br). DNS a apontar para a Vercel (site) e e-mails com SPF, DKIM e DMARC desde o primeiro dia.
+**Onde registar:** um registador que aceite todas as extensões e tenha DNS bom e barato (ex.: Cloudflare Registrar, a preço de custo para .com/.net/.app — confirmar; .pt num registador acreditado pelo DNS.PT; .com.br no registro.br). DNS a apontar para a Vercel (site) e e-mails com SPF, DKIM e DMARC desde o primeiro dia.
 
 **E-mails:** `ola@lapsmate.com` (geral), `suporte@`, `faturacao@`, `privacidade@` (pedido nos textos legais), `seguranca@` (no `SECURITY.md`).
 

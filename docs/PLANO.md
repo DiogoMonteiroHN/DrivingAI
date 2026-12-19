@@ -159,11 +159,12 @@ Uma área pública no site (também ótima para SEO e para o tráfego pago):
 - O áudio não é guardado por defeito — só o texto. O agente no PC envia a transcrição com as voltas; sem internet, guarda e envia depois.
 
 ### 4.14 Histórico e comparação no tempo
-- **Tudo fica guardado, para sempre enquanto a conta existir:** sessões, voltas, microsetores, setups, transcrição do rádio, licença e progresso — **de cada piloto e de cada equipa**.
+- **Tudo fica guardado enquanto a conta estiver ativa** (finalidade: comparar a evolução do piloto e da equipa): sessões, voltas, microsetores, setups, transcrição do rádio, licença e progresso — **de cada piloto e de cada equipa**.
+- **Contas inativas:** sem login há 2 anos, aviso por e-mail; sem resposta em 60 dias, os dados são apagados (valor configurável no Super Admin; texto a refletir na política de privacidade). O piloto pode também ligar a eliminação automática das transcrições do rádio (ex.: ao fim de 12 meses).
 - **Comparar com o passado:** filtros "há 1 semana", "há 1 mês", "há 1 ano" ou uma data à escolha, na mesma pista, carro e condições (seco/chuva). Mostra a diferença e onde se ganhou ou perdeu tempo (curvas, travagens, consistência).
-- **Vistas por período:** semana, mês e ano, com a melhor volta, a consistência e as skills dominadas em cada período.
-- **Equipa:** a mesma comparação para a equipa inteira (média e melhor de cada piloto) e por piloto, só visível para os membros da equipa.
-- **Dados:** voltas guardadas comprimidas; resumos por semana/mês/ano pré-calculados para os filtros serem rápidos. O piloto pode exportar e apagar o seu histórico (RGPD). Quando um piloto sai de uma equipa, os dados pessoais saem com ele; a equipa fica só com os agregados anónimos.
+- **Vistas por período:** semana, mês e ano, com a melhor volta, a consistência e as competências dominadas em cada período.
+- **Equipa:** a mesma comparação para a equipa inteira (média e melhor de cada piloto) e por piloto, só visível para os membros atuais da equipa. A **transcrição do rádio de cada piloto é privada** por defeito (os colegas não a leem). Ao entrar numa equipa, o piloto vê o que os colegas vão poder ver.
+- **Dados:** voltas guardadas comprimidas; resumos por semana/mês/ano pré-calculados para os filtros serem rápidos. O piloto pode exportar e apagar o seu histórico (RGPD). Quando um piloto sai de uma equipa, os dados pessoais deixam de ser visíveis para ela e os resumos da equipa são **recalculados sem ele** (em equipas pequenas um agregado não é anónimo).
 - Maquete: "Web — o meu progresso".
 
 ## 5. Regras e regulamentos
@@ -382,7 +383,7 @@ Preço = custo médio por utilizador Pro × margem, medido na Fase 2. No site fi
 - RGPD: dados de telemetria são do utilizador; exportar e apagar conta.
 
 ## 10. Design
-- Tema escuro "pit wall"; laranja = tu, azul = referência, roxo = melhor volta. Detalhes na skill `design-web` e nas maquetes.
+- Fonte da verdade: `docs/marca/BRAND-BOOK.md` (pouca luz azul, nenhum azul; modo claro e escuro escolhidos pelo utilizador; piloto na cor do texto vs referência em cobre; roxo = melhor). Detalhes na skill `design-web` e nas maquetes.
 
 ## 11. Skills do projeto (`.claude/skills/`)
 `telemetria-f1-udp`, `telemetria-iracing-acc`, `regulamentos-e-parc-ferme`, `engenheiro-de-corrida`, `engenheiro-de-setup`, `supabase-dados`, `pagamentos-subscricoes`, `design-web`, `release-windows`, `equipa-virtual`. Plugin **Superpowers** ativo em `.claude/settings.json`.
