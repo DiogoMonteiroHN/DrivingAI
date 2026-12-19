@@ -552,4 +552,3 @@ fn other_buttons_and_another_action_do_nothing() {
     p.on_datagram(&buttons_event(0), 3_100);
     assert_eq!(p.take_talk_events(), vec![PttEvent::Repeat]);
 }
-
