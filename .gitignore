@@ -9,3 +9,6 @@ node_modules/
 
 # Áudio bruto da biblioteca de voz (MP3 originais, regeneráveis)
 /agent/voice/.bruto/
+
+# Cache do Python
+__pycache__/

@@ -1,0 +1,11 @@
+{
+ "modelo_whisper": "large-v3",
+ "verificados": 50,
+ "suspeitos": {
+  "energy.overtake_use_exit": {
+   "texto": "Usa-o à saída da",
+   "ouvido": "Uzo Açaí da Dama",
+   "semelhanca": 0.69
+  }
+ }
+}

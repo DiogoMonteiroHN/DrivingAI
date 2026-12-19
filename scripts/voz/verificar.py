@@ -4,7 +4,8 @@ Não avalia o sotaque (isso é ao ouvido); apanha palavras trocadas, cortes mal 
 nos lotes e pedaços vazios.
 
 Uso:  pip install faster-whisper
-      python3 scripts/voz/verificar.py --lingua pt-PT [--ids corner.*] [--modelo small]
+      python3 scripts/voz/verificar.py --lingua pt-PT [--ids corner.*] [--modelo large-v3]
+      (o modelo "small" dá falsos alarmes em pedaços com menos de 1 s; usar large-v3.)
 Escreve agent/voice/<lingua>/verificacao.json com os pedaços suspeitos.
 """
 
@@ -53,7 +54,7 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--lingua", required=True)
     p.add_argument("--ids", default="")
-    p.add_argument("--modelo", default="small")
+    p.add_argument("--modelo", default="large-v3")
     a = p.parse_args()
     from faster_whisper import WhisperModel
 
@@ -62,7 +63,8 @@ def main() -> None:
     modelo = WhisperModel(a.modelo, device="cpu", compute_type="int8")
     suspeitos, total = {}, 0
     for i, e in sorted(man["frases"].items()):
-        if filtros and not any(i.startswith(f.rstrip("*")) for f in filtros):
+        if filtros and not any(i == f or (f.endswith("*") and i.startswith(f[:-1]))
+                               for f in filtros):
             continue
         total += 1
         segs, _ = modelo.transcribe(
