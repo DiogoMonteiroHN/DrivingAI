@@ -81,6 +81,7 @@ Para quem gosta de ver gráficos enquanto conduz: mapa com o carro, velocidade, 
 - Sem animações CSS, sombras, `blur`, `backdrop-filter` ou vídeo; desenhar só o que mudou; parar tudo quando o separador não está visível.
 - Opcional: abrir a página numa janela do browser com aceleração por hardware desligada (afeta só esse perfil do browser) — a medir.
 - **Critério:** com o ecrã ao vivo aberto, o jogo não pode perder FPS de forma mensurável e a placa gráfica não pode subir mais de ~1% — testar na Fase 1.
+- O ecrã mostra primeiro o essencial (onde ganhas/perdes, microsetores, volta ideal, alvo). A equipa virtual fica num painel fechado por defeito, uma linha por engenheiro.
 - A voz continua a ser o canal principal; o ecrã ao vivo nunca pode atrasar o loop de tempo real.
 
 ### 4.6 Perfil e nível do piloto
