@@ -7,6 +7,7 @@ Engenheiro de corrida com IA para sim racing: avisos de voz em tempo real enquan
 - **Plano:** [`docs/PLANO.md`](docs/PLANO.md)
 - **Pesquisa de regulamentos:** [`docs/pesquisa/regulamentos.md`](docs/pesquisa/regulamentos.md)
 - **Maquetes:** https://claude.ai/artifact/FZXJxCrLvVSptw15LjyDnz (privadas por agora)
+- **Marcas e licenças (para mais tarde):** [`docs/legal/marcas-e-licencas.md`](docs/legal/marcas-e-licencas.md)
 - **Skills para o Claude Code:** [`.claude/skills/`](.claude/skills/)
 
 ## Arquitetura (resumo)

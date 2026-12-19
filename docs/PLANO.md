@@ -241,6 +241,7 @@ O simulador também é uma ferramenta de treino para quem corre na vida real:
 Preço = custo médio por utilizador Pro × margem, medido na Fase 2. No site fica `[PREÇO]` até lá.
 
 ## 9. Marca e aspetos legais
+- **Para já só texto** ("compatível com …"), sem logótipos nem capas dos jogos. Contactos de licenciamento e registo de marca: [`docs/legal/marcas-e-licencas.md`](legal/marcas-e-licencas.md).
 - Não usar "F1", "Formula 1", logótipos da EA/FIA ou nomes de equipas como marca nossa. Só "compatível com EA SPORTS F1® 25" e aviso de não afiliação.
 - RGPD: dados de telemetria são do utilizador; exportar e apagar conta.
 
