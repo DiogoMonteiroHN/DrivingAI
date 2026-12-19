@@ -70,12 +70,18 @@ Curvas em **V** (travagem tardia, rotação rápida, aceleração cedo — curva
 Como na F1 real, só o **engenheiro de corrida** fala com o piloto. Por trás dele há especialistas virtuais que trabalham em silêncio: performance/treinador, spotter, diretor desportivo (regras e limites de pista), pneus, energia/combustível, estratega, meteorologia, setup e sistemas. O engenheiro escolhe o que dizer e quando (uma mensagem de cada vez, nas retas, segurança primeiro). Detalhes na skill `equipa-virtual`.
 Fontes: [F1 — pit wall](https://www.formula1.com/en/latest/article/the-insiders-guide-to-the-pit-wall.CFwHwjTcLNO5Gf4B3Dy4o), [Mercedes — engenheiros de pista](https://mercedesamgf1.com/news/insight-the-trackside-engineers), [Red Bull — sala de operações](https://www.redbull.com/int-en/red-bull-racing-inside-top-secret-ops-room).
 
-### 4.5 Ecrã ao vivo (segundo monitor)
-Para quem gosta de ver gráficos enquanto conduz: o browser num segundo ecrã mostra em tempo real o mapa com o carro, velocidade, acelerador, travão, mudança, delta para a volta-alvo e os avisos do engenheiro.
-- **Mesmo PC (recomendado):** o agente abre um WebSocket em `localhost`; a página `/ao-vivo` liga-se diretamente — latência de milissegundos, sem passar pela cloud e sem custos. A ~20–30 Hz (dados já reduzidos pelo agente) para não pesar.
-- **Outro dispositivo (tablet/telemóvel):** pela rede local (IP do PC) ou, mais tarde, por relay na cloud (ex.: Supabase Realtime) com mais latência.
-- **A confirmar:** regras dos browsers para páginas HTTPS a ligar a `ws://localhost` (Private Network Access no Chrome); alternativa: o agente serve a própria página local.
-- A voz continua a ser o canal principal; o ecrã ao vivo é opcional e nunca pode atrasar o loop de tempo real.
+### 4.5 Ecrã ao vivo (segundo monitor, tablet ou telemóvel)
+Para quem gosta de ver gráficos enquanto conduz: mapa com o carro, velocidade, acelerador, travão, mudança, delta para a volta-alvo, pneus e os avisos do engenheiro. **Duas opções, o utilizador escolhe:**
+1. **No mesmo PC (`localhost`, só CPU):** o agente serve a página `http://localhost:<porta>/ao-vivo` e envia os dados por WebSocket local. Sem cloud, sem custos, latência de milissegundos.
+2. **Noutro dispositivo (tablet/telemóvel):** a mesma página pela rede de casa (`http://<IP-do-PC>:<porta>`, com QR code na app). Mais tarde, opcional: relay pela cloud para ver fora de casa.
+
+**Para não usar a placa gráfica (o jogo precisa dela toda):**
+- O agente reduz os dados antes de enviar: **20–30 atualizações por segundo** (configurável), mensagens binárias pequenas.
+- Gráficos em **Canvas 2D por software**: `getContext('2d', { willReadFrequently: true })` faz o Chrome/Edge desenhar no CPU; nada de WebGL.
+- Sem animações CSS, sombras, `blur`, `backdrop-filter` ou vídeo; desenhar só o que mudou; parar tudo quando o separador não está visível.
+- Opcional: abrir a página numa janela do browser com aceleração por hardware desligada (afeta só esse perfil do browser) — a medir.
+- **Critério:** com o ecrã ao vivo aberto, o jogo não pode perder FPS de forma mensurável e a placa gráfica não pode subir mais de ~1% — testar na Fase 1.
+- A voz continua a ser o canal principal; o ecrã ao vivo nunca pode atrasar o loop de tempo real.
 
 ### 4.6 Perfil e nível do piloto
 - Na conta: nível de partida (iniciante, intermédio, avançado, profissional/piloto real) e ajudas usadas.
