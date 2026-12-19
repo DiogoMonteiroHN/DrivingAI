@@ -434,7 +434,7 @@ Backlog de ideias (ver pesquisa): spotter completo; progressão e "lição da se
 2. Mapa real da pista (§4.7).
 3. Confirmar a especificação oficial do F1 25 (descarregar do fórum da EA) e os campos não confirmados.
 4. Ler os termos de uso do iRacing e da EA sobre apps comerciais.
-5. Testar a voz em PT-PT: Piper vs Kokoro vs ElevenLabs (qualidade, atraso, custo).
+5. Testar a voz em PT-PT: Piper vs ElevenLabs vs Azure (qualidade, atraso, custo) — ver `docs/pesquisa/vozes.md`; proposta: biblioteca de frases gravada + Azure para frases livres + Piper offline.
 6. Grupo de pilotos de teste (iniciantes e rápidos) com métricas: décimas ganhas por semana, "a dica ajudou/atrapalhou".
 7. Privacidade (RGPD): Termos e Política de Privacidade aceites no registo (sem pop-ups extra), exportar/apagar dados — ver `docs/legal/privacidade.md`.
 8. Ecrã ao vivo no segundo monitor (§4.5).
