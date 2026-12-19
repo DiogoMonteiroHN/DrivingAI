@@ -1,0 +1,376 @@
+//! Preferências do piloto: como e quando o engenheiro fala.
+//!
+//! O piloto manda no estilo (quando ouvir, quanto detalhe, de que temas) e a escolha fica
+//! guardada na memória do perfil, como tudo o resto. O que é segurança ou regra (bandeiras,
+//! penalizações, limites de pista, perigo na pista) não se pode desligar.
+
+use std::collections::BTreeSet;
+
+/// Quando dizer o conselho de uma curva.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CallTiming {
+    /// Logo à saída da curva, sobre o que acabou de acontecer.
+    #[default]
+    AfterCorner,
+    /// Na volta seguinte, antes de chegar à curva ("na curva 4, trava nos 100").
+    BeforeCorner,
+}
+
+/// Quanto o engenheiro fala.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+pub enum Detail {
+    /// Só o essencial: no máximo um conselho por volta.
+    Minimal,
+    #[default]
+    Normal,
+    /// Mais conselhos e mais números.
+    Full,
+}
+
+/// Temas de conversa.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Topic {
+    Braking,
+    CornerSpeed,
+    Throttle,
+    Gears,
+    Energy,
+    Tyres,
+    Fuel,
+    Gaps,
+    /// Segurança e regras: nunca se desliga.
+    Safety,
+    TrackLimits,
+}
+
+impl Topic {
+    /// Temas que o piloto não pode silenciar.
+    pub fn mandatory(self) -> bool {
+        matches!(self, Topic::Safety | Topic::TrackLimits)
+    }
+}
+
+/// Preferências guardadas no perfil do piloto.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DriverPrefs {
+    pub timing: CallTiming,
+    pub detail: Detail,
+    muted: BTreeSet<Topic>,
+    /// Velocidade da voz em % (50–200) e volume em % (0–100).
+    pub voice_rate_pct: u8,
+    pub voice_volume_pct: u8,
+}
+
+impl Default for DriverPrefs {
+    fn default() -> Self {
+        Self {
+            timing: CallTiming::default(),
+            detail: Detail::default(),
+            muted: BTreeSet::new(),
+            voice_rate_pct: 100,
+            voice_volume_pct: 80,
+        }
+    }
+}
+
+/// Resultado de um pedido do piloto.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PrefChange {
+    /// Aplicado; frase curta de confirmação para o rádio.
+    Applied(String),
+    /// Recusado (ex.: desligar avisos de segurança); frase a explicar.
+    Refused(String),
+    /// Não é um pedido de preferência.
+    NotUnderstood,
+}
+
+impl DriverPrefs {
+    /// Máximo de conselhos de curva por volta, conforme o detalhe.
+    pub fn max_corner_calls_per_lap(&self) -> usize {
+        match self.detail {
+            Detail::Minimal => 1,
+            Detail::Normal => 2,
+            Detail::Full => 4,
+        }
+    }
+
+    pub fn is_muted(&self, t: Topic) -> bool {
+        !t.mandatory() && self.muted.contains(&t)
+    }
+
+    pub fn mute(&mut self, t: Topic) -> bool {
+        if t.mandatory() {
+            return false;
+        }
+        self.muted.insert(t);
+        true
+    }
+
+    pub fn unmute(&mut self, t: Topic) {
+        self.muted.remove(&t);
+    }
+
+    pub fn muted(&self) -> impl Iterator<Item = Topic> + '_ {
+        self.muted.iter().copied()
+    }
+
+    /// Entende pedidos simples ditos ao rádio (já convertidos em texto), em PT-PT/PT-BR.
+    /// Os pedidos mais livres vão para a IA na cloud, que devolve uma destas alterações.
+    /// Perguntas ("porque estou mais lento na curva 3?") não mudam nada: vão para o
+    /// engenheiro responder.
+    pub fn apply_command(&mut self, text: &str) -> PrefChange {
+        if text.trim_end().ends_with('?') {
+            return PrefChange::NotUnderstood;
+        }
+        let t = normalize(text);
+        let words: Vec<&str> = t
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .collect();
+        let has = |phrases: &[&str]| phrases.iter().any(|x| t.contains(x));
+        let word = |ws: &[&str]| words.iter().any(|w| ws.contains(w));
+        let negated = word(&["nao", "sem", "chega", "pare", "para"]);
+        let request = word(&[
+            "diz", "dizes", "digas", "diga", "avisa", "avises", "avise", "fala", "fales", "fale",
+            "prefiro", "quero", "podes", "pode",
+        ]);
+
+        // Temas: "não me fales dos pneus nem das bandeiras" → silencia os pneus e explica
+        // que as bandeiras ficam.
+        let topics = topics_in(&words);
+        if !topics.is_empty() {
+            let positive = has(&["volta a falar", "voltar a falar", "outra vez", "de novo"])
+                || (!negated
+                    && has(&[
+                        "podes falar",
+                        "pode falar",
+                        "quero saber",
+                        "fala-me",
+                        "avisa-me",
+                    ]));
+            if negated && !positive {
+                let mut muted = 0;
+                let mut refused = false;
+                for t in &topics {
+                    if self.mute(*t) {
+                        muted += 1;
+                    } else {
+                        refused = true;
+                    }
+                }
+                return match (muted, refused) {
+                    (0, _) => PrefChange::Refused(
+                        "Isso não posso desligar: é segurança e regras. Digo só o essencial.".into(),
+                    ),
+                    (_, true) => PrefChange::Applied(
+                        "Combinado, deixo de falar disso. Bandeiras, segurança e limites de pista continuo a avisar.".into(),
+                    ),
+                    _ => PrefChange::Applied("Combinado, deixo de falar disso.".into()),
+                };
+            }
+            if positive {
+                topics.iter().for_each(|t| self.unmute(*t));
+                return PrefChange::Applied("Combinado, volto a falar disso.".into());
+            }
+        }
+
+        if request && has(&["antes da curva", "antes de chegar", "antes da travagem"]) {
+            self.timing = CallTiming::BeforeCorner;
+            return PrefChange::Applied("Entendido, digo-te antes de cada curva.".into());
+        }
+        if request
+            && has(&[
+                "depois da curva",
+                "saida da curva",
+                "na saida",
+                "depois de passar",
+            ])
+        {
+            self.timing = CallTiming::AfterCorner;
+            return PrefChange::Applied("Entendido, digo-te à saída da curva.".into());
+        }
+
+        let voice = word(&["fala", "fale", "falas", "voz", "falar"]);
+        if voice && word(&["devagar", "lento", "lenta", "calma"]) {
+            self.voice_rate_pct = self.voice_rate_pct.saturating_sub(15).max(50);
+            return PrefChange::Applied("Falo mais devagar.".into());
+        }
+        if voice && word(&["depressa", "rapido", "rapida"]) {
+            self.voice_rate_pct = self.voice_rate_pct.saturating_add(15).min(200);
+            return PrefChange::Applied("Falo mais depressa.".into());
+        }
+        let louder = (voice && word(&["alto"]))
+            || has(&["aumenta o volume", "sobe o volume", "nao te ouco"]);
+        let quieter = (voice && word(&["baixo"])) || has(&["baixa o volume", "diminui o volume"]);
+        if louder {
+            self.voice_volume_pct = self.voice_volume_pct.saturating_add(10).min(100);
+            return PrefChange::Applied("Volume mais alto.".into());
+        }
+        if quieter {
+            self.voice_volume_pct = self.voice_volume_pct.saturating_sub(10);
+            return PrefChange::Applied("Volume mais baixo.".into());
+        }
+
+        if has(&[
+            "fala menos",
+            "menos conversa",
+            "so o essencial",
+            "menos avisos",
+        ]) || (negated && has(&["fala mais", "fales mais", "falar mais"]))
+        {
+            self.detail = Detail::Minimal;
+            return PrefChange::Applied("Só o essencial a partir de agora.".into());
+        }
+        if !negated
+            && has(&[
+                "mais detalhe",
+                "fala mais",
+                "mais informacao",
+                "mais avisos",
+            ])
+        {
+            self.detail = Detail::Full;
+            return PrefChange::Applied("Dou-te mais detalhe.".into());
+        }
+        PrefChange::NotUnderstood
+    }
+}
+
+/// Temas mencionados, por palavras inteiras ou começos de palavra.
+fn topics_in(words: &[&str]) -> Vec<Topic> {
+    let table: [(&[&str], &[&str], Topic); 10] = [
+        (&["travag", "travar", "placa"], &[], Topic::Braking),
+        (&["velocidade"], &["kmh"], Topic::CornerSpeed),
+        (&["acelera"], &[], Topic::Throttle),
+        (&["mudanc", "caixa"], &[], Topic::Gears),
+        (&["energia", "bateria", "overtake"], &["ers"], Topic::Energy),
+        (&["pneu"], &[], Topic::Tyres),
+        (&["combustivel", "gasolina"], &[], Topic::Fuel),
+        (&["diferenc"], &["gap", "gaps"], Topic::Gaps),
+        (&["limite"], &[], Topic::TrackLimits),
+        (
+            &["bandeira", "seguranca", "acidente", "penaliza"],
+            &[],
+            Topic::Safety,
+        ),
+    ];
+    let mut out = Vec::new();
+    for (stems, exact, topic) in table {
+        let hit = words
+            .iter()
+            .any(|w| exact.contains(w) || stems.iter().any(|s| w.starts_with(s)));
+        if hit {
+            out.push(topic);
+        }
+    }
+    out
+}
+
+/// Minúsculas e sem acentos, para comparar frases ditas de formas diferentes.
+fn normalize(s: &str) -> String {
+    s.chars()
+        .take(500)
+        .flat_map(char::to_lowercase)
+        .map(|c| match c {
+            'á' | 'à' | 'â' | 'ã' => 'a',
+            'é' | 'ê' => 'e',
+            'í' => 'i',
+            'ó' | 'ô' | 'õ' => 'o',
+            'ú' => 'u',
+            'ç' => 'c',
+            _ => c,
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn timing_by_voice() {
+        let mut p = DriverPrefs::default();
+        assert_eq!(p.timing, CallTiming::AfterCorner);
+        assert!(matches!(
+            p.apply_command("Prefiro que me digas ANTES da curva"),
+            PrefChange::Applied(_)
+        ));
+        assert_eq!(p.timing, CallTiming::BeforeCorner);
+        p.apply_command("diz-me à saída da curva");
+        assert_eq!(p.timing, CallTiming::AfterCorner);
+    }
+
+    #[test]
+    fn mute_and_unmute_topics() {
+        let mut p = DriverPrefs::default();
+        p.apply_command("não me fales dos pneus");
+        assert!(p.is_muted(Topic::Tyres));
+        p.apply_command("podes falar dos pneus outra vez");
+        assert!(!p.is_muted(Topic::Tyres));
+    }
+
+    #[test]
+    fn safety_and_track_limits_cannot_be_muted() {
+        let mut p = DriverPrefs::default();
+        assert!(matches!(
+            p.apply_command("não me fales das bandeiras"),
+            PrefChange::Refused(_)
+        ));
+        assert!(matches!(
+            p.apply_command("não me digas nada dos limites de pista"),
+            PrefChange::Refused(_)
+        ));
+        assert!(!p.mute(Topic::Safety));
+        assert!(!p.is_muted(Topic::TrackLimits));
+    }
+
+    #[test]
+    fn questions_and_unrelated_sentences_do_not_change_settings() {
+        let mut p = DriverPrefs::default();
+        let before = p.clone();
+        for q in [
+            "porque estou mais lento na curva 3?",
+            "estou mais rápido que na volta anterior",
+            "chega de conversa sobre isso",
+            "a volta atrás foi melhor",
+            "antes da curva 4 há um buraco",
+        ] {
+            p.apply_command(q);
+        }
+        assert!(!p.is_muted(Topic::Energy), "'conversa' não é 'ers'");
+        assert_eq!(p.voice_rate_pct, before.voice_rate_pct);
+        assert_eq!(p.timing, before.timing);
+    }
+
+    #[test]
+    fn negation_wins_and_several_topics_at_once() {
+        let mut p = DriverPrefs::default();
+        p.apply_command("não quero saber dos pneus");
+        assert!(p.is_muted(Topic::Tyres));
+        p.apply_command("não fala mais dos pneus");
+        assert_eq!(p.detail, Detail::Normal);
+        let r = p.apply_command("não me fales de energia nem de bandeiras");
+        assert!(p.is_muted(Topic::Energy));
+        assert!(matches!(r, PrefChange::Applied(m) if m.contains("Bandeiras")));
+        p.apply_command("volta a falar dos pneus");
+        assert!(!p.is_muted(Topic::Tyres));
+    }
+
+    #[test]
+    fn detail_and_voice() {
+        let mut p = DriverPrefs::default();
+        p.apply_command("fala menos");
+        assert_eq!(p.max_corner_calls_per_lap(), 1);
+        p.apply_command("quero mais detalhe");
+        assert_eq!(p.max_corner_calls_per_lap(), 4);
+        for _ in 0..20 {
+            p.apply_command("fala mais devagar");
+        }
+        assert_eq!(p.voice_rate_pct, 50);
+        for _ in 0..20 {
+            p.apply_command("fala mais alto");
+        }
+        assert_eq!(p.voice_volume_pct, 100);
+        assert_eq!(p.apply_command("box box"), PrefChange::NotUnderstood);
+    }
+}

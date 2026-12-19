@@ -143,8 +143,15 @@ O perfil vive **na conta da cloud** (Supabase) e aparece no site (página "A min
 ### 4.12 Página pública: classificações e biblioteca de setups
 Uma área pública no site (também ótima para SEO e para o tráfego pago):
 - **Classificações** por **jogo → categoria/carro → pista → condições**, filtradas por **nível de licença** (Kart, Iniciação, Nacional, C, B, A, Elite): melhores voltas, mais consistentes, mais limpos, quem mais evoluiu no mês. Só aparecem perfis públicos (o piloto pode pô-lo privado nas definições).
-- **Perfil público do piloto:** licença, indicadores, melhores voltas, setups partilhados, cartões.
-- **Biblioteca de setups:** cada setup mostra jogo, carro, pista, condições (seco/chuva), tipo (qualificação/corrida), a licença e o tempo de quem o fez, e avaliações de quem o usou.
+- **Página própria do piloto** (`lapsmate.com/p/<nome>`), **privada por defeito**. O piloto escolhe, item a item, o que mostra:
+  - por pista: a **melhor volta** e/ou a **última volta**, com a data e as condições;
+  - a **licença** e os indicadores (ritmo, consistência, condução limpa);
+  - os setups que partilhou, os cartões e o progresso (ex.: "−1,9 s em Spa este mês");
+  - a data das voltas, o país (bandeira) e o jogo/plataforma.
+  - Nunca mostra: idade/data de nascimento, morada, e-mail ou NIF.
+- **Biblioteca da comunidade: setups e voltas por carro, pista e condições.** Cada setup (e a volta feita com ele) mostra jogo, carro, pista, **condições (seco/chuva fraca/chuva forte e temperatura da pista)**, tipo (qualificação/corrida), a licença e o tempo de quem o fez, e avaliações de quem o usou.
+  - **Voltas abertas para estudar:** quem partilha uma volta deixa os outros compará-la curva a curva com a sua (travagens, velocidades, mudanças), como no duelo da equipa (4.20), mas com a comunidade. Só voltas que o piloto escolheu partilhar.
+  - Filtros por temperatura ("pista entre 35 e 45 °C") e por condição, porque um setup bom com calor pode ser mau com frio.
   - **Para quem está a começar:** filtrar por "setups de pilotos do meu nível" ou "fáceis de conduzir" e **copiar** com um clique.
   - **Copiar conforme o jogo:** iRacing (ficheiro `.sto`) e ACC (ficheiro `.json`) por ficheiro; no F1 25 os setups não se importam por ficheiro — mostramos os valores para pôr na garagem do jogo (a confirmar se há forma de importar).
   - **Validado pelas regras:** cada setup indica se é válido para a sessão (setup fixo, parc fermé, BoP do momento).
@@ -166,6 +173,95 @@ Uma área pública no site (também ótima para SEO e para o tráfego pago):
 - **Equipa:** a mesma comparação para a equipa inteira (média e melhor de cada piloto) e por piloto, só visível para os membros atuais da equipa. A **transcrição do rádio de cada piloto é privada** por defeito (os colegas não a leem). Ao entrar numa equipa, o piloto vê o que os colegas vão poder ver.
 - **Dados:** voltas guardadas comprimidas; resumos por semana/mês/ano pré-calculados para os filtros serem rápidos. O piloto pode exportar e apagar o seu histórico (RGPD). Quando um piloto sai de uma equipa, os dados pessoais deixam de ser visíveis para ela e os resumos da equipa são **recalculados sem ele** (em equipas pequenas um agregado não é anónimo).
 - Maquete: "Web — o meu progresso".
+
+### 4.15 O engenheiro adapta-se ao piloto (preferências com memória)
+- **O piloto manda no estilo**, por voz ou no painel: quando ouvir (à saída da curva ou antes dela na volta seguinte), quanto detalhe (só o essencial / normal / tudo), de que temas falar (travagem, velocidade, energia, pneus, combustível, diferenças), velocidade e volume da voz. Ex.: "diz-me antes da curva", "não me fales dos pneus", "fala menos".
+- **Fica guardado na memória do perfil**, como tudo o resto, e vale em todas as sessões e jogos.
+- **Aprende sozinho, com cuidado:** repara no que o piloto pede, no que ignora ou corta, e nos conselhos que resultam (ele melhorou naquela curva depois do aviso?). Propõe mudanças ("queres que te diga as travagens antes da curva?") em vez de mudar às escondidas; o piloto pode ver e repor tudo no painel.
+- **O que não muda:** segurança e regras (bandeiras, penalizações, limites de pista, perigo na pista) não se desligam; o engenheiro diz só o essencial, mas diz.
+- Feito no agente (passo 5): `DriverPrefs` e `LiveCoach` respeitam o momento, o detalhe e os temas silenciados.
+
+### 4.16 Desafios: ir mais além
+- O engenheiro procura **onde o piloto tem mais margem**: pistas onde está mais longe da sua volta ideal, da volta-alvo do seu nível ou dos pilotos parecidos, e curvas que repetem o mesmo erro.
+- **Sugere desafios** no painel e no briefing: "Em Spa estás a 1,2 s do teu ideal — o maior espaço para melhorar de todas as tuas pistas. Hoje um programa de 20 minutos na curva 1 e na Pouhon?"
+- **Mesmo numa boa volta, incentiva a ir além:** "Boa volta! Mas ainda há 0,4 s na travagem da 1 — vamos buscá-los?" Tom positivo, sem pressão; o piloto pode desligar as sugestões.
+- Liga-se aos programas de treino (4.5), à volta-alvo adaptável (4.6), ao histórico (4.14) e à licença (4.11).
+
+### 4.17 Condições: chuva, sol e temperatura
+O engenheiro adapta tudo às condições do momento, como um engenheiro real. O F1 25 envia o tempo (limpo, pouco nublado, nublado, chuva fraca, chuva forte, tempestade), a temperatura da pista e do ar e a previsão para os próximos minutos.
+- **Referências por condição:** a volta de referência, as placas de travagem, a mudança e a velocidade por curva são guardadas **por condição** (seco quente, seco fresco, chuva fraca, chuva forte). Nunca se compara uma volta à chuva com uma volta em seco.
+- **Chuva forte:** travar mais cedo (ex.: "Curva 1: com esta chuva trava nos 150"), evitar as zebras e a linha pintada, linha de chuva por fora onde há mais aderência, acelerar mais suave à saída, mudança acima nas curvas lentas.
+- **Chuva fraca / pista a secar:** avisa onde a pista ainda está molhada e onde já secou, quando há uma linha seca a formar-se e quando compensa trocar de pneus (intermédios ↔ chuva ↔ secos), com a previsão do jogo.
+- **Tempo a mudar a meio da sessão** (ex.: começa seco e chove a meio): o engenheiro avisa antes ("chuva dentro de 5 minutos"), muda de referência sozinho e diz o que muda nas travagens.
+- **Muito sol e calor:** pneus e travões aquecem mais, cuidado com a patinagem à saída das curvas lentas, gerir a temperatura dos pneus nas voltas de saída e entre voltas rápidas.
+- **Pouco sol e frio:** pneus demoram a aquecer, primeira volta com cuidado, travar um pouco mais cedo até os pneus estarem na temperatura.
+- O briefing antes de sair já fala das condições: "Pista a 42 °C: cuidado com a traseira na saída da 3."
+- No painel e no histórico, filtros por condição (seco/chuva e temperatura da pista).
+
+### 4.18 Resumo por voz no fim da sessão
+- Ao parar, o engenheiro faz um resumo curto por voz (e por escrito no painel): o que correu bem, **as 3 coisas a melhorar** (com curva e placa/velocidade) e o objetivo para a próxima sessão.
+- Fica na transcrição da sessão (4.13) e é usado no briefing da sessão seguinte.
+
+
+### 4.19 Cansaço e concentração
+- O engenheiro repara quando a **consistência cai** ao longo da sessão: tempos por microsetor a variar mais, travagens a falhar o ponto habitual, mais saídas de pista ou erros nas mesmas curvas.
+- Avisa com calma e sugere uma pausa: "As últimas 5 voltas estão 0,6 s mais irregulares. Que tal 5 minutos de pausa e água?" Em corrida, só nas retas e sem distrair; nunca a meio de um duelo.
+- Também deteta o contrário: quando o piloto está "em ritmo", não interrompe com conselhos pequenos.
+- O piloto pode desligar estas sugestões (preferências, 4.15). Não é um aviso médico: só olha para a condução.
+
+### 4.20 Duelo com um colega de equipa (curva a curva)
+- No plano Equipa, o piloto escolhe um colega (ou o melhor da equipa) e compara a sua volta com a dele **curva a curva**: onde trava, a velocidade no meio, onde acelera e o tempo ganho ou perdido em cada curva.
+- No painel: os dois traços de velocidade e o mapa com as curvas pintadas (verde onde és mais rápido, vermelho onde perdes). Na pista: o colega como "fantasma" de referência ("na curva 6 o Rui ganha-te 0,2 s: trava nos 100 e leva mais 8 km/h").
+- Só com colegas da mesma equipa e com voltas nas mesmas condições (4.17). A transcrição do rádio continua privada.
+
+### 4.21 Dados do piloto no registo (decidido)
+- **Obrigatórios no registo, para todos:** nome e apelido, **data de nascimento**, e-mail, **morada completa** (rua e número, código postal, localidade, distrito/região, **país**). O nome público de piloto é à parte (pode ser um nickname).
+- **Para quê (finalidade, escrita na política de privacidade):** campeonatos e classificações por país e por região (4.22), faturação, e envio de prémios dos campeonatos.
+- **NIF (para quem quer fatura com contribuinte):** pedido na primeira compra (no checkout) ou na conta; opcional para consumidor final — ⚠️ confirmar com o software de faturação certificado.
+- **Confirmar que o número fiscal está certo, sem custos:**
+  - **Portugal (NIF):** 9 dígitos com dígito de controlo (fórmula pública, módulo 11) e primeiro dígito válido (1–3 pessoas; 5 empresas; 6 Estado; 7–9 outros). Para **empresas** com IVA intracomunitário, confirmação no **VIES** da Comissão Europeia (gratuito, oficial), que devolve também o nome e a morada registados. Para particulares não há consulta pública gratuita à AT: fica a validação do dígito de controlo.
+  - **Espanha (NIF/NIE/CIF):** letra ou dígito de controlo (fórmula pública); empresas também no VIES.
+  - **Outros países da UE:** VIES para empresas.
+  - O Stripe Tax também guarda e verifica números de IVA da UE no VIES — ⚠️ confirmar se é incluído no preço.
+  - Se o nome ou a morada devolvidos pelo VIES não baterem com os da conta, pede-se ao cliente que confirme antes de emitir a fatura.
+- **Brasil:**
+  - **Morada:** o **CEP** (8 dígitos) preenche sozinho rua, bairro, cidade e estado com o **ViaCEP** ou a **BrasilAPI** (gratuitos, públicos); o piloto só escreve o número e o complemento. ⚠️ Confirmar limites de uso; em grande volume, guardar a base de CEPs localmente.
+  - **CPF** (particulares, 11 dígitos) e **CNPJ** (empresas, 14 dígitos): dígitos de controlo (fórmula pública). O CNPJ também se pode confirmar na BrasilAPI (gratuita, dados públicos da Receita Federal: nome e situação). O CPF não tem consulta pública gratuita: fica a validação dos dígitos.
+  - **Fatura:** vendendo a partir de Portugal, emite-se a fatura portuguesa com o CPF/CNPJ do cliente; ⚠️ confirmar com o contabilista/software de faturação as regras para clientes no Brasil (impostos do lado do cliente, IOF no cartão).
+  - Idade: no Brasil a lei (LGPD/ECA) protege os menores de 18; ⚠️ confirmar as regras de registo para menores.
+- **Menores:** abaixo dos 13 anos não se pode registar; idade do consentimento digital varia na UE (Portugal: 13) — ⚠️ confirmar por país; para pagar é preciso ser maior ou ter o pagamento feito por um adulto.
+- **Confirmar que a morada está certa, sem custos:**
+  1. **Formato por país** (código postal, campos obrigatórios; no Brasil, CEP — ver abaixo) com os dados abertos de moradas do Google *libaddressinput* (licença Apache 2.0, gratuitos): ex. Portugal `NNNN-NNN`, Espanha 5 dígitos, Brasil `NNNNN-NNN`.
+  2. **Sugestões ao escrever** com o **Photon** (pesquisa de moradas do OpenStreetMap, gratuito): o piloto escolhe a morada da lista, o que corrige erros de escrita e confirma que a rua existe naquele código postal. No início usa-se o serviço público com moderação; com muitos registos, instala-se o Photon no nosso servidor (sem custo de licença). ⚠️ Confirmar limites de uso do serviço público.
+  3. **País coerente:** o país da morada é comparado com o país do acesso (a Vercel dá-o de graça) e, na primeira compra, com o país do cartão no Stripe. Se não bater, pede-se confirmação (pode ser VPN ou viagem) — nunca se bloqueia só por isso.
+  4. **Campeonatos com prémios:** antes de entregar um prémio, confirmar a identidade e a morada do vencedor (ex.: documento ou comprovativo), só a quem ganha.
+- Tudo editável na conta (mudar de país muda a seleção do campeonato só na época seguinte). Nada disto aparece na página pública (4.12), exceto a bandeira do país se o piloto quiser.
+
+### 4.22 Campeonatos por país e entre países
+- **Campeonatos e classificações por país** (ex.: só Portugal), **por região/distrito** e **entre países** (ex.: Portugal vs Espanha, Ibérico, Lusófono PT + BR), sempre por jogo, carro, pista e nível de licença.
+- **Seleções nacionais:** os melhores de cada país formam a equipa do país em eventos entre países; pontos por país somados.
+- Formato: épocas (ex.: mensais), calendário de pistas, pontos, desqualificação por condução suja (licença, 4.11) e por voltas inválidas. Prémios configuráveis no Super Admin.
+- Anti-batota: só contam voltas lidas da telemetria pelo agente, válidas para o jogo e completas; voltas suspeitas (tempos impossíveis, saltos de posição) vão para revisão.
+
+### 4.23 Desafio semanal da comunidade
+- Todas as semanas: **a mesma pista, o mesmo carro e as mesmas condições para todos**, com classificação por licença e por país.
+- O engenheiro prepara o piloto ("o desafio desta semana é Spa à chuva: trava nos 150 na curva 1") e no fim da semana há um resumo e um cartão para partilhar com o resultado e o link de convite.
+- Cria hábito de voltar e dá **conteúdo semanal para as redes** (vencedores, a curva mais difícil, a maior melhoria).
+
+### 4.24 Plano de corrida antes de começar
+- Antes da corrida, o estratega (por trás do engenheiro) propõe o plano: **número de paragens, pneus de cada stint, combustível** (ou nível de energia) e a volta de paragem, com a previsão do tempo (4.17) e o desgaste medido nos treinos.
+- Plano B pronto: "se chover antes da volta 12, paramos para intermédios".
+- Durante a corrida o engenheiro segue o plano e avisa quando mudar ("Safety Car: boa altura para parar").
+
+### 4.25 Pedais e volante (todas as marcas)
+- **Análise pela telemetria do jogo**, que funciona com qualquer marca (Fanatec, Logitech, Thrustmaster, Moza, Simucube…): se chegas a 100% de travão, se travas aos solavancos, se largas o travão cedo demais, se tens acelerador a meio na reta, volante com correções a mais.
+- **Dicas de calibração e force feedback por marca e modelo:** o piloto escolhe o equipamento no perfil e recebe valores recomendados para o jogo e para o software da marca (Fanatec, Logitech G HUB, Thrustmaster, Moza Pit House…). ⚠️ Valores a recolher e confirmar por modelo.
+- **Mais tarde (a confirmar):** ler o equipamento diretamente no Windows (entrada padrão do volante/pedais, só leitura) para verificar a calibração (ex.: o travão não chega a 100%) sem depender do jogo.
+
+### 4.26 Avaliação após um mês (testemunhos verdadeiros)
+- Ao fim de **30 dias de utilização**, a app pede uma avaliação de forma insistente: ecrã próprio ao abrir a app, que volta a aparecer até ser respondido (estrelas + frase + quanto melhorou, com os números reais dele).
+- **Para usar no site** é preciso uma caixa à parte em que o piloto aceita mostrar o nome (ou nickname), a foto e a frase. Mostramos os números reais (ex.: "−1,2 s em Spa em 30 dias").
+- ⚠️ **Regras da UE para avaliações (o que é proibido):** dar vantagens só a quem avalia bem, esconder avaliações negativas ou bloquear a app a quem não avalia. Por isso: pede-se a todos, a resposta pode ser negativa e todas contam para a média publicada; pode haver um botão "agora não" que adia (volta a aparecer), mas não bloqueia o serviço pago; o site diz que as avaliações são de utilizadores verificados.
 
 ## 5. Regras e regulamentos
 
@@ -268,7 +364,7 @@ Como numa equipa real (e na mecânica de "programas de treino" de alguns jogos),
 - **Track Titan, Coach Dave Delta, Garage 61, VRS**: análise pós-sessão e setups; sem regras reais.
 - **O nosso diferencial:** regras reais (parc fermé, limites de pista por curva) + voz ao vivo em PT-PT + análise simples para iniciantes + volta-alvo adaptativa ao piloto + setup validado.
 
-Backlog de ideias (ver pesquisa): spotter completo; chuva e evolução da pista; estratégia ao vivo; análise de inputs/hardware (FFB em clipping, pedais); progressão e "lição da semana"; ligas (SimGrid); biblioteca de pistas; consolas; importação MoTeC e track days reais; VR só com voz.
+Backlog de ideias (ver pesquisa): spotter completo; progressão e "lição da semana"; ligas privadas entre amigos; biblioteca de pistas; consolas; importação MoTeC e track days reais; VR só com voz.
 
 ## 6B. Melhorias antes de vender
 1. Perfil e nível do piloto + volta-alvo adaptativa (§4.6).
