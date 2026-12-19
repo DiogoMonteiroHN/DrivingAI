@@ -15,8 +15,9 @@ O LapsMate usa-se durante horas, muitas vezes à noite, ao lado do jogo. **Cansa
 - **Nenhum azul** na marca, na app, no site ou nos gráficos. Onde outros usam azul (DRS, comparações, links) usamos cobre, grafite ou roxo.
 - **Nunca branco puro como fundo grande.** O fundo claro é "papel" quente `#F3EFE8`; o branco puro `#FFFFFF` fica só para o corretor do logótipo e para o texto dos botões vermelhos.
 - **Escuros quentes, não pretos azulados:** o modo escuro usa grafite quente `#2A2724`, não `#000` nem cinzentos frios.
-- **Modo escuro por defeito** no ecrã ao vivo e na app do PC; o site e o painel seguem o sistema (`prefers-color-scheme`) e têm um botão claro/escuro.
-- **Modo noite** (opção, e automático depois do pôr do sol se o piloto quiser): baixa o brilho do texto (`#E8DFD0`) e tira saturação aos verdes e roxos.
+- **O utilizador escolhe o modo (claro ou escuro), sempre.** Nunca muda sozinho nem segue o modo do computador. A escolha fica guardada na conta (e no browser antes do login) e vale no site, no painel, no ecrã ao vivo e na app do PC.
+- **Modo inicial, até o utilizador escolher:** escuro no ecrã ao vivo e na app do PC; claro (papel) no site e no painel.
+- **Modo noite** (opção que o piloto liga e desliga; nunca automática): baixa o brilho do texto (`#E8DFD0`) e tira saturação aos verdes e roxos.
 - Sem animações a piscar nem fundos animados; no ecrã ao vivo só se mexe o que é dado.
 
 ## 3. Logótipo
@@ -110,9 +111,9 @@ Todas são gratuitas (Google Fonts, licença OFL) e ficam alojadas no nosso serv
 | Produto | Modo | Notas |
 |---|---|---|
 | **App no PC (Windows)** | Escuro | Mínima: monograma + estado, botão falar, modo, rádio. Ícone da app: monograma claro sobre grafite. |
-| **Ecrã ao vivo** (2.º ecrã, tablet, telemóvel) | Escuro (claro opcional) | Canvas 2D por software, 20–30 Hz. Cores de dados de 4.4. |
-| **Painel web** (análise, setup, debrief, licença…) | Segue o sistema, botão claro/escuro | Cabeçalho com a composição horizontal do logótipo. |
-| **Site de vendas** | Claro por defeito (papel), escuro opcional | Botão principal vermelho corretor, um por ecrã; no telemóvel botão fixo em baixo. Tabela "a concorrência vs LapsMate" com ✓/✕, sem nomear concorrentes. |
+| **Ecrã ao vivo** (2.º ecrã, tablet, telemóvel) | Escuro de início; o utilizador escolhe | Canvas 2D por software, 20–30 Hz. Cores de dados de 4.4. |
+| **Painel web** (análise, setup, debrief, licença…) | Claro de início; o utilizador escolhe (botão claro/escuro) | Cabeçalho com a composição horizontal do logótipo. |
+| **Site de vendas** | Claro de início (papel); o utilizador escolhe | Botão principal vermelho corretor, um por ecrã; no telemóvel botão fixo em baixo. Tabela "a concorrência vs LapsMate" com ✓/✕, sem nomear concorrentes. |
 | **Redes e anúncios** | Papel ou grafite | Logótipo, frase curta, faixa de corretor, botão vermelho. Ver `docs/marca/maquetes/`. |
 | **E-mails** | Papel | Monograma no topo, texto em Inter, botão vermelho. |
 
