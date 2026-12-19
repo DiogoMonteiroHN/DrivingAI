@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**13 de 63 passos feitos** · 4 em curso · 46 por fazer · progresso médio **22%** (média simples: todos os passos pesam o mesmo).
+**13 de 63 passos feitos** · 5 em curso · 45 por fazer · progresso médio **23%** (média simples: todos os passos pesam o mesmo).
 
-`████░░░░░░░░░░░░░░░░` 22%
+`█████░░░░░░░░░░░░░░░` 23%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -15,7 +15,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | Fase | Feitos | Progresso |
 |---|---|---|
 | 0 · Planeamento | 6/6 | `██████████` 100% |
-| 1 · Agente F1 25 (Windows) | 7/14 | `█████░░░░░` 50% |
+| 1 · Agente F1 25 (Windows) | 7/14 | `█████░░░░░` 54% |
 | 2 · Cloud e painel | 0/8 | `░░░░░░░░░░` 0% |
 | 3 · Engenheiro com IA | 0/14 | `░░░░░░░░░░` 5% |
 | 4 · Venda | 0/10 | `░░░░░░░░░░` 0% |
@@ -24,6 +24,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Em curso
 
+- 🔄 **Botão do volante para falar** (60%) — Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC
 - 🔄 **Preferências do piloto com memória (quando falar; detalhe; temas; voz)** (45%) — Base no agente feita (incl. falar nas curvas); falta guardar no perfil e aprender com o uso
 - 🔄 **Condições: chuva forte/fraca; pista a secar; calor; frio** (20%) — Referência por condição feita no agente (§4.17)
 - 🔄 **Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB)** (10%) — Sessão das vozes a escrever (§4.31)
@@ -51,7 +52,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | ✅ | 5 | Motor de regras (travagem; velocidade mínima; aceleração) | 100 | Inclui treinador ao vivo e referência por condição (seco/chuva) |
 | ✅ | 6 | Árbitro de mensagens (uma só voz) | 100 |  |
 | ⬜ | 7 | Voz masculina PT-PT (velocidade e volume) | 0 | Testar no teu PC |
-| ⬜ | 8 | Botão do volante para falar | 0 | Testar no teu PC |
+| 🔄 | 8 | Botão do volante para falar | 60 | Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC |
 | ✅ | 9 | Ecrã ao vivo no localhost (sem GPU) | 100 | No main (#13); falta só o teste no PC com o jogo real (decidido para o fim) |
 | ⬜ | 10 | App Tauri mínima | 0 | Atualizações com aviso e nunca durante o jogo; instalar no teu PC |
 | ⬜ | 11 | Medição de CPU; GPU e FPS | 0 | Testar no teu PC |
@@ -129,6 +130,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-19 · [#15](https://github.com/DiogoMonteiroHN/DrivingAI/pull/15) — Página de progresso no GitHub (substitui o artefacto)
 - 2026-12-19 · [#14](https://github.com/DiogoMonteiroHN/DrivingAI/pull/14) — Forma de trabalhar: merge automático no main
 - 2026-12-19 · [#13](https://github.com/DiogoMonteiroHN/DrivingAI/pull/13) — Passo 9: ecrã ao vivo no browser + duas contas Claude
 - 2026-12-19 · [#12](https://github.com/DiogoMonteiroHN/DrivingAI/pull/12) — Estado do projeto e cópias dos artefactos
