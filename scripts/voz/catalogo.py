@@ -2,6 +2,9 @@
 
 Uso:  python3 scripts/voz/catalogo.py            (escreve os catálogos de todas as línguas)
 
+Lê as línguas de agent/voice/locales.yaml e as frases de agent/voice/catalog/fontes/<código>.yaml.
+Uma língua nova = acrescentar ao locales.yaml + escrever a fonte; não é preciso mudar código.
+
 O catálogo é a lista de PEDAÇOS de áudio que a app junta para formar as mensagens:
 - pedaços "meio" acabam em vírgula (entoação suspensa) e vêm antes de outro pedaço;
 - pedaços "fim" acabam em ponto (entoação a descer) e fecham a frase.
@@ -14,6 +17,8 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+
+import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from numeros import feminino, por_extenso  # noqa: E402
@@ -35,235 +40,79 @@ MINUTOS = (1, 2, 3, 5, 10, 15, 20, 30)
 TEMPERATURAS = range(10, 61)
 AVISOS_LIMITES = range(1, 6)
 
-LINGUAS = ("pt-PT",)
+PASTA_FONTES = PASTA_CATALOGO / "fontes"
+LOCALES = RAIZ / "agent" / "voice" / "locales.yaml"
 
-# Voz e cena por língua (Gemini 3.1 Flash TTS via MuAPI).
-VOZ = {
-    "pt-PT": {
-        "voice_name": "Charon",
-        "accent": "Neutral",
-        "style": "Newscaster",
-        "pace": "Natural",
-        "scene": (
-            "Formula 1 team radio, calm race engineer speaking to the driver in European "
-            "Portuguese from Portugal (Lisbon accent), not Brazilian Portuguese."
-        ),
-    },
-}
-
-ORDINAIS = {
-    "pt-PT": ["", "primeira", "segunda", "terceira", "quarta", "quinta", "sexta", "sétima",
-              "oitava"],
-}
-
-# Modelos por língua. {n} = número por extenso, {o} = ordinal, {f} = número no feminino.
-T: dict[str, dict[str, str]] = {
-    "pt-PT": {
-        # Curvas
-        "corner": "Curva {n},",
-        "corner.end": "curva {n}.",
-        "corner.next": "A seguir, curva {n},",
-        # Travagem pelas placas
-        "brake.current": "estás a travar na placa dos {n}.",
-        "brake.last": "da última vez travaste na placa dos {n}.",
-        "brake.target": "Trava nos {n}.",
-        "brake.near": "Perto da placa dos {n}.",
-        "brake.later": "trava {n} metros mais tarde.",
-        "brake.earlier": "trava {n} metros mais cedo.",
-        "brief.brake": "trava nos {n},",
-        "brief.brake.m": "trava a {n} metros,",
-        # Mudanças
-        "gear.brief": "em {o},",
-        "gear.do": "faz a curva em {o}.",
-        # Velocidade no meio da curva
-        "speed.apex": "{n} quilómetros por hora no meio.",
-        "speed.carry": "leva mais velocidade, {n} no meio,",
-        "speed.insteadof": "em vez de {n}.",
-        # Aceleração
-        "throttle.earlier": "acelera a fundo {n} metros mais cedo.",
-        # Setores e diferenças
-        "sector": "Setor {n},",
-        "delta.minus": "menos {f} décima.",
-        "delta.minus.pl": "menos {f} décimas.",
-        "delta.plus": "mais {f} décima.",
-        "delta.plus.pl": "mais {f} décimas.",
-        "delta.minus.s": "menos {n} segundo.",
-        "delta.minus.s.pl": "menos {n} segundos.",
-        "delta.plus.s": "mais {n} segundo.",
-        "delta.plus.s.pl": "mais {n} segundos.",
-        # Bandeiras por setor
-        "flag.yellow": "Bandeira amarela no setor {n}.",
-        "flag.dyellow": "Dupla bandeira amarela no setor {n}.",
-        # Voltas, minutos, temperaturas, limites
-        "lap.end": "volta {n}.",
-        "rain.in": "Chuva dentro de {n} minutos.",
-        "rain.in.one": "Chuva dentro de um minuto.",
-        "track.temp": "Pista a {n} graus.",
-        "limits.count": "Já tens {n} avisos de limites de pista.",
-        "limits.count.one": "Primeiro aviso de limites de pista.",
-    },
-}
-
-# Frases fixas (completas ou pedaços sem número). id → texto, por língua.
-FIXAS: dict[str, dict[str, str]] = {
-    "pt-PT": {
-        # Curva
-        "corner.lose_time": "perdes tempo aqui, segue a linha da referência.",
-        "corner.good": "muito bem, igual à referência.",
-        "delta.same": "igual à tua melhor volta.",
-        # Energia / Overtake
-        "energy.max_from": "Modo de energia máximo a partir da",
-        "energy.medium": "Volta ao modo de energia médio.",
-        "energy.harvest_before": "Levanta o pé antes da",
-        "energy.save_for": "Guarda energia na reta para a saída da",
-        "energy.overtake_available": "Overtake disponível.",
-        "energy.overtake_use_exit": "Usa-o à saída da",
-        "energy.overtake_unavailable": "Overtake indisponível.",
-        "energy.battery_low": "Bateria baixa, recupera energia.",
-        "energy.battery_full": "Bateria cheia, podes gastar.",
-        # Limites de pista
-        "limits.four_wheels": "Saíste com as quatro rodas na",
-        "limits.real_f1": "Na F1 real, a volta seria apagada.",
-        "limits.next_penalty": "Mais uma saída e há penalização.",
-        "limits.tip_less_steer": "Menos volante na entrada.",
-        "limits.tip_half_kerb": "Usa só metade do corretor.",
-        "limits.tip_wall": "Imagina que ali há um muro.",
-        "limits.tip_throttle_later": "Acelera um pouco mais tarde.",
-        # Segurança (spotter)
-        "spot.left": "Carro do lado esquerdo.",
-        "spot.right": "Carro do lado direito.",
-        "spot.both": "Carros dos dois lados.",
-        "spot.three_wide": "Três lado a lado.",
-        "spot.still_there": "Ainda lá está.",
-        "spot.clear": "Livre.",
-        "spot.clear_left": "Livre à esquerda.",
-        "spot.clear_right": "Livre à direita.",
-        "spot.car_stopped": "Carro parado na pista, cuidado.",
-        "spot.slow_car": "Carro lento à frente.",
-        # Bandeiras e regras
-        "flag.green": "Bandeira verde.",
-        "flag.track_clear": "Pista livre.",
-        "flag.blue": "Bandeira azul, deixa passar.",
-        "flag.red": "Bandeira vermelha, volta às boxes.",
-        "flag.chequered": "Bandeira de xadrez.",
-        "flag.black_white": "Bandeira preta e branca, aviso de comportamento.",
-        "flag.safety_car": "Safety Car.",
-        "flag.safety_car_in": "Safety Car a recolher nesta volta.",
-        "flag.vsc": "Virtual Safety Car.",
-        "flag.vsc_ending": "Virtual Safety Car a terminar.",
-        "penalty.5s": "Penalização de cinco segundos.",
-        "penalty.10s": "Penalização de dez segundos.",
-        "penalty.drive_through": "Penalização de passagem pelas boxes.",
-        # Chuva e pneus
-        "rain.starting": "Começa a chover.",
-        "rain.heavy": "Chuva forte.",
-        "rain.brake_earlier": "Com esta chuva, trava mais cedo.",
-        "rain.avoid_kerbs": "Evita as zebras e a linha pintada.",
-        "rain.smooth_throttle": "Acelera com suavidade à saída.",
-        "rain.wet_line": "Linha de chuva, vai por fora.",
-        "rain.drying": "A pista está a secar.",
-        "rain.dry_line": "Há uma linha seca a formar-se.",
-        "tyres.to_inters": "Boa altura para mudar para intermédios.",
-        "tyres.to_wets": "Boa altura para mudar para pneus de chuva.",
-        "tyres.to_slicks": "Boa altura para mudar para secos.",
-        "tyres.cold": "Pneus frios, primeira volta com cuidado.",
-        "tyres.hot": "Pneus quentes, cuidado com a patinagem.",
-        "tyres.rear_exit": "Cuidado com a traseira na saída das curvas lentas.",
-        "tyres.worn": "Pneus gastos, estamos a perder aderência.",
-        "tyres.puncture": "Furo. Volta às boxes com calma.",
-        "damage.front_wing": "Dano na asa da frente.",
-        "pit.box": "Box, box.",
-        "pit.box_this_lap": "Box nesta volta.",
-        "pit.stay_out": "Fica fora.",
-        "pit.on_lap": "Paramos na",
-        # Plano de corrida
-        "plan.one_stop": "Plano de corrida: uma paragem.",
-        "plan.two_stops": "Plano de corrida: duas paragens.",
-        "plan.no_stop": "Plano de corrida: sem paragens.",
-        "plan.start_soft": "Começamos com macios.",
-        "plan.start_medium": "Começamos com médios.",
-        "plan.start_hard": "Começamos com duros.",
-        "plan.b_rain": "Plano B: se chover, paramos para intermédios.",
-        "plan.sc_pit": "Safety Car: boa altura para parar.",
-        # Modos
-        "mode.quali": "Modo qualificação.",
-        "mode.race": "Modo corrida.",
-        "mode.save_tyres": "Poupa os pneus, saídas suaves.",
-        "mode.save_fuel": "Poupa combustível, levanta o pé antes das travagens.",
-        "mode.attack": "Ataca agora.",
-        "mode.defend": "Defende o interior.",
-        # Confirmações das preferências (prefs.rs)
-        "prefs.before_corner": "Entendido, digo-te antes de cada curva.",
-        "prefs.after_corner": "Entendido, digo-te à saída da curva.",
-        "prefs.slower": "Falo mais devagar.",
-        "prefs.faster": "Falo mais depressa.",
-        "prefs.louder": "Volume mais alto.",
-        "prefs.quieter": "Volume mais baixo.",
-        "prefs.essential": "Só o essencial a partir de agora.",
-        "prefs.more_detail": "Dou-te mais detalhe.",
-        "prefs.muted": "Combinado, deixo de falar disso.",
-        "prefs.muted_safety_kept": (
-            "Combinado, deixo de falar disso. Bandeiras, segurança e limites de pista "
-            "continuo a avisar."
-        ),
-        "prefs.unmuted": "Combinado, volto a falar disso.",
-        "prefs.cant_mute_safety": "Isso não posso desligar: é segurança e regras. Digo só o essencial.",
-        "prefs.not_understood": "Não percebi, podes repetir?",
-        "prefs.one_moment": "Um momento.",
-        "prefs.ok": "Entendido.",
-        # Cansaço
-        "fatigue.irregular": "As últimas voltas estão mais irregulares.",
-        "fatigue.break": "Que tal cinco minutos de pausa e água?",
-        "fatigue.in_rhythm": "Estás em ritmo, continua assim.",
-        # Elogios
-        "praise.good_lap": "Boa volta!",
-        "praise.personal_best": "Melhor volta pessoal!",
-        "praise.well_done": "Muito bem.",
-        "praise.good_braking": "Boa travagem.",
-        "praise.thats_it": "Isso mesmo.",
-        "praise.ideal_improved": "Melhoraste a tua volta ideal.",
-        "praise.more_in_braking": "Mas ainda há tempo na travagem da",
-        # Resumo do fim da sessão
-        "summary.end": "Sessão terminada. Bom trabalho.",
-        "summary.went_well": "O que correu bem:",
-        "summary.three_things": "Três coisas a melhorar.",
-        "summary.first": "Primeiro,",
-        "summary.second": "Segundo,",
-        "summary.third": "Terceiro,",
-        "summary.goal": "Objetivo para a próxima sessão:",
-        "summary.best_lap_on": "A tua melhor volta foi na",
-        "summary.see_panel": "Tens os detalhes no painel.",
-        # Geral
-        "radio.check": "Rádio a funcionar, boa sessão.",
-        "session.out_lap": "Volta de saída, aquece os pneus.",
-        "session.push": "Volta rápida, vai.",
-        "session.cool_down": "Volta de arrefecimento.",
-    },
-}
+# Modelos com número que todas as línguas têm de ter (as frases fixas vêm das fontes).
+MODELOS_OBRIGATORIOS = (
+    "corner", "corner.end", "corner.next", "brake.current", "brake.last", "brake.target",
+    "brake.near", "brake.later", "brake.earlier", "brief.brake", "brief.brake.m", "gear.brief",
+    "gear.do", "speed.apex", "speed.carry", "speed.insteadof", "throttle.earlier", "sector",
+    "delta.minus", "delta.minus.pl", "delta.plus", "delta.plus.pl", "delta.minus.s",
+    "delta.minus.s.pl", "delta.plus.s", "delta.plus.s.pl", "flag.yellow", "flag.dyellow",
+    "lap.end", "rain.in", "rain.in.one", "track.temp", "limits.count", "limits.count.one",
+)
 
 
-def _f(tpl: str, lingua: str, n: int | None = None) -> str:
+def carregar_locales() -> dict:
+    return yaml.safe_load(LOCALES.read_text(encoding="utf-8"))
+
+
+def locale(codigo: str) -> dict:
+    for lg in carregar_locales()["linguas"]:
+        if lg["codigo"] == codigo:
+            return lg
+    raise KeyError(f"língua {codigo} não está em {LOCALES.relative_to(RAIZ)}")
+
+
+def carregar_fonte(codigo: str) -> dict:
+    f = yaml.safe_load((PASTA_FONTES / f"{codigo}.yaml").read_text(encoding="utf-8"))
+    falta = [k for k in MODELOS_OBRIGATORIOS if k not in f.get("modelos", {})]
+    if falta:
+        raise ValueError(f"{codigo}: faltam modelos {falta}")
+    return f
+
+
+class _Lingua:
+    """Dados de uma língua: modelos, frases fixas, ordinais e números por extenso."""
+
+    def __init__(self, codigo: str):
+        self.codigo = codigo
+        f = carregar_fonte(codigo)
+        self.modelos: dict[str, str] = f["modelos"]
+        self.fixas: dict[str, str] = f.get("fixas", {})
+        self.ordinais: list[str] = [""] + list(f.get("ordinais", []))
+        # Uma língua nova pode trazer os números escritos na fonte (numeros: {1: ...}).
+        self.numeros: dict[int, str] = {int(k): v for k, v in (f.get("numeros") or {}).items()}
+        self.placas: dict[int, str] = {int(k): v for k, v in (f.get("placas") or {}).items()}
+
+    def extenso(self, n: int) -> str:
+        return self.numeros[n] if n in self.numeros else por_extenso(n, self.codigo)
+
+
+def _f(tpl: str, lg: _Lingua, n: int | None = None, placa: bool = False) -> str:
     if n is None:
         return tpl
-    ext = por_extenso(n, lingua)
-    o = ORDINAIS[lingua][n] if n < len(ORDINAIS[lingua]) else ""
-    return tpl.format(n=ext, f=feminino(ext, lingua), o=o)
+    ext = lg.placas.get(n, lg.extenso(n)) if placa else lg.extenso(n)
+    o = lg.ordinais[n] if n < len(lg.ordinais) else ""
+    return tpl.format(n=ext, f=feminino(ext, lg.codigo), o=o)
 
 
 def frases(lingua: str) -> list[tuple[str, str]]:
     """Lista ordenada (id, texto) de todos os pedaços de uma língua."""
-    t = T[lingua]
+    lg = _Lingua(lingua)
+    t = lg.modelos
     out: list[tuple[str, str]] = []
 
-    def serie(chave: str, valores) -> None:
+    def serie(chave: str, valores, placa: bool = False) -> None:
         for v in valores:
-            out.append((f"{chave}.{v}", _f(t[chave], lingua, v)))
+            out.append((f"{chave}.{v}", _f(t[chave], lg, v, placa)))
 
     serie("corner", CURVAS)
     serie("corner.end", CURVAS)
     serie("corner.next", CURVAS)
     for chave in ("brake.current", "brake.last", "brake.target", "brake.near", "brief.brake"):
-        serie(chave, PLACAS)
+        serie(chave, PLACAS, placa=True)
     serie("brake.later", METROS)
     serie("brake.earlier", METROS)
     serie("brief.brake.m", METROS_LIVRES)
@@ -276,10 +125,10 @@ def frases(lingua: str) -> list[tuple[str, str]]:
     for sinal in ("minus", "plus"):
         for d in DECIMAS:
             chave = f"delta.{sinal}" + ("" if d == 1 else ".pl")
-            out.append((f"delta.{sinal}.{d}", _f(t[chave], lingua, d)))
+            out.append((f"delta.{sinal}.{d}", _f(t[chave], lg, d)))
         for s in SEGUNDOS:
             chave = f"delta.{sinal}.s" + ("" if s == 1 else ".pl")
-            out.append((f"delta.{sinal}.s.{s}", _f(t[chave], lingua, s)))
+            out.append((f"delta.{sinal}.s.{s}", _f(t[chave], lg, s)))
     serie("flag.yellow", SETORES)
     serie("flag.dyellow", SETORES)
     serie("lap.end", VOLTAS)
@@ -287,14 +136,14 @@ def frases(lingua: str) -> list[tuple[str, str]]:
         if m == 1:
             out.append(("rain.in.1", t["rain.in.one"]))
         else:
-            out.append((f"rain.in.{m}", _f(t["rain.in"], lingua, m)))
+            out.append((f"rain.in.{m}", _f(t["rain.in"], lg, m)))
     serie("track.temp", TEMPERATURAS)
     for a in AVISOS_LIMITES:
         if a == 1:
             out.append(("limits.count.1", t["limits.count.one"]))
         else:
-            out.append((f"limits.count.{a}", _f(t["limits.count"], lingua, a)))
-    out.extend(FIXAS[lingua].items())
+            out.append((f"limits.count.{a}", _f(t["limits.count"], lg, a)))
+    out.extend(lg.fixas.items())
 
     ids = [i for i, _ in out]
     assert len(ids) == len(set(ids)), "ids repetidos no catálogo"
@@ -311,16 +160,20 @@ def _yaml_str(s: str) -> str:
 
 
 def escrever(lingua: str) -> Path:
-    voz = VOZ[lingua]
+    reg = carregar_locales()
+    lg = locale(lingua)
+    voz = dict(lg["voz"], scene=" ".join(lg["scene"].split()))
     linhas = [
-        f"# Catálogo de pedaços de voz do engenheiro — {lingua}.",
-        "# Gerado por scripts/voz/catalogo.py (editar lá, não aqui).",
+        f"# Catálogo de pedaços de voz do engenheiro — {lingua} ({lg['nome']}).",
+        "# GERADO por scripts/voz/catalogo.py a partir de agent/voice/locales.yaml e",
+        f"# agent/voice/catalog/fontes/{lingua}.yaml (editar lá, não aqui).",
         f"lingua: {lingua}",
-        "modelo: gemini-3-1-flash-tts",
+        f"modelo: {reg['modelo']}",
+        f"temperatura: {reg.get('temperatura', 1.0)}",
         "voz:",
     ]
     for k in ("voice_name", "accent", "style", "pace"):
-        linhas.append(f"  {k}: {voz[k]}")
+        linhas.append(f"  {k}: {_yaml_str(str(voz[k]))}")
     linhas.append(f"scene: {_yaml_str(voz['scene'])}")
     linhas.append("frases:")
     for i, texto in frases(lingua):
@@ -332,6 +185,6 @@ def escrever(lingua: str) -> Path:
 
 
 if __name__ == "__main__":
-    for lingua in LINGUAS:
+    for lingua in [x["codigo"] for x in carregar_locales()["linguas"]]:
         d = escrever(lingua)
         print(f"{d.relative_to(RAIZ)}: {len(frases(lingua))} pedaços")

@@ -1,12 +1,14 @@
-# Catálogo de pedaços de voz do engenheiro — pt-PT.
-# Gerado por scripts/voz/catalogo.py (editar lá, não aqui).
+# Catálogo de pedaços de voz do engenheiro — pt-PT (Português (Portugal)).
+# GERADO por scripts/voz/catalogo.py a partir de agent/voice/locales.yaml e
+# agent/voice/catalog/fontes/pt-PT.yaml (editar lá, não aqui).
 lingua: pt-PT
 modelo: gemini-3-1-flash-tts
+temperatura: 1.0
 voz:
-  voice_name: Charon
-  accent: Neutral
-  style: Newscaster
-  pace: Natural
+  voice_name: "Charon"
+  accent: "Neutral"
+  style: "Newscaster"
+  pace: "Natural"
 scene: "Formula 1 team radio, calm race engineer speaking to the driver in European Portuguese from Portugal (Lisbon accent), not Brazilian Portuguese."
 frases:
   - {id: corner.1, tipo: meio, texto: "Curva um,"}

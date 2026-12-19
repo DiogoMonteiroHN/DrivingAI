@@ -18,6 +18,8 @@ _PT_CENTENAS = ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhento
 
 
 def _pt(n: int, teens: list[str]) -> str:
+    if n == 14 and teens is _PT_BR_TEENS:
+        return "quatorze"  # forma mais comum no Brasil
     if n < 16:
         return _PT_UNIDADES[n]
     if n < 20:

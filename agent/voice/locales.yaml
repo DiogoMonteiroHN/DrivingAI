@@ -1,0 +1,45 @@
+# Registo de línguas da voz do engenheiro (PLANO §4.32).
+# Para uma língua nova: acrescentar aqui → glossário (docs/localizacao/glossario-corrida.md)
+# → frases em agent/voice/catalog/fontes/<codigo>.yaml → correr os scripts em scripts/voz/.
+# Sem mudar código. Estados: em-preparacao | beta | ativa.
+# A reserva é usada só para TEXTOS da app; a voz nunca troca de língua a meio (falta →
+# voz gerada na hora e registo da falta).
+modelo: gemini-3-1-flash-tts
+temperatura: 1.0
+linguas:
+  - codigo: pt-PT
+    nome: Português (Portugal)
+    estado: em-preparacao
+    reserva: pt-BR
+    whisper: pt
+    voz: {voice_name: Charon, accent: Neutral, style: Newscaster, pace: Natural}
+    scene: >-
+      Formula 1 team radio, calm race engineer speaking to the driver in European
+      Portuguese from Portugal (Lisbon accent), not Brazilian Portuguese.
+  - codigo: pt-BR
+    nome: Português (Brasil)
+    estado: em-preparacao
+    reserva: pt-PT
+    whisper: pt
+    voz: {voice_name: Charon, accent: Neutral, style: Newscaster, pace: Natural}
+    scene: >-
+      Formula 1 team radio, calm Brazilian race engineer speaking to the driver in
+      Brazilian Portuguese (São Paulo accent).
+  - codigo: es-ES
+    nome: Español (España)
+    estado: em-preparacao
+    reserva: en-GB
+    whisper: es
+    voz: {voice_name: Charon, accent: Neutral, style: Newscaster, pace: Natural}
+    scene: >-
+      Formula 1 team radio, calm race engineer from Spain speaking to the driver in
+      Castilian Spanish from Spain (Madrid accent), not Latin American Spanish.
+  - codigo: en-GB
+    nome: English (UK)
+    estado: em-preparacao
+    reserva: en-GB
+    whisper: en
+    voz: {voice_name: Charon, accent: "British (RP)", style: Newscaster, pace: Natural}
+    scene: >-
+      Formula 1 team radio, calm British race engineer speaking to the driver in
+      British English.
