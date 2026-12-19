@@ -1,7 +1,7 @@
 # DrivingAI — Plano do projeto
 
 > Nome provisório. Estado: planeamento (dezembro de 2026).
-> Maquetes: canvas "DrivingAI — maquetes da app e da web" (link no README).
+> Maquetes: canvas "LapsMate — maquetes da app e da web" (link no README). Marca: `docs/marca/BRAND-BOOK.md`.
 
 ## 1. Objetivo
 
@@ -157,6 +157,14 @@ Uma área pública no site (também ótima para SEO e para o tráfego pago):
 - **Cada sessão tem a sua transcrição** (treino livre, qualificação, corrida).
 - **A IA usa-a como contexto:** quando o piloto faz uma pergunta ao engenheiro (ao vivo ou no debrief), a IA lê o que já foi dito nessa sessão e nas anteriores do fim de semana — ex.: "na qualificação disseste que a traseira fugia na curva 6; na corrida já melhorou?". No briefing seguinte lembra-se do que ficou combinado.
 - O áudio não é guardado por defeito — só o texto. O agente no PC envia a transcrição com as voltas; sem internet, guarda e envia depois.
+
+### 4.14 Histórico e comparação no tempo
+- **Tudo fica guardado, para sempre enquanto a conta existir:** sessões, voltas, microsetores, setups, transcrição do rádio, licença e progresso — **de cada piloto e de cada equipa**.
+- **Comparar com o passado:** filtros "há 1 semana", "há 1 mês", "há 1 ano" ou uma data à escolha, na mesma pista, carro e condições (seco/chuva). Mostra a diferença e onde se ganhou ou perdeu tempo (curvas, travagens, consistência).
+- **Vistas por período:** semana, mês e ano, com a melhor volta, a consistência e as skills dominadas em cada período.
+- **Equipa:** a mesma comparação para a equipa inteira (média e melhor de cada piloto) e por piloto, só visível para os membros da equipa.
+- **Dados:** voltas guardadas comprimidas; resumos por semana/mês/ano pré-calculados para os filtros serem rápidos. O piloto pode exportar e apagar o seu histórico (RGPD). Quando um piloto sai de uma equipa, os dados pessoais saem com ele; a equipa fica só com os agregados anónimos.
+- Maquete: "Web — o meu progresso".
 
 ## 5. Regras e regulamentos
 

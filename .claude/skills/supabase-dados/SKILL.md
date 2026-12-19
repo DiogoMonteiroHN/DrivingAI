@@ -11,6 +11,11 @@ description: Esquema da base de dados Supabase (Postgres), Storage e Auth do Dri
 - RLS ligada em todas as tabelas; cada linha tem `user_id` e a política é `user_id = auth.uid()`.
 - Migrações em `supabase/migrations/`, nunca alterações manuais no painel.
 
+## Histórico (decidido)
+- Nada se apaga por defeito: sessões, voltas, setups, rádio e progresso ficam guardados por piloto e por equipa.
+- Tabelas de resumo `progress_rollups` (user_id ou team_id, track_id, car, condição, período `week|month|year`, início do período, melhor volta, consistência, skills) atualizadas no fim de cada sessão, para os filtros "há 1 semana / 1 mês / 1 ano" serem rápidos.
+- RLS: o piloto vê os seus; membros da equipa veem os da equipa; ao sair da equipa os dados pessoais deixam de ser visíveis para ela.
+
 ## Tabelas iniciais
 - `profiles` (id = auth.users.id, nome, plano)
 - `sessions` (id, user_id, jogo, ano_regras, pista, carro, tipo_sessao, condicoes jsonb, criado_em)
