@@ -376,3 +376,75 @@ fn a_flashback_into_the_reference_lap_falls_back_to_the_previous_best() {
     assert_eq!(s.target_ms, Some(t1), "volta 1 passa a ser o alvo");
     assert!(s.ideal_ms.is_some_and(|i| i <= t1));
 }
+
+#[test]
+fn after_a_flashback_into_the_previous_lap_old_advice_is_not_repeated() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut slow = TRACK;
+    slow[0].3 = 22.0; // trava cedo na curva 1 na volta 2
+    let mut now = 0u64;
+    let mut said = Vec::new();
+    p.on_datagram(&session(0, 30), now);
+    let (packets, t1) = lap(1, &TRACK, 0, now);
+    for (ts, b) in packets {
+        p.on_datagram(&b, ts);
+        now = ts;
+    }
+    let (packets, t2) = lap(2, &slow, t1, now);
+    for (ts, b) in packets {
+        for dec in p.on_datagram(&b, ts) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+            said.push(m.text);
+        }
+        now = ts;
+    }
+    assert_eq!(
+        said.iter().filter(|t| t.starts_with("Curva 1:")).count(),
+        1,
+        "{said:?}"
+    );
+    // Volta 3 começa; flashback para os 3900 m da volta 2 e acaba-a.
+    for k in 0..5u32 {
+        p.on_datagram(&lap_data(3, k as f32 * 10.0, k * 100, t2), now + 20);
+        now += 20;
+    }
+    let mut after = Vec::new();
+    let (redo, _) = lap(2, &slow, t1, 0);
+    let base = now + 20;
+    let mut started = false;
+    for (ts, b) in redo {
+        if !started && !dist_of(&b).is_some_and(|d| d >= 3900.0) {
+            continue;
+        }
+        started = true;
+        for dec in p.on_datagram(&b, base + ts) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+            after.push(m.text);
+        }
+        now = base + ts;
+    }
+    for k in 0..200u64 {
+        for dec in p.on_datagram(
+            &lap_data(3, k as f32 * 5.0, k as u32 * 60, t2 + 7),
+            now + 20 * k,
+        ) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+            after.push(m.text);
+        }
+    }
+    assert!(
+        after
+            .iter()
+            .all(|t| !t.starts_with("Curva 1: estás a travar")),
+        "não repete o que já disse sobre a curva 1: {after:?}"
+    );
+    assert_eq!(
+        p.transcript()
+            .iter()
+            .filter(|t| t.starts_with("Curva 1:"))
+            .count(),
+        1,
+        "{:?}",
+        p.transcript()
+    );
+}

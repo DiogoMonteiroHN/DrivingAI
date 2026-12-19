@@ -272,6 +272,13 @@ impl Pipeline {
                 self.coach.set_reference(best);
             }
         }
+        // Retoma o treinador no ponto do flashback: nada sobre curvas já passadas.
+        let calls = self
+            .said
+            .iter()
+            .filter(|s| s.lap == lap && s.corner.is_some())
+            .count();
+        self.coach.resume_at(distance_m, calls);
     }
 
     /// Junta o ponto atual à trajetória da volta.

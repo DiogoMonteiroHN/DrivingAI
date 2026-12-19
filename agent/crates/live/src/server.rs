@@ -32,8 +32,10 @@ const HEARTBEAT: Duration = Duration::from_secs(15);
 const MAX_CONNECTIONS: usize = 16;
 /// Pilha de cada thread de ligação (pouco: só lê um pedido e escreve respostas).
 const CONN_STACK: usize = 64 * 1024;
-/// Códigos errados por aparelho antes de ser bloqueado durante `LOCKOUT`.
-const MAX_CODE_FAILS: u32 = 10;
+/// Códigos errados por aparelho, numa janela de `LOCKOUT`, antes de ser bloqueado até ao
+/// fim da janela. Com 60 bits de código, 20 por minuto não chegam para adivinhar; e um
+/// separador antigo (código de um arranque anterior) a tentar de 30 em 30 s não bloqueia.
+const MAX_CODE_FAILS: u32 = 20;
 const LOCKOUT: Duration = Duration::from_secs(60);
 /// Aparelhos de que se guardam tentativas falhadas (limite de memória).
 const MAX_TRACKED_IPS: usize = 256;
@@ -200,7 +202,7 @@ struct Ctx {
     clients: AtomicUsize,
     /// Ligações a ser tratadas agora (todas as threads de ligação).
     connections: AtomicUsize,
-    /// Códigos errados por aparelho: (quantos, desde quando).
+    /// Códigos errados por aparelho: (quantos, início da janela).
     fails: Mutex<HashMap<IpAddr, (u32, Instant)>>,
     stop: Arc<AtomicBool>,
 }
@@ -225,14 +227,18 @@ impl Ctx {
         if let Ok(mut f) = self.fails.lock() {
             if f.len() >= MAX_TRACKED_IPS && !f.contains_key(&ip) {
                 f.retain(|_, (_, since)| since.elapsed() < LOCKOUT);
-                if f.len() >= MAX_TRACKED_IPS {
-                    // Demasiados aparelhos diferentes a errar: bloqueia os novos.
-                    return;
+                // Ainda cheio: esquece o registo mais antigo para dar lugar a este.
+                if f.len() >= MAX_TRACKED_IPS
+                    && let Some(oldest) = f.iter().min_by_key(|(_, (_, t))| *t).map(|(k, _)| *k)
+                {
+                    f.remove(&oldest);
                 }
             }
             let e = f.entry(ip).or_insert((0, Instant::now()));
+            if e.1.elapsed() >= LOCKOUT {
+                *e = (0, Instant::now());
+            }
             e.0 = e.0.saturating_add(1);
-            e.1 = Instant::now();
         }
     }
 }
@@ -291,6 +297,7 @@ fn handle(mut s: TcpStream, peer: IpAddr, ctx: &Ctx) -> io::Result<()> {
         target,
         host,
         cross_site,
+        navigate,
     } = req;
     if method != "GET" {
         return respond(&mut s, 405, "text/plain", "");
@@ -299,11 +306,17 @@ fn handle(mut s: TcpStream, peer: IpAddr, ctx: &Ctx) -> io::Result<()> {
     if !ctx.lan && !local_host_ok(&host, ctx.port) {
         return respond(&mut s, 403, "text/plain", "");
     }
-    // Páginas de outros sites abertas no mesmo browser não usam este servidor.
-    if cross_site {
+    let (path, query) = target.split_once('?').unwrap_or((target.as_str(), ""));
+    // Páginas de outros sites abertas no mesmo browser não usam este servidor. Abrir a
+    // página por um link (ex.: mandado a si próprio por mensagem) é permitido: a página não
+    // pode ser embutida noutro site (X-Frame-Options, frame-ancestors).
+    if cross_site && !(navigate && path == "/") {
         return respond(&mut s, 403, "text/plain", "");
     }
-    let (path, query) = target.split_once('?').unwrap_or((target.as_str(), ""));
+    if !matches!(path, "/" | "/app.js" | "/app.css" | "/map" | "/events") {
+        // Antes do código: um pedido do browser como `/favicon.ico` não conta como tentativa.
+        return respond(&mut s, 404, "text/plain", "");
+    }
     // Os ficheiros estáticos não têm dados: o browser pede-os sem o `?k=` da página.
     let is_static = matches!(path, "/app.js" | "/app.css");
     if let Some(code) = &ctx.code
@@ -318,7 +331,10 @@ fn handle(mut s: TcpStream, peer: IpAddr, ctx: &Ctx) -> io::Result<()> {
             );
         }
         if !query_has_code(query, code) {
-            ctx.code_failed(peer);
+            // Só conta como tentativa um código errado (não a falta dele).
+            if query_has_key(query) {
+                ctx.code_failed(peer);
+            }
             return respond(
                 &mut s,
                 401,
@@ -377,6 +393,8 @@ struct Request {
     /// O pedido vem de uma página de outro site (`Origin` diferente ou
     /// `Sec-Fetch-Site: cross-site`).
     cross_site: bool,
+    /// É a abertura de uma página (`Sec-Fetch-Mode: navigate`), não um pedido de dados.
+    navigate: bool,
 }
 
 fn parse(req: &str) -> Option<Request> {
@@ -390,6 +408,7 @@ fn parse(req: &str) -> Option<Request> {
     let mut host = String::new();
     let mut origin = None;
     let mut fetch_site = None;
+    let mut fetch_mode = None;
     for (k, v) in lines.filter_map(|l| l.split_once(':')) {
         let v = v.trim().to_ascii_lowercase();
         if k.eq_ignore_ascii_case("host") {
@@ -398,6 +417,8 @@ fn parse(req: &str) -> Option<Request> {
             origin = Some(v);
         } else if k.eq_ignore_ascii_case("sec-fetch-site") {
             fetch_site = Some(v);
+        } else if k.eq_ignore_ascii_case("sec-fetch-mode") {
+            fetch_mode = Some(v);
         }
     }
     let cross_site = fetch_site.as_deref() == Some("cross-site")
@@ -407,6 +428,7 @@ fn parse(req: &str) -> Option<Request> {
         target,
         host,
         cross_site,
+        navigate: fetch_mode.as_deref() == Some("navigate"),
     })
 }
 
@@ -418,6 +440,10 @@ fn local_host_ok(host: &str, port: u16) -> bool {
     ]
     .iter()
     .any(|h| h == host)
+}
+
+fn query_has_key(query: &str) -> bool {
+    query.split('&').any(|kv| kv == "k" || kv.starts_with("k="))
 }
 
 fn query_has_code(query: &str, code: &str) -> bool {

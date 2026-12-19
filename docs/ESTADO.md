@@ -16,12 +16,14 @@
 5. Passo 5 — motor de regras por curva (placas), treinador ao vivo, preferências do piloto, referência por condição (#10)
 6. Passo 6 — árbitro de mensagens (uma só voz) + decisões do plano (#11)
 7. Marca LapsMate (#6, #9)
+8. Passo 9 — ecrã ao vivo no browser: servidor seguro (127.0.0.1; tablet/telemóvel com código), página Canvas sem GPU, mapa da pista, agente ligado de ponta a ponta (`drivingai-gravador ao-vivo`), duas revisões independentes. Falta só o teste no PC com o jogo real. **Desvio ao §4.5 por decidir:** SSE/JSON em vez de WebSocket binário; página em `/` em vez de `/ao-vivo`.
 
 ## Em curso
 | O quê | Branch | Estado |
 |---|---|---|
-| Passo 9 — ecrã ao vivo no browser | `passo/09-ao-vivo` → `hnferramentas/peaceful-fermi-ww2ek8` | Feito e revisto: servidor seguro, página Canvas (CPU, para quando o separador está escondido), mapa da pista, pipeline de ponta a ponta. Revisão independente feita e corrigida (modo tablet, sessão nova, flashbacks, limites de ligações e de tentativas do código). 140 testes. Falta: PR para o `main` (à espera do Diogo) e teste no PC com o jogo real. Desvio ao §4.5 a decidir: usa SSE/JSON em vez de WebSocket binário, e a página está em `/` em vez de `/ao-vivo`. |
 | Biblioteca de vozes (Gemini TTS via MuAPI, 4 línguas) | `passo/voz-biblioteca` | Continua na sessão "LapsMate — vozes do engenheiro" (conta nova, 19/12). Amostra PT-PT para o Diogo aprovar; regravar cortadas; originais em ZIP numa release do GitHub. Glossário por país em `docs/localizacao/`. |
+| Vídeo de lançamento | `marketing/video-lancamento` | Sessão "LapsMate — vídeo de lançamento". Decidido pelo Diogo (19/12): sem texto, só voz de rádio e do piloto; versões PT-PT, ES-ES e EN (sem PT-BR); "Liga o som" em texto no início (única exceção); sem ecrã da app; com avisos legais. |
+| Painel de progresso | — | Sessão "DrivingAI — painel de progresso e artefactos": https://claude.ai/artifact/7Br5YCV8R64hsogJBoE2AB (conta nova). |
 | Tarefa semanal (segunda 10:51, Lisboa) | — | Procura frases novas e grava o que falta (< 5 $). Pertence a esta conta: recriar na outra conta se for preciso (texto do pedido em `docs/ESTADO.md` → anexo). |
 
 ## A seguir (fase 1, agente no Windows)

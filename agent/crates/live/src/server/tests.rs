@@ -219,6 +219,18 @@ fn wrong_codes_are_limited() {
     let (s, _) = start(true);
     let a = s.addr();
     let code = s.pairing_code().unwrap().to_string();
+    // Pedidos sem código (ex.: o favicon do browser) não contam como tentativas.
+    for _ in 0..MAX_CODE_FAILS + 5 {
+        let r = raw(a, "GET /favicon.ico HTTP/1.1\r\nHost: 192.168.1.10\r\n\r\n");
+        assert!(r.starts_with("HTTP/1.1 404"), "{r}");
+        let r = raw(a, "GET /events HTTP/1.1\r\nHost: 192.168.1.10\r\n\r\n");
+        assert!(r.starts_with("HTTP/1.1 401"), "{r}");
+    }
+    let r = raw(
+        a,
+        &format!("GET /map?k={code} HTTP/1.1\r\nHost: 192.168.1.10\r\n\r\n"),
+    );
+    assert!(r.starts_with("HTTP/1.1 200"), "{r}");
     for _ in 0..MAX_CODE_FAILS {
         let r = raw(a, "GET /?k=errado HTTP/1.1\r\nHost: 192.168.1.10\r\n\r\n");
         assert!(r.starts_with("HTTP/1.1 401"), "{r}");
@@ -248,6 +260,22 @@ fn refuses_requests_from_other_sites() {
         &format!("GET /map HTTP/1.1\r\nHost: 127.0.0.1:{p}\r\nSec-Fetch-Site: cross-site\r\n\r\n"),
     );
     assert!(cross.starts_with("HTTP/1.1 403"), "{cross}");
+    // Abrir a página por um link vindo de outro site (ex.: uma mensagem) é permitido…
+    let link = raw(
+        a,
+        &format!(
+            "GET / HTTP/1.1\r\nHost: 127.0.0.1:{p}\r\nSec-Fetch-Site: cross-site\r\nSec-Fetch-Mode: navigate\r\n\r\n"
+        ),
+    );
+    assert!(link.starts_with("HTTP/1.1 200"), "{link}");
+    // …mas não pedir os dados a partir de outro site, nem como "navegação".
+    let data = raw(
+        a,
+        &format!(
+            "GET /events HTTP/1.1\r\nHost: 127.0.0.1:{p}\r\nSec-Fetch-Site: cross-site\r\nSec-Fetch-Mode: navigate\r\n\r\n"
+        ),
+    );
+    assert!(data.starts_with("HTTP/1.1 403"), "{data}");
     let same = raw(
         a,
         &format!(
