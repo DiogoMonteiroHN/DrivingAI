@@ -331,6 +331,12 @@ Os PCs com Windows têm hardware muito diferente. A app verifica tudo **na prime
 - Cada língua tem o seu catálogo de frases escrito de raiz, com um glossário de corrida por país (`docs/localizacao/glossario-corrida.md`), e a sua voz gravada (biblioteca de frases, Gemini TTS via MuAPI).
 - Vale também para o site, o painel, os e-mails e os anúncios.
 
+### 4.32 Línguas: preparado para adicionar mais (decidido)
+- **Línguas de arranque:** PT-PT, PT-BR, ES-ES e EN-GB. Cada uma tem o seu progresso (glossário, textos da app e do site, frases do engenheiro, voz gravada, revisão por um nativo) visível no painel de progresso em percentagem.
+- **Adicionar uma língua nova sem mexer no código:** um registo de línguas (`agent/voice/locales.yaml` + o equivalente no site) com código (ex.: `fr-FR`), nome, voz escolhida, estado (em preparação / beta / ativa) e língua de reserva. Para uma língua nova basta: glossário do país → catálogo de frases → gerar a voz com o script → textos do site/app → revisão por um nativo → ativar no Super Admin.
+- **Reserva:** se faltar uma frase numa língua, usa a voz gerada na hora (com o atraso que isso tem) e regista a falta para a gravar; nunca troca de língua a meio.
+- A lista de países onde é possível registar (4.21) é independente das línguas: uma língua nova não abre países novos sozinha.
+
 ## 5. Regras e regulamentos
 
 Duas camadas; vale a mais restritiva:
