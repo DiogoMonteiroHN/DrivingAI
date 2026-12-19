@@ -307,6 +307,12 @@ Os PCs com Windows têm hardware muito diferente. A app verifica tudo **na prime
 - **Botão "Reportar problema"** na app e no site: o piloto descreve o que aconteceu e junta o relatório técnico com um clique. Aparece no mesmo sítio do Super Admin, com resposta por e-mail.
 - No Super Admin: lista de erros com quantos pilotos afetou, alerta por e-mail quando aparece um erro novo ou quando uma versão nova tem muitos erros (para parar essa atualização).
 - Guardado no nosso próprio servidor (Supabase), sem serviços pagos de terceiros; apagado ao fim de 90 dias.
+- **Registos (logs) leves, para não pesar a app (decidido):**
+  - Por defeito só se registam **eventos e erros** (arranque, jogo ligado, sessão, volta fechada, avisos, erros) — **nunca um registo por pacote** de telemetria.
+  - Ficam numa **memória circular** pequena (os últimos ~10 minutos, ≈ 200 KB): o mais antigo sai quando entra o novo. Só vão para o disco quando há erro, e o ficheiro em disco tem no máximo 1 MB × 3 (roda sozinho).
+  - Escrever um registo custa microssegundos e é feito fora do caminho da telemetria e da voz.
+  - **Modo diagnóstico** (desligado por defeito): o piloto liga-o se o suporte pedir, regista mais detalhe durante uma sessão e desliga-se sozinho a seguir.
+  - Os relatórios enviados vão comprimidos (poucas dezenas de KB).
 
 ## 5. Regras e regulamentos
 
