@@ -5,6 +5,10 @@
 //!
 //! Regras de segurança: cada pacote é validado (formato, ID e **tamanho exato**) antes de ser
 //! lido; dados malformados devolvem um erro e nunca fazem a aplicação falhar.
+//!
+//! **Atenção a quem usa estes tipos:** os valores vêm da rede e não são validados aqui.
+//! Floats podem ser NaN ou infinitos e índices de carro podem ser 255 ou ≥ 24 — valida-os
+//! antes de usar (ver [`Header::player_index`]).
 
 pub mod packets;
 mod reader;
@@ -282,21 +286,39 @@ mod tests {
 
     #[test]
     fn garbage_never_panics() {
-        // Datagramas aleatórios e truncados de todos os tamanhos: só erros, nunca pânico.
+        // Corpo aleatório para TODOS os IDs, com o tamanho exato e com tamanhos errados:
+        // só erros ou valores, nunca pânico.
         let mut seed: u32 = 12345;
-        for len in 0..1600 {
-            let mut b = vec![0u8; len];
-            for x in b.iter_mut() {
-                seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
-                *x = (seed >> 16) as u8;
+        let mut rand = || {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            (seed >> 16) as u8
+        };
+        for id in 0..=17u8 {
+            let exact = PacketId::from_u8(id).and_then(PacketId::expected_size);
+            let lens = [
+                0,
+                1,
+                7,
+                28,
+                29,
+                30,
+                45,
+                926,
+                1325,
+                1399,
+                1448,
+                exact.unwrap_or(64),
+            ];
+            for len in lens {
+                for _ in 0..20 {
+                    let mut b: Vec<u8> = (0..len).map(|_| rand()).collect();
+                    if len >= 7 {
+                        b[0..2].copy_from_slice(&2026u16.to_le_bytes());
+                        b[6] = id;
+                    }
+                    let _ = parse(&b);
+                }
             }
-            if len >= 2 {
-                b[0..2].copy_from_slice(&2026u16.to_le_bytes());
-            }
-            if len >= 7 {
-                b[6] = (len % 18) as u8;
-            }
-            let _ = parse(&b);
         }
     }
 

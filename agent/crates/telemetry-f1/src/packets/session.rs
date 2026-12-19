@@ -316,4 +316,27 @@ mod tests {
         };
         assert_eq!(s.marshal_zones.len(), 21);
     }
+
+    #[test]
+    fn forecast_and_aero_counts_are_clamped() {
+        let mut b = session_packet();
+        // Depois de 21 zonas (5 bytes cada) vêm SC, jogo em rede e o n.º de previsões.
+        let n_forecast = 29 + 18 + 1 + 21 * 5 + 2;
+        b[n_forecast] = 255;
+        // Contadores das zonas de asa ativa/DRS: a partir do fim do pacote.
+        let end = b.len();
+        let drs = end - 3 - 1 - 1 - 4 - 4 * 8 - 1;
+        let partial = drs - 8 * 8 - 1;
+        let full = partial - 8 * 8 - 1;
+        b[full] = 200;
+        b[partial] = 9;
+        b[drs] = 5;
+        let Packet::Session(s) = parse(&b).unwrap() else {
+            panic!()
+        };
+        assert_eq!(s.weather_forecast.len(), 64);
+        assert_eq!(s.active_aero_zones_full.len(), 8);
+        assert_eq!(s.active_aero_zones_partial.len(), 8);
+        assert_eq!(s.drs_zones.len(), 4);
+    }
 }
