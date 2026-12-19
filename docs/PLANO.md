@@ -336,6 +336,9 @@ Os PCs com Windows têm hardware muito diferente. A app verifica tudo **na prime
 - **Adicionar uma língua nova sem mexer no código:** um registo de línguas (`agent/voice/locales.yaml` + o equivalente no site) com código (ex.: `fr-FR`), nome, voz escolhida, estado (em preparação / beta / ativa) e língua de reserva. Para uma língua nova basta: glossário do país → catálogo de frases → gerar a voz com o script → textos do site/app → revisão por um nativo → ativar no Super Admin.
 - **Reserva:** se faltar uma frase numa língua, usa a voz gerada na hora (com o atraso que isso tem) e regista a falta para a gravar; nunca troca de língua a meio.
 - A lista de países onde é possível registar (4.21) é independente das línguas: uma língua nova não abre países novos sozinha.
+- **Pedir uma língua nova (decidido):** no painel do piloto há "Pedir uma língua": escolhe a língua e o país (ex.: francês de França, italiano) e pode deixar um comentário. Cada piloto vota uma vez por língua.
+  - No **Super Admin → Línguas pedidas**: lista ordenada por número de pedidos, com o país de quem pede e o plano (grátis/pago), para decidir a próxima língua a preparar.
+  - Quando uma língua pedida fica em beta ou ativa, quem a pediu recebe um aviso (e pode ser convidado a testar e a rever as frases, como nativo).
 
 ## 5. Regras e regulamentos
 
