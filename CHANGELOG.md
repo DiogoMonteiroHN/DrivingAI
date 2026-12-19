@@ -3,6 +3,7 @@
 Por parte do produto. Cada PR juntado ao `main` acrescenta uma linha aqui. A versão pública, em linguagem simples, fica em `docs/novidades/` e só aparece no site depois de aprovada no Super Admin.
 
 ## App para Windows (agente)
+- 2026-12-19 — Passo 6: árbitro de mensagens (uma só voz): segurança primeiro, retas por defeito, nada em cima de nada
 - 2026-12-19 — Passo 5: motor de regras por curva (placas de travagem, mudança, velocidade), treinador ao vivo, preferências do piloto, referência por condição (#10)
 - 2026-12-19 — Passo 4: voltas por distância, microsetores, volta ideal, leitura de sessões F1 25 (#8)
 - 2026-12 — Passo 3: gravador e reprodutor de sessões (`drivingai-gravador`) (#3)
@@ -10,6 +11,7 @@ Por parte do produto. Cada PR juntado ao `main` acrescenta uma linha aqui. A ver
 - 2026-12 — Passo 1: esqueleto do projeto e verificações em Windows (#1)
 
 ## Engenheiro
+- 2026-12-19 — Árbitro de mensagens; falar nas curvas passa a preferência do piloto
 - 2026-12-19 — Regras por curva, frases do rádio com as placas, preferências por voz; segurança nunca silenciada (#10)
 
 ## Cloud e painel
