@@ -56,7 +56,7 @@ def _pcm(ogg: Path) -> bytes:
 
 
 def montar(lingua: str, ids: list[str], destino: Path, manifesto: dict | None = None) -> float:
-    """Junta os pedaços `ids` num ficheiro OGG/Opus. Devolve a duração (s)."""
+    """Junta os pedaços `ids` num ficheiro OGG/Vorbis. Devolve a duração (s)."""
     m = (manifesto or _manifesto(lingua))["frases"]
     em_falta = [i for i in ids if i not in m]
     if em_falta:
@@ -69,8 +69,7 @@ def montar(lingua: str, ids: list[str], destino: Path, manifesto: dict | None = 
     destino.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
         ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "s16le", "-ar", str(TAXA),
-         "-ac", "1", "-i", "-", "-c:a", "libopus", "-b:a", "24k", "-application", "voip",
-         str(destino)],
+         "-ac", "1", "-i", "-", "-c:a", "libvorbis", "-q:a", "4", str(destino)],
         input=bytes(pcm), check=True,
     )
     return round(len(pcm) / 2 / TAXA, 2)

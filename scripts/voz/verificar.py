@@ -33,7 +33,9 @@ LIMIAR = 0.75
 
 
 def normalizar(t: str, lingua: str) -> str:
-    # Whisper escreve números em algarismos: passa-os a extenso para comparar.
+    # Whisper escreve números em algarismos: passa-os a extenso para comparar
+    # ("200m" → "200 m" → "duzentos m").
+    t = re.sub(r"(\d)([^\W\d_])", r"\1 \2", t)
     t = re.sub(r"\d+", lambda m: por_extenso(int(m.group()), lingua) if int(m.group()) < 1000
                else m.group(), t)
     t = unicodedata.normalize("NFKD", t.lower())
@@ -53,6 +55,10 @@ def palavras_numero(lingua: str) -> dict[str, str]:
             if a not in ligacao:
                 mapa[a] = a
                 mapa[b] = a
+    # Grafias equivalentes (ex.: pt-BR aceita "catorze" e "quatorze").
+    for a, b in (("quatorze", "catorze"),):
+        if a in mapa or b in mapa:
+            mapa[a] = mapa[b] = mapa.get(a) or mapa[b]
     return mapa
 
 
@@ -106,9 +112,21 @@ def main() -> None:
             if faltam:
                 suspeitos[i]["numeros_em_falta"] = faltam
             print(f"⚠ {i}: {e['texto']!r} → {ouvido!r} ({r:.2f}) {faltam or ''}", flush=True)
-    (PASTA_VOZ / a.lingua / "verificacao.json").write_text(
-        json.dumps({"modelo_whisper": a.modelo, "verificados": total, "suspeitos": suspeitos},
-                   ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    fich = PASTA_VOZ / a.lingua / "verificacao.json"
+    resultado = {"modelo_whisper": a.modelo, "verificados": total, "suspeitos": suspeitos}
+    if filtros and fich.exists():
+        # Verificação parcial: atualiza só os ids verificados agora, mantém o resto.
+        anterior = json.loads(fich.read_text(encoding="utf-8"))
+        verificados_agora = {i for i in man["frases"]
+                             if any(i == f or (f.endswith("*") and i.startswith(f[:-1]))
+                                    for f in filtros)}
+        juntos = {i: v for i, v in anterior.get("suspeitos", {}).items()
+                  if i not in verificados_agora}
+        juntos.update(suspeitos)
+        resultado = {**anterior, "suspeitos": dict(sorted(juntos.items())),
+                     "ultima_parcial": {"ids": a.ids, "verificados": total,
+                                        "modelo_whisper": a.modelo}}
+    fich.write_text(json.dumps(resultado, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(f"{a.lingua}: {total} verificados, {len(suspeitos)} suspeitos")
 
 

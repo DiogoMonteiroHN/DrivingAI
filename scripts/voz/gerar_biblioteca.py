@@ -1,7 +1,7 @@
 """Gera a biblioteca de voz do engenheiro (Gemini 3.1 Flash TTS via MuAPI).
 
 Lê agent/voice/catalog/<lingua>.yaml, gera o áudio de cada pedaço que ainda não exista
-(ou cujo texto/voz mudou), converte para Opus/OGG mono 24 kHz ~24 kbit/s e atualiza
+(ou cujo texto/voz mudou), converte para OGG/Vorbis mono 24 kHz (qualidade 4) e atualiza
 agent/voice/<lingua>/manifest.json.
 
 Uso:
@@ -9,7 +9,8 @@ Uso:
   ... --exemplos                 só os pedaços usados nos exemplos (agent/voice/exemplos/)
   ... --ids corner.1,brake.*     só estes ids (aceita '*' no fim)
   ... --simular                  não gera nada, só conta pedaços, caracteres e custo estimado
-  ... --limite-usd 5             pára se o custo desta execução passar este valor
+  ... --limite-usd 5             obrigatório ao gerar: nenhum pedido pago é feito depois de o
+                                 custo desta execução (todas as línguas) chegar a este valor
   ... --lote 1                   um pedido por pedaço (por defeito junta até 12 por pedido)
 
 Lotes: cada pedido à API demora ~60 s, por isso juntamos vários pedaços num só texto,
@@ -17,8 +18,13 @@ separados por "[long pause]", e cortamos o áudio pelos silêncios (~1,6 s). Se 
 de cortes não bater certo, o lote é repetido e, se falhar outra vez, os pedaços são
 pedidos um a um.
 
+Pedaços já gravados noutro formato (ex.: Opus antigo) são convertidos para o formato
+atual sem custo: a partir do áudio original em agent/voice/.bruto/ ou, se não existir,
+a partir do próprio .ogg.
+
 Segurança: a chave vem só da variável de ambiente MUAPI_API_KEY e nunca é impressa nem
-gravada. Só se descarrega áudio de URLs https em *.muapi.ai.
+gravada. Pedidos sem redirecionamentos (a chave nunca segue para outro domínio). Só se
+descarrega áudio de URLs https em *.muapi.ai.
 """
 
 from __future__ import annotations
@@ -28,6 +34,7 @@ import datetime as dt
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -56,7 +63,47 @@ SEPARADOR = " [long pause] "
 SILENCIO_CORTE_S = 0.8  # pausas internas das frases são mais curtas do que isto
 
 # Conversão: corta o silêncio do início e do fim (deixa 30 ms), normaliza o volume e
-# grava em Opus mono 24 kHz ~24 kbit/s.
+# grava em OGG/Vorbis mono 24 kHz, qualidade 4 (a app descodifica Vorbis com symphonia,
+# em Rust; Opus não tem descodificador Rust conhecido sem C).
+CODEC = ["-c:a", "libvorbis", "-q:a", "4"]
+CODEC_NOME = "vorbis"
+RID_VALIDO = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
+
+
+class LimiteAtingido(RuntimeError):
+    pass
+
+
+class Orcamento:
+    """Custo real de toda a execução (todas as línguas), somado logo a seguir a cada
+    pedido pago. Nenhum pedido novo é feito depois de chegar ao limite."""
+
+    def __init__(self, limite_usd: float):
+        self.limite = limite_usd
+        self.gasto = 0.0
+        self._trinco = threading.Lock()
+
+    def antes_de_pedir(self) -> None:
+        with self._trinco:
+            if self.gasto >= self.limite:
+                raise LimiteAtingido(f"limite de {self.limite} $ atingido")
+
+    def somar(self, custo: float) -> None:
+        with self._trinco:
+            self.gasto += custo
+
+    @property
+    def esgotado(self) -> bool:
+        with self._trinco:
+            return self.gasto >= self.limite
+
+
+class _SemRedirecionar(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, "redirecionamento recusado", headers, fp)
+
+
+_ABRIR = urllib.request.build_opener(_SemRedirecionar()).open
 FILTRO_AUDIO = (
     "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.03,"
     "areverse,"
@@ -81,7 +128,7 @@ def _pedido(url: str, corpo: dict | None, chave: str) -> dict:
         method="POST" if corpo is not None else "GET",
         headers={"x-api-key": chave, "Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=60) as r:
+    with _ABRIR(req, timeout=60) as r:
         return json.load(r)
 
 
@@ -100,8 +147,14 @@ def hash_pedaco(texto: str, voz: dict, scene: str) -> str:
     return hashlib.sha256(base.encode()).hexdigest()[:16]
 
 
-def gerar_mp3(texto: str, voz: dict, scene: str, chave: str) -> tuple[bytes, float, str]:
-    """Pede o áudio à API e devolve (mp3, custo_usd, request_id). Repete em caso de erro."""
+def gerar_mp3(texto: str, voz: dict, scene: str, chave: str,
+              orcamento: Orcamento) -> tuple[bytes, float, str]:
+    """Pede o áudio à API e devolve (mp3, custo_usd, request_id).
+
+    Um pedido pago (POST) só se repete se não chegou a ser aceite ou se a API disser que
+    falhou; falhas na consulta do estado repetem só a consulta. O custo de cada pedido
+    aceite entra logo no orçamento, mesmo que o áudio não chegue.
+    """
     corpo = {
         "speakers": [{"speaker_id": "Speaker 1", **voz}],
         "dialogue_turns": [{"speaker_id": "Speaker 1", "text": texto}],
@@ -112,49 +165,85 @@ def gerar_mp3(texto: str, voz: dict, scene: str, chave: str) -> tuple[bytes, flo
     for tentativa in range(TENTATIVAS):
         if tentativa:
             time.sleep(min(2 ** tentativa, 30))
+        orcamento.antes_de_pedir()
         try:
             r = _pedido(f"{API}/{MODELO}", corpo, chave)
-            rid = str(r.get("request_id") or r.get("id") or "")
-            if not rid:
-                ultimo_erro = "resposta sem request_id"
-                continue
-            custo = float((r.get("cost") or {}).get("amount_usd") or 0.0)
-            inicio = time.monotonic()
-            estado = {}
-            while time.monotonic() - inicio < ESPERA_MAX_S:
-                time.sleep(1.5)
-                estado = _pedido(f"{API}/predictions/{urllib.parse.quote(rid)}/result", None, chave)
-                if estado.get("status") in ("completed", "failed"):
-                    break
-            if estado.get("status") != "completed":
-                ultimo_erro = f"estado {estado.get('status')!r}"
-                continue
-            saidas = estado.get("outputs") or []
-            if not saidas or not _url_segura(str(saidas[0])):
-                ultimo_erro = "sem áudio válido na resposta"
-                continue
-            with urllib.request.urlopen(saidas[0], timeout=60) as a:
-                mp3 = a.read(20 * 1024 * 1024)
-            if len(mp3) < 500:
-                ultimo_erro = "áudio demasiado pequeno"
-                continue
-            return mp3, custo, rid
         except urllib.error.HTTPError as e:
             ultimo_erro = f"HTTP {e.code}"
+            continue
         except (urllib.error.URLError, TimeoutError, ValueError, OSError) as e:
             ultimo_erro = type(e).__name__
+            continue
+        custo = float((r.get("cost") or {}).get("amount_usd") or 0.0)
+        orcamento.somar(custo)
+        rid = str(r.get("request_id") or r.get("id") or "")
+        if not RID_VALIDO.match(rid):
+            raise RuntimeError("resposta sem request_id válido")
+        estado = _esperar(rid, chave)
+        if estado.get("status") == "failed":
+            ultimo_erro = "a API disse que falhou"
+            continue
+        if estado.get("status") != "completed":
+            raise RuntimeError(f"sem resposta em {ESPERA_MAX_S} s (request_id {rid})")
+        saidas = estado.get("outputs") or []
+        if not saidas or not _url_segura(str(saidas[0])):
+            raise RuntimeError(f"sem áudio válido na resposta (request_id {rid})")
+        try:
+            with _ABRIR(str(saidas[0]), timeout=60) as a:
+                mp3 = a.read(20 * 1024 * 1024)
+        except (urllib.error.URLError, TimeoutError, ValueError, OSError) as e:
+            raise RuntimeError(f"falhou o download ({type(e).__name__}, request_id {rid})") from e
+        if len(mp3) < 500:
+            raise RuntimeError(f"áudio demasiado pequeno (request_id {rid})")
+        return mp3, custo, rid
     raise RuntimeError(f"falhou depois de {TENTATIVAS} tentativas ({ultimo_erro})")
 
 
-def converter(mp3: Path, ogg: Path) -> float:
-    """MP3 → Opus/OGG mono 24 kHz ~24 kbit/s. Devolve a duração (s)."""
+def _esperar(rid: str, chave: str) -> dict:
+    """Consulta o estado até 'completed'/'failed' ou ESPERA_MAX_S (erros de rede: tenta de novo)."""
+    inicio = time.monotonic()
+    estado: dict = {}
+    while time.monotonic() - inicio < ESPERA_MAX_S:
+        time.sleep(1.5)
+        try:
+            estado = _pedido(f"{API}/predictions/{rid}/result", None, chave)
+        except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+            continue
+        if estado.get("status") in ("completed", "failed"):
+            break
+    return estado
+
+
+def _escrever(destino: Path, dados: bytes) -> None:
+    """Escrita atómica: um ficheiro a meio nunca fica com o nome final."""
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    tmp = destino.with_suffix(destino.suffix + ".tmp")
+    tmp.write_bytes(dados)
+    tmp.replace(destino)
+
+
+def codec(f: Path) -> str:
+    r = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries",
+         "stream=codec_name", "-of", "default=nw=1:nk=1", str(f)],
+        check=True, capture_output=True, text=True,
+    )
+    return r.stdout.strip()
+
+
+def converter(origem: Path, ogg: Path, filtrar: bool = True) -> float:
+    """MP3/WAV → OGG/Vorbis mono 24 kHz. Devolve a duração (s).
+
+    filtrar=False: só muda o formato (para um .ogg já cortado e normalizado)."""
     ogg.parent.mkdir(parents=True, exist_ok=True)
+    tmp = ogg.with_name(ogg.stem + ".tmp.ogg")
+    filtro = ["-af", FILTRO_AUDIO] if filtrar else []
     subprocess.run(
-        ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(mp3), "-af", FILTRO_AUDIO,
-         "-ar", "24000", "-ac", "1", "-c:a", "libopus", "-b:a", "24k", "-application", "voip",
-         str(ogg)],
+        ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(origem), *filtro,
+         "-ar", "24000", "-ac", "1", *CODEC, str(tmp)],
         check=True,
     )
+    tmp.replace(ogg)
     return duracao(ogg)
 
 
@@ -233,7 +322,7 @@ def _escolhido(i: str, filtros: list[str]) -> bool:
     return False
 
 
-def processar(lingua: str, args) -> float:
+def processar(lingua: str, args, orcamento: Orcamento) -> float:
     cat = carregar_catalogo(lingua)
     voz = dict(cat["voz"])
     scene = cat["scene"]
@@ -254,18 +343,40 @@ def processar(lingua: str, args) -> float:
         filtros = [x.strip() for x in args.ids.split(",") if x.strip()]
         frases = [f for f in frases if _escolhido(f["id"], filtros)]
 
-    a_fazer = []
+    a_fazer, a_converter = [], []
     for f in frases:
         h = hash_pedaco(f["texto"], voz, scene)
         atual = manifesto["frases"].get(f["id"])
         if atual and atual.get("hash") == h and (pasta / atual["ficheiro"]).exists():
+            if codec(pasta / atual["ficheiro"]) != CODEC_NOME:
+                a_converter.append((f["id"], h))
             continue
         a_fazer.append((f, h))
 
     caracteres = sum(len(f["texto"]) for f, _ in a_fazer)
     print(f"{lingua}: {len(frases)} pedaços escolhidos, {len(a_fazer)} por gerar, "
           f"{caracteres} caracteres (~{caracteres * CUSTO_POR_CARACTER_USD:.2f} $ estimados)")
-    if args.simular or not a_fazer:
+    if a_converter:
+        print(f"{lingua}: {len(a_converter)} pedaços noutro formato, a converter para "
+              f"{CODEC_NOME} (sem custo)")
+    if args.simular:
+        return 0.0
+    for i, h in a_converter:
+        e = manifesto["frases"][i]
+        ogg = pasta / e["ficheiro"]
+        bruto = None
+        for ext in ("mp3", "wav"):
+            b = PASTA_BRUTO / lingua / f"{h}.{ext}"
+            if b.exists():
+                bruto = b
+                break
+        e["duracao_s"] = converter(bruto, ogg) if bruto else converter(ogg, ogg, filtrar=False)
+    if a_converter:
+        manifesto["frases"] = dict(sorted(manifesto["frases"].items()))
+        tmp = fich_manifesto.with_suffix(".tmp")
+        tmp.write_text(json.dumps(manifesto, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        tmp.replace(fich_manifesto)
+    if not a_fazer:
         return 0.0
 
     chave = _chave()
@@ -313,10 +424,9 @@ def processar(lingua: str, args) -> float:
         bruto = bruto_de(h)
         custo, rid = 0.0, None
         if bruto is None:
-            mp3, custo, rid = gerar_mp3(f["texto"], voz, scene, chave)
+            mp3, custo, rid = gerar_mp3(f["texto"], voz, scene, chave, orcamento)
             bruto = PASTA_BRUTO / lingua / f"{h}.mp3"
-            bruto.parent.mkdir(parents=True, exist_ok=True)
-            bruto.write_bytes(mp3)
+            _escrever(bruto, mp3)
         registar(f, h, bruto, custo, rid, "individual")
 
     def lote(grupo):
@@ -332,11 +442,10 @@ def processar(lingua: str, args) -> float:
             texto = SEPARADOR.join(f["texto"] for f, _ in pendentes)
             total_chars = sum(len(f["texto"]) for f, _ in pendentes)
             for _ in range(2):
-                mp3, custo, rid = gerar_mp3(texto, voz, scene, chave)
+                mp3, custo, rid = gerar_mp3(texto, voz, scene, chave, orcamento)
                 pasta_lote = PASTA_BRUTO / lingua / "lotes"
-                pasta_lote.mkdir(parents=True, exist_ok=True)
                 fich_lote = pasta_lote / f"{rid}.mp3"
-                fich_lote.write_bytes(mp3)
+                _escrever(fich_lote, mp3)
                 partes = cortar_lote(fich_lote, len(pendentes), pasta_lote / rid)
                 if partes is None:
                     with trinco:
@@ -365,8 +474,8 @@ def processar(lingua: str, args) -> float:
                 print(f"  ✗ {futuros[fut][0]}…: {e}", flush=True)
             if n % 5 == 0 or n == len(grupos):
                 print(f"  {n}/{len(grupos)} pedidos, {gasto:.3f} $ nesta execução", flush=True)
-            if args.limite_usd and gasto > args.limite_usd:
-                print(f"Limite de {args.limite_usd} $ atingido; a parar.", flush=True)
+            if orcamento.esgotado:
+                print(f"Limite de {orcamento.limite} $ atingido; a parar.", flush=True)
                 for outro in futuros:
                     outro.cancel()
                 break
@@ -387,9 +496,17 @@ def main() -> None:
     p.add_argument("--lote", type=int, default=LOTE, help="pedaços por pedido (1 = um a um)")
     args = p.parse_args()
     sys.stdout.reconfigure(line_buffering=True)
+    if not args.simular and args.limite_usd <= 0:
+        sys.exit("Indica o limite de custo desta execução, ex.: --limite-usd 5 "
+                 "(ou --simular para só contar).")
     linguas = args.lingua or sorted(x.stem for x in (PASTA_VOZ / "catalog").glob("*.yaml"))
-    total = sum(processar(lg, args) for lg in linguas)
-    print(f"Custo desta execução: {total:.4f} $")
+    orcamento = Orcamento(args.limite_usd)
+    for lg in linguas:
+        if orcamento.esgotado:
+            print(f"{lg}: não processada (limite atingido)")
+            continue
+        processar(lg, args, orcamento)
+    print(f"Custo desta execução: {orcamento.gasto:.4f} $")
 
 
 if __name__ == "__main__":
