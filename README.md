@@ -6,6 +6,7 @@ Engenheiro de corrida com IA para sim racing: avisos de voz em tempo real enquan
 
 ## Para quem continua o trabalho
 O projeto é desenvolvido em **duas contas Claude alternadas** e o GitHub é a única fonte de verdade. Começar sempre por aqui:
+- **Progresso (passos, percentagens e histórico de PRs):** [`docs/PROGRESSO.md`](docs/PROGRESSO.md)
 - **Estado do projeto (o que está feito, em curso e a seguir):** [`docs/ESTADO.md`](docs/ESTADO.md)
 - **Forma de trabalhar (passos, testes, revisão, duas contas):** [`docs/COMO-TRABALHAMOS.md`](docs/COMO-TRABALHAMOS.md)
 - **Histórico de alterações:** [`CHANGELOG.md`](CHANGELOG.md)
