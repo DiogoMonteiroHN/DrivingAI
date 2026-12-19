@@ -6,3 +6,6 @@ node_modules/
 *.log
 /recordings/
 .DS_Store
+
+# Gerado pelo Tauri ao compilar
+agent/app/gen/

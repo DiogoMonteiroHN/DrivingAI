@@ -38,3 +38,36 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+
+  # App Tauri (janela + bandeja): projeto à parte; confirma que compila no Windows e que o
+  # instalador (NSIS) se gera. O instalador fica como artefacto do workflow para testar no PC.
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: agent/app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            agent/app/target
+          key: win-app-${{ hashFiles('agent/app/Cargo.lock', 'agent/rust-toolchain.toml') }}
+      - name: Toolchain (de rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - name: Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+      - name: Instalador (NSIS)
+        run: cargo tauri build --bundles nsis
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lapsmate-instalador
+          path: agent/app/target/release/bundle/nsis/*.exe
+          retention-days: 14

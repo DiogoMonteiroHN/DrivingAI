@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Só o que a janela principal precisa: os comandos da app. Abrir o ecrã ao vivo é feito do lado do Rust, só para o endereço do próprio PC.",
+  "windows": ["principal"],
+  "permissions": ["core:default"]
+}

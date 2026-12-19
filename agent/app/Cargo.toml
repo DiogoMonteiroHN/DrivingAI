@@ -1,0 +1,40 @@
+[package]
+name = "lapsmate"
+description = "LapsMate — engenheiro de corrida no PC (janela pequena + ícone na bandeja)."
+version = "0.1.0"
+edition = "2024"
+license-file = "../../LICENSE.md"
+repository = "https://github.com/DiogoMonteiroHN/DrivingAI"
+rust-version = "1.88"
+publish = false
+
+# Projeto à parte do workspace do agente (o Tauri pesa a compilar).
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+drivingai-pipeline = { path = "../crates/pipeline" }
+drivingai-live = { path = "../crates/live" }
+drivingai-engineer = { path = "../crates/engineer" }
+drivingai-diag = { path = "../crates/diag" }
+drivingai-syscheck = { path = "../crates/syscheck" }
+drivingai-telemetry-f1 = { path = "../crates/telemetry-f1" }
+drivingai-recording = { path = "../crates/recording" }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "unwind"
+strip = true
