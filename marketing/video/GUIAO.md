@@ -54,6 +54,13 @@ Seguem o glossário `docs/localizacao/glossario-corrida.md` (branch `passo/voz-b
 - "Liga o som" de 0 a 1,5 s. Fecho só com o aprovado: logótipo, EM BREVE, "Disponível para Windows 11", faixa de corretor, avisos (acima da zona dos botões do Instagram).
 - ⚠️ Não ouvi a mistura: confirmar sotaque PT-PT, pronúncia de "LapsMate" e volume das vozes face ao motor.
 
+## Montagem v4 PT-PT (19/12, pedido do Diogo: "mais imersão, mais dinâmica, melhores transições… impactante e ultra-realista")
+`montagem/lapsmate-lancamento-pt-PT-9x16-v4.mp4` (23,4 s), feita com `ferramentas/montar_v4.py`, sem custos de geração:
+- Transições: entrar na cena da sala para o monolugar (zoom), passagens rápidas com desfocagem de movimento entre carros, mergulho curto a negro na mudança de dia para noite e antes do fecho.
+- Som: o motor do plano seguinte entra 0,35 s antes do corte; sopro de ar nas passagens; estalido de rádio antes e depois de cada fala do engenheiro; pancada grave quando aparece o logótipo. Todos sintetizados (sem gravações de terceiros). Sem música.
+- Imagem: cor uniforme (contraste, saturação, vinheta), nitidez depois de ampliar de 720p para 1080p, grão de filme leve. Fecho com aproximação lenta.
+- Limite: os planos continuam a ser os do Seedance 2 em 720p ampliados. Para "ultra-realista" a sério faltam planos novos (proposta à espera do Diogo).
+
 ## 9:16 — Reels e Stories (≈ 17 s) · diálogo PT-PT aprovado (19/12)
 | # | Tempo | Imagem | Som |
 |---|---|---|---|
