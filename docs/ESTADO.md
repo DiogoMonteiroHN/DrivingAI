@@ -26,6 +26,8 @@
   - App: sem permissões do Tauri na janela (`permissions: []`); uma só cópia aberta (`tauri-plugin-single-instance`); se o agente for abaixo a janela diz-o; não gira o processador com erros de UDP repetidos; registos guardados ao sair.
   - CI: `tauri-cli` fixo em 2.13.1; o instalador é de teste (sem assinatura).
   - `cargo audit`: workspace sem avisos; a app tem só crates «sem manutenção» que vêm do Tauri (chrono, unic-*, zbus/zvariant, proc-macro-error), sem versão corrigida — rever quando o Tauri atualizar.
+- Branch `passo/07-voz-na-app` (a seguir ao PR #19): voz ligada à app (`audio::Speaker`, thread só para o som, cala-se com o botão; o árbitro usa a duração verdadeira da frase), voz gerada na hora com a voz do Windows na língua do piloto (crate `tts`: PowerShell + System.Speech, texto só por stdin), modos de condução (`DrivingMode` no `engineer` + escolha na janela) e o botão "Reportar problema". **A biblioteca de voz PT-PT do branch `passo/voz-biblioteca` ainda está em Opus**: o `audio` só lê Vorbis, por isso até à conversão as frases saem todas pela voz do Windows (se houver voz PT instalada).
+- Falta no passo 10: atualizações a sério — precisam de um servidor público (o repositório é privado: os releases do GitHub não servem) e de um par de chaves de assinatura do Tauri (a privada só como segredo do GitHub). Pôr a biblioteca de voz no instalador quando estiver em Vorbis.
 - Sessões noutras frentes (conta antiga): vídeo de lançamento (`marketing/video-lancamento`) e vozes (`passo/voz-biblioteca`, conversão para Ogg/Vorbis pedida). Não mexer nesses branches.
 - O artefacto de progresso desta conta foi atualizado (63 passos, 13 feitos) e aponta para `docs/PROGRESSO.md`, que é a página principal.
 

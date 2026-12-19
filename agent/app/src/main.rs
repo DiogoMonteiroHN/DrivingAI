@@ -109,6 +109,33 @@ async fn verificar() -> Vec<CheckView> {
         .collect()
 }
 
+/// "Reportar problema": guarda o relatório (sem dados pessoais) para enviar mais tarde.
+#[tauri::command]
+fn reportar(rep: State<'_, Reporter>, descricao: String) -> Result<String, String> {
+    let text: String = descricao.chars().take(2_000).collect();
+    if text.trim().is_empty() {
+        return Err("Escreve o que aconteceu.".into());
+    }
+    rep.log.info("app", "problema reportado pelo piloto");
+    drivingai_diag::Report::new(
+        &rep.pc,
+        "reportado pelo piloto",
+        "app",
+        "relatório do piloto",
+        &rep.log,
+    )
+    .with_description(&text)
+    .save_pending(&data_dir().join("relatorios"))
+    .map(|_| "Obrigado! O relatório fica guardado e segue quando a ligação à cloud existir.".into())
+    .map_err(|e| format!("Não consegui guardar o relatório: {e}"))
+}
+
+/// O que o "Reportar problema" precisa.
+struct Reporter {
+    log: Arc<drivingai_diag::Log>,
+    pc: String,
+}
+
 #[tauri::command]
 fn abrir_ecra(app: tauri::AppHandle, agent: State<'_, Arc<Agent>>) -> Result<(), String> {
     open_live(&app, &agent)
@@ -137,7 +164,11 @@ fn main() {
     let dir = data_dir();
     let log = Arc::new(drivingai_diag::Log::new());
     let pc = drivingai_diag::pc_id(&dir).unwrap_or_else(|_| drivingai_diag::random_id());
-    drivingai_diag::install_panic_hook(log.clone(), dir, pc);
+    drivingai_diag::install_panic_hook(log.clone(), dir, pc.clone());
+    let reporter = Reporter {
+        log: log.clone(),
+        pc,
+    };
     log.info(
         "app",
         format!("arranque (versão {})", env!("CARGO_PKG_VERSION")),
@@ -151,12 +182,14 @@ fn main() {
         }))
         .plugin(tauri_plugin_opener::init())
         .manage(agent)
+        .manage(reporter)
         .invoke_handler(tauri::generate_handler![
             estado,
             definir_voz,
             definir_modo,
             definir_botao,
             verificar,
+            reportar,
             abrir_ecra
         ])
         .setup(|app| {

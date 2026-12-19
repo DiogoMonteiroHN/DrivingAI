@@ -83,6 +83,15 @@
   sel.addEventListener("change", button);
   button();
 
+  $("reportar").addEventListener("click", function () {
+    var b = $("reportar");
+    b.disabled = true;
+    invoke("reportar", { descricao: $("problema").value })
+      .then(function (msg) { $("reportar-r").textContent = msg; $("problema").value = ""; })
+      .catch(function (e) { $("reportar-r").textContent = String(e); })
+      .then(function () { b.disabled = false; });
+  });
+
   $("abrir-ecra").addEventListener("click", function () {
     invoke("abrir_ecra").catch(function (e) { $("ajuda").textContent = String(e); });
   });

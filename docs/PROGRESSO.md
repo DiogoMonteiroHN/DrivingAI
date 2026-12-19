@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**13 de 63 passos feitos** · 9 em curso · 41 por fazer · progresso médio **26%** (média simples: todos os passos pesam o mesmo).
+**13 de 63 passos feitos** · 9 em curso · 41 por fazer · progresso médio **27%** (média simples: todos os passos pesam o mesmo).
 
-`█████░░░░░░░░░░░░░░░` 26%
+`█████░░░░░░░░░░░░░░░` 27%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -15,7 +15,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | Fase | Feitos | Progresso |
 |---|---|---|
 | 0 · Planeamento | 6/6 | `██████████` 100% |
-| 1 · Agente F1 25 (Windows) | 7/14 | `███████░░░` 68% |
+| 1 · Agente F1 25 (Windows) | 7/14 | `███████░░░` 72% |
 | 2 · Cloud e painel | 0/8 | `░░░░░░░░░░` 0% |
 | 3 · Engenheiro com IA | 0/14 | `░░░░░░░░░░` 5% |
 | 4 · Venda | 0/10 | `░░░░░░░░░░` 0% |
@@ -24,11 +24,11 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Em curso
 
-- 🔄 **Voz masculina PT-PT (velocidade e volume)** (40%) — Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; falta um pedaço → frase toda em voz gerada e registo do que falta. Falta: tocar o som no Windows; voz gerada na hora (Piper); gravar os pedaços em falta; testar no teu PC
+- 🔄 **Voz masculina PT-PT (velocidade e volume)** (70%) — Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; toca o som na app (uma só voz; cala-se quando falas); frases sem pedaços com a voz do Windows na tua língua (gerada na hora). Falta: biblioteca PT-PT em Ogg/Vorbis (está em Opus); pôr a biblioteca no instalador; gravar os pedaços em falta; testar no teu PC
 - 🔄 **Botão do volante para falar** (60%) — Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC
-- 🔄 **App Tauri mínima** (50%) — Janela (estado; voz; botão; verificação; ecrã ao vivo) + bandeja; fechar esconde; instalador NSIS no GitHub Actions. Falta: modos de condução; atualizações com aviso e nunca durante o jogo; som da voz; instalar e testar no teu PC
+- 🔄 **App Tauri mínima** (65%) — Janela (estado; modo de condução; voz; botão; verificação; ecrã ao vivo) + bandeja; fechar esconde; uma só cópia aberta; som da voz; instalador NSIS no GitHub Actions; revisão independente feita. Falta: atualizações a sério (servidor e chave de assinatura); instalar e testar no teu PC
 - 🔄 **Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria)** (60%) — Feito: Windows 11; processador (núcleos físicos); memória; disco; porta UDP livre; se o jogo envia dados e no formato 2026; porta do ecrã; voz (drivingai-gravador verificar). Falta: placa gráfica e codificador; áudio; WebView2; volante; firewall (APIs do Windows; passo 10); ligação à cloud (fase 2); confirmar no jogo os nomes do menu de telemetria; testar no teu PC
-- 🔄 **Relatórios de erros e registos leves para o Super Admin** (40%) — Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais com id anónimo; encravou → guardado. Falta: envio para a cloud e Super Admin (fase 2); botão Reportar problema na app
+- 🔄 **Relatórios de erros e registos leves para o Super Admin** (50%) — Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais com id anónimo; encravou → guardado; botão Reportar problema na app. Falta: envio para a cloud e Super Admin (fase 2)
 - 🔄 **Preferências do piloto com memória (quando falar; detalhe; temas; voz)** (45%) — Base no agente feita (incl. falar nas curvas); falta guardar no perfil e aprender com o uso
 - 🔄 **Condições: chuva forte/fraca; pista a secar; calor; frio** (20%) — Referência por condição feita no agente (§4.17)
 - 🔄 **Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB)** (10%) — Sessão das vozes a escrever (§4.31)
@@ -55,13 +55,13 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | ✅ | 4 | Voltas; microsetores; volta ideal | 100 |  |
 | ✅ | 5 | Motor de regras (travagem; velocidade mínima; aceleração) | 100 | Inclui treinador ao vivo e referência por condição (seco/chuva) |
 | ✅ | 6 | Árbitro de mensagens (uma só voz) | 100 |  |
-| 🔄 | 7 | Voz masculina PT-PT (velocidade e volume) | 40 | Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; falta um pedaço → frase toda em voz gerada e registo do que falta. Falta: tocar o som no Windows; voz gerada na hora (Piper); gravar os pedaços em falta; testar no teu PC |
+| 🔄 | 7 | Voz masculina PT-PT (velocidade e volume) | 70 | Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; toca o som na app (uma só voz; cala-se quando falas); frases sem pedaços com a voz do Windows na tua língua (gerada na hora). Falta: biblioteca PT-PT em Ogg/Vorbis (está em Opus); pôr a biblioteca no instalador; gravar os pedaços em falta; testar no teu PC |
 | 🔄 | 8 | Botão do volante para falar | 60 | Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC |
 | ✅ | 9 | Ecrã ao vivo no localhost (sem GPU) | 100 | No main (#13); falta só o teste no PC com o jogo real (decidido para o fim) |
-| 🔄 | 10 | App Tauri mínima | 50 | Janela (estado; voz; botão; verificação; ecrã ao vivo) + bandeja; fechar esconde; instalador NSIS no GitHub Actions. Falta: modos de condução; atualizações com aviso e nunca durante o jogo; som da voz; instalar e testar no teu PC |
+| 🔄 | 10 | App Tauri mínima | 65 | Janela (estado; modo de condução; voz; botão; verificação; ecrã ao vivo) + bandeja; fechar esconde; uma só cópia aberta; som da voz; instalador NSIS no GitHub Actions; revisão independente feita. Falta: atualizações a sério (servidor e chave de assinatura); instalar e testar no teu PC |
 | ⬜ | 11 | Medição de CPU; GPU e FPS | 0 | Testar no teu PC |
 | 🔄 | 12 | Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria) | 60 | Feito: Windows 11; processador (núcleos físicos); memória; disco; porta UDP livre; se o jogo envia dados e no formato 2026; porta do ecrã; voz (drivingai-gravador verificar). Falta: placa gráfica e codificador; áudio; WebView2; volante; firewall (APIs do Windows; passo 10); ligação à cloud (fase 2); confirmar no jogo os nomes do menu de telemetria; testar no teu PC |
-| 🔄 | 13 | Relatórios de erros e registos leves para o Super Admin | 40 | Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais com id anónimo; encravou → guardado. Falta: envio para a cloud e Super Admin (fase 2); botão Reportar problema na app |
+| 🔄 | 13 | Relatórios de erros e registos leves para o Super Admin | 50 | Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais com id anónimo; encravou → guardado; botão Reportar problema na app. Falta: envio para a cloud e Super Admin (fase 2) |
 | ⬜ | 14 | Clips dos melhores momentos em 720p | 0 | Pro 40 GB; Equipa 100 GB + 10 GB/lugar; Grátis 1 GB sem apagar sozinho (§4.27) |
 
 ## 2 · Cloud e painel
