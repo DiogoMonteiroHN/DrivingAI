@@ -128,6 +128,16 @@ Resumo (fontes oficiais no ficheiro de pesquisa):
 **Regras:** tudo indexado pela distância; matriz de capacidades por jogo (ex.: F1 25 só dá o pedal do travão, não a pressão; temperaturas dos pneus diferem) — a UI e a IA só usam o que o jogo dá.
 **Apresentação:** como um debrief real — poucas mensagens, uma curva de cada vez, primeiro "onde perdes", depois "porquê", gráficos só em "ver detalhe".
 
+## 6C. Funcionalidades de maior impacto
+1. **Briefing antes de cada sessão (rádio, ~1 min):** as 3 curvas-chave para hoje, limites de pista do fim de semana, tempo e evolução da pista, objetivo da sessão (alvo adaptável). Também em texto no ecrã ao vivo. Faz o piloto sentir-se numa equipa.
+2. **Treinos guiados:** em vez de só analisar, o engenheiro propõe exercícios ("5 voltas só a pensar na travagem da T1", "stint de 10 voltas a poupar o traseiro esquerdo"), mede e marca quando a skill está dominada. Planos de treino por nível (iniciante → profissional) e para pilotos reais (preparar um fim de semana, recuperar a forma).
+3. **Perfil de estilo de condução:** a app aprende como conduzes (travagem agressiva ou progressiva, curvas em V ou U, uso do acelerador, consistência, gestão de pneus) e adapta os conselhos, a volta-alvo e o setup ao teu estilo. Mostrado num perfil simples, que evolui com o tempo.
+4. **Cartões para partilhar nas redes sociais:** imagem pronta para Instagram/TikTok/Facebook/WhatsApp (formatos 4:5 e 9:16) com o feito ("−1,2 s em Monza esta semana", nova melhor volta, skill dominada, subida de nível), o mapa da pista com o troço onde ganhou, e o nosso nome + link de convite com código do piloto.
+   - **Publicidade gratuita:** cada partilha leva ao site com UTM próprio; o convite dá benefício aos dois (ex.: dias de Pro grátis) — programa de indicação.
+   - Gerado na cloud (imagem) ou no PC; sem dados privados; o piloto escolhe o que aparece.
+   - Mesma identidade visual do produto, nas 4 línguas.
+5. **Ajuda com o equipamento:** assistentes para calibrar pedais (zona morta, curva do travão), força do force feedback (deteção de "clipping"), campo de visão correto e posição do banco/volante — quem começa perde muito tempo aqui.
+
 ## 6. Funcionalidades por fase
 
 ### Fase 0 — Fundações (agora)
