@@ -184,6 +184,32 @@ Backlog de ideias (ver pesquisa): spotter completo; chuva e evolução da pista;
 - **Pro (mensal/anual):** painel web, histórico na cloud, engenheiro de setup com IA, voltas de referência, sincronização.
 - **Licença recomendada: AGPL-3.0** — qualquer pessoa pode copiar e melhorar, mas quem oferecer o serviço online tem de publicar as alterações. (Alternativa: agente MIT + web AGPL.) **Decisão pendente.**
 
+## 7A. Línguas (desde o lançamento)
+- **PT-PT** (base), **PT-BR**, **espanhol** e **inglês** — no site, no painel, na app e na voz do engenheiro.
+- Textos em ficheiros de tradução (i18n), nunca no código; PT-BR revisto por um brasileiro (vocabulário de corrida muda: "frear" vs "travar", "zebra", "box").
+- Voz: uma voz por língua/variante (PT-PT e PT-BR soam diferentes); testar qualidade e atraso de cada uma.
+- Site com URLs por língua (`/pt`, `/br`, `/es`, `/en`) e `hreflang`, para SEO e para anúncios por país.
+
+## 7B. Site público e tráfego pago (Facebook, Instagram, Google)
+O site é uma **página de vendas**: o objetivo principal é converter.
+- **Telemóvel primeiro:** a maioria do tráfego do Facebook/Instagram vem do telemóvel, mas a app é para Windows → no telemóvel o botão principal é "Enviar link para o meu PC" (captura o email) e há 7 dias de Pro grátis.
+- **Estrutura:** promessa clara + botão acima da dobra; vídeo real de 45 s; prova (números reais, testemunhos de pilotos beta — nunca inventados); "sozinho vs com engenheiro"; níveis; preços com teste grátis; perguntas (FPS, ban, línguas, cancelar); botão final; botão fixo no telemóvel.
+- **Páginas por campanha:** uma variante por jogo e por língua (`/f1`, `/iracing`, `/acc`), com o título e o vídeo desse jogo — anúncio e página têm de dizer o mesmo.
+- **Medição:** Meta Pixel + Conversions API, Google Ads + GA4, UTMs; eventos: visita, clique em descarregar, email, conta criada, início do teste, subscrição.
+- **RGPD:** banner de consentimento de cookies antes de qualquer pixel (Consent Mode v2 do Google); política de privacidade e cookies.
+- **Velocidade:** página estática na Vercel, imagens/vídeo otimizados, boa nota nos Core Web Vitals (o custo por clique desce).
+- **Regras dos anúncios:** não usar "F1", logótipos da EA/FIA ou imagens do jogo como se fossem nossas nos anúncios; promessas de resultados só com dados medidos.
+- **Testes A/B** de título, vídeo e oferta assim que houver tráfego.
+
+## 7C. Pilotos reais e uso profissional
+O simulador também é uma ferramenta de treino para quem corre na vida real:
+- **Preparar fins de semana:** aprender a pista e os pontos de travagem antes de lá ir; regras e limites de pista do evento real.
+- **Manter e recuperar a forma:** fora de época, depois de uma lesão ou de uma paragem — sessões guiadas com objetivos e evolução registada.
+- **Desenvolver skills específicas:** trail braking, consistência, gestão de pneus, chuva, arranques; planos de treino por nível.
+- **Comparar sim e real:** importar dados de track days/corridas (MoTeC, AiM, ficheiros CSV) e comparar com o simulador na mesma pista.
+- **Treinadores e equipas:** conta de treinador para acompanhar vários pilotos, partilhar voltas de referência e notas (plano futuro, preço próprio).
+- Usar também informação de fóruns e da comunidade quando reflete a realidade, sempre marcada com a fonte e confirmada com dados ou testes.
+
 ## 8. Custos e preços (a medir antes de fixar)
 
 | Custo | Tipo | Nota |
