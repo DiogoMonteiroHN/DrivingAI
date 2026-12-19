@@ -46,8 +46,8 @@
 ![Logótipo LapsMate](../marca/logo/lapsmate-logo-transparente.png)
 
 - **Ideia:** as letras "L" e "M" desenhadas como o contorno de uma pista vista de cima, com um pequeno corretor vermelho e branco. O texto "LapsMate" vai em itálico, para sugerir velocidade.
-- **Cores:** grafite (~#222428), vermelho (~#CD1E26) e branco. Fundo claro (~#EEEEEC) ou escuro (~#0B0D10). Estas são as cores da **marca** (logótipo, redes, anúncios). As cores da app e dos gráficos de dados (tema "pit wall" do `PLANO.md` e da skill `design-web`) são outra coisa e não mudam.
-- **Ficheiros** (`docs/marca/logo/`):
+- **Cores:** ⚠️ **Substituído** pelo `docs/marca/BRAND-BOOK.md` (19/12/2026): grafite `#24231F`, vermelho corretor `#CD1E26`, papel `#F3EFE8`, escuro `#2A2724`, sem tons azuis. Os valores aproximados medidos no logótipo original (~#222428, ~#0B0D10) já não se usam.
+- **Ficheiros** (`docs/marca/logo/`; usar as versões `-claro`/`-escuro` descritas no BRAND-BOOK, que têm o branco do corretor opaco):
   - `lapsmate-logo-original.png`: imagem original gerada (1024×1024, fundo cinzento claro)
   - `lapsmate-logo-transparente.png`: logótipo com fundo transparente, para fundos claros
   - `lapsmate-logo-fundo-escuro.png`: versão branca para fundos escuros
