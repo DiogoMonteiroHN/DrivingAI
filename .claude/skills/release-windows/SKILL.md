@@ -17,7 +17,12 @@ description: Build, assinatura, instalador e atualizações do agente para Windo
 
 ## Build
 - `cargo build --release` com target `x86_64-pc-windows-msvc`, em GitHub Actions (`windows-latest`).
-- Instalador MSI/NSIS gerado pelo Tauri; atualizações automáticas pelo updater do Tauri com assinatura.
+- Instalador MSI/NSIS gerado pelo Tauri; atualizações pelo updater do Tauri com assinatura (pacote assinado e verificado antes de instalar; só por HTTPS).
+- **Regra das atualizações (decidido):** nunca atualizar sozinho. A app verifica se há versão nova e **avisa** ("Há uma versão nova do LapsMate: o que mudou… [Atualizar agora] [Mais tarde]").
+  - **Nunca durante o jogo:** com uma sessão ativa (telemetria a chegar) não mostra o aviso nem instala; guarda-o para quando o jogo parar ou a app abrir.
+  - Ao clicar "Atualizar", descarrega e aplica **sem nova instalação** (o updater substitui a app e reinicia em segundos), mantendo definições, preferências e voltas guardadas.
+  - Se a atualização falhar, volta à versão anterior e avisa.
+  - Exceção: correção de segurança crítica pode ser marcada como "obrigatória", mas mesmo assim só se instala com o jogo parado e com aviso.
 - Assinar o executável (certificado de code signing) para evitar avisos do SmartScreen — custo a prever no plano.
 
 ## Desempenho (bloqueia release)

@@ -283,6 +283,12 @@ O engenheiro adapta tudo às condições do momento, como um engenheiro real. O 
 - Opção que se pode desligar (para quem quer o máximo de FPS) e escolher que momentos gravar.
 - ⚠️ Confirmar as regras de vídeo dos jogos (EA, iRacing…) para partilhar imagens do jogo nas redes; para já, uso pessoal e partilha pelo próprio piloto.
 
+### 4.28 Atualizações da app no Windows (decidido)
+- **Nunca automáticas sem aviso:** a app avisa "Há uma versão nova" com o que mudou, e o piloto escolhe **Atualizar agora** ou **Mais tarde**.
+- **Nunca durante o jogo:** enquanto há telemetria a chegar, não aparece aviso nem se instala nada (para não encravar nem perder dados). O aviso fica para quando o jogo parar ou a app abrir.
+- **Sem reinstalar:** ao aceitar, a app descarrega e atualiza-se sozinha em segundos (updater do Tauri, pacote assinado), mantendo definições, preferências e voltas. Se falhar, volta à versão anterior.
+- Correções de segurança críticas podem ser marcadas como obrigatórias, mas também só se instalam com o jogo parado e com aviso.
+
 ## 5. Regras e regulamentos
 
 Duas camadas; vale a mais restritiva:
