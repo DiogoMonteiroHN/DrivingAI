@@ -135,6 +135,17 @@ O perfil vive **na conta da cloud** (Supabase) e aparece no site (página "A min
 - **Partilhável:** cartão da licença para as redes sociais (com convite).
 - Os sistemas próprios dos jogos (Safety Rating do iRacing, etc.) continuam a existir; a nossa licença é transversal a todos os jogos.
 
+### 4.12 Página pública: classificações e biblioteca de setups
+Uma área pública no site (também ótima para SEO e para o tráfego pago):
+- **Classificações** por **jogo → categoria/carro → pista → condições**, filtradas por **nível de licença** (Kart, Iniciação, Nacional, C, B, A, Elite): melhores voltas, mais consistentes, mais limpos, quem mais evoluiu no mês. Só aparecem perfis públicos (o piloto pode pô-lo privado nas definições).
+- **Perfil público do piloto:** licença, indicadores, melhores voltas, setups partilhados, cartões.
+- **Biblioteca de setups:** cada setup mostra jogo, carro, pista, condições (seco/chuva), tipo (qualificação/corrida), a licença e o tempo de quem o fez, e avaliações de quem o usou.
+  - **Para quem está a começar:** filtrar por "setups de pilotos do meu nível" ou "fáceis de conduzir" e **copiar** com um clique.
+  - **Copiar conforme o jogo:** iRacing (ficheiro `.sto`) e ACC (ficheiro `.json`) por ficheiro; no F1 25 os setups não se importam por ficheiro — mostramos os valores para pôr na garagem do jogo (a confirmar se há forma de importar).
+  - **Validado pelas regras:** cada setup indica se é válido para a sessão (setup fixo, parc fermé, BoP do momento).
+  - O engenheiro pode recomendar um setup da biblioteca que combine com o estilo e o nível do piloto.
+- **Partilhar** classificações e setups nas redes com o link de convite.
+
 ## 5. Regras e regulamentos
 
 Duas camadas; vale a mais restritiva:

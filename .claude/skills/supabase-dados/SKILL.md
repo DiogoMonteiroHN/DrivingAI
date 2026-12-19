@@ -18,4 +18,6 @@ description: Esquema da base de dados Supabase (Postgres), Storage e Auth do Dri
 - `corner_metrics` (lap_id, curva, travagem_m, vmin_kmh, aceleracao_m, delta_ms)
 - `setups` (id, session_id, origem [jogo|ia], valores jsonb)
 - `licenses` (user_id, nivel, pontos, seguranca, ritmo, consistencia, estilo jsonb, publico bool, atualizado_em) + `license_events` (user_id, sessao, tipo [incidente_causado, contacto, volta_apagada, corrida_limpa, treino], pontos)
+- `public_setups` (id, user_id, jogo, carro, pista, condicoes, tipo, valores jsonb, ficheiro_storage, licenca_autor, tempo_ms, valido_regras jsonb, avaliacao_media, copias) + `setup_ratings`
+- Classificações: vistas materializadas por jogo/carro/pista/condições/licença, só com perfis públicos
 - `subscriptions` (user_id, fornecedor, estado, plano, renova_em) — escrita só pelo webhook de pagamentos (service role).
