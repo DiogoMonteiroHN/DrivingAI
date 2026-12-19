@@ -52,7 +52,7 @@ O código é **open source**; a versão alojada (cloud + IA) é **paga por subsc
 - **Mudança por curva:** em que mudança fazer cada curva ("Curva 1 em 3.ª"), a partir da melhor volta do piloto, dos colegas e dos pilotos do mesmo nível.
 - **Energia e bateria (híbridos, regras de 2026):** o especialista de energia acompanha a carga da bateria, onde se recupera e onde se gasta energia por microsetor, e o modo de utilização. Dicas como "guarda energia na reta da meta para usar à saída da curva 6" ou "levanta o pé antes da curva 1 para recarregar". Usa os modos de asa ativa/Overtake da pista quando o jogo os tiver. **Ao vivo, como um engenheiro real:** "a partir da curva 5 liga o modo de energia máximo", "volta ao modo médio na reta da meta", "**Overtake disponível** — usa-o na saída da 9" (eventos de Overtake da telemetria e zonas da pista). No F1 25 a telemetria dá a energia da bateria, o modo de utilização, o recuperado e o gasto por volta (pacote Car Status).
 - **Velocidade indicada por curva (sobretudo para iniciantes):** a velocidade a que deve chegar ao meio da curva ("Curva 1: 118 km/h no meio"), ajustada ao nível e à volta-alvo. No modo "A começar" o briefing e o mapa mostram, por curva: placa de travagem, mudança e velocidade.
-- Fala nas retas, no máximo uma mensagem por setor (exceto alertas críticos). Frases curtas com números.
+- **Por defeito** fala nas retas, no máximo uma mensagem por setor (exceto alertas críticos). É uma **preferência do piloto, não uma regra**: quem quiser pode receber avisos também nas curvas ("podes falar nas curvas"), mais ou menos mensagens (4.15). Frases curtas com números.
 
 ### 4.2 Modos de condução
 | Modo | O que pede ao piloto |
@@ -205,7 +205,7 @@ O engenheiro adapta tudo às condições do momento, como um engenheiro real. O 
 
 ### 4.19 Cansaço e concentração
 - O engenheiro repara quando a **consistência cai** ao longo da sessão: tempos por microsetor a variar mais, travagens a falhar o ponto habitual, mais saídas de pista ou erros nas mesmas curvas.
-- Avisa com calma e sugere uma pausa: "As últimas 5 voltas estão 0,6 s mais irregulares. Que tal 5 minutos de pausa e água?" Em corrida, só nas retas e sem distrair; nunca a meio de um duelo.
+- Avisa com calma e sugere uma pausa: "As últimas 5 voltas estão 0,6 s mais irregulares. Que tal 5 minutos de pausa e água?" Por defeito só nas retas e nunca a meio de um duelo (o piloto pode mudar nas preferências).
 - Também deteta o contrário: quando o piloto está "em ritmo", não interrompe com conselhos pequenos.
 - O piloto pode desligar estas sugestões (preferências, 4.15). Não é um aviso médico: só olha para a condução.
 
@@ -215,6 +215,19 @@ O engenheiro adapta tudo às condições do momento, como um engenheiro real. O 
 - Só com colegas da mesma equipa e com voltas nas mesmas condições (4.17). A transcrição do rádio continua privada.
 
 ### 4.21 Dados do piloto no registo (decidido)
+- **Países onde é possível registar (decidido):** os **27 países da União Europeia** e o **Brasil**. Ninguém fora destes países se pode registar. Línguas: PT-PT (Portugal), ES (Espanha), PT-BR (Brasil) e EN (restantes países da UE).
+  - A regra vale pelo **país da morada** (obrigatória e validada): se não estiver na lista, o registo não avança e aparece uma mensagem a explicar que ainda não estamos disponíveis nesse país (com opção de deixar o e-mail para ser avisado).
+  - O país de acesso também conta: fora da lista mostra-se o mesmo aviso no site. Quem estiver em viagem mas tiver morada num país da lista pode registar-se, porque vale a morada.
+  - No pagamento, o país do cartão tem de estar também na lista (Stripe).
+  - A lista fica no Super Admin (para abrir novos países mais tarde) e é verificada **no servidor**, nunca só no browser.
+  - Dentro da UE não se pode tratar países de forma diferente no acesso ao serviço (regulamento europeu contra o bloqueio geográfico): por isso entram todos os 27, com o mesmo preço em euros.
+  - ⚠️ Noruega, Islândia, Liechtenstein, Suíça e Reino Unido ficam de fora (não são UE); confirmar se se querem incluir mais tarde.
+- **Abrir países no Super Admin (decidido):** os países nunca abrem sozinhos (nem quando se acrescenta uma língua); é sempre o Super Admin que os abre, à mão.
+  - **Super Admin → Países:** lista de todos os países com o estado **Fechado / Lista de espera / Aberto**, a língua por defeito, a moeda, quantas pessoas estão à espera (quem deixou o e-mail, 4.21) e notas fiscais (IVA, faturação).
+  - **Por zonas:** os países estão agrupados em zonas (ex.: União Europeia, Lusofonia, América do Sul, América do Norte, Reino Unido e Irlanda, Resto da Europa) e pode abrir-se uma zona inteira de uma vez, ou país a país. As zonas também se podem criar e editar.
+  - Antes de abrir, o Super Admin mostra uma lista de verificação: língua pronta? faturação e impostos do país? pagamentos (Stripe) disponíveis? textos legais? Abrir fica registado (quem, quando).
+  - ⚠️ Na UE não se podem abrir só alguns países (regulamento contra o bloqueio geográfico): a zona "União Europeia" abre-se e fecha-se inteira.
+  - Ao abrir um país, quem estava na lista de espera recebe um e-mail a avisar.
 - **Obrigatórios no registo, para todos:** nome e apelido, **data de nascimento**, e-mail, **morada completa** (rua e número, código postal, localidade, distrito/região, **país**). O nome público de piloto é à parte (pode ser um nickname).
 - **Para quê (finalidade, escrita na política de privacidade):** campeonatos e classificações por país e por região (4.22), faturação, e envio de prémios dos campeonatos.
 - **NIF (para quem quer fatura com contribuinte):** pedido na primeira compra (no checkout) ou na conta; opcional para consumidor final — ⚠️ confirmar com o software de faturação certificado.
@@ -262,6 +275,89 @@ O engenheiro adapta tudo às condições do momento, como um engenheiro real. O 
 - Ao fim de **30 dias de utilização**, a app pede uma avaliação de forma insistente: ecrã próprio ao abrir a app, que volta a aparecer até ser respondido (estrelas + frase + quanto melhorou, com os números reais dele).
 - **Para usar no site** é preciso uma caixa à parte em que o piloto aceita mostrar o nome (ou nickname), a foto e a frase. Mostramos os números reais (ex.: "−1,2 s em Spa em 30 dias").
 - ⚠️ **Regras da UE para avaliações (o que é proibido):** dar vantagens só a quem avalia bem, esconder avaliações negativas ou bloquear a app a quem não avalia. Por isso: pede-se a todos, a resposta pode ser negativa e todas contam para a média publicada; pode haver um botão "agora não" que adia (volta a aparecer), mas não bloqueia o serviço pago; o site diz que as avaliações são de utilizadores verificados.
+
+### 4.27 Clips dos melhores momentos (720p, na cloud do piloto)
+- **O que é:** a app no PC guarda sempre os últimos 20–30 s do ecrã do jogo **só na memória** e, quando a telemetria deteta um bom momento, grava um clip curto: a melhor curva da volta, uma volta recorde, uma ultrapassagem, um salvamento difícil, o momento do desafio semanal (4.23). Nunca a corrida toda.
+- **Leve:** **720p a 30 imagens/s** (H.264), feito pelo codificador de vídeo da placa gráfica (NVIDIA, AMD ou Intel, através do Windows), que é uma parte separada da que desenha o jogo: impacto de poucos FPS (⚠️ medir no teste final). Cada clip de 20 s fica com uns 5–10 MB. A captura usa a API oficial de captura de ecrã do Windows: não lê a memória do jogo.
+- **Na cloud do piloto:** os clips vão para o espaço do piloto (privado por defeito, só ele vê; na Equipa pode partilhá-los com os colegas).
+  - **Espaço (decidido): Pro 40 GB; Equipa 100 GB no total, partilhados pelos pilotos da equipa (cada piloto até 40 GB); Grátis 1 GB**; **cada lugar extra na Equipa acrescenta 10 GB** ao total da equipa (ex.: 5 pilotos = 120 GB) (40 GB ≈ 5 000 clips e 1 GB ≈ 130 clips, de ~7,5 MB; cada clip limitado a 20–30 s em 720p, ≤ 10 MB), guardados **pelo menos 6 meses**. Um piloto muito ativo (5 sessões/semana, 10 clips/sessão) junta ~1 300 clips (~10 GB) em 6 meses, por isso 40 GB chega com folga.
+  - **Plano Grátis, quando enche (decidido):** **não apaga nada sozinho**. Deixa de guardar clips novos e avisa o piloto ("O teu espaço de 1 GB está cheio: apaga clips para guardar novos, ou passa ao Pro para teres 40 GB"). É o piloto que escolhe o que apagar.
+  - **Planos pagos, quando enche (decidido):** apaga sozinho o clip mais antigo que não seja favorito e **avisa sempre** o piloto (notificação na app e no painel: "Apagámos o clip de Spa de 12/03 para guardar o novo", com a lista dos apagados nos últimos 30 dias). Antes disso, ao chegar perto do limite, avisa para marcar os favoritos ou descarregar os que quer guardar. Os favoritos ficam até o piloto os apagar.
+  - **Custo (aproximado, ⚠️ confirmar preços atuais):** armazenamento a ~0,015–0,021 $/GB/mês ⇒ 40 GB cheios ≈ 0,60–0,85 $/mês por piloto; a maioria usa muito menos (≈ 0,15–0,25 $/mês com 10 GB). Partilhar nas redes gasta tráfego de saída: usar um armazenamento sem custo de saída (ex.: Cloudflare R2) ou uma CDN para os clips partilhados. O valor fica no Super Admin, para ajustar se os custos mudarem.
+
+- **Partilhar nas redes:** botão para partilhar com um link e para descarregar. Versão **vertical 9:16** para Reels/TikTok/Shorts com a telemetria por cima (velocidade, mudança, delta, nome da curva), o logótipo LapsMate e o link de convite (4.9).
+- Opção que se pode desligar (para quem quer o máximo de FPS) e escolher que momentos gravar.
+- **Regras para PCs fracos (decidido; limites ⚠️ a afinar no teste final):** a verificação do sistema (4.29) classifica o PC e os clips ajustam-se sozinhos:
+  - **Sem codificador de vídeo na placa** (placas com mais de ~10 anos): clips desligados, sem opção de ligar (seria o processador a codificar e pesaria no jogo).
+  - **PC fraco** (ex.: menos de 4 núcleos, menos de 8 GB de memória, placa com menos de 4 GB de memória de vídeo, ou disco quase cheio): clips **desligados por defeito**; o piloto pode ligá-los em modo leve.
+  - **Modo leve:** 720p a 30 imagens/s com menos qualidade (≈ 2–3 Mbit/s), buffer mais curto (15 s) e só os momentos principais (volta recorde e desafio semanal).
+  - **PC normal ou forte:** 720p a 30 imagens/s (≈ 4–5 Mbit/s), buffer de 20–30 s, todos os momentos.
+  - **Vigilância durante o jogo:** se a app notar que o PC está a sofrer (processador ou placa gráfica perto do máximo, ou a telemetria do jogo a chegar com atrasos), pausa a gravação sozinha e diz-lho no fim da sessão — nunca a meio da condução.
+  - **Envio para a cloud só depois da sessão (decidido), com velocidade que se adapta:**
+    - **À internet do piloto:** a app mede a velocidade de envio real da ligação (nos próprios envios, sem testes pesados) e usa só uma parte dela (ex.: até metade), para o resto da casa não sentir.
+    - **Ao que o piloto está a fazer:** usa o serviço de transferências em segundo plano do próprio Windows (BITS), que só aproveita a internet que está livre e abranda sozinho quando outra aplicação precisa (jogos online, chamadas, streaming). Se começar outra sessão de jogo, o envio **pausa** e continua no fim.
+    - **Ligações limitadas:** em redes com limite de dados (o Windows indica-o, ex.: hotspot do telemóvel) não envia, a não ser que o piloto autorize.
+    - Nas definições: "enviar só quando o PC está parado", limite máximo de velocidade, ou enviar já.
+    - **No site (página dos clips), enquanto não chegaram todos:** a sessão aparece com o estado **"A receber clips… 3 de 8"** (com barra de progresso e tempo estimado), em vez de parecer vazia; os clips que já chegaram veem-se logo. Outros estados: "À espera do PC" (o PC está desligado ou sem internet — os clips estão guardados no PC e seguem quando ligar), "Em pausa durante o jogo", "Em pausa: internet com limite de dados". Quando acaba: "Todos os clips recebidos".
+- ⚠️ Confirmar as regras de vídeo dos jogos (EA, iRacing…) para partilhar imagens do jogo nas redes; para já, uso pessoal e partilha pelo próprio piloto.
+
+### 4.28 Atualizações da app no Windows (decidido)
+- **Nunca automáticas sem aviso:** a app avisa "Há uma versão nova" com o que mudou, e o piloto escolhe **Atualizar agora** ou **Mais tarde**.
+- **Nunca durante o jogo:** enquanto há telemetria a chegar, não aparece aviso nem se instala nada (para não encravar nem perder dados). O aviso fica para quando o jogo parar ou a app abrir.
+- **Sem reinstalar:** ao aceitar, a app descarrega e atualiza-se sozinha em segundos (updater do Tauri, pacote assinado), mantendo definições, preferências e voltas. Se falhar, volta à versão anterior.
+- Correções de segurança críticas podem ser marcadas como obrigatórias, mas também só se instalam com o jogo parado e com aviso.
+
+### 4.29 Verificação do sistema antes de jogar (decidido)
+Os PCs com Windows têm hardware muito diferente. A app verifica tudo **na primeira vez e antes de cada sessão** (em segundos, sem pesar), e mostra o resultado em verde / amarelo / vermelho, com o que fazer em cada caso:
+- **Windows** (versão suportada) e **WebView2** (necessário para a app; se faltar, a app instala-o).
+- **Placa gráfica e drivers:** marca, modelo e versão do driver; se tem **codificador de vídeo** (NVIDIA/AMD/Intel) para os clips (4.27). Sem codificador, os clips desligam-se sozinhos em vez de pesar no jogo.
+- **Processador, memória e espaço em disco** (para gravações e clips).
+- **Áudio:** saída para a voz do engenheiro e microfone para falar; teste de voz com um clique.
+- **Volante e pedais:** deteta o equipamento (todas as marcas) e o botão escolhido para falar.
+- **Telemetria do jogo:** porta UDP livre (20777 por defeito), firewall do Windows, e **se o jogo está mesmo a enviar dados** — se não, mostra o passo a passo para ligar a telemetria UDP no menu do jogo.
+- **Rede:** ligação à cloud (para debrief, setups e clips); sem internet, a app continua a funcionar só com o engenheiro local.
+- Se algo estiver vermelho, a app diz o que não vai funcionar e **desliga essa parte** em vez de arriscar encravar durante o jogo.
+
+### 4.30 Relatórios de erros para o Super Admin (decidido)
+- Se a app **encravar, fechar sozinha ou der um erro**, envia um relatório para o servidor e ele aparece no **Super Admin → Erros**, agrupado por erro, versão da app, Windows e placa gráfica (para ver logo se é um problema de um tipo de hardware).
+- O relatório leva: versão da app, Windows, hardware (placa gráfica, driver, processador, memória), o resultado da verificação do sistema (4.29), o jogo e o passo onde falhou, e o registo técnico dos últimos minutos.
+- **Não leva dados pessoais** (nome, e-mail, morada) nem conversas do rádio; cada relatório tem só um identificador anónimo do PC. Na app há uma opção para desligar o envio automático (fica ligada por defeito) e para ver o que foi enviado.
+- **Botão "Reportar problema"** na app e no site: o piloto descreve o que aconteceu e junta o relatório técnico com um clique. Aparece no mesmo sítio do Super Admin, com resposta por e-mail.
+- No Super Admin: lista de erros com quantos pilotos afetou, alerta por e-mail quando aparece um erro novo ou quando uma versão nova tem muitos erros (para parar essa atualização).
+- Guardado no nosso próprio servidor (Supabase), sem serviços pagos de terceiros; apagado ao fim de 90 dias.
+- **Registos (logs) leves, para não pesar a app (decidido):**
+  - Por defeito só se registam **eventos e erros** (arranque, jogo ligado, sessão, volta fechada, avisos, erros) — **nunca um registo por pacote** de telemetria.
+  - Ficam numa **memória circular** pequena (os últimos ~10 minutos, ≈ 200 KB): o mais antigo sai quando entra o novo. Só vão para o disco quando há erro, e o ficheiro em disco tem no máximo 1 MB × 3 (roda sozinho).
+  - Escrever um registo custa microssegundos e é feito fora do caminho da telemetria e da voz.
+  - **Modo diagnóstico** (desligado por defeito): o piloto liga-o se o suporte pedir, regista mais detalhe durante uma sessão e desliga-se sozinho a seguir.
+  - Os relatórios enviados vão comprimidos (poucas dezenas de KB).
+
+### 4.31 Cada país com o seu engenheiro (decidido)
+- O engenheiro fala como um engenheiro **do país do piloto**, não como uma tradução: PT-PT ("tu", "travar", "corretor"), PT-BR ("você", "frear", "zebra"), ES de Espanha ("tú", "frenar", "pianos", "coche") e EN britânico ("brake", "kerbs", "box box").
+- Cada língua tem o seu catálogo de frases escrito de raiz, com um glossário de corrida por país (`docs/localizacao/glossario-corrida.md`), e a sua voz gravada (biblioteca de frases, Gemini TTS via MuAPI).
+- Vale também para o site, o painel, os e-mails e os anúncios.
+
+### 4.32 Línguas: preparado para adicionar mais (decidido)
+- **Línguas de arranque:** PT-PT, PT-BR, ES-ES e EN-GB. Cada uma tem o seu progresso (glossário, textos da app e do site, frases do engenheiro, voz gravada, revisão por um nativo) visível no painel de progresso em percentagem.
+- **Adicionar uma língua nova sem mexer no código:** um registo de línguas (`agent/voice/locales.yaml` + o equivalente no site) com código (ex.: `fr-FR`), nome, voz escolhida, estado (em preparação / beta / ativa) e língua de reserva. Para uma língua nova basta: glossário do país → catálogo de frases → gerar a voz com o script → textos do site/app → revisão por um nativo → ativar no Super Admin.
+- **Reserva:** se faltar uma frase numa língua, usa a voz gerada na hora (com o atraso que isso tem) e regista a falta para a gravar; nunca troca de língua a meio.
+- A lista de países onde é possível registar (4.21) é independente das línguas: uma língua nova não abre países novos sozinha.
+- **Pedir uma língua nova (decidido):** no painel do piloto há "Pedir uma língua": escolhe a língua e o país (ex.: francês de França, italiano) e pode deixar um comentário. Cada piloto vota uma vez por língua.
+  - No **Super Admin → Línguas pedidas**: lista ordenada por número de pedidos, com o país de quem pede e o plano (grátis/pago), para decidir a próxima língua a preparar.
+  - Quando uma língua pedida fica em beta ou ativa, quem a pediu recebe um aviso (e pode ser convidado a testar e a rever as frases, como nativo).
+
+### 4.33 Página pública "O que já temos" (progresso para o público, decidido)
+- Página no site (`lapsmate.com/progresso`, nas 4 línguas), **simples e sem termos técnicos**, para quem visita ver o que já funciona e o que vem aí.
+- Mostra em três colunas: **Já disponível**, **Em preparação** e **A seguir**. Exemplos:
+  - **Jogos:** F1 25 (com o 2026 Season Pack) → disponível; iRacing → a seguir; ACC, Le Mans Ultimate → mais tarde.
+  - **Línguas:** português de Portugal, português do Brasil, espanhol, inglês (com o estado de cada uma) + botão "Pedir uma língua" (4.32).
+  - **O engenheiro:** voz ao vivo, travagens pelas placas, volta ideal, chuva e calor, debrief, setup com IA, campeonatos…
+- **Sem datas prometidas** (só "em preparação" / "a seguir") e sem números de clientes inventados.
+- Alimentada pelos mesmos dados do painel de progresso interno, mas o Super Admin escolhe o que aparece e com que texto (o interno tem pormenores técnicos que não vão para o público).
+- Ligada a partir do site de vendas ("Vê o que já temos e o que vem aí") e boa para SEO e para anúncios ("compatível com F1® 25").
+- **Separado por parte do produto (decidido):** filtro no topo — **App para Windows**, **Engenheiro** (o motor que decide o que dizer), **Cloud e painel** (site da conta, análise, setups), **Site** e **Línguas e vozes** — cada uma com o seu estado (ex.: "App para Windows: versão 0.3, beta fechada").
+- **Histórico de atualizações ("Novidades"):** lista por data, do mais recente para o mais antigo, com a versão, a parte do produto e 1–3 frases simples do que mudou para o piloto (ex.: "Engenheiro 0.5 — agora diz-te onde travar pelas placas da pista"). Também aparece dentro da app quando ela se atualiza (4.28) e pode ter RSS.
+- **De onde vem:** cada pull request juntado ao `main` acrescenta uma linha em `CHANGELOG.md` (por parte do produto, em linguagem técnica) e uma frase simples para o público em `docs/novidades/<data>.md`; o Super Admin aprova o texto público antes de aparecer.
 
 ## 5. Regras e regulamentos
 
@@ -371,7 +467,7 @@ Backlog de ideias (ver pesquisa): spotter completo; progressão e "lição da se
 2. Mapa real da pista (§4.7).
 3. Confirmar a especificação oficial do F1 25 (descarregar do fórum da EA) e os campos não confirmados.
 4. Ler os termos de uso do iRacing e da EA sobre apps comerciais.
-5. Testar a voz em PT-PT: Piper vs Kokoro vs ElevenLabs (qualidade, atraso, custo).
+5. Testar a voz em PT-PT: Piper vs ElevenLabs vs Azure (qualidade, atraso, custo) — ver `docs/pesquisa/vozes.md`; proposta: biblioteca de frases gravada + Azure para frases livres + Piper offline.
 6. Grupo de pilotos de teste (iniciantes e rápidos) com métricas: décimas ganhas por semana, "a dica ajudou/atrapalhou".
 7. Privacidade (RGPD): Termos e Política de Privacidade aceites no registo (sem pop-ups extra), exportar/apagar dados — ver `docs/legal/privacidade.md`.
 8. Ecrã ao vivo no segundo monitor (§4.5).

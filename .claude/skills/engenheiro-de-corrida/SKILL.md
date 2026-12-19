@@ -27,7 +27,7 @@ description: Regras do engenheiro de corrida em tempo real — avisos de voz loc
 - Chuva: travar mais cedo (dito pelas placas), evitar zebras/linhas pintadas, aceleração suave; pista a secar → linha seca e momento de trocar de pneus. Calor: patinagem e temperatura dos pneus/travões. Frio: pneus a aquecer na primeira volta.
 
 ## Quando falar
-- Nunca a meio de uma curva rápida: fila de mensagens com prioridade, faladas nas retas ou zonas calmas (detetadas pela posição na volta).
+- **Por defeito** nunca a meio de uma curva: fila de mensagens com prioridade, faladas nas retas ou zonas calmas (detetadas pela posição na volta). É **preferência do piloto** (`DriverPrefs::speak_in_corners`): se ele quiser, fala também nas curvas. A ordem da fila (segurança à frente) mantém-se.
 - No máximo 1 mensagem por setor, salvo alertas críticos (pneu furado, dano, bandeira).
 - Frases curtas, concretas, com número. **Travagem sempre referida às placas de distância da pista** (200, 150, 100, 50 m), que os pilotos veem: "Curva 1: estás a travar na placa dos 150. Trava nos 100." — nunca "trava mais tarde" sem distância.
 - Cada pista tem guardadas as posições das placas de travagem (distância na volta de cada placa antes de cada curva), medidas a partir da telemetria e confirmadas; onde não houver placa, usar uma referência visível (início do corretor, ponte, marca no chão) ou metros até à curva.

@@ -2,12 +2,14 @@
 //!
 //! Ver `.claude/skills/engenheiro-de-corrida/SKILL.md` e `.claude/skills/equipa-virtual/SKILL.md`.
 
+pub mod arbiter;
 pub mod corners;
 pub mod live;
 pub mod prefs;
 #[cfg(test)]
 mod testlaps;
 
+pub use arbiter::{Arbiter, Decision, DrivingState, Message, Priority, in_corner};
 pub use corners::{
     Corner, CornerAdvice, Finding, board_phrase, compare, corner_brief, detect_corners,
 };
