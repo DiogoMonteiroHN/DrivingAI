@@ -119,6 +119,22 @@ Depois da sessão ou da corrida, o piloto abre o site e **fala com o engenheiro 
 - O engenheiro usa isso para sugerir ("pilotos com o teu estilo ganham tempo aqui travando mais cedo e saindo mais rápido") mas **nunca identifica outro piloto** nem mostra dados individuais de ninguém (exceto colegas de equipa que aceitaram partilhar).
 - Só agregados com pilotos suficientes (ex.: mínimo de 20) para não ser possível identificar ninguém; consentimento explícito nos termos e opção de não participar (RGPD).
 
+### 4.11 Perfil e Licença do piloto (a "carteira")
+O perfil vive **na conta da cloud** (Supabase) e aparece no site (página "A minha licença"), num resumo na app do PC e nos cartões de partilha.
+- **Escada de licenças (nomes nossos, sem usar marcas da FIA):** Kart → Iniciação → Nacional → Internacional C → B → A → **Licença Elite** (o topo, equivalente à "superlicença"). Começa-se onde se quiser (kart, GT, fórmulas), e sobe-se por pontos e requisitos.
+- **Indicadores (cada um de 0 a 100, com histórico):**
+  - **Segurança:** incidentes por 100 km, contactos, saídas de pista, **se causa acidentes ou tira outros pilotos da corrida** (pesa mais), penalizações.
+  - **Ritmo:** tempo face à referência e a pilotos do mesmo nível, por pista e carro.
+  - **Consistência:** variação volta a volta, erros.
+  - **Racecraft / estilo:** limpo · agressivo · defensivo · respeitador de limites de pista (medido pelos dados, não por opinião).
+- **Sobe e desce:** corridas limpas e treinos cumpridos dão pontos; acidentes causados, voltas apagadas e penalizações tiram. Requisitos para subir (ex.: segurança mínima + N corridas limpas + programas de treino feitos).
+- **Ver quem está à volta (com privacidade):**
+  - Só utilizadores da app têm licença, e só é **visível a outros se o piloto aceitar** (perfil público). Em ligas e no plano Equipa pode ser obrigatório.
+  - Em corrida, o spotter pode avisar: "carro atrás: licença B, estilo agressivo — dá espaço na travagem" (só para quem tem perfil público).
+  - Para pilotos que **não** usam a app: apenas o comportamento **nesta corrida** ("o carro 23 já tocou em 2 carros"), sem guardar nem rotular ninguém — evita problemas de RGPD e de difamação.
+- **Partilhável:** cartão da licença para as redes sociais (com convite).
+- Os sistemas próprios dos jogos (Safety Rating do iRacing, etc.) continuam a existir; a nossa licença é transversal a todos os jogos.
+
 ## 5. Regras e regulamentos
 
 Duas camadas; vale a mais restritiva:
