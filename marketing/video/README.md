@@ -19,7 +19,8 @@
 | 6 planos de vídeo, 8 s, 9:16, 720p, sem falas | veo3.1-fast-image-to-video (0,60 $) | 7 (6 + plano 5 refeito) | 4,20 $ |
 | Teste Seedance: plano 2 (5 s) | seedance-2-image-to-video (1,25 $) | 1 | 1,25 $ |
 | Seedance: outros 5 planos (5 s) | seedance-2-image-to-video (1,25 $) | 5 | 6,25 $ |
-| **Total até agora** | | | **≈ 13,01 $** |
+| Seedance: p4 e p5 refeitos | seedance-2-image-to-video (1,25 $) | 2 | 2,50 $ (o saldo desceu 2,75 $; diferença de 0,25 $ por explicar) |
+| **Total até agora** | | | **≈ 15,51–15,76 $** |
 
 ### Estimativa do que falta (antes de gastar)
 | Etapa | Modelo | Custo estimado |

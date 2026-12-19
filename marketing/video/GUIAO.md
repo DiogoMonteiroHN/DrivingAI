@@ -30,7 +30,7 @@
 ## Refação com o Seedance 2 (19/12)
 - O Diogo não gostou dos planos do Veo ("as curvas e a própria mecânica dos carros não estão a funcionar") e pediu o Seedance. Modelo: `seedance-2-image-to-video` (Pro), 5 s por plano, 1,25 $ (orçamento do MuAPI). Prompts em `prompts/video-seedance/`, com regras de física (carro rígido, rodas a girar, sem derrapagens).
 - Plano de teste: p2 (monolugar), aprovado pelo Diogo nesta sessão, em `planos-seedance/`. Saiu em 720×1280, não em 2K. Aprovado o teste, gerados os outros 5 (6,25 $).
-- Revisão (fotogramas, sem ouvir o som): p1, p2, p3 e p6 bons. **p4**: a noite passa a dia a meio do plano (só os primeiros ≈ 1,8 s servem). **p5**: tem um corte para uma vista aérea e o carro afasta-se (só o 1.º segundo serve). A decidir com o Diogo se se refazem.
+- Revisão (fotogramas, sem ouvir o som): p1, p2, p3 e p6 bons. **p4**: a noite passa a dia a meio do plano (só os primeiros ≈ 1,8 s servem). **p5**: tem um corte para uma vista aérea e o carro afasta-se (só o 1.º segundo serve). Refeitos (19/12, sim do Diogo): p4 fica de noite do princípio ao fim; p5 é uma só tomada com o carro perto. Os anteriores em `planos-seedance/rejeitados/`.
 - O Diogo pediu também `seedance-2.6-flash-spicy-video-extend`: é um modelo que **prolonga um vídeo já feito** (4–30 s, 720p/1080p, 0,983 $ base), não anima imagens; a variante "spicy" é de moderação relaxada para conteúdo adulto. Por esclarecer para que o quer usar.
 
 ## 9:16 — Reels e Stories (≈ 17 s) · diálogo PT-PT aprovado (19/12)
