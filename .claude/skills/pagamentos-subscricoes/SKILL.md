@@ -21,3 +21,7 @@ description: Subscrições mensais/anuais (Stripe Billing, ou Merchant of Record
 - Regra base: 1 € de desconto por cada convidado que pague (ver `docs/PLANO.md` §7D); recompensa só após o período de reembolso (14 dias UE) e com o convidado ainda a pagar.
 - Créditos aplicados via saldo do cliente/cupões do fornecedor de pagamentos; nunca calculados no browser.
 - Anti-abuso: mesmo cartão/dispositivo/email não conta; limite mensal.
+
+## Moeda
+- Preço base em EUR. Outras moedas via Stripe Adaptive Pricing (Checkout), que garante a taxa 24 h e paga-nos em EUR; comissão de 2–4 % paga pelo cliente.
+- Preço aproximado no site com taxas do BCE (API Frankfurter), cache diária; nunca usar esse valor para cobrar.

@@ -319,6 +319,16 @@ Cada utilizador tem um **código/link próprio** (aparece nos cartões de partil
 - **Métricas:** utilizadores, conversões, receita, churn, custos de IA, saúde do sistema.
 - **Segurança:** papéis (super admin, suporte), 2FA obrigatório, registo de auditoria de cada alteração; chaves e segredos guardados só no servidor (cifrados), nunca no browser.
 
+## 7F. Moeda e conversão
+- **Preço base sempre em euros** (empresa em Portugal; recebemos sempre em EUR).
+- **Quem paga noutra moeda (Brasil, EUA, …):**
+  - **Opção recomendada — Stripe Adaptive Pricing:** o cliente vê e paga na sua moeda, com a taxa de câmbio do momento garantida pelo Stripe durante 24 h; nós recebemos sempre o valor em euros. O Stripe acrescenta 2–4 % de comissão de conversão ao preço do cliente. Só funciona com o Stripe Checkout (não com a API Payment Intents).
+  - **Alternativa:** cobrar em euros e o banco do cliente converte (com as taxas do banco dele).
+  - Escolha e ativação no Super Admin.
+- **Preço aproximado no site** (ex.: "≈ R$ [X]/mês"): taxas de referência do **Banco Central Europeu**, via API gratuita **Frankfurter** (sem chave), guardadas em cache e atualizadas 1×/dia (o BCE publica ~16h CET nos dias úteis). O valor exato é sempre o do checkout.
+- No Super Admin: moeda base, ativar/desativar Adaptive Pricing, ver a taxa usada no site e forçar atualização.
+- Fontes: [Stripe Adaptive Pricing](https://docs.stripe.com/payments/checkout/localize-prices/adaptive-pricing), [FAQ Stripe](https://support.stripe.com/questions/adaptive-pricing), [Frankfurter](https://www.frankfurter.dev/docs/).
+
 ## 8. Custos e preços (a medir antes de fixar)
 
 | Custo | Tipo | Nota |
