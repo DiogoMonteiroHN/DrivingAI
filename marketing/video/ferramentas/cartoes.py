@@ -157,7 +157,7 @@ def cartao_app(fmt, img_app, img_live):
     return im
 
 
-def cartao_final(fmt):
+def cartao_final(fmt, cta="Junta-te à lista de espera", estado="EM BREVE"):
     """Fecho: logótipo, assinatura, botão vermelho, faixa de corretor e avisos legais."""
     W, H = FORMATOS[fmt]
     im = Image.new("RGB", (W, H), GRAFITE_MARCA)
@@ -177,10 +177,14 @@ def cartao_final(fmt):
     sub = f_inter(40 if fmt == "9x16" else 36, "Medium")
     s = "Em português de Portugal."
     d.text(((W - d.textlength(s, font=sub)) / 2, y + 40), s, font=sub, fill=TEXTO3)
-    y += {"9x16": 160, "4x5": 110, "1x1": 90}[fmt]
+    y += {"9x16": 200, "4x5": 150, "1x1": 125}[fmt]
     # botão vermelho corretor (texto branco; contorno #EE6A52 em fundo escuro, como no brand book)
     bf = f_inter(56 if fmt == "9x16" else 48, "Bold")
-    bt = "Começa grátis"
+    # estado do produto (decidido: "Em breve" até a app estar disponível; "Em beta" só com pilotos reais a testar)
+    ef = f_inter(30)
+    et = "  ".join(estado)
+    d.text(((W - d.textlength(et, font=ef)) / 2, y - (70 if fmt == "9x16" else 52)), et, font=ef, fill=(238, 106, 82))
+    bt = cta
     bw, bh = d.textlength(bt, font=bf) + 120, (120 if fmt == "9x16" else 100)
     bx = (W - bw) / 2
     d.rounded_rectangle([bx, y, bx + bw, y + bh], radius=bh // 2, fill=VERMELHO, outline=(238, 106, 82), width=2)
@@ -205,7 +209,7 @@ LEGENDAS = {
     "l3": "Por voz. Em português de Portugal.",
     "l4": "Fala contigo nas retas. Tu só conduzes.",
 }
-RADIO = {"r1": "Curva 4: trava na placa dos 100."}
+RADIO = {"r1": "Curva 1: trava na placa dos 100."}
 
 
 def main():

@@ -1,40 +1,44 @@
 # Vídeo de lançamento LapsMate — guião e storyboard
 
-> Versão 1 · 19/12/2026 · para anúncios pagos no Instagram e no Facebook.
+> **Versão 2** · 19/12/2026 · anúncios pagos no Instagram e no Facebook.
 > **Estado: à espera da aprovação do Diogo antes de gerar os vídeos.**
-> Storyboard: `storyboard/storyboard-9x16.jpg` (imagens-chave em `storyboard/`, cartões em `cartoes/`).
+> Storyboard atual: `storyboard-v2/storyboard-v2-9x16.jpg`. A versão 1 (`storyboard/`) fica como histórico; só se reaproveita o plano da sala.
 
-## Ideia
-Começa em casa, no simulador. Corta para a pista: quatro carros (Fórmula, protótipo tipo Le Mans, GT3, GT2), todos inventados, com as cores da LapsMate (grafite, vermelho corretor, branco). Por cima, a voz calma do engenheiro e legendas grandes. Fecha com o ecrã real da app e o botão "Começa grátis".
-Luz de fim de tarde, quente, sem azul (regra "pouca luz azul").
+## O que mudou na v2 (indicações do Diogo)
+- **Todos os carros com a decoração LapsMate:** grafite quente, vermelho corretor e branco, faixa de corretor, "LapsMate" nas laterais, asa e capot. Sem outros patrocinadores.
+- **Formas de 2026, com desenho próprio:** monolugar das regras de 2026, hipercarro tipo WEC, GT3 e GT2.
+- **Cenários inspirados em pistas famosas**, sem nomes nem placas: reta e chicane entre árvores e bancadas antigas (tipo Monza), subida rápida na floresta (tipo Spa), cidade à noite junto ao mar (tipo Mónaco/Singapura), lomba cega nas colinas (tipo Portimão), S rápidos (tipo Suzuka).
+- **Placas de travagem:** na berma, antes da curva, viradas para o piloto. Foram rejeitadas as imagens com a placa ao contrário ou com zebras no meio da pista (`storyboard-v2/rejeitadas/`, com o motivo no nome).
+- **Apelo:** "Em breve" + **"Junta-te à lista de espera"** (a app ainda não está disponível). A versão "Em beta" só se faz quando houver pilotos a testar.
+- **Som realista** (ver abaixo).
 
-## 9:16 — Reels e Stories (18,5 s)
-| # | Tempo | Imagem | Legenda (no ecrã) | Voz do engenheiro (Charon) |
+## 9:16 — Reels e Stories (≈ 19 s)
+| # | Tempo | Imagem | Legenda | Voz do engenheiro |
 |---|---|---|---|---|
-| 1 | 0–2,5 s | Piloto de sim racing em casa, de costas, auscultadores, luz quente | **Corres sozinho?** | — |
-| 2 | 2,5–5 s | Monolugar a travar, discos em brasa, placa dos 100 | Barra de rádio: **"Curva 4: trava na placa dos 100."** | "Curva 4. Trava na placa dos 100." |
-| 3 | 5–7,5 s | Protótipo tipo Le Mans ao pôr do sol, faróis acesos | **O teu engenheiro de corrida.** | — |
-| 4 | 7,5–10 s | GT3 em cima do corretor, faíscas | **Por voz. Em português de Portugal.** | "Boa saída. Mantém assim." |
-| 5 | 10–12,5 s | GT2 de lado, pó e faíscas | **Fala contigo nas retas. Tu só conduzes.** | — |
-| 6 | 12,5–15,5 s | Cartão: ecrã real da app no PC | **Diz-te onde travar, pelas placas da pista.** | — |
-| 7 | 15,5–18,5 s | Cartão final: logótipo, assinatura, botão vermelho, faixa de corretor | **O teu engenheiro de corrida. Por voz.** · Em português de Portugal. · **[Começa grátis]** · Compatível com EA SPORTS F1® 25 · *Não afiliado à Formula One Group, FIA ou EA.* | "LapsMate. O teu engenheiro de corrida. Por voz." |
+| 1 | 0–2,2 s | Piloto em casa, no simulador, luz quente | **Corres sozinho?** | — |
+| 2 | 2,2–4,6 s | Monolugar 2026 a travar no fim da reta, placa dos 100 na berma | Rádio: **"Curva 1: trava na placa dos 100."** | "Curva 1. Trava na placa dos 100." |
+| 3 | 4,6–6,8 s | Hipercarro a subir entre pinheiros | **O teu engenheiro de corrida.** | — |
+| 4 | 6,8–9,0 s | GT3 na cidade à noite, junto ao mar | **Por voz. Em português de Portugal.** | "Boa saída. Mantém assim." |
+| 5 | 9,0–11,2 s | GT2 a passar uma lomba cega | **Fala contigo nas retas. Tu só conduzes.** | — |
+| 6 | 11,2–13,0 s | Hipercarro nos S rápidos, vista de drone | — | — |
+| 7 | 13,0–16,0 s | Ecrã real da app no PC | **Diz-te onde travar, pelas placas da pista.** | — |
+| 8 | 16,0–19,0 s | Fecho: logótipo, assinatura, EM BREVE, botão **Junta-te à lista de espera**, faixa de corretor, avisos | | "LapsMate. O teu engenheiro de corrida. Por voz." |
 
-## 4:5 (feed) e 1:1 — 15 s
-Os mesmos 7 momentos, mais curtos: planos de 2 s (10 s), cartão da app 2,5 s, cartão final 2,5 s. No cartão da app usa-se o ecrã ao vivo (horizontal) em vez da janela do PC.
+No vídeo, as legendas descem para o terço de baixo (acima da zona dos botões do Instagram), para não taparem os carros.
+**4:5 e 1:1 (15 s):** os mesmos planos com 1,7 s cada, ecrã da app 2,5 s e fecho 2,5 s. No ecrã da app usa-se a vista ao vivo (horizontal).
 
-## Versões
-- **Sem voz** (a maioria vê sem som): legendas e barra de rádio contam tudo.
-- **Com voz**: as três frases acima, voz Gemini "Charon" via MuAPI (PT-PT pedido no texto; sotaque a confirmar pelo Diogo).
-- **Música:** nenhuma (sem licença clara). Som do motor só se o modelo de vídeo o gerar, a volume baixo.
+## Som (só com licença para anúncios)
+- Som do motor e da pista gerado com o próprio vídeo (Veo 3.1, que gera áudio): híbrido tipo 2026, hipercarro, GT com V8/V6 a subir e descer de mudança, travagens, passagens com efeito Doppler.
+- Se faltar algum som, uso um modelo de efeitos sonoros do MuAPI (termos comerciais). Nada de gravações de corridas reais ou de jogos. A origem de cada som fica registada no README.
+- Sem música.
 
 ## Regras cumpridas
-- Carros **inventados**, sem marcas, números ou cores de equipas reais. Foram rejeitadas 3 imagens por se parecerem com carros reais (pasta `storyboard/v1/`).
-- Sem números, preços, testemunhos ou prémios inventados. "Placa dos 100" é exemplo de frase do engenheiro, não uma promessa.
-- Compatibilidade só como texto, mais o aviso de não afiliação no fim.
-- Botão vermelho corretor; cores e letras do brand book (Barlow Semi Condensed itálico, Inter).
+- Carros inventados; nenhuma marca, número ou cor de equipas reais; nenhum nome nem placa de circuito.
+- Sem números, preços, testemunhos ou prémios inventados.
+- "Compatível com EA SPORTS F1® 25" e "Não afiliado à Formula One Group, FIA ou EA." no fecho.
+- Sem azul: as imagens com céu e mar azuis ou com carros azulados foram refeitas.
 
 ## A confirmar pelo Diogo
-1. Aprovar este guião e as 5 imagens (ou pedir mudanças).
-2. **Risco de promessa:** mostramos protótipos e GT, mas a compatibilidade anunciada é só F1® 25. Quem vem do iRacing/ACC pode esperar suporte que ainda não existe. Alternativa: na versão F1 deixar só o monolugar e guardar os GT/protótipos para quando houver iRacing/ACC.
-3. O GT3 (plano 4) lembra vagamente um carro de estrada real; acho que passa, mas confirma.
-4. "Começa grátis": confirma que haverá plano ou teste grátis no lançamento.
+1. Aprovar as imagens da v2 (ou pedir mudanças).
+2. **Risco de promessa:** mostramos hipercarros e GT, mas só anunciamos compatibilidade com o F1® 25. Quem joga iRacing/ACC pode pensar que já é compatível. Proposta: versão "F1" só com o monolugar e versão "multi-categoria" quando houver iRacing/ACC.
+3. Plano 2: o monolugar passa por cima da zebra ao longo da reta. A placa está certa; se quiseres, refaço só esta imagem.
