@@ -130,6 +130,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-19 · [#16](https://github.com/DiogoMonteiroHN/DrivingAI/pull/16) — Passo 8 (parte 1): botão do volante para falar
 - 2026-12-19 · [#15](https://github.com/DiogoMonteiroHN/DrivingAI/pull/15) — Página de progresso no GitHub (substitui o artefacto)
 - 2026-12-19 · [#14](https://github.com/DiogoMonteiroHN/DrivingAI/pull/14) — Forma de trabalhar: merge automático no main
 - 2026-12-19 · [#13](https://github.com/DiogoMonteiroHN/DrivingAI/pull/13) — Passo 9: ecrã ao vivo no browser + duas contas Claude
