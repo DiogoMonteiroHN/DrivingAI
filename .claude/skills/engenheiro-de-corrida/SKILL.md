@@ -36,6 +36,7 @@ description: Regras do engenheiro de corrida em tempo real — avisos de voz loc
 
 ## Energia (híbridos)
 - Acompanhar a bateria (Car Status: `ersStoreEnergy`, `ersDeployMode`, recuperado MGU-K, gasto por volta) por microsetor.
+- **Chamadas ao vivo, como um engenheiro real:** "a partir da curva 5 liga o modo de energia máximo", "volta ao modo médio", "Overtake disponível — usa-o na saída da 9" (eventos `OVEN`/`OVDI` e zonas de Overtake da Session). Prioridade alta quando há ataque/defesa.
 - Dizer onde gastar e onde recuperar, com referências da pista: "guarda energia na reta da meta para a saída da 6", "levanta o pé antes da curva 1 para recarregar". Em corrida, ligar à estratégia (ataque/defesa) e às zonas de Overtake/asa ativa de 2026.
 
 ## Limites de pista (como na F1 real)
