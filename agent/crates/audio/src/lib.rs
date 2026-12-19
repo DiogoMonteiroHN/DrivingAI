@@ -1,0 +1,178 @@
+//! Tocar a voz do engenheiro (passo 7, parte 2).
+//!
+//! - Descodifica os pedaços da biblioteca (Ogg/Vorbis) para som (mono, f32).
+//! - Junta os pedaços com as pausas do plano ([`drivingai_voice::Speech`]), muda a
+//!   velocidade **sem mudar o tom** ([`drivingai_voice::stretch`]) e aplica o volume.
+//! - Toca no dispositivo de saída por defeito (no Windows, WASAPI) e pode parar a meio
+//!   (quando o piloto carrega no botão para falar).
+//!
+//! A voz gerada na hora (quando faltam pedaços) ainda não existe aqui: [`render`] devolve
+//! `None` e quem chama regista a falta.
+
+use std::fs::File;
+use std::io::BufReader;
+use std::num::NonZero;
+use std::path::Path;
+use std::time::Duration;
+
+use drivingai_voice::{Speech, stretch::stretch};
+use rodio::{Decoder, Source};
+
+/// Taxa a que tudo é tocado (os pedaços são gravados a 24 kHz).
+pub const RATE: u32 = 24_000;
+/// Pedaço mais longo aceite (proteção contra ficheiros estragados).
+const MAX_CLIP_SECS: u32 = 30;
+
+/// Som mono a [`RATE`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pcm {
+    pub samples: Vec<f32>,
+}
+
+impl Pcm {
+    pub fn duration(&self) -> Duration {
+        Duration::from_secs_f64(self.samples.len() as f64 / f64::from(RATE))
+    }
+}
+
+#[derive(Debug)]
+pub enum AudioError {
+    Open(std::io::Error),
+    Decode(String),
+    TooLong,
+    Device(String),
+}
+
+impl std::fmt::Display for AudioError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            AudioError::Open(e) => write!(f, "não abri o pedaço de voz: {e}"),
+            AudioError::Decode(e) => write!(f, "pedaço de voz ilegível: {e}"),
+            AudioError::TooLong => write!(f, "pedaço de voz longo demais"),
+            AudioError::Device(e) => write!(f, "sem saída de som: {e}"),
+        }
+    }
+}
+
+impl std::error::Error for AudioError {}
+
+/// Lê um pedaço (Ogg/Vorbis) e devolve-o mono a [`RATE`].
+pub fn decode(path: &Path) -> Result<Pcm, AudioError> {
+    let file = File::open(path).map_err(AudioError::Open)?;
+    let dec =
+        Decoder::new_vorbis(BufReader::new(file)).map_err(|e| AudioError::Decode(e.to_string()))?;
+    let channels = usize::from(dec.channels().get());
+    let rate = dec.sample_rate().get();
+    let max = (MAX_CLIP_SECS * rate) as usize * channels;
+    let mut interleaved = Vec::new();
+    for s in dec {
+        if interleaved.len() >= max {
+            return Err(AudioError::TooLong);
+        }
+        interleaved.push(if s.is_finite() {
+            s.clamp(-1.0, 1.0)
+        } else {
+            0.0
+        });
+    }
+    let mono: Vec<f32> = interleaved
+        .chunks(channels.max(1))
+        .map(|c| c.iter().sum::<f32>() / c.len() as f32)
+        .collect();
+    Ok(Pcm {
+        samples: resample(&mono, rate, RATE),
+    })
+}
+
+/// Reamostragem linear (só para pedaços gravados noutra taxa; a voz é a 24 kHz).
+fn resample(x: &[f32], from: u32, to: u32) -> Vec<f32> {
+    if from == to || x.is_empty() || from == 0 {
+        return x.to_vec();
+    }
+    let n = (x.len() as u64 * u64::from(to) / u64::from(from)) as usize;
+    (0..n)
+        .map(|i| {
+            let pos = i as f64 * f64::from(from) / f64::from(to);
+            let j = pos as usize;
+            let t = (pos - j as f64) as f32;
+            let a = x[j.min(x.len() - 1)];
+            let b = x[(j + 1).min(x.len() - 1)];
+            a + (b - a) * t
+        })
+        .collect()
+}
+
+/// O som de uma mensagem: os pedaços em sequência, com as pausas, à velocidade e volume
+/// pedidos. `None` para voz gerada na hora (ainda não disponível) ou se algum pedaço não
+/// abrir — nunca meia frase.
+pub fn render(speech: &Speech) -> Result<Option<Pcm>, AudioError> {
+    let Speech::Recorded {
+        clips,
+        speed,
+        volume,
+    } = speech
+    else {
+        return Ok(None);
+    };
+    let mut out = Vec::new();
+    for (clip, pause) in clips {
+        let pcm = decode(&clip.path)?;
+        out.extend(stretch(&pcm.samples, RATE, *speed));
+        let silence = (pause.as_secs_f64() * f64::from(RATE)) as usize;
+        out.extend(std::iter::repeat_n(0.0, silence));
+    }
+    let v = if volume.is_finite() {
+        volume.clamp(0.0, 1.0)
+    } else {
+        0.8
+    };
+    for s in &mut out {
+        *s *= v;
+    }
+    Ok(Some(Pcm { samples: out }))
+}
+
+/// Saída de som: toca uma mensagem de cada vez e pode parar a meio.
+pub struct Voice {
+    // Tem de viver enquanto houver som.
+    _sink: rodio::MixerDeviceSink,
+    player: rodio::Player,
+}
+
+impl Voice {
+    /// Abre o dispositivo de saída por defeito.
+    pub fn open() -> Result<Self, AudioError> {
+        let sink = rodio::DeviceSinkBuilder::open_default_sink()
+            .map_err(|e| AudioError::Device(e.to_string()))?;
+        let player = rodio::Player::connect_new(sink.mixer());
+        Ok(Self {
+            _sink: sink,
+            player,
+        })
+    }
+
+    /// Toca o som (pára o que estiver a tocar: uma só voz).
+    pub fn say(&self, pcm: Pcm) {
+        self.player.clear();
+        let channels = NonZero::new(1u16).expect("1 canal");
+        let rate = NonZero::new(RATE).expect("taxa > 0");
+        self.player.append(rodio::buffer::SamplesBuffer::new(
+            channels,
+            rate,
+            pcm.samples,
+        ));
+        self.player.play();
+    }
+
+    /// Pára já (o piloto carregou no botão para falar).
+    pub fn stop(&self) {
+        self.player.clear();
+    }
+
+    pub fn speaking(&self) -> bool {
+        !self.player.empty()
+    }
+}
+
+#[cfg(test)]
+mod tests;

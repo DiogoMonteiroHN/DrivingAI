@@ -18,6 +18,8 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
+pub mod stretch;
+
 /// Pausa depois de cada pedaço, conforme a pontuação com que acaba (ms).
 fn pause_after_ms(text: &str) -> u32 {
     match text.trim_end().chars().last() {
