@@ -70,6 +70,24 @@ Curvas em **V** (travagem tardia, rotação rápida, aceleração cedo — curva
 Como na F1 real, só o **engenheiro de corrida** fala com o piloto. Por trás dele há especialistas virtuais que trabalham em silêncio: performance/treinador, spotter, diretor desportivo (regras e limites de pista), pneus, energia/combustível, estratega, meteorologia, setup e sistemas. O engenheiro escolhe o que dizer e quando (uma mensagem de cada vez, nas retas, segurança primeiro). Detalhes na skill `equipa-virtual`.
 Fontes: [F1 — pit wall](https://www.formula1.com/en/latest/article/the-insiders-guide-to-the-pit-wall.CFwHwjTcLNO5Gf4B3Dy4o), [Mercedes — engenheiros de pista](https://mercedesamgf1.com/news/insight-the-trackside-engineers), [Red Bull — sala de operações](https://www.redbull.com/int-en/red-bull-racing-inside-top-secret-ops-room).
 
+### 4.5 Ecrã ao vivo (segundo monitor)
+Para quem gosta de ver gráficos enquanto conduz: o browser num segundo ecrã mostra em tempo real o mapa com o carro, velocidade, acelerador, travão, mudança, delta para a volta-alvo e os avisos do engenheiro.
+- **Mesmo PC (recomendado):** o agente abre um WebSocket em `localhost`; a página `/ao-vivo` liga-se diretamente — latência de milissegundos, sem passar pela cloud e sem custos. A ~20–30 Hz (dados já reduzidos pelo agente) para não pesar.
+- **Outro dispositivo (tablet/telemóvel):** pela rede local (IP do PC) ou, mais tarde, por relay na cloud (ex.: Supabase Realtime) com mais latência.
+- **A confirmar:** regras dos browsers para páginas HTTPS a ligar a `ws://localhost` (Private Network Access no Chrome); alternativa: o agente serve a própria página local.
+- A voz continua a ser o canal principal; o ecrã ao vivo é opcional e nunca pode atrasar o loop de tempo real.
+
+### 4.6 Perfil e nível do piloto
+- Na conta: nível de partida (iniciante, intermédio, avançado, profissional/piloto real) e ajudas usadas.
+- Confirmado pelos dados: ajudas ligadas na telemetria (ex.: controlo de tração e ABS no F1 — confirmar campos), consistência, tempos face à referência.
+- O engenheiro adapta conteúdo e quantidade: iniciante (linha, travar a tempo, uma dica por volta, linguagem simples) → avançado (trail braking, pneus, estratégia) → profissional (dados completos, décimas, setup fino).
+- **Volta-alvo adaptativa:** melhor volta do piloto + um ganho realista nas curvas onde perde mais; quando a atinge, o alvo sobe.
+
+### 4.7 Mapa real da pista
+- Contorno real do OpenStreetMap (ODbL — gratuito, atribuição obrigatória no ecrã).
+- Trajetória, pontos de travagem e zonas por cima, a partir da posição do carro na telemetria; alinhar escala e rotação uma vez por pista.
+- Nunca usar desenhos oficiais da F1/FIA ou dos jogos.
+
 ## 5. Regras e regulamentos
 
 Duas camadas; vale a mais restritiva:
@@ -141,6 +159,16 @@ Resumo (fontes oficiais no ficheiro de pesquisa):
 - **O nosso diferencial:** regras reais (parc fermé, limites de pista por curva) + voz ao vivo em PT-PT + análise simples para iniciantes + volta-alvo adaptativa ao piloto + setup validado.
 
 Backlog de ideias (ver pesquisa): spotter completo; chuva e evolução da pista; estratégia ao vivo; análise de inputs/hardware (FFB em clipping, pedais); progressão e "lição da semana"; ligas (SimGrid); biblioteca de pistas; consolas; importação MoTeC e track days reais; VR só com voz.
+
+## 6B. Melhorias antes de vender
+1. Perfil e nível do piloto + volta-alvo adaptativa (§4.6).
+2. Mapa real da pista (§4.7).
+3. Confirmar a especificação oficial do F1 25 (descarregar do fórum da EA) e os campos não confirmados.
+4. Ler os termos de uso do iRacing e da EA sobre apps comerciais.
+5. Testar a voz em PT-PT: Piper vs Kokoro vs ElevenLabs (qualidade, atraso, custo).
+6. Grupo de pilotos de teste (iniciantes e rápidos) com métricas: décimas ganhas por semana, "a dica ajudou/atrapalhou".
+7. Privacidade (RGPD): exportar/apagar dados, consentimento para microfone e voz.
+8. Ecrã ao vivo no segundo monitor (§4.5).
 
 ## 7. Modelo de negócio e licença
 
