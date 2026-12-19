@@ -1,7 +1,7 @@
 # Estado do projeto — para continuar noutra conta/sessão
 
-> Atualizado no fim de cada passo. Última atualização: **19/12/2026**.
-> Regra do Diogo: **tudo fica no GitHub**, para poder continuar com outra conta Claude quando esta acabar os tokens.
+> Atualizado no fim de cada passo. Última atualização: **19/12/2026** (conta nova: código nesta sessão; vídeo, vozes e painel de progresso em sessões próprias).
+> Regra do Diogo: **tudo fica no GitHub**. O projeto é desenvolvido em **duas contas Claude alternadas** (quando uma acaba os tokens, continua-se na outra) — ver `docs/COMO-TRABALHAMOS.md`, regra 0.
 
 ## Onde está tudo
 - **Plano e decisões:** `docs/PLANO.md` (§4.1–4.33) · forma de trabalhar: `docs/COMO-TRABALHAMOS.md` · marca: `docs/marca/BRAND-BOOK.md` · vozes: `docs/pesquisa/vozes.md` · histórico: `CHANGELOG.md` e `docs/novidades/`.
@@ -16,12 +16,14 @@
 5. Passo 5 — motor de regras por curva (placas), treinador ao vivo, preferências do piloto, referência por condição (#10)
 6. Passo 6 — árbitro de mensagens (uma só voz) + decisões do plano (#11)
 7. Marca LapsMate (#6, #9)
+8. Passo 9 — ecrã ao vivo no browser: servidor seguro (127.0.0.1; tablet/telemóvel com código), página Canvas sem GPU, mapa da pista, agente ligado de ponta a ponta (`drivingai-gravador ao-vivo`), duas revisões independentes (#13). Falta só o teste no PC com o jogo real. **Desvio ao §4.5 por decidir:** SSE/JSON em vez de WebSocket binário; página em `/` em vez de `/ao-vivo`.
 
 ## Em curso
 | O quê | Branch | Estado |
 |---|---|---|
-| Passo 9 — ecrã ao vivo no browser | `passo/09-ao-vivo` | Servidor seguro (127.0.0.1; rede local com código) + página Canvas feitos, 9 testes. Falta: ligar à telemetria (tracker + LiveCoach + árbitro → `LiveHub::publish`), mapa da pista pela trajetória, revisão independente, PR. |
-| Biblioteca de vozes (Gemini TTS via MuAPI, 4 línguas) | `passo/voz-biblioteca` | Feita por outra sessão (session_01L7eHnRyUFUFbZC5CehXqLc, nesta conta). Amostra PT-PT para o Diogo aprovar; regravar cortadas; originais em ZIP numa release do GitHub. Glossário por país em `docs/localizacao/`. |
+| Biblioteca de vozes (Gemini TTS via MuAPI, 4 línguas) | `passo/voz-biblioteca` | Continua na sessão "LapsMate — vozes do engenheiro" (conta nova, 19/12). Amostra PT-PT para o Diogo aprovar; regravar cortadas; originais em ZIP numa release do GitHub. Glossário por país em `docs/localizacao/`. |
+| Vídeo de lançamento | `marketing/video-lancamento` | Sessão "LapsMate — vídeo de lançamento". Decidido pelo Diogo (19/12): sem texto, só voz de rádio e do piloto; versões PT-PT, ES-ES e EN (sem PT-BR); "Liga o som" em texto no início (única exceção); sem ecrã da app; com avisos legais. |
+| Painel de progresso | — | Sessão "DrivingAI — painel de progresso e artefactos": https://claude.ai/artifact/7Br5YCV8R64hsogJBoE2AB (conta nova). |
 | Tarefa semanal (segunda 10:51, Lisboa) | — | Procura frases novas e grava o que falta (< 5 $). Pertence a esta conta: recriar na outra conta se for preciso (texto do pedido em `docs/ESTADO.md` → anexo). |
 
 ## A seguir (fase 1, agente no Windows)

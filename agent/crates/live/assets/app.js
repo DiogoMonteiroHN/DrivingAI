@@ -1,0 +1,196 @@
+// Ecrã ao vivo: recebe ~25 atualizações/s e desenha no máximo uma vez por imagem do ecrã.
+// Sem bibliotecas, sem animações CSS; Canvas 2D no CPU (sem placa gráfica, que é do jogo).
+// O traçado da pista é desenhado uma vez (por mapa, tamanho e tema) e depois só copiado.
+// Com o separador escondido não desenha nada.
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  var $ = function (id) { return document.getElementById(id); };
+
+  // Cores lidas uma vez (e de novo ao mudar de tema), em vez de a cada imagem.
+  var C = {};
+  function readColors() {
+    var st = getComputedStyle(root);
+    ["--bg", "--sf", "--tx", "--t3", "--pu", "--gr", "--ye", "--re", "--off"].forEach(function (n) {
+      C[n] = st.getPropertyValue(n).trim();
+    });
+  }
+  if (localStorage.getItem("lm-tema") === "claro") root.classList.add("light");
+  readColors();
+  $("theme").addEventListener("click", function () {
+    root.classList.toggle("light");
+    localStorage.setItem("lm-tema", root.classList.contains("light") ? "claro" : "escuro");
+    readColors();
+    track = null;
+    schedule();
+  });
+
+  // Contextos 2D criados uma vez; `willReadFrequently` obriga o Chrome/Edge a desenhar no CPU.
+  var ctxs = {};
+  function fit(c) {
+    var w = c.clientWidth;
+    if (w > 0 && c.width !== w) c.width = w;
+    if (!ctxs[c.id]) ctxs[c.id] = c.getContext("2d", { willReadFrequently: true });
+    return ctxs[c.id];
+  }
+
+  // ---- Mapa da pista -------------------------------------------------------
+  var map = null, mapv = -1, loading = false, retryAt = 0, retryMs = 2000;
+  var track = null; // { canvas, w, h, X, Z } com o traçado já desenhado
+
+  function loadMap(v) {
+    var now = Date.now();
+    if (loading || now < retryAt) return;
+    loading = true;
+    fetch("map" + location.search, { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (m) { map = m; mapv = v; track = null; retryMs = 2000; schedule(); })
+      .catch(function () {
+        // Sem martelar o agente: espera cada vez mais (até 30 s) antes de tentar de novo.
+        retryAt = Date.now() + retryMs;
+        retryMs = Math.min(retryMs * 2, 30000);
+      })
+      .then(function () { loading = false; });
+  }
+
+  function buildTrack(w, h) {
+    var off = document.createElement("canvas");
+    off.width = w; off.height = h;
+    var g = off.getContext("2d", { willReadFrequently: true });
+    var minx = Infinity, maxx = -Infinity, minz = Infinity, maxz = -Infinity;
+    map.pts.forEach(function (p) {
+      if (p[0] < minx) minx = p[0]; if (p[0] > maxx) maxx = p[0];
+      if (p[1] < minz) minz = p[1]; if (p[1] > maxz) maxz = p[1];
+    });
+    var pad = 24, sc = Math.min((w - 2 * pad) / (maxx - minx || 1), (h - 2 * pad) / (maxz - minz || 1));
+    var ox = (w - (maxx - minx) * sc) / 2, oz = (h - (maxz - minz) * sc) / 2;
+    var X = function (x) { return ox + (x - minx) * sc; };
+    var Z = function (z) { return oz + (z - minz) * sc; };
+    g.lineJoin = "round"; g.lineCap = "round";
+    g.strokeStyle = C["--off"]; g.lineWidth = 12; g.beginPath();
+    map.pts.forEach(function (p, i) { if (i) g.lineTo(X(p[0]), Z(p[1])); else g.moveTo(X(p[0]), Z(p[1])); });
+    g.closePath(); g.stroke();
+    g.strokeStyle = C["--t3"]; g.lineWidth = 2; g.stroke();
+    g.font = "600 13px Inter, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    (map.corners || []).forEach(function (k) {
+      g.fillStyle = C["--sf"]; g.strokeStyle = C["--t3"]; g.lineWidth = 1;
+      g.fillRect(X(k[1]) - 11, Z(k[2]) - 11, 22, 22); g.strokeRect(X(k[1]) - 11, Z(k[2]) - 11, 22, 22);
+      g.fillStyle = C["--tx"];
+      g.fillText(String(k[0]), X(k[1]), Z(k[2]));
+    });
+    return { canvas: off, w: w, h: h, X: X, Z: Z };
+  }
+
+  function drawMap(s) {
+    var c = $("map"), g = fit(c);
+    g.clearRect(0, 0, c.width, c.height);
+    if (!map || !map.pts || map.pts.length < 2) {
+      g.fillStyle = C["--t3"]; g.font = "14px Inter, sans-serif"; g.textAlign = "left"; g.textBaseline = "alphabetic";
+      g.fillText("O mapa aparece depois da primeira volta completa.", 12, 24);
+      return;
+    }
+    if (!track || track.w !== c.width || track.h !== c.height) track = buildTrack(c.width, c.height);
+    g.drawImage(track.canvas, 0, 0);
+    if (s.x != null && s.z != null) {
+      g.fillStyle = C["--tx"]; g.beginPath(); g.arc(track.X(s.x), track.Z(s.z), 7, 0, 7); g.fill();
+      g.strokeStyle = C["--bg"]; g.lineWidth = 3; g.stroke();
+    }
+  }
+
+  // ---- Resto do ecrã -------------------------------------------------------
+  function fmt(ms) {
+    if (ms == null) return "—";
+    var m = Math.floor(ms / 60000), s = (ms % 60000) / 1000;
+    return m + ":" + (s < 10 ? "0" : "") + s.toFixed(3);
+  }
+  function bar(id, v, color) {
+    var c = $(id), g = fit(c);
+    g.fillStyle = C["--off"]; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = color; g.fillRect(0, 0, c.width * Math.max(0, Math.min(1, v || 0)), c.height);
+  }
+  function text(id, v) {
+    var el = $(id), t = String(v);
+    if (el.textContent !== t) el.textContent = t;
+  }
+
+  var trace = [];
+  function draw(s) {
+    text("lap", s.lap || "—");
+    text("t", fmt(s.t));
+    var d = $("d");
+    text("d", (s.d > 0 ? "+" : s.d < 0 ? "−" : "") + (Math.abs(s.d || 0) / 1000).toFixed(3));
+    var cls = "n big " + (s.d < 0 ? "good" : s.d > 0 ? "bad" : "");
+    if (d.className !== cls) d.className = cls;
+    text("target", fmt(s.target));
+    text("ideal", fmt(s.ideal));
+    text("v", s.v == null ? "—" : Math.round(s.v));
+    text("g", s.g === 0 ? "N" : s.g < 0 ? "R" : s.g);
+    text("radio", s.radio || "");
+
+    var ms = $("ms"), g1 = fit(ms), n = (s.ms || "").length;
+    var col = { p: C["--pu"], g: C["--gr"], y: C["--ye"], n: C["--off"] };
+    g1.clearRect(0, 0, ms.width, ms.height);
+    for (var i = 0; i < n; i++) {
+      g1.fillStyle = col[s.ms[i]] || col.n;
+      g1.fillRect(i * ms.width / n + 1, 0, ms.width / n - 2, ms.height);
+    }
+    bar("thr", s.thr, C["--gr"]);
+    bar("brk", s.brk, C["--re"]);
+
+    if (s.mapv !== mapv) loadMap(s.mapv);
+    drawMap(s);
+
+    var c = $("trace"), g = fit(c);
+    g.clearRect(0, 0, c.width, c.height);
+    g.strokeStyle = C["--tx"]; g.lineWidth = 2; g.beginPath();
+    var started = false;
+    for (var k = 0; k < trace.length; k++) {
+      if (trace[k] == null) { started = false; continue; }
+      var x = k * c.width / 149, y = c.height - (trace[k] / 350) * c.height;
+      if (started) g.lineTo(x, y); else { g.moveTo(x, y); started = true; }
+    }
+    g.stroke();
+  }
+
+  // Guarda só o último instante e desenha uma vez por imagem; escondido, não desenha.
+  var latest = null, pending = false;
+  function schedule() {
+    if (pending || !latest || document.hidden) return;
+    pending = true;
+    requestAnimationFrame(function () {
+      pending = false;
+      if (latest && !document.hidden) draw(latest);
+    });
+  }
+  document.addEventListener("visibilitychange", schedule);
+  window.addEventListener("resize", function () { track = null; schedule(); });
+
+  // ---- Ligação ao agente ---------------------------------------------------
+  var es = null, waitMs = 2000;
+  function connect() {
+    es = new EventSource("events" + location.search);
+    es.onopen = function () { waitMs = 2000; text("state", "ligado ao agente"); };
+    es.onerror = function () {
+      if (es.readyState === EventSource.CLOSED) {
+        // O browser desiste sozinho quando o agente recusa (ecrãs a mais, código, agente
+        // fechado): tenta de novo, cada vez mais devagar.
+        text("state", "sem ligação ao agente — nova tentativa em " + Math.round(waitMs / 1000) + " s");
+        es.close();
+        setTimeout(connect, waitMs);
+        waitMs = Math.min(waitMs * 2, 30000);
+      } else {
+        text("state", "sem ligação — a tentar de novo…");
+      }
+    };
+    es.onmessage = function (e) {
+      var s;
+      try { s = JSON.parse(e.data); } catch (err) { return; /* ignora dados estragados */ }
+      // A linha da velocidade guarda tudo, mesmo escondido, para não ter buracos.
+      trace.push(s.v == null ? null : s.v);
+      if (trace.length > 150) trace.shift();
+      latest = s;
+      schedule();
+    };
+  }
+  connect();
+})();
