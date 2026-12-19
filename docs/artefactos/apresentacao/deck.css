@@ -1,0 +1,34 @@
+body { font-family: 'Inter', Arial, sans-serif; color: #24231F; }
+section { padding: 128px; background: #F3EFE8; color: #24231F; box-sizing: border-box; display: flex; flex-direction: column; }
+section.ink { background: #2A2724; color: #F3EFE8; }
+section.red { background: #CD1E26; color: #FFF8F2; }
+.kicker { font-size: 24px; font-weight: 600; letter-spacing: 0.04em; color: #8C857B; margin: 0; }
+.ink .kicker { color: #A39C91; }
+.red .kicker { color: #FFE3D8; }
+.display { font-family: 'Fraunces', Georgia, serif; font-weight: 400; font-size: 120px; line-height: 1.02; letter-spacing: -0.02em; margin: 0; }
+h2 { font-family: 'Fraunces', Georgia, serif; font-weight: 400; font-size: 72px; line-height: 1.08; letter-spacing: -0.01em; margin: 0; }
+h3 { font-family: 'Inter', Arial, sans-serif; font-weight: 600; font-size: 32px; line-height: 1.25; margin: 0; }
+p { font-size: 32px; line-height: 1.45; margin: 0; color: #4A4640; }
+.ink p { color: #CFC8BC; }
+.red p { color: #FFF1EA; }
+.body44 { font-size: 44px; line-height: 1.35; color: #24231F; }
+.ink .body44 { color: #F3EFE8; }
+.em { color: #CD1E26; }
+.ink .em { color: #EE6A52; }
+.rule { border-top: 2px solid #24231F; }
+.ink .rule { border-top: 2px solid #F3EFE8; }
+.cols { display: grid; gap: 64px; }
+.c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.item { display: flex; flex-direction: column; gap: 16px; padding-top: 24px; border-top: 2px solid #24231F; }
+.ink .item { border-top: 2px solid #5E5850; }
+.num { font-family: 'Fraunces', Georgia, serif; font-size: 44px; color: #CD1E26; margin: 0; }
+.ink .num { color: #EE6A52; }
+.quote { font-family: 'Fraunces', Georgia, serif; font-style: italic; font-size: 44px; line-height: 1.3; color: #F3EFE8; margin: 0; }
+.huge { font-family: 'Fraunces', Georgia, serif; font-weight: 400; font-size: 200px; line-height: 1; letter-spacing: -0.03em; margin: 0; }
+.note { font-size: 24px; color: #8C857B; }
+.ink .note { color: #A39C91; }
+.list p { padding: 18px 0; border-bottom: 1px solid #CFC7BA; }
+.ink .list p { border-bottom: 1px solid #4A453F; }
+@keyframes up { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+.cols > div, .list p { animation: up 600ms ease-out both; animation-delay: calc(var(--i, 0) * 110ms); }

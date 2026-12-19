@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Programa de treinos livres</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;family=Barlow+Semi+Condensed:ital,wght@1,700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#2A2724}
+a{color:#F4EFE6}
+.n{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+.lbl{font:600 11px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#AFA698}
+</style>
+</helmet>
+<div style="min-height: 1000px; background: #2A2724; color: #F4EFE6; font-family: Inter, sans-serif">
+<header style="display: flex; flex-wrap: wrap; align-items: stretch; border-bottom: 1px solid #47423B">
+<span style="padding: 14px 24px;  border-right: 1px solid #47423B"><span style="display:inline-flex;align-items:center;gap:10px"><img src="/_blob/227c4d659ecd2121d2773ad1393c9441" alt="" style="height:25px;display:block"><span style="font-family:'Barlow Semi Condensed',sans-serif;font-style:italic;font-weight:700;font-size:22px;letter-spacing:0">LapsMate</span></span></span>
+<nav style="display: flex; flex-wrap: wrap">
+<a href="Live.dc.html" style="padding: 18px 20px; text-decoration: none; font-size: 14px; color: #D9D1C4">Ao vivo</a>
+<a href="#" style="padding: 18px 20px; text-decoration: none; font-size: 14px; font-weight: 600; box-shadow: inset 0 -3px 0 #F4EFE6">Treinos</a>
+<a href="Dashboard.dc.html" style="padding: 18px 20px; text-decoration: none; font-size: 14px; color: #D9D1C4">Sessões</a>
+<a href="Setup.dc.html" style="padding: 18px 20px; text-decoration: none; font-size: 14px; color: #D9D1C4">Setup</a>
+</nav>
+<span style="margin-left: auto; padding: 18px 24px; font-size: 14px; color: #AFA698">Nível: intermédio · 1 240 pontos</span>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; border-bottom: 1px solid #47423B">
+<div style="flex: 2 1 560px; padding: 28px 24px; border-right: 1px solid #47423B">
+<div class="lbl">Treinos livres · briefing do engenheiro</div>
+<h1 class="n" style="margin: 8px 0 0; font-size: 52px; font-weight: 700; line-height: 1">HOJE: TRAVAGEM E RITMO DE CORRIDA</h1>
+<p style="margin: 12px 0 0; font-size: 16px; color: #D9D1C4; line-height: 1.55; max-width: 640px">“Ainda não te vi num stint longo e a T1 é onde mais perdes. Faz estes 3 programas por ordem — no fim sei que setup te serve para a corrida.”</p>
+</div>
+<div style="flex: 1 1 320px; padding: 28px 24px">
+<div class="lbl">O que a IA já sabe de ti</div>
+<div style="margin-top: 12px; display: flex; flex-direction: column; gap: 10px">
+<div><div style="display: flex; justify-content: space-between; font-size: 14px"><span>Estilo de travagem</span><span style="color: #5CC98B">conhecido</span></div><div style="height: 6px; background: #47423B; margin-top: 4px"><div style="height: 6px; width: 80%; background: #5CC98B"></div></div></div>
+<div><div style="display: flex; justify-content: space-between; font-size: 14px"><span>Consistência</span><span style="color: #5CC98B">conhecido</span></div><div style="height: 6px; background: #47423B; margin-top: 4px"><div style="height: 6px; width: 70%; background: #5CC98B"></div></div></div>
+<div><div style="display: flex; justify-content: space-between; font-size: 14px"><span>Ritmo de corrida e pneus</span><span style="color: #F0C239">falta</span></div><div style="height: 6px; background: #47423B; margin-top: 4px"><div style="height: 6px; width: 15%; background: #F0C239"></div></div></div>
+<div><div style="display: flex; justify-content: space-between; font-size: 14px"><span>Efeito da asa da frente</span><span style="color: #F0C239">falta</span></div><div style="height: 6px; background: #47423B; margin-top: 4px"><div style="height: 6px; width: 0%; background: #F0C239"></div></div></div>
+</div>
+</div>
+</div>
+
+<sc-for list="{{progs}}" as="p" hint-placeholder-count="3">
+<section style="display: flex; flex-wrap: wrap; align-items: center; border-bottom: 1px solid #47423B">
+<div class="n" style="width: 96px; padding: 24px; font-size: 48px; font-weight: 700; color: #AFA698">{{p.n}}</div>
+<div style="flex: 2 1 420px; min-width: 0; padding: 24px 24px 24px 0">
+<div class="n" style="font-size: 30px; font-weight: 700">{{p.title}}</div>
+<div style="font-size: 15px; color: #D9D1C4; margin-top: 4px; line-height: 1.5">{{p.task}}</div>
+<div style="font-size: 13px; color: #AFA698; margin-top: 6px">A IA aprende: {{p.learn}}</div>
+</div>
+<div style="flex: 1 1 260px; padding: 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px">
+<span style="{{p.stateStyle}}">{{p.state}}</span>
+<span class="n" style="font-size: 26px; font-weight: 600">+{{p.pts}} pts</span>
+</div>
+</section>
+</sc-for>
+
+<div style="padding: 20px 24px; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center">
+<span style="font-size: 14px; color: #AFA698">Outros programas: reconhecimento da pista · consistência · volta de qualificação · gestão de combustível · limites de pista</span>
+<a href="#" style="padding: 12px 18px; border: 1px solid #F4EFE6; text-decoration: none; font-weight: 600; font-size: 14px">Escolher outro programa</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = { done: 'padding:6px 12px;font:600 13px Inter,sans-serif;background:#5CC98B;color:#1E1C1A', now: 'padding:6px 12px;font:600 13px Inter,sans-serif;background:#CD1E26;color:#FFFFFF', next: 'padding:6px 12px;font:600 13px Inter,sans-serif;border:1px solid #5A544B;color:#D9D1C4' };
+    const P = [
+      ['01','CALIBRAÇÃO DA TRAVAGEM — T1','Trava 10 m mais tarde a cada volta (150 → 100 m) até o carro deixar de virar bem. 4 voltas.','até onde travas com confiança e como soltas o travão.','Feito · −0.18 s','done',150],
+      ['02','SIMULAÇÃO DE CORRIDA','10 voltas com combustível de corrida, sem atacar. Tenta manter-te a ±0,4 s.','como os teus pneus se gastam e o teu ritmo real de corrida.','A fazer · volta 4/10','now',250],
+      ['03','TESTE DE SETUP A/B — ASA DA FRENTE','3 voltas com a asa da frente +1, depois 3 voltas como estava. O engenheiro compara.','se mais asa à frente te ajuda ou atrapalha — base do setup para a corrida.','A seguir','next',200]
+    ];
+    return { progs: P.map(([n,title,task,learn,state,k,pts]) => ({ n, title, task, learn, state, pts, stateStyle: st[k] })) };
+  }
+}
+</script>
+</body>
+</html>

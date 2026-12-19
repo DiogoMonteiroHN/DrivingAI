@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Ao vivo — segundo ecrã</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;family=Barlow+Semi+Condensed:ital,wght@1,700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EFE8}
+a{color:#24231F}a:hover{color:#000000}
+.n{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.lbl{font:600 11px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#6B645A}
+</style>
+</helmet>
+<div style="min-height: 940px; background: #F3EFE8; color: #24231F; font-family: Inter, sans-serif; display: flex; flex-direction: column">
+
+<div style="display: flex; flex-wrap: wrap; align-items: stretch; border-bottom: 1px solid #DDD5C8">
+<div style="padding: 14px 24px; border-right: 1px solid #DDD5C8; display: flex; flex-direction: column; justify-content: center; gap: 4px">
+<span class="lbl">Ao vivo · Qualificação</span>
+<span style="font-size: 14px; color: #3F3B35">Volta 6 · Pneus macios · Pista 31°C</span>
+</div>
+<div style="padding: 10px 24px; border-right: 1px solid #DDD5C8">
+<div class="lbl">Volta atual</div>
+<div class="n" style="font-size: 44px; font-weight: 600; line-height: 1">{{lapTime}}</div>
+</div>
+<div style="padding: 10px 24px; border-right: 1px solid #DDD5C8">
+<div class="lbl">Delta para o alvo</div>
+<div class="n" style="{{deltaStyle}}">{{delta}}</div>
+</div>
+<div style="display: flex; border-right: 1px solid #DDD5C8">
+<div style="padding: 10px 18px; border-right: 1px solid #DDD5C8"><div class="lbl">S1</div><div class="n" style="font-size: 28px; font-weight: 600; color: #7A3FC0">30.871</div></div>
+<div style="padding: 10px 18px; border-right: 1px solid #DDD5C8"><div class="lbl">S2</div><div class="n" style="font-size: 28px; font-weight: 600; color: #1A7A43">46.090</div></div>
+<div style="padding: 10px 18px"><div class="lbl">S3</div><div class="n" style="font-size: 28px; font-weight: 600; color: #8F877B">—</div></div>
+</div>
+<div style="padding: 10px 24px; margin-left: auto; display: flex; gap: 20px; align-items: center">
+<div><div class="lbl">Alvo · nível intermédio</div><div class="n" style="font-size: 28px; font-weight: 600">1:44.000 <span style="font-size: 16px; color: #1A7A43">▲ subiu 0.3</span></div><div style="font-size: 12px; color: #6B645A">ajusta-se a cada volta</div></div>
+<div><div class="lbl">Volta ideal</div><div class="n" style="font-size: 28px; font-weight: 600; color: #7A3FC0">1:43.877</div></div>
+<div><div class="lbl">Bateria · modo médio</div><div class="n" style="font-size: 28px; font-weight: 600; color: #1A7A43">68%</div><div style="width: 110px; height: 6px; background: #DDD5C8; margin-top: 4px"><div style="width: 68%; height: 6px; background: #1A7A43"></div></div></div>
+<div><div class="lbl">Combustível</div><div class="n" style="font-size: 28px; font-weight: 600">+1.4 <span style="font-size: 16px; color: #6B645A">voltas</span></div></div>
+</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 16px; padding: 10px 24px; border-bottom: 1px solid #DDD5C8">
+<span class="lbl" style="white-space: nowrap">Microsetores</span>
+<div style="flex: 1; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 3px">
+<sc-for list="{{micro}}" as="m" hint-placeholder-count="24">
+<div style="{{m}}"></div>
+</sc-for>
+</div>
+<span style="font-size: 12px; color: #6B645A; white-space: nowrap">roxo melhor · verde teu melhor · amarelo mais lento</span>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; flex: 1">
+<div style="flex: 3 1 620px; min-width: 0; padding: 24px; border-right: 1px solid #DDD5C8; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<span class="lbl">Pista · posição em tempo real</span>
+<span style="font-size: 13px; color: #6B645A">Contorno: © OpenStreetMap · Trajetória: a tua telemetria</span>
+</div>
+<div style="position: relative; width: 100%; aspect-ratio: 600 / 440">
+<svg viewBox="0 0 600 440" style="position: absolute; inset: 0; width: 100%; height: 100%" aria-hidden="true">
+<path d="{{trackD}}" fill="none" stroke="#ECE6DC" stroke-width="18" stroke-linejoin="round"/>
+<path d="{{trackD}}" fill="none" stroke="#C9C0B2" stroke-width="2"/>
+<polyline points="{{trail}}" fill="none" stroke="#24231F" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
+</svg>
+<sc-for list="{{corners}}" as="c" hint-placeholder-count="7">
+<div class="n" style="{{c.style}}">{{c.n}}</div>
+</sc-for>
+<div role="img" aria-label="Posição do carro" style="{{carStyle}}"></div>
+</div>
+</div>
+
+<div style="flex: 2 1 420px; min-width: 0; display: flex; flex-direction: column">
+<div style="padding: 18px 24px; border-bottom: 1px solid #DDD5C8; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<div><div class="lbl">Velocidade</div><div class="n" style="font-size: 56px; font-weight: 700; line-height: 1">{{speed}}</div><div style="font-size: 12px; color: #6B645A">km/h</div></div>
+<div><div class="lbl">Mudança</div><div class="n" style="font-size: 56px; font-weight: 700; line-height: 1">{{gear}}</div></div>
+<div><div class="lbl">Próxima curva</div><div class="n" style="font-size: 56px; font-weight: 700; line-height: 1">T{{next}}</div><div style="font-size: 12px; color: #6B645A">{{nextDist}} m</div></div>
+</div>
+<div style="padding: 16px 24px; border-bottom: 1px solid #DDD5C8">
+<div style="display: flex; justify-content: space-between"><span class="lbl">Velocidade · últimos 6 s</span></div>
+<svg viewBox="0 0 400 90" preserveAspectRatio="none" style="width: 100%; height: 90px; margin-top: 6px" aria-hidden="true"><polyline points="{{speedTrace}}" fill="none" stroke="#24231F" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+</div>
+<div style="padding: 16px 24px; border-bottom: 1px solid #DDD5C8">
+<div style="display: flex; gap: 16px"><span class="lbl" style="color: #1A7A43">Acelerador</span><span class="lbl" style="color: #C23A22">Travão</span></div>
+<svg viewBox="0 0 400 70" preserveAspectRatio="none" style="width: 100%; height: 70px; margin-top: 6px" aria-hidden="true">
+<polyline points="{{thrTrace}}" fill="none" stroke="#1A7A43" stroke-width="2" vector-effect="non-scaling-stroke"/>
+<polyline points="{{brkTrace}}" fill="none" stroke="#C23A22" stroke-width="2" vector-effect="non-scaling-stroke"/>
+</svg>
+</div>
+<div style="padding: 16px 24px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<div><div class="lbl">FE</div><div class="n" style="font-size: 26px; font-weight: 600">94°</div></div>
+<div><div class="lbl">FD</div><div class="n" style="font-size: 26px; font-weight: 600">96°</div></div>
+<div><div class="lbl">TE</div><div class="n" style="font-size: 26px; font-weight: 600; color: #8A6300">107°</div></div>
+<div><div class="lbl">TD</div><div class="n" style="font-size: 26px; font-weight: 600">101°</div></div>
+</div>
+</div>
+</div>
+
+<sc-if value="{{showTeam}}" hint-placeholder-val="{{ false }}">
+<div style="border-top: 1px solid #DDD5C8; padding: 16px 24px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0">
+<sc-for list="{{team}}" as="e" hint-placeholder-count="8">
+<div style="padding: 10px 16px 10px 0; border-bottom: 1px solid #DDD5C8">
+<div style="display: flex; align-items: center; gap: 8px"><span style="{{e.dot}}"></span><span class="lbl" style="color: #24231F">{{e.role}}</span></div>
+<div style="font-size: 14px; color: #3F3B35; margin-top: 4px; line-height: 1.4">{{e.note}}</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<div style="border-top: 1px solid #DDD5C8; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 14px 24px; background: #FBF8F2">
+<span class="lbl" style="color: #24231F">Rádio</span>
+<span style="font-size: 17px; flex: 1 1 400px">“Overtake disponível. A partir da curva 5, modo de energia máximo. Curva 4: trava nos 100.”</span>
+<span style="font-size: 13px; color: #6B645A">Atraso do ecrã: ~15 ms · ligado ao agente local</span>
+<button onClick="{{toggleTeam}}" style="min-height: 40px; padding: 0 14px; border: 1px solid #C9C0B2; background: transparent; color: #24231F; font: 600 13px Inter, sans-serif; cursor: pointer">{{teamLabel}}</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    const N = 480, P = [], W = 600, H = 440;
+    for (let k = 0; k < N; k++) {
+      const t = k / N * Math.PI * 2;
+      P.push([W * (0.5 + 0.34 * Math.cos(t) + 0.09 * Math.cos(3 * t + 0.6) + 0.035 * Math.cos(5 * t)), H * (0.55 + 0.31 * Math.sin(t) + 0.1 * Math.sin(2 * t + 1.2) + 0.05 * Math.sin(4 * t + 0.3))]);
+    }
+    const curv = P.map((p, k) => {
+      const a = P[(k - 4 + N) % N], c = P[(k + 4) % N];
+      const h1 = Math.atan2(p[1] - a[1], p[0] - a[0]), h2 = Math.atan2(c[1] - p[1], c[0] - p[0]);
+      let d = Math.abs(h2 - h1); if (d > Math.PI) d = 2 * Math.PI - d; return d;
+    });
+    const raw = curv.map(c => 320 - Math.min(1, c / 0.3) * 240);
+    const V = raw.map((_, k) => { let s = 0; for (let j = -10; j <= 10; j++) s += raw[(k + j + N) % N]; return s / 21; });
+    const C = []; for (let k = 0; k < N; k++) { if (V[k] < V[(k - 1 + N) % N] && V[k] <= V[(k + 1) % N] && V[k] < 250) { const last = C[C.length - 1]; if (last !== undefined && k - last < 30) { if (V[k] < V[last]) C[C.length - 1] = k; } else C.push(k); } }
+    this.P = P; this.V = V; this.N = N; this.C = C; this.W = W; this.H = H;
+    this.trackD = 'M' + P.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L') + ' Z';
+    this.buf = { s: [], th: [], br: [] };
+    this.state = { i: 0, showTeam: false };
+  }
+  componentDidMount() {
+    this.mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.onMq = () => this.sync(); this.mq.addEventListener('change', this.onMq); this.sync();
+  }
+  componentWillUnmount() { clearInterval(this.timer); if (this.mq) this.mq.removeEventListener('change', this.onMq); }
+  sync() {
+    clearInterval(this.timer);
+    if (this.mq.matches) { for (let k = 0; k < 120; k++) this.step(); this.forceUpdate(); return; }
+    this.timer = setInterval(() => { this.step(); this.forceUpdate(); }, 50);
+  }
+  step() {
+    const i = this.state.i, V = this.V, N = this.N;
+    const adv = Math.max(1, Math.round(V[i] / 90));
+    const j = (i + adv) % N, dv = V[j] - V[i];
+    const b = this.buf; b.s.push(V[j]); b.th.push(dv > -0.4 ? Math.min(1, 0.55 + dv * 0.25) : 0); b.br.push(dv < -0.4 ? Math.min(1, -dv * 0.35) : 0);
+    ['s', 'th', 'br'].forEach(k => { if (b[k].length > 120) b[k].shift(); });
+    this.state.i = j;
+  }
+  line(arr, max, h) { return arr.map((v, k) => (k * 400 / 119).toFixed(1) + ',' + (h - 4 - (v / max) * (h - 8)).toFixed(1)).join(' '); }
+  renderVals() {
+    const i = this.state.i, P = this.P, N = this.N, W = this.W, H = this.H, V = this.V;
+    const trail = []; for (let k = 40; k >= 0; k--) { const p = P[(i - k * 2 + N * 2) % N]; trail.push(p[0].toFixed(1) + ',' + p[1].toFixed(1)); }
+    const sp = Math.round(V[i]);
+    const gear = sp < 110 ? 3 : sp < 150 ? 4 : sp < 190 ? 5 : sp < 235 ? 6 : sp < 280 ? 7 : 8;
+    const nxt = this.C.find(c => c > i) ?? this.C[0];
+    const idx = this.C.indexOf(nxt) + 1;
+    const dist = Math.round(((nxt - i + N) % N) / N * 5300);
+    const d = 0.18 * Math.sin(i / N * Math.PI * 4) - 0.05;
+    const lap = 104.0 * i / N;
+    const fmt = s => Math.floor(s / 60) + ':' + (s % 60).toFixed(3).padStart(6, '0');
+    return {
+      trackD: this.trackD, trail: trail.join(' '),
+      corners: this.C.map((c, k) => ({ n: k + 1, style: 'position:absolute;transform:translate(-50%,-50%);left:' + (P[c][0] / W * 100) + '%;top:' + (P[c][1] / H * 100) + '%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:#E9E3D8;background:' + (k === 3 ? '#8A6300' : '#3F3B35') })),
+      carStyle: 'position:absolute;width:16px;height:16px;border-radius:50%;background:#24231F;box-shadow:0 0 0 4px rgba(36,35,31,.3);transform:translate(-50%,-50%);left:' + (P[i][0] / W * 100) + '%;top:' + (P[i][1] / H * 100) + '%',
+      micro: Array.from({ length: 24 }, (_, k) => { const done = k < Math.floor(i / N * 24); const c = [3, 9, 15].includes(k) ? '#8A6300' : [1, 6, 12, 20].includes(k) ? '#7A3FC0' : '#1A7A43'; return 'height:10px;background:' + (done ? c : '#DDD5C8') + (k === 7 || k === 15 ? ';margin-right:6px' : ''); }),
+      showTeam: this.state.showTeam,
+      teamLabel: this.state.showTeam ? 'Esconder equipa' : 'Ver equipa (9)',
+      toggleTeam: () => this.setState({ showTeam: !this.state.showTeam }),
+      team: [
+        ['Engenheiro de corrida','A falar contigo: só o essencial.','#1A7A43'],
+        ['Performance','MS 4 (T1): −0.12 s na travagem.','#8A6300'],
+        ['Diretor desportivo','T4: 1 aviso de limite de pista.','#8A6300'],
+        ['Pneus','Traseiro esquerdo a 107°. Vigiar.','#8A6300'],
+        ['Energia e combustível','Bateria a 68%. Guarda energia na reta para a saída da curva 4.','#1A7A43'],
+        ['Estratega','Sem paragem prevista nesta sessão.','#1A7A43'],
+        ['Meteorologia','Seco. 0% de chuva nos próximos 30 min.','#1A7A43'],
+        ['Colegas','Colega 2, volta 7: T1 10 m mais tarde, −0.15 s.','#8A6300'],
+        ['Sistemas','Telemetria a 60 Hz, sem falhas.','#1A7A43']
+      ].map(([role, note, c]) => ({ role, note, dot: 'width:8px;height:8px;background:' + c })),
+      speed: sp, gear, next: idx, nextDist: dist,
+      lapTime: fmt(lap),
+      delta: (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(3),
+      deltaStyle: 'font-size:44px;font-weight:600;line-height:1;color:' + (d < 0 ? '#1A7A43' : '#8A6300'),
+      speedTrace: this.line(this.buf.s, 330, 90),
+      thrTrace: this.line(this.buf.th, 1, 70), brkTrace: this.line(this.buf.br, 1, 70)
+    };
+  }
+}
+</script>
+</body>
+</html>

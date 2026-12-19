@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Debrief com o engenheiro</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;family=Barlow+Semi+Condensed:ital,wght@1,700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#2A2724}
+a{color:#F4EFE6}
+.n{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+.lbl{font:600 11px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#AFA698}
+</style>
+</helmet>
+<div style="min-height: 1000px; background: #2A2724; color: #F4EFE6; font-family: Inter, sans-serif">
+<header style="display: flex; flex-wrap: wrap; align-items: stretch; border-bottom: 1px solid #47423B">
+<span style="padding: 14px 24px;  border-right: 1px solid #47423B"><span style="display:inline-flex;align-items:center;gap:10px"><img src="/_blob/227c4d659ecd2121d2773ad1393c9441" alt="" style="height:25px;display:block"><span style="font-family:'Barlow Semi Condensed',sans-serif;font-style:italic;font-weight:700;font-size:22px;letter-spacing:0">LapsMate</span></span></span>
+<nav style="display: flex; flex-wrap: wrap">
+<a href="Dashboard.dc.html" style="padding: 18px 20px; text-decoration: none; font-size: 14px; color: #D9D1C4">Sessões</a>
+<a href="#" style="padding: 18px 20px; text-decoration: none; font-size: 14px; font-weight: 600; box-shadow: inset 0 -3px 0 #F4EFE6">Debrief</a>
+<a href="Practice.dc.html" style="padding: 18px 20px; text-decoration: none; font-size: 14px; color: #D9D1C4">Treinos</a>
+<a href="Setup.dc.html" style="padding: 18px 20px; text-decoration: none; font-size: 14px; color: #D9D1C4">Setup</a>
+</nav>
+<span style="margin-left: auto; padding: 18px 24px; font-size: 14px; color: #AFA698">Corrida · 44 voltas · P6</span>
+</header>
+
+<div style="display: flex; flex-wrap: wrap">
+<section style="flex: 3 1 560px; min-width: 0; border-right: 1px solid #47423B; display: flex; flex-direction: column">
+<div style="padding: 20px 24px; border-bottom: 1px solid #47423B">
+<div class="lbl">Debrief com o engenheiro de corrida</div>
+<h1 class="n" style="margin: 6px 0 0; font-size: 44px; font-weight: 700; line-height: 1">CORRIDA DE HOJE</h1>
+</div>
+<div style="padding: 20px 24px; display: flex; flex-direction: column; gap: 18px; flex: 1">
+<div><div class="lbl" style="color: #F0C239">Engenheiro</div><p style="margin: 6px 0 0; font-size: 17px; line-height: 1.55">Bom ritmo no primeiro stint: a 0,3 s do teu alvo. A partir da volta 18 o traseiro esquerdo passou os 105° e perdeste 0,4 s por volta, sobretudo na saída da T6. Tiveste 2 saídas de pista na T4. O que sentiste no carro?</p></div>
+<div><div class="lbl">Tu · por voz</div><p style="margin: 6px 0 0; font-size: 17px; line-height: 1.55; color: #D9D1C4">A traseira fugia-me na saída das curvas lentas, tive de aliviar o acelerador.</p></div>
+<div><div class="lbl" style="color: #F0C239">Engenheiro</div><p style="margin: 6px 0 0; font-size: 17px; line-height: 1.55">Confirma os dados: na T6 levantas o pé 3 vezes na saída (no mapa ao lado). Proposta: diferencial ao acelerar 60% → 55% e um treino de gestão de pneus antes da próxima corrida. Combinado?</p></div>
+<div style="padding: 14px 16px; border-left: 4px solid #5CC98B; background: #35322D">
+<div class="lbl" style="color: #5CC98B">Decisões guardadas</div>
+<div style="margin-top: 6px; font-size: 15px; line-height: 1.6">Setup: diferencial 55% · Treino: gestão de pneus (10 voltas) · Alvo de corrida: 1:46.2</div>
+</div>
+</div>
+<div style="padding: 16px 24px; border-top: 1px solid #47423B; display: flex; gap: 12px; align-items: center">
+<button aria-label="Falar com o engenheiro" style="width: 56px; height: 56px; border: 0; border-radius: 50%; background: #CD1E26; color: #FFFFFF; flex-shrink: 0; display: flex; align-items: center; justify-content: center">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>
+</button>
+<label for="msg" style="position: absolute; left: -9999px">Escrever ao engenheiro</label>
+<input id="msg" placeholder="Mantém o botão para falar, ou escreve aqui…" style="flex: 1; min-height: 48px; padding: 0 14px; border: 1px solid #5A544B; background: #322F2B; color: #F4EFE6; font: 15px Inter, sans-serif">
+</div>
+</section>
+
+<aside style="flex: 2 1 420px; min-width: 0">
+<div style="padding: 20px 24px; border-bottom: 1px solid #47423B">
+<div class="lbl">Agora a falar de: T6 · saída</div>
+<svg viewBox="0 0 720 400" style="width: 100%; height: auto; margin-top: 10px" role="img" aria-label="Mapa com a curva 6 destacada">
+<path d="M140 330 L560 330 Q630 330 620 270 L605 215 Q595 180 555 175 L480 160 Q440 155 415 185 L385 215 Q365 232 340 210 L270 140 Q250 118 215 122 L150 135 Q105 145 95 190 L92 260 Q95 330 140 330 Z" fill="none" stroke="#3A3631" stroke-width="20" stroke-linejoin="round"/>
+<path d="M95 190 L92 260 Q95 330 140 330" fill="none" stroke="#EE6A52" stroke-width="6"/>
+<g font-family="Inter" font-size="12" font-weight="600" fill="#EE6A52"><circle cx="93" cy="232" r="6"/><circle cx="100" cy="290" r="6"/><circle cx="125" cy="322" r="6"/></g>
+<text x="120" y="230" font-size="13" fill="#F4EFE6" font-family="Inter">3× levantar o pé</text>
+<rect x="60" y="210" width="26" height="26" fill="#EE6A52"/><text x="73" y="229" fill="#1E1C1A" font-family="Barlow Condensed" font-size="16" font-weight="700" text-anchor="middle">6</text>
+</svg>
+</div>
+<div style="padding: 20px 24px; border-bottom: 1px solid #47423B">
+<div class="lbl">Pneu traseiro esquerdo ao longo da corrida</div>
+<svg viewBox="0 0 400 120" preserveAspectRatio="none" style="width: 100%; height: 120px; margin-top: 8px" aria-hidden="true">
+<line x1="0" y1="40" x2="400" y2="40" stroke="#F0C239" stroke-dasharray="4 4"/>
+<polyline fill="none" stroke="#F4EFE6" stroke-width="2" points="0,90 60,80 120,64 160,46 200,34 260,26 320,22 400,18" vector-effect="non-scaling-stroke"/>
+</svg>
+<div style="font-size: 13px; color: #AFA698; margin-top: 4px">Linha amarela: 105°. Passou a partir da volta 18.</div>
+</div>
+<div style="padding: 20px 24px">
+<div class="lbl">Pergunta sugerida</div>
+<div style="display: flex; flex-direction: column; gap: 8px; margin-top: 10px">
+<button style="min-height: 44px; padding: 0 14px; text-align: left; border: 1px solid #5A544B; background: transparent; color: #F4EFE6; font: 14px Inter, sans-serif">Porque é que o meu colega foi mais rápido no 2.º stint?</button>
+<button style="min-height: 44px; padding: 0 14px; text-align: left; border: 1px solid #5A544B; background: transparent; color: #F4EFE6; font: 14px Inter, sans-serif">Devia ter parado mais cedo?</button>
+</div>
+</div>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
