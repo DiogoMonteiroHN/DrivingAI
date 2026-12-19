@@ -40,6 +40,7 @@ fn critical_interrupts_and_ignores_corners_and_gaps() {
         now_ms: 10,
         in_corner: true,
         speaking: true,
+        driver_talking: false,
     };
     assert_eq!(said(a.poll(s, &p)).as_deref(), Some("!yellow"));
 }
@@ -53,6 +54,7 @@ fn waits_for_straights_unless_driver_wants_corners() {
         now_ms: 100,
         in_corner: true,
         speaking: false,
+        driver_talking: false,
     };
     assert_eq!(a.poll(corner, &p), None);
     // Também espera com mensagens importantes (penalização): só a segurança fura a regra.
@@ -232,4 +234,22 @@ fn rev_eviction_is_counted_as_dropped() {
     }
     a.push(msg("crit", Topic::Safety, Priority::Critical, 100), &p);
     assert_eq!(a.dropped(), 1, "a mensagem expulsa não foi contada");
+}
+
+#[test]
+fn waits_while_the_driver_is_talking_except_for_danger() {
+    let p = DriverPrefs::default();
+    let mut a = Arbiter::new();
+    a.push(msg("tip", Topic::Braking, Priority::Normal, 0), &p);
+    let talking = DrivingState {
+        now_ms: 100,
+        driver_talking: true,
+        ..Default::default()
+    };
+    assert_eq!(a.poll(talking, &p), None, "não fala por cima do piloto");
+    a.push(msg("yellow", Topic::Safety, Priority::Critical, 100), &p);
+    assert_eq!(said(a.poll(talking, &p)).as_deref(), Some("yellow"));
+    // Quando o piloto larga o botão, a dica que esperava é dita.
+    a.finished_speaking(200);
+    assert_eq!(said(a.poll(st(5_000), &p)).as_deref(), Some("tip"));
 }

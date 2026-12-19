@@ -51,6 +51,8 @@ pub struct LiveSnapshot {
     pub pos: Option<(f32, f32)>,
     /// Versão do mapa da pista (muda quando há um mapa novo em `/map`).
     pub map_version: u32,
+    /// O piloto está a falar com o engenheiro (botão do volante carregado).
+    pub listening: bool,
 }
 
 /// Máximo de caracteres do texto do rádio enviado ao ecrã.
@@ -135,6 +137,9 @@ impl LiveSnapshot {
             None => o.push_str(",\"x\":null,\"z\":null"),
         }
         let _ = write!(o, ",\"mapv\":{}", self.map_version);
+        if self.listening {
+            o.push_str(",\"ptt\":1");
+        }
         o.push('}');
         o
     }

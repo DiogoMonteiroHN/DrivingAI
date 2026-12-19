@@ -4,7 +4,7 @@
 //! drivingai-gravador gravar [--porta 20777] [--saida sessao.dai] [--minutos 60]
 //! drivingai-gravador info FICHEIRO.dai
 //! drivingai-gravador reproduzir FICHEIRO.dai [--porta 20777] [--velocidade 1]
-//! drivingai-gravador ao-vivo [FICHEIRO.dai] [--porta 20777] [--ecra 20780] [--velocidade 1] [--rede sim]
+//! drivingai-gravador ao-vivo [FICHEIRO.dai] [--porta 20777] [--ecra 20780] [--velocidade 1] [--rede sim] [--botao 1]
 //! ```
 //! Segurança: escuta e envia **só em 127.0.0.1**; nunca substitui um ficheiro que já existe.
 
@@ -25,11 +25,16 @@ Uso:
   drivingai-gravador gravar [--porta 20777] [--saida sessao.dai] [--minutos 60]
   drivingai-gravador info FICHEIRO.dai
   drivingai-gravador reproduzir FICHEIRO.dai [--porta 20777] [--velocidade 1]
-  drivingai-gravador ao-vivo [FICHEIRO.dai] [--porta 20777] [--ecra 20780] [--velocidade 1] [--rede sim]
+  drivingai-gravador ao-vivo [FICHEIRO.dai] [--porta 20777] [--ecra 20780] [--velocidade 1] [--rede sim] [--botao 1]
 
 ao-vivo: o engenheiro e o ecrã ao vivo (abre o endereço no browser). Com um ficheiro
 .dai usa a sessão gravada; sem ficheiro ouve o jogo. --rede sim deixa ver no tablet
 ou telemóvel da mesma rede (com código).
+
+Botão para falar: no jogo, em Controlos, associa a \"UDP Action 1\" (ou a que
+escolheres com --botao, de 1 a 12) a um botão livre do volante. Segurar = falar
+com o engenheiro (ele cala-se e ouve); toque curto = repete a última mensagem.
+Nunca uses o botão de rádio do próprio jogo.
 
 No jogo: Definições > Telemetria > UDP ligado, IP 127.0.0.1, porta 20777,
 formato 2026, frequência 60 Hz. Para parar a gravação: Ctrl+C.";
@@ -262,11 +267,23 @@ fn reproduzir(args: &[String]) -> Res {
 }
 
 fn ao_vivo(args: &[String]) -> Res {
-    use drivingai_engineer::{Decision, DriverPrefs};
+    use drivingai_engineer::{Decision, DriverPrefs, PttEvent};
     use drivingai_live::{LiveConfig, LiveHub, LiveServer};
     use drivingai_pipeline::Pipeline;
 
-    check_args(args, &["--porta", "--ecra", "--velocidade", "--rede"], 1)?;
+    check_args(
+        args,
+        &["--porta", "--ecra", "--velocidade", "--rede", "--botao"],
+        1,
+    )?;
+    let talk_action: u8 = match opt(args, "--botao") {
+        None => drivingai_pipeline::DEFAULT_TALK_ACTION,
+        Some(b) => b
+            .parse()
+            .ok()
+            .filter(|n| (1..=12).contains(n))
+            .ok_or("--botao: número da UDP Action, de 1 a 12")?,
+    };
     let lan = match opt(args, "--rede") {
         None | Some("nao") | Some("não") => false,
         Some("sim") => true,
@@ -296,12 +313,30 @@ fn ao_vivo(args: &[String]) -> Res {
         hub.clone(),
     )?;
     let mut pipe = Pipeline::new(hub, DriverPrefs::default(), drivingai_live::DEFAULT_LIVE_HZ);
+    pipe.set_talk_action(talk_action);
+    println!("Botão para falar: UDP Action {talk_action} (segurar = falar, toque = repete).");
     let started = Instant::now();
     println!("Ecrã ao vivo: {}", server.url("IP-DESTE-PC"));
     if let Some(code) = server.pairing_code() {
         println!("Código para o tablet/telemóvel: {code}");
     }
-    let say = |decs: Vec<Decision>| {
+    let say = |pipe: &mut Pipeline, decs: Vec<Decision>| {
+        for ev in pipe.take_talk_events() {
+            match ev {
+                PttEvent::TalkStart => println!("[botão] a ouvir-te… (o engenheiro cala-se)"),
+                PttEvent::TalkEnd { held_ms } => {
+                    println!(
+                        "[botão] pergunta acabada ({:.1} s). Respostas por voz: passo 7.",
+                        held_ms as f64 / 1000.0
+                    )
+                }
+                PttEvent::Repeat => println!("[botão] repete a última mensagem"),
+                PttEvent::Stuck => println!(
+                    "[botão] carregado há mais de 20 s: deixo de ouvir até o largares. \
+                     Confirma nos controlos do jogo que a UDP Action não está num pedal ou eixo."
+                ),
+            }
+        }
         for d in decs {
             let (Decision::Say(m) | Decision::Interrupt(m)) = d;
             println!("[rádio] {}", m.text);
@@ -319,7 +354,10 @@ fn ao_vivo(args: &[String]) -> Res {
             if let Some(wait) = clock.checked_duration_since(Instant::now()) {
                 std::thread::sleep(wait);
             }
-            say(pipe.on_datagram(&rec.data, started.elapsed().as_millis() as u64));
+            // Relógio da gravação (não o real): com --velocidade, os tempos do botão e
+            // do rádio ficam os do jogo.
+            let decs = pipe.on_datagram(&rec.data, rec.offset_us / 1000);
+            say(&mut pipe, decs);
         }
         println!("Fim da sessão gravada. O ecrã fica aberto mais 60 s.");
         std::thread::sleep(Duration::from_secs(60));
@@ -331,10 +369,13 @@ fn ao_vivo(args: &[String]) -> Res {
         let mut buf = vec![0u8; 64 * 1024];
         loop {
             match socket.recv_from(&mut buf) {
-                Ok((n, _)) => say(pipe.on_datagram(
-                    &buf[..n.min(drivingai_recording::MAX_DATAGRAM)],
-                    started.elapsed().as_millis() as u64,
-                )),
+                Ok((n, _)) => {
+                    let decs = pipe.on_datagram(
+                        &buf[..n.min(drivingai_recording::MAX_DATAGRAM)],
+                        started.elapsed().as_millis() as u64,
+                    );
+                    say(&mut pipe, decs);
+                }
                 Err(e)
                     if matches!(
                         e.kind(),

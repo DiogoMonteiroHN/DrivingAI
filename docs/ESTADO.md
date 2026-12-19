@@ -21,6 +21,7 @@
 ## Em curso
 | O quê | Branch | Estado |
 |---|---|---|
+| Passo 8 — botão do volante para falar | `hnferramentas/peaceful-fermi-ww2ek8` | Parte 1 feita: UDP Action lida (`--botao N`), segurar = falar (o engenheiro cala-se; só críticas passam), toque = repete, botão preso > 20 s ignorado, "A ouvir-te…" no ecrã. Falta a parte 2 (microfone + resposta, com o passo 7) e o teste no PC. |
 | Biblioteca de vozes (Gemini TTS via MuAPI, 4 línguas) | `passo/voz-biblioteca` | Continua na sessão "LapsMate — vozes do engenheiro" (conta nova, 19/12). Amostra PT-PT para o Diogo aprovar; regravar cortadas; originais em ZIP numa release do GitHub. Glossário por país em `docs/localizacao/`. |
 | Vídeo de lançamento | `marketing/video-lancamento` | Sessão "LapsMate — vídeo de lançamento". Decidido pelo Diogo (19/12): sem texto, só voz de rádio e do piloto; versões PT-PT, ES-ES e EN (sem PT-BR); "Liga o som" em texto no início (única exceção); sem ecrã da app; com avisos legais. |
 | Página de progresso | — | **No GitHub:** `docs/PROGRESSO.md`, gerada por `python3 scripts/progresso.py` a partir de `docs/artefactos/progresso/progresso.csv` (substitui o painel/artefacto, que só existia numa conta). Quem muda o estado de um passo atualiza o CSV e corre o script no mesmo PR. |
@@ -28,7 +29,7 @@
 
 ## A seguir (fase 1, agente no Windows)
 - Passo 7: voz (juntar os pedaços gravados da biblioteca; reserva: TTS na hora; velocidade/volume).
-- Passo 8: botão do volante para falar (UDP Action do F1).
+- Passo 8 (parte 2): gravar a pergunta (microfone) e responder, junto com a voz do passo 7; teste no PC.
 - Passo 10: app Tauri mínima (atualizações só com aviso e nunca durante o jogo).
 - Passo 11: medir CPU/GPU/FPS (no PC do Diogo).
 - Passos 12–14: verificação do sistema antes de jogar; relatórios de erros e registos leves; clips 720p.
