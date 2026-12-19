@@ -2,8 +2,8 @@
 
 | Ficheiro | Frase | Duração |
 |---|---|---|
-| `01-travagem-placas.ogg` | Curva um, estás a travar na placa dos cem. Trava nos cinquenta. | 3.53 s |
-| `02-briefing-iniciante.ogg` | Curva um, trava nos cinquenta, em segunda, noventa quilómetros por hora no meio. | 4.41 s |
+| `01-travagem-placas.ogg` | Curva um, estás a travar na placa dos cem. Trava nos cinquenta. | 3.67 s |
+| `02-briefing-iniciante.ogg` | Curva um, trava nos cinquenta, em segunda, noventa quilómetros por hora no meio. | 4.4 s |
 | `03-antes-da-curva.ogg` | A seguir, curva quatro, da última vez travaste na placa dos cento e cinquenta. Trava nos cem. | 5.61 s |
 | `04-velocidade-no-meio.ogg` | Curva sete, leva mais velocidade, cento e vinte e cinco no meio, em vez de cento e dez. | 5.2 s |
 | `05-aceleracao.ogg` | Curva três, acelera a fundo quinze metros mais cedo. | 2.98 s |
