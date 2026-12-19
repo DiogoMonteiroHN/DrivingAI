@@ -215,6 +215,13 @@ O engenheiro adapta tudo às condições do momento, como um engenheiro real. O 
 - Só com colegas da mesma equipa e com voltas nas mesmas condições (4.17). A transcrição do rádio continua privada.
 
 ### 4.21 Dados do piloto no registo (decidido)
+- **Países onde é possível registar (decidido):** os **27 países da União Europeia** e o **Brasil**. Ninguém fora destes países se pode registar. Línguas: PT-PT (Portugal), ES (Espanha), PT-BR (Brasil) e EN (restantes países da UE).
+  - A regra vale pelo **país da morada** (obrigatória e validada): se não estiver na lista, o registo não avança e aparece uma mensagem a explicar que ainda não estamos disponíveis nesse país (com opção de deixar o e-mail para ser avisado).
+  - O país de acesso também conta: fora da lista mostra-se o mesmo aviso no site. Quem estiver em viagem mas tiver morada num país da lista pode registar-se, porque vale a morada.
+  - No pagamento, o país do cartão tem de estar também na lista (Stripe).
+  - A lista fica no Super Admin (para abrir novos países mais tarde) e é verificada **no servidor**, nunca só no browser.
+  - Dentro da UE não se pode tratar países de forma diferente no acesso ao serviço (regulamento europeu contra o bloqueio geográfico): por isso entram todos os 27, com o mesmo preço em euros.
+  - ⚠️ Noruega, Islândia, Liechtenstein, Suíça e Reino Unido ficam de fora (não são UE); confirmar se se querem incluir mais tarde.
 - **Obrigatórios no registo, para todos:** nome e apelido, **data de nascimento**, e-mail, **morada completa** (rua e número, código postal, localidade, distrito/região, **país**). O nome público de piloto é à parte (pode ser um nickname).
 - **Para quê (finalidade, escrita na política de privacidade):** campeonatos e classificações por país e por região (4.22), faturação, e envio de prémios dos campeonatos.
 - **NIF (para quem quer fatura com contribuinte):** pedido na primeira compra (no checkout) ou na conta; opcional para consumidor final — ⚠️ confirmar com o software de faturação certificado.

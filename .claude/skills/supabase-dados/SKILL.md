@@ -21,6 +21,7 @@ description: Esquema da base de dados Supabase (Postgres), Storage e Auth do Dri
 
 ## Tabelas iniciais
 - `profiles` (id = auth.users.id, nome, apelido, data_nascimento, país, região, nome_público, plano) — obrigatórios no registo
+- Países permitidos (UE-27 + BR) numa tabela `allowed_countries` gerida no Super Admin; `addresses.país` com chave estrangeira para ela e verificação no servidor no registo e no pagamento.
 - `addresses` (user_id, rua, número, código_postal, localidade, região, país, validada_em, fonte [photon|manual]) — obrigatória no registo; RLS só do próprio e do servidor; nunca pública
 - `billing_details` (user_id, tipo [NIF|NIF-ES|IVA-UE|CPF|CNPJ], número, validado_por [digito|vies|brasilapi], validado_em, morada de faturação se diferente) — na primeira compra ou na conta; validação do número no servidor antes de emitir fatura
 - `public_profile_settings` (user_id, mostrar_melhor_volta, mostrar_ultima_volta, mostrar_licença, mostrar_datas, mostrar_país, pistas visíveis…) — tudo `false` por defeito
