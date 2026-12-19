@@ -6,10 +6,27 @@
 //! inválidos e limites de memória.
 
 use drivingai_core::{DEFAULT_MICROSECTORS, Lap, Sample, SessionLaps};
-use drivingai_telemetry_f1::{CarTelemetry, Event, Packet, parse};
+use drivingai_telemetry_f1::{CarTelemetry, Event, LapData, Packet, parse};
 
-/// Máximo de amostras por volta (60 Hz × ~5 min).
+/// Máximo de amostras por volta. Só se guarda uma amostra quando o carro avança pelo menos
+/// [`MIN_STEP_M`], por isso uma volta normal fica muito abaixo disto.
 pub const MAX_SAMPLES_PER_LAP: usize = 20_000;
+/// Avanço mínimo (m) entre amostras: parado nas boxes não gasta memória.
+pub const MIN_STEP_M: f32 = 0.1;
+/// Pacotes Lap Data a esperar pelo tempo oficial da volta antes de o estimar.
+pub const LAP_TIME_WAIT_PACKETS: u32 = 60;
+
+/// Volta já terminada à espera de que o jogo mande o tempo oficial.
+#[derive(Debug)]
+struct Pending {
+    number: u8,
+    valid: bool,
+    pit: bool,
+    samples: Vec<Sample>,
+    /// Valor de "última volta" que o jogo mandava durante esta volta (desatualizado).
+    stale_last_ms: u32,
+    waited: u32,
+}
 
 #[derive(Debug, Default)]
 pub struct F1SessionTracker {
@@ -17,7 +34,11 @@ pub struct F1SessionTracker {
     track_length_m: Option<f32>,
     current_lap: Option<u8>,
     current_invalid: bool,
+    current_pit: bool,
+    /// "Última volta" que o jogo manda durante a volta atual (é a volta anterior).
+    stale_last_ms: u32,
     samples: Vec<Sample>,
+    pending: Option<Pending>,
     last_telemetry: Option<CarTelemetry>,
     laps: SessionLaps,
     ignored: u64,
@@ -73,6 +94,7 @@ impl F1SessionTracker {
                 None
             }
             Packet::Event(e) => {
+                self.check_session(e.header.session_uid);
                 if let Event::SessionStarted = e.event {
                     self.reset();
                 }
@@ -82,13 +104,7 @@ impl F1SessionTracker {
                 self.check_session(l.header.session_uid);
                 let i = l.header.player_index()?;
                 let car = l.cars[i];
-                self.on_lap_data(
-                    car.current_lap_num,
-                    car.lap_distance_m,
-                    car.current_lap_time_ms,
-                    car.current_lap_invalid,
-                    car.last_lap_time_ms,
-                )
+                self.on_lap_data(&car)
             }
             _ => None,
         }
@@ -103,79 +119,143 @@ impl F1SessionTracker {
         }
     }
 
+    /// Nova sessão: esquece tudo, incluindo a pista e a última telemetria.
     fn reset(&mut self) {
-        self.current_lap = None;
-        self.current_invalid = false;
-        self.samples.clear();
-        self.laps = SessionLaps::new(DEFAULT_MICROSECTORS);
+        let uid = self.session_uid;
+        let ignored = self.ignored;
+        *self = Self::new();
+        self.session_uid = uid;
+        self.ignored = ignored;
     }
 
-    fn on_lap_data(
-        &mut self,
-        lap_num: u8,
-        distance: f32,
-        lap_time_ms: u32,
-        invalid: bool,
-        last_lap_ms: u32,
-    ) -> Option<&Lap> {
-        let mut closed = false;
+    fn on_lap_data(&mut self, car: &LapData) -> Option<&Lap> {
+        let lap_num = car.current_lap_num;
+        let in_pit = car.pit_status != 0
+            || car.pit_lane_timer_active
+            || matches!(car.driver_status, 0 | 2 | 3);
+        let mut closed = self.try_close_pending(car.last_lap_time_ms, false);
+
         match self.current_lap {
             Some(cur) if lap_num == cur.wrapping_add(1) => {
-                if let Some(len) = self.track_length_m {
-                    let lap = Lap::new(
-                        cur,
-                        last_lap_ms,
-                        !self.current_invalid,
-                        len,
-                        std::mem::take(&mut self.samples),
-                    );
-                    self.laps.push(lap);
-                    closed = true;
-                }
-                self.samples.clear();
-                self.current_invalid = false;
+                // Se ainda havia uma volta à espera, fecha-a já com uma estimativa.
+                closed |= self.try_close_pending(car.last_lap_time_ms, true);
+                self.pending = Some(Pending {
+                    number: cur,
+                    valid: !self.current_invalid,
+                    pit: self.current_pit,
+                    samples: std::mem::take(&mut self.samples),
+                    stale_last_ms: self.stale_last_ms,
+                    waited: 0,
+                });
+                closed |= self.try_close_pending(car.last_lap_time_ms, false);
+                self.current_pit = false;
             }
             Some(cur) if lap_num != cur => {
-                // Salto inesperado (reinício, flashback entre voltas): começa de novo.
+                // Flashback para uma volta anterior: o jogo deitou fora as voltas seguintes.
+                if lap_num.wrapping_sub(cur) > 128 {
+                    self.laps.truncate_from(lap_num);
+                    if self
+                        .pending
+                        .as_ref()
+                        .is_some_and(|p| p.number.wrapping_sub(lap_num) < 100)
+                    {
+                        self.pending = None;
+                    }
+                }
                 self.samples.clear();
-                self.current_invalid = false;
+                self.current_pit = false;
             }
             _ => {}
         }
         self.current_lap = Some(lap_num);
-        self.current_invalid |= invalid;
+        // O jogo mantém a volta inválida até ao fim; depois de um flashback volta a válida.
+        self.current_invalid = car.current_lap_invalid;
+        self.current_pit |= in_pit;
+        self.stale_last_ms = car.last_lap_time_ms;
+        self.add_sample(car.lap_distance_m, car.current_lap_time_ms);
 
-        if distance.is_finite() && distance >= 0.0 {
-            // Flashback dentro da volta: descarta o que ficou "no futuro".
-            if let Some(last) = self.samples.last()
-                && distance + 1.0 < last.distance_m
-            {
-                let keep = self.samples.partition_point(|s| s.distance_m < distance);
-                self.samples.truncate(keep);
-            }
-            if self.samples.len() < MAX_SAMPLES_PER_LAP {
-                let t = self.last_telemetry.unwrap_or_default();
-                self.samples.push(Sample {
-                    distance_m: distance,
-                    time_ms: lap_time_ms,
-                    speed_kmh: f32::from(t.speed_kmh),
-                    throttle: finite01(t.throttle),
-                    brake: finite01(t.brake),
-                    steer: if t.steer.is_finite() {
-                        t.steer.clamp(-1.0, 1.0)
-                    } else {
-                        0.0
-                    },
-                    gear: t.gear,
-                });
-            }
-        }
         if closed {
             self.laps.laps().last()
         } else {
             None
         }
     }
+
+    fn add_sample(&mut self, distance: f32, lap_time_ms: u32) {
+        if !distance.is_finite() || distance < 0.0 {
+            return;
+        }
+        if let Some(last) = self.samples.last() {
+            if distance < last.distance_m {
+                // Distância para trás com o relógio também para trás = flashback: descarta o
+                // que ficou "no futuro". Sem o relógio para trás é ruído ou a passagem da
+                // linha antes de mudar o número da volta: ignora.
+                if lap_time_ms < last.time_ms {
+                    let keep = self.samples.partition_point(|s| s.distance_m < distance);
+                    self.samples.truncate(keep);
+                } else {
+                    return;
+                }
+            } else if distance < last.distance_m + MIN_STEP_M {
+                return;
+            }
+        }
+        if self.samples.len() >= MAX_SAMPLES_PER_LAP {
+            return;
+        }
+        let t = self.last_telemetry.unwrap_or_default();
+        self.samples.push(Sample {
+            distance_m: distance,
+            time_ms: lap_time_ms,
+            speed_kmh: f32::from(t.speed_kmh),
+            throttle: finite01(t.throttle),
+            brake: finite01(t.brake),
+            steer: if t.steer.is_finite() {
+                t.steer.clamp(-1.0, 1.0)
+            } else {
+                0.0
+            },
+            gear: t.gear,
+        });
+    }
+
+    /// Fecha a volta pendente quando o jogo já mandou o tempo oficial dela. Com `force`, ou
+    /// depois de esperar demasiado, usa uma estimativa a partir das amostras.
+    fn try_close_pending(&mut self, last_lap_ms: u32, force: bool) -> bool {
+        let Some(p) = self.pending.as_mut() else {
+            return false;
+        };
+        let Some(len) = self.track_length_m else {
+            self.pending = None;
+            return false;
+        };
+        let last_sample_ms = p.samples.last().map_or(0, |s| s.time_ms);
+        let official = last_lap_ms != p.stale_last_ms && last_lap_ms >= last_sample_ms;
+        let time_ms = if official {
+            last_lap_ms
+        } else {
+            p.waited += 1;
+            if !force && p.waited < LAP_TIME_WAIT_PACKETS {
+                return false;
+            }
+            estimate_lap_ms(&p.samples, len)
+        };
+        let p = self.pending.take().expect("pendente existe");
+        let mut lap = Lap::new(p.number, time_ms, p.valid, len, p.samples);
+        lap.pit = p.pit;
+        self.laps.push(lap);
+        true
+    }
+}
+
+/// Tempo da volta estimado: última amostra + o que falta até à meta à última velocidade.
+fn estimate_lap_ms(samples: &[Sample], len: f32) -> u32 {
+    let Some(last) = samples.last() else {
+        return 0;
+    };
+    let v = (last.speed_kmh / 3.6).max(1.0);
+    let rest_ms = ((len - last.distance_m).max(0.0) / v * 1000.0).min(60_000.0);
+    last.time_ms.saturating_add(rest_ms as u32)
 }
 
 fn finite01(v: f32) -> f32 {

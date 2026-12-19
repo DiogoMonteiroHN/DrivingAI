@@ -26,6 +26,10 @@ pub struct Lap {
     /// `false` se o jogo a invalidou (ex.: limites de pista).
     pub valid: bool,
     pub track_length_m: f32,
+    /// `true` se o carro passou pelas boxes nesta volta (volta de entrada ou saída).
+    /// Estas voltas não contam para a melhor volta nem para a volta ideal: o pit lane pode
+    /// cortar parte da pista.
+    pub pit: bool,
     /// Amostras por distância crescente (garantido por [`Lap::new`]).
     samples: Vec<Sample>,
 }
@@ -45,7 +49,8 @@ impl Lap {
         samples: Vec<Sample>,
     ) -> Self {
         let mut clean: Vec<Sample> = Vec::with_capacity(samples.len());
-        for s in samples {
+        let length_ok = track_length_m.is_finite() && track_length_m > 0.0;
+        for s in samples.into_iter().filter(|_| length_ok) {
             let ok =
                 s.distance_m.is_finite() && s.distance_m >= 0.0 && s.distance_m <= track_length_m;
             if !ok {
@@ -63,8 +68,14 @@ impl Lap {
             time_ms,
             valid,
             track_length_m,
+            pit: false,
             samples: clean,
         }
+    }
+
+    /// Conta para a melhor volta e para a volta ideal: válida, completa e sem boxes.
+    pub fn usable(&self) -> bool {
+        self.valid && !self.pit && self.is_complete()
     }
 
     pub fn samples(&self) -> &[Sample] {
@@ -77,6 +88,7 @@ impl Lap {
             (Some(a), Some(b)) => {
                 self.track_length_m > 0.0
                     && self.time_ms > 0
+                    && self.time_ms >= b.time_ms
                     && a.distance_m <= COMPLETE_TOLERANCE_M
                     && b.distance_m >= self.track_length_m - COMPLETE_TOLERANCE_M
             }
@@ -84,7 +96,28 @@ impl Lap {
         }
     }
 
+    /// Reduz as amostras para uma a cada `step_m` metros (mantém a primeira e a última).
+    /// Usado nas voltas antigas, para a memória não crescer sem limite.
+    pub fn thin(&mut self, step_m: f32) {
+        if step_m.is_nan() || step_m <= 0.0 || self.samples.len() < 3 {
+            return;
+        }
+        let last = self.samples[self.samples.len() - 1];
+        let mut next = f32::MIN;
+        self.samples.retain(|s| {
+            if s.distance_m >= next || s.distance_m == last.distance_m {
+                next = s.distance_m + step_m;
+                true
+            } else {
+                false
+            }
+        });
+    }
+
     /// Tempo (ms, com frações) em que o carro passou na distância `d`.
+    ///
+    /// Nota: na volta 1 de uma corrida o carro passa a linha já com alguns segundos (desde
+    /// as luzes); o primeiro microsetor dessa volta fica mais lento. Não afeta a melhor volta.
     /// Usa 0 m → 0 ms e o comprimento da pista → tempo oficial da volta como extremos.
     pub fn time_at(&self, d: f32) -> Option<f32> {
         if !self.is_complete() || !d.is_finite() {
@@ -158,25 +191,70 @@ impl Lap {
 /// As voltas de uma sessão numa pista.
 #[derive(Debug, Clone, Default)]
 pub struct SessionLaps {
-    pub microsectors: usize,
+    microsectors: usize,
     laps: Vec<Lap>,
 }
 
 /// Limite de voltas guardadas por sessão (memória limitada).
 pub const MAX_LAPS: usize = 500;
+/// Voltas mais recentes guardadas com todas as amostras; as mais antigas (exceto a melhor)
+/// ficam com uma amostra a cada [`THIN_STEP_M`] metros.
+pub const FULL_DETAIL_LAPS: usize = 10;
+pub const THIN_STEP_M: f32 = 5.0;
+/// Máximo de microsetores por volta.
+pub const MAX_MICROSECTORS: usize = 1000;
 
 impl SessionLaps {
     pub fn new(microsectors: usize) -> Self {
         Self {
-            microsectors,
+            microsectors: microsectors.clamp(1, MAX_MICROSECTORS),
             laps: Vec::new(),
         }
     }
 
+    pub fn microsectors(&self) -> usize {
+        self.microsectors
+    }
+
+    /// Junta uma volta. No limite de [`MAX_LAPS`] sai a volta mais antiga que não seja a
+    /// melhor; as voltas antigas (exceto a melhor) ficam com menos amostras.
     pub fn push(&mut self, lap: Lap) {
-        if self.laps.len() < MAX_LAPS {
-            self.laps.push(lap);
+        if self.laps.len() >= MAX_LAPS {
+            let best = self.best_index();
+            if let Some(i) = (0..self.laps.len()).find(|&i| Some(i) != best) {
+                self.laps.remove(i);
+            }
         }
+        self.laps.push(lap);
+        let best = self.best_index();
+        let old = self.laps.len().saturating_sub(FULL_DETAIL_LAPS);
+        for (i, l) in self.laps[..old].iter_mut().enumerate() {
+            if Some(i) != best {
+                l.thin(THIN_STEP_M);
+            }
+        }
+    }
+
+    /// Apaga as voltas com número `>= lap_number` (o jogo voltou atrás com um flashback).
+    /// Só olha para as voltas recentes, por causa da volta 255 → 0.
+    pub fn truncate_from(&mut self, lap_number: u8) {
+        while let Some(last) = self.laps.last() {
+            let ahead = last.number.wrapping_sub(lap_number);
+            if ahead < 100 {
+                self.laps.pop();
+            } else {
+                break;
+            }
+        }
+    }
+
+    fn best_index(&self) -> Option<usize> {
+        self.laps
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| l.usable())
+            .min_by_key(|(_, l)| l.time_ms)
+            .map(|(i, _)| i)
     }
 
     pub fn laps(&self) -> &[Lap] {
@@ -184,7 +262,7 @@ impl SessionLaps {
     }
 
     fn usable(&self) -> impl Iterator<Item = &Lap> {
-        self.laps.iter().filter(|l| l.valid && l.is_complete())
+        self.laps.iter().filter(|l| l.usable())
     }
 
     /// Melhor volta válida e completa.
@@ -242,6 +320,7 @@ mod tests {
         let mut samples = Vec::new();
         let mut t = 0.0f32;
         let mut d = 0.0f32;
+        let mut last_v = 70.0f32;
         let dt = 1000.0 / 60.0;
         while d < len {
             let base = 70.0 + 20.0 * (d / len * std::f32::consts::TAU * 3.0).cos(); // m/s
@@ -262,8 +341,9 @@ mod tests {
             });
             d += v * dt / 1000.0;
             t += dt;
+            last_v = v;
         }
-        let total = t - (d - len) / 70.0 * 1000.0;
+        let total = t - (d - len) / last_v * 1000.0;
         Lap::new(number, total as u32, true, len, samples)
     }
 
@@ -384,6 +464,124 @@ mod tests {
             Lap::new(1, 1, true, 10.0, vec![])
                 .sample_near(1.0)
                 .is_none()
+        );
+    }
+
+    fn pts(v: &[(f32, u32)]) -> Vec<Sample> {
+        v.iter()
+            .map(|&(d, t)| Sample {
+                distance_m: d,
+                time_ms: t,
+                ..Default::default()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn lap_time_shorter_than_its_samples_is_not_complete() {
+        // Tempo oficial desatualizado: menor do que o tempo da última amostra.
+        let lap = Lap::new(
+            1,
+            1000,
+            true,
+            100.0,
+            pts(&[(0.0, 0), (50.0, 900), (99.0, 1500)]),
+        );
+        assert!(!lap.is_complete());
+        assert_eq!(lap.microsector_times(4), None);
+        let ok = Lap::new(
+            1,
+            1600,
+            true,
+            100.0,
+            pts(&[(0.0, 0), (50.0, 900), (99.0, 1500)]),
+        );
+        let ms = ok.microsector_times(4).unwrap();
+        assert!((ms.iter().sum::<f32>() - 1600.0).abs() < 1.0);
+    }
+
+    #[test]
+    fn bad_track_length_gives_empty_lap() {
+        for len in [f32::NAN, f32::INFINITY, 0.0, -10.0] {
+            let lap = Lap::new(1, 1000, true, len, pts(&[(0.0, 0), (5.0, 10)]));
+            assert!(lap.samples().is_empty());
+            assert!(!lap.is_complete());
+        }
+    }
+
+    #[test]
+    fn pit_laps_do_not_count() {
+        let mut s = SessionLaps::new(24);
+        let mut fast = synthetic_lap(1, 5000.0, None, 0.0);
+        fast.pit = true;
+        fast.time_ms -= 5000;
+        s.push(fast);
+        s.push(synthetic_lap(2, 5000.0, None, 0.0));
+        assert_eq!(s.best_lap().unwrap().number, 2);
+        let ideal = s.ideal_lap_ms().unwrap();
+        assert!((ideal - s.best_lap().unwrap().time_ms as f32).abs() < 1.0);
+    }
+
+    #[test]
+    fn truncate_from_drops_laps_after_a_flashback() {
+        let mut s = SessionLaps::new(24);
+        for n in 1..=4 {
+            s.push(synthetic_lap(n, 5000.0, None, 0.0));
+        }
+        s.truncate_from(3);
+        assert_eq!(
+            s.laps().iter().map(|l| l.number).collect::<Vec<_>>(),
+            vec![1, 2]
+        );
+        // Depois da volta 255 vem a 0: voltar à 0 não apaga as voltas 250–255.
+        let mut w = SessionLaps::new(24);
+        for n in [254u8, 255, 0, 1] {
+            w.push(synthetic_lap(n, 5000.0, None, 0.0));
+        }
+        w.truncate_from(0);
+        assert_eq!(
+            w.laps().iter().map(|l| l.number).collect::<Vec<_>>(),
+            vec![254, 255]
+        );
+    }
+
+    #[test]
+    fn memory_stays_bounded_and_best_is_kept() {
+        let mut s = SessionLaps::new(24);
+        let best = synthetic_lap(0, 5000.0, None, 0.0);
+        let full = best.samples().len();
+        s.push(best);
+        for n in 1..=(MAX_LAPS + 20) {
+            s.push(synthetic_lap(
+                (n % 250) as u8 + 1,
+                5000.0,
+                Some((100.0, 900.0)),
+                500.0,
+            ));
+        }
+        assert_eq!(s.laps().len(), MAX_LAPS);
+        assert_eq!(s.best_lap().unwrap().number, 0, "a melhor volta não sai");
+        assert_eq!(
+            s.best_lap().unwrap().samples().len(),
+            full,
+            "a melhor fica completa"
+        );
+        let old = &s.laps()[1];
+        assert!(
+            old.samples().len() <= 5000 / 5 + 2,
+            "voltas antigas com menos amostras"
+        );
+        assert!(old.is_complete());
+        let last = s.laps().last().unwrap();
+        assert!(last.samples().len() > 1000, "as recentes ficam completas");
+    }
+
+    #[test]
+    fn microsector_count_is_clamped() {
+        assert_eq!(SessionLaps::new(0).microsectors(), 1);
+        assert_eq!(
+            SessionLaps::new(usize::MAX).microsectors(),
+            MAX_MICROSECTORS
         );
     }
 }
