@@ -174,3 +174,79 @@ fn rain_has_its_own_reference_and_dry_comes_back() {
     coach.set_condition(Condition::HeavyRain);
     assert_eq!(coach.reference().unwrap().number, 2);
 }
+
+#[test]
+fn new_reference_mid_lap_with_fewer_corners_does_not_panic() {
+    let mut coach = LiveCoach::new();
+    coach.set_reference(make_lap(1, &track()));
+    let prefs = DriverPrefs::default();
+    let lap = make_lap(2, &track());
+    let s = lap.samples();
+    let end = s.partition_point(|x| x.distance_m < 3900.0);
+    coach.on_progress(&s[..end], &prefs);
+    coach.set_reference(make_lap(9, &[spec(700.0, 90.0, 2)]));
+    coach.on_progress(&s[..end], &prefs);
+    coach.on_progress(&s[..10], &prefs);
+}
+
+#[test]
+fn before_corner_works_for_a_corner_right_after_the_line() {
+    let t = vec![
+        spec(150.0, 90.0, 2),
+        spec(1800.0, 160.0, 4),
+        spec(3000.0, 120.0, 3),
+    ];
+    let mut coach = LiveCoach::new();
+    coach.set_reference(make_lap(1, &t));
+    let mut prefs = DriverPrefs::default();
+    prefs.apply_command("diz-me antes da curva");
+    let mut slow = t.clone();
+    slow[0].decel = 22.0;
+    let lap2 = make_lap(2, &slow);
+    // O erro na curva 1 é logo no início; o aviso vem no fim desta mesma volta, antes de
+    // cruzar a meta e chegar outra vez à curva 1.
+    let calls = drive(&mut coach, &lap2, &prefs);
+    let (at, call) = calls
+        .iter()
+        .find(|(_, c)| c.corner == 1)
+        .expect("aviso da curva 1");
+    assert!(*at > 3500.0, "dito no fim da volta anterior: {at}");
+    assert!(call.text.starts_with("A seguir, curva 1:"));
+}
+
+#[test]
+fn last_corner_before_the_line_is_not_lost() {
+    let mut missed = 0;
+    for apex in (3940..3960).map(|a| a as f32) {
+        let t = vec![spec(700.0, 90.0, 2), spec(apex, 120.0, 3)];
+        let mut coach = LiveCoach::new();
+        coach.set_reference(make_lap(1, &t));
+        let mut prefs = DriverPrefs::default();
+        prefs.apply_command("diz-me antes da curva");
+        let mut slow = t.clone();
+        slow[1].decel = 22.0;
+        let lap = make_lap(2, &slow);
+        drive(&mut coach, &lap, &prefs);
+        coach.on_lap_closed(&lap, &prefs);
+        let calls = drive(&mut coach, &make_lap(3, &t), &prefs);
+        if !calls.iter().any(|(_, c)| c.corner == 2) {
+            missed += 1;
+        }
+    }
+    assert_eq!(missed, 0);
+}
+
+#[test]
+fn muting_the_first_problem_still_says_the_next_one() {
+    let mut coach = LiveCoach::new();
+    coach.set_reference(make_lap(1, &track()));
+    let mut prefs = DriverPrefs::default();
+    prefs.apply_command("não me fales da travagem");
+    let mut t = track();
+    t[0].decel = 22.0;
+    t[0].vmin_kmh = 70.0;
+    let calls = drive(&mut coach, &make_lap(2, &t), &prefs);
+    let c1 = calls.iter().find(|(_, c)| c.corner == 1).expect("curva 1");
+    assert_ne!(c1.1.topic, Topic::Braking);
+    assert!(!c1.1.text.contains("trava"), "{}", c1.1.text);
+}

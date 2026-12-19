@@ -18,6 +18,10 @@ const STEER_ON: f32 = 0.10;
 pub const BOARDS_M: [f32; 4] = [200.0, 150.0, 100.0, 50.0];
 /// Distância (m) até uma placa para a frase usar a placa em vez de metros.
 const BOARD_SNAP_M: f32 = 20.0;
+/// Distância máxima (m) dita ao piloto antes da curva.
+const MAX_SPOKEN_M: f32 = 250.0;
+/// Margem (m) antes da meta para o fim da janela da última curva.
+const END_MARGIN_M: f32 = 30.0;
 /// Máximo de curvas por volta (proteção contra dados estranhos).
 pub const MAX_CORNERS: usize = 40;
 
@@ -62,8 +66,11 @@ pub struct CornerAdvice {
     /// Tempo perdido na curva face à referência (ms). Negativo = ganho.
     pub loss_ms: f32,
     pub findings: Vec<Finding>,
-    /// Frase curta para o rádio, em português de Portugal.
+    /// Frase curta para o rádio, em português de Portugal (a do primeiro problema).
     pub message: String,
+    /// Uma frase para cada problema, pela mesma ordem de `findings` (para quando o piloto
+    /// silenciou o tema do primeiro).
+    pub messages: Vec<String>,
 }
 
 /// Encontra as curvas de uma volta (normalmente a melhor volta ou a volta-alvo).
@@ -113,7 +120,10 @@ pub fn detect_corners(lap: &Lap) -> Vec<Corner> {
         let hi = apexes.get(k + 1).map_or(s.len() - 1, |&n| (a + n) / 2);
         let m = measure(&s[lo..=hi], a - lo);
         let start = (m.brake_m - 50.0).max(s[lo].distance_m);
-        let end = (m.throttle_m + 100.0).min(s[hi].distance_m).min(len);
+        // Fim da janela um pouco antes da meta: a volta em curso pode acabar uns metros antes.
+        let end = (m.throttle_m + 100.0)
+            .min(s[hi].distance_m)
+            .min(len - END_MARGIN_M);
         out.push(Corner {
             number: (k + 1) as u8,
             window_m: (start, end.max(start)),
@@ -143,7 +153,7 @@ fn measure(seg: &[Sample], apex: usize) -> Corner {
         brake -= 1;
     }
     let mut turn = apex;
-    while turn > 0 && seg[turn - 1].steer.abs() >= STEER_ON {
+    while turn > brake && seg[turn - 1].steer.abs() >= STEER_ON {
         turn -= 1;
     }
     let throttle = seg[apex..]
@@ -176,10 +186,12 @@ pub fn measure_like_samples(s: &[Sample], reference: &Corner) -> Option<Corner> 
         return None;
     }
     let seg = &s[lo..hi];
+    // O ápice procura-se só dentro da janela da curva (os 100 m antes servem só para
+    // encontrar o início da travagem), para não apanhar a curva anterior.
     let apex = seg
         .iter()
         .enumerate()
-        .filter(|(_, x)| x.speed_kmh.is_finite())
+        .filter(|(_, x)| x.distance_m >= w0 && x.speed_kmh.is_finite())
         .min_by(|a, b| a.1.speed_kmh.total_cmp(&b.1.speed_kmh))?
         .0;
     Some(Corner {
@@ -222,12 +234,21 @@ pub fn advise(
     }
     let m = measure_like_samples(mine, corner)?;
     let findings = findings(&m, corner);
-    let message = message(corner, &m, &findings);
+    let messages: Vec<String> = if findings.is_empty() {
+        vec![message(corner, &m, None)]
+    } else {
+        findings
+            .iter()
+            .map(|f| message(corner, &m, Some(f)))
+            .collect()
+    };
+    let message = messages[0].clone();
     Some(CornerAdvice {
         corner: corner.number,
         loss_ms: loss,
         findings,
         message,
+        messages,
     })
 }
 
@@ -279,28 +300,60 @@ fn findings(mine: &Corner, target: &Corner) -> Vec<Finding> {
 ///
 /// Por agora a "curva" é o ponto onde o carro começa a virar. Quando a pista tiver as
 /// posições reais das placas guardadas (medidas e confirmadas), passam a usar-se essas.
-pub fn board_phrase(metres_before_corner: f32) -> String {
-    let m = metres_before_corner.max(0.0);
-    match BOARDS_M.iter().find(|b| (m - **b).abs() <= BOARD_SNAP_M) {
-        Some(b) => format!("na placa dos {}", *b as u32),
-        None => format!("a {} metros", (m / 10.0).round() as u32 * 10),
+/// Devolve `None` para distâncias que não fazem sentido dizer (negativas, NaN, > 250 m).
+pub fn board_phrase(metres_before_corner: f32) -> Option<String> {
+    let m = metres_before_corner;
+    if !m.is_finite() || m <= 0.0 || m > MAX_SPOKEN_M {
+        return None;
     }
+    Some(match board(m) {
+        Some(b) => format!("na placa dos {b}"),
+        None => format!("a {} metros", (m / 10.0).round() as u32 * 10),
+    })
+}
+
+/// Placa mais próxima (200/150/100/50) se estiver perto, senão `None`.
+fn board(m: f32) -> Option<u32> {
+    if !m.is_finite() || m <= 0.0 || m > MAX_SPOKEN_M {
+        return None;
+    }
+    BOARDS_M
+        .iter()
+        .find(|b| (m - **b).abs() <= BOARD_SNAP_M)
+        .map(|b| *b as u32)
+}
+
+fn round5(m: f32) -> i32 {
+    ((m / 5.0).round() as i32 * 5).max(5)
 }
 
 fn ordinal(g: i8) -> String {
     format!("{g}.ª")
 }
 
-/// Frase do rádio para a curva: só o problema principal, com números.
-fn message(target: &Corner, mine: &Corner, f: &[Finding]) -> String {
+/// Frase do rádio para um problema da curva, com números.
+fn message(target: &Corner, mine: &Corner, f: Option<&Finding>) -> String {
     let n = target.number;
-    let before = |c: &Corner| c.turn_in_m - c.brake_m;
-    match f.first() {
-        Some(Finding::BrakesEarly { .. }) | Some(Finding::BrakesLate { .. }) => format!(
-            "Curva {n}: estás a travar {}. Trava {}.",
-            board_phrase(before(mine)),
-            board_phrase(before(target)).replacen("na placa dos", "nos", 1)
-        ),
+    match f {
+        Some(Finding::BrakesEarly { by_m }) | Some(Finding::BrakesLate { by_m }) => {
+            let later = matches!(f, Some(Finding::BrakesEarly { .. }));
+            // As placas estão na pista: mede-se tudo a partir da mesma curva (a da referência).
+            let corner = target.turn_in_m;
+            match (board(corner - mine.brake_m), board(corner - target.brake_m)) {
+                (Some(a), Some(b)) if a != b => {
+                    format!("Curva {n}: estás a travar na placa dos {a}. Trava nos {b}.")
+                }
+                (_, Some(b)) if later => format!(
+                    "Curva {n}: trava {} metros mais tarde, perto da placa dos {b}.",
+                    round5(*by_m)
+                ),
+                _ => format!(
+                    "Curva {n}: trava {} metros {}.",
+                    round5(*by_m),
+                    if later { "mais tarde" } else { "mais cedo" }
+                ),
+            }
+        }
         Some(Finding::SlowApex { .. }) => format!(
             "Curva {n}: leva mais velocidade, {} km/h no meio em vez de {}.",
             target.min_speed_kmh.round() as i32,
@@ -308,7 +361,7 @@ fn message(target: &Corner, mine: &Corner, f: &[Finding]) -> String {
         ),
         Some(Finding::LateThrottle { by_m }) => format!(
             "Curva {n}: acelera a fundo {} metros mais cedo.",
-            (by_m / 5.0).round() as i32 * 5
+            round5(*by_m)
         ),
         Some(Finding::Gear { target: g, .. }) => {
             format!("Curva {n}: faz a curva em {}.", ordinal(*g))
@@ -324,12 +377,18 @@ pub fn corner_brief(c: &Corner) -> String {
     } else {
         String::new()
     };
+    let brake = match board_phrase(c.turn_in_m - c.brake_m) {
+        Some(p) => format!(" trava {}", p.replacen("na placa dos", "nos", 1)),
+        None => String::new(),
+    };
+    let sep = if brake.is_empty() { "" } else { "," };
     format!(
-        "Curva {}: trava {}{gear}, {} km/h no meio.",
+        "Curva {}:{brake}{sep}{gear}, {} km/h no meio.",
         c.number,
-        board_phrase(c.turn_in_m - c.brake_m).replacen("na placa dos", "nos", 1),
         c.min_speed_kmh.round() as i32
     )
+    .replace(":,", ":")
+    .replace(",,", ",")
 }
 
 #[cfg(test)]

@@ -91,10 +91,12 @@ fn wrong_gear_is_reported() {
 
 #[test]
 fn boards_and_brief() {
-    assert_eq!(board_phrase(148.0), "na placa dos 150");
-    assert_eq!(board_phrase(104.0), "na placa dos 100");
-    assert_eq!(board_phrase(176.0), "a 180 metros");
-    assert_eq!(board_phrase(-5.0), "a 0 metros");
+    assert_eq!(board_phrase(148.0).unwrap(), "na placa dos 150");
+    assert_eq!(board_phrase(104.0).unwrap(), "na placa dos 100");
+    assert_eq!(board_phrase(176.0).unwrap(), "a 180 metros");
+    assert_eq!(board_phrase(-5.0), None);
+    assert_eq!(board_phrase(f32::NAN), None);
+    assert_eq!(board_phrase(420.0), None);
     let c = detect_corners(&make_lap(1, &track()));
     let b = corner_brief(&c[0]);
     assert!(b.starts_with("Curva 1: trava "), "{b}");
@@ -148,4 +150,79 @@ fn print_examples() {
     for a in compare(&lap, &reference, &corners, 30.0) {
         println!("{:.0} ms  {}  {:?}", a.loss_ms, a.message, a.findings);
     }
+}
+
+#[test]
+fn close_corners_are_measured_on_their_own_apex() {
+    let t = vec![
+        spec(700.0, 70.0, 2),
+        spec(880.0, 150.0, 4),
+        spec(3000.0, 120.0, 3),
+    ];
+    let lap = make_lap(1, &t);
+    for k in &detect_corners(&lap) {
+        let m = measure_like(&lap, k).unwrap();
+        assert!(
+            (m.apex_m - k.apex_m).abs() < 5.0,
+            "{} vs {}",
+            m.apex_m,
+            k.apex_m
+        );
+    }
+}
+
+#[test]
+fn board_message_never_contradicts_itself() {
+    let target = Corner {
+        number: 3,
+        apex_m: 500.0,
+        min_speed_kmh: 100.0,
+        apex_gear: 3,
+        brake_m: 300.0,
+        turn_in_m: 400.0,
+        throttle_m: 600.0,
+        window_m: (250.0, 700.0),
+    };
+    for (brake, turn) in [
+        (282.0, 400.0),
+        (260.0, 360.0),
+        (250.0, 400.0),
+        (100.0, 400.0),
+    ] {
+        let mine = Corner {
+            brake_m: brake,
+            turn_in_m: turn,
+            ..target
+        };
+        let f = findings(&mine, &target);
+        let msg = message(&target, &mine, f.first());
+        assert!(!msg.contains("dos 100. Trava nos 100"), "{msg}");
+        assert!(
+            !msg.contains(" a 0 metros") && !msg.contains(" 0 metros"),
+            "{msg}"
+        );
+        if brake <= 285.0 {
+            assert!(
+                msg.contains("mais tarde") || msg.contains("Trava nos 100"),
+                "{msg}"
+            );
+        }
+    }
+}
+
+#[test]
+fn every_finding_has_its_own_message() {
+    let reference = make_lap(1, &track());
+    let mut t = track();
+    t[0].decel = 22.0;
+    t[0].vmin_kmh = 70.0;
+    let lap = make_lap(2, &t);
+    let corners = detect_corners(&reference);
+    let a = &compare(&lap, &reference, &corners, 50.0)[0];
+    assert!(a.findings.len() >= 2, "{a:?}");
+    assert_eq!(a.findings.len(), a.messages.len());
+    assert!(
+        a.messages[1].contains("km/h") || a.messages[1].contains("mais cedo"),
+        "{a:?}"
+    );
 }
