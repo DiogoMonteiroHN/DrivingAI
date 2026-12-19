@@ -1,6 +1,6 @@
 # Privacidade e termos — como funciona
 
-> Base para a Política de Privacidade e os Termos. Rever com um advogado antes do lançamento.
+> Base para a Política de Privacidade e os Termos (textos escritos por nós: ver `termos.md`, `politica-de-privacidade.md`, `cookies.md`).
 
 ## Princípio (decidido)
 - **Sem pedidos de consentimento à parte.** Ao criar conta, o utilizador aceita os **Termos de Utilização** e a **Política de Privacidade** (uma caixa obrigatória "Li e aceito os Termos e a Política de Privacidade", com links). A partir daí, tudo o que está descrito nesses documentos aplica-se.

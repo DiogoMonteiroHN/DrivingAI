@@ -1,6 +1,6 @@
 # Marcas, logótipos e licenças — para tratar mais tarde
 
-> Dezembro de 2026. Não é aconselhamento jurídico: confirmar com um advogado / agente de propriedade industrial antes de usar marcas de terceiros ou de lançar campanhas.
+> Dezembro de 2026. Tratado internamente (sem intermediários externos).
 
 ## Regra para agora
 - **Só texto descritivo:** "compatível com EA SPORTS F1® 25, iRacing e Assetto Corsa Competizione".
@@ -44,9 +44,9 @@
   - União Europeia (cobre PT, ES e restante UE): EUIPO — confirmar taxas no site oficial.
   - Brasil (mercado PT-BR): INPI Brasil — tabela de taxas: https://www.gov.br/inpi/pt-br/servicos/custos-e-pagamento/NovaTabeladeRetribuiesINPI_MARCAS_Final_20_dez_25.pdf
   - Verificar antes se o nome está livre (pesquisa de anterioridade) nos três registos.
-- **Pedidos de licença às marcas:** através de um advogado de propriedade intelectual ou de um **Agente Oficial da Propriedade Industrial** (lista no INPI) — [NÃO CONFIRMADO] link direto da lista.
+- **Pedidos de licença às marcas:** feitos diretamente por nós (email/formulário de cada empresa), com proposta escrita por nós.
 
 ## Próximos passos (quando o produto crescer)
 1. Escolher o nome final e registar a marca (PT/UE, depois BR).
-2. Ler os termos comerciais do iRacing e as políticas da EA com um advogado.
+2. Ler os termos comerciais do iRacing e as políticas da EA e adaptar o produto (feito por nós).
 3. Preparar uma proposta (com números de utilizadores e plano comercial) para os pedidos de parceria: iRacing → EA/Codemasters → 505/KUNOS → Formula One Licensing.

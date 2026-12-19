@@ -1,0 +1,52 @@
+# Política de Privacidade — DrivingAI
+
+> Versão 0.1 (rascunho) · [DATA]. Campos entre [ ] a preencher.
+
+## 1. Responsável pelo tratamento
+[EMPRESA], NIF [NIF], [MORADA], Portugal. Contacto para privacidade: [EMAIL].
+
+## 2. Que dados tratamos
+- **Conta:** nome, email, país, língua, palavra-passe (cifrada), plano.
+- **Telemetria dos jogos:** voltas, tempos, posição na pista, velocidade, pedais, volante, mudanças, pneus, combustível, setups, condições, incidentes e penalizações.
+- **Perfil do piloto:** nível, licença, indicadores (segurança, ritmo, consistência, estilo), programas de treino, notas e decisões do debrief, preferências de voz.
+- **Voz:** quando falas com o engenheiro, o áudio é convertido em texto para responder. Não guardamos as gravações; guardamos o texto da conversa no debrief.
+- **Pagamentos:** tratados pelo Stripe; recebemos só o estado da subscrição, o país e os dados de faturação. Não vemos o número do cartão.
+- **Convites:** código usado, quem convidou, estado do pagamento do convidado.
+- **Site:** dados técnicos (IP, browser, dispositivo) e, se aceitares cookies de marketing, dados de campanhas (ver Política de Cookies).
+
+## 3. Para que usamos e com que fundamento
+| Finalidade | Fundamento (RGPD, art. 6.º) |
+|---|---|
+| Prestar o serviço: voz ao vivo, análise, ecrã ao vivo, debrief, licença, equipa | Execução do contrato |
+| Classificações e perfil público, biblioteca de setups | Execução do contrato e interesse legítimo (pode ser desligado nas definições) |
+| Melhorar o engenheiro aprendendo com os dados de todos os pilotos, **agregados e anonimizados** (nunca identificamos outro piloto nas sugestões) | Interesse legítimo |
+| Faturação e obrigações fiscais | Obrigação legal |
+| Segurança e prevenção de abuso (incl. programa de convites) | Interesse legítimo |
+| Emails sobre o serviço e novidades a clientes (podes sair em cada email) | Interesse legítimo / contrato |
+| Publicidade e medição de campanhas com cookies | Consentimento no banner de cookies |
+
+## 4. Aprender com todos os pilotos
+Usamos os dados das sessões de todos os utilizadores, agrupados por pista, carro, condições e nível, para melhorar as sugestões. Só usamos grupos com pilotos suficientes para que ninguém possa ser identificado. Podes opor-te nas definições da conta ("Não usar os meus dados para melhorar o sistema").
+
+## 5. Quem tem acesso
+- Colegas de equipa: só o que escolheres partilhar.
+- Outros pilotos: o teu perfil público (se estiver ativo): licença, indicadores, melhores voltas, setups partilhados.
+- Subcontratantes que nos prestam serviços: alojamento (Vercel), base de dados (Supabase), pagamentos (Stripe), faturação ([SOFTWARE DE FATURAÇÃO]), fornecedores de IA e voz ([FORNECEDORES]). Todos com contrato de tratamento de dados.
+- Preferimos servidores na UE. Quando algum fornecedor trata dados fora do EEE, usamos as garantias legais aplicáveis (decisão de adequação ou cláusulas contratuais-tipo).
+
+## 6. Durante quanto tempo
+- Conta e dados das sessões: enquanto a conta existir. Ao apagar a conta, apagamos em até 30 dias (exceto o que a lei obriga a guardar).
+- Dados de faturação: o prazo legal (10 anos).
+- Dados agregados e anónimos: podem ser mantidos, porque não identificam ninguém.
+
+## 7. Os teus direitos
+Acesso, retificação, apagamento, portabilidade (exportar os teus dados), limitação e oposição. Quase tudo está disponível diretamente nas definições da conta; para o resto, escreve para [EMAIL]. Podes também apresentar queixa à CNPD (www.cnpd.pt).
+
+## 8. Segurança
+Ligações cifradas, palavras-passe cifradas, acesso interno limitado e com registo de auditoria, segundo fator de autenticação na administração.
+
+## 9. Menores
+O serviço é para maiores de 16 anos.
+
+## 10. Alterações
+Avisamos de alterações importantes por email ou no site.
