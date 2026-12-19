@@ -32,3 +32,10 @@ confirmado: false
 ## Estado da pesquisa
 - Ver `docs/pesquisa/regulamentos.md` para o resumo com fontes. Atualizar esse ficheiro e os YAML juntos.
 - Regras mudam todos os anos: cada ficheiro é por ano; a app escolhe pelo ano do jogo/série.
+
+## Regras de cada fim de semana (por pista)
+- Fonte: documentos da FIA de cada GP — "Race Director's Competition Notes" (nome desde 2026), mapa do circuito, Pirelli Preview, "Deleted Lap Times". Resumo e links: `docs/pesquisa/documentos-fia-por-gp.md`.
+- Um YAML por pista e época: `rules/f1/<ano>/<pista>.yaml` com `source_docs`, `pit_lane_speed_kmh`, `track_limits` (`turn`, `where`, `consequence`), `rejoin_rules`, `aero_zones`, `overtake`, `safety_car_lines`, `circuit_changes`, `tyres`, e `game_mapping` (distância na volta de cada curva/zona por jogo).
+- Regra geral (B1.8.6): linhas brancas fazem parte da pista, zebras não.
+- Direitos de autor: nunca copiar PDFs nem mapas da FIA para o repositório — só factos resumidos por nós + link. Traçados de pista desenhados por nós.
+- Atualizar com um job que deteta PDFs novos e abre PR para revisão humana.
