@@ -24,6 +24,12 @@ description: Regras do engenheiro de corrida em tempo real — avisos de voz loc
 | Poupar combustível | lift-and-coast, mudanças mais cedo |
 | Atacar / Defender | linhas para ultrapassar / proteger o interior |
 
+## Limites de pista (como na F1 real)
+- O engenheiro avisa sobre limites de pista MESMO que o jogo não apague a volta: "Na curva 4 saíste com as 4 rodas — na F1 real a volta seria apagada."
+- Regras por pista/curva vêm dos documentos oficiais de cada fim de semana (ex.: Race Director's Event Notes da FIA) guardados em `rules/tracks/`; sem documento, usar a linha branca como limite.
+- Dicas concretas: menos/mais volante na entrada, acelerar mais cedo/tarde, usar só parte do corretor, "imagina que ali há um muro".
+- Contar saídas por sessão e avisar antes do limite de avisos/penalização da categoria.
+
 ## Comparação
 - Comparar com a melhor volta do piloto e com uma volta de referência, por distância na volta (não por tempo).
 - Métricas por curva: ponto de travagem, velocidade mínima, ponto de aceleração, tempo ganho/perdido.
