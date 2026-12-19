@@ -23,6 +23,15 @@ fn windows_11_is_green_and_10_is_red() {
         Status::Warn
     );
     assert_eq!(os_check(None, None, None).status, Status::Warn);
+    // Windows 7 / 8.1 também são vermelhos.
+    assert_eq!(
+        os_check(s("Windows"), s("7"), s("7601")).status,
+        Status::Fail
+    );
+    assert_eq!(
+        os_check(s("Windows"), s("8.1"), s("9600")).status,
+        Status::Fail
+    );
 }
 
 #[test]
@@ -31,8 +40,10 @@ fn disk_cpu_and_memory_thresholds() {
     let low = disk_status(2_000_000_000);
     assert_eq!((low.status, low.disables), (Status::Warn, Some("clips")));
     assert_eq!(disk_status(100_000_000).status, Status::Fail);
-    assert_eq!(cpu_check(8, s("CPU")).status, Status::Ok);
-    assert_eq!(cpu_check(2, None).status, Status::Warn);
+    assert_eq!(cpu_check(Some(8), 16, s("CPU")).status, Status::Ok);
+    // 2 núcleos com 4 threads (ex.: i3) não passa por 4 núcleos.
+    assert_eq!(cpu_check(Some(2), 4, s("i3")).status, Status::Warn);
+    assert_eq!(cpu_check(None, 2, None).status, Status::Warn);
     let gb = 1024 * 1024 * 1024u64;
     assert_eq!(ram_check(16 * gb, 8 * gb).status, Status::Ok);
     assert_eq!(ram_check(4 * gb, gb).status, Status::Warn);
@@ -47,6 +58,10 @@ fn a_busy_telemetry_port_is_red_and_says_what_to_do() {
     assert!(c.fix.contains("SimHub") && c.disables == Some("engenheiro ao vivo"));
     drop(busy);
     assert_eq!(udp_port_check(port).status, Status::Ok);
+    // Outra app em todas as interfaces também conta como ocupada.
+    let all = UdpSocket::bind("0.0.0.0:0").unwrap();
+    let port = all.local_addr().unwrap().port();
+    assert_eq!(udp_port_check(port).status, Status::Fail);
 }
 
 #[test]
@@ -78,20 +93,34 @@ fn hears_the_game_and_spots_the_wrong_format() {
         });
         let heard = listen_for_game(port, Duration::from_secs(2));
         sender.join().unwrap();
-        let c = game_check(heard);
+        let c = game_check(heard, port);
         assert_eq!(c.status, want, "{format}: {heard:?} {c:?}");
         if want == Status::Fail {
             assert!(c.fix.contains("2026"));
         }
     }
-    let silent = game_check(Heard::default());
+    let silent = game_check(Heard::default(), 20777);
     assert_eq!(silent.status, Status::Warn);
     assert!(silent.fix.contains("127.0.0.1") && silent.fix.contains("20777"));
-    let noise = game_check(Heard {
-        datagrams: 5,
-        ..Default::default()
-    });
+    assert!(game_check(Heard::default(), 20778).fix.contains("20778"));
+    // Lixo de outro jogo/app (formato implausível): amarelo, não "formato errado".
+    let noise = game_check(
+        Heard {
+            datagrams: 10,
+            ..Default::default()
+        },
+        20777,
+    );
     assert_eq!(noise.status, Status::Warn);
+    let busy = game_check(
+        Heard {
+            bind_failed: true,
+            ..Default::default()
+        },
+        20777,
+    );
+    assert_eq!(busy.status, Status::Fail);
+    assert!(busy.detail.contains("ocupada"));
 }
 
 #[test]
@@ -102,6 +131,14 @@ fn voice_cloud_and_overall() {
         Status::Warn
     );
     assert_eq!(cloud_check(None).status, Status::Ok);
+    for bad in ["localhost:443", "https://x.pt", "", "-a.pt", "a b"] {
+        let c = cloud_check(Some(bad));
+        assert_eq!(c.detail, "endereço da cloud inválido", "{bad}");
+    }
+    // Nome que não existe: amarelo, e dentro do prazo.
+    let t = Instant::now();
+    assert_eq!(cloud_check(Some("nao-existe.invalid")).status, Status::Warn);
+    assert!(t.elapsed() < Duration::from_secs(4));
     let checks = vec![
         Check::new("a", "a", Status::Ok, ""),
         Check::new("b", "b", Status::Unknown, ""),
@@ -142,4 +179,13 @@ fn full_run_is_quick_and_has_every_point() {
             assert!(!c.fix.is_empty(), "{c:?}");
         }
     }
+}
+
+#[test]
+fn disk_is_found_for_the_temp_folder() {
+    // No Windows o canonicalize dá `\\?\C:\…`: tem de encontrar o disco na mesma.
+    let c = disk_check(&std::env::temp_dir());
+    assert!(c.detail.contains("GB livres"), "{c:?}");
+    let plain = absolute_plain(&std::env::temp_dir());
+    assert!(!plain.to_string_lossy().starts_with(r"\\?\"), "{plain:?}");
 }

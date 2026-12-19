@@ -112,6 +112,7 @@ pub fn run(o: &Options<'_>) -> Vec<Check> {
             sys.refresh_cpu_list(sysinfo::CpuRefreshKind::nothing());
             (
                 cpu_check(
+                    sysinfo::System::physical_core_count().ok(),
                     sys.cpus().len(),
                     sys.cpus().first().map(|c| c.brand().trim().to_string()),
                 ),
@@ -136,10 +137,10 @@ pub fn run(o: &Options<'_>) -> Vec<Check> {
         udp_port_check(o.telemetry_port),
     ];
     if out.last().is_some_and(|c| c.status == Status::Ok) && !o.wait_for_game.is_zero() {
-        out.push(game_check(listen_for_game(
+        out.push(game_check(
+            listen_for_game(o.telemetry_port, o.wait_for_game),
             o.telemetry_port,
-            o.wait_for_game,
-        )));
+        ));
     }
     out.push(tcp_port_check(o.live_port));
     out.push(voice_check(o.voice_dir));
@@ -149,13 +150,14 @@ pub fn run(o: &Options<'_>) -> Vec<Check> {
         ("audio", "Áudio: saída para a voz e microfone"),
         ("webview2", "WebView2 (janela da app)"),
         ("wheel", "Volante e pedais"),
+        ("firewall", "Firewall do Windows (telemetria)"),
     ] {
         out.push(
             Check::new(
                 id,
                 title,
                 Status::Unknown,
-                "Verificado na app do Windows (passo 10).",
+                "Ainda não verificado: fica para a app do Windows (passo 10).",
             )
             .fix("Nada a fazer por agora."),
         );
@@ -191,24 +193,29 @@ pub fn os_check(name: Option<String>, version: Option<String>, kernel: Option<St
         .into_iter()
         .flatten()
         .flat_map(|v| v.split(['.', ' ']).filter_map(|p| p.parse::<u32>().ok()))
-        .filter(|n| *n >= 10_000)
+        .filter(|n| *n >= 2_000)
         .max();
     match build {
         Some(b) if b >= 22_000 => Check::new("os", title, Status::Ok, detail),
         Some(_) => Check::new("os", title, Status::Fail, detail)
-            .fix("O LapsMate precisa do Windows 11. Atualiza o Windows em Definições > Windows Update.")
+            .fix(
+                "O LapsMate precisa do Windows 11. Se o PC for compatível, atualiza em \
+                 Definições > Atualização e Segurança > Windows Update.",
+            )
             .disables("app"),
         None => Check::new("os", title, Status::Warn, detail)
             .fix("Não consegui ler a versão do Windows. Confirma que é o Windows 11."),
     }
 }
 
-pub fn cpu_check(cores: usize, brand: Option<String>) -> Check {
-    let detail = format!(
-        "{} ({cores} núcleos)",
-        brand.unwrap_or_else(|| "processador".into())
-    );
-    if cores >= 4 {
+/// `cores` = núcleos físicos (se o sistema os disser); `threads` = processadores lógicos.
+pub fn cpu_check(cores: Option<usize>, threads: usize, brand: Option<String>) -> Check {
+    let brand = brand.unwrap_or_else(|| "processador".into());
+    let detail = match cores {
+        Some(c) => format!("{brand} ({c} núcleos, {threads} threads)"),
+        None => format!("{brand} ({threads} threads)"),
+    };
+    if cores.unwrap_or(threads) >= 4 {
         Check::new("cpu", "Processador", Status::Ok, detail)
     } else {
         Check::new("cpu", "Processador", Status::Warn, detail).fix(
@@ -233,9 +240,10 @@ pub fn ram_check(total: u64, available: u64) -> Check {
 }
 
 /// Espaço livre no disco da pasta dos dados (o disco com o ponto de montagem mais longo
-/// que contém a pasta).
+/// que contém a pasta). Só lê o espaço (não acorda discos externos).
 pub fn disk_check(dir: &Path) -> Check {
-    let Ok(disks) = sysinfo::Disks::new_with_refreshed_list() else {
+    let kind = sysinfo::DiskRefreshKind::nothing().with_storage();
+    let Ok(disks) = sysinfo::Disks::new_with_refreshed_list_specifics(kind) else {
         return Check::new(
             "disk",
             "Espaço em disco",
@@ -244,7 +252,7 @@ pub fn disk_check(dir: &Path) -> Check {
         )
         .fix("Confirma que há pelo menos 5 GB livres para gravações e clips.");
     };
-    let dir = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    let dir = absolute_plain(dir);
     let disk = disks
         .iter()
         .filter(|d| dir.starts_with(d.mount_point()))
@@ -259,6 +267,17 @@ pub fn disk_check(dir: &Path) -> Check {
         .fix("Confirma que há pelo menos 5 GB livres para gravações e clips.");
     };
     disk_status(d.available_space())
+}
+
+/// Caminho absoluto sem o prefixo `\\?\` do Windows (que o `canonicalize` põe e que os
+/// pontos de montagem `C:\` não têm).
+pub fn absolute_plain(dir: &Path) -> std::path::PathBuf {
+    let abs = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    let text = abs.to_string_lossy();
+    match text.strip_prefix(r"\\?\") {
+        Some(rest) if !rest.starts_with("UNC\\") => std::path::PathBuf::from(rest),
+        _ => abs,
+    }
 }
 
 pub fn disk_status(free_bytes: u64) -> Check {
@@ -277,17 +296,29 @@ pub fn disk_status(free_bytes: u64) -> Check {
     }
 }
 
-/// A porta UDP da telemetria está livre (só em 127.0.0.1).
+/// A porta UDP da telemetria está livre. Também tenta em todas as interfaces
+/// (`0.0.0.0`), porque no Windows outra app ligada aí pode partilhar a porta com uma
+/// ligação em 127.0.0.1 e ficar sem os pacotes sem ninguém saber.
 pub fn udp_port_check(port: u16) -> Check {
     let title = "Porta da telemetria";
-    match UdpSocket::bind(("127.0.0.1", port)) {
-        Ok(_) => Check::new("udp", title, Status::Ok, format!("127.0.0.1:{port} livre")),
-        Err(e) => Check::new("udp", title, Status::Fail, format!("127.0.0.1:{port} ocupada ({e})"))
-            .fix(format!(
-                "Outra app (ex.: SimHub, Crew Chief) está a usar a porta {port}. Fecha-a, ou \
-                 escolhe outra porta no jogo e no LapsMate, ou usa o reencaminhamento UDP dessa app."
-            ))
-            .disables("engenheiro ao vivo"),
+    // Uma de cada vez (fechando logo a seguir): as duas ao mesmo tempo chocam entre si.
+    let busy = UdpSocket::bind(("127.0.0.1", port))
+        .map(drop)
+        .and_then(|()| UdpSocket::bind(("0.0.0.0", port)).map(drop))
+        .err();
+    match busy {
+        None => Check::new("udp", title, Status::Ok, format!("porta {port} livre")),
+        Some(e) => Check::new(
+            "udp",
+            title,
+            Status::Fail,
+            format!("porta {port} ocupada ({e})"),
+        )
+        .fix(format!(
+            "Outra app de telemetria (ex.: SimHub) está a usar a porta {port}. Fecha-a, ou \
+                 escolhe outra porta no jogo e no LapsMate."
+        ))
+        .disables("engenheiro ao vivo"),
     }
 }
 
@@ -297,14 +328,23 @@ pub struct Heard {
     pub datagrams: u32,
     /// Pacotes com o formato 2026 (o que o LapsMate lê).
     pub good: u32,
-    /// Outro formato (o jogo está configurado para 2024, 2025…).
+    /// Pacotes de F1 noutro formato (o jogo está configurado para 2024, 2025…).
+    pub other_f1: u32,
     pub other_format: Option<u16>,
+    /// Não deu para ouvir a porta (ocupada entre as duas verificações).
+    pub bind_failed: bool,
+}
+
+/// Formatos UDP dos jogos de F1 da Codemasters/EA que fazem sentido.
+fn plausible_f1_format(f: u16) -> bool {
+    (2018..=2030).contains(&f)
 }
 
 /// Escuta a porta durante `wait` (ou até chegarem pacotes bons suficientes).
 pub fn listen_for_game(port: u16, wait: Duration) -> Heard {
     let mut h = Heard::default();
     let Ok(sock) = UdpSocket::bind(("127.0.0.1", port)) else {
+        h.bind_failed = true;
         return h;
     };
     let _ = sock.set_read_timeout(Some(Duration::from_millis(200)));
@@ -315,52 +355,68 @@ pub fn listen_for_game(port: u16, wait: Duration) -> Heard {
             h.datagrams = h.datagrams.saturating_add(1);
             match parse_header(&buf[..n]) {
                 Ok(hd) if hd.packet_format == PACKET_FORMAT_2026 => h.good += 1,
-                Ok(hd) => h.other_format = Some(hd.packet_format),
-                Err(_) => {}
+                Ok(hd) if plausible_f1_format(hd.packet_format) && hd.packet_id <= 16 => {
+                    h.other_f1 += 1;
+                    h.other_format = Some(hd.packet_format);
+                }
+                _ => {}
             }
         }
     }
     h
 }
 
-pub fn game_check(h: Heard) -> Check {
+pub fn game_check(h: Heard, port: u16) -> Check {
     let title = "Dados do jogo (telemetria)";
-    // Mesmas indicações da ajuda do gravador (nomes exatos do menu do jogo por confirmar).
-    let steps = "No jogo: Definições > Telemetria: UDP ligado, IP 127.0.0.1, porta 20777, \
-                 formato 2026, frequência 60 Hz.";
-    match h {
-        Heard { good, .. } if good > 0 => Check::new(
+    // Indicações iguais às da ajuda; os nomes exatos do menu do F1 25 estão por confirmar.
+    let steps = format!(
+        "No jogo (nomes do menu por confirmar): Definições > Telemetria: UDP ligado, \
+         IP 127.0.0.1, porta {port}, formato 2026, frequência 60 Hz."
+    );
+    if h.bind_failed {
+        return Check::new("game", title, Status::Fail, format!("porta {port} ocupada"))
+            .fix("Outra app ficou com a porta. Fecha-a e volta a verificar.")
+            .disables("engenheiro ao vivo");
+    }
+    if h.good > 0 {
+        return Check::new(
             "game",
             title,
             Status::Ok,
-            format!("{good} pacotes no formato 2026"),
-        ),
-        Heard {
-            other_format: Some(f),
-            ..
-        } => Check::new(
+            format!("{} pacotes no formato 2026", h.good),
+        );
+    }
+    // Só é "formato errado" se a maioria dos pacotes for de F1 noutro formato.
+    if let Some(f) = h.other_format
+        && h.other_f1 * 2 >= h.datagrams
+    {
+        return Check::new(
             "game",
             title,
             Status::Fail,
             format!("o jogo envia no formato {f}"),
         )
-        .fix(format!("Muda o Formato UDP para 2026. {steps}"))
-        .disables("engenheiro ao vivo"),
-        Heard { datagrams, .. } if datagrams > 0 => Check::new(
-            "game",
-            title,
-            Status::Warn,
-            format!("{datagrams} pacotes que não são do F1 25"),
-        )
-        .fix(format!("Há outra app a enviar para esta porta. {steps}")),
-        _ => Check::new(
-            "game",
-            title,
-            Status::Warn,
-            "sem dados (o jogo está aberto?)",
-        )
-        .fix(format!("Abre o jogo e entra numa sessão. {steps}")),
+        .fix(format!("Muda o formato UDP para 2026. {steps}"))
+        .disables("engenheiro ao vivo");
     }
+    if h.datagrams > 0 {
+        return Check::new(
+            "game",
+            title,
+            Status::Warn,
+            format!("{} pacotes que não são do F1 25", h.datagrams),
+        )
+        .fix(format!(
+            "Há outra app ou outro jogo a enviar para esta porta. {steps}"
+        ));
+    }
+    Check::new(
+        "game",
+        title,
+        Status::Warn,
+        "sem dados (o jogo está aberto?)",
+    )
+    .fix(format!("Abre o jogo e entra numa sessão. {steps}"))
 }
 
 /// A porta TCP do ecrã ao vivo está livre (só em 127.0.0.1).
@@ -374,8 +430,11 @@ pub fn tcp_port_check(port: u16) -> Check {
             Status::Warn,
             format!("127.0.0.1:{port} ocupada ({e})"),
         )
-        .fix("O ecrã ao vivo usa outra porta automaticamente; o endereço aparece na app.")
-        .disables("ecrã ao vivo na porta habitual"),
+        .fix(format!(
+            "Fecha a app que usa a porta {port}. Na ferramenta de teste podes escolher \
+                 outra com --ecra; a app do LapsMate escolhe outra sozinha."
+        ))
+        .disables("ecrã ao vivo nesta porta"),
     }
 }
 
@@ -404,20 +463,47 @@ pub fn voice_check(dir: Option<&Path>) -> Check {
     }
 }
 
+/// Nome de servidor aceitável (só letras, algarismos, `.` e `-`; sem porta nem esquema).
+fn valid_host(h: &str) -> bool {
+    !h.is_empty()
+        && h.len() <= 253
+        && !h.starts_with(['.', '-'])
+        && h.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
+}
+
 /// Ligação à cloud (debrief, setups, clips). Sem cloud, o engenheiro local funciona.
+/// Só confirma que o servidor responde na porta 443 (não confirma o HTTPS); tudo, incluindo
+/// a resolução do nome, num prazo de 3 s.
 pub fn cloud_check(host: Option<&str>) -> Check {
     let title = "Ligação à cloud";
     let Some(host) = host else {
         return Check::new("cloud", title, Status::Ok, "ainda não configurada")
             .fix("Nada a fazer: o engenheiro no PC funciona sem internet.");
     };
-    let addr: Option<SocketAddr> = (host, 443)
-        .to_socket_addrs()
-        .ok()
-        .and_then(|mut a| a.next());
-    let ok = addr.is_some_and(|a| TcpStream::connect_timeout(&a, Duration::from_secs(3)).is_ok());
-    if ok {
-        Check::new("cloud", title, Status::Ok, format!("{host} acessível"))
+    if !valid_host(host) {
+        return Check::new("cloud", title, Status::Warn, "endereço da cloud inválido")
+            .fix("Reinstala o LapsMate.");
+    }
+    let deadline = Instant::now() + Duration::from_secs(3);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let h = host.to_string();
+    let _ = std::thread::Builder::new()
+        .name("verificar-cloud".into())
+        .spawn(move || {
+            let addrs: Vec<SocketAddr> = (h.as_str(), 443)
+                .to_socket_addrs()
+                .map(|a| a.collect())
+                .unwrap_or_default();
+            let ok = addrs.iter().any(|a| {
+                let left = deadline.saturating_duration_since(Instant::now());
+                !left.is_zero() && TcpStream::connect_timeout(a, left).is_ok()
+            });
+            let _ = tx.send(ok);
+        });
+    let left = deadline.saturating_duration_since(Instant::now());
+    if rx.recv_timeout(left).unwrap_or(false) {
+        Check::new("cloud", title, Status::Ok, format!("{host} responde"))
     } else {
         Check::new(
             "cloud",

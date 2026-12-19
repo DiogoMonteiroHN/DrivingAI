@@ -284,8 +284,13 @@ fn verificar(args: &[String]) -> Res {
         None => drivingai_live::LiveConfig::default().port,
         Some(p) => p
             .parse()
-            .map_err(|_| format!("porta do ecrã inválida: {p}"))?,
+            .ok()
+            .filter(|n| *n > 0)
+            .ok_or_else(|| format!("porta do ecrã inválida: {p}"))?,
     };
+    if telemetry_port == 0 {
+        return Err("--porta: de 1 a 65535".into());
+    }
     let secs: u64 = match opt(args, "--segundos") {
         None => 3,
         Some(v) => v
@@ -320,7 +325,14 @@ fn verificar(args: &[String]) -> Res {
             println!("     Fica desligado: {part}");
         }
     }
-    println!("\nResultado: {}", overall(&checks).label());
+    let pending = checks
+        .iter()
+        .filter(|c| c.status == Status::Unknown)
+        .count();
+    println!(
+        "\nResultado: {} ({pending} pontos ainda por verificar na app do Windows)",
+        overall(&checks).label()
+    );
     Ok(())
 }
 
