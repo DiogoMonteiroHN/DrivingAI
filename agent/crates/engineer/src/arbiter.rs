@@ -120,6 +120,11 @@ impl Arbiter {
         Self::default()
     }
 
+    /// Prioridade do que está a ser dito agora (se a voz está a falar).
+    pub fn current_priority(&self) -> Option<Priority> {
+        self.current
+    }
+
     pub fn pending(&self) -> &[Message] {
         &self.queue
     }

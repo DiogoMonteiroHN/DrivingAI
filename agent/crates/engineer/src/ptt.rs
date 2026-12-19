@@ -50,6 +50,12 @@ impl PushToTalk {
         self.down_since.is_some()
     }
 
+    /// O engenheiro deve esperar: o botão está carregado e não está encravado. Um botão
+    /// encravado (ou cujo "largar" se perdeu na rede) não pode calar o engenheiro.
+    pub fn blocks_engineer(&self) -> bool {
+        self.down_since.is_some() && !self.stuck
+    }
+
     /// Novo estado do botão (carregado ou não).
     pub fn on_button(&mut self, down: bool, now_ms: u64) -> Option<PttEvent> {
         match (self.down_since, down) {
@@ -138,8 +144,13 @@ mod tests {
         let mut p = PushToTalk::new();
         p.on_button(true, 0);
         assert_eq!(p.tick(1_000), Some(PttEvent::TalkStart));
+        assert!(p.blocks_engineer());
         assert_eq!(p.tick(MAX_HOLD_MS + 1), Some(PttEvent::Stuck));
         assert!(!p.talking());
+        assert!(
+            p.pressed() && !p.blocks_engineer(),
+            "encravado não cala o engenheiro"
+        );
         assert_eq!(p.tick(MAX_HOLD_MS + 5_000), None);
         assert_eq!(
             p.on_button(false, MAX_HOLD_MS + 6_000),

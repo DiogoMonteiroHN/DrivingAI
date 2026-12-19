@@ -354,7 +354,9 @@ fn ao_vivo(args: &[String]) -> Res {
             if let Some(wait) = clock.checked_duration_since(Instant::now()) {
                 std::thread::sleep(wait);
             }
-            let decs = pipe.on_datagram(&rec.data, started.elapsed().as_millis() as u64);
+            // Relógio da gravação (não o real): com --velocidade, os tempos do botão e
+            // do rádio ficam os do jogo.
+            let decs = pipe.on_datagram(&rec.data, rec.offset_us / 1000);
             say(&mut pipe, decs);
         }
         println!("Fim da sessão gravada. O ecrã fica aberto mais 60 s.");

@@ -51,8 +51,11 @@ pub struct Pipeline {
     /// UDP Action (1 a 12) associada a esse botão no jogo.
     talk_action: u8,
     /// O que aconteceu com o botão desde a última leitura (para a voz e a app).
-    talk_events: Vec<PttEvent>,
+    talk_events: std::collections::VecDeque<PttEvent>,
 }
+
+/// Eventos do botão guardados por ler (os mais antigos saem primeiro).
+const MAX_TALK_EVENTS: usize = 64;
 
 /// UDP Action usada por defeito para falar.
 pub const DEFAULT_TALK_ACTION: u8 = 1;
@@ -107,7 +110,7 @@ impl Pipeline {
             map_version: 0,
             ptt: PushToTalk::new(),
             talk_action: DEFAULT_TALK_ACTION,
-            talk_events: Vec::new(),
+            talk_events: std::collections::VecDeque::new(),
         }
     }
 
@@ -121,10 +124,16 @@ impl Pipeline {
         true
     }
 
+    /// A voz está a dizer um aviso crítico: um `TalkStart` não o corta.
+    pub fn saying_critical(&self) -> bool {
+        self.speaking_until_ms != 0 && self.arbiter.current_priority() == Some(Priority::Critical)
+    }
+
     /// O que aconteceu com o botão para falar desde a última chamada: começar a ouvir
-    /// (e calar a voz), fim da pergunta, "repete", botão encravado.
+    /// (quem chama corta a voz, exceto se [`Self::saying_critical`]), fim da pergunta,
+    /// "repete", botão encravado.
     pub fn take_talk_events(&mut self) -> Vec<PttEvent> {
-        std::mem::take(&mut self.talk_events)
+        std::mem::take(&mut self.talk_events).into()
     }
 
     pub fn prefs_mut(&mut self) -> &mut DriverPrefs {
@@ -232,7 +241,7 @@ impl Pipeline {
                 in_corner: in_corner(self.coach.corners(), d),
                 speaking,
                 // Botão carregado (mesmo que ainda possa ser um toque): não começa a falar.
-                driver_talking: self.ptt.pressed(),
+                driver_talking: self.ptt.blocks_engineer(),
             },
             &self.prefs,
         ) {
@@ -265,33 +274,40 @@ impl Pipeline {
     fn on_talk(&mut self, ev: PttEvent, now_ms: u64) {
         match ev {
             PttEvent::TalkStart => {
-                // O piloto vai falar: a voz do engenheiro pára (quem chama corta o áudio).
-                if self.speaking_until_ms != 0 {
+                // O piloto vai falar: a voz do engenheiro pára (quem chama corta o áudio),
+                // exceto um aviso crítico, que acaba de ser dito.
+                let critical = self.arbiter.current_priority() == Some(Priority::Critical);
+                if self.speaking_until_ms != 0 && !critical {
                     self.arbiter.finished_speaking(now_ms);
                     self.speaking_until_ms = 0;
                 }
             }
-            PttEvent::Repeat => {
-                if let Some(last) = self.said.last() {
-                    // Pedido do piloto: não se silencia por tema, mas espera por uma reta.
-                    self.arbiter.push(
-                        Message::new(
-                            "repeat",
-                            Topic::Safety,
-                            Priority::High,
-                            last.text.clone(),
-                            now_ms,
-                            REPEAT_TTL_MS,
-                        ),
-                        &self.prefs,
-                    );
-                }
+            PttEvent::TalkEnd { .. } => {
+                // A seguir vem a resposta à pergunta: as dicas esperam o intervalo normal.
+                self.arbiter.finished_speaking(now_ms);
             }
-            PttEvent::TalkEnd { .. } | PttEvent::Stuck => {}
+            PttEvent::Repeat => {
+                let Some(last) = self.said.last() else {
+                    // Nada para repetir (sessão nova ou tudo desfeito por um flashback).
+                    return;
+                };
+                // Pedido do piloto: não se silencia por tema, mas espera por uma reta.
+                let msg = Message::new(
+                    "repeat",
+                    Topic::Safety,
+                    Priority::High,
+                    last.text.clone(),
+                    now_ms,
+                    REPEAT_TTL_MS,
+                );
+                self.arbiter.push(msg, &self.prefs);
+            }
+            PttEvent::Stuck => {}
         }
-        if self.talk_events.len() < 64 {
-            self.talk_events.push(ev);
+        if self.talk_events.len() >= MAX_TALK_EVENTS {
+            self.talk_events.pop_front();
         }
+        self.talk_events.push_back(ev);
     }
 
     /// Sessão nova (outra pista, reinício): esquece tudo o que era da anterior —

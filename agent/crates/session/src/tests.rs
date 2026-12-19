@@ -539,3 +539,14 @@ fn a_new_session_changes_the_generation() {
     assert_ne!(tr.session_generation(), g);
     assert_eq!(tr.current_lap(), None);
 }
+
+#[test]
+fn packets_with_session_uid_zero_do_not_reset_the_session() {
+    let mut tr = F1SessionTracker::new();
+    tr.push(&session(1000, UID));
+    full_lap(&mut tr, 1, 300.0, 16.0, 0, None);
+    let g = tr.session_generation();
+    tr.push(&session(1000, 0));
+    assert_eq!(tr.session_generation(), g);
+    assert_eq!(tr.current_lap(), Some(1));
+}
