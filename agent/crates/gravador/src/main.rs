@@ -4,7 +4,7 @@
 //! drivingai-gravador gravar [--porta 20777] [--saida sessao.dai] [--minutos 60]
 //! drivingai-gravador info FICHEIRO.dai
 //! drivingai-gravador reproduzir FICHEIRO.dai [--porta 20777] [--velocidade 1]
-//! drivingai-gravador ao-vivo [FICHEIRO.dai] [--porta 20777] [--ecra 20780] [--velocidade 1] [--rede sim] [--botao 1]
+//! drivingai-gravador ao-vivo [FICHEIRO.dai] [--porta 20777] [--ecra 20780] [--velocidade 1] [--rede sim] [--botao 1] [--voz agent/voice/pt-PT]
 //! ```
 //! Segurança: escuta e envia **só em 127.0.0.1**; nunca substitui um ficheiro que já existe.
 
@@ -25,7 +25,7 @@ Uso:
   drivingai-gravador gravar [--porta 20777] [--saida sessao.dai] [--minutos 60]
   drivingai-gravador info FICHEIRO.dai
   drivingai-gravador reproduzir FICHEIRO.dai [--porta 20777] [--velocidade 1]
-  drivingai-gravador ao-vivo [FICHEIRO.dai] [--porta 20777] [--ecra 20780] [--velocidade 1] [--rede sim] [--botao 1]
+  drivingai-gravador ao-vivo [FICHEIRO.dai] [--porta 20777] [--ecra 20780] [--velocidade 1] [--rede sim] [--botao 1] [--voz agent/voice/pt-PT]
 
 ao-vivo: o engenheiro e o ecrã ao vivo (abre o endereço no browser). Com um ficheiro
 .dai usa a sessão gravada; sem ficheiro ouve o jogo. --rede sim deixa ver no tablet
@@ -35,6 +35,10 @@ Botão para falar: no jogo, em Controlos, associa a \"UDP Action 1\" (ou a que
 escolheres com --botao, de 1 a 12) a um botão livre do volante. Segurar = falar
 com o engenheiro (ele cala-se e ouve); toque curto = repete a última mensagem.
 Nunca uses o botão de rádio do próprio jogo.
+
+--voz PASTA: usa a biblioteca de voz gravada dessa língua (ex.: agent/voice/pt-PT) e
+mostra, para cada mensagem, os pedaços que seriam tocados ou se vai para a voz
+gerada na hora. No fim de uma sessão gravada (.dai) lista os pedaços em falta.
 
 No jogo: Definições > Telemetria > UDP ligado, IP 127.0.0.1, porta 20777,
 formato 2026, frequência 60 Hz. Para parar a gravação: Ctrl+C.";
@@ -266,14 +270,37 @@ fn reproduzir(args: &[String]) -> Res {
     Ok(())
 }
 
-fn ao_vivo(args: &[String]) -> Res {
-    use drivingai_engineer::{Decision, DriverPrefs, PttEvent};
-    use drivingai_live::{LiveConfig, LiveHub, LiveServer};
-    use drivingai_pipeline::Pipeline;
+/// Pasta dos dados da app (registos, relatórios, id anónimo do PC).
+fn data_dir() -> PathBuf {
+    std::env::var_os("LOCALAPPDATA")
+        .map(|d| PathBuf::from(d).join("DrivingAI"))
+        .or_else(|| {
+            std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share/drivingai"))
+        })
+        .unwrap_or_else(|| PathBuf::from("drivingai-dados"))
+}
 
+struct LiveOpts {
+    talk_action: u8,
+    lan: bool,
+    screen_port: u16,
+    speed: f64,
+}
+
+/// Opções do `ao-vivo`. Um engano aqui é de quem escreve o comando, não um erro da app:
+/// não gera relatório.
+fn live_opts(args: &[String]) -> Result<LiveOpts, Box<dyn std::error::Error>> {
+    use drivingai_live::LiveConfig;
     check_args(
         args,
-        &["--porta", "--ecra", "--velocidade", "--rede", "--botao"],
+        &[
+            "--porta",
+            "--ecra",
+            "--velocidade",
+            "--rede",
+            "--botao",
+            "--voz",
+        ],
         1,
     )?;
     let talk_action: u8 = match opt(args, "--botao") {
@@ -303,6 +330,51 @@ fn ao_vivo(args: &[String]) -> Res {
             .filter(|v: &f64| *v > 0.0 && *v <= 100.0)
             .ok_or("--velocidade: >0 e ≤100")?,
     };
+    Ok(LiveOpts {
+        talk_action,
+        lan,
+        screen_port,
+        speed,
+    })
+}
+
+fn ao_vivo(args: &[String]) -> Res {
+    let opts = live_opts(args)?;
+    let dir = data_dir();
+    let log = std::sync::Arc::new(drivingai_diag::Log::new());
+    let pc = drivingai_diag::pc_id(&dir).unwrap_or_else(|_| drivingai_diag::random_id());
+    drivingai_diag::install_panic_hook(log.clone(), dir.clone(), pc.clone());
+    log.info(
+        "app",
+        format!("arranque (ao-vivo, versão {})", env!("CARGO_PKG_VERSION")),
+    );
+    let r = ao_vivo_run(args, opts, &log);
+    if let Err(e) = &r {
+        log.error("app", e.to_string());
+        let _ = log.flush_to_disk(&dir);
+        if let Ok(p) = drivingai_diag::Report::new(&pc, "erro", "ao-vivo", &e.to_string(), &log)
+            .save_pending(&dir.join("relatorios"))
+        {
+            eprintln!(
+                "Relatório de erro guardado em {} (sem dados pessoais).",
+                p.display()
+            );
+        }
+    }
+    r
+}
+
+fn ao_vivo_run(args: &[String], opts: LiveOpts, log: &drivingai_diag::Log) -> Res {
+    use drivingai_engineer::{Decision, DriverPrefs, PttEvent};
+    use drivingai_live::{LiveConfig, LiveHub, LiveServer};
+    use drivingai_pipeline::Pipeline;
+
+    let LiveOpts {
+        talk_action,
+        lan,
+        screen_port,
+        speed,
+    } = opts;
     let hub = LiveHub::new();
     let server = LiveServer::start(
         LiveConfig {
@@ -314,13 +386,28 @@ fn ao_vivo(args: &[String]) -> Res {
     )?;
     let mut pipe = Pipeline::new(hub, DriverPrefs::default(), drivingai_live::DEFAULT_LIVE_HZ);
     pipe.set_talk_action(talk_action);
+    let mut voice = match opt(args, "--voz") {
+        None => None,
+        Some(dir) => {
+            let lib = drivingai_voice::Library::load(std::path::Path::new(dir))?;
+            println!("Voz: {} pedaços gravados ({}).", lib.len(), lib.language());
+            if !lib.missing_files().is_empty() {
+                println!(
+                    "Voz: {} pedaços do manifesto sem ficheiro (ficam de fora): {}",
+                    lib.missing_files().len(),
+                    lib.missing_files().join(", ")
+                );
+            }
+            Some(lib)
+        }
+    };
     println!("Botão para falar: UDP Action {talk_action} (segurar = falar, toque = repete).");
     let started = Instant::now();
     println!("Ecrã ao vivo: {}", server.url("IP-DESTE-PC"));
     if let Some(code) = server.pairing_code() {
         println!("Código para o tablet/telemóvel: {code}");
     }
-    let say = |pipe: &mut Pipeline, decs: Vec<Decision>| {
+    let mut say = |pipe: &mut Pipeline, decs: Vec<Decision>| {
         for ev in pipe.take_talk_events() {
             match ev {
                 PttEvent::TalkStart => println!("[botão] a ouvir-te… (o engenheiro cala-se)"),
@@ -331,19 +418,55 @@ fn ao_vivo(args: &[String]) -> Res {
                     )
                 }
                 PttEvent::Repeat => println!("[botão] repete a última mensagem"),
-                PttEvent::Stuck => println!(
-                    "[botão] carregado há mais de 20 s: deixo de ouvir até o largares. \
+                PttEvent::Stuck => {
+                    log.warn("botão", "botão para falar preso mais de 20 s");
+                    println!(
+                        "[botão] carregado há mais de 20 s: deixo de ouvir até o largares. \
                      Confirma nos controlos do jogo que a UDP Action não está num pedal ou eixo."
-                ),
+                    )
+                }
             }
         }
         for d in decs {
             let (Decision::Say(m) | Decision::Interrupt(m)) = d;
             println!("[rádio] {}", m.text);
+            if let Some(lib) = voice.as_mut() {
+                let pieces = drivingai_engineer::speech::pieces(&m.text);
+                let has_pattern = pieces.is_some();
+                let prefs = pipe.prefs_mut();
+                let (rate, vol) = (prefs.voice_rate_pct, prefs.voice_volume_pct);
+                match lib.plan(pieces.as_deref(), &m.text, u16::from(rate), vol) {
+                    s @ drivingai_voice::Speech::Recorded { .. } => {
+                        let drivingai_voice::Speech::Recorded { clips, .. } = &s else {
+                            unreachable!()
+                        };
+                        let ids: Vec<&str> = clips.iter().map(|(c, _)| c.id.as_str()).collect();
+                        println!(
+                            "[voz] gravada: {} ({:.1} s)",
+                            ids.join(" + "),
+                            s.duration().as_secs_f32()
+                        );
+                    }
+                    s => {
+                        let why = if has_pattern {
+                            "faltam pedaços gravados"
+                        } else {
+                            "frase sem pedaços no catálogo"
+                        };
+                        log.warn("voz", format!("voz gerada ({why}): {}", m.key));
+                        println!(
+                            "[voz] gerada na hora ({:.1} s): {why}",
+                            s.duration().as_secs_f32()
+                        )
+                    }
+                }
+            }
         }
     };
     if let Some(path) = positional(args) {
-        let reader = Reader::new(BufReader::new(File::open(path)?))?;
+        log.info("telemetria", "a usar uma sessão gravada");
+        let file = File::open(path).map_err(|e| format!("não consegui abrir {path}: {e}"))?;
+        let reader = Reader::new(BufReader::new(file))?;
         let mut clock = Instant::now();
         let mut prev_us: Option<u64> = None;
         println!("A usar a sessão gravada {path} (×{speed}). Ctrl+C para sair.");
@@ -359,6 +482,21 @@ fn ao_vivo(args: &[String]) -> Res {
             let decs = pipe.on_datagram(&rec.data, rec.offset_us / 1000);
             say(&mut pipe, decs);
         }
+        if let Some(lib) = voice.as_ref() {
+            let missing: Vec<&str> = lib.missing().collect();
+            if !missing.is_empty() {
+                println!("Voz: pedaços em falta (gravar): {}", missing.join(", "));
+            }
+            if lib.without_pieces() > 0 {
+                println!(
+                    "Voz: {} mensagens sem pedaços no catálogo (voz gerada).",
+                    lib.without_pieces()
+                );
+            }
+            if missing.is_empty() && lib.without_pieces() == 0 {
+                println!("Voz: todas as mensagens tinham pedaços gravados.");
+            }
+        }
         println!("Fim da sessão gravada. O ecrã fica aberto mais 60 s.");
         std::thread::sleep(Duration::from_secs(60));
     } else {
@@ -366,10 +504,16 @@ fn ao_vivo(args: &[String]) -> Res {
         let socket = UdpSocket::bind(("127.0.0.1", port))?;
         socket.set_read_timeout(Some(Duration::from_millis(500)))?;
         println!("À espera do jogo em 127.0.0.1:{port}. Ctrl+C para sair.");
+        log.info("telemetria", format!("à espera do jogo na porta {port}"));
         let mut buf = vec![0u8; 64 * 1024];
+        let mut connected = false;
         loop {
             match socket.recv_from(&mut buf) {
                 Ok((n, _)) => {
+                    if !connected {
+                        connected = true;
+                        log.info("telemetria", "jogo ligado (primeiros dados)");
+                    }
                     let decs = pipe.on_datagram(
                         &buf[..n.min(drivingai_recording::MAX_DATAGRAM)],
                         started.elapsed().as_millis() as u64,

@@ -1,0 +1,16 @@
+[package]
+name = "drivingai-voice"
+description = "Voz do engenheiro: junta os pedaços gravados da biblioteca, com velocidade e volume."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

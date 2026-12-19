@@ -58,7 +58,7 @@ pub struct DriverPrefs {
     /// `false` (por defeito): só fala nas retas e zonas calmas. `true`: também nas curvas.
     pub speak_in_corners: bool,
     muted: BTreeSet<Topic>,
-    /// Velocidade da voz em % (50–200) e volume em % (0–100).
+    /// Velocidade da voz em % (80–150, ou seja 0,8× a 1,5×, como no PLANO) e volume em % (0–100).
     pub voice_rate_pct: u8,
     pub voice_volume_pct: u8,
 }
@@ -212,11 +212,11 @@ impl DriverPrefs {
 
         let voice = word(&["fala", "fale", "falas", "voz", "falar"]);
         if voice && word(&["devagar", "lento", "lenta", "calma"]) {
-            self.voice_rate_pct = self.voice_rate_pct.saturating_sub(15).max(50);
+            self.voice_rate_pct = self.voice_rate_pct.saturating_sub(10).max(80);
             return PrefChange::Applied("Falo mais devagar.".into());
         }
         if voice && word(&["depressa", "rapido", "rapida"]) {
-            self.voice_rate_pct = self.voice_rate_pct.saturating_add(15).min(200);
+            self.voice_rate_pct = self.voice_rate_pct.saturating_add(10).min(150);
             return PrefChange::Applied("Falo mais depressa.".into());
         }
         let louder = (voice && word(&["alto"]))
@@ -462,7 +462,11 @@ mod tests {
         for _ in 0..20 {
             p.apply_command("fala mais devagar");
         }
-        assert_eq!(p.voice_rate_pct, 50);
+        assert_eq!(p.voice_rate_pct, 80);
+        for _ in 0..20 {
+            p.apply_command("fala mais depressa");
+        }
+        assert_eq!(p.voice_rate_pct, 150);
         for _ in 0..20 {
             p.apply_command("fala mais alto");
         }

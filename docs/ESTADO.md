@@ -21,6 +21,8 @@
 ## Em curso
 | O quê | Branch | Estado |
 |---|---|---|
+| Passo 7 — voz | `hnferramentas/peaceful-fermi-ww2ek8` | Parte 1: `engineer::speech` (frase → ids dos pedaços; teste garante que todas as frases do engenheiro têm pedaços), crate `voice` (lê `agent/voice/<língua>/manifest.json`, junta com pausas, velocidade 0,8–1,5×, volume; falta um pedaço → frase toda em voz gerada + registo), `--voz` no gravador. Com a biblioteca PT-PT atual (50 de 670 pedaços), a 1.ª frase da sessão simulada sai gravada e a 2.ª em voz gerada. |
+| Passo 13 — registos e relatórios de erro | `hnferramentas/peaceful-fermi-ww2ek8` | Parte 1: crate `diag` (memória circular ≤ 200 KB de memória real, disco só com erro, rotação, modo diagnóstico, relatório sem dados pessoais — nomes de utilizador e de PC nos caminhos, e-mails —, id anónimo, registo quando encrava sem nunca esperar por bloqueios, no máximo 10 relatórios por enviar e 5 encravamentos por execução), ligado ao `drivingai-gravador ao-vivo` (enganos nas opções não geram relatório). Relatórios ainda não comprimidos. Falta o envio para a cloud/Super Admin (fase 2) e o botão "Reportar problema" na app (passo 10). |
 | Passo 8 — botão do volante para falar | `hnferramentas/peaceful-fermi-ww2ek8` | Parte 1 feita: UDP Action lida (`--botao N`), segurar = falar (o engenheiro cala-se; só críticas passam), toque = repete, botão preso > 20 s ignorado, "A ouvir-te…" no ecrã. Falta a parte 2 (microfone + resposta, com o passo 7) e o teste no PC. |
 | Biblioteca de vozes (Gemini TTS via MuAPI, 4 línguas) | `passo/voz-biblioteca` | Continua na sessão "LapsMate — vozes do engenheiro" (conta nova, 19/12). Amostra PT-PT para o Diogo aprovar; regravar cortadas; originais em ZIP numa release do GitHub. Glossário por país em `docs/localizacao/`. |
 | Vídeo de lançamento | `marketing/video-lancamento` | Sessão "LapsMate — vídeo de lançamento". Decidido pelo Diogo (19/12): sem texto, só voz de rádio e do piloto; versões PT-PT, ES-ES e EN (sem PT-BR); "Liga o som" em texto no início (única exceção); sem ecrã da app; com avisos legais. |
@@ -28,7 +30,7 @@
 | Tarefa semanal (segunda 10:51, Lisboa) | — | Procura frases novas e grava o que falta (< 5 $). Pertence a esta conta: recriar na outra conta se for preciso (texto do pedido em `docs/ESTADO.md` → anexo). |
 
 ## A seguir (fase 1, agente no Windows)
-- Passo 7: voz (juntar os pedaços gravados da biblioteca; reserva: TTS na hora; velocidade/volume).
+- Passo 7 (parte 2): tocar o som no Windows (Ogg/Opus → WASAPI), voz gerada na hora (Piper) quando faltam pedaços, duração real da fala no árbitro, teste no PC.
 - Passo 8 (parte 2): gravar a pergunta (microfone) e responder, junto com a voz do passo 7; teste no PC.
 - Passo 10: app Tauri mínima (atualizações só com aviso e nunca durante o jogo).
 - Passo 11: medir CPU/GPU/FPS (no PC do Diogo).

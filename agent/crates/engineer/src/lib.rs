@@ -7,6 +7,7 @@ pub mod corners;
 pub mod live;
 pub mod prefs;
 pub mod ptt;
+pub mod speech;
 #[cfg(test)]
 mod testlaps;
 

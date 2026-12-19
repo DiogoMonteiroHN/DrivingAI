@@ -3,6 +3,8 @@
 Por parte do produto. Cada PR juntado ao `main` acrescenta uma linha aqui. A versão pública, em linguagem simples, fica em `docs/novidades/` e só aparece no site depois de aprovada no Super Admin.
 
 ## App para Windows (agente)
+- 2026-12-19 — Passo 13 (parte 1): registos leves em memória circular (últimos 10 min, ≤ 200 KB), escritos no disco só quando há erro (1 MB × 3), modo diagnóstico que se desliga no fim da sessão, relatório de erro sem dados pessoais (caminhos com o nome do utilizador e e-mails apagados) e com id anónimo do PC; se a app encravar, o relatório fica guardado para enviar
+- 2026-12-19 — Passo 7 (parte 1): a voz junta os pedaços gravados da biblioteca (frase do engenheiro → ids), com pausas, velocidade (0,8–1,5×) e volume; se faltar um pedaço, a frase toda vai para a voz gerada na hora e o que falta fica registado; `drivingai-gravador ao-vivo --voz`
 - 2026-12-19 — Passo 8 (parte 1): botão do volante para falar pela UDP Action do F1 25 (segurar = falar, toque = repete, botão encravado ignorado); o engenheiro cala-se enquanto o piloto fala; "A ouvir-te…" no ecrã ao vivo
 - 2026-12-19 — Passo 9: ecrã ao vivo no browser (127.0.0.1; tablet/telemóvel na rede local com código de 12 símbolos e limite de tentativas), mapa da pista pela melhor volta, agente ligado de ponta a ponta (`drivingai-gravador ao-vivo`); sessão nova esquece a pista anterior; flashbacks apagam rádio e transcrição do que foi desfeito (#13)
 - 2026-12-19 — Passo 6: árbitro de mensagens (uma só voz): segurança primeiro, retas por defeito, nada em cima de nada
