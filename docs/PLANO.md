@@ -88,6 +88,7 @@ Para quem gosta de ver gráficos enquanto conduz: mapa com o carro, velocidade, 
 - Confirmado pelos dados: ajudas ligadas na telemetria (ex.: controlo de tração e ABS no F1 — confirmar campos), consistência, tempos face à referência.
 - O engenheiro adapta conteúdo e quantidade: iniciante (linha, travar a tempo, uma dica por volta, linguagem simples) → avançado (trail braking, pneus, estratégia) → profissional (dados completos, décimas, setup fino).
 - **Volta-alvo adaptativa:** melhor volta do piloto + um ganho realista nas curvas onde perde mais; quando a atinge, o alvo sobe.
+- **Ao vivo e a aprender:** o alvo é recalculado a cada volta durante a sessão (e entre sessões), por microsetor, conforme o piloto melhora; o ritmo de subida depende do nível (iniciante sobe devagar e com folga, profissional aperta até às décimas). O ecrã ao vivo mostra o alvo atual e quanto subiu.
 
 ### 4.7 Mapa real da pista
 - Contorno real do OpenStreetMap (ODbL — gratuito, atribuição obrigatória no ecrã).
