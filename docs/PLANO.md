@@ -72,7 +72,11 @@ Duas camadas; vale a mais restritiva:
 1. **Regulamento real** (FIA F1, FIA WEC, SRO GT3…).
 2. **Regras do jogo/servidor/liga** (opção de parc fermé do F1 da EA, séries "fixed" do iRacing, regras de liga).
 
-Guardadas como dados (`rules/<categoria>/<ano>.yaml`, `rules/games/<jogo>.yaml`) com fonte oficial e artigo. Resumo da pesquisa e fontes: [`docs/pesquisa/regulamentos.md`](pesquisa/regulamentos.md).
+Guardadas como dados (`rules/<categoria>/<ano>.yaml`, `rules/games/<jogo>.yaml`) com fonte oficial e artigo. Pesquisa e fontes:
+- [`docs/pesquisa/regulamentos.md`](pesquisa/regulamentos.md) — F1, WEC, GT3 e regras dos jogos.
+- [`docs/pesquisa/documentos-fia-por-gp.md`](pesquisa/documentos-fia-por-gp.md) — documentos de cada fim de semana (limites de pista por curva, boxes, asa móvel).
+- [`docs/pesquisa/dados-das-equipas.md`](pesquisa/dados-das-equipas.md) — dados e análises dos engenheiros profissionais.
+- [`docs/pesquisa/jogos-e-concorrencia.md`](pesquisa/jogos-e-concorrencia.md) — todos os jogos, concorrentes e ideias.
 
 Resumo (fontes oficiais no ficheiro de pesquisa):
 - **F1 real (FIA 2026, B3.5 + Apêndice B2):** parc fermé desde a saída das boxes na Q (e na SQ) até à partida. Permitido: flaps da asa dianteira, pressões/troca de rodas, combustível, manutenção de travões, arrefecimento só com mudança climática. Nova regra "Rain Hazard" (B1.5.11). Fim de semana Sprint: setup livre entre a Sprint e a Q.
@@ -81,6 +85,18 @@ Resumo (fontes oficiais no ficheiro de pesquisa):
 - **GT3 / GTWC Europe 2026 (Art. 43.4):** parc fermé no máximo 1 h; sem congelamento de setup. O pneu da qualificação de cada piloto é o do seu stint de corrida.
 - **ACC:** sem parc fermé no jogo; paragens e pneus definidos no `eventRules.json` do servidor.
 - **iRacing:** séries "fixed" vs "open"; regras de compostos e limites de pneus por série.
+
+### 5.1 Regras de cada pista e fim de semana
+- Um YAML por pista e época (`rules/f1/<ano>/<pista>.yaml`): limites de pista por curva e consequência, velocidade nas boxes, zonas de asa móvel, linhas do Safety Car, alterações ao circuito, pneus (compostos, pressões mínimas, camber), e `game_mapping` (distância de cada curva na volta de cada jogo).
+- **Limites de pista como na F1 real:** o engenheiro avisa mesmo que o jogo não apague a volta ("na T16 a saída conta — perdes esta volta e a seguinte"; "imagina que ali há um muro"). Linhas brancas são pista, zebras não (B1.8.6).
+- Três camadas: regra real (FIA) · regra do jogo · histórico (curvas com mais voltas apagadas na F1 real, via OpenF1) → "zonas de risco" no mapa.
+- Atualização por job semanal que deteta documentos novos da FIA e abre PR para revisão humana. Nunca copiar PDFs/mapas da FIA (direitos de autor) — só factos nossos + link.
+
+## 5A. Dados e análises (do mais simples ao avançado)
+**Primeira versão (os 3 jogos):** mapa da pista colorido pela diferença de tempo; relatório por curva (ponto de travagem, velocidade mínima, quando aceleras, tempo sem pedais, mudança); velocidade e diferença vs referência; volta ideal com os teus melhores troços; consistência; combustível por volta; pneus explicados.
+**Depois:** aderência usada (g‑g), sub/sobreviragem, degradação corrigida pelo combustível, undercut, suspensão/plataforma, ERS/DRS, comparação entre pilotos, evolução da pista.
+**Regras:** tudo indexado pela distância; matriz de capacidades por jogo (ex.: F1 25 só dá o pedal do travão, não a pressão; temperaturas dos pneus diferem) — a UI e a IA só usam o que o jogo dá.
+**Apresentação:** como um debrief real — poucas mensagens, uma curva de cada vez, primeiro "onde perdes", depois "porquê", gráficos só em "ver detalhe".
 
 ## 6. Funcionalidades por fase
 
@@ -109,7 +125,18 @@ Resumo (fontes oficiais no ficheiro de pesquisa):
 - Termos, privacidade (RGPD), aviso de não afiliação.
 
 ### Fase 5 — Mais jogos
-- iRacing, ACC, depois Le Mans Ultimate / Assetto Corsa EVO; Linux se fizer sentido.
+- iRacing e ACC; depois Le Mans Ultimate, Assetto Corsa EVO, rFactor 2, AMS2, RaceRoom, Assetto Corsa (memória partilhada).
+- Consolas pela rede local: Forza Motorsport (Data Out oficial), Project Motor Racing; GT7 só com cautela (protocolo não oficial).
+- Leitor em Rust com 4 tipos de fonte: memória partilhada · UDP passivo · UDP com handshake/cifra · ficheiros (MoTeC .ld, iRacing .ibt).
+- Regra de ouro: só ler memória partilhada/UDP publicados pelo jogo; nunca ler a memória do processo nem injetar código (anti-cheat).
+
+## 6A. Concorrência e diferenciação
+- **CrewChief** (grátis, open source): spotter/engenheiro por voz, sem coaching nem IA — padrão mínimo a igualar.
+- **trophi.ai**: coach de voz ao vivo — concorrente mais direto; sem setup validado, sem limites de pista, sem estratégia.
+- **Track Titan, Coach Dave Delta, Garage 61, VRS**: análise pós-sessão e setups; sem regras reais.
+- **O nosso diferencial:** regras reais (parc fermé, limites de pista por curva) + voz ao vivo em PT-PT + análise simples para iniciantes + volta-alvo adaptativa ao piloto + setup validado.
+
+Backlog de ideias (ver pesquisa): spotter completo; chuva e evolução da pista; estratégia ao vivo; análise de inputs/hardware (FFB em clipping, pedais); progressão e "lição da semana"; ligas (SimGrid); biblioteca de pistas; consolas; importação MoTeC e track days reais; VR só com voz.
 
 ## 7. Modelo de negócio e licença
 
