@@ -24,7 +24,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Em curso
 
-- 🔄 **Voz masculina PT-PT (velocidade e volume)** (40%) — Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0;8–1;5× e volume; falta um pedaço → frase toda em voz gerada e registo do que falta. Falta: tocar o som no Windows; voz gerada na hora (Piper); gravar os pedaços em falta; testar no teu PC
+- 🔄 **Voz masculina PT-PT (velocidade e volume)** (40%) — Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; falta um pedaço → frase toda em voz gerada e registo do que falta. Falta: tocar o som no Windows; voz gerada na hora (Piper); gravar os pedaços em falta; testar no teu PC
 - 🔄 **Botão do volante para falar** (60%) — Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC
 - 🔄 **Relatórios de erros e registos leves para o Super Admin** (40%) — Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais com id anónimo; encravou → guardado. Falta: envio para a cloud e Super Admin (fase 2); botão Reportar problema na app
 - 🔄 **Preferências do piloto com memória (quando falar; detalhe; temas; voz)** (45%) — Base no agente feita (incl. falar nas curvas); falta guardar no perfil e aprender com o uso
@@ -53,7 +53,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | ✅ | 4 | Voltas; microsetores; volta ideal | 100 |  |
 | ✅ | 5 | Motor de regras (travagem; velocidade mínima; aceleração) | 100 | Inclui treinador ao vivo e referência por condição (seco/chuva) |
 | ✅ | 6 | Árbitro de mensagens (uma só voz) | 100 |  |
-| 🔄 | 7 | Voz masculina PT-PT (velocidade e volume) | 40 | Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0;8–1;5× e volume; falta um pedaço → frase toda em voz gerada e registo do que falta. Falta: tocar o som no Windows; voz gerada na hora (Piper); gravar os pedaços em falta; testar no teu PC |
+| 🔄 | 7 | Voz masculina PT-PT (velocidade e volume) | 40 | Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; falta um pedaço → frase toda em voz gerada e registo do que falta. Falta: tocar o som no Windows; voz gerada na hora (Piper); gravar os pedaços em falta; testar no teu PC |
 | 🔄 | 8 | Botão do volante para falar | 60 | Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC |
 | ✅ | 9 | Ecrã ao vivo no localhost (sem GPU) | 100 | No main (#13); falta só o teste no PC com o jogo real (decidido para o fim) |
 | ⬜ | 10 | App Tauri mínima | 0 | Atualizações com aviso e nunca durante o jogo; instalar no teu PC |

@@ -7,13 +7,41 @@
 //! frase nesses ids. Se alguma parte não tiver pedaço conhecido, devolve `None` e a voz
 //! diz a frase inteira com a voz gerada na hora (nunca meia frase gravada e meia gerada).
 
-/// Ids dos pedaços de voz que dizem esta frase, ou `None` se não for uma frase conhecida.
+/// Ids dos pedaços de voz que dizem esta frase, ou `None` se não for uma frase conhecida
+/// ou se algum número estiver fora do que o catálogo grava (ver [`in_catalog`]).
 pub fn pieces(text: &str) -> Option<Vec<String>> {
     let text = text.trim();
     let (head, rest) = corner_prefix(text)?;
     let mut out = vec![head];
     out.extend(corner_body(rest)?);
-    Some(out)
+    out.iter().all(|id| in_catalog(id)).then_some(out)
+}
+
+/// Os pedaços que o catálogo de cada língua tem de gravar (`agent/voice/catalog/`).
+/// Fora disto, a frase vai inteira para a voz gerada na hora (e não para a lista de
+/// pedaços a gravar).
+pub fn in_catalog(id: &str) -> bool {
+    let Some((family, n)) = id.rsplit_once('.') else {
+        return false;
+    };
+    if id == "corner.lose_time" {
+        return true;
+    }
+    let Ok(n) = n.parse::<u32>() else {
+        return false;
+    };
+    let step = |lo: u32, hi: u32, s: u32| (lo..=hi).contains(&n) && n % s == 0;
+    match family {
+        "corner" | "corner.next" | "corner.end" => step(1, 30, 1),
+        "brake.current" | "brake.last" | "brake.target" | "brake.near" | "brief.brake" => {
+            matches!(n, 50 | 100 | 150 | 200)
+        }
+        "brake.later" | "brake.earlier" | "throttle.earlier" => step(5, 100, 5),
+        "brief.brake.m" => step(10, 250, 10),
+        "speed.carry" | "speed.insteadof" | "speed.apex" => step(40, 340, 5),
+        "gear.do" | "gear.brief" => step(1, 8, 1),
+        _ => false,
+    }
 }
 
 /// "Curva 3: …" → `corner.3`; "A seguir, curva 3: …" → `corner.next.3`.
@@ -194,46 +222,139 @@ mod tests {
         );
     }
 
-    /// Todas as frases que o engenheiro gera hoje (curvas, antes da curva e briefings) têm
-    /// pedaços: nenhuma cai na voz gerada na hora por falta de padrão.
+    /// Cada tipo de frase do engenheiro, com os números a percorrer o intervalo que se
+    /// diz em corrida, dá pedaços do catálogo (`message` e `corner_brief` chamados à mão).
     #[test]
     fn every_engineer_phrase_maps_to_pieces() {
-        use crate::testlaps::{make_lap, track};
-        use crate::{compare, corner_brief, detect_corners};
-        let reference = make_lap(1, &track());
-        let corners = detect_corners(&reference);
-        assert!(!corners.is_empty());
+        use crate::corners::message;
+        use crate::{Corner, Finding, corner_brief};
+        let corner = |n: u8, brake_m: f32, v: f32, g: i8| Corner {
+            number: n,
+            apex_m: 1_050.0,
+            min_speed_kmh: v,
+            apex_gear: g,
+            brake_m,
+            turn_in_m: 1_000.0,
+            throttle_m: 1_150.0,
+            window_m: (800.0, 1_200.0),
+        };
         let mut texts = Vec::new();
-        for c in &corners {
-            texts.push(corner_brief(c));
-        }
-        type Variant = Box<dyn Fn(&mut crate::testlaps::Spec)>;
-        let variants: Vec<Variant> = vec![
-            Box::new(|s| s.decel = 22.0),
-            Box::new(|s| s.decel = 60.0),
-            Box::new(|s| s.vmin_kmh -= 17.0),
-            Box::new(|s| s.accel *= 0.5),
-            Box::new(|s| s.gear += 1),
-            Box::new(|s| {
-                s.decel = 30.0;
-                s.vmin_kmh -= 9.0;
-            }),
-        ];
-        for (i, v) in variants.iter().enumerate() {
-            for k in 0..track().len() {
-                let mut t = track();
-                v(&mut t[k]);
-                let lap = make_lap(2, &t);
-                for a in compare(&lap, &reference, &corners, 0.0) {
-                    texts.extend(a.messages.iter().cloned());
-                    texts.extend(crate::live::before_phrase(a).messages);
+        let mut by_kind = std::collections::BTreeMap::<&str, usize>::new();
+        let mut add = |kind: &'static str, t: String| {
+            *by_kind.entry(kind).or_default() += 1;
+            texts.push(t);
+        };
+        for n in [1u8, 7, 15, 30] {
+            for v in (50..=330).step_by(7) {
+                let v = v as f32 + 0.4;
+                for g in 1i8..=8 {
+                    for before in [12.0f32, 48.0, 55.0, 97.0, 104.0, 150.0, 166.0, 203.0, 240.0] {
+                        add("briefing", corner_brief(&corner(n, 1_000.0 - before, v, g)));
+                    }
                 }
+                let tgt = corner(n, 900.0, v, 3);
+                let mine = corner(n, 880.0, v - 9.7, 3);
+                add(
+                    "velocidade",
+                    message(&tgt, &mine, Some(&Finding::SlowApex { by_kmh: 9.7 })),
+                );
             }
-            assert!(texts.len() > i, "a variante {i} gerou frases");
+            for by in [5.0f32, 12.0, 37.0, 66.0, 98.0] {
+                let tgt = corner(n, 900.0, 100.0, 3);
+                for mine_brake in [850.0f32, 870.0, 899.0, 905.0, 930.0, 950.0] {
+                    let mine = corner(n, mine_brake, 100.0, 3);
+                    add(
+                        "travar mais tarde",
+                        message(&tgt, &mine, Some(&Finding::BrakesEarly { by_m: by })),
+                    );
+                    add(
+                        "travar mais cedo",
+                        message(&tgt, &mine, Some(&Finding::BrakesLate { by_m: by })),
+                    );
+                }
+                let c = corner(n, 900.0, 100.0, 3);
+                add(
+                    "acelerar",
+                    message(&c, &c, Some(&Finding::LateThrottle { by_m: by })),
+                );
+            }
+            for g in 1i8..=8 {
+                let c = corner(n, 900.0, 100.0, g);
+                add(
+                    "mudança",
+                    message(
+                        &c,
+                        &c,
+                        Some(&Finding::Gear {
+                            target: g,
+                            yours: g + 1,
+                        }),
+                    ),
+                );
+            }
+            let c = corner(n, 900.0, 100.0, 3);
+            add("linha", message(&c, &c, None));
         }
+        let before: Vec<String> = texts
+            .iter()
+            .filter(|t| t.contains("estás a travar"))
+            .map(|t| {
+                t.replacen("Curva ", "A seguir, curva ", 1).replacen(
+                    "estás a travar",
+                    "da última vez travaste",
+                    1,
+                )
+            })
+            .collect();
+        texts.extend(before);
         let missing: Vec<&String> = texts.iter().filter(|t| pieces(t).is_none()).collect();
         assert!(missing.is_empty(), "frases sem pedaços: {missing:#?}");
-        assert!(texts.len() > 20, "{texts:?}");
+        // Cada tipo apareceu muitas vezes (não só "perdes tempo").
+        for kind in [
+            "briefing",
+            "velocidade",
+            "travar mais tarde",
+            "travar mais cedo",
+            "acelerar",
+            "mudança",
+            "linha",
+        ] {
+            assert!(
+                by_kind.get(kind).copied().unwrap_or(0) >= 4,
+                "{kind}: {by_kind:?}"
+            );
+        }
+        for want in [
+            "metros mais cedo.",
+            "acelera a fundo",
+            "perto da placa dos",
+            "Trava nos",
+            "trava a ",
+            "trava nos ",
+        ] {
+            assert!(
+                texts.iter().any(|t| t.contains(want)),
+                "nenhuma frase com «{want}»"
+            );
+        }
+    }
+
+    #[test]
+    fn numbers_outside_the_catalog_go_to_the_generated_voice() {
+        for t in [
+            "Curva 31: trava 15 metros mais cedo.",
+            "Curva 2: trava 105 metros mais tarde.",
+            "Curva 2: leva mais velocidade, 35 km/h no meio em vez de 30.",
+            "Curva 2: leva mais velocidade, 345 km/h no meio em vez de 340.",
+            "Curva 2: leva mais velocidade, 162 km/h no meio em vez de 140.",
+            "Curva 2: faz a curva em 9.ª.",
+            "Curva 2: trava a 0 metros, 90 km/h no meio.",
+            "Curva 2: estás a travar na placa dos 75. Trava nos 50.",
+        ] {
+            assert_eq!(pieces(t), None, "{t}");
+        }
+        assert!(in_catalog("corner.30") && !in_catalog("corner.0"));
+        assert!(in_catalog("corner.lose_time") && !in_catalog("corner.lose"));
     }
 
     #[test]

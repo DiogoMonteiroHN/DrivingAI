@@ -65,13 +65,22 @@ impl Speech {
     /// Quanto tempo demora a dizer (para o árbitro saber quando a voz acaba). Na voz
     /// gerada é uma estimativa (65 ms por carácter a 1×).
     pub fn duration(&self) -> Duration {
+        let speed = |s: f32| {
+            if s.is_finite() {
+                s.clamp(MIN_SPEED, MAX_SPEED)
+            } else {
+                1.0
+            }
+        };
         match self {
-            Speech::Recorded { clips, speed, .. } => clips
+            Speech::Recorded {
+                clips, speed: s, ..
+            } => clips
                 .iter()
-                .map(|(c, pause)| c.duration.div_f32(*speed) + *pause)
+                .map(|(c, pause)| c.duration.div_f32(speed(*s)) + *pause)
                 .sum(),
-            Speech::Generated { text, speed, .. } => {
-                Duration::from_millis(65 * text.chars().count() as u64).div_f32(*speed)
+            Speech::Generated { text, speed: s, .. } => {
+                Duration::from_millis(65 * text.chars().count() as u64).div_f32(speed(*s))
             }
         }
     }
@@ -95,7 +104,8 @@ pub enum LoadError {
     Io(std::io::Error),
     TooBig(u64),
     Json(serde_json::Error),
-    /// Um ficheiro aponta para fora da pasta da língua (ex.: `../../x.ogg`).
+    /// O ficheiro de um pedaço não é `<id>.ogg` com um id simples (`[a-z0-9._]`): evita
+    /// trocas de pedaços, caminhos para fora da pasta e nomes reservados do Windows.
     BadPath(String),
 }
 
@@ -117,18 +127,61 @@ pub struct Library {
     language: String,
     clips: HashMap<String, Clip>,
     missing: BTreeSet<String>,
+    /// Pedaços no manifesto cujo ficheiro não está no disco (ficam de fora).
+    missing_files: Vec<String>,
+    /// Mensagens sem pedaços definidos (frase que o catálogo ainda não cobre).
+    no_pattern: u64,
+}
+
+/// Id de pedaço válido: letras minúsculas, algarismos, `.` e `_`, sem começar por `.`.
+fn valid_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 80
+        && !id.starts_with('.')
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.' || b == b'_')
 }
 
 impl Library {
     /// Lê `<pasta>/manifest.json` (a pasta de uma língua, ex.: `agent/voice/pt-PT`).
     pub fn load(dir: &Path) -> Result<Self, LoadError> {
+        use std::io::Read;
         let path = dir.join("manifest.json");
-        let size = std::fs::metadata(&path).map_err(LoadError::Io)?.len();
-        if size > MAX_MANIFEST_BYTES {
-            return Err(LoadError::TooBig(size));
+        // Lê no máximo o limite (+1 para saber se passou), mesmo de um ficheiro especial.
+        let mut text = String::new();
+        std::fs::File::open(&path)
+            .map_err(LoadError::Io)?
+            .take(MAX_MANIFEST_BYTES + 1)
+            .read_to_string(&mut text)
+            .map_err(LoadError::Io)?;
+        if text.len() as u64 > MAX_MANIFEST_BYTES {
+            return Err(LoadError::TooBig(text.len() as u64));
         }
-        let text = std::fs::read_to_string(&path).map_err(LoadError::Io)?;
-        Self::from_json(dir, &text)
+        let mut lib = Self::from_json(dir, &text)?;
+        // Nunca meia frase: um pedaço sem ficheiro no disco não conta como gravado.
+        let gone: Vec<String> = lib
+            .clips
+            .values()
+            .filter(|c| !c.path.is_file())
+            .map(|c| c.id.clone())
+            .collect();
+        for id in &gone {
+            lib.clips.remove(id);
+        }
+        lib.missing_files = gone;
+        lib.missing_files.sort();
+        Ok(lib)
+    }
+
+    /// Pedaços do manifesto sem ficheiro no disco (deixados de fora ao carregar).
+    pub fn missing_files(&self) -> &[String] {
+        &self.missing_files
+    }
+
+    /// Mensagens ditas com a voz gerada por não terem pedaços definidos.
+    pub fn without_pieces(&self) -> u64 {
+        self.no_pattern
     }
 
     /// Como [`Library::load`], a partir do texto do manifesto.
@@ -136,12 +189,9 @@ impl Library {
         let m: Manifest = serde_json::from_str(json).map_err(LoadError::Json)?;
         let mut clips = HashMap::with_capacity(m.frases.len());
         for (id, e) in m.frases {
-            // Só nomes simples dentro da pasta da língua.
-            let simple = !e.ficheiro.is_empty()
-                && !e.ficheiro.contains(['/', '\\', ':'])
-                && e.ficheiro != "."
-                && e.ficheiro != "..";
-            if !simple {
+            // O ficheiro é sempre `<id>.ogg`: sem trocas, sem caminhos, sem nomes reservados
+            // do Windows (CON, NUL…), porque o id só tem minúsculas, algarismos, `.` e `_`.
+            if !valid_id(&id) || e.ficheiro != format!("{id}.ogg") {
                 return Err(LoadError::BadPath(e.ficheiro));
             }
             let secs = if e.duracao_s.is_finite() {
@@ -162,7 +212,7 @@ impl Library {
         Ok(Self {
             language: m.lingua,
             clips,
-            missing: BTreeSet::new(),
+            ..Self::default()
         })
     }
 
@@ -200,6 +250,7 @@ impl Library {
             volume,
         };
         let Some(pieces) = pieces.filter(|p| !p.is_empty()) else {
+            self.no_pattern = self.no_pattern.saturating_add(1);
             return generated();
         };
         let mut clips = Vec::with_capacity(pieces.len());

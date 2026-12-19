@@ -38,7 +38,7 @@ Nunca uses o botão de rádio do próprio jogo.
 
 --voz PASTA: usa a biblioteca de voz gravada dessa língua (ex.: agent/voice/pt-PT) e
 mostra, para cada mensagem, os pedaços que seriam tocados ou se vai para a voz
-gerada na hora (por faltarem pedaços). No fim lista os pedaços em falta.
+gerada na hora. No fim de uma sessão gravada (.dai) lista os pedaços em falta.
 
 No jogo: Definições > Telemetria > UDP ligado, IP 127.0.0.1, porta 20777,
 formato 2026, frequência 60 Hz. Para parar a gravação: Ctrl+C.";
@@ -365,6 +365,13 @@ fn ao_vivo_run(args: &[String], log: &drivingai_diag::Log) -> Res {
         Some(dir) => {
             let lib = drivingai_voice::Library::load(std::path::Path::new(dir))?;
             println!("Voz: {} pedaços gravados ({}).", lib.len(), lib.language());
+            if !lib.missing_files().is_empty() {
+                println!(
+                    "Voz: {} pedaços do manifesto sem ficheiro (ficam de fora): {}",
+                    lib.missing_files().len(),
+                    lib.missing_files().join(", ")
+                );
+            }
             Some(lib)
         }
     };
@@ -399,6 +406,7 @@ fn ao_vivo_run(args: &[String], log: &drivingai_diag::Log) -> Res {
             println!("[rádio] {}", m.text);
             if let Some(lib) = voice.as_mut() {
                 let pieces = drivingai_engineer::speech::pieces(&m.text);
+                let has_pattern = pieces.is_some();
                 let prefs = pipe.prefs_mut();
                 let (rate, vol) = (prefs.voice_rate_pct, prefs.voice_volume_pct);
                 match lib.plan(pieces.as_deref(), &m.text, u16::from(rate), vol) {
@@ -414,9 +422,14 @@ fn ao_vivo_run(args: &[String], log: &drivingai_diag::Log) -> Res {
                         );
                     }
                     s => {
-                        log.warn("voz", format!("sem pedaços gravados: {}", m.key));
+                        let why = if has_pattern {
+                            "faltam pedaços gravados"
+                        } else {
+                            "frase sem pedaços no catálogo"
+                        };
+                        log.warn("voz", format!("voz gerada ({why}): {}", m.key));
                         println!(
-                            "[voz] gerada na hora ({:.1} s): faltam pedaços",
+                            "[voz] gerada na hora ({:.1} s): {why}",
                             s.duration().as_secs_f32()
                         )
                     }
@@ -445,10 +458,17 @@ fn ao_vivo_run(args: &[String], log: &drivingai_diag::Log) -> Res {
         }
         if let Some(lib) = voice.as_ref() {
             let missing: Vec<&str> = lib.missing().collect();
-            if missing.is_empty() {
-                println!("Voz: todas as mensagens tinham pedaços gravados.");
-            } else {
+            if !missing.is_empty() {
                 println!("Voz: pedaços em falta (gravar): {}", missing.join(", "));
+            }
+            if lib.without_pieces() > 0 {
+                println!(
+                    "Voz: {} mensagens sem pedaços no catálogo (voz gerada).",
+                    lib.without_pieces()
+                );
+            }
+            if missing.is_empty() && lib.without_pieces() == 0 {
+                println!("Voz: todas as mensagens tinham pedaços gravados.");
             }
         }
         println!("Fim da sessão gravada. O ecrã fica aberto mais 60 s.");

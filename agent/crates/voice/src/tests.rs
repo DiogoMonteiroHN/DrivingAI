@@ -98,17 +98,28 @@ fn a_missing_piece_makes_the_whole_phrase_generated() {
 }
 
 #[test]
-fn rejects_paths_outside_the_language_folder_and_bad_json() {
-    for bad in ["../../segredo.ogg", "sub/x.ogg", "C:x.ogg", "..", ""] {
+fn rejects_files_that_are_not_the_id_and_bad_json() {
+    for (id, file) in [
+        ("a", "../../segredo.ogg"),
+        ("a", "sub/x.ogg"),
+        ("a", "C:x.ogg"),
+        ("a", ".."),
+        ("a", ""),
+        ("corner.1", "corner.2.ogg"),
+        ("CON", "CON.ogg"),
+        ("con", "con"),
+        ("..", "...ogg"),
+        ("a b", "a b.ogg"),
+    ] {
         let json = format!(
-            r#"{{"lingua":"pt-PT","frases":{{"a":{{"texto":"a","ficheiro":"{bad}","duracao_s":1}}}}}}"#
+            r#"{{"lingua":"pt-PT","frases":{{"{id}":{{"texto":"a","ficheiro":"{file}","duracao_s":1}}}}}}"#
         );
         assert!(
             matches!(
                 Library::from_json(Path::new("/v"), &json),
                 Err(LoadError::BadPath(_))
             ),
-            "{bad}"
+            "{id} → {file}"
         );
     }
     assert!(matches!(
@@ -120,6 +131,37 @@ fn rejects_paths_outside_the_language_folder_and_bad_json() {
         r#"{"lingua":"x","frases":{"a":{"texto":"a.","ficheiro":"a.ogg","duracao_s":1e30}}}"#;
     let l = Library::from_json(Path::new("/v"), json).unwrap();
     assert_eq!(l.get("a").unwrap().duration, Duration::from_secs(30));
+}
+
+#[test]
+fn pieces_without_a_file_on_disk_do_not_count() {
+    let dir = std::env::temp_dir().join(format!("drivingai-voz-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("manifest.json"), MANIFEST).unwrap();
+    std::fs::write(dir.join("corner.1.ogg"), b"x").unwrap();
+    std::fs::write(dir.join("brake.target.50.ogg"), b"x").unwrap();
+    let mut l = Library::load(&dir).unwrap();
+    assert_eq!(l.len(), 2);
+    assert_eq!(l.missing_files(), ["brake.current.100"]);
+    let p = ids(&["corner.1", "brake.current.100", "brake.target.50"]);
+    assert!(matches!(
+        l.plan(Some(&p), "x", 100, 80),
+        Speech::Generated { .. }
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn duration_never_panics() {
+    for speed in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+        let s = Speech::Generated {
+            text: "olá".into(),
+            speed,
+            volume: 1.0,
+        };
+        let _ = s.duration();
+    }
 }
 
 #[test]
