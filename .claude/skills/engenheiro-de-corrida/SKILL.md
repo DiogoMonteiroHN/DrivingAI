@@ -18,7 +18,8 @@ description: Regras do engenheiro de corrida em tempo real — avisos de voz loc
 ## Quando falar
 - Nunca a meio de uma curva rápida: fila de mensagens com prioridade, faladas nas retas ou zonas calmas (detetadas pela posição na volta).
 - No máximo 1 mensagem por setor, salvo alertas críticos (pneu furado, dano, bandeira).
-- Frases curtas, concretas, com número: "Trava 5 m mais tarde na T1", não "melhora a travagem".
+- Frases curtas, concretas, com número. **Travagem sempre referida às placas de distância da pista** (200, 150, 100, 50 m), que os pilotos veem: "Curva 1: estás a travar na placa dos 150. Trava nos 100." — nunca "trava mais tarde" sem distância.
+- Cada pista tem guardadas as posições das placas de travagem (distância na volta de cada placa antes de cada curva), medidas a partir da telemetria e confirmadas; onde não houver placa, usar uma referência visível (início do corretor, ponte, marca no chão) ou metros até à curva.
 
 ## Modos
 | Modo | Foco |

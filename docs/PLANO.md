@@ -48,6 +48,7 @@ O código é **open source**; a versão alojada (cloud + IA) é **paga por subsc
 ### 4.1 Tempo real (local)
 - Compara a volta atual com a melhor do piloto e com uma referência, **por distância**.
 - Métricas por curva: ponto de travagem, velocidade mínima, ponto de aceleração, delta.
+- **Travagem dita em metros, pelas placas da pista** (200/150/100/50 m): "Curva 1: estás a travar na placa dos 150. Trava nos 100." Cada pista guarda a posição das placas.
 - Fala nas retas, no máximo uma mensagem por setor (exceto alertas críticos). Frases curtas com números.
 
 ### 4.2 Modos de condução
