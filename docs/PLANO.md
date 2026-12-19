@@ -157,6 +157,7 @@ Guardadas como dados (`rules/<categoria>/<ano>.yaml`, `rules/games/<jogo>.yaml`)
 - [`docs/pesquisa/documentos-fia-por-gp.md`](pesquisa/documentos-fia-por-gp.md) — documentos de cada fim de semana (limites de pista por curva, boxes, asa móvel).
 - [`docs/pesquisa/dados-das-equipas.md`](pesquisa/dados-das-equipas.md) — dados e análises dos engenheiros profissionais.
 - [`docs/pesquisa/jogos-e-concorrencia.md`](pesquisa/jogos-e-concorrencia.md) — todos os jogos, concorrentes e ideias.
+- [`docs/pesquisa/comparacao-concorrentes.md`](pesquisa/comparacao-concorrentes.md) — o que fazemos melhor e pior.
 
 Resumo (fontes oficiais no ficheiro de pesquisa):
 - **F1 real (FIA 2026, B3.5 + Apêndice B2):** parc fermé desde a saída das boxes na Q (e na SQ) até à partida. Permitido: flaps da asa dianteira, pressões/troca de rodas, combustível, manutenção de travões, arrefecimento só com mudança climática. Nova regra "Rain Hazard" (B1.5.11). Fim de semana Sprint: setup livre entre a Sprint e a Q.
