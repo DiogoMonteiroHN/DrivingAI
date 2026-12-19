@@ -4,6 +4,7 @@
 //! drivingai-gravador gravar [--porta 20777] [--saida sessao.dai] [--minutos 60]
 //! drivingai-gravador info FICHEIRO.dai
 //! drivingai-gravador reproduzir FICHEIRO.dai [--porta 20777] [--velocidade 1]
+//! drivingai-gravador verificar [--porta 20777] [--segundos 3] [--ecra 20780] [--voz agent/voice/pt-PT]
 //! drivingai-gravador ao-vivo [FICHEIRO.dai] [--porta 20777] [--ecra 20780] [--velocidade 1] [--rede sim] [--botao 1] [--voz agent/voice/pt-PT]
 //! ```
 //! Segurança: escuta e envia **só em 127.0.0.1**; nunca substitui um ficheiro que já existe.
@@ -25,7 +26,11 @@ Uso:
   drivingai-gravador gravar [--porta 20777] [--saida sessao.dai] [--minutos 60]
   drivingai-gravador info FICHEIRO.dai
   drivingai-gravador reproduzir FICHEIRO.dai [--porta 20777] [--velocidade 1]
+  drivingai-gravador verificar [--porta 20777] [--segundos 3] [--ecra 20780] [--voz agent/voice/pt-PT]
   drivingai-gravador ao-vivo [FICHEIRO.dai] [--porta 20777] [--ecra 20780] [--velocidade 1] [--rede sim] [--botao 1] [--voz agent/voice/pt-PT]
+
+verificar: verifica o PC antes de jogar (Windows, memória, disco, portas, se o jogo
+está a enviar dados e no formato certo, voz) e diz o que fazer em cada ponto.
 
 ao-vivo: o engenheiro e o ecrã ao vivo (abre o endereço no browser). Com um ficheiro
 .dai usa a sessão gravada; sem ficheiro ouve o jogo. --rede sim deixa ver no tablet
@@ -50,6 +55,7 @@ fn main() -> ExitCode {
         Some("info") => info(&args[1..]),
         Some("reproduzir") => reproduzir(&args[1..]),
         Some("ao-vivo") => ao_vivo(&args[1..]),
+        Some("verificar") => verificar(&args[1..]),
         _ => {
             println!("{AJUDA}");
             return ExitCode::SUCCESS;
@@ -267,6 +273,54 @@ fn reproduzir(args: &[String]) -> Res {
         sent += 1;
     }
     println!("Enviados {sent} pacotes.");
+    Ok(())
+}
+
+fn verificar(args: &[String]) -> Res {
+    use drivingai_syscheck::{Options, Status, overall, run};
+    check_args(args, &["--porta", "--segundos", "--ecra", "--voz"], 0)?;
+    let telemetry_port = port(args)?;
+    let live_port: u16 = match opt(args, "--ecra") {
+        None => drivingai_live::LiveConfig::default().port,
+        Some(p) => p
+            .parse()
+            .map_err(|_| format!("porta do ecrã inválida: {p}"))?,
+    };
+    let secs: u64 = match opt(args, "--segundos") {
+        None => 3,
+        Some(v) => v
+            .parse()
+            .ok()
+            .filter(|n| *n <= 60)
+            .ok_or("--segundos: de 0 a 60")?,
+    };
+    let dir = data_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    println!("A verificar o PC (até {secs} s à espera de dados do jogo)…\n");
+    let checks = run(&Options {
+        telemetry_port,
+        wait_for_game: Duration::from_secs(secs),
+        live_port,
+        voice_dir: opt(args, "--voz").map(std::path::Path::new),
+        data_dir: &dir,
+        cloud: None,
+    });
+    for c in &checks {
+        let mark = match c.status {
+            Status::Ok => "[ok]",
+            Status::Warn => "[!!]",
+            Status::Fail => "[XX]",
+            Status::Unknown => "[..]",
+        };
+        println!("{mark} {} — {}: {}", c.title, c.status.label(), c.detail);
+        if c.status != Status::Ok && !c.fix.is_empty() {
+            println!("     O que fazer: {}", c.fix);
+        }
+        if let (Status::Fail, Some(part)) = (c.status, c.disables) {
+            println!("     Fica desligado: {part}");
+        }
+    }
+    println!("\nResultado: {}", overall(&checks).label());
     Ok(())
 }
 
