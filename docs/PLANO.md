@@ -326,6 +326,11 @@ Os PCs com Windows têm hardware muito diferente. A app verifica tudo **na prime
   - **Modo diagnóstico** (desligado por defeito): o piloto liga-o se o suporte pedir, regista mais detalhe durante uma sessão e desliga-se sozinho a seguir.
   - Os relatórios enviados vão comprimidos (poucas dezenas de KB).
 
+### 4.31 Cada país com o seu engenheiro (decidido)
+- O engenheiro fala como um engenheiro **do país do piloto**, não como uma tradução: PT-PT ("tu", "travar", "corretor"), PT-BR ("você", "frear", "zebra"), ES de Espanha ("tú", "frenar", "pianos", "coche") e EN britânico ("brake", "kerbs", "box box").
+- Cada língua tem o seu catálogo de frases escrito de raiz, com um glossário de corrida por país (`docs/localizacao/glossario-corrida.md`), e a sua voz gravada (biblioteca de frases, Gemini TTS via MuAPI).
+- Vale também para o site, o painel, os e-mails e os anúncios.
+
 ## 5. Regras e regulamentos
 
 Duas camadas; vale a mais restritiva:
