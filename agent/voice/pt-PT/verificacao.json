@@ -1,22 +1,5 @@
 {
  "modelo_whisper": "large-v3",
- "verificados": 50,
- "suspeitos": {
-  "brake.current.100": {
-   "texto": "estás a travar na placa dos cem.",
-   "ouvido": "estás a travar na placa do som.",
-   "semelhanca": 0.92,
-   "numeros_em_falta": [
-    "cem"
-   ]
-  },
-  "corner.1": {
-   "texto": "Curva um,",
-   "ouvido": "Curvam.",
-   "semelhanca": 0.86,
-   "numeros_em_falta": [
-    "um"
-   ]
-  }
- }
+ "verificados": 2,
+ "suspeitos": {}
 }

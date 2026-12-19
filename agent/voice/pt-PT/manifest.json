@@ -1,19 +1,19 @@
 {
  "lingua": "pt-PT",
- "custo_total_usd": 0.06232,
+ "custo_total_usd": 0.06375,
  "frases": {
   "brake.current.100": {
    "texto": "estás a travar na placa dos cem.",
    "tipo": "fim",
    "hash": "c620e004b2a80e57",
    "ficheiro": "brake.current.100.ogg",
-   "duracao_s": 1.611,
+   "duracao_s": 1.763,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
+   "modo": "individual",
    "data": "2026-12-19",
-   "custo_usd": 0.00217,
-   "request_id": "66a0aa8b-705b-46c0-abad-51fe02e2a726"
+   "custo_usd": 0.00112,
+   "request_id": "336c5521-4191-43c1-87ab-23d97f8f1a45"
   },
   "brake.last.150": {
    "texto": "da última vez travaste na placa dos cento e cinquenta.",
@@ -124,13 +124,13 @@
    "tipo": "meio",
    "hash": "2882dd6cd0a26fff",
    "ficheiro": "corner.1.ogg",
-   "duracao_s": 0.605,
+   "duracao_s": 0.596,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
+   "modo": "individual",
    "data": "2026-12-19",
-   "custo_usd": 0.00061,
-   "request_id": "66a0aa8b-705b-46c0-abad-51fe02e2a726"
+   "custo_usd": 0.00032,
+   "request_id": "0a674dba-f977-43eb-958e-fd3a5c6023b4"
   },
   "corner.11": {
    "texto": "Curva onze,",
