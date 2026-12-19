@@ -18,6 +18,7 @@
 1. **Diálogo PT-PT aprovado tal como está** (tabela abaixo). Segue-se ES-ES e EN-GB, revistos por um nativo antes de gerar.
 2. **Voz do piloto:** gerar amostras com Fenrir, Enceladus e Puck → feitas em `vozes/amostras-piloto/` (0,0065 $). Falta o Diogo ouvir e escolher.
 3. **Fecho todo em texto** (2.ª exceção ao "sem texto"): logótipo, "Em breve" e avisos legais.
+5. **"Disponível para Windows 11"** no fecho, tal e qual, **só em texto, sem voz** (pedido do Diogo, transmitido pela sessão principal, 19/12). Fica junto ao logótipo, ao "Em breve" e aos avisos. ES-ES: "Disponible para Windows 11"; EN-GB: "Available for Windows 11" (traduções por rever por um nativo).
 4. **Imagens v2 aprovadas, mas refazer o plano 2** (monolugar por cima da zebra ao longo da reta). ⚠️ **Ainda por escolher: versão "F1" ou "multi-categoria"** (a resposta não disse qual).
 
 ## 9:16 — Reels e Stories (≈ 17 s) · diálogo PT-PT aprovado (19/12)
@@ -30,7 +31,7 @@
 | 4 | 7,2–9,6 s | GT3 na cidade à noite, junto ao mar | Engenheiro: "Boa saída. Mantém assim." |
 | 5 | 9,6–11,8 s | GT2 a passar uma lomba cega | motor, mudanças a subir |
 | 6 | 11,8–14,0 s | Hipercarro nos S rápidos, vista de drone | Piloto (a respirar): "Esta foi boa." |
-| 7 | 14,0–17,0 s | Fecho (em texto, aprovado): logótipo, EM BREVE, faixa de corretor, avisos legais | Engenheiro: "LapsMate. O teu engenheiro de corrida, por voz. Junta-te à lista de espera." |
+| 7 | 14,0–17,0 s | Fecho (em texto, aprovado): logótipo, EM BREVE, "Disponível para Windows 11", faixa de corretor, avisos legais | Engenheiro: "LapsMate. O teu engenheiro de corrida, por voz. Junta-te à lista de espera." |
 
 - As frases do engenheiro são só as que já estavam aprovadas na v2 (mais o apelo); não mostram funcionalidades novas.
 - ES-ES e EN: por traduzir como fala um engenheiro desse país (PLANO §4.32: "frenar", "pianos"; "brake", "kerbs") e rever por um nativo antes de gerar.
