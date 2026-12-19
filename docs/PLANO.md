@@ -270,6 +270,14 @@ O engenheiro adapta tudo às condições do momento, como um engenheiro real. O 
 - **Para usar no site** é preciso uma caixa à parte em que o piloto aceita mostrar o nome (ou nickname), a foto e a frase. Mostramos os números reais (ex.: "−1,2 s em Spa em 30 dias").
 - ⚠️ **Regras da UE para avaliações (o que é proibido):** dar vantagens só a quem avalia bem, esconder avaliações negativas ou bloquear a app a quem não avalia. Por isso: pede-se a todos, a resposta pode ser negativa e todas contam para a média publicada; pode haver um botão "agora não" que adia (volta a aparecer), mas não bloqueia o serviço pago; o site diz que as avaliações são de utilizadores verificados.
 
+### 4.27 Clips dos melhores momentos (720p, na cloud do piloto)
+- **O que é:** a app no PC guarda sempre os últimos 20–30 s do ecrã do jogo **só na memória** e, quando a telemetria deteta um bom momento, grava um clip curto: a melhor curva da volta, uma volta recorde, uma ultrapassagem, um salvamento difícil, o momento do desafio semanal (4.23). Nunca a corrida toda.
+- **Leve:** **720p a 30 imagens/s** (H.264), feito pelo codificador de vídeo da placa gráfica (NVIDIA, AMD ou Intel, através do Windows), que é uma parte separada da que desenha o jogo: impacto de poucos FPS (⚠️ medir no teste final). Cada clip de 20 s fica com uns 5–10 MB. A captura usa a API oficial de captura de ecrã do Windows: não lê a memória do jogo.
+- **Na cloud do piloto:** os clips vão para o espaço do piloto (privado por defeito, só ele vê). Espaço por plano (ex.: Grátis poucos clips, Pro mais, Equipa partilha com a equipa se ele quiser) — ⚠️ valores a definir com os custos de armazenamento. Clips antigos não guardados como favoritos apagam-se ao fim de um prazo (a definir).
+- **Partilhar nas redes:** botão para partilhar com um link e para descarregar. Versão **vertical 9:16** para Reels/TikTok/Shorts com a telemetria por cima (velocidade, mudança, delta, nome da curva), o logótipo LapsMate e o link de convite (4.9).
+- Opção que se pode desligar (para quem quer o máximo de FPS) e escolher que momentos gravar.
+- ⚠️ Confirmar as regras de vídeo dos jogos (EA, iRacing…) para partilhar imagens do jogo nas redes; para já, uso pessoal e partilha pelo próprio piloto.
+
 ## 5. Regras e regulamentos
 
 Duas camadas; vale a mais restritiva:
