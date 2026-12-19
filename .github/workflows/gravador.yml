@@ -23,8 +23,8 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup show active-toolchain || rustup toolchain install
-      - run: cargo test -p drivingai-recording -p drivingai-gravador
-      - run: cargo build --release -p drivingai-gravador
+      - run: cargo test --locked -p drivingai-recording -p drivingai-gravador
+      - run: cargo build --locked --release -p drivingai-gravador
       - uses: actions/upload-artifact@v4
         with:
           name: drivingai-gravador-windows

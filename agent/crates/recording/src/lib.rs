@@ -165,15 +165,18 @@ impl<R: Read> Iterator for Reader<R> {
         }
         let mut head = [0u8; 10];
         // Fim limpo: nenhum byte do próximo registo.
-        match self.input.read(&mut head[..1]) {
-            Ok(0) => {
-                self.done = true;
-                return None;
-            }
-            Ok(_) => {}
-            Err(e) => {
-                self.done = true;
-                return Some(Err(e.into()));
+        loop {
+            match self.input.read(&mut head[..1]) {
+                Ok(0) => {
+                    self.done = true;
+                    return None;
+                }
+                Ok(_) => break,
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+                Err(e) => {
+                    self.done = true;
+                    return Some(Err(e.into()));
+                }
             }
         }
         let result = (|| {

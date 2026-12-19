@@ -50,6 +50,32 @@ fn main() -> ExitCode {
 
 type Res = Result<(), Box<dyn std::error::Error>>;
 
+/// Verifica que só há opções conhecidas, todas com valor, e no máximo `max_positional`
+/// argumentos soltos.
+fn check_args(args: &[String], allowed: &[&str], max_positional: usize) -> Result<(), String> {
+    let mut i = 0;
+    let mut positional = 0;
+    while i < args.len() {
+        let a = &args[i];
+        if a.starts_with("--") {
+            if !allowed.contains(&a.as_str()) {
+                return Err(format!("opção desconhecida: {a}"));
+            }
+            if args.get(i + 1).is_none_or(|v| v.starts_with("--")) {
+                return Err(format!("falta o valor de {a}"));
+            }
+            i += 2;
+        } else {
+            positional += 1;
+            if positional > max_positional {
+                return Err(format!("argumento a mais: {a}"));
+            }
+            i += 1;
+        }
+    }
+    Ok(())
+}
+
 /// Lê `--nome valor` dos argumentos.
 fn opt<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
     args.windows(2)
@@ -88,6 +114,7 @@ fn now_unix_ms() -> u64 {
 }
 
 fn gravar(args: &[String]) -> Res {
+    check_args(args, &["--porta", "--saida", "--minutos"], 0)?;
     let port = port(args)?;
     let minutes: u64 = match opt(args, "--minutos") {
         None => 60,
@@ -101,15 +128,15 @@ fn gravar(args: &[String]) -> Res {
         Some(p) => PathBuf::from(p),
         None => PathBuf::from(format!("sessao-{}.dai", now_unix_ms() / 1000)),
     };
+    let socket = UdpSocket::bind(("127.0.0.1", port)).map_err(|e| {
+        format!("não consegui escutar 127.0.0.1:{port} ({e}). Outra app a usar a porta?")
+    })?;
     // create_new: nunca substitui um ficheiro que já existe.
     let file = OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&path)
         .map_err(|e| format!("não consegui criar {}: {e}", path.display()))?;
-    let socket = UdpSocket::bind(("127.0.0.1", port)).map_err(|e| {
-        format!("não consegui escutar 127.0.0.1:{port} ({e}). Outra app a usar a porta?")
-    })?;
     socket.set_read_timeout(Some(Duration::from_secs(1)))?;
 
     let mut writer = Writer::new(BufWriter::new(file), now_unix_ms())?;
@@ -118,7 +145,10 @@ fn gravar(args: &[String]) -> Res {
     let limit = Duration::from_secs(minutes * 60);
     let mut last_report = Instant::now();
     let mut last_flush = Instant::now();
-    let mut buf = [0u8; 4096];
+    // Buffer grande: um datagrama maior do que o buffer dá erro no Windows (WSAEMSGSIZE).
+    let mut buf = vec![0u8; 65_536];
+    let mut ignored = 0u64;
+    let mut consecutive_errors = 0u32;
     println!(
         "A gravar em {} (até {minutes} min). Joga normalmente; Ctrl+C para parar.",
         path.display()
@@ -127,7 +157,12 @@ fn gravar(args: &[String]) -> Res {
     while start.elapsed() < limit {
         match socket.recv_from(&mut buf) {
             Ok((n, _from)) => {
+                consecutive_errors = 0;
                 let datagram = &buf[..n];
+                if n > drivingai_recording::MAX_DATAGRAM {
+                    ignored += 1;
+                    continue;
+                }
                 writer.write(start.elapsed().as_micros() as u64, datagram)?;
                 summary.add(datagram);
             }
@@ -136,7 +171,15 @@ fn gravar(args: &[String]) -> Res {
                     e.kind(),
                     std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
                 ) => {}
-            Err(e) => return Err(e.into()),
+            // Outros erros (ex.: WSAECONNRESET no Windows) não param a gravação, salvo se repetirem.
+            Err(e) => {
+                consecutive_errors += 1;
+                ignored += 1;
+                if consecutive_errors >= 1000 {
+                    writer.flush()?;
+                    return Err(format!("demasiados erros seguidos a receber: {e}").into());
+                }
+            }
         }
         // Grava no disco a cada segundo: se o programa for fechado, perde-se no máximo 1 s.
         if last_flush.elapsed() >= Duration::from_secs(1) {
@@ -146,6 +189,9 @@ fn gravar(args: &[String]) -> Res {
         if last_report.elapsed() >= Duration::from_secs(5) {
             last_report = Instant::now();
             println!("{}", summary.one_line(writer.bytes_written()));
+            if ignored > 0 {
+                println!("  ({ignored} pacotes ignorados por erro ou tamanho)");
+            }
         }
     }
     writer.flush()?;
@@ -154,6 +200,7 @@ fn gravar(args: &[String]) -> Res {
 }
 
 fn info(args: &[String]) -> Res {
+    check_args(args, &[], 1)?;
     let path = positional(args).ok_or("indica o ficheiro .dai")?;
     let reader = Reader::new(BufReader::new(File::open(path)?))?;
     let mut summary = summary::Summary::default();
@@ -174,6 +221,7 @@ fn info(args: &[String]) -> Res {
 }
 
 fn reproduzir(args: &[String]) -> Res {
+    check_args(args, &["--porta", "--velocidade"], 1)?;
     let path = positional(args).ok_or("indica o ficheiro .dai")?;
     let port = port(args)?;
     let speed: f64 = match opt(args, "--velocidade") {
@@ -186,13 +234,17 @@ fn reproduzir(args: &[String]) -> Res {
     };
     let reader = Reader::new(BufReader::new(File::open(path)?))?;
     let socket = UdpSocket::bind(("127.0.0.1", 0))?;
-    let start = Instant::now();
+    // Relógio virtual: cada intervalo entre pacotes é limitado a 10 s (ficheiros corrompidos
+    // não podem pôr o programa a dormir para sempre nem causar overflow).
+    let mut clock = Instant::now();
+    let mut prev_us: Option<u64> = None;
     let mut sent = 0u64;
     println!("A reproduzir {path} para 127.0.0.1:{port} (×{speed}).");
     for rec in reader {
         let rec = rec?;
-        let due = Duration::from_secs_f64(rec.offset_us as f64 / 1e6 / speed);
-        if let Some(wait) = due.checked_sub(start.elapsed()) {
+        clock += replay_gap(prev_us, rec.offset_us, speed);
+        prev_us = Some(rec.offset_us);
+        if let Some(wait) = clock.checked_duration_since(Instant::now()) {
             std::thread::sleep(wait);
         }
         socket.send_to(&rec.data, ("127.0.0.1", port))?;
@@ -202,9 +254,47 @@ fn reproduzir(args: &[String]) -> Res {
     Ok(())
 }
 
+/// Tempo a esperar entre dois pacotes na reprodução, limitado a 10 s.
+fn replay_gap(prev_us: Option<u64>, now_us: u64, speed: f64) -> Duration {
+    let Some(prev) = prev_us else {
+        return Duration::ZERO;
+    };
+    let delta_s = now_us.saturating_sub(prev) as f64 / 1e6 / speed;
+    Duration::try_from_secs_f64(delta_s.min(10.0)).unwrap_or(Duration::ZERO)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn strict_arguments() {
+        assert!(check_args(&s(&["--porta", "1"]), &["--porta"], 0).is_ok());
+        assert!(check_args(&s(&["--minutos"]), &["--minutos"], 0).is_err());
+        assert!(
+            check_args(
+                &s(&["--minutos", "--porta", "1"]),
+                &["--minutos", "--porta"],
+                0
+            )
+            .is_err()
+        );
+        assert!(check_args(&s(&["--xpto", "1"]), &["--porta"], 0).is_err());
+        assert!(check_args(&s(&["a.dai", "b.dai"]), &[], 1).is_err());
+        assert!(check_args(&s(&["a.dai"]), &[], 1).is_ok());
+    }
+
+    #[test]
+    fn replay_gaps_are_bounded() {
+        assert_eq!(replay_gap(None, 5_000_000, 1.0), Duration::ZERO);
+        assert_eq!(
+            replay_gap(Some(0), 16_667, 1.0),
+            Duration::from_micros(16_667)
+        );
+        assert_eq!(replay_gap(Some(0), u64::MAX, 0.01), Duration::from_secs(10));
+        assert_eq!(replay_gap(Some(100), 50, 1.0), Duration::ZERO);
+        assert_eq!(replay_gap(Some(0), 2_000_000, 2.0), Duration::from_secs(1));
+    }
 
     fn s(v: &[&str]) -> Vec<String> {
         v.iter().map(|x| x.to_string()).collect()
