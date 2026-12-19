@@ -59,8 +59,11 @@ pub const MAX_RADIO_CHARS: usize = 240;
 pub const MAX_MICROSECTORS: usize = 100;
 
 fn num(out: &mut String, v: f32) {
-    if v.is_finite() {
-        let _ = write!(out, "{}", (v * 10.0).round() / 10.0);
+    // Arredonda primeiro: com valores enormes (pacote estragado) `v * 10` dá infinito,
+    // e `inf` não é JSON.
+    let r = (v * 10.0).round() / 10.0;
+    if r.is_finite() {
+        let _ = write!(out, "{r}");
     } else {
         out.push_str("null");
     }
@@ -193,6 +196,20 @@ mod tests {
             pos.to_json()
                 .ends_with(",\"x\":null,\"z\":-12.3,\"mapv\":3}")
         );
+        // Finitos mas enormes (pacote estragado): nada de `inf` no JSON.
+        let huge = LiveSnapshot {
+            speed_kmh: f32::MAX,
+            pos: Some((3.4e38, -3.4e38)),
+            ..Default::default()
+        };
+        let j = huge.to_json();
+        assert!(!j.contains("inf"), "{j}");
+        assert!(j.contains("\"v\":null") && j.contains("\"x\":null,\"z\":null"));
+        let map = TrackMap {
+            points: vec![(f32::MAX, 1.0)],
+            corners: vec![(1, f32::MAX, 0.0)],
+        };
+        assert_eq!(map.to_json(), "{\"pts\":[],\"corners\":[]}");
     }
 }
 
@@ -201,6 +218,11 @@ mod tests {
 pub struct TrackMap {
     pub points: Vec<(f32, f32)>,
     pub corners: Vec<(u8, f32, f32)>,
+}
+
+/// Coordenada aceitável no mapa (nenhuma pista mede mais de 1000 km).
+fn coord_ok(v: f32) -> bool {
+    v.is_finite() && v.abs() < 1.0e6
 }
 
 /// Máximo de pontos do contorno enviados ao ecrã.
@@ -212,7 +234,7 @@ impl TrackMap {
         o.push_str("{\"pts\":[");
         let mut first = true;
         for &(x, z) in self.points.iter().take(MAX_MAP_POINTS) {
-            if !(x.is_finite() && z.is_finite()) {
+            if !(coord_ok(x) && coord_ok(z)) {
                 continue;
             }
             if !first {
@@ -228,7 +250,7 @@ impl TrackMap {
         o.push_str("],\"corners\":[");
         let mut first = true;
         for &(n, x, z) in self.corners.iter().take(60) {
-            if !(x.is_finite() && z.is_finite()) {
+            if !(coord_ok(x) && coord_ok(z)) {
                 continue;
             }
             if !first {

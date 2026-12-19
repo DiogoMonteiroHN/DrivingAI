@@ -30,9 +30,13 @@ pub struct Pipeline {
     speaking_until_ms: u64,
     publish_every_ms: u64,
     last_publish_ms: Option<u64>,
-    said: Vec<String>,
-    /// Curvas já comentadas nesta volta (para o resumo do fim da volta não repetir).
-    said_corners: Vec<u8>,
+    /// Transcrição da sessão: o que o engenheiro disse, onde e sobre que curva.
+    said: Vec<Said>,
+    /// Sessão do tracker que este estado segue (muda: outra pista ou reinício).
+    generation: u32,
+    /// Condição (seco, chuva…) de cada volta fechada, para escolher outra referência
+    /// quando um flashback apaga a atual.
+    lap_condition: Vec<(u8, Condition)>,
     /// Trajetória da volta em curso: (distância, x, z).
     path: Vec<PathPoint>,
     path_lap: Option<u8>,
@@ -45,6 +49,23 @@ pub struct Pipeline {
 
 /// Ponto da trajetória: (distância na volta, x, z).
 type PathPoint = (f32, f32, f32);
+
+/// Uma frase dita pelo engenheiro, com o sítio onde foi dita (para um flashback a apagar).
+#[derive(Debug, Clone)]
+struct Said {
+    lap: u8,
+    distance_m: f32,
+    corner: Option<u8>,
+    text: String,
+}
+
+/// Máximo de frases guardadas na transcrição de uma sessão.
+const MAX_SAID: usize = 5_000;
+
+/// `a` vem antes de `b` (números de volta, com a volta 255 → 0).
+fn lap_before(a: u8, b: u8) -> bool {
+    a != b && b.wrapping_sub(a) < 128
+}
 
 /// Máximo de pontos da trajetória por volta.
 const MAX_PATH: usize = 6_000;
@@ -64,7 +85,8 @@ impl Pipeline {
             publish_every_ms: 1000 / u64::from(hz.clamp(5, 60)),
             last_publish_ms: None,
             said: Vec::new(),
-            said_corners: Vec::new(),
+            generation: 0,
+            lap_condition: Vec::new(),
             path: Vec::new(),
             path_lap: None,
             prev_path: None,
@@ -78,9 +100,10 @@ impl Pipeline {
         &mut self.prefs
     }
 
-    /// Tudo o que o engenheiro disse (para a transcrição; sem o que um flashback desfez).
-    pub fn transcript(&self) -> &[String] {
-        &self.said
+    /// Tudo o que o engenheiro disse nesta sessão (para a transcrição; sem o que um
+    /// flashback desfez).
+    pub fn transcript(&self) -> Vec<&str> {
+        self.said.iter().map(|s| s.text.as_str()).collect()
     }
 
     pub fn condition(&self) -> Condition {
@@ -115,20 +138,27 @@ impl Pipeline {
                 .set_condition(Condition::from_f1(s.weather, s.track_temperature));
         }
         let closed = self.tracker.push(&packet).cloned();
+        if self.tracker.session_generation() != self.generation {
+            self.new_session();
+        }
         if let Some(fb) = self.tracker.take_flashback() {
-            self.path.retain(|p| p.0 <= fb.distance_m);
-            // O que foi desfeito deixa de existir: nada do que estava para ser dito se diz.
-            self.arbiter.clear();
-            self.speaking_until_ms = 0;
+            self.undo_until(fb.lap, fb.distance_m);
         }
         if let Some(lap) = closed {
+            self.lap_condition.retain(|&(n, _)| n != lap.number);
+            self.lap_condition
+                .push((lap.number, self.coach.condition()));
             for call in self.coach.on_lap_closed(&lap, &self.prefs) {
-                if !self.said_corners.contains(&call.corner) {
+                // Não repete no resumo uma curva já comentada durante a volta.
+                let already = self
+                    .said
+                    .iter()
+                    .any(|s| s.lap == lap.number && s.corner == Some(call.corner));
+                if !already {
                     self.arbiter
                         .push(Message::from_call(call, now_ms), &self.prefs);
                 }
             }
-            self.said_corners.clear();
             self.maybe_update_map(&lap);
         }
         if matches!(packet, Packet::LapData(_)) {
@@ -162,11 +192,17 @@ impl Pipeline {
         ) {
             let (Decision::Say(m) | Decision::Interrupt(m)) = &dec;
             let text = m.text.clone();
-            if let Some(n) = m.key.strip_prefix("corner.").and_then(|n| n.parse().ok()) {
-                self.said_corners.push(n);
-            }
+            let corner = m.key.strip_prefix("corner.").and_then(|n| n.parse().ok());
             self.speaking_until_ms = now_ms + MS_PER_CHAR * text.chars().count() as u64;
-            self.said.push(text.clone());
+            if self.said.len() >= MAX_SAID {
+                self.said.drain(..MAX_SAID / 10);
+            }
+            self.said.push(Said {
+                lap: self.tracker.current_lap().unwrap_or(0),
+                distance_m: if d.is_finite() { d } else { 0.0 },
+                corner,
+                text: text.clone(),
+            });
             self.radio = text;
             out.push(dec);
         }
@@ -180,15 +216,79 @@ impl Pipeline {
         out
     }
 
+    /// Sessão nova (outra pista, reinício): esquece tudo o que era da anterior —
+    /// referência, curvas, mapa, rádio e transcrição.
+    fn new_session(&mut self) {
+        self.generation = self.tracker.session_generation();
+        let condition = self.coach.condition();
+        self.coach = LiveCoach::new();
+        self.coach.set_condition(condition);
+        self.arbiter.clear();
+        self.radio.clear();
+        self.speaking_until_ms = 0;
+        self.said.clear();
+        self.lap_condition.clear();
+        self.path.clear();
+        self.path_lap = None;
+        self.prev_path = None;
+        self.pos = None;
+        self.map_lap = None;
+        self.hub.publish_map(&TrackMap::default());
+        self.map_version = self.map_version.wrapping_add(1);
+    }
+
+    /// Flashback para (`lap`, `distance_m`): tudo o que aconteceu depois deixa de existir.
+    fn undo_until(&mut self, lap: u8, distance_m: f32) {
+        let after = |l: u8, d: f32| lap_before(lap, l) || (l == lap && d > distance_m);
+        self.path.retain(|p| p.0 <= distance_m);
+        let before = self.said.len();
+        self.said.retain(|s| !after(s.lap, s.distance_m));
+        if self.said.len() != before {
+            self.radio.clear();
+        }
+        // Nada do que estava para ser dito se diz.
+        self.arbiter.clear();
+        self.speaking_until_ms = 0;
+        // Se a referência era uma volta apagada, passa para a melhor que sobra (na mesma
+        // condição); sem nenhuma, fica sem referência até haver outra.
+        self.lap_condition.retain(|&(n, _)| lap_before(n, lap));
+        if self.coach.forget_laps_from(lap) {
+            let condition = self.coach.condition();
+            let best = self
+                .tracker
+                .laps()
+                .laps()
+                .iter()
+                .filter(|l| {
+                    l.usable()
+                        && self
+                            .lap_condition
+                            .iter()
+                            .any(|&(n, c)| n == l.number && c == condition)
+                })
+                .min_by_key(|l| l.time_ms)
+                .cloned();
+            if let Some(best) = best {
+                self.coach.set_reference(best);
+            }
+        }
+    }
+
     /// Junta o ponto atual à trajetória da volta.
     fn track_path(&mut self, lap: u8, d: f32) {
         if self.path_lap != Some(lap) {
-            if let Some(prev) = self.path_lap
-                && lap == prev.wrapping_add(1)
-            {
-                self.prev_path = Some((prev, std::mem::take(&mut self.path)));
+            let back = self.prev_path.as_ref().is_some_and(|(n, _)| *n == lap);
+            if back {
+                // Flashback para a volta anterior: retoma a trajetória dela.
+                self.path = self.prev_path.take().map(|(_, p)| p).unwrap_or_default();
+            } else {
+                if let Some(prev) = self.path_lap
+                    && lap == prev.wrapping_add(1)
+                {
+                    self.prev_path = Some((prev, std::mem::take(&mut self.path)));
+                }
+                self.path.clear();
             }
-            self.path.clear();
             self.path_lap = Some(lap);
         }
         let (Some((x, z)), true) = (self.pos, d.is_finite() && d >= 0.0) else {
@@ -251,7 +351,11 @@ impl Pipeline {
             .and_then(|r| r.time_at(last.distance_m))
             .map_or(0, |t| (last.time_ms as f32 - t).round() as i32);
         LiveSnapshot {
-            lap: laps.laps().last().map_or(1, |l| l.number.wrapping_add(1)),
+            lap: self
+                .tracker
+                .current_lap()
+                .or_else(|| laps.laps().last().map(|l| l.number.wrapping_add(1)))
+                .unwrap_or(1),
             lap_time_ms: last.time_ms,
             delta_ms,
             target_ms: reference.map(|r| r.time_ms),

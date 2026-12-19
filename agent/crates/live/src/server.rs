@@ -4,11 +4,13 @@
 //!   (rede local) tem de ser ligado à mão e exige um código de emparelhamento.
 //! - Só `GET` de 5 caminhos: `/`, `/app.js`, `/app.css`, `/map` (mapa da pista) e
 //!   `/events` (fluxo de dados).
-//! - Pedidos grandes, lentos ou estranhos são recusados; número de ecrãs limitado.
+//! - Pedidos grandes, lentos ou estranhos são recusados; número de ecrãs e de ligações
+//!   limitado; pedidos vindos de outros sites recusados; tentativas de código limitadas.
 //! - Os dados vão por Server-Sent Events a 20–30 atualizações por segundo.
 
+use std::collections::HashMap;
 use std::io::{self, Read, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
@@ -26,6 +28,19 @@ const MAX_REQUEST: usize = 8 * 1024;
 const READ_TIMEOUT: Duration = Duration::from_secs(3);
 /// Comentário de "ainda aqui" no fluxo, para o browser não fechar a ligação.
 const HEARTBEAT: Duration = Duration::from_secs(15);
+/// Ligações abertas ao mesmo tempo (pedidos + ecrãs); as que passam são fechadas logo.
+const MAX_CONNECTIONS: usize = 16;
+/// Pilha de cada thread de ligação (pouco: só lê um pedido e escreve respostas).
+const CONN_STACK: usize = 64 * 1024;
+/// Códigos errados por aparelho antes de ser bloqueado durante `LOCKOUT`.
+const MAX_CODE_FAILS: u32 = 10;
+const LOCKOUT: Duration = Duration::from_secs(60);
+/// Aparelhos de que se guardam tentativas falhadas (limite de memória).
+const MAX_TRACKED_IPS: usize = 256;
+/// Comprimento do código de emparelhamento (alfabeto de 32 símbolos: 60 bits).
+const CODE_LEN: usize = 12;
+/// Alfabeto do código: minúsculas e algarismos sem 0/o e 1/l, para se ler sem enganos.
+const CODE_ALPHABET: &[u8; 32] = b"23456789abcdefghijkmnpqrstuvwxyz";
 
 #[derive(Debug, Clone)]
 pub struct LiveConfig {
@@ -81,7 +96,8 @@ impl LiveHub {
         }
     }
 
-    fn map_json(&self) -> Arc<str> {
+    /// O mapa publicado, em JSON (o que o ecrã recebe em `/map`).
+    pub fn map_json(&self) -> Arc<str> {
         self.map
             .lock()
             .map(|m| m.clone())
@@ -124,6 +140,8 @@ impl LiveServer {
             interval: Duration::from_millis(1000 / u64::from(config.hz.clamp(5, 60))),
             max_clients: config.max_clients.max(1),
             clients: AtomicUsize::new(0),
+            connections: AtomicUsize::new(0),
+            fails: Mutex::new(HashMap::new()),
             stop: stop.clone(),
         });
         let thread = thread::Builder::new()
@@ -180,19 +198,65 @@ struct Ctx {
     interval: Duration,
     max_clients: usize,
     clients: AtomicUsize,
+    /// Ligações a ser tratadas agora (todas as threads de ligação).
+    connections: AtomicUsize,
+    /// Códigos errados por aparelho: (quantos, desde quando).
+    fails: Mutex<HashMap<IpAddr, (u32, Instant)>>,
     stop: Arc<AtomicBool>,
+}
+
+impl Ctx {
+    /// Está bloqueado por ter errado o código demasiadas vezes?
+    fn locked_out(&self, ip: IpAddr) -> bool {
+        let Ok(mut f) = self.fails.lock() else {
+            return true;
+        };
+        match f.get(&ip) {
+            Some(&(_, since)) if since.elapsed() >= LOCKOUT => {
+                f.remove(&ip);
+                false
+            }
+            Some(&(n, _)) => n >= MAX_CODE_FAILS,
+            None => false,
+        }
+    }
+
+    fn code_failed(&self, ip: IpAddr) {
+        if let Ok(mut f) = self.fails.lock() {
+            if f.len() >= MAX_TRACKED_IPS && !f.contains_key(&ip) {
+                f.retain(|_, (_, since)| since.elapsed() < LOCKOUT);
+                if f.len() >= MAX_TRACKED_IPS {
+                    // Demasiados aparelhos diferentes a errar: bloqueia os novos.
+                    return;
+                }
+            }
+            let e = f.entry(ip).or_insert((0, Instant::now()));
+            e.0 = e.0.saturating_add(1);
+            e.1 = Instant::now();
+        }
+    }
 }
 
 fn accept_loop(listener: TcpListener, ctx: Arc<Ctx>) {
     while !ctx.stop.load(Ordering::SeqCst) {
         match listener.accept() {
-            Ok((stream, _)) => {
-                let ctx = ctx.clone();
-                let _ = thread::Builder::new()
+            Ok((stream, peer)) => {
+                if ctx.connections.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
+                    ctx.connections.fetch_sub(1, Ordering::SeqCst);
+                    drop(stream);
+                    continue;
+                }
+                let ctx2 = ctx.clone();
+                let spawned = thread::Builder::new()
                     .name("ao-vivo-ecra".into())
+                    .stack_size(CONN_STACK)
                     .spawn(move || {
-                        let _ = handle(stream, &ctx);
+                        let _conn = Slot(&ctx2.connections);
+                        let _ = handle(stream, peer.ip(), &ctx2);
                     });
+                if spawned.is_err() {
+                    ctx.connections.fetch_sub(1, Ordering::SeqCst);
+                }
             }
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
                 thread::sleep(Duration::from_millis(25));
@@ -210,18 +274,24 @@ impl Drop for Slot<'_> {
     }
 }
 
-fn handle(mut s: TcpStream, ctx: &Ctx) -> io::Result<()> {
+fn handle(mut s: TcpStream, peer: IpAddr, ctx: &Ctx) -> io::Result<()> {
     s.set_nonblocking(false)?;
+    s.set_nodelay(true)?;
     s.set_read_timeout(Some(READ_TIMEOUT))?;
     s.set_write_timeout(Some(Duration::from_secs(5)))?;
     let req = match read_request(&mut s) {
         Ok(r) => r,
         Err(status) => return respond(&mut s, status, "text/plain", ""),
     };
-    let (method, target, host) = match parse(&req) {
-        Some(p) => p,
-        None => return respond(&mut s, 400, "text/plain", ""),
+    let Some(req) = parse(&req) else {
+        return respond(&mut s, 400, "text/plain", "");
     };
+    let Request {
+        method,
+        target,
+        host,
+        cross_site,
+    } = req;
     if method != "GET" {
         return respond(&mut s, 405, "text/plain", "");
     }
@@ -229,16 +299,33 @@ fn handle(mut s: TcpStream, ctx: &Ctx) -> io::Result<()> {
     if !ctx.lan && !local_host_ok(&host, ctx.port) {
         return respond(&mut s, 403, "text/plain", "");
     }
+    // Páginas de outros sites abertas no mesmo browser não usam este servidor.
+    if cross_site {
+        return respond(&mut s, 403, "text/plain", "");
+    }
     let (path, query) = target.split_once('?').unwrap_or((target.as_str(), ""));
+    // Os ficheiros estáticos não têm dados: o browser pede-os sem o `?k=` da página.
+    let is_static = matches!(path, "/app.js" | "/app.css");
     if let Some(code) = &ctx.code
-        && !query_has_code(query, code)
+        && !is_static
     {
-        return respond(
-            &mut s,
-            401,
-            "text/plain; charset=utf-8",
-            "Código em falta ou errado.",
-        );
+        if ctx.locked_out(peer) {
+            return respond(
+                &mut s,
+                429,
+                "text/plain; charset=utf-8",
+                "Demasiadas tentativas. Espera um minuto.",
+            );
+        }
+        if !query_has_code(query, code) {
+            ctx.code_failed(peer);
+            return respond(
+                &mut s,
+                401,
+                "text/plain; charset=utf-8",
+                "Código em falta ou errado.",
+            );
+        }
     }
     match path {
         "/" => respond(&mut s, 200, "text/html; charset=utf-8", INDEX_HTML),
@@ -283,7 +370,16 @@ fn read_request(s: &mut TcpStream) -> Result<String, u16> {
     String::from_utf8(buf).map_err(|_| 400)
 }
 
-fn parse(req: &str) -> Option<(String, String, String)> {
+struct Request {
+    method: String,
+    target: String,
+    host: String,
+    /// O pedido vem de uma página de outro site (`Origin` diferente ou
+    /// `Sec-Fetch-Site: cross-site`).
+    cross_site: bool,
+}
+
+fn parse(req: &str) -> Option<Request> {
     let mut lines = req.split("\r\n");
     let mut first = lines.next()?.split(' ');
     let method = first.next()?.to_string();
@@ -291,12 +387,27 @@ fn parse(req: &str) -> Option<(String, String, String)> {
     if !first.next()?.starts_with("HTTP/1.") || target.len() > 512 || !target.starts_with('/') {
         return None;
     }
-    let host = lines
-        .filter_map(|l| l.split_once(':'))
-        .find(|(k, _)| k.eq_ignore_ascii_case("host"))
-        .map(|(_, v)| v.trim().to_ascii_lowercase())
-        .unwrap_or_default();
-    Some((method, target, host))
+    let mut host = String::new();
+    let mut origin = None;
+    let mut fetch_site = None;
+    for (k, v) in lines.filter_map(|l| l.split_once(':')) {
+        let v = v.trim().to_ascii_lowercase();
+        if k.eq_ignore_ascii_case("host") {
+            host = v;
+        } else if k.eq_ignore_ascii_case("origin") {
+            origin = Some(v);
+        } else if k.eq_ignore_ascii_case("sec-fetch-site") {
+            fetch_site = Some(v);
+        }
+    }
+    let cross_site = fetch_site.as_deref() == Some("cross-site")
+        || origin.is_some_and(|o| o != format!("http://{host}"));
+    Some(Request {
+        method,
+        target,
+        host,
+        cross_site,
+    })
 }
 
 fn local_host_ok(host: &str, port: u16) -> bool {
@@ -321,18 +432,25 @@ fn constant_eq(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
-/// Código de 8 dígitos, a partir da aleatoriedade do sistema (via `RandomState`).
+/// Código de 12 símbolos (60 bits), a partir da aleatoriedade do sistema: cada
+/// `RandomState` novo tem chaves tiradas do sistema operativo (com a hora à mistura).
 fn pairing_code() -> String {
     use std::collections::hash_map::RandomState;
     use std::hash::{BuildHasher, Hasher};
-    let mut h = RandomState::new().build_hasher();
-    h.write_u128(
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0),
-    );
-    format!("{:08}", h.finish() % 100_000_000)
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let mut bits: u128 = 0;
+    for i in 0..2u8 {
+        let mut h = RandomState::new().build_hasher();
+        h.write_u128(now);
+        h.write_u8(i);
+        bits = (bits << 64) | u128::from(h.finish());
+    }
+    (0..CODE_LEN)
+        .map(|i| char::from(CODE_ALPHABET[((bits >> (5 * i)) & 31) as usize]))
+        .collect()
 }
 
 const SECURITY_HEADERS: &str = "X-Content-Type-Options: nosniff\r\n\
@@ -350,6 +468,7 @@ fn respond(s: &mut TcpStream, status: u16, ctype: &str, body: &str) -> io::Resul
         404 => "Not Found",
         405 => "Method Not Allowed",
         408 => "Request Timeout",
+        429 => "Too Many Requests",
         431 => "Request Header Fields Too Large",
         _ => "Service Unavailable",
     };
@@ -369,13 +488,17 @@ fn stream_events(s: &mut TcpStream, ctx: &Ctx) -> io::Result<()> {
     s.write_all(head.as_bytes())?;
     let mut last_version = u64::MAX;
     let mut last_beat = Instant::now();
+    let mut msg = Vec::with_capacity(4096);
     while !ctx.stop.load(Ordering::SeqCst) {
         let (v, json) = ctx.hub.get();
         if v != last_version {
             last_version = v;
-            s.write_all(b"data: ")?;
-            s.write_all(json.as_bytes())?;
-            s.write_all(b"\n\n")?;
+            // Uma só escrita por mensagem (com TCP_NODELAY): sem atrasos de Nagle.
+            msg.clear();
+            msg.extend_from_slice(b"data: ");
+            msg.extend_from_slice(json.as_bytes());
+            msg.extend_from_slice(b"\n\n");
+            s.write_all(&msg)?;
             s.flush()?;
             last_beat = Instant::now();
         } else if last_beat.elapsed() >= HEARTBEAT {

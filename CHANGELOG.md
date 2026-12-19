@@ -3,6 +3,7 @@
 Por parte do produto. Cada PR juntado ao `main` acrescenta uma linha aqui. A versão pública, em linguagem simples, fica em `docs/novidades/` e só aparece no site depois de aprovada no Super Admin.
 
 ## App para Windows (agente)
+- 2026-12-19 — Passo 9: ecrã ao vivo no browser (127.0.0.1; tablet/telemóvel na rede local com código de 12 símbolos e limite de tentativas), mapa da pista pela melhor volta, agente ligado de ponta a ponta (`drivingai-gravador ao-vivo`); sessão nova esquece a pista anterior; flashbacks apagam rádio e transcrição do que foi desfeito
 - 2026-12-19 — Passo 6: árbitro de mensagens (uma só voz): segurança primeiro, retas por defeito, nada em cima de nada
 - 2026-12-19 — Passo 5: motor de regras por curva (placas de travagem, mudança, velocidade), treinador ao vivo, preferências do piloto, referência por condição (#10)
 - 2026-12-19 — Passo 4: voltas por distância, microsetores, volta ideal, leitura de sessões F1 25 (#8)

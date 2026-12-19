@@ -1,6 +1,6 @@
 # Estado do projeto — para continuar noutra conta/sessão
 
-> Atualizado no fim de cada passo. Última atualização: **19/12/2026**.
+> Atualizado no fim de cada passo. Última atualização: **19/12/2026** (conta nova: código nesta sessão; vídeo, vozes e painel de progresso em sessões próprias).
 > Regra do Diogo: **tudo fica no GitHub**, para poder continuar com outra conta Claude quando esta acabar os tokens.
 
 ## Onde está tudo
@@ -20,8 +20,8 @@
 ## Em curso
 | O quê | Branch | Estado |
 |---|---|---|
-| Passo 9 — ecrã ao vivo no browser | `passo/09-ao-vivo` | Feito: servidor seguro (127.0.0.1; rede local com código), página Canvas, `drivingai-pipeline` (jogo → voltas → treinador → árbitro → rádio + ecrã) e comando `drivingai-gravador ao-vivo [sessão.dai]`. Testado com `scripts/gerar_sessao_simulada.py`. Falta: mapa da pista pela trajetória, revisão independente, PR. |
-| Biblioteca de vozes (Gemini TTS via MuAPI, 4 línguas) | `passo/voz-biblioteca` | Feita por outra sessão (session_01L7eHnRyUFUFbZC5CehXqLc, nesta conta). Amostra PT-PT para o Diogo aprovar; regravar cortadas; originais em ZIP numa release do GitHub. Glossário por país em `docs/localizacao/`. |
+| Passo 9 — ecrã ao vivo no browser | `passo/09-ao-vivo` → `hnferramentas/peaceful-fermi-ww2ek8` | Feito e revisto: servidor seguro, página Canvas (CPU, para quando o separador está escondido), mapa da pista, pipeline de ponta a ponta. Revisão independente feita e corrigida (modo tablet, sessão nova, flashbacks, limites de ligações e de tentativas do código). 140 testes. Falta: PR para o `main` (à espera do Diogo) e teste no PC com o jogo real. Desvio ao §4.5 a decidir: usa SSE/JSON em vez de WebSocket binário, e a página está em `/` em vez de `/ao-vivo`. |
+| Biblioteca de vozes (Gemini TTS via MuAPI, 4 línguas) | `passo/voz-biblioteca` | Continua na sessão "LapsMate — vozes do engenheiro" (conta nova, 19/12). Amostra PT-PT para o Diogo aprovar; regravar cortadas; originais em ZIP numa release do GitHub. Glossário por país em `docs/localizacao/`. |
 | Tarefa semanal (segunda 10:51, Lisboa) | — | Procura frases novas e grava o que falta (< 5 $). Pertence a esta conta: recriar na outra conta se for preciso (texto do pedido em `docs/ESTADO.md` → anexo). |
 
 ## A seguir (fase 1, agente no Windows)

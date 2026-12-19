@@ -113,6 +113,24 @@ impl LiveCoach {
         &self.corners
     }
 
+    /// Um flashback apagou as voltas com número `>= n`: esquece as referências que eram
+    /// dessas voltas (nesta condição e nas outras). Devolve `true` se a referência atual
+    /// foi esquecida (fica sem conselhos de curva até haver outra).
+    pub fn forget_laps_from(&mut self, n: u8) -> bool {
+        let gone = |l: &Lap| l.number.wrapping_sub(n) < 100;
+        self.others.retain(|_, (r, _)| !gone(r));
+        if !self.reference.as_ref().is_some_and(gone) {
+            return false;
+        }
+        self.reference = None;
+        self.corners.clear();
+        self.said_before.clear();
+        self.pending_before.clear();
+        self.next = 0;
+        self.calls_this_lap = 0;
+        true
+    }
+
     /// Usa esta volta como referência (melhor volta ou volta-alvo).
     pub fn set_reference(&mut self, lap: Lap) -> bool {
         self.install(lap, false)

@@ -209,3 +209,170 @@ fn track_map_is_drawn_from_the_reference_lap() {
     assert!(s.map_version >= 1, "mapa publicado");
     assert!(s.pos.is_some());
 }
+
+fn with_uid(mut b: Vec<u8>, uid: u64) -> Vec<u8> {
+    b[7..15].copy_from_slice(&uid.to_le_bytes());
+    b
+}
+
+/// Distância de um pacote Lap Data gerado por `lap_data` (`None` noutros pacotes).
+fn dist_of(b: &[u8]) -> Option<f32> {
+    (b.len() == 1399).then(|| f32::from_le_bytes(b[49..53].try_into().unwrap()))
+}
+
+#[test]
+fn track_map_has_the_track_shape_and_the_corners() {
+    let hub = LiveHub::new();
+    let mut p = Pipeline::new(hub.clone(), DriverPrefs::default(), 25);
+    let mut now = 0u64;
+    let mut last = 0u32;
+    p.on_datagram(&session(0, 30), now);
+    for n in 1..=2u8 {
+        let (packets, t) = lap(n, &TRACK, last, now);
+        for (ts, b) in packets {
+            p.on_datagram(&b, ts);
+            now = ts;
+        }
+        last = t + u32::from(n);
+    }
+    p.on_datagram(&lap_data(3, 0.0, 0, last), now + 20);
+    let map = hub.map_json();
+    let pts = map.matches("],[").count();
+    assert!(pts > 300, "contorno com pontos a cada 10 m: {pts}");
+    // Cada curva fica no sítio do ápice (raio da pista circular: 637 m).
+    for (apex, ..) in TRACK {
+        let n = n_of(apex);
+        let (x, z) = circle(apex);
+        let key = format!("[{n},");
+        let corners = &map[map.find("\"corners\":").expect("curvas")..];
+        let at = corners
+            .find(&key)
+            .unwrap_or_else(|| panic!("curva {n} em {corners}"));
+        let rest = &corners[at + key.len()..];
+        let nums: Vec<f32> = rest
+            .split(']')
+            .next()
+            .unwrap()
+            .split(',')
+            .map(|v| v.parse().unwrap())
+            .collect();
+        assert!(
+            (nums[0] - x).abs() < 15.0 && (nums[1] - z).abs() < 15.0,
+            "curva {n}: {nums:?} vs ({x}, {z})"
+        );
+    }
+}
+
+/// Número da curva com este ápice (pela ordem da pista).
+fn n_of(apex: f32) -> u8 {
+    TRACK.iter().position(|c| c.0 == apex).unwrap() as u8 + 1
+}
+
+#[test]
+fn a_new_session_forgets_the_old_track() {
+    let hub = LiveHub::new();
+    let mut p = Pipeline::new(hub.clone(), DriverPrefs::default(), 25);
+    let mut slow = TRACK;
+    slow[0].3 = 22.0;
+    let mut now = 0u64;
+    let mut last = 0u32;
+    p.on_datagram(&session(0, 30), now);
+    for (i, c) in [TRACK, slow].iter().enumerate() {
+        let (packets, t) = lap(i as u8 + 1, c, last, now);
+        for (ts, b) in packets {
+            p.on_datagram(&b, ts);
+            now = ts;
+        }
+        last = t + i as u32;
+    }
+    p.on_datagram(&lap_data(3, 0.0, 0, last), now + 20);
+    let before = p.snapshot();
+    assert!(before.target_ms.is_some() && before.map_version >= 1);
+    assert!(!p.transcript().is_empty());
+    // Outra pista: sessão nova.
+    p.on_datagram(&with_uid(session(0, 30), 43), now + 40);
+    let after = p.snapshot();
+    assert_eq!(after.target_ms, None, "sem o alvo da pista anterior");
+    assert_eq!(after.ideal_ms, None);
+    assert_eq!(after.radio, "");
+    assert!(after.map_version > before.map_version);
+    assert_eq!(&*hub.map_json(), "{\"pts\":[],\"corners\":[]}");
+    assert!(p.transcript().is_empty(), "transcrição é por sessão");
+}
+
+#[test]
+fn a_flashback_erases_what_the_engineer_said_after_that_point() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut slow = TRACK;
+    slow[0].3 = 22.0; // trava cedo na curva 1
+    let mut now = 0u64;
+    p.on_datagram(&session(0, 30), now);
+    let (packets, t1) = lap(1, &TRACK, 0, now);
+    for (ts, b) in packets {
+        p.on_datagram(&b, ts);
+        now = ts;
+    }
+    // Volta 2 até aos 1200 m: o engenheiro comenta a curva 1.
+    let (packets, _) = lap(2, &slow, t1, now);
+    for (ts, b) in packets {
+        if dist_of(&b).is_some_and(|d| d > 1200.0) {
+            break;
+        }
+        p.on_datagram(&b, ts);
+        now = ts;
+    }
+    assert!(
+        p.transcript().iter().any(|t| t.starts_with("Curva 1:")),
+        "{:?}",
+        p.transcript()
+    );
+    // Flashback para os 300 m da volta 2 e volta refeita como a referência.
+    let (redo, _) = lap(2, &TRACK, t1, 0);
+    let mut first = true;
+    for (ts, b) in redo {
+        if !dist_of(&b).is_none_or(|d| d >= 300.0) && first {
+            continue;
+        }
+        first = false;
+        p.on_datagram(&b, now + 20 + ts);
+    }
+    assert!(
+        p.transcript().iter().all(|t| !t.starts_with("Curva 1:")),
+        "o que foi desfeito não fica na transcrição: {:?}",
+        p.transcript()
+    );
+    assert!(!p.snapshot().radio.starts_with("Curva 1:"));
+}
+
+#[test]
+fn a_flashback_into_the_reference_lap_falls_back_to_the_previous_best() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut slower = TRACK;
+    slower[1].1 = 140.0; // volta 1 mais lenta na curva 2
+    let mut now = 0u64;
+    p.on_datagram(&session(0, 30), now);
+    let (packets, t1) = lap(1, &slower, 0, now);
+    for (ts, b) in packets {
+        p.on_datagram(&b, ts);
+        now = ts;
+    }
+    let (packets, t2) = lap(2, &TRACK, t1, now);
+    for (ts, b) in packets {
+        p.on_datagram(&b, ts);
+        now = ts;
+    }
+    assert!(t2 < t1);
+    // Volta 3 começa (a volta 2 fecha com o tempo oficial e passa a ser o alvo).
+    for k in 0..5u32 {
+        p.on_datagram(&lap_data(3, k as f32 * 10.0, k * 100, t2 + 1), now + 20);
+        now += 20;
+    }
+    assert_eq!(p.snapshot().target_ms, Some(t2 + 1));
+    assert_eq!(p.snapshot().lap, 3);
+    // Flashback para os 3900 m da volta 2: ela deixa de existir até ser acabada.
+    p.on_datagram(&lap_data(2, 3900.0, t2 - 1000, t1), now + 20);
+    let s = p.snapshot();
+    assert_eq!(s.lap, 2);
+    assert_eq!(s.target_ms, Some(t1), "volta 1 passa a ser o alvo");
+    assert!(s.ideal_ms.is_some_and(|i| i <= t1));
+}

@@ -250,3 +250,15 @@ fn muting_the_first_problem_still_says_the_next_one() {
     assert_ne!(c1.1.topic, Topic::Braking);
     assert!(!c1.1.text.contains("trava"), "{}", c1.1.text);
 }
+
+#[test]
+fn a_flashback_forgets_references_from_erased_laps() {
+    let mut coach = LiveCoach::new();
+    assert!(coach.set_reference(make_lap(3, &track())));
+    assert!(!coach.forget_laps_from(4), "a volta 3 continua a existir");
+    assert!(coach.reference().is_some());
+    assert!(coach.forget_laps_from(3));
+    assert!(coach.reference().is_none() && coach.corners().is_empty());
+    // Sem referência, nada a dizer (e nada rebenta).
+    assert!(drive(&mut coach, &slow_turn1(), &DriverPrefs::default()).is_empty());
+}

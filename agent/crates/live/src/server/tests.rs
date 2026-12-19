@@ -147,14 +147,15 @@ fn limits_the_number_of_screens() {
 fn lan_mode_needs_the_pairing_code() {
     let (s, _) = start(true);
     let code = s.pairing_code().expect("código").to_string();
-    assert_eq!(code.len(), 8);
+    assert_eq!(code.len(), CODE_LEN);
+    assert!(code.bytes().all(|c| CODE_ALPHABET.contains(&c)));
     assert!(s.url("192.168.1.10").ends_with(&format!("/?k={code}")));
     let a = s.addr();
     let no = raw(a, "GET / HTTP/1.1\r\nHost: 192.168.1.10\r\n\r\n");
     assert!(no.starts_with("HTTP/1.1 401"));
     let wrong = raw(
         a,
-        "GET /?k=00000000x HTTP/1.1\r\nHost: 192.168.1.10\r\n\r\n",
+        "GET /?k=zzzzzzzzzzzz HTTP/1.1\r\nHost: 192.168.1.10\r\n\r\n",
     );
     assert!(wrong.starts_with("HTTP/1.1 401"));
     let ok = raw(
@@ -187,4 +188,87 @@ fn serves_the_track_map() {
         r.contains("{\"pts\":[[0,0],[10,5.5]],\"corners\":[[1,10,5.5]]}"),
         "{r}"
     );
+}
+
+#[test]
+fn lan_page_loads_its_files_without_the_code() {
+    // O browser abre `/?k=CODE`, mas pede `app.js` e `app.css` sem o `?k=`.
+    let (s, _) = start(true);
+    let a = s.addr();
+    for path in ["/app.js", "/app.css"] {
+        let r = raw(
+            a,
+            &format!("GET {path} HTTP/1.1\r\nHost: 192.168.1.10\r\n\r\n"),
+        );
+        assert!(r.starts_with("HTTP/1.1 200"), "{path}: {r}");
+    }
+    // Os ficheiros referidos pela página são mesmo estes.
+    assert!(INDEX_HTML.contains("href=\"app.css\"") && INDEX_HTML.contains("src=\"app.js\""));
+    // Os dados continuam a precisar do código.
+    for path in ["/map", "/events"] {
+        let r = raw(
+            a,
+            &format!("GET {path} HTTP/1.1\r\nHost: 192.168.1.10\r\n\r\n"),
+        );
+        assert!(r.starts_with("HTTP/1.1 401"), "{path}: {r}");
+    }
+}
+
+#[test]
+fn wrong_codes_are_limited() {
+    let (s, _) = start(true);
+    let a = s.addr();
+    let code = s.pairing_code().unwrap().to_string();
+    for _ in 0..MAX_CODE_FAILS {
+        let r = raw(a, "GET /?k=errado HTTP/1.1\r\nHost: 192.168.1.10\r\n\r\n");
+        assert!(r.starts_with("HTTP/1.1 401"), "{r}");
+    }
+    // Bloqueado: nem o código certo passa durante um minuto.
+    let r = raw(
+        a,
+        &format!("GET /?k={code} HTTP/1.1\r\nHost: 192.168.1.10\r\n\r\n"),
+    );
+    assert!(r.starts_with("HTTP/1.1 429"), "{r}");
+}
+
+#[test]
+fn refuses_requests_from_other_sites() {
+    let (s, _) = start(false);
+    let a = s.addr();
+    let p = a.port();
+    let evil = raw(
+        a,
+        &format!(
+            "GET /events HTTP/1.1\r\nHost: 127.0.0.1:{p}\r\nOrigin: https://mau.example\r\n\r\n"
+        ),
+    );
+    assert!(evil.starts_with("HTTP/1.1 403"), "{evil}");
+    let cross = raw(
+        a,
+        &format!("GET /map HTTP/1.1\r\nHost: 127.0.0.1:{p}\r\nSec-Fetch-Site: cross-site\r\n\r\n"),
+    );
+    assert!(cross.starts_with("HTTP/1.1 403"), "{cross}");
+    let same = raw(
+        a,
+        &format!(
+            "GET /map HTTP/1.1\r\nHost: 127.0.0.1:{p}\r\nOrigin: http://127.0.0.1:{p}\r\nSec-Fetch-Site: same-origin\r\n\r\n"
+        ),
+    );
+    assert!(same.starts_with("HTTP/1.1 200"), "{same}");
+}
+
+#[test]
+fn limits_open_connections() {
+    let (s, _) = start(false);
+    let a = s.addr();
+    // Ligações que não enviam nada ocupam todos os lugares…
+    let idle: Vec<TcpStream> = (0..MAX_CONNECTIONS)
+        .map(|_| TcpStream::connect(a).unwrap())
+        .collect();
+    std::thread::sleep(Duration::from_millis(200));
+    // …e a seguinte é fechada logo, sem resposta.
+    assert!(get(a, "/").is_empty());
+    drop(idle);
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(get(a, "/").starts_with("HTTP/1.1 200"));
 }
