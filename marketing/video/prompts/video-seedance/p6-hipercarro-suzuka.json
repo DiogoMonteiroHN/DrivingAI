@@ -1,0 +1,8 @@
+{
+ "prompt": "Aerial drone view: the endurance hypercar flows left-right-left through a sequence of fast S-bends, touching the red and white kerbs only at the apexes; the drone follows smoothly from above and behind. Sound: hybrid prototype engine at high revs, brief lift and re-acceleration between the bends.\nPhysics and realism: ONE continuous shot, no cuts. The car is a rigid, solid object: its body shape, wheels, wings and livery never change, bend or morph. All four wheels stay in contact with the asphalt and visibly spin at a speed that matches the car's speed; the front wheels steer into the corner. The car follows a smooth, believable racing line through the corner, with natural weight transfer (nose dips under braking, body leans slightly in the corner). No sliding, no drifting, no spinning, no crashes, no smoke clouds, no flying debris. Real motorsport footage look, natural motion blur, stable camera.\nKeep the car design, the LapsMate livery and the letters exactly as in the image; do not add any other text, logos, numbers or brands. Warm golden colour grade, no blue tones.\nAudio: realistic engine and track sound only. NO dialogue, NO speech, NO voices, NO radio, NO music, NO narration.",
+ "images_list": [
+  "https://cdn.muapi.ai/outputs/generated/81c1082a-c134-47ce-bf7c-974a7d99b9cf_29453d2b.jpg"
+ ],
+ "aspect_ratio": "9:16",
+ "duration": 5
+}

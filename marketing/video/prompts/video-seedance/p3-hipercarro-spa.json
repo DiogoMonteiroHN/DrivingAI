@@ -1,0 +1,8 @@
+{
+ "prompt": "The endurance hypercar climbs a fast uphill sweeping bend through a pine forest at golden hour. Fixed trackside camera that pans smoothly to follow it as it passes. Sound: deep hybrid prototype engine with a strong Doppler pass-by, birds faintly in the forest.\nPhysics and realism: ONE continuous shot, no cuts. The car is a rigid, solid object: its body shape, wheels, wings and livery never change, bend or morph. All four wheels stay in contact with the asphalt and visibly spin at a speed that matches the car's speed; the front wheels steer into the corner. The car follows a smooth, believable racing line through the corner, with natural weight transfer (nose dips under braking, body leans slightly in the corner). No sliding, no drifting, no spinning, no crashes, no smoke clouds, no flying debris. Real motorsport footage look, natural motion blur, stable camera.\nKeep the car design, the LapsMate livery and the letters exactly as in the image; do not add any other text, logos, numbers or brands. Warm golden colour grade, no blue tones.\nAudio: realistic engine and track sound only. NO dialogue, NO speech, NO voices, NO radio, NO music, NO narration.",
+ "images_list": [
+  "https://cdn.muapi.ai/outputs/generated/cd4ea59f-70ab-4698-8378-fad2c0dafb2b_be53bcd4.jpg"
+ ],
+ "aspect_ratio": "9:16",
+ "duration": 5
+}

@@ -1,0 +1,8 @@
+{
+ "prompt": "Chase camera behind the open-wheel single-seater at the end of a long straight lined with trees and old grandstands. The car brakes hard in a straight line as it passes the 100 brake marker board on the right verge, nose dipping, rear light flashing, then turns in smoothly to the chicane ahead, touching the kerb only at the apex. Sound: high-revving hybrid engine, quick downshifts with blips, light tyre squeal under braking.\nPhysics and realism: ONE continuous shot, no cuts. The car is a rigid, solid object: its body shape, wheels, wings and livery never change, bend or morph. All four wheels stay in contact with the asphalt and visibly spin at a speed that matches the car's speed; the front wheels steer into the corner. The car follows a smooth, believable racing line through the corner, with natural weight transfer (nose dips under braking, body leans slightly in the corner). No sliding, no drifting, no spinning, no crashes, no smoke clouds, no flying debris. Real motorsport footage look, natural motion blur, stable camera.\nKeep the car design, the LapsMate livery and the letters exactly as in the image; do not add any other text, logos, numbers or brands. Warm golden colour grade, no blue tones.\nAudio: realistic engine and track sound only. NO dialogue, NO speech, NO voices, NO radio, NO music, NO narration.",
+ "images_list": [
+  "https://cdn.muapi.ai/outputs/generated/6fa7cf87-429d-4bb3-bdcc-5d020b245f28_8e556a6b.jpg"
+ ],
+ "aspect_ratio": "9:16",
+ "duration": 5
+}
