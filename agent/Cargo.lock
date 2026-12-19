@@ -33,5 +33,14 @@ name = "drivingai-recording"
 version = "0.1.0"
 
 [[package]]
+name = "drivingai-session"
+version = "0.1.0"
+dependencies = [
+ "drivingai-core",
+ "drivingai-recording",
+ "drivingai-telemetry-f1",
+]
+
+[[package]]
 name = "drivingai-telemetry-f1"
 version = "0.1.0"

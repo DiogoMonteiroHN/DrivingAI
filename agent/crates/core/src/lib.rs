@@ -2,6 +2,10 @@
 //!
 //! Tudo é indexado pela distância na volta (metros), nunca pelo tempo.
 
+pub mod lap;
+
+pub use lap::{Lap, Sample, SessionLaps};
+
 /// Número de microsetores por volta por defeito (8 por setor).
 pub const DEFAULT_MICROSECTORS: usize = 24;
 
