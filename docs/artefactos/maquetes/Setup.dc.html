@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Setup para a corrida</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;family=Barlow+Semi+Condensed:ital,wght@1,700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#2A2724}
+a{color:#F4EFE6}a:hover{color:#FFFFFF}
+.n{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+.lbl{font:600 11px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#AFA698}
+</style>
+</helmet>
+<div style="min-height: 1100px; background: #2A2724; color: #F4EFE6; font-family: Inter, sans-serif">
+<header style="display: flex; flex-wrap: wrap; align-items: stretch; border-bottom: 1px solid #47423B">
+<span style="padding: 14px 24px;  border-right: 1px solid #47423B"><span style="display:inline-flex;align-items:center;gap:10px"><img src="/_blob/227c4d659ecd2121d2773ad1393c9441" alt="" style="height:25px;display:block"><span style="font-family:'Barlow Semi Condensed',sans-serif;font-style:italic;font-weight:700;font-size:22px;letter-spacing:0">LapsMate</span></span></span>
+<nav style="display: flex; flex-wrap: wrap">
+<a href="Live.dc.html" style="padding: 18px 20px; text-decoration: none; font-size: 14px; color: #D9D1C4">Ao vivo</a>
+<a href="Dashboard.dc.html" style="padding: 18px 20px; text-decoration: none; font-size: 14px; color: #D9D1C4">Sessões</a>
+<a href="#" style="padding: 18px 20px; text-decoration: none; font-size: 14px; font-weight: 600; box-shadow: inset 0 -3px 0 #F4EFE6">Setup</a>
+<a href="#" style="padding: 18px 20px; text-decoration: none; font-size: 14px; color: #D9D1C4">Progresso</a>
+</nav>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; border-bottom: 1px solid #47423B">
+<div style="flex: 2 1 560px; padding: 28px 24px; border-right: 1px solid #47423B">
+<div class="lbl">Depois da qualificação · corrida de 44 voltas · seco</div>
+<h1 class="n" style="margin: 8px 0 0; font-size: 56px; font-weight: 700; line-height: 1">3 MUDANÇAS PARA A CORRIDA</h1>
+<p style="margin: 12px 0 0; font-size: 16px; color: #D9D1C4; line-height: 1.55; max-width: 620px">O carro está em parc fermé: como na F1 real, depois da qualificação só se mudam algumas coisas. Só sugerimos o que é permitido.</p>
+</div>
+<div style="flex: 1 1 320px; padding: 28px 24px">
+<div class="lbl">Regras aplicadas</div>
+<div style="margin-top: 8px; font-size: 15px; line-height: 1.6">FIA F1 2026 · art. B3.5 e Apêndice B2<br>EA SPORTS F1® 25 · parc fermé ligado</div>
+<a href="#" style="display: inline-block; margin-top: 8px; font-size: 14px; color: #AFA698">Ver a regra</a>
+</div>
+</div>
+
+<sc-for list="{{changes}}" as="c" hint-placeholder-count="3">
+<section style="display: flex; flex-wrap: wrap; align-items: center; border-bottom: 1px solid #47423B">
+<div style="flex: 2 1 520px; min-width: 0; padding: 24px; border-right: 1px solid #47423B">
+<div class="n" style="font-size: 30px; font-weight: 700">{{c.name}}</div>
+<p style="margin: 6px 0 0; font-size: 15px; line-height: 1.55; color: #D9D1C4">{{c.why}}</p>
+</div>
+<div style="flex: 1 1 320px; padding: 24px; display: flex; align-items: baseline; gap: 16px">
+<span class="n" style="font-size: 40px; font-weight: 600; color: #AFA698">{{c.from}}</span>
+<span class="n" style="font-size: 28px; color: #AFA698">→</span>
+<span class="n" style="font-size: 40px; font-weight: 700; color: #5CC98B">{{c.to}}</span>
+</div>
+</section>
+</sc-for>
+
+<section style="padding: 24px; border-bottom: 1px solid #47423B; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline">
+<span class="lbl">Fechado até à corrida</span>
+<span style="font-size: 15px; color: #D9D1C4">Asa traseira · suspensão · alturas ao solo · barras estabilizadoras</span>
+</section>
+
+<section style="padding: 24px; display: flex; flex-direction: column; gap: 10px; max-width: 760px">
+<label for="ask" class="lbl" style="color: #F4EFE6">Pergunta ao engenheiro</label>
+<textarea id="ask" rows="2" style="resize: vertical; padding: 12px; border: 1px solid #5A544B; background: #322F2B; color: #F4EFE6; font: 15px Inter, sans-serif">E se chover a meio da corrida?</textarea>
+<button style="align-self: flex-start; min-height: 44px; padding: 0 20px; border: 0; background: #F4EFE6; color: #1E1C1A; font: 600 15px Inter, sans-serif">Perguntar</button>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { changes: [
+      { name: 'ASA DA FRENTE', from: '28', to: '29', why: 'O pneu traseiro esquerdo aqueceu demais na qualificação. Mais asa à frente equilibra o carro e poupa esse pneu.' },
+      { name: 'PRESSÃO TRASEIRA', from: '22.5', to: '22.1', why: 'Pressão mais baixa mantém o pneu mais fresco nas voltas longas. Fica acima do mínimo permitido.' },
+      { name: 'DIFERENCIAL AO ACELERAR', from: '60%', to: '55%', why: 'Menos rodas a patinar na saída das curvas lentas, sobretudo na curva 6.' }
+    ] };
+  }
+}
+</script>
+</body>
+</html>
