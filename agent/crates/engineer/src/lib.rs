@@ -11,5 +11,5 @@ mod testlaps;
 pub use corners::{
     Corner, CornerAdvice, Finding, board_phrase, compare, corner_brief, detect_corners,
 };
-pub use live::{Call, LiveCoach};
+pub use live::{Call, Condition, LiveCoach};
 pub use prefs::{CallTiming, Detail, DriverPrefs, PrefChange, Topic};

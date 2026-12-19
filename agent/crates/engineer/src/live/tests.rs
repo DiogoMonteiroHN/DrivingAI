@@ -138,3 +138,39 @@ fn no_reference_no_calls() {
     );
     assert!(coach.briefing().is_empty());
 }
+
+#[test]
+fn condition_from_f1_weather() {
+    assert_eq!(Condition::from_f1(0, 30), Condition::Dry);
+    assert_eq!(Condition::from_f1(1, 42), Condition::DryHot);
+    assert_eq!(Condition::from_f1(3, 20), Condition::LightRain);
+    assert_eq!(Condition::from_f1(4, 20), Condition::HeavyRain);
+    assert_eq!(Condition::from_f1(5, 45), Condition::HeavyRain);
+    assert!(Condition::HeavyRain.is_wet() && !Condition::DryHot.is_wet());
+}
+
+#[test]
+fn rain_has_its_own_reference_and_dry_comes_back() {
+    let mut coach = LiveCoach::new();
+    let prefs = DriverPrefs::default();
+    coach.set_reference(make_lap(1, &track()));
+    // Começa a chover: a volta seca não serve de referência.
+    assert!(coach.set_condition(Condition::HeavyRain));
+    assert!(coach.reference().is_none());
+    let mut wet = track();
+    for c in wet.iter_mut() {
+        c.decel = 25.0;
+        c.vmin_kmh -= 30.0;
+    }
+    let wet_lap = make_lap(2, &wet);
+    // Uma volta à chuva não é comparada com a seca (não há conselhos absurdos).
+    assert!(drive(&mut coach, &wet_lap, &prefs).is_empty());
+    coach.on_lap_closed(&wet_lap, &prefs);
+    assert_eq!(coach.reference().unwrap().number, 2);
+    // Volta o seco: a referência seca regressa.
+    assert!(coach.set_condition(Condition::Dry));
+    assert_eq!(coach.reference().unwrap().number, 1);
+    assert!(!coach.set_condition(Condition::Dry));
+    coach.set_condition(Condition::HeavyRain);
+    assert_eq!(coach.reference().unwrap().number, 2);
+}

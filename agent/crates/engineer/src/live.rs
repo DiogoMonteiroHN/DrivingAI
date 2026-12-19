@@ -7,11 +7,44 @@ use crate::corners::{
     Corner, CornerAdvice, Finding, advise, compare, corner_brief, detect_corners,
 };
 use crate::prefs::{CallTiming, DriverPrefs, Topic};
+use std::collections::BTreeMap;
 
 /// Perda mínima (ms) numa curva para valer a pena falar.
 pub const MIN_LOSS_MS: f32 = 80.0;
 /// Antecedência (m) do aviso "antes da curva", contada a partir do início da travagem.
 pub const BEFORE_CORNER_M: f32 = 350.0;
+
+/// Condições da pista. Cada uma tem a sua volta de referência: nunca se compara uma volta à
+/// chuva com uma volta em seco.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+pub enum Condition {
+    /// Seco com a pista a 35 °C ou mais.
+    DryHot,
+    #[default]
+    Dry,
+    LightRain,
+    HeavyRain,
+}
+
+/// Temperatura da pista (°C) a partir da qual o seco conta como "quente".
+pub const HOT_TRACK_C: i8 = 35;
+
+impl Condition {
+    /// A partir do tempo do F1 25 (0 limpo, 1 pouco nublado, 2 nublado, 3 chuva fraca,
+    /// 4 chuva forte, 5 tempestade) e da temperatura da pista.
+    pub fn from_f1(weather: u8, track_temp_c: i8) -> Self {
+        match weather {
+            3 => Condition::LightRain,
+            4 | 5 => Condition::HeavyRain,
+            _ if track_temp_c >= HOT_TRACK_C => Condition::DryHot,
+            _ => Condition::Dry,
+        }
+    }
+
+    pub fn is_wet(self) -> bool {
+        matches!(self, Condition::LightRain | Condition::HeavyRain)
+    }
+}
 
 /// Uma mensagem pronta para o árbitro (passo 6) pôr na fila do rádio.
 #[derive(Debug, Clone, PartialEq)]
@@ -24,8 +57,11 @@ pub struct Call {
 
 #[derive(Debug, Default)]
 pub struct LiveCoach {
+    condition: Condition,
     reference: Option<Lap>,
     corners: Vec<Corner>,
+    /// Referências das outras condições, guardadas para quando o tempo voltar.
+    others: BTreeMap<Condition, (Lap, Vec<Corner>)>,
     /// Próxima curva a avaliar na volta em curso.
     next: usize,
     /// Conselhos guardados para dizer antes da curva, na volta seguinte.
@@ -38,6 +74,34 @@ pub struct LiveCoach {
 impl LiveCoach {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn condition(&self) -> Condition {
+        self.condition
+    }
+
+    /// As condições mudaram (ex.: começou a chover): troca para a referência dessa condição.
+    /// Devolve `true` se mudou; sem referência para a nova condição, fica sem conselhos de
+    /// curva até haver uma volta boa nessas condições.
+    pub fn set_condition(&mut self, c: Condition) -> bool {
+        if c == self.condition {
+            return false;
+        }
+        if let Some(r) = self.reference.take() {
+            self.others
+                .insert(self.condition, (r, std::mem::take(&mut self.corners)));
+        }
+        self.condition = c;
+        let (r, corners) = self
+            .others
+            .remove(&c)
+            .map_or((None, Vec::new()), |(r, k)| (Some(r), k));
+        self.reference = r;
+        self.corners = corners;
+        self.next = 0;
+        self.pending_before.clear();
+        self.said_before = vec![false; self.corners.len()];
+        true
     }
 
     pub fn reference(&self) -> Option<&Lap> {
