@@ -125,7 +125,7 @@
     text("ideal", fmt(s.ideal));
     text("v", s.v == null ? "—" : Math.round(s.v));
     text("g", s.g === 0 ? "N" : s.g < 0 ? "R" : s.g);
-    text("radio", s.radio || "");
+    text("radio", s.ptt ? "🎙 A ouvir-te…" : (s.radio || ""));
 
     var ms = $("ms"), g1 = fit(ms), n = (s.ms || "").length;
     var col = { p: C["--pu"], g: C["--gr"], y: C["--ye"], n: C["--off"] };

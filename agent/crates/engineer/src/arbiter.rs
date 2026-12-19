@@ -86,6 +86,8 @@ pub struct DrivingState {
     pub in_corner: bool,
     /// A voz está a falar neste momento.
     pub speaking: bool,
+    /// O piloto está a falar (botão do volante carregado): só passam mensagens críticas.
+    pub driver_talking: bool,
 }
 
 /// O que o árbitro manda fazer.
@@ -227,7 +229,7 @@ impl Arbiter {
                 Decision::Say(msg)
             });
         }
-        if s.speaking {
+        if s.speaking || s.driver_talking {
             return None;
         }
         if s.in_corner && !prefs.speak_in_corners {

@@ -1,6 +1,7 @@
 //! Sessões simuladas em bytes, como o jogo as envia, a passar pelo agente inteiro.
 
 use super::*;
+use drivingai_engineer::PttEvent;
 
 const LEN: f32 = 4000.0;
 const VMAX: f32 = 300.0 / 3.6;
@@ -448,3 +449,107 @@ fn after_a_flashback_into_the_previous_lap_old_advice_is_not_repeated() {
         p.transcript()
     );
 }
+
+/// Evento `BUTN` com os botões carregados.
+fn buttons_event(status: u32) -> Vec<u8> {
+    let mut b = header(3);
+    b.extend(b"BUTN");
+    b.extend(status.to_le_bytes());
+    b.resize(45, 0);
+    b
+}
+
+const ACTION1: u32 = 0x0010_0000;
+
+#[test]
+fn holding_the_wheel_button_silences_the_engineer_and_listens() {
+    let hub = LiveHub::new();
+    let mut p = Pipeline::new(hub, DriverPrefs::default(), 25);
+    let mut slow = TRACK;
+    slow[0].3 = 22.0; // trava cedo na curva 1 na volta 2: há uma dica para dizer
+    let mut now = 0u64;
+    p.on_datagram(&session(0, 30), now);
+    let (packets, t1) = lap(1, &TRACK, 0, now);
+    for (ts, b) in packets {
+        p.on_datagram(&b, ts);
+        now = ts;
+    }
+    // Na volta 2, o piloto segura o botão antes da curva 1 e só larga na reta seguinte.
+    let (packets, _) = lap(2, &slow, t1, now);
+    let mut said_while_talking = Vec::new();
+    let mut said_after = Vec::new();
+    let (mut pressed, mut released) = (false, false);
+    for (ts, b) in packets {
+        let d = dist_of(&b);
+        let mut batch = Vec::new();
+        if !pressed && d.is_some_and(|d| d > 500.0) {
+            pressed = true;
+            batch.push(buttons_event(ACTION1));
+        }
+        if pressed && !released && d.is_some_and(|d| d > 1000.0) {
+            released = true;
+            batch.push(buttons_event(0));
+        }
+        batch.push(b);
+        let decs: Vec<Decision> = batch.iter().flat_map(|b| p.on_datagram(b, ts)).collect();
+        for dec in decs {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+            if pressed && !released {
+                said_while_talking.push(m.text);
+            } else if released {
+                said_after.push(m.text);
+            }
+        }
+    }
+    assert!(said_while_talking.is_empty(), "{said_while_talking:?}");
+    assert!(
+        said_after.iter().any(|t| t.starts_with("Curva 1:")),
+        "a dica espera e é dita depois: {said_after:?}"
+    );
+    let evs = p.take_talk_events();
+    assert!(
+        evs.iter()
+            .any(|e| matches!(e, PttEvent::TalkEnd { held_ms } if *held_ms > 3_000)),
+        "{evs:?}"
+    );
+}
+
+#[test]
+fn a_short_tap_repeats_the_last_message() {
+    let (mut p, said) = run(&[TRACK, {
+        let mut s = TRACK;
+        s[0].3 = 22.0;
+        s
+    }]);
+    let last = said.last().expect("disse alguma coisa").1.clone();
+    let t = said.last().unwrap().0 + 20_000;
+    let mut again = Vec::new();
+    let mut packets = vec![(t, buttons_event(ACTION1)), (t + 150, buttons_event(0))];
+    // Na reta (sem curvas por perto), repete logo.
+    packets.extend((0..10u64).map(|k| (t + 200 + k * 100, lap_data(3, 0.0, 0, 1))));
+    for (ts, b) in packets {
+        for dec in p.on_datagram(&b, ts) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+            again.push(m.text);
+        }
+    }
+    assert_eq!(again, vec![last]);
+    assert_eq!(p.take_talk_events(), vec![PttEvent::Repeat]);
+}
+
+#[test]
+fn other_buttons_and_another_action_do_nothing() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    // Botão A (bit 0) e UDP Action 2: não são o botão para falar.
+    p.on_datagram(&buttons_event(0x0000_0001 | 0x0020_0000), 10);
+    p.on_datagram(&buttons_event(0), 2_000);
+    assert!(p.take_talk_events().is_empty());
+    // Com a UDP Action 2 escolhida, passa a contar.
+    assert!(p.set_talk_action(2));
+    assert!(!p.set_talk_action(13));
+    p.on_datagram(&buttons_event(0x0020_0000), 3_000);
+    p.on_datagram(&buttons_event(0), 3_100);
+    assert_eq!(p.take_talk_events(), vec![PttEvent::Repeat]);
+}
+
