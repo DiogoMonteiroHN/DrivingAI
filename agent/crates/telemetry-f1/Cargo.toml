@@ -1,0 +1,15 @@
+[package]
+name = "drivingai-telemetry-f1"
+description = "Leitura da telemetria UDP dos jogos EA SPORTS F1 (F1 25)."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+

@@ -1,0 +1,40 @@
+# Verificação no Windows 11 (o que não dá para testar no Linux).
+# As verificações rápidas correm localmente antes do PR (scripts/check-agent.sh).
+name: windows
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ["agent/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  agent:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            agent/target
+          key: win-${{ hashFiles('agent/Cargo.lock', 'agent/rust-toolchain.toml') }}
+      - name: Toolchain (de rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace

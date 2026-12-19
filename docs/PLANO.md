@@ -92,7 +92,8 @@ Para quem gosta de ver gráficos enquanto conduz: mapa com o carro, velocidade, 
 - **Ao vivo e a aprender:** o alvo é recalculado a cada volta durante a sessão (e entre sessões), por microsetor, conforme o piloto melhora; o ritmo de subida depende do nível (iniciante sobe devagar e com folga, profissional aperta até às décimas). O ecrã ao vivo mostra o alvo atual e quanto subiu.
 
 ### 4.7 Mapa real da pista
-- Contorno real do OpenStreetMap (ODbL — gratuito, atribuição obrigatória no ecrã).
+- **Primeiro (Fase 1–2): mapa desenhado a partir do próprio jogo** — a posição do carro na telemetria dá o traçado exato, à escala, com os pontos de travagem no sítio certo.
+- **Depois:** contorno real do OpenStreetMap (ODbL — gratuito, atribuição obrigatória no ecrã) por baixo do traçado do jogo.
 - Trajetória, pontos de travagem e zonas por cima, a partir da posição do carro na telemetria; alinhar escala e rotação uma vez por pista.
 - Nunca usar desenhos oficiais da F1/FIA ou dos jogos.
 
@@ -236,7 +237,7 @@ Como numa equipa real (e na mecânica de "programas de treino" de alguns jogos),
 - Termos, privacidade (RGPD), aviso de não afiliação.
 
 ### Fase 5 — Mais jogos
-- iRacing e ACC; depois Le Mans Ultimate, Assetto Corsa EVO, rFactor 2, AMS2, RaceRoom, Assetto Corsa (memória partilhada).
+- **iRacing** primeiro; depois ACC, Le Mans Ultimate, Assetto Corsa EVO, rFactor 2, AMS2, RaceRoom, Assetto Corsa (memória partilhada).
 - Consolas pela rede local: Forza Motorsport (Data Out oficial), Project Motor Racing; GT7 só com cautela (protocolo não oficial).
 - Leitor em Rust com 4 tipos de fonte: memória partilhada · UDP passivo · UDP com handshake/cifra · ficheiros (MoTeC .ld, iRacing .ibt).
 - Regra de ouro: só ler memória partilhada/UDP publicados pelo jogo; nunca ler a memória do processo nem injetar código (anti-cheat).
@@ -376,7 +377,7 @@ Preço = custo médio por utilizador Pro × margem, medido na Fase 2. No site fi
 3. Software de faturação (InvoiceXpress, Moloni, Vendus…).
 4. Preços, dias de teste grátis, benefício do convidado e convite uma vez vs mensal (depois de medir custos).
 5. Fornecedores de IA (rápido e cloud) e voz masculina PT-PT/PT-BR/ES/EN — testar e escolher.
-6. Próximo jogo depois do F1 25: iRacing ou ACC.
+6. ~~Jogos~~ → **1.º EA SPORTS F1® 25 com o 2026 Season Pack** (telemetria no formato UDP do 2026 Season Pack, com o de 2025 como alternativa); **2.º iRacing**; depois ACC e os restantes.
 7. Microsetores: 24 iguais ou um por curva/reta.
 8. Requisitos e pontos de cada licença (Kart → Elite).
 9. Confirmar no jogo o que o F1 25 deixa mudar em parc fermé e descarregar a especificação UDP oficial do F1 25.

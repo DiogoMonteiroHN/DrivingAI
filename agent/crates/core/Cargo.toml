@@ -1,0 +1,15 @@
+[package]
+name = "drivingai-core"
+description = "Modelo canónico: volta indexada pela distância, microsetores, volta ideal."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+
