@@ -34,6 +34,10 @@ Como numa equipa real de F1: **só o engenheiro de corrida fala com o piloto**. 
 - Todos os especialistas trabalham por **microsetor** (troços calculados pela distância na volta), não só por setor: o performance diz em que microsetor se perde, o de pneus onde o pneu aquece, o estratega onde há DRS/asa ativa e onde ultrapassar.
 - Cada mensagem refere o microsetor e a curva ("MS 4, travagem da T1: −0,12 s").
 
+## Debrief na cloud
+- Depois da sessão, o mesmo engenheiro de corrida conversa com o piloto no site (voz ou texto), com acesso só de leitura aos dados da sessão e às conclusões dos especialistas (ver `docs/PLANO.md` §4.8).
+- Ordem do debrief: engenheiro resume → piloto conta o que sentiu → decisões (setup, programa de treino, alvo), guardadas para o próximo briefing.
+
 ## Contrato
 - Cada especialista produz `Mensagem { prioridade, urgência, validade_ate (distância/tempo), texto_curto, dados }` — nunca fala diretamente.
 - O engenheiro de corrida escolhe: no máximo uma mensagem de cada vez, nas retas; segurança (spotter, bandeiras, dano) passa à frente de tudo; descarta mensagens expiradas.

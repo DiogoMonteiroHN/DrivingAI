@@ -96,6 +96,17 @@ Para quem gosta de ver gráficos enquanto conduz: mapa com o carro, velocidade, 
 - Trajetória, pontos de travagem e zonas por cima, a partir da posição do carro na telemetria; alinhar escala e rotação uma vez por pista.
 - Nunca usar desenhos oficiais da F1/FIA ou dos jogos.
 
+### 4.8 Debrief com o engenheiro (agente na cloud, por voz ou texto)
+Depois da sessão ou da corrida, o piloto abre o site e **fala com o engenheiro de corrida** sobre os seus dados — como o debrief de uma equipa real.
+- **Formato de debrief real:** o engenheiro começa (resumo: ritmo, onde se perdeu, pneus, limites de pista, estratégia), depois o piloto conta o que sentiu ("o carro saía de traseira na T6"), e a conversa termina com **decisões** (setup para a próxima, programa de treino, alvo).
+- **Voz ou texto, no browser:** microfone → reconhecimento de fala → agente → voz; nas 4 línguas. Funciona também no telemóvel.
+- **Mostra enquanto fala:** quando refere uma curva, o mapa destaca-a e abre o gráfico desse microsetor; o piloto pode tocar numa curva e perguntar "o que fiz aqui?".
+- **Ferramentas do agente (só leitura, com RLS):** sessões, voltas, microsetores, métricas por curva, pneus/combustível, setups, regras da sessão e da pista, perfil e programas de treino do piloto, colegas de equipa (plano Equipa, se partilharem). Escreve apenas notas, decisões e o próximo programa de treino.
+- **Memória:** guarda o que o piloto disse e decidiu, para o próximo briefing ("da última vez disseste que a traseira fugia na T6 — hoje testamos −5% de diferencial").
+- **Opções técnicas (a avaliar por custo e latência):** agente de voz gerido (ex.: ElevenLabs Agents), ou pipeline próprio (STT + LLM com ferramentas + TTS) numa função da Vercel. Mesmo LLM e regras do engenheiro de setup.
+- **Plano e custos:** Pro e Equipa, com limite de minutos de voz por mês (texto sem limite apertado); medir custo por minuto na Fase 2.
+- **Privacidade:** consentimento para o microfone; gravações de voz não guardadas por defeito (só a transcrição, se o piloto quiser).
+
 ## 5. Regras e regulamentos
 
 Duas camadas; vale a mais restritiva:
