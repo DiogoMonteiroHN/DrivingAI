@@ -138,6 +138,26 @@ Resumo (fontes oficiais no ficheiro de pesquisa):
    - Mesma identidade visual do produto, nas 4 línguas.
 5. **Ajuda com o equipamento:** assistentes para calibrar pedais (zona morta, curva do travão), força do force feedback (deteção de "clipping"), campo de visão correto e posição do banco/volante — quem começa perde muito tempo aqui.
 
+## 6D. Programa de treinos livres (o piloto aprende e a IA aprende o piloto)
+Como numa equipa real (e na mecânica de "programas de treino" de alguns jogos), o engenheiro pede tarefas concretas nos treinos livres. Cada tarefa tem **dois objetivos**: o piloto evolui e a IA recolhe dados para conhecer o piloto e o carro.
+
+| Programa | O que o piloto faz | O que a IA aprende |
+|---|---|---|
+| **Reconhecimento da pista** | 3 voltas tranquilas seguindo os pontos de travagem sugeridos | Traçado real, referências, linha base de velocidade |
+| **Calibração da travagem** | Travar progressivamente mais tarde numa curva (marcadores 150 → 100 m) | Até onde o piloto consegue travar com confiança; estilo de travagem (agressiva/progressiva, trail braking) |
+| **Consistência** | 5 voltas seguidas dentro de ±0,3 s | Variação natural do piloto; quão realista é o alvo |
+| **Volta de qualificação** | Pouco combustível, pneus novos, volta no limite | Ritmo máximo atual → volta-alvo adaptável |
+| **Simulação de corrida** | Stint longo com combustível de corrida | Degradação dos pneus com o estilo dele; consumo; ritmo de corrida |
+| **Gestão de pneus/combustível** | Stint a poupar o pneu mais quente ou com lift-and-coast | Quanto o piloto consegue controlar temperatura e consumo |
+| **Teste de setup A/B** | 3 voltas com uma mudança (ex.: +1 asa da frente) e 3 sem | O efeito real dessa mudança neste piloto → o que dá para tirar mais ou menos do carro |
+| **Limites de pista** | Volta "limpa" sem tocar além da linha branca nas curvas de risco | Onde o piloto tende a sair; avisos ajustados |
+| **Chuva / pista a evoluir** (quando existir) | Voltas em molhado ou com borracha a subir | Adaptação a pouca aderência |
+
+- **Pontos de evolução e níveis:** cada programa cumprido dá pontos e desbloqueia o próximo; o resultado alimenta o perfil de estilo (§6C.3) e o nível do piloto (§4.6).
+- **Adaptativo:** o engenheiro escolhe os programas conforme o nível, o objetivo (qualificação ou corrida), o tempo disponível e o que ainda não sabe do piloto ("ainda não te vi em stint longo").
+- **Setup:** os testes A/B são a base das sugestões de setup — a IA só recomenda o que viu funcionar com este piloto, dentro das regras da sessão.
+- Briefing no início ("hoje: calibração da travagem e uma simulação de corrida") e resumo no fim, por voz e no painel.
+
 ## 6. Funcionalidades por fase
 
 ### Fase 0 — Fundações (agora)

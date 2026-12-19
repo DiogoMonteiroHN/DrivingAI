@@ -20,6 +20,11 @@ Como numa equipa real de F1: **só o engenheiro de corrida fala com o piloto**. 
 | Setup / dinâmica | Sugestões de setup validadas pelas regras | Cloud (IA) |
 | Sistemas | Saúde da telemetria; matriz de capacidades do jogo | PC |
 
+## Programa de treinos livres
+- O engenheiro de corrida atribui programas (reconhecimento, calibração da travagem, consistência, volta de qualificação, simulação de corrida, gestão de pneus/combustível, teste de setup A/B, limites de pista) — ver `docs/PLANO.md` §6D.
+- Cada programa tem objetivo para o piloto e dados que a IA precisa de recolher; o especialista de performance e o de setup consomem os resultados.
+- Escolha adaptativa: nível, objetivo da sessão, tempo disponível e lacunas no perfil do piloto.
+
 ## Colegas de equipa (plano Equipa)
 - Especialista extra **"Colegas"**: compara o piloto com os colegas da mesma equipa (mesma pista, carro e condições) por microsetor e propõe mensagens como "O teu colega na volta 7 travou 10 m mais tarde na T1 e ganhou 0,15 s".
 - Estas mensagens passam pelo engenheiro de corrida como as outras (também por voz, nas retas, prioridade baixa) e só usam dados que o colega aceitou partilhar.
