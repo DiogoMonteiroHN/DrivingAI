@@ -1,7 +1,7 @@
 # Nome e logótipo do produto
 
 > **Decisão (19 de dezembro de 2026): o produto chama-se LapsMate** e o logótipo é o **monograma LM** (proposta 3).
-> "DrivingAI" era o nome provisório. O repositório, o código e o resto da documentação ainda usam DrivingAI; mudar o nome em todo o lado fica para um passo à parte.
+> "DrivingAI" era o nome provisório do produto. O repositório e o código continuam a chamar-se DrivingAI (nome interno, que se decidiu manter).
 
 ## Porquê LapsMate
 - **"Laps" + "mate":** o colega que te acompanha volta a volta. Diz o que o produto é (um engenheiro de corrida que fala contigo) num tom próximo.
@@ -75,4 +75,4 @@
 1. Registar lapsmate.com, lapsmate.app e lapsmate.pt.
 2. Fazer a pesquisa de anterioridade (INPI, EUIPO, INPI Brasil) e decidir se se regista a marca nominativa "LapsMate".
 3. Pedir a um designer o redesenho em vetor, com versões de ícone e favicon.
-4. Num passo à parte, mudar o nome de DrivingAI para LapsMate no repositório, no código, nos textos legais e no site.
+4. Usar "LapsMate" nos textos que o público vê (site, app, textos legais, anúncios) à medida que forem escritos.
