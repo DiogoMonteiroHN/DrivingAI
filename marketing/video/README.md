@@ -14,7 +14,8 @@
 | Storyboard v1 | bytedance-seedream-v4.5 (0,05 $/imagem) | 11 imagens (5 + 6 refeitas) | 0,55 $ |
 | Storyboard v2 (decoração LapsMate, pistas, placas) | bytedance-seedream-v4.5 | 13 imagens (5 + 8 refeitas) | 0,65 $ |
 | Amostras da voz do piloto (Fenrir, Enceladus, Puck) | gemini-3-1-flash-tts | 3 amostras (`vozes/amostras-piloto/`) | 0,0065 $ |
-| **Total até agora** | | | **≈ 1,21 $** |
+| Plano 2 refeito (carro fora da zebra) | bytedance-seedream-v4.5 | 2 imagens | 0,10 $ |
+| **Total até agora** | | | **≈ 1,31 $** |
 
 ### Estimativa do que falta (antes de gastar)
 | Etapa | Modelo | Custo estimado |
