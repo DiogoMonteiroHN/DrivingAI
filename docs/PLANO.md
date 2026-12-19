@@ -281,6 +281,13 @@ O engenheiro adapta tudo às condições do momento, como um engenheiro real. O 
 
 - **Partilhar nas redes:** botão para partilhar com um link e para descarregar. Versão **vertical 9:16** para Reels/TikTok/Shorts com a telemetria por cima (velocidade, mudança, delta, nome da curva), o logótipo LapsMate e o link de convite (4.9).
 - Opção que se pode desligar (para quem quer o máximo de FPS) e escolher que momentos gravar.
+- **Regras para PCs fracos (decidido; limites ⚠️ a afinar no teste final):** a verificação do sistema (4.29) classifica o PC e os clips ajustam-se sozinhos:
+  - **Sem codificador de vídeo na placa** (placas com mais de ~10 anos): clips desligados, sem opção de ligar (seria o processador a codificar e pesaria no jogo).
+  - **PC fraco** (ex.: menos de 4 núcleos, menos de 8 GB de memória, placa com menos de 4 GB de memória de vídeo, ou disco quase cheio): clips **desligados por defeito**; o piloto pode ligá-los em modo leve.
+  - **Modo leve:** 720p a 30 imagens/s com menos qualidade (≈ 2–3 Mbit/s), buffer mais curto (15 s) e só os momentos principais (volta recorde e desafio semanal).
+  - **PC normal ou forte:** 720p a 30 imagens/s (≈ 4–5 Mbit/s), buffer de 20–30 s, todos os momentos.
+  - **Vigilância durante o jogo:** se a app notar que o PC está a sofrer (processador ou placa gráfica perto do máximo, ou a telemetria do jogo a chegar com atrasos), pausa a gravação sozinha e diz-lho no fim da sessão — nunca a meio da condução.
+  - **Envio para a cloud só depois da sessão** e com velocidade limitada, para não roubar internet a quem joga online.
 - ⚠️ Confirmar as regras de vídeo dos jogos (EA, iRacing…) para partilhar imagens do jogo nas redes; para já, uso pessoal e partilha pelo próprio piloto.
 
 ### 4.28 Atualizações da app no Windows (decidido)
