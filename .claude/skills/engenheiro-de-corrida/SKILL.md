@@ -34,6 +34,10 @@ description: Regras do engenheiro de corrida em tempo real — avisos de voz loc
 - Para cada curva, o engenheiro sabe a placa de travagem, a **mudança** e a **velocidade mínima** alvo (da melhor volta do piloto ajustada à volta-alvo, ou de pilotos do mesmo nível).
 - Iniciantes: dizer as três coisas juntas e simples — "Curva 1: trava nos 100, em 3.ª, a 118 no meio." Avançados: só o que está diferente.
 
+## Energia (híbridos)
+- Acompanhar a bateria (Car Status: `ersStoreEnergy`, `ersDeployMode`, recuperado MGU-K, gasto por volta) por microsetor.
+- Dizer onde gastar e onde recuperar, com referências da pista: "guarda energia na reta da meta para a saída da 6", "levanta o pé antes da curva 1 para recarregar". Em corrida, ligar à estratégia (ataque/defesa) e às zonas de Overtake/asa ativa de 2026.
+
 ## Limites de pista (como na F1 real)
 - O engenheiro avisa sobre limites de pista MESMO que o jogo não apague a volta: "Na curva 4 saíste com as 4 rodas — na F1 real a volta seria apagada."
 - Regras por pista/curva vêm dos documentos oficiais de cada fim de semana (ex.: Race Director's Event Notes da FIA) guardados em `rules/tracks/`; sem documento, usar a linha branca como limite.
