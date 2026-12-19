@@ -182,7 +182,7 @@ mod speaker_tests {
     fn plays_recorded_and_generated_and_stops() {
         let evs = Arc::new(Mutex::new(Vec::new()));
         let e = evs.clone();
-        let sp = Speaker::start(move || Ok(Fake(e)), Some(Box::new(Beep)));
+        let sp = Speaker::start(move || Ok(Fake(e)), || Ok(Box::new(Beep) as Box<dyn Synth>));
         sp.say(recorded("tom-140hz.ogg"));
         wait(|| sp.state().recorded == 1);
         sp.say(generated("Trava nos 50."));
@@ -199,13 +199,14 @@ mod speaker_tests {
     fn without_synth_or_with_bad_clip_stays_silent_not_crashing() {
         let evs = Arc::new(Mutex::new(Vec::new()));
         let e = evs.clone();
-        let sp = Speaker::start(move || Ok(Fake(e)), None);
+        let sp = Speaker::start(move || Ok(Fake(e)), || Err("sem voz pt-PT".to_string()));
         sp.say(generated("Curva nova."));
         sp.say(recorded("opus.ogg"));
         wait(|| sp.state().silent >= 2);
         let st = sp.state();
         assert_eq!(st.recorded + st.generated, 0);
         assert!(st.last_error.is_some(), "o Opus fica registado");
+        assert_eq!(st.synth_error.as_deref(), Some("sem voz pt-PT"));
         assert!(evs.lock().unwrap().is_empty());
     }
 
@@ -213,7 +214,7 @@ mod speaker_tests {
     fn no_sound_device_is_reported() {
         let sp = Speaker::start(
             || Err::<Fake, _>(AudioError::Device("sem placa".into())),
-            Some(Box::new(Beep)),
+            || Ok(Box::new(Beep) as Box<dyn Synth>),
         );
         sp.say(generated("Olá."));
         wait(|| sp.state().silent == 1);

@@ -46,6 +46,8 @@ pub struct SpeakerState {
     pub recorded: u64,
     /// Mensagens ditas com a voz gerada na hora.
     pub generated: u64,
+    /// Sem voz gerada na hora (o motivo): as frases sem pedaços ficam por dizer.
+    pub synth_error: Option<String>,
     /// Mensagens que ficaram por dizer (pedaço ilegível, sem voz gerada, fila cheia).
     pub silent: u64,
     /// O último problema (para os registos e a janela).
@@ -63,12 +65,14 @@ pub struct Speaker {
 }
 
 impl Speaker {
-    /// Arranca a thread do som. `open` cria a saída dentro da thread (a placa de som não
-    /// pode mudar de thread); `synth` é a voz gerada na hora, se houver.
-    pub fn start<O, F>(open: F, synth: Option<Box<dyn Synth + Send>>) -> Self
+    /// Arranca a thread do som. `open` cria a saída e `synth` a voz gerada na hora, as duas
+    /// dentro da thread (a placa de som não pode mudar de thread e a voz do sistema pode
+    /// demorar a abrir: a app não espera por nenhuma).
+    pub fn start<O, F, S>(open: F, synth: S) -> Self
     where
         O: Output + 'static,
         F: FnOnce() -> Result<O, AudioError> + Send + 'static,
+        S: FnOnce() -> Result<Box<dyn Synth>, String> + Send + 'static,
     {
         let (tx, rx) = sync_channel(QUEUE);
         let state = Arc::new(Mutex::new(SpeakerState::default()));
@@ -107,19 +111,23 @@ fn lock(m: &Mutex<SpeakerState>) -> std::sync::MutexGuard<'_, SpeakerState> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn run<O, F>(
-    open: F,
-    mut synth: Option<Box<dyn Synth + Send>>,
-    rx: Receiver<Cmd>,
-    state: &Mutex<SpeakerState>,
-) where
+fn run<O, F, S>(open: F, make_synth: S, rx: Receiver<Cmd>, state: &Mutex<SpeakerState>)
+where
     O: Output,
     F: FnOnce() -> Result<O, AudioError>,
+    S: FnOnce() -> Result<Box<dyn Synth>, String>,
 {
     let mut out = match open() {
         Ok(o) => Some(o),
         Err(e) => {
             lock(state).device_error = Some(e.to_string());
+            None
+        }
+    };
+    let mut synth = match make_synth() {
+        Ok(s) => Some(s),
+        Err(e) => {
+            lock(state).synth_error = Some(e);
             None
         }
     };

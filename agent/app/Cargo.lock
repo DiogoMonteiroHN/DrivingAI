@@ -952,6 +952,14 @@ name = "drivingai-telemetry-f1"
 version = "0.1.0"
 
 [[package]]
+name = "drivingai-tts"
+version = "0.1.0"
+dependencies = [
+ "drivingai-audio",
+ "drivingai-voice",
+]
+
+[[package]]
 name = "drivingai-voice"
 version = "0.1.0"
 dependencies = [
@@ -2154,6 +2162,7 @@ dependencies = [
  "drivingai-recording",
  "drivingai-syscheck",
  "drivingai-telemetry-f1",
+ "drivingai-tts",
  "drivingai-voice",
  "serde",
  "tauri",

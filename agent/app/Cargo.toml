@@ -34,6 +34,7 @@ drivingai-telemetry-f1 = { path = "../crates/telemetry-f1" }
 drivingai-recording = { path = "../crates/recording" }
 drivingai-voice = { path = "../crates/voice" }
 drivingai-audio = { path = "../crates/audio" }
+drivingai-tts = { path = "../crates/tts" }
 
 [profile.release]
 codegen-units = 1

@@ -129,7 +129,9 @@ impl Pipeline {
     /// estimativa por carácter. Limitado a 30 s (uma frase do engenheiro nunca é tão longa).
     pub fn set_speech_duration(&mut self, now_ms: u64, duration: std::time::Duration) {
         if self.speaking_until_ms != 0 {
-            let ms = u64::try_from(duration.as_millis()).unwrap_or(u64::MAX).min(30_000);
+            let ms = u64::try_from(duration.as_millis())
+                .unwrap_or(u64::MAX)
+                .min(30_000);
             self.speaking_until_ms = now_ms.saturating_add(ms.max(1));
         }
     }

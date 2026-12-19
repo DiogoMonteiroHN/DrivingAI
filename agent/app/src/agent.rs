@@ -60,11 +60,11 @@ pub struct Status {
 
 impl Agent {
     /// Arranca o ecrã ao vivo e a thread que ouve o jogo.
-    pub fn start(log: Arc<Log>, voice_dir: Option<PathBuf>) -> Arc<Self> {
+    pub fn start(log: Arc<Log>, voice_dir: Option<PathBuf>, lang: &str) -> Arc<Self> {
         let (library, library_note) = load_library(voice_dir, &log);
-        // A placa de som abre-se na thread da voz (não pode mudar de thread).
-        // A voz gerada na hora (frases sem pedaços) liga-se no passo 7, parte 3.
-        let speaker = Speaker::start(Voice::open, None);
+        // A placa de som e a voz do sistema abrem-se na thread da voz.
+        let lang = lang.to_string();
+        let speaker = Speaker::start(Voice::open, move || drivingai_tts::system_voice(&lang));
         let hub = LiveHub::new();
         let live = LiveServer::start(LiveConfig::default(), hub.clone())
             .or_else(|_| {
@@ -248,6 +248,9 @@ impl Agent {
             return format!("Sem saída de som: {e}");
         }
         let mut note = library_note.to_string();
+        if let Some(e) = v.synth_error {
+            note.push_str(&format!(" · frases novas sem voz: {e}"));
+        }
         if v.silent > 0 {
             note.push_str(&format!(" · {} mensagens por dizer", v.silent));
         }

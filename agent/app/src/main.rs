@@ -133,7 +133,7 @@ fn main() {
         "app",
         format!("arranque (versão {})", env!("CARGO_PKG_VERSION")),
     );
-    let agent = Agent::start(log.clone(), voice_dir());
+    let agent = Agent::start(log.clone(), voice_dir(), VOICE_LANG);
 
     let result = tauri::Builder::default()
         // Uma só cópia: abrir de novo mostra a janela que já existe (uma porta UDP, um ícone).
