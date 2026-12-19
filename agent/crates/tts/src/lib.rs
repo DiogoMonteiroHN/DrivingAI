@@ -134,9 +134,12 @@ pub fn parse_wav(b: &[u8]) -> Result<(Vec<f32>, u32), WavError> {
 }
 
 /// Do som da voz do sistema ao que se toca: velocidade (sem mudar o tom) e volume.
-pub fn finish(samples: &[f32], rate: u32, speed: f32, volume: f32) -> Option<Pcm> {
-    if rate != RATE || samples.is_empty() {
-        return None;
+pub fn finish(samples: &[f32], rate: u32, speed: f32, volume: f32) -> Result<Pcm, String> {
+    if rate != RATE {
+        return Err(format!("voz do sistema a {rate} Hz (pedido {RATE} Hz)"));
+    }
+    if samples.is_empty() {
+        return Err("voz do sistema sem som".into());
     }
     let v = if volume.is_finite() {
         volume.clamp(0.0, 1.0)
@@ -147,7 +150,7 @@ pub fn finish(samples: &[f32], rate: u32, speed: f32, volume: f32) -> Option<Pcm
     for s in &mut out {
         *s = (*s * v).clamp(-1.0, 1.0);
     }
-    Some(Pcm { samples: out })
+    Ok(Pcm { samples: out })
 }
 
 /// Script do PowerShell (constante: nunca leva texto do piloto nem do jogo).
@@ -155,8 +158,8 @@ pub fn finish(samples: &[f32], rate: u32, speed: f32, volume: f32) -> Option<Pcm
 pub const SAPI_SCRIPT: &str = r#"
 $ErrorActionPreference = 'Stop'
 $utf8 = New-Object System.Text.UTF8Encoding $false
-[Console]::InputEncoding = $utf8
-[Console]::OutputEncoding = $utf8
+try { [Console]::InputEncoding = $utf8 } catch { }
+try { [Console]::OutputEncoding = $utf8 } catch { }
 Add-Type -AssemblyName System.Speech
 $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
 $lang = $env:LAPSMATE_TTS_LANG

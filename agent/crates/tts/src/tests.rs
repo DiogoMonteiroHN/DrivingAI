@@ -82,8 +82,8 @@ fn finish_applies_volume_and_speed_only_at_24k() {
         p.samples.len()
     );
     assert!(p.samples.iter().all(|s| s.abs() <= 0.5));
-    assert!(finish(&tone, 16_000, 1.0, 1.0).is_none());
-    assert!(finish(&[], RATE, 1.0, 1.0).is_none());
+    assert!(finish(&tone, 16_000, 1.0, 1.0).is_err());
+    assert!(finish(&[], RATE, 1.0, 1.0).is_err());
 }
 
 #[test]

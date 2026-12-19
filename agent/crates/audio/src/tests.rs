@@ -139,8 +139,8 @@ mod speaker_tests {
 
     struct Beep;
     impl Synth for Beep {
-        fn synth(&mut self, text: &str, _speed: f32, _volume: f32) -> Option<Pcm> {
-            Some(Pcm {
+        fn synth(&mut self, text: &str, _speed: f32, _volume: f32) -> Result<Pcm, String> {
+            Ok(Pcm {
                 samples: vec![0.0; text.len()],
             })
         }
@@ -182,7 +182,10 @@ mod speaker_tests {
     fn plays_recorded_and_generated_and_stops() {
         let evs = Arc::new(Mutex::new(Vec::new()));
         let e = evs.clone();
-        let sp = Speaker::start(move || Ok(Fake(e)), || Ok(Box::new(Beep) as Box<dyn Synth>));
+        let sp = Speaker::start(
+            move || Ok(Fake(e.clone())),
+            || Ok(Box::new(Beep) as Box<dyn Synth>),
+        );
         sp.say(recorded("tom-140hz.ogg"));
         wait(|| sp.state().recorded == 1);
         sp.say(generated("Trava nos 50."));
@@ -199,7 +202,10 @@ mod speaker_tests {
     fn without_synth_or_with_bad_clip_stays_silent_not_crashing() {
         let evs = Arc::new(Mutex::new(Vec::new()));
         let e = evs.clone();
-        let sp = Speaker::start(move || Ok(Fake(e)), || Err("sem voz pt-PT".to_string()));
+        let sp = Speaker::start(
+            move || Ok(Fake(e.clone())),
+            || Err("sem voz pt-PT".to_string()),
+        );
         sp.say(generated("Curva nova."));
         sp.say(recorded("opus.ogg"));
         wait(|| sp.state().silent >= 2);
@@ -219,5 +225,107 @@ mod speaker_tests {
         sp.say(generated("Olá."));
         wait(|| sp.state().silent == 1);
         assert!(sp.state().device_error.unwrap().contains("sem placa"));
+    }
+}
+
+mod review_tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+    use std::time::{Duration, Instant};
+
+    struct Null;
+    impl Output for Null {
+        fn play(&mut self, _pcm: Pcm) {}
+        fn stop(&mut self) {}
+    }
+
+    struct Slow;
+    impl Synth for Slow {
+        fn synth(&mut self, _t: &str, _s: f32, _v: f32) -> Result<Pcm, String> {
+            // A voz do sistema pode demorar até SAY_TIMEOUT (8 s) ou START_TIMEOUT (15 s).
+            std::thread::sleep(Duration::from_secs(3));
+            Ok(Pcm {
+                samples: vec![0.0; 10],
+            })
+        }
+    }
+
+    fn generated(text: &str) -> Speech {
+        Speech::Generated {
+            text: text.into(),
+            speed: 1.0,
+            volume: 0.8,
+        }
+    }
+
+    /// O agente chama `stop()` com o mutex dele preso: não pode ficar à espera da voz.
+    #[test]
+    fn stop_never_blocks_the_caller_while_the_voice_is_busy() {
+        let sp = Speaker::start(|| Ok(Null), || Ok(Box::new(Slow) as Box<dyn Synth>));
+        // A primeira ocupa a thread da voz; as seguintes enchem a fila.
+        sp.say(generated("frase 0"));
+        std::thread::sleep(Duration::from_millis(200));
+        for i in 1..6 {
+            sp.say(generated(&format!("frase {i}")));
+        }
+        let t = Instant::now();
+        sp.stop();
+        assert!(
+            t.elapsed() < Duration::from_millis(500),
+            "stop() bloqueou {:?} (fila cheia, voz ocupada)",
+            t.elapsed()
+        );
+    }
+
+    struct Count(Arc<Mutex<u32>>);
+    impl Synth for Count {
+        fn synth(&mut self, _t: &str, _s: f32, _v: f32) -> Result<Pcm, String> {
+            *self.0.lock().unwrap() += 1;
+            Ok(Pcm {
+                samples: vec![0.0; 10],
+            })
+        }
+    }
+
+    /// A biblioteca PT-PT verdadeira é Ogg/Opus: um pedaço que não abre não pode deixar o
+    /// piloto sem aviso quando há voz do sistema.
+    #[test]
+    fn unreadable_clip_falls_back_to_the_system_voice() {
+        let n = Arc::new(Mutex::new(0));
+        let c = n.clone();
+        let sp = Speaker::start(
+            || Ok(Null),
+            move || Ok(Box::new(Count(c)) as Box<dyn Synth>),
+        );
+        sp.say(Speech::Recorded {
+            clips: vec![(
+                Clip {
+                    id: "x".into(),
+                    path: fixture("opus.ogg"),
+                    text: "trava nos cem.".into(),
+                    duration: Duration::from_millis(600),
+                },
+                Duration::ZERO,
+            )],
+            speed: 1.0,
+            volume: 0.8,
+        });
+        let t = Instant::now();
+        while sp.state().silent + sp.state().generated == 0 && t.elapsed() < Duration::from_secs(5)
+        {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(sp.state().generated, 1, "ficou calado: {:?}", sp.state());
+    }
+
+    /// O pedaço verdadeiro da biblioteca PT-PT (branch passo/voz-biblioteca) tem de abrir.
+    #[test]
+    fn real_library_clip_decodes_if_present() {
+        let p =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../voice/pt-PT/brake.current.100.ogg");
+        if !p.exists() {
+            return;
+        }
+        decode(&p).expect("pedaço real (Ogg/Opus) da biblioteca PT-PT");
     }
 }

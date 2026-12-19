@@ -1,6 +1,6 @@
 //! O PowerShell com a voz do sistema (só Windows). Ver o topo de `lib.rs`.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -61,13 +61,14 @@ impl Sapi {
     }
 
     fn spawn(&mut self) -> Result<(), String> {
-        let mut child = Command::new("powershell.exe")
+        // Caminho completo: nunca um powershell.exe posto ao lado da app.
+        let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+        let exe = PathBuf::from(root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
+        let mut child = Command::new(exe)
             .args([
                 "-NoLogo",
                 "-NoProfile",
                 "-NonInteractive",
-                "-ExecutionPolicy",
-                "Bypass",
                 "-EncodedCommand",
                 &encoded_command(SAPI_SCRIPT),
             ])
@@ -114,42 +115,42 @@ impl Sapi {
         }
     }
 
-    fn say_wav(&mut self, text: &str) -> Option<Vec<u8>> {
+    fn say_wav(&mut self, text: &str) -> Result<Vec<u8>, String> {
         if self.proc.is_none() {
             if self.restarts >= MAX_RESTARTS {
-                return None;
+                return Err("a voz do sistema falhou várias vezes; reabre o LapsMate".into());
             }
             self.restarts += 1;
-            self.spawn().ok()?;
+            self.spawn()?;
         }
-        let p = self.proc.as_mut()?;
+        let p = self.proc.as_mut().ok_or("voz do sistema fechada")?;
         let _ = std::fs::remove_file(&self.wav);
         let sent = writeln!(p.stdin, "{text}").and_then(|()| p.stdin.flush());
         let answer = sent.ok().map(|()| p.lines.recv_timeout(SAY_TIMEOUT));
         match answer {
             Some(Ok(l)) if l == "ok" => {}
-            Some(Ok(_)) => return None,
+            Some(Ok(_)) => return Err("a voz do sistema não conseguiu dizer a frase".into()),
             Some(Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected)) | None => {
                 // Preso ou morto: termina-o; a próxima frase arranca outro.
                 self.proc = None;
-                return None;
+                return Err("a voz do sistema não respondeu".into());
             }
         }
-        let meta = std::fs::metadata(&self.wav).ok()?;
-        if meta.len() > MAX_WAV_BYTES as u64 {
-            return None;
-        }
-        let bytes = std::fs::read(&self.wav).ok();
+        // Lê no máximo o limite (+1 para saber que passou): nunca o ficheiro inteiro.
+        let mut bytes = Vec::new();
+        let read = std::fs::File::open(&self.wav)
+            .and_then(|f| f.take(MAX_WAV_BYTES as u64 + 1).read_to_end(&mut bytes));
         let _ = std::fs::remove_file(&self.wav);
-        bytes
+        read.map_err(|e| format!("som da voz do sistema em falta: {e}"))?;
+        Ok(bytes)
     }
 }
 
 impl Synth for Sapi {
-    fn synth(&mut self, text: &str, speed: f32, volume: f32) -> Option<Pcm> {
-        let text = sanitize(text)?;
+    fn synth(&mut self, text: &str, speed: f32, volume: f32) -> Result<Pcm, String> {
+        let text = sanitize(text).ok_or("frase vazia")?;
         let bytes = self.say_wav(&text)?;
-        let (samples, rate) = parse_wav(&bytes).ok()?;
+        let (samples, rate) = parse_wav(&bytes).map_err(|e| e.to_string())?;
         finish(&samples, rate, speed, volume)
     }
 }

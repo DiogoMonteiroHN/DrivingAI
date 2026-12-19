@@ -82,7 +82,8 @@ struct CheckView {
 
 /// Verificação do sistema (sem esperar pelo jogo: o agente já está a ouvir a porta).
 #[tauri::command]
-async fn verificar() -> Vec<CheckView> {
+async fn verificar(agent: State<'_, Arc<Agent>>) -> Result<Vec<CheckView>, ()> {
+    let voice = agent.voice_checks();
     let dir = data_dir();
     let checks = tauri::async_runtime::spawn_blocking(move || {
         drivingai_syscheck::run(&drivingai_syscheck::Options {
@@ -97,16 +98,27 @@ async fn verificar() -> Vec<CheckView> {
     })
     .await
     .unwrap_or_default();
-    checks
+    let mut out: Vec<CheckView> = checks
         .into_iter()
-        .filter(|c| !matches!(c.id, "udp" | "live"))
+        .filter(|c| !matches!(c.id, "udp" | "live" | "voice"))
         .map(|c| CheckView {
             titulo: c.title,
             estado: c.status.label(),
             detalhe: c.detail,
             o_que_fazer: c.fix,
         })
-        .collect()
+        .collect();
+    out.extend(
+        voice
+            .into_iter()
+            .map(|(titulo, estado, detalhe, o_que_fazer)| CheckView {
+                titulo,
+                estado,
+                detalhe,
+                o_que_fazer,
+            }),
+    );
+    Ok(out)
 }
 
 /// "Reportar problema": guarda o relatório (sem dados pessoais) para enviar mais tarde.

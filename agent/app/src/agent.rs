@@ -17,6 +17,9 @@ use drivingai_pipeline::Pipeline;
 use drivingai_telemetry_f1::DEFAULT_UDP_PORT;
 use drivingai_voice::{Library, Speech};
 
+/// Margem para a voz gerada na hora (arranque e ritmo estimado).
+const GENERATED_MARGIN: Duration = Duration::from_millis(1_500);
+
 /// Sem pacotes há mais do que isto: o jogo não está a enviar.
 const GAME_TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -95,7 +98,7 @@ fn mode_help(m: DrivingMode) -> &'static str {
 impl Agent {
     /// Arranca o ecrã ao vivo e a thread que ouve o jogo.
     pub fn start(log: Arc<Log>, voice_dir: Option<PathBuf>, lang: &str) -> Arc<Self> {
-        let (library, library_note) = load_library(voice_dir, &log);
+        let (library, library_note) = load_library(voice_dir, lang, &log);
         // A placa de som e a voz do sistema abrem-se na thread da voz.
         let lang = lang.to_string();
         let speaker = Speaker::start(Voice::open, move || drivingai_tts::system_voice(&lang));
@@ -192,8 +195,13 @@ impl Agent {
                     for d in decs {
                         let (Decision::Say(m) | Decision::Interrupt(m)) = d;
                         let said = self.plan_speech(&mut s, &m.text);
-                        // A duração verdadeira diz ao árbitro quando a voz acaba.
-                        s.pipe.set_speech_duration(now_ms, said.duration());
+                        // A duração diz ao árbitro quando a voz acaba. A voz gerada demora
+                        // a começar e o ritmo dela é estimado: dar-lhe margem.
+                        let mut dur = said.duration();
+                        if matches!(said, Speech::Generated { .. }) {
+                            dur += GENERATED_MARGIN;
+                        }
+                        s.pipe.set_speech_duration(now_ms, dur);
                         self.speaker.say(said);
                         s.last_radio = m.text;
                     }
@@ -311,6 +319,57 @@ impl Agent {
         p.voice_volume_pct = volume_pct.min(100);
     }
 
+    /// Pontos da verificação do PC sobre a voz: (título, estado, detalhe, o que fazer).
+    pub fn voice_checks(&self) -> Vec<(&'static str, &'static str, String, String)> {
+        let v = self.speaker.state();
+        let has_library = self.lock().library.is_some();
+        let mut out = Vec::new();
+        out.push(match &v.device_error {
+            None => (
+                "Saída de som",
+                "verde",
+                "a voz toca no dispositivo de som por defeito".into(),
+                String::new(),
+            ),
+            Some(e) => (
+                "Saída de som",
+                "vermelho",
+                e.clone(),
+                "Liga os auscultadores ou colunas e reabre o LapsMate.".into(),
+            ),
+        });
+        out.push(if has_library {
+            (
+                "Voz gravada",
+                "verde",
+                self.lock().library_note.clone(),
+                String::new(),
+            )
+        } else {
+            (
+                "Voz gravada",
+                "amarelo",
+                self.lock().library_note.clone(),
+                "Reinstala o LapsMate para repor a voz gravada.".into(),
+            )
+        });
+        out.push(match &v.synth_error {
+            None => (
+                "Voz gerada na hora",
+                "verde",
+                "frases sem pedaços gravados ditas pela voz do sistema".into(),
+                String::new(),
+            ),
+            Some(e) => (
+                "Voz gerada na hora",
+                "amarelo",
+                e.clone(),
+                "As frases sem pedaços gravados ficam por dizer até haver a voz da cloud.".into(),
+            ),
+        });
+        out
+    }
+
     /// Modo de condução escolhido na janela (só ids conhecidos).
     pub fn set_mode(&self, id: &str) -> bool {
         match DrivingMode::from_id(id) {
@@ -334,12 +393,19 @@ impl Agent {
 }
 
 /// Lê a biblioteca de voz (manifesto + `.ogg`). Sem ela, tudo vai para a voz gerada na hora.
-fn load_library(dir: Option<PathBuf>, log: &Log) -> (Option<Library>, String) {
+fn load_library(dir: Option<PathBuf>, lang: &str, log: &Log) -> (Option<Library>, String) {
     let Some(dir) = dir else {
         log.warn("voz", "biblioteca de voz não encontrada");
         return (None, "Sem voz gravada instalada".into());
     };
     match Library::load(&dir) {
+        Ok(lib) if !lib.language().eq_ignore_ascii_case(lang) => {
+            log.warn(
+                "voz",
+                format!("biblioteca de voz em {} (esperado {lang})", lib.language()),
+            );
+            (None, format!("A voz gravada instalada não é {lang}"))
+        }
         Ok(lib) => {
             let missing = lib.missing_files().len();
             log.info(

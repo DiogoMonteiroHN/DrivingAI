@@ -124,7 +124,6 @@ impl Pipeline {
         true
     }
 
-    /// A voz está a dizer um aviso crítico: um `TalkStart` não o corta.
     /// A voz sabe quanto demora a frase que começou agora (pedaços gravados): substitui a
     /// estimativa por carácter. Limitado a 30 s (uma frase do engenheiro nunca é tão longa).
     pub fn set_speech_duration(&mut self, now_ms: u64, duration: std::time::Duration) {
@@ -136,6 +135,7 @@ impl Pipeline {
         }
     }
 
+    /// A voz está a dizer um aviso crítico: um `TalkStart` não o corta.
     pub fn saying_critical(&self) -> bool {
         self.speaking_until_ms != 0 && self.arbiter.current_priority() == Some(Priority::Critical)
     }
