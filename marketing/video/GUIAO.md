@@ -1,7 +1,7 @@
 # Vídeo de lançamento LapsMate — guião e storyboard
 
 > **Versão 3** · 19/12/2026 · anúncios pagos no Instagram e no Facebook.
-> **Estado (19/12, fim do dia): diálogo PT-PT aprovado; fecho em texto aprovado; imagens aprovadas (plano 2 refeito); versão multi-categoria; voz do piloto: Fenrir. Nada gerado em vídeo.**
+> **Estado (19/12, fim do dia): diálogo PT-PT aprovado; fecho em texto aprovado; imagens aprovadas (plano 2 refeito); versão multi-categoria; voz do piloto: Fenrir. 6 planos de vídeo gerados (veo3.1-fast, sem falas), prévia em `previa-planos-sem-vozes.mp4`; falta juntar vozes, "Liga o som" e fecho.**
 > Imagens: as 5 da v2 (`storyboard-v2/`) mantêm-se. A versão 1 (`storyboard/`) fica como histórico; só se reaproveita o plano da sala.
 
 ## Decisões da v3 (Diogo, 19/12, transmitidas pela sessão principal)
@@ -20,6 +20,12 @@
 3. **Fecho todo em texto** (2.ª exceção ao "sem texto"): logótipo, "Em breve" e avisos legais.
 4. **Imagens v2 aprovadas; plano 2 refeito (19/12)**: o monolugar está no asfalto, zebras só na chicane, placa dos 100 na berma virada para o piloto, decoração grafite (2 tentativas, 0,10 $; a anterior e a 1.ª tentativa em `storyboard-v2/rejeitadas/`). Vista de conjunto sem texto: `storyboard-v2/storyboard-v3-9x16.jpg`. **Versão "multi-categoria"** (as 5 imagens: monolugar, hipercarro, GT3, GT2), decidida pelo Diogo e transmitida pela sessão principal, 19/12.
 5. **"Disponível para Windows 11"** no fecho, tal e qual, **só em texto, sem voz** (pedido do Diogo, transmitido pela sessão principal, 19/12). Fica junto ao logótipo, ao "Em breve" e aos avisos. ES-ES: "Disponible para Windows 11"; EN-GB: "Available for Windows 11" (traduções por rever por um nativo).
+
+## Planos de vídeo (19/12, aprovados pelo Diogo nesta sessão: "Sim, gera os 6 planos no Fast")
+- 6 planos de 8 s em `planos/`, gerados a partir das imagens aprovadas, só com som de motor e pista. Prompts em `prompts/video/`.
+- Plano 5 refeito: na 1.ª versão o GT2 mudava de carro a meio e derrapava com poeira (`planos/rejeitados/`). A 2.ª é uma só tomada, sem derrapar, mas não mostra bem a lomba cega.
+- Cortes usados na prévia (`previa-planos-sem-vozes.mp4`, 14 s): p1 0–2,5 s · p2 0–2,5 s · p3 1,0–3,2 s · p4 0–2,4 s · p5 0–2,2 s · p6 0–2,2 s. Depois de 2–3 s alguns planos mudam de ângulo (p4 passa a vista de frente), por isso só se usa o início.
+- ⚠️ Não ouvi o som: não confirmei que não há vozes nem música geradas pelo Veo.
 
 ## 9:16 — Reels e Stories (≈ 17 s) · diálogo PT-PT aprovado (19/12)
 | # | Tempo | Imagem | Som |

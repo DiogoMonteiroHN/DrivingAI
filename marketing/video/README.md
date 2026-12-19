@@ -6,6 +6,7 @@
 - **Cartões da marca:** `cartoes/` (gerados por `ferramentas/cartoes.py`; letras Barlow em `ferramentas/fontes/`, licença OFL)
 - **Ecrãs da app:** `imagens-app/` (maquetes de `docs/artefactos/imagens/`, branch `docs/estado-e-artefactos`)
 - **Amostras de voz:** `vozes/amostras-piloto/` (gerador: `ferramentas/amostras_piloto.py`, pede orçamento antes de gerar)
+- **Planos de vídeo:** `planos/` (originais de 8 s; rejeitados em `planos/rejeitados/`) · prévia de 14 s com os cortes do guião, sem vozes: `previa-planos-sem-vozes.mp4`
 - **Cliente MuAPI:** `ferramentas/muapi.py` — a chave vem só da variável `MUAPI_API_KEY`; cada geração fica registada em `custos.jsonl`.
 
 ## Custos (orçamento máximo: 10 $)
@@ -15,7 +16,8 @@
 | Storyboard v2 (decoração LapsMate, pistas, placas) | bytedance-seedream-v4.5 | 13 imagens (5 + 8 refeitas) | 0,65 $ |
 | Amostras da voz do piloto (Fenrir, Enceladus, Puck) | gemini-3-1-flash-tts | 3 amostras (`vozes/amostras-piloto/`) | 0,0065 $ |
 | Plano 2 refeito (carro fora da zebra) | bytedance-seedream-v4.5 | 2 imagens | 0,10 $ |
-| **Total até agora** | | | **≈ 1,31 $** |
+| 6 planos de vídeo, 8 s, 9:16, 720p, sem falas | veo3.1-fast-image-to-video (0,60 $) | 7 (6 + plano 5 refeito) | 4,20 $ |
+| **Total até agora** | | | **≈ 5,51 $** |
 
 ### Estimativa do que falta (antes de gastar)
 | Etapa | Modelo | Custo estimado |
