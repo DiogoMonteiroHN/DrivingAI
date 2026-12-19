@@ -13,7 +13,7 @@ use drivingai_core::{Lap, Sample};
 use drivingai_engineer::{
     Arbiter, Condition, Decision, DriverPrefs, DrivingState, LiveCoach, Message, in_corner,
 };
-use drivingai_live::{LiveHub, LiveSnapshot, SectorColor};
+use drivingai_live::{LiveHub, LiveSnapshot, SectorColor, TrackMap};
 use drivingai_session::F1SessionTracker;
 use drivingai_telemetry_f1::{Packet, parse};
 
@@ -33,7 +33,23 @@ pub struct Pipeline {
     said: Vec<String>,
     /// Curvas já comentadas nesta volta (para o resumo do fim da volta não repetir).
     said_corners: Vec<u8>,
+    /// Trajetória da volta em curso: (distância, x, z).
+    path: Vec<PathPoint>,
+    path_lap: Option<u8>,
+    /// Trajetória da volta anterior, à espera de a volta fechar.
+    prev_path: Option<(u8, Vec<PathPoint>)>,
+    pos: Option<(f32, f32)>,
+    map_lap: Option<(u8, u32)>,
+    map_version: u32,
 }
+
+/// Ponto da trajetória: (distância na volta, x, z).
+type PathPoint = (f32, f32, f32);
+
+/// Máximo de pontos da trajetória por volta.
+const MAX_PATH: usize = 6_000;
+/// Distância mínima (m) entre pontos da trajetória.
+const PATH_STEP_M: f32 = 5.0;
 
 impl Pipeline {
     pub fn new(hub: Arc<LiveHub>, prefs: DriverPrefs, hz: u32) -> Self {
@@ -49,6 +65,12 @@ impl Pipeline {
             last_publish_ms: None,
             said: Vec::new(),
             said_corners: Vec::new(),
+            path: Vec::new(),
+            path_lap: None,
+            prev_path: None,
+            pos: None,
+            map_lap: None,
+            map_version: 0,
         }
     }
 
@@ -72,12 +94,29 @@ impl Pipeline {
             self.tracker.push_datagram(data);
             return Vec::new();
         };
+        match &packet {
+            Packet::Motion(m) => {
+                if let Some(i) = m.header.player_index() {
+                    let w = m.cars[i].world_position;
+                    if w[0].is_finite() && w[2].is_finite() {
+                        self.pos = Some((w[0], w[2]));
+                    }
+                }
+            }
+            Packet::LapData(l) => {
+                if let Some(i) = l.header.player_index() {
+                    self.track_path(l.cars[i].current_lap_num, l.cars[i].lap_distance_m);
+                }
+            }
+            _ => {}
+        }
         if let Packet::Session(s) = &packet {
             self.coach
                 .set_condition(Condition::from_f1(s.weather, s.track_temperature));
         }
         let closed = self.tracker.push(&packet).cloned();
-        if self.tracker.take_flashback().is_some() {
+        if let Some(fb) = self.tracker.take_flashback() {
+            self.path.retain(|p| p.0 <= fb.distance_m);
             // O que foi desfeito deixa de existir: nada do que estava para ser dito se diz.
             self.arbiter.clear();
             self.speaking_until_ms = 0;
@@ -90,6 +129,7 @@ impl Pipeline {
                 }
             }
             self.said_corners.clear();
+            self.maybe_update_map(&lap);
         }
         if matches!(packet, Packet::LapData(_)) {
             let calls = self
@@ -140,6 +180,67 @@ impl Pipeline {
         out
     }
 
+    /// Junta o ponto atual à trajetória da volta.
+    fn track_path(&mut self, lap: u8, d: f32) {
+        if self.path_lap != Some(lap) {
+            if let Some(prev) = self.path_lap
+                && lap == prev.wrapping_add(1)
+            {
+                self.prev_path = Some((prev, std::mem::take(&mut self.path)));
+            }
+            self.path.clear();
+            self.path_lap = Some(lap);
+        }
+        let (Some((x, z)), true) = (self.pos, d.is_finite() && d >= 0.0) else {
+            return;
+        };
+        if self.path.len() < MAX_PATH && self.path.last().is_none_or(|p| d >= p.0 + PATH_STEP_M) {
+            self.path.push((d, x, z));
+        }
+    }
+
+    /// Desenha o mapa a partir da volta de referência (a melhor): a primeira volta
+    /// completa e, depois, sempre que a referência muda.
+    fn maybe_update_map(&mut self, lap: &Lap) {
+        let Some(reference) = self.coach.reference() else {
+            return;
+        };
+        if reference.number != lap.number || self.map_lap == Some((lap.number, lap.time_ms)) {
+            return;
+        }
+        let Some((n, path)) = self.prev_path.take() else {
+            return;
+        };
+        let len = lap.track_length_m;
+        let covered = n == lap.number
+            && path.first().is_some_and(|p| p.0 < 80.0)
+            && path.last().is_some_and(|p| p.0 > len - 80.0);
+        if !covered {
+            return;
+        }
+        let mut points = Vec::new();
+        let mut next = f32::MIN;
+        for &(d, x, z) in &path {
+            if d >= next {
+                points.push((x, z));
+                next = d + 10.0;
+            }
+        }
+        let corners = self
+            .coach
+            .corners()
+            .iter()
+            .filter_map(|c| {
+                path.iter()
+                    .min_by(|a, b| (a.0 - c.apex_m).abs().total_cmp(&(b.0 - c.apex_m).abs()))
+                    .map(|p| (c.number, p.1, p.2))
+            })
+            .collect();
+        self.hub.publish_map(&TrackMap { points, corners });
+        self.map_version = self.map_version.wrapping_add(1);
+        self.map_lap = Some((lap.number, lap.time_ms));
+    }
+
     /// O instante atual para o ecrã ao vivo.
     pub fn snapshot(&self) -> LiveSnapshot {
         let samples = self.tracker.current_samples();
@@ -163,6 +264,8 @@ impl Pipeline {
             brake: last.brake,
             microsectors: self.microsector_colors(samples, reference),
             radio: self.radio.clone(),
+            pos: self.pos,
+            map_version: self.map_version,
         }
     }
 

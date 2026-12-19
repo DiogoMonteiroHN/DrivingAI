@@ -26,6 +26,22 @@ fn session(weather: u8, track_temp: i8) -> Vec<u8> {
     b
 }
 
+fn motion(x: f32, z: f32) -> Vec<u8> {
+    let mut b = header(0);
+    b.extend(x.to_le_bytes());
+    b.extend(0f32.to_le_bytes());
+    b.extend(z.to_le_bytes());
+    b.resize(1325, 0);
+    b
+}
+
+/// Posição numa pista circular (só para o mapa nos testes).
+fn circle(d: f32) -> (f32, f32) {
+    let a = d / LEN * std::f32::consts::TAU;
+    let r = LEN / std::f32::consts::TAU;
+    (r * a.cos(), r * a.sin())
+}
+
 fn telemetry(v_kmh: f32, thr: f32, brk: f32, gear: i8, steer: f32) -> Vec<u8> {
     let mut b = header(6);
     b.extend((v_kmh as u16).to_le_bytes());
@@ -103,6 +119,8 @@ fn lap(number: u8, c: &Corners, last_ms: u32, t0_ms: u64) -> (Vec<(u64, Vec<u8>)
             now,
             telemetry(v * 3.6, thr, if braking { 1.0 } else { 0.0 }, gear, steer),
         ));
+        let (x, z) = circle(d);
+        out.push((now, motion(x, z)));
         out.push((now, lap_data(number, d, (t * 1000.0) as u32, last_ms)));
         d += v / 60.0;
         t += 1.0 / 60.0;
@@ -182,4 +200,12 @@ fn garbage_does_not_break_anything() {
         assert!(p.on_datagram(&vec![0xAB; n], 0).is_empty());
     }
     let _ = p.snapshot().to_json();
+}
+
+#[test]
+fn track_map_is_drawn_from_the_reference_lap() {
+    let (p, _) = run(&[TRACK, TRACK]);
+    let s = p.snapshot();
+    assert!(s.map_version >= 1, "mapa publicado");
+    assert!(s.pos.is_some());
 }

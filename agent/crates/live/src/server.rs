@@ -2,7 +2,8 @@
 //!
 //! - Por defeito escuta **só em 127.0.0.1** (o próprio PC). O modo "tablet/telemóvel"
 //!   (rede local) tem de ser ligado à mão e exige um código de emparelhamento.
-//! - Só `GET` de 4 caminhos: `/`, `/app.js`, `/app.css` e `/events` (fluxo de dados).
+//! - Só `GET` de 5 caminhos: `/`, `/app.js`, `/app.css`, `/map` (mapa da pista) e
+//!   `/events` (fluxo de dados).
 //! - Pedidos grandes, lentos ou estranhos são recusados; número de ecrãs limitado.
 //! - Os dados vão por Server-Sent Events a 20–30 atualizações por segundo.
 
@@ -53,12 +54,14 @@ impl Default for LiveConfig {
 #[derive(Debug, Default)]
 pub struct LiveHub {
     latest: Mutex<(u64, Arc<str>)>,
+    map: Mutex<Arc<str>>,
 }
 
 impl LiveHub {
     pub fn new() -> Arc<Self> {
         Arc::new(Self {
             latest: Mutex::new((0, Arc::from("{}"))),
+            map: Mutex::new(Arc::from("{\"pts\":[],\"corners\":[]}")),
         })
     }
 
@@ -69,6 +72,20 @@ impl LiveHub {
             l.0 = l.0.wrapping_add(1);
             l.1 = json;
         }
+    }
+
+    /// Publica um mapa novo da pista (raro: quando há uma volta de referência nova).
+    pub fn publish_map(&self, map: &crate::snapshot::TrackMap) {
+        if let Ok(mut m) = self.map.lock() {
+            *m = Arc::from(map.to_json());
+        }
+    }
+
+    fn map_json(&self) -> Arc<str> {
+        self.map
+            .lock()
+            .map(|m| m.clone())
+            .unwrap_or_else(|_| Arc::from("{}"))
     }
 
     fn get(&self) -> (u64, Arc<str>) {
@@ -227,6 +244,10 @@ fn handle(mut s: TcpStream, ctx: &Ctx) -> io::Result<()> {
         "/" => respond(&mut s, 200, "text/html; charset=utf-8", INDEX_HTML),
         "/app.js" => respond(&mut s, 200, "text/javascript; charset=utf-8", APP_JS),
         "/app.css" => respond(&mut s, 200, "text/css; charset=utf-8", APP_CSS),
+        "/map" => {
+            let map = ctx.hub.map_json();
+            respond(&mut s, 200, "application/json", &map)
+        }
         "/events" => {
             if ctx.clients.fetch_add(1, Ordering::SeqCst) >= ctx.max_clients {
                 ctx.clients.fetch_sub(1, Ordering::SeqCst);

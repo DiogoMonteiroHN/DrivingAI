@@ -19,3 +19,8 @@ main{flex:1}
 footer{border-bottom:0;border-top:1px solid var(--ln);background:var(--sf);padding:12px 20px;gap:16px;align-items:center;margin-top:auto}
 #radio{font-size:18px;flex:1}
 .state{font-size:12px;color:var(--t3)}
+.map{flex:3 1 520px;min-width:0}
+.map canvas{height:420px}
+.side{flex:2 1 360px;display:flex;flex-wrap:wrap;align-content:flex-start;border-left:1px solid var(--ln)}
+.side .cell{border-bottom:1px solid var(--ln)}
+.side .wide{flex:1 1 100%}

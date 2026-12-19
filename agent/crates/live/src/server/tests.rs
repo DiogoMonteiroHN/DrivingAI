@@ -172,3 +172,19 @@ fn stops_cleanly() {
     std::thread::sleep(Duration::from_millis(100));
     assert!(TcpStream::connect(a).is_err() || get(a, "/").is_empty());
 }
+
+#[test]
+fn serves_the_track_map() {
+    let (s, hub) = start(false);
+    assert!(get(s.addr(), "/map").contains("{\"pts\":[],\"corners\":[]}"));
+    hub.publish_map(&crate::snapshot::TrackMap {
+        points: vec![(0.0, 0.0), (10.0, 5.5)],
+        corners: vec![(1, 10.0, 5.5)],
+    });
+    let r = get(s.addr(), "/map");
+    assert!(r.contains("application/json"));
+    assert!(
+        r.contains("{\"pts\":[[0,0],[10,5.5]],\"corners\":[[1,10,5.5]]}"),
+        "{r}"
+    );
+}

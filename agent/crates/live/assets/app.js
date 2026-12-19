@@ -12,6 +12,51 @@
   var $ = function (id) { return document.getElementById(id); };
   var css = function (name) { return getComputedStyle(root).getPropertyValue(name).trim(); };
   var trace = [];
+  var map = null, mapv = -1, loading = false;
+
+  function loadMap(v) {
+    if (loading) return;
+    loading = true;
+    fetch("map" + location.search, { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (m) { map = m; mapv = v; })
+      .catch(function () {})
+      .then(function () { loading = false; });
+  }
+
+  function drawMap(s) {
+    var c = $("map"), g = fit(c);
+    g.clearRect(0, 0, c.width, c.height);
+    if (!map || !map.pts || map.pts.length < 2) {
+      g.fillStyle = css("--t3"); g.font = "14px Inter, sans-serif";
+      g.fillText("O mapa aparece depois da primeira volta completa.", 12, 24);
+      return;
+    }
+    var minx = Infinity, maxx = -Infinity, minz = Infinity, maxz = -Infinity;
+    map.pts.forEach(function (p) {
+      if (p[0] < minx) minx = p[0]; if (p[0] > maxx) maxx = p[0];
+      if (p[1] < minz) minz = p[1]; if (p[1] > maxz) maxz = p[1];
+    });
+    var pad = 24, sc = Math.min((c.width - 2 * pad) / (maxx - minx || 1), (c.height - 2 * pad) / (maxz - minz || 1));
+    var ox = (c.width - (maxx - minx) * sc) / 2, oz = (c.height - (maxz - minz) * sc) / 2;
+    var X = function (x) { return ox + (x - minx) * sc; };
+    var Z = function (z) { return oz + (z - minz) * sc; };
+    g.lineJoin = "round"; g.lineCap = "round";
+    g.strokeStyle = css("--off"); g.lineWidth = 12; g.beginPath();
+    map.pts.forEach(function (p, i) { if (i) g.lineTo(X(p[0]), Z(p[1])); else g.moveTo(X(p[0]), Z(p[1])); });
+    g.closePath(); g.stroke();
+    g.strokeStyle = css("--t3"); g.lineWidth = 2; g.stroke();
+    (map.corners || []).forEach(function (k) {
+      g.fillStyle = css("--sf"); g.strokeStyle = css("--t3"); g.lineWidth = 1;
+      g.fillRect(X(k[1]) - 11, Z(k[2]) - 11, 22, 22); g.strokeRect(X(k[1]) - 11, Z(k[2]) - 11, 22, 22);
+      g.fillStyle = css("--tx"); g.font = "600 13px Inter, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(String(k[0]), X(k[1]), Z(k[2]));
+    });
+    if (s.x != null && s.z != null) {
+      g.fillStyle = css("--tx"); g.beginPath(); g.arc(X(s.x), Z(s.z), 7, 0, 7); g.fill();
+      g.strokeStyle = css("--bg"); g.lineWidth = 3; g.stroke();
+    }
+  }
 
   function fmt(ms) {
     if (ms == null) return "—";
@@ -48,6 +93,9 @@
     }
     bar("thr", s.thr, css("--gr"));
     bar("brk", s.brk, css("--re"));
+
+    if (s.mapv !== mapv) loadMap(s.mapv);
+    drawMap(s);
 
     trace.push(s.v == null ? null : s.v);
     if (trace.length > 150) trace.shift();

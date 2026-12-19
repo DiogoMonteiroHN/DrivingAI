@@ -17,10 +17,13 @@
 </header>
 <section class="ms"><span class="lbl">Microsetores</span><canvas id="ms" height="14" aria-label="Microsetores da volta"></canvas></section>
 <main>
+  <div class="cell map"><span class="lbl">Pista · posição em tempo real</span><canvas id="map" height="420" aria-label="Mapa da pista com a posição do carro"></canvas><span class="unit">Traçado desenhado a partir da tua melhor volta</span></div>
+  <div class="side">
   <div class="cell"><span class="lbl">Velocidade</span><span id="v" class="n huge">—</span><span class="unit">km/h</span></div>
   <div class="cell"><span class="lbl">Mudança</span><span id="g" class="n huge">—</span></div>
   <div class="cell wide"><span class="lbl">Velocidade · últimos 6 s</span><canvas id="trace" height="120" aria-label="Velocidade nos últimos 6 segundos"></canvas>
     <div class="pedals"><span class="lbl">Acelerador</span><canvas id="thr" height="10"></canvas><span class="lbl">Travão</span><canvas id="brk" height="10"></canvas></div>
+  </div>
   </div>
 </main>
 <footer><span class="lbl">Rádio</span><span id="radio">À espera do jogo…</span><span id="state" class="state">a ligar…</span></footer>

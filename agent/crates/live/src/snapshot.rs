@@ -47,6 +47,10 @@ pub struct LiveSnapshot {
     pub microsectors: Vec<SectorColor>,
     /// Última mensagem do rádio.
     pub radio: String,
+    /// Posição do carro no mapa (x, z do jogo, em metros).
+    pub pos: Option<(f32, f32)>,
+    /// Versão do mapa da pista (muda quando há um mapa novo em `/map`).
+    pub map_version: u32,
 }
 
 /// Máximo de caracteres do texto do rádio enviado ao ecrã.
@@ -118,6 +122,16 @@ impl LiveSnapshot {
         }
         o.push_str("\",\"radio\":");
         text(&mut o, &self.radio);
+        match self.pos {
+            Some((x, z)) => {
+                o.push_str(",\"x\":");
+                num(&mut o, x);
+                o.push_str(",\"z\":");
+                num(&mut o, z);
+            }
+            None => o.push_str(",\"x\":null,\"z\":null"),
+        }
+        let _ = write!(o, ",\"mapv\":{}", self.map_version);
         o.push('}');
         o
     }
@@ -143,10 +157,11 @@ mod tests {
             brake: 0.0,
             microsectors: vec![SectorColor::Purple, SectorColor::Green, SectorColor::None],
             radio: "Curva 4: trava nos 100.".into(),
+            ..Default::default()
         };
         assert_eq!(
             s.to_json(),
-            "{\"lap\":6,\"t\":92517,\"d\":-227,\"target\":104000,\"ideal\":null,\"dist\":1234.6,\"len\":5000,\"v\":294,\"g\":8,\"thr\":1,\"brk\":0,\"ms\":\"pgn\",\"radio\":\"Curva 4: trava nos 100.\"}"
+            "{\"lap\":6,\"t\":92517,\"d\":-227,\"target\":104000,\"ideal\":null,\"dist\":1234.6,\"len\":5000,\"v\":294,\"g\":8,\"thr\":1,\"brk\":0,\"ms\":\"pgn\",\"radio\":\"Curva 4: trava nos 100.\",\"x\":null,\"z\":null,\"mapv\":0}"
         );
     }
 
@@ -169,5 +184,64 @@ mod tests {
             ..Default::default()
         };
         assert!(long.to_json().len() < MAX_RADIO_CHARS + MAX_MICROSECTORS + 300);
+        let pos = LiveSnapshot {
+            pos: Some((f32::INFINITY, -12.34)),
+            map_version: 3,
+            ..Default::default()
+        };
+        assert!(
+            pos.to_json()
+                .ends_with(",\"x\":null,\"z\":-12.3,\"mapv\":3}")
+        );
+    }
+}
+
+/// Mapa da pista para o ecrã: contorno (pontos x, z) e curvas numeradas.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct TrackMap {
+    pub points: Vec<(f32, f32)>,
+    pub corners: Vec<(u8, f32, f32)>,
+}
+
+/// Máximo de pontos do contorno enviados ao ecrã.
+pub const MAX_MAP_POINTS: usize = 2_000;
+
+impl TrackMap {
+    pub fn to_json(&self) -> String {
+        let mut o = String::with_capacity(self.points.len() * 16 + 64);
+        o.push_str("{\"pts\":[");
+        let mut first = true;
+        for &(x, z) in self.points.iter().take(MAX_MAP_POINTS) {
+            if !(x.is_finite() && z.is_finite()) {
+                continue;
+            }
+            if !first {
+                o.push(',');
+            }
+            first = false;
+            o.push('[');
+            num(&mut o, x);
+            o.push(',');
+            num(&mut o, z);
+            o.push(']');
+        }
+        o.push_str("],\"corners\":[");
+        let mut first = true;
+        for &(n, x, z) in self.corners.iter().take(60) {
+            if !(x.is_finite() && z.is_finite()) {
+                continue;
+            }
+            if !first {
+                o.push(',');
+            }
+            first = false;
+            let _ = write!(o, "[{n},");
+            num(&mut o, x);
+            o.push(',');
+            num(&mut o, z);
+            o.push(']');
+        }
+        o.push_str("]}");
+        o
     }
 }
