@@ -256,6 +256,16 @@ O simulador também é uma ferramenta de treino para quem corre na vida real:
 - **Treinadores e equipas:** conta de treinador para acompanhar vários pilotos, partilhar voltas de referência e notas (plano futuro, preço próprio).
 - Usar também informação de fóruns e da comunidade quando reflete a realidade, sempre marcada com a fonte e confirmada com dados ou testes.
 
+## 7D. Programa de convites (código de afiliado)
+Cada utilizador tem um **código/link próprio** (aparece nos cartões de partilha e no QR). Quem partilha é recompensado quando outros pilotos **pagam** com o seu código.
+- **Regra base (proposta):** **1 € de desconto por cada piloto convidado que pague** — 5 pilotos = 5 €, 10 pilotos = 10 €. O desconto é aplicado na fatura seguinte de quem convidou; pode chegar a pôr a subscrição a 0 € (limite: o valor da subscrição).
+- **Quem é convidado** também ganha algo (ex.: [N] dias de Pro grátis ou [X]% no 1.º mês) — aumenta a conversão.
+- **Só conta pagamento real:** a recompensa só é atribuída depois de passar o período de reembolso/direito de livre resolução (14 dias na UE) e se o convidado continuar a pagar.
+- **Anti-abuso:** não contar contas do próprio (mesmo cartão, dispositivo ou email), limite mensal de recompensas, revisão manual de picos.
+- **Painel "Os meus convites":** link, QR, cartões prontos, quantos se registaram, quantos pagam, desconto acumulado.
+- **Implementação:** créditos no saldo do cliente / cupões (Stripe) ou o programa de afiliados do Merchant of Record (Lemon Squeezy e Paddle têm), decidido com a escolha de pagamentos (§12). UTM e código guardados desde o 1.º clique.
+- **Em aberto:** o desconto é uma só vez por convidado ou **todos os meses** enquanto o convidado pagar? Escalões (ex.: a partir de 20 convidados, Pro grátis para sempre)? Programa para criadores de conteúdo (comissão em dinheiro, com contrato).
+
 ## 8. Custos e preços (a medir antes de fixar)
 
 | Custo | Tipo | Nota |
