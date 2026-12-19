@@ -46,7 +46,8 @@
     }
     if (document.activeElement !== $("modo")) $("modo").value = s.modo;
     var cur = modes.filter(function (m) { return m.id === $("modo").value; })[0];
-    $("modo-ajuda").textContent = cur ? cur.ajuda : "";
+    $("modo-ajuda").textContent = (cur ? cur.ajuda : "") +
+      (s.modo === "auto" && s.modo_atual ? " Agora: " + s.modo_atual + "." : "");
   }
   var modes = [];
 

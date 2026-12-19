@@ -59,8 +59,10 @@ pub struct Status {
     pub voz_volume: u8,
     /// Estado da voz: biblioteca, saída de som e o último problema.
     pub voz_estado: String,
-    /// Modo de condução atual (id) e a lista para escolher.
+    /// Modo de condução escolhido (id, ou "auto": segue a sessão do jogo), o que está em
+    /// vigor agora e a lista para escolher.
     pub modo: &'static str,
+    pub modo_atual: &'static str,
     pub modos: Vec<ModeView>,
 }
 
@@ -261,15 +263,23 @@ impl Agent {
             voz_velocidade: prefs.voice_rate_pct,
             voz_volume: prefs.voice_volume_pct,
             voz_estado: self.voice_note(&s.library_note),
-            modo: prefs.mode.id(),
-            modos: DrivingMode::ALL
-                .into_iter()
-                .map(|m| ModeView {
-                    id: m.id(),
-                    nome: m.label(),
-                    ajuda: mode_help(m),
-                })
-                .collect(),
+            modo: if s.pipe.mode_is_auto() {
+                "auto"
+            } else {
+                prefs.mode.id()
+            },
+            modo_atual: prefs.mode.label(),
+            modos: std::iter::once(ModeView {
+                id: "auto",
+                nome: "Automático (pela sessão)",
+                ajuda: "Qualificação nos treinos, na qualificação e no contra-relógio; corrida na corrida.",
+            })
+            .chain(DrivingMode::ALL.into_iter().map(|m| ModeView {
+                id: m.id(),
+                nome: m.label(),
+                ajuda: mode_help(m),
+            }))
+            .collect(),
         }
     }
 
@@ -372,9 +382,14 @@ impl Agent {
 
     /// Modo de condução escolhido na janela (só ids conhecidos).
     pub fn set_mode(&self, id: &str) -> bool {
+        if id == "auto" {
+            self.lock().pipe.set_driving_mode(None);
+            self.log.info("modo", "automático (pela sessão)");
+            return true;
+        }
         match DrivingMode::from_id(id) {
             Some(m) => {
-                self.lock().pipe.prefs_mut().mode = m;
+                self.lock().pipe.set_driving_mode(Some(m));
                 self.log.info("modo", m.label());
                 true
             }

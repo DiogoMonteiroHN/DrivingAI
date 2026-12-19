@@ -11,12 +11,12 @@ use std::sync::Arc;
 
 use drivingai_core::{Lap, Sample};
 use drivingai_engineer::{
-    Arbiter, Condition, Decision, DriverPrefs, DrivingState, LiveCoach, Message, Priority,
-    PttEvent, PushToTalk, Topic, in_corner,
+    Arbiter, Condition, Decision, DriverPrefs, DrivingMode, DrivingState, LiveCoach, Message,
+    Priority, PttEvent, PushToTalk, Topic, in_corner,
 };
 use drivingai_live::{LiveHub, LiveSnapshot, SectorColor, TrackMap};
 use drivingai_session::F1SessionTracker;
-use drivingai_telemetry_f1::{Event, Packet, buttons, parse};
+use drivingai_telemetry_f1::{Event, Packet, SessionKind, buttons, parse};
 
 /// Tempo estimado de fala por carácter (ms), até haver a voz verdadeira (passo 7).
 const MS_PER_CHAR: u64 = 65;
@@ -50,6 +50,9 @@ pub struct Pipeline {
     ptt: PushToTalk,
     /// UDP Action (1 a 12) associada a esse botão no jogo.
     talk_action: u8,
+    /// O modo de condução segue o tipo de sessão do jogo até o piloto escolher um.
+    mode_auto: bool,
+    session_kind: SessionKind,
     /// O que aconteceu com o botão desde a última leitura (para a voz e a app).
     talk_events: std::collections::VecDeque<PttEvent>,
 }
@@ -110,6 +113,8 @@ impl Pipeline {
             map_version: 0,
             ptt: PushToTalk::new(),
             talk_action: DEFAULT_TALK_ACTION,
+            mode_auto: true,
+            session_kind: SessionKind::Unknown,
             talk_events: std::collections::VecDeque::new(),
         }
     }
@@ -122,6 +127,40 @@ impl Pipeline {
         self.talk_action = action;
         self.ptt.reset();
         true
+    }
+
+    /// Modo escolhido pelo piloto (`Some`) ou automático pela sessão do jogo (`None`).
+    pub fn set_driving_mode(&mut self, mode: Option<DrivingMode>) {
+        match mode {
+            Some(m) => {
+                self.mode_auto = false;
+                self.prefs.mode = m;
+            }
+            None => {
+                self.mode_auto = true;
+                self.apply_auto_mode();
+            }
+        }
+    }
+
+    pub fn mode_is_auto(&self) -> bool {
+        self.mode_auto
+    }
+
+    /// Qualificação, treinos e contra-relógio: volta no limite. Corrida: consistência.
+    fn apply_auto_mode(&mut self) {
+        if !self.mode_auto {
+            return;
+        }
+        let m = match self.session_kind {
+            SessionKind::Race => DrivingMode::Race,
+            SessionKind::Practice
+            | SessionKind::Qualifying
+            | SessionKind::SprintShootout
+            | SessionKind::TimeTrial => DrivingMode::Qualifying,
+            SessionKind::Unknown => return,
+        };
+        self.prefs.mode = m;
     }
 
     /// A voz sabe quanto demora a frase que começou agora (pedaços gravados): substitui a
@@ -187,6 +226,11 @@ impl Pipeline {
         if let Packet::Session(s) = &packet {
             self.coach
                 .set_condition(Condition::from_f1(s.weather, s.track_temperature));
+            let kind = SessionKind::from_f1(s.session_type);
+            if kind != self.session_kind {
+                self.session_kind = kind;
+                self.apply_auto_mode();
+            }
         }
         // Botão do volante (evento BUTN). Os botões antes da corrida podem vir com o ano e
         // os números de imagem a 0 (bug do F1 25): não se usam esses campos aqui.
