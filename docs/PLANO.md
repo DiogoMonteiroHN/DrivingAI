@@ -320,6 +320,7 @@ Cada utilizador tem um **código/link próprio** (aparece nos cartões de partil
 
 ## 7E. Super Admin (back-office na cloud)
 Área só para o dono do produto (e quem ele autorizar), para configurar tudo sem mexer no código:
+- **Dados da empresa e legal:** nome, NIF, morada, email de contacto e de privacidade, entidade de resolução de litígios, idade mínima, subcontratantes (fornecedores). Estes campos **preenchem automaticamente** os Termos, a Política de Privacidade, a Política de Cookies, o rodapé do site e as faturas, nas 4 línguas; cada alteração gera uma nova versão dos documentos (com data) e, se for importante, aviso aos utilizadores.
 - **Pagamentos (Stripe):** chaves, produtos e preços (Grátis/Pro/Equipa, mensal/anual, lugares extra), testes grátis, cupões, reembolsos, **Stripe Tax** para o IVA da UE (regime OSS) e do Brasil.
 - **Faturação certificada (Portugal):** ligação a um software certificado pela AT (ex.: InvoiceXpress, Moloni, Vendus — a escolher) para emitir a fatura de cada pagamento automaticamente a partir do webhook do Stripe.
 - **Convites/afiliados:** valor por convidado, se é uma vez ou mensal, limites, benefício do convidado, escalões, programa de criadores.

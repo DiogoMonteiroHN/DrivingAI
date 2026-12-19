@@ -1,6 +1,6 @@
 # Política de Privacidade — DrivingAI
 
-> Versão 0.1 (rascunho) · [DATA]. Campos entre [ ] a preencher.
+> Versão 0.1 (rascunho) · [DATA]. Campos entre [ ] são preenchidos automaticamente a partir do Super Admin (Dados da empresa e legal).
 
 ## 1. Responsável pelo tratamento
 [EMPRESA], NIF [NIF], [MORADA], Portugal. Contacto para privacidade: [EMAIL].

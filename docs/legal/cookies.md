@@ -1,6 +1,6 @@
 # Política de Cookies — DrivingAI
 
-> Versão 0.1 (rascunho) · [DATA].
+> Versão 0.1 (rascunho) · [DATA]. Campos entre [ ] vêm do Super Admin.
 
 ## O que usamos
 | Tipo | Para quê | Precisa de aceitação? |

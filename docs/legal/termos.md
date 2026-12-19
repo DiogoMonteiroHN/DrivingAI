@@ -1,6 +1,6 @@
 # Termos de Utilização — DrivingAI
 
-> Versão 0.1 (rascunho) · [DATA]. Campos entre [ ] a preencher. Texto base em PT-PT; versões PT-BR, ES e EN traduzidas a partir deste.
+> Versão 0.1 (rascunho) · [DATA]. Campos entre [ ] são preenchidos automaticamente a partir do Super Admin (Dados da empresa e legal). Texto base em PT-PT; versões PT-BR, ES e EN traduzidas a partir deste.
 
 ## 1. Quem somos
 O DrivingAI é um serviço de [EMPRESA], NIF [NIF], com sede em [MORADA], Portugal ("nós"). Contacto: [EMAIL].
