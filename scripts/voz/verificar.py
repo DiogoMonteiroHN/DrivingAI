@@ -1,7 +1,9 @@
 """Verificação automática: transcreve cada pedaço (Whisper local) e compara com o texto.
 
 Não avalia o sotaque (isso é ao ouvido); apanha palavras trocadas, cortes mal feitos
-nos lotes e pedaços vazios.
+nos lotes e pedaços vazios. Os números são verificados à parte, palavra a palavra: uma
+frase longa pode ter boa semelhança geral com o número trocado ("placa dos cem" ouvido
+como "placa do som").
 
 Uso:  pip install faster-whisper
       python3 scripts/voz/verificar.py --lingua pt-PT [--ids corner.*] [--modelo large-v3]
@@ -18,10 +20,11 @@ import re
 import subprocess
 import sys
 import unicodedata
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from numeros import por_extenso  # noqa: E402
+from numeros import feminino, por_extenso  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parents[2]
 PASTA_VOZ = RAIZ / "agent" / "voice"
@@ -37,6 +40,28 @@ def normalizar(t: str, lingua: str) -> str:
     t = "".join(c for c in t if not unicodedata.combining(c))
     t = re.sub(r"[^a-z0-9 ]+", " ", t.replace("-", " "))
     return " ".join(t.split())
+
+
+def palavras_numero(lingua: str) -> dict[str, str]:
+    """Palavras que formam números (0–999) nesta língua → forma canónica (masculino)."""
+    ligacao = {"e", "y", "and"}
+    mapa: dict[str, str] = {}
+    for n in range(1000):
+        m = normalizar(por_extenso(n, lingua), lingua).split()
+        f = normalizar(feminino(por_extenso(n, lingua), lingua), lingua).split()
+        for a, b in zip(m, f):
+            if a not in ligacao:
+                mapa[a] = a
+                mapa[b] = a
+    return mapa
+
+
+def numeros_em_falta(texto: str, ouvido: str, lingua: str, mapa: dict[str, str]) -> list[str]:
+    """Palavras de número do texto que o Whisper não ouviu (contando repetições)."""
+    def contar(t: str) -> Counter:
+        return Counter(mapa[w] for w in normalizar(t, lingua).split() if w in mapa)
+
+    return sorted((contar(texto) - contar(ouvido)).elements())
 
 
 def _audio16k(f: Path):
@@ -61,6 +86,7 @@ def main() -> None:
     man = json.loads((PASTA_VOZ / a.lingua / "manifest.json").read_text(encoding="utf-8"))
     filtros = [x for x in a.ids.split(",") if x]
     modelo = WhisperModel(a.modelo, device="cpu", compute_type="int8")
+    mapa = palavras_numero(a.lingua)
     suspeitos, total = {}, 0
     for i, e in sorted(man["frases"].items()):
         if filtros and not any(i == f or (f.endswith("*") and i.startswith(f[:-1]))
@@ -74,9 +100,12 @@ def main() -> None:
         ouvido = " ".join(s.text for s in segs).strip()
         r = difflib.SequenceMatcher(None, normalizar(e["texto"], a.lingua),
                                     normalizar(ouvido, a.lingua)).ratio()
-        if r < LIMIAR:
+        faltam = numeros_em_falta(e["texto"], ouvido, a.lingua, mapa)
+        if r < LIMIAR or faltam:
             suspeitos[i] = {"texto": e["texto"], "ouvido": ouvido, "semelhanca": round(r, 2)}
-            print(f"⚠ {i}: {e['texto']!r} → {ouvido!r} ({r:.2f})", flush=True)
+            if faltam:
+                suspeitos[i]["numeros_em_falta"] = faltam
+            print(f"⚠ {i}: {e['texto']!r} → {ouvido!r} ({r:.2f}) {faltam or ''}", flush=True)
     (PASTA_VOZ / a.lingua / "verificacao.json").write_text(
         json.dumps({"modelo_whisper": a.modelo, "verificados": total, "suspeitos": suspeitos},
                    ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
