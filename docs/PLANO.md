@@ -196,6 +196,17 @@ O engenheiro adapta tudo às condições do momento, como um engenheiro real. O 
 - Fica na transcrição da sessão (4.13) e é usado no briefing da sessão seguinte.
 
 
+### 4.19 Cansaço e concentração
+- O engenheiro repara quando a **consistência cai** ao longo da sessão: tempos por microsetor a variar mais, travagens a falhar o ponto habitual, mais saídas de pista ou erros nas mesmas curvas.
+- Avisa com calma e sugere uma pausa: "As últimas 5 voltas estão 0,6 s mais irregulares. Que tal 5 minutos de pausa e água?" Em corrida, só nas retas e sem distrair; nunca a meio de um duelo.
+- Também deteta o contrário: quando o piloto está "em ritmo", não interrompe com conselhos pequenos.
+- O piloto pode desligar estas sugestões (preferências, 4.15). Não é um aviso médico: só olha para a condução.
+
+### 4.20 Duelo com um colega de equipa (curva a curva)
+- No plano Equipa, o piloto escolhe um colega (ou o melhor da equipa) e compara a sua volta com a dele **curva a curva**: onde trava, a velocidade no meio, onde acelera e o tempo ganho ou perdido em cada curva.
+- No painel: os dois traços de velocidade e o mapa com as curvas pintadas (verde onde és mais rápido, vermelho onde perdes). Na pista: o colega como "fantasma" de referência ("na curva 6 o Rui ganha-te 0,2 s: trava nos 100 e leva mais 8 km/h").
+- Só com colegas da mesma equipa e com voltas nas mesmas condições (4.17). A transcrição do rádio continua privada.
+
 ## 5. Regras e regulamentos
 
 Duas camadas; vale a mais restritiva:
