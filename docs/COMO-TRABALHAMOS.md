@@ -1,6 +1,7 @@
 # Como construímos o DrivingAI
 
 ## Regras
+0. **Tudo no GitHub (decidido):** cada passo é enviado para o GitHub (commit + push) logo que existe, e `docs/ESTADO.md` é atualizado no fim de cada passo, para se poder continuar com outra conta Claude a qualquer momento. Fontes dos artefactos em `docs/artefactos/`.
 1. **Um passo de cada vez.** Cada passo é pequeno, tem um objetivo claro e um "está feito quando…".
 2. **Um branch por passo**, a partir do `main` (ex.: `passo/02-parser-f1-25`).
 3. **Testes locais primeiro** (rápidos, nesta sessão):

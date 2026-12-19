@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Criar conta — o teu nível</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;family=Barlow+Semi+Condensed:ital,wght@1,700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#2A2724}
+a{color:#F4EFE6}a:hover{color:#FFFFFF}
+.n{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+.lbl{font:600 11px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#AFA698}
+input,select{min-height:44px;padding:0 12px;border:1px solid #5A544B;background:#322F2B;color:#F4EFE6;font:15px Inter,sans-serif;box-sizing:border-box}
+</style>
+</helmet>
+<div style="min-height: 1000px; background: #2A2724; color: #F4EFE6; font-family: Inter, sans-serif">
+<div style="max-width: 1040px; margin: 0 auto; padding: 56px 24px">
+<div class="lbl">Passo 2 de 3 · criar conta</div>
+<h1 class="n" style="margin: 10px 0 0; font-size: 64px; font-weight: 700; line-height: 1">COMO CONDUZES HOJE?</h1>
+<p style="margin: 12px 0 0; font-size: 17px; color: #D9D1C4; max-width: 680px; line-height: 1.55">O engenheiro ajusta o que diz ao teu nível. Não te preocupes em acertar: confirmamos com as tuas primeiras voltas.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 32px">
+<sc-for list="{{levels}}" as="l" hint-placeholder-count="4">
+<button onClick="{{l.pick}}" style="{{l.style}}"><span class="n" style="display: block; font-size: 30px; font-weight: 700">{{l.name}}</span><span style="display: block; margin-top: 6px; font-size: 15px; color: #D9D1C4; line-height: 1.5">{{l.desc}}</span></button>
+</sc-for>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 32px">
+<div><label class="lbl" for="g" style="display: block; margin-bottom: 6px">Jogo principal</label><select id="g" style="width: 100%"><option>EA SPORTS F1® 25 (2026 Season Pack)</option><option>iRacing (em breve)</option></select></div>
+<div><label class="lbl" for="a" style="display: block; margin-bottom: 6px">Ajudas que usas</label><select id="a" style="width: 100%"><option>Controlo de tração e ABS</option><option>Nenhuma</option></select></div>
+<div><label class="lbl" for="v" style="display: block; margin-bottom: 6px">Língua da voz</label><select id="v" style="width: 100%"><option>Português (Portugal)</option><option>Português (Brasil)</option><option>Español</option><option>English</option></select></div>
+</div>
+<div style="display: flex; justify-content: space-between; align-items: center; margin-top: 40px; gap: 16px; flex-wrap: wrap">
+<span style="font-size: 14px; color: #AFA698">Ao criar conta aceitas os <a href="#">Termos</a> e a <a href="#">Política de Privacidade</a>.</span>
+<a href="Main.dc.html" style="padding: 16px 28px; background: #CD1E26; color: #FFFFFF; font-weight: 700; text-decoration: none">Continuar</a>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { sel: 1 }; }
+  renderVals() {
+    const L = [['A COMEÇAR','Primeiras corridas ou pouca experiência. Dicas simples, uma de cada vez.'],['INTERMÉDIO','Já conheço as pistas. Quero tempos mais consistentes e saber onde perco.'],['AVANÇADO','Corro em ligas online. Quero microsetores, pneus e estratégia.'],['PILOTO REAL','Corro na vida real e uso o simulador para treinar.']];
+    const base = 'min-height:120px;padding:18px 20px;text-align:left;cursor:pointer;font-family:Inter,sans-serif;color:#F4EFE6;';
+    return { levels: L.map(([name,desc],i) => ({ name, desc, pick: () => this.setState({ sel: i }), style: base + (this.state.sel === i ? 'background:#3A3631;border:2px solid #CD1E26' : 'background:#322F2B;border:1px solid #47423B') })) };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+id,fase,passo,titulo,estado,progresso,falta
+0.1,0 · Planeamento,0.1,Plano e decisões,Feito,100,Plano em docs/PLANO.md (§4.1–4.30)
+0.2,0 · Planeamento,0.2,Pesquisa (regras FIA/WEC/GT3/GP; jogos; equipas; concorrência),Feito,100,
+0.3,0 · Planeamento,0.3,Maquetes (app; ao vivo; análise; setup; treinos; debrief; licença; site; admin; modo claro e escuro; marca),Feito,100,
+0.4,0 · Planeamento,0.4,Skills do projeto; textos legais; licença FSL; forma de trabalhar,Feito,100,
+0.5,0 · Planeamento,0.5,Marca LapsMate: brand book; logótipo; cores claro/escuro; domínios,Feito,100,Registar os domínios (decisão tua)
+0.6,0 · Planeamento,0.6,Apresentação (PDF) para a Lucky Target,Feito,100,Atualizar no fim com tudo o que estiver feito
+1.01,1 · Agente F1 25 (Windows),1,Esqueleto do repositório e verificações,Feito,100,
+1.02,1 · Agente F1 25 (Windows),2,Leitor da telemetria UDP do F1 25 (2026 Season Pack),Feito,100,
+1.03,1 · Agente F1 25 (Windows),3,Gravar e reproduzir sessões,Feito,100,Teste com o jogo real no fim (decidido)
+1.04,1 · Agente F1 25 (Windows),4,Voltas; microsetores; volta ideal,Feito,100,
+1.05,1 · Agente F1 25 (Windows),5,Motor de regras (travagem; velocidade mínima; aceleração),Feito,100,Inclui treinador ao vivo e referência por condição (seco/chuva)
+1.06,1 · Agente F1 25 (Windows),6,Árbitro de mensagens (uma só voz),Feito,100,
+1.07,1 · Agente F1 25 (Windows),7,Voz masculina PT-PT (velocidade e volume),Por fazer,0,Testar no teu PC
+1.08,1 · Agente F1 25 (Windows),8,Botão do volante para falar,Por fazer,0,Testar no teu PC
+1.09,1 · Agente F1 25 (Windows),9,Ecrã ao vivo no localhost (sem GPU),Em curso,40,Servidor seguro e página feitos; falta ligar à telemetria e mapa da pista
+1.10,1 · Agente F1 25 (Windows),10,App Tauri mínima,Por fazer,0,Atualizações com aviso e nunca durante o jogo; instalar no teu PC
+1.11,1 · Agente F1 25 (Windows),11,Medição de CPU; GPU e FPS,Por fazer,0,Testar no teu PC
+1.12,1 · Agente F1 25 (Windows),12,Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria),Por fazer,0,Decidido (§4.29)
+1.13,1 · Agente F1 25 (Windows),13,Relatórios de erros e registos leves para o Super Admin,Por fazer,0,Decidido (§4.30)
+1.14,1 · Agente F1 25 (Windows),14,Clips dos melhores momentos em 720p,Por fazer,0,Pro 40 GB; Equipa 100 GB + 10 GB/lugar; Grátis 1 GB sem apagar sozinho (§4.27)
+2.1,2 · Cloud e painel,1,Supabase: contas; tabelas; RLS,Por fazer,0,Registo só UE-27 + Brasil; morada obrigatória; RLS de equipa
+2.2,2 · Cloud e painel,2,Envio de voltas para a cloud,Por fazer,0,
+2.3,2 · Cloud e painel,3,Painel: mapa do jogo; curvas; microsetores,Por fazer,0,
+2.4,2 · Cloud e painel,4,Licença do piloto,Por fazer,0,
+2.5,2 · Cloud e painel,5,Medir custos por utilizador,Por fazer,0,
+2.6,2 · Cloud e painel,6,Histórico por piloto e equipa (há 1 semana / 1 mês / 1 ano),Por fazer,0,Comparar com há 1 semana / 1 mês / 1 ano; por condição
+2.7,2 · Cloud e painel,7,Dados no registo: morada validada sem custos (Photon; ViaCEP no Brasil),Por fazer,0,Decidido (§4.21)
+2.8,2 · Cloud e painel,8,Biblioteca da comunidade: setups e voltas por carro; pista; chuva; temperatura,Por fazer,0,Decidido (§4.12)
+3.1,3 · Engenheiro com IA,1,Regras por categoria e pista (F1 2026),Por fazer,0,
+3.2,3 · Engenheiro com IA,2,Engenheiro de setup,Por fazer,0,
+3.3,3 · Engenheiro com IA,3,Debrief por voz e texto,Por fazer,0,
+3.4,3 · Engenheiro com IA,4,Programas de treinos livres,Por fazer,0,
+3.5,3 · Engenheiro com IA,5,Equipa virtual completa e spotter,Por fazer,0,
+3.6,3 · Engenheiro com IA,6,Perfil de estilo e volta-alvo adaptável,Por fazer,0,
+3.7,3 · Engenheiro com IA,7,Preferências do piloto com memória (quando falar; detalhe; temas; voz),Em curso,45,Base no agente feita (incl. falar nas curvas); falta guardar no perfil e aprender com o uso
+3.8,3 · Engenheiro com IA,8,Desafios: pistas e curvas com mais margem para melhorar,Por fazer,0,
+3.9,3 · Engenheiro com IA,9,Condições: chuva forte/fraca; pista a secar; calor; frio,Em curso,20,Referência por condição feita no agente (§4.17)
+3.10,3 · Engenheiro com IA,10,Resumo por voz no fim da sessão,Por fazer,0,§4.18
+3.11,3 · Engenheiro com IA,11,Cansaço e concentração,Por fazer,0,§4.19
+3.12,3 · Engenheiro com IA,12,Duelo com colega curva a curva,Por fazer,0,§4.20
+3.13,3 · Engenheiro com IA,13,Plano de corrida antes de começar,Por fazer,0,§4.24
+3.14,3 · Engenheiro com IA,14,Pedais e volante (todas as marcas),Por fazer,0,§4.25
+4.1,4 · Venda,1,Stripe; faturação; Super Admin,Por fazer,0,Validação de NIF/IVA (VIES) e CPF/CNPJ; países UE-27 + BR
+4.2,4 · Venda,2,Site de vendas (4 línguas; claro/escuro; cookies; pixels),Por fazer,0,
+4.3,4 · Venda,3,Convites e cartões para partilhar,Por fazer,0,
+4.4,4 · Venda,4,Plano Equipa,Por fazer,0,
+4.5,4 · Venda,5,Página pública: classificações e setups,Por fazer,0,Página do piloto (ele escolhe o que mostra); setups e voltas por condições
+4.6,4 · Venda,6,Páginas legais automáticas,Por fazer,0,
+4.7,4 · Venda,7,Beta fechada com pilotos,Por fazer,0,
+4.8,4 · Venda,8,Campeonatos por país e entre países,Por fazer,0,§4.22
+4.9,4 · Venda,9,Desafio semanal da comunidade,Por fazer,0,§4.23
+4.10,4 · Venda,10,Avaliação após 30 dias (testemunhos verdadeiros),Por fazer,0,§4.26
+6.1,6 · Línguas e vozes,1,Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB),Em curso,10,Sessão das vozes a escrever (§4.31)
+6.2,6 · Línguas e vozes,2,Vozes PT-PT (Gemini; frases gravadas),Em curso,5,Amostra de 15 frases para o Diogo ouvir
+6.3,6 · Línguas e vozes,3,Vozes PT-BR (engenheiro brasileiro),Por fazer,0,Depois da amostra PT-PT; carregar MuAPI
+6.4,6 · Línguas e vozes,4,Vozes ES-ES (engenheiro de Espanha),Por fazer,0,Carregar MuAPI
+6.5,6 · Línguas e vozes,5,Vozes EN-GB (engenheiro britânico),Por fazer,0,Carregar MuAPI
+6.6,6 · Línguas e vozes,6,Textos da app e do site por língua,Por fazer,0,4 línguas; escritos de raiz por país
+6.7,6 · Línguas e vozes,7,Sistema para adicionar línguas novas (registo de línguas; pedidos dos pilotos; Super Admin),Por fazer,0,"§4.32 — inclui ""Pedir uma língua"" no painel do piloto"
+5.1,5 · Mais jogos,1,iRacing (2.º jogo),Por fazer,0,
+5.2,5 · Mais jogos,2,Assetto Corsa Competizione,Por fazer,0,
+5.3,5 · Mais jogos,3,Le Mans Ultimate e outros,Por fazer,0,
+5.4,5 · Mais jogos,4,Mapa real (OpenStreetMap),Por fazer,0,

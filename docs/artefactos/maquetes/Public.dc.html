@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Classificações e setups</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;family=Barlow+Semi+Condensed:ital,wght@1,700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#2A2724}
+a{color:#F4EFE6}
+.n{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+.lbl{font:600 11px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#AFA698}
+select{min-height:40px;padding:0 10px;border:1px solid #5A544B;background:#322F2B;color:#F4EFE6;font:14px Inter,sans-serif}
+td,th{padding:12px 16px;text-align:left;border-bottom:1px solid #47423B;font-size:15px}
+th{font:600 11px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#AFA698}
+</style>
+</helmet>
+<div style="min-height: 1100px; background: #2A2724; color: #F4EFE6; font-family: Inter, sans-serif">
+<header style="display: flex; flex-wrap: wrap; align-items: stretch; border-bottom: 1px solid #47423B">
+<span style="padding: 14px 24px;  border-right: 1px solid #47423B"><span style="display:inline-flex;align-items:center;gap:10px"><img src="/_blob/227c4d659ecd2121d2773ad1393c9441" alt="" style="height:25px;display:block"><span style="font-family:'Barlow Semi Condensed',sans-serif;font-style:italic;font-weight:700;font-size:22px;letter-spacing:0">LapsMate</span></span></span>
+<nav style="display: flex; flex-wrap: wrap">
+<a href="#" style="padding: 18px 20px; text-decoration: none; font-size: 14px; font-weight: 600; box-shadow: inset 0 -3px 0 #F4EFE6">Classificações</a>
+<a href="#setups" style="padding: 18px 20px; text-decoration: none; font-size: 14px; color: #D9D1C4">Setups</a>
+</nav>
+<a href="Landing.dc.html" style="margin-left: auto; padding: 18px 24px; background: #CD1E26; color: #FFFFFF; font-weight: 600; font-size: 14px; text-decoration: none">Experimentar grátis</a>
+</header>
+
+<div style="padding: 24px; border-bottom: 1px solid #47423B; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end">
+<div><label class="lbl" for="g" style="display: block; margin-bottom: 6px">Jogo</label><select id="g"><option>EA SPORTS F1® 25</option><option>iRacing</option><option>ACC</option></select></div>
+<div><label class="lbl" for="c" style="display: block; margin-bottom: 6px">Categoria / carro</label><select id="c"><option>F1 · 2025</option></select></div>
+<div><label class="lbl" for="t" style="display: block; margin-bottom: 6px">Pista</label><select id="t"><option>Circuito de exemplo</option></select></div>
+<div><label class="lbl" for="w" style="display: block; margin-bottom: 6px">Condições</label><select id="w"><option>Seco</option><option>Chuva</option></select></div>
+<div style="flex: 1 1 360px">
+<div class="lbl" style="margin-bottom: 6px">Nível de licença</div>
+<div style="display: flex; flex-wrap: wrap; gap: 4px">
+<sc-for list="{{levels}}" as="l" hint-placeholder-count="8">
+<button onClick="{{l.pick}}" style="{{l.style}}">{{l.name}}</button>
+</sc-for>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap">
+<section style="flex: 3 1 620px; min-width: 0; border-right: 1px solid #47423B">
+<div style="padding: 20px 24px 0"><h1 class="n" style="margin: 0; font-size: 40px; font-weight: 700">MELHORES VOLTAS · LICENÇA {{level}}</h1></div>
+<div style="overflow-x: auto; padding: 8px 8px 20px">
+<table style="width: 100%; border-collapse: collapse; min-width: 560px">
+<thead><tr><th>#</th><th>Piloto</th><th>Licença</th><th>Melhor volta</th><th>Segurança</th><th>Setup</th></tr></thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+<tr><td class="n" style="font-size: 20px">{{r.p}}</td><td>{{r.name}}</td><td class="n" style="font-size: 18px">{{r.lic}}</td><td class="n" style="font-size: 20px">{{r.time}}</td><td class="n" style="font-size: 18px">{{r.safe}}</td><td><a href="#setups" style="font-size: 14px">Ver setup</a></td></tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+<div style="padding: 0 24px 20px; font-size: 13px; color: #AFA698">Só perfis públicos. Também: mais consistentes · mais limpos · quem mais evoluiu este mês.</div>
+</section>
+
+<section id="setups" style="flex: 2 1 420px; min-width: 0">
+<div style="padding: 20px 24px; border-bottom: 1px solid #47423B">
+<h2 class="n" style="margin: 0; font-size: 40px; font-weight: 700">SETUPS PARA COPIAR</h2>
+<div style="font-size: 14px; color: #D9D1C4; margin-top: 4px">Filtrados para o teu nível · todos válidos para as regras atuais</div>
+</div>
+<sc-for list="{{setups}}" as="s" hint-placeholder-count="3">
+<div style="padding: 18px 24px; border-bottom: 1px solid #47423B">
+<div style="display: flex; justify-content: space-between; gap: 12px; align-items: baseline">
+<div class="n" style="font-size: 24px; font-weight: 700">{{s.title}}</div>
+<div class="n" style="font-size: 18px; color: #F0C239">★ {{s.rate}}</div>
+</div>
+<div style="font-size: 14px; color: #D9D1C4; margin-top: 4px">{{s.meta}}</div>
+<div style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap">
+<button style="min-height: 40px; padding: 0 14px; border: 0; background: #F4EFE6; color: #1E1C1A; font: 600 14px Inter, sans-serif">{{s.cta}}</button>
+<span style="font-size: 13px; color: #5CC98B; align-self: center">✓ válido para as regras</span>
+</div>
+</div>
+</sc-for>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { lv: 'INICIAÇÃO' }; }
+  renderVals() {
+    const L = ['TODOS','KART','INICIAÇÃO','NACIONAL','INT. C','INT. B','INT. A','ELITE'];
+    const lv = this.state.lv;
+    const base = 'min-height:40px;padding:0 12px;font:600 13px Inter,sans-serif;cursor:pointer;';
+    return {
+      level: lv,
+      levels: L.map(name => ({ name, pick: () => this.setState({ lv: name }), style: base + (name === lv ? 'background:#CD1E26;color:#FFFFFF;border:0' : 'background:transparent;color:#D9D1C4;border:1px solid #5A544B') })),
+      rows: [
+        ['1','Piloto público 1','INI','1:47.912','92'],['2','Piloto público 2','INI','1:48.150','88'],['3','Piloto público 3','INI','1:48.402','95'],
+        ['4','Piloto público 4','INI','1:48.877','81'],['5','Piloto público 5','INI','1:49.010','90'],['6','Piloto público 6','INI','1:49.233','86']
+      ].map(([p,name,lic,time,safe]) => ({ p, name, lic, time, safe })),
+      setups: [
+        { title: 'ESTÁVEL PARA COMEÇAR · CORRIDA', rate: '4.7', meta: 'F1 25 · seco · feito por licença Nacional · 1:47.6 · 312 cópias', cta: 'Ver valores para o jogo' },
+        { title: 'QUALIFICAÇÃO · MAIS RÁPIDO', rate: '4.5', meta: 'F1 25 · seco · licença Int. B · 1:44.3 · mais difícil de conduzir', cta: 'Ver valores para o jogo' },
+        { title: 'CHUVA · SEGURO', rate: '4.8', meta: 'F1 25 · chuva · licença Iniciação · 1:58.1 · 120 cópias', cta: 'Ver valores para o jogo' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
