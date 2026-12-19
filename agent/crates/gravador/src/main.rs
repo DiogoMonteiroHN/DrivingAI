@@ -270,7 +270,42 @@ fn reproduzir(args: &[String]) -> Res {
     Ok(())
 }
 
+/// Pasta dos dados da app (registos, relatórios, id anónimo do PC).
+fn data_dir() -> PathBuf {
+    std::env::var_os("LOCALAPPDATA")
+        .map(|d| PathBuf::from(d).join("DrivingAI"))
+        .or_else(|| {
+            std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share/drivingai"))
+        })
+        .unwrap_or_else(|| PathBuf::from("drivingai-dados"))
+}
+
 fn ao_vivo(args: &[String]) -> Res {
+    let dir = data_dir();
+    let log = std::sync::Arc::new(drivingai_diag::Log::new());
+    let pc = drivingai_diag::pc_id(&dir).unwrap_or_else(|_| "sem-id".into());
+    drivingai_diag::install_panic_hook(log.clone(), dir.clone(), pc.clone());
+    log.info(
+        "app",
+        format!("arranque (ao-vivo, versão {})", env!("CARGO_PKG_VERSION")),
+    );
+    let r = ao_vivo_run(args, &log);
+    if let Err(e) = &r {
+        log.error("app", e.to_string());
+        let _ = log.flush_to_disk(&dir);
+        if let Ok(p) = drivingai_diag::Report::new(&pc, "erro", "ao-vivo", &e.to_string(), &log)
+            .save_pending(&dir.join("relatorios"))
+        {
+            eprintln!(
+                "Relatório de erro guardado em {} (sem dados pessoais).",
+                p.display()
+            );
+        }
+    }
+    r
+}
+
+fn ao_vivo_run(args: &[String], log: &drivingai_diag::Log) -> Res {
     use drivingai_engineer::{Decision, DriverPrefs, PttEvent};
     use drivingai_live::{LiveConfig, LiveHub, LiveServer};
     use drivingai_pipeline::Pipeline;
@@ -350,10 +385,13 @@ fn ao_vivo(args: &[String]) -> Res {
                     )
                 }
                 PttEvent::Repeat => println!("[botão] repete a última mensagem"),
-                PttEvent::Stuck => println!(
-                    "[botão] carregado há mais de 20 s: deixo de ouvir até o largares. \
+                PttEvent::Stuck => {
+                    log.warn("botão", "botão para falar preso mais de 20 s");
+                    println!(
+                        "[botão] carregado há mais de 20 s: deixo de ouvir até o largares. \
                      Confirma nos controlos do jogo que a UDP Action não está num pedal ou eixo."
-                ),
+                    )
+                }
             }
         }
         for d in decs {
@@ -375,16 +413,21 @@ fn ao_vivo(args: &[String]) -> Res {
                             s.duration().as_secs_f32()
                         );
                     }
-                    s => println!(
-                        "[voz] gerada na hora ({:.1} s): faltam pedaços",
-                        s.duration().as_secs_f32()
-                    ),
+                    s => {
+                        log.warn("voz", format!("sem pedaços gravados: {}", m.key));
+                        println!(
+                            "[voz] gerada na hora ({:.1} s): faltam pedaços",
+                            s.duration().as_secs_f32()
+                        )
+                    }
                 }
             }
         }
     };
     if let Some(path) = positional(args) {
-        let reader = Reader::new(BufReader::new(File::open(path)?))?;
+        log.info("telemetria", "a usar uma sessão gravada");
+        let file = File::open(path).map_err(|e| format!("não consegui abrir {path}: {e}"))?;
+        let reader = Reader::new(BufReader::new(file))?;
         let mut clock = Instant::now();
         let mut prev_us: Option<u64> = None;
         println!("A usar a sessão gravada {path} (×{speed}). Ctrl+C para sair.");
@@ -415,10 +458,16 @@ fn ao_vivo(args: &[String]) -> Res {
         let socket = UdpSocket::bind(("127.0.0.1", port))?;
         socket.set_read_timeout(Some(Duration::from_millis(500)))?;
         println!("À espera do jogo em 127.0.0.1:{port}. Ctrl+C para sair.");
+        log.info("telemetria", format!("à espera do jogo na porta {port}"));
         let mut buf = vec![0u8; 64 * 1024];
+        let mut connected = false;
         loop {
             match socket.recv_from(&mut buf) {
                 Ok((n, _)) => {
+                    if !connected {
+                        connected = true;
+                        log.info("telemetria", "jogo ligado (primeiros dados)");
+                    }
                     let decs = pipe.on_datagram(
                         &buf[..n.min(drivingai_recording::MAX_DATAGRAM)],
                         started.elapsed().as_millis() as u64,

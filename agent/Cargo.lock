@@ -7,6 +7,14 @@ name = "drivingai-core"
 version = "0.1.0"
 
 [[package]]
+name = "drivingai-diag"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "drivingai-engineer"
 version = "0.1.0"
 dependencies = [
@@ -17,6 +25,7 @@ dependencies = [
 name = "drivingai-gravador"
 version = "0.1.0"
 dependencies = [
+ "drivingai-diag",
  "drivingai-engineer",
  "drivingai-live",
  "drivingai-pipeline",

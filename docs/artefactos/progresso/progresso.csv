@@ -17,7 +17,7 @@ id,fase,passo,titulo,estado,progresso,falta
 1.10,1 · Agente F1 25 (Windows),10,App Tauri mínima,Por fazer,0,Atualizações com aviso e nunca durante o jogo; instalar no teu PC
 1.11,1 · Agente F1 25 (Windows),11,Medição de CPU; GPU e FPS,Por fazer,0,Testar no teu PC
 1.12,1 · Agente F1 25 (Windows),12,Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria),Por fazer,0,Decidido (§4.29)
-1.13,1 · Agente F1 25 (Windows),13,Relatórios de erros e registos leves para o Super Admin,Por fazer,0,Decidido (§4.30)
+1.13,1 · Agente F1 25 (Windows),13,Relatórios de erros e registos leves para o Super Admin,Em curso,40,Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais com id anónimo; encravou → guardado. Falta: envio para a cloud e Super Admin (fase 2); botão Reportar problema na app
 1.14,1 · Agente F1 25 (Windows),14,Clips dos melhores momentos em 720p,Por fazer,0,Pro 40 GB; Equipa 100 GB + 10 GB/lugar; Grátis 1 GB sem apagar sozinho (§4.27)
 2.1,2 · Cloud e painel,1,Supabase: contas; tabelas; RLS,Por fazer,0,Registo só UE-27 + Brasil; morada obrigatória; RLS de equipa
 2.2,2 · Cloud e painel,2,Envio de voltas para a cloud,Por fazer,0,

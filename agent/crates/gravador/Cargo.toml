@@ -22,3 +22,4 @@ drivingai-pipeline = { path = "../pipeline" }
 drivingai-live = { path = "../live" }
 drivingai-engineer = { path = "../engineer" }
 drivingai-voice = { path = "../voice" }
+drivingai-diag = { path = "../diag" }

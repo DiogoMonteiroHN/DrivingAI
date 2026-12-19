@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**13 de 63 passos feitos** · 6 em curso · 44 por fazer · progresso médio **23%** (média simples: todos os passos pesam o mesmo).
+**13 de 63 passos feitos** · 7 em curso · 43 por fazer · progresso médio **24%** (média simples: todos os passos pesam o mesmo).
 
-`█████░░░░░░░░░░░░░░░` 23%
+`█████░░░░░░░░░░░░░░░` 24%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -15,7 +15,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | Fase | Feitos | Progresso |
 |---|---|---|
 | 0 · Planeamento | 6/6 | `██████████` 100% |
-| 1 · Agente F1 25 (Windows) | 7/14 | `██████░░░░` 57% |
+| 1 · Agente F1 25 (Windows) | 7/14 | `██████░░░░` 60% |
 | 2 · Cloud e painel | 0/8 | `░░░░░░░░░░` 0% |
 | 3 · Engenheiro com IA | 0/14 | `░░░░░░░░░░` 5% |
 | 4 · Venda | 0/10 | `░░░░░░░░░░` 0% |
@@ -26,6 +26,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 - 🔄 **Voz masculina PT-PT (velocidade e volume)** (40%) — Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0;8–1;5× e volume; falta um pedaço → frase toda em voz gerada e registo do que falta. Falta: tocar o som no Windows; voz gerada na hora (Piper); gravar os pedaços em falta; testar no teu PC
 - 🔄 **Botão do volante para falar** (60%) — Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC
+- 🔄 **Relatórios de erros e registos leves para o Super Admin** (40%) — Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais com id anónimo; encravou → guardado. Falta: envio para a cloud e Super Admin (fase 2); botão Reportar problema na app
 - 🔄 **Preferências do piloto com memória (quando falar; detalhe; temas; voz)** (45%) — Base no agente feita (incl. falar nas curvas); falta guardar no perfil e aprender com o uso
 - 🔄 **Condições: chuva forte/fraca; pista a secar; calor; frio** (20%) — Referência por condição feita no agente (§4.17)
 - 🔄 **Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB)** (10%) — Sessão das vozes a escrever (§4.31)
@@ -58,7 +59,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | ⬜ | 10 | App Tauri mínima | 0 | Atualizações com aviso e nunca durante o jogo; instalar no teu PC |
 | ⬜ | 11 | Medição de CPU; GPU e FPS | 0 | Testar no teu PC |
 | ⬜ | 12 | Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria) | 0 | Decidido (§4.29) |
-| ⬜ | 13 | Relatórios de erros e registos leves para o Super Admin | 0 | Decidido (§4.30) |
+| 🔄 | 13 | Relatórios de erros e registos leves para o Super Admin | 40 | Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais com id anónimo; encravou → guardado. Falta: envio para a cloud e Super Admin (fase 2); botão Reportar problema na app |
 | ⬜ | 14 | Clips dos melhores momentos em 720p | 0 | Pro 40 GB; Equipa 100 GB + 10 GB/lugar; Grátis 1 GB sem apagar sozinho (§4.27) |
 
 ## 2 · Cloud e painel
