@@ -1,0 +1,227 @@
+//! Árbitro de mensagens: uma só voz.
+//!
+//! Todos os especialistas (curvas, energia, pneus, spotter, regras…) entregam mensagens ao
+//! árbitro; ele decide **qual** se diz, **quando** e **por que ordem**:
+//! - segurança primeiro, sempre (e pode interromper);
+//! - por defeito só nas retas; nas curvas só se o piloto o pediu (preferência);
+//! - nunca duas mensagens em cima uma da outra (intervalo mínimo);
+//! - mensagens velhas caducam (um aviso da curva 3 já não serve depois da curva 3);
+//! - temas silenciados pelo piloto não passam (exceto segurança e limites de pista);
+//! - fila com tamanho máximo: o que é menos importante sai primeiro.
+
+use crate::corners::Corner;
+use crate::live::Call;
+use crate::prefs::{DriverPrefs, Topic};
+
+/// Importância de uma mensagem (menor = mais importante).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Priority {
+    /// Perigo imediato: carro ao lado, bandeira amarela/vermelha, acidente à frente.
+    Critical,
+    /// Importante para a corrida: penalização, limites de pista, box, chuva a chegar.
+    High,
+    /// Conselhos de condução (curvas, energia).
+    Normal,
+    /// Informação que pode esperar (elogios, resumo de setor).
+    Low,
+}
+
+/// Uma mensagem para o rádio.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Message {
+    /// Identificador estável (ex.: "corner.3.brake"); mensagens com o mesmo id substituem-se.
+    pub key: String,
+    pub topic: Topic,
+    pub priority: Priority,
+    pub text: String,
+    /// Momento em que foi criada (ms de sessão).
+    pub created_ms: u64,
+    /// Deixa de valer depois deste momento (ms de sessão).
+    pub expires_ms: u64,
+}
+
+impl Message {
+    pub fn new(
+        key: impl Into<String>,
+        topic: Topic,
+        priority: Priority,
+        text: impl Into<String>,
+        now_ms: u64,
+        ttl_ms: u64,
+    ) -> Self {
+        Self {
+            key: key.into(),
+            topic,
+            priority,
+            text: text.into(),
+            created_ms: now_ms,
+            expires_ms: now_ms.saturating_add(ttl_ms),
+        }
+    }
+}
+
+/// Validade dos conselhos de curva (ms): se não houver uma reta a tempo, deixam de valer.
+pub const CORNER_TIP_TTL_MS: u64 = 12_000;
+
+impl Message {
+    /// Conselho de curva vindo do treinador ao vivo.
+    pub fn from_call(call: Call, now_ms: u64) -> Self {
+        Message::new(
+            format!("corner.{}", call.corner),
+            call.topic,
+            Priority::Normal,
+            call.text,
+            now_ms,
+            CORNER_TIP_TTL_MS,
+        )
+    }
+}
+
+/// O que se passa agora na condução (vem da telemetria).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct DrivingState {
+    /// Tempo de sessão (ms).
+    pub now_ms: u64,
+    /// O carro está numa curva (entre a travagem e a aceleração a fundo).
+    pub in_corner: bool,
+    /// A voz está a falar neste momento.
+    pub speaking: bool,
+}
+
+/// O que o árbitro manda fazer.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Decision {
+    /// Dizer esta mensagem.
+    Say(Message),
+    /// Interromper o que está a ser dito e dizer esta (só para mensagens críticas).
+    Interrupt(Message),
+}
+
+/// Máximo de mensagens à espera.
+pub const MAX_QUEUE: usize = 16;
+/// Intervalo mínimo (ms) entre o fim de uma mensagem e o início da seguinte (não críticas).
+pub const MIN_GAP_MS: u64 = 2_500;
+
+#[derive(Debug, Default)]
+pub struct Arbiter {
+    queue: Vec<Message>,
+    /// Quando terminou (ou começou, se não se sabe) a última mensagem dita.
+    last_said_ms: Option<u64>,
+    dropped: u64,
+}
+
+impl Arbiter {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn pending(&self) -> &[Message] {
+        &self.queue
+    }
+
+    /// Mensagens descartadas (caducadas, silenciadas ou por falta de espaço).
+    pub fn dropped(&self) -> u64 {
+        self.dropped
+    }
+
+    /// Entrega uma mensagem. Uma mensagem com o mesmo `key` substitui a anterior.
+    pub fn push(&mut self, msg: Message, prefs: &DriverPrefs) {
+        if prefs.is_muted(msg.topic) || msg.text.trim().is_empty() {
+            self.dropped += 1;
+            return;
+        }
+        if let Some(old) = self.queue.iter_mut().find(|m| m.key == msg.key) {
+            *old = msg;
+            return;
+        }
+        if self.queue.len() >= MAX_QUEUE {
+            // Sai a menos importante (e, entre iguais, a mais antiga) — se a nova for mais
+            // importante do que ela; senão, a nova é que não entra.
+            let worst = self
+                .queue
+                .iter()
+                .enumerate()
+                .max_by(|(_, a), (_, b)| {
+                    a.priority
+                        .cmp(&b.priority)
+                        .then(b.created_ms.cmp(&a.created_ms))
+                })
+                .map(|(i, m)| (i, m.priority));
+            match worst {
+                Some((i, p)) if msg.priority < p => {
+                    self.queue.remove(i);
+                }
+                _ => {
+                    self.dropped += 1;
+                    return;
+                }
+            }
+        }
+        self.queue.push(msg);
+    }
+
+    /// A voz acabou de dizer uma mensagem (para contar o intervalo a partir daqui).
+    pub fn finished_speaking(&mut self, now_ms: u64) {
+        self.last_said_ms = Some(now_ms);
+    }
+
+    /// Esquece tudo o que estava à espera (ex.: nova sessão, flashback, ida às boxes).
+    pub fn clear(&mut self) {
+        self.queue.clear();
+    }
+
+    /// Decide o que dizer agora, se alguma coisa.
+    pub fn poll(&mut self, s: DrivingState, prefs: &DriverPrefs) -> Option<Decision> {
+        let before = self.queue.len();
+        self.queue
+            .retain(|m| m.expires_ms > s.now_ms && !prefs.is_muted(m.topic));
+        self.dropped += (before - self.queue.len()) as u64;
+
+        let best = self
+            .queue
+            .iter()
+            .enumerate()
+            .min_by(|(_, a), (_, b)| {
+                a.priority
+                    .cmp(&b.priority)
+                    .then(a.created_ms.cmp(&b.created_ms))
+            })
+            .map(|(i, m)| (i, m.priority))?;
+        let (i, priority) = best;
+
+        if priority == Priority::Critical {
+            let msg = self.queue.remove(i);
+            self.last_said_ms = Some(s.now_ms);
+            return Some(if s.speaking {
+                Decision::Interrupt(msg)
+            } else {
+                Decision::Say(msg)
+            });
+        }
+        if s.speaking {
+            return None;
+        }
+        if s.in_corner && !prefs.speak_in_corners {
+            return None;
+        }
+        if let Some(last) = self.last_said_ms
+            && s.now_ms < last.saturating_add(MIN_GAP_MS)
+        {
+            return None;
+        }
+        let msg = self.queue.remove(i);
+        self.last_said_ms = Some(s.now_ms);
+        Some(Decision::Say(msg))
+    }
+}
+
+/// `true` se a distância `d` está dentro de uma curva (da travagem à aceleração a fundo).
+pub fn in_corner(corners: &[Corner], d: f32) -> bool {
+    d.is_finite()
+        && corners
+            .iter()
+            .any(|c| d >= c.brake_m && d <= c.throttle_m.max(c.brake_m))
+}
+
+#[cfg(test)]
+mod tests;
