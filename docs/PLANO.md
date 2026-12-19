@@ -49,6 +49,9 @@ O código é **open source**; a versão alojada (cloud + IA) é **paga por subsc
 - Compara a volta atual com a melhor do piloto e com uma referência, **por distância**.
 - Métricas por curva: ponto de travagem, velocidade mínima, ponto de aceleração, delta.
 - **Travagem dita em metros, pelas placas da pista** (200/150/100/50 m): "Curva 1: estás a travar na placa dos 150. Trava nos 100." Cada pista guarda a posição das placas.
+- **Mudança por curva:** em que mudança fazer cada curva ("Curva 1 em 3.ª"), a partir da melhor volta do piloto, dos colegas e dos pilotos do mesmo nível.
+- **Energia e bateria (híbridos, regras de 2026):** o especialista de energia acompanha a carga da bateria, onde se recupera e onde se gasta energia por microsetor, e o modo de utilização. Dicas como "guarda energia na reta da meta para usar à saída da curva 6" ou "levanta o pé antes da curva 1 para recarregar". Usa os modos de asa ativa/Overtake da pista quando o jogo os tiver. **Ao vivo, como um engenheiro real:** "a partir da curva 5 liga o modo de energia máximo", "volta ao modo médio na reta da meta", "**Overtake disponível** — usa-o na saída da 9" (eventos de Overtake da telemetria e zonas da pista). No F1 25 a telemetria dá a energia da bateria, o modo de utilização, o recuperado e o gasto por volta (pacote Car Status).
+- **Velocidade indicada por curva (sobretudo para iniciantes):** a velocidade a que deve chegar ao meio da curva ("Curva 1: 118 km/h no meio"), ajustada ao nível e à volta-alvo. No modo "A começar" o briefing e o mapa mostram, por curva: placa de travagem, mudança e velocidade.
 - Fala nas retas, no máximo uma mensagem por setor (exceto alertas críticos). Frases curtas com números.
 
 ### 4.2 Modos de condução
