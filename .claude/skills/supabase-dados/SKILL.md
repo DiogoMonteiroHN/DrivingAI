@@ -22,7 +22,7 @@ description: Esquema da base de dados Supabase (Postgres), Storage e Auth do Dri
 ## Tabelas iniciais
 - `profiles` (id = auth.users.id, nome, apelido, data_nascimento, país, região, nome_público, plano) — obrigatórios no registo
 - `addresses` (user_id, rua, número, código_postal, localidade, região, país, validada_em, fonte [photon|manual]) — obrigatória no registo; RLS só do próprio e do servidor; nunca pública
-- `billing_details` (user_id, NIF, morada de faturação se diferente) — na primeira compra, vindos do Stripe
+- `billing_details` (user_id, tipo [NIF|NIF-ES|IVA-UE|CPF|CNPJ], número, validado_por [digito|vies|brasilapi], validado_em, morada de faturação se diferente) — na primeira compra ou na conta; validação do número no servidor antes de emitir fatura
 - `public_profile_settings` (user_id, mostrar_melhor_volta, mostrar_ultima_volta, mostrar_licença, mostrar_datas, mostrar_país, pistas visíveis…) — tudo `false` por defeito
 - `sessions` (id, user_id, jogo, ano_regras, pista, carro, tipo_sessao, condicoes jsonb, criado_em)
 - `laps` (id, session_id, numero, tempo_ms, s1_ms, s2_ms, s3_ms, valida, ficheiro_storage)

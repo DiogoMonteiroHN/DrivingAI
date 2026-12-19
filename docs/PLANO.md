@@ -217,10 +217,21 @@ O engenheiro adapta tudo às condições do momento, como um engenheiro real. O 
 ### 4.21 Dados do piloto no registo (decidido)
 - **Obrigatórios no registo, para todos:** nome e apelido, **data de nascimento**, e-mail, **morada completa** (rua e número, código postal, localidade, distrito/região, **país**). O nome público de piloto é à parte (pode ser um nickname).
 - **Para quê (finalidade, escrita na política de privacidade):** campeonatos e classificações por país e por região (4.22), faturação, e envio de prémios dos campeonatos.
-- **NIF:** pedido na primeira compra (no checkout), opcional para consumidor final — ⚠️ confirmar com o software de faturação certificado.
+- **NIF (para quem quer fatura com contribuinte):** pedido na primeira compra (no checkout) ou na conta; opcional para consumidor final — ⚠️ confirmar com o software de faturação certificado.
+- **Confirmar que o número fiscal está certo, sem custos:**
+  - **Portugal (NIF):** 9 dígitos com dígito de controlo (fórmula pública, módulo 11) e primeiro dígito válido (1–3 pessoas; 5 empresas; 6 Estado; 7–9 outros). Para **empresas** com IVA intracomunitário, confirmação no **VIES** da Comissão Europeia (gratuito, oficial), que devolve também o nome e a morada registados. Para particulares não há consulta pública gratuita à AT: fica a validação do dígito de controlo.
+  - **Espanha (NIF/NIE/CIF):** letra ou dígito de controlo (fórmula pública); empresas também no VIES.
+  - **Outros países da UE:** VIES para empresas.
+  - O Stripe Tax também guarda e verifica números de IVA da UE no VIES — ⚠️ confirmar se é incluído no preço.
+  - Se o nome ou a morada devolvidos pelo VIES não baterem com os da conta, pede-se ao cliente que confirme antes de emitir a fatura.
+- **Brasil:**
+  - **Morada:** o **CEP** (8 dígitos) preenche sozinho rua, bairro, cidade e estado com o **ViaCEP** ou a **BrasilAPI** (gratuitos, públicos); o piloto só escreve o número e o complemento. ⚠️ Confirmar limites de uso; em grande volume, guardar a base de CEPs localmente.
+  - **CPF** (particulares, 11 dígitos) e **CNPJ** (empresas, 14 dígitos): dígitos de controlo (fórmula pública). O CNPJ também se pode confirmar na BrasilAPI (gratuita, dados públicos da Receita Federal: nome e situação). O CPF não tem consulta pública gratuita: fica a validação dos dígitos.
+  - **Fatura:** vendendo a partir de Portugal, emite-se a fatura portuguesa com o CPF/CNPJ do cliente; ⚠️ confirmar com o contabilista/software de faturação as regras para clientes no Brasil (impostos do lado do cliente, IOF no cartão).
+  - Idade: no Brasil a lei (LGPD/ECA) protege os menores de 18; ⚠️ confirmar as regras de registo para menores.
 - **Menores:** abaixo dos 13 anos não se pode registar; idade do consentimento digital varia na UE (Portugal: 13) — ⚠️ confirmar por país; para pagar é preciso ser maior ou ter o pagamento feito por um adulto.
 - **Confirmar que a morada está certa, sem custos:**
-  1. **Formato por país** (código postal, campos obrigatórios) com os dados abertos de moradas do Google *libaddressinput* (licença Apache 2.0, gratuitos): ex. Portugal `NNNN-NNN`, Espanha 5 dígitos, Brasil `NNNNN-NNN`.
+  1. **Formato por país** (código postal, campos obrigatórios; no Brasil, CEP — ver abaixo) com os dados abertos de moradas do Google *libaddressinput* (licença Apache 2.0, gratuitos): ex. Portugal `NNNN-NNN`, Espanha 5 dígitos, Brasil `NNNNN-NNN`.
   2. **Sugestões ao escrever** com o **Photon** (pesquisa de moradas do OpenStreetMap, gratuito): o piloto escolhe a morada da lista, o que corrige erros de escrita e confirma que a rua existe naquele código postal. No início usa-se o serviço público com moderação; com muitos registos, instala-se o Photon no nosso servidor (sem custo de licença). ⚠️ Confirmar limites de uso do serviço público.
   3. **País coerente:** o país da morada é comparado com o país do acesso (a Vercel dá-o de graça) e, na primeira compra, com o país do cartão no Stripe. Se não bater, pede-se confirmação (pode ser VPN ou viagem) — nunca se bloqueia só por isso.
   4. **Campeonatos com prémios:** antes de entregar um prémio, confirmar a identidade e a morada do vencedor (ex.: documento ou comprovativo), só a quem ganha.
