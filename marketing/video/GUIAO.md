@@ -1,7 +1,7 @@
 # Vídeo de lançamento LapsMate — guião e storyboard
 
 > **Versão 3** · 19/12/2026 · anúncios pagos no Instagram e no Facebook.
-> **Estado (19/12, fim do dia): diálogo PT-PT aprovado; fecho em texto aprovado; imagens v2 aprovadas com o plano 2 a refazer; 3 amostras da voz do piloto à espera da escolha. Nada gerado em vídeo.**
+> **Estado (19/12, fim do dia): diálogo PT-PT aprovado; fecho em texto aprovado; imagens v2 aprovadas com o plano 2 a refazer; voz do piloto: Fenrir. Nada gerado em vídeo.**
 > Imagens: as 5 da v2 (`storyboard-v2/`) mantêm-se. A versão 1 (`storyboard/`) fica como histórico; só se reaproveita o plano da sala.
 
 ## Decisões da v3 (Diogo, 19/12, transmitidas pela sessão principal)
@@ -16,10 +16,10 @@
 
 ## Decisões do Diogo (19/12, nesta sessão)
 1. **Diálogo PT-PT aprovado tal como está** (tabela abaixo). Segue-se ES-ES e EN-GB, revistos por um nativo antes de gerar.
-2. **Voz do piloto:** gerar amostras com Fenrir, Enceladus e Puck → feitas em `vozes/amostras-piloto/` (0,0065 $). Falta o Diogo ouvir e escolher.
+2. **Voz do piloto: Fenrir** (`vozes/amostras-piloto/piloto-fenrir.mp3`). O Diogo escreveu "Usa o primeiro áudio, usa a primeira voz" (transmitido pela sessão principal, 19/12); a Fenrir foi a primeira da lista e o primeiro ficheiro enviado. Amostras: Fenrir, Enceladus e Puck, 0,0065 $.
 3. **Fecho todo em texto** (2.ª exceção ao "sem texto"): logótipo, "Em breve" e avisos legais.
-5. **"Disponível para Windows 11"** no fecho, tal e qual, **só em texto, sem voz** (pedido do Diogo, transmitido pela sessão principal, 19/12). Fica junto ao logótipo, ao "Em breve" e aos avisos. ES-ES: "Disponible para Windows 11"; EN-GB: "Available for Windows 11" (traduções por rever por um nativo).
 4. **Imagens v2 aprovadas, mas refazer o plano 2** (monolugar por cima da zebra ao longo da reta). ⚠️ **Ainda por escolher: versão "F1" ou "multi-categoria"** (a resposta não disse qual).
+5. **"Disponível para Windows 11"** no fecho, tal e qual, **só em texto, sem voz** (pedido do Diogo, transmitido pela sessão principal, 19/12). Fica junto ao logótipo, ao "Em breve" e aos avisos. ES-ES: "Disponible para Windows 11"; EN-GB: "Available for Windows 11" (traduções por rever por um nativo).
 
 ## 9:16 — Reels e Stories (≈ 17 s) · diálogo PT-PT aprovado (19/12)
 | # | Tempo | Imagem | Som |
@@ -74,6 +74,6 @@ No vídeo, as legendas descem para o terço de baixo (acima da zona dos botões 
 
 ## A confirmar pelo Diogo
 1. ~~Aprovar as imagens da v2~~ → aprovadas (19/12), com o plano 2 a refazer.
-2. ~~Aprovar o diálogo PT-PT~~ → aprovado (19/12). **Escolher a voz do piloto** ouvindo `vozes/amostras-piloto/`. A voz Charon do engenheiro continua à espera da aprovação da amostra PT-PT (sessão das vozes).
+2. ~~Aprovar o diálogo PT-PT~~ → aprovado (19/12). Voz do piloto: Fenrir (19/12). A voz Charon do engenheiro continua à espera da aprovação da amostra PT-PT (sessão das vozes).
 3. ~~Avisos legais, logótipo e "Em breve"~~ → texto no fecho (19/12).
 4. **Versão "F1" (só monolugar) ou "multi-categoria"?** Por escolher.
