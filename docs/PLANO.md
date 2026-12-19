@@ -222,6 +222,12 @@ O engenheiro adapta tudo às condições do momento, como um engenheiro real. O 
   - A lista fica no Super Admin (para abrir novos países mais tarde) e é verificada **no servidor**, nunca só no browser.
   - Dentro da UE não se pode tratar países de forma diferente no acesso ao serviço (regulamento europeu contra o bloqueio geográfico): por isso entram todos os 27, com o mesmo preço em euros.
   - ⚠️ Noruega, Islândia, Liechtenstein, Suíça e Reino Unido ficam de fora (não são UE); confirmar se se querem incluir mais tarde.
+- **Abrir países no Super Admin (decidido):** os países nunca abrem sozinhos (nem quando se acrescenta uma língua); é sempre o Super Admin que os abre, à mão.
+  - **Super Admin → Países:** lista de todos os países com o estado **Fechado / Lista de espera / Aberto**, a língua por defeito, a moeda, quantas pessoas estão à espera (quem deixou o e-mail, 4.21) e notas fiscais (IVA, faturação).
+  - **Por zonas:** os países estão agrupados em zonas (ex.: União Europeia, Lusofonia, América do Sul, América do Norte, Reino Unido e Irlanda, Resto da Europa) e pode abrir-se uma zona inteira de uma vez, ou país a país. As zonas também se podem criar e editar.
+  - Antes de abrir, o Super Admin mostra uma lista de verificação: língua pronta? faturação e impostos do país? pagamentos (Stripe) disponíveis? textos legais? Abrir fica registado (quem, quando).
+  - ⚠️ Na UE não se podem abrir só alguns países (regulamento contra o bloqueio geográfico): a zona "União Europeia" abre-se e fecha-se inteira.
+  - Ao abrir um país, quem estava na lista de espera recebe um e-mail a avisar.
 - **Obrigatórios no registo, para todos:** nome e apelido, **data de nascimento**, e-mail, **morada completa** (rua e número, código postal, localidade, distrito/região, **país**). O nome público de piloto é à parte (pode ser um nickname).
 - **Para quê (finalidade, escrita na política de privacidade):** campeonatos e classificações por país e por região (4.22), faturação, e envio de prémios dos campeonatos.
 - **NIF (para quem quer fatura com contribuinte):** pedido na primeira compra (no checkout) ou na conta; opcional para consumidor final — ⚠️ confirmar com o software de faturação certificado.
