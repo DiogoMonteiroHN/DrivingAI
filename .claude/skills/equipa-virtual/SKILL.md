@@ -43,7 +43,7 @@ Como numa equipa real de F1: **só o engenheiro de corrida fala com o piloto**. 
 
 ## Contrato
 - Cada especialista produz `Mensagem { prioridade, urgência, validade_ate (distância/tempo), texto_curto, dados }` — nunca fala diretamente.
-- O engenheiro de corrida escolhe: no máximo uma mensagem de cada vez, nas retas; segurança (spotter, bandeiras, dano) passa à frente de tudo; descarta mensagens expiradas.
+- O engenheiro de corrida escolhe: no máximo uma mensagem de cada vez, por defeito nas retas (o piloto pode escolher ouvir também nas curvas); segurança (spotter, bandeiras, dano) passa à frente de tudo; descarta mensagens expiradas.
 - Os especialistas de tempo real não podem bloquear à espera da cloud.
 - **Ecrã ao vivo (localhost):** o foco é onde ganhas/perdes, microsetores, volta ideal e alvo. A equipa fica num painel **fechado por defeito** ("Ver equipa"), uma linha por especialista com estado (verde/amarelo) e a última observação — sem distrair.
 - **Análise na cloud:** secção "A tua equipa" com o resumo de cada especialista na sessão; cada um pode ter o seu separador (Pneus, Estratégia, Regras…).

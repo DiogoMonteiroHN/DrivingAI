@@ -55,6 +55,8 @@ impl Topic {
 pub struct DriverPrefs {
     pub timing: CallTiming,
     pub detail: Detail,
+    /// `false` (por defeito): só fala nas retas e zonas calmas. `true`: também nas curvas.
+    pub speak_in_corners: bool,
     muted: BTreeSet<Topic>,
     /// Velocidade da voz em % (50–200) e volume em % (0–100).
     pub voice_rate_pct: u8,
@@ -66,6 +68,7 @@ impl Default for DriverPrefs {
         Self {
             timing: CallTiming::default(),
             detail: Detail::default(),
+            speak_in_corners: false,
             muted: BTreeSet::new(),
             voice_rate_pct: 100,
             voice_volume_pct: 80,
@@ -188,6 +191,26 @@ impl DriverPrefs {
         {
             self.timing = CallTiming::AfterCorner;
             return PrefChange::Applied("Entendido, digo-te à saída da curva.".into());
+        }
+
+        if request
+            && has(&[
+                "nas curvas",
+                "a meio da curva",
+                "durante a curva",
+                "em qualquer sitio",
+            ])
+        {
+            self.speak_in_corners = !negated;
+            return PrefChange::Applied(if negated {
+                "Entendido, só falo nas retas.".into()
+            } else {
+                "Entendido, também falo nas curvas.".into()
+            });
+        }
+        if request && has(&["so nas retas", "apenas nas retas", "nas retas"]) {
+            self.speak_in_corners = false;
+            return PrefChange::Applied("Entendido, só falo nas retas.".into());
         }
 
         let voice = word(&["fala", "fale", "falas", "voz", "falar"]);
@@ -354,6 +377,20 @@ mod tests {
         assert!(matches!(r, PrefChange::Applied(m) if m.contains("Bandeiras")));
         p.apply_command("volta a falar dos pneus");
         assert!(!p.is_muted(Topic::Tyres));
+    }
+
+    #[test]
+    fn where_to_speak_is_the_drivers_choice() {
+        let mut p = DriverPrefs::default();
+        assert!(!p.speak_in_corners);
+        p.apply_command("podes falar nas curvas");
+        assert!(p.speak_in_corners);
+        p.apply_command("não fales nas curvas");
+        assert!(!p.speak_in_corners);
+        p.apply_command("fala comigo nas curvas também");
+        assert!(p.speak_in_corners);
+        p.apply_command("fala só nas retas");
+        assert!(!p.speak_in_corners);
     }
 
     #[test]

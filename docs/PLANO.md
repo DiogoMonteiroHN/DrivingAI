@@ -52,7 +52,7 @@ O código é **open source**; a versão alojada (cloud + IA) é **paga por subsc
 - **Mudança por curva:** em que mudança fazer cada curva ("Curva 1 em 3.ª"), a partir da melhor volta do piloto, dos colegas e dos pilotos do mesmo nível.
 - **Energia e bateria (híbridos, regras de 2026):** o especialista de energia acompanha a carga da bateria, onde se recupera e onde se gasta energia por microsetor, e o modo de utilização. Dicas como "guarda energia na reta da meta para usar à saída da curva 6" ou "levanta o pé antes da curva 1 para recarregar". Usa os modos de asa ativa/Overtake da pista quando o jogo os tiver. **Ao vivo, como um engenheiro real:** "a partir da curva 5 liga o modo de energia máximo", "volta ao modo médio na reta da meta", "**Overtake disponível** — usa-o na saída da 9" (eventos de Overtake da telemetria e zonas da pista). No F1 25 a telemetria dá a energia da bateria, o modo de utilização, o recuperado e o gasto por volta (pacote Car Status).
 - **Velocidade indicada por curva (sobretudo para iniciantes):** a velocidade a que deve chegar ao meio da curva ("Curva 1: 118 km/h no meio"), ajustada ao nível e à volta-alvo. No modo "A começar" o briefing e o mapa mostram, por curva: placa de travagem, mudança e velocidade.
-- Fala nas retas, no máximo uma mensagem por setor (exceto alertas críticos). Frases curtas com números.
+- **Por defeito** fala nas retas, no máximo uma mensagem por setor (exceto alertas críticos). É uma **preferência do piloto, não uma regra**: quem quiser pode receber avisos também nas curvas ("podes falar nas curvas"), mais ou menos mensagens (4.15). Frases curtas com números.
 
 ### 4.2 Modos de condução
 | Modo | O que pede ao piloto |
@@ -205,7 +205,7 @@ O engenheiro adapta tudo às condições do momento, como um engenheiro real. O 
 
 ### 4.19 Cansaço e concentração
 - O engenheiro repara quando a **consistência cai** ao longo da sessão: tempos por microsetor a variar mais, travagens a falhar o ponto habitual, mais saídas de pista ou erros nas mesmas curvas.
-- Avisa com calma e sugere uma pausa: "As últimas 5 voltas estão 0,6 s mais irregulares. Que tal 5 minutos de pausa e água?" Em corrida, só nas retas e sem distrair; nunca a meio de um duelo.
+- Avisa com calma e sugere uma pausa: "As últimas 5 voltas estão 0,6 s mais irregulares. Que tal 5 minutos de pausa e água?" Por defeito só nas retas e nunca a meio de um duelo (o piloto pode mudar nas preferências).
 - Também deteta o contrário: quando o piloto está "em ritmo", não interrompe com conselhos pequenos.
 - O piloto pode desligar estas sugestões (preferências, 4.15). Não é um aviso médico: só olha para a condução.
 
