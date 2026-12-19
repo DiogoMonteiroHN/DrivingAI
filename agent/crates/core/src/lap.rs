@@ -30,6 +30,10 @@ pub struct Lap {
     /// Estas voltas não contam para a melhor volta nem para a volta ideal: o pit lane pode
     /// cortar parte da pista.
     pub pit: bool,
+    /// Quantos flashbacks houve nesta volta. **Nunca se mostra ao piloto** (a volta aparece
+    /// como se tivesse sido feita sem flashback); só serve para regras de competição
+    /// (ex.: classificações e campeonatos que não aceitam voltas com flashback).
+    pub flashbacks: u16,
     /// Amostras por distância crescente (garantido por [`Lap::new`]).
     samples: Vec<Sample>,
 }
@@ -69,6 +73,7 @@ impl Lap {
             valid,
             track_length_m,
             pit: false,
+            flashbacks: 0,
             samples: clean,
         }
     }

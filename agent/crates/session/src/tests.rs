@@ -431,3 +431,32 @@ fn new_session_forgets_track_and_telemetry() {
     tr.push(&other);
     assert_eq!(tr.track_length_m(), None);
 }
+
+#[test]
+fn flashback_is_reported_once_and_kept_hidden_on_the_lap() {
+    let mut tr = F1SessionTracker::new();
+    tr.push(&session(1000, UID));
+    full_lap(&mut tr, 1, 600.0, 16.0, 0, None);
+    assert!(tr.take_flashback().is_none());
+    // Flashback para os 300 m da mesma volta.
+    tr.push(&lap_data(1, 300.0, 4_700, false, 0));
+    let fb = tr.take_flashback().expect("flashback");
+    assert_eq!((fb.lap, fb.distance_m, fb.lap_time_ms), (1, 300.0, 4_700));
+    assert!(tr.take_flashback().is_none(), "só uma vez");
+    assert!(
+        tr.current_samples()
+            .iter()
+            .all(|s| s.distance_m <= 300.0)
+    );
+    let mut d = 301.0f32;
+    while d < 1000.0 {
+        tr.push(&lap_data(1, d, (d * 16.0) as u32, false, 0));
+        d += 1.0;
+    }
+    let lap = tr.push(&lap_data(2, 0.0, 0, false, 16_000)).unwrap();
+    assert!(
+        lap.is_complete(),
+        "a volta fica limpa, como se não houvesse flashback"
+    );
+    assert_eq!(lap.flashbacks, 1);
+}

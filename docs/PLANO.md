@@ -359,6 +359,11 @@ Os PCs com Windows têm hardware muito diferente. A app verifica tudo **na prime
 - **Histórico de atualizações ("Novidades"):** lista por data, do mais recente para o mais antigo, com a versão, a parte do produto e 1–3 frases simples do que mudou para o piloto (ex.: "Engenheiro 0.5 — agora diz-te onde travar pelas placas da pista"). Também aparece dentro da app quando ela se atualiza (4.28) e pode ter RSS.
 - **De onde vem:** cada pull request juntado ao `main` acrescenta uma linha em `CHANGELOG.md` (por parte do produto, em linguagem técnica) e uma frase simples para o público em `docs/novidades/<data>.md`; o Super Admin aprova o texto público antes de aparecer.
 
+### 4.34 Flashbacks invisíveis (decidido)
+- Quando o piloto usa um flashback no jogo, a sessão fica **como se tivesse sido feita sem flashback**: as voltas, os gráficos, o mapa, o histórico, a transcrição do rádio e os clips só guardam o que ficou depois de voltar atrás; o que foi "desfeito" é apagado.
+- O engenheiro não comenta o flashback e não dá conselhos sobre o que foi desfeito (o árbitro limpa a fila; o treinador volta à curva certa).
+- Internamente fica só um contador por volta (nunca mostrado), para as regras de competição: classificações e campeonatos podem não aceitar voltas com flashback.
+
 ## 5. Regras e regulamentos
 
 Duas camadas; vale a mais restritiva:
