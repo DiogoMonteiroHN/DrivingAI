@@ -11,6 +11,18 @@
 5. **Pull request para o `main`** com: o que mudou, como foi testado, resultado da revisão. O `main` só recebe passos testados e revistos.
 6. **O que só dá para testar no Windows** (jogo real, voz, Tauri, desempenho/FPS): o Diogo corre no PC dele com instruções curtas, ou liga o PC a esta sessão (Remote Control) para eu correr lá diretamente.
 
+## Segurança (em todos os passos)
+Os dados dos clientes têm de estar bem protegidos. Cada passo é revisto também para segurança.
+- **Segredos:** nunca no repositório nem no browser. Só em variáveis de ambiente do servidor (Vercel/Supabase) e no Super Admin cifrados. `.env` está no `.gitignore`.
+- **Base de dados:** RLS ligado em todas as tabelas; cada utilizador só vê os seus dados; operações de admin só no servidor com a service role; nada de SQL montado com texto do utilizador.
+- **Autenticação:** Supabase Auth; 2FA obrigatório no Super Admin; sessões com expiração; limite de tentativas.
+- **Pagamentos:** estado da subscrição só a partir de webhooks assinados do Stripe; nunca confiar no browser.
+- **Agente no PC:** sem `unsafe` (proibido no workspace); nunca ler a memória dos jogos; o servidor do ecrã ao vivo escuta **só em `127.0.0.1`** por defeito; o modo tablet/telemóvel (rede local) exige ativação explícita e um código de emparelhamento (QR) por sessão; validar o tamanho e o formato de cada pacote UDP antes de o ler (pacotes malformados não podem fazer a app falhar).
+- **Envio para a cloud:** HTTPS sempre; token do utilizador com âmbito mínimo; voltas comprimidas com tamanho máximo.
+- **Dependências:** poucas e conhecidas; verificar vulnerabilidades (`cargo audit`/`cargo deny`, `npm audit`) antes de cada PR que as altere.
+- **Web:** cabeçalhos de segurança (CSP, HSTS), proteção CSRF, validação de todos os dados de entrada no servidor, sem dados pessoais nos logs.
+- **Revisão:** o revisor independente procura sempre falhas de segurança, além de bugs.
+
 ## Estrutura do repositório
 ```
 agent/            Rust (workspace)

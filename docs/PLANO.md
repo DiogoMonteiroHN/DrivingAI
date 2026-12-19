@@ -92,7 +92,8 @@ Para quem gosta de ver gráficos enquanto conduz: mapa com o carro, velocidade, 
 - **Ao vivo e a aprender:** o alvo é recalculado a cada volta durante a sessão (e entre sessões), por microsetor, conforme o piloto melhora; o ritmo de subida depende do nível (iniciante sobe devagar e com folga, profissional aperta até às décimas). O ecrã ao vivo mostra o alvo atual e quanto subiu.
 
 ### 4.7 Mapa real da pista
-- Contorno real do OpenStreetMap (ODbL — gratuito, atribuição obrigatória no ecrã).
+- **Primeiro (Fase 1–2): mapa desenhado a partir do próprio jogo** — a posição do carro na telemetria dá o traçado exato, à escala, com os pontos de travagem no sítio certo.
+- **Depois:** contorno real do OpenStreetMap (ODbL — gratuito, atribuição obrigatória no ecrã) por baixo do traçado do jogo.
 - Trajetória, pontos de travagem e zonas por cima, a partir da posição do carro na telemetria; alinhar escala e rotação uma vez por pista.
 - Nunca usar desenhos oficiais da F1/FIA ou dos jogos.
 
