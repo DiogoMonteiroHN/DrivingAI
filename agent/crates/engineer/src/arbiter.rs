@@ -105,8 +105,11 @@ pub const MIN_GAP_MS: u64 = 2_500;
 #[derive(Debug, Default)]
 pub struct Arbiter {
     queue: Vec<Message>,
-    /// Quando terminou (ou começou, se não se sabe) a última mensagem dita.
+    /// Quando começou a última mensagem dita; passa a ser o fim dela quando o chamador
+    /// avisa com [`Arbiter::finished_speaking`] (deve avisar sempre).
     last_said_ms: Option<u64>,
+    /// Importância do que está a ser dito agora (até `finished_speaking`).
+    current: Option<Priority>,
     dropped: u64,
 }
 
@@ -134,6 +137,12 @@ impl Arbiter {
             *old = msg;
             return;
         }
+        // Antes de ver se há espaço, tira o que já não vale.
+        let now = msg.created_ms;
+        let before = self.queue.len();
+        self.queue
+            .retain(|m| m.expires_ms > now && !prefs.is_muted(m.topic));
+        self.dropped += (before - self.queue.len()) as u64;
         if self.queue.len() >= MAX_QUEUE {
             // Sai a menos importante (e, entre iguais, a mais antiga) — se a nova for mais
             // importante do que ela; senão, a nova é que não entra.
@@ -147,9 +156,11 @@ impl Arbiter {
                         .then(b.created_ms.cmp(&a.created_ms))
                 })
                 .map(|(i, m)| (i, m.priority));
+            // Uma mensagem crítica nova também empurra a crítica mais antiga.
             match worst {
-                Some((i, p)) if msg.priority < p => {
+                Some((i, p)) if msg.priority < p || msg.priority == Priority::Critical => {
                     self.queue.remove(i);
+                    self.dropped += 1;
                 }
                 _ => {
                     self.dropped += 1;
@@ -163,15 +174,28 @@ impl Arbiter {
     /// A voz acabou de dizer uma mensagem (para contar o intervalo a partir daqui).
     pub fn finished_speaking(&mut self, now_ms: u64) {
         self.last_said_ms = Some(now_ms);
+        self.current = None;
     }
 
     /// Esquece tudo o que estava à espera (ex.: nova sessão, flashback, ida às boxes).
     pub fn clear(&mut self) {
         self.queue.clear();
+        self.last_said_ms = None;
+        self.current = None;
     }
 
     /// Decide o que dizer agora, se alguma coisa.
     pub fn poll(&mut self, s: DrivingState, prefs: &DriverPrefs) -> Option<Decision> {
+        // O tempo voltou atrás (flashback, sessão nova): começa uma linha do tempo nova.
+        if self.last_said_ms.is_some_and(|l| s.now_ms < l) {
+            self.last_said_ms = None;
+            let before = self.queue.len();
+            self.queue.retain(|m| m.created_ms <= s.now_ms);
+            self.dropped += (before - self.queue.len()) as u64;
+        }
+        if !s.speaking {
+            self.current = None;
+        }
         let before = self.queue.len();
         self.queue
             .retain(|m| m.expires_ms > s.now_ms && !prefs.is_muted(m.topic));
@@ -190,8 +214,13 @@ impl Arbiter {
         let (i, priority) = best;
 
         if priority == Priority::Critical {
+            // Nunca corta outra mensagem crítica: espera que acabe.
+            if s.speaking && self.current == Some(Priority::Critical) {
+                return None;
+            }
             let msg = self.queue.remove(i);
             self.last_said_ms = Some(s.now_ms);
+            self.current = Some(Priority::Critical);
             return Some(if s.speaking {
                 Decision::Interrupt(msg)
             } else {
@@ -211,16 +240,22 @@ impl Arbiter {
         }
         let msg = self.queue.remove(i);
         self.last_said_ms = Some(s.now_ms);
+        self.current = Some(priority);
         Some(Decision::Say(msg))
     }
 }
 
 /// `true` se a distância `d` está dentro de uma curva (da travagem à aceleração a fundo).
+/// Uma curva que atravessa a meta (`brake_m > throttle_m`) conta dos dois lados da linha.
 pub fn in_corner(corners: &[Corner], d: f32) -> bool {
     d.is_finite()
-        && corners
-            .iter()
-            .any(|c| d >= c.brake_m && d <= c.throttle_m.max(c.brake_m))
+        && corners.iter().any(|c| {
+            if c.brake_m <= c.throttle_m {
+                d >= c.brake_m && d <= c.throttle_m
+            } else {
+                d >= c.brake_m || d <= c.throttle_m
+            }
+        })
 }
 
 #[cfg(test)]

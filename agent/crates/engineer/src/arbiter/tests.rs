@@ -171,3 +171,65 @@ fn coach_calls_become_messages() {
     assert_eq!(m.priority, Priority::Normal);
     assert_eq!(m.expires_ms, 1_000 + CORNER_TIP_TTL_MS);
 }
+
+// ---- Testes do revisor ----
+
+#[test]
+fn rev_critical_does_not_cut_another_critical() {
+    let p = DriverPrefs::default();
+    let mut a = Arbiter::new();
+    a.push(msg("car_left", Topic::Safety, Priority::Critical, 0), &p);
+    a.push(msg("yellow", Topic::Safety, Priority::Critical, 0), &p);
+    assert_eq!(said(a.poll(st(10), &p)).as_deref(), Some("car_left"));
+    let speaking = DrivingState {
+        now_ms: 30,
+        speaking: true,
+        ..Default::default()
+    };
+    // A voz ainda está a dizer "car_left" (crítica): a seguinte deve esperar, não cortar.
+    assert_eq!(
+        said(a.poll(speaking, &p)),
+        None,
+        "crítica cortou outra crítica"
+    );
+}
+
+#[test]
+fn rev_clear_after_flashback_does_not_mute_the_radio() {
+    let p = DriverPrefs::default();
+    let mut a = Arbiter::new();
+    a.push(msg("a", Topic::Braking, Priority::Normal, 600_000), &p);
+    assert!(a.poll(st(600_000), &p).is_some());
+    // Nova sessão / flashback: o tempo volta a 0 e o chamador limpa a fila.
+    a.clear();
+    a.push(msg("b", Topic::Braking, Priority::Normal, 1_000), &p);
+    assert_eq!(
+        said(a.poll(st(5_000), &p)).as_deref(),
+        Some("b"),
+        "rádio mudo durante 10 min"
+    );
+}
+
+#[test]
+fn rev_time_going_backwards_without_clear() {
+    let p = DriverPrefs::default();
+    let mut a = Arbiter::new();
+    a.push(msg("a", Topic::Braking, Priority::Normal, 100_000), &p);
+    assert!(a.poll(st(100_000), &p).is_some());
+    a.push(msg("b", Topic::Braking, Priority::Normal, 20_000), &p);
+    assert_eq!(said(a.poll(st(25_000), &p)).as_deref(), Some("b"));
+}
+
+#[test]
+fn rev_eviction_is_counted_as_dropped() {
+    let p = DriverPrefs::default();
+    let mut a = Arbiter::new();
+    for i in 0..MAX_QUEUE {
+        a.push(
+            msg(&format!("low{i}"), Topic::Gaps, Priority::Low, i as u64),
+            &p,
+        );
+    }
+    a.push(msg("crit", Topic::Safety, Priority::Critical, 100), &p);
+    assert_eq!(a.dropped(), 1, "a mensagem expulsa não foi contada");
+}
