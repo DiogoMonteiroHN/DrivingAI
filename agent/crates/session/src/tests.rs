@@ -83,6 +83,7 @@ fn lap_data(lap: u8, dist: f32, t: u32, invalid: bool, last: u32) -> Packet {
     cars[0].current_lap_time_ms = t;
     cars[0].current_lap_invalid = invalid;
     cars[0].last_lap_time_ms = last;
+    cars[0].driver_status = 4; // em pista
     Packet::LapData(Box::new(PacketLapData {
         header: header(2, UID),
         cars,
@@ -105,7 +106,8 @@ fn simulate(
         let mut d = 0.0f32;
         let mut t = 0.0f32;
         while d < len {
-            let v = speed(lap, d);
+            // Pequena diferença por volta: no jogo, dois tempos iguais ao ms são raros.
+            let v = speed(lap, d) + f32::from(lap) * 0.01;
             out.push(telemetry((v * 3.6) as u16, 6));
             let inv = invalid_lap == Some(lap) && d > len / 2.0;
             out.push(lap_data(lap, d, t as u32, inv, last_time));
@@ -276,9 +278,156 @@ fn encode(p: &Packet) -> Option<Vec<u8>> {
             b.push(c.current_lap_num);
             b.extend([0u8; 3]);
             b.push(u8::from(c.current_lap_invalid));
+            b.extend([0u8; 6]);
+            b.push(c.driver_status);
             b.resize(1399, 0);
         }
         _ => return None,
     }
     Some(b)
+}
+
+/// Volta completa de 1 m em 1 m a 16 ms/m (`ms_per_m` muda o ritmo).
+fn full_lap(
+    tr: &mut F1SessionTracker,
+    lap: u8,
+    len: f32,
+    ms_per_m: f32,
+    last: u32,
+    invalid_after: Option<f32>,
+) {
+    let mut d = 0.0f32;
+    while d < len {
+        let inv = invalid_after.is_some_and(|x| d > x);
+        tr.push(&lap_data(lap, d, (d * ms_per_m) as u32, inv, last));
+        d += 1.0;
+    }
+}
+
+#[test]
+fn flashback_into_previous_lap_removes_the_discarded_lap() {
+    let mut tr = F1SessionTracker::new();
+    tr.push(&session(1000, UID));
+    full_lap(&mut tr, 1, 1000.0, 16.0, 0, None);
+    tr.push(&lap_data(2, 0.0, 0, false, 16_000));
+    full_lap(&mut tr, 2, 500.0, 16.0, 16_000, None);
+    // Flashback para o fim da volta 1, que volta a ser feita e fecha com 17,1 s.
+    tr.push(&lap_data(1, 990.0, 15_840, false, 0));
+    tr.push(&lap_data(1, 999.0, 17_000, false, 0));
+    tr.push(&lap_data(2, 0.0, 0, false, 17_100));
+    assert_ne!(tr.laps().best_lap().map(|l| l.time_ms), Some(16_000));
+    assert!(tr.laps().laps().iter().all(|l| l.time_ms != 16_000));
+}
+
+#[test]
+fn flashback_clears_the_invalid_flag() {
+    let mut tr = F1SessionTracker::new();
+    tr.push(&session(1000, UID));
+    full_lap(&mut tr, 1, 600.0, 16.0, 0, Some(500.0));
+    // Flashback para os 300 m: o jogo volta a dar a volta como válida.
+    let mut d = 300.0f32;
+    while d < 1000.0 {
+        tr.push(&lap_data(1, d, (d * 16.0) as u32 - 1, false, 0));
+        d += 1.0;
+    }
+    let lap = tr.push(&lap_data(2, 0.0, 0, false, 16_000)).unwrap();
+    assert!(lap.valid);
+}
+
+#[test]
+fn distance_reset_before_lap_number_does_not_wipe_the_lap() {
+    let mut tr = F1SessionTracker::new();
+    tr.push(&session(1000, UID));
+    full_lap(&mut tr, 1, 1000.0, 16.0, 0, None);
+    tr.push(&lap_data(1, 0.5, 16_000, false, 0));
+    let lap = tr.push(&lap_data(2, 1.0, 16, false, 16_000)).unwrap();
+    assert!(lap.is_complete(), "{} amostras", lap.samples().len());
+}
+
+#[test]
+fn stale_last_lap_time_waits_for_the_real_one() {
+    let mut tr = F1SessionTracker::new();
+    tr.push(&session(1000, UID));
+    full_lap(&mut tr, 1, 1000.0, 16.0, 0, None);
+    // Volta 1 fecha com o tempo certo logo no primeiro pacote da volta 2.
+    tr.push(&lap_data(2, 0.0, 0, false, 16_000));
+    assert_eq!(tr.laps().laps().len(), 1);
+    // Volta 2 mais lenta (20 ms/m); o jogo muda o número da volta um pacote antes do tempo.
+    full_lap(&mut tr, 2, 1000.0, 20.0, 16_000, None);
+    assert!(tr.push(&lap_data(3, 0.0, 0, false, 16_000)).is_none());
+    let lap = tr.push(&lap_data(3, 1.0, 16, false, 20_010)).unwrap();
+    assert_eq!(lap.number, 2);
+    assert_eq!(lap.time_ms, 20_010);
+    assert!(lap.time_ms >= lap.samples().last().unwrap().time_ms);
+}
+
+#[test]
+fn first_lap_with_zero_last_time_is_estimated_not_lost() {
+    let mut tr = F1SessionTracker::new();
+    tr.push(&session(1000, UID));
+    full_lap(&mut tr, 1, 1000.0, 16.0, 0, None);
+    let mut closed = None;
+    for i in 0..LAP_TIME_WAIT_PACKETS {
+        if let Some(l) = tr.push(&lap_data(2, i as f32, i * 16, false, 0)) {
+            closed = Some((l.number, l.time_ms, l.is_complete()));
+            break;
+        }
+    }
+    let (n, t, complete) = closed.expect("a volta 1 fecha com estimativa");
+    assert_eq!(n, 1);
+    assert!(complete);
+    assert!((15_984..17_000).contains(&t), "{t}");
+}
+
+#[test]
+fn standing_still_does_not_fill_the_lap() {
+    let mut tr = F1SessionTracker::new();
+    tr.push(&session(1000, UID));
+    for i in 0..25_000u32 {
+        tr.push(&lap_data(1, 0.0, i * 16, false, 0));
+    }
+    let mut d = 1.0f32;
+    while d < 1000.0 {
+        tr.push(&lap_data(1, d, 400_000 + (d * 16.0) as u32, false, 0));
+        d += 1.0;
+    }
+    let lap = tr.push(&lap_data(2, 0.0, 0, false, 416_000)).unwrap();
+    assert!(lap.is_complete());
+    assert!(lap.samples().len() < 1100);
+}
+
+#[test]
+fn pit_laps_are_kept_but_do_not_count() {
+    let mut tr = F1SessionTracker::new();
+    tr.push(&session(1000, UID));
+    full_lap(&mut tr, 1, 1000.0, 16.0, 0, None);
+    tr.push(&lap_data(2, 0.0, 0, false, 16_000));
+    // Volta 2 mais rápida mas passa pelas boxes.
+    let mut d = 0.0f32;
+    while d < 1000.0 {
+        let mut p = lap_data(2, d, (d * 12.0) as u32, false, 16_000);
+        if let Packet::LapData(l) = &mut p
+            && (400.0..600.0).contains(&d)
+        {
+            l.cars[0].pit_status = 1;
+        }
+        tr.push(&p);
+        d += 1.0;
+    }
+    let lap = tr.push(&lap_data(3, 0.0, 0, false, 12_000)).unwrap();
+    assert!(lap.pit);
+    assert_eq!(tr.laps().best_lap().unwrap().number, 1);
+}
+
+#[test]
+fn new_session_forgets_track_and_telemetry() {
+    let mut tr = F1SessionTracker::new();
+    tr.push(&session(1000, UID));
+    tr.push(&telemetry(250, 7));
+    let mut other = lap_data(1, 10.0, 100, false, 0);
+    if let Packet::LapData(l) = &mut other {
+        l.header.session_uid = UID + 1;
+    }
+    tr.push(&other);
+    assert_eq!(tr.track_length_m(), None);
 }
