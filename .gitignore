@@ -6,3 +6,6 @@ node_modules/
 *.log
 /recordings/
 .DS_Store
+
+# Áudio bruto da biblioteca de voz (MP3 originais, regeneráveis)
+/agent/voice/.bruto/

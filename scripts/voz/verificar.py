@@ -1,0 +1,85 @@
+"""Verificação automática: transcreve cada pedaço (Whisper local) e compara com o texto.
+
+Não avalia o sotaque (isso é ao ouvido); apanha palavras trocadas, cortes mal feitos
+nos lotes e pedaços vazios.
+
+Uso:  pip install faster-whisper
+      python3 scripts/voz/verificar.py --lingua pt-PT [--ids corner.*] [--modelo small]
+Escreve agent/voice/<lingua>/verificacao.json com os pedaços suspeitos.
+"""
+
+from __future__ import annotations
+
+import argparse
+import difflib
+import json
+import re
+import subprocess
+import sys
+import unicodedata
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from numeros import por_extenso  # noqa: E402
+
+RAIZ = Path(__file__).resolve().parents[2]
+PASTA_VOZ = RAIZ / "agent" / "voice"
+WHISPER_LINGUA = {"pt-PT": "pt", "pt-BR": "pt", "es-ES": "es", "en-GB": "en"}
+LIMIAR = 0.75
+
+
+def normalizar(t: str, lingua: str) -> str:
+    # Whisper escreve números em algarismos: passa-os a extenso para comparar.
+    t = re.sub(r"\d+", lambda m: por_extenso(int(m.group()), lingua) if int(m.group()) < 1000
+               else m.group(), t)
+    t = unicodedata.normalize("NFKD", t.lower())
+    t = "".join(c for c in t if not unicodedata.combining(c))
+    t = re.sub(r"[^a-z0-9 ]+", " ", t.replace("-", " "))
+    return " ".join(t.split())
+
+
+def _audio16k(f: Path):
+    import numpy as np
+
+    pcm = subprocess.run(
+        ["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(f), "-f", "s16le", "-ac", "1",
+         "-ar", "16000", "-"],
+        check=True, capture_output=True,
+    ).stdout
+    return np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768.0
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--lingua", required=True)
+    p.add_argument("--ids", default="")
+    p.add_argument("--modelo", default="small")
+    a = p.parse_args()
+    from faster_whisper import WhisperModel
+
+    man = json.loads((PASTA_VOZ / a.lingua / "manifest.json").read_text(encoding="utf-8"))
+    filtros = [x for x in a.ids.split(",") if x]
+    modelo = WhisperModel(a.modelo, device="cpu", compute_type="int8")
+    suspeitos, total = {}, 0
+    for i, e in sorted(man["frases"].items()):
+        if filtros and not any(i.startswith(f.rstrip("*")) for f in filtros):
+            continue
+        total += 1
+        segs, _ = modelo.transcribe(
+            _audio16k(PASTA_VOZ / a.lingua / e["ficheiro"]), language=WHISPER_LINGUA[a.lingua],
+            beam_size=5, vad_filter=False, condition_on_previous_text=False,
+        )
+        ouvido = " ".join(s.text for s in segs).strip()
+        r = difflib.SequenceMatcher(None, normalizar(e["texto"], a.lingua),
+                                    normalizar(ouvido, a.lingua)).ratio()
+        if r < LIMIAR:
+            suspeitos[i] = {"texto": e["texto"], "ouvido": ouvido, "semelhanca": round(r, 2)}
+            print(f"⚠ {i}: {e['texto']!r} → {ouvido!r} ({r:.2f})", flush=True)
+    (PASTA_VOZ / a.lingua / "verificacao.json").write_text(
+        json.dumps({"modelo_whisper": a.modelo, "verificados": total, "suspeitos": suspeitos},
+                   ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"{a.lingua}: {total} verificados, {len(suspeitos)} suspeitos")
+
+
+if __name__ == "__main__":
+    main()
