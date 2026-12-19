@@ -7,6 +7,7 @@
 - **Ecrãs da app:** `imagens-app/` (maquetes de `docs/artefactos/imagens/`, branch `docs/estado-e-artefactos`)
 - **Amostras de voz:** `vozes/amostras-piloto/` (gerador: `ferramentas/amostras_piloto.py`, pede orçamento antes de gerar)
 - **Planos de vídeo:** `planos/` (originais de 8 s; rejeitados em `planos/rejeitados/`) · prévia de 14 s com os cortes do guião, sem vozes: `previa-planos-sem-vozes.mp4`
+- **Montagem v3:** `ferramentas/montar_v3.py` → `montagem/` (vídeo final por língua + PNG do "Liga o som" e do fecho)
 - **Cliente MuAPI:** `ferramentas/muapi.py` — a chave vem só da variável `MUAPI_API_KEY`; cada geração fica registada em `custos.jsonl`.
 
 ## Custos (orçamento máximo: 10 $)
@@ -20,7 +21,8 @@
 | Teste Seedance: plano 2 (5 s) | seedance-2-image-to-video (1,25 $) | 1 | 1,25 $ |
 | Seedance: outros 5 planos (5 s) | seedance-2-image-to-video (1,25 $) | 5 | 6,25 $ |
 | Seedance: p4 e p5 refeitos | seedance-2-image-to-video (1,25 $) | 2 | 2,50 $ (o saldo desceu 2,75 $; diferença de 0,25 $ por explicar) |
-| **Total até agora** | | | **≈ 15,51–15,76 $** |
+| Falas PT-PT (7) | gemini-3-1-flash-tts | 7 | 0,007 $ (orçamento; o saldo desceu 0,37 $ — provavelmente outra sessão a gastar na mesma conta, não verificado) |
+| **Total até agora (pelos orçamentos)** | | | **≈ 15,52 $** |
 
 ### Estimativa do que falta (antes de gastar)
 | Etapa | Modelo | Custo estimado |

@@ -33,6 +33,27 @@
 - Revisão (fotogramas, sem ouvir o som): p1, p2, p3 e p6 bons. **p4**: a noite passa a dia a meio do plano (só os primeiros ≈ 1,8 s servem). **p5**: tem um corte para uma vista aérea e o carro afasta-se (só o 1.º segundo serve). Refeitos (19/12, sim do Diogo): p4 fica de noite do princípio ao fim; p5 é uma só tomada com o carro perto. Os anteriores em `planos-seedance/rejeitados/`.
 - O Diogo pediu também `seedance-2.6-flash-spicy-video-extend`: é um modelo que **prolonga um vídeo já feito** (4–30 s, 720p/1080p, 0,983 $ base), não anima imagens; a variante "spicy" é de moderação relaxada para conteúdo adulto. Por esclarecer para que o quer usar.
 
+## Traduções ES-ES e EN-GB (19/12, por rever por um nativo antes de gerar)
+Seguem o glossário `docs/localizacao/glossario-corrida.md` (branch `passo/voz-biblioteca`): ES "frena", "cartel"; EN "brake", "the hundred board", "copy". Na voz, números por extenso.
+| # | PT-PT | ES-ES | EN-GB |
+|---|---|---|---|
+| Piloto | Rádio, ouves-me? | Radio, ¿me oyes? | Radio check. Do you copy? |
+| Engenheiro | Alto e bom som. Estou contigo. | Alto y claro. Estoy contigo. | Loud and clear. I'm with you. |
+| Engenheiro | Curva 1. Trava na placa dos 100. | Curva uno. Frena en el cartel de cien. | Turn one. Brake at the hundred board. |
+| Piloto | Entendido. | Entendido. | Copy. |
+| Engenheiro | Boa saída. Mantém assim. | Buena salida. Sigue así. | Good exit. Keep it up. |
+| Piloto | Esta foi boa. | Esa ha sido buena. | That was a good one. |
+| Engenheiro | LapsMate. O teu engenheiro de corrida, por voz. Junta-te à lista de espera. | LapsMate. Tu ingeniero de carrera, por voz. Únete a la lista de espera. | LapsMate. Your race engineer, by voice. Join the waitlist. |
+| Texto | Liga o som · EM BREVE · Disponível para Windows 11 | Activa el sonido · MUY PRONTO · Disponible para Windows 11 | Sound on · COMING SOON · Available for Windows 11 |
+| Avisos | Compatível com EA SPORTS F1® 25 · Não afiliado à Formula One Group, FIA ou EA. | Compatible con EA SPORTS F1® 25 · No afiliado a Formula One Group, la FIA ni EA. | Compatible with EA SPORTS F1® 25 · Not affiliated with Formula One Group, the FIA or EA. |
+
+## Montagem PT-PT (19/12): `montagem/lapsmate-lancamento-pt-PT-9x16.mp4`
+- 1080×1920, **23,4 s** (o guião previa ≈ 17 s; alarguei os planos 1 e 2 e o fecho para as falas caberem sem atropelos). Feita com `ferramentas/montar_v3.py` (serve também para ES-ES e EN-GB).
+- Planos Seedance: p1 0–4,2 s · p2 4,2–8,2 · p3 8,2–10,4 · p4 10,4–12,8 · p5 12,8–15,0 · p6 15,0–17,4 · fecho 17,4–23,4.
+- Falas em `vozes/pt-PT/` (Charon + Fenrir). Engenheiro com filtro de rádio; piloto mais limpo; o motor baixa quando alguém fala. Sem música.
+- "Liga o som" de 0 a 1,5 s. Fecho só com o aprovado: logótipo, EM BREVE, "Disponível para Windows 11", faixa de corretor, avisos (acima da zona dos botões do Instagram).
+- ⚠️ Não ouvi a mistura: confirmar sotaque PT-PT, pronúncia de "LapsMate" e volume das vozes face ao motor.
+
 ## 9:16 — Reels e Stories (≈ 17 s) · diálogo PT-PT aprovado (19/12)
 | # | Tempo | Imagem | Som |
 |---|---|---|---|
