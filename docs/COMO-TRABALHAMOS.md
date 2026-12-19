@@ -7,7 +7,7 @@
    - Rust: `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`.
    - Web: `npm run lint`, `npm run build`, testes e verificação visual com Playwright (Chromium já instalado).
    - Telemetria: testes com pacotes gravados (fixtures) — sem precisar do jogo.
-4. **Revisão por outra IA antes do `main`:** um revisor independente (agente novo, sem o contexto de quem escreveu) lê o diff e procura erros; corrijo o que for confirmado e volto a correr os testes.
+4. **Revisão por outra IA antes do `main` (só Claude, sem outros fornecedores):** um revisor independente — um agente Claude novo, sem o contexto de quem escreveu, e/ou a skill `/code-review` — lê o diff e procura erros; corrijo o que for confirmado e volto a correr os testes.
 5. **Pull request para o `main`** com: o que mudou, como foi testado, resultado da revisão. O `main` só recebe passos testados e revistos.
 6. **O que só dá para testar no Windows** (jogo real, voz, Tauri, desempenho/FPS): o Diogo corre no PC dele com instruções curtas, ou liga o PC a esta sessão (Remote Control) para eu correr lá diretamente.
 
