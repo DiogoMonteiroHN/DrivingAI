@@ -148,6 +148,12 @@ Uma área pública no site (também ótima para SEO e para o tráfego pago):
   - O engenheiro pode recomendar um setup da biblioteca que combine com o estilo e o nível do piloto.
 - **Partilhar** classificações e setups nas redes com o link de convite.
 
+### 4.13 Transcrição na cloud
+- Tudo o que é dito fica escrito e guardado na sessão: as mensagens do engenheiro durante a condução (com volta, curva, microsetor e hora), as perguntas do piloto pelo botão do volante (convertidas em texto) e as respostas, e a conversa do debrief.
+- No site: separador "Rádio" em cada sessão, com a transcrição em linha do tempo; tocar numa mensagem leva ao ponto do mapa e ao gráfico daquele momento; pesquisa por palavra ("curva 4", "pneus").
+- Serve também ao engenheiro: no briefing e no debrief seguintes lembra-se do que já foi dito e do que o piloto respondeu.
+- O áudio não é guardado por defeito — só o texto. O agente no PC envia a transcrição com as voltas; sem internet, guarda e envia depois.
+
 ## 5. Regras e regulamentos
 
 Duas camadas; vale a mais restritiva:

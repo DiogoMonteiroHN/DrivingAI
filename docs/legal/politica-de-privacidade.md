@@ -9,7 +9,7 @@
 - **Conta:** nome, email, país, língua, palavra-passe (cifrada), plano.
 - **Telemetria dos jogos:** voltas, tempos, posição na pista, velocidade, pedais, volante, mudanças, pneus, combustível, setups, condições, incidentes e penalizações.
 - **Perfil do piloto:** nível, licença, indicadores (segurança, ritmo, consistência, estilo), programas de treino, notas e decisões do debrief, preferências de voz.
-- **Voz:** quando falas com o engenheiro, o áudio é convertido em texto para responder. Não guardamos as gravações; guardamos o texto da conversa no debrief.
+- **Voz e transcrição:** quando falas com o engenheiro, o áudio é convertido em texto para responder. Não guardamos o áudio. Guardamos a transcrição de cada sessão (o que o engenheiro disse, as tuas perguntas e respostas, e a conversa do debrief), para a poderes rever e para o engenheiro se lembrar do que foi dito.
 - **Pagamentos:** tratados pelo Stripe; recebemos só o estado da subscrição, o país e os dados de faturação. Não vemos o número do cartão.
 - **Convites:** código usado, quem convidou, estado do pagamento do convidado.
 - **Site:** dados técnicos (IP, browser, dispositivo) e, se aceitares cookies de marketing, dados de campanhas (ver Política de Cookies).
