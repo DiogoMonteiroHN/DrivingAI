@@ -20,6 +20,11 @@ Como numa equipa real de F1: **só o engenheiro de corrida fala com o piloto**. 
 | Setup / dinâmica | Sugestões de setup validadas pelas regras | Cloud (IA) |
 | Sistemas | Saúde da telemetria; matriz de capacidades do jogo | PC |
 
+## Colegas de equipa (plano Equipa)
+- Especialista extra **"Colegas"**: compara o piloto com os colegas da mesma equipa (mesma pista, carro e condições) por microsetor e propõe mensagens como "O teu colega na volta 7 travou 10 m mais tarde na T1 e ganhou 0,15 s".
+- Estas mensagens passam pelo engenheiro de corrida como as outras (também por voz, nas retas, prioridade baixa) e só usam dados que o colega aceitou partilhar.
+- Setups partilhados só são sugeridos depois de validados pelas regras da sessão.
+
 ## Microsetores
 - Todos os especialistas trabalham por **microsetor** (troços calculados pela distância na volta), não só por setor: o performance diz em que microsetor se perde, o de pneus onde o pneu aquece, o estratega onde há DRS/asa ativa e onde ultrapassar.
 - Cada mensagem refere o microsetor e a curva ("MS 4, travagem da T1: −0,12 s").

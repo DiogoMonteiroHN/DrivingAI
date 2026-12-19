@@ -180,8 +180,24 @@ Backlog de ideias (ver pesquisa): spotter completo; chuva e evolução da pista;
 
 ## 7. Modelo de negócio e licença
 
-- **Grátis (open source):** agente, avisos de voz locais, histórico local.
-- **Pro (mensal/anual):** painel web, histórico na cloud, engenheiro de setup com IA, voltas de referência, sincronização.
+| | Grátis | Pro (mensal/anual) | Equipa |
+|---|---|---|---|
+| Para quem | Experimentar | Piloto individual | Equipas de liga/online, pilotos reais com engenheiro/treinador |
+| Jogos | 1 jogo | Todos | Todos |
+| Voz ao vivo | Avisos básicos (regras locais) | Engenheiro completo + perguntas por voz | Igual ao Pro, para cada piloto |
+| Ecrã ao vivo (localhost) | Sim | Sim | Sim |
+| Análise | Mapa com onde perdes, volta ideal; histórico curto (ex.: 7 dias) | Microsetores, volta-alvo adaptável, equipa virtual, histórico ilimitado | Tudo do Pro + comparação entre colegas |
+| Setup | — | IA dentro das regras | + setups partilhados na equipa |
+| Pilotos | 1 | 1 | **3 incluídos** (dois carros de F1 + reserva, ou um carro de WEC); lugares extra pagos à parte |
+| Extra | — | — | Feedback dos colegas, estratégia de stints e trocas de piloto, conta de treinador |
+
+### 7.1 Plano Equipa: aprender com os colegas
+- **Feedback dos colegas, também por voz:** "O teu colega na volta 7 fez a T1 travando 10 m mais tarde e ganhou 0,15 s — experimenta." Por microsetor e por curva, nos dois sentidos (quem está mais rápido em cada troço ensina o outro).
+- **Comparação direta** no painel: sobrepor voltas de colegas na mesma pista, carro e condições.
+- **Setups partilhados** dentro da equipa, sempre validados pelas regras da sessão (parc fermé, setup fixo, BoP) antes de serem sugeridos.
+- **Estratégia de equipa:** stints, trocas de piloto (WEC/endurance), quem para quando.
+- **Privacidade:** cada piloto escolhe o que partilha; o administrador da equipa gere os lugares e a subscrição.
+
 - **Licença recomendada: AGPL-3.0** — qualquer pessoa pode copiar e melhorar, mas quem oferecer o serviço online tem de publicar as alterações. (Alternativa: agente MIT + web AGPL.) **Decisão pendente.**
 
 ## 7A. Línguas (desde o lançamento)
