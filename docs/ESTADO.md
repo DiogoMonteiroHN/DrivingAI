@@ -20,7 +20,7 @@
 ## Em curso
 | O quê | Branch | Estado |
 |---|---|---|
-| Passo 9 — ecrã ao vivo no browser | `passo/09-ao-vivo` | Servidor seguro (127.0.0.1; rede local com código) + página Canvas feitos, 9 testes. Falta: ligar à telemetria (tracker + LiveCoach + árbitro → `LiveHub::publish`), mapa da pista pela trajetória, revisão independente, PR. |
+| Passo 9 — ecrã ao vivo no browser | `passo/09-ao-vivo` | Feito: servidor seguro (127.0.0.1; rede local com código), página Canvas, `drivingai-pipeline` (jogo → voltas → treinador → árbitro → rádio + ecrã) e comando `drivingai-gravador ao-vivo [sessão.dai]`. Testado com `scripts/gerar_sessao_simulada.py`. Falta: mapa da pista pela trajetória, revisão independente, PR. |
 | Biblioteca de vozes (Gemini TTS via MuAPI, 4 línguas) | `passo/voz-biblioteca` | Feita por outra sessão (session_01L7eHnRyUFUFbZC5CehXqLc, nesta conta). Amostra PT-PT para o Diogo aprovar; regravar cortadas; originais em ZIP numa release do GitHub. Glossário por país em `docs/localizacao/`. |
 | Tarefa semanal (segunda 10:51, Lisboa) | — | Procura frases novas e grava o que falta (< 5 $). Pertence a esta conta: recriar na outra conta se for preciso (texto do pedido em `docs/ESTADO.md` → anexo). |
 

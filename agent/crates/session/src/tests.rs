@@ -443,11 +443,7 @@ fn flashback_is_reported_once_and_kept_hidden_on_the_lap() {
     let fb = tr.take_flashback().expect("flashback");
     assert_eq!((fb.lap, fb.distance_m, fb.lap_time_ms), (1, 300.0, 4_700));
     assert!(tr.take_flashback().is_none(), "só uma vez");
-    assert!(
-        tr.current_samples()
-            .iter()
-            .all(|s| s.distance_m <= 300.0)
-    );
+    assert!(tr.current_samples().iter().all(|s| s.distance_m <= 300.0));
     let mut d = 301.0f32;
     while d < 1000.0 {
         tr.push(&lap_data(1, d, (d * 16.0) as u32, false, 0));

@@ -18,3 +18,6 @@ path = "src/main.rs"
 [dependencies]
 drivingai-recording = { path = "../recording" }
 drivingai-telemetry-f1 = { path = "../telemetry-f1" }
+drivingai-pipeline = { path = "../pipeline" }
+drivingai-live = { path = "../live" }
+drivingai-engineer = { path = "../engineer" }
