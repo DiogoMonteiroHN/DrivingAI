@@ -485,6 +485,7 @@ impl Pipeline {
             pos: self.pos,
             map_version: self.map_version,
             listening: self.ptt.talking(),
+            mode: self.prefs.mode.label().to_string(),
         }
     }
 

@@ -123,6 +123,7 @@
     if (d.className !== cls) d.className = cls;
     text("target", fmt(s.target));
     text("ideal", fmt(s.ideal));
+    text("mode", s.mode || "—");
     text("v", s.v == null ? "—" : Math.round(s.v));
     text("g", s.g === 0 ? "N" : s.g < 0 ? "R" : s.g);
     text("radio", s.ptt ? "🎙 A ouvir-te…" : (s.radio || ""));

@@ -53,6 +53,8 @@ pub struct LiveSnapshot {
     pub map_version: u32,
     /// O piloto está a falar com o engenheiro (botão do volante carregado).
     pub listening: bool,
+    /// Modo de condução ("Corrida", "Poupar pneus"…); vazio se não houver.
+    pub mode: String,
 }
 
 /// Máximo de caracteres do texto do rádio enviado ao ecrã.
@@ -140,6 +142,10 @@ impl LiveSnapshot {
         if self.listening {
             o.push_str(",\"ptt\":1");
         }
+        if !self.mode.is_empty() {
+            o.push_str(",\"mode\":");
+            text(&mut o, &self.mode);
+        }
         o.push('}');
         o
     }
@@ -186,6 +192,15 @@ mod tests {
         assert!(j.contains("\"v\":null"));
         assert!(j.contains("\"thr\":1"));
         assert!(j.contains("\\\"\\\\\\u000a\\u2028"));
+        assert!(!j.contains("\"mode\""), "sem modo, sem campo");
+        let m = LiveSnapshot {
+            mode: "Poupar pneus<b>".into(),
+            ..Default::default()
+        };
+        assert!(
+            m.to_json()
+                .contains("\"mode\":\"Poupar pneus\\u003cb\\u003e\"")
+        );
         let long = LiveSnapshot {
             radio: "a".repeat(10_000),
             microsectors: vec![SectorColor::Green; 10_000],
