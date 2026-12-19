@@ -1,6 +1,6 @@
 # DrivingAI — Plano do projeto
 
-> **Nome do produto: LapsMate** (decidido a 19/12/2026; logótipo e decisão em `docs/nome/proposta-de-nomes.md` e `docs/marca/`). "DrivingAI" era o nome provisório e ainda é usado no repositório até ao passo de mudança de nome. Estado: planeamento (dezembro de 2026).
+> **Nome do produto: LapsMate** (decidido a 19/12/2026; logótipo e decisão em `docs/nome/proposta-de-nomes.md` e `docs/marca/`). O repositório e o código continuam a chamar-se DrivingAI (nome interno, que se decidiu manter). Estado: planeamento (dezembro de 2026).
 > Maquetes: canvas "DrivingAI — maquetes da app e da web" (link no README).
 
 ## 1. Objetivo
