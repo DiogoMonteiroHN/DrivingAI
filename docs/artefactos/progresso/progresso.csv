@@ -11,7 +11,7 @@ id,fase,passo,titulo,estado,progresso,falta
 1.04,1 · Agente F1 25 (Windows),4,Voltas; microsetores; volta ideal,Feito,100,
 1.05,1 · Agente F1 25 (Windows),5,Motor de regras (travagem; velocidade mínima; aceleração),Feito,100,Inclui treinador ao vivo e referência por condição (seco/chuva)
 1.06,1 · Agente F1 25 (Windows),6,Árbitro de mensagens (uma só voz),Feito,100,
-1.07,1 · Agente F1 25 (Windows),7,Voz masculina PT-PT (velocidade e volume),Por fazer,0,Testar no teu PC
+1.07,1 · Agente F1 25 (Windows),7,Voz masculina PT-PT (velocidade e volume),Em curso,40,Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0;8–1;5× e volume; falta um pedaço → frase toda em voz gerada e registo do que falta. Falta: tocar o som no Windows; voz gerada na hora (Piper); gravar os pedaços em falta; testar no teu PC
 1.08,1 · Agente F1 25 (Windows),8,Botão do volante para falar,Em curso,60,Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC
 1.09,1 · Agente F1 25 (Windows),9,Ecrã ao vivo no localhost (sem GPU),Feito,100,No main (#13); falta só o teste no PC com o jogo real (decidido para o fim)
 1.10,1 · Agente F1 25 (Windows),10,App Tauri mínima,Por fazer,0,Atualizações com aviso e nunca durante o jogo; instalar no teu PC

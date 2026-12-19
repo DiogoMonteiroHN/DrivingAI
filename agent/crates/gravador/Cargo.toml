@@ -21,3 +21,4 @@ drivingai-telemetry-f1 = { path = "../telemetry-f1" }
 drivingai-pipeline = { path = "../pipeline" }
 drivingai-live = { path = "../live" }
 drivingai-engineer = { path = "../engineer" }
+drivingai-voice = { path = "../voice" }

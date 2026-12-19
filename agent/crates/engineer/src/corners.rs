@@ -327,6 +327,15 @@ fn round5(m: f32) -> i32 {
     ((m / 5.0).round() as i32 * 5).max(5)
 }
 
+/// Velocidade dita ao piloto, de 5 em 5 km/h (como os pedaços de voz gravados).
+fn kmh5(v: f32) -> i32 {
+    if v.is_finite() {
+        ((v / 5.0).round() as i32 * 5).max(0)
+    } else {
+        0
+    }
+}
+
 fn ordinal(g: i8) -> String {
     format!("{g}.ª")
 }
@@ -356,8 +365,8 @@ fn message(target: &Corner, mine: &Corner, f: Option<&Finding>) -> String {
         }
         Some(Finding::SlowApex { .. }) => format!(
             "Curva {n}: leva mais velocidade, {} km/h no meio em vez de {}.",
-            target.min_speed_kmh.round() as i32,
-            mine.min_speed_kmh.round() as i32
+            kmh5(target.min_speed_kmh),
+            kmh5(mine.min_speed_kmh)
         ),
         Some(Finding::LateThrottle { by_m }) => format!(
             "Curva {n}: acelera a fundo {} metros mais cedo.",
@@ -385,7 +394,7 @@ pub fn corner_brief(c: &Corner) -> String {
     format!(
         "Curva {}:{brake}{sep}{gear}, {} km/h no meio.",
         c.number,
-        c.min_speed_kmh.round() as i32
+        kmh5(c.min_speed_kmh)
     )
     .replace(":,", ":")
     .replace(",,", ",")

@@ -4,7 +4,7 @@
 //! drivingai-gravador gravar [--porta 20777] [--saida sessao.dai] [--minutos 60]
 //! drivingai-gravador info FICHEIRO.dai
 //! drivingai-gravador reproduzir FICHEIRO.dai [--porta 20777] [--velocidade 1]
-//! drivingai-gravador ao-vivo [FICHEIRO.dai] [--porta 20777] [--ecra 20780] [--velocidade 1] [--rede sim] [--botao 1]
+//! drivingai-gravador ao-vivo [FICHEIRO.dai] [--porta 20777] [--ecra 20780] [--velocidade 1] [--rede sim] [--botao 1] [--voz agent/voice/pt-PT]
 //! ```
 //! Segurança: escuta e envia **só em 127.0.0.1**; nunca substitui um ficheiro que já existe.
 
@@ -25,7 +25,7 @@ Uso:
   drivingai-gravador gravar [--porta 20777] [--saida sessao.dai] [--minutos 60]
   drivingai-gravador info FICHEIRO.dai
   drivingai-gravador reproduzir FICHEIRO.dai [--porta 20777] [--velocidade 1]
-  drivingai-gravador ao-vivo [FICHEIRO.dai] [--porta 20777] [--ecra 20780] [--velocidade 1] [--rede sim] [--botao 1]
+  drivingai-gravador ao-vivo [FICHEIRO.dai] [--porta 20777] [--ecra 20780] [--velocidade 1] [--rede sim] [--botao 1] [--voz agent/voice/pt-PT]
 
 ao-vivo: o engenheiro e o ecrã ao vivo (abre o endereço no browser). Com um ficheiro
 .dai usa a sessão gravada; sem ficheiro ouve o jogo. --rede sim deixa ver no tablet
@@ -35,6 +35,10 @@ Botão para falar: no jogo, em Controlos, associa a \"UDP Action 1\" (ou a que
 escolheres com --botao, de 1 a 12) a um botão livre do volante. Segurar = falar
 com o engenheiro (ele cala-se e ouve); toque curto = repete a última mensagem.
 Nunca uses o botão de rádio do próprio jogo.
+
+--voz PASTA: usa a biblioteca de voz gravada dessa língua (ex.: agent/voice/pt-PT) e
+mostra, para cada mensagem, os pedaços que seriam tocados ou se vai para a voz
+gerada na hora (por faltarem pedaços). No fim lista os pedaços em falta.
 
 No jogo: Definições > Telemetria > UDP ligado, IP 127.0.0.1, porta 20777,
 formato 2026, frequência 60 Hz. Para parar a gravação: Ctrl+C.";
@@ -273,7 +277,14 @@ fn ao_vivo(args: &[String]) -> Res {
 
     check_args(
         args,
-        &["--porta", "--ecra", "--velocidade", "--rede", "--botao"],
+        &[
+            "--porta",
+            "--ecra",
+            "--velocidade",
+            "--rede",
+            "--botao",
+            "--voz",
+        ],
         1,
     )?;
     let talk_action: u8 = match opt(args, "--botao") {
@@ -314,13 +325,21 @@ fn ao_vivo(args: &[String]) -> Res {
     )?;
     let mut pipe = Pipeline::new(hub, DriverPrefs::default(), drivingai_live::DEFAULT_LIVE_HZ);
     pipe.set_talk_action(talk_action);
+    let mut voice = match opt(args, "--voz") {
+        None => None,
+        Some(dir) => {
+            let lib = drivingai_voice::Library::load(std::path::Path::new(dir))?;
+            println!("Voz: {} pedaços gravados ({}).", lib.len(), lib.language());
+            Some(lib)
+        }
+    };
     println!("Botão para falar: UDP Action {talk_action} (segurar = falar, toque = repete).");
     let started = Instant::now();
     println!("Ecrã ao vivo: {}", server.url("IP-DESTE-PC"));
     if let Some(code) = server.pairing_code() {
         println!("Código para o tablet/telemóvel: {code}");
     }
-    let say = |pipe: &mut Pipeline, decs: Vec<Decision>| {
+    let mut say = |pipe: &mut Pipeline, decs: Vec<Decision>| {
         for ev in pipe.take_talk_events() {
             match ev {
                 PttEvent::TalkStart => println!("[botão] a ouvir-te… (o engenheiro cala-se)"),
@@ -340,6 +359,28 @@ fn ao_vivo(args: &[String]) -> Res {
         for d in decs {
             let (Decision::Say(m) | Decision::Interrupt(m)) = d;
             println!("[rádio] {}", m.text);
+            if let Some(lib) = voice.as_mut() {
+                let pieces = drivingai_engineer::speech::pieces(&m.text);
+                let prefs = pipe.prefs_mut();
+                let (rate, vol) = (prefs.voice_rate_pct, prefs.voice_volume_pct);
+                match lib.plan(pieces.as_deref(), &m.text, u16::from(rate), vol) {
+                    s @ drivingai_voice::Speech::Recorded { .. } => {
+                        let drivingai_voice::Speech::Recorded { clips, .. } = &s else {
+                            unreachable!()
+                        };
+                        let ids: Vec<&str> = clips.iter().map(|(c, _)| c.id.as_str()).collect();
+                        println!(
+                            "[voz] gravada: {} ({:.1} s)",
+                            ids.join(" + "),
+                            s.duration().as_secs_f32()
+                        );
+                    }
+                    s => println!(
+                        "[voz] gerada na hora ({:.1} s): faltam pedaços",
+                        s.duration().as_secs_f32()
+                    ),
+                }
+            }
         }
     };
     if let Some(path) = positional(args) {
@@ -358,6 +399,14 @@ fn ao_vivo(args: &[String]) -> Res {
             // do rádio ficam os do jogo.
             let decs = pipe.on_datagram(&rec.data, rec.offset_us / 1000);
             say(&mut pipe, decs);
+        }
+        if let Some(lib) = voice.as_ref() {
+            let missing: Vec<&str> = lib.missing().collect();
+            if missing.is_empty() {
+                println!("Voz: todas as mensagens tinham pedaços gravados.");
+            } else {
+                println!("Voz: pedaços em falta (gravar): {}", missing.join(", "));
+            }
         }
         println!("Fim da sessão gravada. O ecrã fica aberto mais 60 s.");
         std::thread::sleep(Duration::from_secs(60));

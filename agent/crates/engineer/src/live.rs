@@ -336,7 +336,7 @@ fn to_call(a: CornerAdvice, prefs: &DriverPrefs) -> Option<Call> {
 }
 
 /// "Curva 1: estás a travar…" passa a "Na curva 1, …" para ser dito antes de lá chegar.
-fn before_phrase(mut a: CornerAdvice) -> CornerAdvice {
+pub(crate) fn before_phrase(mut a: CornerAdvice) -> CornerAdvice {
     let prefix = format!("Curva {}: ", a.corner);
     let n = a.corner;
     let convert = |m: &str| match m.strip_prefix(&prefix) {
