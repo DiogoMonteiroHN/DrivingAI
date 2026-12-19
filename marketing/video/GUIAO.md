@@ -1,7 +1,7 @@
 # Vídeo de lançamento LapsMate — guião e storyboard
 
 > **Versão 3** · 19/12/2026 · anúncios pagos no Instagram e no Facebook.
-> **Estado: decisões da v3 escritas; diálogo e vozes à espera da aprovação do Diogo. Nada gerado em vídeo ou áudio.**
+> **Estado (19/12, fim do dia): diálogo PT-PT aprovado; fecho em texto aprovado; imagens v2 aprovadas com o plano 2 a refazer; 3 amostras da voz do piloto à espera da escolha. Nada gerado em vídeo.**
 > Imagens: as 5 da v2 (`storyboard-v2/`) mantêm-se. A versão 1 (`storyboard/`) fica como histórico; só se reaproveita o plano da sala.
 
 ## Decisões da v3 (Diogo, 19/12, transmitidas pela sessão principal)
@@ -14,7 +14,13 @@
 - **Como se gera:** os planos de vídeo são gerados **sem falas** (só motor e pista), para servirem às três línguas; as vozes juntam-se depois, uma faixa por língua.
 - **Apelo:** o engenheiro diz "Junta-te à lista de espera" no fim; o clique fica no botão do próprio anúncio (⚠️ não verifiquei que botões a Meta oferece).
 
-## 9:16 — Reels e Stories (≈ 17 s) · proposta de diálogo PT-PT, a aprovar
+## Decisões do Diogo (19/12, nesta sessão)
+1. **Diálogo PT-PT aprovado tal como está** (tabela abaixo). Segue-se ES-ES e EN-GB, revistos por um nativo antes de gerar.
+2. **Voz do piloto:** gerar amostras com Fenrir, Enceladus e Puck → feitas em `vozes/amostras-piloto/` (0,0065 $). Falta o Diogo ouvir e escolher.
+3. **Fecho todo em texto** (2.ª exceção ao "sem texto"): logótipo, "Em breve" e avisos legais.
+4. **Imagens v2 aprovadas, mas refazer o plano 2** (monolugar por cima da zebra ao longo da reta). ⚠️ **Ainda por escolher: versão "F1" ou "multi-categoria"** (a resposta não disse qual).
+
+## 9:16 — Reels e Stories (≈ 17 s) · diálogo PT-PT aprovado (19/12)
 | # | Tempo | Imagem | Som |
 |---|---|---|---|
 | 0 | 0–1,5 s | Sobre o plano 1: **"Liga o som"** + ícone de altifalante (único texto) | motor ao ralenti, baixo |
@@ -24,7 +30,7 @@
 | 4 | 7,2–9,6 s | GT3 na cidade à noite, junto ao mar | Engenheiro: "Boa saída. Mantém assim." |
 | 5 | 9,6–11,8 s | GT2 a passar uma lomba cega | motor, mudanças a subir |
 | 6 | 11,8–14,0 s | Hipercarro nos S rápidos, vista de drone | Piloto (a respirar): "Esta foi boa." |
-| 7 | 14,0–17,0 s | Fecho: logótipo, EM BREVE, faixa de corretor, avisos legais | Engenheiro: "LapsMate. O teu engenheiro de corrida, por voz. Junta-te à lista de espera." |
+| 7 | 14,0–17,0 s | Fecho (em texto, aprovado): logótipo, EM BREVE, faixa de corretor, avisos legais | Engenheiro: "LapsMate. O teu engenheiro de corrida, por voz. Junta-te à lista de espera." |
 
 - As frases do engenheiro são só as que já estavam aprovadas na v2 (mais o apelo); não mostram funcionalidades novas.
 - ES-ES e EN: por traduzir como fala um engenheiro desse país (PLANO §4.32: "frenar", "pianos"; "brake", "kerbs") e rever por um nativo antes de gerar.
@@ -66,8 +72,7 @@ No vídeo, as legendas descem para o terço de baixo (acima da zona dos botões 
 - Sem azul: as imagens com céu e mar azuis ou com carros azulados foram refeitas.
 
 ## A confirmar pelo Diogo
-1. Aprovar as imagens da v2 (ou pedir mudanças).
-2. Aprovar o diálogo PT-PT da v3 e a voz Charon do engenheiro; escolher a voz do piloto.
-3. Avisos legais, logótipo e "Em breve": texto no fecho (2.ª exceção) ou outra forma?
-4. **Risco de promessa:** mostramos hipercarros e GT, mas só anunciamos compatibilidade com o F1® 25. Quem joga iRacing/ACC pode pensar que já é compatível. Proposta: versão "F1" só com o monolugar e versão "multi-categoria" quando houver iRacing/ACC.
-5. Plano 2: o monolugar passa por cima da zebra ao longo da reta. A placa está certa; se quiseres, refaço só esta imagem.
+1. ~~Aprovar as imagens da v2~~ → aprovadas (19/12), com o plano 2 a refazer.
+2. ~~Aprovar o diálogo PT-PT~~ → aprovado (19/12). **Escolher a voz do piloto** ouvindo `vozes/amostras-piloto/`. A voz Charon do engenheiro continua à espera da aprovação da amostra PT-PT (sessão das vozes).
+3. ~~Avisos legais, logótipo e "Em breve"~~ → texto no fecho (19/12).
+4. **Versão "F1" (só monolugar) ou "multi-categoria"?** Por escolher.
