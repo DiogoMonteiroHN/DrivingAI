@@ -66,6 +66,10 @@ Curvas em **V** (travagem tardia, rotação rápida, aceleração cedo — curva
 - Saída JSON validada; o servidor rejeita qualquer alteração a parâmetros bloqueados.
 - Com parc fermé, o setup é um compromisso qualificação/corrida e o engenheiro avisa **antes da Q1**.
 
+### 4.4 Equipa virtual (uma só voz)
+Como na F1 real, só o **engenheiro de corrida** fala com o piloto. Por trás dele há especialistas virtuais que trabalham em silêncio: performance/treinador, spotter, diretor desportivo (regras e limites de pista), pneus, energia/combustível, estratega, meteorologia, setup e sistemas. O engenheiro escolhe o que dizer e quando (uma mensagem de cada vez, nas retas, segurança primeiro). Detalhes na skill `equipa-virtual`.
+Fontes: [F1 — pit wall](https://www.formula1.com/en/latest/article/the-insiders-guide-to-the-pit-wall.CFwHwjTcLNO5Gf4B3Dy4o), [Mercedes — engenheiros de pista](https://mercedesamgf1.com/news/insight-the-trackside-engineers), [Red Bull — sala de operações](https://www.redbull.com/int-en/red-bull-racing-inside-top-secret-ops-room).
+
 ## 5. Regras e regulamentos
 
 Duas camadas; vale a mais restritiva:
@@ -166,7 +170,7 @@ Preço = custo médio por utilizador Pro × margem, medido na Fase 2. No site fi
 - Tema escuro "pit wall"; laranja = tu, azul = referência, roxo = melhor volta. Detalhes na skill `design-web` e nas maquetes.
 
 ## 11. Skills do projeto (`.claude/skills/`)
-`telemetria-f1-udp`, `telemetria-iracing-acc`, `regulamentos-e-parc-ferme`, `engenheiro-de-corrida`, `engenheiro-de-setup`, `supabase-dados`, `pagamentos-subscricoes`, `design-web`, `release-windows`. Plugin **Superpowers** ativo em `.claude/settings.json`.
+`telemetria-f1-udp`, `telemetria-iracing-acc`, `regulamentos-e-parc-ferme`, `engenheiro-de-corrida`, `engenheiro-de-setup`, `supabase-dados`, `pagamentos-subscricoes`, `design-web`, `release-windows`, `equipa-virtual`. Plugin **Superpowers** ativo em `.claude/settings.json`.
 
 ## 12. Decisões pendentes
 1. Licença (AGPL vs MIT+AGPL).

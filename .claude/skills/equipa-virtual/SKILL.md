@@ -1,0 +1,28 @@
+---
+name: equipa-virtual
+description: Arquitetura da "equipa virtual" — uma só voz (o engenheiro de corrida) alimentada por especialistas (performance, spotter, diretor desportivo, pneus, energia, estratega, meteorologia, setup, sistemas). Usar ao adicionar um novo tipo de aviso, um especialista ou ao decidir quem fala e quando.
+---
+
+# Equipa virtual
+
+Como numa equipa real de F1: **só o engenheiro de corrida fala com o piloto**. Os especialistas trabalham em silêncio e entregam-lhe mensagens candidatas.
+
+## Especialistas
+| Especialista | Responsabilidade | Corre em |
+|---|---|---|
+| Performance / treinador | Travagem, velocidade mínima, aceleração por curva; volta-alvo | PC (tempo real) |
+| Spotter | Carros ao lado, 3-wide, bandeiras, carro lento | PC (tempo real) |
+| Diretor desportivo | Limites de pista, parc fermé, velocidade nas boxes, penalizações, regras do fim de semana | PC + `rules/` |
+| Pneus | Temperaturas, pressões, desgaste, "cliff", quando trocar | PC + cloud |
+| Energia / combustível | Combustível com margem, ERS, lift-and-coast | PC |
+| Estratega | Paragens, undercut/overcut, Safety Car, chuva | Cloud (IA) |
+| Meteorologia | Previsão do jogo, evolução da pista, linha de chuva | PC + cloud |
+| Setup / dinâmica | Sugestões de setup validadas pelas regras | Cloud (IA) |
+| Sistemas | Saúde da telemetria; matriz de capacidades do jogo | PC |
+
+## Contrato
+- Cada especialista produz `Mensagem { prioridade, urgência, validade_ate (distância/tempo), texto_curto, dados }` — nunca fala diretamente.
+- O engenheiro de corrida escolhe: no máximo uma mensagem de cada vez, nas retas; segurança (spotter, bandeiras, dano) passa à frente de tudo; descarta mensagens expiradas.
+- Os especialistas de tempo real não podem bloquear à espera da cloud.
+- No painel web, cada especialista pode ter o seu separador (Pneus, Estratégia, Regras…).
+- O nível e o perfil do piloto ajustam a quantidade e o tom das mensagens (ver `PLANO.md`).
