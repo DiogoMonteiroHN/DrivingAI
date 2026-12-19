@@ -7,6 +7,7 @@
 - **Ecrãs da app:** `imagens-app/` (maquetes de `docs/artefactos/imagens/`, branch `docs/estado-e-artefactos`)
 - **Amostras de voz:** `vozes/amostras-piloto/` (gerador: `ferramentas/amostras_piloto.py`, pede orçamento antes de gerar)
 - **Planos de vídeo:** `planos/` (originais de 8 s; rejeitados em `planos/rejeitados/`) · prévia de 14 s com os cortes do guião, sem vozes: `previa-planos-sem-vozes.mp4`
+- **Montagem v5 (atual):** `ferramentas/montar_v5.py` → `montagem/lapsmate-lancamento-pt-PT-9x16-v5.mp4` · planos novos em `planos-seedance26/`, imagens em `storyboard-v3/`
 - **Montagem v3:** `ferramentas/montar_v3.py` → `montagem/` (vídeo final por língua + PNG do "Liga o som" e do fecho)
 - **Cliente MuAPI:** `ferramentas/muapi.py` — a chave vem só da variável `MUAPI_API_KEY`; cada geração fica registada em `custos.jsonl`.
 
@@ -22,7 +23,9 @@
 | Seedance: outros 5 planos (5 s) | seedance-2-image-to-video (1,25 $) | 5 | 6,25 $ |
 | Seedance: p4 e p5 refeitos | seedance-2-image-to-video (1,25 $) | 2 | 2,50 $ (o saldo desceu 2,75 $; diferença de 0,25 $ por explicar) |
 | Falas PT-PT (7) | gemini-3-1-flash-tts | 7 | 0,007 $ (orçamento; o saldo desceu 0,37 $ — provavelmente outra sessão a gastar na mesma conta, não verificado) |
-| **Total até agora (pelos orçamentos)** | | | **≈ 15,52 $** |
+| Imagens dos 3 planos novos (cockpit, travão, rasante) | bytedance-seedream-v4.5 | 3 | 0,15 $ |
+| 3 planos novos, 5 s, 720p | seedance-2.6-first-last-frame / image-to-video (1,71 $) | 3 | 5,13 $ (saldo 15,80 → 10,67 $) |
+| **Total até agora (pelos orçamentos)** | | | **≈ 20,80 $** |
 
 ### Estimativa do que falta (antes de gastar)
 | Etapa | Modelo | Custo estimado |

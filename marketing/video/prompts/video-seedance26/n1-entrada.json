@@ -1,0 +1,9 @@
+{
+ "prompt": "One continuous camera move: starting behind the sim racer at home, the camera pushes forward smoothly over his shoulder, toward the curved monitor, and flies straight through the screen; the game image becomes real and the camera emerges inside the real open-wheel race car's cockpit at speed on the straight, ending on the onboard view of the final frame. Sound: quiet room and the game's engine through speakers, rising into the real, loud hybrid engine at full throttle as the camera enters the screen. Physics and realism: the car is a rigid, solid object whose shape, wheels, wings and LapsMate livery never change, bend or morph; wheels spin at a speed that matches the car's speed; smooth believable racing line; no sliding, no spinning, no crash. Real motorsport footage look, natural motion blur. No added text, logos or brands. Warm golden grade, no blue tones. Audio: realistic engine and track sound only. NO dialogue, NO speech, NO voices, NO music.",
+ "images_list": [
+  "https://cdn.muapi.ai/outputs/generated/955e38b6-9273-419a-becc-0a02479f8948_21530d6f.jpg",
+  "https://cdn.muapi.ai/outputs/generated/0e24dc62-4921-46bf-a8e1-c118de925f27_3732f713.jpg"
+ ],
+ "duration": 5,
+ "resolution": "720p"
+}

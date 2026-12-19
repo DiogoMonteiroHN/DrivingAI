@@ -61,6 +61,23 @@ Seguem o glossário `docs/localizacao/glossario-corrida.md` (branch `passo/voz-b
 - Imagem: cor uniforme (contraste, saturação, vinheta), nitidez depois de ampliar de 720p para 1080p, grão de filme leve. Fecho com aproximação lenta.
 - Limite: os planos continuam a ser os do Seedance 2 em 720p ampliados. Para "ultra-realista" a sério faltam planos novos (proposta à espera do Diogo).
 
+## Montagem v5 PT-PT (19/12): `montagem/lapsmate-lancamento-pt-PT-9x16-v5.mp4`, 26,3 s
+3 planos novos no Seedance 2.6 (720p, aprovados pelo Diogo): **n1** do simulador para o cockpit (primeiro e último fotograma), **n2** grande plano do travão em brasa junto à placa dos 100, **n3** passagem rasante do hipercarro ao nível da zebra.
+| Tempo | Plano | Fala |
+|---|---|---|
+| 0–2,0 | p1 sala (+ "Liga o som") → zoom para o ecrã | Piloto: "Rádio, ouves-me?" |
+| 2,0–4,25 | n1 cockpit (a partir dos 2,45 s do clip) | Eng.: "Alto e bom som. Estou contigo." |
+| 4,25–6,65 | n2 travão | Eng.: "Curva 1. Trava na placa dos 100." |
+| 6,65–9,45 | p2 monolugar na chicane | Piloto: "Entendido." |
+| 9,45–11,25 | p3 hipercarro na floresta | — |
+| 11,25–13,45 | n3 rasante | — |
+| 13,45–15,85 | p4 GT3 à noite | Eng.: "Boa saída. Mantém assim." |
+| 15,85–17,85 | p5 GT2 | — |
+| 17,85–20,25 | p6 hipercarro nos S | Piloto: "Esta foi boa." |
+| 20,25–26,25 | Fecho | Eng.: "LapsMate. O teu engenheiro de corrida, por voz. Junta-te à lista de espera." |
+- ⚠️ No n1, entre ≈ 1,0 e 2,3 s, o monitor mostra um coupé cinzento que pode lembrar um carro real: não usado (o plano entra aos 2,45 s, já no cockpit).
+- ⚠️ No n2 o carro quase não se mexe no enquadramento; serve como grande plano rápido.
+
 ## 9:16 — Reels e Stories (≈ 17 s) · diálogo PT-PT aprovado (19/12)
 | # | Tempo | Imagem | Som |
 |---|---|---|---|
