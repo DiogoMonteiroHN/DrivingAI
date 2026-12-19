@@ -17,7 +17,8 @@
 | Amostras da voz do piloto (Fenrir, Enceladus, Puck) | gemini-3-1-flash-tts | 3 amostras (`vozes/amostras-piloto/`) | 0,0065 $ |
 | Plano 2 refeito (carro fora da zebra) | bytedance-seedream-v4.5 | 2 imagens | 0,10 $ |
 | 6 planos de vídeo, 8 s, 9:16, 720p, sem falas | veo3.1-fast-image-to-video (0,60 $) | 7 (6 + plano 5 refeito) | 4,20 $ |
-| **Total até agora** | | | **≈ 5,51 $** |
+| Teste Seedance: plano 2 (5 s) | seedance-2-image-to-video (1,25 $) | 1 | 1,25 $ |
+| **Total até agora** | | | **≈ 6,76 $** |
 
 ### Estimativa do que falta (antes de gastar)
 | Etapa | Modelo | Custo estimado |

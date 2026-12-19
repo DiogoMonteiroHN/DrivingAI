@@ -27,6 +27,10 @@
 - Cortes usados na prévia (`previa-planos-sem-vozes.mp4`, 14 s): p1 0–2,5 s · p2 0–2,5 s · p3 1,0–3,2 s · p4 0–2,4 s · p5 0–2,2 s · p6 0–2,2 s. Depois de 2–3 s alguns planos mudam de ângulo (p4 passa a vista de frente), por isso só se usa o início.
 - ⚠️ Não ouvi o som: não confirmei que não há vozes nem música geradas pelo Veo.
 
+## Refação com o Seedance 2 (19/12)
+- O Diogo não gostou dos planos do Veo ("as curvas e a própria mecânica dos carros não estão a funcionar") e pediu o Seedance. Modelo: `seedance-2-image-to-video` (Pro), 5 s por plano, 1,25 $ (orçamento do MuAPI). Prompts em `prompts/video-seedance/`, com regras de física (carro rígido, rodas a girar, sem derrapagens).
+- Plano de teste: p2 (monolugar), aprovado pelo Diogo nesta sessão, em `planos-seedance/`. Saiu em 720×1280, não em 2K. À espera da opinião dele antes de gerar os outros 5.
+
 ## 9:16 — Reels e Stories (≈ 17 s) · diálogo PT-PT aprovado (19/12)
 | # | Tempo | Imagem | Som |
 |---|---|---|---|
