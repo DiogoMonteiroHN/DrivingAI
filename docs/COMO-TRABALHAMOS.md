@@ -17,7 +17,7 @@
    - Telemetria: testes com pacotes gravados (fixtures) — sem precisar do jogo.
    - **Windows no GitHub Actions** (`.github/workflows/windows.yml`): em cada PR para `main` que mexa no agente, compila e testa em Windows; mais tarde também gera o instalador. Só o que precisa mesmo de Windows, para gastar poucos minutos.
 4. **Revisão por outra IA antes do `main` (só Claude, sem outros fornecedores):** um revisor independente — um agente Claude novo, sem o contexto de quem escreveu, e/ou a skill `/code-review` — lê o diff e procura erros; corrijo o que for confirmado e volto a correr os testes.
-5. **Pull request para o `main`** com: o que mudou, como foi testado, resultado da revisão. O `main` só recebe passos testados e revistos.
+5. **Pull request para o `main`** com: o que mudou, como foi testado, resultado da revisão. O `main` só recebe passos testados e revistos. **Merge automático (decidido, 19/12/2026):** quando os testes passam e a revisão independente está tratada, o Claude junta o PR ao `main` sem perguntar (para desenvolver depressa). O Diogo é avisado no fim, com o link do PR.
 6. **Teste final com o jogo (decidido):** construímos tudo primeiro, testado com sessões simuladas e revisto; no fim o Diogo corre no F1 25 para testar tudo de uma vez (telemetria real, voz, FPS) e afinamos.
 7. **O que só dá para testar com o jogo** (telemetria real, voz, FPS): o Diogo instala o build gerado pelo GitHub Actions no PC e grava/testa com instruções curtas.
 
