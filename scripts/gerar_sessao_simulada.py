@@ -1,4 +1,4 @@
-# Gera uma sessão simulada (.dai) com 3 voltas e curvas, para ver o ecrã ao vivo.
+# Gera uma sessão simulada (.dai) com 4 voltas, curvas e posição do carro, para ver o ecrã ao vivo.
 import struct, math
 LEN=4000.0; VMAX=300/3.6
 TRACK=[(700,90,2,40),(1800,160,4,40),(3000,120,3,40)]
@@ -7,6 +7,15 @@ def session():
     b=bytearray(hdr(1)); b+=bytes(926-len(b)); b[29]=0; b[30]=31; b[33:35]=struct.pack('<H',int(LEN)); return bytes(b)
 def tele(v,thr,brk,g,st):
     b=bytearray(hdr(6)); b+=struct.pack('<Hfffbb',int(v),thr,st,brk,0,g); b+=bytes(1448-len(b)); return bytes(b)
+def pos(d):
+    # Traçado fechado com LEN metros: oval deformado, só para o mapa ter forma.
+    a=2*math.pi*d/LEN
+    r=600+120*math.cos(3*a)
+    return r*math.cos(a), r*0.6*math.sin(a)
+def motion(d):
+    # Pacote 0 (2026): 24 carros × 54 bytes; só o carro do jogador (índice 0) tem posição.
+    x,z=pos(d)
+    b=bytearray(hdr(0)); b+=struct.pack('<6f9h3f',x,0.0,z,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0); b+=bytes(1325-len(b)); return bytes(b)
 def lapd(n,d,t,last):
     b=bytearray(hdr(2)); b+=struct.pack('<II',last,t)+bytes(12)+struct.pack('<f',d)+bytes(8)+bytes([1,n])+bytes(3)+bytes([0])+bytes(6)+bytes([4]); b+=bytes(1399-len(b)); return bytes(b)
 def speed(c,d):
@@ -28,6 +37,7 @@ for n,c in enumerate(laps,1):
         g=near[0][2] if near else 8
         us=int((now+t)*1e6)
         rec(us,tele(v*3.6,0.0 if br else (0.5 if near else 1.0),1.0 if br else 0.0,g,0.4 if near else 0.0))
+        rec(us,motion(d))
         rec(us,lapd(n,d,int(t*1000),last))
         if int(t*60)%120==0: rec(us,session())
         d+=v/60;t+=1/60
