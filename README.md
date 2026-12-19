@@ -14,5 +14,8 @@ Engenheiro de corrida com IA para sim racing: avisos de voz em tempo real enquan
 - **Agente no PC (Windows 11, Rust + Tauri):** lê a telemetria do jogo, fala contigo, consome < 1% de CPU.
 - **Cloud (Vercel + Supabase):** painel web, histórico e engenheiro de setup com IA.
 
+## Licença
+[FSL-1.1-ALv2](LICENSE.md) (Functional Source License): podes ver, copiar, alterar e melhorar o código e usá-lo para ti, mas não num produto ou serviço comercial que concorra com o DrivingAI. Cada versão passa a Apache 2.0 dois anos depois. É código disponível ("fair source"), não open source no sentido da OSI. O nome e o logótipo são marcas nossas.
+
 ## Contribuir
-O projeto é open source. Licença a definir (proposta: AGPL-3.0).
+Contribuições são bem-vindas.

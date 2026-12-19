@@ -11,6 +11,7 @@ description: Regras do engenheiro de corrida em tempo real — avisos de voz loc
 - TTS local (Piper; Kokoro como opção) ou frases pré-geradas em cache. STT só enquanto o botão de push-to-talk está carregado.
 
 ## Preferências de voz
+- Para já só voz masculina (uma por língua: PT-PT, PT-BR, ES, EN).
 - Velocidade da fala, volume e quantidade de conversa ajustáveis nas definições e por comando de voz ("fala mais devagar/depressa", "mais alto/baixo", "só o essencial"). Aplicar de imediato e guardar no perfil.
 - Respeitar a quantidade escolhida: em "só o essencial" apenas segurança, limites de pista e o ponto principal por volta.
 

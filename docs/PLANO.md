@@ -23,7 +23,7 @@ O código é **open source**; a versão alojada (cloud + IA) é **paga por subsc
 | Arquitetura | **Híbrida**: agente leve no PC + painel web na cloud. |
 | Agente | **Rust** (captura, regras, voz). UI pequena com **Tauri 2** + ícone na bandeja. |
 | Tempo real | Regras locais, sem LLM. Voz local (Piper/Kokoro) ou frases em cache. |
-| IA (LLM) | Na cloud, só para estratégia, setup e perguntas (latência ~1 s aceitável). Modelo a escolher por custo/qualidade (ex.: Groq, Gemini Flash, DeepSeek, Claude Haiku). |
+| IA | **Duas camadas (decidido):** ao vivo = regras locais instantâneas + modelo muito rápido só para perguntas por voz (curto e assertivo); cloud = modelo mais inteligente para debrief, setup e estratégia (calmo, explica, assertivo). Fornecedores a testar por latência/custo/qualidade; configuráveis no Super Admin. |
 | Falar com o engenheiro | Push-to-talk num botão do volante: no F1 via **"UDP Action"** (evento `BUTN`); nos outros jogos lendo o volante diretamente. Nunca o botão de rádio do próprio jogo. |
 | Web | **Next.js** na **Vercel**; **Supabase** (Auth, Postgres, Storage). |
 | Dados | Telemetria bruta comprimida por volta no Storage; só resumos no Postgres. |
@@ -109,10 +109,15 @@ Depois da sessão ou da corrida, o piloto abre o site e **fala com o engenheiro 
 
 ### 4.9 Voz à medida do piloto
 - **Velocidade da fala** (ex.: 0,8× a 1,5×), **volume** (independente do jogo) e **quantidade de conversa** (silencioso · só essencial · treinador) — nas definições da app e **por voz**, a qualquer momento: "fala mais depressa", "mais devagar", "mais alto", "mais baixo", "só o essencial".
-- Escolha de voz (masculina/feminina) por língua: PT-PT, PT-BR, ES, EN.
+- Para já, **só voz masculina**, uma por língua/variante: PT-PT, PT-BR, ES, EN (outras vozes mais tarde).
 - Saída de áudio configurável (auscultadores/colunas) e baixar o som do jogo enquanto o engenheiro fala (opcional, se o Windows o permitir sem afetar o jogo).
 - As preferências ficam no perfil do piloto e valem também no debrief da cloud.
 - Técnico: o TTS local (Piper) suporta velocidade (`length_scale`); volume aplicado na mistura de áudio do agente; frases em cache geradas por velocidade.
+
+### 4.10 Aprender com todos os pilotos (sem expor ninguém)
+- O sistema aprende com os dados de **todos** os pilotos (agregados e anónimos): por pista, carro, condições e nível — onde se trava, que linhas e setups funcionam, como evoluem os pilotos parecidos.
+- O engenheiro usa isso para sugerir ("pilotos com o teu estilo ganham tempo aqui travando mais cedo e saindo mais rápido") mas **nunca identifica outro piloto** nem mostra dados individuais de ninguém (exceto colegas de equipa que aceitaram partilhar).
+- Só agregados com pilotos suficientes (ex.: mínimo de 20) para não ser possível identificar ninguém; consentimento explícito nos termos e opção de não participar (RGPD).
 
 ## 5. Regras e regulamentos
 
@@ -246,7 +251,7 @@ Backlog de ideias (ver pesquisa): spotter completo; chuva e evolução da pista;
 - **Estratégia de equipa:** stints, trocas de piloto (WEC/endurance), quem para quando.
 - **Privacidade:** cada piloto escolhe o que partilha; o administrador da equipa gere os lugares e a subscrição.
 
-- **Licença recomendada: AGPL-3.0** — qualquer pessoa pode copiar e melhorar, mas quem oferecer o serviço online tem de publicar as alterações. (Alternativa: agente MIT + web AGPL.) **Decisão pendente.**
+- **Licença (decidida): FSL-1.1-ALv2 (Functional Source License)** — ver `LICENSE.md`. Qualquer pessoa pode ver, copiar, alterar e melhorar o código e usá-lo para si, mas **não pode usá-lo num produto ou serviço comercial que concorra com o nosso**. Cada versão passa automaticamente a Apache 2.0 dois anos depois. Juntamente com a **marca registada** (nome e logótipo só nossos), impede que alguém ponha isto online e ganhe dinheiro com o nosso trabalho. Nota: é "fair source" / código disponível, não "open source" no sentido da OSI — dizer assim no site e no README.
 
 ## 7A. Línguas (desde o lançamento)
 - **PT-PT** (base), **PT-BR**, **espanhol** e **inglês** — no site, no painel, na app e na voz do engenheiro.
@@ -282,7 +287,21 @@ Cada utilizador tem um **código/link próprio** (aparece nos cartões de partil
 - **Anti-abuso:** não contar contas do próprio (mesmo cartão, dispositivo ou email), limite mensal de recompensas, revisão manual de picos.
 - **Painel "Os meus convites":** link, QR, cartões prontos, quantos se registaram, quantos pagam, desconto acumulado.
 - **Implementação:** créditos no saldo do cliente / cupões (Stripe) ou o programa de afiliados do Merchant of Record (Lemon Squeezy e Paddle têm), decidido com a escolha de pagamentos (§12). UTM e código guardados desde o 1.º clique.
-- **Em aberto:** o desconto é uma só vez por convidado ou **todos os meses** enquanto o convidado pagar? Escalões (ex.: a partir de 20 convidados, Pro grátis para sempre)? Programa para criadores de conteúdo (comissão em dinheiro, com contrato).
+- **Tudo configurável no Super Admin (§7E):** valor por convidado, uma vez ou mensal, escalões, limites. Por defeito: 1 € por convidado que pague.
+- **Em aberto (decidir no Super Admin):** uma vez ou **todos os meses** enquanto o convidado pagar? Escalões (ex.: a partir de 20 convidados, Pro grátis para sempre)? Programa para criadores de conteúdo (comissão em dinheiro, com contrato).
+
+## 7E. Super Admin (back-office na cloud)
+Área só para o dono do produto (e quem ele autorizar), para configurar tudo sem mexer no código:
+- **Pagamentos (Stripe):** chaves, produtos e preços (Grátis/Pro/Equipa, mensal/anual, lugares extra), testes grátis, cupões, reembolsos, **Stripe Tax** para o IVA da UE (regime OSS) e do Brasil.
+- **Faturação certificada (Portugal):** ligação a um software certificado pela AT (ex.: InvoiceXpress, Moloni, Vendus — a escolher) para emitir a fatura de cada pagamento automaticamente a partir do webhook do Stripe.
+- **Convites/afiliados:** valor por convidado, se é uma vez ou mensal, limites, benefício do convidado, escalões, programa de criadores.
+- **Utilizadores e equipas:** pesquisa, planos, lugares, suporte, apagar/exportar dados (RGPD).
+- **IA e voz:** fornecedor e modelo por função (tempo real, debrief, setup), limites e custos por utilizador, vozes por língua.
+- **Conteúdos:** traduções (PT-PT, PT-BR, ES, EN), textos do site, preços mostrados, avisos legais.
+- **Regras:** aprovar as propostas de regras por pista/época vindas do job da FIA antes de ficarem ativas.
+- **Marketing:** IDs do Meta Pixel/Conversions API, Google Ads/GA4, banner de cookies, UTMs, testes A/B.
+- **Métricas:** utilizadores, conversões, receita, churn, custos de IA, saúde do sistema.
+- **Segurança:** papéis (super admin, suporte), 2FA obrigatório, registo de auditoria de cada alteração; chaves e segredos guardados só no servidor (cifrados), nunca no browser.
 
 ## 8. Custos e preços (a medir antes de fixar)
 
@@ -310,8 +329,9 @@ Preço = custo médio por utilizador Pro × margem, medido na Fase 2. No site fi
 `telemetria-f1-udp`, `telemetria-iracing-acc`, `regulamentos-e-parc-ferme`, `engenheiro-de-corrida`, `engenheiro-de-setup`, `supabase-dados`, `pagamentos-subscricoes`, `design-web`, `release-windows`, `equipa-virtual`. Plugin **Superpowers** ativo em `.claude/settings.json`.
 
 ## 12. Decisões pendentes
-1. Licença (AGPL vs MIT+AGPL).
-2. Stripe vs Merchant of Record.
-3. Fornecedor de LLM (testar 2–3 com dados reais).
-4. Nome e identidade do produto.
-5. Layout final (a partir das maquetes).
+1. ~~Licença~~ → FSL-1.1-ALv2 + marca registada.
+2. ~~Pagamentos~~ → Stripe + Stripe Tax + software de faturação certificado, tudo configurável no Super Admin.
+3. ~~Modelo de IA~~ → duas camadas (rápido ao vivo, mais inteligente na cloud); fornecedores a testar.
+4. Nome e identidade do produto (mais tarde).
+5. Convites: uma vez ou mensal (configurável no Super Admin).
+6. Software de faturação (InvoiceXpress, Moloni, Vendus…).
