@@ -18,7 +18,8 @@
 | Plano 2 refeito (carro fora da zebra) | bytedance-seedream-v4.5 | 2 imagens | 0,10 $ |
 | 6 planos de vídeo, 8 s, 9:16, 720p, sem falas | veo3.1-fast-image-to-video (0,60 $) | 7 (6 + plano 5 refeito) | 4,20 $ |
 | Teste Seedance: plano 2 (5 s) | seedance-2-image-to-video (1,25 $) | 1 | 1,25 $ |
-| **Total até agora** | | | **≈ 6,76 $** |
+| Seedance: outros 5 planos (5 s) | seedance-2-image-to-video (1,25 $) | 5 | 6,25 $ |
+| **Total até agora** | | | **≈ 13,01 $** |
 
 ### Estimativa do que falta (antes de gastar)
 | Etapa | Modelo | Custo estimado |
