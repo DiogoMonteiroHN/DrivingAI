@@ -27,6 +27,89 @@ pub enum Detail {
     Full,
 }
 
+/// Modo de condução (PLANO §4.2): muda o que o engenheiro pede ao piloto.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DrivingMode {
+    /// Volta no limite: todos os conselhos (o que o engenheiro fazia até aqui).
+    #[default]
+    Qualifying,
+    /// Consistência: só os erros que custam mesmo tempo, menos conselhos por volta.
+    Race,
+    /// Sem patinar nem bloquear: nada de "trava mais tarde" nem "acelera mais cedo".
+    SaveTyres,
+    /// Levantar o pé e deixar correr: travar cedo e mudar cedo deixam de ser erros.
+    SaveFuel,
+    /// Ataque: como a qualificação (as linhas de ultrapassagem chegam com os dados dos
+    /// outros carros).
+    Attack,
+    /// Defesa: como a corrida (proteger o interior chega com os dados dos outros carros).
+    Defend,
+}
+
+impl DrivingMode {
+    pub const ALL: [DrivingMode; 6] = [
+        DrivingMode::Qualifying,
+        DrivingMode::Race,
+        DrivingMode::SaveTyres,
+        DrivingMode::SaveFuel,
+        DrivingMode::Attack,
+        DrivingMode::Defend,
+    ];
+
+    /// Nome curto (janela, ecrã ao vivo, rádio).
+    pub fn label(self) -> &'static str {
+        match self {
+            DrivingMode::Qualifying => "Qualificação",
+            DrivingMode::Race => "Corrida",
+            DrivingMode::SaveTyres => "Poupar pneus",
+            DrivingMode::SaveFuel => "Poupar combustível",
+            DrivingMode::Attack => "Atacar",
+            DrivingMode::Defend => "Defender",
+        }
+    }
+
+    /// Identificador estável (comandos da janela, perfil na cloud).
+    pub fn id(self) -> &'static str {
+        match self {
+            DrivingMode::Qualifying => "qualificacao",
+            DrivingMode::Race => "corrida",
+            DrivingMode::SaveTyres => "poupar-pneus",
+            DrivingMode::SaveFuel => "poupar-combustivel",
+            DrivingMode::Attack => "atacar",
+            DrivingMode::Defend => "defender",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|m| m.id() == id)
+    }
+
+    /// Este problema vale um conselho neste modo?
+    pub fn wants(self, f: &crate::corners::Finding) -> bool {
+        use crate::corners::Finding as F;
+        match self {
+            DrivingMode::Qualifying
+            | DrivingMode::Attack
+            | DrivingMode::Race
+            | DrivingMode::Defend => true,
+            // Pedir travagem mais tardia ou acelerar mais cedo gasta pneus.
+            DrivingMode::SaveTyres => !matches!(f, F::BrakesEarly { .. } | F::LateThrottle { .. }),
+            // Travar cedo (levantar e deixar correr) e mudar diferente fazem parte de poupar.
+            DrivingMode::SaveFuel => !matches!(f, F::BrakesEarly { .. } | F::Gear { .. }),
+        }
+    }
+
+    /// Perda mínima numa curva para valer um conselho (ms).
+    pub fn min_loss_ms(self) -> f32 {
+        match self {
+            DrivingMode::Qualifying | DrivingMode::Attack => 0.0,
+            // Em corrida, ganhos pequenos não valem o risco: só o que custa mesmo.
+            DrivingMode::Race | DrivingMode::Defend => 150.0,
+            DrivingMode::SaveTyres | DrivingMode::SaveFuel => 100.0,
+        }
+    }
+}
+
 /// Temas de conversa.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Topic {
@@ -55,6 +138,7 @@ impl Topic {
 pub struct DriverPrefs {
     pub timing: CallTiming,
     pub detail: Detail,
+    pub mode: DrivingMode,
     /// `false` (por defeito): só fala nas retas e zonas calmas. `true`: também nas curvas.
     pub speak_in_corners: bool,
     muted: BTreeSet<Topic>,
@@ -68,6 +152,7 @@ impl Default for DriverPrefs {
         Self {
             timing: CallTiming::default(),
             detail: Detail::default(),
+            mode: DrivingMode::default(),
             speak_in_corners: false,
             muted: BTreeSet::new(),
             voice_rate_pct: 100,
@@ -90,10 +175,15 @@ pub enum PrefChange {
 impl DriverPrefs {
     /// Máximo de conselhos de curva por volta, conforme o detalhe.
     pub fn max_corner_calls_per_lap(&self) -> usize {
-        match self.detail {
+        let n: usize = match self.detail {
             Detail::Minimal => 1,
             Detail::Normal => 2,
             Detail::Full => 4,
+        };
+        // Em corrida, defesa e a poupar, o piloto tem mais em que pensar: um a menos.
+        match self.mode {
+            DrivingMode::Qualifying | DrivingMode::Attack => n,
+            _ => n.saturating_sub(1).max(1),
         }
     }
 
@@ -137,6 +227,12 @@ impl DriverPrefs {
             "diz", "dizes", "digas", "diga", "avisa", "avises", "avise", "fala", "fales", "fale",
             "prefiro", "quero", "podes", "pode",
         ]);
+
+        // Modo de condução: "modo corrida", "vamos poupar pneus", "agora ataca".
+        if !negated && let Some(m) = mode_in(&t, &words) {
+            self.mode = m;
+            return PrefChange::Applied(format!("Modo {}.", m.label().to_lowercase()));
+        }
 
         // Temas: "não me fales dos pneus nem das bandeiras" → silencia os pneus e explica
         // que as bandeiras ficam.
@@ -254,6 +350,40 @@ impl DriverPrefs {
         }
         PrefChange::NotUnderstood
     }
+}
+
+/// Modo de condução pedido ao rádio (texto já normalizado, sem acentos).
+fn mode_in(t: &str, words: &[&str]) -> Option<DrivingMode> {
+    let word = |ws: &[&str]| words.iter().any(|w| ws.contains(w));
+    let save = word(&[
+        "poupar",
+        "poupa",
+        "poupe",
+        "poupamos",
+        "gerir",
+        "gere",
+        "economizar",
+    ]);
+    if save && word(&["pneus", "pneu", "borracha"]) {
+        return Some(DrivingMode::SaveTyres);
+    }
+    if save && word(&["combustivel", "gasolina", "fuel"]) || t.contains("lift and coast") {
+        return Some(DrivingMode::SaveFuel);
+    }
+    let mode = word(&["modo"]);
+    if mode && word(&["qualificacao", "quali", "qualy"]) || t.contains("volta rapida") {
+        return Some(DrivingMode::Qualifying);
+    }
+    if mode && word(&["corrida"]) {
+        return Some(DrivingMode::Race);
+    }
+    if word(&["ataca", "atacar", "ataque", "atacamos"]) {
+        return Some(DrivingMode::Attack);
+    }
+    if word(&["defende", "defender", "defesa", "defendemos"]) {
+        return Some(DrivingMode::Defend);
+    }
+    None
 }
 
 /// Procura "fala(r)/fale(s) [comigo|me|so|apenas|tambem] (nas|na|durante a|a meio da) <onde>".
@@ -472,5 +602,36 @@ mod tests {
         }
         assert_eq!(p.voice_volume_pct, 100);
         assert_eq!(p.apply_command("box box"), PrefChange::NotUnderstood);
+    }
+
+    #[test]
+    fn driving_mode_by_radio_and_ids() {
+        let mut p = DriverPrefs::default();
+        assert_eq!(p.mode, DrivingMode::Qualifying);
+        for (cmd, m) in [
+            ("modo corrida", DrivingMode::Race),
+            ("vamos poupar os pneus", DrivingMode::SaveTyres),
+            ("temos de poupar combustível", DrivingMode::SaveFuel),
+            ("agora ataca", DrivingMode::Attack),
+            ("defende a posição", DrivingMode::Defend),
+            ("modo qualificação", DrivingMode::Qualifying),
+        ] {
+            assert_eq!(
+                p.apply_command(cmd),
+                PrefChange::Applied(format!("Modo {}.", m.label().to_lowercase())),
+                "{cmd}"
+            );
+            assert_eq!(p.mode, m, "{cmd}");
+        }
+        // "Não me fales dos pneus" silencia o tema, não muda o modo.
+        p.apply_command("não me fales dos pneus");
+        assert_eq!(p.mode, DrivingMode::Qualifying);
+        assert!(p.is_muted(Topic::Tyres));
+        for m in DrivingMode::ALL {
+            assert_eq!(DrivingMode::from_id(m.id()), Some(m));
+        }
+        assert_eq!(DrivingMode::from_id("../x"), None);
+        p.mode = DrivingMode::Race;
+        assert_eq!(p.max_corner_calls_per_lap(), 1);
     }
 }

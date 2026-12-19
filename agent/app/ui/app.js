@@ -40,7 +40,15 @@
     $("velocidade-v").textContent = rate($("velocidade").value);
     $("volume-v").textContent = $("volume").value + " %";
     $("voz-estado").textContent = s.voz_estado || "";
+    if (modes.length === 0 && s.modos) {
+      modes = s.modos;
+      modes.forEach(function (m) { $("modo").appendChild(new Option(m.nome, m.id)); });
+    }
+    if (document.activeElement !== $("modo")) $("modo").value = s.modo;
+    var cur = modes.filter(function (m) { return m.id === $("modo").value; })[0];
+    $("modo-ajuda").textContent = cur ? cur.ajuda : "";
   }
+  var modes = [];
 
   function refresh() {
     if (document.hidden) return;
@@ -59,6 +67,10 @@
   }
   $("velocidade").addEventListener("input", voice);
   $("volume").addEventListener("input", voice);
+
+  $("modo").addEventListener("change", function () {
+    invoke("definir_modo", { modo: $("modo").value }).then(show).catch(function () {});
+  });
 
   var sel = $("botao");
   for (var i = 1; i <= 12; i++) sel.appendChild(new Option("UDP Action " + i, String(i)));

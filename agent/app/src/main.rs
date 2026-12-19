@@ -55,6 +55,15 @@ fn definir_voz(agent: State<'_, Arc<Agent>>, velocidade: u8, volume: u8) -> Stat
 }
 
 #[tauri::command]
+fn definir_modo(agent: State<'_, Arc<Agent>>, modo: String) -> Result<Status, String> {
+    if agent.set_mode(&modo) {
+        Ok(agent.status())
+    } else {
+        Err("Modo desconhecido.".into())
+    }
+}
+
+#[tauri::command]
 fn definir_botao(agent: State<'_, Arc<Agent>>, acao: u8) -> Result<(), String> {
     if agent.set_talk_action(acao) {
         Ok(())
@@ -145,6 +154,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             estado,
             definir_voz,
+            definir_modo,
             definir_botao,
             verificar,
             abrir_ecra

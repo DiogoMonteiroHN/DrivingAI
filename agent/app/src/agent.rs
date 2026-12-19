@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use drivingai_audio::{Speaker, Voice};
 use drivingai_diag::Log;
-use drivingai_engineer::{Decision, DriverPrefs, PttEvent, speech};
+use drivingai_engineer::{Decision, DriverPrefs, DrivingMode, PttEvent, speech};
 use drivingai_live::{LiveConfig, LiveHub, LiveServer};
 use drivingai_pipeline::Pipeline;
 use drivingai_telemetry_f1::DEFAULT_UDP_PORT;
@@ -56,6 +56,40 @@ pub struct Status {
     pub voz_volume: u8,
     /// Estado da voz: biblioteca, saída de som e o último problema.
     pub voz_estado: String,
+    /// Modo de condução atual (id) e a lista para escolher.
+    pub modo: &'static str,
+    pub modos: Vec<ModeView>,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ModeView {
+    pub id: &'static str,
+    pub nome: &'static str,
+    pub ajuda: &'static str,
+}
+
+/// O que cada modo muda, em palavras do piloto.
+fn mode_help(m: DrivingMode) -> &'static str {
+    match m {
+        DrivingMode::Qualifying => {
+            "Volta no limite: todos os conselhos de travagem, curva e aceleração."
+        }
+        DrivingMode::Race => {
+            "Consistência: só os erros que custam mesmo tempo, menos conselhos por volta."
+        }
+        DrivingMode::SaveTyres => {
+            "Sem patinar nem bloquear: nunca te pede para travar mais tarde nem acelerar mais cedo."
+        }
+        DrivingMode::SaveFuel => {
+            "Levantar o pé e deixar correr: travar cedo e mudar cedo deixam de ser erros."
+        }
+        DrivingMode::Attack => {
+            "Como a qualificação (as linhas de ultrapassagem chegam com os dados dos outros carros)."
+        }
+        DrivingMode::Defend => {
+            "Como a corrida (proteger o interior chega com os dados dos outros carros)."
+        }
+    }
 }
 
 impl Agent {
@@ -219,6 +253,15 @@ impl Agent {
             voz_velocidade: prefs.voice_rate_pct,
             voz_volume: prefs.voice_volume_pct,
             voz_estado: self.voice_note(&s.library_note),
+            modo: prefs.mode.id(),
+            modos: DrivingMode::ALL
+                .into_iter()
+                .map(|m| ModeView {
+                    id: m.id(),
+                    nome: m.label(),
+                    ajuda: mode_help(m),
+                })
+                .collect(),
         }
     }
 
@@ -266,6 +309,18 @@ impl Agent {
         let p = s.pipe.prefs_mut();
         p.voice_rate_pct = rate_pct.clamp(80, 150);
         p.voice_volume_pct = volume_pct.min(100);
+    }
+
+    /// Modo de condução escolhido na janela (só ids conhecidos).
+    pub fn set_mode(&self, id: &str) -> bool {
+        match DrivingMode::from_id(id) {
+            Some(m) => {
+                self.lock().pipe.prefs_mut().mode = m;
+                self.log.info("modo", m.label());
+                true
+            }
+            None => false,
+        }
     }
 
     /// UDP Action do botão para falar (1 a 12).
