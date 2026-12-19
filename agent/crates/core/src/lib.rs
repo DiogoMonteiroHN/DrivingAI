@@ -18,8 +18,9 @@ pub fn microsector_index(
     if micro_count == 0 || !valid_length || !lap_distance_m.is_finite() {
         return None;
     }
-    let fraction = (lap_distance_m / track_length_m).clamp(0.0, 1.0);
-    let idx = (fraction * micro_count as f32) as usize;
+    // Em f64 para não perder precisão nos limites exatos entre microsetores.
+    let scaled = f64::from(lap_distance_m) * micro_count as f64 / f64::from(track_length_m);
+    let idx = scaled.clamp(0.0, micro_count as f64).floor() as usize;
     Some(idx.min(micro_count - 1))
 }
 
@@ -55,5 +56,23 @@ mod tests {
         assert_eq!(microsector_index(10.0, 5000.0, 0), None);
         assert_eq!(microsector_index(f32::NAN, 5000.0, 24), None);
         assert_eq!(microsector_index(10.0, f32::NAN, 24), None);
+        assert_eq!(microsector_index(f32::INFINITY, 5000.0, 24), None);
+        assert_eq!(microsector_index(10.0, f32::INFINITY, 24), None);
+        assert_eq!(microsector_index(10.0, -5000.0, 24), None);
+    }
+
+    #[test]
+    fn exact_boundaries_are_not_lost_to_rounding() {
+        assert_eq!(microsector_index(2650.0, 5000.0, 100), Some(53));
+        // 4800 m / 24 = 200 m por microsetor: fronteiras exatas em f32.
+        for k in 0..24 {
+            let d = 200.0 * k as f32;
+            assert_eq!(microsector_index(d, 4800.0, 24), Some(k), "fronteira {k}");
+            assert_eq!(
+                microsector_index(d + 199.9, 4800.0, 24),
+                Some(k),
+                "fim do {k}"
+            );
+        }
     }
 }

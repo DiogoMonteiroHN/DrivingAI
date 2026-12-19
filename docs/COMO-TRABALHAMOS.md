@@ -3,13 +3,14 @@
 ## Regras
 1. **Um passo de cada vez.** Cada passo é pequeno, tem um objetivo claro e um "está feito quando…".
 2. **Um branch por passo**, a partir do `main` (ex.: `passo/02-parser-f1-25`).
-3. **Testes locais, sem GitHub Actions** (são lentos):
+3. **Testes locais primeiro** (rápidos, nesta sessão):
    - Rust: `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`.
    - Web: `npm run lint`, `npm run build`, testes e verificação visual com Playwright (Chromium já instalado).
    - Telemetria: testes com pacotes gravados (fixtures) — sem precisar do jogo.
+   - **Windows no GitHub Actions** (`.github/workflows/windows.yml`): em cada PR para `main` que mexa no agente, compila e testa em Windows; mais tarde também gera o instalador. Só o que precisa mesmo de Windows, para gastar poucos minutos.
 4. **Revisão por outra IA antes do `main` (só Claude, sem outros fornecedores):** um revisor independente — um agente Claude novo, sem o contexto de quem escreveu, e/ou a skill `/code-review` — lê o diff e procura erros; corrijo o que for confirmado e volto a correr os testes.
 5. **Pull request para o `main`** com: o que mudou, como foi testado, resultado da revisão. O `main` só recebe passos testados e revistos.
-6. **O que só dá para testar no Windows** (jogo real, voz, Tauri, desempenho/FPS): o Diogo corre no PC dele com instruções curtas, ou liga o PC a esta sessão (Remote Control) para eu correr lá diretamente.
+6. **O que só dá para testar com o jogo** (telemetria real, voz, FPS): o Diogo instala o build gerado pelo GitHub Actions no PC e grava/testa com instruções curtas.
 
 ## Segurança (em todos os passos)
 Os dados dos clientes têm de estar bem protegidos. Cada passo é revisto também para segurança.
