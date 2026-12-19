@@ -39,6 +39,7 @@
     }
     $("velocidade-v").textContent = rate($("velocidade").value);
     $("volume-v").textContent = $("volume").value + " %";
+    $("voz-estado").textContent = s.voz_estado || "";
   }
 
   function refresh() {

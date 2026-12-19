@@ -4,15 +4,18 @@
 //! engenheiro (fica no ícone da bandeja). A janela só lê o estado e muda preferências.
 
 use std::net::UdpSocket;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use drivingai_audio::{Speaker, Voice};
 use drivingai_diag::Log;
-use drivingai_engineer::{Decision, DriverPrefs, PttEvent};
+use drivingai_engineer::{Decision, DriverPrefs, PttEvent, speech};
 use drivingai_live::{LiveConfig, LiveHub, LiveServer};
 use drivingai_pipeline::Pipeline;
 use drivingai_telemetry_f1::DEFAULT_UDP_PORT;
+use drivingai_voice::{Library, Speech};
 
 /// Sem pacotes há mais do que isto: o jogo não está a enviar.
 const GAME_TIMEOUT: Duration = Duration::from_secs(2);
@@ -20,6 +23,7 @@ const GAME_TIMEOUT: Duration = Duration::from_secs(2);
 pub struct Agent {
     inner: Mutex<Inner>,
     log: Arc<Log>,
+    speaker: Speaker,
 }
 
 struct Inner {
@@ -30,6 +34,10 @@ struct Inner {
     live_url: Option<String>,
     last_radio: String,
     listening: bool,
+    /// Pedaços de voz gravados da língua do piloto (`None`: só a voz gerada na hora).
+    library: Option<Library>,
+    /// O que a janela diz sobre a biblioteca de voz.
+    library_note: String,
 }
 
 /// O que a janela mostra.
@@ -46,11 +54,17 @@ pub struct Status {
     pub ecra_url: Option<String>,
     pub voz_velocidade: u8,
     pub voz_volume: u8,
+    /// Estado da voz: biblioteca, saída de som e o último problema.
+    pub voz_estado: String,
 }
 
 impl Agent {
     /// Arranca o ecrã ao vivo e a thread que ouve o jogo.
-    pub fn start(log: Arc<Log>) -> Arc<Self> {
+    pub fn start(log: Arc<Log>, voice_dir: Option<PathBuf>) -> Arc<Self> {
+        let (library, library_note) = load_library(voice_dir, &log);
+        // A placa de som abre-se na thread da voz (não pode mudar de thread).
+        // A voz gerada na hora (frases sem pedaços) liga-se no passo 7, parte 3.
+        let speaker = Speaker::start(Voice::open, None);
         let hub = LiveHub::new();
         let live = LiveServer::start(LiveConfig::default(), hub.clone())
             .or_else(|_| {
@@ -74,8 +88,11 @@ impl Agent {
                 live_url: live.as_ref().map(|s| s.url("127.0.0.1")),
                 last_radio: String::new(),
                 listening: false,
+                library,
+                library_note,
             }),
             log,
+            speaker,
         });
         let a = agent.clone();
         let spawned = thread::Builder::new().name("agente".into()).spawn(move || {
@@ -140,12 +157,21 @@ impl Agent {
                     let decs = s.pipe.on_datagram(&buf[..n], now_ms);
                     for d in decs {
                         let (Decision::Say(m) | Decision::Interrupt(m)) = d;
-                        // A voz verdadeira (pedaços gravados) liga-se aqui no passo 7.
+                        let said = self.plan_speech(&mut s, &m.text);
+                        // A duração verdadeira diz ao árbitro quando a voz acaba.
+                        s.pipe.set_speech_duration(now_ms, said.duration());
+                        self.speaker.say(said);
                         s.last_radio = m.text;
                     }
                     for ev in s.pipe.take_talk_events() {
                         match ev {
-                            PttEvent::TalkStart => s.listening = true,
+                            PttEvent::TalkStart => {
+                                s.listening = true;
+                                // O piloto vai falar: a voz cala-se, exceto um aviso crítico.
+                                if !s.pipe.saying_critical() {
+                                    self.speaker.stop();
+                                }
+                            }
                             PttEvent::TalkEnd { .. } => s.listening = false,
                             PttEvent::Stuck => {
                                 s.listening = false;
@@ -192,7 +218,43 @@ impl Agent {
             ecra_url: s.live_url.clone(),
             voz_velocidade: prefs.voice_rate_pct,
             voz_volume: prefs.voice_volume_pct,
+            voz_estado: self.voice_note(&s.library_note),
         }
+    }
+
+    /// Pedaços gravados se houver todos, senão a frase inteira para a voz gerada na hora.
+    fn plan_speech(&self, s: &mut Inner, text: &str) -> Speech {
+        let prefs = s.pipe.prefs_mut().clone();
+        let pieces = speech::pieces(text);
+        match s.library.as_mut() {
+            Some(lib) => lib.plan(
+                pieces.as_deref(),
+                text,
+                u16::from(prefs.voice_rate_pct),
+                prefs.voice_volume_pct,
+            ),
+            None => Speech::Generated {
+                text: text.to_string(),
+                speed: (f32::from(prefs.voice_rate_pct) / 100.0)
+                    .clamp(drivingai_voice::MIN_SPEED, drivingai_voice::MAX_SPEED),
+                volume: f32::from(prefs.voice_volume_pct.min(100)) / 100.0,
+            },
+        }
+    }
+
+    fn voice_note(&self, library_note: &str) -> String {
+        let v = self.speaker.state();
+        if let Some(e) = v.device_error {
+            return format!("Sem saída de som: {e}");
+        }
+        let mut note = library_note.to_string();
+        if v.silent > 0 {
+            note.push_str(&format!(" · {} mensagens por dizer", v.silent));
+        }
+        if let Some(e) = v.last_error {
+            note.push_str(&format!(" (último problema: {e})"));
+        }
+        note
     }
 
     /// Velocidade da voz (80–150 %) e volume (0–100 %).
@@ -210,5 +272,32 @@ impl Agent {
 
     pub fn live_url(&self) -> Option<String> {
         self.lock().live_url.clone()
+    }
+}
+
+/// Lê a biblioteca de voz (manifesto + `.ogg`). Sem ela, tudo vai para a voz gerada na hora.
+fn load_library(dir: Option<PathBuf>, log: &Log) -> (Option<Library>, String) {
+    let Some(dir) = dir else {
+        log.warn("voz", "biblioteca de voz não encontrada");
+        return (None, "Sem voz gravada instalada".into());
+    };
+    match Library::load(&dir) {
+        Ok(lib) => {
+            let missing = lib.missing_files().len();
+            log.info(
+                "voz",
+                format!(
+                    "voz {} com {} pedaços ({missing} ficheiros em falta)",
+                    lib.language(),
+                    lib.len()
+                ),
+            );
+            let note = format!("Voz gravada {} ({} pedaços)", lib.language(), lib.len());
+            (Some(lib), note)
+        }
+        Err(e) => {
+            log.warn("voz", format!("biblioteca de voz ilegível: {e}"));
+            (None, format!("Voz gravada ilegível: {e}"))
+        }
     }
 }

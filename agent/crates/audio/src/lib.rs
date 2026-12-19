@@ -189,5 +189,8 @@ impl Voice {
     }
 }
 
+pub mod speaker;
+pub use speaker::{Output, Speaker, SpeakerState, Synth};
+
 #[cfg(test)]
 mod tests;

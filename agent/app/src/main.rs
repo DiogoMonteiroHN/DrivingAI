@@ -29,6 +29,20 @@ fn data_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("lapsmate-dados"))
 }
 
+/// Língua da voz (por agora só PT-PT; as outras chegam com as bibliotecas delas).
+const VOICE_LANG: &str = "pt-PT";
+
+/// Pasta da biblioteca de voz: ao lado do executável (instalador) ou nos dados da app.
+fn voice_dir() -> Option<PathBuf> {
+    let beside_exe = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(|d| d.join("voice").join(VOICE_LANG)));
+    [beside_exe, Some(data_dir().join("voice").join(VOICE_LANG))]
+        .into_iter()
+        .flatten()
+        .find(|d| d.join("manifest.json").is_file())
+}
+
 #[tauri::command]
 fn estado(agent: State<'_, Arc<Agent>>) -> Status {
     agent.status()
@@ -119,7 +133,7 @@ fn main() {
         "app",
         format!("arranque (versão {})", env!("CARGO_PKG_VERSION")),
     );
-    let agent = Agent::start(log.clone());
+    let agent = Agent::start(log.clone(), voice_dir());
 
     let result = tauri::Builder::default()
         // Uma só cópia: abrir de novo mostra a janela que já existe (uma porta UDP, um ícone).

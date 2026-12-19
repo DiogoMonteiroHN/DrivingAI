@@ -115,3 +115,108 @@ fn absurd_sample_rate_is_an_error_not_a_panic() {
         "taxa de 200 MHz no cabeçalho tem de dar erro, não pânico"
     );
 }
+
+mod speaker_tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+    use std::time::{Duration, Instant};
+
+    #[derive(Debug, PartialEq)]
+    enum Ev {
+        Play(usize),
+        Stop,
+    }
+
+    struct Fake(Arc<Mutex<Vec<Ev>>>);
+    impl Output for Fake {
+        fn play(&mut self, pcm: Pcm) {
+            self.0.lock().unwrap().push(Ev::Play(pcm.samples.len()));
+        }
+        fn stop(&mut self) {
+            self.0.lock().unwrap().push(Ev::Stop);
+        }
+    }
+
+    struct Beep;
+    impl Synth for Beep {
+        fn synth(&mut self, text: &str, _speed: f32, _volume: f32) -> Option<Pcm> {
+            Some(Pcm {
+                samples: vec![0.0; text.len()],
+            })
+        }
+    }
+
+    fn wait(cond: impl Fn() -> bool) {
+        let t = Instant::now();
+        while !cond() {
+            assert!(t.elapsed() < Duration::from_secs(5), "tempo esgotado");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    fn recorded(name: &str) -> Speech {
+        Speech::Recorded {
+            clips: vec![(
+                Clip {
+                    id: "x".into(),
+                    path: fixture(name),
+                    text: "x".into(),
+                    duration: Duration::from_millis(600),
+                },
+                Duration::ZERO,
+            )],
+            speed: 1.0,
+            volume: 0.8,
+        }
+    }
+
+    fn generated(text: &str) -> Speech {
+        Speech::Generated {
+            text: text.into(),
+            speed: 1.0,
+            volume: 0.8,
+        }
+    }
+
+    #[test]
+    fn plays_recorded_and_generated_and_stops() {
+        let evs = Arc::new(Mutex::new(Vec::new()));
+        let e = evs.clone();
+        let sp = Speaker::start(move || Ok(Fake(e)), Some(Box::new(Beep)));
+        sp.say(recorded("tom-140hz.ogg"));
+        wait(|| sp.state().recorded == 1);
+        sp.say(generated("Trava nos 50."));
+        wait(|| sp.state().generated == 1);
+        sp.stop();
+        wait(|| evs.lock().unwrap().len() == 3);
+        let evs = evs.lock().unwrap();
+        assert!(matches!(evs[0], Ev::Play(n) if n > 10_000));
+        assert_eq!(evs[1], Ev::Play("Trava nos 50.".len()));
+        assert_eq!(evs[2], Ev::Stop);
+    }
+
+    #[test]
+    fn without_synth_or_with_bad_clip_stays_silent_not_crashing() {
+        let evs = Arc::new(Mutex::new(Vec::new()));
+        let e = evs.clone();
+        let sp = Speaker::start(move || Ok(Fake(e)), None);
+        sp.say(generated("Curva nova."));
+        sp.say(recorded("opus.ogg"));
+        wait(|| sp.state().silent >= 2);
+        let st = sp.state();
+        assert_eq!(st.recorded + st.generated, 0);
+        assert!(st.last_error.is_some(), "o Opus fica registado");
+        assert!(evs.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn no_sound_device_is_reported() {
+        let sp = Speaker::start(
+            || Err::<Fake, _>(AudioError::Device("sem placa".into())),
+            Some(Box::new(Beep)),
+        );
+        sp.say(generated("Olá."));
+        wait(|| sp.state().silent == 1);
+        assert!(sp.state().device_error.unwrap().contains("sem placa"));
+    }
+}
