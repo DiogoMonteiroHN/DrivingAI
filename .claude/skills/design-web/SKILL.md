@@ -8,12 +8,12 @@ description: Regras de design do site e do painel DrivingAI — estilo ecrã de 
 ## Stack
 Next.js (App Router) + Tailwind + Framer Motion. Para regras gerais de UI usar também as skills `ui-ux-pro-max` e, para 3D/animação avançada, `web3d-designskills`.
 
-## Identidade (v3 — "ecrã de cronometragem", ver maquetes)
+## Identidade (v3.1 — "ecrã de cronometragem", grafite quente, ver maquetes)
 - Público: também quem NUNCA usou telemetria. Cada ecrã responde primeiro a "onde perco tempo e o que faço?" numa frase simples; gráficos depois.
-- Visual de muro das boxes, não de "app genérica": fundo `#0B0C0E` plano, linhas finas `#23262B` a separar zonas (sem cartões arredondados, sem sombras, sem gradientes), cantos retos.
-- Texto `#F2F3F5`, secundário `#C5C9CF` / `#8A9099`; etiquetas em maiúsculas pequenas com espaçamento.
+- Visual de muro das boxes, não de "app genérica": fundo grafite quente `#2A2724` (menos escuro, sem tons azuis — cansa menos a vista), superfícies `#322F2B`/`#3A3631`, linhas finas `#47423B` a separar zonas (sem cartões arredondados, sem sombras, sem gradientes), cantos retos.
+- Texto `#F4EFE6`, secundário `#D9D1C4` / `#AFA698`; evitar azuis (DRS em cobre `#E0915A`); etiquetas em maiúsculas pequenas com espaçamento.
 - Números e títulos em **Barlow Condensed** (tabular); texto corrido em **Inter**.
-- Cores de tempos como no automobilismo: **roxo `#B266FF` = melhor absoluto/volta ideal, verde `#2FD27A` = melhor pessoal/bem, amarelo `#FFD21F` = mais lento/pode melhorar, vermelho `#FF5A5A` = perdes muito**. Acelerador verde, travão vermelho (sempre em faixas/legendas separadas).
+- Cores de tempos como no automobilismo: **roxo `#B77CF2` = melhor absoluto/volta ideal, verde `#5CC98B` = melhor pessoal/bem, amarelo `#F0C239` = mais lento/pode melhorar, vermelho `#EE6A52` = perdes muito**. Acelerador verde, travão vermelho (sempre em faixas/legendas separadas).
 - O mapa da pista é o centro: curvas numeradas em quadrados coloridos, troços a cor, travagem atual vs sugerida, zonas de limite de pista. Contorno real do OpenStreetMap (atribuição visível) + trajetória da telemetria.
 - Ecrã **Ao vivo**: Canvas 2D por software, 20–30 Hz, sem animações CSS/sombras/blur (não usar a GPU).
 - A app do PC é mínima: estado, botão para falar, modo, rádio, links para Ao vivo e Análise.
