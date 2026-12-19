@@ -105,7 +105,7 @@ Depois da sessão ou da corrida, o piloto abre o site e **fala com o engenheiro 
 - **Memória:** guarda o que o piloto disse e decidiu, para o próximo briefing ("da última vez disseste que a traseira fugia na T6 — hoje testamos −5% de diferencial").
 - **Opções técnicas (a avaliar por custo e latência):** agente de voz gerido (ex.: ElevenLabs Agents), ou pipeline próprio (STT + LLM com ferramentas + TTS) numa função da Vercel. Mesmo LLM e regras do engenheiro de setup.
 - **Plano e custos:** Pro e Equipa, com limite de minutos de voz por mês (texto sem limite apertado); medir custo por minuto na Fase 2.
-- **Privacidade:** consentimento para o microfone; gravações de voz não guardadas por defeito (só a transcrição, se o piloto quiser).
+- **Privacidade:** coberto pelos Termos e pela Política de Privacidade aceites no registo (ver `docs/legal/privacidade.md`); o browser pede sempre a permissão técnica do microfone; gravações de voz não guardadas por defeito.
 
 ### 4.9 Voz à medida do piloto
 - **Velocidade da fala** (ex.: 0,8× a 1,5×), **volume** (independente do jogo) e **quantidade de conversa** (silencioso · só essencial · treinador) — nas definições da app e **por voz**, a qualquer momento: "fala mais depressa", "mais devagar", "mais alto", "mais baixo", "só o essencial".
@@ -117,7 +117,7 @@ Depois da sessão ou da corrida, o piloto abre o site e **fala com o engenheiro 
 ### 4.10 Aprender com todos os pilotos (sem expor ninguém)
 - O sistema aprende com os dados de **todos** os pilotos (agregados e anónimos): por pista, carro, condições e nível — onde se trava, que linhas e setups funcionam, como evoluem os pilotos parecidos.
 - O engenheiro usa isso para sugerir ("pilotos com o teu estilo ganham tempo aqui travando mais cedo e saindo mais rápido") mas **nunca identifica outro piloto** nem mostra dados individuais de ninguém (exceto colegas de equipa que aceitaram partilhar).
-- Só agregados com pilotos suficientes (ex.: mínimo de 20) para não ser possível identificar ninguém; consentimento explícito nos termos e opção de não participar (RGPD).
+- Só agregados com pilotos suficientes (ex.: mínimo de 20) para não ser possível identificar ninguém. Sem pedidos de consentimento à parte: explicado na Política de Privacidade aceite no registo (base: interesse legítimo + dados anonimizados), com opção de oposição nas definições da conta (ver `docs/legal/privacidade.md`).
 
 ### 4.11 Perfil e Licença do piloto (a "carteira")
 O perfil vive **na conta da cloud** (Supabase) e aparece no site (página "A minha licença"), num resumo na app do PC e nos cartões de partilha.
@@ -244,7 +244,7 @@ Backlog de ideias (ver pesquisa): spotter completo; chuva e evolução da pista;
 4. Ler os termos de uso do iRacing e da EA sobre apps comerciais.
 5. Testar a voz em PT-PT: Piper vs Kokoro vs ElevenLabs (qualidade, atraso, custo).
 6. Grupo de pilotos de teste (iniciantes e rápidos) com métricas: décimas ganhas por semana, "a dica ajudou/atrapalhou".
-7. Privacidade (RGPD): exportar/apagar dados, consentimento para microfone e voz.
+7. Privacidade (RGPD): Termos e Política de Privacidade aceites no registo (sem pop-ups extra), exportar/apagar dados — ver `docs/legal/privacidade.md`.
 8. Ecrã ao vivo no segundo monitor (§4.5).
 
 ## 7. Modelo de negócio e licença
