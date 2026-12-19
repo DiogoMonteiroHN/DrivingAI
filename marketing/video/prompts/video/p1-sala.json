@@ -1,0 +1,7 @@
+{
+ "prompt": "Scene: a sim racer at home in a dark room lit by a warm desk lamp, seen from behind, hands on the steering wheel of a sim rig, curved monitor in front showing a race car on track.\nAction: slow push-in from behind the seat; the driver makes small steering corrections and leans slightly into a corner; the image on the monitor moves.\nAudio: quiet room tone, low engine sound from the game through desk speakers, soft click of paddle shifters, faint hum of the wheel motor.\nKeep the car design, the LapsMate livery and the letters exactly as in the image; do not add any other text, logos, numbers or brands. Warm golden colour grade, no blue tones. Realistic physics, the car stays on the asphalt.\nAudio: realistic sound only. NO dialogue, NO speech, NO voices, NO radio chatter, NO music, NO narration.",
+ "image_url": "https://cdn.muapi.ai/outputs/generated/955e38b6-9273-419a-becc-0a02479f8948_21530d6f.jpg",
+ "aspect_ratio": "9:16",
+ "duration": 8,
+ "resolution": "720p"
+}

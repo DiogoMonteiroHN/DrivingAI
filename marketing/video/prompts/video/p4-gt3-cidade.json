@@ -1,0 +1,7 @@
+{
+ "prompt": "Scene: a GT3 race car on a city street circuit at night beside a harbour with boats, warm street lights, walls and kerbs.\nAction: the car exits a slow corner and accelerates hard along the harbour, rear stepping slightly then straightening; camera tracks alongside.\nAudio: loud naturally aspirated V8 echoing off buildings, upshifts, tyres chirping on exit, distant harbour ambience.\nKeep the car design, the LapsMate livery and the letters exactly as in the image; do not add any other text, logos, numbers or brands. Warm golden colour grade, no blue tones. Realistic physics, the car stays on the asphalt.\nAudio: realistic sound only. NO dialogue, NO speech, NO voices, NO radio chatter, NO music, NO narration.",
+ "image_url": "https://cdn.muapi.ai/outputs/generated/38ea00f3-e23a-4c70-90e2-b8a81681d6c7_b1c4cafe.jpg",
+ "aspect_ratio": "9:16",
+ "duration": 8,
+ "resolution": "720p"
+}
