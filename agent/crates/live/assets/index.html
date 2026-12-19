@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LapsMate — ao vivo</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <div class="cell"><span class="lbl">Volta</span><span id="lap" class="n big">—</span></div>
+  <div class="cell"><span class="lbl">Tempo</span><span id="t" class="n big">—</span></div>
+  <div class="cell"><span class="lbl">Delta para o alvo</span><span id="d" class="n big">—</span></div>
+  <div class="cell"><span class="lbl">Alvo</span><span id="target" class="n mid">—</span></div>
+  <div class="cell"><span class="lbl">Volta ideal</span><span id="ideal" class="n mid purple">—</span></div>
+  <button id="theme" type="button" aria-label="Mudar para modo claro ou escuro">Claro / escuro</button>
+</header>
+<section class="ms"><span class="lbl">Microsetores</span><canvas id="ms" height="14" aria-label="Microsetores da volta"></canvas></section>
+<main>
+  <div class="cell"><span class="lbl">Velocidade</span><span id="v" class="n huge">—</span><span class="unit">km/h</span></div>
+  <div class="cell"><span class="lbl">Mudança</span><span id="g" class="n huge">—</span></div>
+  <div class="cell wide"><span class="lbl">Velocidade · últimos 6 s</span><canvas id="trace" height="120" aria-label="Velocidade nos últimos 6 segundos"></canvas>
+    <div class="pedals"><span class="lbl">Acelerador</span><canvas id="thr" height="10"></canvas><span class="lbl">Travão</span><canvas id="brk" height="10"></canvas></div>
+  </div>
+</main>
+<footer><span class="lbl">Rádio</span><span id="radio">À espera do jogo…</span><span id="state" class="state">a ligar…</span></footer>
+<script src="app.js"></script>
+</body>
+</html>
