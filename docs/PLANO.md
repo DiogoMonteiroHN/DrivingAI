@@ -340,6 +340,16 @@ Os PCs com Windows têm hardware muito diferente. A app verifica tudo **na prime
   - No **Super Admin → Línguas pedidas**: lista ordenada por número de pedidos, com o país de quem pede e o plano (grátis/pago), para decidir a próxima língua a preparar.
   - Quando uma língua pedida fica em beta ou ativa, quem a pediu recebe um aviso (e pode ser convidado a testar e a rever as frases, como nativo).
 
+### 4.33 Página pública "O que já temos" (progresso para o público, decidido)
+- Página no site (`lapsmate.com/progresso`, nas 4 línguas), **simples e sem termos técnicos**, para quem visita ver o que já funciona e o que vem aí.
+- Mostra em três colunas: **Já disponível**, **Em preparação** e **A seguir**. Exemplos:
+  - **Jogos:** F1 25 (com o 2026 Season Pack) → disponível; iRacing → a seguir; ACC, Le Mans Ultimate → mais tarde.
+  - **Línguas:** português de Portugal, português do Brasil, espanhol, inglês (com o estado de cada uma) + botão "Pedir uma língua" (4.32).
+  - **O engenheiro:** voz ao vivo, travagens pelas placas, volta ideal, chuva e calor, debrief, setup com IA, campeonatos…
+- **Sem datas prometidas** (só "em preparação" / "a seguir") e sem números de clientes inventados.
+- Alimentada pelos mesmos dados do painel de progresso interno, mas o Super Admin escolhe o que aparece e com que texto (o interno tem pormenores técnicos que não vão para o público).
+- Ligada a partir do site de vendas ("Vê o que já temos e o que vem aí") e boa para SEO e para anúncios ("compatível com F1® 25").
+
 ## 5. Regras e regulamentos
 
 Duas camadas; vale a mais restritiva:
