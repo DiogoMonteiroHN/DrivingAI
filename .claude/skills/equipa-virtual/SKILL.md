@@ -38,6 +38,9 @@ Como numa equipa real de F1: **só o engenheiro de corrida fala com o piloto**. 
 - Depois da sessão, o mesmo engenheiro de corrida conversa com o piloto no site (voz ou texto), com acesso só de leitura aos dados da sessão e às conclusões dos especialistas (ver `docs/PLANO.md` §4.8).
 - Ordem do debrief: engenheiro resume → piloto conta o que sentiu → decisões (setup, programa de treino, alvo), guardadas para o próximo briefing.
 
+## Transcrição
+- Cada sessão guarda a transcrição (mensagens do engenheiro, perguntas/respostas do piloto, debrief). Ao responder a uma pergunta, o engenheiro usa a transcrição da sessão atual e das anteriores do mesmo fim de semana como contexto.
+
 ## Contrato
 - Cada especialista produz `Mensagem { prioridade, urgência, validade_ate (distância/tempo), texto_curto, dados }` — nunca fala diretamente.
 - O engenheiro de corrida escolhe: no máximo uma mensagem de cada vez, nas retas; segurança (spotter, bandeiras, dano) passa à frente de tudo; descarta mensagens expiradas.

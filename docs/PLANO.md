@@ -151,7 +151,8 @@ Uma área pública no site (também ótima para SEO e para o tráfego pago):
 ### 4.13 Transcrição na cloud
 - Tudo o que é dito fica escrito e guardado na sessão: as mensagens do engenheiro durante a condução (com volta, curva, microsetor e hora), as perguntas do piloto pelo botão do volante (convertidas em texto) e as respostas, e a conversa do debrief.
 - No site: separador "Rádio" em cada sessão, com a transcrição em linha do tempo; tocar numa mensagem leva ao ponto do mapa e ao gráfico daquele momento; pesquisa por palavra ("curva 4", "pneus").
-- Serve também ao engenheiro: no briefing e no debrief seguintes lembra-se do que já foi dito e do que o piloto respondeu.
+- **Cada sessão tem a sua transcrição** (treino livre, qualificação, corrida).
+- **A IA usa-a como contexto:** quando o piloto faz uma pergunta ao engenheiro (ao vivo ou no debrief), a IA lê o que já foi dito nessa sessão e nas anteriores do fim de semana — ex.: "na qualificação disseste que a traseira fugia na curva 6; na corrida já melhorou?". No briefing seguinte lembra-se do que ficou combinado.
 - O áudio não é guardado por defeito — só o texto. O agente no PC envia a transcrição com as voltas; sem internet, guarda e envia depois.
 
 ## 5. Regras e regulamentos
