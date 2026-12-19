@@ -1,10 +1,36 @@
 # Vídeo de lançamento LapsMate — guião e storyboard
 
-> **Versão 2** · 19/12/2026 · anúncios pagos no Instagram e no Facebook.
-> **Estado: à espera da aprovação do Diogo antes de gerar os vídeos.**
-> Storyboard atual: `storyboard-v2/storyboard-v2-9x16.jpg`. A versão 1 (`storyboard/`) fica como histórico; só se reaproveita o plano da sala.
+> **Versão 3** · 19/12/2026 · anúncios pagos no Instagram e no Facebook.
+> **Estado: decisões da v3 escritas; diálogo e vozes à espera da aprovação do Diogo. Nada gerado em vídeo ou áudio.**
+> Imagens: as 5 da v2 (`storyboard-v2/`) mantêm-se. A versão 1 (`storyboard/`) fica como histórico; só se reaproveita o plano da sala.
 
-## O que mudou na v2 (indicações do Diogo)
+## Decisões da v3 (Diogo, 19/12, transmitidas pela sessão principal)
+- **Sem texto no vídeo.** Vídeo imersivo, só com som: motor e pista, rádio do engenheiro e voz do piloto. Saem as legendas, a barra "RÁDIO" e o cartão do ecrã da app.
+- **Única exceção: "Liga o som"**, em texto no ecrã, no início (≈ 1,5 s), na língua da versão.
+- **Ecrã da app: não aparece no vídeo.**
+- **Avisos legais: entram** ("Compatível com EA SPORTS F1® 25" · "Não afiliado à Formula One Group, FIA ou EA."). ⚠️ A confirmar: se entram como texto no fecho, são uma segunda exceção ao "sem texto"; o mesmo para o logótipo e o "Em breve".
+- **Três versões: PT-PT, ES-ES e EN** (EN-GB, como no `docs/PLANO.md`). **Sem PT-BR.**
+- **Vozes:** engenheiro = a mesma voz do produto (`gemini-3-1-flash-tts`, voz `Charon`, sotaque por língua — `agent/voice/locales.yaml` no branch `passo/voz-biblioteca`). ⚠️ Essa voz ainda está "em preparação": a amostra PT-PT não foi aprovada. Piloto = voz masculina diferente da Charon, por escolher (2–3 amostras antes de gastar).
+- **Como se gera:** os planos de vídeo são gerados **sem falas** (só motor e pista), para servirem às três línguas; as vozes juntam-se depois, uma faixa por língua.
+- **Apelo:** o engenheiro diz "Junta-te à lista de espera" no fim; o clique fica no botão do próprio anúncio (⚠️ não verifiquei que botões a Meta oferece).
+
+## 9:16 — Reels e Stories (≈ 17 s) · proposta de diálogo PT-PT, a aprovar
+| # | Tempo | Imagem | Som |
+|---|---|---|---|
+| 0 | 0–1,5 s | Sobre o plano 1: **"Liga o som"** + ícone de altifalante (único texto) | motor ao ralenti, baixo |
+| 1 | 0–2,5 s | Piloto em casa, no simulador, luz quente | Piloto: "Rádio, ouves-me?" · Engenheiro: "Alto e bom som. Estou contigo." |
+| 2 | 2,5–5,0 s | Monolugar 2026 a travar no fim da reta, placa dos 100 na berma | Engenheiro: "Curva 1. Trava na placa dos 100." · Piloto: "Entendido." |
+| 3 | 5,0–7,2 s | Hipercarro a subir entre pinheiros | motor, passagem com Doppler |
+| 4 | 7,2–9,6 s | GT3 na cidade à noite, junto ao mar | Engenheiro: "Boa saída. Mantém assim." |
+| 5 | 9,6–11,8 s | GT2 a passar uma lomba cega | motor, mudanças a subir |
+| 6 | 11,8–14,0 s | Hipercarro nos S rápidos, vista de drone | Piloto (a respirar): "Esta foi boa." |
+| 7 | 14,0–17,0 s | Fecho: logótipo, EM BREVE, faixa de corretor, avisos legais | Engenheiro: "LapsMate. O teu engenheiro de corrida, por voz. Junta-te à lista de espera." |
+
+- As frases do engenheiro são só as que já estavam aprovadas na v2 (mais o apelo); não mostram funcionalidades novas.
+- ES-ES e EN: por traduzir como fala um engenheiro desse país (PLANO §4.32: "frenar", "pianos"; "brake", "kerbs") e rever por um nativo antes de gerar.
+- **4:5 e 1:1 (≈ 15 s):** os mesmos planos, mais curtos, recortados dos 9:16.
+
+## Histórico — o que mudou na v2 (indicações do Diogo)
 - **Todos os carros com a decoração LapsMate:** grafite quente, vermelho corretor e branco, faixa de corretor, "LapsMate" nas laterais, asa e capot. Sem outros patrocinadores.
 - **Formas de 2026, com desenho próprio:** monolugar das regras de 2026, hipercarro tipo WEC, GT3 e GT2.
 - **Cenários inspirados em pistas famosas**, sem nomes nem placas: reta e chicane entre árvores e bancadas antigas (tipo Monza), subida rápida na floresta (tipo Spa), cidade à noite junto ao mar (tipo Mónaco/Singapura), lomba cega nas colinas (tipo Portimão), S rápidos (tipo Suzuka).
@@ -12,7 +38,7 @@
 - **Apelo:** "Em breve" + **"Junta-te à lista de espera"** (a app ainda não está disponível). A versão "Em beta" só se faz quando houver pilotos a testar.
 - **Som realista** (ver abaixo).
 
-## 9:16 — Reels e Stories (≈ 19 s)
+## v2 (substituída pela v3) — 9:16, ≈ 19 s
 | # | Tempo | Imagem | Legenda | Voz do engenheiro |
 |---|---|---|---|---|
 | 1 | 0–2,2 s | Piloto em casa, no simulador, luz quente | **Corres sozinho?** | — |
@@ -31,14 +57,17 @@ No vídeo, as legendas descem para o terço de baixo (acima da zona dos botões 
 - Som do motor e da pista gerado com o próprio vídeo (Veo 3.1, que gera áudio): híbrido tipo 2026, hipercarro, GT com V8/V6 a subir e descer de mudança, travagens, passagens com efeito Doppler.
 - Se faltar algum som, uso um modelo de efeitos sonoros do MuAPI (termos comerciais). Nada de gravações de corridas reais ou de jogos. A origem de cada som fica registada no README.
 - Sem música.
+- Na v3 as vozes não vêm do Veo: os planos são gerados sem falas.
 
 ## Regras cumpridas
 - Carros inventados; nenhuma marca, número ou cor de equipas reais; nenhum nome nem placa de circuito.
 - Sem números, preços, testemunhos ou prémios inventados.
-- "Compatível com EA SPORTS F1® 25" e "Não afiliado à Formula One Group, FIA ou EA." no fecho.
+- "Compatível com EA SPORTS F1® 25" e "Não afiliado à Formula One Group, FIA ou EA." no fecho (mantém-se na v3).
 - Sem azul: as imagens com céu e mar azuis ou com carros azulados foram refeitas.
 
 ## A confirmar pelo Diogo
 1. Aprovar as imagens da v2 (ou pedir mudanças).
-2. **Risco de promessa:** mostramos hipercarros e GT, mas só anunciamos compatibilidade com o F1® 25. Quem joga iRacing/ACC pode pensar que já é compatível. Proposta: versão "F1" só com o monolugar e versão "multi-categoria" quando houver iRacing/ACC.
-3. Plano 2: o monolugar passa por cima da zebra ao longo da reta. A placa está certa; se quiseres, refaço só esta imagem.
+2. Aprovar o diálogo PT-PT da v3 e a voz Charon do engenheiro; escolher a voz do piloto.
+3. Avisos legais, logótipo e "Em breve": texto no fecho (2.ª exceção) ou outra forma?
+4. **Risco de promessa:** mostramos hipercarros e GT, mas só anunciamos compatibilidade com o F1® 25. Quem joga iRacing/ACC pode pensar que já é compatível. Proposta: versão "F1" só com o monolugar e versão "multi-categoria" quando houver iRacing/ACC.
+5. Plano 2: o monolugar passa por cima da zebra ao longo da reta. A placa está certa; se quiseres, refaço só esta imagem.
