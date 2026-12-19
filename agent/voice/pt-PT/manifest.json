@@ -1,6 +1,6 @@
 {
  "lingua": "pt-PT",
- "custo_total_usd": 0.06176,
+ "custo_total_usd": 0.06232,
  "frases": {
   "brake.current.100": {
    "texto": "estás a travar na placa dos cem.",
@@ -306,13 +306,13 @@
    "tipo": "meio",
    "hash": "32a817efe8dae09e",
    "ficheiro": "energy.overtake_use_exit.ogg",
-   "duracao_s": 1.53,
+   "duracao_s": 1.785,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
+   "modo": "individual",
    "data": "2026-12-19",
-   "custo_usd": 0.00086,
-   "request_id": "e7be3ac4-fc2c-401d-8d51-58aa9e29b438"
+   "custo_usd": 0.00056,
+   "request_id": "2e784eb9-70b5-44c7-b79a-0d2ba4072f2d"
   },
   "flag.yellow.2": {
    "texto": "Bandeira amarela no setor dois.",

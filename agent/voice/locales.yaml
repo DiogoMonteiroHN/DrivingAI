@@ -9,7 +9,10 @@ temperatura: 1.0
 linguas:
   - codigo: pt-PT
     nome: Português (Portugal)
+    # Amostra (sotaque e montagem) aprovada pelo Diogo a 19/12/2026. Passa a "ativa"
+    # quando o catálogo inteiro estiver gravado e verificado (Whisper).
     estado: em-preparacao
+    amostra_aprovada: 2026-12-19
     reserva: pt-BR
     whisper: pt
     voz: {voice_name: Charon, accent: Neutral, style: Newscaster, pace: Natural}

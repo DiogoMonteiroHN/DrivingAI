@@ -21,7 +21,7 @@
 ## Em curso
 | O quê | Branch | Estado |
 |---|---|---|
-| Biblioteca de vozes (Gemini TTS via MuAPI, 4 línguas) | `passo/voz-biblioteca` | Continua na sessão "LapsMate — vozes do engenheiro" (conta nova, 19/12). Amostra PT-PT para o Diogo aprovar (`agent/voice/exemplos/pt-PT/`). Verificação Whisper large-v3 feita (19/12): 50 frases, 1 suspeita (`energy.overtake_use_exit`, por regravar após o sim do Diogo; < 0,01 $). Os MP3 originais destas 50 perderam-se com o contentor anterior (só ficam os OGG); a release com ZIP vale para as próximas gravações. Tarefa semanal: recriar só depois de este branch entrar no `main`. Glossário por país em `docs/localizacao/`. |
+| Biblioteca de vozes (Gemini TTS via MuAPI, 4 línguas) | `passo/voz-biblioteca` | Continua na sessão "LapsMate — vozes do engenheiro" (conta nova, 19/12). Amostra PT-PT para o Diogo aprovar (`agent/voice/exemplos/pt-PT/`). Verificação Whisper large-v3 feita (19/12): 50 frases, 1 suspeita (`energy.overtake_use_exit`), regravada (0,00056 $) e já sem suspeitas. **Amostra PT-PT aprovada pelo Diogo (19/12).** Gravadas 50 de 670 frases PT-PT; faltam 620 (~0,62 $ estimados), à espera do sim do Diogo. Os MP3 originais destas 50 perderam-se com o contentor anterior (só ficam os OGG); a release com ZIP vale para as próximas gravações. Tarefa semanal: recriar só depois de este branch entrar no `main`. Glossário por país em `docs/localizacao/`. |
 | Vídeo de lançamento | `marketing/video-lancamento` | Sessão "LapsMate — vídeo de lançamento". Decidido pelo Diogo (19/12): sem texto, só voz de rádio e do piloto; versões PT-PT, ES-ES e EN (sem PT-BR); "Liga o som" em texto no início (única exceção); sem ecrã da app; com avisos legais. |
 | Painel de progresso | — | Sessão "DrivingAI — painel de progresso e artefactos": https://claude.ai/artifact/7Br5YCV8R64hsogJBoE2AB (conta nova). |
 | Tarefa semanal (segunda 10:51, Lisboa) | — | Procura frases novas e grava o que falta (< 5 $). Pertence a esta conta: recriar na outra conta se for preciso (texto do pedido em `docs/ESTADO.md` → anexo). |
@@ -36,7 +36,6 @@
 
 ## Pendente do Diogo
 - Registar os domínios (lapsmate.com, .app, .pt, .com.br).
-- Aprovar a amostra de vozes PT-PT (sotaque e pedaços).
 - Confirmar termos de uso comercial do áudio (Google/MuAPI) e da voz Piper.
 - Preços dos planos; software de faturação certificado; dados da empresa.
 

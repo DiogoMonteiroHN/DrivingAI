@@ -11,7 +11,7 @@
 | `07-travar-mais-tarde.ogg` | Curva nove, trava vinte metros mais tarde. Perto da placa dos cem. | 3.68 s |
 | `08-briefing-rapida.ogg` | Curva onze, trava nos cento e cinquenta, em sexta, duzentos e quinze quilómetros por hora no meio. | 5.34 s |
 | `09-energia.ogg` | Modo de energia máximo a partir da curva cinco. | 2.77 s |
-| `10-overtake.ogg` | Overtake disponível. Usa-o à saída da curva nove. | 3.67 s |
+| `10-overtake.ogg` | Overtake disponível. Usa-o à saída da curva nove. | 3.92 s |
 | `11-limites-de-pista.ogg` | Saíste com as quatro rodas na curva quatro. Na F1 real, a volta seria apagada. | 5.29 s |
 | `12-spotter.ogg` | Carro do lado esquerdo. Ainda lá está. Livre. | 2.54 s |
 | `13-bandeira-amarela.ogg` | Bandeira amarela no setor dois. | 1.61 s |
