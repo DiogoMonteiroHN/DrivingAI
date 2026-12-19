@@ -1,5 +1,6 @@
 # Vozes do engenheiro: opções e custos (19/12/2026)
 
+> MuAPI: amostras geradas com a conta MuAPI do projeto (19/12/2026).
 > Preços aproximados de comparações publicadas e das páginas dos fornecedores; **⚠️ confirmar nas páginas oficiais antes de decidir**. Amostras geradas nesta sessão: Piper (PT-PT) e ElevenLabs v4 (PT-PT, PT-BR, ES, EN).
 
 ## Ideia principal: quase tudo pode ficar gravado antes (custo quase zero por piloto)
@@ -16,6 +17,12 @@ As mensagens ao vivo seguem modelos fixos ("Curva {n}: estás a travar na placa 
 | **Murf / Inworld** | Média–alta | ~5–10 $ | ⚠️ confirmar PT-PT | Mais baratas, confirmar qualidade em PT-PT. |
 | **Piper (local, grátis)** | Média ("um bocadinho esquisita") | 0 $ | Sim ("tugão") | Sem internet nem custos; fica como **reserva offline**. Licença do modelo base a confirmar. |
 | Kokoro (local) | Boa | 0 $ | ❌ só PT-BR | Não serve para PT-PT. |
+| **MiniMax Speech 2.6 HD** (via MuAPI) | Alta (testes dizem perto do ElevenLabs) | ~127 $ no MuAPI (amostra: 0,034 $ por 268 car.); direto ~60 (Turbo)–100 $ (HD) | ⚠️ sotaque a confirmar ao ouvir | 40+ línguas. Amostra gerada. |
+| **Fish Audio S2.1 Pro** (via MuAPI) | Alta | **~28 $ / 1 M bytes** (amostra: 0,0075 $) | ⚠️ sotaque a confirmar | Muito barata para a qualidade. Amostra gerada (voz "narrator"). |
+| **Google Gemini 3.1 Flash TTS** (via MuAPI) | Alta, expressiva | ~35 $ (amostra: 0,009 $) | ⚠️ sotaque a confirmar (pode puxar para PT-BR) | Amostra gerada (voz "Charon"). |
+| Qwen3-TTS (Alibaba, local) | Alta | 0 $ (Apache 2.0) | PT sim; ⚠️ PT-PT vs PT-BR a confirmar | Corre no PC (GPU ajuda); clona voz com 3 s de áudio (com licença da voz). Não testado. |
+| Chatterbox Multilingual (local) | Média–alta | 0 $ (MIT) | PT sim; ⚠️ sotaque | Projeto descontinuado. Não testado. |
+| Z.ai GLM-TTS | — | — | ❌ | Feito para chinês (e inglês); não serve. |
 
 ## Contas por piloto (se fosse tudo gerado ao vivo)
 ~40 mensagens × ~60 caracteres × 12 sessões/mês ≈ **30 000 caracteres/mês por piloto**:
