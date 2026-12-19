@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{Manager, State, WindowEvent};
+use tauri::{Manager, RunEvent, State, WindowEvent};
 use tauri_plugin_opener::OpenerExt;
 
 use agent::{Agent, Status};
@@ -122,6 +122,10 @@ fn main() {
     let agent = Agent::start(log.clone());
 
     let result = tauri::Builder::default()
+        // Uma só cópia: abrir de novo mostra a janela que já existe (uma porta UDP, um ícone).
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_window(app);
+        }))
         .plugin(tauri_plugin_opener::init())
         .manage(agent)
         .invoke_handler(tauri::generate_handler![
@@ -161,9 +165,21 @@ fn main() {
                 let _ = window.hide();
             }
         })
-        .run(tauri::generate_context!());
-    if let Err(e) = result {
-        log.error("app", format!("a janela não abriu: {e}"));
-        let _ = log.flush_to_disk(&data_dir());
+        .build(tauri::generate_context!());
+    match result {
+        Ok(app) => {
+            let log_exit = log.clone();
+            app.run(move |_, event| {
+                // Ao sair, guardar os registos desta sessão.
+                if let RunEvent::Exit = event {
+                    log_exit.info("app", "saída");
+                    let _ = log_exit.flush_to_disk(&data_dir());
+                }
+            });
+        }
+        Err(e) => {
+            log.error("app", format!("a janela não abriu: {e}"));
+            let _ = log.flush_to_disk(&data_dir());
+        }
     }
 }

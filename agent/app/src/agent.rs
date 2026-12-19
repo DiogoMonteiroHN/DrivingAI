@@ -78,12 +78,26 @@ impl Agent {
             log,
         });
         let a = agent.clone();
-        let _ = thread::Builder::new().name("agente".into()).spawn(move || {
+        let spawned = thread::Builder::new().name("agente".into()).spawn(move || {
             // O servidor do ecrã vive enquanto a thread do agente viver.
             let _live = live;
-            a.run();
+            // Se o agente for abaixo, a janela tem de o dizer (não ficar «à espera do jogo»).
+            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| a.run())).is_err() {
+                a.fail("o engenheiro parou por um erro interno; fecha e reabre o LapsMate");
+            }
         });
+        if let Err(e) = spawned {
+            agent.fail(&format!(
+                "o engenheiro não arrancou ({e}); reabre o LapsMate"
+            ));
+        }
         agent
+    }
+
+    /// Regista um erro que pára o agente e mostra-o na janela.
+    fn fail(&self, msg: &str) {
+        self.log.error("agente", msg.to_string());
+        self.lock().udp_error = Some(msg.to_string());
     }
 
     fn lock(&self) -> MutexGuard<'_, Inner> {
@@ -142,7 +156,17 @@ impl Agent {
                         }
                     }
                 }
-                Err(_) => {
+                Err(e) => {
+                    // Erros que não são o tempo de espera (p. ex. ligação recusada no
+                    // Windows) podem repetir-se: não ocupar o processador a girar.
+                    if !matches!(
+                        e.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) {
+                        drop(s);
+                        thread::sleep(Duration::from_millis(50));
+                        continue;
+                    }
                     if connected && s.last_packet.is_some_and(|t| t.elapsed() > GAME_TIMEOUT) {
                         connected = false;
                         self.log.info("telemetria", "o jogo deixou de enviar dados");

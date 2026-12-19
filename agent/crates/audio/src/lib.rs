@@ -56,6 +56,14 @@ impl std::fmt::Display for AudioError {
 
 impl std::error::Error for AudioError {}
 
+/// Taxas de amostragem aceites nos ficheiros de voz.
+const MIN_FILE_RATE: u32 = 8_000;
+const MAX_FILE_RATE: u32 = 192_000;
+/// Canais aceites (mono ou estéreo na prática; 8 é o máximo do Vorbis comum).
+const MAX_CHANNELS: usize = 8;
+/// Pausa máxima entre pedaços.
+const MAX_PAUSE_SECS: f64 = 5.0;
+
 /// Lê um pedaço (Ogg/Vorbis) e devolve-o mono a [`RATE`].
 pub fn decode(path: &Path) -> Result<Pcm, AudioError> {
     let file = File::open(path).map_err(AudioError::Open)?;
@@ -63,7 +71,13 @@ pub fn decode(path: &Path) -> Result<Pcm, AudioError> {
         Decoder::new_vorbis(BufReader::new(file)).map_err(|e| AudioError::Decode(e.to_string()))?;
     let channels = usize::from(dec.channels().get());
     let rate = dec.sample_rate().get();
-    let max = (MAX_CLIP_SECS * rate) as usize * channels;
+    // O cabeçalho vem do ficheiro: não confiar nele para o limite de memória.
+    if !(MIN_FILE_RATE..=MAX_FILE_RATE).contains(&rate) || channels > MAX_CHANNELS {
+        return Err(AudioError::Decode(format!(
+            "formato não suportado ({rate} Hz, {channels} canais)"
+        )));
+    }
+    let max = MAX_CLIP_SECS as usize * rate as usize * channels;
     let mut interleaved = Vec::new();
     for s in dec {
         if interleaved.len() >= max {
@@ -118,7 +132,8 @@ pub fn render(speech: &Speech) -> Result<Option<Pcm>, AudioError> {
     for (clip, pause) in clips {
         let pcm = decode(&clip.path)?;
         out.extend(stretch(&pcm.samples, RATE, *speed));
-        let silence = (pause.as_secs_f64() * f64::from(RATE)) as usize;
+        let pause = pause.as_secs_f64().clamp(0.0, MAX_PAUSE_SECS);
+        let silence = (pause * f64::from(RATE)) as usize;
         out.extend(std::iter::repeat_n(0.0, silence));
     }
     let v = if volume.is_finite() {

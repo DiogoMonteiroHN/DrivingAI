@@ -18,11 +18,16 @@
 7. Marca LapsMate (#6, #9)
 8. Passo 9 — ecrã ao vivo no browser: servidor seguro (127.0.0.1; tablet/telemóvel com código), página Canvas sem GPU, mapa da pista, agente ligado de ponta a ponta (`drivingai-gravador ao-vivo`), duas revisões independentes (#13). Falta só o teste no PC com o jogo real. **Desvio ao §4.5 por decidir:** SSE/JSON em vez de WebSocket binário; página em `/` em vez de `/ao-vivo`.
 
-## Onde ficou (19/12/2026, 23:35 — troca para a outra conta)
+## Onde ficou (19/12/2026 — conta nova, sessão do Claude Code)
 - `main` tem os PRs #1–#18 (passos 1–6, 9; partes 1 dos passos 7, 8, 12 e 13; página de progresso; duas contas; merge automático).
-- O branch `hnferramentas/peaceful-fermi-ww2ek8` tem, **sem revisão nem PR**: a voz a tocar (passo 7, parte 2), a regra das atualizações e a app Tauri (passo 10, parte 1). Próximo passo: revisão independente de tudo o que está nesse branch e não no `main`, corrigir, PR e merge (regra 5).
-- Sessões noutras frentes (conta que saiu): vídeo de lançamento (`marketing/video-lancamento`: 6 planos Seedance 2 feitos, 1.ª montagem PT-PT em `marketing/video/montagem/`, à espera da aprovação do Diogo; ES/EN por gravar) e vozes (`passo/voz-biblioteca`: amostra PT-PT aprovada; 2 pedaços a regravar; 620 frases por gravar; conversão para Vorbis pedida). Diferença de ~0,61 $ no saldo do MuAPI por explicar (provavelmente as 620 frases; confirmar no painel do MuAPI).
-- O painel/artefacto de progresso da conta antiga (DrivingAI — progresso) está desatualizado: a página certa é `docs/PROGRESSO.md`.
+- Branch em uso: `hnferramentas/peaceful-fermi-ww2ek8` — voz a tocar (passo 7, parte 2), regra das atualizações e app Tauri (passo 10, parte 1). **Revisão independente feita**; corrigido:
+  - `audio`: ficheiro de voz com taxa de amostragem absurda fazia a app ir abaixo (overflow) ou gastar gigabytes — agora só 8–192 kHz e até 8 canais; pausas limitadas a 5 s.
+  - `update`: versões só em semver estrito e curto (vêm da rede); igualdade coerente com a ordem.
+  - App: sem permissões do Tauri na janela (`permissions: []`); uma só cópia aberta (`tauri-plugin-single-instance`); se o agente for abaixo a janela diz-o; não gira o processador com erros de UDP repetidos; registos guardados ao sair.
+  - CI: `tauri-cli` fixo em 2.13.1; o instalador é de teste (sem assinatura).
+  - `cargo audit`: workspace sem avisos; a app tem só crates «sem manutenção» que vêm do Tauri (chrono, unic-*, zbus/zvariant, proc-macro-error), sem versão corrigida — rever quando o Tauri atualizar.
+- Sessões noutras frentes (conta antiga): vídeo de lançamento (`marketing/video-lancamento`) e vozes (`passo/voz-biblioteca`, conversão para Ogg/Vorbis pedida). Não mexer nesses branches.
+- O artefacto de progresso desta conta foi atualizado (63 passos, 13 feitos) e aponta para `docs/PROGRESSO.md`, que é a página principal.
 
 ## Em curso
 | O quê | Branch | Estado |

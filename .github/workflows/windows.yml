@@ -63,10 +63,11 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --all-targets -- -D warnings
       - name: Tauri CLI
-        run: cargo install tauri-cli --version "^2" --locked
+        run: cargo install tauri-cli --version "=2.13.1" --locked
       - name: Instalador (NSIS)
         run: cargo tauri build --bundles nsis
       - uses: actions/upload-artifact@v4
+        # Instalador de TESTE: ainda sem assinatura de código (passo 10, parte 2).
         with:
           name: lapsmate-instalador
           path: agent/app/target/release/bundle/nsis/*.exe

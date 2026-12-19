@@ -104,3 +104,14 @@ fn generated_voice_is_not_rendered_and_a_bad_piece_stops_the_whole_phrase() {
     };
     assert!(render(&bad).is_err(), "nunca meia frase");
 }
+
+/// Revisão: um pedaço com uma taxa absurda no cabeçalho (200 MHz) não pode rebentar a
+/// app (overflow em `MAX_CLIP_SECS * rate`) nem servir para gastar memória sem limite.
+#[test]
+fn absurd_sample_rate_is_an_error_not_a_panic() {
+    let r = std::panic::catch_unwind(|| decode(&fixture("taxa-enorme.ogg")));
+    assert!(
+        matches!(r, Ok(Err(_))),
+        "taxa de 200 MHz no cabeçalho tem de dar erro, não pânico"
+    );
+}

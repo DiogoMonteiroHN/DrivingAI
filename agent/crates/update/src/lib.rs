@@ -13,7 +13,7 @@ use std::cmp::Ordering;
 use std::time::Duration;
 
 /// Versão `MAIOR.MENOR.CORREÇÃO` (o resto, como `-beta.1`, conta como pré-versão).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct Version {
     pub parts: [u32; 3],
     /// Pré-versão (`beta.2` em `1.0.0-beta.2`); vazio numa versão final.
@@ -29,10 +29,12 @@ fn cmp_pre(a: &[String], b: &[String]) -> Ordering {
         _ => {}
     }
     for (x, y) in a.iter().zip(b) {
-        let o = match (x.parse::<u64>(), y.parse::<u64>()) {
-            (Ok(i), Ok(j)) => i.cmp(&j),
-            (Ok(_), Err(_)) => Ordering::Less,
-            (Err(_), Ok(_)) => Ordering::Greater,
+        let num = |p: &str| p.bytes().all(|b| b.is_ascii_digit());
+        let o = match (num(x), num(y)) {
+            // Sem zeros à esquerda: mais dígitos é maior; com os mesmos, compara o texto.
+            (true, true) => x.len().cmp(&y.len()).then_with(|| x.cmp(y)),
+            (true, false) => Ordering::Less,
+            (false, true) => Ordering::Greater,
             _ => x.cmp(y),
         };
         if o != Ordering::Equal {
@@ -44,20 +46,40 @@ fn cmp_pre(a: &[String], b: &[String]) -> Ordering {
 
 impl Version {
     pub fn parse(s: &str) -> Option<Self> {
-        let s = s.trim().trim_start_matches('v');
-        // O que vem depois de `+` (build) não conta.
-        let s = s.split('+').next().unwrap_or(s);
+        // O texto vem da rede: só semver estrito e curto.
+        let s = s.trim();
+        if s.len() > MAX_VERSION_LEN {
+            return None;
+        }
+        let s = s.strip_prefix('v').unwrap_or(s);
+        // O que vem depois de `+` (build) não conta, mas tem de ser válido.
+        let (s, build) = match s.split_once('+') {
+            Some((v, b)) => (v, Some(b)),
+            None => (s, None),
+        };
+        if let Some(b) = build
+            && !b.split('.').all(valid_ident)
+        {
+            return None;
+        }
         let (core, pre) = match s.split_once('-') {
-            Some((c, rest)) if !rest.is_empty() => {
-                (c, rest.split('.').map(str::to_string).collect())
+            Some((c, rest)) => {
+                let pre: Vec<String> = rest.split('.').map(str::to_string).collect();
+                if !pre.iter().all(|p| valid_ident(p) && !leading_zero(p)) {
+                    return None;
+                }
+                (c, pre)
             }
-            Some(_) => return None,
             None => (s, Vec::new()),
         };
         let mut it = core.split('.');
         let mut parts = [0u32; 3];
         for p in &mut parts {
-            *p = it.next()?.parse().ok()?;
+            let t = it.next()?;
+            if t.is_empty() || !t.bytes().all(|b| b.is_ascii_digit()) || leading_zero(t) {
+                return None;
+            }
+            *p = t.parse().ok()?;
         }
         if it.next().is_some() {
             return None;
@@ -65,6 +87,27 @@ impl Version {
         Some(Self { parts, pre })
     }
 }
+
+/// Comprimento máximo do texto de uma versão.
+const MAX_VERSION_LEN: usize = 64;
+
+/// Identificador semver: não vazio, só `[0-9A-Za-z-]`.
+fn valid_ident(p: &str) -> bool {
+    !p.is_empty() && p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
+/// Número com zero à esquerda (`01`), proibido no semver.
+fn leading_zero(p: &str) -> bool {
+    p.len() > 1 && p.starts_with('0') && p.bytes().all(|b| b.is_ascii_digit())
+}
+
+impl PartialEq for Version {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other) == Ordering::Equal
+    }
+}
+
+impl Eq for Version {}
 
 impl PartialOrd for Version {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
@@ -236,5 +279,33 @@ mod tests {
             ),
             Decision::Ask { .. }
         ));
+    }
+
+    /// Revisão: pré-versões só com `[0-9A-Za-z-]`, sem partes vazias e com tamanho
+    /// limitado (o texto vem da rede e vai para o aviso); sem zeros à esquerda.
+    #[test]
+    fn rejects_invalid_semver() {
+        let accepted: Vec<&str> = [
+            "1.0.0-beta..1",
+            "1.0.0-<img src=x onerror=alert(1)>",
+            "01.2.3",
+            "vv1.2.3",
+        ]
+        .into_iter()
+        .filter(|bad| Version::parse(bad).is_some())
+        .collect();
+        assert!(accepted.is_empty(), "aceites: {accepted:?}");
+        let long = format!("1.0.0-{}", "a".repeat(10_000));
+        assert_eq!(Version::parse(&long), None, "pré-versão enorme");
+    }
+
+    /// Revisão: `Eq` tem de concordar com `Ord`.
+    #[test]
+    fn eq_agrees_with_ord() {
+        let a = Version::parse("1.0.0-1").unwrap();
+        let b = Version::parse("1.0.0-01");
+        if let Some(b) = b {
+            assert_eq!(a.cmp(&b) == Ordering::Equal, a == b);
+        }
     }
 }
