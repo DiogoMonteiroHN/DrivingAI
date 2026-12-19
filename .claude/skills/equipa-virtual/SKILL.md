@@ -20,6 +20,10 @@ Como numa equipa real de F1: **só o engenheiro de corrida fala com o piloto**. 
 | Setup / dinâmica | Sugestões de setup validadas pelas regras | Cloud (IA) |
 | Sistemas | Saúde da telemetria; matriz de capacidades do jogo | PC |
 
+## Microsetores
+- Todos os especialistas trabalham por **microsetor** (troços calculados pela distância na volta), não só por setor: o performance diz em que microsetor se perde, o de pneus onde o pneu aquece, o estratega onde há DRS/asa ativa e onde ultrapassar.
+- Cada mensagem refere o microsetor e a curva ("MS 4, travagem da T1: −0,12 s").
+
 ## Contrato
 - Cada especialista produz `Mensagem { prioridade, urgência, validade_ate (distância/tempo), texto_curto, dados }` — nunca fala diretamente.
 - O engenheiro de corrida escolhe: no máximo uma mensagem de cada vez, nas retas; segurança (spotter, bandeiras, dano) passa à frente de tudo; descarta mensagens expiradas.
