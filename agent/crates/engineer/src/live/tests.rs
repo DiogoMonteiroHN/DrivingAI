@@ -1,0 +1,140 @@
+use super::*;
+use crate::testlaps::*;
+
+/// Passa as amostras de uma volta ao treinador, de pouco em pouco, como ao vivo.
+fn drive(coach: &mut LiveCoach, lap: &Lap, prefs: &DriverPrefs) -> Vec<(f32, Call)> {
+    let s = lap.samples();
+    let mut out = Vec::new();
+    for i in (10..s.len()).step_by(10) {
+        for c in coach.on_progress(&s[..i], prefs) {
+            out.push((s[i - 1].distance_m, c));
+        }
+    }
+    out
+}
+
+fn slow_turn1() -> Lap {
+    let mut t = track();
+    t[0].decel = 22.0; // trava cedo na curva 1
+    make_lap(2, &t)
+}
+
+#[test]
+fn after_corner_calls_right_at_the_exit() {
+    let mut coach = LiveCoach::new();
+    assert!(coach.set_reference(make_lap(1, &track())));
+    let prefs = DriverPrefs::default();
+    let calls = drive(&mut coach, &slow_turn1(), &prefs);
+    assert_eq!(calls.len(), 1, "{calls:?}");
+    let (at, call) = &calls[0];
+    assert_eq!(call.corner, 1);
+    assert_eq!(call.topic, Topic::Braking);
+    let exit = coach.corners()[0].window_m.1;
+    assert!(
+        *at >= exit && *at < exit + 60.0,
+        "dito à saída: {at} vs {exit}"
+    );
+}
+
+#[test]
+fn before_corner_waits_for_the_next_lap() {
+    let mut coach = LiveCoach::new();
+    coach.set_reference(make_lap(1, &track()));
+    let mut prefs = DriverPrefs::default();
+    prefs.apply_command("diz-me antes da curva");
+    let lap = slow_turn1();
+    assert!(
+        drive(&mut coach, &lap, &prefs).is_empty(),
+        "nada na própria volta"
+    );
+    coach.on_lap_closed(&lap, &prefs);
+    // Volta seguinte: o aviso vem antes da travagem da curva 1.
+    let calls = drive(&mut coach, &make_lap(3, &track()), &prefs);
+    let (at, call) = calls.first().expect("aviso antes da curva");
+    let c1 = coach.corners()[0];
+    assert!(
+        *at < c1.brake_m - 100.0,
+        "antes da travagem: {at} vs {}",
+        c1.brake_m
+    );
+    assert!(call.text.starts_with("A seguir, curva 1:"), "{}", call.text);
+    assert!(
+        call.text.contains("da última vez travaste"),
+        "{}",
+        call.text
+    );
+}
+
+#[test]
+fn muted_topics_are_not_said_but_the_rest_is() {
+    let mut coach = LiveCoach::new();
+    coach.set_reference(make_lap(1, &track()));
+    let mut prefs = DriverPrefs::default();
+    prefs.apply_command("não me fales da travagem");
+    let mut t = track();
+    t[0].decel = 22.0;
+    t[1].vmin_kmh = 140.0;
+    let calls = drive(&mut coach, &make_lap(2, &t), &prefs);
+    assert!(calls.iter().all(|(_, c)| c.topic != Topic::Braking));
+    assert!(calls.iter().any(|(_, c)| c.topic == Topic::CornerSpeed));
+}
+
+#[test]
+fn minimal_detail_says_at_most_one_per_lap() {
+    let mut coach = LiveCoach::new();
+    coach.set_reference(make_lap(1, &track()));
+    let mut prefs = DriverPrefs::default();
+    prefs.apply_command("fala menos");
+    let mut t = track();
+    t[0].decel = 22.0;
+    t[1].vmin_kmh = 140.0;
+    t[2].vmin_kmh = 100.0;
+    assert_eq!(drive(&mut coach, &make_lap(2, &t), &prefs).len(), 1);
+}
+
+#[test]
+fn a_better_lap_becomes_the_reference() {
+    let mut coach = LiveCoach::new();
+    let prefs = DriverPrefs::default();
+    coach.on_lap_closed(&slow_turn1(), &prefs);
+    assert_eq!(coach.reference().unwrap().number, 2);
+    let summary = coach.on_lap_closed(&make_lap(3, &track()), &prefs);
+    assert!(
+        summary.is_empty(),
+        "a volta mais rápida não tem nada a corrigir"
+    );
+    assert_eq!(coach.reference().unwrap().number, 3);
+    let summary = coach.on_lap_closed(&slow_turn1(), &prefs);
+    assert_eq!(summary[0].corner, 1);
+    assert_eq!(coach.briefing().len(), 3);
+}
+
+#[test]
+fn flashback_reevaluates_the_corner() {
+    let mut coach = LiveCoach::new();
+    coach.set_reference(make_lap(1, &track()));
+    let prefs = DriverPrefs::default();
+    let lap = slow_turn1();
+    let s = lap.samples();
+    let exit = coach.corners()[0].window_m.1;
+    let past = s.partition_point(|x| x.distance_m < exit + 20.0);
+    assert_eq!(coach.on_progress(&s[..past], &prefs).len(), 1);
+    // Flashback para antes da curva 1 e volta a passar: volta a avaliar.
+    let back = s.partition_point(|x| x.distance_m < 400.0);
+    assert!(coach.on_progress(&s[..back], &prefs).is_empty());
+    let mut prefs_full = prefs.clone();
+    prefs_full.apply_command("mais detalhe");
+    assert_eq!(coach.on_progress(&s[..past], &prefs_full).len(), 1);
+}
+
+#[test]
+fn no_reference_no_calls() {
+    let mut coach = LiveCoach::new();
+    let lap = make_lap(1, &track());
+    assert!(
+        coach
+            .on_progress(lap.samples(), &DriverPrefs::default())
+            .is_empty()
+    );
+    assert!(coach.briefing().is_empty());
+}

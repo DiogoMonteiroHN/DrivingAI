@@ -158,6 +158,19 @@ Uma área pública no site (também ótima para SEO e para o tráfego pago):
 - **A IA usa-a como contexto:** quando o piloto faz uma pergunta ao engenheiro (ao vivo ou no debrief), a IA lê o que já foi dito nessa sessão e nas anteriores do fim de semana — ex.: "na qualificação disseste que a traseira fugia na curva 6; na corrida já melhorou?". No briefing seguinte lembra-se do que ficou combinado.
 - O áudio não é guardado por defeito — só o texto. O agente no PC envia a transcrição com as voltas; sem internet, guarda e envia depois.
 
+### 4.15 O engenheiro adapta-se ao piloto (preferências com memória)
+- **O piloto manda no estilo**, por voz ou no painel: quando ouvir (à saída da curva ou antes dela na volta seguinte), quanto detalhe (só o essencial / normal / tudo), de que temas falar (travagem, velocidade, energia, pneus, combustível, diferenças), velocidade e volume da voz. Ex.: "diz-me antes da curva", "não me fales dos pneus", "fala menos".
+- **Fica guardado na memória do perfil**, como tudo o resto, e vale em todas as sessões e jogos.
+- **Aprende sozinho, com cuidado:** repara no que o piloto pede, no que ignora ou corta, e nos conselhos que resultam (ele melhorou naquela curva depois do aviso?). Propõe mudanças ("queres que te diga as travagens antes da curva?") em vez de mudar às escondidas; o piloto pode ver e repor tudo no painel.
+- **O que não muda:** segurança e regras (bandeiras, penalizações, limites de pista, perigo na pista) não se desligam; o engenheiro diz só o essencial, mas diz.
+- Feito no agente (passo 5): `DriverPrefs` e `LiveCoach` respeitam o momento, o detalhe e os temas silenciados.
+
+### 4.16 Desafios: ir mais além
+- O engenheiro procura **onde o piloto tem mais margem**: pistas onde está mais longe da sua volta ideal, da volta-alvo do seu nível ou dos pilotos parecidos, e curvas que repetem o mesmo erro.
+- **Sugere desafios** no painel e no briefing: "Em Spa estás a 1,2 s do teu ideal — o maior espaço para melhorar de todas as tuas pistas. Hoje um programa de 20 minutos na curva 1 e na Pouhon?"
+- **Mesmo numa boa volta, incentiva a ir além:** "Boa volta! Mas ainda há 0,4 s na travagem da 1 — vamos buscá-los?" Tom positivo, sem pressão; o piloto pode desligar as sugestões.
+- Liga-se aos programas de treino (4.5), à volta-alvo adaptável (4.6), ao histórico (4.14) e à licença (4.11).
+
 ## 5. Regras e regulamentos
 
 Duas camadas; vale a mais restritiva:

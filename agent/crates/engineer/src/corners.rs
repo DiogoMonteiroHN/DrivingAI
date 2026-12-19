@@ -164,7 +164,11 @@ fn measure(seg: &[Sample], apex: usize) -> Corner {
 
 /// Mede, noutra volta, a mesma curva da referência (procura perto do ápice de referência).
 pub fn measure_like(lap: &Lap, reference: &Corner) -> Option<Corner> {
-    let s = lap.samples();
+    measure_like_samples(lap.samples(), reference)
+}
+
+/// Como [`measure_like`], mas sobre amostras soltas (por exemplo, a volta em curso).
+pub fn measure_like_samples(s: &[Sample], reference: &Corner) -> Option<Corner> {
     let (w0, w1) = reference.window_m;
     let lo = s.partition_point(|x| x.distance_m < w0 - 100.0);
     let hi = s.partition_point(|x| x.distance_m <= w1);
@@ -185,6 +189,48 @@ pub fn measure_like(lap: &Lap, reference: &Corner) -> Option<Corner> {
     })
 }
 
+/// Tempo (ms) na distância `d`, interpolado entre amostras. `None` fora das amostras.
+pub fn time_on(s: &[Sample], d: f32) -> Option<f32> {
+    let (first, last) = (s.first()?, s.last()?);
+    if !d.is_finite() || d < first.distance_m || d > last.distance_m {
+        return None;
+    }
+    let i = s.partition_point(|x| x.distance_m < d);
+    let after = s[i.min(s.len() - 1)];
+    let before = if i == 0 { after } else { s[i - 1] };
+    let span = after.distance_m - before.distance_m;
+    if span <= 0.0 {
+        return Some(after.time_ms as f32);
+    }
+    let k = (d - before.distance_m) / span;
+    Some(before.time_ms as f32 + k * (after.time_ms as f32 - before.time_ms as f32))
+}
+
+/// Conselho para uma curva, a partir das amostras do piloto (volta completa ou em curso)
+/// e da volta de referência. `None` se não perder pelo menos `min_loss_ms`.
+pub fn advise(
+    mine: &[Sample],
+    reference: &Lap,
+    corner: &Corner,
+    min_loss_ms: f32,
+) -> Option<CornerAdvice> {
+    let (w0, w1) = corner.window_m;
+    let loss = (time_on(mine, w1)? - time_on(mine, w0)?)
+        - (reference.time_at(w1)? - reference.time_at(w0)?);
+    if !loss.is_finite() || loss < min_loss_ms {
+        return None;
+    }
+    let m = measure_like_samples(mine, corner)?;
+    let findings = findings(&m, corner);
+    let message = message(corner, &m, &findings);
+    Some(CornerAdvice {
+        corner: corner.number,
+        loss_ms: loss,
+        findings,
+        message,
+    })
+}
+
 /// Compara uma volta com a referência e devolve os conselhos, da curva onde se perde mais
 /// tempo para a que se perde menos. Só curvas com perda acima de `min_loss_ms`.
 pub fn compare(
@@ -193,33 +239,13 @@ pub fn compare(
     corners: &[Corner],
     min_loss_ms: f32,
 ) -> Vec<CornerAdvice> {
-    let mut out = Vec::new();
-    for c in corners {
-        let (w0, w1) = c.window_m;
-        let (Some(a0), Some(a1), Some(r0), Some(r1)) = (
-            lap.time_at(w0),
-            lap.time_at(w1),
-            reference.time_at(w0),
-            reference.time_at(w1),
-        ) else {
-            continue;
-        };
-        let loss = (a1 - a0) - (r1 - r0);
-        if !loss.is_finite() || loss < min_loss_ms {
-            continue;
-        }
-        let Some(mine) = measure_like(lap, c) else {
-            continue;
-        };
-        let findings = findings(&mine, c);
-        let message = message(c, &mine, &findings);
-        out.push(CornerAdvice {
-            corner: c.number,
-            loss_ms: loss,
-            findings,
-            message,
-        });
+    if !lap.is_complete() {
+        return Vec::new();
     }
+    let mut out: Vec<CornerAdvice> = corners
+        .iter()
+        .filter_map(|c| advise(lap.samples(), reference, c, min_loss_ms))
+        .collect();
     out.sort_by(|a, b| b.loss_ms.total_cmp(&a.loss_ms));
     out
 }

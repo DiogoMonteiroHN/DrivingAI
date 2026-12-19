@@ -15,6 +15,12 @@ description: Regras do engenheiro de corrida em tempo real — avisos de voz loc
 - Velocidade da fala, volume e quantidade de conversa ajustáveis nas definições e por comando de voz ("fala mais devagar/depressa", "mais alto/baixo", "só o essencial"). Aplicar de imediato e guardar no perfil.
 - Respeitar a quantidade escolhida: em "só o essencial" apenas segurança, limites de pista e o ponto principal por volta.
 
+## Preferências do piloto (com memória)
+- `DriverPrefs` (crate `engineer`): momento (à saída da curva / antes da curva na volta seguinte), detalhe (1, 2 ou 4 conselhos de curva por volta), temas silenciados, velocidade e volume da voz. Guardado no perfil.
+- Pedidos por voz simples entendidos localmente (`apply_command`); pedidos livres vão para a IA na cloud, que devolve a mesma alteração.
+- Segurança e limites de pista nunca se silenciam (`Topic::mandatory`).
+- Aprender sozinho = propor ao piloto, nunca mudar às escondidas.
+
 ## Quando falar
 - Nunca a meio de uma curva rápida: fila de mensagens com prioridade, faladas nas retas ou zonas calmas (detetadas pela posição na volta).
 - No máximo 1 mensagem por setor, salvo alertas críticos (pneu furado, dano, bandeira).
