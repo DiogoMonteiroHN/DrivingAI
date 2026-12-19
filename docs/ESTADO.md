@@ -18,10 +18,22 @@
 7. Marca LapsMate (#6, #9)
 8. Passo 9 — ecrã ao vivo no browser: servidor seguro (127.0.0.1; tablet/telemóvel com código), página Canvas sem GPU, mapa da pista, agente ligado de ponta a ponta (`drivingai-gravador ao-vivo`), duas revisões independentes (#13). Falta só o teste no PC com o jogo real. **Desvio ao §4.5 por decidir:** SSE/JSON em vez de WebSocket binário; página em `/` em vez de `/ao-vivo`.
 
+## Onde ficou (19/12/2026 — conta nova, sessão do Claude Code)
+- `main` tem os PRs #1–#18 (passos 1–6, 9; partes 1 dos passos 7, 8, 12 e 13; página de progresso; duas contas; merge automático).
+- Branch em uso: `hnferramentas/peaceful-fermi-ww2ek8` — voz a tocar (passo 7, parte 2), regra das atualizações e app Tauri (passo 10, parte 1). **Revisão independente feita**; corrigido:
+  - `audio`: ficheiro de voz com taxa de amostragem absurda fazia a app ir abaixo (overflow) ou gastar gigabytes — agora só 8–192 kHz e até 8 canais; pausas limitadas a 5 s.
+  - `update`: versões só em semver estrito e curto (vêm da rede); igualdade coerente com a ordem.
+  - App: sem permissões do Tauri na janela (`permissions: []`); uma só cópia aberta (`tauri-plugin-single-instance`); se o agente for abaixo a janela diz-o; não gira o processador com erros de UDP repetidos; registos guardados ao sair.
+  - CI: `tauri-cli` fixo em 2.13.1; o instalador é de teste (sem assinatura).
+  - `cargo audit`: workspace sem avisos; a app tem só crates «sem manutenção» que vêm do Tauri (chrono, unic-*, zbus/zvariant, proc-macro-error), sem versão corrigida — rever quando o Tauri atualizar.
+- Sessões noutras frentes (conta antiga): vídeo de lançamento (`marketing/video-lancamento`) e vozes (`passo/voz-biblioteca`, conversão para Ogg/Vorbis pedida). Não mexer nesses branches.
+- O artefacto de progresso desta conta foi atualizado (63 passos, 13 feitos) e aponta para `docs/PROGRESSO.md`, que é a página principal.
+
 ## Em curso
 | O quê | Branch | Estado |
 |---|---|---|
-| Passo 7 — voz | `hnferramentas/peaceful-fermi-ww2ek8` | Parte 1: `engineer::speech` (frase → ids dos pedaços; teste garante que todas as frases do engenheiro têm pedaços), crate `voice` (lê `agent/voice/<língua>/manifest.json`, junta com pausas, velocidade 0,8–1,5×, volume; falta um pedaço → frase toda em voz gerada + registo), `--voz` no gravador. Com a biblioteca PT-PT atual (50 de 670 pedaços), a 1.ª frase da sessão simulada sai gravada e a 2.ª em voz gerada. |
+| Passo 7 — voz | `hnferramentas/peaceful-fermi-ww2ek8` | Parte 1 no `main` (#17): frase → ids dos pedaços, biblioteca, plano. Parte 2 no branch (commit 737f6f2, **sem revisão independente nem PR**): `voice::stretch` (velocidade sem mudar o tom, medido 115–117 Hz a 0,8/1,0/1,3×) e crate `audio` (rodio: descodifica Ogg/Vorbis, junta, velocidade, volume, toca e pára). **Decisão: biblioteca em Ogg/Vorbis** (pedido à sessão das vozes para converter; ver o `passo/voz-biblioteca`). Falta: ligar a voz à app, voz gerada na hora (Piper/SAPI), ouvir no PC. |
+| Passo 10 — app LapsMate (Tauri) | `hnferramentas/peaceful-fermi-ww2ek8` | Parte 1 em `agent/app/` (projeto à parte do workspace), **sem revisão independente nem PR** (a revisão começou na conta nova e não chegou ao fim: repetir). Janela com estado do jogo, voz (velocidade/volume), botão do volante, "Verificar agora" e link do ecrã ao vivo; bandeja (fechar esconde); o agente corre numa thread própria. Testado aqui: arranca (xvfb), recebe a sessão simulada, o ecrã ao vivo mostra os dados. Job `app` novo em `.github/workflows/windows.yml` (compila no Windows e gera o instalador NSIS, artefacto `lapsmate-instalador`) — ainda não correu. Regra das atualizações em `crates/update` (só a decisão; falta servidor e chave de assinatura). Falta: ligar a voz (`crates/audio`), modos de condução, atualizações a sério, prioridade baixa do processo, instalar/testar no PC. |
 | Passo 12 — verificação do sistema | `hnferramentas/peaceful-fermi-ww2ek8` | Parte 1: crate `syscheck` + `drivingai-gravador verificar` (Windows 11, CPU, RAM, disco, porta UDP, dados do jogo e formato 2026, porta do ecrã, voz). Falta: placa gráfica/codificador, áudio, WebView2, volante e firewall (APIs do Windows, com a app do passo 10); a ligação à cloud está escrita mas só se usa na fase 2. Os nomes exatos do menu de telemetria do F1 25 estão por confirmar no jogo. |
 | Passo 13 — registos e relatórios de erro | `hnferramentas/peaceful-fermi-ww2ek8` | Parte 1: crate `diag` (memória circular ≤ 200 KB de memória real, disco só com erro, rotação, modo diagnóstico, relatório sem dados pessoais — nomes de utilizador e de PC nos caminhos, e-mails —, id anónimo, registo quando encrava sem nunca esperar por bloqueios, no máximo 10 relatórios por enviar e 5 encravamentos por execução), ligado ao `drivingai-gravador ao-vivo` (enganos nas opções não geram relatório). Relatórios ainda não comprimidos. Falta o envio para a cloud/Super Admin (fase 2) e o botão "Reportar problema" na app (passo 10). |
 | Passo 8 — botão do volante para falar | `hnferramentas/peaceful-fermi-ww2ek8` | Parte 1 feita: UDP Action lida (`--botao N`), segurar = falar (o engenheiro cala-se; só críticas passam), toque = repete, botão preso > 20 s ignorado, "A ouvir-te…" no ecrã. Falta a parte 2 (microfone + resposta, com o passo 7) e o teste no PC. |
@@ -33,7 +45,6 @@
 ## A seguir (fase 1, agente no Windows)
 - Passo 7 (parte 2): tocar o som no Windows (Ogg/Opus → WASAPI), voz gerada na hora (Piper) quando faltam pedaços, duração real da fala no árbitro, teste no PC.
 - Passo 8 (parte 2): gravar a pergunta (microfone) e responder, junto com a voz do passo 7; teste no PC.
-- Passo 10: app Tauri mínima (atualizações só com aviso e nunca durante o jogo).
 - Passo 11: medir CPU/GPU/FPS (no PC do Diogo).
 - Passos 12–14: verificação do sistema antes de jogar; relatórios de erros e registos leves; clips 720p.
 - **Teste final com o jogo real no PC do Diogo**, no fim (decidido).

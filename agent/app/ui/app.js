@@ -1,0 +1,96 @@
+// Janela do LapsMate: lê o estado do agente e muda preferências. Só textContent (sem HTML).
+(function () {
+  "use strict";
+  var invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
+  var $ = function (id) { return document.getElementById(id); };
+  if (!invoke) { $("jogo").textContent = "Abre esta janela pela app do LapsMate."; return; }
+
+  function fmt(ms) {
+    if (ms == null) return "—";
+    var m = Math.floor(ms / 60000), s = (ms % 60000) / 1000;
+    return m + ":" + (s < 10 ? "0" : "") + s.toFixed(3);
+  }
+  function rate(v) { return (v / 100).toFixed(1).replace(".", ",") + "×"; }
+
+  var touched = false;
+  function show(s) {
+    var dot = $("dot");
+    if (s.erro_telemetria) {
+      dot.className = "dot err";
+      $("jogo").textContent = "A telemetria não está a funcionar";
+      $("ajuda").textContent = s.erro_telemetria;
+    } else if (s.jogo_ligado) {
+      dot.className = "dot on";
+      $("jogo").textContent = "Jogo ligado";
+      $("ajuda").textContent = "";
+    } else {
+      dot.className = "dot";
+      $("jogo").textContent = "À espera do jogo…";
+      $("ajuda").textContent = "Abre o F1 25 e liga a telemetria UDP (127.0.0.1, porta 20777, formato 2026).";
+    }
+    $("volta").textContent = s.volta == null ? "—" : String(s.volta);
+    $("alvo").textContent = fmt(s.alvo_ms);
+    $("ideal").textContent = fmt(s.ideal_ms);
+    $("radio").textContent = s.a_ouvir ? "🎙 A ouvir-te…" : (s.radio || "—");
+    $("abrir-ecra").disabled = !s.ecra_url;
+    if (!touched) {
+      $("velocidade").value = s.voz_velocidade;
+      $("volume").value = s.voz_volume;
+    }
+    $("velocidade-v").textContent = rate($("velocidade").value);
+    $("volume-v").textContent = $("volume").value + " %";
+  }
+
+  function refresh() {
+    if (document.hidden) return;
+    invoke("estado").then(show).catch(function () {});
+  }
+  setInterval(refresh, 1000);
+  document.addEventListener("visibilitychange", refresh);
+  refresh();
+
+  function voice() {
+    touched = true;
+    invoke("definir_voz", {
+      velocidade: Number($("velocidade").value),
+      volume: Number($("volume").value)
+    }).then(show).catch(function () {});
+  }
+  $("velocidade").addEventListener("input", voice);
+  $("volume").addEventListener("input", voice);
+
+  var sel = $("botao");
+  for (var i = 1; i <= 12; i++) sel.appendChild(new Option("UDP Action " + i, String(i)));
+  sel.value = localStorage.getItem("lm-botao") || "1";
+  function button() {
+    invoke("definir_botao", { acao: Number(sel.value) })
+      .then(function () { localStorage.setItem("lm-botao", sel.value); })
+      .catch(function () {});
+  }
+  sel.addEventListener("change", button);
+  button();
+
+  $("abrir-ecra").addEventListener("click", function () {
+    invoke("abrir_ecra").catch(function (e) { $("ajuda").textContent = String(e); });
+  });
+
+  $("verificar").addEventListener("click", function () {
+    var b = $("verificar"), ul = $("checks");
+    b.disabled = true; b.textContent = "A verificar…";
+    invoke("verificar").then(function (list) {
+      ul.replaceChildren();
+      list.forEach(function (c) {
+        var li = document.createElement("li");
+        li.className = c.estado.replace(" ", "-");
+        var st = document.createElement("span"); st.className = "st"; st.textContent = c.titulo + " — " + c.estado;
+        var d = document.createElement("span"); d.className = "fix"; d.textContent = c.detalhe;
+        li.append(st, d);
+        if (c.estado !== "verde" && c.o_que_fazer) {
+          var f = document.createElement("span"); f.className = "fix"; f.textContent = "O que fazer: " + c.o_que_fazer;
+          li.append(f);
+        }
+        ul.appendChild(li);
+      });
+    }).catch(function () {}).then(function () { b.disabled = false; b.textContent = "Verificar agora"; });
+  });
+})();

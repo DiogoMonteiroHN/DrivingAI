@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LapsMate</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <img src="icone.png" alt="" width="36" height="36">
+  <div><h1>LapsMate</h1><p class="sub">Engenheiro de corrida</p></div>
+</header>
+
+<section class="card" id="estado">
+  <div class="row"><span class="dot" id="dot"></span><strong id="jogo">À espera do jogo…</strong></div>
+  <p class="muted" id="ajuda">Abre o F1 25 e liga a telemetria UDP (127.0.0.1, porta 20777, formato 2026).</p>
+  <div class="grid">
+    <div><span class="lbl">Volta</span><span class="n" id="volta">—</span></div>
+    <div><span class="lbl">Alvo</span><span class="n" id="alvo">—</span></div>
+    <div><span class="lbl">Volta ideal</span><span class="n purple" id="ideal">—</span></div>
+  </div>
+  <p class="radio"><span class="lbl">Rádio</span><span id="radio">—</span></p>
+  <button type="button" id="abrir-ecra">Abrir o ecrã ao vivo</button>
+</section>
+
+<section class="card">
+  <h2>Voz do engenheiro</h2>
+  <label for="velocidade">Velocidade <output id="velocidade-v">1,0×</output></label>
+  <input type="range" id="velocidade" min="80" max="150" step="10" value="100">
+  <label for="volume">Volume <output id="volume-v">80 %</output></label>
+  <input type="range" id="volume" min="0" max="100" step="10" value="80">
+  <p class="muted">Também podes pedir por voz: "fala mais depressa", "mais baixo".</p>
+</section>
+
+<section class="card">
+  <h2>Botão do volante para falar</h2>
+  <label for="botao">UDP Action</label>
+  <select id="botao"></select>
+  <p class="muted">No jogo, em Controlos, associa esta UDP Action a um botão livre do volante. Segurar = falar; toque curto = repete a última mensagem.</p>
+</section>
+
+<section class="card">
+  <h2>Verificação do PC</h2>
+  <button type="button" id="verificar">Verificar agora</button>
+  <ul id="checks"></ul>
+</section>
+
+<script src="app.js"></script>
+</body>
+</html>

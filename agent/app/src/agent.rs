@@ -1,0 +1,214 @@
+//! O agente a correr dentro da app: ouve o jogo, corre o engenheiro e o ecrã ao vivo.
+//!
+//! Corre numa thread própria, independente da janela: fechar a janela não pára o
+//! engenheiro (fica no ícone da bandeja). A janela só lê o estado e muda preferências.
+
+use std::net::UdpSocket;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use drivingai_diag::Log;
+use drivingai_engineer::{Decision, DriverPrefs, PttEvent};
+use drivingai_live::{LiveConfig, LiveHub, LiveServer};
+use drivingai_pipeline::Pipeline;
+use drivingai_telemetry_f1::DEFAULT_UDP_PORT;
+
+/// Sem pacotes há mais do que isto: o jogo não está a enviar.
+const GAME_TIMEOUT: Duration = Duration::from_secs(2);
+
+pub struct Agent {
+    inner: Mutex<Inner>,
+    log: Arc<Log>,
+}
+
+struct Inner {
+    pipe: Pipeline,
+    last_packet: Option<Instant>,
+    started: Instant,
+    udp_error: Option<String>,
+    live_url: Option<String>,
+    last_radio: String,
+    listening: bool,
+}
+
+/// O que a janela mostra.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct Status {
+    pub jogo_ligado: bool,
+    /// Porta da telemetria ocupada ou outro problema a ouvir o jogo.
+    pub erro_telemetria: Option<String>,
+    pub volta: Option<u8>,
+    pub alvo_ms: Option<u32>,
+    pub ideal_ms: Option<u32>,
+    pub radio: String,
+    pub a_ouvir: bool,
+    pub ecra_url: Option<String>,
+    pub voz_velocidade: u8,
+    pub voz_volume: u8,
+}
+
+impl Agent {
+    /// Arranca o ecrã ao vivo e a thread que ouve o jogo.
+    pub fn start(log: Arc<Log>) -> Arc<Self> {
+        let hub = LiveHub::new();
+        let live = LiveServer::start(LiveConfig::default(), hub.clone())
+            .or_else(|_| {
+                // Porta habitual ocupada: o sistema escolhe outra.
+                LiveServer::start(
+                    LiveConfig {
+                        port: 0,
+                        ..Default::default()
+                    },
+                    hub.clone(),
+                )
+            })
+            .map_err(|e| log.error("ecrã", format!("não arrancou: {e}")))
+            .ok();
+        let agent = Arc::new(Self {
+            inner: Mutex::new(Inner {
+                pipe: Pipeline::new(hub, DriverPrefs::default(), drivingai_live::DEFAULT_LIVE_HZ),
+                last_packet: None,
+                started: Instant::now(),
+                udp_error: None,
+                live_url: live.as_ref().map(|s| s.url("127.0.0.1")),
+                last_radio: String::new(),
+                listening: false,
+            }),
+            log,
+        });
+        let a = agent.clone();
+        let spawned = thread::Builder::new().name("agente".into()).spawn(move || {
+            // O servidor do ecrã vive enquanto a thread do agente viver.
+            let _live = live;
+            // Se o agente for abaixo, a janela tem de o dizer (não ficar «à espera do jogo»).
+            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| a.run())).is_err() {
+                a.fail("o engenheiro parou por um erro interno; fecha e reabre o LapsMate");
+            }
+        });
+        if let Err(e) = spawned {
+            agent.fail(&format!(
+                "o engenheiro não arrancou ({e}); reabre o LapsMate"
+            ));
+        }
+        agent
+    }
+
+    /// Regista um erro que pára o agente e mostra-o na janela.
+    fn fail(&self, msg: &str) {
+        self.log.error("agente", msg.to_string());
+        self.lock().udp_error = Some(msg.to_string());
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Inner> {
+        self.inner.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn run(&self) {
+        let socket = match UdpSocket::bind(("127.0.0.1", DEFAULT_UDP_PORT)) {
+            Ok(s) => s,
+            Err(e) => {
+                let msg = format!(
+                    "a porta {DEFAULT_UDP_PORT} está ocupada por outra app ({e}); fecha-a e \
+                     reabre o LapsMate"
+                );
+                self.log.error("telemetria", msg.clone());
+                self.lock().udp_error = Some(msg);
+                return;
+            }
+        };
+        let _ = socket.set_read_timeout(Some(Duration::from_millis(250)));
+        self.log.info(
+            "telemetria",
+            format!("à espera do jogo na porta {DEFAULT_UDP_PORT}"),
+        );
+        // Buffer grande: no Windows um datagrama maior do que o buffer dá erro.
+        let mut buf = vec![0u8; 64 * 1024];
+        let mut connected = false;
+        loop {
+            let got = socket.recv_from(&mut buf);
+            let mut s = self.lock();
+            let now_ms = s.started.elapsed().as_millis() as u64;
+            match got {
+                Ok((n, _)) => {
+                    if !connected {
+                        connected = true;
+                        self.log.info("telemetria", "jogo ligado");
+                    }
+                    s.last_packet = Some(Instant::now());
+                    let n = n.min(drivingai_recording::MAX_DATAGRAM);
+                    let decs = s.pipe.on_datagram(&buf[..n], now_ms);
+                    for d in decs {
+                        let (Decision::Say(m) | Decision::Interrupt(m)) = d;
+                        // A voz verdadeira (pedaços gravados) liga-se aqui no passo 7.
+                        s.last_radio = m.text;
+                    }
+                    for ev in s.pipe.take_talk_events() {
+                        match ev {
+                            PttEvent::TalkStart => s.listening = true,
+                            PttEvent::TalkEnd { .. } => s.listening = false,
+                            PttEvent::Stuck => {
+                                s.listening = false;
+                                self.log
+                                    .warn("botão", "botão para falar preso mais de 20 s");
+                            }
+                            PttEvent::Repeat => {}
+                        }
+                    }
+                }
+                Err(e) => {
+                    // Erros que não são o tempo de espera (p. ex. ligação recusada no
+                    // Windows) podem repetir-se: não ocupar o processador a girar.
+                    if !matches!(
+                        e.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) {
+                        drop(s);
+                        thread::sleep(Duration::from_millis(50));
+                        continue;
+                    }
+                    if connected && s.last_packet.is_some_and(|t| t.elapsed() > GAME_TIMEOUT) {
+                        connected = false;
+                        self.log.info("telemetria", "o jogo deixou de enviar dados");
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn status(&self) -> Status {
+        let mut s = self.lock();
+        let snap = s.pipe.snapshot();
+        let prefs = s.pipe.prefs_mut().clone();
+        let jogo_ligado = s.last_packet.is_some_and(|t| t.elapsed() <= GAME_TIMEOUT);
+        Status {
+            jogo_ligado,
+            erro_telemetria: s.udp_error.clone(),
+            volta: jogo_ligado.then_some(snap.lap),
+            alvo_ms: snap.target_ms,
+            ideal_ms: snap.ideal_ms,
+            radio: s.last_radio.clone(),
+            a_ouvir: s.listening,
+            ecra_url: s.live_url.clone(),
+            voz_velocidade: prefs.voice_rate_pct,
+            voz_volume: prefs.voice_volume_pct,
+        }
+    }
+
+    /// Velocidade da voz (80–150 %) e volume (0–100 %).
+    pub fn set_voice(&self, rate_pct: u8, volume_pct: u8) {
+        let mut s = self.lock();
+        let p = s.pipe.prefs_mut();
+        p.voice_rate_pct = rate_pct.clamp(80, 150);
+        p.voice_volume_pct = volume_pct.min(100);
+    }
+
+    /// UDP Action do botão para falar (1 a 12).
+    pub fn set_talk_action(&self, action: u8) -> bool {
+        self.lock().pipe.set_talk_action(action)
+    }
+
+    pub fn live_url(&self) -> Option<String> {
+        self.lock().live_url.clone()
+    }
+}

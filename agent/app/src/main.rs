@@ -1,0 +1,185 @@
+//! LapsMate — janela pequena + ícone na bandeja (passo 10).
+//!
+//! A janela mostra o estado (jogo ligado, volta, alvo, última mensagem do rádio), a voz
+//! (velocidade e volume), o botão do volante, a verificação do sistema e o link para o
+//! ecrã ao vivo. Fechar a janela esconde-a: o engenheiro continua na bandeja.
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod agent;
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::TrayIconBuilder;
+use tauri::{Manager, RunEvent, State, WindowEvent};
+use tauri_plugin_opener::OpenerExt;
+
+use agent::{Agent, Status};
+
+/// Pasta dos dados da app (registos, relatórios, id anónimo do PC).
+fn data_dir() -> PathBuf {
+    std::env::var_os("LOCALAPPDATA")
+        .map(|d| PathBuf::from(d).join("LapsMate"))
+        .or_else(|| {
+            std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share/lapsmate"))
+        })
+        .unwrap_or_else(|| PathBuf::from("lapsmate-dados"))
+}
+
+#[tauri::command]
+fn estado(agent: State<'_, Arc<Agent>>) -> Status {
+    agent.status()
+}
+
+#[tauri::command]
+fn definir_voz(agent: State<'_, Arc<Agent>>, velocidade: u8, volume: u8) -> Status {
+    agent.set_voice(velocidade, volume);
+    agent.status()
+}
+
+#[tauri::command]
+fn definir_botao(agent: State<'_, Arc<Agent>>, acao: u8) -> Result<(), String> {
+    if agent.set_talk_action(acao) {
+        Ok(())
+    } else {
+        Err("A UDP Action tem de ser de 1 a 12.".into())
+    }
+}
+
+#[derive(serde::Serialize)]
+struct CheckView {
+    titulo: &'static str,
+    estado: &'static str,
+    detalhe: String,
+    o_que_fazer: String,
+}
+
+/// Verificação do sistema (sem esperar pelo jogo: o agente já está a ouvir a porta).
+#[tauri::command]
+async fn verificar() -> Vec<CheckView> {
+    let dir = data_dir();
+    let checks = tauri::async_runtime::spawn_blocking(move || {
+        drivingai_syscheck::run(&drivingai_syscheck::Options {
+            // O agente já tem a porta: não a voltar a pedir.
+            telemetry_port: 0,
+            wait_for_game: Duration::ZERO,
+            live_port: 0,
+            voice_dir: None,
+            data_dir: &dir,
+            cloud: None,
+        })
+    })
+    .await
+    .unwrap_or_default();
+    checks
+        .into_iter()
+        .filter(|c| !matches!(c.id, "udp" | "live"))
+        .map(|c| CheckView {
+            titulo: c.title,
+            estado: c.status.label(),
+            detalhe: c.detail,
+            o_que_fazer: c.fix,
+        })
+        .collect()
+}
+
+#[tauri::command]
+fn abrir_ecra(app: tauri::AppHandle, agent: State<'_, Arc<Agent>>) -> Result<(), String> {
+    open_live(&app, &agent)
+}
+
+/// Abre o ecrã ao vivo no browser. Só o endereço do próprio PC (127.0.0.1).
+fn open_live(app: &tauri::AppHandle, agent: &Agent) -> Result<(), String> {
+    let url = agent.live_url().ok_or("O ecrã ao vivo não arrancou.")?;
+    if !url.starts_with("http://127.0.0.1:") {
+        return Err("Endereço inesperado.".into());
+    }
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+fn show_window(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("principal") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+}
+
+fn main() {
+    let dir = data_dir();
+    let log = Arc::new(drivingai_diag::Log::new());
+    let pc = drivingai_diag::pc_id(&dir).unwrap_or_else(|_| drivingai_diag::random_id());
+    drivingai_diag::install_panic_hook(log.clone(), dir, pc);
+    log.info(
+        "app",
+        format!("arranque (versão {})", env!("CARGO_PKG_VERSION")),
+    );
+    let agent = Agent::start(log.clone());
+
+    let result = tauri::Builder::default()
+        // Uma só cópia: abrir de novo mostra a janela que já existe (uma porta UDP, um ícone).
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_window(app);
+        }))
+        .plugin(tauri_plugin_opener::init())
+        .manage(agent)
+        .invoke_handler(tauri::generate_handler![
+            estado,
+            definir_voz,
+            definir_botao,
+            verificar,
+            abrir_ecra
+        ])
+        .setup(|app| {
+            let abrir = MenuItem::with_id(app, "abrir", "Abrir o LapsMate", true, None::<&str>)?;
+            let ecra = MenuItem::with_id(app, "ecra", "Ecrã ao vivo", true, None::<&str>)?;
+            let sair = MenuItem::with_id(app, "sair", "Sair", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&abrir, &ecra, &sair])?;
+            let mut tray = TrayIconBuilder::new()
+                .tooltip("LapsMate — engenheiro de corrida")
+                .menu(&menu)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "abrir" => show_window(app),
+                    "ecra" => {
+                        let agent = app.state::<Arc<Agent>>();
+                        let _ = open_live(app, &agent);
+                    }
+                    "sair" => app.exit(0),
+                    _ => {}
+                });
+            if let Some(icon) = app.default_window_icon() {
+                tray = tray.icon(icon.clone());
+            }
+            tray.build(app)?;
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            // Fechar a janela só a esconde: o engenheiro continua a correr.
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
+        .build(tauri::generate_context!());
+    match result {
+        Ok(app) => {
+            let log_exit = log.clone();
+            app.run(move |_, event| {
+                // Ao sair, guardar os registos desta sessão.
+                if let RunEvent::Exit = event {
+                    log_exit.info("app", "saída");
+                    let _ = log_exit.flush_to_disk(&data_dir());
+                }
+            });
+        }
+        Err(e) => {
+            log.error("app", format!("a janela não abriu: {e}"));
+            let _ = log.flush_to_disk(&data_dir());
+        }
+    }
+}
