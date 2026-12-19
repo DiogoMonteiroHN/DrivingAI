@@ -1,0 +1,20 @@
+[package]
+name = "drivingai-gravador"
+description = "Grava, reproduz e resume sessões de telemetria UDP do F1 25 (ficheiros .dai)."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "drivingai-gravador"
+path = "src/main.rs"
+
+[dependencies]
+drivingai-recording = { path = "../recording" }
+drivingai-telemetry-f1 = { path = "../telemetry-f1" }

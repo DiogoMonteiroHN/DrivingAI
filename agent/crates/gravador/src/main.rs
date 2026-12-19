@@ -1,0 +1,250 @@
+//! `drivingai-gravador` — ferramenta de linha de comandos.
+//!
+//! ```text
+//! drivingai-gravador gravar [--porta 20777] [--saida sessao.dai] [--minutos 60]
+//! drivingai-gravador info FICHEIRO.dai
+//! drivingai-gravador reproduzir FICHEIRO.dai [--porta 20777] [--velocidade 1]
+//! ```
+//! Segurança: escuta e envia **só em 127.0.0.1**; nunca substitui um ficheiro que já existe.
+
+mod summary;
+
+use drivingai_recording::{Reader, Writer};
+use std::fs::{File, OpenOptions};
+use std::io::{BufReader, BufWriter};
+use std::net::UdpSocket;
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+const AJUDA: &str = "\
+DrivingAI — gravador de telemetria do F1 25
+
+Uso:
+  drivingai-gravador gravar [--porta 20777] [--saida sessao.dai] [--minutos 60]
+  drivingai-gravador info FICHEIRO.dai
+  drivingai-gravador reproduzir FICHEIRO.dai [--porta 20777] [--velocidade 1]
+
+No jogo: Definições > Telemetria > UDP ligado, IP 127.0.0.1, porta 20777,
+formato 2026, frequência 60 Hz. Para parar a gravação: Ctrl+C.";
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let result = match args.first().map(String::as_str) {
+        Some("gravar") => gravar(&args[1..]),
+        Some("info") => info(&args[1..]),
+        Some("reproduzir") => reproduzir(&args[1..]),
+        _ => {
+            println!("{AJUDA}");
+            return ExitCode::SUCCESS;
+        }
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("Erro: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+type Res = Result<(), Box<dyn std::error::Error>>;
+
+/// Lê `--nome valor` dos argumentos.
+fn opt<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
+    args.windows(2)
+        .find(|w| w[0] == name)
+        .map(|w| w[1].as_str())
+}
+
+fn port(args: &[String]) -> Result<u16, String> {
+    match opt(args, "--porta") {
+        None => Ok(drivingai_telemetry_f1::DEFAULT_UDP_PORT),
+        Some(p) => p.parse().map_err(|_| format!("porta inválida: {p}")),
+    }
+}
+
+fn positional(args: &[String]) -> Option<&str> {
+    let mut skip = false;
+    for a in args {
+        if skip {
+            skip = false;
+            continue;
+        }
+        if a.starts_with("--") {
+            skip = true;
+            continue;
+        }
+        return Some(a);
+    }
+    None
+}
+
+fn now_unix_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+fn gravar(args: &[String]) -> Res {
+    let port = port(args)?;
+    let minutes: u64 = match opt(args, "--minutos") {
+        None => 60,
+        Some(m) => m
+            .parse()
+            .ok()
+            .filter(|&m| (1..=240).contains(&m))
+            .ok_or("--minutos: 1 a 240")?,
+    };
+    let path = match opt(args, "--saida") {
+        Some(p) => PathBuf::from(p),
+        None => PathBuf::from(format!("sessao-{}.dai", now_unix_ms() / 1000)),
+    };
+    // create_new: nunca substitui um ficheiro que já existe.
+    let file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)
+        .map_err(|e| format!("não consegui criar {}: {e}", path.display()))?;
+    let socket = UdpSocket::bind(("127.0.0.1", port)).map_err(|e| {
+        format!("não consegui escutar 127.0.0.1:{port} ({e}). Outra app a usar a porta?")
+    })?;
+    socket.set_read_timeout(Some(Duration::from_secs(1)))?;
+
+    let mut writer = Writer::new(BufWriter::new(file), now_unix_ms())?;
+    let mut summary = summary::Summary::default();
+    let start = Instant::now();
+    let limit = Duration::from_secs(minutes * 60);
+    let mut last_report = Instant::now();
+    let mut last_flush = Instant::now();
+    let mut buf = [0u8; 4096];
+    println!(
+        "A gravar em {} (até {minutes} min). Joga normalmente; Ctrl+C para parar.",
+        path.display()
+    );
+
+    while start.elapsed() < limit {
+        match socket.recv_from(&mut buf) {
+            Ok((n, _from)) => {
+                let datagram = &buf[..n];
+                writer.write(start.elapsed().as_micros() as u64, datagram)?;
+                summary.add(datagram);
+            }
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) => {}
+            Err(e) => return Err(e.into()),
+        }
+        // Grava no disco a cada segundo: se o programa for fechado, perde-se no máximo 1 s.
+        if last_flush.elapsed() >= Duration::from_secs(1) {
+            writer.flush()?;
+            last_flush = Instant::now();
+        }
+        if last_report.elapsed() >= Duration::from_secs(5) {
+            last_report = Instant::now();
+            println!("{}", summary.one_line(writer.bytes_written()));
+        }
+    }
+    writer.flush()?;
+    println!("Terminado. {}", summary.one_line(writer.bytes_written()));
+    Ok(())
+}
+
+fn info(args: &[String]) -> Res {
+    let path = positional(args).ok_or("indica o ficheiro .dai")?;
+    let reader = Reader::new(BufReader::new(File::open(path)?))?;
+    let mut summary = summary::Summary::default();
+    let mut last_us = 0;
+    let mut r = reader;
+    for rec in r.by_ref() {
+        let rec = rec?;
+        last_us = rec.offset_us;
+        summary.add(&rec.data);
+    }
+    println!("{}", summary.report(last_us));
+    if r.was_truncated() {
+        println!(
+            "Nota: o ficheiro acabava a meio de um registo (gravação interrompida) — ignorado."
+        );
+    }
+    Ok(())
+}
+
+fn reproduzir(args: &[String]) -> Res {
+    let path = positional(args).ok_or("indica o ficheiro .dai")?;
+    let port = port(args)?;
+    let speed: f64 = match opt(args, "--velocidade") {
+        None => 1.0,
+        Some(s) => s
+            .parse()
+            .ok()
+            .filter(|v: &f64| *v > 0.0 && *v <= 100.0)
+            .ok_or("--velocidade: >0 e ≤100")?,
+    };
+    let reader = Reader::new(BufReader::new(File::open(path)?))?;
+    let socket = UdpSocket::bind(("127.0.0.1", 0))?;
+    let start = Instant::now();
+    let mut sent = 0u64;
+    println!("A reproduzir {path} para 127.0.0.1:{port} (×{speed}).");
+    for rec in reader {
+        let rec = rec?;
+        let due = Duration::from_secs_f64(rec.offset_us as f64 / 1e6 / speed);
+        if let Some(wait) = due.checked_sub(start.elapsed()) {
+            std::thread::sleep(wait);
+        }
+        socket.send_to(&rec.data, ("127.0.0.1", port))?;
+        sent += 1;
+    }
+    println!("Enviados {sent} pacotes.");
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn s(v: &[&str]) -> Vec<String> {
+        v.iter().map(|x| x.to_string()).collect()
+    }
+
+    #[test]
+    fn parses_options() {
+        let a = s(&["--porta", "20888", "--saida", "x.dai"]);
+        assert_eq!(port(&a), Ok(20888));
+        assert_eq!(opt(&a, "--saida"), Some("x.dai"));
+        assert!(port(&s(&["--porta", "abc"])).is_err());
+        assert_eq!(port(&s(&[])), Ok(20777));
+    }
+
+    #[test]
+    fn positional_skips_option_values() {
+        assert_eq!(positional(&s(&["--porta", "1", "f.dai"])), Some("f.dai"));
+        assert_eq!(positional(&s(&["--porta", "1"])), None);
+    }
+
+    #[test]
+    fn record_then_replay_over_localhost() {
+        // Grava 3 datagramas através de UDP real em localhost e volta a lê-los.
+        let rx = UdpSocket::bind(("127.0.0.1", 0)).unwrap();
+        rx.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+        let port = rx.local_addr().unwrap().port();
+        let tx = UdpSocket::bind(("127.0.0.1", 0)).unwrap();
+        let mut w = Writer::new(Vec::new(), 0).unwrap();
+        let mut buf = [0u8; 4096];
+        for i in 0..3u8 {
+            tx.send_to(&[i; 10], ("127.0.0.1", port)).unwrap();
+            let (n, _) = rx.recv_from(&mut buf).unwrap();
+            w.write(u64::from(i) * 1000, &buf[..n]).unwrap();
+        }
+        let bytes = w.into_inner();
+        let recs: Vec<_> = Reader::new(bytes.as_slice())
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(recs.len(), 3);
+        assert_eq!(recs[2].data, vec![2; 10]);
+    }
+}

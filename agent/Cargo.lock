@@ -14,11 +14,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "drivingai-gravador"
+version = "0.1.0"
+dependencies = [
+ "drivingai-recording",
+ "drivingai-telemetry-f1",
+]
+
+[[package]]
 name = "drivingai-live"
 version = "0.1.0"
 dependencies = [
  "drivingai-core",
 ]
+
+[[package]]
+name = "drivingai-recording"
+version = "0.1.0"
 
 [[package]]
 name = "drivingai-telemetry-f1"

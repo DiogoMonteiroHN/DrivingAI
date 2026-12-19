@@ -1,0 +1,32 @@
+# Gera o drivingai-gravador.exe para o Diogo gravar sessões do F1 25 no PC.
+# Corre só à mão (Actions > gravador > Run workflow) ou quando o gravador muda no main.
+name: gravador
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["agent/crates/gravador/**", "agent/crates/recording/**", "agent/crates/telemetry-f1/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo test -p drivingai-recording -p drivingai-gravador
+      - run: cargo build --release -p drivingai-gravador
+      - uses: actions/upload-artifact@v4
+        with:
+          name: drivingai-gravador-windows
+          path: agent/target/release/drivingai-gravador.exe
+          retention-days: 30
