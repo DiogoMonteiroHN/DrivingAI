@@ -8,8 +8,16 @@ description: Esquema da base de dados Supabase (Postgres), Storage e Auth do Dri
 ## Princípios
 - Telemetria bruta NUNCA vai para tabelas: cada volta é um ficheiro comprimido no Storage (`laps/<user_id>/<session_id>/<lap>.zst`).
 - Nas tabelas ficam só resumos (tempos, setores, perdas por curva, pneus), para não estourar o plano.
-- RLS ligada em todas as tabelas; cada linha tem `user_id` e a política é `user_id = auth.uid()`.
+- RLS ligada em todas as tabelas; cada linha de dados do piloto tem `user_id`. Política base: `user_id = auth.uid()`. Exceção explícita: dados partilhados com a equipa (ver Histórico), com a pertença verificada **no momento da leitura**.
 - Migrações em `supabase/migrations/`, nunca alterações manuais no painel.
+
+## Histórico (decidido)
+- Guardado enquanto a conta estiver ativa (finalidade: evolução do piloto e da equipa). Contas inativas: aviso aos 2 anos sem login, apagadas 60 dias depois (configurável no Super Admin). Opção do piloto: apagar transcrições do rádio ao fim de N meses.
+- `progress_rollups` (user_id, pista, carro, condição, período `week|month|year`, início do período, melhor volta, consistência, competências) — **sempre por piloto**, atualizados no fim de cada sessão.
+- Resumos da equipa: calculados a partir dos `progress_rollups` dos **membros atuais** (vista/função no servidor), nunca guardados com `team_id` nas linhas do piloto; quando alguém sai, deixa de entrar no cálculo.
+- RLS para colegas de equipa (só resumos e voltas, **nunca** `radio_messages`):
+  `user_id = auth.uid() OR EXISTS (select 1 from team_members m1 join team_members m2 using (team_id) where m1.user_id = auth.uid() and m2.user_id = <tabela>.user_id and m1.left_at is null and m2.left_at is null)`.
+- Exportar e apagar (RGPD): cobre `sessions`, `laps`, ficheiros do Storage `laps/<user_id>/…`, `radio_messages`, `progress_rollups`, setups, licença e preferências; ao apagar, os resumos de equipa deixam de o incluir automaticamente (cálculo pelos membros atuais).
 
 ## Tabelas iniciais
 - `profiles` (id = auth.users.id, nome, plano)
@@ -20,5 +28,5 @@ description: Esquema da base de dados Supabase (Postgres), Storage e Auth do Dri
 - `licenses` (user_id, nivel, pontos, seguranca, ritmo, consistencia, estilo jsonb, publico bool, atualizado_em) + `license_events` (user_id, sessao, tipo [incidente_causado, contacto, volta_apagada, corrida_limpa, treino], pontos)
 - `public_setups` (id, user_id, jogo, carro, pista, condicoes, tipo, valores jsonb, ficheiro_storage, licenca_autor, tempo_ms, valido_regras jsonb, avaliacao_media, copias) + `setup_ratings`
 - Classificações: vistas materializadas por jogo/carro/pista/condições/licença, só com perfis públicos
-- `radio_messages` (id, session_id, user_id, origem [engenheiro|piloto|debrief], especialista, texto, volta, curva, microsetor, distancia_m, enviado_em) — transcrição; RLS por user_id; sem áudio
+- `radio_messages` (id, session_id, user_id, origem [engenheiro|piloto|debrief], especialista, texto, volta, curva, microsetor, distancia_m, enviado_em) — transcrição; RLS só por user_id (privada, nem a equipa lê); sem áudio
 - `subscriptions` (user_id, fornecedor, estado, plano, renova_em) — escrita só pelo webhook de pagamentos (service role).

@@ -1,7 +1,7 @@
 # DrivingAI — Plano do projeto
 
 > **Nome do produto: LapsMate** (decidido a 19/12/2026; logótipo e decisão em `docs/nome/proposta-de-nomes.md` e `docs/marca/`). O repositório e o código continuam a chamar-se DrivingAI (nome interno, que se decidiu manter). Estado: planeamento (dezembro de 2026).
-> Maquetes: canvas "DrivingAI — maquetes da app e da web" (link no README).
+> Maquetes: canvas "LapsMate — maquetes da app e da web" (link no README). Marca: `docs/marca/BRAND-BOOK.md`.
 
 ## 1. Objetivo
 
@@ -158,6 +158,15 @@ Uma área pública no site (também ótima para SEO e para o tráfego pago):
 - **A IA usa-a como contexto:** quando o piloto faz uma pergunta ao engenheiro (ao vivo ou no debrief), a IA lê o que já foi dito nessa sessão e nas anteriores do fim de semana — ex.: "na qualificação disseste que a traseira fugia na curva 6; na corrida já melhorou?". No briefing seguinte lembra-se do que ficou combinado.
 - O áudio não é guardado por defeito — só o texto. O agente no PC envia a transcrição com as voltas; sem internet, guarda e envia depois.
 
+### 4.14 Histórico e comparação no tempo
+- **Tudo fica guardado enquanto a conta estiver ativa** (finalidade: comparar a evolução do piloto e da equipa): sessões, voltas, microsetores, setups, transcrição do rádio, licença e progresso — **de cada piloto e de cada equipa**.
+- **Contas inativas:** sem login há 2 anos, aviso por e-mail; sem resposta em 60 dias, os dados são apagados (valor configurável no Super Admin; texto a refletir na política de privacidade). O piloto pode também ligar a eliminação automática das transcrições do rádio (ex.: ao fim de 12 meses).
+- **Comparar com o passado:** filtros "há 1 semana", "há 1 mês", "há 1 ano" ou uma data à escolha, na mesma pista, carro e condições (seco/chuva). Mostra a diferença e onde se ganhou ou perdeu tempo (curvas, travagens, consistência).
+- **Vistas por período:** semana, mês e ano, com a melhor volta, a consistência e as competências dominadas em cada período.
+- **Equipa:** a mesma comparação para a equipa inteira (média e melhor de cada piloto) e por piloto, só visível para os membros atuais da equipa. A **transcrição do rádio de cada piloto é privada** por defeito (os colegas não a leem). Ao entrar numa equipa, o piloto vê o que os colegas vão poder ver.
+- **Dados:** voltas guardadas comprimidas; resumos por semana/mês/ano pré-calculados para os filtros serem rápidos. O piloto pode exportar e apagar o seu histórico (RGPD). Quando um piloto sai de uma equipa, os dados pessoais deixam de ser visíveis para ela e os resumos da equipa são **recalculados sem ele** (em equipas pequenas um agregado não é anónimo).
+- Maquete: "Web — o meu progresso".
+
 ### 4.15 O engenheiro adapta-se ao piloto (preferências com memória)
 - **O piloto manda no estilo**, por voz ou no painel: quando ouvir (à saída da curva ou antes dela na volta seguinte), quanto detalhe (só o essencial / normal / tudo), de que temas falar (travagem, velocidade, energia, pneus, combustível, diferenças), velocidade e volume da voz. Ex.: "diz-me antes da curva", "não me fales dos pneus", "fala menos".
 - **Fica guardado na memória do perfil**, como tudo o resto, e vale em todas as sessões e jogos.
@@ -170,6 +179,22 @@ Uma área pública no site (também ótima para SEO e para o tráfego pago):
 - **Sugere desafios** no painel e no briefing: "Em Spa estás a 1,2 s do teu ideal — o maior espaço para melhorar de todas as tuas pistas. Hoje um programa de 20 minutos na curva 1 e na Pouhon?"
 - **Mesmo numa boa volta, incentiva a ir além:** "Boa volta! Mas ainda há 0,4 s na travagem da 1 — vamos buscá-los?" Tom positivo, sem pressão; o piloto pode desligar as sugestões.
 - Liga-se aos programas de treino (4.5), à volta-alvo adaptável (4.6), ao histórico (4.14) e à licença (4.11).
+
+### 4.17 Condições: chuva, sol e temperatura
+O engenheiro adapta tudo às condições do momento, como um engenheiro real. O F1 25 envia o tempo (limpo, pouco nublado, nublado, chuva fraca, chuva forte, tempestade), a temperatura da pista e do ar e a previsão para os próximos minutos.
+- **Referências por condição:** a volta de referência, as placas de travagem, a mudança e a velocidade por curva são guardadas **por condição** (seco quente, seco fresco, chuva fraca, chuva forte). Nunca se compara uma volta à chuva com uma volta em seco.
+- **Chuva forte:** travar mais cedo (ex.: "Curva 1: com esta chuva trava nos 150"), evitar as zebras e a linha pintada, linha de chuva por fora onde há mais aderência, acelerar mais suave à saída, mudança acima nas curvas lentas.
+- **Chuva fraca / pista a secar:** avisa onde a pista ainda está molhada e onde já secou, quando há uma linha seca a formar-se e quando compensa trocar de pneus (intermédios ↔ chuva ↔ secos), com a previsão do jogo.
+- **Tempo a mudar a meio da sessão** (ex.: começa seco e chove a meio): o engenheiro avisa antes ("chuva dentro de 5 minutos"), muda de referência sozinho e diz o que muda nas travagens.
+- **Muito sol e calor:** pneus e travões aquecem mais, cuidado com a patinagem à saída das curvas lentas, gerir a temperatura dos pneus nas voltas de saída e entre voltas rápidas.
+- **Pouco sol e frio:** pneus demoram a aquecer, primeira volta com cuidado, travar um pouco mais cedo até os pneus estarem na temperatura.
+- O briefing antes de sair já fala das condições: "Pista a 42 °C: cuidado com a traseira na saída da 3."
+- No painel e no histórico, filtros por condição (seco/chuva e temperatura da pista).
+
+### 4.18 Resumo por voz no fim da sessão
+- Ao parar, o engenheiro faz um resumo curto por voz (e por escrito no painel): o que correu bem, **as 3 coisas a melhorar** (com curva e placa/velocidade) e o objetivo para a próxima sessão.
+- Fica na transcrição da sessão (4.13) e é usado no briefing da sessão seguinte.
+
 
 ## 5. Regras e regulamentos
 
@@ -387,7 +412,7 @@ Preço = custo médio por utilizador Pro × margem, medido na Fase 2. No site fi
 - RGPD: dados de telemetria são do utilizador; exportar e apagar conta.
 
 ## 10. Design
-- Tema escuro "pit wall"; laranja = tu, azul = referência, roxo = melhor volta. Detalhes na skill `design-web` e nas maquetes.
+- Fonte da verdade: `docs/marca/BRAND-BOOK.md` (pouca luz azul, nenhum azul; modo claro e escuro escolhidos pelo utilizador; piloto na cor do texto vs referência em cobre; roxo = melhor). Detalhes na skill `design-web` e nas maquetes.
 
 ## 11. Skills do projeto (`.claude/skills/`)
 `telemetria-f1-udp`, `telemetria-iracing-acc`, `regulamentos-e-parc-ferme`, `engenheiro-de-corrida`, `engenheiro-de-setup`, `supabase-dados`, `pagamentos-subscricoes`, `design-web`, `release-windows`, `equipa-virtual`. Plugin **Superpowers** ativo em `.claude/settings.json`.

@@ -21,6 +21,11 @@ description: Regras do engenheiro de corrida em tempo real — avisos de voz loc
 - Segurança e limites de pista nunca se silenciam (`Topic::mandatory`).
 - Aprender sozinho = propor ao piloto, nunca mudar às escondidas.
 
+## Condições (chuva, sol, temperatura)
+- Referências (volta, placas, mudança, velocidade por curva) guardadas **por condição**: seco quente / seco fresco / chuva fraca / chuva forte. Nunca comparar chuva com seco.
+- Pacote Session do F1 25: `weather` (0 limpo … 3 chuva fraca, 4 chuva forte, 5 tempestade), temperaturas da pista e do ar, previsão. Mudança de condição a meio da sessão → avisar antes e trocar de referência.
+- Chuva: travar mais cedo (dito pelas placas), evitar zebras/linhas pintadas, aceleração suave; pista a secar → linha seca e momento de trocar de pneus. Calor: patinagem e temperatura dos pneus/travões. Frio: pneus a aquecer na primeira volta.
+
 ## Quando falar
 - Nunca a meio de uma curva rápida: fila de mensagens com prioridade, faladas nas retas ou zonas calmas (detetadas pela posição na volta).
 - No máximo 1 mensagem por setor, salvo alertas críticos (pneu furado, dano, bandeira).
