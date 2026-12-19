@@ -14,8 +14,8 @@
    - **Lapcraft:** o lapcraft.app é uma app ativa de análise de voltas.
    - **Trailbrake:** o trailbrake.app é uma app de telemetria para motas.
    - **Pitcall:** o pitcall.app é um jogo de prognósticos de F1.
-   - **Outlap:** o .com está à venda num investidor de domínios.
-3. **Terceira ronda, nomes fáceis de dizer:** com "Pista" e "mate" (Pistamate, Curvamate, Lapsmate…). O utilizador escolheu **LapsMate**.
+   - **Outlap:** o .com está à venda por um investidor de domínios.
+3. **Terceira ronda, nomes fáceis de dizer:** nomes curtos com o sufixo "mate" (Pistamate, Curvamate, Lapsmate…). O utilizador escolheu **LapsMate**.
 
 ### Nomes descartados por conflito com concorrentes ou apps existentes
 | Nome | Porquê |
@@ -33,7 +33,7 @@
 |---|---|
 | lapsmate.com | livre |
 | lapsmate.app | livre |
-| lapsmate.pt | livre (sem registo DNS) |
+| lapsmate.pt | provavelmente livre (sem registo DNS; confirmar no DNS.PT) |
 
 ⚠️ **Por confirmar:** a disponibilidade final tem de ser confirmada no registo de domínios no momento da compra. Ainda **não registámos** nada.
 
@@ -46,7 +46,7 @@
 ![Logótipo LapsMate](../marca/logo/lapsmate-logo-transparente.png)
 
 - **Ideia:** as letras "L" e "M" desenhadas como o contorno de uma pista vista de cima, com um pequeno corretor vermelho e branco. O texto "LapsMate" vai em itálico, para sugerir velocidade.
-- **Cores:** grafite (~#222428), vermelho (~#CD1E26) e branco. Fundo claro (~#EEEEEC) ou escuro (~#0B0D10).
+- **Cores:** grafite (~#222428), vermelho (~#CD1E26) e branco. Fundo claro (~#EEEEEC) ou escuro (~#0B0D10). Estas são as cores da **marca** (logótipo, redes, anúncios). As cores da app e dos gráficos de dados (tema "pit wall" do `PLANO.md` e da skill `design-web`) são outra coisa e não mudam.
 - **Ficheiros** (`docs/marca/logo/`):
   - `lapsmate-logo-original.png`: imagem original gerada (1024×1024, fundo cinzento claro)
   - `lapsmate-logo-transparente.png`: logótipo com fundo transparente, para fundos claros
@@ -62,10 +62,13 @@
   1. Redesenhar em **vetor (SVG)**.
   2. Fazer uma **versão de ícone com traço mais grosso** para tamanhos pequenos.
   3. Fazer uma **versão de favicon** só com o "L" ou com o "LM" preenchido.
+  4. Pôr as **faixas brancas do corretor em branco opaco**. Nas versões transparentes atuais essas faixas ficam transparentes e, sobre fundos de cor, o corretor deixa de parecer vermelho e branco.
+  5. Nas maquetes, acertar o espaço entre o "z" e o ponto final em "Por voz." (vem do tipo de letra provisório).
 
 ### Origem e direitos
 - Gerado com IA através da **MuAPI** (modelo Ideogram v3, estilo "Design"), em 19/12/2026. Texto do pedido:
   > Modern monogram logo for a sim racing app called "LapsMate". Icon: interlocking letters L and M drawn as a top-down race track outline, with a short red-and-white kerb stripe on one corner. Wordmark "LapsMate" under the icon in a technical condensed sans-serif with slight italic for speed. Colors: red, white and graphite on light grey background. Flat vector, sharp, premium motorsport feel, no checkered flags, no real brands.
+- ⚠️ **Por confirmar:** os termos de uso comercial da MuAPI e do Ideogram para as imagens geradas.
 - ⚠️ Em vários países, uma imagem gerada só por IA pode não ter proteção de direitos de autor. Antes de registar o logótipo como **marca figurativa**, convém que um designer o redesenhe (com intervenção humana) e que se pesquisem logótipos parecidos.
 
 ## Próximos passos
