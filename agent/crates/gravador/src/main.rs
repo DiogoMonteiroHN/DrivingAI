@@ -280,36 +280,17 @@ fn data_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("drivingai-dados"))
 }
 
-fn ao_vivo(args: &[String]) -> Res {
-    let dir = data_dir();
-    let log = std::sync::Arc::new(drivingai_diag::Log::new());
-    let pc = drivingai_diag::pc_id(&dir).unwrap_or_else(|_| "sem-id".into());
-    drivingai_diag::install_panic_hook(log.clone(), dir.clone(), pc.clone());
-    log.info(
-        "app",
-        format!("arranque (ao-vivo, versão {})", env!("CARGO_PKG_VERSION")),
-    );
-    let r = ao_vivo_run(args, &log);
-    if let Err(e) = &r {
-        log.error("app", e.to_string());
-        let _ = log.flush_to_disk(&dir);
-        if let Ok(p) = drivingai_diag::Report::new(&pc, "erro", "ao-vivo", &e.to_string(), &log)
-            .save_pending(&dir.join("relatorios"))
-        {
-            eprintln!(
-                "Relatório de erro guardado em {} (sem dados pessoais).",
-                p.display()
-            );
-        }
-    }
-    r
+struct LiveOpts {
+    talk_action: u8,
+    lan: bool,
+    screen_port: u16,
+    speed: f64,
 }
 
-fn ao_vivo_run(args: &[String], log: &drivingai_diag::Log) -> Res {
-    use drivingai_engineer::{Decision, DriverPrefs, PttEvent};
-    use drivingai_live::{LiveConfig, LiveHub, LiveServer};
-    use drivingai_pipeline::Pipeline;
-
+/// Opções do `ao-vivo`. Um engano aqui é de quem escreve o comando, não um erro da app:
+/// não gera relatório.
+fn live_opts(args: &[String]) -> Result<LiveOpts, Box<dyn std::error::Error>> {
+    use drivingai_live::LiveConfig;
     check_args(
         args,
         &[
@@ -349,6 +330,51 @@ fn ao_vivo_run(args: &[String], log: &drivingai_diag::Log) -> Res {
             .filter(|v: &f64| *v > 0.0 && *v <= 100.0)
             .ok_or("--velocidade: >0 e ≤100")?,
     };
+    Ok(LiveOpts {
+        talk_action,
+        lan,
+        screen_port,
+        speed,
+    })
+}
+
+fn ao_vivo(args: &[String]) -> Res {
+    let opts = live_opts(args)?;
+    let dir = data_dir();
+    let log = std::sync::Arc::new(drivingai_diag::Log::new());
+    let pc = drivingai_diag::pc_id(&dir).unwrap_or_else(|_| drivingai_diag::random_id());
+    drivingai_diag::install_panic_hook(log.clone(), dir.clone(), pc.clone());
+    log.info(
+        "app",
+        format!("arranque (ao-vivo, versão {})", env!("CARGO_PKG_VERSION")),
+    );
+    let r = ao_vivo_run(args, opts, &log);
+    if let Err(e) = &r {
+        log.error("app", e.to_string());
+        let _ = log.flush_to_disk(&dir);
+        if let Ok(p) = drivingai_diag::Report::new(&pc, "erro", "ao-vivo", &e.to_string(), &log)
+            .save_pending(&dir.join("relatorios"))
+        {
+            eprintln!(
+                "Relatório de erro guardado em {} (sem dados pessoais).",
+                p.display()
+            );
+        }
+    }
+    r
+}
+
+fn ao_vivo_run(args: &[String], opts: LiveOpts, log: &drivingai_diag::Log) -> Res {
+    use drivingai_engineer::{Decision, DriverPrefs, PttEvent};
+    use drivingai_live::{LiveConfig, LiveHub, LiveServer};
+    use drivingai_pipeline::Pipeline;
+
+    let LiveOpts {
+        talk_action,
+        lan,
+        screen_port,
+        speed,
+    } = opts;
     let hub = LiveHub::new();
     let server = LiveServer::start(
         LiveConfig {

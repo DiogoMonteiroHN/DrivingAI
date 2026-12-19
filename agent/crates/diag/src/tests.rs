@@ -28,7 +28,7 @@ fn keeps_only_the_last_ten_minutes() {
 }
 
 #[test]
-fn never_grows_beyond_the_limit() {
+fn never_uses_more_memory_than_the_limit() {
     let log = Log::new();
     let t = 2_000_000_000;
     for i in 0..10_000u64 {
@@ -42,15 +42,28 @@ fn never_grows_beyond_the_limit() {
         t + 9_999,
         "guarda os mais recentes"
     );
-    // Linhas enormes são cortadas (com acentos, sem partir carácter).
-    log.push_at(t + 20_000, Level::Info, "app", "ç".repeat(5_000));
+    // Linhas enormes: cortadas e a memória reservada é a do texto cortado.
+    for i in 0..400u64 {
+        log.push_at(t + 20_000 + i, Level::Info, "app", "ç".repeat(50_000));
+    }
+    let real: usize = log
+        .snapshot()
+        .iter()
+        .map(|e| e.text.capacity() + std::mem::size_of::<Entry>())
+        .sum();
+    assert!(real <= MAX_BYTES, "memória real {real}");
     assert!(log.snapshot().last().unwrap().text.len() <= MAX_LINE + 4);
 }
 
 #[test]
 fn diagnostic_detail_only_when_turned_on_and_off_after_the_session() {
     let log = Log::new();
-    log.debug("telemetria", "detalhe");
+    let mut built = 0;
+    log.debug_with("telemetria", || {
+        built += 1;
+        "detalhe".into()
+    });
+    assert_eq!(built, 0, "o texto nem é criado");
     assert!(log.snapshot().is_empty());
     log.set_diagnostic(true);
     log.debug("telemetria", "detalhe");
@@ -63,21 +76,66 @@ fn diagnostic_detail_only_when_turned_on_and_off_after_the_session() {
 
 #[test]
 fn removes_personal_data() {
-    assert_eq!(
-        redact(r"não abri C:\Users\Diogo Silva\AppData\x.ogg"),
-        r"não abri C:\Users\…\AppData\x.ogg"
-    );
-    assert_eq!(
-        redact(r"C:\Users\diogo\AppData\x.ogg"),
-        r"C:\Users\…\AppData\x.ogg"
-    );
-    assert_eq!(redact("/home/diogo/voz/a.ogg"), "/home/…/voz/a.ogg");
-    assert_eq!(redact("/Users/ana/Library/x"), "/Users/…/Library/x");
-    assert_eq!(
-        redact("contacto: ana.silva@exemplo.pt, ok"),
-        "contacto: <e-mail> ok"
-    );
-    assert_eq!(redact("volta 3 @ 120 km/h"), "volta 3 @ 120 km/h");
+    let cases = [
+        (
+            r"não abri C:\Users\Diogo Silva\AppData\x.ogg",
+            r"não abri C:\Users\…\AppData\x.ogg",
+        ),
+        (r"C:\Users\diogo\AppData\x.ogg", r"C:\Users\…\AppData\x.ogg"),
+        (r"C:\USERS\DIOGO\voz\a.ogg", r"C:\USERS\…\voz\a.ogg"),
+        ("c:/users/diogo/voz/a.ogg", "c:/users/…/voz/a.ogg"),
+        (
+            r#""C:\\Users\\diogo\\voz\\a.ogg""#,
+            r#""C:\\Users\\…\\voz\\a.ogg""#,
+        ),
+        (r#""C:\\Users\\Zé\\voz""#, r#""C:\\Users\\…\\voz""#),
+        (
+            r"C:\documents and settings\diogo\x",
+            r"C:\documents and settings\…\x",
+        ),
+        (r"D:\Users\joão", r"D:\Users\…"),
+        (r"\\?\C:\Users\ana\x", r"\\?\C:\Users\…\x"),
+        (r"\\DIOGO-PC\Users\diogo\voz", r"\\…\Users\…\voz"),
+        ("/home/diogo/voz/a.ogg", "/home/…/voz/a.ogg"),
+        ("/Users/ana/Library/x", "/Users/…/Library/x"),
+        (
+            r"perfil em C:\Users\Diogo e voz em D:\voz\a.ogg",
+            r"perfil em C:\Users\… e voz em D:\voz\a.ogg",
+        ),
+        ("abri /home/diogo e depois x/y", "abri /home/… e depois x/y"),
+        (
+            "https://drivingai.app/home/painel ok",
+            "https://drivingai.app/home/painel ok",
+        ),
+        (
+            "contacto: ana.silva@exemplo.pt, ok",
+            "contacto: <e-mail>, ok",
+        ),
+        ("(diogo@hn.pt)", "(<e-mail>)"),
+        ("volta 3 @ 120 km/h", "volta 3 @ 120 km/h"),
+        ("pneus@95.2 ok", "pneus@95.2 ok"),
+        ("OneDrive - Empresa Lda", "OneDrive - Empresa Lda"),
+        ("", ""),
+    ];
+    for (input, want) in cases {
+        assert_eq!(redact(input), want, "{input}");
+    }
+    // Nunca rebenta, com acentos e separadores em qualquer sítio.
+    for s in [
+        r"\\",
+        r"\\\\",
+        r"\Users\",
+        r"\Users\\\",
+        "/home/",
+        "/home//é",
+        r"C:\\Users\\\\Zé",
+        "ç\\\\Users\\\\ç\\",
+        "@",
+        "a@",
+        "@b.pt",
+    ] {
+        let _ = redact(s);
+    }
     let log = Log::new();
     log.error("voz", r"falta C:\Users\diogo\voz\a.ogg de diogo@hn.pt");
     let t = &log.snapshot()[0].text;
@@ -112,6 +170,10 @@ fn report_has_no_personal_data_and_a_stable_anonymous_id() {
     let id = pc_id(&dir).unwrap();
     assert_eq!(id.len(), 32);
     assert_eq!(pc_id(&dir).unwrap(), id, "o mesmo PC, o mesmo id");
+    fs::write(dir.join("pc-id"), "estragado").unwrap();
+    let new = pc_id(&dir).unwrap();
+    assert_ne!(new, id);
+    assert_eq!(pc_id(&dir).unwrap(), new);
     let log = Log::new();
     log.info("telemetria", "jogo ligado (F1 25, formato 2026)");
     log.error("voz", r"não abri C:\Users\diogo\voz\a.ogg");
@@ -123,4 +185,49 @@ fn report_has_no_personal_data_and_a_stable_anonymous_id() {
     let p = r.save_pending(&dir.join("relatorios")).unwrap();
     assert!(fs::read_to_string(p).unwrap().starts_with('{'));
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn pending_reports_are_capped_and_never_overwrite_each_other() {
+    let dir = tmp("tecto");
+    let log = Log::new();
+    let r = Report::new("x", "erro", "app", "falhou", &log);
+    let mut saved = Vec::new();
+    for _ in 0..30 {
+        saved.push(r.save_pending(&dir).unwrap());
+    }
+    let left: Vec<PathBuf> = fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
+    assert_eq!(left.len(), MAX_PENDING_REPORTS);
+    // Ficam os mais recentes, todos com nomes diferentes.
+    for p in &saved[saved.len() - MAX_PENDING_REPORTS..] {
+        assert!(left.contains(p), "{p:?}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_poisoned_lock_does_not_turn_the_log_off() {
+    let log = std::sync::Arc::new(Log::new());
+    let l2 = log.clone();
+    let _ = std::thread::spawn(move || {
+        let _g = l2.ring.lock().unwrap();
+        panic!("rebenta com o bloqueio na mão");
+    })
+    .join();
+    assert!(log.ring.is_poisoned());
+    log.info("app", "continua");
+    assert_eq!(log.snapshot().len(), 1);
+}
+
+#[test]
+fn the_crash_log_never_waits_for_the_lock() {
+    let log = Log::new();
+    let g = log.ring.lock().unwrap();
+    let e = make_entry(1, 1, Level::Error, "app", "encravou".into());
+    assert!(!log.insert(e, true), "desiste em vez de esperar");
+    assert!(log.try_snapshot().is_empty());
+    drop(g);
 }
