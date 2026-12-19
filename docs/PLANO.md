@@ -292,6 +292,7 @@ O engenheiro adapta tudo às condições do momento, como um engenheiro real. O 
     - **Ao que o piloto está a fazer:** usa o serviço de transferências em segundo plano do próprio Windows (BITS), que só aproveita a internet que está livre e abranda sozinho quando outra aplicação precisa (jogos online, chamadas, streaming). Se começar outra sessão de jogo, o envio **pausa** e continua no fim.
     - **Ligações limitadas:** em redes com limite de dados (o Windows indica-o, ex.: hotspot do telemóvel) não envia, a não ser que o piloto autorize.
     - Nas definições: "enviar só quando o PC está parado", limite máximo de velocidade, ou enviar já.
+    - **No site (página dos clips), enquanto não chegaram todos:** a sessão aparece com o estado **"A receber clips… 3 de 8"** (com barra de progresso e tempo estimado), em vez de parecer vazia; os clips que já chegaram veem-se logo. Outros estados: "À espera do PC" (o PC está desligado ou sem internet — os clips estão guardados no PC e seguem quando ligar), "Em pausa durante o jogo", "Em pausa: internet com limite de dados". Quando acaba: "Todos os clips recebidos".
 - ⚠️ Confirmar as regras de vídeo dos jogos (EA, iRacing…) para partilhar imagens do jogo nas redes; para já, uso pessoal e partilha pelo próprio piloto.
 
 ### 4.28 Atualizações da app no Windows (decidido)
