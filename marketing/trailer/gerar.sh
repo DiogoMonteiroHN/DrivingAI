@@ -1,53 +1,57 @@
 #!/usr/bin/env bash
-# Trailer DrivingAI — 15 s, 1080x1920 (Reels/Stories), 30 fps.
-# Uso: ./gerar.sh [clip_de_jogo.mp4] [musica.mp3]
-#  - clip: gravação NOSSA do F1 25 (16:9). Sem clip, usa um fundo provisório.
-#  - música: opcional; tem de ser livre de direitos. Sem música, sai sem som.
+# Trailer LapsMate — 15 s, 1080x1920 (Reels/Stories), 30 fps. Segue docs/marca/BRAND-BOOK.md
+# (modo escuro grafite, sem azul, sem preto puro, Barlow + Inter, uma faixa de corretor).
+# Uso: ./gerar.sh [clip_de_jogo.mp4] [musica.mp3]   (INICIO=12 para começar no segundo 12)
+#  - clip: gravação NOSSA do F1 25 (16:9). Sem clip, usa fundo grafite liso.
+#  - música: opcional e livre de direitos. Sem música, sai sem som.
 set -euo pipefail
 cd "$(dirname "$0")"
 CLIP="${1:-}"; MUSICA="${2:-}"
 mkdir -p out
-B=/usr/share/fonts/opentype/inter/InterDisplay-Bold.otf
-M=/usr/share/fonts/opentype/inter/InterDisplay-Medium.otf
-R=/usr/share/fonts/opentype/inter/Inter-Regular.otf
-ACC=0xE10600   # vermelho de cronometragem
+TIT=fontes/BarlowSemiCondensed-BoldItalic.ttf   # títulos de marketing
+ETQ=/usr/share/fonts/opentype/inter/Inter-SemiBold.otf  # etiquetas
+TXT=/usr/share/fonts/opentype/inter/Inter-Medium.otf    # texto
+GRAF=0x2A2724; SUP=0x322F2B; LIN=0x47423B
+TEXTO=0xF4EFE6; TEXTO3=0xAFA698; CORRETOR=0xCD1E26
 
 if [[ -n "$CLIP" ]]; then
   IN=(-ss "${INICIO:-0}" -t 15 -i "$CLIP")
-  BASE="[0:v]scale=-2:1920,crop=1080:1920,fps=30,setsar=1,eq=brightness=-0.06:saturation=1.1"
+  BASE="[0:v]scale=-2:1920,crop=1080:1920,fps=30,setsar=1,drawbox=x=0:y=0:w=iw:h=ih:color=$GRAF@0.35:t=fill"
 else
-  IN=(-f lavfi -t 15 -i "gradients=s=1080x1920:c0=0x0b0d12:c1=0x1b2130:speed=0.02:r=30")
+  IN=(-f lavfi -t 15 -i "color=c=$GRAF:s=1080x1920:r=30")
   BASE="[0:v]setsar=1"
 fi
+IN+=(-loop 1 -t 15 -i marca/lapsmate-logo-escuro.png -loop 1 -t 15 -i marca/faixa-corretor.png)
 
-fade(){ # alpha com entrada/saída de 0,3 s entre $1 e $2
-  echo "if(lt(t,$1),0,if(lt(t,$1+0.3),(t-$1)/0.3,if(lt(t,$2-0.3),1,if(lt(t,$2),($2-t)/0.3,0))))"; }
+fade(){ echo "if(lt(t,$1),0,if(lt(t,$1+0.3),(t-$1)/0.3,if(lt(t,$2-0.3),1,if(lt(t,$2),($2-t)/0.3,0))))"; }
+aviso(){ # caixa do engenheiro: cantos retos, linha fina, barra vermelha
+  local a=$1 b=$2 f=$3 e="enable='between(t,$1,$2)'"
+  echo "drawbox=x=80:y=1180:w=920:h=160:color=$SUP@0.92:t=fill:$e,
+drawbox=x=80:y=1180:w=920:h=160:color=$LIN:t=2:$e,
+drawbox=x=80:y=1180:w=10:h=160:color=$CORRETOR:t=fill:$e,
+drawtext=fontfile=$ETQ:text='ENGENHEIRO':fontsize=28:fontcolor=$TEXTO3:x=130:y=1206:$e,
+drawtext=fontfile=$TXT:textfile=textos/$f:fontsize=50:fontcolor=$TEXTO:x=130:y=1256:alpha='$(fade $a $b)',"; }
 
 F="$BASE,
-drawbox=x=0:y=0:w=iw:h=ih:color=black@0.25:t=fill,
-drawtext=fontfile=$B:textfile=textos/01.txt:fontsize=104:fontcolor=white:line_spacing=10:x=(w-tw)/2:y=h*0.40:alpha='$(fade 0.2 3.0)',
-drawtext=fontfile=$M:textfile=textos/02.txt:fontsize=72:fontcolor=white:line_spacing=12:x=(w-tw)/2:y=h*0.42:alpha='$(fade 3.0 5.2)',
-drawbox=x=80:y=1180:w=920:h=150:color=black@0.65:t=fill:enable='between(t,5.2,8.0)',
-drawbox=x=80:y=1180:w=12:h=150:color=$ACC:t=fill:enable='between(t,5.2,8.0)',
-drawtext=fontfile=$R:text='ENGENHEIRO':fontsize=30:fontcolor=0xE10600:x=130:y=1200:enable='between(t,5.2,8.0)',
-drawtext=fontfile=$M:textfile=textos/03.txt:fontsize=50:fontcolor=white:x=130:y=1250:alpha='$(fade 5.2 8.0)',
-drawbox=x=80:y=1180:w=920:h=150:color=black@0.65:t=fill:enable='between(t,8.0,10.6)',
-drawbox=x=80:y=1180:w=12:h=150:color=$ACC:t=fill:enable='between(t,8.0,10.6)',
-drawtext=fontfile=$R:text='ENGENHEIRO':fontsize=30:fontcolor=0xE10600:x=130:y=1200:enable='between(t,8.0,10.6)',
-drawtext=fontfile=$M:textfile=textos/04.txt:fontsize=50:fontcolor=white:x=130:y=1250:alpha='$(fade 8.0 10.6)',
-drawtext=fontfile=$M:textfile=textos/05.txt:fontsize=36:fontcolor=white:x=(w-tw)/2:y=h*0.80:alpha='$(fade 8.4 10.6)',
-drawbox=x=0:y=0:w=iw:h=ih:color=black@0.75:t=fill:enable='gte(t,10.6)',
-drawtext=fontfile=$B:textfile=textos/06.txt:fontsize=150:fontcolor=white:x=(w-tw)/2:y=h*0.40:alpha='$(fade 10.8 15.4)',
-drawbox=x=390:y=ih*0.40+200:w=300:h=8:color=$ACC:t=fill:enable='gte(t,11.0)',
-drawtext=fontfile=$M:textfile=textos/07.txt:fontsize=48:fontcolor=0xE10600:x=(w-tw)/2:y=h*0.40+250:alpha='$(fade 11.2 15.4)',
-drawtext=fontfile=$R:textfile=textos/08.txt:fontsize=24:fontcolor=white@0.7:line_spacing=8:x=(w-tw)/2:y=h-170:enable='gte(t,10.8)',
-fade=t=in:st=0:d=0.3,fade=t=out:st=14.6:d=0.4,format=yuv420p[v]"
+drawtext=fontfile=$TIT:textfile=textos/01.txt:fontsize=120:fontcolor=$TEXTO:line_spacing=4:x=80:y=h*0.36:alpha='$(fade 0.2 5.0)',
+drawtext=fontfile=$TIT:textfile=textos/02.txt:fontsize=120:fontcolor=$TEXTO:x=80:y=h*0.36+290:alpha='$(fade 1.6 5.0)',
+$(aviso 5.0 7.8 03.txt)
+$(aviso 7.8 10.6 04.txt)
+drawtext=fontfile=$ETQ:textfile=textos/05.txt:fontsize=26:fontcolor=$TEXTO:x=(w-tw)/2:y=h*0.80:alpha='$(fade 6.0 10.6)',
+drawbox=x=0:y=0:w=iw:h=ih:color=$GRAF:t=fill:enable='gte(t,10.6)'[b];
+[1:v]scale=640:-1:flags=lanczos,format=rgba,fade=t=in:st=10.8:d=0.4:alpha=1[logo];
+[2:v]format=rgba,fade=t=in:st=11.2:d=0.4:alpha=1[faixa];
+[b][logo]overlay=(W-w)/2:560:enable='gte(t,10.6)'[c];
+[c][faixa]overlay=0:1480:enable='gte(t,10.6)',
+drawtext=fontfile=$ETQ:textfile=textos/07.txt:fontsize=40:fontcolor=$TEXTO:x=(w-tw)/2:y=1110:alpha='$(fade 11.4 15.4)',
+drawtext=fontfile=$TXT:textfile=textos/08.txt:fontsize=24:fontcolor=$TEXTO3:line_spacing=8:x=(w-tw)/2:y=h-170:enable='gte(t,10.8)',
+fade=t=in:st=0:d=0.3:color=$GRAF,fade=t=out:st=14.6:d=0.4:color=$GRAF,format=yuv420p[v]"
 F=$(echo "$F" | tr -d '\n')
 
-AUD=(); MAP=(-map "[v]" -an)
+MAP=(-map "[v]" -an); AUD=()
 if [[ -n "$MUSICA" ]]; then
-  AUD=(-i "$MUSICA"); N=1
-  MAP=(-map "[v]" -map "$N:a" -af "afade=t=in:d=0.5,afade=t=out:st=14:d=1" -c:a aac -b:a 192k -shortest)
+  AUD=(-i "$MUSICA")
+  MAP=(-map "[v]" -map "3:a" -af "afade=t=in:d=0.5,afade=t=out:st=14:d=1" -c:a aac -b:a 192k)
 fi
 ffmpeg -y -hide_banner -loglevel error "${IN[@]}" "${AUD[@]}" -filter_complex "$F" "${MAP[@]}" \
   -t 15 -c:v libx264 -preset slow -crf 18 -r 30 -movflags +faststart out/trailer-15s.mp4
