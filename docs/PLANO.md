@@ -366,9 +366,25 @@ Preço = custo médio por utilizador Pro × margem, medido na Fase 2. No site fi
 `telemetria-f1-udp`, `telemetria-iracing-acc`, `regulamentos-e-parc-ferme`, `engenheiro-de-corrida`, `engenheiro-de-setup`, `supabase-dados`, `pagamentos-subscricoes`, `design-web`, `release-windows`, `equipa-virtual`. Plugin **Superpowers** ativo em `.claude/settings.json`.
 
 ## 12. Decisões pendentes
-1. ~~Licença~~ → FSL-1.1-ALv2 + marca registada.
-2. ~~Pagamentos~~ → Stripe + Stripe Tax + software de faturação certificado, tudo configurável no Super Admin.
-3. ~~Modelo de IA~~ → duas camadas (rápido ao vivo, mais inteligente na cloud); fornecedores a testar.
-4. Nome e identidade do produto (mais tarde).
-5. Convites: uma vez ou mensal (configurável no Super Admin).
-6. Software de faturação (InvoiceXpress, Moloni, Vendus…).
+**Decidido:** licença FSL-1.1-ALv2 · Stripe + Stripe Tax + faturação certificada + Super Admin · IA em duas camadas · aprender com todos (anónimo) · voz masculina · PT-PT/PT-BR/ES/EN · euros com Adaptive Pricing · planos Grátis/Pro/Equipa (3 pilotos) · convites configuráveis · aceitação no registo · estilo v3.1.
+
+**Falta definir:**
+1. Nome do produto, logótipo e domínio.
+2. Empresa que vende (ENI ou Lda), NIF e morada para Termos e faturas; registo de IVA e OSS (UE); impostos no Brasil.
+3. Software de faturação (InvoiceXpress, Moloni, Vendus…).
+4. Preços, dias de teste grátis, benefício do convidado e convite uma vez vs mensal (depois de medir custos).
+5. Fornecedores de IA (rápido e cloud) e voz masculina PT-PT/PT-BR/ES/EN — testar e escolher.
+6. Próximo jogo depois do F1 25: iRacing ou ACC.
+7. Microsetores: 24 iguais ou um por curva/reta.
+8. Requisitos e pontos de cada licença (Kart → Elite).
+9. Confirmar no jogo o que o F1 25 deixa mudar em parc fermé e descarregar a especificação UDP oficial do F1 25.
+
+## 13. Melhorias ainda não planeadas (ideias)
+1. **Assistente de primeira configuração** na app: deteta os jogos instalados e mostra, passo a passo, como ligar a telemetria e associar o botão do volante.
+2. **Vídeo sincronizado com a telemetria:** gravar a sessão (ex.: OBS) e, no debrief, ver o vídeo da curva ao mesmo tempo que os dados.
+3. **Desafios semanais de volta rápida** por licença (com cartões para partilhar) — retenção e marketing.
+4. **Integração com Discord** para equipas e ligas (resultados, setups partilhados, avisos).
+5. **Beta fechada** com ~50 pilotos (iniciantes e rápidos) para medir ganhos reais e obter testemunhos verdadeiros para o site.
+6. **Modo offline** na app, com sincronização quando houver internet.
+7. **Paleta para daltónicos** no site e no ecrã ao vivo.
+8. **Métricas do produto** no Super Admin: retenção, décimas ganhas por utilizador, uso por funcionalidade.
