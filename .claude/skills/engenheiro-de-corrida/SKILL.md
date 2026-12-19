@@ -10,6 +10,10 @@ description: Regras do engenheiro de corrida em tempo real — avisos de voz loc
 - Orçamento do agente: < 1% CPU médio, < 100 MB RAM, 0% GPU. Nada de modelos de linguagem locais.
 - TTS local (Piper; Kokoro como opção) ou frases pré-geradas em cache. STT só enquanto o botão de push-to-talk está carregado.
 
+## Preferências de voz
+- Velocidade da fala, volume e quantidade de conversa ajustáveis nas definições e por comando de voz ("fala mais devagar/depressa", "mais alto/baixo", "só o essencial"). Aplicar de imediato e guardar no perfil.
+- Respeitar a quantidade escolhida: em "só o essencial" apenas segurança, limites de pista e o ponto principal por volta.
+
 ## Quando falar
 - Nunca a meio de uma curva rápida: fila de mensagens com prioridade, faladas nas retas ou zonas calmas (detetadas pela posição na volta).
 - No máximo 1 mensagem por setor, salvo alertas críticos (pneu furado, dano, bandeira).

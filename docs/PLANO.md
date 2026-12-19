@@ -107,6 +107,13 @@ Depois da sessão ou da corrida, o piloto abre o site e **fala com o engenheiro 
 - **Plano e custos:** Pro e Equipa, com limite de minutos de voz por mês (texto sem limite apertado); medir custo por minuto na Fase 2.
 - **Privacidade:** consentimento para o microfone; gravações de voz não guardadas por defeito (só a transcrição, se o piloto quiser).
 
+### 4.9 Voz à medida do piloto
+- **Velocidade da fala** (ex.: 0,8× a 1,5×), **volume** (independente do jogo) e **quantidade de conversa** (silencioso · só essencial · treinador) — nas definições da app e **por voz**, a qualquer momento: "fala mais depressa", "mais devagar", "mais alto", "mais baixo", "só o essencial".
+- Escolha de voz (masculina/feminina) por língua: PT-PT, PT-BR, ES, EN.
+- Saída de áudio configurável (auscultadores/colunas) e baixar o som do jogo enquanto o engenheiro fala (opcional, se o Windows o permitir sem afetar o jogo).
+- As preferências ficam no perfil do piloto e valem também no debrief da cloud.
+- Técnico: o TTS local (Piper) suporta velocidade (`length_scale`); volume aplicado na mistura de áudio do agente; frases em cache geradas por velocidade.
+
 ## 5. Regras e regulamentos
 
 Duas camadas; vale a mais restritiva:
