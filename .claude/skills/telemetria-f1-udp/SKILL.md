@@ -11,14 +11,13 @@ description: Ler e interpretar a telemetria UDP dos jogos EA SPORTS F1 (F1 24, F
 - Tamanhos exatos já implementados e testados: Motion 1325, Session 926, Lap Data 1399, Event 45, Car Telemetry 1448.
 - UDP Action 1–12 = `0x00100000 << (n-1)` — confirmado na especificação oficial.
 
-- A especificação oficial é publicada pela EA nos fóruns ("F1® 25 UDP Specification", e a versão do 2026 Season Pack). Guarda uma cópia em `docs/especificacoes/` e cita a versão no código.
-- Nunca adivinhar offsets: cada struct do parser tem de corresponder à especificação, com `#[repr(C, packed)]` e um teste com um pacote real gravado.
+- Nunca adivinhar offsets: ler campo a campo com o `Reader` seguro (sem `unsafe`, sem `repr(packed)`), na ordem da especificação, e testar que o pacote escrito no teste tem o tamanho exato da especificação.
 
 ## Regras do agente
 - Escutar em `127.0.0.1:20777` (configurável). O jogo escolhe o formato UDP (ex.: 2025) no menu de telemetria: ler `packetFormat` e `gameYear` do cabeçalho e recusar formatos desconhecidos com um aviso claro.
 - Frequência: o jogo envia até 60 Hz. O parser não pode alocar memória por pacote; reutilizar buffers.
 - Pacotes essenciais: Motion, Session, Lap Data, Event, Car Setups, Car Telemetry, Car Status, Car Damage, Session History, Tyre Sets.
-- Eventos (`Event`): tratar `BUTN` (botões) — `uint32 buttonStatus` com bit flags, incluindo "UDP Action 1–12" = `0x00100000` … `0x80000000` (cada uma o dobro da anterior; valores de uma cópia não oficial da especificação — confirmar na oficial). O utilizador associa uma UDP Action a um botão livre do volante nos controlos do jogo; o agente usa-a como push-to-talk.
+- Eventos (`Event`): tratar `BUTN` (botões) — `uint32 buttonStatus` com bit flags, incluindo "UDP Action 1–12" = `0x00100000` … `0x80000000` (cada uma o dobro da anterior; confirmado na especificação oficial). O utilizador associa uma UDP Action a um botão livre do volante nos controlos do jogo; o agente usa-a como push-to-talk.
 - Session: `m_parcFermeRules` (0 desligado, 1 ligado) e `m_ruleSet` dizem se o parc fermé está ativo. Infração ID 49 = "Parc Fermé change".
 - Car Setups (ID 5): só o próprio carro em multijogador.
 - Bug conhecido (F1 25): pacotes de botão antes do início da corrida podem vir com `gameYear`, `frameIdentifier` e `overallFrameIdentifier` a 0 — não usar esses campos para validar eventos de botão.
