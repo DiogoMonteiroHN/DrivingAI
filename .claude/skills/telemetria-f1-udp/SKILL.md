@@ -5,7 +5,12 @@ description: Ler e interpretar a telemetria UDP dos jogos EA SPORTS F1 (F1 24, F
 
 # Telemetria UDP dos jogos F1 (EA)
 
-## Fonte de verdade
+## Fonte de verdade (confirmada)
+- **Especificação oficial da EA:** "Data Output from F1 25: 2026 Season Pack" v1.2 — https://forums.ea.com/t5/s/tghpe58374/attachments/tghpe58374/f1-games-game-info-hub-en/61/10/Data%20Output%20from%20F1%2025%202026%20Season%20Pack%20(Season%208).pdf (não copiar o PDF para o repositório).
+- Formato usado: `m_packetFormat = 2026`, **24 carros** nos arrays, cabeçalho de 29 bytes, novo pacote 16 (Car Telemetry 2), zonas de asa ativa e DRS na Session, G-forces em int16/1000.
+- Tamanhos exatos já implementados e testados: Motion 1325, Session 926, Lap Data 1399, Event 45, Car Telemetry 1448.
+- UDP Action 1–12 = `0x00100000 << (n-1)` — confirmado na especificação oficial.
+
 - A especificação oficial é publicada pela EA nos fóruns ("F1® 25 UDP Specification", e a versão do 2026 Season Pack). Guarda uma cópia em `docs/especificacoes/` e cita a versão no código.
 - Nunca adivinhar offsets: cada struct do parser tem de corresponder à especificação, com `#[repr(C, packed)]` e um teste com um pacote real gravado.
 
