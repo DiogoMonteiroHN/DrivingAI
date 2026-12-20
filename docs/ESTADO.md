@@ -22,6 +22,7 @@
   - **Migrações aplicadas pelo Diogo:**
     - `20261220005000_debrief`: conferida pelo Diogo no SQL Editor (3 tabelas e 3 funções);
     - `20261220005100_debrief_config`: aplicada, segundo o Diogo. Conferida só indiretamente: a página gerou o código do servidor, o que usa `gerar_token_debrief`.
+    - `20261220007000_convites`: aplicada pela Conta A pelo conector do Supabase (20/12) e conferida: 2 tabelas com RLS e sem acesso direto, 3 funções só para quem tem sessão. Também conferido: a `20261220006000_setups_sem_ids` já estava aplicada.
   - **IA do debrief configurada, segundo o Diogo (20/12, noite):**
     - a chave da Anthropic e o código do servidor estão no Super Admin;
     - `DEBRIEF_SERVIDOR_TOKEN` está na Vercel, com novo deploy.
@@ -98,7 +99,6 @@
 - Confirmar a regra da equipa (proposta já no esquema): os colegas veem as sessões e voltas feitas **enquanto equipa** (depois de os dois entrarem), nunca o histórico de antes nem o rádio.
 - Domínio do site: definir `SITE_URL` (hoje o site assume https://lapsmate.com) e `ORIGENS_PERMITIDAS` da função `registar`.
 
-- **Convites (4.3):** aplicar a migração `20261220007000_convites.sql` no SQL Editor. Até lá, a página Convites diz que não foi possível criar o link e o registo por convite cria a conta na mesma, sem ligar a ninguém.
 - **Páginas legais (4.6):**
   - preencher Super Admin → Dados da empresa: nome legal, NIF, morada da sede, e-mail de contacto, e-mail de privacidade e entidade de resolução alternativa de litígios. Até lá, as páginas mostram `[NOME DA EMPRESA]`, etc.;
   - revisão por um jurista dos Termos, da Privacidade e dos Cookies (as páginas dizem que são rascunho);
@@ -114,7 +114,7 @@
   - apagar um perfil não apaga os ficheiros das voltas no Storage nem o utilizador do Auth;
   - a cache da voz (`voz-cache`) não tem prazo;
   - os relatórios de erro da app não têm opção para os desligar;
-  - `public_setups` mostrava o `user_id`: corrigido no código pela migração `20261220006000_setups_sem_ids.sql` (#200). **Confirmar que está aplicada em produção**; se não estiver, a Privacidade §4 fica curta (só fala do identificador junto da licença);
+  - `public_setups` mostrava o `user_id`: corrigido pela migração `20261220006000_setups_sem_ids.sql` (#200), confirmada em produção a 20/12 (grants de `public_setups` sem `user_id`/`lap_id`; `nome_publico` sem execução para anon/authenticated);
   - a licença pública dá o `user_id` a quem não tem conta, e a quem tem sessão dá a linha inteira (inclui `atualizado_em`, que mostra quando o piloto conduziu pela última vez): falta tirar por grants de colunas — a Privacidade promete "estamos a retirá-los";
   - `laps.partilhada` pode ser posta a verdadeiro pelo próprio através da API (sem botão no site) e abre a volta e as curvas a qualquer conta: retirar essa permissão ou fazer o botão com texto na Privacidade.
 ## Como continuar numa conta nova
