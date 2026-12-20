@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**16 de 63 passos feitos** · 21 em curso · 26 por fazer · progresso médio **47%** (média simples: todos os passos pesam o mesmo).
+**17 de 63 passos feitos** · 20 em curso · 26 por fazer · progresso médio **48%** (média simples: todos os passos pesam o mesmo).
 
-`█████████░░░░░░░░░░░` 47%
+`██████████░░░░░░░░░░` 48%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -16,8 +16,8 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 |---|---|---|
 | 0 · Planeamento | 6/6 | `██████████` 100% |
 | 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 83% |
-| 2 · Cloud e painel | 1/8 | `██████░░░░` 61% |
-| 3 · Engenheiro com IA | 0/14 | `█░░░░░░░░░` 12% |
+| 2 · Cloud e painel | 2/8 | `██████░░░░` 63% |
+| 3 · Engenheiro com IA | 0/14 | `█░░░░░░░░░` 14% |
 | 4 · Venda | 0/10 | `░░░░░░░░░░` 3% |
 | 5 · Mais jogos | 0/4 | `░░░░░░░░░░` 0% |
 | 6 · Línguas e vozes | 1/7 | `███████░░░` 74% |
@@ -32,12 +32,11 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Supabase: contas; tabelas; RLS** (70%) — Migrações em supabase/migrations (nada criado na cloud): países e zonas (UE-27 + BR; Super Admin com 2FA abre e fecha, a UE inteira; registo imutável), registo com morada obrigatória num país aberto, faturação e subscrições só pelo servidor, equipas (veem só o que se fez enquanto equipa), sessões, voltas, curvas, rádio privado, Storage privado (voltas e clips), relatórios de erro; RLS em todas as tabelas, testada num Postgres local (scripts/test-supabase.sh); 7 revisões de segurança. Falta: criar o projeto Supabase e aplicar; setups da comunidade; idade mínima
 - 🔄 **Painel: mapa do jogo; curvas; microsetores** (85%) — Site: As minhas sessões (#47), página de cada sessão (#49), tabela curva a curva (#51) com medidas enviadas pela app (#52), microsetores e volta ideal (#55), mapa da pista com as curvas numeradas (#58). Falta: nomes das pistas confirmados (o Diogo traz a especificação UDP oficial da EA)
 - 🔄 **Licença do piloto** (40%) — Motor (escada Kart → Elite; segurança, ritmo e consistência 0–100; pontos; requisitos) e tabelas. Página "A minha licença" (#67) com valores provisórios. Falta: calcular a partir de resumos validados pelo servidor (incidentes e km de corrida enviados pela app), mínimos por corrida e limite diário; cartão para partilhar
-- 🔄 **Histórico por piloto e equipa (há 1 semana / 1 mês / 1 ano)** (85%) — Resumos por piloto e da equipa. "O meu progresso" (#59) e "A minha equipa" (#66): colegas por pista com a melhor volta e a diferença para o 1.º. Falta: média por piloto na equipa
 - 🔄 **Dados no registo: morada validada sem custos (Photon; ViaCEP no Brasil)** (80%) — Número fiscal sem custos (NIF; NIF/NIE/CIF; CPF; CNPJ alfanumérico) e online (VIES; BrasilAPI, sem guardar dados dos sócios); morada (código postal dos 28 países; ViaCEP; Photon) testada com os serviços reais; função de registo no servidor (morada marcada validada sem corrida entre passos; CORS; limites). Falta: o formulário no site; configurar ORIGENS_PERMITIDAS
 - 🔄 **Biblioteca da comunidade: setups e voltas por carro; pista; chuva; temperatura** (30%) — Tabelas da biblioteca: setups partilhados (jogo, carro, pista, condição, temperatura, tipo, tempo), avaliações 1–5 (privadas; média pública; nunca ao próprio), cópias contadas uma vez, voltas abertas para estudar curva a curva (o piloto escolhe). Falta: páginas no site; validar setups pelas regras; ficheiros .sto/.json
-- 🔄 **Preferências do piloto com memória (quando falar; detalhe; temas; voz)** (70%) — Base no agente; preferências guardadas no PC (#70); a seguir a conta de PC para PC (em revisão). Falta: aprender com o uso
+- 🔄 **Preferências do piloto com memória (quando falar; detalhe; temas; voz)** (80%) — Base no agente; preferências guardadas no PC (#70) e na conta, de PC para PC (#76). Falta: aprender com o uso
 - 🔄 **Condições: chuva forte/fraca; pista a secar; calor; frio** (20%) — Referência por condição feita no agente (§4.17)
-- 🔄 **Resumo por voz no fim da sessão** (80%) — Resumo por voz no fim da sessão: voltas, melhor volta, volta ideal, 3 curvas a melhorar e objetivo; só na condição de agora; fica na transcrição (PR #71, em CI). Falta: "o que correu bem" e as frases gravadas (Conta B)
+- 🔄 **Resumo por voz no fim da sessão** (90%) — Resumo por voz no fim da sessão (#71, #77): voltas, melhor volta, volta ideal, o que correu bem, 3 curvas a melhorar e objetivo; só na condição de agora; fica na transcrição. Falta: as frases gravadas nas 4 línguas (Conta B; a rede do ambiente dela não chega ao MuAPI/Whisper)
 - 🔄 **Site de vendas (4 línguas; claro/escuro; cookies; pixels)** (30%) — Esqueleto no main (#33): /pt, /br, /es, /en; CSP com nonce e cabeçalhos de segurança; tema claro/escuro do utilizador; 404 em cada língua; hreflang e canonical. Contas: entrar com link por e-mail (sem palavra-passe), verificação em dois passos, ligar o PC à conta (#39, #41). Falta: domínio; páginas de preços, registo e legais; cookies e pixels; publicar na Vercel
 - 🔄 **Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB)** (80%) — Glossário escrito para PT-PT, PT-BR, ES-ES e EN-GB (docs/localizacao/glossario-corrida.md). Falta: revisão por um nativo de cada país
 - 🔄 **Vozes PT-BR (engenheiro brasileiro)** (95%) — 670/670 frases PT-BR gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Brasil
@@ -85,7 +84,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 3 | Painel: mapa do jogo; curvas; microsetores | 85 | Site: As minhas sessões (#47), página de cada sessão (#49), tabela curva a curva (#51) com medidas enviadas pela app (#52), microsetores e volta ideal (#55), mapa da pista com as curvas numeradas (#58). Falta: nomes das pistas confirmados (o Diogo traz a especificação UDP oficial da EA) |
 | 🔄 | 4 | Licença do piloto | 40 | Motor (escada Kart → Elite; segurança, ritmo e consistência 0–100; pontos; requisitos) e tabelas. Página "A minha licença" (#67) com valores provisórios. Falta: calcular a partir de resumos validados pelo servidor (incidentes e km de corrida enviados pela app), mínimos por corrida e limite diário; cartão para partilhar |
 | ⬜ | 5 | Medir custos por utilizador | 0 |  |
-| 🔄 | 6 | Histórico por piloto e equipa (há 1 semana / 1 mês / 1 ano) | 85 | Resumos por piloto e da equipa. "O meu progresso" (#59) e "A minha equipa" (#66): colegas por pista com a melhor volta e a diferença para o 1.º. Falta: média por piloto na equipa |
+| ✅ | 6 | Histórico por piloto e equipa (há 1 semana / 1 mês / 1 ano) | 100 | Resumos por piloto e da equipa; "O meu progresso" (#59); "A minha equipa" (#66) com a melhor volta, a diferença para o 1.º e a média de cada piloto (#80) |
 | 🔄 | 7 | Dados no registo: morada validada sem custos (Photon; ViaCEP no Brasil) | 80 | Número fiscal sem custos (NIF; NIF/NIE/CIF; CPF; CNPJ alfanumérico) e online (VIES; BrasilAPI, sem guardar dados dos sócios); morada (código postal dos 28 países; ViaCEP; Photon) testada com os serviços reais; função de registo no servidor (morada marcada validada sem corrida entre passos; CORS; limites). Falta: o formulário no site; configurar ORIGENS_PERMITIDAS |
 | 🔄 | 8 | Biblioteca da comunidade: setups e voltas por carro; pista; chuva; temperatura | 30 | Tabelas da biblioteca: setups partilhados (jogo, carro, pista, condição, temperatura, tipo, tempo), avaliações 1–5 (privadas; média pública; nunca ao próprio), cópias contadas uma vez, voltas abertas para estudar curva a curva (o piloto escolhe). Falta: páginas no site; validar setups pelas regras; ficheiros .sto/.json |
 
@@ -99,10 +98,10 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | ⬜ | 4 | Programas de treinos livres | 0 |  |
 | ⬜ | 5 | Equipa virtual completa e spotter | 0 |  |
 | ⬜ | 6 | Perfil de estilo e volta-alvo adaptável | 0 |  |
-| 🔄 | 7 | Preferências do piloto com memória (quando falar; detalhe; temas; voz) | 70 | Base no agente; preferências guardadas no PC (#70); a seguir a conta de PC para PC (em revisão). Falta: aprender com o uso |
+| 🔄 | 7 | Preferências do piloto com memória (quando falar; detalhe; temas; voz) | 80 | Base no agente; preferências guardadas no PC (#70) e na conta, de PC para PC (#76). Falta: aprender com o uso |
 | ⬜ | 8 | Desafios: pistas e curvas com mais margem para melhorar | 0 |  |
 | 🔄 | 9 | Condições: chuva forte/fraca; pista a secar; calor; frio | 20 | Referência por condição feita no agente (§4.17) |
-| 🔄 | 10 | Resumo por voz no fim da sessão | 80 | Resumo por voz no fim da sessão: voltas, melhor volta, volta ideal, 3 curvas a melhorar e objetivo; só na condição de agora; fica na transcrição (PR #71, em CI). Falta: "o que correu bem" e as frases gravadas (Conta B) |
+| 🔄 | 10 | Resumo por voz no fim da sessão | 90 | Resumo por voz no fim da sessão (#71, #77): voltas, melhor volta, volta ideal, o que correu bem, 3 curvas a melhorar e objetivo; só na condição de agora; fica na transcrição. Falta: as frases gravadas nas 4 línguas (Conta B; a rede do ambiente dela não chega ao MuAPI/Whisper) |
 | ⬜ | 11 | Cansaço e concentração | 0 | §4.19 |
 | ⬜ | 12 | Duelo com colega curva a curva | 0 | §4.20 |
 | ⬜ | 13 | Plano de corrida antes de começar | 0 | §4.24 |
@@ -146,6 +145,13 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#77](https://github.com/DiogoMonteiroHN/DrivingAI/pull/77) — Passo 3.10: o que correu bem no resumo
+- 2026-12-20 · [#80](https://github.com/DiogoMonteiroHN/DrivingAI/pull/80) — Passo 2.6: média de cada piloto na equipa
+- 2026-12-20 · [#79](https://github.com/DiogoMonteiroHN/DrivingAI/pull/79) — EM-CURSO: frases finais do resumo para a Conta B; singular da licença feito; estado da Conta A
+- 2026-12-20 · [#78](https://github.com/DiogoMonteiroHN/DrivingAI/pull/78) — Licença: singular quando falta 1 ponto ou 1 corrida limpa (pedido da Conta B)
+- 2026-12-20 · [#76](https://github.com/DiogoMonteiroHN/DrivingAI/pull/76) — Passo 3.7: preferências do piloto na conta
+- 2026-12-20 · [#71](https://github.com/DiogoMonteiroHN/DrivingAI/pull/71) — Passo 3.10: resumo por voz no fim da sessão
+- 2026-12-20 · [#75](https://github.com/DiogoMonteiroHN/DrivingAI/pull/75) — Progresso: 1.12, 2.4, 2.6, 3.7 e 3.10 (20/12, 14:10)
 - 2026-12-20 · [#74](https://github.com/DiogoMonteiroHN/DrivingAI/pull/74) — EM-CURSO: tarefa 2 da Conta B feita (#68)
 - 2026-12-20 · [#68](https://github.com/DiogoMonteiroHN/DrivingAI/pull/68) — Rever textos do painel nas 4 línguas (só texto)
 - 2026-12-20 · [#73](https://github.com/DiogoMonteiroHN/DrivingAI/pull/73) — Progresso: vozes PT-BR/ES-ES/EN-GB a 95 % (#62); EM-CURSO: estado das tarefas da Conta B e pedidos à Conta A
@@ -179,10 +185,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#44](https://github.com/DiogoMonteiroHN/DrivingAI/pull/44) — Passo 13: Super Admin lê os relatórios de erro
 - 2026-12-20 · [#43](https://github.com/DiogoMonteiroHN/DrivingAI/pull/43) — Passo 2.2: Os meus PCs (lista com Desligar)
 - 2026-12-20 · [#42](https://github.com/DiogoMonteiroHN/DrivingAI/pull/42) — Progresso e estado (20/12, 02:45)
-- 2026-12-20 · [#41](https://github.com/DiogoMonteiroHN/DrivingAI/pull/41) — Passo 2.2 (parte 2b): verificação em dois passos no site
-- 2026-12-20 · [#39](https://github.com/DiogoMonteiroHN/DrivingAI/pull/39) — Passo 2.2 (parte 2): entrar no site e ligar o PC à conta (site)
-- 2026-12-20 · [#38](https://github.com/DiogoMonteiroHN/DrivingAI/pull/38) — Progresso e estado (20/12, madrugada)
-- 2026-12-20 · [#36](https://github.com/DiogoMonteiroHN/DrivingAI/pull/36) — Passo 13 (parte 4): a app envia os relatórios de erro para a cloud
-- 2026-12-20 · [#32](https://github.com/DiogoMonteiroHN/DrivingAI/pull/32) — Vozes: biblioteca PT-PT completa (670 frases) e ativa, scripts com limite de custo
-- 2026-12-20 · [#37](https://github.com/DiogoMonteiroHN/DrivingAI/pull/37) — Passo 2.2 (parte 1): ligar a app à conta com um código (servidor)
-- 2026-12-20 · [#34](https://github.com/DiogoMonteiroHN/DrivingAI/pull/34) — Passo 13 (parte 3): relatórios de erro na cloud
