@@ -226,6 +226,56 @@
             "micRede": "O reconhecimento de voz do browser precisa de internet e não respondeu. Tenta de novo ou escreve."
           }
         }
+      },
+      "setupIa": {
+        "titulo": "Setup sugerido pelo engenheiro",
+        "texto": "O engenheiro olha para os tempos, as curvas e o setup desta sessão e sugere alterações. Só aparecem as que as regras deixam fazer agora (parc fermé) e com valores que existem no jogo.",
+        "pedir": "Pedir sugestões de setup",
+        "pedirOutra": "Pedir sugestões novas",
+        "aPensar": "O engenheiro está a analisar a sessão… pode demorar até um minuto.",
+        "resumo": "O que o engenheiro viu",
+        "alteracoes": "Alterações sugeridas",
+        "semAlteracoes": "O engenheiro não sugere alterações para esta sessão.",
+        "semValores": "Ainda não há valores conhecidos no jogo para os parâmetros que se podem mudar agora, por isso o engenheiro não sugere nada. Os valores vêm dos setups que os pilotos enviam e vão aparecendo com o tempo.",
+        "rejeitadas": "{n} sugestões da IA ficaram de fora porque as regras não as deixam ou o valor não existe no jogo.",
+        "rejeitada1": "1 sugestão da IA ficou de fora porque as regras não a deixam ou o valor não existe no jogo.",
+        "pedidaEm": "Sugestão pedida em {d}.",
+        "pronto": "Sugestões prontas.",
+        "avisos": "Avisos do engenheiro",
+        "regras": "Regras deste momento",
+        "doSetup": "A partir do setup da volta {n}.",
+        "aviso": "O engenheiro é uma IA e pode enganar-se: experimenta as alterações em pista antes de confiares nelas.",
+        "provisorio": "Os valores possíveis vêm dos setups de outros pilotos (provisório, até se medirem os limites do jogo).",
+        "para": "Para que sessão é este setup?",
+        "escolher": "Escolhe a sessão",
+        "pedidoPara": "Pedido para: {s}.",
+        "sessoes": {
+          "treino": "Treino",
+          "qualificacao": "Qualificação (antes de sair para a Q1)",
+          "qualificacao_iniciada": "Qualificação já começada (Q2 ou Q3)",
+          "sprint": "Sprint",
+          "corrida": "Corrida",
+          "contra_relogio": "Contrarrelógio"
+        },
+        "codigos": {
+          "parc_ferme": "Parc fermé: depois da qualificação só se podem mudar alguns parâmetros.",
+          "parc_ferme_a_seguir": "A seguir vem o parc fermé: escolhe já um setup que sirva para a qualificação e para a corrida.",
+          "jogo_por_confirmar": "As regras do jogo ainda não estão confirmadas numa fonte oficial.",
+          "regra_por_confirmar": "Há regras do regulamento ainda por confirmar numa fonte oficial.",
+          "excecao_por_confirmar": "Há uma exceção às regras ainda por confirmar numa fonte oficial.",
+          "regras_do_jogo": "Estás a seguir só as regras do jogo, não o regulamento real.",
+          "outros_permitidos": "O regulamento deixa fazer outras mudanças que não são de setup.",
+          "consequencia": "Mudar o que está fechado em parc fermé tem penalização."
+        },
+        "erros": {
+          "para": "Escolhe para que sessão é o setup: com parc fermé, mudam as alterações permitidas.",
+          "plano": "As sugestões de setup do engenheiro são dos planos Pro e Equipa.",
+          "limite": "Limite de pedidos atingido por agora. Tenta mais tarde.",
+          "configurar": "As sugestões de setup ainda não estão disponíveis. Tenta mais tarde.",
+          "semRegras": "Ainda não há regras para este jogo ou esta época, por isso o engenheiro não sugere nada.",
+          "demorado": "O engenheiro está a demorar. Recarrega a página daqui a um minuto; se a sugestão não aparecer, pede outra vez.",
+          "falhou": "Não foi possível falar com o engenheiro. Tenta de novo."
+        }
       }
     },
     "nav": {
