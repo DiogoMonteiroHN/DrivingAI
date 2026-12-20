@@ -15,7 +15,12 @@ export type ResultadoSetupIa = {
   /** Quantos parâmetros a IA podia mudar (0 = ainda sem valores conhecidos no jogo). */
   sugeriveis: number;
   voltaDoSetup: number | null;
+  /** Para que sessão foi pedido (treino, qualificacao, sprint, corrida, contra_relogio). */
+  para: string | null;
 };
+
+/** As sessões que o piloto pode escolher como destino do setup (ids das regras). */
+export const PARA = ["treino", "qualificacao", "sprint", "corrida", "contra_relogio"] as const;
 
 const MAX = 48;
 const texto = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
@@ -49,7 +54,13 @@ export function lerResultado(v: unknown): ResultadoSetupIa | null {
     parcFerme: o.parc_ferme === true,
     sugeriveis: o.sugeriveis.length,
     voltaDoSetup: Number.isInteger(o.volta_do_setup) ? (o.volta_do_setup as number) : null,
+    para: paraDe(o.contexto),
   };
+}
+
+function paraDe(c: unknown): string | null {
+  const p = c && typeof c === "object" ? (c as { para?: unknown }).para : null;
+  return typeof p === "string" && (PARA as readonly string[]).includes(p) ? p : null;
 }
 
 /** Pressões dos pneus (ids das regras) → a roda no dicionário da biblioteca. */

@@ -18,6 +18,7 @@ test("lerResultado: lê o que a função devolve e ignora o que está estragado"
     parc_ferme: true,
     sugeriveis: ["asa_frente", "asa_tras"],
     volta_do_setup: 4,
+    contexto: { para: "corrida", lingua: "pt-PT" },
   });
   assert.deepEqual(r, {
     resumo: "Subviragem.",
@@ -31,7 +32,9 @@ test("lerResultado: lê o que a função devolve e ignora o que está estragado"
     parcFerme: true,
     sugeriveis: 2,
     voltaDoSetup: 4,
+    para: "corrida",
   });
+  assert.equal(lerResultado({ aceites: [], sugeriveis: [], contexto: { para: "final" } })?.para, null);
   assert.equal(lerResultado(null), null);
   assert.equal(lerResultado({ aceites: "x", sugeriveis: [] }), null);
   assert.equal(lerResultado({ aceites: [], sugeriveis: [] })?.sugeriveis, 0);

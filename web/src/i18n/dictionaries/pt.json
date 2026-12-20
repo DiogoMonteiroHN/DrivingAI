@@ -243,6 +243,16 @@
         "doSetup": "A partir do setup da volta {n}.",
         "aviso": "O engenheiro é uma IA e pode enganar-se: experimenta as alterações em pista antes de confiares nelas.",
         "provisorio": "Os valores possíveis vêm dos setups de outros pilotos (provisório, até se medirem os limites do jogo).",
+        "para": "Para que sessão é este setup?",
+        "escolher": "Escolhe a sessão",
+        "pedidoPara": "Pedido para: {s}.",
+        "sessoes": {
+          "treino": "Treino",
+          "qualificacao": "Qualificação",
+          "sprint": "Sprint",
+          "corrida": "Corrida",
+          "contra_relogio": "Contrarrelógio"
+        },
         "codigos": {
           "parc_ferme": "Parc fermé: depois da qualificação só se podem mudar alguns parâmetros.",
           "parc_ferme_a_seguir": "A seguir vem o parc fermé: escolhe já um setup que sirva para a qualificação e para a corrida.",
@@ -254,6 +264,7 @@
           "consequencia": "Mudar o que está fechado em parc fermé tem penalização."
         },
         "erros": {
+          "para": "Escolhe para que sessão é o setup: com parc fermé, mudam as alterações permitidas.",
           "plano": "As sugestões de setup do engenheiro são dos planos Pro e Equipa.",
           "limite": "Limite de pedidos atingido por agora. Tenta mais tarde.",
           "configurar": "As sugestões de setup ainda não estão disponíveis. Tenta mais tarde.",

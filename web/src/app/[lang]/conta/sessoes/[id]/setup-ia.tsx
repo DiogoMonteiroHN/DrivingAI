@@ -1,13 +1,14 @@
 "use client";
 
 import { useActionState } from "react";
-import { nomeParametro, type ResultadoSetupIa, valorSetup } from "@/lib/setup-ia";
+import { nomeParametro, PARA, type ResultadoSetupIa, valorSetup } from "@/lib/setup-ia";
 import { type EstadoSetupIa, pedirSetupIa } from "./setup-ia-acoes";
 
 type Textos = {
   texto: string; pedir: string; pedirOutra: string; aPensar: string; resumo: string; alteracoes: string;
   semAlteracoes: string; semValores: string; rejeitadas: string; avisos: string; regras: string; doSetup: string;
-  aviso: string; provisorio: string;
+  aviso: string; provisorio: string; para: string; escolher: string; pedidoPara: string;
+  sessoes: Record<string, string>;
   codigos: Record<string, string>;
   erros: Record<string, string>;
 };
@@ -38,6 +39,17 @@ export function SetupIa({ lang, sessao, inicial, semPlano, t, nomes, sep }: {
       <form action={acao} className="flex flex-col gap-3">
         <input type="hidden" name="lang" value={lang} />
         <input type="hidden" name="sessao" value={sessao} />
+        <label htmlFor="setup-ia-para" className="font-semibold">{t.para}</label>
+        <select
+          id="setup-ia-para"
+          name="para"
+          required
+          defaultValue=""
+          className="min-h-11 w-fit rounded-lg border border-linha-forte bg-fundo px-3"
+        >
+          <option value="" disabled>{t.escolher}</option>
+          {PARA.map((p) => <option key={p} value={p}>{t.sessoes[p] ?? p}</option>)}
+        </select>
         {estado.erro && (
           <p role="alert" className="border-l-4 border-vermelho-dado p-3">{t.erros[estado.erro] ?? t.erros.falhou}</p>
         )}
@@ -60,6 +72,7 @@ function Resultado({ r, t, nomes, sep }: { r: ResultadoSetupIa; t: Textos; nomes
   }
   return (
     <div className="flex flex-col gap-3">
+      {r.para && <p className="text-sm text-texto-3">{t.pedidoPara.replace("{s}", t.sessoes[r.para] ?? r.para)}</p>}
       {r.resumo && (
         <div>
           <h3 className="font-titulo text-xl font-bold">{t.resumo}</h3>

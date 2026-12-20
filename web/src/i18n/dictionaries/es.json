@@ -243,6 +243,16 @@
         "doSetup": "A partir del reglaje de la vuelta {n}.",
         "aviso": "El ingeniero es una IA y puede equivocarse: prueba los cambios en pista antes de fiarte de ellos.",
         "provisorio": "Los valores posibles salen de los reglajes de otros pilotos (provisional, hasta medir los límites del juego).",
+        "para": "¿Para qué sesión es este reglaje?",
+        "escolher": "Elige la sesión",
+        "pedidoPara": "Pedido para: {s}.",
+        "sessoes": {
+          "treino": "Libres",
+          "qualificacao": "Clasificación",
+          "sprint": "Sprint",
+          "corrida": "Carrera",
+          "contra_relogio": "Contrarreloj"
+        },
         "codigos": {
           "parc_ferme": "Parc fermé: después de la clasificación solo se pueden cambiar algunos parámetros.",
           "parc_ferme_a_seguir": "Después viene el parc fermé: elige ya un reglaje que sirva para la clasificación y para la carrera.",
@@ -254,6 +264,7 @@
           "consequencia": "Cambiar lo que está cerrado en parc fermé tiene penalización."
         },
         "erros": {
+          "para": "Elige para qué sesión es el reglaje: con parc fermé cambian los cambios permitidos.",
           "plano": "Las sugerencias de reglaje del ingeniero son de los planes Pro y Equipo.",
           "limite": "Límite de peticiones alcanzado por ahora. Inténtalo más tarde.",
           "configurar": "Las sugerencias de reglaje aún no están disponibles. Inténtalo más tarde.",
