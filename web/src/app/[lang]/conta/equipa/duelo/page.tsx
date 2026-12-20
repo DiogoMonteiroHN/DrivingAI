@@ -63,8 +63,11 @@ export default async function DueloPage({ params, searchParams }: PageProps<"/[l
     [rotuloPista(o.pista, d.conta.sessoes.pistaId, lang, o.jogo), o.carro, condicoes[o.condicao] ?? o.condicao].join(" · ");
   const link = (o: OpcaoDuelo) =>
     `/${lang}/conta/equipa/duelo?equipa=${equipa?.id}&a=${o.minha_volta}&b=${o.volta_colega}`;
-  const grupos = [...new Map(opcoes.map((o) => [tituloGrupo(o), [] as OpcaoDuelo[]])).entries()];
-  for (const o of opcoes) grupos.find(([k]) => k === tituloGrupo(o))?.[1].push(o);
+  // Agrupado pelo jogo, pista, carro e condição (não pelo título: dois jogos podem dar o mesmo).
+  const chave = (o: OpcaoDuelo) => JSON.stringify([o.jogo, o.pista, o.carro, o.condicao]);
+  const porChave = new Map<string, OpcaoDuelo[]>();
+  for (const o of opcoes) porChave.set(chave(o), [...(porChave.get(chave(o)) ?? []), o]);
+  const grupos = [...porChave.values()];
   const curvaLonga = d.conta.sessoes.curvas.curvaLonga;
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
@@ -103,9 +106,9 @@ export default async function DueloPage({ params, searchParams }: PageProps<"/[l
             <nav aria-labelledby="duelo-escolher" className="flex flex-col gap-3">
               <h2 id="duelo-escolher" className="font-titulo text-2xl font-bold">{t.escolher}</h2>
               <ul className="flex flex-col gap-3">
-                {grupos.map(([titulo, os]) => (
-                  <li key={titulo} className="flex flex-col gap-1">
-                    <span className="text-sm text-texto-3">{titulo}</span>
+                {grupos.map((os) => (
+                  <li key={chave(os[0])} className="flex flex-col gap-1">
+                    <span className="text-sm text-texto-3">{tituloGrupo(os[0])}</span>
                     <ul className="flex flex-wrap gap-2">
                       {os.map((o) => {
                         const atual = o === escolhida;
@@ -129,7 +132,7 @@ export default async function DueloPage({ params, searchParams }: PageProps<"/[l
           {escolhida && duelo && (
             <>
               <Cartao titulo={tituloGrupo(escolhida)} idTitulo="duelo-resumo">
-                <p className="text-lg">{fraseResumo(ondeMaisPerco(duelo.curvas), escolhida.colega, sep, t)}</p>
+                <p className="text-lg">{fraseResumo(ondeMaisPerco(duelo.curvas), duelo.curvas.filter((c) => c.perdaMs !== null).length, escolhida.colega, sep, t)}</p>
                 <dl className="grid grid-cols-2 gap-3 tabular-nums">
                   <div>
                     <dt className="text-sm text-texto-3">{t.tu}</dt>

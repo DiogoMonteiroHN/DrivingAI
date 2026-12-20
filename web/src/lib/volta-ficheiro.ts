@@ -48,7 +48,10 @@ const MAX_PISTA_M = 30_000;
 /** Lê o ficheiro comprimido. `null` se não for um ficheiro de volta válido. */
 export function lerVolta(ficheiro: Uint8Array): VoltaFicheiro | null {
   if (ficheiro.byteLength === 0 || ficheiro.byteLength > MAX_FICHEIRO) return null;
-  if (!zstdDecompressSync) return null;
+  if (!zstdDecompressSync) {
+    console.warn("volta-ficheiro: este Node não tem zstd (precisa do 22.15 ou mais recente)");
+    return null;
+  }
   let raw: Buffer;
   try {
     // Nunca descomprimir mais do que o maior ficheiro válido possível.

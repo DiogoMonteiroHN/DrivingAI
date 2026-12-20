@@ -40,6 +40,9 @@ insert into public.sessions (id, user_id, jogo, ano_regras, pista, carro, tipo_s
   -- Joana: agora (conta) e antes de entrar (não conta).
   ('00000000-0000-0000-0000-0000000042c1', '00000000-0000-0000-0000-0000000004a2', 'f1-25', 2026, 'pista:5', 'f1', 'treino', '{"inicio":"seco"}', now()),
   ('00000000-0000-0000-0000-0000000042c2', '00000000-0000-0000-0000-0000000004a2', 'f1-25', 2026, 'pista:5', 'f1', 'treino', '{"inicio":"seco"}', now() - interval '2 hours'),
+  -- Sem condição conhecida (os dois): nunca emparelham.
+  ('00000000-0000-0000-0000-0000000041c3', '00000000-0000-0000-0000-0000000004a1', 'f1-25', 2026, 'pista:7', 'f1', 'treino', '{}', now()),
+  ('00000000-0000-0000-0000-0000000042c3', '00000000-0000-0000-0000-0000000004a2', 'f1-25', 2026, 'pista:7', 'f1', 'treino', '{}', now()),
   -- Calado: não partilha.
   ('00000000-0000-0000-0000-0000000043c1', '00000000-0000-0000-0000-0000000004a3', 'f1-25', 2026, 'pista:5', 'f1', 'treino', '{"inicio":"seco"}', now());
 insert into public.laps (id, session_id, user_id, numero, tempo_ms, valida, ficheiro_storage) values
@@ -55,6 +58,10 @@ insert into public.laps (id, session_id, user_id, numero, tempo_ms, valida, fich
    'laps/00000000-0000-0000-0000-0000000004a2/00000000-0000-0000-0000-0000000042c1/1.zst'),
   ('00000000-0000-0000-0000-00000000422a', '00000000-0000-0000-0000-0000000042c2', '00000000-0000-0000-0000-0000000004a2', 1, 80000, true,
    'laps/00000000-0000-0000-0000-0000000004a2/00000000-0000-0000-0000-0000000042c2/1.zst'),
+  ('00000000-0000-0000-0000-00000000413a', '00000000-0000-0000-0000-0000000041c3', '00000000-0000-0000-0000-0000000004a1', 1, 95000, true,
+   'laps/00000000-0000-0000-0000-0000000004a1/00000000-0000-0000-0000-0000000041c3/1.zst'),
+  ('00000000-0000-0000-0000-00000000423a', '00000000-0000-0000-0000-0000000042c3', '00000000-0000-0000-0000-0000000004a2', 1, 94000, true,
+   'laps/00000000-0000-0000-0000-0000000004a2/00000000-0000-0000-0000-0000000042c3/1.zst'),
   ('00000000-0000-0000-0000-00000000431a', '00000000-0000-0000-0000-0000000043c1', '00000000-0000-0000-0000-0000000004a3', 1, 70000, true,
    'laps/00000000-0000-0000-0000-0000000004a3/00000000-0000-0000-0000-0000000043c1/1.zst');
 commit;
@@ -163,6 +170,36 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000004a2');
 do $$ begin
   assert not public.duelo_partilho('00000000-0000-0000-0000-0000000004e1');
   assert (select count(*) from public.duelo_opcoes('00000000-0000-0000-0000-0000000004e1')) = 0;
+end $$;
+commit;
+
+-- Volta à equipa: o "sim" antigo não vale; tem de partilhar outra vez.
+update public.team_members set left_at = null where user_id = '00000000-0000-0000-0000-0000000004a2';
+begin;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000004a2');
+do $$ begin
+  assert not public.duelo_partilho('00000000-0000-0000-0000-0000000004e1'), 'o sim antigo voltou sozinho';
+end $$;
+commit;
+insert into public.sessions (id, user_id, jogo, ano_regras, pista, carro, tipo_sessao, condicoes, created_at) values
+  ('00000000-0000-0000-0000-0000000042c4', '00000000-0000-0000-0000-0000000004a2', 'f1-25', 2026, 'pista:5', 'f1', 'treino', '{"inicio":"seco"}', clock_timestamp() + interval '1 minute');
+insert into public.laps (id, session_id, user_id, numero, tempo_ms, valida, ficheiro_storage) values
+  ('00000000-0000-0000-0000-00000000424a', '00000000-0000-0000-0000-0000000042c4', '00000000-0000-0000-0000-0000000004a2', 1, 91000, true,
+   'laps/00000000-0000-0000-0000-0000000004a2/00000000-0000-0000-0000-0000000042c4/1.zst');
+begin;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000004a1');
+do $$ begin
+  assert (select count(*) from public.duelo_opcoes('00000000-0000-0000-0000-0000000004e1')) = 0, 'vê quem voltou sem partilhar';
+end $$;
+commit;
+begin;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000004a2');
+select public.duelo_mudar_partilha('00000000-0000-0000-0000-0000000004e1', true);
+commit;
+begin;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000004a1');
+do $$ begin
+  assert (select volta_colega from public.duelo_opcoes('00000000-0000-0000-0000-0000000004e1')) = '00000000-0000-0000-0000-00000000424a';
 end $$;
 commit;
 

@@ -100,6 +100,19 @@ test("troços a partir das medidas por curva, sem passar do fim da pista", () =>
   ]);
 });
 
+test("numa chicane os troços não se sobrepõem", () => {
+  const t = trocosDasMedidas(
+    [
+      { curva: 1, travagem_m: 300, aceleracao_m: 480 },
+      { curva: 2, travagem_m: 520, aceleracao_m: 600 },
+    ],
+    3000,
+  );
+  assert.ok(t[0].w1 <= t[1].w0, JSON.stringify(t));
+  assert.equal(t[0].w1, 475);
+  assert.equal(t[1].w0, 475);
+});
+
 test("encontra a curva na volta como a app", () => {
   const t = trocosDetetados(volta(), 1000);
   assert.equal(t.length, 1);

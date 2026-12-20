@@ -145,8 +145,11 @@ export function TabelaDuelo({ curvas, colega, sep, t, curvaLonga }: {
 }
 
 /** A frase de cima: onde perco mais e porquê (travagem e velocidade no meio da curva). */
-export function fraseResumo(pior: CurvaDuelo | null, colega: string, sep: Sep, t: T): string {
-  if (!pior || pior.perdaMs === null) return troca(t.resumoNada, { colega });
+export function fraseResumo(pior: CurvaDuelo | null, curvasMedidas: number, colega: string, sep: Sep, t: T): string {
+  if (!pior || pior.perdaMs === null) {
+    // Só se diz "não perdes" quando há curvas medidas: sem medidas, não se afirma nada.
+    return curvasMedidas > 0 ? troca(t.resumoNada, { colega }) : t.resumoSemMedidas;
+  }
   const partes: string[] = [];
   const tarde = travaMaisTarde(pior);
   if (tarde !== null && Math.abs(tarde) >= 5) partes.push(troca(tarde > 0 ? t.travaMaisTarde : t.travaMaisCedo, { m: Math.abs(tarde) }));

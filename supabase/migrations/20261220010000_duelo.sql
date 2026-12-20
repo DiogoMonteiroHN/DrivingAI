@@ -13,7 +13,9 @@
 create table public.duelo_partilha (
   team_id uuid not null references public.teams (id) on delete cascade,
   user_id uuid not null references public.profiles (id) on delete cascade,
-  criado_em timestamptz not null default now(),
+  -- O "sim" vale só para esta passagem pela equipa: quem sai e volta tem de o dar outra vez
+  -- (as funções comparam com o joined_at, que o team_rejoin repõe ao voltar).
+  criado_em timestamptz not null default clock_timestamp(),
   primary key (team_id, user_id)
 );
 alter table public.duelo_partilha enable row level security;
@@ -29,7 +31,7 @@ language sql stable security definer set search_path = '' as $$
   select exists (
     select 1 from public.duelo_partilha d
     join public.team_members m on m.team_id = d.team_id and m.user_id = d.user_id and m.left_at is null
-    where d.team_id = team and d.user_id = (select auth.uid())
+    where d.team_id = team and d.user_id = (select auth.uid()) and d.criado_em >= m.joined_at
   )
 $$;
 
@@ -44,14 +46,15 @@ begin
     raise exception 'não és membro desta equipa' using errcode = '42501';
   end if;
   if partilhar then
-    insert into public.duelo_partilha (team_id, user_id) values (team, eu) on conflict do nothing;
+    insert into public.duelo_partilha (team_id, user_id) values (team, eu)
+      on conflict (team_id, user_id) do update set criado_em = clock_timestamp();
   else
     delete from public.duelo_partilha where team_id = team and user_id = eu;
   end if;
   return partilhar;
 end $$;
 
--- Os duelos possíveis: por pista, carro, jogo e condição, a minha melhor volta e a melhor
+-- Os duelos possíveis: por pista, carro, jogo e condição (conhecida), a minha melhor volta e a melhor
 -- de cada colega que partilha. Só ids de voltas e o nome público (nunca o nome real nem o
 -- id do colega). Vazio se eu não partilhar ou não for membro atual.
 create function public.duelo_opcoes(team uuid)
@@ -60,31 +63,40 @@ returns table (jogo text, pista text, carro text, condicao text, colega text,
 language sql stable security definer set search_path = '' as $$
   with eu as (
     select m.joined_at from public.team_members m
-    join public.duelo_partilha d on d.team_id = m.team_id and d.user_id = m.user_id
+    join public.duelo_partilha d on d.team_id = m.team_id and d.user_id = m.user_id and d.criado_em >= m.joined_at
     where m.team_id = team and m.user_id = (select auth.uid()) and m.left_at is null
   ),
-  voltas as (
+  -- Os colegas atuais que partilham (o "sim" dado nesta passagem pela equipa).
+  colegas as (
+    select m.user_id, greatest(m.joined_at, eu.joined_at) as desde, p.nome_publico
+    from eu
+    join public.team_members m on m.team_id = team and m.left_at is null and m.user_id <> (select auth.uid())
+    join public.duelo_partilha d on d.team_id = m.team_id and d.user_id = m.user_id and d.criado_em >= m.joined_at
+    join public.profiles p on p.id = m.user_id
+  ),
+  -- Só as voltas de quem entra no duelo (nunca uma leitura de toda a tabela). Condição
+  -- desconhecida fica de fora: podia ser seco contra chuva.
+  voltas as not materialized (
     select s.user_id, s.jogo, s.pista, s.carro,
-           left(coalesce(nullif(lower(s.condicoes ->> 'condicao'), ''), nullif(lower(s.condicoes ->> 'inicio'), ''), 'desconhecida'), 30) as condicao,
+           left(coalesce(nullif(lower(s.condicoes ->> 'condicao'), ''), nullif(lower(s.condicoes ->> 'inicio'), '')), 30) as condicao,
            l.id, l.tempo_ms, s.created_at
-    from public.laps l
-    join public.sessions s on s.id = l.session_id
-    where l.valida and l.tempo_ms is not null and l.ficheiro_storage is not null
+    from public.sessions s
+    join public.laps l on l.session_id = s.id
+    where (s.user_id = (select auth.uid()) or s.user_id in (select c.user_id from colegas c))
+      and exists (select 1 from eu)
+      and l.valida and l.tempo_ms is not null and l.ficheiro_storage is not null
   ),
   minhas as (
     select distinct on (v.jogo, v.pista, v.carro, v.condicao) v.*
-    from voltas v, eu
-    where v.user_id = (select auth.uid())
+    from voltas v
+    where v.user_id = (select auth.uid()) and v.condicao is not null
     order by v.jogo, v.pista, v.carro, v.condicao, v.tempo_ms, v.id
   ),
   delas as (
-    select distinct on (m.user_id, v.jogo, v.pista, v.carro, v.condicao) v.*, p.nome_publico
-    from eu
-    join public.team_members m on m.team_id = team and m.left_at is null and m.user_id <> (select auth.uid())
-    join public.duelo_partilha d on d.team_id = m.team_id and d.user_id = m.user_id
-    join public.profiles p on p.id = m.user_id
-    join voltas v on v.user_id = m.user_id and v.created_at >= greatest(m.joined_at, eu.joined_at)
-    order by m.user_id, v.jogo, v.pista, v.carro, v.condicao, v.tempo_ms, v.id
+    select distinct on (c.user_id, v.jogo, v.pista, v.carro, v.condicao) v.*, c.nome_publico
+    from colegas c
+    join voltas v on v.user_id = c.user_id and v.created_at >= c.desde and v.condicao is not null
+    order by c.user_id, v.jogo, v.pista, v.carro, v.condicao, v.tempo_ms, v.id
   )
   select a.jogo, a.pista, a.carro, a.condicao, b.nome_publico, a.id, a.tempo_ms, b.id, b.tempo_ms
   from minhas a

@@ -1,5 +1,5 @@
 import {
-  Bot, Building2, CreditCard, Dumbbell, Euro, FileText, Globe, Languages, IdCard, Link, type LucideIcon, Mic, Monitor, ShieldCheck,
+  Bot, Building2, CalendarDays, CreditCard, Dumbbell, Euro, FileText, Globe, Languages, IdCard, Link, type LucideIcon, Mic, Monitor, ShieldCheck,
   Swords, Timer,
   TrendingUp, Trophy, UserCog, UserPlus, Users, Eye,
 } from "lucide-react";
@@ -20,6 +20,7 @@ export const ICONE_PAGINA: Record<IdPagina, LucideIcon> = {
   sessoes: Timer,
   progresso: TrendingUp,
   desafios: Trophy,
+  desafioSemanal: CalendarDays,
   treino: Dumbbell,
   licenca: IdCard,
   convites: UserPlus,
@@ -35,6 +36,7 @@ export const ICONE_PAGINA: Record<IdPagina, LucideIcon> = {
   relatorios: FileText,
   custos: Euro,
   linguasPedidas: Languages,
+  desafiosSemanais: CalendarDays,
   paises: Globe,
   utilizadores: UserCog,
   pagamentos: CreditCard,

@@ -30,20 +30,29 @@ export type CurvaDuelo = {
 
 /** Troços a partir das medidas por curva da minha volta (`corner_metrics`, com a numeração
  *  da sessão, a mesma do mapa): como na app, de 50 m antes da travagem a 100 m depois da
- *  aceleração, sem passar do fim da pista. Medidas estranhas ficam de fora. */
+ *  aceleração, sem passar do fim da pista nem do meio do caminho até à curva vizinha (a app
+ *  corta no meio entre ápices; aqui, sem o ápice, no meio entre os centros das curvas). Assim
+ *  uma chicane não mistura as duas curvas nem conta o mesmo tempo duas vezes. */
 export function trocosDasMedidas(
   medidas: { curva: number; travagem_m: number | null; aceleracao_m: number | null }[],
   comprimentoM: number,
 ): Troco[] {
-  return medidas
+  const ok = medidas
     .filter((m) => Number.isInteger(m.curva) && m.curva >= 1 && m.curva <= 60)
     .filter((m) => m.travagem_m != null && m.aceleracao_m != null)
-    .map((m) => {
-      const w0 = Math.max(0, (m.travagem_m as number) - 50);
-      const w1 = Math.min((m.aceleracao_m as number) + 100, comprimentoM - MARGEM_FIM_M);
+    .map((m) => ({ curva: m.curva, trav: m.travagem_m as number, acel: m.aceleracao_m as number }))
+    .filter((m) => Number.isFinite(m.trav) && Number.isFinite(m.acel) && m.acel > m.trav)
+    .sort((a, b) => a.trav - b.trav);
+  const centro = (m: { trav: number; acel: number }) => (m.trav + m.acel) / 2;
+  return ok
+    .map((m, k) => {
+      const antes = k > 0 ? (centro(ok[k - 1]) + centro(m)) / 2 : 0;
+      const depois = k + 1 < ok.length ? (centro(m) + centro(ok[k + 1])) / 2 : comprimentoM;
+      const w0 = Math.max(0, m.trav - 50, antes);
+      const w1 = Math.min(m.acel + 100, comprimentoM - MARGEM_FIM_M, depois);
       return { curva: m.curva, w0, w1 };
     })
-    .filter((t) => Number.isFinite(t.w0) && Number.isFinite(t.w1) && t.w1 > t.w0)
+    .filter((t) => t.w1 > t.w0)
     .sort((a, b) => a.curva - b.curva)
     .slice(0, MAX_CURVAS);
 }
