@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**19 de 63 passos feitos** · 34 em curso · 10 por fazer · progresso médio **73%** (média simples: todos os passos pesam o mesmo).
+**19 de 63 passos feitos** · 38 em curso · 6 por fazer · progresso médio **77%** (média simples: todos os passos pesam o mesmo).
 
-`███████████████░░░░░` 73%
+`███████████████░░░░░` 77%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -17,8 +17,8 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 0 · Planeamento | 6/6 | `██████████` 100% |
 | 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 83% |
 | 2 · Cloud e painel | 4/8 | `█████████░` 93% |
-| 3 · Engenheiro com IA | 0/14 | `██████░░░░` 59% |
-| 4 · Venda | 0/10 | `██████░░░░` 56% |
+| 3 · Engenheiro com IA | 0/14 | `███████░░░` 73% |
+| 4 · Venda | 0/10 | `██████░░░░` 60% |
 | 5 · Mais jogos | 0/4 | `██░░░░░░░░` 20% |
 | 6 · Línguas e vozes | 1/7 | `█████████░` 87% |
 
@@ -37,16 +37,19 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Engenheiro de setup** (85%) — Função setup-engenheiro (#226) e ecrã na página da sessão (#230): a IA só sugere parâmetros livres (parc fermé pelo destino do setup) com valores que pelo menos 5 contas usaram; tudo passa por validarAlteracoes. Falta: aplicar a migração 7600 e publicar a função; testar com a IA real e no F1 25; medir os limites do jogo (hoje nenhum)
 - 🔄 **Debrief por voz e texto** (85%) — Debrief com o engenheiro na página de cada sessão, por texto (#176) e por voz (#181): ouvir as respostas na voz da ElevenLabs e falar pelo microfone do browser. Chave e modelo da IA no Super Admin (#182). Falta: o Diogo configurar a chave da Anthropic e o código do servidor na Vercel; testar com uma conta real
 - 🔄 **Programas de treinos livres** (60%) — Página Treino com 5 programas medidos nas voltas e o próximo sugerido; o engenheiro do debrief sugere-os (#179). Falta: travagem, pneus, setup A/B e chuva (dados que a app ainda não envia); pontos e licença; briefing de pista com o programa do dia
+- 🔄 **Perfil de estilo e volta-alvo adaptável** (70%) — No site (#240). Falta: pneus (a app não envia), comparação com pilotos parecidos (anónima, mín. 20), uso no engenheiro em pista; limites a afinar com voltas reais
 - 🔄 **Preferências do piloto com memória (quando falar; detalhe; temas; voz)** (85%) — Base no agente; preferências guardadas no PC (#70) e na conta, de PC para PC (#76); as respostas aos pedidos por voz usam as gravações nas 4 línguas (#105). Falta: aprender com o uso
 - 🔄 **Desafios: pistas e curvas com mais margem para melhorar** (95%) — Página "Desafios" (#85) e briefing por voz na garagem ou parado nas boxes com o desafio da pista (#134). Programas de treino na página Treino (#179)
 - 🔄 **Condições: chuva forte/fraca; pista a secar; calor; frio** (75%) — Avisos de chuva, Safety Car e bandeiras (#115); conselhos com chuva (#131); calor e frio da pista no plano de corrida (#151). Por confirmar no PC: a contagem dos minutos da previsão
 - 🔄 **Resumo por voz no fim da sessão** (95%) — Resumo por voz no fim da sessão (#71, #77) dito com a ElevenLabs nos planos pagos (#88; voz do Windows no grátis ou sem rede). Falta: o Diogo escolher as vozes da ElevenLabs e configurar a chave no servidor
 - 🔄 **Cansaço e concentração** (92%) — Sugestão de pausa (#82); variação dita entre 0,3 e 3,0 s (#102), com as gravações nas 4 línguas (#103). "Em ritmo": não interrompe com conselhos pequenos (#163). Microsetores e pontos de travagem mais irregulares, com a frase gravada sem número (#185). Falta: saídas de pista; afinar os limites com sessões reais
+- 🔄 **Duelo com colega curva a curva** (70%) — Site feito (#232). Falta: parte em pista (frases duel.* a gravar) e teste com voltas reais
 - 🔄 **Plano de corrida antes de começar** (80%) — Plano de corrida antes da partida (#151): voltas, janela de paragem do jogo, previsão de chuva com plano B e temperatura da pista; dito parado na grelha, cortado se a partida começar. Em pista (#189): janela aberta, última volta da janela, Safety Car e chuva (intermédios), com as frases gravadas nas 4 línguas (#183). Falta: desgaste dos treinos, combustível; confirmar no jogo a janela depois de uma paragem
+- 🔄 **Pedais e volante (todas as marcas)** (60%) — Análise pela telemetria no site (#239). Falta: calibração por marca (valores a recolher e confirmar), limites a afinar com voltas reais
 - 🔄 **Stripe; faturação; Super Admin** (40%) — Super Admin criado (#96). Pagamentos com o Stripe em modo de teste: página O meu plano, Checkout e portal, webhook assinado e idempotente como única fonte do plano (4.1). Falta: o Diogo configurar o Stripe; preços; faturação certificada; validação fiscal; página das anomalias no Super Admin
-- 🔄 **Plano Equipa** (50%) — Criar a equipa (3 lugares), convidar com links de uso único, entrar, sair, remover e apagar; só os lugares pagos têm as funções pagas. Falta: comprar o plano Equipa no Stripe (depois do 4.1); lugares extra
 - 🔄 **Site de vendas (4 línguas; claro/escuro; cookies; pixels)** (70%) — Publicado na Vercel ligado ao Supabase; entrar, 2FA, registo, ligar o PC; design novo em todas as páginas da conta e do Super Admin pela sessão de design: Hub, Sessões, Progresso, Equipa, Licença, Desafios, PCs, Voz, Relatórios e detalhe da sessão (#113, #116, #137, #141–#144); sino e novidades; cartão público da licença (#158); biblioteca de setups com partilhar, copiar e avaliar (#169, #178). Falta: domínio; preços; páginas legais; cookies e pixels
 - 🔄 **Convites e cartões para partilhar** (50%) — Link de convite por piloto, registo de quem convidou (só a contagem é visível) e cartão da licença em 4:5 e 9:16 com o link. Falta: recompensas (com os pagamentos), QR, cartões de feitos
+- 🔄 **Plano Equipa** (50%) — Criar a equipa (3 lugares), convidar com links de uso único, entrar, sair, remover e apagar; só os lugares pagos têm as funções pagas. Falta: comprar o plano Equipa no Stripe (depois do 4.1); lugares extra
 - 🔄 **Página pública: classificações e setups** (60%) — Página do piloto com o que ele escolhe (melhor/última volta, datas, licença, país, pistas), classificações por jogo, pista e condição; biblioteca de setups já existia (#169, #178). Falta: verificar os tempos; filtros por nível e carro; evolução do mês
 - 🔄 **Páginas legais automáticas** (80%) — Termos, Privacidade e Cookies nas 4 línguas, escritos a partir do que o produto faz hoje, com aceitação no registo (#193); dados da empresa no Super Admin preenchem as páginas (#195). Falta: o Diogo preencher os dados da empresa; revisão por um jurista; contratos com os prestadores
 - 🔄 **Campeonatos por país e entre países** (85%) — No main (#235) e migração 20261220009100 aplicada e conferida (pg_cron das rondas agendado): campeonatos por país e entre países no painel, seleções, rondas que fecham, Super Admin. Falta: campeonatos por região; prémios (com 4.1); ver no browser com dados
@@ -112,15 +115,15 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 3 | Debrief por voz e texto | 85 | Debrief com o engenheiro na página de cada sessão, por texto (#176) e por voz (#181): ouvir as respostas na voz da ElevenLabs e falar pelo microfone do browser. Chave e modelo da IA no Super Admin (#182). Falta: o Diogo configurar a chave da Anthropic e o código do servidor na Vercel; testar com uma conta real |
 | 🔄 | 4 | Programas de treinos livres | 60 | Página Treino com 5 programas medidos nas voltas e o próximo sugerido; o engenheiro do debrief sugere-os (#179). Falta: travagem, pneus, setup A/B e chuva (dados que a app ainda não envia); pontos e licença; briefing de pista com o programa do dia |
 | ⬜ | 5 | Equipa virtual completa e spotter | 0 |  |
-| ⬜ | 6 | Perfil de estilo e volta-alvo adaptável | 0 |  |
+| 🔄 | 6 | Perfil de estilo e volta-alvo adaptável | 70 | No site (#240). Falta: pneus (a app não envia), comparação com pilotos parecidos (anónima, mín. 20), uso no engenheiro em pista; limites a afinar com voltas reais |
 | 🔄 | 7 | Preferências do piloto com memória (quando falar; detalhe; temas; voz) | 85 | Base no agente; preferências guardadas no PC (#70) e na conta, de PC para PC (#76); as respostas aos pedidos por voz usam as gravações nas 4 línguas (#105). Falta: aprender com o uso |
 | 🔄 | 8 | Desafios: pistas e curvas com mais margem para melhorar | 95 | Página "Desafios" (#85) e briefing por voz na garagem ou parado nas boxes com o desafio da pista (#134). Programas de treino na página Treino (#179) |
 | 🔄 | 9 | Condições: chuva forte/fraca; pista a secar; calor; frio | 75 | Avisos de chuva, Safety Car e bandeiras (#115); conselhos com chuva (#131); calor e frio da pista no plano de corrida (#151). Por confirmar no PC: a contagem dos minutos da previsão |
 | 🔄 | 10 | Resumo por voz no fim da sessão | 95 | Resumo por voz no fim da sessão (#71, #77) dito com a ElevenLabs nos planos pagos (#88; voz do Windows no grátis ou sem rede). Falta: o Diogo escolher as vozes da ElevenLabs e configurar a chave no servidor |
 | 🔄 | 11 | Cansaço e concentração | 92 | Sugestão de pausa (#82); variação dita entre 0,3 e 3,0 s (#102), com as gravações nas 4 línguas (#103). "Em ritmo": não interrompe com conselhos pequenos (#163). Microsetores e pontos de travagem mais irregulares, com a frase gravada sem número (#185). Falta: saídas de pista; afinar os limites com sessões reais |
-| ⬜ | 12 | Duelo com colega curva a curva | 0 | §4.20 |
+| 🔄 | 12 | Duelo com colega curva a curva | 70 | Site feito (#232). Falta: parte em pista (frases duel.* a gravar) e teste com voltas reais |
 | 🔄 | 13 | Plano de corrida antes de começar | 80 | Plano de corrida antes da partida (#151): voltas, janela de paragem do jogo, previsão de chuva com plano B e temperatura da pista; dito parado na grelha, cortado se a partida começar. Em pista (#189): janela aberta, última volta da janela, Safety Car e chuva (intermédios), com as frases gravadas nas 4 línguas (#183). Falta: desgaste dos treinos, combustível; confirmar no jogo a janela depois de uma paragem |
-| ⬜ | 14 | Pedais e volante (todas as marcas) | 0 | §4.25 |
+| 🔄 | 14 | Pedais e volante (todas as marcas) | 60 | Análise pela telemetria no site (#239). Falta: calibração por marca (valores a recolher e confirmar), limites a afinar com voltas reais |
 
 ## 4 · Venda
 
@@ -160,6 +163,14 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#249](https://github.com/DiogoMonteiroHN/DrivingAI/pull/249) — EM-CURSO: Conta A marca o 5.4 (mapa real das pistas)
+- 2026-12-20 · [#238](https://github.com/DiogoMonteiroHN/DrivingAI/pull/238) — 4.4: gerir a equipa (criar, convidar, entrar, sair)
+- 2026-12-20 · [#240](https://github.com/DiogoMonteiroHN/DrivingAI/pull/240) — 3.6: perfil de estilo e volta-alvo adaptável (site)
+- 2026-12-20 · [#239](https://github.com/DiogoMonteiroHN/DrivingAI/pull/239) — 3.14: pedais e volante pela telemetria do jogo (site)
+- 2026-12-20 · [#245](https://github.com/DiogoMonteiroHN/DrivingAI/pull/245) — Textos da app: verificação do iRacing (5.1) em pt-BR, es-ES e en-GB
+- 2026-12-20 · [#244](https://github.com/DiogoMonteiroHN/DrivingAI/pull/244) — ESTADO/EM-CURSO: 4.1 no main, migração e funções dos pagamentos no ar
+- 2026-12-20 · [#232](https://github.com/DiogoMonteiroHN/DrivingAI/pull/232) — 3.12: duelo com um colega de equipa, curva a curva (site)
+- 2026-12-20 · [#242](https://github.com/DiogoMonteiroHN/DrivingAI/pull/242) — Fim do 5.1: ESTADO, EM-CURSO e progresso
 - 2026-12-20 · [#229](https://github.com/DiogoMonteiroHN/DrivingAI/pull/229) — 5.1 iRacing: telemetria pela memória partilhada do SDK
 - 2026-12-20 · [#237](https://github.com/DiogoMonteiroHN/DrivingAI/pull/237) — ESTADO, EM-CURSO e progresso: 4.9 no main, 4.8 e 4.10 em PR
 - 2026-12-20 · [#241](https://github.com/DiogoMonteiroHN/DrivingAI/pull/241) — ESTADO: duelo, pedais e estilo (decisões e o que falta)
@@ -192,11 +203,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#209](https://github.com/DiogoMonteiroHN/DrivingAI/pull/209) — EM-CURSO: 4.3 no main; Conta A marca 4.5
 - 2026-12-20 · [#207](https://github.com/DiogoMonteiroHN/DrivingAI/pull/207) — 4.3: convites e cartões para partilhar
 - 2026-12-20 · [#208](https://github.com/DiogoMonteiroHN/DrivingAI/pull/208) — Progresso (Conta B): 6.7 a 60 %; vozes 1200/1200; glossário
-- 2026-12-20 · [#199](https://github.com/DiogoMonteiroHN/DrivingAI/pull/199) — Guia para juntar uma língua nova (6.7)
-- 2026-12-20 · [#204](https://github.com/DiogoMonteiroHN/DrivingAI/pull/204) — 4.6: corrigir textos legais (revisão da Conta B)
-- 2026-12-20 · [#205](https://github.com/DiogoMonteiroHN/DrivingAI/pull/205) — EM-CURSO: Conta A marca 4.3
-- 2026-12-20 · [#202](https://github.com/DiogoMonteiroHN/DrivingAI/pull/202) — Privacidade: textos da biblioteca e da licença só com o que é verdade
-- 2026-12-20 · [#203](https://github.com/DiogoMonteiroHN/DrivingAI/pull/203) — Licença: sem licença, a nota não fala da secção Partilhar
-- 2026-12-20 · [#201](https://github.com/DiogoMonteiroHN/DrivingAI/pull/201) — ESTADO: migrações do 4.6 aplicadas e conferidas pelo Diogo
-- 2026-12-20 · [#200](https://github.com/DiogoMonteiroHN/DrivingAI/pull/200) — Biblioteca: setups públicos sem o id da conta nem o da volta
-- 2026-12-20 · [#198](https://github.com/DiogoMonteiroHN/DrivingAI/pull/198) — ESTADO, progresso e EM-CURSO: 4.6 (páginas legais) e o que fica pendente
