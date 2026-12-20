@@ -1,4 +1,4 @@
-import { HTML_LANG, type Locale } from "@/i18n/config";
+import { HTML_LANG, type Locale, SEP_DECIMAL } from "@/i18n/config";
 import type { getDictionary } from "@/i18n/dictionaries";
 import { gruposEquipa, type LinhaEquipa } from "@/lib/equipa";
 import { nomePeriodo, type Periodo } from "@/lib/progresso";
@@ -10,6 +10,7 @@ type Dic = Awaited<ReturnType<typeof getDictionary>>;
 export function TabelaEquipa({ linhas, periodo, inicio, lang, d }: {
   linhas: LinhaEquipa[]; periodo: Periodo; inicio: string; lang: Locale; d: Dic;
 }) {
+  const sep = SEP_DECIMAL[lang];
   const t = d.conta.equipa;
   const grupos = gruposEquipa(linhas);
   const condicoes = d.conta.progresso.condicoes as Record<string, string>;
@@ -49,9 +50,9 @@ export function TabelaEquipa({ linhas, periodo, inicio, lang, d }: {
                         {p.piloto}
                         {p.sou_eu && <span className="ml-2 text-sm text-texto-3">({t.tu})</span>}
                       </th>
-                      <td className={`p-2 text-right font-titulo tabular-nums ${p.posicao === 1 ? "text-roxo" : ""}`}>{tempoVolta(p.melhor_ms)}</td>
-                      <td className="p-2 text-right tabular-nums">{p.atras_ms === 0 ? "—" : deltaMs(p.atras_ms)}</td>
-                      <td className="p-2 text-right font-titulo tabular-nums">{tempoVolta(p.media_ms)}</td>
+                      <td className={`p-2 text-right font-titulo tabular-nums ${p.posicao === 1 ? "text-roxo" : ""}`}>{tempoVolta(p.melhor_ms, sep)}</td>
+                      <td className="p-2 text-right tabular-nums">{p.atras_ms === 0 ? "—" : deltaMs(p.atras_ms, sep)}</td>
+                      <td className="p-2 text-right font-titulo tabular-nums">{tempoVolta(p.media_ms, sep)}</td>
                       <td className="p-2 text-right tabular-nums">{p.voltas}</td>
                     </tr>
                   ))}

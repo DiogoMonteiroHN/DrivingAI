@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
+import { FUSO, hasLocale, HTML_LANG, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
 import { idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
@@ -15,6 +15,7 @@ export default async function Sessoes({ params }: PageProps<"/[lang]/conta/sesso
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
   const d = await getDictionary(lang);
+  const sep = SEP_DECIMAL[lang];
   const t = d.conta.sessoes;
   // Sessão iniciada e 2FA (se o tiver); sem Supabase configurado: null.
   const conta = await exigirConta(lang, `/${lang}/conta/sessoes`);
@@ -72,7 +73,7 @@ export default async function Sessoes({ params }: PageProps<"/[lang]/conta/sesso
                       <td className="p-2 text-right tabular-nums">
                         {t.voltasValidas.replace("{validas}", String(validas)).replace("{total}", String(s.laps.length))}
                       </td>
-                      <td className="p-2 text-right font-titulo tabular-nums">{tempoVolta(melhorVolta(s.laps))}</td>
+                      <td className="p-2 text-right font-titulo tabular-nums">{tempoVolta(melhorVolta(s.laps), sep)}</td>
                     </tr>
                   );
                 })}

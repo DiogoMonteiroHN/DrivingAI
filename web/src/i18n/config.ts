@@ -58,3 +58,6 @@ export const FUSO: Record<Locale, string> = {
   es: "Europe/Madrid",
   en: "Europe/London",
 };
+
+/** Separador decimal dos tempos (1:23,456 em pt, br e es; 1:23.456 em en). */
+export const SEP_DECIMAL: Record<Locale, "," | "."> = { pt: ",", br: ",", es: ",", en: "." };
