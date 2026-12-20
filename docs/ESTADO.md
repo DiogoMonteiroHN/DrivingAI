@@ -99,6 +99,7 @@
 - **Idade mínima para registar:** 16 anos em todo o lado (#159: formulário, função `registo` e restrição na base de dados). Baixar por país (ex.: 13 em Portugal) só depois de confirmado juridicamente.
 - Confirmar a regra da equipa (proposta já no esquema): os colegas veem as sessões e voltas feitas **enquanto equipa** (depois de os dois entrarem), nunca o histórico de antes nem o rádio.
 - Domínio do site: definir `SITE_URL` (hoje o site assume https://lapsmate.com) e `ORIGENS_PERMITIDAS` da função `registar`.
+- **Engenheiro de setup (3.2):** a migração `20261220007600_setup_engenheiro.sql` está aplicada em produção (Conta B, 20/12 23:14). Falta publicar a função quando os pagamentos estiverem ativos (hoje precisa de plano pago): `supabase functions deploy setup-engenheiro --no-verify-jwt` (verifica o JWT por dentro, como as outras). Usa a chave e o modelo do Super Admin → IA do debrief. Depois, testar com a IA real e no F1 25.
 
 - **Pagamentos (4.1), só em modo de teste:** sem isto a página "O meu plano" diz "em preparação" e nada se cobra.
   1. No Stripe (modo de teste): criar o produto Pro com dois preços (mensal e anual) em euros; ligar o Stripe Tax e o Adaptive Pricing; configurar o portal do cliente só com cancelar, mudar cartão e ver faturas (**não** ligar "mudar de plano" nem "mudar quantidade": o site não os trata).
