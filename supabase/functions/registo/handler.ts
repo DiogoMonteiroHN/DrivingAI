@@ -109,6 +109,8 @@ export async function handle(userId: string | null, body: unknown, deps: Deps): 
   for (const [k, v] of Object.entries(morada)) {
     if (v === null) return erro(400, `campo inválido: ${k}`);
   }
+  // No Brasil o estado (UF) confere-se com o CEP: aí continua obrigatório.
+  if (String(m.pais ?? "").toUpperCase() === "BR" && !morada.regiao) return erro(400, "campo inválido: regiao");
 
   // Só conta para o limite quem chega a consultar os serviços (erros de escrita não).
   if (!(await deps.allow(userId))) return erro(429, "demasiadas tentativas; tenta daqui a pouco");

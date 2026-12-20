@@ -90,3 +90,10 @@ test("número e região opcionais (moradas rurais; países sem região), o resto
   assert.equal((await handle("u1", { perfil, morada: semRua }, deps().d)).status, 400, "a rua continua obrigatória");
   assert.equal((await handle("u1", { perfil, morada: { ...morada, numero: "x".repeat(21) } }, deps().d)).status, 400);
 });
+
+test("no Brasil o estado continua obrigatório (confere-se com o CEP)", async () => {
+  const br = { rua: "Praça da Sé", numero: "1", codigo_postal: "01001-000", localidade: "São Paulo", pais: "BR" };
+  const r = await handle("u1", { perfil, morada: br }, deps().d);
+  assert.equal(r.status, 400);
+  assert.equal(r.body.erro, "campo inválido: regiao");
+});
