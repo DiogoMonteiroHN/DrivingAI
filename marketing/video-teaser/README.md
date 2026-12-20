@@ -12,11 +12,13 @@
 | 16,6–20,2 s | Marca LabsMate + código a ser escrito ("em público") | Ângulo pessoal de programador. |
 | 20,2–24 s | CTA "Segue o desenvolvimento" + avisos legais | Um só pedido, claro. |
 
+**Imagens de corrida (fundo):** 5 planos de 5 s gerados com IA na MuAPI (modelo Kling 3.0 Pro, 9:16, ~0,55 USD cada, 2,75 USD no total), em `assets/clips/`: on-board à noite, carro a passar com faíscas, disco de travão em brasa (sem cor, porque as cores lembravam uma equipa real), chuva e um simulador em casa. Pedidos sempre como monolugar **genérico, sem logótipos, patrocínios, números ou equipas**. Não há imagens reais da F1, do jogo EA F1 nem de terceiros (direitos de autor e marcas; a Meta recusa). Prompts em `clips-prompts.json`.
+
 Legendas palavra a palavra queimadas no vídeo (a maioria vê sem som). Zonas seguras do Reels respeitadas (topo ~250 px e fundo ~400 px livres de texto importante).
 
 ## Honestidade e marcas (regras do projeto)
 - No ecrã: "EM DESENVOLVIMENTO · IMAGENS ILUSTRATIVAS". Os números (+0.21 s, 24→26, etc.) são **ilustrativos**, não telemetria real.
-- Pista inventada; sem logótipos de jogos, F1, FIA, equipas ou pilotos. Aviso de não afiliação no fim.
+- Pista inventada; planos de corrida gerados por IA e genéricos; sem logótipos de jogos, F1, FIA, equipas ou pilotos. Aviso de não afiliação no fim.
 - Sem números de marketing nem testemunhos.
 
 ## Texto para o anúncio / publicação (PT-PT)
@@ -43,5 +45,7 @@ node render.js                      # grava frames e monta o MP4
 node render.js --preview 1.5,6,12   # só imagens de pré-visualização em out/
 ```
 `teaser.html` também abre num browser como pré-visualização em loop.
+
+Os planos de vídeo vêm da MuAPI (chave em `MUAPI_API_KEY`); o `render.js` monta-os por baixo da animação se existir `assets/clips/`.
 
 Áudio: narração (ElevenLabs, voz "Tiago", PT-PT), música e clique de rádio gerados na ElevenLabs (`assets/`).

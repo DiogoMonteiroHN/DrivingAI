@@ -269,8 +269,19 @@ function sceneCTA(t){
   x.globalAlpha=1;
 }
 
+// Com vídeo por baixo (render.js monta os planos gerados): o canvas fica transparente
+// e escurece o vídeo por cena — mais claro nos momentos de impacto, mais escuro quando há gráficos.
+const VIDEO_BG=location.search.includes('video');
+function shade(t){
+  if(inScene(t,'hook'))return t<0.9?0.12:0.12+0.43*ease(prog(t,0.9,1.4));
+  if(inScene(t,'radio')){const t0=S.radio[0];return 0.2+0.62*ease(prog(t,t0+0.9,t0+1.5))}
+  if(inScene(t,'tele')||inScene(t,'setup'))return 0.84;
+  if(inScene(t,'brand'))return 0.64+0.14*ease(prog(t,18.0,18.4));
+  return 0.8;
+}
 function render(t){
-  x.setTransform(1,0,0,1,0,0);rect(0,0,W,H,C.bg);grid(t);
+  x.setTransform(1,0,0,1,0,0);
+  if(VIDEO_BG){x.clearRect(0,0,W,H);rect(0,0,W,H,`rgba(30,28,26,${shade(t)})`)}else{rect(0,0,W,H,C.bg);grid(t)}
   if(inScene(t,'hook'))sceneHook(t);
   else if(inScene(t,'radio'))sceneRadio(t);
   else if(inScene(t,'tele'))sceneTele(t);
