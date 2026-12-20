@@ -20,11 +20,11 @@ impl Transport for Falso {
     fn post(
         &self,
         url: &str,
-        bearer: &str,
+        bearer: Option<&str>,
         apikey: &str,
         body: &str,
     ) -> Result<(u16, String), String> {
-        self.post_json_falso(url, bearer, apikey, body)
+        self.post_json_falso(url, bearer.unwrap_or(""), apikey, body)
             .map(|s| (s, String::new()))
     }
 }

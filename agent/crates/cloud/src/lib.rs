@@ -95,23 +95,24 @@ impl Config {
 
 /// Quem faz o pedido (HTTPS de verdade, ou um falso nos testes).
 pub trait Transport {
-    /// POST de JSON; devolve o código HTTP e a resposta (no máximo 16 KB), ou um erro de rede.
+    /// POST de JSON; devolve o código HTTP e a resposta (no máximo 64 KB), ou um erro de
+    /// rede. Sem `bearer`, vai só a `apikey`.
     fn post(
         &self,
         url: &str,
-        bearer: &str,
+        bearer: Option<&str>,
         apikey: &str,
         body: &str,
     ) -> Result<(u16, String), String>;
 
     /// POST de JSON; só o código HTTP.
     fn post_json(&self, url: &str, bearer: &str, apikey: &str, body: &str) -> Result<u16, String> {
-        self.post(url, bearer, apikey, body).map(|(s, _)| s)
+        self.post(url, Some(bearer), apikey, body).map(|(s, _)| s)
     }
 }
 
 /// Resposta maior do que isto não se lê (as respostas da cloud são pequenas).
-const MAX_RESPOSTA: u64 = 16_384;
+const MAX_RESPOSTA: u64 = 65_536;
 
 /// HTTPS com `ureq` (rustls + ring): certificados do sistema, proxy do Windows, 20 s no
 /// máximo, sem seguir redirecionamentos.
@@ -150,15 +151,15 @@ impl Transport for Https {
     fn post(
         &self,
         url: &str,
-        bearer: &str,
+        bearer: Option<&str>,
         apikey: &str,
         body: &str,
     ) -> Result<(u16, String), String> {
-        let mut r = self
-            .agent
-            .post(url)
-            .header("Authorization", &format!("Bearer {bearer}"))
-            .header("apikey", apikey)
+        let mut pedido = self.agent.post(url).header("apikey", apikey);
+        if let Some(b) = bearer {
+            pedido = pedido.header("Authorization", &format!("Bearer {b}"));
+        }
+        let mut r = pedido
             .header("Content-Type", "application/json")
             .send(body)
             // Só o tipo de erro: a mensagem pode trazer o endereço completo.

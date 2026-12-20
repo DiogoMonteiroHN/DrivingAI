@@ -10,7 +10,7 @@
 use crate::{Config, Transport};
 
 /// O que a app mostra ao piloto enquanto espera.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Pedido {
     /// Secreto: nunca se mostra nem se regista.
     pub device_code: String,
@@ -18,6 +18,17 @@ pub struct Pedido {
     pub user_code: String,
     pub expira_s: u64,
     pub intervalo_s: u64,
+}
+
+// O código secreto nunca aparece num registo.
+impl std::fmt::Debug for Pedido {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "Pedido {{ user_code: {}, expira_s: {} }}",
+            self.user_code, self.expira_s
+        )
+    }
 }
 
 /// Sessão da conta (o refresh token é o que se guarda no cofre).
@@ -68,16 +79,17 @@ fn texto_ok(
     (!s.is_empty() && s.len() <= max && s.chars().all(ok)).then(|| s.to_string())
 }
 
-fn token(v: &serde_json::Value, campo: &str) -> Option<String> {
-    texto_ok(v, campo, 8_192, |c| {
+fn token(v: &serde_json::Value, campo: &str, max: usize) -> Option<String> {
+    texto_ok(v, campo, max, |c| {
         c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_')
     })
 }
 
 fn sessao(v: &serde_json::Value) -> Option<Sessao> {
     Some(Sessao {
-        access_token: token(v, "access_token")?,
-        refresh_token: token(v, "refresh_token")?,
+        access_token: token(v, "access_token", 8_192)?,
+        // O Gestor de Credenciais do Windows guarda até 1280 caracteres.
+        refresh_token: token(v, "refresh_token", 1_024)?,
         expires_in: v
             .get("expires_in")?
             .as_u64()
@@ -92,7 +104,7 @@ fn endpoint(cfg: &Config) -> String {
 /// Pede um código novo. `versao` é a da app (o piloto vê-a no site).
 pub fn pedir(cfg: &Config, t: &dyn Transport, versao: &str) -> Result<Pedido, String> {
     let corpo = serde_json::json!({ "acao": "pedir", "versao": versao }).to_string();
-    let (status, texto) = t.post(&endpoint(cfg), cfg.anon_key(), cfg.anon_key(), &corpo)?;
+    let (status, texto) = t.post(&endpoint(cfg), Some(cfg.anon_key()), cfg.anon_key(), &corpo)?;
     match status {
         201 => {}
         429 => return Err("demasiados pedidos; tenta daqui a pouco".into()),
@@ -134,7 +146,7 @@ pub fn verificar(
     device_code: &str,
 ) -> Result<Verificacao, String> {
     let corpo = serde_json::json!({ "acao": "verificar", "device_code": device_code }).to_string();
-    let (status, texto) = t.post(&endpoint(cfg), cfg.anon_key(), cfg.anon_key(), &corpo)?;
+    let (status, texto) = t.post(&endpoint(cfg), Some(cfg.anon_key()), cfg.anon_key(), &corpo)?;
     match status {
         202 => Ok(Verificacao::Pendente),
         429 => Ok(Verificacao::Devagar),
@@ -158,7 +170,8 @@ pub fn renovar(
 ) -> Result<Sessao, ErroRenovar> {
     let url = format!("{}/auth/v1/token?grant_type=refresh_token", cfg.url());
     let corpo = serde_json::json!({ "refresh_token": refresh_token }).to_string();
-    match t.post(&url, cfg.anon_key(), cfg.anon_key(), &corpo) {
+    // Só a apikey (o endpoint do Auth não precisa de Bearer; as chaves novas nem são JWT).
+    match t.post(&url, None, cfg.anon_key(), &corpo) {
         Ok((200, texto)) => json(&texto)
             .as_ref()
             .and_then(sessao)
@@ -243,7 +256,13 @@ mod tests {
         }
     }
     impl Transport for Resposta {
-        fn post(&self, url: &str, _b: &str, _a: &str, body: &str) -> Result<(u16, String), String> {
+        fn post(
+            &self,
+            url: &str,
+            _b: Option<&str>,
+            _a: &str,
+            body: &str,
+        ) -> Result<(u16, String), String> {
             self.1.borrow_mut().push((url.into(), body.into()));
             self.0.borrow_mut().remove(0)
         }
@@ -262,6 +281,10 @@ mod tests {
         let t = Resposta::new(vec![Ok((201, ok))]);
         let p = pedir(&cfg(), &t, "0.1.0").unwrap();
         assert_eq!(p.user_code, "ABCD-2345");
+        assert!(
+            !format!("{p:?}").contains(DC),
+            "código secreto nunca no Debug"
+        );
         assert_eq!(p.intervalo_s, 5);
         assert!(t.1.borrow()[0].0.ends_with("/functions/v1/ligar-app"));
         assert!(t.1.borrow()[0].1.contains(r#""versao":"0.1.0""#));
@@ -308,6 +331,14 @@ mod tests {
         };
         assert_eq!(s.refresh_token, "r1");
         assert!(!format!("{s:?}").contains("r1"), "tokens nunca no Debug");
+        let grande = format!(
+            r#"{{"access_token":"a","refresh_token":"{}","expires_in":3600}}"#,
+            "r".repeat(1_100)
+        );
+        assert!(
+            verificar(&cfg(), &Resposta::new(vec![Ok((200, grande))]), DC).is_err(),
+            "refresh token maior do que o cofre"
+        );
         // Tokens com caracteres estranhos ou prazos absurdos: recusados.
         for mau in [
             r#"{"access_token":"a b","refresh_token":"r","expires_in":3600}"#,

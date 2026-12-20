@@ -1,12 +1,22 @@
 //! A conta do piloto na app (passo 2.2; PLANO §4.35): ligar com um código, como numa TV.
-//! A sessão (refresh token) fica no Gestor de Credenciais do Windows; o access token só em
-//! memória. Nada disto corre sem cloud configurada na compilação.
+//! O refresh token fica no Gestor de Credenciais do Windows e também em memória (uma falha
+//! do cofre não perde a sessão); o access token só em memória. Nada disto corre sem cloud
+//! configurada na compilação.
+//!
+//! Regras da renovação (o Supabase gira o refresh token: o antigo deixa de valer):
+//! - uma de cada vez (`renovando`);
+//! - resposta perdida (rede): repete logo com o mesmo token, dentro do intervalo em que o
+//!   Auth ainda o aceita; depois tenta de novo ao fim de 1, 2, 5 e 10 min;
+//! - a próxima renovação é aos 75 % da validade do access token, medida pelo relógio do
+//!   sistema (conta também o tempo em que o PC esteve suspenso);
+//! - "Esquecer" ou "Cancelar" a meio ganham sempre: uma resposta que chega depois é deitada
+//!   fora (`geracao`).
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
-use drivingai_cloud::conta::{self, Cofre, ErroRenovar, Verificacao};
+use drivingai_cloud::conta::{self, Cofre, ErroRenovar, Sessao, Verificacao};
 use drivingai_cloud::{Config, Https};
 use serde::Serialize;
 
@@ -29,20 +39,32 @@ pub enum Vista {
 
 struct Estado {
     vista: Vista,
-    /// Em memória só; morre com a app.
+    /// Só em memória; morrem com a app.
     access_token: Option<String>,
-    /// Muda a cada pedido: uma espera antiga que acorde já não mexe em nada.
+    refresh_token: Option<String>,
+    /// O cofre não aceitou o último refresh token: tenta outra vez na próxima volta.
+    por_guardar: bool,
+    /// Muda a cada ligar/cancelar/esquecer: uma resposta de antes já não mexe em nada.
     geracao: u64,
+    /// Quando renovar (relógio do sistema).
+    renovar_em: SystemTime,
+    /// Falhas seguidas de rede a renovar (para o intervalo entre tentativas).
+    falhas: u32,
 }
 
 pub struct Conta {
     cfg: Option<Config>,
     cofre: Box<dyn Cofre>,
     estado: Mutex<Estado>,
+    /// Só uma renovação de cada vez (o token gira).
+    renovando: Mutex<()>,
     log: Arc<drivingai_diag::Log>,
 }
 
-const RENOVAR_A_CADA: Duration = Duration::from_secs(45 * 60);
+/// Intervalos entre tentativas de renovar sem rede.
+const ESPERAS_FALHA: [u64; 4] = [60, 120, 300, 600];
+/// Sem validade conhecida, renova a cada 45 min.
+const RENOVAR_POR_DEFEITO: Duration = Duration::from_secs(45 * 60);
 
 /// Página do site onde o piloto escreve o código (a língua escolhe-se lá).
 pub fn pagina_ligar() -> String {
@@ -61,94 +83,160 @@ fn cofre() -> Box<dyn Cofre> {
     }
 }
 
+fn depois_de(s: &Sessao) -> SystemTime {
+    SystemTime::now() + Duration::from_secs(s.expires_in * 3 / 4)
+}
+
 impl Conta {
     pub fn new(log: Arc<drivingai_diag::Log>) -> Arc<Self> {
         let cfg = Config::from_build();
-        let vista = match &cfg {
-            None => Vista::Indisponivel,
-            Some(_) => Vista::Desligada { erro: None },
+        let cofre = cofre();
+        let guardado = cfg.as_ref().and_then(|_| cofre.ler());
+        let vista = match (&cfg, &guardado) {
+            (None, _) => Vista::Indisponivel,
+            (Some(_), Some(_)) => Vista::Ligada,
+            (Some(_), None) => Vista::Desligada { erro: None },
         };
         let c = Arc::new(Self {
             cfg,
-            cofre: cofre(),
+            cofre,
             estado: Mutex::new(Estado {
                 vista,
                 access_token: None,
+                refresh_token: guardado,
+                por_guardar: false,
                 geracao: 0,
+                renovar_em: SystemTime::now(),
+                falhas: 0,
             }),
+            renovando: Mutex::new(()),
             log,
         });
-        // Sessão guardada de uma vez anterior: renova-a já (e vê se o PC não foi desligado)
-        // e depois a cada 45 min (o access token dura 1 h).
         if c.cfg.is_some() {
-            if c.cofre.ler().is_some() {
-                c.mudar(|e| e.vista = Vista::Ligada);
-            }
+            // Dorme em passos de 1 min e compara com o relógio do sistema.
             let fraca = Arc::downgrade(&c);
             let _ = thread::Builder::new().name("conta".into()).spawn(move || {
                 while let Some(c) = fraca.upgrade() {
-                    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| c.renovar()));
+                    let devida = {
+                        let e = c.trancar();
+                        e.refresh_token.is_some() && SystemTime::now() >= e.renovar_em
+                    };
+                    if devida {
+                        let _ =
+                            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| c.renovar()));
+                    }
                     drop(c);
-                    thread::sleep(RENOVAR_A_CADA);
+                    thread::sleep(Duration::from_secs(60));
                 }
             });
         }
         c
     }
 
-    fn mudar(&self, f: impl FnOnce(&mut Estado)) {
-        f(&mut self.estado.lock().unwrap_or_else(PoisonError::into_inner));
+    fn trancar(&self) -> std::sync::MutexGuard<'_, Estado> {
+        self.estado.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn vista(&self) -> Vista {
-        self.estado
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .vista
-            .clone()
+        self.trancar().vista.clone()
     }
 
     /// Access token atual (para enviar dados em nome do piloto), se a conta estiver ligada.
     #[allow(dead_code)] // usado pelo envio de voltas (próximo passo)
     pub fn access_token(&self) -> Option<String> {
-        self.estado
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .access_token
-            .clone()
+        self.trancar().access_token.clone()
     }
 
-    /// Renova a sessão guardada. "Terminada" (desligada no site): esquece-a.
+    /// Guarda a sessão nova (memória sempre; cofre se der), se ninguém mudou nada entretanto.
+    fn aplicar(&self, geracao: u64, s: Sessao) -> bool {
+        let mut e = self.trancar();
+        if e.geracao != geracao {
+            return false;
+        }
+        let guardou = self.cofre.guardar(&s.refresh_token).is_ok();
+        if !guardou {
+            self.log.warn(
+                "conta",
+                "o cofre do Windows não guardou a sessão; fica em memória",
+            );
+        }
+        e.por_guardar = !guardou;
+        e.renovar_em = depois_de(&s);
+        e.falhas = 0;
+        e.refresh_token = Some(s.refresh_token);
+        e.access_token = Some(s.access_token);
+        e.vista = Vista::Ligada;
+        true
+    }
+
+    /// Renova a sessão. "Terminada" (desligada no site): esquece-a. Sem rede: tenta outra vez
+    /// já com o mesmo token (resposta perdida) e depois mais tarde.
     pub fn renovar(&self) {
-        let (Some(cfg), Some(rt)) = (&self.cfg, self.cofre.ler()) else {
-            return;
+        let Some(cfg) = &self.cfg else { return };
+        let _uma = self
+            .renovando
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let (geracao, rt) = {
+            let e = self.trancar();
+            match e.refresh_token.clone() {
+                Some(rt) => (e.geracao, rt),
+                None => return,
+            }
         };
-        match conta::renovar(cfg, &Https::default(), &rt) {
+        let https = Https::default();
+        let mut r = conta::renovar(cfg, &https, &rt);
+        for _ in 0..2 {
+            if !matches!(r, Err(ErroRenovar::Depois(_))) {
+                break;
+            }
+            thread::sleep(Duration::from_secs(2));
+            r = conta::renovar(cfg, &https, &rt);
+        }
+        match r {
             Ok(s) => {
-                if self.cofre.guardar(&s.refresh_token).is_err() {
-                    self.log
-                        .warn("conta", "não foi possível guardar a sessão renovada");
+                if !self.aplicar(geracao, s) {
+                    self.log.info(
+                        "conta",
+                        "sessão renovada deitada fora (a conta foi esquecida)",
+                    );
                 }
-                self.mudar(|e| {
-                    e.access_token = Some(s.access_token);
-                    e.vista = Vista::Ligada;
-                });
             }
             Err(ErroRenovar::Terminada) => {
-                self.cofre.apagar();
-                self.log
-                    .info("conta", "a sessão terminou (PC desligado da conta?)");
-                self.mudar(|e| {
+                let mut e = self.trancar();
+                if e.geracao == geracao {
+                    self.cofre.apagar();
+                    e.refresh_token = None;
                     e.access_token = None;
                     e.vista = Vista::Desligada {
                         erro: Some("A ligação à conta terminou. Liga outra vez.".into()),
                     };
-                });
+                    self.log
+                        .info("conta", "a sessão terminou (PC desligado da conta?)");
+                }
             }
-            // Sem rede: continua ligada; renova-se mais tarde.
             Err(ErroRenovar::Depois(m)) => {
-                self.log.info("conta", format!("sessão por renovar: {m}"))
+                let mut e = self.trancar();
+                let espera = ESPERAS_FALHA[(e.falhas as usize).min(ESPERAS_FALHA.len() - 1)];
+                e.falhas = e.falhas.saturating_add(1);
+                e.renovar_em = SystemTime::now() + Duration::from_secs(espera);
+                drop(e);
+                self.log.info(
+                    "conta",
+                    format!("sessão por renovar ({m}); tenta daqui a {espera} s"),
+                );
             }
+        }
+        // O cofre falhou antes? Tenta de novo agora.
+        let mut e = self.trancar();
+        if e.por_guardar
+            && let Some(rt) = e.refresh_token.clone()
+            && self.cofre.guardar(&rt).is_ok()
+        {
+            e.por_guardar = false;
+        }
+        if e.renovar_em <= SystemTime::now() {
+            e.renovar_em = SystemTime::now() + RENOVAR_POR_DEFEITO;
         }
     }
 
@@ -158,17 +246,23 @@ impl Conta {
             .cfg
             .clone()
             .ok_or("A ligação à conta ainda não está disponível nesta versão.")?;
+        if !matches!(self.vista(), Vista::Desligada { .. }) {
+            return Err("A app já está ligada (ou à espera de um código).".into());
+        }
         let pedido = conta::pedir(&cfg, &Https::default(), env!("CARGO_PKG_VERSION"))
             .map_err(|e| format!("Não foi possível pedir um código: {e}."))?;
-        let mut geracao = 0;
-        self.mudar(|e| {
+        let geracao = {
+            let mut e = self.trancar();
+            if !matches!(e.vista, Vista::Desligada { .. }) {
+                return Err("A app já está ligada (ou à espera de um código).".into());
+            }
             e.geracao += 1;
-            geracao = e.geracao;
             e.vista = Vista::AEspera {
                 codigo: pedido.user_code.clone(),
                 endereco: pagina_ligar(),
             };
-        });
+            e.geracao
+        };
         let c = self.clone();
         thread::Builder::new()
             .name("conta-ligar".into())
@@ -177,81 +271,93 @@ impl Conta {
                     c.esperar(&cfg, pedido, geracao)
                 }));
                 if r.is_err() {
-                    c.mudar(|e| {
-                        e.vista = Vista::Desligada {
-                            erro: Some("Erro interno ao ligar.".into()),
-                        }
-                    });
+                    c.acabar_espera(geracao, "Erro interno ao ligar. Tenta outra vez.");
                 }
             })
             .map_err(|e| format!("Não foi possível esperar pela confirmação: {e}"))?;
         Ok(self.vista())
     }
 
+    fn acabar_espera(&self, geracao: u64, msg: &str) {
+        let mut e = self.trancar();
+        if e.geracao == geracao {
+            e.vista = Vista::Desligada {
+                erro: Some(msg.into()),
+            };
+        }
+    }
+
     fn esperar(&self, cfg: &Config, p: conta::Pedido, geracao: u64) {
         let https = Https::default();
-        let fim = Instant::now() + Duration::from_secs(p.expira_s);
-        let mut intervalo = Duration::from_secs(p.intervalo_s);
+        let normal = Duration::from_secs(p.intervalo_s);
+        let mut fim = Instant::now() + Duration::from_secs(p.expira_s);
+        let mut intervalo = normal;
         let mut falhas = 0;
+        let mut viu_pendente = false;
         while Instant::now() < fim {
             thread::sleep(intervalo);
-            // Outro pedido ou "cancelar": esta espera acaba.
-            if self
-                .estado
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .geracao
-                != geracao
-            {
+            if self.trancar().geracao != geracao {
                 return;
             }
             match conta::verificar(cfg, &https, &p.device_code) {
-                Ok(Verificacao::Pendente) => falhas = 0,
-                Ok(Verificacao::Devagar) => {
-                    intervalo = (intervalo + Duration::from_secs(2)).min(Duration::from_secs(30))
-                }
-                Ok(Verificacao::Expirado) => break,
-                Ok(Verificacao::Ligado(s)) => {
-                    let guardada = self.cofre.guardar(&s.refresh_token).is_ok();
-                    if !guardada {
-                        self.log
-                            .warn("conta", "sessão sem cofre: acaba ao fechar a app");
+                Ok(Verificacao::Pendente) => {
+                    falhas = 0;
+                    intervalo = normal;
+                    // O servidor dá mais 1 min depois de o piloto confirmar.
+                    if !viu_pendente {
+                        viu_pendente = true;
+                        fim += Duration::from_secs(60);
                     }
-                    self.log.info("conta", "app ligada à conta");
-                    self.mudar(|e| {
-                        e.access_token = Some(s.access_token);
-                        e.vista = Vista::Ligada;
-                    });
+                }
+                Ok(Verificacao::Devagar) => {
+                    intervalo = (intervalo + Duration::from_secs(2)).min(Duration::from_secs(30));
+                }
+                Ok(Verificacao::Expirado) => {
+                    return self.acabar_espera(geracao, "O código expirou. Pede outro.");
+                }
+                Ok(Verificacao::Ligado(s)) => {
+                    if self.aplicar(geracao, s) {
+                        self.log.info("conta", "app ligada à conta");
+                    } else {
+                        self.log
+                            .info("conta", "ligação confirmada depois de cancelada: ignorada");
+                    }
                     return;
+                }
+                Err(e) if e.contains("resposta inválida") => {
+                    // A ligação pode ter ficado gasta no servidor (o PC aparece na lista).
+                    return self.acabar_espera(
+                        geracao,
+                        "A resposta do servidor veio estragada. Se este PC aparecer na lista de PCs do site, desliga-o lá e liga outra vez.",
+                    );
                 }
                 Err(_) => {
                     falhas += 1;
                     if falhas >= 10 {
-                        break;
+                        return self.acabar_espera(
+                            geracao,
+                            "Sem ligação ao servidor. Vê a internet e tenta outra vez.",
+                        );
                     }
                 }
             }
         }
-        self.mudar(|e| {
-            if e.geracao == geracao {
-                e.vista = Vista::Desligada {
-                    erro: Some("O código expirou. Pede outro.".into()),
-                };
-            }
-        });
+        self.acabar_espera(geracao, "O código expirou. Pede outro.");
     }
 
     /// Cancela a espera, ou esquece a sessão neste PC. Para tirar o PC da conta de vez, o
     /// piloto usa "Desligar" na lista de PCs do site.
     pub fn desligar(&self) -> Vista {
+        let mut e = self.trancar();
         self.cofre.apagar();
-        self.mudar(|e| {
-            e.geracao += 1;
-            e.access_token = None;
-            if e.vista != Vista::Indisponivel {
-                e.vista = Vista::Desligada { erro: None };
-            }
-        });
+        e.geracao += 1;
+        e.access_token = None;
+        e.refresh_token = None;
+        e.por_guardar = false;
+        if e.vista != Vista::Indisponivel {
+            e.vista = Vista::Desligada { erro: None };
+        }
+        drop(e);
         self.log.info("conta", "conta esquecida neste PC");
         self.vista()
     }
