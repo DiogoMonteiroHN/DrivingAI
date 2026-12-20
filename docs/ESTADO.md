@@ -18,15 +18,20 @@
 7. Marca LapsMate (#6, #9)
 8. Passo 9 — ecrã ao vivo no browser: servidor seguro (127.0.0.1; tablet/telemóvel com código), página Canvas sem GPU, mapa da pista, agente ligado de ponta a ponta (`drivingai-gravador ao-vivo`), duas revisões independentes (#13). Falta só o teste no PC com o jogo real. **Desvio ao §4.5 por decidir:** SSE/JSON em vez de WebSocket binário; página em `/` em vez de `/ao-vivo`.
 
-## Onde ficou (20/12/2026 — conta nova, sessão do Claude Code)
-- `main` tem os PRs #1–#30 e #33: passos 1–6 e 9; voz na app com Ogg/Opus, modos de condução e "Reportar problema" (#19, #20); GPU e orçamento de CPU no CI (#21, #22); Supabase — base, países, storage, fiscal, registo, licença, histórico, Super Admin → Países com 2FA, biblioteca da comunidade (#23–#30); esqueleto do site em `web/` (#33).
-- **PRs abertos (merge automático quando o CI do Windows passar):**
-  - #31 `passo/11-cpu-na-app` — a app mostra quanto o LapsMate gasta (CPU/RAM, média de 5 min).
-  - #34 `passo/13-relatorios-cloud` — receção dos relatórios de erro na cloud (limites atómicos na base de dados, segunda limpeza de dados pessoais, 90 dias). Duas revisões feitas. **A confirmar no deploy:** que cabeçalho de IP o Supabase escreve (`ipDoCliente` em `supabase/functions/relatorio/index.ts`).
-- **Regra nova dos PRs:** os PRs de código não mexem em `docs/PROGRESSO.md` nem em `progresso.csv`; o progresso vai num PR só de docs (evita conflitos entre PRs).
-- **Biblioteca de voz PT-PT:** fica em **Ogg/Opus** (decidido no planeamento; a conversão para Vorbis foi anulada); a app lê os 670 pedaços. 9 pedaços chegam ao pico (1,0): rever o volume na geração. Falta pô-la no instalador.
+## Onde ficou (20/12/2026, madrugada — conta nova, sessão do Claude Code)
+- `main` tem os PRs #1–#31, #33–#37: passos 1–6 e 9; voz na app com Ogg/Opus, modos de condução e "Reportar problema" (#19, #20); GPU, orçamento de CPU no CI e CPU/RAM na janela (#21, #22, #31); Supabase — base, países, storage, fiscal, registo, licença, histórico, Super Admin → Países com 2FA, biblioteca (#23–#30); site em `web/` (#33); relatórios de erro: receção na cloud (#34) e envio pela app (#36); ligar a app à conta — servidor (#37, PLANO §4.35).
+- **Em revisão independente (branches sem PR):**
+  - `passo/2.2-site-ligar` — site: entrar com link por e-mail e página `/ligar` (ver o pedido, aviso contra enganos, confirmar). Supabase só no servidor; sem configuração diz "ainda não disponível".
+  - `passo/2.2-app-ligar` — app: cartão "Conta LapsMate" (código, espera, sessão no Gestor de Credenciais do Windows, renovação a cada 45 min).
+- **Regra dos PRs:** os PRs de código não mexem em `docs/PROGRESSO.md` nem em `progresso.csv`; o progresso vai num PR só de docs.
+- **Configuração para o primeiro deploy** (nada criado na cloud ainda):
+  - Supabase: aplicar `supabase/migrations`; funções `registo`, `relatorio`, `ligar-app` com os segredos `SUPABASE_*`, `ORIGENS_PERMITIDAS` e `IP_HASH_SECRET` (aleatório); modelo do e-mail de entrada = `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`; subir o limite de verificações do Auth; pg_cron ativo.
+  - Site (Vercel): `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+  - App (compilação): `LAPSMATE_SUPABASE_URL`, `LAPSMATE_SUPABASE_ANON_KEY`, `LAPSMATE_SITE_URL` (chave pública: pode ir na app).
+  - **Bloqueia o lançamento:** confirmar de onde vem o IP do cliente nas funções, a criação da sessão da app (link mágico do admin) com contas com 2FA, e se o `postgres` pode apagar `auth.sessions` (PLANO §4.35).
+- **Biblioteca de voz PT-PT:** fica em **Ogg/Opus**; a app lê os 670 pedaços. 9 pedaços chegam ao pico (1,0): rever o volume na geração. Falta pô-la no instalador.
 - **Voz gerada na hora:** ElevenLabs através do nosso servidor (chave só no servidor; PLANO §4.32); a voz do Windows fica de reserva sem internet.
-- **Notas para depois:** biblioteca da comunidade — limite de setups por utilizador e links de download curtos pelo servidor; licença parte 2 — usar resumos validados no servidor; o envio dos relatórios na app deve desistir (não repetir) em 400/413/429 e manter o JSON abaixo de 250 KB.
+- **Notas para depois:** biblioteca da comunidade — limite de setups por utilizador e links de download curtos; licença parte 2 — resumos validados no servidor; e-mail "novo PC ligado" quando houver serviço de e-mail; TLS da app com ring (rever quando tiver algoritmos pós-quânticos).
 - Sessões noutras frentes: vídeo de lançamento (`marketing/video-lancamento`) e vozes (`passo/voz-biblioteca`, PR #32). Não mexer nesses branches.
 
 ## Em curso
