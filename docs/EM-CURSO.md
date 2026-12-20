@@ -25,7 +25,6 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 5.2 Assetto Corsa Competizione — ramo `passo/5.2-acc` — 20/12/2026 (mesma sessão do 5.1; crate novo `agent/crates/telemetry-acc`; migração reservada `20261220012000` só para aceitar `acc` na coluna `jogo`)
 - 6.7 Registo de línguas (tabela `linguas`, o site e a base de dados leem a lista dela) — ramo `passo/6.7-registo-linguas` — 20/12/2026 (sessão aberta pela "Tarefas para a Conta B"; migrações 20261220013000–20261220013900, testes SQL 500+; não mexe em `agent/`, `scripts/voz/` nem `docs/localizacao/`)
 - 3.12 Duelo, parte em pista — à espera das frases `duel.*` no `main` (site, 3.14 e 3.6 já no `main`: #232, #239, #240) — 20/12/2026
-- 5.4 Mapa real das pistas (OpenStreetMap) — ramo `passo/5.4-mapa-real` — 20/12/2026 (sessão aberta pela "Tarefas para a Conta B"; sem migração prevista; se for precisa, 20261220014000–20261220014900)
 - 3.5 Equipa virtual completa e spotter — ramos `passo/3.5-equipa-virtual` (parte 1), `passo/3.5-spotter` (parte 2), `passo/3.5-resto` (parte 3) — 20/12/2026 (sessão aberta pela "Tarefas para a Conta B"; plano em `docs/ESTADO.md`; migrações reservadas 20261220015000–20261220015900, só se forem precisas)
 
 ## Conta B (línguas, vozes, marketing)
