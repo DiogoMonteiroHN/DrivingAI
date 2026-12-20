@@ -28,8 +28,8 @@
   }
  },
  "ultima_parcial": {
-  "ids": "time.*",
-  "verificados": 99,
+  "ids": "corner.next.*,brief.brake.*,flag.safety_car_in,prefs.straights_only,prefs.corners_too",
+  "verificados": 62,
   "modelo_whisper": "large-v3"
  },
  "aprovados_ao_ouvido": {

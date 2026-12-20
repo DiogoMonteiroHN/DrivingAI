@@ -71,36 +71,36 @@ frases:
   - {id: corner.end.28, tipo: fim, texto: "curva vinte e oito."}
   - {id: corner.end.29, tipo: fim, texto: "curva vinte e nove."}
   - {id: corner.end.30, tipo: fim, texto: "curva trinta."}
-  - {id: corner.next.1, tipo: meio, texto: "Na próxima, curva um,"}
-  - {id: corner.next.2, tipo: meio, texto: "Na próxima, curva dois,"}
-  - {id: corner.next.3, tipo: meio, texto: "Na próxima, curva três,"}
-  - {id: corner.next.4, tipo: meio, texto: "Na próxima, curva quatro,"}
-  - {id: corner.next.5, tipo: meio, texto: "Na próxima, curva cinco,"}
-  - {id: corner.next.6, tipo: meio, texto: "Na próxima, curva seis,"}
-  - {id: corner.next.7, tipo: meio, texto: "Na próxima, curva sete,"}
-  - {id: corner.next.8, tipo: meio, texto: "Na próxima, curva oito,"}
-  - {id: corner.next.9, tipo: meio, texto: "Na próxima, curva nove,"}
-  - {id: corner.next.10, tipo: meio, texto: "Na próxima, curva dez,"}
-  - {id: corner.next.11, tipo: meio, texto: "Na próxima, curva onze,"}
-  - {id: corner.next.12, tipo: meio, texto: "Na próxima, curva doze,"}
-  - {id: corner.next.13, tipo: meio, texto: "Na próxima, curva treze,"}
-  - {id: corner.next.14, tipo: meio, texto: "Na próxima, curva quatorze,"}
-  - {id: corner.next.15, tipo: meio, texto: "Na próxima, curva quinze,"}
-  - {id: corner.next.16, tipo: meio, texto: "Na próxima, curva dezesseis,"}
-  - {id: corner.next.17, tipo: meio, texto: "Na próxima, curva dezessete,"}
-  - {id: corner.next.18, tipo: meio, texto: "Na próxima, curva dezoito,"}
-  - {id: corner.next.19, tipo: meio, texto: "Na próxima, curva dezenove,"}
-  - {id: corner.next.20, tipo: meio, texto: "Na próxima, curva vinte,"}
-  - {id: corner.next.21, tipo: meio, texto: "Na próxima, curva vinte e um,"}
-  - {id: corner.next.22, tipo: meio, texto: "Na próxima, curva vinte e dois,"}
-  - {id: corner.next.23, tipo: meio, texto: "Na próxima, curva vinte e três,"}
-  - {id: corner.next.24, tipo: meio, texto: "Na próxima, curva vinte e quatro,"}
-  - {id: corner.next.25, tipo: meio, texto: "Na próxima, curva vinte e cinco,"}
-  - {id: corner.next.26, tipo: meio, texto: "Na próxima, curva vinte e seis,"}
-  - {id: corner.next.27, tipo: meio, texto: "Na próxima, curva vinte e sete,"}
-  - {id: corner.next.28, tipo: meio, texto: "Na próxima, curva vinte e oito,"}
-  - {id: corner.next.29, tipo: meio, texto: "Na próxima, curva vinte e nove,"}
-  - {id: corner.next.30, tipo: meio, texto: "Na próxima, curva trinta,"}
+  - {id: corner.next.1, tipo: meio, texto: "Chegando na curva um,"}
+  - {id: corner.next.2, tipo: meio, texto: "Chegando na curva dois,"}
+  - {id: corner.next.3, tipo: meio, texto: "Chegando na curva três,"}
+  - {id: corner.next.4, tipo: meio, texto: "Chegando na curva quatro,"}
+  - {id: corner.next.5, tipo: meio, texto: "Chegando na curva cinco,"}
+  - {id: corner.next.6, tipo: meio, texto: "Chegando na curva seis,"}
+  - {id: corner.next.7, tipo: meio, texto: "Chegando na curva sete,"}
+  - {id: corner.next.8, tipo: meio, texto: "Chegando na curva oito,"}
+  - {id: corner.next.9, tipo: meio, texto: "Chegando na curva nove,"}
+  - {id: corner.next.10, tipo: meio, texto: "Chegando na curva dez,"}
+  - {id: corner.next.11, tipo: meio, texto: "Chegando na curva onze,"}
+  - {id: corner.next.12, tipo: meio, texto: "Chegando na curva doze,"}
+  - {id: corner.next.13, tipo: meio, texto: "Chegando na curva treze,"}
+  - {id: corner.next.14, tipo: meio, texto: "Chegando na curva quatorze,"}
+  - {id: corner.next.15, tipo: meio, texto: "Chegando na curva quinze,"}
+  - {id: corner.next.16, tipo: meio, texto: "Chegando na curva dezesseis,"}
+  - {id: corner.next.17, tipo: meio, texto: "Chegando na curva dezessete,"}
+  - {id: corner.next.18, tipo: meio, texto: "Chegando na curva dezoito,"}
+  - {id: corner.next.19, tipo: meio, texto: "Chegando na curva dezenove,"}
+  - {id: corner.next.20, tipo: meio, texto: "Chegando na curva vinte,"}
+  - {id: corner.next.21, tipo: meio, texto: "Chegando na curva vinte e um,"}
+  - {id: corner.next.22, tipo: meio, texto: "Chegando na curva vinte e dois,"}
+  - {id: corner.next.23, tipo: meio, texto: "Chegando na curva vinte e três,"}
+  - {id: corner.next.24, tipo: meio, texto: "Chegando na curva vinte e quatro,"}
+  - {id: corner.next.25, tipo: meio, texto: "Chegando na curva vinte e cinco,"}
+  - {id: corner.next.26, tipo: meio, texto: "Chegando na curva vinte e seis,"}
+  - {id: corner.next.27, tipo: meio, texto: "Chegando na curva vinte e sete,"}
+  - {id: corner.next.28, tipo: meio, texto: "Chegando na curva vinte e oito,"}
+  - {id: corner.next.29, tipo: meio, texto: "Chegando na curva vinte e nove,"}
+  - {id: corner.next.30, tipo: meio, texto: "Chegando na curva trinta,"}
   - {id: brake.current.200, tipo: fim, texto: "você está freando na placa de duzentos."}
   - {id: brake.current.150, tipo: fim, texto: "você está freando na placa de cento e cinquenta."}
   - {id: brake.current.100, tipo: fim, texto: "você está freando na placa de cem."}
@@ -117,10 +117,10 @@ frases:
   - {id: brake.near.150, tipo: fim, texto: "Perto da placa de cento e cinquenta."}
   - {id: brake.near.100, tipo: fim, texto: "Perto da placa de cem."}
   - {id: brake.near.50, tipo: fim, texto: "Perto da placa de cinquenta."}
-  - {id: brief.brake.200, tipo: meio, texto: "freia na de duzentos,"}
-  - {id: brief.brake.150, tipo: meio, texto: "freia na de cento e cinquenta,"}
-  - {id: brief.brake.100, tipo: meio, texto: "freia na de cem,"}
-  - {id: brief.brake.50, tipo: meio, texto: "freia na de cinquenta,"}
+  - {id: brief.brake.200, tipo: meio, texto: "freia na placa de duzentos,"}
+  - {id: brief.brake.150, tipo: meio, texto: "freia na placa de cento e cinquenta,"}
+  - {id: brief.brake.100, tipo: meio, texto: "freia na placa de cem,"}
+  - {id: brief.brake.50, tipo: meio, texto: "freia na placa de cinquenta,"}
   - {id: brake.later.5, tipo: fim, texto: "freia cinco metros mais tarde."}
   - {id: brake.later.10, tipo: fim, texto: "freia dez metros mais tarde."}
   - {id: brake.later.15, tipo: fim, texto: "freia quinze metros mais tarde."}
@@ -1109,7 +1109,7 @@ frases:
   - {id: flag.chequered, tipo: fim, texto: "Bandeira quadriculada."}
   - {id: flag.black_white, tipo: fim, texto: "Bandeira preta e branca, advertência por conduta."}
   - {id: flag.safety_car, tipo: fim, texto: "Safety Car."}
-  - {id: flag.safety_car_in, tipo: fim, texto: "Safety Car entra nesta volta."}
+  - {id: flag.safety_car_in, tipo: fim, texto: "Safety Car vai para os boxes nesta volta."}
   - {id: flag.vsc, tipo: fim, texto: "Safety Car virtual."}
   - {id: flag.vsc_ending, tipo: fim, texto: "Safety Car virtual terminando."}
   - {id: penalty.5s, tipo: fim, texto: "Punição de cinco segundos."}
@@ -1206,5 +1206,5 @@ frases:
   - {id: prefs.mode.poupar_combustivel, tipo: fim, texto: "Modo economizar combustível."}
   - {id: prefs.mode.atacar, tipo: fim, texto: "Modo atacar."}
   - {id: prefs.mode.defender, tipo: fim, texto: "Modo defender."}
-  - {id: prefs.straights_only, tipo: fim, texto: "Entendido, só falo nas retas."}
-  - {id: prefs.corners_too, tipo: fim, texto: "Entendido, também falo nas curvas."}
+  - {id: prefs.straights_only, tipo: fim, texto: "Beleza, só falo nas retas."}
+  - {id: prefs.corners_too, tipo: fim, texto: "Beleza, também falo nas curvas."}
