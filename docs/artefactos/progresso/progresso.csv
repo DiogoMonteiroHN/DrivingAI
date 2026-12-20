@@ -61,4 +61,4 @@ id,fase,passo,titulo,estado,progresso,falta
 5.1,5 · Mais jogos,1,iRacing (2.º jogo),Em curso,80,"No main (#229): telemetria pela memória partilhada do SDK, deteção automática na app, verificação do PC, voltas na cloud com jogo/pista/carro. Feito só com dados de teste da documentação: falta confirmar no jogo (voltas de reconhecimento). Falta: botão para falar (ler o volante), licença, mapa (o iRacing ao vivo não dá a posição)"
 5.2,5 · Mais jogos,2,Assetto Corsa Competizione,Por fazer,0,
 5.3,5 · Mais jogos,3,Le Mans Ultimate e outros,Por fazer,0,
-5.4,5 · Mais jogos,4,Mapa real (OpenStreetMap),Por fazer,0,
+5.4,5 · Mais jogos,4,Mapa real (OpenStreetMap),Em curso,50,"No main (#256): script que prepara os traçados do OSM, alinhamento com o traçado do jogo, zonas de travagem no mapa da sessão, atribuição e licença ODbL. Falta: os traçados (sem acesso ao Overpass nesta sessão; 7 pistas do F1 25 em preparação), o ecrã ao vivo e o mapa do Duelo, confirmar a ODbL"
