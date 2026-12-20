@@ -1,6 +1,6 @@
 {
  "lingua": "es-ES",
- "custo_total_usd": 2.02001,
+ "custo_total_usd": 2.03281,
  "frases": {
   "brake.current.100": {
    "texto": "estás frenando en el cartel de cien.",
@@ -7781,91 +7781,91 @@
    "tipo": "meio",
    "hash": "a0eaf6882d22758e",
    "ficheiro": "summary.best_lap.113.ogg",
-   "duracao_s": 5.407,
+   "duracao_s": 2.715,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
+   "modo": "individual",
    "data": "2026-12-20",
-   "custo_usd": 0.00206,
-   "request_id": "01865bb9-d723-48e2-b308-08e3f6df886a"
+   "custo_usd": 0.00151,
+   "request_id": "940c4d2d-c680-4ed3-b7c5-61018f181118"
   },
   "summary.best_lap.114": {
    "texto": "Tu mejor vuelta fue la vuelta ciento catorce:",
    "tipo": "meio",
    "hash": "639e6c2b4588dbb0",
    "ficheiro": "summary.best_lap.114.ogg",
-   "duracao_s": 2.27,
+   "duracao_s": 2.673,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
+   "modo": "individual",
    "data": "2026-12-20",
-   "custo_usd": 0.00215,
-   "request_id": "01865bb9-d723-48e2-b308-08e3f6df886a"
+   "custo_usd": 0.00158,
+   "request_id": "04b44247-f02a-49c4-881b-8acd477ebf0a"
   },
   "summary.best_lap.115": {
    "texto": "Tu mejor vuelta fue la vuelta ciento quince:",
    "tipo": "meio",
    "hash": "e8a3a6f844ed8a09",
    "ficheiro": "summary.best_lap.115.ogg",
-   "duracao_s": 2.475,
+   "duracao_s": 2.655,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
+   "modo": "individual",
    "data": "2026-12-20",
-   "custo_usd": 0.0021,
-   "request_id": "01865bb9-d723-48e2-b308-08e3f6df886a"
+   "custo_usd": 0.00154,
+   "request_id": "7765ff61-a835-4dcd-85a8-460da449a007"
   },
   "summary.best_lap.116": {
    "texto": "Tu mejor vuelta fue la vuelta ciento dieciséis:",
    "tipo": "meio",
    "hash": "c0b1538a007519fc",
    "ficheiro": "summary.best_lap.116.ogg",
-   "duracao_s": 2.444,
+   "duracao_s": 2.998,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
+   "modo": "individual",
    "data": "2026-12-20",
-   "custo_usd": 0.00225,
-   "request_id": "01865bb9-d723-48e2-b308-08e3f6df886a"
+   "custo_usd": 0.00164,
+   "request_id": "e20b9a5a-49e4-4699-8719-2d764831e201"
   },
   "summary.best_lap.117": {
    "texto": "Tu mejor vuelta fue la vuelta ciento diecisiete:",
    "tipo": "meio",
    "hash": "78fc3d7b367c1253",
    "ficheiro": "summary.best_lap.117.ogg",
-   "duracao_s": 2.377,
+   "duracao_s": 2.878,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
+   "modo": "individual",
    "data": "2026-12-20",
-   "custo_usd": 0.0023,
-   "request_id": "01865bb9-d723-48e2-b308-08e3f6df886a"
+   "custo_usd": 0.00168,
+   "request_id": "64f6fc87-dd76-4f17-902f-2e1fb1169d06"
   },
   "summary.best_lap.118": {
    "texto": "Tu mejor vuelta fue la vuelta ciento dieciocho:",
    "tipo": "meio",
    "hash": "9280a002d5d0e9b2",
    "ficheiro": "summary.best_lap.118.ogg",
-   "duracao_s": 2.399,
+   "duracao_s": 2.949,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
+   "modo": "individual",
    "data": "2026-12-20",
-   "custo_usd": 0.00225,
-   "request_id": "01865bb9-d723-48e2-b308-08e3f6df886a"
+   "custo_usd": 0.00164,
+   "request_id": "4fde3a53-3654-4648-aa19-f76b8a1bbb0f"
   },
   "summary.best_lap.119": {
    "texto": "Tu mejor vuelta fue la vuelta ciento diecinueve:",
    "tipo": "meio",
    "hash": "f9aaa0db57db4937",
    "ficheiro": "summary.best_lap.119.ogg",
-   "duracao_s": 2.357,
+   "duracao_s": 3.307,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
+   "modo": "individual",
    "data": "2026-12-20",
-   "custo_usd": 0.0023,
-   "request_id": "01865bb9-d723-48e2-b308-08e3f6df886a"
+   "custo_usd": 0.00168,
+   "request_id": "525e3458-dd14-48db-9dc8-30f16176f858"
   },
   "summary.best_lap.12": {
    "texto": "Tu mejor vuelta fue la vuelta doce:",
@@ -7885,13 +7885,13 @@
    "tipo": "meio",
    "hash": "795f63f09a2989fb",
    "ficheiro": "summary.best_lap.120.ogg",
-   "duracao_s": 2.137,
+   "duracao_s": 2.337,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
+   "modo": "individual",
    "data": "2026-12-20",
-   "custo_usd": 0.0021,
-   "request_id": "01865bb9-d723-48e2-b308-08e3f6df886a"
+   "custo_usd": 0.00154,
+   "request_id": "3c7aa21f-825f-4941-8a1e-98ca636cf9a5"
   },
   "summary.best_lap.13": {
    "texto": "Tu mejor vuelta fue la vuelta trece:",

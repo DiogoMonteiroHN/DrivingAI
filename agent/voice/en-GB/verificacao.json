@@ -4,13 +4,13 @@
  "suspeitos": {
   "time.sec.4": {
    "texto": "four point",
-   "ouvido": "4.",
-   "semelhanca": 0.57
+   "ouvido": "4.5",
+   "semelhanca": 0.63
   }
  },
  "ultima_parcial": {
-  "ids": "summary.*,time.*",
-  "verificados": 481,
+  "ids": "time.sec.4",
+  "verificados": 1,
   "modelo_whisper": "large-v3"
  }
 }

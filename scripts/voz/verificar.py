@@ -32,6 +32,7 @@ RAIZ = Path(__file__).resolve().parents[2]
 PASTA_VOZ = RAIZ / "agent" / "voice"
 WHISPER_LINGUA = {"pt-PT": "pt", "pt-BR": "pt", "es-ES": "es", "en-GB": "en"}
 LIMIAR = 0.75
+SEPARADORES = {"virgula", "virgulas", "coma", "comas", "point"}
 
 
 def normalizar(t: str, lingua: str) -> str:
@@ -46,7 +47,9 @@ def normalizar(t: str, lingua: str) -> str:
     t = unicodedata.normalize("NFKD", t.lower())
     t = "".join(c for c in t if not unicodedata.combining(c))
     t = re.sub(r"[^a-z0-9 ]+", " ", t.replace("-", " "))
-    return " ".join(t.split())
+    # O Whisper escreve a vírgula/ponto decimal como sinal ("doce coma" → "12,"): as
+    # palavras de separação não contam para a semelhança (os números verificam-se à parte).
+    return " ".join(w for w in t.split() if w not in SEPARADORES)
 
 
 def palavras_numero(lingua: str) -> dict[str, str]:

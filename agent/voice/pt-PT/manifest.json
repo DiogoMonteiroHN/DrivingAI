@@ -1,6 +1,6 @@
 {
  "lingua": "pt-PT",
- "custo_total_usd": 2.03258,
+ "custo_total_usd": 2.03331,
  "frases": {
   "brake.current.100": {
    "texto": "estás a travar na placa dos cem.",
@@ -13937,6 +13937,19 @@
    "data": "2026-12-20",
    "custo_usd": 0.00073,
    "request_id": "38333747-807c-4ed3-99a3-cf3eff93e6c4"
+  },
+  "time.sec.37": {
+   "texto": "trinta e sete vírgula",
+   "tipo": "meio",
+   "hash": "8a9d2dccd57e0c5c",
+   "ficheiro": "time.sec.37.ogg",
+   "duracao_s": 1.949,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00073,
+   "request_id": "e9544764-86d5-40e6-8aa7-d47705954d0a"
   },
   "time.sec.38": {
    "texto": "trinta e oito vírgula",

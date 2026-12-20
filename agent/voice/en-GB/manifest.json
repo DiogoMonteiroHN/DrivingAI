@@ -1,6 +1,6 @@
 {
  "lingua": "en-GB",
- "custo_total_usd": 2.05816,
+ "custo_total_usd": 2.05851,
  "frases": {
   "brake.current.100": {
    "texto": "you're braking at the hundred board.",
@@ -13982,13 +13982,13 @@
    "tipo": "meio",
    "hash": "e471d0a7c21b62a6",
    "ficheiro": "time.sec.4.ogg",
-   "duracao_s": 0.674,
+   "duracao_s": 0.802,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
+   "modo": "individual",
    "data": "2026-12-20",
-   "custo_usd": 0.00077,
-   "request_id": "9782c2ed-d2b8-4775-a594-7b9cb700e34c"
+   "custo_usd": 0.00035,
+   "request_id": "a9825639-ca4a-493d-85ea-4ade4d871e66"
   },
   "time.sec.40": {
    "texto": "forty point",
