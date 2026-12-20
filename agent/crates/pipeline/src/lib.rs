@@ -321,6 +321,16 @@ impl Pipeline {
                         now_ms,
                         RAIN_TTL_MS,
                     ),
+                    Aviso::Conselho(t) => Message::new(
+                        "condicoes-conselho",
+                        Topic::Safety,
+                        Priority::Normal,
+                        t,
+                        now_ms,
+                        // Mesmo prazo do aviso: um conselho de chuva dito sozinho minutos
+                        // depois (ou depois de "a pista está a secar") já não serve.
+                        RAIN_TTL_MS,
+                    ),
                 };
                 self.arbiter.push(msg, &self.prefs);
             }
