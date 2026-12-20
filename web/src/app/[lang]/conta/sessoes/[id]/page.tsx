@@ -12,6 +12,8 @@ import { diferenca, idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
 import { type Medida, TabelaCurvas } from "./curvas";
 import { MapaPista } from "./mapa";
 import { GrelhaMicrosetores } from "./microsetores";
+import { Debrief } from "./debrief";
+import { lerDebrief } from "@/lib/debrief-dados";
 
 type Volta = {
   numero: number;
@@ -53,6 +55,8 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
   }
   if (!data) notFound();
   const s = data as Sessao;
+  // Sem a conversa (erro a ler), a página mostra-se na mesma, sem o debrief.
+  const debrief = await lerDebrief(conta.supabase, id);
   const voltas = [...s.laps].sort((a, b) => a.numero - b.numero);
   const melhor = melhorVolta(voltas);
   // Empate: a melhor é a primeira a fazer o tempo (como na F1).
@@ -114,6 +118,11 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
         <MapaPista escolhido={escolherMapa(voltas)} t={t.mapa} />
         <GrelhaMicrosetores g={grelhaMicrosetores(voltas)} t={t.microsetores} sep={sep} />
         <TabelaCurvas voltas={voltas.map((v) => ({ ...v, corner_metrics: v.corner_metrics ?? [] }))} t={t.curvas} sep={sep} />
+        {debrief && (
+          <Cartao titulo={t.debrief.titulo} idTitulo="debrief-titulo">
+            <Debrief lang={lang} sessao={id} inicial={debrief} t={t.debrief} />
+          </Cartao>
+        )}
         <p className="text-sm text-texto-3">{t.notaDetalhe}</p>
       </div>
     </>

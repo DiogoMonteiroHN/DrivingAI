@@ -171,7 +171,34 @@
         "validas": "Voltas válidas",
         "limite": "Números das últimas 50 sessões."
       },
-      "filtroTipo": "Tipo de sessão"
+      "filtroTipo": "Tipo de sessão",
+      "debrief": {
+        "titulo": "Debrief com o engenheiro",
+        "texto": "Fala com o engenheiro sobre esta sessão: ele começa com um resumo, tu contas o que sentiste no carro e no fim combinam o que fazer a seguir. Ele só usa os dados desta sessão.",
+        "comecar": "Começar o debrief",
+        "engenheiro": "Engenheiro",
+        "piloto": "Tu",
+        "mensagem": "A tua mensagem",
+        "exemplo": "Ex.: o carro saía de traseira na curva 6.",
+        "enviar": "Enviar",
+        "aPensar": "O engenheiro está a pensar…",
+        "decisoes": "Ficou combinado",
+        "aviso": "O engenheiro é uma IA e pode enganar-se: experimenta as sugestões de setup em pista antes de confiares nelas.",
+        "tipos": {
+          "setup": "Setup",
+          "treino": "Treino",
+          "alvo": "Alvo",
+          "nota": "Nota"
+        },
+        "erros": {
+          "vazio": "Escreve uma mensagem (até 1000 caracteres).",
+          "plano": "O debrief com o engenheiro é dos planos Pro e Equipa.",
+          "cheio": "Esta conversa chegou ao limite de 20 mensagens.",
+          "limite": "Muitas mensagens seguidas. Espera um pouco e tenta de novo.",
+          "configurar": "O debrief ainda não está disponível. Tenta mais tarde.",
+          "falhou": "Não foi possível falar com o engenheiro. Tenta de novo."
+        }
+      }
     },
     "nav": {
       "rotulo": "A minha conta",

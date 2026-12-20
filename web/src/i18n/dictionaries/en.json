@@ -171,7 +171,34 @@
         "validas": "Valid laps",
         "limite": "Figures from your last 50 sessions."
       },
-      "filtroTipo": "Session type"
+      "filtroTipo": "Session type",
+      "debrief": {
+        "titulo": "Debrief with your engineer",
+        "texto": "Talk to your engineer about this session: they start with a summary, you say how the car felt, and you finish by agreeing what to do next. They only use this session's data.",
+        "comecar": "Start the debrief",
+        "engenheiro": "Engineer",
+        "piloto": "You",
+        "mensagem": "Your message",
+        "exemplo": "E.g. the rear was stepping out in turn 6.",
+        "enviar": "Send",
+        "aPensar": "Your engineer is thinking…",
+        "decisoes": "Agreed",
+        "aviso": "Your engineer is an AI and can get things wrong: try setup suggestions on track before you rely on them.",
+        "tipos": {
+          "setup": "Setup",
+          "treino": "Training",
+          "alvo": "Target",
+          "nota": "Note"
+        },
+        "erros": {
+          "vazio": "Write a message (up to 1,000 characters).",
+          "plano": "The engineer debrief is part of the Pro and Team plans.",
+          "cheio": "This conversation has reached the limit of 20 messages.",
+          "limite": "Too many messages in a row. Wait a moment and try again.",
+          "configurar": "The debrief isn't available yet. Try again later.",
+          "falhou": "Couldn't reach your engineer. Try again."
+        }
+      }
     },
     "nav": {
       "rotulo": "My account",
