@@ -6,7 +6,9 @@
   "nav": {
     "toDark": "Switch to dark theme",
     "toLight": "Switch to light theme",
-    "language": "Language"
+    "language": "Language",
+    "conta": "My account",
+    "entrar": "Sign in"
   },
   "hero": {
     "kicker": "Race engineer for sim racing",

@@ -6,7 +6,9 @@
   "nav": {
     "toDark": "Cambiar al tema oscuro",
     "toLight": "Cambiar al tema claro",
-    "language": "Idioma"
+    "language": "Idioma",
+    "conta": "Mi cuenta",
+    "entrar": "Iniciar sesión"
   },
   "hero": {
     "kicker": "Ingeniero de carrera para sim racing",
