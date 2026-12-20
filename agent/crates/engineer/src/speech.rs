@@ -28,7 +28,7 @@ pub fn pieces(text: &str) -> Option<Vec<String>> {
 
 /// Frases inteiras gravadas como um só pedaço: as respostas aos pedidos por voz
 /// (`prefs::DriverPrefs::apply_command`).
-const FIXED: [(&str, &str); 29] = [
+const FIXED: [(&str, &str); 31] = [
     (
         "Entendido, digo-te antes de cada curva.",
         "prefs.before_corner",
@@ -68,6 +68,8 @@ const FIXED: [(&str, &str); 29] = [
     ("Começa a chover.", "rain.starting"),
     ("Chuva forte.", "rain.heavy"),
     ("A pista está a secar.", "rain.drying"),
+    ("Com esta chuva, trava mais cedo.", "rain.brake_earlier"),
+    ("Evita as zebras e a linha pintada.", "rain.avoid_kerbs"),
 ];
 
 fn fixed(text: &str) -> Option<&'static str> {
