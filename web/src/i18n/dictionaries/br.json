@@ -491,6 +491,7 @@
           "morada": "Não conseguimos aceitar este endereço. Confira o CEP e a cidade.",
           "nome": "Esse nome público já está em uso. Escolha outro.",
           "jaRegistado": "Esta conta já está cadastrada.",
+          "lingua": "Ainda não é possível criar uma conta neste idioma. Escolha outro no topo da página.",
           "muitas": "Tentativas demais. Tente daqui a pouco.",
           "pais": "Ainda não estamos disponíveis nesse país.",
           "sessao": "A sessão expirou. Entre de novo.",

@@ -491,6 +491,7 @@
           "morada": "Não conseguimos aceitar esta morada. Confirma o código postal e a localidade.",
           "nome": "Esse nome público já está a ser usado. Escolhe outro.",
           "jaRegistado": "Esta conta já está registada.",
+          "lingua": "Ainda não é possível criar conta nesta língua. Escolhe outra no topo da página.",
           "muitas": "Demasiadas tentativas. Tenta daqui a pouco.",
           "pais": "Ainda não estamos disponíveis nesse país.",
           "sessao": "A sessão terminou. Entra outra vez.",

@@ -33,6 +33,8 @@ function deps(over: Partial<Deps> = {}, photonCity = "Lisboa") {
       calls.push(`validada ${id} ${fonte}`);
       return true;
     },
+    linguaDisponivel: async (c) => ["pt-PT", "pt-BR", "es-ES", "en-GB"].includes(c),
+    linguaDoPais: async (p) => ({ PT: "pt-PT", BR: "pt-BR", ES: "es-ES", FR: "en-GB", GB: "en-GB" } as Record<string, string>)[p] ?? null,
     ...over,
   };
   return { d, calls };
@@ -116,4 +118,53 @@ test("menor de 16 não regista (e não consulta os serviços nem gasta o limite)
   assert.equal(r.body.erro, "idade mínima");
   assert.ok(!consultou);
   assert.deepEqual(calls, []);
+});
+
+// Passo 6.7: as línguas vêm da base de dados (public.linguas).
+test("língua em preparação ou desconhecida é recusada antes de gastar o limite", async () => {
+  let gastou = false;
+  const { d, calls } = deps({ allow: async () => (gastou = true) });
+  const r = await handle("u1", { perfil: { ...perfil, lingua: "fr-FR" }, morada }, d);
+  assert.deepEqual(r, { status: 400, body: { ok: false, erro: "campo inválido: lingua" } });
+  assert.equal(gastou, false);
+  assert.deepEqual(calls, []);
+  for (const l of ["pt", "PT-pt", "pt_PT", 7, null]) {
+    assert.equal((await handle("u1", { perfil: { ...perfil, lingua: l }, morada }, deps().d)).status, 400, String(l));
+  }
+});
+
+test("as 4 línguas de hoje continuam aceites", async () => {
+  for (const l of ["pt-PT", "pt-BR", "es-ES", "en-GB"]) {
+    const vistas: (string | undefined)[] = [];
+    const { d } = deps({ registar: async (p) => (vistas.push(p.lingua), { ok: true }) });
+    assert.equal((await handle("u1", { perfil: { ...perfil, lingua: l }, morada }, d)).status, 201, l);
+    assert.deepEqual(vistas, [l]);
+  }
+});
+
+test("sem língua no pedido: a do país, ou inglês se a do país não estiver disponível", async () => {
+  const vistas: (string | undefined)[] = [];
+  const { d } = deps({
+    registar: async (p) => (vistas.push(p.lingua), { ok: true }),
+    linguaDoPais: async (p) => (p === "PT" ? "pt-PT" : null),
+  });
+  const { lingua: _, ...semLingua } = perfil as typeof perfil & { lingua?: string };
+  assert.equal((await handle("u1", { perfil: semLingua, morada }, d)).status, 201);
+  assert.deepEqual(vistas, ["pt-PT"]);
+  const { d: d2 } = deps({
+    registar: async (p) => (vistas.push(p.lingua), { ok: true }),
+    linguaDoPais: async () => null,
+  });
+  assert.equal((await handle("u1", { perfil: semLingua, morada }, d2)).status, 201);
+  assert.deepEqual(vistas, ["pt-PT", "en-GB"]);
+});
+
+test("base de dados das línguas em baixo: 503, nada gravado", async () => {
+  const { d, calls } = deps({ linguaDisponivel: async () => { throw new Error("x"); } });
+  assert.equal((await handle("u1", { perfil: { ...perfil, lingua: "pt-PT" }, morada }, d)).status, 503);
+  assert.deepEqual(calls, []);
+  const { d: d2, calls: c2 } = deps({ linguaDoPais: async () => { throw new Error("x"); } });
+  const { lingua: _, ...semLingua } = perfil as typeof perfil & { lingua?: string };
+  assert.equal((await handle("u1", { perfil: semLingua, morada }, d2)).status, 503);
+  assert.deepEqual(c2, []);
 });

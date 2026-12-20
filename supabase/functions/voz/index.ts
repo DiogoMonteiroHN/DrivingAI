@@ -3,12 +3,14 @@
 // handler.ts (testada sem Supabase nem ElevenLabs).
 // A chave da ElevenLabs, o modelo e a voz de cada língua vêm do Super Admin (chave no
 // Vault; public.config_voz_servidor, só para o service_role), lidos no máximo a cada 60 s.
-// Reserva, se o painel ainda não tiver nada: ELEVENLABS_API_KEY, ELEVENLABS_MODEL e
-// ELEVENLABS_VOZ_PT_PT / _PT_BR / _ES_ES / _EN_GB. Sempre do ambiente: SUPABASE_URL,
-// SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY.
+// Reserva, se o painel ainda não tiver nada: ELEVENLABS_API_KEY, ELEVENLABS_MODEL e uma
+// ELEVENLABS_VOZ_<LÍNGUA> por língua, com o código em maiúsculas e "_" (ELEVENLABS_VOZ_PT_PT,
+// _PT_BR, _ES_ES, _EN_GB…). As línguas aceites são as em beta ou ativas do registo
+// (public.linguas, passo 6.7). Sempre do ambiente: SUPABASE_URL, SUPABASE_ANON_KEY,
+// SUPABASE_SERVICE_ROLE_KEY.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { type Config, FORMATO, handle } from "./handler.ts";
+import { CODIGO_LINGUA, type Config, FORMATO, handle } from "./handler.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL");
 const ANON = Deno.env.get("SUPABASE_ANON_KEY");
@@ -17,22 +19,26 @@ const CHAVE_AMBIENTE = Deno.env.get("ELEVENLABS_API_KEY");
 const SEM_SESSAO = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = URL_ && SERVICE ? createClient(URL_, SERVICE, SEM_SESSAO) : null;
 const vozOk = (v: unknown) => (typeof v === "string" && /^[A-Za-z0-9]{8,64}$/.test(v) ? v : undefined);
-const env = (k: string) => vozOk(Deno.env.get(k));
+/** Vozes de reserva do ambiente: ELEVENLABS_VOZ_PT_PT → "pt-PT". */
+function vozesDoAmbiente(): Record<string, string | undefined> {
+  const vozes: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(Deno.env.toObject())) {
+    const m = /^ELEVENLABS_VOZ_([A-Z]{2})_([A-Z]{2})$/.exec(k);
+    if (m && vozOk(v)) vozes[`${m[1].toLowerCase()}-${m[2]}`] = v;
+  }
+  return vozes;
+}
 const AMBIENTE: Config = {
   modelo: Deno.env.get("ELEVENLABS_MODEL") ?? "",
-  vozes: {
-    "pt-PT": env("ELEVENLABS_VOZ_PT_PT"),
-    "pt-BR": env("ELEVENLABS_VOZ_PT_BR"),
-    "es-ES": env("ELEVENLABS_VOZ_ES_ES"),
-    "en-GB": env("ELEVENLABS_VOZ_EN_GB"),
-  },
+  vozes: vozesDoAmbiente(),
+  linguas: null,
 };
 
 /** A configuração do Super Admin, com o ambiente como reserva; guardada 60 s. */
 let guardada: { em: number; cfg: Config; chave: string | undefined } | null = null;
 async function configuracao(): Promise<{ cfg: Config; chave: string | undefined }> {
   if (guardada && Date.now() - guardada.em < 60_000) return guardada;
-  let painel: { chave?: unknown; modelo?: unknown; vozes?: Record<string, unknown> } = {};
+  let painel: { chave?: unknown; modelo?: unknown; vozes?: Record<string, unknown>; linguas?: unknown } = {};
   if (admin) {
     const { data } = await admin.rpc("config_voz_servidor");
     if (data && typeof data === "object") painel = data as typeof painel;
@@ -40,15 +46,18 @@ async function configuracao(): Promise<{ cfg: Config; chave: string | undefined 
   const chave = typeof painel.chave === "string" && /^[A-Za-z0-9_-]{20,200}$/.test(painel.chave)
     ? painel.chave
     : CHAVE_AMBIENTE;
-  const pv = painel.vozes ?? {};
+  const pv = painel.vozes && typeof painel.vozes === "object" ? painel.vozes : {};
+  // A voz do painel; sem ela, a do ambiente.
+  const vozes: Record<string, string | undefined> = { ...AMBIENTE.vozes };
+  for (const [l, v] of Object.entries(pv)) if (CODIGO_LINGUA.test(l) && vozOk(v)) vozes[l] = vozOk(v);
+  // Sem a lista (base de dados sem resposta, ou sem a migração do 6.7): null, vale a voz.
+  const linguas = Array.isArray(painel.linguas) && painel.linguas.every((l) => typeof l === "string" && CODIGO_LINGUA.test(l))
+    ? (painel.linguas as string[])
+    : null;
   const cfg: Config = {
     modelo: typeof painel.modelo === "string" && /^[a-z0-9_]{3,64}$/.test(painel.modelo) ? painel.modelo : AMBIENTE.modelo,
-    vozes: {
-      "pt-PT": vozOk(pv["pt-PT"]) ?? AMBIENTE.vozes["pt-PT"],
-      "pt-BR": vozOk(pv["pt-BR"]) ?? AMBIENTE.vozes["pt-BR"],
-      "es-ES": vozOk(pv["es-ES"]) ?? AMBIENTE.vozes["es-ES"],
-      "en-GB": vozOk(pv["en-GB"]) ?? AMBIENTE.vozes["en-GB"],
-    },
+    vozes,
+    linguas,
   };
   guardada = { em: Date.now(), cfg, chave };
   return guardada;

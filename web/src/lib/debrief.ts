@@ -1,9 +1,13 @@
 /** Debrief com o engenheiro (passo 3.3, PLANO §4.8): o que se manda ao modelo de IA e a
  *  validação do que ele devolve. Sem rede e sem Supabase (testado com node --test). */
+import { type CodigoLingua, REGISTO_LINGUAS } from "../i18n/linguas.ts";
 import type { Grelha } from "./microsetores.ts";
 
-export type Lingua = "pt-PT" | "pt-BR" | "es-ES" | "en-GB";
-export const LINGUA_DO_SITE: Record<string, Lingua> = { pt: "pt-PT", br: "pt-BR", es: "es-ES", en: "en-GB" };
+/** As línguas do debrief são as do site (registo em `i18n/linguas.ts`). */
+export type Lingua = CodigoLingua;
+export const LINGUA_DO_SITE: Record<string, Lingua> = Object.fromEntries(
+  REGISTO_LINGUAS.map((l) => [l.caminho, l.codigo]),
+);
 
 export const TIPOS_DECISAO = ["setup", "treino", "alvo", "nota"] as const;
 export type TipoDecisao = (typeof TIPOS_DECISAO)[number];
@@ -150,16 +154,7 @@ export function contextoSessao(
   return linhas.join("\n");
 }
 
-const ESTILO: Record<Lingua, string> = {
-  "pt-PT":
-    "European Portuguese (Portugal). Address the driver as \"tu\" (\"estás a travar\"), never gerund, never Brazilian words. Vocabulary: travar/travagem, ponto de travagem, curva, reta, corretor, subviragem/sobreviragem, volta lançada, décimas. Decimal comma (1,4 s).",
-  "pt-BR":
-    "Brazilian Portuguese. Address the driver as \"você\" (\"você está freando\"). Vocabulary: frear/freada, ponto de freada, curva, reta, zebra, saída de frente/de traseira, décimos. Decimal comma (1,4 s).",
-  "es-ES":
-    "Spanish from Spain. Address the driver as \"tú\" (\"estás frenando\"). Vocabulary: frenar/frenada, punto de frenada, curva, recta, piano, subviraje/sobreviraje, décimas. Decimal comma (1,4 s).",
-  "en-GB":
-    "British English. Short and direct. Vocabulary: brake/braking point, turn, straight, kerb, understeer/oversteer, push lap, tenths. Decimal point (1.4 s).",
-};
+const ESTILO = Object.fromEntries(REGISTO_LINGUAS.map((l) => [l.codigo, l.estiloEngenheiro])) as Record<Lingua, string>;
 
 /** Instruções fixas do engenheiro (iguais em todos os pedidos da mesma língua: cache). */
 export function instrucoes(lingua: Lingua): string {

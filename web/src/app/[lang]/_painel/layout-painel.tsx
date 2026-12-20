@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { COOKIE_TEMA, FUSO, HTML_LANG, hasLocale, temaValido } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import { linguasDisponiveis } from "@/lib/linguas";
 import { entradaDoModulo, MODULOS } from "@/lib/modulos";
 import { textoAviso, type TipoAviso } from "@/lib/novidades";
 import { pessoaDoPedido } from "./dados";
@@ -15,7 +16,7 @@ import { Moldura } from "./moldura";
 export async function LayoutPainel({ lang: l, children }: { lang: string; children: ReactNode }) {
   if (!hasLocale(l)) notFound();
   const lang = l;
-  const [d, pessoa, jar] = await Promise.all([getDictionary(lang), pessoaDoPedido(), cookies()]);
+  const [d, pessoa, jar, { visiveis }] = await Promise.all([getDictionary(lang), pessoaDoPedido(), cookies(), linguasDisponiveis()]);
   const t = d.painel;
   const planos = t.planos as Record<string, string>;
   const quando = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "medium", timeStyle: "short", timeZone: FUSO[lang] });
@@ -35,7 +36,7 @@ export async function LayoutPainel({ lang: l, children }: { lang: string; childr
   const direita = pessoa ? (
     <>
       <MenuAvisos t={t} itens={avisos} porLer={pessoa.novidades.porLer} />
-      <MenuPerfil lang={lang} nome={pessoa.nome} plano={pessoa.plano ? planos[pessoa.plano] ?? null : null}
+      <MenuPerfil lang={lang} linguas={visiveis} nome={pessoa.nome} plano={pessoa.plano ? planos[pessoa.plano] ?? null : null}
         tema={temaValido(jar.get(COOKIE_TEMA)?.value)}
         t={{ ...t, idioma: d.nav.language, toLight: d.nav.toLight, toDark: d.nav.toDark }} />
     </>
