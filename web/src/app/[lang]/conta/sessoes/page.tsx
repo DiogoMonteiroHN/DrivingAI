@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { FUSO, hasLocale, HTML_LANG, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
+import { rotuloPista } from "@/lib/pistas";
 import { Cartao, CartaoResumo, Resumo, Separadores } from "../../_painel/blocos";
 import { idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
 
@@ -91,7 +92,7 @@ export default async function Sessoes({ params, searchParams }: PageProps<"/[lan
                         <Link href={`/${lang}/conta/sessoes/${s.id}`} className="underline">{fmtData.format(new Date(s.created_at))}</Link>
                       </td>
                       <td className="p-2 whitespace-nowrap">
-                        {JOGOS[s.jogo] ?? s.jogo} · {id === null ? t.pistaDesconhecida : t.pistaId.replace("{id}", String(id))}
+                        {JOGOS[s.jogo] ?? s.jogo} · {id === null ? t.pistaDesconhecida : rotuloPista(s.pista, t.pistaId, lang, s.jogo)}
                       </td>
                       <td className="p-2">{tipos[s.tipo_sessao] ?? s.tipo_sessao}</td>
                       <td className="p-2 text-right tabular-nums">

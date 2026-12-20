@@ -2,7 +2,8 @@ import { HTML_LANG, type Locale, SEP_DECIMAL } from "@/i18n/config";
 import type { getDictionary } from "@/i18n/dictionaries";
 import { gruposEquipa, type LinhaEquipa } from "@/lib/equipa";
 import { nomePeriodo, type Periodo } from "@/lib/progresso";
-import { deltaMs, idPista, tempoVolta } from "@/lib/tempos";
+import { rotuloPista } from "@/lib/pistas";
+import { deltaMs, tempoVolta } from "@/lib/tempos";
 
 type Dic = Awaited<ReturnType<typeof getDictionary>>;
 
@@ -21,9 +22,8 @@ export function TabelaEquipa({ linhas, periodo, inicio, lang, d }: {
     <div className="flex flex-col gap-6">
       <p className="text-texto-3">{quando}</p>
       {grupos.map((g, i) => {
-        const id = idPista(g.pista);
         const titulo = [
-          id === null ? g.pista : d.conta.sessoes.pistaId.replace("{id}", String(id)),
+          rotuloPista(g.pista, d.conta.sessoes.pistaId, lang),
           comCarro ? g.carro : null,
           condicoes[g.condicao] ?? g.condicao,
         ].filter(Boolean).join(" · ");
