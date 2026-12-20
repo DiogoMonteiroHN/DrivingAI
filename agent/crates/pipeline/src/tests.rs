@@ -1175,3 +1175,70 @@ fn regular_laps_near_the_best_mean_the_driver_is_in_rhythm() {
     let (p, _) = run(&[TRACK, TRACK]);
     assert!(!p.in_rhythm(), "poucas voltas");
 }
+
+/// O que o rádio diz com estes pacotes (texto das mensagens), a partir de `t0`.
+fn said_with(p: &mut Pipeline, packets: &[Vec<u8>], t0: u64) -> Vec<String> {
+    let mut out = Vec::new();
+    for (k, b) in packets.iter().enumerate() {
+        for d in p.on_datagram(b, t0 + k as u64 * 500) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = d;
+            out.push(m.text.clone());
+        }
+    }
+    out
+}
+
+#[test]
+fn race_plan_is_followed_on_track_after_the_start() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    on_grid(&mut p, 0.0, 0);
+    p.on_datagram(&lights(b"LGOT"), 50);
+    // Volta 12 (a ideal), numa reta: "janela aberta", uma vez.
+    let v12 = [
+        lap_data(12, 100.0, 0, 0),
+        race_session(28, 12, 16),
+        race_session(28, 12, 16),
+    ];
+    let said = said_with(&mut p, &v12, 1_000);
+    assert_eq!(said, ["Janela de paragem aberta."], "{said:?}");
+    assert!(said_with(&mut p, &v12, 10_000).is_empty(), "uma vez");
+    // Volta 16 (a última) sem ter parado: "para nesta volta".
+    let v16 = [lap_data(16, 100.0, 0, 0), race_session(28, 12, 16)];
+    assert_eq!(
+        said_with(&mut p, &v16, 20_000),
+        ["Última volta da janela: para nesta volta."]
+    );
+    // A frase é gravada nas 4 línguas.
+    assert_eq!(
+        drivingai_engineer::speech::pieces("Última volta da janela: para nesta volta."),
+        Some(vec!["plan.pit_window_last".to_string()])
+    );
+
+    // Volta de formação (plano já dito na grelha, semáforos ainda por apagar): a chuva a
+    // começar não manda parar.
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    on_grid(&mut p, 0.0, 0);
+    p.on_datagram(&race_session(28, 12, 16), 100);
+    assert_eq!(p.take_briefing().len(), 1, "plano dito na grelha");
+    let mut chuva = race_session(28, 12, 16);
+    chuva[29] = 3;
+    let mut pacotes = vec![
+        lap_data(1, 100.0, 0, 0),
+        race_session(28, 12, 16),
+        chuva.clone(),
+    ];
+    // 20 s numa reta, para haver tempo de dizer tudo o que estiver à espera.
+    for _ in 0..40 {
+        pacotes.push(lap_data(1, 100.0, 0, 0));
+        pacotes.push(chuva.clone());
+    }
+    let said = said_with(&mut p, &pacotes, 1_000);
+    assert!(said.iter().any(|t| t == "Começa a chover."), "{said:?}");
+    assert!(said.iter().all(|t| !t.contains("intermédios")), "{said:?}");
+
+    // Treino ou qualificação: nada.
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut treino = race_session(28, 12, 16);
+    treino[35] = 1;
+    assert!(said_with(&mut p, &[lap_data(12, 100.0, 0, 0), treino], 0).is_empty());
+}
