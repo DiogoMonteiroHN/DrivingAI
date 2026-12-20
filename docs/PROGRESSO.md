@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**19 de 63 passos feitos** · 25 em curso · 19 por fazer · progresso médio **60%** (média simples: todos os passos pesam o mesmo).
+**19 de 63 passos feitos** · 25 em curso · 19 por fazer · progresso médio **61%** (média simples: todos os passos pesam o mesmo).
 
-`████████████░░░░░░░░` 60%
+`████████████░░░░░░░░` 61%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -17,7 +17,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 0 · Planeamento | 6/6 | `██████████` 100% |
 | 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 83% |
 | 2 · Cloud e painel | 4/8 | `█████████░` 92% |
-| 3 · Engenheiro com IA | 0/14 | `█████░░░░░` 46% |
+| 3 · Engenheiro com IA | 0/14 | `█████░░░░░` 48% |
 | 4 · Venda | 0/10 | `█░░░░░░░░░` 8% |
 | 5 · Mais jogos | 0/4 | `░░░░░░░░░░` 0% |
 | 6 · Línguas e vozes | 1/7 | `████████░░` 82% |
@@ -39,8 +39,8 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Desafios: pistas e curvas com mais margem para melhorar** (95%) — Página "Desafios" (#85) e briefing por voz na garagem ou parado nas boxes com o desafio da pista (#134). Programas de treino na página Treino (#179)
 - 🔄 **Condições: chuva forte/fraca; pista a secar; calor; frio** (75%) — Avisos de chuva, Safety Car e bandeiras (#115); conselhos com chuva (#131); calor e frio da pista no plano de corrida (#151). Por confirmar no PC: a contagem dos minutos da previsão
 - 🔄 **Resumo por voz no fim da sessão** (95%) — Resumo por voz no fim da sessão (#71, #77) dito com a ElevenLabs nos planos pagos (#88; voz do Windows no grátis ou sem rede). Falta: o Diogo escolher as vozes da ElevenLabs e configurar a chave no servidor
-- 🔄 **Cansaço e concentração** (85%) — Sugestão de pausa (#82); variação dita entre 0,3 e 3,0 s (#102), com as gravações nas 4 línguas (#103). "Em ritmo": não interrompe com conselhos pequenos (#163). Falta: sinais por microsetor, travagem e saídas de pista
-- 🔄 **Plano de corrida antes de começar** (60%) — Plano de corrida antes da partida (#151): voltas, janela de paragem do jogo, previsão de chuva com plano B e temperatura da pista; dito parado na grelha, cortado se a partida começar. Falta: desgaste dos treinos, combustível e seguir o plano durante a corrida
+- 🔄 **Cansaço e concentração** (92%) — Sugestão de pausa (#82); variação dita entre 0,3 e 3,0 s (#102), com as gravações nas 4 línguas (#103). "Em ritmo": não interrompe com conselhos pequenos (#163). Microsetores e pontos de travagem mais irregulares, com a frase gravada sem número (#185). Falta: saídas de pista; afinar os limites com sessões reais
+- 🔄 **Plano de corrida antes de começar** (80%) — Plano de corrida antes da partida (#151): voltas, janela de paragem do jogo, previsão de chuva com plano B e temperatura da pista; dito parado na grelha, cortado se a partida começar. Em pista (#189): janela aberta, última volta da janela, Safety Car e chuva (intermédios), com as frases gravadas nas 4 línguas (#183). Falta: desgaste dos treinos, combustível; confirmar no jogo a janela depois de uma paragem
 - 🔄 **Stripe; faturação; Super Admin** (10%) — Super Admin criado (o Diogo, com 2FA) pela página de arranque, que se fecha sozinha (#96). Falta: Stripe; faturação; validação fiscal na compra
 - 🔄 **Site de vendas (4 línguas; claro/escuro; cookies; pixels)** (70%) — Publicado na Vercel ligado ao Supabase; entrar, 2FA, registo, ligar o PC; design novo em todas as páginas da conta e do Super Admin pela sessão de design: Hub, Sessões, Progresso, Equipa, Licença, Desafios, PCs, Voz, Relatórios e detalhe da sessão (#113, #116, #137, #141–#144); sino e novidades; cartão público da licença (#158); biblioteca de setups com partilhar, copiar e avaliar (#169, #178). Falta: domínio; preços; páginas legais; cookies e pixels
 - 🔄 **Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB)** (80%) — Glossário de corrida e rádio para PT-PT, PT-BR, ES-ES e EN-GB, e termos do produto (site e app) com regras de escrita (docs/localizacao/glossario-corrida.md). Falta: revisão por um nativo de cada país
@@ -107,9 +107,9 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 8 | Desafios: pistas e curvas com mais margem para melhorar | 95 | Página "Desafios" (#85) e briefing por voz na garagem ou parado nas boxes com o desafio da pista (#134). Programas de treino na página Treino (#179) |
 | 🔄 | 9 | Condições: chuva forte/fraca; pista a secar; calor; frio | 75 | Avisos de chuva, Safety Car e bandeiras (#115); conselhos com chuva (#131); calor e frio da pista no plano de corrida (#151). Por confirmar no PC: a contagem dos minutos da previsão |
 | 🔄 | 10 | Resumo por voz no fim da sessão | 95 | Resumo por voz no fim da sessão (#71, #77) dito com a ElevenLabs nos planos pagos (#88; voz do Windows no grátis ou sem rede). Falta: o Diogo escolher as vozes da ElevenLabs e configurar a chave no servidor |
-| 🔄 | 11 | Cansaço e concentração | 85 | Sugestão de pausa (#82); variação dita entre 0,3 e 3,0 s (#102), com as gravações nas 4 línguas (#103). "Em ritmo": não interrompe com conselhos pequenos (#163). Falta: sinais por microsetor, travagem e saídas de pista |
+| 🔄 | 11 | Cansaço e concentração | 92 | Sugestão de pausa (#82); variação dita entre 0,3 e 3,0 s (#102), com as gravações nas 4 línguas (#103). "Em ritmo": não interrompe com conselhos pequenos (#163). Microsetores e pontos de travagem mais irregulares, com a frase gravada sem número (#185). Falta: saídas de pista; afinar os limites com sessões reais |
 | ⬜ | 12 | Duelo com colega curva a curva | 0 | §4.20 |
-| 🔄 | 13 | Plano de corrida antes de começar | 60 | Plano de corrida antes da partida (#151): voltas, janela de paragem do jogo, previsão de chuva com plano B e temperatura da pista; dito parado na grelha, cortado se a partida começar. Falta: desgaste dos treinos, combustível e seguir o plano durante a corrida |
+| 🔄 | 13 | Plano de corrida antes de começar | 80 | Plano de corrida antes da partida (#151): voltas, janela de paragem do jogo, previsão de chuva com plano B e temperatura da pista; dito parado na grelha, cortado se a partida começar. Em pista (#189): janela aberta, última volta da janela, Safety Car e chuva (intermédios), com as frases gravadas nas 4 línguas (#183). Falta: desgaste dos treinos, combustível; confirmar no jogo a janela depois de uma paragem |
 | ⬜ | 14 | Pedais e volante (todas as marcas) | 0 | §4.25 |
 
 ## 4 · Venda
@@ -150,6 +150,17 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#189](https://github.com/DiogoMonteiroHN/DrivingAI/pull/189) — Plano de corrida em pista: janela, Safety Car e chuva (3.13)
+- 2026-12-20 · [#192](https://github.com/DiogoMonteiroHN/DrivingAI/pull/192) — Rever textos novos do site (biblioteca, treino, debrief, licença, cartão)
+- 2026-12-20 · [#185](https://github.com/DiogoMonteiroHN/DrivingAI/pull/185) — Cansaço: microsetores e travagens mais irregulares (3.11)
+- 2026-12-20 · [#191](https://github.com/DiogoMonteiroHN/DrivingAI/pull/191) — EM-CURSO: marcar 4.6 (páginas legais)
+- 2026-12-20 · [#190](https://github.com/DiogoMonteiroHN/DrivingAI/pull/190) — ESTADO: IA do debrief configurada segundo o Diogo, por testar em produção
+- 2026-12-20 · [#188](https://github.com/DiogoMonteiroHN/DrivingAI/pull/188) — ESTADO: migrações do debrief aplicadas em produção; o que falta para o debrief responder
+- 2026-12-20 · [#187](https://github.com/DiogoMonteiroHN/DrivingAI/pull/187) — EM-CURSO: resposta da Conta B ao pedido das frases do plano de corrida (#183)
+- 2026-12-20 · [#186](https://github.com/DiogoMonteiroHN/DrivingAI/pull/186) — EM-CURSO: frases do plano de corrida no main (#183, ids); correções da voz feitas (#172)
+- 2026-12-20 · [#183](https://github.com/DiogoMonteiroHN/DrivingAI/pull/183) — Vozes: frases para seguir o plano de corrida em pista (3.13), nas 4 línguas
+- 2026-12-20 · [#184](https://github.com/DiogoMonteiroHN/DrivingAI/pull/184) — Progresso 3.3 e 3.4; PLANO: como ficaram o debrief (Super Admin, voz) e os programas; EM-CURSO
+- 2026-12-20 · [#182](https://github.com/DiogoMonteiroHN/DrivingAI/pull/182) — IA do debrief configurada no Super Admin (3.3)
 - 2026-12-20 · [#179](https://github.com/DiogoMonteiroHN/DrivingAI/pull/179) — Programas de treinos livres no site (3.4)
 - 2026-12-20 · [#181](https://github.com/DiogoMonteiroHN/DrivingAI/pull/181) — Debrief por voz (3.3, parte 2)
 - 2026-12-20 · [#180](https://github.com/DiogoMonteiroHN/DrivingAI/pull/180) — Progresso: 2.8 (#168, #169, #178) e 3.11 em ritmo (#163); EM-CURSO sem o 2.8
@@ -179,14 +190,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#157](https://github.com/DiogoMonteiroHN/DrivingAI/pull/157) — Super Admin: custos por piloto (2.5)
 - 2026-12-20 · [#156](https://github.com/DiogoMonteiroHN/DrivingAI/pull/156) — EM-CURSO: Conta B marca as correções de texto na voz gravada
 - 2026-12-20 · [#154](https://github.com/DiogoMonteiroHN/DrivingAI/pull/154) — Progresso e EM-CURSO: resumo de fim de sessão gravado como reserva (#149)
-- 2026-12-20 · [#149](https://github.com/DiogoMonteiroHN/DrivingAI/pull/149) — Vozes: frases do resumo de fim de sessão nas 4 línguas
-- 2026-12-20 · [#150](https://github.com/DiogoMonteiroHN/DrivingAI/pull/150) — EM-CURSO: licença na app (2.4) no main
-- 2026-12-20 · [#139](https://github.com/DiogoMonteiroHN/DrivingAI/pull/139) — Licença: a app conta e envia o resumo de cada sessão (2.4, parte B)
-- 2026-12-20 · [#148](https://github.com/DiogoMonteiroHN/DrivingAI/pull/148) — Novidades de 20/12: chuva e Safety Car, briefing do desafio, nomes das pistas, resumo das sessões, proteção contra robôs
-- 2026-12-20 · [#147](https://github.com/DiogoMonteiroHN/DrivingAI/pull/147) — Painel: PT "Para onde queres ir?"; revistos os 45 textos painel.*; BRAND-BOOK §6 com o texto da decisão dos cartões; EM-CURSO: resposta à sessão de design
-- 2026-12-20 · [#146](https://github.com/DiogoMonteiroHN/DrivingAI/pull/146) — ES: "Dónde has mejorado" e "Dónde más pierdes" (títulos: interrogativa indireta leva acento)
-- 2026-12-20 · [#145](https://github.com/DiogoMonteiroHN/DrivingAI/pull/145) — Progresso: nomes das pistas (2.3), licença na app (2.4), briefing do desafio (3.8), conselhos com chuva (3.9)
-- 2026-12-20 · [#134](https://github.com/DiogoMonteiroHN/DrivingAI/pull/134) — Engenheiro: briefing do desafio desta pista (3.8)
-- 2026-12-20 · [#144](https://github.com/DiogoMonteiroHN/DrivingAI/pull/144) — Detalhe da sessão: cartões de resumo e secções em cartões
-- 2026-12-20 · [#143](https://github.com/DiogoMonteiroHN/DrivingAI/pull/143) — Super Admin: cartões do painel em Voz e Relatórios
-- 2026-12-20 · [#142](https://github.com/DiogoMonteiroHN/DrivingAI/pull/142) — Licença, Desafios e Os meus PCs: cartões do painel
