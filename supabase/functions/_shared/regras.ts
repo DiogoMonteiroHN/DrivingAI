@@ -35,6 +35,9 @@ export interface Parametro {
   min?: number;
   max?: number;
   passo?: number;
+  /** De onde vêm os limites: medidos no jogo (no YAML) ou observados nos setups reais
+   *  (provisórios, `limitesObservados`). */
+  limites?: "medidos" | "observados";
 }
 export interface Jogo {
   jogo: string;
@@ -372,6 +375,43 @@ export function setupDaApp(v: unknown): Record<string, number> {
     }
   }
   return out;
+}
+
+/** Os nomes do setup da app → ids das regras (os sub-valores das pressões, "pneus_psi.fe"). */
+const PNEUS_APP: Record<string, string> = {
+  "pneus_psi.te": "pressao_pneu_tras_esq",
+  "pneus_psi.td": "pressao_pneu_tras_dir",
+  "pneus_psi.fe": "pressao_pneu_frente_esq",
+  "pneus_psi.fd": "pressao_pneu_frente_dir",
+};
+
+/**
+ * Limites provisórios a partir dos setups reais (`limites_setup_observados` na base de dados:
+ * mínimo, máximo e a menor diferença vista entre dois valores, só com amostras de várias
+ * contas). Só se aplicam a parâmetros sem limites medidos no jogo. Decisão do Diogo (20/12):
+ * até se medirem, a IA só pode sugerir valores dentro do que já se viu — uma grelha mais
+ * apertada que a do jogo, só com valores que existem. Linhas estragadas ficam de fora.
+ */
+export function limitesObservados(jogo: Jogo, linhas: unknown): Jogo {
+  const num = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN);
+  const vistos = new Map<string, { min: number; max: number; passo: number }>();
+  for (const x of Array.isArray(linhas) ? linhas.slice(0, 200) : []) {
+    if (!x || typeof x !== "object") continue;
+    const o = x as Record<string, unknown>;
+    if (typeof o.valor !== "string") continue;
+    const id = Object.hasOwn(PNEUS_APP, o.valor) ? PNEUS_APP[o.valor] : o.valor;
+    const [min, max, passo] = [num(o.minimo), num(o.maximo), num(o.passo)];
+    if (![min, max, passo].every(Number.isFinite) || !(min < max) || !(passo > 0) || passo > max - min) continue;
+    vistos.set(id, { min, max, passo });
+  }
+  return {
+    ...jogo,
+    parametros: jogo.parametros.map((p) => {
+      if (p.min !== undefined && p.max !== undefined && p.passo !== undefined) return { ...p, limites: "medidos" as const };
+      const v = vistos.get(p.id);
+      return v ? { ...p, ...v, limites: "observados" as const } : { ...p };
+    }),
+  };
 }
 
 /**
