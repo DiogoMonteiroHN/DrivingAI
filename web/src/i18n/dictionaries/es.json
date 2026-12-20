@@ -220,7 +220,7 @@
       "resumo": {
         "pistas": "Circuitos",
         "voltas": "Vueltas",
-        "melhoraste": "Donde has mejorado"
+        "melhoraste": "Dónde has mejorado"
       }
     },
     "equipa": {
@@ -293,7 +293,7 @@
       "melhor": "Mejor vuelta",
       "ideal": "Vuelta ideal",
       "margem": "Margen",
-      "curva": "Donde más pierdes",
+      "curva": "Dónde más pierdes",
       "curvaPerda": "Curva {n} ({s})",
       "voltas": "Vueltas",
       "nota": "Últimos 90 días. Vuelta ideal: la suma de tus mejores microsectores medidos (nunca por encima de la mejor vuelta). La curva donde más pierdes es de la sesión más reciente con al menos 3 vueltas medidas en ella: la mediana frente a tu mejor vuelta de esa sesión hasta ese momento (la numeración de las curvas cambia de una sesión a otra; haz clic para ver la sesión y el mapa). Solo vueltas válidas con el tiempo oficial del juego.",
