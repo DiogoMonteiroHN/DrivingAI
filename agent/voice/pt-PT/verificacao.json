@@ -1,10 +1,40 @@
 {
  "modelo_whisper": "large-v3",
  "verificados": 670,
- "suspeitos": {},
+ "suspeitos": {
+  "summary.laps.100": {
+   "texto": "cem voltas,",
+   "ouvido": "Sem voltas.",
+   "semelhanca": 0.9,
+   "numeros_em_falta": [
+    "cem"
+   ]
+  },
+  "summary.valid.100": {
+   "texto": "cem válidas.",
+   "ouvido": "Sem válidas.",
+   "semelhanca": 0.91,
+   "numeros_em_falta": [
+    "cem"
+   ]
+  },
+  "time.end_m.6": {
+   "texto": "seis,",
+   "ouvido": "Seix.",
+   "semelhanca": 0.75,
+   "numeros_em_falta": [
+    "seis"
+   ]
+  },
+  "time.sec.30": {
+   "texto": "trinta vírgula",
+   "ouvido": "30,0.",
+   "semelhanca": 0.71
+  }
+ },
  "ultima_parcial": {
-  "ids": "brake.later.35,corner.end.19,corner.next.12,lap.end.15,lap.end.19,lap.end.21,lap.end.23,limits.count.3,pit.on_lap,sector.2,speed.carry.60,speed.insteadof.50,speed.insteadof.70",
-  "verificados": 13,
+  "ids": "summary.*,time.*",
+  "verificados": 499,
   "modelo_whisper": "large-v3"
  },
  "aprovados_ao_ouvido": {
