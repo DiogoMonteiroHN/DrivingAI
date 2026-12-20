@@ -934,6 +934,27 @@ fn session_summary_comes_once_and_again_only_with_new_laps() {
 }
 
 #[test]
+fn the_summary_follows_the_voice_language() {
+    let (mut p, _) = run(&[TRACK, TRACK, TRACK]);
+    p.set_language(
+        drivingai_engineer::Lingua::EnGb,
+        std::sync::Arc::new(|_: &str| None),
+    );
+    let r = p.session_summary(false);
+    assert!(r[0].starts_with("Summary so far: 3 laps"), "{r:?}");
+    assert!(
+        r.iter().any(|l| l.starts_with("Your best lap was lap ")),
+        "{r:?}"
+    );
+    // Na transcrição fica o que se disse (em inglês).
+    assert!(
+        p.transcript()
+            .iter()
+            .any(|t| t.starts_with("Summary so far"))
+    );
+}
+
+#[test]
 fn the_game_ending_the_session_gives_the_final_summary_once() {
     let (mut p, _) = run(&[TRACK, TRACK, TRACK]);
     let mut send = header(3);

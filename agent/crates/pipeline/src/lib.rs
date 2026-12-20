@@ -25,6 +25,9 @@ pub use licenca::{ContagemLicenca, ResumoLicenca};
 /// Tempo estimado de fala por carácter (ms), até haver a voz verdadeira (passo 7).
 const MS_PER_CHAR: u64 = 65;
 
+/// Tradutor dos conselhos de curva para a língua da voz (ver [`Pipeline::set_language`]).
+pub type Traduzir = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
+
 pub struct Pipeline {
     /// O jogo de onde vêm os pacotes (F1 25 por defeito).
     source: Source,
@@ -77,6 +80,10 @@ pub struct Pipeline {
     summary_key: Option<(usize, Option<(u8, u32)>)>,
     /// Resumo pronto quando o jogo diz que a sessão acabou (antes de as voltas se perderem).
     end_summary: Vec<String>,
+    /// Língua da voz das frases que não são de tempo real (resumo, plano de corrida).
+    lingua: drivingai_engineer::Lingua,
+    /// Conselho de curva (escrito em PT-PT) na língua da voz; `None`: não se diz.
+    traduzir: Traduzir,
     /// Voltas que contavam quando se sugeriu a última pausa (para não insistir).
     fatigue_at: Option<usize>,
     /// Curvas da primeira referência da sessão: a numeração fica fixa (as referências
@@ -247,6 +254,8 @@ impl Pipeline {
             path_lap: None,
             summary_key: None,
             end_summary: Vec::new(),
+            lingua: drivingai_engineer::Lingua::PtPt,
+            traduzir: Arc::new(|m: &str| Some(m.to_string())),
             fatigue_at: None,
             prev_path: None,
             pos: None,
@@ -739,7 +748,7 @@ impl Pipeline {
             return;
         };
         self.plano_feito = true;
-        if let Some(t) = drivingai_engineer::race_plan(&info) {
+        if let Some(t) = drivingai_engineer::race_plan(&info, self.lingua) {
             self.briefing.push(t);
         }
     }
@@ -816,6 +825,13 @@ impl Pipeline {
         self.closed_laps.push_back(c);
     }
 
+    /// A língua da voz do resumo e do plano de corrida, e como dizer nela os conselhos de
+    /// curva (escritos em PT-PT). Por defeito: PT-PT, conselhos tal como estão.
+    pub fn set_language(&mut self, lingua: drivingai_engineer::Lingua, traduzir: Traduzir) {
+        self.lingua = lingua;
+        self.traduzir = traduzir;
+    }
+
     /// Resumo por voz (PLANO §4.18). `ended`: o jogo disse que a sessão acabou ("Sessão
     /// terminada"); senão é um "Resumo até agora" (o jogo parou de enviar, pode ser pausa).
     /// Só se repete se, entretanto, se fecharem mais voltas. Fica na transcrição.
@@ -832,6 +848,8 @@ impl Pipeline {
             &self.session_corners,
             ended,
             matches!(self.session_kind, SessionKind::Race),
+            self.lingua,
+            &*self.traduzir,
         );
         if !r.is_empty() {
             if self.said.len() >= MAX_SAID {

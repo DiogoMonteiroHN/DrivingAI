@@ -7,6 +7,20 @@
 //! frase nesses ids. Se alguma parte não tiver pedaço conhecido, devolve `None` e a voz
 //! diz a frase inteira com a voz gerada na hora (nunca meia frase gravada e meia gerada).
 
+/// O texto de uma frase noutra língua, a partir dos seus pedaços gravados: os textos de cada
+/// pedaço nessa língua (`texto` de cada id, ex.: `Library::get(id).text`), juntos e com a 1.ª
+/// letra maiúscula. `None` se a frase não tiver pedaços ou se faltar o texto de algum.
+pub fn translated(text: &str, texto_de: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    let partes = pieces(text)?
+        .iter()
+        .map(|id| texto_de(id).map(|t| t.trim().to_string()))
+        .collect::<Option<Vec<_>>>()?;
+    let junto = partes.join(" ");
+    let mut c = junto.chars();
+    let primeira = c.next()?;
+    Some(primeira.to_uppercase().chain(c).collect())
+}
+
 /// Ids dos pedaços de voz que dizem esta frase, ou `None` se não for uma frase conhecida
 /// ou se algum número estiver fora do que o catálogo grava (ver [`in_catalog`]).
 pub fn pieces(text: &str) -> Option<Vec<String>> {

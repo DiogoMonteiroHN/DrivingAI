@@ -7,6 +7,7 @@
 use drivingai_core::{DEFAULT_MICROSECTORS, Lap};
 
 use crate::corners::{Corner, CornerAdvice, compare, detect_corners, renumber_like};
+use crate::lingua::Lingua;
 use crate::live::{Condition, MIN_LOSS_MS};
 
 /// Máximo de coisas a melhorar no resumo.
@@ -14,21 +15,29 @@ pub const MAX_TIPS: usize = 3;
 
 /// Tempo dito pelo engenheiro: "1 minuto e 23,456 segundos", "58,031 segundos".
 pub fn spoken_time(ms: u32) -> String {
+    spoken_time_in(ms, Lingua::PtPt)
+}
+
+/// Tempo dito na língua da voz ("1 minute 23.456" em EN, como na rádio britânica).
+pub fn spoken_time_in(ms: u32, l: Lingua) -> String {
     let min = ms / 60_000;
-    let s = (ms % 60_000) / 1000;
-    let mil = ms % 1000;
-    let seg = format!("{s},{mil:03} segundos");
-    match min {
-        0 => seg,
-        1 => format!("1 minuto e {seg}"),
-        n => format!("{n} minutos e {seg}"),
+    let s = format!("{}{}{:03}", (ms % 60_000) / 1000, l.decimal(), ms % 1000);
+    match (l, min) {
+        (Lingua::EnGb, 0) => format!("{s} seconds"),
+        (Lingua::EnGb, 1) => format!("1 minute {s}"),
+        (Lingua::EnGb, n) => format!("{n} minutes {s}"),
+        (_, 0) => format!("{s} segundos"),
+        (Lingua::EsEs, 1) => format!("1 minuto y {s} segundos"),
+        (Lingua::EsEs, n) => format!("{n} minutos y {s} segundos"),
+        (_, 1) => format!("1 minuto e {s} segundos"),
+        (_, n) => format!("{n} minutos e {s} segundos"),
     }
 }
 
-/// Segundos com décimas: "0,4".
-fn tenths(ms: u32) -> String {
+/// Segundos com décimas: "0,4" ("0.4" em EN).
+fn tenths(ms: u32, l: Lingua) -> String {
     let d = (ms + 50) / 100;
-    format!("{},{}", d / 10, d % 10)
+    format!("{}{}{}", d / 10, l.decimal(), d % 10)
 }
 
 /// Conta para o resumo: válida, completa, sem boxes e com o tempo oficial.
@@ -49,12 +58,18 @@ pub const TIP_LAPS: usize = drivingai_core::lap::FULL_DETAIL_LAPS;
 /// - `ended`: `true` quando o jogo disse que a sessão acabou; `false` num resumo "até agora"
 ///   (o jogo parou de enviar, mas pode ser só uma pausa).
 /// - `race`: sessão de corrida (a volta 1 sai da grelha parada: não serve de comparação).
+/// - `l`: a língua da voz.
+/// - `traduzir`: o conselho de uma curva (escrito em PT-PT) na língua da voz, ou `None` se
+///   não houver texto nessa língua (não se diz). A contagem ("Duas coisas a melhorar")
+///   faz-se depois, só com os que se dizem.
 pub fn session_summary(
     laps: &[Lap],
     conditions: &[(u8, Condition)],
     fixed: &[Corner],
     ended: bool,
     race: bool,
+    l: Lingua,
+    traduzir: &dyn Fn(&str) -> Option<String>,
 ) -> Vec<String> {
     if laps.is_empty() {
         return Vec::new();
@@ -68,17 +83,7 @@ pub fn session_summary(
     };
     let contam_todas: Vec<&Lap> = laps.iter().filter(|l| official(l)).collect();
     let total = laps.len();
-    let voltas = if total == 1 { "volta" } else { "voltas" };
-    let cabeca = if ended {
-        "Sessão terminada"
-    } else {
-        "Resumo até agora"
-    };
-    let mut out = vec![match contam_todas.len() {
-        0 => format!("{cabeca}: {total} {voltas}, nenhuma conta para a melhor volta."),
-        1 => format!("{cabeca}: {total} {voltas}, 1 conta para a melhor volta."),
-        v => format!("{cabeca}: {total} {voltas}, {v} contam para a melhor volta."),
-    }];
+    let mut out = vec![t::cabeca(l, ended, total, contam_todas.len())];
     // Só a condição da última volta que conta (a de agora).
     let Some(agora) = contam_todas.last().map(|l| cond(l)) else {
         return out;
@@ -96,24 +101,20 @@ pub fn session_summary(
     else {
         return out;
     };
-    out.push(format!(
-        "A tua melhor volta foi a volta {}: {}.",
-        best.number,
-        spoken_time(best.time_ms)
-    ));
+    out.push(t::melhor(l, best.number, &spoken_time_in(best.time_ms, l)));
     // Volta ideal: a soma dos melhores microsetores medidos.
     let ideal = ideal_ms(&oficiais);
     if let Some(ideal) = ideal
         && ideal + 50 <= best.time_ms
     {
-        out.push(format!(
-            "A volta ideal seria {}: ainda há {} segundos a ganhar.",
-            spoken_time(ideal),
-            tenths(best.time_ms - ideal)
+        out.push(t::ideal(
+            l,
+            &spoken_time_in(ideal, l),
+            &tenths(best.time_ms - ideal, l),
         ));
     }
     let mudou = oficiais.len() < contam_todas.len();
-    if let Some(bem) = went_well(&oficiais, best, race, mudou) {
+    if let Some(bem) = went_well(&oficiais, best, race, mudou, l) {
         out.push(bem);
     }
     // Curvas da melhor volta, com a numeração da sessão.
@@ -123,45 +124,40 @@ pub fn session_summary(
     } else {
         renumber_like(fixed, &detetadas)
     };
-    let tips = top_tips(&oficiais, best, &corners);
-    match tips.len() {
-        0 => {}
-        1 => out.push("Uma coisa a melhorar.".into()),
-        2 => out.push("Duas coisas a melhorar.".into()),
-        _ => out.push("Três coisas a melhorar.".into()),
+    // Só os conselhos que se dizem nesta língua; a contagem vem depois.
+    let tips: Vec<String> = top_tips(&oficiais, best, &corners)
+        .into_iter()
+        .filter_map(|a| traduzir(&a.message))
+        .collect();
+    if let Some(c) = t::coisas(l, tips.len()) {
+        out.push(c.into());
     }
-    out.extend(tips.into_iter().map(|a| a.message));
+    out.extend(tips);
     let alvo = ideal.filter(|&i| i < best.time_ms).unwrap_or(best.time_ms);
-    out.push(format!(
-        "Objetivo para a próxima sessão: {}.",
-        spoken_time(alvo)
-    ));
+    out.push(t::objetivo(l, &spoken_time_in(alvo, l)));
     out
 }
 
 /// O que correu bem (só factos medidos): quanto se melhorou desde a primeira volta que
 /// contou (nunca em corrida: a volta 1 sai da grelha parada), ou quantas outras voltas
 /// ficaram a menos de meio segundo da melhor (regularidade).
-fn went_well(oficiais: &[&Lap], best: &Lap, race: bool, mudou_condicao: bool) -> Option<String> {
+fn went_well(
+    oficiais: &[&Lap],
+    best: &Lap,
+    race: bool,
+    mudou_condicao: bool,
+    l: Lingua,
+) -> Option<String> {
     let primeira = oficiais.first()?;
     let ganho = primeira.time_ms.saturating_sub(best.time_ms);
     if !race && primeira.number != best.number && ganho >= 100 {
-        let desde = if mudou_condicao {
-            "desde a primeira volta nestas condições"
-        } else {
-            "desde a primeira volta que contou"
-        };
-        return Some(format!(
-            "Correu bem: melhoraste {} segundos {desde}.",
-            tenths(ganho)
-        ));
+        return Some(t::melhoraste(l, &tenths(ganho, l), mudou_condicao));
     }
     let perto = oficiais
         .iter()
         .filter(|l| l.number != best.number && l.time_ms < best.time_ms + 500)
         .count();
-    (perto >= 2)
-        .then(|| format!("Correu bem: {perto} voltas a menos de meio segundo da tua melhor."))
+    (perto >= 2).then(|| t::regular(l, perto))
 }
 
 /// Soma dos melhores microsetores medidos (só voltas com o tempo oficial).
@@ -215,18 +211,23 @@ mod tests {
     use super::*;
     use crate::testlaps::{make_lap, spec, track};
 
+    const PT: Lingua = Lingua::PtPt;
+    fn igual(m: &str) -> Option<String> {
+        Some(m.to_string())
+    }
+
     #[test]
     fn spoken_times() {
         assert_eq!(spoken_time(83_456), "1 minuto e 23,456 segundos");
         assert_eq!(spoken_time(58_031), "58,031 segundos");
         assert_eq!(spoken_time(125_005), "2 minutos e 5,005 segundos");
-        assert_eq!(tenths(440), "0,4");
-        assert_eq!(tenths(1_050), "1,1");
+        assert_eq!(tenths(440, PT), "0,4");
+        assert_eq!(tenths(1_050, PT), "1,1");
     }
 
     #[test]
     fn nothing_to_say_without_laps() {
-        assert!(session_summary(&[], &[], &[], true, false).is_empty());
+        assert!(session_summary(&[], &[], &[], true, false, PT, &igual).is_empty());
     }
 
     #[test]
@@ -235,7 +236,7 @@ mod tests {
         let mut slow = track();
         slow[0] = spec(700.0, 75.0, 2); // curva 1 mais lenta
         let laps = vec![make_lap(1, &slow), make_lap(2, &slow), best];
-        let r = session_summary(&laps, &[], &[], true, false);
+        let r = session_summary(&laps, &[], &[], true, false, PT, &igual);
         assert_eq!(
             r[0],
             "Sessão terminada: 3 voltas, 3 contam para a melhor volta."
@@ -266,7 +267,7 @@ mod tests {
         invalid.time_ms -= 4_000;
         invalid.valid = false;
         let ok = make_lap(3, &track());
-        let r = session_summary(&[quick, invalid, ok], &[], &[], true, false);
+        let r = session_summary(&[quick, invalid, ok], &[], &[], true, false, PT, &igual);
         assert_eq!(
             r[0],
             "Sessão terminada: 3 voltas, 1 conta para a melhor volta."
@@ -279,7 +280,7 @@ mod tests {
         let mut bad = make_lap(1, &track());
         bad.valid = false;
         assert_eq!(
-            session_summary(&[bad], &[], &[], false, false),
+            session_summary(&[bad], &[], &[], false, false, PT, &igual),
             vec!["Resumo até agora: 1 volta, nenhuma conta para a melhor volta.".to_string()]
         );
     }
@@ -288,7 +289,15 @@ mod tests {
     fn what_went_well_is_only_measured_facts() {
         let mut lenta = make_lap(1, &track());
         lenta.time_ms += 1_200;
-        let r = session_summary(&[lenta, make_lap(2, &track())], &[], &[], true, false);
+        let r = session_summary(
+            &[lenta, make_lap(2, &track())],
+            &[],
+            &[],
+            true,
+            false,
+            PT,
+            &igual,
+        );
         assert!(
             r.iter()
                 .any(|l| l
@@ -306,6 +315,8 @@ mod tests {
             &[],
             true,
             false,
+            PT,
+            &igual,
         );
         assert!(
             r.iter()
@@ -315,10 +326,18 @@ mod tests {
         // Corrida: a volta 1 sai da grelha parada; não se compara com ela.
         let mut arranque = make_lap(1, &track());
         arranque.time_ms += 4_000;
-        let r = session_summary(&[arranque, make_lap(2, &track())], &[], &[], true, true);
+        let r = session_summary(
+            &[arranque, make_lap(2, &track())],
+            &[],
+            &[],
+            true,
+            true,
+            PT,
+            &igual,
+        );
         assert!(!r.iter().any(|l| l.contains("melhoraste")), "{r:?}");
         // Uma volta só: nada a dizer (não se inventa).
-        let r = session_summary(&[make_lap(1, &track())], &[], &[], true, false);
+        let r = session_summary(&[make_lap(1, &track())], &[], &[], true, false, PT, &igual);
         assert!(!r.iter().any(|l| l.starts_with("Correu bem")), "{r:?}");
     }
 
@@ -341,7 +360,7 @@ mod tests {
             (3, Condition::HeavyRain),
             (4, Condition::HeavyRain),
         ];
-        let r = session_summary(&laps, &cond, &[], true, false);
+        let r = session_summary(&laps, &cond, &[], true, false, PT, &igual);
         // A melhor é a da chuva (a condição de agora), não a seca.
         assert!(
             r[1].starts_with("A tua melhor volta foi a volta 3"),
@@ -358,12 +377,109 @@ mod tests {
         a[2] = spec(3000.0, 100.0, 3);
         let mut b = track();
         b[0] = spec(700.0, 75.0, 2);
-        let r = session_summary(&[make_lap(1, &a), make_lap(2, &b)], &[], &[], true, false);
+        let r = session_summary(
+            &[make_lap(1, &a), make_lap(2, &b)],
+            &[],
+            &[],
+            true,
+            false,
+            PT,
+            &igual,
+        );
         assert!(
             r.iter().any(|l| l.starts_with("A volta ideal seria ")),
             "{r:?}"
         );
         assert!(r.iter().any(|l| l.contains("a ganhar")), "{r:?}");
+    }
+
+    #[test]
+    fn spoken_times_in_each_language() {
+        assert_eq!(spoken_time_in(83_456, Lingua::EnGb), "1 minute 23.456");
+        assert_eq!(spoken_time_in(58_031, Lingua::EnGb), "58.031 seconds");
+        assert_eq!(spoken_time_in(125_005, Lingua::EnGb), "2 minutes 5.005");
+        assert_eq!(
+            spoken_time_in(83_456, Lingua::EsEs),
+            "1 minuto y 23,456 segundos"
+        );
+        assert_eq!(
+            spoken_time_in(125_005, Lingua::EsEs),
+            "2 minutos y 5,005 segundos"
+        );
+        assert_eq!(
+            spoken_time_in(83_456, Lingua::PtBr),
+            "1 minuto e 23,456 segundos"
+        );
+        assert_eq!(tenths(1_050, Lingua::EnGb), "1.1");
+    }
+
+    /// Voltas lentas nas curvas 1 e 2 (dois conselhos) e uma melhor.
+    fn com_dois_conselhos() -> Vec<Lap> {
+        let mut slow = track();
+        slow[0] = spec(700.0, 75.0, 2);
+        slow[1] = spec(1800.0, 90.0, 3);
+        vec![
+            make_lap(1, &slow),
+            make_lap(2, &slow),
+            make_lap(3, &track()),
+        ]
+    }
+
+    #[test]
+    fn english_summary_with_translated_tips() {
+        let laps = com_dois_conselhos();
+        let pt = session_summary(&laps, &[], &[], true, false, PT, &igual);
+        assert!(pt.iter().any(|l| l == "Duas coisas a melhorar."), "{pt:?}");
+        let tr = |m: &str| Some(format!("EN<{m}>"));
+        let r = session_summary(&laps, &[], &[], true, false, Lingua::EnGb, &tr);
+        assert_eq!(r[0], "Session over: 3 laps, 3 count towards your best lap.");
+        assert_eq!(r[1], "Your best lap was lap 3: 54.054 seconds.");
+        assert!(r[1].contains('.') && !r[1].contains(','), "{r:?}");
+        let i = r
+            .iter()
+            .position(|l| l == "Two things to work on.")
+            .expect("contagem");
+        assert!(
+            r[i + 1].starts_with("EN<Curva ") && r[i + 2].starts_with("EN<Curva "),
+            "{r:?}"
+        );
+        assert!(
+            r.last()
+                .unwrap()
+                .starts_with("Target for your next session: ")
+        );
+        // Nada fica em português (fora dos conselhos traduzidos).
+        for l in r.iter().filter(|l| !l.starts_with("EN<")) {
+            assert!(!l.contains("volta") && !l.contains("segundos"), "{l}");
+        }
+    }
+
+    #[test]
+    fn untranslated_tips_are_dropped_and_the_count_follows() {
+        let laps = com_dois_conselhos();
+        // Só o 1.º conselho tem texto nesta língua: "Una cosa", não "Dos cosas".
+        let primeiro = session_summary(&laps, &[], &[], true, false, PT, &igual)
+            .into_iter()
+            .find(|l| l.starts_with("Curva "))
+            .unwrap();
+        let tr = |m: &str| (m == primeiro).then(|| "ES".to_string());
+        let r = session_summary(&laps, &[], &[], true, false, Lingua::EsEs, &tr);
+        let i = r
+            .iter()
+            .position(|l| l == "Una cosa que mejorar.")
+            .expect("{r:?}");
+        assert_eq!(r[i + 1], "ES");
+        assert!(
+            r[i + 2].starts_with("Objetivo para la próxima sesión: "),
+            "{r:?}"
+        );
+        // Nenhum traduzido: nem a contagem.
+        let r = session_summary(&laps, &[], &[], true, false, Lingua::EsEs, &|_| None);
+        assert!(!r.iter().any(|l| l.contains("que mejorar")), "{r:?}");
+        assert_eq!(
+            r[0],
+            "Sesión terminada: 3 vueltas, 3 cuentan para la mejor vuelta."
+        );
     }
 }
 
@@ -375,50 +491,58 @@ pub fn challenge_briefing(
     margem_ms: Option<u32>,
     curva: Option<u8>,
     perda_ms: Option<u32>,
+    l: Lingua,
 ) -> Option<String> {
     let margem = margem_ms.filter(|&m| m >= 100);
     let curva = curva.zip(perda_ms.filter(|&p| p >= 50));
     match (margem, curva) {
         (None, None) => None,
-        (Some(m), None) => Some(format!(
-            "Desafio nesta pista: a tua volta ideal está {} segundos abaixo da tua melhor.",
-            tenths(m)
-        )),
-        (None, Some((c, p))) => Some(format!(
-            "Desafio nesta pista: onde mais perdes é a curva {c}, cerca de {} segundos por volta.",
-            tenths(p)
-        )),
-        (Some(m), Some((c, p))) => Some(format!(
-            "Desafio nesta pista: a tua volta ideal está {} segundos abaixo da tua melhor. Onde mais perdes é a curva {c}, cerca de {} segundos por volta.",
-            tenths(m),
-            tenths(p)
-        )),
+        (Some(m), None) => Some(t::desafio_ideal(l, &tenths(m, l))),
+        (None, Some((c, p))) => Some(t::desafio_curva(l, c, &tenths(p, l))),
+        (Some(m), Some((c, p))) => Some(t::desafio_os_dois(l, &tenths(m, l), c, &tenths(p, l))),
     }
 }
 
 #[cfg(test)]
 mod challenge_tests {
     use super::challenge_briefing;
+    use crate::lingua::Lingua;
+
+    #[test]
+    fn briefing_in_each_language() {
+        assert_eq!(
+            challenge_briefing(Some(700), Some(5), Some(180), Lingua::EnGb).unwrap(),
+            "Challenge at this track: your ideal lap is 0.7 seconds quicker than your best. Where you lose most is Turn 5, about 0.2 seconds a lap."
+        );
+        assert_eq!(
+            challenge_briefing(None, Some(3), Some(400), Lingua::EsEs).unwrap(),
+            "Reto en este circuito: donde más pierdes es la curva 3, unos 0,4 segundos por vuelta."
+        );
+        assert_eq!(
+            challenge_briefing(Some(1_250), None, None, Lingua::PtBr).unwrap(),
+            "Desafio nesta pista: sua volta ideal está 1,3 segundos abaixo da sua melhor."
+        );
+    }
 
     #[test]
     fn says_the_margin_and_the_corner_only_when_worth_it() {
-        assert_eq!(challenge_briefing(None, None, None), None);
+        assert_eq!(challenge_briefing(None, None, None, Lingua::PtPt), None);
         assert_eq!(
-            challenge_briefing(Some(40), Some(5), Some(20)),
+            challenge_briefing(Some(40), Some(5), Some(20), Lingua::PtPt),
             None,
             "pouco demais"
         );
         assert_eq!(
-            challenge_briefing(Some(700), Some(5), Some(180)).unwrap(),
+            challenge_briefing(Some(700), Some(5), Some(180), Lingua::PtPt).unwrap(),
             "Desafio nesta pista: a tua volta ideal está 0,7 segundos abaixo da tua melhor. Onde mais perdes é a curva 5, cerca de 0,2 segundos por volta."
         );
         assert!(
-            challenge_briefing(Some(1_250), None, None)
+            challenge_briefing(Some(1_250), None, None, Lingua::PtPt)
                 .unwrap()
                 .contains("1,3 segundos")
         );
         assert!(
-            challenge_briefing(None, Some(3), Some(400))
+            challenge_briefing(None, Some(3), Some(400), Lingua::PtPt)
                 .unwrap()
                 .contains("curva 3")
         );
@@ -442,19 +566,17 @@ pub const COLD_TRACK_C: i8 = 18;
 /// Plano de corrida (passo 3.13, PLANO §4.24) dito antes da partida: voltas, janela de
 /// paragem do jogo, previsão de chuva com o plano B e a temperatura da pista. Só com o que o
 /// jogo publica (nada de desgaste inventado). Não é tempo real: vai para a voz da conversa.
-pub fn race_plan(info: &RaceInfo) -> Option<String> {
+pub fn race_plan(info: &RaceInfo, l: Lingua) -> Option<String> {
     if info.total_laps < 3 {
         return None;
     }
-    let mut out = vec![format!("Plano de corrida: {} voltas.", info.total_laps)];
+    let mut out = vec![t::plano(l, info.total_laps)];
     let (ideal, ultima) = info.pit_window;
     if ideal > 0 && ideal < info.total_laps {
         if ultima > ideal && ultima < info.total_laps {
-            out.push(format!(
-                "Janela de paragem: o ideal é na volta {ideal}, o mais tardar na volta {ultima}."
-            ));
+            out.push(t::janela(l, ideal, Some(ultima)));
         } else {
-            out.push(format!("Janela de paragem: na volta {ideal}."));
+            out.push(t::janela(l, ideal, None));
         }
     }
     let mut previsao: Vec<(u8, u8, u8)> = info.forecast.clone();
@@ -463,31 +585,18 @@ pub fn race_plan(info: &RaceInfo) -> Option<String> {
     let primeira_chuva = previsao.iter().find(|&&(_, t, _)| t >= 3).copied();
     let max_pct = previsao.iter().map(|&(_, _, p)| p).max().unwrap_or(0);
     match primeira_chuva {
-        Some(_) if chuva_agora => {
-            out.push("Começamos com chuva: atenção à aderência nas primeiras voltas.".into())
-        }
-        Some((m, t, p)) => {
-            // Chuva forte ou tempestade (4, 5): pneus de chuva; chuva fraca: intermédios.
-            let pneus = if t >= 4 { "pneus de chuva" } else { "intermédios" };
-            out.push(format!(
-                "A previsão dá chuva daqui a {m} minutos, {p} por cento. Plano B: se começar a chover, paramos para {pneus}."
-            ))
-        }
-        None if max_pct >= 30 => out.push(format!(
-            "Há {max_pct} por cento de probabilidade de chuva: se começar, paramos para intermédios."
-        )),
-        None if !previsao.is_empty() => out.push("Sem chuva prevista.".into()),
+        Some(_) if chuva_agora => out.push(t::comeca_chuva(l).into()),
+        // Chuva forte ou tempestade (4, 5): pneus de chuva; chuva fraca: intermédios.
+        Some((m, tempo, p)) => out.push(t::chuva_prevista(l, m, p, tempo >= 4)),
+        None if max_pct >= 30 => out.push(t::probabilidade(l, max_pct)),
+        None if !previsao.is_empty() => out.push(t::sem_chuva(l).into()),
         None => {}
     }
-    let t = info.track_temp_c;
-    if t >= crate::live::HOT_TRACK_C {
-        out.push(format!(
-            "Pista quente, {t} graus: poupa os pneus traseiros nas saídas de curva."
-        ));
-    } else if t <= COLD_TRACK_C {
-        out.push(format!(
-            "Pista fria, {t} graus: os pneus vão demorar a aquecer, cuidado nas primeiras voltas."
-        ));
+    let graus = info.track_temp_c;
+    if graus >= crate::live::HOT_TRACK_C {
+        out.push(t::pista_quente(l, graus));
+    } else if graus <= COLD_TRACK_C {
+        out.push(t::pista_fria(l, graus));
     }
     Some(out.join(" "))
 }
@@ -495,6 +604,7 @@ pub fn race_plan(info: &RaceInfo) -> Option<String> {
 #[cfg(test)]
 mod race_plan_tests {
     use super::{RaceInfo, race_plan};
+    use crate::lingua::Lingua;
 
     fn info() -> RaceInfo {
         RaceInfo {
@@ -508,7 +618,7 @@ mod race_plan_tests {
     #[test]
     fn laps_window_and_dry_forecast() {
         assert_eq!(
-            race_plan(&info()).unwrap(),
+            race_plan(&info(), Lingua::PtPt).unwrap(),
             "Plano de corrida: 28 voltas. Janela de paragem: o ideal é na volta 12, o mais tardar na volta 16. Sem chuva prevista."
         );
     }
@@ -517,7 +627,7 @@ mod race_plan_tests {
     fn rain_later_gives_plan_b() {
         let mut i = info();
         i.forecast = vec![(15, 3, 70), (0, 2, 20), (5, 2, 40)];
-        let t = race_plan(&i).unwrap();
+        let t = race_plan(&i, Lingua::PtPt).unwrap();
         assert!(
             t.contains("chuva daqui a 15 minutos, 70 por cento. Plano B")
                 && t.ends_with("intermédios."),
@@ -525,17 +635,43 @@ mod race_plan_tests {
         );
         i.forecast = vec![(10, 4, 90)];
         assert!(
-            race_plan(&i)
+            race_plan(&i, Lingua::PtPt)
                 .unwrap()
                 .contains("paramos para pneus de chuva.")
         );
         i.forecast = vec![(0, 3, 80)];
-        assert!(race_plan(&i).unwrap().contains("Começamos com chuva"));
+        assert!(
+            race_plan(&i, Lingua::PtPt)
+                .unwrap()
+                .contains("Começamos com chuva")
+        );
         i.forecast = vec![(0, 2, 10), (10, 2, 40)];
         assert!(
-            race_plan(&i)
+            race_plan(&i, Lingua::PtPt)
                 .unwrap()
                 .contains("40 por cento de probabilidade")
+        );
+    }
+
+    #[test]
+    fn race_plan_in_each_language() {
+        let mut i = info();
+        assert_eq!(
+            race_plan(&i, Lingua::EnGb).unwrap(),
+            "Race plan: 28 laps. Pit window: ideally lap 12, lap 16 at the latest. No rain forecast."
+        );
+        i.forecast = vec![(10, 4, 90)];
+        i.track_temp_c = 48;
+        assert_eq!(
+            race_plan(&i, Lingua::EsEs).unwrap(),
+            "Plan de carrera: 28 vueltas. Ventana de parada: lo ideal es en la vuelta 12, como muy tarde en la vuelta 16. La previsión da lluvia dentro de 10 minutos, 90 por ciento. Plan B: si empieza a llover, paramos para poner neumáticos de lluvia. Pista caliente, 48 grados: cuida los neumáticos traseros a la salida de las curvas."
+        );
+        i.forecast = vec![(0, 2, 10), (10, 2, 40)];
+        i.track_temp_c = 12;
+        i.pit_window = (14, 0);
+        assert_eq!(
+            race_plan(&i, Lingua::PtBr).unwrap(),
+            "Estratégia: 28 voltas. Janela de parada: na volta 14. Há 40 por cento de chance de chuva: se começar, a gente para e coloca intermediários. Pista fria, 12 graus: os pneus vão demorar a esquentar, cuidado nas primeiras voltas."
         );
     }
 
@@ -543,22 +679,386 @@ mod race_plan_tests {
     fn temperature_and_odd_windows() {
         let mut i = info();
         i.track_temp_c = 48;
-        assert!(race_plan(&i).unwrap().contains("Pista quente, 48 graus"));
+        assert!(
+            race_plan(&i, Lingua::PtPt)
+                .unwrap()
+                .contains("Pista quente, 48 graus")
+        );
         i.track_temp_c = 12;
-        assert!(race_plan(&i).unwrap().contains("Pista fria, 12 graus"));
+        assert!(
+            race_plan(&i, Lingua::PtPt)
+                .unwrap()
+                .contains("Pista fria, 12 graus")
+        );
         i.pit_window = (0, 0);
         i.forecast.clear();
         i.track_temp_c = 25;
-        assert_eq!(race_plan(&i).unwrap(), "Plano de corrida: 28 voltas.");
+        assert_eq!(
+            race_plan(&i, Lingua::PtPt).unwrap(),
+            "Plano de corrida: 28 voltas."
+        );
         i.pit_window = (30, 31);
-        assert_eq!(race_plan(&i).unwrap(), "Plano de corrida: 28 voltas.");
+        assert_eq!(
+            race_plan(&i, Lingua::PtPt).unwrap(),
+            "Plano de corrida: 28 voltas."
+        );
         i.pit_window = (14, 0);
         assert!(
-            race_plan(&i)
+            race_plan(&i, Lingua::PtPt)
                 .unwrap()
                 .contains("Janela de paragem: na volta 14.")
         );
         i.total_laps = 2;
-        assert_eq!(race_plan(&i), None);
+        assert_eq!(race_plan(&i, Lingua::PtPt), None);
+    }
+}
+
+/// As frases do resumo, do desafio e do plano de corrida nas 4 línguas (tabelas de
+/// `docs/localizacao/textos-motor.md`, escritas pela Conta B; PT-PT igual ao de antes).
+mod t {
+    use crate::lingua::Lingua::{self, EnGb, EsEs, PtBr, PtPt};
+
+    pub fn cabeca(l: Lingua, ended: bool, total: usize, contam: usize) -> String {
+        let cabeca = match (l, ended) {
+            (PtPt, true) => "Sessão terminada",
+            (PtBr, true) => "Sessão encerrada",
+            (EsEs, true) => "Sesión terminada",
+            (EnGb, true) => "Session over",
+            (PtPt | PtBr, false) => "Resumo até agora",
+            (EsEs, false) => "Resumen hasta ahora",
+            (EnGb, false) => "Summary so far",
+        };
+        let voltas = match (l, total == 1) {
+            (PtPt | PtBr, true) => "volta",
+            (PtPt | PtBr, false) => "voltas",
+            (EsEs, true) => "vuelta",
+            (EsEs, false) => "vueltas",
+            (EnGb, true) => "lap",
+            (EnGb, false) => "laps",
+        };
+        match (l, contam) {
+            (PtPt | PtBr, 0) => {
+                format!("{cabeca}: {total} {voltas}, nenhuma conta para a melhor volta.")
+            }
+            (PtPt | PtBr, 1) => format!("{cabeca}: {total} {voltas}, 1 conta para a melhor volta."),
+            (PtPt | PtBr, v) => {
+                format!("{cabeca}: {total} {voltas}, {v} contam para a melhor volta.")
+            }
+            (EsEs, 0) => {
+                format!("{cabeca}: {total} {voltas}, ninguna cuenta para la mejor vuelta.")
+            }
+            (EsEs, 1) => format!("{cabeca}: {total} {voltas}, 1 cuenta para la mejor vuelta."),
+            (EsEs, v) => format!("{cabeca}: {total} {voltas}, {v} cuentan para la mejor vuelta."),
+            (EnGb, 0) => format!("{cabeca}: {total} {voltas}, none count towards your best lap."),
+            (EnGb, 1) => format!("{cabeca}: {total} {voltas}, 1 counts towards your best lap."),
+            (EnGb, v) => format!("{cabeca}: {total} {voltas}, {v} count towards your best lap."),
+        }
+    }
+
+    pub fn melhor(l: Lingua, n: u8, tempo: &str) -> String {
+        match l {
+            PtPt => format!("A tua melhor volta foi a volta {n}: {tempo}."),
+            PtBr => format!("Sua melhor volta foi a volta {n}: {tempo}."),
+            EsEs => format!("Tu mejor vuelta ha sido la vuelta {n}: {tempo}."),
+            EnGb => format!("Your best lap was lap {n}: {tempo}."),
+        }
+    }
+
+    pub fn ideal(l: Lingua, tempo: &str, d: &str) -> String {
+        match l {
+            PtPt => format!("A volta ideal seria {tempo}: ainda há {d} segundos a ganhar."),
+            PtBr => format!("A volta ideal seria {tempo}: ainda dá para ganhar {d} segundos."),
+            EsEs => format!("La vuelta ideal sería {tempo}: aún quedan {d} segundos por ganar."),
+            EnGb => format!("Your ideal lap would be {tempo}: there's still {d} seconds to find."),
+        }
+    }
+
+    pub fn melhoraste(l: Lingua, d: &str, mudou_condicao: bool) -> String {
+        let desde = match (l, mudou_condicao) {
+            (PtPt, true) => "desde a primeira volta nestas condições",
+            (PtBr, true) => "desde a primeira volta nessas condições",
+            (EsEs, true) => "desde la primera vuelta en estas condiciones",
+            (EnGb, true) => "since your first lap in these conditions",
+            (PtPt | PtBr, false) => "desde a primeira volta que contou",
+            (EsEs, false) => "desde la primera vuelta que ha contado",
+            (EnGb, false) => "since your first valid lap",
+        };
+        match l {
+            PtPt => format!("Correu bem: melhoraste {d} segundos {desde}."),
+            PtBr => format!("Foi bem: você melhorou {d} segundos {desde}."),
+            EsEs => format!("Ha ido bien: has mejorado {d} segundos {desde}."),
+            EnGb => format!("What went well: you improved by {d} seconds {desde}."),
+        }
+    }
+
+    pub fn regular(l: Lingua, perto: usize) -> String {
+        match l {
+            PtPt => format!("Correu bem: {perto} voltas a menos de meio segundo da tua melhor."),
+            PtBr => format!("Foi bem: {perto} voltas a menos de meio segundo da sua melhor."),
+            EsEs => {
+                format!("Ha ido bien: {perto} vueltas a menos de medio segundo de tu mejor vuelta.")
+            }
+            EnGb => format!("What went well: {perto} laps within half a second of your best."),
+        }
+    }
+
+    /// "Duas coisas a melhorar." pelo número de conselhos (0: nada).
+    pub fn coisas(l: Lingua, n: usize) -> Option<&'static str> {
+        Some(match (l, n) {
+            (_, 0) => return None,
+            (PtPt, 1) => "Uma coisa a melhorar.",
+            (PtPt, 2) => "Duas coisas a melhorar.",
+            (PtPt, _) => "Três coisas a melhorar.",
+            (PtBr, 1) => "Uma coisa para melhorar.",
+            (PtBr, 2) => "Duas coisas para melhorar.",
+            (PtBr, _) => "Três coisas para melhorar.",
+            (EsEs, 1) => "Una cosa que mejorar.",
+            (EsEs, 2) => "Dos cosas que mejorar.",
+            (EsEs, _) => "Tres cosas que mejorar.",
+            (EnGb, 1) => "One thing to work on.",
+            (EnGb, 2) => "Two things to work on.",
+            (EnGb, _) => "Three things to work on.",
+        })
+    }
+
+    pub fn objetivo(l: Lingua, tempo: &str) -> String {
+        match l {
+            PtPt => format!("Objetivo para a próxima sessão: {tempo}."),
+            PtBr => format!("Meta para a próxima sessão: {tempo}."),
+            EsEs => format!("Objetivo para la próxima sesión: {tempo}."),
+            EnGb => format!("Target for your next session: {tempo}."),
+        }
+    }
+
+    pub fn desafio_ideal(l: Lingua, d: &str) -> String {
+        match l {
+            PtPt => format!(
+                "Desafio nesta pista: a tua volta ideal está {d} segundos abaixo da tua melhor."
+            ),
+            PtBr => format!(
+                "Desafio nesta pista: sua volta ideal está {d} segundos abaixo da sua melhor."
+            ),
+            EsEs => format!(
+                "Reto en este circuito: tu vuelta ideal está {d} segundos por debajo de tu mejor vuelta."
+            ),
+            EnGb => format!(
+                "Challenge at this track: your ideal lap is {d} seconds quicker than your best."
+            ),
+        }
+    }
+
+    pub fn desafio_curva(l: Lingua, c: u8, d: &str) -> String {
+        match l {
+            PtPt => format!(
+                "Desafio nesta pista: onde mais perdes é a curva {c}, cerca de {d} segundos por volta."
+            ),
+            PtBr => format!(
+                "Desafio nesta pista: onde você mais perde é a curva {c}, cerca de {d} segundos por volta."
+            ),
+            EsEs => format!(
+                "Reto en este circuito: donde más pierdes es la curva {c}, unos {d} segundos por vuelta."
+            ),
+            EnGb => format!(
+                "Challenge at this track: where you lose most is Turn {c}, about {d} seconds a lap."
+            ),
+        }
+    }
+
+    pub fn desafio_os_dois(l: Lingua, d: &str, c: u8, d2: &str) -> String {
+        match l {
+            PtPt => format!(
+                "Desafio nesta pista: a tua volta ideal está {d} segundos abaixo da tua melhor. Onde mais perdes é a curva {c}, cerca de {d2} segundos por volta."
+            ),
+            PtBr => format!(
+                "Desafio nesta pista: sua volta ideal está {d} segundos abaixo da sua melhor. Onde você mais perde é a curva {c}, cerca de {d2} segundos por volta."
+            ),
+            EsEs => format!(
+                "Reto en este circuito: tu vuelta ideal está {d} segundos por debajo de tu mejor vuelta. Donde más pierdes es la curva {c}, unos {d2} segundos por vuelta."
+            ),
+            EnGb => format!(
+                "Challenge at this track: your ideal lap is {d} seconds quicker than your best. Where you lose most is Turn {c}, about {d2} seconds a lap."
+            ),
+        }
+    }
+
+    pub fn plano(l: Lingua, total: u8) -> String {
+        match l {
+            PtPt => format!("Plano de corrida: {total} voltas."),
+            PtBr => format!("Estratégia: {total} voltas."),
+            EsEs => format!("Plan de carrera: {total} vueltas."),
+            EnGb => format!("Race plan: {total} laps."),
+        }
+    }
+
+    pub fn janela(l: Lingua, ideal: u8, ultima: Option<u8>) -> String {
+        match (l, ultima) {
+            (PtPt, Some(u)) => format!(
+                "Janela de paragem: o ideal é na volta {ideal}, o mais tardar na volta {u}."
+            ),
+            (PtBr, Some(u)) => {
+                format!("Janela de parada: o ideal é na volta {ideal}, no máximo na volta {u}.")
+            }
+            (EsEs, Some(u)) => format!(
+                "Ventana de parada: lo ideal es en la vuelta {ideal}, como muy tarde en la vuelta {u}."
+            ),
+            (EnGb, Some(u)) => format!("Pit window: ideally lap {ideal}, lap {u} at the latest."),
+            (PtPt, None) => format!("Janela de paragem: na volta {ideal}."),
+            (PtBr, None) => format!("Janela de parada: na volta {ideal}."),
+            (EsEs, None) => format!("Ventana de parada: en la vuelta {ideal}."),
+            (EnGb, None) => format!("Pit window: lap {ideal}."),
+        }
+    }
+
+    pub fn comeca_chuva(l: Lingua) -> &'static str {
+        match l {
+            PtPt => "Começamos com chuva: atenção à aderência nas primeiras voltas.",
+            PtBr => "A gente larga com chuva: atenção à aderência nas primeiras voltas.",
+            EsEs => "Salimos con lluvia: cuidado con el agarre en las primeras vueltas.",
+            EnGb => "We start in the wet: watch the grip in the first few laps.",
+        }
+    }
+
+    pub fn chuva_prevista(l: Lingua, m: u8, p: u8, forte: bool) -> String {
+        let pneus = match (l, forte) {
+            (PtPt, false) => "intermédios",
+            (PtBr, false) => "intermediários",
+            (EsEs, false) => "intermedios",
+            (EnGb, false) => "inters",
+            (PtPt | PtBr, true) => "pneus de chuva",
+            (EsEs, true) => "neumáticos de lluvia",
+            (EnGb, true) => "full wets",
+        };
+        match l {
+            PtPt => format!(
+                "A previsão dá chuva daqui a {m} minutos, {p} por cento. Plano B: se começar a chover, paramos para {pneus}."
+            ),
+            PtBr => format!(
+                "A previsão indica chuva daqui a {m} minutos, {p} por cento. Plano B: se começar a chover, a gente para e coloca {pneus}."
+            ),
+            EsEs => format!(
+                "La previsión da lluvia dentro de {m} minutos, {p} por ciento. Plan B: si empieza a llover, paramos para poner {pneus}."
+            ),
+            EnGb => format!(
+                "The forecast shows rain in {m} minutes, {p} per cent. Plan B: if it starts raining, we box for {pneus}."
+            ),
+        }
+    }
+
+    pub fn probabilidade(l: Lingua, p: u8) -> String {
+        match l {
+            PtPt => format!(
+                "Há {p} por cento de probabilidade de chuva: se começar, paramos para intermédios."
+            ),
+            PtBr => format!(
+                "Há {p} por cento de chance de chuva: se começar, a gente para e coloca intermediários."
+            ),
+            EsEs => format!(
+                "Hay un {p} por ciento de probabilidad de lluvia: si empieza, paramos para poner intermedios."
+            ),
+            EnGb => {
+                format!("There's a {p} per cent chance of rain: if it starts, we box for inters.")
+            }
+        }
+    }
+
+    pub fn sem_chuva(l: Lingua) -> &'static str {
+        match l {
+            PtPt => "Sem chuva prevista.",
+            PtBr => "Sem previsão de chuva.",
+            EsEs => "No se espera lluvia.",
+            EnGb => "No rain forecast.",
+        }
+    }
+
+    pub fn pista_quente(l: Lingua, t: i8) -> String {
+        match l {
+            PtPt => {
+                format!("Pista quente, {t} graus: poupa os pneus traseiros nas saídas de curva.")
+            }
+            PtBr => format!(
+                "Pista quente, {t} graus: economiza os pneus traseiros nas saídas de curva."
+            ),
+            EsEs => format!(
+                "Pista caliente, {t} grados: cuida los neumáticos traseros a la salida de las curvas."
+            ),
+            EnGb => format!("Hot track, {t} degrees: look after the rear tyres on corner exits."),
+        }
+    }
+
+    pub fn pista_fria(l: Lingua, t: i8) -> String {
+        match l {
+            PtPt => format!(
+                "Pista fria, {t} graus: os pneus vão demorar a aquecer, cuidado nas primeiras voltas."
+            ),
+            PtBr => format!(
+                "Pista fria, {t} graus: os pneus vão demorar a esquentar, cuidado nas primeiras voltas."
+            ),
+            EsEs => format!(
+                "Pista fría, {t} grados: los neumáticos tardarán en calentarse, cuidado en las primeras vueltas."
+            ),
+            EnGb => format!(
+                "Cold track, {t} degrees: the tyres will take a while to warm up, careful in the first few laps."
+            ),
+        }
+    }
+}
+
+#[cfg(test)]
+mod translated_tips_tests {
+    use super::*;
+    use crate::testlaps::{make_lap, spec, track};
+
+    /// Os textos de uma biblioteca gravada (id → texto), do `manifest.json` real.
+    fn textos(lingua: &str) -> std::collections::HashMap<String, String> {
+        let voz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../voice");
+        let m: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(voz.join(lingua).join("manifest.json")).unwrap(),
+        )
+        .unwrap();
+        m["frases"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .map(|(id, f)| (id.clone(), f["texto"].as_str().unwrap().to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn corner_tips_come_from_the_recorded_texts_of_each_language() {
+        let mut slow = track();
+        slow[0] = spec(700.0, 75.0, 2);
+        slow[1] = spec(1800.0, 90.0, 3);
+        let laps = vec![
+            make_lap(1, &slow),
+            make_lap(2, &slow),
+            make_lap(3, &track()),
+        ];
+        for (lingua, l, contagem) in [
+            ("es-ES", Lingua::EsEs, "Dos cosas que mejorar."),
+            ("en-GB", Lingua::EnGb, "Two things to work on."),
+            ("pt-BR", Lingua::PtBr, "Duas coisas para melhorar."),
+        ] {
+            let t = textos(lingua);
+            let get = |id: &str| t.get(id).cloned();
+            let tr = |m: &str| crate::speech::translated(m, &get);
+            let r = session_summary(&laps, &[], &[], true, false, l, &tr);
+            let i = r
+                .iter()
+                .position(|x| x == contagem)
+                .unwrap_or_else(|| panic!("{lingua}: {r:?}"));
+            for dica in &r[i + 1..i + 3] {
+                assert!(
+                    !dica.is_empty() && dica.chars().next().unwrap().is_uppercase(),
+                    "{lingua}: {dica}"
+                );
+                if l != Lingua::PtBr {
+                    assert!(
+                        !dica.contains("trava ") && !dica.contains("leva mais"),
+                        "ainda em PT: {dica}"
+                    );
+                }
+            }
+            eprintln!("{lingua}: {:?}", &r[i..i + 3]);
+        }
     }
 }
