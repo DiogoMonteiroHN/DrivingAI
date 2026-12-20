@@ -181,7 +181,7 @@
         "engenheiro": "Engineer",
         "piloto": "You",
         "mensagem": "Your message",
-        "exemplo": "E.g. the rear was stepping out in turn 6.",
+        "exemplo": "E.g. the rear was stepping out at Turn 6.",
         "enviar": "Send",
         "aPensar": "Your engineer is thinking…",
         "decisoes": "Agreed",
@@ -196,7 +196,7 @@
           "vazio": "Write a message (up to 1,000 characters).",
           "plano": "The engineer debrief is part of the Pro and Team plans.",
           "cheio": "This conversation has reached the limit of 20 messages from you.",
-          "limite": "Too many messages in a row. Wait a moment and try again.",
+          "limite": "You've reached the message limit for now. Try again later.",
           "configurar": "The debrief isn't available yet. Try again later.",
           "falhou": "Couldn't reach your engineer. Try again."
         },
@@ -329,7 +329,7 @@
         "internacional-a": "International A",
         "elite": "Elite Licence"
       },
-      "nota": "Provisional values: points and requirements will be fine-tuned during the beta. Your licence is private unless you make it public below. Only what you record with LapsMate counts.",
+      "nota": "Provisional values: points and requirements will be fine-tuned during the beta. Your licence is private unless you make it public in the Share section. Only what you record with LapsMate counts.",
       "faltaPontosUm": "1 more point",
       "faltaCorridasUm": "1 more clean race",
       "partilhar": {
@@ -433,17 +433,17 @@
     },
     "treino": {
       "titulo": "Training programmes",
-      "texto": "Concrete tasks for practice, like in a real team: you improve and your engineer gets to know you. A programme is done when the laps of one session meet the goal.",
+      "texto": "Concrete tasks for practice, like in a real team: you improve, and in the debrief your engineer knows which ones you have done. A programme is done when the laps of one session meet the goal.",
       "erro": "Couldn't show the programmes. Try again.",
       "proximo": "For your next session",
-      "todosFeitos": "You've done every programme we can measure so far. The others are coming soon.",
+      "todosFeitos": "You've done every programme we can measure so far. The others are still in the works.",
       "feito": "Done",
       "porFazer": "To do",
       "emPreparacao": "Coming soon",
       "feitoEm": "Done on {data} at {pista}.",
       "verSessao": "View the session",
       "objetivo": "Goal",
-      "aprende": "What your engineer learns",
+      "aprende": "What it measures",
       "detalhe": {
         "voltas": "{n} valid laps.",
         "seguidas": "Laps {de} to {ate}, all valid.",
@@ -455,9 +455,9 @@
       },
       "programas": {
         "reconhecimento": {
-          "nome": "Track recognition",
+          "nome": "Track familiarisation",
           "objetivo": "3 valid laps.",
-          "aprende": "The layout and your baseline pace."
+          "aprende": "Your baseline pace at that track."
         },
         "limites": {
           "nome": "Track limits",
@@ -500,7 +500,7 @@
           "aprende": "How you adapt to low grip."
         }
       },
-      "nota": "Counts your last 100 sessions with laps sent by the app (a programme done in an older session stops showing). Only valid laps with the game's official time and fully measured count: in and out laps don't. The ideal lap is the one from the session's mini-sector grid. \"Coming soon\" programmes need data the app doesn't send yet."
+      "nota": "Based on your last 100 sessions with laps sent by the app (a programme done in an older session goes back to not done). Only valid, fully measured laps with the game's official time count; in and out laps don't. The ideal lap comes from the session's mini-sector grid. \"Coming soon\" programmes need data we don't measure yet."
     }
   },
   "painel": {
@@ -568,13 +568,13 @@
     "naoPublica": "This licence doesn't exist or isn't public.",
     "feitaCom": "LapsMate driver licence",
     "cta": "Create your licence with LapsMate",
-    "descricao": "{nome}: {nivel} on the LapsMate driver licence."
+    "descricao": "{nome} · {nivel} · LapsMate driver licence"
   },
   "biblioteca": {
     "titulo": "Setup library",
     "intro": "Setups shared by the LapsMate community, each with the lap time set with it (taken from telemetry, never typed in).",
     "pista": "Track",
-    "todas": "All",
+    "todas": "Any",
     "condicao": "Conditions",
     "tipo": "Type",
     "ordem": "Sort by",
@@ -590,7 +590,7 @@
     "avaliacao": "Rating",
     "copias": "Copies",
     "semTempo": "no linked lap",
-    "ver": "View setup",
+    "ver": "View the setup",
     "tipos": {
       "qualificacao": "Qualifying",
       "corrida": "Race"
@@ -652,7 +652,7 @@
     "retirado": "Setup removed from the library.",
     "partilhar": {
       "titulo": "Share this setup",
-      "intro": "The setup you used for this lap (read from the game) goes to the library, with that lap's time.",
+      "intro": "The setup you used for the lap (read from the game) goes to the library, with that lap's time.",
       "volta": "Lap",
       "condicao": "Conditions",
       "tipo": "Type",

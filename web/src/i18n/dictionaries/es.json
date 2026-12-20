@@ -176,7 +176,7 @@
       "filtroTipo": "Tipo de sesión",
       "debrief": {
         "titulo": "Debrief con el ingeniero",
-        "texto": "Habla con el ingeniero sobre esta sesión: empieza con un resumen, tú le cuentas qué sentiste en el coche y al final acordáis qué hacer después. Usa los datos de esta sesión y lo acordado en los debriefs anteriores en este circuito.",
+        "texto": "Habla con el ingeniero sobre esta sesión: él empieza con un resumen, tú le cuentas qué sentiste en el coche y al final acordáis qué hacer después. El ingeniero usa los datos de esta sesión y lo acordado en los debriefs anteriores en este circuito.",
         "comecar": "Empezar el debrief",
         "engenheiro": "Ingeniero",
         "piloto": "Tú",
@@ -196,7 +196,7 @@
           "vazio": "Escribe un mensaje (hasta 1000 caracteres).",
           "plano": "El debrief con el ingeniero es de los planes Pro y Equipo.",
           "cheio": "Esta conversación ha llegado al límite de 20 mensajes tuyos.",
-          "limite": "Demasiados mensajes seguidos. Espera un poco y vuelve a intentarlo.",
+          "limite": "Has llegado al límite de mensajes por ahora. Inténtalo más tarde.",
           "configurar": "El debrief aún no está disponible. Inténtalo más tarde.",
           "falhou": "No se ha podido hablar con el ingeniero. Vuelve a intentarlo."
         },
@@ -329,7 +329,7 @@
         "internacional-a": "Internacional A",
         "elite": "Licencia Élite"
       },
-      "nota": "Valores provisionales: los puntos y los requisitos se ajustarán durante la beta. La licencia es privada, salvo que la hagas pública aquí abajo. Solo cuenta lo que grabas con LapsMate.",
+      "nota": "Valores provisionales: los puntos y los requisitos se ajustarán durante la beta. La licencia es privada, salvo que la hagas pública en la sección Compartir. Solo cuenta lo que grabas con LapsMate.",
       "faltaPontosUm": "falta 1 punto",
       "faltaCorridasUm": "falta 1 carrera limpia",
       "partilhar": {
@@ -337,7 +337,7 @@
         "privada": "Solo tú ves tu licencia.",
         "publica": "Tu licencia es pública: quien tenga el enlace ve el nivel, los puntos, la seguridad, el ritmo, la regularidad y las carreras limpias. Nada más.",
         "tornarPublica": "Hacerla pública",
-        "tornarPrivada": "Volver a privada",
+        "tornarPrivada": "Hacerla privada",
         "link": "Enlace para compartir",
         "erro": "No se ha podido cambiar. Vuelve a intentarlo."
       }
@@ -433,17 +433,17 @@
     },
     "treino": {
       "titulo": "Programas de entrenamiento",
-      "texto": "Tareas concretas para entrenar, como en un equipo: tú mejoras y el ingeniero te va conociendo. Un programa queda hecho cuando las vueltas de una sesión cumplen el objetivo.",
+      "texto": "Tareas concretas para entrenar, como en un equipo: tú mejoras y, en el debrief, el ingeniero sabe cuáles ya has hecho. Un programa queda hecho cuando las vueltas de una sesión cumplen el objetivo.",
       "erro": "No se han podido mostrar los programas. Vuelve a intentarlo.",
       "proximo": "Para la próxima sesión",
-      "todosFeitos": "Has hecho todos los programas que ya podemos medir. Los demás llegarán pronto.",
+      "todosFeitos": "Has hecho todos los programas que ya podemos medir. Los demás aún están en preparación.",
       "feito": "Hecho",
       "porFazer": "Pendiente",
       "emPreparacao": "En preparación",
       "feitoEm": "Hecho el {data} en {pista}.",
       "verSessao": "Ver la sesión",
       "objetivo": "Objetivo",
-      "aprende": "Qué aprende el ingeniero",
+      "aprende": "Qué mide",
       "detalhe": {
         "voltas": "{n} vueltas válidas.",
         "seguidas": "Vueltas {de} a {ate}, todas válidas.",
@@ -457,7 +457,7 @@
         "reconhecimento": {
           "nome": "Reconocimiento del circuito",
           "objetivo": "3 vueltas válidas.",
-          "aprende": "El trazado y tu ritmo de base."
+          "aprende": "Tu ritmo de base en ese circuito."
         },
         "limites": {
           "nome": "Límites de pista",
@@ -465,7 +465,7 @@
           "aprende": "Si puedes dar vueltas seguidas sin perderlas por salirte de la pista."
         },
         "consistencia": {
-          "nome": "Consistencia",
+          "nome": "Regularidad",
           "objetivo": "5 vueltas válidas seguidas, cada una a menos de 0,3 s de su media.",
           "aprende": "Cuánto varían de forma natural tus tiempos."
         },
@@ -500,7 +500,7 @@
           "aprende": "Cómo te adaptas a poco agarre."
         }
       },
-      "nota": "Cuentan tus últimas 100 sesiones con vueltas enviadas por la app (un programa hecho en una sesión más antigua deja de aparecer). Solo cuentan las vueltas válidas, con el tiempo oficial del juego y medidas enteras: las vueltas de entrada y salida de boxes no cuentan. La vuelta ideal es la de la tabla de microsectores de la sesión. Los programas \"en preparación\" necesitan datos que la app todavía no envía."
+      "nota": "Cuentan tus últimas 100 sesiones con vueltas enviadas por la app (un programa hecho en una sesión más antigua vuelve a quedar pendiente). Solo cuentan las vueltas válidas, con el tiempo oficial del juego y medidas enteras: las vueltas de entrada y salida de boxes no cuentan. La vuelta ideal es la de la tabla de microsectores de la sesión. Los programas \"en preparación\" necesitan datos que todavía no medimos."
     }
   },
   "painel": {
@@ -568,13 +568,13 @@
     "naoPublica": "Esta licencia no existe o no es pública.",
     "feitaCom": "Licencia de piloto LapsMate",
     "cta": "Crea tu licencia con LapsMate",
-    "descricao": "{nome}: {nivel} en la licencia de piloto LapsMate."
+    "descricao": "{nome} · {nivel} · Licencia de piloto LapsMate"
   },
   "biblioteca": {
     "titulo": "Biblioteca de reglajes",
     "intro": "Reglajes compartidos por la comunidad de LapsMate, con el tiempo de la vuelta hecha con cada uno (sale de la telemetría, nunca escrito a mano).",
     "pista": "Circuito",
-    "todas": "Todos",
+    "todas": "Cualquiera",
     "condicao": "Condición",
     "tipo": "Tipo",
     "ordem": "Ordenar por",
