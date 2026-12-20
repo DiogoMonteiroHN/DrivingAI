@@ -500,7 +500,7 @@ def main() -> None:
         sys.exit("Indica o limite de custo desta execução, ex.: --limite-usd 5 "
                  "(ou --simular para só contar).")
     linguas = args.lingua or sorted(x.stem for x in (PASTA_VOZ / "catalog").glob("*.yaml"))
-    orcamento = Orcamento(args.limite_usd)
+    orcamento = Orcamento(float("inf") if args.simular else args.limite_usd)
     for lg in linguas:
         if orcamento.esgotado:
             print(f"{lg}: não processada (limite atingido)")
