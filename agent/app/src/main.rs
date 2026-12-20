@@ -34,18 +34,83 @@ fn data_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("lapsmate-dados"))
 }
 
-/// Língua da voz (por agora só PT-PT; as outras chegam com as bibliotecas delas).
-const VOICE_LANG: &str = "pt-PT";
+/// Línguas da app e da voz (as 4 do LapsMate).
+const LINGUAS: [&str; 4] = ["pt-PT", "pt-BR", "es-ES", "en-GB"];
+
+/// A língua guardada (`lingua.txt`: "pt-BR", ou "auto pt-BR" quando veio do Windows).
+/// Sem ficheiro: PT-PT, automática. Um ficheiro estranho nunca impede a app de arrancar.
+fn lingua_guardada() -> (&'static str, bool) {
+    let t = std::fs::read_to_string(data_dir().join("lingua.txt")).unwrap_or_default();
+    let auto = t.trim_start().starts_with("auto") || t.trim().is_empty();
+    let l = t.split_whitespace().last().unwrap_or("");
+    (
+        LINGUAS.into_iter().find(|x| *x == l).unwrap_or("pt-PT"),
+        auto,
+    )
+}
+
+/// A língua da voz: a escolhida, se o engenheiro já a fala e a biblioteca gravada dela
+/// está instalada; senão PT-PT. O motor ainda escreve as frases em português: as vozes
+/// ES e EN só se usam quando ele falar essas línguas (nunca uma voz inglesa a ler texto
+/// português). PT-BR lê o mesmo texto com a voz do Brasil.
+fn lingua_da_voz(escolhida: &'static str) -> &'static str {
+    const FALADAS: [&str; 2] = ["pt-PT", "pt-BR"];
+    if FALADAS.contains(&escolhida) && voice_dir(escolhida).is_some() {
+        escolhida
+    } else {
+        "pt-PT"
+    }
+}
 
 /// Pasta da biblioteca de voz: ao lado do executável (instalador) ou nos dados da app.
-fn voice_dir() -> Option<PathBuf> {
+fn voice_dir(lang: &str) -> Option<PathBuf> {
     let beside_exe = std::env::current_exe()
         .ok()
-        .and_then(|e| e.parent().map(|d| d.join("voice").join(VOICE_LANG)));
-    [beside_exe, Some(data_dir().join("voice").join(VOICE_LANG))]
+        .and_then(|e| e.parent().map(|d| d.join("voice").join(lang)));
+    [beside_exe, Some(data_dir().join("voice").join(lang))]
         .into_iter()
         .flatten()
         .find(|d| d.join("manifest.json").is_file())
+}
+
+/// A língua da app: a guardada, a da voz (a desta execução) e se é automática (do Windows).
+#[derive(serde::Serialize)]
+struct LinguaView {
+    lingua: &'static str,
+    voz: &'static str,
+    auto: bool,
+}
+
+/// A língua com que a voz arrancou nesta execução.
+static LINGUA_VOZ: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+
+#[tauri::command]
+fn lingua() -> LinguaView {
+    let (l, auto) = lingua_guardada();
+    LinguaView {
+        lingua: l,
+        voz: LINGUA_VOZ.get().copied().unwrap_or(l),
+        auto,
+    }
+}
+
+/// Guarda a língua (`auto`: a do Windows, que a janela deteta). A janela muda já; a voz do
+/// engenheiro muda na próxima vez que a app abrir.
+#[tauri::command]
+fn definir_lingua(lingua: String, auto: bool) -> Result<LinguaView, String> {
+    let l = LINGUAS
+        .into_iter()
+        .find(|x| *x == lingua)
+        .ok_or("língua desconhecida")?;
+    let texto = if auto {
+        format!("auto {l}")
+    } else {
+        l.to_string()
+    };
+    let dir = data_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("lingua.txt"), texto).map_err(|e| e.to_string())?;
+    Ok(self::lingua())
 }
 
 #[tauri::command]
@@ -298,10 +363,12 @@ fn main() {
         format!("arranque (versão {})", env!("CARGO_PKG_VERSION")),
     );
     let conta = conta::Conta::new(log.clone());
+    let lingua_voz = lingua_da_voz(lingua_guardada().0);
+    let _ = LINGUA_VOZ.set(lingua_voz);
     let agent = Agent::start(
         log.clone(),
-        voice_dir(),
-        VOICE_LANG,
+        voice_dir(lingua_voz),
+        lingua_voz,
         Some(data_dir().join("preferencias.txt")),
         conta.clone(),
     );
@@ -329,7 +396,9 @@ fn main() {
             conta_estado,
             ligar_conta,
             desligar_conta,
-            abrir_ecra
+            abrir_ecra,
+            lingua,
+            definir_lingua
         ])
         .setup(|app| {
             let abrir = MenuItem::with_id(app, "abrir", "Abrir o LapsMate", true, None::<&str>)?;

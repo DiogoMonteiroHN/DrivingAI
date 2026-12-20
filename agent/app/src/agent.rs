@@ -94,6 +94,8 @@ pub struct Status {
     /// vigor agora e a lista para escolher.
     pub modo: &'static str,
     pub modo_atual: &'static str,
+    /// Id do modo em vigor (para a janela o dizer na língua do piloto).
+    pub modo_atual_id: &'static str,
     pub modos: Vec<ModeView>,
 }
 
@@ -477,6 +479,7 @@ impl Agent {
                 prefs.mode.id()
             },
             modo_atual: prefs.mode.label(),
+            modo_atual_id: prefs.mode.id(),
             modos: std::iter::once(ModeView {
                 id: "auto",
                 nome: "Automático (pela sessão)",

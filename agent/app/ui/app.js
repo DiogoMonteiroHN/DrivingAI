@@ -3,55 +3,152 @@
   "use strict";
   var invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
   var $ = function (id) { return document.getElementById(id); };
-  if (!invoke) { $("jogo").textContent = "Abre esta janela pela app do LapsMate."; return; }
+
+  // ---- Línguas (textos em textos.js, gerado de docs/localizacao/textos-app.md) ----
+  var LINGUAS = ["pt-PT", "pt-BR", "es-ES", "en-GB"];
+  var NOMES = { "pt-PT": "Português (Portugal)", "pt-BR": "Português (Brasil)", "es-ES": "Español (España)", "en-GB": "English (UK)" };
+  // Ainda não estão no documento das línguas (pedido à Conta B em docs/EM-CURSO.md).
+  var EXTRA = {
+    "pt-PT": { titulo: "Língua", auto: "Automática (a do Windows)", nota: "A voz do engenheiro muda para esta língua na próxima vez que abrires a app.", soPt: "Por agora o engenheiro fala em português." },
+    "pt-BR": { titulo: "Idioma", auto: "Automático (o do Windows)", nota: "A voz do engenheiro muda para este idioma na próxima vez que você abrir o app.", soPt: "Por enquanto o engenheiro fala em português." },
+    "es-ES": { titulo: "Idioma", auto: "Automático (el de Windows)", nota: "La voz del ingeniero cambiará a este idioma la próxima vez que abras la app.", soPt: "Por ahora el ingeniero habla en portugués." },
+    "en-GB": { titulo: "Language", auto: "Automatic (Windows language)", nota: "The engineer's voice will switch to this language next time you open the app.", soPt: "For now the engineer speaks Portuguese." }
+  };
+  // Línguas que o engenheiro já fala (o motor ainda escreve as frases em português).
+  var FALADAS = ["pt-PT", "pt-BR"];
+  var TEXTOS = window.LM_TEXTOS || {};
+  var lang = "pt-PT";
+  /** A língua do Windows (a do WebView), entre as 4 do LapsMate. */
+  function doWindows() {
+    var n = (navigator.language || "pt-PT").toLowerCase();
+    if (n.indexOf("pt-br") === 0) return "pt-BR";
+    if (n.indexOf("pt") === 0) return "pt-PT";
+    if (n.indexOf("es") === 0) return "es-ES";
+    if (n.indexOf("en") === 0) return "en-GB";
+    return "pt-PT";
+  }
+  /** Texto na língua da janela (se faltar, PT-PT). `{x}` substituídos por `vars.x`. */
+  function t(k, vars) {
+    var v = (TEXTOS[lang] && TEXTOS[lang][k]);
+    if (v == null) v = (TEXTOS["pt-PT"] && TEXTOS["pt-PT"][k]) || "";
+    Object.keys(vars || {}).forEach(function (n) { v = v.split("{" + n + "}").join(vars[n]); });
+    return v;
+  }
+  /** O texto da chave, ou null se não existir em nenhuma língua (fica o que está no HTML). */
+  function tOuNada(k) {
+    var l = TEXTOS[lang], p = TEXTOS["pt-PT"];
+    if (l && l[k] != null) return l[k];
+    if (p && p[k] != null) return p[k];
+    return null;
+  }
+  function aplicar() {
+    document.documentElement.lang = lang;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-t]"), function (el) {
+      // Elementos com uma mensagem do momento (ex.: resultado do relatório) ficam como estão.
+      if (el.dataset.ocupado) return;
+      var v = tOuNada(el.getAttribute("data-t"));
+      if (v === null) return;
+      el.textContent = v;
+      // Texto de propósito vazio nesta língua (ex.: exemplos de pedidos por voz, que só se
+      // percebem em português): não se mostra. Só mexe no que ele próprio escondeu.
+      if (v === "") { el.hidden = true; el.dataset.tVazio = "1"; }
+      else if (el.dataset.tVazio) { el.hidden = false; delete el.dataset.tVazio; }
+    });
+    var x = EXTRA[lang];
+    $("lingua-titulo").textContent = x.titulo;
+    $("lingua").options[0].textContent = x.auto;
+  }
+
+  if (!invoke) { lang = doWindows(); aplicar(); $("jogo").textContent = t("estado.semApp"); return; }
+
+  var linguaSel = $("lingua");
+  linguaSel.appendChild(new Option("", "auto"));
+  LINGUAS.forEach(function (l) { linguaSel.appendChild(new Option(NOMES[l], l)); });
+  function mostrarLingua(v) {
+    lang = v.auto ? doWindows() : v.lingua;
+    linguaSel.value = v.auto ? "auto" : v.lingua;
+    aplicar();
+    var nota = "";
+    if (FALADAS.indexOf(lang) < 0) nota = EXTRA[lang].soPt;
+    else if (lang !== v.voz) nota = EXTRA[lang].nota;
+    $("lingua-nota").textContent = nota;
+    $("lingua-nota").hidden = nota === "";
+    // O que já estava desenhado volta a sair na língua nova.
+    if (ultimaConta) conta(ultimaConta);
+    if (ultimoEstado) show(ultimoEstado);
+  }
+  var ultimaConta = null, ultimoEstado = null;
+  invoke("lingua").then(function (v) {
+    // Automática: guarda a língua do Windows (a voz passa a usá-la na próxima abertura).
+    if (v.auto && v.lingua !== doWindows()) {
+      return invoke("definir_lingua", { lingua: doWindows(), auto: true }).then(mostrarLingua);
+    }
+    mostrarLingua(v);
+  }).catch(function () { lang = doWindows(); aplicar(); });
+  linguaSel.addEventListener("change", function () {
+    var auto = linguaSel.value === "auto";
+    invoke("definir_lingua", { lingua: auto ? doWindows() : linguaSel.value, auto: auto })
+      .then(mostrarLingua).catch(function () {});
+  });
 
   function fmt(ms) {
     if (ms == null) return "—";
     var m = Math.floor(ms / 60000), s = (ms % 60000) / 1000;
     return m + ":" + (s < 10 ? "0" : "") + s.toFixed(3);
   }
-  function rate(v) { return (v / 100).toFixed(1).replace(".", ",") + "×"; }
+  function rate(v) {
+    var x = (v / 100).toFixed(1);
+    return (lang === "en-GB" ? x : x.replace(".", ",")) + "×";
+  }
 
   var touched = false;
   function show(s) {
+    ultimoEstado = s;
     var dot = $("dot");
     if (s.erro_telemetria) {
       dot.className = "dot err";
-      $("jogo").textContent = "A telemetria não está a funcionar";
+      $("jogo").textContent = t("estado.erro");
       $("ajuda").textContent = s.erro_telemetria;
     } else if (s.jogo_ligado) {
       dot.className = "dot on";
-      $("jogo").textContent = "Jogo ligado";
+      $("jogo").textContent = t("estado.ligado");
       $("ajuda").textContent = "";
     } else {
       dot.className = "dot";
-      $("jogo").textContent = "À espera do jogo…";
-      $("ajuda").textContent = "Abre o F1 25 e liga a telemetria UDP (127.0.0.1, porta 20777, formato 2026).";
+      $("jogo").textContent = t("estado.espera");
+      $("ajuda").textContent = t("estado.ajuda");
     }
     $("volta").textContent = s.volta == null ? "—" : String(s.volta);
     $("alvo").textContent = fmt(s.alvo_ms);
     $("ideal").textContent = fmt(s.ideal_ms);
-    $("radio").textContent = s.a_ouvir ? "🎙 A ouvir-te…" : (s.radio || "—");
+    $("radio").textContent = s.a_ouvir ? t("estado.aOuvir") : (s.radio || "—");
     $("abrir-ecra").disabled = !s.ecra_url;
     if (!touched) {
       $("velocidade").value = s.voz_velocidade;
       $("volume").value = s.voz_volume;
     }
     $("velocidade-v").textContent = rate($("velocidade").value);
-    $("volume-v").textContent = $("volume").value + " %";
+    $("volume-v").textContent = $("volume").value + (lang === "pt-PT" || lang === "es-ES" ? " %" : "%");
     $("voz-estado").textContent = s.voz_estado || "";
     $("desempenho").textContent = s.desempenho
-      ? "Motor do LapsMate (sem a janela), média dos últimos 5 min: " + s.desempenho +
-        (s.dentro_orcamento ? "" : " — acima do previsto; diz-nos em Reportar problema.")
+      ? t("pc.desempenho", { valor: s.desempenho }) +
+        (s.dentro_orcamento ? "" : " " + t("pc.acima"))
       : "";
     if (modes.length === 0 && s.modos) {
       modes = s.modos;
       modes.forEach(function (m) { $("modo").appendChild(new Option(m.nome, m.id)); });
     }
+    // Nomes e ajudas dos modos na língua da janela (o que vier do motor fica como reserva).
+    Array.prototype.forEach.call($("modo").options, function (o) {
+      var n = t("modo." + o.value);
+      if (n) o.textContent = n;
+    });
     if (document.activeElement !== $("modo")) $("modo").value = s.modo;
     var cur = modes.filter(function (m) { return m.id === $("modo").value; })[0];
-    $("modo-ajuda").textContent = (cur ? cur.ajuda : "") +
-      (s.modo === "auto" && s.modo_atual ? " Agora: " + s.modo_atual + "." : "");
+    var ajuda = cur ? (t("modo." + cur.id + ".ajuda") || cur.ajuda) : "";
+    var atual = s.modo_atual_id ? (t("modo." + s.modo_atual_id) || s.modo_atual) : s.modo_atual;
+    $("modo-ajuda").textContent = ajuda +
+      (s.modo === "auto" && atual ? " " + t("modo.agora", { modo: atual }) : "");
   }
   var modes = [];
 
@@ -94,27 +191,28 @@
     var b = $("reportar");
     b.disabled = true;
     invoke("reportar", { descricao: $("problema").value })
-      .then(function (msg) { $("reportar-r").textContent = msg; $("problema").value = ""; })
+      .then(function (msg) { $("reportar-r").textContent = msg; $("reportar-r").dataset.ocupado = "1"; $("problema").value = ""; })
       .catch(function (e) { $("reportar-r").textContent = String(e); })
       .then(function () { b.disabled = false; });
   });
 
   // Conta: ligar com um código (escrito no site), como numa TV.
   function conta(v) {
+    ultimaConta = v;
     var txt = $("conta-texto"), cod = $("conta-codigo"), lig = $("conta-ligar"), des = $("conta-desligar");
     cod.hidden = true; lig.hidden = true; des.hidden = true;
     if (v.estado === "indisponivel") {
-      txt.textContent = "A ligação à conta chega numa próxima versão. O engenheiro funciona sem conta.";
+      txt.textContent = t("conta.indisponivel");
     } else if (v.estado === "desligada") {
-      txt.textContent = v.erro || "Liga a app à tua conta para guardar as voltas e ver a análise no site.";
+      txt.textContent = v.erro || t("conta.desligada");
       lig.hidden = false;
     } else if (v.estado === "a-espera") {
-      txt.textContent = "Abre " + v.endereco + " (já abrimos no browser) e escreve este código:";
+      txt.textContent = t("conta.aEspera", { endereco: v.endereco });
       cod.textContent = v.codigo; cod.hidden = false;
-      des.textContent = "Cancelar"; des.hidden = false;
+      des.textContent = t("conta.cancelar"); des.hidden = false;
     } else if (v.estado === "ligada") {
-      txt.textContent = "Ligada à tua conta. Para tirar este PC da conta de vez, usa a lista de PCs no site.";
-      des.textContent = "Esquecer a conta neste PC"; des.hidden = false;
+      txt.textContent = t("conta.ligada");
+      des.textContent = t("conta.esquecer"); des.hidden = false;
     }
   }
   function contaRefresh() { invoke("conta_estado").then(conta).catch(function () {}); }
@@ -137,7 +235,7 @@
 
   $("verificar").addEventListener("click", function () {
     var b = $("verificar"), ul = $("checks");
-    b.disabled = true; b.textContent = "A verificar…";
+    b.disabled = true; b.textContent = t("pc.aVerificar"); b.dataset.ocupado = "1";
     invoke("verificar").then(function (list) {
       ul.replaceChildren();
       list.forEach(function (c) {
@@ -147,11 +245,11 @@
         var d = document.createElement("span"); d.className = "fix"; d.textContent = c.detalhe;
         li.append(st, d);
         if (c.estado !== "verde" && c.o_que_fazer) {
-          var f = document.createElement("span"); f.className = "fix"; f.textContent = "O que fazer: " + c.o_que_fazer;
+          var f = document.createElement("span"); f.className = "fix"; f.textContent = t("pc.oQueFazer", { texto: c.o_que_fazer });
           li.append(f);
         }
         ul.appendChild(li);
       });
-    }).catch(function () {}).then(function () { b.disabled = false; b.textContent = "Verificar agora"; });
+    }).catch(function () {}).then(function () { b.disabled = false; delete b.dataset.ocupado; b.textContent = t("pc.verificar"); });
   });
 })();
