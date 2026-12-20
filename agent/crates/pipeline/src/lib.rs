@@ -513,16 +513,38 @@ impl Pipeline {
     }
 
     /// Cansaço e concentração (PLANO §4.19): se as últimas voltas ficaram bem mais
-    /// irregulares, uma sugestão de pausa, com calma (prioridade baixa: só numa reta). No
-    /// máximo uma a cada [`drivingai_engineer::fatigue::COOLDOWN_LAPS`] voltas.
+    /// irregulares, uma sugestão de pausa, com calma (prioridade baixa; como tudo o que não
+    /// é crítico, o árbitro só a diz fora das curvas, a menos que o piloto o tenha pedido).
+    /// Nunca em corrida nem em ataque/defesa (o §4.19 diz "nunca a meio de um duelo"; ainda
+    /// não há deteção de duelo). No máximo uma a cada
+    /// [`drivingai_engineer::fatigue::COOLDOWN_LAPS`] voltas.
     fn check_fatigue(&mut self, now_ms: u64) {
+        if matches!(self.session_kind, SessionKind::Race)
+            || matches!(
+                self.prefs.mode,
+                DrivingMode::Race | DrivingMode::Attack | DrivingMode::Defend
+            )
+        {
+            return;
+        }
         let agora = self.coach.condition();
-        let laps: Vec<&drivingai_core::Lap> = self
+        let contam: Vec<&drivingai_core::Lap> = self
             .tracker
             .laps()
             .laps()
             .iter()
             .filter(|l| l.usable() && !l.time_estimated)
+            .collect();
+        // A pausa entre sugestões conta todas as voltas (também noutra condição).
+        if self
+            .fatigue_at
+            .is_some_and(|n| contam.len() < n + drivingai_engineer::fatigue::COOLDOWN_LAPS)
+        {
+            return;
+        }
+        let laps: Vec<&drivingai_core::Lap> = contam
+            .iter()
+            .copied()
             .filter(|l| {
                 self.lap_condition
                     .iter()
@@ -531,14 +553,8 @@ impl Pipeline {
                     .is_none_or(|(_, c)| *c == agora)
             })
             .collect();
-        if self
-            .fatigue_at
-            .is_some_and(|n| laps.len() < n + drivingai_engineer::fatigue::COOLDOWN_LAPS)
-        {
-            return;
-        }
         if let Some(text) = drivingai_engineer::fatigue_call(&laps) {
-            self.fatigue_at = Some(laps.len());
+            self.fatigue_at = Some(contam.len());
             self.arbiter.push(
                 Message::new(
                     "fatigue",
@@ -595,6 +611,16 @@ impl Pipeline {
     /// Flashback para (`lap`, `distance_m`): tudo o que aconteceu depois deixa de existir.
     fn undo_until(&mut self, lap: u8, distance_m: f32) {
         let after = |l: u8, d: f32| lap_before(lap, l) || (l == lap && d > distance_m);
+        // Uma sugestão de pausa feita numa volta que o flashback apagou nunca chegou a ser
+        // dita: não bloqueia a próxima (as voltas do tracker já foram cortadas).
+        let contam = self
+            .tracker
+            .laps()
+            .laps()
+            .iter()
+            .filter(|l| l.usable() && !l.time_estimated)
+            .count();
+        self.fatigue_at = self.fatigue_at.filter(|&n| n < contam);
         // Flashback para trás da meta da volta à espera: essa volta não aconteceu.
         if self
             .held_lap

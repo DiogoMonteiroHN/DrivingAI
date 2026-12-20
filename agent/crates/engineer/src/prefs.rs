@@ -656,7 +656,8 @@ fn topics_in(words: &[&str]) -> Vec<Topic> {
         (&["pneu"], &[], Topic::Tyres),
         (&["combustivel", "gasolina"], &[], Topic::Fuel),
         (&["diferenc"], &["gap", "gaps"], Topic::Gaps),
-        (&["pausa", "cansac", "cansad"], &[], Topic::Fatigue),
+        // "cansaço" e "pausa(s)"; nunca "cansado" (é o piloto a descrever-se, não um tema).
+        (&["cansac"], &["pausa", "pausas"], Topic::Fatigue),
         (&["limite"], &[], Topic::TrackLimits),
         (
             &["bandeira", "seguranca", "acidente", "penaliza"],
@@ -703,6 +704,10 @@ mod tests {
         p.apply_command("não me fales de pausas");
         assert!(p.is_muted(Topic::Fatigue));
         assert!(DriverPrefs::from_text(&p.to_text()).is_muted(Topic::Fatigue));
+        // Desabafar não cala o aviso.
+        let mut p = DriverPrefs::default();
+        p.apply_command("chega, estou cansado");
+        assert!(!p.is_muted(Topic::Fatigue));
     }
 
     #[test]

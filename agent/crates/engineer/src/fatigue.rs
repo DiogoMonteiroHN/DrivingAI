@@ -10,24 +10,65 @@ use drivingai_core::Lap;
 pub const RECENT: usize = 5;
 /// Voltas anteriores mínimas para haver comparação (antes disso não se diz nada).
 pub const MIN_BEFORE: usize = 5;
-/// Diferença mínima de irregularidade (desvio padrão, ms) para sugerir uma pausa.
-pub const MIN_WORSE_MS: f64 = 300.0;
+/// Subida mínima da variação típica (ms) para sugerir uma pausa.
+pub const MIN_WORSE_MS: f64 = 250.0;
+/// Voltas "fora do ritmo" (longe da tendência) que tem de haver nas recentes: um erro só
+/// numa volta não é cansaço.
+pub const MIN_OFF_LAPS: usize = 2;
+/// A partir de quanto (ms) longe da tendência uma volta está "fora do ritmo".
+pub const OFF_MS: f64 = 500.0;
 /// Depois de uma sugestão, quantas voltas até poder haver outra.
 pub const COOLDOWN_LAPS: usize = 10;
 
-/// Desvio padrão dos tempos.
-fn spread(t: &[f64]) -> f64 {
-    let n = t.len() as f64;
-    let m = t.iter().sum::<f64>() / n;
-    (t.iter().map(|x| (x - m).powi(2)).sum::<f64>() / n).sqrt()
+fn median(mut v: Vec<f64>) -> f64 {
+    v.sort_by(f64::total_cmp);
+    let n = v.len();
+    if n % 2 == 1 {
+        v[n / 2]
+    } else {
+        (v[n / 2 - 1] + v[n / 2]) / 2.0
+    }
+}
+
+/// Quanto cada volta se afasta da tendência da janela: um pneu a cair volta após volta é
+/// tendência, não irregularidade. Ajuste robusto (Theil–Sen: mediana dos declives), para
+/// que uma volta má não desvie a tendência das outras.
+fn residuals(t: &[f64]) -> Vec<f64> {
+    let mut slopes = Vec::new();
+    for i in 0..t.len() {
+        for j in i + 1..t.len() {
+            slopes.push((t[j] - t[i]) / (j - i) as f64);
+        }
+    }
+    let b = if slopes.is_empty() {
+        0.0
+    } else {
+        median(slopes)
+    };
+    let a = median(
+        t.iter()
+            .enumerate()
+            .map(|(i, y)| y - b * i as f64)
+            .collect(),
+    );
+    t.iter()
+        .enumerate()
+        .map(|(i, y)| y - (a + b * i as f64))
+        .collect()
+}
+
+/// Variação típica (mediana dos desvios absolutos à tendência): uma volta má não a muda.
+fn typical(t: &[f64]) -> f64 {
+    median(residuals(t).iter().map(|x| x.abs()).collect())
 }
 
 fn mean(t: &[f64]) -> f64 {
     t.iter().sum::<f64>() / t.len() as f64
 }
 
-/// A frase a dizer, se as últimas [`RECENT`] voltas estão pelo menos [`MIN_WORSE_MS`] mais
-/// irregulares (e mais lentas) do que as até [`RECENT`] * 2 anteriores. `laps` são as voltas
+/// A frase a dizer, se nas últimas [`RECENT`] voltas os tempos variam bem mais do que nas
+/// até [`RECENT`] * 2 anteriores (variação típica, já sem a tendência), com pelo menos
+/// [`MIN_OFF_LAPS`] voltas fora do ritmo, e o piloto está mais lento. `laps` são as voltas
 /// que contam (válidas, completas, sem boxes, tempo oficial) na condição de agora, por ordem.
 pub fn fatigue_call(laps: &[&Lap]) -> Option<String> {
     if laps.len() < RECENT + MIN_BEFORE {
@@ -35,24 +76,27 @@ pub fn fatigue_call(laps: &[&Lap]) -> Option<String> {
     }
     let times: Vec<f64> = laps.iter().map(|l| f64::from(l.time_ms)).collect();
     let best = times.iter().copied().fold(f64::INFINITY, f64::min);
-    // Voltas acima de 107 % da melhor (um pião, um incidente) ficam de fora: são um erro
-    // isolado, não irregularidade.
+    // Voltas acima de 107 % da melhor (um pião, um incidente) ficam de fora.
     let normal =
         |x: &[f64]| -> Vec<f64> { x.iter().copied().filter(|&v| v <= best * 1.07).collect() };
     let (before, recent) = times.split_at(times.len() - RECENT);
     let before = normal(&before[before.len().saturating_sub(RECENT * 2)..]);
     let recent = normal(recent);
-    if before.len() < 3 || recent.len() < 3 {
+    if before.len() < 4 || recent.len() < 4 {
         return None;
     }
-    let worse = spread(&recent) - spread(&before);
+    let worse = typical(&recent) - typical(&before);
+    let off = residuals(&recent)
+        .iter()
+        .filter(|r| r.abs() > OFF_MS)
+        .count();
     let slower = mean(&recent) - mean(&before);
-    if worse < MIN_WORSE_MS || slower <= 0.0 {
+    if worse < MIN_WORSE_MS || off < MIN_OFF_LAPS || slower <= 0.0 {
         return None;
     }
-    let d = (worse / 100.0).round() as u32; // décimas
+    let d = (worse / 100.0).round().max(1.0) as u32; // décimas
     Some(format!(
-        "As últimas {RECENT} voltas estão {},{} segundos mais irregulares. Que tal 5 minutos de pausa e água?",
+        "Nas últimas {RECENT} voltas os tempos estão a variar mais {},{} segundos do que antes. Que tal 5 minutos de pausa e água?",
         d / 10,
         d % 10
     ))
@@ -83,7 +127,10 @@ mod tests {
         ]);
         let r: Vec<&Lap> = v.iter().collect();
         let f = fatigue_call(&r).expect("devia sugerir pausa");
-        assert!(f.starts_with("As últimas 5 voltas estão "), "{f}");
+        assert!(
+            f.starts_with("Nas últimas 5 voltas os tempos estão a variar mais "),
+            "{f}"
+        );
         assert!(f.ends_with("Que tal 5 minutos de pausa e água?"));
     }
 
@@ -97,6 +144,16 @@ mod tests {
         ]);
         assert_eq!(fatigue_call(&v.iter().collect::<Vec<_>>()), None);
         let v = laps(&[90_000, 92_000, 88_000]);
+        assert_eq!(fatigue_call(&v.iter().collect::<Vec<_>>()), None);
+        // Um erro só numa volta (3 s) não é cansaço.
+        let v = laps(&[
+            90_000, 90_100, 89_950, 90_050, 90_000, 90_000, 90_100, 93_000, 90_050, 90_000,
+        ]);
+        assert_eq!(fatigue_call(&v.iter().collect::<Vec<_>>()), None);
+        // Pneus a cair volta após volta: tendência, não irregularidade.
+        let v = laps(&[
+            90_000, 90_100, 89_950, 90_050, 90_000, 90_500, 91_100, 91_700, 92_400, 93_000,
+        ]);
         assert_eq!(fatigue_call(&v.iter().collect::<Vec<_>>()), None);
         // Um pião numa volta não conta como irregularidade (limite dos 107 %).
         let v = laps(&[
