@@ -22,6 +22,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 - 2.6 Média de cada piloto na equipa — ramo `passo/2.6-media` — 20/12/2026
 - 3.10 "O que correu bem" no resumo — ramo `passo/3.10-correu-bem` (PR #77) — 20/12/2026
+- Design do site: Hub e módulos (barra lateral por módulo) — ramo `design/hub` — sessão de design — 20/12/2026
 - Nomes das pistas (2.3) — à espera da especificação UDP oficial da EA (o Diogo traz)
 
 ## Conta B (línguas, vozes, marketing)
