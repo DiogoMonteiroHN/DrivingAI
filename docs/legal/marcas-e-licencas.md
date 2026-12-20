@@ -47,6 +47,6 @@
 - **Pedidos de licença às marcas:** feitos diretamente por nós (email/formulário de cada empresa), com proposta escrita por nós.
 
 ## Próximos passos (quando o produto crescer)
-1. Escolher o nome final e registar a marca (PT/UE, depois BR).
+1. Nome escolhido: **LapsMate**. [A FAZER] pesquisa de anterioridade (INPI PT, EUIPO, INPI BR) e registo da marca (PT/UE, depois BR).
 2. Ler os termos comerciais do iRacing e as políticas da EA e adaptar o produto (feito por nós).
 3. Preparar uma proposta (com números de utilizadores e plano comercial) para os pedidos de parceria: iRacing → EA/Codemasters → 505/KUNOS → Formula One Licensing.
