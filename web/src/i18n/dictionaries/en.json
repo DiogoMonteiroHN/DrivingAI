@@ -409,7 +409,8 @@
         "aceito": "I have read and accept the {termos} and the {privacidade}.",
         "termos": "Terms of Use",
         "privacidade": "Privacy Policy"
-      }
+      },
+      "convidado": "Another driver invited you. Create your account with your email."
     },
     "protecao": {
       "verificacao": "Security check",
@@ -513,6 +514,24 @@
       "continuar": "Accept and continue",
       "erro": "Couldn't save. Try again.",
       "falta": "Tick the box to continue."
+    },
+    "convites": {
+      "titulo": "Invites",
+      "link": "Your invite link",
+      "linkTexto": "Anyone who creates an account from this link is recorded as your invitee.",
+      "contagem": "{n} drivers have created an account with your link.",
+      "contagemUm": "1 driver has created an account with your link.",
+      "contagemErro": "We couldn't count your invitees.",
+      "semRecompensas": "There are no invite rewards yet.",
+      "cartoes": "Cards to share",
+      "cartoesTexto": "An image of your licence with your invite link. It shows your public name, level, points and indicators; it only becomes public if you share it.",
+      "formato4x5": "4:5 (Instagram, Facebook)",
+      "formato9x16": "9:16 (Stories, TikTok)",
+      "descarregar": "Download {formato}",
+      "alt": "Licence card in {formato} format",
+      "semLicenca": "The card appears once you have a licence (after the first session sent by the app).",
+      "erro": "We couldn't create your invite link. Try again later.",
+      "cartaoConvite": "Train with me on LapsMate"
     }
   },
   "painel": {
@@ -559,7 +578,8 @@
       "relatorios": "Reports",
       "paises": "Countries",
       "utilizadores": "Users",
-      "pagamentos": "Payments"
+      "pagamentos": "Payments",
+      "convites": "Invites"
     },
     "planos": {
       "gratis": "Free plan",

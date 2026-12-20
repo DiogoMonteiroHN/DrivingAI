@@ -98,6 +98,7 @@
 - Confirmar a regra da equipa (proposta já no esquema): os colegas veem as sessões e voltas feitas **enquanto equipa** (depois de os dois entrarem), nunca o histórico de antes nem o rádio.
 - Domínio do site: definir `SITE_URL` (hoje o site assume https://lapsmate.com) e `ORIGENS_PERMITIDAS` da função `registar`.
 
+- **Convites (4.3):** aplicar a migração `20261220007000_convites.sql` no SQL Editor. Até lá, a página Convites diz que não foi possível criar o link e o registo por convite cria a conta na mesma, sem ligar a ninguém.
 - **Páginas legais (4.6):**
   - preencher Super Admin → Dados da empresa: nome legal, NIF, morada da sede, e-mail de contacto, e-mail de privacidade e entidade de resolução alternativa de litígios. Até lá, as páginas mostram `[NOME DA EMPRESA]`, etc.;
   - revisão por um jurista dos Termos, da Privacidade e dos Cookies (as páginas dizem que são rascunho);
