@@ -2,7 +2,6 @@
 //! fila no PC (só com a conta ligada) e enviada a cada 2 min, com a sessão do piloto.
 //! Duas threads à parte: nada disto atrasa a telemetria nem a voz.
 
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, SyncSender};
@@ -24,6 +23,8 @@ const ENVIO_A_CADA: Duration = Duration::from_secs(120);
 const POR_VEZ: usize = 30;
 /// Voltas à espera de serem guardadas (se a thread se atrasar, as novas perdem-se).
 const FILA_MEMORIA: usize = 16;
+/// Espaço máximo da fila no disco (as sessões mais antigas saem primeiro).
+const MAX_FILA_BYTES: u64 = 500 * 1024 * 1024;
 
 fn tipo_sessao(k: SessionKind) -> &'static str {
     match k {
@@ -98,14 +99,19 @@ pub fn iniciar(log: Arc<drivingai_diag::Log>, conta: Arc<Conta>) -> Option<SyncS
 }
 
 fn guardar(rx: &Receiver<ClosedLap>, conta: &Conta, log: &drivingai_diag::Log) {
-    // Uma pasta por sessão (geração do pipeline), com a hora em que começou.
-    let mut pastas: HashMap<u32, PathBuf> = HashMap::new();
     let fila = pasta_fila();
+    // O que está na fila é de antes desta execução: essas sessões já acabaram.
+    voltas::fechar_todas(&fila);
+    // A sessão em curso (geração do pipeline, piloto, pasta).
+    let mut atual: Option<(u32, String, PathBuf)> = None;
     while let Ok(v) = rx.recv() {
-        // Sem conta ligada não se guarda telemetria no PC (nem enche o disco).
-        if conta.vista() != Vista::Ligada {
-            continue;
-        }
+        // Sem conta ligada não se guarda telemetria no PC (nem enche o disco). A sessão fica
+        // presa ao piloto: nunca vai para outra conta que se ligue depois.
+        let piloto = (conta.vista() == Vista::Ligada)
+            .then(|| conta.access_token())
+            .flatten()
+            .and_then(|t| voltas::piloto_do_token(&t));
+        let Some(piloto) = piloto else { continue };
         let ficheiro = match drivingai_lapfile::encode(&v.lap) {
             Ok(f) => f,
             Err(e) => {
@@ -116,16 +122,20 @@ fn guardar(rx: &Receiver<ClosedLap>, conta: &Conta, log: &drivingai_diag::Log) {
                 continue;
             }
         };
-        let pasta = match pastas.get(&v.generation) {
-            Some(p) => p.clone(),
-            None => {
+        let pasta = match &atual {
+            Some((g, p_id, p)) if *g == v.generation && *p_id == piloto => p.clone(),
+            _ => {
+                // Sessão nova (ou outra conta): a anterior acabou.
+                if let Some((_, _, p)) = atual.take() {
+                    let _ = voltas::fechar_sessao(&p);
+                }
                 let ms = SystemTime::now()
                     .duration_since(UNIX_EPOCH)
                     .map_or(0, |d| d.as_millis());
                 let id = format!("{ms:013}-{}", v.generation);
-                match voltas::guardar_sessao(&fila, &id, &nova_sessao(&v)) {
+                match voltas::guardar_sessao(&fila, &id, &piloto, &nova_sessao(&v)) {
                     Ok(p) => {
-                        pastas.insert(v.generation, p.clone());
+                        atual = Some((v.generation, piloto.clone(), p.clone()));
                         p
                     }
                     Err(e) => {
@@ -137,7 +147,8 @@ fn guardar(rx: &Receiver<ClosedLap>, conta: &Conta, log: &drivingai_diag::Log) {
         };
         let meta = MetaVolta {
             numero: u16::from(v.lap.number),
-            tempo_ms: (v.lap.time_ms > 0).then_some(v.lap.time_ms),
+            // Tempo estimado (o jogo não o deu) não vai como se fosse o oficial.
+            tempo_ms: (v.lap.time_ms > 0 && !v.lap.time_estimated).then_some(v.lap.time_ms),
             s1_ms: None,
             s2_ms: None,
             s3_ms: None,
@@ -156,6 +167,13 @@ fn enviar(cfg: &Config, conta: &Conta, log: &drivingai_diag::Log) {
     let fila = pasta_fila();
     if !fila.exists() {
         return;
+    }
+    let podadas = voltas::podar_fila(&fila, MAX_FILA_BYTES);
+    if podadas > 0 {
+        log.info(
+            "voltas",
+            format!("{podadas} sessões antigas saíram da fila (espaço ou idade)"),
+        );
     }
     let https = Https::default();
     for tentativa in 0..2 {

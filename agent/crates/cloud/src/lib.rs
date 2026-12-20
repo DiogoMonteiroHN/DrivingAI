@@ -173,11 +173,16 @@ impl Default for Https {
 
 impl Transport for Https {
     fn enviar(&self, p: &Pedido<'_>) -> Result<(u16, String), String> {
+        // 20 s, mais 1 s por cada 50 KB (uma volta grande numa ligação lenta também passa).
+        let prazo = Duration::from_secs(20 + (p.corpo.len() as u64) / 50_000);
         let mut pedido = match p.metodo {
             "POST" => self.agent.post(p.url),
             "PATCH" => self.agent.patch(p.url),
             _ => return Err("método não suportado".into()),
         }
+        .config()
+        .timeout_global(Some(prazo))
+        .build()
         .header("apikey", p.apikey)
         .header("Content-Type", p.tipo);
         if let Some(b) = p.bearer {

@@ -59,7 +59,14 @@ pub struct Pipeline {
     track_id: Option<i8>,
     /// Voltas fechadas por ler (para guardar e enviar para a cloud).
     closed_laps: std::collections::VecDeque<ClosedLap>,
+    /// Última volta fechada, ainda à espera: um flashback para trás da meta apaga-a. Sai
+    /// quando a volta seguinte passa de [`EMIT_AFTER_M`] ou a sessão muda.
+    held_lap: Option<ClosedLap>,
 }
+
+/// Distância (m) na volta seguinte a partir da qual a volta fechada já não volta atrás
+/// (os flashbacks do jogo só recuam alguns segundos).
+const EMIT_AFTER_M: f32 = 800.0;
 
 /// Uma volta fechada, com o que é preciso para a guardar na cloud.
 #[derive(Debug, Clone)]
@@ -136,6 +143,7 @@ impl Pipeline {
             session_kind: SessionKind::Unknown,
             track_id: None,
             closed_laps: std::collections::VecDeque::new(),
+            held_lap: None,
             talk_events: std::collections::VecDeque::new(),
         }
     }
@@ -200,14 +208,14 @@ impl Pipeline {
         self.speaking_until_ms != 0 && self.arbiter.current_priority() == Some(Priority::Critical)
     }
 
-    /// O que aconteceu com o botão para falar desde a última chamada: começar a ouvir
-    /// (quem chama corta a voz, exceto se [`Self::saying_critical`]), fim da pergunta,
-    /// "repete", botão encravado.
-    /// Voltas fechadas desde a última leitura.
+    /// Voltas fechadas (já definitivas) desde a última leitura.
     pub fn take_closed_laps(&mut self) -> Vec<ClosedLap> {
         self.closed_laps.drain(..).collect()
     }
 
+    /// O que aconteceu com o botão para falar desde a última chamada: começar a ouvir
+    /// (quem chama corta a voz, exceto se [`Self::saying_critical`]), fim da pergunta,
+    /// "repete", botão encravado.
     pub fn take_talk_events(&mut self) -> Vec<PttEvent> {
         std::mem::take(&mut self.talk_events).into()
     }
@@ -280,10 +288,13 @@ impl Pipeline {
             self.undo_until(fb.lap, fb.distance_m);
         }
         if let Some(lap) = closed {
-            if self.closed_laps.len() >= MAX_CLOSED_LAPS {
-                self.closed_laps.pop_front();
+            // A anterior à espera (se for outra volta) já é definitiva.
+            if let Some(h) = self.held_lap.take()
+                && h.lap.number != lap.number
+            {
+                self.emit_closed(h);
             }
-            self.closed_laps.push_back(ClosedLap {
+            self.held_lap = Some(ClosedLap {
                 generation: self.generation,
                 lap: lap.clone(),
                 track_id: self.track_id,
@@ -305,6 +316,15 @@ impl Pipeline {
                 }
             }
             self.maybe_update_map(&lap);
+        }
+        if matches!(packet, Packet::LapData(_))
+            && let Some(h) = &self.held_lap
+            && let Some(last) = self.tracker.current_samples().last()
+            && last.distance_m > EMIT_AFTER_M
+            && self.tracker.current_lap() == Some(h.lap.number.wrapping_add(1))
+        {
+            let h = self.held_lap.take().expect("existe");
+            self.emit_closed(h);
         }
         if matches!(packet, Packet::LapData(_)) {
             let calls = self
@@ -404,7 +424,23 @@ impl Pipeline {
 
     /// Sessão nova (outra pista, reinício): esquece tudo o que era da anterior —
     /// referência, curvas, mapa, rádio e transcrição.
+    fn emit_closed(&mut self, c: ClosedLap) {
+        if self.closed_laps.len() >= MAX_CLOSED_LAPS {
+            self.closed_laps.pop_front();
+        }
+        self.closed_laps.push_back(c);
+    }
+
+    /// A volta à espera sai já (fim da sessão ou da app).
+    pub fn flush_closed_laps(&mut self) {
+        if let Some(h) = self.held_lap.take() {
+            self.emit_closed(h);
+        }
+    }
+
     fn new_session(&mut self) {
+        // A última volta da sessão anterior já não volta atrás.
+        self.flush_closed_laps();
         self.generation = self.tracker.session_generation();
         let condition = self.coach.condition();
         self.coach = LiveCoach::new();
@@ -428,6 +464,14 @@ impl Pipeline {
     /// Flashback para (`lap`, `distance_m`): tudo o que aconteceu depois deixa de existir.
     fn undo_until(&mut self, lap: u8, distance_m: f32) {
         let after = |l: u8, d: f32| lap_before(lap, l) || (l == lap && d > distance_m);
+        // Flashback para trás da meta da volta à espera: essa volta não aconteceu.
+        if self
+            .held_lap
+            .as_ref()
+            .is_some_and(|h| !lap_before(h.lap.number, lap))
+        {
+            self.held_lap = None;
+        }
         self.path.retain(|p| p.0 <= distance_m);
         let before = self.said.len();
         self.said.retain(|s| !after(s.lap, s.distance_m));

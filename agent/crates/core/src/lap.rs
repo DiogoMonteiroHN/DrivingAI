@@ -34,6 +34,9 @@ pub struct Lap {
     /// como se tivesse sido feita sem flashback); só serve para regras de competição
     /// (ex.: classificações e campeonatos que não aceitam voltas com flashback).
     pub flashbacks: u16,
+    /// `true` se o jogo não deu o tempo oficial e `time_ms` é uma estimativa (nunca se
+    /// envia para a cloud como tempo da volta).
+    pub time_estimated: bool,
     /// Amostras por distância crescente (garantido por [`Lap::new`]).
     samples: Vec<Sample>,
 }
@@ -74,6 +77,7 @@ impl Lap {
             track_length_m,
             pit: false,
             flashbacks: 0,
+            time_estimated: false,
             samples: clean,
         }
     }

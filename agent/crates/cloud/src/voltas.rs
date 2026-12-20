@@ -52,6 +52,8 @@ const TIPOS: [&str; 5] = [
 ];
 /// O bucket aceita até 20 MB por volta.
 const MAX_VOLTA: u64 = 20 * 1024 * 1024;
+/// Uma sessão que não saiu em tantos dias já não sai: deita-se fora.
+pub const MAX_IDADE_DIAS: u64 = 14;
 
 fn texto_ok(s: &str) -> bool {
     (1..=60).contains(&s.chars().count()) && !s.chars().any(char::is_control)
@@ -71,6 +73,21 @@ impl NovaSessao {
             && TIPOS.contains(&self.tipo_sessao.as_str())
             && self.condicoes.is_object()
             && self.condicoes.to_string().len() < 4_000
+    }
+
+    fn de_json(v: &Value) -> Option<Self> {
+        let t = |k: &str| v.get(k)?.as_str().map(str::to_string);
+        Some(Self {
+            jogo: t("jogo")?,
+            ano_regras: v
+                .get("ano_regras")?
+                .as_u64()
+                .and_then(|n| u16::try_from(n).ok())?,
+            pista: t("pista")?,
+            carro: t("carro")?,
+            tipo_sessao: t("tipo_sessao")?,
+            condicoes: v.get("condicoes")?.clone(),
+        })
     }
 
     fn json(&self) -> Value {
@@ -129,9 +146,15 @@ fn id_ok(id: &str) -> bool {
     (1..=64).contains(&id.len()) && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
-/// Põe uma sessão na fila. `id_local` identifica-a no PC (ex.: a hora de início).
-pub fn guardar_sessao(fila: &Path, id_local: &str, s: &NovaSessao) -> io::Result<PathBuf> {
-    if !id_ok(id_local) || !s.valida() {
+/// Põe uma sessão na fila, presa ao piloto (`piloto` = id da conta): só essa conta a envia.
+/// `id_local` identifica-a no PC (ex.: a hora de início).
+pub fn guardar_sessao(
+    fila: &Path,
+    id_local: &str,
+    piloto: &str,
+    s: &NovaSessao,
+) -> io::Result<PathBuf> {
+    if !id_ok(id_local) || !s.valida() || !uuid_ok(piloto) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "sessão inválida",
@@ -139,14 +162,75 @@ pub fn guardar_sessao(fila: &Path, id_local: &str, s: &NovaSessao) -> io::Result
     }
     let pasta = fila.join(id_local);
     fs::create_dir_all(&pasta)?;
-    let doc = json!({ "sessao": s.json(), "remota": null });
+    let doc = json!({ "sessao": s.json(), "remota": null, "piloto": piloto });
     escrever(&pasta.join("sessao.json"), doc.to_string().as_bytes())?;
     Ok(pasta)
 }
 
+/// Marca a sessão como acabada: só então o envio a pode tirar da fila quando ficar vazia
+/// (uma sessão a decorrer nunca perde a pasta).
+pub fn fechar_sessao(pasta_sessao: &Path) -> io::Result<()> {
+    if pasta_sessao.is_dir() {
+        escrever(&pasta_sessao.join("fechada"), b"")?;
+    }
+    Ok(())
+}
+
+/// No arranque da app: todas as sessões que estão na fila são de antes, logo acabaram.
+pub fn fechar_todas(fila: &Path) {
+    for p in sessoes(fila) {
+        let _ = fechar_sessao(&p);
+    }
+}
+
+/// Mantém a fila dentro de `max_bytes` e de [`MAX_IDADE_DIAS`]: saem primeiro as sessões
+/// mais antigas. Devolve quantas sessões saíram.
+pub fn podar_fila(fila: &Path, max_bytes: u64) -> usize {
+    let agora = std::time::SystemTime::now();
+    let mut lista: Vec<(PathBuf, u64, bool)> = sessoes(fila)
+        .into_iter()
+        .map(|p| {
+            let tamanho: u64 = fs::read_dir(&p)
+                .map(|rd| {
+                    rd.filter_map(|e| e.ok()?.metadata().ok())
+                        .map(|m| m.len())
+                        .sum()
+                })
+                .unwrap_or(0);
+            let velha = fs::metadata(p.join("sessao.json"))
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| agora.duration_since(t).ok())
+                .is_some_and(|d| d.as_secs() > MAX_IDADE_DIAS * 24 * 3600);
+            (p, tamanho, velha)
+        })
+        .collect();
+    let mut total: u64 = lista.iter().map(|(_, t, _)| t).sum();
+    let mut saiu = 0;
+    // `sessoes` vem da mais antiga para a mais nova.
+    lista.retain(|(p, t, velha)| {
+        if *velha || total > max_bytes {
+            if fs::remove_dir_all(p).is_ok() {
+                total = total.saturating_sub(*t);
+                saiu += 1;
+            }
+            false
+        } else {
+            true
+        }
+    });
+    saiu
+}
+
 /// Põe uma volta na fila da sessão: primeiro o ficheiro, depois os tempos (é o `.json` que
-/// diz que a volta está pronta para enviar).
+/// diz que a volta está pronta para enviar). A pasta tem de existir.
 pub fn guardar_volta(pasta_sessao: &Path, m: &MetaVolta, ficheiro: &[u8]) -> io::Result<()> {
+    if !pasta_sessao.join("sessao.json").is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            "sessão já não está na fila",
+        ));
+    }
     if !m.valida() || ficheiro.is_empty() || ficheiro.len() as u64 > MAX_VOLTA {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -236,11 +320,15 @@ enum Passo {
     Parar(String),
 }
 
-fn classificar(r: Result<(u16, String), String>) -> (Passo, String) {
+/// Respostas do PostgREST (tabelas). `duplicado_ok`: 409 = já lá está (conta como feito).
+fn classificar(r: Result<(u16, String), String>, duplicado_ok: bool) -> (Passo, String) {
     match r {
-        Ok((200..=299 | 409, corpo)) => (Passo::Feito, corpo),
+        Ok((200..=299, corpo)) => (Passo::Feito, corpo),
+        Ok((409, corpo)) if duplicado_ok => (Passo::Feito, corpo),
         Ok((401, _)) => (Passo::Expirada, String::new()),
-        Ok((code @ (400 | 403 | 404 | 413 | 415 | 422), _)) => {
+        // 404: tabela ou caminho em falta no servidor (erro de configuração): nunca deita
+        // nada fora, espera que corrijam.
+        Ok((code @ (400 | 403 | 409 | 413 | 415 | 422), _)) => {
             (Passo::Recusado, format!("recusado ({code})"))
         }
         Ok((code, _)) => (
@@ -248,6 +336,45 @@ fn classificar(r: Result<(u16, String), String>) -> (Passo, String) {
             String::new(),
         ),
         Err(e) => (Passo::Parar(e), String::new()),
+    }
+}
+
+/// Respostas do Storage: responde 400 a quase tudo e põe o código verdadeiro no corpo
+/// (`{"statusCode":"409","error":"Duplicate"}`, `"jwt expired"`).
+fn classificar_storage(r: Result<(u16, String), String>) -> Passo {
+    match r {
+        Ok((200..=299, _)) => Passo::Feito,
+        Ok((code @ (400..=499), corpo)) => {
+            let c = corpo.to_ascii_lowercase();
+            let codigo = serde_json::from_str::<Value>(&corpo)
+                .ok()
+                .and_then(|v| {
+                    v.get("statusCode")
+                        .map(|s| s.to_string().trim_matches('"').to_string())
+                })
+                .unwrap_or_default();
+            if code == 409
+                || codigo == "409"
+                || c.contains("duplicate")
+                || c.contains("already exists")
+            {
+                Passo::Feito
+            } else if code == 401
+                || codigo == "401"
+                || c.contains("jwt")
+                || c.contains("unauthorized")
+            {
+                Passo::Expirada
+            } else if code == 404 && !c.contains("bucket") {
+                Passo::Parar("o Storage respondeu 404".into())
+            } else if code == 404 || code == 429 {
+                Passo::Parar(format!("o Storage respondeu {code}"))
+            } else {
+                Passo::Recusado
+            }
+        }
+        Ok((code, _)) => Passo::Parar(format!("o Storage respondeu {code}")),
+        Err(e) => Passo::Parar(e),
     }
 }
 
@@ -310,7 +437,14 @@ pub fn enviar_fila(
         let doc: Option<Value> = fs::read(&doc_path)
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok());
-        let Some(mut doc) = doc.filter(|d| d.get("sessao").is_some_and(Value::is_object)) else {
+        // Sessão estragada, ou de outra conta (nunca vai para a conta de outro piloto).
+        let valida = doc.as_ref().is_some_and(|d| {
+            d.get("piloto").and_then(Value::as_str) == Some(piloto.as_str())
+                && d.get("sessao")
+                    .and_then(NovaSessao::de_json)
+                    .is_some_and(|s| s.valida())
+        });
+        let Some(mut doc) = doc.filter(|_| valida) else {
             let _ = fs::remove_dir_all(&pasta);
             r.recusadas += 1;
             continue;
@@ -324,15 +458,18 @@ pub fn enviar_fila(
             Some(id) => id,
             None => {
                 let corpo = doc["sessao"].to_string();
-                let (passo, resposta) = classificar(t.enviar(&Pedido {
-                    metodo: "POST",
-                    url: &rest("sessions"),
-                    bearer: Some(access_token),
-                    apikey: cfg.anon_key(),
-                    tipo: "application/json",
-                    cabecalhos: &[("Prefer", "return=representation")],
-                    corpo: corpo.as_bytes(),
-                }));
+                let (passo, resposta) = classificar(
+                    t.enviar(&Pedido {
+                        metodo: "POST",
+                        url: &rest("sessions"),
+                        bearer: Some(access_token),
+                        apikey: cfg.anon_key(),
+                        tipo: "application/json",
+                        cabecalhos: &[("Prefer", "return=representation")],
+                        corpo: corpo.as_bytes(),
+                    }),
+                    false,
+                );
                 match passo {
                     Passo::Feito => {
                         let id = serde_json::from_str::<Value>(&resposta)
@@ -388,7 +525,7 @@ pub fn enviar_fila(
                 continue;
             };
             let caminho = format!("{piloto}/{sessao_id}/{n}.zst");
-            let (passo, _) = classificar(t.enviar(&Pedido {
+            let passo = classificar_storage(t.enviar(&Pedido {
                 metodo: "POST",
                 url: &format!("{}/storage/v1/object/laps/{caminho}", cfg.url()),
                 bearer: Some(access_token),
@@ -402,15 +539,18 @@ pub fn enviar_fila(
                     let mut linha = meta.json();
                     linha["session_id"] = Value::String(sessao_id.clone());
                     linha["ficheiro_storage"] = Value::String(format!("laps/{caminho}"));
-                    classificar(t.enviar(&Pedido {
-                        metodo: "POST",
-                        url: &rest("laps"),
-                        bearer: Some(access_token),
-                        apikey: cfg.anon_key(),
-                        tipo: "application/json",
-                        cabecalhos: &[("Prefer", "return=minimal")],
-                        corpo: linha.to_string().as_bytes(),
-                    }))
+                    classificar(
+                        t.enviar(&Pedido {
+                            metodo: "POST",
+                            url: &rest("laps"),
+                            bearer: Some(access_token),
+                            apikey: cfg.anon_key(),
+                            tipo: "application/json",
+                            cabecalhos: &[("Prefer", "return=minimal")],
+                            corpo: linha.to_string().as_bytes(),
+                        }),
+                        true,
+                    )
                     .0
                 }
                 outro => outro,
@@ -434,8 +574,8 @@ pub fn enviar_fila(
                 }
             }
         }
-        // 3. Sessão criada e sem voltas por enviar: sai da fila.
-        if voltas(&pasta).is_empty() {
+        // 3. Sessão acabada, criada e sem voltas por enviar: sai da fila.
+        if voltas(&pasta).is_empty() && pasta.join("fechada").is_file() {
             let _ = fs::remove_dir_all(&pasta);
         }
     }
@@ -555,9 +695,10 @@ mod tests {
     #[test]
     fn envia_sessao_e_voltas_e_esvazia_a_fila() {
         let d = fila("tudo");
-        let p = guardar_sessao(&d, "20261220-1", &sessao()).unwrap();
+        let p = guardar_sessao(&d, "20261220-1", UID, &sessao()).unwrap();
         guardar_volta(&p, &meta(1), b"zst1").unwrap();
         guardar_volta(&p, &meta(2), b"zst22").unwrap();
+        fechar_sessao(&p).unwrap();
         let t = Falso::new();
         let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
         assert_eq!(
@@ -587,9 +728,10 @@ mod tests {
     #[test]
     fn repetir_nao_duplica() {
         let d = fila("repetir");
-        let p = guardar_sessao(&d, "s1", &sessao()).unwrap();
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
         guardar_volta(&p, &meta(1), b"a").unwrap();
         guardar_volta(&p, &meta(2), b"b").unwrap();
+        fechar_sessao(&p).unwrap();
         // A volta 2 falha no Storage (servidor em baixo): pára, a sessão fica com o id.
         let t = Falso::new();
         t.storage
@@ -603,9 +745,14 @@ mod tests {
                 .unwrap()
                 .contains(SID)
         );
-        // Segunda vez: não cria outra sessão; o ficheiro já existe (409) conta como feito.
+        // Segunda vez: não cria outra sessão; o ficheiro já existe (o Storage responde 400
+        // com "Duplicate") conta como feito.
         let t2 = Falso::new();
-        t2.storage.borrow_mut().push(Ok((409, String::new())));
+        t2.storage.borrow_mut().push(Ok((
+            400,
+            r#"{"statusCode":"409","error":"Duplicate","message":"The resource already exists"}"#
+                .into(),
+        )));
         let r2 = enviar_fila(&d, &cfg(), &t2, &token(), 10);
         assert_eq!(r2.enviadas, 1);
         assert!(
@@ -621,7 +768,7 @@ mod tests {
     #[test]
     fn expirada_para_e_guarda_tudo() {
         let d = fila("expirada");
-        let p = guardar_sessao(&d, "s1", &sessao()).unwrap();
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
         guardar_volta(&p, &meta(1), b"a").unwrap();
         let t = Falso::new();
         t.storage.borrow_mut().push(Ok((401, String::new())));
@@ -634,9 +781,10 @@ mod tests {
     #[test]
     fn recusas_deitam_fora_so_o_que_falhou() {
         let d = fila("recusa");
-        let p = guardar_sessao(&d, "s1", &sessao()).unwrap();
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
         guardar_volta(&p, &meta(1), b"a").unwrap();
         guardar_volta(&p, &meta(2), b"b").unwrap();
+        fechar_sessao(&p).unwrap();
         // Volta 1 recusada na tabela (ex.: tempo impossível); a 2 passa.
         let t = Falso::new();
         t.laps.borrow_mut().push(Ok((400, String::new())));
@@ -644,7 +792,7 @@ mod tests {
         assert_eq!((r.enviadas, r.recusadas), (1, 1));
         assert!(!p.exists());
         // Sessão recusada: sai toda.
-        let p2 = guardar_sessao(&d, "s2", &sessao()).unwrap();
+        let p2 = guardar_sessao(&d, "s2", UID, &sessao()).unwrap();
         guardar_volta(&p2, &meta(1), b"a").unwrap();
         let t2 = Falso::new();
         t2.sessions.borrow_mut().push(Ok((400, String::new())));
@@ -655,7 +803,7 @@ mod tests {
     #[test]
     fn no_maximo_algumas_de_cada_vez() {
         let d = fila("max");
-        let p = guardar_sessao(&d, "s1", &sessao()).unwrap();
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
         for n in 1..=5 {
             guardar_volta(&p, &meta(n), b"x").unwrap();
         }
@@ -669,9 +817,9 @@ mod tests {
         let d = fila("valida");
         let mut s = sessao();
         s.jogo = "outro".into();
-        assert!(guardar_sessao(&d, "s1", &s).is_err());
-        assert!(guardar_sessao(&d, "../fora", &sessao()).is_err());
-        let p = guardar_sessao(&d, "s1", &sessao()).unwrap();
+        assert!(guardar_sessao(&d, "s1", UID, &s).is_err());
+        assert!(guardar_sessao(&d, "../fora", UID, &sessao()).is_err());
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
         let mut m = meta(1);
         m.tempo_ms = Some(0);
         assert!(guardar_volta(&p, &m, b"a").is_err());
@@ -684,5 +832,88 @@ mod tests {
         let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
         assert_eq!(r.recusadas, 1);
         assert!(t.pedidos.borrow().iter().all(|p| !p.0.contains("storage")));
+    }
+
+    #[test]
+    fn sessao_a_decorrer_nunca_perde_a_pasta() {
+        let d = fila("aberta");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        assert_eq!(
+            enviar_fila(&d, &cfg(), &Falso::new(), &token(), 10).enviadas,
+            1
+        );
+        assert!(p.exists(), "a pasta de uma sessão aberta ficou");
+        guardar_volta(&p, &meta(2), b"b").unwrap();
+        fechar_sessao(&p).unwrap();
+        assert_eq!(
+            enviar_fila(&d, &cfg(), &Falso::new(), &token(), 10).enviadas,
+            1
+        );
+        assert!(!p.exists());
+        assert!(
+            guardar_volta(&p, &meta(3), b"c").is_err(),
+            "pasta apagada: erro claro"
+        );
+    }
+
+    #[test]
+    fn storage_jwt_expirado_e_404_nao_deitam_nada_fora() {
+        let d = fila("storage");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        let t = Falso::new();
+        t.storage.borrow_mut().push(Ok((
+            400,
+            r#"{"statusCode":"403","error":"Unauthorized","message":"jwt expired"}"#.into(),
+        )));
+        assert!(enviar_fila(&d, &cfg(), &t, &token(), 10).sessao_expirada);
+        assert_eq!(voltas(&p), vec![1]);
+        let t2 = Falso::new();
+        t2.storage
+            .borrow_mut()
+            .push(Ok((404, r#"{"error":"Bucket not found"}"#.into())));
+        assert!(enviar_fila(&d, &cfg(), &t2, &token(), 10).adiado.is_some());
+        assert_eq!(voltas(&p), vec![1], "404 nunca apaga voltas");
+        // 404 numa tabela também não.
+        let t3 = Falso::new();
+        t3.laps.borrow_mut().push(Ok((404, String::new())));
+        assert!(enviar_fila(&d, &cfg(), &t3, &token(), 10).adiado.is_some());
+        assert_eq!(voltas(&p), vec![1]);
+    }
+
+    #[test]
+    fn sessao_409_ou_de_outra_conta_sai_da_fila() {
+        let d = fila("outra");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        let t = Falso::new();
+        t.sessions.borrow_mut().push(Ok((409, String::new())));
+        assert_eq!(
+            enviar_fila(&d, &cfg(), &t, &token(), 10).recusadas,
+            1,
+            "409 ao criar a sessão"
+        );
+        assert!(!p.exists());
+        // Sessão de outro piloto (outra conta ligada depois): nunca vai para esta conta.
+        let p2 =
+            guardar_sessao(&d, "s2", "00000000-0000-0000-0000-0000000000c9", &sessao()).unwrap();
+        guardar_volta(&p2, &meta(1), b"a").unwrap();
+        let t2 = Falso::new();
+        assert_eq!(enviar_fila(&d, &cfg(), &t2, &token(), 10).recusadas, 1);
+        assert!(t2.pedidos.borrow().is_empty(), "nada foi para a rede");
+        assert!(!p2.exists());
+    }
+
+    #[test]
+    fn a_fila_nao_passa_do_limite_de_espaco() {
+        let d = fila("podar");
+        for i in 0..3 {
+            let p = guardar_sessao(&d, &format!("s{i}"), UID, &sessao()).unwrap();
+            guardar_volta(&p, &meta(1), &vec![7u8; 1000]).unwrap();
+        }
+        assert_eq!(podar_fila(&d, 3_000), 1, "a mais antiga sai");
+        assert!(!d.join("s0").exists() && d.join("s2").exists());
+        assert_eq!(podar_fila(&d, 1_000_000), 0);
     }
 }

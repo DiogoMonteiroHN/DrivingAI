@@ -108,12 +108,12 @@ fn mode_help(m: DrivingMode) -> &'static str {
 }
 
 impl Agent {
-    /// Arranca o ecrã ao vivo e a thread que ouve o jogo.
     /// Liga a saída das voltas fechadas (guardar e enviar para a cloud).
     pub fn set_lap_sink(&self, tx: std::sync::mpsc::SyncSender<drivingai_pipeline::ClosedLap>) {
         *self.voltas.lock().unwrap_or_else(PoisonError::into_inner) = Some(tx);
     }
 
+    /// Arranca o ecrã ao vivo e a thread que ouve o jogo.
     pub fn start(log: Arc<Log>, voice_dir: Option<PathBuf>, lang: &str) -> Arc<Self> {
         let (library, library_note) = load_library(voice_dir, lang, &log);
         // A placa de som e a voz do sistema abrem-se na thread da voz.
@@ -286,7 +286,15 @@ impl Agent {
                             .as_ref()
                     {
                         for v in fechadas {
-                            let _ = tx.try_send(v);
+                            if let Err(std::sync::mpsc::TrySendError::Disconnected(_)) =
+                                tx.try_send(v)
+                            {
+                                self.log.warn(
+                                    "voltas",
+                                    "a fila de voltas parou: as voltas não se guardam",
+                                );
+                                break;
+                            }
                         }
                     }
                     for ev in s.pipe.take_talk_events() {
@@ -322,6 +330,20 @@ impl Agent {
                     if connected && s.last_packet.is_some_and(|t| t.elapsed() > GAME_TIMEOUT) {
                         connected = false;
                         self.log.info("telemetria", "o jogo deixou de enviar dados");
+                        // Jogo parado (fim da sessão, menu, jogo fechado): a última volta
+                        // fechada já não volta atrás com um flashback; segue para a fila.
+                        s.pipe.flush_closed_laps();
+                        let fechadas = s.pipe.take_closed_laps();
+                        if let Some(tx) = self
+                            .voltas
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .as_ref()
+                        {
+                            for v in fechadas {
+                                let _ = tx.try_send(v);
+                            }
+                        }
                     }
                 }
             }
