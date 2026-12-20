@@ -11,7 +11,7 @@
 ## Produção (20/12/2026)
 
 - **Supabase:** projeto `lapsmate` (ref `qudkjkowzydkkswdezxt`, Paris, plano grátis) na organização pessoal DMCAD. As 25 migrações estão aplicadas e conferidas contra a base de testes local (funções, tabelas, políticas, permissões, triggers e buckets iguais). Vault e `config_voz_servidor()` fechados a `anon`/`authenticated`, todas as tabelas com RLS, pg_cron com `apagar-relatorios`.
-- **Funções no ar:** `primeiro-admin`, `voz-admin`, `voz`, `registo`, `ligar-app`, `relatorio` (todas com `verify_jwt = false`: cada uma verifica a sessão por dentro).
+- **Funções no ar:** `primeiro-admin`, `voz-admin`, `voz`, `registo`, `ligar-app`, `relatorio`, `resumo-sessao`, `pagamentos` e `stripe-webhook` (todas com `verify_jwt = false`: cada uma verifica a sessão, ou a assinatura do Stripe, por dentro). As duas dos pagamentos foram publicadas pela Conta A a 20/12 pelo conector; os 5 ficheiros próprios foram conferidos byte a byte (md5) contra o `main`, e o `_shared/stripe.ts` na cópia da `pagamentos` (a da `stripe-webhook` foi enviada do mesmo texto). Sem os segredos do Stripe respondem "em preparação". Não testadas por pedido HTTP (esta sessão não chega ao endereço do Supabase).
 - **Faltam os segredos das funções** (o Diogo põe no painel → Edge Functions → Secrets): `IP_HASH_SECRET` (aleatório), `ORIGENS_PERMITIDAS` (`https://lapsmate.vercel.app`) e `PRIMEIRO_ADMIN_CODIGO` (só até criar o primeiro Super Admin).
 - **Biblioteca de setups (2.8, 20/12):** migrações `20261220003500_setup_da_volta`, `20261220003600_biblioteca_lista` e `20261220003700_partilhar_setup` aplicadas pelo Diogo no SQL Editor (dito pela sessão "Tarefas para a Conta B"; não verificado pela Conta A, que não tem acesso ao projeto nem ao site a partir da sessão). Falta confirmar no site: `/pt/biblioteca` e "Partilhar este setup" na página de uma sessão com voltas enviadas depois do #168.
 - **Desafio semanal, campeonatos e avaliação (Conta A, 20/12, sessão "4.9, 4.8, 4.10"):**
@@ -50,6 +50,7 @@
     - `20261220005100_debrief_config`: aplicada, segundo o Diogo. Conferida só indiretamente: a página gerou o código do servidor, o que usa `gerar_token_debrief`.
     - `20261220007000_convites`: aplicada pela Conta A pelo conector do Supabase (20/12) e conferida: 2 tabelas com RLS e sem acesso direto, 3 funções só para quem tem sessão. Também conferido: a `20261220006000_setups_sem_ids` já estava aplicada.
     - `20261220008000_pagina_publica`: aplicada pela Conta A pelo conector (20/12) e conferida: licenças só com a política do próprio, anon sem acesso à tabela, authenticated sem `atualizado_em`; funções públicas abertas e as internas fechadas; `cartao_licenca` continua a responder.
+    - `20261220011000_pagamentos`: aplicada pela Conta A pelo conector (20/12) e conferida: 5 colunas novas em `subscriptions`, 3 tabelas com RLS sem acesso de anon/authenticated, funções só para o service_role (as do Super Admin para authenticated com `is_super_admin`); o código das 9 funções é igual ao do repositório (md5; a `aplicar_subscricao_stripe` sem os comentários, que se tiraram ao colar).
   - **IA do debrief configurada, segundo o Diogo (20/12, noite):**
     - a chave da Anthropic e o código do servidor estão no Super Admin;
     - `DEBRIEF_SERVIDOR_TOKEN` está na Vercel, com novo deploy.
