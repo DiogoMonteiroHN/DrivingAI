@@ -160,6 +160,7 @@
       "rotulo": "My account",
       "sessoes": "Sessions",
       "progresso": "Progress",
+      "equipa": "Team",
       "pcs": "PCs",
       "ligar": "Link a PC"
     },
@@ -197,6 +198,27 @@
       "nota": "Only valid laps with the game's official time. Consistency from 0 to 100 (100 = every lap the same), with 3 laps or more. Weeks run Monday to Sunday, in UTC.",
       "carro": "Car",
       "atrasado": "Showing the summaries we already had: your latest laps may not be in yet."
+    },
+    "equipa": {
+      "titulo": "My team",
+      "texto": "For each track, teammates ranked by their best lap in the period. For each teammate, only what they did since you were both on the team counts.",
+      "equipaRotulo": "Team",
+      "periodos": {
+        "week": "This week",
+        "month": "This month",
+        "year": "This year"
+      },
+      "erro": "We couldn't show your team. Please try again.",
+      "semEquipa": "You're not in a team yet. Teams come with the Team plan.",
+      "nenhum": "Nobody on the team has valid laps in {periodo} yet.",
+      "posicao": "Pos.",
+      "piloto": "Driver",
+      "melhor": "Best lap",
+      "atras": "Gap to P1",
+      "voltas": "Laps",
+      "tu": "you",
+      "nota": "Only valid laps with the game's official time. Periods in UTC (weeks run Monday to Sunday); each session's date is when it reached the cloud.",
+      "incompleta": "The list is too long and is incomplete: pick a shorter period."
     }
   }
 }
