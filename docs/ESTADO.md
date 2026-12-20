@@ -110,6 +110,7 @@
   - a licença pública (`/piloto/<nome>/licenca`) pode ser indexada por motores de busca (não tem `noindex`): decidir se fica assim;
   - quem aceitou os Termos na versão de 2026-12-20 antes desta correção (mesmo dia) não volta a ser pedido para aceitar; se quiseres, muda-se a versão e todos aceitam de novo.
 - **Encontrado ao escrever a privacidade (por corrigir no produto, Conta A):**
+  - **os tempos das voltas não são verificados:** qualquer conta pode enviar voltas pela API com o tempo que quiser (`20261220000100_base.sql:395`), e isso entra nas classificações (4.5) e no tempo dos setups da biblioteca. As páginas avisam "ainda não são verificados". Decidir: verificação pela telemetria (ficheiro da volta e microsetores), moderação no Super Admin, ou ambas;
   - não há botão para apagar a conta, exportar os dados nem corrigir o perfil (hoje é por e-mail);
   - apagar um perfil não apaga os ficheiros das voltas no Storage nem o utilizador do Auth;
   - a cache da voz (`voz-cache`) não tem prazo;

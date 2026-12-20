@@ -166,6 +166,8 @@ Uma área pública no site (também ótima para SEO e para o tráfego pago):
   - O engenheiro pode recomendar um setup da biblioteca que combine com o estilo e o nível do piloto.
 - **Partilhar** classificações e setups nas redes com o link de convite.
 
+- **Primeira versão (passo 4.5, decidido pelo Claude a 20/12/2026 — o Diogo pode mudar):** a página do piloto fica em `/<língua>/piloto/<nome>` (não em `/p/<nome>`, para ficar ao lado do cartão da licença que já existia). O piloto escolhe em "Página pública" (módulo Licença): melhor volta, última volta, datas, licença, país e as pistas visíveis (nenhuma marcada = todas). Classificações em `/<língua>/classificacoes` por jogo, pista e condição, com a melhor volta válida de quem mostra a melhor volta; nível só de quem mostra a licença. **Os tempos não são verificados** (a app envia-os com a conta do piloto e a API aceita-os): as páginas dizem-no. Ficam para depois: filtros por nível de licença e por carro, "quem mais evoluiu no mês", progresso e cartões na página do piloto.
+
 ### 4.13 Transcrição na cloud
 - Tudo o que é dito fica escrito e guardado na sessão: as mensagens do engenheiro durante a condução (com volta, curva, microsetor e hora), as perguntas do piloto pelo botão do volante (convertidas em texto) e as respostas, e a conversa do debrief.
 - No site: separador "Rádio" em cada sessão, com a transcrição em linha do tempo; tocar numa mensagem leva ao ponto do mapa e ao gráfico daquele momento; pesquisa por palavra ("curva 4", "pneus").

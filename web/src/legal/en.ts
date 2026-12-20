@@ -154,7 +154,7 @@ export const en: TextosLegais = {
           [
             "You.",
             "Team mates: while you're in the same team, they see your public name and the sessions, laps, telemetry, corners and progress you've done since you've been together. Never your real name.",
-            "Anyone, even without an account: the setups you share in the library (the setup values, game, car, track, conditions, temperature, type, lap time, ratings and copies, with your public name) and, if you make your licence public, your public name, level, points and indicators. For now, anyone using the API directly can also see, alongside your public licence, an internal identifier of your account and, if they have an account, the date the licence was last updated; we're removing them.",
+            "Anyone, even without an account: the setups you share in the library (the setup values, game, car, track, conditions, temperature, type, lap time, ratings and copies, with your public name) and, if you make your licence public, your public name, level, points and indicators. On your public page and in the leaderboards, only what you switch on under \"Public page\" (everything is off by default): your best and/or latest lap at each track, with the car and conditions, the dates, your licence and your country.",
             "Our admin team, only as needed to run the service, with mandatory two-step verification.",
           ],
           "Service providers that process data on our behalf:",
