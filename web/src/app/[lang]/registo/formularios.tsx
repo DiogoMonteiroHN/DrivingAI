@@ -60,6 +60,12 @@ export type TextosRegisto = {
   erros: Record<NonNullable<EstadoRegisto["erro"]>, string>;
 };
 
+/** Data de nascimento mais recente aceite: quem faz 16 anos hoje (idade mínima, igual à
+ *  do servidor). */
+function maxNascimento(hoje: string): string {
+  return `${String(Number(hoje.slice(0, 4)) - 16).padStart(4, "0")}${hoje.slice(4)}`;
+}
+
 /** Passo 2: perfil e morada (obrigatórios para todos). */
 export function FormularioRegisto(
   { lang, paises, hoje, t }: { lang: string; paises: { code: string; nome: string }[]; hoje: string; t: TextosRegisto },
@@ -99,7 +105,7 @@ export function FormularioRegisto(
         <legend className="mb-2 font-titulo text-2xl font-bold">{t.perfil}</legend>
         {linha("nome", { maxLength: 80, autoComplete: "given-name" })}
         {linha("apelido", { maxLength: 80, autoComplete: "family-name" })}
-        {linha("data_nascimento", { type: "date", min: "1900-01-02", max: hoje, autoComplete: "bday" })}
+        {linha("data_nascimento", { type: "date", min: "1900-01-02", max: maxNascimento(hoje), autoComplete: "bday" })}
         {linha("nome_publico", { minLength: 3, maxLength: 24, pattern: "[A-Za-z0-9_.\\-]{3,24}", autoComplete: "nickname" }, t.ajudaNomePublico)}
       </fieldset>
       <fieldset className="flex flex-col gap-3">

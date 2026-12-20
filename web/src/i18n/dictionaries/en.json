@@ -339,7 +339,8 @@
           "muitas": "Too many attempts. Try again in a little while.",
           "pais": "We're not available in that country yet.",
           "sessao": "Your session has ended. Sign in again.",
-          "erro": "We couldn't create the account. Please try again."
+          "erro": "We couldn't create the account. Please try again.",
+          "idade": "You must be at least 16 to create an account."
         }
       }
     },

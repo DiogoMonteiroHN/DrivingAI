@@ -67,6 +67,17 @@ const linguaDoPais = (pais: string) =>
   pais === "PT" ? "pt-PT" : pais === "BR" ? "pt-BR" : pais === "ES" ? "es-ES" : "en-GB";
 
 /** AAAA-MM-DD que existe no calendário, depois de 1900 e antes de hoje. */
+/** Idade mínima para criar conta: 16 anos, o máximo da idade do consentimento digital na UE
+ *  (RGPD art. 8.º; os países vão de 13 a 16), por isso serve em todos sem pedir a
+ *  autorização dos pais. Baixar por país só depois de confirmado (PLANO §4, Menores). */
+export const IDADE_MINIMA = 16;
+
+/** A pessoa nascida em `nascimento` (AAAA-MM-DD) já fez `anos` em `hoje` (AAAA-MM-DD)? */
+export function temIdade(nascimento: string, hoje: string, anos = IDADE_MINIMA): boolean {
+  const limite = `${String(Number(hoje.slice(0, 4)) - anos).padStart(4, "0")}${hoje.slice(4)}`;
+  return nascimento <= limite;
+}
+
 function dataValida(v: unknown): string | null {
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
   const d = new Date(`${v}T00:00:00Z`);
@@ -98,6 +109,9 @@ export async function handle(userId: string | null, body: unknown, deps: Deps): 
   };
   for (const [k, v] of Object.entries(perfil)) {
     if (v === null) return erro(400, `campo inválido: ${k}`);
+  }
+  if (!temIdade(perfil.data_nascimento as string, new Date().toISOString().slice(0, 10))) {
+    return erro(400, "idade mínima");
   }
   const morada = {
     rua: text(m.rua, MAX.rua),
