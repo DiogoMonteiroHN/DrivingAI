@@ -8,7 +8,7 @@ export const LINGUAS_VOZ = ["pt-PT", "pt-BR", "es-ES", "en-GB"] as const;
 export type LinguaVoz = (typeof LINGUAS_VOZ)[number];
 export const FRASE_AMOSTRA: Record<LinguaVoz, string> = {
   "pt-PT": "Curva 3: estás a travar na placa dos 100. Trava nos 50.",
-  "pt-BR": "Curva 3: você está freando na placa de 100. Freie na de 50.",
+  "pt-BR": "Curva 3: você está freando na placa de 100. Freia na placa de 50.",
   "es-ES": "Curva 3: estás frenando en el cartel de 100. Frena en el de 50.",
   "en-GB": "Turn 3: you're braking at the 100 board. Brake at the 50.",
 };
