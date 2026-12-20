@@ -41,6 +41,13 @@ modelos:
   track.temp: Track temp {n} degrees.
   limits.count: That's {n} track limits warnings.
   limits.count.one: First track limits warning.
+  fatigue.var.d: "{dn} tenths more than before."
+  fatigue.var.s1: "one second more than before."
+  fatigue.var.s: "{sn} seconds more than before."
+  fatigue.var.s1d: "one point {dn} seconds more than before."
+  fatigue.var.s1d1: "one point one seconds more than before."
+  fatigue.var.sd: "{sn} point {dn} seconds more than before."
+  fatigue.var.sd1: "{sn} point one seconds more than before."
 fixas:
   corner.lose_time: you're losing time here, follow the reference line.
   corner.good: good, matching the reference.
@@ -157,3 +164,12 @@ fixas:
   session.out_lap: Out lap, get some heat in the tyres.
   session.push: Push lap, go.
   session.cool_down: Cool-down lap.
+  fatigue.last5: "Over the last five laps your times are varying by"
+  prefs.mode.qualificacao: "Qualifying mode."
+  prefs.mode.corrida: "Race mode."
+  prefs.mode.poupar-pneus: "Tyre-saving mode."
+  prefs.mode.poupar-combustivel: "Fuel-saving mode."
+  prefs.mode.atacar: "Attack mode."
+  prefs.mode.defender: "Defend mode."
+  prefs.straights_only: "Understood, I'll only talk on the straights."
+  prefs.corners_too: "Understood, I'll talk in the corners too."

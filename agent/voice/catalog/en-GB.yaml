@@ -566,6 +566,34 @@ frases:
   - {id: limits.count.3, tipo: fim, texto: "That's three track limits warnings."}
   - {id: limits.count.4, tipo: fim, texto: "That's four track limits warnings."}
   - {id: limits.count.5, tipo: fim, texto: "That's five track limits warnings."}
+  - {id: fatigue.var.3, tipo: fim, texto: "three tenths more than before."}
+  - {id: fatigue.var.4, tipo: fim, texto: "four tenths more than before."}
+  - {id: fatigue.var.5, tipo: fim, texto: "five tenths more than before."}
+  - {id: fatigue.var.6, tipo: fim, texto: "six tenths more than before."}
+  - {id: fatigue.var.7, tipo: fim, texto: "seven tenths more than before."}
+  - {id: fatigue.var.8, tipo: fim, texto: "eight tenths more than before."}
+  - {id: fatigue.var.9, tipo: fim, texto: "nine tenths more than before."}
+  - {id: fatigue.var.10, tipo: fim, texto: "one second more than before."}
+  - {id: fatigue.var.11, tipo: fim, texto: "one point one seconds more than before."}
+  - {id: fatigue.var.12, tipo: fim, texto: "one point two seconds more than before."}
+  - {id: fatigue.var.13, tipo: fim, texto: "one point three seconds more than before."}
+  - {id: fatigue.var.14, tipo: fim, texto: "one point four seconds more than before."}
+  - {id: fatigue.var.15, tipo: fim, texto: "one point five seconds more than before."}
+  - {id: fatigue.var.16, tipo: fim, texto: "one point six seconds more than before."}
+  - {id: fatigue.var.17, tipo: fim, texto: "one point seven seconds more than before."}
+  - {id: fatigue.var.18, tipo: fim, texto: "one point eight seconds more than before."}
+  - {id: fatigue.var.19, tipo: fim, texto: "one point nine seconds more than before."}
+  - {id: fatigue.var.20, tipo: fim, texto: "two seconds more than before."}
+  - {id: fatigue.var.21, tipo: fim, texto: "two point one seconds more than before."}
+  - {id: fatigue.var.22, tipo: fim, texto: "two point two seconds more than before."}
+  - {id: fatigue.var.23, tipo: fim, texto: "two point three seconds more than before."}
+  - {id: fatigue.var.24, tipo: fim, texto: "two point four seconds more than before."}
+  - {id: fatigue.var.25, tipo: fim, texto: "two point five seconds more than before."}
+  - {id: fatigue.var.26, tipo: fim, texto: "two point six seconds more than before."}
+  - {id: fatigue.var.27, tipo: fim, texto: "two point seven seconds more than before."}
+  - {id: fatigue.var.28, tipo: fim, texto: "two point eight seconds more than before."}
+  - {id: fatigue.var.29, tipo: fim, texto: "two point nine seconds more than before."}
+  - {id: fatigue.var.30, tipo: fim, texto: "three seconds more than before."}
   - {id: corner.lose_time, tipo: fim, texto: "you're losing time here, follow the reference line."}
   - {id: corner.good, tipo: fim, texto: "good, matching the reference."}
   - {id: delta.same, tipo: fim, texto: "same as your best lap."}
@@ -681,3 +709,12 @@ frases:
   - {id: session.out_lap, tipo: fim, texto: "Out lap, get some heat in the tyres."}
   - {id: session.push, tipo: fim, texto: "Push lap, go."}
   - {id: session.cool_down, tipo: fim, texto: "Cool-down lap."}
+  - {id: fatigue.last5, tipo: meio, texto: "Over the last five laps your times are varying by"}
+  - {id: prefs.mode.qualificacao, tipo: fim, texto: "Qualifying mode."}
+  - {id: prefs.mode.corrida, tipo: fim, texto: "Race mode."}
+  - {id: prefs.mode.poupar-pneus, tipo: fim, texto: "Tyre-saving mode."}
+  - {id: prefs.mode.poupar-combustivel, tipo: fim, texto: "Fuel-saving mode."}
+  - {id: prefs.mode.atacar, tipo: fim, texto: "Attack mode."}
+  - {id: prefs.mode.defender, tipo: fim, texto: "Defend mode."}
+  - {id: prefs.straights_only, tipo: fim, texto: "Understood, I'll only talk on the straights."}
+  - {id: prefs.corners_too, tipo: fim, texto: "Understood, I'll talk in the corners too."}
