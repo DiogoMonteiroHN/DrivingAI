@@ -626,6 +626,66 @@ frases:
   - {id: summary.laps.58, tipo: meio, texto: "fifty-eight laps,"}
   - {id: summary.laps.59, tipo: meio, texto: "fifty-nine laps,"}
   - {id: summary.laps.60, tipo: meio, texto: "sixty laps,"}
+  - {id: summary.laps.61, tipo: meio, texto: "sixty-one laps,"}
+  - {id: summary.laps.62, tipo: meio, texto: "sixty-two laps,"}
+  - {id: summary.laps.63, tipo: meio, texto: "sixty-three laps,"}
+  - {id: summary.laps.64, tipo: meio, texto: "sixty-four laps,"}
+  - {id: summary.laps.65, tipo: meio, texto: "sixty-five laps,"}
+  - {id: summary.laps.66, tipo: meio, texto: "sixty-six laps,"}
+  - {id: summary.laps.67, tipo: meio, texto: "sixty-seven laps,"}
+  - {id: summary.laps.68, tipo: meio, texto: "sixty-eight laps,"}
+  - {id: summary.laps.69, tipo: meio, texto: "sixty-nine laps,"}
+  - {id: summary.laps.70, tipo: meio, texto: "seventy laps,"}
+  - {id: summary.laps.71, tipo: meio, texto: "seventy-one laps,"}
+  - {id: summary.laps.72, tipo: meio, texto: "seventy-two laps,"}
+  - {id: summary.laps.73, tipo: meio, texto: "seventy-three laps,"}
+  - {id: summary.laps.74, tipo: meio, texto: "seventy-four laps,"}
+  - {id: summary.laps.75, tipo: meio, texto: "seventy-five laps,"}
+  - {id: summary.laps.76, tipo: meio, texto: "seventy-six laps,"}
+  - {id: summary.laps.77, tipo: meio, texto: "seventy-seven laps,"}
+  - {id: summary.laps.78, tipo: meio, texto: "seventy-eight laps,"}
+  - {id: summary.laps.79, tipo: meio, texto: "seventy-nine laps,"}
+  - {id: summary.laps.80, tipo: meio, texto: "eighty laps,"}
+  - {id: summary.laps.81, tipo: meio, texto: "eighty-one laps,"}
+  - {id: summary.laps.82, tipo: meio, texto: "eighty-two laps,"}
+  - {id: summary.laps.83, tipo: meio, texto: "eighty-three laps,"}
+  - {id: summary.laps.84, tipo: meio, texto: "eighty-four laps,"}
+  - {id: summary.laps.85, tipo: meio, texto: "eighty-five laps,"}
+  - {id: summary.laps.86, tipo: meio, texto: "eighty-six laps,"}
+  - {id: summary.laps.87, tipo: meio, texto: "eighty-seven laps,"}
+  - {id: summary.laps.88, tipo: meio, texto: "eighty-eight laps,"}
+  - {id: summary.laps.89, tipo: meio, texto: "eighty-nine laps,"}
+  - {id: summary.laps.90, tipo: meio, texto: "ninety laps,"}
+  - {id: summary.laps.91, tipo: meio, texto: "ninety-one laps,"}
+  - {id: summary.laps.92, tipo: meio, texto: "ninety-two laps,"}
+  - {id: summary.laps.93, tipo: meio, texto: "ninety-three laps,"}
+  - {id: summary.laps.94, tipo: meio, texto: "ninety-four laps,"}
+  - {id: summary.laps.95, tipo: meio, texto: "ninety-five laps,"}
+  - {id: summary.laps.96, tipo: meio, texto: "ninety-six laps,"}
+  - {id: summary.laps.97, tipo: meio, texto: "ninety-seven laps,"}
+  - {id: summary.laps.98, tipo: meio, texto: "ninety-eight laps,"}
+  - {id: summary.laps.99, tipo: meio, texto: "ninety-nine laps,"}
+  - {id: summary.laps.100, tipo: meio, texto: "one hundred laps,"}
+  - {id: summary.laps.101, tipo: meio, texto: "one hundred and one laps,"}
+  - {id: summary.laps.102, tipo: meio, texto: "one hundred and two laps,"}
+  - {id: summary.laps.103, tipo: meio, texto: "one hundred and three laps,"}
+  - {id: summary.laps.104, tipo: meio, texto: "one hundred and four laps,"}
+  - {id: summary.laps.105, tipo: meio, texto: "one hundred and five laps,"}
+  - {id: summary.laps.106, tipo: meio, texto: "one hundred and six laps,"}
+  - {id: summary.laps.107, tipo: meio, texto: "one hundred and seven laps,"}
+  - {id: summary.laps.108, tipo: meio, texto: "one hundred and eight laps,"}
+  - {id: summary.laps.109, tipo: meio, texto: "one hundred and nine laps,"}
+  - {id: summary.laps.110, tipo: meio, texto: "one hundred and ten laps,"}
+  - {id: summary.laps.111, tipo: meio, texto: "one hundred and eleven laps,"}
+  - {id: summary.laps.112, tipo: meio, texto: "one hundred and twelve laps,"}
+  - {id: summary.laps.113, tipo: meio, texto: "one hundred and thirteen laps,"}
+  - {id: summary.laps.114, tipo: meio, texto: "one hundred and fourteen laps,"}
+  - {id: summary.laps.115, tipo: meio, texto: "one hundred and fifteen laps,"}
+  - {id: summary.laps.116, tipo: meio, texto: "one hundred and sixteen laps,"}
+  - {id: summary.laps.117, tipo: meio, texto: "one hundred and seventeen laps,"}
+  - {id: summary.laps.118, tipo: meio, texto: "one hundred and eighteen laps,"}
+  - {id: summary.laps.119, tipo: meio, texto: "one hundred and nineteen laps,"}
+  - {id: summary.laps.120, tipo: meio, texto: "one hundred and twenty laps,"}
   - {id: summary.valid.0, tipo: fim, texto: "none of them valid."}
   - {id: summary.valid.1, tipo: fim, texto: "one valid."}
   - {id: summary.valid.2, tipo: fim, texto: "two valid."}
@@ -687,6 +747,66 @@ frases:
   - {id: summary.valid.58, tipo: fim, texto: "fifty-eight valid."}
   - {id: summary.valid.59, tipo: fim, texto: "fifty-nine valid."}
   - {id: summary.valid.60, tipo: fim, texto: "sixty valid."}
+  - {id: summary.valid.61, tipo: fim, texto: "sixty-one valid."}
+  - {id: summary.valid.62, tipo: fim, texto: "sixty-two valid."}
+  - {id: summary.valid.63, tipo: fim, texto: "sixty-three valid."}
+  - {id: summary.valid.64, tipo: fim, texto: "sixty-four valid."}
+  - {id: summary.valid.65, tipo: fim, texto: "sixty-five valid."}
+  - {id: summary.valid.66, tipo: fim, texto: "sixty-six valid."}
+  - {id: summary.valid.67, tipo: fim, texto: "sixty-seven valid."}
+  - {id: summary.valid.68, tipo: fim, texto: "sixty-eight valid."}
+  - {id: summary.valid.69, tipo: fim, texto: "sixty-nine valid."}
+  - {id: summary.valid.70, tipo: fim, texto: "seventy valid."}
+  - {id: summary.valid.71, tipo: fim, texto: "seventy-one valid."}
+  - {id: summary.valid.72, tipo: fim, texto: "seventy-two valid."}
+  - {id: summary.valid.73, tipo: fim, texto: "seventy-three valid."}
+  - {id: summary.valid.74, tipo: fim, texto: "seventy-four valid."}
+  - {id: summary.valid.75, tipo: fim, texto: "seventy-five valid."}
+  - {id: summary.valid.76, tipo: fim, texto: "seventy-six valid."}
+  - {id: summary.valid.77, tipo: fim, texto: "seventy-seven valid."}
+  - {id: summary.valid.78, tipo: fim, texto: "seventy-eight valid."}
+  - {id: summary.valid.79, tipo: fim, texto: "seventy-nine valid."}
+  - {id: summary.valid.80, tipo: fim, texto: "eighty valid."}
+  - {id: summary.valid.81, tipo: fim, texto: "eighty-one valid."}
+  - {id: summary.valid.82, tipo: fim, texto: "eighty-two valid."}
+  - {id: summary.valid.83, tipo: fim, texto: "eighty-three valid."}
+  - {id: summary.valid.84, tipo: fim, texto: "eighty-four valid."}
+  - {id: summary.valid.85, tipo: fim, texto: "eighty-five valid."}
+  - {id: summary.valid.86, tipo: fim, texto: "eighty-six valid."}
+  - {id: summary.valid.87, tipo: fim, texto: "eighty-seven valid."}
+  - {id: summary.valid.88, tipo: fim, texto: "eighty-eight valid."}
+  - {id: summary.valid.89, tipo: fim, texto: "eighty-nine valid."}
+  - {id: summary.valid.90, tipo: fim, texto: "ninety valid."}
+  - {id: summary.valid.91, tipo: fim, texto: "ninety-one valid."}
+  - {id: summary.valid.92, tipo: fim, texto: "ninety-two valid."}
+  - {id: summary.valid.93, tipo: fim, texto: "ninety-three valid."}
+  - {id: summary.valid.94, tipo: fim, texto: "ninety-four valid."}
+  - {id: summary.valid.95, tipo: fim, texto: "ninety-five valid."}
+  - {id: summary.valid.96, tipo: fim, texto: "ninety-six valid."}
+  - {id: summary.valid.97, tipo: fim, texto: "ninety-seven valid."}
+  - {id: summary.valid.98, tipo: fim, texto: "ninety-eight valid."}
+  - {id: summary.valid.99, tipo: fim, texto: "ninety-nine valid."}
+  - {id: summary.valid.100, tipo: fim, texto: "one hundred valid."}
+  - {id: summary.valid.101, tipo: fim, texto: "one hundred and one valid."}
+  - {id: summary.valid.102, tipo: fim, texto: "one hundred and two valid."}
+  - {id: summary.valid.103, tipo: fim, texto: "one hundred and three valid."}
+  - {id: summary.valid.104, tipo: fim, texto: "one hundred and four valid."}
+  - {id: summary.valid.105, tipo: fim, texto: "one hundred and five valid."}
+  - {id: summary.valid.106, tipo: fim, texto: "one hundred and six valid."}
+  - {id: summary.valid.107, tipo: fim, texto: "one hundred and seven valid."}
+  - {id: summary.valid.108, tipo: fim, texto: "one hundred and eight valid."}
+  - {id: summary.valid.109, tipo: fim, texto: "one hundred and nine valid."}
+  - {id: summary.valid.110, tipo: fim, texto: "one hundred and ten valid."}
+  - {id: summary.valid.111, tipo: fim, texto: "one hundred and eleven valid."}
+  - {id: summary.valid.112, tipo: fim, texto: "one hundred and twelve valid."}
+  - {id: summary.valid.113, tipo: fim, texto: "one hundred and thirteen valid."}
+  - {id: summary.valid.114, tipo: fim, texto: "one hundred and fourteen valid."}
+  - {id: summary.valid.115, tipo: fim, texto: "one hundred and fifteen valid."}
+  - {id: summary.valid.116, tipo: fim, texto: "one hundred and sixteen valid."}
+  - {id: summary.valid.117, tipo: fim, texto: "one hundred and seventeen valid."}
+  - {id: summary.valid.118, tipo: fim, texto: "one hundred and eighteen valid."}
+  - {id: summary.valid.119, tipo: fim, texto: "one hundred and nineteen valid."}
+  - {id: summary.valid.120, tipo: fim, texto: "one hundred and twenty valid."}
   - {id: summary.best_lap.1, tipo: meio, texto: "Your best lap was lap one:"}
   - {id: summary.best_lap.2, tipo: meio, texto: "Your best lap was lap two:"}
   - {id: summary.best_lap.3, tipo: meio, texto: "Your best lap was lap three:"}
@@ -747,9 +867,75 @@ frases:
   - {id: summary.best_lap.58, tipo: meio, texto: "Your best lap was lap fifty-eight:"}
   - {id: summary.best_lap.59, tipo: meio, texto: "Your best lap was lap fifty-nine:"}
   - {id: summary.best_lap.60, tipo: meio, texto: "Your best lap was lap sixty:"}
+  - {id: summary.best_lap.61, tipo: meio, texto: "Your best lap was lap sixty-one:"}
+  - {id: summary.best_lap.62, tipo: meio, texto: "Your best lap was lap sixty-two:"}
+  - {id: summary.best_lap.63, tipo: meio, texto: "Your best lap was lap sixty-three:"}
+  - {id: summary.best_lap.64, tipo: meio, texto: "Your best lap was lap sixty-four:"}
+  - {id: summary.best_lap.65, tipo: meio, texto: "Your best lap was lap sixty-five:"}
+  - {id: summary.best_lap.66, tipo: meio, texto: "Your best lap was lap sixty-six:"}
+  - {id: summary.best_lap.67, tipo: meio, texto: "Your best lap was lap sixty-seven:"}
+  - {id: summary.best_lap.68, tipo: meio, texto: "Your best lap was lap sixty-eight:"}
+  - {id: summary.best_lap.69, tipo: meio, texto: "Your best lap was lap sixty-nine:"}
+  - {id: summary.best_lap.70, tipo: meio, texto: "Your best lap was lap seventy:"}
+  - {id: summary.best_lap.71, tipo: meio, texto: "Your best lap was lap seventy-one:"}
+  - {id: summary.best_lap.72, tipo: meio, texto: "Your best lap was lap seventy-two:"}
+  - {id: summary.best_lap.73, tipo: meio, texto: "Your best lap was lap seventy-three:"}
+  - {id: summary.best_lap.74, tipo: meio, texto: "Your best lap was lap seventy-four:"}
+  - {id: summary.best_lap.75, tipo: meio, texto: "Your best lap was lap seventy-five:"}
+  - {id: summary.best_lap.76, tipo: meio, texto: "Your best lap was lap seventy-six:"}
+  - {id: summary.best_lap.77, tipo: meio, texto: "Your best lap was lap seventy-seven:"}
+  - {id: summary.best_lap.78, tipo: meio, texto: "Your best lap was lap seventy-eight:"}
+  - {id: summary.best_lap.79, tipo: meio, texto: "Your best lap was lap seventy-nine:"}
+  - {id: summary.best_lap.80, tipo: meio, texto: "Your best lap was lap eighty:"}
+  - {id: summary.best_lap.81, tipo: meio, texto: "Your best lap was lap eighty-one:"}
+  - {id: summary.best_lap.82, tipo: meio, texto: "Your best lap was lap eighty-two:"}
+  - {id: summary.best_lap.83, tipo: meio, texto: "Your best lap was lap eighty-three:"}
+  - {id: summary.best_lap.84, tipo: meio, texto: "Your best lap was lap eighty-four:"}
+  - {id: summary.best_lap.85, tipo: meio, texto: "Your best lap was lap eighty-five:"}
+  - {id: summary.best_lap.86, tipo: meio, texto: "Your best lap was lap eighty-six:"}
+  - {id: summary.best_lap.87, tipo: meio, texto: "Your best lap was lap eighty-seven:"}
+  - {id: summary.best_lap.88, tipo: meio, texto: "Your best lap was lap eighty-eight:"}
+  - {id: summary.best_lap.89, tipo: meio, texto: "Your best lap was lap eighty-nine:"}
+  - {id: summary.best_lap.90, tipo: meio, texto: "Your best lap was lap ninety:"}
+  - {id: summary.best_lap.91, tipo: meio, texto: "Your best lap was lap ninety-one:"}
+  - {id: summary.best_lap.92, tipo: meio, texto: "Your best lap was lap ninety-two:"}
+  - {id: summary.best_lap.93, tipo: meio, texto: "Your best lap was lap ninety-three:"}
+  - {id: summary.best_lap.94, tipo: meio, texto: "Your best lap was lap ninety-four:"}
+  - {id: summary.best_lap.95, tipo: meio, texto: "Your best lap was lap ninety-five:"}
+  - {id: summary.best_lap.96, tipo: meio, texto: "Your best lap was lap ninety-six:"}
+  - {id: summary.best_lap.97, tipo: meio, texto: "Your best lap was lap ninety-seven:"}
+  - {id: summary.best_lap.98, tipo: meio, texto: "Your best lap was lap ninety-eight:"}
+  - {id: summary.best_lap.99, tipo: meio, texto: "Your best lap was lap ninety-nine:"}
+  - {id: summary.best_lap.100, tipo: meio, texto: "Your best lap was lap one hundred:"}
+  - {id: summary.best_lap.101, tipo: meio, texto: "Your best lap was lap one hundred and one:"}
+  - {id: summary.best_lap.102, tipo: meio, texto: "Your best lap was lap one hundred and two:"}
+  - {id: summary.best_lap.103, tipo: meio, texto: "Your best lap was lap one hundred and three:"}
+  - {id: summary.best_lap.104, tipo: meio, texto: "Your best lap was lap one hundred and four:"}
+  - {id: summary.best_lap.105, tipo: meio, texto: "Your best lap was lap one hundred and five:"}
+  - {id: summary.best_lap.106, tipo: meio, texto: "Your best lap was lap one hundred and six:"}
+  - {id: summary.best_lap.107, tipo: meio, texto: "Your best lap was lap one hundred and seven:"}
+  - {id: summary.best_lap.108, tipo: meio, texto: "Your best lap was lap one hundred and eight:"}
+  - {id: summary.best_lap.109, tipo: meio, texto: "Your best lap was lap one hundred and nine:"}
+  - {id: summary.best_lap.110, tipo: meio, texto: "Your best lap was lap one hundred and ten:"}
+  - {id: summary.best_lap.111, tipo: meio, texto: "Your best lap was lap one hundred and eleven:"}
+  - {id: summary.best_lap.112, tipo: meio, texto: "Your best lap was lap one hundred and twelve:"}
+  - {id: summary.best_lap.113, tipo: meio, texto: "Your best lap was lap one hundred and thirteen:"}
+  - {id: summary.best_lap.114, tipo: meio, texto: "Your best lap was lap one hundred and fourteen:"}
+  - {id: summary.best_lap.115, tipo: meio, texto: "Your best lap was lap one hundred and fifteen:"}
+  - {id: summary.best_lap.116, tipo: meio, texto: "Your best lap was lap one hundred and sixteen:"}
+  - {id: summary.best_lap.117, tipo: meio, texto: "Your best lap was lap one hundred and seventeen:"}
+  - {id: summary.best_lap.118, tipo: meio, texto: "Your best lap was lap one hundred and eighteen:"}
+  - {id: summary.best_lap.119, tipo: meio, texto: "Your best lap was lap one hundred and nineteen:"}
+  - {id: summary.best_lap.120, tipo: meio, texto: "Your best lap was lap one hundred and twenty:"}
   - {id: time.min.1, tipo: meio, texto: "one minute"}
   - {id: time.min.2, tipo: meio, texto: "two minutes"}
   - {id: time.min.3, tipo: meio, texto: "three minutes"}
+  - {id: time.min.4, tipo: meio, texto: "four minutes"}
+  - {id: time.min.5, tipo: meio, texto: "five minutes"}
+  - {id: time.min.6, tipo: meio, texto: "six minutes"}
+  - {id: time.min.7, tipo: meio, texto: "seven minutes"}
+  - {id: time.min.8, tipo: meio, texto: "eight minutes"}
+  - {id: time.min.9, tipo: meio, texto: "nine minutes"}
   - {id: time.sec.0, tipo: meio, texto: "zero point"}
   - {id: time.sec.1, tipo: meio, texto: "one point"}
   - {id: time.sec.2, tipo: meio, texto: "two point"}
@@ -854,6 +1040,11 @@ frases:
   - {id: summary.to_find.s.3, tipo: fim, texto: "three seconds to find."}
   - {id: summary.to_find.s.4, tipo: fim, texto: "four seconds to find."}
   - {id: summary.to_find.s.5, tipo: fim, texto: "five seconds to find."}
+  - {id: summary.to_find.s.6, tipo: fim, texto: "six seconds to find."}
+  - {id: summary.to_find.s.7, tipo: fim, texto: "seven seconds to find."}
+  - {id: summary.to_find.s.8, tipo: fim, texto: "eight seconds to find."}
+  - {id: summary.to_find.s.9, tipo: fim, texto: "nine seconds to find."}
+  - {id: summary.to_find.s.10, tipo: fim, texto: "ten seconds to find."}
   - {id: corner.lose_time, tipo: fim, texto: "you're losing time here, follow the reference line."}
   - {id: corner.good, tipo: fim, texto: "good, matching the reference."}
   - {id: delta.same, tipo: fim, texto: "same as your best lap."}
@@ -971,6 +1162,8 @@ frases:
   - {id: session.cool_down, tipo: fim, texto: "Cool-down lap."}
   - {id: summary.session_end, tipo: meio, texto: "Session's over:"}
   - {id: summary.ideal, tipo: meio, texto: "The ideal lap would be"}
+  - {id: summary.to_find.none, tipo: fim, texto: "your best lap was already very close to it."}
+  - {id: summary.to_find.many, tipo: fim, texto: "more than ten seconds to find."}
   - {id: summary.lost_most, tipo: meio, texto: "You lost the most time at"}
   - {id: summary.consistency.good, tipo: fim, texto: "Consistency: good."}
   - {id: summary.consistency.medium, tipo: fim, texto: "Consistency: average."}

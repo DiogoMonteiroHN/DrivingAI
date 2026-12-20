@@ -40,11 +40,11 @@ MINUTOS = (1, 2, 3, 5, 10, 15, 20, 30)
 TEMPERATURAS = range(10, 61)
 AVISOS_LIMITES = range(1, 6)
 # Resumo no fim da sessão (passo 3.10): voltas dadas/válidas e tempos de volta.
-VALIDAS = range(0, 61)
-TEMPO_MINUTOS = range(1, 4)  # "um minuto e" … "três minutos e"
+TEMPO_MINUTOS = range(1, 10)  # "um minuto e" … "nove minutos e" (abaixo de 1 min: começa em time.sec)
 TEMPO_SEGUNDOS = range(0, 60)  # "vinte e três vírgula"
 ALGARISMOS = range(0, 10)  # décimas/centésimas/milésimas, um algarismo por pedaço
-FALTA_SEGUNDOS = range(1, 6)  # "tens dois segundos para encontrar"
+FALTA_SEGUNDOS = range(1, 11)  # "tens dois segundos para encontrar" (mais: summary.to_find.many)
+VOLTAS_RESUMO = range(1, 121)  # sessões longas podem passar das 60 voltas
 
 PASTA_FONTES = PASTA_CATALOGO / "fontes"
 LOCALES = RAIZ / "agent" / "voice" / "locales.yaml"
@@ -165,11 +165,11 @@ def frases(lingua: str) -> list[tuple[str, str]]:
         else:
             out.append((f"{chave}.{v}", _f(t[chave], lg, v)))
 
-    for v in VOLTAS:
+    for v in VOLTAS_RESUMO:
         plural("summary.laps", v, "summary.laps.one")
-    for v in VALIDAS:
+    for v in range(0, VOLTAS_RESUMO.stop):
         plural("summary.valid", v, "summary.valid.one", "summary.valid.none")
-    serie("summary.best_lap", VOLTAS)
+    serie("summary.best_lap", VOLTAS_RESUMO)
     for m in TEMPO_MINUTOS:
         plural("time.min", m, "time.min.one")
     serie("time.sec", TEMPO_SEGUNDOS)

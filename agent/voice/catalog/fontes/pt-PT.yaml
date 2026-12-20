@@ -181,6 +181,8 @@ fixas:
   session.cool_down: Volta de arrefecimento.
   summary.session_end: "Sessão terminada:"
   summary.ideal: "A volta ideal seria"
+  summary.to_find.none: "a tua melhor volta já está muito perto da ideal."
+  summary.to_find.many: "tens mais de dez segundos para encontrar."
   summary.lost_most: "Onde perdeste mais tempo foi na"
   summary.consistency.good: "Consistência: boa."
   summary.consistency.medium: "Consistência: média."

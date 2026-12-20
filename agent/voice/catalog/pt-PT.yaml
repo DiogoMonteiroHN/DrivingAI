@@ -626,6 +626,66 @@ frases:
   - {id: summary.laps.58, tipo: meio, texto: "cinquenta e oito voltas,"}
   - {id: summary.laps.59, tipo: meio, texto: "cinquenta e nove voltas,"}
   - {id: summary.laps.60, tipo: meio, texto: "sessenta voltas,"}
+  - {id: summary.laps.61, tipo: meio, texto: "sessenta e uma voltas,"}
+  - {id: summary.laps.62, tipo: meio, texto: "sessenta e duas voltas,"}
+  - {id: summary.laps.63, tipo: meio, texto: "sessenta e três voltas,"}
+  - {id: summary.laps.64, tipo: meio, texto: "sessenta e quatro voltas,"}
+  - {id: summary.laps.65, tipo: meio, texto: "sessenta e cinco voltas,"}
+  - {id: summary.laps.66, tipo: meio, texto: "sessenta e seis voltas,"}
+  - {id: summary.laps.67, tipo: meio, texto: "sessenta e sete voltas,"}
+  - {id: summary.laps.68, tipo: meio, texto: "sessenta e oito voltas,"}
+  - {id: summary.laps.69, tipo: meio, texto: "sessenta e nove voltas,"}
+  - {id: summary.laps.70, tipo: meio, texto: "setenta voltas,"}
+  - {id: summary.laps.71, tipo: meio, texto: "setenta e uma voltas,"}
+  - {id: summary.laps.72, tipo: meio, texto: "setenta e duas voltas,"}
+  - {id: summary.laps.73, tipo: meio, texto: "setenta e três voltas,"}
+  - {id: summary.laps.74, tipo: meio, texto: "setenta e quatro voltas,"}
+  - {id: summary.laps.75, tipo: meio, texto: "setenta e cinco voltas,"}
+  - {id: summary.laps.76, tipo: meio, texto: "setenta e seis voltas,"}
+  - {id: summary.laps.77, tipo: meio, texto: "setenta e sete voltas,"}
+  - {id: summary.laps.78, tipo: meio, texto: "setenta e oito voltas,"}
+  - {id: summary.laps.79, tipo: meio, texto: "setenta e nove voltas,"}
+  - {id: summary.laps.80, tipo: meio, texto: "oitenta voltas,"}
+  - {id: summary.laps.81, tipo: meio, texto: "oitenta e uma voltas,"}
+  - {id: summary.laps.82, tipo: meio, texto: "oitenta e duas voltas,"}
+  - {id: summary.laps.83, tipo: meio, texto: "oitenta e três voltas,"}
+  - {id: summary.laps.84, tipo: meio, texto: "oitenta e quatro voltas,"}
+  - {id: summary.laps.85, tipo: meio, texto: "oitenta e cinco voltas,"}
+  - {id: summary.laps.86, tipo: meio, texto: "oitenta e seis voltas,"}
+  - {id: summary.laps.87, tipo: meio, texto: "oitenta e sete voltas,"}
+  - {id: summary.laps.88, tipo: meio, texto: "oitenta e oito voltas,"}
+  - {id: summary.laps.89, tipo: meio, texto: "oitenta e nove voltas,"}
+  - {id: summary.laps.90, tipo: meio, texto: "noventa voltas,"}
+  - {id: summary.laps.91, tipo: meio, texto: "noventa e uma voltas,"}
+  - {id: summary.laps.92, tipo: meio, texto: "noventa e duas voltas,"}
+  - {id: summary.laps.93, tipo: meio, texto: "noventa e três voltas,"}
+  - {id: summary.laps.94, tipo: meio, texto: "noventa e quatro voltas,"}
+  - {id: summary.laps.95, tipo: meio, texto: "noventa e cinco voltas,"}
+  - {id: summary.laps.96, tipo: meio, texto: "noventa e seis voltas,"}
+  - {id: summary.laps.97, tipo: meio, texto: "noventa e sete voltas,"}
+  - {id: summary.laps.98, tipo: meio, texto: "noventa e oito voltas,"}
+  - {id: summary.laps.99, tipo: meio, texto: "noventa e nove voltas,"}
+  - {id: summary.laps.100, tipo: meio, texto: "cem voltas,"}
+  - {id: summary.laps.101, tipo: meio, texto: "cento e uma voltas,"}
+  - {id: summary.laps.102, tipo: meio, texto: "cento e duas voltas,"}
+  - {id: summary.laps.103, tipo: meio, texto: "cento e três voltas,"}
+  - {id: summary.laps.104, tipo: meio, texto: "cento e quatro voltas,"}
+  - {id: summary.laps.105, tipo: meio, texto: "cento e cinco voltas,"}
+  - {id: summary.laps.106, tipo: meio, texto: "cento e seis voltas,"}
+  - {id: summary.laps.107, tipo: meio, texto: "cento e sete voltas,"}
+  - {id: summary.laps.108, tipo: meio, texto: "cento e oito voltas,"}
+  - {id: summary.laps.109, tipo: meio, texto: "cento e nove voltas,"}
+  - {id: summary.laps.110, tipo: meio, texto: "cento e dez voltas,"}
+  - {id: summary.laps.111, tipo: meio, texto: "cento e onze voltas,"}
+  - {id: summary.laps.112, tipo: meio, texto: "cento e doze voltas,"}
+  - {id: summary.laps.113, tipo: meio, texto: "cento e treze voltas,"}
+  - {id: summary.laps.114, tipo: meio, texto: "cento e catorze voltas,"}
+  - {id: summary.laps.115, tipo: meio, texto: "cento e quinze voltas,"}
+  - {id: summary.laps.116, tipo: meio, texto: "cento e dezasseis voltas,"}
+  - {id: summary.laps.117, tipo: meio, texto: "cento e dezassete voltas,"}
+  - {id: summary.laps.118, tipo: meio, texto: "cento e dezoito voltas,"}
+  - {id: summary.laps.119, tipo: meio, texto: "cento e dezanove voltas,"}
+  - {id: summary.laps.120, tipo: meio, texto: "cento e vinte voltas,"}
   - {id: summary.valid.0, tipo: fim, texto: "nenhuma válida."}
   - {id: summary.valid.1, tipo: fim, texto: "uma válida."}
   - {id: summary.valid.2, tipo: fim, texto: "duas válidas."}
@@ -687,6 +747,66 @@ frases:
   - {id: summary.valid.58, tipo: fim, texto: "cinquenta e oito válidas."}
   - {id: summary.valid.59, tipo: fim, texto: "cinquenta e nove válidas."}
   - {id: summary.valid.60, tipo: fim, texto: "sessenta válidas."}
+  - {id: summary.valid.61, tipo: fim, texto: "sessenta e uma válidas."}
+  - {id: summary.valid.62, tipo: fim, texto: "sessenta e duas válidas."}
+  - {id: summary.valid.63, tipo: fim, texto: "sessenta e três válidas."}
+  - {id: summary.valid.64, tipo: fim, texto: "sessenta e quatro válidas."}
+  - {id: summary.valid.65, tipo: fim, texto: "sessenta e cinco válidas."}
+  - {id: summary.valid.66, tipo: fim, texto: "sessenta e seis válidas."}
+  - {id: summary.valid.67, tipo: fim, texto: "sessenta e sete válidas."}
+  - {id: summary.valid.68, tipo: fim, texto: "sessenta e oito válidas."}
+  - {id: summary.valid.69, tipo: fim, texto: "sessenta e nove válidas."}
+  - {id: summary.valid.70, tipo: fim, texto: "setenta válidas."}
+  - {id: summary.valid.71, tipo: fim, texto: "setenta e uma válidas."}
+  - {id: summary.valid.72, tipo: fim, texto: "setenta e duas válidas."}
+  - {id: summary.valid.73, tipo: fim, texto: "setenta e três válidas."}
+  - {id: summary.valid.74, tipo: fim, texto: "setenta e quatro válidas."}
+  - {id: summary.valid.75, tipo: fim, texto: "setenta e cinco válidas."}
+  - {id: summary.valid.76, tipo: fim, texto: "setenta e seis válidas."}
+  - {id: summary.valid.77, tipo: fim, texto: "setenta e sete válidas."}
+  - {id: summary.valid.78, tipo: fim, texto: "setenta e oito válidas."}
+  - {id: summary.valid.79, tipo: fim, texto: "setenta e nove válidas."}
+  - {id: summary.valid.80, tipo: fim, texto: "oitenta válidas."}
+  - {id: summary.valid.81, tipo: fim, texto: "oitenta e uma válidas."}
+  - {id: summary.valid.82, tipo: fim, texto: "oitenta e duas válidas."}
+  - {id: summary.valid.83, tipo: fim, texto: "oitenta e três válidas."}
+  - {id: summary.valid.84, tipo: fim, texto: "oitenta e quatro válidas."}
+  - {id: summary.valid.85, tipo: fim, texto: "oitenta e cinco válidas."}
+  - {id: summary.valid.86, tipo: fim, texto: "oitenta e seis válidas."}
+  - {id: summary.valid.87, tipo: fim, texto: "oitenta e sete válidas."}
+  - {id: summary.valid.88, tipo: fim, texto: "oitenta e oito válidas."}
+  - {id: summary.valid.89, tipo: fim, texto: "oitenta e nove válidas."}
+  - {id: summary.valid.90, tipo: fim, texto: "noventa válidas."}
+  - {id: summary.valid.91, tipo: fim, texto: "noventa e uma válidas."}
+  - {id: summary.valid.92, tipo: fim, texto: "noventa e duas válidas."}
+  - {id: summary.valid.93, tipo: fim, texto: "noventa e três válidas."}
+  - {id: summary.valid.94, tipo: fim, texto: "noventa e quatro válidas."}
+  - {id: summary.valid.95, tipo: fim, texto: "noventa e cinco válidas."}
+  - {id: summary.valid.96, tipo: fim, texto: "noventa e seis válidas."}
+  - {id: summary.valid.97, tipo: fim, texto: "noventa e sete válidas."}
+  - {id: summary.valid.98, tipo: fim, texto: "noventa e oito válidas."}
+  - {id: summary.valid.99, tipo: fim, texto: "noventa e nove válidas."}
+  - {id: summary.valid.100, tipo: fim, texto: "cem válidas."}
+  - {id: summary.valid.101, tipo: fim, texto: "cento e uma válidas."}
+  - {id: summary.valid.102, tipo: fim, texto: "cento e duas válidas."}
+  - {id: summary.valid.103, tipo: fim, texto: "cento e três válidas."}
+  - {id: summary.valid.104, tipo: fim, texto: "cento e quatro válidas."}
+  - {id: summary.valid.105, tipo: fim, texto: "cento e cinco válidas."}
+  - {id: summary.valid.106, tipo: fim, texto: "cento e seis válidas."}
+  - {id: summary.valid.107, tipo: fim, texto: "cento e sete válidas."}
+  - {id: summary.valid.108, tipo: fim, texto: "cento e oito válidas."}
+  - {id: summary.valid.109, tipo: fim, texto: "cento e nove válidas."}
+  - {id: summary.valid.110, tipo: fim, texto: "cento e dez válidas."}
+  - {id: summary.valid.111, tipo: fim, texto: "cento e onze válidas."}
+  - {id: summary.valid.112, tipo: fim, texto: "cento e doze válidas."}
+  - {id: summary.valid.113, tipo: fim, texto: "cento e treze válidas."}
+  - {id: summary.valid.114, tipo: fim, texto: "cento e catorze válidas."}
+  - {id: summary.valid.115, tipo: fim, texto: "cento e quinze válidas."}
+  - {id: summary.valid.116, tipo: fim, texto: "cento e dezasseis válidas."}
+  - {id: summary.valid.117, tipo: fim, texto: "cento e dezassete válidas."}
+  - {id: summary.valid.118, tipo: fim, texto: "cento e dezoito válidas."}
+  - {id: summary.valid.119, tipo: fim, texto: "cento e dezanove válidas."}
+  - {id: summary.valid.120, tipo: fim, texto: "cento e vinte válidas."}
   - {id: summary.best_lap.1, tipo: meio, texto: "A tua melhor volta foi a volta um:"}
   - {id: summary.best_lap.2, tipo: meio, texto: "A tua melhor volta foi a volta dois:"}
   - {id: summary.best_lap.3, tipo: meio, texto: "A tua melhor volta foi a volta três:"}
@@ -747,9 +867,75 @@ frases:
   - {id: summary.best_lap.58, tipo: meio, texto: "A tua melhor volta foi a volta cinquenta e oito:"}
   - {id: summary.best_lap.59, tipo: meio, texto: "A tua melhor volta foi a volta cinquenta e nove:"}
   - {id: summary.best_lap.60, tipo: meio, texto: "A tua melhor volta foi a volta sessenta:"}
+  - {id: summary.best_lap.61, tipo: meio, texto: "A tua melhor volta foi a volta sessenta e um:"}
+  - {id: summary.best_lap.62, tipo: meio, texto: "A tua melhor volta foi a volta sessenta e dois:"}
+  - {id: summary.best_lap.63, tipo: meio, texto: "A tua melhor volta foi a volta sessenta e três:"}
+  - {id: summary.best_lap.64, tipo: meio, texto: "A tua melhor volta foi a volta sessenta e quatro:"}
+  - {id: summary.best_lap.65, tipo: meio, texto: "A tua melhor volta foi a volta sessenta e cinco:"}
+  - {id: summary.best_lap.66, tipo: meio, texto: "A tua melhor volta foi a volta sessenta e seis:"}
+  - {id: summary.best_lap.67, tipo: meio, texto: "A tua melhor volta foi a volta sessenta e sete:"}
+  - {id: summary.best_lap.68, tipo: meio, texto: "A tua melhor volta foi a volta sessenta e oito:"}
+  - {id: summary.best_lap.69, tipo: meio, texto: "A tua melhor volta foi a volta sessenta e nove:"}
+  - {id: summary.best_lap.70, tipo: meio, texto: "A tua melhor volta foi a volta setenta:"}
+  - {id: summary.best_lap.71, tipo: meio, texto: "A tua melhor volta foi a volta setenta e um:"}
+  - {id: summary.best_lap.72, tipo: meio, texto: "A tua melhor volta foi a volta setenta e dois:"}
+  - {id: summary.best_lap.73, tipo: meio, texto: "A tua melhor volta foi a volta setenta e três:"}
+  - {id: summary.best_lap.74, tipo: meio, texto: "A tua melhor volta foi a volta setenta e quatro:"}
+  - {id: summary.best_lap.75, tipo: meio, texto: "A tua melhor volta foi a volta setenta e cinco:"}
+  - {id: summary.best_lap.76, tipo: meio, texto: "A tua melhor volta foi a volta setenta e seis:"}
+  - {id: summary.best_lap.77, tipo: meio, texto: "A tua melhor volta foi a volta setenta e sete:"}
+  - {id: summary.best_lap.78, tipo: meio, texto: "A tua melhor volta foi a volta setenta e oito:"}
+  - {id: summary.best_lap.79, tipo: meio, texto: "A tua melhor volta foi a volta setenta e nove:"}
+  - {id: summary.best_lap.80, tipo: meio, texto: "A tua melhor volta foi a volta oitenta:"}
+  - {id: summary.best_lap.81, tipo: meio, texto: "A tua melhor volta foi a volta oitenta e um:"}
+  - {id: summary.best_lap.82, tipo: meio, texto: "A tua melhor volta foi a volta oitenta e dois:"}
+  - {id: summary.best_lap.83, tipo: meio, texto: "A tua melhor volta foi a volta oitenta e três:"}
+  - {id: summary.best_lap.84, tipo: meio, texto: "A tua melhor volta foi a volta oitenta e quatro:"}
+  - {id: summary.best_lap.85, tipo: meio, texto: "A tua melhor volta foi a volta oitenta e cinco:"}
+  - {id: summary.best_lap.86, tipo: meio, texto: "A tua melhor volta foi a volta oitenta e seis:"}
+  - {id: summary.best_lap.87, tipo: meio, texto: "A tua melhor volta foi a volta oitenta e sete:"}
+  - {id: summary.best_lap.88, tipo: meio, texto: "A tua melhor volta foi a volta oitenta e oito:"}
+  - {id: summary.best_lap.89, tipo: meio, texto: "A tua melhor volta foi a volta oitenta e nove:"}
+  - {id: summary.best_lap.90, tipo: meio, texto: "A tua melhor volta foi a volta noventa:"}
+  - {id: summary.best_lap.91, tipo: meio, texto: "A tua melhor volta foi a volta noventa e um:"}
+  - {id: summary.best_lap.92, tipo: meio, texto: "A tua melhor volta foi a volta noventa e dois:"}
+  - {id: summary.best_lap.93, tipo: meio, texto: "A tua melhor volta foi a volta noventa e três:"}
+  - {id: summary.best_lap.94, tipo: meio, texto: "A tua melhor volta foi a volta noventa e quatro:"}
+  - {id: summary.best_lap.95, tipo: meio, texto: "A tua melhor volta foi a volta noventa e cinco:"}
+  - {id: summary.best_lap.96, tipo: meio, texto: "A tua melhor volta foi a volta noventa e seis:"}
+  - {id: summary.best_lap.97, tipo: meio, texto: "A tua melhor volta foi a volta noventa e sete:"}
+  - {id: summary.best_lap.98, tipo: meio, texto: "A tua melhor volta foi a volta noventa e oito:"}
+  - {id: summary.best_lap.99, tipo: meio, texto: "A tua melhor volta foi a volta noventa e nove:"}
+  - {id: summary.best_lap.100, tipo: meio, texto: "A tua melhor volta foi a volta cem:"}
+  - {id: summary.best_lap.101, tipo: meio, texto: "A tua melhor volta foi a volta cento e um:"}
+  - {id: summary.best_lap.102, tipo: meio, texto: "A tua melhor volta foi a volta cento e dois:"}
+  - {id: summary.best_lap.103, tipo: meio, texto: "A tua melhor volta foi a volta cento e três:"}
+  - {id: summary.best_lap.104, tipo: meio, texto: "A tua melhor volta foi a volta cento e quatro:"}
+  - {id: summary.best_lap.105, tipo: meio, texto: "A tua melhor volta foi a volta cento e cinco:"}
+  - {id: summary.best_lap.106, tipo: meio, texto: "A tua melhor volta foi a volta cento e seis:"}
+  - {id: summary.best_lap.107, tipo: meio, texto: "A tua melhor volta foi a volta cento e sete:"}
+  - {id: summary.best_lap.108, tipo: meio, texto: "A tua melhor volta foi a volta cento e oito:"}
+  - {id: summary.best_lap.109, tipo: meio, texto: "A tua melhor volta foi a volta cento e nove:"}
+  - {id: summary.best_lap.110, tipo: meio, texto: "A tua melhor volta foi a volta cento e dez:"}
+  - {id: summary.best_lap.111, tipo: meio, texto: "A tua melhor volta foi a volta cento e onze:"}
+  - {id: summary.best_lap.112, tipo: meio, texto: "A tua melhor volta foi a volta cento e doze:"}
+  - {id: summary.best_lap.113, tipo: meio, texto: "A tua melhor volta foi a volta cento e treze:"}
+  - {id: summary.best_lap.114, tipo: meio, texto: "A tua melhor volta foi a volta cento e catorze:"}
+  - {id: summary.best_lap.115, tipo: meio, texto: "A tua melhor volta foi a volta cento e quinze:"}
+  - {id: summary.best_lap.116, tipo: meio, texto: "A tua melhor volta foi a volta cento e dezasseis:"}
+  - {id: summary.best_lap.117, tipo: meio, texto: "A tua melhor volta foi a volta cento e dezassete:"}
+  - {id: summary.best_lap.118, tipo: meio, texto: "A tua melhor volta foi a volta cento e dezoito:"}
+  - {id: summary.best_lap.119, tipo: meio, texto: "A tua melhor volta foi a volta cento e dezanove:"}
+  - {id: summary.best_lap.120, tipo: meio, texto: "A tua melhor volta foi a volta cento e vinte:"}
   - {id: time.min.1, tipo: meio, texto: "um minuto e"}
   - {id: time.min.2, tipo: meio, texto: "dois minutos e"}
   - {id: time.min.3, tipo: meio, texto: "três minutos e"}
+  - {id: time.min.4, tipo: meio, texto: "quatro minutos e"}
+  - {id: time.min.5, tipo: meio, texto: "cinco minutos e"}
+  - {id: time.min.6, tipo: meio, texto: "seis minutos e"}
+  - {id: time.min.7, tipo: meio, texto: "sete minutos e"}
+  - {id: time.min.8, tipo: meio, texto: "oito minutos e"}
+  - {id: time.min.9, tipo: meio, texto: "nove minutos e"}
   - {id: time.sec.0, tipo: meio, texto: "zero vírgula"}
   - {id: time.sec.1, tipo: meio, texto: "um vírgula"}
   - {id: time.sec.2, tipo: meio, texto: "dois vírgula"}
@@ -854,6 +1040,11 @@ frases:
   - {id: summary.to_find.s.3, tipo: fim, texto: "tens três segundos para encontrar."}
   - {id: summary.to_find.s.4, tipo: fim, texto: "tens quatro segundos para encontrar."}
   - {id: summary.to_find.s.5, tipo: fim, texto: "tens cinco segundos para encontrar."}
+  - {id: summary.to_find.s.6, tipo: fim, texto: "tens seis segundos para encontrar."}
+  - {id: summary.to_find.s.7, tipo: fim, texto: "tens sete segundos para encontrar."}
+  - {id: summary.to_find.s.8, tipo: fim, texto: "tens oito segundos para encontrar."}
+  - {id: summary.to_find.s.9, tipo: fim, texto: "tens nove segundos para encontrar."}
+  - {id: summary.to_find.s.10, tipo: fim, texto: "tens dez segundos para encontrar."}
   - {id: corner.lose_time, tipo: fim, texto: "perdes tempo aqui, segue a linha da referência."}
   - {id: corner.good, tipo: fim, texto: "muito bem, igual à referência."}
   - {id: delta.same, tipo: fim, texto: "igual à tua melhor volta."}
@@ -971,6 +1162,8 @@ frases:
   - {id: session.cool_down, tipo: fim, texto: "Volta de arrefecimento."}
   - {id: summary.session_end, tipo: meio, texto: "Sessão terminada:"}
   - {id: summary.ideal, tipo: meio, texto: "A volta ideal seria"}
+  - {id: summary.to_find.none, tipo: fim, texto: "a tua melhor volta já está muito perto da ideal."}
+  - {id: summary.to_find.many, tipo: fim, texto: "tens mais de dez segundos para encontrar."}
   - {id: summary.lost_most, tipo: meio, texto: "Onde perdeste mais tempo foi na"}
   - {id: summary.consistency.good, tipo: fim, texto: "Consistência: boa."}
   - {id: summary.consistency.medium, tipo: fim, texto: "Consistência: média."}

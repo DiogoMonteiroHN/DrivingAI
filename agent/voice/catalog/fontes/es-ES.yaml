@@ -51,10 +51,10 @@ modelos:
   time.dig: "{n}"
   time.end: "{n}."
   time.end_m: "{n},"
-  summary.to_find: "tienes {f} décimas por encontrar."
-  summary.to_find.one: "tienes una décima por encontrar."
-  summary.to_find.s: "tienes {m} segundos por encontrar."
-  summary.to_find.s.one: "tienes un segundo por encontrar."
+  summary.to_find: "puedes ganar {f} décimas."
+  summary.to_find.one: "puedes ganar una décima."
+  summary.to_find.s: "puedes ganar {m} segundos."
+  summary.to_find.s.one: "puedes ganar un segundo."
 fixas:
   corner.lose_time: aquí pierdes tiempo, sigue la línea de referencia.
   corner.good: muy bien, igual que la referencia.
@@ -173,6 +173,8 @@ fixas:
   session.cool_down: Vuelta de enfriamiento.
   summary.session_end: "Sesión terminada:"
   summary.ideal: "La vuelta ideal sería"
+  summary.to_find.none: "tu mejor vuelta ya está muy cerca de la ideal."
+  summary.to_find.many: "puedes ganar más de diez segundos."
   summary.lost_most: "Donde más tiempo perdiste fue en la"
   summary.consistency.good: "Regularidad: buena."
   summary.consistency.medium: "Regularidad: media."

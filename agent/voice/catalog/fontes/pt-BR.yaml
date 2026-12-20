@@ -173,6 +173,8 @@ fixas:
   session.cool_down: Volta de desaquecimento.
   summary.session_end: "Sessão encerrada:"
   summary.ideal: "A volta ideal seria"
+  summary.to_find.none: "sua melhor volta já está muito perto da ideal."
+  summary.to_find.many: "você tem mais de dez segundos para encontrar."
   summary.lost_most: "Onde você perdeu mais tempo foi na"
   summary.consistency.good: "Consistência: boa."
   summary.consistency.medium: "Consistência: média."

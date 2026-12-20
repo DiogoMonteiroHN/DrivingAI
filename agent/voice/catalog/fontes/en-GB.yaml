@@ -175,6 +175,8 @@ fixas:
   session.cool_down: Cool-down lap.
   summary.session_end: "Session's over:"
   summary.ideal: "The ideal lap would be"
+  summary.to_find.none: "your best lap was already very close to it."
+  summary.to_find.many: "more than ten seconds to find."
   summary.lost_most: "You lost the most time at"
   summary.consistency.good: "Consistency: good."
   summary.consistency.medium: "Consistency: average."
