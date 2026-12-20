@@ -365,6 +365,15 @@ Os PCs com Windows têm hardware muito diferente. A app verifica tudo **na prime
 - O engenheiro não comenta o flashback e não dá conselhos sobre o que foi desfeito (o árbitro limpa a fila; o treinador volta à curva certa).
 - Internamente fica só um contador por volta (nunca mostrado), para as regras de competição: classificações e campeonatos podem não aceitar voltas com flashback.
 
+### 4.35 Ligar a app à conta com um código (decidido pelo Claude, 20/12 — o Diogo pode mudar)
+- A app **nunca pede a palavra-passe**. Mostra um código curto (ex.: `K7QX-3MPA`, sem letras que se confundem) e abre o site; o piloto, com sessão iniciada (e-mail, Google ou 2FA), escreve o código e confirma. A app recebe uma sessão dessa conta.
+- O código vale **10 minutos** e serve **uma só vez**; a app pergunta no máximo a cada 5 s; cada piloto tem **10 tentativas por hora** (contra adivinhar códigos). O código secreto da app nunca chega à base de dados em claro (só o SHA-256).
+- **Contra enganos** (alguém manda ao piloto um código da app *dele*): antes de confirmar, o site mostra **quando e de que país** veio o pedido e a versão da app, e diz claramente "Vais ligar um PC à tua conta — só confirma se este código está a aparecer agora na TUA app LapsMate". O código escreve-se à mão (nunca vem pré-preenchido num link). Quem tem 2FA tem de o ter usado nessa sessão. A conta mostra a lista de **PCs ligados com "Desligar"** (apaga a sessão desse PC). Falta: e-mail "novo PC ligado" (quando houver serviço de e-mail).
+- Limites na base de dados (todas as instâncias), por IP só em hash: 10 pedidos/hora e 3 por usar por IP; 1 pergunta a cada 4 s por ligação; 10 tentativas/hora por piloto.
+- A sessão da app guarda-se no Windows (Gestor de Credenciais), nunca num ficheiro de texto.
+- Parte 1 (servidor) feita: tabelas `app_links` e `app_dispositivos`, funções `criar_ligacao`, `ver_ligacao`, `confirmar_ligacao`, `levantar_ligacao` → `entregar_ligacao` (duas fases: uma falha a criar a sessão não gasta a ligação), `desligar_dispositivo`, e a função `ligar-app`. Falta: página `/ligar` e lista de PCs no site; o lado da app.
+- **Bloqueia o lançamento (confirmar no primeiro deploy, com uma função de teste que regista os cabeçalhos):** de onde vem o IP do cliente (`cf-connecting-ip` ou o último do `x-forwarded-for`) — se for o IP do gateway, todos partilham o mesmo limite; a criação da sessão (link mágico do admin) com contas com 2FA e com recuperação de palavra-passe em curso; subir o limite de verificações do Auth (todas saem do servidor); se o `postgres` pode apagar `auth.sessions`; segredo `IP_HASH_SECRET` (aleatório) nas funções.
+
 ## 5. Regras e regulamentos
 
 Duas camadas; vale a mais restritiva:

@@ -1,14 +1,18 @@
 // Função do Supabase (Deno): POST /functions/v1/relatorio, chamada pela app do PC (não pelo
 // browser: sem CORS). A app manda a chave pública (anon) e, no "Reportar problema" com
 // sessão iniciada, o JWT do piloto. A lógica está em handler.ts (testada sem Supabase).
-// Segredos só do ambiente: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY.
+// Segredos só do ambiente: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY e
+// IP_HASH_SECRET (aleatório, só para o hash do IP).
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { type Deps, handle } from "./handler.ts";
+import { hashIp, ipDoCliente } from "../_shared/ip.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL");
 const ANON = Deno.env.get("SUPABASE_ANON_KEY");
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+/** Segredo só para o hash do IP (IP_HASH_SECRET, aleatório; nunca a chave do servidor). */
+const SEGREDO_IP = Deno.env.get("IP_HASH_SECRET");
 const SEM_SESSAO = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = URL_ && SERVICE ? createClient(URL_, SERVICE, SEM_SESSAO) : null;
 /** Relatório maior do que isto não se lê (a app guarda no máximo ~200 KB de registo; a base
@@ -21,31 +25,6 @@ class ErroBd extends Error {
   constructor(readonly code: string) {
     super(`erro da base de dados ${code}`);
   }
-}
-
-/** Hash do IP com sal que muda todos os dias (o IP em claro nunca se guarda). */
-async function hashIp(ip: string, segredo: string): Promise<string> {
-  const dia = new Date().toISOString().slice(0, 10);
-  const enc = new TextEncoder();
-  const chave = await crypto.subtle.importKey("raw", enc.encode(segredo), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", chave, enc.encode(`${dia}|${ip}`)));
-  return Array.from(sig, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/** IP do cliente para o limite por IP. Usa o que o proxy de confiança escreve (o cliente não
- * o escolhe): cf-connecting-ip, x-real-ip ou o ÚLTIMO endereço do x-forwarded-for (o
- * primeiro pode vir do cliente). A CONFIRMAR no deploy qual o Supabase põe. Um IPv6 conta
- * pelo prefixo /64 (uma casa tem milhões de endereços). */
-function ipDoCliente(h: Headers): string {
-  const ip = (h.get("cf-connecting-ip") ?? h.get("x-real-ip") ??
-    (h.get("x-forwarded-for") ?? "").split(",").at(-1) ?? "").trim().toLowerCase();
-  if (!ip) return "sem-ip";
-  if (!ip.includes(":")) return ip;
-  // Expande "::" e fica com os 4 primeiros grupos.
-  const [a, b = ""] = ip.split("::");
-  const esq = a ? a.split(":") : [], dir = b ? b.split(":") : [];
-  const grupos = [...esq, ...Array(Math.max(0, 8 - esq.length - dir.length)).fill("0"), ...dir];
-  return grupos.slice(0, 4).join(":") + "::/64";
 }
 
 function idAleatorio(): string {
@@ -80,7 +59,7 @@ async function lerCorpo(req: Request): Promise<string | null> {
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json(405, { ok: false, erro: "método não permitido" });
-  if (!URL_ || !ANON || !admin) {
+  if (!URL_ || !ANON || !admin || !SEGREDO_IP) {
     console.error("relatorio: faltam segredos da função");
     return json(500, { ok: false, erro: "serviço por configurar" });
   }
@@ -117,7 +96,7 @@ Deno.serve(async (req) => {
       const { error } = await admin.rpc("guardar_relatorio", {
         p_device: r.device_id,
         p_limite_pc: r.limite_pc,
-        p_ip: await hashIp(ip, SERVICE!),
+        p_ip: await hashIp(ip, SEGREDO_IP),
         p_user: r.user_id,
         p_versao: r.versao,
         p_relatorio: r.relatorio,
