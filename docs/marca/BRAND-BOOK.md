@@ -1,6 +1,6 @@
 # LapsMate — Brand book
 
-> Versão 1 · 19/12/2026. Junta a marca (logótipo e cores), a app no PC, o ecrã ao vivo, o painel web e o site.
+> Versão 1.1 · 20/12/2026 (1.0 a 19/12). Junta a marca (logótipo e cores), a app no PC, o ecrã ao vivo, o painel web e o site.
 > Versão visual: quadro "Marca" no canvas de maquetes. Ficheiros do logótipo: `docs/marca/logo/`.
 
 ## 1. A marca numa frase
@@ -107,7 +107,7 @@ Todas são gratuitas (Google Fonts, licença OFL) e ficam alojadas no nosso serv
 - **Faixa de corretor** vermelha e branca (diagonal): elemento de marca para anúncios, capas, cartaz e separadores do site. No máximo uma por peça.
 - **Ecrã de cronometragem:** cantos retos, linhas finas a separar zonas, sem cartões arredondados, sem sombras, sem gradientes.
 - **Mapa da pista** desenhado a partir da telemetria, com as curvas numeradas em quadrados de cor.
-- **Imagens:** só prints reais da app e da telemetria; nada de fotos de carros de F1 reais nem logótipos de terceiros.
+- **Imagens:** prints reais da app e da telemetria, ou cenas geradas com **carros inventados** com a decoração LapsMate (grafite, vermelho corretor e branco), como no vídeo de lançamento (decisão do Diogo, 19/12). Nunca carros, pilotos, equipas, circuitos com nome ou logótipos reais.
 
 ## 7. Aplicação por produto
 | Produto | Modo | Notas |
@@ -122,9 +122,10 @@ Todas são gratuitas (Google Fonts, licença OFL) e ficam alojadas no nosso serv
 ## 8. Voz e tom
 - **Português de Portugal** como base; PT-BR, ES e EN com o mesmo tom (não traduzir à letra).
 - Frases curtas. Números concretos. Travagens em **metros, pelas placas** ("trava na placa dos 100").
-- Tratar o piloto por "tu". Sem palavrões, sem gritos, sem pontos de exclamação seguidos.
+- Tratar o piloto por "tu" (PT-PT); "você" (PT-BR), "tú" (ES-ES) e "you" (EN-GB), como no [glossário](../localizacao/glossario-corrida.md), que também fixa os termos do produto em cada língua. Sem palavrões, sem gritos, sem pontos de exclamação seguidos.
 - Marketing sem números inventados nem testemunhos falsos: `[N]` e `[Testemunho real]` até haver dados.
-- Marcas de terceiros só como texto: "compatível com F1® 25 e iRacing", com aviso de não afiliação no rodapé.
+- Marcas de terceiros só como texto e só para o que já funciona: hoje "Compatível com EA SPORTS F1® 25" (outros jogos: "mais jogos em breve", sem os nomear até estarem prontos), com aviso de não afiliação no rodapé.
+- Nunca prometer o que o produto ainda não faz: o que falta diz-se "em preparação" (ver `docs/novidades/`).
 
 ## 9. Domínios
 Consultado a **19/12/2026** nos serviços RDAP oficiais dos registos. "Sem registo" quer dizer que o RDAP não devolveu nenhum registo — **não prova que se possa comprar** (pode estar reservado, ser premium ou o RDAP estar incompleto). **Confirmar no registador no momento da compra.** Ainda não registámos nada.
