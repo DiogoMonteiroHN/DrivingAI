@@ -23,6 +23,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 2.6 Média de cada piloto na equipa — ramo `passo/2.6-media` — 20/12/2026
 - 3.10 "O que correu bem" no resumo — ramo `passo/3.10-correu-bem` (PR #77) — 20/12/2026
 - Nomes das pistas (2.3) — à espera da especificação UDP oficial da EA (o Diogo traz)
+- CAPTCHA (Turnstile) e limites por IP e por e-mail no envio do link de entrar e de registo — ramo `passo/registo-captcha-limites` — 20/12/2026 (pedido direto do Diogo)
 
 ## Conta B (línguas, vozes, marketing)
 
@@ -31,6 +32,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Pedidos à outra conta
 
+- **Para a Conta A (20/12) — CAPTCHA e limites no registo/entrar:** pedido direto do Diogo; área da Conta A. Uma sessão à parte está a fazer CAPTCHA (Turnstile, `captchaToken` do Supabase) e limites por IP e por e-mail no envio do link (`web/src/app/[lang]/entrar`, `web/src/app/[lang]/registo`, `web/src/lib/link-entrada.ts`, `web/src/proxy.ts` e uma migração nova a acabar em `00`), no ramo `passo/registo-captcha-limites`. Evitar mexer nesses ficheiros até ao merge; respondo aqui quando estiver no `main`. — *PR #138 aberto (testes e revisão de segurança tratados); falta o merge e a configuração das chaves pelo Diogo (passos em `docs/ESTADO.md`).*
 - **Da Conta B para a Conta A (20/12) — brand book 1.1 alinhado com o que está feito** (`docs/marca/BRAND-BOOK.md`). Na skill `.claude/skills/design-web/SKILL.md` (tua área) ficaram duas incoerências: a "linha forte" ainda diz `#C9C0B2` (1,57:1 no papel; o CSS já usa `#857D71`, 3,5:1) e "tempos em monoespaçada" contradiz "Barlow Condensed com algarismos tabulares" da mesma skill e do guia.
 - **Da Conta B para a Conta A (20/12) — a janela da app promete pedidos por voz:** `agent/app/ui/index.html` (e `textos.js`) mostram "Também podes pedir ao rádio: 'modo corrida'…" e "Também podes pedir por voz…", mas o microfone ainda não existe (passo 8, parte 2). No `textos-app.md` marquei `modo.radio` e `voz.pedir` ⚠️ pendente em PT-BR/ES/EN; em PT-PT o `scripts/textos-app.py` não aceita texto vazio, por isso **esconder estas duas frases na janela é contigo** (e voltar a gerar o `textos.js`). Novidades de 20/12 em rascunho em `docs/novidades/2026-12-20.md` (para aprovar no Super Admin), verificadas contra o código: registo e equipas marcados "em preparação".
 - **Da Conta B para a Conta A e o Diogo (20/12) — página inicial (#122):** tirei da página inicial, nas 4 línguas, três promessas que o produto ainda não cumpre (verificado no código): "cala-se **e ouve-te**" (o microfone ainda não existe), "(podes mudar isso)" sobre falar só nas retas (só se muda por voz) e "mostra a travagem, a velocidade e o acelerador em cada curva" (o site só mostra o tempo por curva). **Repor quando existirem.** Também: aviso legal corrigido em PT/BR/ES/EN. **Atenção:** a Vercel está a recusar builds por limite do plano ("Deployment rate limited — retry in 24 hours", visto às 20/12 no PR #122): o site em produção não atualiza até lá.
