@@ -26,7 +26,7 @@ rules/
   um com um `grupo` (`pressao_pneus`, `diferencial`, `geometria`…). Nas listas das categorias pode
   usar-se um id ou um grupo.
 - Limites do jogo (`min`, `max`, `passo`): só depois de medidos no jogo. Sem eles, o servidor
-  aceita a alteração mas marca-a `sem_limites` (o painel pede para confirmar o valor no jogo).
+  rejeita a alteração (`sem_limites`, falha fechada): nunca se sugere um valor que pode não existir.
 - Pistas: ligadas ao jogo pelo id oficial (`jogos.f1-25.track_id` = `m_trackId` da EA). Os
   nomes seguem a tabela oficial (PLANO §4.36).
 

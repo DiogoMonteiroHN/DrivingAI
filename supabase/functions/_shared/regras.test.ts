@@ -195,14 +195,25 @@ test("setup da app: nomes e pressões dos pneus passam aos ids das regras", () =
   const app = { asa_frente: 30, reparticao_travoes: 56, diferencial_acelerar: 70, nota: "x",
     pneus_psi: { te: 22.5, td: 22.6, fe: 25, fd: 25.1, zz: 1 } };
   assert.deepEqual(setupDaApp(app), {
-    asa_frente: 30, reparticao_travoes: 56, diferencial_acelerar: 70,
+    asa_frente: 30, reparticao_travoes: 56, diferencial_acelerar: 70, nota: NaN,
     pressao_pneu_tras_esq: 22.5, pressao_pneu_tras_dir: 22.6, pressao_pneu_frente_esq: 25, pressao_pneu_frente_dir: 25.1,
   });
   // Todos os nomes da app existem no jogo.
-  for (const id of Object.keys(setupDaApp(app))) assert.ok(f1.parametros.some((p) => p.id === id), id);
+  for (const [id, v] of Object.entries(setupDaApp(app))) {
+    if (!Number.isNaN(v)) assert.ok(f1.parametros.some((p) => p.id === id), id);
+  }
   // Com o setup da app como atual, um `de` errado é apanhado.
   const r = validarAlteracoes([{ parametro: "diferencial_acelerar", de: 99, para: 60, motivo: "x" }], ok(base, D), f1L, setupDaApp(app));
   assert.deepEqual(r.rejeitadas, [{ parametro: "diferencial_acelerar", motivo: "de_diferente" }]);
+  // Um valor estragado no setup gravado não deixa passar o `de` (fica NaN → atual_invalido).
+  const estragado = setupDaApp({ asa_frente: "30", pneus_psi: { fe: "x" } });
+  assert.ok(Number.isNaN(estragado.asa_frente) && Number.isNaN(estragado.pressao_pneu_frente_esq));
+  const r2 = validarAlteracoes([{ parametro: "asa_frente", de: 99, para: 22, motivo: "x" }], ok(base, D), f1L, estragado);
+  assert.deepEqual(r2.rejeitadas, [{ parametro: "asa_frente", motivo: "atual_invalido" }]);
+  // Uma lista enorme não é lida toda.
+  const muitas = Array.from({ length: 100_000 }, () => ({ parametro: "asa_frente", para: 1, motivo: "x" }));
+  const r3 = validarAlteracoes(muitas, ok(base, D), f1L);
+  assert.ok(r3.aceites.length + r3.rejeitadas.length <= MAX_ALTERACOES * 4);
   assert.deepEqual(setupDaApp(null), {});
   assert.deepEqual(setupDaApp([1]), {});
 });

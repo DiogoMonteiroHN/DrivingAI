@@ -346,7 +346,8 @@ export function limparMotivo(t: string): string {
 /**
  * O setup que a app grava com cada volta (`lap_setups.setup`, ver agent/app/src/voltas.rs) com
  * os ids das regras: as pressões chegam como `pneus_psi: {te, td, fe, fd}` (trás esq., trás
- * dir., frente esq., frente dir.). Só números finitos; o resto fica de fora (desconhecido).
+ * dir., frente esq., frente dir.). Um valor que não é um número finito fica NaN: assim o
+ * `de` desse parâmetro não passa sem verificação.
  */
 export function setupDaApp(v: unknown): Record<string, number> {
   const out: Record<string, number> = {};
@@ -361,10 +362,13 @@ export function setupDaApp(v: unknown): Record<string, number> {
   for (const [k, x] of Object.entries(o)) {
     if (k === "pneus_psi" && x && typeof x === "object" && !Array.isArray(x)) {
       for (const [r, y] of Object.entries(x as Record<string, unknown>)) {
-        if (Object.hasOwn(PNEUS, r) && numero(y)) out[PNEUS[r]] = y;
+        // Estragado fica NaN (não desaparece): `validarAlteracoes` rejeita-o ("atual_invalido").
+        if (Object.hasOwn(PNEUS, r)) out[PNEUS[r]] = numero(y) ? y : NaN;
       }
-    } else if (numero(x)) {
-      out[k] = x;
+    } else if (k === "pneus_psi") {
+      for (const id of Object.values(PNEUS)) out[id] = NaN;
+    } else {
+      out[k] = numero(x) ? x : NaN;
     }
   }
   return out;
@@ -395,9 +399,11 @@ export function validarAlteracoes(
     return res;
   }
   const livres = (m as Momento).livres;
+  // Teto ao trabalho: o resto da lista nem se lê.
+  const lidas: unknown[] = propostas.slice(0, MAX_ALTERACOES * 4);
   const vistos = new Set<string>();
   const porId = new Map(jogo.parametros.map((p) => [p.id, p]));
-  for (const x of propostas) {
+  for (const x of lidas) {
     const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
     const id = typeof o.parametro === "string" ? o.parametro.slice(0, 40) : "?";
     const rejeita = (motivo: MotivoRejeicao) => res.rejeitadas.push({ parametro: id, motivo });
