@@ -160,8 +160,8 @@ Ainda só os testes as usam; aparecem quando o rádio estiver ligado. São ditas
 | `aoVivo.modo` | Modo | Modo | Modo | Mode |
 | `aoVivo.tema` | Claro / escuro | Claro / escuro | Claro / oscuro | Light / dark |
 | `aoVivo.temaAria` | Mudar para modo claro ou escuro | Mudar para modo claro ou escuro | Cambiar a modo claro u oscuro | Switch between light and dark mode |
-| `aoVivo.micro` | Microsetores | Microssetores | Microsectores | Mini-sectors |
-| `aoVivo.microAria` | Microsetores da volta | Microssetores da volta | Microsectores de la vuelta | Lap mini-sectors |
+| `aoVivo.micro` | Microssetores | Microssetores | Microsectores | Mini-sectors |
+| `aoVivo.microAria` | Microssetores da volta | Microssetores da volta | Microsectores de la vuelta | Lap mini-sectors |
 | `aoVivo.pista` | Pista · posição em tempo real | Pista · posição em tempo real | Circuito · posición en tiempo real | Track · live position |
 | `aoVivo.pistaNota` | Traçado desenhado a partir da tua melhor volta | Traçado desenhado a partir da sua melhor volta | Trazado dibujado a partir de tu mejor vuelta | Layout drawn from your best lap |
 | `aoVivo.mapaAria` | Mapa da pista com a posição do carro | Mapa da pista com a posição do carro | Mapa del circuito con la posición del coche | Track map with the car's position |
