@@ -25,14 +25,24 @@ const VIES_COUNTRIES = new Set([
 
 async function get(fetcher: Fetcher, url: string): Promise<{ status: number; json: unknown } | null> {
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // O tempo limite vale mesmo que quem faz o pedido ignore o sinal.
+  const timeout = new Promise<never>((_, rej) => {
+    timer = setTimeout(() => {
+      ctl.abort();
+      rej(new Error("tempo esgotado"));
+    }, TIMEOUT_MS);
+  });
   try {
-    const r = await fetcher(url, {
-      signal: ctl.signal,
-      // Sem User-Agent a BrasilAPI responde "Forbidden".
-      headers: { "User-Agent": "LapsMate/0.1 (faturacao)", Accept: "application/json" },
-    });
-    const body = await r.text();
+    const r = await Promise.race([
+      fetcher(url, {
+        signal: ctl.signal,
+        // Sem User-Agent a BrasilAPI responde "Forbidden".
+        headers: { "User-Agent": "LapsMate/0.1 (faturacao)", Accept: "application/json" },
+      }),
+      timeout,
+    ]);
+    const body = await Promise.race([r.text(), timeout]);
     if (body.length > MAX_BODY) return null;
     let json: unknown = null;
     try {

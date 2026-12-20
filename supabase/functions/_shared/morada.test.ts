@@ -46,11 +46,11 @@ test("Brasil: o CEP preenche a morada (ViaCEP)", async () => {
   const c = await lookupCep(f, "01001-000");
   assert.deepEqual(c, { cep: "01001-000", rua: "Praça da Sé", bairro: "Sé", localidade: "São Paulo", regiao: "SP" });
   assert.equal(urls[0], "https://viacep.com.br/ws/01001000/json/");
-  assert.equal(await lookupCep(fake({ erro: true }).f, "99999-999"), null, "CEP inexistente");
   assert.equal(await lookupCep(fake(null, { fail: true }).f, "01001-000"), null, "rede em baixo");
   assert.equal(await lookupCep(fake(null, { raw: "<html>" }).f, "01001-000"), null, "JSON estragado");
   assert.equal(await lookupCep(fake(null, { raw: "x".repeat(300_000) }).f, "01001-000"), null, "resposta enorme");
   // Campos estranhos vêm limpos.
+  assert.equal(await lookupCep(fake({ erro: true }).f, "99999-999"), "nao_existe");
   const odd = await lookupCep(fake({ uf: "São", localidade: 42, logradouro: "x".repeat(500) }).f, "01001000");
   assert.deepEqual(odd, { cep: "01001-000", rua: undefined, bairro: undefined, localidade: undefined, regiao: undefined });
 });
