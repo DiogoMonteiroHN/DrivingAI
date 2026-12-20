@@ -264,6 +264,11 @@ impl Pipeline {
         self.coach.condition()
     }
 
+    /// A sessão em curso (muda a cada sessão nova do jogo) e a pista dela, se já se sabe.
+    pub fn track_now(&self) -> Option<(u32, i8)> {
+        self.track_id.map(|t| (self.generation, t))
+    }
+
     /// Processa um datagrama UDP do jogo. `now_ms` é o relógio de quem chama.
     /// Devolve o que o rádio deve dizer agora (normalmente nada ou uma mensagem).
     pub fn on_datagram(&mut self, data: &[u8], now_ms: u64) -> Vec<Decision> {
