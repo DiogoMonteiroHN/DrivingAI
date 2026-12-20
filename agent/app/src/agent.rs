@@ -178,6 +178,10 @@ impl Agent {
             })
             .unwrap_or_default();
         let prefs = DriverPrefs::from_text(&prefs_saved);
+        // O que conta como "guardado" é a forma normalizada: sem ficheiro (PC novo) ou com
+        // um antigo, nada se escreve nem se envia para a conta até o piloto mudar algo
+        // (senão o padrão deste PC apagava as preferências da conta).
+        let prefs_saved = prefs.to_text();
         // A placa de som e a voz do sistema abrem-se na thread da voz.
         let lang = lang.to_string();
         let speaker = Speaker::start(Voice::open, move || drivingai_tts::system_voice(&lang));
@@ -555,6 +559,8 @@ impl Agent {
             Ok(()) => {
                 s.prefs_saved = text;
                 s.prefs_error = None;
+                // Por enviar para a conta (a thread das preferências trata disso).
+                let _ = std::fs::write(file.with_extension("pendente"), b"");
             }
             Err(e) => {
                 let e = e.to_string();
@@ -564,6 +570,77 @@ impl Agent {
                 }
             }
         }
+    }
+
+    /// As preferências como ficam guardadas (para a conta).
+    pub fn prefs_text(&self) -> String {
+        self.lock().pipe.prefs_mut().to_text()
+    }
+
+    /// Há mudanças por enviar para a conta?
+    pub fn prefs_pending(&self) -> bool {
+        self.prefs_pending_file().is_some_and(|f| f.exists())
+    }
+
+    /// O texto enviado chegou à conta: deixa de haver mudanças por enviar, a menos que o
+    /// piloto tenha mudado algo entretanto (aí fica para o envio seguinte).
+    pub fn prefs_sent(&self, enviado: &str) {
+        let s = self.lock();
+        if s.pipe.prefs().to_text() == enviado
+            && let Some(f) = s.prefs_file.as_ref()
+        {
+            let _ = std::fs::remove_file(f.with_extension("pendente"));
+        }
+    }
+
+    /// Esquece as mudanças por enviar (vieram da conta, ou a conta recusou).
+    pub fn prefs_forget_pending(&self) {
+        if let Some(f) = self.prefs_pending_file() {
+            let _ = std::fs::remove_file(f);
+        }
+    }
+
+    /// A conta cujas preferências este PC tem (para não as levar para outra conta).
+    pub fn prefs_account(&self) -> Option<String> {
+        let f = self.lock().prefs_file.clone()?.with_extension("conta");
+        let t = std::fs::read_to_string(f).ok()?;
+        let t = t.trim();
+        (t.len() == 36 && t.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-'))
+            .then(|| t.to_string())
+    }
+
+    pub fn set_prefs_account(&self, uid: &str) {
+        if let Some(f) = self.lock().prefs_file.clone() {
+            let _ = write_atomic(&f.with_extension("conta"), uid);
+        }
+    }
+
+    fn prefs_pending_file(&self) -> Option<PathBuf> {
+        self.lock()
+            .prefs_file
+            .as_ref()
+            .map(|f| f.with_extension("pendente"))
+    }
+
+    /// As preferências que vieram da conta (outro PC): aplicam-se e ficam no ficheiro, sem
+    /// as voltar a enviar. O modo de condução fica (segue a sessão).
+    pub fn replace_prefs_from_cloud(&self, text: &str) {
+        let pending = {
+            let mut s = self.lock();
+            let mode = s.pipe.prefs_mut().mode;
+            let mut novas = DriverPrefs::from_text(text);
+            novas.mode = mode;
+            *s.pipe.prefs_mut() = novas;
+            let texto = s.pipe.prefs_mut().to_text();
+            s.prefs_saved = texto.clone();
+            s.prefs_file.clone().map(|f| (f, texto))
+        };
+        if let Some((f, t)) = pending
+            && let Err(e) = write_atomic(&f, &t)
+        {
+            self.log.warn("preferências", format!("não guardadas: {e}"));
+        }
+        self.log.info("preferências", "recebidas da conta");
     }
 
     /// Guarda já, se mudaram (ao sair da app).
