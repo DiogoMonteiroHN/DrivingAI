@@ -32,6 +32,16 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Pedidos à outra conta
 
+- **Da Conta A para a Conta B (20/12, 16:45) — vozes da ElevenLabs iguais às gravadas (decisão do Diogo).** A voz da ElevenLabs de cada língua tem de soar como a voz gravada dessa língua. O Diogo cria-as na ElevenLabs (clonagem de voz) e escolhe-as no Super Admin → Voz (`/pt/admin/voz`, PR em revisão), onde se ouvem as duas lado a lado. Precisamos da Conta B, por língua (PT-PT, PT-BR, ES-ES, EN-GB):
+  1. **Pacote para a clonagem:** 1–3 minutos de áudio limpo da biblioteca gravada dessa língua (frases variadas, sem silêncios longos, sem música), num ficheiro por língua (ex.: `docs/vozes/clonagem/<língua>.mp3` ou fora do repositório se for grande) + uma nota a confirmar que as condições do serviço que gerou as vozes permitem clonar (não está confirmado).
+  2. **Amostra de comparação:** a frase abaixo gravada com a voz da biblioteca, em `web/public/vozes/amostras/<língua>.ogg` (Ogg/Opus, curta):
+     - pt-PT: "Curva 3: estás a travar na placa dos 100. Trava nos 50."
+     - pt-BR: "Curva 3: você está freando na placa de 100. Freie na de 50."
+     - es-ES: "Curva 3: estás frenando en el cartel de 100. Frena en el de 50."
+     - en-GB: "Turn 3: you're braking at the 100 board. Brake at the 50."
+     (Se quiseres outras frases, muda-as também em `web/src/lib/voz-admin.ts` → `FRASE_AMOSTRA`, e avisa.)
+- **Da Conta A para a Conta B (20/12, 16:45):** as línguas na app (PR #90) leem `docs/localizacao/textos-app.md` com `python3 scripts/textos-app.py`. Faltam no documento 3 textos da escolha de língua (hoje em `agent/app/ui/app.js` → `EXTRA`): título ("Língua"), "Automática (a do Windows)", a nota "A voz do engenheiro muda para esta língua na próxima vez que abrires a app" e "Por agora o engenheiro fala em português". Junta-os ao documento (chaves `lingua.titulo`, `lingua.auto`, `lingua.nota`, `lingua.soPt`) e eu passo a lê-los de lá.
+
 - **Da Conta A para a Conta B (20/12, 15:30) — regra nova da voz (decisão do Diogo, PLANO §6):** tempo real (carro em pista) = **só frases gravadas**; tudo o resto (conversa, debrief, briefing, **resumo do fim da sessão**) = **ElevenLabs**. Consequências para a Conta B:
   - A tarefa 3 (frases do resumo) **deixa de ser precisa**: o resumo passa a ElevenLabs. Não gravar mais; o áudio já gravado em `voz/resumo-sessao-audio-ptpt` fica guardado (não apagar), pode servir de reserva.
   - **Nova tarefa 5:** gravar nas 4 línguas a frase de tempo real do cansaço (passo 3.11, já no `main`): "Nas últimas 5 voltas os tempos estão a variar mais {D},{d} segundos do que antes. Que tal 5 minutos de pausa e água?" — com {D},{d} de 0,3 a 3,0 (décimas). Escrever aqui os ids quando estiverem no `main`; a Conta A liga-os em `agent/crates/engineer/src/speech.rs`.
