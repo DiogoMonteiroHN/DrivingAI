@@ -41,6 +41,36 @@ begin
   assert not exists (select 1 from public.cartao_licenca('%'));
 end $$;
 reset role;
+
+-- Outra conta não consegue mudar a definição do Rui (RLS).
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000e3');
+do $$ begin
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e3', true);
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e3"}', true);
+end $$;
+set local role authenticated;
+update public.public_profile_settings set mostrar_licenca = false
+where user_id = '00000000-0000-0000-0000-0000000000e1';
+reset role;
+do $$ begin
+  assert (select mostrar_licenca from public.public_profile_settings
+    where user_id = '00000000-0000-0000-0000-0000000000e1'), 'outra conta não muda';
+end $$;
+
+-- O próprio volta a privada: deixa de aparecer.
+do $$ begin
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e1', true);
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e1"}', true);
+end $$;
+set local role authenticated;
+update public.public_profile_settings set mostrar_licenca = false
+where user_id = '00000000-0000-0000-0000-0000000000e1';
+reset role;
+set local role anon;
+do $$ begin
+  assert not exists (select 1 from public.cartao_licenca('rui_rapido'));
+end $$;
+reset role;
 rollback;
 
 select 'Cartão da licença: todos os testes passaram' as resultado;

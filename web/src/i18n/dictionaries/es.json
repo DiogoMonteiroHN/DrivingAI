@@ -282,7 +282,7 @@
       "partilhar": {
         "titulo": "Compartir",
         "privada": "Solo tú ves tu licencia.",
-        "publica": "Tu licencia es pública: quien tenga el enlace ve el nivel, los puntos y los indicadores (nunca la dirección ni los tiempos).",
+        "publica": "Tu licencia es pública: quien tenga el enlace ve el nivel, los puntos, la seguridad, el ritmo, la regularidad y las carreras limpias. Nada más.",
         "tornarPublica": "Hacerla pública",
         "tornarPrivada": "Volver a privada",
         "link": "Enlace para compartir",
@@ -418,7 +418,6 @@
     "naoPublica": "Esta licencia no existe o no es pública.",
     "feitaCom": "Licencia de piloto LapsMate",
     "cta": "Crea tu licencia con LapsMate",
-    "atualizada": "Actualizada el {data}",
     "descricao": "{nome}: {nivel} en la licencia de piloto LapsMate."
   }
 }

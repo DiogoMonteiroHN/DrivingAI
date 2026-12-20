@@ -95,7 +95,7 @@ export default async function LicencaPage({ params, searchParams }: PageProps<"/
             ) : (
               <p className="text-lg text-texto-2">{t.semLicenca}</p>
             )}
-            {lic && nome && (
+            {nome && (lic || publica) && (
               <Cartao titulo={t.partilhar.titulo} idTitulo="partilhar">
                 {q.erro === "partilhar" && <p role="alert" className="text-vermelho-dado">{t.partilhar.erro}</p>}
                 <p className="text-texto-2">{publica ? t.partilhar.publica : t.partilhar.privada}</p>

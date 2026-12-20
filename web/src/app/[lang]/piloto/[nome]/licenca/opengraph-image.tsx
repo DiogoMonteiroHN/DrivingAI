@@ -12,7 +12,7 @@ export default async function Imagem({ params }: { params: Promise<{ lang: strin
   const { lang, nome } = await params;
   const l = hasLocale(lang) ? lang : "pt";
   const d = await getDictionary(l);
-  const c = await lerCartao(decodeURIComponent(nome));
+  const c = await lerCartao(nome);
   const nivel = c ? (d.conta.licenca.niveis as Record<string, string>)[nivelValido(c.nivel)] : "";
   return new ImageResponse(
     (

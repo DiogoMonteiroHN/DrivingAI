@@ -1,7 +1,8 @@
 -- Cartão da licença para partilhar (passo 2.4/4.3): a página pública /<língua>/piloto/<nome>/
 -- licenca lê a licença pelo nome público, só se o piloto a tornou pública
 -- (public_profile_settings.mostrar_licenca, desligado por defeito). Não revela nada de quem
--- não a tornou pública (nem se o nome existe).
+-- não a tornou pública (nem se o nome existe). Sem a data da última atualização: diria quando
+-- o piloto andou pela última vez (a mesma decisão de 20261220000500_licenca.sql).
 create function public.cartao_licenca(p_nome text)
 returns table (
   nome_publico text,
@@ -10,12 +11,11 @@ returns table (
   seguranca smallint,
   ritmo smallint,
   consistencia smallint,
-  corridas_limpas int,
-  atualizado_em timestamptz
+  corridas_limpas int
 )
 language sql stable security definer set search_path = '' as $$
   select p.nome_publico, l.nivel, l.pontos, l.seguranca, l.ritmo, l.consistencia,
-    l.corridas_limpas, l.atualizado_em
+    l.corridas_limpas
   from public.profiles p
   join public.licenses l on l.user_id = p.id
   join public.public_profile_settings s on s.user_id = p.id

@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { caminhoCartao, linkCartao, NOME_PUBLICO } from "./cartao.ts";
+import { caminhoCartao, linkCartao, NOME_PUBLICO, nomeDoEndereco } from "./cartao.ts";
+
+test("nome do endereço: nunca lança", () => {
+  assert.equal(nomeDoEndereco("Rui_Rapido"), "Rui_Rapido");
+  for (const mau of ["%", "%E0", "%25", "a%2Fb", "", "x y"]) assert.equal(nomeDoEndereco(mau), null, mau);
+});
 
 test("nome público e endereço do cartão", () => {
   assert.ok(NOME_PUBLICO.test("Rui_Rapido"));

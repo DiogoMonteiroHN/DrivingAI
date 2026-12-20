@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
+import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { nivelValido } from "@/lib/licenca";
 import { lerCartao } from "./dados";
@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/piloto/[no
   const { lang, nome } = await params;
   if (!hasLocale(lang)) return {};
   const d = await getDictionary(lang);
-  const c = await lerCartao(decodeURIComponent(nome));
+  const c = await lerCartao(nome);
   if (!c) return { title: d.cartao.naoPublica, robots: { index: false, follow: false } };
   const nivel = (d.conta.licenca.niveis as Record<string, string>)[nivelValido(c.nivel)];
   const titulo = d.cartao.titulo.replace("{nome}", c.nome_publico);
@@ -25,7 +25,7 @@ export default async function CartaoLicenca({ params }: PageProps<"/[lang]/pilot
   if (!hasLocale(lang)) notFound();
   const d = await getDictionary(lang);
   const t = d.conta.licenca;
-  const c = await lerCartao(decodeURIComponent(nome));
+  const c = await lerCartao(nome);
   if (!c) {
     return (
       <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-6">
@@ -36,7 +36,6 @@ export default async function CartaoLicenca({ params }: PageProps<"/[lang]/pilot
   }
   const nivel = (t.niveis as Record<string, string>)[nivelValido(c.nivel)];
   const indicador = (v: number | null) => (v === null ? t.semDados : `${v}/100`);
-  const data = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: FUSO[lang] }).format(new Date(c.atualizado_em));
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-5 p-6">
       <section aria-labelledby="cartao" className="flex flex-col gap-4 rounded-cartao border border-linha bg-superficie p-6 shadow-cartao">
@@ -57,7 +56,6 @@ export default async function CartaoLicenca({ params }: PageProps<"/[lang]/pilot
             </div>
           ))}
         </dl>
-        <p className="text-sm text-texto-3">{d.cartao.atualizada.replace("{data}", data)}</p>
       </section>
       <Link href={`/${lang}`} className="w-fit underline">{d.cartao.cta}</Link>
     </main>
