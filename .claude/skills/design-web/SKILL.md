@@ -11,7 +11,7 @@ Next.js (App Router) + Tailwind + Framer Motion. Para regras gerais de UI usar t
 ## Marca e cores
 A fonte da verdade é `docs/marca/BRAND-BOOK.md` (logótipo, cores claro/escuro, tipografia, voz). Resumo:
 - **Pouca luz azul é regra:** nenhum azul; fundo claro é papel `#F3EFE8` (nunca branco puro em áreas grandes); escuro é grafite quente `#2A2724`; **o modo claro/escuro é sempre escolhido pelo utilizador** (botão; guardado na conta), nunca automático nem pelo `prefers-color-scheme`; modo inicial escuro no ao vivo e na app do PC, claro no site e no painel; modo noite só se o piloto o ligar.
-- **Modo claro:** fundo `#F3EFE8`, superfície `#FBF8F2`/`#ECE6DC`, linhas `#DDD5C8`/`#C9C0B2`, texto `#24231F`/`#3F3B35`/`#6B645A`; dados roxo `#7A3FC0`, verde `#1A7A43`, amarelo `#8A6300`, vermelho `#C23A22`, cobre `#9C5222`.
+- **Modo claro:** fundo `#F3EFE8`, superfície `#FBF8F2`/`#ECE6DC`, linhas `#DDD5C8`/`#857D71` (linha forte: 3,5:1 no papel, como no CSS), texto `#24231F`/`#3F3B35`/`#6B645A`; dados roxo `#7A3FC0`, verde `#1A7A43`, amarelo `#8A6300`, vermelho `#C23A22`, cobre `#9C5222`.
 - **Botão principal:** vermelho corretor `#CD1E26` com texto branco (nos dois modos). O amarelo é só dado.
 - Cabeçalhos: monograma LM (`docs/marca/logo/lapsmate-icone-claro|escuro.png`) + "LapsMate" em Barlow Semi Condensed 700 itálico.
 
@@ -52,7 +52,7 @@ A fonte da verdade é `docs/marca/BRAND-BOOK.md` (logótipo, cores claro/escuro,
 
 ## Regras
 - Comparações: piloto na cor do texto vs referência em cobre (diferem em luminosidade e tom). Nunca azul.
-- Tempos em monoespaçada; deltas com sinal (+/−) e cor.
+- Tempos em Barlow Condensed com algarismos tabulares (`tabular-nums`); deltas com sinal (+/−) e cor.
 - Animações com propósito (desenhar traço de velocidade, entrar secções) e respeitar `prefers-reduced-motion`.
 - Contraste ≥ 4,5:1 (no fundo; ver BRAND-BOOK para as superfícies); botões ≥ 44 px; funcionar em telemóvel.
 - Prints reais do painel no site — nada de números inventados no marketing.
