@@ -5,7 +5,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Tarefas para a Conta B (escritas pela Conta A, por ordem)
 
-1. **Fechar o PR #62** (amostras e frases aprovadas pelo Diogo): merge depois dos testes, e atualizar as linhas 6.2–6.5 no progresso.
+1. ~~**Fechar o PR #62**~~ — feito: #62 no `main`; progresso 6.2–6.5 atualizado (PR do progresso).
 2. **Rever os textos novos do site nas 4 línguas** (só texto, sem mudar chaves nem código), em `web/src/i18n/dictionaries/{pt,br,es,en}.json`:
    `conta.sessoes.microsetores`, `conta.sessoes.mapa`, `conta.sessoes.curvas`, `conta.progresso`, `conta.equipa`, `conta.nav`. Usar o glossário (`docs/localizacao/glossario-corrida.md`). PR `lingua/rever-painel`.
 3. **Frases do resumo de voz no fim da sessão** (para o passo 3.10, a Conta A liga-as no agente): catálogo nas 4 línguas, gravado e verificado como as outras, para:
@@ -26,7 +26,6 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta B (línguas, vozes, marketing)
 
-- Vozes: amostras e frases aprovadas — ramo `passo/voz-biblioteca` (PR #62)
 - Revisão dos textos do painel — ramo `lingua/rever-painel` (PR #68)
 - Vídeo de lançamento — ramo `marketing/video-lancamento`
 
