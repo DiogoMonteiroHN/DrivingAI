@@ -105,6 +105,9 @@
   - prazo dos registos técnicos com IP de cada prestador;
   - fornecedor de envio de e-mails, se passar a ser um próprio;
   - revisão dos textos PT-BR, ES e EN por um nativo.
+  - para o jurista decidir (marcado nos textos com [A CONFIRMAR]): para que serve pedirmos a morada completa (rua e número) se só usamos o país; quem é o titular dos direitos de autor do código (o `LICENSE.md` diz "Copyright 2026 Diogo Monteiro" e o repositório é público); prazo da cache da voz;
+  - a licença pública (`/piloto/<nome>/licenca`) pode ser indexada por motores de busca (não tem `noindex`): decidir se fica assim;
+  - quem aceitou os Termos na versão de 2026-12-20 antes desta correção (mesmo dia) não volta a ser pedido para aceitar; se quiseres, muda-se a versão e todos aceitam de novo.
 - **Encontrado ao escrever a privacidade (por corrigir no produto, Conta A):**
   - não há botão para apagar a conta, exportar os dados nem corrigir o perfil (hoje é por e-mail);
   - apagar um perfil não apaga os ficheiros das voltas no Storage nem o utilizador do Auth;
