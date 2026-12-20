@@ -50,13 +50,21 @@ fn lingua_guardada() -> (&'static str, bool) {
     )
 }
 
-/// A língua da voz: a escolhida, se o engenheiro já a fala e a biblioteca gravada dela
-/// está instalada; senão PT-PT. O motor ainda escreve as frases em português: as vozes
-/// ES e EN só se usam quando ele falar essas línguas (nunca uma voz inglesa a ler texto
-/// português). PT-BR lê o mesmo texto com a voz do Brasil.
+/// A língua da voz: a escolhida, se a biblioteca gravada dela está instalada; senão PT-PT.
+/// O motor escreve as frases em português: PT-BR lê o mesmo texto com a voz do Brasil; ES e
+/// EN dizem só os pedaços gravados na sua língua (o que não estiver gravado, e o que não é
+/// tempo real, fica por dizer até haver tradução; ver `agent.rs`, `voz_le_pt`).
 fn lingua_da_voz(escolhida: &'static str) -> &'static str {
-    const FALADAS: [&str; 2] = ["pt-PT", "pt-BR"];
-    if FALADAS.contains(&escolhida) && voice_dir(escolhida).is_some() {
+    const FALADAS: [&str; 4] = ["pt-PT", "pt-BR", "es-ES", "en-GB"];
+    let Some(dir) = voice_dir(escolhida).filter(|_| FALADAS.contains(&escolhida)) else {
+        return "pt-PT";
+    };
+    // ES e EN dependem da biblioteca gravada (sem ela ficariam mudos): tem de carregar e ser
+    // da língua pedida; senão PT-PT.
+    if drivingai_voice::reads_portuguese_text(escolhida)
+        || drivingai_voice::Library::load(&dir)
+            .is_ok_and(|l| l.language().eq_ignore_ascii_case(escolhida) && !l.is_empty())
+    {
         escolhida
     } else {
         "pt-PT"

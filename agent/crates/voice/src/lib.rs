@@ -128,6 +128,14 @@ impl std::fmt::Display for LoadError {
 
 impl std::error::Error for LoadError {}
 
+/// A voz desta língua pode ler o texto que o engenheiro escreve (em português)? As frases
+/// do motor são escritas em PT: uma voz espanhola ou inglesa só diz pedaços gravados na sua
+/// língua; o que não estiver gravado não se diz (nunca uma voz estrangeira a ler português).
+pub fn reads_portuguese_text(language: &str) -> bool {
+    let l = language.to_ascii_lowercase();
+    l == "pt" || l.starts_with("pt-")
+}
+
 #[derive(Debug, Default)]
 pub struct Library {
     language: String,

@@ -177,3 +177,10 @@ fn loads_the_real_manifest_if_present() {
     assert_eq!(l.language(), "pt-PT");
     assert!(!l.is_empty());
 }
+
+#[test]
+fn only_portuguese_voices_read_the_engineer_text() {
+    use crate::reads_portuguese_text as pt;
+    assert!(pt("pt-PT") && pt("pt-BR") && pt("PT-pt") && pt("pt"));
+    assert!(!pt("es-ES") && !pt("en-GB") && !pt("") && !pt("ptx"));
+}
