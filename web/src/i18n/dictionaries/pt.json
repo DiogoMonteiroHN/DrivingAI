@@ -85,11 +85,13 @@
       "texto": "Os PCs onde a app LapsMate está ligada à tua conta. Se não reconheces algum, desliga-o.",
       "nenhum": "Ainda não ligaste nenhum PC.",
       "pc": "Ligado a {data}",
-      "desligar": "Desligar",
-      "desligado": "PC desligado.",
+      "desligar": "Desligar da conta",
+      "desligado": "PC desligado da conta.",
       "erro": "Não foi possível desligar. Tenta outra vez.",
-      "nota": "Um PC desligado deixa de conseguir enviar dados em menos de uma hora.",
-      "verPcs": "Ver os meus PCs"
+      "nota": "Um PC desligado da conta deixa de conseguir enviar dados em, no máximo, uma hora.",
+      "verPcs": "Ver os meus PCs",
+      "desligarEste": "Desligar da conta o PC ligado a {data}",
+      "erroLista": "Não foi possível mostrar os teus PCs. Tenta outra vez."
     }
   }
 }

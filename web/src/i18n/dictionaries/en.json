@@ -88,8 +88,10 @@
       "desligar": "Unlink",
       "desligado": "PC unlinked.",
       "erro": "Couldn't unlink. Try again.",
-      "nota": "An unlinked PC can no longer send data within an hour.",
-      "verPcs": "See my PCs"
+      "nota": "An unlinked PC stops being able to send data within an hour at most.",
+      "verPcs": "See my PCs",
+      "desligarEste": "Unlink the PC linked on {data}",
+      "erroLista": "Couldn't show your PCs. Try again."
     }
   }
 }

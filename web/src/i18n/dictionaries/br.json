@@ -88,8 +88,10 @@
       "desligar": "Desconectar",
       "desligado": "PC desconectado.",
       "erro": "Não deu para desconectar. Tente de novo.",
-      "nota": "Um PC desconectado para de conseguir enviar dados em menos de uma hora.",
-      "verPcs": "Ver meus PCs"
+      "nota": "Um PC desconectado para de conseguir enviar dados em, no máximo, uma hora.",
+      "verPcs": "Ver meus PCs",
+      "desligarEste": "Desconectar o PC conectado em {data}",
+      "erroLista": "Não deu para mostrar seus PCs. Tente de novo."
     }
   }
 }
