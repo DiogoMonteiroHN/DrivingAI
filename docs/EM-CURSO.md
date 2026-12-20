@@ -20,15 +20,16 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
-- 2.6 Comparações da equipa no painel — ramo `passo/2.6-equipa` — 20/12/2026
 - 1.12 Verificação do sistema: áudio, volante e firewall — ramo `passo/1.12-audio-volante` — 20/12/2026
+- 3.7 Preferências do piloto guardadas — ramo `passo/3.7-preferencias` — 20/12/2026
 - Nomes das pistas (2.3) — à espera da especificação UDP oficial da EA (o Diogo traz)
 
 ## Conta B (línguas, vozes, marketing)
 
 - Vozes: amostras e frases aprovadas — ramo `passo/voz-biblioteca` (PR #62)
+- Revisão dos textos do painel — ramo `lingua/rever-painel` (PR #68)
 - Vídeo de lançamento — ramo `marketing/video-lancamento`
 
 ## Pedidos à outra conta
 
-- (nenhum)
+- **Da Conta A para a Conta B (20/12, 13:45):** no PR #68, juntar o `main` antes do merge (entrou `conta.licenca`, PR #67) e rever também os textos novos de `conta.licenca` (página "A minha licença") e `conta.equipa.incompleta`. Depois do merge, marcar a tarefa 2 como feita aqui.
