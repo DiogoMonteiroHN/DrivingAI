@@ -9,6 +9,8 @@ Uso:  pip install faster-whisper
       python3 scripts/voz/verificar.py --lingua pt-PT [--ids corner.*] [--modelo large-v3]
       (o modelo "small" dá falsos alarmes em pedaços com menos de 1 s; usar large-v3.)
 Escreve agent/voice/<lingua>/verificacao.json com os pedaços suspeitos.
+Os pedaços em "aprovados_ao_ouvido" (ouvidos e aprovados pelo Diogo) mantêm-se sempre e
+não voltam a "suspeitos" enquanto o áudio for o mesmo que foi ouvido (mesmo request_id).
 """
 
 from __future__ import annotations
@@ -84,6 +86,12 @@ def _audio16k(f: Path):
     return np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768.0
 
 
+def aprovado_ao_ouvido(i: str, entrada: dict, aprovados: dict) -> bool:
+    """O pedaço foi ouvido e aprovado, e o áudio ainda é a gravação que foi ouvida."""
+    ap = aprovados.get(i)
+    return bool(ap) and ap.get("request_id") == entrada.get("request_id")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--lingua", required=True)
@@ -96,6 +104,9 @@ def main() -> None:
     filtros = [x.strip() for x in a.ids.split(",") if x.strip()]
     modelo = WhisperModel(a.modelo, device="cpu", compute_type="int8")
     mapa = palavras_numero(a.lingua)
+    fich = PASTA_VOZ / a.lingua / "verificacao.json"
+    anterior = json.loads(fich.read_text(encoding="utf-8")) if fich.exists() else {}
+    aprovados = anterior.get("aprovados_ao_ouvido", {})
     suspeitos, total = {}, 0
     for i, e in sorted(man["frases"].items()):
         if filtros and not any(i == f or (f.endswith("*") and i.startswith(f[:-1]))
@@ -110,16 +121,16 @@ def main() -> None:
         r = difflib.SequenceMatcher(None, normalizar(e["texto"], a.lingua),
                                     normalizar(ouvido, a.lingua)).ratio()
         faltam = numeros_em_falta(e["texto"], ouvido, a.lingua, mapa)
-        if r < LIMIAR or faltam:
+        if (r < LIMIAR or faltam) and aprovado_ao_ouvido(i, e, aprovados):
+            print(f"✓ {i}: marcado pelo Whisper, mas aprovado ao ouvido", flush=True)
+        elif r < LIMIAR or faltam:
             suspeitos[i] = {"texto": e["texto"], "ouvido": ouvido, "semelhanca": round(r, 2)}
             if faltam:
                 suspeitos[i]["numeros_em_falta"] = faltam
             print(f"⚠ {i}: {e['texto']!r} → {ouvido!r} ({r:.2f}) {faltam or ''}", flush=True)
-    fich = PASTA_VOZ / a.lingua / "verificacao.json"
     resultado = {"modelo_whisper": a.modelo, "verificados": total, "suspeitos": suspeitos}
-    if filtros and fich.exists():
+    if filtros and anterior:
         # Verificação parcial: atualiza só os ids verificados agora, mantém o resto.
-        anterior = json.loads(fich.read_text(encoding="utf-8"))
         verificados_agora = {i for i in man["frases"]
                              if any(i == f or (f.endswith("*") and i.startswith(f[:-1]))
                                     for f in filtros)}
@@ -129,6 +140,9 @@ def main() -> None:
         resultado = {**anterior, "suspeitos": dict(sorted(juntos.items())),
                      "ultima_parcial": {"ids": a.ids, "verificados": total,
                                         "modelo_whisper": a.modelo}}
+    if aprovados:
+        # Nunca perder o que o Diogo aprovou ao ouvido, nem numa verificação completa.
+        resultado["aprovados_ao_ouvido"] = aprovados
     fich.write_text(json.dumps(resultado, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(f"{a.lingua}: {total} verificados, {len(suspeitos)} suspeitos")
 

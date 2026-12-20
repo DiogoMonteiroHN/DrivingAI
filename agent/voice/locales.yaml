@@ -24,6 +24,7 @@ linguas:
     # Catálogo inteiro (670) gravado e verificado com Whisper a 20/12/2026; amostra
     # aprovada pelo Diogo a 20/12/2026. Falta revisão por um nativo.
     estado: ativa
+    amostra_aprovada: 2026-12-20
     reserva: pt-PT
     whisper: pt
     voz: {voice_name: Charon, accent: Neutral, style: Newscaster, pace: Natural}
@@ -35,6 +36,7 @@ linguas:
     # Catálogo inteiro (670) gravado e verificado com Whisper a 20/12/2026; amostra
     # aprovada pelo Diogo a 20/12/2026. Falta revisão por um nativo.
     estado: ativa
+    amostra_aprovada: 2026-12-20
     reserva: en-GB
     whisper: es
     voz: {voice_name: Charon, accent: Neutral, style: Newscaster, pace: Natural}
@@ -46,6 +48,7 @@ linguas:
     # Catálogo inteiro (670) gravado e verificado com Whisper a 20/12/2026; amostra
     # aprovada pelo Diogo a 20/12/2026. Falta revisão por um nativo.
     estado: ativa
+    amostra_aprovada: 2026-12-20
     reserva: en-GB
     whisper: en
     voz: {voice_name: Charon, accent: "British (RP)", style: Newscaster, pace: Natural}
