@@ -224,7 +224,7 @@
     "licenca": {
       "titulo": "My licence",
       "erro": "We couldn't show your licence. Please try again.",
-      "semLicenca": "You don't have a licence yet: you start at Kart level. Calculating it from the races you record is still being built.",
+      "semLicenca": "You don't have a licence yet: you start at Kart level. We're still building the calculation from the races you record.",
       "nivelAtual": "Your level",
       "pontos": "Points",
       "seguranca": "Safety",
@@ -232,7 +232,7 @@
       "consistencia": "Consistency",
       "corridasLimpas": "Clean races",
       "semDados": "no data yet",
-      "paraSubir": "To reach {nivel}:",
+      "paraSubir": "For the next level ({nivel}):",
       "faltaPontos": "{n} more points",
       "faltaSeguranca": "safety {min} needed (you have {tens})",
       "faltaKm": "more race kilometres needed to measure safety",

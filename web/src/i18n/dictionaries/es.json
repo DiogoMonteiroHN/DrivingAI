@@ -232,7 +232,7 @@
       "consistencia": "Regularidad",
       "corridasLimpas": "Carreras limpias",
       "semDados": "todavía sin datos",
-      "paraSubir": "Para llegar a {nivel}:",
+      "paraSubir": "Para el siguiente nivel ({nivel}):",
       "faltaPontos": "faltan {n} puntos",
       "faltaSeguranca": "seguridad mínima {min} (tienes {tens})",
       "faltaKm": "faltan km de carrera para medir la seguridad",
