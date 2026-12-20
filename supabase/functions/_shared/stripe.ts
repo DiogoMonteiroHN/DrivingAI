@@ -75,6 +75,8 @@ export type Subscricao = {
   renovaEm: string | null;
   cancelarNoFim: boolean;
   userId: string | null;
+  /** País do cartão (se o método de pagamento vier expandido). */
+  paisCartao: string | null;
 };
 
 /** Lê os campos que usamos de uma subscrição do Stripe (null se a forma não serve). */
@@ -96,6 +98,10 @@ export function lerSubscricao(o: unknown): Subscricao | null {
     : typeof s.current_period_end === "number" ? s.current_period_end : null;
   const meta = s.metadata && typeof s.metadata === "object" ? s.metadata as Record<string, unknown> : {};
   const userId = typeof meta.user_id === "string" && UUID.test(meta.user_id) ? meta.user_id : null;
+  const pm = s.default_payment_method && typeof s.default_payment_method === "object"
+    ? s.default_payment_method as Record<string, unknown> : null;
+  const cartao = pm?.card && typeof pm.card === "object" ? pm.card as Record<string, unknown> : null;
+  const paisCartao = typeof cartao?.country === "string" && /^[A-Z]{2}$/.test(cartao.country) ? cartao.country : null;
   return {
     id: s.id,
     cliente,
@@ -105,6 +111,7 @@ export function lerSubscricao(o: unknown): Subscricao | null {
     renovaEm: fim ? new Date(fim * 1000).toISOString() : null,
     cancelarNoFim: s.cancel_at_period_end === true,
     userId,
+    paisCartao,
   };
 }
 

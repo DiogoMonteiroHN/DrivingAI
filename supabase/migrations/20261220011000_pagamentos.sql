@@ -37,7 +37,8 @@ create table public.pagamentos_anomalias (
   evento_id text check (evento_id ~ '^evt_[A-Za-z0-9]{1,250}$'),
   user_id uuid references public.profiles (id) on delete set null,
   motivo text not null check (motivo in ('duas_subscricoes', 'cliente_de_outra_conta', 'sem_conta',
-    'pais_nao_vendavel', 'preco_desconhecido', 'subscricao_sem_conta', 'cliente_diferente')),
+    'pais_nao_vendavel', 'preco_desconhecido', 'subscricao_sem_conta', 'cliente_diferente',
+    'pais_cartao', 'reembolso', 'disputa')),
   detalhe jsonb not null default '{}' check (pg_column_size(detalhe) < 4096),
   resolvida_em timestamptz
 );
@@ -214,3 +215,32 @@ grant execute on function public.registar_anomalia_pagamento(text, uuid, text, j
 grant execute on function public.registar_evento_stripe(text, text, text) to service_role;
 grant execute on function public.aplicar_subscricao_stripe(text, text, uuid, text, text, text, text, text, timestamptz, boolean, timestamptz) to service_role;
 grant select, insert, update, delete on public.stripe_clientes, public.stripe_eventos, public.pagamentos_anomalias to service_role;
+
+-- ---------------------------------------------------------------------------------------
+-- Super Admin: ver as anomalias e marcá-las como resolvidas (precisa de 2FA: is_super_admin).
+create function public.anomalias_pagamento(p_todas boolean default false)
+returns table (id bigint, em timestamptz, motivo text, nome_publico text, detalhe jsonb, resolvida_em timestamptz)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_super_admin() then raise exception 'sem permissão' using errcode = '42501'; end if;
+  return query
+    select a.id, a.em, a.motivo, p.nome_publico, a.detalhe, a.resolvida_em
+    from public.pagamentos_anomalias a
+    left join public.profiles p on p.id = a.user_id
+    where p_todas or a.resolvida_em is null
+    order by a.em desc
+    limit 200;
+end $$;
+
+create function public.resolver_anomalia_pagamento(p_id bigint) returns boolean
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.is_super_admin() then raise exception 'sem permissão' using errcode = '42501'; end if;
+  update public.pagamentos_anomalias set resolvida_em = now() where id = p_id and resolvida_em is null;
+  return found;
+end $$;
+
+revoke execute on function public.anomalias_pagamento(boolean) from public, anon;
+revoke execute on function public.resolver_anomalia_pagamento(bigint) from public, anon;
+grant execute on function public.anomalias_pagamento(boolean) to authenticated;
+grant execute on function public.resolver_anomalia_pagamento(bigint) to authenticated;

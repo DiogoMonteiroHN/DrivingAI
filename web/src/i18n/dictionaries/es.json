@@ -761,7 +761,9 @@
         "sem_cliente": "Todavía no tienes ningún pago que gestionar.",
         "muitas": "Demasiadas solicitudes. Inténtalo dentro de una hora.",
         "sessao": "La sesión ha terminado. Vuelve a entrar.",
-        "falhou": "No se ha podido abrir el pago. Inténtalo más tarde."
+        "falhou": "No se ha podido abrir el pago. Inténtalo más tarde.",
+        "perfil": "Para pagar tienes que terminar el registro (perfil y dirección).",
+        "falhouPortal": "No se ha podido abrir la gestión de la suscripción. Inténtalo más tarde."
       }
     }
   },

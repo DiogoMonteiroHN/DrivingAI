@@ -164,3 +164,35 @@ test("evento mal formado: 400; falha da base de dados: 500 (o Stripe volta a ten
   const q = await pedido(EV("customer.subscription.updated", SUB()));
   assert.equal((await handle(q.corpo, q.assinatura, g.deps)).status, 500);
 });
+
+test("reembolso e disputa: anomalia, o plano não muda", async () => {
+  const f = falso();
+  const p = await pedido(EV("charge.refunded", { object: "charge", id: "ch_1", customer: "cus_1", amount_refunded: 500 }));
+  assert.equal((await handle(p.corpo, p.assinatura, f.deps)).corpo.resultado, "anomalia");
+  const q = await pedido(EV("charge.dispute.created", { object: "dispute", id: "dp_1", charge: "ch_1", amount: 500 }, "evt_2"));
+  assert.equal((await handle(q.corpo, q.assinatura, f.deps)).corpo.resultado, "anomalia");
+  assert.ok(f.chamadas.includes("anomalia reembolso") && f.chamadas.includes("anomalia disputa"));
+  assert.deepEqual(f.aplicadas, []);
+});
+
+test("país do cartão de fora: anomalia sem bloquear", async () => {
+  const sub = { ...SUB(), default_payment_method: { card: { country: "US" } } };
+  const f = falso(sub);
+  f.deps.paisVendavel = async (p) => p === "PT";
+  const p = await pedido(EV("checkout.session.completed", { object: "checkout.session", mode: "subscription", subscription: "sub_1", customer_details: { address: { country: "PT" } } }));
+  assert.equal((await handle(p.corpo, p.assinatura, f.deps)).corpo.resultado, "aplicado");
+  assert.ok(f.chamadas.includes("anomalia pais_cartao"));
+  assert.ok(!f.chamadas.includes("cancelar sub_1"));
+  assert.equal(f.aplicadas[0].estado, "ativa");
+});
+
+test("hora de leitura: a de antes de perguntar ao Stripe", async () => {
+  let t = 1_800_000_000_000;
+  const f = falso();
+  f.deps.agora = () => t;
+  const original = f.deps.buscarSubscricao;
+  f.deps.buscarSubscricao = async (id) => { t += 5000; return original(id); };
+  const p = await pedido(EV("customer.subscription.updated", SUB()), 1_800_000_000);
+  await handle(p.corpo, p.assinatura, f.deps);
+  assert.equal(f.aplicadas[0].lidoEm, new Date(1_800_000_000_000).toISOString());
+});

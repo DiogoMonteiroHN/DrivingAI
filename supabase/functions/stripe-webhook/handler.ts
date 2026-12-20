@@ -34,6 +34,8 @@ const TIPOS_SUBSCRICAO = new Set([
   "customer.subscription.paused", "customer.subscription.resumed",
 ]);
 const TIPOS_FATURA = new Set(["invoice.paid", "invoice.payment_failed"]);
+/** Dinheiro devolvido: não muda o plano sozinho (decisão do Diogo), fica para ver no Super Admin. */
+const TIPOS_DINHEIRO: Record<string, string> = { "charge.refunded": "reembolso", "charge.dispute.created": "disputa" };
 
 const ok = (resultado: string): Resposta => ({ status: 200, corpo: { ok: true, resultado } });
 const falha = (status: number, erro: string): Resposta => ({ status, corpo: { ok: false, erro } });
@@ -78,11 +80,24 @@ export async function handle(corpo: string, assinatura: string | null, deps: Dep
     return ok("ignorado");
   }
   try {
+    if (TIPOS_DINHEIRO[tipo]) {
+      const texto = (v: unknown, re: RegExp) => (typeof v === "string" && re.test(v) ? v : null);
+      await deps.anomalia(id, null, TIPOS_DINHEIRO[tipo], {
+        cliente: texto(o.customer, /^cus_[A-Za-z0-9]{1,250}$/),
+        pagamento: texto(o.id, /^(ch|dp|du)_[A-Za-z0-9]{1,250}$/) ?? texto(o.charge, /^ch_[A-Za-z0-9]{1,250}$/),
+        valor: Number.isInteger(o.amount_refunded) ? o.amount_refunded : Number.isInteger(o.amount) ? o.amount : null,
+      });
+      await deps.registarEvento(id, tipo, "anomalia");
+      return ok("anomalia");
+    }
     const sub = subscricaoDoEvento(tipo, o);
     if (!sub) {
       await deps.registarEvento(id, tipo, "ignorado");
       return ok("ignorado");
     }
+    // A hora da leitura é a de ANTES de perguntar: uma resposta lenta não passa à frente de
+    // uma leitura que começou depois.
+    const lidoEm = new Date(deps.agora()).toISOString();
     const fresca = await deps.buscarSubscricao(sub);
     if (fresca === null) {
       await deps.registarEvento(id, tipo, "ignorado");
@@ -100,6 +115,9 @@ export async function handle(corpo: string, assinatura: string | null, deps: Dep
         if (s.estadoStripe !== "canceled" && s.estadoStripe !== "incomplete_expired") await deps.cancelarSubscricao(sub);
         await deps.anomalia(id, s.userId, "pais_nao_vendavel", { subscricao: sub, pais: typeof pais === "string" ? pais.slice(0, 2) : null });
         estado = "cancelada";
+      } else if (s.paisCartao && !(await deps.paisVendavel(s.paisCartao))) {
+        // País do cartão de fora: regista-se, não se bloqueia (PLANO §4.21; decisão do Diogo).
+        await deps.anomalia(id, s.userId, "pais_cartao", { subscricao: sub, pais: s.paisCartao });
       }
     }
     if (!estado) {
@@ -121,7 +139,7 @@ export async function handle(corpo: string, assinatura: string | null, deps: Dep
     const r = await deps.aplicar({
       evento: id, tipo, userId: s.userId, cliente: s.cliente, subscricao: s.id, estado,
       plano: pp && s.quantidade === 1 ? pp.plano : null, periodo: pp && s.quantidade === 1 ? pp.periodo : null, renovaEm: s.renovaEm, cancelarNoFim: s.cancelarNoFim,
-      lidoEm: new Date(deps.agora()).toISOString(),
+      lidoEm,
     });
     return ok(r);
   } catch (e) {

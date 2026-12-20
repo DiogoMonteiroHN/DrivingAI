@@ -1,18 +1,20 @@
 // Função do Supabase (Deno): POST /functions/v1/pagamentos, chamada pelo SERVIDOR do site
 // com o JWT do piloto (nunca pelo browser diretamente). Corpo: {acao: "estado"} ou
 // {acao: "checkout", plano: "pro", periodo: "mensal"|"anual", lang} ou {acao: "portal", lang}.
-// Ambiente (segredos da função): STRIPE_SECRET_KEY (só sk_test_/rk_test_), STRIPE_PRECO_*
+// Ambiente (segredos da função): STRIPE_SECRET_KEY (só sk_test_/rk_test_), STRIPE_WEBHOOK_SECRET, STRIPE_PRECO_*
 // (price_...), SITE_URL (https://...). O Supabase põe SUPABASE_URL, SUPABASE_ANON_KEY e
 // SUPABASE_SERVICE_ROLE_KEY.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { chaveTeste, lerPrecos } from "../_shared/stripe.ts";
+import { chaveTeste, lerPrecos, segredoWebhook } from "../_shared/stripe.ts";
 import { handle } from "./handler.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL");
 const ANON = Deno.env.get("SUPABASE_ANON_KEY");
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const CHAVE = chaveTeste(Deno.env.get("STRIPE_SECRET_KEY"));
+// Sem o segredo do webhook o plano nunca chegaria: não se abre o pagamento.
+const WEBHOOK = segredoWebhook(Deno.env.get("STRIPE_WEBHOOK_SECRET"));
 const PRECOS = lerPrecos((k) => Deno.env.get(k));
 const SITE = (() => {
   try {
@@ -58,7 +60,7 @@ Deno.serve(async (req) => {
     body = null;
   }
   const r = await handle(user, body, {
-    configurado: !!CHAVE,
+    configurado: !!CHAVE && !!WEBHOOK,
     precos: PRECOS,
     site: SITE,
     allow: (id) => Promise.resolve(permitir(id)),

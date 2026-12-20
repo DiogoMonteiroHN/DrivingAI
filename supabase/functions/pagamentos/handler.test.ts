@@ -23,6 +23,7 @@ function falso(o: Partial<Deps> = {}) {
     },
     async stripeGet(caminho) {
       pedidos.push({ caminho, corpo: new URLSearchParams(caminho.split("?")[1] ?? "") });
+      if (caminho.startsWith("/v1/checkout/sessions")) return { status: 200, json: { data: [{ id: "cs_test_aberta" }] } };
       return { status: 200, json: { data: [] } };
     },
     agora: () => 1_800_000_000_000,
@@ -52,7 +53,9 @@ test("checkout: cria o cliente uma vez e a sessão com os dados certos", async (
   const f = falso();
   const r = await handle(USER, { acao: "checkout", plano: "pro", periodo: "anual", lang: "br" }, f.deps);
   assert.deepEqual(r, { status: 200, corpo: { ok: true, url: "https://checkout.stripe.com/c/pay/cs_test_1" } });
-  const [c, l, s] = f.pedidos;
+  const [c, l, a, e, s] = f.pedidos;
+  assert.equal(a.corpo.get("status"), "open");
+  assert.equal(e.caminho, "/v1/checkout/sessions/cs_test_aberta/expire");
   assert.equal(l.corpo.get("customer"), "cus_novo");
   assert.equal(l.corpo.get("status"), "all");
   assert.equal(c.caminho, "/v1/customers");

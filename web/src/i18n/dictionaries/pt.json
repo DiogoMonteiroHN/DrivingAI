@@ -761,7 +761,9 @@
         "sem_cliente": "Ainda não tens nenhum pagamento para gerir.",
         "muitas": "Demasiados pedidos. Tenta daqui a uma hora.",
         "sessao": "A sessão terminou. Entra outra vez.",
-        "falhou": "Não foi possível abrir o pagamento. Tenta mais tarde."
+        "falhou": "Não foi possível abrir o pagamento. Tenta mais tarde.",
+        "perfil": "Para pagar precisas de acabar o registo (perfil e morada).",
+        "falhouPortal": "Não foi possível abrir a gestão da subscrição. Tenta mais tarde."
       }
     }
   },

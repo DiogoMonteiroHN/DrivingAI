@@ -761,7 +761,9 @@
         "sem_cliente": "Você ainda não tem nenhum pagamento para gerenciar.",
         "muitas": "Pedidos demais. Tente daqui a uma hora.",
         "sessao": "A sessão terminou. Entre de novo.",
-        "falhou": "Não foi possível abrir o pagamento. Tente mais tarde."
+        "falhou": "Não foi possível abrir o pagamento. Tente mais tarde.",
+        "perfil": "Para pagar você precisa terminar o cadastro (perfil e endereço).",
+        "falhouPortal": "Não foi possível abrir o gerenciamento da assinatura. Tente mais tarde."
       }
     }
   },

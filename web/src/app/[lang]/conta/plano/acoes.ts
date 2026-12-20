@@ -27,5 +27,6 @@ export async function abrirPortal(dados: FormData): Promise<void> {
   const r = await chamarPagamentos({ acao: "portal", lang });
   const url = typeof r.corpo?.url === "string" ? r.corpo.url : null;
   if (r.status === 200 && url && /^https:\/\/billing\.stripe\.com\//.test(url)) redirect(url);
-  redirect(`${aqui}?erro=${erroPagamento(r)}`);
+  const e = erroPagamento(r);
+  redirect(`${aqui}?erro=${e === "falhou" ? "falhouPortal" : e}`);
 }

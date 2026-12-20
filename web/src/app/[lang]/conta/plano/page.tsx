@@ -9,7 +9,7 @@ import { abrirPagamento, abrirPortal } from "./acoes";
 // O meu plano (passo 4.1): o plano atual (escrito só pelo webhook do Stripe) e os botões
 // para assinar o Pro ou gerir a subscrição. Sem configuração: "em preparação", nada se cobra.
 type Sub = { plano: string; estado: string; periodo: string | null; renova_em: string | null; cancelar_no_fim: boolean };
-const ERROS = new Set(["em_preparacao", "ja_tem", "pais", "sem_cliente", "muitas", "sessao", "falhou"]);
+const ERROS = new Set(["em_preparacao", "ja_tem", "pais", "sem_cliente", "muitas", "sessao", "falhou", "perfil", "falhouPortal"]);
 
 export default async function Plano({ params, searchParams }: PageProps<"/[lang]/conta/plano">) {
   const { lang } = await params;

@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
     precos: PRECOS,
     agora: () => Date.now(),
     async buscarSubscricao(id) {
-      const res = await stripe("GET", `/v1/subscriptions/${encodeURIComponent(id)}`);
+      const res = await stripe("GET", `/v1/subscriptions/${encodeURIComponent(id)}?${formulario({ "expand[]": "default_payment_method" })}`);
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`stripe ${res.status}`);
       return await res.json();

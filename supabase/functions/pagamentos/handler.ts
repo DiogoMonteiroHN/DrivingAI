@@ -82,6 +82,18 @@ export async function handle(user: { id: string; email: string | null } | null, 
   const lista = (subs.json as { data?: unknown[] } | null)?.data;
   if (subs.status !== 200 || !Array.isArray(lista)) return r(502, { ok: false, erro: "stripe" });
   if (lista.some((x) => EM_CURSO.has(String((x as Record<string, unknown>)?.status)))) return r(409, { ok: false, erro: "ja_tem" });
+  // Páginas de pagamento ainda abertas deste cliente (ex.: noutro separador) fecham-se antes
+  // de abrir outra, para não se pagarem duas subscrições.
+  const abertas = await deps.stripeGet(`/v1/checkout/sessions?${formulario({ customer: cliente, status: "open", limit: 20 })}`);
+  const lAbertas = (abertas.json as { data?: unknown[] } | null)?.data;
+  if (abertas.status !== 200 || !Array.isArray(lAbertas)) return r(502, { ok: false, erro: "stripe" });
+  for (const x of lAbertas) {
+    const sid = (x as Record<string, unknown>)?.id;
+    if (typeof sid === "string" && /^cs_[A-Za-z0-9_]{1,250}$/.test(sid)) {
+      const e = await deps.stripe(`/v1/checkout/sessions/${encodeURIComponent(sid)}/expire`, "");
+      if (e.status !== 200 && e.status !== 400) return r(502, { ok: false, erro: "stripe" });
+    }
+  }
   const res = await deps.stripe("/v1/checkout/sessions", formulario({
     // A sessão expira cedo (o mínimo do Stripe são 30 min) para não ficarem pagamentos abertos.
     expires_at: Math.floor(deps.agora() / 1000) + 30 * 60 + 60,

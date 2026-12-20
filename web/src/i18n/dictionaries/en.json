@@ -761,7 +761,9 @@
         "sem_cliente": "You don't have any payments to manage yet.",
         "muitas": "Too many requests. Try again in an hour.",
         "sessao": "Your session has ended. Sign in again.",
-        "falhou": "We couldn't open the payment. Try again later."
+        "falhou": "We couldn't open the payment. Try again later.",
+        "perfil": "To pay you need to finish signing up (profile and address).",
+        "falhouPortal": "We couldn't open subscription management. Try again later."
       }
     }
   },

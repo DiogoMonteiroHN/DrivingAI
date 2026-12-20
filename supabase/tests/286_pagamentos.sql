@@ -108,6 +108,28 @@ begin
 end $$;
 reset role;
 
+-- Anomalias: só o Super Admin (com 2FA) as vê e resolve.
+select pg_temp.as_user('00000000-0000-0000-0000-0000000286a1');
+do $$ begin
+  assert pg_temp.sqlstate($q$select * from public.anomalias_pagamento()$q$) = '42501', 'piloto vê anomalias';
+  assert pg_temp.sqlstate($q$select public.resolver_anomalia_pagamento(1)$q$) = '42501', 'piloto resolve';
+end $$;
+reset role;
+insert into public.super_admins (user_id) values ('00000000-0000-0000-0000-0000000286a3');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000286a3', true);
+select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000286a3', 'aal', 'aal2')::text, true);
+set local role authenticated;
+do $$
+declare n int; i bigint;
+begin
+  select count(*), min(id) into n, i from public.anomalias_pagamento();
+  assert n >= 3, 'admin vê anomalias abertas';
+  assert public.resolver_anomalia_pagamento(i), 'resolve';
+  assert not public.resolver_anomalia_pagamento(i), 'já resolvida';
+  assert (select count(*) from public.anomalias_pagamento()) = n - 1, 'menos uma aberta';
+  assert (select count(*) from public.anomalias_pagamento(true)) = n, 'todas';
+end $$;
+reset role;
 -- O piloto lê só a sua subscrição.
 select pg_temp.as_user('00000000-0000-0000-0000-0000000286a2');
 do $$ begin

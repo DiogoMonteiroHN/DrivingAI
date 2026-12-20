@@ -64,7 +64,7 @@ export const MODULOS: readonly Modulo[] = [
       { id: "campeonatosAdmin", caminho: "/admin/campeonatos" },
       { id: "paises", caminho: null },
       { id: "utilizadores", caminho: null },
-      { id: "pagamentos", caminho: null },
+      { id: "pagamentos", caminho: "/admin/pagamentos" },
     ],
   },
 ];

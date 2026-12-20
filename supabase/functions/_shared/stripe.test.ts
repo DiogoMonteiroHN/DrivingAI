@@ -45,8 +45,10 @@ test("lê a subscrição", () => {
   assert.deepEqual(lerSubscricao(SUB), {
     id: "sub_123", cliente: "cus_9", estadoStripe: "active", preco: "price_A1", quantidade: 1,
     renovaEm: new Date(1800000000 * 1000).toISOString(), cancelarNoFim: false,
-    userId: "00000000-0000-0000-0000-0000000000a1",
+    userId: "00000000-0000-0000-0000-0000000000a1", paisCartao: null,
   });
+  assert.equal(lerSubscricao({ ...SUB, default_payment_method: { card: { country: "US" } } })?.paisCartao, "US");
+  assert.equal(lerSubscricao({ ...SUB, default_payment_method: "pm_1" })?.paisCartao, null);
   assert.equal(lerSubscricao({ ...SUB, id: "x" }), null);
   assert.equal(lerSubscricao({ ...SUB, object: "invoice" }), null);
   assert.equal(lerSubscricao({ ...SUB, customer: { id: "cus_9" } })?.cliente, "cus_9");
