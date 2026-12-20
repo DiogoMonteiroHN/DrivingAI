@@ -673,6 +673,8 @@
       "jaPartilhado": "Volta {n}: já está na biblioteca.",
       "ver": "Ver o setup",
       "privacidade": "Aparece com o teu nome público, sem a data nem outros dados da tua conta. Podes retirá-lo quando quiseres."
-    }
+    },
+    "avaliacao1": "{media} (1 avaliação)",
+    "erroRetirarAvaliacao": "Não foi possível retirar a avaliação. Tenta outra vez."
   }
 }

@@ -84,7 +84,7 @@ export default async function SetupBiblioteca({ params, searchParams }: PageProp
       <dl className="grid grid-cols-3 gap-4">
         <div><dt className="text-sm text-texto-3">{t.tempo}</dt><dd className="font-titulo text-2xl tabular-nums">{s.tempo_ms ? tempoVolta(s.tempo_ms, sep) : t.semTempo}</dd></div>
         <div><dt className="text-sm text-texto-3">{t.avaliacao}</dt><dd className="font-titulo text-2xl tabular-nums">
-          {s.avaliacoes > 0 ? t.avaliacoes.replace("{media}", Number(s.avaliacao_media).toFixed(1).replace(".", sep)).replace("{n}", String(s.avaliacoes)) : t.semAvaliacoes}
+          {s.avaliacoes > 0 ? (s.avaliacoes === 1 ? t.avaliacao1 : t.avaliacoes).replace("{media}", Number(s.avaliacao_media).toFixed(1).replace(".", sep)).replace("{n}", String(s.avaliacoes)) : t.semAvaliacoes}
         </dd></div>
         <div><dt className="text-sm text-texto-3">{t.copias}</dt><dd className="font-titulo text-2xl tabular-nums">{s.copias}</dd></div>
       </dl>
@@ -110,6 +110,7 @@ export default async function SetupBiblioteca({ params, searchParams }: PageProp
         {q.partilhado === "1" && <p role="status" className="text-verde">{t.partilhado}</p>}
         {q.avaliado === "1" && <p role="status" className="text-verde">{t.avaliado}</p>}
         {q.erro === "avaliar" && <p role="alert" className="text-vermelho-dado">{t.erroAvaliar}</p>}
+        {q.erro === "retirar-avaliacao" && <p role="alert" className="text-vermelho-dado">{t.erroRetirarAvaliacao}</p>}
         {q.erro === "retirar" && <p role="alert" className="text-vermelho-dado">{t.erroRetirar}</p>}
         {!quem ? (
           <p>
