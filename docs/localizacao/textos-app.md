@@ -24,6 +24,10 @@
 | `estado.radio` | Rádio | Rádio | Radio | Radio |
 | `estado.aOuvir` | 🎙 A ouvir-te… | 🎙 Ouvindo você… | 🎙 Te escucho… | 🎙 Listening… |
 | `estado.abrirEcra` | Abrir o ecrã ao vivo | Abrir a tela ao vivo | Abrir la pantalla en directo | Open the live screen |
+| `lingua.titulo` | Língua | Idioma | Idioma | Language |
+| `lingua.auto` | Automática (a do Windows) | Automático (o do Windows) | Automático (el de Windows) | Automatic (Windows language) |
+| `lingua.nota` | A voz do engenheiro muda para esta língua na próxima vez que abrires a app. | A voz do engenheiro muda para este idioma na próxima vez que você abrir o app. | La voz del ingeniero cambiará a este idioma la próxima vez que abras la app. | The engineer's voice will switch to this language next time you open the app. |
+| `lingua.soPt` | Por agora o engenheiro fala em português. | Por enquanto o engenheiro fala em português. | Por ahora el ingeniero habla en portugués. | For now the engineer speaks Portuguese. |
 | `conta.titulo` | Conta LapsMate | Conta LapsMate | Cuenta LapsMate | LapsMate account |
 | `conta.ligar` | Ligar à minha conta | Conectar à minha conta | Vincular a mi cuenta | Link to my account |
 | `conta.esquecer` | Esquecer a conta neste PC | Esquecer a conta neste PC | Olvidar la cuenta en este PC | Forget the account on this PC |
