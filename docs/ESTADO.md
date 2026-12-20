@@ -76,6 +76,12 @@
 - **Os três leem os ficheiros das voltas no servidor com o zstd do Node (22.15+).** Não verificado: a versão do Node na Vercel. Sem ele, as páginas dizem que não leram a telemetria e registam um aviso.
 - Nesta sessão o merge pela API foi recusado pelo classificador de permissões: os merges ficam com a sessão coordenadora.
 
+## 3.5 Equipa virtual e spotter (Conta A, 20/12, noite; em curso)
+Plano em três partes, cada uma no seu PR (só frases já gravadas nas 4 línguas; o catálogo já tem `spot.*`, `flag.*`, `penalty.*`, `limits.*`, `tyres.*`):
+1. **Papéis e quem fala quando** (`passo/3.5-equipa-virtual`): cada mensagem diz de que especialista vem (performance, spotter, diretor desportivo, pneus, energia, estratega, meteorologia, setup, sistemas); o árbitro continua a ser a única voz; quadro da equipa (estado e última observação de cada um) no ecrã ao vivo, num painel "Ver equipa" fechado por defeito. Sem frases novas.
+2. **Spotter** (`passo/3.5-spotter`): carros ao lado / três lado a lado / livre pelas posições dos carros no pacote de movimento do jogo; carro parado ou lento à frente; bandeiras amarelas por setor (zonas de comissários do pacote de sessão), vermelha e xadrez (eventos). Só frases `spot.*` e `flag.*` já gravadas.
+3. **O resto** (`passo/3.5-resto`): diretor desportivo (avisos de limites de pista e penalizações do jogo) e o que couber dos outros especialistas com frases já gravadas; secção "A tua equipa" na página da sessão, se houver dados para isso.
+
 ## Feito (no `main`)
 1. Passo 1 — esqueleto e verificações em Windows (#1)
 2. Passo 2 — leitura da telemetria UDP do F1 25 / 2026 Season Pack (#2)
