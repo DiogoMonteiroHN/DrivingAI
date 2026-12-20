@@ -148,7 +148,7 @@ export default async function LicencaPage({ params, searchParams }: PageProps<"/
           </>
         )}
         {/* Sem licença não há secção Partilhar: a nota não fala dela. */}
-        <p className="text-sm text-texto-3">{lic || publica ? t.nota : t.notaSemLicenca}</p>
+        <p className="text-sm text-texto-3">{nome && (lic || publica) ? t.nota : t.notaSemLicenca}</p>
       </div>
     </>
   );
