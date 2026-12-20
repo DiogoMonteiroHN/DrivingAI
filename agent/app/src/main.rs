@@ -364,6 +364,7 @@ fn main() {
                 if let RunEvent::Exit = event {
                     // A última volta fechada segue para a fila (sem esperar).
                     agent_exit.flush_laps();
+                    agent_exit.save_prefs_now();
                     voltas::esperar_fila(Duration::from_millis(800));
                     log_exit.info("app", "saída");
                     let _ = log_exit.flush_to_disk(&data_dir());

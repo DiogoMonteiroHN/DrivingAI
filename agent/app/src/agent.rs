@@ -54,6 +54,8 @@ struct Inner {
     prefs_file: Option<PathBuf>,
     prefs_saved: String,
     prefs_checked: Instant,
+    /// Último erro ao guardar (para não o repetir no registo a cada 2 s).
+    prefs_error: Option<String>,
 }
 
 /// De quanto em quanto tempo se vê se as preferências mudaram (pedidos por voz incluídos).
@@ -161,10 +163,19 @@ impl Agent {
     ) -> Arc<Self> {
         let (library, library_note) = load_library(voice_dir, lang, &log);
         // As preferências do piloto ficam de uma vez para a outra (estragadas: o padrão).
+        // Lê só o princípio (um ficheiro enorme ou estragado não enche a memória).
         let prefs_saved = prefs_file
             .as_ref()
-            .and_then(|f| std::fs::read(f).ok())
-            .map(|b| String::from_utf8_lossy(&b).into_owned())
+            .and_then(|f| {
+                use std::io::Read;
+                let mut b = Vec::new();
+                std::fs::File::open(f)
+                    .ok()?
+                    .take(drivingai_engineer::prefs::MAX_PREFS_TEXT as u64 * 4)
+                    .read_to_end(&mut b)
+                    .ok()?;
+                Some(String::from_utf8_lossy(&b).into_owned())
+            })
             .unwrap_or_default();
         let prefs = DriverPrefs::from_text(&prefs_saved);
         // A placa de som e a voz do sistema abrem-se na thread da voz.
@@ -198,6 +209,7 @@ impl Agent {
                 prefs_file,
                 prefs_saved,
                 prefs_checked: Instant::now(),
+                prefs_error: None,
             }),
             log,
             speaker,
@@ -305,6 +317,17 @@ impl Agent {
         let mut connected = false;
         loop {
             let got = socket.recv_from(&mut buf);
+            // Preferências (também com o jogo a enviar 60 pacotes/s): compara com o lock,
+            // escreve sem ele.
+            let pending = {
+                let mut s = self.lock();
+                if s.prefs_checked.elapsed() >= PREFS_CHECK {
+                    Self::prefs_to_save(&mut s)
+                } else {
+                    None
+                }
+            };
+            self.write_prefs(pending);
             let mut s = self.lock();
             let now_ms = s.started.elapsed().as_millis() as u64;
             match got {
@@ -378,9 +401,6 @@ impl Agent {
                         drop(s);
                         thread::sleep(Duration::from_millis(50));
                         continue;
-                    }
-                    if s.prefs_checked.elapsed() >= PREFS_CHECK {
-                        self.save_prefs(&mut s);
                     }
                     if connected && s.last_packet.is_some_and(|t| t.elapsed() > GAME_TIMEOUT) {
                         connected = false;
@@ -485,26 +505,49 @@ impl Agent {
         let p = s.pipe.prefs_mut();
         p.voice_rate_pct = rate_pct.clamp(80, 150);
         p.voice_volume_pct = volume_pct.min(100);
-        self.save_prefs(&mut s);
+        let pending = Self::prefs_to_save(&mut s);
+        drop(s);
+        self.write_prefs(pending);
     }
 
-    /// Guarda as preferências se mudaram desde a última vez (janela ou pedido por voz).
-    fn save_prefs(&self, s: &mut Inner) {
+    /// O que há para escrever, se as preferências mudaram desde a última vez (janela ou
+    /// pedido por voz). Só compara: a escrita no disco faz-se fora do lock.
+    fn prefs_to_save(s: &mut Inner) -> Option<(PathBuf, String)> {
         s.prefs_checked = Instant::now();
         let text = s.pipe.prefs_mut().to_text();
         if text == s.prefs_saved {
-            return;
+            return None;
         }
-        if let Some(f) = s.prefs_file.as_ref() {
-            match write_atomic(f, &text) {
-                Ok(()) => s.prefs_saved = text,
-                Err(e) => {
-                    // Não voltar a tentar a cada 2 s com o mesmo erro: fica para a próxima mudança.
-                    s.prefs_saved = text;
+        Some((s.prefs_file.clone()?, text))
+    }
+
+    /// Escreve (sem o lock) e regista o que ficou no disco. Se falhar, volta a tentar na
+    /// verificação seguinte; o aviso só se repete se o erro mudar.
+    fn write_prefs(&self, pending: Option<(PathBuf, String)>) {
+        let Some((file, text)) = pending else {
+            return;
+        };
+        let r = write_atomic(&file, &text);
+        let mut s = self.lock();
+        match r {
+            Ok(()) => {
+                s.prefs_saved = text;
+                s.prefs_error = None;
+            }
+            Err(e) => {
+                let e = e.to_string();
+                if s.prefs_error.as_deref() != Some(e.as_str()) {
                     self.log.warn("preferências", format!("não guardadas: {e}"));
+                    s.prefs_error = Some(e);
                 }
             }
         }
+    }
+
+    /// Guarda já, se mudaram (ao sair da app).
+    pub fn save_prefs_now(&self) {
+        let pending = Self::prefs_to_save(&mut self.lock());
+        self.write_prefs(pending);
     }
 
     /// Pontos da verificação do PC sobre a voz: (título, estado, detalhe, o que fazer).

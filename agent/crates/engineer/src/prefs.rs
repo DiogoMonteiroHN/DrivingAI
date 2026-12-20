@@ -724,7 +724,7 @@ mod tests {
         let estranho = DriverPrefs::from_text(
             "voz_velocidade=999\nvoz_volume=250\ndetalhe=tudo\ncalados=seguranca,limites-pista,xyz,pneus\n",
         );
-        // Fora dos limites: o mais próximo aceite (velocidade) ou o padrão (volume u8 inválido).
+        // 999 não é um u8: a velocidade fica no padrão; 250 é, e o volume corta para 100.
         assert_eq!(
             estranho.voice_rate_pct,
             DriverPrefs::default().voice_rate_pct
