@@ -1,5 +1,91 @@
 {
  "modelo_whisper": "large-v3",
- "verificados": 2,
- "suspeitos": {}
+ "verificados": 670,
+ "suspeitos": {
+  "brake.later.35": {
+   "texto": "trava trinta e cinco metros mais tarde.",
+   "ouvido": "Trava 35 metros mais tarde.  Trava 40 metros mais tarde.",
+   "semelhanca": 0.7
+  },
+  "corner.end.19": {
+   "texto": "curva dezanove.",
+   "ouvido": "Curva de Zé Novo",
+   "semelhanca": 0.8,
+   "numeros_em_falta": [
+    "dezanove"
+   ]
+  },
+  "corner.next.12": {
+   "texto": "A seguir, curva doze,",
+   "ouvido": "A seguir, curvadosa.",
+   "semelhanca": 0.86,
+   "numeros_em_falta": [
+    "doze"
+   ]
+  },
+  "lap.end.15": {
+   "texto": "volta quinze.",
+   "ouvido": "Walter Kienz",
+   "semelhanca": 0.5,
+   "numeros_em_falta": [
+    "quinze"
+   ]
+  },
+  "lap.end.19": {
+   "texto": "volta dezanove.",
+   "ouvido": "Voltadzenov.",
+   "semelhanca": 0.8,
+   "numeros_em_falta": [
+    "dezanove"
+   ]
+  },
+  "lap.end.21": {
+   "texto": "volta vinte e um.",
+   "ouvido": "Volta 20.",
+   "semelhanca": 0.81,
+   "numeros_em_falta": [
+    "um"
+   ]
+  },
+  "lap.end.23": {
+   "texto": "volta vinte e três.",
+   "ouvido": "Votavintitris.",
+   "semelhanca": 0.71,
+   "numeros_em_falta": [
+    "tres",
+    "vinte"
+   ]
+  },
+  "limits.count.3": {
+   "texto": "Já tens três avisos de limites de pista.",
+   "ouvido": "Já tens 13 avisos de limites de pista.",
+   "semelhanca": 0.96,
+   "numeros_em_falta": [
+    "tres"
+   ]
+  },
+  "pit.on_lap": {
+   "texto": "Paramos na",
+   "ouvido": "Para a musna.",
+   "semelhanca": 0.73
+  },
+  "speed.carry.60": {
+   "texto": "leva mais velocidade, sessenta no meio,",
+   "ouvido": "Leva mais velocidade se senta no meio.",
+   "semelhanca": 0.97,
+   "numeros_em_falta": [
+    "sessenta"
+   ]
+  },
+  "speed.insteadof.50": {
+   "texto": "em vez de cinquenta.",
+   "ouvido": "Inviste 50.",
+   "semelhanca": 0.67
+  },
+  "speed.insteadof.70": {
+   "texto": "em vez de setenta.",
+   "ouvido": "Investe 70.",
+   "semelhanca": 0.69
+  }
+ }
 }
