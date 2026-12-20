@@ -819,7 +819,6 @@
         "mensal": "Assinar o Pro (mensal)",
         "anual": "Assinar o Pro (anual)"
       },
-      "equipaEmBreve": "O plano Equipa chega em breve.",
       "erros": {
         "em_preparacao": "Os pagamentos ainda estão em preparação.",
         "ja_tem": "Já tens uma subscrição em curso.",
@@ -830,6 +829,13 @@
         "falhou": "Não foi possível abrir o pagamento. Tenta mais tarde.",
         "perfil": "Para pagar precisas de acabar o registo (perfil e morada).",
         "falhouPortal": "Não foi possível abrir a gestão da subscrição. Tenta mais tarde."
+      },
+      "equipaTexto": "Para equipas de liga ou online: tudo o que o Pro tem, para cada piloto da equipa.",
+      "equipaLugares": "3 lugares: tu e mais dois pilotos, que convidas em Gerir a equipa;",
+      "equipaColegas": "cada colega nos lugares da equipa tem as funções do Pro enquanto o teu plano estiver ativo.",
+      "assinarEquipa": {
+        "mensal": "Assinar o Equipa (mensal)",
+        "anual": "Assinar o Equipa (anual)"
       }
     },
     "duelo": {
@@ -981,7 +987,7 @@
         "voltar": "Ir para o painel",
         "planoInativo": "O plano Equipa do dono não está ativo: por agora não se pode entrar nesta equipa."
       },
-      "semPlano": "Para criar uma equipa precisas do plano Equipa, que ainda não está à venda."
+      "semPlano": "Para criar uma equipa precisas do plano Equipa: assina-o em O meu plano."
     }
   },
   "painel": {

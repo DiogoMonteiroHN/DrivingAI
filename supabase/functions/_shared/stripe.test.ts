@@ -18,7 +18,8 @@ test("só chaves de teste", () => {
 test("preços do ambiente e plano de cada preço", () => {
   const env: Record<string, string> = { STRIPE_PRECO_PRO_MENSAL: "price_A1", STRIPE_PRECO_PRO_ANUAL: "price_B2", STRIPE_PRECO_EQUIPA_MENSAL: "price_E1" };
   const p = lerPrecos((k) => env[k]);
-  assert.deepEqual(p, { pro_mensal: "price_A1", pro_anual: "price_B2" });
+  assert.deepEqual(p, { pro_mensal: "price_A1", pro_anual: "price_B2", equipa_mensal: "price_E1" });
+  assert.deepEqual(planoDoPreco("price_E1", p), { plano: "equipa", periodo: "mensal" });
   assert.deepEqual(planoDoPreco("price_B2", p), { plano: "pro", periodo: "anual" });
   assert.equal(planoDoPreco("price_X", p), null);
   assert.equal(planoDoPreco(null, p), null);

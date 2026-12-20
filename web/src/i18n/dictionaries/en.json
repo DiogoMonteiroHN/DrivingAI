@@ -819,7 +819,6 @@
         "mensal": "Subscribe to Pro (monthly)",
         "anual": "Subscribe to Pro (yearly)"
       },
-      "equipaEmBreve": "The Team plan is coming soon.",
       "erros": {
         "em_preparacao": "Payments are still being set up.",
         "ja_tem": "You already have a subscription in progress.",
@@ -830,6 +829,13 @@
         "falhou": "We couldn't open the payment. Try again later.",
         "perfil": "To pay you need to finish signing up (profile and address).",
         "falhouPortal": "We couldn't open subscription management. Try again later."
+      },
+      "equipaTexto": "For league or online teams: everything Pro has, for every driver on the team.",
+      "equipaLugares": "3 seats: you and two more drivers, whom you invite under Manage team;",
+      "equipaColegas": "every teammate in the team's seats gets the Pro features while your plan is active.",
+      "assinarEquipa": {
+        "mensal": "Subscribe to Team (monthly)",
+        "anual": "Subscribe to Team (yearly)"
       }
     },
     "duelo": {
@@ -981,7 +987,7 @@
         "voltar": "Go to the dashboard",
         "planoInativo": "The owner's Team plan isn't active: you can't join this team for now."
       },
-      "semPlano": "To create a team you need the Team plan, which isn't on sale yet."
+      "semPlano": "To create a team you need the Team plan: subscribe under My plan."
     }
   },
   "painel": {
