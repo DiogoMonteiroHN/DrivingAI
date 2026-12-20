@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { HTML_LANG, type Locale } from "@/i18n/config";
 import { type EstadoDebrief, falarComEngenheiro } from "./debrief-acoes";
 
 type Textos = {
@@ -9,7 +10,8 @@ type Textos = {
   tipos: Record<string, string>;
   erros: Record<string, string>;
   voz: {
-    ouvir: string; parar: string; aCarregar: string; lerAlto: string; falar: string; aOuvir: string; notaMic: string;
+    ouvir: string; ouvirRotulo: string; parar: string; aCarregar: string; lerAlto: string; falar: string; aOuvir: string;
+    notaMic: string;
     erros: Record<string, string>;
   };
 };
@@ -27,7 +29,6 @@ function construtorReconhecimento(): ConstrutorReconhecimento | null {
   const w = window as unknown as { SpeechRecognition?: ConstrutorReconhecimento; webkitSpeechRecognition?: ConstrutorReconhecimento };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
-const LINGUA_HTML: Record<string, string> = { pt: "pt-PT", br: "pt-BR", es: "es-ES", en: "en-GB" };
 const CHAVE_LER_ALTO = "lapsmate-debrief-ler-alto";
 const EVENTO_LER_ALTO = "lapsmate-ler-alto";
 
@@ -49,40 +50,63 @@ function subscreverLerAlto(avisar: () => void) {
 }
 const semSubscricao = () => () => {};
 
-/** Ouvir as respostas do engenheiro (voz da ElevenLabs, pelo servidor). */
+/** Ouvir as respostas do engenheiro (voz da ElevenLabs, pelo servidor). Um pedido de cada
+ *  vez: parar, pedir outro ou sair da página cancela o que estiver a carregar e liberta o som. */
 function useVoz(lang: string, sessao: string) {
   const [aTocar, setATocar] = useState<number | null>(null);
   const [aCarregar, setACarregar] = useState<number | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
+  const pedido = useRef<AbortController | null>(null);
   const parar = useCallback(() => {
-    audio.current?.pause();
-    if (audio.current?.src) URL.revokeObjectURL(audio.current.src);
+    pedido.current?.abort();
+    pedido.current = null;
+    const a = audio.current;
     audio.current = null;
+    if (a) {
+      a.onended = null;
+      a.pause();
+      URL.revokeObjectURL(a.src);
+    }
     setATocar(null);
+    setACarregar(null);
   }, []);
   const ouvir = useCallback(async (id: number) => {
     parar();
     setErro(null);
+    const ctrl = new AbortController();
+    pedido.current = ctrl;
     setACarregar(id);
+    let url: string | null = null;
     try {
-      const r = await fetch(`/${lang}/conta/sessoes/${sessao}/debrief/voz?m=${id}`, { cache: "no-store" });
+      const r = await fetch(`/${lang}/conta/sessoes/${sessao}/debrief/voz?m=${id}`, { cache: "no-store", signal: ctrl.signal });
       if (!r.ok) {
         const j = (await r.json().catch(() => null)) as { erro?: string } | null;
-        setErro(j?.erro ?? "falhou");
+        if (pedido.current === ctrl) setErro(j?.erro ?? "falhou");
         return;
       }
-      const url = URL.createObjectURL(await r.blob());
+      const som = await r.blob();
+      // Entretanto mandaram parar, pediram outro ou saíram da página: não toca.
+      if (pedido.current !== ctrl) return;
+      url = URL.createObjectURL(som);
       const a = new Audio(url);
       audio.current = a;
-      a.onended = () => parar();
+      a.onended = () => {
+        if (audio.current === a) parar();
+      };
       setATocar(id);
       await a.play();
-    } catch {
-      setErro("falhou");
+    } catch (e) {
+      if (pedido.current !== ctrl) return;
+      // O Safari não deixa tocar sozinho (sem um toque): pede para tocar em Ouvir.
+      setErro(e instanceof DOMException && e.name === "NotAllowedError" ? "bloqueado" : "falhou");
+      if (audio.current === null && url) URL.revokeObjectURL(url);
       parar();
     } finally {
-      setACarregar(null);
+      if (pedido.current === ctrl) {
+        pedido.current = null;
+        setACarregar(null);
+      }
     }
   }, [lang, sessao, parar]);
   useEffect(() => parar, [parar]);
@@ -104,7 +128,7 @@ export function Debrief({ lang, sessao, inicial, semPlano, t }: {
   const lerAlto = useSyncExternalStore(subscreverLerAlto, lerLerAlto, () => false);
   const temMic = useSyncExternalStore(semSubscricao, () => construtorReconhecimento() !== null, () => false);
   const [aOuvir, setAOuvir] = useState(false);
-  const [erroMic, setErroMic] = useState(false);
+  const [erroMic, setErroMic] = useState<string | null>(null);
   const rec = useRef<Reconhecimento | null>(null);
   useEffect(() => () => rec.current?.stop(), []);
   // Resposta nova (mais mensagens do que antes) sem erro: limpa a caixa e volta a pôr lá o
@@ -119,7 +143,7 @@ export function Debrief({ lang, sessao, inicial, semPlano, t }: {
       caixa.current.value = "";
       caixa.current.focus();
     }
-    if (lerAlto && ultima?.papel === "engenheiro" && typeof ultima.id === "number") void voz.ouvir(ultima.id);
+    if (lerAlto && !semPlano && ultima?.papel === "engenheiro" && typeof ultima.id === "number") void voz.ouvir(ultima.id);
     // Só quando chega uma resposta nova (não quando muda a opção).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [n, estado.erro]);
@@ -140,9 +164,9 @@ export function Debrief({ lang, sessao, inicial, semPlano, t }: {
     }
     const C = construtorReconhecimento();
     if (!C) return;
-    setErroMic(false);
+    setErroMic(null);
     const r = new C();
-    r.lang = LINGUA_HTML[lang] ?? "pt-PT";
+    r.lang = HTML_LANG[lang as Locale] ?? "pt-PT";
     r.interimResults = false;
     r.continuous = false;
     r.onresult = (e) => {
@@ -154,7 +178,8 @@ export function Debrief({ lang, sessao, inicial, semPlano, t }: {
       }
     };
     r.onerror = (e) => {
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") setErroMic(true);
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") setErroMic("micNegado");
+      else if (e.error === "no-speech" || e.error === "audio-capture" || e.error === "network") setErroMic("micNada");
     };
     r.onend = () => {
       setAOuvir(false);
@@ -204,19 +229,21 @@ export function Debrief({ lang, sessao, inicial, semPlano, t }: {
   return (
     <div className="flex flex-col gap-4">
       <ol className="flex flex-col gap-3" aria-live="polite" aria-relevant="additions">
-        {estado.mensagens.map((m, i) => (
+        {estado.mensagens.map((m, i, todas) => (
           <li
             key={i}
             className={`max-w-prose rounded-lg p-3 ${m.papel === "engenheiro" ? "bg-fundo" : "self-end border border-linha"}`}
           >
             <p className="text-sm font-semibold text-texto-3">{m.papel === "engenheiro" ? t.engenheiro : t.piloto}</p>
             <p className="whitespace-pre-line">{m.texto}</p>
-            {m.papel === "engenheiro" && typeof m.id === "number" && (
+            {!semPlano && m.papel === "engenheiro" && typeof m.id === "number" && (
               <button
                 type="button"
-                onClick={() => (voz.aTocar === m.id ? voz.parar() : void voz.ouvir(m.id!))}
-                disabled={voz.aCarregar !== null}
-                className="mt-1 min-h-11 cursor-pointer underline disabled:cursor-wait disabled:opacity-60"
+                onClick={() => (voz.aTocar === m.id || voz.aCarregar === m.id ? voz.parar() : void voz.ouvir(m.id!))}
+                aria-label={voz.aTocar === m.id || voz.aCarregar === m.id
+                  ? undefined
+                  : t.voz.ouvirRotulo.replace("{n}", String(todas.slice(0, i + 1).filter((x) => x.papel === "engenheiro").length))}
+                className="mt-1 min-h-11 cursor-pointer underline"
               >
                 {voz.aCarregar === m.id ? t.voz.aCarregar : voz.aTocar === m.id ? t.voz.parar : t.voz.ouvir}
               </button>
@@ -225,10 +252,12 @@ export function Debrief({ lang, sessao, inicial, semPlano, t }: {
         ))}
       </ol>
       {voz.erro && <p role="alert" className="border-l-4 border-vermelho-dado p-3">{t.voz.erros[voz.erro] ?? t.voz.erros.falhou}</p>}
-      <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2">
-        <input type="checkbox" checked={lerAlto} onChange={(e) => mudarLerAlto(e.target.checked)} className="size-5" />
-        {t.voz.lerAlto}
-      </label>
+      {!semPlano && (
+        <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2">
+          <input type="checkbox" checked={lerAlto} onChange={(e) => mudarLerAlto(e.target.checked)} className="size-5" />
+          {t.voz.lerAlto}
+        </label>
+      )}
       {estado.decisoes.length > 0 && (
         <div>
           <h3 className="font-titulo text-xl font-bold">{t.decisoes}</h3>
@@ -255,14 +284,13 @@ export function Debrief({ lang, sessao, inicial, semPlano, t }: {
           className="w-full rounded-lg border border-linha-forte bg-fundo p-3"
         />
         {erro}
-        {erroMic && <p role="alert" className="border-l-4 border-vermelho-dado p-3">{t.voz.erros.micNegado}</p>}
+        {erroMic && <p role="alert" className="border-l-4 border-vermelho-dado p-3">{t.voz.erros[erroMic]}</p>}
         <div className="flex flex-wrap gap-3">
           <button type="submit" disabled={aEnviar} className={botao}>{t.enviar}</button>
           {temMic && (
             <button
               type="button"
               onClick={falar}
-              aria-pressed={aOuvir}
               className="min-h-11 w-fit cursor-pointer rounded-lg border border-linha-forte px-4"
             >
               {aOuvir ? t.voz.aOuvir : t.voz.falar}

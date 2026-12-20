@@ -202,12 +202,13 @@
         },
         "voz": {
           "ouvir": "Listen",
+          "ouvirRotulo": "Listen to your engineer's reply {n}",
           "parar": "Stop",
           "aCarregar": "Preparing the voice…",
           "lerAlto": "Read your engineer's replies aloud",
           "falar": "Speak",
           "aOuvir": "Listening… tap to stop",
-          "notaMic": "Speech recognition is done by your browser. We don't keep the audio; check the text before you send it.",
+          "notaMic": "Speech recognition is done by your browser, which may send your voice to its provider (for example, Google in Chrome) to turn it into text. We don't receive or keep the audio; check the text before you send it.",
           "erros": {
             "plano": "Your engineer's voice is part of the Pro and Team plans.",
             "limite": "You've reached the voice limit for now. Try again later.",
@@ -217,7 +218,9 @@
             "sessao": "You've been signed out. Sign in again.",
             "mensagem": "Couldn't play the voice. Try again.",
             "origem": "Couldn't play the voice. Try again.",
-            "pedido": "Couldn't play the voice. Try again."
+            "pedido": "Couldn't play the voice. Try again.",
+            "bloqueado": "Your browser didn't let the voice play on its own. Tap Listen.",
+            "micNada": "I didn't hear anything. Check your microphone and try again."
           }
         }
       }

@@ -8,9 +8,14 @@ export const TAXA = 24_000;
 /** Parte o texto em pedaços de até `max` caracteres, sem cortar frases quando dá (depois
  *  palavras; só uma palavra gigante se corta a meio). */
 export function partirTexto(texto: string, max = MAX_PEDACO): string[] {
-  const limpo = texto.replace(/\s+/g, " ").trim();
+  // Sem caracteres invisíveis (a função voz recusa-os) e com os espaços juntos.
+  const limpo = texto
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!limpo) return [];
-  const frases = limpo.match(/[^.!?…]+[.!?…]+["»”)]*\s*|[^.!?…]+$/g) ?? [limpo];
+  // Fim de frase: pontuação seguida de espaço ou do fim (o "0.3" e o "1,5" não partem).
+  const frases = limpo.split(/(?<=[.!?…]["»”)]*)\s+/);
   const out: string[] = [];
   let atual = "";
   const juntar = (p: string) => {

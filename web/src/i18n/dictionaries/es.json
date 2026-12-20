@@ -202,12 +202,13 @@
         },
         "voz": {
           "ouvir": "Escuchar",
+          "ouvirRotulo": "Escuchar la respuesta {n} del ingeniero",
           "parar": "Parar",
           "aCarregar": "Preparando la voz…",
           "lerAlto": "Leer en voz alta las respuestas del ingeniero",
           "falar": "Hablar",
           "aOuvir": "Te escucho… toca para parar",
-          "notaMic": "El reconocimiento de voz lo hace tu navegador. No guardamos el audio; revisa el texto antes de enviarlo.",
+          "notaMic": "El reconocimiento de voz lo hace tu navegador, que puede enviar tu voz a su proveedor (por ejemplo, Google en Chrome) para pasarla a texto. Nosotros no recibimos ni guardamos el audio; revisa el texto antes de enviarlo.",
           "erros": {
             "plano": "La voz del ingeniero es de los planes Pro y Equipo.",
             "limite": "Has llegado al límite de voz por ahora. Inténtalo más tarde.",
@@ -217,7 +218,9 @@
             "sessao": "Tu sesión ha terminado. Vuelve a entrar.",
             "mensagem": "No se ha podido reproducir la voz. Vuelve a intentarlo.",
             "origem": "No se ha podido reproducir la voz. Vuelve a intentarlo.",
-            "pedido": "No se ha podido reproducir la voz. Vuelve a intentarlo."
+            "pedido": "No se ha podido reproducir la voz. Vuelve a intentarlo.",
+            "bloqueado": "El navegador no ha dejado que la voz suene sola. Toca en Escuchar.",
+            "micNada": "No he oído nada. Comprueba el micrófono y vuelve a intentarlo."
           }
         }
       }

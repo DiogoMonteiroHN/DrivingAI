@@ -17,6 +17,11 @@ test("partirTexto: frases inteiras até ao máximo", () => {
   assert.equal(p.join(" "), longo.trim());
 });
 
+test("partirTexto: decimais e invisíveis", () => {
+  assert.deepEqual(partirTexto("You lost 0.3 s in turn 6. Brake 1.5 m later.", 30), ["You lost 0.3 s in turn 6.", "Brake 1.5 m later."]);
+  assert.deepEqual(partirTexto("Curva\u200b 6:\u200e 0,3 s."), ["Curva 6: 0,3 s."]);
+});
+
 test("pcmParaWav: cabeçalho certo e dados juntos", () => {
   const wav = pcmParaWav([new Uint8Array([1, 2]), new Uint8Array([3, 4, 5, 6])]);
   const v = new DataView(wav.buffer);

@@ -41,30 +41,36 @@ export async function GET(req: Request, ctx: RouteContext<"/[lang]/conta/sessoes
   const token = s.session?.access_token;
   if (!token) return erro(401, "sessao");
 
-  const pedacos: Uint8Array[] = [];
-  let total = 0;
-  for (const texto of partirTexto(msg.texto as string, MAX_PEDACO)) {
+  // Os pedaços pedem-se ao mesmo tempo (cada um conta 1 pedido no limite por minuto da voz).
+  const textos = partirTexto(msg.texto as string, MAX_PEDACO);
+  type Pedaco = { som: Uint8Array } | { erro: Response };
+  const pedir = async (texto: string): Promise<Pedaco> => {
     let r: Response;
     try {
       r = await fetch(`${url}/functions/v1/voz`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, apikey: anon, "Content-Type": "application/json" },
         body: JSON.stringify({ texto, lingua: HTML_LANG[lang] }),
-        signal: AbortSignal.timeout(20_000),
+        signal: AbortSignal.timeout(30_000),
         cache: "no-store",
       });
     } catch {
-      return erro(503, "falhou");
+      return { erro: erro(503, "falhou") };
     }
-    if (r.status === 403) return erro(403, "plano");
-    if (r.status === 429) return erro(429, "limite");
-    if (r.status === 503) return erro(503, "configurar");
-    if (!r.ok || r.headers.get("content-type") !== "application/octet-stream") return erro(502, "falhou");
+    if (r.status === 401) return { erro: erro(401, "sessao") };
+    if (r.status === 403) return { erro: erro(403, "plano") };
+    if (r.status === 429) return { erro: erro(429, "limite") };
+    if (r.status === 503) return { erro: erro(503, "configurar") };
+    if (!r.ok || !(r.headers.get("content-type") ?? "").startsWith("application/octet-stream")) return { erro: erro(502, "falhou") };
     const som = new Uint8Array(await r.arrayBuffer());
-    total += som.byteLength;
-    if (som.byteLength === 0 || som.byteLength % 2 !== 0 || total > MAX_SOM) return erro(502, "falhou");
-    pedacos.push(som);
-  }
+    if (som.byteLength === 0 || som.byteLength % 2 !== 0 || som.byteLength > MAX_SOM) return { erro: erro(502, "falhou") };
+    return { som };
+  };
+  const resultados = await Promise.all(textos.map(pedir));
+  const falhou = resultados.find((x): x is { erro: Response } => "erro" in x);
+  if (falhou) return falhou.erro;
+  const pedacos = resultados.map((x) => (x as { som: Uint8Array }).som);
+  if (pedacos.reduce((n, p) => n + p.byteLength, 0) > MAX_SOM) return erro(502, "falhou");
   if (pedacos.length === 0) return erro(404, "mensagem");
   const wav = pcmParaWav(pedacos);
   return new NextResponse(new Blob([wav as Uint8Array<ArrayBuffer>]), {
@@ -72,5 +78,6 @@ export async function GET(req: Request, ctx: RouteContext<"/[lang]/conta/sessoes
   });
 }
 
-// Até 4 pedaços de 20 s cada (2 000 caracteres): dá folga dentro de 90 s.
-export const maxDuration = 90;
+// Os pedaços (até 7 numa resposta de 2 000 caracteres) pedem-se ao mesmo tempo, cada um com
+// 30 s no máximo: 60 s chegam.
+export const maxDuration = 60;

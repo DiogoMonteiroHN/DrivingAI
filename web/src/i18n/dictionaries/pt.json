@@ -202,12 +202,13 @@
         },
         "voz": {
           "ouvir": "Ouvir",
+          "ouvirRotulo": "Ouvir a resposta {n} do engenheiro",
           "parar": "Parar",
           "aCarregar": "A preparar a voz…",
           "lerAlto": "Ler as respostas do engenheiro em voz alta",
           "falar": "Falar",
           "aOuvir": "A ouvir-te… toca para parar",
-          "notaMic": "O reconhecimento de voz é feito pelo teu browser. Não guardamos o áudio; revê o texto antes de enviar.",
+          "notaMic": "O reconhecimento de voz é feito pelo teu browser, que pode enviar a tua voz ao seu fornecedor (por exemplo, a Google no Chrome) para a passar a texto. Nós não recebemos nem guardamos o áudio; revê o texto antes de enviar.",
           "erros": {
             "plano": "A voz do engenheiro é dos planos Pro e Equipa.",
             "limite": "Chegaste ao limite de voz por agora. Tenta mais tarde.",
@@ -217,7 +218,9 @@
             "sessao": "A tua sessão terminou. Entra outra vez.",
             "mensagem": "Não foi possível tocar a voz. Tenta de novo.",
             "origem": "Não foi possível tocar a voz. Tenta de novo.",
-            "pedido": "Não foi possível tocar a voz. Tenta de novo."
+            "pedido": "Não foi possível tocar a voz. Tenta de novo.",
+            "bloqueado": "O browser não deixou a voz tocar sozinha. Toca em Ouvir.",
+            "micNada": "Não ouvi nada. Verifica o microfone e tenta de novo."
           }
         }
       }
