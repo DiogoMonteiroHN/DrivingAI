@@ -14,6 +14,7 @@ pub mod packets;
 mod reader;
 
 pub use packets::{
+    car_setups::{CarSetup, PacketCarSetups},
     car_telemetry::{CarTelemetry, PacketCarTelemetry},
     event::{Event, PacketEvent, buttons},
     lap_data::{LapData, PacketLapData},
@@ -130,6 +131,7 @@ impl PacketId {
             PacketId::LapData => Some(1399),
             PacketId::Event => Some(45),
             PacketId::CarTelemetry => Some(1448),
+            PacketId::CarSetups => Some(1233),
             _ => None,
         }
     }
@@ -185,6 +187,7 @@ pub enum Packet {
     LapData(Box<PacketLapData>),
     Event(PacketEvent),
     CarTelemetry(Box<PacketCarTelemetry>),
+    CarSetups(Box<PacketCarSetups>),
     Other { header: Header, id: PacketId },
 }
 
@@ -219,6 +222,9 @@ pub fn parse(buf: &[u8]) -> Result<Packet, ParseError> {
         PacketId::Event => Packet::Event(packets::event::read(header, &mut r)?),
         PacketId::CarTelemetry => {
             Packet::CarTelemetry(Box::new(packets::car_telemetry::read(header, &mut r)?))
+        }
+        PacketId::CarSetups => {
+            Packet::CarSetups(Box::new(packets::car_setups::read(header, &mut r)?))
         }
         other => Packet::Other { header, id: other },
     })
