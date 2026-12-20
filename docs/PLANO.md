@@ -111,6 +111,13 @@ Depois da sessão ou da corrida, o piloto abre o site e **fala com o engenheiro 
 - **Opções técnicas (a avaliar por custo e latência):** agente de voz gerido (ex.: ElevenLabs Agents), ou pipeline próprio (STT + LLM com ferramentas + TTS) numa função da Vercel. Mesmo LLM e regras do engenheiro de setup.
 - **Plano e custos:** Pro e Equipa, com limite de minutos de voz por mês (texto sem limite apertado); medir custo por minuto na Fase 2.
 - **Privacidade:** coberto pelos Termos e pela Política de Privacidade aceites no registo (ver `docs/legal/privacidade.md`); o browser pede sempre a permissão técnica do microfone; gravações de voz não guardadas por defeito.
+- **Como ficou feito (decidido pelo Claude, 20/12 — o Diogo pode mudar):**
+  - **Onde:** um bloco "Debrief com o engenheiro" na página de cada sessão do site.
+  - **Modelo:** Claude, da Anthropic (`claude-opus-5-5`, esforço baixo), chamado pelo servidor da Vercel. A chave fica em `ANTHROPIC_API_KEY`; o modelo pode mudar-se com `DEBRIEF_MODELO`.
+  - **Dados:** os dados da sessão vão em texto, já resumidos, em vez de ferramentas de leitura: voltas, setores, volta ideal, curva a curva e as decisões dos debriefs anteriores na mesma pista. É mais barato, e o engenheiro só pode usar esses números.
+  - **Decisões:** cada resposta traz no máximo 3 decisões (setup, treino, alvo ou nota), com no máximo 10 por sessão.
+  - **Planos e limites:** só nos planos pagos, como a voz da ElevenLabs. Limites (proposta, a afinar no beta): 6 respostas por minuto e 30 por dia por piloto, 20 mensagens do piloto por sessão, e um teto de 2 000 respostas por hora para todos.
+  - **Primeiro só texto:** a voz (microfone e ElevenLabs) vem num segundo passo.
 
 ### 4.9 Voz à medida do piloto
 - **Velocidade da fala** (ex.: 0,8× a 1,5×), **volume** (independente do jogo) e **quantidade de conversa** (silencioso · só essencial · treinador) — nas definições da app e **por voz**, a qualquer momento: "fala mais depressa", "mais devagar", "mais alto", "mais baixo", "só o essencial".
