@@ -179,6 +179,18 @@ Ainda só os testes as usam; aparecem quando o rádio estiver ligado. São ditas
 | `aoVivo.ligado` | ligado ao agente | conectado ao agente | conectado al agente | connected to the agent |
 | `aoVivo.semLigacao` | sem ligação ao agente — nova tentativa em {s} s | sem conexão com o agente — nova tentativa em {s} s | sin conexión con el agente — nuevo intento en {s} s | no connection to the agent — retrying in {s} s |
 | `aoVivo.aTentar` | sem ligação — a tentar de novo… | sem conexão — tentando de novo… | sin conexión — reintentando… | no connection — retrying… |
+| `aoVivo.equipa` | Ver equipa | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `aoVivo.equipa.semObs` | Sem observações | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `aoVivo.equipa.naoDito` | não dito | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `aoVivo.equipa.performance` | Performance | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `aoVivo.equipa.spotter` | Spotter | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `aoVivo.equipa.diretor` | Diretor desportivo | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `aoVivo.equipa.pneus` | Pneus | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `aoVivo.equipa.energia` | Energia | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `aoVivo.equipa.estratega` | Estratega | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `aoVivo.equipa.meteorologia` | Meteorologia | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `aoVivo.equipa.setup` | Setup | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `aoVivo.equipa.sistemas` | Sistemas | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
 
 ## Verificação do PC (`agent/crates/syscheck/src/`)
 
