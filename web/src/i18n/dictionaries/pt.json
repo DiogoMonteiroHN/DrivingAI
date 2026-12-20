@@ -659,6 +659,58 @@
       "cartaoLugar": "{pos}.º de {total}",
       "nota": "Contam só voltas válidas para o jogo, com o tempo oficial, enviadas pela app com o ficheiro da telemetria, de sessões começadas na semana (ou na véspera) nesta pista, com este carro e nestas condições, e que chegaram dentro da semana (de segunda a segunda, em hora UTC; uma volta enviada depois, por exemplo sem internet, já não conta). Tempos abaixo do mínimo do desafio ficam de fora. Desempate: quem enviou o tempo primeiro.",
       "premios": "Prémios: em preparação."
+    },
+    "minhaEquipa": {
+      "titulo": "Gerir a equipa",
+      "oks": {
+        "criada": "Equipa criada.",
+        "convite": "Convite criado: copia o link e envia-o a um colega.",
+        "removido": "Membro removido.",
+        "apagada": "Equipa apagada.",
+        "saiu": "Saíste da equipa."
+      },
+      "erros": {
+        "plano": "Para criar uma equipa e convidar colegas precisas do plano Equipa ativo.",
+        "ja_tem": "Já tens uma equipa.",
+        "sem_equipa": "Ainda não tens uma equipa.",
+        "muitos": "Já tens 10 convites por usar. Cancela algum primeiro.",
+        "convite": "Este convite não serve: já foi usado, expirou ou não existe.",
+        "ja_membro": "Já és membro desta equipa.",
+        "cheia": "A equipa já não tem lugares livres.",
+        "nome": "O nome tem de ter entre 1 e 60 caracteres.",
+        "confirmar": "Marca a confirmação para apagar a equipa.",
+        "falhou": "Não foi possível fazer isso. Tenta mais tarde."
+      },
+      "criar": "Criar uma equipa",
+      "criarTexto": "Com o plano Equipa crias uma equipa com 3 lugares: tu e mais dois pilotos. Enquanto o teu plano estiver ativo, os colegas nos lugares da equipa têm o mesmo que o Pro.",
+      "nome": "Nome da equipa",
+      "criarBotao": "Criar equipa",
+      "planoInativo": "O plano Equipa não está ativo: os colegas não têm as funções pagas e não podes criar convites.",
+      "lugares": "{n} de {total} lugares ocupados.",
+      "dono": "dono",
+      "desde": "Desde {data}",
+      "semLugar": "fora dos lugares pagos",
+      "remover": "Remover",
+      "removerRotulo": "Remover {nome} da equipa",
+      "convites": "Convites",
+      "convitesTexto": "Cada link serve uma vez e dura 7 dias. Envia-o só a quem queres na equipa.",
+      "expira": "Expira a {data}",
+      "cancelar": "Cancelar convite",
+      "novoConvite": "Criar convite",
+      "apagar": "Apagar a equipa",
+      "apagarTexto": "Os colegas saem da equipa e deixam de ter as funções pagas por ela. As sessões de cada um não são apagadas.",
+      "confirmo": "Quero apagar a equipa",
+      "apagarBotao": "Apagar equipa",
+      "outras": "Equipas de que és membro",
+      "sair": "Sair",
+      "convite": {
+        "titulo": "Convite para a equipa {equipa}",
+        "texto": "{dono} convidou-te para a equipa. Ao entrar, os colegas passam a ver o teu nome público e as tuas voltas feitas enquanto equipa.",
+        "entrar": "Entrar na equipa",
+        "invalido": "Convite inválido",
+        "invalidoTexto": "Este convite já foi usado, expirou ou não existe. Pede um novo ao dono da equipa.",
+        "voltar": "Ir para o painel"
+      }
     }
   },
   "painel": {
@@ -709,7 +761,8 @@
       "convites": "Convites",
       "paginaPublica": "Página pública",
       "desafioSemanal": "Desafio semanal",
-      "desafiosSemanais": "Desafios semanais"
+      "desafiosSemanais": "Desafios semanais",
+      "minhaEquipa": "Gerir a equipa"
     },
     "planos": {
       "gratis": "Plano grátis",

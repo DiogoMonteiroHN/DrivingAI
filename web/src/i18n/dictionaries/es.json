@@ -659,6 +659,58 @@
       "cartaoLugar": "{pos}.º de {total}",
       "nota": "Solo cuentan vueltas válidas para el juego, con el tiempo oficial, enviadas por la app con el archivo de telemetría, de sesiones empezadas en la semana (o la víspera) en este circuito, con este coche y en estas condiciones, y que llegaron dentro de la semana (de lunes a lunes, en hora UTC; una vuelta enviada después, por ejemplo sin internet, ya no cuenta). Los tiempos por debajo del mínimo del desafío quedan fuera. Desempate: quien envió el tiempo primero.",
       "premios": "Premios: en preparación."
+    },
+    "minhaEquipa": {
+      "titulo": "Gestionar el equipo",
+      "oks": {
+        "criada": "Equipo creado.",
+        "convite": "Invitación creada: copia el enlace y envíaselo a un compañero.",
+        "removido": "Miembro eliminado.",
+        "apagada": "Equipo eliminado.",
+        "saiu": "Has salido del equipo."
+      },
+      "erros": {
+        "plano": "Para crear un equipo e invitar a compañeros necesitas el plan Equipo activo.",
+        "ja_tem": "Ya tienes un equipo.",
+        "sem_equipa": "Todavía no tienes un equipo.",
+        "muitos": "Ya tienes 10 invitaciones sin usar. Cancela alguna primero.",
+        "convite": "Esta invitación no sirve: ya se ha usado, ha caducado o no existe.",
+        "ja_membro": "Ya eres miembro de este equipo.",
+        "cheia": "El equipo ya no tiene plazas libres.",
+        "nome": "El nombre debe tener entre 1 y 60 caracteres.",
+        "confirmar": "Marca la confirmación para eliminar el equipo.",
+        "falhou": "No se ha podido hacer. Inténtalo más tarde."
+      },
+      "criar": "Crear un equipo",
+      "criarTexto": "Con el plan Equipo creas un equipo con 3 plazas: tú y dos pilotos más. Mientras tu plan esté activo, los compañeros en las plazas del equipo tienen lo mismo que el Pro.",
+      "nome": "Nombre del equipo",
+      "criarBotao": "Crear equipo",
+      "planoInativo": "El plan Equipo no está activo: los compañeros no tienen las funciones de pago y no puedes crear invitaciones.",
+      "lugares": "{n} de {total} plazas ocupadas.",
+      "dono": "propietario",
+      "desde": "Desde el {data}",
+      "semLugar": "fuera de las plazas de pago",
+      "remover": "Eliminar",
+      "removerRotulo": "Eliminar a {nome} del equipo",
+      "convites": "Invitaciones",
+      "convitesTexto": "Cada enlace sirve una vez y dura 7 días. Envíalo solo a quien quieras en el equipo.",
+      "expira": "Caduca el {data}",
+      "cancelar": "Cancelar invitación",
+      "novoConvite": "Crear invitación",
+      "apagar": "Eliminar el equipo",
+      "apagarTexto": "Los compañeros salen del equipo y dejan de tener las funciones de pago que les daba. Las sesiones de cada uno no se borran.",
+      "confirmo": "Quiero eliminar el equipo",
+      "apagarBotao": "Eliminar equipo",
+      "outras": "Equipos de los que eres miembro",
+      "sair": "Salir",
+      "convite": {
+        "titulo": "Invitación al equipo {equipa}",
+        "texto": "{dono} te ha invitado al equipo. Al entrar, los compañeros podrán ver tu nombre público y tus vueltas hechas como equipo.",
+        "entrar": "Entrar en el equipo",
+        "invalido": "Invitación no válida",
+        "invalidoTexto": "Esta invitación ya se ha usado, ha caducado o no existe. Pide una nueva al propietario del equipo.",
+        "voltar": "Ir al panel"
+      }
     }
   },
   "painel": {
@@ -709,7 +761,8 @@
       "convites": "Invitaciones",
       "paginaPublica": "Página pública",
       "desafioSemanal": "Desafío semanal",
-      "desafiosSemanais": "Desafíos semanales"
+      "desafiosSemanais": "Desafíos semanales",
+      "minhaEquipa": "Gestionar el equipo"
     },
     "planos": {
       "gratis": "Plan gratuito",

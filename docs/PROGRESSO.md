@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**19 de 63 passos feitos** · 30 em curso · 14 por fazer · progresso médio **67%** (média simples: todos os passos pesam o mesmo).
+**19 de 63 passos feitos** · 31 em curso · 13 por fazer · progresso médio **68%** (média simples: todos os passos pesam o mesmo).
 
-`█████████████░░░░░░░` 67%
+`██████████████░░░░░░` 68%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -18,7 +18,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 83% |
 | 2 · Cloud e painel | 4/8 | `█████████░` 93% |
 | 3 · Engenheiro com IA | 0/14 | `██████░░░░` 59% |
-| 4 · Venda | 0/10 | `███░░░░░░░` 27% |
+| 4 · Venda | 0/10 | `███░░░░░░░` 32% |
 | 5 · Mais jogos | 0/4 | `░░░░░░░░░░` 0% |
 | 6 · Línguas e vozes | 1/7 | `█████████░` 87% |
 
@@ -46,6 +46,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Stripe; faturação; Super Admin** (10%) — Super Admin criado (o Diogo, com 2FA) pela página de arranque, que se fecha sozinha (#96). Falta: Stripe; faturação; validação fiscal na compra
 - 🔄 **Site de vendas (4 línguas; claro/escuro; cookies; pixels)** (70%) — Publicado na Vercel ligado ao Supabase; entrar, 2FA, registo, ligar o PC; design novo em todas as páginas da conta e do Super Admin pela sessão de design: Hub, Sessões, Progresso, Equipa, Licença, Desafios, PCs, Voz, Relatórios e detalhe da sessão (#113, #116, #137, #141–#144); sino e novidades; cartão público da licença (#158); biblioteca de setups com partilhar, copiar e avaliar (#169, #178). Falta: domínio; preços; páginas legais; cookies e pixels
 - 🔄 **Convites e cartões para partilhar** (50%) — Link de convite por piloto, registo de quem convidou (só a contagem é visível) e cartão da licença em 4:5 e 9:16 com o link. Falta: recompensas (com os pagamentos), QR, cartões de feitos
+- 🔄 **Plano Equipa** (50%) — Criar a equipa (3 lugares), convidar com links de uso único, entrar, sair, remover e apagar; só os lugares pagos têm as funções pagas. Falta: comprar o plano Equipa no Stripe (depois do 4.1); lugares extra
 - 🔄 **Página pública: classificações e setups** (60%) — Página do piloto com o que ele escolhe (melhor/última volta, datas, licença, país, pistas), classificações por jogo, pista e condição; biblioteca de setups já existia (#169, #178). Falta: verificar os tempos; filtros por nível e carro; evolução do mês
 - 🔄 **Páginas legais automáticas** (80%) — Termos, Privacidade e Cookies nas 4 línguas, escritos a partir do que o produto faz hoje, com aceitação no registo (#193); dados da empresa no Super Admin preenchem as páginas (#195). Falta: o Diogo preencher os dados da empresa; revisão por um jurista; contratos com os prestadores
 - 🔄 **Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB)** (80%) — Glossário de corrida e rádio para PT-PT, PT-BR, ES-ES e EN-GB, e termos do produto (site e app) com regras de escrita (docs/localizacao/glossario-corrida.md). Falta: revisão por um nativo de cada país
@@ -124,7 +125,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 1 | Stripe; faturação; Super Admin | 10 | Super Admin criado (o Diogo, com 2FA) pela página de arranque, que se fecha sozinha (#96). Falta: Stripe; faturação; validação fiscal na compra |
 | 🔄 | 2 | Site de vendas (4 línguas; claro/escuro; cookies; pixels) | 70 | Publicado na Vercel ligado ao Supabase; entrar, 2FA, registo, ligar o PC; design novo em todas as páginas da conta e do Super Admin pela sessão de design: Hub, Sessões, Progresso, Equipa, Licença, Desafios, PCs, Voz, Relatórios e detalhe da sessão (#113, #116, #137, #141–#144); sino e novidades; cartão público da licença (#158); biblioteca de setups com partilhar, copiar e avaliar (#169, #178). Falta: domínio; preços; páginas legais; cookies e pixels |
 | 🔄 | 3 | Convites e cartões para partilhar | 50 | Link de convite por piloto, registo de quem convidou (só a contagem é visível) e cartão da licença em 4:5 e 9:16 com o link. Falta: recompensas (com os pagamentos), QR, cartões de feitos |
-| ⬜ | 4 | Plano Equipa | 0 |  |
+| 🔄 | 4 | Plano Equipa | 50 | Criar a equipa (3 lugares), convidar com links de uso único, entrar, sair, remover e apagar; só os lugares pagos têm as funções pagas. Falta: comprar o plano Equipa no Stripe (depois do 4.1); lugares extra |
 | 🔄 | 5 | Página pública: classificações e setups | 60 | Página do piloto com o que ele escolhe (melhor/última volta, datas, licença, país, pistas), classificações por jogo, pista e condição; biblioteca de setups já existia (#169, #178). Falta: verificar os tempos; filtros por nível e carro; evolução do mês |
 | 🔄 | 6 | Páginas legais automáticas | 80 | Termos, Privacidade e Cookies nas 4 línguas, escritos a partir do que o produto faz hoje, com aceitação no registo (#193); dados da empresa no Super Admin preenchem as páginas (#195). Falta: o Diogo preencher os dados da empresa; revisão por um jurista; contratos com os prestadores |
 | ⬜ | 7 | Beta fechada com pilotos | 0 |  |
@@ -155,6 +156,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#231](https://github.com/DiogoMonteiroHN/DrivingAI/pull/231) — Progresso: 3.2 engenheiro de setup (#226, #230); tira o 3.2 do EM-CURSO
 - 2026-12-20 · [#230](https://github.com/DiogoMonteiroHN/DrivingAI/pull/230) — Engenheiro de setup no site: sugestões na página da sessão (3.2)
 - 2026-12-20 · [#228](https://github.com/DiogoMonteiroHN/DrivingAI/pull/228) — Rever textos do 4.9: en 'Turn {n}' e 'in the works', pt-BR ordem das palavras
 - 2026-12-20 · [#226](https://github.com/DiogoMonteiroHN/DrivingAI/pull/226) — Engenheiro de setup, parte 2: função setup-engenheiro (3.2)
@@ -194,4 +196,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#192](https://github.com/DiogoMonteiroHN/DrivingAI/pull/192) — Rever textos novos do site (biblioteca, treino, debrief, licença, cartão)
 - 2026-12-20 · [#185](https://github.com/DiogoMonteiroHN/DrivingAI/pull/185) — Cansaço: microsetores e travagens mais irregulares (3.11)
 - 2026-12-20 · [#191](https://github.com/DiogoMonteiroHN/DrivingAI/pull/191) — EM-CURSO: marcar 4.6 (páginas legais)
-- 2026-12-20 · [#190](https://github.com/DiogoMonteiroHN/DrivingAI/pull/190) — ESTADO: IA do debrief configurada segundo o Diogo, por testar em produção

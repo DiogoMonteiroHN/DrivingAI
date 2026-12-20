@@ -659,6 +659,58 @@
       "cartaoLugar": "{pos}º de {total}",
       "nota": "Contam só voltas válidas para o jogo, com o tempo oficial, enviadas pelo app com o arquivo da telemetria, de sessões iniciadas na semana (ou na véspera) nesta pista, com este carro e nestas condições, e que chegaram dentro da semana (de segunda a segunda, no horário UTC; uma volta enviada depois, por exemplo sem internet, já não conta). Tempos abaixo do mínimo do desafio ficam de fora. Desempate: quem enviou o tempo primeiro.",
       "premios": "Prêmios: em preparação."
+    },
+    "minhaEquipa": {
+      "titulo": "Gerenciar a equipe",
+      "oks": {
+        "criada": "Equipe criada.",
+        "convite": "Convite criado: copie o link e envie para um colega.",
+        "removido": "Membro removido.",
+        "apagada": "Equipe excluída.",
+        "saiu": "Você saiu da equipe."
+      },
+      "erros": {
+        "plano": "Para criar uma equipe e convidar colegas você precisa do plano Equipe ativo.",
+        "ja_tem": "Você já tem uma equipe.",
+        "sem_equipa": "Você ainda não tem uma equipe.",
+        "muitos": "Você já tem 10 convites não usados. Cancele algum primeiro.",
+        "convite": "Este convite não serve: já foi usado, expirou ou não existe.",
+        "ja_membro": "Você já é membro desta equipe.",
+        "cheia": "A equipe não tem mais vagas livres.",
+        "nome": "O nome precisa ter entre 1 e 60 caracteres.",
+        "confirmar": "Marque a confirmação para excluir a equipe.",
+        "falhou": "Não foi possível fazer isso. Tente mais tarde."
+      },
+      "criar": "Criar uma equipe",
+      "criarTexto": "Com o plano Equipe você cria uma equipe com 3 vagas: você e mais dois pilotos. Enquanto o seu plano estiver ativo, os colegas nas vagas da equipe têm o mesmo que o Pro.",
+      "nome": "Nome da equipe",
+      "criarBotao": "Criar equipe",
+      "planoInativo": "O plano Equipe não está ativo: os colegas não têm as funções pagas e você não pode criar convites.",
+      "lugares": "{n} de {total} vagas ocupadas.",
+      "dono": "dono",
+      "desde": "Desde {data}",
+      "semLugar": "fora das vagas pagas",
+      "remover": "Remover",
+      "removerRotulo": "Remover {nome} da equipe",
+      "convites": "Convites",
+      "convitesTexto": "Cada link serve uma vez e dura 7 dias. Envie só para quem você quer na equipe.",
+      "expira": "Expira em {data}",
+      "cancelar": "Cancelar convite",
+      "novoConvite": "Criar convite",
+      "apagar": "Excluir a equipe",
+      "apagarTexto": "Os colegas saem da equipe e deixam de ter as funções pagas por ela. As sessões de cada um não são apagadas.",
+      "confirmo": "Quero excluir a equipe",
+      "apagarBotao": "Excluir equipe",
+      "outras": "Equipes de que você é membro",
+      "sair": "Sair",
+      "convite": {
+        "titulo": "Convite para a equipe {equipa}",
+        "texto": "{dono} convidou você para a equipe. Ao entrar, os colegas passam a ver o seu nome público e as suas voltas feitas como equipe.",
+        "entrar": "Entrar na equipe",
+        "invalido": "Convite inválido",
+        "invalidoTexto": "Este convite já foi usado, expirou ou não existe. Peça um novo ao dono da equipe.",
+        "voltar": "Ir para o painel"
+      }
     }
   },
   "painel": {
@@ -709,7 +761,8 @@
       "convites": "Convites",
       "paginaPublica": "Página pública",
       "desafioSemanal": "Desafio semanal",
-      "desafiosSemanais": "Desafios semanais"
+      "desafiosSemanais": "Desafios semanais",
+      "minhaEquipa": "Gerenciar a equipe"
     },
     "planos": {
       "gratis": "Plano grátis",
