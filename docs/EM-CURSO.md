@@ -5,7 +5,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Tarefas para a Conta B (escritas pela Conta A, por ordem)
 
-1. **Fechar o PR #62** (amostras e frases aprovadas pelo Diogo): merge depois dos testes, e atualizar as linhas 6.2–6.5 no progresso. — **Feito (Conta B, 20/12): #62 juntado; progresso 6.3–6.5 a 95 % neste PR (6.2 já estava certa). O #62 inclui uma correção do `scripts/voz/verificar.py`: as frases aprovadas ao ouvido já não se perdem numa verificação completa nem voltam a "suspeitas" (a tarefa semanal podia regravá-las).**
+1. ~~**Fechar o PR #62**~~ — feito: #62 no `main`; progresso 6.2–6.5 atualizado (PR do progresso). O #62 inclui uma correção do `scripts/voz/verificar.py`: as frases aprovadas ao ouvido já não se perdem numa verificação completa nem voltam a "suspeitas".
 2. **Rever os textos novos do site nas 4 línguas** (só texto, sem mudar chaves nem código), em `web/src/i18n/dictionaries/{pt,br,es,en}.json`:
    `conta.sessoes.microsetores`, `conta.sessoes.mapa`, `conta.sessoes.curvas`, `conta.progresso`, `conta.equipa`, `conta.nav`. Usar o glossário (`docs/localizacao/glossario-corrida.md`). PR `lingua/rever-painel`. — **Em curso: PR #68, já com `conta.licenca` e `conta.equipa.incompleta`; falta o merge.**
 3. **Frases do resumo de voz no fim da sessão** (para o passo 3.10, a Conta A liga-as no agente): catálogo nas 4 línguas, gravado e verificado como as outras, para:
