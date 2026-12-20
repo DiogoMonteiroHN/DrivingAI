@@ -21,7 +21,9 @@ linguas:
       Portuguese from Portugal (Lisbon accent), not Brazilian Portuguese.
   - codigo: pt-BR
     nome: Português (Brasil)
-    estado: em-preparacao
+    # Catálogo inteiro (670) gravado e verificado com Whisper a 20/12/2026; ativada a
+    # pedido do Diogo sem amostra prévia (ver docs/ESTADO.md). Falta revisão por um nativo.
+    estado: ativa
     reserva: pt-PT
     whisper: pt
     voz: {voice_name: Charon, accent: Neutral, style: Newscaster, pace: Natural}
@@ -30,7 +32,9 @@ linguas:
       Brazilian Portuguese (São Paulo accent).
   - codigo: es-ES
     nome: Español (España)
-    estado: em-preparacao
+    # Catálogo inteiro (670) gravado e verificado com Whisper a 20/12/2026; ativada a
+    # pedido do Diogo sem amostra prévia (ver docs/ESTADO.md). Falta revisão por um nativo.
+    estado: ativa
     reserva: en-GB
     whisper: es
     voz: {voice_name: Charon, accent: Neutral, style: Newscaster, pace: Natural}
@@ -39,7 +43,9 @@ linguas:
       Castilian Spanish from Spain (Madrid accent), not Latin American Spanish.
   - codigo: en-GB
     nome: English (UK)
-    estado: em-preparacao
+    # Catálogo inteiro (670) gravado e verificado com Whisper a 20/12/2026; ativada a
+    # pedido do Diogo sem amostra prévia (ver docs/ESTADO.md). Falta revisão por um nativo.
+    estado: ativa
     reserva: en-GB
     whisper: en
     voz: {voice_name: Charon, accent: "British (RP)", style: Newscaster, pace: Natural}

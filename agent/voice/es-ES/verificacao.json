@@ -1,0 +1,10 @@
+{
+ "modelo_whisper": "large-v3",
+ "verificados": 646,
+ "suspeitos": {},
+ "ultima_parcial": {
+  "ids": "delta.minus.s.1,delta.plus.s.1,track.temp.21,track.temp.31,track.temp.41,track.temp.51",
+  "verificados": 6,
+  "modelo_whisper": "large-v3"
+ }
+}
