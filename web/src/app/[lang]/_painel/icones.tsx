@@ -1,5 +1,5 @@
 import {
-  Bot, CreditCard, Dumbbell, Euro, FileText, Globe, Languages, IdCard, Link, type LucideIcon, Mic, Monitor, ShieldCheck,
+  Bot, Building2, CreditCard, Dumbbell, Euro, FileText, Globe, Languages, IdCard, Link, type LucideIcon, Mic, Monitor, ShieldCheck,
   Timer,
   TrendingUp, Trophy, UserCog, Users,
 } from "lucide-react";
@@ -28,6 +28,7 @@ export const ICONE_PAGINA: Record<IdPagina, LucideIcon> = {
   linguas: Languages,
   voz: Mic,
   ia: Bot,
+  empresa: Building2,
   relatorios: FileText,
   custos: Euro,
   linguasPedidas: Languages,
