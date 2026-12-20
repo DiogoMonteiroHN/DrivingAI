@@ -298,8 +298,9 @@ const HOME_DIRS: [&str; 3] = ["users", "home", "documents and settings"];
 /// Apaga dados pessoais de uma linha:
 /// - o nome do utilizador nos caminhos (`C:\Users\Nome Apelido\…`, `c:/users/…`,
 ///   `"C:\\Users\\…"`, `/home/…`, `/Users/…`, maiúsculas ou minúsculas);
-/// - o nome do PC nos caminhos de rede (`\\PC-DO-DIOGO\…`);
-/// - endereços de e-mail.
+/// - o nome do PC nos caminhos de rede (`\\PC-DO-DIOGO\…`, `\\?\UNC\PC\…`, `path=\\PC`);
+/// - endereços de e-mail;
+/// - endereços IP públicos (os da rede de casa ficam).
 ///
 /// Endereços web (`https://…/home/…`) ficam como estão. Nunca rebenta: trabalha por
 /// caracteres, não por posições de bytes.
@@ -311,13 +312,40 @@ pub fn redact(text: &str) -> String {
     let mut i = 0;
     while i < n {
         // Caminho de rede: dois ou mais `\` no início de uma palavra → nome do PC.
-        let word_start =
-            i == 0 || chars[i - 1].is_whitespace() || matches!(chars[i - 1], '"' | '\'' | '(');
+        let word_start = i == 0
+            || chars[i - 1].is_whitespace()
+            || matches!(chars[i - 1], '"' | '\'' | '(' | '=' | '[' | '<');
         if word_start && chars[i] == '\\' && chars.get(i + 1) == Some(&'\\') {
             let mut j = i;
             while j < n && is_sep(chars[j]) {
                 out.push(chars[j]);
                 j += 1;
+            }
+            // `\\?\UNC\SERVIDOR\…`: o servidor vem depois de `?\UNC\`.
+            if j + 4 < n
+                && matches!(chars[j], '?' | '.')
+                && is_sep(chars[j + 1])
+                && lower[j + 2..j + 5] == ['u', 'n', 'c']
+                && chars.get(j + 5).is_some_and(|c| is_sep(*c))
+            {
+                for c in &chars[j..j + 5] {
+                    out.push(*c);
+                }
+                j += 5;
+                while j < n && is_sep(chars[j]) {
+                    out.push(chars[j]);
+                    j += 1;
+                }
+                let mut k = j;
+                while k < n && !is_sep(chars[k]) && !is_stop(chars[k]) && !chars[k].is_whitespace()
+                {
+                    k += 1;
+                }
+                if k > j {
+                    out.push('…');
+                }
+                i = k;
+                continue;
             }
             // `\\?\C:\…` e `\\.\…` não são nomes de PC.
             if j < n && !matches!(chars[j], '?' | '.') {
@@ -360,7 +388,93 @@ pub fn redact(text: &str) -> String {
         res.push_str(&redact_email(body));
         res.push_str(tail);
     }
-    res
+    redact_ips(&res)
+}
+
+/// Endereços IP públicos → `<ip>`. Os da rede de casa (192.168.x, 10.x, 127.x, fe80::…)
+/// ficam: são os da telemetria e não identificam ninguém.
+fn redact_ips(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let n = chars.len();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < n {
+        let boundary =
+            i == 0 || !(chars[i - 1].is_alphanumeric() || matches!(chars[i - 1], '.' | ':'));
+        if boundary && chars[i].is_ascii_hexdigit() {
+            // Sequência mais longa de dígitos, pontos e dois pontos.
+            let mut k = i;
+            while k < n && (chars[k].is_ascii_hexdigit() || matches!(chars[k], '.' | ':')) {
+                k += 1;
+            }
+            // Não pode continuar em letras (palavra normal).
+            let clean_end = k == n || !chars[k].is_alphanumeric();
+            if clean_end {
+                let run: String = chars[i..k].iter().collect();
+                if let Some(len) = public_ip_prefix(&run) {
+                    out.push_str("<ip>");
+                    for c in &chars[i + len..k] {
+                        out.push(*c);
+                    }
+                    i = k;
+                    continue;
+                }
+            }
+            for c in &chars[i..k] {
+                out.push(*c);
+            }
+            i = k.max(i + 1);
+            continue;
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
+    out
+}
+
+/// Se `run` começa com um IP público, devolve o seu comprimento (em caracteres ASCII).
+fn public_ip_prefix(run: &str) -> Option<usize> {
+    // IPv4: quatro números até 255; pode vir seguido de ":porta".
+    let v4_len = run.find(':').unwrap_or(run.len());
+    let v4 = run[..v4_len].trim_end_matches('.');
+    let parts: Vec<&str> = v4.split('.').collect();
+    if parts.len() == 4
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && p.len() <= 3 && p.chars().all(|c| c.is_ascii_digit()))
+    {
+        let p: Vec<u16> = parts.iter().filter_map(|x| x.parse().ok()).collect();
+        if p.len() == 4 && p.iter().all(|x| *x <= 255) {
+            let private = matches!(p[0], 0 | 10 | 127 | 224..)
+                || (p[0] == 172 && (16..=31).contains(&p[1]))
+                || (p[0] == 192 && p[1] == 168)
+                || (p[0] == 169 && p[1] == 254)
+                || (p[0] == 100 && (64..=127).contains(&p[1]));
+            return if private { None } else { Some(v4.len()) };
+        }
+        return None;
+    }
+    // IPv6: grupos hexadecimais com "::" ou oito grupos; sem pontos.
+    if run.contains('.') {
+        return None;
+    }
+    let run = run.trim_end_matches(':');
+    let groups: Vec<&str> = run.split(':').collect();
+    let compressed = run.contains("::");
+    let valid = groups.iter().all(|g| g.len() <= 4)
+        && ((compressed && groups.len() <= 8 && run.matches("::").count() == 1)
+            || (!compressed && groups.len() == 8 && groups.iter().all(|g| !g.is_empty())));
+    if !valid || groups.iter().filter(|g| !g.is_empty()).count() < 2 {
+        return None;
+    }
+    let first = groups[0].to_ascii_lowercase();
+    let local = first.starts_with("fe8")
+        || first.starts_with("fe9")
+        || first.starts_with("fea")
+        || first.starts_with("feb")
+        || first.starts_with("fc")
+        || first.starts_with("fd");
+    if local { None } else { Some(run.len()) }
 }
 
 /// Se em `i` começa "<sep>+users<sep>+" (ou outra pasta de [`HOME_DIRS`]), devolve onde

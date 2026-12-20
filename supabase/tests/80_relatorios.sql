@@ -46,6 +46,41 @@ do $$ begin
   assert public.apagar_relatorios_antigos() >= 1, 'não apagou o antigo';
   assert not exists (select 1 from public.crash_reports where created_at < now() - interval '90 days');
 end $$;
+
+-- guardar_relatorio: só o servidor; limites por PC (10/dia), por IP (30/dia) e global.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  assert pg_temp.fails($q$select public.guardar_relatorio(repeat('ab',16), repeat('ab',16), repeat('0',64), null, '1', '{}')$q$),
+    'piloto chamou guardar_relatorio';
+  assert pg_temp.fails('select 1 from public.crash_report_limits'), 'piloto lê os contadores';
+end $$;
+reset role;
+do $$
+declare
+  ok int := 0;
+begin
+  for i in 1..12 loop
+    if public.guardar_relatorio(repeat('ef', 16), repeat('ef', 16), repeat('1', 64), null, '0.1.0', '{"kind":"erro"}') then
+      ok := ok + 1;
+    end if;
+  end loop;
+  assert ok = 10, format('limite por PC: %s guardados', ok);
+  -- IP: 30 por dia, mesmo trocando o id do PC (que o cliente escolhe).
+  ok := 0;
+  for i in 1..35 loop
+    if public.guardar_relatorio(md5(i::text), md5(i::text), repeat('2', 64), null, '0.1.0', '{}') then
+      ok := ok + 1;
+    end if;
+  end loop;
+  assert ok = 30, format('limite por IP: %s guardados', ok);
+  -- Conta sem perfil: o relatório fica, anónimo (não rebenta com a chave estrangeira).
+  assert public.guardar_relatorio(repeat('aa', 16), repeat('aa', 16), repeat('3', 64),
+    '00000000-0000-0000-0000-0000000000ff', '0.1.0', '{}');
+  assert (select user_id from public.crash_reports where device_id = repeat('aa', 16)) is null;
+  -- Chaves de limite inválidas são recusadas.
+  assert pg_temp.fails($q$select public.guardar_relatorio(repeat('ab',16), 'x', repeat('0',64), null, '1', '{}')$q$);
+  assert pg_temp.fails($q$select public.guardar_relatorio(repeat('ab',16), repeat('ab',16), 'ip', null, '1', '{}')$q$);
+end $$;
 rollback;
 
 select 'Relatórios: todos os testes passaram' as resultado;

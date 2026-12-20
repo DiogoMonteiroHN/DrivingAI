@@ -11,8 +11,30 @@ const ANON = Deno.env.get("SUPABASE_ANON_KEY");
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const SEM_SESSAO = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = URL_ && SERVICE ? createClient(URL_, SERVICE, SEM_SESSAO) : null;
-/** Relatório maior do que isto não se lê (a app guarda no máximo ~200 KB de registo). */
-const MAX_BYTES = 300_000;
+/** Relatório maior do que isto não se lê (a app guarda no máximo ~200 KB de registo; a base
+ * de dados aceita até 256 KB já guardado). */
+const MAX_BYTES = 250_000;
+/** Erros da base de dados que não passam por repetir (a app não deve tentar de novo). */
+const ERROS_PERMANENTES: Record<string, number> = { "23514": 413, "23503": 400, "22P02": 400, "22023": 400 };
+
+class ErroBd extends Error {
+  constructor(readonly code: string) {
+    super(`erro da base de dados ${code}`);
+  }
+}
+
+/** Hash do IP com sal que muda todos os dias (o IP em claro nunca se guarda). */
+async function hashIp(ip: string, segredo: string): Promise<string> {
+  const dia = new Date().toISOString().slice(0, 10);
+  const enc = new TextEncoder();
+  const chave = await crypto.subtle.importKey("raw", enc.encode(segredo), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", chave, enc.encode(`${dia}|${ip}`)));
+  return Array.from(sig, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function idAleatorio(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -49,7 +71,12 @@ Deno.serve(async (req) => {
   if (Number(req.headers.get("Content-Length") ?? "0") > MAX_BYTES) {
     return json(413, { ok: false, erro: "relatório grande demais" });
   }
-  const raw = await lerCorpo(req).catch(() => null);
+  let raw: string | null;
+  try {
+    raw = await lerCorpo(req);
+  } catch {
+    return json(400, { ok: false, erro: "relatório ilegível" });
+  }
   if (raw === null) return json(413, { ok: false, erro: "relatório grande demais" });
   let body: unknown = null;
   try {
@@ -58,36 +85,39 @@ Deno.serve(async (req) => {
     body = null;
   }
 
-  // Piloto com sessão (só conta no "Reportar problema"); a chave anon não é um piloto.
-  let userId: string | null = null;
+  // O primeiro endereço do x-forwarded-for é o do cliente (o Supabase põe-no).
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "sem-ip";
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-  if (token && token !== ANON) {
-    const asUser = createClient(URL_, ANON, SEM_SESSAO);
-    const { data } = await asUser.auth.getUser(token);
-    if (data?.user && !data.user.is_anonymous) userId = data.user.id;
-  }
 
   const deps: Deps = {
-    async enviadosHoje(deviceId) {
-      const desde = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-      const { count, error } = await admin
-        .from("crash_reports")
-        .select("id", { count: "exact", head: true })
-        .eq("device_id", deviceId)
-        .gte("created_at", desde);
-      if (error) throw error;
-      return count ?? 0;
+    // Piloto com sessão; a chave anon não é um piloto. Só se pergunta no "Reportar problema".
+    async piloto() {
+      if (!token || token === ANON) return null;
+      const asUser = createClient(URL_, ANON, SEM_SESSAO);
+      const { data } = await asUser.auth.getUser(token);
+      return data?.user && !data.user.is_anonymous ? data.user.id : null;
     },
+    idAleatorio,
     async guardar(r) {
-      const { error } = await admin.from("crash_reports").insert(r);
-      if (error) throw error;
+      const { data, error } = await admin.rpc("guardar_relatorio", {
+        p_device: r.device_id,
+        p_limite_pc: r.limite_pc,
+        p_ip: await hashIp(ip, SERVICE!),
+        p_user: r.user_id,
+        p_versao: r.versao,
+        p_relatorio: r.relatorio,
+      });
+      if (error) throw new ErroBd(error.code ?? "");
+      return data === true ? "ok" : "limite";
     },
   };
 
   try {
-    const r = await handle(body, userId, deps);
+    const r = await handle(body, deps);
     return json(r.status, r.body);
   } catch (e) {
+    const permanente = e instanceof ErroBd ? ERROS_PERMANENTES[e.code] : undefined;
+    if (permanente) return json(permanente, { ok: false, erro: "relatório recusado" });
     console.error("relatorio: falhou a gravar", e instanceof Error ? e.message : "erro");
     return json(503, { ok: false, erro: "tenta mais tarde" });
   }
