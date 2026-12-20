@@ -1,0 +1,119 @@
+// Registo do piloto (PLANO §4.21): perfil + morada obrigatória, validada sem custos.
+//
+// Lógica pura, com as dependências injetadas (base de dados, rede, limite de pedidos),
+// para se testar sem Supabase. `index.ts` liga-a ao Deno e ao supabase-js.
+//
+// Ordem:
+// 1. limite de pedidos por piloto (registos em série esgotariam os serviços públicos);
+// 2. validação de tipos e tamanhos (o corpo é JSON de fora);
+// 3. morada: formato e país aberto; ViaCEP/Photon (serviço em baixo → "por confirmar");
+// 4. `registar` com a sessão DO PILOTO (RLS e colunas permitidas aplicam-se);
+// 5. só se o serviço confirmou: `validada_em`/`fonte` escritos com o papel do servidor.
+// ⚠️ Idade mínima por decidir (RGPD art. 8.º): quando decidida, verificar aqui.
+
+import { checkAddress, type Fetcher } from "../_shared/morada.ts";
+
+export interface Deps {
+  fetcher: Fetcher;
+  /** true se o piloto ainda pode tentar (ex.: 5 tentativas por hora). */
+  allow(userId: string): Promise<boolean>;
+  /** Chama public.registar com o JWT do piloto. Erro → mensagem curta. */
+  registar(perfil: Perfil, morada: Morada): Promise<{ ok: true } | { ok: false; erro: string }>;
+  /** Marca a morada como validada (papel do servidor). */
+  marcarValidada(userId: string, fonte: "photon" | "viacep"): Promise<void>;
+}
+
+export interface Perfil {
+  nome: string;
+  apelido: string;
+  data_nascimento: string;
+  nome_publico: string;
+  lingua?: string;
+}
+
+export interface Morada {
+  rua: string;
+  numero: string;
+  complemento?: string;
+  codigo_postal: string;
+  localidade: string;
+  regiao: string;
+  pais: string;
+}
+
+export interface Resposta {
+  status: number;
+  body: { ok: boolean; erro?: string; morada_validada?: boolean };
+}
+
+const MAX = { nome: 80, apelido: 80, rua: 160, numero: 20, complemento: 80, localidade: 80, regiao: 80 } as const;
+
+function text(v: unknown, max: number, opcional = false): string | undefined | null {
+  if (v === undefined || v === null || v === "") return opcional ? undefined : null;
+  if (typeof v !== "string") return null;
+  const t = v.replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  if (!t) return opcional ? undefined : null;
+  return t.length <= max ? t : null;
+}
+
+const erro = (status: number, e: string): Resposta => ({ status, body: { ok: false, erro: e } });
+
+export async function handle(userId: string | null, body: unknown, deps: Deps): Promise<Resposta> {
+  if (!userId) return erro(401, "sessão em falta");
+  if (!(await deps.allow(userId))) return erro(429, "demasiadas tentativas; tenta daqui a pouco");
+  if (!body || typeof body !== "object") return erro(400, "pedido inválido");
+  const b = body as Record<string, unknown>;
+  const p = (b.perfil ?? {}) as Record<string, unknown>;
+  const m = (b.morada ?? {}) as Record<string, unknown>;
+  if (typeof p !== "object" || typeof m !== "object") return erro(400, "pedido inválido");
+
+  const perfil = {
+    nome: text(p.nome, MAX.nome),
+    apelido: text(p.apelido, MAX.apelido),
+    data_nascimento: typeof p.data_nascimento === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.data_nascimento)
+      ? p.data_nascimento
+      : null,
+    nome_publico: typeof p.nome_publico === "string" && /^[A-Za-z0-9_.-]{3,24}$/.test(p.nome_publico)
+      ? p.nome_publico
+      : null,
+    lingua: ["pt-PT", "pt-BR", "es-ES", "en-GB"].includes(p.lingua as string) ? (p.lingua as string) : undefined,
+  };
+  for (const [k, v] of Object.entries(perfil)) {
+    if (v === null) return erro(400, `campo inválido: ${k}`);
+  }
+  const morada = {
+    rua: text(m.rua, MAX.rua),
+    numero: text(m.numero, MAX.numero),
+    complemento: text(m.complemento, MAX.complemento, true),
+    localidade: text(m.localidade, MAX.localidade),
+    regiao: text(m.regiao, MAX.regiao),
+  };
+  for (const [k, v] of Object.entries(morada)) {
+    if (v === null) return erro(400, `campo inválido: ${k}`);
+  }
+
+  const check = await checkAddress(deps.fetcher, {
+    pais: m.pais,
+    codigo_postal: m.codigo_postal,
+    localidade: morada.localidade,
+  });
+  if (!check.ok || !check.codigo_postal) return erro(400, check.motivo ?? "morada inválida");
+
+  const r = await deps.registar(perfil as Perfil, {
+    ...(morada as Omit<Morada, "codigo_postal" | "pais">),
+    codigo_postal: check.codigo_postal,
+    pais: String(m.pais).toUpperCase(),
+  });
+  if (!r.ok) return erro(409, r.erro);
+
+  const validada = check.fonte === "photon" || check.fonte === "viacep";
+  if (validada) {
+    // Se falhar, a conta fica criada com a morada por confirmar (nunca se desfaz o registo).
+    try {
+      await deps.marcarValidada(userId, check.fonte as "photon" | "viacep");
+    } catch {
+      return { status: 201, body: { ok: true, morada_validada: false } };
+    }
+  }
+  return { status: 201, body: { ok: true, morada_validada: validada } };
+}
