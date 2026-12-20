@@ -74,8 +74,8 @@ PERFIS = {  # uso mensal por piloto — ESTIMATIVA
 
 # Limites por plano (valores iniciais; no produto vêm do Super Admin).
 LIMITES = {
-    "Pro": dict(voz_min=20, turnos=120, setups=30),
-    "Max": dict(voz_min=120, turnos=400, setups=100),
+    "Pro": dict(voz_min=20, turnos=240, setups=30),
+    "Max": dict(voz_min=120, turnos=800, setups=100),
 }
 GRATIS = dict(perguntas_ao_vivo=0, debriefs=4, turnos_por_debrief=1, setups=0, min_voz_cloud=0)
 
@@ -197,7 +197,9 @@ def margem_por_plano():
 # Preços finais (20/12/2026): margem mínima de 50 % mesmo no piloto de 8 h/dia,
 # com a voz própria ainda sem cache (0,044 $/min). (nome, preço, meses, pilotos, limites)
 VOZ_PIOR_CASO = 0.044
-MARGEM_MINIMA = 0.50
+# Regra inicial: 50 %. A 20/12/2026 aceitou-se descer até ~40 % no pior caso (8 h/dia)
+# para dar o dobro das mensagens de debrief em texto no Pro (240) e no Max (800).
+MARGEM_MINIMA = 0.40
 PRECOS_FINAIS = [
     ("Pro mensal", 11.99, 1, 1, "Pro"), ("Pro anual", 119.99, 12, 1, "Pro"),
     ("Max mensal", 31.99, 1, 1, "Max"), ("Max anual", 379.99, 12, 1, "Max"),
@@ -231,7 +233,7 @@ def verificar_precos_finais():
     m = (liquido_mensal(7.99, 1)[0] - k) / liquido_mensal(7.99, 1)[0]
     ok &= m >= MARGEM_MINIMA
     print(f"  {'Pacote 60 min de voz':44} {7.99:8.2f} {m * 100:6.0f}%")
-    print("  Todos ≥ 50 %: " + ("SIM" if ok else "NÃO"))
+    print(f"  Todos ≥ {MARGEM_MINIMA:.0%}: " + ("SIM" if ok else "NÃO"))
     g.update(antigos)
     return ok
 
