@@ -62,8 +62,9 @@ export default async function Sessoes({ params, searchParams }: PageProps<"/[lan
             <CartaoResumo icone={Flag} cor="texto-2" rotulo={t.resumo.voltas} valor={num.format(voltas)} />
             <CartaoResumo icone={CircleCheck} cor="verde" rotulo={t.resumo.validas} valor={num.format(validas)} />
           </Resumo>
+          {sessoes.length >= 50 && <p className="text-sm text-texto-3">{t.resumo.limite}</p>}
           {presentes.length > 1 && (
-            <Separadores rotulo={t.tipo} itens={[
+            <Separadores rotulo={t.filtroTipo} itens={[
               { href: `/${lang}/conta/sessoes`, texto: t.todas, atual: tipo === null },
               ...presentes.map((k) => ({ href: `/${lang}/conta/sessoes?tipo=${k}`, texto: tipos[k], atual: tipo === k })),
             ]} />

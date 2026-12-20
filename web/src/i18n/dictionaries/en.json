@@ -168,8 +168,10 @@
       "resumo": {
         "sessoes": "Sessions",
         "voltas": "Laps",
-        "validas": "Valid laps"
-      }
+        "validas": "Valid laps",
+        "limite": "Figures from your last 50 sessions."
+      },
+      "filtroTipo": "Session type"
     },
     "nav": {
       "rotulo": "My account",

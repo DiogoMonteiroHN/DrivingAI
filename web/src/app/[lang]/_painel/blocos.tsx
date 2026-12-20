@@ -17,14 +17,15 @@ export function CartaoResumo({ icone: Icone, cor, rotulo, valor }: {
 }) {
   const c = COR_MODULO[cor];
   return (
-    <div className="flex items-center gap-4 rounded-cartao border border-linha bg-superficie p-3 shadow-cartao sm:p-4">
-      <span aria-hidden className={`hidden size-11 shrink-0 sm:grid place-items-center rounded-full ${c.fundo} ${c.texto}`}>
-        <Icone size={22} strokeWidth={TRACO} />
-      </span>
-      <div className="flex min-w-0 flex-col">
-        <dt className="text-xs text-texto-3 sm:text-sm">{rotulo}</dt>
-        <dd className="font-titulo text-2xl leading-tight font-bold tabular-nums sm:text-3xl">{valor}</dd>
-      </div>
+    // Só <dt> e <dd> dentro do <div> do <dl> (HTML válido); o ícone vai no <dt>, escondido.
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 rounded-cartao border border-linha bg-superficie p-3 shadow-cartao sm:p-4">
+      <dt className="contents">
+        <span aria-hidden className={`row-span-2 hidden size-11 shrink-0 place-items-center rounded-full sm:grid ${c.fundo} ${c.texto}`}>
+          <Icone size={22} strokeWidth={TRACO} />
+        </span>
+        <span className="col-span-2 text-xs text-texto-3 sm:col-span-1 sm:col-start-2 sm:text-sm">{rotulo}</span>
+      </dt>
+      <dd className="col-span-2 font-titulo text-2xl leading-tight font-bold tabular-nums sm:col-span-1 sm:col-start-2 sm:text-3xl">{valor}</dd>
     </div>
   );
 }
@@ -40,7 +41,7 @@ export function Separadores({ rotulo, itens }: {
           <li key={s.href}>
             <Link href={s.href} aria-current={s.atual ? "page" : undefined} scroll={false}
               className={`flex min-h-11 items-center rounded-lg px-4 text-sm whitespace-nowrap ${
-                s.atual ? "bg-superficie font-semibold text-texto shadow-cartao" : "text-texto-2 hover:text-texto"
+                s.atual ? "border border-linha-forte bg-superficie font-semibold text-texto shadow-cartao" : "border border-transparent text-texto-2 hover:text-texto"
               }`}>
               {s.texto}
             </Link>
@@ -53,10 +54,11 @@ export function Separadores({ rotulo, itens }: {
 
 /** Cartão de conteúdo (tabelas, listas). */
 export function Cartao({ titulo, idTitulo, children }: { titulo?: string; idTitulo?: string; children: ReactNode }) {
+  const css = "flex flex-col gap-3 rounded-cartao border border-linha bg-superficie p-4 shadow-cartao sm:p-5";
+  if (!titulo) return <div className={css}>{children}</div>;
   return (
-    <section aria-labelledby={titulo ? idTitulo : undefined}
-      className="flex flex-col gap-3 rounded-cartao border border-linha bg-superficie p-4 shadow-cartao sm:p-5">
-      {titulo && <h2 id={idTitulo} className="font-titulo text-2xl font-bold">{titulo}</h2>}
+    <section aria-labelledby={idTitulo} className={css}>
+      <h2 id={idTitulo} className="font-titulo text-2xl font-bold">{titulo}</h2>
       {children}
     </section>
   );

@@ -168,8 +168,10 @@
       "resumo": {
         "sessoes": "Sessões",
         "voltas": "Voltas",
-        "validas": "Voltas válidas"
-      }
+        "validas": "Voltas válidas",
+        "limite": "Números das últimas 50 sessões."
+      },
+      "filtroTipo": "Tipo de sessão"
     },
     "nav": {
       "rotulo": "Minha conta",

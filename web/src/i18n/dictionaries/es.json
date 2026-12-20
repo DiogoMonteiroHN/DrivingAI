@@ -168,8 +168,10 @@
       "resumo": {
         "sessoes": "Sesiones",
         "voltas": "Vueltas",
-        "validas": "Vueltas válidas"
-      }
+        "validas": "Vueltas válidas",
+        "limite": "Datos de las últimas 50 sesiones."
+      },
+      "filtroTipo": "Tipo de sesión"
     },
     "nav": {
       "rotulo": "Mi cuenta",
