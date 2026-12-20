@@ -166,7 +166,19 @@
         "texto": "Desenhado com as posições do carro que o jogo envia, na volta {volta}. As curvas têm a mesma numeração da tabela curva a curva.",
         "partida": "Linha de chegada",
         "curvaLonga": "Curva {n}",
-        "descricao": "Mapa da pista desenhado na volta {volta}, com {n} curvas numeradas."
+        "descricao": "Mapa da pista desenhado na volta {volta}, com {n} curvas numeradas.",
+        "travagem": "Zona de frenagem na volta {volta}",
+        "curvaReal": "Curva {n} (no traçado real: curva {real})",
+        "descricaoReal": "Traçado real da pista, do OpenStreetMap, com {n} curvas numeradas.",
+        "real": {
+          "sobreposto": "A faixa larga por baixo é o traçado real da pista (OpenStreetMap), alinhado com o do jogo.",
+          "naoAlinha": "O traçado real desta pista não coincide com o do jogo (pode ser outra configuração da pista): mostramos só o do jogo.",
+          "emPreparacao": "Traçado real desta pista (OpenStreetMap): em preparação.",
+          "semVoltas": "Traçado real da pista (OpenStreetMap). Ainda não há nenhuma volta com mapa nesta sessão: a chegada, as curvas do jogo e as zonas de frenagem aparecem quando houver.",
+          "numeracaoOsm": "Os números das curvas são os do OpenStreetMap e podem não coincidir com os da tabela curva a curva.",
+          "contribuidores": "colaboradores do OpenStreetMap",
+          "dados": "dados do traçado (ODbL)"
+        }
       },
       "todas": "Todas",
       "resumo": {

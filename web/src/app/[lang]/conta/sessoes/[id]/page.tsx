@@ -8,6 +8,8 @@ import { CircleCheck, Flag, Trophy } from "lucide-react";
 import { Cartao, CartaoResumo, Resumo } from "../../../_painel/blocos";
 import { condicaoDaSessao, tipoDaSessao } from "@/lib/biblioteca";
 import { escolherMapa } from "@/lib/mapa";
+import { tracadoDaPista } from "@/lib/pista-real";
+import pistasOsm from "../../../../../../public/dados/pistas-osm.json";
 import { grelhaMicrosetores } from "@/lib/microsetores";
 import { rotuloPista } from "@/lib/pistas";
 import { diferenca, idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
@@ -54,7 +56,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   if (!conta) notFound();
   const { data, error } = await conta.supabase
     .from("sessions")
-    .select("id, created_at, jogo, pista, tipo_sessao, condicoes, laps(id, numero, tempo_ms, valida, microsetores_ms, mapa, ficheiro_storage, corner_metrics(curva, delta_ms))")
+    .select("id, created_at, jogo, pista, tipo_sessao, condicoes, laps(id, numero, tempo_ms, valida, microsetores_ms, mapa, ficheiro_storage, corner_metrics(curva, delta_ms, travagem_m))")
     .eq("id", id)
     .eq("user_id", conta.user.id)
     .maybeSingle();
@@ -89,6 +91,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   const tipos = t.tipos as Record<string, string>;
   // Pedais e volante (3.14): se a leitura falhar, a sessão mostra-se sem o cartão.
   const comSetup = await voltasComSetup(conta.supabase, voltas);
+  const mapa = escolherMapa(voltas);
   return (
     <>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
@@ -140,7 +143,8 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
           </div>
           </Cartao>
         )}
-        <MapaPista escolhido={escolherMapa(voltas)} t={t.mapa} />
+        <MapaPista escolhido={mapa} real={tracadoDaPista(pistasOsm, s.jogo, pid)}
+          travagens={voltas.find((v) => v.numero === mapa?.volta)?.corner_metrics ?? []} t={t.mapa} />
         <GrelhaMicrosetores g={grelhaMicrosetores(voltas)} t={t.microsetores} sep={sep} />
         <TabelaCurvas voltas={voltas.map((v) => ({ ...v, corner_metrics: v.corner_metrics ?? [] }))} t={t.curvas} sep={sep} />
         {/* Pedais e volante (3.14): à parte, a página não espera pelos downloads. */}

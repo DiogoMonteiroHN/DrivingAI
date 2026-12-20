@@ -166,7 +166,19 @@
         "texto": "Drawn from the car positions the game sends, on lap {volta}. Turns use the same numbering as the corner-by-corner table.",
         "partida": "Start/finish line",
         "curvaLonga": "Turn {n}",
-        "descricao": "Track map drawn on lap {volta}, with {n} numbered turns."
+        "descricao": "Track map drawn on lap {volta}, with {n} numbered turns.",
+        "travagem": "Braking zone on lap {volta}",
+        "curvaReal": "Turn {n} (real layout: turn {real})",
+        "descricaoReal": "Real track layout from OpenStreetMap, with {n} numbered turns.",
+        "real": {
+          "sobreposto": "The wide band underneath is the real track layout (OpenStreetMap), aligned with the game's.",
+          "naoAlinha": "The real layout of this track doesn't match the game's (it may be a different configuration), so only the game's is shown.",
+          "emPreparacao": "Real layout of this track (OpenStreetMap): coming soon.",
+          "semVoltas": "Real track layout (OpenStreetMap). There's no lap with a map in this session yet: the finish line, the game's turns and the braking zones will appear once there is.",
+          "numeracaoOsm": "Turn numbers come from OpenStreetMap and may not match the corner-by-corner table.",
+          "contribuidores": "OpenStreetMap contributors",
+          "dados": "layout data (ODbL)"
+        }
       },
       "todas": "All",
       "resumo": {
