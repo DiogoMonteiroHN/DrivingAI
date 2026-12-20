@@ -50,6 +50,23 @@ struct Inner {
     library: Option<Library>,
     /// O que a janela diz sobre a biblioteca de voz.
     library_note: String,
+    /// Ficheiro das preferências do piloto e o que lá está (para só escrever quando mudam).
+    prefs_file: Option<PathBuf>,
+    prefs_saved: String,
+    prefs_checked: Instant,
+}
+
+/// De quanto em quanto tempo se vê se as preferências mudaram (pedidos por voz incluídos).
+const PREFS_CHECK: Duration = Duration::from_secs(2);
+
+/// Escreve num `.tmp` e troca (um corte de luz nunca deixa o ficheiro a meio).
+fn write_atomic(path: &std::path::Path, text: &str) -> std::io::Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let tmp = path.with_extension("tmp");
+    std::fs::write(&tmp, text)?;
+    std::fs::rename(&tmp, path)
 }
 
 /// O que a janela mostra.
@@ -136,8 +153,20 @@ impl Agent {
     }
 
     /// Arranca o ecrã ao vivo e a thread que ouve o jogo.
-    pub fn start(log: Arc<Log>, voice_dir: Option<PathBuf>, lang: &str) -> Arc<Self> {
+    pub fn start(
+        log: Arc<Log>,
+        voice_dir: Option<PathBuf>,
+        lang: &str,
+        prefs_file: Option<PathBuf>,
+    ) -> Arc<Self> {
         let (library, library_note) = load_library(voice_dir, lang, &log);
+        // As preferências do piloto ficam de uma vez para a outra (estragadas: o padrão).
+        let prefs_saved = prefs_file
+            .as_ref()
+            .and_then(|f| std::fs::read(f).ok())
+            .map(|b| String::from_utf8_lossy(&b).into_owned())
+            .unwrap_or_default();
+        let prefs = DriverPrefs::from_text(&prefs_saved);
         // A placa de som e a voz do sistema abrem-se na thread da voz.
         let lang = lang.to_string();
         let speaker = Speaker::start(Voice::open, move || drivingai_tts::system_voice(&lang));
@@ -157,7 +186,7 @@ impl Agent {
             .ok();
         let agent = Arc::new(Self {
             inner: Mutex::new(Inner {
-                pipe: Pipeline::new(hub, DriverPrefs::default(), drivingai_live::DEFAULT_LIVE_HZ),
+                pipe: Pipeline::new(hub, prefs, drivingai_live::DEFAULT_LIVE_HZ),
                 last_packet: None,
                 started: Instant::now(),
                 udp_error: None,
@@ -166,6 +195,9 @@ impl Agent {
                 listening: false,
                 library,
                 library_note,
+                prefs_file,
+                prefs_saved,
+                prefs_checked: Instant::now(),
             }),
             log,
             speaker,
@@ -347,6 +379,9 @@ impl Agent {
                         thread::sleep(Duration::from_millis(50));
                         continue;
                     }
+                    if s.prefs_checked.elapsed() >= PREFS_CHECK {
+                        self.save_prefs(&mut s);
+                    }
                     if connected && s.last_packet.is_some_and(|t| t.elapsed() > GAME_TIMEOUT) {
                         connected = false;
                         self.log.info("telemetria", "o jogo deixou de enviar dados");
@@ -450,6 +485,26 @@ impl Agent {
         let p = s.pipe.prefs_mut();
         p.voice_rate_pct = rate_pct.clamp(80, 150);
         p.voice_volume_pct = volume_pct.min(100);
+        self.save_prefs(&mut s);
+    }
+
+    /// Guarda as preferências se mudaram desde a última vez (janela ou pedido por voz).
+    fn save_prefs(&self, s: &mut Inner) {
+        s.prefs_checked = Instant::now();
+        let text = s.pipe.prefs_mut().to_text();
+        if text == s.prefs_saved {
+            return;
+        }
+        if let Some(f) = s.prefs_file.as_ref() {
+            match write_atomic(f, &text) {
+                Ok(()) => s.prefs_saved = text,
+                Err(e) => {
+                    // Não voltar a tentar a cada 2 s com o mesmo erro: fica para a próxima mudança.
+                    s.prefs_saved = text;
+                    self.log.warn("preferências", format!("não guardadas: {e}"));
+                }
+            }
+        }
     }
 
     /// Pontos da verificação do PC sobre a voz: (título, estado, detalhe, o que fazer).

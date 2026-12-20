@@ -292,7 +292,12 @@ fn main() {
         "app",
         format!("arranque (versão {})", env!("CARGO_PKG_VERSION")),
     );
-    let agent = Agent::start(log.clone(), voice_dir(), VOICE_LANG);
+    let agent = Agent::start(
+        log.clone(),
+        voice_dir(),
+        VOICE_LANG,
+        Some(data_dir().join("preferencias.txt")),
+    );
     let conta = conta::Conta::new(log.clone());
     if let Some(tx) = voltas::iniciar(log.clone(), conta.clone()) {
         agent.set_lap_sink(tx);
