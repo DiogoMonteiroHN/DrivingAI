@@ -60,8 +60,8 @@ export type TextosRegisto = {
   erros: Record<NonNullable<EstadoRegisto["erro"]>, string>;
 };
 
-/** Data de nascimento mais recente aceite: quem faz 16 anos hoje (idade mínima, igual à
- *  do servidor). */
+/** Data de nascimento mais recente aceite: quem faz 16 anos hoje. Os 16 são os de
+ *  `IDADE_MINIMA` na função `registo` e da restrição `profiles_idade_minima`: mudar juntos. */
 function maxNascimento(hoje: string): string {
   return `${String(Number(hoje.slice(0, 4)) - 16).padStart(4, "0")}${hoje.slice(4)}`;
 }

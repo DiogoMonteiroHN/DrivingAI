@@ -66,7 +66,6 @@ const LINGUAS = ["pt-PT", "pt-BR", "es-ES", "en-GB"];
 const linguaDoPais = (pais: string) =>
   pais === "PT" ? "pt-PT" : pais === "BR" ? "pt-BR" : pais === "ES" ? "es-ES" : "en-GB";
 
-/** AAAA-MM-DD que existe no calendário, depois de 1900 e antes de hoje. */
 /** Idade mínima para criar conta: 16 anos, o máximo da idade do consentimento digital na UE
  *  (RGPD art. 8.º; os países vão de 13 a 16), por isso serve em todos sem pedir a
  *  autorização dos pais. Baixar por país só depois de confirmado (PLANO §4, Menores). */
@@ -78,6 +77,7 @@ export function temIdade(nascimento: string, hoje: string, anos = IDADE_MINIMA):
   return nascimento <= limite;
 }
 
+/** AAAA-MM-DD que existe no calendário, depois de 1900 e antes de hoje. */
 function dataValida(v: unknown): string | null {
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
   const d = new Date(`${v}T00:00:00Z`);
