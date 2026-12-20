@@ -19,20 +19,24 @@ begin
   return n <= 5;
 end $$;
 
--- Cria o primeiro Super Admin, se ainda não houver nenhum. Devolve se criou.
-create function public.criar_primeiro_super_admin(p_user uuid) returns boolean
+-- Cria o primeiro Super Admin, se ainda não houver nenhum. Devolve 'ok' (criou),
+-- 'existe' (já há um) ou 'perfil' (a conta ainda não acabou o registo).
+create function public.criar_primeiro_super_admin(p_user uuid) returns text
 language plpgsql security definer set search_path = '' as $$
 begin
   if p_user is null then
-    return false;
+    return 'existe';
   end if;
   -- Dois pedidos ao mesmo tempo: um de cada vez (só o primeiro cria).
   lock table public.super_admins in exclusive mode;
   if exists (select 1 from public.super_admins) then
-    return false;
+    return 'existe';
+  end if;
+  if not exists (select 1 from public.profiles where id = p_user) then
+    return 'perfil';
   end if;
   insert into public.super_admins (user_id) values (p_user);
-  return true;
+  return 'ok';
 end $$;
 
 -- Ainda não há nenhum? (para a página dizer se está aberta). Não diz quem é.

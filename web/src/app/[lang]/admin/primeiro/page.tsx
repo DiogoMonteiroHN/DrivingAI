@@ -21,6 +21,10 @@ export default async function PrimeiroAdmin({ params }: PageProps<"/[lang]/admin
   const { data: nivel } = u.user ? await supabase.auth.mfa.getAuthenticatorAssuranceLevel() : { data: null };
   const { data: fatores } = u.user ? await supabase.auth.mfa.listFactors() : { data: null };
   const tem2fa = (fatores?.totp ?? []).some((f) => f.status === "verified");
+  // Sem perfil (registo por acabar) o servidor recusa: dizer já.
+  const { data: perfil } = u.user
+    ? await supabase.from("profiles").select("id").eq("id", u.user.id).maybeSingle()
+    : { data: null };
   const aqui = `/${lang}/admin/primeiro`;
   const passo = !u.user ? 1 : !tem2fa ? 2 : nivel?.currentLevel !== "aal2" ? 25 : 3;
   return (
@@ -34,7 +38,9 @@ export default async function PrimeiroAdmin({ params }: PageProps<"/[lang]/admin
       <ol className="flex flex-col gap-4">
         <li className={`rounded-lg border p-4 ${passo === 1 ? "border-texto" : "border-linha"}`}>
           <h2 className="font-bold">1. Entrar na conta</h2>
-          {passo === 1 ? (
+          {u.user && !perfil ? (
+            <p role="alert">Esta conta ainda não acabou o registo (perfil). Acaba o registo na app e volta aqui.</p>
+          ) : passo === 1 ? (
             <Link className="underline" href={`/${lang}/entrar?seguinte=${encodeURIComponent(aqui)}`}>Entrar</Link>
           ) : (
             <p className="text-texto-3">Feito.</p>

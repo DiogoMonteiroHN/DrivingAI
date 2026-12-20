@@ -30,10 +30,29 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json(405, { ok: false });
   if (!URL_ || !ANON || !admin) return json(503, { ok: false });
   if (Number(req.headers.get("Content-Length") ?? "0") > 1_000) return json(413, { ok: false });
+  // Lê no máximo 1 000 bytes, mesmo sem Content-Length (corpo em pedaços).
   let body: unknown = null;
   try {
-    const t = await req.text();
-    body = t.length <= 1_000 ? JSON.parse(t) : null;
+    const partes: Uint8Array[] = [];
+    let n = 0;
+    const leitor = req.body?.getReader();
+    while (leitor) {
+      const { value, done } = await leitor.read();
+      if (done) break;
+      n += value.length;
+      if (n > 1_000) {
+        await leitor.cancel();
+        return json(413, { ok: false });
+      }
+      partes.push(value);
+    }
+    const tudo = new Uint8Array(n);
+    let i = 0;
+    for (const p of partes) {
+      tudo.set(p, i);
+      i += p.length;
+    }
+    body = JSON.parse(new TextDecoder().decode(tudo));
   } catch {
     body = null;
   }
@@ -54,7 +73,7 @@ Deno.serve(async (req) => {
       async criar(user) {
         const { data, error } = await admin.rpc("criar_primeiro_super_admin", { p_user: user });
         if (error) throw new Error(error.code ?? "bd");
-        return data === true;
+        return data === "ok" || data === "perfil" ? data : "existe";
       },
     });
     return json(r.status, r.json);

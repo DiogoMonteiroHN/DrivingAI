@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { handle, iguais } from "./handler.ts";
 
 const SEG = "abcdefghijklmnopqrstuvwxyz0123";
-const deps = (o: Partial<{ aal: string; tent: boolean; criar: boolean; sem: boolean }> = {}) => {
+const deps = (o: Partial<{ aal: string; tent: boolean; criar: "ok" | "existe" | "perfil"; sem: boolean }> = {}) => {
   const c = { criou: 0 };
   return {
     c,
@@ -13,7 +13,7 @@ const deps = (o: Partial<{ aal: string; tent: boolean; criar: boolean; sem: bool
       tentativa: async () => o.tent ?? true,
       criar: async () => {
         c.criou++;
-        return o.criar ?? true;
+        return o.criar ?? "ok";
       },
     },
   };
@@ -34,7 +34,10 @@ test("sem segredo configurado a página não existe; recusas pela ordem certa", 
   const errado = deps();
   assert.equal((await handle({ codigo: SEG + "x" }, SEG, errado.d)).status, 403);
   assert.equal(errado.c.criou, 0, "código errado não cria");
-  assert.equal((await handle({ codigo: SEG }, SEG, deps({ criar: false }).d)).status, 409);
+  assert.equal((await handle({ codigo: SEG }, SEG, deps({ criar: "existe" }).d)).status, 409);
+  const semPerfil = await handle({ codigo: SEG }, SEG, deps({ criar: "perfil" }).d);
+  assert.equal(semPerfil.status, 409);
+  assert.match(semPerfil.json.erro ?? "", /perfil/);
   assert.equal((await handle(null, SEG, deps().d)).status, 403);
 });
 
