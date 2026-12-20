@@ -339,7 +339,8 @@
           "muitas": "Demasiados intentos. Prueba dentro de un rato.",
           "pais": "Todavía no estamos disponibles en ese país.",
           "sessao": "La sesión ha caducado. Vuelve a entrar.",
-          "erro": "No se ha podido crear la cuenta. Inténtalo de nuevo."
+          "erro": "No se ha podido crear la cuenta. Inténtalo de nuevo.",
+          "idade": "Para crear una cuenta tienes que tener al menos 16 años."
         }
       }
     },

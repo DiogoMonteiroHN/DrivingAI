@@ -339,7 +339,8 @@
           "muitas": "Demasiadas tentativas. Tenta daqui a pouco.",
           "pais": "Ainda não estamos disponíveis nesse país.",
           "sessao": "A sessão terminou. Entra outra vez.",
-          "erro": "Não foi possível criar a conta. Tenta outra vez."
+          "erro": "Não foi possível criar a conta. Tenta outra vez.",
+          "idade": "Para criar conta tens de ter pelo menos 16 anos."
         }
       }
     },

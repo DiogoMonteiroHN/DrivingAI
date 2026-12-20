@@ -97,3 +97,23 @@ test("no Brasil o estado continua obrigatório (confere-se com o CEP)", async ()
   assert.equal(r.status, 400);
   assert.equal(r.body.erro, "campo inválido: regiao");
 });
+
+test("idade mínima: 16 anos (no dia de anos já pode)", async () => {
+  const { temIdade } = await import("./handler.ts");
+  assert.ok(temIdade("2010-06-15", "2026-06-15"), "faz 16 hoje");
+  assert.ok(!temIdade("2010-06-16", "2026-06-15"), "ainda tem 15");
+  assert.ok(temIdade("1990-01-01", "2026-12-20"));
+  assert.ok(!temIdade("2012-02-29", "2026-12-20"));
+});
+
+test("menor de 16 não regista (e não consulta os serviços nem gasta o limite)", async () => {
+  let consultou = false;
+  const { d, calls } = deps({ allow: async () => { consultou = true; return true; } });
+  const novo = new Date();
+  const nascimento = `${novo.getUTCFullYear() - 15}-01-01`;
+  const r = await handle("u1", { perfil: { ...perfil, data_nascimento: nascimento }, morada }, d);
+  assert.equal(r.status, 400);
+  assert.equal(r.body.erro, "idade mínima");
+  assert.ok(!consultou);
+  assert.deepEqual(calls, []);
+});

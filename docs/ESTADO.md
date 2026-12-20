@@ -78,7 +78,7 @@
 - Registar os domínios (lapsmate.com, .app, .pt, .com.br).
 - Confirmar termos de uso comercial do áudio (Google/MuAPI) e da voz Piper.
 - Preços dos planos; software de faturação certificado; dados da empresa.
-- **Idade mínima para registar** (RGPD art. 8.º: 13 anos em Portugal, até 16 noutros países da UE): a função `registar` do Supabase ainda não a verifica.
+- **Idade mínima para registar:** 16 anos em todo o lado (#159: formulário, função `registo` e restrição na base de dados). Baixar por país (ex.: 13 em Portugal) só depois de confirmado juridicamente.
 - Confirmar a regra da equipa (proposta já no esquema): os colegas veem as sessões e voltas feitas **enquanto equipa** (depois de os dois entrarem), nunca o histórico de antes nem o rádio.
 - Domínio do site: definir `SITE_URL` (hoje o site assume https://lapsmate.com) e `ORIGENS_PERMITIDAS` da função `registar`.
 
