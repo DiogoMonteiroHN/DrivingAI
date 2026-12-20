@@ -2,7 +2,7 @@
 resolver = "3"
 # A app Tauri (janela + bandeja) é um projeto à parte: compila só quando é preciso.
 exclude = ["app"]
-members = ["crates/telemetry-f1", "crates/core", "crates/engineer", "crates/live", "crates/recording", "crates/gravador", "crates/session", "crates/pipeline", "crates/voice", "crates/diag", "crates/syscheck", "crates/update", "crates/audio", "crates/tts"]
+members = ["crates/telemetry-f1", "crates/core", "crates/engineer", "crates/live", "crates/recording", "crates/gravador", "crates/session", "crates/pipeline", "crates/voice", "crates/diag", "crates/syscheck", "crates/update", "crates/audio", "crates/tts", "crates/lapfile"]
 
 [workspace.package]
 version = "0.1.0"
