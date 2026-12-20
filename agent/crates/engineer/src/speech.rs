@@ -13,6 +13,8 @@ pub fn pieces(text: &str) -> Option<Vec<String>> {
     let text = text.trim();
     let out = if let Some(id) = fixed(text) {
         vec![id.to_string()]
+    } else if let Some(&(_, id)) = PLAN.iter().find(|(t, _)| *t == text) {
+        vec![id.to_string()]
     } else if let Some(f) = fatigue(text) {
         f
     } else if let Some(r) = rain_in(text) {
@@ -111,6 +113,14 @@ fn fatigue(text: &str) -> Option<Vec<String>> {
     ])
 }
 
+/// Frases do plano de corrida em pista ([`crate::race_follow`]), cada uma um pedaço gravado.
+const PLAN: [(&str, &str); 4] = [
+    (crate::race_follow::WINDOW_OPEN, "plan.pit_window_open"),
+    (crate::race_follow::WINDOW_LAST, "plan.pit_window_last"),
+    (crate::race_follow::SC_PIT, "plan.sc_pit"),
+    (crate::race_follow::RAIN_INTERS, "plan.rain_inters"),
+];
+
 /// Os pedaços que o catálogo de cada língua tem de gravar (`agent/voice/catalog/`).
 /// Fora disto, a frase vai inteira para a voz gerada na hora (e não para a lista de
 /// pedaços a gravar).
@@ -122,6 +132,7 @@ pub fn in_catalog(id: &str) -> bool {
         id,
         "corner.lose_time" | "fatigue.last5" | "fatigue.irregular" | "fatigue.break"
     ) || FIXED.iter().any(|(_, f)| *f == id)
+        || PLAN.iter().any(|(_, f)| *f == id)
     {
         return true;
     }
@@ -503,19 +514,28 @@ mod tests {
         assert_eq!(pieces("Modo inventado."), None);
     }
 
-    /// As frases inteiras (`FIXED`) estão gravadas em todas as línguas da biblioteca.
+    /// As frases inteiras (`FIXED` e as do plano em pista, `PLAN`) estão gravadas em todas as
+    /// línguas da biblioteca (o `manifest.json` de cada uma).
     #[test]
     fn fixed_pieces_are_recorded_in_every_language() {
         let voz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../voice");
         for lingua in ["pt-PT", "pt-BR", "es-ES", "en-GB"] {
             let m = std::fs::read_to_string(voz.join(lingua).join("manifest.json"))
                 .unwrap_or_else(|e| panic!("{lingua}: {e}"));
-            for (_, id) in FIXED {
+            let plan = PLAN.iter().map(|(_, id)| *id);
+            for id in FIXED.iter().map(|(_, id)| *id).chain(plan) {
                 assert!(
                     m.contains(&format!("\"{id}\": {{")),
                     "{id} falta em {lingua}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn race_plan_phrases_map_to_their_pieces() {
+        for (t, id) in PLAN {
+            assert_eq!(pieces(t).unwrap(), [id]);
         }
     }
 
