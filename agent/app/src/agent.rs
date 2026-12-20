@@ -36,6 +36,8 @@ struct ShmGames {
     acc: AccSource,
     next_iracing: Instant,
     next_acc: Instant,
+    /// O jogo que está a alimentar o engenheiro (se os dois estiverem abertos, o primeiro).
+    active: Option<Game>,
 }
 
 impl ShmGames {
@@ -46,6 +48,34 @@ impl ShmGames {
             acc: AccSource::new(),
             next_iracing: now,
             next_acc: now,
+            active: None,
+        }
+    }
+
+    fn state(&self, game: Game) -> SourceState {
+        match game {
+            Game::Acc => self.acc.state(),
+            _ => self.iracing.state(),
+        }
+    }
+
+    /// Estes pacotes seguem para o engenheiro? Só os do jogo ativo; o primeiro jogo com
+    /// pacotes passa a ativo e deixa de o ser quando fecha ou deixa de estar ao vivo.
+    fn take(&mut self, game: Game, packets: &[drivingai_telemetry_f1::Packet]) -> bool {
+        if let Some(a) = self.active
+            && !matches!(self.state(a), SourceState::Live | SourceState::Waiting)
+        {
+            self.active = None;
+        }
+        if packets.is_empty() {
+            return false;
+        }
+        match self.active {
+            Some(a) => a == game,
+            None => {
+                self.active = Some(game);
+                true
+            }
         }
     }
 
@@ -567,7 +597,9 @@ impl Agent {
             if self.shm_state(Game::IRacing, before, g.iracing.state()) {
                 g.next_iracing = now + SHM_LOOK_EVERY;
             }
-            self.feed(Game::IRacing, &p.packets, p.identity.track, p.identity.car);
+            if g.take(Game::IRacing, &p.packets) {
+                self.feed(Game::IRacing, &p.packets, p.identity.track, p.identity.car);
+            }
         }
         if g.acc.state() != SourceState::Closed || now >= g.next_acc {
             let before = g.acc.state();
@@ -575,7 +607,9 @@ impl Agent {
             if self.shm_state(Game::Acc, before, g.acc.state()) {
                 g.next_acc = now + SHM_LOOK_EVERY;
             }
-            self.feed(Game::Acc, &p.packets, p.identity.track, p.identity.car);
+            if g.take(Game::Acc, &p.packets) {
+                self.feed(Game::Acc, &p.packets, p.identity.track, p.identity.car);
+            }
         }
         let open = g.open();
         if open != was_open {

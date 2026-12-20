@@ -28,6 +28,13 @@ do $$ begin
   assert (select count(*) from pg_constraint
           where conrelid = 'public.desafios_semanais'::regclass and pg_get_constraintdef(oid) like '%jogo%') = 1;
   assert (select pg_get_constraintdef(oid) from pg_constraint
-          where conname = 'desafios_semanais_jogo_check') like '%acc%';
+          where conname = 'sessions_jogo_check') like '%''acc''%';
+  assert (select pg_get_constraintdef(oid) from pg_constraint
+          where conname = 'public_setups_jogo_check') like '%''acc''%';
+  assert (select pg_get_constraintdef(oid) from pg_constraint
+          where conname = 'desafios_semanais_jogo_check') like '%''acc''%';
+  -- As novas estão validadas (não ficaram `not valid`).
+  assert (select bool_and(convalidated) from pg_constraint
+          where conname in ('sessions_jogo_check', 'public_setups_jogo_check', 'desafios_semanais_jogo_check'));
 end $$;
 rollback;

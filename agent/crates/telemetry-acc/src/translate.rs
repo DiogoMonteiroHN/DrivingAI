@@ -45,6 +45,17 @@ pub fn weather(rain: i32) -> u8 {
     }
 }
 
+/// O tempo com a pista: sem chuva mas com a pista húmida ou molhada, a aderência é a de
+/// chuva fraca; inundada, a de chuva forte (`ACC_TRACK_GRIP_STATUS`; a confirmar no jogo).
+pub fn weather_with_grip(rain: i32, grip: i32) -> u8 {
+    let pista = match grip {
+        4 | 5 => 3,
+        6 => 4,
+        _ => 0,
+    };
+    weather(rain).max(pista)
+}
+
 /// Ids da pista e do carro para a cloud (ids do jogo, nunca nomes).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Identity {
@@ -81,6 +92,9 @@ fn fnv(parts: &[&[u8]]) -> u64 {
 pub struct Translator {
     frames: u32,
     session_uid: u64,
+    /// Sobe cada vez que o piloto entra em pista vindo do menu ou a corrida recomeça: duas
+    /// saídas ao mesmo treino (mesma pista, carro e sessão) são duas sessões.
+    outing: u32,
     status: Option<i32>,
     flag: Option<i32>,
     /// Volta do jogo (`completedLaps + 1`) e o número entregue (só sobe).
@@ -140,35 +154,41 @@ impl Translator {
     /// Traduz uma amostra nova (as três páginas lidas agora).
     pub fn frame(&mut self, p: &Physics, g: &Graphics, st: &Static) -> Vec<Packet> {
         let mut out = Vec::with_capacity(5);
+        // Saiu para o menu (de pista ou da pausa): o resumo do fim da sessão, ainda com o UID
+        // da sessão que acabou.
+        let before = self.status;
+        if before.is_some_and(|b| b != STATUS_OFF) && g.status == STATUS_OFF {
+            self.event(&mut out, Event::SessionEnded);
+        }
+        // Volta a pista vinda do menu, ou a corrida recomeça do zero: saída nova.
+        let restarted = self.lap.is_some_and(|l| l > 1) && g.completed_laps == 0;
+        if (before == Some(STATUS_OFF) && g.status == STATUS_LIVE) || restarted {
+            self.outing = self.outing.wrapping_add(1);
+        }
         let uid = fnv(&[
             st.track.as_bytes(),
             st.car_model.as_bytes(),
             &g.session.to_le_bytes(),
             &g.session_index.to_le_bytes(),
+            &self.outing.to_le_bytes(),
         ]);
         if uid != self.session_uid {
+            let outing = self.outing;
             *self = Self {
                 session_uid: uid,
+                outing,
                 ..Self::default()
             };
         }
         self.frames = self.frames.wrapping_add(1);
         let kind = session_type(g.session);
         let race = kind == F1_RACE;
-
-        // Eventos (só em mudanças vistas).
-        if let Some(before) = self.status
-            && before == STATUS_LIVE
-            && g.status == STATUS_OFF
-        {
-            // Saiu da sessão para o menu: o resumo do fim da sessão.
-            self.event(&mut out, Event::SessionEnded);
-        }
         self.status = Some(g.status);
-        if self.flag.is_some_and(|f| f != FLAG_CHECKERED) && g.flag == FLAG_CHECKERED && race {
-            self.event(&mut out, Event::ChequeredFlag);
-        }
         if g.flag == FLAG_CHECKERED && race && !self.checkered_seen {
+            // Uma vez por sessão (a bandeira do piloto pode alternar com a azul).
+            if self.flag.is_some() {
+                self.event(&mut out, Event::ChequeredFlag);
+            }
             self.checkered_seen = true;
             if self.lap.is_some() && self.frames.wrapping_sub(self.lap_changed_frame) <= 30 {
                 self.finished = true;
@@ -184,7 +204,7 @@ impl Translator {
         if self.frames % SESSION_EVERY == 1 {
             out.push(Packet::Session(Box::new(PacketSession {
                 header: self.header(PacketId::Session),
-                weather: weather(g.rain_intensity),
+                weather: weather_with_grip(g.rain_intensity, g.track_grip),
                 track_temperature: p.road_temp.round().clamp(-128.0, 127.0) as i8,
                 air_temperature: p.air_temp.round().clamp(-128.0, 127.0) as i8,
                 total_laps: u8::try_from(g.number_of_laps).unwrap_or(0),
@@ -193,9 +213,8 @@ impl Translator {
                 // O id da pista do ACC é texto: vai na identidade da fonte.
                 track_id: -1,
                 formula: 0,
-                // ⚠️ A documentação não diz a unidade; assume-se milissegundos (a confirmar).
-                session_time_left_s: (g.session_time_left / 1000.0).clamp(0.0, f32::from(u16::MAX))
-                    as u16,
+                // A unidade de `sessionTimeLeft` não está confirmada (ms ou s): não se usa.
+                session_time_left_s: 0,
                 session_duration_s: 0,
                 pit_speed_limit_kmh: 0,
                 game_paused: false,
@@ -288,7 +307,9 @@ impl Translator {
         if dist >= 0.0 {
             self.last_dist = dist;
         }
-        if !g.valid_lap {
+        // Nas primeiras amostras da volta o `isValidLap` ainda pode ser o da volta anterior
+        // (a confirmar no jogo): só conta meio segundo depois da meta.
+        if !g.valid_lap && self.frames.wrapping_sub(self.lap_changed_frame) > 30 {
             self.lap_invalid = true;
         }
         if g.in_pit && !self.in_box && race {

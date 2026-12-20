@@ -71,9 +71,10 @@ impl AccSource {
         self.state
     }
 
+    /// Memória reaberta: lê tudo como novo. O tradutor fica (uma pausa longa larga a
+    /// memória; se é outra sessão, o UID dele já muda).
     fn forget(&mut self) {
         self.last_graphics_id = None;
-        self.translator = Translator::new();
         self.last_fresh = Instant::now();
     }
 
@@ -90,7 +91,9 @@ impl AccSource {
                 Mapping::open(PHYSICS_NAME, PHYSICS_SIZE),
                 Mapping::open(GRAPHICS_NAME, GRAPHICS_SIZE),
             ) else {
-                self.state = SourceState::Unsupported;
+                // Páginas mais pequenas do que as do ACC: outro jogo com os mesmos nomes de
+                // memória (ex.: o Assetto Corsa original). Para nós, o ACC está fechado.
+                self.state = SourceState::Closed;
                 return Poll::default();
             };
             self.pages = Some(Pages {
@@ -131,6 +134,12 @@ impl AccSource {
             self.stale();
             return Poll::default();
         };
+        if !g.plausible() {
+            // Valores fora da documentação: outro jogo ou outra versão da memória.
+            self.state = SourceState::Unsupported;
+            self.stale();
+            return Poll::default();
+        }
         if st.sm_version.is_empty() {
             // O jogo abriu a memória mas ainda não escreveu (a arrancar).
             self.state = SourceState::Waiting;

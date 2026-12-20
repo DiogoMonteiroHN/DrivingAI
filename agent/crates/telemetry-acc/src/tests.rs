@@ -296,6 +296,7 @@ fn offsets_follow_the_documented_struct_order() {
         ("sessionIndex", G_SESSION_INDEX),
         ("isValidLap", G_IS_VALID_LAP),
         ("rainIntensity", G_RAIN_INTENSITY),
+        ("trackGripStatus", G_TRACK_GRIP_STATUS),
     ] {
         assert_eq!(g[name], c, "graphics.{name}");
     }
@@ -689,4 +690,69 @@ fn poll_without_acc_is_closed() {
     if !cfg!(windows) {
         assert_eq!(src.state(), SourceState::Closed);
     }
+}
+
+#[test]
+fn going_back_on_track_from_the_menu_is_a_new_session() {
+    let mut pg = Pages::new();
+    let mut src = AccSource::new();
+    let mut tracker = F1SessionTracker::new();
+    let mut feed = |pg: &mut Pages, tracker: &mut F1SessionTracker| {
+        for p in pg.poll(&mut src) {
+            tracker.push(&p);
+        }
+    };
+    feed(&mut pg, &mut tracker);
+    let g = tracker.session_generation();
+    pg.g_i32(G_STATUS, STATUS_PAUSE);
+    feed(&mut pg, &mut tracker);
+    pg.g_i32(G_STATUS, STATUS_OFF);
+    feed(&mut pg, &mut tracker);
+    assert_eq!(tracker.session_generation(), g, "no menu ainda é a mesma");
+    pg.g_i32(G_STATUS, STATUS_LIVE);
+    feed(&mut pg, &mut tracker);
+    assert_ne!(tracker.session_generation(), g, "mesmo treino, saída nova");
+}
+
+#[test]
+fn leaving_from_the_pause_menu_ends_the_session() {
+    let mut pg = Pages::new();
+    let mut src = AccSource::new();
+    pg.poll(&mut src);
+    pg.g_i32(G_STATUS, STATUS_PAUSE);
+    assert!(events(&pg.poll(&mut src)).is_empty());
+    pg.g_i32(G_STATUS, STATUS_OFF);
+    assert_eq!(events(&pg.poll(&mut src)), vec![Event::SessionEnded]);
+}
+
+#[test]
+fn checkered_flag_only_once_even_with_blue_flags() {
+    let mut pg = Pages::new();
+    pg.g_i32(G_SESSION, 2);
+    let mut src = AccSource::new();
+    pg.poll(&mut src);
+    let mut n = 0;
+    for f in [FLAG_CHECKERED, 1, FLAG_CHECKERED, 1, FLAG_CHECKERED] {
+        pg.g_i32(G_FLAG, f);
+        n += events(&pg.poll(&mut src)).len();
+    }
+    assert_eq!(n, 1);
+}
+
+#[test]
+fn values_outside_the_documentation_are_another_game() {
+    let mut pg = Pages::new();
+    pg.g_i32(G_STATUS, 77);
+    let mut src = AccSource::new();
+    assert!(pg.poll(&mut src).is_empty());
+    assert_eq!(src.state(), SourceState::Unsupported);
+}
+
+#[test]
+fn a_wet_track_without_rain_counts_as_wet() {
+    use crate::translate::weather_with_grip;
+    assert_eq!(weather_with_grip(0, 2), 0);
+    assert_eq!(weather_with_grip(0, 4), 3);
+    assert_eq!(weather_with_grip(0, 6), 4);
+    assert_eq!(weather_with_grip(4, 4), 4);
 }

@@ -54,6 +54,7 @@ mod off {
     pub const G_IS_IN_PIT_LANE: usize = 1236;
     pub const G_SESSION_INDEX: usize = 1320;
     pub const G_IS_VALID_LAP: usize = 1408;
+    pub const G_TRACK_GRIP_STATUS: usize = 1556;
     pub const G_RAIN_INTENSITY: usize = 1560;
     // SPageFileStatic
     pub const S_SM_VERSION: usize = 0;
@@ -158,6 +159,21 @@ pub struct Graphics {
     pub valid_lap: bool,
     /// `ACC_RAIN_INTENSITY`: 0 sem chuva, 1 chuvisco, 2 fraca, 3 média, 4 forte, 5 tempestade.
     pub rain_intensity: i32,
+    /// `ACC_TRACK_GRIP_STATUS`: 0 verde, 1 rápida, 2 ótima, 3 gordurosa, 4 húmida, 5 molhada,
+    /// 6 inundada.
+    pub track_grip: i32,
+}
+
+impl Graphics {
+    /// Valores dentro do que a documentação define (outro jogo com os mesmos nomes de memória,
+    /// como o Assetto Corsa original, dá valores fora disto).
+    pub fn plausible(&self) -> bool {
+        (0..=3).contains(&self.status)
+            && (-1..=8).contains(&self.session)
+            && (0..=5).contains(&self.rain_intensity)
+            && (0..=6).contains(&self.track_grip)
+            && self.completed_laps >= 0
+    }
 }
 
 impl Graphics {
@@ -193,6 +209,7 @@ impl Graphics {
             session_index: i32_at(b, off::G_SESSION_INDEX)?,
             valid_lap: i32_at(b, off::G_IS_VALID_LAP)? != 0,
             rain_intensity: i32_at(b, off::G_RAIN_INTENSITY)?,
+            track_grip: i32_at(b, off::G_TRACK_GRIP_STATUS)?,
         })
     }
 }
