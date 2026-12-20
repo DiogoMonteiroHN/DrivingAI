@@ -300,9 +300,9 @@ impl Pipeline {
                     tempo: f.weather,
                 })
                 .collect();
-            for aviso in self
-                .conditions
-                .on_session(s.weather, s.safety_car_status, &previsao)
+            for aviso in
+                self.conditions
+                    .on_session(s.weather, s.safety_car_status, &previsao, now_ms)
             {
                 let msg = match aviso {
                     Aviso::Critico(t) => Message::new(

@@ -5,11 +5,18 @@
 //! Códigos do jogo (os do leitor `drivingai_telemetry_f1::packets::session`):
 //! tempo 0 limpo … 3 chuva fraca, 4 chuva forte, 5 tempestade; Safety Car 0 nenhum,
 //! 1 Safety Car, 2 virtual, 3 volta de formação.
+//!
+//! ⚠️ POR CONFIRMAR no PC do Diogo com o F1 25 (e na especificação oficial da EA): que
+//! `time_offset_min` da previsão conta a partir de agora (e não do início da sessão), que as
+//! amostras trazem o tipo da sessão atual, e que `weather` é o céu (não a pista molhada).
 
 /// Tempo a partir do qual é chuva.
 const CHUVA: u8 = 3;
 /// Tempo a partir do qual é chuva forte.
 const CHUVA_FORTE: u8 = 4;
+/// Intervalo mínimo entre dois avisos de chuva (ms): se o tempo oscilar no limite, não se
+/// repete "Começa a chover." / "A pista está a secar." a cada pacote.
+pub const INTERVALO_CHUVA_MS: u64 = 60_000;
 /// Minutos com frase gravada ("Chuva dentro de N minutos.").
 pub const MINUTOS_GRAVADOS: [u8; 8] = [1, 2, 3, 5, 10, 15, 20, 30];
 
@@ -35,6 +42,8 @@ pub struct Condicoes {
     safety_car: Option<u8>,
     /// A chuva que vem já foi avisada (até chover ou a previsão mudar).
     chuva_avisada: bool,
+    /// Quando foi dito o último aviso de mudança de chuva (começa, forte, a secar).
+    ultimo_chuva_ms: Option<u64>,
 }
 
 impl Condicoes {
@@ -43,7 +52,13 @@ impl Condicoes {
     }
 
     /// Um pacote de sessão novo. `previsao`: só as amostras desta sessão.
-    pub fn on_session(&mut self, tempo: u8, safety_car: u8, previsao: &[Previsao]) -> Vec<Aviso> {
+    pub fn on_session(
+        &mut self,
+        tempo: u8,
+        safety_car: u8,
+        previsao: &[Previsao],
+        now_ms: u64,
+    ) -> Vec<Aviso> {
         let mut out = Vec::new();
         // Safety Car (a volta de formação não conta).
         if let Some(antes) = self.safety_car
@@ -59,8 +74,14 @@ impl Condicoes {
         self.safety_car = Some(safety_car);
 
         // Chuva a começar, a ficar forte ou a parar (o primeiro pacote só guarda o estado).
+        let chuva_prevista = previsao.iter().any(|p| p.tempo >= CHUVA);
+        let pode = self
+            .ultimo_chuva_ms
+            .is_none_or(|t| now_ms.saturating_sub(t) >= INTERVALO_CHUVA_MS);
+        let antes_n = out.len();
         if let Some(antes) = self.tempo
             && antes != tempo
+            && pode
         {
             if antes < CHUVA && tempo >= CHUVA {
                 out.push(Aviso::Importante(if tempo >= CHUVA_FORTE {
@@ -70,11 +91,19 @@ impl Condicoes {
                 }));
             } else if antes < CHUVA_FORTE && tempo >= CHUVA_FORTE {
                 out.push(Aviso::Importante("Chuva forte.".into()));
-            } else if antes >= CHUVA && tempo < CHUVA {
+            } else if antes >= CHUVA && tempo < CHUVA && !chuva_prevista {
+                // Só se não vier mais chuva (senão diz-se a previsão).
                 out.push(Aviso::Importante("A pista está a secar.".into()));
             }
         }
-        self.tempo = Some(tempo);
+        if out.len() > antes_n {
+            self.ultimo_chuva_ms = Some(now_ms);
+        }
+        // Com o intervalo a correr, o estado só avança quando se pode avisar (a mudança não
+        // se perde: diz-se no fim do intervalo, se ainda for verdade).
+        if pode || self.tempo.is_none() {
+            self.tempo = Some(tempo);
+        }
 
         // Chuva prevista: o primeiro aviso, quando a previsão a põe a 30 minutos ou menos.
         if tempo >= CHUVA {
@@ -120,25 +149,25 @@ mod tests {
         let mut c = Condicoes::new();
         let prev = [p(0, 1), p(5, 1), p(10, 3), p(15, 4)];
         assert_eq!(
-            c.on_session(1, 0, &prev),
+            c.on_session(1, 0, &prev, 100000),
             [Aviso::Importante("Chuva dentro de 10 minutos.".into())]
         );
-        assert!(c.on_session(1, 0, &prev).is_empty(), "só uma vez");
+        assert!(c.on_session(1, 0, &prev, 200000).is_empty(), "só uma vez");
         // Previsão sem chuva: volta a poder avisar.
-        assert!(c.on_session(1, 0, &[p(5, 1)]).is_empty());
+        assert!(c.on_session(1, 0, &[p(5, 1)], 300000).is_empty());
         assert_eq!(
-            c.on_session(1, 0, &[p(45, 3)]),
+            c.on_session(1, 0, &[p(45, 3)], 400000),
             [],
             "longe demais para avisar"
         );
         assert_eq!(
-            c.on_session(1, 0, &[p(7, 3)]),
+            c.on_session(1, 0, &[p(7, 3)], 500000),
             [Aviso::Importante("Chuva dentro de 5 minutos.".into())],
             "o minuto gravado por baixo"
         );
         let mut c = Condicoes::new();
         assert_eq!(
-            c.on_session(1, 0, &[p(0, 3)]),
+            c.on_session(1, 0, &[p(0, 3)], 600000),
             [Aviso::Importante("Chuva dentro de 1 minuto.".into())]
         );
     }
@@ -147,51 +176,80 @@ mod tests {
     fn rain_starts_gets_heavy_and_dries() {
         let mut c = Condicoes::new();
         assert!(
-            c.on_session(1, 0, &[]).is_empty(),
+            c.on_session(1, 0, &[], 700000).is_empty(),
             "o primeiro pacote só guarda"
         );
         assert_eq!(
-            c.on_session(3, 0, &[]),
+            c.on_session(3, 0, &[], 800000),
             [Aviso::Importante("Começa a chover.".into())]
         );
         assert_eq!(
-            c.on_session(4, 0, &[]),
+            c.on_session(4, 0, &[], 900000),
             [Aviso::Importante("Chuva forte.".into())]
         );
-        assert!(c.on_session(5, 0, &[]).is_empty());
+        assert!(c.on_session(5, 0, &[], 1000000).is_empty());
         assert_eq!(
-            c.on_session(2, 0, &[]),
+            c.on_session(2, 0, &[], 1100000),
             [Aviso::Importante("A pista está a secar.".into())]
         );
         let mut c = Condicoes::new();
-        c.on_session(0, 0, &[]);
+        c.on_session(0, 0, &[], 1200000);
         assert_eq!(
-            c.on_session(4, 0, &[]),
+            c.on_session(4, 0, &[], 1300000),
             [Aviso::Importante("Chuva forte.".into())],
             "de seco a forte: uma frase só"
         );
     }
 
     #[test]
+    fn rain_warnings_wait_a_minute_and_drying_only_without_more_rain() {
+        let mut c = Condicoes::new();
+        c.on_session(2, 0, &[], 0);
+        assert_eq!(
+            c.on_session(3, 0, &[], 1_000),
+            [Aviso::Importante("Começa a chover.".into())]
+        );
+        // Oscila no limite: nada durante o intervalo.
+        assert!(c.on_session(2, 0, &[], 2_000).is_empty());
+        assert!(c.on_session(3, 0, &[], 3_000).is_empty());
+        assert!(c.on_session(2, 0, &[], 4_000).is_empty());
+        // Passado o intervalo, a mudança que ainda é verdade diz-se.
+        assert_eq!(
+            c.on_session(2, 0, &[], 1_000 + INTERVALO_CHUVA_MS),
+            [Aviso::Importante("A pista está a secar.".into())]
+        );
+        // Parou, mas vem mais chuva: diz-se a previsão, não "a secar".
+        let mut c = Condicoes::new();
+        c.on_session(3, 0, &[], 0);
+        assert_eq!(
+            c.on_session(1, 0, &[p(10, 3)], 100_000),
+            [Aviso::Importante("Chuva dentro de 10 minutos.".into())]
+        );
+    }
+
+    #[test]
     fn safety_car_and_virtual_safety_car() {
         let mut c = Condicoes::new();
-        assert!(c.on_session(0, 3, &[]).is_empty(), "volta de formação");
-        assert!(c.on_session(0, 0, &[]).is_empty());
+        assert!(
+            c.on_session(0, 3, &[], 1400000).is_empty(),
+            "volta de formação"
+        );
+        assert!(c.on_session(0, 0, &[], 1500000).is_empty());
         assert_eq!(
-            c.on_session(0, 1, &[]),
+            c.on_session(0, 1, &[], 1600000),
             [Aviso::Critico("Safety Car.".into())]
         );
-        assert!(c.on_session(0, 1, &[]).is_empty(), "só na mudança");
+        assert!(c.on_session(0, 1, &[], 1700000).is_empty(), "só na mudança");
         assert_eq!(
-            c.on_session(0, 0, &[]),
+            c.on_session(0, 0, &[], 1800000),
             [Aviso::Critico("Bandeira verde.".into())]
         );
         assert_eq!(
-            c.on_session(0, 2, &[]),
+            c.on_session(0, 2, &[], 1900000),
             [Aviso::Critico("Virtual Safety Car.".into())]
         );
         assert_eq!(
-            c.on_session(0, 0, &[]),
+            c.on_session(0, 0, &[], 2000000),
             [Aviso::Critico("Bandeira verde.".into())]
         );
     }
