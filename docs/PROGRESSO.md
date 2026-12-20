@@ -15,7 +15,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | Fase | Feitos | Progresso |
 |---|---|---|
 | 0 · Planeamento | 6/6 | `██████████` 100% |
-| 1 · Agente F1 25 (Windows) | 7/14 | `███████░░░` 73% |
+| 1 · Agente F1 25 (Windows) | 7/14 | `███████░░░` 74% |
 | 2 · Cloud e painel | 0/8 | `░░░░░░░░░░` 0% |
 | 3 · Engenheiro com IA | 0/14 | `░░░░░░░░░░` 5% |
 | 4 · Venda | 0/10 | `░░░░░░░░░░` 0% |
@@ -27,7 +27,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Voz masculina PT-PT (velocidade e volume)** (80%) — Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; toca o som na app (uma só voz; cala-se logo quando falas); lê Ogg/Opus e Vorbis (os 670 pedaços PT-PT abrem); frases sem pedaços pela voz do Windows (ElevenLabs pelo nosso servidor na fase 2). Falta: pôr a biblioteca no instalador; rever 9 pedaços no limite do volume; gravar os pedaços em falta; testar no teu PC
 - 🔄 **Botão do volante para falar** (60%) — Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC
 - 🔄 **App Tauri mínima** (70%) — Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo) + bandeja; fechar esconde; uma só cópia aberta; som da voz; instalador NSIS no GitHub Actions; revisão independente feita. Falta: atualizações a sério (servidor e chave de assinatura); instalar e testar no teu PC
-- 🔄 **Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria)** (60%) — Feito: Windows 11; processador (núcleos físicos); memória; disco; porta UDP livre; se o jogo envia dados e no formato 2026; porta do ecrã; voz (drivingai-gravador verificar). Falta: placa gráfica e codificador; áudio; WebView2; volante; firewall (APIs do Windows; passo 10); ligação à cloud (fase 2); confirmar no jogo os nomes do menu de telemetria; testar no teu PC
+- 🔄 **Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria)** (70%) — Feito: Windows 11; processador (núcleos físicos); memória; disco; porta UDP livre; se o jogo envia dados e no formato 2026; porta do ecrã; voz; placa gráfica, memória de vídeo e codificador (NVENC/AMF/Quick Sync) com a regra do PC fraco; na app: saída de som e voz. Falta: microfone; volante; firewall; ligação à cloud (fase 2); confirmar no jogo os nomes do menu de telemetria; testar no teu PC
 - 🔄 **Relatórios de erros e registos leves para o Super Admin** (50%) — Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais com id anónimo; encravou → guardado; botão Reportar problema na app. Falta: envio para a cloud e Super Admin (fase 2)
 - 🔄 **Preferências do piloto com memória (quando falar; detalhe; temas; voz)** (45%) — Base no agente feita (incl. falar nas curvas); falta guardar no perfil e aprender com o uso
 - 🔄 **Condições: chuva forte/fraca; pista a secar; calor; frio** (20%) — Referência por condição feita no agente (§4.17)
@@ -60,7 +60,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | ✅ | 9 | Ecrã ao vivo no localhost (sem GPU) | 100 | No main (#13); falta só o teste no PC com o jogo real (decidido para o fim) |
 | 🔄 | 10 | App Tauri mínima | 70 | Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo) + bandeja; fechar esconde; uma só cópia aberta; som da voz; instalador NSIS no GitHub Actions; revisão independente feita. Falta: atualizações a sério (servidor e chave de assinatura); instalar e testar no teu PC |
 | ⬜ | 11 | Medição de CPU; GPU e FPS | 0 | Testar no teu PC |
-| 🔄 | 12 | Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria) | 60 | Feito: Windows 11; processador (núcleos físicos); memória; disco; porta UDP livre; se o jogo envia dados e no formato 2026; porta do ecrã; voz (drivingai-gravador verificar). Falta: placa gráfica e codificador; áudio; WebView2; volante; firewall (APIs do Windows; passo 10); ligação à cloud (fase 2); confirmar no jogo os nomes do menu de telemetria; testar no teu PC |
+| 🔄 | 12 | Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria) | 70 | Feito: Windows 11; processador (núcleos físicos); memória; disco; porta UDP livre; se o jogo envia dados e no formato 2026; porta do ecrã; voz; placa gráfica, memória de vídeo e codificador (NVENC/AMF/Quick Sync) com a regra do PC fraco; na app: saída de som e voz. Falta: microfone; volante; firewall; ligação à cloud (fase 2); confirmar no jogo os nomes do menu de telemetria; testar no teu PC |
 | 🔄 | 13 | Relatórios de erros e registos leves para o Super Admin | 50 | Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais com id anónimo; encravou → guardado; botão Reportar problema na app. Falta: envio para a cloud e Super Admin (fase 2) |
 | ⬜ | 14 | Clips dos melhores momentos em 720p | 0 | Pro 40 GB; Equipa 100 GB + 10 GB/lugar; Grátis 1 GB sem apagar sozinho (§4.27) |
 
@@ -134,6 +134,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#21](https://github.com/DiogoMonteiroHN/DrivingAI/pull/21) — Passo 12 (parte 2): placa gráfica e codificador de vídeo na verificação do PC
 - 2026-12-19 · [#19](https://github.com/DiogoMonteiroHN/DrivingAI/pull/19) — Passo 10 (parte 1): app LapsMate + Passo 7 (parte 2): tocar a voz + regra das atualizações
 - 2026-12-19 · [#18](https://github.com/DiogoMonteiroHN/DrivingAI/pull/18) — Passo 12 (parte 1): verificação do sistema antes de jogar
 - 2026-12-19 · [#17](https://github.com/DiogoMonteiroHN/DrivingAI/pull/17) — Passo 7 (parte 1): voz com pedaços gravados + Passo 13 (parte 1): registos e relatórios de erro
