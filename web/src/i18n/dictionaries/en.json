@@ -199,6 +199,30 @@
           "limite": "Too many messages in a row. Wait a moment and try again.",
           "configurar": "The debrief isn't available yet. Try again later.",
           "falhou": "Couldn't reach your engineer. Try again."
+        },
+        "voz": {
+          "ouvir": "Listen",
+          "ouvirRotulo": "Listen to your engineer's reply {n}",
+          "parar": "Stop",
+          "aCarregar": "Preparing the voice…",
+          "lerAlto": "Read your engineer's replies aloud",
+          "falar": "Speak",
+          "aOuvir": "Listening… tap to stop",
+          "notaMic": "Speech recognition is done by your browser, which may send your voice to its provider (for example, Google in Chrome) to turn it into text. We don't receive or keep the audio; check the text before you send it.",
+          "erros": {
+            "plano": "Your engineer's voice is part of the Pro and Team plans.",
+            "limite": "You've reached the voice limit for now. Try again later.",
+            "configurar": "Your engineer's voice isn't available yet.",
+            "falhou": "Couldn't play the voice. Try again.",
+            "micNegado": "No access to the microphone. Allow it in your browser and try again.",
+            "sessao": "You've been signed out. Sign in again.",
+            "mensagem": "Couldn't play the voice. Try again.",
+            "origem": "Couldn't play the voice. Try again.",
+            "pedido": "Couldn't play the voice. Try again.",
+            "bloqueado": "Your browser didn't let the voice play on its own. Tap Listen.",
+            "micNada": "I didn't hear anything. Check your microphone and try again.",
+            "micRede": "Your browser's speech recognition needs the internet and didn't respond. Try again or type instead."
+          }
         }
       }
     },
@@ -406,6 +430,77 @@
         "existe": "This language is already available in LapsMate for that country.",
         "limite": "You already have 20 requests: remove one to request another."
       }
+    },
+    "treino": {
+      "titulo": "Training programmes",
+      "texto": "Concrete tasks for practice, like in a real team: you improve and your engineer gets to know you. A programme is done when the laps of one session meet the goal.",
+      "erro": "Couldn't show the programmes. Try again.",
+      "proximo": "For your next session",
+      "todosFeitos": "You've done every programme we can measure so far. The others are coming soon.",
+      "feito": "Done",
+      "porFazer": "To do",
+      "emPreparacao": "Coming soon",
+      "feitoEm": "Done on {data} at {pista}.",
+      "verSessao": "View the session",
+      "objetivo": "Goal",
+      "aprende": "What your engineer learns",
+      "detalhe": {
+        "voltas": "{n} valid laps.",
+        "seguidas": "Laps {de} to {ate}, all valid.",
+        "variacao": "Laps {de} to {ate}: the furthest one was {s} s from the average.",
+        "ideal": "Lap {volta}: {s} s off the ideal lap.",
+        "ritmo": "Laps {de} to {ate}.",
+        "ritmoQueda": "Laps {de} to {ate}: by the end, {s} s a lap slower than at the start.",
+        "ritmoGanho": "Laps {de} to {ate}: by the end, {s} s a lap quicker than at the start."
+      },
+      "programas": {
+        "reconhecimento": {
+          "nome": "Track recognition",
+          "objetivo": "3 valid laps.",
+          "aprende": "The layout and your baseline pace."
+        },
+        "limites": {
+          "nome": "Track limits",
+          "objetivo": "5 valid laps in a row.",
+          "aprende": "Whether you can string laps together without losing them for running wide."
+        },
+        "consistencia": {
+          "nome": "Consistency",
+          "objetivo": "5 valid laps in a row, each within 0.3 s of their average.",
+          "aprende": "How much your lap times naturally vary."
+        },
+        "qualificacao": {
+          "nome": "Qualifying lap",
+          "objetivo": "With at least 3 valid laps, your best lap within 0.3 s of that session's ideal lap.",
+          "aprende": "Your top pace today."
+        },
+        "simulacao": {
+          "nome": "Race simulation",
+          "objetivo": "10 laps in a row, at least 8 valid.",
+          "aprende": "How your pace changes over a long stint."
+        },
+        "travagem": {
+          "nome": "Braking calibration",
+          "objetivo": "Brake a little later into one corner, lap after lap.",
+          "aprende": "How late you can brake with confidence."
+        },
+        "pneus": {
+          "nome": "Tyre and fuel management",
+          "objetivo": "A stint saving tyres or fuel.",
+          "aprende": "How well you control temperature and consumption."
+        },
+        "setupAB": {
+          "nome": "Setup A/B test",
+          "objetivo": "3 laps with one setup change and 3 without it.",
+          "aprende": "The real effect of that change for you."
+        },
+        "chuva": {
+          "nome": "Wet track",
+          "objetivo": "Laps in the rain or on an evolving track.",
+          "aprende": "How you adapt to low grip."
+        }
+      },
+      "nota": "Counts your last 100 sessions with laps sent by the app (a programme done in an older session stops showing). Only valid laps with the game's official time and fully measured count: in and out laps don't. The ideal lap is the one from the session's mini-sector grid. \"Coming soon\" programmes need data the app doesn't send yet."
     }
   },
   "painel": {
@@ -438,6 +533,7 @@
       "sessoes": "All sessions",
       "progresso": "Progress",
       "desafios": "Challenges",
+      "treino": "Training",
       "licenca": "My licence",
       "equipa": "Team",
       "pcs": "My PCs",
