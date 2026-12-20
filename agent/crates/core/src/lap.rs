@@ -45,6 +45,11 @@ pub struct Lap {
 /// contar como completa.
 const COMPLETE_TOLERANCE_M: f32 = 60.0;
 
+/// Maior troço sem amostras (m) para os microsetores contarem como medidos (o resto da
+/// fronteira entre dois microsetores é interpolado). A 300 km/h e 10 Hz são ~8 m entre
+/// amostras; as voltas antigas ficam com uma a cada [`THIN_STEP_M`]. Mais é pacotes perdidos.
+pub const MAX_GAP_M: f32 = 20.0;
+
 impl Lap {
     /// Cria uma volta. Remove amostras inválidas (NaN, fora da pista) e mantém só as de
     /// distância crescente, para que as interpolações sejam sempre válidas.
@@ -176,6 +181,49 @@ impl Lap {
             prev = t;
         }
         Some(out)
+    }
+
+    /// Os microsetores medidos a sério, em ms inteiros, para guardar na cloud. A soma é
+    /// exatamente o tempo oficial da volta (arredonda-se o tempo acumulado, não cada um).
+    ///
+    /// `None` se o tempo é estimado, se o carro passou pelas boxes (o pit lane pode cortar
+    /// a pista) ou se faltam amostras num troço maior que [`MAX_GAP_M`] (aí o tempo do
+    /// microsetor seria inventado pela interpolação).
+    pub fn measured_microsectors_ms(&self, count: usize) -> Option<Vec<u32>> {
+        if self.time_estimated || self.pit || count == 0 || count > MAX_MICROSECTORS {
+            return None;
+        }
+        if self.max_gap_m()? > MAX_GAP_M {
+            return None;
+        }
+        let times = self.microsector_times(count)?;
+        let mut out = Vec::with_capacity(count);
+        let (mut acc, mut prev) = (0.0f64, 0u32);
+        for (k, t) in times.iter().enumerate() {
+            acc += f64::from(*t);
+            let now = if k + 1 == count {
+                self.time_ms
+            } else {
+                (acc.round() as u32).min(self.time_ms)
+            };
+            out.push(now.checked_sub(prev)?);
+            prev = now;
+        }
+        Some(out)
+    }
+
+    /// Maior troço (m) sem amostras, contando a linha de meta nas duas pontas.
+    fn max_gap_m(&self) -> Option<f32> {
+        if !self.is_complete() {
+            return None;
+        }
+        let mut prev = 0.0f32;
+        let mut gap = 0.0f32;
+        for s in &self.samples {
+            gap = gap.max(s.distance_m - prev);
+            prev = s.distance_m;
+        }
+        Some(gap.max(self.track_length_m - prev))
     }
 
     /// Amostra mais próxima de uma distância (para mostrar velocidade, mudança…).
@@ -366,6 +414,61 @@ mod tests {
         }
         let total = t - (d - len) / last_v * 1000.0;
         Lap::new(number, total as u32, true, len, samples)
+    }
+
+    #[test]
+    fn measured_microsectors_sum_exactly_to_official_time() {
+        let lap = synthetic_lap(1, 5000.0, None, 0.0);
+        let ms = lap.measured_microsectors_ms(24).unwrap();
+        assert_eq!(ms.len(), 24);
+        assert_eq!(ms.iter().sum::<u32>(), lap.time_ms);
+        // Perto do tempo com frações.
+        let f = lap.microsector_times(24).unwrap();
+        for (a, b) in ms.iter().zip(&f) {
+            assert!((*a as f32 - b).abs() <= 1.0, "{a} vs {b}");
+        }
+    }
+
+    #[test]
+    fn measured_microsectors_refuse_what_is_not_measured() {
+        let base = synthetic_lap(1, 5000.0, None, 0.0);
+        let mut l = base.clone();
+        l.time_estimated = true;
+        assert!(l.measured_microsectors_ms(24).is_none());
+        let mut l = base.clone();
+        l.pit = true;
+        assert!(l.measured_microsectors_ms(24).is_none());
+        assert!(base.measured_microsectors_ms(0).is_none());
+        assert!(
+            base.measured_microsectors_ms(MAX_MICROSECTORS + 1)
+                .is_none()
+        );
+        // Volta incompleta.
+        let parcial: Vec<_> = base
+            .samples()
+            .iter()
+            .copied()
+            .filter(|s| s.distance_m < 4000.0)
+            .collect();
+        let l = Lap::new(1, base.time_ms, true, 5000.0, parcial);
+        assert!(l.measured_microsectors_ms(24).is_none());
+        // Buraco de 200 m a meio (pacotes perdidos).
+        let buraco: Vec<_> = base
+            .samples()
+            .iter()
+            .copied()
+            .filter(|s| !(2000.0..2200.0).contains(&s.distance_m))
+            .collect();
+        let l = Lap::new(1, base.time_ms, true, 5000.0, buraco);
+        assert!(l.measured_microsectors_ms(24).is_none());
+    }
+
+    #[test]
+    fn measured_microsectors_survive_thinning() {
+        let mut lap = synthetic_lap(1, 5000.0, None, 0.0);
+        lap.thin(THIN_STEP_M);
+        let ms = lap.measured_microsectors_ms(24).unwrap();
+        assert_eq!(ms.iter().sum::<u32>(), lap.time_ms);
     }
 
     #[test]

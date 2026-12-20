@@ -135,6 +135,18 @@
         "perdeu": "lost time",
         "igual": "level",
         "curvaLonga": "Turn {n}"
+      },
+      "microsetores": {
+        "titulo": "Mini-sectors",
+        "texto": "The track split into {n} equal pieces from the start/finish line. The “Best” row shows the best time for each piece this session; each lap shows how far behind it you were (0.000 in purple is the best).",
+        "ideal": "Ideal lap",
+        "idealTexto": "The sum of your best mini-sectors: {d} against your best lap with measured mini-sectors.",
+        "melhor": "Best",
+        "volta": "Lap",
+        "micro": "{n}",
+        "microLongo": "Mini-sector {n}",
+        "eMelhor": "the best",
+        "atras": "behind the best"
       }
     },
     "nav": {

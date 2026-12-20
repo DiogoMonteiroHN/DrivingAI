@@ -2221,6 +2221,7 @@ version = "0.1.0"
 dependencies = [
  "drivingai-audio",
  "drivingai-cloud",
+ "drivingai-core",
  "drivingai-diag",
  "drivingai-engineer",
  "drivingai-lapfile",

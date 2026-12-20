@@ -135,6 +135,18 @@
         "perdeu": "perdeu tempo",
         "igual": "igual",
         "curvaLonga": "Curva {n}"
+      },
+      "microsetores": {
+        "titulo": "Microsetores",
+        "texto": "A pista partida em {n} pedaços iguais, desde a linha de meta. Na linha «Melhor», o melhor tempo de cada pedaço nesta sessão; em cada volta, quanto ficou atrás dele (0.000 a roxo é o melhor).",
+        "ideal": "Volta ideal",
+        "idealTexto": "A soma dos melhores microsetores: {d} face à tua melhor volta com microsetores medidos.",
+        "melhor": "Melhor",
+        "volta": "Volta",
+        "micro": "{n}",
+        "microLongo": "Microsetor {n}",
+        "eMelhor": "o melhor",
+        "atras": "atrás do melhor"
       }
     },
     "nav": {

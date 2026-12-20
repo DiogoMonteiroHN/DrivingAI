@@ -52,6 +52,8 @@ pub fn run(script: &'static str, timeout: std::time::Duration) -> Option<String>
         .creation_flags(CREATE_NO_WINDOW)
         .spawn()
         .ok()?;
+    // Um só prazo para tudo: ler a saída e esperar que o processo acabe.
+    let deadline = std::time::Instant::now() + timeout;
     let stdout = child.stdout.take()?;
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
@@ -62,7 +64,7 @@ pub fn run(script: &'static str, timeout: std::time::Duration) -> Option<String>
     // Só conta uma saída completa (fim do texto) de um PowerShell que terminou bem.
     let out = rx.recv_timeout(timeout).ok().flatten();
     let ended_ok = match out {
-        Some(_) => wait_ok(&mut child, timeout),
+        Some(_) => wait_ok(&mut child, deadline),
         None => false,
     };
     let _ = child.kill();
@@ -71,14 +73,13 @@ pub fn run(script: &'static str, timeout: std::time::Duration) -> Option<String>
         .map(|b| String::from_utf8_lossy(&b).into_owned())
 }
 
-/// Espera (no máximo `timeout`) que o processo acabe e diz se acabou com sucesso.
+/// Espera (até `deadline`) que o processo acabe e diz se acabou com sucesso.
 #[cfg(windows)]
-fn wait_ok(child: &mut std::process::Child, timeout: std::time::Duration) -> bool {
-    let start = std::time::Instant::now();
+fn wait_ok(child: &mut std::process::Child, deadline: std::time::Instant) -> bool {
     loop {
         match child.try_wait() {
             Ok(Some(status)) => return status.success(),
-            Ok(None) if start.elapsed() < timeout => {
+            Ok(None) if std::time::Instant::now() < deadline => {
                 std::thread::sleep(std::time::Duration::from_millis(20));
             }
             _ => return false,
