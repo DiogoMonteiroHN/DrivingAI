@@ -152,8 +152,44 @@
     "nav": {
       "rotulo": "Mi cuenta",
       "sessoes": "Sesiones",
+      "progresso": "Progreso",
       "pcs": "PC",
       "ligar": "Vincular un PC"
+    },
+    "progresso": {
+      "titulo": "Mi progreso",
+      "texto": "En cada circuito, tu mejor vuelta en el periodo más reciente en que rodaste allí, comparada con el periodo anterior.",
+      "periodoRotulo": "Periodo",
+      "periodos": {
+        "week": "Semana",
+        "month": "Mes",
+        "year": "Año"
+      },
+      "erro": "No se ha podido mostrar tu progreso. Inténtalo de nuevo.",
+      "nenhum": "Todavía no hay vueltas válidas en la nube. Vincula la app a tu cuenta y rueda: el progreso aparecerá aquí.",
+      "pista": "Circuito",
+      "condicao": "Condición",
+      "periodo": "Periodo",
+      "melhor": "Mejor vuelta",
+      "face": "Frente al anterior",
+      "voltas": "Vueltas",
+      "consistencia": "Regularidad",
+      "semanaDe": "Semana del {data}",
+      "vs": "anterior: {periodo}",
+      "primeiro": "primer periodo",
+      "maisRapido": "más rápido",
+      "maisLento": "más lento",
+      "igual": "igual",
+      "condicoes": {
+        "seco": "Seco",
+        "seco-quente": "Seco y caluroso",
+        "chuva-fraca": "Lluvia ligera",
+        "chuva-forte": "Lluvia intensa",
+        "desconhecida": "Desconocida"
+      },
+      "nota": "Solo vueltas válidas con el tiempo oficial del juego. Regularidad de 0 a 100 (100 = todas las vueltas iguales), con 3 vueltas o más. Semanas de lunes a domingo, en hora UTC.",
+      "carro": "Coche",
+      "atrasado": "Mostramos los resúmenes que ya había: puede que tus últimas vueltas aún no aparezcan."
     }
   }
 }

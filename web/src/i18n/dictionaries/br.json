@@ -152,8 +152,44 @@
     "nav": {
       "rotulo": "Minha conta",
       "sessoes": "Sessões",
+      "progresso": "Progresso",
       "pcs": "PCs",
       "ligar": "Conectar um PC"
+    },
+    "progresso": {
+      "titulo": "Meu progresso",
+      "texto": "Em cada pista, sua melhor volta no período mais recente em que você andou lá, comparada com o período anterior.",
+      "periodoRotulo": "Período",
+      "periodos": {
+        "week": "Semana",
+        "month": "Mês",
+        "year": "Ano"
+      },
+      "erro": "Não foi possível mostrar seu progresso. Tente de novo.",
+      "nenhum": "Ainda não há voltas válidas na nuvem. Conecte o app à sua conta e corra: o progresso aparece aqui.",
+      "pista": "Pista",
+      "condicao": "Condição",
+      "periodo": "Período",
+      "melhor": "Melhor volta",
+      "face": "Comparado ao anterior",
+      "voltas": "Voltas",
+      "consistencia": "Consistência",
+      "semanaDe": "Semana de {data}",
+      "vs": "anterior: {periodo}",
+      "primeiro": "primeiro período",
+      "maisRapido": "mais rápido",
+      "maisLento": "mais lento",
+      "igual": "igual",
+      "condicoes": {
+        "seco": "Seco",
+        "seco-quente": "Seco e quente",
+        "chuva-fraca": "Chuva fraca",
+        "chuva-forte": "Chuva forte",
+        "desconhecida": "Desconhecida"
+      },
+      "nota": "Só voltas válidas com o tempo oficial do jogo. Consistência de 0 a 100 (100 = todas as voltas iguais), com 3 voltas ou mais. Semanas de segunda a domingo, em horário UTC.",
+      "carro": "Carro",
+      "atrasado": "Mostramos os resumos que já existiam: as voltas mais recentes podem ainda não aparecer aqui."
     }
   }
 }
