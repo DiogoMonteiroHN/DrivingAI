@@ -151,11 +151,17 @@ pub fn run(o: &Options<'_>) -> Vec<Check> {
     out.push(voice_check(o.voice_dir));
     out.push(cloud_check(o.cloud));
     out.push(gpu::gpu_check(gpu::read_gpus().as_deref()));
-    if cfg!(windows) {
-        out.push(webview2::webview2_check(
-            webview2::read_version().as_deref(),
-        ));
-    }
+    out.push(if cfg!(windows) {
+        webview2::webview2_check(webview2::read_version().as_deref())
+    } else {
+        Check::new(
+            "webview2",
+            "WebView2 (janela da app)",
+            Status::Unknown,
+            "só existe no Windows",
+        )
+        .fix("Nada a fazer.")
+    });
     for (id, title) in [
         ("audio", "Áudio: saída para a voz e microfone"),
         ("wheel", "Volante e pedais"),
