@@ -10,7 +10,7 @@ export function MapaPista({ escolhido, t }: { escolhido: { mapa: Mapa; volta: nu
     .replace("{volta}", String(escolhido.volta))
     .replace("{n}", String(d.curvas.length));
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="mapa-titulo">
+    <section className="flex flex-col gap-3 rounded-cartao border border-linha bg-superficie p-4 shadow-cartao sm:p-5" aria-labelledby="mapa-titulo">
       <h2 id="mapa-titulo" className="font-titulo text-2xl font-bold">{t.titulo}</h2>
       <p className="text-texto-2">{t.texto.replace("{volta}", String(escolhido.volta))}</p>
       <svg

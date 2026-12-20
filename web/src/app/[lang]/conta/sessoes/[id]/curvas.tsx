@@ -15,7 +15,7 @@ export function TabelaCurvas({ voltas, t, sep }: { voltas: VoltaCurvas[]; t: Tex
   if (comMedidas.length === 0) return null;
   const curvas = [...new Set(comMedidas.flatMap((v) => v.corner_metrics.map((m) => m.curva)))].sort((a, b) => a - b);
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="curvas-titulo">
+    <section className="flex flex-col gap-3 rounded-cartao border border-linha bg-superficie p-4 shadow-cartao sm:p-5" aria-labelledby="curvas-titulo">
       <h2 id="curvas-titulo" className="font-titulo text-2xl font-bold">{t.titulo}</h2>
       <p className="text-texto-2">{t.texto}</p>
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="curvas-titulo">
