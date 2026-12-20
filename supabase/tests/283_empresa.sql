@@ -39,6 +39,9 @@ do $$ begin
   assert pg_temp.sqlstate($q$select public.definir_empresa('X', '1', 'Rua', 'não é e-mail', '', '')$q$) = '23514', 'e-mail inválido';
   assert pg_temp.sqlstate($q$select public.definir_empresa(repeat('x', 161), '', '', '', '', '')$q$) = '23514', 'nome longo';
   assert pg_temp.sqlstate($q$select public.definir_empresa(E'X\nY', '', '', '', '', '')$q$) = '22023', 'controlo';
+  assert pg_temp.sqlstate($q$select public.definir_empresa(E'X\u202eY', '', '', '', '', '')$q$) = '22023', 'bidi';
+  assert pg_temp.sqlstate($q$select public.definir_empresa('X', '', '', 'a@..pt', '', '')$q$) = '23514', 'domínio vazio';
+  assert pg_temp.sqlstate($q$select public.definir_empresa('X', '', '', 'a@b.xn--p1ai', '', '')$q$) is null, 'punycode';
   perform public.definir_empresa('  LapsMate, Lda. ', '123', 'Rua A, Lisboa', 'Ola@LapsMate.com', '', 'CNIACC');
   perform public.definir_empresa('LapsMate, Lda.', '123', 'Rua A, Lisboa', 'ola@lapsmate.com', 'privacidade@lapsmate.com', 'CNIACC');
   assert (select count(*) from public.empresa) = 1, 'uma linha';

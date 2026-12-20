@@ -12,8 +12,8 @@ create table public.empresa (
   nome text not null default '' check (length(nome) <= 160),
   nif text not null default '' check (length(nif) <= 40),
   morada text not null default '' check (length(morada) <= 300),
-  email text not null default '' check (email = '' or email ~ '^[^@\s]{1,64}@[^@\s]{1,200}\.[a-z]{2,24}$'),
-  email_privacidade text not null default '' check (email_privacidade = '' or email_privacidade ~ '^[^@\s]{1,64}@[^@\s]{1,200}\.[a-z]{2,24}$'),
+  email text not null default '' check (email = '' or email ~ '^[^@\s]{1,64}@[^@\s.]+(\.[^@\s.]+)*\.[a-z0-9-]{2,63}$' and length(email) <= 254),
+  email_privacidade text not null default '' check (email_privacidade = '' or email_privacidade ~ '^[^@\s]{1,64}@[^@\s.]+(\.[^@\s.]+)*\.[a-z0-9-]{2,63}$' and length(email_privacidade) <= 254),
   ral text not null default '' check (length(ral) <= 300),
   atualizado_por uuid references public.profiles (id) on delete set null,
   atualizado_em timestamptz not null default now()
@@ -31,9 +31,9 @@ begin
   if not public.is_super_admin() then
     raise exception 'só o Super Admin' using errcode = '42501';
   end if;
-  -- Sem caracteres de controlo (o texto vai para páginas públicas).
+  -- Sem caracteres de controlo nem invisíveis (o texto vai para páginas públicas).
   if coalesce(p_nome, '') || coalesce(p_nif, '') || coalesce(p_morada, '') || coalesce(p_email, '')
-     || coalesce(p_email_privacidade, '') || coalesce(p_ral, '') ~ '[\x00-\x1f\x7f]' then
+     || coalesce(p_email_privacidade, '') || coalesce(p_ral, '') ~ '[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]' then
     raise exception 'caracteres inválidos' using errcode = '22023';
   end if;
   insert into public.empresa (nome, nif, morada, email, email_privacidade, ral, atualizado_por)

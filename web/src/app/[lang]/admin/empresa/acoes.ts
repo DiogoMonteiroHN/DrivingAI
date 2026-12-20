@@ -1,23 +1,24 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
-import { hasLocale } from "@/i18n/config";
+import { revalidateTag } from "next/cache";
 import { exigirSuperAdmin } from "@/lib/admin";
+import { ETIQUETA_EMPRESA } from "@/lib/empresa";
+import { type CampoForm, CAMPOS_FORM, validarEmpresa } from "@/lib/empresa-validar";
 
-const MAX: Record<string, number> = { nome: 160, nif: 40, morada: 300, email: 254, email_privacidade: 254, ral: 300 };
+export type EstadoEmpresa = { ok?: boolean; erro?: CampoForm | "guardar"; valores?: Record<string, string> };
 
-/** Guarda os dados da empresa (a base de dados volta a confirmar o Super Admin com 2FA e
- *  valida cada campo). As páginas legais passam a mostrá-los logo. */
-export async function definirEmpresa(dados: FormData): Promise<void> {
-  const lang = String(dados.get("lang") ?? "");
-  const l = hasLocale(lang) ? lang : "pt";
+/** Guarda os dados da empresa: valida aqui campo a campo (a base de dados volta a validar e a
+ *  confirmar o Super Admin com 2FA). Num erro, o que se escreveu fica no formulário. */
+export async function definirEmpresa(_antes: EstadoEmpresa, dados: FormData): Promise<EstadoEmpresa> {
   const supabase = await exigirSuperAdmin();
-  const v = (k: string) => String(dados.get(k) ?? "").trim().slice(0, MAX[k]);
+  const { valores, erro } = validarEmpresa(Object.fromEntries(CAMPOS_FORM.map((k) => [k, dados.get(k)])));
+  if (erro) return { erro, valores };
   const { error } = await supabase.rpc("definir_empresa", {
-    p_nome: v("nome"), p_nif: v("nif"), p_morada: v("morada"),
-    p_email: v("email"), p_email_privacidade: v("email_privacidade"), p_ral: v("ral"),
+    p_nome: valores.nome, p_nif: valores.nif, p_morada: valores.morada,
+    p_email: valores.email, p_email_privacidade: valores.email_privacidade, p_ral: valores.ral,
   });
-  if (!error) for (const doc of ["termos", "privacidade", "cookies"]) revalidatePath(`/[lang]/${doc}`, "page");
-  redirect(`/${l}/admin/empresa?${error ? "erro=1" : "ok=1"}`);
+  if (error) return { erro: "guardar", valores };
+  // As páginas legais leem de uma cache: renovar já.
+  revalidateTag(ETIQUETA_EMPRESA, { expire: 0 });
+  return { ok: true, valores };
 }
