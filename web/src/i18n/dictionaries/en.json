@@ -218,8 +218,9 @@
       "atras": "Gap to P1",
       "voltas": "Laps",
       "tu": "you",
-      "nota": "Only valid laps with the game's official time. Periods in UTC (weeks run Monday to Sunday); each session's date is when it reached the cloud.",
-      "incompleta": "The list is too long to show in full: pick a shorter period."
+      "nota": "Only valid laps with the game's official time. Periods in UTC (weeks run Monday to Sunday); each session's date is when it reached the cloud. The average counts valid laps within 107% of each driver's best (a very slow lap, for example with a spin, doesn't count).",
+      "incompleta": "The list is too long to show in full: pick a shorter period.",
+      "media": "Average"
     },
     "licenca": {
       "titulo": "My licence",
