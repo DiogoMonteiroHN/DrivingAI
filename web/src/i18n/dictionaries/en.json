@@ -377,6 +377,77 @@
         "existe": "This language is already available in LapsMate for that country.",
         "limite": "You already have 20 requests: remove one to request another."
       }
+    },
+    "treino": {
+      "titulo": "Training programmes",
+      "texto": "Concrete tasks for practice, like in a real team: you improve and your engineer gets to know you. A programme is done when the laps of one session meet the goal.",
+      "erro": "Couldn't show the programmes. Try again.",
+      "proximo": "For your next session",
+      "todosFeitos": "You've done every programme we can measure so far. The others are coming soon.",
+      "feito": "Done",
+      "porFazer": "To do",
+      "emPreparacao": "Coming soon",
+      "feitoEm": "Done on {data} at {pista}.",
+      "verSessao": "View the session",
+      "objetivo": "Goal",
+      "aprende": "What your engineer learns",
+      "detalhe": {
+        "voltas": "{n} valid laps.",
+        "seguidas": "Laps {de} to {ate}, all valid.",
+        "variacao": "Laps {de} to {ate}: the furthest one was {s} s from the average.",
+        "ideal": "Lap {volta}: {s} s off the ideal lap.",
+        "ritmo": "Laps {de} to {ate}.",
+        "ritmoQueda": "Laps {de} to {ate}: by the end, {s} s a lap slower than at the start.",
+        "ritmoGanho": "Laps {de} to {ate}: by the end, {s} s a lap quicker than at the start."
+      },
+      "programas": {
+        "reconhecimento": {
+          "nome": "Track recognition",
+          "objetivo": "3 steady valid laps, following the braking points.",
+          "aprende": "The layout and your baseline pace."
+        },
+        "limites": {
+          "nome": "Track limits",
+          "objetivo": "5 valid laps in a row.",
+          "aprende": "Where you tend to run wide."
+        },
+        "consistencia": {
+          "nome": "Consistency",
+          "objetivo": "5 valid laps in a row, each within 0.3 s of their average.",
+          "aprende": "How much your lap times naturally vary."
+        },
+        "qualificacao": {
+          "nome": "Qualifying lap",
+          "objetivo": "With at least 3 valid laps, your best lap within 0.3 s of that session's ideal lap.",
+          "aprende": "Your top pace today."
+        },
+        "simulacao": {
+          "nome": "Race simulation",
+          "objetivo": "10 laps in a row, at least 8 valid.",
+          "aprende": "How your pace changes over a long stint."
+        },
+        "travagem": {
+          "nome": "Braking calibration",
+          "objetivo": "Brake a little later into one corner, lap after lap.",
+          "aprende": "How late you can brake with confidence."
+        },
+        "pneus": {
+          "nome": "Tyre and fuel management",
+          "objetivo": "A stint saving tyres or fuel.",
+          "aprende": "How well you control temperature and consumption."
+        },
+        "setupAB": {
+          "nome": "Setup A/B test",
+          "objetivo": "3 laps with one setup change and 3 without it.",
+          "aprende": "The real effect of that change for you."
+        },
+        "chuva": {
+          "nome": "Wet track",
+          "objetivo": "Laps in the rain or on an evolving track.",
+          "aprende": "How you adapt to low grip."
+        }
+      },
+      "nota": "Counts the sessions sent by the app (up to the last 100). Only laps with the game's official time; the ideal lap is the sum of your best microsectors in that session. \"Coming soon\" programmes need data the app doesn't send yet."
     }
   },
   "painel": {
@@ -409,6 +480,7 @@
       "sessoes": "All sessions",
       "progresso": "Progress",
       "desafios": "Challenges",
+      "treino": "Training",
       "licenca": "My licence",
       "equipa": "Team",
       "pcs": "My PCs",
