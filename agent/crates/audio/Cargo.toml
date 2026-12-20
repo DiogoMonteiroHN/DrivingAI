@@ -1,6 +1,6 @@
 [package]
 name = "drivingai-audio"
-description = "Tocar a voz do engenheiro: descodifica os pedaços (Ogg/Vorbis), junta, ajusta velocidade e volume, toca e pára."
+description = "Tocar a voz do engenheiro: descodifica os pedaços (Ogg/Opus, e Ogg/Vorbis), junta, ajusta velocidade e volume, toca e pára."
 version.workspace = true
 edition.workspace = true
 license-file.workspace = true

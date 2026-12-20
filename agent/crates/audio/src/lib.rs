@@ -1,13 +1,14 @@
 //! Tocar a voz do engenheiro (passo 7, parte 2).
 //!
-//! - Descodifica os pedaços da biblioteca (Ogg/Vorbis) para som (mono, f32).
+//! - Descodifica os pedaços da biblioteca (Ogg/Opus, o formato da biblioteca; também
+//!   Ogg/Vorbis) para som (mono, f32, 24 kHz).
 //! - Junta os pedaços com as pausas do plano ([`drivingai_voice::Speech`]), muda a
 //!   velocidade **sem mudar o tom** ([`drivingai_voice::stretch`]) e aplica o volume.
 //! - Toca no dispositivo de saída por defeito (no Windows, WASAPI) e pode parar a meio
 //!   (quando o piloto carrega no botão para falar).
 //!
-//! A voz gerada na hora (quando faltam pedaços) ainda não existe aqui: [`render`] devolve
-//! `None` e quem chama regista a falta.
+//! A voz gerada na hora (quando faltam pedaços) não é feita aqui: [`render`] devolve
+//! `None` e o [`Speaker`] passa a frase à voz gerada ([`Synth`]).
 
 use std::fs::File;
 use std::num::NonZero;
