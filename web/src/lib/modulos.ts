@@ -4,8 +4,8 @@
 
 export type IdModulo = "sessoes" | "licenca" | "equipa" | "pcs" | "admin";
 export type IdPagina =
-  | "sessoes" | "progresso" | "desafios" | "treino" | "licenca" | "convites" | "equipa" | "pcs" | "ligar" | "linguas"
-  | "voz" | "ia" | "empresa" | "relatorios" | "custos" | "linguasPedidas" | "paises" | "utilizadores" | "pagamentos";
+  | "sessoes" | "progresso" | "desafios" | "desafioSemanal" | "treino" | "licenca" | "convites" | "equipa" | "pcs" | "ligar" | "linguas"
+  | "voz" | "ia" | "empresa" | "relatorios" | "custos" | "linguasPedidas" | "desafiosSemanais" | "paises" | "utilizadores" | "pagamentos";
 /** Cor do módulo: um dos tokens de globals.css. */
 export type CorModulo = "cobre" | "roxo" | "vermelho-dado" | "verde" | "texto-2";
 
@@ -24,6 +24,7 @@ export const MODULOS: readonly Modulo[] = [
       { id: "sessoes", caminho: "/conta/sessoes" },
       { id: "progresso", caminho: "/conta/progresso" },
       { id: "desafios", caminho: "/conta/desafios" },
+      { id: "desafioSemanal", caminho: "/conta/desafio-semanal" },
       { id: "treino", caminho: "/conta/treino" },
     ],
   },
@@ -56,6 +57,7 @@ export const MODULOS: readonly Modulo[] = [
       { id: "relatorios", caminho: "/admin/relatorios" },
       { id: "custos", caminho: "/admin/custos" },
       { id: "linguasPedidas", caminho: "/admin/linguas" },
+      { id: "desafiosSemanais", caminho: "/admin/desafios" },
       { id: "paises", caminho: null },
       { id: "utilizadores", caminho: null },
       { id: "pagamentos", caminho: null },
