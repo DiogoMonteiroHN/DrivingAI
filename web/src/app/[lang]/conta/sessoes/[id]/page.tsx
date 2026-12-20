@@ -18,6 +18,8 @@ import { GrelhaMicrosetores } from "./microsetores";
 import { PartilharSetup, type VoltaComSetup } from "./partilhar";
 import { Debrief } from "./debrief";
 import { lerDebrief } from "@/lib/debrief-dados";
+import { lerResultado } from "@/lib/setup-ia";
+import { SetupIa } from "./setup-ia";
 
 type Volta = {
   id: string;
@@ -72,6 +74,12 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
     lerDebrief(conta.supabase, id),
     conta.supabase.rpc("tenho_debrief"),
   ]);
+  // A última sugestão de setup desta sessão (só o dono a lê; erro a ler: começa vazia).
+  const { data: sugestao } = await conta.supabase
+    .from("setup_sugestoes")
+    .select("resposta, created_at")
+    .eq("session_id", id)
+    .maybeSingle();
   const voltas = [...s.laps].sort((a, b) => a.numero - b.numero);
   const melhor = melhorVolta(voltas);
   // Empate: a melhor é a primeira a fazer o tempo (como na F1).
@@ -158,6 +166,21 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
             <Debrief lang={lang} sessao={id} inicial={debrief} semPlano={comPlano === false} t={t.debrief} />
           </Cartao>
         )}
+        <Cartao titulo={t.setupIa.titulo} idTitulo="setup-ia-titulo">
+          <SetupIa
+            lang={lang}
+            sessao={id}
+            inicial={lerResultado((sugestao as { resposta?: unknown } | null)?.resposta)}
+            criada={(() => {
+              const c = (sugestao as { created_at?: unknown } | null)?.created_at;
+              return typeof c === "string" && !Number.isNaN(Date.parse(c)) ? fmtData.format(new Date(c)) : null;
+            })()}
+            semPlano={comPlano === false}
+            t={t.setupIa}
+            nomes={d.biblioteca.nomesValores as Record<string, string>}
+            sep={sep}
+          />
+        </Cartao>
         <p className="text-sm text-texto-3">{t.notaDetalhe}</p>
       </div>
     </>

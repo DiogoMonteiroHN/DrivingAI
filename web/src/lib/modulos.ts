@@ -2,10 +2,10 @@
 // a barra lateral mostra só as páginas desse módulo. Os textos estão em `painel` nos
 // dicionários; as cores são as da marca (docs/marca/BRAND-BOOK.md), nunca azul.
 
-export type IdModulo = "sessoes" | "licenca" | "equipa" | "pcs" | "admin";
+export type IdModulo = "sessoes" | "licenca" | "equipa" | "plano" | "pcs" | "admin";
 export type IdPagina =
-  | "sessoes" | "progresso" | "desafios" | "desafioSemanal" | "treino" | "estilo" | "licenca" | "convites" | "paginaPublica" | "equipa" | "duelo" | "pcs" | "ligar" | "linguas"
-  | "voz" | "ia" | "empresa" | "relatorios" | "custos" | "linguasPedidas" | "desafiosSemanais" | "paises" | "utilizadores" | "pagamentos";
+  | "sessoes" | "progresso" | "desafios" | "desafioSemanal" | "campeonatos" | "treino" | "estilo" | "licenca" | "convites" | "avaliacao" | "paginaPublica" | "equipa" | "duelo" | "plano" | "pcs" | "ligar" | "linguas"
+  | "voz" | "ia" | "empresa" | "relatorios" | "custos" | "linguasPedidas" | "desafiosSemanais" | "campeonatosAdmin" | "avaliacoes" | "paises" | "utilizadores" | "pagamentos";
 /** Cor do módulo: um dos tokens de globals.css. */
 export type CorModulo = "cobre" | "roxo" | "vermelho-dado" | "verde" | "texto-2";
 
@@ -25,6 +25,7 @@ export const MODULOS: readonly Modulo[] = [
       { id: "progresso", caminho: "/conta/progresso" },
       { id: "desafios", caminho: "/conta/desafios" },
       { id: "desafioSemanal", caminho: "/conta/desafio-semanal" },
+      { id: "campeonatos", caminho: "/conta/campeonatos" },
       { id: "treino", caminho: "/conta/treino" },
       { id: "estilo", caminho: "/conta/estilo" },
     ],
@@ -35,6 +36,7 @@ export const MODULOS: readonly Modulo[] = [
     paginas: [
       { id: "licenca", caminho: "/conta/licenca" },
       { id: "convites", caminho: "/conta/convites" },
+      { id: "avaliacao", caminho: "/conta/avaliacao" },
       { id: "paginaPublica", caminho: "/conta/pagina-publica" },
     ],
   },
@@ -46,6 +48,7 @@ export const MODULOS: readonly Modulo[] = [
       { id: "duelo", caminho: "/conta/equipa/duelo" },
     ],
   },
+  { id: "plano", cor: "cobre", paginas: [{ id: "plano", caminho: "/conta/plano" }] },
   {
     id: "pcs",
     cor: "verde",
@@ -66,10 +69,12 @@ export const MODULOS: readonly Modulo[] = [
       { id: "relatorios", caminho: "/admin/relatorios" },
       { id: "custos", caminho: "/admin/custos" },
       { id: "linguasPedidas", caminho: "/admin/linguas" },
+      { id: "avaliacoes", caminho: "/admin/avaliacoes" },
       { id: "desafiosSemanais", caminho: "/admin/desafios" },
+      { id: "campeonatosAdmin", caminho: "/admin/campeonatos" },
       { id: "paises", caminho: null },
       { id: "utilizadores", caminho: null },
-      { id: "pagamentos", caminho: null },
+      { id: "pagamentos", caminho: "/admin/pagamentos" },
     ],
   },
 ];
