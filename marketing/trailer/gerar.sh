@@ -6,6 +6,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 CLIP="${1:?indica o clip de jogo}"
+DRONE="${DRONE:-clips/drone-ia.mp4}"   # plano de perseguição gerado por IA (já em 9:16, asa sem marcas)
+DRONE_IN=4.4                           # entra depois da travagem, fica até ao fecho
 mkdir -p out
 ETQ=/usr/share/fonts/opentype/inter/Inter-SemiBold.otf
 TXT=/usr/share/fonts/opentype/inter/Inter-Medium.otf
@@ -27,7 +29,9 @@ ffmpeg -y -v error -i vozes/pil1.wav -i vozes/eng1.wav -i vozes/eng2.wav -i voze
 
 fade(){ echo "if(lt(t,$1),0,if(lt(t,$1+0.3),(t-$1)/0.3,if(lt(t,$2-0.3),1,if(lt(t,$2),($2-t)/0.3,0))))"; }
 
-F="[0:v]scale=-2:1920,crop=1080:1920,fps=30,setsar=1,tpad=stop_mode=clone:stop_duration=6,trim=duration=15,
+F="[0:v]scale=-2:1920,crop=1080:1920,fps=30,setsar=1,tpad=stop_mode=clone:stop_duration=6,trim=duration=15[cam];
+[4:v]fps=30,setsar=1,setpts=PTS-STARTPTS+$DRONE_IN/TB[dr];
+[cam][dr]overlay=0:0:eof_action=pass:enable='between(t,$DRONE_IN,$FECHO)',
 drawbox=x=0:y=$PAINEL_Y:w=iw:h=ih-$PAINEL_Y:color=$GRAF:t=fill,
 drawbox=x=0:y=$PAINEL_Y:w=iw:h=2:color=$LIN:t=fill[jogo];
 [3:a]atrim=0:$FECHO,showwaves=s=920x260:mode=cline:rate=30:colors=$TEXTO:scale=sqrt,format=rgba,tpad=stop_duration=7[ondas];
@@ -45,7 +49,7 @@ fade=t=in:st=0:d=0.3:color=$GRAF,fade=t=out:st=14.85:d=0.15:color=$GRAF,format=y
 F=$(echo "$F" | tr -d '\n')
 
 ffmpeg -y -hide_banner -loglevel error -ss "${INICIO:-0}" -i "$CLIP" \
-  -loop 1 -t 15 -i marca/lapsmate-logo-escuro.png -loop 1 -t 15 -i marca/faixa-corretor.png -i out/vozes.wav \
+  -loop 1 -t 15 -i marca/lapsmate-logo-escuro.png -loop 1 -t 15 -i marca/faixa-corretor.png -i out/vozes.wav -i "$DRONE" \
   -filter_complex "$F" -map "[v]" -map "[a]" -t 15 -c:v libx264 -preset slow -crf 18 -r 30 \
   -c:a aac -b:a 192k -movflags +faststart out/trailer-15s.mp4
 echo "Feito: $(pwd)/out/trailer-15s.mp4"

@@ -10,3 +10,4 @@
 - **Música:** só livre de direitos (ou a biblioteca do Instagram, adicionada na app).
 - Tudo por voz (rádio piloto ↔ engenheiro + fecho). Vozes genéricas geradas com o muapi (Gemini 2.5 Pro TTS, vozes Charon e Fenrir), por `vozes/gerar-vozes.py` (precisa de `MUAPI_API_KEY`). As falas são ilustrativas, sem números de telemetria reais. Sotaque PT-PT por confirmar a ouvir.
 - Saída em `out/` (não vai para o git).
+- **Plano exterior (4,4–9 s):** gerado por IA no muapi (Seedance 2.6 video edit) a partir de 5 s da nossa gravação, em `clips/drone-ia.mp4` (fora do git). A IA pôs "HAAS" na asa traseira: foi tapado com uma faixa escura em todo o plano, e o corte 9:16 tira os painéis de publicidade. O aviso do fecho diz que o plano foi gerado por IA. Atenção: o brand book pede só imagens reais. Este plano é uma exceção aprovada para este trailer.
