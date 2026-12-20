@@ -323,5 +323,51 @@
         }
       }
     }
+  },
+  "painel": {
+    "titulo": "Para onde você quer ir?",
+    "procurar": "Buscar uma página…",
+    "procurarRotulo": "Buscar páginas",
+    "atalho": "Aperte / para buscar",
+    "semResultados": "Nenhuma página com “{q}”.",
+    "hub": "Hub",
+    "voltarHub": "Voltar ao Hub",
+    "esconderLateral": "Ocultar a barra lateral",
+    "mostrarLateral": "Mostrar a barra lateral",
+    "avisos": "Avisos",
+    "semAvisos": "Nenhum aviso novo.",
+    "ola": "Olá, {nome}!",
+    "menuConta": "Menu da conta",
+    "sair": "Sair",
+    "emBreve": "em breve",
+    "grupoPiloto": "Meu LapsMate",
+    "grupoAdmin": "Super Admin",
+    "saltar": "Pular para o conteúdo",
+    "modulos": {
+      "sessoes": "Sessões",
+      "licenca": "Licença",
+      "equipa": "Equipe",
+      "pcs": "Meus PCs",
+      "admin": "Super Admin"
+    },
+    "paginas": {
+      "sessoes": "Todas as sessões",
+      "progresso": "Progresso",
+      "desafios": "Desafios",
+      "licenca": "Minha licença",
+      "equipa": "Equipe",
+      "pcs": "Meus PCs",
+      "ligar": "Conectar um PC",
+      "voz": "Voz",
+      "relatorios": "Relatórios",
+      "paises": "Países",
+      "utilizadores": "Usuários",
+      "pagamentos": "Pagamentos"
+    },
+    "planos": {
+      "gratis": "Plano grátis",
+      "pro": "Plano Pro",
+      "equipa": "Plano Equipe"
+    }
   }
 }

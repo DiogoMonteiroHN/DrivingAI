@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { Moon, Sun } from "lucide-react";
 import { type Tema, COOKIE_TEMA } from "@/i18n/config";
 
 const EVENTO = "lapsmate-tema";
@@ -34,9 +35,9 @@ export function BotaoTema({ inicial, rotulos }: { inicial: Tema; rotulos: { clar
       onClick={trocar}
       aria-label={rotulo}
       title={rotulo}
-      className="min-h-11 min-w-11 border border-linha-forte px-3 text-sm text-texto-2 hover:text-texto"
+      className="grid min-h-11 min-w-11 cursor-pointer place-items-center rounded-full border border-linha-forte text-texto-2 transition-colors hover:text-texto"
     >
-      <span aria-hidden="true">{tema === "claro" ? "☾" : "☀"}</span>
+      {tema === "claro" ? <Moon aria-hidden size={18} strokeWidth={1.75} /> : <Sun aria-hidden size={18} strokeWidth={1.75} />}
     </button>
   );
 }

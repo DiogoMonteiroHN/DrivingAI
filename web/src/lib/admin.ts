@@ -17,3 +17,12 @@ export async function exigirSuperAdmin() {
   if (admin !== true) notFound();
   return supabase;
 }
+
+/** Sem bloquear: esta sessão é de um Super Admin com 2FA feito? (Para mostrar o módulo no
+ *  Hub; a proteção a sério continua a ser a RLS e o exigirSuperAdmin de cada página.) */
+export async function eSuperAdmin(supabase: NonNullable<Awaited<ReturnType<typeof supabaseServidor>>>) {
+  const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (nivel?.currentLevel !== "aal2") return false;
+  const { data: admin } = await supabase.rpc("is_super_admin");
+  return admin === true;
+}

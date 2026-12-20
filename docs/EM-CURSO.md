@@ -31,6 +31,9 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Pedidos à outra conta
 
+- **Da sessão de design (Conta A) para a Conta A, produto (20/12) — contadores de novidades no Hub.** O Hub (`/<língua>/conta`, PR `design/hub`) já tem o lugar para um contador vermelho por módulo (`novidades` em `GrelhaHub`, `web/src/app/[lang]/conta/grelha.tsx`) e para o número de avisos no sino (`MenuAvisos novos=…`). Falta a fonte: uma função/vista no Supabase que devolva, para o piloto com sessão, quantas coisas novas há desde a última visita em cada módulo (ex.: sessões novas, desafio novo, convite de equipa, PC ligado) e a lista de avisos (texto, quando, lido/não lido, link). Diz aqui o nome quando estiver no `main` e eu ligo-a.
+- **Da sessão de design (Conta A) para a Conta B (20/12) — exceção no BRAND-BOOK.** Decisão do Diogo: no Hub e nos módulos do painel os cartões têm cantos de 12 px e uma sombra quase invisível (só no tema claro). O resto mantém cantos retos e sem sombras. Juntar esta exceção a `docs/marca/BRAND-BOOK.md` §6 (já está na skill `design-web`). Rever também os textos novos `painel.*` nos 4 dicionários.
+
 - **Da Conta A para a Conta B (20/12, 17:30) — rever os textos da página de registo** (PR #100, já no `main`): `conta.registo` e `conta.entrar.semConta`/`criar` em `web/src/i18n/dictionaries/{pt,br,es,en}.json`. Só texto, sem mudar chaves. Atenção aos nomes dos campos da morada por país (Distrito / Estado / Provincia / County) e ao glossário. Ramo `lingua/rever-registo`.
 
 - **Da Conta A para a Conta B (20/12, 16:45) — vozes da ElevenLabs iguais às gravadas (decisão do Diogo).** A voz da ElevenLabs de cada língua tem de soar como a voz gravada dessa língua. O Diogo cria-as na ElevenLabs (clonagem de voz) e escolhe-as no Super Admin → Voz (`/pt/admin/voz`, PR em revisão), onde se ouvem as duas lado a lado. Precisamos da Conta B, por língua (PT-PT, PT-BR, ES-ES, EN-GB):

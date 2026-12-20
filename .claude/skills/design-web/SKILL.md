@@ -25,6 +25,23 @@ A fonte da verdade é `docs/marca/BRAND-BOOK.md` (logótipo, cores claro/escuro,
 - Ecrã **Ao vivo**: Canvas 2D por software, 20–30 Hz, sem animações CSS/sombras/blur (não usar a GPU).
 - A app do PC é mínima: estado, botão para falar, modo, rádio, links para Ao vivo e Análise.
 
+## Painel com conta: Hub e módulos (decisão do Diogo, 20/12/2026)
+- **Hub** (`/<língua>/conta`, a primeira página depois de entrar): barra de cima (logótipo à esquerda; sino de avisos e perfil "Olá, <nome>!" à direita), título curto, pesquisa larga ao centro (tecla `/`) e uma grelha de **módulos**: um quadrado por módulo, ícone de linha num quadrado de cor suave, nome por baixo, contador vermelho (`#CD1E26`, texto branco) quando há novidades. 2 colunas no telemóvel, 3 no tablet, 5 no ecrã largo.
+- **Módulo**: barra lateral com o monograma, o nome e o ícone do módulo, "Voltar ao Hub" e **só as páginas desse módulo** (ícone + texto; a atual com fundo vermelho corretor e texto branco, `aria-current="page"`). Barra de cima com o botão para esconder a lateral (lembrado no browser), avisos e perfil. No telemóvel a lateral abre por cima do conteúdo e fecha com Escape, com um clique fora ou ao mudar de página.
+- A lista de módulos e páginas está num sítio só: `web/src/lib/modulos.ts` (com testes). Página nova = juntá-la lá e pôr os textos em `painel.paginas` nos 4 dicionários. Página que ainda não existe: `caminho: null` (aparece "em breve", sem link). O módulo Super Admin só aparece a quem é Super Admin com 2FA (`eSuperAdmin`); as páginas verificam-no outra vez.
+- Cores dos módulos = cores da marca (cobre, roxo, vermelho de dados, verde, grafite). Nunca azul.
+- **Exceção ao "cantos retos, sem sombras" do BRAND-BOOK, só no Hub e nos módulos**: cartões com cantos de 12 px (`rounded-cartao`) e sombra quase invisível no claro (`shadow-cartao`; no escuro não há sombra, a borda é que separa). O ecrã ao vivo, os gráficos e as tabelas de tempos continuam com cantos retos.
+
+## Não parecer "feito por IA"
+- Nada do molde genérico: etiqueta pequena em maiúsculas + título enorme + 3 cartões iguais; gradientes; cartões com barra de cor à esquerda; emojis ou caracteres (☾ ★ ✓) como ícones; frases vagas ("potencia a tua performance").
+- Ícones: **só lucide** (`lucide-react`, servido pelo site, sem CDN), traço 1,75, tamanhos 16/18/20/26. Ícone sozinho = `aria-label` no botão.
+- Um botão principal por ecrã. O que não faz nada não pode parecer botão (ex.: "Em breve" é texto ou etiqueta, não botão vermelho).
+- Espaços em múltiplos de 4/8 px; escala de letra fixa (12, 14, 16, 18, 20, 24, 30, 36/40); texto corrido ≥ 16 px; largura de leitura ≤ ~70 caracteres.
+- Hierarquia por tamanho, peso e espaço, não por cor. Cores de dados só para dados.
+- Estados sempre desenhados: vazio (o que fazer a seguir), a carregar, erro (com saída), hover, foco (`:focus-visible` em `globals.css`, contorno na cor do texto) e desativado.
+- Textos concretos, curtos, em "tu"; números reais ou nada.
+- Verificar sempre com o Playwright: pt e en, claro e escuro, 390 px e 1280 px, navegação só com teclado.
+
 ## Línguas
 - PT-PT (base), PT-BR, ES, EN desde o início. Nenhum texto no código: tudo em ficheiros i18n. Seletor de língua no topo; URLs `/pt`, `/br`, `/es`, `/en` com `hreflang`.
 
