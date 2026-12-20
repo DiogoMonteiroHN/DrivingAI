@@ -5,10 +5,12 @@
 //! - abre a janela de paragem do jogo (volta ideal) e ainda não parou → [`WINDOW_OPEN`];
 //! - última volta da janela e ainda não parou → [`WINDOW_LAST`];
 //! - Safety Car (não o virtual) perto da janela e ainda não parou → [`SC_PIT`];
-//! - começa a chover fraco durante a corrida → [`RAIN_INTERS`] (o plano B). Só na passagem
-//!   de seco para chuva fraca: o jogo não diz aqui que pneus o carro tem, e assim nunca se
-//!   manda parar para intermédios quem já os tem. Com chuva forte não se diz (o plano B aí
-//!   são pneus de chuva, e essa frase ainda não está gravada).
+//! - começa a chover fraco pela primeira vez na corrida → [`RAIN_INTERS`] (o plano B), uma
+//!   vez. O jogo não diz aqui que pneus o carro tem, por isso não se diz se já choveu antes
+//!   nesta corrida (pode já ter intermédios), se parou há pouco (pode ter ido já para
+//!   intermédios, com o aviso de chuva prevista) nem nas últimas voltas. Com chuva forte
+//!   não se diz (o plano B aí são pneus de chuva, e essa frase ainda não está gravada).
+//!   ⚠️ Por confirmar no jogo: se `weather` 3 é o céu ou já a pista molhada.
 
 /// "Janela de paragem aberta." (`plan.pit_window_open`).
 pub const WINDOW_OPEN: &str = "Janela de paragem aberta.";
@@ -21,8 +23,10 @@ pub const RAIN_INTERS: &str = "Está a chover: paramos para intermédios.";
 
 /// Com Safety Car, "boa altura" desde estas voltas antes da volta ideal.
 pub const SC_BEFORE_WINDOW_LAPS: u8 = 5;
-/// Nem nas últimas voltas da corrida (já não compensa parar).
-pub const SC_NOT_IN_LAST_LAPS: u8 = 3;
+/// Nem nas últimas voltas da corrida (já não compensa parar), com Safety Car ou chuva.
+pub const NOT_IN_LAST_LAPS: u8 = 3;
+/// Chuva: não se diz a quem parou nestas últimas voltas.
+pub const RAIN_RECENT_STOP_LAPS: u8 = 5;
 
 /// Tempo do jogo (F1 25): 0 limpo, 1 pouco nublado, 2 nublado, 3 chuva fraca, 4 chuva
 /// forte, 5 tempestade.
@@ -53,6 +57,11 @@ pub struct RaceFollow {
     /// Já se disse neste Safety Car (volta a poder dizer-se no próximo).
     sc_said: bool,
     weather: Option<u8>,
+    /// Já choveu nesta corrida (ou a frase já se disse): a da chuva não se diz mais.
+    rain_seen: bool,
+    /// Paragens vistas e a volta da última.
+    stops_seen: u8,
+    last_stop_lap: Option<u8>,
 }
 
 impl RaceFollow {
@@ -63,7 +72,12 @@ impl RaceFollow {
     /// As frases a dizer com este estado (normalmente nenhuma).
     pub fn update(&mut self, r: &RaceNow) -> Vec<&'static str> {
         let mut out = Vec::new();
+        if r.pit_stops > self.stops_seen {
+            self.stops_seen = r.pit_stops;
+            self.last_stop_lap = Some(r.lap);
+        }
         let (ideal, latest) = r.pit_window;
+        let ha_voltas = r.lap.saturating_add(NOT_IN_LAST_LAPS) < r.total_laps;
         let por_parar = r.pit_stops == 0 && !r.in_pits;
         let janela = ideal > 0 && ideal < r.total_laps;
         if janela && por_parar && r.lap == ideal && !self.open_said {
@@ -85,8 +99,7 @@ impl RaceFollow {
             self.last_said = true;
         }
         if r.safety_car == 1 {
-            let perto = r.lap + SC_BEFORE_WINDOW_LAPS >= ideal;
-            let ha_voltas = r.lap + SC_NOT_IN_LAST_LAPS < r.total_laps;
+            let perto = r.lap.saturating_add(SC_BEFORE_WINDOW_LAPS) >= ideal;
             if !self.sc_said && janela && por_parar && perto && ha_voltas {
                 out.push(SC_PIT);
             }
@@ -94,14 +107,22 @@ impl RaceFollow {
         } else {
             self.sc_said = false;
         }
+        let parou_ha_pouco = self
+            .last_stop_lap
+            .is_some_and(|v| r.lap.saturating_sub(v) < RAIN_RECENT_STOP_LAPS);
         if let Some(antes) = self.weather
             && antes < LIGHT_RAIN
             && r.weather == LIGHT_RAIN
+            && !self.rain_seen
             && r.lap >= 1
-            && r.lap < r.total_laps
+            && ha_voltas
             && !r.in_pits
+            && !parou_ha_pouco
         {
             out.push(RAIN_INTERS);
+        }
+        if r.weather >= LIGHT_RAIN {
+            self.rain_seen = true;
         }
         self.weather = Some(r.weather);
         out
@@ -168,6 +189,8 @@ mod tests {
             (1, 9, 1, false),
             (1, 9, 0, true),
             (1, 26, 0, false),
+            // Um pacote estranho (volta 253) não faz o programa falhar.
+            (1, 253, 0, false),
         ] {
             let mut f = RaceFollow::new();
             let mut r = race(lap);
@@ -187,6 +210,33 @@ mod tests {
         r.weather = 3;
         assert_eq!(f.update(&r), [RAIN_INTERS]);
         assert!(f.update(&r).is_empty(), "uma vez");
+        // A chuva vai e volta (o tempo oscila no limite): não se repete.
+        r.weather = 2;
+        assert!(f.update(&r).is_empty());
+        r.weather = 3;
+        assert!(f.update(&r).is_empty(), "uma vez por corrida");
+        // Choveu forte, secou e voltou a chover fraco (pode já ter intermédios): não.
+        let mut f = RaceFollow::new();
+        for w in [4, 2, 3] {
+            let mut r = race(5);
+            r.weather = w;
+            assert!(f.update(&r).is_empty(), "{w}");
+        }
+        // Parou há pouco (talvez já para intermédios, com a chuva prevista): não.
+        let mut f = RaceFollow::new();
+        for (lap, stops, w) in [(5, 0, 1), (6, 1, 1), (8, 1, 3)] {
+            let mut r = race(lap);
+            r.pit_stops = stops;
+            r.weather = w;
+            assert!(f.update(&r).is_empty(), "volta {lap}");
+        }
+        // Nas últimas voltas: não compensa parar.
+        let mut f = RaceFollow::new();
+        let mut r = race(26);
+        r.weather = 2;
+        f.update(&r);
+        r.weather = 3;
+        assert!(f.update(&r).is_empty());
         // Começou já com chuva (não se sabe que pneus tem), chuva forte, ou de forte para
         // fraca: não se diz.
         for (antes, agora) in [(3, 3), (2, 4), (4, 3)] {

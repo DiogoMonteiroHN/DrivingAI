@@ -508,14 +508,16 @@ mod tests {
         assert_eq!(pieces("Modo inventado."), None);
     }
 
-    /// As frases inteiras (`FIXED`) estão gravadas em todas as línguas da biblioteca.
+    /// As frases inteiras (`FIXED` e as do plano em pista, `PLAN`) estão gravadas em todas as
+    /// línguas da biblioteca (o `manifest.json` de cada uma).
     #[test]
     fn fixed_pieces_are_recorded_in_every_language() {
         let voz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../voice");
         for lingua in ["pt-PT", "pt-BR", "es-ES", "en-GB"] {
             let m = std::fs::read_to_string(voz.join(lingua).join("manifest.json"))
                 .unwrap_or_else(|e| panic!("{lingua}: {e}"));
-            for (_, id) in FIXED {
+            let plan = PLAN.iter().map(|(_, id)| *id);
+            for id in FIXED.iter().map(|(_, id)| *id).chain(plan) {
                 assert!(
                     m.contains(&format!("\"{id}\": {{")),
                     "{id} falta em {lingua}"
@@ -525,7 +527,7 @@ mod tests {
     }
 
     #[test]
-    fn race_plan_phrases_map_to_recorded_pieces() {
+    fn race_plan_phrases_map_to_their_pieces() {
         for (t, id) in PLAN {
             assert_eq!(pieces(t).unwrap(), [id]);
         }

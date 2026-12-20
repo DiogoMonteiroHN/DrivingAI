@@ -88,6 +88,8 @@ pub struct Pipeline {
     licenca_fim: Vec<(u32, ResumoLicenca)>,
     /// Plano de corrida (3.13): já dito nesta sessão, ou a partida já começou (semáforos).
     plano_feito: bool,
+    /// Os semáforos apagaram-se nesta sessão (a corrida começou).
+    arrancou: bool,
     /// O que o jogo disse da corrida (último pacote de sessão), à espera de o carro estar
     /// parado na grelha.
     plano_info: Option<drivingai_engineer::RaceInfo>,
@@ -218,6 +220,7 @@ impl Pipeline {
             licenca: ContagemLicenca::new(),
             licenca_fim: Vec::new(),
             plano_feito: false,
+            arrancou: false,
             plano_info: None,
             velocidade_lida: false,
             volta_jogo: None,
@@ -469,6 +472,9 @@ impl Pipeline {
         if let Packet::Event(e) = &packet
             && matches!(e.event, Event::StartLights { .. } | Event::LightsOut)
         {
+            if matches!(e.event, Event::LightsOut) {
+                self.arrancou = true;
+            }
             self.plano_feito = true;
             self.plano_info = None;
             self.briefing.clear();
@@ -851,7 +857,8 @@ impl Pipeline {
     }
 
     /// Plano de corrida em pista (passo 3.13): janela de paragem, Safety Car e chuva, só
-    /// em corrida e depois da partida (ou com a corrida já a meio, da volta 2 em diante).
+    /// em corrida e depois da partida (semáforos apagados; ou com a app aberta a meio da
+    /// corrida, da volta 2 em diante). Nunca na volta de formação.
     fn follow_race_plan(&mut self, s: &drivingai_telemetry_f1::PacketSession, now_ms: u64) {
         if SessionKind::from_f1(s.session_type) != SessionKind::Race {
             return;
@@ -860,14 +867,17 @@ impl Pipeline {
         self.corrida.pit_window = (s.pit_stop_window_ideal_lap, s.pit_stop_window_latest_lap);
         self.corrida.safety_car = s.safety_car_status;
         self.corrida.weather = s.weather;
-        if !(self.plano_feito || self.corrida.lap >= 2) {
+        if !(self.arrancou || self.corrida.lap >= 2) {
             return;
         }
         for text in self.seguir_plano.update(&self.corrida) {
+            // Uma chave por frase (o árbitro troca mensagens com a mesma chave).
+            use drivingai_engineer::race_follow as rf;
             let (id, priority) = match text {
-                drivingai_engineer::race_follow::WINDOW_LAST
-                | drivingai_engineer::race_follow::SC_PIT => ("plano-boxes", Priority::High),
-                _ => ("plano", Priority::Normal),
+                rf::WINDOW_LAST => ("plano-ultima-volta", Priority::High),
+                rf::SC_PIT => ("plano-safety-car", Priority::High),
+                rf::RAIN_INTERS => ("plano-chuva", Priority::High),
+                _ => ("plano-janela", Priority::Normal),
             };
             self.arbiter.push(
                 Message::new(id, Topic::Tyres, priority, text, now_ms, PLAN_TTL_MS),
@@ -910,6 +920,7 @@ impl Pipeline {
         self.flush_closed_laps();
         self.licenca = ContagemLicenca::new();
         self.plano_feito = false;
+        self.arrancou = false;
         self.plano_info = None;
         self.velocidade_lida = false;
         self.volta_jogo = None;

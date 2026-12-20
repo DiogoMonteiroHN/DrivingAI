@@ -1214,6 +1214,28 @@ fn race_plan_is_followed_on_track_after_the_start() {
         Some(vec!["plan.pit_window_last".to_string()])
     );
 
+    // Volta de formação (plano já dito na grelha, semáforos ainda por apagar): a chuva a
+    // começar não manda parar.
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    on_grid(&mut p, 0.0, 0);
+    p.on_datagram(&race_session(28, 12, 16), 100);
+    assert_eq!(p.take_briefing().len(), 1, "plano dito na grelha");
+    let mut chuva = race_session(28, 12, 16);
+    chuva[29] = 3;
+    let mut pacotes = vec![
+        lap_data(1, 100.0, 0, 0),
+        race_session(28, 12, 16),
+        chuva.clone(),
+    ];
+    // 20 s numa reta, para haver tempo de dizer tudo o que estiver à espera.
+    for _ in 0..40 {
+        pacotes.push(lap_data(1, 100.0, 0, 0));
+        pacotes.push(chuva.clone());
+    }
+    let said = said_with(&mut p, &pacotes, 1_000);
+    assert!(said.iter().any(|t| t == "Começa a chover."), "{said:?}");
+    assert!(said.iter().all(|t| !t.contains("intermédios")), "{said:?}");
+
     // Treino ou qualificação: nada.
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
     let mut treino = race_session(28, 12, 16);
