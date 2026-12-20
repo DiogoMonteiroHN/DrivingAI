@@ -31,6 +31,7 @@ insert into public.language_requests (lingua, pais, comentario) values ('fr', 'F
 do $$ begin
   assert pg_temp.fails($q$insert into public.language_requests (lingua, pais) values ('fr', 'FR')$q$), 'um voto';
   assert pg_temp.fails($q$insert into public.language_requests (lingua, pais) values ('FR', 'fr')$q$), 'formato';
+  assert pg_temp.fails($q$insert into public.language_requests (lingua, pais) values ('pt', 'PT')$q$), 'já existe';
   assert pg_temp.fails($q$select * from public.linguas_pedidas()$q$), 'piloto não vê a lista';
 end $$;
 reset role;

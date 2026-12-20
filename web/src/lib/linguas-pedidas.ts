@@ -20,6 +20,12 @@ export const JA_EXISTEM = new Set(["pt-PT", "pt-BR", "es-ES", "en-GB"]);
 
 export type Pedido = { lingua: string; pais: string; comentario: string | null };
 
+/** "existe" se a língua já existe nesse país; o pedido validado; ou null. */
+export function lerPedidoOuExiste(l: unknown, p: unknown, c: unknown): Pedido | "existe" | null {
+  if (typeof l === "string" && typeof p === "string" && JA_EXISTEM.has(`${l}-${p}`)) return "existe";
+  return lerPedido(l, p, c);
+}
+
 /** O pedido validado, ou null. O comentário fica sem espaços nas pontas e até 500 caracteres. */
 export function lerPedido(l: unknown, p: unknown, c: unknown): Pedido | null {
   const lingua = typeof l === "string" ? l : "";
@@ -37,7 +43,11 @@ export function nomes(htmlLang: string) {
   const l = new Intl.DisplayNames([htmlLang], { type: "language" });
   const p = new Intl.DisplayNames([htmlLang], { type: "region" });
   return {
-    lingua: (c: string) => l.of(c) ?? c,
+    // Primeira letra maiúscula na língua do site ("francês" → "Francês").
+    lingua: (c: string) => {
+      const n = l.of(c) ?? c;
+      return n.charAt(0).toLocaleUpperCase(htmlLang) + n.slice(1);
+    },
     pais: (c: string) => p.of(c) ?? c,
   };
 }

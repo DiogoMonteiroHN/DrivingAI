@@ -373,7 +373,9 @@
       "erros": {
         "invalido": "Elige un idioma y un país de la lista (el comentario puede tener hasta 500 caracteres).",
         "repetido": "Ya has pedido este idioma para este país.",
-        "erro": "No se ha podido guardar. Vuelve a intentarlo."
+        "erro": "No se ha podido guardar. Vuelve a intentarlo.",
+        "existe": "Este idioma ya existe en LapsMate para ese país.",
+        "limite": "Ya tienes 20 peticiones: retira una para pedir otra."
       }
     }
   },

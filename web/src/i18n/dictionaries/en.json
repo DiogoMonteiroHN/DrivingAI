@@ -373,7 +373,9 @@
       "erros": {
         "invalido": "Choose a language and a country from the list (comments can be up to 500 characters).",
         "repetido": "You've already requested this language for this country.",
-        "erro": "Couldn't save it. Please try again."
+        "erro": "Couldn't save it. Please try again.",
+        "existe": "This language is already available in LapsMate for that country.",
+        "limite": "You already have 20 requests: remove one to request another."
       }
     }
   },

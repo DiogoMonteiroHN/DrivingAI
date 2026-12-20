@@ -6,6 +6,8 @@
 create function public.limite_pedidos_lingua() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
+  -- Um pedido de cada vez por piloto (dois ao mesmo tempo não passam os dois do limite).
+  perform pg_advisory_xact_lock(hashtext('linguas:' || new.user_id::text));
   if (select count(*) from public.language_requests where user_id = new.user_id) >= 20 then
     raise exception 'pedidos a mais' using errcode = 'check_violation';
   end if;
@@ -14,6 +16,10 @@ end $$;
 revoke execute on function public.limite_pedidos_lingua() from public, anon, authenticated;
 create trigger language_requests_limite before insert on public.language_requests
   for each row execute function public.limite_pedidos_lingua();
+
+-- As que já existem não se pedem (também pela API direta).
+alter table public.language_requests add constraint language_requests_nova
+  check ((lingua || '-' || pais) not in ('pt-PT', 'pt-BR', 'es-ES', 'en-GB')) not valid;
 
 -- Super Admin (2FA): pedidos por língua e país, os mais pedidos primeiro. Mostra os últimos
 -- comentários (texto dos pilotos, sem quem os escreveu).
