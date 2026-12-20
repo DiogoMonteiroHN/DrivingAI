@@ -1,8 +1,10 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { hasLocale } from "@/i18n/config";
+import { hasLocale, HTML_LANG } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
+import { inicioAtual } from "@/lib/equipa";
+import { Flag, MapPin, TrendingUp } from "lucide-react";
+import { Cartao, CartaoResumo, Resumo as GrelhaResumo, Separadores } from "../../_painel/blocos";
 import { linhasProgresso, PERIODOS, periodoValido, type Resumo } from "@/lib/progresso";
 import { TabelaProgresso } from "./tabela";
 
@@ -27,19 +29,18 @@ export default async function Progresso({ params, searchParams }: PageProps<"/[l
     resumos = (data ?? []) as Resumo[];
   }
   const linhas = linhasProgresso(resumos);
+  const num = new Intl.NumberFormat(HTML_LANG[lang]);
+  // O resumo conta só o período escolhido que está a decorrer (a tabela mostra também o
+  // último período de pistas onde não andaste agora).
+  const estas = linhas.filter((l) => l.atual.inicio === inicioAtual(periodo, new Date()));
+  const pistasDe = (ls: typeof linhas) => new Set(ls.map((l) => l.pista)).size;
   return (
     <>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
         <h1 id="titulo" className="font-titulo text-4xl font-bold">{t.titulo}</h1>
         <p className="text-texto-2">{t.texto}</p>
-        <nav aria-label={t.periodoRotulo} className="flex flex-wrap gap-2">
-          {PERIODOS.map((p) => (
-            <Link key={p} href={`/${lang}/conta/progresso?periodo=${p}`} aria-current={p === periodo ? "page" : undefined}
-              className={`min-h-11 rounded-full border px-4 py-2.5 text-sm ${p === periodo ? "border-texto bg-texto text-fundo" : "border-linha text-texto-2 hover:text-texto"}`}>
-              {t.periodos[p]}
-            </Link>
-          ))}
-        </nav>
+        <Separadores rotulo={t.periodoRotulo}
+          itens={PERIODOS.map((p) => ({ href: `/${lang}/conta/progresso?periodo=${p}`, texto: t.periodos[p], atual: p === periodo }))} />
         {!conta ? (
           <p className="text-lg text-texto-2">{d.conta.indisponivel}</p>
         ) : falhou ? (
@@ -48,8 +49,20 @@ export default async function Progresso({ params, searchParams }: PageProps<"/[l
           <p className="text-lg text-texto-2">{t.nenhum}</p>
         ) : (
           <>
+            {estas.length > 0 && (
+              <GrelhaResumo>
+                <CartaoResumo icone={MapPin} cor="cobre" rotulo={t.resumo.pistas} valor={num.format(pistasDe(estas))} />
+                <CartaoResumo icone={Flag} cor="texto-2" rotulo={t.resumo.voltas} valor={num.format(estas.reduce((n, l) => n + l.atual.voltas, 0))} />
+                <CartaoResumo icone={TrendingUp} cor="verde" rotulo={t.resumo.melhoraste}
+                  valor={num.format(pistasDe(estas.filter((l) => l.diferenca !== null && l.diferenca < 0)))} />
+              </GrelhaResumo>
+            )}
             {atrasado && <p role="status" className="text-texto-2">{t.atrasado}</p>}
-            <TabelaProgresso linhas={linhas} periodo={periodo} lang={lang} d={d} />
+            {linhas.length > 0 && (
+              <Cartao>
+                <TabelaProgresso linhas={linhas} periodo={periodo} lang={lang} d={d} />
+              </Cartao>
+            )}
           </>
         )}
         <p className="text-sm text-texto-3">{t.nota}</p>

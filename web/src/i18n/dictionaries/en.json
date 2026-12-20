@@ -163,7 +163,15 @@
         "partida": "Start/finish line",
         "curvaLonga": "Turn {n}",
         "descricao": "Track map drawn on lap {volta}, with {n} numbered turns."
-      }
+      },
+      "todas": "All",
+      "resumo": {
+        "sessoes": "Sessions",
+        "voltas": "Laps",
+        "validas": "Valid laps",
+        "limite": "Figures from your last 50 sessions."
+      },
+      "filtroTipo": "Session type"
     },
     "nav": {
       "rotulo": "My account",
@@ -208,7 +216,12 @@
       },
       "nota": "Only valid laps with the game's official time. Consistency from 0 to 100 (100 = every lap the same), with 3 laps or more. Weeks run Monday to Sunday, in UTC.",
       "carro": "Car",
-      "atrasado": "Showing the summaries we already had: your latest laps may not be in yet."
+      "atrasado": "Showing the summaries we already had: your latest laps may not be in yet.",
+      "resumo": {
+        "pistas": "Tracks",
+        "voltas": "Laps",
+        "melhoraste": "Where you improved"
+      }
     },
     "equipa": {
       "titulo": "My team",
@@ -329,6 +342,11 @@
           "erro": "We couldn't create the account. Please try again."
         }
       }
+    },
+    "protecao": {
+      "verificacao": "Security check",
+      "erroCaptcha": "The security check isn't done yet. Wait for the tick to appear and try again.",
+      "muitas": "You've asked for too many links in a row. Wait a little and try again."
     }
   },
   "painel": {

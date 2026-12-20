@@ -163,7 +163,15 @@
         "partida": "Línea de meta",
         "curvaLonga": "Curva {n}",
         "descricao": "Mapa del circuito dibujado en la vuelta {volta}, con {n} curvas numeradas."
-      }
+      },
+      "todas": "Todas",
+      "resumo": {
+        "sessoes": "Sesiones",
+        "voltas": "Vueltas",
+        "validas": "Vueltas válidas",
+        "limite": "Datos de las últimas 50 sesiones."
+      },
+      "filtroTipo": "Tipo de sesión"
     },
     "nav": {
       "rotulo": "Mi cuenta",
@@ -208,7 +216,12 @@
       },
       "nota": "Solo vueltas válidas con el tiempo oficial del juego. Regularidad de 0 a 100 (100 = todas las vueltas iguales), con 3 vueltas o más. Semanas de lunes a domingo, en hora UTC.",
       "carro": "Coche",
-      "atrasado": "Mostramos los resúmenes que ya había: puede que tus últimas vueltas aún no aparezcan."
+      "atrasado": "Mostramos los resúmenes que ya había: puede que tus últimas vueltas aún no aparezcan.",
+      "resumo": {
+        "pistas": "Circuitos",
+        "voltas": "Vueltas",
+        "melhoraste": "Donde has mejorado"
+      }
     },
     "equipa": {
       "titulo": "Mi equipo",
@@ -329,6 +342,11 @@
           "erro": "No se ha podido crear la cuenta. Inténtalo de nuevo."
         }
       }
+    },
+    "protecao": {
+      "verificacao": "Verificación de seguridad",
+      "erroCaptcha": "Falta la verificación de seguridad. Espera a que aparezca la marca de verificación e inténtalo de nuevo.",
+      "muitas": "Has pedido demasiados enlaces seguidos. Espera un poco e inténtalo de nuevo."
     }
   },
   "painel": {

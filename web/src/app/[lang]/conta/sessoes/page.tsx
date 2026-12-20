@@ -1,8 +1,11 @@
 import Link from "next/link";
+import { CircleCheck, Flag, Timer } from "lucide-react";
 import { notFound } from "next/navigation";
 import { FUSO, hasLocale, HTML_LANG, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
+import { rotuloPista } from "@/lib/pistas";
+import { Cartao, CartaoResumo, Resumo, Separadores } from "../../_painel/blocos";
 import { idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
 
 type Volta = { numero: number; tempo_ms: number | null; valida: boolean };
@@ -11,8 +14,9 @@ type Sessao = { id: string; created_at: string; jogo: string; pista: string; tip
 const JOGOS: Record<string, string> = { "f1-25": "F1 25", iracing: "iRacing" };
 
 // As sessões do piloto que já chegaram à cloud (passo 2.3, parte 1), com as voltas.
-export default async function Sessoes({ params }: PageProps<"/[lang]/conta/sessoes">) {
+export default async function Sessoes({ params, searchParams }: PageProps<"/[lang]/conta/sessoes">) {
   const { lang } = await params;
+  const q = await searchParams;
   if (!hasLocale(lang)) notFound();
   const d = await getDictionary(lang);
   const sep = SEP_DECIMAL[lang];
@@ -35,6 +39,13 @@ export default async function Sessoes({ params }: PageProps<"/[lang]/conta/sesso
   }
   const fmtData = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "medium", timeStyle: "short", timeZone: FUSO[lang] });
   const tipos = t.tipos as Record<string, string>;
+  // Separadores por tipo de sessão (só os tipos que existem na lista); o escolhido vem do endereço.
+  const presentes = Object.keys(tipos).filter((k) => sessoes.some((x) => x.tipo_sessao === k));
+  const tipo = typeof q.tipo === "string" && presentes.includes(q.tipo) ? q.tipo : null;
+  const lista = tipo ? sessoes.filter((x) => x.tipo_sessao === tipo) : sessoes;
+  const voltas = lista.reduce((n, x) => n + x.laps.length, 0);
+  const validas = lista.reduce((n, x) => n + x.laps.filter((v) => v.valida).length, 0);
+  const num = new Intl.NumberFormat(HTML_LANG[lang]);
   return (
     <>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
@@ -46,6 +57,20 @@ export default async function Sessoes({ params }: PageProps<"/[lang]/conta/sesso
         ) : sessoes.length === 0 ? (
           <p className="text-lg text-texto-2">{t.nenhuma}</p>
         ) : (
+          <>
+          <Resumo>
+            <CartaoResumo icone={Timer} cor="cobre" rotulo={t.resumo.sessoes} valor={num.format(lista.length)} />
+            <CartaoResumo icone={Flag} cor="texto-2" rotulo={t.resumo.voltas} valor={num.format(voltas)} />
+            <CartaoResumo icone={CircleCheck} cor="verde" rotulo={t.resumo.validas} valor={num.format(validas)} />
+          </Resumo>
+          {sessoes.length >= 50 && <p className="text-sm text-texto-3">{t.resumo.limite}</p>}
+          {presentes.length > 1 && (
+            <Separadores rotulo={t.filtroTipo} itens={[
+              { href: `/${lang}/conta/sessoes`, texto: t.todas, atual: tipo === null },
+              ...presentes.map((k) => ({ href: `/${lang}/conta/sessoes?tipo=${k}`, texto: tipos[k], atual: tipo === k })),
+            ]} />
+          )}
+          <Cartao>
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
             <table className="w-full text-left">
               <thead>
@@ -58,7 +83,7 @@ export default async function Sessoes({ params }: PageProps<"/[lang]/conta/sesso
                 </tr>
               </thead>
               <tbody>
-                {sessoes.map((s) => {
+                {lista.map((s) => {
                   const id = idPista(s.pista);
                   const validas = s.laps.filter((v) => v.valida).length;
                   return (
@@ -66,8 +91,8 @@ export default async function Sessoes({ params }: PageProps<"/[lang]/conta/sesso
                       <td className="p-2 whitespace-nowrap">
                         <Link href={`/${lang}/conta/sessoes/${s.id}`} className="underline">{fmtData.format(new Date(s.created_at))}</Link>
                       </td>
-                      <td className="p-2">
-                        {JOGOS[s.jogo] ?? s.jogo} · {id === null ? t.pistaDesconhecida : t.pistaId.replace("{id}", String(id))}
+                      <td className="p-2 whitespace-nowrap">
+                        {JOGOS[s.jogo] ?? s.jogo} · {id === null ? t.pistaDesconhecida : rotuloPista(s.pista, t.pistaId, lang, s.jogo)}
                       </td>
                       <td className="p-2">{tipos[s.tipo_sessao] ?? s.tipo_sessao}</td>
                       <td className="p-2 text-right tabular-nums">
@@ -80,6 +105,8 @@ export default async function Sessoes({ params }: PageProps<"/[lang]/conta/sesso
               </tbody>
             </table>
           </div>
+          </Cartao>
+          </>
         )}
         <p className="text-sm text-texto-3">{t.nota}</p>
       </div>

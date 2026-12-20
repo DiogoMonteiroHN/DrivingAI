@@ -15,7 +15,14 @@
 - **Faltam os segredos das funções** (o Diogo põe no painel → Edge Functions → Secrets): `IP_HASH_SECRET` (aleatório), `ORIGENS_PERMITIDAS` (`https://lapsmate.vercel.app`) e `PRIMEIRO_ADMIN_CODIGO` (só até criar o primeiro Super Admin).
 - **Vercel:** projeto `lapsmate` (conta pessoal) com `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SITE_URL=https://lapsmate.vercel.app`.
 - **Por fazer no Auth (painel):** Site URL e Redirect URLs para `https://lapsmate.vercel.app`; os modelos de e-mail **Magic Link e Confirm signup** com o mesmo link (`{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`) — sem o segundo, criar conta falha sempre; limite de verificações.
-- **Antes de abrir ao público (registo):** SMTP próprio (o do Supabase só manda ~2 e-mails por hora para o projeto todo), CAPTCHA no envio do link (Turnstile, `captchaToken` do Supabase), limite por IP e por e-mail no site, e limpar contas por confirmar antigas. Os 429 do Auth ficam registados no Vercel ("limite de e-mails do Auth").
+- **Antes de abrir ao público (registo):** SMTP próprio (o do Supabase só manda ~2 e-mails por hora para o projeto todo) e limpar contas por confirmar antigas — ainda por fazer. Os 429 do Auth ficam registados no Vercel ("limite de e-mails do Auth").
+- **CAPTCHA e limites no envio do link (passo `passo/registo-captcha-limites`, 20/12):** código feito (Turnstile em `/entrar` e `/registo`, token como `captchaToken` do Supabase; limites na base de dados com `limite_link`: IP 10/h e 30/dia, e-mail+IP 5/h e 10/dia, e-mail 10/h; só HMAC). **Em produção, sem a configuração abaixo, o envio do link responde "indisponível" (falha fechada).** Falta o Diogo:
+  1. Cloudflare → Turnstile → criar widget (modo "Managed", domínio `lapsmate.vercel.app`): dá a *site key* e a *secret key*.
+  2. Supabase → Authentication → Attack Protection → ligar CAPTCHA, fornecedor Turnstile, colar a *secret key*. Sem isto, quem chamar a API do Auth diretamente com a chave anon contorna o CAPTCHA.
+  3. Vercel → projeto `lapsmate` → Settings → Environment Variables (Production): `TURNSTILE_SITE_KEY` = a *site key*; `IP_HASH_SECRET` = texto aleatório com 32+ caracteres (pode ser diferente do das funções). Previews que usem o mesmo Supabase também precisam da `TURNSTILE_SITE_KEY`, senão o link nunca chega.
+  4. Aplicar a migração `20261220003000_limite_link.sql` antes do deploy (sem ela, em produção, o envio dá "indisponível").
+  - A confirmar em produção: o widget real (aqui não há rede para a Cloudflare) e o IP visto pelo site (`x-real-ip` da Vercel). Fora da Vercel é preciso um proxy que reescreva o `x-forwarded-for`.
+  - Riscos aceites: a função `limite_link` está aberta à chave anon (só hashes; alguém pode encher a tabela até à limpeza diária — passar a credencial de servidor quando houver); quem pedir links para o e-mail de outra pessoa consegue bloqueá-lo no máximo até ao fim da hora (o contador sobe antes de o Auth conferir o CAPTCHA); um token recusado pelo Auth (expirado) mostra "enviado" sem e-mail chegar.
 
 ## Feito (no `main`)
 1. Passo 1 — esqueleto e verificações em Windows (#1)

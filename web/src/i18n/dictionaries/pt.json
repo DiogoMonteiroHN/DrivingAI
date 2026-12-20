@@ -163,7 +163,15 @@
         "partida": "Linha de meta",
         "curvaLonga": "Curva {n}",
         "descricao": "Mapa da pista desenhado na volta {volta}, com {n} curvas numeradas."
-      }
+      },
+      "todas": "Todas",
+      "resumo": {
+        "sessoes": "Sessões",
+        "voltas": "Voltas",
+        "validas": "Voltas válidas",
+        "limite": "Números das últimas 50 sessões."
+      },
+      "filtroTipo": "Tipo de sessão"
     },
     "nav": {
       "rotulo": "A minha conta",
@@ -208,7 +216,12 @@
       },
       "nota": "Só voltas válidas com o tempo oficial do jogo. Consistência de 0 a 100 (100 = voltas todas iguais), com 3 voltas ou mais. Semanas de segunda a domingo, em hora UTC.",
       "carro": "Carro",
-      "atrasado": "Mostramos os resumos que já havia: as voltas mais recentes podem ainda não estar aqui."
+      "atrasado": "Mostramos os resumos que já havia: as voltas mais recentes podem ainda não estar aqui.",
+      "resumo": {
+        "pistas": "Pistas",
+        "voltas": "Voltas",
+        "melhoraste": "Onde melhoraste"
+      }
     },
     "equipa": {
       "titulo": "A minha equipa",
@@ -329,6 +342,11 @@
           "erro": "Não foi possível criar a conta. Tenta outra vez."
         }
       }
+    },
+    "protecao": {
+      "verificacao": "Verificação de segurança",
+      "erroCaptcha": "Falta a verificação de segurança. Espera que apareça o visto e tenta outra vez.",
+      "muitas": "Pediste muitos links seguidos. Espera um pouco e tenta outra vez."
     }
   },
   "painel": {

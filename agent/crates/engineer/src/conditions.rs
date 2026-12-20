@@ -38,6 +38,8 @@ pub enum Aviso {
     Critico(String),
     /// Chuva: diz-se na próxima reta.
     Importante(String),
+    /// Conselho de condução para a condição nova: depois do aviso, sem pressa.
+    Conselho(String),
 }
 
 #[derive(Debug, Default)]
@@ -93,8 +95,10 @@ impl Condicoes {
                 } else {
                     "Começa a chover.".into()
                 }));
+                out.push(Aviso::Conselho("Com esta chuva, trava mais cedo.".into()));
             } else if antes < CHUVA_FORTE && tempo >= CHUVA_FORTE {
                 out.push(Aviso::Importante("Chuva forte.".into()));
+                out.push(Aviso::Conselho("Evita as zebras e a linha pintada.".into()));
             } else if antes >= CHUVA && tempo < CHUVA && !chuva_prevista {
                 // Só se não vier mais chuva (senão diz-se a previsão).
                 out.push(Aviso::Importante("A pista está a secar.".into()));
@@ -185,11 +189,17 @@ mod tests {
         );
         assert_eq!(
             c.on_session(3, 0, &[], 800000),
-            [Aviso::Importante("Começa a chover.".into())]
+            [
+                Aviso::Importante("Começa a chover.".into()),
+                Aviso::Conselho("Com esta chuva, trava mais cedo.".into())
+            ]
         );
         assert_eq!(
             c.on_session(4, 0, &[], 900000),
-            [Aviso::Importante("Chuva forte.".into())]
+            [
+                Aviso::Importante("Chuva forte.".into()),
+                Aviso::Conselho("Evita as zebras e a linha pintada.".into())
+            ]
         );
         assert!(c.on_session(5, 0, &[], 1000000).is_empty());
         assert_eq!(
@@ -200,8 +210,11 @@ mod tests {
         c.on_session(0, 0, &[], 1200000);
         assert_eq!(
             c.on_session(4, 0, &[], 1300000),
-            [Aviso::Importante("Chuva forte.".into())],
-            "de seco a forte: uma frase só"
+            [
+                Aviso::Importante("Chuva forte.".into()),
+                Aviso::Conselho("Com esta chuva, trava mais cedo.".into())
+            ],
+            "de seco a forte: um aviso só (e o conselho)"
         );
     }
 
@@ -210,8 +223,8 @@ mod tests {
         let mut c = Condicoes::new();
         c.on_session(2, 0, &[], 0);
         assert_eq!(
-            c.on_session(3, 0, &[], 1_000),
-            [Aviso::Importante("Começa a chover.".into())]
+            c.on_session(3, 0, &[], 1_000)[0],
+            Aviso::Importante("Começa a chover.".into())
         );
         // Oscila no limite: nada durante o intervalo.
         assert!(c.on_session(2, 0, &[], 2_000).is_empty());
@@ -267,6 +280,8 @@ mod tests {
             "Começa a chover.",
             "Chuva forte.",
             "A pista está a secar.",
+            "Com esta chuva, trava mais cedo.",
+            "Evita as zebras e a linha pintada.",
         ]
         .into_iter()
         .map(String::from)
