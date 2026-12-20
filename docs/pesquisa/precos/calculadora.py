@@ -146,6 +146,8 @@ CENARIOS = {
     "Sonnet -> modelo médio aberto (0,30/1,20)": dict(SONNET_IN=0.30, SONNET_OUT=1.20, SONNET_CACHE=0.03),
     "Voz própria em cascata (0,035 $/min)": dict(VOZ_CLOUD_MIN=0.035),
     "Voz em cascata + TTS no browser (0,012 $/min)": dict(VOZ_CLOUD_MIN=0.012),
+    "Voz própria + cache ElevenLabs (60 % acerto, 0,022 $/min)": dict(VOZ_CLOUD_MIN=0.022),
+    "Médio + voz com cache ElevenLabs (0,022 $/min)": dict(SONNET_IN=0.30, SONNET_OUT=1.20, SONNET_CACHE=0.03, VOZ_CLOUD_MIN=0.022),
     "Médio + voz 0,035": dict(SONNET_IN=0.30, SONNET_OUT=1.20, SONNET_CACHE=0.03, VOZ_CLOUD_MIN=0.035),
     "Médio + voz 0,012": dict(SONNET_IN=0.30, SONNET_OUT=1.20, SONNET_CACHE=0.03, VOZ_CLOUD_MIN=0.012),
 }

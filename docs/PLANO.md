@@ -112,7 +112,8 @@ Depois da sessão ou da corrida, o piloto abre o site e **fala com o engenheiro 
 - Para já, **só voz masculina**, uma por língua/variante: PT-PT, PT-BR, ES, EN (outras vozes mais tarde).
 - Saída de áudio configurável (auscultadores/colunas) e baixar o som do jogo enquanto o engenheiro fala (opcional, se o Windows o permitir sem afetar o jogo).
 - As preferências ficam no perfil do piloto e valem também no debrief da cloud.
-- Técnico: o TTS local (Piper) suporta velocidade (`length_scale`); volume aplicado na mistura de áudio do agente; frases em cache geradas por velocidade.
+- Técnico: volume aplicado na mistura de áudio do agente; velocidade aplicada no PC sem mudar o tom (não gerar um ficheiro por velocidade).
+- **Uma só voz, consistente, em todo o lado (decidido a 20/12/2026):** a mesma voz ElevenLabs ao vivo e no debrief. Ao vivo, o agente toca um **pacote de frases gravadas** (catálogo com os valores já preenchidos, números arredondados para valores "falados"); o Piper/Kokoro fica só como último recurso. No debrief, frases do catálogo + **cache partilhada** de cada frase nova gerada. Versão da voz fixa, definições fixas, volume normalizado, dicionário de pronúncia, no máximo 2 variantes por frase. Detalhes e custos: [`pesquisa/voz-cache-e-consistencia.md`](pesquisa/voz-cache-e-consistencia.md).
 
 ### 4.10 Aprender com todos os pilotos (sem expor ninguém)
 - O sistema aprende com os dados de **todos** os pilotos (agregados e anónimos): por pista, carro, condições e nível — onde se trava, que linhas e setups funcionam, como evoluem os pilotos parecidos.
@@ -332,7 +333,7 @@ Cada utilizador tem um **código/link próprio** (aparece nos cartões de partil
 - **Faturação certificada (Portugal):** ligação a um software certificado pela AT (ex.: InvoiceXpress, Moloni, Vendus — a escolher) para emitir a fatura de cada pagamento automaticamente a partir do webhook do Stripe.
 - **Convites/afiliados:** valor por convidado, se é uma vez ou mensal, limites, benefício do convidado, escalões, programa de criadores.
 - **Utilizadores e equipas:** pesquisa, planos, lugares, suporte, apagar/exportar dados (RGPD).
-- **IA e voz:** fornecedor e modelo por função (tempo real, debrief, setup), limites e custos por utilizador, vozes por língua.
+- **IA e voz:** fornecedor e modelo por função (tempo real, debrief, setup), limites e custos por utilizador, vozes por língua; versão e definições da voz, dicionário de pronúncia, passos de arredondamento dos números, catálogo de frases (gerar, ouvir, aprovar, publicar o pacote de voz) e métricas da cache.
 - **Conteúdos:** traduções (PT-PT, PT-BR, ES, EN), textos do site, preços mostrados, avisos legais.
 - **Regras:** aprovar as propostas de regras por pista/época vindas do job da FIA antes de ficarem ativas.
 - **Marketing:** IDs do Meta Pixel/Conversions API, Google Ads/GA4, banner de cookies, UTMs, testes A/B.

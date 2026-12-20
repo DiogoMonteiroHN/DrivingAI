@@ -51,7 +51,7 @@
 | Cascata + **síntese de voz no browser** (ex.: Kokoro a correr localmente no PC do piloto) | ~0,01 $/min | Quase só o reconhecimento de voz; qualidade da voz PT-PT por testar |
 | Voz-a-voz em tempo real (OpenAI e semelhantes) | ~0,016–0,06 $/min (versões mini a completas) | Latência ~300 ms; sem controlo fino do engenheiro |
 
-Ao vivo, durante a condução, a voz já é **local** (Piper/Kokoro) e não custa nada — isto só muda o debrief na web.
+Ao vivo, durante a condução, a voz é tocada no PC a partir do pacote de frases gravadas e não custa nada por utilização. **Decisão (20/12/2026):** voz ElevenLabs com catálogo gravado + cache partilhada, em vez do agente gerido — ver [`voz-cache-e-consistencia.md`](voz-cache-e-consistencia.md).
 
 ## 3.4 MiniMax, DeepSeek e outros modelos abertos — mantêm a qualidade? (pesquisa de 20/12/2026)
 

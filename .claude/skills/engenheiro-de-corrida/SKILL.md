@@ -8,7 +8,9 @@ description: Regras do engenheiro de corrida em tempo real — avisos de voz loc
 ## Latência e recursos
 - Os avisos durante a volta são decididos LOCALMENTE por regras (sem LLM): objetivo < 100 ms do evento à voz.
 - Orçamento do agente: < 1% CPU médio, < 100 MB RAM, 0% GPU. Nada de modelos de linguagem locais.
-- TTS local (Piper; Kokoro como opção) ou frases pré-geradas em cache. STT só enquanto o botão de push-to-talk está carregado.
+- Voz: tocar o **pacote de frases gravadas** (a mesma voz ElevenLabs do debrief); Piper/Kokoro só como último recurso para frases fora do pacote (e registá-las para entrarem no pacote seguinte). STT só enquanto o botão de push-to-talk está carregado.
+- **Consistência da voz** (ver `docs/pesquisa/voz-cache-e-consistencia.md`): frases inteiras do catálogo, nunca colar palavras; números arredondados para valores falados (5 m, 0,1 s, 0,5 psi, 5 %, 5 km/h) — o valor exato vai para o ecrã; a mesma situação dá sempre a mesma frase; no máximo 2 variantes por frase; nada de sinónimos a rodar.
+- A versão da voz, as definições, o catálogo e os passos de arredondamento vêm do Super Admin (pacote de voz versionado), nunca do código.
 
 ## Preferências de voz
 - Para já só voz masculina (uma por língua: PT-PT, PT-BR, ES, EN).
