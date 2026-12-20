@@ -1,10 +1,11 @@
 // Função do Supabase (Deno): POST /functions/v1/voz, chamada pela app do PC com o JWT do
 // piloto. Devolve PCM 16 bits mono 24 kHz (application/octet-stream). A lógica está em
 // handler.ts (testada sem Supabase nem ElevenLabs).
-// Segredos só do ambiente: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY,
-// ELEVENLABS_API_KEY, ELEVENLABS_MODEL e as vozes por língua ELEVENLABS_VOZ_PT_PT,
-// ELEVENLABS_VOZ_PT_BR, ELEVENLABS_VOZ_ES_ES, ELEVENLABS_VOZ_EN_GB (ids escolhidos pelo
-// Diogo na conta da ElevenLabs; nenhum é inventado aqui).
+// A chave da ElevenLabs, o modelo e a voz de cada língua vêm do Super Admin (chave no
+// Vault; public.config_voz_servidor, só para o service_role), lidos no máximo a cada 60 s.
+// Reserva, se o painel ainda não tiver nada: ELEVENLABS_API_KEY, ELEVENLABS_MODEL e
+// ELEVENLABS_VOZ_PT_PT / _PT_BR / _ES_ES / _EN_GB. Sempre do ambiente: SUPABASE_URL,
+// SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { type Config, FORMATO, handle } from "./handler.ts";
@@ -12,22 +13,46 @@ import { type Config, FORMATO, handle } from "./handler.ts";
 const URL_ = Deno.env.get("SUPABASE_URL");
 const ANON = Deno.env.get("SUPABASE_ANON_KEY");
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-const CHAVE = Deno.env.get("ELEVENLABS_API_KEY");
+const CHAVE_AMBIENTE = Deno.env.get("ELEVENLABS_API_KEY");
 const SEM_SESSAO = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = URL_ && SERVICE ? createClient(URL_, SERVICE, SEM_SESSAO) : null;
-const voz = (k: string) => {
-  const v = Deno.env.get(k);
-  return v && /^[A-Za-z0-9]{8,64}$/.test(v) ? v : undefined;
-};
-const cfg: Config = {
+const vozOk = (v: unknown) => (typeof v === "string" && /^[A-Za-z0-9]{8,64}$/.test(v) ? v : undefined);
+const env = (k: string) => vozOk(Deno.env.get(k));
+const AMBIENTE: Config = {
   modelo: Deno.env.get("ELEVENLABS_MODEL") ?? "",
   vozes: {
-    "pt-PT": voz("ELEVENLABS_VOZ_PT_PT"),
-    "pt-BR": voz("ELEVENLABS_VOZ_PT_BR"),
-    "es-ES": voz("ELEVENLABS_VOZ_ES_ES"),
-    "en-GB": voz("ELEVENLABS_VOZ_EN_GB"),
+    "pt-PT": env("ELEVENLABS_VOZ_PT_PT"),
+    "pt-BR": env("ELEVENLABS_VOZ_PT_BR"),
+    "es-ES": env("ELEVENLABS_VOZ_ES_ES"),
+    "en-GB": env("ELEVENLABS_VOZ_EN_GB"),
   },
 };
+
+/** A configuração do Super Admin, com o ambiente como reserva; guardada 60 s. */
+let guardada: { em: number; cfg: Config; chave: string | undefined } | null = null;
+async function configuracao(): Promise<{ cfg: Config; chave: string | undefined }> {
+  if (guardada && Date.now() - guardada.em < 60_000) return guardada;
+  let painel: { chave?: unknown; modelo?: unknown; vozes?: Record<string, unknown> } = {};
+  if (admin) {
+    const { data } = await admin.rpc("config_voz_servidor");
+    if (data && typeof data === "object") painel = data as typeof painel;
+  }
+  const chave = typeof painel.chave === "string" && /^[A-Za-z0-9_-]{20,200}$/.test(painel.chave)
+    ? painel.chave
+    : CHAVE_AMBIENTE;
+  const pv = painel.vozes ?? {};
+  const cfg: Config = {
+    modelo: typeof painel.modelo === "string" && /^[a-z0-9_]{3,64}$/.test(painel.modelo) ? painel.modelo : AMBIENTE.modelo,
+    vozes: {
+      "pt-PT": vozOk(pv["pt-PT"]) ?? AMBIENTE.vozes["pt-PT"],
+      "pt-BR": vozOk(pv["pt-BR"]) ?? AMBIENTE.vozes["pt-BR"],
+      "es-ES": vozOk(pv["es-ES"]) ?? AMBIENTE.vozes["es-ES"],
+      "en-GB": vozOk(pv["en-GB"]) ?? AMBIENTE.vozes["en-GB"],
+    },
+  };
+  guardada = { em: Date.now(), cfg, chave };
+  return guardada;
+}
 /** Corpo maior do que isto não se lê (600 caracteres cabem com folga). */
 const MAX_CORPO = 8_000;
 /** Som maior do que isto não se aceita (600 caracteres falados ≈ 1 MB em PCM 24 kHz). */
@@ -61,9 +86,13 @@ async function lerAte(r: Response | Request, max: number): Promise<Uint8Array | 
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json(405, { ok: false, erro: "método não permitido" });
-  if (!URL_ || !ANON || !admin || !CHAVE || !cfg.modelo) {
+  if (!URL_ || !ANON || !admin) {
     console.error("voz: faltam segredos da função");
     return json(503, { ok: false, erro: "serviço por configurar" });
+  }
+  const { cfg, chave: CHAVE } = await configuracao().catch(() => ({ cfg: AMBIENTE, chave: CHAVE_AMBIENTE }));
+  if (!CHAVE || !cfg.modelo) {
+    return json(503, { ok: false, erro: "voz por configurar no Super Admin" });
   }
   if (Number(req.headers.get("Content-Length") ?? "0") > MAX_CORPO) return json(413, { ok: false, erro: "pedido grande demais" });
   const raw = await lerAte(req, MAX_CORPO).catch(() => null);
