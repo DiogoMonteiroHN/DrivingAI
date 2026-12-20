@@ -694,7 +694,7 @@
       "erro": "Couldn't share the setup. Check that the lap is valid and try again.",
       "jaPartilhado": "Lap {n}: already in the library.",
       "ver": "View the setup",
-      "privacidade": "It shows your public name. The date, your address and your email don't appear. You can remove it at any time."
+      "privacidade": "It shows your public name, without the date or any other details from your account. You can remove it at any time."
     },
     "avaliacao1": "{media} (1 rating)",
     "erroRetirarAvaliacao": "Couldn't remove your rating. Please try again."
