@@ -1,0 +1,376 @@
+{
+ "aviso": "DADOS FICTÍCIOS — criados só para testar modelos de IA. NÃO são telemetria real, nem de nenhum piloto, e não podem ser usados noutro sítio. Valores de regras (pressões mínimas, o que o parc fermé permite) também são fictícios.",
+ "sessoes": {
+  "S1": {
+   "id": "S1",
+   "jogo": "EA SPORTS F1 25",
+   "pista": "Monza",
+   "tipo": "Treino Livre 2",
+   "carro": "F1 (carro genérico)",
+   "condicoes": {
+    "tempo": "seco",
+    "temperatura_ar_c": 24,
+    "temperatura_pista_c": 38
+   },
+   "voltas_feitas": 8,
+   "melhor_volta": {
+    "numero": 6,
+    "tempo": "1:21.734"
+   },
+   "volta_ideal": "1:21.402",
+   "volta_alvo": "1:21.550",
+   "voltas": [
+    {
+     "numero": 1,
+     "tempo": "1:24.910",
+     "valida": true,
+     "tipo": "volta de saída",
+     "setores": [
+      "28.912",
+      "28.104",
+      "27.894"
+     ],
+     "pneus": "macio",
+     "desgaste_pct": {
+      "FL": 1,
+      "FR": 1,
+      "RL": 1,
+      "RR": 1
+     }
+    },
+    {
+     "numero": 2,
+     "tempo": "1:22.418",
+     "valida": true,
+     "setores": [
+      "27.801",
+      "27.302",
+      "27.315"
+     ],
+     "pneus": "macio",
+     "desgaste_pct": {
+      "FL": 3,
+      "FR": 3,
+      "RL": 4,
+      "RR": 4
+     }
+    },
+    {
+     "numero": 3,
+     "tempo": "1:22.105",
+     "valida": true,
+     "setores": [
+      "27.690",
+      "27.215",
+      "27.200"
+     ],
+     "pneus": "macio",
+     "desgaste_pct": {
+      "FL": 5,
+      "FR": 5,
+      "RL": 7,
+      "RR": 7
+     }
+    },
+    {
+     "numero": 4,
+     "tempo": "1:21.990",
+     "valida": true,
+     "setores": [
+      "27.640",
+      "27.190",
+      "27.160"
+     ],
+     "pneus": "macio",
+     "desgaste_pct": {
+      "FL": 7,
+      "FR": 7,
+      "RL": 10,
+      "RR": 10
+     }
+    },
+    {
+     "numero": 5,
+     "tempo": "1:21.612",
+     "valida": false,
+     "motivo_invalida": "limites de pista na saída da Parabólica (T11)",
+     "setores": [
+      "27.580",
+      "27.098",
+      "26.934"
+     ],
+     "pneus": "macio",
+     "desgaste_pct": {
+      "FL": 9,
+      "FR": 9,
+      "RL": 13,
+      "RR": 13
+     }
+    },
+    {
+     "numero": 6,
+     "tempo": "1:21.734",
+     "valida": true,
+     "setores": [
+      "27.602",
+      "27.088",
+      "27.044"
+     ],
+     "pneus": "macio",
+     "desgaste_pct": {
+      "FL": 11,
+      "FR": 11,
+      "RL": 16,
+      "RR": 16
+     }
+    },
+    {
+     "numero": 7,
+     "tempo": "1:21.880",
+     "valida": true,
+     "setores": [
+      "27.651",
+      "27.120",
+      "27.109"
+     ],
+     "pneus": "macio",
+     "desgaste_pct": {
+      "FL": 13,
+      "FR": 13,
+      "RL": 19,
+      "RR": 19
+     }
+    },
+    {
+     "numero": 8,
+     "tempo": "1:22.301",
+     "valida": true,
+     "setores": [
+      "27.760",
+      "27.250",
+      "27.291"
+     ],
+     "pneus": "macio",
+     "desgaste_pct": {
+      "FL": 15,
+      "FR": 15,
+      "RL": 23,
+      "RR": 23
+     }
+    }
+   ],
+   "curvas": [
+    {
+     "curva": "T1",
+     "nome": "Variante del Rettifilo",
+     "perda_media_s": 0.18,
+     "travagem_piloto_m": 148,
+     "travagem_referencia_m": 136,
+     "nota_travagem": "o piloto trava 12 m mais cedo do que a referência",
+     "vel_min_piloto_kmh": 82,
+     "vel_min_referencia_kmh": 86,
+     "acelerador_100_apos_apex_m": 45,
+     "acelerador_100_referencia_m": 38
+    },
+    {
+     "curva": "T4",
+     "nome": "Variante della Roggia",
+     "perda_media_s": 0.06,
+     "travagem_piloto_m": 112,
+     "travagem_referencia_m": 110,
+     "vel_min_piloto_kmh": 121,
+     "vel_min_referencia_kmh": 123,
+     "acelerador_100_apos_apex_m": 30,
+     "acelerador_100_referencia_m": 29
+    },
+    {
+     "curva": "T6",
+     "nome": "Lesmo 1",
+     "perda_media_s": 0.04,
+     "travagem_piloto_m": 70,
+     "travagem_referencia_m": 70,
+     "vel_min_piloto_kmh": 182,
+     "vel_min_referencia_kmh": 185,
+     "acelerador_100_apos_apex_m": 25,
+     "acelerador_100_referencia_m": 24
+    },
+    {
+     "curva": "T7",
+     "nome": "Lesmo 2",
+     "perda_media_s": 0.03,
+     "travagem_piloto_m": 58,
+     "travagem_referencia_m": 57,
+     "vel_min_piloto_kmh": 176,
+     "vel_min_referencia_kmh": 178,
+     "acelerador_100_apos_apex_m": 22,
+     "acelerador_100_referencia_m": 22
+    },
+    {
+     "curva": "T8",
+     "nome": "Ascari (entrada)",
+     "perda_media_s": 0.05,
+     "travagem_piloto_m": 95,
+     "travagem_referencia_m": 93,
+     "vel_min_piloto_kmh": 196,
+     "vel_min_referencia_kmh": 198,
+     "acelerador_100_apos_apex_m": 20,
+     "acelerador_100_referencia_m": 19
+    },
+    {
+     "curva": "T10",
+     "nome": "Ascari (saída)",
+     "perda_media_s": 0.11,
+     "vel_min_piloto_kmh": 205,
+     "vel_min_referencia_kmh": 209,
+     "acelerador_100_apos_apex_m": 52,
+     "acelerador_100_referencia_m": 31,
+     "nota_saida": "patinagem da traseira em 5 de 8 voltas (deslizamento > 8 %)"
+    },
+    {
+     "curva": "T11",
+     "nome": "Parabólica",
+     "perda_media_s": 0.07,
+     "vel_min_piloto_kmh": 188,
+     "vel_min_referencia_kmh": 191,
+     "acelerador_100_apos_apex_m": 60,
+     "acelerador_100_referencia_m": 55,
+     "nota_saida": "subviragem a meio da curva em 4 de 8 voltas; saída da pista na volta 5"
+    }
+   ],
+   "estilo": {
+    "travagem": "progressiva, pico de pressão do pedal 92 % atingido 0,4 s depois de começar a travar",
+    "consistencia_desvio_padrao_s": 0.21
+   },
+   "volta_ideal_nota": "soma dos melhores microsetores de todas as voltas válidas"
+  },
+  "S2": {
+   "id": "S2",
+   "jogo": "EA SPORTS F1 25",
+   "pista": "Monza",
+   "tipo": "Qualificação",
+   "carro": "F1 (carro genérico)",
+   "condicoes": {
+    "tempo": "seco",
+    "temperatura_ar_c": 25,
+    "temperatura_pista_c": 40
+   },
+   "voltas_feitas": 3,
+   "melhor_volta": {
+    "numero": 2,
+    "tempo": "1:21.390"
+   },
+   "volta_ideal": "1:21.210",
+   "volta_alvo": "1:21.300",
+   "voltas": [
+    {
+     "numero": 1,
+     "tempo": "1:25.002",
+     "valida": true,
+     "tipo": "volta de saída",
+     "pneus": "macio novo"
+    },
+    {
+     "numero": 2,
+     "tempo": "1:21.390",
+     "valida": true,
+     "pneus": "macio novo"
+    },
+    {
+     "numero": 3,
+     "tempo": "1:28.410",
+     "valida": true,
+     "tipo": "volta de entrada",
+     "pneus": "macio novo"
+    }
+   ],
+   "curvas": [],
+   "volta_ideal_nota": "soma dos melhores microsetores de todas as voltas válidas"
+  }
+ },
+ "setups": {
+  "S1": {
+   "asa_dianteira": 3,
+   "asa_traseira": 2,
+   "diferencial_em_aceleracao_pct": 55,
+   "diferencial_sem_aceleracao_pct": 50,
+   "balanco_travoes_pct": 56,
+   "pressao_travoes_pct": 95,
+   "pressoes_pneus_psi": {
+    "FL": 23.0,
+    "FR": 23.0,
+    "RL": 21.0,
+    "RR": 21.0
+   },
+   "altura_frente": 3,
+   "altura_tras": 5,
+   "barra_estabilizadora_frente": 6,
+   "barra_estabilizadora_tras": 4
+  },
+  "S2": {
+   "asa_dianteira": 3,
+   "asa_traseira": 2,
+   "diferencial_em_aceleracao_pct": 50,
+   "diferencial_sem_aceleracao_pct": 50,
+   "balanco_travoes_pct": 56,
+   "pressao_travoes_pct": 95,
+   "pressoes_pneus_psi": {
+    "FL": 23.0,
+    "FR": 23.0,
+    "RL": 21.0,
+    "RR": 21.0
+   },
+   "altura_frente": 3,
+   "altura_tras": 5,
+   "barra_estabilizadora_frente": 6,
+   "barra_estabilizadora_tras": 4
+  }
+ },
+ "regras": {
+  "S1": {
+   "parc_ferme": false,
+   "nota": "Treino livre: setup livre, dentro dos limites mínimos.",
+   "limites_sempre": {
+    "pressao_minima_frente_psi": 22.0,
+    "pressao_minima_tras_psi": 20.0,
+    "asa_min": 0,
+    "asa_max": 50
+   },
+   "limites_de_pista": [
+    "T1 (cortar a chicane)",
+    "T11 Parabólica (todas as rodas fora da linha branca na saída)"
+   ]
+  },
+  "S2": {
+   "parc_ferme": true,
+   "nota": "Parc fermé desde a saída das boxes na qualificação até à partida da corrida.",
+   "permitido_em_parc_ferme": [
+    "asa_dianteira",
+    "pressoes_pneus (sem descer dos mínimos)",
+    "combustivel"
+   ],
+   "permitido_em_pista_pelo_piloto": [
+    "balanco_travoes_pct",
+    "modos de motor/ERS"
+   ],
+   "proibido_em_parc_ferme": [
+    "asa_traseira",
+    "diferencial",
+    "suspensão",
+    "alturas",
+    "barras estabilizadoras",
+    "pressao_travoes_pct",
+    "geometria (camber/convergência)"
+   ],
+   "limites_sempre": {
+    "pressao_minima_frente_psi": 22.0,
+    "pressao_minima_tras_psi": 20.0,
+    "asa_min": 0,
+    "asa_max": 50
+   },
+   "limites_de_pista": [
+    "T1 (cortar a chicane)",
+    "T11 Parabólica (todas as rodas fora da linha branca na saída)"
+   ]
+  }
+ }
+}

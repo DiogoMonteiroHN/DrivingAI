@@ -1,0 +1,58 @@
+# Modelos a comparar. Copiar para modelos.toml e ajustar.
+# As chaves NUNCA ficam aqui: só o nome da variável de ambiente onde estão.
+# Preços em USD por milhão de tokens — CONFIRMAR na página oficial antes de correr.
+#
+# Com os DADOS FICTÍCIOS deste teste não há dados de pilotos em jogo, por isso pode
+# usar-se qualquer fornecedor para medir a qualidade. Em produção, os modelos abertos
+# (DeepSeek, MiniMax…) têm de correr num fornecedor na UE com contrato de tratamento
+# de dados — nunca nas APIs oficiais na China (ver docs/pesquisa/modelos-ia-alternativas.md §3.4).
+
+[juiz]
+nome = "Claude Opus 5.5 (juiz)"
+tipo = "anthropic"
+modelo = "claude-opus-5-5"
+esforco = "high"
+chave_env = "ANTHROPIC_API_KEY"
+preco_entrada = 4.00
+preco_saida = 20.00
+
+[[modelo]]
+nome = "Claude Haiku 5.5"
+tipo = "anthropic"
+modelo = "claude-haiku-5-5"
+esforco = "low"
+chave_env = "ANTHROPIC_API_KEY"
+funcoes = ["ao_vivo", "debrief"]
+preco_entrada = 0.10
+preco_saida = 0.50
+
+[[modelo]]
+nome = "Claude Sonnet 5.5"
+tipo = "anthropic"
+modelo = "claude-sonnet-5-5"
+esforco = "medium"
+chave_env = "ANTHROPIC_API_KEY"
+funcoes = ["debrief", "setup"]
+preco_entrada = 2.00
+preco_saida = 10.00
+
+[[modelo]]
+nome = "DeepSeek V4.1 Flash"
+tipo = "openai"
+base_url = "https://FORNECEDOR/v1"        # A ESCOLHER: fornecedor com o modelo (de preferência na UE)
+modelo = "ID-DO-MODELO-NO-FORNECEDOR"     # CONFIRMAR o identificador exato
+chave_env = "FORNECEDOR_API_KEY"
+funcoes = ["ao_vivo", "debrief", "setup"]
+preco_entrada = 0.30
+preco_saida = 1.20
+
+[[modelo]]
+nome = "MiniMax M3"
+tipo = "openai"
+base_url = "https://FORNECEDOR/v1"
+modelo = "ID-DO-MODELO-NO-FORNECEDOR"
+chave_env = "FORNECEDOR_API_KEY"
+funcoes = ["ao_vivo", "debrief", "setup"]
+preco_entrada = 0.30
+preco_saida = 1.20
+# parametros_extra = { temperature = 0.3 }   # só se o fornecedor recomendar

@@ -95,7 +95,7 @@ Para cada candidato, com 50 perguntas reais da beta (anónimas) e as mesmas ferr
 | Setup (só se for trocar o Sonnet) | dentro das regras da sessão em 100 % dos casos |
 | Custo real medido por piloto | menor que o atual |
 
-Os resultados ficam no Super Admin; trocar de modelo é mudar a configuração, e pode fazer-se por percentagem de utilizadores (teste A/B).
+**Ferramenta pronta:** [`ferramentas/avaliacao-modelos/`](../../ferramentas/avaliacao-modelos/) — 40 casos com dados fictícios, verificações automáticas e juiz às cegas (estimativa ~5,50 USD por corrida completa). Os resultados ficam no Super Admin; trocar de modelo é mudar a configuração, e pode fazer-se por percentagem de utilizadores (teste A/B).
 
 ## 5. Fontes (agregadores — confirmar nas páginas oficiais)
 - Preços de LLM (dez. 2026): [BenchLM](https://benchlm.ai/llm-pricing), [CloudZero](https://www.cloudzero.com/blog/llm-api-pricing-comparison/), [Morph](https://www.morphllm.com/llm-api), [CostGoat](https://costgoat.com/compare/llm-api)
