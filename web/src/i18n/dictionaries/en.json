@@ -123,7 +123,16 @@
       "valida": "Valid",
       "invalida": "Invalid (deleted by the game)",
       "semTempo": "No official time",
-      "notaDetalhe": "Only valid laps with the game's official time count. Corner-by-corner analysis is coming soon."
+      "notaDetalhe": "Only valid laps with the game's official time count. Corners are numbered in lap order.",
+      "curvas": {
+        "titulo": "Corner by corner",
+        "texto": "Time gained (−) or lost (+) in each corner, against the reference lap the engineer was using at the time.",
+        "volta": "Lap",
+        "curva": "T{n}",
+        "ganhou": "gained time",
+        "perdeu": "lost time",
+        "igual": "same"
+      }
     },
     "nav": {
       "rotulo": "My account",
