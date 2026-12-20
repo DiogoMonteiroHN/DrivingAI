@@ -34,15 +34,15 @@ export async function partilharSetup(dados: FormData): Promise<void> {
   const laps = (s?.laps ?? []) as { id: string; numero: number; valida: boolean; tempo_ms: number | null }[];
   const lap = laps.find((l) => l.numero === p.volta && l.valida && l.tempo_ms);
   if (!s || !lap) redirect(`${volta}?erro=partilhar#partilhar`);
-  // Já partilhado: vai para o que existe (não se duplica).
-  const { data: ja } = await supabase
-    .from("public_setups")
-    .select("id")
-    .eq("lap_id", lap.id)
-    .eq("user_id", user.id)
-    .limit(1)
-    .maybeSingle();
-  if (ja) redirect(`/${lang}/biblioteca/${ja.id}`);
+  // Já partilhado: vai para o que existe (não se duplica). Os ids da conta e da volta não se
+  // leem da tabela: a função dá só os setups do próprio.
+  const jaPartilhado = async () => {
+    const { data } = await supabase.rpc("meus_setups_partilhados", { p_laps: [lap.id] });
+    const r = (data ?? []) as { id: string }[];
+    return r[0]?.id ?? null;
+  };
+  const ja = await jaPartilhado();
+  if (ja) redirect(`/${lang}/biblioteca/${ja}`);
   const { data: ls } = await supabase.from("lap_setups").select("setup").eq("lap_id", lap.id).maybeSingle();
   if (!ls?.setup) redirect(`${volta}?erro=partilhar#partilhar`);
   // O tempo não vai no pedido: a base de dados tira-o da volta (nunca escrito à mão).
@@ -56,8 +56,8 @@ export async function partilharSetup(dados: FormData): Promise<void> {
     .single();
   if (error?.code === "23505") {
     // Partilhada ao mesmo tempo noutro pedido (duplo clique): vai para a que ficou.
-    const { data: outro } = await supabase.from("public_setups").select("id").eq("lap_id", lap.id).maybeSingle();
-    if (outro) redirect(`/${lang}/biblioteca/${outro.id}`);
+    const outro = await jaPartilhado();
+    if (outro) redirect(`/${lang}/biblioteca/${outro}`);
   }
   if (error || !novo) redirect(`${volta}?erro=partilhar#partilhar`);
   redirect(`/${lang}/biblioteca/${novo.id}?partilhado=1`);
@@ -126,7 +126,6 @@ export async function retirarSetup(dados: FormData): Promise<void> {
     .from("public_setups")
     .delete()
     .eq("id", id)
-    .eq("user_id", conta.user.id)
-    .select("id");
+    .select("id"); // A RLS só deixa apagar os do próprio (o de outro dá 0 linhas).
   redirect(error || (data ?? []).length === 0 ? `${aqui}?erro=retirar` : `/${lang}/biblioteca?retirado=1`);
 }

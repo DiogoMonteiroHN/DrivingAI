@@ -166,11 +166,12 @@ async function voltasComSetup(supabase: Supabase, voltas: Volta[]): Promise<Volt
   const ids = boas.map((v) => v.id);
   const [{ data: setups, error }, { data: publicos }] = await Promise.all([
     supabase.from("lap_setups").select("lap_id").in("lap_id", ids),
-    supabase.from("public_setups").select("id, lap_id").in("lap_id", ids),
+    supabase.rpc("meus_setups_partilhados", { p_laps: ids }),
   ]);
   if (error || !setups) return [];
   const temSetup = new Set(setups.map((x) => x.lap_id as string));
-  const partilhado = new Map((publicos ?? []).map((x) => [x.lap_id as string, x.id as string]));
+  const meus = (publicos ?? []) as { lap_id: string; id: string }[];
+  const partilhado = new Map(meus.map((x) => [x.lap_id, x.id]));
   return boas
     .filter((v) => temSetup.has(v.id))
     .map((v) => ({ numero: v.numero, tempo_ms: v.tempo_ms as number, partilhado: partilhado.get(v.id) ?? null }));

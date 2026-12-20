@@ -79,7 +79,9 @@ do $$
 declare sid uuid := current_setting('t.sid')::uuid;
 begin
   assert (select count(*) from public.public_setups) = 1, 'anónimo não lê a biblioteca';
-  assert public.nome_publico('00000000-0000-0000-0000-00000000000c') = 'carla';
+  -- O nome do autor vem por setup_publico (nome_publico(id da conta) já não está aberta).
+  assert (select autor from public.setup_publico(sid)) = 'carla';
+  assert pg_temp.fails($q$select public.nome_publico('00000000-0000-0000-0000-00000000000c')$q$), 'nome_publico fechada';
   assert pg_temp.fails('select 1 from public.laps'), 'anónimo lê voltas';
   assert pg_temp.fails(format('select public.copiar_setup(%L)', sid)), 'anónimo copiou';
   assert pg_temp.fails('select 1 from public.profiles'), 'anónimo lê perfis';
@@ -122,12 +124,11 @@ do $$ begin
 end $$;
 reset role;
 
--- nome_publico não deve mapear para o anónimo quem não publicou nada (Duarte não tem
--- setups, nem licença pública, nem voltas partilhadas).
+-- nome_publico já não está aberta (20261220006000): não serve para ligar ids de contas a nomes.
 select pg_temp.as_user(null);
 do $$ begin
-  assert public.nome_publico('00000000-0000-0000-0000-00000000000d') is null,
-    'nome de quem não publicou nada';
+  assert pg_temp.fails($q$select public.nome_publico('00000000-0000-0000-0000-00000000000d')$q$),
+    'nome_publico fechada ao anónimo';
 end $$;
 reset role;
 

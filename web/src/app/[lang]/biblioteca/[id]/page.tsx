@@ -13,8 +13,9 @@ import { BotaoCopiar } from "./copiar";
 // público; nunca a data nem outros dados da conta.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+// Vem de `setup_publico`: sem o id da conta do autor nem o da volta; `meu` diz se é de quem vê.
 type Setup = {
-  id: string; user_id: string; pista: string; condicao: string; temperatura_pista: number | null; tipo: string;
+  id: string; autor: string | null; meu: boolean; pista: string; condicao: string; temperatura_pista: number | null; tipo: string;
   valores: unknown; tempo_ms: number | null; avaliacao_media: number | string; avaliacoes: number; copias: number;
 };
 
@@ -36,18 +37,22 @@ export default async function SetupBiblioteca({ params, searchParams }: PageProp
   let copiou = false;
   let minhaNota: number | null = null;
   if (supabase) {
-    const { data } = await supabase
-      .from("public_setups")
-      .select("id, user_id, pista, condicao, temperatura_pista, tipo, valores, tempo_ms, avaliacao_media, avaliacoes, copias")
-      .eq("id", id)
-      .maybeSingle();
+    const { data, error } = await supabase.rpc("setup_publico", { sid: id }).maybeSingle();
     s = (data as Setup | null) ?? null;
+    if (error) {
+      // Antes de a migração 20261220006000 estar aplicada: o setup sem os ids e sem o nome.
+      const { data: d2 } = await supabase
+        .from("public_setups")
+        .select("id, pista, condicao, temperatura_pista, tipo, valores, tempo_ms, avaliacao_media, avaliacoes, copias")
+        .eq("id", id)
+        .maybeSingle();
+      s = d2 ? ({ ...d2, autor: null, meu: false } as Setup) : null;
+    }
     if (s) {
-      const { data: n } = await supabase.rpc("nome_publico", { uid: s.user_id });
-      autor = typeof n === "string" ? n : "";
+      autor = s.autor ?? "";
       const { data: u } = await supabase.auth.getUser();
       quem = u.user?.id ?? null;
-      if (quem && quem !== s.user_id) {
+      if (quem && !s.meu) {
         const [{ data: c }, { data: r }] = await Promise.all([
           supabase.from("setup_copies").select("setup_id").eq("setup_id", s.id).eq("user_id", quem).maybeSingle(),
           supabase.from("setup_ratings").select("nota").eq("setup_id", s.id).eq("user_id", quem).maybeSingle(),
@@ -116,7 +121,7 @@ export default async function SetupBiblioteca({ params, searchParams }: PageProp
           <p>
             <Link href={`/${lang}/entrar?seguinte=${encodeURIComponent(`/${lang}/biblioteca/${s.id}`)}`} className="underline">{t.entrarParaUsar}</Link>
           </p>
-        ) : quem === s.user_id ? (
+        ) : s.meu ? (
           <>
             <p className="text-texto-2">{t.teu}</p>
             <BotaoCopiar lang={lang} id={s.id} texto={textoDoSetup(s.valores, nomes, sep)} t={t} />
