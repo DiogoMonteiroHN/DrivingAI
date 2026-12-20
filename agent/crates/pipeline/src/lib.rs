@@ -62,6 +62,8 @@ pub struct Pipeline {
     /// Última volta fechada, ainda à espera: um flashback para trás da meta apaga-a. Sai
     /// quando a volta seguinte passa de [`EMIT_AFTER_M`] ou a sessão muda.
     held_lap: Option<ClosedLap>,
+    /// Voltas da sessão quando se deu o último resumo (para não o repetir).
+    summary_laps: usize,
     /// Curvas da primeira referência da sessão: a numeração fica fixa (as referências
     /// seguintes numeram-se por elas, pelo ápice mais próximo).
     session_corners: Vec<drivingai_engineer::Corner>,
@@ -141,6 +143,7 @@ impl Pipeline {
             lap_condition: Vec::new(),
             path: Vec::new(),
             path_lap: None,
+            summary_laps: 0,
             prev_path: None,
             pos: None,
             map_lap: None,
@@ -458,6 +461,24 @@ impl Pipeline {
     }
 
     /// A volta à espera sai já (fim da sessão ou da app).
+    /// Resumo por voz do fim da sessão (PLANO §4.18), uma vez por sessão: só volta a dar
+    /// um se, entretanto, se fecharam mais voltas (ex.: o piloto voltou à pista depois de
+    /// uma pausa longa). Vazio se não há nada novo a dizer.
+    pub fn session_summary(&mut self) -> Vec<String> {
+        let laps = self.tracker.laps().laps();
+        if laps.is_empty() || laps.len() == self.summary_laps {
+            return Vec::new();
+        }
+        self.summary_laps = laps.len();
+        // A numeração das curvas é a da sessão (a mesma da tabela curva a curva).
+        let corners = if self.session_corners.is_empty() {
+            self.coach.corners().to_vec()
+        } else {
+            drivingai_engineer::renumber_like(&self.session_corners, self.coach.corners())
+        };
+        drivingai_engineer::session_summary(laps, &corners)
+    }
+
     pub fn flush_closed_laps(&mut self) {
         if let Some(h) = self.held_lap.take() {
             self.emit_closed(h);
@@ -468,6 +489,7 @@ impl Pipeline {
         // A última volta da sessão anterior já não volta atrás.
         self.flush_closed_laps();
         self.session_corners.clear();
+        self.summary_laps = 0;
         self.generation = self.tracker.session_generation();
         let condition = self.coach.condition();
         self.coach = LiveCoach::new();

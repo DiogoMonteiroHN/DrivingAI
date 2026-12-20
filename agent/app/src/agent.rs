@@ -357,6 +357,16 @@ impl Agent {
                     if s.last_packet
                         .is_some_and(|t| t.elapsed() > FLUSH_LAPS_AFTER)
                     {
+                        // Resumo por voz do fim da sessão (uma vez; numa só mensagem,
+                        // porque cada frase nova cortaria a anterior).
+                        let resumo = s.pipe.session_summary();
+                        if !resumo.is_empty() {
+                            let texto = resumo.join(" ");
+                            let said = self.plan_speech(&mut s, &texto);
+                            self.speaker.say(said);
+                            self.log.info("engenheiro", "resumo do fim da sessão");
+                            s.last_radio = texto;
+                        }
                         drop(s);
                         self.flush_laps();
                         continue;
