@@ -141,7 +141,19 @@ export interface AddressInput {
   pais: unknown;
   codigo_postal: unknown;
   localidade: unknown;
+  /** Estado/distrito (no Brasil compara-se com a UF do CEP). */
+  regiao?: unknown;
 }
+
+/** Estados do Brasil: UF → nome (para aceitar "SP" ou "São Paulo"). */
+const UF: Record<string, string> = {
+  AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará",
+  DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão",
+  MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará",
+  PB: "Paraíba", PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro",
+  RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima",
+  SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins",
+};
 
 export interface AddressCheck {
   ok: boolean;
@@ -168,6 +180,12 @@ export async function checkAddress(fetcher: Fetcher, a: AddressInput): Promise<A
     if (c === "nao_existe") return { ok: false, codigo_postal: cp, fonte: "manual", motivo: "este CEP não existe" };
     if (!c || !c.localidade) return { ok: true, codigo_postal: cp, fonte: "manual", motivo: "CEP por confirmar" };
     const same = fold(c.localidade) === fold(loc);
+    // O estado escrito tem de ser o do CEP (UF ou nome); senão fica por confirmar.
+    const reg = field(a.regiao);
+    if (same && c.regiao && reg) {
+      const ok = fold(reg) === fold(c.regiao) || fold(reg) === fold(UF[c.regiao] ?? "");
+      if (!ok) return { ok: true, codigo_postal: cp, fonte: "manual", motivo: `o CEP é do estado ${c.regiao}` };
+    }
     return same
       ? { ok: true, codigo_postal: cp, fonte: "viacep" }
       : { ok: false, codigo_postal: cp, fonte: "manual", motivo: `o CEP é de ${c.localidade ?? "outra cidade"}` };
