@@ -20,11 +20,18 @@ language sql stable security definer set search_path = '' as $$
     select 1 from public.subscriptions s
     where s.user_id = p_user and s.estado in ('ativa', 'teste')
   ) or exists (
-    select 1 from public.team_members m
-    join public.teams t on t.id = m.team_id
+    -- Só os primeiros `lugares` membros atuais de cada equipa (por ordem de entrada)
+    -- contam: os lugares pagos, nunca mais.
+    select 1
+    from public.teams t
     join public.subscriptions s on s.user_id = t.owner_id
-    where m.user_id = p_user and m.left_at is null
-      and s.plano = 'equipa' and s.estado in ('ativa', 'teste')
+    join lateral (
+      select m.user_id from public.team_members m
+      where m.team_id = t.id and m.left_at is null
+      order by m.joined_at, m.user_id
+      limit t.lugares
+    ) pagos on pagos.user_id = p_user
+    where s.plano = 'equipa' and s.estado in ('ativa', 'teste')
   )
 $$;
 revoke execute on function public.tem_plano_pago(uuid) from public, anon, authenticated;
@@ -37,17 +44,20 @@ grant execute on function public.tem_plano_pago(uuid) to service_role;
 --     piloto que joga todos os dias usa ≈ 6 000–9 000 (resumos, briefings, perguntas e
 --     debrief; estimativa, sem dados reais ainda);
 --   - todos: 300 000 caracteres por hora gerados (teto de custo).
--- Sem plano pago: erro LR402.
-create function public.pedir_voz(p_user uuid) returns void
+-- Devolve 'ok', ou 'plano' sem plano pago (sem erro: um erro desfazia a contagem do
+-- pedido e quem não tem plano ficava sem limite por minuto). Limite passado: erro LR429.
+create function public.pedir_voz(p_user uuid) returns text
 language plpgsql security definer set search_path = '' as $$
 begin
   if p_user is null then
     raise exception 'sem piloto' using errcode = '22023';
   end if;
-  if not public.tem_plano_pago(p_user) then
-    raise exception 'só nos planos pagos' using errcode = 'LR402';
-  end if;
+  -- Primeiro o limite por minuto (também para quem não tem plano), depois o plano.
   perform public.subir_contador('voz:min:' || p_user::text, date_trunc('minute', now()), 1, 30);
+  if not public.tem_plano_pago(p_user) then
+    return 'plano';
+  end if;
+  return 'ok';
 end $$;
 
 create function public.gastar_voz(p_user uuid, p_chars int) returns void

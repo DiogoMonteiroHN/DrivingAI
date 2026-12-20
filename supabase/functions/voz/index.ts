@@ -89,9 +89,9 @@ Deno.serve(async (req) => {
         return data?.user && !data.user.is_anonymous ? data.user.id : null;
       },
       async pedir(user) {
-        const { error } = await admin.rpc("pedir_voz", { p_user: user });
-        if (error?.code === "LR402") return "plano";
+        const { data, error } = await admin.rpc("pedir_voz", { p_user: user });
         if (error && error.code !== "LR429") throw new Error(error.code ?? "bd");
+        if (!error && data === "plano") return "plano";
         return limite(error?.code);
       },
       async gastar(user, chars) {
