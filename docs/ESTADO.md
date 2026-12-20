@@ -118,6 +118,26 @@
 | Página de progresso | — | **No GitHub:** `docs/PROGRESSO.md`, gerada por `python3 scripts/progresso.py` a partir de `docs/artefactos/progresso/progresso.csv` (substitui o painel/artefacto, que só existia numa conta). Quem muda o estado de um passo atualiza o CSV e corre o script no mesmo PR. |
 | Tarefa semanal (segunda 10:51, Lisboa) | — | Recriada a 20/12 (conta nova, sessão das vozes), id `trig_01ELzwJnzBPUeyFRJyeMeySd`; primeira execução 21/12. Sessão nova em cada execução, aviso no telemóvel, limite 5 $. Texto do pedido em `docs/artefactos/tarefa-semanal-vozes.md`. |
 
+## Fase 5 — mais jogos (Conta A, 20/12/2026)
+- **5.1 iRacing — no `main` (#229).** Crate `agent/crates/telemetry-iracing` (memória partilhada oficial do iRacing SDK) e `agent/crates/shm` (abre a memória só para leitura, com o `winsafe`, sem `unsafe`).
+  - **Decisão de arquitetura (tomada sem o Diogo, por ser a mais conservadora):** cada jogo novo traduz os dados para os mesmos `Packet` do `telemetry-f1`; o pipeline ganhou só `on_packet` e a `Source` (jogo, pista, carro). Voltas, microssetores, regras e voz não se duplicam. Explicado na skill `telemetria-iracing-acc`.
+  - **Decisões conservadoras registadas aqui:**
+    - no iRacing a licença do piloto não se conta (não há ainda os eventos de contacto/penalização; zeros diriam "sessão limpa");
+    - os desafios por pista continuam só no F1 25;
+    - a pista e o carro vão para a cloud como `pista:<TrackID>` e `carro:<CarID>`;
+    - o `ano_regras` do iRacing é o ano em curso;
+    - "volta que não conta" = fora de pista ou incidente do piloto.
+  - **Só com dados de teste (construídos a partir da documentação do SDK, conferidos com duas transcrições independentes do `irsdk_defines.h`).** A confirmar nas voltas de reconhecimento:
+    - o atraso do tempo oficial da volta;
+    - o sinal do volante;
+    - a regra da volta que não conta;
+    - a chuva (`TrackWetness`);
+    - o reboque para as boxes;
+    - o resumo no fim da sessão (`CoolDown`).
+  - **Não há no iRacing ao vivo:** mapa da pista (sem posição no mundo), setups, botão para falar (precisa de ler o volante: por fazer).
+  - Textos novos da verificação do PC em `docs/localizacao/textos-app.md`, em PT-PT, "por traduzir" (Conta B).
+- **5.2 ACC:** em curso, ramo `passo/5.2-acc`.
+
 ## A seguir (fase 1, agente no Windows)
 - Passo 7 (parte 2): tocar o som no Windows (Ogg/Opus → WASAPI), voz gerada na hora (Piper) quando faltam pedaços, duração real da fala no árbitro, teste no PC.
 - Passo 8 (parte 2): gravar a pergunta (microfone) e responder, junto com a voz do passo 7; teste no PC.
