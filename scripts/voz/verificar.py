@@ -89,7 +89,8 @@ def _audio16k(f: Path):
 def aprovado_ao_ouvido(i: str, entrada: dict, aprovados: dict) -> bool:
     """O pedaço foi ouvido e aprovado, e o áudio ainda é a gravação que foi ouvida."""
     ap = aprovados.get(i)
-    return bool(ap) and ap.get("request_id") == entrada.get("request_id")
+    rid = ap.get("request_id") if ap else None
+    return bool(rid) and rid == entrada.get("request_id")
 
 
 def main() -> None:
