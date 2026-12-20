@@ -31,10 +31,12 @@ export function escolherMapa(voltas: VoltaMapa[]): { mapa: Mapa; volta: number }
 }
 
 /** Coordenadas do desenho (0 a `lado`, com margem), x para a direita e z para baixo, como
- *  no ecrã ao vivo. Mantém a proporção da pista. */
-export function desenho(m: Mapa, lado = 1000, margem = 60) {
-  const xs = m.pts.map((p) => p[0]);
-  const zs = m.pts.map((p) => p[1]);
+ *  no ecrã ao vivo. Mantém a proporção da pista. `extras` (ex.: o contorno real alinhado)
+ *  entram no enquadramento; `linha` passa qualquer lista de pontos para o desenho. */
+export function desenho(m: Mapa, lado = 1000, margem = 60, extras: [number, number][][] = []) {
+  const todos = [m.pts, ...extras].flat();
+  const xs = todos.map((p) => p[0]);
+  const zs = todos.map((p) => p[1]);
   const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
   const esc = (lado - 2 * margem) / Math.max(x1 - x0, z1 - z0, 1);
   const largura = Math.round((x1 - x0) * esc + 2 * margem);
@@ -43,10 +45,12 @@ export function desenho(m: Mapa, lado = 1000, margem = 60) {
     Math.round(((x - x0) * esc + margem) * 10) / 10,
     Math.round(((z - z0) * esc + margem) * 10) / 10,
   ];
+  const linha = (pts: [number, number][]) => pts.map((p) => P(p[0], p[1]).join(",")).join(" ");
   return {
     largura,
     altura,
-    contorno: m.pts.map((p) => P(p[0], p[1]).join(",")).join(" "),
+    linha,
+    contorno: linha(m.pts),
     partida: P(m.pts[0][0], m.pts[0][1]),
     curvas: [...m.curvas].sort((a, b) => a[0] - b[0]).map((c) => ({ n: c[0], xy: P(c[1], c[2]) })),
   };

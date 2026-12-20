@@ -25,5 +25,7 @@ O projeto é desenvolvido em **duas contas Claude alternadas** e o GitHub é a �
 ## Licença
 [FSL-1.1-ALv2](LICENSE.md) (Functional Source License): podes ver, copiar, alterar e melhorar o código e usá-lo para ti, mas não num produto ou serviço comercial que concorra com o DrivingAI. Cada versão passa a Apache 2.0 dois anos depois. É código disponível ("fair source"), não open source no sentido da OSI. O nome e o logótipo são marcas nossas.
 
+**Exceção:** `web/public/dados/pistas-osm.json` (traçados das pistas) é derivado do OpenStreetMap, © contribuidores do OpenStreetMap, e está sob a [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/), não sob a FSL (ver `docs/legal/marcas-e-licencas.md`).
+
 ## Contribuir
 Contribuições são bem-vindas.
