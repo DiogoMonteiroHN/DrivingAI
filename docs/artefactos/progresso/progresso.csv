@@ -51,13 +51,13 @@ id,fase,passo,titulo,estado,progresso,falta
 4.8,4 · Venda,8,Campeonatos por país e entre países,Por fazer,0,§4.22
 4.9,4 · Venda,9,Desafio semanal da comunidade,Por fazer,0,§4.23
 4.10,4 · Venda,10,Avaliação após 30 dias (testemunhos verdadeiros),Por fazer,0,§4.26
-6.1,6 · Línguas e vozes,1,Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB),Em curso,10,Sessão das vozes a escrever (§4.31)
-6.2,6 · Línguas e vozes,2,Vozes PT-PT (Gemini; frases gravadas),Em curso,5,Amostra de 15 frases para o Diogo ouvir
-6.3,6 · Línguas e vozes,3,Vozes PT-BR (engenheiro brasileiro),Por fazer,0,Depois da amostra PT-PT; carregar MuAPI
-6.4,6 · Línguas e vozes,4,Vozes ES-ES (engenheiro de Espanha),Por fazer,0,Carregar MuAPI
-6.5,6 · Línguas e vozes,5,Vozes EN-GB (engenheiro britânico),Por fazer,0,Carregar MuAPI
+6.1,6 · Línguas e vozes,1,Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB),Em curso,80,"Glossário escrito para PT-PT, PT-BR, ES-ES e EN-GB (docs/localizacao/). Falta: revisão por um nativo de cada país"
+6.2,6 · Línguas e vozes,2,Vozes PT-PT (Gemini; frases gravadas),Feito,100,670/670 frases gravadas (Ogg/Opus) e verificadas com Whisper; ativa. A ouvir: speed.carry.60 (provável falso alarme)
+6.3,6 · Línguas e vozes,3,Vozes PT-BR (engenheiro brasileiro),Em curso,90,"670/670 frases gravadas e verificadas com Whisper; ativa (sem amostra, a pedido do Diogo). Falta: ouvir e revisão por um nativo do Brasil"
+6.4,6 · Línguas e vozes,4,Vozes ES-ES (engenheiro de Espanha),Em curso,90,"670/670 frases gravadas e verificadas com Whisper; ativa (sem amostra, a pedido do Diogo). Falta: ouvir e revisão por um nativo de Espanha"
+6.5,6 · Línguas e vozes,5,Vozes EN-GB (engenheiro britânico),Em curso,90,"670/670 frases gravadas e verificadas com Whisper; ativa (sem amostra, a pedido do Diogo). Falta: ouvir e revisão por um nativo do Reino Unido"
 6.6,6 · Línguas e vozes,6,Textos da app e do site por língua,Por fazer,0,4 línguas; escritos de raiz por país
-6.7,6 · Línguas e vozes,7,Sistema para adicionar línguas novas (registo de línguas; pedidos dos pilotos; Super Admin),Por fazer,0,"§4.32 — inclui ""Pedir uma língua"" no painel do piloto"
+6.7,6 · Línguas e vozes,7,Sistema para adicionar línguas novas (registo de línguas; pedidos dos pilotos; Super Admin),Em curso,25,"Feito: registo de línguas (agent/voice/locales.yaml), scripts de geração/verificação/cobertura e tarefa semanal. Falta: ""Pedir uma língua"" no painel e Super Admin (§4.32)"
 5.1,5 · Mais jogos,1,iRacing (2.º jogo),Por fazer,0,
 5.2,5 · Mais jogos,2,Assetto Corsa Competizione,Por fazer,0,
 5.3,5 · Mais jogos,3,Le Mans Ultimate e outros,Por fazer,0,

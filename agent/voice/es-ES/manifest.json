@@ -1,6 +1,6 @@
 {
  "lingua": "es-ES",
- "custo_total_usd": 1.1863,
+ "custo_total_usd": 1.24919,
  "frases": {
   "brake.current.100": {
    "texto": "estás frenando en el cartel de cien.",
@@ -1983,13 +1983,13 @@
    "tipo": "meio",
    "hash": "cba20828db201c32",
    "ficheiro": "corner.next.14.ogg",
-   "duracao_s": 1.58,
+   "duracao_s": 1.804,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
+   "modo": "individual",
    "data": "2026-12-20",
-   "custo_usd": 0.00144,
-   "request_id": "71a9d257-d423-4d4c-9344-dd731f5c5863"
+   "custo_usd": 0.00102,
+   "request_id": "5783b29b-2a2f-4379-8eb8-50fb82d33883"
   },
   "corner.next.15": {
    "texto": "Ahora viene la curva quince,",
@@ -2434,17 +2434,17 @@
    "request_id": "46ee5734-cb0e-4713-bd21-8cc18b04ad49"
   },
   "delta.minus.s.1": {
-   "texto": "uno segundo menos.",
+   "texto": "un segundo menos.",
    "tipo": "fim",
-   "hash": "bc61ead1efdc0384",
+   "hash": "8234a8107fb22abd",
    "ficheiro": "delta.minus.s.1.ogg",
-   "duracao_s": 1.012,
+   "duracao_s": 1.24,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
    "modo": "lote",
    "data": "2026-12-20",
-   "custo_usd": 0.00105,
-   "request_id": "46ee5734-cb0e-4713-bd21-8cc18b04ad49"
+   "custo_usd": 0.00088,
+   "request_id": "d38c219a-ac48-49f4-a269-46fb8a47524b"
   },
   "delta.minus.s.2": {
    "texto": "dos segundos menos.",
@@ -2616,17 +2616,17 @@
    "request_id": "bfc91a16-ee12-4353-829b-79a2205eb5db"
   },
   "delta.plus.s.1": {
-   "texto": "uno segundo más.",
+   "texto": "un segundo más.",
    "tipo": "fim",
-   "hash": "8231bb28e0bf27db",
+   "hash": "4d28e9a77f46f256",
    "ficheiro": "delta.plus.s.1.ogg",
-   "duracao_s": 0.982,
+   "duracao_s": 1.195,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
    "modo": "lote",
    "data": "2026-12-20",
-   "custo_usd": 0.00096,
-   "request_id": "bfc91a16-ee12-4353-829b-79a2205eb5db"
+   "custo_usd": 0.00077,
+   "request_id": "d38c219a-ac48-49f4-a269-46fb8a47524b"
   },
   "delta.plus.s.2": {
    "texto": "dos segundos más.",
@@ -6437,6 +6437,58 @@
    "custo_usd": 0.00231,
    "request_id": "5203b55e-a5e0-4c62-86cd-ae75871e85f7"
   },
+  "speed.carry.325": {
+   "texto": "lleva más velocidad, trescientos veinticinco en el vértice,",
+   "tipo": "meio",
+   "hash": "c8fa1099ba587a7a",
+   "ficheiro": "speed.carry.325.ogg",
+   "duracao_s": 3.406,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00283,
+   "request_id": "800622f4-59fb-4523-8a7d-369d6a0dc20a"
+  },
+  "speed.carry.330": {
+   "texto": "lleva más velocidad, trescientos treinta en el vértice,",
+   "tipo": "meio",
+   "hash": "522547d0174a239e",
+   "ficheiro": "speed.carry.330.ogg",
+   "duracao_s": 3.307,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00264,
+   "request_id": "800622f4-59fb-4523-8a7d-369d6a0dc20a"
+  },
+  "speed.carry.335": {
+   "texto": "lleva más velocidad, trescientos treinta y cinco en el vértice,",
+   "tipo": "meio",
+   "hash": "641ce6f9da14a2a1",
+   "ficheiro": "speed.carry.335.ogg",
+   "duracao_s": 3.506,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00302,
+   "request_id": "800622f4-59fb-4523-8a7d-369d6a0dc20a"
+  },
+  "speed.carry.340": {
+   "texto": "lleva más velocidad, trescientos cuarenta en el vértice,",
+   "tipo": "meio",
+   "hash": "764adf4c651a043a",
+   "ficheiro": "speed.carry.340.ogg",
+   "duracao_s": 3.207,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00269,
+   "request_id": "800622f4-59fb-4523-8a7d-369d6a0dc20a"
+  },
   "speed.carry.40": {
    "texto": "lleva más velocidad, cuarenta en el vértice,",
    "tipo": "meio",
@@ -6592,6 +6644,110 @@
    "data": "2026-12-20",
    "custo_usd": 0.00226,
    "request_id": "6bfb4c06-e4dd-46ef-8c7f-99445d0dd981"
+  },
+  "speed.insteadof.100": {
+   "texto": "en vez de cien.",
+   "tipo": "fim",
+   "hash": "b263176ba3e05c5d",
+   "ficheiro": "speed.insteadof.100.ogg",
+   "duracao_s": 0.874,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00081,
+   "request_id": "78989717-3a2a-4be7-971f-fc27c603094b"
+  },
+  "speed.insteadof.105": {
+   "texto": "en vez de ciento cinco.",
+   "tipo": "fim",
+   "hash": "cf9fdcf5a8b6da83",
+   "ficheiro": "speed.insteadof.105.ogg",
+   "duracao_s": 1.287,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00124,
+   "request_id": "78989717-3a2a-4be7-971f-fc27c603094b"
+  },
+  "speed.insteadof.110": {
+   "texto": "en vez de ciento diez.",
+   "tipo": "fim",
+   "hash": "6cc9fbe3dadbe4a2",
+   "ficheiro": "speed.insteadof.110.ogg",
+   "duracao_s": 1.255,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00119,
+   "request_id": "78989717-3a2a-4be7-971f-fc27c603094b"
+  },
+  "speed.insteadof.115": {
+   "texto": "en vez de ciento quince.",
+   "tipo": "fim",
+   "hash": "658a050714ef4d28",
+   "ficheiro": "speed.insteadof.115.ogg",
+   "duracao_s": 1.289,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.0013,
+   "request_id": "78989717-3a2a-4be7-971f-fc27c603094b"
+  },
+  "speed.insteadof.120": {
+   "texto": "en vez de ciento veinte.",
+   "tipo": "fim",
+   "hash": "8b1fc3ab130b8621",
+   "ficheiro": "speed.insteadof.120.ogg",
+   "duracao_s": 1.244,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.0013,
+   "request_id": "78989717-3a2a-4be7-971f-fc27c603094b"
+  },
+  "speed.insteadof.125": {
+   "texto": "en vez de ciento veinticinco.",
+   "tipo": "fim",
+   "hash": "5c98aee3131390ad",
+   "ficheiro": "speed.insteadof.125.ogg",
+   "duracao_s": 1.545,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00157,
+   "request_id": "78989717-3a2a-4be7-971f-fc27c603094b"
+  },
+  "speed.insteadof.130": {
+   "texto": "en vez de ciento treinta.",
+   "tipo": "fim",
+   "hash": "c9729dc2d51d0ba0",
+   "ficheiro": "speed.insteadof.130.ogg",
+   "duracao_s": 1.296,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00135,
+   "request_id": "78989717-3a2a-4be7-971f-fc27c603094b"
+  },
+  "speed.insteadof.135": {
+   "texto": "en vez de ciento treinta y cinco.",
+   "tipo": "fim",
+   "hash": "7c6bf2aabcf1fefe",
+   "ficheiro": "speed.insteadof.135.ogg",
+   "duracao_s": 1.63,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00178,
+   "request_id": "78989717-3a2a-4be7-971f-fc27c603094b"
   },
   "speed.insteadof.140": {
    "texto": "en vez de ciento cuarenta.",
@@ -7125,6 +7281,162 @@
    "data": "2026-12-20",
    "custo_usd": 0.0017,
    "request_id": "0d1e69ae-b19e-471d-9bca-450168a56b2c"
+  },
+  "speed.insteadof.40": {
+   "texto": "en vez de cuarenta.",
+   "tipo": "fim",
+   "hash": "eb49115f2f2e8160",
+   "ficheiro": "speed.insteadof.40.ogg",
+   "duracao_s": 1.067,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00091,
+   "request_id": "800622f4-59fb-4523-8a7d-369d6a0dc20a"
+  },
+  "speed.insteadof.45": {
+   "texto": "en vez de cuarenta y cinco.",
+   "tipo": "fim",
+   "hash": "7e78e648f5639439",
+   "ficheiro": "speed.insteadof.45.ogg",
+   "duracao_s": 1.305,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.0013,
+   "request_id": "800622f4-59fb-4523-8a7d-369d6a0dc20a"
+  },
+  "speed.insteadof.50": {
+   "texto": "en vez de cincuenta.",
+   "tipo": "fim",
+   "hash": "f1c4298e1ac3dc17",
+   "ficheiro": "speed.insteadof.50.ogg",
+   "duracao_s": 1.108,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00096,
+   "request_id": "800622f4-59fb-4523-8a7d-369d6a0dc20a"
+  },
+  "speed.insteadof.55": {
+   "texto": "en vez de cincuenta y cinco.",
+   "tipo": "fim",
+   "hash": "fa7b9373aff60875",
+   "ficheiro": "speed.insteadof.55.ogg",
+   "duracao_s": 1.377,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00134,
+   "request_id": "800622f4-59fb-4523-8a7d-369d6a0dc20a"
+  },
+  "speed.insteadof.60": {
+   "texto": "en vez de sesenta.",
+   "tipo": "fim",
+   "hash": "93c7908c76c773ae",
+   "ficheiro": "speed.insteadof.60.ogg",
+   "duracao_s": 1.051,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00086,
+   "request_id": "800622f4-59fb-4523-8a7d-369d6a0dc20a"
+  },
+  "speed.insteadof.65": {
+   "texto": "en vez de sesenta y cinco.",
+   "tipo": "fim",
+   "hash": "2acf6eee4bc0ffec",
+   "ficheiro": "speed.insteadof.65.ogg",
+   "duracao_s": 1.327,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00125,
+   "request_id": "800622f4-59fb-4523-8a7d-369d6a0dc20a"
+  },
+  "speed.insteadof.70": {
+   "texto": "en vez de setenta.",
+   "tipo": "fim",
+   "hash": "8ee4bd8199f506df",
+   "ficheiro": "speed.insteadof.70.ogg",
+   "duracao_s": 1.12,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00063,
+   "request_id": "ac8fc906-8a16-4032-80cd-9eade621cab2"
+  },
+  "speed.insteadof.75": {
+   "texto": "en vez de setenta y cinco.",
+   "tipo": "fim",
+   "hash": "1fe61124608c80cc",
+   "ficheiro": "speed.insteadof.75.ogg",
+   "duracao_s": 1.323,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00125,
+   "request_id": "800622f4-59fb-4523-8a7d-369d6a0dc20a"
+  },
+  "speed.insteadof.80": {
+   "texto": "en vez de ochenta.",
+   "tipo": "fim",
+   "hash": "ab15a6ab3a60da59",
+   "ficheiro": "speed.insteadof.80.ogg",
+   "duracao_s": 1.039,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00097,
+   "request_id": "78989717-3a2a-4be7-971f-fc27c603094b"
+  },
+  "speed.insteadof.85": {
+   "texto": "en vez de ochenta y cinco.",
+   "tipo": "fim",
+   "hash": "7d947c86e198cb83",
+   "ficheiro": "speed.insteadof.85.ogg",
+   "duracao_s": 1.38,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00141,
+   "request_id": "78989717-3a2a-4be7-971f-fc27c603094b"
+  },
+  "speed.insteadof.90": {
+   "texto": "en vez de noventa.",
+   "tipo": "fim",
+   "hash": "a06325988657ddc7",
+   "ficheiro": "speed.insteadof.90.ogg",
+   "duracao_s": 1.029,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00097,
+   "request_id": "78989717-3a2a-4be7-971f-fc27c603094b"
+  },
+  "speed.insteadof.95": {
+   "texto": "en vez de noventa y cinco.",
+   "tipo": "fim",
+   "hash": "597579998e67c8cd",
+   "ficheiro": "speed.insteadof.95.ogg",
+   "duracao_s": 1.318,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00141,
+   "request_id": "78989717-3a2a-4be7-971f-fc27c603094b"
   },
   "spot.both": {
    "texto": "Coches a los dos lados.",
@@ -7907,17 +8219,17 @@
    "request_id": "78f6c3b7-5397-4107-abc7-611adaf6fe26"
   },
   "track.temp.31": {
-   "texto": "Pista a treinta y uno grados.",
+   "texto": "Pista a treinta y un grados.",
    "tipo": "fim",
-   "hash": "5a4cd347ea07351b",
+   "hash": "c1467fa3306ee1aa",
    "ficheiro": "track.temp.31.ogg",
-   "duracao_s": 1.823,
+   "duracao_s": 1.759,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
    "modo": "lote",
    "data": "2026-12-20",
-   "custo_usd": 0.00152,
-   "request_id": "78f6c3b7-5397-4107-abc7-611adaf6fe26"
+   "custo_usd": 0.00144,
+   "request_id": "d38c219a-ac48-49f4-a269-46fb8a47524b"
   },
   "track.temp.32": {
    "texto": "Pista a treinta y dos grados.",
@@ -8037,17 +8349,17 @@
    "request_id": "7eb31f2c-47bc-420f-87b0-5639e365155f"
   },
   "track.temp.41": {
-   "texto": "Pista a cuarenta y uno grados.",
+   "texto": "Pista a cuarenta y un grados.",
    "tipo": "fim",
-   "hash": "f3fa1880ece6f994",
+   "hash": "f2356acd38bbbe83",
    "ficheiro": "track.temp.41.ogg",
-   "duracao_s": 2.15,
+   "duracao_s": 1.918,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "individual",
+   "modo": "lote",
    "data": "2026-12-20",
-   "custo_usd": 0.00105,
-   "request_id": "997f3b2f-a0d3-4d2a-ae73-16b2b914e5f4"
+   "custo_usd": 0.00149,
+   "request_id": "d38c219a-ac48-49f4-a269-46fb8a47524b"
   },
   "track.temp.42": {
    "texto": "Pista a cuarenta y dos grados.",
@@ -8167,17 +8479,17 @@
    "request_id": "322449a4-6fc5-401a-b86e-da0a6be47e83"
   },
   "track.temp.51": {
-   "texto": "Pista a cincuenta y uno grados.",
+   "texto": "Pista a cincuenta y un grados.",
    "tipo": "fim",
-   "hash": "60600bcf5adbe987",
+   "hash": "10e92fd01613e74f",
    "ficheiro": "track.temp.51.ogg",
-   "duracao_s": 1.7,
+   "duracao_s": 2.015,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
    "modo": "lote",
    "data": "2026-12-20",
-   "custo_usd": 0.00153,
-   "request_id": "322449a4-6fc5-401a-b86e-da0a6be47e83"
+   "custo_usd": 0.00154,
+   "request_id": "d38c219a-ac48-49f4-a269-46fb8a47524b"
   },
   "track.temp.52": {
    "texto": "Pista a cincuenta y dos grados.",
