@@ -22,7 +22,6 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 - 2.6 Média de cada piloto na equipa — ramo `passo/2.6-media` — 20/12/2026
 - 3.10 "O que correu bem" no resumo — ramo `passo/3.10-correu-bem` (PR #77) — 20/12/2026
-- 4.6 Páginas legais (termos, privacidade, cookies) — ramo `passo/4.6-legal` — 20/12/2026 (sessão "Conta A: 3.3 e 3.4"; site: páginas novas `web/src/app/[lang]/termos|privacidade|cookies`, rodapé, chaves novas `legal` nos dicionários; depois Super Admin → Dados da empresa e uma migração a partir de `20261220005200`)
 - Biblioteca: tirar `user_id` e `lap_id` da leitura pública de `public_setups` — ramo `passo/2.8-privacidade-setups` — 20/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; migração reservada `20261220006000`; mexe em `web/src/app/[lang]/biblioteca/` e `web/src/app/[lang]/conta/sessoes/[id]/page.tsx`). A seguir, na mesma sessão e por esta ordem (confirmado pelo Diogo): aviso de nome público na licença; voz ES-ES e EN-GB em pista (`agent/app`, `agent/crates/voice`); 3.1 regras por categoria e pista; 3.2 engenheiro de setup
 
 ## Conta B (línguas, vozes, marketing)
