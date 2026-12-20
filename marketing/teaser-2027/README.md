@@ -15,7 +15,7 @@
 | Tempo | Imagem | Som |
 |---|---|---|
 | 0–2 s | Grafite, escuro | Chiado de rádio · Eng.: "Rádio. Ouves-me?" |
-| 2–10 s | Garagem às escuras: uma luz âmbar revela partes do carro (carbono, faixa de corretor, roda, travão em brasa). O carro nunca se vê inteiro; o fim do plano desfoca. | Motor a acordar · Piloto: "Alto e bom som." · Eng.: "Pneus a entrar na janela." · Piloto: "O carro está a pedir mais." · Eng.: "Calma. Trava na placa dos cem." · Piloto: "Entendido." |
+| 2–10 s | Garagem às escuras: uma luz âmbar revela partes do carro (carbono, faixa de corretor, roda). Câmara lenta (×1,6); acaba no clarão da chama do travão e corta para negro. O carro nunca se vê inteiro. | Motor a acordar · Piloto: "Alto e bom som." · Eng.: "Pneus a entrar na janela." · Piloto: "O carro está a pedir mais." · Eng.: "Calma. Trava na placa dos cem." · Piloto: "Entendido." |
 | 10–12,8 s | Negro | Eng. (rádio, a perder-se): "Setor dois. Verde." · Eng. (perto, sem rádio): "Prepara-te." |
 | 12,8–18,5 s | Pancada grave; logótipo LapsMate, linha vermelho corretor, **2027**, "O teu engenheiro de corrida. Por voz." | Eng.: "Dois mil e vinte e sete." |
 
@@ -33,6 +33,6 @@ Regras da marca respeitadas: sem azul, grafite quente, uma só faixa de corretor
 
 ## Por confirmar
 - ⚠️ **Não ouvi a mistura.** Confirmar o sotaque PT-PT das falas, o volume das vozes face ao motor e a pancada final.
-- O plano Veo pôs "letras" ilegíveis inventadas na pinça do travão; o fim do plano é desfocado para não se lerem. Confirmar que não se nota.
+- **Corrigido (20/12, indicação do Diogo):** a partir dos ≈ 5,0 s o plano do Veo tirava os raios da jante (ficava só o disco) e punha "letras" inventadas na pinça. Agora só se usam os primeiros 4,9 s, em câmara lenta (interpolação de movimento do ffmpeg); sem custo extra. Confirmar que a câmara lenta não tem artefactos visíveis.
 - O 9:16 é um recorte ampliado do plano 720p: menos nítido do que o 16:9.
 - Sem avisos legais no fecho porque o teaser não fala de nenhum jogo. Se o anúncio disser "F1® 25" no texto do post, pôr o aviso de não afiliação.

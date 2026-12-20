@@ -26,6 +26,7 @@ VERMELHO = (205, 30, 38)     # #CD1E26
 
 DUR = 18.5
 V_INI, V_FIM = 2.0, 10.0     # plano Veo (8 s) entre estes instantes
+USO = 4.9                    # s do plano Veo usados (depois os raios da jante desaparecem)
 CARTAO = 12.8                # entra o logótipo (com a pancada)
 
 # (ficheiro, início em s, rádio?, volume)
@@ -90,11 +91,15 @@ def montar(fmt):
 
     fc = []
     # imagem: plano escurecido, quente, grão; entra e sai a negro; mergulhos breves a negro
-    # a partir dos 5,4 s do plano desfoca (a pinça do travão tem "letras" inventadas pelo Veo)
-    fc.append(f"[1:v]{enq},eq=brightness=-0.06:contrast=1.12:saturation=0.9,split[n][b]")
-    fc.append("[b]gblur=sigma=18,format=yuva420p,fade=t=in:st=5.4:d=0.8:alpha=1[bl]")
-    fc.append(f"[n][bl]overlay,noise=alls=6:allf=t,vignette=PI/4.5,"
-              f"fade=t=in:st=0:d=0.8,fade=t=out:st={vd-0.9}:d=0.9,"
+    # Só os primeiros USO s do plano: a partir dos ≈ 5,0 s o Veo tira os raios da jante
+    # (e põe "letras" na pinça). Esse troço passa em câmara lenta para encher os 8 s
+    # e o plano corta para negro no clarão da chama.
+    lento = vd / USO
+    fc.append(f"[1:v]trim=0:{USO},setpts={lento:.4f}*(PTS-STARTPTS),"
+              f"minterpolate=fps=30:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,"
+              f"{enq},eq=brightness=-0.06:contrast=1.12:saturation=0.9,"
+              f"noise=alls=6:allf=t,vignette=PI/4.5,"
+              f"fade=t=in:st=0:d=0.8,fade=t=out:st={vd-0.25}:d=0.25,"
               f"setpts=PTS-STARTPTS+{V_INI}/TB[pl]")
     fc.append("[0:v][pl]overlay=eof_action=pass:enable='between(t,%s,%s)'[v1]" % (V_INI, V_FIM))
     # cartão: entra com a pancada, aproximação lenta
