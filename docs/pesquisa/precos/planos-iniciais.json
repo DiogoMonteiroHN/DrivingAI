@@ -1,5 +1,5 @@
 {
-  "aviso": "Valores INICIAIS decididos a 20/12/2026: anual = 10 meses (2 oferecidos); piloto típico ≥ 75 % de margem; pior caso (8 h/dia, todos os limites gastos, voz própria sem cache) ≥ ~25 % (verificado em calculadora.py → verificar_precos_finais). No produto ficam na base de dados e mudam-se no Super Admin (PLANO §7E); a página pública lê-os de lá. Preços em euros, IVA incluído. Limites de uso = estimativas a rever com os custos medidos na beta.",
+  "aviso": "Valores INICIAIS decididos a 20/12/2026 (preços com IVA incluído: os valores combinados antes foram subidos 23 % e arredondados). Anual = 10 meses (2 oferecidos). Margem: piloto típico 80–95 %; pior caso (8 h/dia, todos os limites, voz própria sem cache) ≥ 39 % (calculadora.py → verificar_precos_finais). No produto ficam na base de dados e mudam-se no Super Admin (PLANO §7E); a página pública lê-os de lá. Limites de uso = estimativas a rever na beta.",
   "moeda": "EUR",
   "iva_incluido": true,
   "margem_minima_pior_caso": 0.25,
@@ -26,8 +26,8 @@
       "id": "pro",
       "nome": "Pro",
       "pilotos": 1,
-      "preco_mensal": 11.99,
-      "preco_anual": 119.99,
+      "preco_mensal": 14.99,
+      "preco_anual": 149.9,
       "limites": {
         "jogos": "todos",
         "historico_dias": "ilimitado",
@@ -40,8 +40,8 @@
       "id": "max",
       "nome": "Max",
       "pilotos": 1,
-      "preco_mensal": 29.9,
-      "preco_anual": 299.0,
+      "preco_mensal": 36.9,
+      "preco_anual": 369.0,
       "condicao_lancamento": "Só lançar com a voz própria (docs/pesquisa/voz-cache-e-consistencia.md); com o agente de voz gerido o piloto de 8 h/dia dá prejuízo.",
       "limites": {
         "jogos": "todos",
@@ -56,15 +56,15 @@
       "nome": "Equipa",
       "pilotos_incluidos": 3,
       "lugares_incluidos": "pro",
-      "preco_mensal": 30.9,
-      "preco_anual": 309.0,
+      "preco_mensal": 37.9,
+      "preco_anual": 379.0,
       "lugar_extra_pro": {
-        "mensal": 10.99,
-        "anual": 119.99
+        "mensal": 13.9,
+        "anual": 139.0
       },
       "passar_lugar_a_max": {
-        "mensal": 19.9,
-        "anual": 199.0,
+        "mensal": 24.9,
+        "anual": 249.0,
         "nota": "por lugar, a somar ao lugar Pro"
       },
       "limites_por_lugar": "os do plano do lugar (Pro ou Max)",
@@ -81,27 +81,27 @@
     {
       "id": "fundador_pro",
       "plano": "pro",
-      "preco_mensal": 10.99,
-      "preco_anual": 119.99,
+      "preco_mensal": 13.99,
+      "preco_anual": 139.9,
       "lugares": 50,
       "mantem_enquanto_ativo": true,
-      "nota": "benefício: 1 €/mês a menos no mensal e preço garantido enquanto a subscrição estiver ativa"
+      "nota": "benefício: 1 €/mês a menos e preço garantido enquanto a subscrição estiver ativa"
     },
     {
       "id": "fundador_equipa",
       "plano": "equipa",
-      "preco_mensal": 27.9,
-      "preco_anual": 289.0,
+      "preco_mensal": 34.9,
+      "preco_anual": 349.0,
       "lugares": 20,
       "mantem_enquanto_ativo": true,
-      "nota": "benefício: 3 €/mês a menos (1 € por piloto, como o Fundador Pro) e preço garantido enquanto a subscrição estiver ativa; anual 289,00 € (20 € abaixo do normal) para não descer da margem mínima"
+      "nota": "benefício: 3 €/mês a menos (1 € por piloto) e preço garantido enquanto a subscrição estiver ativa"
     }
   ],
   "pacotes": [
     {
       "id": "voz_60",
       "nome": "60 minutos extra de voz no debrief",
-      "preco": 7.99,
+      "preco": 9.9,
       "validade": "a definir no Super Admin"
     }
   ],

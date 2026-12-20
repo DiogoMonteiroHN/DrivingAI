@@ -81,16 +81,16 @@ GRATIS = dict(perguntas_ao_vivo=0, debriefs=4, turnos_por_debrief=1, setups=0, m
 
 # Preços atuais (20/12/2026) — os mesmos de PRECOS_FINAIS mais abaixo; anual = 10 × mensal.
 PLANOS = {  # preço com IVA incluído, em €
-    "Pro mensal":         dict(preco=11.99,  meses=1,  pilotos=1),
-    "Pro anual":          dict(preco=119.99, meses=12, pilotos=1),
-    "Equipa mensal":      dict(preco=30.90,  meses=1,  pilotos=3),
-    "Equipa anual":       dict(preco=309.00, meses=12, pilotos=3),
-    "Lugar extra (mês)":  dict(preco=10.99,  meses=1,  pilotos=1),
-    "Lugar extra (ano)":  dict(preco=119.99, meses=12, pilotos=1),
-    "Fundador (Pro mês)": dict(preco=10.99,  meses=1,  pilotos=1),   # primeiros 50 pilotos
-    "Fundador (Pro ano)": dict(preco=119.99, meses=12, pilotos=1),
-    "Fundador (Eq. mês)": dict(preco=27.90,  meses=1,  pilotos=3),   # primeiras 20 equipas
-    "Fundador (Eq. ano)": dict(preco=289.00, meses=12, pilotos=3),
+    "Pro mensal":         dict(preco=14.99,  meses=1,  pilotos=1),
+    "Pro anual":          dict(preco=149.90, meses=12, pilotos=1),
+    "Equipa mensal":      dict(preco=37.90,  meses=1,  pilotos=3),
+    "Equipa anual":       dict(preco=379.00, meses=12, pilotos=3),
+    "Lugar extra (mês)":  dict(preco=13.90,  meses=1,  pilotos=1),
+    "Lugar extra (ano)":  dict(preco=139.00, meses=12, pilotos=1),
+    "Fundador (Pro mês)": dict(preco=13.99,  meses=1,  pilotos=1),   # primeiros 50 pilotos
+    "Fundador (Pro ano)": dict(preco=139.90, meses=12, pilotos=1),
+    "Fundador (Eq. mês)": dict(preco=34.90,  meses=1,  pilotos=3),   # primeiras 20 equipas
+    "Fundador (Eq. ano)": dict(preco=349.00, meses=12, pilotos=3),
 }
 
 
@@ -140,7 +140,7 @@ def main():
             print(f"  Equilíbrio Pro {preco} €, {g:2} grátis por pago: {fixos / (contrib - g * gratis):.0f} subscritores")
 
     print("\nConvites (1 € de desconto por convidado pagante, PLANO §7C):")
-    liq_conv = liquido_mensal(11.99, 1)[0] - custos["típico"]
+    liq_conv = liquido_mensal(14.99, 1)[0] - custos["típico"]
     print(f"  Cada convidado Pro deixa {liq_conv:.2f} € de margem; o desconto custa 1,00 € (sem IVA ≈ {1 / (1 + IVA):.2f} €) → compensa.")
 
 
@@ -198,17 +198,18 @@ def margem_por_plano():
 VOZ_PIOR_CASO = 0.044
 # Regra inicial: 50 %. A 20/12/2026 aceitou-se descer no pior caso (8 h/dia): primeiro
 # para ~40 % (dobro das mensagens de debrief em texto: Pro 240, Max 800) e depois para
-# ~25 % (Max a 29,90 € e Equipa a 30,90 €, anual = 10 meses). O piloto típico continua acima dos 80 %.
-MARGEM_MINIMA = 0.25  # 20/12/2026: Max 29,90 € e Equipa 30,90 € (anual = 10 meses)
+# ~25 % (Max a 29,90 € e Equipa a 30,90 €, anual = 10 meses). Por fim, todos os preços
+# subiram 23 % (o IVA somado aos valores anteriores) e foram arredondados: pior caso ≥ 39 %. O piloto típico continua acima dos 80 %.
+MARGEM_MINIMA = 0.25  # mínimo configurado; com os preços atuais o pior caso fica ≥ 39 %
 PRECOS_FINAIS = [
-    ("Pro mensal", 11.99, 1, 1, "Pro"), ("Pro anual", 119.99, 12, 1, "Pro"),
-    ("Max mensal", 29.90, 1, 1, "Max"), ("Max anual", 299.00, 12, 1, "Max"),
-    ("Equipa mensal (3 Pro)", 30.90, 1, 3, "Pro"), ("Equipa anual (3 Pro)", 309.00, 12, 3, "Pro"),
-    ("Lugar extra Pro mensal", 10.99, 1, 1, "Pro"), ("Lugar extra Pro anual", 119.99, 12, 1, "Pro"),
-    ("Lugar Max na Equipa mensal (10,30 + 19,90)", 30.90 / 3 + 19.90, 1, 1, "Max"),
-    ("Lugar Max na Equipa anual (103 + 199,00)", 309.00 / 3 + 199.00, 12, 1, "Max"),
-    ("Fundador Pro mensal", 10.99, 1, 1, "Pro"), ("Fundador Pro anual", 119.99, 12, 1, "Pro"),
-    ("Fundador Equipa mensal", 27.90, 1, 3, "Pro"), ("Fundador Equipa anual", 289.00, 12, 3, "Pro"),
+    ("Pro mensal", 14.99, 1, 1, "Pro"), ("Pro anual", 149.90, 12, 1, "Pro"),
+    ("Max mensal", 36.90, 1, 1, "Max"), ("Max anual", 369.00, 12, 1, "Max"),
+    ("Equipa mensal (3 Pro)", 37.90, 1, 3, "Pro"), ("Equipa anual (3 Pro)", 379.00, 12, 3, "Pro"),
+    ("Lugar extra Pro mensal", 13.90, 1, 1, "Pro"), ("Lugar extra Pro anual", 139.00, 12, 1, "Pro"),
+    ("Lugar Max na Equipa mensal (12,63 + 24,90)", 37.90 / 3 + 24.90, 1, 1, "Max"),
+    ("Lugar Max na Equipa anual (126,33 + 249,00)", 379.00 / 3 + 249.00, 12, 1, "Max"),
+    ("Fundador Pro mensal", 13.99, 1, 1, "Pro"), ("Fundador Pro anual", 139.90, 12, 1, "Pro"),
+    ("Fundador Equipa mensal", 34.90, 1, 3, "Pro"), ("Fundador Equipa anual", 349.00, 12, 3, "Pro"),
 ]
 
 
@@ -230,9 +231,9 @@ def verificar_precos_finais():
         ok &= min(ms) >= MARGEM_MINIMA
         print(f"  {nome:44} {preco:8.2f} " + " ".join(f"{m * 100:6.0f}%" for m in ms) + ("" if min(ms) >= MARGEM_MINIMA else "  ← ABAIXO"))
     k = 60 * VOZ_PIOR_CASO * USD_EUR
-    m = (liquido_mensal(7.99, 1)[0] - k) / liquido_mensal(7.99, 1)[0]
+    m = (liquido_mensal(9.90, 1)[0] - k) / liquido_mensal(9.90, 1)[0]
     ok &= m >= MARGEM_MINIMA
-    print(f"  {'Pacote 60 min de voz':44} {7.99:8.2f} {m * 100:6.0f}%")
+    print(f"  {'Pacote 60 min de voz':44} {9.90:8.2f} {m * 100:6.0f}%")
     print(f"  Todos ≥ {MARGEM_MINIMA:.0%}: " + ("SIM" if ok else "NÃO"))
     g.update(antigos)
     return ok

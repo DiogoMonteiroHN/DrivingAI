@@ -1,24 +1,24 @@
 # Preços e margens (dezembro de 2026)
 
-> **Estado: preços decididos a 20/12/2026 — Pro 11,99 €, Max 29,90 €, Equipa 30,90 €, anual = 10 meses; piloto típico ≥ 75 % de margem; pior caso (8 h/dia) ≥ ~25 %; custos ainda por medir.** Valores para a página pública: §1 e [`precos/planos-iniciais.json`](precos/planos-iniciais.json). Os custos de uso são **ESTIMATIVAS** nossas (o PLANO §8 manda medir o custo real por utilizador na Fase 2). As contas estão em [`precos/calculadora.py`](precos/calculadora.py): mudar os pressupostos e correr `python3 docs/pesquisa/precos/calculadora.py`.
+> **Estado: preços decididos a 20/12/2026, com IVA incluído — Pro 14,99 €, Max 36,90 €, Equipa 37,90 €, anual = 10 meses; piloto típico 80–95 % de margem; pior caso (8 h/dia) ≥ 39 %; custos ainda por medir.** Valores para a página pública: §1 e [`precos/planos-iniciais.json`](precos/planos-iniciais.json). Os custos de uso são **ESTIMATIVAS** nossas (o PLANO §8 manda medir o custo real por utilizador na Fase 2). As contas estão em [`precos/calculadora.py`](precos/calculadora.py): mudar os pressupostos e correr `python3 docs/pesquisa/precos/calculadora.py`.
 > Nada aqui é para usar em marketing até ser confirmado.
 > **Todos os preços, limites e ofertas deste documento são só valores iniciais.** Ficam na base de dados e mudam-se no Super Admin (PLANO §7E), sem tocar no código; o Super Admin tem a mesma calculadora (§7 abaixo).
 
 ## 1. Tabela de preços (decidida a 20/12/2026)
 
-**Como se chegou aqui:** os preços foram primeiro fixados para deixar 50 % de margem mesmo no pior caso (um piloto que corre **8 horas por dia** e gasta todos os limites, com a voz própria ainda sem cache, 0,044 $/min). Depois, a 20/12/2026: (1) dobraram-se as mensagens de debrief em texto (Pro 240, Max 800) e (2) baixaram-se o **Max para 29,90 €** e a **Equipa para 30,90 €**, com o anual sempre a **10 meses** (2 oferecidos). Resultado: o **piloto típico continua com 75–93 %** de margem; no pior caso fica entre **~27 % e 49 %**. Verificado com `verificar_precos_finais()` na calculadora.
+**Como se chegou aqui:** os preços foram primeiro fixados para deixar 50 % de margem mesmo no pior caso (um piloto que corre **8 horas por dia** e gasta todos os limites, com a voz própria ainda sem cache, 0,044 $/min). Depois, a 20/12/2026: dobraram-se as mensagens de debrief em texto (Pro 240, Max 800), acertaram-se o Max (29,90 €) e a Equipa (30,90 €) e, por fim, **todos os preços subiram 23 % (o valor do IVA) e foram arredondados**, para ter mais margem. **Todos os preços abaixo já incluem IVA.** Resultado: piloto típico **80–95 %** de margem; pior caso **39–59 %**. Verificado com `verificar_precos_finais()` na calculadora.
 
 | Plano | Mensal (IVA incl.) | Anual (IVA incl., 2 meses oferecidos) | Margem: típico / 4 h por dia / 8 h por dia |
 |---|---|---|---|
 | **Grátis** | 0 € | — | custo ≈ 0,11 €/mês por utilizador |
-| **Pro** (1 piloto) | **11,99 €** | **119,99 €** | 83 / 54 / 49 % (anual 80 / 46 / 40 %) |
-| **Max** (1 piloto) | **29,90 €** | **299,00 €** | 93 / 69 / 39 % (anual 92 / 63 / 27 %) |
-| **Equipa** (3 pilotos Pro) | **30,90 €** (10,30 € por piloto) | **309,00 €** | 81 / 47 / 42 % (anual 77 / 37 / 31 %) |
-| Lugar extra Pro (Equipa) | **10,99 €** | **119,99 €** | 81 / 49 / 44 % (anual 80 / 46 / 40 %) |
-| Passar um lugar da Equipa a Max | **+19,90 €** | **+199,00 €** | lugar Max: 93 / 70 / 39 % (anual 92 / 64 / 28 %) |
-| Pacote de voz extra (60 min no debrief) | **7,99 €** (uma vez) | — | 59 % |
-| **Fundador Pro** — **primeiros 50 pilotos** | **10,99 €** | **119,99 €** | 81 / 49 / 44 % (anual 80 / 46 / 40 %) |
-| **Fundador Equipa** — **primeiras 20 equipas** | **27,90 €** (9,30 € por piloto) | **289,00 €** | 78 / 41 / 35 % (anual 75 / 33 / 26 %) |
+| **Pro** (1 piloto) | **14,99 €** | **149,90 €** | 86 / 63 / 59 % (anual 84 / 57 / 52 %) |
+| **Max** (1 piloto) | **36,90 €** | **369,00 €** | 95 / 75 / 50 % (anual 94 / 70 / 41 %) |
+| **Equipa** (3 pilotos Pro) | **37,90 €** (12,63 € por piloto) | **379,00 €** | 84 / 57 / 53 % (anual 81 / 49 / 43 %) |
+| Lugar extra Pro (Equipa) | **13,90 €** | **139,00 €** | 85 / 60 / 56 % (anual 83 / 53 / 49 %) |
+| Passar um lugar da Equipa a Max | **+24,90 €** | **+249,00 €** | lugar Max: 95 / 76 / 51 % (anual 94 / 71 / 42 %) |
+| Pacote de voz extra (60 min no debrief) | **9,90 €** (uma vez) | — | 67 % |
+| **Fundador Pro** — **primeiros 50 pilotos** | **13,99 €** | **139,90 €** | 86 / 60 / 57 % (anual 83 / 54 / 49 %) |
+| **Fundador Equipa** — **primeiras 20 equipas** | **34,90 €** (11,63 € por piloto) | **349,00 €** | 83 / 53 / 48 % (anual 80 / 44 / 39 %) |
 
 Margem bruta = (preço sem IVA − comissões Stripe − custo de IA, voz e dados) ÷ (preço sem IVA − Stripe). Não inclui custos fixos nem marketing.
 
@@ -33,14 +33,13 @@ Margem bruta = (preço sem IVA − comissões Stripe − custo de IA, voz e dado
 Na Equipa, cada lugar tem os limites do seu plano (Pro ou Max).
 
 **Notas:**
-- **Pro** mantém-se a 11,99 € / 119,99 €.
-- **Max a 29,90 €** (anual 299,00 €): fica bem acima do Pro, mas o anual com 2 meses oferecidos é o preço com menos margem no pior caso (~27 %). O piloto típico do Max deixa ~92 %.
-- **Equipa a 30,90 €** (anual 309,00 €): 10,30 € por piloto; uma Equipa de 4 custa 30,90 € + 10,99 € = 41,89 €/mês.
-- **Fundador:** 1 € a menos por piloto — Pro 10,99 € e Equipa **27,90 €** (3 € abaixo da Equipa normal; anual 289,00 €, 20 € abaixo, para não descer da margem mínima). Os dois com **preço garantido** enquanto a subscrição estiver ativa.
-- **Max e pacote de voz só com a voz própria** (ver `voz-cache-e-consistencia.md`): com o agente de voz gerido (0,08 $/min) o piloto de 8 h/dia no Max dá prejuízo.
+- **Todos os preços incluem IVA** (23 % em Portugal; noutros países da UE aplica-se a taxa do país do cliente pelo regime OSS, por isso o líquido varia um pouco).
+- **Pro a 14,99 €** (anual 149,90 €): fica **acima** do Coach Dave Delta e do topo do trophi.ai (~11–12 €, e os deles em dólares normalmente sem IVA). O valor tem de se justificar pelo que só nós temos (regras reais, setup validado, debrief por voz com memória, PT-PT/PT-BR) — medir a conversão na beta.
+- **Max a 36,90 €** (anual 369,00 €) e **Equipa a 37,90 €** (anual 379,00 €; 12,63 € por piloto). Uma Equipa de 4 custa 37,90 € + 13,90 € = 51,80 €/mês.
+- **Fundador:** 1 € a menos por piloto — Pro **13,99 €**, Equipa **34,90 €** — com **preço garantido** enquanto a subscrição estiver ativa.
+- **Max e pacote de voz só com a voz própria** (ver `voz-cache-e-consistencia.md`); com o agente de voz gerido (0,08 $/min) o Max a 8 h/dia perde muita margem.
 - **Convites** (1 € por convidado pagante): baixam a margem de quem convida; rever o valor no Super Admin depois da beta.
-- **Concorrência (§3):** o Pro está ao nível do Coach Dave Delta e do topo do trophi.ai (~11–12 €); o Max fica acima de todos — é para quem vive disto e quer muita voz e muitos setups.
-- O pior caso é raro: a margem real média depende da mistura de pilotos e só se sabe na beta. O Super Admin avisa se algum preço descer abaixo da margem mínima definida (hoje 25 % no pior caso).
+- O Super Admin avisa se algum preço descer abaixo da margem mínima definida (hoje 25 % no pior caso; com estes preços o mínimo real é 39 %).
 
 ## 1A. Texto pronto para a página pública de preços (PT-PT)
 > Os valores vêm de `planos-iniciais.json` (no produto, do Super Admin). Nada de testemunhos nem números de resultados até serem reais e medidos.
@@ -50,7 +49,7 @@ Na Equipa, cada lugar tem os limites do seu plano (Pro ou Max).
 
 | | **Grátis** | **Pro** | **Max** | **Equipa** |
 |---|---|---|---|---|
-| Preço | 0 € | 11,99 €/mês · 119,99 €/ano (2 meses oferecidos) | 29,90 €/mês · 299,00 €/ano (2 meses oferecidos) | 30,90 €/mês · 309,00 €/ano, 3 pilotos |
+| Preço | 0 € | 14,99 €/mês · 149,90 €/ano (2 meses oferecidos) | 36,90 €/mês · 369,00 €/ano (2 meses oferecidos) | 37,90 €/mês · 379,00 €/ano, 3 pilotos |
 | Para quem | Experimentar | Piloto que quer evoluir | Quem corre muitas horas e quer o engenheiro sempre por perto | Equipas de liga, endurance e treinadores |
 | Engenheiro por voz enquanto conduzes | Avisos básicos | ✅ Completo, com perguntas por voz | ✅ Completo, com perguntas por voz | ✅ Para cada piloto |
 | Ecrã ao vivo (2.º monitor, tablet, telemóvel) | ✅ | ✅ | ✅ | ✅ |
@@ -60,23 +59,23 @@ Na Equipa, cada lugar tem os limites do seu plano (Pro ou Max).
 | Extra | — | — | — | Comparação e dicas entre colegas, estratégia de stints, conta de treinador |
 | Botão | Começar grátis | Experimentar 7 dias grátis | Escolher Max | Criar equipa |
 
-- **Equipa:** lugar extra 10,99 €/mês (119,99 €/ano); passar um lugar a Max +19,90 €/mês (+199,00 €/ano).
-- **Precisas de mais voz num mês?** Pacote de 60 minutos de debrief por voz: 7,99 €.
-- **Fundadores (lugares limitados):** os primeiros 50 pilotos Pro pagam **10,99 €/mês** e as primeiras 20 equipas pagam **27,90 €/mês** (289,00 €/ano), com o preço **garantido enquanto a subscrição estiver ativa**. Mostrar "Faltam N lugares" **só com o número real** do Super Admin.
+- **Equipa:** lugar extra 13,90 €/mês (139,00 €/ano); passar um lugar a Max +24,90 €/mês (+249,00 €/ano).
+- **Precisas de mais voz num mês?** Pacote de 60 minutos de debrief por voz: 9,90 €.
+- **Fundadores (lugares limitados):** os primeiros 50 pilotos Pro pagam **13,99 €/mês** (139,90 €/ano) e as primeiras 20 equipas pagam **34,90 €/mês** (349,00 €/ano), com o preço **garantido enquanto a subscrição estiver ativa**. Mostrar "Faltam N lugares" **só com o número real** do Super Admin.
 - **Noutras moedas:** valor aproximado com as taxas do BCE do dia ("≈ R$ …"); o valor exato é o do pagamento (PLANO §7F).
 - **Por confirmar antes de publicar:** jogos realmente suportados no lançamento (hoje só F1 25), dias de teste grátis, validade do pacote de voz, e que "Cancela quando quiseres" está nos Termos.
 
 ## 2. Contas (resumo da calculadora)
 
-### 2.1 Do preço ao líquido (Pro mensal 11,99 €)
+### 2.1 Do preço ao líquido (Pro mensal 14,99 €)
 | | € |
 |---|---|
-| Preço pago pelo cliente | 11,99 |
-| − IVA 23 % (PT; no OSS usa-se a taxa do país do cliente, 17–27 %) | −2,24 |
-| − Stripe ~2,7 % + 0,25 € (cartão EEE 1,5 % + Billing 0,7 % + Tax 0,5 %) | −0,57 |
-| **= Líquido** | **9,17** |
-| − IA e dados, piloto típico (otimizado) | −2,06 |
-| **= Margem bruta** | **7,11 (78 %)** |
+| Preço pago pelo cliente (IVA incluído) | 14,99 |
+| − IVA 23 % (PT; no OSS usa-se a taxa do país do cliente, 17–27 %) | −2,80 |
+| − Stripe ~2,7 % + 0,25 € (cartão EEE 1,5 % + Billing 0,7 % + Tax 0,5 %) | −0,65 |
+| **= Líquido** | **11,53** |
+| − IA e dados, piloto típico (otimizado, voz gerida 0,08 $/min) | −2,06 |
+| **= Margem bruta** | **9,47 (82 %)** |
 
 ### 2.2 Custo de IA por piloto/mês (ESTIMATIVA)
 | Perfil de uso | Tudo em Sonnet, sem limites | **Otimizado** (Haiku nas perguntas simples + limites) |
@@ -95,16 +94,16 @@ Ver a tabela do §1 (típico / 4 h por dia / 8 h por dia, com os limites de cada
 ### 2.4 Ponto de equilíbrio (custos fixos ≈ 101 €/mês)
 Supabase Pro (~35 $), Vercel Pro (~20 $), assinatura de código (~300 €/ano), domínio/email, faturação certificada — **todos a confirmar**.
 
-| Utilizadores grátis por cada pagante | Pro a 9,99 € (referência) | **Pro a 11,99 €** |
+| Utilizadores grátis por cada pagante | Pro a 11,99 € (referência) | **Pro a 14,99 €** |
 |---|---|---|
-| 5 | 20 subscritores | **15 subscritores** |
-| 10 | 23 | **17** |
-| 20 | 31 | **21** |
+| 5 | 15 subscritores | **12 subscritores** |
+| 10 | 17 | **13** |
+| 20 | 21 | **14** |
 
-Os custos fixos são pequenos: o que decide a rentabilidade é o **custo de aquisição** (anúncios) e a **retenção**, ainda por medir. Regra prática: o custo de aquisição de um pagante deve ficar abaixo de ~3 meses de margem (≈ 21 € a 11,99 €).
+Os custos fixos são pequenos: o que decide a rentabilidade é o **custo de aquisição** (anúncios) e a **retenção**, ainda por medir. Regra prática: o custo de aquisição de um pagante deve ficar abaixo de ~3 meses de margem (≈ 28 € a 14,99 €).
 
 ### 2.5 Convites (PLANO §7C)
-Cada convidado Pro deixa ~7,11 € de margem por mês (a 11,99 €); 1 € de desconto a quem convidou custa ~0,81 € sem IVA. **Compensa**, mesmo que seja mensal enquanto o convidado pagar. Limite natural: o desconto nunca passa do valor da subscrição de quem convidou.
+Cada convidado Pro deixa ~9,47 € de margem por mês (a 14,99 €); 1 € de desconto a quem convidou custa ~0,81 € sem IVA. **Compensa**, mesmo que seja mensal enquanto o convidado pagar. Limite natural: o desconto nunca passa do valor da subscrição de quem convidou.
 
 ## 3. Concorrência (preços aproximados, de `jogos-e-concorrencia.md` — confirmar)
 | App | Preço | Em € (1 $ = 0,934 €) |
@@ -125,7 +124,7 @@ Nota: os preços em dólares dos concorrentes normalmente **não incluem IVA**; 
 | Debrief por **voz** na cloud | — | **20 min/mês** | **20 min/mês** |
 | Setup com IA | — | uso justo | igual + setups partilhados |
 | Histórico | 7 dias | ilimitado | ilimitado |
-- Minutos extra de voz: pacote de 60 min a **7,99 €**. Com a voz própria (0,044 $/min sem cache) custa ~2,47 € → ~59 % de margem; com o agente gerido (0,08 $/min) seriam só ~26 %, por isso o pacote só se vende com a voz própria.
+- Minutos extra de voz: pacote de 60 min a **9,90 €**. Com a voz própria (0,044 $/min sem cache) custa ~2,47 € → ~67 % de margem; com o agente gerido (0,08 $/min) ~40 %. Vender de preferência só com a voz própria.
 - Plano **Max**: 120 min de voz, ~400 mensagens de debrief, 100 setups (ver §1).
 - Alternativas mais baratas (outros modelos e voz própria): [`modelos-ia-alternativas.md`](modelos-ia-alternativas.md).
 - Encaminhamento: perguntas simples ("qual foi a minha melhor volta?") → **Claude Haiku 5.5**; debrief a sério e setup → **Claude Sonnet 5.5** com cache do contexto da sessão.
@@ -159,7 +158,7 @@ O tempo a conduzir quase não custa (avisos e voz locais); o custo vem do debrie
 | Uso por piloto (debriefs, minutos, tokens por pedido) | ver calculadora | **ESTIMATIVA — medir na beta** |
 
 ## 6. Próximos passos
-1. ~~Decidir os preços~~ → Pro 11,99 € e restantes derivados (§1), decididos a 20/12/2026. Fundador: primeiros 50 pilotos Pro e primeiras 20 equipas. Falta confirmar a conversão na beta; as ofertas de fundador (50 + 20 lugares) são criadas no Super Admin, que as sincroniza com o Stripe.
+1. ~~Decidir os preços~~ → Pro 14,99 € e restantes (§1), IVA incluído, decididos a 20/12/2026. Fundador: primeiros 50 pilotos Pro e primeiras 20 equipas. Falta confirmar a conversão na beta; as ofertas de fundador (50 + 20 lugares) são criadas no Super Admin, que as sincroniza com o Stripe.
 2. Na beta fechada, registar tokens e minutos por piloto (Super Admin → Métricas) e voltar a correr a calculadora com valores reais.
 3. Confirmar Stripe, Vercel e assinatura de código; escolher a voz cloud (ElevenLabs vs pipeline próprio) — é o maior custo variável.
 4. Atualizar PLANO §7 e §12 (ponto 4) com a decisão.
@@ -168,10 +167,10 @@ O tempo a conduzir quase não custa (avisos e voz locais); o custo vem do debrie
 | Área | Parâmetros | Valor inicial |
 |---|---|---|
 | Planos | nome, pilotos incluídos, visível, ordem, dias de teste | Grátis · Pro (1) · Max (1) · Equipa (3) · 7 dias de teste do Pro |
-| Preços | mensal, anual **ou** meses oferecidos no anual, lugar extra, passagem a Max | §1 (Pro 11,99 € · Max 29,90 € · Equipa 30,90 € · lugar 10,99 € · +19,90 € para Max · anual = 10 meses) |
+| Preços | mensal, anual **ou** meses oferecidos no anual, lugar extra, passagem a Max | §1 (Pro 14,99 € · Max 36,90 € · Equipa 37,90 € · lugar 13,90 € · +24,90 € para Max · anual = 10 meses; IVA incluído) |
 | Limites por plano | jogos, histórico (dias), min de voz cloud, turnos de debrief, setups, perguntas ao vivo | §4 |
-| Ofertas | preço, plano, nº de lugares, datas, mantém-se enquanto ativo | Fundador Pro 10,99 € (50) · Fundador Equipa 27,90 € (289,00 €/ano) (20) |
-| Pacotes | minutos de voz extra, preço | 60 min · 7,99 € |
+| Ofertas | preço, plano, nº de lugares, datas, mantém-se enquanto ativo | Fundador Pro 13,99 € (50) · Fundador Equipa 34,90 € (20) |
+| Pacotes | minutos de voz extra, preço | 60 min · 9,90 € |
 | Convites | desconto por convidado, uma vez/mensal, limites | 1 € por convidado pagante |
 | Calculadora | câmbio, IVA, comissões, preço por token/minuto, custos fixos, perfis de uso, margem mínima | §5 · perfis leve/típico/intenso/4 h/8 h por dia · **margem mínima no pior caso (8 h/dia): hoje 25 %** — avisar e bloquear a publicação abaixo disso |
 | Dados | meses até comprimir a telemetria antiga | a definir |
