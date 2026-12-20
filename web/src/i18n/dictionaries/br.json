@@ -184,9 +184,12 @@
         "seco": "Seco",
         "seco-quente": "Seco e quente",
         "chuva-fraca": "Chuva fraca",
-        "chuva-forte": "Chuva forte"
+        "chuva-forte": "Chuva forte",
+        "desconhecida": "Desconhecida"
       },
-      "nota": "Só voltas válidas com o tempo oficial do jogo. Consistência de 0 a 100 (100 = todas as voltas iguais), com 3 voltas ou mais. Semanas de segunda a domingo, em horário UTC."
+      "nota": "Só voltas válidas com o tempo oficial do jogo. Consistência de 0 a 100 (100 = todas as voltas iguais), com 3 voltas ou mais. Semanas de segunda a domingo, em horário UTC.",
+      "carro": "Carro",
+      "atrasado": "Mostramos os resumos que já existiam: as voltas mais recentes podem ainda não aparecer aqui."
     }
   }
 }

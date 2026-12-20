@@ -40,13 +40,26 @@ begin
   assert (select melhor_ms from public.progress_rollups where periodo = 'week') = 94000;
   assert (select voltas from public.progress_rollups where periodo = 'year') = 2;
   assert (select condicao from public.progress_rollups where periodo = 'month') = 'chuva-forte';
+  -- A página lê os dois períodos mais recentes.
+  assert (select count(*) from public.meu_progresso('week')) = 1;
+  -- `condicao` tem prioridade sobre `inicio`; sem nenhuma, "desconhecida".
+  insert into public.sessions (jogo, ano_regras, pista, carro, tipo_sessao, condicoes) values
+    ('f1-25', 2026, 'pista:6', 'f1', 'treino', '{"condicao": "seco", "inicio": "chuva-fraca"}') returning id into sid;
+  insert into public.laps (session_id, numero, tempo_ms, valida) values (sid, 1, 80000, true);
+  insert into public.sessions (jogo, ano_regras, pista, carro, tipo_sessao, condicoes) values
+    ('f1-25', 2026, 'pista:7', 'f1', 'treino', '{}') returning id into sid;
+  insert into public.laps (session_id, numero, tempo_ms, valida) values (sid, 1, 70000, true);
+  assert public.atualizar_meu_progresso();
+  assert (select condicao from public.progress_rollups where pista = 'pista:6' and periodo = 'year') = 'seco';
+  assert (select condicao from public.progress_rollups where pista = 'pista:7' and periodo = 'year') = 'desconhecida';
+  select id into sid from public.sessions where pista = 'pista:5';
   -- Sem voltas novas: não recalcula.
   assert not public.atualizar_meu_progresso();
   -- Mais uma volta válida: recalcula outra vez.
   insert into public.laps (session_id, numero, tempo_ms, valida) values
     (sid, 4, 93500, true);
   assert public.atualizar_meu_progresso();
-  assert (select melhor_ms from public.progress_rollups where periodo = 'week') = 93500;
+  assert (select melhor_ms from public.progress_rollups where periodo = 'week' and pista = 'pista:5') = 93500;
 end $$;
 reset role;
 
@@ -55,6 +68,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000a8');
 do $$ begin
   assert not public.atualizar_meu_progresso();
   assert (select count(*) from public.progress_rollups) = 0;
+  assert (select count(*) from public.meu_progresso('year')) = 0;
 end $$;
 reset role;
 

@@ -13,6 +13,8 @@ export function TabelaProgresso({ linhas, periodo, lang, d }: { linhas: Linha[];
     const id = idPista(p);
     return id === null ? p : d.conta.sessoes.pistaId.replace("{id}", String(id));
   };
+  // Só com mais de um carro (hoje a app envia sempre o mesmo id).
+  const comCarro = new Set(linhas.map((l) => l.carro)).size > 1;
   const quando = (inicio: string) => nomePeriodo(periodo, inicio, HTML_LANG[lang], t.semanaDe);
   return (
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
@@ -21,6 +23,7 @@ export function TabelaProgresso({ linhas, periodo, lang, d }: { linhas: Linha[];
         <thead>
           <tr className="border-b border-linha-forte text-sm text-texto-3">
             <th scope="col" className="p-2">{t.pista}</th>
+            {comCarro && <th scope="col" className="p-2">{t.carro}</th>}
             <th scope="col" className="p-2">{t.condicao}</th>
             <th scope="col" className="p-2">{t.periodo}</th>
             <th scope="col" className="p-2 text-right">{t.melhor}</th>
@@ -36,6 +39,7 @@ export function TabelaProgresso({ linhas, periodo, lang, d }: { linhas: Linha[];
             return (
               <tr key={`${l.pista}|${l.carro}|${l.condicao}`} className="border-b border-linha">
                 <th scope="row" className="p-2 font-normal">{pista(l.pista)}</th>
+                {comCarro && <td className="p-2">{l.carro}</td>}
                 <td className="p-2">{condicoes[l.condicao] ?? l.condicao}</td>
                 <td className="p-2 whitespace-nowrap">{quando(l.atual.inicio)}</td>
                 <td className="p-2 text-right font-titulo tabular-nums">{tempoVolta(l.atual.melhor_ms)}</td>

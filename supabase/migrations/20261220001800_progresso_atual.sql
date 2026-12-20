@@ -1,7 +1,8 @@
 -- Histórico: duas correções.
 -- 1. A app envia a condição da pista em `condicoes.inicio` (seco-quente, seco, chuva-fraca,
 --    chuva-forte); os resumos só liam `condicoes.condicao` e punham tudo como "seco".
---    Passam a ler as duas (a `condicao` primeiro, como antes).
+--    Passam a ler as duas (a `condicao` primeiro, como antes); sem nenhuma, "desconhecida"
+--    (nunca se inventa "seco").
 -- 2. Os resumos só se recalculavam quando se apagavam ou mudavam voltas, nunca quando
 --    chegavam voltas novas. `atualizar_meu_progresso()` recalcula os do próprio piloto
 --    quando há voltas válidas que ainda não contam (o site chama-a ao abrir o progresso).
@@ -18,7 +19,7 @@ begin
   with v as (
     select s.pista, s.carro,
            -- Texto livre do piloto: cortado, para nunca partir o recálculo.
-           left(coalesce(nullif(lower(s.condicoes ->> 'condicao'), ''), nullif(lower(s.condicoes ->> 'inicio'), ''), 'seco'), 30) as condicao,
+           left(coalesce(nullif(lower(s.condicoes ->> 'condicao'), ''), nullif(lower(s.condicoes ->> 'inicio'), ''), 'desconhecida'), 30) as condicao,
            p.periodo, date_trunc(p.periodo, s.created_at)::date as inicio, l.tempo_ms
     from public.sessions s
     join public.laps l on l.session_id = s.id
@@ -53,7 +54,7 @@ language sql stable security definer set search_path = '' set timezone = 'UTC' a
     where m.team_id = team and m.user_id = (select auth.uid()) and m.left_at is null
   )
   select s.pista, s.carro,
-         left(coalesce(nullif(lower(s.condicoes ->> 'condicao'), ''), nullif(lower(s.condicoes ->> 'inicio'), ''), 'seco'), 30),
+         left(coalesce(nullif(lower(s.condicoes ->> 'condicao'), ''), nullif(lower(s.condicoes ->> 'inicio'), ''), 'desconhecida'), 30),
          min(l.tempo_ms), count(distinct s.user_id)::int, count(*)
   from eu
   join public.team_members m on m.team_id = team and m.left_at is null
@@ -94,6 +95,24 @@ end $$;
 revoke execute on function public.atualizar_meu_progresso() from public, anon;
 grant execute on function public.atualizar_meu_progresso() to authenticated;
 
--- As sessões já na cloud com a condição em `inicio`: recalcular quem as tem.
-select public.recalcular_progresso(p.id) from public.profiles p
-where exists (select 1 from public.sessions s where s.user_id = p.id and s.condicoes ? 'inicio');
+-- Os dois períodos mais recentes de cada pista, carro e condição do próprio piloto (para
+-- a página comparar o atual com o anterior sem ler o histórico todo).
+create function public.meu_progresso(p_periodo text)
+returns table (pista text, carro text, condicao text, inicio date, melhor_ms int, voltas int, consistencia smallint)
+language sql stable security invoker set search_path = '' as $$
+  select r.pista, r.carro, r.condicao, r.inicio, r.melhor_ms, r.voltas, r.consistencia
+  from (
+    select p.*, row_number() over (partition by p.pista, p.carro, p.condicao order by p.inicio desc) as n
+    from public.progress_rollups p
+    where p.user_id = (select auth.uid()) and p.periodo = p_periodo
+  ) r
+  where r.n <= 2
+  order by r.inicio desc, r.pista, r.carro, r.condicao
+  limit 1000
+$$;
+revoke execute on function public.meu_progresso(text) from public, anon;
+grant execute on function public.meu_progresso(text) to authenticated;
+
+-- Os resumos antigos contavam a condição mal: apagam-se (a soma das voltas deixa de bater
+-- certo e cada piloto é recalculado na próxima visita à página). Sem trabalho pesado aqui.
+delete from public.progress_rollups;

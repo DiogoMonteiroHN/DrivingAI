@@ -184,9 +184,12 @@
         "seco": "Seco",
         "seco-quente": "Seco y caluroso",
         "chuva-fraca": "Lluvia ligera",
-        "chuva-forte": "Lluvia intensa"
+        "chuva-forte": "Lluvia intensa",
+        "desconhecida": "Desconocida"
       },
-      "nota": "Solo vueltas válidas con el tiempo oficial del juego. Regularidad de 0 a 100 (100 = todas las vueltas iguales), con 3 vueltas o más. Semanas de lunes a domingo, en hora UTC."
+      "nota": "Solo vueltas válidas con el tiempo oficial del juego. Regularidad de 0 a 100 (100 = todas las vueltas iguales), con 3 vueltas o más. Semanas de lunes a domingo, en hora UTC.",
+      "carro": "Coche",
+      "atrasado": "Mostramos los resúmenes que ya había: puede que tus últimas vueltas aún no aparezcan."
     }
   }
 }

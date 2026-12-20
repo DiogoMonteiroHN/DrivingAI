@@ -179,14 +179,17 @@
       "primeiro": "first period",
       "maisRapido": "faster",
       "maisLento": "slower",
-      "igual": "level",
+      "igual": "same",
       "condicoes": {
         "seco": "Dry",
         "seco-quente": "Dry and hot",
         "chuva-fraca": "Light rain",
-        "chuva-forte": "Heavy rain"
+        "chuva-forte": "Heavy rain",
+        "desconhecida": "Unknown"
       },
-      "nota": "Only valid laps with the game's official time. Consistency from 0 to 100 (100 = every lap the same), with 3 laps or more. Weeks run Monday to Sunday, in UTC."
+      "nota": "Only valid laps with the game's official time. Consistency from 0 to 100 (100 = every lap the same), with 3 laps or more. Weeks run Monday to Sunday, in UTC.",
+      "carro": "Car",
+      "atrasado": "Showing the summaries we already had: your latest laps may not be in yet."
     }
   }
 }

@@ -18,17 +18,14 @@ export default async function Progresso({ params, searchParams }: PageProps<"/[l
   const conta = await exigirConta(lang, `/${lang}/conta/progresso?periodo=${periodo}`);
   let resumos: Resumo[] = [];
   let falhou = false;
+  let atrasado = false;
   if (conta) {
     // Voltas novas entram nos resumos agora (só recalcula se faltar alguma).
     const { error: e1 } = await conta.supabase.rpc("atualizar_meu_progresso");
-    const { data, error } = await conta.supabase
-      .from("progress_rollups")
-      .select("pista, carro, condicao, inicio, melhor_ms, voltas, consistencia")
-      .eq("user_id", conta.user.id)
-      .eq("periodo", periodo)
-      .order("inicio", { ascending: false })
-      .limit(500);
-    falhou = !!e1 || !!error;
+    // Os dois períodos mais recentes de cada pista, carro e condição.
+    const { data, error } = await conta.supabase.rpc("meu_progresso", { p_periodo: periodo });
+    atrasado = !!e1;
+    falhou = !!error;
     resumos = (data ?? []) as Resumo[];
   }
   const linhas = linhasProgresso(resumos);
@@ -51,10 +48,13 @@ export default async function Progresso({ params, searchParams }: PageProps<"/[l
           <p className="text-lg text-texto-2">{d.conta.indisponivel}</p>
         ) : falhou ? (
           <p role="alert">{t.erro}</p>
-        ) : linhas.length === 0 ? (
+        ) : linhas.length === 0 && !atrasado ? (
           <p className="text-lg text-texto-2">{t.nenhum}</p>
         ) : (
-          <TabelaProgresso linhas={linhas} periodo={periodo} lang={lang} d={d} />
+          <>
+            {atrasado && <p role="status" className="text-texto-2">{t.atrasado}</p>}
+            <TabelaProgresso linhas={linhas} periodo={periodo} lang={lang} d={d} />
+          </>
         )}
         <p className="text-sm text-texto-3">{t.nota}</p>
       </main>
