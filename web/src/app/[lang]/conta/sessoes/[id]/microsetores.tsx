@@ -1,5 +1,6 @@
 import { type Grelha, segundos } from "@/lib/microsetores";
 import { deltaMs, type Sep, tempoVolta } from "@/lib/tempos";
+import { Cartao } from "../../../_painel/blocos";
 
 type Textos = {
   titulo: string; texto: string; ideal: string; idealTexto: string; melhor: string;
@@ -12,8 +13,7 @@ export function GrelhaMicrosetores({ g, t, sep }: { g: Grelha | null; t: Textos;
   if (!g) return null;
   const idx = Array.from({ length: g.n }, (_, i) => i);
   return (
-    <section className="flex flex-col gap-3 rounded-cartao border border-linha bg-superficie p-4 shadow-cartao sm:p-5" aria-labelledby="micro-titulo">
-      <h2 id="micro-titulo" className="font-titulo text-2xl font-bold">{t.titulo}</h2>
+    <Cartao titulo={t.titulo} idTitulo="micro-titulo">
       <p className="text-texto-2">{t.texto.replace("{n}", String(g.n))}</p>
       <p className="text-lg">
         {t.ideal}: <span className="font-titulo text-2xl tabular-nums text-roxo">{tempoVolta(g.ideal, sep)}</span>
@@ -60,6 +60,6 @@ export function GrelhaMicrosetores({ g, t, sep }: { g: Grelha | null; t: Textos;
           </tbody>
         </table>
       </div>
-    </section>
+    </Cartao>
   );
 }

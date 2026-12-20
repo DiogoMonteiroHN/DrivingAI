@@ -1,4 +1,5 @@
 import { desenho, type Mapa } from "@/lib/mapa";
+import { Cartao } from "../../../_painel/blocos";
 
 type Textos = { titulo: string; texto: string; partida: string; curvaLonga: string; descricao: string };
 
@@ -10,8 +11,7 @@ export function MapaPista({ escolhido, t }: { escolhido: { mapa: Mapa; volta: nu
     .replace("{volta}", String(escolhido.volta))
     .replace("{n}", String(d.curvas.length));
   return (
-    <section className="flex flex-col gap-3 rounded-cartao border border-linha bg-superficie p-4 shadow-cartao sm:p-5" aria-labelledby="mapa-titulo">
-      <h2 id="mapa-titulo" className="font-titulo text-2xl font-bold">{t.titulo}</h2>
+    <Cartao titulo={t.titulo} idTitulo="mapa-titulo">
       <p className="text-texto-2">{t.texto.replace("{volta}", String(escolhido.volta))}</p>
       <svg
         viewBox={`0 0 ${d.largura} ${d.altura}`}
@@ -36,6 +36,6 @@ export function MapaPista({ escolhido, t }: { escolhido: { mapa: Mapa; volta: nu
         ))}
       </svg>
       <p className="text-sm text-texto-3"><span aria-hidden="true">● </span>{t.partida}</p>
-    </section>
+    </Cartao>
   );
 }

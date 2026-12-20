@@ -71,7 +71,7 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
           {tipos[s.tipo_sessao] ?? s.tipo_sessao} · {t.quando}: {fmtData.format(new Date(s.created_at))}
         </p>
         <Resumo>
-          <CartaoResumo icone={Trophy} cor="roxo" rotulo={t.melhor} valor={tempoVolta(melhor, sep)} />
+          <CartaoResumo icone={Trophy} cor="roxo" rotulo={t.melhor} valor={tempoVolta(melhor, sep)} valorNaCor />
           <CartaoResumo icone={Flag} cor="texto-2" rotulo={t.resumo.voltas} valor={String(voltas.length)} />
           <CartaoResumo icone={CircleCheck} cor="verde" rotulo={t.resumo.validas} valor={String(voltas.filter((v) => v.valida).length)} />
         </Resumo>
