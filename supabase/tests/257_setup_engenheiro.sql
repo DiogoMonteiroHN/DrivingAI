@@ -52,7 +52,6 @@ begin
     $q$select public.pedir_setup_engenheiro('00000000-0000-0000-0000-0000000000e1')$q$,
     $q$select public.gastar_setup_engenheiro('00000000-0000-0000-0000-0000000000e1')$q$,
     $q$select public.dados_setup_engenheiro('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000001e1')$q$,
-    $q$select public.sugestao_setup_guardada('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000001e1')$q$,
     $q$select public.guardar_sugestao_setup('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000001e1', '{}', 'claude-opus-5-5')$q$
   ] loop
     assert pg_temp.erro(q) = '42501', 'piloto: ' || q;
@@ -123,8 +122,7 @@ begin
   assert public.guardar_sugestao_setup('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000001e1', '{"resumo": "1"}', 'claude-opus-5-5');
   assert public.guardar_sugestao_setup('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000001e1', '{"resumo": "2"}', 'claude-sonnet-5-5');
   assert (select count(*) from public.setup_sugestoes) = 1;
-  assert public.sugestao_setup_guardada('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000001e1') -> 'resposta' ->> 'resumo' = '2';
-  assert public.sugestao_setup_guardada('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000001e1') is null, 'de outro: nada';
+  assert (select resposta ->> 'resumo' from public.setup_sugestoes) = '2' and (select modelo from public.setup_sugestoes) = 'claude-sonnet-5-5';
   assert pg_temp.erro($q$select public.guardar_sugestao_setup('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000001e1', '[]', 'claude-opus-5-5')$q$) = '23514', 'resposta tem de ser um objeto';
   assert pg_temp.erro($q$select public.guardar_sugestao_setup('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000001e1', '{}', 'gpt')$q$) = '23514', 'modelo inválido';
 end $$;

@@ -144,18 +144,14 @@ Deno.serve(async (req) => {
         }
         return data?.user && !data.user.is_anonymous ? data.user.id : null;
       },
-      async guardada(user, session) {
-        const { data, error } = await admin.rpc("sugestao_setup_guardada", { p_user: user, p_session: session });
-        bd(error);
-        if (!data || typeof data !== "object") return null;
-        const g = data as { resposta?: unknown; modelo?: unknown; criada?: unknown };
-        return { resposta: g.resposta, modelo: String(g.modelo ?? ""), criada: String(g.criada ?? "") };
-      },
       async pedir(user) {
         const { data, error } = await admin.rpc("pedir_setup_engenheiro", { p_user: user });
         if (error?.code === "LR429") return "limite";
         bd(error);
         return data === "ok" ? "ok" : "plano";
+      },
+      async iaPronta() {
+        return (await configuracao()).chave !== null;
       },
       async gastar(user) {
         const { error } = await admin.rpc("gastar_setup_engenheiro", { p_user: user });

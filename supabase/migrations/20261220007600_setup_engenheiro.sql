@@ -9,7 +9,7 @@
 -- - Só os planos pagos (o mesmo critério do debrief e da voz: tem_plano_pago).
 -- - Limites (PROPOSTA do Claude, a afinar com o custo real no beta): por piloto, 3 pedidos
 --   por minuto e 10 respostas da IA por dia; todos, 300 respostas por hora (teto de custo).
--- - A última sugestão de cada sessão fica guardada (o piloto volta a vê-la sem pagar outra).
+-- - A última sugestão de cada sessão fica guardada (o site mostra-a ao piloto sem pagar outra).
 
 create table public.setup_sugestoes (
   session_id uuid primary key references public.sessions (id) on delete cascade,
@@ -63,7 +63,7 @@ begin
   perform public.subir_contador('setup:global', date_trunc('hour', now()), 1, 300);
 end $$;
 
--- Os dados da sessão para a IA: a sessão, as voltas (no máximo 80), a média por curva das
+-- Os dados da sessão para a IA: a sessão, as voltas (as últimas 80), a média por curva das
 -- voltas válidas (no máximo 60 curvas) e o setup atual (o da melhor volta válida com setup;
 -- sem ela, o da última volta com setup). null se a sessão não for deste piloto.
 create function public.dados_setup_engenheiro(p_user uuid, p_session uuid) returns jsonb
@@ -79,7 +79,7 @@ language sql stable security definer set search_path = '' as $$
       select jsonb_agg(jsonb_build_object(
         'numero', l.numero, 'tempo_ms', l.tempo_ms, 's1_ms', l.s1_ms, 's2_ms', l.s2_ms,
         's3_ms', l.s3_ms, 'valida', l.valida) order by l.numero)
-      from (select * from public.laps x where x.session_id = s.id order by x.numero limit 80) l
+      from (select * from public.laps x where x.session_id = s.id order by x.numero desc limit 80) l
     ), '[]'::jsonb),
     'curvas', coalesce((
       select jsonb_agg(c order by (c ->> 'curva')::int)
@@ -120,14 +120,6 @@ language sql stable security definer set search_path = '' as $$
   where p_user is not null and s.id = p_session and s.user_id = p_user
 $$;
 
--- A sugestão guardada desta sessão (null se não houver ou se a sessão não for deste piloto).
-create function public.sugestao_setup_guardada(p_user uuid, p_session uuid) returns jsonb
-language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('resposta', g.resposta, 'modelo', g.modelo, 'criada', g.created_at)
-  from public.setup_sugestoes g
-  where p_user is not null and g.session_id = p_session and g.user_id = p_user
-$$;
-
 -- Guarda (substitui) a sugestão da sessão. Só se a sessão for deste piloto.
 create function public.guardar_sugestao_setup(p_user uuid, p_session uuid, p_resposta jsonb, p_modelo text)
 returns boolean
@@ -149,11 +141,9 @@ revoke execute on function public.config_ia_servico() from public, anon, authent
 revoke execute on function public.pedir_setup_engenheiro(uuid) from public, anon, authenticated;
 revoke execute on function public.gastar_setup_engenheiro(uuid) from public, anon, authenticated;
 revoke execute on function public.dados_setup_engenheiro(uuid, uuid) from public, anon, authenticated;
-revoke execute on function public.sugestao_setup_guardada(uuid, uuid) from public, anon, authenticated;
 revoke execute on function public.guardar_sugestao_setup(uuid, uuid, jsonb, text) from public, anon, authenticated;
 grant execute on function public.config_ia_servico() to service_role;
 grant execute on function public.pedir_setup_engenheiro(uuid) to service_role;
 grant execute on function public.gastar_setup_engenheiro(uuid) to service_role;
 grant execute on function public.dados_setup_engenheiro(uuid, uuid) to service_role;
-grant execute on function public.sugestao_setup_guardada(uuid, uuid) to service_role;
 grant execute on function public.guardar_sugestao_setup(uuid, uuid, jsonb, text) to service_role;
