@@ -86,7 +86,25 @@ pub struct Pipeline {
     /// sessão nova e ao fechar a app, mesmo sem volta à espera (o que acontece depois da
     /// última volta fechada — uma batida e abandono — também conta).
     licenca_fim: Vec<(u32, ResumoLicenca)>,
+    /// Plano de corrida (3.13): já dito nesta sessão, ou a partida já começou (semáforos).
+    plano_feito: bool,
+    /// O que o jogo disse da corrida (último pacote de sessão), à espera de o carro estar
+    /// parado na grelha.
+    plano_info: Option<drivingai_engineer::RaceInfo>,
+    /// Já chegou telemetria do carro (a velocidade é a verdadeira, não o 0 de arranque).
+    velocidade_lida: bool,
+    /// Volta em que o jogo diz que o piloto está (`m_currentLapNum`).
+    volta_jogo: Option<u8>,
+    /// O plano foi a última coisa entregue à voz (para o cortar se a partida começar).
+    plano_a_falar: bool,
+    /// Cortar a voz da conversa já (o plano estava a falar e a partida começou).
+    cortar_conversa: bool,
+    /// Plano de corrida pronto para a voz da conversa.
+    briefing: Vec<String>,
 }
+
+/// Abaixo disto (km/h) o carro está parado (briefings, plano de corrida).
+const PARADO_KMH: u16 = 5;
 
 /// Distância (m) na volta seguinte a partir da qual a volta fechada já não volta atrás
 /// (os flashbacks do jogo só recuam alguns segundos).
@@ -188,6 +206,13 @@ impl Pipeline {
             session_corners: Vec::new(),
             licenca: ContagemLicenca::new(),
             licenca_fim: Vec::new(),
+            plano_feito: false,
+            plano_info: None,
+            velocidade_lida: false,
+            volta_jogo: None,
+            plano_a_falar: false,
+            cortar_conversa: false,
+            briefing: Vec::new(),
             talk_events: std::collections::VecDeque::new(),
         }
     }
@@ -245,6 +270,15 @@ impl Pipeline {
                 .min(30_000);
             self.speaking_until_ms = now_ms.saturating_add(ms.max(1));
         }
+    }
+
+    /// A voz da conversa (briefing, plano de corrida, resumo) começou agora e dura isto: a
+    /// voz fica ocupada até lá (o árbitro não fala por cima). Até 60 s.
+    pub fn set_conversation_duration(&mut self, now_ms: u64, duration: std::time::Duration) {
+        let ms = u64::try_from(duration.as_millis())
+            .unwrap_or(u64::MAX)
+            .min(60_000);
+        self.speaking_until_ms = now_ms.saturating_add(ms.max(1));
     }
 
     /// Pode-se falar de coisas que não são tempo real (briefing): o carro está na garagem ou
@@ -316,11 +350,16 @@ impl Pipeline {
                     self.track_path(l.cars[i].current_lap_num, l.cars[i].lap_distance_m);
                     self.garagem.0 = Some(l.cars[i].driver_status);
                     self.garagem.1 = l.cars[i].pit_status;
+                    self.volta_jogo = Some(l.cars[i].current_lap_num);
                 }
             }
             Packet::CarTelemetry(t) => {
                 if let Some(i) = t.header.player_index() {
                     self.garagem.2 = t.cars[i].speed_kmh;
+                    self.velocidade_lida = true;
+                    if t.cars[i].speed_kmh >= PARADO_KMH {
+                        self.cut_plan_if_speaking(now_ms);
+                    }
                 }
             }
             _ => {}
@@ -377,6 +416,30 @@ impl Pipeline {
                 self.session_kind = kind;
                 self.apply_auto_mode();
             }
+            // Plano de corrida: guarda-se o que o jogo diz da corrida; diz-se no fim deste
+            // pacote, se o carro estiver mesmo parado na grelha (ver `maybe_race_plan`).
+            self.plano_info = (kind == SessionKind::Race && !self.plano_feito).then(|| {
+                drivingai_engineer::RaceInfo {
+                    total_laps: s.total_laps,
+                    pit_window: (s.pit_stop_window_ideal_lap, s.pit_stop_window_latest_lap),
+                    forecast: s
+                        .weather_forecast
+                        .iter()
+                        .filter(|f| f.session_type == s.session_type)
+                        .map(|f| (f.time_offset_min, f.weather, f.rain_percentage))
+                        .collect(),
+                    track_temp_c: s.track_temperature,
+                }
+            });
+        }
+        // Semáforos acesos ou apagados: a partida começou, o plano já não se diz.
+        if let Packet::Event(e) = &packet
+            && matches!(e.event, Event::StartLights { .. } | Event::LightsOut)
+        {
+            self.plano_feito = true;
+            self.plano_info = None;
+            self.briefing.clear();
+            self.cut_plan_if_speaking(now_ms);
         }
         // Botão do volante (evento BUTN). Os botões antes da corrida podem vir com o ano e
         // os números de imagem a 0 (bug do F1 25): não se usam esses campos aqui.
@@ -518,7 +581,56 @@ impl Pipeline {
             self.last_publish_ms = Some(now_ms);
             self.hub.publish(&self.snapshot());
         }
+        if out.is_empty() {
+            self.maybe_race_plan(now_ms);
+        } else {
+            self.plano_a_falar = false;
+        }
         out
+    }
+
+    /// Diz o plano de corrida se o carro está mesmo parado na grelha antes da partida:
+    /// telemetria e volta já lidas (nunca com o 0 de antes de chegar a telemetria), volta 1,
+    /// voz calada e nada mais dito neste pacote.
+    fn maybe_race_plan(&mut self, now_ms: u64) {
+        if self.plano_feito
+            || !self.velocidade_lida
+            || self.garagem.2 >= PARADO_KMH
+            || !self.volta_jogo.is_some_and(|l| l <= 1)
+            || now_ms < self.speaking_until_ms
+        {
+            return;
+        }
+        let Some(info) = self.plano_info.take() else {
+            return;
+        };
+        self.plano_feito = true;
+        if let Some(t) = drivingai_engineer::race_plan(&info) {
+            self.briefing.push(t);
+        }
+    }
+
+    /// A partida começou (semáforos, ou o carro a andar) com o plano ainda a falar: corta-o.
+    fn cut_plan_if_speaking(&mut self, now_ms: u64) {
+        if self.plano_a_falar && now_ms < self.speaking_until_ms {
+            self.cortar_conversa = true;
+            self.speaking_until_ms = now_ms;
+        }
+        self.plano_a_falar = false;
+    }
+
+    /// Briefing que não é tempo real (plano de corrida), para a voz da conversa.
+    pub fn take_briefing(&mut self) -> Vec<String> {
+        let b = std::mem::take(&mut self.briefing);
+        if !b.is_empty() {
+            self.plano_a_falar = true;
+        }
+        b
+    }
+
+    /// A app deve calar já a voz da conversa (o plano de corrida, a partida começou).
+    pub fn take_cut_conversation(&mut self) -> bool {
+        std::mem::take(&mut self.cortar_conversa)
     }
 
     fn on_talk(&mut self, ev: PttEvent, now_ms: u64) {
@@ -570,7 +682,6 @@ impl Pipeline {
         self.closed_laps.push_back(c);
     }
 
-    /// A volta à espera sai já (fim da sessão ou da app).
     /// Resumo por voz (PLANO §4.18). `ended`: o jogo disse que a sessão acabou ("Sessão
     /// terminada"); senão é um "Resumo até agora" (o jogo parou de enviar, pode ser pausa).
     /// Só se repete se, entretanto, se fecharem mais voltas. Fica na transcrição.
@@ -692,6 +803,12 @@ impl Pipeline {
         // A última volta da sessão anterior já não volta atrás.
         self.flush_closed_laps();
         self.licenca = ContagemLicenca::new();
+        self.plano_feito = false;
+        self.plano_info = None;
+        self.velocidade_lida = false;
+        self.volta_jogo = None;
+        self.plano_a_falar = false;
+        self.briefing.clear();
         self.session_corners.clear();
         self.summary_key = None;
         self.fatigue_at = None;

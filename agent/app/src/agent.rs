@@ -349,6 +349,13 @@ impl Agent {
                     s.last_packet = Some(Instant::now());
                     let n = n.min(drivingai_recording::MAX_DATAGRAM);
                     let decs = s.pipe.on_datagram(&buf[..n], now_ms);
+                    // A partida começou com o plano de corrida ainda a falar: cala-o antes
+                    // de dizer o que vem a seguir (um aviso da partida não se corta).
+                    if s.pipe.take_cut_conversation() {
+                        self.speaker.stop();
+                        self.log
+                            .info("engenheiro", "plano de corrida cortado: partida");
+                    }
                     for d in decs {
                         let (Decision::Say(m) | Decision::Interrupt(m)) = d;
                         let said = self.plan_speech(&mut s, &m.text);
@@ -371,6 +378,20 @@ impl Agent {
                         s.pipe.set_speech_duration(now_ms, said.duration());
                         self.speaker.say(said);
                         self.log.info("engenheiro", "resumo do fim da sessão");
+                        s.last_radio = texto;
+                    }
+                    // Plano de corrida antes da partida (não é tempo real: voz da conversa).
+                    // (Com o detalhe mínimo não se diz, como os outros briefings.)
+                    let minimo = s.pipe.prefs_mut().detail == drivingai_engineer::Detail::Minimal;
+                    for texto in s.pipe.take_briefing() {
+                        if minimo {
+                            continue;
+                        }
+                        let said = self.plan_conversation(&mut s, &texto);
+                        s.pipe
+                            .set_conversation_duration(now_ms, said.duration() + GENERATED_MARGIN);
+                        self.speaker.say(said);
+                        self.log.info("engenheiro", "plano de corrida");
                         s.last_radio = texto;
                     }
                     // Voltas fechadas: seguem para outra thread (comprimir e guardar nunca
@@ -540,7 +561,8 @@ impl Agent {
             return false;
         }
         let said = self.plan_conversation(&mut s, text);
-        s.pipe.set_speech_duration(now_ms, said.duration());
+        s.pipe
+            .set_conversation_duration(now_ms, said.duration() + GENERATED_MARGIN);
         self.speaker.say(said);
         s.last_radio = text.to_string();
         true
