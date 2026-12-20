@@ -1,0 +1,2 @@
+{"modelo": "gemini-3-1-flash-tts", "frases": ["Rádio. Ouves-me?", "Alto e bom som.", "Pneus a entrar na janela.", "O carro está a pedir mais.", "Calma. Trava na placa dos cem.", "Entendido.", "Setor dois. Verde.", "Prepara-te.", "Dois mil e vinte e sete."], "estimado": 0.00613, "saldo_antes": 2.572406, "saldo_depois": 22.303326, "gasto": -19.73092}
+{"modelo": "gemini-3-1-flash-tts", "frases": ["Prepara-te.", "Dois mil e vinte e sete."], "estimado": 0.00122, "saldo_antes": 22.063681, "saldo_depois": 21.974291, "gasto": 0.08939}
