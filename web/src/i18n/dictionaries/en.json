@@ -253,7 +253,9 @@
         "internacional-a": "International A",
         "elite": "Elite Licence"
       },
-      "nota": "Provisional values: points and requirements will be fine-tuned during the beta. Your licence is private: only you can see it. Only what you record with LapsMate counts."
+      "nota": "Provisional values: points and requirements will be fine-tuned during the beta. Your licence is private: only you can see it. Only what you record with LapsMate counts.",
+      "faltaPontosUm": "1 more point",
+      "faltaCorridasUm": "1 more clean race"
     }
   }
 }

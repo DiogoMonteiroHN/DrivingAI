@@ -8,6 +8,7 @@
 
 mod agent;
 mod conta;
+mod preferencias;
 mod voltas;
 
 use std::path::PathBuf;
@@ -305,6 +306,7 @@ fn main() {
     if let Some(tx) = voltas::iniciar(log.clone(), conta.clone()) {
         agent.set_lap_sink(tx);
     }
+    preferencias::iniciar(log.clone(), conta.clone(), agent.clone());
 
     let result = tauri::Builder::default()
         // Uma só cópia: abrir de novo mostra a janela que já existe (uma porta UDP, um ícone).

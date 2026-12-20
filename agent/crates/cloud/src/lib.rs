@@ -344,6 +344,7 @@ pub fn enviar_pendentes(
 }
 
 pub mod conta;
+pub mod preferencias;
 pub mod voltas;
 
 #[cfg(test)]
