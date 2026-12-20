@@ -128,12 +128,25 @@ test("ignorados: outros tipos, primeiro pagamento por acabar, subscrição que j
   assert.deepEqual([...f.aplicadas, ...g.aplicadas, ...h.aplicadas], []);
 });
 
-test("preço que não é nosso: anomalia, plano não muda", async () => {
+test("preço que não é nosso: subir não aplica; descer aplica sempre (mantém o plano)", async () => {
   const f = falso(SUB("active", "price_OUTRO"));
   const p = await pedido(EV("customer.subscription.updated", SUB()));
   assert.equal((await handle(p.corpo, p.assinatura, f.deps)).corpo.resultado, "anomalia");
   assert.ok(f.chamadas.includes("anomalia preco_desconhecido"));
   assert.deepEqual(f.aplicadas, []);
+  const g = falso(SUB("canceled", "price_OUTRO"));
+  const q = await pedido(EV("customer.subscription.deleted", SUB("canceled"), "evt_7"));
+  assert.equal((await handle(q.corpo, q.assinatura, g.deps)).corpo.resultado, "aplicado");
+  assert.equal(g.aplicadas[0].estado, "cancelada");
+  assert.equal(g.aplicadas[0].plano, null);
+  assert.ok(g.chamadas.includes("anomalia preco_desconhecido"));
+});
+
+test("evento em modo real: ignorado, nada lido nem aplicado", async () => {
+  const f = falso();
+  const p = await pedido({ ...EV("customer.subscription.updated", SUB()), livemode: true });
+  assert.equal((await handle(p.corpo, p.assinatura, f.deps)).corpo.resultado, "ignorado");
+  assert.deepEqual(f.chamadas, []);
 });
 
 test("evento mal formado: 400; falha da base de dados: 500 (o Stripe volta a tentar)", async () => {

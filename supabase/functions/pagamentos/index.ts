@@ -91,6 +91,14 @@ Deno.serve(async (req) => {
       });
       return { status: res.status, json: await res.json().catch(() => null) };
     },
+    async stripeGet(caminho) {
+      const res = await fetch(`https://api.stripe.com${caminho}`, {
+        headers: { Authorization: `Bearer ${CHAVE}` },
+        signal: AbortSignal.timeout(15_000),
+      });
+      return { status: res.status, json: await res.json().catch(() => null) };
+    },
+    agora: () => Date.now(),
   }).catch((e) => {
     console.error("pagamentos: falhou", e instanceof Error ? e.message.slice(0, 200) : "erro");
     return { status: 500, corpo: { ok: false, erro: "falhou" } };

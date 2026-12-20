@@ -558,7 +558,7 @@
       "titulo": "My plan",
       "atual": "Current plan",
       "modoTeste": "Payments in test mode: no card is charged.",
-      "pagamentoOk": "Payment complete. Your plan changes as soon as Stripe confirms it (usually within seconds).",
+      "pagamentoOk": "If you completed the payment, your plan changes as soon as Stripe confirms it (usually within seconds).",
       "pagamentoCancelado": "Payment cancelled. Nothing was charged.",
       "nomes": {
         "gratis": "Free",

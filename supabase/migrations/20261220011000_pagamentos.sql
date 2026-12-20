@@ -37,7 +37,7 @@ create table public.pagamentos_anomalias (
   evento_id text check (evento_id ~ '^evt_[A-Za-z0-9]{1,250}$'),
   user_id uuid references public.profiles (id) on delete set null,
   motivo text not null check (motivo in ('duas_subscricoes', 'cliente_de_outra_conta', 'sem_conta',
-    'pais_nao_vendavel', 'preco_desconhecido', 'subscricao_sem_conta')),
+    'pais_nao_vendavel', 'preco_desconhecido', 'subscricao_sem_conta', 'cliente_diferente')),
   detalhe jsonb not null default '{}' check (pg_column_size(detalhe) < 4096),
   resolvida_em timestamptz
 );
@@ -109,7 +109,9 @@ begin
 end $$;
 
 -- Aplica o estado de uma subscrição lido ao Stripe. Devolve 'aplicado', 'repetido',
--- 'antigo' ou 'anomalia'.
+-- 'antigo' ou 'anomalia'. Um evento de cada vez por conta (trinco), para que duas entregas
+-- em paralelo não se sobreponham. Plano e período nulos só para descer (cancelada ou
+-- pagamento em falta) uma subscrição cujo preço já não reconhecemos: mantém os atuais.
 create function public.aplicar_subscricao_stripe(
   p_evento text, p_tipo text, p_user uuid, p_customer text, p_sub text, p_estado text,
   p_plano text, p_periodo text, p_renova_em timestamptz, p_cancelar_no_fim boolean, p_lido_em timestamptz
@@ -121,8 +123,13 @@ declare
   v_res text := 'aplicado';
 begin
   if p_estado not in ('ativa', 'teste', 'pagamento_falhou', 'cancelada')
-     or p_plano not in ('pro', 'equipa') or p_periodo not in ('mensal', 'anual') then
+     or (p_plano is null) <> (p_periodo is null)
+     or (p_plano is not null and (p_plano not in ('pro', 'equipa') or p_periodo not in ('mensal', 'anual')))
+     or (p_plano is null and p_estado in ('ativa', 'teste')) then
     raise exception 'valores inválidos' using errcode = '22023';
+  end if;
+  if p_user is not null then
+    perform pg_advisory_xact_lock(hashtextextended('subscricao:' || p_user::text, 0));
   end if;
   -- Idempotência: o mesmo evento só conta uma vez.
   insert into public.stripe_eventos (id, tipo, resultado) values (p_evento, p_tipo, 'aplicado')
@@ -138,7 +145,12 @@ begin
   else
     -- O cliente tem de ser o desta conta (ou ainda não estar ligado a nenhuma).
     select user_id into dono from public.stripe_clientes where customer_id = p_customer;
-    if dono is not null and dono <> p_user then
+    if dono is null and exists (select 1 from public.stripe_clientes where user_id = p_user) then
+      -- A conta já tem outro cliente: o portal abriria o antigo e o piloto não geria esta.
+      v_res := 'anomalia';
+      insert into public.pagamentos_anomalias (evento_id, user_id, motivo, detalhe)
+      values (p_evento, p_user, 'cliente_diferente', jsonb_build_object('subscricao', p_sub, 'cliente', p_customer));
+    elsif dono is not null and dono <> p_user then
       v_res := 'anomalia';
       insert into public.pagamentos_anomalias (evento_id, user_id, motivo, detalhe)
       values (p_evento, p_user, 'cliente_de_outra_conta', jsonb_build_object('subscricao', p_sub, 'cliente', p_customer));
@@ -157,20 +169,29 @@ begin
         end if;
       elsif found and atual.lido_stripe_em is not null and atual.lido_stripe_em > p_lido_em then
         v_res := 'antigo';
+      elsif p_plano is null and not found then
+        -- Descer sem saber o plano, e não há nada para descer.
+        v_res := 'antigo';
       end if;
       if v_res = 'aplicado' then
         insert into public.subscriptions (user_id, fornecedor, estado, plano, renova_em,
           stripe_subscription_id, stripe_customer_id, periodo, cancelar_no_fim, lido_stripe_em)
-        values (p_user, 'stripe', p_estado, p_plano, p_renova_em, p_sub, p_customer, p_periodo,
-          coalesce(p_cancelar_no_fim, false), p_lido_em)
+        values (p_user, 'stripe', p_estado, coalesce(p_plano, atual.plano), p_renova_em, p_sub, p_customer,
+          coalesce(p_periodo, atual.periodo), coalesce(p_cancelar_no_fim, false), p_lido_em)
         on conflict (user_id) do update set
           estado = excluded.estado, plano = excluded.plano, renova_em = excluded.renova_em,
           stripe_subscription_id = excluded.stripe_subscription_id,
           stripe_customer_id = excluded.stripe_customer_id, periodo = excluded.periodo,
-          cancelar_no_fim = excluded.cancelar_no_fim, lido_stripe_em = excluded.lido_stripe_em;
-        update public.profiles
-          set plano = case when p_estado in ('ativa', 'teste') then p_plano else 'gratis' end
-          where id = p_user;
+          cancelar_no_fim = excluded.cancelar_no_fim, lido_stripe_em = excluded.lido_stripe_em
+        where public.subscriptions.lido_stripe_em is null
+          or public.subscriptions.lido_stripe_em <= excluded.lido_stripe_em;
+        if not found then
+          v_res := 'antigo';
+        else
+          update public.profiles
+            set plano = case when p_estado in ('ativa', 'teste') then coalesce(p_plano, atual.plano) else 'gratis' end
+            where id = p_user;
+        end if;
       end if;
     end if;
   end if;

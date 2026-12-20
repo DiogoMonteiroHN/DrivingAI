@@ -558,7 +558,7 @@
       "titulo": "Mi plan",
       "atual": "Plan actual",
       "modoTeste": "Pagos en modo de prueba: no se cobra ninguna tarjeta.",
-      "pagamentoOk": "Pago completado. El plan cambia en cuanto Stripe lo confirme (normalmente en segundos).",
+      "pagamentoOk": "Si has completado el pago, el plan cambia en cuanto Stripe lo confirme (normalmente en segundos).",
       "pagamentoCancelado": "Pago cancelado. No se ha cobrado nada.",
       "nomes": {
         "gratis": "Gratis",

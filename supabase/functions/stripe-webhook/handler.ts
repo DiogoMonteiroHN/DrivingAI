@@ -1,8 +1,8 @@
 // Webhook do Stripe (passo 4.1): única fonte de verdade do plano do piloto.
 // 1) assinatura verificada; 2) a subscrição volta a ler-se ao Stripe (não se confia na
 // ordem nem no conteúdo do evento); 3) a base de dados aplica de forma idempotente.
-// Respostas: 400 assinatura/forma inválida (o Stripe não insiste); 500 falha nossa ou do
-// Stripe (o Stripe volta a tentar); 200 tratado ou ignorado.
+// Respostas: 400 assinatura/forma inválida; 500 falha nossa ou do Stripe; 200 tratado ou
+// ignorado. O Stripe volta a tentar tudo o que não é 2xx (o 400 também, até desistir).
 
 import { assinaturaValida, estadoDoStripe, lerSubscricao, planoDoPreco, type Precos } from "../_shared/stripe.ts";
 
@@ -18,7 +18,7 @@ export interface Deps {
   paisVendavel(pais: string): Promise<boolean>;
   aplicar(a: {
     evento: string; tipo: string; userId: string | null; cliente: string; subscricao: string;
-    estado: string; plano: string; periodo: string; renovaEm: string | null; cancelarNoFim: boolean; lidoEm: string;
+    estado: string; plano: string | null; periodo: string | null; renovaEm: string | null; cancelarNoFim: boolean; lidoEm: string;
   }): Promise<Resultado>;
   /** Regista um evento sem efeito no plano; true se é novo. */
   registarEvento(id: string, tipo: string, resultado: "ignorado" | "anomalia"): Promise<boolean>;
@@ -72,20 +72,16 @@ export async function handle(corpo: string, assinatura: string | null, deps: Dep
   if (typeof id !== "string" || !EVT.test(id) || typeof tipo !== "string" || tipo.length > 100 || !o) {
     return falha(400, "evento inválido");
   }
+  // Só modo de teste: um evento real não se aplica (a chave de teste nem o leria).
+  if (ev?.livemode === true) {
+    console.error("stripe-webhook: evento em modo real ignorado");
+    return ok("ignorado");
+  }
   try {
     const sub = subscricaoDoEvento(tipo, o);
     if (!sub) {
       await deps.registarEvento(id, tipo, "ignorado");
       return ok("ignorado");
-    }
-    // Só se vende onde a loja está aberta: um pagamento com morada de faturação de fora
-    // cancela a subscrição de imediato (o reembolso, se houver, faz-se à mão).
-    if (tipo === "checkout.session.completed") {
-      const pais = objeto(objeto(o.customer_details)?.address)?.country;
-      if (typeof pais !== "string" || !/^[A-Z]{2}$/.test(pais) || !(await deps.paisVendavel(pais))) {
-        await deps.cancelarSubscricao(sub);
-        await deps.anomalia(id, null, "pais_nao_vendavel", { subscricao: sub, pais: typeof pais === "string" ? pais.slice(0, 2) : null });
-      }
     }
     const fresca = await deps.buscarSubscricao(sub);
     if (fresca === null) {
@@ -94,22 +90,36 @@ export async function handle(corpo: string, assinatura: string | null, deps: Dep
     }
     const s = lerSubscricao(fresca);
     if (!s) return falha(500, "subscrição com forma inesperada");
-    const estado = estadoDoStripe(s.estadoStripe);
+    let estado = estadoDoStripe(s.estadoStripe);
+    // Só se vende onde a loja está aberta: um pagamento com morada de faturação de fora
+    // cancela a subscrição de imediato (o reembolso, se houver, faz-se à mão).
+    if (tipo === "checkout.session.completed") {
+      const pais = objeto(objeto(o.customer_details)?.address)?.country;
+      if (typeof pais !== "string" || !/^[A-Z]{2}$/.test(pais) || !(await deps.paisVendavel(pais))) {
+        await deps.cancelarSubscricao(sub);
+        await deps.anomalia(id, s.userId, "pais_nao_vendavel", { subscricao: sub, pais: typeof pais === "string" ? pais.slice(0, 2) : null });
+        estado = "cancelada";
+      }
+    }
     if (!estado) {
       // Ex.: primeiro pagamento ainda por acabar ("incomplete"): espera pelo próximo evento.
       await deps.registarEvento(id, tipo, "ignorado");
       return ok("ignorado");
     }
     const pp = planoDoPreco(s.preco, deps.precos);
+    const desce = estado === "cancelada" || estado === "pagamento_falhou";
     if (!pp || s.quantidade !== 1) {
-      if (await deps.registarEvento(id, tipo, "anomalia")) {
-        await deps.anomalia(id, s.userId, "preco_desconhecido", { subscricao: s.id, preco: s.preco, quantidade: s.quantidade });
+      // A anomalia regista-se sempre (o índice da base de dados não a repete).
+      await deps.anomalia(id, s.userId, "preco_desconhecido", { subscricao: s.id, preco: s.preco, quantidade: s.quantidade });
+      if (!desce) {
+        // Subir exige um preço nosso; descer nunca fica preso por causa do preço.
+        await deps.registarEvento(id, tipo, "anomalia");
+        return ok("anomalia");
       }
-      return ok("anomalia");
     }
     const r = await deps.aplicar({
       evento: id, tipo, userId: s.userId, cliente: s.cliente, subscricao: s.id, estado,
-      plano: pp.plano, periodo: pp.periodo, renovaEm: s.renovaEm, cancelarNoFim: s.cancelarNoFim,
+      plano: pp && s.quantidade === 1 ? pp.plano : null, periodo: pp && s.quantidade === 1 ? pp.periodo : null, renovaEm: s.renovaEm, cancelarNoFim: s.cancelarNoFim,
       lidoEm: new Date(deps.agora()).toISOString(),
     });
     return ok(r);

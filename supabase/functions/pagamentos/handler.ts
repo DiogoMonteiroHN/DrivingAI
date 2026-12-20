@@ -14,7 +14,13 @@ export interface Deps {
   ligarCliente(userId: string, cliente: string): Promise<string>;
   /** POST à API do Stripe; devolve o estado HTTP e o JSON. */
   stripe(caminho: string, corpo: string, chaveIdempotencia?: string): Promise<{ status: number; json: unknown }>;
+  /** GET à API do Stripe. */
+  stripeGet(caminho: string): Promise<{ status: number; json: unknown }>;
+  agora: () => number;
 }
+
+/** Estados do Stripe que contam como "já tem uma subscrição" (não deixar pagar outra). */
+const EM_CURSO = new Set(["active", "trialing", "past_due", "unpaid", "incomplete", "paused"]);
 
 export type Resposta = { status: number; corpo: Record<string, unknown> };
 const LINGUAS = new Set(["pt", "br", "es", "en"]);
@@ -70,7 +76,15 @@ export async function handle(user: { id: string; email: string | null } | null, 
     }
     cliente = await deps.ligarCliente(user.id, id);
   }
+  // O Stripe é quem sabe: se o cliente já tem uma subscrição em curso (ex.: um pagamento
+  // noutro separador que o webhook ainda não tratou), não se abre outro.
+  const subs = await deps.stripeGet(`/v1/subscriptions?${formulario({ customer: cliente, status: "all", limit: 20 })}`);
+  const lista = (subs.json as { data?: unknown[] } | null)?.data;
+  if (subs.status !== 200 || !Array.isArray(lista)) return r(502, { ok: false, erro: "stripe" });
+  if (lista.some((x) => EM_CURSO.has(String((x as Record<string, unknown>)?.status)))) return r(409, { ok: false, erro: "ja_tem" });
   const res = await deps.stripe("/v1/checkout/sessions", formulario({
+    // A sessão expira cedo (o mínimo do Stripe são 30 min) para não ficarem pagamentos abertos.
+    expires_at: Math.floor(deps.agora() / 1000) + 30 * 60 + 60,
     mode: "subscription",
     customer: cliente,
     client_reference_id: user.id,

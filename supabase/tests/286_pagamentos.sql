@@ -94,6 +94,15 @@ begin
   perform public.registar_anomalia_pagamento('evt_11', null, 'pais_nao_vendavel', '{}');
   perform public.registar_anomalia_pagamento('evt_11', null, 'pais_nao_vendavel', '{}');
   assert (select count(*) from public.pagamentos_anomalias where evento_id = 'evt_11') = 1, 'anomalia repetida conta uma vez';
+  -- Preço que já não reconhecemos: descer aplica (mantém o plano); subir sem plano é inválido.
+  assert public.aplicar_subscricao_stripe('evt_12', 'customer.subscription.updated', '00000000-0000-0000-0000-0000000286a1', 'cus_a', 'sub_a', 'cancelada', null, null, now(), false, now() + interval '6 minutes') = 'aplicado', 'descer sem preço';
+  assert (select estado = 'cancelada' and plano = 'pro' and periodo = 'anual' from public.subscriptions where user_id = '00000000-0000-0000-0000-0000000286a1'), 'mantém plano e período';
+  assert (select plano from public.profiles where id = '00000000-0000-0000-0000-0000000286a1') = 'gratis', 'perfil grátis';
+  assert pg_temp.sqlstate($q$select public.aplicar_subscricao_stripe('evt_13', 't', '00000000-0000-0000-0000-0000000286a1', 'cus_a', 'sub_a', 'ativa', null, null, now(), false, now())$q$) = '22023', 'subir sem plano';
+  assert public.aplicar_subscricao_stripe('evt_14', 't', '00000000-0000-0000-0000-0000000286a3', 'cus_c', 'sub_e', 'cancelada', null, null, now(), false, now()) = 'antigo', 'descer sem nada para descer';
+  -- Conta com um cliente e subscrição de outro cliente novo: anomalia.
+  assert public.aplicar_subscricao_stripe('evt_15', 't', '00000000-0000-0000-0000-0000000286a1', 'cus_novo', 'sub_a', 'ativa', 'pro', 'mensal', now(), false, now() + interval '7 minutes') = 'anomalia', 'cliente diferente';
+  assert (select count(*) from public.pagamentos_anomalias where motivo = 'cliente_diferente') = 1, 'anomalia cliente diferente';
   assert public.registar_evento_stripe('evt_10', 'invoice.paid', 'ignorado'), 'novo';
   assert not public.registar_evento_stripe('evt_10', 'invoice.paid', 'ignorado'), 'repetido';
 end $$;

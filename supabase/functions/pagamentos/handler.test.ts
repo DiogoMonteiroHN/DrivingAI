@@ -21,6 +21,11 @@ function falso(o: Partial<Deps> = {}) {
       if (caminho === "/v1/checkout/sessions") return { status: 200, json: { url: "https://checkout.stripe.com/c/pay/cs_test_1" } };
       return { status: 200, json: { url: "https://billing.stripe.com/p/session/x" } };
     },
+    async stripeGet(caminho) {
+      pedidos.push({ caminho, corpo: new URLSearchParams(caminho.split("?")[1] ?? "") });
+      return { status: 200, json: { data: [] } };
+    },
+    agora: () => 1_800_000_000_000,
     ...o,
   };
   return { deps, pedidos };
@@ -47,7 +52,9 @@ test("checkout: cria o cliente uma vez e a sessão com os dados certos", async (
   const f = falso();
   const r = await handle(USER, { acao: "checkout", plano: "pro", periodo: "anual", lang: "br" }, f.deps);
   assert.deepEqual(r, { status: 200, corpo: { ok: true, url: "https://checkout.stripe.com/c/pay/cs_test_1" } });
-  const [c, s] = f.pedidos;
+  const [c, l, s] = f.pedidos;
+  assert.equal(l.corpo.get("customer"), "cus_novo");
+  assert.equal(l.corpo.get("status"), "all");
   assert.equal(c.caminho, "/v1/customers");
   assert.equal(c.chave, `lapsmate-cliente-${USER.id}`);
   assert.equal(c.corpo.get("metadata[user_id]"), USER.id);
@@ -61,6 +68,7 @@ test("checkout: cria o cliente uma vez e a sessão com os dados certos", async (
   assert.equal(s.corpo.get("billing_address_collection"), "required");
   assert.equal(s.corpo.get("locale"), "pt-BR");
   assert.equal(s.corpo.get("success_url"), "https://lapsmate.com/br/conta/plano?pagamento=ok");
+  assert.equal(s.corpo.get("expires_at"), String(1_800_000_000 + 1860));
   // Segunda vez: o cliente já existe.
   await handle(USER, { acao: "checkout", plano: "pro", periodo: "mensal", lang: "pt" }, f.deps);
   assert.equal(f.pedidos.filter((p) => p.caminho === "/v1/customers").length, 1);
@@ -76,6 +84,17 @@ test("checkout recusado: já tem, país, plano errado, língua, limite", async (
   assert.equal((await handle(USER, base, falso({ allow: async () => false }).deps)).status, 429);
   assert.equal((await handle(USER, { acao: "outra" }, falso().deps)).status, 400);
   assert.equal((await handle(USER, null, falso().deps)).status, 400);
+});
+
+test("o Stripe diz que o cliente já tem subscrição em curso: não abre outra", async () => {
+  const f = falso({ cliente: async () => "cus_1", stripeGet: async () => ({ status: 200, json: { data: [{ status: "incomplete" }] } }) });
+  const r = await handle(USER, { acao: "checkout", plano: "pro", periodo: "mensal", lang: "pt" }, f.deps);
+  assert.equal(r.status, 409);
+  assert.ok(!f.pedidos.some((p) => p.caminho === "/v1/checkout/sessions"));
+  const g = falso({ cliente: async () => "cus_1", stripeGet: async () => ({ status: 200, json: { data: [{ status: "canceled" }] } }) });
+  assert.equal((await handle(USER, { acao: "checkout", plano: "pro", periodo: "mensal", lang: "pt" }, g.deps)).status, 200);
+  const h = falso({ cliente: async () => "cus_1", stripeGet: async () => ({ status: 500, json: null }) });
+  assert.equal((await handle(USER, { acao: "checkout", plano: "pro", periodo: "mensal", lang: "pt" }, h.deps)).status, 502);
 });
 
 test("endereço devolvido que não é do Stripe: recusado", async () => {
