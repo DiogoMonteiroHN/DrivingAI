@@ -369,8 +369,12 @@ impl Agent {
                         let said = self.plan_speech(&mut s, &m.text);
                         // Voz ES/EN e frase não gravada nessa língua: não se diz (a voz gerada
                         // leria o texto português); fica contada para a tarefa das vozes.
+                        // O árbitro já a deu como dita: duração zero liberta-o já (senão
+                        // ficava calado o tempo estimado da frase). Limitação: o "repete" e o
+                        // ecrã ao vivo ainda mostram esta frase.
                         if !s.voz_le_pt && matches!(said, Speech::Generated { .. }) {
                             s.caladas = s.caladas.saturating_add(1);
+                            s.pipe.set_speech_duration(now_ms, Duration::ZERO);
                             continue;
                         }
                         // A duração diz ao árbitro quando a voz acaba. A voz gerada demora
@@ -475,7 +479,8 @@ impl Agent {
                         // agora", uma vez (numa só mensagem). Se o jogo voltar a meio, a
                         // primeira mensagem nova corta-o: é o que se quer.
                         let resumo = s.pipe.session_summary(false);
-                        if !resumo.is_empty() {
+                        // Escrito em português: só com voz PT até haver tradução.
+                        if !resumo.is_empty() && s.voz_le_pt {
                             let texto = resumo.join(" ");
                             let said = self.plan_conversation(&mut s, &texto);
                             self.speaker.say(said);
@@ -509,9 +514,12 @@ impl Agent {
             voz_velocidade: prefs.voice_rate_pct,
             voz_volume: prefs.voice_volume_pct,
             voz_estado: {
-                let mut nota = self.voice_note(&s.library_note);
+                let mut nota = self.voice_note(&s.library_note, s.voz_le_pt);
                 if s.caladas > 0 {
-                    nota.push_str(&format!(" · {} frases por gravar nesta língua", s.caladas));
+                    nota.push_str(&format!(
+                        " · {} mensagens por dizer (não gravadas nesta língua)",
+                        s.caladas
+                    ));
                 }
                 nota
             },
@@ -603,13 +611,16 @@ impl Agent {
         }
     }
 
-    fn voice_note(&self, library_note: &str) -> String {
+    /// `voz_le_pt`: com voz ES/EN a voz gerada não se usa (o erro dela não interessa).
+    fn voice_note(&self, library_note: &str, voz_le_pt: bool) -> String {
         let v = self.speaker.state();
         if let Some(e) = v.device_error {
             return format!("Sem saída de som: {e}");
         }
         let mut note = library_note.to_string();
-        if let Some(e) = v.synth_error {
+        if let Some(e) = v.synth_error
+            && voz_le_pt
+        {
             note.push_str(&format!(" · frases novas sem voz: {e}"));
         }
         if v.silent > 0 {
@@ -784,7 +795,15 @@ impl Agent {
                 "Reinstala o LapsMate para repor a voz gravada.".into(),
             )
         });
+        let voz_le_pt = self.lock().voz_le_pt;
         out.push(match &v.synth_error {
+            // ES/EN: o texto do engenheiro é português; só se dizem frases gravadas.
+            _ if !voz_le_pt => (
+                "Voz gerada na hora",
+                "verde",
+                "não se usa nesta língua: o engenheiro só diz frases gravadas".into(),
+                String::new(),
+            ),
             None => (
                 "Voz gerada na hora",
                 "verde",

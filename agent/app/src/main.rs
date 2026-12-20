@@ -56,7 +56,15 @@ fn lingua_guardada() -> (&'static str, bool) {
 /// tempo real, fica por dizer até haver tradução; ver `agent.rs`, `voz_le_pt`).
 fn lingua_da_voz(escolhida: &'static str) -> &'static str {
     const FALADAS: [&str; 4] = ["pt-PT", "pt-BR", "es-ES", "en-GB"];
-    if FALADAS.contains(&escolhida) && voice_dir(escolhida).is_some() {
+    let Some(dir) = voice_dir(escolhida).filter(|_| FALADAS.contains(&escolhida)) else {
+        return "pt-PT";
+    };
+    // ES e EN dependem da biblioteca gravada (sem ela ficariam mudos): tem de carregar e ser
+    // da língua pedida; senão PT-PT.
+    if drivingai_voice::reads_portuguese_text(escolhida)
+        || drivingai_voice::Library::load(&dir)
+            .is_ok_and(|l| l.language().eq_ignore_ascii_case(escolhida) && !l.is_empty())
+    {
         escolhida
     } else {
         "pt-PT"
