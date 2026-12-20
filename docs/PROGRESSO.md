@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**13 de 63 passos feitos** · 11 em curso · 39 por fazer · progresso médio **28%** (média simples: todos os passos pesam o mesmo).
+**13 de 63 passos feitos** · 17 em curso · 33 por fazer · progresso médio **33%** (média simples: todos os passos pesam o mesmo).
 
-`██████░░░░░░░░░░░░░░` 28%
+`███████░░░░░░░░░░░░░` 33%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -15,24 +15,30 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | Fase | Feitos | Progresso |
 |---|---|---|
 | 0 · Planeamento | 6/6 | `██████████` 100% |
-| 1 · Agente F1 25 (Windows) | 7/14 | `███████░░░` 69% |
-| 2 · Cloud e painel | 0/8 | `█░░░░░░░░░` 14% |
+| 1 · Agente F1 25 (Windows) | 7/14 | `████████░░` 79% |
+| 2 · Cloud e painel | 0/8 | `███░░░░░░░` 34% |
 | 3 · Engenheiro com IA | 0/14 | `░░░░░░░░░░` 5% |
-| 4 · Venda | 0/10 | `░░░░░░░░░░` 0% |
+| 4 · Venda | 0/10 | `░░░░░░░░░░` 2% |
 | 5 · Mais jogos | 0/4 | `░░░░░░░░░░` 0% |
 | 6 · Línguas e vozes | 0/7 | `░░░░░░░░░░` 2% |
 
 ## Em curso
 
-- 🔄 **Voz masculina PT-PT (velocidade e volume)** (40%) — Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; falta um pedaço → frase toda em voz gerada e registo do que falta. Falta: tocar o som no Windows; voz gerada na hora (Piper); gravar os pedaços em falta; testar no teu PC
+- 🔄 **Voz masculina PT-PT (velocidade e volume)** (80%) — Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; toca o som na app (uma só voz; cala-se logo quando falas, sem nunca esperar pela placa de som); lê Ogg/Opus (os 670 pedaços PT-PT abrem) e Vorbis; frases sem pedaços pela voz do Windows (ElevenLabs pelo nosso servidor na fase 2). Falta: pôr a biblioteca no instalador; rever 9 pedaços no limite do volume; gravar os pedaços em falta; testar no teu PC
 - 🔄 **Botão do volante para falar** (60%) — Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC
-- 🔄 **App Tauri mínima** (50%) — Janela (estado; voz; botão; verificação; ecrã ao vivo) + bandeja; fechar esconde; instalador NSIS no GitHub Actions. Falta: modos de condução; atualizações com aviso e nunca durante o jogo; som da voz; instalar e testar no teu PC
+- 🔄 **App Tauri mínima** (70%) — Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo; Reportar problema) + bandeja; fechar esconde; uma só cópia aberta; instalador NSIS no GitHub Actions. Falta: atualizações a sério (servidor e chave de assinatura); mostrar CPU/RAM na janela; instalar e testar no teu PC
+- 🔄 **Medição de CPU; GPU e FPS** (50%) — Orçamento no CI do Windows: sessão simulada pelo agente inteiro ≈ 0,07 % de CPU a 600 pacotes/s (orçamento 1 %), custo do ecrã ao vivo não cresce com as voltas; medidor do próprio processo (CPU e RAM; orçamento 100 MB). a app mostra "LapsMate agora: CPU · MB" e avisa se passar do orçamento. Falta: medir FPS e placa gráfica com o jogo no teu PC
 - 🔄 **Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria)** (70%) — Feito: Windows 11; processador (núcleos físicos); memória; disco; porta UDP livre; se o jogo envia dados e no formato 2026; porta do ecrã; voz; placa gráfica, memória de vídeo e codificador (NVENC/AMF/Quick Sync) com a regra do PC fraco; na app: saída de som e voz. Falta: microfone; volante; firewall; ligação à cloud (fase 2); confirmar no jogo os nomes do menu de telemetria; testar no teu PC
-- 🔄 **Relatórios de erros e registos leves para o Super Admin** (40%) — Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais com id anónimo; encravou → guardado. Falta: envio para a cloud e Super Admin (fase 2); botão Reportar problema na app
-- 🔄 **Supabase: contas; tabelas; RLS** (50%) — Migrações em supabase/migrations: países e zonas (UE-27 + BR abertos), registo com perfil e morada obrigatória (só país aberto), faturação e subscrições só pelo servidor, equipas (veem só o que se fez enquanto equipa), sessões, voltas, curvas, rádio privado, pedidos de línguas, relatórios de erro; RLS em todas as tabelas, testada num Postgres local; validação de NIF, NIF-ES, CPF e CNPJ. Storage privado (voltas por piloto e sessão; colegas leem só as voltas da equipa; clips só do próprio). Falta: licença, setups da comunidade, idade mínima, criar o projeto Supabase e aplicar
-- 🔄 **Dados no registo: morada validada sem custos (Photon; ViaCEP no Brasil)** (65%) — Validação do número fiscal sem custos (NIF; NIF/NIE/CIF; CPF; CNPJ incluindo o alfanumérico); morada: formato do código postal dos 28 países abertos, CEP pela ViaCEP (preenche rua, bairro, cidade e estado) e confirmação pelo Photon na UE — testado com os serviços reais. empresas confirmadas no VIES (IVA na UE) e na BrasilAPI (CNPJ ativo), sem guardar dados dos sócios. Falta: a função de registo no servidor; o formulário no site
+- 🔄 **Relatórios de erros e registos leves para o Super Admin** (70%) — Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais (agora também IPs públicos e caminhos de rede \\?\UNC) com id anónimo; encravou → guardado; botão Reportar problema na app. Receção na cloud feita (PR #34): limites atómicos por PC, por IP e totais, só o Super Admin com 2FA lê, apagados aos 90 dias. Falta: a app enviar os relatórios; ecrã no Super Admin; confirmar no deploy o cabeçalho de IP
+- 🔄 **Supabase: contas; tabelas; RLS** (70%) — Migrações em supabase/migrations (nada criado na cloud): países e zonas (UE-27 + BR; Super Admin com 2FA abre e fecha, a UE inteira; registo imutável), registo com morada obrigatória num país aberto, faturação e subscrições só pelo servidor, equipas (veem só o que se fez enquanto equipa), sessões, voltas, curvas, rádio privado, Storage privado (voltas e clips), relatórios de erro; RLS em todas as tabelas, testada num Postgres local (scripts/test-supabase.sh); 7 revisões de segurança. Falta: criar o projeto Supabase e aplicar; setups da comunidade; idade mínima
+- 🔄 **Envio de voltas para a cloud** (20%) — Formato do ficheiro de cada volta (crate lapfile: colunas, quantizado, zstd; ≈ 330 KB por volta de 72 000 amostras; leitura à prova de ficheiros estragados e bombas de descompressão). Falta: login na app; envio depois da sessão com velocidade adaptada à ligação; estado do envio na página
+- 🔄 **Licença do piloto** (30%) — Motor (escada Kart → Elite; segurança, ritmo e consistência 0–100; pontos; requisitos) e tabelas (privada por defeito; só o servidor escreve). Números são proposta. Falta: calcular a partir de resumos validados pelo servidor (não dos dados da app), mínimos por corrida e limite diário; página A minha licença; cartão para partilhar
+- 🔄 **Histórico por piloto e equipa (há 1 semana / 1 mês / 1 ano)** (40%) — Resumos por piloto (pista, carro, condição; semana/mês/ano em UTC; melhor volta, voltas, consistência), recalculados pelo servidor e quando se apagam voltas; resumo da equipa na hora a partir dos membros atuais e só do que fizeram enquanto equipa. Falta: o painel com as comparações
+- 🔄 **Dados no registo: morada validada sem custos (Photon; ViaCEP no Brasil)** (80%) — Número fiscal sem custos (NIF; NIF/NIE/CIF; CPF; CNPJ alfanumérico) e online (VIES; BrasilAPI, sem guardar dados dos sócios); morada (código postal dos 28 países; ViaCEP; Photon) testada com os serviços reais; função de registo no servidor (morada marcada validada sem corrida entre passos; CORS; limites). Falta: o formulário no site; configurar ORIGENS_PERMITIDAS
+- 🔄 **Biblioteca da comunidade: setups e voltas por carro; pista; chuva; temperatura** (30%) — Tabelas da biblioteca: setups partilhados (jogo, carro, pista, condição, temperatura, tipo, tempo), avaliações 1–5 (privadas; média pública; nunca ao próprio), cópias contadas uma vez, voltas abertas para estudar curva a curva (o piloto escolhe). Falta: páginas no site; validar setups pelas regras; ficheiros .sto/.json
 - 🔄 **Preferências do piloto com memória (quando falar; detalhe; temas; voz)** (45%) — Base no agente feita (incl. falar nas curvas); falta guardar no perfil e aprender com o uso
 - 🔄 **Condições: chuva forte/fraca; pista a secar; calor; frio** (20%) — Referência por condição feita no agente (§4.17)
+- 🔄 **Site de vendas (4 línguas; claro/escuro; cookies; pixels)** (20%) — Esqueleto no main (#33): /pt, /br, /es, /en com a língua do browser (ou a última escolhida); CSP com nonce e cabeçalhos de segurança; tema claro/escuro do utilizador (cookie, sem clarão); 404 em cada língua; hreflang e canonical; textos sem números nem testemunhos e aviso de marcas. Falta: domínio; páginas de preços, registo e legais; cookies e pixels; publicar na Vercel
 - 🔄 **Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB)** (10%) — Sessão das vozes a escrever (§4.31)
 - 🔄 **Vozes PT-PT (Gemini; frases gravadas)** (5%) — Amostra de 15 frases para o Diogo ouvir
 
@@ -57,27 +63,27 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | ✅ | 4 | Voltas; microsetores; volta ideal | 100 |  |
 | ✅ | 5 | Motor de regras (travagem; velocidade mínima; aceleração) | 100 | Inclui treinador ao vivo e referência por condição (seco/chuva) |
 | ✅ | 6 | Árbitro de mensagens (uma só voz) | 100 |  |
-| 🔄 | 7 | Voz masculina PT-PT (velocidade e volume) | 40 | Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; falta um pedaço → frase toda em voz gerada e registo do que falta. Falta: tocar o som no Windows; voz gerada na hora (Piper); gravar os pedaços em falta; testar no teu PC |
+| 🔄 | 7 | Voz masculina PT-PT (velocidade e volume) | 80 | Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; toca o som na app (uma só voz; cala-se logo quando falas, sem nunca esperar pela placa de som); lê Ogg/Opus (os 670 pedaços PT-PT abrem) e Vorbis; frases sem pedaços pela voz do Windows (ElevenLabs pelo nosso servidor na fase 2). Falta: pôr a biblioteca no instalador; rever 9 pedaços no limite do volume; gravar os pedaços em falta; testar no teu PC |
 | 🔄 | 8 | Botão do volante para falar | 60 | Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC |
 | ✅ | 9 | Ecrã ao vivo no localhost (sem GPU) | 100 | No main (#13); falta só o teste no PC com o jogo real (decidido para o fim) |
-| 🔄 | 10 | App Tauri mínima | 50 | Janela (estado; voz; botão; verificação; ecrã ao vivo) + bandeja; fechar esconde; instalador NSIS no GitHub Actions. Falta: modos de condução; atualizações com aviso e nunca durante o jogo; som da voz; instalar e testar no teu PC |
-| ⬜ | 11 | Medição de CPU; GPU e FPS | 0 | Testar no teu PC |
+| 🔄 | 10 | App Tauri mínima | 70 | Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo; Reportar problema) + bandeja; fechar esconde; uma só cópia aberta; instalador NSIS no GitHub Actions. Falta: atualizações a sério (servidor e chave de assinatura); mostrar CPU/RAM na janela; instalar e testar no teu PC |
+| 🔄 | 11 | Medição de CPU; GPU e FPS | 50 | Orçamento no CI do Windows: sessão simulada pelo agente inteiro ≈ 0,07 % de CPU a 600 pacotes/s (orçamento 1 %), custo do ecrã ao vivo não cresce com as voltas; medidor do próprio processo (CPU e RAM; orçamento 100 MB). a app mostra "LapsMate agora: CPU · MB" e avisa se passar do orçamento. Falta: medir FPS e placa gráfica com o jogo no teu PC |
 | 🔄 | 12 | Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria) | 70 | Feito: Windows 11; processador (núcleos físicos); memória; disco; porta UDP livre; se o jogo envia dados e no formato 2026; porta do ecrã; voz; placa gráfica, memória de vídeo e codificador (NVENC/AMF/Quick Sync) com a regra do PC fraco; na app: saída de som e voz. Falta: microfone; volante; firewall; ligação à cloud (fase 2); confirmar no jogo os nomes do menu de telemetria; testar no teu PC |
-| 🔄 | 13 | Relatórios de erros e registos leves para o Super Admin | 40 | Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais com id anónimo; encravou → guardado. Falta: envio para a cloud e Super Admin (fase 2); botão Reportar problema na app |
+| 🔄 | 13 | Relatórios de erros e registos leves para o Super Admin | 70 | Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais (agora também IPs públicos e caminhos de rede \\?\UNC) com id anónimo; encravou → guardado; botão Reportar problema na app. Receção na cloud feita (PR #34): limites atómicos por PC, por IP e totais, só o Super Admin com 2FA lê, apagados aos 90 dias. Falta: a app enviar os relatórios; ecrã no Super Admin; confirmar no deploy o cabeçalho de IP |
 | ⬜ | 14 | Clips dos melhores momentos em 720p | 0 | Pro 40 GB; Equipa 100 GB + 10 GB/lugar; Grátis 1 GB sem apagar sozinho (§4.27) |
 
 ## 2 · Cloud e painel
 
 | | Passo | O quê | % | Notas / o que falta |
 |---|---|---|---|---|
-| 🔄 | 1 | Supabase: contas; tabelas; RLS | 50 | Migrações em supabase/migrations: países e zonas (UE-27 + BR abertos), registo com perfil e morada obrigatória (só país aberto), faturação e subscrições só pelo servidor, equipas (veem só o que se fez enquanto equipa), sessões, voltas, curvas, rádio privado, pedidos de línguas, relatórios de erro; RLS em todas as tabelas, testada num Postgres local; validação de NIF, NIF-ES, CPF e CNPJ. Storage privado (voltas por piloto e sessão; colegas leem só as voltas da equipa; clips só do próprio). Falta: licença, setups da comunidade, idade mínima, criar o projeto Supabase e aplicar |
-| ⬜ | 2 | Envio de voltas para a cloud | 0 |  |
+| 🔄 | 1 | Supabase: contas; tabelas; RLS | 70 | Migrações em supabase/migrations (nada criado na cloud): países e zonas (UE-27 + BR; Super Admin com 2FA abre e fecha, a UE inteira; registo imutável), registo com morada obrigatória num país aberto, faturação e subscrições só pelo servidor, equipas (veem só o que se fez enquanto equipa), sessões, voltas, curvas, rádio privado, Storage privado (voltas e clips), relatórios de erro; RLS em todas as tabelas, testada num Postgres local (scripts/test-supabase.sh); 7 revisões de segurança. Falta: criar o projeto Supabase e aplicar; setups da comunidade; idade mínima |
+| 🔄 | 2 | Envio de voltas para a cloud | 20 | Formato do ficheiro de cada volta (crate lapfile: colunas, quantizado, zstd; ≈ 330 KB por volta de 72 000 amostras; leitura à prova de ficheiros estragados e bombas de descompressão). Falta: login na app; envio depois da sessão com velocidade adaptada à ligação; estado do envio na página |
 | ⬜ | 3 | Painel: mapa do jogo; curvas; microsetores | 0 |  |
-| ⬜ | 4 | Licença do piloto | 0 |  |
+| 🔄 | 4 | Licença do piloto | 30 | Motor (escada Kart → Elite; segurança, ritmo e consistência 0–100; pontos; requisitos) e tabelas (privada por defeito; só o servidor escreve). Números são proposta. Falta: calcular a partir de resumos validados pelo servidor (não dos dados da app), mínimos por corrida e limite diário; página A minha licença; cartão para partilhar |
 | ⬜ | 5 | Medir custos por utilizador | 0 |  |
-| ⬜ | 6 | Histórico por piloto e equipa (há 1 semana / 1 mês / 1 ano) | 0 | Comparar com há 1 semana / 1 mês / 1 ano; por condição |
-| 🔄 | 7 | Dados no registo: morada validada sem custos (Photon; ViaCEP no Brasil) | 65 | Validação do número fiscal sem custos (NIF; NIF/NIE/CIF; CPF; CNPJ incluindo o alfanumérico); morada: formato do código postal dos 28 países abertos, CEP pela ViaCEP (preenche rua, bairro, cidade e estado) e confirmação pelo Photon na UE — testado com os serviços reais. empresas confirmadas no VIES (IVA na UE) e na BrasilAPI (CNPJ ativo), sem guardar dados dos sócios. Falta: a função de registo no servidor; o formulário no site |
-| ⬜ | 8 | Biblioteca da comunidade: setups e voltas por carro; pista; chuva; temperatura | 0 | Decidido (§4.12) |
+| 🔄 | 6 | Histórico por piloto e equipa (há 1 semana / 1 mês / 1 ano) | 40 | Resumos por piloto (pista, carro, condição; semana/mês/ano em UTC; melhor volta, voltas, consistência), recalculados pelo servidor e quando se apagam voltas; resumo da equipa na hora a partir dos membros atuais e só do que fizeram enquanto equipa. Falta: o painel com as comparações |
+| 🔄 | 7 | Dados no registo: morada validada sem custos (Photon; ViaCEP no Brasil) | 80 | Número fiscal sem custos (NIF; NIF/NIE/CIF; CPF; CNPJ alfanumérico) e online (VIES; BrasilAPI, sem guardar dados dos sócios); morada (código postal dos 28 países; ViaCEP; Photon) testada com os serviços reais; função de registo no servidor (morada marcada validada sem corrida entre passos; CORS; limites). Falta: o formulário no site; configurar ORIGENS_PERMITIDAS |
+| 🔄 | 8 | Biblioteca da comunidade: setups e voltas por carro; pista; chuva; temperatura | 30 | Tabelas da biblioteca: setups partilhados (jogo, carro, pista, condição, temperatura, tipo, tempo), avaliações 1–5 (privadas; média pública; nunca ao próprio), cópias contadas uma vez, voltas abertas para estudar curva a curva (o piloto escolhe). Falta: páginas no site; validar setups pelas regras; ficheiros .sto/.json |
 
 ## 3 · Engenheiro com IA
 
@@ -103,7 +109,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | | Passo | O quê | % | Notas / o que falta |
 |---|---|---|---|---|
 | ⬜ | 1 | Stripe; faturação; Super Admin | 0 | Validação de NIF/IVA (VIES) e CPF/CNPJ; países UE-27 + BR |
-| ⬜ | 2 | Site de vendas (4 línguas; claro/escuro; cookies; pixels) | 0 |  |
+| 🔄 | 2 | Site de vendas (4 línguas; claro/escuro; cookies; pixels) | 20 | Esqueleto no main (#33): /pt, /br, /es, /en com a língua do browser (ou a última escolhida); CSP com nonce e cabeçalhos de segurança; tema claro/escuro do utilizador (cookie, sem clarão); 404 em cada língua; hreflang e canonical; textos sem números nem testemunhos e aviso de marcas. Falta: domínio; páginas de preços, registo e legais; cookies e pixels; publicar na Vercel |
 | ⬜ | 3 | Convites e cartões para partilhar | 0 |  |
 | ⬜ | 4 | Plano Equipa | 0 |  |
 | ⬜ | 5 | Página pública: classificações e setups | 0 | Página do piloto (ele escolhe o que mostra); setups e voltas por condições |
@@ -136,6 +142,16 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#33](https://github.com/DiogoMonteiroHN/DrivingAI/pull/33) — Passo 2.3: esqueleto do site (4 línguas, CSP com nonce, tema)
+- 2026-12-20 · [#20](https://github.com/DiogoMonteiroHN/DrivingAI/pull/20) — Passo 7 (partes 3–4): voz na app com Opus + Passo 10 (parte 2): modos de condução + Reportar problema
+- 2026-12-20 · [#30](https://github.com/DiogoMonteiroHN/DrivingAI/pull/30) — Passo 2.8 (parte 1): biblioteca da comunidade
+- 2026-12-20 · [#29](https://github.com/DiogoMonteiroHN/DrivingAI/pull/29) — Super Admin → Países: abrir e fechar países e zonas (com 2FA)
+- 2026-12-20 · [#24](https://github.com/DiogoMonteiroHN/DrivingAI/pull/24) — Passo 2.2 (parte 1): ficheiro de cada volta para a cloud (lapfile)
+- 2026-12-20 · [#28](https://github.com/DiogoMonteiroHN/DrivingAI/pull/28) — Passo 2.6 (parte 1): histórico por piloto e por equipa
+- 2026-12-20 · [#27](https://github.com/DiogoMonteiroHN/DrivingAI/pull/27) — Passo 2.4 (parte 1): licença do piloto — motor e tabelas
+- 2026-12-20 · [#22](https://github.com/DiogoMonteiroHN/DrivingAI/pull/22) — Passo 11 (parte 1): orçamento de CPU e RAM do agente no CI
+- 2026-12-20 · [#26](https://github.com/DiogoMonteiroHN/DrivingAI/pull/26) — Registo do piloto: função no servidor (morada validada sem corrida, CORS, limites)
+- 2026-12-20 · [#25](https://github.com/DiogoMonteiroHN/DrivingAI/pull/25) — Passo 2.7: morada e número fiscal validados sem custos (ViaCEP, Photon, VIES, BrasilAPI)
 - 2026-12-20 · [#23](https://github.com/DiogoMonteiroHN/DrivingAI/pull/23) — Passo 2.1: esquema Supabase com RLS e Storage testados + validação fiscal
 - 2026-12-20 · [#21](https://github.com/DiogoMonteiroHN/DrivingAI/pull/21) — Passo 12 (parte 2): placa gráfica e codificador de vídeo na verificação do PC
 - 2026-12-19 · [#19](https://github.com/DiogoMonteiroHN/DrivingAI/pull/19) — Passo 10 (parte 1): app LapsMate + Passo 7 (parte 2): tocar a voz + regra das atualizações
