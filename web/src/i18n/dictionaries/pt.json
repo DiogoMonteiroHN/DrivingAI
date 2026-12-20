@@ -139,14 +139,14 @@
         "curvaLonga": "Curva {n}"
       },
       "microsetores": {
-        "titulo": "Microsetores",
+        "titulo": "Microssetores",
         "texto": "A pista dividida em {n} partes iguais, desde a linha de meta. Na linha «Melhor», o melhor tempo de cada parte nesta sessão; em cada volta, quanto ficou atrás dele (0.000 a roxo é o melhor).",
         "ideal": "Volta ideal",
-        "idealTexto": "A soma dos melhores microsetores: {d} face à tua melhor volta com microsetores medidos.",
+        "idealTexto": "A soma dos melhores microssetores: {d} face à tua melhor volta com microssetores medidos.",
         "melhor": "Melhor",
         "volta": "Volta",
         "micro": "{n}",
-        "microLongo": "Microsetor {n}",
+        "microLongo": "Microssetor {n}",
         "eMelhor": "o melhor",
         "atras": "atrás do melhor"
       },
@@ -266,7 +266,7 @@
       "erro": "Não foi possível mostrar os desafios. Tenta outra vez.",
       "nenhum": "Ainda não há voltas suficientes dos últimos 90 dias. Corre com a app ligada à conta e os desafios aparecem aqui.",
       "maiorEspaco": "A maior margem para melhorar",
-      "frase": "Em {pista} estás a {s} s do teu ideal.",
+      "frase": "{pista}: estás a {s} s da tua volta ideal.",
       "fraseCurva": "Na sessão mais recente, onde mais perdeste foi na curva {n} (mediana de {s} s por volta).",
       "pista": "Pista",
       "condicao": "Condição",
@@ -276,7 +276,7 @@
       "curva": "Onde mais perdes",
       "curvaPerda": "Curva {n} ({s})",
       "voltas": "Voltas",
-      "nota": "Últimos 90 dias. Volta ideal: a soma dos teus melhores microsetores medidos (nunca acima da melhor volta). A curva onde mais perdes é da sessão mais recente com pelo menos 3 voltas medidas nela: a mediana face à tua melhor volta dessa sessão até esse momento (a numeração das curvas muda de sessão para sessão; clica para ver a sessão e o mapa). Só voltas válidas com o tempo oficial do jogo.",
+      "nota": "Últimos 90 dias. Volta ideal: a soma dos teus melhores microssetores medidos (nunca acima da melhor volta). A curva onde mais perdes é da sessão mais recente com pelo menos 3 voltas medidas nela: a mediana face à tua melhor volta dessa sessão até esse momento (a numeração das curvas muda de sessão para sessão; clica para ver a sessão e o mapa). Só voltas válidas com o tempo oficial do jogo.",
       "carro": "Carro"
     },
     "registo": {

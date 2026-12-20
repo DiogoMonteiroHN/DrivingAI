@@ -266,7 +266,7 @@
       "erro": "Não foi possível mostrar os desafios. Tente de novo.",
       "nenhum": "Ainda não há voltas suficientes dos últimos 90 dias. Corra com o app conectado à conta e os desafios aparecem aqui.",
       "maiorEspaco": "A maior margem para melhorar",
-      "frase": "Em {pista} você está a {s} s do seu ideal.",
+      "frase": "{pista}: você está a {s} s da sua volta ideal.",
       "fraseCurva": "Na sessão mais recente, onde você mais perdeu foi na curva {n} (mediana de {s} s por volta).",
       "pista": "Pista",
       "condicao": "Condição",
