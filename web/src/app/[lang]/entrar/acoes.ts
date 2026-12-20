@@ -9,5 +9,6 @@ export type EstadoEntrar = EstadoLink;
 export async function pedirLink(_antes: EstadoEntrar, dados: FormData): Promise<EstadoEntrar> {
   const lang = String(dados.get("lang") ?? "");
   if (!hasLocale(lang)) return { estado: "erro" };
-  return enviarLink(lang, String(dados.get("email") ?? ""), String(dados.get("seguinte") ?? ""), false);
+  return enviarLink(lang, String(dados.get("email") ?? ""), String(dados.get("seguinte") ?? ""), false,
+    dados.get("cf-turnstile-response"));
 }

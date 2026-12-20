@@ -4,16 +4,22 @@ import { type CookieNovo, criarCliente } from "./lib/supabase-cliente";
 
 /** CSP estrita com um nonce novo em cada pedido: só correm os scripts do próprio Next.js
  *  (com o nonce) e os que eles carregam ('strict-dynamic'); nada de scripts injetados.
- *  Os estilos em atributos (ex.: next/image) precisam de 'unsafe-inline' nos estilos. */
+ *  Os estilos em atributos (ex.: next/image) precisam de 'unsafe-inline' nos estilos.
+ *  CAPTCHA (Cloudflare Turnstile, em /entrar e /registo): o script é inserido pelo nosso código
+ *  (aceite por 'strict-dynamic'; o domínio no script-src só serve browsers sem CSP 3) e o
+ *  desafio corre num iframe desse domínio (frame-src). */
+const TURNSTILE = "https://challenges.cloudflare.com";
+
 function csp(nonce: string): string {
   const dev = process.env.NODE_ENV === "development";
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${TURNSTILE}${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self'",
     "connect-src 'self'",
+    `frame-src ${TURNSTILE}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

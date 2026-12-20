@@ -9,7 +9,8 @@ import { supabaseServidor } from "@/lib/supabase";
 export async function pedirRegisto(_antes: EstadoLink, dados: FormData): Promise<EstadoLink> {
   const lang = String(dados.get("lang") ?? "");
   if (!hasLocale(lang)) return { estado: "erro" };
-  return enviarLink(lang, String(dados.get("email") ?? ""), `/${lang}/registo`, true);
+  return enviarLink(lang, String(dados.get("email") ?? ""), `/${lang}/registo`, true,
+    dados.get("cf-turnstile-response"));
 }
 
 export type EstadoRegisto = {

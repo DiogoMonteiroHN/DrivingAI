@@ -329,6 +329,11 @@
           "erro": "No se ha podido crear la cuenta. Inténtalo de nuevo."
         }
       }
+    },
+    "protecao": {
+      "verificacao": "Verificación de seguridad",
+      "erroCaptcha": "Falta la verificación de seguridad. Espera a que aparezca la marca de verificación e inténtalo de nuevo.",
+      "muitas": "Has pedido demasiados enlaces seguidos. Espera un poco e inténtalo de nuevo."
     }
   },
   "painel": {
