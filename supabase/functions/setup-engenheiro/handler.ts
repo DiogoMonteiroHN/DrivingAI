@@ -78,7 +78,7 @@ export interface Resultado {
   fontes: string[];
   volta_do_setup: number | null;
   /** O pedido que deu esta sugestão (o site mostra-o com ela). */
-  contexto: { para: TipoSessao; lingua: string; so_regras_do_jogo: boolean; excecoes: string[] };
+  contexto: { para: Para; lingua: string; so_regras_do_jogo: boolean; excecoes: string[] };
 }
 
 export interface Resposta {
@@ -113,6 +113,10 @@ const TIPO: Record<string, TipoSessao> = {
 const MAX_AVISOS = 5;
 /** No máximo 4 alterações de cada vez (mudar pouco; o resto fica em `rejeitadas`). */
 export const MAX_SUGERIDAS = 4;
+/** Para que sessão é o setup: as das regras, ou a qualificação já começada (no F1 25 a Q1, a
+ *  Q2 e a Q3 são sessões à parte; o parc fermé começa ao sair das boxes na Q1). */
+export type Para = TipoSessao | "qualificacao_iniciada";
+const PARAS: readonly string[] = [...TIPOS_SESSAO, "qualificacao_iniciada"];
 /** Sessões para as quais o setup já está fechado (parc fermé desde a qualificação). Falha
  *  fechada: na sprint também (a regra da sprint não está modelada). */
 const FECHA_PARA: readonly TipoSessao[] = ["sprint", "corrida"];
@@ -129,8 +133,10 @@ export async function handle(body: unknown, deps: Deps): Promise<Resposta> {
   const session = b.session_id;
   if (b.lingua !== undefined && !LINGUAS.includes(b.lingua as Lingua)) return erro(400, "língua inválida");
   const lingua = (b.lingua ?? "pt-PT") as Lingua;
-  if (!TIPOS_SESSAO.includes(b.para as TipoSessao)) return erro(400, "para inválido");
-  const para = b.para as TipoSessao;
+  if (!PARAS.includes(b.para as string)) return erro(400, "para inválido");
+  const para = b.para as Para;
+  /** A sessão das regras: "qualificação já começada" conta como qualificação (fechada). */
+  const sessaoPara: TipoSessao = para === "qualificacao_iniciada" ? "qualificacao" : para;
   if (b.so_regras_do_jogo !== undefined && typeof b.so_regras_do_jogo !== "boolean") return erro(400, "pedido inválido");
   if (b.excecoes !== undefined &&
     !(Array.isArray(b.excecoes) && b.excecoes.length <= 10 &&
@@ -163,13 +169,15 @@ export async function handle(body: unknown, deps: Deps): Promise<Resposta> {
     ano: d.ano_regras,
     jogo: d.jogo,
     tipo,
-    proxima: para,
+    proxima: sessaoPara,
     so_regras_do_jogo: contexto.so_regras_do_jogo,
     excecoes: contexto.excecoes,
   };
   if (!contextoValido(ctx)) return erro(422, "sem regras");
   let m = momento(ctx);
-  if (m.ok && !m.parc_ferme && FECHA_PARA.includes(para)) m = momento({ ...ctx, tipo: para, proxima: null });
+  if (m.ok && !m.parc_ferme && (FECHA_PARA.includes(sessaoPara) || para === "qualificacao_iniciada")) {
+    m = momento({ ...ctx, tipo: sessaoPara, proxima: null });
+  }
   if (!m.ok) return erro(422, "sem regras");
 
   const jogo = valoresObservados(jogoBase, await deps.observados(d.jogo, d.carro, d.ano_regras));

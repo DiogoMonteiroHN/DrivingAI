@@ -216,6 +216,11 @@ test("setup para a corrida depois de um treino: o parc fermé fecha (revisão do
     assert.deepEqual(res.aceites, []);
     assert.deepEqual(res.rejeitadas, [{ parametro: "asa_tras", motivo: "bloqueado" }]);
   }
+  // Qualificação já começada (ex.: a Q2 depois da Q1): fechado (2.ª revisão do 3.2).
+  const qi = await handle({ session_id: S, para: "qualificacao_iniciada" }, deps({}, ia).d);
+  assert.equal(qi.body.resultado!.parc_ferme, true);
+  assert.deepEqual(qi.body.resultado!.rejeitadas, [{ parametro: "asa_tras", motivo: "bloqueado" }]);
+  assert.equal(qi.body.resultado!.contexto.para, "qualificacao_iniciada");
   // Para a qualificação, depois de um treino: ainda se pode mudar tudo (com o aviso).
   const q = deps({}, ia);
   const r = await handle({ session_id: S, para: "qualificacao" }, q.d);

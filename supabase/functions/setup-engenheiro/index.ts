@@ -72,7 +72,7 @@ let cliente: { chave: string; c: Anthropic } | null = null;
 async function perguntar(sistema: string, mensagem: string, esquema: Record<string, unknown>): Promise<RespostaIa> {
   const { chave, modelo } = await configuracao();
   if (!chave) return { ok: false, erro: "configurar" };
-  if (cliente?.chave !== chave) cliente = { chave, c: new Anthropic({ apiKey: chave, timeout: 90_000, maxRetries: 0 }) };
+  if (cliente?.chave !== chave) cliente = { chave, c: new Anthropic({ apiKey: chave, timeout: 50_000, maxRetries: 0 }) };
   const api = cliente.c;
   const pedir = (comReserva: boolean) =>
     api.beta.messages.create({
