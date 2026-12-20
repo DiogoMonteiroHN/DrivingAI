@@ -2,7 +2,7 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**13 de 63 passos feitos** · 15 em curso · 35 por fazer · progresso médio **32%** (média simples: todos os passos pesam o mesmo).
+**13 de 63 passos feitos** · 16 em curso · 34 por fazer · progresso médio **32%** (média simples: todos os passos pesam o mesmo).
 
 `██████░░░░░░░░░░░░░░` 32%
 
@@ -15,8 +15,8 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | Fase | Feitos | Progresso |
 |---|---|---|
 | 0 · Planeamento | 6/6 | `██████████` 100% |
-| 1 · Agente F1 25 (Windows) | 7/14 | `████████░░` 76% |
-| 2 · Cloud e painel | 0/8 | `███░░░░░░░` 30% |
+| 1 · Agente F1 25 (Windows) | 7/14 | `████████░░` 77% |
+| 2 · Cloud e painel | 0/8 | `███░░░░░░░` 34% |
 | 3 · Engenheiro com IA | 0/14 | `░░░░░░░░░░` 5% |
 | 4 · Venda | 0/10 | `░░░░░░░░░░` 0% |
 | 5 · Mais jogos | 0/4 | `░░░░░░░░░░` 0% |
@@ -27,7 +27,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Voz masculina PT-PT (velocidade e volume)** (80%) — Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; toca o som na app (uma só voz; cala-se logo quando falas, sem nunca esperar pela placa de som); lê Ogg/Opus (os 670 pedaços PT-PT abrem) e Vorbis; frases sem pedaços pela voz do Windows (ElevenLabs pelo nosso servidor na fase 2). Falta: pôr a biblioteca no instalador; rever 9 pedaços no limite do volume; gravar os pedaços em falta; testar no teu PC
 - 🔄 **Botão do volante para falar** (60%) — Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC
 - 🔄 **App Tauri mínima** (70%) — Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo; Reportar problema) + bandeja; fechar esconde; uma só cópia aberta; instalador NSIS no GitHub Actions. Falta: atualizações a sério (servidor e chave de assinatura); mostrar CPU/RAM na janela; instalar e testar no teu PC
-- 🔄 **Medição de CPU; GPU e FPS** (40%) — Orçamento no CI do Windows: sessão simulada pelo agente inteiro ≈ 0,07 % de CPU a 600 pacotes/s (orçamento 1 %), custo do ecrã ao vivo não cresce com as voltas; medidor do próprio processo (CPU e RAM; orçamento 100 MB). Falta: mostrar na app; medir FPS e placa gráfica com o jogo no teu PC
+- 🔄 **Medição de CPU; GPU e FPS** (50%) — Orçamento no CI do Windows: sessão simulada pelo agente inteiro ≈ 0,07 % de CPU a 600 pacotes/s (orçamento 1 %), custo do ecrã ao vivo não cresce com as voltas; medidor do próprio processo (CPU e RAM; orçamento 100 MB). a app mostra "LapsMate agora: CPU · MB" e avisa se passar do orçamento. Falta: medir FPS e placa gráfica com o jogo no teu PC
 - 🔄 **Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria)** (70%) — Feito: Windows 11; processador (núcleos físicos); memória; disco; porta UDP livre; se o jogo envia dados e no formato 2026; porta do ecrã; voz; placa gráfica, memória de vídeo e codificador (NVENC/AMF/Quick Sync) com a regra do PC fraco; na app: saída de som e voz. Falta: microfone; volante; firewall; ligação à cloud (fase 2); confirmar no jogo os nomes do menu de telemetria; testar no teu PC
 - 🔄 **Relatórios de erros e registos leves para o Super Admin** (50%) — Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais com id anónimo; encravou → guardado; botão Reportar problema na app. Falta: envio para a cloud e Super Admin (fase 2)
 - 🔄 **Supabase: contas; tabelas; RLS** (70%) — Migrações em supabase/migrations (nada criado na cloud): países e zonas (UE-27 + BR; Super Admin com 2FA abre e fecha, a UE inteira; registo imutável), registo com morada obrigatória num país aberto, faturação e subscrições só pelo servidor, equipas (veem só o que se fez enquanto equipa), sessões, voltas, curvas, rádio privado, Storage privado (voltas e clips), relatórios de erro; RLS em todas as tabelas, testada num Postgres local (scripts/test-supabase.sh); 7 revisões de segurança. Falta: criar o projeto Supabase e aplicar; setups da comunidade; idade mínima
@@ -35,6 +35,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Licença do piloto** (30%) — Motor (escada Kart → Elite; segurança, ritmo e consistência 0–100; pontos; requisitos) e tabelas (privada por defeito; só o servidor escreve). Números são proposta. Falta: calcular a partir de resumos validados pelo servidor (não dos dados da app), mínimos por corrida e limite diário; página A minha licença; cartão para partilhar
 - 🔄 **Histórico por piloto e equipa (há 1 semana / 1 mês / 1 ano)** (40%) — Resumos por piloto (pista, carro, condição; semana/mês/ano em UTC; melhor volta, voltas, consistência), recalculados pelo servidor e quando se apagam voltas; resumo da equipa na hora a partir dos membros atuais e só do que fizeram enquanto equipa. Falta: o painel com as comparações
 - 🔄 **Dados no registo: morada validada sem custos (Photon; ViaCEP no Brasil)** (80%) — Número fiscal sem custos (NIF; NIF/NIE/CIF; CPF; CNPJ alfanumérico) e online (VIES; BrasilAPI, sem guardar dados dos sócios); morada (código postal dos 28 países; ViaCEP; Photon) testada com os serviços reais; função de registo no servidor (morada marcada validada sem corrida entre passos; CORS; limites). Falta: o formulário no site; configurar ORIGENS_PERMITIDAS
+- 🔄 **Biblioteca da comunidade: setups e voltas por carro; pista; chuva; temperatura** (30%) — Tabelas da biblioteca: setups partilhados (jogo, carro, pista, condição, temperatura, tipo, tempo), avaliações 1–5 (privadas; média pública; nunca ao próprio), cópias contadas uma vez, voltas abertas para estudar curva a curva (o piloto escolhe). Falta: páginas no site; validar setups pelas regras; ficheiros .sto/.json
 - 🔄 **Preferências do piloto com memória (quando falar; detalhe; temas; voz)** (45%) — Base no agente feita (incl. falar nas curvas); falta guardar no perfil e aprender com o uso
 - 🔄 **Condições: chuva forte/fraca; pista a secar; calor; frio** (20%) — Referência por condição feita no agente (§4.17)
 - 🔄 **Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB)** (10%) — Sessão das vozes a escrever (§4.31)
@@ -65,7 +66,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 8 | Botão do volante para falar | 60 | Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC |
 | ✅ | 9 | Ecrã ao vivo no localhost (sem GPU) | 100 | No main (#13); falta só o teste no PC com o jogo real (decidido para o fim) |
 | 🔄 | 10 | App Tauri mínima | 70 | Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo; Reportar problema) + bandeja; fechar esconde; uma só cópia aberta; instalador NSIS no GitHub Actions. Falta: atualizações a sério (servidor e chave de assinatura); mostrar CPU/RAM na janela; instalar e testar no teu PC |
-| 🔄 | 11 | Medição de CPU; GPU e FPS | 40 | Orçamento no CI do Windows: sessão simulada pelo agente inteiro ≈ 0,07 % de CPU a 600 pacotes/s (orçamento 1 %), custo do ecrã ao vivo não cresce com as voltas; medidor do próprio processo (CPU e RAM; orçamento 100 MB). Falta: mostrar na app; medir FPS e placa gráfica com o jogo no teu PC |
+| 🔄 | 11 | Medição de CPU; GPU e FPS | 50 | Orçamento no CI do Windows: sessão simulada pelo agente inteiro ≈ 0,07 % de CPU a 600 pacotes/s (orçamento 1 %), custo do ecrã ao vivo não cresce com as voltas; medidor do próprio processo (CPU e RAM; orçamento 100 MB). a app mostra "LapsMate agora: CPU · MB" e avisa se passar do orçamento. Falta: medir FPS e placa gráfica com o jogo no teu PC |
 | 🔄 | 12 | Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria) | 70 | Feito: Windows 11; processador (núcleos físicos); memória; disco; porta UDP livre; se o jogo envia dados e no formato 2026; porta do ecrã; voz; placa gráfica, memória de vídeo e codificador (NVENC/AMF/Quick Sync) com a regra do PC fraco; na app: saída de som e voz. Falta: microfone; volante; firewall; ligação à cloud (fase 2); confirmar no jogo os nomes do menu de telemetria; testar no teu PC |
 | 🔄 | 13 | Relatórios de erros e registos leves para o Super Admin | 50 | Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais com id anónimo; encravou → guardado; botão Reportar problema na app. Falta: envio para a cloud e Super Admin (fase 2) |
 | ⬜ | 14 | Clips dos melhores momentos em 720p | 0 | Pro 40 GB; Equipa 100 GB + 10 GB/lugar; Grátis 1 GB sem apagar sozinho (§4.27) |
@@ -81,7 +82,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | ⬜ | 5 | Medir custos por utilizador | 0 |  |
 | 🔄 | 6 | Histórico por piloto e equipa (há 1 semana / 1 mês / 1 ano) | 40 | Resumos por piloto (pista, carro, condição; semana/mês/ano em UTC; melhor volta, voltas, consistência), recalculados pelo servidor e quando se apagam voltas; resumo da equipa na hora a partir dos membros atuais e só do que fizeram enquanto equipa. Falta: o painel com as comparações |
 | 🔄 | 7 | Dados no registo: morada validada sem custos (Photon; ViaCEP no Brasil) | 80 | Número fiscal sem custos (NIF; NIF/NIE/CIF; CPF; CNPJ alfanumérico) e online (VIES; BrasilAPI, sem guardar dados dos sócios); morada (código postal dos 28 países; ViaCEP; Photon) testada com os serviços reais; função de registo no servidor (morada marcada validada sem corrida entre passos; CORS; limites). Falta: o formulário no site; configurar ORIGENS_PERMITIDAS |
-| ⬜ | 8 | Biblioteca da comunidade: setups e voltas por carro; pista; chuva; temperatura | 0 | Decidido (§4.12) |
+| 🔄 | 8 | Biblioteca da comunidade: setups e voltas por carro; pista; chuva; temperatura | 30 | Tabelas da biblioteca: setups partilhados (jogo, carro, pista, condição, temperatura, tipo, tempo), avaliações 1–5 (privadas; média pública; nunca ao próprio), cópias contadas uma vez, voltas abertas para estudar curva a curva (o piloto escolhe). Falta: páginas no site; validar setups pelas regras; ficheiros .sto/.json |
 
 ## 3 · Engenheiro com IA
 
