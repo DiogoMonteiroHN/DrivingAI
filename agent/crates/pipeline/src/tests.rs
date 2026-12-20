@@ -1115,3 +1115,11 @@ fn the_race_plan_is_cut_when_the_start_begins() {
     p.on_datagram(&lights(b"STLG"), 30_000);
     assert!(!p.take_cut_conversation());
 }
+
+#[test]
+fn regular_laps_near_the_best_mean_the_driver_is_in_rhythm() {
+    let (p, _) = run(&[TRACK, TRACK, TRACK, TRACK, TRACK, TRACK]);
+    assert!(p.in_rhythm(), "voltas iguais à referência: em ritmo");
+    let (p, _) = run(&[TRACK, TRACK]);
+    assert!(!p.in_rhythm(), "poucas voltas");
+}
