@@ -8,11 +8,15 @@ insert into auth.users (id) values
   ('00000000-0000-0000-0000-00000000000b'),  -- Bruno (equipa X)
   ('00000000-0000-0000-0000-00000000000c'),  -- Carla (sem equipa)
   ('00000000-0000-0000-0000-00000000000d');  -- Duarte (saiu da equipa X)
+begin;
 insert into public.profiles (id, nome, apelido, data_nascimento, nome_publico) values
   ('00000000-0000-0000-0000-00000000000a', 'Ana', 'Silva', '1995-01-01', 'ana_s'),
   ('00000000-0000-0000-0000-00000000000b', 'Bruno', 'Sousa', '1990-02-02', 'bruno'),
   ('00000000-0000-0000-0000-00000000000c', 'Carla', 'Reis', '1999-03-03', 'carla'),
   ('00000000-0000-0000-0000-00000000000d', 'Duarte', 'Lima', '1988-04-04', 'duarte');
+insert into public.addresses (user_id, rua, numero, codigo_postal, localidade, regiao, pais)
+select id, 'Rua ' || nome, '1', '8500-000', 'Portimão', 'Faro', 'PT' from public.profiles;
+commit;
 insert into public.teams (id, nome, owner_id) values
   ('10000000-0000-0000-0000-000000000001', 'Equipa X', '00000000-0000-0000-0000-00000000000a');
 insert into public.team_members (team_id, user_id, papel, left_at) values
@@ -45,6 +49,9 @@ begin
 exception when others then
   return true;
 end $$;
+
+-- As funções novas nascem fechadas (migração): as de ajuda dos testes abrem-se aqui.
+grant execute on function pg_temp.as_user(uuid), pg_temp.fails(text) to public;
 
 -- 1. Anónimo: vê países, não vê perfis nem sessões.
 begin;
@@ -122,28 +129,24 @@ do $$ begin
     'volta do Bruno alterada por outra pessoa';
 end $$;
 
--- 5. Morada: obrigatória num país aberto; só o próprio a vê.
+-- 5. Morada: obrigatória num país aberto; só o próprio a vê e muda.
 begin;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 do $$ begin
-  assert pg_temp.fails($q$insert into public.addresses (user_id, rua, numero, codigo_postal, localidade, regiao, pais)
-    values ('00000000-0000-0000-0000-00000000000c', 'High St', '1', 'SW1A 1AA', 'London', 'London', 'GB')$q$),
-    'morada num país fechado aceite';
-  insert into public.addresses (user_id, rua, numero, codigo_postal, localidade, regiao, pais)
-    values ('00000000-0000-0000-0000-00000000000c', 'Rua A', '1', '8500-000', 'Portimão', 'Faro', 'PT');
+  assert pg_temp.fails($q$update public.addresses set pais = 'GB'$q$), 'morada mudada para país fechado';
+  update public.addresses set localidade = 'Lagos';
+  assert (select localidade from public.addresses) = 'Lagos', 'não mudou a própria morada';
+  assert (select count(*) from public.addresses) = 1, 'vê moradas de outros';
   assert pg_temp.fails($q$insert into public.addresses (user_id, rua, numero, codigo_postal, localidade, regiao, pais)
     values ('00000000-0000-0000-0000-00000000000a', 'Rua B', '2', '1000-000', 'Lisboa', 'Lisboa', 'PT')$q$),
     'escreveu a morada de outro';
+  update public.addresses set localidade = 'X' where user_id = '00000000-0000-0000-0000-00000000000a';
 end $$;
 rollback;
-begin;
-insert into public.addresses (user_id, rua, numero, codigo_postal, localidade, regiao, pais)
-  values ('00000000-0000-0000-0000-00000000000c', 'Rua A', '1', '8500-000', 'Portimão', 'Faro', 'PT');
-select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 do $$ begin
-  assert (select count(*) from public.addresses) = 0, 'morada de outro visível';
+  assert (select localidade from public.addresses where user_id = '00000000-0000-0000-0000-00000000000a') = 'Portimão',
+    'morada de outro alterada';
 end $$;
-rollback;
 
 -- 6. Perfil: criar só o próprio e sempre no plano grátis.
 begin;
@@ -153,8 +156,15 @@ do $$ begin
   assert pg_temp.fails($q$insert into public.profiles (id, nome, apelido, data_nascimento, nome_publico, plano)
     values ('00000000-0000-0000-0000-00000000000e', 'Eva', 'Neves', '2000-01-01', 'eva', 'pro')$q$),
     'criou perfil já com plano pago';
-  insert into public.profiles (id, nome, apelido, data_nascimento, nome_publico)
-    values ('00000000-0000-0000-0000-00000000000e', 'Eva', 'Neves', '2000-01-01', 'eva');
+  assert pg_temp.fails($q$select public.registar(
+    '{"nome":"Eva","apelido":"Neves","data_nascimento":"2000-01-01","nome_publico":"eva"}',
+    '{"rua":"High St","numero":"1","codigo_postal":"SW1","localidade":"London","regiao":"London","pais":"GB"}')$q$),
+    'registo com morada num país fechado';
+  perform public.registar(
+    '{"nome":"Eva","apelido":"Neves","data_nascimento":"2000-01-01","nome_publico":"eva"}',
+    '{"rua":"Rua C","numero":"3","codigo_postal":"4000-000","localidade":"Porto","regiao":"Porto","pais":"pt"}');
+  assert (select pais from public.addresses) = 'PT', 'registo sem morada';
+  assert (select validada_em from public.addresses) is null, 'morada marcada como validada';
   assert pg_temp.fails($q$insert into public.profiles (id, nome, apelido, data_nascimento, nome_publico)
     values ('00000000-0000-0000-0000-00000000000a', 'X', 'Y', '2000-01-01', 'xpto')$q$),
     'criou perfil de outro';
@@ -171,5 +181,130 @@ do $$ begin
     select 1 from pg_tables where schemaname = 'public' and not rowsecurity
   ), 'tabela sem RLS';
 end $$;
+
+-- Revisão independente (passo 2.1): testes que mostram falhas confirmadas.
+-- Cada bloco descreve o comportamento DESEJADO; hoje falham (ver relatório da revisão).
+-- Para acrescentar ao fim de supabase/tests/10_rls.sql (usa pg_temp.as_user / pg_temp.fails).
+
+-- R1. Apagar a conta (RGPD) não pode ficar bloqueado por ser dono de uma equipa.
+begin;
+do $$ begin
+  assert not pg_temp.fails($q$delete from auth.users where id = '00000000-0000-0000-0000-00000000000a'$q$),
+    'R1: apagar a conta do dono de uma equipa falha (teams.owner_id sem on delete)';
+end $$;
+rollback;
+
+-- R2. validada_em e fonte da morada só podem ser escritos pelo servidor.
+begin;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  assert pg_temp.fails($q$insert into public.addresses (user_id, rua, numero, codigo_postal, localidade, regiao, pais, validada_em, fonte)
+    values ('00000000-0000-0000-0000-00000000000c', 'Rua A', '1', '8500-000', 'Portimão', 'Faro', 'PT', now(), 'viacep')$q$),
+    'R2: o browser marca a própria morada como validada pelo servidor';
+end $$;
+rollback;
+
+-- R3. A morada é obrigatória: um perfil sem morada não pode ficar gravado.
+begin;
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000f1');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f1');
+do $$ begin
+  assert pg_temp.fails($q$insert into public.profiles (id, nome, apelido, data_nascimento, nome_publico)
+    values ('00000000-0000-0000-0000-0000000000f1', 'Sem', 'Morada', '2000-01-01', 'sem_morada');
+    set constraints all immediate$q$),
+    'R3: perfil criado sem morada (nada na base de dados obriga a ter morada)';
+end $$;
+rollback;
+
+-- R4. ficheiro_storage tem de apontar para laps/<o próprio user_id>/<a própria sessão>/.
+begin;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  assert pg_temp.fails($q$insert into public.laps (session_id, numero, tempo_ms, ficheiro_storage)
+    values ('20000000-0000-0000-0000-00000000000c', 7, 90000,
+      'laps/00000000-0000-0000-0000-00000000000b/20000000-0000-0000-0000-00000000000b/1.zst')$q$),
+    'R4: volta aponta para o ficheiro de telemetria de outro piloto';
+end $$;
+rollback;
+
+-- R5. Tabelas e funções criadas em migrações futuras não podem nascer abertas a anon/authenticated.
+begin;
+create table public.r5_futura (id int);
+do $$ begin
+  assert not has_table_privilege('anon', 'public.r5_futura', 'select'),
+    'R5: tabela nova em public fica com privilégios para anon (revoke all só afeta as que já existem)';
+end $$;
+rollback;
+begin;
+create function public.r5_fn() returns int language sql as 'select 1';
+do $$ begin
+  assert not has_function_privilege('anon', 'public.r5_fn()', 'execute'),
+    'R5: função nova em public executável por anon';
+end $$;
+rollback;
+
+-- R6. nome_publico único sem distinguir maiúsculas (evita "Bruno" a fazer-se passar por "bruno").
+begin;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  assert pg_temp.fails($q$update public.profiles set nome_publico = 'BRUNO'$q$),
+    'R6: nome público igual a outro só com maiúsculas diferentes';
+end $$;
+rollback;
+
+-- R7. O piloto não muda as datas de criação (progresso, classificações).
+begin;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  assert pg_temp.fails($q$update public.sessions set created_at = '2020-01-01' where id = '20000000-0000-0000-0000-00000000000c'$q$),
+    'R7: o piloto muda created_at da sessão';
+end $$;
+rollback;
+
+-- R8. Índice para a RLS do rádio (user_id = auth.uid()).
+do $$ begin
+  assert exists (select 1 from pg_indexes where schemaname = 'public' and tablename = 'radio_messages'
+                 and indexdef like '%(user_id%'),
+    'R8: radio_messages sem índice em user_id (predicado da RLS)';
+end $$;
+
+-- R9. Lista de espera: o mesmo e-mail com maiúsculas diferentes conta duas vezes.
+begin;
+do $$ begin
+  insert into public.country_waitlist (email, country) values ('Ana@Exemplo.pt', 'GB');
+  assert pg_temp.fails($q$insert into public.country_waitlist (email, country) values ('ana@exemplo.pt', 'GB')$q$),
+    'R9: e-mail duplicado na lista de espera (sem normalizar)';
+end $$;
+rollback;
+
+-- Controlos que passam hoje (sem falha): anónimo não chama as funções; quem saiu não vê.
+begin;
+select pg_temp.as_user(null);
+do $$ begin
+  assert pg_temp.fails($q$select public.is_teammate('00000000-0000-0000-0000-00000000000b')$q$), 'anónimo chama is_teammate';
+end $$;
+rollback;
+begin;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  assert not public.is_teammate('00000000-0000-0000-0000-00000000000b'), 'is_teammate revela colegas de terceiros';
+  assert not public.is_team_member('10000000-0000-0000-0000-000000000001'), 'is_team_member revela equipas de terceiros';
+  -- mover volta própria para a sessão de outro
+  assert pg_temp.fails($q$update public.laps set session_id = '20000000-0000-0000-0000-00000000000b' where user_id = '00000000-0000-0000-0000-00000000000c'$q$)
+    or not exists (select 1 from public.laps where session_id = '20000000-0000-0000-0000-00000000000b' and user_id = '00000000-0000-0000-0000-00000000000c'),
+    'volta movida para a sessão de outro';
+  update public.addresses set rua = 'x' where user_id = '00000000-0000-0000-0000-00000000000a';
+end $$;
+rollback;
+
+-- Equipa: os colegas veem o que se fez enquanto equipa, não o histórico de antes.
+begin;
+insert into public.sessions (user_id, jogo, ano_regras, pista, carro, tipo_sessao, created_at)
+  values ('00000000-0000-0000-0000-00000000000b', 'f1-25', 2026, 'Monza', 'F1', 'treino', '2020-01-01');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  assert (select count(*) from public.sessions) = 1, 'a colega vê sessões de antes de entrar na equipa';
+end $$;
+rollback;
 
 select 'RLS: todos os testes passaram' as resultado;

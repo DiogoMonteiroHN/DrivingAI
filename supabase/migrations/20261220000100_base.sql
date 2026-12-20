@@ -34,9 +34,10 @@ create table public.country_waitlist (
   id bigint generated always as identity primary key,
   email text not null check (length(email) between 3 and 254 and email like '%_@_%'),
   country char(2) not null references public.countries (code),
-  created_at timestamptz not null default now(),
-  unique (email, country)
+  created_at timestamptz not null default now()
 );
+-- O mesmo e-mail com maiúsculas diferentes conta uma vez.
+create unique index country_waitlist_email_country on public.country_waitlist (lower(email), country);
 
 -- ---------------------------------------------------------------------------------------
 -- Perfil e morada (obrigatórios no registo, para todos)
@@ -46,7 +47,7 @@ create table public.profiles (
   nome text not null check (length(nome) between 1 and 80),
   apelido text not null check (length(apelido) between 1 and 80),
   data_nascimento date not null check (data_nascimento > date '1900-01-01' and data_nascimento < current_date),
-  nome_publico text not null unique check (nome_publico ~ '^[[:alnum:]_.-]{3,24}$'),
+  nome_publico text not null check (nome_publico ~ '^[[:alnum:]_.-]{3,24}$'),
   lingua text not null default 'pt-PT' check (lingua in ('pt-PT', 'pt-BR', 'es-ES', 'en-GB')),
   -- O plano só muda pelo webhook de pagamentos (servidor).
   plano text not null default 'gratis' check (plano in ('gratis', 'pro', 'equipa')),
@@ -66,6 +67,9 @@ create table public.addresses (
   fonte text not null default 'manual' check (fonte in ('photon', 'viacep', 'brasilapi', 'manual'))
 );
 
+-- Nome público único sem distinguir maiúsculas ("Bruno" não se faz passar por "bruno").
+create unique index profiles_nome_publico_ci on public.profiles (lower(nome_publico));
+
 -- A morada tem de ser num país aberto (verificado no servidor, nunca só no browser).
 create function public.check_address_country() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -80,6 +84,25 @@ end $$;
 create trigger addresses_country_open
   before insert or update of pais on public.addresses
   for each row execute function public.check_address_country();
+-- Nota: quem se registou num país que depois fechou mantém a morada (não se apaga), mas
+-- não pode mudá-la para outro país fechado.
+
+-- A morada é obrigatória: no fim da transação, cada perfil novo tem de ter morada.
+-- (O registo faz-se com public.registar, que grava os dois juntos.)
+create function public.check_profile_has_address() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.profiles p where p.id = new.id)
+     and not exists (select 1 from public.addresses a where a.user_id = new.id) then
+    raise exception 'morada_obrigatoria' using errcode = 'check_violation';
+  end if;
+  return null;
+end $$;
+
+create constraint trigger profiles_need_address
+  after insert on public.profiles
+  deferrable initially deferred
+  for each row execute function public.check_profile_has_address();
 
 -- Dados de faturação (número fiscal): só o servidor escreve, depois de validar
 -- (dígito de controlo, VIES, BrasilAPI). O piloto lê os seus.
@@ -118,7 +141,9 @@ create table public.subscriptions (
 create table public.teams (
   id uuid primary key default gen_random_uuid(),
   nome text not null check (length(nome) between 1 and 60),
-  owner_id uuid not null references public.profiles (id),
+  -- Ao apagar a conta do dono, o servidor passa a equipa a outro membro antes; se não
+  -- houver, a equipa é apagada (nunca bloqueia o direito ao apagamento).
+  owner_id uuid not null references public.profiles (id) on delete cascade,
   lugares int not null default 5 check (lugares between 1 and 100),
   created_at timestamptz not null default now()
 );
@@ -144,6 +169,23 @@ language sql stable security definer set search_path = '' as $$
       and m2.user_id = other
       and m1.left_at is null
       and m2.left_at is null
+  )
+$$;
+
+-- Colegas de equipa ATUAIS desde antes de `at` (os dois já eram membros nesse momento):
+-- a equipa vê o que se fez enquanto equipa, não o histórico de antes de entrar.
+create function public.is_teammate_at(other uuid, at timestamptz) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1
+    from public.team_members m1
+    join public.team_members m2 using (team_id)
+    where m1.user_id = (select auth.uid())
+      and m2.user_id = other
+      and m1.left_at is null
+      and m2.left_at is null
+      and m1.joined_at <= at
+      and m2.joined_at <= at
   )
 $$;
 
@@ -180,7 +222,11 @@ create table public.laps (
   s2_ms int check (s2_ms between 1 and 3600000),
   s3_ms int check (s3_ms between 1 and 3600000),
   valida boolean not null default true,
-  ficheiro_storage text check (ficheiro_storage ~ '^laps/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9]{1,3}\.zst$'),
+  -- Só o ficheiro desta volta: laps/<este piloto>/<esta sessão>/<n>.zst.
+  ficheiro_storage text check (
+    ficheiro_storage ~ '^laps/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9]{1,3}\.zst$'
+    and starts_with(ficheiro_storage, 'laps/' || user_id::text || '/' || session_id::text || '/')
+  ),
   unique (session_id, numero)
 );
 
@@ -230,11 +276,12 @@ create table public.crash_reports (
   created_at timestamptz not null default now()
 );
 
-create index on public.laps (session_id);
 create index on public.laps (user_id);
 create index on public.sessions (user_id, created_at desc);
 create index on public.corner_metrics (user_id);
 create index on public.radio_messages (session_id);
+create index on public.radio_messages (user_id);
+create index on public.teams (owner_id);
 create index on public.team_members (user_id) where left_at is null;
 create index on public.crash_reports (created_at);
 
@@ -263,7 +310,14 @@ alter table public.crash_reports enable row level security;
 revoke all on all tables in schema public from anon, authenticated;
 revoke all on all sequences in schema public from anon, authenticated;
 revoke execute on all functions in schema public from public, anon, authenticated;
-grant execute on function public.is_teammate(uuid), public.is_team_member(uuid) to authenticated;
+-- E o mesmo para o que as migrações seguintes criarem (nada nasce aberto).
+alter default privileges in schema public revoke all on tables from anon, authenticated;
+alter default privileges in schema public revoke all on sequences from anon, authenticated;
+alter default privileges in schema public revoke execute on functions from public, anon, authenticated;
+-- O "executável por todos" das funções é uma regra global (não por esquema).
+alter default privileges revoke execute on functions from public;
+grant execute on function public.is_teammate(uuid), public.is_teammate_at(uuid, timestamptz),
+  public.is_team_member(uuid) to authenticated;
 
 -- Países e zonas: leitura pública (o site mostra onde estamos disponíveis).
 grant select on public.zones, public.countries to anon, authenticated;
@@ -271,7 +325,8 @@ create policy "zonas: todos leem" on public.zones for select using (true);
 create policy "paises: todos leem" on public.countries for select using (true);
 
 -- Perfil: o próprio lê, cria e muda os seus dados (não o plano nem o id).
-grant select, insert on public.profiles to authenticated;
+grant select on public.profiles to authenticated;
+grant insert (id, nome, apelido, data_nascimento, nome_publico, lingua) on public.profiles to authenticated;
 grant update (nome, apelido, data_nascimento, nome_publico, lingua) on public.profiles to authenticated;
 create policy "perfil: o próprio lê" on public.profiles for select using (id = (select auth.uid()));
 create policy "perfil: o próprio cria" on public.profiles for insert
@@ -280,7 +335,10 @@ create policy "perfil: o próprio muda" on public.profiles for update
   using (id = (select auth.uid())) with check (id = (select auth.uid()));
 
 -- Morada: só o próprio (e o servidor). Nunca pública.
-grant select, insert, update on public.addresses to authenticated;
+grant select on public.addresses to authenticated;
+-- validada_em e fonte só o servidor escreve (depois de validar com Photon/ViaCEP).
+grant insert (user_id, rua, numero, complemento, codigo_postal, localidade, regiao, pais) on public.addresses to authenticated;
+grant update (rua, numero, complemento, codigo_postal, localidade, regiao, pais) on public.addresses to authenticated;
 create policy "morada: o próprio" on public.addresses for all
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
@@ -302,9 +360,14 @@ create policy "membros: membros leem" on public.team_members for select
   using (user_id = (select auth.uid()) or public.is_team_member(team_id));
 
 -- Sessões, voltas e métricas: o próprio tudo; colegas atuais só leem.
-grant select, insert, update, delete on public.sessions, public.laps, public.corner_metrics to authenticated;
+grant select, delete on public.sessions, public.laps, public.corner_metrics to authenticated;
+grant insert (jogo, ano_regras, pista, carro, tipo_sessao, condicoes) on public.sessions to authenticated;
+grant update (pista, carro, tipo_sessao, condicoes) on public.sessions to authenticated;
+grant insert (session_id, numero, tempo_ms, s1_ms, s2_ms, s3_ms, valida, ficheiro_storage) on public.laps to authenticated;
+grant update (tempo_ms, s1_ms, s2_ms, s3_ms, valida, ficheiro_storage) on public.laps to authenticated;
+grant insert (lap_id, curva, travagem_m, vmin_kmh, aceleracao_m, delta_ms) on public.corner_metrics to authenticated;
 create policy "sessoes: ler" on public.sessions for select
-  using (user_id = (select auth.uid()) or public.is_teammate(user_id));
+  using (user_id = (select auth.uid()) or public.is_teammate_at(user_id, created_at));
 create policy "sessoes: o próprio escreve" on public.sessions for insert
   with check (user_id = (select auth.uid()));
 create policy "sessoes: o próprio muda" on public.sessions for update
@@ -313,7 +376,10 @@ create policy "sessoes: o próprio apaga" on public.sessions for delete
   using (user_id = (select auth.uid()));
 
 create policy "voltas: ler" on public.laps for select
-  using (user_id = (select auth.uid()) or public.is_teammate(user_id));
+  using (
+    user_id = (select auth.uid())
+    or exists (select 1 from public.sessions s where s.id = session_id)  -- RLS das sessões
+  );
 create policy "voltas: o próprio escreve" on public.laps for insert
   with check (
     user_id = (select auth.uid())
@@ -329,7 +395,10 @@ create policy "voltas: o próprio apaga" on public.laps for delete
   using (user_id = (select auth.uid()));
 
 create policy "curvas: ler" on public.corner_metrics for select
-  using (user_id = (select auth.uid()) or public.is_teammate(user_id));
+  using (
+    user_id = (select auth.uid())
+    or exists (select 1 from public.laps l where l.id = lap_id)  -- RLS das voltas
+  );
 create policy "curvas: o próprio escreve" on public.corner_metrics for insert
   with check (
     user_id = (select auth.uid())
@@ -354,3 +423,35 @@ create policy "linguas: o próprio" on public.language_requests for all
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 -- country_waitlist e crash_reports: sem políticas e sem privilégios = só o servidor.
+
+-- ---------------------------------------------------------------------------------------
+-- Registo: perfil + morada na mesma transação (a morada é obrigatória). Corre com os
+-- privilégios de quem chama (RLS e colunas permitidas aplicam-se).
+-- ⚠️ Idade mínima por decidir (RGPD art. 8.º: 13 anos em Portugal, até 16 noutros países).
+-- ---------------------------------------------------------------------------------------
+create function public.registar(perfil jsonb, morada jsonb) returns void
+language plpgsql security invoker set search_path = '' as $$
+begin
+  insert into public.profiles (id, nome, apelido, data_nascimento, nome_publico, lingua)
+  values (
+    (select auth.uid()),
+    perfil ->> 'nome',
+    perfil ->> 'apelido',
+    (perfil ->> 'data_nascimento')::date,
+    perfil ->> 'nome_publico',
+    coalesce(perfil ->> 'lingua', 'pt-PT')
+  );
+  insert into public.addresses (user_id, rua, numero, complemento, codigo_postal, localidade, regiao, pais)
+  values (
+    (select auth.uid()),
+    morada ->> 'rua',
+    morada ->> 'numero',
+    morada ->> 'complemento',
+    morada ->> 'codigo_postal',
+    morada ->> 'localidade',
+    morada ->> 'regiao',
+    upper(morada ->> 'pais')
+  );
+end $$;
+revoke execute on function public.registar(jsonb, jsonb) from public, anon;
+grant execute on function public.registar(jsonb, jsonb) to authenticated;

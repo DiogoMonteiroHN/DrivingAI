@@ -32,3 +32,9 @@ for f in supabase/tests/[1-9]*.sql; do
   echo "teste: $f"
   "${PSQL[@]}" -t < "$f"
 done
+
+# Validadores das funções do servidor (TypeScript; o mesmo código corre no Deno).
+if command -v node >/dev/null; then
+  echo "teste: supabase/functions/_shared/*.test.ts"
+  node --experimental-strip-types --no-warnings --test supabase/functions/_shared/*.test.ts | grep -E "^# (pass|fail)"
+fi
