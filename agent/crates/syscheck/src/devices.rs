@@ -18,42 +18,52 @@ pub struct Audio {
     pub input: Option<String>,
 }
 
-/// Lê a saída de som e o microfone predefinidos (no Windows, com o cpal). Numa thread só
-/// dela, com prazo de 3 s e sem deixar um pânico da biblioteca chegar à app: `None` se não
-/// deu para ler (ou fora do Windows, onde os nomes não dizem se há dispositivo).
+/// Lê os dispositivos de som ativos que o Windows regista (só leitura do registo, sem abrir
+/// o som: a biblioteca de áudio rebentava em PCs sem placa de som). `output`/`input` têm o
+/// nome do primeiro ativo; `None` se não deu para ler (ou fora do Windows).
+#[cfg(windows)]
 pub fn read_audio() -> Option<Audio> {
-    if !cfg!(windows) {
-        return None;
-    }
-    let (tx, rx) = std::sync::mpsc::channel();
-    std::thread::Builder::new()
-        .name("syscheck-audio".into())
-        .spawn(move || {
-            let r = std::panic::catch_unwind(ler_audio).ok();
-            let _ = tx.send(r);
-        })
+    use winreg::RegKey;
+    use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ};
+    let base = RegKey::predef(HKEY_LOCAL_MACHINE)
+        .open_subkey_with_flags(
+            r"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio",
+            KEY_READ,
+        )
         .ok()?;
-    rx.recv_timeout(std::time::Duration::from_secs(3))
-        .ok()
-        .flatten()
+    // DEVICE_STATE_ACTIVE = 1; o nome é PKEY_Device_DeviceDesc.
+    let ativo = |tipo: &str| -> Option<Option<String>> {
+        let k = base.open_subkey_with_flags(tipo, KEY_READ).ok()?;
+        let mut nomes: Vec<String> = k
+            .enum_keys()
+            .filter_map(Result::ok)
+            .take(64)
+            .filter_map(|id| k.open_subkey_with_flags(&id, KEY_READ).ok())
+            .filter(|d| d.get_value::<u32, _>("DeviceState").ok() == Some(1))
+            .map(|d| {
+                d.open_subkey_with_flags("Properties", KEY_READ)
+                    .ok()
+                    .and_then(|p| {
+                        p.get_value::<String, _>("{a45c254e-df1c-4efd-8020-67d146a850e0},2")
+                            .ok()
+                    })
+                    .map(|n| limpo(&n))
+                    .filter(|n| !n.is_empty())
+                    .unwrap_or_else(|| "sem nome".into())
+            })
+            .collect();
+        nomes.sort();
+        Some(nomes.into_iter().next())
+    };
+    Some(Audio {
+        output: ativo("Render")?,
+        input: ativo("Capture")?,
+    })
 }
 
-fn ler_audio() -> Audio {
-    use cpal::traits::{DeviceTrait, HostTrait};
-    let host = cpal::default_host();
-    let nome = |d: Option<cpal::Device>| {
-        d.map(|d| {
-            d.description()
-                .map(|x| limpo(x.name()))
-                .ok()
-                .filter(|n| !n.is_empty())
-                .unwrap_or_else(|| "sem nome".into())
-        })
-    };
-    Audio {
-        output: nome(host.default_output_device()),
-        input: nome(host.default_input_device()),
-    }
+#[cfg(not(windows))]
+pub fn read_audio() -> Option<Audio> {
+    None
 }
 
 /// Sem saída de som não há voz do engenheiro.
@@ -66,7 +76,7 @@ pub fn audio_check(a: Option<&Audio>) -> Check {
             "audio",
             title,
             Status::Ok,
-            format!("saída predefinida: {}", limpo(o)),
+            format!("saída ativa: {}", limpo(o)),
         ),
         Some(Audio { output: None, .. }) => Check::new("audio", title, Status::Fail, "sem saída de som")
             .fix("Liga colunas ou auscultadores e escolhe-os como saída predefinida no Windows: sem isso não ouves o engenheiro.")
