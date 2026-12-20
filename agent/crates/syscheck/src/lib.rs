@@ -7,9 +7,9 @@
 //!
 //! O que se verifica aqui (em qualquer sistema): Windows e versão, processador, memória,
 //! espaço em disco, porta da telemetria livre, se o jogo está mesmo a enviar dados (e no
-//! formato certo), porta do ecrã ao vivo, biblioteca de voz e ligação à cloud. Placa
-//! gráfica e codificador de vídeo, áudio (saída e microfone), WebView2 e volante/pedais
-//! precisam das APIs do Windows: ficam "por verificar" até essa parte estar feita.
+//! formato certo), porta do ecrã ao vivo, biblioteca de voz e ligação à cloud. No Windows
+//! também a placa gráfica e o codificador de vídeo ([`gpu`]). Áudio, WebView2 e
+//! volante/pedais verifica-os a app (que já os tem abertos); firewall fica "por verificar".
 
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
 use std::path::Path;
@@ -18,6 +18,8 @@ use std::time::{Duration, Instant};
 use drivingai_telemetry_f1::{PACKET_FORMAT_2026, parse_header};
 
 pub mod perf;
+pub mod gpu;
+pub mod powershell;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Status {
@@ -147,8 +149,8 @@ pub fn run(o: &Options<'_>) -> Vec<Check> {
     out.push(tcp_port_check(o.live_port));
     out.push(voice_check(o.voice_dir));
     out.push(cloud_check(o.cloud));
+    out.push(gpu::gpu_check(gpu::read_gpus().as_deref()));
     for (id, title) in [
-        ("gpu", "Placa gráfica e codificador de vídeo (clips)"),
         ("audio", "Áudio: saída para a voz e microfone"),
         ("webview2", "WebView2 (janela da app)"),
         ("wheel", "Volante e pedais"),
