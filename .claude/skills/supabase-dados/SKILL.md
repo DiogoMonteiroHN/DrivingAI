@@ -9,7 +9,9 @@ description: Esquema da base de dados Supabase (Postgres), Storage e Auth do Dri
 - Telemetria bruta NUNCA vai para tabelas: cada volta é um ficheiro comprimido no Storage (`laps/<user_id>/<session_id>/<lap>.zst`).
 - Nas tabelas ficam só resumos (tempos, setores, perdas por curva, pneus), para não estourar o plano.
 - RLS ligada em todas as tabelas; cada linha de dados do piloto tem `user_id`. Política base: `user_id = auth.uid()`. Exceção explícita: dados partilhados com a equipa (ver Histórico), com a pertença verificada **no momento da leitura**.
-- Migrações em `supabase/migrations/`, nunca alterações manuais no painel.
+- Migrações em `supabase/migrations/`, nunca alterações manuais no painel. Testar com `./scripts/test-supabase.sh` (Postgres local que imita o Supabase; testes da RLS e do Storage em `supabase/tests/`).
+- **Nada nasce aberto:** a migração base revoga os privilégios por defeito. Cada tabela nova precisa de `grant` explícito (por coluna, quando o piloto não deve escrever tudo) e cada função nova criada pelo `postgres` (em qualquer esquema) precisa de `grant execute` explícito.
+- **RLS rápida:** nas políticas, chamar `auth.uid()` e as funções de equipa dentro de `(select …)` para serem calculadas uma vez por pedido (InitPlan), nunca por linha.
 
 ## Histórico (decidido)
 - Guardado enquanto a conta estiver ativa (finalidade: evolução do piloto e da equipa). Contas inativas: aviso aos 2 anos sem login, apagadas 60 dias depois (configurável no Super Admin). Opção do piloto: apagar transcrições do rádio ao fim de N meses.
