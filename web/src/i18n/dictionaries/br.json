@@ -613,7 +613,7 @@
       "selecao": "Seleções",
       "selecaoTexto": "Em cada rodada, somam os {n} melhores pilotos de cada país.",
       "entrar": "Entrar no campeonato",
-      "entrarTexto": "Ao entrar, seu nome público, seu país, seus pontos e seus tempos em cada rodada aparecem nas classificações, que só quem tem conta vê. O país é o do seu endereço agora e fica até o fim do campeonato. Você pode sair quando quiser.",
+      "entrarTexto": "Ao entrar, seu nome público, seu país, seus pontos e seus tempos em cada rodada aparecem nas classificações, que só quem tem conta vê. O país é o do seu endereço agora e fica até o fim do campeonato: se você mudar o endereço para outro país, deixa de pontuar. Você pode sair quando quiser; se voltar, volta com o mesmo país.",
       "sair": "Sair do campeonato",
       "sairTexto": "Ao sair, você deixa de aparecer nas classificações. Suas voltas continuam na sua conta.",
       "erroEntrar": "Não foi possível entrar no campeonato. Tente de novo.",
@@ -631,7 +631,7 @@
       "verRonda": "Ver o resultado",
       "rondaVazia": "Ninguém tem ainda voltas que contem nesta rodada.",
       "classificacao": "Classificação dos pilotos",
-      "desqualificado": "Você está fora da classificação: a segurança da sua licença está abaixo da mínima deste campeonato. Você volta quando sua segurança subir.",
+      "desqualificado": "Você não está pontuando: a segurança da sua licença está abaixo da mínima deste campeonato. Os pontos das rodadas já encerradas ficam; você volta a pontuar quando sua segurança subir.",
       "vazia": "Ninguém entrou ainda neste campeonato.",
       "posicao": "Pos.",
       "piloto": "Piloto",
@@ -643,8 +643,10 @@
       "pontosN": "{n} pts",
       "pilotosN": "{n} pilotos",
       "pilotosUm": "1 piloto",
-      "nota": "Em cada rodada conta a melhor volta de cada piloto: válida para o jogo, com o tempo oficial, enviada pelo app com o arquivo da telemetria, de sessões nesta pista, com este carro e nestas condições, recebida dentro da rodada (horários em UTC). Tempos abaixo do mínimo da rodada ficam de fora. Desempate em uma rodada: quem enviou o tempo primeiro; na geral: mais vitórias.",
-      "emPreparacao": "Prêmios e campeonatos por região: em preparação."
+      "nota": "Em cada rodada conta a melhor volta de cada piloto: válida para o jogo, com o tempo oficial, enviada pelo app com o arquivo da telemetria, de sessões iniciadas durante a rodada (ou na véspera) nesta pista, com este carro e nestas condições, e recebida dentro da rodada (horários em UTC). Tempos abaixo do mínimo da rodada ficam de fora. Cada rodada é encerrada pouco depois de acabar e o resultado deixa de mudar. Desempate em uma rodada: quem enviou o tempo primeiro; na geral: mais vitórias, depois quem entrou primeiro. Seleções com os mesmos pontos ficam na mesma posição.",
+      "emPreparacao": "Prêmios e campeonatos por região: em preparação.",
+      "tentarOutraVez": "Tentar de novo",
+      "foraMorada": "Você não está pontuando: seu endereço não é mais do país com que você entrou neste campeonato. Os pontos das rodadas já encerradas ficam."
     }
   },
   "painel": {

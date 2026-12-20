@@ -50,14 +50,14 @@ export async function apagarRonda(dados: FormData): Promise<void> {
   const supabase = await exigirSuperAdmin();
   const numero = Number(dados.get("numero"));
   if (!Number.isInteger(numero) || numero < 1 || numero > 50) redirect(`${base}?id=${id}&erro=numero`);
-  const { error } = await supabase.rpc("apagar_ronda_campeonato", { p_id: id, p_numero: numero });
-  redirect(`${base}?id=${id}&${error ? "erro=apagar" : "ok=apagada"}`);
+  const { data, error } = await supabase.rpc("apagar_ronda_campeonato", { p_id: id, p_numero: numero });
+  redirect(`${base}?id=${id}&${error || data !== true ? "erro=apagar" : "ok=apagada"}`);
 }
 
 export async function apagarCampeonato(dados: FormData): Promise<void> {
   const { base, id } = ler(dados);
   if (id === null) redirect(base);
   const supabase = await exigirSuperAdmin();
-  const { error } = await supabase.rpc("apagar_campeonato", { p_id: id });
-  redirect(error ? `${base}?id=${id}&erro=apagar` : `${base}?ok=apagado`);
+  const { data, error } = await supabase.rpc("apagar_campeonato", { p_id: id });
+  redirect(error || data !== true ? `${base}?id=${id}&erro=apagar` : `${base}?ok=apagado`);
 }

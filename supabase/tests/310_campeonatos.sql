@@ -79,6 +79,9 @@ do $$ begin
   assert pg_temp.sqlstate($q$select * from public.campeonato_voltas(1)$q$) = '42501', 'interna';
   assert pg_temp.sqlstate($q$select * from public.campeonato_resultados(1)$q$) = '42501', 'interna 2';
   assert pg_temp.sqlstate($q$insert into public.campeonato_participantes (campeonato_id, user_id, pais) values (1, '00000000-0000-0000-0000-0000000310a1', 'PT')$q$) = '42501', 'inserir direto';
+  assert pg_temp.sqlstate($q$delete from public.campeonato_participantes$q$) = '42501', 'apagar direto';
+  assert pg_temp.sqlstate($q$select * from public.campeonato_resultados_fechados$q$) = '42501', 'fechados';
+  assert pg_temp.sqlstate($q$select public.fechar_rondas_campeonato()$q$) = '42501', 'fechar só o servidor';
   assert pg_temp.sqlstate($q$select public.criar_campeonato('X', 'f1-25', 'f1', '{PT}', null, null, null, null)$q$) = '42501', 'piloto não cria';
   assert pg_temp.sqlstate($q$select * from public.campeonato_contagens(1)$q$) = '42501', 'piloto não conta';
   assert public.entrar_campeonato((select ib from ids)) = 'ok', 'A entra';
@@ -113,9 +116,10 @@ insert into public.sessions (id, user_id, jogo, ano_regras, pista, carro, tipo_s
 select ('00000000-0000-0000-0000-0000000310e' || n)::uuid, ('00000000-0000-0000-0000-0000000310a' || n)::uuid,
        'f1-25', 2026, 'pista:10', 'f1', 'treino', '{"inicio":"seco"}', now() - interval '1 hour'
 from unnest(array['1', '2', '3', '4', '6']) as n;
-insert into public.laps (session_id, user_id, numero, tempo_ms, valida, ficheiro_storage)
+insert into public.laps (session_id, user_id, numero, tempo_ms, valida, ficheiro_storage, criado_em)
 select ('00000000-0000-0000-0000-0000000310e' || n)::uuid, ('00000000-0000-0000-0000-0000000310a' || n)::uuid, k, t, true,
-       'laps/00000000-0000-0000-0000-0000000310a' || n || '/00000000-0000-0000-0000-0000000310e' || n || '/' || k || '.zst'
+       'laps/00000000-0000-0000-0000-0000000310a' || n || '/00000000-0000-0000-0000-0000000310e' || n || '/' || k || '.zst',
+       now() - interval '30 minutes' + k * interval '1 second'
 from (values ('1', 1, 90000), ('2', 1, 91000), ('2', 2, 20000), ('3', 1, 89000), ('6', 1, 95000), ('4', 1, 80000)) as x (n, k, t);
 
 select pg_temp.as_user('00000000-0000-0000-0000-0000000310a2');
@@ -123,19 +127,21 @@ create temp table c as select * from public.classificacao_campeonato((select ib 
 grant select on c to public;
 do $$ begin
   -- A 10, B 6, F 4, E 0. C fora (só ele vê). D não entrou.
-  assert (select count(*) from c) = 4, 'quatro classificados';
+  assert (select count(*) from c) = 5, 'cinco na classificação';
   assert (select nome_publico from c where posicao = 1) = 'cp_a' and (select pontos from c where posicao = 1) = 10, 'A 10';
   assert (select nome_publico from c where posicao = 2) = 'cp_b' and (select pontos from c where posicao = 2) = 6, 'B 6 (suspeita fora)';
   assert (select nome_publico from c where posicao = 3) = 'cp_f' and (select pontos from c where posicao = 3) = 4, 'F 4';
-  assert (select nome_publico from c where posicao = 4) = 'cp_e' and (select pontos from c where posicao = 4) = 0, 'E 0';
+  assert (select pontos from c where nome_publico = 'cp_e') = 0 and (select posicao from c where nome_publico = 'cp_e') > 3, 'E 0';
   assert (select pais from c where posicao = 2) = 'ES', 'país';
   assert (select eu from c where posicao = 2), 'eu';
-  assert not exists (select 1 from c where nome_publico = 'cp_c'), 'C não aparece aos outros';
-  assert (select bool_and(total = 4) from c), 'total';
+  -- C está fora por segurança: aparece com 0 pontos (não pontua), sem os outros saberem porquê.
+  assert (select pontos from c where nome_publico = 'cp_c') = 0, 'C sem pontos';
+  assert (select bool_and(fora is null) from c), 'fora só para o próprio';
+  assert (select bool_and(total = 5) from c), 'total';
   -- Seleções (1 piloto por país): PT 10 (A), ES 6 (B).
   assert (select pais from public.classificacao_campeonato_paises((select ib from ids)) where posicao = 1) = 'PT', 'PT 1.º';
   assert (select pontos from public.classificacao_campeonato_paises((select ib from ids)) where pais = 'PT') = 10, 'PT 10 (só o melhor)';
-  assert (select pilotos from public.classificacao_campeonato_paises((select ib from ids)) where pais = 'PT') = 3, 'PT 3 pilotos';
+  assert (select pilotos from public.classificacao_campeonato_paises((select ib from ids)) where pais = 'PT') = 4, 'PT 4 pilotos (A, C, E, F)';
   assert (select pontos from public.classificacao_campeonato_paises((select ib from ids)) where pais = 'ES') = 6, 'ES 6';
   -- Ronda 1.
   assert (select melhor_ms from public.resultado_ronda_campeonato((select ib from ids), 1) where posicao = 1) = 90000, 'ronda 1';
@@ -145,8 +151,7 @@ reset role;
 
 select pg_temp.as_user('00000000-0000-0000-0000-0000000310a3');
 do $$ begin
-  assert (select desqualificado and posicao is null from public.classificacao_campeonato((select ib from ids)) where eu), 'C vê que está fora';
-  assert (select count(*) from public.classificacao_campeonato((select ib from ids))) = 5, 'C vê os 4 e a sua linha';
+  assert (select fora from public.classificacao_campeonato((select ib from ids)) where eu) = 'seguranca', 'C vê que está fora';
 end $$;
 reset role;
 
@@ -162,7 +167,7 @@ declare
   novo bigint;
 begin
   assert (select participantes from public.campeonato_contagens((select ib from ids))) = 5, 'participantes';
-  assert (select desqualificados from public.campeonato_contagens((select ib from ids))) = 1, 'desqualificados';
+  assert (select desqualificados from public.campeonato_contagens((select ib from ids))) = 1, 'fora';
   assert (select suspeitas from public.campeonato_contagens((select ib from ids))) = 1, 'suspeitas';
   assert (select nome_publico from public.campeonato_revisao((select ib from ids))) = 'cp_b', 'revisão';
   assert pg_temp.sqlstate(format($q$select public.definir_ronda_campeonato(%s, 3, 'pista:5', 'seco', now() + interval '20 days', now() + interval '21 days', 60000)$q$, (select ib from ids))) = '23514', 'começado não muda';
@@ -181,11 +186,69 @@ begin
 end $$;
 reset role;
 
--- Sair tira da classificação.
-select pg_temp.as_user('00000000-0000-0000-0000-0000000310a1');
-delete from public.campeonato_participantes where campeonato_id = (select ib from ids);
+-- Seleções com 2 por país: PT = A 10 + F 4 = 14.
+update public.campeonatos set pilotos_por_pais = 2 where id = (select ib from ids);
+select pg_temp.as_user('00000000-0000-0000-0000-0000000310a2');
 do $$ begin
+  assert (select pontos from public.classificacao_campeonato_paises((select ib from ids)) where pais = 'PT') = 14, 'PT 14';
+end $$;
+reset role;
+
+-- A muda a morada para ES: não pontua nas rondas abertas e não reentra como ES.
+update public.addresses set pais = 'ES' where user_id = '00000000-0000-0000-0000-0000000310a1';
+select pg_temp.as_user('00000000-0000-0000-0000-0000000310a1');
+do $$ begin
+  assert (select fora from public.classificacao_campeonato((select ib from ids)) where eu) = 'morada', 'A fora pela morada';
+  assert (select pontos from public.classificacao_campeonato((select ib from ids)) where eu) = 0, 'A sem pontos';
+  assert public.sair_campeonato((select ib from ids)), 'sai';
+  assert public.entrar_campeonato((select ib from ids)) = 'pais', 'não volta como ES';
+end $$;
+reset role;
+update public.addresses set pais = 'PT' where user_id = '00000000-0000-0000-0000-0000000310a1';
+select pg_temp.as_user('00000000-0000-0000-0000-0000000310a1');
+do $$ begin
+  assert public.entrar_campeonato((select ib from ids)) = 'ok', 'volta';
+  assert (select pais from public.campeonato_participantes where campeonato_id = (select ib from ids)) = 'PT', 'mesmo país';
+  assert (select pontos from public.classificacao_campeonato((select ib from ids)) where eu) = 10, 'A volta a pontuar';
+end $$;
+reset role;
+
+-- A ronda 1 acaba e fecha: depois disso, nem a segurança nem as voltas apagadas a mudam.
+update public.campeonato_rondas set fim = now() where campeonato_id = (select ib from ids) and numero = 1;
+do $$ begin
+  assert public.fechar_rondas_campeonato() >= 1, 'fechou';
+  assert public.fechar_rondas_campeonato() = 0, 'só uma vez';
+end $$;
+update public.licenses set seguranca = 10 where user_id = '00000000-0000-0000-0000-0000000310a1';
+update public.licenses set seguranca = 90 where user_id = '00000000-0000-0000-0000-0000000310a3';
+delete from public.laps where session_id = '00000000-0000-0000-0000-0000000310e2';
+select pg_temp.as_user('00000000-0000-0000-0000-0000000310a2');
+do $$ begin
+  assert (select nome_publico from public.resultado_ronda_campeonato((select ib from ids), 1) where posicao = 1) = 'cp_a', 'fechada: A continua 1.º';
+  assert (select melhor_ms from public.resultado_ronda_campeonato((select ib from ids), 1) where posicao = 2) = 91000, 'fechada: B mantém o tempo apagado';
+  assert not exists (select 1 from public.resultado_ronda_campeonato((select ib from ids), 1) where nome_publico = 'cp_c'), 'C não entra depois';
+end $$;
+reset role;
+
+-- Sair tira de todas as classificações, as fechadas incluídas.
+select pg_temp.as_user('00000000-0000-0000-0000-0000000310a1');
+do $$ begin
+  assert public.sair_campeonato((select ib from ids)), 'A sai';
+  assert public.sair_campeonato((select ib from ids)) = false, 'já saiu';
   assert (select nome_publico from public.classificacao_campeonato((select ib from ids)) where posicao = 1) = 'cp_b', 'A saiu: B lidera';
+  assert not exists (select 1 from public.resultado_ronda_campeonato((select ib from ids), 1) where nome_publico = 'cp_a'), 'A fora da ronda fechada';
+end $$;
+reset role;
+
+-- Rondas sobrepostas não entram.
+select pg_temp.as_user('00000000-0000-0000-0000-0000000310a9', 'aal2');
+do $$
+declare
+  novo bigint := public.criar_campeonato('Teste', 'f1-25', 'f1', '{PT}', null, null, null, null);
+begin
+  perform public.definir_ronda_campeonato(novo, 1, 'pista:5', 'seco', now() + interval '1 day', now() + interval '3 days', 60000);
+  assert pg_temp.sqlstate(format($q$select public.definir_ronda_campeonato(%s, 2, 'pista:5', 'seco', now() + interval '2 days', now() + interval '4 days', 60000)$q$, novo)) = '23514', 'sobreposta';
+  assert public.definir_ronda_campeonato(novo, 2, 'pista:5', 'seco', now() + interval '3 days', now() + interval '4 days', 60000), 'seguida';
 end $$;
 reset role;
 

@@ -613,7 +613,7 @@
       "selecao": "National teams",
       "selecaoTexto": "In each round, the {n} best drivers from each country count.",
       "entrar": "Join the championship",
-      "entrarTexto": "When you join, your public name, your country, your points and your times in each round appear in the standings, which only people with an account can see. Your country is the one in your current address and stays the same until the championship ends. You can leave whenever you like.",
+      "entrarTexto": "When you join, your public name, your country, your points and your times in each round appear in the standings, which only people with an account can see. Your country is the one in your current address and stays the same until the championship ends: if you change your address to another country, you stop scoring. You can leave whenever you like; if you come back, you come back with the same country.",
       "sair": "Leave the championship",
       "sairTexto": "If you leave, you no longer appear in the standings. Your laps stay in your account.",
       "erroEntrar": "We couldn't add you to the championship. Please try again.",
@@ -631,7 +631,7 @@
       "verRonda": "See the result",
       "rondaVazia": "Nobody has laps that count in this round yet.",
       "classificacao": "Driver standings",
-      "desqualificado": "You're out of the standings: your licence safety is below this championship's minimum. You'll be back when your safety goes up.",
+      "desqualificado": "You're not scoring: your licence safety is below this championship's minimum. Points from rounds already closed stay; you'll score again when your safety goes up.",
       "vazia": "Nobody has joined this championship yet.",
       "posicao": "Pos.",
       "piloto": "Driver",
@@ -643,8 +643,10 @@
       "pontosN": "{n} pts",
       "pilotosN": "{n} drivers",
       "pilotosUm": "1 driver",
-      "nota": "In each round, each driver's best lap counts: valid in the game, with the official time, sent by the app with the telemetry file, from sessions at this track, with this car and in these conditions, received within the round (times in UTC). Times below the round minimum are left out. Tie-break in a round: whoever sent the time first; overall: most wins.",
-      "emPreparacao": "Prizes and regional championships: in preparation."
+      "nota": "In each round, each driver's best lap counts: valid in the game, with the official time, sent by the app with the telemetry file, from sessions started during the round (or the day before) at this track, with this car and in these conditions, and received within the round (times in UTC). Times below the round minimum are left out. Each round closes shortly after it ends and its result no longer changes. Tie-break in a round: whoever sent the time first; overall: most wins, then whoever joined first. National teams on the same points share the position.",
+      "emPreparacao": "Prizes and regional championships: in preparation.",
+      "tentarOutraVez": "Try again",
+      "foraMorada": "You're not scoring: your address is no longer in the country you joined this championship with. Points from rounds already closed stay."
     }
   },
   "painel": {

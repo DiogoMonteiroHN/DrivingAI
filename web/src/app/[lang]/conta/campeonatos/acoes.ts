@@ -34,7 +34,6 @@ export async function sairCampeonato(dados: FormData): Promise<void> {
   const aqui = `${base}?id=${id}`;
   const conta = await exigirConta(lang, aqui);
   if (!conta) redirect(`${aqui}&erro=sair`);
-  const { error } = await conta.supabase.from("campeonato_participantes").delete()
-    .eq("campeonato_id", id).eq("user_id", conta.user.id);
+  const { error } = await conta.supabase.rpc("sair_campeonato", { p_id: id });
   redirect(error ? `${aqui}&erro=sair` : `${aqui}#participar`);
 }

@@ -45,10 +45,17 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
         .order("id", { ascending: false }).limit(50),
       conta.supabase.from("campeonato_rondas").select("campeonato_id, numero, pista, condicao, inicio, fim, tempo_minimo_ms")
         .order("numero").limit(1000),
-      conta.supabase.from("campeonato_participantes").select("campeonato_id").eq("user_id", conta.user.id),
+      conta.supabase.from("campeonato_participantes").select("campeonato_id").eq("user_id", conta.user.id).is("saiu_em", null),
     ]);
     falhou = !!c.error || !!r.error || !!p.error;
     lista = (c.data ?? []) as Campeonato[];
+    // Um campeonato mais antigo do que os 50 da lista também se abre pelo endereço.
+    if (id !== null && !lista.some((x) => x.id === id)) {
+      const um = await conta.supabase.from("campeonatos")
+        .select("id, nome, jogo, carro, paises, nivel, seguranca_minima, pontos, pilotos_por_pais").eq("id", id).maybeSingle();
+      falhou ||= !!um.error;
+      if (um.data) lista = [...lista, um.data as Campeonato];
+    }
     rondas = (r.data ?? []) as Ronda[];
     meus = new Set(((p.data ?? []) as { campeonato_id: number }[]).map((x) => x.campeonato_id));
     if (id !== null && lista.some((x) => x.id === id)) {
@@ -87,7 +94,7 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
       {!conta ? (
         <p className="text-lg text-texto-2">{d.conta.indisponivel}</p>
       ) : falhou ? (
-        <p role="alert">{t.erro}</p>
+        <p role="alert">{t.erro} <Link href={`/${lang}/conta/campeonatos${id !== null ? `?id=${id}` : ""}`} className="underline">{t.tentarOutraVez}</Link></p>
       ) : !atual ? (
         <>
           <p className="text-texto-2">{t.texto}</p>
@@ -173,8 +180,9 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
           </Cartao>
 
           <Cartao titulo={t.classificacao} idTitulo="classificacao">
-            {linhas.some((l) => l.eu && l.desqualificado) && <p role="alert" className="text-vermelho-dado">{t.desqualificado}</p>}
-            {linhas.filter((l) => !l.desqualificado).length === 0 ? (
+            {linhas.some((l) => l.eu && l.fora === "seguranca") && <p role="alert" className="text-vermelho-dado">{t.desqualificado}</p>}
+            {linhas.some((l) => l.eu && l.fora === "morada") && <p role="alert" className="text-vermelho-dado">{t.foraMorada}</p>}
+            {linhas.length === 0 ? (
               <p className="text-texto-2">{t.vazia}</p>
             ) : (
               <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="classificacao">
@@ -191,7 +199,7 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
                     </tr>
                   </thead>
                   <tbody>
-                    {linhas.filter((l) => !l.desqualificado).map((l) => (
+                    {linhas.map((l) => (
                       <tr key={`${l.posicao}-${l.nome_publico}`} className={`border-b border-linha ${l.eu ? "bg-superficie-2 font-semibold" : ""}`}>
                         <td className="p-2 text-right font-titulo tabular-nums">{l.posicao}</td>
                         <th scope="row" className="p-2 font-normal">{l.nome_publico}{l.eu && <> {t.tu}</>}</th>

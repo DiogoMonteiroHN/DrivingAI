@@ -36,7 +36,7 @@ const ERROS: Record<string, string> = {
   inicio: "O início tem de ser no futuro (hora UTC).",
   fim: "O fim tem de ser depois do início, no máximo 31 dias depois.",
   tempo_minimo: "Tempo mínimo em segundos, entre 10 e 3600.",
-  guardar: "Não foi possível guardar (sem permissão, país desconhecido, campeonato já começado ou serviço indisponível).",
+  guardar: "Não foi possível guardar (sem permissão, país desconhecido, rondas sobrepostas, campeonato já começado ou serviço indisponível).",
   apagar: "Não foi possível apagar (sem permissão ou campeonato já começado).",
 };
 const OK: Record<string, string> = {
@@ -84,7 +84,8 @@ export default async function CampeonatosAdmin({ params, searchParams }: PagePro
       <p className="text-texto-2">
         Campeonatos por país (um país) ou entre países (dois ou mais). Só entra quem tem a morada num dos países. Cada ronda
         conta a melhor volta de cada piloto, com as regras do desafio semanal. As rondas só se mudam antes de o campeonato
-        começar; depois, nada muda. Horas em UTC. Sem prémios por agora.
+        começar e não se podem sobrepor. Cada ronda fecha até 15 minutos depois de acabar (pg_cron): a partir daí o
+        resultado não muda. Horas em UTC. Sem prémios por agora.
       </p>
       <div aria-live="polite">
         {erro && <p role="alert" className="rounded-cartao border border-vermelho-dado p-3">{erro}</p>}
@@ -105,7 +106,7 @@ export default async function CampeonatosAdmin({ params, searchParams }: PagePro
             {cont?.error ? (
               <p role="alert" className="text-vermelho-dado">Não foi possível ler as contagens.</p>
             ) : contagem && (
-              <p>{contagem.participantes} participantes · {contagem.desqualificados} fora por segurança · {contagem.suspeitas} voltas suspeitas</p>
+              <p>{contagem.participantes} participantes · {contagem.desqualificados} sem pontuar agora (segurança ou morada noutro país) · {contagem.suspeitas} voltas suspeitas</p>
             )}
             {!comecou && (
               <form action={apagarCampeonato}>
@@ -127,7 +128,7 @@ export default async function CampeonatosAdmin({ params, searchParams }: PagePro
                         <input type="hidden" name="lang" value={lang} />
                         <input type="hidden" name="campeonato" value={atual.id} />
                         <input type="hidden" name="numero" value={x.numero} />
-                        <button type="submit" className={botao2}>Apagar</button>
+                        <button type="submit" className={botao2} aria-label={`Apagar a ronda ${x.numero}`}>Apagar</button>
                       </form>
                     )}
                   </li>

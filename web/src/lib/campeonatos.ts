@@ -33,7 +33,8 @@ export type LinhaCampeonato = {
   rondas: number;
   vitorias: number;
   eu: boolean;
-  desqualificado: boolean;
+  /** Só na linha do próprio: está fora das rondas abertas ("seguranca" ou "morada"). */
+  fora: "seguranca" | "morada" | null;
   total: number;
 };
 
