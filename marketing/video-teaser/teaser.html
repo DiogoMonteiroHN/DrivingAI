@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>LabsMate — teaser 9:16</title>
+<style>
+@font-face{font-family:"Barlow Condensed";font-weight:600;src:url(assets/barlow-condensed-latin-600-normal.woff2)}
+@font-face{font-family:"Barlow Condensed";font-weight:700;src:url(assets/barlow-condensed-latin-700-normal.woff2)}
+@font-face{font-family:"Barlow Condensed";font-weight:800;src:url(assets/barlow-condensed-latin-800-normal.woff2)}
+@font-face{font-family:"InterL";font-weight:400;src:url(assets/Inter-Regular.otf)}
+@font-face{font-family:"InterL";font-weight:600;src:url(assets/Inter-SemiBold.otf)}
+@font-face{font-family:"InterL";font-weight:700;src:url(assets/Inter-Bold.otf)}
+html,body{margin:0;background:#000}
+canvas{display:block;width:540px;height:960px}
+body.render canvas{width:1080px;height:1920px}
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Teaser LabsMate — 1080x1920, 30 fps, desenhado por tempo (render(t)) para gravar frame a frame.
+// Todos os números mostrados são ILUSTRATIVOS (o produto está em desenvolvimento) e estão marcados no ecrã.
+const W = 1080, H = 1920, DUR = 24.0;
+const C = {
+  bg:'#2A2724', s1:'#322F2B', s2:'#3A3631', line:'#47423B',
+  tx:'#F4EFE6', tx2:'#D9D1C4', tx3:'#AFA698',
+  purple:'#B77CF2', green:'#5CC98B', yellow:'#F0C239', red:'#EE6A52',
+  copper:'#E0915A', blue:'#6FA8DC', orange:'#E0915A'
+};
+const BC = '"Barlow Condensed"', IN = '"InterL"';
+const cv = document.getElementById('c'), x = cv.getContext('2d');
+
+// Palavras da narração (tempos devolvidos pela ElevenLabs)
+const WORDS = [["E", 0.08, 0.107], ["se", 0.133, 0.16], ["tivesses", 0.24, 0.56], ["um", 0.64, 0.68], ["engenheiro", 0.72, 1.12], ["de", 1.16, 1.2], ["corrida", 1.28, 1.56], ["no", 1.6, 1.68], ["rádio...", 1.76, 2.36], ["a", 2.4, 2.44], ["ler", 2.48, 2.72], ["cada", 2.8, 3.12], ["metro", 3.2, 3.44], ["da", 3.52, 3.6], ["tua", 3.64, 3.76], ["volta?", 3.84, 4.52], ["Ele", 4.56, 4.72], ["fala", 4.76, 4.96], ["contigo", 5.04, 5.2], ["nas", 5.28, 5.44], ["retas:", 5.56, 6.16], ["onde", 6.24, 6.4], ["travar,", 6.44, 7.12], ["onde", 7.2, 7.28], ["acelerar,", 7.36, 8.16], ["onde", 8.24, 8.32], ["estás", 8.4, 8.64], ["a", 8.72, 8.8], ["perder", 8.84, 9.12], ["tempo.", 9.24, 9.893], ["Depois", 9.947, 10.16], ["da", 10.24, 10.32], ["sessão,", 10.44, 10.907], ["mostra-te", 10.933, 11.44], ["volta", 11.56, 11.76], ["a", 11.84, 11.92], ["volta", 12, 12.16], ["o", 12.2, 12.24], ["que", 12.28, 12.32], ["mudar.", 12.36, 13.093], ["E", 13.147, 13.2], ["sugere", 13.253, 13.44], ["o", 13.52, 13.6], ["setup...", 13.8, 14.32], ["dentro", 14.44, 14.64], ["das", 14.72, 14.8], ["regras", 14.88, 15.2], ["reais", 15.28, 15.6], ["da", 15.64, 15.68], ["categoria.", 15.76, 16.56], ["Chama-se", 16.6, 17.04], ["LabsMate.", 17.2, 18.08], ["E", 18.12, 18.16], ["estou", 18.24, 18.36], ["a", 18.4, 18.44], ["construí-lo", 18.48, 19.04], ["em", 19.12, 19.2], ["público.", 19.28, 20.08], ["Segue", 20.2, 20.32], ["o", 20.347, 20.373], ["desenvolvimento.", 20.4, 21.36]];
+// Linhas de legenda (índices de palavras) — curtas, para ler sem som
+const CAP = [[0,4],[5,8],[9,12],[13,15],[16,20],[21,24],[25,29],[30,32],[33,36],[37,39],[40,43],[44,46],[47,49],[50,51],[52,55],[56,57],[58,60]];
+const KEY = new Set(["engenheiro","rádio...","metro","travar,","acelerar,","tempo.","mudar.","setup...","regras","LabsMate.","público.","desenvolvimento."]);
+
+// Cenas
+const S = { hook:[0,4.55], radio:[4.55,9.92], tele:[9.92,13.12], setup:[13.12,16.58], brand:[16.58,20.15], cta:[20.15,DUR] };
+
+// ---------- utilitários ----------
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const ease=t=>{t=clamp(t);return 1-Math.pow(1-t,3)};
+const easeIO=t=>{t=clamp(t);return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2};
+const prog=(t,a,b)=>clamp((t-a)/(b-a));
+function font(w,s,f=BC){x.font=`${w} ${s}px ${f}`}
+function txt(s,X,Y,col,al='left',ls=0){x.fillStyle=col;x.textAlign=al;x.letterSpacing=ls+'px';x.fillText(s,X,Y);x.letterSpacing='0px'}
+function rect(X,Y,w,h,col){x.fillStyle=col;x.fillRect(X,Y,w,h)}
+function hline(X,Y,w,col=C.line,lw=2){x.strokeStyle=col;x.lineWidth=lw;x.beginPath();x.moveTo(X,Y);x.lineTo(X+w,Y);x.stroke()}
+function inScene(t,k){return t>=S[k][0]&&t<S[k][1]}
+// rand determinístico
+function rnd(i){const s=Math.sin(i*127.1+311.7)*43758.5453;return s-Math.floor(s)}
+
+// ---------- pista inventada (não é um circuito real) ----------
+const TRACK=(()=>{
+  const ctrl=[[0.18,0.80],[0.18,0.35],[0.27,0.18],[0.45,0.20],[0.52,0.36],[0.66,0.40],[0.80,0.22],[0.90,0.32],[0.86,0.58],[0.66,0.66],[0.60,0.84],[0.40,0.88],[0.26,0.90]];
+  const pts=[];const n=ctrl.length;
+  for(let i=0;i<n;i++){const p0=ctrl[(i-1+n)%n],p1=ctrl[i],p2=ctrl[(i+1)%n],p3=ctrl[(i+2)%n];
+    for(let k=0;k<40;k++){const t=k/40,t2=t*t,t3=t2*t;
+      const f=(a,b,c,d)=>0.5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t2+(-a+3*b-3*c+d)*t3);
+      pts.push([f(p0[0],p1[0],p2[0],p3[0]),f(p0[1],p1[1],p2[1],p3[1])]);}}
+  const L=[0];for(let i=1;i<pts.length;i++)L.push(L[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+  return {pts,L,total:L[L.length-1]};
+})();
+function trackAt(u){u=((u%1)+1)%1;const d=u*TRACK.total;let i=1;while(i<TRACK.L.length&&TRACK.L[i]<d)i++;const a=TRACK.pts[i-1],b=TRACK.pts[i%TRACK.pts.length];const f=(d-TRACK.L[i-1])/((TRACK.L[i]-TRACK.L[i-1])||1);return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]}
+function drawTrack(ox,oy,sw,sh,drawn,col,lw){x.strokeStyle=col;x.lineWidth=lw;x.lineJoin='round';x.lineCap='round';x.beginPath();const n=Math.floor(TRACK.pts.length*drawn);for(let i=0;i<=n&&i<TRACK.pts.length;i++){const p=TRACK.pts[i];const X=ox+p[0]*sw,Y=oy+p[1]*sh;i?x.lineTo(X,Y):x.moveTo(X,Y)}if(drawn>=1)x.closePath();x.stroke()}
+
+// ---------- elementos fixos ----------
+function chrome(t){
+  // faixa superior: estado do projeto (honestidade) — fora da zona do nome da conta no Reels
+  const a=ease(prog(t,0.15,0.6));
+  x.globalAlpha=a;
+  font(700,30);txt('●',70,250,C.red);
+  font(700,30);txt('EM DESENVOLVIMENTO',100,250,C.tx2,'left',4);
+  font(600,26);txt('IMAGENS ILUSTRATIVAS',W-70,250,C.tx3,'right',3);
+  hline(70,272,W-140,C.line,2);
+  x.globalAlpha=1;
+}
+function captions(t){
+  if(t>21.5)return;
+  let li=-1;for(let i=0;i<CAP.length;i++){const [a,b]=CAP[i];if(t>=WORDS[a][1]-0.06&&t<= (i+1<CAP.length?WORDS[CAP[i+1][0]][1]-0.06:21.5))li=i}
+  if(li<0)return;
+  const [a,b]=CAP[li];const ws=WORDS.slice(a,b+1);
+  let fs=84;font(800,fs);x.letterSpacing='1px';
+  let sp=22;let widths=ws.map(w=>x.measureText(w[0].toUpperCase()).width);
+  let total=widths.reduce((s,v)=>s+v,0)+sp*(ws.length-1);
+  if(total>900){fs=Math.floor(fs*900/total);font(800,fs);x.letterSpacing='1px';sp=Math.round(sp*fs/84);widths=ws.map(w=>x.measureText(w[0].toUpperCase()).width);total=widths.reduce((s,v)=>s+v,0)+sp*(ws.length-1)}
+  let X=(W-total)/2;const Y=1470;
+  // fundo para legibilidade
+  rect(X-34,Y-86,total+68,116,'rgba(26,24,22,0.86)');
+  rect(X-34,Y-86,8,116,C.yellow);
+  ws.forEach((w,i)=>{const on=t>=w[1]-0.04;const k=KEY.has(w[0]);
+    const pop=on?ease(prog(t,w[1]-0.04,w[1]+0.12)):0;
+    x.save();x.translate(X+widths[i]/2,Y);x.scale(1+0.08*(1-pop)*(on?1:0),1);
+    x.fillStyle=on?(k?C.yellow:C.tx):'rgba(244,239,230,0.35)';x.textAlign='center';x.fillText(w[0].toUpperCase(),0,0);x.restore();
+    X+=widths[i]+sp});
+  x.letterSpacing='0px';
+}
+function grid(t){x.strokeStyle='rgba(71,66,59,0.35)';x.lineWidth=1;for(let i=0;i<=W;i+=90){x.beginPath();x.moveTo(i,0);x.lineTo(i,H);x.stroke()}for(let j=0;j<=H;j+=90){x.beginPath();x.moveTo(0,j);x.lineTo(W,j);x.stroke()}}
+
+// ---------- cena 1: gancho ----------
+function sceneHook(t){
+  const p=prog(t,...S.hook);
+  // onda de rádio
+  const cy=760;const amp=t<2.5?1:0.6;
+  x.strokeStyle=C.yellow;x.lineWidth=6;x.beginPath();
+  for(let i=0;i<=120;i++){const X=90+i*(900/120);const env=Math.sin(Math.PI*i/120);
+    // a onda reage à voz (palavras ativas)
+    let v=0;for(const w of WORDS){if(t>=w[1]&&t<=w[2]+0.05)v=1}
+    const y=cy+Math.sin(i*0.55+t*18)*env*(30+110*v*rnd(Math.floor(t*20)+i))*amp;
+    i?x.lineTo(X,y):x.moveTo(X,y)}
+  x.stroke();
+  // etiqueta do rádio
+  const a=ease(prog(t,0.05,0.4));x.globalAlpha=a;
+  rect(90,520,330,64,C.s2);rect(90,520,10,64,C.yellow);
+  font(700,36);txt('RÁDIO · BOXES',120,566,C.tx,'left',4);
+  font(600,34);txt(fmtClock(t),990,566,C.tx3,'right',2);
+  x.globalAlpha=1;
+  // título enorme
+  const l1=ease(prog(t,0.6,1.1)),l2=ease(prog(t,1.3,1.8)),l3=ease(prog(t,2.7,3.2));
+  font(800,150);
+  x.globalAlpha=l1;txt('O TEU',90,1010+40*(1-l1),C.tx);
+  x.globalAlpha=l2;txt('ENGENHEIRO',90,1150+40*(1-l2),C.yellow);
+  x.globalAlpha=l3;font(800,96);txt('EM CADA METRO.',90,1260+30*(1-l3),C.tx2);
+  x.globalAlpha=1;
+  // saída com corte
+  if(t>S.hook[1]-0.25){const k=prog(t,S.hook[1]-0.25,S.hook[1]);rect(0,0,W*k,H,C.yellow)}
+}
+function fmtClock(t){const s=Math.floor(t*100);return `00:0${Math.floor(s/100)%10}.${String(s%100).padStart(2,'0')}`}
+
+// ---------- cena 2: pista + mensagens de rádio ----------
+const MSGS=[
+  {t:5.5, turn:'T4', txt:'TRAVA 5 M MAIS TARDE', col:C.green, u:0.17},
+  {t:6.9, turn:'T7', txt:'ACELERA MAIS CEDO', col:C.yellow, u:0.43},
+  {t:8.3, turn:'S2', txt:'+0.21 S AQUI', col:C.red, u:0.62},
+];
+function sceneRadio(t){
+  const t0=S.radio[0];const p=prog(t,t0,S.radio[1]);
+  // varrimento amarelo a sair
+  if(t<t0+0.3){const k=prog(t,t0,t0+0.3);rect(W*k,0,W*(1-k),H,C.yellow)}
+  font(700,40);txt('AO VIVO',90,370,C.tx3,'left',6);
+  font(800,96);txt('FALA-TE NAS RETAS',90,460,C.tx);
+  // mapa
+  const ox=90,oy=500,sw=900,sh=760;
+  const dr=easeIO(prog(t,t0+0.1,t0+1.4));
+  drawTrack(ox,oy,sw,sh,dr,'#1E1C1A',44);
+  drawTrack(ox,oy,sw,sh,dr,C.line,34);
+  drawTrack(ox,oy,sw,sh,dr,C.s2,26);
+  // curvas
+  if(dr>=1){
+    MSGS.forEach((m,i)=>{const [u,v]=trackAt(m.u);const X=ox+u*sw,Y=oy+v*sh;const on=t>=m.t;
+      const k=ease(prog(t,m.t,m.t+0.25));
+      rect(X-34,Y-34,68,68,on?m.col:C.s2);font(800,40);txt(m.turn,X,Y+14,on?'#1A1816':C.tx3,'center');
+      if(on){x.strokeStyle=m.col;x.lineWidth=4;x.globalAlpha=1-k;x.strokeRect(X-34-40*k,Y-34-40*k,68+80*k,68+80*k);x.globalAlpha=1}
+    });
+  }
+  // carro
+  const u=0.02+prog(t,t0+0.8,S.radio[1])*0.78;const [cu,cvv]=trackAt(u);
+  if(dr>=1){x.fillStyle=C.purple;x.beginPath();x.arc(ox+cu*sw,oy+cvv*sh,20,0,7);x.fill();x.strokeStyle=C.tx;x.lineWidth=5;x.stroke()}
+  // mensagens empilhadas (fora do mapa, por cima das legendas)
+  MSGS.forEach((m,i)=>{if(t<m.t)return;const k=ease(prog(t,m.t,m.t+0.3));const Y=1300+0*i;
+    const active=(i===MSGS.length-1||t<MSGS[i+1].t);if(!active)return;
+    x.globalAlpha=k;rect(90+60*(1-k),Y-0,900,0,C.s1);x.globalAlpha=1});
+  const cur=[...MSGS].reverse().find(m=>t>=m.t);
+  if(cur){const k=ease(prog(t,cur.t,cur.t+0.25));const Y=1270;
+    x.globalAlpha=k;rect(90,Y,900,100,C.s1);rect(90,Y,12,100,cur.col);
+    font(700,34);txt('ENGENHEIRO',130,Y+40,C.tx3,'left',4);
+    font(800,58);txt(`${cur.turn} · ${cur.txt}`,130,Y+88,C.tx);x.globalAlpha=1}
+}
+
+// ---------- cena 3: telemetria volta a volta ----------
+function sceneTele(t){
+  const t0=S.tele[0];
+  font(700,40);txt('DEPOIS DA SESSÃO',90,370,C.tx3,'left',6);
+  font(800,96);txt('VOLTA A VOLTA',90,460,C.tx);
+  const gx=90,gw=900;
+  // velocidade: tua volta (azul) vs volta-alvo (laranja)
+  const gy=520,gh=380;rect(gx,gy,gw,gh,C.s1);
+  font(700,28);txt('VELOCIDADE',gx+20,gy+42,C.tx3,'left',3);
+  font(700,28);txt('■ TU',gx+gw-260,gy+42,C.blue,'left',2);txt('■ ALVO',gx+gw-150,gy+42,C.orange,'left',2);
+  const d=easeIO(prog(t,t0+0.1,t0+1.6));
+  const spd=(i,o)=>{const s=i/200;return 0.5+0.38*Math.sin(s*Math.PI*5+0.3)*Math.cos(s*2.1)+0.12*Math.sin(s*31)+o};
+  [[C.orange,0.0,0],[C.blue,-0.05,1]].forEach(([col,off,k])=>{
+    x.strokeStyle=col;x.lineWidth=6;x.beginPath();const n=Math.floor(200*d);
+    for(let i=0;i<=n;i++){let v=spd(i,0);if(k&&i>88&&i<118)v-=0.09*Math.sin(Math.PI*(i-88)/30);
+      const X=gx+20+i*(gw-40)/200,Y=gy+gh-30-v*(gh-90);i?x.lineTo(X,Y):x.moveTo(X,Y)}x.stroke()});
+  // zona onde perde tempo
+  if(d>0.6){const k=ease(prog(t,t0+1.2,t0+1.6));const X=gx+20+88*(gw-40)/200,w=30*(gw-40)/200;
+    x.globalAlpha=0.25*k;rect(X,gy+60,w,gh-80,C.red);x.globalAlpha=k;
+    rect(X-10,gy+gh+16,w+20,56,C.red);font(800,40);txt('T7  +0.21 S',X+w/2,gy+gh+58,'#1A1816','center');x.globalAlpha=1}
+  // acelerador e travão em faixas separadas
+  const by=gy+gh+100;
+  [['ACELERADOR',C.green,0],['TRAVÃO',C.red,1]].forEach(([lab,col,k],r)=>{
+    const Y=by+r*90;rect(gx,Y,gw,70,C.s1);font(700,26);txt(lab,gx+20,Y+44,C.tx3,'left',3);
+    const n=Math.floor(120*d);for(let i=0;i<n;i++){const s=i/120;let v=k?Math.max(0,Math.sin(s*Math.PI*5+2.2))**6:clamp(0.6+0.6*Math.sin(s*Math.PI*5+0.6));
+      x.globalAlpha=0.2+0.8*v;rect(gx+230+i*((gw-250)/120),Y+12,(gw-250)/120-2,46,col)}x.globalAlpha=1});
+  // resumo numa frase (estilo do painel)
+  const k=ease(prog(t,t0+1.8,t0+2.2));x.globalAlpha=k;
+  const Y=by+200;rect(gx,Y,gw,90,C.s2);rect(gx,Y,12,90,C.yellow);
+  font(700,44);txt('Trava mais cedo na T7 e sai mais rápido.',gx+36,Y+60,C.tx,'left');x.globalAlpha=1;
+}
+
+// ---------- cena 4: setup dentro das regras ----------
+function sceneSetup(t){
+  const t0=S.setup[0];
+  font(700,40);txt('SETUP',90,370,C.tx3,'left',6);
+  font(800,96);txt('DENTRO DAS REGRAS',90,460,C.tx);
+  const rows=[['ASA DIANTEIRA','24','26',false],['DIFERENCIAL (ACEL.)','60%','55%',false],['PRESSÃO TRASEIRA','22.5','22.0',false],['ALTURA AO SOLO','—','—',true],['SUSPENSÃO','—','—',true]];
+  rows.forEach((r,i)=>{const Y=540+i*128;const k=ease(prog(t,t0+0.15+i*0.12,t0+0.5+i*0.12));x.globalAlpha=k;
+    rect(90,Y,900,108,C.s1);hline(90,Y+108,900);
+    font(700,40,BC);txt(r[0],120,Y+68,r[3]?C.tx3:C.tx,'left',2);
+    if(r[3]){font(700,34);txt('BLOQUEADO · PARC FERMÉ',960,Y+66,C.copper,'right',2)}
+    else{const ch=ease(prog(t,t0+1.0+i*0.25,t0+1.3+i*0.25));
+      font(800,52);txt(r[1],760,Y+72,C.tx3,'right');font(800,40);txt('→',800,Y+70,C.tx3,'center');
+      x.globalAlpha=k*ch;font(800,52);txt(r[2],960,Y+72,C.green,'right')}
+    x.globalAlpha=1});
+  const k=ease(prog(t,t0+2.2,t0+2.6));
+  if(k>0){const Y=1200;x.globalAlpha=k;rect(90,Y,900,0,C.s2);x.save();x.translate(540,Y+20);x.rotate(-0.03);x.scale(1+0.3*(1-k),1+0.3*(1-k));
+    x.strokeStyle=C.green;x.lineWidth=6;x.strokeRect(-330,-50,660,100);font(800,58);txt('✓ VÁLIDO PARA A SESSÃO',0,20,C.green,'center',2);x.restore();x.globalAlpha=1}
+}
+
+// ---------- cena 5: marca + "em público" ----------
+const CODE=['// agente no PC · Rust','fn on_lap(lap: &Lap) {','  let t = engineer.compare(lap, &target);','  radio.say_on_straight(t.best_tip());','}'];
+function sceneBrand(t){
+  const t0=S.brand[0];
+  // logotipo (texto) — "Chama-se LabsMate" ~17.2
+  const k=ease(prog(t,17.1,17.55));
+  x.save();x.translate(540,620);x.scale(0.9+0.1*k,0.9+0.1*k);x.globalAlpha=k;
+  font(800,190);x.letterSpacing='2px';const w1=x.measureText('LABS').width;font(800,190);const w2=x.measureText('MATE').width;
+  x.letterSpacing='0px';const tot=w1+w2+6;
+  font(800,190);txt('LABS',-tot/2,0,C.tx,'left',2);txt('MATE',-tot/2+w1+6,0,C.yellow,'left',2);
+  rect(-tot/2,30,tot*ease(prog(t,17.35,17.95)),10,C.yellow);
+  font(700,40);txt('ENGENHEIRO DE CORRIDA COM IA',0,100,C.tx3,'center',6);
+  x.restore();x.globalAlpha=1;
+  // antes do logo: flash
+  if(t<17.15){const f=prog(t,t0,t0+0.4);rect(0,0,W,H,`rgba(240,194,57,${0.9*(1-f)})`)}
+  // código a ser escrito — "em público"
+  const kc=ease(prog(t,18.1,18.4));
+  if(kc>0){x.globalAlpha=kc;const Y=860;rect(90,Y,900,380,'#1E1C1A');rect(90,Y,900,56,C.s2);
+    font(700,28);txt('EM PÚBLICO · CÓDIGO ABERTO*',120,Y+38,C.tx3,'left',3);
+    ['#EE6A52','#F0C239','#5CC98B'].forEach((c,i)=>{x.fillStyle=c;x.beginPath();x.arc(920+i*-34+0,Y+28,9,0,7);x.fill()});
+    const chars=Math.floor((t-18.2)*55);let used=0;x.font='500 34px "DejaVu Sans Mono", monospace';
+    CODE.forEach((l,i)=>{const n=clamp(chars-used,0,l.length);used+=l.length;if(n<=0)return;
+      x.fillStyle=i===0?C.tx3:(i===3?C.yellow:C.tx);x.textAlign='left';x.fillText(l.slice(0,n),120,Y+110+i*56)});
+    if(Math.floor(t*3)%2===0){rect(120+0,Y+330,18,4,C.yellow)}
+    x.globalAlpha=1}
+}
+
+// ---------- cena 6: CTA ----------
+function sceneCTA(t){
+  const t0=S.cta[0];
+  font(800,120);const a=ease(prog(t,t0,t0+0.35));x.globalAlpha=a;
+  txt('SEGUE O',90,560,C.tx);txt('DESENVOLVIMENTO',90,680,C.yellow);
+  font(600,46,IN);txt('Do primeiro parser à primeira volta.',90,780,C.tx2);
+  x.globalAlpha=1;
+  const b=ease(prog(t,t0+0.4,t0+0.8));x.globalAlpha=b;
+  const pulse=1+0.03*Math.sin((t-t0)*6);
+  x.save();x.translate(540,960);x.scale(pulse,pulse);rect(-450,-70,900,140,C.yellow);
+  font(800,64);txt('SEGUIR  →',0,22,'#1A1816','center',4);x.restore();
+  font(700,36);txt('PARA PCS WINDOWS 11 · EM BREVE',540,1110,C.tx3,'center',3);
+  x.globalAlpha=1;
+  const c=ease(prog(t,t0+0.9,t0+1.3));x.globalAlpha=c;
+  font(400,28,IN);
+  txt('Compatível (planeado) com EA SPORTS F1® 25, iRacing e',540,1600,C.tx3,'center');
+  txt('Assetto Corsa Competizione. Não afiliado à Formula One Group,',540,1640,C.tx3,'center');
+  txt('FIA, EA, iRacing ou Kunos. Dados no ecrã são ilustrativos.',540,1680,C.tx3,'center');
+  txt('*código disponível (FSL-1.1)',540,1720,C.tx3,'center');
+  x.globalAlpha=1;
+}
+
+function render(t){
+  x.setTransform(1,0,0,1,0,0);rect(0,0,W,H,C.bg);grid(t);
+  if(inScene(t,'hook'))sceneHook(t);
+  else if(inScene(t,'radio'))sceneRadio(t);
+  else if(inScene(t,'tele'))sceneTele(t);
+  else if(inScene(t,'setup'))sceneSetup(t);
+  else if(inScene(t,'brand'))sceneBrand(t);
+  else sceneCTA(t);
+  chrome(t);
+  if(!inScene(t,'cta'))captions(t);
+  // barra de progresso discreta
+  rect(0,H-8,W*(t/DUR),8,C.yellow);
+}
+window.render=render;window.DUR=DUR;
+window.ready=document.fonts.load('800 40px "Barlow Condensed"').then(()=>Promise.all([document.fonts.load('700 40px "Barlow Condensed"'),document.fonts.load('600 40px "Barlow Condensed"'),document.fonts.load('400 30px InterL'),document.fonts.load('600 30px InterL')]));
+// pré-visualização em tempo real quando aberto num browser
+if(!location.search.includes('render')){window.ready.then(()=>{const st=performance.now();(function loop(){render(((performance.now()-st)/1000)%DUR);requestAnimationFrame(loop)})()})}
+else document.body.classList.add('render');
+</script>
+</body>
+</html>
