@@ -25,6 +25,7 @@ export default async function EquipaPage({ params, searchParams }: PageProps<"/[
   let equipas: Equipa[] = [];
   let linhas: LinhaEquipa[] = [];
   let falhou = false;
+  let incompleta = false;
   let equipa: Equipa | null = null;
   const inicio = inicioAtual(periodo, new Date());
   if (conta) {
@@ -48,6 +49,9 @@ export default async function EquipaPage({ params, searchParams }: PageProps<"/[
       });
       falhou ||= !!error;
       linhas = (data ?? []) as LinhaEquipa[];
+      // A função devolve no máximo 2001: com tantas, mostram-se 2000 e avisa-se.
+      incompleta = linhas.length > 2000;
+      linhas = linhas.slice(0, 2000);
     }
   }
   const link = (p: string, e: string | undefined) => `/${lang}/conta/equipa?periodo=${p}${e ? `&equipa=${e}` : ""}`;
@@ -85,6 +89,7 @@ export default async function EquipaPage({ params, searchParams }: PageProps<"/[
               ))}
             </nav>
             <h2 className="font-titulo text-2xl font-bold">{equipa.nome}</h2>
+            {incompleta && <p role="status" className="text-texto-2">{t.incompleta}</p>}
             <TabelaEquipa linhas={linhas} periodo={periodo} inicio={inicio} lang={lang} d={d} />
           </>
         )}

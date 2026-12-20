@@ -217,7 +217,8 @@
       "atras": "Gap to P1",
       "voltas": "Laps",
       "tu": "you",
-      "nota": "Only valid laps with the game's official time. Periods in UTC (weeks run Monday to Sunday); each session's date is when it reached the cloud."
+      "nota": "Only valid laps with the game's official time. Periods in UTC (weeks run Monday to Sunday); each session's date is when it reached the cloud.",
+      "incompleta": "The list is too long and is incomplete: pick a shorter period."
     }
   }
 }

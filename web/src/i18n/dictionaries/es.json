@@ -217,7 +217,8 @@
       "atras": "Al 1.º",
       "voltas": "Vueltas",
       "tu": "tú",
-      "nota": "Solo vueltas válidas con el tiempo oficial del juego. Periodos en hora UTC (semanas de lunes a domingo); la fecha de cada sesión es la hora a la que llegó a la nube."
+      "nota": "Solo vueltas válidas con el tiempo oficial del juego. Periodos en hora UTC (semanas de lunes a domingo); la fecha de cada sesión es la hora a la que llegó a la nube.",
+      "incompleta": "La lista es demasiado larga y está incompleta: elige un periodo más corto."
     }
   }
 }

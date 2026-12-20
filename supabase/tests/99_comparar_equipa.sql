@@ -51,8 +51,9 @@ begin
   assert (select melhor_ms from public.comparar_equipa('00000000-0000-0000-0000-0000000000e9', 'week', ini) where sou_eu) = 90000;
   assert not exists (select 1 from public.comparar_equipa('00000000-0000-0000-0000-0000000000e9', 'week', ini) where piloto = 'fora_c');
   assert (select condicao from public.comparar_equipa('00000000-0000-0000-0000-0000000000e9', 'week', ini) limit 1) = 'seco';
-  -- Período inventado: nada.
+  -- Período inventado: nada (nunca erro).
   assert (select count(*) from public.comparar_equipa('00000000-0000-0000-0000-0000000000e9', 'day', ini)) = 0;
+  assert (select count(*) from public.comparar_equipa('00000000-0000-0000-0000-0000000000e9', 'xyz', ini)) = 0;
 end $$;
 reset role;
 
