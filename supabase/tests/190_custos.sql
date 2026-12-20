@@ -69,7 +69,8 @@ begin
     where user_id = '00000000-0000-0000-0000-0000000000c2';
   assert r.sessoes = 0 and r.caracteres_voz = 0 and r.bytes = 3000000;
   assert pg_temp.fails($q$select * from public.custos_por_piloto(current_date, current_date - 1)$q$);
-  assert pg_temp.fails($q$select * from public.custos_por_piloto(current_date - 400, current_date)$q$);
+  assert pg_temp.fails($q$select * from public.custos_por_piloto(current_date - 366, current_date)$q$);
+  assert not pg_temp.fails($q$select * from public.custos_por_piloto(current_date - 365, current_date)$q$);
   assert pg_temp.fails($q$select public.definir_precos_custos(-1, null)$q$);
   assert (select eur_por_mil_caracteres from public.custos_precos) = 0.30;
 end $$;

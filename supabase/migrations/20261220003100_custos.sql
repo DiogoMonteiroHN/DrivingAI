@@ -78,34 +78,51 @@ returns table (
 language plpgsql stable security definer set search_path = '' as $$
 declare
   pr public.custos_precos%rowtype;
+  inicio timestamptz;
+  fim timestamptz;
 begin
   if not public.is_super_admin() then
     raise exception 'só o Super Admin com 2FA' using errcode = '42501';
   end if;
-  if p_desde is null or p_ate is null or p_ate < p_desde or p_ate - p_desde > 366 then
+  if p_desde is null or p_ate is null or p_ate < p_desde or p_ate - p_desde >= 366 then
     raise exception 'período inválido' using errcode = '22023';
   end if;
+  -- Dias UTC, seja qual for o fuso da sessão da base de dados.
+  inicio := p_desde::timestamp at time zone 'utc';
+  fim := (p_ate + 1)::timestamp at time zone 'utc';
   select * into pr from public.custos_precos where id;
+  -- Cada fonte agregada uma só vez (não por piloto).
   return query
-  with uso as (
-    select p.id,
-      p.nome_publico,
-      (select count(*)::int from public.sessions s
-        where s.user_id = p.id and s.created_at >= p_desde and s.created_at < p_ate + 1) as sessoes,
-      -- As voltas não têm data própria: contam pela data da sessão.
-      (select count(*)::int from public.laps l join public.sessions s on s.id = l.session_id
-        where l.user_id = p.id and s.created_at >= p_desde and s.created_at < p_ate + 1) as voltas,
-      (select coalesce(sum((o.metadata ->> 'size')::bigint), 0)::bigint from storage.objects o
-        where o.bucket_id = 'laps' and (storage.foldername(o.name))[1] = p.id::text) as bytes,
-      (select coalesce(sum(u.caracteres), 0)::int from public.uso_voz u
-        where u.user_id = p.id and u.dia between p_desde and p_ate) as caracteres_voz
+  with s as (
+    select x.user_id, count(*)::int as n from public.sessions x
+    where x.created_at >= inicio and x.created_at < fim group by x.user_id
+  ), v as (
+    -- As voltas não têm data própria: contam pela data da sessão.
+    select l.user_id, count(*)::int as n from public.laps l
+    join public.sessions x on x.id = l.session_id
+    where x.created_at >= inicio and x.created_at < fim group by l.user_id
+  ), b as (
+    select split_part(o.name, '/', 1) as dono,
+      sum(case when o.metadata ->> 'size' ~ '^[0-9]{1,15}$' then (o.metadata ->> 'size')::bigint else 0 end)::bigint as n
+    from storage.objects o where o.bucket_id = 'laps' group by 1
+  ), c as (
+    select u.user_id, sum(u.caracteres)::int as n from public.uso_voz u
+    where u.dia between p_desde and p_ate group by u.user_id
+  ), uso as (
+    select p.id, p.nome_publico,
+      coalesce(s.n, 0) as sessoes, coalesce(v.n, 0) as voltas,
+      coalesce(b.n, 0)::bigint as bytes, coalesce(c.n, 0) as caracteres_voz
     from public.profiles p
+    left join s on s.user_id = p.id
+    left join v on v.user_id = p.id
+    left join b on b.dono = p.id::text
+    left join c on c.user_id = p.id
+    where s.n is not null or v.n is not null or b.n > 0 or c.n is not null
   )
   select u.id, u.nome_publico, u.sessoes, u.voltas, u.bytes, u.caracteres_voz,
     round(u.bytes / 1e9 * pr.eur_por_gb_mes, 4),
     round(u.caracteres_voz / 1000.0 * pr.eur_por_mil_caracteres, 4)
   from uso u
-  where u.sessoes > 0 or u.voltas > 0 or u.bytes > 0 or u.caracteres_voz > 0
   order by coalesce(round(u.bytes / 1e9 * pr.eur_por_gb_mes, 4), 0)
          + coalesce(round(u.caracteres_voz / 1000.0 * pr.eur_por_mil_caracteres, 4), 0) desc,
     u.bytes + u.caracteres_voz desc, u.id
