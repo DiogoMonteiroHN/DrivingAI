@@ -92,6 +92,27 @@
       "verPcs": "See my PCs",
       "desligarEste": "Unlink the PC linked on {data}",
       "erroLista": "Couldn't show your PCs. Try again."
+    },
+    "sessoes": {
+      "titulo": "My sessions",
+      "nenhuma": "No sessions yet. Link the app to your account and drive: your laps arrive here after each session.",
+      "erro": "Couldn't show your sessions. Try again.",
+      "quando": "When",
+      "pista": "Track",
+      "tipo": "Session",
+      "voltas": "Laps",
+      "melhor": "Best lap",
+      "voltasValidas": "{validas} valid of {total}",
+      "pistaId": "Track no. {id}",
+      "pistaDesconhecida": "Unknown track",
+      "nota": "Track names are coming soon. The best lap only counts valid laps with the game's official time.",
+      "tipos": {
+        "treino": "Practice",
+        "qualificacao": "Qualifying",
+        "sprint": "Sprint",
+        "corrida": "Race",
+        "contra-relogio": "Time trial"
+      }
     }
   }
 }

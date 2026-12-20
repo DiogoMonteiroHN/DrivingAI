@@ -92,6 +92,27 @@
       "verPcs": "Ver mis PC",
       "desligarEste": "Desvincular el PC vinculado el {data}",
       "erroLista": "No se han podido mostrar tus PC. Inténtalo de nuevo."
+    },
+    "sessoes": {
+      "titulo": "Mis sesiones",
+      "nenhuma": "Aún no hay sesiones. Vincula la app a tu cuenta y sal a pista: las vueltas llegan aquí después de cada sesión.",
+      "erro": "No se han podido mostrar tus sesiones. Inténtalo de nuevo.",
+      "quando": "Cuándo",
+      "pista": "Circuito",
+      "tipo": "Sesión",
+      "voltas": "Vueltas",
+      "melhor": "Mejor vuelta",
+      "voltasValidas": "{validas} válidas de {total}",
+      "pistaId": "Circuito n.º {id}",
+      "pistaDesconhecida": "Circuito desconocido",
+      "nota": "Los nombres de los circuitos llegarán pronto. La mejor vuelta solo cuenta vueltas válidas con el tiempo oficial del juego.",
+      "tipos": {
+        "treino": "Libres",
+        "qualificacao": "Clasificación",
+        "sprint": "Sprint",
+        "corrida": "Carrera",
+        "contra-relogio": "Contrarreloj"
+      }
     }
   }
 }
