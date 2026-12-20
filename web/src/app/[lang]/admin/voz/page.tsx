@@ -60,10 +60,10 @@ export default async function VozAdmin({ params, searchParams }: PageProps<"/[la
         o engenheiro usa sempre as frases gravadas. A voz de cada língua deve soar como a voz gravada
         dessa língua: cria-a na ElevenLabs a partir das amostras da biblioteca e compara aqui.
       </p>
-      {chaveMsg && <p role="status" className="rounded border border-linha p-3">{MENSAGENS[chaveMsg]}</p>}
-      {vozOk && <p role="status" className="rounded border border-linha p-3">Voz de {NOMES[vozOk] ?? vozOk} guardada.</p>}
+      {chaveMsg && <p role="status" className="rounded-cartao border border-linha bg-superficie p-3">{MENSAGENS[chaveMsg]}</p>}
+      {vozOk && <p role="status" className="rounded-cartao border border-linha bg-superficie p-3">Voz de {NOMES[vozOk] ?? vozOk} guardada.</p>}
 
-      <section aria-labelledby="chave" className="flex flex-col gap-3 rounded-lg border border-linha bg-superficie p-5">
+      <section aria-labelledby="chave" className="flex flex-col gap-3 rounded-cartao border border-linha bg-superficie p-4 shadow-cartao sm:p-5">
         <h2 id="chave" className="font-titulo text-2xl font-bold">Chave da API</h2>
         <p className="text-texto-2">
           {modelo?.chave_em
@@ -76,25 +76,25 @@ export default async function VozAdmin({ params, searchParams }: PageProps<"/[la
           <label className="flex flex-col gap-1">
             <span className="text-sm text-texto-3">Nova chave</span>
             <input name="chave" type="password" autoComplete="off" required minLength={20} maxLength={200}
-              className="min-h-11 rounded border border-linha-forte bg-fundo px-3" />
+              className="min-h-11 rounded-lg border border-linha-forte bg-fundo px-3" />
           </label>
-          <button type="submit" className="min-h-11 rounded bg-botao px-4 text-white">Guardar a chave</button>
+          <button type="submit" className="min-h-11 cursor-pointer rounded-lg bg-botao px-4 text-white">Guardar a chave</button>
         </form>
       </section>
 
-      <section aria-labelledby="modelo" className="flex flex-col gap-3 rounded-lg border border-linha bg-superficie p-5">
+      <section aria-labelledby="modelo" className="flex flex-col gap-3 rounded-cartao border border-linha bg-superficie p-4 shadow-cartao sm:p-5">
         <h2 id="modelo" className="font-titulo text-2xl font-bold">Modelo</h2>
         <form action={definirModelo} className="flex flex-wrap items-end gap-3">
           <input type="hidden" name="lang" value={lang} />
           <label className="flex flex-col gap-1">
             <span className="text-sm text-texto-3">Modelo da ElevenLabs</span>
-            <select name="modelo" defaultValue={modelo?.modelo ?? MODELOS[0]} className="min-h-11 rounded border border-linha-forte bg-fundo px-3">
+            <select name="modelo" defaultValue={modelo?.modelo ?? MODELOS[0]} className="min-h-11 rounded-lg border border-linha-forte bg-fundo px-3">
               {[...new Set([...(modelo?.modelo ? [modelo.modelo] : []), ...MODELOS])].map((m) => (
                 <option key={m} value={m}>{m}</option>
               ))}
             </select>
           </label>
-          <button type="submit" className="min-h-11 rounded bg-botao px-4 text-white">Guardar o modelo</button>
+          <button type="submit" className="min-h-11 cursor-pointer rounded-lg bg-botao px-4 text-white">Guardar o modelo</button>
         </form>
       </section>
 
@@ -108,7 +108,7 @@ export default async function VozAdmin({ params, searchParams }: PageProps<"/[la
           LINGUAS_VOZ.map((l) => {
             const atual = config.get(l);
             return (
-              <article key={l} aria-labelledby={`l-${l}`} className="flex flex-col gap-3 rounded-lg border border-linha bg-superficie p-5">
+              <article key={l} aria-labelledby={`l-${l}`} className="flex flex-col gap-3 rounded-cartao border border-linha bg-superficie p-4 shadow-cartao sm:p-5">
                 <h3 id={`l-${l}`} className="font-titulo text-xl font-bold">{NOMES[l]}</h3>
                 <p className="text-sm text-texto-3">
                   {atual ? `Agora: ${atual.nome || atual.voz_id} (desde ${quando.format(new Date(atual.atualizado_em))})` : "Ainda sem voz."}
@@ -119,14 +119,14 @@ export default async function VozAdmin({ params, searchParams }: PageProps<"/[la
                   <label className="flex flex-col gap-1">
                     <span className="text-sm text-texto-3">Voz</span>
                     <select name="voz" defaultValue={atual ? `${atual.voz_id}|${atual.nome}` : ""} required
-                      className="min-h-11 max-w-md rounded border border-linha-forte bg-fundo px-3">
+                      className="min-h-11 max-w-md rounded-lg border border-linha-forte bg-fundo px-3">
                       <option value="" disabled>Escolhe…</option>
                       {vozes.map((v) => (
                         <option key={v.id} value={`${v.id}|${v.nome}`}>{v.nome}{v.etiquetas ? ` — ${v.etiquetas}` : ""}</option>
                       ))}
                     </select>
                   </label>
-                  <button type="submit" className="min-h-11 rounded bg-botao px-4 text-white">Guardar</button>
+                  <button type="submit" className="min-h-11 cursor-pointer rounded-lg bg-botao px-4 text-white">Guardar</button>
                 </form>
                 <div className="flex flex-col gap-2">
                   <p className="text-sm text-texto-3">Comparar: “{FRASE_AMOSTRA[l]}”</p>
