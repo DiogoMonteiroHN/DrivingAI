@@ -17,6 +17,11 @@ export default async function Ligar({ params }: PageProps<"/[lang]/ligar">) {
     const { data } = await supabase.auth.getUser();
     if (!data.user) redirect(`/${lang}/entrar?seguinte=/${lang}/ligar`);
     email = data.user.email ?? null;
+    // Quem tem verificação em dois passos tem de a fazer antes de ligar um PC.
+    const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (nivel?.currentLevel === "aal1" && nivel.nextLevel === "aal2") {
+      redirect(`/${lang}/entrar/2fa?seguinte=/${lang}/ligar`);
+    }
   }
   const t = d.conta.ligar;
   return (

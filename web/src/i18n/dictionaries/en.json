@@ -63,13 +63,21 @@
       "ok": "PC linked. You can go back to the app.",
       "invalido": "That code doesn't exist or has expired. Check the code in the app and try again.",
       "limite": "Too many attempts. Wait an hour and try again.",
-      "precisa2fa": "Your account uses two-step verification, which this site doesn't ask for yet. You'll be able to link your PC soon.",
+      "precisa2fa": "Your account uses two-step verification: complete it and come back to this page.",
       "erro": "Something went wrong. Try again.",
       "sessaoComo": "Signed in as {email}.",
       "pais": "Request country: {pais}.",
       "versao": "LapsMate app {versao}.",
       "sessao": "Your session has ended.",
-      "entrar": "Sign in again"
+      "entrar": "Sign in again",
+      "verificar2fa": "Verify now"
+    },
+    "doisPassos": {
+      "titulo": "Two-step verification",
+      "texto": "Open your authenticator app and enter the 6-digit code.",
+      "codigo": "Code",
+      "verificar": "Verify",
+      "erroCodigo": "That code is wrong or has expired. Enter the code showing now."
     }
   }
 }

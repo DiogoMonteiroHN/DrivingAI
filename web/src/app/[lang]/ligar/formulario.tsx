@@ -7,7 +7,7 @@ import { type EstadoLigar, ligar } from "./acoes";
 type Textos = {
   codigo: string; continuar: string; aviso: string; pedido: string; pais: string; versao: string;
   versaoDesconhecida: string; confirmar: string; cancelar: string; ok: string; invalido: string;
-  limite: string; precisa2fa: string; sessao: string; entrar: string; erro: string;
+  limite: string; precisa2fa: string; verificar2fa: string; sessao: string; entrar: string; erro: string;
 };
 
 const botao = "min-h-11 w-fit px-6 font-titulo font-bold uppercase tracking-wider disabled:opacity-60";
@@ -73,6 +73,9 @@ export function FormularioLigar({ lang, t }: { lang: string; t: Textos }) {
         {erro ?? ""}
         {estado.erro === "sessao" && (
           <> <Link href={`/${lang}/entrar?seguinte=/${lang}/ligar`} className="underline">{t.entrar}</Link></>
+        )}
+        {estado.erro === "precisa2fa" && (
+          <> <Link href={`/${lang}/entrar/2fa?seguinte=/${lang}/ligar`} className="underline">{t.verificar2fa}</Link></>
         )}
       </p>
       <button type="submit" name="acao" value="ver" disabled={aEnviar} className={`${botao} bg-botao text-white`}>
