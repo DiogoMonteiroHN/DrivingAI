@@ -46,7 +46,7 @@ id,fase,passo,titulo,estado,progresso,falta
 4.3,4 · Venda,3,Convites e cartões para partilhar,Por fazer,0,
 4.4,4 · Venda,4,Plano Equipa,Por fazer,0,
 4.5,4 · Venda,5,Página pública: classificações e setups,Por fazer,0,Página do piloto (ele escolhe o que mostra); setups e voltas por condições
-4.6,4 · Venda,6,Páginas legais automáticas,Por fazer,0,
+4.6,4 · Venda,6,Páginas legais automáticas,Em curso,80,"Termos, Privacidade e Cookies nas 4 línguas, escritos a partir do que o produto faz hoje, com aceitação no registo (#193); dados da empresa no Super Admin preenchem as páginas (#195). Falta: o Diogo preencher os dados da empresa; revisão por um jurista; contratos com os prestadores"
 4.7,4 · Venda,7,Beta fechada com pilotos,Por fazer,0,
 4.8,4 · Venda,8,Campeonatos por país e entre países,Por fazer,0,§4.22
 4.9,4 · Venda,9,Desafio semanal da comunidade,Por fazer,0,§4.23

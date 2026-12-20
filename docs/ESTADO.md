@@ -15,6 +15,9 @@
 - **Faltam os segredos das funções** (o Diogo põe no painel → Edge Functions → Secrets): `IP_HASH_SECRET` (aleatório), `ORIGENS_PERMITIDAS` (`https://lapsmate.vercel.app`) e `PRIMEIRO_ADMIN_CODIGO` (só até criar o primeiro Super Admin).
 - **Biblioteca de setups (2.8, 20/12):** migrações `20261220003500_setup_da_volta`, `20261220003600_biblioteca_lista` e `20261220003700_partilhar_setup` aplicadas pelo Diogo no SQL Editor (dito pela sessão "Tarefas para a Conta B"; não verificado pela Conta A, que não tem acesso ao projeto nem ao site a partir da sessão). Falta confirmar no site: `/pt/biblioteca` e "Partilhar este setup" na página de uma sessão com voltas enviadas depois do #168.
 - **Vercel:** projeto `lapsmate` (conta pessoal) com `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SITE_URL=https://lapsmate.vercel.app`.
+- **Páginas legais (Conta A, 20/12, #193, #195):** `/termos`, `/privacidade` e `/cookies` nas 4 línguas, aceitação no registo e Super Admin → Dados da empresa.
+  - **Migrações por aplicar:** `20261220005200_aceitar_termos` e `20261220005300_empresa`. Sem elas, o registo não guarda a aceitação (o painel abre na mesma) e as páginas mostram os marcadores.
+  - **Ao aplicar a `005200`, quem já tem conta tem de aceitar os textos na próxima entrada no painel**, por ser uma versão nova.
 - **Debrief e programas de treino (Conta A, 20/12, #176, #179, #181, #182):**
   - **Migrações aplicadas pelo Diogo:**
     - `20261220005000_debrief`: conferida pelo Diogo no SQL Editor (3 tabelas e 3 funções);
@@ -22,9 +25,8 @@
   - **IA do debrief configurada, segundo o Diogo (20/12, noite):**
     - a chave da Anthropic e o código do servidor estão no Super Admin;
     - `DEBRIEF_SERVIDOR_TOKEN` está na Vercel, com novo deploy.
-  - **Por testar em produção:**
-    - o "Estado no site" na página IA do debrief;
-    - um primeiro debrief com resposta do engenheiro.
+  - **"Estado no site" confirmado pelo Diogo** (a IA do debrief está ligada em produção).
+  - **Por testar em produção (decisão do Diogo, 21:50: fica para o fim, com as voltas de reconhecimento; não bloqueia):** um primeiro debrief com resposta do engenheiro.
   - Se der erro, os registos da Vercel têm uma linha começada por `debrief:`.
   - A voz do debrief precisa também da chave e das vozes da ElevenLabs no Super Admin → Voz.
   - **Para experimentar:** o debrief é só dos planos pagos e ainda não há Stripe; dá para pôr uma subscrição `teste` à mão em `public.subscriptions`.
@@ -96,6 +98,19 @@
 - Confirmar a regra da equipa (proposta já no esquema): os colegas veem as sessões e voltas feitas **enquanto equipa** (depois de os dois entrarem), nunca o histórico de antes nem o rádio.
 - Domínio do site: definir `SITE_URL` (hoje o site assume https://lapsmate.com) e `ORIGENS_PERMITIDAS` da função `registar`.
 
+- **Páginas legais (4.6):**
+  - preencher Super Admin → Dados da empresa: nome legal, NIF, morada da sede, e-mail de contacto, e-mail de privacidade e entidade de resolução alternativa de litígios. Até lá, as páginas mostram `[NOME DA EMPRESA]`, etc.;
+  - revisão por um jurista dos Termos, da Privacidade e dos Cookies (as páginas dizem que são rascunho);
+  - contratos de tratamento de dados com cada prestador: Supabase, Vercel, Cloudflare, komoot, ViaCEP, Anthropic e ElevenLabs;
+  - prazo dos registos técnicos com IP de cada prestador;
+  - fornecedor de envio de e-mails, se passar a ser um próprio;
+  - revisão dos textos PT-BR, ES e EN por um nativo.
+- **Encontrado ao escrever a privacidade (por corrigir no produto, Conta A):**
+  - não há botão para apagar a conta, exportar os dados nem corrigir o perfil (hoje é por e-mail);
+  - apagar um perfil não apaga os ficheiros das voltas no Storage nem o utilizador do Auth;
+  - a cache da voz (`voz-cache`) não tem prazo;
+  - os relatórios de erro da app não têm opção para os desligar;
+  - `public_setups` mostra o `user_id` a quem não tem conta (a outra sessão da Conta A está a corrigir os grants).
 ## Como continuar numa conta nova
 1. Abrir uma sessão Claude Code com o repositório `DiogoMonteiroHN/DrivingAI`.
 2. Ler `CLAUDE.md`, este ficheiro, `docs/COMO-TRABALHAMOS.md` e `docs/PLANO.md`.
