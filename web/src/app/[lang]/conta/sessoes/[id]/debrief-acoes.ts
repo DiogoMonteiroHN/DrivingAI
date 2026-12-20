@@ -49,7 +49,7 @@ export async function falarComEngenheiro(anterior: EstadoDebrief, dados: FormDat
   if (bruto.trim() !== "" && !piloto) return falha("vazio");
   // Começar só uma vez; depois é sempre preciso texto.
   if (piloto === null && atual.mensagens.length > 0) return { ...atual, erro: "vazio" };
-  if (!iaConfigurada()) return { ...atual, erro: "configurar", rascunho: piloto ?? undefined };
+  if (!(await iaConfigurada())) return { ...atual, erro: "configurar", rascunho: piloto ?? undefined };
 
   const { data: pedido, error: ePedido } = await supabase.rpc("pedir_debrief", { p_sessao: sessao });
   if (ePedido) return { ...atual, erro: ePedido.code === "LR429" ? "limite" : "falhou", rascunho: piloto ?? undefined };
