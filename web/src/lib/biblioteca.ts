@@ -38,3 +38,62 @@ export function linhasDoSetup(v: unknown): [string, number | boolean | [string, 
   }
   return out;
 }
+
+/** Condição da sessão (a app envia `condicoes.inicio`) para a da biblioteca; null se não se sabe. */
+export function condicaoDaSessao(condicoes: unknown): Filtros["condicao"] {
+  if (!condicoes || typeof condicoes !== "object" || Array.isArray(condicoes)) return null;
+  const c = condicoes as Record<string, unknown>;
+  const v = typeof c.condicao === "string" ? c.condicao : typeof c.inicio === "string" ? c.inicio : null;
+  if (v === "seco-quente") return "seco";
+  return um(v, CONDICOES);
+}
+
+/** Tipo de setup sugerido pelo tipo da sessão (treino e contra-relógio: o piloto escolhe). */
+export function tipoDaSessao(tipoSessao: string): Filtros["tipo"] {
+  if (tipoSessao === "qualificacao") return "qualificacao";
+  if (tipoSessao === "corrida" || tipoSessao === "sprint") return "corrida";
+  return null;
+}
+
+export type PedidoPartilha = {
+  sessao: string;
+  volta: number;
+  condicao: (typeof CONDICOES)[number];
+  tipo: (typeof TIPOS)[number];
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Pedido de "Partilhar este setup", validado; null se falta ou não serve alguma coisa. */
+export function lerPartilha(dados: { get(k: string): unknown }): PedidoPartilha | null {
+  const sessao = String(dados.get("sessao") ?? "").toLowerCase();
+  const v = dados.get("volta");
+  const volta = typeof v === "string" && /^\d{1,3}$/.test(v) ? Number(v) : NaN;
+  const condicao = um(dados.get("condicao"), CONDICOES);
+  const tipo = um(dados.get("tipo"), TIPOS);
+  if (!UUID.test(sessao) || !Number.isInteger(volta) || volta < 0 || volta > 500 || !condicao || !tipo) return null;
+  return { sessao, volta, condicao, tipo };
+}
+
+/** Id de um setup no formulário (uuid), ou null. */
+export function lerIdSetup(v: unknown): string | null {
+  const id = typeof v === "string" ? v.toLowerCase() : "";
+  return UUID.test(id) ? id : null;
+}
+
+/** Nota de 1 a 5 do formulário, ou null. */
+export function lerNota(v: unknown): number | null {
+  const n = Number(v);
+  return typeof v === "string" && Number.isInteger(n) && n >= 1 && n <= 5 ? n : null;
+}
+
+/** O setup em texto, uma linha por valor, para levar para o jogo (o F1 25 não importa ficheiros). */
+export function textoDoSetup(v: unknown, nomes: Record<string, string>, sep: string): string {
+  const nome = (k: string) => (Object.hasOwn(nomes, k) ? nomes[k] : k);
+  const num = (x: number | boolean) => (typeof x === "boolean" ? (x ? "✓" : "—") : String(x).replace(".", sep));
+  return linhasDoSetup(v)
+    .map(([k, x]) =>
+      Array.isArray(x) ? `${nome(k)}: ${x.map(([k2, y]) => `${nome(k2)} ${num(y)}`).join(", ")}` : `${nome(k)}: ${num(x)}`,
+    )
+    .join("\n");
+}
