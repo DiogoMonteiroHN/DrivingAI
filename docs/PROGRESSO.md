@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**19 de 63 passos feitos** · 33 em curso · 11 por fazer · progresso médio **71%** (média simples: todos os passos pesam o mesmo).
+**19 de 63 passos feitos** · 34 em curso · 10 por fazer · progresso médio **73%** (média simples: todos os passos pesam o mesmo).
 
-`██████████████░░░░░░` 71%
+`███████████████░░░░░` 73%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -19,7 +19,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 2 · Cloud e painel | 4/8 | `█████████░` 93% |
 | 3 · Engenheiro com IA | 0/14 | `██████░░░░` 59% |
 | 4 · Venda | 0/10 | `██████░░░░` 56% |
-| 5 · Mais jogos | 0/4 | `░░░░░░░░░░` 0% |
+| 5 · Mais jogos | 0/4 | `██░░░░░░░░` 20% |
 | 6 · Línguas e vozes | 1/7 | `█████████░` 87% |
 
 ## Em curso
@@ -57,6 +57,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Vozes EN-GB (engenheiro britânico)** (95%) — 1200/1200 frases EN-GB (inclui o resumo do fim da sessão como reserva sem internet (#149), a frase do cansaço e 8 respostas aos pedidos por voz, #89) (+3 do plano de corrida em pista, #183) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Reino Unido. A app já usa esta voz em pista, só com frases gravadas (#206); falta pôr a biblioteca no instalador (sem ela a app usa PT-PT)
 - 🔄 **Textos da app e do site por língua** (85%) — Site nas 4 línguas, todos os textos revistos pela Conta B (#68, #106, #110, #122, #146, #147, #161). App do Windows nas 4 línguas (#90, #95), com a verificação do PC traduzida na janela (#153). Falta: o ecrã ao vivo, o engenheiro a falar ES/EN, revisão por nativos (no beta)
 - 🔄 **Sistema para adicionar línguas novas (registo de línguas; pedidos dos pilotos; Super Admin)** (60%) — Feito: registo de línguas (agent/voice/locales.yaml), scripts de geração, verificação e cobertura; "Pedir uma língua" no painel e Super Admin → Línguas pedidas (#162); guia para juntar uma língua (docs/localizacao/NOVA-LINGUA.md, #199). Falta: as línguas estão escritas à mão em 20 sítios do site, da app e da base de dados (lista no guia); um só registo e "ativar no Super Admin" (Conta A)
+- 🔄 **iRacing (2.º jogo)** (80%) — No main (#229): telemetria pela memória partilhada do SDK, deteção automática na app, verificação do PC, voltas na cloud com jogo/pista/carro. Feito só com dados de teste da documentação: falta confirmar no jogo (voltas de reconhecimento). Falta: botão para falar (ler o volante), licença, mapa (o iRacing ao vivo não dá a posição)
 
 ## 0 · Planeamento
 
@@ -139,7 +140,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 | | Passo | O quê | % | Notas / o que falta |
 |---|---|---|---|---|
-| ⬜ | 1 | iRacing (2.º jogo) | 0 |  |
+| 🔄 | 1 | iRacing (2.º jogo) | 80 | No main (#229): telemetria pela memória partilhada do SDK, deteção automática na app, verificação do PC, voltas na cloud com jogo/pista/carro. Feito só com dados de teste da documentação: falta confirmar no jogo (voltas de reconhecimento). Falta: botão para falar (ler o volante), licença, mapa (o iRacing ao vivo não dá a posição) |
 | ⬜ | 2 | Assetto Corsa Competizione | 0 |  |
 | ⬜ | 3 | Le Mans Ultimate e outros | 0 |  |
 | ⬜ | 4 | Mapa real (OpenStreetMap) | 0 |  |
@@ -158,6 +159,9 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#229](https://github.com/DiogoMonteiroHN/DrivingAI/pull/229) — 5.1 iRacing: telemetria pela memória partilhada do SDK
+- 2026-12-20 · [#237](https://github.com/DiogoMonteiroHN/DrivingAI/pull/237) — ESTADO, EM-CURSO e progresso: 4.9 no main, 4.8 e 4.10 em PR
+- 2026-12-20 · [#241](https://github.com/DiogoMonteiroHN/DrivingAI/pull/241) — ESTADO: duelo, pedais e estilo (decisões e o que falta)
 - 2026-12-20 · [#224](https://github.com/DiogoMonteiroHN/DrivingAI/pull/224) — EM-CURSO: Conta A marca 3.12 (a seguir 3.14 e 3.6)
 - 2026-12-20 · [#227](https://github.com/DiogoMonteiroHN/DrivingAI/pull/227) — 4.1: pagamentos com o Stripe (só modo de teste)
 - 2026-12-20 · [#236](https://github.com/DiogoMonteiroHN/DrivingAI/pull/236) — 4.10: avaliação após 30 dias (testemunhos verdadeiros)
@@ -195,6 +199,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#201](https://github.com/DiogoMonteiroHN/DrivingAI/pull/201) — ESTADO: migrações do 4.6 aplicadas e conferidas pelo Diogo
 - 2026-12-20 · [#200](https://github.com/DiogoMonteiroHN/DrivingAI/pull/200) — Biblioteca: setups públicos sem o id da conta nem o da volta
 - 2026-12-20 · [#198](https://github.com/DiogoMonteiroHN/DrivingAI/pull/198) — ESTADO, progresso e EM-CURSO: 4.6 (páginas legais) e o que fica pendente
-- 2026-12-20 · [#195](https://github.com/DiogoMonteiroHN/DrivingAI/pull/195) — Dados da empresa no Super Admin preenchem as páginas legais (4.6, parte 2)
-- 2026-12-20 · [#197](https://github.com/DiogoMonteiroHN/DrivingAI/pull/197) — EM-CURSO: fila da Conta A (privacidade dos setups, licença, voz ES/EN, 3.1, 3.2)
-- 2026-12-20 · [#196](https://github.com/DiogoMonteiroHN/DrivingAI/pull/196) — Biblioteca: '1 avaliação' no singular e erro próprio ao retirar a avaliação (pedido da Conta B, #192)
