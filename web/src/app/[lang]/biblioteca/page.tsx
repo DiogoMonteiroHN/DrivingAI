@@ -74,7 +74,7 @@ export default async function Biblioteca({ params, searchParams }: PageProps<"/[
         <button type="submit" className="min-h-11 cursor-pointer rounded-lg bg-botao px-4 text-white">{t.filtrar}</button>
       </form>
       {error && <p role="alert" className="text-vermelho-dado">{d.conta.indisponivel}</p>}
-      {!error && linhas.length === 0 ? (
+      {error ? null : linhas.length === 0 ? (
         <p className="text-texto-2">{t.vazio}</p>
       ) : (
         <div className="overflow-x-auto rounded-cartao border border-linha bg-superficie p-4 shadow-cartao" tabIndex={0} role="region" aria-labelledby="titulo">

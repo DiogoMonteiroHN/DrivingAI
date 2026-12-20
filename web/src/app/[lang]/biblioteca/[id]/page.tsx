@@ -74,10 +74,10 @@ export default async function SetupBiblioteca({ params }: PageProps<"/[lang]/bib
           <tbody>
             {linhasDoSetup(s.valores).map(([k, v]) => (
               <tr key={k} className="border-b border-linha align-top">
-                <th scope="row" className="p-2 font-normal">{nomes[k] ?? k}</th>
+                <th scope="row" className="p-2 font-normal">{Object.hasOwn(nomes, k) ? nomes[k] : k}</th>
                 <td className="p-2 text-right tabular-nums">
                   {Array.isArray(v)
-                    ? v.map(([k2, x]) => <span key={k2} className="block">{nomes[k2] ?? k2}: {num(x)}</span>)
+                    ? v.map(([k2, x]) => <span key={k2} className="block">{Object.hasOwn(nomes, k2) ? nomes[k2] : k2}: {num(x)}</span>)
                     : num(v)}
                 </td>
               </tr>
