@@ -1,6 +1,6 @@
 {
  "lingua": "es-ES",
- "custo_total_usd": 2.09294,
+ "custo_total_usd": 2.10606,
  "frases": {
   "brake.current.100": {
    "texto": "estás frenando en el cartel de cien.",
@@ -731,56 +731,56 @@
    "request_id": "3df75240-b48d-4379-8c34-c3a059c3e16a"
   },
   "brief.brake.100": {
-   "texto": "frena en el de cien,",
+   "texto": "frena en el cartel de cien,",
    "tipo": "meio",
-   "hash": "a9fd048f3bf99d5e",
+   "hash": "5f09c1a5843ec10f",
    "ficheiro": "brief.brake.100.ogg",
-   "duracao_s": 1.204,
+   "duracao_s": 1.538,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
    "modo": "lote",
    "data": "2026-12-20",
-   "custo_usd": 0.00099,
-   "request_id": "2d297269-5961-44cd-928d-17313a6ebf70"
+   "custo_usd": 0.00125,
+   "request_id": "11b5bb5f-7d47-4e4b-ac15-3fc77d203627"
   },
   "brief.brake.150": {
-   "texto": "frena en el de ciento cincuenta,",
+   "texto": "frena en el cartel de ciento cincuenta,",
    "tipo": "meio",
-   "hash": "57c9231f488650d6",
+   "hash": "cb64851d6af6cee3",
    "ficheiro": "brief.brake.150.ogg",
-   "duracao_s": 1.772,
+   "duracao_s": 2.254,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
    "modo": "lote",
    "data": "2026-12-20",
-   "custo_usd": 0.00158,
-   "request_id": "2d297269-5961-44cd-928d-17313a6ebf70"
+   "custo_usd": 0.0018,
+   "request_id": "11b5bb5f-7d47-4e4b-ac15-3fc77d203627"
   },
   "brief.brake.200": {
-   "texto": "frena en el de doscientos,",
+   "texto": "frena en el cartel de doscientos,",
    "tipo": "meio",
-   "hash": "9ab4217f1444b1b4",
+   "hash": "3eea1c67b9c43e65",
    "ficheiro": "brief.brake.200.ogg",
-   "duracao_s": 1.334,
+   "duracao_s": 1.935,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
    "modo": "lote",
    "data": "2026-12-20",
-   "custo_usd": 0.00126,
-   "request_id": "3df75240-b48d-4379-8c34-c3a059c3e16a"
+   "custo_usd": 0.00152,
+   "request_id": "11b5bb5f-7d47-4e4b-ac15-3fc77d203627"
   },
   "brief.brake.50": {
-   "texto": "frena en el de cincuenta,",
+   "texto": "frena en el cartel de cincuenta,",
    "tipo": "meio",
-   "hash": "fda143320d0f5e96",
+   "hash": "af64361c80306e2f",
    "ficheiro": "brief.brake.50.ogg",
-   "duracao_s": 1.433,
+   "duracao_s": 1.809,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
    "modo": "lote",
    "data": "2026-12-20",
-   "custo_usd": 0.00124,
-   "request_id": "2d297269-5961-44cd-928d-17313a6ebf70"
+   "custo_usd": 0.00148,
+   "request_id": "11b5bb5f-7d47-4e4b-ac15-3fc77d203627"
   },
   "brief.brake.m.10": {
    "texto": "frena a diez metros,",
@@ -3344,17 +3344,17 @@
    "request_id": "9b86fc69-3b1a-43bc-b29f-e3562ea44894"
   },
   "flag.safety_car_in": {
-   "texto": "El Safety Car entra en esta vuelta.",
+   "texto": "El Safety Car entra en boxes en esta vuelta.",
    "tipo": "fim",
-   "hash": "f9aab9ba8497d851",
+   "hash": "e2031e96d60a0a91",
    "ficheiro": "flag.safety_car_in.ogg",
-   "duracao_s": 1.765,
+   "duracao_s": 2.238,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
    "modo": "lote",
    "data": "2026-12-20",
-   "custo_usd": 0.00188,
-   "request_id": "9b86fc69-3b1a-43bc-b29f-e3562ea44894"
+   "custo_usd": 0.00203,
+   "request_id": "11b5bb5f-7d47-4e4b-ac15-3fc77d203627"
   },
   "flag.track_clear": {
    "texto": "Pista despejada.",
@@ -4785,6 +4785,45 @@
    "data": "2026-12-20",
    "custo_usd": 0.00149,
    "request_id": "61eb4398-4009-4a46-94cf-de107b33bc68"
+  },
+  "plan.pit_window_last": {
+   "texto": "Última vuelta de la ventana: para en esta vuelta.",
+   "tipo": "fim",
+   "hash": "f398147725174cde",
+   "ficheiro": "plan.pit_window_last.ogg",
+   "duracao_s": 2.733,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00213,
+   "request_id": "b3bc9f02-a5c7-4dca-9e26-6a5096086989"
+  },
+  "plan.pit_window_open": {
+   "texto": "Ventana de parada abierta.",
+   "tipo": "fim",
+   "hash": "7ce0dc5e5f86577f",
+   "ficheiro": "plan.pit_window_open.ogg",
+   "duracao_s": 1.569,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00113,
+   "request_id": "b3bc9f02-a5c7-4dca-9e26-6a5096086989"
+  },
+  "plan.rain_inters": {
+   "texto": "Está lloviendo: paramos para intermedios.",
+   "tipo": "fim",
+   "hash": "6296a439bdcf0eee",
+   "ficheiro": "plan.rain_inters.ogg",
+   "duracao_s": 2.165,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00178,
+   "request_id": "b3bc9f02-a5c7-4dca-9e26-6a5096086989"
   },
   "plan.sc_pit": {
    "texto": "Safety Car: buen momento para parar.",

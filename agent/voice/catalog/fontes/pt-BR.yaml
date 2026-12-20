@@ -7,14 +7,14 @@ ordinais: [primeira, segunda, terceira, quarta, quinta, sexta, sétima, oitava]
 modelos:
   corner: Curva {n},
   corner.end: curva {n}.
-  corner.next: Na próxima, curva {n},
+  corner.next: Chegando na curva {n},
   brake.current: você está freando na placa de {n}.
   brake.last: na última volta você freou na placa de {n}.
   brake.target: Freia na placa de {n}.
   brake.near: Perto da placa de {n}.
   brake.later: freia {n} metros mais tarde.
   brake.earlier: freia {n} metros mais cedo.
-  brief.brake: freia na de {n},
+  brief.brake: freia na placa de {n},
   brief.brake.m: freia a {n} metros,
   gear.brief: em {o},
   gear.do: faz a curva em {o} marcha.
@@ -99,7 +99,7 @@ fixas:
   flag.chequered: Bandeira quadriculada.
   flag.black_white: Bandeira preta e branca, advertência por conduta.
   flag.safety_car: Safety Car.
-  flag.safety_car_in: Safety Car entra nesta volta.
+  flag.safety_car_in: Safety Car vai para os boxes nesta volta.
   flag.vsc: Safety Car virtual.
   flag.vsc_ending: Safety Car virtual terminando.
   penalty.5s: Punição de cinco segundos.
@@ -196,5 +196,8 @@ fixas:
   prefs.mode.poupar_combustivel: "Modo economizar combustível."
   prefs.mode.atacar: "Modo atacar."
   prefs.mode.defender: "Modo defender."
-  prefs.straights_only: "Entendido, só falo nas retas."
-  prefs.corners_too: "Entendido, também falo nas curvas."
+  prefs.straights_only: "Beleza, só falo nas retas."
+  prefs.corners_too: "Beleza, também falo nas curvas."
+  plan.pit_window_open: "Janela de parada aberta."
+  plan.pit_window_last: "Última volta da janela: pare nesta volta."
+  plan.rain_inters: "Está chovendo: vamos parar para intermediários."

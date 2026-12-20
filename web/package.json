@@ -7,9 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --no-warnings --test src/lib/*.test.ts"
+    "test": "node --experimental-strip-types --no-warnings --test src/lib/*.test.ts src/legal/*.test.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
     "lucide-react": "0.468.0",

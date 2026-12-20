@@ -117,10 +117,10 @@ frases:
   - {id: brake.near.150, tipo: fim, texto: "Cerca del cartel de ciento cincuenta."}
   - {id: brake.near.100, tipo: fim, texto: "Cerca del cartel de cien."}
   - {id: brake.near.50, tipo: fim, texto: "Cerca del cartel de cincuenta."}
-  - {id: brief.brake.200, tipo: meio, texto: "frena en el de doscientos,"}
-  - {id: brief.brake.150, tipo: meio, texto: "frena en el de ciento cincuenta,"}
-  - {id: brief.brake.100, tipo: meio, texto: "frena en el de cien,"}
-  - {id: brief.brake.50, tipo: meio, texto: "frena en el de cincuenta,"}
+  - {id: brief.brake.200, tipo: meio, texto: "frena en el cartel de doscientos,"}
+  - {id: brief.brake.150, tipo: meio, texto: "frena en el cartel de ciento cincuenta,"}
+  - {id: brief.brake.100, tipo: meio, texto: "frena en el cartel de cien,"}
+  - {id: brief.brake.50, tipo: meio, texto: "frena en el cartel de cincuenta,"}
   - {id: brake.later.5, tipo: fim, texto: "frena cinco metros más tarde."}
   - {id: brake.later.10, tipo: fim, texto: "frena diez metros más tarde."}
   - {id: brake.later.15, tipo: fim, texto: "frena quince metros más tarde."}
@@ -1109,7 +1109,7 @@ frases:
   - {id: flag.chequered, tipo: fim, texto: "Bandera a cuadros."}
   - {id: flag.black_white, tipo: fim, texto: "Bandera blanca y negra, aviso por conducta."}
   - {id: flag.safety_car, tipo: fim, texto: "Safety Car."}
-  - {id: flag.safety_car_in, tipo: fim, texto: "El Safety Car entra en esta vuelta."}
+  - {id: flag.safety_car_in, tipo: fim, texto: "El Safety Car entra en boxes en esta vuelta."}
   - {id: flag.vsc, tipo: fim, texto: "Safety Car virtual."}
   - {id: flag.vsc_ending, tipo: fim, texto: "El Safety Car virtual termina."}
   - {id: penalty.5s, tipo: fim, texto: "Sanción de cinco segundos."}
@@ -1208,3 +1208,6 @@ frases:
   - {id: prefs.mode.defender, tipo: fim, texto: "Modo defender."}
   - {id: prefs.straights_only, tipo: fim, texto: "Entendido, solo hablo en las rectas."}
   - {id: prefs.corners_too, tipo: fim, texto: "Entendido, también hablo en las curvas."}
+  - {id: plan.pit_window_open, tipo: fim, texto: "Ventana de parada abierta."}
+  - {id: plan.pit_window_last, tipo: fim, texto: "Última vuelta de la ventana: para en esta vuelta."}
+  - {id: plan.rain_inters, tipo: fim, texto: "Está lloviendo: paramos para intermedios."}

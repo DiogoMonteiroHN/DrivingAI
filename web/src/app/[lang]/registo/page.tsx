@@ -58,7 +58,7 @@ export default async function Registo({ params }: PageProps<"/[lang]/registo">) 
               <p role="alert" className="text-lg">{d.conta.indisponivel}</p>
             ) : (
               <FormularioRegisto lang={lang} paises={paises} hoje={new Date().toISOString().slice(0, 10)}
-                t={{ ...t.form, entrar: d.nav.entrar }} />
+                t={{ ...t.form, entrar: d.nav.entrar, novoSeparador: d.footer.novoSeparador }} />
             )}
           </>
         )}

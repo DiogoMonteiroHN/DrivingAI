@@ -57,6 +57,11 @@ export type TextosRegisto = {
   escolher: string;
   enviar: string;
   entrar: string;
+  /** "Li e aceito os {termos} e a {privacidade}." */
+  aceito: string;
+  termos: string;
+  privacidade: string;
+  novoSeparador: string;
   erros: Record<NonNullable<EstadoRegisto["erro"]>, string>;
 };
 
@@ -125,6 +130,23 @@ export function FormularioRegisto(
         {linha("localidade", { maxLength: 80, autoComplete: "address-level2" })}
         {linha("regiao", { maxLength: 80, required: pais === "BR", autoComplete: "address-level1" })}
       </fieldset>
+      <label className="flex items-start gap-3">
+        <input type="checkbox" name="aceito" value="1" required className="mt-1 size-5 shrink-0"
+          aria-invalid={estado.erro === "termos" || undefined} autoFocus={estado.erro === "termos" || undefined}
+          aria-describedby={estado.erro === "termos" ? "erro-registo" : undefined} />
+        <span>
+          {(() => {
+            const [antes, resto = ""] = t.aceito.split("{termos}");
+            const [meio, depois = ""] = resto.split("{privacidade}");
+            const ligacao = (caminho: string, texto: string) => (
+              <a className="underline" href={`/${lang}/${caminho}`} target="_blank" rel="noopener noreferrer">
+                {texto}<span className="sr-only"> {t.novoSeparador}</span>
+              </a>
+            );
+            return <>{antes}{ligacao("termos", t.termos)}{meio}{ligacao("privacidade", t.privacidade)}{depois}</>;
+          })()}
+        </span>
+      </label>
       <p id="erro-registo" role="alert" className="text-sm text-vermelho-dado">
         {erro}
         {estado.erro === "sessao" && <> <a className="underline" href={`/${lang}/entrar`}>{t.entrar}</a></>}

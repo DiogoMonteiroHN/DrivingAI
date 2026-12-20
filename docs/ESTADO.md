@@ -13,7 +13,23 @@
 - **Supabase:** projeto `lapsmate` (ref `qudkjkowzydkkswdezxt`, Paris, plano grátis) na organização pessoal DMCAD. As 25 migrações estão aplicadas e conferidas contra a base de testes local (funções, tabelas, políticas, permissões, triggers e buckets iguais). Vault e `config_voz_servidor()` fechados a `anon`/`authenticated`, todas as tabelas com RLS, pg_cron com `apagar-relatorios`.
 - **Funções no ar:** `primeiro-admin`, `voz-admin`, `voz`, `registo`, `ligar-app`, `relatorio` (todas com `verify_jwt = false`: cada uma verifica a sessão por dentro).
 - **Faltam os segredos das funções** (o Diogo põe no painel → Edge Functions → Secrets): `IP_HASH_SECRET` (aleatório), `ORIGENS_PERMITIDAS` (`https://lapsmate.vercel.app`) e `PRIMEIRO_ADMIN_CODIGO` (só até criar o primeiro Super Admin).
+- **Biblioteca de setups (2.8, 20/12):** migrações `20261220003500_setup_da_volta`, `20261220003600_biblioteca_lista` e `20261220003700_partilhar_setup` aplicadas pelo Diogo no SQL Editor (dito pela sessão "Tarefas para a Conta B"; não verificado pela Conta A, que não tem acesso ao projeto nem ao site a partir da sessão). Falta confirmar no site: `/pt/biblioteca` e "Partilhar este setup" na página de uma sessão com voltas enviadas depois do #168.
 - **Vercel:** projeto `lapsmate` (conta pessoal) com `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SITE_URL=https://lapsmate.vercel.app`.
+- **Páginas legais (Conta A, 20/12, #193, #195):** `/termos`, `/privacidade` e `/cookies` nas 4 línguas, aceitação no registo e Super Admin → Dados da empresa.
+  - **Migrações aplicadas e conferidas pelo Diogo** (20/12, 22:04; consulta no SQL Editor: 2 colunas, 1 tabela, 2 funções): `20261220005200_aceitar_termos` e `20261220005300_empresa`.
+  - **Quem já tem conta tem de aceitar os textos na próxima entrada no painel**, por ser uma versão nova.
+- **Debrief e programas de treino (Conta A, 20/12, #176, #179, #181, #182):**
+  - **Migrações aplicadas pelo Diogo:**
+    - `20261220005000_debrief`: conferida pelo Diogo no SQL Editor (3 tabelas e 3 funções);
+    - `20261220005100_debrief_config`: aplicada, segundo o Diogo. Conferida só indiretamente: a página gerou o código do servidor, o que usa `gerar_token_debrief`.
+  - **IA do debrief configurada, segundo o Diogo (20/12, noite):**
+    - a chave da Anthropic e o código do servidor estão no Super Admin;
+    - `DEBRIEF_SERVIDOR_TOKEN` está na Vercel, com novo deploy.
+  - **"Estado no site" confirmado pelo Diogo** (a IA do debrief está ligada em produção).
+  - **Por testar em produção (decisão do Diogo, 21:50: fica para o fim, com as voltas de reconhecimento; não bloqueia):** um primeiro debrief com resposta do engenheiro.
+  - Se der erro, os registos da Vercel têm uma linha começada por `debrief:`.
+  - A voz do debrief precisa também da chave e das vozes da ElevenLabs no Super Admin → Voz.
+  - **Para experimentar:** o debrief é só dos planos pagos e ainda não há Stripe; dá para pôr uma subscrição `teste` à mão em `public.subscriptions`.
 - **Por fazer no Auth (painel):** Site URL e Redirect URLs para `https://lapsmate.vercel.app`; os modelos de e-mail **Magic Link e Confirm signup** com o mesmo link (`{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`) — sem o segundo, criar conta falha sempre; limite de verificações.
 - **Antes de abrir ao público (registo):** SMTP próprio (o do Supabase só manda ~2 e-mails por hora para o projeto todo) e limpar contas por confirmar antigas — ainda por fazer. Os 429 do Auth ficam registados no Vercel ("limite de e-mails do Auth").
 - **CAPTCHA e limites no envio do link (passo `passo/registo-captcha-limites`, 20/12):** código feito (Turnstile em `/entrar` e `/registo`, token como `captchaToken` do Supabase; limites na base de dados com `limite_link`: IP 10/h e 30/dia, e-mail+IP 5/h e 10/dia, e-mail 10/h; só HMAC). **Em produção, sem a configuração abaixo, o envio do link responde "indisponível" (falha fechada).** Falta o Diogo:
@@ -82,6 +98,24 @@
 - Confirmar a regra da equipa (proposta já no esquema): os colegas veem as sessões e voltas feitas **enquanto equipa** (depois de os dois entrarem), nunca o histórico de antes nem o rádio.
 - Domínio do site: definir `SITE_URL` (hoje o site assume https://lapsmate.com) e `ORIGENS_PERMITIDAS` da função `registar`.
 
+- **Páginas legais (4.6):**
+  - preencher Super Admin → Dados da empresa: nome legal, NIF, morada da sede, e-mail de contacto, e-mail de privacidade e entidade de resolução alternativa de litígios. Até lá, as páginas mostram `[NOME DA EMPRESA]`, etc.;
+  - revisão por um jurista dos Termos, da Privacidade e dos Cookies (as páginas dizem que são rascunho);
+  - contratos de tratamento de dados com cada prestador: Supabase, Vercel, Cloudflare, komoot, ViaCEP, Anthropic e ElevenLabs;
+  - prazo dos registos técnicos com IP de cada prestador;
+  - fornecedor de envio de e-mails, se passar a ser um próprio;
+  - revisão dos textos PT-BR, ES e EN por um nativo.
+  - para o jurista decidir (marcado nos textos com [A CONFIRMAR]): para que serve pedirmos a morada completa (rua e número) se só usamos o país; quem é o titular dos direitos de autor do código (o `LICENSE.md` diz "Copyright 2026 Diogo Monteiro" e o repositório é público); prazo da cache da voz;
+  - a licença pública (`/piloto/<nome>/licenca`) pode ser indexada por motores de busca (não tem `noindex`): decidir se fica assim;
+  - quem aceitou os Termos na versão de 2026-12-20 antes desta correção (mesmo dia) não volta a ser pedido para aceitar; se quiseres, muda-se a versão e todos aceitam de novo.
+- **Encontrado ao escrever a privacidade (por corrigir no produto, Conta A):**
+  - não há botão para apagar a conta, exportar os dados nem corrigir o perfil (hoje é por e-mail);
+  - apagar um perfil não apaga os ficheiros das voltas no Storage nem o utilizador do Auth;
+  - a cache da voz (`voz-cache`) não tem prazo;
+  - os relatórios de erro da app não têm opção para os desligar;
+  - `public_setups` mostrava o `user_id`: corrigido no código pela migração `20261220006000_setups_sem_ids.sql` (#200). **Confirmar que está aplicada em produção**; se não estiver, a Privacidade §4 fica curta (só fala do identificador junto da licença);
+  - a licença pública dá o `user_id` a quem não tem conta, e a quem tem sessão dá a linha inteira (inclui `atualizado_em`, que mostra quando o piloto conduziu pela última vez): falta tirar por grants de colunas — a Privacidade promete "estamos a retirá-los";
+  - `laps.partilhada` pode ser posta a verdadeiro pelo próprio através da API (sem botão no site) e abre a volta e as curvas a qualquer conta: retirar essa permissão ou fazer o botão com texto na Privacidade.
 ## Como continuar numa conta nova
 1. Abrir uma sessão Claude Code com o repositório `DiogoMonteiroHN/DrivingAI`.
 2. Ler `CLAUDE.md`, este ficheiro, `docs/COMO-TRABALHAMOS.md` e `docs/PLANO.md`.

@@ -14,7 +14,7 @@ modelos:
   brake.near: Cerca del cartel de {n}.
   brake.later: frena {n} metros más tarde.
   brake.earlier: frena {n} metros antes.
-  brief.brake: frena en el de {n},
+  brief.brake: frena en el cartel de {n},
   brief.brake.m: frena a {n} metros,
   gear.brief: en {o},
   gear.do: hazla en {o}.
@@ -99,7 +99,7 @@ fixas:
   flag.chequered: Bandera a cuadros.
   flag.black_white: Bandera blanca y negra, aviso por conducta.
   flag.safety_car: Safety Car.
-  flag.safety_car_in: El Safety Car entra en esta vuelta.
+  flag.safety_car_in: El Safety Car entra en boxes en esta vuelta.
   flag.vsc: Safety Car virtual.
   flag.vsc_ending: El Safety Car virtual termina.
   penalty.5s: Sanción de cinco segundos.
@@ -198,3 +198,6 @@ fixas:
   prefs.mode.defender: "Modo defender."
   prefs.straights_only: "Entendido, solo hablo en las rectas."
   prefs.corners_too: "Entendido, también hablo en las curvas."
+  plan.pit_window_open: "Ventana de parada abierta."
+  plan.pit_window_last: "Última vuelta de la ventana: para en esta vuelta."
+  plan.rain_inters: "Está lloviendo: paramos para intermedios."

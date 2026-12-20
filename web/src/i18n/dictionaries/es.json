@@ -39,7 +39,9 @@
   ],
   "footer": {
     "compat": "Compatible con EA SPORTS F1® 25 (2026 Season Pack). Más juegos próximamente.",
-    "disclaimer": "LapsMate no está afiliado a Electronic Arts, Codemasters, el grupo Formula One ni la FIA, ni cuenta con su patrocinio o aprobación. Las marcas pertenecen a sus propietarios."
+    "disclaimer": "LapsMate no está afiliado a Electronic Arts, Codemasters, el grupo Formula One ni la FIA, ni cuenta con su patrocinio o aprobación. Las marcas pertenecen a sus propietarios.",
+    "github": "Código en GitHub",
+    "novoSeparador": "(se abre en una pestaña nueva)"
   },
   "notFound": {
     "title": "Esta página no existe",
@@ -171,7 +173,58 @@
         "validas": "Vueltas válidas",
         "limite": "Datos de las últimas 50 sesiones."
       },
-      "filtroTipo": "Tipo de sesión"
+      "filtroTipo": "Tipo de sesión",
+      "debrief": {
+        "titulo": "Debrief con el ingeniero",
+        "texto": "Habla con el ingeniero sobre esta sesión: él empieza con un resumen, tú le cuentas qué sentiste en el coche y al final acordáis qué hacer después. El ingeniero usa los datos de esta sesión y lo acordado en los debriefs anteriores en este circuito.",
+        "comecar": "Empezar el debrief",
+        "engenheiro": "Ingeniero",
+        "piloto": "Tú",
+        "mensagem": "Tu mensaje",
+        "exemplo": "Ej.: el coche se iba de atrás en la curva 6.",
+        "enviar": "Enviar",
+        "aPensar": "El ingeniero está pensando…",
+        "decisoes": "Acordado",
+        "aviso": "El ingeniero es una IA y puede equivocarse: prueba las sugerencias de reglaje en pista antes de fiarte de ellas.",
+        "tipos": {
+          "setup": "Reglaje",
+          "treino": "Entrenamiento",
+          "alvo": "Objetivo",
+          "nota": "Nota"
+        },
+        "erros": {
+          "vazio": "Escribe un mensaje (hasta 1000 caracteres).",
+          "plano": "El debrief con el ingeniero es de los planes Pro y Equipo.",
+          "cheio": "Esta conversación ha llegado al límite de 20 mensajes tuyos.",
+          "limite": "Se ha alcanzado el límite de mensajes por ahora. Inténtalo más tarde.",
+          "configurar": "El debrief aún no está disponible. Inténtalo más tarde.",
+          "falhou": "No se ha podido hablar con el ingeniero. Vuelve a intentarlo."
+        },
+        "voz": {
+          "ouvir": "Escuchar",
+          "ouvirRotulo": "Escuchar la respuesta {n} del ingeniero",
+          "parar": "Parar",
+          "aCarregar": "Preparando la voz…",
+          "lerAlto": "Leer en voz alta las respuestas del ingeniero",
+          "falar": "Hablar",
+          "aOuvir": "Te escucho… toca para parar",
+          "notaMic": "El reconocimiento de voz lo hace tu navegador, que puede enviar tu voz a su proveedor (por ejemplo, Google en Chrome) para pasarla a texto. Nosotros no recibimos ni guardamos el audio; revisa el texto antes de enviarlo.",
+          "erros": {
+            "plano": "La voz del ingeniero es de los planes Pro y Equipo.",
+            "limite": "Has llegado al límite de voz por ahora. Inténtalo más tarde.",
+            "configurar": "La voz del ingeniero aún no está disponible.",
+            "falhou": "No se ha podido reproducir la voz. Vuelve a intentarlo.",
+            "micNegado": "Sin acceso al micrófono. Da permiso en el navegador y vuelve a intentarlo.",
+            "sessao": "Tu sesión ha terminado. Vuelve a entrar.",
+            "mensagem": "No se ha podido reproducir la voz. Vuelve a intentarlo.",
+            "origem": "No se ha podido reproducir la voz. Vuelve a intentarlo.",
+            "pedido": "No se ha podido reproducir la voz. Vuelve a intentarlo.",
+            "bloqueado": "El navegador no ha dejado que la voz suene sola. Toca en Escuchar.",
+            "micNada": "No he oído nada. Comprueba el micrófono y vuelve a intentarlo.",
+            "micRede": "El reconocimiento de voz del navegador necesita internet y no ha respondido. Vuelve a intentarlo o escribe."
+          }
+        }
+      }
     },
     "nav": {
       "rotulo": "Mi cuenta",
@@ -248,7 +301,7 @@
     "licenca": {
       "titulo": "Mi licencia",
       "erro": "No se ha podido mostrar tu licencia. Inténtalo de nuevo.",
-      "semLicenca": "Todavía no tienes licencia. Empiezas en Kart. El cálculo a partir de las carreras que grabas se está preparando.",
+      "semLicenca": "Todavía no tienes licencia. Empiezas en Kart: la licencia se calcula a partir de las sesiones que grabas con LapsMate, cuando las vueltas llegan a la nube.",
       "nivelAtual": "Tu nivel",
       "pontos": "Puntos",
       "seguranca": "Seguridad",
@@ -276,18 +329,19 @@
         "internacional-a": "Internacional A",
         "elite": "Licencia Élite"
       },
-      "nota": "Valores provisionales: los puntos y los requisitos se ajustarán durante la beta. La licencia es privada, salvo que la hagas pública aquí abajo. Solo cuenta lo que grabas con LapsMate.",
+      "nota": "Valores provisionales: los puntos y los requisitos se ajustarán durante la beta. La licencia es privada, salvo que la hagas pública en la sección Compartir. Solo cuenta lo que grabas con LapsMate.",
       "faltaPontosUm": "falta 1 punto",
       "faltaCorridasUm": "falta 1 carrera limpia",
       "partilhar": {
         "titulo": "Compartir",
         "privada": "Solo tú ves tu licencia.",
-        "publica": "Tu licencia es pública: quien tenga el enlace ve el nivel, los puntos, la seguridad, el ritmo, la regularidad y las carreras limpias. Nada más.",
+        "publica": "Tu licencia es pública: cualquier persona puede ver el nivel, los puntos, la seguridad, el ritmo, la regularidad y las carreras limpias.",
         "tornarPublica": "Hacerla pública",
-        "tornarPrivada": "Volver a privada",
+        "tornarPrivada": "Hacerla privada",
         "link": "Enlace para compartir",
         "erro": "No se ha podido cambiar. Vuelve a intentarlo."
-      }
+      },
+      "notaSemLicenca": "Valores provisionales: los puntos y los requisitos se ajustarán durante la beta. Solo cuenta lo que grabas con LapsMate."
     },
     "desafios": {
       "titulo": "Desafíos",
@@ -349,8 +403,12 @@
           "pais": "Todavía no estamos disponibles en ese país.",
           "sessao": "La sesión ha caducado. Vuelve a entrar.",
           "erro": "No se ha podido crear la cuenta. Inténtalo de nuevo.",
-          "idade": "Para crear una cuenta tienes que tener al menos 16 años."
-        }
+          "idade": "Para crear una cuenta tienes que tener al menos 16 años.",
+          "termos": "Para crear una cuenta tienes que aceptar las Condiciones de uso y la Política de privacidad."
+        },
+        "aceito": "He leído y acepto las {termos} y la {privacidade}.",
+        "termos": "Condiciones de uso",
+        "privacidade": "Política de privacidad"
       }
     },
     "protecao": {
@@ -377,6 +435,84 @@
         "existe": "Este idioma ya existe en LapsMate para ese país.",
         "limite": "Ya tienes 20 peticiones: retira una para pedir otra."
       }
+    },
+    "treino": {
+      "titulo": "Programas de entrenamiento",
+      "texto": "Tareas concretas para entrenar, como en un equipo: tú mejoras y, en el debrief, el ingeniero sabe cuáles ya has hecho. Un programa queda hecho cuando las vueltas de una sesión cumplen el objetivo.",
+      "erro": "No se han podido mostrar los programas. Vuelve a intentarlo.",
+      "proximo": "Para la próxima sesión",
+      "todosFeitos": "Has hecho todos los programas que ya podemos medir. Los demás aún están en preparación.",
+      "feito": "Hecho",
+      "porFazer": "Pendiente",
+      "emPreparacao": "En preparación",
+      "feitoEm": "Hecho el {data} en {pista}.",
+      "verSessao": "Ver la sesión",
+      "objetivo": "Objetivo",
+      "aprende": "Qué mide",
+      "detalhe": {
+        "voltas": "{n} vueltas válidas.",
+        "seguidas": "Vueltas {de} a {ate}, todas válidas.",
+        "variacao": "Vueltas {de} a {ate}: la más alejada quedó a {s} s de la media.",
+        "ideal": "Vuelta {volta}: a {s} s de la vuelta ideal.",
+        "ritmo": "Vueltas {de} a {ate}.",
+        "ritmoQueda": "Vueltas {de} a {ate}: al final, {s} s por vuelta más lento que al principio.",
+        "ritmoGanho": "Vueltas {de} a {ate}: al final, {s} s por vuelta más rápido que al principio."
+      },
+      "programas": {
+        "reconhecimento": {
+          "nome": "Reconocimiento del circuito",
+          "objetivo": "3 vueltas válidas.",
+          "aprende": "Si puedes dar vueltas válidas en ese circuito."
+        },
+        "limites": {
+          "nome": "Límites de pista",
+          "objetivo": "5 vueltas válidas seguidas.",
+          "aprende": "Si puedes dar vueltas seguidas sin perderlas por salirte de la pista."
+        },
+        "consistencia": {
+          "nome": "Regularidad",
+          "objetivo": "5 vueltas válidas seguidas, cada una a menos de 0,3 s de su media.",
+          "aprende": "Cuánto varían de forma natural tus tiempos."
+        },
+        "qualificacao": {
+          "nome": "Vuelta de clasificación",
+          "objetivo": "Con al menos 3 vueltas válidas, tu mejor vuelta a menos de 0,3 s de la vuelta ideal de esa sesión.",
+          "aprende": "Tu ritmo máximo de hoy."
+        },
+        "simulacao": {
+          "nome": "Simulación de carrera",
+          "objetivo": "10 vueltas seguidas, al menos 8 válidas.",
+          "aprende": "Cómo evoluciona tu ritmo en un stint largo."
+        },
+        "travagem": {
+          "nome": "Calibración de la frenada",
+          "objetivo": "Frenar un poco más tarde en una curva, vuelta a vuelta.",
+          "aprende": "Hasta dónde frenas con confianza."
+        },
+        "pneus": {
+          "nome": "Gestión de neumáticos y combustible",
+          "objetivo": "Un stint cuidando los neumáticos o ahorrando combustible.",
+          "aprende": "Cuánto controlas la temperatura y el consumo."
+        },
+        "setupAB": {
+          "nome": "Prueba de reglaje A/B",
+          "objetivo": "3 vueltas con un cambio de reglaje y 3 sin él.",
+          "aprende": "El efecto real de ese cambio en ti."
+        },
+        "chuva": {
+          "nome": "Pista mojada",
+          "objetivo": "Vueltas con lluvia o con la pista evolucionando.",
+          "aprende": "Cómo te adaptas a poco agarre."
+        }
+      },
+      "nota": "Cuentan tus últimas 100 sesiones con vueltas enviadas por la app (un programa hecho en una sesión más antigua vuelve a quedar pendiente). Solo cuentan las vueltas válidas, con el tiempo oficial del juego y medidas enteras: las vueltas de entrada y salida de boxes no cuentan. La vuelta ideal es la de la tabla de microsectores de la sesión. Los programas \"en preparación\" todavía no se pueden comprobar con los datos de las sesiones."
+    },
+    "aceitarTermos": {
+      "titulo": "Condiciones y privacidad",
+      "texto": "Para seguir usando LapsMate, lee y acepta las Condiciones de uso y la Política de privacidad.",
+      "continuar": "Aceptar y continuar",
+      "erro": "No se ha podido guardar. Vuelve a intentarlo.",
+      "falta": "Marca la casilla para continuar."
     }
   },
   "painel": {
@@ -409,12 +545,15 @@
       "sessoes": "Todas las sesiones",
       "progresso": "Progreso",
       "desafios": "Desafíos",
+      "treino": "Entrenamiento",
       "licenca": "Mi licencia",
       "equipa": "Equipo",
       "pcs": "Mis PC",
       "ligar": "Vincular un PC",
       "linguas": "Pedir un idioma",
       "voz": "Voz",
+      "ia": "IA del debrief",
+      "empresa": "Datos de la empresa",
       "custos": "Costes",
       "linguasPedidas": "Idiomas pedidos",
       "relatorios": "Informes",
@@ -442,6 +581,102 @@
     "naoPublica": "Esta licencia no existe o no es pública.",
     "feitaCom": "Licencia de piloto LapsMate",
     "cta": "Crea tu licencia con LapsMate",
-    "descricao": "{nome}: {nivel} en la licencia de piloto LapsMate."
+    "descricao": "{nome} · {nivel} · Licencia de piloto LapsMate"
+  },
+  "biblioteca": {
+    "titulo": "Biblioteca de reglajes",
+    "intro": "Reglajes compartidos por la comunidad de LapsMate, con el tiempo de la vuelta hecha con cada uno (sale de la telemetría, nunca escrito a mano).",
+    "pista": "Circuito",
+    "todas": "Cualquiera",
+    "condicao": "Condición",
+    "tipo": "Tipo",
+    "ordem": "Ordenar por",
+    "ordens": {
+      "tempo": "Tiempo",
+      "avaliacao": "Valoración",
+      "copias": "Más copiados"
+    },
+    "filtrar": "Filtrar",
+    "vazio": "Todavía no hay reglajes con estos filtros.",
+    "autor": "Autor",
+    "tempo": "Tiempo",
+    "avaliacao": "Valoración",
+    "copias": "Copias",
+    "semTempo": "sin vuelta vinculada",
+    "ver": "Ver el reglaje",
+    "tipos": {
+      "qualificacao": "Clasificación",
+      "corrida": "Carrera"
+    },
+    "voltar": "Volver a la biblioteca",
+    "naoExiste": "Este reglaje no existe.",
+    "temperatura": "Pista a {t} °C",
+    "valores": "Valores",
+    "setup": "Reglaje de {autor}",
+    "avaliacoes": "{media} ({n} valoraciones)",
+    "semAvaliacoes": "sin valoraciones",
+    "nomesValores": {
+      "asa_frente": "Alerón delantero",
+      "asa_tras": "Alerón trasero",
+      "diferencial_acelerar": "Diferencial al acelerar",
+      "diferencial_sem_acelerar": "Diferencial sin acelerar",
+      "camber_frente": "Caída delantera",
+      "camber_tras": "Caída trasera",
+      "convergencia_frente": "Convergencia delantera",
+      "convergencia_tras": "Convergencia trasera",
+      "suspensao_frente": "Suspensión delantera",
+      "suspensao_tras": "Suspensión trasera",
+      "barra_frente": "Barra estabilizadora delantera",
+      "barra_tras": "Barra estabilizadora trasera",
+      "altura_frente": "Altura delantera",
+      "altura_tras": "Altura trasera",
+      "pressao_travoes": "Presión de frenos",
+      "reparticao_travoes": "Reparto de frenada",
+      "travao_motor": "Freno motor",
+      "pneus_psi": "Presión de los neumáticos (PSI)",
+      "te": "trasero izquierdo",
+      "td": "trasero derecho",
+      "fe": "delantero izquierdo",
+      "fd": "delantero derecho",
+      "lastro": "Lastre",
+      "combustivel": "Combustible"
+    },
+    "usar": "Usar este reglaje",
+    "copiar": "Copiar",
+    "copiarNota": "Copiar pone los valores en el portapapeles, para que los pases al juego. Cuenta una copia por piloto.",
+    "copiado": "Copiado. Después de probarlo, puedes valorarlo.",
+    "copiadoSemTexto": "Copia registrada. El navegador no ha dejado copiar el texto: los valores están en la tabla de arriba.",
+    "erroCopiar": "La copia no se ha registrado. Inténtalo de nuevo.",
+    "avaliarPergunta": "¿Qué nota le das a este reglaje?",
+    "aTuaNota": "Tu nota: {n}. Puedes cambiarla.",
+    "avaliarEscala": "1 = peor, 5 = mejor. Tu nota no la ve nadie; solo la media es pública.",
+    "avaliarBotao": "Valorar",
+    "avaliarDepois": "Para valorarlo, primero copia el reglaje y pruébalo.",
+    "avaliado": "Valoración guardada.",
+    "erroAvaliar": "No se ha podido guardar la valoración. Solo valora quien ha copiado el reglaje, y nunca el propio.",
+    "retirarAvaliacao": "Quitar mi valoración",
+    "entrarParaUsar": "Inicia sesión para copiar y valorar este reglaje.",
+    "teu": "Este reglaje es tuyo: puedes copiarlo, pero no valorarlo, y tus copias no cuentan.",
+    "retirar": "Quitar de la biblioteca",
+    "retirarAviso": "El reglaje deja de aparecer en la biblioteca, con las valoraciones y las copias. Tu vuelta se queda en tu cuenta.",
+    "retirarSim": "Sí, quitar",
+    "erroRetirar": "No se ha podido quitar el reglaje. Inténtalo de nuevo.",
+    "partilhado": "Reglaje compartido en la biblioteca.",
+    "retirado": "Reglaje quitado de la biblioteca.",
+    "partilhar": {
+      "titulo": "Compartir este reglaje",
+      "intro": "El reglaje con el que hiciste la vuelta (leído del juego) va a la biblioteca, con el tiempo de esa vuelta.",
+      "volta": "Vuelta",
+      "condicao": "Condición",
+      "tipo": "Tipo",
+      "escolher": "Elegir…",
+      "botao": "Compartir",
+      "erro": "No se ha podido compartir el reglaje. Comprueba que la vuelta es válida e inténtalo de nuevo.",
+      "jaPartilhado": "Vuelta {n}: ya está en la biblioteca.",
+      "ver": "Ver el reglaje",
+      "privacidade": "Aparece con tu nombre público. La fecha, la dirección y el correo electrónico no aparecen. Puedes quitarlo cuando quieras."
+    },
+    "avaliacao1": "{media} (1 valoración)",
+    "erroRetirarAvaliacao": "No se ha podido quitar la valoración. Inténtalo de nuevo."
   }
 }

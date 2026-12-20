@@ -408,34 +408,34 @@ frases:
   - {id: sector.1, tipo: meio, texto: "Sector one,"}
   - {id: sector.2, tipo: meio, texto: "Sector two,"}
   - {id: sector.3, tipo: meio, texto: "Sector three,"}
-  - {id: delta.minus.1, tipo: fim, texto: "down one tenth."}
-  - {id: delta.minus.2, tipo: fim, texto: "down two tenths."}
-  - {id: delta.minus.3, tipo: fim, texto: "down three tenths."}
-  - {id: delta.minus.4, tipo: fim, texto: "down four tenths."}
-  - {id: delta.minus.5, tipo: fim, texto: "down five tenths."}
-  - {id: delta.minus.6, tipo: fim, texto: "down six tenths."}
-  - {id: delta.minus.7, tipo: fim, texto: "down seven tenths."}
-  - {id: delta.minus.8, tipo: fim, texto: "down eight tenths."}
-  - {id: delta.minus.9, tipo: fim, texto: "down nine tenths."}
-  - {id: delta.minus.s.1, tipo: fim, texto: "down one second."}
-  - {id: delta.minus.s.2, tipo: fim, texto: "down two seconds."}
-  - {id: delta.minus.s.3, tipo: fim, texto: "down three seconds."}
-  - {id: delta.minus.s.4, tipo: fim, texto: "down four seconds."}
-  - {id: delta.minus.s.5, tipo: fim, texto: "down five seconds."}
-  - {id: delta.plus.1, tipo: fim, texto: "up one tenth."}
-  - {id: delta.plus.2, tipo: fim, texto: "up two tenths."}
-  - {id: delta.plus.3, tipo: fim, texto: "up three tenths."}
-  - {id: delta.plus.4, tipo: fim, texto: "up four tenths."}
-  - {id: delta.plus.5, tipo: fim, texto: "up five tenths."}
-  - {id: delta.plus.6, tipo: fim, texto: "up six tenths."}
-  - {id: delta.plus.7, tipo: fim, texto: "up seven tenths."}
-  - {id: delta.plus.8, tipo: fim, texto: "up eight tenths."}
-  - {id: delta.plus.9, tipo: fim, texto: "up nine tenths."}
-  - {id: delta.plus.s.1, tipo: fim, texto: "up one second."}
-  - {id: delta.plus.s.2, tipo: fim, texto: "up two seconds."}
-  - {id: delta.plus.s.3, tipo: fim, texto: "up three seconds."}
-  - {id: delta.plus.s.4, tipo: fim, texto: "up four seconds."}
-  - {id: delta.plus.s.5, tipo: fim, texto: "up five seconds."}
+  - {id: delta.minus.1, tipo: fim, texto: "one tenth quicker."}
+  - {id: delta.minus.2, tipo: fim, texto: "two tenths quicker."}
+  - {id: delta.minus.3, tipo: fim, texto: "three tenths quicker."}
+  - {id: delta.minus.4, tipo: fim, texto: "four tenths quicker."}
+  - {id: delta.minus.5, tipo: fim, texto: "five tenths quicker."}
+  - {id: delta.minus.6, tipo: fim, texto: "six tenths quicker."}
+  - {id: delta.minus.7, tipo: fim, texto: "seven tenths quicker."}
+  - {id: delta.minus.8, tipo: fim, texto: "eight tenths quicker."}
+  - {id: delta.minus.9, tipo: fim, texto: "nine tenths quicker."}
+  - {id: delta.minus.s.1, tipo: fim, texto: "one second quicker."}
+  - {id: delta.minus.s.2, tipo: fim, texto: "two seconds quicker."}
+  - {id: delta.minus.s.3, tipo: fim, texto: "three seconds quicker."}
+  - {id: delta.minus.s.4, tipo: fim, texto: "four seconds quicker."}
+  - {id: delta.minus.s.5, tipo: fim, texto: "five seconds quicker."}
+  - {id: delta.plus.1, tipo: fim, texto: "one tenth slower."}
+  - {id: delta.plus.2, tipo: fim, texto: "two tenths slower."}
+  - {id: delta.plus.3, tipo: fim, texto: "three tenths slower."}
+  - {id: delta.plus.4, tipo: fim, texto: "four tenths slower."}
+  - {id: delta.plus.5, tipo: fim, texto: "five tenths slower."}
+  - {id: delta.plus.6, tipo: fim, texto: "six tenths slower."}
+  - {id: delta.plus.7, tipo: fim, texto: "seven tenths slower."}
+  - {id: delta.plus.8, tipo: fim, texto: "eight tenths slower."}
+  - {id: delta.plus.9, tipo: fim, texto: "nine tenths slower."}
+  - {id: delta.plus.s.1, tipo: fim, texto: "one second slower."}
+  - {id: delta.plus.s.2, tipo: fim, texto: "two seconds slower."}
+  - {id: delta.plus.s.3, tipo: fim, texto: "three seconds slower."}
+  - {id: delta.plus.s.4, tipo: fim, texto: "four seconds slower."}
+  - {id: delta.plus.s.5, tipo: fim, texto: "five seconds slower."}
   - {id: flag.yellow.1, tipo: fim, texto: "Yellow flag in sector one."}
   - {id: flag.yellow.2, tipo: fim, texto: "Yellow flag in sector two."}
   - {id: flag.yellow.3, tipo: fim, texto: "Yellow flag in sector three."}
@@ -1144,7 +1144,7 @@ frases:
   - {id: plan.start_hard, tipo: fim, texto: "We start on the hards."}
   - {id: plan.b_rain, tipo: fim, texto: "Plan B: if it rains, we box for inters."}
   - {id: plan.sc_pit, tipo: fim, texto: "Safety Car: good time to pit."}
-  - {id: mode.quali, tipo: fim, texto: "Quali mode."}
+  - {id: mode.quali, tipo: fim, texto: "Qualifying mode."}
   - {id: mode.race, tipo: fim, texto: "Race mode."}
   - {id: mode.save_tyres, tipo: fim, texto: "Look after the tyres, smooth on exit."}
   - {id: mode.save_fuel, tipo: fim, texto: "Save fuel, lift and coast into the braking zones."}
@@ -1206,5 +1206,8 @@ frases:
   - {id: prefs.mode.poupar_combustivel, tipo: fim, texto: "Fuel-saving mode."}
   - {id: prefs.mode.atacar, tipo: fim, texto: "Attack mode."}
   - {id: prefs.mode.defender, tipo: fim, texto: "Defend mode."}
-  - {id: prefs.straights_only, tipo: fim, texto: "Understood, I'll only talk on the straights."}
-  - {id: prefs.corners_too, tipo: fim, texto: "Understood, I'll talk in the corners too."}
+  - {id: prefs.straights_only, tipo: fim, texto: "Copy, I'll only talk on the straights."}
+  - {id: prefs.corners_too, tipo: fim, texto: "Copy, I'll talk in the corners too."}
+  - {id: plan.pit_window_open, tipo: fim, texto: "Pit window open."}
+  - {id: plan.pit_window_last, tipo: fim, texto: "Last lap of the window: box this lap."}
+  - {id: plan.rain_inters, tipo: fim, texto: "It's raining: box for inters."}

@@ -3,8 +3,8 @@
  "verificados": 646,
  "suspeitos": {},
  "ultima_parcial": {
-  "ids": "time.sec.2",
-  "verificados": 1,
+  "ids": "plan.pit_window_open,plan.pit_window_last,plan.rain_inters",
+  "verificados": 3,
   "modelo_whisper": "large-v3"
  }
 }

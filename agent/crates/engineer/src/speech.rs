@@ -13,6 +13,8 @@ pub fn pieces(text: &str) -> Option<Vec<String>> {
     let text = text.trim();
     let out = if let Some(id) = fixed(text) {
         vec![id.to_string()]
+    } else if let Some(&(_, id)) = PLAN.iter().find(|(t, _)| *t == text) {
+        vec![id.to_string()]
     } else if let Some(f) = fatigue(text) {
         f
     } else if let Some(r) = rain_in(text) {
@@ -90,8 +92,12 @@ fn rain_in(text: &str) -> Option<String> {
 
 /// Cansaço (`fatigue::fatigue_call`): "Nas últimas 5 voltas os tempos estão a variar mais
 /// 1,4 segundos do que antes. Que tal 5 minutos de pausa e água?" → `fatigue.last5`,
-/// `fatigue.var.14`, `fatigue.break`.
+/// `fatigue.var.14`, `fatigue.break`. Sem número ([`crate::fatigue::IRREGULAR`]):
+/// `fatigue.irregular`, `fatigue.break`.
 fn fatigue(text: &str) -> Option<Vec<String>> {
+    if text == crate::fatigue::IRREGULAR {
+        return Some(vec!["fatigue.irregular".into(), "fatigue.break".into()]);
+    }
     let v = text
         .strip_prefix("Nas últimas 5 voltas os tempos estão a variar mais ")?
         .strip_suffix(" segundos do que antes. Que tal 5 minutos de pausa e água?")?;
@@ -107,6 +113,14 @@ fn fatigue(text: &str) -> Option<Vec<String>> {
     ])
 }
 
+/// Frases do plano de corrida em pista ([`crate::race_follow`]), cada uma um pedaço gravado.
+const PLAN: [(&str, &str); 4] = [
+    (crate::race_follow::WINDOW_OPEN, "plan.pit_window_open"),
+    (crate::race_follow::WINDOW_LAST, "plan.pit_window_last"),
+    (crate::race_follow::SC_PIT, "plan.sc_pit"),
+    (crate::race_follow::RAIN_INTERS, "plan.rain_inters"),
+];
+
 /// Os pedaços que o catálogo de cada língua tem de gravar (`agent/voice/catalog/`).
 /// Fora disto, a frase vai inteira para a voz gerada na hora (e não para a lista de
 /// pedaços a gravar).
@@ -114,8 +128,11 @@ pub fn in_catalog(id: &str) -> bool {
     let Some((family, n)) = id.rsplit_once('.') else {
         return false;
     };
-    if matches!(id, "corner.lose_time" | "fatigue.last5" | "fatigue.break")
-        || FIXED.iter().any(|(_, f)| *f == id)
+    if matches!(
+        id,
+        "corner.lose_time" | "fatigue.last5" | "fatigue.irregular" | "fatigue.break"
+    ) || FIXED.iter().any(|(_, f)| *f == id)
+        || PLAN.iter().any(|(_, f)| *f == id)
     {
         return true;
     }
@@ -497,20 +514,37 @@ mod tests {
         assert_eq!(pieces("Modo inventado."), None);
     }
 
-    /// As frases inteiras (`FIXED`) estão gravadas em todas as línguas da biblioteca.
+    /// As frases inteiras (`FIXED` e as do plano em pista, `PLAN`) estão gravadas em todas as
+    /// línguas da biblioteca (o `manifest.json` de cada uma).
     #[test]
     fn fixed_pieces_are_recorded_in_every_language() {
         let voz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../voice");
         for lingua in ["pt-PT", "pt-BR", "es-ES", "en-GB"] {
             let m = std::fs::read_to_string(voz.join(lingua).join("manifest.json"))
                 .unwrap_or_else(|e| panic!("{lingua}: {e}"));
-            for (_, id) in FIXED {
+            let plan = PLAN.iter().map(|(_, id)| *id);
+            for id in FIXED.iter().map(|(_, id)| *id).chain(plan) {
                 assert!(
                     m.contains(&format!("\"{id}\": {{")),
                     "{id} falta em {lingua}"
                 );
             }
         }
+    }
+
+    #[test]
+    fn race_plan_phrases_map_to_their_pieces() {
+        for (t, id) in PLAN {
+            assert_eq!(pieces(t).unwrap(), [id]);
+        }
+    }
+
+    #[test]
+    fn irregular_fatigue_phrase_maps_to_pieces() {
+        assert_eq!(
+            pieces(crate::fatigue::IRREGULAR).unwrap(),
+            ["fatigue.irregular", "fatigue.break"]
+        );
     }
 
     #[test]

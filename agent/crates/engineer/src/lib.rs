@@ -9,6 +9,7 @@ pub mod fatigue;
 pub mod live;
 pub mod prefs;
 pub mod ptt;
+pub mod race_follow;
 pub mod speech;
 pub mod summary;
 #[cfg(test)]
@@ -19,8 +20,9 @@ pub use corners::{
     Corner, CornerAdvice, CornerMetric, Finding, board_phrase, compare, corner_brief,
     detect_corners, lap_metrics, renumber_like,
 };
-pub use fatigue::fatigue_call;
+pub use fatigue::{fatigue_call, in_rhythm};
 pub use live::{Call, Condition, LiveCoach};
 pub use prefs::{CallTiming, Detail, DriverPrefs, DrivingMode, PrefChange, Topic};
 pub use ptt::{PttEvent, PushToTalk};
+pub use race_follow::{RaceFollow, RaceNow};
 pub use summary::{RaceInfo, challenge_briefing, race_plan, session_summary, spoken_time};

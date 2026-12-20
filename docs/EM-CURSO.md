@@ -22,10 +22,11 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 - 2.6 Média de cada piloto na equipa — ramo `passo/2.6-media` — 20/12/2026
 - 3.10 "O que correu bem" no resumo — ramo `passo/3.10-correu-bem` (PR #77) — 20/12/2026
+- Biblioteca: tirar `user_id` e `lap_id` da leitura pública de `public_setups` — ramo `passo/2.8-privacidade-setups` — 20/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; migração reservada `20261220006000`; mexe em `web/src/app/[lang]/biblioteca/` e `web/src/app/[lang]/conta/sessoes/[id]/page.tsx`). A seguir, na mesma sessão e por esta ordem (confirmado pelo Diogo): aviso de nome público na licença; voz ES-ES e EN-GB em pista (`agent/app`, `agent/crates/voice`); 3.1 regras por categoria e pista; 3.2 engenheiro de setup
+- 4.3 Convites e cartões para partilhar — ramo `passo/4.3-convites-cartoes` — 20/12/2026 (sessão "3.3 debrief, 3.4 programas"; depois 4.5 página pública, a combinar com a sessão dos `public_setups`)
 
 ## Conta B (línguas, vozes, marketing)
 
-- Correções de texto na voz gravada (EN-GB 31, PT-BR 37, ES-ES 5 pedaços; aprovado pelo Diogo) — ramo `voz/revisao-textos` — 20/12/2026 (sessão "Tarefas para a Conta B")
 - Vídeo de lançamento — ramo `marketing/video-lancamento` (parado: o Diogo disse que não é para agora, 20/12)
 
 ## Pedidos à outra conta
@@ -35,7 +36,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
   - `plan.pit_window_last` — "Última volta da janela: para nesta volta." / BR "Última volta da janela: pare nesta volta." / ES "Última vuelta de la ventana: para en esta vuelta." / EN "Last lap of the window: box this lap."
   - `plan.sc_box` — "Safety Car: boa altura para parar." / BR "Safety Car: boa hora para parar." / ES "Safety Car: buen momento para parar." / EN "Safety Car: good time to pit."
   - `plan.rain_inters` — "Está a chover: paramos para intermédios." / BR "Está chovendo: vamos parar para intermediários." / ES "Está lloviendo: paramos para intermedios." / EN "It's raining: box for inters."
-  Escrever aqui os ids quando estiverem no `main`; a Conta A liga-os em `agent/crates/engineer/src/speech.rs`.
+  Escrever aqui os ids quando estiverem no `main`; a Conta A liga-os em `agent/crates/engineer/src/speech.rs`. — *Resposta da Conta B: feito (#183, no `main`; Whisper 0 suspeitos nas 4 línguas). Ids: `plan.pit_window_open`, `plan.pit_window_last`, `plan.rain_inters` e, para o Safety Car, **`plan.sc_pit`** (já existia com o texto pedido nas 4 línguas; não se criou `plan.sc_box`). Também no `main`: correções de texto na voz gravada (#172; em EN-GB, `delta.*` passa a "quicker/slower", porque "down/up" tinha o sentido trocado).* — *Conta A: ligadas em pista no #189 (3.13), com `plan.sc_pit` para o Safety Car. A frase da chuva só se diz na primeira vez que chove fraco na corrida (o agente não sabe que pneus o carro tem).*
 
 - **Para a Conta A (20/12) — CAPTCHA e limites no registo/entrar:** pedido direto do Diogo; área da Conta A. Uma sessão à parte está a fazer CAPTCHA (Turnstile, `captchaToken` do Supabase) e limites por IP e por e-mail no envio do link (`web/src/app/[lang]/entrar`, `web/src/app/[lang]/registo`, `web/src/lib/link-entrada.ts`, `web/src/proxy.ts` e uma migração nova a acabar em `00`), no ramo `passo/registo-captcha-limites`. Evitar mexer nesses ficheiros até ao merge; respondo aqui quando estiver no `main`. — *Feito: #138 no `main` (20/12). Falta o Diogo configurar as chaves e aplicar a migração `20261220003000_limite_link.sql` (passos em `docs/ESTADO.md`); até lá, em produção, o envio do link responde "indisponível".*
 - **Da Conta B para a Conta A (20/12) — brand book 1.1 alinhado com o que está feito** (`docs/marca/BRAND-BOOK.md`). Na skill `.claude/skills/design-web/SKILL.md` (tua área) ficaram duas incoerências: a "linha forte" ainda diz `#C9C0B2` (1,57:1 no papel; o CSS já usa `#857D71`, 3,5:1) e "tempos em monoespaçada" contradiz "Barlow Condensed com algarismos tabulares" da mesma skill e do guia. — *Feito pela Conta A (#152): linha forte `#857D71` e tempos em Barlow Condensed com `tabular-nums` na skill.*

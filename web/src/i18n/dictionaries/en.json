@@ -39,7 +39,9 @@
   ],
   "footer": {
     "compat": "Compatible with EA SPORTS F1® 25 (2026 Season Pack). More games coming soon.",
-    "disclaimer": "LapsMate is not affiliated with, sponsored by or endorsed by Electronic Arts, Codemasters, the Formula One group or the FIA. Trademarks belong to their owners."
+    "disclaimer": "LapsMate is not affiliated with, sponsored by or endorsed by Electronic Arts, Codemasters, the Formula One group or the FIA. Trademarks belong to their owners.",
+    "github": "Source code on GitHub",
+    "novoSeparador": "(opens in a new tab)"
   },
   "notFound": {
     "title": "This page doesn't exist",
@@ -171,7 +173,58 @@
         "validas": "Valid laps",
         "limite": "Figures from your last 50 sessions."
       },
-      "filtroTipo": "Session type"
+      "filtroTipo": "Session type",
+      "debrief": {
+        "titulo": "Debrief with your engineer",
+        "texto": "Talk to your engineer about this session: they start with a summary, you say how the car felt, and you finish by agreeing what to do next. They use this session's data and what you agreed in earlier debriefs at this track.",
+        "comecar": "Start the debrief",
+        "engenheiro": "Engineer",
+        "piloto": "You",
+        "mensagem": "Your message",
+        "exemplo": "E.g. the rear was stepping out at Turn 6.",
+        "enviar": "Send",
+        "aPensar": "Your engineer is thinking…",
+        "decisoes": "Agreed",
+        "aviso": "Your engineer is an AI and can get things wrong: try setup suggestions on track before you rely on them.",
+        "tipos": {
+          "setup": "Setup",
+          "treino": "Training",
+          "alvo": "Target",
+          "nota": "Note"
+        },
+        "erros": {
+          "vazio": "Write a message (up to 1,000 characters).",
+          "plano": "The engineer debrief is part of the Pro and Team plans.",
+          "cheio": "This conversation has reached the limit of 20 messages from you.",
+          "limite": "Message limit reached for now. Try again later.",
+          "configurar": "The debrief isn't available yet. Try again later.",
+          "falhou": "Couldn't reach your engineer. Try again."
+        },
+        "voz": {
+          "ouvir": "Listen",
+          "ouvirRotulo": "Listen to your engineer's reply {n}",
+          "parar": "Stop",
+          "aCarregar": "Preparing the voice…",
+          "lerAlto": "Read your engineer's replies aloud",
+          "falar": "Speak",
+          "aOuvir": "Listening… tap to stop",
+          "notaMic": "Speech recognition is done by your browser, which may send your voice to its provider (for example, Google in Chrome) to turn it into text. We don't receive or keep the audio; check the text before you send it.",
+          "erros": {
+            "plano": "Your engineer's voice is part of the Pro and Team plans.",
+            "limite": "You've reached the voice limit for now. Try again later.",
+            "configurar": "Your engineer's voice isn't available yet.",
+            "falhou": "Couldn't play the voice. Try again.",
+            "micNegado": "No access to the microphone. Allow it in your browser and try again.",
+            "sessao": "You've been signed out. Sign in again.",
+            "mensagem": "Couldn't play the voice. Try again.",
+            "origem": "Couldn't play the voice. Try again.",
+            "pedido": "Couldn't play the voice. Try again.",
+            "bloqueado": "Your browser didn't let the voice play on its own. Tap Listen.",
+            "micNada": "I didn't hear anything. Check your microphone and try again.",
+            "micRede": "Your browser's speech recognition needs the internet and didn't respond. Try again or type instead."
+          }
+        }
+      }
     },
     "nav": {
       "rotulo": "My account",
@@ -248,7 +301,7 @@
     "licenca": {
       "titulo": "My licence",
       "erro": "We couldn't show your licence. Please try again.",
-      "semLicenca": "You don't have a licence yet: you start at Kart level. We're still building the calculation from the races you record.",
+      "semLicenca": "You don't have a licence yet. You start in Kart: your licence is worked out from the sessions you record with LapsMate, once the laps reach the cloud.",
       "nivelAtual": "Your level",
       "pontos": "Points",
       "seguranca": "Safety",
@@ -276,18 +329,19 @@
         "internacional-a": "International A",
         "elite": "Elite Licence"
       },
-      "nota": "Provisional values: points and requirements will be fine-tuned during the beta. Your licence is private unless you make it public below. Only what you record with LapsMate counts.",
+      "nota": "Provisional values: points and requirements will be fine-tuned during the beta. Your licence is private unless you make it public in the Share section. Only what you record with LapsMate counts.",
       "faltaPontosUm": "1 more point",
       "faltaCorridasUm": "1 more clean race",
       "partilhar": {
         "titulo": "Share",
         "privada": "Only you can see your licence.",
-        "publica": "Your licence is public: anyone with the link sees your level, points, safety, pace, consistency and clean races. Nothing else.",
+        "publica": "Your licence is public: anyone can see your level, points, safety, pace, consistency and clean races.",
         "tornarPublica": "Make public",
         "tornarPrivada": "Make private again",
         "link": "Link to share",
         "erro": "Couldn't change it. Please try again."
-      }
+      },
+      "notaSemLicenca": "Provisional values: points and requirements will be fine-tuned during the beta. Only what you record with LapsMate counts."
     },
     "desafios": {
       "titulo": "Challenges",
@@ -349,8 +403,12 @@
           "pais": "We're not available in that country yet.",
           "sessao": "Your session has ended. Sign in again.",
           "erro": "We couldn't create the account. Please try again.",
-          "idade": "You must be at least 16 to create an account."
-        }
+          "idade": "You must be at least 16 to create an account.",
+          "termos": "To create an account you must accept the Terms of Use and the Privacy Policy."
+        },
+        "aceito": "I have read and accept the {termos} and the {privacidade}.",
+        "termos": "Terms of Use",
+        "privacidade": "Privacy Policy"
       }
     },
     "protecao": {
@@ -377,6 +435,84 @@
         "existe": "This language is already available in LapsMate for that country.",
         "limite": "You already have 20 requests: remove one to request another."
       }
+    },
+    "treino": {
+      "titulo": "Training programmes",
+      "texto": "Concrete tasks for practice, like in a real team: you improve, and in the debrief your engineer knows which ones you have done. A programme is done when the laps of one session meet the goal.",
+      "erro": "Couldn't show the programmes. Try again.",
+      "proximo": "For your next session",
+      "todosFeitos": "You've done every programme we can measure so far. The others are still in the works.",
+      "feito": "Done",
+      "porFazer": "To do",
+      "emPreparacao": "In the works",
+      "feitoEm": "Done on {data} at {pista}.",
+      "verSessao": "View the session",
+      "objetivo": "Goal",
+      "aprende": "What it measures",
+      "detalhe": {
+        "voltas": "{n} valid laps.",
+        "seguidas": "Laps {de} to {ate}, all valid.",
+        "variacao": "Laps {de} to {ate}: the furthest one was {s} s from the average.",
+        "ideal": "Lap {volta}: {s} s off the ideal lap.",
+        "ritmo": "Laps {de} to {ate}.",
+        "ritmoQueda": "Laps {de} to {ate}: by the end, {s} s a lap slower than at the start.",
+        "ritmoGanho": "Laps {de} to {ate}: by the end, {s} s a lap quicker than at the start."
+      },
+      "programas": {
+        "reconhecimento": {
+          "nome": "Track familiarisation",
+          "objetivo": "3 valid laps.",
+          "aprende": "Whether you can put in valid laps at that track."
+        },
+        "limites": {
+          "nome": "Track limits",
+          "objetivo": "5 valid laps in a row.",
+          "aprende": "Whether you can string laps together without losing them for running wide."
+        },
+        "consistencia": {
+          "nome": "Consistency",
+          "objetivo": "5 valid laps in a row, each within 0.3 s of their average.",
+          "aprende": "How much your lap times naturally vary."
+        },
+        "qualificacao": {
+          "nome": "Qualifying lap",
+          "objetivo": "With at least 3 valid laps, your best lap within 0.3 s of that session's ideal lap.",
+          "aprende": "Your top pace today."
+        },
+        "simulacao": {
+          "nome": "Race simulation",
+          "objetivo": "10 laps in a row, at least 8 valid.",
+          "aprende": "How your pace changes over a long stint."
+        },
+        "travagem": {
+          "nome": "Braking calibration",
+          "objetivo": "Brake a little later into one corner, lap after lap.",
+          "aprende": "How late you can brake with confidence."
+        },
+        "pneus": {
+          "nome": "Tyre and fuel management",
+          "objetivo": "A stint saving tyres or fuel.",
+          "aprende": "How well you control temperature and consumption."
+        },
+        "setupAB": {
+          "nome": "Setup A/B test",
+          "objetivo": "3 laps with one setup change and 3 without it.",
+          "aprende": "The real effect of that change for you."
+        },
+        "chuva": {
+          "nome": "Wet track",
+          "objetivo": "Laps in the rain or on an evolving track.",
+          "aprende": "How you adapt to low grip."
+        }
+      },
+      "nota": "Based on your last 100 sessions with laps sent by the app (a programme done in an older session goes back to not done). Only valid, fully measured laps with the game's official time count; in and out laps don't. The ideal lap comes from the session's mini-sector grid. \"In the works\" programmes can't be checked from session data yet."
+    },
+    "aceitarTermos": {
+      "titulo": "Terms and Privacy",
+      "texto": "To keep using LapsMate, please read and accept the Terms of Use and the Privacy Policy.",
+      "continuar": "Accept and continue",
+      "erro": "Couldn't save. Try again.",
+      "falta": "Tick the box to continue."
     }
   },
   "painel": {
@@ -409,12 +545,15 @@
       "sessoes": "All sessions",
       "progresso": "Progress",
       "desafios": "Challenges",
+      "treino": "Training",
       "licenca": "My licence",
       "equipa": "Team",
       "pcs": "My PCs",
       "ligar": "Link a PC",
       "linguas": "Request a language",
       "voz": "Voice",
+      "ia": "Debrief AI",
+      "empresa": "Company details",
       "custos": "Costs",
       "linguasPedidas": "Requested languages",
       "relatorios": "Reports",
@@ -442,6 +581,102 @@
     "naoPublica": "This licence doesn't exist or isn't public.",
     "feitaCom": "LapsMate driver licence",
     "cta": "Create your licence with LapsMate",
-    "descricao": "{nome}: {nivel} on the LapsMate driver licence."
+    "descricao": "{nome} · {nivel} · LapsMate driver licence"
+  },
+  "biblioteca": {
+    "titulo": "Setup library",
+    "intro": "Setups shared by the LapsMate community, each with the lap time set with it (taken from telemetry, never typed in).",
+    "pista": "Track",
+    "todas": "Any",
+    "condicao": "Conditions",
+    "tipo": "Type",
+    "ordem": "Sort by",
+    "ordens": {
+      "tempo": "Lap time",
+      "avaliacao": "Rating",
+      "copias": "Most copied"
+    },
+    "filtrar": "Filter",
+    "vazio": "No setups with these filters yet.",
+    "autor": "Driver",
+    "tempo": "Lap time",
+    "avaliacao": "Rating",
+    "copias": "Copies",
+    "semTempo": "no linked lap",
+    "ver": "View the setup",
+    "tipos": {
+      "qualificacao": "Qualifying",
+      "corrida": "Race"
+    },
+    "voltar": "Back to the library",
+    "naoExiste": "This setup doesn't exist.",
+    "temperatura": "Track at {t} °C",
+    "valores": "Values",
+    "setup": "{autor}'s setup",
+    "avaliacoes": "{media} ({n} ratings)",
+    "semAvaliacoes": "no ratings",
+    "nomesValores": {
+      "asa_frente": "Front wing",
+      "asa_tras": "Rear wing",
+      "diferencial_acelerar": "On-throttle differential",
+      "diferencial_sem_acelerar": "Off-throttle differential",
+      "camber_frente": "Front camber",
+      "camber_tras": "Rear camber",
+      "convergencia_frente": "Front toe",
+      "convergencia_tras": "Rear toe",
+      "suspensao_frente": "Front suspension",
+      "suspensao_tras": "Rear suspension",
+      "barra_frente": "Front anti-roll bar",
+      "barra_tras": "Rear anti-roll bar",
+      "altura_frente": "Front ride height",
+      "altura_tras": "Rear ride height",
+      "pressao_travoes": "Brake pressure",
+      "reparticao_travoes": "Brake bias",
+      "travao_motor": "Engine braking",
+      "pneus_psi": "Tyre pressures (PSI)",
+      "te": "rear left",
+      "td": "rear right",
+      "fe": "front left",
+      "fd": "front right",
+      "lastro": "Ballast",
+      "combustivel": "Fuel"
+    },
+    "usar": "Use this setup",
+    "copiar": "Copy",
+    "copiarNota": "Copy puts the values on your clipboard so you can enter them in the game. One copy is counted per driver.",
+    "copiado": "Copied. Once you've tried it, you can rate it.",
+    "copiadoSemTexto": "Copy recorded. Your browser didn't allow copying the text: the values are in the table above.",
+    "erroCopiar": "The copy wasn't recorded. Please try again.",
+    "avaliarPergunta": "How would you rate this setup?",
+    "aTuaNota": "Your rating: {n}. You can change it.",
+    "avaliarEscala": "1 = worst, 5 = best. Nobody sees your rating; only the average is public.",
+    "avaliarBotao": "Rate",
+    "avaliarDepois": "To rate it, copy the setup first and try it.",
+    "avaliado": "Rating saved.",
+    "erroAvaliar": "Couldn't save your rating. Only drivers who copied the setup can rate it, and never their own.",
+    "retirarAvaliacao": "Remove my rating",
+    "entrarParaUsar": "Sign in to copy and rate this setup.",
+    "teu": "This is your setup: you can copy it but not rate it, and your copies don't count.",
+    "retirar": "Remove from the library",
+    "retirarAviso": "The setup will no longer appear in the library, along with its ratings and copies. Your lap stays in your account.",
+    "retirarSim": "Yes, remove",
+    "erroRetirar": "Couldn't remove the setup. Please try again.",
+    "partilhado": "Setup shared in the library.",
+    "retirado": "Setup removed from the library.",
+    "partilhar": {
+      "titulo": "Share this setup",
+      "intro": "The setup you used for the lap (read from the game) goes to the library, with that lap's time.",
+      "volta": "Lap",
+      "condicao": "Conditions",
+      "tipo": "Type",
+      "escolher": "Choose…",
+      "botao": "Share",
+      "erro": "Couldn't share the setup. Check that the lap is valid and try again.",
+      "jaPartilhado": "Lap {n}: already in the library.",
+      "ver": "View the setup",
+      "privacidade": "It shows your public name. The date, your address and your email don't appear. You can remove it at any time."
+    },
+    "avaliacao1": "{media} (1 rating)",
+    "erroRetirarAvaliacao": "Couldn't remove your rating. Please try again."
   }
 }

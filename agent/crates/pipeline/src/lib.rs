@@ -88,6 +88,8 @@ pub struct Pipeline {
     licenca_fim: Vec<(u32, ResumoLicenca)>,
     /// Plano de corrida (3.13): já dito nesta sessão, ou a partida já começou (semáforos).
     plano_feito: bool,
+    /// Os semáforos apagaram-se nesta sessão (a corrida começou).
+    arrancou: bool,
     /// O que o jogo disse da corrida (último pacote de sessão), à espera de o carro estar
     /// parado na grelha.
     plano_info: Option<drivingai_engineer::RaceInfo>,
@@ -99,8 +101,15 @@ pub struct Pipeline {
     plano_a_falar: bool,
     /// Cortar a voz da conversa já (o plano estava a falar e a partida começou).
     cortar_conversa: bool,
+    /// Último setup do carro do piloto (pacote Car Setups).
+    setup: Option<drivingai_telemetry_f1::CarSetup>,
+    /// O piloto está em ritmo (PLANO §4.19): não se interrompe com conselhos pequenos.
+    em_ritmo: bool,
     /// Plano de corrida pronto para a voz da conversa.
     briefing: Vec<String>,
+    /// Seguir o plano de corrida em pista (passo 3.13): o que o jogo diz agora da corrida.
+    corrida: drivingai_engineer::RaceNow,
+    seguir_plano: drivingai_engineer::RaceFollow,
 }
 
 /// Abaixo disto (km/h) o carro está parado (briefings, plano de corrida).
@@ -128,6 +137,8 @@ pub struct ClosedLap {
     /// Contagens da licença da sessão até esta volta sair (a última volta da sessão leva
     /// o resumo final: sai no fim da sessão ou quando outra começa).
     pub licenca: ResumoLicenca,
+    /// O setup do carro quando a volta fechou (pacote Car Setups do jogo), se o jogo o enviou.
+    pub setup: Option<drivingai_telemetry_f1::CarSetup>,
 }
 
 /// Voltas fechadas guardadas por ler (as mais antigas saem primeiro).
@@ -144,6 +155,8 @@ const REPEAT_TTL_MS: u64 = 15_000;
 const FLAG_TTL_MS: u64 = 10_000;
 /// Quanto tempo um aviso de chuva espera por uma reta (ms).
 const RAIN_TTL_MS: u64 = 45_000;
+/// Uma chamada do plano em pista ("para nesta volta") só serve nesta volta (cerca de 1 min).
+const PLAN_TTL_MS: u64 = 30_000;
 
 /// Ponto da trajetória: (distância na volta, x, z).
 type PathPoint = (f32, f32, f32);
@@ -207,12 +220,17 @@ impl Pipeline {
             licenca: ContagemLicenca::new(),
             licenca_fim: Vec::new(),
             plano_feito: false,
+            arrancou: false,
             plano_info: None,
             velocidade_lida: false,
             volta_jogo: None,
             plano_a_falar: false,
             cortar_conversa: false,
+            setup: None,
+            em_ritmo: false,
             briefing: Vec::new(),
+            corrida: drivingai_engineer::RaceNow::default(),
+            seguir_plano: drivingai_engineer::RaceFollow::new(),
             talk_events: std::collections::VecDeque::new(),
         }
     }
@@ -351,6 +369,16 @@ impl Pipeline {
                     self.garagem.0 = Some(l.cars[i].driver_status);
                     self.garagem.1 = l.cars[i].pit_status;
                     self.volta_jogo = Some(l.cars[i].current_lap_num);
+                    self.corrida.lap = l.cars[i].current_lap_num;
+                    self.corrida.pit_stops = l.cars[i].num_pit_stops;
+                    self.corrida.in_pits = l.cars[i].pit_status != 0;
+                }
+            }
+            Packet::CarSetups(c) => {
+                if let Some(i) = c.header.player_index()
+                    && c.cars[i].is_set()
+                {
+                    self.setup = Some(c.cars[i]);
                 }
             }
             Packet::CarTelemetry(t) => {
@@ -365,8 +393,13 @@ impl Pipeline {
             _ => {}
         }
         if let Packet::Session(s) = &packet {
+            let antes = self.coach.condition();
             self.coach
                 .set_condition(Condition::from_f1(s.weather, s.track_temperature));
+            if self.coach.condition() != antes {
+                // Outra condição (ex.: começou a chover): o ritmo é o das voltas desta.
+                self.update_rhythm();
+            }
             self.track_id = Some(s.track_id);
             let previsao: Vec<Previsao> = s
                 .weather_forecast
@@ -432,10 +465,16 @@ impl Pipeline {
                 }
             });
         }
+        if let Packet::Session(s) = &packet {
+            self.follow_race_plan(s, now_ms);
+        }
         // Semáforos acesos ou apagados: a partida começou, o plano já não se diz.
         if let Packet::Event(e) = &packet
             && matches!(e.event, Event::StartLights { .. } | Event::LightsOut)
         {
+            if matches!(e.event, Event::LightsOut) {
+                self.arrancou = true;
+            }
             self.plano_feito = true;
             self.plano_info = None;
             self.briefing.clear();
@@ -500,11 +539,18 @@ impl Pipeline {
                 condition: self.coach.condition(),
                 map: None,
                 licenca: ResumoLicenca::default(),
+                setup: self.setup,
             });
             self.lap_condition.retain(|&(n, _)| n != lap.number);
             self.lap_condition
                 .push((lap.number, self.coach.condition()));
+            // O ritmo já com esta volta: a volta que tira (ou põe) o piloto em ritmo é julgada
+            // com o estado novo.
+            self.update_rhythm();
             for call in self.coach.on_lap_closed(&lap, &self.prefs) {
+                if self.em_ritmo && call.loss_ms < drivingai_engineer::fatigue::SMALL_TIP_MS {
+                    continue;
+                }
                 // Não repete no resumo uma curva já comentada durante a volta.
                 let already = self
                     .said
@@ -532,6 +578,9 @@ impl Pipeline {
                 .coach
                 .on_progress(self.tracker.current_samples(), &self.prefs);
             for call in calls {
+                if self.em_ritmo && call.loss_ms < drivingai_engineer::fatigue::SMALL_TIP_MS {
+                    continue;
+                }
                 self.arbiter
                     .push(Message::from_call(call, now_ms), &self.prefs);
             }
@@ -713,6 +762,43 @@ impl Pipeline {
         r
     }
 
+    /// Voltas que contam para o cansaço e o ritmo: completas e com tempo oficial, na
+    /// condição de agora (seco, chuva…).
+    fn laps_que_contam(&self) -> Vec<&drivingai_core::Lap> {
+        let agora = self.coach.condition();
+        self.tracker
+            .laps()
+            .laps()
+            .iter()
+            .filter(|l| l.usable() && !l.time_estimated)
+            .filter(|l| {
+                self.lap_condition
+                    .iter()
+                    .rev()
+                    .find(|(n, _)| *n == l.number)
+                    .is_none_or(|(_, c)| *c == agora)
+            })
+            .collect()
+    }
+
+    /// Em ritmo? (Atualiza-se a cada volta fechada.)
+    fn update_rhythm(&mut self) {
+        // As últimas voltas fechadas têm de contar todas: um pião (volta inválida) pelo meio
+        // não é ritmo, mesmo que as válidas à volta sejam regulares.
+        let n = drivingai_engineer::fatigue::RHYTHM_LAPS;
+        let todas = self.tracker.laps().laps();
+        let seguidas = todas.len() >= n
+            && todas[todas.len() - n..]
+                .iter()
+                .all(|l| l.usable() && !l.time_estimated);
+        self.em_ritmo = seguidas && drivingai_engineer::in_rhythm(&self.laps_que_contam());
+    }
+
+    /// O piloto está em ritmo (conselhos pequenos não se dizem).
+    pub fn in_rhythm(&self) -> bool {
+        self.em_ritmo
+    }
+
     /// Cansaço e concentração (PLANO §4.19): se as últimas voltas ficaram bem mais
     /// irregulares, uma sugestão de pausa, com calma (prioridade baixa; como tudo o que não
     /// é crítico, o árbitro só a diz fora das curvas, a menos que o piloto o tenha pedido).
@@ -770,6 +856,36 @@ impl Pipeline {
         }
     }
 
+    /// Plano de corrida em pista (passo 3.13): janela de paragem, Safety Car e chuva, só
+    /// em corrida e depois da partida (semáforos apagados; ou com a app aberta a meio da
+    /// corrida, da volta 2 em diante). Nunca na volta de formação.
+    fn follow_race_plan(&mut self, s: &drivingai_telemetry_f1::PacketSession, now_ms: u64) {
+        if SessionKind::from_f1(s.session_type) != SessionKind::Race {
+            return;
+        }
+        self.corrida.total_laps = s.total_laps;
+        self.corrida.pit_window = (s.pit_stop_window_ideal_lap, s.pit_stop_window_latest_lap);
+        self.corrida.safety_car = s.safety_car_status;
+        self.corrida.weather = s.weather;
+        if !(self.arrancou || self.corrida.lap >= 2) {
+            return;
+        }
+        for text in self.seguir_plano.update(&self.corrida) {
+            // Uma chave por frase (o árbitro troca mensagens com a mesma chave).
+            use drivingai_engineer::race_follow as rf;
+            let (id, priority) = match text {
+                rf::WINDOW_LAST => ("plano-ultima-volta", Priority::High),
+                rf::SC_PIT => ("plano-safety-car", Priority::High),
+                rf::RAIN_INTERS => ("plano-chuva", Priority::High),
+                _ => ("plano-janela", Priority::Normal),
+            };
+            self.arbiter.push(
+                Message::new(id, Topic::Tyres, priority, text, now_ms, PLAN_TTL_MS),
+                &self.prefs,
+            );
+        }
+    }
+
     /// O resumo do fim da sessão, quando o jogo disse que a sessão acabou (a app diz-o).
     pub fn take_end_summary(&mut self) -> Vec<String> {
         std::mem::take(&mut self.end_summary)
@@ -804,6 +920,7 @@ impl Pipeline {
         self.flush_closed_laps();
         self.licenca = ContagemLicenca::new();
         self.plano_feito = false;
+        self.arrancou = false;
         self.plano_info = None;
         self.velocidade_lida = false;
         self.volta_jogo = None;
@@ -823,6 +940,10 @@ impl Pipeline {
         self.speaking_until_ms = 0;
         self.said.clear();
         self.lap_condition.clear();
+        self.corrida = drivingai_engineer::RaceNow::default();
+        self.seguir_plano = drivingai_engineer::RaceFollow::new();
+        self.setup = None;
+        self.em_ritmo = false;
         self.path.clear();
         // A pista e o estado do carro voltam a ler-se da sessão nova.
         self.track_id = None;
@@ -897,6 +1018,8 @@ impl Pipeline {
             .filter(|s| s.lap == lap && s.corner.is_some())
             .count();
         self.coach.resume_at(distance_m, calls);
+        // As voltas apagadas pelo flashback já não contam para o ritmo.
+        self.update_rhythm();
     }
 
     /// Junta o ponto atual à trajetória da volta.

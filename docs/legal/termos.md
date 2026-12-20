@@ -1,5 +1,7 @@
 # Termos de Utilização — DrivingAI
 
+> **SUBSTITUÍDO (20/12/2026).** Este rascunho antigo já não vale. O texto em vigor, nas 4 línguas, está em `web/src/legal/` (pt.ts, br.ts, es.ts, en.ts) e é o que aparece no site.
+
 > Versão 0.1 (rascunho) · [DATA]. Campos entre [ ] são preenchidos automaticamente a partir do Super Admin (Dados da empresa e legal). Texto base em PT-PT; versões PT-BR, ES e EN traduzidas a partir deste.
 
 ## 1. Quem somos

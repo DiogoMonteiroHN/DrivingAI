@@ -39,7 +39,9 @@
   ],
   "footer": {
     "compat": "Compatível com EA SPORTS F1® 25 (2026 Season Pack). Mais jogos em breve.",
-    "disclaimer": "O LapsMate não está associado à Electronic Arts, à Codemasters, ao Formula One group nem à FIA, nem é patrocinado ou aprovado por eles. As marcas pertencem aos respectivos donos."
+    "disclaimer": "O LapsMate não está associado à Electronic Arts, à Codemasters, ao Formula One group nem à FIA, nem é patrocinado ou aprovado por eles. As marcas pertencem aos respectivos donos.",
+    "github": "Código no GitHub",
+    "novoSeparador": "(abre em uma nova aba)"
   },
   "notFound": {
     "title": "Essa página não existe",
@@ -171,7 +173,58 @@
         "validas": "Voltas válidas",
         "limite": "Números das últimas 50 sessões."
       },
-      "filtroTipo": "Tipo de sessão"
+      "filtroTipo": "Tipo de sessão",
+      "debrief": {
+        "titulo": "Debrief com o engenheiro",
+        "texto": "Converse com o engenheiro sobre esta sessão: ele começa com um resumo, você conta o que sentiu no carro e no fim vocês combinam o que fazer em seguida. Ele usa os dados desta sessão e o que ficou combinado nos debriefs anteriores nesta pista.",
+        "comecar": "Começar o debrief",
+        "engenheiro": "Engenheiro",
+        "piloto": "Você",
+        "mensagem": "Sua mensagem",
+        "exemplo": "Ex.: o carro saía de traseira na curva 6.",
+        "enviar": "Enviar",
+        "aPensar": "O engenheiro está pensando…",
+        "decisoes": "Ficou combinado",
+        "aviso": "O engenheiro é uma IA e pode errar: teste as sugestões de setup na pista antes de confiar nelas.",
+        "tipos": {
+          "setup": "Setup",
+          "treino": "Treino",
+          "alvo": "Meta",
+          "nota": "Nota"
+        },
+        "erros": {
+          "vazio": "Escreva uma mensagem (até 1000 caracteres).",
+          "plano": "O debrief com o engenheiro é dos planos Pro e Equipe.",
+          "cheio": "Esta conversa chegou ao limite de 20 mensagens suas.",
+          "limite": "Limite de mensagens atingido por agora. Tente mais tarde.",
+          "configurar": "O debrief ainda não está disponível. Tente mais tarde.",
+          "falhou": "Não foi possível falar com o engenheiro. Tente de novo."
+        },
+        "voz": {
+          "ouvir": "Ouvir",
+          "ouvirRotulo": "Ouvir a resposta {n} do engenheiro",
+          "parar": "Parar",
+          "aCarregar": "Preparando a voz…",
+          "lerAlto": "Ler as respostas do engenheiro em voz alta",
+          "falar": "Falar",
+          "aOuvir": "Ouvindo você… toque para parar",
+          "notaMic": "O reconhecimento de voz é feito pelo seu navegador, que pode enviar sua voz ao fornecedor dele (por exemplo, o Google no Chrome) para transformá-la em texto. Nós não recebemos nem guardamos o áudio; revise o texto antes de enviar.",
+          "erros": {
+            "plano": "A voz do engenheiro é dos planos Pro e Equipe.",
+            "limite": "Você chegou ao limite de voz por agora. Tente mais tarde.",
+            "configurar": "A voz do engenheiro ainda não está disponível.",
+            "falhou": "Não foi possível tocar a voz. Tente de novo.",
+            "micNegado": "Sem acesso ao microfone. Dê a permissão no navegador e tente de novo.",
+            "sessao": "Sua sessão terminou. Entre de novo.",
+            "mensagem": "Não foi possível tocar a voz. Tente de novo.",
+            "origem": "Não foi possível tocar a voz. Tente de novo.",
+            "pedido": "Não foi possível tocar a voz. Tente de novo.",
+            "bloqueado": "O navegador não deixou a voz tocar sozinha. Toque em Ouvir.",
+            "micNada": "Não ouvi nada. Verifique o microfone e tente de novo.",
+            "micRede": "O reconhecimento de voz do navegador precisa de internet e não respondeu. Tente de novo ou escreva."
+          }
+        }
+      }
     },
     "nav": {
       "rotulo": "Minha conta",
@@ -248,7 +301,7 @@
     "licenca": {
       "titulo": "Minha licença",
       "erro": "Não foi possível mostrar sua licença. Tente de novo.",
-      "semLicenca": "Você ainda não tem licença e começa no Kart. O cálculo a partir das corridas que você grava está sendo preparado.",
+      "semLicenca": "Você ainda não tem licença. Você começa no Kart: a licença é calculada a partir das sessões que você grava com o LapsMate, depois que as voltas chegam à nuvem.",
       "nivelAtual": "Seu nível",
       "pontos": "Pontos",
       "seguranca": "Segurança",
@@ -276,18 +329,19 @@
         "internacional-a": "Internacional A",
         "elite": "Licença Elite"
       },
-      "nota": "Valores provisórios: os pontos e os requisitos vão ser ajustados durante o beta. A licença é privada, a não ser que você a torne pública abaixo. Só conta o que você grava com o LapsMate.",
+      "nota": "Valores provisórios: os pontos e os requisitos vão ser ajustados durante o beta. A licença é privada, a não ser que você a torne pública na seção Compartilhar. Só conta o que você grava com o LapsMate.",
       "faltaPontosUm": "falta 1 ponto",
       "faltaCorridasUm": "falta 1 corrida limpa",
       "partilhar": {
         "titulo": "Compartilhar",
         "privada": "Só você vê a sua licença.",
-        "publica": "A sua licença é pública: quem tiver o link vê o nível, os pontos, a segurança, o ritmo, a consistência e as corridas limpas. Mais nada.",
+        "publica": "A sua licença é pública: qualquer pessoa pode ver o nível, os pontos, a segurança, o ritmo, a consistência e as corridas limpas.",
         "tornarPublica": "Tornar pública",
-        "tornarPrivada": "Voltar a privada",
+        "tornarPrivada": "Tornar privada",
         "link": "Link para compartilhar",
         "erro": "Não foi possível mudar. Tente de novo."
-      }
+      },
+      "notaSemLicenca": "Valores provisórios: os pontos e os requisitos vão ser ajustados durante o beta. Só conta o que você grava com o LapsMate."
     },
     "desafios": {
       "titulo": "Desafios",
@@ -349,8 +403,12 @@
           "pais": "Ainda não estamos disponíveis nesse país.",
           "sessao": "A sessão expirou. Entre de novo.",
           "erro": "Não foi possível criar a conta. Tente de novo.",
-          "idade": "Para criar uma conta, você precisa ter pelo menos 16 anos."
-        }
+          "idade": "Para criar uma conta, você precisa ter pelo menos 16 anos.",
+          "termos": "Para criar uma conta, você precisa aceitar os Termos de Uso e a Política de Privacidade."
+        },
+        "aceito": "Li e aceito os {termos} e a {privacidade}.",
+        "termos": "Termos de Uso",
+        "privacidade": "Política de Privacidade"
       }
     },
     "protecao": {
@@ -377,6 +435,84 @@
         "existe": "Este idioma já existe no LapsMate para esse país.",
         "limite": "Você já tem 20 pedidos: remova um para pedir outro."
       }
+    },
+    "treino": {
+      "titulo": "Programas de treino",
+      "texto": "Tarefas concretas para os treinos, como numa equipe: você evolui e, no debrief, o engenheiro sabe quais você já fez. Um programa fica feito quando as voltas de uma sessão cumprem o objetivo.",
+      "erro": "Não foi possível mostrar os programas. Tente de novo.",
+      "proximo": "Para a próxima sessão",
+      "todosFeitos": "Você fez todos os programas que já conseguimos medir. Os outros ainda estão em preparação.",
+      "feito": "Feito",
+      "porFazer": "A fazer",
+      "emPreparacao": "Em preparação",
+      "feitoEm": "Feito em {data}, em {pista}.",
+      "verSessao": "Ver a sessão",
+      "objetivo": "Objetivo",
+      "aprende": "O que mede",
+      "detalhe": {
+        "voltas": "{n} voltas válidas.",
+        "seguidas": "Voltas {de} a {ate}, todas válidas.",
+        "variacao": "Voltas {de} a {ate}: a mais distante ficou a {s} s da média.",
+        "ideal": "Volta {volta}: a {s} s da volta ideal.",
+        "ritmo": "Voltas {de} a {ate}.",
+        "ritmoQueda": "Voltas {de} a {ate}: no fim, {s} s por volta mais lento do que no início.",
+        "ritmoGanho": "Voltas {de} a {ate}: no fim, {s} s por volta mais rápido do que no início."
+      },
+      "programas": {
+        "reconhecimento": {
+          "nome": "Reconhecimento da pista",
+          "objetivo": "3 voltas válidas.",
+          "aprende": "Se você consegue fazer voltas válidas nessa pista."
+        },
+        "limites": {
+          "nome": "Limites de pista",
+          "objetivo": "5 voltas válidas seguidas.",
+          "aprende": "Se você consegue fazer voltas seguidas sem perdê-las por sair da pista."
+        },
+        "consistencia": {
+          "nome": "Consistência",
+          "objetivo": "5 voltas válidas seguidas, cada uma a menos de 0,3 s da média delas.",
+          "aprende": "Quanto seus tempos variam naturalmente."
+        },
+        "qualificacao": {
+          "nome": "Volta de classificação",
+          "objetivo": "Com pelo menos 3 voltas válidas, sua melhor volta a menos de 0,3 s da volta ideal dessa sessão.",
+          "aprende": "Seu ritmo máximo de hoje."
+        },
+        "simulacao": {
+          "nome": "Simulação de corrida",
+          "objetivo": "10 voltas seguidas, pelo menos 8 válidas.",
+          "aprende": "Como seu ritmo evolui num stint longo."
+        },
+        "travagem": {
+          "nome": "Calibração da freada",
+          "objetivo": "Frear um pouco mais tarde numa curva, volta a volta.",
+          "aprende": "Até onde você freia com confiança."
+        },
+        "pneus": {
+          "nome": "Gestão de pneus e combustível",
+          "objetivo": "Um stint economizando pneus ou combustível.",
+          "aprende": "Quanto você controla a temperatura e o consumo."
+        },
+        "setupAB": {
+          "nome": "Teste de setup A/B",
+          "objetivo": "3 voltas com uma mudança de setup e 3 sem ela.",
+          "aprende": "O efeito real dessa mudança em você."
+        },
+        "chuva": {
+          "nome": "Pista molhada",
+          "objetivo": "Voltas na chuva ou com a pista evoluindo.",
+          "aprende": "Como você se adapta a pouca aderência."
+        }
+      },
+      "nota": "Contam suas últimas 100 sessões com voltas enviadas pelo app (um programa feito numa sessão mais antiga volta a ficar por fazer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída dos boxes não contam. A volta ideal é a da grade de microssetores da sessão. Os programas \"em preparação\" ainda não podem ser verificados com os dados das sessões."
+    },
+    "aceitarTermos": {
+      "titulo": "Termos e Privacidade",
+      "texto": "Para continuar usando o LapsMate, leia e aceite os Termos de Uso e a Política de Privacidade.",
+      "continuar": "Aceitar e continuar",
+      "erro": "Não foi possível salvar. Tente de novo.",
+      "falta": "Marque a caixa para continuar."
     }
   },
   "painel": {
@@ -409,12 +545,15 @@
       "sessoes": "Todas as sessões",
       "progresso": "Progresso",
       "desafios": "Desafios",
+      "treino": "Treino",
       "licenca": "Minha licença",
       "equipa": "Equipe",
       "pcs": "Meus PCs",
       "ligar": "Conectar um PC",
       "linguas": "Pedir um idioma",
       "voz": "Voz",
+      "ia": "IA do debrief",
+      "empresa": "Dados da empresa",
       "custos": "Custos",
       "linguasPedidas": "Idiomas pedidos",
       "relatorios": "Relatórios",
@@ -442,6 +581,102 @@
     "naoPublica": "Esta licença não existe ou não é pública.",
     "feitaCom": "Licença de piloto LapsMate",
     "cta": "Crie a sua licença com o LapsMate",
-    "descricao": "{nome}: {nivel} na licença de piloto LapsMate."
+    "descricao": "{nome} · {nivel} · Licença de piloto LapsMate"
+  },
+  "biblioteca": {
+    "titulo": "Biblioteca de setups",
+    "intro": "Setups compartilhados pela comunidade LapsMate, com o tempo da volta feita com cada um (vem da telemetria, nunca digitado à mão).",
+    "pista": "Pista",
+    "todas": "Qualquer",
+    "condicao": "Condição",
+    "tipo": "Tipo",
+    "ordem": "Ordenar por",
+    "ordens": {
+      "tempo": "Tempo",
+      "avaliacao": "Avaliação",
+      "copias": "Mais copiados"
+    },
+    "filtrar": "Filtrar",
+    "vazio": "Ainda não há setups com estes filtros.",
+    "autor": "Autor",
+    "tempo": "Tempo",
+    "avaliacao": "Avaliação",
+    "copias": "Cópias",
+    "semTempo": "sem volta vinculada",
+    "ver": "Ver o setup",
+    "tipos": {
+      "qualificacao": "Classificação",
+      "corrida": "Corrida"
+    },
+    "voltar": "Voltar à biblioteca",
+    "naoExiste": "Este setup não existe.",
+    "temperatura": "Pista a {t} °C",
+    "valores": "Valores",
+    "setup": "Setup de {autor}",
+    "avaliacoes": "{media} ({n} avaliações)",
+    "semAvaliacoes": "sem avaliações",
+    "nomesValores": {
+      "asa_frente": "Asa dianteira",
+      "asa_tras": "Asa traseira",
+      "diferencial_acelerar": "Diferencial acelerando",
+      "diferencial_sem_acelerar": "Diferencial sem acelerar",
+      "camber_frente": "Câmber dianteiro",
+      "camber_tras": "Câmber traseiro",
+      "convergencia_frente": "Convergência dianteira",
+      "convergencia_tras": "Convergência traseira",
+      "suspensao_frente": "Suspensão dianteira",
+      "suspensao_tras": "Suspensão traseira",
+      "barra_frente": "Barra estabilizadora dianteira",
+      "barra_tras": "Barra estabilizadora traseira",
+      "altura_frente": "Altura dianteira",
+      "altura_tras": "Altura traseira",
+      "pressao_travoes": "Pressão de freio",
+      "reparticao_travoes": "Balanço de freio",
+      "travao_motor": "Freio-motor",
+      "pneus_psi": "Pressão dos pneus (PSI)",
+      "te": "traseiro esquerdo",
+      "td": "traseiro direito",
+      "fe": "dianteiro esquerdo",
+      "fd": "dianteiro direito",
+      "lastro": "Lastro",
+      "combustivel": "Combustível"
+    },
+    "usar": "Usar este setup",
+    "copiar": "Copiar",
+    "copiarNota": "Copiar coloca os valores na área de transferência, para você passá-los para o jogo. Conta uma cópia por piloto.",
+    "copiado": "Copiado. Depois de testar, você pode avaliá-lo.",
+    "copiadoSemTexto": "Cópia registrada. O navegador não deixou copiar o texto: os valores estão na tabela acima.",
+    "erroCopiar": "A cópia não foi registrada. Tente de novo.",
+    "avaliarPergunta": "Que nota você dá para este setup?",
+    "aTuaNota": "Sua nota: {n}. Você pode mudá-la.",
+    "avaliarEscala": "1 = pior, 5 = melhor. Sua nota não aparece para ninguém; só a média é pública.",
+    "avaliarBotao": "Avaliar",
+    "avaliarDepois": "Para avaliar, copie primeiro o setup e teste.",
+    "avaliado": "Avaliação salva.",
+    "erroAvaliar": "Não foi possível salvar a avaliação. Só avalia quem copiou o setup, e nunca o próprio.",
+    "retirarAvaliacao": "Remover minha avaliação",
+    "entrarParaUsar": "Entre na sua conta para copiar e avaliar este setup.",
+    "teu": "Este setup é seu: você pode copiá-lo, mas não avaliá-lo, e suas cópias não contam.",
+    "retirar": "Remover da biblioteca",
+    "retirarAviso": "O setup deixa de aparecer na biblioteca, com as avaliações e as cópias. Sua volta continua na sua conta.",
+    "retirarSim": "Sim, remover",
+    "erroRetirar": "Não foi possível remover o setup. Tente de novo.",
+    "partilhado": "Setup compartilhado na biblioteca.",
+    "retirado": "Setup removido da biblioteca.",
+    "partilhar": {
+      "titulo": "Compartilhar este setup",
+      "intro": "O setup com que você fez a volta (lido do jogo) vai para a biblioteca, com o tempo dessa volta.",
+      "volta": "Volta",
+      "condicao": "Condição",
+      "tipo": "Tipo",
+      "escolher": "Escolher…",
+      "botao": "Compartilhar",
+      "erro": "Não foi possível compartilhar o setup. Confirme que a volta é válida e tente de novo.",
+      "jaPartilhado": "Volta {n}: já está na biblioteca.",
+      "ver": "Ver o setup",
+      "privacidade": "Aparece com seu nome público. A data, o endereço e o e-mail não aparecem. Você pode removê-lo quando quiser."
+    },
+    "avaliacao1": "{media} (1 avaliação)",
+    "erroRetirarAvaliacao": "Não foi possível remover a avaliação. Tente de novo."
   }
 }

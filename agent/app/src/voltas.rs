@@ -229,6 +229,7 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
                 pontos: m.points.clone(),
                 curvas: m.corners.clone(),
             }),
+            setup: v.setup.as_ref().and_then(setup_json),
         };
         if let Err(e) = voltas::guardar_volta(&pasta, &meta, &ficheiro) {
             log.warn(
@@ -241,6 +242,40 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
             log.warn("voltas", format!("resumo da sessão não guardado: {e}"));
         }
     }
+}
+
+/// O setup do jogo para a cloud: nomes curtos e números (a mesma regra da base de dados).
+/// Valores impossíveis (NaN, infinito) deitam o setup fora (é um extra).
+fn setup_json(c: &drivingai_telemetry_f1::CarSetup) -> Option<serde_json::Value> {
+    let f = |x: f32| -> Option<f64> {
+        x.is_finite()
+            .then(|| (f64::from(x) * 100.0).round() / 100.0)
+    };
+    let [te, td, fe, fd] = c.tyre_pressure_psi;
+    let v = json!({
+        "asa_frente": c.front_wing,
+        "asa_tras": c.rear_wing,
+        "diferencial_acelerar": c.on_throttle,
+        "diferencial_sem_acelerar": c.off_throttle,
+        "camber_frente": f(c.front_camber)?,
+        "camber_tras": f(c.rear_camber)?,
+        "convergencia_frente": f(c.front_toe)?,
+        "convergencia_tras": f(c.rear_toe)?,
+        "suspensao_frente": c.front_suspension,
+        "suspensao_tras": c.rear_suspension,
+        "barra_frente": c.front_anti_roll_bar,
+        "barra_tras": c.rear_anti_roll_bar,
+        "altura_frente": c.front_suspension_height,
+        "altura_tras": c.rear_suspension_height,
+        "pressao_travoes": c.brake_pressure,
+        "reparticao_travoes": c.brake_bias,
+        "travao_motor": c.engine_braking,
+        "pneus_psi": { "te": f(te)?, "td": f(td)?, "fe": f(fe)?, "fd": f(fd)? },
+        "lastro": c.ballast,
+        // ⚠️ Por confirmar num registo real: se é o combustível do setup ou o do carro agora.
+        "combustivel": f(c.fuel_load)?,
+    });
+    voltas::setup_ok(&v).then_some(v)
 }
 
 fn resumo_sessao(r: &drivingai_pipeline::ResumoLicenca) -> voltas::ResumoSessao {
