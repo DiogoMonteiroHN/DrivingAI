@@ -1,0 +1,22 @@
+{
+  "meta": {
+    "title": "LapsMate — your race engineer",
+    "description": "A race engineer that talks to you on the straights and tells you where you lose time. For sim racing."
+  },
+  "nav": { "theme": "Switch between light and dark", "language": "Language" },
+  "hero": {
+    "kicker": "Race engineer for sim racing",
+    "title": "Talks to you on the straights. Tells you where you lose time.",
+    "subtitle": "LapsMate listens to the game's telemetry and, like a real engineer, tells you over the radio what to change at the next corner — without taking your eyes off the track.",
+    "cta": "Coming soon"
+  },
+  "features": [
+    { "title": "One voice, at the right moment", "text": "It only talks on the straights, never mid-corner. Press your wheel button and it goes quiet and listens." },
+    { "title": "Where you lose time, corner by corner", "text": "It compares every lap with your best and shows braking, speed and throttle for each corner." },
+    { "title": "Light on your PC", "text": "It runs alongside the game without costing you performance and reads only the game's official telemetry." }
+  ],
+  "footer": {
+    "compat": "Compatible with F1® 25 (2026 Season Pack). More games coming soon.",
+    "disclaimer": "LapsMate is not affiliated with, sponsored or endorsed by Electronic Arts, Codemasters, Formula One or the FIA. Trademarks belong to their owners."
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "meta": {
+    "title": "LapsMate — tu ingeniero de carrera",
+    "description": "Un ingeniero de carrera que te habla en las rectas y te dice dónde pierdes tiempo. Para sim racing, en español de España."
+  },
+  "nav": { "theme": "Cambiar entre claro y oscuro", "language": "Idioma" },
+  "hero": {
+    "kicker": "Ingeniero de carrera para sim racing",
+    "title": "Te habla en las rectas. Te dice dónde pierdes tiempo.",
+    "subtitle": "LapsMate escucha la telemetría del juego y, como un ingeniero de verdad, te dice por radio qué cambiar en la próxima curva, sin que apartes la vista de la pista.",
+    "cta": "Próximamente"
+  },
+  "features": [
+    { "title": "Una sola voz, en el momento justo", "text": "Solo habla en las rectas, nunca a mitad de curva. Si pulsas el botón del volante, se calla y te escucha." },
+    { "title": "Dónde pierdes tiempo, curva a curva", "text": "Compara cada vuelta con tu mejor vuelta y muestra la frenada, la velocidad y la aceleración en cada curva." },
+    { "title": "Ligero para tu PC", "text": "Funciona junto al juego sin quitarle rendimiento y solo lee la telemetría oficial del juego." }
+  ],
+  "footer": {
+    "compat": "Compatible con F1® 25 (2026 Season Pack). Más juegos próximamente.",
+    "disclaimer": "LapsMate no está afiliado, patrocinado ni aprobado por Electronic Arts, Codemasters, Formula One ni la FIA. Las marcas pertenecen a sus propietarios."
+  }
+}
