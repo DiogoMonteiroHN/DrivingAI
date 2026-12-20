@@ -145,6 +145,8 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#70](https://github.com/DiogoMonteiroHN/DrivingAI/pull/70) — Passo 3.7: preferências do piloto guardadas no PC
+- 2026-12-20 · [#72](https://github.com/DiogoMonteiroHN/DrivingAI/pull/72) — Progresso: vozes PT-BR, ES-ES e EN-GB a 95 %
 - 2026-12-20 · [#62](https://github.com/DiogoMonteiroHN/DrivingAI/pull/62) — Vozes: amostras e frases marcadas aprovadas pelo Diogo
 - 2026-12-20 · [#65](https://github.com/DiogoMonteiroHN/DrivingAI/pull/65) — Passo 1.12: áudio, volante e firewall
 - 2026-12-20 · [#69](https://github.com/DiogoMonteiroHN/DrivingAI/pull/69) — EM-CURSO: pedido à Conta B sobre o PR #68; estado da Conta A
@@ -183,5 +185,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#31](https://github.com/DiogoMonteiroHN/DrivingAI/pull/31) — Passo 11 (parte 2): a app mostra quanto o LapsMate gasta (CPU/RAM)
 - 2026-12-20 · [#35](https://github.com/DiogoMonteiroHN/DrivingAI/pull/35) — Progresso e estado do projeto (20/12)
 - 2026-12-20 · [#33](https://github.com/DiogoMonteiroHN/DrivingAI/pull/33) — Passo 2.3: esqueleto do site (4 línguas, CSP com nonce, tema)
-- 2026-12-20 · [#20](https://github.com/DiogoMonteiroHN/DrivingAI/pull/20) — Passo 7 (partes 3–4): voz na app com Opus + Passo 10 (parte 2): modos de condução + Reportar problema
-- 2026-12-20 · [#30](https://github.com/DiogoMonteiroHN/DrivingAI/pull/30) — Passo 2.8 (parte 1): biblioteca da comunidade
