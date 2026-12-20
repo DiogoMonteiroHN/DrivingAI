@@ -5,6 +5,7 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
 import { escolherMapa } from "@/lib/mapa";
 import { grelhaMicrosetores } from "@/lib/microsetores";
+import { rotuloPista } from "@/lib/pistas";
 import { diferenca, idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
 import { type Medida, TabelaCurvas } from "./curvas";
 import { MapaPista } from "./mapa";
@@ -61,7 +62,7 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
     <>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
         <h1 id="titulo" className="font-titulo text-4xl font-bold">
-          {JOGOS[s.jogo] ?? s.jogo} · {pid === null ? t.pistaDesconhecida : t.pistaId.replace("{id}", String(pid))}
+          {JOGOS[s.jogo] ?? s.jogo} · {pid === null ? t.pistaDesconhecida : rotuloPista(s.pista, t.pistaId, lang, s.jogo)}
         </h1>
         <Link href={`/${lang}/conta/sessoes`} className="w-fit underline">{t.voltar}</Link>
         <p className="text-texto-2">

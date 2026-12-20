@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { hasLocale, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
-import { deltaMs, idPista, segundosSemSinal, tempoVolta } from "@/lib/tempos";
+import { rotuloPista } from "@/lib/pistas";
+import { deltaMs, segundosSemSinal, tempoVolta } from "@/lib/tempos";
 
 type Desafio = {
   pista: string;
@@ -34,10 +35,7 @@ export default async function Desafios({ params }: PageProps<"/[lang]/conta/desa
     lista = (data ?? []) as Desafio[];
   }
   const condicoes = d.conta.progresso.condicoes as Record<string, string>;
-  const pista = (p: string) => {
-    const id = idPista(p);
-    return id === null ? p : d.conta.sessoes.pistaId.replace("{id}", String(id));
-  };
+  const pista = (p: string) => rotuloPista(p, d.conta.sessoes.pistaId, lang);
   // Como nas tabelas do site: segundos com milésimas ("0,700" / "0.700").
   const segundos = (ms: number) => segundosSemSinal(ms, sep);
   const comCarro = new Set(lista.map((x) => x.carro)).size > 1;
