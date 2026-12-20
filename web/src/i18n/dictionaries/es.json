@@ -226,6 +226,41 @@
             "micRede": "El reconocimiento de voz del navegador necesita internet y no ha respondido. Vuelve a intentarlo o escribe."
           }
         }
+      },
+      "setupIa": {
+        "titulo": "Reglaje sugerido por el ingeniero",
+        "texto": "El ingeniero mira los tiempos, las curvas y el reglaje de esta sesión y sugiere cambios. Solo aparecen los que las reglas permiten ahora (parc fermé) y con valores que existen en el juego.",
+        "pedir": "Pedir sugerencias de reglaje",
+        "pedirOutra": "Pedir sugerencias nuevas",
+        "aPensar": "El ingeniero está analizando la sesión… puede tardar hasta un minuto.",
+        "resumo": "Lo que ha visto el ingeniero",
+        "alteracoes": "Cambios sugeridos",
+        "semAlteracoes": "El ingeniero no sugiere cambios para esta sesión.",
+        "semValores": "Todavía no hay valores conocidos en el juego para los parámetros que se pueden cambiar ahora, así que el ingeniero no sugiere nada. Los valores salen de los reglajes que envían los pilotos y van apareciendo con el tiempo.",
+        "rejeitadas": "{n} sugerencias de la IA se han quedado fuera porque las reglas no las permiten o el valor no existe en el juego.",
+        "avisos": "Avisos del ingeniero",
+        "regras": "Reglas de este momento",
+        "doSetup": "A partir del reglaje de la vuelta {n}.",
+        "aviso": "El ingeniero es una IA y puede equivocarse: prueba los cambios en pista antes de fiarte de ellos.",
+        "provisorio": "Los valores posibles salen de los reglajes de otros pilotos (provisional, hasta medir los límites del juego).",
+        "codigos": {
+          "parc_ferme": "Parc fermé: después de la clasificación solo se pueden cambiar algunos parámetros.",
+          "parc_ferme_a_seguir": "Después viene el parc fermé: elige ya un reglaje que sirva para la clasificación y para la carrera.",
+          "jogo_por_confirmar": "Las reglas del juego aún no están confirmadas en una fuente oficial.",
+          "regra_por_confirmar": "Hay reglas del reglamento aún por confirmar en una fuente oficial.",
+          "excecao_por_confirmar": "Hay una excepción a las reglas aún por confirmar en una fuente oficial.",
+          "regras_do_jogo": "Estás siguiendo solo las reglas del juego, no el reglamento real.",
+          "outros_permitidos": "El reglamento permite otros cambios que no son de reglaje.",
+          "consequencia": "Cambiar lo que está cerrado en parc fermé tiene penalización."
+        },
+        "erros": {
+          "plano": "Las sugerencias de reglaje del ingeniero son de los planes Pro y Equipo.",
+          "limite": "Límite de peticiones alcanzado por ahora. Inténtalo más tarde.",
+          "configurar": "Las sugerencias de reglaje aún no están disponibles. Inténtalo más tarde.",
+          "semRegras": "Todavía no hay reglas para este juego o esta temporada, así que el ingeniero no sugiere nada.",
+          "demorado": "El ingeniero está tardando. Recarga la página dentro de un minuto; si la sugerencia no aparece, pídela otra vez.",
+          "falhou": "No se ha podido hablar con el ingeniero. Inténtalo de nuevo."
+        }
       }
     },
     "nav": {
