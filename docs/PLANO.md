@@ -365,6 +365,13 @@ Os PCs com Windows têm hardware muito diferente. A app verifica tudo **na prime
 - O engenheiro não comenta o flashback e não dá conselhos sobre o que foi desfeito (o árbitro limpa a fila; o treinador volta à curva certa).
 - Internamente fica só um contador por volta (nunca mostrado), para as regras de competição: classificações e campeonatos podem não aceitar voltas com flashback.
 
+### 4.35 Ligar a app à conta com um código (decidido pelo Claude, 20/12 — o Diogo pode mudar)
+- A app **nunca pede a palavra-passe**. Mostra um código curto (ex.: `K7QX-3MPA`, sem letras que se confundem) e abre o site; o piloto, com sessão iniciada (e-mail, Google ou 2FA), escreve o código e confirma. A app recebe uma sessão dessa conta.
+- O código vale **10 minutos** e serve **uma só vez**; a app pergunta no máximo a cada 5 s; cada piloto tem **10 tentativas por hora** (contra adivinhar códigos). O código secreto da app nunca chega à base de dados em claro (só o SHA-256).
+- **Contra enganos** (alguém manda ao piloto um código da app *dele*): a página de confirmação diz claramente "Vais ligar um PC à tua conta — só confirma se este código está a aparecer agora na TUA app LapsMate", e a conta mostra a lista de PCs ligados com "Desligar".
+- A sessão da app guarda-se no Windows (Gestor de Credenciais), nunca num ficheiro de texto.
+- Parte 1 (servidor) feita: tabela `app_links`, funções `criar_ligacao`, `confirmar_ligacao`, `levantar_ligacao` e a função `ligar-app`. Falta: página `/ligar` no site, lista de PCs ligados, o lado da app.
+
 ## 5. Regras e regulamentos
 
 Duas camadas; vale a mais restritiva:
