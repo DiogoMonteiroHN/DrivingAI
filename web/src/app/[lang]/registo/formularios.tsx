@@ -97,11 +97,11 @@ export function FormularioRegisto(
           </select>
         </label>
         {linha("rua", { maxLength: 160, autoComplete: "address-line1" })}
-        {linha("numero", { maxLength: 20 })}
+        {linha("numero", { maxLength: 20, required: false })}
         {linha("complemento", { maxLength: 80, required: false, autoComplete: "address-line2" })}
         {linha("codigo_postal", { maxLength: 12, autoComplete: "postal-code" })}
         {linha("localidade", { maxLength: 80, autoComplete: "address-level2" })}
-        {linha("regiao", { maxLength: 80, autoComplete: "address-level1" })}
+        {linha("regiao", { maxLength: 80, required: false, autoComplete: "address-level1" })}
       </fieldset>
       <p id="erro-registo" role="alert" className="text-sm text-vermelho-dado">
         {erro}
