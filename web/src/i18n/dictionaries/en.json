@@ -201,7 +201,7 @@
     },
     "equipa": {
       "titulo": "My team",
-      "texto": "For each track, teammates ranked by their best lap in the period. For each teammate, only laps since you've both been on the team count.",
+      "texto": "For each track, teammates ranked by their best lap in the period. For each teammate, only laps set since you've both been on the team count.",
       "equipaRotulo": "Team",
       "periodos": {
         "week": "This week",
