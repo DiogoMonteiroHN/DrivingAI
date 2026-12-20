@@ -39,7 +39,9 @@
   ],
   "footer": {
     "compat": "Compatível com o EA SPORTS F1® 25 (2026 Season Pack). Mais jogos em breve.",
-    "disclaimer": "O LapsMate não está associado à Electronic Arts, à Codemasters, ao Formula One group nem à FIA, nem é patrocinado ou aprovado por eles. As marcas pertencem aos seus donos."
+    "disclaimer": "O LapsMate não está associado à Electronic Arts, à Codemasters, ao Formula One group nem à FIA, nem é patrocinado ou aprovado por eles. As marcas pertencem aos seus donos.",
+    "github": "Código no GitHub",
+    "novoSeparador": "(abre num novo separador)"
   },
   "notFound": {
     "title": "Esta página não existe",
