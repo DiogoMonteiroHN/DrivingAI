@@ -17,6 +17,8 @@ use std::time::{Duration, Instant};
 
 use drivingai_telemetry_f1::{PACKET_FORMAT_2026, parse_header};
 
+pub mod perf;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Status {
     /// Verde.

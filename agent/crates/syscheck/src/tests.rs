@@ -189,3 +189,35 @@ fn disk_is_found_for_the_temp_folder() {
     let plain = absolute_plain(&std::env::temp_dir());
     assert!(!plain.to_string_lossy().starts_with(r"\\?\"), "{plain:?}");
 }
+
+mod perf_tests {
+    use crate::perf::{BUDGET_RAM_MB, SelfMonitor, summarize};
+
+    #[test]
+    fn summary_ignores_bad_samples_and_checks_the_budget() {
+        let s = summarize(&[0.2, 0.4, f32::NAN, -1.0, 0.6], 48.0);
+        assert_eq!(s.samples, 3);
+        assert!((s.cpu_avg_pct - 0.4).abs() < 1e-6);
+        assert!((s.cpu_peak_pct - 0.6).abs() < 1e-6);
+        assert!(s.within_budget());
+        assert_eq!(s.label(), "CPU 0,4 % · 48 MB");
+        assert!(!summarize(&[3.0], 10.0).within_budget(), "CPU acima");
+        assert!(
+            !summarize(&[0.1], BUDGET_RAM_MB + 1.0).within_budget(),
+            "RAM acima"
+        );
+        assert_eq!(summarize(&[], f32::INFINITY).ram_mb, 0.0);
+    }
+
+    #[test]
+    fn reads_its_own_process() {
+        let Some(mut m) = SelfMonitor::new() else {
+            return; // sistema sem acesso aos processos: nada a medir
+        };
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        let s = m.sample();
+        assert_eq!(s.samples, 1);
+        assert!(s.ram_mb > 1.0, "{s:?}");
+        assert!(s.cpu_avg_pct >= 0.0);
+    }
+}
