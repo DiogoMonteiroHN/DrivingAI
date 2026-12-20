@@ -5,6 +5,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { type Deps, handle } from "./handler.ts";
+import { hashIp, ipDoCliente } from "../_shared/ip.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL");
 const ANON = Deno.env.get("SUPABASE_ANON_KEY");
@@ -21,31 +22,6 @@ class ErroBd extends Error {
   constructor(readonly code: string) {
     super(`erro da base de dados ${code}`);
   }
-}
-
-/** Hash do IP com sal que muda todos os dias (o IP em claro nunca se guarda). */
-async function hashIp(ip: string, segredo: string): Promise<string> {
-  const dia = new Date().toISOString().slice(0, 10);
-  const enc = new TextEncoder();
-  const chave = await crypto.subtle.importKey("raw", enc.encode(segredo), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", chave, enc.encode(`${dia}|${ip}`)));
-  return Array.from(sig, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/** IP do cliente para o limite por IP. Usa o que o proxy de confiança escreve (o cliente não
- * o escolhe): cf-connecting-ip, x-real-ip ou o ÚLTIMO endereço do x-forwarded-for (o
- * primeiro pode vir do cliente). A CONFIRMAR no deploy qual o Supabase põe. Um IPv6 conta
- * pelo prefixo /64 (uma casa tem milhões de endereços). */
-function ipDoCliente(h: Headers): string {
-  const ip = (h.get("cf-connecting-ip") ?? h.get("x-real-ip") ??
-    (h.get("x-forwarded-for") ?? "").split(",").at(-1) ?? "").trim().toLowerCase();
-  if (!ip) return "sem-ip";
-  if (!ip.includes(":")) return ip;
-  // Expande "::" e fica com os 4 primeiros grupos.
-  const [a, b = ""] = ip.split("::");
-  const esq = a ? a.split(":") : [], dir = b ? b.split(":") : [];
-  const grupos = [...esq, ...Array(Math.max(0, 8 - esq.length - dir.length)).fill("0"), ...dir];
-  return grupos.slice(0, 4).join(":") + "::/64";
 }
 
 function idAleatorio(): string {
