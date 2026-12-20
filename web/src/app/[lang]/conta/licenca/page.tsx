@@ -3,19 +3,30 @@ import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
 import { Cartao } from "../../_painel/blocos";
+import { linkCartao } from "@/lib/cartao";
 import { faltaPara, type Licenca, NIVEIS, nivelValido, REQUISITOS } from "@/lib/licenca";
+import { mudarLicencaPublica } from "./acoes";
 
 // A licença do piloto: nível, indicadores e o que falta para o seguinte. Calcula-a o
 // servidor; aqui só se lê (a do próprio).
-export default async function LicencaPage({ params }: PageProps<"/[lang]/conta/licenca">) {
+export default async function LicencaPage({ params, searchParams }: PageProps<"/[lang]/conta/licenca">) {
   const { lang } = await params;
+  const q = await searchParams;
   if (!hasLocale(lang)) notFound();
   const d = await getDictionary(lang);
   const t = d.conta.licenca;
   const conta = await exigirConta(lang, `/${lang}/conta/licenca`);
   let lic: Licenca | null = null;
   let falhou = false;
+  let publica = false;
+  let nome: string | null = null;
   if (conta) {
+    const [{ data: cfg }, { data: perfil }] = await Promise.all([
+      conta.supabase.from("public_profile_settings").select("mostrar_licenca").eq("user_id", conta.user.id).maybeSingle(),
+      conta.supabase.from("profiles").select("nome_publico").eq("id", conta.user.id).maybeSingle(),
+    ]);
+    publica = cfg?.mostrar_licenca === true;
+    nome = (perfil?.nome_publico as string | undefined) ?? null;
     const { data, error } = await conta.supabase
       .from("licenses")
       .select("nivel, pontos, seguranca, ritmo, consistencia, corridas_limpas")
@@ -83,6 +94,26 @@ export default async function LicencaPage({ params }: PageProps<"/[lang]/conta/l
               </section>
             ) : (
               <p className="text-lg text-texto-2">{t.semLicenca}</p>
+            )}
+            {nome && (lic || publica) && (
+              <Cartao titulo={t.partilhar.titulo} idTitulo="partilhar">
+                {q.erro === "partilhar" && <p role="alert" className="text-vermelho-dado">{t.partilhar.erro}</p>}
+                <p className="text-texto-2">{publica ? t.partilhar.publica : t.partilhar.privada}</p>
+                {publica && (
+                  <label className="flex flex-col gap-1">
+                    <span className="text-sm text-texto-3">{t.partilhar.link}</span>
+                    <input readOnly value={linkCartao(process.env.SITE_URL, lang, nome)}
+                      className="min-h-11 w-full rounded-lg border border-linha-forte bg-fundo px-3" />
+                  </label>
+                )}
+                <form action={mudarLicencaPublica}>
+                  <input type="hidden" name="lang" value={lang} />
+                  <input type="hidden" name="publica" value={publica ? "0" : "1"} />
+                  <button type="submit" className="min-h-11 cursor-pointer rounded-lg bg-botao px-4 text-white">
+                    {publica ? t.partilhar.tornarPrivada : t.partilhar.tornarPublica}
+                  </button>
+                </form>
+              </Cartao>
             )}
             <Cartao titulo={t.escada} idTitulo="escada">
               <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="escada">
