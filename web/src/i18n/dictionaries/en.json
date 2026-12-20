@@ -138,9 +138,9 @@
       },
       "microsetores": {
         "titulo": "Mini-sectors",
-        "texto": "The track split into {n} equal pieces from the start/finish line. The “Best” row shows the best time for each piece this session; each lap shows how far behind it you were (0.000 in purple is the best).",
+        "texto": "The track is split into {n} equal sections from the start/finish line. The “Best” row shows the best time for each section this session; each lap shows how far behind it you were (0.000 in purple is the best).",
         "ideal": "Ideal lap",
-        "idealTexto": "The sum of your best mini-sectors: {d} against your best lap with measured mini-sectors.",
+        "idealTexto": "The sum of your best mini-sectors: {d} compared with your best lap that has mini-sector times.",
         "melhor": "Best",
         "volta": "Lap",
         "micro": "{n}",
@@ -180,7 +180,7 @@
       "condicao": "Conditions",
       "periodo": "Period",
       "melhor": "Best lap",
-      "face": "Against previous",
+      "face": "Change vs previous",
       "voltas": "Laps",
       "consistencia": "Consistency",
       "semanaDe": "Week of {data}",
@@ -202,7 +202,7 @@
     },
     "equipa": {
       "titulo": "My team",
-      "texto": "For each track, teammates ranked by their best lap in the period. For each teammate, only what they did since you were both on the team counts.",
+      "texto": "For each track, teammates ranked by their best lap in the period. For each teammate, only laps set since you've both been on the team count.",
       "equipaRotulo": "Team",
       "periodos": {
         "week": "This week",
@@ -211,7 +211,7 @@
       },
       "erro": "We couldn't show your team. Please try again.",
       "semEquipa": "You're not in a team yet. Teams come with the Team plan.",
-      "nenhum": "Nobody on the team has valid laps in {periodo} yet.",
+      "nenhum": "Nobody on the team has valid laps in this period yet ({periodo}).",
       "posicao": "Pos.",
       "piloto": "Driver",
       "melhor": "Best lap",
@@ -219,12 +219,12 @@
       "voltas": "Laps",
       "tu": "you",
       "nota": "Only valid laps with the game's official time. Periods in UTC (weeks run Monday to Sunday); each session's date is when it reached the cloud.",
-      "incompleta": "The list is too long and is incomplete: pick a shorter period."
+      "incompleta": "The list is too long to show in full: pick a shorter period."
     },
     "licenca": {
       "titulo": "My licence",
       "erro": "We couldn't show your licence. Please try again.",
-      "semLicenca": "You don't have a licence yet. You start at Kart. Working it out from the races you record is on its way.",
+      "semLicenca": "You don't have a licence yet: you start at Kart level. We're still building the calculation from the races you record.",
       "nivelAtual": "Your level",
       "pontos": "Points",
       "seguranca": "Safety",
@@ -232,7 +232,7 @@
       "consistencia": "Consistency",
       "corridasLimpas": "Clean races",
       "semDados": "no data yet",
-      "paraSubir": "To reach {nivel}:",
+      "paraSubir": "For the next level ({nivel}):",
       "faltaPontos": "{n} more points",
       "faltaSeguranca": "safety {min} needed (you have {tens})",
       "faltaKm": "more race kilometres needed to measure safety",
