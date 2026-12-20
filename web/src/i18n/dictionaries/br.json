@@ -307,7 +307,7 @@
           "regiao": "Estado",
           "pais": "País"
         },
-        "ajudaNomePublico": "O nome que os outros pilotos veem: de 3 a 24 caracteres, só letras sem acento, números, _ . ou -.",
+        "ajudaNomePublico": "O nome que os outros pilotos veem: de 3 a 24 caracteres: letras de A a Z (sem acento nem ç), números, _ . ou -.",
         "opcional": "opcional",
         "escolher": "Escolha…",
         "enviar": "Criar conta",

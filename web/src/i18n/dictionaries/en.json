@@ -307,7 +307,7 @@
           "regiao": "County or region",
           "pais": "Country"
         },
-        "ajudaNomePublico": "The name other drivers see: 3 to 24 characters, only letters without accents, numbers, _ . or -.",
+        "ajudaNomePublico": "The name other drivers see: 3 to 24 characters: letters A–Z (no accents), numbers, _ . or -.",
         "opcional": "optional",
         "escolher": "Choose…",
         "enviar": "Create account",

@@ -284,7 +284,7 @@
       "texto": "Escreve o teu e-mail e enviamos-te um link para continuar. Sem palavra-passe.",
       "jaTens": "Já tens conta?",
       "feito": "A tua conta já está criada.",
-      "textoPerfil": "Falta o teu perfil e a morada. A morada é obrigatória e nunca é pública.",
+      "textoPerfil": "Faltam o teu perfil e a morada. A morada é obrigatória e nunca é pública.",
       "email": {
         "email": "E-mail",
         "enviar": "Enviar link",
@@ -307,7 +307,7 @@
           "regiao": "Distrito ou região autónoma",
           "pais": "País"
         },
-        "ajudaNomePublico": "O nome que os outros pilotos veem: de 3 a 24 caracteres, só letras sem acentos, números, _ . ou -.",
+        "ajudaNomePublico": "O nome que os outros pilotos veem: de 3 a 24 caracteres: letras de A a Z (sem acentos nem ç), números, _ . ou -.",
         "opcional": "opcional",
         "escolher": "Escolhe…",
         "enviar": "Criar conta",
