@@ -734,7 +734,8 @@
         "fechado": "Este campeonato não aceita mais pilotos.",
         "pais": "Só podem entrar pilotos com endereço em um dos países deste campeonato. Quem já entrou e saiu só pode voltar com o endereço no mesmo país.",
         "nivel": "Este campeonato é só para outro nível de licença.",
-        "perfil": "Termine primeiro o cadastro."
+        "perfil": "Termine primeiro o cadastro.",
+        "semRondas": "As inscrições abrem quando o calendário for anunciado."
       },
       "calendario": "Calendário",
       "semCalendario": "O calendário ainda não foi anunciado.",
@@ -838,7 +839,8 @@
         "anual": "Assinar o plano Equipe (anual)"
       },
       "mudarParaEquipa": "Para passar ao plano Equipe, cancele primeiro o Pro (ele fica ativo até o fim do período) e depois assine o Equipe.",
-      "semPrecos": "Este plano ainda não tem preço definido."
+      "semPrecos": "Este plano ainda não tem preço definido.",
+      "pelaEquipa": "Você tem as funções do Pro pela equipe {equipa}, enquanto o plano Equipe de {dono} estiver ativo. Você não precisa assinar."
     },
     "duelo": {
       "titulo": "Duelo curva a curva",
