@@ -2,6 +2,34 @@
 
 use crate::{Header, ParseError, reader::Reader};
 
+/// Tipo de sessão, a partir de `session_type` do pacote Session.
+///
+/// Números segundo a especificação UDP do F1 24/F1 25 publicada pela EA (0 desconhecida,
+/// 1–4 treinos, 5–9 qualificação, 10–14 sprint shootout, 15–17 corrida, 18 contra-relógio).
+/// **Por confirmar no F1 25 com o 2026 Season Pack** (teste no PC do Diogo).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionKind {
+    Unknown,
+    Practice,
+    Qualifying,
+    SprintShootout,
+    Race,
+    TimeTrial,
+}
+
+impl SessionKind {
+    pub fn from_f1(session_type: u8) -> Self {
+        match session_type {
+            1..=4 => SessionKind::Practice,
+            5..=9 => SessionKind::Qualifying,
+            10..=14 => SessionKind::SprintShootout,
+            15..=17 => SessionKind::Race,
+            18 => SessionKind::TimeTrial,
+            _ => SessionKind::Unknown,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MarshalZone {
     /// Fração da volta (0..1) onde a zona começa.
@@ -338,5 +366,21 @@ mod tests {
         assert_eq!(s.active_aero_zones_full.len(), 8);
         assert_eq!(s.active_aero_zones_partial.len(), 8);
         assert_eq!(s.drs_zones.len(), 4);
+    }
+}
+
+#[cfg(test)]
+mod kind_tests {
+    use super::SessionKind;
+
+    #[test]
+    fn session_types_map_to_kinds() {
+        assert_eq!(SessionKind::from_f1(0), SessionKind::Unknown);
+        assert_eq!(SessionKind::from_f1(1), SessionKind::Practice);
+        assert_eq!(SessionKind::from_f1(7), SessionKind::Qualifying);
+        assert_eq!(SessionKind::from_f1(12), SessionKind::SprintShootout);
+        assert_eq!(SessionKind::from_f1(15), SessionKind::Race);
+        assert_eq!(SessionKind::from_f1(18), SessionKind::TimeTrial);
+        assert_eq!(SessionKind::from_f1(200), SessionKind::Unknown);
     }
 }

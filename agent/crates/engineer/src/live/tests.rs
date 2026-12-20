@@ -1,5 +1,6 @@
 use super::*;
 use crate::testlaps::*;
+use crate::{DrivingMode, PrefChange};
 
 /// Passa as amostras de uma volta ao treinador, de pouco em pouco, como ao vivo.
 fn drive(coach: &mut LiveCoach, lap: &Lap, prefs: &DriverPrefs) -> Vec<(f32, Call)> {
@@ -261,4 +262,55 @@ fn a_flashback_forgets_references_from_erased_laps() {
     assert!(coach.reference().is_none() && coach.corners().is_empty());
     // Sem referência, nada a dizer (e nada rebenta).
     assert!(drive(&mut coach, &slow_turn1(), &DriverPrefs::default()).is_empty());
+}
+
+#[test]
+fn saving_fuel_does_not_ask_to_brake_later_but_qualifying_does() {
+    let mut t = track();
+    t[0].decel = 22.0; // trava cedo na curva 1
+    t[1].vmin_kmh = 140.0; // lento no meio da curva 2
+    let lap = make_lap(2, &t);
+    for (cmd, braking) in [
+        ("modo qualificação", true),
+        ("vamos poupar combustível", false),
+    ] {
+        let mut coach = LiveCoach::new();
+        coach.set_reference(make_lap(1, &track()));
+        let mut prefs = DriverPrefs::default();
+        assert!(
+            matches!(prefs.apply_command(cmd), PrefChange::Applied(_)),
+            "{cmd}"
+        );
+        let calls = drive(&mut coach, &lap, &prefs);
+        assert_eq!(
+            calls.iter().any(|(_, c)| c.topic == Topic::Braking),
+            braking,
+            "{cmd}: {calls:?}"
+        );
+        assert!(
+            calls.iter().any(|(_, c)| c.topic == Topic::CornerSpeed),
+            "{cmd}: a velocidade a meio da curva conta sempre"
+        );
+    }
+}
+
+#[test]
+fn race_mode_ignores_small_losses() {
+    let mut t = track();
+    t[1].vmin_kmh -= 0.5; // perda pequena
+    let lap = make_lap(2, &t);
+    let mut q = LiveCoach::new();
+    q.set_reference(make_lap(1, &track()));
+    let mut r = LiveCoach::new();
+    r.set_reference(make_lap(1, &track()));
+    let mut prefs = DriverPrefs::default();
+    let quali = drive(&mut q, &lap, &prefs);
+    prefs.mode = DrivingMode::Race;
+    let race = drive(&mut r, &lap, &prefs);
+    assert!(
+        race.iter()
+            .all(|(_, c)| c.loss_ms >= DrivingMode::Race.min_loss_ms()),
+        "{race:?}"
+    );
+    assert!(race.len() <= quali.len());
 }

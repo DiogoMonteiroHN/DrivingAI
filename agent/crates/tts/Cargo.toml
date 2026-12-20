@@ -1,0 +1,16 @@
+[package]
+name = "drivingai-tts"
+description = "Voz gerada na hora (Windows: voz do sistema, SAPI) para as frases sem pedaços gravados."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+drivingai-audio = { path = "../audio" }
+drivingai-voice = { path = "../voice" }

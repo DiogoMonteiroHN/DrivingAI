@@ -29,6 +29,20 @@ fn data_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("lapsmate-dados"))
 }
 
+/// Língua da voz (por agora só PT-PT; as outras chegam com as bibliotecas delas).
+const VOICE_LANG: &str = "pt-PT";
+
+/// Pasta da biblioteca de voz: ao lado do executável (instalador) ou nos dados da app.
+fn voice_dir() -> Option<PathBuf> {
+    let beside_exe = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(|d| d.join("voice").join(VOICE_LANG)));
+    [beside_exe, Some(data_dir().join("voice").join(VOICE_LANG))]
+        .into_iter()
+        .flatten()
+        .find(|d| d.join("manifest.json").is_file())
+}
+
 #[tauri::command]
 fn estado(agent: State<'_, Arc<Agent>>) -> Status {
     agent.status()
@@ -38,6 +52,15 @@ fn estado(agent: State<'_, Arc<Agent>>) -> Status {
 fn definir_voz(agent: State<'_, Arc<Agent>>, velocidade: u8, volume: u8) -> Status {
     agent.set_voice(velocidade, volume);
     agent.status()
+}
+
+#[tauri::command]
+fn definir_modo(agent: State<'_, Arc<Agent>>, modo: String) -> Result<Status, String> {
+    if agent.set_mode(&modo) {
+        Ok(agent.status())
+    } else {
+        Err("Modo desconhecido.".into())
+    }
 }
 
 #[tauri::command]
@@ -59,7 +82,8 @@ struct CheckView {
 
 /// Verificação do sistema (sem esperar pelo jogo: o agente já está a ouvir a porta).
 #[tauri::command]
-async fn verificar() -> Vec<CheckView> {
+async fn verificar(agent: State<'_, Arc<Agent>>) -> Result<Vec<CheckView>, ()> {
+    let voice = agent.voice_checks();
     let dir = data_dir();
     let checks = tauri::async_runtime::spawn_blocking(move || {
         drivingai_syscheck::run(&drivingai_syscheck::Options {
@@ -74,16 +98,54 @@ async fn verificar() -> Vec<CheckView> {
     })
     .await
     .unwrap_or_default();
-    checks
+    let mut out: Vec<CheckView> = checks
         .into_iter()
-        .filter(|c| !matches!(c.id, "udp" | "live"))
+        .filter(|c| !matches!(c.id, "udp" | "live" | "voice"))
         .map(|c| CheckView {
             titulo: c.title,
             estado: c.status.label(),
             detalhe: c.detail,
             o_que_fazer: c.fix,
         })
-        .collect()
+        .collect();
+    out.extend(
+        voice
+            .into_iter()
+            .map(|(titulo, estado, detalhe, o_que_fazer)| CheckView {
+                titulo,
+                estado,
+                detalhe,
+                o_que_fazer,
+            }),
+    );
+    Ok(out)
+}
+
+/// "Reportar problema": guarda o relatório (sem dados pessoais) para enviar mais tarde.
+#[tauri::command]
+fn reportar(rep: State<'_, Reporter>, descricao: String) -> Result<String, String> {
+    let text: String = descricao.chars().take(2_000).collect();
+    if text.trim().is_empty() {
+        return Err("Escreve o que aconteceu.".into());
+    }
+    rep.log.info("app", "problema reportado pelo piloto");
+    drivingai_diag::Report::new(
+        &rep.pc,
+        "reportado pelo piloto",
+        "app",
+        "relatório do piloto",
+        &rep.log,
+    )
+    .with_description(&text)
+    .save_pending(&data_dir().join("relatorios"))
+    .map(|_| "Obrigado! O relatório fica guardado e segue quando a ligação à cloud existir.".into())
+    .map_err(|e| format!("Não consegui guardar o relatório: {e}"))
+}
+
+/// O que o "Reportar problema" precisa.
+struct Reporter {
+    log: Arc<drivingai_diag::Log>,
+    pc: String,
 }
 
 #[tauri::command]
@@ -114,12 +176,16 @@ fn main() {
     let dir = data_dir();
     let log = Arc::new(drivingai_diag::Log::new());
     let pc = drivingai_diag::pc_id(&dir).unwrap_or_else(|_| drivingai_diag::random_id());
-    drivingai_diag::install_panic_hook(log.clone(), dir, pc);
+    drivingai_diag::install_panic_hook(log.clone(), dir, pc.clone());
+    let reporter = Reporter {
+        log: log.clone(),
+        pc,
+    };
     log.info(
         "app",
         format!("arranque (versão {})", env!("CARGO_PKG_VERSION")),
     );
-    let agent = Agent::start(log.clone());
+    let agent = Agent::start(log.clone(), voice_dir(), VOICE_LANG);
 
     let result = tauri::Builder::default()
         // Uma só cópia: abrir de novo mostra a janela que já existe (uma porta UDP, um ícone).
@@ -128,11 +194,14 @@ fn main() {
         }))
         .plugin(tauri_plugin_opener::init())
         .manage(agent)
+        .manage(reporter)
         .invoke_handler(tauri::generate_handler![
             estado,
             definir_voz,
+            definir_modo,
             definir_botao,
             verificar,
+            reportar,
             abrir_ecra
         ])
         .setup(|app| {

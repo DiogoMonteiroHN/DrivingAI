@@ -25,11 +25,20 @@
 </section>
 
 <section class="card">
+  <h2>Modo de condução</h2>
+  <label for="modo">O que o engenheiro te pede</label>
+  <select id="modo"></select>
+  <p class="muted" id="modo-ajuda"></p>
+  <p class="muted">Também podes pedir ao rádio: "modo corrida", "vamos poupar pneus".</p>
+</section>
+
+<section class="card">
   <h2>Voz do engenheiro</h2>
   <label for="velocidade">Velocidade <output id="velocidade-v">1,0×</output></label>
   <input type="range" id="velocidade" min="80" max="150" step="10" value="100">
   <label for="volume">Volume <output id="volume-v">80 %</output></label>
   <input type="range" id="volume" min="0" max="100" step="10" value="80">
+  <p class="muted" id="voz-estado"></p>
   <p class="muted">Também podes pedir por voz: "fala mais depressa", "mais baixo".</p>
 </section>
 
@@ -44,6 +53,14 @@
   <h2>Verificação do PC</h2>
   <button type="button" id="verificar">Verificar agora</button>
   <ul id="checks"></ul>
+</section>
+
+<section class="card">
+  <h2>Reportar problema</h2>
+  <label for="problema">O que aconteceu?</label>
+  <textarea id="problema" rows="3" maxlength="2000"></textarea>
+  <button type="button" id="reportar">Enviar relatório</button>
+  <p class="muted" id="reportar-r">Vai com os registos dos últimos minutos. Os e-mails e os nomes nas pastas do PC são apagados; não escrevas dados pessoais (nome, telefone, morada).</p>
 </section>
 
 <script src="app.js"></script>

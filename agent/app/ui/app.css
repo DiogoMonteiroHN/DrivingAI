@@ -17,6 +17,8 @@ h2{font-size:13px;margin:0 0 8px;color:var(--t2);text-transform:uppercase;letter
 .radio{margin:10px 0}
 button,select{background:transparent;color:var(--tx);border:1px solid var(--ln);padding:7px 10px;font:inherit;cursor:pointer}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ye);outline-offset:2px}
+textarea{display:block;width:100%;box-sizing:border-box;margin:4px 0 8px;background:transparent;color:var(--tx);border:1px solid var(--ln);padding:7px 10px;font:inherit;resize:vertical}
+textarea:focus-visible{outline:2px solid var(--ye);outline-offset:2px}
 label{display:flex;justify-content:space-between;margin-top:6px;color:var(--t2)}
 input[type=range]{width:100%;accent-color:var(--gr)}
 ul{list-style:none;padding:0;margin:8px 0 0}
