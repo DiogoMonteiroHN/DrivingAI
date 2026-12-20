@@ -1,6 +1,6 @@
 import {
-  Bot, Building2, CalendarDays, CreditCard, Dumbbell, Euro, FileText, Globe, Languages, IdCard, Link, type LucideIcon, Mic, Monitor, ShieldCheck,
-  Timer,
+  Award, Bot, Building2, CalendarDays, CreditCard, MessageSquare, Star, Dumbbell, Euro, FileText, Globe, Languages, IdCard, Link, type LucideIcon, Mic, Monitor, ShieldCheck,
+  Swords, Timer,
   TrendingUp, Trophy, UserCog, UserPlus, Users, Eye, Settings,
 } from "lucide-react";
 import type { IdModulo, IdPagina } from "@/lib/modulos";
@@ -12,6 +12,7 @@ export const ICONE_MODULO: Record<IdModulo, LucideIcon> = {
   sessoes: Timer,
   licenca: IdCard,
   equipa: Users,
+  plano: CreditCard,
   pcs: Monitor,
   admin: ShieldCheck,
 };
@@ -21,12 +22,16 @@ export const ICONE_PAGINA: Record<IdPagina, LucideIcon> = {
   progresso: TrendingUp,
   desafios: Trophy,
   desafioSemanal: CalendarDays,
+  campeonatos: Award,
   treino: Dumbbell,
   licenca: IdCard,
   convites: UserPlus,
+  avaliacao: MessageSquare,
   paginaPublica: Eye,
   minhaEquipa: Settings,
+  plano: CreditCard,
   equipa: Users,
+  duelo: Swords,
   pcs: Monitor,
   ligar: Link,
   linguas: Languages,
@@ -36,7 +41,9 @@ export const ICONE_PAGINA: Record<IdPagina, LucideIcon> = {
   relatorios: FileText,
   custos: Euro,
   linguasPedidas: Languages,
+  avaliacoes: Star,
   desafiosSemanais: CalendarDays,
+  campeonatosAdmin: Award,
   paises: Globe,
   utilizadores: UserCog,
   pagamentos: CreditCard,

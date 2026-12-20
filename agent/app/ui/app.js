@@ -149,7 +149,8 @@
       $("ajuda").textContent = s.erro_telemetria;
     } else if (s.jogo_ligado) {
       dot.className = "dot on";
-      $("jogo").textContent = t("estado.ligado");
+      // O nome do jogo é um nome próprio: igual em todas as línguas.
+      $("jogo").textContent = t("estado.ligado") + (s.jogo ? " · " + s.jogo : "");
       $("ajuda").textContent = "";
     } else {
       dot.className = "dot";

@@ -1,0 +1,105 @@
+import { notFound } from "next/navigation";
+import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
+import { exigirConta } from "@/lib/conta";
+import { chamarPagamentos } from "@/lib/pagamentos";
+import { Cartao } from "../../_painel/blocos";
+import { abrirPagamento, abrirPortal } from "./acoes";
+
+// O meu plano (passo 4.1): o plano atual (escrito só pelo webhook do Stripe) e os botões
+// para assinar o Pro ou gerir a subscrição. Sem configuração: "em preparação", nada se cobra.
+type Sub = { plano: string; estado: string; periodo: string | null; renova_em: string | null; cancelar_no_fim: boolean };
+const ERROS = new Set(["em_preparacao", "ja_tem", "pais", "sem_cliente", "muitas", "sessao", "falhou", "perfil", "falhouPortal"]);
+
+export default async function Plano({ params, searchParams }: PageProps<"/[lang]/conta/plano">) {
+  const { lang } = await params;
+  if (!hasLocale(lang)) notFound();
+  const d = await getDictionary(lang);
+  const t = d.conta.plano;
+  const q = await searchParams;
+  const conta = await exigirConta(lang, `/${lang}/conta/plano`);
+  let sub: Sub | null = null;
+  let configurado = false;
+  let planos = { pro_mensal: false, pro_anual: false };
+  let falhou = false;
+  if (conta) {
+    const [a, e] = await Promise.all([
+      conta.supabase.from("subscriptions").select("plano, estado, periodo, renova_em, cancelar_no_fim")
+        .eq("user_id", conta.user.id).maybeSingle(),
+      chamarPagamentos({ acao: "estado" }),
+    ]);
+    falhou = !!a.error;
+    sub = (a.data as Sub | null) ?? null;
+    configurado = e.status === 200 && e.corpo?.configurado === true;
+    const p = e.corpo?.planos as Record<string, unknown> | undefined;
+    planos = { pro_mensal: p?.pro_mensal === true, pro_anual: p?.pro_anual === true };
+  }
+  const emCurso = sub && ["ativa", "teste", "pagamento_falhou"].includes(sub.estado);
+  const data = (v: string | null) => (v ? new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: FUSO[lang] }).format(new Date(v)) : null);
+  const estados = t.estados as Record<string, string>;
+  const nomes = t.nomes as Record<string, string>;
+  const erro = typeof q.erro === "string" && ERROS.has(q.erro) ? (t.erros as Record<string, string>)[q.erro] : null;
+  const botao = "min-h-11 cursor-pointer rounded-lg bg-botao px-4 text-white disabled:cursor-not-allowed disabled:opacity-50";
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <h1 className="font-titulo text-4xl font-bold">{t.titulo}</h1>
+      {configurado && <p className="rounded-lg border-l-4 border-cobre bg-superficie p-3">{t.modoTeste}</p>}
+      {q.pagamento === "ok" && <p role="status" className="text-verde">{t.pagamentoOk}</p>}
+      {q.pagamento === "cancelado" && <p role="status">{t.pagamentoCancelado}</p>}
+      {erro && <p role="alert" className="text-vermelho-dado">{erro}</p>}
+      {!conta || falhou ? (
+        <p role="alert">{d.conta.indisponivel}</p>
+      ) : (
+        <>
+          <Cartao titulo={t.atual} idTitulo="atual">
+            {emCurso && sub ? (
+              <>
+                <p className="font-titulo text-3xl font-bold">{nomes[sub.plano] ?? sub.plano}</p>
+                <p>{estados[sub.estado] ?? sub.estado}{sub.periodo ? ` · ${(t.periodos as Record<string, string>)[sub.periodo]}` : ""}</p>
+                {sub.renova_em && (
+                  <p className="text-texto-2">
+                    {(sub.cancelar_no_fim ? t.acabaEm : t.renovaEm).replace("{data}", data(sub.renova_em) ?? "")}
+                  </p>
+                )}
+                <form action={abrirPortal}>
+                  <input type="hidden" name="lang" value={lang} />
+                  <button type="submit" className={botao} disabled={!configurado}>{t.gerir}</button>
+                </form>
+              </>
+            ) : (
+              <p className="font-titulo text-3xl font-bold">{nomes.gratis}</p>
+            )}
+          </Cartao>
+          {!emCurso && (
+            <Cartao titulo={nomes.pro} idTitulo="pro">
+              <p className="text-texto-2">{t.proTexto}</p>
+              <ul className="list-disc pl-6 text-texto-2">
+                <li>{t.proVoz}</li>
+                <li>{t.proDebrief}</li>
+              </ul>
+              {!configurado ? (
+                <p>{t.emPreparacao}</p>
+              ) : (
+                <>
+                  <p className="text-sm text-texto-3">{t.precoNoPagamento}</p>
+                  <div className="flex flex-wrap gap-3">
+                    {(["mensal", "anual"] as const).map((periodo) => (
+                      <form key={periodo} action={abrirPagamento}>
+                        <input type="hidden" name="lang" value={lang} />
+                        <input type="hidden" name="periodo" value={periodo} />
+                        <button type="submit" className={botao} disabled={!planos[`pro_${periodo}`]}>
+                          {(t.assinar as Record<string, string>)[periodo]}
+                        </button>
+                      </form>
+                    ))}
+                  </div>
+                </>
+              )}
+              <p className="text-sm text-texto-3">{t.equipaEmBreve}</p>
+            </Cartao>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
