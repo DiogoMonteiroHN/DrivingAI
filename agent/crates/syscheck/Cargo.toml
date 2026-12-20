@@ -14,6 +14,8 @@ workspace = true
 [dependencies]
 drivingai-telemetry-f1 = { path = "../telemetry-f1" }
 sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
+# Saída de som e microfone (a mesma biblioteca que toca a voz).
+cpal = "0.18"
 
 # WebView2: lido no registo do Windows.
 [target.'cfg(windows)'.dependencies]

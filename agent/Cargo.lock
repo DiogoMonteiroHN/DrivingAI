@@ -302,6 +302,7 @@ dependencies = [
 name = "drivingai-syscheck"
 version = "0.1.0"
 dependencies = [
+ "cpal",
  "drivingai-telemetry-f1",
  "sysinfo",
  "winreg",

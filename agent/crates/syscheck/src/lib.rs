@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 
 use drivingai_telemetry_f1::{PACKET_FORMAT_2026, parse_header};
 
+pub mod devices;
 pub mod gpu;
 pub mod perf;
 pub mod powershell;
@@ -162,21 +163,14 @@ pub fn run(o: &Options<'_>) -> Vec<Check> {
         )
         .fix("Nada a fazer.")
     });
-    for (id, title) in [
-        ("audio", "Áudio: saída para a voz e microfone"),
-        ("wheel", "Volante e pedais"),
-        ("firewall", "Firewall do Windows (telemetria)"),
-    ] {
-        out.push(
-            Check::new(
-                id,
-                title,
-                Status::Unknown,
-                "Ainda não verificado: fica para a app do Windows (passo 10).",
-            )
-            .fix("Nada a fazer por agora."),
-        );
-    }
+    let (saida, micro) = devices::read_audio();
+    out.push(devices::audio_check(saida.as_deref(), micro.as_deref()));
+    out.push(devices::wheel_check(devices::read_controllers().as_deref()));
+    let ouviu = out
+        .iter()
+        .find(|c| c.id == "game")
+        .map(|c| c.status == Status::Ok);
+    out.push(devices::firewall_check(ouviu, o.telemetry_port));
     out
 }
 

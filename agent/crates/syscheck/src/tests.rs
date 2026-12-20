@@ -382,3 +382,53 @@ fn webview2_instalado_ou_nao() {
         assert!(!c.fix.is_empty());
     }
 }
+
+mod devices_tests {
+    use crate::Status;
+    use crate::devices::{audio_check, firewall_check, wheel_check};
+
+    #[test]
+    fn audio_needs_an_output_and_warns_without_a_microphone() {
+        assert_eq!(audio_check(Some("Colunas"), Some("Mic")).status, Status::Ok);
+        let sem_mic = audio_check(Some("Colunas"), None);
+        assert_eq!(sem_mic.status, Status::Warn);
+        assert!(!sem_mic.fix.is_empty());
+        assert_eq!(audio_check(None, Some("Mic")).status, Status::Fail);
+        // Nomes do sistema: sem caracteres de controlo nem textos enormes.
+        let c = audio_check(Some("A\u{7}B"), Some(&"x".repeat(500)));
+        assert!(!c.detail.contains('\u{7}'));
+        assert!(c.detail.len() < 200);
+    }
+
+    #[test]
+    fn wheel_lists_what_windows_knows() {
+        assert_eq!(wheel_check(None).status, Status::Unknown);
+        assert_eq!(wheel_check(Some(&[])).status, Status::Warn);
+        let um = ["Volante X".to_string()];
+        let c = wheel_check(Some(&um));
+        assert_eq!(c.status, Status::Ok);
+        assert!(c.detail.contains("Volante X"));
+        let muitos: Vec<String> = (0..6).map(|i| format!("C{i}")).collect();
+        assert!(wheel_check(Some(&muitos)).detail.ends_with("e mais 2"));
+    }
+
+    #[test]
+    fn firewall_is_fine_once_the_game_data_arrives() {
+        assert_eq!(firewall_check(Some(true), 20777).status, Status::Ok);
+        let c = firewall_check(Some(false), 20777);
+        assert_eq!(c.status, Status::Unknown);
+        assert!(c.fix.contains("20777"));
+        assert_eq!(firewall_check(None, 20777).status, Status::Unknown);
+    }
+
+    /// No Windows (CI): ler os dispositivos não encrava nem rebenta.
+    #[cfg(windows)]
+    #[test]
+    fn windows_reads_audio_and_controllers() {
+        let t = std::time::Instant::now();
+        let a = crate::devices::read_audio();
+        let c = crate::devices::read_controllers();
+        eprintln!("áudio: {a:?}; comandos: {c:?} em {:?}", t.elapsed());
+        assert!(t.elapsed() < std::time::Duration::from_secs(10));
+    }
+}
