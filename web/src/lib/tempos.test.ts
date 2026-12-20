@@ -20,6 +20,8 @@ test("melhor volta só entre as válidas com tempo", () => {
 
 test("id da pista", () => {
   assert.equal(idPista("pista:5"), 5);
+  assert.equal(idPista("pista:1234"), 1234);
+  assert.equal(tempoVolta(59_999.6), "1:00.000");
   assert.equal(idPista("pista:?"), null);
   assert.equal(idPista("Portimão"), null);
 });

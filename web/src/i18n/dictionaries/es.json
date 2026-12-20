@@ -97,7 +97,7 @@
       "titulo": "Mis sesiones",
       "nenhuma": "Aún no hay sesiones. Vincula la app a tu cuenta y sal a pista: las vueltas llegan aquí después de cada sesión.",
       "erro": "No se han podido mostrar tus sesiones. Inténtalo de nuevo.",
-      "quando": "Cuándo",
+      "quando": "Recibida",
       "pista": "Circuito",
       "tipo": "Sesión",
       "voltas": "Vueltas",
@@ -105,7 +105,7 @@
       "voltasValidas": "{validas} válidas de {total}",
       "pistaId": "Circuito n.º {id}",
       "pistaDesconhecida": "Circuito desconocido",
-      "nota": "Los nombres de los circuitos llegarán pronto. La mejor vuelta solo cuenta vueltas válidas con el tiempo oficial del juego.",
+      "nota": "La fecha es la hora a la que la sesión llegó a la nube. Los nombres de los circuitos llegarán pronto. La mejor vuelta solo cuenta vueltas válidas con el tiempo oficial del juego.",
       "tipos": {
         "treino": "Libres",
         "qualificacao": "Clasificación",
@@ -113,6 +113,12 @@
         "corrida": "Carrera",
         "contra-relogio": "Contrarreloj"
       }
+    },
+    "nav": {
+      "rotulo": "Mi cuenta",
+      "sessoes": "Sesiones",
+      "pcs": "PC",
+      "ligar": "Vincular un PC"
     }
   }
 }

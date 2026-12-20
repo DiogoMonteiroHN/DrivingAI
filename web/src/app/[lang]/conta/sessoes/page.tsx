@@ -4,9 +4,12 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { supabaseServidor } from "@/lib/supabase";
 import { idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
 import { Cabecalho } from "../../cabecalho";
+import { NavConta } from "../navegacao";
 
 type Volta = { numero: number; tempo_ms: number | null; valida: boolean };
-type Sessao = { id: string; created_at: string; pista: string; tipo_sessao: string; laps: Volta[] };
+type Sessao = { id: string; created_at: string; jogo: string; pista: string; tipo_sessao: string; laps: Volta[] };
+
+const JOGOS: Record<string, string> = { "f1-25": "F1 25", iracing: "iRacing" };
 
 // As sessões do piloto que já chegaram à cloud (passo 2.3, parte 1), com as voltas.
 export default async function Sessoes({ params }: PageProps<"/[lang]/conta/sessoes">) {
@@ -20,10 +23,15 @@ export default async function Sessoes({ params }: PageProps<"/[lang]/conta/sesso
   if (supabase) {
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) redirect(`/${lang}/entrar?seguinte=/${lang}/conta/sessoes`);
+    // Como em "Os meus PCs": quem tem 2FA faz a verificação antes de ver a área da conta.
+    const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (nivel?.currentLevel === "aal1" && nivel.nextLevel === "aal2") {
+      redirect(`/${lang}/entrar/2fa?seguinte=/${lang}/conta/sessoes`);
+    }
     // Só as do próprio (a RLS também deixa ver as dos colegas de equipa: essas vão noutra página).
     const { data, error } = await supabase
       .from("sessions")
-      .select("id, created_at, pista, tipo_sessao, laps(numero, tempo_ms, valida)")
+      .select("id, created_at, jogo, pista, tipo_sessao, laps(numero, tempo_ms, valida)")
       .eq("user_id", u.user.id)
       .order("created_at", { ascending: false })
       .limit(50);
@@ -37,6 +45,7 @@ export default async function Sessoes({ params }: PageProps<"/[lang]/conta/sesso
       <Cabecalho lang={lang} d={d} />
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
         <h1 id="titulo" className="font-titulo text-4xl font-bold">{t.titulo}</h1>
+        <NavConta lang={lang} atual="sessoes" t={d.conta.nav} />
         {!supabase ? (
           <p className="text-lg text-texto-2">{d.conta.indisponivel}</p>
         ) : falhou ? (
@@ -45,7 +54,7 @@ export default async function Sessoes({ params }: PageProps<"/[lang]/conta/sesso
           <p className="text-lg text-texto-2">{t.nenhuma}</p>
         ) : (
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
-            <table className="w-full text-left" aria-labelledby="titulo">
+            <table className="w-full text-left">
               <thead>
                 <tr className="border-b border-linha-forte text-sm text-texto-3">
                   <th scope="col" className="p-2">{t.quando}</th>
@@ -62,7 +71,9 @@ export default async function Sessoes({ params }: PageProps<"/[lang]/conta/sesso
                   return (
                     <tr key={s.id} className="border-b border-linha">
                       <td className="p-2 whitespace-nowrap">{fmtData.format(new Date(s.created_at))}</td>
-                      <td className="p-2">{id === null ? t.pistaDesconhecida : t.pistaId.replace("{id}", String(id))}</td>
+                      <td className="p-2">
+                        {JOGOS[s.jogo] ?? s.jogo} · {id === null ? t.pistaDesconhecida : t.pistaId.replace("{id}", String(id))}
+                      </td>
                       <td className="p-2">{tipos[s.tipo_sessao] ?? s.tipo_sessao}</td>
                       <td className="p-2 text-right tabular-nums">
                         {t.voltasValidas.replace("{validas}", String(validas)).replace("{total}", String(s.laps.length))}

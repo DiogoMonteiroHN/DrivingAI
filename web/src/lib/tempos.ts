@@ -1,6 +1,7 @@
 /** Tempo de volta em m:ss.mmm (ex.: 1:23.456). Sem tempo: travessão. */
 export function tempoVolta(ms: number | null | undefined): string {
   if (ms == null || !Number.isFinite(ms) || ms <= 0) return "—";
+  ms = Math.round(ms);
   const m = Math.floor(ms / 60_000);
   const s = Math.floor((ms % 60_000) / 1000);
   const r = Math.round(ms % 1000);
@@ -13,8 +14,9 @@ export function melhorVolta(voltas: { tempo_ms: number | null; valida: boolean }
   return t.length ? Math.min(...t) : null;
 }
 
-/** "pista:5" → 5 (o nome atribui-se quando a tabela oficial estiver confirmada). */
+/** "pista:5" → 5. É o formato que a app envia (o id da pista no jogo; PLANO §4.36): o
+ *  nome atribui-se quando a tabela oficial de cada jogo estiver confirmada. */
 export function idPista(p: string): number | null {
-  const m = /^pista:(\d{1,3})$/.exec(p);
+  const m = /^pista:(\d{1,5})$/.exec(p);
   return m ? Number(m[1]) : null;
 }
