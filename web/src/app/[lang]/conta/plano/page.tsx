@@ -20,7 +20,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
   const conta = await exigirConta(lang, `/${lang}/conta/plano`);
   let sub: Sub | null = null;
   let configurado = false;
-  let planos = { pro_mensal: false, pro_anual: false };
+  let planos: Record<string, boolean> = { pro_mensal: false, pro_anual: false, equipa_mensal: false, equipa_anual: false };
   let falhou = false;
   if (conta) {
     const [a, e] = await Promise.all([
@@ -32,7 +32,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
     sub = (a.data as Sub | null) ?? null;
     configurado = e.status === 200 && e.corpo?.configurado === true;
     const p = e.corpo?.planos as Record<string, unknown> | undefined;
-    planos = { pro_mensal: p?.pro_mensal === true, pro_anual: p?.pro_anual === true };
+    planos = Object.fromEntries(["pro_mensal", "pro_anual", "equipa_mensal", "equipa_anual"].map((k) => [k, p?.[k] === true]));
   }
   const emCurso = sub && ["ativa", "teste", "pagamento_falhou"].includes(sub.estado);
   const data = (v: string | null) => (v ? new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: FUSO[lang] }).format(new Date(v)) : null);
@@ -61,6 +61,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
                     {(sub.cancelar_no_fim ? t.acabaEm : t.renovaEm).replace("{data}", data(sub.renova_em) ?? "")}
                   </p>
                 )}
+                {sub.plano === "pro" && <p className="text-sm text-texto-3">{t.mudarParaEquipa}</p>}
                 <form action={abrirPortal}>
                   <input type="hidden" name="lang" value={lang} />
                   <button type="submit" className={botao} disabled={!configurado}>{t.gerir}</button>
@@ -70,34 +71,44 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
               <p className="font-titulo text-3xl font-bold">{nomes.gratis}</p>
             )}
           </Cartao>
-          {!emCurso && (
-            <Cartao titulo={nomes.pro} idTitulo="pro">
-              <p className="text-texto-2">{t.proTexto}</p>
+          {!emCurso && (["pro", "equipa"] as const).map((plano) => (
+            <Cartao key={plano} titulo={nomes[plano]} idTitulo={plano}>
+              <p className="text-texto-2">{plano === "pro" ? t.proTexto : t.equipaTexto}</p>
               <ul className="list-disc pl-6 text-texto-2">
-                <li>{t.proVoz}</li>
-                <li>{t.proDebrief}</li>
+                {plano === "pro" ? (
+                  <>
+                    <li>{t.proVoz}</li>
+                    <li>{t.proDebrief}</li>
+                  </>
+                ) : (
+                  <>
+                    <li>{t.equipaLugares}</li>
+                    <li>{t.equipaColegas}</li>
+                  </>
+                )}
               </ul>
               {!configurado ? (
                 <p>{t.emPreparacao}</p>
               ) : (
                 <>
                   <p className="text-sm text-texto-3">{t.precoNoPagamento}</p>
+                  {!planos[`${plano}_mensal`] && !planos[`${plano}_anual`] && <p className="text-sm">{t.semPrecos}</p>}
                   <div className="flex flex-wrap gap-3">
                     {(["mensal", "anual"] as const).map((periodo) => (
                       <form key={periodo} action={abrirPagamento}>
                         <input type="hidden" name="lang" value={lang} />
+                        <input type="hidden" name="plano" value={plano} />
                         <input type="hidden" name="periodo" value={periodo} />
-                        <button type="submit" className={botao} disabled={!planos[`pro_${periodo}`]}>
-                          {(t.assinar as Record<string, string>)[periodo]}
+                        <button type="submit" className={botao} disabled={!planos[`${plano}_${periodo}`]}>
+                          {(plano === "pro" ? t.assinar : t.assinarEquipa as Record<string, string>)[periodo]}
                         </button>
                       </form>
                     ))}
                   </div>
                 </>
               )}
-              <p className="text-sm text-texto-3">{t.equipaEmBreve}</p>
             </Cartao>
-          )}
+          ))}
         </>
       )}
     </div>

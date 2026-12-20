@@ -83,7 +83,7 @@ export const en: TextosLegais = {
       },
       {
         t: "10. Software and brand",
-        p: ["The app's code is published under the FSL-1.1-ALv2 licence. The LapsMate name, logo and visual identity are ours. The cloud service is ours. [TO BE CONFIRMED with the lawyer: copyright holder of the code.]"],
+        p: ["The app's code is published under the FSL-1.1-ALv2 licence. The LapsMate name, logo and visual identity are ours. The cloud service is ours. [TO BE CONFIRMED with the lawyer: copyright holder of the code.]", "The real track layouts on the map come from OpenStreetMap (© OpenStreetMap contributors) and are available under the Open Database License (ODbL) 1.0. The layouts we prepared from it are not ours: they are under the same licence and anyone can download them at /dados/pistas-osm.json. More information at openstreetmap.org/copyright."],
       },
       {
         t: "11. Availability",
