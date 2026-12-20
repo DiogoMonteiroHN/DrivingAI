@@ -31,7 +31,7 @@ description: Esquema da base de dados Supabase (Postgres), Storage e Auth do Dri
 - `billing_details` (user_id, tipo [NIF|NIF-ES|IVA-UE|CPF|CNPJ], número, validado_por [digito|vies|brasilapi], validado_em, morada de faturação se diferente) — na primeira compra ou na conta; validação do número no servidor antes de emitir fatura
 - `public_profile_settings` (user_id, mostrar_melhor_volta, mostrar_ultima_volta, mostrar_licença, mostrar_datas, mostrar_país, pistas visíveis…) — tudo `false` por defeito
 - `sessions` (id, user_id, jogo, ano_regras, pista, carro, tipo_sessao, condicoes jsonb, criado_em)
-- `laps` (id, session_id, numero, tempo_ms, s1_ms, s2_ms, s3_ms, valida, ficheiro_storage, microsetores_ms)
+- `laps` (id, session_id, numero, tempo_ms, s1_ms, s2_ms, s3_ms, valida, ficheiro_storage, microsetores_ms, mapa)
 - `corner_metrics` (lap_id, curva, travagem_m, vmin_kmh, aceleracao_m, delta_ms)
 - `setups` (id, session_id, origem [jogo|ia], valores jsonb)
 - `licenses` (user_id, nivel, pontos, seguranca, ritmo, consistencia, estilo jsonb, publico bool, atualizado_em) + `license_events` (user_id, sessao, tipo [incidente_causado, contacto, volta_apagada, corrida_limpa, treino], pontos)
@@ -48,6 +48,12 @@ description: Esquema da base de dados Supabase (Postgres), Storage e Auth do Dri
 - A soma é exatamente `tempo_ms` (arredonda-se o tempo acumulado). A tabela verifica: 1 a 100 valores, 0 a 3 600 000, sem nulos, soma = `tempo_ms` (`public.microsetores_ok`).
 - O site só compara voltas válidas com a mesma contagem; volta ideal = soma dos melhores.
 - Sem microsetores a app não manda a chave (uma base de dados sem a coluna aceita a volta). Mesmo assim: a migração `20261220001600` entra antes da app que a usa.
+
+## laps.mapa (contrato com a app)
+
+- `{"pts": [[x, z], ...], "curvas": [[n, x, z], ...]}`: x e z em metros, as posições que o jogo publica (pacote Motion), um ponto a cada 10 m, ao décimo de metro. 10 a 2000 pontos; até 60 curvas, números 1–60 sem repetir, com a numeração de `corner_metrics`.
+- Só a volta que desenhou o mapa o leva (passou a ser a referência e as posições cobrem a volta toda). Só se insere; não se muda.
+- O site mostra o da melhor volta válida com mapa (senão o mais recente), com x para a direita e z para baixo, como no ecrã ao vivo.
 
 ## corner_metrics (contrato com a app)
 - `curva`: número da curva na volta de referência do engenheiro (a melhor volta válida na mesma condição), pela ordem na volta.

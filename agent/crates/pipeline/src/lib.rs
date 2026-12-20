@@ -83,6 +83,9 @@ pub struct ClosedLap {
     pub condition: Condition,
     /// Cada curva da referência medida nesta volta (vazio sem referência).
     pub corners: Vec<drivingai_engineer::CornerMetric>,
+    /// O mapa da pista, se esta volta o desenhou (passou a ser a referência e as posições
+    /// do jogo cobrem a volta toda). Curvas com a mesma numeração das medidas.
+    pub map: Option<TrackMap>,
 }
 
 /// Voltas fechadas guardadas por ler (as mais antigas saem primeiro).
@@ -322,6 +325,7 @@ impl Pipeline {
                 track_id: self.track_id,
                 session_kind: self.session_kind,
                 condition: self.coach.condition(),
+                map: None,
             });
             self.lap_condition.retain(|&(n, _)| n != lap.number);
             self.lap_condition
@@ -588,9 +592,12 @@ impl Pipeline {
                 next = d + 10.0;
             }
         }
-        let corners = self
-            .coach
-            .corners()
+        // A numeração das curvas fica a da sessão (a mesma das medidas por curva).
+        if self.session_corners.is_empty() {
+            self.session_corners = self.coach.corners().to_vec();
+        }
+        let fixas = drivingai_engineer::renumber_like(&self.session_corners, self.coach.corners());
+        let corners = fixas
             .iter()
             .filter_map(|c| {
                 path.iter()
@@ -598,7 +605,14 @@ impl Pipeline {
                     .map(|p| (c.number, p.1, p.2))
             })
             .collect();
-        self.hub.publish_map(&TrackMap { points, corners });
+        let map = TrackMap { points, corners };
+        self.hub.publish_map(&map);
+        if let Some(h) = self.held_lap.as_mut()
+            && h.lap.number == lap.number
+            && h.generation == self.generation
+        {
+            h.map = Some(map);
+        }
         self.map_version = self.map_version.wrapping_add(1);
         self.map_lap = Some((lap.number, lap.time_ms));
     }

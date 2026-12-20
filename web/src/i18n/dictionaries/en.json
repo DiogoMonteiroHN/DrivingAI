@@ -147,6 +147,13 @@
         "microLongo": "Mini-sector {n}",
         "eMelhor": "the best",
         "atras": "behind the best"
+      },
+      "mapa": {
+        "titulo": "Track map",
+        "texto": "Drawn from the car positions the game sends, on lap {volta}. The numbers are the turns in the corner-by-corner table.",
+        "partida": "Start/finish line",
+        "curvaLonga": "Turn {n}",
+        "descricao": "Track map drawn on lap {volta}, with {n} numbered turns."
       }
     },
     "nav": {
