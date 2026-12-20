@@ -35,7 +35,8 @@ LIMIAR = 0.75
 def normalizar(t: str, lingua: str) -> str:
     # Whisper escreve números em algarismos: passa-os a extenso para comparar
     # ("200m" → "200 m" → "duzentos m").
-    t = re.sub(r"\b(\d)\.(\d{2})\b", r"\1\2", t)  # Whisper (EN): "3.05" = 305
+    if lingua == "en-GB":
+        t = re.sub(r"\b(\d)\.(\d{2})\b", r"\1\2", t)  # Whisper escreve 305 como "3.05"
     t = re.sub(r"(\d)([^\W\d_])", r"\1 \2", t)
     t = re.sub(r"([^\W\d_])(\d)", r"\1 \2", t)  # "P2" → "P 2"
     t = re.sub(r"\d+", lambda m: por_extenso(int(m.group()), lingua) if int(m.group()) < 1000
@@ -58,7 +59,7 @@ def palavras_numero(lingua: str) -> dict[str, str]:
                 mapa[a] = a
                 mapa[b] = a
     # Grafias equivalentes (ex.: pt-BR aceita "catorze" e "quatorze").
-    for a, b in (("quatorze", "catorze"),):
+    for a, b in (("quatorze", "catorze"), ("un", "uno"), ("veintiun", "veintiuno")):
         if a in mapa or b in mapa:
             mapa[a] = mapa[b] = mapa.get(a) or mapa[b]
     return mapa

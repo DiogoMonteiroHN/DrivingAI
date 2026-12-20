@@ -1,6 +1,6 @@
 {
  "lingua": "es-ES",
- "custo_total_usd": 1.24919,
+ "custo_total_usd": 1.25003,
  "frases": {
   "brake.current.100": {
    "texto": "estás frenando en el cartel de cien.",
@@ -8089,17 +8089,17 @@
    "request_id": "78f6c3b7-5397-4107-abc7-611adaf6fe26"
   },
   "track.temp.21": {
-   "texto": "Pista a veintiuno grados.",
+   "texto": "Pista a veintiún grados.",
    "tipo": "fim",
-   "hash": "03d156fb8ed65878",
+   "hash": "4048d6f9113d4f32",
    "ficheiro": "track.temp.21.ogg",
-   "duracao_s": 1.829,
+   "duracao_s": 1.767,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
+   "modo": "individual",
    "data": "2026-12-20",
-   "custo_usd": 0.00131,
-   "request_id": "78f6c3b7-5397-4107-abc7-611adaf6fe26"
+   "custo_usd": 0.00084,
+   "request_id": "56128112-7e44-4223-b459-bdf78a93a4bc"
   },
   "track.temp.22": {
    "texto": "Pista a veintidós grados.",

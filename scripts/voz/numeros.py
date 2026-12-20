@@ -94,8 +94,11 @@ def por_extenso(n: int, lingua: str) -> str:
 def antes_de_nome(texto: str, lingua: str) -> str:
     """ES: 'uno' → 'un' antes de um substantivo masculino ("un segundo", "treinta y un
     grados"). Nas outras línguas fica igual."""
-    if lingua == "es-ES" and (texto == "uno" or texto.endswith(" uno")):
-        return texto[:-3] + "un"
+    if lingua == "es-ES":
+        if texto == "uno" or texto.endswith(" uno"):
+            return texto[:-3] + "un"
+        if texto.endswith("veintiuno"):
+            return texto[:-9] + "veintiún"
     return texto
 
 

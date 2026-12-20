@@ -521,7 +521,7 @@ frases:
   - {id: track.temp.18, tipo: fim, texto: "Pista a dieciocho grados."}
   - {id: track.temp.19, tipo: fim, texto: "Pista a diecinueve grados."}
   - {id: track.temp.20, tipo: fim, texto: "Pista a veinte grados."}
-  - {id: track.temp.21, tipo: fim, texto: "Pista a veintiuno grados."}
+  - {id: track.temp.21, tipo: fim, texto: "Pista a veintiún grados."}
   - {id: track.temp.22, tipo: fim, texto: "Pista a veintidós grados."}
   - {id: track.temp.23, tipo: fim, texto: "Pista a veintitrés grados."}
   - {id: track.temp.24, tipo: fim, texto: "Pista a veinticuatro grados."}
