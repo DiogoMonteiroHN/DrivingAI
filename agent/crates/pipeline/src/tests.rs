@@ -693,3 +693,25 @@ fn the_newest_button_events_are_kept() {
     assert_eq!(evs.len(), MAX_TALK_EVENTS);
     assert_eq!(evs.last(), Some(&PttEvent::TalkStart));
 }
+
+/// O ecrã ao vivo (25 Hz) não pode ficar mais caro a cada volta: numa sessão longa o
+/// custo de cada instantâneo deve ser parecido com o do início.
+/// Lento em debug (constrói 60 voltas): corre no CI em release (`--ignored`).
+#[test]
+#[ignore]
+fn live_snapshot_cost_does_not_grow_with_the_number_of_laps() {
+    fn cost(p: &Pipeline) -> std::time::Duration {
+        let t = std::time::Instant::now();
+        for _ in 0..500 {
+            std::hint::black_box(p.snapshot());
+        }
+        t.elapsed()
+    }
+    let (short, _) = run(&[TRACK; 4]);
+    let (long, _) = run(&[TRACK; 60]);
+    let (a, b) = (cost(&short), cost(&long));
+    assert!(
+        b < a * 4,
+        "4 voltas: {a:?}; 60 voltas: {b:?} por 500 instantâneos"
+    );
+}
