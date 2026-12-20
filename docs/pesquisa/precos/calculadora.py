@@ -79,19 +79,18 @@ LIMITES = {
 }
 GRATIS = dict(perguntas_ao_vivo=0, debriefs=4, turnos_por_debrief=1, setups=0, min_voz_cloud=0)
 
-# Preços escolhidos (20/12/2026): Pro 11,99 € e o resto derivado dele —
-# Equipa = 2,5 × Pro · lugar extra ≈ 2/3 do Pro · anual = 10 × mensal (2 meses grátis).
+# Preços atuais (20/12/2026) — os mesmos de PRECOS_FINAIS mais abaixo; anual = 10 × mensal.
 PLANOS = {  # preço com IVA incluído, em €
-    "Pro mensal":        dict(preco=11.99,  meses=1,  pilotos=1),
-    "Pro anual":         dict(preco=119.99, meses=12, pilotos=1),
-    "Equipa mensal":     dict(preco=29.99,  meses=1,  pilotos=3),
-    "Equipa anual":      dict(preco=299.99, meses=12, pilotos=3),
-    "Lugar extra (mês)": dict(preco=7.99,   meses=1,  pilotos=1),
-    "Lugar extra (ano)": dict(preco=79.99,  meses=12, pilotos=1),
-    "Fundador (Pro mês)": dict(preco=9.99,  meses=1,  pilotos=1),   # primeiros 50 pilotos
-    "Fundador (Pro ano)": dict(preco=99.99, meses=12, pilotos=1),
-    "Fundador (Eq. mês)": dict(preco=24.99, meses=1,  pilotos=3),   # primeiras 20 equipas
-    "Fundador (Eq. ano)": dict(preco=249.99, meses=12, pilotos=3),
+    "Pro mensal":         dict(preco=11.99,  meses=1,  pilotos=1),
+    "Pro anual":          dict(preco=119.99, meses=12, pilotos=1),
+    "Equipa mensal":      dict(preco=30.90,  meses=1,  pilotos=3),
+    "Equipa anual":       dict(preco=309.00, meses=12, pilotos=3),
+    "Lugar extra (mês)":  dict(preco=10.99,  meses=1,  pilotos=1),
+    "Lugar extra (ano)":  dict(preco=119.99, meses=12, pilotos=1),
+    "Fundador (Pro mês)": dict(preco=10.99,  meses=1,  pilotos=1),   # primeiros 50 pilotos
+    "Fundador (Pro ano)": dict(preco=119.99, meses=12, pilotos=1),
+    "Fundador (Eq. mês)": dict(preco=27.90,  meses=1,  pilotos=3),   # primeiras 20 equipas
+    "Fundador (Eq. ano)": dict(preco=289.00, meses=12, pilotos=3),
 }
 
 
