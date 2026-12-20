@@ -34,7 +34,7 @@ export async function LayoutPainel({ lang: l, children }: { lang: string; childr
   });
   const direita = pessoa ? (
     <>
-      <MenuAvisos t={t} itens={avisos} />
+      <MenuAvisos t={t} itens={avisos} porLer={pessoa.novidades.porLer} />
       <MenuPerfil lang={lang} nome={pessoa.nome} plano={pessoa.plano ? planos[pessoa.plano] ?? null : null}
         tema={temaValido(jar.get(COOKIE_TEMA)?.value)}
         t={{ ...t, idioma: d.nav.language, toLight: d.nav.toLight, toDark: d.nav.toDark }} />

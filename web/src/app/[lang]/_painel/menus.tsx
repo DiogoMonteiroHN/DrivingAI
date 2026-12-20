@@ -6,7 +6,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Bell, ChevronDown, House, LogOut } from "lucide-react";
 import { HTML_LANG, LOCALES, NOME_LINGUA, type Locale, type Tema } from "@/i18n/config";
 import { BotaoTema } from "../tema";
-import { marcarAvisosLidos, sair } from "./acoes";
+import { marcarTodosAvisosLidos, sair } from "./acoes";
 import { TRACO } from "./icones";
 
 /** Menu que abre por baixo de um botão. Fecha com Escape, com um clique fora ou ao mudar
@@ -63,12 +63,11 @@ function MenuSuspenso({ botao, rotulo, children, className = "", aoAbrir }: {
 
 export type ItemAviso = { id: number; texto: string; href: string | null; quando: string; lido: boolean };
 
-/** Avisos (sino): os mais recentes, os por ler marcados. Ao abrir, ficam lidos. O número
- *  conta só os por ler que estão na lista (os que se podem ver e limpar). */
-export function MenuAvisos({ t, itens }: {
-  t: { avisos: string; semAvisos: string; novo: string }; itens: ItemAviso[];
+/** Avisos (sino): os mais recentes, os por ler marcados. O número é o total por ler; ao
+ *  abrir, ficam todos lidos (marcar_todos_avisos_lidos). */
+export function MenuAvisos({ t, itens, porLer }: {
+  t: { avisos: string; semAvisos: string; novo: string }; itens: ItemAviso[]; porLer: number;
 }) {
-  const porLer = itens.filter((a) => !a.lido).length;
   const [novos, setNovos] = useState(porLer);
   const [porLerAgora, setPorLerAgora] = useState(porLer);
   // Contagem nova vinda do servidor (ex.: depois de abrir um módulo): recomeça daí.
@@ -77,10 +76,9 @@ export function MenuAvisos({ t, itens }: {
     setNovos(porLer);
   }
   function abriu() {
-    const ids = itens.filter((a) => !a.lido).map((a) => a.id);
-    if (ids.length === 0) return;
+    if (novos === 0) return;
     setNovos(0);
-    void marcarAvisosLidos(ids);
+    void marcarTodosAvisosLidos();
   }
   return (
     <MenuSuspenso rotulo={novos > 0 ? `${t.avisos} (${novos})` : t.avisos} className="relative" aoAbrir={abriu}
