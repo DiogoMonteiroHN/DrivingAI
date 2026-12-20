@@ -745,6 +745,52 @@
       "pedidoTitulo": "Como está a correr?",
       "pedidoTexto": "Já usas o LapsMate há mais de 30 dias. Dás-nos a tua avaliação? Demora um minuto, e pode ser negativa.",
       "pedidoBotao": "Avaliar"
+    },
+    "plano": {
+      "titulo": "O meu plano",
+      "atual": "Plano atual",
+      "modoTeste": "Pagamentos em modo de teste: nenhum cartão é cobrado.",
+      "pagamentoOk": "Se concluíste o pagamento, o plano muda assim que o Stripe o confirmar (normalmente em segundos).",
+      "pagamentoCancelado": "Pagamento cancelado. Nada foi cobrado.",
+      "nomes": {
+        "gratis": "Grátis",
+        "pro": "Pro",
+        "equipa": "Equipa"
+      },
+      "estados": {
+        "ativa": "Ativo",
+        "teste": "Em período de teste",
+        "pagamento_falhou": "Pagamento em falta: atualiza o cartão",
+        "cancelada": "Cancelado"
+      },
+      "periodos": {
+        "mensal": "mensal",
+        "anual": "anual"
+      },
+      "renovaEm": "Renova a {data}.",
+      "acabaEm": "Termina a {data} e não renova.",
+      "gerir": "Gerir subscrição",
+      "proTexto": "O que o Pro acrescenta ao plano grátis:",
+      "proVoz": "a voz do engenheiro gerada na hora (ElevenLabs), além das frases gravadas;",
+      "proDebrief": "o debrief por conversa com o engenheiro depois de cada sessão.",
+      "emPreparacao": "Os pagamentos ainda estão em preparação.",
+      "precoNoPagamento": "O preço, os impostos e a renovação aparecem no passo seguinte, antes de pagares.",
+      "assinar": {
+        "mensal": "Assinar o Pro (mensal)",
+        "anual": "Assinar o Pro (anual)"
+      },
+      "equipaEmBreve": "O plano Equipa chega em breve.",
+      "erros": {
+        "em_preparacao": "Os pagamentos ainda estão em preparação.",
+        "ja_tem": "Já tens uma subscrição em curso.",
+        "pais": "Ainda não vendemos no país da tua morada.",
+        "sem_cliente": "Ainda não tens nenhum pagamento para gerir.",
+        "muitas": "Demasiados pedidos. Tenta daqui a uma hora.",
+        "sessao": "A sessão terminou. Entra outra vez.",
+        "falhou": "Não foi possível abrir o pagamento. Tenta mais tarde.",
+        "perfil": "Para pagar precisas de acabar o registo (perfil e morada).",
+        "falhouPortal": "Não foi possível abrir a gestão da subscrição. Tenta mais tarde."
+      }
     }
   },
   "painel": {
@@ -771,7 +817,8 @@
       "licenca": "Licença",
       "equipa": "Equipa",
       "pcs": "Os meus PCs",
-      "admin": "Super Admin"
+      "admin": "Super Admin",
+      "plano": "O meu plano"
     },
     "paginas": {
       "sessoes": "Todas as sessões",
@@ -799,7 +846,8 @@
       "campeonatos": "Campeonatos",
       "campeonatosAdmin": "Campeonatos",
       "avaliacao": "Avaliar o LapsMate",
-      "avaliacoes": "Avaliações"
+      "avaliacoes": "Avaliações",
+      "plano": "O meu plano"
     },
     "planos": {
       "gratis": "Plano grátis",

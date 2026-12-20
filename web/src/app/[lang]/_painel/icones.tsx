@@ -12,6 +12,7 @@ export const ICONE_MODULO: Record<IdModulo, LucideIcon> = {
   sessoes: Timer,
   licenca: IdCard,
   equipa: Users,
+  plano: CreditCard,
   pcs: Monitor,
   admin: ShieldCheck,
 };
@@ -27,6 +28,7 @@ export const ICONE_PAGINA: Record<IdPagina, LucideIcon> = {
   convites: UserPlus,
   avaliacao: MessageSquare,
   paginaPublica: Eye,
+  plano: CreditCard,
   equipa: Users,
   pcs: Monitor,
   ligar: Link,
