@@ -25,14 +25,14 @@ modelos:
   speed.insteadof: not {n}.
   throttle.earlier: full throttle {n} metres earlier.
   sector: Sector {n},
-  delta.minus: down {n} tenth.
-  delta.minus.pl: down {n} tenths.
-  delta.plus: up {n} tenth.
-  delta.plus.pl: up {n} tenths.
-  delta.minus.s: down {n} second.
-  delta.minus.s.pl: down {n} seconds.
-  delta.plus.s: up {n} second.
-  delta.plus.s.pl: up {n} seconds.
+  delta.minus: "{n} tenth quicker."
+  delta.minus.pl: "{n} tenths quicker."
+  delta.plus: "{n} tenth slower."
+  delta.plus.pl: "{n} tenths slower."
+  delta.minus.s: "{n} second quicker."
+  delta.minus.s.pl: "{n} seconds quicker."
+  delta.plus.s: "{n} second slower."
+  delta.plus.s.pl: "{n} seconds slower."
   flag.yellow: Yellow flag in sector {n}.
   flag.dyellow: Double yellows in sector {n}.
   lap.end: lap {n}.
@@ -136,7 +136,7 @@ fixas:
   plan.start_hard: We start on the hards.
   plan.b_rain: "Plan B: if it rains, we box for inters."
   plan.sc_pit: "Safety Car: good time to pit."
-  mode.quali: Quali mode.
+  mode.quali: Qualifying mode.
   mode.race: Race mode.
   mode.save_tyres: Look after the tyres, smooth on exit.
   mode.save_fuel: Save fuel, lift and coast into the braking zones.
@@ -198,5 +198,5 @@ fixas:
   prefs.mode.poupar_combustivel: "Fuel-saving mode."
   prefs.mode.atacar: "Attack mode."
   prefs.mode.defender: "Defend mode."
-  prefs.straights_only: "Understood, I'll only talk on the straights."
-  prefs.corners_too: "Understood, I'll talk in the corners too."
+  prefs.straights_only: "Copy, I'll only talk on the straights."
+  prefs.corners_too: "Copy, I'll talk in the corners too."
