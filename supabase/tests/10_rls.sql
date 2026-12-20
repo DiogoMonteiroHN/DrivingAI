@@ -281,13 +281,14 @@ rollback;
 begin;
 select pg_temp.as_user(null);
 do $$ begin
-  assert pg_temp.fails($q$select public.is_teammate('00000000-0000-0000-0000-00000000000b')$q$), 'anónimo chama is_teammate';
+  assert pg_temp.fails($q$select public.teammate_ids()$q$), 'anónimo chama teammate_ids';
 end $$;
 rollback;
 begin;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 do $$ begin
-  assert not public.is_teammate('00000000-0000-0000-0000-00000000000b'), 'is_teammate revela colegas de terceiros';
+  assert cardinality(public.teammate_ids()) = 0, 'teammate_ids revela colegas de terceiros';
+  assert public.teammates_since() = '{}'::jsonb, 'teammates_since revela colegas de terceiros';
   assert not public.is_team_member('10000000-0000-0000-0000-000000000001'), 'is_team_member revela equipas de terceiros';
   -- mover volta própria para a sessão de outro
   assert pg_temp.fails($q$update public.laps set session_id = '20000000-0000-0000-0000-00000000000b' where user_id = '00000000-0000-0000-0000-00000000000c'$q$)
@@ -362,5 +363,69 @@ do $$ begin
     'R13: o piloto escolhe created_at do pedido de língua';
 end $$;
 rollback;
+
+-- ---------------- Secção A: supabase/tests/10_rls.sql ----------------
+
+-- R14. O servidor valida a morada com o papel postgres (ligação direta à base, função
+--      security definer, SQL do painel, pg_cron): a validação não pode ser apagada.
+--      Hoje: reset_address_validation só reconhece current_user = 'service_role'. (FALHA)
+begin;
+update public.addresses set rua = 'Rua Confirmada', validada_em = now(), fonte = 'photon'
+  where user_id = '00000000-0000-0000-0000-00000000000c';
+do $$ begin
+  assert (select validada_em is not null and fonte = 'photon' from public.addresses
+          where user_id = '00000000-0000-0000-0000-00000000000c'),
+    'R14: a validação feita pelo servidor (papel postgres) foi apagada pelo próprio trigger';
+end $$;
+rollback;
+
+-- R15. Quem volta à equipa recomeça a contar no momento real em que volta, não no início
+--      da transação (now()): uma sessão feita enquanto estava fora não pode ficar visível.
+--      (FALHA; nit — só com transações longas do servidor)
+begin;
+select pg_sleep(0.05);
+-- Sessão do Duarte criada (noutra ligação, já confirmada) enquanto ainda está fora.
+insert into public.sessions (id, user_id, jogo, ano_regras, pista, carro, tipo_sessao, created_at) values
+  ('40000000-0000-0000-0000-00000000000d', '00000000-0000-0000-0000-00000000000d', 'f1-25', 2026,
+   'Monza', 'F1', 'treino', clock_timestamp());
+select pg_sleep(0.05);
+update public.team_members set left_at = null where user_id = '00000000-0000-0000-0000-00000000000d';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  assert not exists (select 1 from public.sessions where id = '40000000-0000-0000-0000-00000000000d'),
+    'R15: joined_at = now() (início da transação) mostra sessões feitas antes de voltar à equipa';
+end $$;
+rollback;
+
+-- R16 (regressão, passa hoje). Várias equipas em comum: conta a mais antiga das que
+--      estão ativas para os dois; ao sair dessa, volta a contar a outra.
+begin;
+insert into public.teams (id, nome, owner_id) values
+  ('10000000-0000-0000-0000-000000000002', 'Equipa Y', '00000000-0000-0000-0000-00000000000a');
+insert into public.team_members (team_id, user_id, papel, joined_at) values
+  ('10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000a', 'dono', '2019-01-01'),
+  ('10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000b', 'membro', '2019-06-01');
+insert into public.sessions (id, user_id, jogo, ano_regras, pista, carro, tipo_sessao, created_at) values
+  ('40000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000000b', 'f1-25', 2026, 'Monza', 'F1', 'treino', '2019-03-01'),
+  ('40000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-00000000000b', 'f1-25', 2026, 'Monza', 'F1', 'treino', '2019-07-01');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  assert ((select public.teammates_since()) ->> '00000000-0000-0000-0000-00000000000b')::timestamptz
+         = '2019-06-01', 'R16: teammates_since não é o mais cedo das equipas em comum';
+  assert not exists (select 1 from public.sessions where id = '40000000-0000-0000-0000-0000000000b1'),
+    'R16: sessão de antes de o Bruno entrar na equipa Y visível';
+  assert exists (select 1 from public.sessions where id = '40000000-0000-0000-0000-0000000000b2'),
+    'R16: sessão feita enquanto equipa Y invisível';
+end $$;
+reset role;
+update public.team_members set left_at = now()
+  where team_id = '10000000-0000-0000-0000-000000000002' and user_id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  assert not exists (select 1 from public.sessions where id = '40000000-0000-0000-0000-0000000000b2'),
+    'R16: depois de sair da equipa Y, a equipa X (mais recente) ainda mostra o histórico da Y';
+end $$;
+rollback;
+
 
 select 'RLS: todos os testes passaram' as resultado;

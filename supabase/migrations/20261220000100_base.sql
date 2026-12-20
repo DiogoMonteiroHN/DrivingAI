@@ -90,10 +90,12 @@ create trigger addresses_country_open
 -- não pode mudá-la para outro país fechado.
 
 -- Morada mudada por quem não é o servidor deixa de estar validada.
+-- (Só quem tem privilégios muda validada_em: se o pedido não a mudou e mudou a morada,
+-- deixa de estar validada — funcione o servidor com que papel funcionar.)
 create function public.reset_address_validation() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  if current_user <> 'service_role'
+  if new.validada_em is not distinct from old.validada_em
      and (new.rua, new.numero, new.complemento, new.codigo_postal, new.localidade, new.regiao, new.pais)
          is distinct from
          (old.rua, old.numero, old.complemento, old.codigo_postal, old.localidade, old.regiao, old.pais) then
@@ -182,7 +184,7 @@ create function public.team_rejoin() returns trigger
 language plpgsql set search_path = '' as $$
 begin
   if old.left_at is not null and new.left_at is null then
-    new.joined_at := now();
+    new.joined_at := clock_timestamp();  -- não o início de uma transação longa
   end if;
   return new;
 end $$;
@@ -190,38 +192,6 @@ end $$;
 create trigger team_members_rejoin
   before update of left_at on public.team_members
   for each row execute function public.team_rejoin();
-
--- Colegas de equipa ATUAIS (os dois sem left_at). security definer: lê team_members sem
--- passar pela RLS dessa tabela (evita recursão) e só devolve sim/não.
-create function public.is_teammate(other uuid) returns boolean
-language sql stable security definer set search_path = '' as $$
-  select exists (
-    select 1
-    from public.team_members m1
-    join public.team_members m2 using (team_id)
-    where m1.user_id = (select auth.uid())
-      and m2.user_id = other
-      and m1.left_at is null
-      and m2.left_at is null
-  )
-$$;
-
--- Colegas de equipa ATUAIS desde antes de `at` (os dois já eram membros nesse momento):
--- a equipa vê o que se fez enquanto equipa, não o histórico de antes de entrar.
-create function public.is_teammate_at(other uuid, at timestamptz) returns boolean
-language sql stable security definer set search_path = '' as $$
-  select exists (
-    select 1
-    from public.team_members m1
-    join public.team_members m2 using (team_id)
-    where m1.user_id = (select auth.uid())
-      and m2.user_id = other
-      and m1.left_at is null
-      and m2.left_at is null
-      and m1.joined_at <= at
-      and m2.joined_at <= at
-  )
-$$;
 
 -- Para a RLS ser rápida: calculados UMA vez por pedido (InitPlan), não por linha.
 -- Ids dos colegas atuais, e desde quando cada um é colega (o mais tardio dos dois).
@@ -374,8 +344,8 @@ alter default privileges in schema public revoke all on sequences from anon, aut
 alter default privileges in schema public revoke execute on functions from public, anon, authenticated;
 -- O "executável por todos" das funções é uma regra global (não por esquema).
 alter default privileges revoke execute on functions from public;
-grant execute on function public.is_teammate(uuid), public.is_teammate_at(uuid, timestamptz),
-  public.is_team_member(uuid), public.teammate_ids(), public.teammates_since() to authenticated;
+grant execute on function public.is_team_member(uuid), public.teammate_ids(), public.teammates_since()
+  to authenticated;
 
 -- Países e zonas: leitura pública (o site mostra onde estamos disponíveis).
 grant select on public.zones, public.countries to anon, authenticated;
