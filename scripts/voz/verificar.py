@@ -36,6 +36,7 @@ def normalizar(t: str, lingua: str) -> str:
     # Whisper escreve números em algarismos: passa-os a extenso para comparar
     # ("200m" → "200 m" → "duzentos m").
     t = re.sub(r"(\d)([^\W\d_])", r"\1 \2", t)
+    t = re.sub(r"([^\W\d_])(\d)", r"\1 \2", t)  # "P2" → "P 2"
     t = re.sub(r"\d+", lambda m: por_extenso(int(m.group()), lingua) if int(m.group()) < 1000
                else m.group(), t)
     t = unicodedata.normalize("NFKD", t.lower())
@@ -90,7 +91,7 @@ def main() -> None:
     from faster_whisper import WhisperModel
 
     man = json.loads((PASTA_VOZ / a.lingua / "manifest.json").read_text(encoding="utf-8"))
-    filtros = [x for x in a.ids.split(",") if x]
+    filtros = [x.strip() for x in a.ids.split(",") if x.strip()]
     modelo = WhisperModel(a.modelo, device="cpu", compute_type="int8")
     mapa = palavras_numero(a.lingua)
     suspeitos, total = {}, 0

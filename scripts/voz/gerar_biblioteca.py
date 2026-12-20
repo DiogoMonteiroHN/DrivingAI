@@ -78,7 +78,9 @@ class LimiteAtingido(RuntimeError):
 
 class Orcamento:
     """Custo real de toda a execução (todas as línguas), somado logo a seguir a cada
-    pedido pago. Nenhum pedido novo é feito depois de chegar ao limite."""
+    pedido pago. Nenhum pedido novo é feito depois de chegar ao limite. Com pedidos em
+    paralelo, o limite pode ser passado pelos que já estavam a caminho (no máximo
+    MAX_PARALELO lotes, ~0,06 $)."""
 
     def __init__(self, limite_usd: float):
         self.limite = limite_usd
@@ -168,15 +170,29 @@ def gerar_mp3(texto: str, voz: dict, scene: str, chave: str,
         if tentativa:
             time.sleep(min(2 ** tentativa, 30))
         orcamento.antes_de_pedir()
+        estimativa = len(texto) * CUSTO_POR_CARACTER_USD
         try:
             r = _pedido(f"{API}/{MODELO}", corpo, chave)
         except urllib.error.HTTPError as e:
-            ultimo_erro = f"HTTP {e.code}"
+            # 429/5xx: o pedido não foi aceite, pode repetir-se. Outros códigos: parar.
+            if e.code == 429 or e.code >= 500:
+                ultimo_erro = f"HTTP {e.code}"
+                continue
+            raise RuntimeError(f"HTTP {e.code}") from e
+        except urllib.error.URLError as e:
+            if isinstance(e.reason, (TimeoutError, OSError)) and "timed out" in str(e.reason):
+                # Pode ter sido aceite (e cobrado): não repete; conta a estimativa.
+                orcamento.somar(estimativa)
+                raise RuntimeError("sem resposta ao pedido (pode ter sido cobrado)") from e
+            ultimo_erro = type(e).__name__  # ligação recusada/DNS: não chegou a ser enviado
             continue
-        except (urllib.error.URLError, TimeoutError, ValueError, OSError) as e:
-            ultimo_erro = type(e).__name__
-            continue
-        custo = float((r.get("cost") or {}).get("amount_usd") or 0.0)
+        except (TimeoutError, ValueError, OSError) as e:
+            orcamento.somar(estimativa)
+            raise RuntimeError(f"resposta ao pedido inválida ({type(e).__name__}; "
+                               "pode ter sido cobrado)") from e
+        custo_api = (r.get("cost") or {}).get("amount_usd")
+        # Sem custo na resposta, conta a estimativa (o limite tem de travar na mesma).
+        custo = float(custo_api) if custo_api is not None else estimativa
         orcamento.somar(custo)
         rid = str(r.get("request_id") or r.get("id") or "")
         if not RID_VALIDO.match(rid):
@@ -228,9 +244,9 @@ def codec(f: Path) -> str:
     r = subprocess.run(
         ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries",
          "stream=codec_name", "-of", "default=nw=1:nk=1", str(f)],
-        check=True, capture_output=True, text=True,
+        check=False, capture_output=True, text=True,
     )
-    return r.stdout.strip()
+    return r.stdout.strip()  # vazio se o ficheiro estiver estragado
 
 
 def converter(origem: Path, ogg: Path, filtrar: bool = True) -> float:
@@ -351,7 +367,8 @@ def processar(lingua: str, args, orcamento: Orcamento) -> float:
         atual = manifesto["frases"].get(f["id"])
         if args.regravar:
             # Áudio com defeito: o original guardado também o tem; põe-no de lado
-            # (fica em .bruto/<lingua>/descartados/) para forçar um pedido novo.
+            # (fica em .bruto/<lingua>/descartados/) para forçar um pedido novo. Se a
+            # execução falhar depois disto, o original continua em descartados/.
             for ext in ("mp3", "wav"):
                 b = PASTA_BRUTO / lingua / f"{h}.{ext}"
                 if b.exists() and not args.simular:
@@ -382,9 +399,12 @@ def processar(lingua: str, args, orcamento: Orcamento) -> float:
             if b.exists():
                 bruto = b
                 break
-        e["duracao_s"] = converter(bruto, ogg) if bruto else converter(ogg, ogg, filtrar=False)
-    if a_converter:
-        manifesto["frases"] = dict(sorted(manifesto["frases"].items()))
+        try:
+            e["duracao_s"] = (converter(bruto, ogg) if bruto
+                              else converter(ogg, ogg, filtrar=False))
+        except subprocess.CalledProcessError:
+            print(f"  ✗ {i}: não converteu (ficheiro estragado?); fica como estava", flush=True)
+            continue
         tmp = fich_manifesto.with_suffix(".tmp")
         tmp.write_text(json.dumps(manifesto, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         tmp.replace(fich_manifesto)

@@ -1,7 +1,7 @@
 """Cobertura da biblioteca de voz: que frases de cada catálogo têm áudio gravado e atual.
 
 Uma frase conta como gravada quando está no manifest com o mesmo hash (texto, voz e cena
-iguais aos do catálogo) e o ficheiro existe. Não gasta nada nem usa a rede.
+iguais aos do catálogo) e o ficheiro existe no formato atual (Vorbis). Não gasta nada nem usa a rede.
 
 Uso:  python3 scripts/voz/verificar_cobertura.py [--lingua pt-PT] [--json]
 Sai com código 1 se faltar áudio em alguma língua.
@@ -15,7 +15,13 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gerar_biblioteca import PASTA_VOZ, carregar_catalogo, hash_pedaco
+from gerar_biblioteca import (
+    CODEC_NOME,
+    PASTA_VOZ,
+    carregar_catalogo,
+    codec,
+    hash_pedaco,
+)
 
 
 def cobertura(lingua: str) -> dict:
@@ -29,6 +35,7 @@ def cobertura(lingua: str) -> dict:
             (e := man.get(f["id"]))
             and e.get("hash") == hash_pedaco(f["texto"], voz, scene)
             and (PASTA_VOZ / lingua / e["ficheiro"]).exists()
+            and codec(PASTA_VOZ / lingua / e["ficheiro"]) == CODEC_NOME
         )
     ]
     total = len(cat["frases"])
