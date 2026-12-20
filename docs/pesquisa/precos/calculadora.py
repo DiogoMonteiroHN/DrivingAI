@@ -80,7 +80,10 @@ PLANOS = {  # preço com IVA incluído, em €
     "Equipa anual":      dict(preco=299.99, meses=12, pilotos=3),
     "Lugar extra (mês)": dict(preco=7.99,   meses=1,  pilotos=1),
     "Lugar extra (ano)": dict(preco=79.99,  meses=12, pilotos=1),
-    "Fundador (Pro mês)": dict(preco=9.99,  meses=1,  pilotos=1),
+    "Fundador (Pro mês)": dict(preco=9.99,  meses=1,  pilotos=1),   # primeiros 50 pilotos
+    "Fundador (Pro ano)": dict(preco=99.99, meses=12, pilotos=1),
+    "Fundador (Eq. mês)": dict(preco=24.99, meses=1,  pilotos=3),   # primeiras 20 equipas
+    "Fundador (Eq. ano)": dict(preco=249.99, meses=12, pilotos=3),
 }
 
 
@@ -120,7 +123,7 @@ def main():
     custos = tabela({}, True)
     print("\nComparação — preços +40 % (Pro 16,79 / Equipa 41,99), IA OTIMIZADA:")
     tabela({"Pro mensal": 16.79, "Pro anual": 167.99, "Equipa mensal": 41.99, "Equipa anual": 419.99,
-            "Lugar extra (mês)": 11.19, "Lugar extra (ano)": 111.99, "Fundador (Pro mês)": 13.99}, True)
+            "Lugar extra (mês)": 11.19, "Lugar extra (ano)": 111.99, "Fundador (Pro mês)": 13.99, "Fundador (Pro ano)": 139.99, "Fundador (Eq. mês)": 34.99, "Fundador (Eq. ano)": 349.99}, True)
 
     fixos = sum(FIXOS_USD.values()) * USD_EUR
     print(f"\nCustos fixos: {fixos:.0f} €/mês")

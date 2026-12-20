@@ -12,7 +12,8 @@
 | **Equipa** (3 pilotos) | **29,99 €** | **299,99 €** (≈ 25 €/mês) | 10,00 € | ~73 % mensal / ~68 % anual |
 | Lugar extra (Equipa) | **7,99 €** | **79,99 €** | — | ~66 % mensal / ~60 % anual |
 | Pacote de voz extra (60 min) | **7,99 €** (uma vez) | — | — | ~26 % (ver §4) |
-| Preço de fundador (Pro, opcional) | **9,99 €** | 99,99 € | — | ~73 % |
+| **Fundador Pro** — só os **primeiros 50 pilotos** | **9,99 €** | **99,99 €** | 9,99 € | ~73 % mensal / ~68 % anual |
+| **Fundador Equipa** — só as **primeiras 20 equipas** | **24,99 €** | **249,99 €** | 8,33 € | ~68 % mensal / ~62 % anual |
 
 \* Margem bruta = (preço sem IVA − comissões Stripe − custo de IA e dados) ÷ (preço sem IVA − Stripe), para um piloto de uso "típico", com o encaminhamento e os limites da §4. Não inclui custos fixos nem marketing.
 
@@ -23,13 +24,16 @@
 | **Equipa = 2,5 × Pro** (3 pilotos pelo preço de 2,5) | 2,5 × 11,99 € = 29,98 € | 29,99 € |
 | Equipa anual = 10 × Equipa mensal | 10 × 29,99 € | 299,99 € |
 | **Lugar extra ≈ ⅔ do Pro** (mais barato que um Pro, mas sem tornar a Equipa de 4 mais barata que 2 × Pro) | ⅔ × 11,99 € = 7,99 € | 7,99 € / 79,99 € por ano |
-| **Fundador ≈ −17 %** do Pro, só para a beta | 11,99 € − 2 € | 9,99 € / 99,99 € por ano |
+| **Fundador Pro ≈ −17 %** do Pro, primeiros 50 lugares | 11,99 € − 2 € | 9,99 € / 99,99 € por ano |
+| **Fundador Equipa = 2,5 × Fundador Pro**, primeiras 20 equipas | 2,5 × 9,99 € = 24,98 € | 24,99 € / 249,99 € por ano |
 | **Pacote de voz** = custo de 60 min (~4,48 €) + IVA + Stripe + margem pequena | — | 7,99 € |
 
 **Notas:**
 - Ficamos no mesmo intervalo dos concorrentes diretos (§3): acima do Track Titan Plus (~7,5 €), ao nível do topo do trophi.ai e do Coach Dave Delta (~11–12 €).
 - Pilotos intensos continuam a dar margem: ~5,74 €/mês no Pro mensal e ~4,41 € no anual (com os limites da §4).
 - Os planos anuais têm menos margem (mais desconto e o dinheiro entra antes), mas reduzem as desistências; não descer abaixo de "2 meses grátis".
+- **Preço de fundador (decidido):** 9,99 €/mês para os **primeiros 50 pilotos Pro** e 24,99 €/mês para as **primeiras 20 equipas**, mantido enquanto a subscrição estiver ativa (se cancelar, perde-o). Lugares extra das equipas fundadoras ao preço normal (7,99 €). No pior caso (50 Pro + 20 Equipas, todos fundadores) deixamos de faturar ~163 €/mês sem IVA face ao preço normal (50 × 2 € + 20 × 5 €, sem IVA) — custo pequeno para ganhar os primeiros clientes e testemunhos reais.
+  - No site: mostrar quantos lugares de fundador faltam **só com o número real** (contado no Super Admin), nunca inventado.
 - Uma Equipa com 4 pilotos custa 29,99 € + 7,99 € = 37,98 €/mês (9,50 € por piloto).
 - O teste de +40 % (Pro 16,79 €) dava ~84 % de margem mas ficava bem acima da concorrência; foi posto de parte. A comparação continua na calculadora.
 
@@ -65,7 +69,10 @@ Onde vai o dinheiro (típico, otimizado): voz do debrief na cloud 1,12 € · de
 | Equipa anual | 299,99 | 19,63 | 17,73 | 13,44 | 9,34 | 68 % |
 | Lugar extra (mês) | 7,99 | 6,03 | 5,40 | 3,97 | 2,60 | 66 % |
 | Lugar extra (ano) | 79,99 | 5,22 | 4,59 | 3,16 | 1,79 | 60 % |
-| Fundador (Pro mês) | 9,99 | 7,60 | 6,97 | 5,54 | 4,17 | 73 % |
+| Fundador Pro (mês) | 9,99 | 7,60 | 6,97 | 5,54 | 4,17 | 73 % |
+| Fundador Pro (ano) | 99,99 | 6,53 | 5,90 | 4,47 | 3,10 | 68 % |
+| Fundador Equipa (mês) | 24,99 | 19,39 | 17,50 | 13,21 | 9,10 | 68 % |
+| Fundador Equipa (ano) | 249,99 | 16,35 | 14,46 | 10,17 | 6,06 | 62 % |
 
 Sem o encaminhamento para o Haiku e sem limites, o piloto intenso custa ~8,33 €/mês e dá **prejuízo** em quase todos os planos — os limites da §4 são obrigatórios.
 
@@ -120,7 +127,7 @@ Nota: os preços em dólares dos concorrentes normalmente **não incluem IVA**; 
 | Uso por piloto (debriefs, minutos, tokens por pedido) | ver calculadora | **ESTIMATIVA — medir na beta** |
 
 ## 6. Próximos passos
-1. ~~Decidir os preços~~ → Pro 11,99 € e restantes derivados (§1), decididos a 20/12/2026. Falta decidir se há "preço de fundador" e confirmar a conversão na beta.
+1. ~~Decidir os preços~~ → Pro 11,99 € e restantes derivados (§1), decididos a 20/12/2026. Fundador: primeiros 50 pilotos Pro e primeiras 20 equipas. Falta confirmar a conversão na beta e criar os cupões/limites no Stripe e no Super Admin.
 2. Na beta fechada, registar tokens e minutos por piloto (Super Admin → Métricas) e voltar a correr a calculadora com valores reais.
 3. Confirmar Stripe, Vercel e assinatura de código; escolher a voz cloud (ElevenLabs vs pipeline próprio) — é o maior custo variável.
 4. Atualizar PLANO §7 e §12 (ponto 4) com a decisão.
