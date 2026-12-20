@@ -7,7 +7,8 @@ import { type EstadoLigar, ligar } from "./acoes";
 type Textos = {
   codigo: string; continuar: string; aviso: string; pedido: string; pais: string; versao: string;
   versaoDesconhecida: string; confirmar: string; cancelar: string; ok: string; invalido: string;
-  limite: string; precisa2fa: string; sessao: string; entrar: string; erro: string;
+  limite: string; precisa2fa: string; verificar2fa: string; sessao: string; entrar: string; erro: string;
+  verPcs: string;
 };
 
 const botao = "min-h-11 w-fit px-6 font-titulo font-bold uppercase tracking-wider disabled:opacity-60";
@@ -28,7 +29,14 @@ export function FormularioLigar({ lang, t }: { lang: string; t: Textos }) {
 
   const feito = estado.passo === "feito";
   const anuncio = <p role="status" className="text-lg">{feito ? t.ok : ""}</p>;
-  if (feito) return anuncio;
+  if (feito) {
+    return (
+      <>
+        {anuncio}
+        <Link href={`/${lang}/conta/pcs`} className="w-fit underline">{t.verPcs}</Link>
+      </>
+    );
+  }
 
   if (estado.passo === "confirmar") {
     const nomePais = estado.pais
@@ -73,6 +81,9 @@ export function FormularioLigar({ lang, t }: { lang: string; t: Textos }) {
         {erro ?? ""}
         {estado.erro === "sessao" && (
           <> <Link href={`/${lang}/entrar?seguinte=/${lang}/ligar`} className="underline">{t.entrar}</Link></>
+        )}
+        {estado.erro === "precisa2fa" && (
+          <> <Link href={`/${lang}/entrar/2fa?seguinte=/${lang}/ligar`} className="underline">{t.verificar2fa}</Link></>
         )}
       </p>
       <button type="submit" name="acao" value="ver" disabled={aEnviar} className={`${botao} bg-botao text-white`}>

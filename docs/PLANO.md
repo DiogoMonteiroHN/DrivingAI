@@ -372,8 +372,12 @@ Os PCs com Windows têm hardware muito diferente. A app verifica tudo **na prime
 - Limites na base de dados (todas as instâncias), por IP só em hash: 10 pedidos/hora e 3 por usar por IP; 1 pergunta a cada 4 s por ligação; 10 tentativas/hora por piloto.
 - A sessão da app guarda-se no Windows (Gestor de Credenciais), nunca num ficheiro de texto.
 - Parte 1 (servidor) feita: tabelas `app_links` e `app_dispositivos`, funções `criar_ligacao`, `ver_ligacao`, `confirmar_ligacao`, `levantar_ligacao` → `entregar_ligacao` (duas fases: uma falha a criar a sessão não gasta a ligação), `desligar_dispositivo`, e a função `ligar-app`. Falta: página `/ligar` e lista de PCs no site; o lado da app.
-- **Site:** entrar com link por e-mail (sem palavra-passe; a mesma resposta exista a conta ou não; o link só se troca por sessão ao carregar em "Continuar"); cookies da sessão só no servidor (HttpOnly, Secure). **Falta: o passo de 2FA no site** — quem tem 2FA ainda não consegue ligar um PC (a base de dados exige-o); fazer antes do lançamento.
+- **Site:** entrar com link por e-mail (sem palavra-passe; a mesma resposta exista a conta ou não; o link só se troca por sessão ao carregar em "Continuar"); cookies da sessão só no servidor (HttpOnly, Secure). Quem tem 2FA (app de autenticação, TOTP) faz a verificação em `/entrar/2fa` antes de ligar um PC (a base de dados exige `aal2`); a confirmar no primeiro deploy com uma conta de teste.
 - **Bloqueia o lançamento (confirmar no primeiro deploy, com uma função de teste que regista os cabeçalhos):** de onde vem o IP do cliente (`cf-connecting-ip` ou o último do `x-forwarded-for`) — se for o IP do gateway, todos partilham o mesmo limite; a criação da sessão (link mágico do admin) com contas com 2FA e com recuperação de palavra-passe em curso; subir o limite de verificações do Auth (todas saem do servidor); se o `postgres` pode apagar `auth.sessions`; segredo `IP_HASH_SECRET` (aleatório) nas funções.
+
+### 4.36 Pista e carro das sessões na cloud (decidido pelo Claude, 20/12 — o Diogo pode mudar)
+- A app envia a pista como `pista:<id do jogo>` (ex.: `pista:5`; `pista:?` se o jogo não a disser) e o carro como o id do jogo quando houver (hoje `f1`). **Nunca nomes inventados:** os nomes atribuem-se na cloud a partir da tabela oficial de cada jogo, depois de confirmada (EA para o F1 25, iRacing).
+- O site mostra "F1 25 · pista n.º 5" até haver nome confirmado. A data das sessões no site é a hora a que chegaram à cloud (a hora real da sessão fica para quando a app a enviar).
 
 ## 5. Regras e regulamentos
 

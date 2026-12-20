@@ -63,13 +63,62 @@
       "ok": "PC vinculado. Ya puedes volver a la app.",
       "invalido": "Ese código no existe o ha caducado. Mira el código en la app e inténtalo de nuevo.",
       "limite": "Demasiados intentos. Espera una hora e inténtalo de nuevo.",
-      "precisa2fa": "Tu cuenta usa verificación en dos pasos, que esta web aún no pide. Pronto podrás vincular el PC.",
+      "precisa2fa": "Tu cuenta usa verificación en dos pasos: complétala primero.",
       "erro": "Algo ha fallado. Inténtalo de nuevo.",
       "sessaoComo": "Sesión iniciada como {email}.",
       "pais": "País de la solicitud: {pais}.",
       "versao": "App LapsMate {versao}.",
       "sessao": "Tu sesión ha caducado.",
-      "entrar": "Volver a iniciar sesión"
+      "entrar": "Volver a iniciar sesión",
+      "verificar2fa": "Completar la verificación"
+    },
+    "doisPassos": {
+      "titulo": "Verificación en dos pasos",
+      "texto": "Abre tu app de autenticación y escribe el código de 6 dígitos.",
+      "codigo": "Código",
+      "verificar": "Verificar",
+      "erroCodigo": "Ese código no es correcto o ha caducado. Escribe el código que aparece ahora.",
+      "semTotp": "Esta cuenta no tiene una app de autenticación. Escríbenos para vincular el PC."
+    },
+    "pcs": {
+      "titulo": "Mis PC",
+      "texto": "Los PC donde la app LapsMate está vinculada a tu cuenta. Si no reconoces alguno, desvincúlalo.",
+      "nenhum": "Aún no has vinculado ningún PC.",
+      "pc": "Vinculado el {data}",
+      "desligar": "Desvincular",
+      "desligado": "PC desvinculado.",
+      "erro": "No se ha podido desvincular. Inténtalo de nuevo.",
+      "nota": "Un PC desvinculado deja de poder enviar datos en, como mucho, una hora.",
+      "verPcs": "Ver mis PC",
+      "desligarEste": "Desvincular el PC vinculado el {data}",
+      "erroLista": "No se han podido mostrar tus PC. Inténtalo de nuevo."
+    },
+    "sessoes": {
+      "titulo": "Mis sesiones",
+      "nenhuma": "Aún no hay sesiones. Vincula la app a tu cuenta y sal a pista: las vueltas llegan aquí después de cada sesión.",
+      "erro": "No se han podido mostrar tus sesiones. Inténtalo de nuevo.",
+      "quando": "Recibida",
+      "pista": "Circuito",
+      "tipo": "Sesión",
+      "voltas": "Vueltas",
+      "melhor": "Mejor vuelta",
+      "voltasValidas": "{validas} válidas de {total}",
+      "pistaId": "Circuito n.º {id}",
+      "pistaDesconhecida": "Circuito desconocido",
+      "nota": "La fecha es la hora a la que la sesión llegó a la nube. Los nombres de los circuitos llegarán pronto. La mejor vuelta solo cuenta vueltas válidas con el tiempo oficial del juego.",
+      "tipos": {
+        "treino": "Libres",
+        "qualificacao": "Clasificación",
+        "sprint": "Sprint",
+        "corrida": "Carrera",
+        "contra-relogio": "Contrarreloj"
+      }
+    },
+    "nav": {
+      "rotulo": "Mi cuenta",
+      "sessoes": "Sesiones",
+      "pcs": "PC",
+      "ligar": "Vincular un PC"
     }
   }
 }

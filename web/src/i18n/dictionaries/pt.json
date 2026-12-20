@@ -63,13 +63,62 @@
       "ok": "PC ligado. Já podes voltar à app.",
       "invalido": "Esse código não existe ou já expirou. Vê o código na app e tenta outra vez.",
       "limite": "Demasiadas tentativas. Espera uma hora e tenta outra vez.",
-      "precisa2fa": "A tua conta usa verificação em dois passos, que este site ainda não pede. Em breve poderás ligar o PC.",
+      "precisa2fa": "A tua conta usa verificação em dois passos: faz a verificação primeiro.",
       "erro": "Algo correu mal. Tenta outra vez.",
       "sessaoComo": "Sessão iniciada como {email}.",
       "pais": "País do pedido: {pais}.",
       "versao": "App LapsMate {versao}.",
       "sessao": "A tua sessão terminou.",
-      "entrar": "Entrar outra vez"
+      "entrar": "Entrar outra vez",
+      "verificar2fa": "Fazer a verificação"
+    },
+    "doisPassos": {
+      "titulo": "Verificação em dois passos",
+      "texto": "Abre a tua app de autenticação e escreve o código de 6 algarismos.",
+      "codigo": "Código",
+      "verificar": "Verificar",
+      "erroCodigo": "Esse código não está certo ou já expirou. Escreve o código que aparece agora.",
+      "semTotp": "Esta conta não tem uma app de autenticação. Fala connosco para ligar o PC."
+    },
+    "pcs": {
+      "titulo": "Os meus PCs",
+      "texto": "Os PCs onde a app LapsMate está ligada à tua conta. Se não reconheces algum, desliga-o.",
+      "nenhum": "Ainda não ligaste nenhum PC.",
+      "pc": "Ligado a {data}",
+      "desligar": "Desligar da conta",
+      "desligado": "PC desligado da conta.",
+      "erro": "Não foi possível desligar. Tenta outra vez.",
+      "nota": "Um PC desligado da conta deixa de conseguir enviar dados em, no máximo, uma hora.",
+      "verPcs": "Ver os meus PCs",
+      "desligarEste": "Desligar da conta o PC ligado a {data}",
+      "erroLista": "Não foi possível mostrar os teus PCs. Tenta outra vez."
+    },
+    "sessoes": {
+      "titulo": "As minhas sessões",
+      "nenhuma": "Ainda não há sessões. Liga a app à tua conta e corre: as voltas chegam aqui depois de cada sessão.",
+      "erro": "Não foi possível mostrar as tuas sessões. Tenta outra vez.",
+      "quando": "Recebida",
+      "pista": "Pista",
+      "tipo": "Sessão",
+      "voltas": "Voltas",
+      "melhor": "Melhor volta",
+      "voltasValidas": "{validas} válidas de {total}",
+      "pistaId": "Pista n.º {id}",
+      "pistaDesconhecida": "Pista desconhecida",
+      "nota": "A data é a hora a que a sessão chegou à cloud. Os nomes das pistas aparecem em breve. A melhor volta conta só voltas válidas com o tempo oficial do jogo.",
+      "tipos": {
+        "treino": "Treino",
+        "qualificacao": "Qualificação",
+        "sprint": "Sprint",
+        "corrida": "Corrida",
+        "contra-relogio": "Contrarrelógio"
+      }
+    },
+    "nav": {
+      "rotulo": "A minha conta",
+      "sessoes": "Sessões",
+      "pcs": "PCs",
+      "ligar": "Ligar um PC"
     }
   }
 }

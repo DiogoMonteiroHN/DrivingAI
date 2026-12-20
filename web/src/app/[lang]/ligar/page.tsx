@@ -17,6 +17,11 @@ export default async function Ligar({ params }: PageProps<"/[lang]/ligar">) {
     const { data } = await supabase.auth.getUser();
     if (!data.user) redirect(`/${lang}/entrar?seguinte=/${lang}/ligar`);
     email = data.user.email ?? null;
+    // Quem tem verificação em dois passos tem de a fazer antes de ligar um PC.
+    const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (nivel?.currentLevel === "aal1" && nivel.nextLevel === "aal2") {
+      redirect(`/${lang}/entrar/2fa?seguinte=/${lang}/ligar`);
+    }
   }
   const t = d.conta.ligar;
   return (
@@ -29,7 +34,7 @@ export default async function Ligar({ params }: PageProps<"/[lang]/ligar">) {
             {/* Contra enganos: o piloto vê com que conta está a ligar o PC. */}
             {email && <p className="text-texto-2">{t.sessaoComo.replace("{email}", email)}</p>}
             <p className="text-lg text-texto-2">{t.texto}</p>
-            <FormularioLigar lang={lang} t={t} />
+            <FormularioLigar lang={lang} t={{ ...t, verPcs: d.conta.pcs.verPcs }} />
           </>
         ) : (
           <p className="text-lg text-texto-2">{d.conta.indisponivel}</p>

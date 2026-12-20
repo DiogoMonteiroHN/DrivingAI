@@ -50,3 +50,11 @@ export function pickLocale(acceptLanguage: string | null): Locale {
   }
   return DEFAULT_LOCALE;
 }
+
+/** Fuso horário de cada língua (as datas mostram-se assim, com o nome do fuso). */
+export const FUSO: Record<Locale, string> = {
+  pt: "Europe/Lisbon",
+  br: "America/Sao_Paulo",
+  es: "Europe/Madrid",
+  en: "Europe/London",
+};
