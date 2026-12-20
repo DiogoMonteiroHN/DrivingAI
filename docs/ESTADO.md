@@ -14,6 +14,19 @@
 - **Funções no ar:** `primeiro-admin`, `voz-admin`, `voz`, `registo`, `ligar-app`, `relatorio` (todas com `verify_jwt = false`: cada uma verifica a sessão por dentro).
 - **Faltam os segredos das funções** (o Diogo põe no painel → Edge Functions → Secrets): `IP_HASH_SECRET` (aleatório), `ORIGENS_PERMITIDAS` (`https://lapsmate.vercel.app`) e `PRIMEIRO_ADMIN_CODIGO` (só até criar o primeiro Super Admin).
 - **Vercel:** projeto `lapsmate` (conta pessoal) com `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SITE_URL=https://lapsmate.vercel.app`.
+- **Debrief e programas de treino (Conta A, 20/12, #176, #179, #181, #182):**
+  - **Migrações aplicadas pelo Diogo:**
+    - `20261220005000_debrief`: conferida pelo Diogo no SQL Editor (3 tabelas e 3 funções);
+    - `20261220005100_debrief_config`: aplicada, segundo o Diogo. Conferida só indiretamente: a página gerou o código do servidor, o que usa `gerar_token_debrief`.
+  - **IA do debrief configurada, segundo o Diogo (20/12, noite):**
+    - a chave da Anthropic e o código do servidor estão no Super Admin;
+    - `DEBRIEF_SERVIDOR_TOKEN` está na Vercel, com novo deploy.
+  - **Por testar em produção:**
+    - o "Estado no site" na página IA do debrief;
+    - um primeiro debrief com resposta do engenheiro.
+  - Se der erro, os registos da Vercel têm uma linha começada por `debrief:`.
+  - A voz do debrief precisa também da chave e das vozes da ElevenLabs no Super Admin → Voz.
+  - **Para experimentar:** o debrief é só dos planos pagos e ainda não há Stripe; dá para pôr uma subscrição `teste` à mão em `public.subscriptions`.
 - **Por fazer no Auth (painel):** Site URL e Redirect URLs para `https://lapsmate.vercel.app`; os modelos de e-mail **Magic Link e Confirm signup** com o mesmo link (`{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`) — sem o segundo, criar conta falha sempre; limite de verificações.
 - **Antes de abrir ao público (registo):** SMTP próprio (o do Supabase só manda ~2 e-mails por hora para o projeto todo) e limpar contas por confirmar antigas — ainda por fazer. Os 429 do Auth ficam registados no Vercel ("limite de e-mails do Auth").
 - **CAPTCHA e limites no envio do link (passo `passo/registo-captcha-limites`, 20/12):** código feito (Turnstile em `/entrar` e `/registo`, token como `captchaToken` do Supabase; limites na base de dados com `limite_link`: IP 10/h e 30/dia, e-mail+IP 5/h e 10/dia, e-mail 10/h; só HMAC). **Em produção, sem a configuração abaixo, o envio do link responde "indisponível" (falha fechada).** Falta o Diogo:

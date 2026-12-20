@@ -92,8 +92,12 @@ fn rain_in(text: &str) -> Option<String> {
 
 /// Cansaço (`fatigue::fatigue_call`): "Nas últimas 5 voltas os tempos estão a variar mais
 /// 1,4 segundos do que antes. Que tal 5 minutos de pausa e água?" → `fatigue.last5`,
-/// `fatigue.var.14`, `fatigue.break`.
+/// `fatigue.var.14`, `fatigue.break`. Sem número ([`crate::fatigue::IRREGULAR`]):
+/// `fatigue.irregular`, `fatigue.break`.
 fn fatigue(text: &str) -> Option<Vec<String>> {
+    if text == crate::fatigue::IRREGULAR {
+        return Some(vec!["fatigue.irregular".into(), "fatigue.break".into()]);
+    }
     let v = text
         .strip_prefix("Nas últimas 5 voltas os tempos estão a variar mais ")?
         .strip_suffix(" segundos do que antes. Que tal 5 minutos de pausa e água?")?;
@@ -124,8 +128,10 @@ pub fn in_catalog(id: &str) -> bool {
     let Some((family, n)) = id.rsplit_once('.') else {
         return false;
     };
-    if matches!(id, "corner.lose_time" | "fatigue.last5" | "fatigue.break")
-        || FIXED.iter().any(|(_, f)| *f == id)
+    if matches!(
+        id,
+        "corner.lose_time" | "fatigue.last5" | "fatigue.irregular" | "fatigue.break"
+    ) || FIXED.iter().any(|(_, f)| *f == id)
         || PLAN.iter().any(|(_, f)| *f == id)
     {
         return true;
@@ -531,6 +537,14 @@ mod tests {
         for (t, id) in PLAN {
             assert_eq!(pieces(t).unwrap(), [id]);
         }
+    }
+
+    #[test]
+    fn irregular_fatigue_phrase_maps_to_pieces() {
+        assert_eq!(
+            pieces(crate::fatigue::IRREGULAR).unwrap(),
+            ["fatigue.irregular", "fatigue.break"]
+        );
     }
 
     #[test]

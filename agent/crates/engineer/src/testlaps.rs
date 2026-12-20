@@ -53,11 +53,24 @@ pub(crate) fn speed(corners: &[Spec], d: f32) -> (f32, bool) {
 }
 
 pub(crate) fn make_lap(number: u8, corners: &[Spec]) -> Lap {
+    make_lap_pedal(number, corners, 0.0)
+}
+
+/// Como [`make_lap`], com o pedal do travão a subir de 0 a 1 em `ramp_s` segundos (um
+/// pedal analógico passa por todos os valores; com 0 salta logo para 1).
+pub(crate) fn make_lap_pedal(number: u8, corners: &[Spec], ramp_s: f32) -> Lap {
     let mut samples = Vec::new();
     let (mut d, mut t) = (0.0f32, 0.0f32);
     let dt = 1.0 / 60.0;
+    let mut since = 0.0f32;
     while d < LEN {
         let (v, braking) = speed(corners, d);
+        since = if braking { since + dt } else { 0.0 };
+        let pedal = if ramp_s > 0.0 {
+            (since / ramp_s).min(1.0)
+        } else {
+            1.0
+        };
         let near = corners.iter().find(|c| (d - c.apex).abs() < 40.0);
         let gear = near.map_or(if v > 70.0 { 8 } else { 6 }, |c| c.gear);
         samples.push(Sample {
@@ -71,7 +84,7 @@ pub(crate) fn make_lap(number: u8, corners: &[Spec]) -> Lap {
             } else {
                 1.0
             },
-            brake: if braking { 1.0 } else { 0.0 },
+            brake: if braking { pedal } else { 0.0 },
             steer: if near.is_some() { 0.4 } else { 0.0 },
             gear,
         });
