@@ -22,6 +22,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 - 2.6 Média de cada piloto na equipa — ramo `passo/2.6-media` — 20/12/2026
 - 3.10 "O que correu bem" no resumo — ramo `passo/3.10-correu-bem` (PR #77) — 20/12/2026
+- 3.3 Debrief por voz e texto — ramo `passo/3.3-debrief` — 20/12/2026 (sessão "Conta A: 3.3 e 3.4"; não mexe em `agent/crates/engineer`, que é da sessão "PRs abertos, 2.8, 3.13, 3.11")
 
 ## Conta B (línguas, vozes, marketing)
 
