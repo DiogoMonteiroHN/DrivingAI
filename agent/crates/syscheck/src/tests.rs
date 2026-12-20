@@ -163,6 +163,7 @@ fn full_run_is_quick_and_has_every_point() {
         voice_dir: None,
         data_dir: &dir,
         cloud: None,
+        game_heard: None,
     };
     // A primeira vez lê a placa gráfica (PowerShell no Windows, com limite de 15 s; num PC
     // ou runner a frio pode passar dos 5 s): acaba sempre dentro dos limites.
@@ -183,8 +184,8 @@ fn full_run_is_quick_and_has_every_point() {
     );
     let ids: Vec<&str> = checks.iter().map(|c| c.id).collect();
     for id in [
-        "os", "cpu", "ram", "disk", "udp", "live", "voice", "cloud", "gpu", "audio", "webview2",
-        "wheel",
+        "os", "cpu", "ram", "disk", "udp", "live", "voice", "cloud", "gpu", "audio", "mic",
+        "webview2", "wheel", "firewall",
     ] {
         assert!(ids.contains(&id), "{id}: {ids:?}");
     }
@@ -380,5 +381,80 @@ fn webview2_instalado_ou_nao() {
         let c = webview2_check(falta);
         assert_eq!(c.status, Status::Fail, "{falta:?}");
         assert!(!c.fix.is_empty());
+    }
+}
+
+mod devices_tests {
+    use crate::Status;
+    use crate::devices::{Audio, audio_check, firewall_check, mic_check, wheel_check};
+
+    fn a(o: Option<&str>, i: Option<&str>) -> Audio {
+        Audio {
+            output: o.map(str::to_string),
+            input: i.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn audio_needs_an_output_and_warns_without_a_microphone() {
+        assert_eq!(
+            audio_check(Some(&a(Some("Colunas"), None))).status,
+            Status::Ok
+        );
+        let sem_saida = audio_check(Some(&a(None, Some("Mic"))));
+        assert_eq!(sem_saida.status, Status::Fail);
+        assert!(sem_saida.disables.is_some());
+        assert_eq!(mic_check(Some(&a(None, Some("Mic")))).status, Status::Ok);
+        let sem_mic = mic_check(Some(&a(Some("Colunas"), None)));
+        assert_eq!(sem_mic.status, Status::Warn);
+        assert!(!sem_mic.fix.is_empty());
+        // Não deu para ler: por confirmar, nunca verde.
+        assert_eq!(audio_check(None).status, Status::Unknown);
+        assert_eq!(mic_check(None).status, Status::Unknown);
+        // Nomes do sistema: sem caracteres de controlo nem textos enormes.
+        let c = mic_check(Some(&a(None, Some(&format!("A\u{7}B{}", "x".repeat(500))))));
+        assert!(!c.detail.contains('\u{7}'));
+        assert!(c.detail.len() < 200);
+    }
+
+    #[test]
+    fn outside_windows_audio_is_not_claimed() {
+        if !cfg!(windows) {
+            assert_eq!(crate::devices::read_audio(), None);
+        }
+    }
+
+    #[test]
+    fn wheel_lists_what_windows_knows() {
+        assert_eq!(wheel_check(None).status, Status::Unknown);
+        assert_eq!(wheel_check(Some(&[])).status, Status::Warn);
+        let um = ["Volante X".to_string()];
+        // A lista do Windows não prova que está ligado: nunca verde.
+        let c = wheel_check(Some(&um));
+        assert_eq!(c.status, Status::Unknown);
+        assert!(c.detail.contains("Volante X"));
+        assert!(!c.fix.is_empty());
+        let muitos: Vec<String> = (0..6).map(|i| format!("C{i}")).collect();
+        assert!(wheel_check(Some(&muitos)).detail.ends_with("e mais 2"));
+    }
+
+    #[test]
+    fn firewall_is_fine_once_the_game_data_arrives() {
+        assert_eq!(firewall_check(Some(true), 20777).status, Status::Ok);
+        let c = firewall_check(Some(false), 20777);
+        assert_eq!(c.status, Status::Unknown);
+        assert!(c.fix.contains("20777"));
+        assert_eq!(firewall_check(None, 20777).status, Status::Unknown);
+    }
+
+    /// No Windows (CI): ler os dispositivos não encrava nem rebenta.
+    #[cfg(windows)]
+    #[test]
+    fn windows_reads_audio_and_controllers() {
+        let t = std::time::Instant::now();
+        let a = crate::devices::read_audio();
+        let c = crate::devices::read_controllers();
+        eprintln!("áudio: {a:?}; comandos: {c:?} em {:?}", t.elapsed());
+        assert!(t.elapsed() < std::time::Duration::from_secs(10));
     }
 }

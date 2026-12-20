@@ -8,8 +8,9 @@
 //! O que se verifica aqui (em qualquer sistema): Windows e versão, processador, memória,
 //! espaço em disco, porta da telemetria livre, se o jogo está mesmo a enviar dados (e no
 //! formato certo), porta do ecrã ao vivo, biblioteca de voz e ligação à cloud. No Windows
-//! também a placa gráfica e o codificador de vídeo ([`gpu`]). Áudio, WebView2 e
-//! volante/pedais verifica-os a app (que já os tem abertos); firewall fica "por verificar".
+//! também a placa gráfica e o codificador de vídeo ([`gpu`]), o WebView2 ([`webview2`]),
+//! a saída de som, o microfone, os volantes/comandos que o Windows conhece e a firewall
+//! ([`devices`]).
 
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
 use std::path::Path;
@@ -17,6 +18,7 @@ use std::time::{Duration, Instant};
 
 use drivingai_telemetry_f1::{PACKET_FORMAT_2026, parse_header};
 
+pub mod devices;
 pub mod gpu;
 pub mod perf;
 pub mod powershell;
@@ -102,6 +104,9 @@ pub struct Options<'a> {
     pub data_dir: &'a Path,
     /// Servidor da cloud (`host:443`), se já estiver configurado.
     pub cloud: Option<&'a str>,
+    /// Se quem chama já sabe se chegaram dados do jogo (a app, que tem a porta aberta).
+    /// Só se usa quando esta verificação não ouve a porta ela própria.
+    pub game_heard: Option<bool>,
 }
 
 /// Espaço livre mínimo (GB) para gravações e clips: abaixo disto, amarelo.
@@ -141,11 +146,12 @@ pub fn run(o: &Options<'_>) -> Vec<Check> {
         disk_check(o.data_dir),
         udp_port_check(o.telemetry_port),
     ];
+    let mut ouviu = o.game_heard;
     if out.last().is_some_and(|c| c.status == Status::Ok) && !o.wait_for_game.is_zero() {
-        out.push(game_check(
-            listen_for_game(o.telemetry_port, o.wait_for_game),
-            o.telemetry_port,
-        ));
+        let h = listen_for_game(o.telemetry_port, o.wait_for_game);
+        // Chegou alguma coisa (mesmo no formato errado): passou a firewall.
+        ouviu = Some(h.datagrams > 0);
+        out.push(game_check(h, o.telemetry_port));
     }
     out.push(tcp_port_check(o.live_port));
     out.push(voice_check(o.voice_dir));
@@ -162,21 +168,16 @@ pub fn run(o: &Options<'_>) -> Vec<Check> {
         )
         .fix("Nada a fazer.")
     });
-    for (id, title) in [
-        ("audio", "Áudio: saída para a voz e microfone"),
-        ("wheel", "Volante e pedais"),
-        ("firewall", "Firewall do Windows (telemetria)"),
-    ] {
-        out.push(
-            Check::new(
-                id,
-                title,
-                Status::Unknown,
-                "Ainda não verificado: fica para a app do Windows (passo 10).",
-            )
-            .fix("Nada a fazer por agora."),
-        );
-    }
+    let audio = devices::read_audio();
+    out.push(devices::audio_check(audio.as_ref()));
+    out.push(devices::mic_check(audio.as_ref()));
+    out.push(devices::wheel_check(devices::read_controllers().as_deref()));
+    let porta = if o.telemetry_port == 0 {
+        drivingai_telemetry_f1::DEFAULT_UDP_PORT
+    } else {
+        o.telemetry_port
+    };
+    out.push(devices::firewall_check(ouviu, porta));
     out
 }
 
