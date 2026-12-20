@@ -38,6 +38,7 @@ create table storage.objects (
   bucket_id text references storage.buckets (id),
   name text not null,
   owner uuid default auth.uid(),
+  metadata jsonb,
   created_at timestamptz default now(),
   unique (bucket_id, name)
 );
