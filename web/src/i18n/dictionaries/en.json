@@ -161,6 +161,7 @@
       "sessoes": "Sessions",
       "progresso": "Progress",
       "equipa": "Team",
+      "licenca": "Licence",
       "pcs": "PCs",
       "ligar": "Link a PC"
     },
@@ -219,6 +220,39 @@
       "tu": "you",
       "nota": "Only valid laps with the game's official time. Periods in UTC (weeks run Monday to Sunday); each session's date is when it reached the cloud.",
       "incompleta": "The list is too long and is incomplete: pick a shorter period."
+    },
+    "licenca": {
+      "titulo": "My licence",
+      "erro": "We couldn't show your licence. Please try again.",
+      "semLicenca": "You don't have a licence yet. You start at Kart. Working it out from the races you record is on its way.",
+      "nivelAtual": "Your level",
+      "pontos": "Points",
+      "seguranca": "Safety",
+      "ritmo": "Pace",
+      "consistencia": "Consistency",
+      "corridasLimpas": "Clean races",
+      "semDados": "no data yet",
+      "paraSubir": "To reach {nivel}:",
+      "faltaPontos": "{n} more points",
+      "faltaSeguranca": "safety {min} needed (you have {tens})",
+      "faltaKm": "more race kilometres needed to measure safety",
+      "faltaCorridas": "{n} more clean races",
+      "quaseLa": "you already meet the requirements: the server updates your level",
+      "topo": "You're at the top of the ladder.",
+      "escada": "The ladder",
+      "nivel": "Level",
+      "segurancaMin": "Minimum safety",
+      "tuEstas": "you're here",
+      "niveis": {
+        "kart": "Kart",
+        "iniciacao": "Novice",
+        "nacional": "National",
+        "internacional-c": "International C",
+        "internacional-b": "International B",
+        "internacional-a": "International A",
+        "elite": "Elite Licence"
+      },
+      "nota": "Provisional values: points and requirements will be fine-tuned during the beta. Your licence is private: only you can see it. Only what you record with LapsMate counts."
     }
   }
 }
