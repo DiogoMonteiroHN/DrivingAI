@@ -1,6 +1,6 @@
 {
  "lingua": "pt-BR",
- "custo_total_usd": 2.09318,
+ "custo_total_usd": 2.10411,
  "frases": {
   "brake.current.100": {
    "texto": "você está freando na placa de cem.",
@@ -9141,6 +9141,19 @@
    "custo_usd": 0.00112,
    "request_id": "72956d35-c822-40a7-9fcb-d0e7ead1452a"
   },
+  "summary.consistency.good": {
+   "texto": "Consistência: boa.",
+   "tipo": "fim",
+   "hash": "0971fbbad3cec8c4",
+   "ficheiro": "summary.consistency.good.ogg",
+   "duracao_s": 1.521,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00063,
+   "request_id": "7df3f7f8-e443-4116-9fd4-be6e6aa1b38c"
+  },
   "summary.consistency.improve": {
    "texto": "Consistência: precisa melhorar.",
    "tipo": "fim",
@@ -9153,6 +9166,19 @@
    "data": "2026-12-20",
    "custo_usd": 0.00135,
    "request_id": "ad01c472-a048-4823-a7c2-b9deaa16e260"
+  },
+  "summary.consistency.medium": {
+   "texto": "Consistência: média.",
+   "tipo": "fim",
+   "hash": "2141c8e628447325",
+   "ficheiro": "summary.consistency.medium.ogg",
+   "duracao_s": 1.88,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.0007,
+   "request_id": "c277a7bf-9468-425f-a850-5875494c6644"
   },
   "summary.end": {
    "texto": "Sessão encerrada. Bom trabalho.",
@@ -9192,6 +9218,19 @@
    "data": "2026-12-20",
    "custo_usd": 0.00157,
    "request_id": "72956d35-c822-40a7-9fcb-d0e7ead1452a"
+  },
+  "summary.ideal": {
+   "texto": "A volta ideal seria",
+   "tipo": "meio",
+   "hash": "3878f8049ea13891",
+   "ficheiro": "summary.ideal.ogg",
+   "duracao_s": 1.95,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00067,
+   "request_id": "e0689123-7d28-4ad0-9f3c-7c0ccd15f4f1"
   },
   "summary.laps.1": {
    "texto": "uma volta,",
@@ -10753,6 +10792,19 @@
    "custo_usd": 0.00127,
    "request_id": "b9a3c0cf-5d64-4d13-9954-6110b81eba9b"
   },
+  "summary.lost_most": {
+   "texto": "Onde você perdeu mais tempo foi na",
+   "tipo": "meio",
+   "hash": "fb673bb761e3cb11",
+   "ficheiro": "summary.lost_most.ogg",
+   "duracao_s": 2.335,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00119,
+   "request_id": "897189f7-59a5-4b4f-b014-cc0a7fd0caf0"
+  },
   "summary.second": {
    "texto": "Segundo,",
    "tipo": "meio",
@@ -10778,6 +10830,19 @@
    "data": "2026-12-20",
    "custo_usd": 0.00142,
    "request_id": "72956d35-c822-40a7-9fcb-d0e7ead1452a"
+  },
+  "summary.session_end": {
+   "texto": "Sessão encerrada:",
+   "tipo": "meio",
+   "hash": "6eed0db47a95972d",
+   "ficheiro": "summary.session_end.ogg",
+   "duracao_s": 1.261,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.0006,
+   "request_id": "98fb59ba-bc86-4bb2-8ae5-e86b95b1fdc4"
   },
   "summary.third": {
    "texto": "Terceiro,",
@@ -10922,6 +10987,32 @@
    "custo_usd": 0.00173,
    "request_id": "25cc5bad-f4eb-4f8b-904d-86f97d589eef"
   },
+  "summary.to_find.many": {
+   "texto": "você tem mais de dez segundos para encontrar.",
+   "tipo": "fim",
+   "hash": "6b144b0d360d440e",
+   "ficheiro": "summary.to_find.many.ogg",
+   "duracao_s": 2.555,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00158,
+   "request_id": "7b2c20ee-fbe1-44bc-91dd-9f514c814845"
+  },
+  "summary.to_find.none": {
+   "texto": "sua melhor volta já está muito perto da ideal.",
+   "tipo": "fim",
+   "hash": "16cb28d10163fbfe",
+   "ficheiro": "summary.to_find.none.ogg",
+   "duracao_s": 2.673,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00161,
+   "request_id": "d9285754-9732-46ae-9591-28aab3ff30ec"
+  },
   "summary.to_find.s.1": {
    "texto": "você tem um segundo para encontrar.",
    "tipo": "fim",
@@ -10934,6 +11025,19 @@
    "data": "2026-12-20",
    "custo_usd": 0.00164,
    "request_id": "25cc5bad-f4eb-4f8b-904d-86f97d589eef"
+  },
+  "summary.to_find.s.10": {
+   "texto": "você tem dez segundos para encontrar.",
+   "tipo": "fim",
+   "hash": "26cefae8ad7490c3",
+   "ficheiro": "summary.to_find.s.10.ogg",
+   "duracao_s": 2.198,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00129,
+   "request_id": "84c1e5bb-187b-4111-8717-8cb72f15161e"
   },
   "summary.to_find.s.2": {
    "texto": "você tem dois segundos para encontrar.",
@@ -11012,6 +11116,32 @@
    "data": "2026-12-20",
    "custo_usd": 0.00133,
    "request_id": "6141df26-9a30-4ab7-a2b9-c8c1588eb503"
+  },
+  "summary.to_find.s.8": {
+   "texto": "você tem oito segundos para encontrar.",
+   "tipo": "fim",
+   "hash": "3674695dfe36a625",
+   "ficheiro": "summary.to_find.s.8.ogg",
+   "duracao_s": 2.162,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00133,
+   "request_id": "b0ab7f8c-75b6-4c02-ae67-960d8e41766e"
+  },
+  "summary.to_find.s.9": {
+   "texto": "você tem nove segundos para encontrar.",
+   "tipo": "fim",
+   "hash": "c26223eb2146f9d6",
+   "ficheiro": "summary.to_find.s.9.ogg",
+   "duracao_s": 2.305,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00133,
+   "request_id": "1d2888ba-c00e-4a67-aa7e-197cc950bdb8"
   },
   "summary.valid.0": {
    "texto": "nenhuma válida.",
