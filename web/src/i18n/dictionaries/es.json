@@ -201,7 +201,7 @@
     },
     "equipa": {
       "titulo": "Mi equipo",
-      "texto": "En cada circuito, los compañeros por su mejor vuelta del periodo. De cada compañero solo cuenta lo que ha hecho desde que estáis los dos en el equipo.",
+      "texto": "En cada circuito, los compañeros ordenados por su mejor vuelta del periodo. De cada compañero solo cuenta lo que ha hecho desde que estáis los dos en el equipo.",
       "equipaRotulo": "Equipo",
       "periodos": {
         "week": "Esta semana",
@@ -210,7 +210,7 @@
       },
       "erro": "No se ha podido mostrar el equipo. Inténtalo de nuevo.",
       "semEquipa": "Todavía no estás en ningún equipo. Los equipos forman parte del plan Equipo.",
-      "nenhum": "Nadie del equipo tiene todavía vueltas válidas en {periodo}.",
+      "nenhum": "Nadie del equipo tiene todavía vueltas válidas en este periodo ({periodo}).",
       "posicao": "Pos.",
       "piloto": "Piloto",
       "melhor": "Mejor vuelta",

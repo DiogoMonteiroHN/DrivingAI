@@ -201,7 +201,7 @@
     },
     "equipa": {
       "titulo": "A minha equipa",
-      "texto": "Em cada pista, os colegas pela melhor volta do período. De cada colega só conta o que fez desde que estão os dois na equipa.",
+      "texto": "Em cada pista, os colegas ordenados pela melhor volta do período. De cada colega só conta o que fez desde que estão os dois na equipa.",
       "equipaRotulo": "Equipa",
       "periodos": {
         "week": "Esta semana",
@@ -210,7 +210,7 @@
       },
       "erro": "Não foi possível mostrar a equipa. Tenta outra vez.",
       "semEquipa": "Ainda não estás numa equipa. As equipas fazem parte do plano Equipa.",
-      "nenhum": "Ainda ninguém da equipa tem voltas válidas em {periodo}.",
+      "nenhum": "Ainda ninguém da equipa tem voltas válidas neste período ({periodo}).",
       "posicao": "Pos.",
       "piloto": "Piloto",
       "melhor": "Melhor volta",

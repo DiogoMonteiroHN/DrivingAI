@@ -201,7 +201,7 @@
     },
     "equipa": {
       "titulo": "My team",
-      "texto": "For each track, teammates ranked by their best lap in the period. For each teammate, only what they did since you were both on the team counts.",
+      "texto": "For each track, teammates ranked by their best lap in the period. For each teammate, only laps since you've both been on the team count.",
       "equipaRotulo": "Team",
       "periodos": {
         "week": "This week",
@@ -210,7 +210,7 @@
       },
       "erro": "We couldn't show your team. Please try again.",
       "semEquipa": "You're not in a team yet. Teams come with the Team plan.",
-      "nenhum": "Nobody on the team has valid laps in {periodo} yet.",
+      "nenhum": "Nobody on the team has valid laps in this period yet ({periodo}).",
       "posicao": "Pos.",
       "piloto": "Driver",
       "melhor": "Best lap",
