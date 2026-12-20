@@ -318,9 +318,9 @@ test("pistas: todas com fontes https e ids de jogo únicos", () => {
 test("valores observados: só onde não há limites medidos, e só esses valores passam", () => {
   // O que a base de dados devolve (valores_setup_observados): numeric pode vir em texto.
   const linhas = [
-    { valor: "asa_frente", valores: [20, 23], contas: 3 },
-    { valor: "pneus_psi.fe", valores: ["25.0", "25.2"], contas: 3 },
-    { valor: "camber_frente", valores: [-3.5, -2.7], contas: 3 },
+    { valor: "asa_frente", valores: [20, 23] },
+    { valor: "pneus_psi.fe", valores: ["25.0", "25.2"] },
+    { valor: "camber_frente", valores: [-3.5, -2.7, "0x10", "1e5"] }, // texto estranho: fora
     { valor: "asa_tras", valores: [10] }, // um só valor: fora
     { valor: "lastro", valores: ["x", 2] }, // estragado: fica 1 valor, fora
     { valor: "combustivel", valores: [10, 20] }, // não se usa

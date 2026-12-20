@@ -1,16 +1,20 @@
 -- Engenheiro de setup (3.2, parte 1): valores do setup que a IA pode sugerir enquanto os
 -- limites do F1 25 não forem medidos no jogo (decisão do Diogo, 20/12): só os valores que pelo
--- menos 3 contas diferentes usaram nos setups reais que a app envia (lap_setups).
+-- menos 5 contas diferentes usaram nos setups reais que a app envia (lap_setups).
 --
 -- Porquê valores e não um intervalo: a coluna é escrita pela app de cada piloto, por isso um
--- valor visto numa só conta (um erro, ou de propósito) não pode alargar o que se sugere a todos;
--- um valor usado por 3 contas existe no jogo e não identifica ninguém. Também evita adivinhar o
--- passo (a app arredonda a 2 casas).
+-- valor visto em poucas contas (um erro, ou de propósito) não pode alargar o que se sugere a
+-- todos; um valor usado por 5 contas existe no jogo e não identifica ninguém. Também evita
+-- adivinhar o passo (a app arredonda a 2 casas).
+--
+-- Só o servidor a chama (service_role, na função do engenheiro de setup): o piloto nunca
+-- recebe a lista (quem tivesse várias contas podia sondar os valores de outro) e não a pode
+-- correr à vontade (lê os setups de todos).
 --
 -- Só do mesmo jogo, carro e época, das sessões dos últimos 180 dias (o trabalho não cresce
 -- sem fim). Nunca o setup de ninguém: só valores partilhados por várias contas.
 create function public.valores_setup_observados(p_jogo text, p_carro text, p_ano int)
-returns table (valor text, valores numeric[], contas int)
+returns table (valor text, valores numeric[])
 language sql stable security definer set search_path = '' as $$
   with base as (
     select ls.user_id, ls.setup
@@ -35,18 +39,18 @@ language sql stable security definer set search_path = '' as $$
      where jsonb_typeof(f.value) = 'number'
   ),
   partilhados as (
-    -- Cada valor conta só se pelo menos 3 contas o usaram.
-    select valor, v, count(distinct user_id) as contas
+    -- Cada valor conta só se pelo menos 5 contas o usaram (várias voltas da mesma conta, uma).
+    select valor, v
       from folhas
      group by valor, v
-    having count(distinct user_id) >= 3
+    having count(distinct user_id) >= 5
   )
-  select valor, array_agg(v order by v), min(contas)::int
+  select valor, array_agg(v order by v)
     from partilhados
    group by valor
   -- Com um só valor não há escolha a fazer.
   having count(*) >= 2
    order by valor
 $$;
-revoke execute on function public.valores_setup_observados(text, text, int) from public, anon;
-grant execute on function public.valores_setup_observados(text, text, int) to authenticated;
+revoke execute on function public.valores_setup_observados(text, text, int) from public, anon, authenticated;
+grant execute on function public.valores_setup_observados(text, text, int) to service_role;

@@ -348,6 +348,14 @@ export function limparMotivo(t: string): string {
     .replace(/\s+/g, " ").trim().slice(0, MAX_MOTIVO);
 }
 
+/** As pressões dos pneus como a app as grava (`pneus_psi`) → ids das regras. */
+const PNEUS: Record<string, string> = {
+  te: "pressao_pneu_tras_esq",
+  td: "pressao_pneu_tras_dir",
+  fe: "pressao_pneu_frente_esq",
+  fd: "pressao_pneu_frente_dir",
+};
+
 /**
  * O setup que a app grava com cada volta (`lap_setups.setup`, ver agent/app/src/voltas.rs) com
  * os ids das regras: as pressões chegam como `pneus_psi: {te, td, fe, fd}` (trás esq., trás
@@ -358,12 +366,6 @@ export function setupDaApp(v: unknown): Record<string, number> {
   const out: Record<string, number> = {};
   if (!v || typeof v !== "object" || Array.isArray(v)) return out;
   const o = v as Record<string, unknown>;
-  const PNEUS: Record<string, string> = {
-    te: "pressao_pneu_tras_esq",
-    td: "pressao_pneu_tras_dir",
-    fe: "pressao_pneu_frente_esq",
-    fd: "pressao_pneu_frente_dir",
-  };
   for (const [k, x] of Object.entries(o)) {
     if (k === "pneus_psi" && x && typeof x === "object" && !Array.isArray(x)) {
       for (const [r, y] of Object.entries(x as Record<string, unknown>)) {
@@ -380,25 +382,25 @@ export function setupDaApp(v: unknown): Record<string, number> {
 }
 
 /** Os nomes do setup da app → ids das regras (os sub-valores das pressões, "pneus_psi.fe"). */
-const PNEUS_APP: Record<string, string> = {
-  "pneus_psi.te": "pressao_pneu_tras_esq",
-  "pneus_psi.td": "pressao_pneu_tras_dir",
-  "pneus_psi.fe": "pressao_pneu_frente_esq",
-  "pneus_psi.fd": "pressao_pneu_frente_dir",
-};
+const PNEUS_APP: Record<string, string> = Object.fromEntries(
+  Object.entries(PNEUS).map(([sub, id]) => [`pneus_psi.${sub}`, id]),
+);
 /** Fora dos valores observados: o combustível (não se sabe se a app envia o do setup ou o do
  *  carro agora) e as pressões com o nome das regras (só chegam por `pneus_psi`). */
 const FORA_DOS_OBSERVADOS = new Set(["combustivel", ...Object.values(PNEUS_APP)]);
 const MAX_VALORES = 200;
 
 /**
- * Valores provisórios a partir dos setups reais (`valores_setup_observados` na base de dados:
- * só os valores que pelo menos 3 contas usaram, do mesmo jogo, carro e época). Só para
+ * Valores provisórios a partir dos setups reais (`valores_setup_observados` na base de dados,
+ * que só o servidor pode chamar: os valores que pelo menos 5 contas usaram, do mesmo jogo,
+ * carro e época — quem chama tem de pedir os do jogo, carro e época do pedido). Só para
  * parâmetros sem nenhum limite medido no jogo. Decisão do Diogo (20/12): até se medirem, a IA
  * só pode sugerir valores que existem no jogo. Linhas estragadas ficam de fora.
  */
 export function valoresObservados(jogo: Jogo, linhas: unknown): Jogo {
-  const num = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN);
+  // numeric pode chegar em texto: só a forma decimal simples (nada de "0x10" nem "1e5").
+  const num = (v: unknown) =>
+    typeof v === "number" ? v : typeof v === "string" && /^-?\d{1,6}(\.\d{1,6})?$/.test(v) ? Number(v) : NaN;
   const vistos = new Map<string, number[]>();
   for (const x of Array.isArray(linhas) ? linhas.slice(0, 200) : []) {
     if (!x || typeof x !== "object") continue;
