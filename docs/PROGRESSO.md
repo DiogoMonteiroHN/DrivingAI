@@ -20,7 +20,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 3 · Engenheiro com IA | 0/14 | `██░░░░░░░░` 25% |
 | 4 · Venda | 0/10 | `█░░░░░░░░░` 6% |
 | 5 · Mais jogos | 0/4 | `░░░░░░░░░░` 0% |
-| 6 · Línguas e vozes | 1/7 | `████████░░` 79% |
+| 6 · Línguas e vozes | 1/7 | `████████░░` 81% |
 
 ## Em curso
 
@@ -42,10 +42,10 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Stripe; faturação; Super Admin** (10%) — Super Admin criado (o Diogo, com 2FA) pela página de arranque, que se fecha sozinha (#96). Falta: Stripe; faturação; validação fiscal na compra
 - 🔄 **Site de vendas (4 línguas; claro/escuro; cookies; pixels)** (45%) — Publicado na Vercel (lapsmate.vercel.app, conta pessoal) ligado ao Supabase; entrar com link, 2FA, registo (#100), ligar o PC. Design novo em módulos (hub + barra lateral) a ser feito numa sessão própria. Falta: domínio; preços; páginas legais; cookies e pixels
 - 🔄 **Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB)** (80%) — Glossário escrito para PT-PT, PT-BR, ES-ES e EN-GB (docs/localizacao/glossario-corrida.md). Falta: revisão por um nativo de cada país
-- 🔄 **Vozes PT-BR (engenheiro brasileiro)** (95%) — 670/670 frases PT-BR gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Brasil
-- 🔄 **Vozes ES-ES (engenheiro de Espanha)** (95%) — 670/670 frases ES-ES gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo de Espanha
-- 🔄 **Vozes EN-GB (engenheiro britânico)** (95%) — 670/670 frases EN-GB gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Reino Unido
-- 🔄 **Textos da app e do site por língua** (60%) — Site escrito nas 4 línguas e revisto pela Conta B (#68). Textos da app do Windows nas 4 línguas em docs/localizacao/textos-app.md. Falta: mecanismo de línguas na app (Conta A), mensagens da verificação do PC (syscheck), revisão por nativos (no beta). App do Windows: escolha de língua e textos da janela nas 4 línguas a partir do documento da Conta B (PR #90, em CI); falta o ecrã ao vivo, as mensagens do motor e o engenheiro a falar ES/EN
+- 🔄 **Vozes PT-BR (engenheiro brasileiro)** (95%) — 707/707 frases PT-BR (inclui a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Brasil
+- 🔄 **Vozes ES-ES (engenheiro de Espanha)** (95%) — 707/707 frases ES-ES (inclui a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo de Espanha
+- 🔄 **Vozes EN-GB (engenheiro britânico)** (95%) — 707/707 frases EN-GB (inclui a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Reino Unido
+- 🔄 **Textos da app e do site por língua** (75%) — Site nas 4 línguas, textos revistos pela Conta B: painel (#68), registo (#106), Desafios (#110); a rever: as páginas mais antigas (início, entrar, ligar o PC, 2FA, PCs, sessões). Textos da app do Windows nas 4 línguas em docs/localizacao/textos-app.md, com a escolha de língua (#95) e as 104 mensagens da verificação do PC (#114); a app já mostra a janela na língua escolhida (#90). Falta: a app ler as mensagens da verificação do PC e do ecrã ao vivo (Conta A), o engenheiro a falar ES/EN, revisão por nativos (no beta)
 - 🔄 **Sistema para adicionar línguas novas (registo de línguas; pedidos dos pilotos; Super Admin)** (25%) — Feito: registo de línguas (agent/voice/locales.yaml), scripts de geração, verificação e cobertura, tarefa semanal. Falta: "Pedir uma língua" no painel do piloto e Super Admin (§4.32)
 
 ## 0 · Planeamento
@@ -139,15 +139,26 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | | Passo | O quê | % | Notas / o que falta |
 |---|---|---|---|---|
 | 🔄 | 1 | Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB) | 80 | Glossário escrito para PT-PT, PT-BR, ES-ES e EN-GB (docs/localizacao/glossario-corrida.md). Falta: revisão por um nativo de cada país |
-| ✅ | 2 | Vozes PT-PT (Gemini; frases gravadas) | 100 | Feito pela outra conta: amostra aprovada pelo Diogo; 670/670 frases PT-PT gravadas (Ogg/Opus), verificadas com Whisper e números; no main (#32). Custo ≈ 1,25 $. Originais guardados no repositório privado drivingai-voz-originais (exceto 46 pedaços perdidos antes). Frase marcada speed.carry.60 ouvida e aprovada pelo Diogo (#62) |
-| 🔄 | 3 | Vozes PT-BR (engenheiro brasileiro) | 95 | 670/670 frases PT-BR gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Brasil |
-| 🔄 | 4 | Vozes ES-ES (engenheiro de Espanha) | 95 | 670/670 frases ES-ES gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo de Espanha |
-| 🔄 | 5 | Vozes EN-GB (engenheiro britânico) | 95 | 670/670 frases EN-GB gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Reino Unido |
-| 🔄 | 6 | Textos da app e do site por língua | 60 | Site escrito nas 4 línguas e revisto pela Conta B (#68). Textos da app do Windows nas 4 línguas em docs/localizacao/textos-app.md. Falta: mecanismo de línguas na app (Conta A), mensagens da verificação do PC (syscheck), revisão por nativos (no beta). App do Windows: escolha de língua e textos da janela nas 4 línguas a partir do documento da Conta B (PR #90, em CI); falta o ecrã ao vivo, as mensagens do motor e o engenheiro a falar ES/EN |
+| ✅ | 2 | Vozes PT-PT (Gemini; frases gravadas) | 100 | Feito pela outra conta: amostra aprovada pelo Diogo; 707/707 frases PT-PT (inclui a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus), verificadas com Whisper e números; no main (#32). Custo ≈ 1,25 $. Originais guardados no repositório privado drivingai-voz-originais (exceto 46 pedaços perdidos antes). Frase marcada speed.carry.60 ouvida e aprovada pelo Diogo (#62) |
+| 🔄 | 3 | Vozes PT-BR (engenheiro brasileiro) | 95 | 707/707 frases PT-BR (inclui a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Brasil |
+| 🔄 | 4 | Vozes ES-ES (engenheiro de Espanha) | 95 | 707/707 frases ES-ES (inclui a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo de Espanha |
+| 🔄 | 5 | Vozes EN-GB (engenheiro britânico) | 95 | 707/707 frases EN-GB (inclui a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Reino Unido |
+| 🔄 | 6 | Textos da app e do site por língua | 75 | Site nas 4 línguas, textos revistos pela Conta B: painel (#68), registo (#106), Desafios (#110); a rever: as páginas mais antigas (início, entrar, ligar o PC, 2FA, PCs, sessões). Textos da app do Windows nas 4 línguas em docs/localizacao/textos-app.md, com a escolha de língua (#95) e as 104 mensagens da verificação do PC (#114); a app já mostra a janela na língua escolhida (#90). Falta: a app ler as mensagens da verificação do PC e do ecrã ao vivo (Conta A), o engenheiro a falar ES/EN, revisão por nativos (no beta) |
 | 🔄 | 7 | Sistema para adicionar línguas novas (registo de línguas; pedidos dos pilotos; Super Admin) | 25 | Feito: registo de línguas (agent/voice/locales.yaml), scripts de geração, verificação e cobertura, tarefa semanal. Falta: "Pedir uma língua" no painel do piloto e Super Admin (§4.32) |
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#117](https://github.com/DiogoMonteiroHN/DrivingAI/pull/117) — Morada: número e região opcionais
+- 2026-12-20 · [#118](https://github.com/DiogoMonteiroHN/DrivingAI/pull/118) — Novidades do Hub e avisos do sino (minhas_novidades)
+- 2026-12-20 · [#114](https://github.com/DiogoMonteiroHN/DrivingAI/pull/114) — Textos da app: mensagens da Verificação do PC nas 4 línguas (6.6)
+- 2026-12-20 · [#105](https://github.com/DiogoMonteiroHN/DrivingAI/pull/105) — Voz: respostas aos pedidos por voz com as gravações
+- 2026-12-20 · [#112](https://github.com/DiogoMonteiroHN/DrivingAI/pull/112) — Licença do piloto calculada no servidor (resumos das sessões)
+- 2026-12-20 · [#111](https://github.com/DiogoMonteiroHN/DrivingAI/pull/111) — EM-CURSO: Conta B marca as mensagens do syscheck; notas dos Desafios para a Conta A
+- 2026-12-20 · [#110](https://github.com/DiogoMonteiroHN/DrivingAI/pull/110) — Rever textos da página Desafios; PT-PT "microssetores"
+- 2026-12-20 · [#108](https://github.com/DiogoMonteiroHN/DrivingAI/pull/108) — EM-CURSO: textos do registo revistos (#106); nota sobre campos obrigatórios
+- 2026-12-20 · [#106](https://github.com/DiogoMonteiroHN/DrivingAI/pull/106) — Rever textos do registo nas 4 línguas (só texto)
+- 2026-12-20 · [#103](https://github.com/DiogoMonteiroHN/DrivingAI/pull/103) — Voz: a frase do cansaço usa as gravações
+- 2026-12-20 · [#104](https://github.com/DiogoMonteiroHN/DrivingAI/pull/104) — Progresso: Supabase e Vercel de produção, registo, Super Admin
 - 2026-12-20 · [#102](https://github.com/DiogoMonteiroHN/DrivingAI/pull/102) — Cansaço: variação dita entre 0,3 e 3,0 s (as frases gravadas)
 - 2026-12-20 · [#101](https://github.com/DiogoMonteiroHN/DrivingAI/pull/101) — EM-CURSO: pedido à Conta B para rever os textos do registo
 - 2026-12-20 · [#100](https://github.com/DiogoMonteiroHN/DrivingAI/pull/100) — Site: página de registo nas 4 línguas
@@ -177,14 +188,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#76](https://github.com/DiogoMonteiroHN/DrivingAI/pull/76) — Passo 3.7: preferências do piloto na conta
 - 2026-12-20 · [#71](https://github.com/DiogoMonteiroHN/DrivingAI/pull/71) — Passo 3.10: resumo por voz no fim da sessão
 - 2026-12-20 · [#75](https://github.com/DiogoMonteiroHN/DrivingAI/pull/75) — Progresso: 1.12, 2.4, 2.6, 3.7 e 3.10 (20/12, 14:10)
-- 2026-12-20 · [#74](https://github.com/DiogoMonteiroHN/DrivingAI/pull/74) — EM-CURSO: tarefa 2 da Conta B feita (#68)
-- 2026-12-20 · [#68](https://github.com/DiogoMonteiroHN/DrivingAI/pull/68) — Rever textos do painel nas 4 línguas (só texto)
-- 2026-12-20 · [#73](https://github.com/DiogoMonteiroHN/DrivingAI/pull/73) — Progresso: vozes PT-BR/ES-ES/EN-GB a 95 % (#62); EM-CURSO: estado das tarefas da Conta B e pedidos à Conta A
-- 2026-12-20 · [#70](https://github.com/DiogoMonteiroHN/DrivingAI/pull/70) — Passo 3.7: preferências do piloto guardadas no PC
-- 2026-12-20 · [#72](https://github.com/DiogoMonteiroHN/DrivingAI/pull/72) — Progresso: vozes PT-BR, ES-ES e EN-GB a 95 %
-- 2026-12-20 · [#62](https://github.com/DiogoMonteiroHN/DrivingAI/pull/62) — Vozes: amostras e frases marcadas aprovadas pelo Diogo
-- 2026-12-20 · [#65](https://github.com/DiogoMonteiroHN/DrivingAI/pull/65) — Passo 1.12: áudio, volante e firewall
-- 2026-12-20 · [#69](https://github.com/DiogoMonteiroHN/DrivingAI/pull/69) — EM-CURSO: pedido à Conta B sobre o PR #68; estado da Conta A
-- 2026-12-20 · [#67](https://github.com/DiogoMonteiroHN/DrivingAI/pull/67) — Passo 2.4: página A minha licença
-- 2026-12-20 · [#66](https://github.com/DiogoMonteiroHN/DrivingAI/pull/66) — Passo 2.6: comparações da equipa
-- 2026-12-20 · [#64](https://github.com/DiogoMonteiroHN/DrivingAI/pull/64) — Coordenação: a Conta A distribui o trabalho; tarefas para a Conta B
