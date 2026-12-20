@@ -196,7 +196,7 @@
           "vazio": "Write a message (up to 1,000 characters).",
           "plano": "The engineer debrief is part of the Pro and Team plans.",
           "cheio": "This conversation has reached the limit of 20 messages from you.",
-          "limite": "You've reached the message limit for now. Try again later.",
+          "limite": "Message limit reached for now. Try again later.",
           "configurar": "The debrief isn't available yet. Try again later.",
           "falhou": "Couldn't reach your engineer. Try again."
         },
@@ -439,7 +439,7 @@
       "todosFeitos": "You've done every programme we can measure so far. The others are still in the works.",
       "feito": "Done",
       "porFazer": "To do",
-      "emPreparacao": "Coming soon",
+      "emPreparacao": "In the works",
       "feitoEm": "Done on {data} at {pista}.",
       "verSessao": "View the session",
       "objetivo": "Goal",
@@ -457,7 +457,7 @@
         "reconhecimento": {
           "nome": "Track familiarisation",
           "objetivo": "3 valid laps.",
-          "aprende": "Your baseline pace at that track."
+          "aprende": "Whether you can put in valid laps at that track."
         },
         "limites": {
           "nome": "Track limits",
@@ -500,7 +500,7 @@
           "aprende": "How you adapt to low grip."
         }
       },
-      "nota": "Based on your last 100 sessions with laps sent by the app (a programme done in an older session goes back to not done). Only valid, fully measured laps with the game's official time count; in and out laps don't. The ideal lap comes from the session's mini-sector grid. \"Coming soon\" programmes need data we don't measure yet."
+      "nota": "Based on your last 100 sessions with laps sent by the app (a programme done in an older session goes back to not done). Only valid, fully measured laps with the game's official time count; in and out laps don't. The ideal lap comes from the session's mini-sector grid. \"In the works\" programmes can't be checked from session data yet."
     }
   },
   "painel": {

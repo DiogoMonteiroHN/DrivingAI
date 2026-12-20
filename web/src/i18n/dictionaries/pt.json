@@ -196,7 +196,7 @@
           "vazio": "Escreve uma mensagem (até 1000 caracteres).",
           "plano": "O debrief com o engenheiro é dos planos Pro e Equipa.",
           "cheio": "Esta conversa chegou ao limite de 20 mensagens tuas.",
-          "limite": "Chegaste ao limite de mensagens por agora. Tenta mais tarde.",
+          "limite": "Limite de mensagens atingido por agora. Tenta mais tarde.",
           "configurar": "O debrief ainda não está disponível. Tenta mais tarde.",
           "falhou": "Não foi possível falar com o engenheiro. Tenta de novo."
         },
@@ -457,7 +457,7 @@
         "reconhecimento": {
           "nome": "Reconhecimento da pista",
           "objetivo": "3 voltas válidas.",
-          "aprende": "O teu ritmo de base nessa pista."
+          "aprende": "Se consegues fazer voltas válidas nessa pista."
         },
         "limites": {
           "nome": "Limites de pista",
@@ -500,7 +500,7 @@
           "aprende": "Como te adaptas a pouca aderência."
         }
       },
-      "nota": "Contam as tuas últimas 100 sessões com voltas enviadas pela app (um programa feito numa sessão mais antiga volta a ficar por fazer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída das boxes não contam. A volta ideal é a da grelha de microssetores da sessão. Os programas \"em preparação\" precisam de dados que ainda não medimos."
+      "nota": "Contam as tuas últimas 100 sessões com voltas enviadas pela app (um programa feito numa sessão mais antiga volta a ficar por fazer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída das boxes não contam. A volta ideal é a da grelha de microssetores da sessão. Os programas \"em preparação\" ainda não podem ser verificados com os dados das sessões."
     }
   },
   "painel": {

@@ -196,7 +196,7 @@
           "vazio": "Escribe un mensaje (hasta 1000 caracteres).",
           "plano": "El debrief con el ingeniero es de los planes Pro y Equipo.",
           "cheio": "Esta conversación ha llegado al límite de 20 mensajes tuyos.",
-          "limite": "Has llegado al límite de mensajes por ahora. Inténtalo más tarde.",
+          "limite": "Se ha alcanzado el límite de mensajes por ahora. Inténtalo más tarde.",
           "configurar": "El debrief aún no está disponible. Inténtalo más tarde.",
           "falhou": "No se ha podido hablar con el ingeniero. Vuelve a intentarlo."
         },
@@ -457,7 +457,7 @@
         "reconhecimento": {
           "nome": "Reconocimiento del circuito",
           "objetivo": "3 vueltas válidas.",
-          "aprende": "Tu ritmo de base en ese circuito."
+          "aprende": "Si puedes dar vueltas válidas en ese circuito."
         },
         "limites": {
           "nome": "Límites de pista",
@@ -500,7 +500,7 @@
           "aprende": "Cómo te adaptas a poco agarre."
         }
       },
-      "nota": "Cuentan tus últimas 100 sesiones con vueltas enviadas por la app (un programa hecho en una sesión más antigua vuelve a quedar pendiente). Solo cuentan las vueltas válidas, con el tiempo oficial del juego y medidas enteras: las vueltas de entrada y salida de boxes no cuentan. La vuelta ideal es la de la tabla de microsectores de la sesión. Los programas \"en preparación\" necesitan datos que todavía no medimos."
+      "nota": "Cuentan tus últimas 100 sesiones con vueltas enviadas por la app (un programa hecho en una sesión más antigua vuelve a quedar pendiente). Solo cuentan las vueltas válidas, con el tiempo oficial del juego y medidas enteras: las vueltas de entrada y salida de boxes no cuentan. La vuelta ideal es la de la tabla de microsectores de la sesión. Los programas \"en preparación\" todavía no se pueden comprobar con los datos de las sesiones."
     }
   },
   "painel": {

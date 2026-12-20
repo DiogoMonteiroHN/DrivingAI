@@ -196,7 +196,7 @@
           "vazio": "Escreva uma mensagem (até 1000 caracteres).",
           "plano": "O debrief com o engenheiro é dos planos Pro e Equipe.",
           "cheio": "Esta conversa chegou ao limite de 20 mensagens suas.",
-          "limite": "Você chegou ao limite de mensagens por agora. Tente mais tarde.",
+          "limite": "Limite de mensagens atingido por agora. Tente mais tarde.",
           "configurar": "O debrief ainda não está disponível. Tente mais tarde.",
           "falhou": "Não foi possível falar com o engenheiro. Tente de novo."
         },
@@ -301,7 +301,7 @@
     "licenca": {
       "titulo": "Minha licença",
       "erro": "Não foi possível mostrar sua licença. Tente de novo.",
-      "semLicenca": "Você ainda não tem licença. Começa no Kart: a licença é calculada a partir das sessões que você grava com o LapsMate, depois que as voltas chegam à nuvem.",
+      "semLicenca": "Você ainda não tem licença. Você começa no Kart: a licença é calculada a partir das sessões que você grava com o LapsMate, depois que as voltas chegam à nuvem.",
       "nivelAtual": "Seu nível",
       "pontos": "Pontos",
       "seguranca": "Segurança",
@@ -457,7 +457,7 @@
         "reconhecimento": {
           "nome": "Reconhecimento da pista",
           "objetivo": "3 voltas válidas.",
-          "aprende": "Seu ritmo de base nessa pista."
+          "aprende": "Se você consegue fazer voltas válidas nessa pista."
         },
         "limites": {
           "nome": "Limites de pista",
@@ -500,7 +500,7 @@
           "aprende": "Como você se adapta a pouca aderência."
         }
       },
-      "nota": "Contam suas últimas 100 sessões com voltas enviadas pelo app (um programa feito numa sessão mais antiga volta a ficar por fazer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída dos boxes não contam. A volta ideal é a da grade de microssetores da sessão. Os programas \"em preparação\" precisam de dados que ainda não medimos."
+      "nota": "Contam suas últimas 100 sessões com voltas enviadas pelo app (um programa feito numa sessão mais antiga volta a ficar por fazer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída dos boxes não contam. A volta ideal é a da grade de microssetores da sessão. Os programas \"em preparação\" ainda não podem ser verificados com os dados das sessões."
     }
   },
   "painel": {
