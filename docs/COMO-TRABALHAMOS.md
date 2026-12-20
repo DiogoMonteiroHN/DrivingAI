@@ -1,6 +1,8 @@
 # Como construímos o DrivingAI
 
 ## Regras
+
+> Duas contas a trabalhar ao mesmo tempo: ver [`DUAS-CONTAS.md`](DUAS-CONTAS.md).
 0. **Tudo no GitHub (decidido):** cada passo é enviado para o GitHub (commit + push) logo que existe, e `docs/ESTADO.md` é atualizado no fim de cada passo, para se poder continuar com outra conta Claude a qualquer momento. Fontes dos artefactos em `docs/artefactos/`.
    - **Duas contas Claude, alternadas (decidido, 19/12/2026):** o Diogo desenvolve com duas contas; quando uma fica sem tokens, continua na outra. Por isso:
      - a única fonte de verdade é o GitHub: nada fica só numa sessão, num artefacto ou no scratchpad;
