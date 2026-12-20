@@ -432,7 +432,7 @@
       "programas": {
         "reconhecimento": {
           "nome": "Reconocimiento del circuito",
-          "objetivo": "3 vueltas válidas, sin prisa.",
+          "objetivo": "3 vueltas válidas.",
           "aprende": "El trazado y tu ritmo de base."
         },
         "limites": {
