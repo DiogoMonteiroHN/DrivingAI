@@ -90,11 +90,11 @@
     {
       "id": "fundador_equipa",
       "plano": "equipa",
-      "preco_mensal": 30.9,
-      "preco_anual": 309.0,
+      "preco_mensal": 27.9,
+      "preco_anual": 289.0,
       "lugares": 20,
       "mantem_enquanto_ativo": true,
-      "nota": "benefício: preço garantido enquanto a subscrição estiver ativa (sem desconto, para proteger a margem)"
+      "nota": "benefício: 3 €/mês a menos (1 € por piloto, como o Fundador Pro) e preço garantido enquanto a subscrição estiver ativa; anual 289,00 € (20 € abaixo do normal) para não descer da margem mínima"
     }
   ],
   "pacotes": [

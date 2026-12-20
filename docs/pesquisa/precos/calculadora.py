@@ -209,7 +209,7 @@ PRECOS_FINAIS = [
     ("Lugar Max na Equipa mensal (10,30 + 19,90)", 30.90 / 3 + 19.90, 1, 1, "Max"),
     ("Lugar Max na Equipa anual (103 + 199,00)", 309.00 / 3 + 199.00, 12, 1, "Max"),
     ("Fundador Pro mensal", 10.99, 1, 1, "Pro"), ("Fundador Pro anual", 119.99, 12, 1, "Pro"),
-    ("Fundador Equipa mensal", 30.90, 1, 3, "Pro"), ("Fundador Equipa anual", 309.00, 12, 3, "Pro"),
+    ("Fundador Equipa mensal", 27.90, 1, 3, "Pro"), ("Fundador Equipa anual", 289.00, 12, 3, "Pro"),
 ]
 
 

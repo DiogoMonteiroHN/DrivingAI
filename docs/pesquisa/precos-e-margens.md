@@ -18,7 +18,7 @@
 | Passar um lugar da Equipa a Max | **+19,90 €** | **+199,00 €** | lugar Max: 93 / 70 / 39 % (anual 92 / 64 / 28 %) |
 | Pacote de voz extra (60 min no debrief) | **7,99 €** (uma vez) | — | 59 % |
 | **Fundador Pro** — **primeiros 50 pilotos** | **10,99 €** | **119,99 €** | 81 / 49 / 44 % (anual 80 / 46 / 40 %) |
-| **Fundador Equipa** — **primeiras 20 equipas** | **30,90 €** (preço garantido) | **309,00 €** | igual à Equipa |
+| **Fundador Equipa** — **primeiras 20 equipas** | **27,90 €** (9,30 € por piloto) | **289,00 €** | 78 / 41 / 35 % (anual 75 / 33 / 26 %) |
 
 Margem bruta = (preço sem IVA − comissões Stripe − custo de IA, voz e dados) ÷ (preço sem IVA − Stripe). Não inclui custos fixos nem marketing.
 
@@ -36,7 +36,7 @@ Na Equipa, cada lugar tem os limites do seu plano (Pro ou Max).
 - **Pro** mantém-se a 11,99 € / 119,99 €.
 - **Max a 29,90 €** (anual 299,00 €): fica bem acima do Pro, mas o anual com 2 meses oferecidos é o preço com menos margem no pior caso (~27 %). O piloto típico do Max deixa ~92 %.
 - **Equipa a 30,90 €** (anual 309,00 €): 10,30 € por piloto; uma Equipa de 4 custa 30,90 € + 10,99 € = 41,89 €/mês.
-- **Fundador:** Pro com 1 €/mês a menos (10,99 €); Equipa ao preço normal com **preço garantido** enquanto a subscrição estiver ativa.
+- **Fundador:** 1 € a menos por piloto — Pro 10,99 € e Equipa **27,90 €** (3 € abaixo da Equipa normal; anual 289,00 €, 20 € abaixo, para não descer da margem mínima). Os dois com **preço garantido** enquanto a subscrição estiver ativa.
 - **Max e pacote de voz só com a voz própria** (ver `voz-cache-e-consistencia.md`): com o agente de voz gerido (0,08 $/min) o piloto de 8 h/dia no Max dá prejuízo.
 - **Convites** (1 € por convidado pagante): baixam a margem de quem convida; rever o valor no Super Admin depois da beta.
 - **Concorrência (§3):** o Pro está ao nível do Coach Dave Delta e do topo do trophi.ai (~11–12 €); o Max fica acima de todos — é para quem vive disto e quer muita voz e muitos setups.
@@ -62,7 +62,7 @@ Na Equipa, cada lugar tem os limites do seu plano (Pro ou Max).
 
 - **Equipa:** lugar extra 10,99 €/mês (119,99 €/ano); passar um lugar a Max +19,90 €/mês (+199,00 €/ano).
 - **Precisas de mais voz num mês?** Pacote de 60 minutos de debrief por voz: 7,99 €.
-- **Fundadores (lugares limitados):** os primeiros 50 pilotos Pro pagam **10,99 €/mês** e as primeiras 20 equipas ficam com o preço de hoje **garantido enquanto a subscrição estiver ativa**. Mostrar "Faltam N lugares" **só com o número real** do Super Admin.
+- **Fundadores (lugares limitados):** os primeiros 50 pilotos Pro pagam **10,99 €/mês** e as primeiras 20 equipas pagam **27,90 €/mês** (289,00 €/ano), com o preço **garantido enquanto a subscrição estiver ativa**. Mostrar "Faltam N lugares" **só com o número real** do Super Admin.
 - **Noutras moedas:** valor aproximado com as taxas do BCE do dia ("≈ R$ …"); o valor exato é o do pagamento (PLANO §7F).
 - **Por confirmar antes de publicar:** jogos realmente suportados no lançamento (hoje só F1 25), dias de teste grátis, validade do pacote de voz, e que "Cancela quando quiseres" está nos Termos.
 
@@ -170,7 +170,7 @@ O tempo a conduzir quase não custa (avisos e voz locais); o custo vem do debrie
 | Planos | nome, pilotos incluídos, visível, ordem, dias de teste | Grátis · Pro (1) · Max (1) · Equipa (3) · 7 dias de teste do Pro |
 | Preços | mensal, anual **ou** meses oferecidos no anual, lugar extra, passagem a Max | §1 (Pro 11,99 € · Max 29,90 € · Equipa 30,90 € · lugar 10,99 € · +19,90 € para Max · anual = 10 meses) |
 | Limites por plano | jogos, histórico (dias), min de voz cloud, turnos de debrief, setups, perguntas ao vivo | §4 |
-| Ofertas | preço, plano, nº de lugares, datas, mantém-se enquanto ativo | Fundador Pro 10,99 € (50) · Fundador Equipa 30,90 € garantido (20) |
+| Ofertas | preço, plano, nº de lugares, datas, mantém-se enquanto ativo | Fundador Pro 10,99 € (50) · Fundador Equipa 27,90 € (289,00 €/ano) (20) |
 | Pacotes | minutos de voz extra, preço | 60 min · 7,99 € |
 | Convites | desconto por convidado, uma vez/mensal, limites | 1 € por convidado pagante |
 | Calculadora | câmbio, IVA, comissões, preço por token/minuto, custos fixos, perfis de uso, margem mínima | §5 · perfis leve/típico/intenso/4 h/8 h por dia · **margem mínima no pior caso (8 h/dia): hoje 25 %** — avisar e bloquear a publicação abaixo disso |
