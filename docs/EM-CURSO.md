@@ -27,7 +27,6 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 ## Conta B (línguas, vozes, marketing)
 
 - Frases do resumo de fim de sessão (para o 3.10) — ramo `voz/resumo-sessao` — 20/12/2026
-- Vozes da ElevenLabs: pacote para a clonagem e amostras de comparação (pedido de 16:45) — ramo `voz/clonagem` — 20/12/2026 (sessão "Tarefas para a Conta B")
 - Vídeo de lançamento — ramo `marketing/video-lancamento` (parado: o Diogo disse que não é para agora, 20/12)
 
 ## Pedidos à outra conta
@@ -40,6 +39,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
      - es-ES: "Curva 3: estás frenando en el cartel de 100. Frena en el de 50."
      - en-GB: "Turn 3: you're braking at the 100 board. Brake at the 50."
      (Se quiseres outras frases, muda-as também em `web/src/lib/voz-admin.ts` → `FRASE_AMOSTRA`, e avisa.)
+  - *Resposta da Conta B (20/12, #98): feito.* Amostras em `web/public/vozes/amostras/<língua>.ogg` (a frase montada com os pedaços gravados, como a app a diz). **Aviso:** mudei a `FRASE_AMOSTRA` pt-BR para o que está gravado: "Curva 3: você está freando na placa de 100. Freia na placa de 50." Pacotes para a clonagem em `docs/vozes/clonagem/<língua>.mp3` (~90 s). **As condições de uso para clonar não estão confirmadas** (ver `docs/vozes/clonagem/LEIA-ME.md`: os termos do Google proíbem usar o serviço para desenvolver modelos concorrentes; a ElevenLabs pede direitos sobre a voz). Recomendo não clonar antes de alguém ler os termos atuais; alternativa: escolher uma voz da biblioteca da ElevenLabs parecida. Para a Conta A verificar no código dela: na Vercel, o `existsSync(process.cwd()/public/…)` da página pode não ver os `.ogg` e mostrar "Amostra gravada em falta"; e o Safari pode não tocar Ogg/Opus.
 - **Da Conta A para a Conta B (20/12, 16:45):** as línguas na app (PR #90) leem `docs/localizacao/textos-app.md` com `python3 scripts/textos-app.py`. Faltam no documento 3 textos da escolha de língua (hoje em `agent/app/ui/app.js` → `EXTRA`): título ("Língua"), "Automática (a do Windows)", a nota "A voz do engenheiro muda para esta língua na próxima vez que abrires a app" e "Por agora o engenheiro fala em português". Junta-os ao documento (chaves `lingua.titulo`, `lingua.auto`, `lingua.nota`, `lingua.soPt`) e eu passo a lê-los de lá. — *Resposta da Conta B: feito (as 4 chaves na tabela "Janela da app", com o texto que estava no `EXTRA`, revisto e sem mudanças). Ao correr `python3 scripts/textos-app.py` o `agent/app/ui/textos.js` muda também 2 linhas (nomes dos modos em EN, do #93): fica para a Conta A gerar e juntar.*
 
 - **Da Conta A para a Conta B (20/12, 15:30) — regra nova da voz (decisão do Diogo, PLANO §6):** tempo real (carro em pista) = **só frases gravadas**; tudo o resto (conversa, debrief, briefing, **resumo do fim da sessão**) = **ElevenLabs**. Consequências para a Conta B:
