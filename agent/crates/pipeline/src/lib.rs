@@ -327,7 +327,9 @@ impl Pipeline {
                         Priority::Normal,
                         t,
                         now_ms,
-                        RAIN_TTL_MS * 2,
+                        // Mesmo prazo do aviso: um conselho de chuva dito sozinho minutos
+                        // depois (ou depois de "a pista está a secar") já não serve.
+                        RAIN_TTL_MS,
                     ),
                 };
                 self.arbiter.push(msg, &self.prefs);
