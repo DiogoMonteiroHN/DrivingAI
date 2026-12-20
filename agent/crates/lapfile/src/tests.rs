@@ -63,6 +63,7 @@ fn hostile_files_are_errors_not_crashes() {
     // Diz que tem um milhão de amostras.
     let mut huge = b"LMLAP\x01".to_vec();
     huge.resize(HEADER_BYTES - 4, 0);
+    huge[14..18].copy_from_slice(&4000f32.to_le_bytes());
     huge.extend(1_000_000u32.to_le_bytes());
     assert_eq!(
         decode(&zstd::bulk::compress(&huge, 3).unwrap()),
@@ -71,6 +72,7 @@ fn hostile_files_are_errors_not_crashes() {
     // Diz que tem 10 amostras mas não as tem.
     let mut short = b"LMLAP\x01".to_vec();
     short.resize(HEADER_BYTES - 4, 0);
+    short[14..18].copy_from_slice(&4000f32.to_le_bytes());
     short.extend(10u32.to_le_bytes());
     assert_eq!(
         decode(&zstd::bulk::compress(&short, 3).unwrap()),
@@ -127,4 +129,65 @@ fn nan_and_out_of_range_values_are_clamped() {
     );
     assert_eq!(s[1].speed_kmh, 655.0);
     assert_eq!((b.valid, b.flashbacks), (false, u16::MAX));
+}
+
+#[test]
+fn hostile_steer_byte_stays_within_minus_one_to_one() {
+    // -128 (0x80) é um i8 válido mas não sai do encode: tem de ficar em [-1, 1].
+    let mut raw = b"LMLAP\x01".to_vec();
+    raw.push(1);
+    raw.extend(1000u32.to_le_bytes());
+    raw.push(1);
+    raw.extend(0u16.to_le_bytes());
+    raw.extend(100.0f32.to_le_bytes());
+    raw.extend(1u32.to_le_bytes());
+    raw.extend(10.0f32.to_le_bytes());
+    raw.extend(5u32.to_le_bytes());
+    raw.extend(1000u16.to_le_bytes());
+    raw.extend([0, 0, 0x80, 3]);
+    let l = decode(&zstd::bulk::compress(&raw, 3).unwrap()).unwrap();
+    let s = l.samples()[0].steer;
+    assert!((-1.0..=1.0).contains(&s), "steer {s}");
+}
+
+#[test]
+fn long_lap_is_not_silently_cut_at_the_end() {
+    // Volta longa (ex.: 15 min a 120 Hz): cortar as últimas amostras deixa a volta
+    // incompleta depois de ler.
+    let n = MAX_SAMPLES + 20_000;
+    let len = 20_000.0;
+    let samples = (0..n)
+        .map(|i| Sample {
+            distance_m: len * i as f32 / (n - 1) as f32,
+            time_ms: i as u32 * 8,
+            speed_kmh: 100.0,
+            ..Default::default()
+        })
+        .collect();
+    let a = Lap::new(1, n as u32 * 8, true, len, samples);
+    assert!(a.is_complete());
+    let b = decode(&encode(&a).unwrap()).unwrap();
+    assert!(b.is_complete(), "a volta lida ficou incompleta");
+}
+
+#[test]
+fn trailing_data_after_the_samples_is_rejected() {
+    let mut f = encode(&lap(100)).unwrap();
+    f.extend(zstd::bulk::compress(b"lixo no fim", 3).unwrap());
+    assert!(decode(&f).is_err());
+}
+
+#[test]
+fn impossible_track_length_is_rejected() {
+    for len in [0.0f32, -5.0, f32::NAN, 1e30] {
+        let mut h = b"LMLAP\x01".to_vec();
+        h.resize(HEADER_BYTES - 4, 0);
+        h[14..18].copy_from_slice(&len.to_le_bytes());
+        h.extend(0u32.to_le_bytes());
+        assert_eq!(
+            decode(&zstd::bulk::compress(&h, 3).unwrap()),
+            Err(LapFileError::BadHeader),
+            "{len}"
+        );
+    }
 }

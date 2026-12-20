@@ -27,8 +27,13 @@ pub const MAX_FILE_BYTES: usize = 8 * 1024 * 1024;
 /// Nível de compressão (o envio é depois da sessão: compensa comprimir bem).
 const LEVEL: i32 = 9;
 
+/// Comprimento de pista plausível (m): nenhuma pista real passa de 30 km.
+const MAX_TRACK_M: f32 = 30_000.0;
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum LapFileError {
+    TrailingData,
+    BadHeader,
     TooBig,
     Compression(String),
     NotALapFile,
@@ -41,6 +46,8 @@ impl std::fmt::Display for LapFileError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::TooBig => write!(f, "ficheiro de volta grande demais"),
+            Self::TrailingData => write!(f, "dados a mais no fim do ficheiro de volta"),
+            Self::BadHeader => write!(f, "cabeçalho do ficheiro de volta impossível"),
             Self::Compression(e) => write!(f, "ficheiro de volta ilegível: {e}"),
             Self::NotALapFile => write!(f, "não é um ficheiro de volta"),
             Self::Version(v) => write!(f, "versão {v} do ficheiro de volta desconhecida"),
@@ -76,9 +83,24 @@ fn q_speed(v: f32) -> u16 {
     }
 }
 
-/// Escreve a volta (no máximo [`MAX_SAMPLES`] amostras; as seguintes ficam de fora).
+/// Escreve a volta. Com mais de [`MAX_SAMPLES`] amostras, guarda-se uma em cada k (sempre
+/// com a primeira e a última): a volta fica completa, só com menos detalhe.
 pub fn encode(lap: &Lap) -> Result<Vec<u8>, LapFileError> {
-    let s = &lap.samples()[..lap.samples().len().min(MAX_SAMPLES)];
+    let all = lap.samples();
+    let thinned: Vec<Sample>;
+    let s: &[Sample] = if all.len() > MAX_SAMPLES {
+        let k = all.len().div_ceil(MAX_SAMPLES - 1);
+        let mut v: Vec<Sample> = all.iter().step_by(k).copied().collect();
+        if let (Some(last), Some(kept)) = (all.last(), v.last())
+            && kept.distance_m != last.distance_m
+        {
+            v.push(*last);
+        }
+        thinned = v;
+        &thinned
+    } else {
+        all
+    };
     let mut raw = Vec::with_capacity(HEADER_BYTES + s.len() * SAMPLE_BYTES);
     raw.extend_from_slice(MAGIC);
     raw.push(VERSION);
@@ -149,6 +171,9 @@ pub fn decode(file: &[u8]) -> Result<Lap, LapFileError> {
     let flags = c.u8()?;
     let flashbacks = u16::from_le_bytes(c.arr()?);
     let track_length_m = f32::from_le_bytes(c.arr()?);
+    if !(track_length_m.is_finite() && track_length_m > 0.0 && track_length_m <= MAX_TRACK_M) {
+        return Err(LapFileError::BadHeader);
+    }
     let n = u32::from_le_bytes(c.arr()?) as usize;
     if n > MAX_SAMPLES {
         return Err(LapFileError::TooManySamples(n));
@@ -174,6 +199,10 @@ pub fn decode(file: &[u8]) -> Result<Lap, LapFileError> {
     let brk = c.take(n)?;
     let steer = c.take(n)?;
     let gear = c.take(n)?;
+    // Formato canónico: nada depois da última coluna.
+    if c.i != raw.len() {
+        return Err(LapFileError::TrailingData);
+    }
     let samples = (0..n)
         .map(|i| Sample {
             distance_m: d[i],
@@ -181,7 +210,8 @@ pub fn decode(file: &[u8]) -> Result<Lap, LapFileError> {
             speed_kmh: speed[i],
             throttle: f32::from(thr[i]) / 255.0,
             brake: f32::from(brk[i]) / 255.0,
-            steer: f32::from(steer[i] as i8) / 127.0,
+            // -128 não é escrito por encode, mas um ficheiro hostil pode trazê-lo.
+            steer: (f32::from(steer[i] as i8) / 127.0).max(-1.0),
             gear: gear[i] as i8,
         })
         .collect();
