@@ -252,7 +252,9 @@
         "internacional-a": "Internacional A",
         "elite": "Licença Elite"
       },
-      "nota": "Valores provisórios: os pontos e os requisitos vão ser ajustados durante o beta. A licença é privada: só você a vê. Só conta o que você grava com o LapsMate."
+      "nota": "Valores provisórios: os pontos e os requisitos vão ser ajustados durante o beta. A licença é privada: só você a vê. Só conta o que você grava com o LapsMate.",
+      "faltaPontosUm": "falta 1 ponto",
+      "faltaCorridasUm": "falta 1 corrida limpa"
     }
   }
 }
