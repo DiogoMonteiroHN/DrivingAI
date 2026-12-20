@@ -112,7 +112,18 @@
         "sprint": "Sprint",
         "corrida": "Carrera",
         "contra-relogio": "Contrarreloj"
-      }
+      },
+      "voltar": "← Todas las sesiones",
+      "semVoltas": "Esta sesión aún no tiene vueltas en la nube.",
+      "volta": "Vuelta",
+      "tempo": "Tiempo",
+      "paraMelhor": "A la mejor",
+      "estado": "Estado",
+      "aMelhor": "La mejor",
+      "valida": "Válida",
+      "invalida": "No válida (el juego la anuló)",
+      "semTempo": "Sin tiempo oficial",
+      "notaDetalhe": "Solo cuentan las vueltas válidas con el tiempo oficial del juego. El análisis curva a curva llegará pronto."
     },
     "nav": {
       "rotulo": "Mi cuenta",

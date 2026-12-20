@@ -112,7 +112,18 @@
         "sprint": "Sprint",
         "corrida": "Race",
         "contra-relogio": "Time trial"
-      }
+      },
+      "voltar": "← All sessions",
+      "semVoltas": "This session has no laps in the cloud yet.",
+      "volta": "Lap",
+      "tempo": "Time",
+      "paraMelhor": "Gap to best",
+      "estado": "Status",
+      "aMelhor": "Best",
+      "valida": "Valid",
+      "invalida": "Invalid (deleted by the game)",
+      "semTempo": "No official time",
+      "notaDetalhe": "Only valid laps with the game's official time count. Corner-by-corner analysis is coming soon."
     },
     "nav": {
       "rotulo": "My account",

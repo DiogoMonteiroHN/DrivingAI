@@ -1,0 +1,89 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
+import { exigirConta } from "@/lib/conta";
+import { diferenca, idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
+import { Cabecalho } from "../../../cabecalho";
+import { NavConta } from "../../navegacao";
+
+type Volta = { numero: number; tempo_ms: number | null; valida: boolean };
+type Sessao = { id: string; created_at: string; jogo: string; pista: string; tipo_sessao: string; laps: Volta[] };
+
+const JOGOS: Record<string, string> = { "f1-25": "F1 25", iracing: "iRacing" };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+// Uma sessão: as voltas, com a melhor marcada e a diferença de cada uma para ela.
+export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta/sessoes/[id]">) {
+  const { lang, id } = await params;
+  if (!hasLocale(lang) || !UUID.test(id)) notFound();
+  const d = await getDictionary(lang);
+  const t = d.conta.sessoes;
+  const conta = await exigirConta(lang, `/${lang}/conta/sessoes/${id}`);
+  if (!conta) notFound();
+  const { data } = await conta.supabase
+    .from("sessions")
+    .select("id, created_at, jogo, pista, tipo_sessao, laps(numero, tempo_ms, valida)")
+    .eq("id", id)
+    .eq("user_id", conta.user.id)
+    .maybeSingle();
+  if (!data) notFound();
+  const s = data as Sessao;
+  const voltas = [...s.laps].sort((a, b) => a.numero - b.numero);
+  const melhor = melhorVolta(voltas);
+  const pid = idPista(s.pista);
+  const fmtData = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeStyle: "short", timeZone: FUSO[lang] });
+  const tipos = t.tipos as Record<string, string>;
+  return (
+    <>
+      <Cabecalho lang={lang} d={d} />
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
+        <NavConta lang={lang} atual="sessoes" t={d.conta.nav} />
+        <Link href={`/${lang}/conta/sessoes`} className="w-fit underline">{t.voltar}</Link>
+        <h1 id="titulo" className="font-titulo text-4xl font-bold">
+          {JOGOS[s.jogo] ?? s.jogo} · {pid === null ? t.pistaDesconhecida : t.pistaId.replace("{id}", String(pid))}
+        </h1>
+        <p className="text-texto-2">
+          {tipos[s.tipo_sessao] ?? s.tipo_sessao} · {t.quando}: {fmtData.format(new Date(s.created_at))}
+        </p>
+        <p className="text-lg">
+          {t.melhor}: <span className="font-titulo text-2xl tabular-nums text-roxo">{tempoVolta(melhor)}</span>
+        </p>
+        {voltas.length === 0 ? (
+          <p>{t.semVoltas}</p>
+        ) : (
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
+            <table className="w-full text-left">
+              <thead>
+                <tr className="border-b border-linha-forte text-sm text-texto-3">
+                  <th scope="col" className="p-2">{t.volta}</th>
+                  <th scope="col" className="p-2 text-right">{t.tempo}</th>
+                  <th scope="col" className="p-2 text-right">{t.paraMelhor}</th>
+                  <th scope="col" className="p-2">{t.estado}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {voltas.map((v) => {
+                  const eMelhor = v.valida && melhor !== null && v.tempo_ms === melhor;
+                  return (
+                    <tr key={v.numero} className="border-b border-linha">
+                      <th scope="row" className="p-2 font-normal">{v.numero}</th>
+                      <td className={`p-2 text-right font-titulo tabular-nums ${eMelhor ? "text-roxo" : ""}`}>
+                        {tempoVolta(v.tempo_ms)}
+                      </td>
+                      <td className="p-2 text-right tabular-nums">{v.valida ? diferenca(v.tempo_ms, melhor) : "—"}</td>
+                      <td className="p-2">
+                        {eMelhor ? t.aMelhor : v.valida ? (v.tempo_ms ? t.valida : t.semTempo) : t.invalida}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="text-sm text-texto-3">{t.notaDetalhe}</p>
+      </main>
+    </>
+  );
+}

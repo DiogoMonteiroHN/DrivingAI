@@ -112,7 +112,18 @@
         "sprint": "Sprint",
         "corrida": "Corrida",
         "contra-relogio": "Contrarrelógio"
-      }
+      },
+      "voltar": "← Todas as sessões",
+      "semVoltas": "Esta sessão ainda não tem voltas na cloud.",
+      "volta": "Volta",
+      "tempo": "Tempo",
+      "paraMelhor": "Para a melhor",
+      "estado": "Estado",
+      "aMelhor": "A melhor",
+      "valida": "Válida",
+      "invalida": "Inválida (o jogo anulou-a)",
+      "semTempo": "Sem tempo oficial",
+      "notaDetalhe": "Só contam as voltas válidas com o tempo oficial do jogo. A análise curva a curva chega em breve."
     },
     "nav": {
       "rotulo": "A minha conta",
