@@ -39,7 +39,7 @@
 | volta | volta | volta | vuelta | lap |
 | volta rápida | volta lançada | volta rápida | vuelta rápida | push lap |
 | volta de saída / entrada | volta de saída / de entrada | volta de saída / de entrada | vuelta de salida / de entrada | out lap / in lap |
-| boxes | box / boxes ("box, box") | box / pit ("box, box") | boxes ("box, box") | box ("box, box") |
+| boxes | box / boxes ("box, box") | boxes / pit ("box, box") | boxes ("box, box") | box ("box, box") |
 | via das boxes | via das boxes | pit lane | pit-lane | pit lane |
 | pneus macios / médios / duros | macios / médios / duros | macios / médios / duros | blandos / medios / duros | softs / mediums / hards |
 | intermédios / chuva | intermédios / pneus de chuva | intermediários / pneus de chuva | intermedios / de lluvia | inters / full wets |

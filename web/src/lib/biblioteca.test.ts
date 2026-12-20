@@ -52,7 +52,7 @@ test("nota e id do setup", () => {
 test("setup em texto para levar para o jogo", () => {
   assert.equal(
     textoDoSetup({ asa_frente: 30, pneus_psi: { te: 22.5, td: 23 }, x: true }, { asa_frente: "Asa da frente", pneus_psi: "Pneus", te: "TE", td: "TD" }, ","),
-    "Asa da frente: 30\nPneus: TE 22,5, TD 23\nx: ✓",
+    "Asa da frente: 30\nPneus: TE 22,5; TD 23\nx: ✓",
   );
   assert.equal(textoDoSetup(null, {}, ","), "");
 });

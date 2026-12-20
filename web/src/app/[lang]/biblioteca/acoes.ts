@@ -18,7 +18,8 @@ const lingua = (dados: FormData): Locale => {
 export async function partilharSetup(dados: FormData): Promise<void> {
   const lang = lingua(dados);
   const p = lerPartilha(dados);
-  const sessao = p?.sessao ?? "";
+  // A sessão (só se for um uuid) para voltar a ela com o aviso, mesmo que o resto não sirva.
+  const sessao = lerIdSetup(dados.get("sessao")) ?? "";
   const volta = `/${lang}/conta/sessoes/${sessao}`;
   if (!p) redirect(sessao ? `${volta}?erro=partilhar#partilhar` : `/${lang}/conta/sessoes`);
   const conta = await exigirConta(lang, volta);
@@ -53,6 +54,11 @@ export async function partilharSetup(dados: FormData): Promise<void> {
     })
     .select("id")
     .single();
+  if (error?.code === "23505") {
+    // Partilhada ao mesmo tempo noutro pedido (duplo clique): vai para a que ficou.
+    const { data: outro } = await supabase.from("public_setups").select("id").eq("lap_id", lap.id).maybeSingle();
+    if (outro) redirect(`/${lang}/biblioteca/${outro.id}`);
+  }
   if (error || !novo) redirect(`${volta}?erro=partilhar#partilhar`);
   redirect(`/${lang}/biblioteca/${novo.id}?partilhado=1`);
 }

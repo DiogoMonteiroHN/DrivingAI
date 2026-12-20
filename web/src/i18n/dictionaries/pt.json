@@ -39,7 +39,9 @@
   ],
   "footer": {
     "compat": "Compatível com o EA SPORTS F1® 25 (2026 Season Pack). Mais jogos em breve.",
-    "disclaimer": "O LapsMate não está associado à Electronic Arts, à Codemasters, ao Formula One group nem à FIA, nem é patrocinado ou aprovado por eles. As marcas pertencem aos seus donos."
+    "disclaimer": "O LapsMate não está associado à Electronic Arts, à Codemasters, ao Formula One group nem à FIA, nem é patrocinado ou aprovado por eles. As marcas pertencem aos seus donos.",
+    "github": "Código no GitHub",
+    "novoSeparador": "(abre num novo separador)"
   },
   "notFound": {
     "title": "Esta página não existe",
@@ -505,9 +507,9 @@
     "usar": "Usar este setup",
     "copiar": "Copiar",
     "copiarNota": "Copiar põe os valores na área de transferência, para os passares para o jogo. Conta uma cópia por piloto.",
-    "copiado": "Copiado. Já podes avaliá-lo depois de o experimentares.",
+    "copiado": "Copiado. Depois de o experimentares, podes avaliá-lo.",
     "copiadoSemTexto": "Cópia registada. O browser não deixou copiar o texto: os valores estão na tabela acima.",
-    "erroCopiar": "Não foi possível copiar. Tenta outra vez.",
+    "erroCopiar": "A cópia não ficou registada. Tenta outra vez.",
     "avaliarPergunta": "Que nota dás a este setup?",
     "aTuaNota": "A tua nota: {n}. Podes mudá-la.",
     "avaliarEscala": "1 = pior, 5 = melhor. A tua nota não aparece a ninguém; só a média é pública.",
@@ -517,7 +519,7 @@
     "erroAvaliar": "Não foi possível guardar a avaliação. Só avalia quem copiou o setup, e nunca o próprio.",
     "retirarAvaliacao": "Retirar a minha avaliação",
     "entrarParaUsar": "Entra na tua conta para copiar e avaliar este setup.",
-    "teu": "Este setup é teu: não o podes copiar nem avaliar.",
+    "teu": "Este setup é teu: podes copiá-lo, mas não avaliá-lo, e as tuas cópias não contam.",
     "retirar": "Retirar da biblioteca",
     "retirarAviso": "O setup deixa de aparecer na biblioteca, com as avaliações e as cópias. A tua volta fica na tua conta.",
     "retirarSim": "Sim, retirar",

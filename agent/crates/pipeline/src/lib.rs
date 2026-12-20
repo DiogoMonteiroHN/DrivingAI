@@ -101,6 +101,8 @@ pub struct Pipeline {
     cortar_conversa: bool,
     /// Último setup do carro do piloto (pacote Car Setups).
     setup: Option<drivingai_telemetry_f1::CarSetup>,
+    /// O piloto está em ritmo (PLANO §4.19): não se interrompe com conselhos pequenos.
+    em_ritmo: bool,
     /// Plano de corrida pronto para a voz da conversa.
     briefing: Vec<String>,
 }
@@ -217,6 +219,7 @@ impl Pipeline {
             plano_a_falar: false,
             cortar_conversa: false,
             setup: None,
+            em_ritmo: false,
             briefing: Vec::new(),
             talk_events: std::collections::VecDeque::new(),
         }
@@ -377,8 +380,13 @@ impl Pipeline {
             _ => {}
         }
         if let Packet::Session(s) = &packet {
+            let antes = self.coach.condition();
             self.coach
                 .set_condition(Condition::from_f1(s.weather, s.track_temperature));
+            if self.coach.condition() != antes {
+                // Outra condição (ex.: começou a chover): o ritmo é o das voltas desta.
+                self.update_rhythm();
+            }
             self.track_id = Some(s.track_id);
             let previsao: Vec<Previsao> = s
                 .weather_forecast
@@ -517,7 +525,13 @@ impl Pipeline {
             self.lap_condition.retain(|&(n, _)| n != lap.number);
             self.lap_condition
                 .push((lap.number, self.coach.condition()));
+            // O ritmo já com esta volta: a volta que tira (ou põe) o piloto em ritmo é julgada
+            // com o estado novo.
+            self.update_rhythm();
             for call in self.coach.on_lap_closed(&lap, &self.prefs) {
+                if self.em_ritmo && call.loss_ms < drivingai_engineer::fatigue::SMALL_TIP_MS {
+                    continue;
+                }
                 // Não repete no resumo uma curva já comentada durante a volta.
                 let already = self
                     .said
@@ -545,6 +559,9 @@ impl Pipeline {
                 .coach
                 .on_progress(self.tracker.current_samples(), &self.prefs);
             for call in calls {
+                if self.em_ritmo && call.loss_ms < drivingai_engineer::fatigue::SMALL_TIP_MS {
+                    continue;
+                }
                 self.arbiter
                     .push(Message::from_call(call, now_ms), &self.prefs);
             }
@@ -726,6 +743,43 @@ impl Pipeline {
         r
     }
 
+    /// Voltas que contam para o cansaço e o ritmo: completas e com tempo oficial, na
+    /// condição de agora (seco, chuva…).
+    fn laps_que_contam(&self) -> Vec<&drivingai_core::Lap> {
+        let agora = self.coach.condition();
+        self.tracker
+            .laps()
+            .laps()
+            .iter()
+            .filter(|l| l.usable() && !l.time_estimated)
+            .filter(|l| {
+                self.lap_condition
+                    .iter()
+                    .rev()
+                    .find(|(n, _)| *n == l.number)
+                    .is_none_or(|(_, c)| *c == agora)
+            })
+            .collect()
+    }
+
+    /// Em ritmo? (Atualiza-se a cada volta fechada.)
+    fn update_rhythm(&mut self) {
+        // As últimas voltas fechadas têm de contar todas: um pião (volta inválida) pelo meio
+        // não é ritmo, mesmo que as válidas à volta sejam regulares.
+        let n = drivingai_engineer::fatigue::RHYTHM_LAPS;
+        let todas = self.tracker.laps().laps();
+        let seguidas = todas.len() >= n
+            && todas[todas.len() - n..]
+                .iter()
+                .all(|l| l.usable() && !l.time_estimated);
+        self.em_ritmo = seguidas && drivingai_engineer::in_rhythm(&self.laps_que_contam());
+    }
+
+    /// O piloto está em ritmo (conselhos pequenos não se dizem).
+    pub fn in_rhythm(&self) -> bool {
+        self.em_ritmo
+    }
+
     /// Cansaço e concentração (PLANO §4.19): se as últimas voltas ficaram bem mais
     /// irregulares, uma sugestão de pausa, com calma (prioridade baixa; como tudo o que não
     /// é crítico, o árbitro só a diz fora das curvas, a menos que o piloto o tenha pedido).
@@ -837,6 +891,7 @@ impl Pipeline {
         self.said.clear();
         self.lap_condition.clear();
         self.setup = None;
+        self.em_ritmo = false;
         self.path.clear();
         // A pista e o estado do carro voltam a ler-se da sessão nova.
         self.track_id = None;
@@ -911,6 +966,8 @@ impl Pipeline {
             .filter(|s| s.lap == lap && s.corner.is_some())
             .count();
         self.coach.resume_at(distance_m, calls);
+        // As voltas apagadas pelo flashback já não contam para o ritmo.
+        self.update_rhythm();
     }
 
     /// Junta o ponto atual à trajetória da volta.

@@ -118,6 +118,7 @@ export default async function SetupBiblioteca({ params, searchParams }: PageProp
         ) : quem === s.user_id ? (
           <>
             <p className="text-texto-2">{t.teu}</p>
+            <BotaoCopiar lang={lang} id={s.id} texto={textoDoSetup(s.valores, nomes, sep)} t={t} />
             <details>
               <summary className="inline-flex min-h-11 cursor-pointer items-center underline">{t.retirar}</summary>
               <form action={retirarSetup} className="mt-2 flex flex-col gap-2">

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CONDICOES, TIPOS } from "@/lib/biblioteca";
 import { type Sep, tempoVolta } from "@/lib/tempos";
 import { partilharSetup } from "../../../biblioteca/acoes";
+import { BotaoEnviar } from "./botao-enviar";
 
 // "Partilhar este setup" (passo 2.8): o setup com que a volta foi feita (vem do jogo, com a
 // volta) vai para a biblioteca, com o nome público do piloto e o tempo dessa volta.
@@ -13,7 +14,7 @@ type Textos = {
 
 export type VoltaComSetup = { numero: number; tempo_ms: number; partilhado: string | null };
 
-const botao = "min-h-11 w-fit bg-botao px-6 font-titulo font-bold uppercase tracking-wider text-white";
+const botao = "min-h-11 w-fit bg-botao px-6 font-titulo font-bold uppercase tracking-wider text-white disabled:opacity-60";
 const campo = "min-h-11 border border-linha-forte bg-superficie px-3";
 
 export function PartilharSetup({
@@ -61,7 +62,7 @@ export function PartilharSetup({
             </label>
           </div>
           <p className="text-sm text-texto-3">{t.privacidade}</p>
-          <button type="submit" className={botao}>{t.botao}</button>
+          <BotaoEnviar className={botao}>{t.botao}</BotaoEnviar>
         </form>
       )}
       {jaFeitos.length > 0 && (

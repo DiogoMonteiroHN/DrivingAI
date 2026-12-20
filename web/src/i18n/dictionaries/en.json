@@ -39,7 +39,9 @@
   ],
   "footer": {
     "compat": "Compatible with EA SPORTS F1® 25 (2026 Season Pack). More games coming soon.",
-    "disclaimer": "LapsMate is not affiliated with, sponsored by or endorsed by Electronic Arts, Codemasters, the Formula One group or the FIA. Trademarks belong to their owners."
+    "disclaimer": "LapsMate is not affiliated with, sponsored by or endorsed by Electronic Arts, Codemasters, the Formula One group or the FIA. Trademarks belong to their owners.",
+    "github": "Source code on GitHub",
+    "novoSeparador": "(opens in a new tab)"
   },
   "notFound": {
     "title": "This page doesn't exist",
@@ -507,7 +509,7 @@
     "copiarNota": "Copy puts the values on your clipboard so you can enter them in the game. One copy is counted per driver.",
     "copiado": "Copied. Once you've tried it, you can rate it.",
     "copiadoSemTexto": "Copy recorded. Your browser didn't allow copying the text: the values are in the table above.",
-    "erroCopiar": "Couldn't copy. Please try again.",
+    "erroCopiar": "The copy wasn't recorded. Please try again.",
     "avaliarPergunta": "How would you rate this setup?",
     "aTuaNota": "Your rating: {n}. You can change it.",
     "avaliarEscala": "1 = worst, 5 = best. Nobody sees your rating; only the average is public.",
@@ -517,7 +519,7 @@
     "erroAvaliar": "Couldn't save your rating. Only drivers who copied the setup can rate it, and never their own.",
     "retirarAvaliacao": "Remove my rating",
     "entrarParaUsar": "Sign in to copy and rate this setup.",
-    "teu": "This is your setup: you can't copy or rate it.",
+    "teu": "This is your setup: you can copy it but not rate it, and your copies don't count.",
     "retirar": "Remove from the library",
     "retirarAviso": "The setup will no longer appear in the library, along with its ratings and copies. Your lap stays in your account.",
     "retirarSim": "Yes, remove",
@@ -526,7 +528,7 @@
     "retirado": "Setup removed from the library.",
     "partilhar": {
       "titulo": "Share this setup",
-      "intro": "The setup you set this lap with (read from the game) goes to the library, with that lap's time.",
+      "intro": "The setup you used for this lap (read from the game) goes to the library, with that lap's time.",
       "volta": "Lap",
       "condicao": "Conditions",
       "tipo": "Type",

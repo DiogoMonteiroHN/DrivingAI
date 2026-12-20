@@ -138,8 +138,8 @@ Ainda só os testes as usam; aparecem quando o rádio estiver ligado. São ditas
 | `prefs.unmuted` | Combinado, volto a falar disso. | Combinado, volto a falar disso. | Vale, vuelvo a hablar de eso. | Understood, I'll talk about that again. |
 | `prefs.before_corner` | Entendido, digo-te antes de cada curva. | Beleza, te aviso antes de cada curva. | Entendido, te aviso antes de cada curva. | Copy, I'll tell you before each corner. |
 | `prefs.after_corner` | Entendido, digo-te à saída da curva. | Beleza, te aviso na saída da curva. | Entendido, te aviso a la salida de la curva. | Copy, I'll tell you on corner exit. |
-| `prefs.straights_only` | Entendido, só falo nas retas. | Entendido, só falo nas retas. | Entendido, solo hablo en las rectas. | Understood, I'll only talk on the straights. |
-| `prefs.corners_too` | Entendido, também falo nas curvas. | Entendido, também falo nas curvas. | Entendido, también hablo en las curvas. | Understood, I'll talk in the corners too. |
+| `prefs.straights_only` | Entendido, só falo nas retas. | Beleza, só falo nas retas. | Entendido, solo hablo en las rectas. | Copy, I'll only talk on the straights. |
+| `prefs.corners_too` | Entendido, também falo nas curvas. | Beleza, também falo nas curvas. | Entendido, también hablo en las curvas. | Copy, I'll talk in the corners too. |
 | `prefs.slower` | Falo mais devagar. | Vou falar mais devagar. | Hablo más despacio. | I'll speak slower. |
 | `prefs.faster` | Falo mais depressa. | Vou falar mais rápido. | Hablo más rápido. | I'll speak faster. |
 | `prefs.louder` | Volume mais alto. | Volume mais alto. | Volumen más alto. | Volume up. |

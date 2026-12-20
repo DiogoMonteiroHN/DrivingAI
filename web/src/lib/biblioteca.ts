@@ -93,7 +93,7 @@ export function textoDoSetup(v: unknown, nomes: Record<string, string>, sep: str
   const num = (x: number | boolean) => (typeof x === "boolean" ? (x ? "✓" : "—") : String(x).replace(".", sep));
   return linhasDoSetup(v)
     .map(([k, x]) =>
-      Array.isArray(x) ? `${nome(k)}: ${x.map(([k2, y]) => `${nome(k2)} ${num(y)}`).join(", ")}` : `${nome(k)}: ${num(x)}`,
+      Array.isArray(x) ? `${nome(k)}: ${x.map(([k2, y]) => `${nome(k2)} ${num(y)}`).join("; ")}` : `${nome(k)}: ${num(x)}`,
     )
     .join("\n");
 }
