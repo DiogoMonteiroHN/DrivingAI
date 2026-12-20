@@ -1,6 +1,6 @@
 {
  "lingua": "en-GB",
- "custo_total_usd": 2.03553,
+ "custo_total_usd": 2.03775,
  "frases": {
   "brake.current.100": {
    "texto": "you're braking at the hundred board.",
@@ -13768,6 +13768,58 @@
    "data": "2026-12-20",
    "custo_usd": 0.00038,
    "request_id": "8d17075d-7906-4f55-ae99-0616420fee30"
+  },
+  "time.sec.41": {
+   "texto": "forty-one point",
+   "tipo": "meio",
+   "hash": "71c82fa820562d96",
+   "ficheiro": "time.sec.41.ogg",
+   "duracao_s": 1.329,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00052,
+   "request_id": "d599e3f0-d044-40da-84b6-7aafc463b15f"
+  },
+  "time.sec.42": {
+   "texto": "forty-two point",
+   "tipo": "meio",
+   "hash": "2d52735bbf6b2b68",
+   "ficheiro": "time.sec.42.ogg",
+   "duracao_s": 1.184,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00052,
+   "request_id": "20cf02db-5780-4e87-b7bb-63b2d78ebc76"
+  },
+  "time.sec.43": {
+   "texto": "forty-three point",
+   "tipo": "meio",
+   "hash": "17ad4739068d2cee",
+   "ficheiro": "time.sec.43.ogg",
+   "duracao_s": 1.161,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.0006,
+   "request_id": "fdc6099a-143a-4b83-a727-9bd321562a50"
+  },
+  "time.sec.44": {
+   "texto": "forty-four point",
+   "tipo": "meio",
+   "hash": "31718f839a9826c5",
+   "ficheiro": "time.sec.44.ogg",
+   "duracao_s": 1.876,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00056,
+   "request_id": "18ce31e6-bfee-4c73-8be9-6dac234efc7b"
   },
   "time.sec.45": {
    "texto": "forty-five point",
