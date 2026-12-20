@@ -17,15 +17,18 @@ export default async function DoisPassos({ params, searchParams }: PageProps<"/[
   if (!supabase) notFound();
   const { data } = await supabase.auth.getUser();
   if (!data.user) redirect(`/${lang}/entrar?seguinte=${encodeURIComponent(seguinte)}`);
+  // Já verificado, ou conta sem 2FA: nada a fazer aqui.
+  const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (!nivel || nivel.currentLevel === nivel.nextLevel) redirect(seguinte);
   const t = d.conta.doisPassos;
   return (
     <>
       <Cabecalho lang={lang} d={d} />
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
         <h1 className="font-titulo text-4xl font-bold">{t.titulo}</h1>
-        <p className="text-lg text-texto-2">{t.texto}</p>
+        <p id="ajuda-2fa" className="text-lg text-texto-2">{t.texto}</p>
         <Formulario2fa lang={lang} seguinte={seguinte}
-          t={{ ...t, sessao: d.conta.ligar.sessao, entrar: d.conta.ligar.entrar, erro: d.conta.ligar.erro }} />
+          t={{ ...t, sessao: d.conta.ligar.sessao, entrar: d.conta.ligar.entrar, erro: d.conta.ligar.erro, limite: d.conta.ligar.limite }} />
       </main>
     </>
   );

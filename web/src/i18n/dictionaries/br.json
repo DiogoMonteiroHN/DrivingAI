@@ -63,7 +63,7 @@
       "ok": "PC conectado. Já pode voltar para o app.",
       "invalido": "Esse código não existe ou já expirou. Veja o código no app e tente de novo.",
       "limite": "Tentativas demais. Espere uma hora e tente de novo.",
-      "precisa2fa": "Sua conta usa verificação em duas etapas: faça a verificação e volte a esta página.",
+      "precisa2fa": "Sua conta usa verificação em duas etapas: faça a verificação primeiro.",
       "erro": "Algo deu errado. Tente de novo.",
       "sessaoComo": "Conectado como {email}.",
       "pais": "País do pedido: {pais}.",
@@ -77,7 +77,8 @@
       "texto": "Abra seu app autenticador e digite o código de 6 dígitos.",
       "codigo": "Código",
       "verificar": "Verificar",
-      "erroCodigo": "Esse código está errado ou já expirou. Digite o código que aparece agora."
+      "erroCodigo": "Esse código está errado ou já expirou. Digite o código que aparece agora.",
+      "semTotp": "Esta conta não tem um app autenticador. Fale com a gente para conectar o PC."
     }
   }
 }

@@ -63,7 +63,7 @@
       "ok": "PC linked. You can go back to the app.",
       "invalido": "That code doesn't exist or has expired. Check the code in the app and try again.",
       "limite": "Too many attempts. Wait an hour and try again.",
-      "precisa2fa": "Your account uses two-step verification: complete it and come back to this page.",
+      "precisa2fa": "Your account uses two-step verification: complete it first.",
       "erro": "Something went wrong. Try again.",
       "sessaoComo": "Signed in as {email}.",
       "pais": "Request country: {pais}.",
@@ -77,7 +77,8 @@
       "texto": "Open your authenticator app and enter the 6-digit code.",
       "codigo": "Code",
       "verificar": "Verify",
-      "erroCodigo": "That code is wrong or has expired. Enter the code showing now."
+      "erroCodigo": "That code is incorrect or has expired. Enter the current code.",
+      "semTotp": "This account has no authenticator app. Contact us to link your PC."
     }
   }
 }

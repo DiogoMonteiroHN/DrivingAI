@@ -196,6 +196,22 @@ reset role;
 do $$ begin
   assert (select n from public.limites_pedidos where chave = 'confirmar:00000000-0000-0000-0000-0000000000c2') = 11;
 end $$;
+-- Tentativas de 2FA no site: 10 por hora por piloto; anon não pode.
+select pg_temp.as_user(null);
+do $$ begin
+  assert pg_temp.fails('select public.tentar_2fa()'), 'anon tentou 2FA';
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
+do $$
+declare ok int := 0;
+begin
+  for i in 1..12 loop
+    if public.tentar_2fa() then ok := ok + 1; end if;
+  end loop;
+  assert ok = 10, format('tentativas de 2FA: %s', ok);
+end $$;
+reset role;
 rollback;
 
 select 'Ligar a app: todos os testes passaram' as resultado;
