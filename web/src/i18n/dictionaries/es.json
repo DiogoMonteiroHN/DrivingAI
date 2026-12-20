@@ -11,10 +11,17 @@
     "entrar": "Iniciar sesión"
   },
   "hero": {
-    "kicker": "Ingeniero de carrera para sim racing",
     "title": "Te habla en las rectas. Te dice dónde pierdes tiempo.",
     "subtitle": "LapsMate escucha la telemetría del juego y, como un ingeniero de verdad, te dice por radio qué cambiar en la próxima curva, sin que apartes la vista de la pista.",
-    "cta": "Próximamente"
+    "cta": "Próximamente",
+    "assinatura": "Tu ingeniero de carrera. Por voz.",
+    "radio": {
+      "etiqueta": "Radio · ejemplo",
+      "frase": "Curva 3: estás frenando en el cartel de 100. Frena en el de 50.",
+      "nota": "En pista oyes frases cortas como esta, en las rectas.",
+      "abre": "«",
+      "fecha": "»"
+    }
   },
   "features": [
     {
