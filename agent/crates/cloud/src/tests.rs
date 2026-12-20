@@ -17,13 +17,13 @@ impl Falso {
 }
 
 impl Transport for Falso {
-    fn post(
-        &self,
-        url: &str,
-        bearer: Option<&str>,
-        apikey: &str,
-        body: &str,
-    ) -> Result<(u16, String), String> {
+    fn enviar(&self, p: &crate::Pedido<'_>) -> Result<(u16, String), String> {
+        let (url, bearer, apikey, body) = (
+            p.url,
+            p.bearer,
+            p.apikey,
+            std::str::from_utf8(p.corpo).unwrap_or(""),
+        );
         self.post_json_falso(url, bearer.unwrap_or(""), apikey, body)
             .map(|s| (s, String::new()))
     }

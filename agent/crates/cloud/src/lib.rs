@@ -93,17 +93,41 @@ impl Config {
     }
 }
 
+/// Um pedido HTTP: método, cabeçalhos extra e corpo.
+pub struct Pedido<'a> {
+    pub metodo: &'a str,
+    pub url: &'a str,
+    /// Sem `bearer`, vai só a `apikey`.
+    pub bearer: Option<&'a str>,
+    pub apikey: &'a str,
+    pub tipo: &'a str,
+    pub cabecalhos: &'a [(&'a str, &'a str)],
+    pub corpo: &'a [u8],
+}
+
 /// Quem faz o pedido (HTTPS de verdade, ou um falso nos testes).
 pub trait Transport {
-    /// POST de JSON; devolve o código HTTP e a resposta (no máximo 64 KB), ou um erro de
-    /// rede. Sem `bearer`, vai só a `apikey`.
+    /// Faz o pedido; devolve o código HTTP e a resposta (no máximo 64 KB), ou um erro de rede.
+    fn enviar(&self, p: &Pedido<'_>) -> Result<(u16, String), String>;
+
+    /// POST de JSON.
     fn post(
         &self,
         url: &str,
         bearer: Option<&str>,
         apikey: &str,
         body: &str,
-    ) -> Result<(u16, String), String>;
+    ) -> Result<(u16, String), String> {
+        self.enviar(&Pedido {
+            metodo: "POST",
+            url,
+            bearer,
+            apikey,
+            tipo: "application/json",
+            cabecalhos: &[],
+            corpo: body.as_bytes(),
+        })
+    }
 
     /// POST de JSON; só o código HTTP.
     fn post_json(&self, url: &str, bearer: &str, apikey: &str, body: &str) -> Result<u16, String> {
@@ -148,20 +172,22 @@ impl Default for Https {
 }
 
 impl Transport for Https {
-    fn post(
-        &self,
-        url: &str,
-        bearer: Option<&str>,
-        apikey: &str,
-        body: &str,
-    ) -> Result<(u16, String), String> {
-        let mut pedido = self.agent.post(url).header("apikey", apikey);
-        if let Some(b) = bearer {
+    fn enviar(&self, p: &Pedido<'_>) -> Result<(u16, String), String> {
+        let mut pedido = match p.metodo {
+            "POST" => self.agent.post(p.url),
+            "PATCH" => self.agent.patch(p.url),
+            _ => return Err("método não suportado".into()),
+        }
+        .header("apikey", p.apikey)
+        .header("Content-Type", p.tipo);
+        if let Some(b) = p.bearer {
             pedido = pedido.header("Authorization", &format!("Bearer {b}"));
         }
+        for (k, v) in p.cabecalhos {
+            pedido = pedido.header(*k, *v);
+        }
         let mut r = pedido
-            .header("Content-Type", "application/json")
-            .send(body)
+            .send(p.corpo)
             // Só o tipo de erro: a mensagem pode trazer o endereço completo.
             .map_err(|e| match e {
                 ureq::Error::Timeout(_) => "tempo esgotado".to_string(),
@@ -313,6 +339,7 @@ pub fn enviar_pendentes(
 }
 
 pub mod conta;
+pub mod voltas;
 
 #[cfg(test)]
 mod tests;
