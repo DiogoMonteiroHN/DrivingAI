@@ -26,3 +26,5 @@ li{padding:6px 0;border-top:1px solid var(--ln)}
 li .st{font-weight:600}
 li.verde .st{color:var(--gr)}li.amarelo .st{color:var(--ye)}li.vermelho .st{color:var(--re)}
 li .fix{display:block;color:var(--t3);font-size:12px}
+
+.codigo { font-size: 2rem; font-weight: 700; letter-spacing: 0.2em; margin: 0.5rem 0; }

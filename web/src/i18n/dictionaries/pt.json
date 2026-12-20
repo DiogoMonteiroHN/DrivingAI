@@ -92,6 +92,33 @@
       "verPcs": "Ver os meus PCs",
       "desligarEste": "Desligar da conta o PC ligado a {data}",
       "erroLista": "Não foi possível mostrar os teus PCs. Tenta outra vez."
+    },
+    "sessoes": {
+      "titulo": "As minhas sessões",
+      "nenhuma": "Ainda não há sessões. Liga a app à tua conta e corre: as voltas chegam aqui depois de cada sessão.",
+      "erro": "Não foi possível mostrar as tuas sessões. Tenta outra vez.",
+      "quando": "Recebida",
+      "pista": "Pista",
+      "tipo": "Sessão",
+      "voltas": "Voltas",
+      "melhor": "Melhor volta",
+      "voltasValidas": "{validas} válidas de {total}",
+      "pistaId": "Pista n.º {id}",
+      "pistaDesconhecida": "Pista desconhecida",
+      "nota": "A data é a hora a que a sessão chegou à cloud. Os nomes das pistas aparecem em breve. A melhor volta conta só voltas válidas com o tempo oficial do jogo.",
+      "tipos": {
+        "treino": "Treino",
+        "qualificacao": "Qualificação",
+        "sprint": "Sprint",
+        "corrida": "Corrida",
+        "contra-relogio": "Contrarrelógio"
+      }
+    },
+    "nav": {
+      "rotulo": "A minha conta",
+      "sessoes": "Sessões",
+      "pcs": "PCs",
+      "ligar": "Ligar um PC"
     }
   }
 }

@@ -17,7 +17,26 @@ impl Falso {
 }
 
 impl Transport for Falso {
-    fn post_json(&self, url: &str, bearer: &str, apikey: &str, body: &str) -> Result<u16, String> {
+    fn post(
+        &self,
+        url: &str,
+        bearer: Option<&str>,
+        apikey: &str,
+        body: &str,
+    ) -> Result<(u16, String), String> {
+        self.post_json_falso(url, bearer.unwrap_or(""), apikey, body)
+            .map(|s| (s, String::new()))
+    }
+}
+
+impl Falso {
+    fn post_json_falso(
+        &self,
+        url: &str,
+        bearer: &str,
+        apikey: &str,
+        body: &str,
+    ) -> Result<u16, String> {
         self.pedidos
             .borrow_mut()
             .push((url.into(), bearer.into(), apikey.into(), body.into()));
@@ -33,14 +52,19 @@ fn pasta(nome: &str) -> PathBuf {
     d
 }
 
-/// Guarda um relatório "de agora" (o n desempata a ordem).
+/// Guarda um relatório "de agora": a mesma hora de base para todos (fixada uma vez) mais
+/// `n`, para nomes únicos e por ordem (com a hora de cada chamada, duas chamadas a 1 ms
+/// uma da outra podiam dar o mesmo nome).
 fn guardar(d: &Path, n: u32, json: &str) {
-    let ms = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_millis() as u64
-        - 10_000
-        + u64::from(n);
+    static BASE: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    let base = *BASE.get_or_init(|| {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as u64
+            - 60_000
+    });
+    let ms = base + u64::from(n);
     fs::write(d.join(format!("relatorio-{ms:013}-0000.json")), json).unwrap();
 }
 
