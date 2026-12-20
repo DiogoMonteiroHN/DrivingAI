@@ -39,6 +39,7 @@ VOLTAS = range(1, 61)
 MINUTOS = (1, 2, 3, 5, 10, 15, 20, 30)
 TEMPERATURAS = range(10, 61)
 AVISOS_LIMITES = range(1, 6)
+VARIACAO = range(3, 31)  # cansaço (passo 3.11): 0,3 a 3,0 s, em décimas
 
 PASTA_FONTES = PASTA_CATALOGO / "fontes"
 LOCALES = RAIZ / "agent" / "voice" / "locales.yaml"
@@ -51,6 +52,8 @@ MODELOS_OBRIGATORIOS = (
     "delta.minus", "delta.minus.pl", "delta.plus", "delta.plus.pl", "delta.minus.s",
     "delta.minus.s.pl", "delta.plus.s", "delta.plus.s.pl", "flag.yellow", "flag.dyellow",
     "lap.end", "rain.in", "rain.in.one", "track.temp", "limits.count", "limits.count.one",
+    "fatigue.var.d", "fatigue.var.s1", "fatigue.var.s", "fatigue.var.s1d", "fatigue.var.s1d1",
+    "fatigue.var.sd", "fatigue.var.sd1",
 )
 
 
@@ -143,6 +146,18 @@ def frases(lingua: str) -> list[tuple[str, str]]:
             out.append(("limits.count.1", t["limits.count.one"]))
         else:
             out.append((f"limits.count.{a}", _f(t["limits.count"], lg, a)))
+    # Cansaço: fatigue.last5 + fatigue.var.N (N em décimas) + fatigue.break.
+    for n in VARIACAO:
+        s_, d_ = divmod(n, 10)
+        if s_ == 0:
+            chave = "fatigue.var.d"
+        elif d_ == 0:
+            chave = "fatigue.var.s1" if s_ == 1 else "fatigue.var.s"
+        else:
+            chave = "fatigue.var." + ("s1" if s_ == 1 else "s") + ("d1" if d_ == 1 else "d")
+        sn, dn = lg.extenso(s_), lg.extenso(d_)
+        out.append((f"fatigue.var.{n}", t[chave].format(
+            sn=sn, sm=antes_de_nome(sn, lg.codigo), dn=dn, df=feminino(dn, lg.codigo))))
     out.extend(lg.fixas.items())
 
     ids = [i for i, _ in out]

@@ -3,8 +3,8 @@
  "verificados": 670,
  "suspeitos": {},
  "ultima_parcial": {
-  "ids": "brake.later.35,corner.end.19,corner.next.12,lap.end.15,lap.end.19,lap.end.21,lap.end.23,limits.count.3,pit.on_lap,sector.2,speed.carry.60,speed.insteadof.50,speed.insteadof.70",
-  "verificados": 13,
+  "ids": "fatigue.last5,fatigue.var.*,prefs.mode.*,prefs.straights_only,prefs.corners_too",
+  "verificados": 37,
   "modelo_whisper": "large-v3"
  },
  "aprovados_ao_ouvido": {
