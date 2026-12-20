@@ -163,6 +163,12 @@
         "partida": "Línea de meta",
         "curvaLonga": "Curva {n}",
         "descricao": "Mapa del circuito dibujado en la vuelta {volta}, con {n} curvas numeradas."
+      },
+      "todas": "Todas",
+      "resumo": {
+        "sessoes": "Sesiones",
+        "voltas": "Vueltas",
+        "validas": "Vueltas válidas"
       }
     },
     "nav": {

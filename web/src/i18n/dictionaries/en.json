@@ -163,6 +163,12 @@
         "partida": "Start/finish line",
         "curvaLonga": "Turn {n}",
         "descricao": "Track map drawn on lap {volta}, with {n} numbered turns."
+      },
+      "todas": "All",
+      "resumo": {
+        "sessoes": "Sessions",
+        "voltas": "Laps",
+        "validas": "Valid laps"
       }
     },
     "nav": {
