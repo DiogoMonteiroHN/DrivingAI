@@ -309,6 +309,7 @@ fn verificar(args: &[String]) -> Res {
         voice_dir: opt(args, "--voz").map(std::path::Path::new),
         data_dir: &dir,
         cloud: None,
+        game_heard: None,
     });
     for c in &checks {
         let mark = match c.status {

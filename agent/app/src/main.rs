@@ -87,6 +87,7 @@ struct CheckView {
 #[tauri::command]
 async fn verificar(agent: State<'_, Arc<Agent>>) -> Result<Vec<CheckView>, ()> {
     let voice = agent.voice_checks();
+    let heard = agent.game_heard();
     let dir = data_dir();
     let checks = tauri::async_runtime::spawn_blocking(move || {
         drivingai_syscheck::run(&drivingai_syscheck::Options {
@@ -97,13 +98,15 @@ async fn verificar(agent: State<'_, Arc<Agent>>) -> Result<Vec<CheckView>, ()> {
             voice_dir: None,
             data_dir: &dir,
             cloud: None,
+            game_heard: Some(heard),
         })
     })
     .await
     .unwrap_or_default();
     let mut out: Vec<CheckView> = checks
         .into_iter()
-        .filter(|c| !matches!(c.id, "udp" | "live" | "voice"))
+        // A saída de som vem do altifalante da app (voice_checks), que já a tem aberta.
+        .filter(|c| !matches!(c.id, "udp" | "live" | "voice" | "audio"))
         .map(|c| CheckView {
             titulo: c.title,
             estado: c.status.label(),
