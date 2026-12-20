@@ -347,6 +347,80 @@ pub fn guardar_sessao(
     Ok(pasta)
 }
 
+/// Contagens da sessão para a licença (passo 2.4). O servidor (`resumo-sessao`) valida-as
+/// contra as voltas gravadas e calcula a licença; aqui só se guardam e enviam.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct ResumoSessao {
+    pub km: f32,
+    pub incidentes: u16,
+    pub contactos: u16,
+    pub saidas_pista: u16,
+    pub acidentes_causados: u16,
+    pub penalizacoes: u16,
+    pub voltas_apagadas: u16,
+    pub adversarios: u8,
+    pub terminou: bool,
+}
+
+/// Limites do servidor (`_shared/resumo.ts`): acima disto recusa o resumo todo.
+const RESUMO_MAX_KM: f32 = 2_000.0;
+const RESUMO_MAX_CONTAGEM: u16 = 500;
+const RESUMO_MAX_ADVERSARIOS: u8 = 40;
+
+impl ResumoSessao {
+    /// Dentro dos limites do servidor (as contagens ficam no teto em vez de o resumo se
+    /// perder: um bug na contagem não deita fora a sessão).
+    pub fn ajustado(self) -> Option<Self> {
+        if !self.km.is_finite() || self.km < 0.0 {
+            return None;
+        }
+        let c = |n: u16| n.min(RESUMO_MAX_CONTAGEM);
+        Some(Self {
+            km: self.km.min(RESUMO_MAX_KM),
+            incidentes: c(self.incidentes),
+            contactos: c(self.contactos),
+            saidas_pista: c(self.saidas_pista),
+            acidentes_causados: c(self.acidentes_causados),
+            penalizacoes: c(self.penalizacoes),
+            voltas_apagadas: c(self.voltas_apagadas),
+            adversarios: self.adversarios.min(RESUMO_MAX_ADVERSARIOS),
+            terminou: self.terminou,
+        })
+    }
+
+    pub fn json(&self) -> Value {
+        json!({
+            "km": (f64::from(self.km) * 10.0).round() / 10.0,
+            "incidentes": self.incidentes,
+            "contactos": self.contactos,
+            "saidas_pista": self.saidas_pista,
+            "acidentes_causados": self.acidentes_causados,
+            "penalizacoes": self.penalizacoes,
+            "voltas_apagadas": self.voltas_apagadas,
+            "adversarios": self.adversarios,
+            "terminou": self.terminou,
+        })
+    }
+}
+
+/// Guarda (ou atualiza) o resumo da sessão na fila. Vai para o servidor quando a sessão
+/// acabar e as voltas estiverem todas enviadas (o servidor confere-o com elas).
+pub fn guardar_resumo(pasta_sessao: &Path, r: &ResumoSessao) -> io::Result<()> {
+    let Some(r) = r.ajustado() else {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "resumo inválido",
+        ));
+    };
+    if !pasta_sessao.is_dir() {
+        return Err(io::Error::new(io::ErrorKind::NotFound, "sessão sem pasta"));
+    }
+    escrever(
+        &pasta_sessao.join("resumo.json"),
+        r.json().to_string().as_bytes(),
+    )
+}
+
 /// Marca a sessão como acabada: só então o envio a pode tirar da fila quando ficar vazia
 /// (uma sessão a decorrer nunca perde a pasta).
 pub fn fechar_sessao(pasta_sessao: &Path) -> io::Result<()> {
@@ -509,6 +583,10 @@ pub struct ResumoVoltas {
     pub adiado: Option<String>,
     /// Voltas enviadas cujas medidas por curva não chegaram (são um extra: não travam nada).
     pub curvas_falhadas: usize,
+    /// Resumos de sessão (licença) aceites pelo servidor.
+    pub resumos: usize,
+    /// Resumos recusados de vez (sessão antiga, não bate com as voltas…): deitados fora.
+    pub resumos_recusados: usize,
 }
 
 enum Passo {
@@ -870,8 +948,53 @@ pub fn enviar_fila(
                 }
             }
         }
-        // 3. Sessão acabada, criada e sem voltas por enviar: sai da fila.
+        // 3. Sessão acabada, criada e sem voltas por enviar: o resumo para a licença (se
+        //    houver) e depois sai da fila.
         if voltas(&pasta).is_empty() && pasta.join("fechada").is_file() {
+            let resumo = pasta.join("resumo.json");
+            if resumo.exists() {
+                let corpo = fs::read(&resumo)
+                    .ok()
+                    .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+                let Some(corpo) = corpo else {
+                    // Estragado no PC: não há o que enviar.
+                    r.resumos_recusados += 1;
+                    let _ = fs::remove_dir_all(&pasta);
+                    continue;
+                };
+                let pedido = json!({ "session_id": sessao_id, "resumo": corpo });
+                let resposta = t.enviar(&Pedido {
+                    metodo: "POST",
+                    url: &format!("{}/functions/v1/resumo-sessao", cfg.url()),
+                    bearer: Some(access_token),
+                    apikey: cfg.anon_key(),
+                    tipo: "application/json",
+                    cabecalhos: &[],
+                    corpo: pedido.to_string().as_bytes(),
+                });
+                match resposta {
+                    Ok((200..=299, _)) => r.resumos += 1,
+                    Ok((401, _)) => {
+                        r.sessao_expirada = true;
+                        return r;
+                    }
+                    // Recusa definitiva: resumo inválido, sessão antiga, não bate com as voltas,
+                    // ou a sessão não existe (só quando é a função que o diz: um 404 sem isso é a
+                    // função por publicar, e aí espera-se).
+                    Ok((400 | 410 | 422, _)) => r.resumos_recusados += 1,
+                    Ok((404, c)) if c.contains("sessão desconhecida") => r.resumos_recusados += 1,
+                    // Limite do dia (429), função em falta, servidor em baixo, sem rede: fica
+                    // na fila e passa à sessão seguinte (as voltas das outras não esperam).
+                    Ok((code, _)) => {
+                        r.adiado = Some(format!("o resumo da sessão teve resposta {code}"));
+                        continue;
+                    }
+                    Err(e) => {
+                        r.adiado = Some(e);
+                        continue;
+                    }
+                }
+            }
             let _ = fs::remove_dir_all(&pasta);
         }
     }
@@ -897,6 +1020,7 @@ mod tests {
         laps: RefCell<Vec<Result<(u16, String), String>>>,
         curvas: RefCell<Vec<Result<(u16, String), String>>>,
         rpc: RefCell<Vec<Result<(u16, String), String>>>,
+        funcoes: RefCell<Vec<Result<(u16, String), String>>>,
         pedidos: RefCell<Vec<Visto>>,
         /// Corpos dos pedidos à tabela `laps`.
         corpos_laps: RefCell<Vec<Value>>,
@@ -909,6 +1033,7 @@ mod tests {
                 laps: RefCell::new(vec![]),
                 curvas: RefCell::new(vec![]),
                 rpc: RefCell::new(vec![]),
+                funcoes: RefCell::new(vec![]),
                 pedidos: RefCell::new(vec![]),
                 corpos_laps: RefCell::new(vec![]),
             }
@@ -929,7 +1054,14 @@ mod tests {
                     .borrow_mut()
                     .push(serde_json::from_slice(p.corpo).unwrap_or(Value::Null));
             }
-            let (fila, ok) = if p.url.contains("/rest/v1/sessions") {
+            if p.url.contains("/functions/v1/") {
+                self.corpos_laps
+                    .borrow_mut()
+                    .push(serde_json::from_slice(p.corpo).unwrap_or(Value::Null));
+            }
+            let (fila, ok) = if p.url.contains("/functions/v1/resumo-sessao") {
+                (&self.funcoes, (201, r#"{"ok":true}"#.into()))
+            } else if p.url.contains("/rest/v1/sessions") {
                 (&self.sessions, (201, format!(r#"[{{"id":"{SID}"}}]"#)))
             } else if p.url.contains("/storage/v1/") {
                 (&self.storage, (200, "{}".into()))
@@ -1039,6 +1171,143 @@ mod tests {
         assert_eq!(ped[1].3, 4);
         assert!(ped[2].0.ends_with("/rest/v1/laps?select=id"));
         assert!(!p.exists(), "a sessão saiu da fila");
+    }
+
+    fn resumo() -> ResumoSessao {
+        ResumoSessao {
+            km: 54.37,
+            contactos: 1,
+            incidentes: 1,
+            adversarios: 19,
+            terminou: true,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn resumo_vai_depois_das_voltas_e_uma_vez() {
+        let d = fila("resumo");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        guardar_resumo(&p, &resumo()).unwrap();
+        // Sessão ainda a decorrer: as voltas vão, o resumo espera.
+        let t = Falso::new();
+        let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
+        assert_eq!((r.enviadas, r.resumos), (1, 0));
+        assert!(p.join("resumo.json").is_file());
+        fechar_sessao(&p).unwrap();
+        let t = Falso::new();
+        let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
+        assert_eq!(r.resumos, 1);
+        let ped = t.pedidos.borrow();
+        assert_eq!(ped.len(), 1, "só o resumo: a sessão já tinha id");
+        assert_eq!(
+            ped[0].0,
+            "https://abc.supabase.co/functions/v1/resumo-sessao"
+        );
+        let corpo = &t.corpos_laps.borrow()[0];
+        assert_eq!(corpo["session_id"], SID);
+        assert_eq!(corpo["resumo"]["km"], 54.4);
+        assert_eq!(corpo["resumo"]["contactos"], 1);
+        assert_eq!(corpo["resumo"]["adversarios"], 19);
+        assert_eq!(corpo["resumo"]["terminou"], true);
+        assert!(!p.exists(), "a sessão saiu da fila");
+    }
+
+    #[test]
+    fn resumo_adiado_fica_recusado_sai() {
+        let d = fila("resumo-respostas");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        guardar_resumo(&p, &resumo()).unwrap();
+        fechar_sessao(&p).unwrap();
+        // Outra sessão, depois desta, com uma volta por enviar.
+        let p2 = guardar_sessao(&d, "s2", UID, &sessao()).unwrap();
+        guardar_volta(&p2, &meta(1), b"b").unwrap();
+        let t = Falso::new();
+        t.funcoes.borrow_mut().push(Ok((429, String::new())));
+        let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
+        assert!(r.adiado.as_deref().unwrap().contains("429"));
+        assert!(
+            p.join("resumo.json").is_file(),
+            "limite do dia: tenta depois"
+        );
+        assert_eq!(r.enviadas, 2, "as voltas da sessão seguinte não esperam");
+        for code in [404, 503] {
+            let t = Falso::new();
+            t.funcoes.borrow_mut().push(Ok((code, "Not Found".into())));
+            enviar_fila(&d, &cfg(), &t, &token(), 10);
+            assert!(p.join("resumo.json").is_file(), "{code}: fica");
+        }
+        let t = Falso::new();
+        t.funcoes.borrow_mut().push(Ok((
+            404,
+            r#"{"ok":false,"erro":"sessão desconhecida"}"#.into(),
+        )));
+        let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
+        assert_eq!(r.resumos_recusados, 1);
+        assert!(!p.exists(), "a função disse que a sessão não existe: sai");
+        let p = guardar_sessao(&d, "s3", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        guardar_resumo(&p, &resumo()).unwrap();
+        fechar_sessao(&p).unwrap();
+        let t = Falso::new();
+        t.funcoes.borrow_mut().push(Ok((401, String::new())));
+        assert!(enviar_fila(&d, &cfg(), &t, &token(), 10).sessao_expirada);
+        assert!(p.exists());
+        let t = Falso::new();
+        t.funcoes.borrow_mut().push(Ok((422, String::new())));
+        let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
+        assert_eq!(r.resumos_recusados, 1);
+        assert!(!p.exists(), "recusa definitiva: sai");
+    }
+
+    #[test]
+    fn resumo_estragado_ou_com_voltas_por_enviar() {
+        let d = fila("resumo-estragado");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        guardar_resumo(&p, &resumo()).unwrap();
+        fechar_sessao(&p).unwrap();
+        // A volta falha (servidor em baixo): o resumo não sai antes dela.
+        let t = Falso::new();
+        t.storage.borrow_mut().push(Ok((503, String::new())));
+        let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
+        assert_eq!(r.resumos, 0);
+        assert!(
+            !t.pedidos
+                .borrow()
+                .iter()
+                .any(|v| v.0.contains("/functions/")),
+            "o resumo nunca vai antes das voltas"
+        );
+        fs::write(p.join("resumo.json"), b"{estragado").unwrap();
+        let r = enviar_fila(&d, &cfg(), &Falso::new(), &token(), 10);
+        assert_eq!((r.enviadas, r.resumos_recusados), (1, 1));
+        assert!(!p.exists());
+    }
+
+    #[test]
+    fn resumo_fica_nos_limites_do_servidor() {
+        let r = ResumoSessao {
+            km: 9_999.0,
+            contactos: 9_000,
+            adversarios: 200,
+            ..Default::default()
+        }
+        .ajustado()
+        .unwrap();
+        assert_eq!((r.km, r.contactos, r.adversarios), (2_000.0, 500, 40));
+        assert!(
+            ResumoSessao {
+                km: f32::NAN,
+                ..Default::default()
+            }
+            .ajustado()
+            .is_none()
+        );
+        let d = fila("resumo-sem-pasta");
+        assert!(guardar_resumo(&d.join("nao-existe"), &resumo()).is_err());
     }
 
     #[test]

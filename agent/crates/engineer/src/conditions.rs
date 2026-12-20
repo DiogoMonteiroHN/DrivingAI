@@ -6,9 +6,13 @@
 //! tempo 0 limpo … 3 chuva fraca, 4 chuva forte, 5 tempestade; Safety Car 0 nenhum,
 //! 1 Safety Car, 2 virtual, 3 volta de formação.
 //!
-//! ⚠️ POR CONFIRMAR no PC do Diogo com o F1 25 (e na especificação oficial da EA): que
-//! `time_offset_min` da previsão conta a partir de agora (e não do início da sessão), que as
-//! amostras trazem o tipo da sessão atual, e que `weather` é o céu (não a pista molhada).
+//! Confirmado na especificação oficial da EA (*Data Output from F1 25: 2026 Season Pack*
+//! v1.2): os códigos de `m_weather` e `m_safetyCarStatus` acima, e que cada amostra da
+//! previsão traz o tipo de sessão a que se refere.
+//!
+//! ⚠️ POR CONFIRMAR no PC do Diogo com o F1 25: a especificação diz só "time in minutes the
+//! forecast is for"; assume-se que `time_offset_min` conta a partir de agora (e não do início
+//! da sessão), e que `weather` é o céu (não a pista molhada).
 
 /// Tempo a partir do qual é chuva.
 const CHUVA: u8 = 3;

@@ -990,3 +990,35 @@ fn safety_car_and_rain_are_announced_once() {
         "cada mudança uma vez"
     );
 }
+
+#[test]
+fn licence_counts_after_the_last_closed_lap_still_reach_the_final_summary() {
+    let (mut p, _) = run(&[TRACK, TRACK, TRACK]);
+    let laps = p.take_closed_laps();
+    assert!(!laps.is_empty());
+    assert_eq!(laps[0].licenca.contactos, 0);
+    let geracao = laps[0].generation;
+    // Batida depois da última volta emitida (o piloto é o carro 0): conta no resumo final.
+    let mut coll = header(3);
+    coll.extend(b"COLL");
+    coll.extend([0u8, 5, 2]);
+    coll.resize(45, 0);
+    p.on_datagram(&coll, 998_000);
+    assert!(p.take_licence_summaries().is_empty(), "só no fim da sessão");
+    let mut send = header(3);
+    send.extend(b"SEND");
+    send.resize(45, 0);
+    p.on_datagram(&send, 999_000);
+    // A volta à espera sai primeiro, já com o toque.
+    let ultima = p.take_closed_laps();
+    assert!(ultima.iter().all(|c| c.licenca.contactos == 1));
+    let fim = p.take_licence_summaries();
+    assert_eq!(fim.len(), 1);
+    assert_eq!(fim[0].0, geracao);
+    assert_eq!(fim[0].1.contactos, 1);
+    // Fechar a app depois: o mesmo resumo (não acumula cópias).
+    p.flush_closed_laps();
+    let de_novo = p.take_licence_summaries();
+    assert_eq!(de_novo.len(), 1);
+    assert_eq!(de_novo[0].1.contactos, 1);
+}
