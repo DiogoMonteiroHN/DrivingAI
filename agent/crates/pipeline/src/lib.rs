@@ -368,8 +368,13 @@ impl Pipeline {
             _ => {}
         }
         if let Packet::Session(s) = &packet {
+            let antes = self.coach.condition();
             self.coach
                 .set_condition(Condition::from_f1(s.weather, s.track_temperature));
+            if self.coach.condition() != antes {
+                // Outra condição (ex.: começou a chover): o ritmo é o das voltas desta.
+                self.update_rhythm();
+            }
             self.track_id = Some(s.track_id);
             let previsao: Vec<Previsao> = s
                 .weather_forecast
@@ -507,6 +512,9 @@ impl Pipeline {
             self.lap_condition.retain(|&(n, _)| n != lap.number);
             self.lap_condition
                 .push((lap.number, self.coach.condition()));
+            // O ritmo já com esta volta: a volta que tira (ou põe) o piloto em ritmo é julgada
+            // com o estado novo.
+            self.update_rhythm();
             for call in self.coach.on_lap_closed(&lap, &self.prefs) {
                 if self.em_ritmo && call.loss_ms < drivingai_engineer::fatigue::SMALL_TIP_MS {
                     continue;
@@ -522,7 +530,6 @@ impl Pipeline {
                 }
             }
             self.maybe_update_map(&lap);
-            self.update_rhythm();
             self.check_fatigue(now_ms);
         }
         if matches!(packet, Packet::LapData(_))
@@ -723,12 +730,6 @@ impl Pipeline {
         r
     }
 
-    /// Cansaço e concentração (PLANO §4.19): se as últimas voltas ficaram bem mais
-    /// irregulares, uma sugestão de pausa, com calma (prioridade baixa; como tudo o que não
-    /// é crítico, o árbitro só a diz fora das curvas, a menos que o piloto o tenha pedido).
-    /// Nunca em corrida nem em ataque/defesa (o §4.19 diz "nunca a meio de um duelo"; ainda
-    /// não há deteção de duelo). No máximo uma a cada
-    /// [`drivingai_engineer::fatigue::COOLDOWN_LAPS`] voltas.
     /// Voltas que contam para o cansaço e o ritmo: completas e com tempo oficial, na
     /// condição de agora (seco, chuva…).
     fn laps_que_contam(&self) -> Vec<&drivingai_core::Lap> {
@@ -750,7 +751,15 @@ impl Pipeline {
 
     /// Em ritmo? (Atualiza-se a cada volta fechada.)
     fn update_rhythm(&mut self) {
-        self.em_ritmo = drivingai_engineer::in_rhythm(&self.laps_que_contam());
+        // As últimas voltas fechadas têm de contar todas: um pião (volta inválida) pelo meio
+        // não é ritmo, mesmo que as válidas à volta sejam regulares.
+        let n = drivingai_engineer::fatigue::RHYTHM_LAPS;
+        let todas = self.tracker.laps().laps();
+        let seguidas = todas.len() >= n
+            && todas[todas.len() - n..]
+                .iter()
+                .all(|l| l.usable() && !l.time_estimated);
+        self.em_ritmo = seguidas && drivingai_engineer::in_rhythm(&self.laps_que_contam());
     }
 
     /// O piloto está em ritmo (conselhos pequenos não se dizem).
@@ -758,6 +767,12 @@ impl Pipeline {
         self.em_ritmo
     }
 
+    /// Cansaço e concentração (PLANO §4.19): se as últimas voltas ficaram bem mais
+    /// irregulares, uma sugestão de pausa, com calma (prioridade baixa; como tudo o que não
+    /// é crítico, o árbitro só a diz fora das curvas, a menos que o piloto o tenha pedido).
+    /// Nunca em corrida nem em ataque/defesa (o §4.19 diz "nunca a meio de um duelo"; ainda
+    /// não há deteção de duelo). No máximo uma a cada
+    /// [`drivingai_engineer::fatigue::COOLDOWN_LAPS`] voltas.
     fn check_fatigue(&mut self, now_ms: u64) {
         if matches!(self.session_kind, SessionKind::Race)
             || matches!(
