@@ -18,7 +18,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 83% |
 | 2 · Cloud e painel | 4/8 | `█████████░` 93% |
 | 3 · Engenheiro com IA | 0/14 | `██████░░░░` 59% |
-| 4 · Venda | 0/10 | `█████░░░░░` 48% |
+| 4 · Venda | 0/10 | `█████░░░░░` 50% |
 | 5 · Mais jogos | 0/4 | `░░░░░░░░░░` 0% |
 | 6 · Línguas e vozes | 1/7 | `█████████░` 87% |
 
@@ -48,7 +48,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Convites e cartões para partilhar** (50%) — Link de convite por piloto, registo de quem convidou (só a contagem é visível) e cartão da licença em 4:5 e 9:16 com o link. Falta: recompensas (com os pagamentos), QR, cartões de feitos
 - 🔄 **Página pública: classificações e setups** (60%) — Página do piloto com o que ele escolhe (melhor/última volta, datas, licença, país, pistas), classificações por jogo, pista e condição; biblioteca de setups já existia (#169, #178). Falta: verificar os tempos; filtros por nível e carro; evolução do mês
 - 🔄 **Páginas legais automáticas** (80%) — Termos, Privacidade e Cookies nas 4 línguas, escritos a partir do que o produto faz hoje, com aceitação no registo (#193); dados da empresa no Super Admin preenchem as páginas (#195). Falta: o Diogo preencher os dados da empresa; revisão por um jurista; contratos com os prestadores
-- 🔄 **Campeonatos por país e entre países** (70%) — Código feito e revisto (PR #235): campeonatos por país e entre países no painel, seleções, rondas que fecham, Super Admin. Falta: merge e migração 20261220009100; campeonatos por região; prémios (com 4.1); ver no browser com dados
+- 🔄 **Campeonatos por país e entre países** (85%) — No main (#235) e migração 20261220009100 aplicada e conferida (pg_cron das rondas agendado): campeonatos por país e entre países no painel, seleções, rondas que fecham, Super Admin. Falta: campeonatos por região; prémios (com 4.1); ver no browser com dados
 - 🔄 **Desafio semanal da comunidade** (85%) — No main (#221) e migração 20261220009000 aplicada e conferida: desafio da semana no painel, classificação por país e licença (só quem entra), resumo e cartão da semana passada, Super Admin. Falta: briefing por voz do engenheiro; prémios (com 4.1); ver no browser com dados
 - 🔄 **Avaliação após 30 dias (testemunhos verdadeiros)** (60%) — Código feito e revisto (PR #236): pedido a todos aos 30 dias no painel, negativas contam, números calculados pela base de dados, consentimento à parte, Super Admin. Falta: merge e migração 20261220009200; ecrã na app do Windows; publicar no site (com a política de privacidade)
 - 🔄 **Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB)** (80%) — Glossário de corrida e rádio para PT-PT, PT-BR, ES-ES e EN-GB, e termos do produto (site e app) com regras de escrita (docs/localizacao/glossario-corrida.md). Falta: revisão por um nativo de cada país
@@ -131,7 +131,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 5 | Página pública: classificações e setups | 60 | Página do piloto com o que ele escolhe (melhor/última volta, datas, licença, país, pistas), classificações por jogo, pista e condição; biblioteca de setups já existia (#169, #178). Falta: verificar os tempos; filtros por nível e carro; evolução do mês |
 | 🔄 | 6 | Páginas legais automáticas | 80 | Termos, Privacidade e Cookies nas 4 línguas, escritos a partir do que o produto faz hoje, com aceitação no registo (#193); dados da empresa no Super Admin preenchem as páginas (#195). Falta: o Diogo preencher os dados da empresa; revisão por um jurista; contratos com os prestadores |
 | ⬜ | 7 | Beta fechada com pilotos | 0 |  |
-| 🔄 | 8 | Campeonatos por país e entre países | 70 | Código feito e revisto (PR #235): campeonatos por país e entre países no painel, seleções, rondas que fecham, Super Admin. Falta: merge e migração 20261220009100; campeonatos por região; prémios (com 4.1); ver no browser com dados |
+| 🔄 | 8 | Campeonatos por país e entre países | 85 | No main (#235) e migração 20261220009100 aplicada e conferida (pg_cron das rondas agendado): campeonatos por país e entre países no painel, seleções, rondas que fecham, Super Admin. Falta: campeonatos por região; prémios (com 4.1); ver no browser com dados |
 | 🔄 | 9 | Desafio semanal da comunidade | 85 | No main (#221) e migração 20261220009000 aplicada e conferida: desafio da semana no painel, classificação por país e licença (só quem entra), resumo e cartão da semana passada, Super Admin. Falta: briefing por voz do engenheiro; prémios (com 4.1); ver no browser com dados |
 | 🔄 | 10 | Avaliação após 30 dias (testemunhos verdadeiros) | 60 | Código feito e revisto (PR #236): pedido a todos aos 30 dias no painel, negativas contam, números calculados pela base de dados, consentimento à parte, Super Admin. Falta: merge e migração 20261220009200; ecrã na app do Windows; publicar no site (com a política de privacidade) |
 
@@ -158,6 +158,9 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#235](https://github.com/DiogoMonteiroHN/DrivingAI/pull/235) — 4.8: campeonatos por país e entre países
+- 2026-12-20 · [#234](https://github.com/DiogoMonteiroHN/DrivingAI/pull/234) — EM-CURSO: Conta A marca 5.2 ACC
+- 2026-12-20 · [#233](https://github.com/DiogoMonteiroHN/DrivingAI/pull/233) — ESTADO: publicar a função setup-engenheiro (3.2) quando os pagamentos estiverem ativos
 - 2026-12-20 · [#231](https://github.com/DiogoMonteiroHN/DrivingAI/pull/231) — Progresso: 3.2 engenheiro de setup (#226, #230); tira o 3.2 do EM-CURSO
 - 2026-12-20 · [#230](https://github.com/DiogoMonteiroHN/DrivingAI/pull/230) — Engenheiro de setup no site: sugestões na página da sessão (3.2)
 - 2026-12-20 · [#228](https://github.com/DiogoMonteiroHN/DrivingAI/pull/228) — Rever textos do 4.9: en 'Turn {n}' e 'in the works', pt-BR ordem das palavras
@@ -195,6 +198,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#193](https://github.com/DiogoMonteiroHN/DrivingAI/pull/193) — Páginas legais nas 4 línguas e aceitação no registo (4.6, parte 1)
 - 2026-12-20 · [#194](https://github.com/DiogoMonteiroHN/DrivingAI/pull/194) — Progresso: 3.11 (#185) e 3.13 em pista (#189); ESTADO: migrações da biblioteca aplicadas pelo Diogo; EM-CURSO
 - 2026-12-20 · [#189](https://github.com/DiogoMonteiroHN/DrivingAI/pull/189) — Plano de corrida em pista: janela, Safety Car e chuva (3.13)
-- 2026-12-20 · [#192](https://github.com/DiogoMonteiroHN/DrivingAI/pull/192) — Rever textos novos do site (biblioteca, treino, debrief, licença, cartão)
-- 2026-12-20 · [#185](https://github.com/DiogoMonteiroHN/DrivingAI/pull/185) — Cansaço: microsetores e travagens mais irregulares (3.11)
-- 2026-12-20 · [#191](https://github.com/DiogoMonteiroHN/DrivingAI/pull/191) — EM-CURSO: marcar 4.6 (páginas legais)
