@@ -18,7 +18,7 @@ pub use packets::{
     event::{Event, PacketEvent, buttons},
     lap_data::{LapData, PacketLapData},
     motion::{CarMotion, PacketMotion},
-    session::{AeroZone, MarshalZone, PacketSession, WeatherForecast},
+    session::{AeroZone, MarshalZone, PacketSession, SessionKind, WeatherForecast},
 };
 
 /// Porta UDP por defeito onde o jogo envia a telemetria.

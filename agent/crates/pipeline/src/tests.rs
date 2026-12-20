@@ -2,6 +2,7 @@
 
 use super::*;
 use drivingai_engineer::PttEvent;
+use std::time::Duration;
 
 const LEN: f32 = 4000.0;
 const VMAX: f32 = 300.0 / 3.6;
@@ -692,6 +693,45 @@ fn the_newest_button_events_are_kept() {
     let evs = p.take_talk_events();
     assert_eq!(evs.len(), MAX_TALK_EVENTS);
     assert_eq!(evs.last(), Some(&PttEvent::TalkStart));
+}
+
+#[test]
+fn real_speech_duration_replaces_the_estimate_only_while_speaking() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    // Calado: não começa a "falar" só por receber uma duração.
+    p.set_speech_duration(1_000, Duration::from_secs(2));
+    assert_eq!(p.speaking_until_ms, 0);
+    p.speaking_until_ms = 5_000;
+    p.set_speech_duration(1_000, Duration::from_millis(1_800));
+    assert_eq!(p.speaking_until_ms, 2_800);
+    // Duração absurda: no máximo 30 s.
+    p.set_speech_duration(1_000, Duration::MAX);
+    assert_eq!(p.speaking_until_ms, 31_000);
+}
+
+fn session_of_type(t: u8) -> Vec<u8> {
+    let mut b = session(0, 30);
+    // m_sessionType: depois de weather, trackTemp, airTemp, totalLaps e trackLength.
+    b[35] = t;
+    b
+}
+
+#[test]
+fn driving_mode_follows_the_session_until_the_driver_chooses() {
+    use drivingai_engineer::DrivingMode;
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    assert!(p.mode_is_auto());
+    p.on_datagram(&session_of_type(15), 0);
+    assert_eq!(p.prefs_mut().mode, DrivingMode::Race);
+    p.on_datagram(&session_of_type(7), 10);
+    assert_eq!(p.prefs_mut().mode, DrivingMode::Qualifying);
+    // O piloto escolhe: a sessão deixa de mandar.
+    p.set_driving_mode(Some(DrivingMode::SaveTyres));
+    p.on_datagram(&session_of_type(15), 20);
+    assert_eq!(p.prefs_mut().mode, DrivingMode::SaveTyres);
+    // Volta ao automático: segue logo a sessão atual.
+    p.set_driving_mode(None);
+    assert_eq!(p.prefs_mut().mode, DrivingMode::Race);
 }
 
 /// O ecrã ao vivo (25 Hz) não pode ficar mais caro a cada volta: numa sessão longa o

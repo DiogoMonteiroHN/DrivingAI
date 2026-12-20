@@ -39,7 +39,17 @@
     }
     $("velocidade-v").textContent = rate($("velocidade").value);
     $("volume-v").textContent = $("volume").value + " %";
+    $("voz-estado").textContent = s.voz_estado || "";
+    if (modes.length === 0 && s.modos) {
+      modes = s.modos;
+      modes.forEach(function (m) { $("modo").appendChild(new Option(m.nome, m.id)); });
+    }
+    if (document.activeElement !== $("modo")) $("modo").value = s.modo;
+    var cur = modes.filter(function (m) { return m.id === $("modo").value; })[0];
+    $("modo-ajuda").textContent = (cur ? cur.ajuda : "") +
+      (s.modo === "auto" && s.modo_atual ? " Agora: " + s.modo_atual + "." : "");
   }
+  var modes = [];
 
   function refresh() {
     if (document.hidden) return;
@@ -59,6 +69,12 @@
   $("velocidade").addEventListener("input", voice);
   $("volume").addEventListener("input", voice);
 
+  $("modo").addEventListener("change", function () {
+    invoke("definir_modo", { modo: $("modo").value })
+      .then(function (s) { $("modo").blur(); show(s); })
+      .catch(function (e) { $("modo-ajuda").textContent = String(e); });
+  });
+
   var sel = $("botao");
   for (var i = 1; i <= 12; i++) sel.appendChild(new Option("UDP Action " + i, String(i)));
   sel.value = localStorage.getItem("lm-botao") || "1";
@@ -69,6 +85,15 @@
   }
   sel.addEventListener("change", button);
   button();
+
+  $("reportar").addEventListener("click", function () {
+    var b = $("reportar");
+    b.disabled = true;
+    invoke("reportar", { descricao: $("problema").value })
+      .then(function (msg) { $("reportar-r").textContent = msg; $("problema").value = ""; })
+      .catch(function (e) { $("reportar-r").textContent = String(e); })
+      .then(function () { b.disabled = false; });
+  });
 
   $("abrir-ecra").addEventListener("click", function () {
     invoke("abrir_ecra").catch(function (e) { $("ajuda").textContent = String(e); });
