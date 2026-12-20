@@ -295,7 +295,12 @@ fn main() {
         "app",
         format!("arranque (versão {})", env!("CARGO_PKG_VERSION")),
     );
-    let agent = Agent::start(log.clone(), voice_dir(), VOICE_LANG);
+    let agent = Agent::start(
+        log.clone(),
+        voice_dir(),
+        VOICE_LANG,
+        Some(data_dir().join("preferencias.txt")),
+    );
     let conta = conta::Conta::new(log.clone());
     if let Some(tx) = voltas::iniciar(log.clone(), conta.clone()) {
         agent.set_lap_sink(tx);
@@ -362,6 +367,7 @@ fn main() {
                 if let RunEvent::Exit = event {
                     // A última volta fechada segue para a fila (sem esperar).
                     agent_exit.flush_laps();
+                    agent_exit.save_prefs_now();
                     voltas::esperar_fila(Duration::from_millis(800));
                     log_exit.info("app", "saída");
                     let _ = log_exit.flush_to_disk(&data_dir());

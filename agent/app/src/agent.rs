@@ -50,6 +50,25 @@ struct Inner {
     library: Option<Library>,
     /// O que a janela diz sobre a biblioteca de voz.
     library_note: String,
+    /// Ficheiro das preferências do piloto e o que lá está (para só escrever quando mudam).
+    prefs_file: Option<PathBuf>,
+    prefs_saved: String,
+    prefs_checked: Instant,
+    /// Último erro ao guardar (para não o repetir no registo a cada 2 s).
+    prefs_error: Option<String>,
+}
+
+/// De quanto em quanto tempo se vê se as preferências mudaram (pedidos por voz incluídos).
+const PREFS_CHECK: Duration = Duration::from_secs(2);
+
+/// Escreve num `.tmp` e troca (um corte de luz nunca deixa o ficheiro a meio).
+fn write_atomic(path: &std::path::Path, text: &str) -> std::io::Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let tmp = path.with_extension("tmp");
+    std::fs::write(&tmp, text)?;
+    std::fs::rename(&tmp, path)
 }
 
 /// O que a janela mostra.
@@ -136,8 +155,29 @@ impl Agent {
     }
 
     /// Arranca o ecrã ao vivo e a thread que ouve o jogo.
-    pub fn start(log: Arc<Log>, voice_dir: Option<PathBuf>, lang: &str) -> Arc<Self> {
+    pub fn start(
+        log: Arc<Log>,
+        voice_dir: Option<PathBuf>,
+        lang: &str,
+        prefs_file: Option<PathBuf>,
+    ) -> Arc<Self> {
         let (library, library_note) = load_library(voice_dir, lang, &log);
+        // As preferências do piloto ficam de uma vez para a outra (estragadas: o padrão).
+        // Lê só o princípio (um ficheiro enorme ou estragado não enche a memória).
+        let prefs_saved = prefs_file
+            .as_ref()
+            .and_then(|f| {
+                use std::io::Read;
+                let mut b = Vec::new();
+                std::fs::File::open(f)
+                    .ok()?
+                    .take(drivingai_engineer::prefs::MAX_PREFS_TEXT as u64 * 4)
+                    .read_to_end(&mut b)
+                    .ok()?;
+                Some(String::from_utf8_lossy(&b).into_owned())
+            })
+            .unwrap_or_default();
+        let prefs = DriverPrefs::from_text(&prefs_saved);
         // A placa de som e a voz do sistema abrem-se na thread da voz.
         let lang = lang.to_string();
         let speaker = Speaker::start(Voice::open, move || drivingai_tts::system_voice(&lang));
@@ -157,7 +197,7 @@ impl Agent {
             .ok();
         let agent = Arc::new(Self {
             inner: Mutex::new(Inner {
-                pipe: Pipeline::new(hub, DriverPrefs::default(), drivingai_live::DEFAULT_LIVE_HZ),
+                pipe: Pipeline::new(hub, prefs, drivingai_live::DEFAULT_LIVE_HZ),
                 last_packet: None,
                 started: Instant::now(),
                 udp_error: None,
@@ -166,6 +206,10 @@ impl Agent {
                 listening: false,
                 library,
                 library_note,
+                prefs_file,
+                prefs_saved,
+                prefs_checked: Instant::now(),
+                prefs_error: None,
             }),
             log,
             speaker,
@@ -273,6 +317,17 @@ impl Agent {
         let mut connected = false;
         loop {
             let got = socket.recv_from(&mut buf);
+            // Preferências (também com o jogo a enviar 60 pacotes/s): compara com o lock,
+            // escreve sem ele.
+            let pending = {
+                let mut s = self.lock();
+                if s.prefs_checked.elapsed() >= PREFS_CHECK {
+                    Self::prefs_to_save(&mut s)
+                } else {
+                    None
+                }
+            };
+            self.write_prefs(pending);
             let mut s = self.lock();
             let now_ms = s.started.elapsed().as_millis() as u64;
             match got {
@@ -450,6 +505,49 @@ impl Agent {
         let p = s.pipe.prefs_mut();
         p.voice_rate_pct = rate_pct.clamp(80, 150);
         p.voice_volume_pct = volume_pct.min(100);
+        let pending = Self::prefs_to_save(&mut s);
+        drop(s);
+        self.write_prefs(pending);
+    }
+
+    /// O que há para escrever, se as preferências mudaram desde a última vez (janela ou
+    /// pedido por voz). Só compara: a escrita no disco faz-se fora do lock.
+    fn prefs_to_save(s: &mut Inner) -> Option<(PathBuf, String)> {
+        s.prefs_checked = Instant::now();
+        let text = s.pipe.prefs_mut().to_text();
+        if text == s.prefs_saved {
+            return None;
+        }
+        Some((s.prefs_file.clone()?, text))
+    }
+
+    /// Escreve (sem o lock) e regista o que ficou no disco. Se falhar, volta a tentar na
+    /// verificação seguinte; o aviso só se repete se o erro mudar.
+    fn write_prefs(&self, pending: Option<(PathBuf, String)>) {
+        let Some((file, text)) = pending else {
+            return;
+        };
+        let r = write_atomic(&file, &text);
+        let mut s = self.lock();
+        match r {
+            Ok(()) => {
+                s.prefs_saved = text;
+                s.prefs_error = None;
+            }
+            Err(e) => {
+                let e = e.to_string();
+                if s.prefs_error.as_deref() != Some(e.as_str()) {
+                    self.log.warn("preferências", format!("não guardadas: {e}"));
+                    s.prefs_error = Some(e);
+                }
+            }
+        }
+    }
+
+    /// Guarda já, se mudaram (ao sair da app).
+    pub fn save_prefs_now(&self) {
+        let pending = Self::prefs_to_save(&mut self.lock());
+        self.write_prefs(pending);
     }
 
     /// Pontos da verificação do PC sobre a voz: (título, estado, detalhe, o que fazer).
