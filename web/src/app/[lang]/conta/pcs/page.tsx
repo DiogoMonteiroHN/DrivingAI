@@ -2,8 +2,6 @@ import { notFound } from "next/navigation";
 import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
-import { Cabecalho } from "../../cabecalho";
-import { NavConta } from "../navegacao";
 import { desligarPc } from "./acoes";
 
 type Pc = { id: number; pais: string | null; versao_app: string | null; ligado_em: string };
@@ -38,10 +36,8 @@ export default async function MeusPcs({ params, searchParams }: PageProps<"/[lan
   const paises = new Intl.DisplayNames([loc], { type: "region" });
   return (
     <>
-      <Cabecalho lang={lang} d={d} atual="conta" />
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
         <h1 className="font-titulo text-4xl font-bold">{t.titulo}</h1>
-        <NavConta lang={lang} atual="pcs" t={d.conta.nav} />
         {!supabase ? (
           <p className="text-lg text-texto-2">{d.conta.indisponivel}</p>
         ) : (
@@ -83,7 +79,7 @@ export default async function MeusPcs({ params, searchParams }: PageProps<"/[lan
             <p className="text-sm text-texto-3">{t.nota}</p>
           </>
         )}
-      </main>
+      </div>
     </>
   );
 }

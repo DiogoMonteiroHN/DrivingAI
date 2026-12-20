@@ -323,5 +323,60 @@
         }
       }
     }
+  },
+  "painel": {
+    "titulo": "Where do you want to go?",
+    "procurar": "Search for a page…",
+    "procurarRotulo": "Search pages",
+    "atalho": "Press / to search",
+    "semResultados": "No page matches “{q}”.",
+    "hub": "Hub",
+    "voltarHub": "Back to Hub",
+    "esconderLateral": "Hide the sidebar",
+    "mostrarLateral": "Show the sidebar",
+    "avisos": "Notifications",
+    "semAvisos": "No new notifications.",
+    "ola": "Hi, {nome}!",
+    "menuConta": "Account menu",
+    "sair": "Sign out",
+    "emBreve": "coming soon",
+    "grupoPiloto": "My LapsMate",
+    "grupoAdmin": "Super Admin",
+    "saltar": "Skip to content",
+    "modulos": {
+      "sessoes": "Sessions",
+      "licenca": "Licence",
+      "equipa": "Team",
+      "pcs": "My PCs",
+      "admin": "Super Admin"
+    },
+    "paginas": {
+      "sessoes": "All sessions",
+      "progresso": "Progress",
+      "desafios": "Challenges",
+      "licenca": "My licence",
+      "equipa": "Team",
+      "pcs": "My PCs",
+      "ligar": "Link a PC",
+      "voz": "Voice",
+      "relatorios": "Reports",
+      "paises": "Countries",
+      "utilizadores": "Users",
+      "pagamentos": "Payments"
+    },
+    "planos": {
+      "gratis": "Free plan",
+      "pro": "Pro plan",
+      "equipa": "Team plan"
+    },
+    "olaSemNome": "Hi!",
+    "resultadosUm": "1 page found.",
+    "resultadosN": "{n} pages found.",
+    "avisosTipos": {
+      "licenca_nivel": "You moved up to {nivel}.",
+      "pc_ligado": "A new PC was linked to your account.",
+      "equipa_entrou": "{nome} joined your team."
+    },
+    "novo": "New"
   }
 }

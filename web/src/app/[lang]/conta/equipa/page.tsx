@@ -5,8 +5,6 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
 import { idValido, inicioAtual, type LinhaEquipa } from "@/lib/equipa";
 import { PERIODOS, periodoValido } from "@/lib/progresso";
-import { Cabecalho } from "../../cabecalho";
-import { NavConta } from "../navegacao";
 import { TabelaEquipa } from "./tabela";
 
 type Equipa = { id: string; nome: string };
@@ -57,10 +55,8 @@ export default async function EquipaPage({ params, searchParams }: PageProps<"/[
   const link = (p: string, e: string | undefined) => `/${lang}/conta/equipa?periodo=${p}${e ? `&equipa=${e}` : ""}`;
   return (
     <>
-      <Cabecalho lang={lang} d={d} atual="conta" />
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
         <h1 id="titulo" className="font-titulo text-4xl font-bold">{t.titulo}</h1>
-        <NavConta lang={lang} atual="equipa" t={d.conta.nav} />
         {!conta ? (
           <p className="text-lg text-texto-2">{d.conta.indisponivel}</p>
         ) : falhou ? (
@@ -94,7 +90,7 @@ export default async function EquipaPage({ params, searchParams }: PageProps<"/[
           </>
         )}
         <p className="text-sm text-texto-3">{t.nota}</p>
-      </main>
+      </div>
     </>
   );
 }

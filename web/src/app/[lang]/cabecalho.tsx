@@ -46,7 +46,7 @@ export async function Cabecalho({ lang, d, atual }: { lang: Locale; d: Dictionar
       </nav>
         {conta !== "sem-contas" && (
           <Link
-            href={conta === "dentro" ? `/${lang}/conta/sessoes` : `/${lang}/entrar`}
+            href={conta === "dentro" ? `/${lang}/conta` : `/${lang}/entrar`}
             aria-current={(conta === "dentro" && atual === "conta") || (conta === "fora" && atual === "entrar") ? "page" : undefined}
             className="min-h-11 whitespace-nowrap px-3 py-3 text-texto-2 hover:text-texto"
           >
