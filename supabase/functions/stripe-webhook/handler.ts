@@ -96,7 +96,8 @@ export async function handle(corpo: string, assinatura: string | null, deps: Dep
     if (tipo === "checkout.session.completed") {
       const pais = objeto(objeto(o.customer_details)?.address)?.country;
       if (typeof pais !== "string" || !/^[A-Z]{2}$/.test(pais) || !(await deps.paisVendavel(pais))) {
-        await deps.cancelarSubscricao(sub);
+        // Já cancelada (ex.: o Stripe reenviou o evento): não se volta a cancelar.
+        if (s.estadoStripe !== "canceled" && s.estadoStripe !== "incomplete_expired") await deps.cancelarSubscricao(sub);
         await deps.anomalia(id, s.userId, "pais_nao_vendavel", { subscricao: sub, pais: typeof pais === "string" ? pais.slice(0, 2) : null });
         estado = "cancelada";
       }

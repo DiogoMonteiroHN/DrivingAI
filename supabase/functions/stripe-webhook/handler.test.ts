@@ -97,8 +97,14 @@ test("checkout concluído: país vendável aplica; fora, cancela e regista anoma
   const g = falso(SUB("canceled"), false);
   const q = await pedido(EV("checkout.session.completed", sessao("US"), "evt_9"));
   await handle(q.corpo, q.assinatura, g.deps);
-  assert.ok(g.chamadas.includes("cancelar sub_1"));
+  // O Stripe já diz "canceled": não se cancela outra vez, mas a anomalia fica.
+  assert.ok(!g.chamadas.includes("cancelar sub_1"));
   assert.ok(g.chamadas.includes("anomalia pais_nao_vendavel"));
+  const k = falso(SUB("active"), false);
+  const qa = await pedido(EV("checkout.session.completed", sessao("US"), "evt_8"));
+  await handle(qa.corpo, qa.assinatura, k.deps);
+  assert.ok(k.chamadas.includes("cancelar sub_1"));
+  assert.equal(k.aplicadas[0].estado, "cancelada");
   assert.equal(g.aplicadas[0].estado, "cancelada");
   // Pagamento único (não subscrição): ignorado.
   const h = falso();
