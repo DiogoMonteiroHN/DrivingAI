@@ -1,6 +1,6 @@
 {
  "lingua": "pt-PT",
- "custo_total_usd": 2.09176,
+ "custo_total_usd": 2.09645,
  "frases": {
   "brake.current.100": {
    "texto": "estás a travar na placa dos cem.",
@@ -4785,6 +4785,45 @@
    "data": "2026-12-19",
    "custo_usd": 0.00155,
    "request_id": "7707c604-b7f4-41aa-ad13-7437a0003fab"
+  },
+  "plan.pit_window_last": {
+   "texto": "Última volta da janela: para nesta volta.",
+   "tipo": "fim",
+   "hash": "f5ba45d63b8e9ffa",
+   "ficheiro": "plan.pit_window_last.ogg",
+   "duracao_s": 2.427,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00181,
+   "request_id": "72656afb-bb1a-4b57-8977-ba71f115cc4d"
+  },
+  "plan.pit_window_open": {
+   "texto": "Janela de paragem aberta.",
+   "tipo": "fim",
+   "hash": "5cdd2019a0d4e0c9",
+   "ficheiro": "plan.pit_window_open.ogg",
+   "duracao_s": 1.613,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00111,
+   "request_id": "72656afb-bb1a-4b57-8977-ba71f115cc4d"
+  },
+  "plan.rain_inters": {
+   "texto": "Está a chover: paramos para intermédios.",
+   "tipo": "fim",
+   "hash": "e1903a12f1d1a194",
+   "ficheiro": "plan.rain_inters.ogg",
+   "duracao_s": 2.177,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00177,
+   "request_id": "72656afb-bb1a-4b57-8977-ba71f115cc4d"
   },
   "plan.sc_pit": {
    "texto": "Safety Car: boa altura para parar.",

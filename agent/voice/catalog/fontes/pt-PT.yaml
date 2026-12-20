@@ -206,3 +206,6 @@ fixas:
   prefs.mode.defender: "Modo defender."
   prefs.straights_only: "Entendido, só falo nas retas."
   prefs.corners_too: "Entendido, também falo nas curvas."
+  plan.pit_window_open: "Janela de paragem aberta."
+  plan.pit_window_last: "Última volta da janela: para nesta volta."
+  plan.rain_inters: "Está a chover: paramos para intermédios."

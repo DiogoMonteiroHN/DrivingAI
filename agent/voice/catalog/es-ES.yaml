@@ -1208,3 +1208,6 @@ frases:
   - {id: prefs.mode.defender, tipo: fim, texto: "Modo defender."}
   - {id: prefs.straights_only, tipo: fim, texto: "Entendido, solo hablo en las rectas."}
   - {id: prefs.corners_too, tipo: fim, texto: "Entendido, también hablo en las curvas."}
+  - {id: plan.pit_window_open, tipo: fim, texto: "Ventana de parada abierta."}
+  - {id: plan.pit_window_last, tipo: fim, texto: "Última vuelta de la ventana: para en esta vuelta."}
+  - {id: plan.rain_inters, tipo: fim, texto: "Está lloviendo: paramos para intermedios."}
