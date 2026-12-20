@@ -36,6 +36,8 @@ PLANOS = [("planos-seedance/p1-sala", 0.0, 2.0, "zoomin", 0.45),
           ("planos-seedance/p6-hipercarro-suzuka", 0.0, 2.4, "fadeblack", 0.40)]
 FALAS = [("01-piloto", 0.4, False), ("02-eng", 2.2, True), ("03-eng", 4.5, True), ("04-piloto", 7.7, False),
          ("05-eng", 13.8, True), ("06-piloto", 18.2, False), ("07-eng", 20.6, True)]
+# ES-ES e EN-GB: a 1.ª fala do piloto é mais longa e encavalitava a 2.ª; o PT-PT fica igual.
+AJUSTES = {"es-ES": {"01-piloto": 0.1, "02-eng": 2.4}, "en-GB": {"01-piloto": 0.1, "02-eng": 2.4}}
 FECHO = 6.0
 GRADE = ("eq=contrast=1.07:saturation=1.10:gamma=0.98,vignette=angle=PI/5,"
          "unsharp=5:5:0.6:5:5:0.0,noise=alls=5:allf=t+u")
@@ -122,6 +124,7 @@ def main():
     ent = ["-i", f"{tmp}/ambiente.wav"]
     fil, idx, mix = [], 1, []
     for n, t0, eng in FALAS:
+        t0 = AJUSTES.get(lingua, {}).get(n, t0)
         src = f"{VIDEO}/vozes/{lingua}/{n}.mp3"
         run(["-i", src, "-af", "silenceremove=start_periods=1:start_threshold=-45dB,areverse,"
                                "silenceremove=start_periods=1:start_threshold=-45dB,areverse",

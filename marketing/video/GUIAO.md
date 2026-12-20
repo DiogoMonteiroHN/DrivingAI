@@ -78,6 +78,15 @@ Seguem o glossário `docs/localizacao/glossario-corrida.md` (branch `passo/voz-b
 - ⚠️ No n1, entre ≈ 1,0 e 2,3 s, o monitor mostra um coupé cinzento que pode lembrar um carro real: não usado (o plano entra aos 2,45 s, já no cockpit).
 - ⚠️ No n2 o carro quase não se mexe no enquadramento; serve como grande plano rápido.
 
+## Montagem v5 ES-ES e EN-GB (20/12)
+`montagem/lapsmate-lancamento-es-ES-9x16-v5.mp4` e `montagem/lapsmate-lancamento-en-GB-9x16-v5.mp4`, 26,2 s cada, com `ferramentas/montar_v5.py` (mesmos planos, transições e som da v5 PT-PT).
+- **Decisão do Diogo (20/12):** as traduções ES-ES e EN-GB seguem como estão, **sem revisão por um nativo antes de gerar**; afina-se durante o beta.
+- Falas em `vozes/es-ES/` e `vozes/en-GB/` (Charon + Fenrir, texto da tabela "Traduções" acima). Orçamento 0,0072 $ + 0,0069 $; o saldo desceu 0,1991 $ + 0,0155 $ (provavelmente outra sessão a gastar na mesma conta ao mesmo tempo; não verificado).
+- Em ES e EN a 1.ª fala do piloto é mais longa e encavalitava a 2.ª: nestas duas línguas começa aos 0,1 s e a do engenheiro aos 2,4 s (`AJUSTES` em `montar_v5.py`). PT-PT igual.
+- Verificado: o Whisper (large-v3) ouve as 7 falas de cada versão, pela ordem e sem encavalitar; fotogramas do início ("Activa el sonido" / "Sound on") e do fecho com os textos e avisos na língua certa.
+- ⚠️ Não ouvi a mistura. **A aprovar pelo Diogo: a montagem v5 (PT-PT, ES-ES e EN-GB)** — não está registada aprovação da v5.
+- Por fazer: 4:5 e 1:1.
+
 ## 9:16 — Reels e Stories (≈ 17 s) · diálogo PT-PT aprovado (19/12)
 | # | Tempo | Imagem | Som |
 |---|---|---|---|
