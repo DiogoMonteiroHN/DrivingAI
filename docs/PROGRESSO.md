@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**19 de 63 passos feitos** · 38 em curso · 6 por fazer · progresso médio **77%** (média simples: todos os passos pesam o mesmo).
+**19 de 63 passos feitos** · 39 em curso · 5 por fazer · progresso médio **78%** (média simples: todos os passos pesam o mesmo).
 
-`███████████████░░░░░` 77%
+`████████████████░░░░` 78%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -18,8 +18,8 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 83% |
 | 2 · Cloud e painel | 4/8 | `█████████░` 93% |
 | 3 · Engenheiro com IA | 0/14 | `███████░░░` 73% |
-| 4 · Venda | 0/10 | `██████░░░░` 60% |
-| 5 · Mais jogos | 0/4 | `██░░░░░░░░` 20% |
+| 4 · Venda | 0/10 | `██████░░░░` 64% |
+| 5 · Mais jogos | 0/4 | `███░░░░░░░` 32% |
 | 6 · Línguas e vozes | 1/7 | `█████████░` 87% |
 
 ## Em curso
@@ -49,7 +49,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Stripe; faturação; Super Admin** (40%) — Super Admin criado (#96). Pagamentos com o Stripe em modo de teste: página O meu plano, Checkout e portal, webhook assinado e idempotente como única fonte do plano (4.1). Falta: o Diogo configurar o Stripe; preços; faturação certificada; validação fiscal; página das anomalias no Super Admin
 - 🔄 **Site de vendas (4 línguas; claro/escuro; cookies; pixels)** (70%) — Publicado na Vercel ligado ao Supabase; entrar, 2FA, registo, ligar o PC; design novo em todas as páginas da conta e do Super Admin pela sessão de design: Hub, Sessões, Progresso, Equipa, Licença, Desafios, PCs, Voz, Relatórios e detalhe da sessão (#113, #116, #137, #141–#144); sino e novidades; cartão público da licença (#158); biblioteca de setups com partilhar, copiar e avaliar (#169, #178). Falta: domínio; preços; páginas legais; cookies e pixels
 - 🔄 **Convites e cartões para partilhar** (50%) — Link de convite por piloto, registo de quem convidou (só a contagem é visível) e cartão da licença em 4:5 e 9:16 com o link. Falta: recompensas (com os pagamentos), QR, cartões de feitos
-- 🔄 **Plano Equipa** (50%) — Criar a equipa (3 lugares), convidar com links de uso único, entrar, sair, remover e apagar; só os lugares pagos têm as funções pagas. Falta: comprar o plano Equipa no Stripe (depois do 4.1); lugares extra
+- 🔄 **Plano Equipa** (80%) — Criar a equipa (3 lugares), convidar com links de uso único, entrar, sair, remover e apagar; comprar o Equipa no Stripe (modo de teste); só os lugares pagos têm as funções pagas. Falta: lugares extra; o Diogo configurar os preços do Equipa no Stripe
 - 🔄 **Página pública: classificações e setups** (60%) — Página do piloto com o que ele escolhe (melhor/última volta, datas, licença, país, pistas), classificações por jogo, pista e condição; biblioteca de setups já existia (#169, #178). Falta: verificar os tempos; filtros por nível e carro; evolução do mês
 - 🔄 **Páginas legais automáticas** (80%) — Termos, Privacidade e Cookies nas 4 línguas, escritos a partir do que o produto faz hoje, com aceitação no registo (#193); dados da empresa no Super Admin preenchem as páginas (#195). Falta: o Diogo preencher os dados da empresa; revisão por um jurista; contratos com os prestadores
 - 🔄 **Campeonatos por país e entre países** (85%) — No main (#235) e migração 20261220009100 aplicada e conferida (pg_cron das rondas agendado): campeonatos por país e entre países no painel, seleções, rondas que fecham, Super Admin. Falta: campeonatos por região; prémios (com 4.1); ver no browser com dados
@@ -62,6 +62,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Textos da app e do site por língua** (85%) — Site nas 4 línguas, todos os textos revistos pela Conta B (#68, #106, #110, #122, #146, #147, #161). App do Windows nas 4 línguas (#90, #95), com a verificação do PC traduzida na janela (#153). Falta: o ecrã ao vivo, o engenheiro a falar ES/EN, revisão por nativos (no beta)
 - 🔄 **Sistema para adicionar línguas novas (registo de línguas; pedidos dos pilotos; Super Admin)** (60%) — Feito: registo de línguas (agent/voice/locales.yaml), scripts de geração, verificação e cobertura; "Pedir uma língua" no painel e Super Admin → Línguas pedidas (#162); guia para juntar uma língua (docs/localizacao/NOVA-LINGUA.md, #199). Falta: as línguas estão escritas à mão em 20 sítios do site, da app e da base de dados (lista no guia); um só registo e "ativar no Super Admin" (Conta A)
 - 🔄 **iRacing (2.º jogo)** (80%) — No main (#229): telemetria pela memória partilhada do SDK, deteção automática na app, verificação do PC, voltas na cloud com jogo/pista/carro. Feito só com dados de teste da documentação: falta confirmar no jogo (voltas de reconhecimento). Falta: botão para falar (ler o volante), licença, mapa (o iRacing ao vivo não dá a posição)
+- 🔄 **Mapa real (OpenStreetMap)** (50%) — No main (#256): script que prepara os traçados do OSM, alinhamento com o traçado do jogo, zonas de travagem no mapa da sessão, atribuição e licença ODbL. Falta: os traçados (sem acesso ao Overpass nesta sessão; 7 pistas do F1 25 em preparação), o ecrã ao vivo e o mapa do Duelo, confirmar a ODbL
 
 ## 0 · Planeamento
 
@@ -132,7 +133,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 1 | Stripe; faturação; Super Admin | 40 | Super Admin criado (#96). Pagamentos com o Stripe em modo de teste: página O meu plano, Checkout e portal, webhook assinado e idempotente como única fonte do plano (4.1). Falta: o Diogo configurar o Stripe; preços; faturação certificada; validação fiscal; página das anomalias no Super Admin |
 | 🔄 | 2 | Site de vendas (4 línguas; claro/escuro; cookies; pixels) | 70 | Publicado na Vercel ligado ao Supabase; entrar, 2FA, registo, ligar o PC; design novo em todas as páginas da conta e do Super Admin pela sessão de design: Hub, Sessões, Progresso, Equipa, Licença, Desafios, PCs, Voz, Relatórios e detalhe da sessão (#113, #116, #137, #141–#144); sino e novidades; cartão público da licença (#158); biblioteca de setups com partilhar, copiar e avaliar (#169, #178). Falta: domínio; preços; páginas legais; cookies e pixels |
 | 🔄 | 3 | Convites e cartões para partilhar | 50 | Link de convite por piloto, registo de quem convidou (só a contagem é visível) e cartão da licença em 4:5 e 9:16 com o link. Falta: recompensas (com os pagamentos), QR, cartões de feitos |
-| 🔄 | 4 | Plano Equipa | 50 | Criar a equipa (3 lugares), convidar com links de uso único, entrar, sair, remover e apagar; só os lugares pagos têm as funções pagas. Falta: comprar o plano Equipa no Stripe (depois do 4.1); lugares extra |
+| 🔄 | 4 | Plano Equipa | 80 | Criar a equipa (3 lugares), convidar com links de uso único, entrar, sair, remover e apagar; comprar o Equipa no Stripe (modo de teste); só os lugares pagos têm as funções pagas. Falta: lugares extra; o Diogo configurar os preços do Equipa no Stripe |
 | 🔄 | 5 | Página pública: classificações e setups | 60 | Página do piloto com o que ele escolhe (melhor/última volta, datas, licença, país, pistas), classificações por jogo, pista e condição; biblioteca de setups já existia (#169, #178). Falta: verificar os tempos; filtros por nível e carro; evolução do mês |
 | 🔄 | 6 | Páginas legais automáticas | 80 | Termos, Privacidade e Cookies nas 4 línguas, escritos a partir do que o produto faz hoje, com aceitação no registo (#193); dados da empresa no Super Admin preenchem as páginas (#195). Falta: o Diogo preencher os dados da empresa; revisão por um jurista; contratos com os prestadores |
 | ⬜ | 7 | Beta fechada com pilotos | 0 |  |
@@ -147,7 +148,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 1 | iRacing (2.º jogo) | 80 | No main (#229): telemetria pela memória partilhada do SDK, deteção automática na app, verificação do PC, voltas na cloud com jogo/pista/carro. Feito só com dados de teste da documentação: falta confirmar no jogo (voltas de reconhecimento). Falta: botão para falar (ler o volante), licença, mapa (o iRacing ao vivo não dá a posição) |
 | ⬜ | 2 | Assetto Corsa Competizione | 0 |  |
 | ⬜ | 3 | Le Mans Ultimate e outros | 0 |  |
-| ⬜ | 4 | Mapa real (OpenStreetMap) | 0 |  |
+| 🔄 | 4 | Mapa real (OpenStreetMap) | 50 | No main (#256): script que prepara os traçados do OSM, alinhamento com o traçado do jogo, zonas de travagem no mapa da sessão, atribuição e licença ODbL. Falta: os traçados (sem acesso ao Overpass nesta sessão; 7 pistas do F1 25 em preparação), o ecrã ao vivo e o mapa do Duelo, confirmar a ODbL |
 
 ## 6 · Línguas e vozes
 
@@ -163,6 +164,13 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#256](https://github.com/DiogoMonteiroHN/DrivingAI/pull/256) — 5.4: mapa real das pistas (OpenStreetMap) — preparação, zonas de travagem e licença
+- 2026-12-20 · [#255](https://github.com/DiogoMonteiroHN/DrivingAI/pull/255) — ESTADO/EM-CURSO: 4.4 no main; funções dos pagamentos republicadas
+- 2026-12-20 · [#248](https://github.com/DiogoMonteiroHN/DrivingAI/pull/248) — EM-CURSO: marcar 6.7 registo de línguas (Conta A)
+- 2026-12-20 · [#253](https://github.com/DiogoMonteiroHN/DrivingAI/pull/253) — Rever textos novos: duelo, campeonatos, avaliação, pedais e estilo (47 acertos nas 4 línguas)
+- 2026-12-20 · [#252](https://github.com/DiogoMonteiroHN/DrivingAI/pull/252) — EM-CURSO: Conta A marca o 3.5 (equipa virtual e spotter); plano no ESTADO
+- 2026-12-20 · [#250](https://github.com/DiogoMonteiroHN/DrivingAI/pull/250) — 4.4: comprar o plano Equipa no Stripe
+- 2026-12-20 · [#247](https://github.com/DiogoMonteiroHN/DrivingAI/pull/247) — Progresso 3.12, 3.14 e 3.6 (site no main) e EM-CURSO
 - 2026-12-20 · [#249](https://github.com/DiogoMonteiroHN/DrivingAI/pull/249) — EM-CURSO: Conta A marca o 5.4 (mapa real das pistas)
 - 2026-12-20 · [#238](https://github.com/DiogoMonteiroHN/DrivingAI/pull/238) — 4.4: gerir a equipa (criar, convidar, entrar, sair)
 - 2026-12-20 · [#240](https://github.com/DiogoMonteiroHN/DrivingAI/pull/240) — 3.6: perfil de estilo e volta-alvo adaptável (site)
@@ -196,10 +204,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#216](https://github.com/DiogoMonteiroHN/DrivingAI/pull/216) — Novidades de 20/12 (noite) e progresso 6.4/6.5
 - 2026-12-20 · [#215](https://github.com/DiogoMonteiroHN/DrivingAI/pull/215) — EM-CURSO: Conta A marca 5.1 iRacing
 - 2026-12-20 · [#213](https://github.com/DiogoMonteiroHN/DrivingAI/pull/213) — EM-CURSO: 3.2 começa pelos limites observados
-- 2026-12-20 · [#212](https://github.com/DiogoMonteiroHN/DrivingAI/pull/212) — Progresso: 3.1 (#210), privacidade dos setups (#200), voz ES/EN (#206); EM-CURSO: 3.2 à espera de decisão
-- 2026-12-20 · [#206](https://github.com/DiogoMonteiroHN/DrivingAI/pull/206) — Voz ES-ES e EN-GB em pista (só frases gravadas)
-- 2026-12-20 · [#211](https://github.com/DiogoMonteiroHN/DrivingAI/pull/211) — ESTADO: convites aplicados em produção; 6000 confirmada
-- 2026-12-20 · [#210](https://github.com/DiogoMonteiroHN/DrivingAI/pull/210) — Regras F1 2026 e F1 25 com validação no servidor (3.1)
-- 2026-12-20 · [#209](https://github.com/DiogoMonteiroHN/DrivingAI/pull/209) — EM-CURSO: 4.3 no main; Conta A marca 4.5
-- 2026-12-20 · [#207](https://github.com/DiogoMonteiroHN/DrivingAI/pull/207) — 4.3: convites e cartões para partilhar
-- 2026-12-20 · [#208](https://github.com/DiogoMonteiroHN/DrivingAI/pull/208) — Progresso (Conta B): 6.7 a 60 %; vozes 1200/1200; glossário
