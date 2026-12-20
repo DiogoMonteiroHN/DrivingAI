@@ -74,7 +74,7 @@ export const en: TextosLegais = {
         t: "8. What you share",
         p: [
           "The setups you share in the library and your public licence card (if you turn it on) remain yours. You give us a free licence to show them on the service, with your public name, while they're shared.",
-          "You can remove a shared setup or make your licence private at any time. Anyone who has already copied a setup keeps their copy after you remove it.",
+          "You can remove a shared setup or make your licence private at any time. Anyone who has already copied a setup's values keeps them after you remove it. What is public is listed in section 4 of the Privacy Policy.",
         ],
       },
       {
@@ -125,7 +125,7 @@ export const en: TextosLegais = {
         p: [
           [
             "Account: your email (so you can sign in with a link), first name, surname, date of birth (to confirm you're 16; it can't be changed later), public name, language, address (country, street, number, address line 2, postcode, town and region) and the version and date of the Terms and Privacy Policy you accepted. The address is used to confirm you're in a country where the service is available. [TO BE CONFIRMED with the lawyer: purpose of the full address (street and number).]",
-            "Sessions sent by the app, if you connect your account: game, track, car, session type and conditions; for each lap, the times, sectors, whether it's valid, mini-sectors and racing line; one file per lap with distance, time, speed, throttle, brake, steering and gear; per-corner measurements; the car setup; and a session summary (kilometres, incidents, contacts, off-tracks, crashes, penalties, deleted laps and number of opponents).",
+            "Sessions sent by the app, if you link your account: game, track, car, session type and conditions; for each lap, the times, sectors, whether it's valid, mini-sectors and racing line; one file per lap with distance, time, speed, throttle, brake, steering and gear; per-corner measurements; the car setup; and a session summary (kilometres, incidents, contacts, off-tracks, crashes, penalties, deleted laps and number of opponents).",
             "Engineer preferences (when and how it talks) and the PCs linked to your account (approximate country, app version and date).",
             "Debrief: the messages you write to your engineer, its replies and the decisions agreed.",
             "Requests for a new language: the language, country and any comment you leave.",
@@ -153,7 +153,7 @@ export const en: TextosLegais = {
           [
             "You.",
             "Team mates: while you're in the same team, they see your public name and the sessions, laps, telemetry, corners and progress you've done since you've been together. Never your real name.",
-            "Anyone, even without an account: the setups you share in the library (the setup values, car, track, conditions, temperature, type, lap time, ratings and copies, with your public name) and, if you make your licence public, your public name, level, points and indicators. For now, anyone using the API directly can also see an internal identifier of your account linked to this data; we're removing it.",
+            "Anyone, even without an account: the setups you share in the library (the setup values, game, car, track, conditions, temperature, type, lap time, ratings and copies, with your public name) and, if you make your licence public, your public name, level, points and indicators. For now, anyone using the API directly can also see, alongside your public licence, an internal identifier of your account and, if they have an account, the date the licence was last updated; we're removing them.",
             "Our admin team, only as needed to run the service, with mandatory two-step verification.",
           ],
           "Service providers that process data on our behalf:",

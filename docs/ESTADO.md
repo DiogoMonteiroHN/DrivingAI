@@ -113,7 +113,9 @@
   - apagar um perfil não apaga os ficheiros das voltas no Storage nem o utilizador do Auth;
   - a cache da voz (`voz-cache`) não tem prazo;
   - os relatórios de erro da app não têm opção para os desligar;
-  - `public_setups` mostra o `user_id` a quem não tem conta (a outra sessão da Conta A está a corrigir os grants).
+  - `public_setups` mostrava o `user_id`: corrigido no código pela migração `20261220006000_setups_sem_ids.sql` (#200). **Confirmar que está aplicada em produção**; se não estiver, a Privacidade §4 fica curta (só fala do identificador junto da licença);
+  - a licença pública dá o `user_id` a quem não tem conta, e a quem tem sessão dá a linha inteira (inclui `atualizado_em`, que mostra quando o piloto conduziu pela última vez): falta tirar por grants de colunas — a Privacidade promete "estamos a retirá-los";
+  - `laps.partilhada` pode ser posta a verdadeiro pelo próprio através da API (sem botão no site) e abre a volta e as curvas a qualquer conta: retirar essa permissão ou fazer o botão com texto na Privacidade.
 ## Como continuar numa conta nova
 1. Abrir uma sessão Claude Code com o repositório `DiogoMonteiroHN/DrivingAI`.
 2. Ler `CLAUDE.md`, este ficheiro, `docs/COMO-TRABALHAMOS.md` e `docs/PLANO.md`.

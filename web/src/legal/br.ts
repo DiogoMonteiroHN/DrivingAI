@@ -74,7 +74,7 @@ export const br: TextosLegais = {
         t: "8. O que você compartilha",
         p: [
           "Os setups que você compartilha na biblioteca e o cartão público da sua licença (se você ativá-lo) continuam sendo seus. Você nos dá uma licença gratuita para mostrá-los no serviço, com o seu nome público, enquanto estiverem compartilhados.",
-          "Você pode retirar um setup compartilhado ou tornar a licença privada a qualquer momento. Quem já copiou um setup fica com a cópia depois que você o retirar.",
+          "Você pode retirar um setup compartilhado ou tornar a licença privada a qualquer momento. Quem já copiou os valores de um setup continua com eles depois que você o retirar. O que fica público está na seção 4 da Política de Privacidade.",
         ],
       },
       {
@@ -153,7 +153,7 @@ export const br: TextosLegais = {
           [
             "Você.",
             "Colegas de equipe: enquanto estiverem na mesma equipe, veem o seu nome público, as suas sessões, voltas, telemetria, curvas e progresso feitos desde que estão juntos. O nome real nunca.",
-            "Qualquer pessoa, mesmo sem conta: os setups que você compartilhar na biblioteca (os valores do setup, o carro, a pista, a condição, a temperatura, o tipo, o tempo da volta, as avaliações e as cópias, com o seu nome público) e, se você tornar a licença pública, o seu nome público, o nível, os pontos e os indicadores. Por enquanto, quem usar a API diretamente também consegue ver um identificador interno da sua conta ligado a esses dados; estamos retirando-o.",
+            "Qualquer pessoa, mesmo sem conta: os setups que você compartilhar na biblioteca (os valores do setup, o jogo, o carro, a pista, a condição, a temperatura, o tipo, o tempo da volta, as avaliações e as cópias, com o seu nome público) e, se você tornar a licença pública, o seu nome público, o nível, os pontos e os indicadores. Por enquanto, quem usar a API diretamente também consegue ver, junto da licença pública, um identificador interno da sua conta e, se tiver conta, a data da última atualização da licença; estamos retirando-os.",
             "A nossa equipe de administração, só no que for necessário para o serviço, com verificação em duas etapas obrigatória.",
           ],
           "Prestadores de serviços que tratam dados em nosso nome:",

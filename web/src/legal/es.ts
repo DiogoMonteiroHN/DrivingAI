@@ -74,7 +74,7 @@ export const es: TextosLegais = {
         t: "8. Lo que compartes",
         p: [
           "Los reglajes que compartes en la biblioteca y la tarjeta pública de tu licencia (si la activas) siguen siendo tuyos. Nos das una licencia gratuita para mostrarlos en el servicio, con tu nombre público, mientras estén compartidos.",
-          "Puedes retirar un reglaje compartido o hacer privada la licencia en cualquier momento. Quien ya haya copiado un reglaje conserva la copia aunque lo retires.",
+          "Puedes retirar un reglaje compartido o hacer privada la licencia en cualquier momento. Quien ya haya copiado los valores de un reglaje los conserva aunque lo retires. Lo que queda público está en la sección 4 de la Política de privacidad.",
         ],
       },
       {
@@ -125,7 +125,7 @@ export const es: TextosLegais = {
         p: [
           [
             "Cuenta: tu correo (para entrar con un enlace), nombre, apellido, fecha de nacimiento (para confirmar que tienes 16 años; no se puede cambiar después), nombre público, idioma, dirección (país, calle, número, complemento, código postal, localidad y provincia) y la versión y la fecha en que aceptaste las Condiciones y la Política de privacidad. La dirección sirve para confirmar que estás en un país donde el servicio está disponible. [POR CONFIRMAR con el abogado: finalidad de la dirección completa (calle y número).]",
-            "Sesiones enviadas por la app, si conectas la cuenta: juego, circuito, coche, tipo de sesión y condiciones; por vuelta, los tiempos, los sectores, si es válida, los microsectores y la trazada; un archivo por vuelta con la distancia, el tiempo, la velocidad, el acelerador, el freno, el volante y la marcha; medidas por curva; el reglaje del coche; y un resumen de la sesión (kilómetros, incidentes, contactos, salidas de pista, accidentes, sanciones, vueltas anuladas y número de rivales).",
+            "Sesiones enviadas por la app, si vinculas la cuenta: juego, circuito, coche, tipo de sesión y condiciones; por vuelta, los tiempos, los sectores, si es válida, los microsectores y la trazada; un archivo por vuelta con la distancia, el tiempo, la velocidad, el acelerador, el freno, el volante y la marcha; medidas por curva; el reglaje del coche; y un resumen de la sesión (kilómetros, incidentes, contactos, salidas de pista, accidentes, sanciones, vueltas anuladas y número de rivales).",
             "Preferencias del ingeniero (cuándo y cómo habla) y los PC vinculados a la cuenta (país aproximado, versión de la app y fecha).",
             "Debrief: los mensajes que escribes al ingeniero, sus respuestas y las decisiones acordadas.",
             "Peticiones de un idioma nuevo: el idioma, el país y el comentario que dejes.",
@@ -153,7 +153,7 @@ export const es: TextosLegais = {
           [
             "Tú.",
             "Compañeros de equipo: mientras estéis en el mismo equipo, ven tu nombre público, tus sesiones, vueltas, telemetría, curvas y progreso desde que estáis juntos. Nunca tu nombre real.",
-            "Cualquier persona, incluso sin cuenta: los reglajes que compartas en la biblioteca (los valores del reglaje, el coche, el circuito, la condición, la temperatura, el tipo, el tiempo de la vuelta, las valoraciones y las copias, con tu nombre público) y, si haces pública la licencia, tu nombre público, el nivel, los puntos y los indicadores. De momento, quien use la API directamente también puede ver un identificador interno de tu cuenta vinculado a estos datos; lo estamos retirando.",
+            "Cualquier persona, incluso sin cuenta: los reglajes que compartas en la biblioteca (los valores del reglaje, el juego, el coche, el circuito, la condición, la temperatura, el tipo, el tiempo de la vuelta, las valoraciones y las copias, con tu nombre público) y, si haces pública la licencia, tu nombre público, el nivel, los puntos y los indicadores. De momento, quien use la API directamente también puede ver, junto a la licencia pública, un identificador interno de tu cuenta y, si tiene cuenta, la fecha de la última actualización de la licencia; los estamos retirando.",
             "Nuestro equipo de administración, solo en lo necesario para el servicio, con verificación en dos pasos obligatoria.",
           ],
           "Proveedores que tratan datos por cuenta nuestra:",

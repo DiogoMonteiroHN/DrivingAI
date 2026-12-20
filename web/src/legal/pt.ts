@@ -75,7 +75,7 @@ export const pt: TextosLegais = {
         t: "8. O que partilhas",
         p: [
           "Os setups que partilhas na biblioteca e o cartão público da tua licença (se o ligares) continuam a ser teus. Dás-nos uma licença gratuita para os mostrar no serviço, com o teu nome público, enquanto estiverem partilhados.",
-          "Podes retirar um setup partilhado ou tornar a licença privada a qualquer momento. Quem já copiou um setup fica com a cópia depois de o retirares.",
+          "Podes retirar um setup partilhado ou tornar a licença privada a qualquer momento. Quem já copiou os valores de um setup continua a tê-los depois de o retirares. O que fica público está na secção 4 da Política de Privacidade.",
         ],
       },
       {
@@ -143,7 +143,7 @@ export const pt: TextosLegais = {
           [
             "Prestar o serviço (conta, análise das sessões, voz do engenheiro, debrief, licença, equipa, biblioteca de setups): execução do contrato (RGPD, art. 6.º, n.º 1, alínea b; no Brasil, LGPD, art. 7.º, V).",
             "Confirmar a idade e o país: execução do contrato e cumprimento de obrigações legais.",
-            "Segurança, prevenção de abusos e correção de erros da app: interesse legítimo (RGPD, alínea f; no Brasil, LGPD, art. 7.º, IX).",
+            "Segurança, prevenção de abusos e correção de erros da app: interesse legítimo (RGPD, art. 6.º, n.º 1, alínea f; no Brasil, LGPD, art. 7.º, IX).",
           ],
           "Não fazemos publicidade personalizada nem vendemos dados.",
         ],
@@ -154,7 +154,7 @@ export const pt: TextosLegais = {
           [
             "Tu.",
             "Colegas de equipa: enquanto estiverem na mesma equipa, veem o teu nome público, as tuas sessões, voltas, telemetria, curvas e progresso feitos desde que estão juntos. O nome real nunca.",
-            "Qualquer pessoa, mesmo sem conta: os setups que partilhares na biblioteca (os valores do setup, o carro, a pista, a condição, a temperatura, o tipo, o tempo da volta, as avaliações e as cópias, com o teu nome público) e, se tornares a licença pública, o teu nome público, o nível, os pontos e os indicadores. Por agora, quem usar a API diretamente também consegue ver um identificador interno da tua conta ligado a estes dados; estamos a retirá-lo.",
+            "Qualquer pessoa, mesmo sem conta: os setups que partilhares na biblioteca (os valores do setup, o jogo, o carro, a pista, a condição, a temperatura, o tipo, o tempo da volta, as avaliações e as cópias, com o teu nome público) e, se tornares a licença pública, o teu nome público, o nível, os pontos e os indicadores. Por agora, quem usar a API diretamente também consegue ver, junto da licença pública, um identificador interno da tua conta e, se tiver conta, a data da última atualização da licença; estamos a retirá-los.",
             "A nossa equipa de administração, só no que for preciso para o serviço, com verificação em dois passos obrigatória.",
           ],
           "Prestadores de serviços que tratam dados por nossa conta:",
