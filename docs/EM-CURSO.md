@@ -7,7 +7,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 1. ~~**Fechar o PR #62**~~ — feito: #62 no `main`; progresso 6.2–6.5 atualizado (PR do progresso). O #62 inclui uma correção do `scripts/voz/verificar.py`: as frases aprovadas ao ouvido já não se perdem numa verificação completa nem voltam a "suspeitas".
 2. **Rever os textos novos do site nas 4 línguas** (só texto, sem mudar chaves nem código), em `web/src/i18n/dictionaries/{pt,br,es,en}.json`:
-   `conta.sessoes.microsetores`, `conta.sessoes.mapa`, `conta.sessoes.curvas`, `conta.progresso`, `conta.equipa`, `conta.nav`. Usar o glossário (`docs/localizacao/glossario-corrida.md`). PR `lingua/rever-painel`. — **Em curso: PR #68, já com `conta.licenca` e `conta.equipa.incompleta`; falta o merge.**
+   `conta.sessoes.microsetores`, `conta.sessoes.mapa`, `conta.sessoes.curvas`, `conta.progresso`, `conta.equipa`, `conta.nav`. Usar o glossário (`docs/localizacao/glossario-corrida.md`). PR `lingua/rever-painel`. — **Feito (Conta B, 20/12): #68 no `main`, já com `conta.licenca` e `conta.equipa.incompleta`.**
 3. **Frases do resumo de voz no fim da sessão** (para o passo 3.10, a Conta A liga-as no agente): catálogo nas 4 línguas, gravado e verificado como as outras, para:
    - "Sessão terminada: N voltas, X válidas."
    - "A tua melhor volta foi a volta N: 1 minuto e 23,456." (números já existentes)
@@ -27,7 +27,6 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 ## Conta B (línguas, vozes, marketing)
 
 - Frases do resumo de fim de sessão (para o 3.10) — ramo `voz/resumo-sessao` — 20/12/2026
-- Revisão dos textos do painel — ramo `lingua/rever-painel` (PR #68)
 - Vídeo de lançamento — ramo `marketing/video-lancamento`
 
 ## Pedidos à outra conta
