@@ -79,6 +79,17 @@
       "verificar": "Verificar",
       "erroCodigo": "Ese código no es correcto o ha caducado. Escribe el código que aparece ahora.",
       "semTotp": "Esta cuenta no tiene una app de autenticación. Escríbenos para vincular el PC."
+    },
+    "pcs": {
+      "titulo": "Mis PC",
+      "texto": "Los PC donde la app LapsMate está vinculada a tu cuenta. Si no reconoces alguno, desvincúlalo.",
+      "nenhum": "Aún no has vinculado ningún PC.",
+      "pc": "Vinculado el {data}",
+      "desligar": "Desvincular",
+      "desligado": "PC desvinculado.",
+      "erro": "No se ha podido desvincular. Inténtalo de nuevo.",
+      "nota": "Un PC desvinculado deja de poder enviar datos en menos de una hora.",
+      "verPcs": "Ver mis PC"
     }
   }
 }
