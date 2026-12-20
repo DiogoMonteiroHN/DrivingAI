@@ -982,6 +982,11 @@ impl Pipeline {
         if let Some(h) = self.held_lap.take() {
             self.emit_closed(h);
         }
+        // A licença só se conta no F1 25: nos outros jogos ainda não há os eventos de
+        // contacto, saída de pista e penalização, e zeros diriam "sessão limpa" sem o ser.
+        if self.source.game != Game::F1_25 {
+            return;
+        }
         let r = self.licenca.resumo();
         match self.licenca_fim.last_mut() {
             Some((g, antigo)) if *g == self.generation => *antigo = r,

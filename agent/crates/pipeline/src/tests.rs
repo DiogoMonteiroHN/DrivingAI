@@ -1295,5 +1295,9 @@ fn other_games_use_the_ids_of_the_source() {
         assert_eq!(c.car_key.as_deref(), Some("carro:132"));
     }
     assert_eq!(p.track_now(), None, "desafios por pista: só no F1 25");
+    assert!(
+        p.take_licence_summaries().is_empty(),
+        "licença só no F1 25: sem contagens inventadas"
+    );
     assert_eq!(Game::IRacing.id(), "iracing");
 }

@@ -346,6 +346,8 @@ impl Agent {
         let mut connected = false;
         let mut iracing = IracingSource::new();
         let mut iracing_next = Instant::now();
+        // Último pacote para o qual já se fez o "jogo parado há 1 min".
+        let mut flushed_for: Option<Instant> = None;
         loop {
             self.poll_iracing(&mut iracing, &mut iracing_next, &socket);
             let got = socket.recv_from(&mut buf);
@@ -399,9 +401,12 @@ impl Agent {
                     // Jogo parado há 1 min (fim da sessão, menus, jogo fechado): a última
                     // volta fechada já não volta atrás com um flashback; segue para a fila.
                     // (Não aos 2 s: no menu do flashback o jogo pode parar de enviar.)
+                    // Uma vez por paragem (com o iRacing aberto, o ciclo acorda a cada 10 ms).
                     if s.last_packet
                         .is_some_and(|t| t.elapsed() > FLUSH_LAPS_AFTER)
+                        && s.last_packet != flushed_for
                     {
+                        flushed_for = s.last_packet;
                         // O jogo parou de enviar (fim da sessão ou pausa longa): "resumo até
                         // agora", uma vez (numa só mensagem). Se o jogo voltar a meio, a
                         // primeira mensagem nova corta-o: é o que se quer.
@@ -542,9 +547,7 @@ impl Agent {
                     "telemetria",
                     "o iRacing está aberto mas a versão do SDK não é a que conhecemos",
                 ),
-                SourceState::Closed if before == SourceState::Live => {
-                    self.log.info("telemetria", "o iRacing fechou")
-                }
+                SourceState::Closed => self.log.info("telemetria", "o iRacing fechou"),
                 _ => {}
             }
         }

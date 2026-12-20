@@ -33,6 +33,10 @@ impl Mapping {
         let map = w::HFILE::INVALID
             .CreateFileMapping(None, co::PAGE::READONLY, None, Some(size), Some(name))
             .ok()?;
+        // Risco conhecido e aceite: se o jogo criar a memória exatamente entre esta chamada e
+        // o drop abaixo (microssegundos), fica com a nossa (só leitura). Quem chama reduz a
+        // janela confirmando antes que o jogo está aberto. O `winsafe` 0.0.29 não tem
+        // `OpenFileMapping`, que evitaria isto.
         if w::GetLastError() != co::ERROR::ALREADY_EXISTS {
             // Não existia: criámo-lo nós. O jogo está fechado; larga (o drop fecha-o).
             return None;
@@ -52,6 +56,11 @@ impl Mapping {
     }
 
     /// Os bytes mapeados (o jogo pode estar a escrevê-los: quem lê copia e confirma).
+    ///
+    /// Nota: uma referência `&[u8]` sobre memória que outro processo escreve não está prevista
+    /// no modelo de memória do Rust (é o mesmo em todas as bibliotecas de telemetria). Nunca
+    /// causa pânico; o pior caso é uma amostra com valores de dois instantes, que o leitor do
+    /// iRacing tenta detetar relendo o cabeçalho (com `black_box`).
     #[cfg(windows)]
     pub fn bytes(&self) -> &[u8] {
         self.view.as_slice(self.len)

@@ -4,6 +4,8 @@
 
 use drivingai_telemetry_f1::Packet;
 
+use std::time::{Duration, Instant};
+
 use drivingai_shm::Mapping;
 
 use crate::irsdk::{Error, HEADER_SIZE, Header, Snapshot};
@@ -39,8 +41,8 @@ pub struct IracingSource {
     info_update: Option<i32>,
     translator: Translator,
     state: SourceState,
-    /// Leituras seguidas sem amostra nova (o simulador pode ter fechado sem avisar).
-    stale: u32,
+    /// Última amostra nova (o simulador pode ter fechado sem avisar).
+    last_fresh: Instant,
 }
 
 impl Default for IracingSource {
@@ -49,9 +51,8 @@ impl Default for IracingSource {
     }
 }
 
-/// Leituras seguidas sem amostra nova até se largar a memória e voltar a procurar (≈ 2 s a
-/// 60 leituras por segundo).
-const STALE_LIMIT: u32 = 120;
+/// Sem amostra nova há este tempo: larga-se a memória e volta-se a procurar o iRacing.
+const STALE_LIMIT: Duration = Duration::from_secs(2);
 
 impl IracingSource {
     pub fn new() -> Self {
@@ -62,7 +63,7 @@ impl IracingSource {
             info_update: None,
             translator: Translator::new(),
             state: SourceState::Closed,
-            stale: 0,
+            last_fresh: Instant::now(),
         }
     }
 
@@ -80,7 +81,9 @@ impl IracingSource {
                 self.state = SourceState::Closed;
                 return Poll::default();
             }
-            self.stale = 0;
+            // Memória acabada de abrir (o iRacing pode ter reiniciado): nada do que se leu
+            // antes vale (o contador da sessão pode recomeçar no mesmo número).
+            self.forget();
         }
         let Some(m) = self.shm.as_ref() else {
             return Poll::default();
@@ -100,6 +103,14 @@ impl IracingSource {
         self.after_update(result)
     }
 
+    pub(crate) fn forget(&mut self) {
+        self.snapshot = Snapshot::new();
+        self.info = SessionInfo::default();
+        self.info_update = None;
+        self.translator = Translator::new();
+        self.last_fresh = Instant::now();
+    }
+
     /// Processa bytes da memória inteira (testes, e o caminho comum ao Windows).
     pub fn poll_bytes(&mut self, mem: &[u8]) -> Poll {
         let r = self.snapshot.update(mem);
@@ -109,7 +120,7 @@ impl IracingSource {
     fn after_update(&mut self, result: Result<bool, Error>) -> Poll {
         match result {
             Ok(true) => {
-                self.stale = 0;
+                self.last_fresh = Instant::now();
                 if self.info_update != self.snapshot.session_info_update {
                     self.info = SessionInfo::parse(&self.snapshot.session_info);
                     self.info_update = self.snapshot.session_info_update;
@@ -141,14 +152,13 @@ impl IracingSource {
     }
 
     fn count_stale(&mut self) {
-        self.stale = self.stale.saturating_add(1);
-        if self.stale >= STALE_LIMIT {
+        if self.last_fresh.elapsed() >= STALE_LIMIT {
             if self.state == SourceState::Live {
                 self.state = SourceState::Waiting;
             }
             // Larga a memória: se o iRacing fechou, a próxima leitura vê-o fechado.
             self.shm = None;
-            self.stale = 0;
+            self.last_fresh = Instant::now();
         }
     }
 }

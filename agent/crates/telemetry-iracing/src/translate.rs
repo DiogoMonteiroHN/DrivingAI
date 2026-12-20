@@ -77,10 +77,19 @@ pub struct Identity {
 pub struct Translator {
     frames: u32,
     session_uid: u64,
+    /// Últimos ids conhecidos da `SessionInfo` (uma leitura incompleta não muda a sessão).
+    ids: (Option<i64>, Option<i64>, Option<i64>),
     state: Option<i32>,
+    /// Volta do jogo (`Lap`) e o número que se entrega (só sobe; ver [`Self::lap_number`]).
     lap: Option<i32>,
+    lap_out: i32,
+    /// Amostra em que a volta mudou (para o fim da corrida).
+    lap_changed_frame: u32,
+    /// Depois de mudar de volta, a distância ainda pode vir do fim da volta anterior durante
+    /// uma amostra: não se usa até descer de metade da pista.
     lap_invalid: bool,
     incidents_at_lap_start: Option<i32>,
+    lap_wrap_pending: bool,
     pit_stops: u8,
     in_stall: bool,
     /// Corrida: a bandeira de xadrez já saiu e o piloto cruzou a meta depois dela.
@@ -140,16 +149,34 @@ impl Translator {
         }
     }
 
+    /// Número de volta a entregar quando a volta do jogo passa a `lap`. Sobe com o jogo; se o
+    /// jogo voltar atrás (reboque para as boxes, carro novo), salta 2 à frente: o tracker
+    /// deita fora a volta a meio sem a fechar, em vez de a tratar como um flashback que
+    /// apagaria voltas já feitas. A volta a seguir conta como inválida até cruzar a meta.
+    fn lap_number(&mut self, lap: i32) -> i32 {
+        match self.lap {
+            Some(prev) if lap < prev => self.lap_out + 2,
+            Some(prev) => self.lap_out + (lap - prev),
+            None => lap,
+        }
+    }
+
     /// Traduz uma amostra nova. Devolve os pacotes por ordem (sessão e eventos primeiro).
     pub fn frame(&mut self, f: &Frame<'_>, info: &SessionInfo) -> Vec<Packet> {
         let mut out = Vec::with_capacity(4);
         let session_num = f.i32("SessionNum").unwrap_or(0);
+        // Ids em falta numa leitura da SessionInfo ficam com o último valor conhecido.
+        let ids = (
+            info.session_id.or(self.ids.0),
+            info.subsession_id.or(self.ids.1),
+            info.track_id.or(self.ids.2),
+        );
         let uid = fnv(&[
-            info.session_id.unwrap_or(0),
-            info.subsession_id.unwrap_or(0),
+            ids.0.unwrap_or(0),
+            ids.1.unwrap_or(0),
             i64::from(session_num),
             i64::from(f.i32("SessionUniqueID").unwrap_or(0)),
-            info.track_id.unwrap_or(0),
+            ids.2.unwrap_or(0),
         ]);
         if uid != self.session_uid {
             // Sessão nova: o tracker do pipeline vê o UID mudar e começa do zero.
@@ -158,6 +185,7 @@ impl Translator {
                 ..Self::default()
             };
         }
+        self.ids = ids;
         self.frames = self.frames.wrapping_add(1);
         let time_s = f.f32("SessionTime").unwrap_or(0.0);
         let entry = info.session(session_num);
@@ -169,15 +197,23 @@ impl Translator {
         if let Some(st) = state
             && self.state != Some(st)
         {
-            let before = self.state.unwrap_or(0);
-            let ev = match st {
-                STATE_RACING if race && before < STATE_RACING => Some(Event::LightsOut),
-                STATE_CHECKERED if race => Some(Event::ChequeredFlag),
-                STATE_COOL_DOWN if self.state.is_some() => Some(Event::SessionEnded),
+            // Só há evento numa mudança vista (a app ligada a meio de uma corrida não ouve
+            // "partida").
+            let ev = match (self.state, st) {
+                (Some(before), STATE_RACING) if race && before < STATE_RACING => {
+                    Some(Event::LightsOut)
+                }
+                (Some(_), STATE_CHECKERED) if race => Some(Event::ChequeredFlag),
+                (Some(_), STATE_COOL_DOWN) => Some(Event::SessionEnded),
                 _ => None,
             };
-            if st >= STATE_CHECKERED && race {
+            if st >= STATE_CHECKERED && race && !self.checkered_seen {
                 self.checkered_seen = true;
+                // O vencedor cruza a meta quando a bandeira sai: a volta pode ter mudado uma
+                // ou duas amostras antes do estado.
+                if self.lap.is_some() && self.frames.wrapping_sub(self.lap_changed_frame) <= 30 {
+                    self.finished = true;
+                }
             }
             self.state = Some(st);
             if let Some(event) = ev {
@@ -285,8 +321,12 @@ impl Translator {
             if self.checkered_seen && self.lap.is_some_and(|l| lap > l) {
                 self.finished = true;
             }
+            let back = self.lap.is_some_and(|l| lap < l);
+            self.lap_out = self.lap_number(lap);
             self.lap = Some(lap);
-            self.lap_invalid = false;
+            self.lap_changed_frame = self.frames;
+            self.lap_wrap_pending = true;
+            self.lap_invalid = back;
             self.incidents_at_lap_start = incidents;
         }
         // Volta que não conta (a confirmar com o jogo real): fora de pista ou um incidente
@@ -304,7 +344,15 @@ impl Translator {
             self.pit_stops = self.pit_stops.saturating_add(1);
         }
         self.in_stall = stall;
-        let lap_dist = f.f32("LapDist").filter(|_| on_track).unwrap_or(-1.0);
+        let mut lap_dist = f.f32("LapDist").filter(|_| on_track).unwrap_or(-1.0);
+        if self.lap_wrap_pending {
+            if track_len > 0.0 && lap_dist > track_len * 0.5 {
+                // Ainda é a distância do fim da volta anterior: esta amostra não entra.
+                lap_dist = -1.0;
+            } else if lap_dist >= 0.0 {
+                self.lap_wrap_pending = false;
+            }
+        }
         let completed = f.i32("LapCompleted").unwrap_or(lap - 1).max(0);
         let mut me = LapData {
             last_lap_time_ms: ms(f.f32("LapLastLapTime")),
@@ -318,7 +366,7 @@ impl Translator {
             car_position: f
                 .i32("PlayerCarPosition")
                 .map_or(0, |p| p.clamp(0, 255) as u8),
-            current_lap_num: (lap & 0xFF) as u8,
+            current_lap_num: (self.lap_out & 0xFF) as u8,
             pit_status: if stall { 2 } else { u8::from(on_pit_road) },
             num_pit_stops: self.pit_stops,
             current_lap_invalid: self.lap_invalid,
@@ -335,9 +383,15 @@ impl Translator {
         let mut laps = [LapData::default(); MAX_CARS];
         laps[0] = me;
         // Outros carros em pista (só o estado, para a licença contar adversários).
+        // Sem saber qual é o carro do piloto, não se conta ninguém (contaria o próprio).
         let player = info.player_car_idx.and_then(|p| usize::try_from(p).ok());
+        let others = if player.is_some() {
+            f.count("CarIdxTrackSurface")
+        } else {
+            0
+        };
         let mut slot = 1;
-        for j in 0..f.count("CarIdxTrackSurface") {
+        for j in 0..others {
             if slot >= MAX_CARS {
                 break;
             }

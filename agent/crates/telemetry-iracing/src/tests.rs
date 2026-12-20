@@ -300,7 +300,10 @@ fn race_events_and_finish() {
     assert_eq!(events(&step(&m)), vec![Event::LightsOut]);
     assert!(events(&step(&m)).is_empty(), "só uma vez");
     m.set_i32("Lap", 12);
-    step(&m);
+    // Um segundo depois de começar a última volta, o vencedor (outro) termina.
+    for _ in 0..60 {
+        step(&m);
+    }
     m.set_i32("SessionState", 5);
     let p = step(&m);
     assert_eq!(events(&p), vec![Event::ChequeredFlag]);
@@ -420,4 +423,116 @@ fn poll_without_iracing_is_closed() {
     if !cfg!(windows) {
         assert_eq!(src.state(), SourceState::Closed);
     }
+}
+
+#[test]
+fn the_winner_finishes_when_the_flag_comes_right_after_the_line() {
+    let mut m = Mem::standard();
+    m.set_i32("SessionNum", 1);
+    m.set_i32("SessionState", 4);
+    m.set_i32("Lap", 12);
+    let mut src = IracingSource::new();
+    src.poll_bytes(&m.bytes(1));
+    m.set_i32("Lap", 13); // cruza a meta…
+    src.poll_bytes(&m.bytes(2));
+    m.set_i32("SessionState", 5); // …e a bandeira sai na amostra seguinte
+    let p = src.poll_bytes(&m.bytes(3)).packets;
+    assert_eq!(lap_data(&p).result_status, 3);
+}
+
+#[test]
+fn joining_mid_race_says_nothing() {
+    let mut m = Mem::standard();
+    m.set_i32("SessionNum", 1);
+    m.set_i32("SessionState", 4);
+    let mut src = IracingSource::new();
+    assert!(events(&src.poll_bytes(&m.bytes(1)).packets).is_empty());
+    m.set_i32("SessionState", 5);
+    assert_eq!(
+        events(&src.poll_bytes(&m.bytes(2)).packets),
+        vec![Event::ChequeredFlag]
+    );
+}
+
+#[test]
+fn reopening_iracing_reads_the_session_again() {
+    // O iRacing reinicia e o contador da SessionInfo volta ao mesmo número, com outra pista.
+    let mut m = Mem::standard();
+    let mut src = IracingSource::new();
+    assert_eq!(
+        src.poll_bytes(&m.bytes(1)).identity.track.as_deref(),
+        Some("pista:524")
+    );
+    m.session_info = SAMPLE_YAML.replace("TrackID: 524", "TrackID: 99");
+    src.forget();
+    assert_eq!(
+        src.poll_bytes(&m.bytes(1)).identity.track.as_deref(),
+        Some("pista:99")
+    );
+}
+
+#[test]
+fn lap_counter_jumping_early_does_not_lose_the_lap() {
+    // O jogo muda `Lap` uma amostra antes de a distância voltar a 0.
+    let mut m = Mem::standard();
+    let mut src = IracingSource::new();
+    let mut tracker = F1SessionTracker::new();
+    let mut tick = 0;
+    let mut feed = |m: &Mem, tracker: &mut F1SessionTracker| {
+        tick += 1;
+        for p in src.poll_bytes(&m.bytes(tick)).packets {
+            tracker.push(&p);
+        }
+    };
+    m.set_i32("Lap", 1);
+    for k in 0..100 {
+        m.set_f32("LapDist", 46.0 * k as f32);
+        m.set_f32("LapCurrentLapTime", 0.9 * k as f32);
+        feed(&m, &mut tracker);
+    }
+    m.set_i32("Lap", 2);
+    m.set_f32("LapDist", 4649.0); // ainda a distância do fim
+    feed(&m, &mut tracker);
+    for k in 0..50 {
+        m.set_f32("LapDist", 46.0 * k as f32);
+        m.set_f32("LapCurrentLapTime", 0.9 * k as f32);
+        feed(&m, &mut tracker);
+    }
+    assert!(
+        tracker.current_samples().len() >= 49,
+        "{}",
+        tracker.current_samples().len()
+    );
+}
+
+#[test]
+fn going_back_a_lap_does_not_erase_laps() {
+    // Reboque para as boxes: `Lap` desce. As voltas feitas ficam.
+    let mut m = Mem::standard();
+    let tracker_before = drive_laps(&mut m, &[(90.0, false), (90.0, false), (30.0, false)]);
+    assert_eq!(tracker_before.laps().laps().len(), 2);
+    let mut src = IracingSource::new();
+    let mut tracker = F1SessionTracker::new();
+    let mut tick = 0;
+    for (lap, d) in [
+        (1, 0.0),
+        (1, 2000.0),
+        (2, 0.0),
+        (2, 1000.0),
+        (1, 10.0),
+        (1, 500.0),
+    ] {
+        tick += 1;
+        m.set_i32("Lap", lap);
+        m.set_f32("LapDist", d);
+        m.set_f32("LapCurrentLapTime", d / 50.0);
+        for p in src.poll_bytes(&m.bytes(tick)).packets {
+            tracker.push(&p);
+        }
+        if tick == 5 {
+            assert!(tracker.take_flashback().is_none(), "não é um flashback");
+        }
+    }
+    let l = tracker.current_lap().unwrap();
+    assert_eq!(l, 4, "a volta entregue só sobe (2 + 2)");
 }

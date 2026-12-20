@@ -982,6 +982,7 @@ name = "drivingai-syscheck"
 version = "0.1.0"
 dependencies = [
  "drivingai-telemetry-f1",
+ "drivingai-telemetry-iracing",
  "sysinfo",
  "winreg",
 ]

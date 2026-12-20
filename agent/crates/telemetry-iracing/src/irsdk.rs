@@ -340,7 +340,8 @@ impl<'a> Frame<'a> {
 pub struct Snapshot {
     pub header: Option<Header>,
     pub vars: VarTable,
-    /// `sessionInfoUpdate` das variáveis lidas (para as voltar a ler numa ligação nova).
+    /// (numVars, varHeaderOffset, bufLen) da tabela de variáveis lida: se mudar, lê-se outra
+    /// vez. (Numa ligação nova, quem usa cria um `Snapshot` novo.)
     vars_key: Option<(usize, usize, usize)>,
     pub data: Vec<u8>,
     pub tick: i32,
@@ -374,7 +375,7 @@ impl Snapshot {
             let raw = &mem[s..s + h.session_info_len];
             let text = c_string(raw);
             // O texto pode ter mudado durante a leitura: só fica se o contador não mexeu.
-            let again = Header::parse(mem)?;
+            let again = Header::parse(std::hint::black_box(mem))?;
             if again.session_info_update == h.session_info_update {
                 self.session_info = text;
                 self.session_info_update = Some(h.session_info_update);
@@ -386,8 +387,10 @@ impl Snapshot {
             let src = &mem[latest.offset..latest.offset + h.buf_len];
             self.data.clear();
             self.data.extend_from_slice(src);
-            // O simulador pode ter reescrito o buffer durante a cópia.
-            let again = Header::parse(mem)?;
+            // O simulador pode ter reescrito o buffer durante a cópia. `black_box` impede o
+            // compilador de reaproveitar a primeira leitura do cabeçalho (a memória é escrita
+            // por outro processo, coisa que o modelo de memória do Rust não prevê).
+            let again = Header::parse(std::hint::black_box(mem))?;
             let same = again
                 .bufs
                 .iter()
