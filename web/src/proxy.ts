@@ -1,3 +1,4 @@
+import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 import { COOKIE_LINGUA, hasLocale, pickLocale } from "./i18n/config";
 
@@ -23,7 +24,34 @@ function csp(nonce: string): string {
 
 const UM_ANO = 60 * 60 * 24 * 365;
 
-export function proxy(request: NextRequest) {
+type CookieNovo = { name: string; value: string; options: Record<string, unknown> };
+
+/** Renova a sessão do Supabase (cookies), só se já houver uma: visitantes sem conta não
+ *  pagam nenhum pedido ao Supabase. Os cookies novos vão para o pedido (as páginas leem-nos
+ *  já) e para a resposta (o browser guarda-os). */
+async function renovarSessao(request: NextRequest): Promise<CookieNovo[]> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const chave = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url?.startsWith("https://") || !chave) return [];
+  if (!request.cookies.getAll().some((c) => c.name.startsWith("sb-"))) return [];
+  const novos: CookieNovo[] = [];
+  const supabase = createServerClient(url, chave, {
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll(lista) {
+        for (const c of lista) {
+          request.cookies.set(c.name, c.value);
+          novos.push(c);
+        }
+      },
+    },
+  });
+  // getUser valida o token no Auth (e renova-o se for preciso).
+  await supabase.auth.getUser().catch(() => null);
+  return novos;
+}
+
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const first = pathname.split("/")[1] ?? "";
   // Sem língua no caminho: a última escolhida (cookie) ou a do browser.
@@ -38,6 +66,7 @@ export function proxy(request: NextRequest) {
     r.headers.set("Cache-Control", "private, no-store");
     return r;
   }
+  const novos = await renovarSessao(request);
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const politica = csp(nonce);
   const headers = new Headers(request.headers);
@@ -50,6 +79,7 @@ export function proxy(request: NextRequest) {
   if (request.cookies.get(COOKIE_LINGUA)?.value !== first) {
     res.cookies.set(COOKIE_LINGUA, first, { path: "/", maxAge: UM_ANO, sameSite: "lax" });
   }
+  for (const c of novos) res.cookies.set(c.name, c.value, c.options);
   return res;
 }
 
