@@ -74,6 +74,8 @@ begin
   select * into r from public.setup_publico((select id from public.public_setups));
   assert r.autor = 'autor_c' and not r.meu;
   assert pg_temp.negado('select * from public.meus_setups_partilhados(array[]::uuid[])');
+  -- Nem pelo nome: nome_publico(id da conta) está fechada.
+  assert pg_temp.negado($q$select public.nome_publico('00000000-0000-0000-0000-0000000000c5')$q$);
 end $$;
 reset role;
 rollback;

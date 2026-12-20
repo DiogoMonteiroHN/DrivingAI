@@ -36,7 +36,7 @@ insert into public.public_setups (jogo, carro, pista, condicao, tipo, valores, l
 do $$ begin
   assert (select tempo_ms from public.public_setups) = 91234, 'o tempo vem da volta';
   assert (select valores ->> 'asa_frente' from public.public_setups) = '30', 'os valores vêm do setup da volta';
-  assert (select public.nome_publico('00000000-0000-0000-0000-0000000000b1')) = 'autor_a', 'nome público visível';
+  assert (select autor from public.setup_publico((select id from public.public_setups))) = 'autor_a', 'nome público visível';
   assert pg_temp.recusado($q$insert into public.setup_ratings (setup_id, nota) values
     ((select id from public.public_setups), 5)$q$), 'o autor não avalia o seu';
 end $$;

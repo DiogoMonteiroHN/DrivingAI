@@ -57,3 +57,8 @@ create policy "avaliacoes: a própria" on public.setup_ratings for all to authen
 
 -- As permissões foram dadas coluna a coluna (0800 e 3700): tiram-se coluna a coluna.
 revoke select (user_id, lap_id) on public.public_setups from anon, authenticated;
+
+-- nome_publico(id da conta) também ligava uma conta (o id vem de uma volta partilhada ou de
+-- uma licença pública) aos setups dela. O site já não a usa: a página do setup tem o nome
+-- por setup_publico. Fica só para uso interno (funções do próprio Postgres).
+revoke execute on function public.nome_publico(uuid) from public, anon, authenticated;
