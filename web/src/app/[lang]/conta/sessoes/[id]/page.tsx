@@ -11,26 +11,39 @@ type Volta = { numero: number; tempo_ms: number | null; valida: boolean };
 type Sessao = { id: string; created_at: string; jogo: string; pista: string; tipo_sessao: string; laps: Volta[] };
 
 const JOGOS: Record<string, string> = { "f1-25": "F1 25", iracing: "iRacing" };
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Uma sessão: as voltas, com a melhor marcada e a diferença de cada uma para ela.
 export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta/sessoes/[id]">) {
-  const { lang, id } = await params;
+  const { lang, id: idPedido } = await params;
+  const id = idPedido.toLowerCase();
   if (!hasLocale(lang) || !UUID.test(id)) notFound();
   const d = await getDictionary(lang);
   const t = d.conta.sessoes;
   const conta = await exigirConta(lang, `/${lang}/conta/sessoes/${id}`);
   if (!conta) notFound();
-  const { data } = await conta.supabase
+  const { data, error } = await conta.supabase
     .from("sessions")
     .select("id, created_at, jogo, pista, tipo_sessao, laps(numero, tempo_ms, valida)")
     .eq("id", id)
     .eq("user_id", conta.user.id)
     .maybeSingle();
+  if (error) {
+    return (
+      <>
+        <Cabecalho lang={lang} d={d} />
+        <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
+          <p role="alert">{t.erro}</p>
+        </main>
+      </>
+    );
+  }
   if (!data) notFound();
   const s = data as Sessao;
   const voltas = [...s.laps].sort((a, b) => a.numero - b.numero);
   const melhor = melhorVolta(voltas);
+  // Empate: a melhor é a primeira a fazer o tempo (como na F1).
+  const nMelhor = voltas.find((v) => v.valida && melhor !== null && v.tempo_ms === melhor)?.numero ?? null;
   const pid = idPista(s.pista);
   const fmtData = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeStyle: "short", timeZone: FUSO[lang] });
   const tipos = t.tipos as Record<string, string>;
@@ -38,11 +51,11 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
     <>
       <Cabecalho lang={lang} d={d} />
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
-        <NavConta lang={lang} atual="sessoes" t={d.conta.nav} />
-        <Link href={`/${lang}/conta/sessoes`} className="w-fit underline">{t.voltar}</Link>
         <h1 id="titulo" className="font-titulo text-4xl font-bold">
           {JOGOS[s.jogo] ?? s.jogo} · {pid === null ? t.pistaDesconhecida : t.pistaId.replace("{id}", String(pid))}
         </h1>
+        <NavConta lang={lang} atual="sessoes" t={d.conta.nav} />
+        <Link href={`/${lang}/conta/sessoes`} className="w-fit underline">{t.voltar}</Link>
         <p className="text-texto-2">
           {tipos[s.tipo_sessao] ?? s.tipo_sessao} · {t.quando}: {fmtData.format(new Date(s.created_at))}
         </p>
@@ -54,6 +67,7 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
         ) : (
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
             <table className="w-full text-left">
+              <caption className="sr-only">{t.voltas}</caption>
               <thead>
                 <tr className="border-b border-linha-forte text-sm text-texto-3">
                   <th scope="col" className="p-2">{t.volta}</th>
@@ -64,7 +78,7 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
               </thead>
               <tbody>
                 {voltas.map((v) => {
-                  const eMelhor = v.valida && melhor !== null && v.tempo_ms === melhor;
+                  const eMelhor = v.numero === nMelhor;
                   return (
                     <tr key={v.numero} className="border-b border-linha">
                       <th scope="row" className="p-2 font-normal">{v.numero}</th>
