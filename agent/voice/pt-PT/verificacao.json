@@ -69,6 +69,11 @@
    "ouvido": "Para a musna.",
    "semelhanca": 0.73
   },
+  "sector.2": {
+   "texto": "Setor dois,",
+   "ouvido": "Saturno 2",
+   "semelhanca": 0.73
+  },
   "speed.carry.60": {
    "texto": "leva mais velocidade, sessenta no meio,",
    "ouvido": "Leva mais velocidade se senta no meio.",
@@ -87,5 +92,10 @@
    "ouvido": "Investe 70.",
    "semelhanca": 0.69
   }
+ },
+ "ultima_parcial": {
+  "ids": "brake.last.150,brake.later.15,brake.later.20,brake.near.100,brake.target.100,brake.target.50,brief.brake.150,brief.brake.50,corner.11,corner.12,corner.3,corner.7,corner.9,corner.end.1,corner.end.4,corner.end.5,corner.end.9,corner.next.4,delta.minus.2,energy.max_from,energy.overtake_available,flag.yellow.2,gear.brief.2,gear.brief.6,gear.do.3,lap.end.12,limits.four_wheels,limits.real_f1,praise.good_lap,praise.more_in_braking,prefs.before_corner,rain.brake_earlier,rain.in.5,sector.2,speed.apex.215,speed.apex.90,speed.carry.125,speed.insteadof.110,spot.clear,spot.left,spot.still_there,summary.best_lap_on,summary.end,summary.first,summary.three_things,throttle.earlier.15,track.temp.24",
+  "verificados": 47,
+  "modelo_whisper": "large-v3"
  }
 }
