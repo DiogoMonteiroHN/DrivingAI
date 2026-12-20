@@ -672,7 +672,7 @@
       "erro": "Não foi possível partilhar o setup. Confirma que a volta é válida e tenta outra vez.",
       "jaPartilhado": "Volta {n}: já está na biblioteca.",
       "ver": "Ver o setup",
-      "privacidade": "Aparece com o teu nome público, sem a data nem outros dados da tua conta. Podes retirá-lo quando quiseres."
+      "privacidade": "Aparece com o teu nome público. A data, a morada e o e-mail não aparecem. Podes retirá-lo quando quiseres."
     },
     "avaliacao1": "{media} (1 avaliação)",
     "erroRetirarAvaliacao": "Não foi possível retirar a avaliação. Tenta outra vez."
