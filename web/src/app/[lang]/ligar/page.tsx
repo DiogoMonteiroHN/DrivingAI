@@ -34,7 +34,7 @@ export default async function Ligar({ params }: PageProps<"/[lang]/ligar">) {
             {/* Contra enganos: o piloto vê com que conta está a ligar o PC. */}
             {email && <p className="text-texto-2">{t.sessaoComo.replace("{email}", email)}</p>}
             <p className="text-lg text-texto-2">{t.texto}</p>
-            <FormularioLigar lang={lang} t={t} />
+            <FormularioLigar lang={lang} t={{ ...t, verPcs: d.conta.pcs.verPcs }} />
           </>
         ) : (
           <p className="text-lg text-texto-2">{d.conta.indisponivel}</p>

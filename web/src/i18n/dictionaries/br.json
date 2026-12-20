@@ -79,6 +79,19 @@
       "verificar": "Verificar",
       "erroCodigo": "Esse código está errado ou já expirou. Digite o código que aparece agora.",
       "semTotp": "Esta conta não tem um app autenticador. Fale com a gente para conectar o PC."
+    },
+    "pcs": {
+      "titulo": "Meus PCs",
+      "texto": "Os PCs onde o app LapsMate está conectado à sua conta. Se não reconhecer algum, desconecte.",
+      "nenhum": "Você ainda não conectou nenhum PC.",
+      "pc": "Conectado em {data}",
+      "desligar": "Desconectar",
+      "desligado": "PC desconectado.",
+      "erro": "Não deu para desconectar. Tente de novo.",
+      "nota": "Um PC desconectado para de conseguir enviar dados em, no máximo, uma hora.",
+      "verPcs": "Ver meus PCs",
+      "desligarEste": "Desconectar o PC conectado em {data}",
+      "erroLista": "Não deu para mostrar seus PCs. Tente de novo."
     }
   }
 }
