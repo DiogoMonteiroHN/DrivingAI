@@ -231,3 +231,23 @@ fn relatorio_velho_apaga_sem_enviar() {
     assert_eq!(t.pedidos.borrow().len(), 1);
     assert!(pendentes(&d).is_empty());
 }
+
+/// Os valores de produção que o CI põe no instalador (`.github/workflows/windows.yml`)
+/// passam na validação: um erro aí deixava a app sem cloud sem ninguém dar por isso.
+#[test]
+fn production_values_from_the_installer_are_accepted() {
+    let wf = include_str!("../../../../.github/workflows/windows.yml");
+    let valor = |k: &str| {
+        wf.lines()
+            .find_map(|l| l.trim().strip_prefix(&format!("{k}: ")))
+            .unwrap_or_else(|| panic!("{k} falta no windows.yml"))
+            .trim()
+            .to_string()
+    };
+    let cfg = Config::new(
+        &valor("LAPSMATE_SUPABASE_URL"),
+        &valor("LAPSMATE_SUPABASE_ANON_KEY"),
+    );
+    assert!(cfg.is_some(), "endereço ou chave de produção recusados");
+    assert!(valor("LAPSMATE_SITE_URL").starts_with("https://"));
+}
