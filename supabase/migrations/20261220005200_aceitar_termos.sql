@@ -30,7 +30,7 @@ revoke execute on function public.aceitar_termos(text) from public, anon;
 grant execute on function public.aceitar_termos(text) to authenticated;
 
 -- A Política de Privacidade diz que os códigos de proteção contra abusos (IP e e-mail em
--- hash) se apagam em até 2 dias. Até aqui, limites_pedidos e app_links só se limpavam ao
+-- hash) se apagam em até 3 dias (a limpeza corre uma vez por dia). Até aqui, limites_pedidos e app_links só se limpavam ao
 -- acaso (1 % e 5 % dos pedidos): passam para a limpeza diária que já corre às 03:17 (pg_cron).
 create or replace function public.apagar_relatorios_antigos() returns int
 language plpgsql security definer set search_path = '' as $$

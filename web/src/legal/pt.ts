@@ -128,7 +128,7 @@ export const pt: TextosLegais = {
             "Pedidos de uma língua nova: a língua, o país e o comentário que deixares.",
             "Calculado a partir das tuas sessões: a licença do piloto e o histórico de pontos, o progresso, os desafios e os avisos do painel. Também as avaliações e cópias de setups da biblioteca e o uso da voz gerada (caracteres por dia, para medir custos).",
             "Relatórios de erro da aplicação: um identificador aleatório do PC, a versão da aplicação e do sistema, o tipo e a mensagem do erro, a descrição que escreveres e o registo técnico dos últimos minutos, limpos de dados pessoais antes do envio. São enviados automaticamente; ainda não há opção para os desligar (se não os quiseres enviar, escreve-nos).",
-            "Proteção contra abusos: para limitar pedidos, usamos o IP e o e-mail só na forma de um código irreversível (hash com uma chave secreta e a data do dia), apagado em até 2 dias. Os nossos prestadores (Supabase, Vercel, Cloudflare) registam o IP nos seus registos técnicos durante [PRAZO A CONFIRMAR].",
+            "Proteção contra abusos: para limitar pedidos, usamos o IP e o e-mail só na forma de um código irreversível (hash com uma chave secreta e a data do dia), apagado em até 3 dias. Os nossos prestadores (Supabase, Vercel, Cloudflare) registam o IP nos seus registos técnicos durante [PRAZO A CONFIRMAR].",
           ],
           "Não gravamos a tua voz. Não temos palavras-passe. Ainda não tratamos pagamentos nem dados de faturação. Não usamos cookies de publicidade nem de estatística (ver a Política de Cookies).",
         ],
@@ -173,7 +173,7 @@ export const pt: TextosLegais = {
           [
             "Conta, sessões e debrief: enquanto a conta existir.",
             "Relatórios de erro da aplicação: 90 dias.",
-            "Códigos de proteção contra abusos (IP e e-mail em hash): até 2 dias.",
+            "Códigos de proteção contra abusos (IP e e-mail em hash): até 3 dias.",
             "O som das respostas do engenheiro fica guardado sem qualquer identificação tua, para não ser gerado duas vezes.",
           ],
           "Quando pedires para apagar a conta, apagamos os teus dados no prazo de um mês, exceto o que a lei nos obrigue a guardar.",

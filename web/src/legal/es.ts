@@ -126,7 +126,7 @@ export const es: TextosLegais = {
             "Peticiones de un idioma nuevo: el idioma, el país y el comentario que dejes.",
             "Calculado a partir de tus sesiones: la licencia del piloto y el historial de puntos, el progreso, los desafíos y los avisos del panel. También las valoraciones y copias de reglajes de la biblioteca y el uso de la voz generada (caracteres por día, para medir costes).",
             "Informes de errores de la aplicación: un identificador aleatorio del PC, la versión de la aplicación y del sistema, el tipo y el mensaje del error, la descripción que escribas y el registro técnico de los últimos minutos, limpios de datos personales antes del envío. Se envían automáticamente; todavía no hay opción para desactivarlos (si no quieres enviarlos, escríbenos).",
-            "Protección contra abusos: para limitar peticiones, usamos la IP y el correo solo en forma de un código irreversible (hash con una clave secreta y la fecha del día), que se borra en un máximo de 2 días. Nuestros proveedores (Supabase, Vercel, Cloudflare) registran la IP en sus registros técnicos durante [PLAZO POR CONFIRMAR].",
+            "Protección contra abusos: para limitar peticiones, usamos la IP y el correo solo en forma de un código irreversible (hash con una clave secreta y la fecha del día), que se borra en un máximo de 3 días. Nuestros proveedores (Supabase, Vercel, Cloudflare) registran la IP en sus registros técnicos durante [PLAZO POR CONFIRMAR].",
           ],
           "No grabamos tu voz. No tenemos contraseñas. Todavía no tratamos pagos ni datos de facturación. No usamos cookies de publicidad ni de estadística (ver la Política de cookies).",
         ],
@@ -171,7 +171,7 @@ export const es: TextosLegais = {
           [
             "Cuenta, sesiones y debrief: mientras exista la cuenta.",
             "Informes de errores de la aplicación: 90 días.",
-            "Códigos de protección contra abusos (IP y correo en hash): hasta 2 días.",
+            "Códigos de protección contra abusos (IP y correo en hash): hasta 3 días.",
             "El audio de las respuestas del ingeniero se guarda sin ninguna identificación tuya, para no generarlo dos veces.",
           ],
           "Cuando pidas borrar la cuenta, borraremos tus datos en el plazo de un mes, salvo lo que la ley nos obligue a conservar.",

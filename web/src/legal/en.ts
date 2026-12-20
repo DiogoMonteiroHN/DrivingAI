@@ -126,7 +126,7 @@ export const en: TextosLegais = {
             "Requests for a new language: the language, country and any comment you leave.",
             "Calculated from your sessions: your driver licence and points history, progress, challenges and dashboard notifications. Also setup ratings and copies in the library and generated voice usage (characters per day, to measure costs).",
             "App error reports: a random PC identifier, the app and system version, the type and message of the error, any description you write and the technical log of the last few minutes, cleaned of personal data before sending. They're sent automatically; there isn't an option to turn them off yet (if you don't want to send them, write to us).",
-            "Abuse protection: to limit requests, we use your IP address and email only as an irreversible code (a hash with a secret key and the day's date), deleted within 2 days. Our providers (Supabase, Vercel, Cloudflare) record IP addresses in their technical logs for [PERIOD TO BE CONFIRMED].",
+            "Abuse protection: to limit requests, we use your IP address and email only as an irreversible code (a hash with a secret key and the day's date), deleted within 3 days. Our providers (Supabase, Vercel, Cloudflare) record IP addresses in their technical logs for [PERIOD TO BE CONFIRMED].",
           ],
           "We don't record your voice. We don't have passwords. We don't process payments or billing details yet. We don't use advertising or analytics cookies (see the Cookie Policy).",
         ],
@@ -171,7 +171,7 @@ export const en: TextosLegais = {
           [
             "Account, sessions and debrief: for as long as your account exists.",
             "App error reports: 90 days.",
-            "Abuse protection codes (hashed IP and email): up to 2 days.",
+            "Abuse protection codes (hashed IP and email): up to 3 days.",
             "The audio of your engineer's replies is kept without anything that identifies you, so it isn't generated twice.",
           ],
           "When you ask us to delete your account, we delete your data within one month, except what the law requires us to keep.",
