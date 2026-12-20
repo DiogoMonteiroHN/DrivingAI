@@ -1,0 +1,152 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { zstdCompressSync } from "node:zlib";
+import { lerVolta, lerVoltaDescomprimida, tempoEm, type Amostra } from "./volta-ficheiro.ts";
+import {
+  caminho, compararCurvas, maisVelocidade, medirNoTroco, ondeMaisPerco, tracos, travaMaisTarde,
+  trocosDasMedidas, trocosDetetados,
+} from "./duelo.ts";
+
+/** Uma volta sintética de 1000 m com uma curva: trava em `trava` m, ápice em 450 m com
+ *  `vmin` km/h, acelerador a fundo a partir de `acelera` m. Uma amostra por metro. */
+function volta(trava = 300, vmin = 100, acelera = 500): Amostra[] {
+  const s: Amostra[] = [];
+  let t = 0;
+  for (let d = 0; d <= 999; d++) {
+    let kmh = 250;
+    let trav = 0;
+    let acel = 1;
+    if (d >= trava && d < 450) {
+      kmh = 250 - ((250 - vmin) * (d - trava)) / (450 - trava);
+      trav = 0.8;
+      acel = 0;
+    } else if (d >= 450 && d < acelera) {
+      kmh = vmin;
+      acel = 0.4;
+    } else if (d >= acelera && d < acelera + 200) {
+      kmh = vmin + ((250 - vmin) * (d - acelera)) / 200;
+    }
+    if (d > 0) t += (1 / (kmh / 3.6)) * 1000;
+    s.push({ d, t: Math.round(t), kmh, acel, trav, vol: 0, mudanca: 4 });
+  }
+  return s;
+}
+
+/** O mesmo formato que a app escreve (`lapfile::encode`), sem comprimir. */
+function codificar(s: Amostra[], extra: Partial<{ comprimento: number; versao: number }> = {}): Uint8Array {
+  const n = s.length;
+  const b = new Uint8Array(22 + n * 14);
+  const v = new DataView(b.buffer);
+  b.set([..."LMLAP"].map((c) => c.charCodeAt(0)), 0);
+  b[5] = extra.versao ?? 1;
+  b[6] = 7;
+  v.setUint32(7, s[n - 1].t, true);
+  b[11] = 1;
+  v.setUint16(12, 0, true);
+  v.setFloat32(14, extra.comprimento ?? 1000, true);
+  v.setUint32(18, n, true);
+  let o = 22;
+  for (const x of s) { v.setFloat32(o, x.d, true); o += 4; }
+  let prev = 0;
+  for (const x of s) { v.setUint32(o, x.t - prev, true); prev = x.t; o += 4; }
+  for (const x of s) { v.setUint16(o, Math.round(x.kmh * 100), true); o += 2; }
+  for (const x of s) b[o++] = Math.round(x.acel * 255);
+  for (const x of s) b[o++] = Math.round(x.trav * 255);
+  for (const x of s) b[o++] = Math.round(x.vol * 127) & 0xff;
+  for (const x of s) b[o++] = x.mudanca & 0xff;
+  return b;
+}
+
+test("lê o ficheiro da app (zstd) e recusa ficheiros estragados", () => {
+  const s = volta();
+  const v = lerVolta(zstdCompressSync(codificar(s)));
+  assert.ok(v);
+  assert.equal(v.numero, 7);
+  assert.equal(v.valida, true);
+  assert.equal(v.amostras.length, s.length);
+  assert.equal(v.amostras[450].kmh, 100);
+  assert.ok(Math.abs(v.amostras[350].trav - 0.8) < 0.01);
+  assert.equal(lerVolta(new Uint8Array([1, 2, 3])), null);
+  assert.equal(lerVoltaDescomprimida(codificar(s, { versao: 2 })), null);
+  assert.equal(lerVoltaDescomprimida(codificar(s, { comprimento: 50_000 })), null);
+  // Cortado ou com bytes a mais: recusado.
+  const c = codificar(s);
+  assert.equal(lerVoltaDescomprimida(c.slice(0, c.length - 1)), null);
+  assert.equal(lerVoltaDescomprimida(new Uint8Array([...c, 0])), null);
+});
+
+test("deita fora amostras fora da pista ou a andar para trás", () => {
+  const s = volta().slice(0, 10);
+  s[3] = { ...s[3], d: 2 };
+  s[5] = { ...s[5], d: 5000 };
+  const v = lerVoltaDescomprimida(codificar(s));
+  assert.ok(v);
+  assert.deepEqual(v.amostras.map((a) => a.d), [0, 1, 2, 4, 6, 7, 8, 9]);
+});
+
+test("troços a partir das medidas por curva, sem passar do fim da pista", () => {
+  const t = trocosDasMedidas(
+    [
+      { curva: 2, travagem_m: 900, aceleracao_m: 990 },
+      { curva: 1, travagem_m: 300, aceleracao_m: 500 },
+      { curva: 3, travagem_m: null, aceleracao_m: 10 },
+      { curva: 99, travagem_m: 1, aceleracao_m: 2 },
+    ],
+    1000,
+  );
+  assert.deepEqual(t, [
+    { curva: 1, w0: 250, w1: 600 },
+    { curva: 2, w0: 850, w1: 970 },
+  ]);
+});
+
+test("encontra a curva na volta como a app", () => {
+  const t = trocosDetetados(volta(), 1000);
+  assert.equal(t.length, 1);
+  assert.equal(t[0].curva, 1);
+  assert.equal(t[0].w0, 250);
+  assert.equal(t[0].w1, 600);
+});
+
+test("compara as duas voltas nos mesmos troços", () => {
+  const eu = volta(300, 100, 500);
+  const colega = volta(320, 108, 490);
+  const troco = { curva: 6, w0: 250, w1: 650 };
+  const [c] = compararCurvas(eu, colega, [troco]);
+  assert.equal(c.curva, 6);
+  assert.equal(c.eu?.travagemM, 300);
+  assert.equal(c.colega?.travagemM, 320);
+  assert.equal(travaMaisTarde(c), 20);
+  assert.equal(maisVelocidade(c), 8);
+  assert.ok((c.perdaMs as number) > 0, "travar mais cedo e mais devagar perde tempo");
+  const esperado = (tempoEm(eu, 650)! - tempoEm(eu, 250)!) - (tempoEm(colega, 650)! - tempoEm(colega, 250)!);
+  assert.equal(c.perdaMs, Math.round(esperado));
+  assert.equal(ondeMaisPerco([c])?.curva, 6);
+  // Do lado dele, ganha.
+  const [d] = compararCurvas(colega, eu, [troco]);
+  assert.equal(d.perdaMs, -(c.perdaMs as number));
+  assert.equal(ondeMaisPerco([d]), null);
+});
+
+test("não mede o que a volta não cobre nem estima", () => {
+  const eu = volta();
+  const curta = volta().filter((a) => a.d < 400);
+  const [c] = compararCurvas(eu, curta, [{ curva: 1, w0: 250, w1: 600 }]);
+  assert.equal(c.colega, null);
+  assert.equal(c.perdaMs, null);
+  // Já a travar no início do troço: não se sabe onde começou.
+  assert.equal(medirNoTroco(eu, { curva: 1, w0: 420, w1: 600 }), null);
+});
+
+test("traços: só onde há dados das duas voltas", () => {
+  const eu = volta();
+  const colega = volta().filter((a) => a.d <= 500);
+  const p = tracos(eu, colega, 1000, 100);
+  assert.deepEqual(p.map((x) => x.d), [0, 100, 200, 300, 400, 500]);
+  assert.equal(p[0].eu, 250);
+  const c = caminho(tracos(eu, colega, 1000, 10).map((x) => ({ d: x.d, v: x.eu })), { largura: 100, altura: 50, maxD: 1000, maxV: 250 });
+  assert.ok(c.startsWith("M0,0L1,0L2,0"));
+  // Um buraco grande corta a linha.
+  const b = caminho([{ d: 0, v: 1 }, { d: 200, v: 1 }], { largura: 100, altura: 10, maxD: 200, maxV: 1 });
+  assert.equal(b, "M0,0M100,0");
+});
