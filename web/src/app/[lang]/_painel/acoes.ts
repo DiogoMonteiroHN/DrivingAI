@@ -23,11 +23,9 @@ export async function marcarModuloVisto(modulo: string) {
   await supabase.rpc("marcar_modulo_visto", { p_modulo: modulo });
 }
 
-/** Ao abrir o sino: dá por lidos os avisos mostrados (só os do próprio; a função verifica). */
-export async function marcarAvisosLidos(ids: number[]) {
-  const limpos = Array.isArray(ids) ? ids.filter((n) => Number.isSafeInteger(n) && n > 0).slice(0, 50) : [];
-  if (limpos.length === 0) return;
+/** Ao abrir o sino: dá por lidos todos os avisos do próprio (a função só toca nos dele). */
+export async function marcarTodosAvisosLidos() {
   const supabase = await supabaseServidor();
   if (!supabase) return;
-  await supabase.rpc("marcar_avisos_lidos", { p_ids: limpos });
+  await supabase.rpc("marcar_todos_avisos_lidos");
 }
