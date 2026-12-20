@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**19 de 63 passos feitos** · 23 em curso · 21 por fazer · progresso médio **58%** (média simples: todos os passos pesam o mesmo).
+**19 de 63 passos feitos** · 25 em curso · 19 por fazer · progresso médio **60%** (média simples: todos os passos pesam o mesmo).
 
-`████████████░░░░░░░░` 58%
+`████████████░░░░░░░░` 60%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -17,7 +17,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 0 · Planeamento | 6/6 | `██████████` 100% |
 | 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 83% |
 | 2 · Cloud e painel | 4/8 | `█████████░` 92% |
-| 3 · Engenheiro com IA | 0/14 | `████░░░░░░` 35% |
+| 3 · Engenheiro com IA | 0/14 | `█████░░░░░` 46% |
 | 4 · Venda | 0/10 | `█░░░░░░░░░` 8% |
 | 5 · Mais jogos | 0/4 | `░░░░░░░░░░` 0% |
 | 6 · Línguas e vozes | 1/7 | `████████░░` 82% |
@@ -33,8 +33,10 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Medir custos por utilizador** (70%) — Super Admin → Custos (#157): por piloto, sessões, voltas, espaço no armazenamento e caracteres de voz ElevenLabs por dia; custo estimado com os preços que o Super Admin escreve (sem preços inventados). Falta: preencher os preços reais e medir no beta
 - 🔄 **Dados no registo: morada validada sem custos (Photon; ViaCEP no Brasil)** (99%) — Registo no site nas 4 línguas (#100), morada validada pelo servidor, número e região opcionais (#117, #123); CAPTCHA (Turnstile) e limites por IP e por e-mail no envio do link (#138); idade mínima de 16 anos (#159). Falta: SPF/DKIM do domínio (quando houver domínio)
 - 🔄 **Biblioteca da comunidade: setups e voltas por carro; pista; chuva; temperatura** (75%) — Tabelas da biblioteca (setups, avaliações 1–5 privadas com média pública, cópias contadas uma vez, voltas abertas para estudar); a app lê o setup do jogo e envia-o com cada volta, privado (#168); biblioteca no site com filtros (#169); partilhar o setup de uma volta na página da sessão, copiar, avaliar e retirar (#178). Falta: aplicar em produção as migrações 3500, 3600 e 3700; validar setups pelas regras; ficheiros .sto/.json
+- 🔄 **Debrief por voz e texto** (85%) — Debrief com o engenheiro na página de cada sessão, por texto (#176) e por voz (#181): ouvir as respostas na voz da ElevenLabs e falar pelo microfone do browser. Chave e modelo da IA no Super Admin (#182). Falta: o Diogo configurar a chave da Anthropic e o código do servidor na Vercel; testar com uma conta real
+- 🔄 **Programas de treinos livres** (60%) — Página Treino com 5 programas medidos nas voltas e o próximo sugerido; o engenheiro do debrief sugere-os (#179). Falta: travagem, pneus, setup A/B e chuva (dados que a app ainda não envia); pontos e licença; briefing de pista com o programa do dia
 - 🔄 **Preferências do piloto com memória (quando falar; detalhe; temas; voz)** (85%) — Base no agente; preferências guardadas no PC (#70) e na conta, de PC para PC (#76); as respostas aos pedidos por voz usam as gravações nas 4 línguas (#105). Falta: aprender com o uso
-- 🔄 **Desafios: pistas e curvas com mais margem para melhorar** (90%) — Página "Desafios" (#85) e briefing por voz na garagem ou parado nas boxes com o desafio da pista (#134). Falta: programas de treino
+- 🔄 **Desafios: pistas e curvas com mais margem para melhorar** (95%) — Página "Desafios" (#85) e briefing por voz na garagem ou parado nas boxes com o desafio da pista (#134). Programas de treino na página Treino (#179)
 - 🔄 **Condições: chuva forte/fraca; pista a secar; calor; frio** (75%) — Avisos de chuva, Safety Car e bandeiras (#115); conselhos com chuva (#131); calor e frio da pista no plano de corrida (#151). Por confirmar no PC: a contagem dos minutos da previsão
 - 🔄 **Resumo por voz no fim da sessão** (95%) — Resumo por voz no fim da sessão (#71, #77) dito com a ElevenLabs nos planos pagos (#88; voz do Windows no grátis ou sem rede). Falta: o Diogo escolher as vozes da ElevenLabs e configurar a chave no servidor
 - 🔄 **Cansaço e concentração** (85%) — Sugestão de pausa (#82); variação dita entre 0,3 e 3,0 s (#102), com as gravações nas 4 línguas (#103). "Em ritmo": não interrompe com conselhos pequenos (#163). Falta: sinais por microsetor, travagem e saídas de pista
@@ -97,12 +99,12 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 |---|---|---|---|---|
 | ⬜ | 1 | Regras por categoria e pista (F1 2026) | 0 |  |
 | ⬜ | 2 | Engenheiro de setup | 0 |  |
-| ⬜ | 3 | Debrief por voz e texto | 0 |  |
-| ⬜ | 4 | Programas de treinos livres | 0 |  |
+| 🔄 | 3 | Debrief por voz e texto | 85 | Debrief com o engenheiro na página de cada sessão, por texto (#176) e por voz (#181): ouvir as respostas na voz da ElevenLabs e falar pelo microfone do browser. Chave e modelo da IA no Super Admin (#182). Falta: o Diogo configurar a chave da Anthropic e o código do servidor na Vercel; testar com uma conta real |
+| 🔄 | 4 | Programas de treinos livres | 60 | Página Treino com 5 programas medidos nas voltas e o próximo sugerido; o engenheiro do debrief sugere-os (#179). Falta: travagem, pneus, setup A/B e chuva (dados que a app ainda não envia); pontos e licença; briefing de pista com o programa do dia |
 | ⬜ | 5 | Equipa virtual completa e spotter | 0 |  |
 | ⬜ | 6 | Perfil de estilo e volta-alvo adaptável | 0 |  |
 | 🔄 | 7 | Preferências do piloto com memória (quando falar; detalhe; temas; voz) | 85 | Base no agente; preferências guardadas no PC (#70) e na conta, de PC para PC (#76); as respostas aos pedidos por voz usam as gravações nas 4 línguas (#105). Falta: aprender com o uso |
-| 🔄 | 8 | Desafios: pistas e curvas com mais margem para melhorar | 90 | Página "Desafios" (#85) e briefing por voz na garagem ou parado nas boxes com o desafio da pista (#134). Falta: programas de treino |
+| 🔄 | 8 | Desafios: pistas e curvas com mais margem para melhorar | 95 | Página "Desafios" (#85) e briefing por voz na garagem ou parado nas boxes com o desafio da pista (#134). Programas de treino na página Treino (#179) |
 | 🔄 | 9 | Condições: chuva forte/fraca; pista a secar; calor; frio | 75 | Avisos de chuva, Safety Car e bandeiras (#115); conselhos com chuva (#131); calor e frio da pista no plano de corrida (#151). Por confirmar no PC: a contagem dos minutos da previsão |
 | 🔄 | 10 | Resumo por voz no fim da sessão | 95 | Resumo por voz no fim da sessão (#71, #77) dito com a ElevenLabs nos planos pagos (#88; voz do Windows no grátis ou sem rede). Falta: o Diogo escolher as vozes da ElevenLabs e configurar a chave no servidor |
 | 🔄 | 11 | Cansaço e concentração | 85 | Sugestão de pausa (#82); variação dita entre 0,3 e 3,0 s (#102), com as gravações nas 4 línguas (#103). "Em ritmo": não interrompe com conselhos pequenos (#163). Falta: sinais por microsetor, travagem e saídas de pista |
@@ -148,6 +150,9 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#179](https://github.com/DiogoMonteiroHN/DrivingAI/pull/179) — Programas de treinos livres no site (3.4)
+- 2026-12-20 · [#181](https://github.com/DiogoMonteiroHN/DrivingAI/pull/181) — Debrief por voz (3.3, parte 2)
+- 2026-12-20 · [#180](https://github.com/DiogoMonteiroHN/DrivingAI/pull/180) — Progresso: 2.8 (#168, #169, #178) e 3.11 em ritmo (#163); EM-CURSO sem o 2.8
 - 2026-12-20 · [#178](https://github.com/DiogoMonteiroHN/DrivingAI/pull/178) — Biblioteca: partilhar o setup de uma volta, copiar e avaliar (2.8)
 - 2026-12-20 · [#176](https://github.com/DiogoMonteiroHN/DrivingAI/pull/176) — Debrief com o engenheiro no site (3.3, parte 1: texto)
 - 2026-12-20 · [#168](https://github.com/DiogoMonteiroHN/DrivingAI/pull/168) — Setup da volta: ler o Car Setups e enviar com cada volta (2.8)
@@ -185,6 +190,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#144](https://github.com/DiogoMonteiroHN/DrivingAI/pull/144) — Detalhe da sessão: cartões de resumo e secções em cartões
 - 2026-12-20 · [#143](https://github.com/DiogoMonteiroHN/DrivingAI/pull/143) — Super Admin: cartões do painel em Voz e Relatórios
 - 2026-12-20 · [#142](https://github.com/DiogoMonteiroHN/DrivingAI/pull/142) — Licença, Desafios e Os meus PCs: cartões do painel
-- 2026-12-20 · [#141](https://github.com/DiogoMonteiroHN/DrivingAI/pull/141) — Progresso e Equipa: separadores, cartões de resumo e tabelas em cartões
-- 2026-12-20 · [#131](https://github.com/DiogoMonteiroHN/DrivingAI/pull/131) — Condições: conselhos de condução com chuva (3.9)
-- 2026-12-20 · [#140](https://github.com/DiogoMonteiroHN/DrivingAI/pull/140) — EM-CURSO: CAPTCHA e limites no main (#138)

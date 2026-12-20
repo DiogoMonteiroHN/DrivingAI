@@ -430,6 +430,77 @@
         "existe": "Este idioma ya existe en LapsMate para ese país.",
         "limite": "Ya tienes 20 peticiones: retira una para pedir otra."
       }
+    },
+    "treino": {
+      "titulo": "Programas de entrenamiento",
+      "texto": "Tareas concretas para entrenar, como en un equipo: tú mejoras y el ingeniero te va conociendo. Un programa queda hecho cuando las vueltas de una sesión cumplen el objetivo.",
+      "erro": "No se han podido mostrar los programas. Vuelve a intentarlo.",
+      "proximo": "Para la próxima sesión",
+      "todosFeitos": "Has hecho todos los programas que ya podemos medir. Los demás llegarán pronto.",
+      "feito": "Hecho",
+      "porFazer": "Pendiente",
+      "emPreparacao": "En preparación",
+      "feitoEm": "Hecho el {data} en {pista}.",
+      "verSessao": "Ver la sesión",
+      "objetivo": "Objetivo",
+      "aprende": "Qué aprende el ingeniero",
+      "detalhe": {
+        "voltas": "{n} vueltas válidas.",
+        "seguidas": "Vueltas {de} a {ate}, todas válidas.",
+        "variacao": "Vueltas {de} a {ate}: la más alejada quedó a {s} s de la media.",
+        "ideal": "Vuelta {volta}: a {s} s de la vuelta ideal.",
+        "ritmo": "Vueltas {de} a {ate}.",
+        "ritmoQueda": "Vueltas {de} a {ate}: al final, {s} s por vuelta más lento que al principio.",
+        "ritmoGanho": "Vueltas {de} a {ate}: al final, {s} s por vuelta más rápido que al principio."
+      },
+      "programas": {
+        "reconhecimento": {
+          "nome": "Reconocimiento del circuito",
+          "objetivo": "3 vueltas válidas.",
+          "aprende": "El trazado y tu ritmo de base."
+        },
+        "limites": {
+          "nome": "Límites de pista",
+          "objetivo": "5 vueltas válidas seguidas.",
+          "aprende": "Si puedes dar vueltas seguidas sin perderlas por salirte de la pista."
+        },
+        "consistencia": {
+          "nome": "Consistencia",
+          "objetivo": "5 vueltas válidas seguidas, cada una a menos de 0,3 s de su media.",
+          "aprende": "Cuánto varían de forma natural tus tiempos."
+        },
+        "qualificacao": {
+          "nome": "Vuelta de clasificación",
+          "objetivo": "Con al menos 3 vueltas válidas, tu mejor vuelta a menos de 0,3 s de la vuelta ideal de esa sesión.",
+          "aprende": "Tu ritmo máximo de hoy."
+        },
+        "simulacao": {
+          "nome": "Simulación de carrera",
+          "objetivo": "10 vueltas seguidas, al menos 8 válidas.",
+          "aprende": "Cómo evoluciona tu ritmo en un stint largo."
+        },
+        "travagem": {
+          "nome": "Calibración de la frenada",
+          "objetivo": "Frenar un poco más tarde en una curva, vuelta a vuelta.",
+          "aprende": "Hasta dónde frenas con confianza."
+        },
+        "pneus": {
+          "nome": "Gestión de neumáticos y combustible",
+          "objetivo": "Un stint cuidando los neumáticos o ahorrando combustible.",
+          "aprende": "Cuánto controlas la temperatura y el consumo."
+        },
+        "setupAB": {
+          "nome": "Prueba de reglaje A/B",
+          "objetivo": "3 vueltas con un cambio de reglaje y 3 sin él.",
+          "aprende": "El efecto real de ese cambio en ti."
+        },
+        "chuva": {
+          "nome": "Pista mojada",
+          "objetivo": "Vueltas con lluvia o con la pista evolucionando.",
+          "aprende": "Cómo te adaptas a poco agarre."
+        }
+      },
+      "nota": "Cuentan tus últimas 100 sesiones con vueltas enviadas por la app (un programa hecho en una sesión más antigua deja de aparecer). Solo cuentan las vueltas válidas, con el tiempo oficial del juego y medidas enteras: las vueltas de entrada y salida de boxes no cuentan. La vuelta ideal es la de la tabla de microsectores de la sesión. Los programas \"en preparación\" necesitan datos que la app todavía no envía."
     }
   },
   "painel": {
@@ -462,12 +533,14 @@
       "sessoes": "Todas las sesiones",
       "progresso": "Progreso",
       "desafios": "Desafíos",
+      "treino": "Entrenamiento",
       "licenca": "Mi licencia",
       "equipa": "Equipo",
       "pcs": "Mis PC",
       "ligar": "Vincular un PC",
       "linguas": "Pedir un idioma",
       "voz": "Voz",
+      "ia": "IA del debrief",
       "custos": "Costes",
       "linguasPedidas": "Idiomas pedidos",
       "relatorios": "Informes",

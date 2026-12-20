@@ -1,6 +1,7 @@
 "use server";
 
-import { hasLocale } from "@/i18n/config";
+import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
 import {
   contextoSessao, conversaParaModelo, type Decisao, instrucoes, LINGUA_DO_SITE, limparTexto, MAX_PILOTO,
@@ -10,6 +11,8 @@ import { lerDebrief } from "@/lib/debrief-dados";
 import { iaConfigurada, perguntarEngenheiro } from "@/lib/debrief-ia";
 import { grelhaMicrosetores } from "@/lib/microsetores";
 import { rotuloPista } from "@/lib/pistas";
+import { estadoProgramas, programasParaEngenheiro } from "@/lib/programas";
+import { sessoesParaProgramas } from "@/lib/programas-dados";
 
 export type EstadoDebrief = {
   mensagens: Mensagem[];
@@ -46,23 +49,37 @@ export async function falarComEngenheiro(anterior: EstadoDebrief, dados: FormDat
   if (bruto.trim() !== "" && !piloto) return falha("vazio");
   // Começar só uma vez; depois é sempre preciso texto.
   if (piloto === null && atual.mensagens.length > 0) return { ...atual, erro: "vazio" };
-  if (!iaConfigurada()) return { ...atual, erro: "configurar", rascunho: piloto ?? undefined };
+  if (!(await iaConfigurada())) return { ...atual, erro: "configurar", rascunho: piloto ?? undefined };
 
   const { data: pedido, error: ePedido } = await supabase.rpc("pedir_debrief", { p_sessao: sessao });
   if (ePedido) return { ...atual, erro: ePedido.code === "LR429" ? "limite" : "falhou", rascunho: piloto ?? undefined };
   if (pedido === "plano" || pedido === "cheio") return { ...atual, erro: pedido, rascunho: piloto ?? undefined };
   if (pedido !== "ok") return { ...atual, erro: "falhou", rascunho: piloto ?? undefined };
 
-  // Memória: decisões de debriefs anteriores na mesma pista (outras sessões).
+  // Memória: decisões de debriefs anteriores na mesma pista (outras sessões), e os
+  // programas de treino (3.4: o engenheiro sugere-os pelo nome e sabe quais estão feitos).
+  // As duas leituras ao mesmo tempo.
   const sd = s as unknown as SessaoDebrief;
-  const { data: anteriores } = await supabase
-    .from("debrief_decisoes")
-    .select("tipo, texto, created_at, sessions!inner(jogo, pista)")
-    .eq("sessions.jogo", sd.jogo)
-    .eq("sessions.pista", sd.pista)
-    .neq("session_id", sessao)
-    .order("created_at", { ascending: false })
-    .limit(10);
+  const [{ data: anteriores }, sessoesProg, dic] = await Promise.all([
+    supabase
+      .from("debrief_decisoes")
+      .select("tipo, texto, created_at, sessions!inner(jogo, pista)")
+      .eq("sessions.jogo", sd.jogo)
+      .eq("sessions.pista", sd.pista)
+      .neq("session_id", sessao)
+      .order("created_at", { ascending: false })
+      .limit(10),
+    sessoesParaProgramas(supabase, user.id),
+    getDictionary(lang),
+  ]);
+  const fmtData = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "short", timeZone: FUSO[lang] });
+  const programas = sessoesProg
+    ? `\n\nTraining programmes (names in the driver's language; suggest them by these exact names for a training decision):\n${programasParaEngenheiro(
+      estadoProgramas(sessoesProg, grelhaMicrosetores),
+      dic.conta.treino.programas,
+      (iso) => fmtData.format(new Date(iso)),
+    )}`
+    : "";
 
   const lingua = LINGUA_DO_SITE[lang];
   const sistema = `${instrucoes(lingua)}\n\nSession data:\n${contextoSessao(
@@ -70,7 +87,7 @@ export async function falarComEngenheiro(anterior: EstadoDebrief, dados: FormDat
     rotuloPista(sd.pista, "track id {id} (name unknown)", "en", sd.jogo),
     (anteriores ?? []) as { tipo: string; texto: string; created_at: string }[],
     grelhaMicrosetores(sd.laps),
-  )}`;
+  )}${programas}`;
   const ia = await perguntarEngenheiro(sistema, conversaParaModelo(atual.mensagens, piloto, ABERTURA));
   if (!ia.ok) return { ...atual, erro: ia.erro, rascunho: piloto ?? undefined };
 

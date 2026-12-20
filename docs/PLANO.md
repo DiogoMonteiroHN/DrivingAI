@@ -113,11 +113,11 @@ Depois da sessão ou da corrida, o piloto abre o site e **fala com o engenheiro 
 - **Privacidade:** coberto pelos Termos e pela Política de Privacidade aceites no registo (ver `docs/legal/privacidade.md`); o browser pede sempre a permissão técnica do microfone; gravações de voz não guardadas por defeito.
 - **Como ficou feito (decidido pelo Claude, 20/12 — o Diogo pode mudar):**
   - **Onde:** um bloco "Debrief com o engenheiro" na página de cada sessão do site.
-  - **Modelo:** Claude, da Anthropic (`claude-opus-5-5`, esforço baixo), chamado pelo servidor da Vercel. A chave fica em `ANTHROPIC_API_KEY`; o modelo pode mudar-se com `DEBRIEF_MODELO`.
+  - **Modelo:** Claude, da Anthropic (`claude-opus-5-5` por omissão, esforço baixo), chamado pelo servidor da Vercel. **A chave e o modelo escolhem-se no Super Admin → IA do debrief** (pedido do Diogo): a chave fica cifrada no Vault, e a Vercel lê-a com um código do servidor gerado nessa página (`DEBRIEF_SERVIDOR_TOKEN`; a base de dados só guarda o SHA-256). `ANTHROPIC_API_KEY` e `DEBRIEF_MODELO` ficam como reserva. Uma chave do painel recusada pela Anthropic não passa para a reserva.
   - **Dados:** os dados da sessão vão em texto, já resumidos, em vez de ferramentas de leitura: voltas, setores, volta ideal, curva a curva e as decisões dos debriefs anteriores na mesma pista. É mais barato, e o engenheiro só pode usar esses números.
   - **Decisões:** cada resposta traz no máximo 3 decisões (setup, treino, alvo ou nota), com no máximo 10 por sessão.
   - **Planos e limites:** só nos planos pagos, como a voz da ElevenLabs. Limites (proposta, a afinar no beta): 6 respostas por minuto e 30 por dia por piloto, 20 mensagens do piloto por sessão, e um teto de 2 000 respostas por hora para todos.
-  - **Primeiro só texto:** a voz (microfone e ElevenLabs) vem num segundo passo.
+  - **Voz (feita depois do texto):** cada resposta pode ouvir-se na voz da ElevenLabs (pela função `voz`: planos pagos, limites e cache lá) e há a opção "ler em voz alta". O microfone usa o reconhecimento de voz do próprio browser, quando existe (não existe no Firefox); o texto fica na caixa para rever. O browser pode enviar a voz ao seu fornecedor (ex.: Google no Chrome) — a página diz isso. Alternativa mais tarde: a conversão de voz para texto da ElevenLabs.
 
 ### 4.9 Voz à medida do piloto
 - **Velocidade da fala** (ex.: 0,8× a 1,5×), **volume** (independente do jogo) e **quantidade de conversa** (silencioso · só essencial · treinador) — nas definições da app e **por voz**, a qualquer momento: "fala mais depressa", "mais devagar", "mais alto", "mais baixo", "só o essencial".
@@ -455,6 +455,20 @@ Como numa equipa real (e na mecânica de "programas de treino" de alguns jogos),
 - **Adaptativo:** o engenheiro escolhe os programas conforme o nível, o objetivo (qualificação ou corrida), o tempo disponível e o que ainda não sabe do piloto ("ainda não te vi em stint longo").
 - **Setup:** os testes A/B são a base das sugestões de setup — a IA só recomenda o que viu funcionar com este piloto, dentro das regras da sessão.
 - Briefing no início ("hoje: calibração da travagem e uma simulação de corrida") e resumo no fim, por voz e no painel.
+- **Como ficou feito no site (decidido pelo Claude, 20/12 — o Diogo pode mudar):**
+  - **Onde:** página "Treino" (módulo Sessões), com o estado de cada programa, o que ficou medido e o próximo sugerido. O engenheiro do debrief conhece-os e sugere-os pelo nome.
+  - **Só conta o medido:** uma volta conta se for válida, com o tempo oficial e medida por inteiro (microssetores que somam o tempo); as voltas de boxes não contam.
+  - **Critérios:**
+    - **Reconhecimento:** 3 voltas.
+    - **Limites de pista:** 5 seguidas.
+    - **Consistência:** 5 seguidas, cada uma a menos de 0,3 s da média delas.
+    - **Volta de qualificação:** a melhor a menos de 0,3 s da volta ideal da sessão, com 3 voltas ou mais.
+    - **Simulação de corrida:** 10 seguidas, pelo menos 8 que contam.
+  - **Em preparação** (a app ainda não envia os dados): travagem, pneus e combustível, setup A/B e chuva.
+  - **Ainda não:**
+    - pontos e ligação à licença;
+    - guardar a conclusão numa tabela própria (hoje calcula-se sobre as últimas 100 sessões com voltas);
+    - briefing de pista com o programa do dia.
 
 ## 6. Funcionalidades por fase
 

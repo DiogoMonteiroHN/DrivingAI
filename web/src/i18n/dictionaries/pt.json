@@ -430,6 +430,77 @@
         "existe": "Esta língua já existe no LapsMate para esse país.",
         "limite": "Já tens 20 pedidos: retira um para pedires outro."
       }
+    },
+    "treino": {
+      "titulo": "Programas de treino",
+      "texto": "Tarefas concretas para os treinos, como numa equipa: tu evoluis e o engenheiro fica a conhecer-te. Um programa fica feito quando as voltas de uma sessão cumprem o objetivo.",
+      "erro": "Não foi possível mostrar os programas. Tenta outra vez.",
+      "proximo": "Para a próxima sessão",
+      "todosFeitos": "Fizeste todos os programas que já conseguimos medir. Os outros chegam em breve.",
+      "feito": "Feito",
+      "porFazer": "Por fazer",
+      "emPreparacao": "Em preparação",
+      "feitoEm": "Feito a {data} em {pista}.",
+      "verSessao": "Ver a sessão",
+      "objetivo": "Objetivo",
+      "aprende": "O que o engenheiro aprende",
+      "detalhe": {
+        "voltas": "{n} voltas válidas.",
+        "seguidas": "Voltas {de} a {ate}, todas válidas.",
+        "variacao": "Voltas {de} a {ate}: a mais afastada ficou a {s} s da média.",
+        "ideal": "Volta {volta}: a {s} s da volta ideal.",
+        "ritmo": "Voltas {de} a {ate}.",
+        "ritmoQueda": "Voltas {de} a {ate}: no fim, {s} s por volta mais lento do que no início.",
+        "ritmoGanho": "Voltas {de} a {ate}: no fim, {s} s por volta mais rápido do que no início."
+      },
+      "programas": {
+        "reconhecimento": {
+          "nome": "Reconhecimento da pista",
+          "objetivo": "3 voltas válidas.",
+          "aprende": "O traçado e o teu ritmo de base."
+        },
+        "limites": {
+          "nome": "Limites de pista",
+          "objetivo": "5 voltas válidas seguidas.",
+          "aprende": "Se consegues fazer voltas seguidas sem as perder por sair da pista."
+        },
+        "consistencia": {
+          "nome": "Consistência",
+          "objetivo": "5 voltas válidas seguidas, cada uma a menos de 0,3 s da média delas.",
+          "aprende": "Quanto variam naturalmente os teus tempos."
+        },
+        "qualificacao": {
+          "nome": "Volta de qualificação",
+          "objetivo": "Com pelo menos 3 voltas válidas, a tua melhor volta a menos de 0,3 s da volta ideal dessa sessão.",
+          "aprende": "O teu ritmo máximo de hoje."
+        },
+        "simulacao": {
+          "nome": "Simulação de corrida",
+          "objetivo": "10 voltas seguidas, pelo menos 8 válidas.",
+          "aprende": "Como evolui o teu ritmo num stint longo."
+        },
+        "travagem": {
+          "nome": "Calibração da travagem",
+          "objetivo": "Travar um pouco mais tarde numa curva, volta a volta.",
+          "aprende": "Até onde travas com confiança."
+        },
+        "pneus": {
+          "nome": "Gestão de pneus e combustível",
+          "objetivo": "Um stint a poupar pneus ou combustível.",
+          "aprende": "Quanto controlas a temperatura e o consumo."
+        },
+        "setupAB": {
+          "nome": "Teste de setup A/B",
+          "objetivo": "3 voltas com uma mudança de setup e 3 sem ela.",
+          "aprende": "O efeito real dessa mudança em ti."
+        },
+        "chuva": {
+          "nome": "Pista molhada",
+          "objetivo": "Voltas à chuva ou com a pista a evoluir.",
+          "aprende": "Como te adaptas a pouca aderência."
+        }
+      },
+      "nota": "Contam as tuas últimas 100 sessões com voltas enviadas pela app (um programa feito numa sessão mais antiga deixa de aparecer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída das boxes não contam. A volta ideal é a da grelha de microssetores da sessão. Os programas \"em preparação\" precisam de dados que a app ainda não envia."
     }
   },
   "painel": {
@@ -462,12 +533,14 @@
       "sessoes": "Todas as sessões",
       "progresso": "Progresso",
       "desafios": "Desafios",
+      "treino": "Treino",
       "licenca": "A minha licença",
       "equipa": "Equipa",
       "pcs": "Os meus PCs",
       "ligar": "Ligar um PC",
       "linguas": "Pedir uma língua",
       "voz": "Voz",
+      "ia": "IA do debrief",
       "custos": "Custos",
       "linguasPedidas": "Línguas pedidas",
       "relatorios": "Relatórios",
