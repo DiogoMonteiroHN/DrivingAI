@@ -226,6 +226,56 @@
             "micRede": "Your browser's speech recognition needs the internet and didn't respond. Try again or type instead."
           }
         }
+      },
+      "setupIa": {
+        "titulo": "Setup suggested by your engineer",
+        "texto": "Your engineer looks at the lap times, corners and setup from this session and suggests changes. You only see the ones the rules allow right now (parc fermé), with values that exist in the game.",
+        "pedir": "Ask for setup suggestions",
+        "pedirOutra": "Ask for new suggestions",
+        "aPensar": "Your engineer is analysing the session… this can take up to a minute.",
+        "resumo": "What your engineer saw",
+        "alteracoes": "Suggested changes",
+        "semAlteracoes": "Your engineer doesn't suggest any changes for this session.",
+        "semValores": "There are no known in-game values yet for the parameters you can change now, so your engineer can't suggest anything. The values come from the setups drivers send and will build up over time.",
+        "rejeitadas": "{n} AI suggestions were left out because the rules don't allow them or the value doesn't exist in the game.",
+        "rejeitada1": "1 AI suggestion was left out because the rules don't allow it or the value doesn't exist in the game.",
+        "pedidaEm": "Suggestion requested on {d}.",
+        "pronto": "Suggestions ready.",
+        "avisos": "Notes from your engineer",
+        "regras": "Rules right now",
+        "doSetup": "Based on the setup from lap {n}.",
+        "aviso": "Your engineer is an AI and can get things wrong: try the changes on track before you rely on them.",
+        "provisorio": "The possible values come from other drivers' setups (provisional, until the game's limits are measured).",
+        "para": "Which session is this setup for?",
+        "escolher": "Choose the session",
+        "pedidoPara": "Requested for: {s}.",
+        "sessoes": {
+          "treino": "Practice",
+          "qualificacao": "Qualifying (before going out for Q1)",
+          "qualificacao_iniciada": "Qualifying already started (Q2 or Q3)",
+          "sprint": "Sprint",
+          "corrida": "Race",
+          "contra_relogio": "Time trial"
+        },
+        "codigos": {
+          "parc_ferme": "Parc fermé: after qualifying only some parameters can be changed.",
+          "parc_ferme_a_seguir": "Parc fermé comes next: pick a setup now that works for both qualifying and the race.",
+          "jogo_por_confirmar": "The game's rules haven't been confirmed by an official source yet.",
+          "regra_por_confirmar": "Some regulations still need to be confirmed by an official source.",
+          "excecao_por_confirmar": "An exception to the rules still needs to be confirmed by an official source.",
+          "regras_do_jogo": "You're following the game's rules only, not the real regulations.",
+          "outros_permitidos": "The regulations allow other changes that aren't setup changes.",
+          "consequencia": "Changing anything locked in parc fermé carries a penalty."
+        },
+        "erros": {
+          "para": "Choose which session the setup is for: parc fermé changes what you're allowed to change.",
+          "plano": "Setup suggestions from your engineer are part of the Pro and Team plans.",
+          "limite": "Request limit reached for now. Try again later.",
+          "configurar": "Setup suggestions aren't available yet. Try again later.",
+          "semRegras": "There are no rules for this game or season yet, so your engineer can't suggest anything.",
+          "demorado": "Your engineer is taking a while. Reload the page in a minute; if the suggestion doesn't show up, ask again.",
+          "falhou": "Couldn't reach your engineer. Try again."
+        }
       }
     },
     "nav": {
