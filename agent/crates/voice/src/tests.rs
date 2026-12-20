@@ -159,6 +159,7 @@ fn duration_never_panics() {
             text: "olá".into(),
             speed,
             volume: 1.0,
+            conversation: false,
         };
         let _ = s.duration();
     }

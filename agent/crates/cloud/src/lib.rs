@@ -110,6 +110,13 @@ pub trait Transport {
     /// Faz o pedido; devolve o código HTTP e a resposta (no máximo 64 KB), ou um erro de rede.
     fn enviar(&self, p: &Pedido<'_>) -> Result<(u16, String), String>;
 
+    /// Como [`Transport::enviar`], mas a resposta em bytes, até `max` (som da voz). Por
+    /// defeito (transportes de teste) não aplica `max`; o HTTPS verdadeiro aplica.
+    fn enviar_bytes(&self, p: &Pedido<'_>, max: u64) -> Result<(u16, Vec<u8>), String> {
+        let _ = max;
+        self.enviar(p).map(|(s, t)| (s, t.into_bytes()))
+    }
+
     /// POST de JSON.
     fn post(
         &self,
@@ -142,6 +149,8 @@ const MAX_RESPOSTA: u64 = 65_536;
 /// máximo, sem seguir redirecionamentos.
 pub struct Https {
     agent: ureq::Agent,
+    /// Prazo máximo de cada pedido (por defeito 20 s mais 1 s por 50 KB enviados).
+    max: Option<Duration>,
 }
 
 /// Criptografia do TLS: ring. O rustls marca-o "obsoleto" só por não ter algoritmos
@@ -167,14 +176,24 @@ impl Default for Https {
             .user_agent(concat!("LapsMate/", env!("CARGO_PKG_VERSION")))
             .build()
             .into();
-        Self { agent }
+        Self { agent, max: None }
     }
 }
 
-impl Transport for Https {
-    fn enviar(&self, p: &Pedido<'_>) -> Result<(u16, String), String> {
+impl Https {
+    /// Com um prazo curto para cada pedido (ex.: a voz, que não pode prender a thread do som).
+    pub fn com_prazo(max: Duration) -> Self {
+        Self {
+            max: Some(max),
+            ..Self::default()
+        }
+    }
+
+    /// Envia e devolve a resposta por ler.
+    fn pedir(&self, p: &Pedido<'_>) -> Result<ureq::http::Response<ureq::Body>, String> {
         // 20 s, mais 1 s por cada 50 KB (uma volta grande numa ligação lenta também passa).
-        let prazo = Duration::from_secs(20 + (p.corpo.len() as u64) / 50_000);
+        let normal = Duration::from_secs(20 + (p.corpo.len() as u64) / 50_000);
+        let prazo = self.max.map_or(normal, |m| m.min(normal));
         let mut pedido = match p.metodo {
             "POST" => self.agent.post(p.url),
             "PATCH" => self.agent.patch(p.url),
@@ -191,7 +210,7 @@ impl Transport for Https {
         for (k, v) in p.cabecalhos {
             pedido = pedido.header(*k, *v);
         }
-        let mut r = pedido
+        pedido
             .send(p.corpo)
             // Só o tipo de erro: a mensagem pode trazer o endereço completo.
             .map_err(|e| match e {
@@ -199,7 +218,13 @@ impl Transport for Https {
                 ureq::Error::Io(_) | ureq::Error::ConnectionFailed => "sem ligação".into(),
                 ureq::Error::HostNotFound => "servidor não encontrado".into(),
                 _ => "erro de rede".into(),
-            })?;
+            })
+    }
+}
+
+impl Transport for Https {
+    fn enviar(&self, p: &Pedido<'_>) -> Result<(u16, String), String> {
+        let mut r = self.pedir(p)?;
         let status = r.status().as_u16();
         // Corpo ilegível ou grande demais: fica vazio (quem chama trata como resposta inválida).
         let texto = r
@@ -209,6 +234,18 @@ impl Transport for Https {
             .read_to_string()
             .unwrap_or_default();
         Ok((status, texto))
+    }
+
+    fn enviar_bytes(&self, p: &Pedido<'_>, max: u64) -> Result<(u16, Vec<u8>), String> {
+        let mut r = self.pedir(p)?;
+        let status = r.status().as_u16();
+        let bytes = r
+            .body_mut()
+            .with_config()
+            .limit(max)
+            .read_to_vec()
+            .unwrap_or_default();
+        Ok((status, bytes))
     }
 }
 
@@ -346,6 +383,7 @@ pub fn enviar_pendentes(
 pub mod conta;
 pub mod preferencias;
 pub mod voltas;
+pub mod voz;
 
 #[cfg(test)]
 mod tests;

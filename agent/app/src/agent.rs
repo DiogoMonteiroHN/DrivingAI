@@ -160,6 +160,7 @@ impl Agent {
         voice_dir: Option<PathBuf>,
         lang: &str,
         prefs_file: Option<PathBuf>,
+        conta: Arc<crate::conta::Conta>,
     ) -> Arc<Self> {
         let (library, library_note) = load_library(voice_dir, lang, &log);
         // As preferências do piloto ficam de uma vez para a outra (estragadas: o padrão).
@@ -182,9 +183,12 @@ impl Agent {
         // um antigo, nada se escreve nem se envia para a conta até o piloto mudar algo
         // (senão o padrão deste PC apagava as preferências da conta).
         let prefs_saved = prefs.to_text();
-        // A placa de som e a voz do sistema abrem-se na thread da voz.
+        // A placa de som e a voz gerada (ElevenLabs pelo nosso servidor, com a voz do Windows
+        // como reserva) abrem-se na thread da voz.
         let lang = lang.to_string();
-        let speaker = Speaker::start(Voice::open, move || drivingai_tts::system_voice(&lang));
+        let speaker = Speaker::start(Voice::open, move || {
+            crate::voz_cloud::sintetizador(conta, &lang)
+        });
         let hub = LiveHub::new();
         let live = LiveServer::start(LiveConfig::default(), hub.clone())
             .or_else(|_| {
@@ -361,7 +365,7 @@ impl Agent {
                     let resumo = s.pipe.take_end_summary();
                     if !resumo.is_empty() {
                         let texto = resumo.join(" ");
-                        let said = self.plan_speech(&mut s, &texto);
+                        let said = self.plan_conversation(&mut s, &texto);
                         s.pipe.set_speech_duration(now_ms, said.duration());
                         self.speaker.say(said);
                         self.log.info("engenheiro", "resumo do fim da sessão");
@@ -433,7 +437,7 @@ impl Agent {
                         let resumo = s.pipe.session_summary(false);
                         if !resumo.is_empty() {
                             let texto = resumo.join(" ");
-                            let said = self.plan_speech(&mut s, &texto);
+                            let said = self.plan_conversation(&mut s, &texto);
                             self.speaker.say(said);
                             self.log.info("engenheiro", "resumo do fim da sessão");
                             s.last_radio = texto;
@@ -503,7 +507,21 @@ impl Agent {
                 speed: (f32::from(prefs.voice_rate_pct) / 100.0)
                     .clamp(drivingai_voice::MIN_SPEED, drivingai_voice::MAX_SPEED),
                 volume: f32::from(prefs.voice_volume_pct.min(100)) / 100.0,
+                conversation: false,
             },
+        }
+    }
+
+    /// O que não é tempo real (resumo do fim da sessão, conversa): voz gerada, que pode ir
+    /// à cloud (ElevenLabs pelo nosso servidor). Nunca para o que se diz em pista.
+    fn plan_conversation(&self, s: &mut Inner, text: &str) -> Speech {
+        let prefs = s.pipe.prefs_mut().clone();
+        Speech::Generated {
+            text: text.to_string(),
+            speed: (f32::from(prefs.voice_rate_pct) / 100.0)
+                .clamp(drivingai_voice::MIN_SPEED, drivingai_voice::MAX_SPEED),
+            volume: f32::from(prefs.voice_volume_pct.min(100)) / 100.0,
+            conversation: true,
         }
     }
 
