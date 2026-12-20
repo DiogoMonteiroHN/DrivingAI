@@ -31,7 +31,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
       conta.supabase.rpc("meu_lugar_pago_equipa"),
     ]);
     pelaEquipa = Array.isArray(eq.data) && eq.data.length === 1 ? eq.data[0] as { equipa: string; dono: string } : null;
-    falhou = !!a.error;
+    falhou = !!a.error || !!eq.error;
     sub = (a.data as Sub | null) ?? null;
     configurado = e.status === 200 && e.corpo?.configurado === true;
     const p = e.corpo?.planos as Record<string, unknown> | undefined;
