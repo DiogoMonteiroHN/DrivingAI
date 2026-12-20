@@ -5,6 +5,10 @@
 //! memória), guarda a média e o pico, mostra-os na janela e regista quando passa do
 //! orçamento. A CPU é em % de um núcleo dividida pelo número de núcleos lógicos, como o
 //! Gestor de Tarefas do Windows a mostra.
+//!
+//! Mede **só o processo do LapsMate**: a janela (WebView2) corre noutros processos
+//! (`msedgewebview2.exe`) e não entra nesta conta. A memória é o conjunto de trabalho
+//! (inclui páginas partilhadas).
 
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 
@@ -68,6 +72,7 @@ pub struct SelfMonitor {
     cores: f32,
     cpu: std::collections::VecDeque<f32>,
     ram_mb: f32,
+    last: Option<std::time::Instant>,
 }
 
 impl SelfMonitor {
@@ -83,16 +88,28 @@ impl SelfMonitor {
             cores,
             cpu: std::collections::VecDeque::with_capacity(WINDOW),
             ram_mb: 0.0,
+            last: None,
         };
-        // A primeira leitura de CPU de um processo é sempre 0: só serve de referência.
+        // No Windows a primeira leitura de um processo não guarda referência: são precisas
+        // duas, com pelo menos 200 ms entre elas, antes de a CPU valer alguma coisa.
+        m.refresh();
+        std::thread::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
         m.refresh();
         m.cpu.clear();
+        m.last = Some(std::time::Instant::now());
         Some(m)
     }
 
     /// Lê o processo agora (chamar a cada poucos segundos) e devolve o resumo.
     pub fn sample(&mut self) -> PerfStats {
-        self.refresh();
+        // Leituras muito juntas repetiriam o valor anterior (o sysinfo não recalcula).
+        if self
+            .last
+            .is_none_or(|t| t.elapsed() >= sysinfo::MINIMUM_CPU_UPDATE_INTERVAL)
+        {
+            self.refresh();
+            self.last = Some(std::time::Instant::now());
+        }
         self.stats()
     }
 

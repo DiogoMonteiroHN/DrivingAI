@@ -43,7 +43,11 @@ jobs:
       - name: Orçamento de CPU
         run: |
           python ../scripts/gerar_sessao_simulada.py
+          if ($LASTEXITCODE) { exit 1 }
           cargo run --release -p drivingai-pipeline --example orcamento -- sim.dai
+          if ($LASTEXITCODE) { exit 1 }
+          # O custo do ecrã ao vivo não pode crescer com o número de voltas.
+          cargo test --release -p drivingai-pipeline -- --ignored
 
   # App Tauri (janela + bandeja): projeto à parte; confirma que compila no Windows e que o
   # instalador (NSIS) se gera. O instalador fica como artefacto do workflow para testar no PC.

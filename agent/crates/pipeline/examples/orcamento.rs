@@ -5,6 +5,12 @@
 //! o tempo de jogo da gravação. Como o jogo verdadeiro manda mais pacotes por segundo do
 //! que a sessão simulada, também se projeta o custo para [`REAL_PACKETS_PER_S`] pacotes/s.
 //!
+//! Mede **só o agente** (telemetria → engenheiro → ecrã ao vivo): ficam de fora a
+//! receção UDP, o envio do ecrã ao vivo pela rede, a voz e a janela (WebView2). O custo
+//! por pacote projetado a 600 pacotes/s é pessimista (o ecrã ao vivo corre a 25 Hz, não
+//! por pacote). O custo que cresceria com o número de voltas tem um teste à parte
+//! (`live_snapshot_cost_does_not_grow_with_the_number_of_laps`, `--ignored`).
+//!
 //! `cargo run --release -p drivingai-pipeline --example orcamento -- sessao.dai`
 //! Sai com erro (código 1) se passar do orçamento.
 
@@ -55,7 +61,7 @@ fn main() {
     println!("{per_packet_us:.2} µs por pacote");
     println!("CPU nesta gravação: {cpu_pct:.3} % de um núcleo");
     println!(
-        "CPU projetada a {REAL_PACKETS_PER_S:.0} pacotes/s: {projected_pct:.3} % (orçamento {BUDGET_CPU_PCT} %)"
+        "CPU do agente (só o pipeline) projetada a {REAL_PACKETS_PER_S:.0} pacotes/s: {projected_pct:.3} % de um núcleo (orçamento {BUDGET_CPU_PCT} %)"
     );
     if projected_pct >= BUDGET_CPU_PCT {
         eprintln!("FORA DO ORÇAMENTO");
