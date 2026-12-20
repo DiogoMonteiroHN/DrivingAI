@@ -19,21 +19,24 @@
 8. Passo 9 — ecrã ao vivo no browser: servidor seguro (127.0.0.1; tablet/telemóvel com código), página Canvas sem GPU, mapa da pista, agente ligado de ponta a ponta (`drivingai-gravador ao-vivo`), duas revisões independentes (#13). Falta só o teste no PC com o jogo real. **Desvio ao §4.5 por decidir:** SSE/JSON em vez de WebSocket binário; página em `/` em vez de `/ao-vivo`.
 
 ## Onde ficou (20/12/2026, madrugada — conta nova, sessão do Claude Code)
-- `main` tem os PRs #1–#31, #33–#39 e #41: passos 1–6 e 9; voz na app com Ogg/Opus, modos de condução e "Reportar problema" (#19, #20); GPU, orçamento de CPU e CPU/RAM na janela (#21, #22, #31); Supabase — base, países, storage, fiscal, registo, licença, histórico, Super Admin → Países com 2FA, biblioteca (#23–#30); site em `web/` (#33); relatórios de erro: receção na cloud e envio pela app (#34, #36); ligar o PC à conta — servidor (#37), site com entrar por link, `/ligar` e 2FA (#39, #41).
-- **À espera do CI do Windows:** #40 `passo/2.2-app-ligar` — app: cartão "Conta LapsMate" (código, sessão no Gestor de Credenciais do Windows, renovação segura).
-- **Em revisão independente (branches sem PR):**
-  - `passo/2.2-envio-voltas` — as voltas fechadas vão para uma fila no PC (só com a conta ligada) e seguem para a cloud a cada 2 min, sem duplicados. Pista e carro vão com o id do jogo (nomes a atribuir na cloud, confirmados).
-  - `passo/2.2-site-pcs` — página "Os meus PCs" com Desligar.
+- `main` tem os PRs #1–#39 e #41–#44: passos 1–6 e 9; voz na app (#19, #20) e biblioteca PT-PT (#32, outra conta); GPU, CPU e CPU/RAM na janela (#21, #22, #31); Supabase (#23–#30); site em `web/` (#33); relatórios de erro: cloud, envio pela app e ecrã do Super Admin (#34, #36, #44); ligar o PC à conta — servidor, site, 2FA e "Os meus PCs" (#37, #39, #41, #43).
+- **À espera do CI do Windows:** #40 `passo/2.2-app-ligar` — app: cartão "Conta LapsMate".
+- **Em revisão / a corrigir (branches sem PR):** `passo/2.2-envio-voltas` (envio das voltas para a cloud), `passo/2.3-sessoes` (página "As minhas sessões"), `passo/1.12-webview2` (WebView2 na verificação do PC).
 - **Regra dos PRs:** os PRs de código não mexem em `docs/PROGRESSO.md` nem em `progresso.csv`; o progresso vai num PR só de docs.
 - **Configuração para o primeiro deploy** (nada criado na cloud ainda):
   - Supabase: aplicar `supabase/migrations`; funções `registo`, `relatorio`, `ligar-app` com os segredos `SUPABASE_*`, `ORIGENS_PERMITIDAS` e `IP_HASH_SECRET` (aleatório); modelo do e-mail de entrada (Magic Link) = link para `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`; subir o limite de verificações do Auth; pg_cron ativo.
   - Site (Vercel, só do servidor, lidas em execução): `SITE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`; no Supabase, pôr `<SITE_URL>/*/auth/confirmar` na lista de endereços de regresso permitidos.
   - App (compilação): `LAPSMATE_SUPABASE_URL`, `LAPSMATE_SUPABASE_ANON_KEY`, `LAPSMATE_SITE_URL` (chave pública: pode ir na app).
   - **Bloqueia o lançamento:** confirmar com contas de teste o passo de 2FA no site (`/entrar/2fa`); confirmar de onde vem o IP do cliente nas funções, a criação da sessão da app (link mágico do admin) com contas com 2FA, e se o `postgres` pode apagar `auth.sessions` (PLANO §4.35).
-- **Biblioteca de voz PT-PT:** fica em **Ogg/Opus**; a app lê os 670 pedaços. 9 pedaços chegam ao pico (1,0): rever o volume na geração. Falta pô-la no instalador.
+- **Línguas e vozes — na OUTRA CONTA** (sessão "LapsMate — vozes do engenheiro", branch `passo/voz-biblioteca`). Esta conta não mexe nisso para não haver trabalho a dobrar:
+  - PT-PT completa e ativa no `main` (670/670, #32; Ogg/Opus; a app lê-a).
+  - EN-GB 662/670 gravadas (8 por repetir); ES-ES 250/670; PT-BR com catálogo pronto, por gravar.
+  - Glossário de corrida por país em `docs/localizacao/glossario-corrida.md`.
+  - Textos da app (Windows) por língua: com a outra conta. O site já está nas 4 línguas (esta conta).
+  - Falta pôr a biblioteca no instalador (quando as línguas estiverem prontas).
 - **Voz gerada na hora:** ElevenLabs através do nosso servidor (chave só no servidor; PLANO §4.32); a voz do Windows fica de reserva sem internet.
 - **Notas para depois:** biblioteca da comunidade — limite de setups por utilizador e links de download curtos; licença parte 2 — resumos validados no servidor; e-mail "novo PC ligado" quando houver serviço de e-mail; TLS da app com ring (rever quando tiver algoritmos pós-quânticos).
-- Sessões noutras frentes: vídeo de lançamento (`marketing/video-lancamento`) e vozes (`passo/voz-biblioteca`, PR #32). Não mexer nesses branches.
+- Sessões noutras frentes: vídeo e teaser de lançamento (`marketing/…`, `diogomonteiro/friendly-fermi-x2m4ka`) e línguas/vozes (`passo/voz-biblioteca`). Não mexer nesses branches.
 
 ## Em curso
 | O quê | Branch | Estado |
