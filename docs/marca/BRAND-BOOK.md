@@ -1,6 +1,6 @@
 # LapsMate — Brand book
 
-> Versão 1 · 19/12/2026. Junta a marca (logótipo e cores), a app no PC, o ecrã ao vivo, o painel web e o site.
+> Versão 1.1 · 20/12/2026 (1.0 a 19/12). Junta a marca (logótipo e cores), a app no PC, o ecrã ao vivo, o painel web e o site.
 > Versão visual: quadro "Marca" no canvas de maquetes. Ficheiros do logótipo: `docs/marca/logo/`.
 
 ## 1. A marca numa frase
@@ -15,9 +15,9 @@ O LapsMate usa-se durante horas, muitas vezes à noite, ao lado do jogo. **Cansa
 - **Nenhum azul** na marca, na app, no site ou nos gráficos. Onde outros usam azul (DRS, comparações, links) usamos cobre, grafite ou roxo.
 - **Nunca branco puro como fundo grande.** O fundo claro é "papel" quente `#F3EFE8`; o branco puro `#FFFFFF` fica só para o corretor do logótipo e para o texto dos botões vermelhos.
 - **Escuros quentes, não pretos azulados:** o modo escuro usa grafite quente `#2A2724`, não `#000` nem cinzentos frios.
-- **O utilizador escolhe o modo (claro ou escuro), sempre.** Nunca muda sozinho nem segue o modo do computador. A escolha fica guardada na conta (e no browser antes do login) e vale no site, no painel, no ecrã ao vivo e na app do PC.
+- **O utilizador escolhe o modo (claro ou escuro), sempre.** Nunca muda sozinho nem segue o modo do computador. A escolha fica guardada na conta (e no browser antes do login) e vale no site, no painel, no ecrã ao vivo e na app do PC. *Hoje: cookie no site e no painel; o ecrã ao vivo guarda a sua no browser; a app do PC só tem o modo escuro. Por fazer: guardar na conta e valer em todos.*
 - **Modo inicial, até o utilizador escolher:** escuro no ecrã ao vivo e na app do PC; claro (papel) no site e no painel.
-- **Modo noite** (opção que o piloto liga e desliga; nunca automática): baixa o brilho do texto (`#E8DFD0`) e usa dados menos saturados: roxo `#A88AD6`, verde `#6FB88E`, amarelo `#D9B451`, vermelho `#DC7A63` (todos ≥ 4,5:1 em `#2A2724`; valores a confirmar com o designer).
+- **Modo noite** (*por fazer*; opção que o piloto liga e desliga; nunca automática): baixa o brilho do texto (`#E8DFD0`) e usa dados menos saturados: roxo `#A88AD6`, verde `#6FB88E`, amarelo `#D9B451`, vermelho `#DC7A63` (todos ≥ 4,5:1 em `#2A2724`; valores a confirmar com o designer).
 - Sem animações a piscar nem fundos animados; no ecrã ao vivo só se mexe o que é dado.
 
 ## 3. Logótipo
@@ -40,7 +40,7 @@ As versões `-claro`/`-escuro` têm o corretor com o branco opaco (corrige o pro
 - **Área livre** à volta: pelo menos a altura do "L" do monograma, em todos os lados.
 - **Tamanho mínimo:** logótipo completo 96 px de largura; monograma 32 px. Abaixo disso (favicon 16–24 px) usar a versão de favicon com traço grosso — **por fazer** pelo designer.
 - **Não fazer:** mudar as cores, esticar, rodar, pôr sombra ou contorno, pôr sobre fotos com muito detalhe, pôr o corretor noutra cor, usar o monograma sem o corretor, juntar logótipos de jogos ou da F1.
-- **Por fazer (designer):** redesenho em vetor (SVG), versão de favicon, ícone quadrado da app (256×256 e .ico), confirmar termos de uso da imagem gerada com IA (ver `docs/nome/proposta-de-nomes.md`).
+- **Por fazer (designer):** redesenho em vetor (SVG), versão de favicon, ícone da app em vetor (já existe um `agent/app/icons/icon.ico` de 16–256 px, tirado do monograma), confirmar termos de uso da imagem gerada com IA (ver `docs/nome/proposta-de-nomes.md`).
 
 ## 4. Cores
 
@@ -59,7 +59,7 @@ As versões `-claro`/`-escuro` têm o corretor com o branco opaco (corrige o pro
 | Superfície | `#322F2B` | — |
 | Superfície 2 | `#3A3631` | — |
 | Linha | `#47423B` | — |
-| Linha forte | `#5A544B` | — |
+| Linha forte (bordas de controlos) | `#8F877B` | 4,2:1 |
 | Texto | `#F4EFE6` | 13,0:1 |
 | Texto 2 | `#D9D1C4` | 9,8:1 |
 | Texto 3 (etiquetas) | `#AFA698` | 6,2:1 |
@@ -72,7 +72,7 @@ As versões `-claro`/`-escuro` têm o corretor com o branco opaco (corrige o pro
 | Superfície | `#FBF8F2` | — |
 | Superfície 2 | `#ECE6DC` | — |
 | Linha | `#DDD5C8` | — |
-| Linha forte | `#C9C0B2` | — |
+| Linha forte (bordas de controlos) | `#857D71` | 3,5:1 |
 | Texto | `#24231F` | 13,7:1 |
 | Texto 2 | `#3F3B35` | 9,7:1 |
 | Texto 3 (etiquetas) | `#6B645A` | 5,1:1 |
@@ -101,30 +101,31 @@ As versões `-claro`/`-escuro` têm o corretor com o branco opaco (corrige o pro
 | Texto corrido, botões, formulários | **Inter** 400–600 | 16 px mínimo no site |
 | Etiquetas | Inter 600, 11–12 px, maiúsculas, espaçamento 0,12 em | |
 
-Todas são gratuitas (Google Fonts, licença OFL) e ficam alojadas no nosso servidor (sem pedir ao Google em cada visita — privacidade).
+Todas são gratuitas (Google Fonts, licença OFL) e ficam alojadas no nosso servidor (sem pedir ao Google em cada visita — privacidade). *Hoje só o site as aloja; a app do PC e o ecrã ao vivo ainda usam as letras do sistema (por fazer: incluí-las na app).*
 
 ## 6. Elementos gráficos
 - **Faixa de corretor** vermelha e branca (diagonal): elemento de marca para anúncios, capas, cartaz e separadores do site. No máximo uma por peça.
-- **Ecrã de cronometragem:** cantos retos, linhas finas a separar zonas, sem cartões arredondados, sem sombras, sem gradientes.
+- **Ecrã de cronometragem:** cantos retos, linhas finas a separar zonas, sem cartões arredondados, sem sombras, sem gradientes. **Exceção (decisão do Diogo, 20/12):** no Hub e nos módulos do painel, os cartões têm cantos de 12 px e uma sombra quase invisível (só no tema claro). O resto mantém cantos retos e sem sombras.
 - **Mapa da pista** desenhado a partir da telemetria, com as curvas numeradas em quadrados de cor.
-- **Imagens:** só prints reais da app e da telemetria; nada de fotos de carros de F1 reais nem logótipos de terceiros.
+- **Imagens:** prints reais da app e da telemetria (no site e no painel); em **vídeo e anúncios**, também cenas geradas com **carros inventados** com a decoração LapsMate (grafite, vermelho corretor e branco), como no vídeo de lançamento (decisão do Diogo, 19/12). Nunca carros, pilotos, equipas, circuitos com nome ou logótipos reais.
 
 ## 7. Aplicação por produto
 | Produto | Modo | Notas |
 |---|---|---|
-| **App no PC (Windows)** | Escuro de início; o utilizador escolhe | Mínima: monograma + estado, botão falar, modo, rádio. Ícone da app: `lapsmate-icone-escuro.png` (traço claro) sobre grafite — **por fazer:** versão quadrada em alta resolução / vetor (ícone Windows 256×256) pelo designer. |
+| **App no PC (Windows)** | Escuro (escolha do tema: por fazer) | Mínima: monograma + estado do jogo e rádio, modo de condução, voz, botão do volante (segurar = o engenheiro cala-se; falar com ele por voz em preparação), verificação do PC, ecrã ao vivo. Ícone: `agent/app/icons/icon.ico` — **por fazer:** versão em vetor pelo designer. |
 | **Ecrã ao vivo** (2.º ecrã, tablet, telemóvel) | Escuro de início; o utilizador escolhe | Canvas 2D por software, 20–30 Hz. Cores de dados de 4.4. |
 | **Painel web** (análise, setup, debrief, licença…) | Claro de início; o utilizador escolhe (botão claro/escuro) | Cabeçalho com a composição horizontal do logótipo. |
-| **Site de vendas** | Claro de início (papel); o utilizador escolhe | Botão principal vermelho corretor, um por ecrã; no telemóvel botão fixo em baixo. Tabela "a concorrência vs LapsMate" com ✓/✕, sem nomear concorrentes. |
+| **Site de vendas** | Claro de início (papel); o utilizador escolhe | Botão principal vermelho corretor, um por ecrã; no telemóvel botão fixo em baixo. Tabela "a concorrência vs LapsMate" com ícones (sim/não) com texto para leitores de ecrã, sem nomear concorrentes. |
 | **Redes e anúncios** | Papel ou grafite | Logótipo, frase curta, faixa de corretor, botão vermelho. Ver `docs/marca/maquetes/`. |
 | **E-mails** | Papel | Monograma no topo, texto em Inter, botão vermelho. |
 
 ## 8. Voz e tom
 - **Português de Portugal** como base; PT-BR, ES e EN com o mesmo tom (não traduzir à letra).
 - Frases curtas. Números concretos. Travagens em **metros, pelas placas** ("trava na placa dos 100").
-- Tratar o piloto por "tu". Sem palavrões, sem gritos, sem pontos de exclamação seguidos.
+- Tratar o piloto por "tu" (PT-PT); "você" (PT-BR), "tú" (ES-ES) e "you" (EN-GB), como no [glossário](../localizacao/glossario-corrida.md), que também fixa os termos do produto em cada língua. Sem palavrões, sem gritos, sem pontos de exclamação seguidos.
 - Marketing sem números inventados nem testemunhos falsos: `[N]` e `[Testemunho real]` até haver dados.
-- Marcas de terceiros só como texto: "compatível com F1® 25 e iRacing", com aviso de não afiliação no rodapé.
+- Marcas de terceiros só como texto e só para o que já funciona: hoje "Compatível com o EA SPORTS F1® 25 (2026 Season Pack). Mais jogos em breve." (como no rodapé do site). Nas frases de compatibilidade e nos anúncios, outros jogos só se nomeiam quando estiverem prontos; a página de progresso pode dizer o que vem "a seguir" (PLANO §4.33). Aviso de não afiliação no rodapé.
+- Nunca prometer o que o produto ainda não faz. **"Em breve"** para o lançamento e os jogos (site e anúncios); **"em preparação"** para funções a meio (novidades e painel).
 
 ## 9. Domínios
 Consultado a **19/12/2026** nos serviços RDAP oficiais dos registos. "Sem registo" quer dizer que o RDAP não devolveu nenhum registo — **não prova que se possa comprar** (pode estar reservado, ser premium ou o RDAP estar incompleto). **Confirmar no registador no momento da compra.** Ainda não registámos nada.
@@ -150,7 +151,7 @@ Consultado a **19/12/2026** nos serviços RDAP oficiais dos registos. "Sem regis
 
 **Onde registar:** um registador que aceite todas as extensões e tenha DNS bom e barato (ex.: Cloudflare Registrar, a preço de custo para .com/.net/.app — confirmar; .pt num registador acreditado pelo DNS.PT; .com.br no registro.br). DNS a apontar para a Vercel (site) e e-mails com SPF, DKIM e DMARC desde o primeiro dia.
 
-**E-mails:** `ola@lapsmate.com` (geral), `suporte@`, `faturacao@`, `privacidade@` (pedido nos textos legais), `seguranca@` (no `SECURITY.md`).
+**E-mails:** `ola@lapsmate.com` (geral), `suporte@`, `faturacao@`, `privacidade@` (pedido nos textos legais), `seguranca@` (a pôr no `SECURITY.md` quando houver domínio; hoje tem um marcador).
 
 **Redes sociais:** reservar `@lapsmate` no Instagram, TikTok, YouTube, X, Discord e Facebook — **disponibilidade por confirmar**.
 

@@ -10,6 +10,7 @@
 use std::sync::Arc;
 
 use drivingai_core::{Lap, Sample};
+use drivingai_engineer::conditions::{Aviso, Condicoes, Previsao};
 use drivingai_engineer::{
     Arbiter, Condition, Decision, DriverPrefs, DrivingMode, DrivingState, LiveCoach, Message,
     Priority, PttEvent, PushToTalk, Topic, in_corner,
@@ -24,6 +25,8 @@ const MS_PER_CHAR: u64 = 65;
 pub struct Pipeline {
     tracker: F1SessionTracker,
     coach: LiveCoach,
+    /// Chuva e Safety Car (avisos ditos uma vez em cada mudança).
+    conditions: Condicoes,
     arbiter: Arbiter,
     prefs: DriverPrefs,
     hub: Arc<LiveHub>,
@@ -57,11 +60,20 @@ pub struct Pipeline {
     talk_events: std::collections::VecDeque<PttEvent>,
     /// Pista da sessão (id do jogo), do último pacote de sessão.
     track_id: Option<i8>,
+    /// Estado do carro do piloto: (driver_status, pit_status, velocidade km/h), para saber
+    /// se está na garagem ou parado nas boxes (briefing antes de sair).
+    garagem: (Option<u8>, u8, u16),
     /// Voltas fechadas por ler (para guardar e enviar para a cloud).
     closed_laps: std::collections::VecDeque<ClosedLap>,
     /// Última volta fechada, ainda à espera: um flashback para trás da meta apaga-a. Sai
     /// quando a volta seguinte passa de [`EMIT_AFTER_M`] ou a sessão muda.
     held_lap: Option<ClosedLap>,
+    /// As voltas da sessão quando se deu o último resumo (para não o repetir).
+    summary_key: Option<(usize, Option<(u8, u32)>)>,
+    /// Resumo pronto quando o jogo diz que a sessão acabou (antes de as voltas se perderem).
+    end_summary: Vec<String>,
+    /// Voltas que contavam quando se sugeriu a última pausa (para não insistir).
+    fatigue_at: Option<usize>,
     /// Curvas da primeira referência da sessão: a numeração fica fixa (as referências
     /// seguintes numeram-se por elas, pelo ápice mais próximo).
     session_corners: Vec<drivingai_engineer::Corner>,
@@ -98,6 +110,10 @@ const MAX_TALK_EVENTS: usize = 64;
 pub const DEFAULT_TALK_ACTION: u8 = 1;
 /// Quanto tempo uma repetição pedida pelo piloto espera por uma reta (ms).
 const REPEAT_TTL_MS: u64 = 15_000;
+/// Quanto tempo um aviso de Safety Car ou bandeira pode esperar (ms): depois já não serve.
+const FLAG_TTL_MS: u64 = 10_000;
+/// Quanto tempo um aviso de chuva espera por uma reta (ms).
+const RAIN_TTL_MS: u64 = 45_000;
 
 /// Ponto da trajetória: (distância na volta, x, z).
 type PathPoint = (f32, f32, f32);
@@ -129,6 +145,7 @@ impl Pipeline {
         Self {
             tracker: F1SessionTracker::new(),
             coach: LiveCoach::new(),
+            conditions: Condicoes::new(),
             arbiter: Arbiter::new(),
             prefs,
             hub,
@@ -141,6 +158,9 @@ impl Pipeline {
             lap_condition: Vec::new(),
             path: Vec::new(),
             path_lap: None,
+            summary_key: None,
+            end_summary: Vec::new(),
+            fatigue_at: None,
             prev_path: None,
             pos: None,
             map_lap: None,
@@ -150,6 +170,7 @@ impl Pipeline {
             mode_auto: true,
             session_kind: SessionKind::Unknown,
             track_id: None,
+            garagem: (None, 0, 0),
             closed_laps: std::collections::VecDeque::new(),
             held_lap: None,
             session_corners: Vec::new(),
@@ -212,6 +233,14 @@ impl Pipeline {
         }
     }
 
+    /// Pode-se falar de coisas que não são tempo real (briefing): o carro está na garagem ou
+    /// parado nas boxes, e a voz está calada. Em pista, nunca (só frases gravadas).
+    pub fn quiet_for_briefing(&self, now_ms: u64) -> bool {
+        let (estado, boxes, kmh) = self.garagem;
+        let parado = estado == Some(0) || (boxes == 2 && kmh < 5);
+        parado && now_ms >= self.speaking_until_ms
+    }
+
     /// A voz está a dizer um aviso crítico: um `TalkStart` não o corta.
     pub fn saying_critical(&self) -> bool {
         self.speaking_until_ms != 0 && self.arbiter.current_priority() == Some(Priority::Critical)
@@ -229,6 +258,10 @@ impl Pipeline {
         std::mem::take(&mut self.talk_events).into()
     }
 
+    pub fn prefs(&self) -> &DriverPrefs {
+        &self.prefs
+    }
+
     pub fn prefs_mut(&mut self) -> &mut DriverPrefs {
         &mut self.prefs
     }
@@ -241,6 +274,11 @@ impl Pipeline {
 
     pub fn condition(&self) -> Condition {
         self.coach.condition()
+    }
+
+    /// A sessão em curso (muda a cada sessão nova do jogo) e a pista dela, se já se sabe.
+    pub fn track_now(&self) -> Option<(u32, i8)> {
+        self.track_id.map(|t| (self.generation, t))
     }
 
     /// Processa um datagrama UDP do jogo. `now_ms` é o relógio de quem chama.
@@ -262,6 +300,13 @@ impl Pipeline {
             Packet::LapData(l) => {
                 if let Some(i) = l.header.player_index() {
                     self.track_path(l.cars[i].current_lap_num, l.cars[i].lap_distance_m);
+                    self.garagem.0 = Some(l.cars[i].driver_status);
+                    self.garagem.1 = l.cars[i].pit_status;
+                }
+            }
+            Packet::CarTelemetry(t) => {
+                if let Some(i) = t.header.player_index() {
+                    self.garagem.2 = t.cars[i].speed_kmh;
                 }
             }
             _ => {}
@@ -270,6 +315,49 @@ impl Pipeline {
             self.coach
                 .set_condition(Condition::from_f1(s.weather, s.track_temperature));
             self.track_id = Some(s.track_id);
+            let previsao: Vec<Previsao> = s
+                .weather_forecast
+                .iter()
+                .filter(|f| f.session_type == s.session_type)
+                .map(|f| Previsao {
+                    minutos: f.time_offset_min,
+                    tempo: f.weather,
+                })
+                .collect();
+            for aviso in
+                self.conditions
+                    .on_session(s.weather, s.safety_car_status, &previsao, now_ms)
+            {
+                let msg = match aviso {
+                    Aviso::Critico(t) => Message::new(
+                        "condicoes-bandeira",
+                        Topic::Safety,
+                        Priority::Critical,
+                        t,
+                        now_ms,
+                        FLAG_TTL_MS,
+                    ),
+                    Aviso::Importante(t) => Message::new(
+                        "condicoes-chuva",
+                        Topic::Safety,
+                        Priority::High,
+                        t,
+                        now_ms,
+                        RAIN_TTL_MS,
+                    ),
+                    Aviso::Conselho(t) => Message::new(
+                        "condicoes-conselho",
+                        Topic::Safety,
+                        Priority::Normal,
+                        t,
+                        now_ms,
+                        // Mesmo prazo do aviso: um conselho de chuva dito sozinho minutos
+                        // depois (ou depois de "a pista está a secar") já não serve.
+                        RAIN_TTL_MS,
+                    ),
+                };
+                self.arbiter.push(msg, &self.prefs);
+            }
             let kind = SessionKind::from_f1(s.session_type);
             if kind != self.session_kind {
                 self.session_kind = kind;
@@ -288,6 +376,15 @@ impl Pipeline {
         }
         if let Some(ev) = self.ptt.tick(now_ms) {
             self.on_talk(ev, now_ms);
+        }
+        // Fim da sessão dito pelo jogo: resumo já (com as voltas ainda todas aqui).
+        if let Packet::Event(e) = &packet
+            && matches!(e.event, Event::SessionEnded)
+        {
+            if let Some(h) = self.held_lap.take() {
+                self.emit_closed(h);
+            }
+            self.end_summary = self.session_summary(true);
         }
         let closed = self.tracker.push(&packet).cloned();
         if self.tracker.session_generation() != self.generation {
@@ -342,6 +439,7 @@ impl Pipeline {
                 }
             }
             self.maybe_update_map(&lap);
+            self.check_fatigue(now_ms);
         }
         if matches!(packet, Packet::LapData(_))
             && let Some(h) = &self.held_lap
@@ -458,6 +556,100 @@ impl Pipeline {
     }
 
     /// A volta à espera sai já (fim da sessão ou da app).
+    /// Resumo por voz (PLANO §4.18). `ended`: o jogo disse que a sessão acabou ("Sessão
+    /// terminada"); senão é um "Resumo até agora" (o jogo parou de enviar, pode ser pausa).
+    /// Só se repete se, entretanto, se fecharem mais voltas. Fica na transcrição.
+    pub fn session_summary(&mut self, ended: bool) -> Vec<String> {
+        let laps = self.tracker.laps().laps();
+        let key = (laps.len(), laps.last().map(|l| (l.number, l.time_ms)));
+        if laps.is_empty() || Some(key) == self.summary_key {
+            return Vec::new();
+        }
+        self.summary_key = Some(key);
+        let r = drivingai_engineer::session_summary(
+            laps,
+            &self.lap_condition,
+            &self.session_corners,
+            ended,
+            matches!(self.session_kind, SessionKind::Race),
+        );
+        if !r.is_empty() {
+            if self.said.len() >= MAX_SAID {
+                self.said.drain(..MAX_SAID / 10);
+            }
+            self.said.push(Said {
+                lap: self.tracker.current_lap().unwrap_or(0),
+                distance_m: 0.0,
+                corner: None,
+                text: r.join(" "),
+            });
+        }
+        r
+    }
+
+    /// Cansaço e concentração (PLANO §4.19): se as últimas voltas ficaram bem mais
+    /// irregulares, uma sugestão de pausa, com calma (prioridade baixa; como tudo o que não
+    /// é crítico, o árbitro só a diz fora das curvas, a menos que o piloto o tenha pedido).
+    /// Nunca em corrida nem em ataque/defesa (o §4.19 diz "nunca a meio de um duelo"; ainda
+    /// não há deteção de duelo). No máximo uma a cada
+    /// [`drivingai_engineer::fatigue::COOLDOWN_LAPS`] voltas.
+    fn check_fatigue(&mut self, now_ms: u64) {
+        if matches!(self.session_kind, SessionKind::Race)
+            || matches!(
+                self.prefs.mode,
+                DrivingMode::Race | DrivingMode::Attack | DrivingMode::Defend
+            )
+        {
+            return;
+        }
+        let agora = self.coach.condition();
+        let contam: Vec<&drivingai_core::Lap> = self
+            .tracker
+            .laps()
+            .laps()
+            .iter()
+            .filter(|l| l.usable() && !l.time_estimated)
+            .collect();
+        // A pausa entre sugestões conta todas as voltas (também noutra condição).
+        if self
+            .fatigue_at
+            .is_some_and(|n| contam.len() < n + drivingai_engineer::fatigue::COOLDOWN_LAPS)
+        {
+            return;
+        }
+        let laps: Vec<&drivingai_core::Lap> = contam
+            .iter()
+            .copied()
+            .filter(|l| {
+                self.lap_condition
+                    .iter()
+                    .rev()
+                    .find(|(n, _)| *n == l.number)
+                    .is_none_or(|(_, c)| *c == agora)
+            })
+            .collect();
+        if let Some(text) = drivingai_engineer::fatigue_call(&laps) {
+            self.fatigue_at = Some(contam.len());
+            self.arbiter.push(
+                Message::new(
+                    "fatigue",
+                    Topic::Fatigue,
+                    Priority::Low,
+                    text,
+                    now_ms,
+                    90_000,
+                ),
+                &self.prefs,
+            );
+        }
+    }
+
+    /// O resumo do fim da sessão, quando o jogo disse que a sessão acabou (a app diz-o).
+    pub fn take_end_summary(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.end_summary)
+    }
+
+    /// A volta à espera sai já (fim da sessão ou da app).
     pub fn flush_closed_laps(&mut self) {
         if let Some(h) = self.held_lap.take() {
             self.emit_closed(h);
@@ -468,8 +660,12 @@ impl Pipeline {
         // A última volta da sessão anterior já não volta atrás.
         self.flush_closed_laps();
         self.session_corners.clear();
+        self.summary_key = None;
+        self.fatigue_at = None;
+        self.end_summary.clear();
         self.generation = self.tracker.session_generation();
         let condition = self.coach.condition();
+        self.conditions = Condicoes::new();
         self.coach = LiveCoach::new();
         self.coach.set_condition(condition);
         self.arbiter.clear();
@@ -478,6 +674,9 @@ impl Pipeline {
         self.said.clear();
         self.lap_condition.clear();
         self.path.clear();
+        // A pista e o estado do carro voltam a ler-se da sessão nova.
+        self.track_id = None;
+        self.garagem = (None, 0, 0);
         self.path_lap = None;
         self.prev_path = None;
         self.pos = None;
@@ -491,6 +690,16 @@ impl Pipeline {
     /// Flashback para (`lap`, `distance_m`): tudo o que aconteceu depois deixa de existir.
     fn undo_until(&mut self, lap: u8, distance_m: f32) {
         let after = |l: u8, d: f32| lap_before(lap, l) || (l == lap && d > distance_m);
+        // Uma sugestão de pausa feita numa volta que o flashback apagou nunca chegou a ser
+        // dita: não bloqueia a próxima (as voltas do tracker já foram cortadas).
+        let contam = self
+            .tracker
+            .laps()
+            .laps()
+            .iter()
+            .filter(|l| l.usable() && !l.time_estimated)
+            .count();
+        self.fatigue_at = self.fatigue_at.filter(|&n| n < contam);
         // Flashback para trás da meta da volta à espera: essa volta não aconteceu.
         if self
             .held_lap

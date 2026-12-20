@@ -1,4 +1,5 @@
-import { deltaMs } from "@/lib/tempos";
+import { deltaMs, segundosSemSinal, type Sep } from "@/lib/tempos";
+import { Cartao } from "../../../_painel/blocos";
 
 export type Medida = { curva: number; delta_ms: number | null };
 export type VoltaCurvas = { numero: number; valida: boolean; corner_metrics: Medida[] };
@@ -10,13 +11,12 @@ type Textos = {
 
 /** Tabela curva a curva: cada volta (linha) e cada curva (coluna), com o tempo ganho ou
  *  perdido face à volta de referência. Só voltas válidas com medidas; nada estimado. */
-export function TabelaCurvas({ voltas, t }: { voltas: VoltaCurvas[]; t: Textos }) {
+export function TabelaCurvas({ voltas, t, sep }: { voltas: VoltaCurvas[]; t: Textos; sep: Sep }) {
   const comMedidas = voltas.filter((v) => v.valida && v.corner_metrics.length > 0);
   if (comMedidas.length === 0) return null;
   const curvas = [...new Set(comMedidas.flatMap((v) => v.corner_metrics.map((m) => m.curva)))].sort((a, b) => a - b);
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="curvas-titulo">
-      <h2 id="curvas-titulo" className="font-titulo text-2xl font-bold">{t.titulo}</h2>
+    <Cartao titulo={t.titulo} idTitulo="curvas-titulo">
       <p className="text-texto-2">{t.texto}</p>
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="curvas-titulo">
         <table className="text-sm tabular-nums">
@@ -47,7 +47,7 @@ export function TabelaCurvas({ voltas, t }: { voltas: VoltaCurvas[]; t: Textos }
                     const rotulo = perdeu ? t.perdeu : ganhou ? t.ganhou : t.igual;
                     return (
                       <td key={c} className={`p-2 text-right ${cor}`} title={d === null ? undefined : rotulo}>
-                        {d === null ? "—" : perdeu || ganhou ? deltaMs(d) : `±${(Math.abs(Math.round(d)) / 1000).toFixed(3)}`}
+                        {d === null ? "—" : perdeu || ganhou ? deltaMs(d, sep) : `±${segundosSemSinal(d, sep)}`}
                         {d !== null && <span className="sr-only"> ({rotulo})</span>}
                       </td>
                     );
@@ -58,6 +58,6 @@ export function TabelaCurvas({ voltas, t }: { voltas: VoltaCurvas[]; t: Textos }
           </tbody>
         </table>
       </div>
-    </section>
+    </Cartao>
   );
 }

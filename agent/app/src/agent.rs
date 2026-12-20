@@ -94,6 +94,8 @@ pub struct Status {
     /// vigor agora e a lista para escolher.
     pub modo: &'static str,
     pub modo_atual: &'static str,
+    /// Id do modo em vigor (para a janela o dizer na língua do piloto).
+    pub modo_atual_id: &'static str,
     pub modos: Vec<ModeView>,
 }
 
@@ -160,6 +162,7 @@ impl Agent {
         voice_dir: Option<PathBuf>,
         lang: &str,
         prefs_file: Option<PathBuf>,
+        conta: Arc<crate::conta::Conta>,
     ) -> Arc<Self> {
         let (library, library_note) = load_library(voice_dir, lang, &log);
         // As preferências do piloto ficam de uma vez para a outra (estragadas: o padrão).
@@ -178,9 +181,16 @@ impl Agent {
             })
             .unwrap_or_default();
         let prefs = DriverPrefs::from_text(&prefs_saved);
-        // A placa de som e a voz do sistema abrem-se na thread da voz.
+        // O que conta como "guardado" é a forma normalizada: sem ficheiro (PC novo) ou com
+        // um antigo, nada se escreve nem se envia para a conta até o piloto mudar algo
+        // (senão o padrão deste PC apagava as preferências da conta).
+        let prefs_saved = prefs.to_text();
+        // A placa de som e a voz gerada (ElevenLabs pelo nosso servidor, com a voz do Windows
+        // como reserva) abrem-se na thread da voz.
         let lang = lang.to_string();
-        let speaker = Speaker::start(Voice::open, move || drivingai_tts::system_voice(&lang));
+        let speaker = Speaker::start(Voice::open, move || {
+            crate::voz_cloud::sintetizador(conta, &lang)
+        });
         let hub = LiveHub::new();
         let live = LiveServer::start(LiveConfig::default(), hub.clone())
             .or_else(|_| {
@@ -352,6 +362,17 @@ impl Agent {
                         self.speaker.say(said);
                         s.last_radio = m.text;
                     }
+                    // Fim da sessão dito pelo jogo: o resumo (uma só mensagem, porque cada
+                    // frase nova cortaria a anterior).
+                    let resumo = s.pipe.take_end_summary();
+                    if !resumo.is_empty() {
+                        let texto = resumo.join(" ");
+                        let said = self.plan_conversation(&mut s, &texto);
+                        s.pipe.set_speech_duration(now_ms, said.duration());
+                        self.speaker.say(said);
+                        self.log.info("engenheiro", "resumo do fim da sessão");
+                        s.last_radio = texto;
+                    }
                     // Voltas fechadas: seguem para outra thread (comprimir e guardar nunca
                     // atrasa a telemetria nem a voz). Fila cheia: perde-se essa volta.
                     let fechadas = s.pipe.take_closed_laps();
@@ -412,6 +433,17 @@ impl Agent {
                     if s.last_packet
                         .is_some_and(|t| t.elapsed() > FLUSH_LAPS_AFTER)
                     {
+                        // O jogo parou de enviar (fim da sessão ou pausa longa): "resumo até
+                        // agora", uma vez (numa só mensagem). Se o jogo voltar a meio, a
+                        // primeira mensagem nova corta-o: é o que se quer.
+                        let resumo = s.pipe.session_summary(false);
+                        if !resumo.is_empty() {
+                            let texto = resumo.join(" ");
+                            let said = self.plan_conversation(&mut s, &texto);
+                            self.speaker.say(said);
+                            self.log.info("engenheiro", "resumo do fim da sessão");
+                            s.last_radio = texto;
+                        }
                         drop(s);
                         self.flush_laps();
                         continue;
@@ -447,6 +479,7 @@ impl Agent {
                 prefs.mode.id()
             },
             modo_atual: prefs.mode.label(),
+            modo_atual_id: prefs.mode.id(),
             modos: std::iter::once(ModeView {
                 id: "auto",
                 nome: "Automático (pela sessão)",
@@ -477,7 +510,51 @@ impl Agent {
                 speed: (f32::from(prefs.voice_rate_pct) / 100.0)
                     .clamp(drivingai_voice::MIN_SPEED, drivingai_voice::MAX_SPEED),
                 volume: f32::from(prefs.voice_volume_pct.min(100)) / 100.0,
+                conversation: false,
             },
+        }
+    }
+
+    /// O carro está na garagem ou parado nas boxes e a voz calada (briefing sem cortar nada
+    /// nem falar em pista).
+    pub fn quiet_for_briefing(&self) -> bool {
+        let s = self.lock();
+        let now_ms = s.started.elapsed().as_millis() as u64;
+        s.pipe.quiet_for_briefing(now_ms)
+    }
+
+    /// A sessão em curso, a pista e a condição (para o briefing do desafio).
+    pub fn track_now(&self) -> Option<(u32, i8, drivingai_engineer::Condition)> {
+        let s = self.lock();
+        let (g, t) = s.pipe.track_now()?;
+        Some((g, t, s.pipe.condition()))
+    }
+
+    /// Diz uma frase que não é tempo real (briefing antes de sair): voz da conversa. Com o
+    /// detalhe no mínimo não diz nada.
+    pub fn say_conversation(&self, text: &str) -> bool {
+        let mut s = self.lock();
+        let now_ms = s.started.elapsed().as_millis() as u64;
+        if s.pipe.prefs_mut().detail == drivingai_engineer::Detail::Minimal {
+            return false;
+        }
+        let said = self.plan_conversation(&mut s, text);
+        s.pipe.set_speech_duration(now_ms, said.duration());
+        self.speaker.say(said);
+        s.last_radio = text.to_string();
+        true
+    }
+
+    /// O que não é tempo real (resumo do fim da sessão, conversa): voz gerada, que pode ir
+    /// à cloud (ElevenLabs pelo nosso servidor). Nunca para o que se diz em pista.
+    fn plan_conversation(&self, s: &mut Inner, text: &str) -> Speech {
+        let prefs = s.pipe.prefs_mut().clone();
+        Speech::Generated {
+            text: text.to_string(),
+            speed: (f32::from(prefs.voice_rate_pct) / 100.0)
+                .clamp(drivingai_voice::MIN_SPEED, drivingai_voice::MAX_SPEED),
+            volume: f32::from(prefs.voice_volume_pct.min(100)) / 100.0,
+            conversation: true,
         }
     }
 
@@ -533,6 +610,8 @@ impl Agent {
             Ok(()) => {
                 s.prefs_saved = text;
                 s.prefs_error = None;
+                // Por enviar para a conta (a thread das preferências trata disso).
+                let _ = std::fs::write(file.with_extension("pendente"), b"");
             }
             Err(e) => {
                 let e = e.to_string();
@@ -542,6 +621,77 @@ impl Agent {
                 }
             }
         }
+    }
+
+    /// As preferências como ficam guardadas (para a conta).
+    pub fn prefs_text(&self) -> String {
+        self.lock().pipe.prefs_mut().to_text()
+    }
+
+    /// Há mudanças por enviar para a conta?
+    pub fn prefs_pending(&self) -> bool {
+        self.prefs_pending_file().is_some_and(|f| f.exists())
+    }
+
+    /// O texto enviado chegou à conta: deixa de haver mudanças por enviar, a menos que o
+    /// piloto tenha mudado algo entretanto (aí fica para o envio seguinte).
+    pub fn prefs_sent(&self, enviado: &str) {
+        let s = self.lock();
+        if s.pipe.prefs().to_text() == enviado
+            && let Some(f) = s.prefs_file.as_ref()
+        {
+            let _ = std::fs::remove_file(f.with_extension("pendente"));
+        }
+    }
+
+    /// Esquece as mudanças por enviar (vieram da conta, ou a conta recusou).
+    pub fn prefs_forget_pending(&self) {
+        if let Some(f) = self.prefs_pending_file() {
+            let _ = std::fs::remove_file(f);
+        }
+    }
+
+    /// A conta cujas preferências este PC tem (para não as levar para outra conta).
+    pub fn prefs_account(&self) -> Option<String> {
+        let f = self.lock().prefs_file.clone()?.with_extension("conta");
+        let t = std::fs::read_to_string(f).ok()?;
+        let t = t.trim();
+        (t.len() == 36 && t.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-'))
+            .then(|| t.to_string())
+    }
+
+    pub fn set_prefs_account(&self, uid: &str) {
+        if let Some(f) = self.lock().prefs_file.clone() {
+            let _ = write_atomic(&f.with_extension("conta"), uid);
+        }
+    }
+
+    fn prefs_pending_file(&self) -> Option<PathBuf> {
+        self.lock()
+            .prefs_file
+            .as_ref()
+            .map(|f| f.with_extension("pendente"))
+    }
+
+    /// As preferências que vieram da conta (outro PC): aplicam-se e ficam no ficheiro, sem
+    /// as voltar a enviar. O modo de condução fica (segue a sessão).
+    pub fn replace_prefs_from_cloud(&self, text: &str) {
+        let pending = {
+            let mut s = self.lock();
+            let mode = s.pipe.prefs_mut().mode;
+            let mut novas = DriverPrefs::from_text(text);
+            novas.mode = mode;
+            *s.pipe.prefs_mut() = novas;
+            let texto = s.pipe.prefs_mut().to_text();
+            s.prefs_saved = texto.clone();
+            s.prefs_file.clone().map(|f| (f, texto))
+        };
+        if let Some((f, t)) = pending
+            && let Err(e) = write_atomic(&f, &t)
+        {
+            self.log.warn("preferências", format!("não guardadas: {e}"));
+        }
+        self.log.info("preferências", "recebidas da conta");
     }
 
     /// Guarda já, se mudaram (ao sair da app).

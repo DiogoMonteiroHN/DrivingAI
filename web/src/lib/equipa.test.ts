@@ -13,7 +13,7 @@ test("início do período em UTC, semana à segunda", () => {
 
 test("colegas ordenados, com a diferença para o mais rápido e empates", () => {
   const l = (piloto: string, melhor_ms: number, pista = "pista:5", sou_eu = false) =>
-    ({ pista, carro: "f1", condicao: "seco", piloto, sou_eu, melhor_ms, voltas: 3 });
+    ({ pista, carro: "f1", condicao: "seco", piloto, sou_eu, melhor_ms, voltas: 3, media_ms: melhor_ms + 500 });
   const g = gruposEquipa([l("b", 90_000), l("a", 89_500, "pista:5", true), l("c", 90_000), l("x", 80_000, "pista:2")]);
   assert.equal(g[0].pista, "pista:5");
   assert.deepEqual(g[0].pilotos.map((p) => [p.piloto, p.posicao, p.atras_ms]), [["a", 1, 0], ["b", 2, 500], ["c", 2, 500]]);

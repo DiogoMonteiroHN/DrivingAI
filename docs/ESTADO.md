@@ -8,6 +8,22 @@
 - **Artefactos (maquetes, apresentação, painel de progresso):** fontes em `docs/artefactos/` (ver o README de lá para os recriar noutra conta).
 - **Skills do projeto:** `.claude/skills/`.
 
+## Produção (20/12/2026)
+
+- **Supabase:** projeto `lapsmate` (ref `qudkjkowzydkkswdezxt`, Paris, plano grátis) na organização pessoal DMCAD. As 25 migrações estão aplicadas e conferidas contra a base de testes local (funções, tabelas, políticas, permissões, triggers e buckets iguais). Vault e `config_voz_servidor()` fechados a `anon`/`authenticated`, todas as tabelas com RLS, pg_cron com `apagar-relatorios`.
+- **Funções no ar:** `primeiro-admin`, `voz-admin`, `voz`, `registo`, `ligar-app`, `relatorio` (todas com `verify_jwt = false`: cada uma verifica a sessão por dentro).
+- **Faltam os segredos das funções** (o Diogo põe no painel → Edge Functions → Secrets): `IP_HASH_SECRET` (aleatório), `ORIGENS_PERMITIDAS` (`https://lapsmate.vercel.app`) e `PRIMEIRO_ADMIN_CODIGO` (só até criar o primeiro Super Admin).
+- **Vercel:** projeto `lapsmate` (conta pessoal) com `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SITE_URL=https://lapsmate.vercel.app`.
+- **Por fazer no Auth (painel):** Site URL e Redirect URLs para `https://lapsmate.vercel.app`; os modelos de e-mail **Magic Link e Confirm signup** com o mesmo link (`{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`) — sem o segundo, criar conta falha sempre; limite de verificações.
+- **Antes de abrir ao público (registo):** SMTP próprio (o do Supabase só manda ~2 e-mails por hora para o projeto todo) e limpar contas por confirmar antigas — ainda por fazer. Os 429 do Auth ficam registados no Vercel ("limite de e-mails do Auth").
+- **CAPTCHA e limites no envio do link (passo `passo/registo-captcha-limites`, 20/12):** código feito (Turnstile em `/entrar` e `/registo`, token como `captchaToken` do Supabase; limites na base de dados com `limite_link`: IP 10/h e 30/dia, e-mail+IP 5/h e 10/dia, e-mail 10/h; só HMAC). **Em produção, sem a configuração abaixo, o envio do link responde "indisponível" (falha fechada).** Falta o Diogo:
+  1. Cloudflare → Turnstile → criar widget (modo "Managed", domínio `lapsmate.vercel.app`): dá a *site key* e a *secret key*.
+  2. Supabase → Authentication → Attack Protection → ligar CAPTCHA, fornecedor Turnstile, colar a *secret key*. Sem isto, quem chamar a API do Auth diretamente com a chave anon contorna o CAPTCHA.
+  3. Vercel → projeto `lapsmate` → Settings → Environment Variables (Production): `TURNSTILE_SITE_KEY` = a *site key*; `IP_HASH_SECRET` = texto aleatório com 32+ caracteres (pode ser diferente do das funções). Previews que usem o mesmo Supabase também precisam da `TURNSTILE_SITE_KEY`, senão o link nunca chega.
+  4. Aplicar a migração `20261220003000_limite_link.sql` antes do deploy (sem ela, em produção, o envio dá "indisponível").
+  - A confirmar em produção: o widget real (aqui não há rede para a Cloudflare) e o IP visto pelo site (`x-real-ip` da Vercel). Fora da Vercel é preciso um proxy que reescreva o `x-forwarded-for`.
+  - Riscos aceites: a função `limite_link` está aberta à chave anon (só hashes; alguém pode encher a tabela até à limpeza diária — passar a credencial de servidor quando houver); quem pedir links para o e-mail de outra pessoa consegue bloqueá-lo no máximo até ao fim da hora (o contador sobe antes de o Auth conferir o CAPTCHA); um token recusado pelo Auth (expirado) mostra "enviado" sem e-mail chegar.
+
 ## Feito (no `main`)
 1. Passo 1 — esqueleto e verificações em Windows (#1)
 2. Passo 2 — leitura da telemetria UDP do F1 25 / 2026 Season Pack (#2)
@@ -17,13 +33,14 @@
 6. Passo 6 — árbitro de mensagens (uma só voz) + decisões do plano (#11)
 7. Marca LapsMate (#6, #9)
 8. Passo 9 — ecrã ao vivo no browser: servidor seguro (127.0.0.1; tablet/telemóvel com código), página Canvas sem GPU, mapa da pista, agente ligado de ponta a ponta (`drivingai-gravador ao-vivo`), duas revisões independentes (#13). Falta só o teste no PC com o jogo real. **Desvio ao §4.5 por decidir:** SSE/JSON em vez de WebSocket binário; página em `/` em vez de `/ao-vivo`.
+9. Design do site (sessão de design, 20/12): **Hub** em `/<língua>/conta` (pesquisa com `/`, um quadrado por módulo, contadores) e **módulos** com barra lateral só com as páginas do módulo (#113); página inicial sem o molde genérico (#116); tempos com vírgula em pt/br/es (#119); contadores e sino ligados a `minhas_novidades()` (#121, #126); número e região opcionais no registo, região obrigatória no BR (#123). Regras na skill `design-web`; módulos e páginas em `web/src/lib/modulos.ts`.
 
 ## Onde ficou (20/12/2026, madrugada — conta nova, sessão do Claude Code)
 - `main` tem os PRs #1–#51 (exceto os de outras sessões): passos 1–6 e 9; voz na app (#19, #20) e biblioteca PT-PT (#32, outra conta); verificação do PC com GPU e WebView2 (#21, #46); CPU/RAM (#22, #31); Supabase (#23–#30); site (#33); relatórios de erro completos (#34, #36, #44); ligar o PC à conta — servidor, site, app, 2FA, Os meus PCs (#37, #39–#41, #43); envio das voltas (#48); painel: As minhas sessões, página de cada sessão e curva a curva (#47, #49–#51).
 - **À espera do CI do Windows:** #52 `passo/2.3-metricas-curvas` — medidas por curva enviadas pela app (só medidas reais, numeração fixa na sessão).
 - **Regra dos PRs:** os PRs de código não mexem em `docs/PROGRESSO.md` nem em `progresso.csv`; o progresso vai num PR só de docs.
 - **Configuração para o primeiro deploy** (nada criado na cloud ainda):
-  - Supabase: aplicar `supabase/migrations`; funções `registo`, `relatorio`, `ligar-app` com os segredos `SUPABASE_*`, `ORIGENS_PERMITIDAS` e `IP_HASH_SECRET` (aleatório); modelo do e-mail de entrada (Magic Link) = link para `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`; subir o limite de verificações do Auth; pg_cron ativo.
+  - Supabase: aplicar `supabase/migrations`; funções `registo`, `relatorio`, `ligar-app` com os segredos `SUPABASE_*`, `ORIGENS_PERMITIDAS` e `IP_HASH_SECRET` (aleatório); função `primeiro-admin` (criar o primeiro Super Admin: pôr o segredo `PRIMEIRO_ADMIN_CODIGO` gerado com `openssl rand -base64 32` (a conta tem de estar registada, com perfil), abrir `/pt/admin/primeiro`, entrar, ativar o 2FA, escrever o código; depois apagar o segredo — a página fecha-se sozinha quando já há um Super Admin); funções `voz` e `voz-admin` (a chave da ElevenLabs, o modelo e a voz de cada língua configuram-se no Super Admin → Voz, com a chave cifrada no Vault; as variáveis `ELEVENLABS_*` ficam só como reserva); depois do deploy confirmar no SQL editor que `has_schema_privilege('authenticated','vault','USAGE')`, o mesmo para `anon`, e `has_function_privilege` de `public.config_voz_servidor()` para `authenticated`/`anon` dão todos `false`, guardar uma chave pelo painel e ver que os logs da base de dados não registam parâmetros das instruções); modelo do e-mail de entrada (Magic Link) = link para `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`; subir o limite de verificações do Auth; pg_cron ativo.
   - Site (Vercel, só do servidor, lidas em execução): `SITE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`; no Supabase, pôr `<SITE_URL>/*/auth/confirmar` na lista de endereços de regresso permitidos.
   - App (compilação): `LAPSMATE_SUPABASE_URL`, `LAPSMATE_SUPABASE_ANON_KEY`, `LAPSMATE_SITE_URL` (chave pública: pode ir na app).
   - **Bloqueia o lançamento:** confirmar com contas de teste o passo de 2FA no site (`/entrar/2fa`); confirmar de onde vem o IP do cliente nas funções, a criação da sessão da app (link mágico do admin) com contas com 2FA, e se o `postgres` pode apagar `auth.sessions` (PLANO §4.35).

@@ -3,11 +3,14 @@
 //! Ver `.claude/skills/engenheiro-de-corrida/SKILL.md` e `.claude/skills/equipa-virtual/SKILL.md`.
 
 pub mod arbiter;
+pub mod conditions;
 pub mod corners;
+pub mod fatigue;
 pub mod live;
 pub mod prefs;
 pub mod ptt;
 pub mod speech;
+pub mod summary;
 #[cfg(test)]
 mod testlaps;
 
@@ -16,6 +19,8 @@ pub use corners::{
     Corner, CornerAdvice, CornerMetric, Finding, board_phrase, compare, corner_brief,
     detect_corners, lap_metrics, renumber_like,
 };
+pub use fatigue::fatigue_call;
 pub use live::{Call, Condition, LiveCoach};
 pub use prefs::{CallTiming, Detail, DriverPrefs, DrivingMode, PrefChange, Topic};
 pub use ptt::{PttEvent, PushToTalk};
+pub use summary::{challenge_briefing, session_summary, spoken_time};

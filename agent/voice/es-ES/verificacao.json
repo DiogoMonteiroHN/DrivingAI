@@ -1,16 +1,10 @@
 {
  "modelo_whisper": "large-v3",
  "verificados": 646,
- "suspeitos": {
-  "time.sec.2": {
-   "texto": "dos coma",
-   "ouvido": "Dos comas.",
-   "semelhanca": 0.5
-  }
- },
+ "suspeitos": {},
  "ultima_parcial": {
-  "ids": "time.*,summary.best_lap.113,summary.best_lap.114,summary.best_lap.115,summary.best_lap.116,summary.best_lap.117,summary.best_lap.118,summary.best_lap.119,summary.best_lap.120",
-  "verificados": 107,
+  "ids": "time.sec.2",
+  "verificados": 1,
   "modelo_whisper": "large-v3"
  }
 }

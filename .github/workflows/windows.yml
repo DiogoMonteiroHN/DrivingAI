@@ -54,6 +54,12 @@ jobs:
   app:
     runs-on: windows-latest
     timeout-minutes: 30
+    # A cloud de produção entra na app ao compilar (option_env! em drivingai-cloud e na app).
+    # São valores públicos: a chave anon do Supabase só abre o que a RLS deixa.
+    env:
+      LAPSMATE_SUPABASE_URL: https://qudkjkowzydkkswdezxt.supabase.co
+      LAPSMATE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF1ZGtqa293enlka2tzd2Rlenh0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3NzY0MjIsImV4cCI6MjExMzM1MjQyMn0.hh0fHjLHIZcSG58V02c2VWa_hTaXUrIkduUh0dU8-t8
+      LAPSMATE_SITE_URL: https://lapsmate.vercel.app
     defaults:
       run:
         working-directory: agent/app

@@ -11,10 +11,100 @@
 /// ou se algum número estiver fora do que o catálogo grava (ver [`in_catalog`]).
 pub fn pieces(text: &str) -> Option<Vec<String>> {
     let text = text.trim();
-    let (head, rest) = corner_prefix(text)?;
-    let mut out = vec![head];
-    out.extend(corner_body(rest)?);
+    let out = if let Some(id) = fixed(text) {
+        vec![id.to_string()]
+    } else if let Some(f) = fatigue(text) {
+        f
+    } else if let Some(r) = rain_in(text) {
+        vec![r]
+    } else {
+        let (head, rest) = corner_prefix(text)?;
+        let mut out = vec![head];
+        out.extend(corner_body(rest)?);
+        out
+    };
     out.iter().all(|id| in_catalog(id)).then_some(out)
+}
+
+/// Frases inteiras gravadas como um só pedaço: as respostas aos pedidos por voz
+/// (`prefs::DriverPrefs::apply_command`).
+const FIXED: [(&str, &str); 31] = [
+    (
+        "Entendido, digo-te antes de cada curva.",
+        "prefs.before_corner",
+    ),
+    ("Entendido, digo-te à saída da curva.", "prefs.after_corner"),
+    ("Falo mais devagar.", "prefs.slower"),
+    ("Falo mais depressa.", "prefs.faster"),
+    ("Volume mais alto.", "prefs.louder"),
+    ("Volume mais baixo.", "prefs.quieter"),
+    ("Só o essencial a partir de agora.", "prefs.essential"),
+    ("Dou-te mais detalhe.", "prefs.more_detail"),
+    ("Combinado, deixo de falar disso.", "prefs.muted"),
+    (
+        "Combinado, deixo de falar disso. Bandeiras, segurança e limites de pista continuo a avisar.",
+        "prefs.muted_safety_kept",
+    ),
+    ("Combinado, volto a falar disso.", "prefs.unmuted"),
+    (
+        "Isso não posso desligar: é segurança e regras. Digo só o essencial.",
+        "prefs.cant_mute_safety",
+    ),
+    ("Não percebi, podes repetir?", "prefs.not_understood"),
+    ("Um momento.", "prefs.one_moment"),
+    ("Entendido.", "prefs.ok"),
+    ("Entendido, só falo nas retas.", "prefs.straights_only"),
+    ("Entendido, também falo nas curvas.", "prefs.corners_too"),
+    ("Modo qualificação.", "prefs.mode.qualificacao"),
+    ("Modo corrida.", "prefs.mode.corrida"),
+    ("Modo poupar pneus.", "prefs.mode.poupar_pneus"),
+    ("Modo poupar combustível.", "prefs.mode.poupar_combustivel"),
+    ("Modo atacar.", "prefs.mode.atacar"),
+    ("Modo defender.", "prefs.mode.defender"),
+    // Condições (`conditions`).
+    ("Safety Car.", "flag.safety_car"),
+    ("Virtual Safety Car.", "flag.vsc"),
+    ("Bandeira verde.", "flag.green"),
+    ("Começa a chover.", "rain.starting"),
+    ("Chuva forte.", "rain.heavy"),
+    ("A pista está a secar.", "rain.drying"),
+    ("Com esta chuva, trava mais cedo.", "rain.brake_earlier"),
+    ("Evita as zebras e a linha pintada.", "rain.avoid_kerbs"),
+];
+
+fn fixed(text: &str) -> Option<&'static str> {
+    FIXED.iter().find(|(t, _)| *t == text).map(|(_, id)| *id)
+}
+
+/// "Chuva dentro de 5 minutos." → `rain.in.5` (`conditions`).
+fn rain_in(text: &str) -> Option<String> {
+    if text == "Chuva dentro de 1 minuto." {
+        return Some("rain.in.1".into());
+    }
+    let n = number(
+        text.strip_prefix("Chuva dentro de ")?
+            .strip_suffix(" minutos.")?,
+    )?;
+    (n > 1).then(|| format!("rain.in.{n}"))
+}
+
+/// Cansaço (`fatigue::fatigue_call`): "Nas últimas 5 voltas os tempos estão a variar mais
+/// 1,4 segundos do que antes. Que tal 5 minutos de pausa e água?" → `fatigue.last5`,
+/// `fatigue.var.14`, `fatigue.break`.
+fn fatigue(text: &str) -> Option<Vec<String>> {
+    let v = text
+        .strip_prefix("Nas últimas 5 voltas os tempos estão a variar mais ")?
+        .strip_suffix(" segundos do que antes. Que tal 5 minutos de pausa e água?")?;
+    let (s, d) = v.split_once(',')?;
+    if d.len() != 1 {
+        return None;
+    }
+    let tenths = number(s)?.checked_mul(10)?.checked_add(number(d)?)?;
+    Some(vec![
+        "fatigue.last5".into(),
+        format!("fatigue.var.{tenths}"),
+        "fatigue.break".into(),
+    ])
 }
 
 /// Os pedaços que o catálogo de cada língua tem de gravar (`agent/voice/catalog/`).
@@ -24,7 +114,9 @@ pub fn in_catalog(id: &str) -> bool {
     let Some((family, n)) = id.rsplit_once('.') else {
         return false;
     };
-    if id == "corner.lose_time" {
+    if matches!(id, "corner.lose_time" | "fatigue.last5" | "fatigue.break")
+        || FIXED.iter().any(|(_, f)| *f == id)
+    {
         return true;
     }
     let Ok(n) = n.parse::<u32>() else {
@@ -40,6 +132,9 @@ pub fn in_catalog(id: &str) -> bool {
         "brief.brake.m" => step(10, 250, 10),
         "speed.carry" | "speed.insteadof" | "speed.apex" => step(40, 340, 5),
         "gear.do" | "gear.brief" => step(1, 8, 1),
+        // Décimas de segundo (0,3 a 3,0 s), como em `fatigue::fatigue_call`.
+        "fatigue.var" => step(3, 30, 1),
+        "rain.in" => crate::conditions::MINUTOS_GRAVADOS.contains(&u8::try_from(n).unwrap_or(0)),
         _ => false,
     }
 }
@@ -355,6 +450,115 @@ mod tests {
         }
         assert!(in_catalog("corner.30") && !in_catalog("corner.0"));
         assert!(in_catalog("corner.lose_time") && !in_catalog("corner.lose"));
+    }
+
+    /// Cada resposta aos pedidos por voz dá um pedaço gravado (nada vai para a voz gerada).
+    #[test]
+    fn every_preference_reply_maps_to_a_piece() {
+        use crate::prefs::{DriverPrefs, DrivingMode, PrefChange};
+        let mut comandos: Vec<String> = [
+            "diz-me antes da curva",
+            "diz-me à saída da curva",
+            "fala só nas retas",
+            "fala comigo nas curvas também",
+            "não fales nas curvas",
+            "fala mais devagar",
+            "fala mais depressa",
+            "fala mais alto",
+            "fala mais baixo",
+            "fala menos",
+            "quero mais detalhe",
+            "não me fales dos pneus",
+            "não me fales de energia nem de bandeiras",
+            "não me fales das bandeiras",
+            "volta a falar dos pneus",
+        ]
+        .map(String::from)
+        .to_vec();
+        comandos.extend(DrivingMode::ALL.map(|m| format!("modo {}", m.label().to_lowercase())));
+        let mut vistas = 0;
+        for c in &comandos {
+            let mut p = DriverPrefs::default();
+            p.apply_command("não me fales dos pneus"); // para "volta a falar" ter efeito
+            match p.apply_command(c) {
+                PrefChange::Applied(t) | PrefChange::Refused(t) => {
+                    vistas += 1;
+                    assert!(pieces(&t).is_some(), "{c} → {t}");
+                }
+                PrefChange::NotUnderstood => {}
+            }
+        }
+        assert_eq!(
+            vistas,
+            comandos.len(),
+            "todos os comandos têm de ser entendidos"
+        );
+        assert_eq!(p("Modo poupar pneus."), ["prefs.mode.poupar_pneus"]);
+        assert_eq!(pieces("Modo inventado."), None);
+    }
+
+    /// As frases inteiras (`FIXED`) estão gravadas em todas as línguas da biblioteca.
+    #[test]
+    fn fixed_pieces_are_recorded_in_every_language() {
+        let voz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../voice");
+        for lingua in ["pt-PT", "pt-BR", "es-ES", "en-GB"] {
+            let m = std::fs::read_to_string(voz.join(lingua).join("manifest.json"))
+                .unwrap_or_else(|e| panic!("{lingua}: {e}"));
+            for (_, id) in FIXED {
+                assert!(
+                    m.contains(&format!("\"{id}\": {{")),
+                    "{id} falta em {lingua}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn fatigue_phrase_maps_to_pieces() {
+        use crate::testlaps::{make_lap, track};
+        assert_eq!(
+            p(
+                "Nas últimas 5 voltas os tempos estão a variar mais 1,4 segundos do que antes. Que tal 5 minutos de pausa e água?"
+            ),
+            ["fatigue.last5", "fatigue.var.14", "fatigue.break"]
+        );
+        // A frase que o engenheiro diz mesmo, em todo o intervalo, dá sempre pedaços.
+        for extra in [0_u32, 1_000, 4_000] {
+            let times = [
+                90_000,
+                90_100,
+                89_950,
+                90_050,
+                90_000,
+                90_000,
+                90_400 + extra / 2,
+                94_800,
+                96_000 - extra / 4,
+                90_000,
+            ];
+            let laps: Vec<_> = times
+                .iter()
+                .enumerate()
+                .map(|(i, &t)| {
+                    let mut l = make_lap(i as u8 + 1, &track());
+                    l.time_ms = t;
+                    l
+                })
+                .collect();
+            if let Some(f) = crate::fatigue::fatigue_call(&laps.iter().collect::<Vec<_>>()) {
+                assert!(pieces(&f).is_some(), "{f}");
+            }
+        }
+        for t in [
+            "Nas últimas 5 voltas os tempos estão a variar mais 0,2 segundos do que antes. Que tal 5 minutos de pausa e água?",
+            "Nas últimas 5 voltas os tempos estão a variar mais 3,1 segundos do que antes. Que tal 5 minutos de pausa e água?",
+            "Nas últimas 5 voltas os tempos estão a variar mais 1,45 segundos do que antes. Que tal 5 minutos de pausa e água?",
+        ] {
+            assert_eq!(pieces(t), None, "{t}");
+        }
+        for v in 3..=30 {
+            assert!(in_catalog(&format!("fatigue.var.{v}")));
+        }
     }
 
     #[test]

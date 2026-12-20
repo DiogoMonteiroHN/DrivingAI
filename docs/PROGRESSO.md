@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**16 de 63 passos feitos** · 20 em curso · 27 por fazer · progresso médio **45%** (média simples: todos os passos pesam o mesmo).
+**18 de 63 passos feitos** · 22 em curso · 23 por fazer · progresso médio **54%** (média simples: todos os passos pesam o mesmo).
 
-`█████████░░░░░░░░░░░` 45%
+`███████████░░░░░░░░░` 54%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -15,34 +15,36 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | Fase | Feitos | Progresso |
 |---|---|---|
 | 0 · Planeamento | 6/6 | `██████████` 100% |
-| 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 82% |
-| 2 · Cloud e painel | 1/8 | `██████░░░░` 58% |
-| 3 · Engenheiro com IA | 0/14 | `░░░░░░░░░░` 5% |
-| 4 · Venda | 0/10 | `░░░░░░░░░░` 3% |
+| 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 83% |
+| 2 · Cloud e painel | 3/8 | `████████░░` 75% |
+| 3 · Engenheiro com IA | 0/14 | `███░░░░░░░` 29% |
+| 4 · Venda | 0/10 | `█░░░░░░░░░` 7% |
 | 5 · Mais jogos | 0/4 | `░░░░░░░░░░` 0% |
-| 6 · Línguas e vozes | 1/7 | `███████░░░` 74% |
+| 6 · Línguas e vozes | 1/7 | `████████░░` 81% |
 
 ## Em curso
 
 - 🔄 **Voz masculina PT-PT (velocidade e volume)** (85%) — Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; toca o som na app; lê Ogg/Opus. Biblioteca PT-PT completa e ativa no main (670/670, #32). PT-BR, ES-ES e EN-GB também completas (670/670 cada, passos 6.3–6.5). Falta: pôr a biblioteca no instalador; testar no teu PC
 - 🔄 **Botão do volante para falar** (60%) — Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC
-- 🔄 **App Tauri mínima** (75%) — Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo; Reportar problema; CPU/RAM do LapsMate, média de 5 min) + bandeja; fechar esconde; uma só cópia aberta; instalador NSIS no GitHub Actions. Em revisão: cartão Conta LapsMate (ligar com um código). Falta: atualizações a sério (servidor e chave de assinatura); instalar e testar no teu PC
+- 🔄 **App Tauri mínima** (80%) — Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo; Reportar problema; CPU/RAM do LapsMate, média de 5 min) + bandeja; fechar esconde; uma só cópia aberta; conta LapsMate (ligar com um código); instalador NSIS no GitHub Actions já ligado à cloud de produção (#109). Falta: atualizações a sério (servidor e chave de assinatura); instalar e testar no teu PC
 - 🔄 **Medição de CPU; GPU e FPS** (50%) — Orçamento no CI do Windows: sessão simulada pelo agente inteiro ≈ 0,07 % de CPU a 600 pacotes/s (orçamento 1 %), custo do ecrã ao vivo não cresce com as voltas; medidor do próprio processo (CPU e RAM; orçamento 100 MB). a app mostra "LapsMate agora: CPU · MB" e avisa se passar do orçamento. Falta: medir FPS e placa gráfica com o jogo no teu PC
-- 🔄 **Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria)** (75%) — Feito: Windows 11; processador; memória; disco; porta UDP livre; se o jogo envia dados no formato 2026; porta do ecrã ao vivo; voz; placa gráfica e codificador (#21); WebView2 lido no registo do Windows (#46); a leitura da placa gráfica respeita o limite de 15 s (#55). Falta: áudio, volante e firewall (APIs do Windows, com a app); testar no teu PC
-- 🔄 **Supabase: contas; tabelas; RLS** (70%) — Migrações em supabase/migrations (nada criado na cloud): países e zonas (UE-27 + BR; Super Admin com 2FA abre e fecha, a UE inteira; registo imutável), registo com morada obrigatória num país aberto, faturação e subscrições só pelo servidor, equipas (veem só o que se fez enquanto equipa), sessões, voltas, curvas, rádio privado, Storage privado (voltas e clips), relatórios de erro; RLS em todas as tabelas, testada num Postgres local (scripts/test-supabase.sh); 7 revisões de segurança. Falta: criar o projeto Supabase e aplicar; setups da comunidade; idade mínima
-- 🔄 **Painel: mapa do jogo; curvas; microsetores** (85%) — Site: As minhas sessões (#47), página de cada sessão (#49), tabela curva a curva (#51) com medidas enviadas pela app (#52), microsetores e volta ideal (#55), mapa da pista com as curvas numeradas (#58). Falta: nomes das pistas confirmados (o Diogo traz a especificação UDP oficial da EA)
-- 🔄 **Licença do piloto** (30%) — Motor (escada Kart → Elite; segurança, ritmo e consistência 0–100; pontos; requisitos) e tabelas (privada por defeito; só o servidor escreve). Números são proposta. Falta: calcular a partir de resumos validados pelo servidor (não dos dados da app), mínimos por corrida e limite diário; página A minha licença; cartão para partilhar
-- 🔄 **Histórico por piloto e equipa (há 1 semana / 1 mês / 1 ano)** (70%) — Resumos por piloto (pista, carro, condição; semana/mês/ano em UTC; melhor volta, voltas, consistência) e resumo da equipa. Página "O meu progresso" (#59): período mais recente face ao anterior; as voltas novas da app passam a entrar e a condição da pista conta. Falta: comparações da equipa no painel
-- 🔄 **Dados no registo: morada validada sem custos (Photon; ViaCEP no Brasil)** (80%) — Número fiscal sem custos (NIF; NIF/NIE/CIF; CPF; CNPJ alfanumérico) e online (VIES; BrasilAPI, sem guardar dados dos sócios); morada (código postal dos 28 países; ViaCEP; Photon) testada com os serviços reais; função de registo no servidor (morada marcada validada sem corrida entre passos; CORS; limites). Falta: o formulário no site; configurar ORIGENS_PERMITIDAS
+- 🔄 **Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria)** (90%) — Feito: Windows 11; processador; memória; disco; porta UDP; formato 2026 do jogo; ecrã ao vivo; voz; placa gráfica e codificador (#21); WebView2 (#46); saída de som, microfone, volantes que o Windows conhece e firewall (#65). Falta: testar no teu PC
+- 🔄 **Supabase: contas; tabelas; RLS** (90%) — Supabase de produção criado (projeto lapsmate, conta pessoal DMCAD, Paris): as 25 migrações aplicadas e conferidas com a base de testes; RLS em todas as tabelas, Vault fechado, limpeza diária agendada; as 6 funções no ar com os segredos. Falta: idade mínima; setups da comunidade
+- 🔄 **Licença do piloto** (85%) — Motor (escada Kart → Elite; segurança, ritmo e consistência 0–100; pontos; requisitos) e página "A minha licença" (#67). No servidor (#112, em produção): resumo de cada sessão validado contra as voltas gravadas, mínimos por corrida e limite diário de pontos. Na app (#139): conta contactos, penalizações, saídas de pista, voltas apagadas e acidentes causados com os códigos oficiais da EA, km, adversários e fim da corrida, e envia o resumo depois das voltas. Por confirmar no PC do Diogo numa corrida real. Falta: cartão para partilhar
+- 🔄 **Dados no registo: morada validada sem custos (Photon; ViaCEP no Brasil)** (97%) — Página de registo no site nas 4 línguas (#100): e-mail → link → perfil e morada, validados pela função do servidor; e-mails pelo servidor próprio (SMTP); número da porta e região opcionais, menos no Brasil (#117, #123). Falta antes de abrir ao público: CAPTCHA, limites por IP e e-mail, SPF/DKIM do domínio
 - 🔄 **Biblioteca da comunidade: setups e voltas por carro; pista; chuva; temperatura** (30%) — Tabelas da biblioteca: setups partilhados (jogo, carro, pista, condição, temperatura, tipo, tempo), avaliações 1–5 (privadas; média pública; nunca ao próprio), cópias contadas uma vez, voltas abertas para estudar curva a curva (o piloto escolhe). Falta: páginas no site; validar setups pelas regras; ficheiros .sto/.json
-- 🔄 **Preferências do piloto com memória (quando falar; detalhe; temas; voz)** (45%) — Base no agente feita (incl. falar nas curvas); falta guardar no perfil e aprender com o uso
-- 🔄 **Condições: chuva forte/fraca; pista a secar; calor; frio** (20%) — Referência por condição feita no agente (§4.17)
-- 🔄 **Site de vendas (4 línguas; claro/escuro; cookies; pixels)** (30%) — Esqueleto no main (#33): /pt, /br, /es, /en; CSP com nonce e cabeçalhos de segurança; tema claro/escuro do utilizador; 404 em cada língua; hreflang e canonical. Contas: entrar com link por e-mail (sem palavra-passe), verificação em dois passos, ligar o PC à conta (#39, #41). Falta: domínio; páginas de preços, registo e legais; cookies e pixels; publicar na Vercel
-- 🔄 **Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB)** (80%) — Glossário escrito para PT-PT, PT-BR, ES-ES e EN-GB (docs/localizacao/glossario-corrida.md). Falta: revisão por um nativo de cada país
-- 🔄 **Vozes PT-BR (engenheiro brasileiro)** (95%) — 670/670 frases PT-BR gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Brasil
-- 🔄 **Vozes ES-ES (engenheiro de Espanha)** (95%) — 670/670 frases ES-ES gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo de Espanha
-- 🔄 **Vozes EN-GB (engenheiro britânico)** (95%) — 670/670 frases EN-GB gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Reino Unido
-- 🔄 **Textos da app e do site por língua** (30%) — Site já escrito de raiz nas 4 línguas (início, entrar, ligar o PC, 2FA, Os meus PCs, sessões). Línguas e vozes estão com a outra conta: os textos da app (Windows) por língua ficam com ela
+- 🔄 **Preferências do piloto com memória (quando falar; detalhe; temas; voz)** (85%) — Base no agente; preferências guardadas no PC (#70) e na conta, de PC para PC (#76); as respostas aos pedidos por voz usam as gravações nas 4 línguas (#105). Falta: aprender com o uso
+- 🔄 **Desafios: pistas e curvas com mais margem para melhorar** (90%) — Página "Desafios" (#85) e briefing por voz na garagem ou parado nas boxes com o desafio da pista (#134). Falta: programas de treino
+- 🔄 **Condições: chuva forte/fraca; pista a secar; calor; frio** (60%) — Referência por condição (§4.17); em pista, avisos de chuva prevista, começa a chover, chuva forte, pista a secar, Safety Car, VSC e bandeira verde (#115), e conselhos com chuva: travar mais cedo, evitar zebras e linha pintada (#131). Códigos confirmados na especificação oficial da EA; por confirmar no PC: a contagem dos minutos da previsão. Falta: calor e frio
+- 🔄 **Resumo por voz no fim da sessão** (95%) — Resumo por voz no fim da sessão (#71, #77) dito com a ElevenLabs nos planos pagos (#88; voz do Windows no grátis ou sem rede). Falta: o Diogo escolher as vozes da ElevenLabs e configurar a chave no servidor
+- 🔄 **Cansaço e concentração** (80%) — Sugestão de pausa (#82); variação dita entre 0,3 e 3,0 s (#102), com as gravações nas 4 línguas (#103). Falta: sinais por microsetor, travagem e saídas de pista; deteção de "em ritmo"
+- 🔄 **Stripe; faturação; Super Admin** (10%) — Super Admin criado (o Diogo, com 2FA) pela página de arranque, que se fecha sozinha (#96). Falta: Stripe; faturação; validação fiscal na compra
+- 🔄 **Site de vendas (4 línguas; claro/escuro; cookies; pixels)** (60%) — Publicado na Vercel (lapsmate.vercel.app, conta pessoal) ligado ao Supabase; entrar com link, 2FA, registo (#100), ligar o PC; design novo: Hub com módulos e barra lateral (#113), página inicial (#116), tempos com vírgula (#119), sino com avisos e números por módulo (#118, #121, #125, #126). Falta: domínio; preços; páginas legais; cookies e pixels
+- 🔄 **Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB)** (80%) — Glossário de corrida e rádio para PT-PT, PT-BR, ES-ES e EN-GB, e termos do produto (site e app) com regras de escrita (docs/localizacao/glossario-corrida.md). Falta: revisão por um nativo de cada país
+- 🔄 **Vozes PT-BR (engenheiro brasileiro)** (95%) — 707/707 frases PT-BR (inclui a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Brasil
+- 🔄 **Vozes ES-ES (engenheiro de Espanha)** (95%) — 707/707 frases ES-ES (inclui a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo de Espanha
+- 🔄 **Vozes EN-GB (engenheiro britânico)** (95%) — 707/707 frases EN-GB (inclui a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Reino Unido
+- 🔄 **Textos da app e do site por língua** (75%) — Site nas 4 línguas, textos revistos pela Conta B: painel (#68), registo (#106), Desafios (#110); a rever: as páginas mais antigas (início, entrar, ligar o PC, 2FA, PCs, sessões). Textos da app do Windows nas 4 línguas em docs/localizacao/textos-app.md, com a escolha de língua (#95) e as 104 mensagens da verificação do PC (#114); a app já mostra a janela na língua escolhida (#90). Falta: a app ler as mensagens da verificação do PC e do ecrã ao vivo (Conta A), o engenheiro a falar ES/EN, revisão por nativos (no beta)
 - 🔄 **Sistema para adicionar línguas novas (registo de línguas; pedidos dos pilotos; Super Admin)** (25%) — Feito: registo de línguas (agent/voice/locales.yaml), scripts de geração, verificação e cobertura, tarefa semanal. Falta: "Pedir uma língua" no painel do piloto e Super Admin (§4.32)
 
 ## 0 · Planeamento
@@ -69,23 +71,23 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 7 | Voz masculina PT-PT (velocidade e volume) | 85 | Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; toca o som na app; lê Ogg/Opus. Biblioteca PT-PT completa e ativa no main (670/670, #32). PT-BR, ES-ES e EN-GB também completas (670/670 cada, passos 6.3–6.5). Falta: pôr a biblioteca no instalador; testar no teu PC |
 | 🔄 | 8 | Botão do volante para falar | 60 | Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC |
 | ✅ | 9 | Ecrã ao vivo no localhost (sem GPU) | 100 | No main (#13); falta só o teste no PC com o jogo real (decidido para o fim) |
-| 🔄 | 10 | App Tauri mínima | 75 | Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo; Reportar problema; CPU/RAM do LapsMate, média de 5 min) + bandeja; fechar esconde; uma só cópia aberta; instalador NSIS no GitHub Actions. Em revisão: cartão Conta LapsMate (ligar com um código). Falta: atualizações a sério (servidor e chave de assinatura); instalar e testar no teu PC |
+| 🔄 | 10 | App Tauri mínima | 80 | Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo; Reportar problema; CPU/RAM do LapsMate, média de 5 min) + bandeja; fechar esconde; uma só cópia aberta; conta LapsMate (ligar com um código); instalador NSIS no GitHub Actions já ligado à cloud de produção (#109). Falta: atualizações a sério (servidor e chave de assinatura); instalar e testar no teu PC |
 | 🔄 | 11 | Medição de CPU; GPU e FPS | 50 | Orçamento no CI do Windows: sessão simulada pelo agente inteiro ≈ 0,07 % de CPU a 600 pacotes/s (orçamento 1 %), custo do ecrã ao vivo não cresce com as voltas; medidor do próprio processo (CPU e RAM; orçamento 100 MB). a app mostra "LapsMate agora: CPU · MB" e avisa se passar do orçamento. Falta: medir FPS e placa gráfica com o jogo no teu PC |
-| 🔄 | 12 | Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria) | 75 | Feito: Windows 11; processador; memória; disco; porta UDP livre; se o jogo envia dados no formato 2026; porta do ecrã ao vivo; voz; placa gráfica e codificador (#21); WebView2 lido no registo do Windows (#46); a leitura da placa gráfica respeita o limite de 15 s (#55). Falta: áudio, volante e firewall (APIs do Windows, com a app); testar no teu PC |
-| ✅ | 13 | Relatórios de erros e registos leves para o Super Admin | 100 | Registo em memória circular; disco só com erro; relatório sem dados pessoais; Reportar problema na app; a app envia para a cloud (#36); a cloud recebe com limites (#34); o Super Admin lê os relatórios com 2FA (#44). Falta só ligar a cloud no instalador (endereço e chave pública), no primeiro deploy |
+| 🔄 | 12 | Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria) | 90 | Feito: Windows 11; processador; memória; disco; porta UDP; formato 2026 do jogo; ecrã ao vivo; voz; placa gráfica e codificador (#21); WebView2 (#46); saída de som, microfone, volantes que o Windows conhece e firewall (#65). Falta: testar no teu PC |
+| ✅ | 13 | Relatórios de erros e registos leves para o Super Admin | 100 | Registo em memória circular; disco só com erro; relatório sem dados pessoais; Reportar problema na app; a app envia para a cloud (#36); a cloud recebe com limites (#34); o Super Admin lê os relatórios com 2FA (#44); o instalador já sai ligado à cloud de produção (#109) |
 | ⬜ | 14 | Clips dos melhores momentos em 720p | 0 | Pro 40 GB; Equipa 100 GB + 10 GB/lugar; Grátis 1 GB sem apagar sozinho (§4.27) |
 
 ## 2 · Cloud e painel
 
 | | Passo | O quê | % | Notas / o que falta |
 |---|---|---|---|---|
-| 🔄 | 1 | Supabase: contas; tabelas; RLS | 70 | Migrações em supabase/migrations (nada criado na cloud): países e zonas (UE-27 + BR; Super Admin com 2FA abre e fecha, a UE inteira; registo imutável), registo com morada obrigatória num país aberto, faturação e subscrições só pelo servidor, equipas (veem só o que se fez enquanto equipa), sessões, voltas, curvas, rádio privado, Storage privado (voltas e clips), relatórios de erro; RLS em todas as tabelas, testada num Postgres local (scripts/test-supabase.sh); 7 revisões de segurança. Falta: criar o projeto Supabase e aplicar; setups da comunidade; idade mínima |
+| 🔄 | 1 | Supabase: contas; tabelas; RLS | 90 | Supabase de produção criado (projeto lapsmate, conta pessoal DMCAD, Paris): as 25 migrações aplicadas e conferidas com a base de testes; RLS em todas as tabelas, Vault fechado, limpeza diária agendada; as 6 funções no ar com os segredos. Falta: idade mínima; setups da comunidade |
 | ✅ | 2 | Envio de voltas para a cloud | 100 | Formato de cada volta (lapfile); ligar o PC à conta com um código (#37, #39, #40, #41, #43); envio das voltas depois de fechadas, com fila no PC sem duplicados e só medidas reais (#48). Por confirmar no primeiro deploy: IP do cliente, criação da sessão da app e 2FA com contas de teste |
-| 🔄 | 3 | Painel: mapa do jogo; curvas; microsetores | 85 | Site: As minhas sessões (#47), página de cada sessão (#49), tabela curva a curva (#51) com medidas enviadas pela app (#52), microsetores e volta ideal (#55), mapa da pista com as curvas numeradas (#58). Falta: nomes das pistas confirmados (o Diogo traz a especificação UDP oficial da EA) |
-| 🔄 | 4 | Licença do piloto | 30 | Motor (escada Kart → Elite; segurança, ritmo e consistência 0–100; pontos; requisitos) e tabelas (privada por defeito; só o servidor escreve). Números são proposta. Falta: calcular a partir de resumos validados pelo servidor (não dos dados da app), mínimos por corrida e limite diário; página A minha licença; cartão para partilhar |
+| ✅ | 3 | Painel: mapa do jogo; curvas; microsetores | 100 | Site: As minhas sessões (#47), página de cada sessão (#49), tabela curva a curva (#51) com medidas enviadas pela app (#52), microsetores e volta ideal (#55), mapa da pista com as curvas numeradas (#58), nomes das pistas pela tabela oficial da EA nas 4 línguas (#136) |
+| 🔄 | 4 | Licença do piloto | 85 | Motor (escada Kart → Elite; segurança, ritmo e consistência 0–100; pontos; requisitos) e página "A minha licença" (#67). No servidor (#112, em produção): resumo de cada sessão validado contra as voltas gravadas, mínimos por corrida e limite diário de pontos. Na app (#139): conta contactos, penalizações, saídas de pista, voltas apagadas e acidentes causados com os códigos oficiais da EA, km, adversários e fim da corrida, e envia o resumo depois das voltas. Por confirmar no PC do Diogo numa corrida real. Falta: cartão para partilhar |
 | ⬜ | 5 | Medir custos por utilizador | 0 |  |
-| 🔄 | 6 | Histórico por piloto e equipa (há 1 semana / 1 mês / 1 ano) | 70 | Resumos por piloto (pista, carro, condição; semana/mês/ano em UTC; melhor volta, voltas, consistência) e resumo da equipa. Página "O meu progresso" (#59): período mais recente face ao anterior; as voltas novas da app passam a entrar e a condição da pista conta. Falta: comparações da equipa no painel |
-| 🔄 | 7 | Dados no registo: morada validada sem custos (Photon; ViaCEP no Brasil) | 80 | Número fiscal sem custos (NIF; NIF/NIE/CIF; CPF; CNPJ alfanumérico) e online (VIES; BrasilAPI, sem guardar dados dos sócios); morada (código postal dos 28 países; ViaCEP; Photon) testada com os serviços reais; função de registo no servidor (morada marcada validada sem corrida entre passos; CORS; limites). Falta: o formulário no site; configurar ORIGENS_PERMITIDAS |
+| ✅ | 6 | Histórico por piloto e equipa (há 1 semana / 1 mês / 1 ano) | 100 | Resumos por piloto e da equipa; "O meu progresso" (#59); "A minha equipa" (#66) com a melhor volta, a diferença para o 1.º e a média de cada piloto (#80) |
+| 🔄 | 7 | Dados no registo: morada validada sem custos (Photon; ViaCEP no Brasil) | 97 | Página de registo no site nas 4 línguas (#100): e-mail → link → perfil e morada, validados pela função do servidor; e-mails pelo servidor próprio (SMTP); número da porta e região opcionais, menos no Brasil (#117, #123). Falta antes de abrir ao público: CAPTCHA, limites por IP e e-mail, SPF/DKIM do domínio |
 | 🔄 | 8 | Biblioteca da comunidade: setups e voltas por carro; pista; chuva; temperatura | 30 | Tabelas da biblioteca: setups partilhados (jogo, carro, pista, condição, temperatura, tipo, tempo), avaliações 1–5 (privadas; média pública; nunca ao próprio), cópias contadas uma vez, voltas abertas para estudar curva a curva (o piloto escolhe). Falta: páginas no site; validar setups pelas regras; ficheiros .sto/.json |
 
 ## 3 · Engenheiro com IA
@@ -98,11 +100,11 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | ⬜ | 4 | Programas de treinos livres | 0 |  |
 | ⬜ | 5 | Equipa virtual completa e spotter | 0 |  |
 | ⬜ | 6 | Perfil de estilo e volta-alvo adaptável | 0 |  |
-| 🔄 | 7 | Preferências do piloto com memória (quando falar; detalhe; temas; voz) | 45 | Base no agente feita (incl. falar nas curvas); falta guardar no perfil e aprender com o uso |
-| ⬜ | 8 | Desafios: pistas e curvas com mais margem para melhorar | 0 |  |
-| 🔄 | 9 | Condições: chuva forte/fraca; pista a secar; calor; frio | 20 | Referência por condição feita no agente (§4.17) |
-| ⬜ | 10 | Resumo por voz no fim da sessão | 0 | §4.18 |
-| ⬜ | 11 | Cansaço e concentração | 0 | §4.19 |
+| 🔄 | 7 | Preferências do piloto com memória (quando falar; detalhe; temas; voz) | 85 | Base no agente; preferências guardadas no PC (#70) e na conta, de PC para PC (#76); as respostas aos pedidos por voz usam as gravações nas 4 línguas (#105). Falta: aprender com o uso |
+| 🔄 | 8 | Desafios: pistas e curvas com mais margem para melhorar | 90 | Página "Desafios" (#85) e briefing por voz na garagem ou parado nas boxes com o desafio da pista (#134). Falta: programas de treino |
+| 🔄 | 9 | Condições: chuva forte/fraca; pista a secar; calor; frio | 60 | Referência por condição (§4.17); em pista, avisos de chuva prevista, começa a chover, chuva forte, pista a secar, Safety Car, VSC e bandeira verde (#115), e conselhos com chuva: travar mais cedo, evitar zebras e linha pintada (#131). Códigos confirmados na especificação oficial da EA; por confirmar no PC: a contagem dos minutos da previsão. Falta: calor e frio |
+| 🔄 | 10 | Resumo por voz no fim da sessão | 95 | Resumo por voz no fim da sessão (#71, #77) dito com a ElevenLabs nos planos pagos (#88; voz do Windows no grátis ou sem rede). Falta: o Diogo escolher as vozes da ElevenLabs e configurar a chave no servidor |
+| 🔄 | 11 | Cansaço e concentração | 80 | Sugestão de pausa (#82); variação dita entre 0,3 e 3,0 s (#102), com as gravações nas 4 línguas (#103). Falta: sinais por microsetor, travagem e saídas de pista; deteção de "em ritmo" |
 | ⬜ | 12 | Duelo com colega curva a curva | 0 | §4.20 |
 | ⬜ | 13 | Plano de corrida antes de começar | 0 | §4.24 |
 | ⬜ | 14 | Pedais e volante (todas as marcas) | 0 | §4.25 |
@@ -111,8 +113,8 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 | | Passo | O quê | % | Notas / o que falta |
 |---|---|---|---|---|
-| ⬜ | 1 | Stripe; faturação; Super Admin | 0 | Validação de NIF/IVA (VIES) e CPF/CNPJ; países UE-27 + BR |
-| 🔄 | 2 | Site de vendas (4 línguas; claro/escuro; cookies; pixels) | 30 | Esqueleto no main (#33): /pt, /br, /es, /en; CSP com nonce e cabeçalhos de segurança; tema claro/escuro do utilizador; 404 em cada língua; hreflang e canonical. Contas: entrar com link por e-mail (sem palavra-passe), verificação em dois passos, ligar o PC à conta (#39, #41). Falta: domínio; páginas de preços, registo e legais; cookies e pixels; publicar na Vercel |
+| 🔄 | 1 | Stripe; faturação; Super Admin | 10 | Super Admin criado (o Diogo, com 2FA) pela página de arranque, que se fecha sozinha (#96). Falta: Stripe; faturação; validação fiscal na compra |
+| 🔄 | 2 | Site de vendas (4 línguas; claro/escuro; cookies; pixels) | 60 | Publicado na Vercel (lapsmate.vercel.app, conta pessoal) ligado ao Supabase; entrar com link, 2FA, registo (#100), ligar o PC; design novo: Hub com módulos e barra lateral (#113), página inicial (#116), tempos com vírgula (#119), sino com avisos e números por módulo (#118, #121, #125, #126). Falta: domínio; preços; páginas legais; cookies e pixels |
 | ⬜ | 3 | Convites e cartões para partilhar | 0 |  |
 | ⬜ | 4 | Plano Equipa | 0 |  |
 | ⬜ | 5 | Página pública: classificações e setups | 0 | Página do piloto (ele escolhe o que mostra); setups e voltas por condições |
@@ -135,53 +137,53 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 | | Passo | O quê | % | Notas / o que falta |
 |---|---|---|---|---|
-| 🔄 | 1 | Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB) | 80 | Glossário escrito para PT-PT, PT-BR, ES-ES e EN-GB (docs/localizacao/glossario-corrida.md). Falta: revisão por um nativo de cada país |
-| ✅ | 2 | Vozes PT-PT (Gemini; frases gravadas) | 100 | Feito pela outra conta: amostra aprovada pelo Diogo; 670/670 frases PT-PT gravadas (Ogg/Opus), verificadas com Whisper e números; no main (#32). Custo ≈ 1,25 $. Originais guardados no repositório privado drivingai-voz-originais (exceto 46 pedaços perdidos antes). Frase marcada speed.carry.60 ouvida e aprovada pelo Diogo (#62) |
-| 🔄 | 3 | Vozes PT-BR (engenheiro brasileiro) | 95 | 670/670 frases PT-BR gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Brasil |
-| 🔄 | 4 | Vozes ES-ES (engenheiro de Espanha) | 95 | 670/670 frases ES-ES gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo de Espanha |
-| 🔄 | 5 | Vozes EN-GB (engenheiro britânico) | 95 | 670/670 frases EN-GB gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Reino Unido |
-| 🔄 | 6 | Textos da app e do site por língua | 30 | Site já escrito de raiz nas 4 línguas (início, entrar, ligar o PC, 2FA, Os meus PCs, sessões). Línguas e vozes estão com a outra conta: os textos da app (Windows) por língua ficam com ela |
+| 🔄 | 1 | Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB) | 80 | Glossário de corrida e rádio para PT-PT, PT-BR, ES-ES e EN-GB, e termos do produto (site e app) com regras de escrita (docs/localizacao/glossario-corrida.md). Falta: revisão por um nativo de cada país |
+| ✅ | 2 | Vozes PT-PT (Gemini; frases gravadas) | 100 | Feito pela outra conta: amostra aprovada pelo Diogo; 707/707 frases PT-PT (inclui a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus), verificadas com Whisper e números; no main (#32). Custo ≈ 1,25 $. Originais guardados no repositório privado drivingai-voz-originais (exceto 46 pedaços perdidos antes). Frase marcada speed.carry.60 ouvida e aprovada pelo Diogo (#62) |
+| 🔄 | 3 | Vozes PT-BR (engenheiro brasileiro) | 95 | 707/707 frases PT-BR (inclui a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Brasil |
+| 🔄 | 4 | Vozes ES-ES (engenheiro de Espanha) | 95 | 707/707 frases ES-ES (inclui a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo de Espanha |
+| 🔄 | 5 | Vozes EN-GB (engenheiro britânico) | 95 | 707/707 frases EN-GB (inclui a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Reino Unido |
+| 🔄 | 6 | Textos da app e do site por língua | 75 | Site nas 4 línguas, textos revistos pela Conta B: painel (#68), registo (#106), Desafios (#110); a rever: as páginas mais antigas (início, entrar, ligar o PC, 2FA, PCs, sessões). Textos da app do Windows nas 4 línguas em docs/localizacao/textos-app.md, com a escolha de língua (#95) e as 104 mensagens da verificação do PC (#114); a app já mostra a janela na língua escolhida (#90). Falta: a app ler as mensagens da verificação do PC e do ecrã ao vivo (Conta A), o engenheiro a falar ES/EN, revisão por nativos (no beta) |
 | 🔄 | 7 | Sistema para adicionar línguas novas (registo de línguas; pedidos dos pilotos; Super Admin) | 25 | Feito: registo de línguas (agent/voice/locales.yaml), scripts de geração, verificação e cobertura, tarefa semanal. Falta: "Pedir uma língua" no painel do piloto e Super Admin (§4.32) |
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
-- 2026-12-20 · [#70](https://github.com/DiogoMonteiroHN/DrivingAI/pull/70) — Passo 3.7: preferências do piloto guardadas no PC
-- 2026-12-20 · [#72](https://github.com/DiogoMonteiroHN/DrivingAI/pull/72) — Progresso: vozes PT-BR, ES-ES e EN-GB a 95 %
-- 2026-12-20 · [#62](https://github.com/DiogoMonteiroHN/DrivingAI/pull/62) — Vozes: amostras e frases marcadas aprovadas pelo Diogo
-- 2026-12-20 · [#65](https://github.com/DiogoMonteiroHN/DrivingAI/pull/65) — Passo 1.12: áudio, volante e firewall
-- 2026-12-20 · [#69](https://github.com/DiogoMonteiroHN/DrivingAI/pull/69) — EM-CURSO: pedido à Conta B sobre o PR #68; estado da Conta A
-- 2026-12-20 · [#67](https://github.com/DiogoMonteiroHN/DrivingAI/pull/67) — Passo 2.4: página A minha licença
-- 2026-12-20 · [#66](https://github.com/DiogoMonteiroHN/DrivingAI/pull/66) — Passo 2.6: comparações da equipa
-- 2026-12-20 · [#64](https://github.com/DiogoMonteiroHN/DrivingAI/pull/64) — Coordenação: a Conta A distribui o trabalho; tarefas para a Conta B
-- 2026-12-20 · [#63](https://github.com/DiogoMonteiroHN/DrivingAI/pull/63) — Regras para duas contas ao mesmo tempo (DUAS-CONTAS.md, EM-CURSO.md)
-- 2026-12-20 · [#60](https://github.com/DiogoMonteiroHN/DrivingAI/pull/60) — ESTADO: originais das vozes guardados no repositório privado
-- 2026-12-20 · [#61](https://github.com/DiogoMonteiroHN/DrivingAI/pull/61) — Progresso: mapa da pista (2.3 a 85 %) e O meu progresso (2.6 a 70 %)
-- 2026-12-20 · [#58](https://github.com/DiogoMonteiroHN/DrivingAI/pull/58) — Passo 2.3 (parte 5): mapa da pista
-- 2026-12-20 · [#59](https://github.com/DiogoMonteiroHN/DrivingAI/pull/59) — Passo 2.6: página O meu progresso
-- 2026-12-20 · [#57](https://github.com/DiogoMonteiroHN/DrivingAI/pull/57) — Vozes: PT-BR, ES-ES e EN-GB completas (670 frases cada) e ativas
-- 2026-12-20 · [#55](https://github.com/DiogoMonteiroHN/DrivingAI/pull/55) — Passo 2.3 (parte 4): microsetores e volta ideal
-- 2026-12-20 · [#56](https://github.com/DiogoMonteiroHN/DrivingAI/pull/56) — Progresso: microsetores e volta ideal (2.3 a 55 %)
-- 2026-12-20 · [#52](https://github.com/DiogoMonteiroHN/DrivingAI/pull/52) — Passo 2.3 (parte 3): medidas por curva vão para a cloud
-- 2026-12-20 · [#54](https://github.com/DiogoMonteiroHN/DrivingAI/pull/54) — Cabeçalho: Entrar / A minha conta
-- 2026-12-20 · [#53](https://github.com/DiogoMonteiroHN/DrivingAI/pull/53) — Progresso e estado (20/12, 04:40)
-- 2026-12-20 · [#51](https://github.com/DiogoMonteiroHN/DrivingAI/pull/51) — Passo 2.3 (parte 4): curva a curva no site
-- 2026-12-20 · [#48](https://github.com/DiogoMonteiroHN/DrivingAI/pull/48) — Passo 2.2 (parte 4): as voltas vão para a cloud
-- 2026-12-20 · [#46](https://github.com/DiogoMonteiroHN/DrivingAI/pull/46) — Passo 12: WebView2 na verificação do PC
-- 2026-12-20 · [#50](https://github.com/DiogoMonteiroHN/DrivingAI/pull/50) — Conta: páginas usam exigirConta (sessão + 2FA num só sítio)
-- 2026-12-20 · [#49](https://github.com/DiogoMonteiroHN/DrivingAI/pull/49) — Passo 2.3 (parte 2): página de cada sessão
-- 2026-12-20 · [#40](https://github.com/DiogoMonteiroHN/DrivingAI/pull/40) — Passo 2.2 (parte 3): a app liga-se à conta com um código
-- 2026-12-20 · [#47](https://github.com/DiogoMonteiroHN/DrivingAI/pull/47) — Passo 2.3 (parte 1): As minhas sessões no site
-- 2026-12-20 · [#45](https://github.com/DiogoMonteiroHN/DrivingAI/pull/45) — Progresso: línguas e vozes na outra conta; estado de 20/12, 03:00
-- 2026-12-20 · [#44](https://github.com/DiogoMonteiroHN/DrivingAI/pull/44) — Passo 13: Super Admin lê os relatórios de erro
-- 2026-12-20 · [#43](https://github.com/DiogoMonteiroHN/DrivingAI/pull/43) — Passo 2.2: Os meus PCs (lista com Desligar)
-- 2026-12-20 · [#42](https://github.com/DiogoMonteiroHN/DrivingAI/pull/42) — Progresso e estado (20/12, 02:45)
-- 2026-12-20 · [#41](https://github.com/DiogoMonteiroHN/DrivingAI/pull/41) — Passo 2.2 (parte 2b): verificação em dois passos no site
-- 2026-12-20 · [#39](https://github.com/DiogoMonteiroHN/DrivingAI/pull/39) — Passo 2.2 (parte 2): entrar no site e ligar o PC à conta (site)
-- 2026-12-20 · [#38](https://github.com/DiogoMonteiroHN/DrivingAI/pull/38) — Progresso e estado (20/12, madrugada)
-- 2026-12-20 · [#36](https://github.com/DiogoMonteiroHN/DrivingAI/pull/36) — Passo 13 (parte 4): a app envia os relatórios de erro para a cloud
-- 2026-12-20 · [#32](https://github.com/DiogoMonteiroHN/DrivingAI/pull/32) — Vozes: biblioteca PT-PT completa (670 frases) e ativa, scripts com limite de custo
-- 2026-12-20 · [#37](https://github.com/DiogoMonteiroHN/DrivingAI/pull/37) — Passo 2.2 (parte 1): ligar a app à conta com um código (servidor)
-- 2026-12-20 · [#34](https://github.com/DiogoMonteiroHN/DrivingAI/pull/34) — Passo 13 (parte 3): relatórios de erro na cloud
-- 2026-12-20 · [#31](https://github.com/DiogoMonteiroHN/DrivingAI/pull/31) — Passo 11 (parte 2): a app mostra quanto o LapsMate gasta (CPU/RAM)
-- 2026-12-20 · [#35](https://github.com/DiogoMonteiroHN/DrivingAI/pull/35) — Progresso e estado do projeto (20/12)
-- 2026-12-20 · [#33](https://github.com/DiogoMonteiroHN/DrivingAI/pull/33) — Passo 2.3: esqueleto do site (4 línguas, CSP com nonce, tema)
+- 2026-12-20 · [#134](https://github.com/DiogoMonteiroHN/DrivingAI/pull/134) — Engenheiro: briefing do desafio desta pista (3.8)
+- 2026-12-20 · [#144](https://github.com/DiogoMonteiroHN/DrivingAI/pull/144) — Detalhe da sessão: cartões de resumo e secções em cartões
+- 2026-12-20 · [#143](https://github.com/DiogoMonteiroHN/DrivingAI/pull/143) — Super Admin: cartões do painel em Voz e Relatórios
+- 2026-12-20 · [#142](https://github.com/DiogoMonteiroHN/DrivingAI/pull/142) — Licença, Desafios e Os meus PCs: cartões do painel
+- 2026-12-20 · [#141](https://github.com/DiogoMonteiroHN/DrivingAI/pull/141) — Progresso e Equipa: separadores, cartões de resumo e tabelas em cartões
+- 2026-12-20 · [#131](https://github.com/DiogoMonteiroHN/DrivingAI/pull/131) — Condições: conselhos de condução com chuva (3.9)
+- 2026-12-20 · [#140](https://github.com/DiogoMonteiroHN/DrivingAI/pull/140) — EM-CURSO: CAPTCHA e limites no main (#138)
+- 2026-12-20 · [#137](https://github.com/DiogoMonteiroHN/DrivingAI/pull/137) — Sessões: cartões de resumo e separadores (páginas dos módulos)
+- 2026-12-20 · [#138](https://github.com/DiogoMonteiroHN/DrivingAI/pull/138) — Registo/entrar: CAPTCHA (Turnstile) e limites por IP e por e-mail
+- 2026-12-20 · [#133](https://github.com/DiogoMonteiroHN/DrivingAI/pull/133) — EM-CURSO: marcar CAPTCHA e limites no registo/entrar
+- 2026-12-20 · [#136](https://github.com/DiogoMonteiroHN/DrivingAI/pull/136) — Site: nomes das pistas do F1 25 (2.3)
+- 2026-12-20 · [#135](https://github.com/DiogoMonteiroHN/DrivingAI/pull/135) — Brand book 1.1 alinhado com as decisões e o código
+- 2026-12-20 · [#132](https://github.com/DiogoMonteiroHN/DrivingAI/pull/132) — Glossário: termos do produto (site e app) e regras de escrita nas 4 línguas; progresso 6.1
+- 2026-12-20 · [#130](https://github.com/DiogoMonteiroHN/DrivingAI/pull/130) — Docs: ESTADO e README do site com o Hub e os módulos
+- 2026-12-20 · [#129](https://github.com/DiogoMonteiroHN/DrivingAI/pull/129) — Progresso (Conta A): licença no servidor, chuva e SC, voz, registo, Hub, instalador ligado (18:25)
+- 2026-12-20 · [#128](https://github.com/DiogoMonteiroHN/DrivingAI/pull/128) — Novidades de 20/12 (rascunho) e 19/12 sem promessas por cumprir
+- 2026-12-20 · [#115](https://github.com/DiogoMonteiroHN/DrivingAI/pull/115) — Engenheiro: chuva e Safety Car em pista (3.9)
+- 2026-12-20 · [#127](https://github.com/DiogoMonteiroHN/DrivingAI/pull/127) — EM-CURSO: contadores e sino ligados (pedido da sessão de design feito)
+- 2026-12-20 · [#126](https://github.com/DiogoMonteiroHN/DrivingAI/pull/126) — Sino: total por ler e marcar todos como lidos ao abrir
+- 2026-12-20 · [#125](https://github.com/DiogoMonteiroHN/DrivingAI/pull/125) — Sino: marcar todos os avisos como lidos
+- 2026-12-20 · [#124](https://github.com/DiogoMonteiroHN/DrivingAI/pull/124) — EM-CURSO: página inicial sem promessas por cumprir (#122); aviso do limite de builds da Vercel
+- 2026-12-20 · [#122](https://github.com/DiogoMonteiroHN/DrivingAI/pull/122) — Página inicial sem promessas ainda por cumprir; textos antigos do site revistos
+- 2026-12-20 · [#123](https://github.com/DiogoMonteiroHN/DrivingAI/pull/123) — Registo: número e região opcionais no formulário (região obrigatória no Brasil)
+- 2026-12-20 · [#121](https://github.com/DiogoMonteiroHN/DrivingAI/pull/121) — Sino: correções da revisão
+- 2026-12-20 · [#119](https://github.com/DiogoMonteiroHN/DrivingAI/pull/119) — Site: tempos com vírgula decimal em pt, br e es
+- 2026-12-20 · [#116](https://github.com/DiogoMonteiroHN/DrivingAI/pull/116) — Site: página inicial sem o molde genérico
+- 2026-12-20 · [#113](https://github.com/DiogoMonteiroHN/DrivingAI/pull/113) — Site: Hub e módulos com barra lateral por módulo
+- 2026-12-20 · [#120](https://github.com/DiogoMonteiroHN/DrivingAI/pull/120) — Progresso (Conta B): vozes 707/707 nas 4 línguas (#89); 6.6 a 75 % (registo, Desafios, escolha de língua, verificação do PC)
+- 2026-12-20 · [#109](https://github.com/DiogoMonteiroHN/DrivingAI/pull/109) — Instalador: a app sai ligada à cloud de produção (Supabase e site)
+- 2026-12-20 · [#117](https://github.com/DiogoMonteiroHN/DrivingAI/pull/117) — Morada: número e região opcionais
+- 2026-12-20 · [#118](https://github.com/DiogoMonteiroHN/DrivingAI/pull/118) — Novidades do Hub e avisos do sino (minhas_novidades)
+- 2026-12-20 · [#114](https://github.com/DiogoMonteiroHN/DrivingAI/pull/114) — Textos da app: mensagens da Verificação do PC nas 4 línguas (6.6)
+- 2026-12-20 · [#105](https://github.com/DiogoMonteiroHN/DrivingAI/pull/105) — Voz: respostas aos pedidos por voz com as gravações
+- 2026-12-20 · [#112](https://github.com/DiogoMonteiroHN/DrivingAI/pull/112) — Licença do piloto calculada no servidor (resumos das sessões)
+- 2026-12-20 · [#111](https://github.com/DiogoMonteiroHN/DrivingAI/pull/111) — EM-CURSO: Conta B marca as mensagens do syscheck; notas dos Desafios para a Conta A
+- 2026-12-20 · [#110](https://github.com/DiogoMonteiroHN/DrivingAI/pull/110) — Rever textos da página Desafios; PT-PT "microssetores"
+- 2026-12-20 · [#108](https://github.com/DiogoMonteiroHN/DrivingAI/pull/108) — EM-CURSO: textos do registo revistos (#106); nota sobre campos obrigatórios
+- 2026-12-20 · [#106](https://github.com/DiogoMonteiroHN/DrivingAI/pull/106) — Rever textos do registo nas 4 línguas (só texto)
+- 2026-12-20 · [#103](https://github.com/DiogoMonteiroHN/DrivingAI/pull/103) — Voz: a frase do cansaço usa as gravações
+- 2026-12-20 · [#104](https://github.com/DiogoMonteiroHN/DrivingAI/pull/104) — Progresso: Supabase e Vercel de produção, registo, Super Admin

@@ -2,9 +2,8 @@ import { notFound } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
+import { Cartao } from "../../_painel/blocos";
 import { faltaPara, type Licenca, NIVEIS, nivelValido, REQUISITOS } from "@/lib/licenca";
-import { Cabecalho } from "../../cabecalho";
-import { NavConta } from "../navegacao";
 
 // A licença do piloto: nível, indicadores e o que falta para o seguinte. Calcula-a o
 // servidor; aqui só se lê (a do próprio).
@@ -31,10 +30,8 @@ export default async function LicencaPage({ params }: PageProps<"/[lang]/conta/l
   const indicador = (v: number | null) => (v === null ? t.semDados : `${v}/100`);
   return (
     <>
-      <Cabecalho lang={lang} d={d} atual="conta" />
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
         <h1 id="titulo" className="font-titulo text-4xl font-bold">{t.titulo}</h1>
-        <NavConta lang={lang} atual="licenca" t={d.conta.nav} />
         {!conta ? (
           <p className="text-lg text-texto-2">{d.conta.indisponivel}</p>
         ) : falhou ? (
@@ -42,7 +39,7 @@ export default async function LicencaPage({ params }: PageProps<"/[lang]/conta/l
         ) : (
           <>
             {lic ? (
-              <section aria-labelledby="nivel" className="flex flex-col gap-4 rounded-lg border border-linha bg-superficie p-5">
+              <section aria-labelledby="nivel" className="flex flex-col gap-4 rounded-cartao border border-linha bg-superficie p-5 shadow-cartao">
                 <p className="text-texto-3">{t.nivelAtual}</p>
                 <h2 id="nivel" className="font-titulo text-4xl font-bold">{nomes[atual]}</h2>
                 <dl className="grid grid-cols-2 gap-4 sm:grid-cols-5">
@@ -63,7 +60,7 @@ export default async function LicencaPage({ params }: PageProps<"/[lang]/conta/l
                   <p className="text-texto-2">
                     {t.paraSubir.replace("{nivel}", nomes[falta.proximo])}{" "}
                     {[
-                      falta.pontos > 0 ? t.faltaPontos.replace("{n}", String(falta.pontos)) : null,
+                      falta.pontos > 0 ? (falta.pontos === 1 ? t.faltaPontosUm : t.faltaPontos.replace("{n}", String(falta.pontos))) : null,
                       falta.seguranca === null
                         ? t.faltaKm
                         : falta.seguranca > 0
@@ -71,7 +68,11 @@ export default async function LicencaPage({ params }: PageProps<"/[lang]/conta/l
                               .replace("{min}", String(REQUISITOS[falta.proximo].seguranca_min))
                               .replace("{tens}", String(lic.seguranca))
                           : null,
-                      falta.corridas_limpas > 0 ? t.faltaCorridas.replace("{n}", String(falta.corridas_limpas)) : null,
+                      falta.corridas_limpas > 0
+                        ? falta.corridas_limpas === 1
+                          ? t.faltaCorridasUm
+                          : t.faltaCorridas.replace("{n}", String(falta.corridas_limpas))
+                        : null,
                     ]
                       .filter(Boolean)
                       .join(" · ") || t.quaseLa}
@@ -83,8 +84,7 @@ export default async function LicencaPage({ params }: PageProps<"/[lang]/conta/l
             ) : (
               <p className="text-lg text-texto-2">{t.semLicenca}</p>
             )}
-            <section aria-labelledby="escada" className="flex flex-col gap-3">
-              <h2 id="escada" className="font-titulo text-2xl font-bold">{t.escada}</h2>
+            <Cartao titulo={t.escada} idTitulo="escada">
               <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="escada">
                 <table className="w-full text-left">
                   <thead>
@@ -113,11 +113,11 @@ export default async function LicencaPage({ params }: PageProps<"/[lang]/conta/l
                   </tbody>
                 </table>
               </div>
-            </section>
+            </Cartao>
           </>
         )}
         <p className="text-sm text-texto-3">{t.nota}</p>
-      </main>
+      </div>
     </>
   );
 }

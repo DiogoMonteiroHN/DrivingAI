@@ -55,6 +55,13 @@ modelos:
   summary.to_find.one: "você tem um décimo para encontrar."
   summary.to_find.s: "você tem {n} segundos para encontrar."
   summary.to_find.s.one: "você tem um segundo para encontrar."
+  fatigue.var.d: "{dn} décimos do que antes."
+  fatigue.var.s1: "um segundo do que antes."
+  fatigue.var.s: "{sn} segundos do que antes."
+  fatigue.var.s1d: "um segundo e {dn} décimos do que antes."
+  fatigue.var.s1d1: "um segundo e um décimo do que antes."
+  fatigue.var.sd: "{sn} segundos e {dn} décimos do que antes."
+  fatigue.var.sd1: "{sn} segundos e um décimo do que antes."
 fixas:
   corner.lose_time: você está perdendo tempo aqui, segue a linha da referência.
   corner.good: muito bom, igual à referência.
@@ -182,3 +189,12 @@ fixas:
   summary.vs_last.better: "Você melhorou em relação à última sessão nesta pista."
   summary.vs_last.worse: "Você piorou em relação à última sessão nesta pista."
   summary.vs_last.same: "Igual à última sessão nesta pista."
+  fatigue.last5: "Nas últimas cinco voltas os tempos estão variando mais"
+  prefs.mode.qualificacao: "Modo classificação."
+  prefs.mode.corrida: "Modo corrida."
+  prefs.mode.poupar_pneus: "Modo economizar pneus."
+  prefs.mode.poupar_combustivel: "Modo economizar combustível."
+  prefs.mode.atacar: "Modo atacar."
+  prefs.mode.defender: "Modo defender."
+  prefs.straights_only: "Entendido, só falo nas retas."
+  prefs.corners_too: "Entendido, também falo nas curvas."

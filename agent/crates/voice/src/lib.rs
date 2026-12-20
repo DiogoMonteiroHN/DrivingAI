@@ -60,6 +60,10 @@ pub enum Speech {
         text: String,
         speed: f32,
         volume: f32,
+        /// `true` só para o que não é tempo real (conversa, resumo do fim da sessão): pode
+        /// ir à voz da cloud. `false` (carro em pista): só a voz local, sem esperar pela
+        /// rede (PLANO §6, regra da voz).
+        conversation: bool,
     },
 }
 
@@ -250,6 +254,7 @@ impl Library {
             text: text.to_string(),
             speed,
             volume,
+            conversation: false,
         };
         let Some(pieces) = pieces.filter(|p| !p.is_empty()) else {
             self.no_pattern = self.no_pattern.saturating_add(1);

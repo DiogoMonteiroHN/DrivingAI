@@ -1,0 +1,41 @@
+import {
+  CreditCard, FileText, Globe, IdCard, Link, type LucideIcon, Mic, Monitor, ShieldCheck, Timer,
+  TrendingUp, Trophy, UserCog, Users,
+} from "lucide-react";
+import type { IdModulo, IdPagina } from "@/lib/modulos";
+
+// Ícones de linha (lucide, servidos pelo próprio site): um só pacote, um só traço.
+export const TRACO = 1.75;
+
+export const ICONE_MODULO: Record<IdModulo, LucideIcon> = {
+  sessoes: Timer,
+  licenca: IdCard,
+  equipa: Users,
+  pcs: Monitor,
+  admin: ShieldCheck,
+};
+
+export const ICONE_PAGINA: Record<IdPagina, LucideIcon> = {
+  sessoes: Timer,
+  progresso: TrendingUp,
+  desafios: Trophy,
+  licenca: IdCard,
+  equipa: Users,
+  pcs: Monitor,
+  ligar: Link,
+  voz: Mic,
+  relatorios: FileText,
+  paises: Globe,
+  utilizadores: UserCog,
+  pagamentos: CreditCard,
+};
+
+/** Classes de cor de cada módulo (texto e fundo suave). Escritas por extenso para o
+ *  Tailwind as encontrar. */
+export const COR_MODULO: Record<string, { texto: string; fundo: string }> = {
+  cobre: { texto: "text-cobre", fundo: "bg-cobre/12" },
+  roxo: { texto: "text-roxo", fundo: "bg-roxo/12" },
+  "vermelho-dado": { texto: "text-vermelho-dado", fundo: "bg-vermelho-dado/12" },
+  verde: { texto: "text-verde", fundo: "bg-verde/12" },
+  "texto-2": { texto: "text-texto-2", fundo: "bg-superficie-2" },
+};

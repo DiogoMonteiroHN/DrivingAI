@@ -36,6 +36,9 @@ insert into public.sessions (id, user_id, jogo, ano_regras, pista, carro, tipo_s
   ('00000000-0000-0000-0000-0000000009c4', '00000000-0000-0000-0000-0000000000c3', 'f1-25', 2026, 'pista:5', 'f1', 'treino', '{"inicio":"seco"}', now());
 insert into public.laps (session_id, user_id, numero, tempo_ms, valida) values
   ('00000000-0000-0000-0000-0000000009c1', '00000000-0000-0000-0000-0000000000c1', 1, 90000, true),
+  ('00000000-0000-0000-0000-0000000009c1', '00000000-0000-0000-0000-0000000000c1', 3, 92000, true),
+  -- Um pião: fora dos 107 %, não conta para a média.
+  ('00000000-0000-0000-0000-0000000009c1', '00000000-0000-0000-0000-0000000000c1', 4, 120000, true),
   ('00000000-0000-0000-0000-0000000009c1', '00000000-0000-0000-0000-0000000000c1', 2, 85000, false),
   ('00000000-0000-0000-0000-0000000009c2', '00000000-0000-0000-0000-0000000000c2', 1, 89500, true),
   ('00000000-0000-0000-0000-0000000009c3', '00000000-0000-0000-0000-0000000000c2', 1, 80000, true),
@@ -49,6 +52,9 @@ begin
   assert (select melhor_ms from public.comparar_equipa('00000000-0000-0000-0000-0000000000e9', 'week', ini) where piloto = 'nuno_b') = 89500,
     'a volta de antes de entrar contou';
   assert (select melhor_ms from public.comparar_equipa('00000000-0000-0000-0000-0000000000e9', 'week', ini) where sou_eu) = 90000;
+  assert (select media_ms from public.comparar_equipa('00000000-0000-0000-0000-0000000000e9', 'week', ini) where sou_eu) = 91000,
+    'a média contou o pião ou a volta inválida';
+  assert (select voltas from public.comparar_equipa('00000000-0000-0000-0000-0000000000e9', 'week', ini) where sou_eu) = 3;
   assert not exists (select 1 from public.comparar_equipa('00000000-0000-0000-0000-0000000000e9', 'week', ini) where piloto = 'fora_c');
   assert (select condicao from public.comparar_equipa('00000000-0000-0000-0000-0000000000e9', 'week', ini) limit 1) = 'seco';
   -- Período inventado: nada (nunca erro).

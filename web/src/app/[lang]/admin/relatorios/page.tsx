@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { exigirSuperAdmin } from "@/lib/admin";
+import { Cartao, Separadores } from "../../_painel/blocos";
 
 // Super Admin → Relatórios de erro (PLANO §4.30). Ferramenta interna: só em português.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -35,22 +36,20 @@ export default async function Relatorios({ params, searchParams }: PageProps<"/[
   }));
   const quando = new Intl.DateTimeFormat("pt-PT", { dateStyle: "short", timeStyle: "medium", timeZone: "Europe/Lisbon" });
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-5 py-10">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
       <h1 id="titulo" className="font-titulo text-4xl font-bold">Relatórios de erro</h1>
       <p className="text-texto-2">
         Os últimos 200 (guardados 90 dias; horas de Lisboa). Sem dados pessoais: e-mails, nomes nas pastas, PCs de rede e IPs públicos são apagados na app e no servidor.
       </p>
-      <nav aria-label="Filtrar por tipo" className="flex flex-wrap gap-2 text-sm">
-        <Link href={`/${lang}/admin/relatorios`} aria-current={!tipo ? "page" : undefined} className="border border-linha-forte px-3 py-2">Todos</Link>
-        {TIPOS.map((t) => (
-          <Link key={t} href={`/${lang}/admin/relatorios?tipo=${encodeURIComponent(t)}`} aria-current={tipo === t ? "page" : undefined}
-            className="border border-linha-forte px-3 py-2">{t}</Link>
-        ))}
-      </nav>
+      <Separadores rotulo="Filtrar por tipo" itens={[
+        { href: `/${lang}/admin/relatorios`, texto: "Todos", atual: !tipo },
+        ...TIPOS.map((t) => ({ href: `/${lang}/admin/relatorios?tipo=${encodeURIComponent(t)}`, texto: t, atual: tipo === t })),
+      ]} />
       {error && <p role="alert" className="text-vermelho-dado">Não foi possível ler os relatórios.</p>}
       {linhas.length === 0 && !error ? (
         <p>Nenhum relatório.</p>
       ) : (
+        <Cartao>
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
           <table className="w-full text-left text-sm" aria-labelledby="titulo">
             <thead>
@@ -80,7 +79,8 @@ export default async function Relatorios({ params, searchParams }: PageProps<"/[
             </tbody>
           </table>
         </div>
+        </Cartao>
       )}
-    </main>
+    </div>
   );
 }

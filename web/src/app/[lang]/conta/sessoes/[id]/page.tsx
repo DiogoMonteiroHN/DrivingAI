@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
+import { FUSO, hasLocale, HTML_LANG, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
+import { CircleCheck, Flag, Trophy } from "lucide-react";
+import { Cartao, CartaoResumo, Resumo } from "../../../_painel/blocos";
 import { escolherMapa } from "@/lib/mapa";
 import { grelhaMicrosetores } from "@/lib/microsetores";
+import { rotuloPista } from "@/lib/pistas";
 import { diferenca, idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
-import { Cabecalho } from "../../../cabecalho";
-import { NavConta } from "../../navegacao";
 import { type Medida, TabelaCurvas } from "./curvas";
 import { MapaPista } from "./mapa";
 import { GrelhaMicrosetores } from "./microsetores";
@@ -31,6 +32,7 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
   const id = idPedido.toLowerCase();
   if (!hasLocale(lang) || !UUID.test(id)) notFound();
   const d = await getDictionary(lang);
+  const sep = SEP_DECIMAL[lang];
   const t = d.conta.sessoes;
   const conta = await exigirConta(lang, `/${lang}/conta/sessoes/${id}`);
   if (!conta) notFound();
@@ -43,10 +45,9 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
   if (error) {
     return (
       <>
-        <Cabecalho lang={lang} d={d} atual="conta" />
-        <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
           <p role="alert">{t.erro}</p>
-        </main>
+        </div>
       </>
     );
   }
@@ -61,22 +62,23 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
   const tipos = t.tipos as Record<string, string>;
   return (
     <>
-      <Cabecalho lang={lang} d={d} atual="conta" />
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
         <h1 id="titulo" className="font-titulo text-4xl font-bold">
-          {JOGOS[s.jogo] ?? s.jogo} · {pid === null ? t.pistaDesconhecida : t.pistaId.replace("{id}", String(pid))}
+          {JOGOS[s.jogo] ?? s.jogo} · {pid === null ? t.pistaDesconhecida : rotuloPista(s.pista, t.pistaId, lang, s.jogo)}
         </h1>
-        <NavConta lang={lang} atual="sessoes" t={d.conta.nav} />
-        <Link href={`/${lang}/conta/sessoes`} className="w-fit underline">{t.voltar}</Link>
+        <Link href={`/${lang}/conta/sessoes`} className="inline-flex min-h-11 w-fit items-center underline">{t.voltar}</Link>
         <p className="text-texto-2">
           {tipos[s.tipo_sessao] ?? s.tipo_sessao} · {t.quando}: {fmtData.format(new Date(s.created_at))}
         </p>
-        <p className="text-lg">
-          {t.melhor}: <span className="font-titulo text-2xl tabular-nums text-roxo">{tempoVolta(melhor)}</span>
-        </p>
+        <Resumo>
+          <CartaoResumo icone={Trophy} cor="roxo" rotulo={t.melhor} valor={tempoVolta(melhor, sep)} valorNaCor />
+          <CartaoResumo icone={Flag} cor="texto-2" rotulo={t.resumo.voltas} valor={String(voltas.length)} />
+          <CartaoResumo icone={CircleCheck} cor="verde" rotulo={t.resumo.validas} valor={String(voltas.filter((v) => v.valida).length)} />
+        </Resumo>
         {voltas.length === 0 ? (
           <p>{t.semVoltas}</p>
         ) : (
+          <Cartao>
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
             <table className="w-full text-left">
               <caption className="sr-only">{t.voltas}</caption>
@@ -95,9 +97,9 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
                     <tr key={v.numero} className="border-b border-linha">
                       <th scope="row" className="p-2 font-normal">{v.numero}</th>
                       <td className={`p-2 text-right font-titulo tabular-nums ${eMelhor ? "text-roxo" : ""}`}>
-                        {tempoVolta(v.tempo_ms)}
+                        {tempoVolta(v.tempo_ms, sep)}
                       </td>
-                      <td className="p-2 text-right tabular-nums">{v.valida ? diferenca(v.tempo_ms, melhor) : "—"}</td>
+                      <td className="p-2 text-right tabular-nums">{v.valida ? diferenca(v.tempo_ms, melhor, sep) : "—"}</td>
                       <td className="p-2">
                         {eMelhor ? t.aMelhor : v.valida ? (v.tempo_ms ? t.valida : t.semTempo) : t.invalida}
                       </td>
@@ -107,12 +109,13 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
               </tbody>
             </table>
           </div>
+          </Cartao>
         )}
         <MapaPista escolhido={escolherMapa(voltas)} t={t.mapa} />
-        <GrelhaMicrosetores g={grelhaMicrosetores(voltas)} t={t.microsetores} />
-        <TabelaCurvas voltas={voltas.map((v) => ({ ...v, corner_metrics: v.corner_metrics ?? [] }))} t={t.curvas} />
+        <GrelhaMicrosetores g={grelhaMicrosetores(voltas)} t={t.microsetores} sep={sep} />
+        <TabelaCurvas voltas={voltas.map((v) => ({ ...v, corner_metrics: v.corner_metrics ?? [] }))} t={t.curvas} sep={sep} />
         <p className="text-sm text-texto-3">{t.notaDetalhe}</p>
-      </main>
+      </div>
     </>
   );
 }

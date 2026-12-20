@@ -41,10 +41,11 @@ TEMPERATURAS = range(10, 61)
 AVISOS_LIMITES = range(1, 6)
 # Resumo no fim da sessão (passo 3.10): voltas dadas/válidas e tempos de volta.
 TEMPO_MINUTOS = range(1, 10)  # "um minuto e" … "nove minutos e" (abaixo de 1 min: começa em time.sec)
-TEMPO_SEGUNDOS = range(0, 60)  # "vinte e três vírgula"
-ALGARISMOS = range(0, 10)  # décimas/centésimas/milésimas, um algarismo por pedaço
+TEMPO_SEGUNDOS = range(60)  # "vinte e três vírgula"
+ALGARISMOS = range(10)  # décimas/centésimas/milésimas, um algarismo por pedaço
 FALTA_SEGUNDOS = range(1, 11)  # "tens dois segundos para encontrar" (mais: summary.to_find.many)
 VOLTAS_RESUMO = range(1, 121)  # sessões longas podem passar das 60 voltas
+VARIACAO = range(3, 31)  # cansaço (passo 3.11): 0,3 a 3,0 s, em décimas
 
 PASTA_FONTES = PASTA_CATALOGO / "fontes"
 LOCALES = RAIZ / "agent" / "voice" / "locales.yaml"
@@ -61,6 +62,8 @@ MODELOS_OBRIGATORIOS = (
     "summary.valid.none", "summary.best_lap", "time.min", "time.min.one", "time.sec", "time.dig",
     "time.end", "time.end_m", "summary.to_find", "summary.to_find.one", "summary.to_find.s",
     "summary.to_find.s.one",
+    "fatigue.var.d", "fatigue.var.s1", "fatigue.var.s", "fatigue.var.s1d", "fatigue.var.s1d1",
+    "fatigue.var.sd", "fatigue.var.sd1",
 )
 
 
@@ -167,7 +170,7 @@ def frases(lingua: str) -> list[tuple[str, str]]:
 
     for v in VOLTAS_RESUMO:
         plural("summary.laps", v, "summary.laps.one")
-    for v in range(0, VOLTAS_RESUMO.stop):
+    for v in range(VOLTAS_RESUMO.stop):
         plural("summary.valid", v, "summary.valid.one", "summary.valid.none")
     serie("summary.best_lap", VOLTAS_RESUMO)
     for m in TEMPO_MINUTOS:
@@ -180,6 +183,18 @@ def frases(lingua: str) -> list[tuple[str, str]]:
         plural("summary.to_find", d, "summary.to_find.one")
     for s_ in FALTA_SEGUNDOS:
         plural("summary.to_find.s", s_, "summary.to_find.s.one")
+    # Cansaço: fatigue.last5 + fatigue.var.N (N em décimas) + fatigue.break.
+    for n in VARIACAO:
+        s_, d_ = divmod(n, 10)
+        if s_ == 0:
+            chave = "fatigue.var.d"
+        elif d_ == 0:
+            chave = "fatigue.var.s1" if s_ == 1 else "fatigue.var.s"
+        else:
+            chave = "fatigue.var." + ("s1" if s_ == 1 else "s") + ("d1" if d_ == 1 else "d")
+        sn, dn = lg.extenso(s_), lg.extenso(d_)
+        out.append((f"fatigue.var.{n}", t[chave].format(
+            sn=sn, sm=antes_de_nome(sn, lg.codigo), dn=dn, df=feminino(dn, lg.codigo))))
     out.extend(lg.fixas.items())
 
     ids = [i for i, _ in out]

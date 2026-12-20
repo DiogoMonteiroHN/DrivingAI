@@ -99,6 +99,7 @@ fn generated_voice_is_not_rendered_and_a_bad_piece_stops_the_whole_phrase() {
         text: "Olá.".into(),
         speed: 1.0,
         volume: 1.0,
+        conversation: false,
     };
     assert_eq!(render(&g).unwrap(), None);
     let bad = Speech::Recorded {
@@ -182,7 +183,47 @@ mod speaker_tests {
             text: text.into(),
             speed: 1.0,
             volume: 0.8,
+            conversation: false,
         }
+    }
+
+    /// Sabe qual dos dois caminhos foi pedido.
+    struct Caminho(Arc<Mutex<Vec<&'static str>>>);
+    impl Synth for Caminho {
+        fn synth(&mut self, _t: &str, _s: f32, _v: f32) -> Result<Pcm, String> {
+            self.0.lock().unwrap().push("local");
+            Ok(Pcm {
+                samples: vec![0.0; 4],
+            })
+        }
+        fn synth_conversation(&mut self, _t: &str, _s: f32, _v: f32) -> Result<Pcm, String> {
+            self.0.lock().unwrap().push("cloud");
+            Ok(Pcm {
+                samples: vec![0.0; 4],
+            })
+        }
+    }
+
+    #[test]
+    fn only_conversation_may_use_the_cloud_voice() {
+        let quem = Arc::new(Mutex::new(Vec::new()));
+        let q = quem.clone();
+        let sp = Speaker::start(
+            || Ok(Fake(Arc::new(Mutex::new(Vec::new())))),
+            move || Ok(Box::new(Caminho(q)) as Box<dyn Synth>),
+        );
+        // Em pista (tempo real): sempre local.
+        sp.say(generated("Trava nos 50."));
+        wait(|| quem.lock().unwrap().len() == 1);
+        // Resumo do fim da sessão (conversa): pode ir à cloud.
+        sp.say(Speech::Generated {
+            text: "Sessão terminada.".into(),
+            speed: 1.0,
+            volume: 0.8,
+            conversation: true,
+        });
+        wait(|| quem.lock().unwrap().len() == 2);
+        assert_eq!(*quem.lock().unwrap(), vec!["local", "cloud"]);
     }
 
     #[test]
@@ -262,6 +303,7 @@ mod review_tests {
             text: text.into(),
             speed: 1.0,
             volume: 0.8,
+            conversation: false,
         }
     }
 
@@ -379,6 +421,7 @@ mod review7b_tests {
             text: text.into(),
             speed: 1.0,
             volume: 0.8,
+            conversation: false,
         }
     }
 

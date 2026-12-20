@@ -2,8 +2,8 @@ import { notFound } from "next/navigation";
 import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
-import { Cabecalho } from "../../cabecalho";
-import { NavConta } from "../navegacao";
+import { Monitor } from "lucide-react";
+import { COR_MODULO, TRACO } from "../../_painel/icones";
 import { desligarPc } from "./acoes";
 
 type Pc = { id: number; pais: string | null; versao_app: string | null; ligado_em: string };
@@ -38,10 +38,8 @@ export default async function MeusPcs({ params, searchParams }: PageProps<"/[lan
   const paises = new Intl.DisplayNames([loc], { type: "region" });
   return (
     <>
-      <Cabecalho lang={lang} d={d} atual="conta" />
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
         <h1 className="font-titulo text-4xl font-bold">{t.titulo}</h1>
-        <NavConta lang={lang} atual="pcs" t={d.conta.nav} />
         {!supabase ? (
           <p className="text-lg text-texto-2">{d.conta.indisponivel}</p>
         ) : (
@@ -55,23 +53,28 @@ export default async function MeusPcs({ params, searchParams }: PageProps<"/[lan
             ) : pcs.length === 0 ? (
               <p>{t.nenhum}</p>
             ) : (
-              <ul className="flex flex-col gap-px border border-linha bg-linha">
+              <ul className="flex flex-col divide-y divide-linha rounded-cartao border border-linha bg-superficie shadow-cartao">
                 {pcs.map((pc) => {
                   const quando = fmtData.format(new Date(pc.ligado_em));
                   const onde = [pc.pais ? paises.of(pc.pais) : null, pc.versao_app ? `LapsMate ${pc.versao_app}` : null]
                     .filter(Boolean)
                     .join(" · ");
                   return (
-                  <li key={pc.id} className="flex flex-wrap items-center justify-between gap-3 bg-superficie p-4">
-                    <div>
+                  <li key={pc.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                    <div className="flex items-center gap-3">
+                      <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full ${COR_MODULO.verde.fundo} ${COR_MODULO.verde.texto}`}>
+                        <Monitor size={20} strokeWidth={TRACO} />
+                      </span>
+                      <div>
                       <p className="font-titulo text-xl">{t.pc.replace("{data}", quando)}</p>
                       <p className="text-sm text-texto-2">{onde}</p>
+                      </div>
                     </div>
                     <form action={desligarPc}>
                       <input type="hidden" name="lang" value={lang} />
                       <input type="hidden" name="id" value={pc.id} />
                       <button type="submit" aria-label={t.desligarEste.replace("{data}", quando)}
-                        className="min-h-11 border border-linha-forte px-4 font-titulo font-bold uppercase tracking-wider">
+                        className="min-h-11 cursor-pointer rounded-lg border border-linha-forte px-4 font-titulo font-bold uppercase tracking-wider hover:bg-superficie-2">
                         {t.desligar}
                       </button>
                     </form>
@@ -83,7 +86,7 @@ export default async function MeusPcs({ params, searchParams }: PageProps<"/[lan
             <p className="text-sm text-texto-3">{t.nota}</p>
           </>
         )}
-      </main>
+      </div>
     </>
   );
 }
