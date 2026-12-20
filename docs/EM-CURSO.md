@@ -22,7 +22,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 - 2.6 Média de cada piloto na equipa — ramo `passo/2.6-media` — 20/12/2026
 - 3.10 "O que correu bem" no resumo — ramo `passo/3.10-correu-bem` (PR #77) — 20/12/2026
-- Nomes das pistas (2.3) — à espera da especificação UDP oficial da EA (o Diogo traz)
+- Licença na app (2.4, parte B) — ramo `passo/2.4-resumo-licenca` (PR #139) — 20/12/2026
 
 ## Conta B (línguas, vozes, marketing)
 
