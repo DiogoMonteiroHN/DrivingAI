@@ -197,18 +197,19 @@ def margem_por_plano():
 # Preços finais (20/12/2026): margem mínima de 50 % mesmo no piloto de 8 h/dia,
 # com a voz própria ainda sem cache (0,044 $/min). (nome, preço, meses, pilotos, limites)
 VOZ_PIOR_CASO = 0.044
-# Regra inicial: 50 %. A 20/12/2026 aceitou-se descer até ~40 % no pior caso (8 h/dia)
-# para dar o dobro das mensagens de debrief em texto no Pro (240) e no Max (800).
-MARGEM_MINIMA = 0.40
+# Regra inicial: 50 %. A 20/12/2026 aceitou-se descer no pior caso (8 h/dia): primeiro
+# para ~40 % (dobro das mensagens de debrief em texto: Pro 240, Max 800) e depois para
+# ~25 % (Max a 29,90 € e Equipa a 30,90 €, anual = 10 meses). O piloto típico continua acima dos 80 %.
+MARGEM_MINIMA = 0.25  # 20/12/2026: Max 29,90 € e Equipa 30,90 € (anual = 10 meses)
 PRECOS_FINAIS = [
     ("Pro mensal", 11.99, 1, 1, "Pro"), ("Pro anual", 119.99, 12, 1, "Pro"),
-    ("Max mensal", 31.99, 1, 1, "Max"), ("Max anual", 379.99, 12, 1, "Max"),
-    ("Equipa mensal (3 Pro)", 30.99, 1, 3, "Pro"), ("Equipa anual (3 Pro)", 359.99, 12, 3, "Pro"),
+    ("Max mensal", 29.90, 1, 1, "Max"), ("Max anual", 299.00, 12, 1, "Max"),
+    ("Equipa mensal (3 Pro)", 30.90, 1, 3, "Pro"), ("Equipa anual (3 Pro)", 309.00, 12, 3, "Pro"),
     ("Lugar extra Pro mensal", 10.99, 1, 1, "Pro"), ("Lugar extra Pro anual", 119.99, 12, 1, "Pro"),
-    ("Lugar Max na Equipa mensal (10,33 + 20,99)", 30.99 / 3 + 20.99, 1, 1, "Max"),
-    ("Lugar Max na Equipa anual (120 + 259,99)", 359.99 / 3 + 259.99, 12, 1, "Max"),
+    ("Lugar Max na Equipa mensal (10,30 + 19,90)", 30.90 / 3 + 19.90, 1, 1, "Max"),
+    ("Lugar Max na Equipa anual (103 + 199,00)", 309.00 / 3 + 199.00, 12, 1, "Max"),
     ("Fundador Pro mensal", 10.99, 1, 1, "Pro"), ("Fundador Pro anual", 119.99, 12, 1, "Pro"),
-    ("Fundador Equipa mensal", 30.99, 1, 3, "Pro"), ("Fundador Equipa anual", 359.99, 12, 3, "Pro"),
+    ("Fundador Equipa mensal", 30.90, 1, 3, "Pro"), ("Fundador Equipa anual", 309.00, 12, 3, "Pro"),
 ]
 
 

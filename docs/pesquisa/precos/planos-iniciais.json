@@ -1,8 +1,8 @@
 {
-  "aviso": "Valores INICIAIS decididos a 20/12/2026: margem mínima de 50 % no pior caso, depois descida para ~40 % (8 h/dia) para dar o dobro das mensagens de debrief em texto; piloto típico ≥ 80 %, com a voz própria ainda sem cache (verificado em calculadora.py → verificar_precos_finais). No produto ficam na base de dados e mudam-se no Super Admin (PLANO §7E); a página pública lê-os de lá. Preços em euros, IVA incluído. Limites de uso = estimativas a rever com os custos medidos na beta.",
+  "aviso": "Valores INICIAIS decididos a 20/12/2026: anual = 10 meses (2 oferecidos); piloto típico ≥ 75 % de margem; pior caso (8 h/dia, todos os limites gastos, voz própria sem cache) ≥ ~25 % (verificado em calculadora.py → verificar_precos_finais). No produto ficam na base de dados e mudam-se no Super Admin (PLANO §7E); a página pública lê-os de lá. Preços em euros, IVA incluído. Limites de uso = estimativas a rever com os custos medidos na beta.",
   "moeda": "EUR",
   "iva_incluido": true,
-  "margem_minima_pior_caso": 0.4,
+  "margem_minima_pior_caso": 0.25,
   "teste_gratis": {
     "plano": "pro",
     "dias": 7
@@ -40,9 +40,9 @@
       "id": "max",
       "nome": "Max",
       "pilotos": 1,
-      "preco_mensal": 31.99,
-      "preco_anual": 379.99,
-      "condicao_lancamento": "Só lançar com a voz própria (docs/pesquisa/voz-cache-e-consistencia.md); com o agente de voz gerido a margem do piloto de 8 h/dia fica abaixo de 50 %.",
+      "preco_mensal": 29.9,
+      "preco_anual": 299.0,
+      "condicao_lancamento": "Só lançar com a voz própria (docs/pesquisa/voz-cache-e-consistencia.md); com o agente de voz gerido o piloto de 8 h/dia dá prejuízo.",
       "limites": {
         "jogos": "todos",
         "historico_dias": "ilimitado",
@@ -56,15 +56,15 @@
       "nome": "Equipa",
       "pilotos_incluidos": 3,
       "lugares_incluidos": "pro",
-      "preco_mensal": 30.99,
-      "preco_anual": 359.99,
+      "preco_mensal": 30.9,
+      "preco_anual": 309.0,
       "lugar_extra_pro": {
         "mensal": 10.99,
         "anual": 119.99
       },
       "passar_lugar_a_max": {
-        "mensal": 20.99,
-        "anual": 259.99,
+        "mensal": 19.9,
+        "anual": 199.0,
         "nota": "por lugar, a somar ao lugar Pro"
       },
       "limites_por_lugar": "os do plano do lugar (Pro ou Max)",
@@ -90,8 +90,8 @@
     {
       "id": "fundador_equipa",
       "plano": "equipa",
-      "preco_mensal": 30.99,
-      "preco_anual": 359.99,
+      "preco_mensal": 30.9,
+      "preco_anual": 309.0,
       "lugares": 20,
       "mantem_enquanto_ativo": true,
       "nota": "benefício: preço garantido enquanto a subscrição estiver ativa (sem desconto, para proteger a margem)"
