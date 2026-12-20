@@ -83,6 +83,11 @@ begin
   if p_ip_hash !~ '^[0-9a-f]{64}$' then
     raise exception 'ip inválido' using errcode = '22023';
   end if;
+  -- Disjuntor global (muito alto: só para uma inundação de muitas redes).
+  if (select count(*) from public.app_links where entregue_em is null and expira_em > now()) >= 50000 then
+    raise warning 'ligar-app: disjuntor global ativo';
+    return 'limite';
+  end if;
   if not public.subir_limite('pedir:' || p_ip_hash, interval '1 hour', 10)
      or (select count(*) from public.app_links
          where ip_hash = p_ip_hash and entregue_em is null and expira_em > now()) >= 3 then
@@ -204,7 +209,9 @@ end $$;
 revoke execute on function public.levantar_ligacao(text, text) from public, anon, authenticated;
 grant execute on function public.levantar_ligacao(text, text) to service_role;
 
--- 3b. Sessão criada: a ligação fica gasta e o PC entra na lista da conta.
+-- 3b. Sessão criada: a ligação fica gasta e o PC entra na lista da conta. Só com a reserva
+-- ainda válida e a ligação por expirar; se não der, a sessão criada é apagada (nunca fica
+-- uma sessão solta fora da lista de PCs).
 create function public.entregar_ligacao(p_device_hash text, p_session uuid) returns boolean
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -212,8 +219,12 @@ declare
 begin
   update public.app_links set entregue_em = now()
     where device_hash = p_device_hash and user_id is not null and entregue_em is null
+      and reservado_em > now() - interval '30 seconds' and expira_em > now()
     returning * into l;
-  if not found then return false; end if;
+  if not found then
+    delete from auth.sessions where id = p_session;
+    return false;
+  end if;
   insert into public.app_dispositivos (user_id, session_id, pais, versao_app)
     values (l.user_id, p_session, l.pais, l.versao_app);
   return true;
@@ -221,7 +232,17 @@ end $$;
 revoke execute on function public.entregar_ligacao(text, uuid) from public, anon, authenticated;
 grant execute on function public.entregar_ligacao(text, uuid) to service_role;
 
--- "Desligar" um PC: apaga a sessão dele (a app deixa de conseguir renovar) e tira-o da lista.
+-- Uma falha depois de criar a sessão (o servidor caiu a meio): apaga-a.
+create function public.anular_sessao_ligacao(p_session uuid) returns void
+language sql security definer set search_path = '' as $$
+  delete from auth.sessions s
+  where s.id = p_session and not exists (select 1 from public.app_dispositivos d where d.session_id = p_session)
+$$;
+revoke execute on function public.anular_sessao_ligacao(uuid) from public, anon, authenticated;
+grant execute on function public.anular_sessao_ligacao(uuid) to service_role;
+
+-- "Desligar" um PC: apaga a sessão dele (a app deixa de conseguir renovar; o acesso que já
+-- tem dura até 1 h, o prazo do access_token) e tira-o da lista.
 create function public.desligar_dispositivo(p_id bigint) returns boolean
 language plpgsql security definer set search_path = '' as $$
 declare

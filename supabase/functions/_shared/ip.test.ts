@@ -16,6 +16,9 @@ test("IPv6 conta pelo /64", () => {
   assert.equal(ipDoCliente(h({ "cf-connecting-ip": "2001:db8:1:2:aaaa::1" })), "2001:db8:1:2::/64");
   assert.equal(ipDoCliente(h({ "cf-connecting-ip": "2001:DB8:1:2:bbbb:cccc:dddd:eeee" })), "2001:db8:1:2::/64");
   assert.equal(ipDoCliente(h({ "cf-connecting-ip": "2001:db8::5" })), "2001:db8:0:0::/64");
+  assert.equal(ipDoCliente(h({ "cf-connecting-ip": "2001:0db8:0001:0002::1" })), "2001:db8:1:2::/64", "zeros à esquerda");
+  assert.equal(ipDoCliente(h({ "cf-connecting-ip": "::ffff:1.2.3.4" })), "1.2.3.4", "IPv4 em IPv6");
+  assert.notEqual(ipDoCliente(h({ "cf-connecting-ip": "::ffff:9.9.9.9" })), ipDoCliente(h({ "cf-connecting-ip": "::ffff:1.2.3.4" })));
 });
 
 test("país só com duas letras reais", () => {

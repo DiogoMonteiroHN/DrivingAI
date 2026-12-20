@@ -1,7 +1,8 @@
 // Função do Supabase (Deno): POST /functions/v1/relatorio, chamada pela app do PC (não pelo
 // browser: sem CORS). A app manda a chave pública (anon) e, no "Reportar problema" com
 // sessão iniciada, o JWT do piloto. A lógica está em handler.ts (testada sem Supabase).
-// Segredos só do ambiente: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY.
+// Segredos só do ambiente: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY e
+// IP_HASH_SECRET (aleatório, só para o hash do IP).
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { type Deps, handle } from "./handler.ts";
@@ -10,6 +11,8 @@ import { hashIp, ipDoCliente } from "../_shared/ip.ts";
 const URL_ = Deno.env.get("SUPABASE_URL");
 const ANON = Deno.env.get("SUPABASE_ANON_KEY");
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+/** Segredo só para o hash do IP (IP_HASH_SECRET, aleatório; nunca a chave do servidor). */
+const SEGREDO_IP = Deno.env.get("IP_HASH_SECRET");
 const SEM_SESSAO = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = URL_ && SERVICE ? createClient(URL_, SERVICE, SEM_SESSAO) : null;
 /** Relatório maior do que isto não se lê (a app guarda no máximo ~200 KB de registo; a base
@@ -56,7 +59,7 @@ async function lerCorpo(req: Request): Promise<string | null> {
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json(405, { ok: false, erro: "método não permitido" });
-  if (!URL_ || !ANON || !admin) {
+  if (!URL_ || !ANON || !admin || !SEGREDO_IP) {
     console.error("relatorio: faltam segredos da função");
     return json(500, { ok: false, erro: "serviço por configurar" });
   }
@@ -93,7 +96,7 @@ Deno.serve(async (req) => {
       const { error } = await admin.rpc("guardar_relatorio", {
         p_device: r.device_id,
         p_limite_pc: r.limite_pc,
-        p_ip: await hashIp(ip, SERVICE!),
+        p_ip: await hashIp(ip, SEGREDO_IP),
         p_user: r.user_id,
         p_versao: r.versao,
         p_relatorio: r.relatorio,

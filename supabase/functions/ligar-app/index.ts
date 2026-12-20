@@ -1,6 +1,7 @@
 // Função do Supabase (Deno): POST /functions/v1/ligar-app, chamada pela app do PC (não pelo
 // browser: sem CORS). A lógica está em handler.ts (testada sem Supabase).
-// Ambiente (nunca no código): SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY.
+// Ambiente (nunca no código): SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY e
+// IP_HASH_SECRET (aleatório, só para o hash do IP).
 //
 // A sessão da app nasce aqui sem palavra-passe: o admin gera um link mágico (generateLink,
 // NÃO envia e-mail) e troca-o logo por uma sessão (verifyOtp). A CONFIRMAR no primeiro
@@ -15,6 +16,9 @@ import { hashIp, ipDoCliente, paisDoCliente } from "../_shared/ip.ts";
 const URL_ = Deno.env.get("SUPABASE_URL");
 const ANON = Deno.env.get("SUPABASE_ANON_KEY");
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+// Segredo só para o hash do IP (trocá-lo só reinicia os contadores). Sem ele, a função não
+// arranca: nunca reutilizar a chave do servidor para isto.
+const SEGREDO_IP = Deno.env.get("IP_HASH_SECRET");
 const SEM_SESSAO = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = URL_ && SERVICE ? createClient(URL_, SERVICE, SEM_SESSAO) : null;
 const MAX_BYTES = 1_000;
@@ -44,7 +48,7 @@ const resumo = (e: unknown) => {
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json(405, { ok: false, erro: "método não permitido" });
-  if (!URL_ || !ANON || !SERVICE || !admin) {
+  if (!URL_ || !ANON || !admin || !SEGREDO_IP) {
     console.error("ligar-app: faltam segredos da função");
     return json(500, { ok: false, erro: "serviço por configurar" });
   }
@@ -60,7 +64,8 @@ Deno.serve(async (req) => {
     body = null;
   }
 
-  const ipHash = await hashIp(ipDoCliente(req.headers), SERVICE);
+  // O sal muda à meia-noite UTC: os limites por IP recomeçam aí (aceitável).
+  const ipHash = await hashIp(ipDoCliente(req.headers), SEGREDO_IP);
   const pais = paisDoCliente(req.headers);
 
   const deps: Deps = {
@@ -113,7 +118,11 @@ Deno.serve(async (req) => {
     },
     async entregar(deviceHash, sid) {
       const { data, error } = await admin.rpc("entregar_ligacao", { p_device_hash: deviceHash, p_session: sid });
-      if (error) throw error;
+      if (error) {
+        // Não se sabe se ficou entregue: só apaga a sessão se não estiver na lista de PCs.
+        await admin.rpc("anular_sessao_ligacao", { p_session: sid });
+        throw error;
+      }
       return data === true;
     },
   };

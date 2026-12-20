@@ -130,8 +130,17 @@ begin
   update public.app_links set reservado_em = now() - interval '31 seconds', ultimo_pedido = null where device_hash = repeat('a', 64);
   select * into r from public.levantar_ligacao(repeat('a', 64), repeat('9', 64));
   assert r.estado = 'ligado', 'não deu para repetir';
+  -- Reserva já passada: não entrega e apaga a sessão que se criou.
+  insert into auth.sessions (id, user_id) values ('00000000-0000-0000-0000-00000000006e', '00000000-0000-0000-0000-0000000000c1');
+  update public.app_links set reservado_em = now() - interval '31 seconds' where device_hash = repeat('a', 64);
+  assert not public.entregar_ligacao(repeat('a', 64), '00000000-0000-0000-0000-00000000006e'), 'entregou fora da reserva';
+  assert not exists (select 1 from auth.sessions where id = '00000000-0000-0000-0000-00000000006e'), 'sessão solta ficou';
+  update public.app_links set reservado_em = now() where device_hash = repeat('a', 64);
   assert public.entregar_ligacao(repeat('a', 64), '00000000-0000-0000-0000-00000000005e');
   assert not public.entregar_ligacao(repeat('a', 64), gen_random_uuid()), 'entregou duas vezes';
+  -- anular_sessao_ligacao nunca apaga a sessão de um PC da lista.
+  perform public.anular_sessao_ligacao('00000000-0000-0000-0000-00000000005e');
+  assert exists (select 1 from auth.sessions where id = '00000000-0000-0000-0000-00000000005e'), 'anulou PC ligado';
   update public.app_links set reservado_em = null, ultimo_pedido = null where device_hash = repeat('a', 64);
   select * into r from public.levantar_ligacao(repeat('a', 64), repeat('9', 64));
   assert r.estado = 'expirado', 'levantou depois de entregue';
