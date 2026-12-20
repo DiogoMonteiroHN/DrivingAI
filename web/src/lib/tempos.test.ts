@@ -1,7 +1,7 @@
 // node --experimental-strip-types --test web/src/lib/tempos.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { diferenca, idPista, melhorVolta, tempoVolta } from "./tempos.ts";
+import { deltaMs, diferenca, idPista, melhorVolta, tempoVolta } from "./tempos.ts";
 
 test("tempo de volta", () => {
   assert.equal(tempoVolta(83_456), "1:23.456");
@@ -32,4 +32,11 @@ test("diferença para a melhor", () => {
   assert.equal(diferenca(83_000, 83_456), "−0.456");
   assert.equal(diferenca(null, 83_456), "—");
   assert.equal(diferenca(83_000, null), "—");
+});
+
+test("diferença por curva", () => {
+  assert.equal(deltaMs(345), "+0.345");
+  assert.equal(deltaMs(-45), "−0.045");
+  assert.equal(deltaMs(0), "0.000");
+  assert.equal(deltaMs(null), "—");
 });

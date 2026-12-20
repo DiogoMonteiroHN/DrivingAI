@@ -29,3 +29,12 @@ export function diferenca(ms: number | null, melhor: number | null): string {
   const s = (Math.abs(d) / 1000).toFixed(3);
   return d > 0 ? `+${s}` : `−${s}`;
 }
+
+/** Uma diferença já calculada (ms) em segundos com sinal: "+0.345", "−0.045", "0.000". */
+export function deltaMs(d: number | null | undefined): string {
+  if (d == null || !Number.isFinite(d)) return "—";
+  const r = Math.round(d);
+  if (r === 0) return "0.000";
+  const s = (Math.abs(r) / 1000).toFixed(3);
+  return r > 0 ? `+${s}` : `−${s}`;
+}

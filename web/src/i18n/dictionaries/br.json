@@ -123,7 +123,17 @@
       "valida": "Válida",
       "invalida": "Inválida (o jogo anulou)",
       "semTempo": "Sem tempo oficial",
-      "notaDetalhe": "Só contam as voltas válidas com o tempo oficial do jogo. A análise curva a curva chega em breve."
+      "notaDetalhe": "Só contam as voltas válidas com o tempo oficial do jogo. As curvas são numeradas pela ordem na volta.",
+      "curvas": {
+        "titulo": "Curva a curva",
+        "texto": "Tempo ganho (−) ou perdido (+) no trecho de cada curva (da frenagem à saída), comparado com a mesma curva na volta de referência que o engenheiro usava naquele momento (a melhor volta válida na mesma condição).",
+        "volta": "Volta",
+        "curva": "C{n}",
+        "ganhou": "ganhou tempo",
+        "perdeu": "perdeu tempo",
+        "igual": "igual",
+        "curvaLonga": "Curva {n}"
+      }
     },
     "nav": {
       "rotulo": "Minha conta",
