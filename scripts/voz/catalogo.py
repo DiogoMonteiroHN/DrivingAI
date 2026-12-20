@@ -46,6 +46,7 @@ ALGARISMOS = range(10)  # décimas/centésimas/milésimas, um algarismo por peda
 FALTA_SEGUNDOS = range(1, 11)  # "tens dois segundos para encontrar" (mais: summary.to_find.many)
 VOLTAS_RESUMO = range(1, 121)  # sessões longas podem passar das 60 voltas
 VARIACAO = range(3, 31)  # cansaço (passo 3.11): 0,3 a 3,0 s, em décimas
+DUELO = range(1, 31)  # duelo com colega (3.12): 0,1 a 3,0 s, em décimas
 
 PASTA_FONTES = PASTA_CATALOGO / "fontes"
 LOCALES = RAIZ / "agent" / "voice" / "locales.yaml"
@@ -64,6 +65,8 @@ MODELOS_OBRIGATORIOS = (
     "summary.to_find.s.one",
     "fatigue.var.d", "fatigue.var.s1", "fatigue.var.s", "fatigue.var.s1d", "fatigue.var.s1d1",
     "fatigue.var.sd", "fatigue.var.sd1",
+    "duel.gain.d1", "duel.gain.d", "duel.gain.s1", "duel.gain.s", "duel.gain.s1d1", "duel.gain.s1d",
+    "duel.gain.sd1", "duel.gain.sd",
 )
 
 
@@ -194,6 +197,18 @@ def frases(lingua: str) -> list[tuple[str, str]]:
             chave = "fatigue.var." + ("s1" if s_ == 1 else "s") + ("d1" if d_ == 1 else "d")
         sn, dn = lg.extenso(s_), lg.extenso(d_)
         out.append((f"fatigue.var.{n}", t[chave].format(
+            sn=sn, sm=antes_de_nome(sn, lg.codigo), dn=dn, df=feminino(dn, lg.codigo))))
+    # Duelo: corner.N + duel.mate_gains + duel.gain.N (N em décimas).
+    for n in DUELO:
+        s_, d_ = divmod(n, 10)
+        if s_ == 0:
+            chave = "duel.gain.d1" if d_ == 1 else "duel.gain.d"
+        elif d_ == 0:
+            chave = "duel.gain.s1" if s_ == 1 else "duel.gain.s"
+        else:
+            chave = "duel.gain." + ("s1" if s_ == 1 else "s") + ("d1" if d_ == 1 else "d")
+        sn, dn = lg.extenso(s_), lg.extenso(d_)
+        out.append((f"duel.gain.{n}", t[chave].format(
             sn=sn, sm=antes_de_nome(sn, lg.codigo), dn=dn, df=feminino(dn, lg.codigo))))
     out.extend(lg.fixas.items())
 

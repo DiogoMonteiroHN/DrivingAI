@@ -1073,6 +1073,37 @@ frases:
   - {id: fatigue.var.28, tipo: fim, texto: "dois segundos e oito décimas do que antes."}
   - {id: fatigue.var.29, tipo: fim, texto: "dois segundos e nove décimas do que antes."}
   - {id: fatigue.var.30, tipo: fim, texto: "três segundos do que antes."}
+  - {id: duel.gain.1, tipo: fim, texto: "uma décima."}
+  - {id: duel.gain.2, tipo: fim, texto: "duas décimas."}
+  - {id: duel.gain.3, tipo: fim, texto: "três décimas."}
+  - {id: duel.gain.4, tipo: fim, texto: "quatro décimas."}
+  - {id: duel.gain.5, tipo: fim, texto: "cinco décimas."}
+  - {id: duel.gain.6, tipo: fim, texto: "seis décimas."}
+  - {id: duel.gain.7, tipo: fim, texto: "sete décimas."}
+  - {id: duel.gain.8, tipo: fim, texto: "oito décimas."}
+  - {id: duel.gain.9, tipo: fim, texto: "nove décimas."}
+  - {id: duel.gain.10, tipo: fim, texto: "um segundo."}
+  - {id: duel.gain.11, tipo: fim, texto: "um segundo e uma décima."}
+  - {id: duel.gain.12, tipo: fim, texto: "um segundo e duas décimas."}
+  - {id: duel.gain.13, tipo: fim, texto: "um segundo e três décimas."}
+  - {id: duel.gain.14, tipo: fim, texto: "um segundo e quatro décimas."}
+  - {id: duel.gain.15, tipo: fim, texto: "um segundo e cinco décimas."}
+  - {id: duel.gain.16, tipo: fim, texto: "um segundo e seis décimas."}
+  - {id: duel.gain.17, tipo: fim, texto: "um segundo e sete décimas."}
+  - {id: duel.gain.18, tipo: fim, texto: "um segundo e oito décimas."}
+  - {id: duel.gain.19, tipo: fim, texto: "um segundo e nove décimas."}
+  - {id: duel.gain.20, tipo: fim, texto: "dois segundos."}
+  - {id: duel.gain.21, tipo: fim, texto: "dois segundos e uma décima."}
+  - {id: duel.gain.22, tipo: fim, texto: "dois segundos e duas décimas."}
+  - {id: duel.gain.23, tipo: fim, texto: "dois segundos e três décimas."}
+  - {id: duel.gain.24, tipo: fim, texto: "dois segundos e quatro décimas."}
+  - {id: duel.gain.25, tipo: fim, texto: "dois segundos e cinco décimas."}
+  - {id: duel.gain.26, tipo: fim, texto: "dois segundos e seis décimas."}
+  - {id: duel.gain.27, tipo: fim, texto: "dois segundos e sete décimas."}
+  - {id: duel.gain.28, tipo: fim, texto: "dois segundos e oito décimas."}
+  - {id: duel.gain.29, tipo: fim, texto: "dois segundos e nove décimas."}
+  - {id: duel.gain.30, tipo: fim, texto: "três segundos."}
+  - {id: duel.mate_gains, tipo: meio, texto: "o teu colega ganha-te"}
   - {id: corner.lose_time, tipo: fim, texto: "perdes tempo aqui, segue a linha da referência."}
   - {id: corner.good, tipo: fim, texto: "muito bem, igual à referência."}
   - {id: delta.same, tipo: fim, texto: "igual à tua melhor volta."}
