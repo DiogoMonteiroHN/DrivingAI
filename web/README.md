@@ -16,6 +16,7 @@ Site público, painel do piloto e Super Admin: Next.js 16 (App Router), React 19
   2. Põe o nome em `painel.paginas` nos 4 dicionários.
   3. Escolhe o ícone em `src/app/[lang]/_painel/icones.tsx`.
 - **Moldura** (barra de cima, avisos, perfil, barra lateral): `src/app/[lang]/_painel/`. É usada pelos layouts de `conta/`, `admin/` e `ligar/`. Cada página continua a verificar a conta (`exigirConta`) ou o Super Admin (`exigirSuperAdmin`).
+- **Peças das páginas** (`_painel/blocos.tsx`): `Resumo`/`CartaoResumo` (cartões de resumo em cima), `Separadores` (links, com o estado no endereço, ex.: `?tipo=`, `?periodo=`) e `Cartao` (tabelas e listas). Usar sempre estas em vez de classes soltas.
 - **Novidades** (contadores e sino): funções do Supabase `minhas_novidades()`, `marcar_modulo_visto()` e `marcar_todos_avisos_lidos()`. São lidas uma vez por pedido (`_painel/dados.ts`). Os textos dos avisos estão em `painel.avisosTipos`.
 
 ## Comandos

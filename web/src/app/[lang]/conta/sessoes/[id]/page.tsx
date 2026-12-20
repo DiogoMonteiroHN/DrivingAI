@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { FUSO, hasLocale, HTML_LANG, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
+import { CircleCheck, Flag, Trophy } from "lucide-react";
+import { Cartao, CartaoResumo, Resumo } from "../../../_painel/blocos";
 import { escolherMapa } from "@/lib/mapa";
 import { grelhaMicrosetores } from "@/lib/microsetores";
 import { rotuloPista } from "@/lib/pistas";
@@ -64,16 +66,19 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
         <h1 id="titulo" className="font-titulo text-4xl font-bold">
           {JOGOS[s.jogo] ?? s.jogo} · {pid === null ? t.pistaDesconhecida : rotuloPista(s.pista, t.pistaId, lang, s.jogo)}
         </h1>
-        <Link href={`/${lang}/conta/sessoes`} className="w-fit underline">{t.voltar}</Link>
+        <Link href={`/${lang}/conta/sessoes`} className="inline-flex min-h-11 w-fit items-center underline">{t.voltar}</Link>
         <p className="text-texto-2">
           {tipos[s.tipo_sessao] ?? s.tipo_sessao} · {t.quando}: {fmtData.format(new Date(s.created_at))}
         </p>
-        <p className="text-lg">
-          {t.melhor}: <span className="font-titulo text-2xl tabular-nums text-roxo">{tempoVolta(melhor, sep)}</span>
-        </p>
+        <Resumo>
+          <CartaoResumo icone={Trophy} cor="roxo" rotulo={t.melhor} valor={tempoVolta(melhor, sep)} valorNaCor />
+          <CartaoResumo icone={Flag} cor="texto-2" rotulo={t.resumo.voltas} valor={String(voltas.length)} />
+          <CartaoResumo icone={CircleCheck} cor="verde" rotulo={t.resumo.validas} valor={String(voltas.filter((v) => v.valida).length)} />
+        </Resumo>
         {voltas.length === 0 ? (
           <p>{t.semVoltas}</p>
         ) : (
+          <Cartao>
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
             <table className="w-full text-left">
               <caption className="sr-only">{t.voltas}</caption>
@@ -104,6 +109,7 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
               </tbody>
             </table>
           </div>
+          </Cartao>
         )}
         <MapaPista escolhido={escolherMapa(voltas)} t={t.mapa} />
         <GrelhaMicrosetores g={grelhaMicrosetores(voltas)} t={t.microsetores} sep={sep} />
