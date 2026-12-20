@@ -1033,31 +1033,85 @@ fn race_session(laps: u8, ideal: u8, latest: u8) -> Vec<u8> {
     b
 }
 
+/// Na grelha: volta 1, antes da linha, parado (ou a `kmh`).
+fn on_grid(p: &mut Pipeline, kmh: f32, now: u64) {
+    p.on_datagram(&lap_data(1, -50.0, 0, 0), now);
+    p.on_datagram(&telemetry(kmh, 0.0, 0.0, 1, 0.0), now);
+}
+
+fn lights(code: &[u8; 4]) -> Vec<u8> {
+    let mut b = header(3);
+    b.extend(code);
+    b.push(2);
+    b.resize(45, 0);
+    b
+}
+
 #[test]
 fn race_plan_is_said_once_on_the_grid_before_the_lights() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    // Só a sessão (a app abriu agora): sem telemetria não se sabe se está parado.
     p.on_datagram(&race_session(28, 12, 16), 0);
+    assert!(p.take_briefing().is_empty(), "sem telemetria, nada");
+    on_grid(&mut p, 0.0, 100);
+    p.on_datagram(&race_session(28, 12, 16), 200);
     let plano = p.take_briefing();
     assert_eq!(plano.len(), 1);
     assert!(
-        plano[0].starts_with("Plano de corrida: 28 voltas. Uma paragem: o ideal é na volta 12"),
+        plano[0]
+            .starts_with("Plano de corrida: 28 voltas. Janela de paragem: o ideal é na volta 12"),
         "{plano:?}"
     );
-    p.on_datagram(&race_session(28, 12, 16), 500);
+    p.on_datagram(&race_session(28, 12, 16), 700);
     assert!(p.take_briefing().is_empty(), "uma vez por sessão");
 
     // Os semáforos já começaram: não se diz.
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
-    let mut stlg = header(3);
-    stlg.extend(b"STLG");
-    stlg.push(2);
-    stlg.resize(45, 0);
-    p.on_datagram(&stlg, 0);
+    on_grid(&mut p, 0.0, 0);
+    p.on_datagram(&lights(b"STLG"), 50);
     p.on_datagram(&race_session(28, 12, 16), 100);
     assert!(p.take_briefing().is_empty());
 
+    // A andar, ou já na volta 2 (a app abriu a meio da corrida): não se diz.
+    for (kmh, volta) in [(80.0, 1u8), (0.0, 2)] {
+        let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        p.on_datagram(&lap_data(volta, 100.0, 0, 0), 0);
+        p.on_datagram(&telemetry(kmh, 0.0, 0.0, 1, 0.0), 0);
+        p.on_datagram(&race_session(28, 12, 16), 100);
+        assert!(p.take_briefing().is_empty(), "{kmh} km/h, volta {volta}");
+    }
+
     // Treino: não há plano de corrida.
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
-    p.on_datagram(&session_of_type(1), 0);
+    on_grid(&mut p, 0.0, 0);
+    p.on_datagram(&session_of_type(1), 100);
     assert!(p.take_briefing().is_empty());
+}
+
+#[test]
+fn the_race_plan_is_cut_when_the_start_begins() {
+    for corte in ["luzes", "a andar"] {
+        let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        on_grid(&mut p, 0.0, 0);
+        p.on_datagram(&race_session(28, 12, 16), 100);
+        assert_eq!(p.take_briefing().len(), 1);
+        // A app diz-o (20 s de voz).
+        p.set_conversation_duration(100, std::time::Duration::from_secs(20));
+        assert!(!p.take_cut_conversation());
+        if corte == "luzes" {
+            p.on_datagram(&lights(b"LGOT"), 5_000);
+        } else {
+            p.on_datagram(&telemetry(30.0, 0.5, 0.0, 1, 0.0), 5_000);
+        }
+        assert!(p.take_cut_conversation(), "{corte}");
+        assert!(!p.take_cut_conversation(), "uma vez");
+    }
+    // Já acabou de falar: nada a cortar.
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    on_grid(&mut p, 0.0, 0);
+    p.on_datagram(&race_session(28, 12, 16), 100);
+    p.take_briefing();
+    p.set_conversation_duration(100, std::time::Duration::from_secs(2));
+    p.on_datagram(&lights(b"STLG"), 30_000);
+    assert!(!p.take_cut_conversation());
 }

@@ -451,10 +451,10 @@ pub fn race_plan(info: &RaceInfo) -> Option<String> {
     if ideal > 0 && ideal < info.total_laps {
         if ultima > ideal && ultima < info.total_laps {
             out.push(format!(
-                "Uma paragem: o ideal é na volta {ideal}, o mais tardar na volta {ultima}."
+                "Janela de paragem: o ideal é na volta {ideal}, o mais tardar na volta {ultima}."
             ));
         } else {
-            out.push(format!("Uma paragem, na volta {ideal}."));
+            out.push(format!("Janela de paragem: na volta {ideal}."));
         }
     }
     let mut previsao: Vec<(u8, u8, u8)> = info.forecast.clone();
@@ -466,9 +466,13 @@ pub fn race_plan(info: &RaceInfo) -> Option<String> {
         Some(_) if chuva_agora => {
             out.push("Começamos com chuva: atenção à aderência nas primeiras voltas.".into())
         }
-        Some((m, _, p)) => out.push(format!(
-            "A previsão dá chuva daqui a {m} minutos, {p} por cento. Plano B: se começar a chover, paramos para intermédios."
-        )),
+        Some((m, t, p)) => {
+            // Chuva forte ou tempestade (4, 5): pneus de chuva; chuva fraca: intermédios.
+            let pneus = if t >= 4 { "pneus de chuva" } else { "intermédios" };
+            out.push(format!(
+                "A previsão dá chuva daqui a {m} minutos, {p} por cento. Plano B: se começar a chover, paramos para {pneus}."
+            ))
+        }
         None if max_pct >= 30 => out.push(format!(
             "Há {max_pct} por cento de probabilidade de chuva: se começar, paramos para intermédios."
         )),
@@ -505,7 +509,7 @@ mod race_plan_tests {
     fn laps_window_and_dry_forecast() {
         assert_eq!(
             race_plan(&info()).unwrap(),
-            "Plano de corrida: 28 voltas. Uma paragem: o ideal é na volta 12, o mais tardar na volta 16. Sem chuva prevista."
+            "Plano de corrida: 28 voltas. Janela de paragem: o ideal é na volta 12, o mais tardar na volta 16. Sem chuva prevista."
         );
     }
 
@@ -515,8 +519,15 @@ mod race_plan_tests {
         i.forecast = vec![(15, 3, 70), (0, 2, 20), (5, 2, 40)];
         let t = race_plan(&i).unwrap();
         assert!(
-            t.contains("chuva daqui a 15 minutos, 70 por cento. Plano B"),
+            t.contains("chuva daqui a 15 minutos, 70 por cento. Plano B")
+                && t.ends_with("intermédios."),
             "{t}"
+        );
+        i.forecast = vec![(10, 4, 90)];
+        assert!(
+            race_plan(&i)
+                .unwrap()
+                .contains("paramos para pneus de chuva.")
         );
         i.forecast = vec![(0, 3, 80)];
         assert!(race_plan(&i).unwrap().contains("Começamos com chuva"));
@@ -542,7 +553,11 @@ mod race_plan_tests {
         i.pit_window = (30, 31);
         assert_eq!(race_plan(&i).unwrap(), "Plano de corrida: 28 voltas.");
         i.pit_window = (14, 0);
-        assert!(race_plan(&i).unwrap().contains("Uma paragem, na volta 14."));
+        assert!(
+            race_plan(&i)
+                .unwrap()
+                .contains("Janela de paragem: na volta 14.")
+        );
         i.total_laps = 2;
         assert_eq!(race_plan(&i), None);
     }
