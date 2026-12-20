@@ -946,3 +946,47 @@ fn the_game_ending_the_session_gives_the_final_summary_once() {
     // Já dito: o "resumo até agora" (jogo parado) não se repete.
     assert!(p.session_summary(false).is_empty());
 }
+
+/// Pacote de sessão com o estado do Safety Car e uma previsão (sessão do tipo 0).
+fn session_with(weather: u8, safety_car: u8, forecast: &[(u8, u8)]) -> Vec<u8> {
+    let mut b = session(weather, 30);
+    // Depois das 21 zonas de comissários (5 bytes cada, a partir do byte 48).
+    b[153] = safety_car;
+    b[155] = forecast.len() as u8;
+    for (i, &(min, w)) in forecast.iter().enumerate() {
+        let o = 156 + i * 8;
+        b[o] = 0; // m_sessionType igual ao da sessão (b[35] = 0)
+        b[o + 1] = min;
+        b[o + 2] = w;
+    }
+    b
+}
+
+#[test]
+fn safety_car_and_rain_are_announced_once() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut said = Vec::new();
+    let mut ouvir = |p: &mut Pipeline, b: Vec<u8>, t: u64| {
+        for dec in p.on_datagram(&b, t) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+            said.push(m.text);
+            // A voz diz a frase em meio segundo (como a app avisa o pipeline).
+            p.set_speech_duration(t, Duration::from_millis(500));
+        }
+    };
+    ouvir(&mut p, session_with(1, 0, &[(5, 1)]), 0);
+    ouvir(&mut p, session_with(1, 1, &[(5, 1)]), 1_000);
+    ouvir(&mut p, session_with(1, 1, &[(5, 1)]), 2_000);
+    ouvir(&mut p, session_with(1, 0, &[(10, 3)]), 60_000);
+    ouvir(&mut p, session_with(1, 0, &[(10, 3)]), 61_000);
+    ouvir(&mut p, session_with(1, 0, &[(10, 3)]), 75_000);
+    assert_eq!(
+        said,
+        [
+            "Safety Car.",
+            "Bandeira verde.",
+            "Chuva dentro de 10 minutos."
+        ],
+        "cada mudança uma vez"
+    );
+}

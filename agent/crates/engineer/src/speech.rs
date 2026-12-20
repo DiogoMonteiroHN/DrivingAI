@@ -15,6 +15,8 @@ pub fn pieces(text: &str) -> Option<Vec<String>> {
         vec![id.to_string()]
     } else if let Some(f) = fatigue(text) {
         f
+    } else if let Some(r) = rain_in(text) {
+        vec![r]
     } else {
         let (head, rest) = corner_prefix(text)?;
         let mut out = vec![head];
@@ -26,7 +28,7 @@ pub fn pieces(text: &str) -> Option<Vec<String>> {
 
 /// Frases inteiras gravadas como um só pedaço: as respostas aos pedidos por voz
 /// (`prefs::DriverPrefs::apply_command`).
-const FIXED: [(&str, &str); 23] = [
+const FIXED: [(&str, &str); 29] = [
     (
         "Entendido, digo-te antes de cada curva.",
         "prefs.before_corner",
@@ -59,10 +61,29 @@ const FIXED: [(&str, &str); 23] = [
     ("Modo poupar combustível.", "prefs.mode.poupar_combustivel"),
     ("Modo atacar.", "prefs.mode.atacar"),
     ("Modo defender.", "prefs.mode.defender"),
+    // Condições (`conditions`).
+    ("Safety Car.", "flag.safety_car"),
+    ("Virtual Safety Car.", "flag.vsc"),
+    ("Bandeira verde.", "flag.green"),
+    ("Começa a chover.", "rain.starting"),
+    ("Chuva forte.", "rain.heavy"),
+    ("A pista está a secar.", "rain.drying"),
 ];
 
 fn fixed(text: &str) -> Option<&'static str> {
     FIXED.iter().find(|(t, _)| *t == text).map(|(_, id)| *id)
+}
+
+/// "Chuva dentro de 5 minutos." → `rain.in.5` (`conditions`).
+fn rain_in(text: &str) -> Option<String> {
+    if text == "Chuva dentro de 1 minuto." {
+        return Some("rain.in.1".into());
+    }
+    let n = number(
+        text.strip_prefix("Chuva dentro de ")?
+            .strip_suffix(" minutos.")?,
+    )?;
+    (n > 1).then(|| format!("rain.in.{n}"))
 }
 
 /// Cansaço (`fatigue::fatigue_call`): "Nas últimas 5 voltas os tempos estão a variar mais
@@ -111,6 +132,7 @@ pub fn in_catalog(id: &str) -> bool {
         "gear.do" | "gear.brief" => step(1, 8, 1),
         // Décimas de segundo (0,3 a 3,0 s), como em `fatigue::fatigue_call`.
         "fatigue.var" => step(3, 30, 1),
+        "rain.in" => crate::conditions::MINUTOS_GRAVADOS.contains(&u8::try_from(n).unwrap_or(0)),
         _ => false,
     }
 }

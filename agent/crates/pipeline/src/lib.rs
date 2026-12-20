@@ -10,6 +10,7 @@
 use std::sync::Arc;
 
 use drivingai_core::{Lap, Sample};
+use drivingai_engineer::conditions::{Aviso, Condicoes, Previsao};
 use drivingai_engineer::{
     Arbiter, Condition, Decision, DriverPrefs, DrivingMode, DrivingState, LiveCoach, Message,
     Priority, PttEvent, PushToTalk, Topic, in_corner,
@@ -24,6 +25,8 @@ const MS_PER_CHAR: u64 = 65;
 pub struct Pipeline {
     tracker: F1SessionTracker,
     coach: LiveCoach,
+    /// Chuva e Safety Car (avisos ditos uma vez em cada mudança).
+    conditions: Condicoes,
     arbiter: Arbiter,
     prefs: DriverPrefs,
     hub: Arc<LiveHub>,
@@ -104,6 +107,10 @@ const MAX_TALK_EVENTS: usize = 64;
 pub const DEFAULT_TALK_ACTION: u8 = 1;
 /// Quanto tempo uma repetição pedida pelo piloto espera por uma reta (ms).
 const REPEAT_TTL_MS: u64 = 15_000;
+/// Quanto tempo um aviso de Safety Car ou bandeira pode esperar (ms): depois já não serve.
+const FLAG_TTL_MS: u64 = 10_000;
+/// Quanto tempo um aviso de chuva espera por uma reta (ms).
+const RAIN_TTL_MS: u64 = 45_000;
 
 /// Ponto da trajetória: (distância na volta, x, z).
 type PathPoint = (f32, f32, f32);
@@ -135,6 +142,7 @@ impl Pipeline {
         Self {
             tracker: F1SessionTracker::new(),
             coach: LiveCoach::new(),
+            conditions: Condicoes::new(),
             arbiter: Arbiter::new(),
             prefs,
             hub,
@@ -283,6 +291,39 @@ impl Pipeline {
             self.coach
                 .set_condition(Condition::from_f1(s.weather, s.track_temperature));
             self.track_id = Some(s.track_id);
+            let previsao: Vec<Previsao> = s
+                .weather_forecast
+                .iter()
+                .filter(|f| f.session_type == s.session_type)
+                .map(|f| Previsao {
+                    minutos: f.time_offset_min,
+                    tempo: f.weather,
+                })
+                .collect();
+            for aviso in self
+                .conditions
+                .on_session(s.weather, s.safety_car_status, &previsao)
+            {
+                let msg = match aviso {
+                    Aviso::Critico(t) => Message::new(
+                        "condicoes-bandeira",
+                        Topic::Safety,
+                        Priority::Critical,
+                        t,
+                        now_ms,
+                        FLAG_TTL_MS,
+                    ),
+                    Aviso::Importante(t) => Message::new(
+                        "condicoes-chuva",
+                        Topic::Safety,
+                        Priority::High,
+                        t,
+                        now_ms,
+                        RAIN_TTL_MS,
+                    ),
+                };
+                self.arbiter.push(msg, &self.prefs);
+            }
             let kind = SessionKind::from_f1(s.session_type);
             if kind != self.session_kind {
                 self.session_kind = kind;
@@ -590,6 +631,7 @@ impl Pipeline {
         self.end_summary.clear();
         self.generation = self.tracker.session_generation();
         let condition = self.coach.condition();
+        self.conditions = Condicoes::new();
         self.coach = LiveCoach::new();
         self.coach.set_condition(condition);
         self.arbiter.clear();
