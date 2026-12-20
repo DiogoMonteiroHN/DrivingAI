@@ -17,6 +17,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use drivingai_telemetry_f1::{PACKET_FORMAT_2026, parse_header};
+use drivingai_telemetry_iracing::{IracingSource, SourceState};
 
 pub mod devices;
 pub mod gpu;
@@ -146,13 +147,32 @@ pub fn run(o: &Options<'_>) -> Vec<Check> {
         disk_check(o.data_dir),
         udp_port_check(o.telemetry_port),
     ];
+    // iRacing: a memória partilhada do SDK (só no Windows; uma leitura, barata).
+    let iracing = cfg!(windows).then(|| {
+        let mut src = IracingSource::new();
+        let _ = src.poll();
+        src.state()
+    });
     let mut ouviu = o.game_heard;
     if out.last().is_some_and(|c| c.status == Status::Ok) && !o.wait_for_game.is_zero() {
         let h = listen_for_game(o.telemetry_port, o.wait_for_game);
         // Chegou alguma coisa (mesmo no formato errado): passou a firewall.
         ouviu = Some(h.datagrams > 0);
-        out.push(game_check(h, o.telemetry_port));
+        let nada = h.datagrams == 0;
+        out.push(if nada && iracing == Some(SourceState::Live) {
+            // Sem F1 porque se está a jogar iRacing: não é um aviso.
+            Check::new(
+                "game",
+                "Dados do jogo (telemetria)",
+                Status::Unknown,
+                "sem dados do F1 25: estás no iRacing",
+            )
+            .fix("Nada a fazer.")
+        } else {
+            game_check(h, o.telemetry_port)
+        });
     }
+    out.push(iracing_check(iracing));
     out.push(tcp_port_check(o.live_port));
     out.push(voice_check(o.voice_dir));
     out.push(cloud_check(o.cloud));
@@ -439,6 +459,44 @@ pub fn game_check(h: Heard, port: u16) -> Check {
         "sem dados (o jogo está aberto?)",
     )
     .fix(format!("Abre o jogo e entra numa sessão. {steps}"))
+}
+
+/// iRacing: a memória partilhada do iRacing SDK (`None` fora do Windows). O iRacing não
+/// precisa de configurar nada: o SDK está sempre ligado.
+pub fn iracing_check(state: Option<SourceState>) -> Check {
+    let title = "iRacing (telemetria)";
+    match state {
+        None => Check::new("iracing", title, Status::Unknown, "só existe no Windows")
+            .fix("Nada a fazer."),
+        Some(SourceState::Live) => Check::new(
+            "iracing",
+            title,
+            Status::Ok,
+            "a receber dados do iRacing",
+        ),
+        Some(SourceState::Waiting) => Check::new(
+            "iracing",
+            title,
+            Status::Unknown,
+            "o iRacing está aberto, sem carro em pista",
+        )
+        .fix("Entra num carro: o engenheiro começa quando saíres para a pista."),
+        Some(SourceState::Closed) => Check::new(
+            "iracing",
+            title,
+            Status::Unknown,
+            "o iRacing está fechado (só conta se jogas iRacing)",
+        )
+        .fix("Nada a fazer. Se jogas iRacing, abre-o: o LapsMate liga-se sozinho, sem configurar nada."),
+        Some(SourceState::Unsupported) => Check::new(
+            "iracing",
+            title,
+            Status::Fail,
+            "versão do iRacing que o LapsMate ainda não conhece",
+        )
+        .fix("Atualiza o LapsMate. Se já está atualizado, diz-nos em Reportar problema.")
+        .disables("engenheiro ao vivo no iRacing"),
+    }
 }
 
 /// A porta TCP do ecrã ao vivo está livre (só em 127.0.0.1).

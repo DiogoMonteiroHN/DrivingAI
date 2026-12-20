@@ -26,6 +26,8 @@ pub use licenca::{ContagemLicenca, ResumoLicenca};
 const MS_PER_CHAR: u64 = 65;
 
 pub struct Pipeline {
+    /// O jogo de onde vêm os pacotes (F1 25 por defeito).
+    source: Source,
     tracker: F1SessionTracker,
     coach: LiveCoach,
     /// Chuva e Safety Car (avisos ditos uma vez em cada mudança).
@@ -119,9 +121,50 @@ const PARADO_KMH: u16 = 5;
 /// (os flashbacks do jogo só recuam alguns segundos).
 const EMIT_AFTER_M: f32 = 800.0;
 
+/// O jogo de onde vêm os pacotes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Game {
+    #[default]
+    F1_25,
+    IRacing,
+}
+
+impl Game {
+    /// Id do jogo na cloud (coluna `jogo` das sessões).
+    pub fn id(self) -> &'static str {
+        match self {
+            Game::F1_25 => "f1-25",
+            Game::IRacing => "iracing",
+        }
+    }
+
+    /// Nome para mostrar ao piloto.
+    pub fn label(self) -> &'static str {
+        match self {
+            Game::F1_25 => "F1 25",
+            Game::IRacing => "iRacing",
+        }
+    }
+}
+
+/// De onde vêm os pacotes: o jogo e, nos jogos que não são o F1 25, os ids da pista e do
+/// carro (`pista:<id>`, `carro:<id>`; nunca nomes: os nomes atribuem-se na cloud).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Source {
+    pub game: Game,
+    pub track: Option<String>,
+    pub car: Option<String>,
+}
+
 /// Uma volta fechada, com o que é preciso para a guardar na cloud.
 #[derive(Debug, Clone)]
 pub struct ClosedLap {
+    /// Jogo da volta.
+    pub game: Game,
+    /// Pista para a cloud (`pista:<id do jogo>`), se se sabe.
+    pub track_key: Option<String>,
+    /// Carro para a cloud (`f1` no F1 25; `carro:<id do jogo>` nos outros), se se sabe.
+    pub car_key: Option<String>,
     /// Muda a cada sessão nova: as voltas com a mesma geração são da mesma sessão.
     pub generation: u32,
     pub lap: drivingai_core::Lap,
@@ -186,6 +229,7 @@ const PATH_STEP_M: f32 = 5.0;
 impl Pipeline {
     pub fn new(hub: Arc<LiveHub>, prefs: DriverPrefs, hz: u32) -> Self {
         Self {
+            source: Source::default(),
             tracker: F1SessionTracker::new(),
             coach: LiveCoach::new(),
             conditions: Condicoes::new(),
@@ -342,7 +386,23 @@ impl Pipeline {
         self.coach.condition()
     }
 
-    /// A sessão em curso (muda a cada sessão nova do jogo) e a pista dela, se já se sabe.
+    /// Pista para a cloud: no F1 25, o id do pacote de sessão; nos outros jogos, o da fonte.
+    fn track_key(&self) -> Option<String> {
+        match self.source.game {
+            Game::F1_25 => self.track_id.map(|t| format!("pista:{t}")),
+            _ => self.source.track.clone(),
+        }
+    }
+
+    fn car_key(&self) -> Option<String> {
+        match self.source.game {
+            Game::F1_25 => Some("f1".to_string()),
+            _ => self.source.car.clone(),
+        }
+    }
+
+    /// A sessão em curso (muda a cada sessão nova do jogo) e a pista dela, se já se sabe
+    /// (só no F1 25: os desafios por pista ainda só existem para ele).
     pub fn track_now(&self) -> Option<(u32, i8)> {
         self.track_id.map(|t| (self.generation, t))
     }
@@ -354,7 +414,26 @@ impl Pipeline {
             self.tracker.push_datagram(data);
             return Vec::new();
         };
-        match &packet {
+        self.on_packet(&packet, now_ms)
+    }
+
+    /// Diz de que jogo vêm os pacotes e os ids da pista e do carro (para a cloud). Um jogo
+    /// diferente do anterior começa uma sessão nova.
+    pub fn set_source(&mut self, source: Source) {
+        if source.game != self.source.game {
+            self.track_id = None;
+        }
+        self.source = source;
+    }
+
+    pub fn source(&self) -> &Source {
+        &self.source
+    }
+
+    /// Processa um pacote já lido: do F1 25 (por [`Self::on_datagram`]) ou traduzido de outro
+    /// jogo para os mesmos tipos (iRacing, ACC). Devolve o que o rádio deve dizer agora.
+    pub fn on_packet(&mut self, packet: &Packet, now_ms: u64) -> Vec<Decision> {
+        match packet {
             Packet::Motion(m) => {
                 if let Some(i) = m.header.player_index() {
                     let w = m.cars[i].world_position;
@@ -392,7 +471,7 @@ impl Pipeline {
             }
             _ => {}
         }
-        if let Packet::Session(s) = &packet {
+        if let Packet::Session(s) = packet {
             let antes = self.coach.condition();
             self.coach
                 .set_condition(Condition::from_f1(s.weather, s.track_temperature));
@@ -400,7 +479,10 @@ impl Pipeline {
                 // Outra condição (ex.: começou a chover): o ritmo é o das voltas desta.
                 self.update_rhythm();
             }
-            self.track_id = Some(s.track_id);
+            // Só o F1 25 diz a pista neste campo; os outros jogos dizem-na na fonte.
+            if self.source.game == Game::F1_25 {
+                self.track_id = Some(s.track_id);
+            }
             let previsao: Vec<Previsao> = s
                 .weather_forecast
                 .iter()
@@ -465,11 +547,11 @@ impl Pipeline {
                 }
             });
         }
-        if let Packet::Session(s) = &packet {
+        if let Packet::Session(s) = packet {
             self.follow_race_plan(s, now_ms);
         }
         // Semáforos acesos ou apagados: a partida começou, o plano já não se diz.
-        if let Packet::Event(e) = &packet
+        if let Packet::Event(e) = packet
             && matches!(e.event, Event::StartLights { .. } | Event::LightsOut)
         {
             if matches!(e.event, Event::LightsOut) {
@@ -482,7 +564,7 @@ impl Pipeline {
         }
         // Botão do volante (evento BUTN). Os botões antes da corrida podem vir com o ano e
         // os números de imagem a 0 (bug do F1 25): não se usam esses campos aqui.
-        if let Packet::Event(e) = &packet
+        if let Packet::Event(e) = packet
             && let Event::Buttons { status } = e.event
         {
             let down = buttons::is_udp_action_pressed(status, self.talk_action);
@@ -494,17 +576,17 @@ impl Pipeline {
             self.on_talk(ev, now_ms);
         }
         // Fim da sessão dito pelo jogo: resumo já (com as voltas ainda todas aqui).
-        if let Packet::Event(e) = &packet
+        if let Packet::Event(e) = packet
             && matches!(e.event, Event::SessionEnded)
         {
             self.flush_closed_laps();
             self.end_summary = self.session_summary(true);
         }
-        let closed = self.tracker.push(&packet).cloned();
+        let closed = self.tracker.push(packet).cloned();
         if self.tracker.session_generation() != self.generation {
             self.new_session();
         }
-        self.licenca.on_packet(&packet);
+        self.licenca.on_packet(packet);
         if let Some(fb) = self.tracker.take_flashback() {
             self.undo_until(fb.lap, fb.distance_m);
         }
@@ -531,6 +613,9 @@ impl Pipeline {
                 None => Vec::new(),
             };
             self.held_lap = Some(ClosedLap {
+                game: self.source.game,
+                track_key: self.track_key(),
+                car_key: self.car_key(),
                 generation: self.generation,
                 corners,
                 lap: lap.clone(),
@@ -896,6 +981,11 @@ impl Pipeline {
     pub fn flush_closed_laps(&mut self) {
         if let Some(h) = self.held_lap.take() {
             self.emit_closed(h);
+        }
+        // A licença só se conta no F1 25: nos outros jogos ainda não há os eventos de
+        // contacto, saída de pista e penalização, e zeros diriam "sessão limpa" sem o ser.
+        if self.source.game != Game::F1_25 {
+            return;
         }
         let r = self.licenca.resumo();
         match self.licenca_fim.last_mut() {

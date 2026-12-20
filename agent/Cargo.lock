@@ -299,10 +299,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "drivingai-shm"
+version = "0.1.0"
+dependencies = [
+ "winsafe",
+]
+
+[[package]]
 name = "drivingai-syscheck"
 version = "0.1.0"
 dependencies = [
  "drivingai-telemetry-f1",
+ "drivingai-telemetry-iracing",
  "serde_json",
  "sysinfo",
  "winreg",
@@ -311,6 +319,15 @@ dependencies = [
 [[package]]
 name = "drivingai-telemetry-f1"
 version = "0.1.0"
+
+[[package]]
+name = "drivingai-telemetry-iracing"
+version = "0.1.0"
+dependencies = [
+ "drivingai-session",
+ "drivingai-shm",
+ "drivingai-telemetry-f1",
+]
 
 [[package]]
 name = "drivingai-tts"
@@ -1707,6 +1724,12 @@ dependencies = [
  "cfg-if",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "winsafe"
+version = "0.0.29"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9ef0ffc427f045c0cc9ebffd6f4f91153dcd2a1547b5c3c29ee3f541e16e95c6"
 
 [[package]]
 name = "zeroize"

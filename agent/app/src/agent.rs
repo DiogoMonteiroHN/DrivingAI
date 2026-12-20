@@ -13,12 +13,21 @@ use drivingai_audio::{Speaker, Voice};
 use drivingai_diag::Log;
 use drivingai_engineer::{Decision, DriverPrefs, DrivingMode, PttEvent, speech};
 use drivingai_live::{LiveConfig, LiveHub, LiveServer};
-use drivingai_pipeline::Pipeline;
+use drivingai_pipeline::{Game, Pipeline, Source};
 use drivingai_telemetry_f1::DEFAULT_UDP_PORT;
+use drivingai_telemetry_iracing::{IracingSource, SourceState};
 use drivingai_voice::{Library, Speech};
 
 /// Margem para a voz gerada na hora (arranque e ritmo estimado).
 const GENERATED_MARGIN: Duration = Duration::from_millis(1_500);
+
+/// Espera por um datagrama do F1 quando nenhum jogo de memória partilhada está aberto.
+const UDP_WAIT: Duration = Duration::from_millis(250);
+/// Com o iRacing aberto, o ciclo acorda a cada 10 ms para ler a memória (o SDK escreve a
+/// 60 Hz; cada leitura sem amostra nova é barata).
+const SHM_TICK: Duration = Duration::from_millis(10);
+/// Com o iRacing fechado, procura-se de 2 em 2 s se abriu.
+const IRACING_LOOK_EVERY: Duration = Duration::from_secs(2);
 
 /// Sem pacotes há mais do que isto: o jogo não está a enviar.
 const GAME_TIMEOUT: Duration = Duration::from_secs(2);
@@ -80,6 +89,8 @@ fn write_atomic(path: &std::path::Path, text: &str) -> std::io::Result<()> {
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct Status {
     pub jogo_ligado: bool,
+    /// Que jogo está a enviar (nome próprio, igual em todas as línguas).
+    pub jogo: Option<&'static str>,
     /// Porta da telemetria ocupada ou outro problema a ouvir o jogo.
     pub erro_telemetria: Option<String>,
     pub volta: Option<u8>,
@@ -325,7 +336,7 @@ impl Agent {
                 return;
             }
         };
-        let _ = socket.set_read_timeout(Some(Duration::from_millis(250)));
+        let _ = socket.set_read_timeout(Some(UDP_WAIT));
         self.log.info(
             "telemetria",
             format!("à espera do jogo na porta {DEFAULT_UDP_PORT}"),
@@ -333,7 +344,12 @@ impl Agent {
         // Buffer grande: no Windows um datagrama maior do que o buffer dá erro.
         let mut buf = vec![0u8; 64 * 1024];
         let mut connected = false;
+        let mut iracing = IracingSource::new();
+        let mut iracing_next = Instant::now();
+        // Último pacote para o qual já se fez o "jogo parado há 1 min".
+        let mut flushed_for: Option<Instant> = None;
         loop {
+            self.poll_iracing(&mut iracing, &mut iracing_next, &socket);
             let got = socket.recv_from(&mut buf);
             // Preferências (também com o jogo a enviar 60 pacotes/s): compara com o lock,
             // escreve sem ele.
@@ -356,103 +372,16 @@ impl Agent {
                     }
                     s.last_packet = Some(Instant::now());
                     let n = n.min(drivingai_recording::MAX_DATAGRAM);
+                    if iracing.state() == SourceState::Live {
+                        // O iRacing está a enviar: um datagrama na porta do F1 é de outra app.
+                        continue;
+                    }
+                    if s.pipe.source().game != Game::F1_25 {
+                        s.pipe.set_source(Source::default());
+                        self.log.info("telemetria", "jogo: F1 25");
+                    }
                     let decs = s.pipe.on_datagram(&buf[..n], now_ms);
-                    // A partida começou com o plano de corrida ainda a falar: cala-o antes
-                    // de dizer o que vem a seguir (um aviso da partida não se corta).
-                    if s.pipe.take_cut_conversation() {
-                        self.speaker.stop();
-                        self.log
-                            .info("engenheiro", "plano de corrida cortado: partida");
-                    }
-                    for d in decs {
-                        let (Decision::Say(m) | Decision::Interrupt(m)) = d;
-                        let said = self.plan_speech(&mut s, &m.text);
-                        // Voz ES/EN e frase não gravada nessa língua: não se diz (a voz gerada
-                        // leria o texto português); fica contada para a tarefa das vozes.
-                        // O árbitro já a deu como dita: duração zero liberta-o já (senão
-                        // ficava calado o tempo estimado da frase). Limitação: o "repete" e o
-                        // ecrã ao vivo ainda mostram esta frase.
-                        if !s.voz_le_pt && matches!(said, Speech::Generated { .. }) {
-                            s.caladas = s.caladas.saturating_add(1);
-                            s.pipe.set_speech_duration(now_ms, Duration::ZERO);
-                            continue;
-                        }
-                        // A duração diz ao árbitro quando a voz acaba. A voz gerada demora
-                        // a começar e o ritmo dela é estimado: dar-lhe margem.
-                        let mut dur = said.duration();
-                        if matches!(said, Speech::Generated { .. }) {
-                            dur += GENERATED_MARGIN;
-                        }
-                        s.pipe.set_speech_duration(now_ms, dur);
-                        self.speaker.say(said);
-                        s.last_radio = m.text;
-                    }
-                    // Fim da sessão dito pelo jogo: o resumo (uma só mensagem, porque cada
-                    // frase nova cortaria a anterior).
-                    let resumo = s.pipe.take_end_summary();
-                    // O resumo e o plano de corrida são escritos em português: só com voz PT
-                    // até haver tradução.
-                    if !resumo.is_empty() && s.voz_le_pt {
-                        let texto = resumo.join(" ");
-                        let said = self.plan_conversation(&mut s, &texto);
-                        s.pipe.set_speech_duration(now_ms, said.duration());
-                        self.speaker.say(said);
-                        self.log.info("engenheiro", "resumo do fim da sessão");
-                        s.last_radio = texto;
-                    }
-                    // Plano de corrida antes da partida (não é tempo real: voz da conversa).
-                    // (Com o detalhe mínimo não se diz, como os outros briefings.)
-                    let minimo = s.pipe.prefs_mut().detail == drivingai_engineer::Detail::Minimal;
-                    for texto in s.pipe.take_briefing() {
-                        if minimo || !s.voz_le_pt {
-                            continue;
-                        }
-                        let said = self.plan_conversation(&mut s, &texto);
-                        s.pipe
-                            .set_conversation_duration(now_ms, said.duration() + GENERATED_MARGIN);
-                        self.speaker.say(said);
-                        self.log.info("engenheiro", "plano de corrida");
-                        s.last_radio = texto;
-                    }
-                    // Voltas fechadas: seguem para outra thread (comprimir e guardar nunca
-                    // atrasa a telemetria nem a voz). Fila cheia: perde-se essa volta.
-                    let fechadas = s.pipe.take_closed_laps();
-                    let resumos = s.pipe.take_licence_summaries();
-                    if !(fechadas.is_empty() && resumos.is_empty())
-                        && let Some(tx) = self
-                            .voltas
-                            .lock()
-                            .unwrap_or_else(PoisonError::into_inner)
-                            .as_ref()
-                    {
-                        for e in entregas(fechadas, resumos) {
-                            if !crate::voltas::entregar(tx, e) {
-                                self.log.warn(
-                                    "voltas",
-                                    "a fila de voltas parou: as voltas não se guardam",
-                                );
-                                break;
-                            }
-                        }
-                    }
-                    for ev in s.pipe.take_talk_events() {
-                        match ev {
-                            PttEvent::TalkStart => {
-                                s.listening = true;
-                                // O piloto vai falar: a voz cala-se, exceto um aviso crítico.
-                                if !s.pipe.saying_critical() {
-                                    self.speaker.stop();
-                                }
-                            }
-                            PttEvent::TalkEnd { .. } => s.listening = false,
-                            PttEvent::Stuck => {
-                                s.listening = false;
-                                self.log
-                                    .warn("botão", "botão para falar preso mais de 20 s");
-                            }
-                            PttEvent::Repeat => {}
-                        }
-                    }
+                    self.after_packet(&mut s, decs, now_ms);
                 }
                 Err(e) => {
                     // Erros que não são o tempo de espera (p. ex. ligação recusada no
@@ -472,9 +401,12 @@ impl Agent {
                     // Jogo parado há 1 min (fim da sessão, menus, jogo fechado): a última
                     // volta fechada já não volta atrás com um flashback; segue para a fila.
                     // (Não aos 2 s: no menu do flashback o jogo pode parar de enviar.)
+                    // Uma vez por paragem (com o iRacing aberto, o ciclo acorda a cada 10 ms).
                     if s.last_packet
                         .is_some_and(|t| t.elapsed() > FLUSH_LAPS_AFTER)
+                        && s.last_packet != flushed_for
                     {
+                        flushed_for = s.last_packet;
                         // O jogo parou de enviar (fim da sessão ou pausa longa): "resumo até
                         // agora", uma vez (numa só mensagem). Se o jogo voltar a meio, a
                         // primeira mensagem nova corta-o: é o que se quer.
@@ -496,6 +428,152 @@ impl Agent {
         }
     }
 
+    /// Depois de cada pacote (de qualquer jogo): diz o que o engenheiro decidiu, o resumo e o
+    /// plano de corrida, e manda as voltas fechadas para a fila.
+    fn after_packet(&self, s: &mut Inner, decs: Vec<Decision>, now_ms: u64) {
+        // A partida começou com o plano de corrida ainda a falar: cala-o antes
+        // de dizer o que vem a seguir (um aviso da partida não se corta).
+        if s.pipe.take_cut_conversation() {
+            self.speaker.stop();
+            self.log
+                .info("engenheiro", "plano de corrida cortado: partida");
+        }
+        for d in decs {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = d;
+            let said = self.plan_speech(s, &m.text);
+            // Voz ES/EN e frase não gravada nessa língua: não se diz (a voz gerada
+            // leria o texto português); fica contada para a tarefa das vozes.
+            // O árbitro já a deu como dita: duração zero liberta-o já (senão
+            // ficava calado o tempo estimado da frase). Limitação: o "repete" e o
+            // ecrã ao vivo ainda mostram esta frase.
+            if !s.voz_le_pt && matches!(said, Speech::Generated { .. }) {
+                s.caladas = s.caladas.saturating_add(1);
+                s.pipe.set_speech_duration(now_ms, Duration::ZERO);
+                continue;
+            }
+            // A duração diz ao árbitro quando a voz acaba. A voz gerada demora
+            // a começar e o ritmo dela é estimado: dar-lhe margem.
+            let mut dur = said.duration();
+            if matches!(said, Speech::Generated { .. }) {
+                dur += GENERATED_MARGIN;
+            }
+            s.pipe.set_speech_duration(now_ms, dur);
+            self.speaker.say(said);
+            s.last_radio = m.text;
+        }
+        // Fim da sessão dito pelo jogo: o resumo (uma só mensagem, porque cada
+        // frase nova cortaria a anterior).
+        let resumo = s.pipe.take_end_summary();
+        // O resumo e o plano de corrida são escritos em português: só com voz PT
+        // até haver tradução.
+        if !resumo.is_empty() && s.voz_le_pt {
+            let texto = resumo.join(" ");
+            let said = self.plan_conversation(s, &texto);
+            s.pipe.set_speech_duration(now_ms, said.duration());
+            self.speaker.say(said);
+            self.log.info("engenheiro", "resumo do fim da sessão");
+            s.last_radio = texto;
+        }
+        // Plano de corrida antes da partida (não é tempo real: voz da conversa).
+        // (Com o detalhe mínimo não se diz, como os outros briefings.)
+        let minimo = s.pipe.prefs_mut().detail == drivingai_engineer::Detail::Minimal;
+        for texto in s.pipe.take_briefing() {
+            if minimo || !s.voz_le_pt {
+                continue;
+            }
+            let said = self.plan_conversation(s, &texto);
+            s.pipe
+                .set_conversation_duration(now_ms, said.duration() + GENERATED_MARGIN);
+            self.speaker.say(said);
+            self.log.info("engenheiro", "plano de corrida");
+            s.last_radio = texto;
+        }
+        // Voltas fechadas: seguem para outra thread (comprimir e guardar nunca
+        // atrasa a telemetria nem a voz). Fila cheia: perde-se essa volta.
+        let fechadas = s.pipe.take_closed_laps();
+        let resumos = s.pipe.take_licence_summaries();
+        if !(fechadas.is_empty() && resumos.is_empty())
+            && let Some(tx) = self
+                .voltas
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .as_ref()
+        {
+            for e in entregas(fechadas, resumos) {
+                if !crate::voltas::entregar(tx, e) {
+                    self.log
+                        .warn("voltas", "a fila de voltas parou: as voltas não se guardam");
+                    break;
+                }
+            }
+        }
+        for ev in s.pipe.take_talk_events() {
+            match ev {
+                PttEvent::TalkStart => {
+                    s.listening = true;
+                    // O piloto vai falar: a voz cala-se, exceto um aviso crítico.
+                    if !s.pipe.saying_critical() {
+                        self.speaker.stop();
+                    }
+                }
+                PttEvent::TalkEnd { .. } => s.listening = false,
+                PttEvent::Stuck => {
+                    s.listening = false;
+                    self.log
+                        .warn("botão", "botão para falar preso mais de 20 s");
+                }
+                PttEvent::Repeat => {}
+            }
+        }
+    }
+
+    /// iRacing (memória partilhada do SDK): com o simulador fechado só se procura de 2 em
+    /// 2 s; aberto, lê-se a cada volta do ciclo (o ciclo passa a acordar a cada 10 ms).
+    fn poll_iracing(&self, src: &mut IracingSource, next: &mut Instant, socket: &UdpSocket) {
+        let before = src.state();
+        if before == SourceState::Closed && Instant::now() < *next {
+            return;
+        }
+        let poll = src.poll();
+        let after = src.state();
+        if after != before {
+            let open = after != SourceState::Closed;
+            if open != (before != SourceState::Closed) {
+                let _ = socket.set_read_timeout(Some(if open { SHM_TICK } else { UDP_WAIT }));
+            }
+            match after {
+                SourceState::Live => self.log.info("telemetria", "jogo: iRacing"),
+                SourceState::Unsupported => self.log.warn(
+                    "telemetria",
+                    "o iRacing está aberto mas a versão do SDK não é a que conhecemos",
+                ),
+                SourceState::Closed => self.log.info("telemetria", "o iRacing fechou"),
+                _ => {}
+            }
+        }
+        if after == SourceState::Closed {
+            *next = Instant::now() + IRACING_LOOK_EVERY;
+        }
+        if poll.packets.is_empty() {
+            return;
+        }
+        let mut s = self.lock();
+        let source = Source {
+            game: Game::IRacing,
+            track: poll.identity.track,
+            car: poll.identity.car,
+        };
+        if *s.pipe.source() != source {
+            s.pipe.set_source(source);
+        }
+        s.last_packet = Some(Instant::now());
+        let now_ms = s.started.elapsed().as_millis() as u64;
+        for p in &poll.packets {
+            let decs = s.pipe.on_packet(p, now_ms);
+            self.after_packet(&mut s, decs, now_ms);
+        }
+    }
+
     pub fn status(&self) -> Status {
         let perf = *self.perf.lock().unwrap_or_else(PoisonError::into_inner);
         let mut s = self.lock();
@@ -504,6 +582,7 @@ impl Agent {
         let jogo_ligado = s.last_packet.is_some_and(|t| t.elapsed() <= GAME_TIMEOUT);
         Status {
             jogo_ligado,
+            jogo: jogo_ligado.then(|| s.pipe.source().game.label()),
             erro_telemetria: s.udp_error.clone(),
             volta: jogo_ligado.then_some(snap.lap),
             alvo_ms: snap.target_ms,
