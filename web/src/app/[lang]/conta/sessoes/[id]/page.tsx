@@ -32,7 +32,7 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
   if (error) {
     return (
       <>
-        <Cabecalho lang={lang} d={d} />
+        <Cabecalho lang={lang} d={d} atual="conta" />
         <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
           <p role="alert">{t.erro}</p>
         </main>
@@ -50,7 +50,7 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
   const tipos = t.tipos as Record<string, string>;
   return (
     <>
-      <Cabecalho lang={lang} d={d} />
+      <Cabecalho lang={lang} d={d} atual="conta" />
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
         <h1 id="titulo" className="font-titulo text-4xl font-bold">
           {JOGOS[s.jogo] ?? s.jogo} · {pid === null ? t.pistaDesconhecida : t.pistaId.replace("{id}", String(pid))}

@@ -38,7 +38,7 @@ export default async function Sessoes({ params }: PageProps<"/[lang]/conta/sesso
   const tipos = t.tipos as Record<string, string>;
   return (
     <>
-      <Cabecalho lang={lang} d={d} />
+      <Cabecalho lang={lang} d={d} atual="conta" />
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
         <h1 id="titulo" className="font-titulo text-4xl font-bold">{t.titulo}</h1>
         <NavConta lang={lang} atual="sessoes" t={d.conta.nav} />

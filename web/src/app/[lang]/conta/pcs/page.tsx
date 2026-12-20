@@ -38,7 +38,7 @@ export default async function MeusPcs({ params, searchParams }: PageProps<"/[lan
   const paises = new Intl.DisplayNames([loc], { type: "region" });
   return (
     <>
-      <Cabecalho lang={lang} d={d} />
+      <Cabecalho lang={lang} d={d} atual="conta" />
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
         <h1 className="font-titulo text-4xl font-bold">{t.titulo}</h1>
         <NavConta lang={lang} atual="pcs" t={d.conta.nav} />
