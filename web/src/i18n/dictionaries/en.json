@@ -402,8 +402,12 @@
           "pais": "We're not available in that country yet.",
           "sessao": "Your session has ended. Sign in again.",
           "erro": "We couldn't create the account. Please try again.",
-          "idade": "You must be at least 16 to create an account."
-        }
+          "idade": "You must be at least 16 to create an account.",
+          "termos": "To create an account you must accept the Terms of Use and the Privacy Policy."
+        },
+        "aceito": "I have read and accept the {termos} and the {privacidade}.",
+        "termos": "Terms of Use",
+        "privacidade": "Privacy Policy"
       }
     },
     "protecao": {
@@ -501,6 +505,13 @@
         }
       },
       "nota": "Based on your last 100 sessions with laps sent by the app (a programme done in an older session goes back to not done). Only valid, fully measured laps with the game's official time count; in and out laps don't. The ideal lap comes from the session's mini-sector grid. \"In the works\" programmes can't be checked from session data yet."
+    },
+    "aceitarTermos": {
+      "titulo": "Terms and Privacy",
+      "texto": "To keep using LapsMate, please read and accept the Terms of Use and the Privacy Policy.",
+      "continuar": "Accept and continue",
+      "erro": "Couldn't save. Try again.",
+      "falta": "Tick the box to continue."
     }
   },
   "painel": {

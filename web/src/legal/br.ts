@@ -1,0 +1,223 @@
+import type { TextosLegais } from "./tipos";
+
+// PT-BR (a partir do texto base PT-PT). Rascunho por rever por um jurista.
+export const br: TextosLegais = {
+  rascunho:
+    "Rascunho a ser revisado por um advogado. Este texto ainda não foi validado juridicamente e pode mudar antes do lançamento. Os campos entre [ ] ainda não foram preenchidos.",
+  versao: "Versão {VERSAO} (rascunho)",
+  marcadores: {
+    EMPRESA: "[NOME DA EMPRESA]",
+    NIF: "[NÚMERO FISCAL]",
+    MORADA: "[ENDEREÇO DA SEDE]",
+    EMAIL: "[E-MAIL DE CONTATO]",
+    EMAIL_PRIVACIDADE: "[E-MAIL DE PRIVACIDADE]",
+    RAL: "[ENTIDADE DE RESOLUÇÃO ALTERNATIVA DE LITÍGIOS]",
+  },
+  nav: { termos: "Termos de Uso", privacidade: "Política de Privacidade", cookies: "Política de Cookies", rotulo: "Documentos legais" },
+
+  termos: {
+    titulo: "Termos de Uso",
+    resumo: "As regras para usar o LapsMate: o que é o serviço, o que você pode e não pode fazer, e os seus direitos.",
+    secoes: [
+      { t: "1. Quem somos", p: ["O LapsMate é um serviço de {EMPRESA}, número fiscal {NIF}, com sede em {MORADA} (\"nós\"). Contato: {EMAIL}."] },
+      {
+        t: "2. Aceitação",
+        p: [
+          "Ao criar uma conta, você aceita estes Termos e a Política de Privacidade. Guardamos na sua conta a versão que você aceitou e a data.",
+          "Se mudarmos algo importante, avisaremos no site ou por e-mail antes de a mudança entrar em vigor e pediremos que você aceite a nova versão.",
+        ],
+      },
+      {
+        t: "3. O serviço",
+        p: [
+          [
+            "Um aplicativo para Windows que lê a telemetria que os jogos compatíveis publicam (hoje, o F1 25) e dá orientações por voz enquanto você dirige, com uma tela ao vivo que roda só no seu PC.",
+            "Um site com as suas sessões, voltas, curva a curva, desafios, programas de treino, licença do piloto, biblioteca de setups da comunidade e, nos planos pagos, o debrief com o engenheiro.",
+          ],
+          "O LapsMate é uma ferramenta de treino para simuladores. As orientações são sugestões: você é responsável pela sua pilotagem, pelo seu equipamento e por cumprir as regras de cada jogo, servidor ou liga.",
+          "O aplicativo nunca lê nem altera a memória dos jogos: usa só a telemetria que eles publicam.",
+          "Não somos afiliados ao Formula One Group, à FIA, à EA, à iRacing, à Kunos Simulazioni nem a outros titulares. Os nomes dos jogos servem só para indicar compatibilidade.",
+        ],
+      },
+      {
+        t: "4. A sua conta",
+        p: [
+          [
+            "Você precisa ter pelo menos 16 anos.",
+            "Por enquanto, o serviço só está disponível para quem mora num país da União Europeia ou no Brasil.",
+            "Os dados informados no cadastro precisam ser verdadeiros. A conta é pessoal.",
+            "Você entra com um link enviado para o seu e-mail (não há senha) e pode ativar o segundo fator de autenticação. Você é responsável por manter seguro o acesso ao seu e-mail.",
+          ],
+        ],
+      },
+      {
+        t: "5. Planos e pagamentos",
+        p: [
+          "O plano grátis está disponível. Os planos pagos (Pro e Equipe) e os pagamentos ainda não estão abertos.",
+          "Antes de abrirem, estes Termos serão atualizados com os preços, a renovação, o cancelamento e o seu direito de arrependimento, e você precisará aceitá-los antes de pagar.",
+        ],
+      },
+      {
+        t: "6. O engenheiro com inteligência artificial",
+        p: [
+          "O debrief no site usa um modelo de inteligência artificial para responder. As respostas são geradas automaticamente a partir dos dados das suas sessões e podem estar erradas: confirme as sugestões de setup na pista antes de confiar nelas.",
+          "As orientações na pista são feitas por regras no aplicativo, a partir da telemetria, e também podem errar.",
+        ],
+      },
+      {
+        t: "7. Uso aceitável",
+        p: [
+          "Você não pode: usar o serviço para trapacear ou violar as regras dos jogos; tentar acessar dados de outros usuários; atacar ou sobrecarregar o serviço; fazer engenharia reversa do serviço na nuvem; revender o acesso; compartilhar setups, textos ou nomes ilegais, ofensivos ou de terceiros sem direito.",
+        ],
+      },
+      {
+        t: "8. O que você compartilha",
+        p: [
+          "Os setups que você compartilha na biblioteca e o cartão público da sua licença (se você ativá-lo) continuam sendo seus. Você nos dá uma licença gratuita para mostrá-los no serviço, com o seu nome público, enquanto estiverem compartilhados.",
+          "Você pode retirar um setup compartilhado ou tornar a licença privada a qualquer momento.",
+        ],
+      },
+      {
+        t: "9. Licença do piloto",
+        p: ["A licença do piloto e os seus indicadores são calculados automaticamente a partir das suas sessões. São indicadores de treino, sem valor oficial em nenhuma federação ou competição."],
+      },
+      {
+        t: "10. Software e marca",
+        p: ["O código do aplicativo está publicado sob a licença FSL-1.1-ALv2. O nome LapsMate, o logotipo e a identidade visual são nossos. O serviço na nuvem é nosso."],
+      },
+      {
+        t: "11. Disponibilidade",
+        p: ["Fazemos o possível para o serviço estar sempre disponível, mas pode haver interrupções (manutenção, falhas ou atualizações dos jogos que mudem a telemetria). Não controlamos os jogos nem o que eles publicam."],
+      },
+      {
+        t: "12. Responsabilidade",
+        p: ["Na medida permitida por lei, não somos responsáveis por resultados em corridas, perda de pontos ou ratings nos jogos, sanções de terceiros ou danos indiretos. Nada nestes Termos limita os direitos que a lei garante a você como consumidor, incluindo o Código de Defesa do Consumidor."],
+      },
+      {
+        t: "13. Fim da conta",
+        p: [
+          "Você pode pedir que excluamos a sua conta a qualquer momento, escrevendo para {EMAIL_PRIVACIDADE} (o botão para fazer isso sozinho ainda não existe).",
+          "Podemos suspender ou encerrar contas que violem estes Termos, avisando você quando for possível.",
+        ],
+      },
+      {
+        t: "14. Lei aplicável e conflitos",
+        p: [
+          "Estes Termos são regidos pela lei portuguesa, sem prejuízo das normas que protegem você como consumidor no país onde mora.",
+          "Em caso de conflito de consumo, você pode recorrer a uma entidade de resolução alternativa de litígios: {RAL}. No Brasil, você também pode usar o consumidor.gov.br e o Procon do seu estado.",
+        ],
+      },
+    ],
+  },
+
+  privacidade: {
+    titulo: "Política de Privacidade",
+    resumo: "Que dados guardamos, para quê, quem os vê, por quanto tempo e como você exerce os seus direitos.",
+    secoes: [
+      { t: "1. Controlador dos dados", p: ["{EMPRESA}, número fiscal {NIF}, {MORADA}. Contato para privacidade: {EMAIL_PRIVACIDADE}."] },
+      {
+        t: "2. Que dados guardamos",
+        p: [
+          [
+            "Conta: o seu e-mail (para você entrar com um link), nome, sobrenome, data de nascimento (para confirmar que você tem 16 anos; não pode ser alterada depois), nome público, idioma e endereço (país, rua, número, complemento, CEP, cidade e estado). O endereço serve para confirmar que você está num país onde o serviço está disponível.",
+            "Sessões enviadas pelo aplicativo, se você conectar a conta: jogo, pista, carro, tipo de sessão e condições; por volta, os tempos, os setores, se é válida, os microssetores e o traçado; um arquivo por volta com a distância, o tempo, a velocidade, o acelerador, o freio, o volante e a marcha; medidas por curva; o setup do carro; e um resumo da sessão (quilômetros, incidentes, contatos, saídas de pista, punições).",
+            "Preferências do engenheiro (quando e como ele fala) e os PCs conectados à conta (país aproximado, versão do aplicativo e data).",
+            "Debrief: as mensagens que você escreve ao engenheiro, as respostas dele e as decisões combinadas.",
+            "Pedidos de um idioma novo: o idioma, o país e o comentário que você deixar.",
+            "Relatórios de erro do aplicativo: um identificador aleatório do PC, a versão do aplicativo e do sistema, o tipo e a mensagem do erro, a descrição que você escrever e o registro técnico dos últimos minutos, limpos de dados pessoais antes do envio. São enviados automaticamente; ainda não há opção para desativá-los (se não quiser enviá-los, escreva para nós).",
+            "Proteção contra abusos: para limitar pedidos, guardamos o IP e o e-mail apenas na forma de um código irreversível (hash com chave secreta, que muda todos os dias), durante um ou dois dias.",
+          ],
+          "Não guardamos áudio. Não temos senhas. Ainda não tratamos pagamentos nem dados de faturamento. Não usamos cookies de publicidade nem de estatística (veja a Política de Cookies).",
+        ],
+      },
+      {
+        t: "3. Para que usamos e com que base legal",
+        p: [
+          [
+            "Prestar o serviço (conta, análise das sessões, voz do engenheiro, debrief, licença, equipe, biblioteca de setups): execução de contrato (RGPD, art. 6.º, n.º 1, b; LGPD, art. 7.º, V).",
+            "Confirmar a idade e o país: execução de contrato e cumprimento de obrigação legal.",
+            "Segurança, prevenção de abusos e correção de erros do aplicativo: legítimo interesse (RGPD, art. 6.º, n.º 1, f; LGPD, art. 7.º, IX).",
+          ],
+          "Não fazemos publicidade personalizada nem vendemos dados.",
+        ],
+      },
+      {
+        t: "4. Quem vê os seus dados",
+        p: [
+          [
+            "Você.",
+            "Colegas de equipe: enquanto estiverem na mesma equipe, veem o seu nome público, as suas sessões, voltas, telemetria, curvas e progresso feitos desde que estão juntos. O nome real nunca.",
+            "Qualquer pessoa: os setups que você compartilhar na biblioteca (com o seu nome público) e o cartão da sua licença, se você torná-lo público.",
+            "A nossa equipe de administração, só no que for necessário para o serviço, com segundo fator de autenticação obrigatório.",
+          ],
+          "Prestadores de serviços que tratam dados em nosso nome:",
+          [
+            "Supabase: banco de dados, autenticação e envio dos e-mails com o link de entrada.",
+            "Vercel: hospedagem do site.",
+            "Cloudflare (Turnstile): verificação antirrobô nas páginas de entrar e de cadastro; recebe dados técnicos do seu navegador.",
+            "komoot (Photon): recebe só o código postal e a cidade, para validar o endereço na União Europeia.",
+            "ViaCEP: recebe só o CEP, para validar o endereço no Brasil.",
+            "Anthropic: gera as respostas do debrief; recebe os dados da sessão e a conversa, sem o seu nome nem o seu e-mail.",
+            "ElevenLabs: gera a voz do engenheiro (nos planos pagos); recebe só o texto a ser dito.",
+            "O fornecedor do seu navegador (por exemplo, o Google no Chrome), se você usar o microfone no debrief: é o navegador que converte a sua voz em texto, e pode enviá-la ao seu fornecedor. Nós recebemos só o texto que você decidir enviar.",
+          ],
+          "Alguns destes prestadores podem tratar dados fora do Brasil e do Espaço Econômico Europeu; nesses casos aplicam-se as garantias previstas no RGPD e na LGPD (decisões de adequação ou cláusulas contratuais-padrão). [A CONFIRMAR: contrato de tratamento de dados e garantias de cada prestador.]",
+        ],
+      },
+      {
+        t: "5. Por quanto tempo",
+        p: [
+          [
+            "Conta, sessões e debrief: enquanto a conta existir.",
+            "Relatórios de erro do aplicativo: 90 dias.",
+            "Códigos de proteção contra abusos (IP e e-mail em hash): um a dois dias.",
+            "O áudio das respostas do engenheiro fica guardado sem nenhuma identificação sua, para não ser gerado duas vezes.",
+          ],
+          "Quando você pedir a exclusão da conta, excluímos os seus dados em até um mês, exceto o que a lei nos obrigue a guardar.",
+        ],
+      },
+      {
+        t: "6. Os seus direitos",
+        p: [
+          "Você tem direito de acesso, correção, exclusão, portabilidade (receber os seus dados num formato comum), limitação e oposição, além dos demais direitos do art. 18 da LGPD. Para qualquer um deles, escreva para {EMAIL_PRIVACIDADE}; respondemos em até um mês.",
+          "No site você já pode: tornar a licença pública ou privada, retirar setups compartilhados, retirar pedidos de idioma e desconectar PCs. Exportar os dados, corrigir o perfil e excluir a conta ainda são feitos por e-mail.",
+          "Você pode apresentar reclamação à autoridade de proteção de dados: no Brasil, a ANPD (www.gov.br/anpd); na União Europeia, a do seu país (em Portugal, a CNPD, www.cnpd.pt).",
+        ],
+      },
+      {
+        t: "7. Segurança",
+        p: ["Conexões criptografadas, entrada sem senha (link por e-mail) com segundo fator opcional, segundo fator obrigatório na administração, e regras no banco de dados que impedem cada conta de ver os dados das outras."],
+      },
+      { t: "8. Menores", p: ["O serviço é só para quem tem 16 anos ou mais. A idade é verificada no cadastro."] },
+      { t: "9. Alterações", p: ["Se mudarmos esta política de forma importante, avisaremos no site ou por e-mail antes de a mudança entrar em vigor."] },
+    ],
+  },
+
+  cookies: {
+    titulo: "Política de Cookies",
+    resumo: "Os cookies e o armazenamento que o site usa. Só os necessários: sem publicidade nem estatística.",
+    secoes: [
+      {
+        t: "1. O que usamos",
+        p: [
+          "O site só usa cookies e armazenamento necessários para funcionar. Por isso não pedimos consentimento nem mostramos um banner de cookies.",
+          [
+            "Sessão (cookies \"sb-…\"): mantêm você conectado depois de entrar. Duram até você sair ou, no máximo, 400 dias.",
+            "Idioma (\"lapsmate-lingua\"): lembra o idioma que você escolheu. Dura 1 ano.",
+            "Tema (\"lapsmate-tema\"): lembra se você escolheu o tema claro ou escuro. Dura 1 ano.",
+            "Armazenamento local do navegador: lembra se você recolheu a barra lateral do painel e se ativou \"ler em voz alta\" no debrief. Fica no seu navegador até você limpá-lo.",
+            "Cloudflare Turnstile: nas páginas de entrar e de cadastro, a verificação antirrobô da Cloudflare pode usar cookies ou dados técnicos do navegador para distinguir pessoas de programas automáticos.",
+          ],
+        ],
+      },
+      {
+        t: "2. O que não usamos",
+        p: ["Não usamos cookies de publicidade, pixels de redes sociais nem ferramentas de estatística. Se um dia os usarmos, mostraremos antes um banner para você aceitar ou recusar, e atualizaremos esta política."],
+      },
+      {
+        t: "3. Como controlá-los",
+        p: ["Você pode apagar os cookies e o armazenamento local nas configurações do seu navegador. Se apagar os cookies de sessão, terá de entrar de novo."],
+      },
+    ],
+  },
+};

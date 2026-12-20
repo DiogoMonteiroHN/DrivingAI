@@ -14,7 +14,16 @@ export async function exigirConta(lang: Locale, aqui: string) {
     redirect(`/${lang}/entrar/2fa?seguinte=${encodeURIComponent(aqui)}`);
   }
   // Conta criada mas registo por acabar (sem perfil): acabar primeiro.
-  const { data: perfil, error } = await supabase.from("profiles").select("id").eq("id", u.user.id).maybeSingle();
+  const { data: perfil, error } = await supabase
+    .from("profiles")
+    .select("id, termos_versao")
+    .eq("id", u.user.id)
+    .maybeSingle();
   if (!error && !perfil) redirect(`/${lang}/registo`);
+  // Ainda sem os Termos e a Política de Privacidade aceites (contas de antes do 4.6): aceitar
+  // primeiro. Se a leitura falhar, o painel abre na mesma (nunca fica preso aqui).
+  if (!error && perfil && !(perfil as { termos_versao?: string | null }).termos_versao) {
+    redirect(`/${lang}/aceitar-termos?seguinte=${encodeURIComponent(aqui)}`);
+  }
   return { supabase, user: u.user };
 }
