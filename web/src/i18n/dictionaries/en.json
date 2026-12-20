@@ -546,12 +546,13 @@
       "pais": "My country",
       "nunca": "We never show your age, address or email.",
       "pistas": "Visible tracks",
-      "pistasTexto": "If you don't tick any, every track you've driven appears.",
+      "pistasTexto": "Choose the tracks that appear, or tick \"all\". For now, F1 25 only.",
       "semPistas": "You don't have any sessions sent by the app yet.",
       "guardar": "Save",
       "guardado": "Saved.",
       "erro": "We couldn't save. Try again later.",
-      "ver": "See my public page"
+      "ver": "See my public page",
+      "todas": "All tracks, including any you drive in future"
     }
   },
   "painel": {

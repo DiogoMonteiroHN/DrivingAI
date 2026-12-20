@@ -107,9 +107,9 @@
   - fornecedor de envio de e-mails, se passar a ser um próprio;
   - revisão dos textos PT-BR, ES e EN por um nativo.
   - para o jurista decidir (marcado nos textos com [A CONFIRMAR]): para que serve pedirmos a morada completa (rua e número) se só usamos o país; quem é o titular dos direitos de autor do código (o `LICENSE.md` diz "Copyright 2026 Diogo Monteiro" e o repositório é público); prazo da cache da voz;
-  - a licença pública (`/piloto/<nome>/licenca`) pode ser indexada por motores de busca (não tem `noindex`): decidir se fica assim;
   - quem aceitou os Termos na versão de 2026-12-20 antes desta correção (mesmo dia) não volta a ser pedido para aceitar; se quiseres, muda-se a versão e todos aceitam de novo.
 - **Encontrado ao escrever a privacidade (por corrigir no produto, Conta A):**
+  - **a pista e o carro das sessões são texto livre** escrito pela conta do piloto (`20261220000100_base.sql:236-237`); por isso a página pública e as classificações só mostram o F1 25 com pistas `pista:N` e sem o carro. A biblioteca de setups mostra o carro e a pista tal como vieram: decidir lista fechada ou moderação;
   - **os tempos das voltas não são verificados:** qualquer conta pode enviar voltas pela API com o tempo que quiser (`20261220000100_base.sql:395`), e isso entra nas classificações (4.5) e no tempo dos setups da biblioteca. As páginas avisam "ainda não são verificados". Decidir: verificação pela telemetria (ficheiro da volta e microsetores), moderação no Super Admin, ou ambas;
   - não há botão para apagar a conta, exportar os dados nem corrigir o perfil (hoje é por e-mail);
   - apagar um perfil não apaga os ficheiros das voltas no Storage nem o utilizador do Auth;

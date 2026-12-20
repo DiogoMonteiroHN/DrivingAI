@@ -14,7 +14,7 @@ import { tempoVolta } from "@/lib/tempos";
 // piloto ligou nas definições. Nunca a idade, a morada (só o país, se quiser) ou o e-mail.
 type Piloto = { nome_publico: string; pais: string | null; licenca: boolean; melhor_volta: boolean;
   ultima_volta: boolean; datas: boolean; setups: number };
-type Volta = { jogo: string; pista: string; carro: string; condicao: string | null; melhor_ms: number | null;
+type Volta = { jogo: string; pista: string; condicao: string | null; melhor_ms: number | null;
   melhor_em: string | null; ultima_ms: number | null; ultima_em: string | null };
 type Setup = { id: string; jogo: string; carro: string; pista: string; condicao: string; tipo: string; tempo_ms: number | null };
 
@@ -33,7 +33,10 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/piloto/[no
   const d = await getDictionary(lang);
   const r = await lerPiloto(nome);
   if (!r) return { title: d.publico.piloto.privada, robots: { index: false, follow: false } };
-  return { title: r.p.nome_publico, description: d.publico.piloto.descricao.replace("{nome}", r.p.nome_publico) };
+  // Fora dos motores de busca: partilhar o link não é o mesmo que aparecer numa pesquisa pelo
+  // nome (decidido pelo Claude, 20/12; o Diogo pode mudar).
+  return { title: r.p.nome_publico, description: d.publico.piloto.descricao.replace("{nome}", r.p.nome_publico),
+    robots: { index: false, follow: true } };
 }
 
 export default async function PaginaPiloto({ params }: PageProps<"/[lang]/piloto/[nome]">) {
@@ -73,7 +76,7 @@ export default async function PaginaPiloto({ params }: PageProps<"/[lang]/piloto
       </header>
       {p.licenca && (
         <p>
-          <Link href={caminhoCartao(lang, p.nome_publico)} className="underline">{t.verLicenca}</Link>
+          <Link href={caminhoCartao(lang, p.nome_publico)} className="inline-flex min-h-11 items-center underline">{t.verLicenca}</Link>
         </p>
       )}
       {(p.melhor_volta || p.ultima_volta) && (
@@ -90,7 +93,6 @@ export default async function PaginaPiloto({ params }: PageProps<"/[lang]/piloto
                 <thead>
                   <tr className="border-b border-linha-forte">
                     <th scope="col" className="p-2">{t.pista}</th>
-                    <th scope="col" className="p-2">{t.carro}</th>
                     <th scope="col" className="p-2">{t.condicao}</th>
                     {p.melhor_volta && <th scope="col" className="p-2 text-right">{t.melhor}</th>}
                     {p.ultima_volta && <th scope="col" className="p-2 text-right">{t.ultima}</th>}
@@ -98,9 +100,8 @@ export default async function PaginaPiloto({ params }: PageProps<"/[lang]/piloto
                 </thead>
                 <tbody>
                   {vs.map((v) => (
-                    <tr key={`${v.jogo}|${v.pista}|${v.carro}|${v.condicao}`} className="border-b border-linha">
+                    <tr key={`${v.jogo}|${v.pista}|${v.condicao}`} className="border-b border-linha">
                       <th scope="row" className="p-2 font-normal">{pista(v.pista, v.jogo)} <span className="text-texto-3">· {jogo(v.jogo)}</span></th>
-                      <td className="p-2">{v.carro}</td>
                       <td className="p-2">{v.condicao ? condicoes[v.condicao] ?? v.condicao : "—"}</td>
                       {p.melhor_volta && (
                         <td className="p-2 text-right tabular-nums">
@@ -129,7 +130,7 @@ export default async function PaginaPiloto({ params }: PageProps<"/[lang]/piloto
             {ss.map((s) => (
               <li key={s.id}>
                 <Link href={`/${lang}/biblioteca/${s.id}`} className="underline">
-                  {pista(s.pista, s.jogo)} · {s.carro} · {condicoes[s.condicao] ?? s.condicao}
+                  {pista(s.pista, s.jogo)} · {condicoes[s.condicao] ?? s.condicao}
                 </Link>
                 {s.tempo_ms ? <span className="tabular-nums text-texto-2"> · {tempoVolta(s.tempo_ms, sep)}</span> : null}
               </li>
@@ -138,8 +139,8 @@ export default async function PaginaPiloto({ params }: PageProps<"/[lang]/piloto
         </section>
       )}
       <p className="flex flex-wrap gap-4">
-        <Link href={`/${lang}/classificacoes`} className="underline">{d.publico.classificacoes.titulo}</Link>
-        <Link href={`/${lang}`} className="underline">{d.cartao.cta}</Link>
+        <Link href={`/${lang}/classificacoes`} className="inline-flex min-h-11 items-center underline">{d.publico.classificacoes.titulo}</Link>
+        <Link href={`/${lang}`} className="inline-flex min-h-11 items-center underline">{d.cartao.cta}</Link>
       </p>
     </main>
   );

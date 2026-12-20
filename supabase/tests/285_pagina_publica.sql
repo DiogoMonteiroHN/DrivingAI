@@ -33,15 +33,18 @@ insert into public.licenses (user_id, nivel, pontos) values
 -- Ana mostra tudo menos a última volta, só em Spa; Bruno mostra a melhor volta (sem datas
 -- nem licença); Carla não ligou nada.
 insert into public.public_profile_settings (user_id, mostrar_melhor_volta, mostrar_ultima_volta,
-  mostrar_licenca, mostrar_datas, mostrar_pais, pistas_visiveis) values
-  ('00000000-0000-0000-0000-0000000285a1', true, false, true, true, true, '{Spa}'),
-  ('00000000-0000-0000-0000-0000000285a2', true, false, false, false, false, '{}'),
-  ('00000000-0000-0000-0000-0000000285a3', false, false, false, false, false, '{}');
+  mostrar_licenca, mostrar_datas, mostrar_pais, pistas_visiveis, todas_pistas) values
+  ('00000000-0000-0000-0000-0000000285a1', true, false, true, true, true, '{pista:10}', false),
+  ('00000000-0000-0000-0000-0000000285a2', true, false, false, false, false, '{}', true),
+  ('00000000-0000-0000-0000-0000000285a3', false, false, false, false, false, '{}', true);
 insert into public.sessions (id, user_id, jogo, ano_regras, pista, carro, tipo_sessao, condicoes) values
-  ('00000000-0000-0000-0000-00000285b001', '00000000-0000-0000-0000-0000000285a1', 'f1-25', 2025, 'Spa', 'Ferrari', 'treino', '{"inicio":"seco-quente"}'),
-  ('00000000-0000-0000-0000-00000285b002', '00000000-0000-0000-0000-0000000285a1', 'f1-25', 2025, 'Monza', 'Ferrari', 'treino', '{"inicio":"seco"}'),
-  ('00000000-0000-0000-0000-00000285b003', '00000000-0000-0000-0000-0000000285a2', 'f1-25', 2025, 'Spa', 'McLaren', 'treino', '{"inicio":"seco"}'),
-  ('00000000-0000-0000-0000-00000285b004', '00000000-0000-0000-0000-0000000285a3', 'f1-25', 2025, 'Spa', 'Mercedes', 'treino', '{"inicio":"seco"}');
+  ('00000000-0000-0000-0000-00000285b001', '00000000-0000-0000-0000-0000000285a1', 'f1-25', 2025, 'pista:10', 'f1', 'treino', '{"inicio":"seco-quente"}'),
+  ('00000000-0000-0000-0000-00000285b002', '00000000-0000-0000-0000-0000000285a1', 'f1-25', 2025, 'pista:11', 'f1', 'treino', '{"inicio":"seco"}'),
+  ('00000000-0000-0000-0000-00000285b003', '00000000-0000-0000-0000-0000000285a2', 'f1-25', 2025, 'pista:10', 'f1', 'treino', '{"inicio":"seco"}'),
+  ('00000000-0000-0000-0000-00000285b005', '00000000-0000-0000-0000-0000000285a2', 'f1-25', 2025, 'pista:12', 'f1', 'treino', '{}'),
+  ('00000000-0000-0000-0000-00000285b006', '00000000-0000-0000-0000-0000000285a2', 'f1-25', 2025, 'visita xyz.com', 'f1', 'treino', '{}'),
+  ('00000000-0000-0000-0000-00000285b007', '00000000-0000-0000-0000-0000000285a2', 'iracing', 2025, 'Spa', 'gt3', 'treino', '{}'),
+  ('00000000-0000-0000-0000-00000285b004', '00000000-0000-0000-0000-0000000285a3', 'f1-25', 2025, 'pista:10', 'f1', 'treino', '{"inicio":"seco"}');
 insert into public.laps (session_id, user_id, numero, tempo_ms, valida) values
   ('00000000-0000-0000-0000-00000285b001', '00000000-0000-0000-0000-0000000285a1', 1, 105000, true),
   ('00000000-0000-0000-0000-00000285b001', '00000000-0000-0000-0000-0000000285a1', 2, 104000, true),
@@ -49,7 +52,10 @@ insert into public.laps (session_id, user_id, numero, tempo_ms, valida) values
   ('00000000-0000-0000-0000-00000285b002', '00000000-0000-0000-0000-0000000285a1', 1, 81000, true),
   ('00000000-0000-0000-0000-00000285b003', '00000000-0000-0000-0000-0000000285a2', 1, 103500, true),
   ('00000000-0000-0000-0000-00000285b003', '00000000-0000-0000-0000-0000000285a2', 2, null, true),
-  ('00000000-0000-0000-0000-00000285b004', '00000000-0000-0000-0000-0000000285a3', 1, 100000, true);
+  ('00000000-0000-0000-0000-00000285b004', '00000000-0000-0000-0000-0000000285a3', 1, 100000, true),
+  ('00000000-0000-0000-0000-00000285b005', '00000000-0000-0000-0000-0000000285a2', 1, 90000, true),
+  ('00000000-0000-0000-0000-00000285b006', '00000000-0000-0000-0000-0000000285a2', 1, 1000, true),
+  ('00000000-0000-0000-0000-00000285b007', '00000000-0000-0000-0000-0000000285a2', 1, 1000, true);
 
 select pg_temp.as_user(null);
 do $$ begin
@@ -61,22 +67,28 @@ do $$ begin
   assert (select count(*) from public.piloto_publico('nao_existe')) = 0, 'inexistente';
   -- Bruno: sem país.
   assert (select pais is null and not licenca from public.piloto_publico('pub_bruno')), 'Bruno sem país nem licença';
-  -- Voltas da Ana: só Spa (Monza não está nas visíveis), melhor válida 104000, sem última.
-  assert (select count(*) from public.voltas_piloto('pub_ana')) = 1, 'só Spa';
+  -- Voltas da Ana: só pista:10 (pista:11 não está nas visíveis), melhor válida 104000, sem última.
+  assert (select count(*) from public.voltas_piloto('pub_ana')) = 1, 'só pista:10';
   assert (select melhor_ms = 104000 and melhor_em is not null and ultima_ms is null and condicao = 'seco'
           from public.voltas_piloto('pub_ana')), 'melhor válida da Ana';
   -- Bruno sem datas; a volta sem tempo não conta.
-  assert (select melhor_ms = 103500 and melhor_em is null from public.voltas_piloto('pub_bruno')), 'Bruno';
+  -- Bruno (todas as pistas): pista:10 e pista:12 (condição desconhecida); nem texto livre nem iRacing.
+  assert (select count(*) from public.voltas_piloto('pub_bruno')) = 2, 'Bruno: duas pistas';
+  assert (select melhor_ms = 103500 and melhor_em is null from public.voltas_piloto('pub_bruno') where pista = 'pista:10'), 'Bruno';
+  assert (select melhor_ms = 90000 and condicao is null from public.voltas_piloto('pub_bruno') where pista = 'pista:12'), 'condição desconhecida';
   assert (select count(*) from public.voltas_piloto('pub_carla')) = 0, 'Carla sem voltas';
   -- Classificação de Spa: Bruno 1.º, Ana 2.º; Carla não aparece. Nível só da Ana.
-  assert (select count(*) from public.classificacao('f1-25', 'Spa')) = 2, 'dois na classificação';
-  assert (select nome_publico from public.classificacao('f1-25', 'Spa') where posicao = 1) = 'pub_bruno', 'Bruno 1.º';
-  assert (select nivel = 'nacional' and em is not null from public.classificacao('f1-25', 'Spa') where nome_publico = 'pub_ana'), 'nível e data da Ana';
-  assert (select nivel is null and em is null from public.classificacao('f1-25', 'Spa') where nome_publico = 'pub_bruno'), 'Bruno sem nível nem data';
-  assert (select count(*) from public.classificacao('f1-25', 'Spa', 'chuva-forte')) = 0, 'filtro de condição';
-  -- Monza: a Ana escondeu-a.
-  assert (select count(*) from public.classificacao('f1-25', 'Monza')) = 0, 'Monza escondida';
-  assert (select array_agg(pista order by pista) from public.pistas_classificacao('f1-25')) = '{Spa}', 'pistas';
+  assert (select count(*) from public.classificacao('f1-25', 'pista:10')) = 2, 'dois na classificação';
+  assert (select nome_publico from public.classificacao('f1-25', 'pista:10') where posicao = 1) = 'pub_bruno', 'Bruno 1.º';
+  assert (select nivel = 'nacional' and em is not null from public.classificacao('f1-25', 'pista:10') where nome_publico = 'pub_ana'), 'nível e data da Ana';
+  assert (select nivel is null and em is null from public.classificacao('f1-25', 'pista:10') where nome_publico = 'pub_bruno'), 'Bruno sem nível nem data';
+  assert (select count(*) from public.classificacao('f1-25', 'pista:10', 'chuva-forte')) = 0, 'filtro de condição';
+  -- pista:11: a Ana escondeu-a.
+  assert (select count(*) from public.classificacao('f1-25', 'pista:11')) = 0, 'pista:11 escondida';
+  assert (select count(*) from public.classificacao('f1-25', 'visita xyz.com')) = 0, 'texto livre';
+  assert (select count(*) from public.classificacao('iracing', 'Spa')) = 0, 'iRacing fora';
+  assert (select array_agg(pista order by pista) from public.pistas_classificacao('f1-25')) = '{pista:10,pista:12}', 'pistas';
+  assert (select count(*) from public.pistas_classificacao('iracing')) = 0, 'sem pistas iRacing';
   -- Nada de ids nem tabelas por trás.
   assert pg_temp.sqlstate($q$select * from public.piloto_por_nome('pub_ana')$q$) = '42501', 'função interna';
   assert pg_temp.sqlstate($q$select public.minhas_pistas()$q$) = '42501', 'anon minhas pistas';
@@ -88,6 +100,10 @@ reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000285a1');
 do $$ begin
   assert (select count(*) from public.minhas_pistas()) = 2, 'minhas pistas';
+  -- Sem pistas marcadas e sem "todas": nada aparece (nunca vazio = todas).
+  update public.public_profile_settings set pistas_visiveis = '{}' where user_id = '00000000-0000-0000-0000-0000000285a1';
+  assert (select count(*) from public.voltas_piloto('pub_ana')) = 0, 'vazio não abre tudo';
+  assert pg_temp.sqlstate($q$update public.public_profile_settings set pistas_visiveis = array[repeat('x', 30000)]$q$) = '23514', 'pista enorme';
   assert pg_temp.sqlstate($q$update public.public_profile_settings set pistas_visiveis = (select array_agg(i::text) from generate_series(1, 301) i)$q$) = '23514', 'limite de pistas';
 end $$;
 reset role;

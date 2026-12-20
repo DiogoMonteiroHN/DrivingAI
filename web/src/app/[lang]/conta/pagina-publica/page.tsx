@@ -11,7 +11,7 @@ import { guardarPaginaPublica } from "./acoes";
 // Definições da página pública (passo 4.5): o piloto escolhe, item a item, o que mostra.
 // Tudo desligado por defeito.
 type Def = { mostrar_melhor_volta: boolean; mostrar_ultima_volta: boolean; mostrar_licenca: boolean;
-  mostrar_datas: boolean; mostrar_pais: boolean; pistas_visiveis: string[] };
+  mostrar_datas: boolean; mostrar_pais: boolean; todas_pistas: boolean; pistas_visiveis: string[] };
 
 export default async function PaginaPublica({ params, searchParams }: PageProps<"/[lang]/conta/pagina-publica">) {
   const { lang } = await params;
@@ -27,14 +27,14 @@ export default async function PaginaPublica({ params, searchParams }: PageProps<
   if (conta) {
     const [a, b, c] = await Promise.all([
       conta.supabase.from("public_profile_settings")
-        .select("mostrar_melhor_volta, mostrar_ultima_volta, mostrar_licenca, mostrar_datas, mostrar_pais, pistas_visiveis")
+        .select("mostrar_melhor_volta, mostrar_ultima_volta, mostrar_licenca, mostrar_datas, mostrar_pais, todas_pistas, pistas_visiveis")
         .eq("user_id", conta.user.id).maybeSingle(),
       conta.supabase.from("profiles").select("nome_publico").eq("id", conta.user.id).maybeSingle(),
       conta.supabase.rpc("minhas_pistas"),
     ]);
     falhou = !!a.error || !!c.error;
     def = (a.data as Def | null) ?? { mostrar_melhor_volta: false, mostrar_ultima_volta: false, mostrar_licenca: false,
-      mostrar_datas: false, mostrar_pais: false, pistas_visiveis: [] };
+      mostrar_datas: false, mostrar_pais: false, todas_pistas: false, pistas_visiveis: [] };
     nome = (b.data?.nome_publico as string | undefined) ?? null;
     pistas = (c.data ?? []) as { jogo: string; pista: string }[];
   }
@@ -46,7 +46,7 @@ export default async function PaginaPublica({ params, searchParams }: PageProps<
     ["pais", "mostrar_pais", t.pais],
   ];
   const visiveis = new Set(def?.pistas_visiveis ?? []);
-  const unicas = [...new Map(pistas.map((p) => [p.pista, p])).values()]
+  const unicas = [...new Map(pistas.filter((p) => p.jogo === "f1-25").map((p) => [p.pista, p])).values()]
     .map((p) => ({ ...p, nome: rotuloPista(p.pista, d.conta.sessoes.pistaId, lang, p.jogo) }))
     .sort((a, b) => a.nome.localeCompare(b.nome, HTML_LANG[lang]));
   return (
@@ -78,6 +78,10 @@ export default async function PaginaPublica({ params, searchParams }: PageProps<
             </Cartao>
             <Cartao titulo={t.pistas} idTitulo="pistas">
               <p className="text-texto-2">{t.pistasTexto}</p>
+              <label className="flex min-h-11 items-center gap-3">
+                <input type="checkbox" name="todas" value="1" defaultChecked={def.todas_pistas} className="size-5" />
+                <span>{t.todas}</span>
+              </label>
               {unicas.length === 0 ? (
                 <p className="text-texto-2">{t.semPistas}</p>
               ) : (

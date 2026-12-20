@@ -42,7 +42,7 @@
     "disclaimer": "O LapsMate não está associado à Electronic Arts, à Codemasters, ao Formula One group nem à FIA, nem é patrocinado ou aprovado por eles. As marcas pertencem aos respectivos donos.",
     "github": "Código no GitHub",
     "novoSeparador": "(abre em uma nova aba)",
-    "classificacoes": "Classificações",
+    "classificacoes": "Rankings",
     "biblioteca": "Biblioteca de setups"
   },
   "notFound": {
@@ -546,12 +546,13 @@
       "pais": "O país",
       "nunca": "Nunca mostramos a sua idade, o endereço nem o e-mail.",
       "pistas": "Pistas visíveis",
-      "pistasTexto": "Se você não marcar nenhuma, aparecem todas as pistas em que você andou.",
+      "pistasTexto": "Escolha as pistas que aparecem, ou marque \"todas\". Por enquanto, só as do F1 25.",
       "semPistas": "Você ainda não tem sessões enviadas pelo app.",
       "guardar": "Salvar",
       "guardado": "Salvo.",
       "erro": "Não foi possível salvar. Tente mais tarde.",
-      "ver": "Ver a minha página pública"
+      "ver": "Ver a minha página pública",
+      "todas": "Todas as pistas, incluindo as próximas em que você andar"
     }
   },
   "painel": {
@@ -738,7 +739,7 @@
       "setups": "Setups compartilhados"
     },
     "classificacoes": {
-      "titulo": "Classificações",
+      "titulo": "Rankings",
       "intro": "A melhor volta de cada piloto que escolheu mostrá-la, por jogo, pista e condição.",
       "jogo": "Jogo",
       "pista": "Pista",
@@ -746,7 +747,7 @@
       "todas": "Todas",
       "escolher": "Escolha uma pista",
       "ver": "Ver",
-      "escolhaPista": "Escolha uma pista para ver a classificação.",
+      "escolhaPista": "Escolha uma pista para ver o ranking.",
       "semPistas": "Ainda nenhum piloto mostra as suas voltas neste jogo.",
       "vazio": "Nenhum piloto mostra voltas nesta pista com esta condição.",
       "posicao": "Pos.",

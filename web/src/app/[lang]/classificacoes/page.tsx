@@ -11,7 +11,7 @@ import { tempoVolta } from "@/lib/tempos";
 
 // Classificações (passo 4.5, PLANO §4.12): a melhor volta de cada piloto que escolheu
 // mostrá-la, por jogo, pista e condição. Os tempos vêm da app do piloto, sem verificação.
-type Linha = { posicao: number; nome_publico: string; carro: string; condicao: string | null;
+type Linha = { posicao: number; nome_publico: string; condicao: string | null;
   tempo_ms: number; nivel: string | null; em: string | null };
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/classificacoes">): Promise<Metadata> {
@@ -89,7 +89,6 @@ export default async function Classificacoes({ params, searchParams }: PageProps
               <tr className="border-b border-linha-forte">
                 <th scope="col" className="p-2 text-right">{t.posicao}</th>
                 <th scope="col" className="p-2">{t.piloto}</th>
-                <th scope="col" className="p-2">{t.carro}</th>
                 <th scope="col" className="p-2">{t.condicao}</th>
                 <th scope="col" className="p-2 text-right">{t.tempo}</th>
                 <th scope="col" className="p-2">{t.nivel}</th>
@@ -103,7 +102,6 @@ export default async function Classificacoes({ params, searchParams }: PageProps
                   <th scope="row" className="p-2 font-normal">
                     <Link href={`/${lang}/piloto/${encodeURIComponent(l.nome_publico)}`} className="underline">{l.nome_publico}</Link>
                   </th>
-                  <td className="p-2">{l.carro}</td>
                   <td className="p-2">{l.condicao ? condicoes[l.condicao] ?? l.condicao : "—"}</td>
                   <td className="p-2 text-right tabular-nums">{tempoVolta(l.tempo_ms, sep)}</td>
                   <td className="p-2">{l.nivel ? niveis[nivelValido(l.nivel)] : "—"}</td>
@@ -114,7 +112,7 @@ export default async function Classificacoes({ params, searchParams }: PageProps
           </table>
         </div>
       )}
-      <p><Link href={`/${lang}/biblioteca`} className="underline">{t.biblioteca}</Link></p>
+      <p><Link href={`/${lang}/biblioteca`} className="inline-flex min-h-11 items-center underline">{t.biblioteca}</Link></p>
     </main>
   );
 }

@@ -546,12 +546,13 @@
       "pais": "El país",
       "nunca": "Nunca mostramos tu edad, tu dirección ni tu correo.",
       "pistas": "Circuitos visibles",
-      "pistasTexto": "Si no marcas ninguno, aparecen todos los circuitos en los que has rodado.",
+      "pistasTexto": "Elige los circuitos que aparecen, o marca \"todos\". De momento, solo los de F1 25.",
       "semPistas": "Todavía no tienes sesiones enviadas por la app.",
       "guardar": "Guardar",
       "guardado": "Guardado.",
       "erro": "No se ha podido guardar. Inténtalo más tarde.",
-      "ver": "Ver mi página pública"
+      "ver": "Ver mi página pública",
+      "todas": "Todos los circuitos, incluidos los próximos en los que ruedes"
     }
   },
   "painel": {

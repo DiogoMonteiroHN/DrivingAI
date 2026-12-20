@@ -546,12 +546,13 @@
       "pais": "O país",
       "nunca": "Nunca mostramos a tua idade, a morada nem o e-mail.",
       "pistas": "Pistas visíveis",
-      "pistasTexto": "Se não marcares nenhuma, aparecem todas as pistas por onde andaste.",
+      "pistasTexto": "Escolhe as pistas que aparecem, ou marca \"todas\". Por agora, só as do F1 25.",
       "semPistas": "Ainda não tens sessões enviadas pela app.",
       "guardar": "Guardar",
       "guardado": "Guardado.",
       "erro": "Não foi possível guardar. Tenta mais tarde.",
-      "ver": "Ver a minha página pública"
+      "ver": "Ver a minha página pública",
+      "todas": "Todas as pistas, incluindo as próximas onde andares"
     }
   },
   "painel": {
