@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Testa as migrações do Supabase e a RLS num Postgres local temporário (nada na cloud).
+# Precisa do Postgres instalado (initdb, pg_ctl, psql). Uso: ./scripts/test-supabase.sh
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+BIN="$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1 || true)"
+[ -n "$BIN" ] && export PATH="$BIN:$PATH"
+command -v initdb >/dev/null || { echo "Falta o Postgres (initdb)."; exit 1; }
+
+DIR="$(mktemp -d)"
+PORT=55432
+RUN=()
+# O Postgres não arranca como root: usa o utilizador postgres se for preciso.
+if [ "$(id -u)" = 0 ]; then
+  chown postgres "$DIR"
+  RUN=(runuser -u postgres --)
+fi
+cleanup() { "${RUN[@]}" pg_ctl -D "$DIR/db" -m immediate stop >/dev/null 2>&1 || true; rm -rf "$DIR"; }
+trap cleanup EXIT
+
+# UTF8, como no Supabase (as regras de texto comportam-se de outra forma em SQL_ASCII).
+"${RUN[@]}" initdb -D "$DIR/db" -U postgres -A trust -E UTF8 --locale=C.UTF-8 >/dev/null
+"${RUN[@]}" pg_ctl -D "$DIR/db" -o "-p $PORT -k $DIR -c listen_addresses=''" -l "$DIR/log" -w start >/dev/null
+
+PSQL=("${RUN[@]}" psql -h "$DIR" -p "$PORT" -U postgres -d postgres -v ON_ERROR_STOP=1 -q -X)
+"${PSQL[@]}" < supabase/tests/00_stub_supabase.sql
+for f in supabase/migrations/*.sql; do
+  echo "migração: $f"
+  "${PSQL[@]}" < "$f"
+done
+for f in supabase/tests/[1-9]*.sql; do
+  echo "teste: $f"
+  "${PSQL[@]}" -t < "$f"
+done
+
+# Validadores das funções do servidor (TypeScript; o mesmo código corre no Deno).
+if command -v node >/dev/null; then
+  echo "teste: supabase/functions/_shared/*.test.ts"
+  node --experimental-strip-types --no-warnings --test supabase/functions/_shared/*.test.ts | grep -E "^# (pass|fail)"
+fi
