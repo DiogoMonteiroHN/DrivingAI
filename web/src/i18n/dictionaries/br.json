@@ -409,7 +409,7 @@
     },
     "treino": {
       "titulo": "Programas de treino",
-      "texto": "Tarefas concretas para os treinos livres, como numa equipe: você evolui e o engenheiro passa a conhecer você. Um programa fica feito quando as voltas de uma sessão cumprem o objetivo.",
+      "texto": "Tarefas concretas para os treinos, como numa equipe: você evolui e o engenheiro passa a conhecer você. Um programa fica feito quando as voltas de uma sessão cumprem o objetivo.",
       "erro": "Não foi possível mostrar os programas. Tente de novo.",
       "proximo": "Para a próxima sessão",
       "todosFeitos": "Você fez todos os programas que já conseguimos medir. Os outros chegam em breve.",
@@ -432,13 +432,13 @@
       "programas": {
         "reconhecimento": {
           "nome": "Reconhecimento da pista",
-          "objetivo": "3 voltas válidas, tranquilas, seguindo os pontos de freada.",
+          "objetivo": "3 voltas válidas, sem pressa.",
           "aprende": "O traçado e o seu ritmo de base."
         },
         "limites": {
           "nome": "Limites de pista",
           "objetivo": "5 voltas válidas seguidas.",
-          "aprende": "Onde você tende a sair da pista."
+          "aprende": "Se você consegue fazer voltas seguidas sem perdê-las por sair da pista."
         },
         "consistencia": {
           "nome": "Consistência",
@@ -462,7 +462,7 @@
         },
         "pneus": {
           "nome": "Gestão de pneus e combustível",
-          "objetivo": "Um stint poupando pneus ou combustível.",
+          "objetivo": "Um stint economizando pneus ou combustível.",
           "aprende": "Quanto você controla a temperatura e o consumo."
         },
         "setupAB": {
@@ -476,7 +476,7 @@
           "aprende": "Como você se adapta a pouca aderência."
         }
       },
-      "nota": "Contam as sessões enviadas pela app (até as últimas 100). Só voltas com o tempo oficial do jogo; a volta ideal é a soma dos seus melhores microssetores dessa sessão. Os programas \"em preparação\" precisam de dados que a app ainda não envia."
+      "nota": "Contam suas últimas 100 sessões com voltas enviadas pela app (um programa feito numa sessão mais antiga deixa de aparecer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída dos boxes não contam. A volta ideal é a da grade de microssetores da sessão. Os programas \"em preparação\" precisam de dados que a app ainda não envia."
     }
   },
   "painel": {

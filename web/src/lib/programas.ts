@@ -3,6 +3,10 @@
  *  Só se dá um programa como feito com dados medidos nas sessões (voltas, validade e
  *  microssetores); os que ainda precisam de dados que não guardamos ficam "em preparação".
  *  Sem rede e sem Supabase (testado com node --test). */
+import type { Grelha, VoltaMicro } from "./microsetores.ts";
+
+/** A grelha de microssetores da página da sessão (grelhaMicrosetores), passada de fora. */
+export type FazGrelha = (voltas: VoltaMicro[]) => Grelha | null;
 
 export const PROGRAMAS = [
   "reconhecimento",
@@ -38,13 +42,20 @@ export type Detalhe =
   | { tipo: "seguidas"; de: number; ate: number }
   | { tipo: "variacao"; de: number; ate: number; maxMs: number }
   | { tipo: "ideal"; volta: number; faltaMs: number }
-  | { tipo: "ritmo"; de: number; ate: number; quedaMs: number | null };
+  | { tipo: "ritmo"; de: number; ate: number; quedaMs: number };
 
 export type Feito = { sessao: string; pista: string; jogo: string; quando: string; detalhe: Detalhe };
 export type Estado = { id: IdPrograma; avaliado: boolean; feito: Feito | null };
 
 const comTempo = (v: VoltaPrograma) => typeof v.tempo_ms === "number" && Number.isFinite(v.tempo_ms) && v.tempo_ms > 0;
-const valida = (v: VoltaPrograma) => v.valida && comTempo(v);
+/** Volta que conta: válida, com o tempo oficial e medida por inteiro (microssetores que
+ *  somam o tempo). A app nunca manda microssetores nas voltas de boxes (entrada e saída),
+ *  nas de tempo estimado nem nas que têm buracos na telemetria, por isso essas não contam. */
+const valida = (v: VoltaPrograma) => {
+  const m = v.microsetores_ms;
+  return v.valida && comTempo(v) && Array.isArray(m) && m.length >= 1 && m.length <= 100 &&
+    m.every((x) => Number.isInteger(x) && x >= 0 && x <= 3_600_000) && m.reduce((a, b) => a + b, 0) === v.tempo_ms;
+};
 
 /** Sequências de voltas com números seguidos (1, 2, 3…) que cumprem `ok`. */
 function sequencias(voltas: VoltaPrograma[], ok: (v: VoltaPrograma) => boolean): VoltaPrograma[][] {
@@ -65,7 +76,7 @@ function sequencias(voltas: VoltaPrograma[], ok: (v: VoltaPrograma) => boolean):
 const media = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 /** Avalia um programa numa sessão: o detalhe se ficou feito, ou null. */
-export function avaliar(id: IdPrograma, s: SessaoPrograma): Detalhe | null {
+export function avaliar(id: IdPrograma, s: SessaoPrograma, grelha: FazGrelha): Detalhe | null {
   const voltas = [...s.laps].sort((a, b) => a.numero - b.numero);
   switch (id) {
     case "reconhecimento": {
@@ -84,29 +95,22 @@ export function avaliar(id: IdPrograma, s: SessaoPrograma): Detalhe | null {
         for (let i = 0; i + k <= seq.length; i++) {
           const janela = seq.slice(i, i + k);
           const m = media(janela.map((v) => v.tempo_ms!));
-          const maxMs = Math.round(Math.max(...janela.map((v) => Math.abs(v.tempo_ms! - m))));
-          if (maxMs <= margemMs && (melhor === null || maxMs < melhor.maxMs)) {
-            melhor = { de: janela[0].numero, ate: janela[k - 1].numero, maxMs };
+          const desvio = Math.max(...janela.map((v) => Math.abs(v.tempo_ms! - m)));
+          // "A menos de 0,3 s": estritamente abaixo, sem arredondar antes de comparar.
+          if (desvio < margemMs && (melhor === null || desvio < melhor.maxMs)) {
+            melhor = { de: janela[0].numero, ate: janela[k - 1].numero, maxMs: desvio };
           }
         }
       }
-      return melhor ? { tipo: "variacao", ...melhor } : null;
+      return melhor ? { tipo: "variacao", ...melhor, maxMs: Math.round(melhor.maxMs) } : null;
     }
     case "qualificacao": {
-      // Volta ideal: soma dos melhores microssetores das voltas válidas medidas por inteiro.
-      const medidas = voltas.filter(
-        (v) => valida(v) && Array.isArray(v.microsetores_ms) && v.microsetores_ms.length > 0 &&
-          v.microsetores_ms.every((x) => Number.isInteger(x) && x >= 0) &&
-          v.microsetores_ms.reduce((a, b) => a + b, 0) === v.tempo_ms,
-      );
-      if (medidas.length === 0) return null;
-      const n = medidas[0].microsetores_ms!.length;
-      const mesmas = medidas.filter((v) => v.microsetores_ms!.length === n);
-      if (mesmas.length < CRITERIOS.qualificacao.validasMin) return null;
-      const ideal = Array.from({ length: n }, (_, i) => Math.min(...mesmas.map((v) => v.microsetores_ms![i]))).reduce((a, b) => a + b, 0);
-      const melhor = mesmas.reduce((a, b) => (b.tempo_ms! < a.tempo_ms! ? b : a));
-      const faltaMs = melhor.tempo_ms! - ideal;
-      return faltaMs <= CRITERIOS.qualificacao.margemMs ? { tipo: "ideal", volta: melhor.numero, faltaMs } : null;
+      // A mesma volta ideal da página da sessão (grelha de microssetores), só com voltas que contam.
+      const g = grelha(voltas.filter(valida));
+      if (!g || g.voltas.length < CRITERIOS.qualificacao.validasMin) return null;
+      const melhor = g.voltas.reduce((a, b) => (b.ms.reduce((x, y) => x + y, 0) < a.ms.reduce((x, y) => x + y, 0) ? b : a));
+      const faltaMs = g.melhorVolta - g.ideal;
+      return faltaMs < CRITERIOS.qualificacao.margemMs ? { tipo: "ideal", volta: melhor.numero, faltaMs } : null;
     }
     case "simulacao": {
       const { seguidas: k, validasMin } = CRITERIOS.simulacao;
@@ -115,10 +119,9 @@ export function avaliar(id: IdPrograma, s: SessaoPrograma): Detalhe | null {
           const stint = seq.slice(i, i + k);
           const boas = stint.filter(valida);
           if (boas.length < validasMin) continue;
-          // Queda de ritmo: média das 3 últimas válidas menos a das 3 primeiras (+ = mais lento).
-          const quedaMs = boas.length >= 6
-            ? Math.round(media(boas.slice(-3).map((v) => v.tempo_ms!)) - media(boas.slice(0, 3).map((v) => v.tempo_ms!)))
-            : null;
+          // Queda de ritmo: média das 3 últimas que contam menos a das 3 primeiras (+ = mais
+          // lento). Há sempre pelo menos 8 (validasMin), por isso as 3 e 3 não se sobrepõem.
+          const quedaMs = Math.round(media(boas.slice(-3).map((v) => v.tempo_ms!)) - media(boas.slice(0, 3).map((v) => v.tempo_ms!)));
           return { tipo: "ritmo", de: stint[0].numero, ate: stint[k - 1].numero, quedaMs };
         }
       }
@@ -130,14 +133,14 @@ export function avaliar(id: IdPrograma, s: SessaoPrograma): Detalhe | null {
 }
 
 /** O estado de cada programa: feito na primeira sessão (por data) que o cumpriu. */
-export function estadoProgramas(sessoes: SessaoPrograma[]): Estado[] {
+export function estadoProgramas(sessoes: SessaoPrograma[], grelha: FazGrelha): Estado[] {
   const porData = [...sessoes].sort((a, b) => a.created_at.localeCompare(b.created_at));
   return PROGRAMAS.map((id) => {
     const avaliado = AVALIADOS.includes(id);
     let feito: Feito | null = null;
     if (avaliado) {
       for (const s of porData) {
-        const detalhe = avaliar(id, s);
+        const detalhe = avaliar(id, s, grelha);
         if (detalhe) {
           feito = { sessao: s.id, pista: s.pista, jogo: s.jogo, quando: s.created_at, detalhe };
           break;
@@ -156,20 +159,18 @@ export function proximoPrograma(estados: Estado[]): IdPrograma | null {
   return null;
 }
 
-/** Os programas em texto curto (para o engenheiro do debrief os sugerir pelo nome). */
-export function programasParaEngenheiro(estados: Estado[]): string {
-  const desc: Record<IdPrograma, string> = {
-    reconhecimento: "Track recognition: 3 valid laps",
-    limites: "Track limits: 5 valid laps in a row",
-    consistencia: "Consistency: 5 valid laps in a row, each within 0.3 s of their average",
-    qualificacao: "Qualifying lap: best valid lap within 0.3 s of the session's ideal lap (at least 3 valid laps)",
-    simulacao: "Race simulation: 10 laps in a row, at least 8 valid",
-    travagem: "Braking calibration (not measurable yet)",
-    pneus: "Tyre/fuel management (not measurable yet)",
-    setupAB: "Setup A/B test (not measurable yet)",
-    chuva: "Wet track (not measurable yet)",
-  };
+/** Os programas em texto curto (para o engenheiro do debrief os sugerir pelo nome, na língua
+ *  do site, e saber quais já estão feitos). `data` formata a data como a página a mostra. */
+export function programasParaEngenheiro(
+  estados: Estado[],
+  nomes: Record<string, { nome: string; objetivo: string }>,
+  data: (iso: string) => string,
+): string {
   return estados
-    .map((e) => `- ${desc[e.id]}: ${!e.avaliado ? "not available" : e.feito ? `done on ${e.feito.quando.slice(0, 10)}` : "not done yet"}`)
+    .map((e) => {
+      const p = nomes[e.id];
+      const estado = !e.avaliado ? "not measurable yet (do not suggest)" : e.feito ? `done on ${data(e.feito.quando)}` : "not done yet";
+      return `- "${p?.nome ?? e.id}" (goal: ${p?.objetivo ?? "—"}): ${estado}`;
+    })
     .join("\n");
 }

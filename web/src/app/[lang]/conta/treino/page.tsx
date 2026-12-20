@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { FUSO, hasLocale, HTML_LANG, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
+import { grelhaMicrosetores } from "@/lib/microsetores";
 import { rotuloPista } from "@/lib/pistas";
 import { type Detalhe, type Estado, estadoProgramas, proximoPrograma } from "@/lib/programas";
 import { sessoesParaProgramas } from "@/lib/programas-dados";
@@ -21,7 +22,7 @@ export default async function Treino({ params }: PageProps<"/[lang]/conta/treino
   const sep = SEP_DECIMAL[lang];
   const conta = await exigirConta(lang, `/${lang}/conta/treino`);
   const sessoes = conta ? await sessoesParaProgramas(conta.supabase, conta.user.id) : null;
-  const estados: Estado[] | null = sessoes ? estadoProgramas(sessoes) : null;
+  const estados: Estado[] | null = sessoes ? estadoProgramas(sessoes, grelhaMicrosetores) : null;
   const proximo = estados ? proximoPrograma(estados) : null;
   const fmtData = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: FUSO[lang] });
   const programas = t.programas as Record<string, { nome: string; objetivo: string; aprende: string }>;
@@ -34,8 +35,8 @@ export default async function Treino({ params }: PageProps<"/[lang]/conta/treino
       case "variacao": return dt.variacao.replace("{de}", String(x.de)).replace("{ate}", String(x.ate)).replace("{s}", s(x.maxMs));
       case "ideal": return dt.ideal.replace("{volta}", String(x.volta)).replace("{s}", s(x.faltaMs));
       case "ritmo": {
-        const base = x.quedaMs === null || x.quedaMs === 0 ? dt.ritmo : x.quedaMs > 0 ? dt.ritmoQueda : dt.ritmoGanho;
-        return base.replace("{de}", String(x.de)).replace("{ate}", String(x.ate)).replace("{s}", s(Math.abs(x.quedaMs ?? 0)));
+        const base = x.quedaMs === 0 ? dt.ritmo : x.quedaMs > 0 ? dt.ritmoQueda : dt.ritmoGanho;
+        return base.replace("{de}", String(x.de)).replace("{ate}", String(x.ate)).replace("{s}", s(Math.abs(x.quedaMs)));
       }
     }
   };

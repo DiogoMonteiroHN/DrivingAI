@@ -1,56 +1,82 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { avaliar, estadoProgramas, programasParaEngenheiro, proximoPrograma, type SessaoPrograma, type VoltaPrograma } from "./programas.ts";
+import { grelhaMicrosetores } from "./microsetores.ts";
+import {
+  avaliar as avaliarCom, estadoProgramas, type IdPrograma, programasParaEngenheiro, proximoPrograma, type SessaoPrograma,
+  type VoltaPrograma,
+} from "./programas.ts";
 
-const v = (numero: number, tempo_ms: number | null, valida = true, micro: number[] | null = null): VoltaPrograma => ({ numero, tempo_ms, valida, microsetores_ms: micro });
+const avaliar = (id: IdPrograma, s: SessaoPrograma) => avaliarCom(id, s, grelhaMicrosetores);
+/** Volta medida por inteiro (um microssetor com o tempo todo), salvo indicação em contrário. */
+const v = (numero: number, tempo_ms: number | null, valida = true, micro?: number[] | null): VoltaPrograma => ({
+  numero, tempo_ms, valida, microsetores_ms: micro === undefined ? (tempo_ms ? [tempo_ms] : null) : micro,
+});
+/** Volta de boxes: a app não manda microssetores. */
+const boxes = (numero: number, tempo_ms: number) => v(numero, tempo_ms, true, null);
 const sessao = (laps: VoltaPrograma[], id = "s1", created_at = "2026-12-20T10:00:00Z"): SessaoPrograma => ({ id, created_at, pista: "pista:10", jogo: "f1-25", laps });
 
-test("reconhecimento: 3 voltas válidas com tempo", () => {
+test("reconhecimento: 3 voltas que contam", () => {
   assert.equal(avaliar("reconhecimento", sessao([v(1, 90_000), v(2, 91_000), v(3, null)])), null);
   assert.deepEqual(avaliar("reconhecimento", sessao([v(1, 90_000), v(2, 91_000), v(4, 92_000), v(5, 93_000, false)])), { tipo: "voltas", n: 3 });
+  // Saída das boxes + 1 lançada + entrada: não conta.
+  assert.equal(avaliar("reconhecimento", sessao([boxes(1, 110_000), v(2, 90_000), boxes(3, 105_000)])), null);
+  // Microssetores que não somam o tempo: não conta.
+  assert.equal(avaliar("reconhecimento", sessao([v(1, 90_000, true, [1, 2]), v(2, 90_000), v(3, 90_000)])), null);
 });
 
-test("limites: 5 válidas seguidas (números seguidos, sem buracos)", () => {
+test("limites: 5 seguidas que contam (números seguidos, sem boxes)", () => {
   const base = [1, 2, 3, 4, 6, 7].map((n) => v(n, 90_000));
   assert.equal(avaliar("limites", sessao(base)), null);
   const comInvalida = [v(1, 90_000), v(2, 90_000, false), v(3, 90_000), v(4, 90_000), v(5, 90_000), v(6, 90_000), v(7, 90_000)];
   assert.deepEqual(avaliar("limites", sessao(comInvalida)), { tipo: "seguidas", de: 3, ate: 7 });
+  const comBoxes = [boxes(1, 110_000), v(2, 90_000), v(3, 90_000), v(4, 90_000), boxes(5, 105_000)];
+  assert.equal(avaliar("limites", sessao(comBoxes)), null);
 });
 
-test("consistência: 5 seguidas a ±0,3 s da média; escolhe a janela mais regular", () => {
+test("consistência: 5 seguidas a menos de 0,3 s da média; a janela mais regular", () => {
   const fora = [90_000, 90_100, 90_700, 90_200, 90_000].map((t, i) => v(i + 1, t));
   assert.equal(avaliar("consistencia", sessao(fora)), null);
   const tempos = [92_000, 90_000, 90_100, 90_200, 90_050, 90_150, 90_100];
   assert.deepEqual(avaliar("consistencia", sessao(tempos.map((t, i) => v(i + 1, t)))), { tipo: "variacao", de: 3, ate: 7, maxMs: 80 });
+  // Exatamente 0,3 s não é "a menos de 0,3 s".
+  const limite = [90_000, 90_000, 90_000, 90_000, 91_500].map((t, i) => v(i + 1, t));
+  assert.equal(avaliar("consistencia", sessao(limite)), null, "desvio de 1,2 s");
+  const justo = [90_300, 89_700, 90_300, 89_700, 90_000].map((t, i) => v(i + 1, t));
+  assert.equal(avaliar("consistencia", sessao(justo)), null, "desvio de 0,300 exatos");
 });
 
-test("qualificação: melhor volta a 0,3 s da ideal, com 3 válidas medidas", () => {
+test("qualificação: a 0,3 s da ideal da grelha da página, com 3 que contam", () => {
   const voltas = [v(1, 100_000, true, [50_000, 50_000]), v(2, 100_400, true, [49_800, 50_600]), v(3, 100_500, true, [50_500, 50_000])];
   // Ideal 49,8 + 50,0 = 99,8; melhor 100,0 → falta 200 ms.
   assert.deepEqual(avaliar("qualificacao", sessao(voltas)), { tipo: "ideal", volta: 1, faltaMs: 200 });
-  assert.equal(avaliar("qualificacao", sessao(voltas.slice(0, 2))), null, "só 2 válidas");
+  assert.equal(avaliar("qualificacao", sessao(voltas.slice(0, 2))), null, "só 2");
   const longe = [v(1, 101_000, true, [51_000, 50_000]), v(2, 101_000, true, [50_000, 51_000]), v(3, 102_000, true, [51_000, 51_000])];
   assert.equal(avaliar("qualificacao", sessao(longe)), null, "a 1 s da ideal");
-  const somaErrada = [v(1, 100_000, true, [1, 2]), v(2, 100_000, true, [1, 2]), v(3, 100_000, true, [1, 2])];
-  assert.equal(avaliar("qualificacao", sessao(somaErrada)), null, "microssetores que não somam a volta");
+  // Como a grelha: a contagem de microssetores com mais voltas (não a da primeira).
+  const mistas = [v(1, 99_000, true, [99_000]), v(2, 100_000, true, [50_000, 50_000]), v(3, 100_000, true, [50_000, 50_000]), v(4, 100_100, true, [50_100, 50_000])];
+  assert.deepEqual(avaliar("qualificacao", sessao(mistas)), { tipo: "ideal", volta: 2, faltaMs: 0 });
 });
 
-test("simulação: 10 seguidas com tempo, 8 válidas; queda de ritmo", () => {
+test("simulação: 10 seguidas com tempo, 8 que contam; queda de ritmo sem a saída das boxes", () => {
   const stint = Array.from({ length: 10 }, (_, i) => v(i + 1, 90_000 + i * 100, i !== 4));
   assert.deepEqual(avaliar("simulacao", sessao(stint)), { tipo: "ritmo", de: 1, ate: 10, quedaMs: 700 });
   const poucas = stint.map((x, i) => (i < 3 ? { ...x, valida: false } : x));
   assert.equal(avaliar("simulacao", sessao(poucas)), null);
   assert.equal(avaliar("simulacao", sessao(stint.slice(0, 9))), null);
+  // Saída das boxes lenta (110 s) + 10 voltas de 90 s: a queda é 0, não "6,667 s mais rápido".
+  const comSaida = [boxes(1, 110_000), ...Array.from({ length: 10 }, (_, i) => v(i + 2, 90_000))];
+  assert.deepEqual(avaliar("simulacao", sessao(comSaida)), { tipo: "ritmo", de: 1, ate: 10, quedaMs: 0 });
 });
 
 test("estado: feito na primeira sessão que cumpriu; os não medidos ficam por avaliar", () => {
   const tres = [1, 2, 3].map((n) => v(n, 90_000));
-  const estados = estadoProgramas([sessao(tres, "s2", "2026-12-20T12:00:00Z"), sessao(tres, "s1", "2026-12-19T12:00:00Z")]);
-  const rec = estados.find((e) => e.id === "reconhecimento")!;
-  assert.equal(rec.feito?.sessao, "s1");
+  const estados = estadoProgramas([sessao(tres, "s2", "2026-12-20T12:00:00Z"), sessao(tres, "s1", "2026-12-19T12:00:00Z")], grelhaMicrosetores);
+  assert.equal(estados.find((e) => e.id === "reconhecimento")!.feito?.sessao, "s1");
   assert.equal(estados.find((e) => e.id === "travagem")!.avaliado, false);
   assert.equal(proximoPrograma(estados), "limites");
-  assert.equal(proximoPrograma(estadoProgramas([])), "reconhecimento");
-  assert.match(programasParaEngenheiro(estados), /Track recognition: 3 valid laps: done on 2026-12-19/);
-  assert.match(programasParaEngenheiro(estados), /Braking calibration \(not measurable yet\): not available/);
+  assert.equal(proximoPrograma(estadoProgramas([], grelhaMicrosetores)), "reconhecimento");
+  const nomes = { reconhecimento: { nome: "Reconhecimento da pista", objetivo: "3 voltas válidas." } };
+  const texto = programasParaEngenheiro(estados, nomes, () => "19/12/2026");
+  assert.match(texto, /"Reconhecimento da pista" \(goal: 3 voltas válidas\.\): done on 19\/12\/2026/);
+  assert.match(texto, /"travagem" \(goal: —\): not measurable yet/);
 });

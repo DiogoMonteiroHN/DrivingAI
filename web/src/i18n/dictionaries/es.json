@@ -409,7 +409,7 @@
     },
     "treino": {
       "titulo": "Programas de entrenamiento",
-      "texto": "Tareas concretas para los libres, como en un equipo: tú mejoras y el ingeniero te va conociendo. Un programa queda hecho cuando las vueltas de una sesión cumplen el objetivo.",
+      "texto": "Tareas concretas para entrenar, como en un equipo: tú mejoras y el ingeniero te va conociendo. Un programa queda hecho cuando las vueltas de una sesión cumplen el objetivo.",
       "erro": "No se han podido mostrar los programas. Vuelve a intentarlo.",
       "proximo": "Para la próxima sesión",
       "todosFeitos": "Has hecho todos los programas que ya podemos medir. Los demás llegarán pronto.",
@@ -432,13 +432,13 @@
       "programas": {
         "reconhecimento": {
           "nome": "Reconocimiento del circuito",
-          "objetivo": "3 vueltas válidas, tranquilas, siguiendo los puntos de frenada.",
+          "objetivo": "3 vueltas válidas, sin prisa.",
           "aprende": "El trazado y tu ritmo de base."
         },
         "limites": {
           "nome": "Límites de pista",
           "objetivo": "5 vueltas válidas seguidas.",
-          "aprende": "Dónde tiendes a salirte de la pista."
+          "aprende": "Si puedes dar vueltas seguidas sin perderlas por salirte de la pista."
         },
         "consistencia": {
           "nome": "Consistencia",
@@ -462,7 +462,7 @@
         },
         "pneus": {
           "nome": "Gestión de neumáticos y combustible",
-          "objetivo": "Un stint ahorrando neumáticos o combustible.",
+          "objetivo": "Un stint cuidando los neumáticos o ahorrando combustible.",
           "aprende": "Cuánto controlas la temperatura y el consumo."
         },
         "setupAB": {
@@ -476,7 +476,7 @@
           "aprende": "Cómo te adaptas a poco agarre."
         }
       },
-      "nota": "Cuentan las sesiones enviadas por la app (hasta las últimas 100). Solo vueltas con el tiempo oficial del juego; la vuelta ideal es la suma de tus mejores microsectores de esa sesión. Los programas \"en preparación\" necesitan datos que la app todavía no envía."
+      "nota": "Cuentan tus últimas 100 sesiones con vueltas enviadas por la app (un programa hecho en una sesión más antigua deja de aparecer). Solo cuentan las vueltas válidas, con el tiempo oficial del juego y medidas enteras: las vueltas de entrada y salida de boxes no cuentan. La vuelta ideal es la de la tabla de microsectores de la sesión. Los programas \"en preparación\" necesitan datos que la app todavía no envía."
     }
   },
   "painel": {

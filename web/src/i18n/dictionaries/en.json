@@ -432,13 +432,13 @@
       "programas": {
         "reconhecimento": {
           "nome": "Track recognition",
-          "objetivo": "3 steady valid laps, following the braking points.",
+          "objetivo": "3 valid laps, no rush.",
           "aprende": "The layout and your baseline pace."
         },
         "limites": {
           "nome": "Track limits",
           "objetivo": "5 valid laps in a row.",
-          "aprende": "Where you tend to run wide."
+          "aprende": "Whether you can string laps together without losing them for running wide."
         },
         "consistencia": {
           "nome": "Consistency",
@@ -476,7 +476,7 @@
           "aprende": "How you adapt to low grip."
         }
       },
-      "nota": "Counts the sessions sent by the app (up to the last 100). Only laps with the game's official time; the ideal lap is the sum of your best microsectors in that session. \"Coming soon\" programmes need data the app doesn't send yet."
+      "nota": "Counts your last 100 sessions with laps sent by the app (a programme done in an older session stops showing). Only valid laps with the game's official time and fully measured count: in and out laps don't. The ideal lap is the one from the session's mini-sector grid. \"Coming soon\" programmes need data the app doesn't send yet."
     }
   },
   "painel": {

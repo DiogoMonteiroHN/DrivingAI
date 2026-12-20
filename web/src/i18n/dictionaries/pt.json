@@ -409,7 +409,7 @@
     },
     "treino": {
       "titulo": "Programas de treino",
-      "texto": "Tarefas concretas para os treinos livres, como numa equipa: tu evoluis e o engenheiro fica a conhecer-te. Um programa fica feito quando as voltas de uma sessão cumprem o objetivo.",
+      "texto": "Tarefas concretas para os treinos, como numa equipa: tu evoluis e o engenheiro fica a conhecer-te. Um programa fica feito quando as voltas de uma sessão cumprem o objetivo.",
       "erro": "Não foi possível mostrar os programas. Tenta outra vez.",
       "proximo": "Para a próxima sessão",
       "todosFeitos": "Fizeste todos os programas que já conseguimos medir. Os outros chegam em breve.",
@@ -432,13 +432,13 @@
       "programas": {
         "reconhecimento": {
           "nome": "Reconhecimento da pista",
-          "objetivo": "3 voltas válidas, tranquilas, a seguir os pontos de travagem.",
+          "objetivo": "3 voltas válidas, sem pressa.",
           "aprende": "O traçado e o teu ritmo de base."
         },
         "limites": {
           "nome": "Limites de pista",
           "objetivo": "5 voltas válidas seguidas.",
-          "aprende": "Onde costumas sair da pista."
+          "aprende": "Se consegues fazer voltas seguidas sem as perder por sair da pista."
         },
         "consistencia": {
           "nome": "Consistência",
@@ -476,7 +476,7 @@
           "aprende": "Como te adaptas a pouca aderência."
         }
       },
-      "nota": "Contam as sessões enviadas pela app (até às últimas 100). Só voltas com o tempo oficial do jogo; a volta ideal é a soma dos teus melhores microssetores dessa sessão. Os programas \"em preparação\" precisam de dados que a app ainda não envia."
+      "nota": "Contam as tuas últimas 100 sessões com voltas enviadas pela app (um programa feito numa sessão mais antiga deixa de aparecer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída das boxes não contam. A volta ideal é a da grelha de microssetores da sessão. Os programas \"em preparação\" precisam de dados que a app ainda não envia."
     }
   },
   "painel": {
