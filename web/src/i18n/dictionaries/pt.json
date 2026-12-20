@@ -18,7 +18,9 @@
     "radio": {
       "etiqueta": "Rádio · exemplo",
       "frase": "Curva 3: estás a travar na placa dos 100. Trava nos 50.",
-      "nota": "Em pista ouves frases curtas como esta, nas retas."
+      "nota": "Em pista ouves frases curtas como esta, nas retas.",
+      "abre": "«",
+      "fecha": "»"
     }
   },
   "features": [

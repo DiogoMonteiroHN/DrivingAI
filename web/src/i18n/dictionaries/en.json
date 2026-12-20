@@ -18,7 +18,9 @@
     "radio": {
       "etiqueta": "Radio · example",
       "frase": "Turn 3: you're braking at the 100 board. Brake at the 50.",
-      "nota": "On track you hear short lines like this one, on the straights."
+      "nota": "On track you hear short lines like this one, on the straights.",
+      "abre": "“",
+      "fecha": "”"
     }
   },
   "features": [

@@ -23,15 +23,15 @@ export default async function Inicio({ params }: PageProps<"/[lang]">) {
             <h1 className="font-titulo text-4xl leading-[1.05] font-bold text-balance sm:text-6xl">{d.hero.title}</h1>
             <p className="max-w-xl text-lg leading-relaxed text-texto-2">{d.hero.subtitle}</p>
             {/* Ainda não há nada para comprar ou descarregar: é um estado, não um botão. */}
-            <p className="inline-flex w-fit items-center gap-2 rounded-full border border-linha-forte px-4 py-2 text-sm font-semibold text-texto-2">
-              <span aria-hidden className="size-2 rounded-full bg-botao" />
+            <p className="inline-flex w-fit items-center gap-2 border border-linha-forte px-4 py-2 text-sm font-semibold text-texto-2">
+              <span aria-hidden className="size-2 bg-cobre" />
               {d.hero.cta}
             </p>
           </div>
 
           {/* Uma mensagem de rádio como as do engenheiro (frase real do catálogo de voz),
-              no estilo do ecrã ao vivo: grafite quente, cantos retos, faixa de corretor. */}
-          <figure className="flex flex-col border border-[#47423b] bg-[#2a2724] text-[#f4efe6]">
+              no estilo do ecrã ao vivo: grafite quente (superfície), cantos retos, faixa de corretor. */}
+          <figure className="flex flex-col border border-[#47423b] bg-[#322f2b] text-[#f4efe6]">
             <div aria-hidden className="h-2 bg-[repeating-linear-gradient(135deg,#cd1e26_0_12px,#ffffff_12px_24px)]" />
             <div className="flex flex-col gap-5 p-6 sm:p-8">
               <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.12em] text-[#afa698] uppercase">
@@ -39,14 +39,14 @@ export default async function Inicio({ params }: PageProps<"/[lang]">) {
                 {d.hero.radio.etiqueta}
               </p>
               <blockquote className="font-titulo text-3xl leading-tight font-semibold sm:text-4xl">
-                “{d.hero.radio.frase}”
+                {d.hero.radio.abre}{d.hero.radio.frase}{d.hero.radio.fecha}
               </blockquote>
               <figcaption className="border-t border-[#47423b] pt-4 text-sm text-[#d9d1c4]">{d.hero.radio.nota}</figcaption>
             </div>
           </figure>
         </section>
 
-        <section aria-label={d.hero.assinatura} className="border-t border-linha">
+        <section className="border-t border-linha">
           <ul className="flex flex-col">
             {d.features.map((f, i) => {
               const Icone = ICONES[i] ?? Radio;
@@ -64,8 +64,8 @@ export default async function Inicio({ params }: PageProps<"/[lang]">) {
         </section>
       </main>
 
-      <footer className="border-t border-linha px-5 py-6 text-sm text-texto-3">
-        <div className="mx-auto max-w-6xl">
+      <footer className="border-t border-linha py-6 text-sm text-texto-3">
+        <div className="mx-auto max-w-6xl px-5">
           <p>{d.footer.compat}</p>
           <p className="mt-2">{d.footer.disclaimer}</p>
         </div>

@@ -18,7 +18,9 @@
     "radio": {
       "etiqueta": "Rádio · exemplo",
       "frase": "Curva 3: você está freando na placa de 100. Freia na placa de 50.",
-      "nota": "Na pista você ouve frases curtas como esta, nas retas."
+      "nota": "Na pista você ouve frases curtas como esta, nas retas.",
+      "abre": "“",
+      "fecha": "”"
     }
   },
   "features": [
