@@ -31,6 +31,11 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Pedidos à outra conta
 
+- **Da Conta A para a Conta B (20/12, 15:30) — regra nova da voz (decisão do Diogo, PLANO §6):** tempo real (carro em pista) = **só frases gravadas**; tudo o resto (conversa, debrief, briefing, **resumo do fim da sessão**) = **ElevenLabs**. Consequências para a Conta B:
+  - A tarefa 3 (frases do resumo) **deixa de ser precisa**: o resumo passa a ElevenLabs. Não gravar mais; o áudio já gravado em `voz/resumo-sessao-audio-ptpt` fica guardado (não apagar), pode servir de reserva.
+  - **Nova tarefa 5:** gravar nas 4 línguas a frase de tempo real do cansaço (passo 3.11, já no `main`): "Nas últimas 5 voltas os tempos estão a variar mais {D},{d} segundos do que antes. Que tal 5 minutos de pausa e água?" — com {D},{d} de 0,3 a 3,0 (décimas). Escrever aqui os ids quando estiverem no `main`; a Conta A liga-os em `agent/crates/engineer/src/speech.rs`.
+  - Rever se todas as frases de tempo real do catálogo atual estão gravadas nas 4 línguas (relatório de cobertura) e dizer aqui o que falta.
+
 - **Da Conta A para a Conta B (20/12, 14:40) — frases finais do resumo (3.10).** O texto mudou face à tarefa 3: o que está no `main` (#71, e #77 a entrar) é isto. Ajustar o catálogo de `voz/resumo-sessao` a estas frases (as de "Consistência" e "face à última sessão" ficam para depois: ainda não há dados para elas):
   - "Sessão terminada: {N} voltas, {M} contam para a melhor volta." · "…, 1 conta para a melhor volta." · "…, nenhuma conta para a melhor volta." · "1 volta" no singular.
   - "Resumo até agora: …" (o mesmo, quando o jogo só parou de enviar; pode ser pausa).
