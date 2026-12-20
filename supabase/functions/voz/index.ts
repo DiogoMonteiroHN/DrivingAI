@@ -90,6 +90,7 @@ Deno.serve(async (req) => {
       },
       async pedir(user) {
         const { error } = await admin.rpc("pedir_voz", { p_user: user });
+        if (error?.code === "LR402") return "plano";
         if (error && error.code !== "LR429") throw new Error(error.code ?? "bd");
         return limite(error?.code);
       },

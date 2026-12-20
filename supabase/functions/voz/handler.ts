@@ -2,7 +2,8 @@
 // conversa, debrief, briefing, resumo do fim da sessão. A app manda o texto e a língua;
 // o servidor devolve o som (PCM 16 bits, mono, 24 kHz: o que a app toca sem converter).
 //
-// - Só pilotos com sessão (JWT); a chave da ElevenLabs nunca sai do servidor.
+// - Só pilotos com sessão (JWT) e com plano pago (o grátis fica com as frases gravadas);
+//   a chave da ElevenLabs nunca sai do servidor.
 // - Texto validado e limpo (tamanho, caracteres de controlo); línguas e vozes só as
 //   configuradas no servidor (nada vem do cliente).
 // - Cache partilhada (a mesma frase na mesma voz não se paga duas vezes).
@@ -23,8 +24,8 @@ export interface Config {
 export interface Deps {
   /** O piloto da sessão, ou null. */
   piloto(): Promise<string | null>;
-  /** Conta o pedido; "limite" se passou o limite por minuto. */
-  pedir(user: string): Promise<"ok" | "limite">;
+  /** Conta o pedido; "limite" se passou o limite por minuto; "plano" sem plano pago. */
+  pedir(user: string): Promise<"ok" | "limite" | "plano">;
   /** Conta os caracteres que vão custar; "limite" se passou. */
   gastar(user: string, chars: number): Promise<"ok" | "limite">;
   cacheLer(chave: string): Promise<Uint8Array | null>;
@@ -58,7 +59,9 @@ export async function handle(body: unknown, cfg: Config, deps: Deps): Promise<Re
   if (!voz) return { status: 503, erro: "voz por configurar" };
   const t = limparTexto(texto);
   if (!t) return { status: 400, erro: "texto inválido" };
-  if ((await deps.pedir(user)) === "limite") return { status: 429, erro: "limite" };
+  const pedido = await deps.pedir(user);
+  if (pedido === "plano") return { status: 403, erro: "só nos planos pagos" };
+  if (pedido === "limite") return { status: 429, erro: "limite" };
   const chave = `${lingua}/${await deps.sha256(`${voz}|${cfg.modelo}|${FORMATO}|${t}`)}.pcm`;
   const guardado = await deps.cacheLer(chave);
   if (guardado && guardado.byteLength > 0) return { status: 200, som: guardado, cache: true };

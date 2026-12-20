@@ -49,6 +49,9 @@ test("recusa sem sessão, língua ou voz por configurar, texto mau e limites", a
   assert.equal((await handle({ texto: 5, lingua: "pt-PT" }, cfg, deps().d)).status, 400);
   assert.equal((await handle(null, cfg, deps().d)).status, 400);
   assert.equal((await handle({ texto: "a", lingua: "pt-PT" }, cfg, deps({ pedir: async () => "limite" }).d)).status, 429);
+  const gratis = deps({ pedir: async () => "plano" });
+  assert.equal((await handle({ texto: "a", lingua: "pt-PT" }, cfg, gratis.d)).status, 403);
+  assert.equal(gratis.chamadas.sint, 0, "plano grátis não gera");
   const g = deps({ gastar: async () => "limite" });
   assert.equal((await handle({ texto: "a", lingua: "pt-PT" }, cfg, g.d)).status, 429);
   assert.equal(g.chamadas.sint, 0, "não gera depois do limite");

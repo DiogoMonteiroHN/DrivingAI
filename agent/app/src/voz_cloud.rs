@@ -21,6 +21,9 @@ use crate::conta::Conta;
 /// não pode ficar presa).
 const PRAZO: Duration = Duration::from_secs(6);
 
+/// Sem plano pago (403): só se volta a perguntar depois disto (o piloto pode subscrever).
+const PAUSA_SEM_PLANO: Duration = Duration::from_secs(30 * 60);
+
 /// Depois de uma falha passageira (rede, limite), a ElevenLabs descansa este tempo: a voz
 /// do Windows responde logo em vez de esperar pelo prazo de cada pedido.
 const PAUSA_APOS_FALHA: Duration = Duration::from_secs(60);
@@ -78,6 +81,11 @@ impl VozCloud {
                             flag.store(false, Ordering::SeqCst);
                         });
                 }
+                None
+            }
+            // Plano grátis (só frases gravadas): não voltar a pedir tão cedo.
+            Err(Falha::Recusada(403)) => {
+                self.parado_ate = Some(Instant::now() + PAUSA_SEM_PLANO);
                 None
             }
             Err(Falha::Recusada(_)) => None,
