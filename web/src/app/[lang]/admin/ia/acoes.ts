@@ -37,7 +37,9 @@ export type EstadoToken = { token?: string; erro?: "confirmar" | "falhou" };
 export async function gerarTokenDebrief(_antes: EstadoToken, dados: FormData): Promise<EstadoToken> {
   const lang = String(dados.get("lang") ?? "");
   const supabase = await exigirSuperAdmin();
-  if (dados.get("jaExiste") === "1" && dados.get("confirmo") !== "1") return { erro: "confirmar" };
+  // Se já existe código (lido na base de dados, não no formulário), só com a confirmação.
+  const { data: atual } = await supabase.from("debrief_config").select("token_em").maybeSingle();
+  if ((atual as { token_em: string | null } | null)?.token_em && dados.get("confirmo") !== "1") return { erro: "confirmar" };
   const { data, error } = await supabase.rpc("gerar_token_debrief");
   if (error || typeof data !== "string" || !/^[0-9a-f]{64}$/.test(data)) return { erro: "falhou" };
   if (hasLocale(lang)) revalidatePath(`/${lang}/admin/ia`);

@@ -9,7 +9,6 @@ export function GerarCodigo({ lang, jaExiste }: { lang: string; jaExiste: boolea
   return (
     <form action={acao} className="flex flex-col gap-3">
       <input type="hidden" name="lang" value={lang} />
-      <input type="hidden" name="jaExiste" value={jaExiste ? "1" : "0"} />
       {estado.token ? (
         <div role="status" className="flex flex-col gap-2 rounded-lg border border-linha-forte bg-fundo p-3">
           <p>Copia agora (não volta a aparecer) para a Vercel → Settings → Environment Variables, com o nome <code>DEBRIEF_SERVIDOR_TOKEN</code>, e faz um novo deploy:</p>
@@ -26,9 +25,11 @@ export function GerarCodigo({ lang, jaExiste }: { lang: string; jaExiste: boolea
           Percebo que o debrief fica desligado até pôr o código novo na Vercel e fazer um novo deploy.
         </label>
       )}
-      <button type="submit" disabled={aGerar} className="min-h-11 w-fit cursor-pointer rounded-lg bg-botao px-4 text-white disabled:opacity-60">
+{!estado.token && (
+              <button type="submit" disabled={aGerar} className="min-h-11 w-fit cursor-pointer rounded-lg bg-botao px-4 text-white disabled:opacity-60">
         {jaExiste ? "Gerar um código novo (o atual deixa de valer)" : "Gerar o código do servidor"}
       </button>
+      )}
     </form>
   );
 }
