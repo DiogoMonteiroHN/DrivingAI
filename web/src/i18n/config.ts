@@ -11,26 +11,42 @@ export const HTML_LANG: Record<Locale, string> = {
   en: "en-GB",
 };
 
-export const hasLocale = (l: string): l is Locale => (LOCALES as readonly string[]).includes(l);
+/** Nome de cada língua na própria língua (seletor de línguas). */
+export const NOME_LINGUA: Record<Locale, string> = {
+  pt: "Português (Portugal)",
+  br: "Português (Brasil)",
+  es: "Español",
+  en: "English",
+};
 
-/** Língua preferida a partir do Accept-Language (sem bibliotecas): pt-BR → br; pt → pt;
- *  es → es; en → en; o resto → pt. */
+/** Cookies do site (só preferências; nada de seguimento). */
+export const COOKIE_TEMA = "lapsmate-tema";
+export const COOKIE_LINGUA = "lapsmate-lingua";
+export type Tema = "claro" | "escuro";
+export const temaValido = (v: string | undefined): Tema => (v === "escuro" ? "escuro" : "claro");
+
+export const hasLocale = (l: string | undefined): l is Locale =>
+  l !== undefined && (LOCALES as readonly string[]).includes(l);
+
+/** Língua preferida a partir do Accept-Language (sem bibliotecas, RFC 9110): pt-BR → br;
+ *  outro pt → pt; es → es; en → en; o resto → pt. */
 export function pickLocale(acceptLanguage: string | null): Locale {
   const langs = (acceptLanguage ?? "")
     .split(",")
     .slice(0, 20)
     .map((p) => {
-      const [tag, q] = p.trim().split(";q=");
-      const qv = q === undefined ? 1 : Number(q);
-      return { tag: tag.toLowerCase(), q: Number.isFinite(qv) ? qv : 0 };
+      const [tag, ...params] = p.split(";");
+      const q = params.map((x) => /^\s*q\s*=\s*([\d.]+)\s*$/i.exec(x)).find(Boolean);
+      const qv = q ? Number(q[1]) : 1;
+      return { sub: tag.trim().toLowerCase().split("-"), q: Number.isFinite(qv) ? qv : 0 };
     })
-    .filter((x) => x.tag && x.q > 0)
+    .filter((x) => x.sub[0] && x.q > 0)
     .sort((a, b) => b.q - a.q);
-  for (const { tag } of langs) {
-    if (tag === "pt-br") return "br";
-    if (tag.startsWith("pt")) return "pt";
-    if (tag.startsWith("es")) return "es";
-    if (tag.startsWith("en")) return "en";
+  for (const { sub } of langs) {
+    const [primeira, ...resto] = sub;
+    if (primeira === "pt") return resto.includes("br") ? "br" : "pt";
+    if (primeira === "es") return "es";
+    if (primeira === "en") return "en";
   }
   return DEFAULT_LOCALE;
 }

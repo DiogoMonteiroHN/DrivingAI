@@ -1,35 +1,30 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
+import { type Tema, COOKIE_TEMA } from "@/i18n/config";
 
-type Tema = "claro" | "escuro";
-const CHAVE = "lapsmate-tema";
 const EVENTO = "lapsmate-tema";
 
-// O tema vive no localStorage (mais tarde, na conta): lido como uma "loja externa", para
-// o servidor e o browser não discordarem no primeiro desenho.
+// O tema vive num cookie (mais tarde, também na conta): o servidor já desenha a página com
+// ele (sem clarão do tema errado). No browser, a fonte é o atributo data-theme do <html>.
 function ler(): Tema {
-  return localStorage.getItem(CHAVE) === "escuro" ? "escuro" : "claro";
+  return document.documentElement.dataset.theme === "escuro" ? "escuro" : "claro";
 }
 function subscrever(aviso: () => void) {
   window.addEventListener(EVENTO, aviso);
-  window.addEventListener("storage", aviso);
-  return () => {
-    window.removeEventListener(EVENTO, aviso);
-    window.removeEventListener("storage", aviso);
-  };
+  return () => window.removeEventListener(EVENTO, aviso);
 }
 
 /** Botão claro/escuro. A escolha é sempre do utilizador (nunca do sistema). */
-export function BotaoTema({ rotulo }: { rotulo: string }) {
-  const tema = useSyncExternalStore<Tema>(subscrever, ler, () => "claro");
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = tema;
-  }, [tema]);
+export function BotaoTema({ inicial, rotulos }: { inicial: Tema; rotulos: { claro: string; escuro: string } }) {
+  const tema = useSyncExternalStore<Tema>(subscrever, ler, () => inicial);
+  const proximo: Tema = tema === "claro" ? "escuro" : "claro";
+  const rotulo = rotulos[proximo];
 
   function trocar() {
-    localStorage.setItem(CHAVE, tema === "claro" ? "escuro" : "claro");
+    document.documentElement.dataset.theme = proximo;
+    // Um ano; só este site; nunca vai para outros sites.
+    document.cookie = `${COOKIE_TEMA}=${proximo}; Path=/; Max-Age=31536000; SameSite=Lax`;
     window.dispatchEvent(new Event(EVENTO));
   }
 
@@ -39,9 +34,9 @@ export function BotaoTema({ rotulo }: { rotulo: string }) {
       onClick={trocar}
       aria-label={rotulo}
       title={rotulo}
-      className="min-h-11 min-w-11 border border-linha px-3 text-sm text-texto-2 hover:text-texto"
+      className="min-h-11 min-w-11 border border-linha-forte px-3 text-sm text-texto-2 hover:text-texto"
     >
-      {tema === "claro" ? "☾" : "☀"}
+      <span aria-hidden="true">{tema === "claro" ? "☾" : "☀"}</span>
     </button>
   );
 }

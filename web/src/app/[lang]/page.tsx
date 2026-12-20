@@ -1,9 +1,7 @@
-import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { HTML_LANG, LOCALES, hasLocale } from "@/i18n/config";
+import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
-import { BotaoTema } from "./tema";
+import { Cabecalho } from "./cabecalho";
 
 export default async function Inicio({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
@@ -12,29 +10,7 @@ export default async function Inicio({ params }: PageProps<"/[lang]">) {
 
   return (
     <>
-      <header className="flex items-center justify-between border-b border-linha px-5 py-3">
-        <div className="flex items-center gap-2">
-          <Image src="/lapsmate-icone-claro.png" alt="" width={32} height={32} priority className="logo-claro" />
-          <Image src="/lapsmate-icone-escuro.png" alt="" width={32} height={32} priority className="logo-escuro" />
-          <span className="font-marca text-xl font-bold italic">LapsMate</span>
-        </div>
-        <nav aria-label={d.nav.language} className="flex items-center gap-1 text-sm">
-          {LOCALES.map((l) => (
-            <Link
-              key={l}
-              href={`/${l}`}
-              hrefLang={HTML_LANG[l]}
-              aria-current={l === lang ? "page" : undefined}
-              className={`min-h-11 px-2 py-3 uppercase tracking-wider ${
-                l === lang ? "text-texto" : "text-texto-3 hover:text-texto"
-              }`}
-            >
-              {l}
-            </Link>
-          ))}
-          <BotaoTema rotulo={d.nav.theme} />
-        </nav>
-      </header>
+      <Cabecalho lang={lang} d={d} />
 
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-14 px-5 py-14">
         <section className="flex flex-col gap-5">

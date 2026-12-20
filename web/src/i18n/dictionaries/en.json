@@ -3,7 +3,11 @@
     "title": "LapsMate — your race engineer",
     "description": "A race engineer that talks to you on the straights and tells you where you lose time. For sim racing."
   },
-  "nav": { "theme": "Switch between light and dark", "language": "Language" },
+  "nav": {
+    "toDark": "Switch to dark theme",
+    "toLight": "Switch to light theme",
+    "language": "Language"
+  },
   "hero": {
     "kicker": "Race engineer for sim racing",
     "title": "Talks to you on the straights. Tells you where you lose time.",
@@ -11,12 +15,26 @@
     "cta": "Coming soon"
   },
   "features": [
-    { "title": "One voice, at the right moment", "text": "It only talks on the straights, never mid-corner. Press your wheel button and it goes quiet and listens." },
-    { "title": "Where you lose time, corner by corner", "text": "It compares every lap with your best and shows braking, speed and throttle for each corner." },
-    { "title": "Light on your PC", "text": "It runs alongside the game without costing you performance and reads only the game's official telemetry." }
+    {
+      "title": "One voice, at the right moment",
+      "text": "By default it talks on the straights, not mid-corner (you can change that). Press your wheel button and it goes quiet and listens."
+    },
+    {
+      "title": "Where you lose time, corner by corner",
+      "text": "It compares every lap with your best and shows braking, speed and throttle for each corner."
+    },
+    {
+      "title": "Alongside the game",
+      "text": "It runs alongside the game and reads only the official telemetry the game publishes."
+    }
   ],
   "footer": {
-    "compat": "Compatible with F1® 25 (2026 Season Pack). More games coming soon.",
-    "disclaimer": "LapsMate is not affiliated with, sponsored or endorsed by Electronic Arts, Codemasters, Formula One or the FIA. Trademarks belong to their owners."
+    "compat": "Compatible with EA SPORTS F1® 25 (2026 Season Pack). More games coming soon.",
+    "disclaimer": "LapsMate is not affiliated with, sponsored or endorsed by Electronic Arts, Codemasters, the Formula One group or the FIA. Trademarks belong to their owners."
+  },
+  "notFound": {
+    "title": "This page doesn't exist",
+    "text": "It may have moved, or the address has a typo.",
+    "back": "Back to the home page"
   }
 }

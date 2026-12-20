@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { Barlow_Condensed, Barlow_Semi_Condensed, Inter } from "next/font/google";
 import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
-import { HTML_LANG, LOCALES, hasLocale } from "@/i18n/config";
+import { COOKIE_TEMA, HTML_LANG, LOCALES, hasLocale, temaValido } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import "../globals.css";
 
@@ -25,10 +26,16 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
   if (!hasLocale(lang)) return {};
   const d = await getDictionary(lang);
   return {
+    // Endereço público do site (domínio por decidir: PLANO §12).
+    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://lapsmate.com"),
     title: d.meta.title,
     description: d.meta.description,
     alternates: {
-      languages: Object.fromEntries(LOCALES.map((l) => [HTML_LANG[l], `/${l}`])),
+      canonical: `/${lang}`,
+      languages: {
+        ...Object.fromEntries(LOCALES.map((l) => [HTML_LANG[l], `/${l}`])),
+        "x-default": "/",
+      },
     },
   };
 }
@@ -38,11 +45,12 @@ export default async function LangLayout({ children, params }: LayoutProps<"/[la
   await connection();
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
+  // O site começa claro; o utilizador escolhe (botão, guardado num cookie), nunca o sistema.
+  const tema = temaValido((await cookies()).get(COOKIE_TEMA)?.value);
   return (
-    // O site começa claro; o utilizador escolhe (botão), nunca o sistema.
     <html
       lang={HTML_LANG[lang]}
-      data-theme="claro"
+      data-theme={tema}
       className={`${barlowCondensed.variable} ${barlowSemi.variable} ${inter.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">{children}</body>
