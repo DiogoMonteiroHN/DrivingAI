@@ -50,6 +50,11 @@ struct Inner {
     library: Option<Library>,
     /// O que a janela diz sobre a biblioteca de voz.
     library_note: String,
+    /// A voz é portuguesa (lê o texto do motor). ES e EN: só pedaços gravados (ver
+    /// `drivingai_voice::reads_portuguese_text`).
+    voz_le_pt: bool,
+    /// Frases que ficaram por dizer por não estarem gravadas na língua da voz.
+    caladas: u64,
     /// Ficheiro das preferências do piloto e o que lá está (para só escrever quando mudam).
     prefs_file: Option<PathBuf>,
     prefs_saved: String,
@@ -165,6 +170,7 @@ impl Agent {
         conta: Arc<crate::conta::Conta>,
     ) -> Arc<Self> {
         let (library, library_note) = load_library(voice_dir, lang, &log);
+        let voz_le_pt = drivingai_voice::reads_portuguese_text(lang);
         // As preferências do piloto ficam de uma vez para a outra (estragadas: o padrão).
         // Lê só o princípio (um ficheiro enorme ou estragado não enche a memória).
         let prefs_saved = prefs_file
@@ -216,6 +222,8 @@ impl Agent {
                 listening: false,
                 library,
                 library_note,
+                voz_le_pt,
+                caladas: 0,
                 prefs_file,
                 prefs_saved,
                 prefs_checked: Instant::now(),
@@ -359,6 +367,12 @@ impl Agent {
                     for d in decs {
                         let (Decision::Say(m) | Decision::Interrupt(m)) = d;
                         let said = self.plan_speech(&mut s, &m.text);
+                        // Voz ES/EN e frase não gravada nessa língua: não se diz (a voz gerada
+                        // leria o texto português); fica contada para a tarefa das vozes.
+                        if !s.voz_le_pt && matches!(said, Speech::Generated { .. }) {
+                            s.caladas = s.caladas.saturating_add(1);
+                            continue;
+                        }
                         // A duração diz ao árbitro quando a voz acaba. A voz gerada demora
                         // a começar e o ritmo dela é estimado: dar-lhe margem.
                         let mut dur = said.duration();
@@ -372,7 +386,9 @@ impl Agent {
                     // Fim da sessão dito pelo jogo: o resumo (uma só mensagem, porque cada
                     // frase nova cortaria a anterior).
                     let resumo = s.pipe.take_end_summary();
-                    if !resumo.is_empty() {
+                    // O resumo e o plano de corrida são escritos em português: só com voz PT
+                    // até haver tradução.
+                    if !resumo.is_empty() && s.voz_le_pt {
                         let texto = resumo.join(" ");
                         let said = self.plan_conversation(&mut s, &texto);
                         s.pipe.set_speech_duration(now_ms, said.duration());
@@ -384,7 +400,7 @@ impl Agent {
                     // (Com o detalhe mínimo não se diz, como os outros briefings.)
                     let minimo = s.pipe.prefs_mut().detail == drivingai_engineer::Detail::Minimal;
                     for texto in s.pipe.take_briefing() {
-                        if minimo {
+                        if minimo || !s.voz_le_pt {
                             continue;
                         }
                         let said = self.plan_conversation(&mut s, &texto);
@@ -492,7 +508,13 @@ impl Agent {
             ecra_url: s.live_url.clone(),
             voz_velocidade: prefs.voice_rate_pct,
             voz_volume: prefs.voice_volume_pct,
-            voz_estado: self.voice_note(&s.library_note),
+            voz_estado: {
+                let mut nota = self.voice_note(&s.library_note);
+                if s.caladas > 0 {
+                    nota.push_str(&format!(" · {} frases por gravar nesta língua", s.caladas));
+                }
+                nota
+            },
             desempenho: perf.map(|p| p.label()),
             dentro_orcamento: perf.is_none_or(|p| p.samples < 12 || p.within_budget()),
             modo: if s.pipe.mode_is_auto() {
@@ -557,7 +579,7 @@ impl Agent {
     pub fn say_conversation(&self, text: &str) -> bool {
         let mut s = self.lock();
         let now_ms = s.started.elapsed().as_millis() as u64;
-        if s.pipe.prefs_mut().detail == drivingai_engineer::Detail::Minimal {
+        if s.pipe.prefs_mut().detail == drivingai_engineer::Detail::Minimal || !s.voz_le_pt {
             return false;
         }
         let said = self.plan_conversation(&mut s, text);
