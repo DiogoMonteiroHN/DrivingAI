@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
-import { supabaseServidor } from "@/lib/supabase";
+import { exigirConta } from "@/lib/conta";
 import { idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
 import { Cabecalho } from "../../cabecalho";
 import { NavConta } from "../navegacao";
@@ -18,22 +18,17 @@ export default async function Sessoes({ params }: PageProps<"/[lang]/conta/sesso
   if (!hasLocale(lang)) notFound();
   const d = await getDictionary(lang);
   const t = d.conta.sessoes;
-  const supabase = await supabaseServidor();
+  // Sessão iniciada e 2FA (se o tiver); sem Supabase configurado: null.
+  const conta = await exigirConta(lang, `/${lang}/conta/sessoes`);
+  const supabase = conta?.supabase ?? null;
   let sessoes: Sessao[] = [];
   let falhou = false;
-  if (supabase) {
-    const { data: u } = await supabase.auth.getUser();
-    if (!u.user) redirect(`/${lang}/entrar?seguinte=/${lang}/conta/sessoes`);
-    // Como em "Os meus PCs": quem tem 2FA faz a verificação antes de ver a área da conta.
-    const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (nivel?.currentLevel === "aal1" && nivel.nextLevel === "aal2") {
-      redirect(`/${lang}/entrar/2fa?seguinte=/${lang}/conta/sessoes`);
-    }
+  if (conta) {
     // Só as do próprio (a RLS também deixa ver as dos colegas de equipa: essas vão noutra página).
-    const { data, error } = await supabase
+    const { data, error } = await conta.supabase
       .from("sessions")
       .select("id, created_at, jogo, pista, tipo_sessao, laps(numero, tempo_ms, valida)")
-      .eq("user_id", u.user.id)
+      .eq("user_id", conta.user.id)
       .order("created_at", { ascending: false })
       .limit(50);
     falhou = !!error;

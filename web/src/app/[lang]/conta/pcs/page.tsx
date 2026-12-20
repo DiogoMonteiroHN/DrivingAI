@@ -1,7 +1,7 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
-import { supabaseServidor } from "@/lib/supabase";
+import { exigirConta } from "@/lib/conta";
 import { Cabecalho } from "../../cabecalho";
 import { NavConta } from "../navegacao";
 import { desligarPc } from "./acoes";
@@ -15,18 +15,13 @@ export default async function MeusPcs({ params, searchParams }: PageProps<"/[lan
   const d = await getDictionary(lang);
   const t = d.conta.pcs;
   const q = await searchParams;
-  const supabase = await supabaseServidor();
+  // Sessão iniciada e 2FA (a base de dados também o exige para os PCs).
+  const conta = await exigirConta(lang, `/${lang}/conta/pcs`);
+  const supabase = conta?.supabase ?? null;
   let pcs: Pc[] = [];
   let falhou = false;
-  if (supabase) {
-    const { data: u } = await supabase.auth.getUser();
-    if (!u.user) redirect(`/${lang}/entrar?seguinte=/${lang}/conta/pcs`);
-    // Quem tem 2FA faz a verificação antes de ver ou desligar PCs (a base de dados também exige).
-    const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (nivel?.currentLevel === "aal1" && nivel.nextLevel === "aal2") {
-      redirect(`/${lang}/entrar/2fa?seguinte=/${lang}/conta/pcs`);
-    }
-    const { data: lista, error } = await supabase
+  if (conta) {
+    const { data: lista, error } = await conta.supabase
       .from("app_dispositivos")
       .select("id, pais, versao_app, ligado_em")
       .order("ligado_em", { ascending: false })
