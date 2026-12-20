@@ -26,7 +26,6 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta B (línguas, vozes, marketing)
 
-- Correções de texto na voz gravada (EN-GB 31, PT-BR 37, ES-ES 5 pedaços; aprovado pelo Diogo) — ramo `voz/revisao-textos` — 20/12/2026 (sessão "Tarefas para a Conta B")
 - Vídeo de lançamento — ramo `marketing/video-lancamento` (parado: o Diogo disse que não é para agora, 20/12)
 
 ## Pedidos à outra conta
