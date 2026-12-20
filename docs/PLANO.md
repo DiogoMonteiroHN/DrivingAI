@@ -288,7 +288,20 @@ Backlog de ideias (ver pesquisa): spotter completo; chuva e evolução da pista;
 - **PT-PT** (base), **PT-BR**, **espanhol** e **inglês** — no site, no painel, na app e na voz do engenheiro.
 - Textos em ficheiros de tradução (i18n), nunca no código; PT-BR revisto por um brasileiro (vocabulário de corrida muda: "frear" vs "travar", "zebra", "box").
 - Voz: uma voz por língua/variante (PT-PT e PT-BR soam diferentes); testar qualidade e atraso de cada uma.
-- Site com URLs por língua (`/pt`, `/br`, `/es`, `/en`) e `hreflang`, para SEO e para anúncios por país.
+- **Um domínio por língua (decidido a 20/12/2026):**
+  | Domínio | Abre em |
+  |---|---|
+  | **lapsmate.pt** | Português de Portugal (PT-PT) |
+  | **lapsmate.com.br** | Português do Brasil (PT-BR) |
+  | **lapsmate.es** | Espanhol |
+  | **lapsmate.com** | Inglês |
+  | **lapsmate.eu** | Inglês — redireciona (301) para lapsmate.com, para não haver duas cópias do site em inglês a competir no Google |
+  - A língua vem do **domínio**, não do país do visitante: nada de redirecionar automaticamente por IP ou pela língua do browser (confunde o Google e quem viaja). Se o browser estiver noutra língua, mostrar só uma faixa discreta ("Este site também existe em português do Brasil →"); a escolha fica guardada.
+  - Seletor de língua no topo, que leva à **mesma página** no outro domínio.
+  - SEO: cada página com `hreflang` para as quatro versões (`pt-PT` → .pt, `pt-BR` → .com.br, `es` → .es, `en` → .com, `x-default` → .com) e `canonical` para si própria.
+  - Técnico (Vercel + Next.js): os cinco domínios no mesmo projeto; um middleware escolhe a língua pelo domínio (`Host`). A mapa domínio → língua fica no Super Admin (§7E), não no código.
+  - A ter em conta: a sessão de login não passa de um domínio para outro (cada domínio tem os seus cookies) — o painel do piloto deve ficar num só sítio ou fazer login em cada um; no Supabase Auth e no Stripe (páginas de sucesso/cancelamento) registar os cinco domínios; o Google Analytics e o Meta Pixel configurados para vários domínios; anúncios de cada país apontam para o seu domínio.
+  - Os preços são os mesmos em euros em todos os domínios; no .com.br mostra-se também o valor aproximado em reais (§7F).
 
 ## 7B. Site público e tráfego pago (Facebook, Instagram, Google)
 O site é uma **página de vendas**: o objetivo principal é converter.

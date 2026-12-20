@@ -19,7 +19,7 @@ Next.js (App Router) + Tailwind + Framer Motion. Para regras gerais de UI usar t
 - A app do PC é mínima: estado, botão para falar, modo, rádio, links para Ao vivo e Análise.
 
 ## Línguas
-- PT-PT (base), PT-BR, ES, EN desde o início. Nenhum texto no código: tudo em ficheiros i18n. Seletor de língua no topo; URLs `/pt`, `/br`, `/es`, `/en` com `hreflang`.
+- PT-PT (base), PT-BR, ES, EN desde o início. Nenhum texto no código: tudo em ficheiros i18n. Seletor de língua no topo (leva à mesma página no outro domínio). **Um domínio por língua:** lapsmate.pt (PT-PT), lapsmate.com.br (PT-BR), lapsmate.es (ES), lapsmate.com (EN); lapsmate.eu → 301 para lapsmate.com. Língua escolhida pelo domínio, nunca por IP; `hreflang` (pt-PT, pt-BR, es, en, x-default=.com) e `canonical` em todas as páginas. Ver `docs/PLANO.md` §7A.
 
 ## Site de vendas
 - Telemóvel primeiro (tráfego pago). Botão principal amarelo `#F0C239`, um só por ecrã + botão fixo em baixo no telemóvel. No telemóvel: "Enviar link para o meu PC".
