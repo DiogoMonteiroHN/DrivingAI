@@ -167,7 +167,7 @@
         "partida": "Línea de meta",
         "curvaLonga": "Curva {n}",
         "descricao": "Mapa del circuito dibujado en la vuelta {volta}, con {n} curvas numeradas.",
-        "travagem": "Zona de frenada en la vuelta {volta}",
+        "travagem": "Frenada (o levantar el pie) hasta la curva, en la vuelta {volta}",
         "curvaReal": "Curva {n} (en el trazado real: curva {real})",
         "descricaoReal": "Trazado real del circuito, de OpenStreetMap, con {n} curvas numeradas.",
         "real": {

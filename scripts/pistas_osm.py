@@ -18,7 +18,7 @@ Para gerar, a pista tem de ter em PISTAS os ids do OSM (uma relação ou a lista
 traçado de corrida), escolhidos por uma pessoa a olhar para o mapa: o script não adivinha
 qual das vias com `highway=raceway` é a pista de Grande Prémio.
 
-Regras (iguais a `tracadoValido` em web/src/lib/pista-real.ts): 10 a 2000 pontos, um só
+Regras (as mesmas de `tracadoValido` em web/src/lib/pista-real.ts): 10 a 2000 pontos, um só
 contorno fechado, cabe num quadrado de 20 km; curvas só se o OSM as numerar (nós com nome
 "Turn 3", "Curva 3", "Virage 3"…), de 1 a 60, sem números repetidos.
 """
@@ -152,6 +152,8 @@ def ler_resposta(resposta: dict, pista: int) -> dict:
     nos = {e["id"]: e for e in elementos if e.get("type") == "node"}
     vias = {e["id"]: e for e in elementos if e.get("type") == "way"}
     if osm["tipo"] == "relation":
+        if len(osm["ids"]) != 1:
+            raise ErroPista("uma pista = uma relação (osm.ids com um só id)")
         rel = next((e for e in elementos if e.get("type") == "relation" and e["id"] == osm["ids"][0]), None)
         if rel is None:
             raise ErroPista("a relação não veio na resposta")
@@ -199,11 +201,26 @@ def ler_resposta(resposta: dict, pista: int) -> dict:
     return entrada
 
 
+def _mundo(lon, lat) -> bool:
+    return all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in (lon, lat)) and abs(lon) <= 180 and abs(lat) <= 85
+
+
 def validar(e: dict) -> None:
+    """As mesmas regras de `tracadoValido` (web/src/lib/pista-real.ts)."""
+    if not isinstance(e.get("jogo"), str) or not isinstance(e.get("nome"), str):
+        raise ErroPista("jogo ou nome em falta")
+    if not isinstance(e.get("pista"), int) or isinstance(e.get("pista"), bool):
+        raise ErroPista("pista tem de ser um número inteiro")
+    osm = e.get("osm") or {}
+    ids = osm.get("ids")
+    if osm.get("tipo") not in ("relation", "way") or not isinstance(ids, list) or not ids:
+        raise ErroPista("osm.tipo/osm.ids inválidos")
+    if not all(isinstance(i, int) and not isinstance(i, bool) and i > 0 for i in ids):
+        raise ErroPista("osm.ids inválidos")
     ll = e.get("lonlat") or []
     if not PONTOS_MIN <= len(ll) <= PONTOS_MAX:
         raise ErroPista(f"{len(ll)} pontos (tem de ter {PONTOS_MIN} a {PONTOS_MAX})")
-    if not all(len(p) == 2 and abs(p[0]) <= 180 and abs(p[1]) <= 85 for p in ll):
+    if not all(isinstance(p, list) and len(p) == 2 and _mundo(*p) for p in ll):
         raise ErroPista("coordenadas fora do mundo")
     if not re.match(r"^\d{4}-\d{2}-\d{2}$", e.get("extraido_em", "")):
         raise ErroPista("data de extração inválida")
@@ -213,9 +230,13 @@ def validar(e: dict) -> None:
         v = [p[eixo] for p in m]
         if max(v) - min(v) > EXTENSAO_MAX_M:
             raise ErroPista("o traçado não cabe num quadrado de 20 km")
-    nums = [c[0] for c in e.get("curvas", [])]
-    if len(nums) != len(set(nums)) or not all(1 <= n <= 60 for n in nums) or len(nums) > 60:
+    cs = e.get("curvas")
+    if not isinstance(cs, list) or len(cs) > 60:
         raise ErroPista("curvas inválidas")
+    if not all(isinstance(c, list) and len(c) == 3 and isinstance(c[0], int) and not isinstance(c[0], bool) and 1 <= c[0] <= 60 and _mundo(c[1], c[2]) for c in cs):
+        raise ErroPista("curvas inválidas")
+    if len({c[0] for c in cs}) != len(cs):
+        raise ErroPista("curvas com números repetidos")
 
 
 def gravar(entrada: dict, ficheiro: Path = FICHEIRO) -> None:
@@ -224,6 +245,8 @@ def gravar(entrada: dict, ficheiro: Path = FICHEIRO) -> None:
         [p for p in dados["pistas"] if not (p["jogo"] == entrada["jogo"] and p["pista"] == entrada["pista"])] + [entrada],
         key=lambda p: (p["jogo"], p["pista"]),
     )
+    feitas = {p["pista"] for p in dados["pistas"] if p["jogo"] == "f1-25"}
+    dados["em_preparacao"] = [x for x in dados["em_preparacao"] if x["pista"] not in feitas]
     ficheiro.parent.mkdir(parents=True, exist_ok=True)
     ficheiro.write_text(json.dumps(dados, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
 
@@ -233,7 +256,15 @@ def ler_ficheiro(ficheiro: Path = FICHEIRO) -> dict:
         d = json.loads(ficheiro.read_text(encoding="utf-8"))
     else:
         d = {"pistas": []}
-    return {"licenca": LICENCA, "atribuicao": ATRIBUICAO, "fonte": FONTE, "pistas": d.get("pistas", [])}
+    feitas = {p.get("pista") for p in d.get("pistas", []) if p.get("jogo") == "f1-25"}
+    return {
+        "licenca": LICENCA,
+        "atribuicao": ATRIBUICAO,
+        "fonte": FONTE,
+        # Só estas dizem "em preparação" no site (as outras não têm plano por agora).
+        "em_preparacao": [{"jogo": "f1-25", "pista": pid} for pid in sorted(PISTAS) if pid not in feitas],
+        "pistas": d.get("pistas", []),
+    }
 
 
 def pedir(consulta: str) -> dict:
@@ -263,6 +294,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("estado")
+    sub.add_parser("atualizar", help="regrava o ficheiro (lista em preparação) sem descarregar nada")
     p = sub.add_parser("procurar")
     p.add_argument("nome")
     g = sub.add_parser("gerar")
@@ -273,6 +305,12 @@ def main(argv: list[str] | None = None) -> int:
         feitas = {p["pista"] for p in ler_ficheiro()["pistas"] if p.get("jogo") == "f1-25"}
         for pid, cfg in PISTAS.items():
             print(f"{pid:>3} {cfg['nome']:<14} {'traçado real' if pid in feitas else 'em preparação'}")
+        return 0
+    if a.cmd == "atualizar":
+        d = ler_ficheiro()
+        for e in d["pistas"]:
+            validar(e)
+        FICHEIRO.write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
         return 0
     if a.cmd == "procurar":
         r = pedir(consulta_procurar(a.nome))

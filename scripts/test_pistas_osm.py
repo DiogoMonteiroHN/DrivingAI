@@ -101,6 +101,8 @@ class Testes(unittest.TestCase):
             dados = json.loads(f.read_text(encoding="utf-8"))
             self.assertEqual(dados["licenca"], "ODbL-1.0")
             self.assertEqual(len(dados["pistas"]), 1)
+            self.assertNotIn({"jogo": "f1-25", "pista": 99}, dados["em_preparacao"])
+            self.assertIn({"jogo": "f1-25", "pista": 5}, dados["em_preparacao"])
 
     def test_ficheiro_do_site_so_tem_pistas_validas(self):
         dados = po.ler_ficheiro()
@@ -110,6 +112,25 @@ class Testes(unittest.TestCase):
         bruto = json.loads(po.FICHEIRO.read_text(encoding="utf-8"))
         self.assertEqual(bruto["licenca"], "ODbL-1.0")
         self.assertIn("OpenStreetMap", bruto["atribuicao"])
+
+    def test_validar_igual_ao_site(self):
+        e = po.ler_resposta(resposta_sintetica(), 99)
+        for campo, mau in [("pista", "5"), ("pista", True), ("nome", None), ("osm", {"tipo": "node", "ids": [1]}),
+                           ("osm", {"tipo": "way", "ids": []}), ("curvas", [[1, 999, 0]]), ("curvas", [[1, 0, 0], [1, 0, 0]])]:
+            with self.assertRaises(po.ErroPista, msg=f"{campo}={mau}"):
+                po.validar({**e, campo: mau})
+        with self.assertRaises(po.ErroPista):
+            po.validar({**e, "lonlat": e["lonlat"] + [[float("nan"), 0.0]]})
+
+    def test_relacao_com_um_so_id(self):
+        po.PISTAS[99]["osm"] = {"tipo": "relation", "ids": [7, 8]}
+        with self.assertRaisesRegex(po.ErroPista, "um só id"):
+            po.ler_resposta(resposta_sintetica(), 99)
+
+    def test_ficheiro_lista_as_pistas_em_preparacao(self):
+        bruto = json.loads(po.FICHEIRO.read_text(encoding="utf-8"))
+        del po.PISTAS[99]  # a pista sintética do setUp não conta
+        self.assertEqual(bruto, po.ler_ficheiro(), "correr: python3 scripts/pistas_osm.py atualizar")
 
     def test_consultas(self):
         self.assertIn("way(id:1,2)", po.consulta_gerar({"tipo": "way", "ids": [1, 2]}))

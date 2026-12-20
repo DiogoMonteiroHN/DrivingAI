@@ -2,7 +2,7 @@
 // Formas sintéticas (não são pistas reais): servem só para testar as contas.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alinhar, aplicar, numeracaoReal, projetar, reamostrar, realNoJogo, tracadoDaPista, tracadoValido, zonasTravagem, type TracadoReal } from "./pista-real.ts";
+import { alinhar, aplicar, emPreparacao, numeracaoReal, projetar, reamostrar, realNoJogo, tracadoDaPista, tracadoValido, zonasTravagem, type TracadoReal } from "./pista-real.ts";
 
 type P = [number, number];
 
@@ -49,6 +49,11 @@ test("tracadoDaPista só devolve traçados válidos do jogo e da pista pedidos",
   assert.equal(tracadoDaPista(f, "iracing", 5), null);
   assert.equal(tracadoDaPista(f, "f1-25", null), null);
   assert.equal(tracadoDaPista({ ...f, pistas: [] }, "f1-25", 5), null);
+  const lista = [{ jogo: "f1-25", pista: 5 }, { jogo: "f1-25", pista: 7 }];
+  assert.equal(emPreparacao({ ...f, em_preparacao: lista }, "f1-25", 7), true);
+  assert.equal(emPreparacao({ ...f, em_preparacao: lista }, "f1-25", 5), false, "já tem traçado");
+  assert.equal(emPreparacao({ ...f, em_preparacao: lista }, "iracing", 7), false);
+  assert.equal(emPreparacao(f, "f1-25", 7), false, "sem lista");
 });
 
 test("projetar: 1 grau de latitude ≈ 111 km e z cresce para sul", () => {
@@ -73,6 +78,8 @@ test("alinhar recupera rotação, espelho, partida e sentido", () => {
   const ang = (70 * Math.PI) / 180;
   let real: P[] = jogo.map((p) => [p[0] * Math.cos(ang) - p[1] * Math.sin(ang) + 900, -(p[0] * Math.sin(ang) + p[1] * Math.cos(ang)) - 400]);
   real = [...real.slice(117), ...real.slice(0, 117)].reverse();
+  // Partida do real a meio de duas amostras (o caso pior para o erro).
+  real = real.map((p, i) => { const q = real[(i + 1) % real.length]; return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; });
   const t = tracado(paraGraus(real.filter((_, i) => i % 3 === 0)));
   const al = alinhar(jogo, projetar(t.lonlat));
   assert.ok(al, "alinhado");
@@ -115,13 +122,8 @@ test("zonas de travagem: do ponto de travagem até à curva, pelo contorno", () 
   assert.deepEqual(z[0].pts.at(-1), [600, 0]);
   // Longe demais (mais de 400 m antes da curva): fica de fora.
   assert.equal(zonasTravagem(m, [{ curva: 1, travagem_m: 100 }]).length, 0);
-  // Curva logo depois da meta, travagem no fim da volta anterior: atravessa a meta.
-  const m2 = { pts: m.pts, curvas: [[1, 40, 0]] as [number, number, number][] };
-  const total = 1000 + 50 + 980 + Math.hypot(10, 50);
-  const zm = zonasTravagem(m2, [{ curva: 1, travagem_m: total - 30 }]);
-  assert.equal(zm.length, 1);
-  assert.deepEqual(zm[0].pts.at(-1), [40, 0]);
-  assert.ok(zm[0].pts.some((p) => p[1] === 50), "passa pela meta");
+  // Travagem depois do vértice (o que só o desvio do primeiro ponto explicaria): fora.
+  assert.equal(zonasTravagem(m, [{ curva: 1, travagem_m: 610 }]).length, 0);
 });
 
 test("numeração real: só curvas com par único e perto", () => {

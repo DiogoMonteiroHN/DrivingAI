@@ -8,7 +8,7 @@ import { CircleCheck, Flag, Trophy } from "lucide-react";
 import { Cartao, CartaoResumo, Resumo } from "../../../_painel/blocos";
 import { condicaoDaSessao, tipoDaSessao } from "@/lib/biblioteca";
 import { escolherMapa } from "@/lib/mapa";
-import { tracadoDaPista } from "@/lib/pista-real";
+import { emPreparacao, tracadoDaPista } from "@/lib/pista-real";
 import pistasOsm from "../../../../../../public/dados/pistas-osm.json";
 import { grelhaMicrosetores } from "@/lib/microsetores";
 import { rotuloPista } from "@/lib/pistas";
@@ -143,7 +143,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
           </div>
           </Cartao>
         )}
-        <MapaPista escolhido={mapa} real={tracadoDaPista(pistasOsm, s.jogo, pid)}
+        <MapaPista escolhido={mapa} real={tracadoDaPista(pistasOsm, s.jogo, pid)} preparar={emPreparacao(pistasOsm, s.jogo, pid)}
           travagens={voltas.find((v) => v.numero === mapa?.volta)?.corner_metrics ?? []} t={t.mapa} />
         <GrelhaMicrosetores g={grelhaMicrosetores(voltas)} t={t.microsetores} sep={sep} />
         <TabelaCurvas voltas={voltas.map((v) => ({ ...v, corner_metrics: v.corner_metrics ?? [] }))} t={t.curvas} sep={sep} />

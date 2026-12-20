@@ -25,8 +25,17 @@ export type FicheiroPistas = {
   licenca: string;
   atribuicao: string;
   fonte: string;
+  /** Pistas que o script vai preparar (`PISTAS` em scripts/pistas_osm.py). */
+  em_preparacao?: { jogo: string; pista: number }[];
   pistas: unknown[];
 };
+
+/** A pista está na lista do script e ainda não tem traçado (para dizer "em preparação"
+ *  só onde é verdade). */
+export function emPreparacao(f: FicheiroPistas, jogo: string, pista: number | null): boolean {
+  return pista !== null && Array.isArray(f.em_preparacao) && f.em_preparacao.some((p) => p.jogo === jogo && p.pista === pista)
+    && tracadoDaPista(f, jogo, pista) === null;
+}
 
 const LON = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 180;
 const LAT = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 85;
@@ -111,7 +120,7 @@ export function aplicar(al: Alinhamento, p: P): P {
   return [al.a[0] * x - al.a[1] * y + al.b[0], al.a[0] * y + al.a[1] * x + al.b[1]];
 }
 
-const N_ALINHAR = 128;
+const N_ALINHAR = 256;
 
 /** Alinha o traçado real com o desenhado pelo jogo, sem saber onde é a partida nem o
  *  sentido no traçado real: experimenta todos os começos, os dois sentidos e o espelho
@@ -170,16 +179,17 @@ export function alinhar(jogo: P[], realM: P[]): Alinhamento | null {
 }
 
 /** Zona de travagem de uma curva no desenho do jogo: o troço do contorno entre o ponto
- *  onde a travagem começa (`travagem_m`, distância desde a meta) e a curva (o vértice,
- *  onde está o número). A distância de cada ponto conta-se ao longo do contorno, que a app
- *  guarda de 10 em 10 m desde a meta: é aproximada (alguns metros). Curvas sem número no
- *  mapa, travagens a mais de 400 m da curva ou depois dela ficam de fora. */
+ *  onde a travagem começa (`travagem_m`, distância desde a meta; se o piloto só levanta o
+ *  pé, onde larga o acelerador) e a curva (o vértice, onde está o número). A distância de
+ *  cada ponto conta-se ao longo do contorno a partir do primeiro ponto, que a app guarda
+ *  logo depois da meta (normalmente a menos de 5 m, no máximo 80 m): a zona fica mais curta
+ *  esse tanto e o comprimento do contorno não é exatamente a distância do jogo. Curvas sem
+ *  número no mapa, travagens a mais de 400 m da curva ou depois dela ficam de fora. */
 export function zonasTravagem(
   m: Mapa,
   medidas: { curva: number; travagem_m?: number | null }[],
 ): { n: number; pts: P[] }[] {
   const acc = comprimentos(m.pts, false);
-  const total = acc.at(-1)! + Math.hypot(m.pts[0][0] - m.pts.at(-1)![0], m.pts[0][1] - m.pts.at(-1)![1]);
   const zonas: { n: number; pts: P[] }[] = [];
   for (const md of medidas) {
     const c = m.curvas.find((x) => x[0] === md.curva);
@@ -189,8 +199,9 @@ export function zonasTravagem(
       if (Math.hypot(m.pts[i][0] - c[1], m.pts[i][1] - c[2]) < Math.hypot(m.pts[iv][0] - c[1], m.pts[iv][1] - c[2])) iv = i;
     }
     // Comprimento da travagem até ao vértice (com a volta pela meta, se a curva a cruzar).
-    let comp = acc[iv] - md.travagem_m;
-    if (comp < 0 && md.travagem_m <= total) comp += total;
+    // Sem volta pela meta: a app só grava travagens dentro da própria volta. Casos que só
+    // se explicam pelo desvio do primeiro ponto (até 80 m depois da meta) ficam de fora.
+    const comp = acc[iv] - md.travagem_m;
     if (!(comp > 0 && comp <= 400)) continue;
     const pts: P[] = [];
     for (let i = iv, d = 0; ; ) {

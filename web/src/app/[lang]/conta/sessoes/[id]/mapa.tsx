@@ -25,9 +25,11 @@ function Atribuicao({ t }: { t: Textos["real"] }) {
 
 /** Mapa da pista com as curvas numeradas (a mesma numeração da tabela curva a curva), as
  *  zonas de travagem da volta e, quando há, o traçado real do OpenStreetMap por baixo. */
-export function MapaPista({ escolhido, real, travagens, t }: {
+export function MapaPista({ escolhido, real, preparar, travagens, t }: {
   escolhido: { mapa: Mapa; volta: number } | null;
   real: TracadoReal | null;
+  /** A pista está na lista do script (só então se diz "em preparação"). */
+  preparar: boolean;
   travagens: { curva: number; travagem_m?: number | null }[];
   t: Textos;
 }) {
@@ -39,11 +41,12 @@ export function MapaPista({ escolhido, real, travagens, t }: {
   const zonas = zonasTravagem(mapa, travagens);
   const d = desenho(mapa, 1000, 60, ptsReal ? [ptsReal] : []);
   const volta = String(escolhido.volta);
-  const descricao = t.descricao.replace("{volta}", volta).replace("{n}", String(d.curvas.length));
+  const descricao = t.descricao.replace("{volta}", volta).replace("{n}", String(d.curvas.length))
+    + (zonas.length ? ` ${t.travagem.replace("{volta}", volta)}: ${zonas.map((z) => z.n).join(", ")}.` : "");
   return (
     <Cartao titulo={t.titulo} idTitulo="mapa-titulo">
       <p className="text-texto-2">{t.texto.replace("{volta}", volta)}</p>
-      <p className="text-texto-2">{!real ? t.real.emPreparacao : ptsReal ? t.real.sobreposto : t.real.naoAlinha}</p>
+      {(real || preparar) && <p className="text-texto-2">{!real ? t.real.emPreparacao : ptsReal ? t.real.sobreposto : t.real.naoAlinha}</p>}
       <svg
         viewBox={`0 0 ${d.largura} ${d.altura}`}
         className="h-auto max-h-[36rem] w-full max-w-2xl rounded-lg border border-linha bg-superficie"

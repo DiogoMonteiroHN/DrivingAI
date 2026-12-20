@@ -167,7 +167,7 @@
         "partida": "Linha de chegada",
         "curvaLonga": "Curva {n}",
         "descricao": "Mapa da pista desenhado na volta {volta}, com {n} curvas numeradas.",
-        "travagem": "Zona de frenagem na volta {volta}",
+        "travagem": "Frenagem (ou tirar o pé) até a curva, na volta {volta}",
         "curvaReal": "Curva {n} (no traçado real: curva {real})",
         "descricaoReal": "Traçado real da pista, do OpenStreetMap, com {n} curvas numeradas.",
         "real": {

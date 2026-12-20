@@ -167,7 +167,7 @@
         "partida": "Start/finish line",
         "curvaLonga": "Turn {n}",
         "descricao": "Track map drawn on lap {volta}, with {n} numbered turns.",
-        "travagem": "Braking zone on lap {volta}",
+        "travagem": "Braking (or lifting) into the turn, on lap {volta}",
         "curvaReal": "Turn {n} (real layout: turn {real})",
         "descricaoReal": "Real track layout from OpenStreetMap, with {n} numbered turns.",
         "real": {
