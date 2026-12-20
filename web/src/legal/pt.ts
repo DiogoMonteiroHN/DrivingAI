@@ -126,7 +126,7 @@ export const pt: TextosLegais = {
         p: [
           [
             "Conta: o teu e-mail (para entrares com um link), nome, apelido, data de nascimento (para confirmar que tens 16 anos; não se pode mudar depois), nome público, língua, morada (país, rua, número, complemento, código postal, localidade e região) e a versão e a data em que aceitaste os Termos e a Política de Privacidade. A morada serve para confirmar que estás num país onde o serviço está disponível. [A CONFIRMAR com o jurista: finalidade da morada completa (rua e número).]",
-            "Convites: o teu código de convite e, se criaste conta pelo link de outro piloto, quem te convidou. Quem convida só vê quantos pilotos criaram conta pelo link dele, nunca quem.",
+            "Convites: o teu código de convite e, se criaste conta pelo link de outro piloto, quem te convidou. O convite fica registado ao criares conta por esse link. Quem convida só vê quantos pilotos criaram conta pelo link dele, nunca quem (mas, se só o enviou a uma pessoa, pode deduzi-lo).",
             "Sessões enviadas pela app, se ligares a conta: jogo, pista, carro, tipo de sessão e condições; por volta, os tempos, os setores, se é válida, os microssetores e o traçado; um ficheiro por volta com a distância, o tempo, a velocidade, o acelerador, o travão, o volante e a mudança; medidas por curva; o setup do carro; e um resumo da sessão (quilómetros, incidentes, contactos, saídas de pista, acidentes, penalizações, voltas apagadas e número de adversários).",
             "Preferências do engenheiro (quando e como fala) e os PCs ligados à conta (país aproximado, versão da app e data).",
             "Debrief: as mensagens que escreves ao engenheiro, as respostas dele e as decisões combinadas.",

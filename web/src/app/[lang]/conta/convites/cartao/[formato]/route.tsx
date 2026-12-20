@@ -16,7 +16,7 @@ const FORMATOS = {
 
 export async function GET(_pedido: Request, ctx: RouteContext<"/[lang]/conta/convites/cartao/[formato]">) {
   const { lang, formato } = await ctx.params;
-  if (!hasLocale(lang) || !(formato in FORMATOS)) return new Response(null, { status: 404 });
+  if (!hasLocale(lang) || !Object.hasOwn(FORMATOS, formato)) return new Response(null, { status: 404 });
   const size = FORMATOS[formato as keyof typeof FORMATOS];
   const supabase = await supabaseServidor();
   if (!supabase) return new Response(null, { status: 503 });

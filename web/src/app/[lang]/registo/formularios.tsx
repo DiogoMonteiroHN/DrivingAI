@@ -33,7 +33,7 @@ export function FormularioEmail(
       {!enviado && (
         <form action={acao} className="flex max-w-md flex-col gap-3">
           <input type="hidden" name="lang" value={lang} />
-      {convite && <input type="hidden" name="convite" value={convite} />}
+          {convite && <input type="hidden" name="convite" value={convite} />}
           <label htmlFor="email" className="text-sm text-texto-2">{t.email}</label>
           <input id="email" name="email" type="email" required autoComplete="email" maxLength={254}
             aria-invalid={estado.estado === "erroEmail"} aria-describedby={erro ? "erro-email" : undefined}
