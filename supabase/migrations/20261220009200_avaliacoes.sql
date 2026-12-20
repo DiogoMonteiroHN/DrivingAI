@@ -8,10 +8,12 @@
 -- - Os números que acompanham a avaliação são calculados aqui, a partir das voltas do
 --   piloto (jogo, pista, carro e condição onde mais andou: a melhor volta da primeira semana
 --   e a melhor de sempre). O piloto não os escreve aqui, mas as voltas são enviadas pela app
---   com o token dele, por isso NÃO estão verificadas: só contam voltas com o ficheiro da
---   telemetria e nunca mudadas depois de chegarem (laps.mudada_em, sessions.mudada_em, do
+--   com o token dele, por isso NÃO estão verificadas: só contam voltas com o caminho do
+--   ficheiro da telemetria preenchido (não se confirma que o ficheiro existe) e nunca mudadas
+--   depois de chegarem (laps.mudada_em, sessions.mudada_em, do
 --   20261220009000), e uma melhoria acima de 10 % não se mostra (pouco plausível). Antes de
---   publicar no site, o Super Admin revê. Sem melhoria medida, não se mostra nenhum número.
+--   publicar no site, o Super Admin revê. Apagar voltas não deixa marca: quem apagar a melhor
+--   volta da 1.ª semana aumenta a melhoria (até aos 10 %). Sem melhoria, nenhum número.
 -- - Mostrar no site é uma escolha à parte, desligada por defeito, e só com o nome público
 --   (sem nome verdadeiro nem foto: a foto ainda não existe no perfil). Publicar no site
 --   ainda não está feito ("em preparação"); o consentimento fica guardado com a data.

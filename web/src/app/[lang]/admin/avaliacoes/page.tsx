@@ -29,7 +29,7 @@ export default async function AvaliacoesAdmin({ params }: PageProps<"/[lang]/adm
       <p className="text-texto-2">
         Pedidas a todos os pilotos 30 dias depois da primeira sessão. Todas contam para a média, as negativas também. Os
         números de melhoria são calculados a partir das voltas que a app enviou (com o token do piloto: não estão
-        verificados; rever antes de publicar). Publicar no site: em preparação (falta também a política de privacidade
+        verificados, e apagar voltas antigas pode aumentar a melhoria até 10 %; rever antes de publicar). Publicar no site: em preparação (falta também a política de privacidade
         falar de avaliações).
       </p>
       {(l.error || m.error) && <p role="alert" className="text-vermelho-dado">Não foi possível ler as avaliações.</p>}
@@ -64,7 +64,7 @@ export default async function AvaliacoesAdmin({ params }: PageProps<"/[lang]/adm
                     <td className="p-2 text-right tabular-nums">{x.estrelas}</td>
                     <td className="p-2 break-words">{x.frase ?? "—"}</td>
                     <td className="p-2">
-                      {x.melhoria ? `${rotuloPista(x.melhoria.pista, "Pista {id}", "pt")}: ${tempoVolta(x.melhoria.antes_ms, ",")} → ${tempoVolta(x.melhoria.agora_ms, ",")}` : "—"}
+                      {x.melhoria ? `${x.melhoria.jogo ?? "?"} · ${rotuloPista(x.melhoria.pista, "Pista {id}", "pt")} · ${x.melhoria.carro} · ${x.melhoria.condicao}: ${tempoVolta(x.melhoria.antes_ms, ",")} → ${tempoVolta(x.melhoria.agora_ms, ",")}` : "—"}
                     </td>
                     <td className="p-2">{x.mostrar_no_site ? "Aceitou" : "Não"}</td>
                     <td className="p-2 whitespace-nowrap">{quando.format(new Date(x.atualizado_em))}</td>
