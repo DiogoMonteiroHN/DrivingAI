@@ -38,6 +38,15 @@
 - FIA (logótipos, nome em marketing): não usar. Documentos da FIA: só factos resumidos + link (ver `docs/pesquisa/documentos-fia-por-gp.md`).
 - Marcas de carros, pilotos, equipas, Pirelli: não usar sem licença própria.
 
+### Dados do OpenStreetMap (mapa real das pistas, passo 5.4)
+- **Fonte e licença:** traçados das pistas tirados do OpenStreetMap, © contribuidores do OpenStreetMap, sob a **Open Database License (ODbL) 1.0** — https://www.openstreetmap.org/copyright e https://opendatacommons.org/licenses/odbl/1-0/.
+- **O que fazemos por causa da licença** (resumo nosso; o texto da licença é o que vale — **não foi lido nesta sessão**, porque a rede do ambiente não chega a esses sites; confirmar as secções antes de vender):
+  - **Atribuição visível (ODbL §4.3, aviso em trabalhos produzidos):** sempre que o traçado real aparece no site, o cartão do mapa mostra "© contribuidores do OpenStreetMap" com ligação para openstreetmap.org/copyright.
+  - **Base de dados derivada sob a mesma licença (ODbL §4.4):** o ficheiro `web/public/dados/pistas-osm.json` (traçados simplificados pelo `scripts/pistas_osm.py`) fica sob a ODbL 1.0, não sob a FSL do resto do repositório. O ficheiro diz isso no campo `licenca`.
+  - **Acesso à base derivada (ODbL §4.6):** o mesmo ficheiro é público em `/dados/pistas-osm.json` e o mapa tem uma ligação para ele ("dados do traçado (ODbL)").
+  - Nos Termos (§10, nas 4 línguas) há um parágrafo a dizer isto. Não se mudou a versão dos textos legais (`VERSAO_LEGAL`): é informação sobre dados de terceiros, não muda direitos nem obrigações de quem usa o LapsMate, por isso não obriga a aceitar de novo. Decisão tomada pelo Claude (20/12), a rever pelo jurista.
+- **O que não fazemos:** nunca pedimos dados ao OpenStreetMap/Overpass a cada visita do site (o script corre à mão); nunca juntamos ao traçado desenhos oficiais da F1/FIA ou dos jogos.
+
 ## Em Portugal
 - **Registar a nossa marca** (quando tivermos nome final):
   - Nacional: INPI — https://www.gov.pt/guias/pedido-de-registo-de-marca-em-portugal (online é 50% mais barato; tabela de taxas no portal da Justiça: https://justica.gov.pt/en-gb/Registos/Industrial-Property/Trademark/How-much-does-it-cost-to-submit-a-trademark-or-other-signs-application). Existe também "Marca na Hora": https://www.gov.pt/servicos/registar-marca-na-hora-

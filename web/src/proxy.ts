@@ -97,7 +97,7 @@ export const config = {
   // Nada interno do Next nem ficheiros estáticos conhecidos; nem pré-carregamentos de links.
   matcher: [
     {
-      source: "/((?!_next/|.*\\.(?:png|jpe?g|gif|svg|ico|webp|avif|txt|xml|webmanifest|woff2?)$)(?!vozes/amostras/[a-zA-Z-]+\\.ogg$).*)",
+      source: "/((?!_next/|.*\\.(?:png|jpe?g|gif|svg|ico|webp|avif|txt|xml|webmanifest|woff2?)$)(?!vozes/amostras/[a-zA-Z-]+\\.ogg$)(?!dados/pistas-osm\\.json$).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },
