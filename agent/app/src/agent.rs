@@ -144,9 +144,22 @@ impl Agent {
         });
         // Medidor do próprio processo, numa thread à parte (barato: só este processo).
         let m = agent.clone();
-        let _ = thread::Builder::new()
+        if let Err(e) = thread::Builder::new()
             .name("desempenho".into())
-            .spawn(move || m.watch_perf());
+            .spawn(move || {
+                if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| m.watch_perf()))
+                    .is_err()
+                {
+                    m.log
+                        .warn("desempenho", "a medição parou por um erro interno");
+                    *m.perf.lock().unwrap_or_else(PoisonError::into_inner) = None;
+                }
+            })
+        {
+            agent
+                .log
+                .warn("desempenho", format!("a medição não arrancou: {e}"));
+        }
         let a = agent.clone();
         let spawned = thread::Builder::new().name("agente".into()).spawn(move || {
             // O servidor do ecrã vive enquanto a thread do agente viver.
@@ -181,11 +194,24 @@ impl Agent {
             thread::sleep(PERF_EVERY);
             let st = mon.sample();
             // Com média de pelo menos 1 minuto: um arranque não conta como fora do orçamento.
-            if st.samples >= 12 && !st.within_budget() && !avisado {
-                avisado = true;
-                self.log
-                    .warn("desempenho", format!("fora do orçamento: {}", st.label()));
+            // Avisa ao passar do orçamento e outra vez se voltar a passar depois de recuperar.
+            let fora = st.samples >= 12 && !st.within_budget();
+            if fora && !avisado {
+                self.log.warn(
+                    "desempenho",
+                    format!(
+                        "fora do orçamento: {} (pico {:.1} %)",
+                        st.label(),
+                        st.cpu_peak_pct
+                    ),
+                );
+            } else if !fora && avisado {
+                self.log.info(
+                    "desempenho",
+                    format!("de volta ao orçamento: {}", st.label()),
+                );
             }
+            avisado = fora;
             *self.perf.lock().unwrap_or_else(PoisonError::into_inner) = Some(st);
         }
     }

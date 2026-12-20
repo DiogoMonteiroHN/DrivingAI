@@ -41,7 +41,8 @@
     $("volume-v").textContent = $("volume").value + " %";
     $("voz-estado").textContent = s.voz_estado || "";
     $("desempenho").textContent = s.desempenho
-      ? "LapsMate agora: " + s.desempenho + (s.dentro_orcamento ? "" : " — acima do previsto; diz-nos em Reportar problema.")
+      ? "Motor do LapsMate (sem a janela), média dos últimos 5 min: " + s.desempenho +
+        (s.dentro_orcamento ? "" : " — acima do previsto; diz-nos em Reportar problema.")
       : "";
     if (modes.length === 0 && s.modos) {
       modes = s.modos;
