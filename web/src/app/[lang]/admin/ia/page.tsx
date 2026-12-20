@@ -31,7 +31,7 @@ export default async function IaAdmin({ params, searchParams }: PageProps<"/[lan
   const q = await searchParams;
   const [{ data }, site] = await Promise.all([
     supabase.from("debrief_config").select("modelo, chave_em, token_em").maybeSingle(),
-    configuracaoIa(),
+    configuracaoIa({ fresca: true }),
   ]);
   const cfg = (data as Config | null) ?? null;
   const quando = new Intl.DateTimeFormat("pt-PT", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Lisbon" });
@@ -51,14 +51,25 @@ export default async function IaAdmin({ params, searchParams }: PageProps<"/[lan
 
       <section aria-labelledby="estado" className={cartao}>
         <h2 id="estado" className="font-titulo text-2xl font-bold">Estado no site</h2>
+        {site.codigoErrado && (
+          <p role="alert" className="border-l-4 border-vermelho-dado p-3">
+            O código do servidor que está na Vercel (DEBRIEF_SERVIDOR_TOKEN) não bate com o último gerado aqui: o site não
+            consegue ler esta configuração. Põe o código novo na Vercel e faz um novo deploy (ou gera outro e usa esse).
+          </p>
+        )}
         <p>
           {site.origem === "painel"
             ? `A funcionar com a chave e o modelo desta página (${site.modelo}).`
             : site.origem === "ambiente"
               ? `A funcionar com a chave das variáveis da Vercel (ANTHROPIC_API_KEY, ${site.modelo}). Para passar a usar esta página: guarda a chave e o código do servidor abaixo.`
-              : "Desligado: o debrief diz \"ainda não está disponível\". Guarda a chave e o código do servidor abaixo."}
+              : site.codigoErrado
+                ? "Desligado: o debrief diz \"ainda não está disponível\" até a Vercel ter o código certo."
+                : "Desligado: o debrief diz \"ainda não está disponível\". Guarda a chave e o código do servidor abaixo."}
         </p>
-        <p className="text-sm text-texto-3">O site volta a ler esta configuração no máximo a cada minuto.</p>
+        <p className="text-sm text-texto-3">
+          O site volta a ler esta configuração no máximo a cada minuto. Se a Anthropic recusar a chave desta página (ex.:
+          revogada), o debrief fica desligado até guardares outra: não passa para a chave da Vercel.
+        </p>
       </section>
 
       <section aria-labelledby="chave" className={cartao}>
@@ -88,7 +99,7 @@ export default async function IaAdmin({ params, searchParams }: PageProps<"/[lan
           a chave e o modelo mudam-se só aqui.{" "}
           {cfg?.token_em ? `Gerado em ${quando.format(new Date(cfg.token_em))}.` : "Ainda não foi gerado."}
         </p>
-        <GerarCodigo jaExiste={!!cfg?.token_em} />
+        <GerarCodigo lang={lang} jaExiste={!!cfg?.token_em} />
       </section>
 
       <section aria-labelledby="modelo" className={cartao}>

@@ -20,11 +20,32 @@ create table pg_temp.guardado (t text);
 grant all on pg_temp.guardado to public;
 
 begin;
+-- Código gerado antes da chave: devolve o modelo e a chave vazia (o site passa à reserva).
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000028b9');
+insert into public.profiles (id, nome, apelido, data_nascimento, nome_publico) values
+  ('00000000-0000-0000-0000-0000000028b9', 'Admin', 'Z', '1990-01-01', 'admin_29');
+insert into public.super_admins (user_id) values ('00000000-0000-0000-0000-0000000028b9');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000028b9');
+do $$ declare t text; begin
+  t := public.gerar_token_debrief();
+  assert public.config_debrief_servidor(t) ->> 'chave' is null, 'sem chave';
+  assert public.config_debrief_servidor(t) ->> 'modelo' = 'claude-opus-5-5', 'modelo por omissão';
+end $$;
+reset role;
 insert into auth.users (id) values ('00000000-0000-0000-0000-0000000028b1'), ('00000000-0000-0000-0000-0000000028b2');
 insert into public.profiles (id, nome, apelido, data_nascimento, nome_publico) values
   ('00000000-0000-0000-0000-0000000028b1', 'Admin', 'A', '1990-01-01', 'admin_28'),
   ('00000000-0000-0000-0000-0000000028b2', 'Piloto', 'P', '1990-01-01', 'piloto_28');
 insert into public.super_admins (user_id) values ('00000000-0000-0000-0000-0000000028b1');
+
+-- Sem sessão (anon): nada.
+select pg_temp.as_user(null);
+do $$ begin
+  assert pg_temp.sqlstate($q$select public.definir_chave_anthropic('sk-ant-abcdefghijklmnopqrstuvwxyz')$q$) = '42501', 'anon chave';
+  assert pg_temp.sqlstate($q$select public.definir_modelo_debrief('claude-sonnet-5-5')$q$) = '42501', 'anon modelo';
+  assert pg_temp.sqlstate($q$select public.gerar_token_debrief()$q$) = '42501', 'anon código';
+end $$;
+reset role;
 
 -- Um piloto não muda nada nem lê a configuração.
 select pg_temp.as_user('00000000-0000-0000-0000-0000000028b2');
@@ -54,8 +75,9 @@ do $$ begin
   assert (select length(t) from pg_temp.guardado) = 64, 'código com 64';
   assert (select modelo from public.debrief_config) = 'claude-sonnet-5-5', 'modelo guardado';
   assert (select chave_em is not null and token_em is not null from public.debrief_config), 'datas';
-  -- A chave nunca está numa tabela que o painel leia.
-  assert (select to_jsonb(c)::text from public.debrief_config c) not like '%sk-ant%', 'chave fora da tabela';
+  -- A chave e o código nunca estão numa tabela que o painel leia (o hash nem se pode ler).
+  assert (select to_jsonb(c)::text from (select id, modelo, chave_em, token_em from public.debrief_config) c) not like '%sk-ant%', 'chave fora da tabela';
+  assert pg_temp.sqlstate($q$select token_sha256 from public.debrief_config$q$) = '42501', 'hash escondido';
 end $$;
 reset role;
 
@@ -67,6 +89,9 @@ do $$ begin
   assert public.config_debrief_servidor(repeat('0', 64)) is null, 'código errado';
   assert public.config_debrief_servidor(null) is null, 'sem código';
   assert public.config_debrief_servidor('') is null, 'vazio';
+  assert public.config_debrief_servidor(left((select t from pg_temp.guardado), 63)) is null, '63 caracteres';
+  assert public.config_debrief_servidor((select t from pg_temp.guardado) || '0') is null, '65 caracteres';
+  assert public.config_debrief_servidor(upper((select t from pg_temp.guardado))) is null, 'maiúsculas';
   assert pg_temp.sqlstate($q$select * from public.debrief_config$q$) is not null, 'anon não lê a tabela';
 end $$;
 reset role;

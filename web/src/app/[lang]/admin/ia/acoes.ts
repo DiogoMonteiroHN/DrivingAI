@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { exigirSuperAdmin } from "@/lib/admin";
@@ -29,12 +30,16 @@ export async function definirModeloDebrief(dados: FormData): Promise<void> {
   voltar(lang, error ? "erro=modelo" : "ok=modelo");
 }
 
-export type EstadoToken = { token?: string; erro?: boolean };
+export type EstadoToken = { token?: string; erro?: "confirmar" | "falhou" };
 
-/** Gera um código do servidor novo e devolve-o só nesta resposta (nunca no endereço). */
-export async function gerarTokenDebrief(): Promise<EstadoToken> {
+/** Gera um código do servidor novo e devolve-o só nesta resposta (nunca no endereço). Se já
+ *  havia um, só com a confirmação marcada (o atual deixa logo de valer na Vercel). */
+export async function gerarTokenDebrief(_antes: EstadoToken, dados: FormData): Promise<EstadoToken> {
+  const lang = String(dados.get("lang") ?? "");
   const supabase = await exigirSuperAdmin();
+  if (dados.get("jaExiste") === "1" && dados.get("confirmo") !== "1") return { erro: "confirmar" };
   const { data, error } = await supabase.rpc("gerar_token_debrief");
-  if (error || typeof data !== "string" || !/^[0-9a-f]{64}$/.test(data)) return { erro: true };
+  if (error || typeof data !== "string" || !/^[0-9a-f]{64}$/.test(data)) return { erro: "falhou" };
+  if (hasLocale(lang)) revalidatePath(`/${lang}/admin/ia`);
   return { token: data };
 }

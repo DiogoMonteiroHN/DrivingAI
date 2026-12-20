@@ -15,14 +15,26 @@ const chaveOk = (c: unknown): c is string => typeof c === "string" && /^[A-Za-z0
 const COM_RESERVA = new Set(["claude-opus-5-5", "claude-opus-5", "claude-fable-5-2", "claude-fable-5-1"]);
 
 export type ResultadoIa = { ok: true; r: RespostaEngenheiro } | { ok: false; erro: "configurar" | "falhou" };
-export type ConfigIa = { chave: string | null; modelo: string; origem: "painel" | "ambiente" | "nenhuma" };
+/** De onde vem a chave. "codigo-errado": há código do servidor na Vercel mas não bate com o
+ *  do painel (ex.: gerou-se um novo e ainda não se mudou a Vercel). */
+export type ConfigIa = {
+  chave: string | null;
+  modelo: string;
+  origem: "painel" | "ambiente" | "nenhuma";
+  codigoErrado: boolean;
+};
 
-let guardada: { em: number; cfg: ConfigIa } | null = null;
+let guardada: { ate: number; cfg: ConfigIa } | null = null;
 
-/** A chave e o modelo: os do Super Admin, ou os do ambiente como reserva. */
-export async function configuracaoIa(): Promise<ConfigIa> {
-  if (guardada && Date.now() - guardada.em < 60_000) return guardada.cfg;
+/** A chave e o modelo: os do Super Admin, ou os do ambiente como reserva. Guardados 60 s
+ *  (5 s se a leitura falhou); `fresca` lê sempre (página do Super Admin). Uma chave do
+ *  painel recusada pela Anthropic não passa para a reserva: o painel manda (decidido pelo
+ *  Claude, o Diogo pode mudar). */
+export async function configuracaoIa(opcoes?: { fresca?: boolean }): Promise<ConfigIa> {
+  if (!opcoes?.fresca && guardada && Date.now() < guardada.ate) return guardada.cfg;
   let painel = null as { chave?: unknown; modelo?: unknown } | null;
+  let falhou = false;
+  let codigoErrado = false;
   const token = process.env.DEBRIEF_SERVIDOR_TOKEN;
   const sb = supabaseConfigurado();
   if (sb && token && /^[0-9a-f]{64}$/.test(token)) {
@@ -31,18 +43,26 @@ export async function configuracaoIa(): Promise<ConfigIa> {
       global: { fetch: (u, i) => fetch(u, { ...i, signal: AbortSignal.timeout(5_000) }) },
     });
     const { data, error } = await anon.rpc("config_debrief_servidor", { p_token: token });
-    if (error) console.error("debrief: configuração do painel indisponível");
-    else if (data && typeof data === "object") painel = data as typeof painel;
+    if (error) {
+      falhou = true;
+      console.error("debrief: configuração do painel indisponível");
+    } else if (data && typeof data === "object") {
+      painel = data as typeof painel;
+    } else {
+      codigoErrado = true;
+      console.error("debrief: o DEBRIEF_SERVIDOR_TOKEN da Vercel não bate com o código do painel");
+    }
   }
-  const amb = process.env.ANTHROPIC_API_KEY;
   const pc = painel?.chave;
   const pm = painel?.modelo;
-  const cfg: ConfigIa = chaveOk(pc)
-    ? { chave: pc, modelo: modeloOk(pm) ? pm : MODELO_PADRAO, origem: "painel" }
+  const amb = process.env.ANTHROPIC_API_KEY;
+  const base = chaveOk(pc)
+    ? { chave: pc, modelo: modeloOk(pm) ? pm : MODELO_PADRAO, origem: "painel" as const }
     : chaveOk(amb)
-      ? { chave: amb, modelo: modeloOk(process.env.DEBRIEF_MODELO) ? process.env.DEBRIEF_MODELO : MODELO_PADRAO, origem: "ambiente" }
-      : { chave: null, modelo: MODELO_PADRAO, origem: "nenhuma" };
-  guardada = { em: Date.now(), cfg };
+      ? { chave: amb, modelo: modeloOk(process.env.DEBRIEF_MODELO) ? process.env.DEBRIEF_MODELO : MODELO_PADRAO, origem: "ambiente" as const }
+      : { chave: null, modelo: MODELO_PADRAO, origem: "nenhuma" as const };
+  const cfg: ConfigIa = { ...base, codigoErrado };
+  guardada = { ate: Date.now() + (falhou ? 5_000 : 60_000), cfg };
   return cfg;
 }
 
