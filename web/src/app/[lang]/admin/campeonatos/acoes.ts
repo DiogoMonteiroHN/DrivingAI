@@ -61,3 +61,11 @@ export async function apagarCampeonato(dados: FormData): Promise<void> {
   const { data, error } = await supabase.rpc("apagar_campeonato", { p_id: id });
   redirect(error || data !== true ? `${base}?id=${id}&erro=apagar` : `${base}?ok=apagado`);
 }
+
+/** Fecha já as rondas acabadas (o que o pg_cron faz a cada 15 minutos). */
+export async function fecharRondas(dados: FormData): Promise<void> {
+  const { base } = ler(dados);
+  const supabase = await exigirSuperAdmin();
+  const { error } = await supabase.rpc("fechar_rondas_campeonato_admin");
+  redirect(error ? `${base}?erro=fechar` : `${base}?ok=fechadas`);
+}

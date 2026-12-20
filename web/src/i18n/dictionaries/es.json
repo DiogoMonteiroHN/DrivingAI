@@ -667,7 +667,8 @@
       "nota": "En cada ronda cuenta la mejor vuelta de cada piloto: válida para el juego, con el tiempo oficial, enviada por la app con el archivo de telemetría, de sesiones empezadas durante la ronda (o la víspera) en este circuito, con este coche y en estas condiciones, y recibida dentro de la ronda (horas en UTC). Los tiempos por debajo del mínimo de la ronda quedan fuera. Cada ronda se cierra poco después de terminar y el resultado deja de cambiar. Desempate en una ronda: quien envió el tiempo primero; en la general: más victorias y, después, quien entró primero. Las selecciones con los mismos puntos comparten posición.",
       "emPreparacao": "Premios y campeonatos por región: en preparación.",
       "tentarOutraVez": "Intentar de nuevo",
-      "foraMorada": "No estás puntuando: tu dirección ya no es del país con el que entraste en este campeonato. Los puntos de las rondas ya cerradas se mantienen."
+      "foraMorada": "No estás puntuando: tu dirección ya no es del país con el que entraste en este campeonato. Los puntos de las rondas ya cerradas se mantienen.",
+      "rondaLugares": "Cuando la ronda se cierra, las posiciones no cambian: si falta un número, es de un piloto que salió del campeonato."
     }
   },
   "painel": {

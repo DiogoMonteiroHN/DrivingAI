@@ -237,6 +237,19 @@ do $$ begin
   assert public.sair_campeonato((select ib from ids)) = false, 'já saiu';
   assert (select nome_publico from public.classificacao_campeonato((select ib from ids)) where posicao = 1) = 'cp_b', 'A saiu: B lidera';
   assert not exists (select 1 from public.resultado_ronda_campeonato((select ib from ids), 1) where nome_publico = 'cp_a'), 'A fora da ronda fechada';
+  -- A seleção não muda: PT continua com os 14 da ronda fechada (A 10 + F 4).
+  assert (select pontos from public.classificacao_campeonato_paises((select ib from ids)) where pais = 'PT') = 14, 'PT fechado';
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000310a9', 'aal2');
+do $$ begin
+  assert (select count(*) from public.campeonato_rondas_por_fechar()) = 0, 'nada por fechar';
+  assert public.fechar_rondas_campeonato_admin() = 0, 'admin fecha à mão';
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000310a2');
+do $$ begin
+  assert pg_temp.sqlstate($q$select public.fechar_rondas_campeonato_admin()$q$) = '42501', 'piloto não fecha';
 end $$;
 reset role;
 

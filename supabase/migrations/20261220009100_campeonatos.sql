@@ -27,7 +27,9 @@
 --   guarda o resultado dela; a partir daí não muda (nem com a segurança, a morada ou voltas
 --   apagadas). Apagar a conta apaga também as linhas dela nos resultados fechados.
 -- - Seleções: em cada ronda, a pontuação de um país é a soma dos N melhores pilotos dele;
---   países empatados partilham o lugar.
+--   países empatados partilham o lugar. No fecho guarda-se o total de cada país (não muda
+--   se alguém sair depois). Nos resultados fechados de pilotos, quem sai deixa um lugar vazio.
+-- - Se o pg_cron faltar, o Super Admin vê as rondas por fechar e fecha-as à mão.
 -- - Campeonatos por região/distrito: em preparação (a região da morada é texto livre).
 -- - Prémios: em preparação (sem pagamentos; e as voltas são escritas pela app com o token
 --   do piloto, por isso o anti-batota ainda não chega para prémios).
@@ -89,6 +91,18 @@ create table public.campeonato_resultados_fechados (
   foreign key (campeonato_id, numero) references public.campeonato_rondas (campeonato_id, numero) on delete cascade
 );
 alter table public.campeonato_resultados_fechados enable row level security;
+
+-- Pontos de cada seleção nas rondas fechadas (agregado por país; só pelas funções). Ficam
+-- mesmo que um piloto saia ou apague a conta depois do fecho.
+create table public.campeonato_selecoes_fechadas (
+  campeonato_id bigint not null,
+  numero smallint not null,
+  pais char(2) not null,
+  pontos int not null,
+  primary key (campeonato_id, numero, pais),
+  foreign key (campeonato_id, numero) references public.campeonato_rondas (campeonato_id, numero) on delete cascade
+);
+alter table public.campeonato_selecoes_fechadas enable row level security;
 
 -- Com sessão: os campeonatos e os calendários (não têm dados pessoais).
 grant select (id, nome, jogo, carro, paises, nivel, seguranca_minima, pontos, pilotos_por_pais) on public.campeonatos to authenticated;
@@ -277,6 +291,21 @@ begin
     from public.campeonato_resultados_vivos(r.campeonato_id) v
     where v.numero = r.numero
     on conflict do nothing;
+    -- Seleções: soma dos N melhores de cada país nesta ronda.
+    insert into public.campeonato_selecoes_fechadas (campeonato_id, numero, pais, pontos)
+    select r.campeonato_id, r.numero, c.p,
+           coalesce((
+             select sum(k.pontos) from (
+               select v.pontos from public.campeonato_resultados_vivos(r.campeonato_id) v
+               join public.campeonato_participantes pp on pp.campeonato_id = r.campeonato_id and pp.user_id = v.user_id
+               where v.numero = r.numero and pp.pais = c.p
+               order by v.pontos desc, v.posicao
+               limit (select x.pilotos_por_pais from public.campeonatos x where x.id = r.campeonato_id)
+             ) k
+           ), 0)
+    from public.campeonatos cc, unnest(cc.paises) as c (p)
+    where cc.id = r.campeonato_id
+    on conflict do nothing;
     update public.campeonato_rondas x set fechada_em = now()
      where x.campeonato_id = r.campeonato_id and x.numero = r.numero;
     n := n + 1;
@@ -344,15 +373,17 @@ begin
   end if;
   return query
   with e as (select * from public.campeonato_elegiveis(p_id)),
+  -- Rondas abertas: ao vivo. Rondas fechadas: os pontos guardados no fecho.
   r as (
-    select r.numero, e.pais, r.pontos,
-           row_number() over (partition by r.numero, e.pais order by r.pontos desc, r.posicao) as k
-    from public.campeonato_resultados(p_id) r join e on e.user_id = r.user_id
+    select v.numero, e.pais, v.pontos,
+           row_number() over (partition by v.numero, e.pais order by v.pontos desc, v.posicao) as k
+    from public.campeonato_resultados_vivos(p_id) v join e on e.user_id = v.user_id
   ),
   n as (select c.pilotos_por_pais from public.campeonatos c where c.id = p_id),
   soma as (
     select c.p as pais,
-           coalesce((select sum(r.pontos) from r where r.pais = c.p and r.k <= (select pilotos_por_pais from n)), 0)::int as pts,
+           (coalesce((select sum(r.pontos) from r where r.pais = c.p and r.k <= (select pilotos_por_pais from n)), 0)
+            + coalesce((select sum(f.pontos) from public.campeonato_selecoes_fechadas f where f.campeonato_id = p_id and f.pais = c.p), 0))::int as pts,
            (select count(*) from e where e.pais = c.p)::int as pil
     from public.campeonatos x, unnest(x.paises) as c (p)
     where x.id = p_id
@@ -511,3 +542,32 @@ begin
 end $$;
 revoke execute on function public.campeonato_contagens(bigint) from public, anon;
 grant execute on function public.campeonato_contagens(bigint) to authenticated;
+
+-- Super Admin: rondas acabadas há mais de uma hora e ainda por fechar (pg_cron parado?).
+create function public.campeonato_rondas_por_fechar()
+returns table (campeonato_id bigint, nome text, numero smallint, fim timestamptz)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_super_admin() then
+    raise exception 'só o super admin' using errcode = '42501';
+  end if;
+  return query
+  select r.campeonato_id, c.nome, r.numero, r.fim
+  from public.campeonato_rondas r join public.campeonatos c on c.id = r.campeonato_id
+  where r.fechada_em is null and r.fim < now() - interval '1 hour'
+  order by r.fim;
+end $$;
+revoke execute on function public.campeonato_rondas_por_fechar() from public, anon;
+grant execute on function public.campeonato_rondas_por_fechar() to authenticated;
+
+-- Super Admin: fechar já as rondas acabadas (o mesmo que o pg_cron faz).
+create function public.fechar_rondas_campeonato_admin() returns int
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_super_admin() then
+    raise exception 'só o super admin' using errcode = '42501';
+  end if;
+  return public.fechar_rondas_campeonato();
+end $$;
+revoke execute on function public.fechar_rondas_campeonato_admin() from public, anon;
+grant execute on function public.fechar_rondas_campeonato_admin() to authenticated;

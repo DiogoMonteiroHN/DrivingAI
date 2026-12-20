@@ -8,7 +8,7 @@ import { NIVEIS } from "@/lib/licenca";
 import { pistasF1, rotuloPista } from "@/lib/pistas";
 import { tempoVolta } from "@/lib/tempos";
 import { Cartao } from "../../_painel/blocos";
-import { apagarCampeonato, apagarRonda, criarCampeonato, definirRonda } from "./acoes";
+import { apagarCampeonato, apagarRonda, criarCampeonato, definirRonda, fecharRondas } from "./acoes";
 
 // Super Admin → Campeonatos (passo 4.8, PLANO §4.22): criar campeonatos por país ou entre
 // países, o calendário de rondas (só antes de começar) e rever voltas suspeitas.
@@ -38,9 +38,10 @@ const ERROS: Record<string, string> = {
   tempo_minimo: "Tempo mínimo em segundos, entre 10 e 3600.",
   guardar: "Não foi possível guardar (sem permissão, país desconhecido, rondas sobrepostas, campeonato já começado ou serviço indisponível).",
   apagar: "Não foi possível apagar (sem permissão ou campeonato já começado).",
+  fechar: "Não foi possível fechar as rondas.",
 };
 const OK: Record<string, string> = {
-  criado: "Campeonato criado. Junta agora as rondas.", ronda: "Ronda guardada.", apagada: "Ronda apagada.", apagado: "Campeonato apagado.",
+  criado: "Campeonato criado. Junta agora as rondas.", ronda: "Ronda guardada.", apagada: "Ronda apagada.", apagado: "Campeonato apagado.", fechadas: "Rondas acabadas fechadas.",
 };
 const campo = "min-h-11 rounded-lg border border-linha-forte bg-fundo px-3";
 const botao = "min-h-11 w-fit cursor-pointer rounded-lg bg-botao px-4 text-white";
@@ -55,11 +56,13 @@ export default async function CampeonatosAdmin({ params, searchParams }: PagePro
   const sp = await searchParams;
   const supabase = await exigirSuperAdmin();
   const agora = new Date();
-  const [c, r] = await Promise.all([
+  const [c, r, pf] = await Promise.all([
     supabase.from("campeonatos").select("id, nome, jogo, carro, paises, nivel, seguranca_minima, pontos, pilotos_por_pais")
       .order("id", { ascending: false }).limit(50),
     supabase.from("campeonato_rondas").select("campeonato_id, numero, pista, condicao, inicio, fim, tempo_minimo_ms").order("numero").limit(1000),
+    supabase.rpc("campeonato_rondas_por_fechar"),
   ]);
+  const porFechar = (pf.data ?? []) as { campeonato_id: number; nome: string; numero: number; fim: string }[];
   const lista = (c.data ?? []) as Campeonato[];
   const rondas = (r.data ?? []) as Ronda[];
   const id = typeof sp.id === "string" && /^\d{1,18}$/.test(sp.id) ? Number(sp.id) : null;
@@ -91,7 +94,19 @@ export default async function CampeonatosAdmin({ params, searchParams }: PagePro
         {erro && <p role="alert" className="rounded-cartao border border-vermelho-dado p-3">{erro}</p>}
         {ok && <p role="status" className="rounded-cartao border border-linha p-3">{ok}</p>}
       </div>
-      {(c.error || r.error) && <p role="alert" className="text-vermelho-dado">Não foi possível ler os campeonatos.</p>}
+      {(c.error || r.error || pf.error) && <p role="alert" className="text-vermelho-dado">Não foi possível ler os campeonatos.</p>}
+      {porFechar.length > 0 && (
+        <section role="alert" className="flex flex-col gap-2 rounded-cartao border border-vermelho-dado p-3">
+          <p>
+            Rondas acabadas há mais de uma hora e ainda por fechar (o pg_cron pode não estar a correr):{" "}
+            {porFechar.map((x) => `${x.nome}, ronda ${x.numero}`).join("; ")}.
+          </p>
+          <form action={fecharRondas}>
+            <input type="hidden" name="lang" value={lang} />
+            <button type="submit" className={botao2}>Fechar agora</button>
+          </form>
+        </section>
+      )}
 
       {atual ? (
         <>

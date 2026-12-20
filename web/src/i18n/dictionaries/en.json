@@ -667,7 +667,8 @@
       "nota": "In each round, each driver's best lap counts: valid in the game, with the official time, sent by the app with the telemetry file, from sessions started during the round (or the day before) at this track, with this car and in these conditions, and received within the round (times in UTC). Times below the round minimum are left out. Each round closes shortly after it ends and its result no longer changes. Tie-break in a round: whoever sent the time first; overall: most wins, then whoever joined first. National teams on the same points share the position.",
       "emPreparacao": "Prizes and regional championships: in preparation.",
       "tentarOutraVez": "Try again",
-      "foraMorada": "You're not scoring: your address is no longer in the country you joined this championship with. Points from rounds already closed stay."
+      "foraMorada": "You're not scoring: your address is no longer in the country you joined this championship with. Points from rounds already closed stay.",
+      "rondaLugares": "Once the round has closed, positions don't change: if a number is missing, it belonged to a driver who left the championship."
     }
   },
   "painel": {

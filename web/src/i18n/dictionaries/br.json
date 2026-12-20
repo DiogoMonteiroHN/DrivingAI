@@ -667,7 +667,8 @@
       "nota": "Em cada rodada conta a melhor volta de cada piloto: válida para o jogo, com o tempo oficial, enviada pelo app com o arquivo da telemetria, de sessões iniciadas durante a rodada (ou na véspera) nesta pista, com este carro e nestas condições, e recebida dentro da rodada (horários em UTC). Tempos abaixo do mínimo da rodada ficam de fora. Cada rodada é encerrada pouco depois de acabar e o resultado deixa de mudar. Desempate em uma rodada: quem enviou o tempo primeiro; na geral: mais vitórias, depois quem entrou primeiro. Seleções com os mesmos pontos ficam na mesma posição.",
       "emPreparacao": "Prêmios e campeonatos por região: em preparação.",
       "tentarOutraVez": "Tentar de novo",
-      "foraMorada": "Você não está pontuando: seu endereço não é mais do país com que você entrou neste campeonato. Os pontos das rodadas já encerradas ficam."
+      "foraMorada": "Você não está pontuando: seu endereço não é mais do país com que você entrou neste campeonato. Os pontos das rodadas já encerradas ficam.",
+      "rondaLugares": "Depois que a rodada é encerrada, as posições não mudam: se faltar um número, é de um piloto que saiu do campeonato."
     }
   },
   "painel": {

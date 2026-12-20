@@ -235,6 +235,8 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
               {ronda.length === 0 ? (
                 <p className="text-texto-2">{t.rondaVazia}</p>
               ) : (
+                <>
+                <p className="text-sm text-texto-3">{t.rondaLugares}</p>
                 <ol className="flex flex-col gap-1">
                   {ronda.map((l) => (
                     <li key={l.posicao} className={`flex flex-wrap gap-3 ${l.eu ? "font-semibold" : ""}`}>
@@ -246,6 +248,7 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
                     </li>
                   ))}
                 </ol>
+                </>
               )}
             </Cartao>
           )}
