@@ -22,13 +22,16 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
   let configurado = false;
   let planos: Record<string, boolean> = { pro_mensal: false, pro_anual: false, equipa_mensal: false, equipa_anual: false };
   let falhou = false;
+  let pelaEquipa: { equipa: string; dono: string } | null = null;
   if (conta) {
-    const [a, e] = await Promise.all([
+    const [a, e, eq] = await Promise.all([
       conta.supabase.from("subscriptions").select("plano, estado, periodo, renova_em, cancelar_no_fim")
         .eq("user_id", conta.user.id).maybeSingle(),
       chamarPagamentos({ acao: "estado" }),
+      conta.supabase.rpc("meu_lugar_pago_equipa"),
     ]);
-    falhou = !!a.error;
+    pelaEquipa = Array.isArray(eq.data) && eq.data.length === 1 ? eq.data[0] as { equipa: string; dono: string } : null;
+    falhou = !!a.error || !!eq.error;
     sub = (a.data as Sub | null) ?? null;
     configurado = e.status === 200 && e.corpo?.configurado === true;
     const p = e.corpo?.planos as Record<string, unknown> | undefined;
@@ -67,11 +70,16 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
                   <button type="submit" className={botao} disabled={!configurado}>{t.gerir}</button>
                 </form>
               </>
+            ) : pelaEquipa ? (
+              <>
+                <p className="font-titulo text-3xl font-bold">{nomes.equipa}</p>
+                <p>{t.pelaEquipa.replace("{equipa}", pelaEquipa.equipa).replace("{dono}", pelaEquipa.dono)}</p>
+              </>
             ) : (
               <p className="font-titulo text-3xl font-bold">{nomes.gratis}</p>
             )}
           </Cartao>
-          {!emCurso && (["pro", "equipa"] as const).map((plano) => (
+          {!emCurso && !pelaEquipa && (["pro", "equipa"] as const).map((plano) => (
             <Cartao key={plano} titulo={nomes[plano]} idTitulo={plano}>
               <p className="text-texto-2">{plano === "pro" ? t.proTexto : t.equipaTexto}</p>
               <ul className="list-disc pl-6 text-texto-2">

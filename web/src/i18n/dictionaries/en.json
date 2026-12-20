@@ -746,7 +746,8 @@
         "fechado": "This championship is no longer accepting drivers.",
         "pais": "Only drivers with an address in one of this championship's countries can join. If you joined and left, you can only come back with your address in the same country.",
         "nivel": "This championship is for a different licence level.",
-        "perfil": "Please finish signing up first."
+        "perfil": "Please finish signing up first.",
+        "semRondas": "Entries open once the calendar is announced."
       },
       "calendario": "Calendar",
       "semCalendario": "The calendar hasn't been announced yet.",
@@ -850,7 +851,8 @@
         "anual": "Subscribe to the Team plan (yearly)"
       },
       "mudarParaEquipa": "To move to the Team plan, cancel Pro first (it stays active until the end of the period) and then subscribe to Team.",
-      "semPrecos": "This plan doesn't have a price yet."
+      "semPrecos": "This plan doesn't have a price yet.",
+      "pelaEquipa": "You get the Pro features through the team {equipa}, while {dono}'s Team plan is active. You don't need to subscribe."
     },
     "duelo": {
       "titulo": "Corner-by-corner duel",
