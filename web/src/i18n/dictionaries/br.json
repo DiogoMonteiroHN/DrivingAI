@@ -218,8 +218,9 @@
       "atras": "Para o 1º",
       "voltas": "Voltas",
       "tu": "você",
-      "nota": "Só voltas válidas com o tempo oficial do jogo. Períodos em horário UTC (semanas de segunda a domingo); a data de cada sessão é a hora em que chegou à nuvem.",
-      "incompleta": "A lista é grande demais e está incompleta: escolha um período mais curto."
+      "nota": "Só voltas válidas com o tempo oficial do jogo. Períodos em horário UTC (semanas de segunda a domingo); a data de cada sessão é a hora em que chegou à nuvem. A média conta as voltas válidas até 107 % da melhor de cada piloto (uma volta com rodada não a estraga).",
+      "incompleta": "A lista é grande demais e está incompleta: escolha um período mais curto.",
+      "media": "Média"
     },
     "licenca": {
       "titulo": "Minha licença",

@@ -37,6 +37,7 @@ export function TabelaEquipa({ linhas, periodo, inicio, lang, d }: {
                     <th scope="col" className="p-2">{t.piloto}</th>
                     <th scope="col" className="p-2 text-right">{t.melhor}</th>
                     <th scope="col" className="p-2 text-right">{t.atras}</th>
+                    <th scope="col" className="p-2 text-right">{t.media}</th>
                     <th scope="col" className="p-2 text-right">{t.voltas}</th>
                   </tr>
                 </thead>
@@ -50,6 +51,7 @@ export function TabelaEquipa({ linhas, periodo, inicio, lang, d }: {
                       </th>
                       <td className={`p-2 text-right font-titulo tabular-nums ${p.posicao === 1 ? "text-roxo" : ""}`}>{tempoVolta(p.melhor_ms)}</td>
                       <td className="p-2 text-right tabular-nums">{p.atras_ms === 0 ? "—" : deltaMs(p.atras_ms)}</td>
+                      <td className="p-2 text-right font-titulo tabular-nums">{tempoVolta(p.media_ms)}</td>
                       <td className="p-2 text-right tabular-nums">{p.voltas}</td>
                     </tr>
                   ))}

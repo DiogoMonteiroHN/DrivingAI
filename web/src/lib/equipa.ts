@@ -10,6 +10,8 @@ export type LinhaEquipa = {
   sou_eu: boolean;
   melhor_ms: number;
   voltas: number;
+  /** Média das voltas até 107 % da melhor do piloto (ms). */
+  media_ms: number | null;
 };
 
 export type Grupo = {
