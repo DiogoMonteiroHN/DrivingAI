@@ -10,6 +10,8 @@ import { escolherMapa } from "@/lib/mapa";
 import { grelhaMicrosetores } from "@/lib/microsetores";
 import { rotuloPista } from "@/lib/pistas";
 import { diferenca, idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
+import { carregarPedais } from "@/lib/pedais-dados";
+import { PedaisVolante } from "./pedais";
 import { type Medida, TabelaCurvas } from "./curvas";
 import { MapaPista } from "./mapa";
 import { GrelhaMicrosetores } from "./microsetores";
@@ -24,6 +26,7 @@ type Volta = {
   valida: boolean;
   microsetores_ms: number[] | null;
   mapa: unknown;
+  ficheiro_storage: string | null;
   corner_metrics: Medida[];
 };
 type Sessao = {
@@ -49,7 +52,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   if (!conta) notFound();
   const { data, error } = await conta.supabase
     .from("sessions")
-    .select("id, created_at, jogo, pista, tipo_sessao, condicoes, laps(id, numero, tempo_ms, valida, microsetores_ms, mapa, corner_metrics(curva, delta_ms))")
+    .select("id, created_at, jogo, pista, tipo_sessao, condicoes, laps(id, numero, tempo_ms, valida, microsetores_ms, mapa, ficheiro_storage, corner_metrics(curva, delta_ms))")
     .eq("id", id)
     .eq("user_id", conta.user.id)
     .maybeSingle();
@@ -76,7 +79,12 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   const pid = idPista(s.pista);
   const fmtData = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeStyle: "short", timeZone: FUSO[lang] });
   const tipos = t.tipos as Record<string, string>;
-  const comSetup = await voltasComSetup(conta.supabase, voltas);
+  // Pedais e volante (3.14): se a leitura falhar, a sessão mostra-se sem o cartão.
+  const [comSetup, pedais] = await Promise.all([
+    voltasComSetup(conta.supabase, voltas),
+    carregarPedais(conta.supabase, voltas).catch(() => null),
+  ]);
+  const lista = (v: string[]) => new Intl.ListFormat(HTML_LANG[lang], { type: "conjunction" }).format(v);
   return (
     <>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
@@ -131,6 +139,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
         <MapaPista escolhido={escolherMapa(voltas)} t={t.mapa} />
         <GrelhaMicrosetores g={grelhaMicrosetores(voltas)} t={t.microsetores} sep={sep} />
         <TabelaCurvas voltas={voltas.map((v) => ({ ...v, corner_metrics: v.corner_metrics ?? [] }))} t={t.curvas} sep={sep} />
+        <PedaisVolante a={pedais} t={t.pedais as unknown as Record<string, string>} lista={lista} />
         <PartilharSetup
           lang={lang}
           sessao={s.id}

@@ -226,6 +226,41 @@
             "micRede": "El reconocimiento de voz del navegador necesita internet y no ha respondido. Vuelve a intentarlo o escribe."
           }
         }
+      },
+      "pedais": {
+        "titulo": "Pedales y volante",
+        "texto": "Lo que la telemetría del juego muestra de tus pedales y del volante en las {n} vueltas válidas más rápidas de esta sesión. Funciona con cualquier marca.",
+        "bem": "Bien",
+        "atencao": "A revisar",
+        "semDados": "Sin datos",
+        "curva": "curva {n}",
+        "foraDasCurvas": "fuera de las curvas numeradas",
+        "travaoFundo": "Freno a fondo",
+        "travaoFundoBem": "En las frenadas fuertes llegas al fondo del freno ({a} de {n}).",
+        "travaoFundoAtencao": "En {n} frenadas fuertes nunca llegas al fondo del freno (el máximo suele quedarse en el {p} %). Comprueba la calibración del pedal en el juego y en el software de la marca: si el pie llega al final y el juego no muestra el 100 %, falta calibrar.",
+        "travaoFundoSem": "Sin frenadas fuertes medidas.",
+        "solavancos": "Frenar a tirones",
+        "solavancosBem": "En {n} frenadas, el freno nunca baja para volver a subir.",
+        "solavancosAtencao": "En {k} de {n} frenadas el freno baja y vuelve a subir a mitad ({curvas}). Intenta una presión continua: fuerte al principio y soltando poco a poco.",
+        "solavancosSem": "Sin frenadas medidas.",
+        "largarCedo": "Soltar el freno pronto",
+        "largarCedoBem": "No sueltas el freno mucho antes del punto más lento de las curvas.",
+        "largarCedoAtencao": "Sueltas el freno pronto y el coche rueda sin pedales antes del punto más lento: {curvas}. Prueba a soltar el freno más despacio hasta la curva.",
+        "largarCedoSem": "Sin curvas medidas.",
+        "acelMeio": "Acelerador a medias en la recta",
+        "acelMeioBem": "En las rectas llevas el acelerador a fondo.",
+        "acelMeioAtencao": "En recta y con el volante recto, el acelerador se queda a medias: {trocos}. Si no estás ahorrando combustible a propósito, acelera a fondo; si el pie llega al final, comprueba la calibración del pedal.",
+        "acelMeioSem": "Sin rectas medidas.",
+        "volante": "Correcciones de volante",
+        "volanteBem": "El volante entra y sale de las curvas sin correcciones de más.",
+        "volanteAtencao": "Demasiadas correcciones de volante: {curvas}. Suelen venir de entrar demasiado rápido o de acelerar pronto; también conviene comprobar la fuerza del force feedback y la zona muerta.",
+        "volanteSem": "Sin curvas medidas.",
+        "curvaMetros": "curva {n} ({m} m)",
+        "curvaCorr": "curva {n} ({k} correcciones)",
+        "troco": "de {a} m a {b} m",
+        "calibracaoTitulo": "Calibración por marca y modelo",
+        "calibracao": "en preparación. Los valores recomendados para el juego y para el software de cada marca solo aparecen una vez recogidos y confirmados.",
+        "nota": "Solo con la telemetría del juego. Límites provisionales, aún por ajustar: freno a fondo = 98 % o más; frenada fuerte = pierde 60 km/h o más; tirón = baja y vuelve a subir 15 puntos; soltar pronto = más de 25 m sin pedales antes del punto más lento; recta = 150 km/h o más con el volante recto y el acelerador entre el 10 % y el 90 % durante 150 m; correcciones = cambios de sentido del volante además de girar y enderezar (2 o más)."
       }
     },
     "nav": {
