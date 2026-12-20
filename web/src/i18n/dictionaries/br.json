@@ -161,6 +161,7 @@
       "sessoes": "Sessões",
       "progresso": "Progresso",
       "equipa": "Equipe",
+      "licenca": "Licença",
       "pcs": "PCs",
       "ligar": "Conectar um PC"
     },
@@ -219,6 +220,39 @@
       "tu": "você",
       "nota": "Só voltas válidas com o tempo oficial do jogo. Períodos em horário UTC (semanas de segunda a domingo); a data de cada sessão é a hora em que chegou à nuvem.",
       "incompleta": "A lista é grande demais e está incompleta: escolha um período mais curto."
+    },
+    "licenca": {
+      "titulo": "Minha licença",
+      "erro": "Não foi possível mostrar sua licença. Tente de novo.",
+      "semLicenca": "Você ainda não tem licença. Você começa no Kart. O cálculo a partir das corridas que você grava está sendo preparado.",
+      "nivelAtual": "Seu nível",
+      "pontos": "Pontos",
+      "seguranca": "Segurança",
+      "ritmo": "Ritmo",
+      "consistencia": "Consistência",
+      "corridasLimpas": "Corridas limpas",
+      "semDados": "sem dados ainda",
+      "paraSubir": "Para chegar a {nivel}:",
+      "faltaPontos": "faltam {n} pontos",
+      "faltaSeguranca": "segurança mínima {min} (você tem {tens})",
+      "faltaKm": "faltam km de corrida para medir a segurança",
+      "faltaCorridas": "faltam {n} corridas limpas",
+      "quaseLa": "você já cumpre os requisitos: o nível é atualizado pelo servidor",
+      "topo": "Você está no topo da escada.",
+      "escada": "A escada",
+      "nivel": "Nível",
+      "segurancaMin": "Segurança mínima",
+      "tuEstas": "você está aqui",
+      "niveis": {
+        "kart": "Kart",
+        "iniciacao": "Iniciação",
+        "nacional": "Nacional",
+        "internacional-c": "Internacional C",
+        "internacional-b": "Internacional B",
+        "internacional-a": "Internacional A",
+        "elite": "Licença Elite"
+      },
+      "nota": "Valores provisórios: os pontos e os requisitos vão ser ajustados durante o beta. A licença é privada: só você a vê. Só conta o que você grava com o LapsMate."
     }
   }
 }
