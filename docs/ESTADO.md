@@ -19,10 +19,11 @@
 8. Passo 9 — ecrã ao vivo no browser: servidor seguro (127.0.0.1; tablet/telemóvel com código), página Canvas sem GPU, mapa da pista, agente ligado de ponta a ponta (`drivingai-gravador ao-vivo`), duas revisões independentes (#13). Falta só o teste no PC com o jogo real. **Desvio ao §4.5 por decidir:** SSE/JSON em vez de WebSocket binário; página em `/` em vez de `/ao-vivo`.
 
 ## Onde ficou (20/12/2026, madrugada — conta nova, sessão do Claude Code)
-- `main` tem os PRs #1–#31, #33–#37: passos 1–6 e 9; voz na app com Ogg/Opus, modos de condução e "Reportar problema" (#19, #20); GPU, orçamento de CPU no CI e CPU/RAM na janela (#21, #22, #31); Supabase — base, países, storage, fiscal, registo, licença, histórico, Super Admin → Países com 2FA, biblioteca (#23–#30); site em `web/` (#33); relatórios de erro: receção na cloud (#34) e envio pela app (#36); ligar a app à conta — servidor (#37, PLANO §4.35).
+- `main` tem os PRs #1–#31, #33–#39 e #41: passos 1–6 e 9; voz na app com Ogg/Opus, modos de condução e "Reportar problema" (#19, #20); GPU, orçamento de CPU e CPU/RAM na janela (#21, #22, #31); Supabase — base, países, storage, fiscal, registo, licença, histórico, Super Admin → Países com 2FA, biblioteca (#23–#30); site em `web/` (#33); relatórios de erro: receção na cloud e envio pela app (#34, #36); ligar o PC à conta — servidor (#37), site com entrar por link, `/ligar` e 2FA (#39, #41).
+- **À espera do CI do Windows:** #40 `passo/2.2-app-ligar` — app: cartão "Conta LapsMate" (código, sessão no Gestor de Credenciais do Windows, renovação segura).
 - **Em revisão independente (branches sem PR):**
-  - `passo/2.2-site-ligar` — site: entrar com link por e-mail e página `/ligar` (ver o pedido, aviso contra enganos, confirmar). Supabase só no servidor; sem configuração diz "ainda não disponível".
-  - `passo/2.2-app-ligar` — app: cartão "Conta LapsMate" (código, espera, sessão no Gestor de Credenciais do Windows, renovação a cada 45 min).
+  - `passo/2.2-envio-voltas` — as voltas fechadas vão para uma fila no PC (só com a conta ligada) e seguem para a cloud a cada 2 min, sem duplicados. Pista e carro vão com o id do jogo (nomes a atribuir na cloud, confirmados).
+  - `passo/2.2-site-pcs` — página "Os meus PCs" com Desligar.
 - **Regra dos PRs:** os PRs de código não mexem em `docs/PROGRESSO.md` nem em `progresso.csv`; o progresso vai num PR só de docs.
 - **Configuração para o primeiro deploy** (nada criado na cloud ainda):
   - Supabase: aplicar `supabase/migrations`; funções `registo`, `relatorio`, `ligar-app` com os segredos `SUPABASE_*`, `ORIGENS_PERMITIDAS` e `IP_HASH_SECRET` (aleatório); modelo do e-mail de entrada (Magic Link) = link para `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`; subir o limite de verificações do Auth; pg_cron ativo.
