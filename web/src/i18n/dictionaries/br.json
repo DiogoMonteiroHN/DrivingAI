@@ -220,7 +220,8 @@
             "origem": "Não foi possível tocar a voz. Tente de novo.",
             "pedido": "Não foi possível tocar a voz. Tente de novo.",
             "bloqueado": "O navegador não deixou a voz tocar sozinha. Toque em Ouvir.",
-            "micNada": "Não ouvi nada. Verifique o microfone e tente de novo."
+            "micNada": "Não ouvi nada. Verifique o microfone e tente de novo.",
+            "micRede": "O reconhecimento de voz do navegador precisa de internet e não respondeu. Tente de novo ou escreva."
           }
         }
       }

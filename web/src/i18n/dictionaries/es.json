@@ -220,7 +220,8 @@
             "origem": "No se ha podido reproducir la voz. Vuelve a intentarlo.",
             "pedido": "No se ha podido reproducir la voz. Vuelve a intentarlo.",
             "bloqueado": "El navegador no ha dejado que la voz suene sola. Toca en Escuchar.",
-            "micNada": "No he oído nada. Comprueba el micrófono y vuelve a intentarlo."
+            "micNada": "No he oído nada. Comprueba el micrófono y vuelve a intentarlo.",
+            "micRede": "El reconocimiento de voz del navegador necesita internet y no ha respondido. Vuelve a intentarlo o escribe."
           }
         }
       }

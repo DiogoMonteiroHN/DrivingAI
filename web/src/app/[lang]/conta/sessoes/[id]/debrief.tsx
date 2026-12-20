@@ -179,7 +179,8 @@ export function Debrief({ lang, sessao, inicial, semPlano, t }: {
     };
     r.onerror = (e) => {
       if (e.error === "not-allowed" || e.error === "service-not-allowed") setErroMic("micNegado");
-      else if (e.error === "no-speech" || e.error === "audio-capture" || e.error === "network") setErroMic("micNada");
+      else if (e.error === "no-speech" || e.error === "audio-capture") setErroMic("micNada");
+      else if (e.error === "network") setErroMic("micRede");
     };
     r.onend = () => {
       setAOuvir(false);

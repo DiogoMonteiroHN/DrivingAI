@@ -220,7 +220,8 @@
             "origem": "Couldn't play the voice. Try again.",
             "pedido": "Couldn't play the voice. Try again.",
             "bloqueado": "Your browser didn't let the voice play on its own. Tap Listen.",
-            "micNada": "I didn't hear anything. Check your microphone and try again."
+            "micNada": "I didn't hear anything. Check your microphone and try again.",
+            "micRede": "Your browser's speech recognition needs the internet and didn't respond. Try again or type instead."
           }
         }
       }
