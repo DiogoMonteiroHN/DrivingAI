@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import type { EstadoLink } from "@/lib/link-entrada";
 import { type EstadoRegisto, pedirRegisto, registar } from "./acoes";
 
@@ -65,6 +65,9 @@ export function FormularioRegisto(
       ? `${t.erros.morada} (${estado.motivo})`
       : t.erros[estado.erro]
     : "";
+  // No Brasil o servidor exige o estado (região); nos outros países é opcional (#117).
+  const [escolhido, setEscolhido] = useState<{ versao: typeof versao; pais: string } | null>(null);
+  const pais = escolhido?.versao === versao ? escolhido.pais : (v.pais ?? "");
   const linha = (nome: keyof typeof c, props: React.InputHTMLAttributes<HTMLInputElement> = {}, extra?: string) => {
     const mau = estado.erro === "campo" && estado.campo === nome;
     const desc = [extra ? `ajuda-${nome}` : "", mau ? "erro-registo" : ""].filter(Boolean).join(" ");
@@ -91,7 +94,8 @@ export function FormularioRegisto(
         <legend className="mb-2 font-titulo text-2xl font-bold">{t.morada}</legend>
         <label className="flex flex-col gap-1">
           <span className="text-sm text-texto-2">{c.pais}</span>
-          <select key={`pais-${versao}`} name="pais" required defaultValue={v.pais ?? ""} className={campoCss} autoComplete="country">
+          <select key={`pais-${versao}`} name="pais" required defaultValue={v.pais ?? ""} className={campoCss} autoComplete="country"
+            onChange={(e) => setEscolhido({ versao, pais: e.target.value })}>
             <option value="" disabled>{t.escolher}</option>
             {paises.map((p) => <option key={p.code} value={p.code}>{p.nome}</option>)}
           </select>
@@ -101,7 +105,7 @@ export function FormularioRegisto(
         {linha("complemento", { maxLength: 80, required: false, autoComplete: "address-line2" })}
         {linha("codigo_postal", { maxLength: 12, autoComplete: "postal-code" })}
         {linha("localidade", { maxLength: 80, autoComplete: "address-level2" })}
-        {linha("regiao", { maxLength: 80, required: false, autoComplete: "address-level1" })}
+        {linha("regiao", { maxLength: 80, required: pais === "BR", autoComplete: "address-level1" })}
       </fieldset>
       <p id="erro-registo" role="alert" className="text-sm text-vermelho-dado">
         {erro}
