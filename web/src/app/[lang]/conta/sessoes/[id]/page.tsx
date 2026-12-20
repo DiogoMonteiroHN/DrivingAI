@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { FUSO, hasLocale, HTML_LANG, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -10,7 +11,6 @@ import { escolherMapa } from "@/lib/mapa";
 import { grelhaMicrosetores } from "@/lib/microsetores";
 import { rotuloPista } from "@/lib/pistas";
 import { diferenca, idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
-import { carregarPedais } from "@/lib/pedais-dados";
 import { PedaisVolante } from "./pedais";
 import { type Medida, TabelaCurvas } from "./curvas";
 import { MapaPista } from "./mapa";
@@ -80,11 +80,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   const fmtData = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeStyle: "short", timeZone: FUSO[lang] });
   const tipos = t.tipos as Record<string, string>;
   // Pedais e volante (3.14): se a leitura falhar, a sessão mostra-se sem o cartão.
-  const [comSetup, pedais] = await Promise.all([
-    voltasComSetup(conta.supabase, voltas),
-    carregarPedais(conta.supabase, voltas).catch(() => null),
-  ]);
-  const lista = (v: string[]) => new Intl.ListFormat(HTML_LANG[lang], { type: "conjunction" }).format(v);
+  const comSetup = await voltasComSetup(conta.supabase, voltas);
   return (
     <>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
@@ -139,7 +135,11 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
         <MapaPista escolhido={escolherMapa(voltas)} t={t.mapa} />
         <GrelhaMicrosetores g={grelhaMicrosetores(voltas)} t={t.microsetores} sep={sep} />
         <TabelaCurvas voltas={voltas.map((v) => ({ ...v, corner_metrics: v.corner_metrics ?? [] }))} t={t.curvas} sep={sep} />
-        <PedaisVolante a={pedais} t={t.pedais as unknown as Record<string, string>} lista={lista} />
+        {/* Pedais e volante (3.14): à parte, a página não espera pelos downloads. */}
+        <Suspense fallback={<p className="text-texto-3" role="status">{t.pedais.aCarregar}</p>}>
+          <PedaisVolante supabase={conta.supabase} voltas={voltas} t={t.pedais as unknown as Record<string, string>}
+            chuva={/chuva/.test(condicaoTexto(s.condicoes))} lang={HTML_LANG[lang]} sep={sep} />
+        </Suspense>
         <PartilharSetup
           lang={lang}
           sessao={s.id}
@@ -184,4 +184,11 @@ async function voltasComSetup(supabase: Supabase, voltas: Volta[]): Promise<Volt
   return boas
     .filter((v) => temSetup.has(v.id))
     .map((v) => ({ numero: v.numero, tempo_ms: v.tempo_ms as number, partilhado: partilhado.get(v.id) ?? null }));
+}
+
+/** A condição da sessão em texto (para saber se choveu), ou "". */
+function condicaoTexto(c: unknown): string {
+  if (!c || typeof c !== "object" || Array.isArray(c)) return "";
+  const o = c as Record<string, unknown>;
+  return [o.condicao, o.inicio, o.fim].filter((x) => typeof x === "string").join(" ").toLowerCase();
 }
