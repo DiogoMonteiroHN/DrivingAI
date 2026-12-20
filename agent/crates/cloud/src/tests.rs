@@ -52,14 +52,19 @@ fn pasta(nome: &str) -> PathBuf {
     d
 }
 
-/// Guarda um relatório "de agora" (o n desempata a ordem).
+/// Guarda um relatório "de agora": a mesma hora de base para todos (fixada uma vez) mais
+/// `n`, para nomes únicos e por ordem (com a hora de cada chamada, duas chamadas a 1 ms
+/// uma da outra podiam dar o mesmo nome).
 fn guardar(d: &Path, n: u32, json: &str) {
-    let ms = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_millis() as u64
-        - 10_000
-        + u64::from(n);
+    static BASE: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    let base = *BASE.get_or_init(|| {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as u64
+            - 60_000
+    });
+    let ms = base + u64::from(n);
     fs::write(d.join(format!("relatorio-{ms:013}-0000.json")), json).unwrap();
 }
 
