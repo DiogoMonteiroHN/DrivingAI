@@ -2,6 +2,7 @@
 
 > **Estado: preços escolhidos a 20/12/2026 (Pro 11,99 €, o resto derivado dele); custos ainda por medir.** Os custos de uso são **ESTIMATIVAS** nossas (o PLANO §8 manda medir o custo real por utilizador na Fase 2). As contas estão em [`precos/calculadora.py`](precos/calculadora.py): mudar os pressupostos e correr `python3 docs/pesquisa/precos/calculadora.py`.
 > Nada aqui é para usar em marketing até ser confirmado.
+> **Todos os preços, limites e ofertas deste documento são só valores iniciais.** Ficam na base de dados e mudam-se no Super Admin (PLANO §7E), sem tocar no código; o Super Admin tem a mesma calculadora (§7 abaixo).
 
 ## 1. Tabela de preços (decidida a 20/12/2026: Pro a 11,99 €, o resto derivado dele)
 
@@ -111,7 +112,21 @@ Nota: os preços em dólares dos concorrentes normalmente **não incluem IVA**; 
 | Histórico | 7 dias | ilimitado | ilimitado |
 - Minutos extra de voz (opcional): 60 min custam ~4,48 € (60 × 0,08 $). Um pacote a **7,99 €** (6,50 € sem IVA) deixa ~1,55 € depois do Stripe (~26 %): serve para não perder dinheiro, não para lucrar. Decidir depois de medir; com um pipeline de voz próprio o custo pode descer bastante.
 - Encaminhamento: perguntas simples ("qual foi a minha melhor volta?") → **Claude Haiku 5.5**; debrief a sério e setup → **Claude Sonnet 5.5** com cache do contexto da sessão.
-- Tudo configurável no Super Admin (PLANO §7E) e revisto com os custos reais da Fase 2.
+- Tudo configurável no Super Admin (PLANO §7E) e revisto com os custos reais da Fase 2. Valor inicial sugerido para os setups com IA: uso justo de ~30 por mês.
+
+## 4A. Piloto de 4 horas por dia (pior caso realista)
+~120 h de condução por mês: 1 200 perguntas ao vivo, 60 debriefs, 40 setups, 60 min de voz pedidos (ESTIMATIVA).
+
+| Custo por mês | Sem limites | Com limites (§4) |
+|---|---|---|
+| Perguntas ao vivo (Haiku) | 0,42 € | 0,42 € |
+| Debrief em texto | 5,92 € | 0,78 € |
+| Setups com IA | 1,87 € | 1,87 € (≈ 1,40 € com limite de 30) |
+| Voz na cloud | 4,48 € | 1,49 € (20 min) |
+| Telemetria (~1 GB/mês, acumula) | ~0,10 € | ~0,30 € ao fim de um ano |
+| **Total** | **~12,80 €** | **~4,90 €** |
+
+O tempo a conduzir quase não custa (avisos e voz locais); o custo vem do debrief, dos setups e da voz na cloud. Com limites, este piloto ainda deixa ~4,30 € no Pro mensal, ~2,90 € no anual e ~2,70 € no fundador; sem limites dá prejuízo em todos os planos. Para a telemetria antiga: guardar mais comprimida ou só os resumos ao fim de X meses (X configurável no Super Admin).
 
 ## 5. Pressupostos e fontes
 | Pressuposto | Valor usado | Estado |
@@ -127,7 +142,21 @@ Nota: os preços em dólares dos concorrentes normalmente **não incluem IVA**; 
 | Uso por piloto (debriefs, minutos, tokens por pedido) | ver calculadora | **ESTIMATIVA — medir na beta** |
 
 ## 6. Próximos passos
-1. ~~Decidir os preços~~ → Pro 11,99 € e restantes derivados (§1), decididos a 20/12/2026. Fundador: primeiros 50 pilotos Pro e primeiras 20 equipas. Falta confirmar a conversão na beta e criar os cupões/limites no Stripe e no Super Admin.
+1. ~~Decidir os preços~~ → Pro 11,99 € e restantes derivados (§1), decididos a 20/12/2026. Fundador: primeiros 50 pilotos Pro e primeiras 20 equipas. Falta confirmar a conversão na beta; as ofertas de fundador (50 + 20 lugares) são criadas no Super Admin, que as sincroniza com o Stripe.
 2. Na beta fechada, registar tokens e minutos por piloto (Super Admin → Métricas) e voltar a correr a calculadora com valores reais.
 3. Confirmar Stripe, Vercel e assinatura de código; escolher a voz cloud (ElevenLabs vs pipeline próprio) — é o maior custo variável.
 4. Atualizar PLANO §7 e §12 (ponto 4) com a decisão.
+
+## 7. O que o Super Admin tem de permitir configurar (resumo)
+| Área | Parâmetros | Valor inicial |
+|---|---|---|
+| Planos | nome, pilotos incluídos, visível, ordem, dias de teste | Grátis · Pro (1) · Equipa (3) |
+| Preços | mensal, anual **ou** meses oferecidos no anual, lugar extra | Pro 11,99 € · Equipa 29,99 € · lugar 7,99 € · anual = 2 meses oferecidos |
+| Limites por plano | jogos, histórico (dias), min de voz cloud, turnos de debrief, setups, perguntas ao vivo | §4 |
+| Ofertas | preço, plano, nº de lugares, datas, mantém-se enquanto ativo | Fundador Pro 9,99 € (50) · Fundador Equipa 24,99 € (20) |
+| Pacotes | minutos de voz extra, preço | 60 min · 7,99 € |
+| Convites | desconto por convidado, uma vez/mensal, limites | 1 € por convidado pagante |
+| Calculadora | câmbio, IVA, comissões, preço por token/minuto, custos fixos, perfis de uso, margem mínima | §5 · perfis leve/típico/intenso/4 h por dia · margem mínima 60 % |
+| Dados | meses até comprimir a telemetria antiga | a definir |
+
+O ficheiro [`precos/calculadora.py`](precos/calculadora.py) é o protótipo destas contas; no produto, a calculadora do Super Admin lê os pressupostos de `pricing_assumptions` e, depois da beta, os custos reais de `usage_counters`.

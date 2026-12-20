@@ -21,3 +21,5 @@ description: Esquema da base de dados Supabase (Postgres), Storage e Auth do Dri
 - `public_setups` (id, user_id, jogo, carro, pista, condicoes, tipo, valores jsonb, ficheiro_storage, licenca_autor, tempo_ms, valido_regras jsonb, avaliacao_media, copias) + `setup_ratings`
 - Classificações: vistas materializadas por jogo/carro/pista/condições/licença, só com perfis públicos
 - `subscriptions` (user_id, fornecedor, estado, plano, renova_em) — escrita só pelo webhook de pagamentos (service role).
+- `plans`, `plan_prices`, `plan_limits`, `offers` (+ `offer_redemptions`), `pricing_assumptions` — catálogo de planos, preços, limites, ofertas (fundador) e pressupostos da calculadora; escrita só pelo Super Admin (papel `super_admin`, com registo de auditoria), leitura pública só dos planos visíveis.
+- `usage_counters` (user_id, mês, minutos_voz, turnos_debrief, setups, perguntas_ao_vivo) — para verificar os limites de `plan_limits` e medir o custo real por utilizador.

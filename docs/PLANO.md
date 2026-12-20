@@ -321,7 +321,14 @@ Cada utilizador tem um **código/link próprio** (aparece nos cartões de partil
 ## 7E. Super Admin (back-office na cloud)
 Área só para o dono do produto (e quem ele autorizar), para configurar tudo sem mexer no código:
 - **Dados da empresa e legal:** nome, NIF, morada, email de contacto e de privacidade, entidade de resolução de litígios, idade mínima, subcontratantes (fornecedores). Estes campos **preenchem automaticamente** os Termos, a Política de Privacidade, a Política de Cookies, o rodapé do site e as faturas, nas 4 línguas; cada alteração gera uma nova versão dos documentos (com data) e, se for importante, aviso aos utilizadores.
-- **Pagamentos (Stripe):** chaves, produtos e preços (Grátis/Pro/Equipa, mensal/anual, lugares extra), testes grátis, cupões, reembolsos, **Stripe Tax** para o IVA da UE (regime OSS) e do Brasil.
+- **Planos e preços (catálogo — nada disto fica no código):**
+  - Criar, editar, arquivar e duplicar planos sem deploy: nome e descrição (4 línguas), pilotos incluídos, preço mensal, preço anual ou **meses oferecidos no anual** (hoje 2), preço do lugar extra, dias de teste grátis, visível/oculto no site, ordem.
+  - **Funcionalidades e limites por plano:** jogos, dias de histórico, minutos de voz na cloud, turnos de debrief, setups com IA, perguntas por voz ao vivo, comparação entre colegas, setups partilhados, conta de treinador. A app e a cloud leem estes valores da base de dados (`plans`, `plan_limits`); o código só sabe **verificar** limites, nunca os define.
+  - **Ofertas limitadas (ex.: fundador):** preço, plano a que se aplica, número de lugares (hoje 50 Pro e 20 Equipas), datas de início/fim, se se mantém enquanto a subscrição estiver ativa; contador real de lugares ocupados (o site só mostra este número).
+  - **Sincronização com o Stripe:** ao publicar, o Super Admin cria/atualiza o Product e os Prices no Stripe. Preços no Stripe não se alteram: uma mudança cria um Price novo e arquiva o antigo; **os clientes atuais mantêm o preço que têm** (salvo decisão explícita, com aviso prévio por email, como exigem os Termos).
+  - **Calculadora de preços:** antes de publicar, mostra o líquido (sem IVA e comissões), o custo de IA/voz/dados e a margem de cada plano para vários perfis de uso (leve, típico, intenso, 4 h/dia). Pressupostos editáveis: câmbio (BCE), IVA, comissões do Stripe, preço por token/minuto de cada fornecedor, custos fixos. Depois da beta usa os **custos reais medidos** por utilizador. Aviso se a margem de algum perfil ficar abaixo do mínimo definido (ex.: 60 %) ou negativa.
+  - Histórico de versões de cada plano e preço, com quem mudou e quando.
+- **Pagamentos (Stripe):** chaves, testes grátis, cupões, reembolsos, **Stripe Tax** para o IVA da UE (regime OSS) e do Brasil.
 - **Faturação certificada (Portugal):** ligação a um software certificado pela AT (ex.: InvoiceXpress, Moloni, Vendus — a escolher) para emitir a fatura de cada pagamento automaticamente a partir do webhook do Stripe.
 - **Convites/afiliados:** valor por convidado, se é uma vez ou mensal, limites, benefício do convidado, escalões, programa de criadores.
 - **Utilizadores e equipas:** pesquisa, planos, lugares, suporte, apagar/exportar dados (RGPD).
@@ -354,7 +361,7 @@ Cada utilizador tem um **código/link próprio** (aparece nos cartões de partil
 | Assinatura de código Windows | fixo anual | evita avisos do SmartScreen |
 | Domínio | fixo anual | |
 
-Preço = custo médio por utilizador Pro × margem, medido na Fase 2. No site fica `[PREÇO]` até lá. **Proposta com contas:** [`pesquisa/precos-e-margens.md`](pesquisa/precos-e-margens.md) (Pro 11,99 €/mês ou 119,99 €/ano, Equipa 29,99 €/mês ou 299,99 €/ano, lugar extra 7,99 € — escolhidos a 20/12/2026, custos ainda por medir).
+Preço = custo médio por utilizador Pro × margem, medido na Fase 2. No site fica `[PREÇO]` até lá. **Valores iniciais e contas:** [`pesquisa/precos-e-margens.md`](pesquisa/precos-e-margens.md) (Pro 11,99 €/mês ou 119,99 €/ano, Equipa 29,99 €/mês ou 299,99 €/ano, lugar extra 7,99 € — escolhidos a 20/12/2026, custos ainda por medir). São só os **valores iniciais**: planos, preços, limites e ofertas são todos geridos no Super Admin (§7E), não no código.
 
 ## 9. Marca e aspetos legais
 - **Para já só texto** ("compatível com …"), sem logótipos nem capas dos jogos. Contactos de licenciamento e registo de marca: [`docs/legal/marcas-e-licencas.md`](legal/marcas-e-licencas.md).

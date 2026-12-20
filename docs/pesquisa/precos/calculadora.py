@@ -68,6 +68,7 @@ PERFIS = {  # uso mensal por piloto — ESTIMATIVA
     "leve":   dict(perguntas_ao_vivo=40,  debriefs=4,  turnos_por_debrief=4,  setups=2,  min_voz_cloud=5),
     "típico": dict(perguntas_ao_vivo=150, debriefs=12, turnos_por_debrief=6,  setups=8,  min_voz_cloud=15),
     "intenso": dict(perguntas_ao_vivo=500, debriefs=30, turnos_por_debrief=10, setups=20, min_voz_cloud=30),
+    "4h/dia":  dict(perguntas_ao_vivo=1200, debriefs=60, turnos_por_debrief=6, setups=40, min_voz_cloud=60),
 }
 GRATIS = dict(perguntas_ao_vivo=0, debriefs=4, turnos_por_debrief=1, setups=0, min_voz_cloud=0)
 
