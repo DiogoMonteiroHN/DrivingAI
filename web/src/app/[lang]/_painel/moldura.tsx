@@ -78,7 +78,14 @@ export function Moldura({ lang, t, direita, children }: {
 
   useEffect(() => {
     if (!aberta) return;
-    const tecla = (e: KeyboardEvent) => e.key === "Escape" && setAberta(false);
+    // Gaveta aberta no telemóvel: o foco entra nela (o resto fica inerte, ver abaixo).
+    document.querySelector<HTMLElement>("#lateral a")?.focus();
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setAberta(false);
+      // Depois de o resto deixar de estar inerte, o foco volta ao botão da lateral.
+      setTimeout(() => document.querySelector<HTMLElement>('[aria-controls="lateral"]')?.focus(), 0);
+    };
     document.addEventListener("keydown", tecla);
     return () => document.removeEventListener("keydown", tecla);
   }, [aberta]);
@@ -165,7 +172,7 @@ export function Moldura({ lang, t, direita, children }: {
         </nav>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col" inert={aberta && !largo}>
         <header className="flex items-center justify-between gap-3 border-b border-linha bg-superficie px-4 py-2 sm:px-6">
           <button type="button" onClick={alternar} aria-controls="lateral" aria-expanded={expandida}
             aria-label={rotuloBotao} title={rotuloBotao}

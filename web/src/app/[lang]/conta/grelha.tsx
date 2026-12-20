@@ -8,7 +8,7 @@ import { type IdModulo, MODULOS, entradaDoModulo } from "@/lib/modulos";
 import { COR_MODULO, ICONE_MODULO, ICONE_PAGINA, TRACO } from "../_painel/icones";
 
 type Textos = {
-  procurar: string; procurarRotulo: string; atalho: string; semResultados: string; emBreve: string;
+  procurar: string; procurarRotulo: string; resultadosUm: string; resultadosN: string; atalho: string; semResultados: string; emBreve: string;
   grupoPiloto: string; grupoAdmin: string;
   modulos: Record<string, string>; paginas: Record<string, string>;
 };
@@ -88,10 +88,15 @@ export function GrelhaHub({ lang, superAdmin, novidades = {}, t }: {
           <kbd aria-hidden className="hidden rounded-md border border-linha-forte bg-superficie-2 px-2 text-xs leading-6 text-texto-2 sm:block">/</kbd>
         </label>
         <p id={idAjuda} className="sr-only">{t.atalho}</p>
+        {/* Sempre no DOM, para os leitores de ecrã anunciarem quantos resultados há. */}
+        <p aria-live="polite" className="sr-only">
+          {resultados === null ? "" : resultados.length === 0 ? t.semResultados.replace("{q}", q.trim())
+            : resultados.length === 1 ? t.resultadosUm : t.resultadosN.replace("{n}", String(resultados.length))}
+        </p>
       </div>
 
       {resultados ? (
-        <section aria-live="polite" className="mx-auto w-full max-w-2xl">
+        <section className="mx-auto w-full max-w-2xl">
           {resultados.length === 0 ? (
             <p className="text-center text-texto-2">{t.semResultados.replace("{q}", q.trim())}</p>
           ) : (

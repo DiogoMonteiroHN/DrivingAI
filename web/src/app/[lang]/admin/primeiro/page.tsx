@@ -28,7 +28,7 @@ export default async function PrimeiroAdmin({ params }: PageProps<"/[lang]/admin
   const aqui = `/${lang}/admin/primeiro`;
   const passo = !u.user ? 1 : !tem2fa ? 2 : nivel?.currentLevel !== "aal2" ? 25 : 3;
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-10 sm:px-6">
       <h1 className="font-titulo text-4xl font-bold">Criar o primeiro Super Admin</h1>
       <p className="text-texto-2">
         Só funciona uma vez, enquanto não há nenhum Super Admin. Precisas de: entrar na tua conta,

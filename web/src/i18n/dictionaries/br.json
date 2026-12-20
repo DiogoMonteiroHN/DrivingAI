@@ -368,6 +368,9 @@
       "gratis": "Plano grátis",
       "pro": "Plano Pro",
       "equipa": "Plano Equipe"
-    }
+    },
+    "olaSemNome": "Olá!",
+    "resultadosUm": "1 página encontrada.",
+    "resultadosN": "{n} páginas encontradas."
   }
 }

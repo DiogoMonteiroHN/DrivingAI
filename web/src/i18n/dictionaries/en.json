@@ -368,6 +368,9 @@
       "gratis": "Free plan",
       "pro": "Pro plan",
       "equipa": "Team plan"
-    }
+    },
+    "olaSemNome": "Hi!",
+    "resultadosUm": "1 page found.",
+    "resultadosN": "{n} pages found."
   }
 }

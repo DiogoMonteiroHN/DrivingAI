@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Bell, ChevronDown, House, LogOut } from "lucide-react";
 import { HTML_LANG, LOCALES, NOME_LINGUA, type Locale, type Tema } from "@/i18n/config";
@@ -78,15 +78,16 @@ export function MenuAvisos({ t, novos = 0 }: { t: { avisos: string; semAvisos: s
   );
 }
 
-type TextosPerfil = { ola: string; menuConta: string; hub: string; sair: string; idioma: string; toLight: string; toDark: string };
+type TextosPerfil = { ola: string; olaSemNome: string; menuConta: string; hub: string; sair: string; idioma: string; toLight: string; toDark: string };
 
 /** Perfil: saudação, Hub, língua, tema e sair. */
 export function MenuPerfil({ lang, nome, plano, tema, t }: {
   lang: Locale; nome: string | null; plano: string | null; tema: Tema; t: TextosPerfil;
 }) {
   const caminho = usePathname();
+  const pesquisa = useSearchParams().toString();
   const inicial = (nome ?? "?").trim().charAt(0).toLocaleUpperCase(HTML_LANG[lang]) || "?";
-  const saudacao = t.ola.replace("{nome}", nome ?? "");
+  const saudacao = nome ? t.ola.replace("{nome}", nome) : t.olaSemNome;
   return (
     <MenuSuspenso rotulo={t.menuConta} className="pr-3 pl-1"
       botao={
@@ -107,7 +108,7 @@ export function MenuPerfil({ lang, nome, plano, tema, t }: {
         <div className="flex items-center justify-between gap-2 border-t border-linha px-3 pt-2">
           <nav aria-label={t.idioma} className="flex flex-wrap">
             {LOCALES.map((l) => (
-              <Link key={l} href={caminho.replace(/^\/[a-z]{2}(?=\/|$)/, `/${l}`)} hrefLang={HTML_LANG[l]} lang={HTML_LANG[l]}
+              <Link key={l} href={caminho.replace(/^\/[a-z]{2}(?=\/|$)/, `/${l}`) + (pesquisa ? `?${pesquisa}` : "")} hrefLang={HTML_LANG[l]} lang={HTML_LANG[l]}
                 aria-label={NOME_LINGUA[l]} aria-current={l === lang ? "page" : undefined}
                 className={`grid min-h-11 min-w-10 place-items-center text-sm uppercase tracking-wider ${l === lang ? "font-semibold text-texto" : "text-texto-3 hover:text-texto"}`}>
                 {l}
