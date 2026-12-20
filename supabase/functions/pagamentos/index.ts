@@ -1,6 +1,6 @@
 // Função do Supabase (Deno): POST /functions/v1/pagamentos, chamada pelo SERVIDOR do site
 // com o JWT do piloto (nunca pelo browser diretamente). Corpo: {acao: "estado"} ou
-// {acao: "checkout", plano: "pro", periodo: "mensal"|"anual", lang} ou {acao: "portal", lang}.
+// {acao: "checkout", plano: "pro"|"equipa", periodo: "mensal"|"anual", lang} ou {acao: "portal", lang}.
 // Ambiente (segredos da função): STRIPE_SECRET_KEY (só sk_test_/rk_test_), STRIPE_WEBHOOK_SECRET, STRIPE_PRECO_*
 // (price_...), SITE_URL (https://...). O Supabase põe SUPABASE_URL, SUPABASE_ANON_KEY e
 // SUPABASE_SERVICE_ROLE_KEY.

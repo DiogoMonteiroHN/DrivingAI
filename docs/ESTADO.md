@@ -51,6 +51,7 @@
     - `20261220007000_convites`: aplicada pela Conta A pelo conector do Supabase (20/12) e conferida: 2 tabelas com RLS e sem acesso direto, 3 funções só para quem tem sessão. Também conferido: a `20261220006000_setups_sem_ids` já estava aplicada.
     - `20261220008000_pagina_publica`: aplicada pela Conta A pelo conector (20/12) e conferida: licenças só com a política do próprio, anon sem acesso à tabela, authenticated sem `atualizado_em`; funções públicas abertas e as internas fechadas; `cartao_licenca` continua a responder.
     - `20261220011000_pagamentos`: aplicada pela Conta A pelo conector (20/12) e conferida: 5 colunas novas em `subscriptions`, 3 tabelas com RLS sem acesso de anon/authenticated, funções só para o service_role (as do Super Admin para authenticated com `is_super_admin`); o código das 9 funções é igual ao do repositório (md5; a `aplicar_subscricao_stripe` sem os comentários, que se tiraram ao colar).
+    - `20261220011500_equipas`: aplicada pela Conta A pelo conector (20/12), com o ficheiro inteiro, e conferida: o código das 10 funções é igual byte a byte ao da base local criada a partir do repositório (md5); `lugares` passa a 3 por omissão; `convites_equipa` com RLS e sem acesso de anon/authenticated. Não havia equipas em produção.
   - **IA do debrief configurada, segundo o Diogo (20/12, noite):**
     - a chave da Anthropic e o código do servidor estão no Super Admin;
     - `DEBRIEF_SERVIDOR_TOKEN` está na Vercel, com novo deploy.
@@ -75,6 +76,12 @@
 - **3.6 Estilo e volta-alvo (#240, empilhado no #239):** página Sessões → O meu estilo. Volta-alvo = melhor volta menos uma parte do caminho até à volta ideal (Kart 40 % … Elite 100 %), em vez do "ganho realista nas curvas onde perde mais" do §4.6. Usa as 50 sessões mais recentes (o alvo pode descer quando sessões antigas saem; os Desafios usam 90 dias). Comparação com pilotos parecidos: em preparação.
 - **Os três leem os ficheiros das voltas no servidor com o zstd do Node (22.15+).** Não verificado: a versão do Node na Vercel. Sem ele, as páginas dizem que não leram a telemetria e registam um aviso.
 - Nesta sessão o merge pela API foi recusado pelo classificador de permissões: os merges ficam com a sessão coordenadora.
+
+## 3.5 Equipa virtual e spotter (Conta A, 20/12, noite; em curso)
+Plano em três partes, cada uma no seu PR (só frases já gravadas nas 4 línguas; o catálogo já tem `spot.*`, `flag.*`, `penalty.*`, `limits.*`, `tyres.*`):
+1. **Papéis e quem fala quando** (`passo/3.5-equipa-virtual`): cada mensagem diz de que especialista vem (performance, spotter, diretor desportivo, pneus, energia, estratega, meteorologia, setup, sistemas); o árbitro continua a ser a única voz; quadro da equipa (estado e última observação de cada um) no ecrã ao vivo, num painel "Ver equipa" fechado por defeito. Sem frases novas.
+2. **Spotter** (`passo/3.5-spotter`): carros ao lado / três lado a lado / livre pelas posições dos carros no pacote de movimento do jogo; carro parado ou lento à frente; bandeiras amarelas por setor (zonas de comissários do pacote de sessão), vermelha e xadrez (eventos). Só frases `spot.*` e `flag.*` já gravadas.
+3. **O resto** (`passo/3.5-resto`): diretor desportivo (avisos de limites de pista e penalizações do jogo) e o que couber dos outros especialistas com frases já gravadas; secção "A tua equipa" na página da sessão, se houver dados para isso.
 
 ## Feito (no `main`)
 1. Passo 1 — esqueleto e verificações em Windows (#1)
@@ -155,11 +162,14 @@
 - Domínio do site: definir `SITE_URL` (hoje o site assume https://lapsmate.com) e `ORIGENS_PERMITIDAS` da função `registar`.
 - **Engenheiro de setup (3.2):** a migração `20261220007600_setup_engenheiro.sql` está aplicada em produção (Conta B, 20/12 23:14). Falta publicar a função quando os pagamentos estiverem ativos (hoje precisa de plano pago): `supabase functions deploy setup-engenheiro --no-verify-jwt` (verifica o JWT por dentro, como as outras). Usa a chave e o modelo do Super Admin → IA do debrief. Depois, testar com a IA real e no F1 25.
 
+- **Plano Equipa (4.4):** quem abre um convite de equipa sem conta tem de voltar a abrir o link depois de se registar (o registo não guarda o convite).
 - **Pagamentos (4.1), só em modo de teste:** sem isto a página "O meu plano" diz "em preparação" e nada se cobra.
-  1. No Stripe (modo de teste): criar o produto Pro com dois preços (mensal e anual) em euros; ligar o Stripe Tax e o Adaptive Pricing; configurar o portal do cliente só com cancelar, mudar cartão e ver faturas (**não** ligar "mudar de plano" nem "mudar quantidade": o site não os trata).
+  1. No Stripe (modo de teste): criar os produtos Pro e Equipa, cada um com dois preços (mensal e anual) em euros (o Equipa inclui 3 lugares, quantidade 1); ligar o Stripe Tax e o Adaptive Pricing; configurar o portal do cliente só com cancelar, mudar cartão e ver faturas (**não** ligar "mudar de plano" nem "mudar quantidade": o site não os trata).
   2. Webhook no Stripe para `https://qudkjkowzydkkswdezxt.supabase.co/functions/v1/stripe-webhook` com os eventos `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded` e `charge.dispute.created`.
+  Quando estas funções mudam, publica-se **primeiro a `stripe-webhook`** e só depois a `pagamentos` (senão um pagamento de um plano novo chega ao webhook antigo e fica como preço desconhecido).
+  Um membro de uma equipa com lugar pago vê "Grátis" em O meu plano (as funções pagas vêm do plano do dono); falta dizer-lho na página.
   3. As funções `pagamentos` e `stripe-webhook` vão para o ar com `verify_jwt = false` (o Stripe não manda JWT; a `pagamentos` verifica a sessão por dentro). A Conta A publica-as pelo conector.
-  3. Nos segredos das funções do Supabase (Edge Functions → Secrets): `STRIPE_SECRET_KEY` (só `sk_test_…` ou `rk_test_…`: uma chave real é recusada), `STRIPE_WEBHOOK_SECRET` (`whsec_…`), `STRIPE_PRECO_PRO_MENSAL` e `STRIPE_PRECO_PRO_ANUAL` (`price_…`) e `SITE_URL` (ex.: `https://lapsmate.vercel.app`). Na Vercel não é preciso nada.
+  3. Nos segredos das funções do Supabase (Edge Functions → Secrets): `STRIPE_SECRET_KEY` (só `sk_test_…` ou `rk_test_…`: uma chave real é recusada), `STRIPE_WEBHOOK_SECRET` (`whsec_…`), `STRIPE_PRECO_PRO_MENSAL`, `STRIPE_PRECO_PRO_ANUAL`, `STRIPE_PRECO_EQUIPA_MENSAL` e `STRIPE_PRECO_EQUIPA_ANUAL` (`price_…`) e `SITE_URL` (ex.: `https://lapsmate.vercel.app`). Na Vercel não é preciso nada.
   Preços: criar com **IVA incluído** ("tax behavior: inclusive") para o piloto ver o preço final; o Stripe Tax separa o IVA de cada país.
   4. Decidir: preços; dias de teste grátis; se um pagamento em falta tira logo o Pro (hoje tira: só "ativa" e "em teste" contam) ou dá uns dias; faturação certificada (InvoiceXpress/Moloni/Vendus); tratamento fiscal no Brasil (contabilista). Antes de abrir a sério: atualizar os Termos §5 (preços, renovação, cancelamento, livre resolução).
   5. Casos que o sistema não resolve sozinho (duas subscrições da mesma conta, cliente de outra conta, país de faturação de fora — a subscrição é cancelada mas o reembolso é à mão —, cartão de outro país, preço desconhecido, reembolsos e disputas) aparecem em **Super Admin → Pagamentos**. Um reembolso ou uma disputa não tira o plano sozinho.

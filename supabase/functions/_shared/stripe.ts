@@ -25,14 +25,19 @@ export function segredoWebhook(v: string | undefined | null): string | null {
   return typeof v === "string" && /^whsec_[A-Za-z0-9+/=]{10,250}$/.test(v) ? v : null;
 }
 
-/** Preços configurados. Só o Pro até ao passo 4.4 (o Equipa ainda não se vende). */
+/** Preços configurados (Pro e Equipa, mensal e anual). */
 export function lerPrecos(env: (k: string) => string | undefined): Precos {
   const p: Precos = {};
-  for (const plano of ["pro"] as const) {
+  for (const plano of ["pro", "equipa"] as const) {
     for (const periodo of ["mensal", "anual"] as const) {
       const v = env(`STRIPE_PRECO_${plano.toUpperCase()}_${periodo.toUpperCase()}`);
       if (v && PRECO.test(v)) p[`${plano}_${periodo}`] = v;
     }
+  }
+  // O mesmo preço em dois planos é um erro de configuração: não se usa nenhum dos dois.
+  const vistos = Object.values(p);
+  for (const [k, v] of Object.entries(p)) {
+    if (vistos.filter((x) => x === v).length > 1) delete p[k as keyof Precos];
   }
   return p;
 }

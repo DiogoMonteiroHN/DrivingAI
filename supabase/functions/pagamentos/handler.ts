@@ -33,7 +33,10 @@ export async function handle(user: { id: string; email: string | null } | null, 
   if (acao === "estado") {
     return r(200, {
       ok: true, configurado: deps.configurado && !!deps.site, modo: "teste",
-      planos: { pro_mensal: !!deps.precos.pro_mensal, pro_anual: !!deps.precos.pro_anual },
+      planos: {
+        pro_mensal: !!deps.precos.pro_mensal, pro_anual: !!deps.precos.pro_anual,
+        equipa_mensal: !!deps.precos.equipa_mensal, equipa_anual: !!deps.precos.equipa_anual,
+      },
     });
   }
   if (acao !== "checkout" && acao !== "portal") return r(400, { ok: false, erro: "pedido" });
@@ -51,10 +54,10 @@ export async function handle(user: { id: string; email: string | null } | null, 
     return res.status === 200 && url ? r(200, { ok: true, url }) : r(502, { ok: false, erro: "stripe" });
   }
 
-  // Checkout. O Plano Equipa chega no passo 4.4.
+  // Checkout: Pro ou Equipa (3 lugares, quantidade 1), mensal ou anual.
   const plano = b.plano as Plano;
   const periodo = b.periodo as Periodo;
-  if (plano !== "pro" || (periodo !== "mensal" && periodo !== "anual")) return r(400, { ok: false, erro: "plano" });
+  if ((plano !== "pro" && plano !== "equipa") || (periodo !== "mensal" && periodo !== "anual")) return r(400, { ok: false, erro: "plano" });
   const preco = deps.precos[`${plano}_${periodo}`];
   if (!preco) return r(503, { ok: false, erro: "em_preparacao" });
   const pode = await deps.podeComprar(user.id);
