@@ -354,7 +354,7 @@ Cada utilizador tem um **código/link próprio** (aparece nos cartões de partil
 | Assinatura de código Windows | fixo anual | evita avisos do SmartScreen |
 | Domínio | fixo anual | |
 
-Preço = custo médio por utilizador Pro × margem, medido na Fase 2. No site fica `[PREÇO]` até lá.
+Preço = custo médio por utilizador Pro × margem, medido na Fase 2. No site fica `[PREÇO]` até lá. **Proposta com contas:** [`pesquisa/precos-e-margens.md`](pesquisa/precos-e-margens.md) (Pro 11,99 €/mês, Equipa 29,99 €/mês — por decidir).
 
 ## 9. Marca e aspetos legais
 - **Para já só texto** ("compatível com …"), sem logótipos nem capas dos jogos. Contactos de licenciamento e registo de marca: [`docs/legal/marcas-e-licencas.md`](legal/marcas-e-licencas.md).

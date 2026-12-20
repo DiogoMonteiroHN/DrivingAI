@@ -1,0 +1,135 @@
+"""Calculadora de preços e margens do DrivingAI.
+
+Todos os valores marcados ESTIMATIVA são pressupostos nossos, ainda NÃO medidos
+(o PLANO §8 manda medir o custo real por utilizador na Fase 2). Quando houver
+dados reais, basta alterar as constantes no topo e voltar a correr:
+
+    python3 docs/pesquisa/precos/calculadora.py
+"""
+
+# ---------------------------------------------------------------- câmbio
+USD_EUR = 0.93423  # BCE via Frankfurter, 18/12/2026
+
+# ---------------------------------------------------------------- impostos
+IVA = 0.23  # PT continente; no OSS aplica-se a taxa do país do cliente (UE ~17–27 %)
+
+# ---------------------------------------------------------------- Stripe (CONFIRMAR em stripe.com/pt/pricing)
+STRIPE_PCT = 0.015 + 0.007 + 0.005  # cartão EEE 1,5 % + Billing 0,7 % + Tax 0,5 %
+STRIPE_FIXO = 0.25                  # € por cobrança (algumas páginas dizem 0,10 €)
+
+# ---------------------------------------------------------------- IA (USD por milhão de tokens)
+HAIKU_IN, HAIKU_OUT = 0.10, 0.50                    # Claude Haiku 5.5 (ao vivo)
+SONNET_IN, SONNET_OUT, SONNET_CACHE = 2.00, 10.00, 0.10  # Claude Sonnet 5.5 (debrief/setup)
+VOZ_CLOUD_MIN = 0.08                                # USD/min, ElevenLabs Agents (CONFIRMAR)
+
+# Encaminhamento (otimizado): fração dos turnos de debrief que precisam do Sonnet;
+# o resto (perguntas simples: "qual foi a minha melhor volta?") vai para o Haiku.
+FRACAO_SONNET_OTIMIZADO = 0.3
+# Limites por piloto/mês no modo otimizado (uso justo): min de voz cloud e turnos de debrief.
+LIMITE_VOZ_MIN = 20
+LIMITE_TURNOS = 120
+
+# ---------------------------------------------------------------- custos fixos mensais (USD) — ESTIMATIVA
+FIXOS_USD = {
+    "Supabase Pro (+computação)": 35,
+    "Vercel Pro (1 lugar)": 20,
+    "Assinatura de código Windows (~300 €/ano)": 300 / 12 / USD_EUR,
+    "Domínio + email": 10,
+    "Software de faturação certificado": 15 / USD_EUR,
+}
+
+
+def custo_ia_usd(perfil, otimizado=False):
+    """Custo variável de IA por piloto por mês, em USD."""
+    p = dict(perfil)
+    fr = 1.0
+    if otimizado:
+        fr = FRACAO_SONNET_OTIMIZADO
+        p["min_voz_cloud"] = min(p["min_voz_cloud"], LIMITE_VOZ_MIN)
+        total_turnos = min(p["debriefs"] * p["turnos_por_debrief"], LIMITE_TURNOS)
+        p["turnos_por_debrief"] = total_turnos / max(p["debriefs"], 1)
+    # Perguntas por voz ao vivo (Haiku): contexto curto + resposta curta.
+    ao_vivo = p["perguntas_ao_vivo"] * (3_000 * HAIKU_IN + 150 * HAIKU_OUT) / 1e6
+    # Debrief em texto (Sonnet): por turno 4k novos + 16k em cache + 800 de saída.
+    turno_s = (4_000 * SONNET_IN + 16_000 * SONNET_CACHE + 800 * SONNET_OUT) / 1e6
+    turno_h = (20_000 * HAIKU_IN + 800 * HAIKU_OUT) / 1e6
+    turno = fr * turno_s + (1 - fr) * turno_h
+    debrief = p["debriefs"] * p["turnos_por_debrief"] * turno
+    # Setup (Sonnet): 15k entrada + 2k saída (com raciocínio).
+    setup = p["setups"] * (15_000 * SONNET_IN + 2_000 * SONNET_OUT) / 1e6
+    # Debrief por voz na cloud (agente gerido, inclui STT+TTS+LLM base).
+    voz = p["min_voz_cloud"] * VOZ_CLOUD_MIN
+    # Armazenamento + egress de telemetria (comprimida): ~0,05 $ por piloto ativo.
+    dados = 0.05
+    return {"ao_vivo": ao_vivo, "debrief": debrief, "setup": setup, "voz": voz, "dados": dados}
+
+
+PERFIS = {  # uso mensal por piloto — ESTIMATIVA
+    "leve":   dict(perguntas_ao_vivo=40,  debriefs=4,  turnos_por_debrief=4,  setups=2,  min_voz_cloud=5),
+    "típico": dict(perguntas_ao_vivo=150, debriefs=12, turnos_por_debrief=6,  setups=8,  min_voz_cloud=15),
+    "intenso": dict(perguntas_ao_vivo=500, debriefs=30, turnos_por_debrief=10, setups=20, min_voz_cloud=30),
+}
+GRATIS = dict(perguntas_ao_vivo=0, debriefs=4, turnos_por_debrief=1, setups=0, min_voz_cloud=0)
+
+PLANOS = {  # preço com IVA incluído, em €
+    "Pro mensal":       dict(preco=9.99,   meses=1,  pilotos=1),
+    "Pro anual":        dict(preco=89.99,  meses=12, pilotos=1),
+    "Equipa mensal":    dict(preco=24.99,  meses=1,  pilotos=3),
+    "Equipa anual":     dict(preco=224.99, meses=12, pilotos=3),
+    "Lugar extra (mês)": dict(preco=6.99,  meses=1,  pilotos=1),
+}
+
+
+def liquido_mensal(preco, meses):
+    sem_iva = preco / (1 + IVA)
+    stripe = preco * STRIPE_PCT + STRIPE_FIXO
+    return (sem_iva - stripe) / meses, sem_iva / meses, stripe / meses
+
+
+def tabela(precos, otimizado):
+    custos = {k: sum(custo_ia_usd(p, otimizado).values()) * USD_EUR for k, p in PERFIS.items()}
+    print(f"  {'plano':18} {'preço':>7} {'líquido':>8} {'m. leve':>9} {'m. típ.':>9} {'m. int.':>9} {'% típ.':>7}")
+    for nome, pl in PLANOS.items():
+        preco = precos.get(nome, pl["preco"])
+        liq, _, _ = liquido_mensal(preco, pl["meses"])
+        linha = [liq - custos[k] * pl["pilotos"] for k in ("leve", "típico", "intenso")]
+        print(f"  {nome:18} {preco:7.2f} {liq:8.2f} {linha[0]:9.2f} {linha[1]:9.2f} {linha[2]:9.2f} {linha[1] / liq * 100:6.0f} %")
+    return custos
+
+
+def main():
+    print(f"Câmbio: 1 USD = {USD_EUR} EUR | IVA {IVA:.0%} | Stripe {STRIPE_PCT:.1%} + {STRIPE_FIXO} €\n")
+    for otimizado in (False, True):
+        rot = "OTIMIZADO (Haiku nas perguntas simples + limites)" if otimizado else "BASE (tudo em Sonnet, sem limites)"
+        print(f"Custo de IA por piloto/mês (€) — {rot}:")
+        for nome, p in PERFIS.items():
+            c = custo_ia_usd(p, otimizado)
+            partes = ", ".join(f"{k} {v * USD_EUR:.2f}" for k, v in c.items())
+            print(f"  {nome:8} {sum(c.values()) * USD_EUR:5.2f} €  ({partes})")
+        print()
+    gratis = sum(custo_ia_usd(GRATIS).values()) * USD_EUR
+    print(f"Custo de um utilizador grátis: {gratis:.2f} €/mês\n")
+
+    print("Margem bruta (€/piloto-ou-conta/mês, sem IVA e sem Stripe) — BASE, preços A:")
+    tabela({}, False)
+    print("\nMargem bruta — OTIMIZADO, preços A (Pro 9,99 / Equipa 24,99):")
+    custos = tabela({}, True)
+    precos_b = {"Pro mensal": 11.99, "Pro anual": 107.99, "Equipa mensal": 29.99,
+                "Equipa anual": 269.99, "Lugar extra (mês)": 7.99}
+    print("\nMargem bruta — OTIMIZADO, preços B (Pro 11,99 / Equipa 29,99):")
+    tabela(precos_b, True)
+
+    fixos = sum(FIXOS_USD.values()) * USD_EUR
+    print(f"\nCustos fixos: {fixos:.0f} €/mês")
+    for preco in (9.99, 11.99):
+        contrib = liquido_mensal(preco, 1)[0] - custos["típico"]
+        for g in (5, 10, 20):
+            print(f"  Equilíbrio Pro {preco} €, {g:2} grátis por pago: {fixos / (contrib - g * gratis):.0f} subscritores")
+
+    print("\nConvites (1 € de desconto por convidado pagante, PLANO §7C):")
+    liq_conv = liquido_mensal(9.99, 1)[0] - custos["típico"]
+    print(f"  Cada convidado Pro deixa {liq_conv:.2f} € de margem; o desconto custa 1,00 € (sem IVA ≈ {1 / (1 + IVA):.2f} €) → compensa.")
+
+
+if __name__ == "__main__":
+    main()
