@@ -46,6 +46,31 @@ pub struct MetaVolta {
     pub curvas: Vec<MetricaCurva>,
     /// O mapa da pista, se esta volta o desenhou (posições publicadas pelo jogo).
     pub mapa: Option<Mapa>,
+    /// O setup do carro nesta volta (do jogo), já em `{"nome": número}`; ver [`setup_ok`].
+    pub setup: Option<Value>,
+}
+
+/// A mesma regra da base de dados (`setup_valores_ok`): objeto com nomes curtos
+/// (`[a-z0-9_]{1,40}`) e só números ou sim/não, até 2 níveis, e pequeno.
+pub fn setup_ok(v: &Value) -> bool {
+    fn nome(k: &str) -> bool {
+        (1..=40).contains(&k.len())
+            && k.bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+    }
+    fn folha(v: &Value) -> bool {
+        v.is_number() || v.is_boolean()
+    }
+    let Some(o) = v.as_object() else {
+        return false;
+    };
+    v.to_string().len() < 4_000
+        && o.iter().all(|(k, x)| {
+            nome(k)
+                && (folha(x)
+                    || x.as_object()
+                        .is_some_and(|o2| o2.iter().all(|(k2, y)| nome(k2) && folha(y))))
+        })
 }
 
 /// Mapa da pista: o contorno (x, z em metros, coordenadas do jogo) e as curvas numeradas.
@@ -56,7 +81,7 @@ pub struct Mapa {
 }
 
 /// Colunas de `laps` que são extras (mais recentes que a tabela): sem elas a volta entra.
-const EXTRAS_DA_VOLTA: &[&str] = &["microsetores_ms", "mapa"];
+const EXTRAS_DA_VOLTA: &[&str] = &["microsetores_ms", "mapa", "setup"];
 
 /// Pontos do contorno (um a cada 10 m: 2000 dão 20 km de pista).
 pub const MAPA_PONTOS: std::ops::RangeInclusive<usize> = 10..=2_000;
@@ -256,6 +281,9 @@ impl MetaVolta {
         if let Some(m) = &self.mapa {
             v["mapa"] = m.json();
         }
+        if let Some(st) = self.setup.as_ref().filter(|s| setup_ok(s)) {
+            v["setup"] = st.clone();
+        }
         v
     }
 
@@ -284,6 +312,8 @@ impl MetaVolta {
             microsetores_ms: None,
             // Um mapa estranho sai; a volta fica (é um extra).
             mapa: v.get("mapa").and_then(Mapa::de_json),
+            // Um setup estranho sai; a volta fica (é um extra).
+            setup: v.get("setup").filter(|s| setup_ok(s)).cloned(),
             // Medidas estranhas saem; a volta fica (as medidas são um extra).
             curvas: v
                 .get("curvas")
@@ -493,6 +523,7 @@ pub fn guardar_volta(pasta_sessao: &Path, m: &MetaVolta, ficheiro: &[u8]) -> io:
             .clone()
             .filter(|ms| microsetores_ok(ms, m.tempo_ms)),
         mapa: m.mapa.clone().filter(Mapa::valido),
+        setup: m.setup.clone().filter(setup_ok),
         ..m.clone()
     };
     if !pasta_sessao.join("sessao.json").is_file() {
@@ -1123,7 +1154,42 @@ mod tests {
             microsetores_ms: None,
             curvas: Vec::new(),
             mapa: None,
+            setup: None,
         }
+    }
+
+    #[test]
+    fn setup_vai_com_a_volta_e_o_estranho_fica_de_fora() {
+        assert!(setup_ok(
+            &json!({"asa_frente": 30, "pneus_psi": {"te": 22.5}, "ok": true})
+        ));
+        for mau in [
+            json!({"nota": "texto"}),
+            json!({"A": 1}),
+            json!({"a": {"b": {"c": 1}}}),
+            json!([1, 2]),
+            json!({"a": null}),
+        ] {
+            assert!(!setup_ok(&mau), "{mau}");
+        }
+        let d = fila("setup");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        let mut m = meta(1);
+        m.setup = Some(json!({"asa_frente": 30, "reparticao_travoes": 56}));
+        guardar_volta(&p, &m, b"a").unwrap();
+        let mut m2 = meta(2);
+        m2.setup = Some(json!({"nota": "x"}));
+        guardar_volta(&p, &m2, b"b").unwrap();
+        fechar_sessao(&p).unwrap();
+        let t = Falso::new();
+        enviar_fila(&d, &cfg(), &t, &token(), 10);
+        let corpos = t.corpos_laps.borrow();
+        let voltas: Vec<&Value> = corpos
+            .iter()
+            .filter(|c| c.get("numero").is_some())
+            .collect();
+        assert_eq!(voltas[0]["setup"]["asa_frente"], 30);
+        assert!(voltas[1].get("setup").is_none(), "setup estranho não vai");
     }
 
     fn fila(nome: &str) -> PathBuf {

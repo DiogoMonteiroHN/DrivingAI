@@ -1,5 +1,6 @@
 //! Pacotes do formato 2026, um módulo por tipo.
 
+pub mod car_setups;
 pub mod car_telemetry;
 pub mod event;
 pub mod lap_data;

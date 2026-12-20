@@ -1116,6 +1116,58 @@ fn the_race_plan_is_cut_when_the_start_begins() {
     assert!(!p.take_cut_conversation());
 }
 
+/// Pacote Car Setups (1233 bytes) com a asa da frente `asa` no carro do piloto (o 0).
+fn car_setups(asa: u8) -> Vec<u8> {
+    let mut b = header(5);
+    for i in 0..24 {
+        let a = if i == 0 { asa } else { 0 };
+        b.extend([a, 20, 60, 55]);
+        for x in [-3.5f32, -2.0, 0.05, 0.2] {
+            b.extend(x.to_le_bytes());
+        }
+        b.extend([21, 10, 15, 8, 30, 60, 95, if i == 0 { 56 } else { 0 }, 80]);
+        for x in [22.5f32, 22.5, 25.0, 25.0] {
+            b.extend(x.to_le_bytes());
+        }
+        b.push(0);
+        b.extend(10f32.to_le_bytes());
+    }
+    b.extend(0f32.to_le_bytes());
+    assert_eq!(b.len(), 1233);
+    b
+}
+
+#[test]
+fn closed_laps_carry_the_car_setup() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut now = 0u64;
+    p.on_datagram(&session(0, 30), now);
+    p.on_datagram(&car_setups(31), now);
+    // Um pacote sem setup (tudo a zeros) não apaga o último setup bom.
+    p.on_datagram(
+        &car_setups(0)
+            .iter()
+            .enumerate()
+            .map(|(i, &b)| if i >= 29 { 0 } else { b })
+            .collect::<Vec<u8>>(),
+        now,
+    );
+    let mut t = 0;
+    for n in 1..=2 {
+        let (packets, t1) = lap(n, &TRACK, t, now);
+        for (ts, b) in packets {
+            p.on_datagram(&b, ts);
+            now = ts;
+        }
+        t = t1;
+    }
+    p.flush_closed_laps();
+    let laps = p.take_closed_laps();
+    assert!(!laps.is_empty());
+    let s = laps[0].setup.expect("setup da volta");
+    assert_eq!((s.front_wing, s.brake_bias), (31, 56));
+}
+
 #[test]
 fn regular_laps_near_the_best_mean_the_driver_is_in_rhythm() {
     let (p, _) = run(&[TRACK, TRACK, TRACK, TRACK, TRACK, TRACK]);

@@ -39,7 +39,9 @@
   ],
   "footer": {
     "compat": "Compatível com EA SPORTS F1® 25 (2026 Season Pack). Mais jogos em breve.",
-    "disclaimer": "O LapsMate não está associado à Electronic Arts, à Codemasters, ao Formula One group nem à FIA, nem é patrocinado ou aprovado por eles. As marcas pertencem aos respectivos donos."
+    "disclaimer": "O LapsMate não está associado à Electronic Arts, à Codemasters, ao Formula One group nem à FIA, nem é patrocinado ou aprovado por eles. As marcas pertencem aos respectivos donos.",
+    "github": "Código no GitHub",
+    "novoSeparador": "(abre em uma nova aba)"
   },
   "notFound": {
     "title": "Essa página não existe",
@@ -171,7 +173,34 @@
         "validas": "Voltas válidas",
         "limite": "Números das últimas 50 sessões."
       },
-      "filtroTipo": "Tipo de sessão"
+      "filtroTipo": "Tipo de sessão",
+      "debrief": {
+        "titulo": "Debrief com o engenheiro",
+        "texto": "Converse com o engenheiro sobre esta sessão: ele começa com um resumo, você conta o que sentiu no carro e no fim vocês combinam o que fazer em seguida. Ele usa os dados desta sessão e o que ficou combinado nos debriefs anteriores nesta pista.",
+        "comecar": "Começar o debrief",
+        "engenheiro": "Engenheiro",
+        "piloto": "Você",
+        "mensagem": "Sua mensagem",
+        "exemplo": "Ex.: o carro saía de traseira na curva 6.",
+        "enviar": "Enviar",
+        "aPensar": "O engenheiro está pensando…",
+        "decisoes": "Ficou combinado",
+        "aviso": "O engenheiro é uma IA e pode errar: teste as sugestões de setup na pista antes de confiar nelas.",
+        "tipos": {
+          "setup": "Setup",
+          "treino": "Treino",
+          "alvo": "Meta",
+          "nota": "Nota"
+        },
+        "erros": {
+          "vazio": "Escreva uma mensagem (até 1000 caracteres).",
+          "plano": "O debrief com o engenheiro é dos planos Pro e Equipe.",
+          "cheio": "Esta conversa chegou ao limite de 20 mensagens suas.",
+          "limite": "Muitas mensagens seguidas. Espere um pouco e tente de novo.",
+          "configurar": "O debrief ainda não está disponível. Tente mais tarde.",
+          "falhou": "Não foi possível falar com o engenheiro. Tente de novo."
+        }
+      }
     },
     "nav": {
       "rotulo": "Minha conta",
