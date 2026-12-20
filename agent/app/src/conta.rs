@@ -94,7 +94,7 @@ fn ficheiro_piloto() -> std::path::PathBuf {
 fn ler_piloto() -> Option<String> {
     let s = std::fs::read_to_string(ficheiro_piloto()).ok()?;
     let s = s.trim();
-    (s.len() == 36 && s.chars().all(|c| c.is_ascii_hexdigit() || c == '-')).then(|| s.to_string())
+    drivingai_cloud::voltas::uuid_ok(s).then(|| s.to_string())
 }
 
 fn depois_de(s: &Sessao) -> SystemTime {

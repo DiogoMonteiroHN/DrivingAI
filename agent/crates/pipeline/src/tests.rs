@@ -812,3 +812,92 @@ fn closed_lap_waits_until_the_next_lap_is_past_800_m() {
         vec![1]
     );
 }
+
+#[test]
+fn a_flashback_behind_the_line_drops_the_held_lap_and_it_closes_again_once() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut now = 0u64;
+    p.on_datagram(&session(0, 30), now);
+    let (packets, t1) = lap(1, &TRACK, 0, now);
+    for (ts, b) in packets {
+        p.on_datagram(&b, ts);
+        now = ts;
+    }
+    let (packets, t2) = lap(2, &TRACK, t1, now);
+    for (ts, b) in packets {
+        p.on_datagram(&b, ts);
+        now = ts;
+    }
+    // Volta 3 começa (volta 2 à espera); flashback para os 3900 m da volta 2.
+    for k in 0..5u32 {
+        p.on_datagram(&lap_data(3, k as f32 * 10.0, k * 100, t2 + 3), now + 20);
+        now += 20;
+    }
+    assert_eq!(
+        p.take_closed_laps()
+            .iter()
+            .map(|c| c.lap.number)
+            .collect::<Vec<_>>(),
+        vec![1]
+    );
+    let (redo, _) = lap(2, &TRACK, t1, 0);
+    let base = now + 20;
+    let mut started = false;
+    for (ts, b) in redo {
+        if !started && !dist_of(&b).is_some_and(|d| d >= 3900.0) {
+            continue;
+        }
+        started = true;
+        p.on_datagram(&b, base + ts);
+        now = base + ts;
+    }
+    for k in 0..400u64 {
+        p.on_datagram(
+            &lap_data(3, k as f32 * 5.0, k as u32 * 60, t2 + 7),
+            now + 20 * k,
+        );
+    }
+    let out = p.take_closed_laps();
+    assert_eq!(
+        out.iter().map(|c| c.lap.number).collect::<Vec<_>>(),
+        vec![2],
+        "a volta 2 sai uma só vez, a refeita"
+    );
+    assert_eq!(out[0].lap.time_ms, t2 + 7, "é a versão depois do flashback");
+}
+
+#[test]
+fn a_flashback_behind_the_line_then_quitting_never_sends_the_erased_lap() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut now = 0u64;
+    p.on_datagram(&session(0, 30), now);
+    let (packets, t1) = lap(1, &TRACK, 0, now);
+    for (ts, b) in packets {
+        p.on_datagram(&b, ts);
+        now = ts;
+    }
+    let (packets, t2) = lap(2, &TRACK, t1, now);
+    for (ts, b) in packets {
+        p.on_datagram(&b, ts);
+        now = ts;
+    }
+    for k in 0..5u32 {
+        p.on_datagram(&lap_data(3, k as f32 * 10.0, k * 100, t2 + 3), now + 20);
+        now += 20;
+    }
+    assert_eq!(
+        p.take_closed_laps()
+            .iter()
+            .map(|c| c.lap.number)
+            .collect::<Vec<_>>(),
+        vec![1],
+        "a volta 2 está à espera"
+    );
+    // Flashback para os 3900 m da volta 2 e o piloto sai antes da meta.
+    p.on_datagram(&lap_data(2, 3900.0, 60_000, t1), now + 20);
+    p.flush_closed_laps();
+    assert!(
+        p.take_closed_laps().is_empty(),
+        "a volta apagada pelo flashback não sai"
+    );
+}

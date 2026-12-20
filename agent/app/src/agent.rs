@@ -125,7 +125,7 @@ impl Agent {
             .as_ref()
         {
             for v in fechadas {
-                let _ = tx.try_send(v);
+                crate::voltas::entregar(tx, v);
             }
         }
     }
@@ -308,9 +308,7 @@ impl Agent {
                             .as_ref()
                     {
                         for v in fechadas {
-                            if let Err(std::sync::mpsc::TrySendError::Disconnected(_)) =
-                                tx.try_send(v)
-                            {
+                            if !crate::voltas::entregar(tx, v) {
                                 self.log.warn(
                                     "voltas",
                                     "a fila de voltas parou: as voltas não se guardam",

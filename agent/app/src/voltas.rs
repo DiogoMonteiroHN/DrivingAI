@@ -60,6 +60,32 @@ fn nova_sessao(v: &ClosedLap) -> NovaSessao {
     }
 }
 
+/// Voltas entregues à thread da fila e ainda por guardar (para esperar por elas ao sair).
+static EM_TRANSITO: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Entrega uma volta à thread da fila, sem esperar. `false` se a fila parou.
+pub fn entregar(tx: &SyncSender<ClosedLap>, v: ClosedLap) -> bool {
+    use std::sync::atomic::Ordering;
+    EM_TRANSITO.fetch_add(1, Ordering::SeqCst);
+    match tx.try_send(v) {
+        Ok(()) => true,
+        Err(e) => {
+            EM_TRANSITO.fetch_sub(1, Ordering::SeqCst);
+            !matches!(e, mpsc::TrySendError::Disconnected(_))
+        }
+    }
+}
+
+/// Ao fechar a app: espera (no máximo `prazo`) que as voltas entregues fiquem guardadas.
+pub fn esperar_fila(prazo: Duration) {
+    let fim = std::time::Instant::now() + prazo;
+    while EM_TRANSITO.load(std::sync::atomic::Ordering::SeqCst) > 0
+        && std::time::Instant::now() < fim
+    {
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
 /// Pasta da fila (dentro dos dados da app).
 pub fn pasta_fila() -> PathBuf {
     crate::data_dir().join("voltas")
@@ -105,6 +131,14 @@ fn guardar(rx: &Receiver<ClosedLap>, conta: &Conta, log: &drivingai_diag::Log) {
     // A sessão em curso (geração do pipeline, piloto, pasta).
     let mut atual: Option<(u32, String, PathBuf)> = None;
     while let Ok(v) = rx.recv() {
+        // Seja qual for o fim desta volta (guardada, ignorada, erro), deixa de estar em trânsito.
+        struct Feita;
+        impl Drop for Feita {
+            fn drop(&mut self) {
+                EM_TRANSITO.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+            }
+        }
+        let _feita = Feita;
         // Sem conta ligada não se guarda telemetria no PC (nem enche o disco). A sessão fica
         // presa ao piloto: nunca vai para outra conta que se ligue depois.
         let piloto = conta.piloto();

@@ -257,7 +257,8 @@ pub fn piloto_do_token(jwt: &str) -> Option<String> {
     uuid_ok(sub).then(|| sub.to_string())
 }
 
-fn uuid_ok(s: &str) -> bool {
+/// Id de conta do Supabase (UUID em minúsculas).
+pub fn uuid_ok(s: &str) -> bool {
     s.len() == 36
         && s.chars().enumerate().all(|(i, c)| {
             if [8, 13, 18, 23].contains(&i) {
