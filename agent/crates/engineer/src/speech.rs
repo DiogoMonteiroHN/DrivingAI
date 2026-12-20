@@ -11,10 +11,34 @@
 /// ou se algum número estiver fora do que o catálogo grava (ver [`in_catalog`]).
 pub fn pieces(text: &str) -> Option<Vec<String>> {
     let text = text.trim();
-    let (head, rest) = corner_prefix(text)?;
-    let mut out = vec![head];
-    out.extend(corner_body(rest)?);
+    let out = if let Some(f) = fatigue(text) {
+        f
+    } else {
+        let (head, rest) = corner_prefix(text)?;
+        let mut out = vec![head];
+        out.extend(corner_body(rest)?);
+        out
+    };
     out.iter().all(|id| in_catalog(id)).then_some(out)
+}
+
+/// Cansaço (`fatigue::fatigue_call`): "Nas últimas 5 voltas os tempos estão a variar mais
+/// 1,4 segundos do que antes. Que tal 5 minutos de pausa e água?" → `fatigue.last5`,
+/// `fatigue.var.14`, `fatigue.break`.
+fn fatigue(text: &str) -> Option<Vec<String>> {
+    let v = text
+        .strip_prefix("Nas últimas 5 voltas os tempos estão a variar mais ")?
+        .strip_suffix(" segundos do que antes. Que tal 5 minutos de pausa e água?")?;
+    let (s, d) = v.split_once(',')?;
+    if d.len() != 1 {
+        return None;
+    }
+    let tenths = number(s)?.checked_mul(10)?.checked_add(number(d)?)?;
+    Some(vec![
+        "fatigue.last5".into(),
+        format!("fatigue.var.{tenths}"),
+        "fatigue.break".into(),
+    ])
 }
 
 /// Os pedaços que o catálogo de cada língua tem de gravar (`agent/voice/catalog/`).
@@ -24,7 +48,7 @@ pub fn in_catalog(id: &str) -> bool {
     let Some((family, n)) = id.rsplit_once('.') else {
         return false;
     };
-    if id == "corner.lose_time" {
+    if matches!(id, "corner.lose_time" | "fatigue.last5" | "fatigue.break") {
         return true;
     }
     let Ok(n) = n.parse::<u32>() else {
@@ -40,6 +64,8 @@ pub fn in_catalog(id: &str) -> bool {
         "brief.brake.m" => step(10, 250, 10),
         "speed.carry" | "speed.insteadof" | "speed.apex" => step(40, 340, 5),
         "gear.do" | "gear.brief" => step(1, 8, 1),
+        // Décimas de segundo (0,3 a 3,0 s), como em `fatigue::fatigue_call`.
+        "fatigue.var" => step(3, 30, 1),
         _ => false,
     }
 }
@@ -355,6 +381,54 @@ mod tests {
         }
         assert!(in_catalog("corner.30") && !in_catalog("corner.0"));
         assert!(in_catalog("corner.lose_time") && !in_catalog("corner.lose"));
+    }
+
+    #[test]
+    fn fatigue_phrase_maps_to_pieces() {
+        use crate::testlaps::{make_lap, track};
+        assert_eq!(
+            p(
+                "Nas últimas 5 voltas os tempos estão a variar mais 1,4 segundos do que antes. Que tal 5 minutos de pausa e água?"
+            ),
+            ["fatigue.last5", "fatigue.var.14", "fatigue.break"]
+        );
+        // A frase que o engenheiro diz mesmo, em todo o intervalo, dá sempre pedaços.
+        for extra in [0_u32, 1_000, 4_000] {
+            let times = [
+                90_000,
+                90_100,
+                89_950,
+                90_050,
+                90_000,
+                90_000,
+                90_400 + extra / 2,
+                94_800,
+                96_000 - extra / 4,
+                90_000,
+            ];
+            let laps: Vec<_> = times
+                .iter()
+                .enumerate()
+                .map(|(i, &t)| {
+                    let mut l = make_lap(i as u8 + 1, &track());
+                    l.time_ms = t;
+                    l
+                })
+                .collect();
+            if let Some(f) = crate::fatigue::fatigue_call(&laps.iter().collect::<Vec<_>>()) {
+                assert!(pieces(&f).is_some(), "{f}");
+            }
+        }
+        for t in [
+            "Nas últimas 5 voltas os tempos estão a variar mais 0,2 segundos do que antes. Que tal 5 minutos de pausa e água?",
+            "Nas últimas 5 voltas os tempos estão a variar mais 3,1 segundos do que antes. Que tal 5 minutos de pausa e água?",
+            "Nas últimas 5 voltas os tempos estão a variar mais 1,45 segundos do que antes. Que tal 5 minutos de pausa e água?",
+        ] {
+            assert_eq!(pieces(t), None, "{t}");
+        }
+        for v in 3..=30 {
+            assert!(in_catalog(&format!("fatigue.var.{v}")));
+        }
     }
 
     #[test]
