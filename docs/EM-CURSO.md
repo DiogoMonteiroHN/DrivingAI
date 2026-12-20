@@ -15,8 +15,8 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
    - "Onde perdeste mais foi na curva N."
    - "Consistência: boa / média / a melhorar."
    - "Melhoraste / pioraste face à última sessão nesta pista."
-   Escrever as chaves escolhidas aqui (secção "Pedidos à outra conta") quando estiverem no `main`. Ramo `voz/resumo-sessao`. — **Texto feito nas 4 línguas no ramo (297 pedaços por língua; os tempos de volta não existiam no catálogo e foram criados). Falta gravar e verificar: a sessão da Conta B não chega ao MuAPI nem ao modelo do Whisper (rede do ambiente).**
-4. **Marketing**: continuar o vídeo de lançamento (`marketing/video-lancamento`). Sem marcas de terceiros: só "compatível com…" e o aviso de não afiliação. Nada de números ou testemunhos inventados. — **À espera: gerar as falas ES/EN precisa do MuAPI (bloqueado nesta sessão) e a montagem v5 PT-PT não tem aprovação do Diogo registada no guião.**
+   Escrever as chaves escolhidas aqui (secção "Pedidos à outra conta") quando estiverem no `main`. Ramo `voz/resumo-sessao`. — **Continua na sessão \"LapsMate — vozes do engenheiro\" (decisão do Diogo, 20/12). O áudio PT-PT que a sessão \"Tarefas para a Conta B\" já gravou (catálogo de 967 pedaços) ficou em `voz/resumo-sessao-audio-ptpt`: os pedaços com o mesmo texto reaproveitam-se sem custo.**
+4. **Marketing**: continuar o vídeo de lançamento (`marketing/video-lancamento`). Sem marcas de terceiros: só "compatível com…" e o aviso de não afiliação. Nada de números ou testemunhos inventados. — **Versões ES-ES e EN-GB da montagem v5 feitas (20/12, `marketing/video-lancamento`, 26,2 s cada); falas sem revisão por nativo, por decisão do Diogo (afina-se no beta). Falta: o Diogo aprovar a v5 (PT-PT, ES-ES, EN-GB) e os formatos 4:5 e 1:1.**
 
 ## Conta A (produto: agente, cloud, site)
 
