@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
+import { Cartao, Separadores } from "../../_painel/blocos";
 import { idValido, inicioAtual, type LinhaEquipa } from "@/lib/equipa";
 import { PERIODOS, periodoValido } from "@/lib/progresso";
 import { TabelaEquipa } from "./tabela";
@@ -67,26 +67,15 @@ export default async function EquipaPage({ params, searchParams }: PageProps<"/[
           <>
             <p className="text-texto-2">{t.texto}</p>
             {equipas.length > 1 && (
-              <nav aria-label={t.equipaRotulo} className="flex flex-wrap gap-2">
-                {equipas.map((e) => (
-                  <Link key={e.id} href={link(periodo, e.id)} aria-current={e.id === equipa?.id ? "page" : undefined}
-                    className={`min-h-11 rounded-full border px-4 py-2.5 text-sm ${e.id === equipa?.id ? "border-texto bg-texto text-fundo" : "border-linha text-texto-2 hover:text-texto"}`}>
-                    {e.nome}
-                  </Link>
-                ))}
-              </nav>
+              <Separadores rotulo={t.equipaRotulo}
+                itens={equipas.map((e) => ({ href: link(periodo, e.id), texto: e.nome, atual: e.id === equipa?.id }))} />
             )}
-            <nav aria-label={d.conta.progresso.periodoRotulo} className="flex flex-wrap gap-2">
-              {PERIODOS.map((p) => (
-                <Link key={p} href={link(p, equipa?.id)} aria-current={p === periodo ? "page" : undefined}
-                  className={`min-h-11 rounded-full border px-4 py-2.5 text-sm ${p === periodo ? "border-texto bg-texto text-fundo" : "border-linha text-texto-2 hover:text-texto"}`}>
-                  {t.periodos[p]}
-                </Link>
-              ))}
-            </nav>
-            <h2 className="font-titulo text-2xl font-bold">{equipa.nome}</h2>
+            <Separadores rotulo={d.conta.progresso.periodoRotulo}
+              itens={PERIODOS.map((p) => ({ href: link(p, equipa?.id), texto: t.periodos[p], atual: p === periodo }))} />
             {incompleta && <p role="status" className="text-texto-2">{t.incompleta}</p>}
-            <TabelaEquipa linhas={linhas} periodo={periodo} inicio={inicio} lang={lang} d={d} />
+            <Cartao titulo={equipa.nome} idTitulo="equipa-nome">
+              <TabelaEquipa linhas={linhas} periodo={periodo} inicio={inicio} lang={lang} d={d} />
+            </Cartao>
           </>
         )}
         <p className="text-sm text-texto-3">{t.nota}</p>

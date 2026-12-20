@@ -216,7 +216,12 @@
       },
       "nota": "Only valid laps with the game's official time. Consistency from 0 to 100 (100 = every lap the same), with 3 laps or more. Weeks run Monday to Sunday, in UTC.",
       "carro": "Car",
-      "atrasado": "Showing the summaries we already had: your latest laps may not be in yet."
+      "atrasado": "Showing the summaries we already had: your latest laps may not be in yet.",
+      "resumo": {
+        "pistas": "Tracks",
+        "voltas": "Laps",
+        "melhoraste": "Where you improved"
+      }
     },
     "equipa": {
       "titulo": "My team",

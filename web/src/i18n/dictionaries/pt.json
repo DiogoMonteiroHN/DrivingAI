@@ -216,7 +216,12 @@
       },
       "nota": "Só voltas válidas com o tempo oficial do jogo. Consistência de 0 a 100 (100 = voltas todas iguais), com 3 voltas ou mais. Semanas de segunda a domingo, em hora UTC.",
       "carro": "Carro",
-      "atrasado": "Mostramos os resumos que já havia: as voltas mais recentes podem ainda não estar aqui."
+      "atrasado": "Mostramos os resumos que já havia: as voltas mais recentes podem ainda não estar aqui.",
+      "resumo": {
+        "pistas": "Pistas",
+        "voltas": "Voltas",
+        "melhoraste": "Onde melhoraste"
+      }
     },
     "equipa": {
       "titulo": "A minha equipa",
