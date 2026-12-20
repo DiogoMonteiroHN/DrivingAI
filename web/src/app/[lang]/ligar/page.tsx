@@ -2,7 +2,6 @@ import { notFound, redirect } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { supabaseServidor } from "@/lib/supabase";
-import { Cabecalho } from "../cabecalho";
 import { FormularioLigar } from "./formulario";
 
 // Ligar a app do PC à conta (PLANO §4.35): o piloto, com sessão iniciada, escreve o código
@@ -26,8 +25,7 @@ export default async function Ligar({ params }: PageProps<"/[lang]/ligar">) {
   const t = d.conta.ligar;
   return (
     <>
-      <Cabecalho lang={lang} d={d} />
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
         <h1 className="font-titulo text-4xl font-bold">{t.titulo}</h1>
         {supabase ? (
           <>
@@ -39,7 +37,7 @@ export default async function Ligar({ params }: PageProps<"/[lang]/ligar">) {
         ) : (
           <p className="text-lg text-texto-2">{d.conta.indisponivel}</p>
         )}
-      </main>
+      </div>
     </>
   );
 }

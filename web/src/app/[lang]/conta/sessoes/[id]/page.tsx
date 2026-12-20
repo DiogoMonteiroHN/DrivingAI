@@ -6,8 +6,6 @@ import { exigirConta } from "@/lib/conta";
 import { escolherMapa } from "@/lib/mapa";
 import { grelhaMicrosetores } from "@/lib/microsetores";
 import { diferenca, idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
-import { Cabecalho } from "../../../cabecalho";
-import { NavConta } from "../../navegacao";
 import { type Medida, TabelaCurvas } from "./curvas";
 import { MapaPista } from "./mapa";
 import { GrelhaMicrosetores } from "./microsetores";
@@ -44,10 +42,9 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
   if (error) {
     return (
       <>
-        <Cabecalho lang={lang} d={d} atual="conta" />
-        <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
           <p role="alert">{t.erro}</p>
-        </main>
+        </div>
       </>
     );
   }
@@ -62,12 +59,10 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
   const tipos = t.tipos as Record<string, string>;
   return (
     <>
-      <Cabecalho lang={lang} d={d} atual="conta" />
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
         <h1 id="titulo" className="font-titulo text-4xl font-bold">
           {JOGOS[s.jogo] ?? s.jogo} · {pid === null ? t.pistaDesconhecida : t.pistaId.replace("{id}", String(pid))}
         </h1>
-        <NavConta lang={lang} atual="sessoes" t={d.conta.nav} />
         <Link href={`/${lang}/conta/sessoes`} className="w-fit underline">{t.voltar}</Link>
         <p className="text-texto-2">
           {tipos[s.tipo_sessao] ?? s.tipo_sessao} · {t.quando}: {fmtData.format(new Date(s.created_at))}
@@ -113,7 +108,7 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
         <GrelhaMicrosetores g={grelhaMicrosetores(voltas)} t={t.microsetores} sep={sep} />
         <TabelaCurvas voltas={voltas.map((v) => ({ ...v, corner_metrics: v.corner_metrics ?? [] }))} t={t.curvas} sep={sep} />
         <p className="text-sm text-texto-3">{t.notaDetalhe}</p>
-      </main>
+      </div>
     </>
   );
 }

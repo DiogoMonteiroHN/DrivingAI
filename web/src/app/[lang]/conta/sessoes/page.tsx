@@ -4,8 +4,6 @@ import { FUSO, hasLocale, HTML_LANG, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
 import { idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
-import { Cabecalho } from "../../cabecalho";
-import { NavConta } from "../navegacao";
 
 type Volta = { numero: number; tempo_ms: number | null; valida: boolean };
 type Sessao = { id: string; created_at: string; jogo: string; pista: string; tipo_sessao: string; laps: Volta[] };
@@ -39,10 +37,8 @@ export default async function Sessoes({ params }: PageProps<"/[lang]/conta/sesso
   const tipos = t.tipos as Record<string, string>;
   return (
     <>
-      <Cabecalho lang={lang} d={d} atual="conta" />
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
         <h1 id="titulo" className="font-titulo text-4xl font-bold">{t.titulo}</h1>
-        <NavConta lang={lang} atual="sessoes" t={d.conta.nav} />
         {!supabase ? (
           <p className="text-lg text-texto-2">{d.conta.indisponivel}</p>
         ) : falhou ? (
@@ -86,7 +82,7 @@ export default async function Sessoes({ params }: PageProps<"/[lang]/conta/sesso
           </div>
         )}
         <p className="text-sm text-texto-3">{t.nota}</p>
-      </main>
+      </div>
     </>
   );
 }
