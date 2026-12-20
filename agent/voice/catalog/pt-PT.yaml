@@ -566,6 +566,34 @@ frases:
   - {id: limits.count.3, tipo: fim, texto: "Já tens três avisos de limites de pista."}
   - {id: limits.count.4, tipo: fim, texto: "Já tens quatro avisos de limites de pista."}
   - {id: limits.count.5, tipo: fim, texto: "Já tens cinco avisos de limites de pista."}
+  - {id: fatigue.var.3, tipo: fim, texto: "três décimas do que antes."}
+  - {id: fatigue.var.4, tipo: fim, texto: "quatro décimas do que antes."}
+  - {id: fatigue.var.5, tipo: fim, texto: "cinco décimas do que antes."}
+  - {id: fatigue.var.6, tipo: fim, texto: "seis décimas do que antes."}
+  - {id: fatigue.var.7, tipo: fim, texto: "sete décimas do que antes."}
+  - {id: fatigue.var.8, tipo: fim, texto: "oito décimas do que antes."}
+  - {id: fatigue.var.9, tipo: fim, texto: "nove décimas do que antes."}
+  - {id: fatigue.var.10, tipo: fim, texto: "um segundo do que antes."}
+  - {id: fatigue.var.11, tipo: fim, texto: "um segundo e uma décima do que antes."}
+  - {id: fatigue.var.12, tipo: fim, texto: "um segundo e duas décimas do que antes."}
+  - {id: fatigue.var.13, tipo: fim, texto: "um segundo e três décimas do que antes."}
+  - {id: fatigue.var.14, tipo: fim, texto: "um segundo e quatro décimas do que antes."}
+  - {id: fatigue.var.15, tipo: fim, texto: "um segundo e cinco décimas do que antes."}
+  - {id: fatigue.var.16, tipo: fim, texto: "um segundo e seis décimas do que antes."}
+  - {id: fatigue.var.17, tipo: fim, texto: "um segundo e sete décimas do que antes."}
+  - {id: fatigue.var.18, tipo: fim, texto: "um segundo e oito décimas do que antes."}
+  - {id: fatigue.var.19, tipo: fim, texto: "um segundo e nove décimas do que antes."}
+  - {id: fatigue.var.20, tipo: fim, texto: "dois segundos do que antes."}
+  - {id: fatigue.var.21, tipo: fim, texto: "dois segundos e uma décima do que antes."}
+  - {id: fatigue.var.22, tipo: fim, texto: "dois segundos e duas décimas do que antes."}
+  - {id: fatigue.var.23, tipo: fim, texto: "dois segundos e três décimas do que antes."}
+  - {id: fatigue.var.24, tipo: fim, texto: "dois segundos e quatro décimas do que antes."}
+  - {id: fatigue.var.25, tipo: fim, texto: "dois segundos e cinco décimas do que antes."}
+  - {id: fatigue.var.26, tipo: fim, texto: "dois segundos e seis décimas do que antes."}
+  - {id: fatigue.var.27, tipo: fim, texto: "dois segundos e sete décimas do que antes."}
+  - {id: fatigue.var.28, tipo: fim, texto: "dois segundos e oito décimas do que antes."}
+  - {id: fatigue.var.29, tipo: fim, texto: "dois segundos e nove décimas do que antes."}
+  - {id: fatigue.var.30, tipo: fim, texto: "três segundos do que antes."}
   - {id: corner.lose_time, tipo: fim, texto: "perdes tempo aqui, segue a linha da referência."}
   - {id: corner.good, tipo: fim, texto: "muito bem, igual à referência."}
   - {id: delta.same, tipo: fim, texto: "igual à tua melhor volta."}
@@ -681,3 +709,12 @@ frases:
   - {id: session.out_lap, tipo: fim, texto: "Volta de saída, aquece os pneus."}
   - {id: session.push, tipo: fim, texto: "Volta rápida, vai."}
   - {id: session.cool_down, tipo: fim, texto: "Volta de arrefecimento."}
+  - {id: fatigue.last5, tipo: meio, texto: "Nas últimas cinco voltas os tempos estão a variar mais"}
+  - {id: prefs.mode.qualificacao, tipo: fim, texto: "Modo qualificação."}
+  - {id: prefs.mode.corrida, tipo: fim, texto: "Modo corrida."}
+  - {id: prefs.mode.poupar_pneus, tipo: fim, texto: "Modo poupar pneus."}
+  - {id: prefs.mode.poupar_combustivel, tipo: fim, texto: "Modo poupar combustível."}
+  - {id: prefs.mode.atacar, tipo: fim, texto: "Modo atacar."}
+  - {id: prefs.mode.defender, tipo: fim, texto: "Modo defender."}
+  - {id: prefs.straights_only, tipo: fim, texto: "Entendido, só falo nas retas."}
+  - {id: prefs.corners_too, tipo: fim, texto: "Entendido, também falo nas curvas."}

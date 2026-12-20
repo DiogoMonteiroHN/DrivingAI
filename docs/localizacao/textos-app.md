@@ -63,9 +63,9 @@
 | ajuda | Volta no limite: todos os conselhos de travagem, curva e aceleração. | Volta no limite: todas as dicas de frenagem, curva e aceleração. | Vuelta al límite: todos los consejos de frenada, curva y aceleración. | Flat-out lap: every braking, cornering and throttle tip. |
 | `corrida` | Corrida | Corrida | Carrera | Race |
 | ajuda | Consistência: só os erros que custam mesmo tempo, menos conselhos por volta. | Consistência: só os erros que custam tempo de verdade, menos dicas por volta. | Regularidad: solo los errores que de verdad cuestan tiempo, menos consejos por vuelta. | Consistency: only the mistakes that really cost time, fewer tips per lap. |
-| `poupar-pneus` | Poupar pneus | Economizar pneus | Cuidar los neumáticos | Look after the tyres |
+| `poupar-pneus` | Poupar pneus | Economizar pneus | Cuidar los neumáticos | Tyre saving |
 | ajuda | Sem patinar nem bloquear: nunca te pede para travar mais tarde nem acelerar mais cedo. | Sem patinar nem travar as rodas: nunca pede para você frear mais tarde nem acelerar mais cedo. | Sin patinar ni bloquear: nunca te pide frenar más tarde ni acelerar antes. | No wheelspin or lock-ups: it never asks you to brake later or get on the throttle earlier. |
-| `poupar-combustivel` | Poupar combustível | Economizar combustível | Ahorrar combustible | Save fuel |
+| `poupar-combustivel` | Poupar combustível | Economizar combustível | Ahorrar combustible | Fuel saving |
 | ajuda | Levantar o pé e deixar correr: travar cedo e mudar cedo deixam de ser erros. | Tirar o pé e deixar o carro correr: frear cedo e trocar de marcha cedo deixam de ser erros. | Levantar el pie y dejar correr: frenar antes y cambiar de marcha antes dejan de ser errores. | Lift and coast: braking early and shifting early are no longer mistakes. |
 | `atacar` | Atacar | Atacar | Atacar | Attack |
 | ajuda | Como a qualificação (as linhas de ultrapassagem chegam com os dados dos outros carros). | Como a classificação (as linhas de ultrapassagem chegam com os dados dos outros carros). | Como la clasificación (las trazadas de adelantamiento llegarán con los datos de los demás coches). | Like qualifying (overtaking lines will come once we use the other cars' data). |
@@ -123,25 +123,25 @@
 
 ## Respostas aos pedidos por voz (`agent/crates/engineer/src/prefs.rs`, `apply_command`)
 
-Ainda só os testes as usam; aparecem quando o rádio estiver ligado.
+Ainda só os testes as usam; aparecem quando o rádio estiver ligado. São ditas com o carro em pista, por isso usam os **pedaços gravados** do catálogo (`agent/voice/catalog/fontes/`): o texto abaixo é o que está gravado. Os modos em cada língua têm pedaço próprio (`prefs.mode.qualificacao`, …).
 
-| PT-PT | PT-BR | ES-ES | EN-GB |
-|---|---|---|---|
-| Modo {modo}. | Modo {modo}. | Modo {modo}. | {modo} mode. |
-| Isso não posso desligar: é segurança e regras. Digo só o essencial. | Isso eu não posso desligar: é segurança e regras. Digo só o essencial. | Eso no lo puedo desactivar: es seguridad y reglamento. Diré solo lo esencial. | I can't turn that off: it's safety and the rules. I'll keep it to the essentials. |
-| Combinado, deixo de falar disso. Bandeiras, segurança e limites de pista continuo a avisar. | Beleza, paro de falar disso. Bandeiras, segurança e limites de pista eu continuo avisando. | Vale, dejo de hablar de eso. Banderas, seguridad y límites de pista te los sigo avisando. | Copy, I'll stop mentioning that. I'll still call flags, safety and track limits. |
-| Combinado, deixo de falar disso. | Beleza, paro de falar disso. | Vale, dejo de hablar de eso. | Copy, I'll stop mentioning that. |
-| Combinado, volto a falar disso. | Beleza, volto a falar disso. | Vale, vuelvo a hablar de eso. | Copy, I'll mention that again. |
-| Entendido, digo-te antes de cada curva. | Entendido, aviso você antes de cada curva. | Entendido, te lo digo antes de cada curva. | Understood, I'll tell you before each corner. |
-| Entendido, digo-te à saída da curva. | Entendido, aviso você na saída da curva. | Entendido, te lo digo a la salida de la curva. | Understood, I'll tell you on corner exit. |
-| Entendido, só falo nas retas. | Entendido, só falo nas retas. | Entendido, solo hablo en las rectas. | Understood, I'll only talk on the straights. |
-| Entendido, também falo nas curvas. | Entendido, também falo nas curvas. | Entendido, también hablo en las curvas. | Understood, I'll talk in the corners too. |
-| Falo mais devagar. | Vou falar mais devagar. | Hablo más despacio. | I'll talk slower. |
-| Falo mais depressa. | Vou falar mais rápido. | Hablo más rápido. | I'll talk faster. |
-| Volume mais alto. | Volume mais alto. | Volumen más alto. | Volume up. |
-| Volume mais baixo. | Volume mais baixo. | Volumen más bajo. | Volume down. |
-| Só o essencial a partir de agora. | Só o essencial a partir de agora. | Solo lo esencial a partir de ahora. | Essentials only from now on. |
-| Dou-te mais detalhe. | Vou dar mais detalhes. | Te doy más detalle. | I'll give you more detail. |
+| Pedaço | PT-PT | PT-BR | ES-ES | EN-GB |
+|---|---|---|---|---|
+| `prefs.mode.<id>` | Modo {modo}. | Modo {modo}. | Modo {modo}. | {modo} mode. |
+| `prefs.cant_mute_safety` | Isso não posso desligar: é segurança e regras. Digo só o essencial. | Isso eu não posso desligar: é segurança e regulamento. Falo só o essencial. | Eso no lo puedo quitar: es seguridad y reglamento. Te digo solo lo esencial. | I can't switch that off: it's safety and the rules. Essentials only. |
+| `prefs.muted_safety_kept` | Combinado, deixo de falar disso. Bandeiras, segurança e limites de pista continuo a avisar. | Combinado, não falo mais disso. Bandeiras, segurança e limites de pista eu continuo avisando. | Vale, dejo de hablar de eso. Banderas, seguridad y límites de pista te los sigo avisando. | Understood, I'll stop talking about that. I'll still call flags, safety and track limits. |
+| `prefs.muted` | Combinado, deixo de falar disso. | Combinado, não falo mais disso. | Vale, dejo de hablar de eso. | Understood, I'll stop talking about that. |
+| `prefs.unmuted` | Combinado, volto a falar disso. | Combinado, volto a falar disso. | Vale, vuelvo a hablar de eso. | Understood, I'll talk about that again. |
+| `prefs.before_corner` | Entendido, digo-te antes de cada curva. | Beleza, te aviso antes de cada curva. | Entendido, te aviso antes de cada curva. | Copy, I'll tell you before each corner. |
+| `prefs.after_corner` | Entendido, digo-te à saída da curva. | Beleza, te aviso na saída da curva. | Entendido, te aviso a la salida de la curva. | Copy, I'll tell you on corner exit. |
+| `prefs.straights_only` | Entendido, só falo nas retas. | Entendido, só falo nas retas. | Entendido, solo hablo en las rectas. | Understood, I'll only talk on the straights. |
+| `prefs.corners_too` | Entendido, também falo nas curvas. | Entendido, também falo nas curvas. | Entendido, también hablo en las curvas. | Understood, I'll talk in the corners too. |
+| `prefs.slower` | Falo mais devagar. | Vou falar mais devagar. | Hablo más despacio. | I'll speak slower. |
+| `prefs.faster` | Falo mais depressa. | Vou falar mais rápido. | Hablo más rápido. | I'll speak faster. |
+| `prefs.louder` | Volume mais alto. | Volume mais alto. | Volumen más alto. | Volume up. |
+| `prefs.quieter` | Volume mais baixo. | Volume mais baixo. | Volumen más bajo. | Volume down. |
+| `prefs.essential` | Só o essencial a partir de agora. | Só o essencial a partir de agora. | A partir de ahora, solo lo esencial. | Essentials only from now on. |
+| `prefs.more_detail` | Dou-te mais detalhe. | Vou te dar mais detalhe. | Te doy más detalle. | I'll give you more detail. |
 
 ## Ecrã ao vivo (`agent/crates/live/assets/index.html`, `app.js`)
 

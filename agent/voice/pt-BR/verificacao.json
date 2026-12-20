@@ -3,8 +3,8 @@
  "verificados": 628,
  "suspeitos": {},
  "ultima_parcial": {
-  "ids": "corner.next.1,corner.next.10,corner.next.11,corner.next.12,corner.next.2,corner.next.3,corner.next.4,corner.next.5,corner.next.6,corner.next.7,corner.next.8,corner.next.9,fatigue.break,fatigue.in_rhythm,fatigue.irregular,gear.brief.6,praise.good_braking,praise.good_lap,praise.ideal_improved,praise.more_in_braking,praise.personal_best,praise.thats_it,praise.well_done,prefs.cant_mute_safety,prefs.muted,prefs.muted_safety_kept,prefs.not_understood,prefs.ok,prefs.one_moment,prefs.unmuted,radio.check,session.cool_down,session.out_lap,session.push,speed.insteadof.100,summary.best_lap_on,summary.end,summary.first,summary.goal,summary.second,summary.see_panel,summary.third,summary.three_things,summary.went_well",
-  "verificados": 44,
+  "ids": "fatigue.last5,fatigue.var.*,prefs.mode.*,prefs.straights_only,prefs.corners_too",
+  "verificados": 37,
   "modelo_whisper": "large-v3"
  },
  "aprovados_ao_ouvido": {
