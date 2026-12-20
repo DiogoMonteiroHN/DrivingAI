@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { exigirSuperAdmin } from "@/lib/admin";
+import { Cartao } from "../../_painel/blocos";
 
 // Super Admin → Relatórios de erro (PLANO §4.30). Ferramenta interna: só em português.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -51,6 +52,7 @@ export default async function Relatorios({ params, searchParams }: PageProps<"/[
       {linhas.length === 0 && !error ? (
         <p>Nenhum relatório.</p>
       ) : (
+        <Cartao>
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
           <table className="w-full text-left text-sm" aria-labelledby="titulo">
             <thead>
@@ -80,6 +82,7 @@ export default async function Relatorios({ params, searchParams }: PageProps<"/[
             </tbody>
           </table>
         </div>
+        </Cartao>
       )}
     </div>
   );
