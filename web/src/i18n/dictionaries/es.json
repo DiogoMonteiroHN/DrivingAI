@@ -41,7 +41,9 @@
     "compat": "Compatible con EA SPORTS F1® 25 (2026 Season Pack). Más juegos próximamente.",
     "disclaimer": "LapsMate no está afiliado a Electronic Arts, Codemasters, el grupo Formula One ni la FIA, ni cuenta con su patrocinio o aprobación. Las marcas pertenecen a sus propietarios.",
     "github": "Código en GitHub",
-    "novoSeparador": "(se abre en una pestaña nueva)"
+    "novoSeparador": "(se abre en una pestaña nueva)",
+    "classificacoes": "Clasificaciones",
+    "biblioteca": "Biblioteca de reglajes"
   },
   "notFound": {
     "title": "Esta página no existe",
@@ -335,7 +337,7 @@
       "partilhar": {
         "titulo": "Compartir",
         "privada": "Solo tú ves tu licencia.",
-        "publica": "Tu licencia es pública: cualquier persona puede ver el nivel, los puntos, la seguridad, el ritmo, la regularidad y las carreras limpias.",
+        "publica": "Tu licencia es pública: cualquier persona puede ver el nivel, los puntos, la seguridad, el ritmo, la regularidad y las carreras limpias. Nada más.",
         "tornarPublica": "Hacerla pública",
         "tornarPrivada": "Hacerla privada",
         "link": "Enlace para compartir",
@@ -532,6 +534,25 @@
       "semLicenca": "La tarjeta aparece cuando tengas licencia (después de la primera sesión enviada por la app).",
       "erro": "No se ha podido crear tu enlace de invitación. Inténtalo más tarde.",
       "cartaoConvite": "Entrena conmigo en LapsMate"
+    },
+    "paginaPublica": {
+      "titulo": "Página pública",
+      "intro": "Elige qué aparece en tu página pública y en las clasificaciones. Por defecto, no aparece nada.",
+      "oQueMostro": "Qué muestro",
+      "melhorVolta": "La mejor vuelta en cada circuito (también entra en las clasificaciones)",
+      "ultimaVolta": "La última vuelta en cada circuito",
+      "datas": "Las fechas de las vueltas",
+      "licenca": "La licencia (nivel, puntos e indicadores)",
+      "pais": "El país",
+      "nunca": "Nunca mostramos tu edad, tu dirección ni tu correo.",
+      "pistas": "Circuitos visibles",
+      "pistasTexto": "Elige los circuitos que aparecen, o marca \"todos\". De momento, solo los de F1 25.",
+      "semPistas": "Todavía no tienes sesiones enviadas por la app.",
+      "guardar": "Guardar",
+      "guardado": "Guardado.",
+      "erro": "No se ha podido guardar. Inténtalo más tarde.",
+      "ver": "Ver mi página pública",
+      "todas": "Todos los circuitos, incluidos los próximos en los que ruedes"
     }
   },
   "painel": {
@@ -579,7 +600,8 @@
       "paises": "Países",
       "utilizadores": "Usuarios",
       "pagamentos": "Pagos",
-      "convites": "Invitaciones"
+      "convites": "Invitaciones",
+      "paginaPublica": "Página pública"
     },
     "planos": {
       "gratis": "Plan gratuito",
@@ -694,9 +716,47 @@
       "erro": "No se ha podido compartir el reglaje. Comprueba que la vuelta es válida e inténtalo de nuevo.",
       "jaPartilhado": "Vuelta {n}: ya está en la biblioteca.",
       "ver": "Ver el reglaje",
-      "privacidade": "Aparece con tu nombre público. La fecha, la dirección y el correo electrónico no aparecen. Puedes quitarlo cuando quieras."
+      "privacidade": "Aparece con tu nombre público, sin la fecha ni otros datos de tu cuenta. Puedes quitarlo cuando quieras."
     },
     "avaliacao1": "{media} (1 valoración)",
     "erroRetirarAvaliacao": "No se ha podido quitar la valoración. Inténtalo de nuevo."
+  },
+  "publico": {
+    "naoVerificado": "Tiempos enviados por la app de cada piloto; todavía no se verifican.",
+    "piloto": {
+      "pagina": "Página del piloto",
+      "privada": "Esta página es privada o no existe.",
+      "descricao": "Vueltas, licencia y reglajes de {nome} en LapsMate.",
+      "pais": "País",
+      "verLicenca": "Ver la tarjeta de la licencia",
+      "voltas": "Vueltas por circuito",
+      "pista": "Circuito",
+      "carro": "Coche",
+      "condicao": "Condición",
+      "melhor": "Mejor vuelta",
+      "ultima": "Última vuelta",
+      "semVoltas": "Todavía no hay vueltas que mostrar.",
+      "setups": "Reglajes compartidos"
+    },
+    "classificacoes": {
+      "titulo": "Clasificaciones",
+      "intro": "La mejor vuelta de cada piloto que ha elegido mostrarla, por juego, circuito y condición.",
+      "jogo": "Juego",
+      "pista": "Circuito",
+      "condicao": "Condición",
+      "todas": "Todas",
+      "escolher": "Elige un circuito",
+      "ver": "Ver",
+      "escolhaPista": "Elige un circuito para ver la clasificación.",
+      "semPistas": "Todavía ningún piloto muestra sus vueltas en este juego.",
+      "vazio": "Ningún piloto muestra vueltas en este circuito con esta condición.",
+      "posicao": "Pos.",
+      "piloto": "Piloto",
+      "carro": "Coche",
+      "tempo": "Tiempo",
+      "nivel": "Licencia",
+      "data": "Fecha",
+      "biblioteca": "Biblioteca de reglajes"
+    }
   }
 }

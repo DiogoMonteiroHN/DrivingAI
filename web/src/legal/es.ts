@@ -154,7 +154,7 @@ export const es: TextosLegais = {
           [
             "Tú.",
             "Compañeros de equipo: mientras estéis en el mismo equipo, ven tu nombre público, tus sesiones, vueltas, telemetría, curvas y progreso desde que estáis juntos. Nunca tu nombre real.",
-            "Cualquier persona, incluso sin cuenta: los reglajes que compartas en la biblioteca (los valores del reglaje, el juego, el coche, el circuito, la condición, la temperatura, el tipo, el tiempo de la vuelta, las valoraciones y las copias, con tu nombre público) y, si haces pública la licencia, tu nombre público, el nivel, los puntos y los indicadores. De momento, quien use la API directamente también puede ver, junto a la licencia pública, un identificador interno de tu cuenta y, si tiene cuenta, la fecha de la última actualización de la licencia; los estamos retirando.",
+            "Cualquier persona, incluso sin cuenta: los reglajes que compartas en la biblioteca (los valores del reglaje, el juego, el coche, el circuito, la condición, la temperatura, el tipo, el tiempo de la vuelta, las valoraciones y las copias, con tu nombre público) y, si haces pública la licencia, tu nombre público, el nivel, los puntos y los indicadores. En tu página pública y en las clasificaciones, solo lo que actives en \"Página pública\" (todo desactivado por defecto): la mejor y/o la última vuelta en cada circuito, con la condición, las fechas, la licencia y el país.",
             "Nuestro equipo de administración, solo en lo necesario para el servicio, con verificación en dos pasos obligatoria.",
           ],
           "Proveedores que tratan datos por cuenta nuestra:",
