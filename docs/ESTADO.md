@@ -23,6 +23,7 @@
     - `20261220005000_debrief`: conferida pelo Diogo no SQL Editor (3 tabelas e 3 funções);
     - `20261220005100_debrief_config`: aplicada, segundo o Diogo. Conferida só indiretamente: a página gerou o código do servidor, o que usa `gerar_token_debrief`.
     - `20261220007000_convites`: aplicada pela Conta A pelo conector do Supabase (20/12) e conferida: 2 tabelas com RLS e sem acesso direto, 3 funções só para quem tem sessão. Também conferido: a `20261220006000_setups_sem_ids` já estava aplicada.
+    - `20261220008000_pagina_publica`: aplicada pela Conta A pelo conector (20/12) e conferida: licenças só com a política do próprio, anon sem acesso à tabela, authenticated sem `atualizado_em`; funções públicas abertas e as internas fechadas; `cartao_licenca` continua a responder.
   - **IA do debrief configurada, segundo o Diogo (20/12, noite):**
     - a chave da Anthropic e o código do servidor estão no Super Admin;
     - `DEBRIEF_SERVIDOR_TOKEN` está na Vercel, com novo deploy.

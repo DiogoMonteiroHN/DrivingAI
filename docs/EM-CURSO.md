@@ -23,7 +23,6 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 2.6 Média de cada piloto na equipa — ramo `passo/2.6-media` — 20/12/2026
 - 3.10 "O que correu bem" no resumo — ramo `passo/3.10-correu-bem` (PR #77) — 20/12/2026
 - 3.2 Engenheiro de setup — ramo `passo/3.2-limites-observados` (parte 1: limites provisórios a partir dos setups reais, decisão do Diogo) — 20/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; migração reservada `20261220006100`; mexe em `supabase/functions/_shared/regras*.ts` e numa migração nova)
-- 4.5 Página pública: classificações e setups — ramo `passo/4.5-pagina-publica` — 20/12/2026 (sessão "3.3 debrief, 3.4 programas"; só lê pelas funções públicas dos setups, não mexe em `public_setups` nem na biblioteca; migração reservada `20261220008000`, inclui tirar `user_id`/`atualizado_em` da leitura de `licenses` se a sessão dos setups concordar)
 - 5.1 iRacing (2.º jogo) — ramo `passo/5.1-iracing` — 20/12/2026 (sessão aberta pela "Tarefas para a Conta B"; crate novo `agent/crates/telemetry-iracing`; mudança mínima no `pipeline` para receber pacotes já lidos; depois 5.2 ACC em `passo/5.2-acc`)
 
 ## Conta B (línguas, vozes, marketing)
