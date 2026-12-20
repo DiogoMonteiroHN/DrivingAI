@@ -1,7 +1,7 @@
 // Ligar a app do PC à conta (passo 2.2, parte 1; PLANO §4.35). Chamada pela app (não pelo
 // browser): POST /functions/v1/ligar-app com a chave pública (anon).
 //
-//   {"acao":"pedir"}                         → {device_code, user_code "ABCD-2345", expira_s, intervalo_s}
+//   {"acao":"pedir","versao":"0.1.0"}        → {device_code, user_code "ABCD-2345", expira_s, intervalo_s}
 //   {"acao":"verificar","device_code":"…"}   → 202 pendente | 429 devagar | 410 expirado |
 //                                              200 {estado:"ligado", access_token, refresh_token, expires_in}
 //
@@ -17,11 +17,13 @@ export interface Sessao {
 export interface Deps {
   aleatorio(n: number): Uint8Array;
   sha256Hex(s: string): Promise<string>;
-  /** false se o código curto já existir; lança LR429 se houver ligações pendentes demais. */
-  criar(deviceHash: string, userCode: string): Promise<boolean>;
+  /** 'repetido' se o código curto já existir; 'limite' se o IP pediu demais. */
+  criar(deviceHash: string, userCode: string, versao: string | null): Promise<"ok" | "repetido" | "limite">;
   levantar(deviceHash: string): Promise<{ estado: string; piloto: string | null }>;
-  /** Sessão nova desta conta (sem palavra-passe; só o servidor a cria). */
-  sessao(piloto: string): Promise<Sessao | null>;
+  /** Sessão nova desta conta (sem palavra-passe; só o servidor a cria), com o id da sessão. */
+  sessao(piloto: string): Promise<(Sessao & { session_id: string }) | null>;
+  /** Gasta a ligação e põe o PC na lista da conta; false se já não der. */
+  entregar(deviceHash: string, sessionId: string): Promise<boolean>;
 }
 
 export interface Resposta {
@@ -46,11 +48,14 @@ export async function handle(body: unknown, deps: Deps): Promise<Resposta> {
   const b = body as Record<string, unknown>;
 
   if (b.acao === "pedir") {
+    const versao = typeof b.versao === "string" && /^[0-9A-Za-z.+-]{1,40}$/.test(b.versao) ? b.versao : null;
     const device = hex(deps.aleatorio(32));
     const hash = await deps.sha256Hex(device);
     for (let i = 0; i < 3; i++) {
       const code = codigoCurto(deps.aleatorio(8));
-      if (await deps.criar(hash, code)) {
+      const r = await deps.criar(hash, code, versao);
+      if (r === "limite") return erro(429, "demasiados pedidos; tenta mais tarde");
+      if (r === "ok") {
         return {
           status: 201,
           body: {
@@ -77,9 +82,11 @@ export async function handle(body: unknown, deps: Deps): Promise<Resposta> {
       case "devagar":
         return { status: 429, body: { ok: false, estado, intervalo_s: INTERVALO_S } };
       case "ligado": {
+        // A ligação fica reservada 30 s: se a sessão falhar aqui, a app pode perguntar outra vez.
         const s = piloto ? await deps.sessao(piloto) : null;
-        // A ligação já foi gasta: sem sessão, o piloto tem de ligar outra vez.
-        if (!s) return erro(500, "não foi possível ligar; tenta outra vez");
+        if (!s) return erro(503, "não foi possível ligar já; a app tenta outra vez");
+        const hash = await deps.sha256Hex(b.device_code);
+        if (!(await deps.entregar(hash, s.session_id))) return erro(410, "a ligação já não é válida");
         return {
           status: 200,
           body: { ok: true, estado, access_token: s.access_token, refresh_token: s.refresh_token, expires_in: s.expires_in },
