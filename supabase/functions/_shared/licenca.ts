@@ -3,6 +3,12 @@
 // Funções puras, para o servidor recalcular a licença no fim de cada sessão (e para os
 // testes). Dados de entrada vêm dos resumos das sessões (nunca da telemetria bruta).
 //
+// ⚠️ ANTES DE CALCULAR A LICENÇA A SÉRIO (parte 2): as sessões e voltas são escritas pela
+// app do piloto (e podem ser apagadas por ele). A licença tem de vir de resumos validados
+// pelo servidor e os eventos não podem desaparecer ao apagar uma sessão; a segurança deve
+// contar só km de corrida (os km de treino a solo diluiriam os incidentes); e convém
+// apresentá-la como "a partir das sessões gravadas" (o piloto pode não gravar uma corrida).
+//
 // ⚠️ Todos os números (pesos, limites, pontos e requisitos) são PROPOSTA: o PLANO define a
 // escada e os indicadores, não as fórmulas. Afinar no beta com dados reais (nunca inventar
 // classificações de pilotos).
@@ -28,7 +34,10 @@ export const NOME_NIVEL: Record<Nivel, string> = {
   elite: "Licença Elite",
 };
 
-const clamp100 = (x: number) => Math.round(Math.min(100, Math.max(0, x)));
+/** 0..100 arredondado; um resultado não finito (contas estranhas) é "sem dados". */
+const clamp100 = (x: number): number | null => (Number.isFinite(x) ? Math.round(Math.min(100, Math.max(0, x))) : null);
+/** Tempos de volta plausíveis (como na tabela laps: 1 ms a 1 h). */
+const voltaOk = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x > 0 && x <= 3_600_000;
 const finito = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 
 export interface SegurancaDados {
@@ -53,31 +62,36 @@ export function seguranca(d: SegurancaDados): number | null {
     n(d.incidentes) * 1 + n(d.contactos) * 2 + n(d.saidas_pista) * 1 + n(d.penalizacoes) * 3 +
     n(d.acidentes_causados) * 8;
   const por100 = (peso / d.km) * 100;
-  return clamp100(100 * Math.exp(-por100 / 10));
+  return clamp100(100 * Math.exp(-por100 / 10)); // proposta: 10 eventos pesados/100 km ≈ 37
 }
 
 /** Ritmo: diferença (%) da melhor volta para a referência (mesmo nível, pista e carro).
  *  0 % = 100; 5 % ou mais lento = 0; mais rápido que a referência = 100. */
 export function ritmo(melhorMs: number, referenciaMs: number): number | null {
-  if (!finito(melhorMs) || !finito(referenciaMs) || melhorMs <= 0 || referenciaMs <= 0) return null;
+  if (!voltaOk(melhorMs) || !voltaOk(referenciaMs)) return null;
+  // Metade do tempo da referência não é uma volta real (atalho, erro de dados).
+  if (melhorMs < referenciaMs * 0.5) return null;
   const gap = ((melhorMs - referenciaMs) / referenciaMs) * 100;
-  return clamp100(100 - Math.max(0, gap) * 20);
+  return clamp100(100 - Math.max(0, gap) * 20); // proposta: cada 1 % mais lento tira 20
 }
 
-/** Consistência: variação volta a volta das voltas válidas até 107 % da melhor (as voltas
- *  com erro grande contam à parte). Coeficiente de variação 0 % = 100; 3 % ou mais = 0.
- *  Precisa de pelo menos 3 voltas. */
+/** Consistência: variação volta a volta das voltas válidas. Cada volta conta no máximo
+ *  como 107 % da melhor (uma volta com um erro grande pesa o mesmo que uma a 107 %: a nota
+ *  nunca sobe por estragar mais uma volta). Coeficiente de variação 0 % = 100; 3 % ou mais
+ *  = 0 (proposta). Precisa de pelo menos 3 voltas. */
 export function consistencia(voltasMs: number[]): number | null {
-  const v = voltasMs.filter((x) => finito(x) && x > 0);
+  const v = voltasMs.filter(voltaOk);
   if (v.length < 3) return null;
-  const melhor = Math.min(...v);
-  const boas = v.filter((x) => x <= melhor * 1.07);
-  if (boas.length < 3) return 0;
-  const media = boas.reduce((a, b) => a + b, 0) / boas.length;
-  const dp = Math.sqrt(boas.reduce((a, b) => a + (b - media) ** 2, 0) / boas.length);
-  const cv = (dp / media) * 100;
-  const erros = (v.length - boas.length) / v.length; // voltas fora dos 107 %
-  return clamp100(100 - cv * (100 / 3) - erros * 50);
+  let melhor = Infinity;
+  for (const x of v) if (x < melhor) melhor = x; // sem Math.min(...v): muitas voltas rebentavam a pilha
+  const teto = melhor * 1.07;
+  let soma = 0;
+  for (const x of v) soma += Math.min(x, teto);
+  const media = soma / v.length;
+  let q = 0;
+  for (const x of v) q += (Math.min(x, teto) - media) ** 2;
+  const cv = (Math.sqrt(q / v.length) / media) * 100;
+  return clamp100(100 - cv * (100 / 3));
 }
 
 export type Evento =
@@ -88,7 +102,9 @@ export type Evento =
   | "volta_apagada"
   | "penalizacao";
 
-/** Pontos por evento (proposta). Corridas limpas e treinos sobem; o resto desce. */
+/** Pontos por evento (proposta). Corridas limpas e treinos sobem; o resto desce.
+ *  ⚠️ Antes de os usar: mínimos por corrida (distância, adversários) e limite diário, para
+ *  não se subir com muitas "corridas" curtas a solo. */
 export const PONTOS: Record<Evento, number> = {
   corrida_limpa: 10,
   treino_cumprido: 3,
@@ -98,8 +114,18 @@ export const PONTOS: Record<Evento, number> = {
   penalizacao: -6,
 };
 
-export function pontos(eventos: Evento[]): number {
-  return Math.max(0, eventos.reduce((s, e) => s + (PONTOS[e] ?? 0), 0));
+/** Soma dos pontos de uma lista de eventos (pode ser negativa: soma sessão a sessão dá o
+ *  mesmo que o histórico todo). Eventos desconhecidos (ex.: de JSON) valem 0. */
+export function pontos(eventos: readonly string[]): number {
+  let s = 0;
+  for (const e of eventos) if (Object.hasOwn(PONTOS, e)) s += PONTOS[e as Evento];
+  return s;
+}
+
+/** Total guardado depois de uma sessão: nunca abaixo de zero (o corte só aqui). */
+export function acumular(total: number, delta: number): number {
+  const t = (Number.isFinite(total) ? total : 0) + (Number.isFinite(delta) ? delta : 0);
+  return Math.max(0, t);
 }
 
 export interface Requisitos {
@@ -139,15 +165,20 @@ export function nivel(e: Estado): Nivel {
 }
 
 /** O que falta para o nível seguinte (para a página "A minha licença"). */
-export function falta(e: Estado): { proximo: Nivel; pontos: number; seguranca: number; corridas_limpas: number } | null {
+/** `seguranca: null` = ainda faltam km para haver indicador (não "pontos de segurança"). */
+export function falta(
+  e: Estado,
+): { proximo: Nivel; pontos: number; seguranca: number | null; corridas_limpas: number } | null {
   const i = NIVEIS.indexOf(nivel(e));
   if (i === NIVEIS.length - 1) return null;
   const proximo = NIVEIS[i + 1];
   const r = REQUISITOS[proximo];
   return {
     proximo,
-    pontos: Math.max(0, r.pontos - e.pontos),
-    seguranca: Math.max(0, r.seguranca_min - (e.seguranca ?? 0)),
-    corridas_limpas: Math.max(0, r.corridas_limpas - e.corridas_limpas),
+    pontos: Math.max(0, r.pontos - (Number.isFinite(e.pontos) ? e.pontos : 0)),
+    seguranca: e.seguranca === null || !Number.isFinite(e.seguranca)
+      ? null
+      : Math.max(0, r.seguranca_min - e.seguranca),
+    corridas_limpas: Math.max(0, r.corridas_limpas - (Number.isFinite(e.corridas_limpas) ? e.corridas_limpas : 0)),
   };
 }

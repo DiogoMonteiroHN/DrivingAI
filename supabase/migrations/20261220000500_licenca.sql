@@ -33,14 +33,23 @@ alter table public.license_events enable row level security;
 
 -- Licença: o próprio lê sempre; os outros só se o piloto a pôs pública no perfil
 -- (public_profile_settings.mostrar_licenca, desligado por defeito). Escreve o servidor.
-grant select on public.licenses to anon, authenticated;
+grant select on public.licenses to authenticated;
+-- Sem sessão (site público): só o essencial da licença, sem o estilo nem a data da
+-- última atualização (diria quando o piloto andou pela última vez).
+grant select (user_id, nivel, pontos, seguranca, ritmo, consistencia, corridas_limpas) on public.licenses to anon;
 create policy "licenca: o próprio lê" on public.licenses for select to authenticated
   using (user_id = (select auth.uid()));
 -- "Esta licença é pública?" lê public_profile_settings sem a abrir a quem pergunta (o
 -- anónimo não tem acesso a essa tabela); só devolve sim/não.
 create function public.licenca_publica(uid uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select coalesce((select s.mostrar_licenca from public.public_profile_settings s where s.user_id = uid), false)
+  -- Só "sim" se houver licença e o piloto a tiver posto pública (não revela definições de
+  -- quem não tem licença).
+  select exists (
+    select 1 from public.licenses l
+    join public.public_profile_settings s on s.user_id = l.user_id
+    where l.user_id = uid and s.mostrar_licenca
+  )
 $$;
 grant execute on function public.licenca_publica(uuid) to anon, authenticated;
 create policy "licenca: pública se o piloto quiser" on public.licenses for select to anon, authenticated

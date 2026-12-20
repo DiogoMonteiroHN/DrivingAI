@@ -50,4 +50,42 @@ do $$ begin
 end $$;
 rollback;
 
+
+-- Revisão: casos extra (anexar a supabase/tests/40_licenca.sql).
+begin;
+-- Duarte: sem linha em public_profile_settings (defeito) -> licença nunca pública.
+-- Carla: pôs mostrar_licenca = true mas ainda NÃO tem licença.
+insert into public.licenses (user_id, nivel, pontos) values ('00000000-0000-0000-0000-00000000000d', 'nacional', 90);
+insert into public.public_profile_settings (user_id, mostrar_licenca) values
+  ('00000000-0000-0000-0000-00000000000c', true);
+
+select pg_temp.as_user(null);
+do $$ begin
+  -- RGPD: privado por defeito (passa).
+  assert (select count(*) from public.licenses where user_id = '00000000-0000-0000-0000-00000000000d') = 0,
+    'licença sem definições de perfil ficou pública';
+  -- Defesa em profundidade (passa): anon/authenticated não escrevem nem apagam.
+  assert pg_temp.fails($q$delete from public.licenses$q$) or
+    (select count(*) from public.licenses) = 0, 'anónimo apagou';
+  -- FALHA HOJE (nit): o anónimo consegue perguntar por RPC a definição de privacidade de
+  -- qualquer uuid, mesmo de quem não tem licença. Só deve responder "sim" se houver
+  -- licença pública (ou a função não deve estar exposta em public / ao anon).
+  assert not coalesce(public.licenca_publica('00000000-0000-0000-0000-00000000000c'), false),
+    'licenca_publica revela mostrar_licenca de um utilizador sem licença';
+end $$;
+reset role;
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  assert (select count(*) from public.licenses where user_id = '00000000-0000-0000-0000-00000000000d') = 1,
+    'o próprio deixou de ver a sua licença';
+  assert pg_temp.fails($q$delete from public.licenses$q$) or
+    (select count(*) from public.licenses where user_id = '00000000-0000-0000-0000-00000000000d') = 1,
+    'o piloto apagou a licença (para recomeçar do zero)';
+  assert pg_temp.fails($q$insert into public.licenses (user_id, nivel) values ('00000000-0000-0000-0000-00000000000d', 'elite')
+    on conflict (user_id) do update set nivel = 'elite'$q$), 'upsert pelo piloto';
+end $$;
+reset role;
+rollback;
+
 select 'Licença: todos os testes passaram' as resultado;
