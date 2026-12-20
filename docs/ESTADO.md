@@ -26,6 +26,7 @@
 6. Passo 6 — árbitro de mensagens (uma só voz) + decisões do plano (#11)
 7. Marca LapsMate (#6, #9)
 8. Passo 9 — ecrã ao vivo no browser: servidor seguro (127.0.0.1; tablet/telemóvel com código), página Canvas sem GPU, mapa da pista, agente ligado de ponta a ponta (`drivingai-gravador ao-vivo`), duas revisões independentes (#13). Falta só o teste no PC com o jogo real. **Desvio ao §4.5 por decidir:** SSE/JSON em vez de WebSocket binário; página em `/` em vez de `/ao-vivo`.
+9. Design do site (sessão de design, 20/12): **Hub** em `/<língua>/conta` (pesquisa com `/`, um quadrado por módulo, contadores) e **módulos** com barra lateral só com as páginas do módulo (#113); página inicial sem o molde genérico (#116); tempos com vírgula em pt/br/es (#119); contadores e sino ligados a `minhas_novidades()` (#121, #126); número e região opcionais no registo, região obrigatória no BR (#123). Regras na skill `design-web`; módulos e páginas em `web/src/lib/modulos.ts`.
 
 ## Onde ficou (20/12/2026, madrugada — conta nova, sessão do Claude Code)
 - `main` tem os PRs #1–#51 (exceto os de outras sessões): passos 1–6 e 9; voz na app (#19, #20) e biblioteca PT-PT (#32, outra conta); verificação do PC com GPU e WebView2 (#21, #46); CPU/RAM (#22, #31); Supabase (#23–#30); site (#33); relatórios de erro completos (#34, #36, #44); ligar o PC à conta — servidor, site, app, 2FA, Os meus PCs (#37, #39–#41, #43); envio das voltas (#48); painel: As minhas sessões, página de cada sessão e curva a curva (#47, #49–#51).
