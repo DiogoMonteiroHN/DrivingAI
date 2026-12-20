@@ -857,7 +857,7 @@
         "ja_tem": "Você já tem uma equipe.",
         "sem_equipa": "Você ainda não tem uma equipe.",
         "muitos": "Você já tem 10 convites não usados. Cancele algum primeiro.",
-        "convite": "Este convite não serve: já foi usado, expirou ou não existe.",
+        "convite": "Este convite não é válido: já foi usado, expirou ou não existe.",
         "ja_membro": "Você já é membro desta equipe.",
         "cheia": "A equipe não tem mais vagas livres.",
         "nome": "O nome precisa ter entre 1 e 60 caracteres.",
@@ -888,12 +888,14 @@
       "sair": "Sair",
       "convite": {
         "titulo": "Convite para a equipe {equipa}",
-        "texto": "{dono} convidou você para a equipe. Ao entrar, os colegas passam a ver o seu nome público e as suas voltas feitas como equipe.",
+        "texto": "{dono} convidou você para a equipe. Ao entrar, os colegas passam a ver o seu nome público e as suas sessões, voltas, telemetria, curvas e progresso a partir de hoje (nunca o seu nome real). Você pode sair quando quiser.",
         "entrar": "Entrar na equipe",
         "invalido": "Convite inválido",
         "invalidoTexto": "Este convite já foi usado, expirou ou não existe. Peça um novo ao dono da equipe.",
-        "voltar": "Ir para o painel"
-      }
+        "voltar": "Ir para o painel",
+        "planoInativo": "O plano Equipe do dono não está ativo: por enquanto não é possível entrar nesta equipe."
+      },
+      "semPlano": "Para criar uma equipe você precisa do plano Equipe, que ainda não está à venda."
     }
   },
   "painel": {

@@ -33,31 +33,31 @@ export async function cancelarConvite(dados: FormData): Promise<void> {
   const { conta, aqui } = await contexto(dados);
   const codigo = String(dados.get("codigo") ?? "");
   if (!/^[0-9a-f]{12}$/.test(codigo)) redirect(`${aqui}?erro=falhou`);
-  const { error } = await conta.supabase.rpc("cancelar_convite_equipa", { p_codigo: codigo });
-  redirect(error ? `${aqui}?erro=falhou#convites` : `${aqui}#convites`);
+  const { data, error } = await conta.supabase.rpc("cancelar_convite_equipa", { p_codigo: codigo });
+  redirect(error || data === false ? `${aqui}?erro=falhou#convites` : `${aqui}#convites`);
 }
 
 export async function removerMembro(dados: FormData): Promise<void> {
   const { conta, aqui } = await contexto(dados);
   const nome = String(dados.get("nome") ?? "");
   if (!/^[A-Za-z0-9_.-]{3,24}$/.test(nome)) redirect(`${aqui}?erro=falhou`);
-  const { error } = await conta.supabase.rpc("remover_membro_equipa", { p_nome: nome });
-  redirect(error ? `${aqui}?erro=falhou#membros` : `${aqui}?ok=removido#membros`);
+  const { data, error } = await conta.supabase.rpc("remover_membro_equipa", { p_nome: nome });
+  redirect(error || data === false ? `${aqui}?erro=falhou#membros` : `${aqui}?ok=removido#membros`);
 }
 
 export async function apagarEquipa(dados: FormData): Promise<void> {
   const { conta, aqui } = await contexto(dados);
   if (dados.get("confirmo") !== "1") redirect(`${aqui}?erro=confirmar#apagar`);
-  const { error } = await conta.supabase.rpc("apagar_minha_equipa");
-  redirect(error ? `${aqui}?erro=falhou` : `${aqui}?ok=apagada`);
+  const { data, error } = await conta.supabase.rpc("apagar_minha_equipa");
+  redirect(error || data === false ? `${aqui}?erro=falhou` : `${aqui}?ok=apagada`);
 }
 
 export async function sairEquipa(dados: FormData): Promise<void> {
   const { conta, aqui } = await contexto(dados);
   const equipa = String(dados.get("equipa") ?? "");
   if (!UUID.test(equipa)) redirect(`${aqui}?erro=falhou`);
-  const { error } = await conta.supabase.rpc("sair_equipa", { p_team: equipa });
-  redirect(error ? `${aqui}?erro=falhou` : `${aqui}?ok=saiu`);
+  const { data, error } = await conta.supabase.rpc("sair_equipa", { p_team: equipa });
+  redirect(error || data === false ? `${aqui}?erro=falhou` : `${aqui}?ok=saiu`);
 }
 
 /** Aceita um convite (página /<língua>/equipa/<código>). */

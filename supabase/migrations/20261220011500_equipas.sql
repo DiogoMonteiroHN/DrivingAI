@@ -52,10 +52,13 @@ $$;
 
 create function public.criar_equipa(p_nome text) returns uuid
 language plpgsql volatile security definer set search_path = '' as $$
-declare eu uuid := auth.uid(); nome text := btrim(coalesce(p_nome, '')); nova uuid;
+declare eu uuid := auth.uid();
+  -- Corta também os espaços que não são ASCII (sem nome "invisível").
+  nome text := regexp_replace(coalesce(p_nome, ''), '^[\s\u00a0\u2028\u2029\u3000]+|[\s\u00a0\u2028\u2029\u3000]+$', '', 'g');
+  nova uuid;
 begin
   if eu is null then raise exception 'sem sessão' using errcode = '42501'; end if;
-  if length(nome) not between 1 and 60 or nome ~ '[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]' then
+  if length(nome) not between 1 and 60 or nome ~ '[\x00-\x1f\x7f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]' then
     raise exception 'nome inválido' using errcode = '22023';
   end if;
   if not public.tem_plano_equipa(eu) then raise exception 'plano' using errcode = 'P0001'; end if;
@@ -91,12 +94,12 @@ begin
   return found;
 end $$;
 
--- O que o convite mostra antes de aceitar (só o nome da equipa e do dono). Nada se o
--- código não serve (não diz porquê).
+-- O que o convite mostra antes de aceitar (o nome da equipa e do dono, e se o plano Equipa
+-- do dono está ativo). Nada se o código não serve (não diz porquê).
 create function public.ver_convite_equipa(p_codigo text)
-returns table (equipa text, dono text)
+returns table (equipa text, dono text, plano_ativo boolean)
 language sql stable security definer set search_path = '' as $$
-  select t.nome, p.nome_publico
+  select t.nome, p.nome_publico, public.tem_plano_equipa(t.owner_id)
   from public.convites_equipa c
   join public.teams t on t.id = c.team_id
   join public.profiles p on p.id = t.owner_id
@@ -111,11 +114,16 @@ begin
   if eu is null then raise exception 'sem sessão' using errcode = '42501'; end if;
   if p_codigo is null or p_codigo !~ '^[0-9a-f]{12}$' then raise exception 'convite' using errcode = 'P0001'; end if;
   if not exists (select 1 from public.profiles where id = eu) then raise exception 'convite' using errcode = 'P0001'; end if;
+  -- Tranca primeiro a equipa e depois o convite (a mesma ordem de apagar a equipa).
+  select t2.* into t from public.teams t2 join public.convites_equipa c2 on c2.team_id = t2.id
+  where c2.codigo = p_codigo for update of t2;
+  if t.id is null then raise exception 'convite' using errcode = 'P0001'; end if;
   select * into c from public.convites_equipa where codigo = p_codigo for update;
   if c.codigo is null or c.usado_por is not null or c.expira_em <= now() then
     raise exception 'convite' using errcode = 'P0001';
   end if;
-  select * into t from public.teams where id = c.team_id for update;
+  -- Entrar numa equipa cujo dono não tem o plano ativo não dá nada: não se deixa.
+  if not public.tem_plano_equipa(t.owner_id) then raise exception 'plano' using errcode = 'P0001'; end if;
   if exists (select 1 from public.team_members where team_id = t.id and user_id = eu and left_at is null) then
     raise exception 'ja_membro' using errcode = 'P0001';
   end if;

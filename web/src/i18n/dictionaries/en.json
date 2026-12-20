@@ -888,12 +888,14 @@
       "sair": "Leave",
       "convite": {
         "titulo": "Invite to the team {equipa}",
-        "texto": "{dono} has invited you to the team. Once you join, teammates can see your public name and the laps you drive as a team.",
+        "texto": "{dono} has invited you to the team. Once you join, teammates can see your public name and your sessions, laps, telemetry, corners and progress from today on (never your real name). You can leave whenever you like.",
         "entrar": "Join the team",
         "invalido": "Invalid invite",
         "invalidoTexto": "This invite has been used, has expired or doesn't exist. Ask the team owner for a new one.",
-        "voltar": "Go to the dashboard"
-      }
+        "voltar": "Go to the dashboard",
+        "planoInativo": "The owner's Team plan isn't active: you can't join this team for now."
+      },
+      "semPlano": "To create a team you need the Team plan, which isn't on sale yet."
     }
   },
   "painel": {

@@ -888,12 +888,14 @@
       "sair": "Sair",
       "convite": {
         "titulo": "Convite para a equipa {equipa}",
-        "texto": "{dono} convidou-te para a equipa. Ao entrar, os colegas passam a ver o teu nome público e as tuas voltas feitas enquanto equipa.",
+        "texto": "{dono} convidou-te para a equipa. Ao entrares, os colegas passam a ver o teu nome público e as tuas sessões, voltas, telemetria, curvas e progresso a partir de hoje (nunca o teu nome real). Podes sair quando quiseres.",
         "entrar": "Entrar na equipa",
         "invalido": "Convite inválido",
         "invalidoTexto": "Este convite já foi usado, expirou ou não existe. Pede um novo ao dono da equipa.",
-        "voltar": "Ir para o painel"
-      }
+        "voltar": "Ir para o painel",
+        "planoInativo": "O plano Equipa do dono não está ativo: por agora não se pode entrar nesta equipa."
+      },
+      "semPlano": "Para criar uma equipa precisas do plano Equipa, que ainda não está à venda."
     }
   },
   "painel": {

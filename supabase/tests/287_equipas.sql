@@ -47,6 +47,8 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000287a1');
 do $$ begin
   assert pg_temp.erro($q$select public.criar_equipa('')$q$) like '22023%', 'nome vazio';
   assert pg_temp.erro($q$select public.criar_equipa(E'A\u202eB')$q$) like '22023%', 'bidi';
+  assert pg_temp.erro($q$select public.criar_equipa(E'\u00a0\u3000')$q$) like '22023%', 'só espaços invisíveis';
+  assert pg_temp.erro($q$select public.criar_equipa(E'A\u2028B')$q$) like '22023%', 'separador de linha';
   perform public.criar_equipa('  Os Rápidos  ');
   assert pg_temp.erro($q$select public.criar_equipa('Outra')$q$) like 'P0001:ja_tem%', 'segunda equipa';
   assert (public.minha_equipa() ->> 'nome') = 'Os Rápidos', 'nome aparado';
@@ -114,6 +116,14 @@ do $$ begin
 end $$;
 reset role;
 update public.subscriptions set estado = 'cancelada' where user_id = '00000000-0000-0000-0000-0000000287a1';
+-- Com o plano do dono parado, ninguém entra (e o convite diz que o plano não está ativo).
+insert into public.convites_equipa (codigo, team_id) select 'abcdefabcdef', id from public.teams where owner_id = '00000000-0000-0000-0000-0000000287a1';
+select pg_temp.as_user('00000000-0000-0000-0000-0000000287a3');
+do $$ begin
+  assert (select not plano_ativo from public.ver_convite_equipa('abcdefabcdef')), 'convite diz plano inativo';
+  assert pg_temp.erro($q$select public.entrar_equipa('abcdefabcdef')$q$) like 'P0001:plano%', 'não entra sem plano do dono';
+end $$;
+reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000287a1');
 do $$ begin
   assert pg_temp.erro($q$select public.criar_convite_equipa()$q$) like 'P0001:plano%', 'sem plano não convida';

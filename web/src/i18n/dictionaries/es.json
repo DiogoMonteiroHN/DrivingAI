@@ -888,12 +888,14 @@
       "sair": "Salir",
       "convite": {
         "titulo": "Invitación al equipo {equipa}",
-        "texto": "{dono} te ha invitado al equipo. Al entrar, los compañeros podrán ver tu nombre público y tus vueltas hechas como equipo.",
+        "texto": "{dono} te ha invitado al equipo. Al entrar, los compañeros podrán ver tu nombre público y tus sesiones, vueltas, telemetría, curvas y progreso a partir de hoy (nunca tu nombre real). Puedes salir cuando quieras.",
         "entrar": "Entrar en el equipo",
         "invalido": "Invitación no válida",
         "invalidoTexto": "Esta invitación ya se ha usado, ha caducado o no existe. Pide una nueva al propietario del equipo.",
-        "voltar": "Ir al panel"
-      }
+        "voltar": "Ir al panel",
+        "planoInativo": "El plan Equipo del propietario no está activo: de momento no se puede entrar en este equipo."
+      },
+      "semPlano": "Para crear un equipo necesitas el plan Equipo, que todavía no está a la venta."
     }
   },
   "painel": {

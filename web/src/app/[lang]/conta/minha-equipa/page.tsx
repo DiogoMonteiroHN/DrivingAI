@@ -23,12 +23,15 @@ export default async function MinhaEquipa({ params, searchParams }: PageProps<"/
   let minha: Minha | null = null;
   let outras: Outra[] = [];
   let falhou = false;
+  let temPlanoEquipa = false;
   if (conta) {
-    const [a, b] = await Promise.all([
+    const [a, b, s] = await Promise.all([
       conta.supabase.rpc("minha_equipa"),
       conta.supabase.from("team_members").select("team_id, papel, teams(id, nome)").eq("user_id", conta.user.id)
         .is("left_at", null).eq("papel", "membro"),
+      conta.supabase.from("subscriptions").select("plano, estado").eq("user_id", conta.user.id).maybeSingle(),
     ]);
+    temPlanoEquipa = s.data?.plano === "equipa" && (s.data?.estado === "ativa" || s.data?.estado === "teste");
     falhou = !!a.error || !!b.error;
     minha = (a.data as Minha | null) ?? null;
     outras = ((b.data ?? []) as unknown as { teams: Outra | null }[]).map((x) => x.teams).filter((x): x is Outra => !!x);
@@ -52,6 +55,7 @@ export default async function MinhaEquipa({ params, searchParams }: PageProps<"/
           {!minha ? (
             <Cartao titulo={t.criar} idTitulo="criar">
               <p className="text-texto-2">{t.criarTexto}</p>
+              {!temPlanoEquipa ? <p className="border-l-4 border-cobre p-3">{t.semPlano}</p> : (
               <form action={criarEquipa} className="flex max-w-md flex-col gap-3">
                 <input type="hidden" name="lang" value={lang} />
                 <label className="flex flex-col gap-1">
@@ -60,6 +64,7 @@ export default async function MinhaEquipa({ params, searchParams }: PageProps<"/
                 </label>
                 <button type="submit" className={`${botao} w-fit`}>{t.criarBotao}</button>
               </form>
+              )}
             </Cartao>
           ) : (
             <>
