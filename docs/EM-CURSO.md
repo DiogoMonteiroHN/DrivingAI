@@ -23,6 +23,8 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 2.6 Média de cada piloto na equipa — ramo `passo/2.6-media` — 20/12/2026
 - 3.10 "O que correu bem" no resumo — ramo `passo/3.10-correu-bem` (PR #77) — 20/12/2026
 - 3.3 Debrief por voz e texto — ramo `passo/3.3-debrief` — 20/12/2026 (sessão "Conta A: 3.3 e 3.4"; não mexe em `agent/crates/engineer`, que é da sessão "PRs abertos, 2.8, 3.13, 3.11")
+- 2.8 Partilhar, copiar e avaliar setups no site — ramo `passo/2.8-partilhar-setups` — 20/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; mexe em `web/src/app/[lang]/conta/sessoes/[id]/`, `web/src/app/[lang]/biblioteca/` e `web/src/i18n/dictionaries/*.json` só em chaves novas de `biblioteca`)
+- A seguir, na mesma sessão: 3.13 (frases `plan.*` em pista, quando estiverem no `main`) e 3.11 (cansaço por microsetor e travagens), ambos em `agent/crates/engineer` e `agent/crates/pipeline`
 
 ## Conta B (línguas, vozes, marketing)
 
