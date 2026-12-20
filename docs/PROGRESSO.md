@@ -20,7 +20,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 3 · Engenheiro com IA | 0/14 | `░░░░░░░░░░` 5% |
 | 4 · Venda | 0/10 | `░░░░░░░░░░` 3% |
 | 5 · Mais jogos | 0/4 | `░░░░░░░░░░` 0% |
-| 6 · Línguas e vozes | 1/7 | `███████░░░` 72% |
+| 6 · Línguas e vozes | 1/7 | `███████░░░` 74% |
 
 ## Em curso
 
@@ -39,9 +39,9 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Condições: chuva forte/fraca; pista a secar; calor; frio** (20%) — Referência por condição feita no agente (§4.17)
 - 🔄 **Site de vendas (4 línguas; claro/escuro; cookies; pixels)** (30%) — Esqueleto no main (#33): /pt, /br, /es, /en; CSP com nonce e cabeçalhos de segurança; tema claro/escuro do utilizador; 404 em cada língua; hreflang e canonical. Contas: entrar com link por e-mail (sem palavra-passe), verificação em dois passos, ligar o PC à conta (#39, #41). Falta: domínio; páginas de preços, registo e legais; cookies e pixels; publicar na Vercel
 - 🔄 **Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB)** (80%) — Glossário escrito para PT-PT, PT-BR, ES-ES e EN-GB (docs/localizacao/glossario-corrida.md). Falta: revisão por um nativo de cada país
-- 🔄 **Vozes PT-BR (engenheiro brasileiro)** (90%) — 670/670 frases PT-BR gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa a pedido do Diogo, sem amostra ouvida. Falta: ouvir (speed.insteadof.100: cem/sem) e revisão por um nativo do Brasil
-- 🔄 **Vozes ES-ES (engenheiro de Espanha)** (90%) — 670/670 frases ES-ES gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa a pedido do Diogo, sem amostra ouvida. Falta: ouvir e revisão por um nativo de Espanha
-- 🔄 **Vozes EN-GB (engenheiro britânico)** (90%) — 670/670 frases EN-GB gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa a pedido do Diogo, sem amostra ouvida. Falta: ouvir e revisão por um nativo do Reino Unido
+- 🔄 **Vozes PT-BR (engenheiro brasileiro)** (95%) — 670/670 frases PT-BR gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Brasil
+- 🔄 **Vozes ES-ES (engenheiro de Espanha)** (95%) — 670/670 frases ES-ES gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo de Espanha
+- 🔄 **Vozes EN-GB (engenheiro britânico)** (95%) — 670/670 frases EN-GB gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Reino Unido
 - 🔄 **Textos da app e do site por língua** (30%) — Site já escrito de raiz nas 4 línguas (início, entrar, ligar o PC, 2FA, Os meus PCs, sessões). Línguas e vozes estão com a outra conta: os textos da app (Windows) por língua ficam com ela
 - 🔄 **Sistema para adicionar línguas novas (registo de línguas; pedidos dos pilotos; Super Admin)** (25%) — Feito: registo de línguas (agent/voice/locales.yaml), scripts de geração, verificação e cobertura, tarefa semanal. Falta: "Pedir uma língua" no painel do piloto e Super Admin (§4.32)
 
@@ -136,15 +136,26 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | | Passo | O quê | % | Notas / o que falta |
 |---|---|---|---|---|
 | 🔄 | 1 | Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB) | 80 | Glossário escrito para PT-PT, PT-BR, ES-ES e EN-GB (docs/localizacao/glossario-corrida.md). Falta: revisão por um nativo de cada país |
-| ✅ | 2 | Vozes PT-PT (Gemini; frases gravadas) | 100 | Feito pela outra conta: amostra aprovada pelo Diogo; 670/670 frases PT-PT gravadas (Ogg/Opus), verificadas com Whisper e números; no main (#32). Custo ≈ 1,25 $ |
-| 🔄 | 3 | Vozes PT-BR (engenheiro brasileiro) | 90 | 670/670 frases PT-BR gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa a pedido do Diogo, sem amostra ouvida. Falta: ouvir (speed.insteadof.100: cem/sem) e revisão por um nativo do Brasil |
-| 🔄 | 4 | Vozes ES-ES (engenheiro de Espanha) | 90 | 670/670 frases ES-ES gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa a pedido do Diogo, sem amostra ouvida. Falta: ouvir e revisão por um nativo de Espanha |
-| 🔄 | 5 | Vozes EN-GB (engenheiro britânico) | 90 | 670/670 frases EN-GB gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa a pedido do Diogo, sem amostra ouvida. Falta: ouvir e revisão por um nativo do Reino Unido |
+| ✅ | 2 | Vozes PT-PT (Gemini; frases gravadas) | 100 | Feito pela outra conta: amostra aprovada pelo Diogo; 670/670 frases PT-PT gravadas (Ogg/Opus), verificadas com Whisper e números; no main (#32). Custo ≈ 1,25 $. Originais guardados no repositório privado drivingai-voz-originais (exceto 46 pedaços perdidos antes). Frase marcada speed.carry.60 ouvida e aprovada pelo Diogo (#62) |
+| 🔄 | 3 | Vozes PT-BR (engenheiro brasileiro) | 95 | 670/670 frases PT-BR gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Brasil |
+| 🔄 | 4 | Vozes ES-ES (engenheiro de Espanha) | 95 | 670/670 frases ES-ES gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo de Espanha |
+| 🔄 | 5 | Vozes EN-GB (engenheiro britânico) | 95 | 670/670 frases EN-GB gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Reino Unido |
 | 🔄 | 6 | Textos da app e do site por língua | 30 | Site já escrito de raiz nas 4 línguas (início, entrar, ligar o PC, 2FA, Os meus PCs, sessões). Línguas e vozes estão com a outra conta: os textos da app (Windows) por língua ficam com ela |
 | 🔄 | 7 | Sistema para adicionar línguas novas (registo de línguas; pedidos dos pilotos; Super Admin) | 25 | Feito: registo de línguas (agent/voice/locales.yaml), scripts de geração, verificação e cobertura, tarefa semanal. Falta: "Pedir uma língua" no painel do piloto e Super Admin (§4.32) |
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#70](https://github.com/DiogoMonteiroHN/DrivingAI/pull/70) — Passo 3.7: preferências do piloto guardadas no PC
+- 2026-12-20 · [#72](https://github.com/DiogoMonteiroHN/DrivingAI/pull/72) — Progresso: vozes PT-BR, ES-ES e EN-GB a 95 %
+- 2026-12-20 · [#62](https://github.com/DiogoMonteiroHN/DrivingAI/pull/62) — Vozes: amostras e frases marcadas aprovadas pelo Diogo
+- 2026-12-20 · [#65](https://github.com/DiogoMonteiroHN/DrivingAI/pull/65) — Passo 1.12: áudio, volante e firewall
+- 2026-12-20 · [#69](https://github.com/DiogoMonteiroHN/DrivingAI/pull/69) — EM-CURSO: pedido à Conta B sobre o PR #68; estado da Conta A
+- 2026-12-20 · [#67](https://github.com/DiogoMonteiroHN/DrivingAI/pull/67) — Passo 2.4: página A minha licença
+- 2026-12-20 · [#66](https://github.com/DiogoMonteiroHN/DrivingAI/pull/66) — Passo 2.6: comparações da equipa
+- 2026-12-20 · [#64](https://github.com/DiogoMonteiroHN/DrivingAI/pull/64) — Coordenação: a Conta A distribui o trabalho; tarefas para a Conta B
+- 2026-12-20 · [#63](https://github.com/DiogoMonteiroHN/DrivingAI/pull/63) — Regras para duas contas ao mesmo tempo (DUAS-CONTAS.md, EM-CURSO.md)
+- 2026-12-20 · [#60](https://github.com/DiogoMonteiroHN/DrivingAI/pull/60) — ESTADO: originais das vozes guardados no repositório privado
+- 2026-12-20 · [#61](https://github.com/DiogoMonteiroHN/DrivingAI/pull/61) — Progresso: mapa da pista (2.3 a 85 %) e O meu progresso (2.6 a 70 %)
 - 2026-12-20 · [#58](https://github.com/DiogoMonteiroHN/DrivingAI/pull/58) — Passo 2.3 (parte 5): mapa da pista
 - 2026-12-20 · [#59](https://github.com/DiogoMonteiroHN/DrivingAI/pull/59) — Passo 2.6: página O meu progresso
 - 2026-12-20 · [#57](https://github.com/DiogoMonteiroHN/DrivingAI/pull/57) — Vozes: PT-BR, ES-ES e EN-GB completas (670 frases cada) e ativas
@@ -174,14 +185,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#31](https://github.com/DiogoMonteiroHN/DrivingAI/pull/31) — Passo 11 (parte 2): a app mostra quanto o LapsMate gasta (CPU/RAM)
 - 2026-12-20 · [#35](https://github.com/DiogoMonteiroHN/DrivingAI/pull/35) — Progresso e estado do projeto (20/12)
 - 2026-12-20 · [#33](https://github.com/DiogoMonteiroHN/DrivingAI/pull/33) — Passo 2.3: esqueleto do site (4 línguas, CSP com nonce, tema)
-- 2026-12-20 · [#20](https://github.com/DiogoMonteiroHN/DrivingAI/pull/20) — Passo 7 (partes 3–4): voz na app com Opus + Passo 10 (parte 2): modos de condução + Reportar problema
-- 2026-12-20 · [#30](https://github.com/DiogoMonteiroHN/DrivingAI/pull/30) — Passo 2.8 (parte 1): biblioteca da comunidade
-- 2026-12-20 · [#29](https://github.com/DiogoMonteiroHN/DrivingAI/pull/29) — Super Admin → Países: abrir e fechar países e zonas (com 2FA)
-- 2026-12-20 · [#24](https://github.com/DiogoMonteiroHN/DrivingAI/pull/24) — Passo 2.2 (parte 1): ficheiro de cada volta para a cloud (lapfile)
-- 2026-12-20 · [#28](https://github.com/DiogoMonteiroHN/DrivingAI/pull/28) — Passo 2.6 (parte 1): histórico por piloto e por equipa
-- 2026-12-20 · [#27](https://github.com/DiogoMonteiroHN/DrivingAI/pull/27) — Passo 2.4 (parte 1): licença do piloto — motor e tabelas
-- 2026-12-20 · [#22](https://github.com/DiogoMonteiroHN/DrivingAI/pull/22) — Passo 11 (parte 1): orçamento de CPU e RAM do agente no CI
-- 2026-12-20 · [#26](https://github.com/DiogoMonteiroHN/DrivingAI/pull/26) — Registo do piloto: função no servidor (morada validada sem corrida, CORS, limites)
-- 2026-12-20 · [#25](https://github.com/DiogoMonteiroHN/DrivingAI/pull/25) — Passo 2.7: morada e número fiscal validados sem custos (ViaCEP, Photon, VIES, BrasilAPI)
-- 2026-12-20 · [#23](https://github.com/DiogoMonteiroHN/DrivingAI/pull/23) — Passo 2.1: esquema Supabase com RLS e Storage testados + validação fiscal
-- 2026-12-20 · [#21](https://github.com/DiogoMonteiroHN/DrivingAI/pull/21) — Passo 12 (parte 2): placa gráfica e codificador de vídeo na verificação do PC

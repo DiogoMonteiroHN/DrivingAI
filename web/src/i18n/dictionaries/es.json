@@ -138,7 +138,7 @@
       },
       "microsetores": {
         "titulo": "Microsectores",
-        "texto": "La pista dividida en {n} tramos iguales, desde la línea de meta. En la fila «Mejor», el mejor tiempo de cada tramo en esta sesión; en cada vuelta, cuánto quedó por detrás (0.000 en morado es el mejor).",
+        "texto": "La pista dividida en {n} tramos iguales, desde la línea de meta. En la fila «Mejor», el mejor tiempo de cada tramo en esta sesión; en cada vuelta, cuánto se quedó por detrás (0.000 en morado es el mejor).",
         "ideal": "Vuelta ideal",
         "idealTexto": "La suma de los mejores microsectores: {d} respecto a tu mejor vuelta con microsectores medidos.",
         "melhor": "Mejor",
@@ -161,6 +161,7 @@
       "sessoes": "Sesiones",
       "progresso": "Progreso",
       "equipa": "Equipo",
+      "licenca": "Licencia",
       "pcs": "PC",
       "ligar": "Vincular un PC"
     },
@@ -201,7 +202,7 @@
     },
     "equipa": {
       "titulo": "Mi equipo",
-      "texto": "En cada circuito, los compañeros por su mejor vuelta del periodo. De cada compañero solo cuenta lo que ha hecho desde que estáis los dos en el equipo.",
+      "texto": "En cada circuito, los compañeros ordenados por su mejor vuelta del periodo. De cada compañero solo cuenta lo que ha hecho desde que estáis los dos en el equipo.",
       "equipaRotulo": "Equipo",
       "periodos": {
         "week": "Esta semana",
@@ -210,7 +211,7 @@
       },
       "erro": "No se ha podido mostrar el equipo. Inténtalo de nuevo.",
       "semEquipa": "Todavía no estás en ningún equipo. Los equipos forman parte del plan Equipo.",
-      "nenhum": "Nadie del equipo tiene todavía vueltas válidas en {periodo}.",
+      "nenhum": "Nadie del equipo tiene todavía vueltas válidas en este periodo ({periodo}).",
       "posicao": "Pos.",
       "piloto": "Piloto",
       "melhor": "Mejor vuelta",
@@ -219,6 +220,39 @@
       "tu": "tú",
       "nota": "Solo vueltas válidas con el tiempo oficial del juego. Periodos en hora UTC (semanas de lunes a domingo); la fecha de cada sesión es la hora a la que llegó a la nube.",
       "incompleta": "La lista es demasiado larga y está incompleta: elige un periodo más corto."
+    },
+    "licenca": {
+      "titulo": "Mi licencia",
+      "erro": "No se ha podido mostrar tu licencia. Inténtalo de nuevo.",
+      "semLicenca": "Todavía no tienes licencia. Empiezas en Kart. El cálculo a partir de las carreras que grabas se está preparando.",
+      "nivelAtual": "Tu nivel",
+      "pontos": "Puntos",
+      "seguranca": "Seguridad",
+      "ritmo": "Ritmo",
+      "consistencia": "Regularidad",
+      "corridasLimpas": "Carreras limpias",
+      "semDados": "todavía sin datos",
+      "paraSubir": "Para el siguiente nivel ({nivel}):",
+      "faltaPontos": "faltan {n} puntos",
+      "faltaSeguranca": "seguridad mínima {min} (tienes {tens})",
+      "faltaKm": "faltan km de carrera para medir la seguridad",
+      "faltaCorridas": "faltan {n} carreras limpias",
+      "quaseLa": "ya cumples los requisitos: el servidor actualiza el nivel",
+      "topo": "Estás en lo más alto de la escalera.",
+      "escada": "La escalera",
+      "nivel": "Nivel",
+      "segurancaMin": "Seguridad mínima",
+      "tuEstas": "estás aquí",
+      "niveis": {
+        "kart": "Kart",
+        "iniciacao": "Iniciación",
+        "nacional": "Nacional",
+        "internacional-c": "Internacional C",
+        "internacional-b": "Internacional B",
+        "internacional-a": "Internacional A",
+        "elite": "Licencia Élite"
+      },
+      "nota": "Valores provisionales: los puntos y los requisitos se ajustarán durante la beta. La licencia es privada: solo la ves tú. Solo cuenta lo que grabas con LapsMate."
     }
   }
 }

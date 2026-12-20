@@ -87,6 +87,7 @@ struct CheckView {
 #[tauri::command]
 async fn verificar(agent: State<'_, Arc<Agent>>) -> Result<Vec<CheckView>, ()> {
     let voice = agent.voice_checks();
+    let heard = agent.game_heard();
     let dir = data_dir();
     let checks = tauri::async_runtime::spawn_blocking(move || {
         drivingai_syscheck::run(&drivingai_syscheck::Options {
@@ -97,13 +98,15 @@ async fn verificar(agent: State<'_, Arc<Agent>>) -> Result<Vec<CheckView>, ()> {
             voice_dir: None,
             data_dir: &dir,
             cloud: None,
+            game_heard: Some(heard),
         })
     })
     .await
     .unwrap_or_default();
     let mut out: Vec<CheckView> = checks
         .into_iter()
-        .filter(|c| !matches!(c.id, "udp" | "live" | "voice"))
+        // A saída de som vem do altifalante da app (voice_checks), que já a tem aberta.
+        .filter(|c| !matches!(c.id, "udp" | "live" | "voice" | "audio"))
         .map(|c| CheckView {
             titulo: c.title,
             estado: c.status.label(),
@@ -292,7 +295,12 @@ fn main() {
         "app",
         format!("arranque (versão {})", env!("CARGO_PKG_VERSION")),
     );
-    let agent = Agent::start(log.clone(), voice_dir(), VOICE_LANG);
+    let agent = Agent::start(
+        log.clone(),
+        voice_dir(),
+        VOICE_LANG,
+        Some(data_dir().join("preferencias.txt")),
+    );
     let conta = conta::Conta::new(log.clone());
     if let Some(tx) = voltas::iniciar(log.clone(), conta.clone()) {
         agent.set_lap_sink(tx);
@@ -359,6 +367,7 @@ fn main() {
                 if let RunEvent::Exit = event {
                     // A última volta fechada segue para a fila (sem esperar).
                     agent_exit.flush_laps();
+                    agent_exit.save_prefs_now();
                     voltas::esperar_fila(Duration::from_millis(800));
                     log_exit.info("app", "saída");
                     let _ = log_exit.flush_to_disk(&data_dir());

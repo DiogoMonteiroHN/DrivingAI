@@ -127,9 +127,42 @@ pub enum Topic {
 }
 
 impl Topic {
+    pub const ALL: [Topic; 10] = [
+        Topic::Braking,
+        Topic::CornerSpeed,
+        Topic::Throttle,
+        Topic::Gears,
+        Topic::Energy,
+        Topic::Tyres,
+        Topic::Fuel,
+        Topic::Gaps,
+        Topic::Safety,
+        Topic::TrackLimits,
+    ];
+
     /// Temas que o piloto não pode silenciar.
     pub fn mandatory(self) -> bool {
         matches!(self, Topic::Safety | Topic::TrackLimits)
+    }
+
+    /// Identificador estável (ficheiro de preferências, perfil na cloud).
+    pub fn id(self) -> &'static str {
+        match self {
+            Topic::Braking => "travagem",
+            Topic::CornerSpeed => "velocidade-curva",
+            Topic::Throttle => "acelerador",
+            Topic::Gears => "mudancas",
+            Topic::Energy => "energia",
+            Topic::Tyres => "pneus",
+            Topic::Fuel => "combustivel",
+            Topic::Gaps => "diferencas",
+            Topic::Safety => "seguranca",
+            Topic::TrackLimits => "limites-pista",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|t| t.id() == id)
     }
 }
 
@@ -172,7 +205,88 @@ pub enum PrefChange {
     NotUnderstood,
 }
 
+/// Tamanho máximo do ficheiro de preferências (o resto ignora-se).
+pub const MAX_PREFS_TEXT: usize = 4096;
+
 impl DriverPrefs {
+    /// Para guardar no PC (e, mais tarde, no perfil): linhas `chave=valor`. O modo de
+    /// condução não vai (segue a sessão, a menos que o piloto o escolha nessa sessão).
+    pub fn to_text(&self) -> String {
+        let muted: Vec<&str> = self.muted.iter().map(|t| t.id()).collect();
+        format!(
+            "versao=1\nquando={}\ndetalhe={}\ncurvas={}\ncalados={}\nvoz_velocidade={}\nvoz_volume={}\n",
+            match self.timing {
+                CallTiming::AfterCorner => "depois",
+                CallTiming::BeforeCorner => "antes",
+            },
+            match self.detail {
+                Detail::Minimal => "minimo",
+                Detail::Normal => "normal",
+                Detail::Full => "completo",
+            },
+            u8::from(self.speak_in_corners),
+            muted.join(","),
+            self.voice_rate_pct,
+            self.voice_volume_pct,
+        )
+    }
+
+    /// Lê o que [`Self::to_text`] escreveu. Parte do padrão e só aplica valores válidos
+    /// (um ficheiro estragado ou de outra versão nunca impede a app de arrancar). Os temas
+    /// de segurança nunca ficam calados.
+    pub fn from_text(text: &str) -> Self {
+        let mut p = Self::default();
+        let text = match text.char_indices().nth(MAX_PREFS_TEXT) {
+            Some((i, _)) => &text[..i],
+            None => text,
+        };
+        for line in text.lines().take(32) {
+            let Some((k, v)) = line.split_once('=') else {
+                continue;
+            };
+            let v = v.trim();
+            match k.trim() {
+                "quando" => match v {
+                    "depois" => p.timing = CallTiming::AfterCorner,
+                    "antes" => p.timing = CallTiming::BeforeCorner,
+                    _ => {}
+                },
+                "detalhe" => match v {
+                    "minimo" => p.detail = Detail::Minimal,
+                    "normal" => p.detail = Detail::Normal,
+                    "completo" => p.detail = Detail::Full,
+                    _ => {}
+                },
+                "curvas" => match v {
+                    "0" => p.speak_in_corners = false,
+                    "1" => p.speak_in_corners = true,
+                    _ => {}
+                },
+                "calados" => {
+                    for t in v
+                        .split(',')
+                        .take(Topic::ALL.len())
+                        .filter_map(Topic::from_id)
+                    {
+                        p.mute(t);
+                    }
+                }
+                "voz_velocidade" => {
+                    if let Ok(n) = v.parse::<u8>() {
+                        p.voice_rate_pct = n.clamp(80, 150);
+                    }
+                }
+                "voz_volume" => {
+                    if let Ok(n) = v.parse::<u8>() {
+                        p.voice_volume_pct = n.min(100);
+                    }
+                }
+                _ => {}
+            }
+        }
+        p
+    }
+
     /// Máximo de conselhos de curva por volta, conforme o detalhe.
     pub fn max_corner_calls_per_lap(&self) -> usize {
         let n: usize = match self.detail {
@@ -577,6 +691,57 @@ fn normalize(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn prefs_survive_a_restart_and_bad_files_never_break_the_app() {
+        let mut p = DriverPrefs {
+            timing: CallTiming::BeforeCorner,
+            detail: Detail::Full,
+            speak_in_corners: true,
+            voice_rate_pct: 120,
+            voice_volume_pct: 55,
+            mode: DrivingMode::Race,
+            ..DriverPrefs::default()
+        };
+        p.mute(Topic::Gears);
+        p.mute(Topic::Fuel);
+        let lida = DriverPrefs::from_text(&p.to_text());
+        // Tudo menos o modo (segue a sessão).
+        assert_eq!(lida.mode, DrivingMode::default());
+        assert_eq!(
+            DriverPrefs {
+                mode: p.mode,
+                ..lida
+            },
+            p
+        );
+        // Estragado, vazio ou de outra versão: o padrão, sem pânico.
+        assert_eq!(DriverPrefs::from_text(""), DriverPrefs::default());
+        assert_eq!(
+            DriverPrefs::from_text("\u{0}lixo\n==\n"),
+            DriverPrefs::default()
+        );
+        let estranho = DriverPrefs::from_text(
+            "voz_velocidade=999\nvoz_volume=250\ndetalhe=tudo\ncalados=seguranca,limites-pista,xyz,pneus\n",
+        );
+        // 999 não é um u8: a velocidade fica no padrão; 250 é, e o volume corta para 100.
+        assert_eq!(
+            estranho.voice_rate_pct,
+            DriverPrefs::default().voice_rate_pct
+        );
+        assert_eq!(estranho.voice_volume_pct, 100);
+        assert_eq!(estranho.detail, Detail::Normal);
+        // Segurança e limites de pista nunca ficam calados.
+        assert!(!estranho.is_muted(Topic::Safety));
+        assert!(!estranho.is_muted(Topic::TrackLimits));
+        assert!(estranho.is_muted(Topic::Tyres));
+        // Ficheiro enorme: lê-se só o princípio, sem rebentar.
+        let enorme = format!("voz_volume=10\n{}", "x".repeat(1_000_000));
+        assert_eq!(DriverPrefs::from_text(&enorme).voice_volume_pct, 10);
+        for t in Topic::ALL {
+            assert_eq!(Topic::from_id(t.id()), Some(t));
+        }
+    }
 
     #[test]
     fn timing_by_voice() {
