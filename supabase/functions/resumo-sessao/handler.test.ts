@@ -10,7 +10,7 @@ const resumo = {
   voltas_apagadas: 0, adversarios: 19, terminou: true,
 };
 
-function deps(o: { user?: string | null; estado?: string; tipo?: string; guardar?: string } = {}) {
+function deps(o: { user?: string | null; estado?: string; tipo?: string; guardar?: string; voltas?: number } = {}) {
   const gravados: Guardado[] = [];
   const licencas: unknown[] = [];
   return {
@@ -18,14 +18,21 @@ function deps(o: { user?: string | null; estado?: string; tipo?: string; guardar
     gravados,
     d: {
       piloto: async () => (o.user === undefined ? "u1" : o.user),
-      sessao: async () => ({ estado: o.estado ?? "ok", tipo: o.tipo ?? "corrida", voltas_validas: 12 }),
-      guardar: async (_u: string, _s: string, r: unknown, eventos: string[]) => {
+      sessao: async () => ({
+        estado: o.estado ?? "ok",
+        tipo: o.tipo ?? "corrida",
+        voltas_validas: o.voltas ?? 12,
+        voltas_total: o.voltas ?? 12,
+      }),
+      guardar: async (_u: string, _s: string, tipo: string, r: unknown, eventos: string[], pontos: number[]) => {
         if (o.guardar && o.guardar !== "ok") return o.guardar;
-        gravados.push({ ...(r as typeof resumo), dia: "2026-12-20", tipo: o.tipo ?? "corrida", eventos });
+        assert.equal(pontos.length, eventos.length);
+        gravados.push({ ...(r as typeof resumo), dia: "2026-12-20", tipo, eventos });
         return "ok";
       },
-      resumos: async () => gravados,
-      gravarLicenca: async (_u: string, l: unknown) => {
+      resumos: async () => ({ lista: gravados, ate: gravados.length }),
+      hoje: () => "2026-12-20",
+      gravarLicenca: async (_u: string, _ate: number, l: unknown) => {
         licencas.push(l);
       },
     },
@@ -49,12 +56,32 @@ test("recusas pela ordem certa, sem gravar nada", async () => {
     [{}, { session_id: SID, resumo: { ...resumo, km: -1 } }, 400],
     [{ estado: "sessao" }, { session_id: SID, resumo }, 404],
     [{ estado: "antiga" }, { session_id: SID, resumo }, 410],
-    [{ estado: "repetido" }, { session_id: SID, resumo }, 409],
     [{ guardar: "limite" }, { session_id: SID, resumo }, 429],
-    [{ guardar: "repetido" }, { session_id: SID, resumo }, 409],
+    [{ guardar: "antiga" }, { session_id: SID, resumo }, 410],
+    [{ guardar: "outra-coisa" }, { session_id: SID, resumo }, 404],
+    // km que as voltas gravadas não explicam (lavar a segurança com uma corrida falsa).
+    [{ voltas: 2 }, { session_id: SID, resumo: { ...resumo, km: 2_000 } }, 422],
+    [{ voltas: 0 }, { session_id: SID, resumo: { ...resumo, km: 0 } }, 422],
   ] as const) {
     const x = deps(o);
     assert.equal((await handle(body, x.d)).status, status, JSON.stringify(o));
     assert.equal(x.licencas.length, 0);
   }
+});
+
+test("resumo repetido (resposta perdida): não grava outra vez, mas recalcula a licença", async () => {
+  for (const o of [{ estado: "repetido" }, { guardar: "repetido" }]) {
+    const x = deps(o);
+    const r = await handle({ session_id: SID, resumo }, x.d);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.repetido, true);
+    assert.equal(x.licencas.length, 1);
+    assert.equal(x.gravados.length, 0);
+  }
+});
+
+test("corrida limpa exige voltas gravadas no servidor", async () => {
+  const x = deps({ voltas: 2 });
+  await handle({ session_id: SID, resumo: { ...resumo, km: 40 } }, x.d);
+  assert.deepEqual(x.gravados[0].eventos, []);
 });

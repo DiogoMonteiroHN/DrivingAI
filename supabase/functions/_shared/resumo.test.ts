@@ -1,7 +1,17 @@
 // node --experimental-strip-types --test supabase/functions/_shared/resumo.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { eventosDoResumo, type Guardado, licencaDe, MAX_POSITIVOS_DIA, type Resumo, validarResumo } from "./resumo.ts";
+import {
+  coerente,
+  eventosDoResumo,
+  type Guardado,
+  licencaDe,
+  MAX_POSITIVOS_DIA,
+  pontosQueContam,
+  positivosDoDia,
+  type Resumo,
+  validarResumo,
+} from "./resumo.ts";
 
 const limpo: Resumo = {
   km: 60,
@@ -31,16 +41,17 @@ test("validação: aceita o normal, recusa o impossível (sem corrigir em silên
 });
 
 test("eventos: corrida limpa só com distância, adversários e sem toques", () => {
-  const corrida = { tipo: "corrida", voltas_validas: 20 };
+  const corrida = { tipo: "corrida", voltas_validas: 20, voltas_total: 20 };
   assert.deepEqual(eventosDoResumo(limpo, corrida), ["corrida_limpa"]);
   assert.deepEqual(eventosDoResumo({ ...limpo, km: 5 }, corrida), [], "curta demais");
   assert.deepEqual(eventosDoResumo({ ...limpo, adversarios: 0 }, corrida), [], "a solo");
   assert.deepEqual(eventosDoResumo({ ...limpo, terminou: false }, corrida), [], "não terminou");
+  assert.deepEqual(eventosDoResumo(limpo, { ...corrida, voltas_validas: 2 }), [], "sem voltas gravadas");
   assert.deepEqual(eventosDoResumo({ ...limpo, contactos: 2 }, corrida), ["contacto", "contacto"]);
   assert.equal(eventosDoResumo({ ...limpo, contactos: 400 }, corrida).length, 10, "teto por sessão");
   // Treino: conta pelas voltas válidas que o servidor tem, não pelo que a app diz.
-  assert.deepEqual(eventosDoResumo(limpo, { tipo: "treino", voltas_validas: 5 }), ["treino_cumprido"]);
-  assert.deepEqual(eventosDoResumo(limpo, { tipo: "treino", voltas_validas: 4 }), []);
+  assert.deepEqual(eventosDoResumo(limpo, { tipo: "treino", voltas_validas: 5, voltas_total: 5 }), ["treino_cumprido"]);
+  assert.deepEqual(eventosDoResumo(limpo, { tipo: "treino", voltas_validas: 4, voltas_total: 9 }), []);
 });
 
 const dia = (d: string, tipo: string, eventos: string[], extra: Partial<Guardado> = {}): Guardado => ({
@@ -71,4 +82,29 @@ test("licença: segurança só com km de corrida; o nível sobe degrau a degrau"
   assert.equal(l.pontos, 60);
   assert.equal(l.corridas_limpas, 6);
   assert.equal(l.nivel, "iniciacao");
+});
+
+test("coerência: km que as voltas gravadas não explicam são recusados", () => {
+  assert.ok(coerente(limpo, { tipo: "corrida", voltas_validas: 10, voltas_total: 10 }));
+  assert.ok(!coerente({ ...limpo, km: 2_000 }, { tipo: "corrida", voltas_validas: 10, voltas_total: 10 }));
+  assert.ok(!coerente({ ...limpo, km: 0 }, { tipo: "corrida", voltas_validas: 0, voltas_total: 0 }), "corrida sem voltas");
+  assert.ok(coerente({ ...limpo, km: 0 }, { tipo: "treino", voltas_validas: 0, voltas_total: 0 }));
+});
+
+test("pontos que contam: o histórico bate com o total (limite diário)", () => {
+  assert.deepEqual(pontosQueContam(["corrida_limpa", "contacto"], 0), [10, -4]);
+  assert.deepEqual(pontosQueContam(["corrida_limpa", "treino_cumprido"], 25), [0, 3]);
+  const hoje = [dia("2026-12-20", "corrida", ["corrida_limpa"]), dia("2026-12-20", "corrida", ["corrida_limpa", "lixo"])];
+  assert.equal(positivosDoDia(hoje, "2026-12-20"), 20);
+  assert.equal(positivosDoDia(hoje, "2026-12-19"), 0);
+  // Treino e corrida no mesmo dia partilham o limite; eventos desconhecidos valem 0.
+  const misto = [
+    dia("2026-12-20", "treino", ["treino_cumprido", "xyz"]),
+    dia("2026-12-20", "corrida", ["corrida_limpa"]),
+    dia("2026-12-20", "corrida", ["corrida_limpa"]),
+    dia("2026-12-20", "corrida", ["corrida_limpa"]),
+  ];
+  const l = licencaDe(misto);
+  assert.equal(l.pontos, 23 + 0, "3 + 10 + 10 = 23; a terceira corrida passava os 30");
+  assert.equal(l.corridas_limpas, 2);
 });

@@ -28,13 +28,16 @@ insert into public.sessions (id, user_id, jogo, ano_regras, pista, carro, tipo_s
 insert into public.laps (session_id, user_id, numero, tempo_ms, valida) values
   ('00000000-0000-0000-0000-00000000e102', '00000000-0000-0000-0000-0000000000e1', 1, 90000, true),
   ('00000000-0000-0000-0000-00000000e102', '00000000-0000-0000-0000-0000000000e1', 2, 90100, true),
-  ('00000000-0000-0000-0000-00000000e102', '00000000-0000-0000-0000-0000000000e1', 3, 80000, false);
+  ('00000000-0000-0000-0000-00000000e102', '00000000-0000-0000-0000-0000000000e1', 3, 80000, false),
+  -- Voltas implausíveis (1 ms) ou sem tempo não contam como válidas.
+  ('00000000-0000-0000-0000-00000000e102', '00000000-0000-0000-0000-0000000000e1', 4, 1, true),
+  ('00000000-0000-0000-0000-00000000e102', '00000000-0000-0000-0000-0000000000e1', 5, null, true);
 
 -- Pilotos não chamam as funções nem escrevem resumos.
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000e1');
 do $$ begin
-  assert pg_temp.fails($q$select public.guardar_resumo('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-00000000e101', '{}', '{}')$q$);
-  assert pg_temp.fails($q$select public.gravar_licenca('00000000-0000-0000-0000-0000000000e1', 'elite', 999, 100, 99)$q$);
+  assert pg_temp.fails($q$select public.guardar_resumo('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-00000000e101', 'corrida', '{}', '{}', '{}')$q$);
+  assert pg_temp.fails($q$select public.gravar_licenca('00000000-0000-0000-0000-0000000000e1', 999, 'elite', 999, 100, 99)$q$);
   assert pg_temp.fails($q$select public.resumos_para_licenca('00000000-0000-0000-0000-0000000000e1')$q$);
   assert pg_temp.fails($q$insert into public.session_summaries (user_id, tipo, km, incidentes, contactos, saidas_pista, acidentes_causados, penalizacoes, voltas_apagadas, adversarios, terminou, eventos)
     values ('00000000-0000-0000-0000-0000000000e1', 'corrida', 50, 0, 0, 0, 0, 0, 0, 10, true, '{corrida_limpa}')$q$);
@@ -43,26 +46,47 @@ reset role;
 
 set local role service_role;
 do $$
-declare r record;
+declare r record; i int;
   resumo jsonb := '{"km": 62.4, "incidentes": 0, "contactos": 1, "saidas_pista": 2, "acidentes_causados": 0, "penalizacoes": 0, "voltas_apagadas": 1, "adversarios": 19, "terminou": true}';
+  u1 uuid := '00000000-0000-0000-0000-0000000000e1';
+  corrida uuid := '00000000-0000-0000-0000-00000000e101';
 begin
-  -- O tipo e as voltas válidas vêm da base de dados.
-  select * into r from public.sessao_para_resumo('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-00000000e102');
-  assert r.estado = 'ok' and r.tipo = 'treino' and r.voltas_validas = 2, format('%s', r);
-  -- Sessão de outro piloto (ou inexistente): recusada.
-  assert (select estado from public.sessao_para_resumo('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-00000000e101')) = 'sessao';
-  assert public.guardar_resumo('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-00000000e101', resumo, '{contacto}') = 'sessao';
-  -- Uma vez por sessão.
-  assert public.guardar_resumo('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-00000000e101', resumo, '{contacto,volta_apagada}') = 'ok';
-  assert public.guardar_resumo('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-00000000e101', resumo, '{contacto}') = 'repetido';
-  assert (select estado from public.sessao_para_resumo('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-00000000e101')) = 'repetido';
-  assert (select tipo from public.session_summaries where session_id = '00000000-0000-0000-0000-00000000e101') = 'corrida';
-  assert (select count(*) from public.license_events where user_id = '00000000-0000-0000-0000-0000000000e1') = 2;
-  -- Para recalcular: os resumos, por ordem.
-  assert jsonb_array_length(public.resumos_para_licenca('00000000-0000-0000-0000-0000000000e1')) = 1;
-  assert (public.resumos_para_licenca('00000000-0000-0000-0000-0000000000e1') -> 0 ->> 'km')::numeric = 62.4;
-  perform public.gravar_licenca('00000000-0000-0000-0000-0000000000e1', 'kart', -5, null, 0);
-  assert (select pontos from public.licenses where user_id = '00000000-0000-0000-0000-0000000000e1') = 0, 'nunca negativo';
+  -- O tipo e as voltas vêm da base de dados (voltas de 1 ms ou sem tempo não contam).
+  select * into r from public.sessao_para_resumo(u1, '00000000-0000-0000-0000-00000000e102');
+  assert r.estado = 'ok' and r.tipo = 'treino' and r.voltas_validas = 2 and r.voltas_total = 5, format('%s', r);
+  -- Sessão de outro piloto ou inexistente: recusada.
+  assert (select estado from public.sessao_para_resumo('00000000-0000-0000-0000-0000000000e2', corrida)) = 'sessao';
+  assert (select estado from public.sessao_para_resumo(u1, '00000000-0000-0000-0000-00000000ffff')) = 'sessao';
+  assert public.guardar_resumo('00000000-0000-0000-0000-0000000000e2', corrida, 'corrida', resumo, '{contacto}', '{-4}') = 'sessao';
+  -- O tipo mudou desde que os eventos foram calculados: recusado.
+  assert public.guardar_resumo(u1, corrida, 'treino', resumo, '{treino_cumprido}', '{3}') = 'sessao';
+  -- Eventos e pontos têm de bater.
+  assert public.guardar_resumo(u1, corrida, 'corrida', resumo, '{contacto}', '{}') = 'sessao';
+  -- Uma vez por sessão; os pontos guardados são os que vieram (depois do limite diário).
+  assert public.guardar_resumo(u1, corrida, 'corrida', resumo, '{contacto,volta_apagada}', '{-4,-1}') = 'ok';
+  assert public.guardar_resumo(u1, corrida, 'corrida', resumo, '{contacto}', '{-4}') = 'repetido';
+  assert (select estado from public.sessao_para_resumo(u1, corrida)) = 'repetido';
+  assert (select tipo from public.session_summaries where session_id = corrida) = 'corrida';
+  assert (select sum(pontos) from public.license_events where user_id = u1) = -5;
+  -- Para recalcular: os resumos, por ordem, e o id do último.
+  assert jsonb_array_length(public.resumos_para_licenca(u1) -> 'lista') = 1;
+  assert (public.resumos_para_licenca(u1) -> 'lista' -> 0 ->> 'km')::numeric = 62.4;
+  assert (public.resumos_para_licenca(u1) ->> 'ate')::bigint > 0;
+  -- A licença nunca fica negativa e um cálculo mais velho não substitui um mais novo.
+  perform public.gravar_licenca(u1, 5, 'kart', -5, null, 0);
+  assert (select pontos from public.licenses where user_id = u1) = 0, 'nunca negativo';
+  perform public.gravar_licenca(u1, 9, 'iniciacao', 40, 90, 3);
+  perform public.gravar_licenca(u1, 7, 'kart', 10, 90, 1);
+  assert (select nivel from public.licenses where user_id = u1) = 'iniciacao', 'o cálculo velho não ganha';
+  -- Sessão antiga (mais de 2 dias): recusada nas duas funções.
+  update public.sessions set created_at = now() - interval '3 days' where id = '00000000-0000-0000-0000-00000000e102';
+  assert (select estado from public.sessao_para_resumo(u1, '00000000-0000-0000-0000-00000000e102')) = 'antiga';
+  assert public.guardar_resumo(u1, '00000000-0000-0000-0000-00000000e102', 'treino', resumo, '{}', '{}') = 'antiga';
+  -- No máximo 40 pedidos por dia (este piloto já fez 5 acima).
+  for i in 1..35 loop
+    perform public.guardar_resumo(u1, corrida, 'corrida', resumo, '{}', '{}');
+  end loop;
+  assert public.guardar_resumo(u1, corrida, 'corrida', resumo, '{}', '{}') = 'limite';
 end $$;
 reset role;
 

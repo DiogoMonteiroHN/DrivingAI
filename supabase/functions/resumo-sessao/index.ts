@@ -65,15 +65,17 @@ Deno.serve(async (req) => {
       async sessao(user, session) {
         const { data, error } = await admin.rpc("sessao_para_resumo", { p_user: user, p_session: session }).single();
         if (error) throw new Error(error.code ?? "bd");
-        const s = data as { estado: string; tipo: string | null; voltas_validas: number | null };
-        return { estado: s.estado, tipo: s.tipo ?? "", voltas_validas: s.voltas_validas ?? 0 };
+        const s = data as { estado: string; tipo: string | null; voltas_validas: number | null; voltas_total: number | null };
+        return { estado: s.estado, tipo: s.tipo ?? "", voltas_validas: s.voltas_validas ?? 0, voltas_total: s.voltas_total ?? 0 };
       },
-      async guardar(user, session, resumo, eventos) {
+      async guardar(user, session, tipo, resumo, eventos, pontos) {
         const { data, error } = await admin.rpc("guardar_resumo", {
           p_user: user,
           p_session: session,
+          p_tipo: tipo,
           p_resumo: resumo,
           p_eventos: eventos,
+          p_pontos: pontos,
         });
         if (error) throw new Error(error.code ?? "bd");
         return typeof data === "string" ? data : "erro";
@@ -81,11 +83,17 @@ Deno.serve(async (req) => {
       async resumos(user) {
         const { data, error } = await admin.rpc("resumos_para_licenca", { p_user: user });
         if (error) throw new Error(error.code ?? "bd");
-        return (Array.isArray(data) ? data : []) as Guardado[];
+        const d = (data ?? {}) as { lista?: unknown; ate?: unknown };
+        return {
+          lista: (Array.isArray(d.lista) ? d.lista : []) as Guardado[],
+          ate: typeof d.ate === "number" ? d.ate : 0,
+        };
       },
-      async gravarLicenca(user, l) {
+      hoje: () => new Date().toISOString().slice(0, 10),
+      async gravarLicenca(user, ate, l) {
         const { error } = await admin.rpc("gravar_licenca", {
           p_user: user,
+          p_ate: ate,
           p_nivel: l.nivel,
           p_pontos: l.pontos,
           p_seguranca: l.seguranca,

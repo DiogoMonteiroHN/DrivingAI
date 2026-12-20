@@ -32,7 +32,7 @@ create policy "resumos: o próprio lê" on public.session_summaries for select t
 
 -- O que a base de dados sabe da sessão (o tipo e as voltas não vêm da app).
 create function public.sessao_para_resumo(p_user uuid, p_session uuid)
-returns table (estado text, tipo text, voltas_validas int)
+returns table (estado text, tipo text, voltas_validas int, voltas_total int)
 language sql stable security definer set search_path = '' as $$
   select
     case
@@ -42,14 +42,22 @@ language sql stable security definer set search_path = '' as $$
       else 'ok'
     end,
     s.tipo_sessao,
-    (select count(*)::int from public.laps l where l.session_id = s.id and l.valida and l.tempo_ms is not null)
+    -- Voltas com tempo plausível (≥ 20 s): voltas de 1 ms escritas à mão não contam.
+    (select count(*)::int from public.laps l
+      where l.session_id = s.id and l.valida and l.tempo_ms >= 20000),
+    (select count(*)::int from public.laps l where l.session_id = s.id)
   from (select 1) um
   left join public.sessions s on s.id = p_session
 $$;
 
--- Guarda o resumo e os eventos (uma vez por sessão; no máximo 40 resumos por dia).
--- Conta antes de verificar (a contagem não se desfaz) e devolve em vez de levantar erro.
-create function public.guardar_resumo(p_user uuid, p_session uuid, p_resumo jsonb, p_eventos text[])
+-- Guarda o resumo e os eventos (uma vez por sessão; no máximo 40 pedidos por dia).
+-- Conta antes de verificar e devolve em vez de levantar erro (um `return` não desfaz a
+-- contagem; um erro inesperado desfaz tudo, contagem incluída). `p_tipo` é o tipo com que
+-- os eventos foram calculados: se o piloto o mudou entretanto, recusa. `p_pontos` são os
+-- pontos de cada evento depois do limite diário (calculados no servidor, em resumo.ts).
+create function public.guardar_resumo(
+  p_user uuid, p_session uuid, p_tipo text, p_resumo jsonb, p_eventos text[], p_pontos int[]
+)
 returns text
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -59,8 +67,13 @@ begin
   if not public.subir_limite('resumo:' || p_user::text, interval '1 day', 40) then
     return 'limite';
   end if;
-  select * into s from public.sessions where id = p_session and user_id = p_user;
-  if not found then
+  if coalesce(cardinality(p_eventos), 0) <> coalesce(cardinality(p_pontos), 0)
+     or exists (select 1 from unnest(p_pontos) p where p is null or p not between -100 and 100) then
+    return 'sessao';
+  end if;
+  -- Trancada até ao fim: o tipo não muda entre a verificação e a gravação.
+  select * into s from public.sessions where id = p_session and user_id = p_user for update;
+  if not found or s.tipo_sessao is distinct from p_tipo then
     return 'sessao';
   end if;
   if s.created_at < now() - interval '2 days' then
@@ -83,41 +96,47 @@ begin
   end if;
   -- O histórico que o piloto vê (a licença conta pelo resumo, não por estas linhas).
   insert into public.license_events (user_id, session_id, tipo, pontos)
-  select p_user, p_session, e, case e
-      when 'corrida_limpa' then 10 when 'treino_cumprido' then 3 when 'incidente_causado' then -15
-      when 'contacto' then -4 when 'volta_apagada' then -1 when 'penalizacao' then -6 end
-  from unnest(p_eventos) e
-  where e in ('corrida_limpa', 'treino_cumprido', 'incidente_causado', 'contacto', 'volta_apagada', 'penalizacao');
+  select p_user, p_session, e.tipo, e.pontos
+  from unnest(p_eventos, p_pontos) as e (tipo, pontos)
+  where e.tipo in ('corrida_limpa', 'treino_cumprido', 'incidente_causado', 'contacto', 'volta_apagada', 'penalizacao');
   return 'ok';
 end $$;
 
--- Todos os resumos do piloto, por ordem, para recalcular a licença.
+-- Todos os resumos do piloto, por ordem, e o id do último (para a licença não voltar atrás
+-- quando dois pedidos se cruzam).
 create function public.resumos_para_licenca(p_user uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_object(
+  select jsonb_build_object('ate', coalesce(max(r.id), 0), 'lista', coalesce(jsonb_agg(jsonb_build_object(
     'dia', to_char(r.criado_em at time zone 'UTC', 'YYYY-MM-DD'),
     'tipo', r.tipo, 'km', r.km, 'incidentes', r.incidentes, 'contactos', r.contactos,
     'saidas_pista', r.saidas_pista, 'acidentes_causados', r.acidentes_causados,
     'penalizacoes', r.penalizacoes, 'eventos', to_jsonb(r.eventos)
-  ) order by r.criado_em, r.id), '[]'::jsonb)
+  ) order by r.criado_em, r.id), '[]'::jsonb))
   from public.session_summaries r where r.user_id = p_user
 $$;
 
--- Grava a licença calculada (só o servidor).
-create function public.gravar_licenca(p_user uuid, p_nivel text, p_pontos int, p_seguranca int, p_corridas int)
+-- Até que resumo a licença guardada foi calculada (um cálculo mais velho não a substitui).
+alter table public.licenses add column resumo_ate bigint not null default 0;
+
+-- Grava a licença calculada (só o servidor), se não for mais velha do que a que lá está.
+create function public.gravar_licenca(
+  p_user uuid, p_ate bigint, p_nivel text, p_pontos int, p_seguranca int, p_corridas int
+)
 returns void
 language sql security definer set search_path = '' as $$
-  insert into public.licenses (user_id, nivel, pontos, seguranca, corridas_limpas, atualizado_em)
-  values (p_user, p_nivel, greatest(p_pontos, 0), p_seguranca, greatest(p_corridas, 0), now())
+  insert into public.licenses (user_id, nivel, pontos, seguranca, corridas_limpas, resumo_ate, atualizado_em)
+  values (p_user, p_nivel, greatest(p_pontos, 0), p_seguranca, greatest(p_corridas, 0), p_ate, now())
   on conflict (user_id) do update set nivel = excluded.nivel, pontos = excluded.pontos,
-    seguranca = excluded.seguranca, corridas_limpas = excluded.corridas_limpas, atualizado_em = now()
+    seguranca = excluded.seguranca, corridas_limpas = excluded.corridas_limpas,
+    resumo_ate = excluded.resumo_ate, atualizado_em = now()
+  where public.licenses.resumo_ate <= excluded.resumo_ate
 $$;
 
 revoke execute on function public.sessao_para_resumo(uuid, uuid) from public, anon, authenticated;
-revoke execute on function public.guardar_resumo(uuid, uuid, jsonb, text[]) from public, anon, authenticated;
+revoke execute on function public.guardar_resumo(uuid, uuid, text, jsonb, text[], int[]) from public, anon, authenticated;
 revoke execute on function public.resumos_para_licenca(uuid) from public, anon, authenticated;
-revoke execute on function public.gravar_licenca(uuid, text, int, int, int) from public, anon, authenticated;
+revoke execute on function public.gravar_licenca(uuid, bigint, text, int, int, int) from public, anon, authenticated;
 grant execute on function public.sessao_para_resumo(uuid, uuid) to service_role;
-grant execute on function public.guardar_resumo(uuid, uuid, jsonb, text[]) to service_role;
+grant execute on function public.guardar_resumo(uuid, uuid, text, jsonb, text[], int[]) to service_role;
 grant execute on function public.resumos_para_licenca(uuid) to service_role;
-grant execute on function public.gravar_licenca(uuid, text, int, int, int) to service_role;
+grant execute on function public.gravar_licenca(uuid, bigint, text, int, int, int) to service_role;

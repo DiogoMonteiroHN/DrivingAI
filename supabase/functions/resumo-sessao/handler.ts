@@ -4,19 +4,36 @@
 // O servidor valida, tira o tipo e as voltas válidas da base de dados (não da app), guarda
 // uma vez por sessão e recalcula a licença com o motor de _shared/licenca.ts.
 
-import { eventosDoResumo, type Guardado, licencaDe, type Sessao, validarResumo } from "../_shared/resumo.ts";
+import {
+  coerente,
+  eventosDoResumo,
+  type Guardado,
+  licencaDe,
+  pontosQueContam,
+  positivosDoDia,
+  type Sessao,
+  validarResumo,
+} from "../_shared/resumo.ts";
 
 export interface Deps {
   piloto(): Promise<string | null>;
   sessao(user: string, session: string): Promise<(Sessao & { estado: string }) | null>;
-  guardar(user: string, session: string, resumo: unknown, eventos: string[]): Promise<string>;
-  resumos(user: string): Promise<Guardado[]>;
-  gravarLicenca(user: string, l: { nivel: string; pontos: number; seguranca: number | null; corridas_limpas: number }): Promise<void>;
+  /** Guarda (só se o tipo ainda for `tipo`); pontos = os de cada evento depois do limite. */
+  guardar(user: string, session: string, tipo: string, resumo: unknown, eventos: string[], pontos: number[]): Promise<string>;
+  /** Todos os resumos (por ordem) e o id do último (para não gravar uma licença velha). */
+  resumos(user: string): Promise<{ lista: Guardado[]; ate: number }>;
+  gravarLicenca(
+    user: string,
+    ate: number,
+    l: { nivel: string; pontos: number; seguranca: number | null; corridas_limpas: number },
+  ): Promise<void>;
+  /** Dia de hoje (UTC, AAAA-MM-DD). */
+  hoje(): string;
 }
 
 export interface Resposta {
   status: number;
-  body: { ok: boolean; erro?: string; nivel?: string; pontos?: number };
+  body: { ok: boolean; erro?: string; nivel?: string; pontos?: number; repetido?: boolean };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -33,13 +50,25 @@ export async function handle(body: unknown, deps: Deps): Promise<Resposta> {
   const s = await deps.sessao(user, b.session_id);
   if (!s || s.estado === "sessao") return erro(404, "sessão desconhecida");
   if (s.estado === "antiga") return erro(410, "sessão antiga demais");
-  if (s.estado === "repetido") return erro(409, "resumo já enviado");
+  // Já enviado (ex.: a resposta perdeu-se): não grava outra vez, mas recalcula a licença.
+  if (s.estado === "repetido") return repetido(await recalcular(user, deps));
+  if (!coerente(resumo, s)) return erro(422, "o resumo não bate com as voltas gravadas");
   const eventos = eventosDoResumo(resumo, s);
-  const r = await deps.guardar(user, b.session_id, resumo, eventos);
+  const antes = await deps.resumos(user);
+  const pontos = pontosQueContam(eventos, positivosDoDia(antes.lista, deps.hoje()));
+  const r = await deps.guardar(user, b.session_id, s.tipo, resumo, eventos, pontos);
   if (r === "limite") return erro(429, "resumos a mais hoje");
-  if (r === "repetido") return erro(409, "resumo já enviado");
+  if (r === "antiga") return erro(410, "sessão antiga demais");
+  if (r === "repetido") return repetido(await recalcular(user, deps));
   if (r !== "ok") return erro(404, "sessão desconhecida");
-  const l = licencaDe(await deps.resumos(user));
-  await deps.gravarLicenca(user, l);
+  return recalcular(user, deps);
+}
+
+const repetido = (r: Resposta): Resposta => ({ status: 200, body: { ...r.body, repetido: true } });
+
+async function recalcular(user: string, deps: Deps): Promise<Resposta> {
+  const { lista, ate } = await deps.resumos(user);
+  const l = licencaDe(lista);
+  await deps.gravarLicenca(user, ate, l);
   return { status: 201, body: { ok: true, nivel: l.nivel, pontos: l.pontos } };
 }

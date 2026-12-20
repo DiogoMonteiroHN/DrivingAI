@@ -6,7 +6,12 @@
 // (apagar a sessão não apaga o que lá aconteceu). A licença recalcula-se a partir daí.
 //
 // ⚠️ Os números (mínimos, limites, pesos) são PROPOSTA, como em licenca.ts: afinar no beta.
-// ⚠️ A licença diz "a partir das sessões gravadas": a app é do piloto e pode não gravar.
+// ⚠️ A licença diz "a partir das sessões gravadas e declaradas": tirando o tipo da sessão e
+//    as voltas (que o servidor tem), as contagens vêm da app do piloto. Não a apresentar
+//    como verificada. Com o limite diário, o máximo são ~3 corridas limpas (30 pontos) por dia.
+// ⚠️ O dia do limite é o dia UTC em que o resumo chega (não a hora local nem o dia da sessão).
+// ⚠️ Mudar PONTOS ou MAX_POSITIVOS_DIA muda todas as licenças no recálculo seguinte; os
+//    eventos de cada resumo ficam com as regras do dia em que foi enviado.
 
 import { acumular, type Estado, type Evento, nivel, type Nivel, PONTOS, seguranca } from "./licenca.ts";
 
@@ -28,7 +33,21 @@ export interface Resumo {
 /** O que a base de dados sabe da sessão (não vem da app). */
 export interface Sessao {
   tipo: string;
+  /** Voltas válidas com tempo plausível (≥ 20 s) gravadas no servidor. */
   voltas_validas: number;
+  /** Todas as voltas gravadas no servidor (válidas ou não). */
+  voltas_total: number;
+}
+
+/** km por volta no máximo (a pista mais longa dos jogos ronda os 21 km; com folga). */
+export const MAX_KM_POR_VOLTA = 26;
+
+/** O resumo bate com o que o servidor tem? (km que as voltas gravadas não explicam não
+ *  contam: uma "corrida" falsa de 2000 km lavava a segurança.) */
+export function coerente(r: Resumo, s: Sessao): boolean {
+  if (r.km > s.voltas_total * MAX_KM_POR_VOLTA) return false;
+  if ((TIPOS_CORRIDA as readonly string[]).includes(s.tipo) && s.voltas_total < 1) return false;
+  return true;
 }
 
 const MAX_KM = 2_000;
@@ -61,6 +80,8 @@ export function validarResumo(b: unknown): Resumo | null {
 /** Corrida limpa só conta com distância e adversários a sério (não "corridas" curtas a solo). */
 export const MIN_KM_CORRIDA = 10;
 export const MIN_ADVERSARIOS = 3;
+/** Corrida limpa: voltas válidas que o servidor tem (prova de que a corrida existiu). */
+export const MIN_VOLTAS_CORRIDA = 3;
 /** Treino cumprido: voltas válidas que o servidor tem gravadas (não as que a app diz). */
 export const MIN_VOLTAS_TREINO = 5;
 /** Teto de eventos negativos por sessão (um bug na contagem não destrói uma licença). */
@@ -77,6 +98,7 @@ export function eventosDoResumo(r: Resumo, s: Sessao): Evento[] {
   const out: Evento[] = [];
   if (
     corrida && r.terminou && r.km >= MIN_KM_CORRIDA && r.adversarios >= MIN_ADVERSARIOS &&
+    s.voltas_validas >= MIN_VOLTAS_CORRIDA &&
     r.contactos === 0 && r.acidentes_causados === 0 && r.penalizacoes === 0
   ) {
     out.push("corrida_limpa");
@@ -106,6 +128,33 @@ export interface Guardado {
   acidentes_causados: number;
   penalizacoes: number;
   eventos: string[];
+}
+
+/** Os pontos de cada evento deste resumo depois do limite diário (o histórico que o piloto
+ *  vê bate com o total). `jaHoje`: positivos que já contaram hoje noutros resumos. */
+export function pontosQueContam(eventos: readonly Evento[], jaHoje: number): number[] {
+  let dia = jaHoje;
+  return eventos.map((e) => {
+    const p = PONTOS[e];
+    if (p <= 0) return p;
+    if (dia + p > MAX_POSITIVOS_DIA) return 0;
+    dia += p;
+    return p;
+  });
+}
+
+/** Positivos que já contaram num dia (UTC), a partir dos resumos guardados. */
+export function positivosDoDia(resumos: readonly Guardado[], dia: string): number {
+  let n = 0;
+  for (const r of resumos) {
+    if (r.dia !== dia) continue;
+    for (const e of r.eventos) {
+      if (!Object.hasOwn(PONTOS, e)) continue;
+      const p = PONTOS[e as Evento];
+      if (p > 0 && n + p <= MAX_POSITIVOS_DIA) n += p;
+    }
+  }
+  return n;
 }
 
 /** A licença a partir de todos os resumos (por ordem). Os negativos contam sempre; os
