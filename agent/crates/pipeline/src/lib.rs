@@ -805,6 +805,7 @@ impl Pipeline {
         self.licenca = ContagemLicenca::new();
         self.plano_feito = false;
         self.plano_info = None;
+        self.velocidade_lida = false;
         self.volta_jogo = None;
         self.plano_a_falar = false;
         self.briefing.clear();

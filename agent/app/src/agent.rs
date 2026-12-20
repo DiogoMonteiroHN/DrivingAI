@@ -349,6 +349,13 @@ impl Agent {
                     s.last_packet = Some(Instant::now());
                     let n = n.min(drivingai_recording::MAX_DATAGRAM);
                     let decs = s.pipe.on_datagram(&buf[..n], now_ms);
+                    // A partida começou com o plano de corrida ainda a falar: cala-o antes
+                    // de dizer o que vem a seguir (um aviso da partida não se corta).
+                    if s.pipe.take_cut_conversation() {
+                        self.speaker.stop();
+                        self.log
+                            .info("engenheiro", "plano de corrida cortado: partida");
+                    }
                     for d in decs {
                         let (Decision::Say(m) | Decision::Interrupt(m)) = d;
                         let said = self.plan_speech(&mut s, &m.text);
@@ -386,12 +393,6 @@ impl Agent {
                         self.speaker.say(said);
                         self.log.info("engenheiro", "plano de corrida");
                         s.last_radio = texto;
-                    }
-                    // A partida começou com o plano ainda a falar: cala-o.
-                    if s.pipe.take_cut_conversation() {
-                        self.speaker.stop();
-                        self.log
-                            .info("engenheiro", "plano de corrida cortado: partida");
                     }
                     // Voltas fechadas: seguem para outra thread (comprimir e guardar nunca
                     // atrasa a telemetria nem a voz). Fila cheia: perde-se essa volta.
