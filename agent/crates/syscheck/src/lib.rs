@@ -17,8 +17,8 @@ use std::time::{Duration, Instant};
 
 use drivingai_telemetry_f1::{PACKET_FORMAT_2026, parse_header};
 
-pub mod perf;
 pub mod gpu;
+pub mod perf;
 pub mod powershell;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

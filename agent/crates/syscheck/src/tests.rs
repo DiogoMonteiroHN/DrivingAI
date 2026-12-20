@@ -219,6 +219,9 @@ mod perf_tests {
         assert_eq!(s.samples, 1);
         assert!(s.ram_mb > 1.0, "{s:?}");
         assert!(s.cpu_avg_pct >= 0.0);
+    }
+}
+
 mod gpu_tests {
     use crate::Status;
     use crate::gpu::{Encoder, Gpu, gpu_check, parse_gpus};
