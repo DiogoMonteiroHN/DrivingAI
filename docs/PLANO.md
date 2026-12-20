@@ -220,6 +220,7 @@ O engenheiro adapta tudo às condições do momento, como um engenheiro real. O 
   - A regra vale pelo **país da morada** (obrigatória e validada): se não estiver na lista, o registo não avança e aparece uma mensagem a explicar que ainda não estamos disponíveis nesse país (com opção de deixar o e-mail para ser avisado).
   - O país de acesso também conta: fora da lista mostra-se o mesmo aviso no site. Quem estiver em viagem mas tiver morada num país da lista pode registar-se, porque vale a morada.
   - No pagamento, o país do cartão tem de estar também na lista (Stripe).
+  - A morada do registo pode não ter número da porta nem região (moradas rurais; Luxemburgo, Malta), menos no Brasil, onde o estado é obrigatório. A faturação tem de aceitar isso ou pedir a região só aí (ex.: o Stripe Tax pede o estado no Brasil, EUA e Canadá).
   - A lista fica no Super Admin (para abrir novos países mais tarde) e é verificada **no servidor**, nunca só no browser.
   - Dentro da UE não se pode tratar países de forma diferente no acesso ao serviço (regulamento europeu contra o bloqueio geográfico): por isso entram todos os 27, com o mesmo preço em euros.
   - ⚠️ Noruega, Islândia, Liechtenstein, Suíça e Reino Unido ficam de fora (não são UE); confirmar se se querem incluir mais tarde.

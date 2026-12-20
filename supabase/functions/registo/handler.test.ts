@@ -79,3 +79,21 @@ test("falha ao marcar a morada: a conta fica, com a morada por confirmar", async
   });
   assert.deepEqual(await handle("u1", { perfil, morada }, d), { status: 201, body: { ok: true, morada_validada: false } });
 });
+
+test("número e região opcionais (moradas rurais; países sem região), o resto obrigatório", async () => {
+  const { numero: _n, regiao: _r, ...semNumeroNemRegiao } = morada;
+  const { d, calls } = deps();
+  const r = await handle("u1", { perfil, morada: semNumeroNemRegiao }, d);
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.ok(calls.some((c) => c.startsWith("registar")));
+  const { rua: _rua, ...semRua } = morada;
+  assert.equal((await handle("u1", { perfil, morada: semRua }, deps().d)).status, 400, "a rua continua obrigatória");
+  assert.equal((await handle("u1", { perfil, morada: { ...morada, numero: "x".repeat(21) } }, deps().d)).status, 400);
+});
+
+test("no Brasil o estado continua obrigatório (confere-se com o CEP)", async () => {
+  const br = { rua: "Praça da Sé", numero: "1", codigo_postal: "01001-000", localidade: "São Paulo", pais: "BR" };
+  const r = await handle("u1", { perfil, morada: br }, deps().d);
+  assert.equal(r.status, 400);
+  assert.equal(r.body.erro, "campo inválido: regiao");
+});
