@@ -64,7 +64,8 @@ function field(v: unknown): string | undefined {
   return t && t !== "---" && t.length <= MAX_FIELD ? t : undefined;
 }
 
-export type OnlineState = "valido" | "invalido" | "indisponivel";
+/** "inativo": o número existe mas a empresa não está ativa (CNPJ baixado, suspenso…). */
+export type OnlineState = "valido" | "invalido" | "inativo" | "indisponivel";
 
 export interface ViesResult {
   estado: OnlineState;
@@ -77,8 +78,17 @@ export async function checkVies(fetcher: Fetcher, pais: unknown, numero: unknown
   if (typeof pais !== "string" || typeof numero !== "string") return { estado: "invalido" };
   let cc = pais.toUpperCase();
   if (cc === "GR") cc = "EL";
-  const n = numero.toUpperCase().replace(/[\s.\-]/g, "").replace(new RegExp(`^${cc}`), "");
-  if (!VIES_COUNTRIES.has(cc) || !/^[A-Z0-9+*]{2,12}$/.test(n)) return { estado: "invalido" };
+  // O país vem do pedido: confirmar primeiro que é um dos conhecidos (nunca montar uma
+  // expressão regular com ele).
+  if (!VIES_COUNTRIES.has(cc)) return { estado: "invalido" };
+  let n = numero.toUpperCase().replace(/[\s.\-]/g, "");
+  const prefixes = cc === "EL" ? ["EL", "GR"] : [cc];
+  const p = prefixes.find((x) => n.startsWith(x));
+  // Em França a chave de 2 letras pode ser "FR": só se tira o prefixo se sobrarem 11.
+  if (p && !(cc === "FR" && n.length === 11)) n = n.slice(p.length);
+  if (!/^[A-Z0-9+*]{2,12}$/.test(n)) return { estado: "invalido" };
+  // Números irlandeses antigos com "+": o VIES descodifica-o mal; não se consegue confirmar.
+  if (n.includes("+")) return { estado: "indisponivel" };
   const r = await get(
     fetcher,
     `https://ec.europa.eu/taxation_customs/vies/rest-api/ms/${cc}/vat/${encodeURIComponent(n)}`,
@@ -88,7 +98,7 @@ export async function checkVies(fetcher: Fetcher, pais: unknown, numero: unknown
   if (o.isValid === true) return { estado: "valido", nome: field(o.name), morada: field(o.address) };
   // Só "INVALID" é inválido; o resto (MS_UNAVAILABLE, TIMEOUT, MS_MAX_CONCURRENT_REQ…) é
   // o serviço do país em baixo ou ocupado.
-  return { estado: o.userError === "INVALID" ? "invalido" : "indisponivel" };
+  return { estado: o.userError === "INVALID" || o.userError === "INVALID_INPUT" ? "invalido" : "indisponivel" };
 }
 
 export interface CnpjResult {
@@ -112,10 +122,12 @@ export async function checkCnpj(fetcher: Fetcher, cnpj: unknown): Promise<CnpjRe
   if (!r.json || typeof r.json !== "object") return { estado: "indisponivel" };
   const o = r.json as Record<string, unknown>;
   const situacao = field(o.descricao_situacao_cadastral)?.toUpperCase();
+  // Resposta sem situação: não prova nada (não é "inválido").
+  if (!situacao) return { estado: "indisponivel" };
   const uf = field(o.uf);
   // Só estes campos saem daqui (nunca os sócios, e-mails ou telefones).
   return {
-    estado: situacao === "ATIVA" ? "valido" : "invalido",
+    estado: situacao === "ATIVA" ? "valido" : "inativo",
     situacao,
     razao_social: field(o.razao_social),
     municipio: field(o.municipio),

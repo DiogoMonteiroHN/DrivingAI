@@ -17,12 +17,12 @@ function fake(status: number, body: unknown, opts: { raw?: string; fail?: boolea
 
 test("VIES: válido, inválido e indisponível", async () => {
   const ok = fake(200, { isValid: true, userError: "VALID", name: "EMPRESA LDA", address: "RUA A\n8500-000 PORTIMÃO" });
-  assert.deepEqual(await checkVies(ok.f, "PT", "PT 501 964 843"), {
+  assert.deepEqual(await checkVies(ok.f, "PT", "PT 500 697 256"), {
     estado: "valido",
     nome: "EMPRESA LDA",
     morada: "RUA A 8500-000 PORTIMÃO",
   });
-  assert.equal(ok.urls[0], "https://ec.europa.eu/taxation_customs/vies/rest-api/ms/PT/vat/501964843");
+  assert.equal(ok.urls[0], "https://ec.europa.eu/taxation_customs/vies/rest-api/ms/PT/vat/500697256");
   // Resposta real de um número inexistente (vista em 20/12/2026).
   const inv = fake(200, { isValid: false, userError: "INVALID", name: "", address: "", viesApproximate: { name: "---" } });
   assert.deepEqual(await checkVies(inv.f, "PT", "123456789"), { estado: "invalido" });
@@ -64,7 +64,7 @@ test("BrasilAPI: só razão social, situação, município e UF (nunca os sócio
   assert.ok(!JSON.stringify(r).includes("FULANA") && !JSON.stringify(r).includes("@"));
   assert.equal(api.urls[0], "https://brasilapi.com.br/api/cnpj/v1/33000167000101");
   assert.ok(api.headers[0]["User-Agent"], "sem User-Agent a BrasilAPI recusa");
-  assert.equal((await checkCnpj(fake(200, { descricao_situacao_cadastral: "BAIXADA" }).f, "11222333000181")).estado, "invalido");
+  assert.equal((await checkCnpj(fake(200, { descricao_situacao_cadastral: "BAIXADA" }).f, "11222333000181")).estado, "inativo");
   // Resposta real a um CNPJ inválido (vista em 20/12/2026).
   assert.equal((await checkCnpj(fake(400, { message: "CNPJ inválido.", type: "bad_request" }).f, "11222333000180")).estado, "invalido");
   assert.equal((await checkCnpj(fake(404, {}).f, "11222333000181")).estado, "invalido");
