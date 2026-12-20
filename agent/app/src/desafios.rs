@@ -1,0 +1,107 @@
+//! Briefing do desafio (passo 3.8): no início de cada sessão, se a conta tem desafios para
+//! esta pista (`meus_desafios`), o engenheiro diz a margem para a volta ideal e a curva onde
+//! mais se perde. Não é tempo real: vai pela voz da conversa (ElevenLabs nos planos pagos,
+//! voz do Windows no grátis). Uma vez por sessão. Numa thread própria: nunca atrasa a
+//! telemetria nem a voz em pista.
+
+use std::sync::Arc;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use drivingai_cloud::desafios::{self, Desafio};
+use drivingai_cloud::preferencias::Falha;
+use drivingai_cloud::{Config, Https};
+
+use crate::agent::Agent;
+use crate::conta::Conta;
+
+/// De quanto em quanto tempo se vê se começou uma sessão nova.
+const A_CADA: Duration = Duration::from_secs(10);
+/// Os desafios da conta guardam-se este tempo (mudam devagar).
+const VALIDADE: Duration = Duration::from_secs(10 * 60);
+
+pub fn iniciar(log: Arc<drivingai_diag::Log>, conta: Arc<Conta>, agent: Arc<Agent>) {
+    let Some(cfg) = Config::from_build() else {
+        return;
+    };
+    let _ = thread::Builder::new()
+        .name("desafios".into())
+        .spawn(move || {
+            let mut estado = Estado::default();
+            loop {
+                thread::sleep(A_CADA);
+                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    passo(&cfg, &conta, &agent, &log, &mut estado)
+                }));
+                if r.is_err() {
+                    // Fica registado e segue (um erro numa sessão não apaga as outras).
+                    log.warn("desafios", "erro interno no briefing do desafio");
+                }
+            }
+        });
+}
+
+#[derive(Default)]
+struct Estado {
+    /// A sessão do jogo que já teve briefing.
+    feita: Option<u32>,
+    /// Os desafios lidos, de que conta e quando.
+    lidos: Option<(String, Instant, Vec<Desafio>)>,
+}
+
+fn passo(
+    cfg: &Config,
+    conta: &Conta,
+    agent: &Agent,
+    log: &drivingai_diag::Log,
+    estado: &mut Estado,
+) {
+    let Some((sessao, pista, condicao)) = agent.track_now() else {
+        return;
+    };
+    if estado.feita == Some(sessao) {
+        return;
+    }
+    // Só na garagem ou parado nas boxes, com a voz calada: em pista nunca (regra da voz).
+    // Se o piloto já saiu, fica para a próxima vez que parar nesta sessão.
+    if !agent.quiet_for_briefing() {
+        return;
+    }
+    let (Some(uid), Some(token)) = (conta.piloto(), conta.access_token()) else {
+        return;
+    };
+    let frescos = estado
+        .lidos
+        .as_ref()
+        .is_some_and(|(u, quando, _)| *u == uid && quando.elapsed() < VALIDADE);
+    if !frescos {
+        match desafios::buscar(cfg, &Https::default(), &token) {
+            Ok(l) => estado.lidos = Some((uid, Instant::now(), l)),
+            Err(Falha::Expirada) => {
+                conta.renovar();
+                return;
+            }
+            Err(Falha::Recusada(c)) => {
+                log.warn("desafios", format!("a conta recusou os desafios ({c})"));
+                estado.feita = Some(sessao);
+                return;
+            }
+            // Rede: tenta outra vez daqui a pouco (ainda antes de sair, normalmente).
+            Err(Falha::Passageira(_)) => return,
+        }
+    }
+    estado.feita = Some(sessao);
+    let Some((_, _, lista)) = &estado.lidos else {
+        return;
+    };
+    let pista = format!("pista:{pista}");
+    let Some(d) = desafios::desta_pista(lista, &pista, crate::voltas::condicao(condicao)) else {
+        return;
+    };
+    if let Some(texto) =
+        drivingai_engineer::challenge_briefing(d.margem_ms, d.curva, d.curva_perda_ms)
+        && agent.say_conversation(&texto)
+    {
+        log.info("desafios", "briefing do desafio desta pista");
+    }
+}

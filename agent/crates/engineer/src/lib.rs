@@ -23,4 +23,4 @@ pub use fatigue::fatigue_call;
 pub use live::{Call, Condition, LiveCoach};
 pub use prefs::{CallTiming, Detail, DriverPrefs, DrivingMode, PrefChange, Topic};
 pub use ptt::{PttEvent, PushToTalk};
-pub use summary::{session_summary, spoken_time};
+pub use summary::{challenge_briefing, session_summary, spoken_time};

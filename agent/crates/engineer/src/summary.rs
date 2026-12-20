@@ -366,3 +366,61 @@ mod tests {
         assert!(r.iter().any(|l| l.contains("a ganhar")), "{r:?}");
     }
 }
+
+/// Briefing do desafio desta pista (passo 3.8), a partir dos desafios da conta: a margem da
+/// melhor volta para a volta ideal e a curva onde mais se perde. `None` se não há nada que
+/// valha a pena dizer (margem pequena e sem curva). Não é tempo real: vai para a voz da
+/// conversa.
+pub fn challenge_briefing(
+    margem_ms: Option<u32>,
+    curva: Option<u8>,
+    perda_ms: Option<u32>,
+) -> Option<String> {
+    let margem = margem_ms.filter(|&m| m >= 100);
+    let curva = curva.zip(perda_ms.filter(|&p| p >= 50));
+    match (margem, curva) {
+        (None, None) => None,
+        (Some(m), None) => Some(format!(
+            "Desafio nesta pista: a tua volta ideal está {} segundos abaixo da tua melhor.",
+            tenths(m)
+        )),
+        (None, Some((c, p))) => Some(format!(
+            "Desafio nesta pista: onde mais perdes é a curva {c}, cerca de {} segundos por volta.",
+            tenths(p)
+        )),
+        (Some(m), Some((c, p))) => Some(format!(
+            "Desafio nesta pista: a tua volta ideal está {} segundos abaixo da tua melhor. Onde mais perdes é a curva {c}, cerca de {} segundos por volta.",
+            tenths(m),
+            tenths(p)
+        )),
+    }
+}
+
+#[cfg(test)]
+mod challenge_tests {
+    use super::challenge_briefing;
+
+    #[test]
+    fn says_the_margin_and_the_corner_only_when_worth_it() {
+        assert_eq!(challenge_briefing(None, None, None), None);
+        assert_eq!(
+            challenge_briefing(Some(40), Some(5), Some(20)),
+            None,
+            "pouco demais"
+        );
+        assert_eq!(
+            challenge_briefing(Some(700), Some(5), Some(180)).unwrap(),
+            "Desafio nesta pista: a tua volta ideal está 0,7 segundos abaixo da tua melhor. Onde mais perdes é a curva 5, cerca de 0,2 segundos por volta."
+        );
+        assert!(
+            challenge_briefing(Some(1_250), None, None)
+                .unwrap()
+                .contains("1,3 segundos")
+        );
+        assert!(
+            challenge_briefing(None, Some(3), Some(400))
+                .unwrap()
+                .contains("curva 3")
+        );
+    }
+}
