@@ -33,8 +33,15 @@ fn pasta(nome: &str) -> PathBuf {
     d
 }
 
+/// Guarda um relatório "de agora" (o n desempata a ordem).
 fn guardar(d: &Path, n: u32, json: &str) {
-    fs::write(d.join(format!("relatorio-{n:013}-0000.json")), json).unwrap();
+    let ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as u64
+        - 10_000
+        + u64::from(n);
+    fs::write(d.join(format!("relatorio-{ms:013}-0000.json")), json).unwrap();
 }
 
 fn cfg() -> Config {
@@ -48,6 +55,19 @@ fn config_so_https_e_chave_limpa() {
     assert!(Config::new("https://abc.supabase.co/x?y", "k").is_none());
     assert!(Config::new("https://abc.supabase.co", "").is_none());
     assert!(Config::new("https://abc.supabase.co", "k\r\nX: y").is_none());
+    for mau in [
+        "https://.",
+        "https://-",
+        "https://abc.supabase.co:",
+        "https://a:b:c",
+        "https://abc",
+        "https://a-.b.co",
+        "https://a.b.co:70000",
+        "https://á.b.co",
+    ] {
+        assert!(Config::new(mau, "k").is_none(), "{mau}");
+    }
+    assert!(Config::new("https://abc.supabase.co:8443", "k").is_some());
     assert_eq!(
         cfg().endpoint(),
         "https://abc.supabase.co/functions/v1/relatorio"
@@ -106,8 +126,8 @@ fn recusa_definitiva_apaga_e_continua() {
 fn limite_servidor_em_baixo_ou_sem_rede_param_e_guardam() {
     for (resposta, motivo) in [
         (Ok(429), "limite"),
-        (Ok(503), "503"),
         (Ok(404), "404"),
+        (Ok(401), "401"),
         (Err("sem ligação".to_string()), "sem ligação"),
     ] {
         let d = pasta("adia");
@@ -162,4 +182,28 @@ fn sem_pasta_nada_acontece() {
         5,
     );
     assert_eq!(r, Resumo::default());
+}
+
+#[test]
+fn erro_do_servidor_num_relatorio_nao_tranca_a_fila() {
+    let d = pasta("5xx");
+    guardar(&d, 1, r#"{"a":1}"#);
+    guardar(&d, 2, r#"{"a":2}"#);
+    let t = Falso::new(vec![Ok(503), Ok(201)]);
+    let r = enviar_pendentes(&d, &cfg(), &t, None, 5);
+    assert_eq!(r.enviados, 1, "o seguinte saiu");
+    assert!(r.adiado.as_deref().unwrap().contains("503"));
+    assert_eq!(pendentes(&d).len(), 1, "o do erro fica para depois");
+}
+
+#[test]
+fn relatorio_velho_apaga_sem_enviar() {
+    let d = pasta("velho");
+    fs::write(d.join("relatorio-0000000001000-0000.json"), r#"{"a":1}"#).unwrap();
+    guardar(&d, 1, r#"{"a":2}"#);
+    let t = Falso::new(vec![]);
+    let r = enviar_pendentes(&d, &cfg(), &t, None, 5);
+    assert_eq!((r.enviados, r.recusados), (1, 1));
+    assert_eq!(t.pedidos.borrow().len(), 1);
+    assert!(pendentes(&d).is_empty());
 }

@@ -5,15 +5,18 @@
 //! - **Só HTTPS**, sem redirecionamentos, com tempo limite. Sem cloud configurada não faz nada.
 //! - A chave pública (anon) é a do Supabase: pode estar na app (a segurança está na RLS e na
 //!   função). Nenhum segredo vive aqui.
-//! - Recusa definitiva (400, 413, 422): o relatório apaga-se e não se repete.
-//! - Limite (429), servidor em baixo (5xx), função ainda por publicar (404) ou sem rede: pára
+//! - Recusa definitiva (400, 413): o relatório apaga-se e não se repete.
+//! - Erro do servidor com um relatório (5xx): passa ao seguinte; esse tenta-se mais tarde.
+//! - Limite (429), função ainda por publicar ou chave errada (404, 401/403) ou sem rede: pára
 //!   e tenta mais tarde; os relatórios ficam no PC (no máximo 10, o `diag` apaga os velhos).
+//! - Nunca para sempre: um relatório com mais de [`MAX_IDADE_DIAS`] dias apaga-se.
 //! - O relatório tem de caber no limite do servidor: tira as linhas mais antigas do registo
 //!   até caber.
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::sync::Arc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Tamanho máximo de um relatório enviado (o servidor aceita até 250 000 bytes).
 pub const MAX_BYTES: usize = 240_000;
@@ -21,6 +24,8 @@ pub const MAX_BYTES: usize = 240_000;
 const MAX_FILE: u64 = 1_000_000;
 /// Relatórios enviados de cada vez (o resto segue na próxima volta).
 pub const MAX_POR_VEZ: usize = 5;
+/// Um relatório que não saiu em tantos dias já não serve: apaga-se.
+pub const MAX_IDADE_DIAS: u64 = 14;
 
 /// Onde fica a cloud.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,21 +35,37 @@ pub struct Config {
 }
 
 impl Config {
-    /// Valida o endereço (só `https://`, sem espaços nem credenciais) e a chave pública.
+    /// Valida o endereço (só `https://`, nome de servidor válido, porta opcional, sem
+    /// caminho nem credenciais) e a chave pública.
     pub fn new(url: &str, anon_key: &str) -> Option<Self> {
         let url = url.trim().trim_end_matches('/');
-        let host = url.strip_prefix("https://")?;
-        let host_ok = !host.is_empty()
-            && host.len() <= 200
-            && host
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':'));
+        let resto = url.strip_prefix("https://")?;
+        let (host, porta) = match resto.split_once(':') {
+            Some((h, p)) => (h, Some(p)),
+            None => (resto, None),
+        };
+        let porta_ok = porta.is_none_or(|p| {
+            !p.is_empty()
+                && p.len() <= 5
+                && p.bytes().all(|b| b.is_ascii_digit())
+                && p.parse::<u16>().is_ok_and(|n| n > 0)
+        });
+        let rotulos: Vec<&str> = host.split('.').collect();
+        let host_ok = host.len() <= 200
+            && rotulos.len() >= 2
+            && rotulos.iter().all(|r| {
+                !r.is_empty()
+                    && r.len() <= 63
+                    && !r.starts_with('-')
+                    && !r.ends_with('-')
+                    && r.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+            });
         let key_ok = !anon_key.is_empty()
             && anon_key.len() <= 2_000
             && anon_key
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'));
-        (host_ok && key_ok).then(|| Self {
+        (host_ok && porta_ok && key_ok).then(|| Self {
             url: url.to_string(),
             anon_key: anon_key.to_string(),
         })
@@ -70,14 +91,28 @@ pub trait Transport {
     fn post_json(&self, url: &str, bearer: &str, apikey: &str, body: &str) -> Result<u16, String>;
 }
 
-/// HTTPS com `ureq` (rustls): 20 s no máximo, sem seguir redirecionamentos.
+/// HTTPS com `ureq` (rustls + ring): certificados do sistema, proxy do Windows, 20 s no
+/// máximo, sem seguir redirecionamentos.
 pub struct Https {
     agent: ureq::Agent,
 }
 
+/// Criptografia do TLS: ring. O rustls marca-o "obsoleto" só por não ter algoritmos
+/// pós-quânticos; o aws-lc (que os tem) precisa de NASM e CMake para compilar no Windows.
+/// Para relatórios de erro, TLS 1.3/1.2 clássico chega. Rever quando o ring os tiver.
+#[allow(deprecated)]
+fn cripto() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
+}
+
 impl Default for Https {
     fn default() -> Self {
+        let tls = ureq::tls::TlsConfig::builder()
+            .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+            .unversioned_rustls_crypto_provider(Arc::new(cripto()))
+            .build();
         let agent = ureq::Agent::config_builder()
+            .tls_config(tls)
             .timeout_global(Some(Duration::from_secs(20)))
             .max_redirects(0)
             .http_status_as_error(false)
@@ -136,6 +171,22 @@ pub fn pendentes(dir: &Path) -> Vec<PathBuf> {
     v
 }
 
+/// Hora (ms desde 1970) em que o relatório foi guardado, lida do nome
+/// (`relatorio-<ms>-<n>.json`).
+fn guardado_em_ms(path: &Path) -> Option<u64> {
+    let nome = path.file_name()?.to_str()?;
+    nome.strip_prefix("relatorio-")?
+        .split('-')
+        .next()?
+        .parse()
+        .ok()
+}
+
+fn velho(path: &Path, agora_ms: u64) -> bool {
+    guardado_em_ms(path)
+        .is_some_and(|t| agora_ms.saturating_sub(t) > MAX_IDADE_DIAS * 24 * 3600 * 1000)
+}
+
 /// Põe o relatório abaixo de `max` bytes tirando as linhas mais antigas do registo. `None`
 /// se não for um relatório (JSON de objeto) ou se nem sem registo couber.
 pub fn caber(json: &str, max: usize) -> Option<String> {
@@ -168,26 +219,43 @@ pub fn enviar_pendentes(
     max: usize,
 ) -> Resumo {
     let mut r = Resumo::default();
-    for path in pendentes(dir).into_iter().take(max) {
-        let corpo = fs::metadata(&path)
-            .ok()
-            .filter(|m| m.len() <= MAX_FILE)
-            .and_then(|_| fs::read_to_string(&path).ok())
-            .and_then(|s| caber(&s, MAX_BYTES));
+    let agora_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64);
+    let mut tentados = 0;
+    for path in pendentes(dir) {
+        if tentados >= max {
+            break;
+        }
+        // Velho demais ou impossível de enviar: apaga (nunca fica para sempre).
+        let corpo = if velho(&path, agora_ms) {
+            None
+        } else {
+            fs::metadata(&path)
+                .ok()
+                .filter(|m| m.len() <= MAX_FILE)
+                .and_then(|_| fs::read_to_string(&path).ok())
+                .and_then(|s| caber(&s, MAX_BYTES))
+        };
         let Some(corpo) = corpo else {
             let _ = fs::remove_file(&path);
             r.recusados += 1;
             continue;
         };
+        tentados += 1;
         let bearer = token.unwrap_or(&cfg.anon_key);
         match t.post_json(&cfg.endpoint(), bearer, &cfg.anon_key, &corpo) {
             Ok(200..=299) => {
                 let _ = fs::remove_file(&path);
                 r.enviados += 1;
             }
-            Ok(400 | 413 | 422) => {
+            Ok(400 | 413) => {
                 let _ = fs::remove_file(&path);
                 r.recusados += 1;
+            }
+            // Este relatório deu erro no servidor: fica para depois, segue o próximo.
+            Ok(code @ 500..=599) => {
+                r.adiado = Some(format!("servidor respondeu {code}"));
             }
             Ok(429) => {
                 r.adiado = Some("limite de relatórios do servidor".into());

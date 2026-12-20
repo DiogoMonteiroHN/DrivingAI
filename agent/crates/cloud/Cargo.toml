@@ -13,4 +13,7 @@ workspace = true
 
 [dependencies]
 serde_json = "1"
-ureq = { version = "3", default-features = false, features = ["rustls"] }
+# TLS com ring (sem NASM/CMake no Windows), certificados do sistema (proxies de empresa
+# com CA própria) e o proxy definido no Windows.
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "platform-verifier", "win-system-proxy"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }

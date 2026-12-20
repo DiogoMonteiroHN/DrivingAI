@@ -142,11 +142,11 @@ fn reportar(rep: State<'_, Reporter>, descricao: String) -> Result<String, Strin
     .map(|_| {
         // Acorda o envio; se já estiver acordado, este segue na mesma volta.
         match &rep.enviar_ja {
-            Some(tx) => {
-                let _ = tx.try_send(());
+            // Cheio = já vai enviar; desligado = o envio parou: fica guardado.
+            Some(tx) if !matches!(tx.try_send(()), Err(mpsc::TrySendError::Disconnected(_))) => {
                 "Obrigado! O relatório segue para a nossa equipa assim que houver ligação.".into()
             }
-            None => "Obrigado! O relatório fica guardado e segue quando a ligação à cloud existir."
+            _ => "Obrigado! O relatório fica guardado e segue quando a ligação à cloud existir."
                 .into(),
         }
     })

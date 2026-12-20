@@ -491,7 +491,10 @@ impl Report {
         fs::create_dir_all(dir)?;
         let n = SEQ.fetch_add(1, Ordering::Relaxed);
         let path = dir.join(format!("relatorio-{:013}-{n:04}.json", now_ms()));
-        fs::write(&path, self.to_json())?;
+        // Escreve noutro nome e troca: quem envia nunca lê um relatório a meio.
+        let tmp = path.with_extension("tmp");
+        fs::write(&tmp, self.to_json())?;
+        fs::rename(&tmp, &path)?;
         prune_reports(dir)?;
         Ok(path)
     }
