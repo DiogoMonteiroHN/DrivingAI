@@ -43,6 +43,8 @@ fn session(len: u16, uid: u64) -> Packet {
         network_game: false,
         weather_forecast: vec![],
         ai_difficulty: 0,
+        pit_stop_window_ideal_lap: 0,
+        pit_stop_window_latest_lap: 0,
         steering_assist: 0,
         braking_assist: 0,
         gearbox_assist: 1,

@@ -1022,3 +1022,42 @@ fn licence_counts_after_the_last_closed_lap_still_reach_the_final_summary() {
     assert_eq!(de_novo.len(), 1);
     assert_eq!(de_novo[0].1.contactos, 1);
 }
+
+/// Corrida de `laps` voltas com janela de paragem (`ideal`, `latest`).
+fn race_session(laps: u8, ideal: u8, latest: u8) -> Vec<u8> {
+    let mut b = session_of_type(15);
+    b[32] = laps;
+    // Depois das 64 amostras da previsão (156 + 64 × 8): precisão, IA, 3 ids de 4 bytes.
+    b[682] = ideal;
+    b[683] = latest;
+    b
+}
+
+#[test]
+fn race_plan_is_said_once_on_the_grid_before_the_lights() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&race_session(28, 12, 16), 0);
+    let plano = p.take_briefing();
+    assert_eq!(plano.len(), 1);
+    assert!(
+        plano[0].starts_with("Plano de corrida: 28 voltas. Uma paragem: o ideal é na volta 12"),
+        "{plano:?}"
+    );
+    p.on_datagram(&race_session(28, 12, 16), 500);
+    assert!(p.take_briefing().is_empty(), "uma vez por sessão");
+
+    // Os semáforos já começaram: não se diz.
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut stlg = header(3);
+    stlg.extend(b"STLG");
+    stlg.push(2);
+    stlg.resize(45, 0);
+    p.on_datagram(&stlg, 0);
+    p.on_datagram(&race_session(28, 12, 16), 100);
+    assert!(p.take_briefing().is_empty());
+
+    // Treino: não há plano de corrida.
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session_of_type(1), 0);
+    assert!(p.take_briefing().is_empty());
+}

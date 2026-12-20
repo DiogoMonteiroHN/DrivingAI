@@ -424,3 +424,126 @@ mod challenge_tests {
         );
     }
 }
+
+/// O que o jogo diz da corrida antes da partida (pacote de sessão).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RaceInfo {
+    pub total_laps: u8,
+    /// Janela de paragem da estratégia do piloto: (volta ideal, última volta). 0 = sem.
+    pub pit_window: (u8, u8),
+    /// Previsão desta sessão: (minutos, tempo 0–5, % de chuva).
+    pub forecast: Vec<(u8, u8, u8)>,
+    pub track_temp_c: i8,
+}
+
+/// Pista fria (°C): os pneus demoram a aquecer. Escolha nossa, não do jogo.
+pub const COLD_TRACK_C: i8 = 18;
+
+/// Plano de corrida (passo 3.13, PLANO §4.24) dito antes da partida: voltas, janela de
+/// paragem do jogo, previsão de chuva com o plano B e a temperatura da pista. Só com o que o
+/// jogo publica (nada de desgaste inventado). Não é tempo real: vai para a voz da conversa.
+pub fn race_plan(info: &RaceInfo) -> Option<String> {
+    if info.total_laps < 3 {
+        return None;
+    }
+    let mut out = vec![format!("Plano de corrida: {} voltas.", info.total_laps)];
+    let (ideal, ultima) = info.pit_window;
+    if ideal > 0 && ideal < info.total_laps {
+        if ultima > ideal && ultima < info.total_laps {
+            out.push(format!(
+                "Uma paragem: o ideal é na volta {ideal}, o mais tardar na volta {ultima}."
+            ));
+        } else {
+            out.push(format!("Uma paragem, na volta {ideal}."));
+        }
+    }
+    let mut previsao: Vec<(u8, u8, u8)> = info.forecast.clone();
+    previsao.sort_unstable_by_key(|&(m, _, _)| m);
+    let chuva_agora = previsao.first().is_some_and(|&(m, t, _)| m == 0 && t >= 3);
+    let primeira_chuva = previsao.iter().find(|&&(_, t, _)| t >= 3).copied();
+    let max_pct = previsao.iter().map(|&(_, _, p)| p).max().unwrap_or(0);
+    match primeira_chuva {
+        Some(_) if chuva_agora => {
+            out.push("Começamos com chuva: atenção à aderência nas primeiras voltas.".into())
+        }
+        Some((m, _, p)) => out.push(format!(
+            "A previsão dá chuva daqui a {m} minutos, {p} por cento. Plano B: se começar a chover, paramos para intermédios."
+        )),
+        None if max_pct >= 30 => out.push(format!(
+            "Há {max_pct} por cento de probabilidade de chuva: se começar, paramos para intermédios."
+        )),
+        None if !previsao.is_empty() => out.push("Sem chuva prevista.".into()),
+        None => {}
+    }
+    let t = info.track_temp_c;
+    if t >= crate::live::HOT_TRACK_C {
+        out.push(format!(
+            "Pista quente, {t} graus: poupa os pneus traseiros nas saídas de curva."
+        ));
+    } else if t <= COLD_TRACK_C {
+        out.push(format!(
+            "Pista fria, {t} graus: os pneus vão demorar a aquecer, cuidado nas primeiras voltas."
+        ));
+    }
+    Some(out.join(" "))
+}
+
+#[cfg(test)]
+mod race_plan_tests {
+    use super::{RaceInfo, race_plan};
+
+    fn info() -> RaceInfo {
+        RaceInfo {
+            total_laps: 28,
+            pit_window: (12, 16),
+            forecast: vec![(0, 1, 5), (10, 2, 10)],
+            track_temp_c: 30,
+        }
+    }
+
+    #[test]
+    fn laps_window_and_dry_forecast() {
+        assert_eq!(
+            race_plan(&info()).unwrap(),
+            "Plano de corrida: 28 voltas. Uma paragem: o ideal é na volta 12, o mais tardar na volta 16. Sem chuva prevista."
+        );
+    }
+
+    #[test]
+    fn rain_later_gives_plan_b() {
+        let mut i = info();
+        i.forecast = vec![(15, 3, 70), (0, 2, 20), (5, 2, 40)];
+        let t = race_plan(&i).unwrap();
+        assert!(
+            t.contains("chuva daqui a 15 minutos, 70 por cento. Plano B"),
+            "{t}"
+        );
+        i.forecast = vec![(0, 3, 80)];
+        assert!(race_plan(&i).unwrap().contains("Começamos com chuva"));
+        i.forecast = vec![(0, 2, 10), (10, 2, 40)];
+        assert!(
+            race_plan(&i)
+                .unwrap()
+                .contains("40 por cento de probabilidade")
+        );
+    }
+
+    #[test]
+    fn temperature_and_odd_windows() {
+        let mut i = info();
+        i.track_temp_c = 48;
+        assert!(race_plan(&i).unwrap().contains("Pista quente, 48 graus"));
+        i.track_temp_c = 12;
+        assert!(race_plan(&i).unwrap().contains("Pista fria, 12 graus"));
+        i.pit_window = (0, 0);
+        i.forecast.clear();
+        i.track_temp_c = 25;
+        assert_eq!(race_plan(&i).unwrap(), "Plano de corrida: 28 voltas.");
+        i.pit_window = (30, 31);
+        assert_eq!(race_plan(&i).unwrap(), "Plano de corrida: 28 voltas.");
+        i.pit_window = (14, 0);
+        assert!(race_plan(&i).unwrap().contains("Uma paragem, na volta 14."));
+        i.total_laps = 2;
+        assert_eq!(race_plan(&i), None);
+    }
+}

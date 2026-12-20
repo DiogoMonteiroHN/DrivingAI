@@ -86,6 +86,10 @@ pub struct Pipeline {
     /// sessão nova e ao fechar a app, mesmo sem volta à espera (o que acontece depois da
     /// última volta fechada — uma batida e abandono — também conta).
     licenca_fim: Vec<(u32, ResumoLicenca)>,
+    /// Plano de corrida (3.13): já dito nesta sessão, ou a partida já começou (semáforos).
+    plano_feito: bool,
+    /// Plano de corrida pronto para a voz da conversa.
+    briefing: Vec<String>,
 }
 
 /// Distância (m) na volta seguinte a partir da qual a volta fechada já não volta atrás
@@ -188,6 +192,8 @@ impl Pipeline {
             session_corners: Vec::new(),
             licenca: ContagemLicenca::new(),
             licenca_fim: Vec::new(),
+            plano_feito: false,
+            briefing: Vec::new(),
             talk_events: std::collections::VecDeque::new(),
         }
     }
@@ -377,6 +383,37 @@ impl Pipeline {
                 self.session_kind = kind;
                 self.apply_auto_mode();
             }
+            // Plano de corrida: uma vez, na grelha, parado, antes dos semáforos, com a voz
+            // calada (nunca com o carro a andar: regra da voz).
+            if kind == SessionKind::Race
+                && !self.plano_feito
+                && self.garagem.2 < 5
+                && self.tracker.current_lap().is_none_or(|l| l <= 1)
+                && now_ms >= self.speaking_until_ms
+            {
+                self.plano_feito = true;
+                let info = drivingai_engineer::RaceInfo {
+                    total_laps: s.total_laps,
+                    pit_window: (s.pit_stop_window_ideal_lap, s.pit_stop_window_latest_lap),
+                    forecast: s
+                        .weather_forecast
+                        .iter()
+                        .filter(|f| f.session_type == s.session_type)
+                        .map(|f| (f.time_offset_min, f.weather, f.rain_percentage))
+                        .collect(),
+                    track_temp_c: s.track_temperature,
+                };
+                if let Some(t) = drivingai_engineer::race_plan(&info) {
+                    self.briefing.push(t);
+                }
+            }
+        }
+        // Semáforos acesos ou apagados: a partida começou, o plano já não se diz.
+        if let Packet::Event(e) = &packet
+            && matches!(e.event, Event::StartLights { .. } | Event::LightsOut)
+        {
+            self.plano_feito = true;
+            self.briefing.clear();
         }
         // Botão do volante (evento BUTN). Os botões antes da corrida podem vir com o ano e
         // os números de imagem a 0 (bug do F1 25): não se usam esses campos aqui.
@@ -665,6 +702,11 @@ impl Pipeline {
     }
 
     /// A volta à espera sai já (fim da sessão ou da app).
+    /// Briefing que não é tempo real (plano de corrida), para a voz da conversa.
+    pub fn take_briefing(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.briefing)
+    }
+
     /// Também deixa pronto o resumo da licença da sessão até agora.
     pub fn flush_closed_laps(&mut self) {
         if let Some(h) = self.held_lap.take() {
@@ -692,6 +734,8 @@ impl Pipeline {
         // A última volta da sessão anterior já não volta atrás.
         self.flush_closed_laps();
         self.licenca = ContagemLicenca::new();
+        self.plano_feito = false;
+        self.briefing.clear();
         self.session_corners.clear();
         self.summary_key = None;
         self.fatigue_at = None;

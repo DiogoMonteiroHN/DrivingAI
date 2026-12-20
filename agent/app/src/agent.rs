@@ -373,6 +373,14 @@ impl Agent {
                         self.log.info("engenheiro", "resumo do fim da sessão");
                         s.last_radio = texto;
                     }
+                    // Plano de corrida antes da partida (não é tempo real: voz da conversa).
+                    for texto in s.pipe.take_briefing() {
+                        let said = self.plan_conversation(&mut s, &texto);
+                        s.pipe.set_speech_duration(now_ms, said.duration());
+                        self.speaker.say(said);
+                        self.log.info("engenheiro", "plano de corrida");
+                        s.last_radio = texto;
+                    }
                     // Voltas fechadas: seguem para outra thread (comprimir e guardar nunca
                     // atrasa a telemetria nem a voz). Fila cheia: perde-se essa volta.
                     let fechadas = s.pipe.take_closed_laps();
