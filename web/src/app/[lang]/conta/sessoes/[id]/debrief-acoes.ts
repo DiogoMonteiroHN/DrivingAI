@@ -10,6 +10,8 @@ import { lerDebrief } from "@/lib/debrief-dados";
 import { iaConfigurada, perguntarEngenheiro } from "@/lib/debrief-ia";
 import { grelhaMicrosetores } from "@/lib/microsetores";
 import { rotuloPista } from "@/lib/pistas";
+import { estadoProgramas, programasParaEngenheiro } from "@/lib/programas";
+import { sessoesParaProgramas } from "@/lib/programas-dados";
 
 export type EstadoDebrief = {
   mensagens: Mensagem[];
@@ -64,13 +66,17 @@ export async function falarComEngenheiro(anterior: EstadoDebrief, dados: FormDat
     .order("created_at", { ascending: false })
     .limit(10);
 
+  // Programas de treino (3.4): o engenheiro sugere-os pelo nome e sabe quais já estão feitos.
+  const sessoesProg = await sessoesParaProgramas(supabase, user.id);
+  const programas = sessoesProg ? `\n\nTraining programmes (suggest these by name for a training decision):\n${programasParaEngenheiro(estadoProgramas(sessoesProg))}` : "";
+
   const lingua = LINGUA_DO_SITE[lang];
   const sistema = `${instrucoes(lingua)}\n\nSession data:\n${contextoSessao(
     sd,
     rotuloPista(sd.pista, "track id {id} (name unknown)", "en", sd.jogo),
     (anteriores ?? []) as { tipo: string; texto: string; created_at: string }[],
     grelhaMicrosetores(sd.laps),
-  )}`;
+  )}${programas}`;
   const ia = await perguntarEngenheiro(sistema, conversaParaModelo(atual.mensagens, piloto, ABERTURA));
   if (!ia.ok) return { ...atual, erro: ia.erro, rascunho: piloto ?? undefined };
 
