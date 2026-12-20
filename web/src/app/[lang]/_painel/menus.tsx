@@ -6,13 +6,13 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Bell, ChevronDown, House, LogOut } from "lucide-react";
 import { HTML_LANG, LOCALES, NOME_LINGUA, type Locale, type Tema } from "@/i18n/config";
 import { BotaoTema } from "../tema";
-import { sair } from "./acoes";
+import { marcarAvisosLidos, sair } from "./acoes";
 import { TRACO } from "./icones";
 
 /** Menu que abre por baixo de um botão. Fecha com Escape, com um clique fora ou ao mudar
  *  de página. */
-function MenuSuspenso({ botao, rotulo, children, className = "" }: {
-  botao: ReactNode; rotulo: string; children: ReactNode; className?: string;
+function MenuSuspenso({ botao, rotulo, children, className = "", aoAbrir }: {
+  botao: ReactNode; rotulo: string; children: ReactNode; className?: string; aoAbrir?: () => void;
 }) {
   const [aberto, setAberto] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
@@ -46,7 +46,10 @@ function MenuSuspenso({ botao, rotulo, children, className = "" }: {
   return (
     <div ref={raiz} className="relative">
       <button type="button" aria-expanded={aberto} aria-controls={id} aria-label={rotulo}
-        onClick={() => setAberto((v) => !v)}
+        onClick={() => {
+          if (!aberto) aoAbrir?.();
+          setAberto((v) => !v);
+        }}
         className={`flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-linha bg-superficie text-texto-2 transition-colors hover:border-linha-forte hover:text-texto ${className}`}>
         {botao}
       </button>
@@ -58,11 +61,27 @@ function MenuSuspenso({ botao, rotulo, children, className = "" }: {
   );
 }
 
-/** Avisos (sino). Ainda sem dados do servidor: mostra só "sem avisos". */
-export function MenuAvisos({ t, novos = 0 }: { t: { avisos: string; semAvisos: string }; novos?: number }) {
+export type ItemAviso = { id: number; texto: string; href: string | null; quando: string; lido: boolean };
+
+/** Avisos (sino): os mais recentes, os por ler marcados. Ao abrir, ficam lidos. */
+export function MenuAvisos({ t, itens, porLer }: {
+  t: { avisos: string; semAvisos: string; novo: string }; itens: ItemAviso[]; porLer: number;
+}) {
+  const [novos, setNovos] = useState(porLer);
+  const [porLerAgora, setPorLerAgora] = useState(porLer);
+  // Contagem nova vinda do servidor (outra página): recomeça daí.
+  if (porLer !== porLerAgora) {
+    setPorLerAgora(porLer);
+    setNovos(porLer);
+  }
+  function abriu() {
+    const ids = itens.filter((a) => !a.lido).map((a) => a.id);
+    if (ids.length === 0) return;
+    setNovos(0);
+    void marcarAvisosLidos(ids);
+  }
   return (
-    <MenuSuspenso rotulo={novos > 0 ? `${t.avisos} (${novos})` : t.avisos}
-      className="relative"
+    <MenuSuspenso rotulo={novos > 0 ? `${t.avisos} (${novos})` : t.avisos} className="relative" aoAbrir={abriu}
       botao={
         <>
           <Bell aria-hidden size={20} strokeWidth={TRACO} />
@@ -73,7 +92,34 @@ export function MenuAvisos({ t, novos = 0 }: { t: { avisos: string; semAvisos: s
           )}
         </>
       }>
-      <p className="px-3 py-3 text-sm text-texto-2">{t.semAvisos}</p>
+      {itens.length === 0 ? (
+        <p className="px-3 py-3 text-sm text-texto-2">{t.semAvisos}</p>
+      ) : (
+        <ul className="flex max-h-96 flex-col overflow-y-auto">
+          {itens.map((a) => {
+            const conteudo = (
+              <>
+                <span className="flex items-start gap-2">
+                  {!a.lido && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-botao" aria-hidden />}
+                  <span className={a.lido ? "text-texto-2" : "font-semibold"}>{a.texto}</span>
+                </span>
+                <span className="text-xs text-texto-3">
+                  {a.quando}{!a.lido && <span className="sr-only"> · {t.novo}</span>}
+                </span>
+              </>
+            );
+            return (
+              <li key={a.id}>
+                {a.href ? (
+                  <Link href={a.href} className="flex min-h-11 flex-col gap-0.5 rounded-lg px-3 py-2 text-sm hover:bg-superficie-2">{conteudo}</Link>
+                ) : (
+                  <span className="flex min-h-11 flex-col gap-0.5 px-3 py-2 text-sm">{conteudo}</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </MenuSuspenso>
   );
 }

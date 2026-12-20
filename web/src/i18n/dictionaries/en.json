@@ -371,6 +371,12 @@
     },
     "olaSemNome": "Hi!",
     "resultadosUm": "1 page found.",
-    "resultadosN": "{n} pages found."
+    "resultadosN": "{n} pages found.",
+    "avisosTipos": {
+      "licenca_nivel": "You moved up to {nivel}.",
+      "pc_ligado": "A new PC was linked to your account.",
+      "equipa_entrou": "{nome} joined your team."
+    },
+    "novo": "New"
   }
 }

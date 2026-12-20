@@ -371,6 +371,12 @@
     },
     "olaSemNome": "Olá!",
     "resultadosUm": "1 página encontrada.",
-    "resultadosN": "{n} páginas encontradas."
+    "resultadosN": "{n} páginas encontradas.",
+    "avisosTipos": {
+      "licenca_nivel": "Subiste para o nível {nivel}.",
+      "pc_ligado": "Um PC novo ficou ligado à tua conta.",
+      "equipa_entrou": "{nome} entrou na tua equipa."
+    },
+    "novo": "Novo"
   }
 }

@@ -7,6 +7,7 @@ import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react
 import { ChevronLeft, PanelLeft } from "lucide-react";
 import type { Locale } from "@/i18n/config";
 import { CAMINHO_HUB, localizar } from "@/lib/modulos";
+import { marcarModuloVisto } from "./acoes";
 import { COR_MODULO, ICONE_MODULO, ICONE_PAGINA, TRACO } from "./icones";
 
 type Textos = {
@@ -58,11 +59,17 @@ function Logo({ lang, rotulo }: { lang: Locale; rotulo: string }) {
 
 /** A moldura de todas as páginas com conta: barra de cima e, dentro de um módulo, a barra
  *  lateral com as páginas desse módulo. No Hub não há barra lateral. */
-export function Moldura({ lang, t, direita, children }: {
-  lang: Locale; t: Textos; direita: ReactNode; children: ReactNode;
+export function Moldura({ lang, t, direita, comConta, children }: {
+  lang: Locale; t: Textos; direita: ReactNode; comConta: boolean; children: ReactNode;
 }) {
   const caminho = usePathname();
   const aqui = localizar(caminho);
+  const idModulo = aqui?.modulo.id ?? null;
+
+  // Abrir um módulo zera o contador dele no Hub (e lê os avisos desse módulo).
+  useEffect(() => {
+    if (comConta && idModulo) void marcarModuloVisto(idModulo);
+  }, [comConta, idModulo]);
   // Ecrã largo: a lateral está à vista e pode recolher-se (fica lembrado neste browser).
   // Ecrã estreito: abre por cima do conteúdo e fecha ao escolher uma página.
   const recolhidaGuardada = useSyncExternalStore(subscreverLateral, lerRecolhida, () => false);
