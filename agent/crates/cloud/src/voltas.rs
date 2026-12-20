@@ -40,8 +40,21 @@ pub struct MetaVolta {
     pub s2_ms: Option<u32>,
     pub s3_ms: Option<u32>,
     pub valida: bool,
+    /// Tempo de cada microsetor (ms), só com tempo oficial; a soma é `tempo_ms`.
+    pub microsetores_ms: Option<Vec<u32>>,
     /// Medidas por curva (tabela `corner_metrics`); pode estar vazio.
     pub curvas: Vec<MetricaCurva>,
+}
+
+/// Máximo de microsetores por volta (o mesmo limite da tabela).
+pub const MAX_MICROSETORES: usize = 100;
+
+/// As mesmas regras da tabela: 1 a 100 tempos de 0 a 1 h, que somam o tempo oficial.
+fn microsetores_ok(m: &[u32], tempo: Option<u32>) -> bool {
+    let Some(tempo) = tempo else { return false };
+    (1..=MAX_MICROSETORES).contains(&m.len())
+        && m.iter().all(|&v| v <= 3_600_000)
+        && m.iter().map(|&v| u64::from(v)).sum::<u64>() == u64::from(tempo)
 }
 
 /// Uma curva medida numa volta (colunas de `corner_metrics`).
@@ -158,6 +171,10 @@ impl MetaVolta {
             && tempo_ok(self.s1_ms)
             && tempo_ok(self.s2_ms)
             && tempo_ok(self.s3_ms)
+            && self
+                .microsetores_ms
+                .as_deref()
+                .is_none_or(|m| microsetores_ok(m, self.tempo_ms))
     }
 
     /// A linha da tabela `laps` (sem as curvas).
@@ -165,6 +182,7 @@ impl MetaVolta {
         json!({
             "numero": self.numero, "tempo_ms": self.tempo_ms, "s1_ms": self.s1_ms,
             "s2_ms": self.s2_ms, "s3_ms": self.s3_ms, "valida": self.valida,
+            "microsetores_ms": self.microsetores_ms,
         })
     }
 
@@ -190,6 +208,7 @@ impl MetaVolta {
             s2_ms: t("s2_ms")?,
             s3_ms: t("s3_ms")?,
             valida: v.get("valida")?.as_bool()?,
+            microsetores_ms: None,
             // Medidas estranhas saem; a volta fica (as medidas são um extra).
             curvas: v
                 .get("curvas")
@@ -201,6 +220,20 @@ impl MetaVolta {
                         .collect()
                 })
                 .unwrap_or_default(),
+        };
+        // Microsetores estranhos saem; a volta fica (são um extra).
+        let micro = v
+            .get("microsetores_ms")
+            .and_then(Value::as_array)
+            .and_then(|a| {
+                a.iter()
+                    .map(|n| n.as_u64().and_then(|n| u32::try_from(n).ok()))
+                    .collect::<Option<Vec<u32>>>()
+            })
+            .filter(|ms| microsetores_ok(ms, m.tempo_ms));
+        let m = Self {
+            microsetores_ms: micro,
+            ..m
         };
         m.valida().then_some(m)
     }
@@ -306,6 +339,10 @@ pub fn guardar_volta(pasta_sessao: &Path, m: &MetaVolta, ficheiro: &[u8]) -> io:
             .filter(MetricaCurva::valida)
             .take(60)
             .collect(),
+        microsetores_ms: m
+            .microsetores_ms
+            .clone()
+            .filter(|ms| microsetores_ok(ms, m.tempo_ms)),
         ..m.clone()
     };
     if !pasta_sessao.join("sessao.json").is_file() {
@@ -771,6 +808,8 @@ mod tests {
         curvas: RefCell<Vec<Result<(u16, String), String>>>,
         rpc: RefCell<Vec<Result<(u16, String), String>>>,
         pedidos: RefCell<Vec<Visto>>,
+        /// Corpos dos pedidos à tabela `laps`.
+        corpos_laps: RefCell<Vec<Value>>,
     }
     impl Falso {
         fn new() -> Self {
@@ -781,6 +820,7 @@ mod tests {
                 curvas: RefCell::new(vec![]),
                 rpc: RefCell::new(vec![]),
                 pedidos: RefCell::new(vec![]),
+                corpos_laps: RefCell::new(vec![]),
             }
         }
     }
@@ -794,6 +834,11 @@ mod tests {
             self.pedidos
                 .borrow_mut()
                 .push((p.url.into(), p.tipo.into(), cab, p.corpo.len()));
+            if p.url.contains("/rest/v1/laps") {
+                self.corpos_laps
+                    .borrow_mut()
+                    .push(serde_json::from_slice(p.corpo).unwrap_or(Value::Null));
+            }
             let (fila, ok) = if p.url.contains("/rest/v1/sessions") {
                 (&self.sessions, (201, format!(r#"[{{"id":"{SID}"}}]"#)))
             } else if p.url.contains("/storage/v1/") {
@@ -853,6 +898,7 @@ mod tests {
             s2_ms: None,
             s3_ms: None,
             valida: true,
+            microsetores_ms: None,
             curvas: Vec::new(),
         }
     }
@@ -1223,6 +1269,60 @@ mod tests {
         t2.curvas.borrow_mut().push(Ok((401, String::new())));
         assert!(enviar_fila(&d, &cfg(), &t2, &token(), 10).sessao_expirada);
         assert_eq!(voltas(&p), vec![1]);
+    }
+
+    #[test]
+    fn microsetores_vao_na_linha_da_volta_e_os_maus_saem() {
+        let d = fila("micro");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        let mut m = meta(1);
+        m.tempo_ms = Some(90_000);
+        m.microsetores_ms = Some(vec![30_000, 30_000, 30_000]);
+        guardar_volta(&p, &m, b"a").unwrap();
+        // Não somam o tempo oficial: saem, a volta fica.
+        let mut m2 = meta(2);
+        m2.microsetores_ms = Some(vec![1, 2, 3]);
+        guardar_volta(&p, &m2, b"b").unwrap();
+        // Sem tempo oficial não há microsetores.
+        let mut m3 = meta(3);
+        m3.tempo_ms = None;
+        m3.microsetores_ms = Some(vec![0]);
+        guardar_volta(&p, &m3, b"c").unwrap();
+        let ler = |n: u16| {
+            MetaVolta::de_json(
+                &serde_json::from_slice(&fs::read(p.join(format!("volta-{n}.json"))).unwrap())
+                    .unwrap(),
+            )
+            .unwrap()
+        };
+        assert_eq!(ler(1).microsetores_ms, m.microsetores_ms);
+        assert_eq!(ler(2).microsetores_ms, None);
+        assert_eq!(ler(3).microsetores_ms, None);
+        let t = Falso::new();
+        let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
+        assert_eq!(r.enviadas, 3);
+        let corpos = t.corpos_laps.borrow();
+        assert_eq!(corpos.len(), 3);
+        let por_numero =
+            |n: u64| corpos.iter().find(|c| c["numero"] == n).unwrap()["microsetores_ms"].clone();
+        assert_eq!(por_numero(1), json!([30_000, 30_000, 30_000]));
+        assert_eq!(por_numero(2), Value::Null);
+        assert_eq!(por_numero(3), Value::Null);
+    }
+
+    #[test]
+    fn regras_dos_microsetores() {
+        assert!(microsetores_ok(&[1, 2], Some(3)));
+        assert!(!microsetores_ok(&[1, 2], Some(4)));
+        assert!(!microsetores_ok(&[1, 2], None));
+        assert!(!microsetores_ok(&[], Some(0)));
+        assert!(!microsetores_ok(&[1; 101], Some(101)));
+        assert!(!microsetores_ok(&[3_600_001], Some(3_600_001)));
+        let mut m = meta(1);
+        m.microsetores_ms = Some(vec![1]);
+        assert!(!m.valida());
+        m.microsetores_ms = Some(vec![m.tempo_ms.unwrap()]);
+        assert!(m.valida());
     }
 
     #[test]

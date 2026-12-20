@@ -135,6 +135,18 @@
         "perdeu": "perdeu tempo",
         "igual": "igual",
         "curvaLonga": "Curva {n}"
+      },
+      "microsetores": {
+        "titulo": "Microssetores",
+        "texto": "A pista dividida em {n} trechos iguais, a partir da linha de chegada. Na linha “Melhor”, o melhor tempo de cada trecho nesta sessão; em cada volta, quanto ficou atrás dele (0.000 em roxo é o melhor).",
+        "ideal": "Volta ideal",
+        "idealTexto": "A soma dos melhores microssetores: {d} em relação à sua melhor volta com microssetores medidos.",
+        "melhor": "Melhor",
+        "volta": "Volta",
+        "micro": "{n}",
+        "microLongo": "Microssetor {n}",
+        "eMelhor": "o melhor",
+        "atras": "atrás do melhor"
       }
     },
     "nav": {

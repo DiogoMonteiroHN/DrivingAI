@@ -176,10 +176,16 @@ fn guardar(rx: &Receiver<ClosedLap>, conta: &Conta, log: &drivingai_diag::Log) {
                 }
             }
         };
+        // Tempo estimado (o jogo não o deu) não vai como se fosse o oficial.
+        let tempo_ms = (v.lap.time_ms > 0 && !v.lap.time_estimated).then_some(v.lap.time_ms);
         let meta = MetaVolta {
             numero: u16::from(v.lap.number),
-            // Tempo estimado (o jogo não o deu) não vai como se fosse o oficial.
-            tempo_ms: (v.lap.time_ms > 0 && !v.lap.time_estimated).then_some(v.lap.time_ms),
+            tempo_ms,
+            // Só medidos a sério (sem estimativas nem buracos), e só com tempo oficial.
+            microsetores_ms: tempo_ms.and_then(|_| {
+                v.lap
+                    .measured_microsectors_ms(drivingai_core::DEFAULT_MICROSECTORS)
+            }),
             s1_ms: None,
             s2_ms: None,
             s3_ms: None,

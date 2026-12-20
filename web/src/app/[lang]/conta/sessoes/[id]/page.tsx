@@ -3,12 +3,20 @@ import { notFound } from "next/navigation";
 import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
+import { grelhaMicrosetores } from "@/lib/microsetores";
 import { diferenca, idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
 import { Cabecalho } from "../../../cabecalho";
 import { NavConta } from "../../navegacao";
 import { type Medida, TabelaCurvas } from "./curvas";
+import { GrelhaMicrosetores } from "./microsetores";
 
-type Volta = { numero: number; tempo_ms: number | null; valida: boolean; corner_metrics: Medida[] };
+type Volta = {
+  numero: number;
+  tempo_ms: number | null;
+  valida: boolean;
+  microsetores_ms: number[] | null;
+  corner_metrics: Medida[];
+};
 type Sessao = { id: string; created_at: string; jogo: string; pista: string; tipo_sessao: string; laps: Volta[] };
 
 const JOGOS: Record<string, string> = { "f1-25": "F1 25", iracing: "iRacing" };
@@ -25,7 +33,7 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
   if (!conta) notFound();
   const { data, error } = await conta.supabase
     .from("sessions")
-    .select("id, created_at, jogo, pista, tipo_sessao, laps(numero, tempo_ms, valida, corner_metrics(curva, delta_ms))")
+    .select("id, created_at, jogo, pista, tipo_sessao, laps(numero, tempo_ms, valida, microsetores_ms, corner_metrics(curva, delta_ms))")
     .eq("id", id)
     .eq("user_id", conta.user.id)
     .maybeSingle();
@@ -97,6 +105,7 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
             </table>
           </div>
         )}
+        <GrelhaMicrosetores g={grelhaMicrosetores(voltas)} t={t.microsetores} />
         <TabelaCurvas voltas={voltas.map((v) => ({ ...v, corner_metrics: v.corner_metrics ?? [] }))} t={t.curvas} />
         <p className="text-sm text-texto-3">{t.notaDetalhe}</p>
       </main>
