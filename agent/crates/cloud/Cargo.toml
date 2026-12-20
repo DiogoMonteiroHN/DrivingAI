@@ -17,3 +17,7 @@ serde_json = "1"
 # com CA própria) e o proxy definido no Windows.
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "platform-verifier", "win-system-proxy"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+
+# Sessão da conta guardada no Gestor de Credenciais do Windows (nunca num ficheiro).
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3", default-features = false, features = ["windows-native"] }

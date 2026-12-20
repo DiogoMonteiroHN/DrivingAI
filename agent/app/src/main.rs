@@ -7,6 +7,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod agent;
+mod conta;
 
 use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
@@ -223,6 +224,35 @@ fn start_report_sender(log: Arc<drivingai_diag::Log>) -> Option<mpsc::SyncSender
     }
 }
 
+/// Estado da conta (ligada, à espera do código, desligada).
+#[tauri::command]
+fn conta_estado(conta: State<'_, Arc<conta::Conta>>) -> conta::Vista {
+    conta.vista()
+}
+
+/// Pede um código para ligar a app à conta e abre a página do site onde se escreve.
+#[tauri::command]
+async fn ligar_conta(
+    app: tauri::AppHandle,
+    conta: State<'_, Arc<conta::Conta>>,
+) -> Result<conta::Vista, String> {
+    let c = conta.inner().clone();
+    let vista = tauri::async_runtime::spawn_blocking(move || c.ligar())
+        .await
+        .map_err(|_| "Erro interno.".to_string())??;
+    let url = conta::pagina_ligar();
+    if url.starts_with("https://") {
+        let _ = app.opener().open_url(url, None::<&str>);
+    }
+    Ok(vista)
+}
+
+/// Cancela a espera ou esquece a conta neste PC.
+#[tauri::command]
+fn desligar_conta(conta: State<'_, Arc<conta::Conta>>) -> conta::Vista {
+    conta.desligar()
+}
+
 #[tauri::command]
 fn abrir_ecra(app: tauri::AppHandle, agent: State<'_, Arc<Agent>>) -> Result<(), String> {
     open_live(&app, &agent)
@@ -262,6 +292,7 @@ fn main() {
         format!("arranque (versão {})", env!("CARGO_PKG_VERSION")),
     );
     let agent = Agent::start(log.clone(), voice_dir(), VOICE_LANG);
+    let conta = conta::Conta::new(log.clone());
 
     let result = tauri::Builder::default()
         // Uma só cópia: abrir de novo mostra a janela que já existe (uma porta UDP, um ícone).
@@ -271,6 +302,7 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .manage(agent)
         .manage(reporter)
+        .manage(conta)
         .invoke_handler(tauri::generate_handler![
             estado,
             definir_voz,
@@ -278,6 +310,9 @@ fn main() {
             definir_botao,
             verificar,
             reportar,
+            conta_estado,
+            ligar_conta,
+            desligar_conta,
             abrir_ecra
         ])
         .setup(|app| {

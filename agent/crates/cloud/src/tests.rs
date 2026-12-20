@@ -17,7 +17,26 @@ impl Falso {
 }
 
 impl Transport for Falso {
-    fn post_json(&self, url: &str, bearer: &str, apikey: &str, body: &str) -> Result<u16, String> {
+    fn post(
+        &self,
+        url: &str,
+        bearer: &str,
+        apikey: &str,
+        body: &str,
+    ) -> Result<(u16, String), String> {
+        self.post_json_falso(url, bearer, apikey, body)
+            .map(|s| (s, String::new()))
+    }
+}
+
+impl Falso {
+    fn post_json_falso(
+        &self,
+        url: &str,
+        bearer: &str,
+        apikey: &str,
+        body: &str,
+    ) -> Result<u16, String> {
         self.pedidos
             .borrow_mut()
             .push((url.into(), bearer.into(), apikey.into(), body.into()));

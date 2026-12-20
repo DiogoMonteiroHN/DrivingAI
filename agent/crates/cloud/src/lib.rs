@@ -83,13 +83,35 @@ impl Config {
     fn endpoint(&self) -> String {
         format!("{}/functions/v1/relatorio", self.url)
     }
+
+    pub(crate) fn url(&self) -> &str {
+        &self.url
+    }
+
+    pub(crate) fn anon_key(&self) -> &str {
+        &self.anon_key
+    }
 }
 
 /// Quem faz o pedido (HTTPS de verdade, ou um falso nos testes).
 pub trait Transport {
-    /// POST de JSON; devolve o código HTTP, ou um erro de rede.
-    fn post_json(&self, url: &str, bearer: &str, apikey: &str, body: &str) -> Result<u16, String>;
+    /// POST de JSON; devolve o código HTTP e a resposta (no máximo 16 KB), ou um erro de rede.
+    fn post(
+        &self,
+        url: &str,
+        bearer: &str,
+        apikey: &str,
+        body: &str,
+    ) -> Result<(u16, String), String>;
+
+    /// POST de JSON; só o código HTTP.
+    fn post_json(&self, url: &str, bearer: &str, apikey: &str, body: &str) -> Result<u16, String> {
+        self.post(url, bearer, apikey, body).map(|(s, _)| s)
+    }
 }
+
+/// Resposta maior do que isto não se lê (as respostas da cloud são pequenas).
+const MAX_RESPOSTA: u64 = 16_384;
 
 /// HTTPS com `ureq` (rustls + ring): certificados do sistema, proxy do Windows, 20 s no
 /// máximo, sem seguir redirecionamentos.
@@ -125,21 +147,36 @@ impl Default for Https {
 }
 
 impl Transport for Https {
-    fn post_json(&self, url: &str, bearer: &str, apikey: &str, body: &str) -> Result<u16, String> {
-        self.agent
+    fn post(
+        &self,
+        url: &str,
+        bearer: &str,
+        apikey: &str,
+        body: &str,
+    ) -> Result<(u16, String), String> {
+        let mut r = self
+            .agent
             .post(url)
             .header("Authorization", &format!("Bearer {bearer}"))
             .header("apikey", apikey)
             .header("Content-Type", "application/json")
             .send(body)
-            .map(|r| r.status().as_u16())
             // Só o tipo de erro: a mensagem pode trazer o endereço completo.
             .map_err(|e| match e {
-                ureq::Error::Timeout(_) => "tempo esgotado".into(),
+                ureq::Error::Timeout(_) => "tempo esgotado".to_string(),
                 ureq::Error::Io(_) | ureq::Error::ConnectionFailed => "sem ligação".into(),
                 ureq::Error::HostNotFound => "servidor não encontrado".into(),
                 _ => "erro de rede".into(),
-            })
+            })?;
+        let status = r.status().as_u16();
+        // Corpo ilegível ou grande demais: fica vazio (quem chama trata como resposta inválida).
+        let texto = r
+            .body_mut()
+            .with_config()
+            .limit(MAX_RESPOSTA)
+            .read_to_string()
+            .unwrap_or_default();
+        Ok((status, texto))
     }
 }
 
@@ -273,6 +310,8 @@ pub fn enviar_pendentes(
     }
     r
 }
+
+pub mod conta;
 
 #[cfg(test)]
 mod tests;
