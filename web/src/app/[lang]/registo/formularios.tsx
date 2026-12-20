@@ -44,12 +44,18 @@ export type TextosRegisto = {
   opcional: string;
   escolher: string;
   enviar: string;
+  entrar: string;
   erros: Record<NonNullable<EstadoRegisto["erro"]>, string>;
 };
 
 /** Passo 2: perfil e morada (obrigatórios para todos). */
-export function FormularioRegisto({ lang, paises, t }: { lang: string; paises: { code: string; nome: string }[]; t: TextosRegisto }) {
+export function FormularioRegisto(
+  { lang, paises, hoje, t }: { lang: string; paises: { code: string; nome: string }[]; hoje: string; t: TextosRegisto },
+) {
   const [estado, acao, aEnviar] = useActionState<EstadoRegisto, FormData>(registar, {});
+  const v = estado.valores ?? {};
+  // Muda a cada resposta: os campos voltam a nascer com o que o piloto escreveu.
+  const versao = JSON.stringify(estado);
   const c = t.campos;
   const nomeCampo = estado.campo && estado.campo in c ? c[estado.campo as keyof typeof c] : null;
   const erro = estado.erro
@@ -59,13 +65,18 @@ export function FormularioRegisto({ lang, paises, t }: { lang: string; paises: {
       ? `${t.erros.morada} (${estado.motivo})`
       : t.erros[estado.erro]
     : "";
-  const linha = (nome: keyof typeof c, props: React.InputHTMLAttributes<HTMLInputElement> = {}, extra?: string) => (
-    <label className="flex flex-col gap-1">
-      <span className="text-sm text-texto-2">{c[nome]}{props.required === false ? ` (${t.opcional})` : ""}</span>
-      <input name={nome} className={campoCss} required {...props} aria-describedby={extra ? `ajuda-${nome}` : undefined} />
-      {extra && <span id={`ajuda-${nome}`} className="text-sm text-texto-3">{extra}</span>}
-    </label>
-  );
+  const linha = (nome: keyof typeof c, props: React.InputHTMLAttributes<HTMLInputElement> = {}, extra?: string) => {
+    const mau = estado.erro === "campo" && estado.campo === nome;
+    const desc = [extra ? `ajuda-${nome}` : "", mau ? "erro-registo" : ""].filter(Boolean).join(" ");
+    return (
+      <label className="flex flex-col gap-1">
+        <span className="text-sm text-texto-2">{c[nome]}{props.required === false ? ` (${t.opcional})` : ""}</span>
+        <input key={`${nome}-${versao}`} name={nome} className={campoCss} required defaultValue={v[nome] ?? ""} {...props}
+          aria-invalid={mau || undefined} autoFocus={mau || undefined} aria-describedby={desc || undefined} />
+        {extra && <span id={`ajuda-${nome}`} className="text-sm text-texto-3">{extra}</span>}
+      </label>
+    );
+  };
   return (
     <form action={acao} className="flex max-w-xl flex-col gap-6">
       <input type="hidden" name="lang" value={lang} />
@@ -73,14 +84,14 @@ export function FormularioRegisto({ lang, paises, t }: { lang: string; paises: {
         <legend className="mb-2 font-titulo text-2xl font-bold">{t.perfil}</legend>
         {linha("nome", { maxLength: 80, autoComplete: "given-name" })}
         {linha("apelido", { maxLength: 80, autoComplete: "family-name" })}
-        {linha("data_nascimento", { type: "date", min: "1900-01-02", autoComplete: "bday" })}
+        {linha("data_nascimento", { type: "date", min: "1900-01-02", max: hoje, autoComplete: "bday" })}
         {linha("nome_publico", { minLength: 3, maxLength: 24, pattern: "[A-Za-z0-9_.\\-]{3,24}", autoComplete: "nickname" }, t.ajudaNomePublico)}
       </fieldset>
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-2 font-titulo text-2xl font-bold">{t.morada}</legend>
         <label className="flex flex-col gap-1">
           <span className="text-sm text-texto-2">{c.pais}</span>
-          <select name="pais" required defaultValue="" className={campoCss} autoComplete="country">
+          <select key={`pais-${versao}`} name="pais" required defaultValue={v.pais ?? ""} className={campoCss} autoComplete="country">
             <option value="" disabled>{t.escolher}</option>
             {paises.map((p) => <option key={p.code} value={p.code}>{p.nome}</option>)}
           </select>
@@ -92,7 +103,10 @@ export function FormularioRegisto({ lang, paises, t }: { lang: string; paises: {
         {linha("localidade", { maxLength: 80, autoComplete: "address-level2" })}
         {linha("regiao", { maxLength: 80, autoComplete: "address-level1" })}
       </fieldset>
-      <p role="alert" className="text-sm text-vermelho-dado">{erro}</p>
+      <p id="erro-registo" role="alert" className="text-sm text-vermelho-dado">
+        {erro}
+        {estado.erro === "sessao" && <> <a className="underline" href={`/${lang}/entrar`}>{t.entrar}</a></>}
+      </p>
       <button type="submit" disabled={aEnviar} className={botaoCss}>{t.enviar}</button>
     </form>
   );

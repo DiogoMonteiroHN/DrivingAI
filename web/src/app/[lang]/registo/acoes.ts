@@ -16,7 +16,14 @@ export type EstadoRegisto = {
   erro?: "campo" | "morada" | "nome" | "jaRegistado" | "muitas" | "pais" | "sessao" | "erro";
   campo?: string;
   motivo?: string;
+  /** O que o piloto escreveu, para o formulário não se apagar num erro. */
+  valores?: Record<string, string>;
 };
+
+const CAMPOS = [
+  "nome", "apelido", "data_nascimento", "nome_publico", "rua", "numero", "complemento",
+  "codigo_postal", "localidade", "regiao", "pais",
+] as const;
 
 const campo = (d: FormData, k: string, max: number) => String(d.get(k) ?? "").slice(0, max);
 
@@ -31,7 +38,9 @@ export async function registar(_antes: EstadoRegisto, dados: FormData): Promise<
   if (!url || !anon || !supabase) return { erro: "erro" };
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
-  if (!token) return { erro: "sessao" };
+  const valores = Object.fromEntries(CAMPOS.map((k) => [k, campo(dados, k, 200)]));
+  const falha = (e: Omit<EstadoRegisto, "valores">): EstadoRegisto => ({ ...e, valores });
+  if (!token) return falha({ erro: "sessao" });
   const corpo = {
     perfil: {
       nome: campo(dados, "nome", 200),
@@ -62,17 +71,18 @@ export async function registar(_antes: EstadoRegisto, dados: FormData): Promise<
     });
     j = (await r.json().catch(() => null)) as typeof j;
   } catch {
-    return { erro: "erro" };
+    return falha({ erro: "erro" });
   }
   if (r.ok && j?.ok) redirect(`/${lang}/conta/sessoes`);
   const e = typeof j?.erro === "string" ? j.erro : "";
   // A função responde em português; aqui passa a mensagem da língua do site.
-  if (r.status === 401) return { erro: "sessao" };
-  if (r.status === 429) return { erro: "muitas" };
-  if (e.startsWith("campo inválido: ")) return { erro: "campo", campo: e.slice(16, 40) };
-  if (e.includes("nome público")) return { erro: "nome" };
-  if (e.includes("já está registada")) return { erro: "jaRegistado" };
-  if (e.includes("disponíveis nesse país") || e.includes("país não disponível")) return { erro: "pais" };
-  if (r.status === 400) return { erro: "morada", motivo: e.slice(0, 120) };
-  return { erro: "erro" };
+  if (r.status === 401) return falha({ erro: "sessao" });
+  if (r.status === 429) return falha({ erro: "muitas" });
+  if (e.startsWith("campo inválido: ")) return falha({ erro: "campo", campo: e.slice("campo inválido: ".length, 40) });
+  if (e.includes("nome público")) return falha({ erro: "nome" });
+  if (e.includes("já está registada")) return falha({ erro: "jaRegistado" });
+  if (e.includes("disponíveis nesse país") || e.includes("país não disponível")) return falha({ erro: "pais" });
+  if (e.includes("valor impossível") || e === "pedido inválido") return falha({ erro: "erro" });
+  if (r.status === 400) return falha({ erro: "morada", motivo: e.slice(0, 120) });
+  return falha({ erro: "erro" });
 }

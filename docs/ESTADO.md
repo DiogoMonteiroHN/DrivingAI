@@ -14,7 +14,8 @@
 - **Funções no ar:** `primeiro-admin`, `voz-admin`, `voz`, `registo`, `ligar-app`, `relatorio` (todas com `verify_jwt = false`: cada uma verifica a sessão por dentro).
 - **Faltam os segredos das funções** (o Diogo põe no painel → Edge Functions → Secrets): `IP_HASH_SECRET` (aleatório), `ORIGENS_PERMITIDAS` (`https://lapsmate.vercel.app`) e `PRIMEIRO_ADMIN_CODIGO` (só até criar o primeiro Super Admin).
 - **Vercel:** projeto `lapsmate` (conta pessoal) com `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SITE_URL=https://lapsmate.vercel.app`.
-- **Por fazer no Auth (painel):** Site URL e Redirect URLs para `https://lapsmate.vercel.app`, modelo do e-mail de entrada (ver abaixo), limite de verificações.
+- **Por fazer no Auth (painel):** Site URL e Redirect URLs para `https://lapsmate.vercel.app`; os modelos de e-mail **Magic Link e Confirm signup** com o mesmo link (`{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`) — sem o segundo, criar conta falha sempre; limite de verificações.
+- **Antes de abrir ao público (registo):** SMTP próprio (o do Supabase só manda ~2 e-mails por hora para o projeto todo), CAPTCHA no envio do link (Turnstile, `captchaToken` do Supabase), limite por IP e por e-mail no site, e limpar contas por confirmar antigas. Os 429 do Auth ficam registados no Vercel ("limite de e-mails do Auth").
 
 ## Feito (no `main`)
 1. Passo 1 — esqueleto e verificações em Windows (#1)

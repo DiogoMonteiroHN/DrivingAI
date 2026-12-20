@@ -30,8 +30,10 @@ export function enviarLink(lang: Locale, emailBruto: string, seguinte: string, c
       email,
       options: { shouldCreateUser: criar, emailRedirectTo: volta.toString() },
     })) ?? { error: null };
-    // Só o estado (nunca o e-mail) e só os erros do servidor (conta inexistente é 4xx).
+    // Só o estado (nunca o e-mail). Conta inexistente é 4xx (normal); 429 é o limite de
+    // e-mails do Supabase (partilhado pelo site todo): fica registado para se ver.
     if (error && (error.status ?? 500) >= 500) console.error("link: o Auth falhou", error.status ?? "rede");
+    if (error?.status === 429) console.warn("link: limite de e-mails do Auth");
   });
   return { estado: "enviado" };
 }
