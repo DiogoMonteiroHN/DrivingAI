@@ -66,6 +66,8 @@ pub struct Pipeline {
     summary_key: Option<(usize, Option<(u8, u32)>)>,
     /// Resumo pronto quando o jogo diz que a sessão acabou (antes de as voltas se perderem).
     end_summary: Vec<String>,
+    /// Voltas que contavam quando se sugeriu a última pausa (para não insistir).
+    fatigue_at: Option<usize>,
     /// Curvas da primeira referência da sessão: a numeração fica fixa (as referências
     /// seguintes numeram-se por elas, pelo ápice mais próximo).
     session_corners: Vec<drivingai_engineer::Corner>,
@@ -147,6 +149,7 @@ impl Pipeline {
             path_lap: None,
             summary_key: None,
             end_summary: Vec::new(),
+            fatigue_at: None,
             prev_path: None,
             pos: None,
             map_lap: None,
@@ -361,6 +364,7 @@ impl Pipeline {
                 }
             }
             self.maybe_update_map(&lap);
+            self.check_fatigue(now_ms);
         }
         if matches!(packet, Packet::LapData(_))
             && let Some(h) = &self.held_lap
@@ -508,6 +512,47 @@ impl Pipeline {
         r
     }
 
+    /// Cansaço e concentração (PLANO §4.19): se as últimas voltas ficaram bem mais
+    /// irregulares, uma sugestão de pausa, com calma (prioridade baixa: só numa reta). No
+    /// máximo uma a cada [`drivingai_engineer::fatigue::COOLDOWN_LAPS`] voltas.
+    fn check_fatigue(&mut self, now_ms: u64) {
+        let agora = self.coach.condition();
+        let laps: Vec<&drivingai_core::Lap> = self
+            .tracker
+            .laps()
+            .laps()
+            .iter()
+            .filter(|l| l.usable() && !l.time_estimated)
+            .filter(|l| {
+                self.lap_condition
+                    .iter()
+                    .rev()
+                    .find(|(n, _)| *n == l.number)
+                    .is_none_or(|(_, c)| *c == agora)
+            })
+            .collect();
+        if self
+            .fatigue_at
+            .is_some_and(|n| laps.len() < n + drivingai_engineer::fatigue::COOLDOWN_LAPS)
+        {
+            return;
+        }
+        if let Some(text) = drivingai_engineer::fatigue_call(&laps) {
+            self.fatigue_at = Some(laps.len());
+            self.arbiter.push(
+                Message::new(
+                    "fatigue",
+                    Topic::Fatigue,
+                    Priority::Low,
+                    text,
+                    now_ms,
+                    90_000,
+                ),
+                &self.prefs,
+            );
+        }
+    }
+
     /// O resumo do fim da sessão, quando o jogo disse que a sessão acabou (a app diz-o).
     pub fn take_end_summary(&mut self) -> Vec<String> {
         std::mem::take(&mut self.end_summary)
@@ -525,6 +570,7 @@ impl Pipeline {
         self.flush_closed_laps();
         self.session_corners.clear();
         self.summary_key = None;
+        self.fatigue_at = None;
         self.end_summary.clear();
         self.generation = self.tracker.session_generation();
         let condition = self.coach.condition();

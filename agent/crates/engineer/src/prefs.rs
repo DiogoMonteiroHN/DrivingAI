@@ -121,13 +121,15 @@ pub enum Topic {
     Tyres,
     Fuel,
     Gaps,
+    /// Sugestões de pausa quando a condução fica irregular (PLANO §4.19).
+    Fatigue,
     /// Segurança e regras: nunca se desliga.
     Safety,
     TrackLimits,
 }
 
 impl Topic {
-    pub const ALL: [Topic; 10] = [
+    pub const ALL: [Topic; 11] = [
         Topic::Braking,
         Topic::CornerSpeed,
         Topic::Throttle,
@@ -136,6 +138,7 @@ impl Topic {
         Topic::Tyres,
         Topic::Fuel,
         Topic::Gaps,
+        Topic::Fatigue,
         Topic::Safety,
         Topic::TrackLimits,
     ];
@@ -156,6 +159,7 @@ impl Topic {
             Topic::Tyres => "pneus",
             Topic::Fuel => "combustivel",
             Topic::Gaps => "diferencas",
+            Topic::Fatigue => "cansaco",
             Topic::Safety => "seguranca",
             Topic::TrackLimits => "limites-pista",
         }
@@ -643,7 +647,7 @@ fn speak_where(words: &[&str], places: &[&str]) -> Option<bool> {
 
 /// Temas mencionados, por palavras inteiras ou começos de palavra.
 fn topics_in(words: &[&str]) -> Vec<Topic> {
-    let table: [(&[&str], &[&str], Topic); 10] = [
+    let table: [(&[&str], &[&str], Topic); 11] = [
         (&["travag", "travar", "placa"], &[], Topic::Braking),
         (&["velocidade"], &["kmh"], Topic::CornerSpeed),
         (&["acelera"], &[], Topic::Throttle),
@@ -652,6 +656,7 @@ fn topics_in(words: &[&str]) -> Vec<Topic> {
         (&["pneu"], &[], Topic::Tyres),
         (&["combustivel", "gasolina"], &[], Topic::Fuel),
         (&["diferenc"], &["gap", "gaps"], Topic::Gaps),
+        (&["pausa", "cansac", "cansad"], &[], Topic::Fatigue),
         (&["limite"], &[], Topic::TrackLimits),
         (
             &["bandeira", "seguranca", "acidente", "penaliza"],
@@ -691,6 +696,14 @@ fn normalize(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pause_suggestions_can_be_muted_by_voice() {
+        let mut p = DriverPrefs::default();
+        p.apply_command("não me fales de pausas");
+        assert!(p.is_muted(Topic::Fatigue));
+        assert!(DriverPrefs::from_text(&p.to_text()).is_muted(Topic::Fatigue));
+    }
 
     #[test]
     fn prefs_survive_a_restart_and_bad_files_never_break_the_app() {
