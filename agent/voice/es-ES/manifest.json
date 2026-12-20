@@ -1,6 +1,6 @@
 {
  "lingua": "es-ES",
- "custo_total_usd": 2.10102,
+ "custo_total_usd": 2.10606,
  "frases": {
   "brake.current.100": {
    "texto": "estás frenando en el cartel de cien.",
@@ -4785,6 +4785,45 @@
    "data": "2026-12-20",
    "custo_usd": 0.00149,
    "request_id": "61eb4398-4009-4a46-94cf-de107b33bc68"
+  },
+  "plan.pit_window_last": {
+   "texto": "Última vuelta de la ventana: para en esta vuelta.",
+   "tipo": "fim",
+   "hash": "f398147725174cde",
+   "ficheiro": "plan.pit_window_last.ogg",
+   "duracao_s": 2.733,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00213,
+   "request_id": "b3bc9f02-a5c7-4dca-9e26-6a5096086989"
+  },
+  "plan.pit_window_open": {
+   "texto": "Ventana de parada abierta.",
+   "tipo": "fim",
+   "hash": "7ce0dc5e5f86577f",
+   "ficheiro": "plan.pit_window_open.ogg",
+   "duracao_s": 1.569,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00113,
+   "request_id": "b3bc9f02-a5c7-4dca-9e26-6a5096086989"
+  },
+  "plan.rain_inters": {
+   "texto": "Está lloviendo: paramos para intermedios.",
+   "tipo": "fim",
+   "hash": "6296a439bdcf0eee",
+   "ficheiro": "plan.rain_inters.ogg",
+   "duracao_s": 2.165,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00178,
+   "request_id": "b3bc9f02-a5c7-4dca-9e26-6a5096086989"
   },
   "plan.sc_pit": {
    "texto": "Safety Car: buen momento para parar.",

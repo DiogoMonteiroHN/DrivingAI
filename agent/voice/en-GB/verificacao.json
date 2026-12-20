@@ -9,8 +9,8 @@
   }
  },
  "ultima_parcial": {
-  "ids": "delta.*,prefs.straights_only,prefs.corners_too,mode.quali",
-  "verificados": 32,
+  "ids": "plan.rain_inters",
+  "verificados": 1,
   "modelo_whisper": "large-v3"
  }
 }
