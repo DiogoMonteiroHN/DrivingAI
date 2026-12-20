@@ -340,7 +340,8 @@
         "tornarPrivada": "Make private again",
         "link": "Link to share",
         "erro": "Couldn't change it. Please try again."
-      }
+      },
+      "notaSemLicenca": "Provisional values: points and requirements will be fine-tuned during the beta. Only what you record with LapsMate counts."
     },
     "desafios": {
       "titulo": "Challenges",
