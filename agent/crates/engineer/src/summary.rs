@@ -1,5 +1,5 @@
-//! Resumo por voz no fim da sessão (PLANO §4.18): voltas, melhor volta, volta ideal, as
-//! 3 coisas a melhorar (curva e placa/velocidade) e o objetivo para a próxima sessão.
+//! Resumo por voz no fim da sessão (PLANO §4.18): voltas, melhor volta, volta ideal, o que
+//! correu bem, as 3 coisas a melhorar (curva e placa/velocidade) e o objetivo para a próxima sessão.
 //!
 //! Só com dados medidos: a melhor volta e a volta ideal usam só voltas válidas, completas,
 //! sem boxes e com o tempo oficial do jogo (nunca um tempo estimado).
@@ -110,6 +110,9 @@ pub fn session_summary(
             tenths(best.time_ms - ideal)
         ));
     }
+    if let Some(bem) = went_well(&oficiais, best) {
+        out.push(bem);
+    }
     // Curvas da melhor volta, com a numeração da sessão.
     let detetadas = detect_corners(best);
     let corners = if fixed.is_empty() {
@@ -131,6 +134,24 @@ pub fn session_summary(
         spoken_time(alvo)
     ));
     out
+}
+
+/// O que correu bem (só factos medidos): quanto se melhorou desde a primeira volta que
+/// contou, ou quantas voltas ficaram perto da melhor (regularidade).
+fn went_well(oficiais: &[&Lap], best: &Lap) -> Option<String> {
+    let primeira = oficiais.first()?;
+    let ganho = primeira.time_ms.saturating_sub(best.time_ms);
+    if primeira.number != best.number && ganho >= 100 {
+        return Some(format!(
+            "Correu bem: melhoraste {} segundos desde a primeira volta que contou.",
+            tenths(ganho)
+        ));
+    }
+    let perto = oficiais
+        .iter()
+        .filter(|l| l.time_ms <= best.time_ms + 500)
+        .count();
+    (perto >= 3).then(|| format!("Correu bem: {perto} voltas a menos de meio segundo da melhor."))
 }
 
 /// Soma dos melhores microsetores medidos (só voltas com o tempo oficial).
@@ -251,6 +272,38 @@ mod tests {
             session_summary(&[bad], &[], &[], false),
             vec!["Resumo até agora: 1 volta, nenhuma conta para a melhor volta.".to_string()]
         );
+    }
+
+    #[test]
+    fn what_went_well_is_only_measured_facts() {
+        let mut lenta = make_lap(1, &track());
+        lenta.time_ms += 1_200;
+        let r = session_summary(&[lenta, make_lap(2, &track())], &[], &[], true);
+        assert!(
+            r.iter()
+                .any(|l| l
+                    == "Correu bem: melhoraste 1,2 segundos desde a primeira volta que contou."),
+            "{r:?}"
+        );
+        // A primeira foi a melhor, mas 3 voltas perto dela: regularidade.
+        let r = session_summary(
+            &[
+                make_lap(1, &track()),
+                make_lap(2, &track()),
+                make_lap(3, &track()),
+            ],
+            &[],
+            &[],
+            true,
+        );
+        assert!(
+            r.iter()
+                .any(|l| l == "Correu bem: 3 voltas a menos de meio segundo da melhor."),
+            "{r:?}"
+        );
+        // Uma volta só: nada a dizer (não se inventa).
+        let r = session_summary(&[make_lap(1, &track())], &[], &[], true);
+        assert!(!r.iter().any(|l| l.starts_with("Correu bem")), "{r:?}");
     }
 
     #[test]
