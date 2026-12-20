@@ -1,7 +1,7 @@
 import {
   Award, Bot, Building2, CalendarDays, CreditCard, MessageSquare, Star, Dumbbell, Euro, FileText, Globe, Languages, IdCard, Link, type LucideIcon, Mic, Monitor, ShieldCheck,
   Fingerprint, Swords, Timer,
-  TrendingUp, Trophy, UserCog, UserPlus, Users, Eye,
+  TrendingUp, Trophy, UserCog, UserPlus, Users, Eye, Settings,
 } from "lucide-react";
 import type { IdModulo, IdPagina } from "@/lib/modulos";
 
@@ -29,6 +29,7 @@ export const ICONE_PAGINA: Record<IdPagina, LucideIcon> = {
   convites: UserPlus,
   avaliacao: MessageSquare,
   paginaPublica: Eye,
+  minhaEquipa: Settings,
   plano: CreditCard,
   equipa: Users,
   duelo: Swords,

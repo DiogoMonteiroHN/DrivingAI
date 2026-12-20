@@ -155,6 +155,7 @@
 - Domínio do site: definir `SITE_URL` (hoje o site assume https://lapsmate.com) e `ORIGENS_PERMITIDAS` da função `registar`.
 - **Engenheiro de setup (3.2):** a migração `20261220007600_setup_engenheiro.sql` está aplicada em produção (Conta B, 20/12 23:14). Falta publicar a função quando os pagamentos estiverem ativos (hoje precisa de plano pago): `supabase functions deploy setup-engenheiro --no-verify-jwt` (verifica o JWT por dentro, como as outras). Usa a chave e o modelo do Super Admin → IA do debrief. Depois, testar com a IA real e no F1 25.
 
+- **Plano Equipa (4.4):** quem abre um convite de equipa sem conta tem de voltar a abrir o link depois de se registar (o registo não guarda o convite). A compra do plano Equipa no Stripe ainda não está ligada.
 - **Pagamentos (4.1), só em modo de teste:** sem isto a página "O meu plano" diz "em preparação" e nada se cobra.
   1. No Stripe (modo de teste): criar o produto Pro com dois preços (mensal e anual) em euros; ligar o Stripe Tax e o Adaptive Pricing; configurar o portal do cliente só com cancelar, mudar cartão e ver faturas (**não** ligar "mudar de plano" nem "mudar quantidade": o site não os trata).
   2. Webhook no Stripe para `https://qudkjkowzydkkswdezxt.supabase.co/functions/v1/stripe-webhook` com os eventos `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded` e `charge.dispute.created`.

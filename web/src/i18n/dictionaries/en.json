@@ -927,6 +927,61 @@
       "falhouLeitura": "Couldn't read your laps' telemetry. Please try again later.",
       "alvoTextoSemNivel": "For each track, car and conditions: your best lap minus part of the gap to your ideal lap (the sum of your best microsectors). With no licence yet, we use the first level's share: the target moves up slowly. When you beat the target, it moves up.",
       "alvoMais": "Showing the 30 with the most laps, of {n}."
+    },
+    "minhaEquipa": {
+      "titulo": "Manage team",
+      "oks": {
+        "criada": "Team created.",
+        "convite": "Invite created: copy the link and send it to a teammate.",
+        "removido": "Member removed.",
+        "apagada": "Team deleted.",
+        "saiu": "You've left the team."
+      },
+      "erros": {
+        "plano": "To create a team and invite teammates you need an active Team plan.",
+        "ja_tem": "You already have a team.",
+        "sem_equipa": "You don't have a team yet.",
+        "muitos": "You already have 10 unused invites. Cancel one first.",
+        "convite": "This invite won't work: it's been used, has expired or doesn't exist.",
+        "ja_membro": "You're already a member of this team.",
+        "cheia": "The team has no free seats left.",
+        "nome": "The name must be between 1 and 60 characters.",
+        "confirmar": "Tick the confirmation to delete the team.",
+        "falhou": "We couldn't do that. Try again later.",
+        "planoDono": "The owner's Team plan isn't active: you can't join this team for now."
+      },
+      "criar": "Create a team",
+      "criarTexto": "With the Team plan you create a team with 3 seats: you and two more drivers. While your plan is active, teammates in the team's seats get the same as Pro.",
+      "nome": "Team name",
+      "criarBotao": "Create team",
+      "planoInativo": "The Team plan isn't active: teammates don't get the paid features and you can't create invites.",
+      "lugares": "{n} of {total} seats taken.",
+      "dono": "owner",
+      "desde": "Since {data}",
+      "semLugar": "outside the paid seats",
+      "remover": "Remove",
+      "removerRotulo": "Remove {nome} from the team",
+      "convites": "Invites",
+      "convitesTexto": "Each link works once and lasts 7 days. Only send it to people you want on the team.",
+      "expira": "Expires on {data}",
+      "cancelar": "Cancel invite",
+      "novoConvite": "Create invite",
+      "apagar": "Delete the team",
+      "apagarTexto": "Teammates leave the team and lose the paid features it gave them. Everyone's sessions are kept.",
+      "confirmo": "I want to delete the team",
+      "apagarBotao": "Delete team",
+      "outras": "Teams you're a member of",
+      "sair": "Leave",
+      "convite": {
+        "titulo": "Invite to the team {equipa}",
+        "texto": "{dono} has invited you to the team. Once you join, teammates can see your public name and your sessions, laps, telemetry, corners and progress from today on (never your real name). You can leave whenever you like.",
+        "entrar": "Join the team",
+        "invalido": "Invalid invite",
+        "invalidoTexto": "This invite has been used, has expired or doesn't exist. Ask the team owner for a new one.",
+        "voltar": "Go to the dashboard",
+        "planoInativo": "The owner's Team plan isn't active: you can't join this team for now."
+      },
+      "semPlano": "To create a team you need the Team plan, which isn't on sale yet."
     }
   },
   "painel": {
@@ -985,7 +1040,8 @@
       "avaliacoes": "Reviews",
       "plano": "My plan",
       "duelo": "Duel",
-      "estilo": "My style"
+      "estilo": "My style",
+      "minhaEquipa": "Manage team"
     },
     "planos": {
       "gratis": "Free plan",

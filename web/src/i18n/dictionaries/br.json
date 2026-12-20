@@ -927,6 +927,61 @@
       "falhouLeitura": "Não foi possível ler a telemetria das suas voltas. Tente de novo mais tarde.",
       "alvoTextoSemNivel": "Em cada pista, carro e condição: sua melhor volta menos uma parte do que falta para a sua volta ideal (a soma dos seus melhores microssetores). Sem licença ainda, usamos a parte do primeiro nível: o alvo sobe devagar. Quando você bate o alvo, ele sobe.",
       "alvoMais": "Mostramos as 30 com mais voltas, de {n}."
+    },
+    "minhaEquipa": {
+      "titulo": "Gerenciar a equipe",
+      "oks": {
+        "criada": "Equipe criada.",
+        "convite": "Convite criado: copie o link e envie para um colega.",
+        "removido": "Membro removido.",
+        "apagada": "Equipe excluída.",
+        "saiu": "Você saiu da equipe."
+      },
+      "erros": {
+        "plano": "Para criar uma equipe e convidar colegas você precisa do plano Equipe ativo.",
+        "ja_tem": "Você já tem uma equipe.",
+        "sem_equipa": "Você ainda não tem uma equipe.",
+        "muitos": "Você já tem 10 convites não usados. Cancele algum primeiro.",
+        "convite": "Este convite não é válido: já foi usado, expirou ou não existe.",
+        "ja_membro": "Você já é membro desta equipe.",
+        "cheia": "A equipe não tem mais vagas livres.",
+        "nome": "O nome precisa ter entre 1 e 60 caracteres.",
+        "confirmar": "Marque a confirmação para excluir a equipe.",
+        "falhou": "Não foi possível fazer isso. Tente mais tarde.",
+        "planoDono": "O plano Equipe do dono não está ativo: por enquanto não é possível entrar nesta equipe."
+      },
+      "criar": "Criar uma equipe",
+      "criarTexto": "Com o plano Equipe você cria uma equipe com 3 vagas: você e mais dois pilotos. Enquanto o seu plano estiver ativo, os colegas nas vagas da equipe têm o mesmo que o Pro.",
+      "nome": "Nome da equipe",
+      "criarBotao": "Criar equipe",
+      "planoInativo": "O plano Equipe não está ativo: os colegas não têm as funções pagas e você não pode criar convites.",
+      "lugares": "{n} de {total} vagas ocupadas.",
+      "dono": "dono",
+      "desde": "Desde {data}",
+      "semLugar": "fora das vagas pagas",
+      "remover": "Remover",
+      "removerRotulo": "Remover {nome} da equipe",
+      "convites": "Convites",
+      "convitesTexto": "Cada link serve uma vez e dura 7 dias. Envie só para quem você quer na equipe.",
+      "expira": "Expira em {data}",
+      "cancelar": "Cancelar convite",
+      "novoConvite": "Criar convite",
+      "apagar": "Excluir a equipe",
+      "apagarTexto": "Os colegas saem da equipe e deixam de ter as funções pagas por ela. As sessões de cada um não são apagadas.",
+      "confirmo": "Quero excluir a equipe",
+      "apagarBotao": "Excluir equipe",
+      "outras": "Equipes de que você é membro",
+      "sair": "Sair",
+      "convite": {
+        "titulo": "Convite para a equipe {equipa}",
+        "texto": "{dono} convidou você para a equipe. Ao entrar, os colegas passam a ver o seu nome público e as suas sessões, voltas, telemetria, curvas e progresso a partir de hoje (nunca o seu nome real). Você pode sair quando quiser.",
+        "entrar": "Entrar na equipe",
+        "invalido": "Convite inválido",
+        "invalidoTexto": "Este convite já foi usado, expirou ou não existe. Peça um novo ao dono da equipe.",
+        "voltar": "Ir para o painel",
+        "planoInativo": "O plano Equipe do dono não está ativo: por enquanto não é possível entrar nesta equipe."
+      },
+      "semPlano": "Para criar uma equipe você precisa do plano Equipe, que ainda não está à venda."
     }
   },
   "painel": {
@@ -985,7 +1040,8 @@
       "avaliacoes": "Avaliações",
       "plano": "Meu plano",
       "duelo": "Duelo",
-      "estilo": "Meu estilo"
+      "estilo": "Meu estilo",
+      "minhaEquipa": "Gerenciar a equipe"
     },
     "planos": {
       "gratis": "Plano grátis",
