@@ -109,9 +109,9 @@ export async function retirarAvaliacao(dados: FormData): Promise<void> {
   if (!id) redirect(`/${lang}/biblioteca`);
   const aqui = `/${lang}/biblioteca/${id}`;
   const conta = await exigirConta(lang, aqui);
-  if (!conta) redirect(`${aqui}?erro=avaliar#avaliar`);
+  if (!conta) redirect(`${aqui}?erro=retirar-avaliacao#avaliar`);
   const { error } = await conta.supabase.from("setup_ratings").delete().eq("setup_id", id).eq("user_id", conta.user.id);
-  redirect(`${aqui}${error ? "?erro=avaliar" : ""}#avaliar`);
+  redirect(`${aqui}${error ? "?erro=retirar-avaliacao" : ""}#avaliar`);
 }
 
 /** O autor retira o seu setup da biblioteca (a RLS só deixa apagar os próprios). */

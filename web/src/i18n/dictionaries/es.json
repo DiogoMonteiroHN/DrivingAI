@@ -674,6 +674,8 @@
       "jaPartilhado": "Vuelta {n}: ya está en la biblioteca.",
       "ver": "Ver el reglaje",
       "privacidade": "Aparece con tu nombre público, sin la fecha ni otros datos de tu cuenta. Puedes quitarlo cuando quieras."
-    }
+    },
+    "avaliacao1": "{media} (1 valoración)",
+    "erroRetirarAvaliacao": "No se ha podido quitar la valoración. Inténtalo de nuevo."
   }
 }
