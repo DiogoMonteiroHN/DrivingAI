@@ -151,6 +151,13 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#199](https://github.com/DiogoMonteiroHN/DrivingAI/pull/199) — Guia para juntar uma língua nova (6.7)
+- 2026-12-20 · [#204](https://github.com/DiogoMonteiroHN/DrivingAI/pull/204) — 4.6: corrigir textos legais (revisão da Conta B)
+- 2026-12-20 · [#205](https://github.com/DiogoMonteiroHN/DrivingAI/pull/205) — EM-CURSO: Conta A marca 4.3
+- 2026-12-20 · [#202](https://github.com/DiogoMonteiroHN/DrivingAI/pull/202) — Privacidade: textos da biblioteca e da licença só com o que é verdade
+- 2026-12-20 · [#203](https://github.com/DiogoMonteiroHN/DrivingAI/pull/203) — Licença: sem licença, a nota não fala da secção Partilhar
+- 2026-12-20 · [#201](https://github.com/DiogoMonteiroHN/DrivingAI/pull/201) — ESTADO: migrações do 4.6 aplicadas e conferidas pelo Diogo
+- 2026-12-20 · [#200](https://github.com/DiogoMonteiroHN/DrivingAI/pull/200) — Biblioteca: setups públicos sem o id da conta nem o da volta
 - 2026-12-20 · [#198](https://github.com/DiogoMonteiroHN/DrivingAI/pull/198) — ESTADO, progresso e EM-CURSO: 4.6 (páginas legais) e o que fica pendente
 - 2026-12-20 · [#195](https://github.com/DiogoMonteiroHN/DrivingAI/pull/195) — Dados da empresa no Super Admin preenchem as páginas legais (4.6, parte 2)
 - 2026-12-20 · [#197](https://github.com/DiogoMonteiroHN/DrivingAI/pull/197) — EM-CURSO: fila da Conta A (privacidade dos setups, licença, voz ES/EN, 3.1, 3.2)
@@ -184,10 +191,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#169](https://github.com/DiogoMonteiroHN/DrivingAI/pull/169) — Biblioteca de setups no site (2.8)
 - 2026-12-20 · [#171](https://github.com/DiogoMonteiroHN/DrivingAI/pull/171) — Progresso com o trabalho das outras sessões; passagem da Conta A para outra conta
 - 2026-12-20 · [#170](https://github.com/DiogoMonteiroHN/DrivingAI/pull/170) — Licença: texto sem "está a ser preparado" (o cálculo já existe)
-- 2026-12-20 · [#153](https://github.com/DiogoMonteiroHN/DrivingAI/pull/153) — App: verificação do PC nas 4 línguas (6.6)
-- 2026-12-20 · [#166](https://github.com/DiogoMonteiroHN/DrivingAI/pull/166) — EM-CURSO: pedido à Conta B de frases gravadas para seguir o plano de corrida
-- 2026-12-20 · [#162](https://github.com/DiogoMonteiroHN/DrivingAI/pull/162) — Pedir uma língua e Línguas pedidas (6.7)
-- 2026-12-20 · [#164](https://github.com/DiogoMonteiroHN/DrivingAI/pull/164) — Progresso: licença completa, custos, idade mínima, plano de corrida
-- 2026-12-20 · [#151](https://github.com/DiogoMonteiroHN/DrivingAI/pull/151) — Engenheiro: plano de corrida antes da partida (3.13)
-- 2026-12-20 · [#158](https://github.com/DiogoMonteiroHN/DrivingAI/pull/158) — Licença: cartão público para partilhar (2.4)
-- 2026-12-20 · [#152](https://github.com/DiogoMonteiroHN/DrivingAI/pull/152) — Pedidos da Conta B: frases de voz escondidas; skill de design
