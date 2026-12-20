@@ -1,0 +1,78 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { HTML_LANG, hasLocale } from "@/i18n/config";
+import { enviarLink, type EstadoLink } from "@/lib/link-entrada";
+import { supabaseServidor } from "@/lib/supabase";
+
+/** Passo 1: link para criar a conta (ou entrar, se já existir). */
+export async function pedirRegisto(_antes: EstadoLink, dados: FormData): Promise<EstadoLink> {
+  const lang = String(dados.get("lang") ?? "");
+  if (!hasLocale(lang)) return { estado: "erro" };
+  return enviarLink(lang, String(dados.get("email") ?? ""), `/${lang}/registo`, true);
+}
+
+export type EstadoRegisto = {
+  erro?: "campo" | "morada" | "nome" | "jaRegistado" | "muitas" | "pais" | "sessao" | "erro";
+  campo?: string;
+  motivo?: string;
+};
+
+const campo = (d: FormData, k: string, max: number) => String(d.get(k) ?? "").slice(0, max);
+
+/** Passo 2: perfil e morada. Quem valida e grava é a função `registo` do servidor (morada
+ *  confirmada na ViaCEP/Photon, país aberto, nome público único); aqui só se encaminha. */
+export async function registar(_antes: EstadoRegisto, dados: FormData): Promise<EstadoRegisto> {
+  const lang = String(dados.get("lang") ?? "");
+  if (!hasLocale(lang)) return { erro: "erro" };
+  const url = process.env.SUPABASE_URL;
+  const anon = process.env.SUPABASE_ANON_KEY;
+  const supabase = await supabaseServidor();
+  if (!url || !anon || !supabase) return { erro: "erro" };
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) return { erro: "sessao" };
+  const corpo = {
+    perfil: {
+      nome: campo(dados, "nome", 200),
+      apelido: campo(dados, "apelido", 200),
+      data_nascimento: campo(dados, "data_nascimento", 20),
+      nome_publico: campo(dados, "nome_publico", 60),
+      lingua: HTML_LANG[lang],
+    },
+    morada: {
+      rua: campo(dados, "rua", 400),
+      numero: campo(dados, "numero", 60),
+      complemento: campo(dados, "complemento", 200),
+      codigo_postal: campo(dados, "codigo_postal", 40),
+      localidade: campo(dados, "localidade", 200),
+      regiao: campo(dados, "regiao", 200),
+      pais: campo(dados, "pais", 2).toUpperCase(),
+    },
+  };
+  let r: Response;
+  let j: { ok?: boolean; erro?: unknown } | null;
+  try {
+    r = await fetch(`${url}/functions/v1/registo`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, apikey: anon, "Content-Type": "application/json" },
+      body: JSON.stringify(corpo),
+      signal: AbortSignal.timeout(20_000),
+      cache: "no-store",
+    });
+    j = (await r.json().catch(() => null)) as typeof j;
+  } catch {
+    return { erro: "erro" };
+  }
+  if (r.ok && j?.ok) redirect(`/${lang}/conta/sessoes`);
+  const e = typeof j?.erro === "string" ? j.erro : "";
+  // A função responde em português; aqui passa a mensagem da língua do site.
+  if (r.status === 401) return { erro: "sessao" };
+  if (r.status === 429) return { erro: "muitas" };
+  if (e.startsWith("campo inválido: ")) return { erro: "campo", campo: e.slice(16, 40) };
+  if (e.includes("nome público")) return { erro: "nome" };
+  if (e.includes("já está registada")) return { erro: "jaRegistado" };
+  if (e.includes("disponíveis nesse país") || e.includes("país não disponível")) return { erro: "pais" };
+  if (r.status === 400) return { erro: "morada", motivo: e.slice(0, 120) };
+  return { erro: "erro" };
+}

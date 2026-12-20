@@ -50,7 +50,9 @@
       "erroEmail": "That email doesn't look right.",
       "erroLink": "That link is no longer valid. Ask for a new one.",
       "continuarTexto": "Press Continue to sign in to your account.",
-      "continuar": "Continue"
+      "continuar": "Continue",
+      "semConta": "Don't have an account yet?",
+      "criar": "Create account"
     },
     "ligar": {
       "titulo": "Link your PC to your account",
@@ -276,6 +278,50 @@
       "voltas": "Laps",
       "nota": "Last 90 days. Ideal lap: the sum of your best measured mini-sectors (never above your best lap). The turn where you lose the most comes from your most recent session with at least 3 measured laps there: the median against your best lap in that session up to that point (turn numbering changes from session to session; click to see the session and the map). Only valid laps with the game's official time.",
       "carro": "Car"
+    },
+    "registo": {
+      "titulo": "Create account",
+      "texto": "Enter your email and we'll send you a link to continue. No password.",
+      "jaTens": "Already have an account?",
+      "feito": "Your account has already been created.",
+      "textoPerfil": "We still need your profile and address. The address is required and is never public.",
+      "email": {
+        "email": "Email",
+        "enviar": "Send link",
+        "enviado": "We've sent you a link. Check your inbox (and spam).",
+        "erroEmail": "That email doesn't look valid."
+      },
+      "form": {
+        "perfil": "Your profile",
+        "morada": "Address",
+        "campos": {
+          "nome": "First name",
+          "apelido": "Surname",
+          "data_nascimento": "Date of birth",
+          "nome_publico": "Public name",
+          "rua": "Street",
+          "numero": "Number",
+          "complemento": "Flat, floor…",
+          "codigo_postal": "Postcode",
+          "localidade": "Town or city",
+          "regiao": "County or region",
+          "pais": "Country"
+        },
+        "ajudaNomePublico": "The name other drivers see: 3 to 24 letters without accents, numbers, _ . or -.",
+        "opcional": "optional",
+        "escolher": "Choose…",
+        "enviar": "Create account",
+        "erros": {
+          "campo": "Check this field:",
+          "morada": "We couldn't accept this address. Check the postcode and town.",
+          "nome": "That public name is already taken. Choose another.",
+          "jaRegistado": "This account is already registered.",
+          "muitas": "Too many attempts. Try again in a little while.",
+          "pais": "We're not available in that country yet.",
+          "sessao": "Your session has ended. Sign in again.",
+          "erro": "We couldn't create the account. Please try again."
+        }
+      }
     }
   }
 }

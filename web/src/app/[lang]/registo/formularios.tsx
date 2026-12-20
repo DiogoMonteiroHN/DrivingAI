@@ -1,0 +1,99 @@
+"use client";
+
+import { useActionState } from "react";
+import type { EstadoLink } from "@/lib/link-entrada";
+import { type EstadoRegisto, pedirRegisto, registar } from "./acoes";
+
+const campoCss = "min-h-11 border border-linha-forte bg-superficie px-3";
+const botaoCss = "min-h-11 w-fit bg-botao px-6 font-titulo font-bold uppercase tracking-wider text-white disabled:opacity-60";
+
+type TextosEmail = { email: string; enviar: string; enviado: string; erroEmail: string; erro: string; indisponivel: string };
+
+/** Passo 1: o e-mail (recebe um link para continuar o registo). */
+export function FormularioEmail({ lang, t }: { lang: string; t: TextosEmail }) {
+  const [estado, acao, aEnviar] = useActionState<EstadoLink, FormData>(pedirRegisto, { estado: "novo" });
+  const enviado = estado.estado === "enviado";
+  const erro = estado.estado === "novo" || enviado ? null : t[estado.estado];
+  return (
+    <>
+      <p role="status" className="text-lg">{enviado ? t.enviado : ""}</p>
+      {!enviado && (
+        <form action={acao} className="flex max-w-md flex-col gap-3">
+          <input type="hidden" name="lang" value={lang} />
+          <label htmlFor="email" className="text-sm text-texto-2">{t.email}</label>
+          <input id="email" name="email" type="email" required autoComplete="email" maxLength={254}
+            aria-invalid={estado.estado === "erroEmail"} aria-describedby={erro ? "erro-email" : undefined}
+            className={campoCss} />
+          <p id="erro-email" role="alert" className="text-sm text-vermelho-dado">{erro ?? ""}</p>
+          <button type="submit" disabled={aEnviar} className={botaoCss}>{t.enviar}</button>
+        </form>
+      )}
+    </>
+  );
+}
+
+export type TextosRegisto = {
+  perfil: string;
+  morada: string;
+  campos: Record<
+    | "nome" | "apelido" | "data_nascimento" | "nome_publico" | "rua" | "numero" | "complemento"
+    | "codigo_postal" | "localidade" | "regiao" | "pais",
+    string
+  >;
+  ajudaNomePublico: string;
+  opcional: string;
+  escolher: string;
+  enviar: string;
+  erros: Record<NonNullable<EstadoRegisto["erro"]>, string>;
+};
+
+/** Passo 2: perfil e morada (obrigatórios para todos). */
+export function FormularioRegisto({ lang, paises, t }: { lang: string; paises: { code: string; nome: string }[]; t: TextosRegisto }) {
+  const [estado, acao, aEnviar] = useActionState<EstadoRegisto, FormData>(registar, {});
+  const c = t.campos;
+  const nomeCampo = estado.campo && estado.campo in c ? c[estado.campo as keyof typeof c] : null;
+  const erro = estado.erro
+    ? estado.erro === "campo" && nomeCampo
+      ? `${t.erros.campo} ${nomeCampo}`
+      : estado.erro === "morada" && estado.motivo && (lang === "pt" || lang === "br")
+      ? `${t.erros.morada} (${estado.motivo})`
+      : t.erros[estado.erro]
+    : "";
+  const linha = (nome: keyof typeof c, props: React.InputHTMLAttributes<HTMLInputElement> = {}, extra?: string) => (
+    <label className="flex flex-col gap-1">
+      <span className="text-sm text-texto-2">{c[nome]}{props.required === false ? ` (${t.opcional})` : ""}</span>
+      <input name={nome} className={campoCss} required {...props} aria-describedby={extra ? `ajuda-${nome}` : undefined} />
+      {extra && <span id={`ajuda-${nome}`} className="text-sm text-texto-3">{extra}</span>}
+    </label>
+  );
+  return (
+    <form action={acao} className="flex max-w-xl flex-col gap-6">
+      <input type="hidden" name="lang" value={lang} />
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-2 font-titulo text-2xl font-bold">{t.perfil}</legend>
+        {linha("nome", { maxLength: 80, autoComplete: "given-name" })}
+        {linha("apelido", { maxLength: 80, autoComplete: "family-name" })}
+        {linha("data_nascimento", { type: "date", min: "1900-01-02", autoComplete: "bday" })}
+        {linha("nome_publico", { minLength: 3, maxLength: 24, pattern: "[A-Za-z0-9_.\\-]{3,24}", autoComplete: "nickname" }, t.ajudaNomePublico)}
+      </fieldset>
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-2 font-titulo text-2xl font-bold">{t.morada}</legend>
+        <label className="flex flex-col gap-1">
+          <span className="text-sm text-texto-2">{c.pais}</span>
+          <select name="pais" required defaultValue="" className={campoCss} autoComplete="country">
+            <option value="" disabled>{t.escolher}</option>
+            {paises.map((p) => <option key={p.code} value={p.code}>{p.nome}</option>)}
+          </select>
+        </label>
+        {linha("rua", { maxLength: 160, autoComplete: "address-line1" })}
+        {linha("numero", { maxLength: 20 })}
+        {linha("complemento", { maxLength: 80, required: false, autoComplete: "address-line2" })}
+        {linha("codigo_postal", { maxLength: 12, autoComplete: "postal-code" })}
+        {linha("localidade", { maxLength: 80, autoComplete: "address-level2" })}
+        {linha("regiao", { maxLength: 80, autoComplete: "address-level1" })}
+      </fieldset>
+      <p role="alert" className="text-sm text-vermelho-dado">{erro}</p>
+      <button type="submit" disabled={aEnviar} className={botaoCss}>{t.enviar}</button>
+    </form>
+  );
+}

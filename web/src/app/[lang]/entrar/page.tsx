@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -24,6 +25,9 @@ export default async function Entrar({ params, searchParams }: PageProps<"/[lang
             <p className="text-lg text-texto-2">{t.texto}</p>
             <FormularioEntrar lang={lang} seguinte={seguinte}
               t={{ ...t, erro: d.conta.ligar.erro, indisponivel: d.conta.indisponivel }} />
+            <p className="text-texto-2">
+              {t.semConta} <Link className="underline" href={`/${lang}/registo`}>{t.criar}</Link>
+            </p>
           </>
         ) : (
           <p className="text-lg text-texto-2">{d.conta.indisponivel}</p>

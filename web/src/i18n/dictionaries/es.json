@@ -50,7 +50,9 @@
       "erroEmail": "Ese correo no parece válido.",
       "erroLink": "El enlace ya no es válido. Pide otro.",
       "continuarTexto": "Pulsa Continuar para iniciar sesión en tu cuenta.",
-      "continuar": "Continuar"
+      "continuar": "Continuar",
+      "semConta": "¿Aún no tienes cuenta?",
+      "criar": "Crear cuenta"
     },
     "ligar": {
       "titulo": "Vincular tu PC a tu cuenta",
@@ -276,6 +278,50 @@
       "voltas": "Vueltas",
       "nota": "Últimos 90 días. Vuelta ideal: la suma de tus mejores microsectores medidos (nunca por encima de la mejor vuelta). La curva donde más pierdes es de la sesión más reciente con al menos 3 vueltas medidas en ella: la mediana frente a tu mejor vuelta de esa sesión hasta ese momento (la numeración de las curvas cambia de una sesión a otra; haz clic para ver la sesión y el mapa). Solo vueltas válidas con el tiempo oficial del juego.",
       "carro": "Coche"
+    },
+    "registo": {
+      "titulo": "Crear cuenta",
+      "texto": "Escribe tu correo y te enviamos un enlace para continuar. Sin contraseña.",
+      "jaTens": "¿Ya tienes cuenta?",
+      "feito": "Tu cuenta ya está creada.",
+      "textoPerfil": "Faltan tu perfil y la dirección. La dirección es obligatoria y nunca es pública.",
+      "email": {
+        "email": "Correo electrónico",
+        "enviar": "Enviar enlace",
+        "enviado": "Te hemos enviado un enlace. Mira tu bandeja de entrada (y el spam).",
+        "erroEmail": "Ese correo no parece válido."
+      },
+      "form": {
+        "perfil": "Tu perfil",
+        "morada": "Dirección",
+        "campos": {
+          "nome": "Nombre",
+          "apelido": "Apellidos",
+          "data_nascimento": "Fecha de nacimiento",
+          "nome_publico": "Nombre público",
+          "rua": "Calle",
+          "numero": "Número",
+          "complemento": "Piso, puerta…",
+          "codigo_postal": "Código postal",
+          "localidade": "Localidad",
+          "regiao": "Provincia",
+          "pais": "País"
+        },
+        "ajudaNomePublico": "El nombre que ven los demás pilotos: de 3 a 24 letras sin tildes, números, _ . o -.",
+        "opcional": "opcional",
+        "escolher": "Elige…",
+        "enviar": "Crear cuenta",
+        "erros": {
+          "campo": "Revisa este campo:",
+          "morada": "No hemos podido aceptar esta dirección. Comprueba el código postal y la localidad.",
+          "nome": "Ese nombre público ya está en uso. Elige otro.",
+          "jaRegistado": "Esta cuenta ya está registrada.",
+          "muitas": "Demasiados intentos. Prueba dentro de un rato.",
+          "pais": "Todavía no estamos disponibles en ese país.",
+          "sessao": "La sesión ha caducado. Vuelve a entrar.",
+          "erro": "No se ha podido crear la cuenta. Inténtalo de nuevo."
+        }
+      }
     }
   }
 }
