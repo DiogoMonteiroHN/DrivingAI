@@ -1,0 +1,90 @@
+# Regulamento real da F1 2026 (FIA, Secção B — Desportivo, Issue 07, 25/06/2026).
+# Só factos resumidos por nós + link (nunca copiar o PDF). Resumo e fontes em
+# docs/pesquisa/regulamentos.md. Validado e convertido por scripts/regras.py.
+categoria: f1
+ano: 2026
+nome: "FIA Formula 1 — Regulamento Desportivo 2026"
+versao: "Secção B, Issue 07"
+data: "2026-06-25"
+fonte: "https://api.fia.com/system/files/documents/fia_2026_f1_regulations_-_section_b_sporting_-_iss_07_-_2026-06-25.pdf"
+confirmado: true
+
+parc_ferme:
+  # B3.5.1: começa quando o carro sai das boxes pela primeira vez na Sprint Qualifying (até
+  # à partida da Sprint) e outra vez na Qualificação (até à partida da corrida).
+  # Num fim de semana Sprint o setup é livre entre a Sprint e a Qualificação.
+  artigo: "B3.5.1"
+  confirmado: true
+  # Tipos de sessão (os da app: treino, qualificacao_sprint, sprint, qualificacao, corrida)
+  # em que o carro está em parc fermé.
+  sessoes: [qualificacao_sprint, sprint, qualificacao, corrida]
+  # Antes destas sessões o engenheiro tem de avisar que o setup fica fechado (PLANO §4.3).
+  avisar_antes_de: [qualificacao_sprint, qualificacao]
+
+  # O que se pode mudar em parc fermé (Apêndice B2). Ids dos parâmetros em rules/README.md.
+  permitido:
+    - parametro: asa_frente
+      artigo: "Apêndice B2 2.1"
+      nota: "Ângulo dos flaps da asa dianteira."
+      confirmado: true
+    - parametro: pressao_pneus
+      artigo: "Apêndice B2 9.1, 9.2"
+      nota: "Pressões dos pneus e troca de rodas."
+      confirmado: true
+    - parametro: combustivel
+      artigo: "Apêndice B2 6.1"
+      confirmado: true
+
+  # Afinados pelo piloto no volante durante a sessão (não são mudanças de setup na garagem).
+  # Sem artigo no resumo da pesquisa: por confirmar no regulamento.
+  ajustavel_pelo_piloto:
+    - parametro: reparticao_travoes
+      nota: "Repartição de travagem, no volante."
+      confirmado: false
+    - parametro: diferencial
+      nota: "Diferencial, no volante."
+      confirmado: false
+
+  # Trabalho permitido que não corresponde a um parâmetro de setup do jogo (só para os avisos).
+  outros_permitidos:
+    - texto: "Sangrar os travões e rever as pastilhas."
+      artigo: "Apêndice B2 1"
+    - texto: "Conforto do piloto (espelhos, cintos, pedais)."
+      artigo: "Apêndice B2"
+      confirmado: false
+    - texto: "Reparar danos de acidente."
+      artigo: "Apêndice B2"
+      confirmado: false
+
+  excecoes:
+    - id: mudanca_climatica
+      artigo: "Apêndice B2 3"
+      texto: "Com mudança das condições climáticas: só o arrefecimento do motor, da caixa e do piloto."
+      parametros: []
+      confirmado: true
+    - id: rain_hazard
+      artigo: "B1.5.11"
+      texto: "Rain Hazard (probabilidade de chuva acima de 40 %, declarado até 2 h antes da Q/SQ): permite o trabalho do documento FIA-F1-DOC-080."
+      # O conteúdo do DOC-080 não está confirmado (a imprensa fala de altura ao solo e flap da
+      # asa dianteira): até se confirmar, não abre nenhum parâmetro.
+      parametros: []
+      confirmado: false
+
+  # B3.5.3: mudar o setup fora do permitido leva a partir das boxes.
+  consequencia:
+    artigo: "B3.5.3"
+    texto: "Mudar o setup fora do permitido obriga a partir das boxes."
+    confirmado: true
+
+# B1.6.3a: velocidade nas boxes por defeito (cada pista pode mudar nas Competition Notes).
+velocidade_boxes_kmh:
+  valor: 80
+  artigo: "B1.6.3a"
+  confirmado: true
+
+# B1.8.6: linhas brancas fazem parte da pista; zebras não. Saiu da pista se nenhuma parte
+# do carro tocar na pista.
+limites_pista:
+  artigo: "B1.8.6"
+  texto: "As linhas brancas são pista; as zebras não. Saíste se nenhuma parte do carro tocar na pista."
+  confirmado: true

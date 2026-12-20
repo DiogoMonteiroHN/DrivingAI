@@ -1,0 +1,20 @@
+# GP de Abu Dhabi 2026 (Yas Marina). Só factos resumidos por nós + link para a FIA.
+# Resumo: docs/pesquisa/documentos-fia-por-gp.md.
+categoria: f1
+ano: 2026
+pista: yas_marina
+nome: "Yas Marina (Abu Dhabi)"
+jogos:
+  f1-25: { track_id: 14 }
+fontes:
+  - titulo: "Race Director's Competition Notes"
+    versao: "V2"
+    url: "https://www.fia.com/system/files/decision-document/2026_abu_dhabi_grand_prix_-_race_directors_competition_notes_v2.pdf"
+  - titulo: "Competition Notes — Pirelli Preview"
+    url: "https://www.fia.com/system/files/decision-document/2026_abu_dhabi_grand_prix_-_competition_notes_-_pirelli_preview.pdf"
+limites_pista:
+  - curva: 16
+    onde: [entrada, saida]
+    consequencia: apaga_volta_e_seguinte
+    texto: "Na T16, entrar ou sair fora dos limites apaga essa volta e a seguinte."
+    confirmado: true
