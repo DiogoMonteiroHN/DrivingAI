@@ -39,6 +39,22 @@ modelos:
   track.temp: Pista a {n} graus.
   limits.count: Você já tem {n} avisos de limite de pista.
   limits.count.one: Primeiro aviso de limite de pista.
+  summary.laps: "{f} voltas,"
+  summary.laps.one: "uma volta,"
+  summary.valid: "{f} válidas."
+  summary.valid.one: "uma válida."
+  summary.valid.none: "nenhuma válida."
+  summary.best_lap: "Sua melhor volta foi a volta {n}:"
+  time.min: "{n} minutos e"
+  time.min.one: "um minuto e"
+  time.sec: "{n} vírgula"
+  time.dig: "{n}"
+  time.end: "{n}."
+  time.end_m: "{n},"
+  summary.to_find: "você tem {n} décimos para encontrar."
+  summary.to_find.one: "você tem um décimo para encontrar."
+  summary.to_find.s: "você tem {n} segundos para encontrar."
+  summary.to_find.s.one: "você tem um segundo para encontrar."
 fixas:
   corner.lose_time: você está perdendo tempo aqui, segue a linha da referência.
   corner.good: muito bom, igual à referência.
@@ -155,3 +171,12 @@ fixas:
   session.out_lap: Volta de saída, esquenta os pneus.
   session.push: Volta rápida, vai.
   session.cool_down: Volta de desaquecimento.
+  summary.session_end: "Sessão encerrada:"
+  summary.ideal: "A volta ideal seria"
+  summary.lost_most: "Onde você perdeu mais tempo foi na"
+  summary.consistency.good: "Consistência: boa."
+  summary.consistency.medium: "Consistência: média."
+  summary.consistency.improve: "Consistência: precisa melhorar."
+  summary.vs_last.better: "Você melhorou em relação à última sessão nesta pista."
+  summary.vs_last.worse: "Você piorou em relação à última sessão nesta pista."
+  summary.vs_last.same: "Igual à última sessão nesta pista."

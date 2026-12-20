@@ -39,6 +39,12 @@ VOLTAS = range(1, 61)
 MINUTOS = (1, 2, 3, 5, 10, 15, 20, 30)
 TEMPERATURAS = range(10, 61)
 AVISOS_LIMITES = range(1, 6)
+# Resumo no fim da sessão (passo 3.10): voltas dadas/válidas e tempos de volta.
+VALIDAS = range(0, 61)
+TEMPO_MINUTOS = range(1, 4)  # "um minuto e" … "três minutos e"
+TEMPO_SEGUNDOS = range(0, 60)  # "vinte e três vírgula"
+ALGARISMOS = range(0, 10)  # décimas/centésimas/milésimas, um algarismo por pedaço
+FALTA_SEGUNDOS = range(1, 6)  # "tens dois segundos para encontrar"
 
 PASTA_FONTES = PASTA_CATALOGO / "fontes"
 LOCALES = RAIZ / "agent" / "voice" / "locales.yaml"
@@ -51,6 +57,10 @@ MODELOS_OBRIGATORIOS = (
     "delta.minus", "delta.minus.pl", "delta.plus", "delta.plus.pl", "delta.minus.s",
     "delta.minus.s.pl", "delta.plus.s", "delta.plus.s.pl", "flag.yellow", "flag.dyellow",
     "lap.end", "rain.in", "rain.in.one", "track.temp", "limits.count", "limits.count.one",
+    "summary.laps", "summary.laps.one", "summary.valid", "summary.valid.one",
+    "summary.valid.none", "summary.best_lap", "time.min", "time.min.one", "time.sec", "time.dig",
+    "time.end", "time.end_m", "summary.to_find", "summary.to_find.one", "summary.to_find.s",
+    "summary.to_find.s.one",
 )
 
 
@@ -143,6 +153,33 @@ def frases(lingua: str) -> list[tuple[str, str]]:
             out.append(("limits.count.1", t["limits.count.one"]))
         else:
             out.append((f"limits.count.{a}", _f(t["limits.count"], lg, a)))
+
+    # Resumo no fim da sessão. Ex.: "Sessão terminada:" + summary.laps.14 + summary.valid.12;
+    # tempo 1:23,456 = time.min.1 + time.sec.23 + time.dig.4 + time.dig.5 + time.end.6
+    # (time.end_m.6 quando a frase continua: "A volta ideal seria … nove, tens …").
+    def plural(chave: str, v: int, um: str, zero: str | None = None) -> None:
+        if v == 0 and zero:
+            out.append((f"{chave}.{v}", t[zero]))
+        elif v == 1:
+            out.append((f"{chave}.{v}", t[um]))
+        else:
+            out.append((f"{chave}.{v}", _f(t[chave], lg, v)))
+
+    for v in VOLTAS:
+        plural("summary.laps", v, "summary.laps.one")
+    for v in VALIDAS:
+        plural("summary.valid", v, "summary.valid.one", "summary.valid.none")
+    serie("summary.best_lap", VOLTAS)
+    for m in TEMPO_MINUTOS:
+        plural("time.min", m, "time.min.one")
+    serie("time.sec", TEMPO_SEGUNDOS)
+    serie("time.dig", ALGARISMOS)
+    serie("time.end", ALGARISMOS)
+    serie("time.end_m", ALGARISMOS)
+    for d in DECIMAS:
+        plural("summary.to_find", d, "summary.to_find.one")
+    for s_ in FALTA_SEGUNDOS:
+        plural("summary.to_find.s", s_, "summary.to_find.s.one")
     out.extend(lg.fixas.items())
 
     ids = [i for i, _ in out]

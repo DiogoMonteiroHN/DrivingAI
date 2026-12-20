@@ -41,6 +41,22 @@ modelos:
   track.temp: Track temp {n} degrees.
   limits.count: That's {n} track limits warnings.
   limits.count.one: First track limits warning.
+  summary.laps: "{n} laps,"
+  summary.laps.one: "one lap,"
+  summary.valid: "{n} valid."
+  summary.valid.one: "one valid."
+  summary.valid.none: "none of them valid."
+  summary.best_lap: "Your best lap was lap {n}:"
+  time.min: "{n} minutes"
+  time.min.one: "one minute"
+  time.sec: "{n} point"
+  time.dig: "{n}"
+  time.end: "{n}."
+  time.end_m: "{n},"
+  summary.to_find: "{n} tenths to find."
+  summary.to_find.one: "one tenth to find."
+  summary.to_find.s: "{n} seconds to find."
+  summary.to_find.s.one: "one second to find."
 fixas:
   corner.lose_time: you're losing time here, follow the reference line.
   corner.good: good, matching the reference.
@@ -157,3 +173,12 @@ fixas:
   session.out_lap: Out lap, get some heat in the tyres.
   session.push: Push lap, go.
   session.cool_down: Cool-down lap.
+  summary.session_end: "Session's over:"
+  summary.ideal: "The ideal lap would be"
+  summary.lost_most: "You lost the most time at"
+  summary.consistency.good: "Consistency: good."
+  summary.consistency.medium: "Consistency: average."
+  summary.consistency.improve: "Consistency: room to improve."
+  summary.vs_last.better: "Better than your last session at this track."
+  summary.vs_last.worse: "Not as good as your last session at this track."
+  summary.vs_last.same: "Level with your last session at this track."

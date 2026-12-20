@@ -566,6 +566,294 @@ frases:
   - {id: limits.count.3, tipo: fim, texto: "Llevas tres avisos por límites de pista."}
   - {id: limits.count.4, tipo: fim, texto: "Llevas cuatro avisos por límites de pista."}
   - {id: limits.count.5, tipo: fim, texto: "Llevas cinco avisos por límites de pista."}
+  - {id: summary.laps.1, tipo: meio, texto: "una vuelta,"}
+  - {id: summary.laps.2, tipo: meio, texto: "dos vueltas,"}
+  - {id: summary.laps.3, tipo: meio, texto: "tres vueltas,"}
+  - {id: summary.laps.4, tipo: meio, texto: "cuatro vueltas,"}
+  - {id: summary.laps.5, tipo: meio, texto: "cinco vueltas,"}
+  - {id: summary.laps.6, tipo: meio, texto: "seis vueltas,"}
+  - {id: summary.laps.7, tipo: meio, texto: "siete vueltas,"}
+  - {id: summary.laps.8, tipo: meio, texto: "ocho vueltas,"}
+  - {id: summary.laps.9, tipo: meio, texto: "nueve vueltas,"}
+  - {id: summary.laps.10, tipo: meio, texto: "diez vueltas,"}
+  - {id: summary.laps.11, tipo: meio, texto: "once vueltas,"}
+  - {id: summary.laps.12, tipo: meio, texto: "doce vueltas,"}
+  - {id: summary.laps.13, tipo: meio, texto: "trece vueltas,"}
+  - {id: summary.laps.14, tipo: meio, texto: "catorce vueltas,"}
+  - {id: summary.laps.15, tipo: meio, texto: "quince vueltas,"}
+  - {id: summary.laps.16, tipo: meio, texto: "dieciséis vueltas,"}
+  - {id: summary.laps.17, tipo: meio, texto: "diecisiete vueltas,"}
+  - {id: summary.laps.18, tipo: meio, texto: "dieciocho vueltas,"}
+  - {id: summary.laps.19, tipo: meio, texto: "diecinueve vueltas,"}
+  - {id: summary.laps.20, tipo: meio, texto: "veinte vueltas,"}
+  - {id: summary.laps.21, tipo: meio, texto: "veintiuna vueltas,"}
+  - {id: summary.laps.22, tipo: meio, texto: "veintidós vueltas,"}
+  - {id: summary.laps.23, tipo: meio, texto: "veintitrés vueltas,"}
+  - {id: summary.laps.24, tipo: meio, texto: "veinticuatro vueltas,"}
+  - {id: summary.laps.25, tipo: meio, texto: "veinticinco vueltas,"}
+  - {id: summary.laps.26, tipo: meio, texto: "veintiséis vueltas,"}
+  - {id: summary.laps.27, tipo: meio, texto: "veintisiete vueltas,"}
+  - {id: summary.laps.28, tipo: meio, texto: "veintiocho vueltas,"}
+  - {id: summary.laps.29, tipo: meio, texto: "veintinueve vueltas,"}
+  - {id: summary.laps.30, tipo: meio, texto: "treinta vueltas,"}
+  - {id: summary.laps.31, tipo: meio, texto: "treinta y una vueltas,"}
+  - {id: summary.laps.32, tipo: meio, texto: "treinta y dos vueltas,"}
+  - {id: summary.laps.33, tipo: meio, texto: "treinta y tres vueltas,"}
+  - {id: summary.laps.34, tipo: meio, texto: "treinta y cuatro vueltas,"}
+  - {id: summary.laps.35, tipo: meio, texto: "treinta y cinco vueltas,"}
+  - {id: summary.laps.36, tipo: meio, texto: "treinta y seis vueltas,"}
+  - {id: summary.laps.37, tipo: meio, texto: "treinta y siete vueltas,"}
+  - {id: summary.laps.38, tipo: meio, texto: "treinta y ocho vueltas,"}
+  - {id: summary.laps.39, tipo: meio, texto: "treinta y nueve vueltas,"}
+  - {id: summary.laps.40, tipo: meio, texto: "cuarenta vueltas,"}
+  - {id: summary.laps.41, tipo: meio, texto: "cuarenta y una vueltas,"}
+  - {id: summary.laps.42, tipo: meio, texto: "cuarenta y dos vueltas,"}
+  - {id: summary.laps.43, tipo: meio, texto: "cuarenta y tres vueltas,"}
+  - {id: summary.laps.44, tipo: meio, texto: "cuarenta y cuatro vueltas,"}
+  - {id: summary.laps.45, tipo: meio, texto: "cuarenta y cinco vueltas,"}
+  - {id: summary.laps.46, tipo: meio, texto: "cuarenta y seis vueltas,"}
+  - {id: summary.laps.47, tipo: meio, texto: "cuarenta y siete vueltas,"}
+  - {id: summary.laps.48, tipo: meio, texto: "cuarenta y ocho vueltas,"}
+  - {id: summary.laps.49, tipo: meio, texto: "cuarenta y nueve vueltas,"}
+  - {id: summary.laps.50, tipo: meio, texto: "cincuenta vueltas,"}
+  - {id: summary.laps.51, tipo: meio, texto: "cincuenta y una vueltas,"}
+  - {id: summary.laps.52, tipo: meio, texto: "cincuenta y dos vueltas,"}
+  - {id: summary.laps.53, tipo: meio, texto: "cincuenta y tres vueltas,"}
+  - {id: summary.laps.54, tipo: meio, texto: "cincuenta y cuatro vueltas,"}
+  - {id: summary.laps.55, tipo: meio, texto: "cincuenta y cinco vueltas,"}
+  - {id: summary.laps.56, tipo: meio, texto: "cincuenta y seis vueltas,"}
+  - {id: summary.laps.57, tipo: meio, texto: "cincuenta y siete vueltas,"}
+  - {id: summary.laps.58, tipo: meio, texto: "cincuenta y ocho vueltas,"}
+  - {id: summary.laps.59, tipo: meio, texto: "cincuenta y nueve vueltas,"}
+  - {id: summary.laps.60, tipo: meio, texto: "sesenta vueltas,"}
+  - {id: summary.valid.0, tipo: fim, texto: "ninguna válida."}
+  - {id: summary.valid.1, tipo: fim, texto: "una válida."}
+  - {id: summary.valid.2, tipo: fim, texto: "dos válidas."}
+  - {id: summary.valid.3, tipo: fim, texto: "tres válidas."}
+  - {id: summary.valid.4, tipo: fim, texto: "cuatro válidas."}
+  - {id: summary.valid.5, tipo: fim, texto: "cinco válidas."}
+  - {id: summary.valid.6, tipo: fim, texto: "seis válidas."}
+  - {id: summary.valid.7, tipo: fim, texto: "siete válidas."}
+  - {id: summary.valid.8, tipo: fim, texto: "ocho válidas."}
+  - {id: summary.valid.9, tipo: fim, texto: "nueve válidas."}
+  - {id: summary.valid.10, tipo: fim, texto: "diez válidas."}
+  - {id: summary.valid.11, tipo: fim, texto: "once válidas."}
+  - {id: summary.valid.12, tipo: fim, texto: "doce válidas."}
+  - {id: summary.valid.13, tipo: fim, texto: "trece válidas."}
+  - {id: summary.valid.14, tipo: fim, texto: "catorce válidas."}
+  - {id: summary.valid.15, tipo: fim, texto: "quince válidas."}
+  - {id: summary.valid.16, tipo: fim, texto: "dieciséis válidas."}
+  - {id: summary.valid.17, tipo: fim, texto: "diecisiete válidas."}
+  - {id: summary.valid.18, tipo: fim, texto: "dieciocho válidas."}
+  - {id: summary.valid.19, tipo: fim, texto: "diecinueve válidas."}
+  - {id: summary.valid.20, tipo: fim, texto: "veinte válidas."}
+  - {id: summary.valid.21, tipo: fim, texto: "veintiuna válidas."}
+  - {id: summary.valid.22, tipo: fim, texto: "veintidós válidas."}
+  - {id: summary.valid.23, tipo: fim, texto: "veintitrés válidas."}
+  - {id: summary.valid.24, tipo: fim, texto: "veinticuatro válidas."}
+  - {id: summary.valid.25, tipo: fim, texto: "veinticinco válidas."}
+  - {id: summary.valid.26, tipo: fim, texto: "veintiséis válidas."}
+  - {id: summary.valid.27, tipo: fim, texto: "veintisiete válidas."}
+  - {id: summary.valid.28, tipo: fim, texto: "veintiocho válidas."}
+  - {id: summary.valid.29, tipo: fim, texto: "veintinueve válidas."}
+  - {id: summary.valid.30, tipo: fim, texto: "treinta válidas."}
+  - {id: summary.valid.31, tipo: fim, texto: "treinta y una válidas."}
+  - {id: summary.valid.32, tipo: fim, texto: "treinta y dos válidas."}
+  - {id: summary.valid.33, tipo: fim, texto: "treinta y tres válidas."}
+  - {id: summary.valid.34, tipo: fim, texto: "treinta y cuatro válidas."}
+  - {id: summary.valid.35, tipo: fim, texto: "treinta y cinco válidas."}
+  - {id: summary.valid.36, tipo: fim, texto: "treinta y seis válidas."}
+  - {id: summary.valid.37, tipo: fim, texto: "treinta y siete válidas."}
+  - {id: summary.valid.38, tipo: fim, texto: "treinta y ocho válidas."}
+  - {id: summary.valid.39, tipo: fim, texto: "treinta y nueve válidas."}
+  - {id: summary.valid.40, tipo: fim, texto: "cuarenta válidas."}
+  - {id: summary.valid.41, tipo: fim, texto: "cuarenta y una válidas."}
+  - {id: summary.valid.42, tipo: fim, texto: "cuarenta y dos válidas."}
+  - {id: summary.valid.43, tipo: fim, texto: "cuarenta y tres válidas."}
+  - {id: summary.valid.44, tipo: fim, texto: "cuarenta y cuatro válidas."}
+  - {id: summary.valid.45, tipo: fim, texto: "cuarenta y cinco válidas."}
+  - {id: summary.valid.46, tipo: fim, texto: "cuarenta y seis válidas."}
+  - {id: summary.valid.47, tipo: fim, texto: "cuarenta y siete válidas."}
+  - {id: summary.valid.48, tipo: fim, texto: "cuarenta y ocho válidas."}
+  - {id: summary.valid.49, tipo: fim, texto: "cuarenta y nueve válidas."}
+  - {id: summary.valid.50, tipo: fim, texto: "cincuenta válidas."}
+  - {id: summary.valid.51, tipo: fim, texto: "cincuenta y una válidas."}
+  - {id: summary.valid.52, tipo: fim, texto: "cincuenta y dos válidas."}
+  - {id: summary.valid.53, tipo: fim, texto: "cincuenta y tres válidas."}
+  - {id: summary.valid.54, tipo: fim, texto: "cincuenta y cuatro válidas."}
+  - {id: summary.valid.55, tipo: fim, texto: "cincuenta y cinco válidas."}
+  - {id: summary.valid.56, tipo: fim, texto: "cincuenta y seis válidas."}
+  - {id: summary.valid.57, tipo: fim, texto: "cincuenta y siete válidas."}
+  - {id: summary.valid.58, tipo: fim, texto: "cincuenta y ocho válidas."}
+  - {id: summary.valid.59, tipo: fim, texto: "cincuenta y nueve válidas."}
+  - {id: summary.valid.60, tipo: fim, texto: "sesenta válidas."}
+  - {id: summary.best_lap.1, tipo: meio, texto: "Tu mejor vuelta fue la vuelta uno:"}
+  - {id: summary.best_lap.2, tipo: meio, texto: "Tu mejor vuelta fue la vuelta dos:"}
+  - {id: summary.best_lap.3, tipo: meio, texto: "Tu mejor vuelta fue la vuelta tres:"}
+  - {id: summary.best_lap.4, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cuatro:"}
+  - {id: summary.best_lap.5, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cinco:"}
+  - {id: summary.best_lap.6, tipo: meio, texto: "Tu mejor vuelta fue la vuelta seis:"}
+  - {id: summary.best_lap.7, tipo: meio, texto: "Tu mejor vuelta fue la vuelta siete:"}
+  - {id: summary.best_lap.8, tipo: meio, texto: "Tu mejor vuelta fue la vuelta ocho:"}
+  - {id: summary.best_lap.9, tipo: meio, texto: "Tu mejor vuelta fue la vuelta nueve:"}
+  - {id: summary.best_lap.10, tipo: meio, texto: "Tu mejor vuelta fue la vuelta diez:"}
+  - {id: summary.best_lap.11, tipo: meio, texto: "Tu mejor vuelta fue la vuelta once:"}
+  - {id: summary.best_lap.12, tipo: meio, texto: "Tu mejor vuelta fue la vuelta doce:"}
+  - {id: summary.best_lap.13, tipo: meio, texto: "Tu mejor vuelta fue la vuelta trece:"}
+  - {id: summary.best_lap.14, tipo: meio, texto: "Tu mejor vuelta fue la vuelta catorce:"}
+  - {id: summary.best_lap.15, tipo: meio, texto: "Tu mejor vuelta fue la vuelta quince:"}
+  - {id: summary.best_lap.16, tipo: meio, texto: "Tu mejor vuelta fue la vuelta dieciséis:"}
+  - {id: summary.best_lap.17, tipo: meio, texto: "Tu mejor vuelta fue la vuelta diecisiete:"}
+  - {id: summary.best_lap.18, tipo: meio, texto: "Tu mejor vuelta fue la vuelta dieciocho:"}
+  - {id: summary.best_lap.19, tipo: meio, texto: "Tu mejor vuelta fue la vuelta diecinueve:"}
+  - {id: summary.best_lap.20, tipo: meio, texto: "Tu mejor vuelta fue la vuelta veinte:"}
+  - {id: summary.best_lap.21, tipo: meio, texto: "Tu mejor vuelta fue la vuelta veintiuno:"}
+  - {id: summary.best_lap.22, tipo: meio, texto: "Tu mejor vuelta fue la vuelta veintidós:"}
+  - {id: summary.best_lap.23, tipo: meio, texto: "Tu mejor vuelta fue la vuelta veintitrés:"}
+  - {id: summary.best_lap.24, tipo: meio, texto: "Tu mejor vuelta fue la vuelta veinticuatro:"}
+  - {id: summary.best_lap.25, tipo: meio, texto: "Tu mejor vuelta fue la vuelta veinticinco:"}
+  - {id: summary.best_lap.26, tipo: meio, texto: "Tu mejor vuelta fue la vuelta veintiséis:"}
+  - {id: summary.best_lap.27, tipo: meio, texto: "Tu mejor vuelta fue la vuelta veintisiete:"}
+  - {id: summary.best_lap.28, tipo: meio, texto: "Tu mejor vuelta fue la vuelta veintiocho:"}
+  - {id: summary.best_lap.29, tipo: meio, texto: "Tu mejor vuelta fue la vuelta veintinueve:"}
+  - {id: summary.best_lap.30, tipo: meio, texto: "Tu mejor vuelta fue la vuelta treinta:"}
+  - {id: summary.best_lap.31, tipo: meio, texto: "Tu mejor vuelta fue la vuelta treinta y uno:"}
+  - {id: summary.best_lap.32, tipo: meio, texto: "Tu mejor vuelta fue la vuelta treinta y dos:"}
+  - {id: summary.best_lap.33, tipo: meio, texto: "Tu mejor vuelta fue la vuelta treinta y tres:"}
+  - {id: summary.best_lap.34, tipo: meio, texto: "Tu mejor vuelta fue la vuelta treinta y cuatro:"}
+  - {id: summary.best_lap.35, tipo: meio, texto: "Tu mejor vuelta fue la vuelta treinta y cinco:"}
+  - {id: summary.best_lap.36, tipo: meio, texto: "Tu mejor vuelta fue la vuelta treinta y seis:"}
+  - {id: summary.best_lap.37, tipo: meio, texto: "Tu mejor vuelta fue la vuelta treinta y siete:"}
+  - {id: summary.best_lap.38, tipo: meio, texto: "Tu mejor vuelta fue la vuelta treinta y ocho:"}
+  - {id: summary.best_lap.39, tipo: meio, texto: "Tu mejor vuelta fue la vuelta treinta y nueve:"}
+  - {id: summary.best_lap.40, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cuarenta:"}
+  - {id: summary.best_lap.41, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cuarenta y uno:"}
+  - {id: summary.best_lap.42, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cuarenta y dos:"}
+  - {id: summary.best_lap.43, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cuarenta y tres:"}
+  - {id: summary.best_lap.44, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cuarenta y cuatro:"}
+  - {id: summary.best_lap.45, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cuarenta y cinco:"}
+  - {id: summary.best_lap.46, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cuarenta y seis:"}
+  - {id: summary.best_lap.47, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cuarenta y siete:"}
+  - {id: summary.best_lap.48, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cuarenta y ocho:"}
+  - {id: summary.best_lap.49, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cuarenta y nueve:"}
+  - {id: summary.best_lap.50, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cincuenta:"}
+  - {id: summary.best_lap.51, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cincuenta y uno:"}
+  - {id: summary.best_lap.52, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cincuenta y dos:"}
+  - {id: summary.best_lap.53, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cincuenta y tres:"}
+  - {id: summary.best_lap.54, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cincuenta y cuatro:"}
+  - {id: summary.best_lap.55, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cincuenta y cinco:"}
+  - {id: summary.best_lap.56, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cincuenta y seis:"}
+  - {id: summary.best_lap.57, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cincuenta y siete:"}
+  - {id: summary.best_lap.58, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cincuenta y ocho:"}
+  - {id: summary.best_lap.59, tipo: meio, texto: "Tu mejor vuelta fue la vuelta cincuenta y nueve:"}
+  - {id: summary.best_lap.60, tipo: meio, texto: "Tu mejor vuelta fue la vuelta sesenta:"}
+  - {id: time.min.1, tipo: meio, texto: "un minuto y"}
+  - {id: time.min.2, tipo: meio, texto: "dos minutos y"}
+  - {id: time.min.3, tipo: meio, texto: "tres minutos y"}
+  - {id: time.sec.0, tipo: meio, texto: "cero coma"}
+  - {id: time.sec.1, tipo: meio, texto: "uno coma"}
+  - {id: time.sec.2, tipo: meio, texto: "dos coma"}
+  - {id: time.sec.3, tipo: meio, texto: "tres coma"}
+  - {id: time.sec.4, tipo: meio, texto: "cuatro coma"}
+  - {id: time.sec.5, tipo: meio, texto: "cinco coma"}
+  - {id: time.sec.6, tipo: meio, texto: "seis coma"}
+  - {id: time.sec.7, tipo: meio, texto: "siete coma"}
+  - {id: time.sec.8, tipo: meio, texto: "ocho coma"}
+  - {id: time.sec.9, tipo: meio, texto: "nueve coma"}
+  - {id: time.sec.10, tipo: meio, texto: "diez coma"}
+  - {id: time.sec.11, tipo: meio, texto: "once coma"}
+  - {id: time.sec.12, tipo: meio, texto: "doce coma"}
+  - {id: time.sec.13, tipo: meio, texto: "trece coma"}
+  - {id: time.sec.14, tipo: meio, texto: "catorce coma"}
+  - {id: time.sec.15, tipo: meio, texto: "quince coma"}
+  - {id: time.sec.16, tipo: meio, texto: "dieciséis coma"}
+  - {id: time.sec.17, tipo: meio, texto: "diecisiete coma"}
+  - {id: time.sec.18, tipo: meio, texto: "dieciocho coma"}
+  - {id: time.sec.19, tipo: meio, texto: "diecinueve coma"}
+  - {id: time.sec.20, tipo: meio, texto: "veinte coma"}
+  - {id: time.sec.21, tipo: meio, texto: "veintiuno coma"}
+  - {id: time.sec.22, tipo: meio, texto: "veintidós coma"}
+  - {id: time.sec.23, tipo: meio, texto: "veintitrés coma"}
+  - {id: time.sec.24, tipo: meio, texto: "veinticuatro coma"}
+  - {id: time.sec.25, tipo: meio, texto: "veinticinco coma"}
+  - {id: time.sec.26, tipo: meio, texto: "veintiséis coma"}
+  - {id: time.sec.27, tipo: meio, texto: "veintisiete coma"}
+  - {id: time.sec.28, tipo: meio, texto: "veintiocho coma"}
+  - {id: time.sec.29, tipo: meio, texto: "veintinueve coma"}
+  - {id: time.sec.30, tipo: meio, texto: "treinta coma"}
+  - {id: time.sec.31, tipo: meio, texto: "treinta y uno coma"}
+  - {id: time.sec.32, tipo: meio, texto: "treinta y dos coma"}
+  - {id: time.sec.33, tipo: meio, texto: "treinta y tres coma"}
+  - {id: time.sec.34, tipo: meio, texto: "treinta y cuatro coma"}
+  - {id: time.sec.35, tipo: meio, texto: "treinta y cinco coma"}
+  - {id: time.sec.36, tipo: meio, texto: "treinta y seis coma"}
+  - {id: time.sec.37, tipo: meio, texto: "treinta y siete coma"}
+  - {id: time.sec.38, tipo: meio, texto: "treinta y ocho coma"}
+  - {id: time.sec.39, tipo: meio, texto: "treinta y nueve coma"}
+  - {id: time.sec.40, tipo: meio, texto: "cuarenta coma"}
+  - {id: time.sec.41, tipo: meio, texto: "cuarenta y uno coma"}
+  - {id: time.sec.42, tipo: meio, texto: "cuarenta y dos coma"}
+  - {id: time.sec.43, tipo: meio, texto: "cuarenta y tres coma"}
+  - {id: time.sec.44, tipo: meio, texto: "cuarenta y cuatro coma"}
+  - {id: time.sec.45, tipo: meio, texto: "cuarenta y cinco coma"}
+  - {id: time.sec.46, tipo: meio, texto: "cuarenta y seis coma"}
+  - {id: time.sec.47, tipo: meio, texto: "cuarenta y siete coma"}
+  - {id: time.sec.48, tipo: meio, texto: "cuarenta y ocho coma"}
+  - {id: time.sec.49, tipo: meio, texto: "cuarenta y nueve coma"}
+  - {id: time.sec.50, tipo: meio, texto: "cincuenta coma"}
+  - {id: time.sec.51, tipo: meio, texto: "cincuenta y uno coma"}
+  - {id: time.sec.52, tipo: meio, texto: "cincuenta y dos coma"}
+  - {id: time.sec.53, tipo: meio, texto: "cincuenta y tres coma"}
+  - {id: time.sec.54, tipo: meio, texto: "cincuenta y cuatro coma"}
+  - {id: time.sec.55, tipo: meio, texto: "cincuenta y cinco coma"}
+  - {id: time.sec.56, tipo: meio, texto: "cincuenta y seis coma"}
+  - {id: time.sec.57, tipo: meio, texto: "cincuenta y siete coma"}
+  - {id: time.sec.58, tipo: meio, texto: "cincuenta y ocho coma"}
+  - {id: time.sec.59, tipo: meio, texto: "cincuenta y nueve coma"}
+  - {id: time.dig.0, tipo: meio, texto: "cero"}
+  - {id: time.dig.1, tipo: meio, texto: "uno"}
+  - {id: time.dig.2, tipo: meio, texto: "dos"}
+  - {id: time.dig.3, tipo: meio, texto: "tres"}
+  - {id: time.dig.4, tipo: meio, texto: "cuatro"}
+  - {id: time.dig.5, tipo: meio, texto: "cinco"}
+  - {id: time.dig.6, tipo: meio, texto: "seis"}
+  - {id: time.dig.7, tipo: meio, texto: "siete"}
+  - {id: time.dig.8, tipo: meio, texto: "ocho"}
+  - {id: time.dig.9, tipo: meio, texto: "nueve"}
+  - {id: time.end.0, tipo: fim, texto: "cero."}
+  - {id: time.end.1, tipo: fim, texto: "uno."}
+  - {id: time.end.2, tipo: fim, texto: "dos."}
+  - {id: time.end.3, tipo: fim, texto: "tres."}
+  - {id: time.end.4, tipo: fim, texto: "cuatro."}
+  - {id: time.end.5, tipo: fim, texto: "cinco."}
+  - {id: time.end.6, tipo: fim, texto: "seis."}
+  - {id: time.end.7, tipo: fim, texto: "siete."}
+  - {id: time.end.8, tipo: fim, texto: "ocho."}
+  - {id: time.end.9, tipo: fim, texto: "nueve."}
+  - {id: time.end_m.0, tipo: meio, texto: "cero,"}
+  - {id: time.end_m.1, tipo: meio, texto: "uno,"}
+  - {id: time.end_m.2, tipo: meio, texto: "dos,"}
+  - {id: time.end_m.3, tipo: meio, texto: "tres,"}
+  - {id: time.end_m.4, tipo: meio, texto: "cuatro,"}
+  - {id: time.end_m.5, tipo: meio, texto: "cinco,"}
+  - {id: time.end_m.6, tipo: meio, texto: "seis,"}
+  - {id: time.end_m.7, tipo: meio, texto: "siete,"}
+  - {id: time.end_m.8, tipo: meio, texto: "ocho,"}
+  - {id: time.end_m.9, tipo: meio, texto: "nueve,"}
+  - {id: summary.to_find.1, tipo: fim, texto: "tienes una décima por encontrar."}
+  - {id: summary.to_find.2, tipo: fim, texto: "tienes dos décimas por encontrar."}
+  - {id: summary.to_find.3, tipo: fim, texto: "tienes tres décimas por encontrar."}
+  - {id: summary.to_find.4, tipo: fim, texto: "tienes cuatro décimas por encontrar."}
+  - {id: summary.to_find.5, tipo: fim, texto: "tienes cinco décimas por encontrar."}
+  - {id: summary.to_find.6, tipo: fim, texto: "tienes seis décimas por encontrar."}
+  - {id: summary.to_find.7, tipo: fim, texto: "tienes siete décimas por encontrar."}
+  - {id: summary.to_find.8, tipo: fim, texto: "tienes ocho décimas por encontrar."}
+  - {id: summary.to_find.9, tipo: fim, texto: "tienes nueve décimas por encontrar."}
+  - {id: summary.to_find.s.1, tipo: fim, texto: "tienes un segundo por encontrar."}
+  - {id: summary.to_find.s.2, tipo: fim, texto: "tienes dos segundos por encontrar."}
+  - {id: summary.to_find.s.3, tipo: fim, texto: "tienes tres segundos por encontrar."}
+  - {id: summary.to_find.s.4, tipo: fim, texto: "tienes cuatro segundos por encontrar."}
+  - {id: summary.to_find.s.5, tipo: fim, texto: "tienes cinco segundos por encontrar."}
   - {id: corner.lose_time, tipo: fim, texto: "aquí pierdes tiempo, sigue la línea de referencia."}
   - {id: corner.good, tipo: fim, texto: "muy bien, igual que la referencia."}
   - {id: delta.same, tipo: fim, texto: "igual que tu mejor vuelta."}
@@ -681,3 +969,12 @@ frases:
   - {id: session.out_lap, tipo: fim, texto: "Vuelta de salida, calienta los neumáticos."}
   - {id: session.push, tipo: fim, texto: "Vuelta rápida, vamos."}
   - {id: session.cool_down, tipo: fim, texto: "Vuelta de enfriamiento."}
+  - {id: summary.session_end, tipo: meio, texto: "Sesión terminada:"}
+  - {id: summary.ideal, tipo: meio, texto: "La vuelta ideal sería"}
+  - {id: summary.lost_most, tipo: meio, texto: "Donde más tiempo perdiste fue en la"}
+  - {id: summary.consistency.good, tipo: fim, texto: "Regularidad: buena."}
+  - {id: summary.consistency.medium, tipo: fim, texto: "Regularidad: media."}
+  - {id: summary.consistency.improve, tipo: fim, texto: "Regularidad: por mejorar."}
+  - {id: summary.vs_last.better, tipo: fim, texto: "Has mejorado respecto a la última sesión en este circuito."}
+  - {id: summary.vs_last.worse, tipo: fim, texto: "Has empeorado respecto a la última sesión en este circuito."}
+  - {id: summary.vs_last.same, tipo: fim, texto: "Igual que en la última sesión en este circuito."}
