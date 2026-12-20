@@ -1,7 +1,7 @@
 // Gestão da equipa (passo 4.4): erros das funções da base de dados → chave de mensagem.
 
 export const ERROS_EQUIPA = ["plano", "ja_tem", "sem_equipa", "muitos", "convite", "ja_membro", "cheia", "nome",
-  "confirmar", "falhou"] as const;
+  "confirmar", "planoDono", "falhou"] as const;
 export type ErroEquipa = (typeof ERROS_EQUIPA)[number];
 
 /** A função levanta exceções com o nome do erro na mensagem (P0001) ou 22023 (nome). */

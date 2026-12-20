@@ -862,7 +862,8 @@
         "cheia": "The team has no free seats left.",
         "nome": "The name must be between 1 and 60 characters.",
         "confirmar": "Tick the confirmation to delete the team.",
-        "falhou": "We couldn't do that. Try again later."
+        "falhou": "We couldn't do that. Try again later.",
+        "planoDono": "The owner's Team plan isn't active: you can't join this team for now."
       },
       "criar": "Create a team",
       "criarTexto": "With the Team plan you create a team with 3 seats: you and two more drivers. While your plan is active, teammates in the team's seats get the same as Pro.",

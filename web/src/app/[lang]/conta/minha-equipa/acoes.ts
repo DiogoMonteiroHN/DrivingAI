@@ -69,5 +69,7 @@ export async function entrarEquipa(dados: FormData): Promise<void> {
   const conta = await exigirConta(lang, volta);
   if (!conta || !/^[0-9a-f]{12}$/.test(codigo)) redirect(`${volta}?erro=convite`);
   const { error } = await conta.supabase.rpc("entrar_equipa", { p_codigo: codigo });
-  redirect(error ? `${volta}?erro=${erroEquipa(error)}` : `/${lang}/conta/equipa`);
+  const e = error ? erroEquipa(error) : null;
+  // Quem entra não é o dono: a mensagem do plano é outra.
+  redirect(e ? `${volta}?erro=${e === "plano" ? "planoDono" : e}` : `/${lang}/conta/equipa`);
 }

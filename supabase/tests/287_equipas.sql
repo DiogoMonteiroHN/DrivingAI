@@ -49,6 +49,8 @@ do $$ begin
   assert pg_temp.erro($q$select public.criar_equipa(E'A\u202eB')$q$) like '22023%', 'bidi';
   assert pg_temp.erro($q$select public.criar_equipa(E'\u00a0\u3000')$q$) like '22023%', 'só espaços invisíveis';
   assert pg_temp.erro($q$select public.criar_equipa(E'A\u2028B')$q$) like '22023%', 'separador de linha';
+  assert pg_temp.erro($q$select public.criar_equipa(E'\u2007\u202f')$q$) like '22023%', 'espaços estreitos';
+  assert pg_temp.erro($q$select public.criar_equipa(E'\u3164')$q$) like '22023%', 'hangul vazio';
   perform public.criar_equipa('  Os Rápidos  ');
   assert pg_temp.erro($q$select public.criar_equipa('Outra')$q$) like 'P0001:ja_tem%', 'segunda equipa';
   assert (public.minha_equipa() ->> 'nome') = 'Os Rápidos', 'nome aparado';

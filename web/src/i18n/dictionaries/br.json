@@ -862,7 +862,8 @@
         "cheia": "A equipe não tem mais vagas livres.",
         "nome": "O nome precisa ter entre 1 e 60 caracteres.",
         "confirmar": "Marque a confirmação para excluir a equipe.",
-        "falhou": "Não foi possível fazer isso. Tente mais tarde."
+        "falhou": "Não foi possível fazer isso. Tente mais tarde.",
+        "planoDono": "O plano Equipe do dono não está ativo: por enquanto não é possível entrar nesta equipe."
       },
       "criar": "Criar uma equipe",
       "criarTexto": "Com o plano Equipe você cria uma equipe com 3 vagas: você e mais dois pilotos. Enquanto o seu plano estiver ativo, os colegas nas vagas da equipe têm o mesmo que o Pro.",

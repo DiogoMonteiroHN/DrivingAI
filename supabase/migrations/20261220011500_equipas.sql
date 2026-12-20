@@ -54,11 +54,11 @@ create function public.criar_equipa(p_nome text) returns uuid
 language plpgsql volatile security definer set search_path = '' as $$
 declare eu uuid := auth.uid();
   -- Corta também os espaços que não são ASCII (sem nome "invisível").
-  nome text := regexp_replace(coalesce(p_nome, ''), '^[\s\u00a0\u2028\u2029\u3000]+|[\s\u00a0\u2028\u2029\u3000]+$', '', 'g');
+  nome text := regexp_replace(coalesce(p_nome, ''), '^[\s\u00a0\u2007\u2028\u2029\u202f\u3000]+|[\s\u00a0\u2007\u2028\u2029\u202f\u3000]+$', '', 'g');
   nova uuid;
 begin
   if eu is null then raise exception 'sem sessão' using errcode = '42501'; end if;
-  if length(nome) not between 1 and 60 or nome ~ '[\x00-\x1f\x7f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]' then
+  if length(nome) not between 1 and 60 or nome ~ '[\x00-\x1f\x7f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\u2800\u3164\ufeff]' then
     raise exception 'nome inválido' using errcode = '22023';
   end if;
   if not public.tem_plano_equipa(eu) then raise exception 'plano' using errcode = 'P0001'; end if;
