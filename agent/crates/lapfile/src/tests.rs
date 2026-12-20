@@ -1,0 +1,130 @@
+use super::*;
+
+fn lap(n: usize) -> Lap {
+    let len = 4000.0;
+    let samples = (0..n)
+        .map(|i| {
+            let d = len * i as f32 / n as f32;
+            Sample {
+                distance_m: d,
+                time_ms: (i as u32) * 16,
+                speed_kmh: 160.0 + (d * 0.01).sin() * 150.0,
+                throttle: ((d * 0.003).cos() * 0.5 + 0.5).clamp(0.0, 1.0),
+                brake: if (i / 300) % 4 == 0 { 0.8 } else { 0.0 },
+                steer: (d * 0.002).sin() * 0.7,
+                gear: (2 + (i / 500) % 6) as i8,
+            }
+        })
+        .collect();
+    let mut l = Lap::new(7, 92_345, true, len, samples);
+    l.pit = true;
+    l.flashbacks = 2;
+    l
+}
+
+#[test]
+fn round_trip_keeps_the_lap_within_quantization() {
+    let a = lap(5_000);
+    let f = encode(&a).unwrap();
+    let b = decode(&f).unwrap();
+    assert_eq!(
+        (b.number, b.time_ms, b.valid, b.pit, b.flashbacks),
+        (7, 92_345, true, true, 2)
+    );
+    assert_eq!(b.track_length_m, 4000.0);
+    assert_eq!(a.samples().len(), b.samples().len());
+    for (x, y) in a.samples().iter().zip(b.samples()) {
+        assert_eq!(x.distance_m, y.distance_m);
+        assert_eq!(x.time_ms, y.time_ms);
+        assert_eq!(x.gear, y.gear);
+        assert!((x.speed_kmh - y.speed_kmh).abs() <= 0.006);
+        assert!((x.throttle - y.throttle).abs() <= 0.5 / 255.0 + 1e-6);
+        assert!((x.brake - y.brake).abs() <= 0.5 / 255.0 + 1e-6);
+        assert!((x.steer - y.steer).abs() <= 0.5 / 127.0 + 1e-6);
+    }
+    // Pequeno: 5 000 amostras (uma volta a 60 Hz ≈ 5 500) em poucas dezenas de KB.
+    assert!(f.len() < 5_000 * 14 / 2, "{} bytes", f.len());
+}
+
+#[test]
+fn hostile_files_are_errors_not_crashes() {
+    assert!(decode(b"").is_err());
+    assert!(decode(b"LMLAP").is_err(), "não comprimido");
+    assert_eq!(
+        decode(&zstd::bulk::compress(b"XXXXX\x01", 3).unwrap()),
+        Err(LapFileError::NotALapFile)
+    );
+    let mut bad_version = b"LMLAP\x09".to_vec();
+    bad_version.resize(HEADER_BYTES, 0);
+    assert_eq!(
+        decode(&zstd::bulk::compress(&bad_version, 3).unwrap()),
+        Err(LapFileError::Version(9))
+    );
+    // Diz que tem um milhão de amostras.
+    let mut huge = b"LMLAP\x01".to_vec();
+    huge.resize(HEADER_BYTES - 4, 0);
+    huge.extend(1_000_000u32.to_le_bytes());
+    assert_eq!(
+        decode(&zstd::bulk::compress(&huge, 3).unwrap()),
+        Err(LapFileError::TooManySamples(1_000_000))
+    );
+    // Diz que tem 10 amostras mas não as tem.
+    let mut short = b"LMLAP\x01".to_vec();
+    short.resize(HEADER_BYTES - 4, 0);
+    short.extend(10u32.to_le_bytes());
+    assert_eq!(
+        decode(&zstd::bulk::compress(&short, 3).unwrap()),
+        Err(LapFileError::Truncated)
+    );
+    // Bomba de descompressão: 100 MB de zeros comprimidos.
+    let bomb = zstd::bulk::compress(&vec![0u8; 100 * 1024 * 1024], 19).unwrap();
+    assert!(matches!(decode(&bomb), Err(LapFileError::Compression(_))));
+    // Bytes trocados num ficheiro bom: erro ou volta limpa, nunca pânico.
+    let good = encode(&lap(2_000)).unwrap();
+    for i in (0..good.len()).step_by(7) {
+        let mut f = good.clone();
+        f[i] ^= 0x5a;
+        let _ = decode(&f);
+        let _ = decode(&f[..i]);
+    }
+    assert_eq!(
+        decode(&vec![0; MAX_FILE_BYTES + 1]),
+        Err(LapFileError::TooBig)
+    );
+}
+
+#[test]
+fn nan_and_out_of_range_values_are_clamped() {
+    let mut l = Lap::new(
+        1,
+        1,
+        false,
+        100.0,
+        vec![
+            Sample {
+                distance_m: 10.0,
+                time_ms: 1,
+                speed_kmh: f32::NAN,
+                throttle: 7.0,
+                brake: -1.0,
+                steer: f32::INFINITY,
+                gear: -1,
+            },
+            Sample {
+                distance_m: 20.0,
+                time_ms: 2,
+                speed_kmh: 10_000.0,
+                ..Default::default()
+            },
+        ],
+    );
+    l.flashbacks = u16::MAX;
+    let b = decode(&encode(&l).unwrap()).unwrap();
+    let s = b.samples();
+    assert_eq!(
+        (s[0].speed_kmh, s[0].throttle, s[0].brake, s[0].steer),
+        (0.0, 1.0, 0.0, 0.0)
+    );
+    assert_eq!(s[1].speed_kmh, 655.0);
+    assert_eq!((b.valid, b.flashbacks), (false, u16::MAX));
+}

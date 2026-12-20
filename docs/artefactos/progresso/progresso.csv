@@ -20,7 +20,7 @@ id,fase,passo,titulo,estado,progresso,falta
 1.13,1 · Agente F1 25 (Windows),13,Relatórios de erros e registos leves para o Super Admin,Em curso,40,Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais com id anónimo; encravou → guardado. Falta: envio para a cloud e Super Admin (fase 2); botão Reportar problema na app
 1.14,1 · Agente F1 25 (Windows),14,Clips dos melhores momentos em 720p,Por fazer,0,Pro 40 GB; Equipa 100 GB + 10 GB/lugar; Grátis 1 GB sem apagar sozinho (§4.27)
 2.1,2 · Cloud e painel,1,Supabase: contas; tabelas; RLS,Por fazer,0,Registo só UE-27 + Brasil; morada obrigatória; RLS de equipa
-2.2,2 · Cloud e painel,2,Envio de voltas para a cloud,Por fazer,0,
+2.2,2 · Cloud e painel,2,Envio de voltas para a cloud,Em curso,20,"Formato do ficheiro de cada volta pronto (crate lapfile: amostras em colunas, quantizadas, zstd; uma volta ≈ dezenas de KB; leitura com limites contra ficheiros estragados). Falta: login na app; envio depois da sessão com velocidade adaptada à ligação; estado do envio na página"
 2.3,2 · Cloud e painel,3,Painel: mapa do jogo; curvas; microsetores,Por fazer,0,
 2.4,2 · Cloud e painel,4,Licença do piloto,Por fazer,0,
 2.5,2 · Cloud e painel,5,Medir custos por utilizador,Por fazer,0,

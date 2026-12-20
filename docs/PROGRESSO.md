@@ -2,7 +2,7 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**13 de 63 passos feitos** · 9 em curso · 41 por fazer · progresso médio **26%** (média simples: todos os passos pesam o mesmo).
+**13 de 63 passos feitos** · 10 em curso · 40 por fazer · progresso médio **26%** (média simples: todos os passos pesam o mesmo).
 
 `█████░░░░░░░░░░░░░░░` 26%
 
@@ -16,7 +16,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 |---|---|---|
 | 0 · Planeamento | 6/6 | `██████████` 100% |
 | 1 · Agente F1 25 (Windows) | 7/14 | `███████░░░` 68% |
-| 2 · Cloud e painel | 0/8 | `░░░░░░░░░░` 0% |
+| 2 · Cloud e painel | 0/8 | `░░░░░░░░░░` 2% |
 | 3 · Engenheiro com IA | 0/14 | `░░░░░░░░░░` 5% |
 | 4 · Venda | 0/10 | `░░░░░░░░░░` 0% |
 | 5 · Mais jogos | 0/4 | `░░░░░░░░░░` 0% |
@@ -29,6 +29,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **App Tauri mínima** (50%) — Janela (estado; voz; botão; verificação; ecrã ao vivo) + bandeja; fechar esconde; instalador NSIS no GitHub Actions. Falta: modos de condução; atualizações com aviso e nunca durante o jogo; som da voz; instalar e testar no teu PC
 - 🔄 **Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria)** (60%) — Feito: Windows 11; processador (núcleos físicos); memória; disco; porta UDP livre; se o jogo envia dados e no formato 2026; porta do ecrã; voz (drivingai-gravador verificar). Falta: placa gráfica e codificador; áudio; WebView2; volante; firewall (APIs do Windows; passo 10); ligação à cloud (fase 2); confirmar no jogo os nomes do menu de telemetria; testar no teu PC
 - 🔄 **Relatórios de erros e registos leves para o Super Admin** (40%) — Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais com id anónimo; encravou → guardado. Falta: envio para a cloud e Super Admin (fase 2); botão Reportar problema na app
+- 🔄 **Envio de voltas para a cloud** (20%) — Formato do ficheiro de cada volta pronto (crate lapfile: amostras em colunas, quantizadas, zstd; uma volta ≈ dezenas de KB; leitura com limites contra ficheiros estragados). Falta: login na app; envio depois da sessão com velocidade adaptada à ligação; estado do envio na página
 - 🔄 **Preferências do piloto com memória (quando falar; detalhe; temas; voz)** (45%) — Base no agente feita (incl. falar nas curvas); falta guardar no perfil e aprender com o uso
 - 🔄 **Condições: chuva forte/fraca; pista a secar; calor; frio** (20%) — Referência por condição feita no agente (§4.17)
 - 🔄 **Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB)** (10%) — Sessão das vozes a escrever (§4.31)
@@ -69,7 +70,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | | Passo | O quê | % | Notas / o que falta |
 |---|---|---|---|---|
 | ⬜ | 1 | Supabase: contas; tabelas; RLS | 0 | Registo só UE-27 + Brasil; morada obrigatória; RLS de equipa |
-| ⬜ | 2 | Envio de voltas para a cloud | 0 |  |
+| 🔄 | 2 | Envio de voltas para a cloud | 20 | Formato do ficheiro de cada volta pronto (crate lapfile: amostras em colunas, quantizadas, zstd; uma volta ≈ dezenas de KB; leitura com limites contra ficheiros estragados). Falta: login na app; envio depois da sessão com velocidade adaptada à ligação; estado do envio na página |
 | ⬜ | 3 | Painel: mapa do jogo; curvas; microsetores | 0 |  |
 | ⬜ | 4 | Licença do piloto | 0 |  |
 | ⬜ | 5 | Medir custos por utilizador | 0 |  |
@@ -134,6 +135,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-19 · [#19](https://github.com/DiogoMonteiroHN/DrivingAI/pull/19) — Passo 10 (parte 1): app LapsMate + Passo 7 (parte 2): tocar a voz + regra das atualizações
 - 2026-12-19 · [#18](https://github.com/DiogoMonteiroHN/DrivingAI/pull/18) — Passo 12 (parte 1): verificação do sistema antes de jogar
 - 2026-12-19 · [#17](https://github.com/DiogoMonteiroHN/DrivingAI/pull/17) — Passo 7 (parte 1): voz com pedaços gravados + Passo 13 (parte 1): registos e relatórios de erro
 - 2026-12-19 · [#16](https://github.com/DiogoMonteiroHN/DrivingAI/pull/16) — Passo 8 (parte 1): botão do volante para falar
