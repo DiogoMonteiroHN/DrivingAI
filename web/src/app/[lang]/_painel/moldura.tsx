@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { ChevronLeft, PanelLeft } from "lucide-react";
 import type { Locale } from "@/i18n/config";
@@ -65,11 +65,14 @@ export function Moldura({ lang, t, direita, comConta, children }: {
   const caminho = usePathname();
   const aqui = localizar(caminho);
   const idModulo = aqui?.modulo.id ?? null;
+  const router = useRouter();
 
   // Abrir um módulo zera o contador dele no Hub (e lê os avisos desse módulo).
   useEffect(() => {
-    if (comConta && idModulo) void marcarModuloVisto(idModulo);
-  }, [comConta, idModulo]);
+    if (!comConta || !idModulo) return;
+    // Depois de marcar, volta a pedir a moldura para o sino deixar de contar esses avisos.
+    marcarModuloVisto(idModulo).then(() => router.refresh(), () => {});
+  }, [comConta, idModulo, router]);
   // Ecrã largo: a lateral está à vista e pode recolher-se (fica lembrado neste browser).
   // Ecrã estreito: abre por cima do conteúdo e fecha ao escolher uma página.
   const recolhidaGuardada = useSyncExternalStore(subscreverLateral, lerRecolhida, () => false);

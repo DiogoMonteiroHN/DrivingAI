@@ -63,13 +63,15 @@ function MenuSuspenso({ botao, rotulo, children, className = "", aoAbrir }: {
 
 export type ItemAviso = { id: number; texto: string; href: string | null; quando: string; lido: boolean };
 
-/** Avisos (sino): os mais recentes, os por ler marcados. Ao abrir, ficam lidos. */
-export function MenuAvisos({ t, itens, porLer }: {
-  t: { avisos: string; semAvisos: string; novo: string }; itens: ItemAviso[]; porLer: number;
+/** Avisos (sino): os mais recentes, os por ler marcados. Ao abrir, ficam lidos. O número
+ *  conta só os por ler que estão na lista (os que se podem ver e limpar). */
+export function MenuAvisos({ t, itens }: {
+  t: { avisos: string; semAvisos: string; novo: string }; itens: ItemAviso[];
 }) {
+  const porLer = itens.filter((a) => !a.lido).length;
   const [novos, setNovos] = useState(porLer);
   const [porLerAgora, setPorLerAgora] = useState(porLer);
-  // Contagem nova vinda do servidor (outra página): recomeça daí.
+  // Contagem nova vinda do servidor (ex.: depois de abrir um módulo): recomeça daí.
   if (porLer !== porLerAgora) {
     setPorLerAgora(porLer);
     setNovos(porLer);
