@@ -34,6 +34,38 @@
     Object.keys(vars || {}).forEach(function (n) { v = v.split("{" + n + "}").join(vars[n]); });
     return v;
   }
+  // ---- Verificação do PC: o código manda PT-PT; aqui troca-se pelo modelo da língua ----
+  var PC = (window.LM_PC || []).map(function (m) {
+    var nomes = [];
+    var re = m[0].split(/(\{\w+\})/).map(function (p) {
+      var n = /^\{(\w+)\}$/.exec(p);
+      if (n) { nomes.push(n[1]); return "([\\s\\S]*?)"; }
+      return p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }).join("");
+    // Os mais específicos primeiro (mais texto fixo), para um modelo só de marcadores
+    // não ficar com tudo.
+    var fixo = m[0].replace(/\{\w+\}/g, "").length;
+    return { re: new RegExp("^" + re + "$"), nomes: nomes, m: m, fixo: fixo };
+  }).sort(function (a, b) { return b.fixo - a.fixo; });
+  /** Texto da verificação na língua da janela (o que não está no documento fica igual). */
+  function tPc(texto, fundo) {
+    var i = LINGUAS.indexOf(lang);
+    if (i <= 0 || !texto || (fundo || 0) > 3) return texto;
+    for (var k = 0; k < PC.length; k++) {
+      var e = PC[k], a = e.re.exec(texto);
+      if (!a) continue;
+      var v = e.m[i];
+      e.nomes.forEach(function (n, j) {
+        // Um valor pode ser outra frase do documento (ex.: os passos no jogo).
+        var x = tPc(a[j + 1], (fundo || 0) + 1);
+        // Números do código com vírgula ("15,8"): em inglês leva ponto.
+        if (lang === "en-GB") x = x.replace(/(\d),(\d)/g, "$1.$2");
+        v = v.split("{" + n + "}").join(x);
+      });
+      return v;
+    }
+    return texto;
+  }
   /** O texto da chave, ou null se não existir em nenhuma língua (fica o que está no HTML). */
   function tOuNada(k) {
     var l = TEXTOS[lang], p = TEXTOS["pt-PT"];
@@ -241,11 +273,11 @@
       list.forEach(function (c) {
         var li = document.createElement("li");
         li.className = c.estado.replace(" ", "-");
-        var st = document.createElement("span"); st.className = "st"; st.textContent = c.titulo + " — " + c.estado;
-        var d = document.createElement("span"); d.className = "fix"; d.textContent = c.detalhe;
+        var st = document.createElement("span"); st.className = "st"; st.textContent = tPc(c.titulo) + " — " + tPc(c.estado);
+        var d = document.createElement("span"); d.className = "fix"; d.textContent = tPc(c.detalhe);
         li.append(st, d);
         if (c.estado !== "verde" && c.o_que_fazer) {
-          var f = document.createElement("span"); f.className = "fix"; f.textContent = t("pc.oQueFazer", { texto: c.o_que_fazer });
+          var f = document.createElement("span"); f.className = "fix"; f.textContent = t("pc.oQueFazer", { texto: tPc(c.o_que_fazer) });
           li.append(f);
         }
         ul.appendChild(li);

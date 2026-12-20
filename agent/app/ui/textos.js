@@ -24,6 +24,10 @@ window.LM_TEXTOS = {
   "estado.radio": "Radio",
   "estado.semApp": "Open this window from the LapsMate app.",
   "estado.volta": "Lap",
+  "lingua.auto": "Automatic (Windows language)",
+  "lingua.nota": "The engineer's voice will switch to this language next time you open the app.",
+  "lingua.soPt": "For now the engineer speaks Portuguese.",
+  "lingua.titulo": "Language",
   "modo.agora": "Now: {modo}.",
   "modo.atacar": "Attack",
   "modo.atacar.ajuda": "Like qualifying (overtaking lines will come once we use the other cars' data).",
@@ -34,9 +38,9 @@ window.LM_TEXTOS = {
   "modo.defender": "Defend",
   "modo.defender.ajuda": "Like Race mode (defending the inside will come once we use the other cars' data).",
   "modo.pede": "What the engineer asks of you",
-  "modo.poupar-combustivel": "Save fuel",
+  "modo.poupar-combustivel": "Fuel saving",
   "modo.poupar-combustivel.ajuda": "Lift and coast: braking early and shifting early are no longer mistakes.",
-  "modo.poupar-pneus": "Look after the tyres",
+  "modo.poupar-pneus": "Tyre saving",
   "modo.poupar-pneus.ajuda": "No wheelspin or lock-ups: it never asks you to brake later or get on the throttle earlier.",
   "modo.qualificacao": "Qualifying",
   "modo.qualificacao.ajuda": "Flat-out lap: every braking, cornering and throttle tip.",
@@ -80,6 +84,10 @@ window.LM_TEXTOS = {
   "estado.radio": "Radio",
   "estado.semApp": "Abre esta ventana desde la app de LapsMate.",
   "estado.volta": "Vuelta",
+  "lingua.auto": "Automático (el de Windows)",
+  "lingua.nota": "La voz del ingeniero cambiará a este idioma la próxima vez que abras la app.",
+  "lingua.soPt": "Por ahora el ingeniero habla en portugués.",
+  "lingua.titulo": "Idioma",
   "modo.agora": "Ahora: {modo}.",
   "modo.atacar": "Atacar",
   "modo.atacar.ajuda": "Como la clasificación (las trazadas de adelantamiento llegarán con los datos de los demás coches).",
@@ -136,6 +144,10 @@ window.LM_TEXTOS = {
   "estado.radio": "Rádio",
   "estado.semApp": "Abra esta janela pelo app do LapsMate.",
   "estado.volta": "Volta",
+  "lingua.auto": "Automático (o do Windows)",
+  "lingua.nota": "A voz do engenheiro muda para este idioma na próxima vez que você abrir o app.",
+  "lingua.soPt": "Por enquanto o engenheiro fala em português.",
+  "lingua.titulo": "Idioma",
   "modo.agora": "Agora: {modo}.",
   "modo.atacar": "Atacar",
   "modo.atacar.ajuda": "Como a classificação (as linhas de ultrapassagem chegam com os dados dos outros carros).",
@@ -152,7 +164,7 @@ window.LM_TEXTOS = {
   "modo.poupar-pneus.ajuda": "Sem patinar nem travar as rodas: nunca pede para você frear mais tarde nem acelerar mais cedo.",
   "modo.qualificacao": "Classificação",
   "modo.qualificacao.ajuda": "Volta no limite: todas as dicas de frenagem, curva e aceleração.",
-  "modo.radio": "Você também pode pedir pelo rádio: \"modo corrida\", \"vamos economizar pneus\".",
+  "modo.radio": "",
   "modo.titulo": "Modo de pilotagem",
   "pc.aVerificar": "Verificando…",
   "pc.acima": "— acima do previsto; avise a gente em Relatar problema.",
@@ -164,7 +176,7 @@ window.LM_TEXTOS = {
   "problema.enviar": "Enviar relatório",
   "problema.pergunta": "O que aconteceu?",
   "problema.titulo": "Relatar problema",
-  "voz.pedir": "Você também pode pedir por voz: \"fala mais rápido\", \"fala mais baixo\".",
+  "voz.pedir": "",
   "voz.titulo": "Voz do engenheiro",
   "voz.velocidade": "Velocidade",
   "voz.volume": "Volume"
@@ -192,6 +204,10 @@ window.LM_TEXTOS = {
   "estado.radio": "Rádio",
   "estado.semApp": "Abre esta janela pela app do LapsMate.",
   "estado.volta": "Volta",
+  "lingua.auto": "Automática (a do Windows)",
+  "lingua.nota": "A voz do engenheiro muda para esta língua na próxima vez que abrires a app.",
+  "lingua.soPt": "Por agora o engenheiro fala em português.",
+  "lingua.titulo": "Língua",
   "modo.agora": "Agora: {modo}.",
   "modo.atacar": "Atacar",
   "modo.atacar.ajuda": "Como a qualificação (as linhas de ultrapassagem chegam com os dados dos outros carros).",
@@ -226,3 +242,654 @@ window.LM_TEXTOS = {
   "voz.volume": "Volume"
  }
 };
+// Verificação do PC: [PT-PT, PT-BR, ES-ES, EN-GB], com {x} no lugar dos valores.
+window.LM_PC = [
+ [
+  "Sistema operativo",
+  "Sistema operacional",
+  "Sistema operativo",
+  "Operating system"
+ ],
+ [
+  "sistema desconhecido",
+  "sistema desconhecido",
+  "sistema desconocido",
+  "unknown system"
+ ],
+ [
+  "{sistema} {versao} (kernel {kernel})",
+  "{sistema} {versao} (kernel {kernel})",
+  "{sistema} {versao} (kernel {kernel})",
+  "{sistema} {versao} (kernel {kernel})"
+ ],
+ [
+  "A app é para Windows 11. Noutros sistemas só servem as ferramentas de teste.",
+  "O app é para Windows 11. Em outros sistemas, só as ferramentas de teste funcionam.",
+  "La app es para Windows 11. En otros sistemas solo sirven las herramientas de prueba.",
+  "The app is for Windows 11. On other systems, only the test tools work."
+ ],
+ [
+  "O LapsMate precisa do Windows 11. Se o PC for compatível, atualiza em Definições > Atualização e Segurança > Windows Update.",
+  "O LapsMate precisa do Windows 11. Se o PC for compatível, atualize em Configurações > Atualização e Segurança > Windows Update.",
+  "LapsMate necesita Windows 11. Si tu PC es compatible, actualízalo en Configuración > Actualización y seguridad > Windows Update.",
+  "LapsMate needs Windows 11. If your PC supports it, update in Settings > Update & Security > Windows Update."
+ ],
+ [
+  "app",
+  "app",
+  "app",
+  "app"
+ ],
+ [
+  "Não consegui ler a versão do Windows. Confirma que é o Windows 11.",
+  "Não consegui ler a versão do Windows. Confirme que é o Windows 11.",
+  "No he podido leer la versión de Windows. Comprueba que es Windows 11.",
+  "Couldn't read the Windows version. Check that it's Windows 11."
+ ],
+ [
+  "Processador",
+  "Processador",
+  "Procesador",
+  "Processor"
+ ],
+ [
+  "processador",
+  "processador",
+  "procesador",
+  "processor"
+ ],
+ [
+  "{processador} ({nucleos} núcleos, {threads} threads)",
+  "{processador} ({nucleos} núcleos, {threads} threads)",
+  "{processador} ({nucleos} núcleos, {threads} hilos)",
+  "{processador} ({nucleos} cores, {threads} threads)"
+ ],
+ [
+  "{processador} ({threads} threads)",
+  "{processador} ({threads} threads)",
+  "{processador} ({threads} hilos)",
+  "{processador} ({threads} threads)"
+ ],
+ [
+  "Com menos de 4 núcleos o jogo pode perder imagens. Fecha outras apps enquanto jogas.",
+  "Com menos de 4 núcleos, o jogo pode perder quadros. Feche outros apps enquanto joga.",
+  "Con menos de 4 núcleos, el juego puede perder fotogramas. Cierra otras apps mientras juegas.",
+  "With fewer than 4 cores, the game may drop frames. Close other apps while you play."
+ ],
+ [
+  "não consegui ler",
+  "não consegui ler",
+  "no he podido leerlo",
+  "couldn't read it"
+ ],
+ [
+  "Nada a fazer.",
+  "Não precisa fazer nada.",
+  "No hace falta hacer nada.",
+  "No action needed."
+ ],
+ [
+  "Memória",
+  "Memória",
+  "Memoria",
+  "Memory"
+ ],
+ [
+  "{total} GB no total, {livre} GB livres",
+  "{total} GB no total, {livre} GB livres",
+  "{total} GB en total, {livre} GB libres",
+  "{total} GB in total, {livre} GB free"
+ ],
+ [
+  "Menos de 8 GB: fecha o browser e outras apps enquanto jogas.",
+  "Menos de 8 GB: feche o navegador e outros apps enquanto joga.",
+  "Menos de 8 GB: cierra el navegador y otras apps mientras juegas.",
+  "Less than 8 GB: close your browser and other apps while you play."
+ ],
+ [
+  "Espaço em disco",
+  "Espaço em disco",
+  "Espacio en disco",
+  "Disk space"
+ ],
+ [
+  "Não consegui ler os discos.",
+  "Não consegui ler os discos.",
+  "No he podido leer los discos.",
+  "Couldn't read the drives."
+ ],
+ [
+  "Não encontrei o disco.",
+  "Não encontrei o disco.",
+  "No he encontrado el disco.",
+  "Couldn't find the drive."
+ ],
+ [
+  "Confirma que há pelo menos 5 GB livres para gravações e clips.",
+  "Confirme que há pelo menos 5 GB livres para gravações e clipes.",
+  "Comprueba que hay al menos 5 GB libres para grabaciones y clips.",
+  "Check there's at least 5 GB free for recordings and clips."
+ ],
+ [
+  "{livre} GB livres",
+  "{livre} GB livres",
+  "{livre} GB libres",
+  "{livre} GB free"
+ ],
+ [
+  "Pouco espaço: os clips ficam desligados até haver pelo menos 5 GB livres.",
+  "Pouco espaço: os clipes ficam desativados até haver pelo menos 5 GB livres.",
+  "Poco espacio: los clips se desactivan hasta que haya al menos 5 GB libres.",
+  "Low on space: clips are turned off until there's at least 5 GB free."
+ ],
+ [
+  "clips",
+  "clipes",
+  "clips",
+  "clips"
+ ],
+ [
+  "Disco quase cheio: liberta espaço. Gravações e clips ficam desligados.",
+  "Disco quase cheio: libere espaço. Gravações e clipes ficam desativados.",
+  "Disco casi lleno: libera espacio. Las grabaciones y los clips se desactivan.",
+  "Disk almost full: free up some space. Recordings and clips are turned off."
+ ],
+ [
+  "gravações e clips",
+  "gravações e clipes",
+  "grabaciones y clips",
+  "recordings and clips"
+ ],
+ [
+  "Porta da telemetria",
+  "Porta da telemetria",
+  "Puerto de telemetría",
+  "Telemetry port"
+ ],
+ [
+  "porta {porta} livre",
+  "porta {porta} livre",
+  "puerto {porta} libre",
+  "port {porta} free"
+ ],
+ [
+  "porta {porta} ocupada ({erro})",
+  "porta {porta} ocupada ({erro})",
+  "puerto {porta} ocupado ({erro})",
+  "port {porta} in use ({erro})"
+ ],
+ [
+  "Outra app de telemetria (ex.: SimHub) está a usar a porta {porta}. Fecha-a, ou escolhe outra porta no jogo e no LapsMate.",
+  "Outro app de telemetria (ex.: SimHub) está usando a porta {porta}. Feche-o ou escolha outra porta no jogo e no LapsMate.",
+  "Otra app de telemetría (p. ej., SimHub) está usando el puerto {porta}. Ciérrala o elige otro puerto en el juego y en LapsMate.",
+  "Another telemetry app (e.g. SimHub) is using port {porta}. Close it, or choose another port in the game and in LapsMate."
+ ],
+ [
+  "engenheiro ao vivo",
+  "engenheiro ao vivo",
+  "ingeniero en directo",
+  "live race engineer"
+ ],
+ [
+  "Dados do jogo (telemetria)",
+  "Dados do jogo (telemetria)",
+  "Datos del juego (telemetría)",
+  "Game data (telemetry)"
+ ],
+ [
+  "No jogo (nomes do menu por confirmar): Definições > Telemetria: UDP ligado, IP 127.0.0.1, porta {porta}, formato 2026, frequência 60 Hz.",
+  "No jogo (nomes do menu a confirmar): Configurações > Telemetria: UDP ativado, IP 127.0.0.1, porta {porta}, formato 2026, frequência 60 Hz.",
+  "En el juego (nombres del menú por confirmar): Ajustes > Telemetría: UDP activado, IP 127.0.0.1, puerto {porta}, formato 2026, frecuencia 60 Hz.",
+  "In the game (menu names still to be confirmed): Settings > Telemetry: UDP on, IP 127.0.0.1, port {porta}, 2026 format, 60 Hz rate."
+ ],
+ [
+  "porta {porta} ocupada",
+  "porta {porta} ocupada",
+  "puerto {porta} ocupado",
+  "port {porta} in use"
+ ],
+ [
+  "Outra app ficou com a porta. Fecha-a e volta a verificar.",
+  "Outro app pegou a porta. Feche-o e verifique de novo.",
+  "Otra app se ha quedado con el puerto. Ciérrala y vuelve a comprobarlo.",
+  "Another app has taken the port. Close it and check again."
+ ],
+ [
+  "{n} pacotes no formato 2026",
+  "{n} pacotes no formato 2026",
+  "{n} paquetes en formato 2026",
+  "{n} packets in 2026 format"
+ ],
+ [
+  "o jogo envia no formato {formato}",
+  "o jogo está enviando no formato {formato}",
+  "el juego envía en formato {formato}",
+  "the game is sending in {formato} format"
+ ],
+ [
+  "Muda o formato UDP para 2026. {passos}",
+  "Mude o formato UDP para 2026. {passos}",
+  "Cambia el formato UDP a 2026. {passos}",
+  "Change the UDP format to 2026. {passos}"
+ ],
+ [
+  "{n} pacotes que não são do F1 25",
+  "{n} pacotes que não são do F1 25",
+  "{n} paquetes que no son de F1 25",
+  "{n} packets that aren't from F1 25"
+ ],
+ [
+  "Há outra app ou outro jogo a enviar para esta porta. {passos}",
+  "Tem outro app ou outro jogo enviando para esta porta. {passos}",
+  "Hay otra app u otro juego enviando a este puerto. {passos}",
+  "Another app or game is sending to this port. {passos}"
+ ],
+ [
+  "sem dados (o jogo está aberto?)",
+  "sem dados (o jogo está aberto?)",
+  "sin datos (¿está abierto el juego?)",
+  "no data (is the game open?)"
+ ],
+ [
+  "Abre o jogo e entra numa sessão. {passos}",
+  "Abra o jogo e entre em uma sessão. {passos}",
+  "Abre el juego y entra en una sesión. {passos}",
+  "Open the game and start a session. {passos}"
+ ],
+ [
+  "Porta do ecrã ao vivo",
+  "Porta da tela ao vivo",
+  "Puerto de la pantalla en directo",
+  "Live screen port"
+ ],
+ [
+  "127.0.0.1:{porta} livre",
+  "127.0.0.1:{porta} livre",
+  "127.0.0.1:{porta} libre",
+  "127.0.0.1:{porta} free"
+ ],
+ [
+  "127.0.0.1:{porta} ocupada ({erro})",
+  "127.0.0.1:{porta} ocupada ({erro})",
+  "127.0.0.1:{porta} ocupado ({erro})",
+  "127.0.0.1:{porta} in use ({erro})"
+ ],
+ [
+  "Fecha a app que usa a porta {porta}. Na ferramenta de teste podes escolher outra com --ecra; a app do LapsMate escolhe outra sozinha.",
+  "Feche o app que está usando a porta {porta}. Na ferramenta de teste, você pode escolher outra com --ecra; o app do LapsMate escolhe outra sozinho.",
+  "Cierra la app que usa el puerto {porta}. En la herramienta de prueba puedes elegir otro con --ecra; la app de LapsMate elige otro automáticamente.",
+  "Close the app using port {porta}. In the test tool you can pick another one with --ecra; the LapsMate app picks another one by itself."
+ ],
+ [
+  "ecrã ao vivo nesta porta",
+  "tela ao vivo nesta porta",
+  "pantalla en directo en este puerto",
+  "live screen on this port"
+ ],
+ [
+  "Voz do engenheiro",
+  "Voz do engenheiro",
+  "Voz del ingeniero",
+  "Engineer's voice"
+ ],
+ [
+  "sem biblioteca de voz configurada",
+  "sem biblioteca de voz configurada",
+  "no hay ninguna biblioteca de voz configurada",
+  "no voice library set up"
+ ],
+ [
+  "As mensagens vão em voz gerada na hora (pode soar diferente).",
+  "As mensagens saem com voz gerada na hora (pode soar diferente).",
+  "Los mensajes salen con voz generada al momento (puede sonar distinta).",
+  "Messages use a voice generated on the fly (it may sound different)."
+ ],
+ [
+  "biblioteca em {pasta}",
+  "biblioteca em {pasta}",
+  "biblioteca en {pasta}",
+  "library at {pasta}"
+ ],
+ [
+  "biblioteca de voz em falta",
+  "biblioteca de voz não encontrada",
+  "falta la biblioteca de voz",
+  "voice library missing"
+ ],
+ [
+  "Reinstala o LapsMate. Até lá, as mensagens vão em voz gerada na hora.",
+  "Reinstale o LapsMate. Até lá, as mensagens saem com voz gerada na hora.",
+  "Reinstala LapsMate. Mientras tanto, los mensajes salen con voz generada al momento.",
+  "Reinstall LapsMate. Until then, messages use a voice generated on the fly."
+ ],
+ [
+  "Ligação à cloud",
+  "Conexão com a nuvem",
+  "Conexión con la nube",
+  "Cloud connection"
+ ],
+ [
+  "ainda não configurada",
+  "ainda não configurada",
+  "aún no configurada",
+  "not set up yet"
+ ],
+ [
+  "Nada a fazer: o engenheiro no PC funciona sem internet.",
+  "Não precisa fazer nada: o engenheiro no PC funciona sem internet.",
+  "No hace falta hacer nada: el ingeniero en el PC funciona sin internet.",
+  "No action needed: the engineer on your PC works without internet."
+ ],
+ [
+  "endereço da cloud inválido",
+  "endereço da nuvem inválido",
+  "dirección de la nube no válida",
+  "invalid cloud address"
+ ],
+ [
+  "Reinstala o LapsMate.",
+  "Reinstale o LapsMate.",
+  "Reinstala LapsMate.",
+  "Reinstall LapsMate."
+ ],
+ [
+  "{servidor} responde",
+  "{servidor} está respondendo",
+  "{servidor} responde",
+  "{servidor} is responding"
+ ],
+ [
+  "sem ligação a {servidor}",
+  "sem conexão com {servidor}",
+  "sin conexión con {servidor}",
+  "no connection to {servidor}"
+ ],
+ [
+  "Sem internet: o engenheiro funciona; debrief, setups e clips esperam pela ligação.",
+  "Sem internet: o engenheiro funciona; debrief, setups e clipes esperam a conexão voltar.",
+  "Sin internet: el ingeniero funciona; el debrief, los reglajes y los clips esperan a que vuelva la conexión.",
+  "No internet: the engineer still works; debrief, setups and clips wait until you're back online."
+ ],
+ [
+  "debrief, setups e envio de clips",
+  "debrief, setups e envio de clipes",
+  "debrief, reglajes y envío de clips",
+  "debrief, setups and clip uploads"
+ ],
+ [
+  "Placa gráfica e codificador de vídeo (clips)",
+  "Placa de vídeo e codificador de vídeo (clipes)",
+  "Tarjeta gráfica y codificador de vídeo (clips)",
+  "Graphics card and video encoder (clips)"
+ ],
+ [
+  "não consegui ler as placas de vídeo",
+  "não consegui ler as placas de vídeo",
+  "no he podido leer las tarjetas gráficas",
+  "couldn't read the graphics cards"
+ ],
+ [
+  "Os clips ficam desligados até se confirmar a placa (não tens de fazer nada).",
+  "Os clipes ficam desativados até a placa ser confirmada (você não precisa fazer nada).",
+  "Los clips se quedan desactivados hasta confirmar la tarjeta (no tienes que hacer nada).",
+  "Clips stay off until the card is confirmed (no action needed)."
+ ],
+ [
+  "só o ecrã básico do Windows",
+  "só o adaptador de vídeo básico do Windows",
+  "solo el adaptador de pantalla básico de Windows",
+  "only the Microsoft Basic Display Adapter"
+ ],
+ [
+  "Instala o controlador da placa gráfica (site da NVIDIA, AMD ou Intel). Até lá, os clips ficam desligados (o resto funciona).",
+  "Instale o driver da placa de vídeo (site da NVIDIA, AMD ou Intel). Até lá, os clipes ficam desativados (o resto funciona).",
+  "Instala el controlador de la tarjeta gráfica (web de NVIDIA, AMD o Intel). Mientras tanto, los clips se quedan desactivados (lo demás funciona).",
+  "Install the graphics card driver (from the NVIDIA, AMD or Intel website). Until then, clips are off (everything else works)."
+ ],
+ [
+  "{placa}{memoria}; codificador: {codificador}",
+  "{placa}{memoria}; codificador: {codificador}",
+  "{placa}{memoria}; codificador: {codificador}",
+  "{placa}{memoria}; encoder: {codificador}"
+ ],
+ [
+  ", {tamanho} de memória de vídeo",
+  ", {tamanho} de memória de vídeo",
+  ", {tamanho} de memoria de vídeo",
+  ", {tamanho} of video memory"
+ ],
+ [
+  "nenhum",
+  "nenhum",
+  "ninguno",
+  "none"
+ ],
+ [
+  "Esta placa não tem codificador de vídeo: os clips ficam desligados (o resto funciona).",
+  "Esta placa não tem codificador de vídeo: os clipes ficam desativados (o resto funciona).",
+  "Esta tarjeta no tiene codificador de vídeo: los clips se quedan desactivados (lo demás funciona).",
+  "This card has no video encoder: clips are off (everything else works)."
+ ],
+ [
+  "PC fraco para clips: ficam desligados por defeito; podes ligá-los em modo leve.",
+  "PC fraco para clipes: eles ficam desativados por padrão; você pode ativá-los no modo leve.",
+  "PC poco potente para clips: vienen desactivados por defecto; puedes activarlos en modo ligero.",
+  "PC too weak for clips: they're off by default; you can turn them on in lite mode."
+ ],
+ [
+  "{detalhe}; memória de vídeo desconhecida",
+  "{detalhe}; memória de vídeo desconhecida",
+  "{detalhe}; memoria de vídeo desconocida",
+  "{detalhe}; video memory unknown"
+ ],
+ [
+  "Clips desligados por defeito até se saber a memória de vídeo; podes ligá-los em modo leve.",
+  "Clipes desativados por padrão até sabermos a memória de vídeo; você pode ativá-los no modo leve.",
+  "Clips desactivados por defecto hasta conocer la memoria de vídeo; puedes activarlos en modo ligero.",
+  "Clips are off by default until we know how much video memory the card has; you can turn them on in lite mode."
+ ],
+ [
+  "WebView2 (janela da app)",
+  "WebView2 (janela do app)",
+  "WebView2 (ventana de la app)",
+  "WebView2 (app window)"
+ ],
+ [
+  "só existe no Windows",
+  "só existe no Windows",
+  "solo existe en Windows",
+  "only exists on Windows"
+ ],
+ [
+  "instalado (versão {versao})",
+  "instalado (versão {versao})",
+  "instalado (versión {versao})",
+  "installed (version {versao})"
+ ],
+ [
+  "não encontrado: a janela da app pode não abrir",
+  "não encontrado: a janela do app pode não abrir",
+  "no encontrado: puede que la ventana de la app no se abra",
+  "not found: the app window may not open"
+ ],
+ [
+  "Instala o \"Microsoft Edge WebView2 Runtime\" (gratuito, da Microsoft) ou volta a correr o instalador do LapsMate.",
+  "Instale o \"Microsoft Edge WebView2 Runtime\" (gratuito, da Microsoft) ou execute de novo o instalador do LapsMate.",
+  "Instala «Microsoft Edge WebView2 Runtime» (gratuito, de Microsoft) o vuelve a ejecutar el instalador de LapsMate.",
+  "Install \"Microsoft Edge WebView2 Runtime\" (free, from Microsoft) or run the LapsMate installer again."
+ ],
+ [
+  "sem nome",
+  "sem nome",
+  "sin nombre",
+  "unnamed"
+ ],
+ [
+  "Saída de som (voz do engenheiro)",
+  "Saída de som (voz do engenheiro)",
+  "Salida de sonido (voz del ingeniero)",
+  "Sound output (engineer's voice)"
+ ],
+ [
+  "não deu para ler",
+  "não foi possível ler",
+  "no se ha podido leer",
+  "couldn't be read"
+ ],
+ [
+  "Confirma que ouves o som do Windows nos auscultadores ou colunas.",
+  "Confirme que você ouve o som do Windows nos fones de ouvido ou nas caixas de som.",
+  "Comprueba que oyes el sonido de Windows en los auriculares o los altavoces.",
+  "Check you can hear Windows sounds through your headphones or speakers."
+ ],
+ [
+  "saída ativa: {dispositivo}",
+  "saída ativa: {dispositivo}",
+  "salida activa: {dispositivo}",
+  "active output: {dispositivo}"
+ ],
+ [
+  "sem saída de som",
+  "sem saída de som",
+  "sin salida de sonido",
+  "no sound output"
+ ],
+ [
+  "Liga colunas ou auscultadores e escolhe-os como saída predefinida no Windows: sem isso não ouves o engenheiro.",
+  "Conecte caixas de som ou fones de ouvido e escolha-os como saída padrão no Windows: sem isso, você não ouve o engenheiro.",
+  "Conecta altavoces o auriculares y elígelos como salida predeterminada en Windows: si no, no oirás al ingeniero.",
+  "Plug in speakers or headphones and set them as the default output in Windows: otherwise you won't hear the engineer."
+ ],
+ [
+  "voz do engenheiro",
+  "voz do engenheiro",
+  "voz del ingeniero",
+  "engineer's voice"
+ ],
+ [
+  "Microfone (falar com o engenheiro)",
+  "Microfone (falar com o engenheiro)",
+  "Micrófono (hablar con el ingeniero)",
+  "Microphone (talk to the engineer)"
+ ],
+ [
+  "Confirma que o microfone aparece nas definições de som do Windows.",
+  "Confirme que o microfone aparece nas configurações de som do Windows.",
+  "Comprueba que el micrófono aparece en la configuración de sonido de Windows.",
+  "Check the microphone shows up in Windows sound settings."
+ ],
+ [
+  "microfone encontrado: {dispositivo}",
+  "microfone encontrado: {dispositivo}",
+  "micrófono encontrado: {dispositivo}",
+  "microphone found: {dispositivo}"
+ ],
+ [
+  "nenhum microfone encontrado",
+  "nenhum microfone encontrado",
+  "no se ha encontrado ningún micrófono",
+  "no microphone found"
+ ],
+ [
+  "Liga um microfone (ou auscultadores com microfone) para falar com o engenheiro. A voz funciona sem ele.",
+  "Conecte um microfone (ou um fone de ouvido com microfone) para falar com o engenheiro. A voz funciona sem ele.",
+  "Conecta un micrófono (o unos auriculares con micrófono) para hablar con el ingeniero. La voz funciona sin él.",
+  "Plug in a microphone (or a headset) to talk to the engineer. The voice works without one."
+ ],
+ [
+  "Volante e pedais",
+  "Volante e pedais",
+  "Volante y pedales",
+  "Wheel and pedals"
+ ],
+ [
+  "só se lê no Windows",
+  "só dá para ler no Windows",
+  "solo se puede leer en Windows",
+  "can only be read on Windows"
+ ],
+ [
+  "nenhum volante nem comando instalado",
+  "nenhum volante nem controle instalado",
+  "no hay ningún volante ni mando instalado",
+  "no wheel or controller installed"
+ ],
+ [
+  "Liga o volante (ou comando) antes de abrir o jogo. O botão para falar com o engenheiro escolhe-se no jogo.",
+  "Conecte o volante (ou controle) antes de abrir o jogo. O botão para falar com o engenheiro é escolhido no jogo.",
+  "Conecta el volante (o el mando) antes de abrir el juego. El botón para hablar con el ingeniero se elige en el juego.",
+  "Plug in your wheel (or controller) before opening the game. The talk-to-engineer button is set in the game."
+ ],
+ [
+  "o Windows conhece: {lista}{mais}",
+  "registrados no Windows: {lista}{mais}",
+  "Windows tiene registrados: {lista}{mais}",
+  "known to Windows: {lista}{mais}"
+ ],
+ [
+  "e mais {n}",
+  "e mais {n}",
+  "y {n} más",
+  "and {n} more"
+ ],
+ [
+  "Podem não estar ligados agora: confirma que o volante está ligado antes de abrir o jogo.",
+  "Podem não estar conectados agora: confirme que o volante está conectado antes de abrir o jogo.",
+  "Puede que no estén conectados ahora: comprueba que el volante está conectado antes de abrir el juego.",
+  "They may not be connected right now: check your wheel is plugged in before opening the game."
+ ],
+ [
+  "Firewall do Windows (telemetria)",
+  "Firewall do Windows (telemetria)",
+  "Firewall de Windows (telemetría)",
+  "Windows Firewall (telemetry)"
+ ],
+ [
+  "os dados do jogo chegam à app",
+  "os dados do jogo estão chegando ao app",
+  "los datos del juego llegan a la app",
+  "game data is reaching the app"
+ ],
+ [
+  "por confirmar: ainda não chegaram dados do jogo",
+  "a confirmar: ainda não chegaram dados do jogo",
+  "por confirmar: aún no han llegado datos del juego",
+  "to be confirmed: no game data has arrived yet"
+ ],
+ [
+  "Com o jogo neste PC, nada a fazer. Se o jogo está noutro PC ou numa consola, permite a app nas redes privadas quando o Windows perguntar; se já recusaste, muda em Segurança do Windows > Firewall e proteção de rede > Permitir uma aplicação através da firewall (porta UDP {porta}).",
+  "Com o jogo neste PC, não precisa fazer nada. Se o jogo estiver em outro PC ou num console, permita o app nas redes privadas quando o Windows perguntar; se você já recusou, mude em Segurança do Windows > Firewall e proteção de rede > Permitir um aplicativo pelo firewall (porta UDP {porta}).",
+  "Si el juego está en este PC, no hace falta hacer nada. Si está en otro PC o en una consola, permite la app en las redes privadas cuando Windows lo pregunte; si ya lo has rechazado, cámbialo en Seguridad de Windows > Firewall y protección de red > Permitir una aplicación a través del firewall (puerto UDP {porta}).",
+  "With the game on this PC, nothing to do. If the game is on another PC or a console, allow the app on private networks when Windows asks; if you've already said no, change it in Windows Security > Firewall & network protection > Allow an app through firewall (UDP port {porta})."
+ ],
+ [
+  "CPU {cpu} % · {ram} MB",
+  "CPU {cpu}% · {ram} MB",
+  "CPU {cpu} % · {ram} MB",
+  "CPU {cpu}% · {ram} MB"
+ ],
+ [
+  "verde",
+  "verde",
+  "verde",
+  "green"
+ ],
+ [
+  "amarelo",
+  "amarelo",
+  "amarillo",
+  "amber"
+ ],
+ [
+  "vermelho",
+  "vermelho",
+  "rojo",
+  "red"
+ ],
+ [
+  "por verificar",
+  "não verificado",
+  "sin comprobar",
+  "not checked"
+ ]
+];

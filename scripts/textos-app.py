@@ -4,7 +4,9 @@
 
     python3 scripts/textos-app.py
 
-Só a janela da app e os modos de condução. Textos marcados "⚠️ pendente" ficam vazios
+A janela da app, os modos de condução e as mensagens da verificação do PC (estas como
+pares de modelos PT-PT → língua, com `{x}` no lugar dos valores: a janela traduz o texto
+que o código manda em PT-PT). Textos marcados "⚠️ pendente" ficam vazios
 (a app não os mostra nessa língua). Falha se faltar uma língua numa chave."""
 import json
 import pathlib
@@ -64,6 +66,34 @@ def main():
         elif modo and (c[0] == "ajuda" or c[0].endswith("(ajuda)")):
             for l, v in zip(LINGUAS, c[1:]):
                 textos[l][f"modo.{modo}.ajuda"] = limpo(v)
+    # Verificação do PC: | onde | pt | br | es | en |, modelos com {x}.
+    pc = []
+    for linha in secao(doc, "## Verificação do PC").splitlines():
+        if not linha.startswith("| `"):
+            continue
+        c = celulas(linha)
+        if len(c) != 5:
+            sys.exit(f"linha com {len(c)} colunas: {linha}")
+        pc.append([limpo(v) for v in c[1:]])
+    # Estados da verificação ("verde / amarelo / …", na tabela das mensagens do código).
+    for linha in secao(doc, "## Mensagens do código da app").splitlines():
+        c = celulas(linha)
+        if len(c) == 5 and c[0] == "estado da verificação":
+            partes = [v.split(" / ") for v in c[1:]]
+            if len({len(p) for p in partes}) != 1:
+                sys.exit("estados com números diferentes por língua")
+            pc.extend([list(t) for t in zip(*partes)])
+    vistos = {}
+    for m in pc:
+        if any(v == "" for v in m):
+            sys.exit(f"modelo da verificação com língua vazia: {m[0]}")
+        for v in m:
+            if set(re.findall(r"{(\w+)}", v)) != set(re.findall(r"{(\w+)}", m[0])):
+                sys.exit(f"marcadores diferentes: {m[0]} / {v}")
+        if m[0] in vistos and vistos[m[0]] != m:
+            sys.exit(f"o mesmo PT-PT com traduções diferentes: {m[0]}")
+        vistos[m[0]] = m
+    pc = list(vistos.values())
     chaves = set(textos["pt-PT"])
     for l in LINGUAS:
         if set(textos[l]) != chaves:
@@ -76,9 +106,16 @@ def main():
         "window.LM_TEXTOS = "
         + json.dumps(textos, ensure_ascii=False, indent=1, sort_keys=True)
         + ";\n"
+        + "// Verificação do PC: [PT-PT, PT-BR, ES-ES, EN-GB], com {x} no lugar dos valores.\n"
+        + "window.LM_PC = "
+        + json.dumps(pc, ensure_ascii=False, indent=1)
+        + ";\n"
     )
     SAIDA.write_text(js, encoding="utf-8")
-    print(f"{SAIDA.relative_to(RAIZ)}: {len(chaves)} textos x {len(LINGUAS)} línguas")
+    print(
+        f"{SAIDA.relative_to(RAIZ)}: {len(chaves)} textos x {len(LINGUAS)} línguas, "
+        f"{len(pc)} modelos da verificação do PC"
+    )
 
 
 if __name__ == "__main__":

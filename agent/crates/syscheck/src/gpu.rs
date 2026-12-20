@@ -158,7 +158,7 @@ pub fn gpu_check(gpus: Option<&[Gpu]>) -> Check {
             Status::Unknown,
             "não consegui ler as placas de vídeo",
         )
-        .fix("Nada a fazer: os clips ficam desligados até se confirmar a placa.")
+        .fix("Os clips ficam desligados até se confirmar a placa (não tens de fazer nada).")
         .disables("clips")
     };
     // Sem resposta, ou resposta vazia (antivírus, PowerShell bloqueado): não sabemos.
