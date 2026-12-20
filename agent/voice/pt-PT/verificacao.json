@@ -2,100 +2,18 @@
  "modelo_whisper": "large-v3",
  "verificados": 670,
  "suspeitos": {
-  "brake.later.35": {
-   "texto": "trava trinta e cinco metros mais tarde.",
-   "ouvido": "Trava 35 metros mais tarde.  Trava 40 metros mais tarde.",
-   "semelhanca": 0.7
-  },
-  "corner.end.19": {
-   "texto": "curva dezanove.",
-   "ouvido": "Curva de Zé Novo",
-   "semelhanca": 0.8,
-   "numeros_em_falta": [
-    "dezanove"
-   ]
-  },
-  "corner.next.12": {
-   "texto": "A seguir, curva doze,",
-   "ouvido": "A seguir, curvadosa.",
-   "semelhanca": 0.86,
-   "numeros_em_falta": [
-    "doze"
-   ]
-  },
-  "lap.end.15": {
-   "texto": "volta quinze.",
-   "ouvido": "Walter Kienz",
-   "semelhanca": 0.5,
-   "numeros_em_falta": [
-    "quinze"
-   ]
-  },
-  "lap.end.19": {
-   "texto": "volta dezanove.",
-   "ouvido": "Voltadzenov.",
-   "semelhanca": 0.8,
-   "numeros_em_falta": [
-    "dezanove"
-   ]
-  },
-  "lap.end.21": {
-   "texto": "volta vinte e um.",
-   "ouvido": "Volta 20.",
-   "semelhanca": 0.81,
-   "numeros_em_falta": [
-    "um"
-   ]
-  },
-  "lap.end.23": {
-   "texto": "volta vinte e três.",
-   "ouvido": "Votavintitris.",
-   "semelhanca": 0.71,
-   "numeros_em_falta": [
-    "tres",
-    "vinte"
-   ]
-  },
-  "limits.count.3": {
-   "texto": "Já tens três avisos de limites de pista.",
-   "ouvido": "Já tens 13 avisos de limites de pista.",
-   "semelhanca": 0.96,
-   "numeros_em_falta": [
-    "tres"
-   ]
-  },
-  "pit.on_lap": {
-   "texto": "Paramos na",
-   "ouvido": "Para a musna.",
-   "semelhanca": 0.73
-  },
-  "sector.2": {
-   "texto": "Setor dois,",
-   "ouvido": "Saturno 2",
-   "semelhanca": 0.73
-  },
   "speed.carry.60": {
    "texto": "leva mais velocidade, sessenta no meio,",
-   "ouvido": "Leva mais velocidade se senta no meio.",
-   "semelhanca": 0.97,
+   "ouvido": "Eleva mais velocidade se senta no meio.",
+   "semelhanca": 0.96,
    "numeros_em_falta": [
     "sessenta"
    ]
-  },
-  "speed.insteadof.50": {
-   "texto": "em vez de cinquenta.",
-   "ouvido": "Inviste 50.",
-   "semelhanca": 0.67
-  },
-  "speed.insteadof.70": {
-   "texto": "em vez de setenta.",
-   "ouvido": "Investe 70.",
-   "semelhanca": 0.69
   }
  },
  "ultima_parcial": {
-  "ids": "brake.last.150,brake.later.15,brake.later.20,brake.near.100,brake.target.100,brake.target.50,brief.brake.150,brief.brake.50,corner.11,corner.12,corner.3,corner.7,corner.9,corner.end.1,corner.end.4,corner.end.5,corner.end.9,corner.next.4,delta.minus.2,energy.max_from,energy.overtake_available,flag.yellow.2,gear.brief.2,gear.brief.6,gear.do.3,lap.end.12,limits.four_wheels,limits.real_f1,praise.good_lap,praise.more_in_braking,prefs.before_corner,rain.brake_earlier,rain.in.5,sector.2,speed.apex.215,speed.apex.90,speed.carry.125,speed.insteadof.110,spot.clear,spot.left,spot.still_there,summary.best_lap_on,summary.end,summary.first,summary.three_things,throttle.earlier.15,track.temp.24",
-  "verificados": 47,
+  "ids": "brake.later.35,corner.end.19,corner.next.12,lap.end.15,lap.end.19,lap.end.21,lap.end.23,limits.count.3,pit.on_lap,sector.2,speed.carry.60,speed.insteadof.50,speed.insteadof.70",
+  "verificados": 13,
   "modelo_whisper": "large-v3"
  }
 }

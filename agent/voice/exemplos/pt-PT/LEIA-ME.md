@@ -15,7 +15,7 @@
 | `11-limites-de-pista.ogg` | Saíste com as quatro rodas na curva quatro. Na F1 real, a volta seria apagada. | 5.31 s |
 | `12-spotter.ogg` | Carro do lado esquerdo. Ainda lá está. Livre. | 2.57 s |
 | `13-bandeira-amarela.ogg` | Bandeira amarela no setor dois. | 1.61 s |
-| `14-setor-e-diferenca.ogg` | Setor dois, menos duas décimas. | 2.2 s |
+| `14-setor-e-diferenca.ogg` | Setor dois, menos duas décimas. | 2.25 s |
 | `15-chuva.ogg` | Chuva dentro de cinco minutos. Com esta chuva, trava mais cedo. Pista a vinte e quatro graus. | 5.79 s |
 | `16-preferencia.ogg` | Entendido, digo-te antes de cada curva. | 2.03 s |
 | `17-elogio.ogg` | Boa volta! Mas ainda há tempo na travagem da curva um. | 3.71 s |

@@ -1,6 +1,6 @@
 {
  "lingua": "pt-PT",
- "custo_total_usd": 1.24106,
+ "custo_total_usd": 1.25077,
  "frases": {
   "brake.current.100": {
    "texto": "estás a travar na placa dos cem.",
@@ -449,13 +449,13 @@
    "tipo": "fim",
    "hash": "5d97d9ccc4424e58",
    "ficheiro": "brake.later.35.ogg",
-   "duracao_s": 4.8,
+   "duracao_s": 1.945,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
-   "data": "2026-12-19",
-   "custo_usd": 0.00183,
-   "request_id": "6347cfd3-54ee-47cf-b6f7-f3e03fb42b03"
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00136,
+   "request_id": "c2890cd1-ccbc-40d4-a976-a53980d3d32d"
   },
   "brake.later.40": {
    "texto": "trava quarenta metros mais tarde.",
@@ -1632,13 +1632,13 @@
    "tipo": "fim",
    "hash": "11b3f285871eed2a",
    "ficheiro": "corner.end.19.ogg",
-   "duracao_s": 1.055,
+   "duracao_s": 1.181,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
-   "data": "2026-12-19",
-   "custo_usd": 0.00091,
-   "request_id": "e848b89b-9d14-46e3-af4c-773da0ba1fa0"
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00052,
+   "request_id": "2bf00be4-81ca-4b56-a570-cbde724ede15"
   },
   "corner.end.2": {
    "texto": "curva dois.",
@@ -1957,13 +1957,13 @@
    "tipo": "meio",
    "hash": "de84546873a6803f",
    "ficheiro": "corner.next.12.ogg",
-   "duracao_s": 1.731,
+   "duracao_s": 1.348,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
-   "data": "2026-12-19",
-   "custo_usd": 0.00111,
-   "request_id": "433923d8-3b6b-4a23-ae3d-f90987d2e22c"
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00073,
+   "request_id": "e43f54a1-3cad-4c24-a640-d637c5b7a8b3"
   },
   "corner.next.13": {
    "texto": "A seguir, curva treze,",
@@ -3348,13 +3348,13 @@
    "tipo": "fim",
    "hash": "543e4b6436af8020",
    "ficheiro": "lap.end.15.ogg",
-   "duracao_s": 1.09,
+   "duracao_s": 1.093,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
-   "data": "2026-12-19",
-   "custo_usd": 0.00085,
-   "request_id": "9cf03be0-2808-4239-9bd4-f5fd9f44fc41"
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00046,
+   "request_id": "7dccdaaa-1bd7-484f-a5a2-31de7a97e9ef"
   },
   "lap.end.16": {
    "texto": "volta dezasseis.",
@@ -3400,13 +3400,13 @@
    "tipo": "fim",
    "hash": "4274173996c02db1",
    "ficheiro": "lap.end.19.ogg",
-   "duracao_s": 1.238,
+   "duracao_s": 1.045,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
-   "data": "2026-12-19",
-   "custo_usd": 0.00098,
-   "request_id": "9cf03be0-2808-4239-9bd4-f5fd9f44fc41"
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00052,
+   "request_id": "8c0a5a70-5b5c-4adb-a649-9445818d5c19"
   },
   "lap.end.2": {
    "texto": "volta dois.",
@@ -3439,13 +3439,13 @@
    "tipo": "fim",
    "hash": "6ffa0c7ecea542d7",
    "ficheiro": "lap.end.21.ogg",
-   "duracao_s": 0.726,
+   "duracao_s": 1.232,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
-   "data": "2026-12-19",
-   "custo_usd": 0.00111,
-   "request_id": "9cf03be0-2808-4239-9bd4-f5fd9f44fc41"
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.0006,
+   "request_id": "46fdf26c-ef71-420c-a8f5-fece76d8198c"
   },
   "lap.end.22": {
    "texto": "volta vinte e dois.",
@@ -3465,13 +3465,13 @@
    "tipo": "fim",
    "hash": "fa37bc7867eb047f",
    "ficheiro": "lap.end.23.ogg",
-   "duracao_s": 0.898,
+   "duracao_s": 1.459,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
-   "data": "2026-12-19",
-   "custo_usd": 0.00124,
-   "request_id": "9cf03be0-2808-4239-9bd4-f5fd9f44fc41"
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00067,
+   "request_id": "906c6220-ef11-4f3b-95f6-607fc3c41634"
   },
   "lap.end.24": {
    "texto": "volta vinte e quatro.",
@@ -4076,13 +4076,13 @@
    "tipo": "fim",
    "hash": "d18c3cb1ba2103da",
    "ficheiro": "limits.count.3.ogg",
-   "duracao_s": 2.855,
+   "duracao_s": 2.771,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
    "modo": "individual",
-   "data": "2026-12-19",
+   "data": "2026-12-20",
    "custo_usd": 0.0014,
-   "request_id": "c0a57d6e-7745-4d8c-9238-3a32d03edab0"
+   "request_id": "3ccfa7f3-7179-4f3e-8f79-090de81d5ae3"
   },
   "limits.count.4": {
    "texto": "Já tens quatro avisos de limites de pista.",
@@ -4349,13 +4349,13 @@
    "tipo": "meio",
    "hash": "9bbad75e1e10b513",
    "ficheiro": "pit.on_lap.ogg",
-   "duracao_s": 0.768,
+   "duracao_s": 0.919,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
-   "data": "2026-12-19",
-   "custo_usd": 0.00052,
-   "request_id": "7707c604-b7f4-41aa-ad13-7437a0003fab"
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00035,
+   "request_id": "23b60bc5-3a62-4767-b791-43a9143e7234"
   },
   "pit.stay_out": {
    "texto": "Fica fora.",
@@ -4999,13 +4999,13 @@
    "tipo": "meio",
    "hash": "4461d5664102470c",
    "ficheiro": "sector.2.ogg",
-   "duracao_s": 0.801,
+   "duracao_s": 0.872,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
-   "data": "2026-12-19",
-   "custo_usd": 0.00056,
-   "request_id": "1bbf99b5-a20b-4d6b-80e9-1fbcae374a69"
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00038,
+   "request_id": "cc017709-60af-46f4-8a4d-e77807eb083d"
   },
   "sector.3": {
    "texto": "Setor três,",
@@ -6546,13 +6546,13 @@
    "tipo": "meio",
    "hash": "bbe9c6947f7d4d10",
    "ficheiro": "speed.carry.60.ogg",
-   "duracao_s": 2.237,
+   "duracao_s": 2.886,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
-   "data": "2026-12-19",
-   "custo_usd": 0.00175,
-   "request_id": "ae89992f-f5a0-47c0-9d34-f2582f5b29f1"
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00136,
+   "request_id": "a7c29cee-e4db-4ffe-9e0c-7350aa956cec"
   },
   "speed.carry.65": {
    "texto": "leva mais velocidade, sessenta e cinco no meio,",
@@ -7313,13 +7313,13 @@
    "tipo": "fim",
    "hash": "9975407d05aa4bbd",
    "ficheiro": "speed.insteadof.50.ogg",
-   "duracao_s": 0.918,
+   "duracao_s": 1.18,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
-   "data": "2026-12-19",
-   "custo_usd": 0.00097,
-   "request_id": "5ae7144e-92c7-4a33-b9d6-743f00011a39"
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.0007,
+   "request_id": "ef7c7363-fc10-4983-be8b-70cf07f03e83"
   },
   "speed.insteadof.55": {
    "texto": "em vez de cinquenta e cinco.",
@@ -7365,13 +7365,13 @@
    "tipo": "fim",
    "hash": "fbbc779b19066d26",
    "ficheiro": "speed.insteadof.70.ogg",
-   "duracao_s": 0.856,
+   "duracao_s": 1.228,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
-   "data": "2026-12-19",
-   "custo_usd": 0.00087,
-   "request_id": "5ae7144e-92c7-4a33-b9d6-743f00011a39"
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00063,
+   "request_id": "eda7a958-9f6e-4d3b-b4e7-586dc411e4b7"
   },
   "speed.insteadof.75": {
    "texto": "em vez de setenta e cinco.",
