@@ -46,7 +46,7 @@ fn installed(pv: &str) -> bool {
         && partes
             .iter()
             .all(|p| !p.is_empty() && p.len() <= 6 && p.bytes().all(|b| b.is_ascii_digit()))
-        && partes.iter().any(|p| p.trim_start_matches('0') != "")
+        && partes.iter().any(|p| !p.trim_start_matches('0').is_empty())
 }
 
 /// O resultado para a verificação do PC.
