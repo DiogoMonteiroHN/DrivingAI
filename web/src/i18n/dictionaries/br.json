@@ -36,5 +36,40 @@
     "title": "Essa página não existe",
     "text": "Ela pode ter mudado de lugar ou o endereço está errado.",
     "back": "Voltar para o início"
+  },
+  "conta": {
+    "indisponivel": "As contas ainda não estão abertas. Volte em breve.",
+    "entrar": {
+      "titulo": "Entrar",
+      "texto": "Digite seu e-mail e a gente envia um link para você entrar. Sem senha.",
+      "email": "E-mail",
+      "enviar": "Enviar link",
+      "enviado": "Se existir uma conta com esse e-mail, enviamos um link. Confira sua caixa de entrada (e o spam).",
+      "erroEmail": "Esse e-mail não parece válido.",
+      "erroLink": "O link não vale mais. Peça outro.",
+      "continuarTexto": "Clique em Continuar para entrar na sua conta.",
+      "continuar": "Continuar"
+    },
+    "ligar": {
+      "titulo": "Conectar seu PC à sua conta",
+      "texto": "Digite o código que aparece agora no seu app LapsMate.",
+      "codigo": "Código",
+      "continuar": "Continuar",
+      "aviso": "Você vai conectar um PC à sua conta. Só confirme se esse código está aparecendo agora no SEU app LapsMate. Se alguém pediu para você digitar um código, não confirme.",
+      "pedido": "Pedido feito {quando}.",
+      "versaoDesconhecida": "versão desconhecida",
+      "confirmar": "Sim, é o meu PC",
+      "cancelar": "Não, cancelar",
+      "ok": "PC conectado. Já pode voltar para o app.",
+      "invalido": "Esse código não existe ou já expirou. Veja o código no app e tente de novo.",
+      "limite": "Tentativas demais. Espere uma hora e tente de novo.",
+      "precisa2fa": "Sua conta usa verificação em duas etapas, que este site ainda não pede. Em breve você poderá conectar o PC.",
+      "erro": "Algo deu errado. Tente de novo.",
+      "sessaoComo": "Conectado como {email}.",
+      "pais": "País do pedido: {pais}.",
+      "versao": "App LapsMate {versao}.",
+      "sessao": "Sua sessão expirou.",
+      "entrar": "Entrar de novo"
+    }
   }
 }

@@ -36,5 +36,40 @@
     "title": "Esta página no existe",
     "text": "Puede que haya cambiado de sitio o que la dirección tenga un error.",
     "back": "Volver al inicio"
+  },
+  "conta": {
+    "indisponivel": "Las cuentas aún no están abiertas. Vuelve pronto.",
+    "entrar": {
+      "titulo": "Iniciar sesión",
+      "texto": "Escribe tu correo y te enviamos un enlace para iniciar sesión. Sin contraseña.",
+      "email": "Correo electrónico",
+      "enviar": "Enviar enlace",
+      "enviado": "Si hay una cuenta con este correo, te hemos enviado un enlace. Mira tu bandeja de entrada (y el spam).",
+      "erroEmail": "Ese correo no parece válido.",
+      "erroLink": "El enlace ya no es válido. Pide otro.",
+      "continuarTexto": "Pulsa Continuar para iniciar sesión en tu cuenta.",
+      "continuar": "Continuar"
+    },
+    "ligar": {
+      "titulo": "Vincular tu PC a tu cuenta",
+      "texto": "Escribe el código que aparece ahora en tu app LapsMate.",
+      "codigo": "Código",
+      "continuar": "Continuar",
+      "aviso": "Vas a vincular un PC a tu cuenta. Confirma solo si este código aparece ahora en TU app LapsMate. Si alguien te ha pedido que escribas un código, no confirmes.",
+      "pedido": "Solicitud hecha {quando}.",
+      "versaoDesconhecida": "versión desconocida",
+      "confirmar": "Sí, es mi PC",
+      "cancelar": "No, cancelar",
+      "ok": "PC vinculado. Ya puedes volver a la app.",
+      "invalido": "Ese código no existe o ha caducado. Mira el código en la app e inténtalo de nuevo.",
+      "limite": "Demasiados intentos. Espera una hora e inténtalo de nuevo.",
+      "precisa2fa": "Tu cuenta usa verificación en dos pasos, que esta web aún no pide. Pronto podrás vincular el PC.",
+      "erro": "Algo ha fallado. Inténtalo de nuevo.",
+      "sessaoComo": "Sesión iniciada como {email}.",
+      "pais": "País de la solicitud: {pais}.",
+      "versao": "App LapsMate {versao}.",
+      "sessao": "Tu sesión ha caducado.",
+      "entrar": "Volver a iniciar sesión"
+    }
   }
 }
