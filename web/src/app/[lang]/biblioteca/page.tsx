@@ -27,7 +27,8 @@ export default async function Biblioteca({ params, searchParams }: PageProps<"/[
   if (!hasLocale(lang)) notFound();
   const d = await getDictionary(lang);
   const t = d.biblioteca;
-  const f = lerFiltros(await searchParams);
+  const q = await searchParams;
+  const f = lerFiltros(q);
   const supabase = await supabaseServidor();
   const { data, error } = supabase
     ? await supabase.rpc("biblioteca_setups", {
@@ -43,6 +44,7 @@ export default async function Biblioteca({ params, searchParams }: PageProps<"/[
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-6">
       <h1 id="titulo" className="font-titulo text-4xl font-bold">{t.titulo}</h1>
       <p className="text-texto-2">{t.intro}</p>
+      {q.retirado === "1" && <p role="status" className="text-verde">{t.retirado}</p>}
       <form method="get" className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1">
           <span className="text-sm text-texto-3">{t.pista}</span>
