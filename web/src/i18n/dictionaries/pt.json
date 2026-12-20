@@ -13,26 +13,26 @@
   "hero": {
     "kicker": "Engenheiro de corrida para sim racing",
     "title": "Fala contigo nas retas. Diz-te onde perdes tempo.",
-    "subtitle": "O LapsMate ouve a telemetria do jogo e, como um engenheiro de verdade, diz-te pelo rádio o que mudar na próxima curva — sem tirares os olhos da pista.",
+    "subtitle": "O LapsMate ouve a telemetria do jogo e, como um engenheiro de verdade, diz-te pelo rádio o que mudar em cada curva — sem tirares os olhos da pista.",
     "cta": "Em breve"
   },
   "features": [
     {
       "title": "Uma só voz, na hora certa",
-      "text": "Por defeito, fala nas retas e não a meio das curvas (podes mudar isso). Se carregares no botão do volante, cala-se e ouve-te."
+      "text": "Por defeito, fala nas retas e não a meio das curvas. Se carregares no botão do volante, cala-se."
     },
     {
       "title": "Onde perdes tempo, curva a curva",
-      "text": "Compara cada volta com a tua melhor e mostra a travagem, a velocidade e o acelerador em cada curva."
+      "text": "Compara cada volta com a tua melhor e mostra, curva a curva, onde ganhas e onde perdes tempo."
     },
     {
       "title": "Ao lado do jogo",
-      "text": "Corre ao lado do jogo e lê só a telemetria oficial que o jogo publica."
+      "text": "Funciona ao lado do jogo e lê só a telemetria oficial que o jogo publica."
     }
   ],
   "footer": {
     "compat": "Compatível com o EA SPORTS F1® 25 (2026 Season Pack). Mais jogos em breve.",
-    "disclaimer": "O LapsMate não é afiliado, patrocinado nem aprovado pela Electronic Arts, pela Codemasters, pelo Formula One group ou pela FIA. As marcas pertencem aos seus donos."
+    "disclaimer": "O LapsMate não está associado à Electronic Arts, à Codemasters, ao Formula One group nem à FIA, nem é patrocinado ou aprovado por eles. As marcas pertencem aos seus donos."
   },
   "notFound": {
     "title": "Esta página não existe",
@@ -59,7 +59,7 @@
       "texto": "Escreve o código que aparece agora na tua app LapsMate.",
       "codigo": "Código",
       "continuar": "Continuar",
-      "aviso": "Vais ligar um PC à tua conta. Só confirma se este código está a aparecer agora na TUA app LapsMate. Se alguém te pediu para escreveres um código, não confirmes.",
+      "aviso": "Vais ligar um PC à tua conta. Confirma só se este código está a aparecer agora na TUA app LapsMate. Se alguém te pediu para escreveres um código, não confirmes.",
       "pedido": "Pedido feito {quando}.",
       "versaoDesconhecida": "versão desconhecida",
       "confirmar": "Sim, é o meu PC",

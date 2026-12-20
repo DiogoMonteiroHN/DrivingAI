@@ -13,17 +13,17 @@
   "hero": {
     "kicker": "Ingeniero de carrera para sim racing",
     "title": "Te habla en las rectas. Te dice dónde pierdes tiempo.",
-    "subtitle": "LapsMate escucha la telemetría del juego y, como un ingeniero de verdad, te dice por radio qué cambiar en la próxima curva, sin que apartes la vista de la pista.",
+    "subtitle": "LapsMate escucha la telemetría del juego y, como un ingeniero de verdad, te dice por radio qué cambiar en cada curva, sin que apartes la vista de la pista.",
     "cta": "Próximamente"
   },
   "features": [
     {
       "title": "Una sola voz, en el momento justo",
-      "text": "Por defecto, habla en las rectas y no a mitad de curva (puedes cambiarlo). Si pulsas el botón del volante, se calla y te escucha."
+      "text": "Por defecto, habla en las rectas y no a mitad de curva. Si pulsas el botón del volante, se calla."
     },
     {
       "title": "Dónde pierdes tiempo, curva a curva",
-      "text": "Compara cada vuelta con tu mejor vuelta y muestra la frenada, la velocidad y el acelerador en cada curva."
+      "text": "Compara cada vuelta con tu mejor vuelta y muestra, curva a curva, dónde ganas y dónde pierdes tiempo."
     },
     {
       "title": "Junto al juego",
@@ -32,7 +32,7 @@
   ],
   "footer": {
     "compat": "Compatible con EA SPORTS F1® 25 (2026 Season Pack). Más juegos próximamente.",
-    "disclaimer": "LapsMate no está afiliado, patrocinado ni aprobado por Electronic Arts, Codemasters, Formula One group ni la FIA. Las marcas pertenecen a sus propietarios."
+    "disclaimer": "LapsMate no está afiliado a Electronic Arts, Codemasters, el grupo Formula One ni la FIA, ni cuenta con su patrocinio o aprobación. Las marcas pertenecen a sus propietarios."
   },
   "notFound": {
     "title": "Esta página no existe",
