@@ -27,6 +27,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 5.1 iRacing (2.º jogo) — ramo `passo/5.1-iracing` — 20/12/2026 (sessão aberta pela "Tarefas para a Conta B"; crate novo `agent/crates/telemetry-iracing`; mudança mínima no `pipeline` para receber pacotes já lidos; depois 5.2 ACC em `passo/5.2-acc`)
 - 4.1 Pagamentos (Stripe, só modo de teste) — ramo `passo/4.1-pagamentos` — 20/12/2026 (sessão "3.3 debrief, 3.4 programas"; migrações `20261220011000`–`20261220011900`; funções novas `pagamentos` e `stripe-webhook`; depois 4.4 Plano Equipa)
 - 5.2 Assetto Corsa Competizione — ramo `passo/5.2-acc` — 20/12/2026 (mesma sessão do 5.1; crate novo `agent/crates/telemetry-acc`; migração reservada `20261220012000` só para aceitar `acc` na coluna `jogo`)
+- 3.12 Duelo com um colega de equipa, curva a curva — ramo `passo/3.12-duelo` — 20/12/2026 (sessão aberta pela "Tarefas para a Conta B"; a seguir 3.14 `passo/3.14-pedais` e 3.6 `passo/3.6-estilo`; migrações 20261220010000–20261220010900, testes SQL 400+)
 
 ## Conta B (línguas, vozes, marketing)
 
