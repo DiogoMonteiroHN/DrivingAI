@@ -16,8 +16,8 @@
 - **Biblioteca de setups (2.8, 20/12):** migrações `20261220003500_setup_da_volta`, `20261220003600_biblioteca_lista` e `20261220003700_partilhar_setup` aplicadas pelo Diogo no SQL Editor (dito pela sessão "Tarefas para a Conta B"; não verificado pela Conta A, que não tem acesso ao projeto nem ao site a partir da sessão). Falta confirmar no site: `/pt/biblioteca` e "Partilhar este setup" na página de uma sessão com voltas enviadas depois do #168.
 - **Vercel:** projeto `lapsmate` (conta pessoal) com `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SITE_URL=https://lapsmate.vercel.app`.
 - **Páginas legais (Conta A, 20/12, #193, #195):** `/termos`, `/privacidade` e `/cookies` nas 4 línguas, aceitação no registo e Super Admin → Dados da empresa.
-  - **Migrações por aplicar:** `20261220005200_aceitar_termos` e `20261220005300_empresa`. Sem elas, o registo não guarda a aceitação (o painel abre na mesma) e as páginas mostram os marcadores.
-  - **Ao aplicar a `005200`, quem já tem conta tem de aceitar os textos na próxima entrada no painel**, por ser uma versão nova.
+  - **Migrações aplicadas e conferidas pelo Diogo** (20/12, 22:04; consulta no SQL Editor: 2 colunas, 1 tabela, 2 funções): `20261220005200_aceitar_termos` e `20261220005300_empresa`.
+  - **Quem já tem conta tem de aceitar os textos na próxima entrada no painel**, por ser uma versão nova.
 - **Debrief e programas de treino (Conta A, 20/12, #176, #179, #181, #182):**
   - **Migrações aplicadas pelo Diogo:**
     - `20261220005000_debrief`: conferida pelo Diogo no SQL Editor (3 tabelas e 3 funções);
