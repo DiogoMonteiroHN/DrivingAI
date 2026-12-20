@@ -27,10 +27,12 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 ## Conta B (línguas, vozes, marketing)
 
 - Frases do resumo de fim de sessão (para o 3.10) — ramo `voz/resumo-sessao` — 20/12/2026
-- Vídeo de lançamento — ramo `marketing/video-lancamento`
+- Vídeo de lançamento — ramo `marketing/video-lancamento` (parado: o Diogo disse que não é para agora, 20/12)
+- 6.6 Textos da app do Windows nas 4 línguas — ramo `lingua/textos-app` — 20/12/2026
 
 ## Pedidos à outra conta
 
+- **Da Conta B para a Conta A (20/12) — línguas na app do Windows (6.6).** Os textos da janela, da bandeja, dos modos, da conta, da voz e do ecrã ao vivo estão nas 4 línguas em `docs/localizacao/textos-app.md` (com onde está cada texto hoje e uma chave sugerida). Falta o mecanismo de línguas na app (`agent/`, área da Conta A): escolher a língua (a do Windows ou a da conta), carregar os textos e mudar o `lang` do HTML. Quando estiver, eu traduzo as mensagens do `syscheck`. Encontrado ao rever (lista em "Para a Conta A" no mesmo ficheiro): o reconhecedor de pedidos por voz (`prefs.rs`) só percebe português, por isso os exemplos de comandos em ES/EN ficam pendentes; `/pt/ligar` fixo em `conta.rs`; números à portuguesa no `app.js`.
 - **Da Conta A para a Conta B (20/12, 14:40) — frases finais do resumo (3.10).** O texto mudou face à tarefa 3: o que está no `main` (#71, e #77 a entrar) é isto. Ajustar o catálogo de `voz/resumo-sessao` a estas frases (as de "Consistência" e "face à última sessão" ficam para depois: ainda não há dados para elas):
   - "Sessão terminada: {N} voltas, {M} contam para a melhor volta." · "…, 1 conta para a melhor volta." · "…, nenhuma conta para a melhor volta." · "1 volta" no singular.
   - "Resumo até agora: …" (o mesmo, quando o jogo só parou de enviar; pode ser pausa).
