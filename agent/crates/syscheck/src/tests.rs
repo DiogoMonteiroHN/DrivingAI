@@ -458,3 +458,105 @@ mod devices_tests {
         assert!(t.elapsed() < std::time::Duration::from_secs(10));
     }
 }
+
+/// Modelos da verificação do PC nas 4 línguas, gerados de `docs/localizacao/textos-app.md`
+/// por `scripts/textos-app.py` (a janela traduz o PT-PT que o código manda).
+fn modelos_pc() -> Vec<String> {
+    let js = include_str!("../../../app/ui/textos.js");
+    let i = js.find("window.LM_PC = ").expect("LM_PC em textos.js") + "window.LM_PC = ".len();
+    // "];" sem o fim de linha (no Windows o checkout pode trazer CRLF).
+    let fim = js[i..].find("];").expect("fim do LM_PC") + i + 1;
+    let v: Vec<Vec<String>> = serde_json::from_str(&js[i..fim]).expect("JSON do LM_PC");
+    v.into_iter().map(|m| m[0].clone()).collect()
+}
+
+/// `texto` encaixa no modelo (`{x}` = qualquer texto)?
+fn encaixa(modelo: &str, texto: &str) -> bool {
+    match modelo.find('{') {
+        None => modelo == texto,
+        Some(a) => {
+            let Some(b) = modelo[a..].find('}').map(|b| a + b + 1) else {
+                return modelo == texto;
+            };
+            let (antes, resto) = (&modelo[..a], &modelo[b..]);
+            let Some(t) = texto.strip_prefix(antes) else {
+                return false;
+            };
+            (0..=t.len())
+                .filter(|&k| t.is_char_boundary(k))
+                .any(|k| encaixa(resto, &t[k..]))
+        }
+    }
+}
+
+#[test]
+fn every_check_message_has_a_translation() {
+    let modelos = modelos_pc();
+    let tem = |t: &str| t.is_empty() || modelos.iter().any(|m| encaixa(m, t));
+    let audio = devices::Audio {
+        output: s("Colunas"),
+        input: s("Microfone USB"),
+    };
+    let gpus = [gpu::Gpu {
+        name: "NVIDIA GeForce RTX 4070".into(),
+        vram_bytes: Some(12 << 30),
+    }];
+    let checks = vec![
+        os_check(s("Windows"), s("11 (26100)"), s("26100")),
+        os_check(s("Windows"), s("10 (19045)"), s("19045")),
+        os_check(s("Windows"), None, None),
+        os_check(s("Linux"), s("6"), s("6.1")),
+        cpu_check(Some(2), 4, s("Intel")),
+        cpu_check(None, 8, None),
+        ram_check(4 << 30, 1 << 30),
+        disk_status(1_000_000_000),
+        disk_status(100_000_000_000),
+        game_check(Heard::default(), 20777),
+        game_check(
+            Heard {
+                datagrams: 9,
+                other_f1: 9,
+                other_format: Some(2025),
+                ..Default::default()
+            },
+            20777,
+        ),
+        voice_check(None),
+        cloud_check(None),
+        cloud_check(Some("exemplo.supabase.co")),
+        devices::audio_check(Some(&audio)),
+        devices::audio_check(None),
+        devices::mic_check(Some(&audio)),
+        devices::mic_check(None),
+        devices::wheel_check(Some(&["Volante X".to_string()])),
+        devices::wheel_check(Some(&[])),
+        devices::firewall_check(Some(true), 20777),
+        devices::firewall_check(None, 20777),
+        gpu::gpu_check(Some(&gpus)),
+        gpu::gpu_check(Some(&[gpu::Gpu {
+            name: "Placa X".into(),
+            vram_bytes: None,
+        }])),
+        gpu::gpu_check(Some(&[gpu::Gpu {
+            name: "NVIDIA GeForce GT 710".into(),
+            vram_bytes: Some(1 << 30),
+        }])),
+        devices::wheel_check(Some(&["A", "B", "C", "D", "E", "F"].map(String::from))),
+        cpu_check(Some(8), 16, s("AMD Ryzen 7")),
+        ram_check(32 << 30, 20 << 30),
+        voice_check(Some(std::path::Path::new("C:/LapsMate/voz"))),
+        gpu::gpu_check(None),
+        gpu::gpu_check(Some(&[])),
+    ];
+    for c in &checks {
+        for t in [c.title, c.detail.as_str(), c.fix.as_str(), c.status.label()] {
+            assert!(
+                tem(t),
+                "sem tradução em docs/localizacao/textos-app.md (correr scripts/textos-app.py): {t:?}"
+            );
+        }
+        if let Some(d) = c.disables {
+            assert!(tem(d), "sem tradução: {d:?}");
+        }
+    }
+}

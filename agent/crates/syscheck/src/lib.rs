@@ -240,12 +240,18 @@ pub fn cpu_check(cores: Option<usize>, threads: usize, brand: Option<String>) ->
     }
 }
 
+/// Uma casa decimal, com vírgula ("15,8").
+fn decimal(x: f64) -> String {
+    format!("{x:.1}").replace('.', ",")
+}
+
 pub fn ram_check(total: u64, available: u64) -> Check {
     let gb = |b: u64| b as f64 / 1024.0 / 1024.0 / 1024.0;
+    // Decimais com vírgula, como se escreve em PT (a janela troca-a por ponto em EN-GB).
     let detail = format!(
-        "{:.1} GB no total, {:.1} GB livres",
-        gb(total),
-        gb(available)
+        "{} GB no total, {} GB livres",
+        decimal(gb(total)),
+        decimal(gb(available))
     );
     if gb(total) >= MIN_RAM_GB - 0.5 {
         Check::new("ram", "Memória", Status::Ok, detail)
@@ -298,7 +304,7 @@ pub fn absolute_plain(dir: &Path) -> std::path::PathBuf {
 
 pub fn disk_status(free_bytes: u64) -> Check {
     let gb = free_bytes as f64 / 1e9;
-    let detail = format!("{gb:.1} GB livres");
+    let detail = format!("{} GB livres", decimal(gb));
     if gb >= MIN_FREE_GB {
         Check::new("disk", "Espaço em disco", Status::Ok, detail)
     } else if gb >= 0.5 {
