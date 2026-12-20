@@ -307,7 +307,7 @@
           "regiao": "Provincia",
           "pais": "País"
         },
-        "ajudaNomePublico": "El nombre que ven los demás pilotos: de 3 a 24 letras sin tildes, números, _ . o -.",
+        "ajudaNomePublico": "El nombre que ven los demás pilotos: de 3 a 24 caracteres, solo letras sin tildes, números, _ . o -.",
         "opcional": "opcional",
         "escolher": "Elige…",
         "enviar": "Crear cuenta",

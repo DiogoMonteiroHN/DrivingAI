@@ -304,15 +304,15 @@
           "complemento": "Andar, porta…",
           "codigo_postal": "Código postal",
           "localidade": "Localidade",
-          "regiao": "Distrito",
+          "regiao": "Distrito ou região autónoma",
           "pais": "País"
         },
-        "ajudaNomePublico": "O nome que os outros pilotos veem: 3 a 24 letras sem acentos, números, _ . ou -.",
+        "ajudaNomePublico": "O nome que os outros pilotos veem: de 3 a 24 caracteres, só letras sem acentos, números, _ . ou -.",
         "opcional": "opcional",
         "escolher": "Escolhe…",
         "enviar": "Criar conta",
         "erros": {
-          "campo": "Vê este campo:",
+          "campo": "Verifica este campo:",
           "morada": "Não conseguimos aceitar esta morada. Confirma o código postal e a localidade.",
           "nome": "Esse nome público já está a ser usado. Escolhe outro.",
           "jaRegistado": "Esta conta já está registada.",
