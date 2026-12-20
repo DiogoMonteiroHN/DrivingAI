@@ -94,7 +94,9 @@ pub fn fatigue_call(laps: &[&Lap]) -> Option<String> {
     if worse < MIN_WORSE_MS || off < MIN_OFF_LAPS || slower <= 0.0 {
         return None;
     }
-    let d = (worse / 100.0).round().max(1.0) as u32; // décimas
+    // Décimas, entre 0,3 e 3,0 s: são as frases gravadas (`fatigue.var.3` a `fatigue.var.30`);
+    // mais do que 3 s diz-se "3,0" (o conselho é o mesmo).
+    let d = (worse / 100.0).round().clamp(3.0, 30.0) as u32;
     Some(format!(
         "Nas últimas {RECENT} voltas os tempos estão a variar mais {},{} segundos do que antes. Que tal 5 minutos de pausa e água?",
         d / 10,
@@ -132,6 +134,17 @@ mod tests {
             "{f}"
         );
         assert!(f.ends_with("Que tal 5 minutos de pausa e água?"));
+    }
+
+    #[test]
+    fn variation_is_capped_at_the_recorded_phrases() {
+        let v = laps(&[
+            90_000, 90_100, 89_950, 90_050, 90_000, // regulares
+            90_000, 90_400, 94_800, 96_000, 90_000, // muito irregulares (3,15 s)
+        ]);
+        let r: Vec<&Lap> = v.iter().collect();
+        let f = fatigue_call(&r).expect("devia sugerir pausa");
+        assert!(f.contains("variar mais 3,0 segundos"), "{f}");
     }
 
     #[test]
