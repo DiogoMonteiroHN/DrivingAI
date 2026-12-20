@@ -819,7 +819,6 @@
         "mensal": "Suscribirse al Pro (mensual)",
         "anual": "Suscribirse al Pro (anual)"
       },
-      "equipaEmBreve": "El plan Equipo llega pronto.",
       "erros": {
         "em_preparacao": "Los pagos todavía están en preparación.",
         "ja_tem": "Ya tienes una suscripción en curso.",
@@ -830,7 +829,16 @@
         "falhou": "No se ha podido abrir el pago. Inténtalo más tarde.",
         "perfil": "Para pagar tienes que terminar el registro (perfil y dirección).",
         "falhouPortal": "No se ha podido abrir la gestión de la suscripción. Inténtalo más tarde."
-      }
+      },
+      "equipaTexto": "Para equipos de liga u online: todo lo que tiene el Pro, para cada piloto del equipo.",
+      "equipaLugares": "3 plazas: tú y dos pilotos más, que invitas en Gestionar el equipo;",
+      "equipaColegas": "cada compañero en las plazas del equipo tiene las funciones del Pro mientras tu plan esté activo.",
+      "assinarEquipa": {
+        "mensal": "Suscribirse al plan Equipo (mensual)",
+        "anual": "Suscribirse al plan Equipo (anual)"
+      },
+      "mudarParaEquipa": "Para pasar al plan Equipo, cancela primero el Pro (sigue activo hasta el final del periodo) y después suscríbete al Equipo.",
+      "semPrecos": "Este plan todavía no tiene precio definido."
     },
     "duelo": {
       "titulo": "Duelo curva a curva",
@@ -981,7 +989,7 @@
         "voltar": "Ir al panel",
         "planoInativo": "El plan Equipo del propietario no está activo: de momento no se puede entrar en este equipo."
       },
-      "semPlano": "Para crear un equipo necesitas el plan Equipo, que todavía no está a la venta."
+      "semPlano": "Para crear un equipo necesitas el plan Equipo: suscríbete en Mi plan."
     }
   },
   "painel": {
