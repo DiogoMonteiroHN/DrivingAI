@@ -25,7 +25,7 @@ id,fase,passo,titulo,estado,progresso,falta
 2.4,2 · Cloud e painel,4,Licença do piloto,Por fazer,0,
 2.5,2 · Cloud e painel,5,Medir custos por utilizador,Por fazer,0,
 2.6,2 · Cloud e painel,6,Histórico por piloto e equipa (há 1 semana / 1 mês / 1 ano),Por fazer,0,Comparar com há 1 semana / 1 mês / 1 ano; por condição
-2.7,2 · Cloud e painel,7,Dados no registo: morada validada sem custos (Photon; ViaCEP no Brasil),Em curso,20,Validação do número fiscal sem custos (NIF; NIF/NIE/CIF; CPF; CNPJ incluindo o alfanumérico) pronta para o servidor. Falta: morada com Photon e ViaCEP; VIES e BrasilAPI
+2.7,2 · Cloud e painel,7,Dados no registo: morada validada sem custos (Photon; ViaCEP no Brasil),Em curso,65,"Validação do número fiscal sem custos (NIF; NIF/NIE/CIF; CPF; CNPJ incluindo o alfanumérico); morada: formato do código postal dos 28 países abertos, CEP pela ViaCEP (preenche rua, bairro, cidade e estado) e confirmação pelo Photon na UE — testado com os serviços reais. empresas confirmadas no VIES (IVA na UE) e na BrasilAPI (CNPJ ativo), sem guardar dados dos sócios. Falta: a função de registo no servidor; o formulário no site"
 2.8,2 · Cloud e painel,8,Biblioteca da comunidade: setups e voltas por carro; pista; chuva; temperatura,Por fazer,0,Decidido (§4.12)
 3.1,3 · Engenheiro com IA,1,Regras por categoria e pista (F1 2026),Por fazer,0,
 3.2,3 · Engenheiro com IA,2,Engenheiro de setup,Por fazer,0,
