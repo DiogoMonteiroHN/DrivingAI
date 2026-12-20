@@ -5,7 +5,7 @@
 export type IdModulo = "sessoes" | "licenca" | "equipa" | "pcs" | "admin";
 export type IdPagina =
   | "sessoes" | "progresso" | "desafios" | "licenca" | "equipa" | "pcs" | "ligar" | "linguas"
-  | "voz" | "relatorios" | "custos" | "linguasPedidas" | "paises" | "utilizadores" | "pagamentos";
+  | "voz" | "ia" | "relatorios" | "custos" | "linguasPedidas" | "paises" | "utilizadores" | "pagamentos";
 /** Cor do módulo: um dos tokens de globals.css. */
 export type CorModulo = "cobre" | "roxo" | "vermelho-dado" | "verde" | "texto-2";
 
@@ -43,6 +43,7 @@ export const MODULOS: readonly Modulo[] = [
     soAdmin: true,
     paginas: [
       { id: "voz", caminho: "/admin/voz" },
+      { id: "ia", caminho: "/admin/ia" },
       { id: "relatorios", caminho: "/admin/relatorios" },
       { id: "custos", caminho: "/admin/custos" },
       { id: "linguasPedidas", caminho: "/admin/linguas" },
