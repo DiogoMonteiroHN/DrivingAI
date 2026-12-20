@@ -28,7 +28,9 @@ export default async function AvaliacoesAdmin({ params }: PageProps<"/[lang]/adm
       <h1 id="titulo" className="font-titulo text-4xl font-bold">Avaliações</h1>
       <p className="text-texto-2">
         Pedidas a todos os pilotos 30 dias depois da primeira sessão. Todas contam para a média, as negativas também. Os
-        números de melhoria são calculados a partir das voltas reais. Publicar no site: em preparação.
+        números de melhoria são calculados a partir das voltas que a app enviou (com o token do piloto: não estão
+        verificados; rever antes de publicar). Publicar no site: em preparação (falta também a política de privacidade
+        falar de avaliações).
       </p>
       {(l.error || m.error) && <p role="alert" className="text-vermelho-dado">Não foi possível ler as avaliações.</p>}
       {media && media.total > 0 && (

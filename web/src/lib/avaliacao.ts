@@ -1,6 +1,6 @@
 // Avaliação após 30 dias (passo 4.10, PLANO §4.26). Funções puras (testadas no Node).
 
-export type Melhoria = { pista: string; carro: string; condicao: string; antes_ms: number; agora_ms: number };
+export type Melhoria = { jogo?: string; pista: string; carro: string; condicao: string; antes_ms: number; agora_ms: number };
 export type MinhaAvaliacao = {
   pode: boolean;
   pedir: boolean;
