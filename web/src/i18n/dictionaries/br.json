@@ -335,7 +335,7 @@
       "partilhar": {
         "titulo": "Compartilhar",
         "privada": "Só você vê a sua licença.",
-        "publica": "A sua licença é pública: quem tiver o link vê o nível, os pontos, a segurança, o ritmo, a consistência e as corridas limpas. Mais nada.",
+        "publica": "A sua licença é pública: qualquer pessoa pode ver o nível, os pontos, a segurança, o ritmo, a consistência e as corridas limpas.",
         "tornarPublica": "Tornar pública",
         "tornarPrivada": "Tornar privada",
         "link": "Link para compartilhar",

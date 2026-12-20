@@ -335,7 +335,7 @@
       "partilhar": {
         "titulo": "Share",
         "privada": "Only you can see your licence.",
-        "publica": "Your licence is public: anyone with the link sees your level, points, safety, pace, consistency and clean races. Nothing else.",
+        "publica": "Your licence is public: anyone can see your level, points, safety, pace, consistency and clean races.",
         "tornarPublica": "Make public",
         "tornarPrivada": "Make private again",
         "link": "Link to share",
