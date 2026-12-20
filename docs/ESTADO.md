@@ -18,15 +18,20 @@
 7. Marca LapsMate (#6, #9)
 8. Passo 9 — ecrã ao vivo no browser: servidor seguro (127.0.0.1; tablet/telemóvel com código), página Canvas sem GPU, mapa da pista, agente ligado de ponta a ponta (`drivingai-gravador ao-vivo`), duas revisões independentes (#13). Falta só o teste no PC com o jogo real. **Desvio ao §4.5 por decidir:** SSE/JSON em vez de WebSocket binário; página em `/` em vez de `/ao-vivo`.
 
-## Onde ficou (20/12/2026 — conta nova, sessão do Claude Code)
-- `main` tem os PRs #1–#30 e #33: passos 1–6 e 9; voz na app com Ogg/Opus, modos de condução e "Reportar problema" (#19, #20); GPU e orçamento de CPU no CI (#21, #22); Supabase — base, países, storage, fiscal, registo, licença, histórico, Super Admin → Países com 2FA, biblioteca da comunidade (#23–#30); esqueleto do site em `web/` (#33).
-- **PRs abertos (merge automático quando o CI do Windows passar):**
-  - #31 `passo/11-cpu-na-app` — a app mostra quanto o LapsMate gasta (CPU/RAM, média de 5 min).
-  - #34 `passo/13-relatorios-cloud` — receção dos relatórios de erro na cloud (limites atómicos na base de dados, segunda limpeza de dados pessoais, 90 dias). Duas revisões feitas. **A confirmar no deploy:** que cabeçalho de IP o Supabase escreve (`ipDoCliente` em `supabase/functions/relatorio/index.ts`).
-- **Regra nova dos PRs:** os PRs de código não mexem em `docs/PROGRESSO.md` nem em `progresso.csv`; o progresso vai num PR só de docs (evita conflitos entre PRs).
-- **Biblioteca de voz PT-PT:** fica em **Ogg/Opus** (decidido no planeamento; a conversão para Vorbis foi anulada); a app lê os 670 pedaços. 9 pedaços chegam ao pico (1,0): rever o volume na geração. Falta pô-la no instalador.
+## Onde ficou (20/12/2026, madrugada — conta nova, sessão do Claude Code)
+- `main` tem os PRs #1–#31, #33–#37: passos 1–6 e 9; voz na app com Ogg/Opus, modos de condução e "Reportar problema" (#19, #20); GPU, orçamento de CPU no CI e CPU/RAM na janela (#21, #22, #31); Supabase — base, países, storage, fiscal, registo, licença, histórico, Super Admin → Países com 2FA, biblioteca (#23–#30); site em `web/` (#33); relatórios de erro: receção na cloud (#34) e envio pela app (#36); ligar a app à conta — servidor (#37, PLANO §4.35).
+- **Em revisão independente (branches sem PR):**
+  - `passo/2.2-site-ligar` — site: entrar com link por e-mail e página `/ligar` (ver o pedido, aviso contra enganos, confirmar). Supabase só no servidor; sem configuração diz "ainda não disponível".
+  - `passo/2.2-app-ligar` — app: cartão "Conta LapsMate" (código, espera, sessão no Gestor de Credenciais do Windows, renovação a cada 45 min).
+- **Regra dos PRs:** os PRs de código não mexem em `docs/PROGRESSO.md` nem em `progresso.csv`; o progresso vai num PR só de docs.
+- **Configuração para o primeiro deploy** (nada criado na cloud ainda):
+  - Supabase: aplicar `supabase/migrations`; funções `registo`, `relatorio`, `ligar-app` com os segredos `SUPABASE_*`, `ORIGENS_PERMITIDAS` e `IP_HASH_SECRET` (aleatório); modelo do e-mail de entrada = `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`; subir o limite de verificações do Auth; pg_cron ativo.
+  - Site (Vercel): `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+  - App (compilação): `LAPSMATE_SUPABASE_URL`, `LAPSMATE_SUPABASE_ANON_KEY`, `LAPSMATE_SITE_URL` (chave pública: pode ir na app).
+  - **Bloqueia o lançamento:** confirmar de onde vem o IP do cliente nas funções, a criação da sessão da app (link mágico do admin) com contas com 2FA, e se o `postgres` pode apagar `auth.sessions` (PLANO §4.35).
+- **Biblioteca de voz PT-PT:** fica em **Ogg/Opus**; a app lê os 670 pedaços. 9 pedaços chegam ao pico (1,0): rever o volume na geração. Falta pô-la no instalador.
 - **Voz gerada na hora:** ElevenLabs através do nosso servidor (chave só no servidor; PLANO §4.32); a voz do Windows fica de reserva sem internet.
-- **Notas para depois:** biblioteca da comunidade — limite de setups por utilizador e links de download curtos pelo servidor; licença parte 2 — usar resumos validados no servidor; o envio dos relatórios na app deve desistir (não repetir) em 400/413/429 e manter o JSON abaixo de 250 KB.
+- **Notas para depois:** biblioteca da comunidade — limite de setups por utilizador e links de download curtos; licença parte 2 — resumos validados no servidor; e-mail "novo PC ligado" quando houver serviço de e-mail; TLS da app com ring (rever quando tiver algoritmos pós-quânticos).
 - Sessões noutras frentes: vídeo de lançamento (`marketing/video-lancamento`) e vozes (`passo/voz-biblioteca`, PR #32). Não mexer nesses branches.
 
 ## Em curso
@@ -37,7 +42,7 @@
 | Passo 12 — verificação do sistema | `hnferramentas/peaceful-fermi-ww2ek8` | Parte 1: crate `syscheck` + `drivingai-gravador verificar` (Windows 11, CPU, RAM, disco, porta UDP, dados do jogo e formato 2026, porta do ecrã, voz). Falta: placa gráfica/codificador, áudio, WebView2, volante e firewall (APIs do Windows, com a app do passo 10); a ligação à cloud está escrita mas só se usa na fase 2. Os nomes exatos do menu de telemetria do F1 25 estão por confirmar no jogo. |
 | Passo 13 — registos e relatórios de erro | `hnferramentas/peaceful-fermi-ww2ek8` | Parte 1: crate `diag` (memória circular ≤ 200 KB de memória real, disco só com erro, rotação, modo diagnóstico, relatório sem dados pessoais — nomes de utilizador e de PC nos caminhos, e-mails —, id anónimo, registo quando encrava sem nunca esperar por bloqueios, no máximo 10 relatórios por enviar e 5 encravamentos por execução), ligado ao `drivingai-gravador ao-vivo` (enganos nas opções não geram relatório). Relatórios ainda não comprimidos. Falta o envio para a cloud/Super Admin (fase 2) e o botão "Reportar problema" na app (passo 10). |
 | Passo 8 — botão do volante para falar | `hnferramentas/peaceful-fermi-ww2ek8` | Parte 1 feita: UDP Action lida (`--botao N`), segurar = falar (o engenheiro cala-se; só críticas passam), toque = repete, botão preso > 20 s ignorado, "A ouvir-te…" no ecrã. Falta a parte 2 (microfone + resposta, com o passo 7) e o teste no PC. |
-| Biblioteca de vozes (Gemini TTS via MuAPI, 4 línguas) | `passo/voz-biblioteca` | Continua na sessão "LapsMate — vozes do engenheiro" (conta nova, 19/12). Amostra PT-PT para o Diogo aprovar; regravar cortadas; originais em ZIP numa release do GitHub. Glossário por país em `docs/localizacao/`. |
+| Biblioteca de vozes (Gemini TTS via MuAPI, 4 línguas) | `passo/voz-biblioteca` → PR para `main` | **PT-PT ativa (20/12):** amostra aprovada pelo Diogo; 670/670 frases gravadas em Ogg/Opus (decisão do planeamento; a breve conversão para Vorbis foi desfeita sem perda) e verificadas com Whisper large-v3 + verificação de números; só `speed.carry.60` fica marcada (provável falso alarme: "sessenta"/"se senta"), a ouvir pelo Diogo. Custo total PT-PT ≈ 1,25 $. A seguir: amostras PT-BR, ES-ES e EN-GB (catálogos prontos, por gravar). Os áudios originais (`agent/voice/.bruto/`, fora do git) só existem no contentor da sessão das vozes: falta pô-los em ZIP num sítio privado (o repositório é privado, mas uma release pode servir); os das primeiras 46 frases perderam-se. Tarefa semanal: recriar depois do merge (`--limite-usd 5`). Glossário por país em `docs/localizacao/`. |
 | Vídeo de lançamento | `marketing/video-lancamento` | Sessão "LapsMate — vídeo de lançamento". Decidido pelo Diogo (19/12): sem texto, só voz de rádio e do piloto; versões PT-PT, ES-ES e EN (sem PT-BR); "Liga o som" em texto no início (única exceção); sem ecrã da app; com avisos legais. |
 | Página de progresso | — | **No GitHub:** `docs/PROGRESSO.md`, gerada por `python3 scripts/progresso.py` a partir de `docs/artefactos/progresso/progresso.csv` (substitui o painel/artefacto, que só existia numa conta). Quem muda o estado de um passo atualiza o CSV e corre o script no mesmo PR. |
 | Tarefa semanal (segunda 10:51, Lisboa) | — | Procura frases novas e grava o que falta (< 5 $). Pertence a esta conta: recriar na outra conta se for preciso (texto do pedido em `docs/ESTADO.md` → anexo). |
@@ -51,7 +56,7 @@
 
 ## Pendente do Diogo
 - Registar os domínios (lapsmate.com, .app, .pt, .com.br).
-- Aprovar a amostra de vozes PT-PT (sotaque e pedaços).
+- Ouvir `agent/voice/pt-PT/speed.carry.60.ogg` ("sessenta no meio"; o Whisper ouve "se senta").
 - Confirmar termos de uso comercial do áudio (Google/MuAPI) e da voz Piper.
 - Preços dos planos; software de faturação certificado; dados da empresa.
 - **Idade mínima para registar** (RGPD art. 8.º: 13 anos em Portugal, até 16 noutros países da UE): a função `registar` do Supabase ainda não a verifica.

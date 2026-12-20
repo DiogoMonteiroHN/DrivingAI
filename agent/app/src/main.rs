@@ -9,7 +9,8 @@
 mod agent;
 
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, mpsc};
+use std::thread;
 use std::time::Duration;
 
 use tauri::menu::{Menu, MenuItem};
@@ -138,7 +139,17 @@ fn reportar(rep: State<'_, Reporter>, descricao: String) -> Result<String, Strin
     )
     .with_description(&text)
     .save_pending(&data_dir().join("relatorios"))
-    .map(|_| "Obrigado! O relatório fica guardado e segue quando a ligação à cloud existir.".into())
+    .map(|_| {
+        // Acorda o envio; se já estiver acordado, este segue na mesma volta.
+        match &rep.enviar_ja {
+            // Cheio = já vai enviar; desligado = o envio parou: fica guardado.
+            Some(tx) if !matches!(tx.try_send(()), Err(mpsc::TrySendError::Disconnected(_))) => {
+                "Obrigado! O relatório segue para a nossa equipa assim que houver ligação.".into()
+            }
+            _ => "Obrigado! O relatório fica guardado e segue quando a ligação à cloud existir."
+                .into(),
+        }
+    })
     .map_err(|e| format!("Não consegui guardar o relatório: {e}"))
 }
 
@@ -146,6 +157,70 @@ fn reportar(rep: State<'_, Reporter>, descricao: String) -> Result<String, Strin
 struct Reporter {
     log: Arc<drivingai_diag::Log>,
     pc: String,
+    /// Acorda o envio para a cloud (o relatório do piloto segue logo, se houver ligação).
+    enviar_ja: Option<mpsc::SyncSender<()>>,
+}
+
+/// Entre voltas de envio, e o primeiro atraso depois de arrancar (o jogo e a voz primeiro).
+const ENVIO_INTERVALO: Duration = Duration::from_secs(30 * 60);
+const ENVIO_ARRANQUE: Duration = Duration::from_secs(60);
+
+/// Envia os relatórios guardados para a cloud, numa thread à parte e com pouca pressa:
+/// um minuto depois de arrancar, depois a cada 30 min, ou logo após "Reportar problema".
+/// Sem cloud configurada (ainda não há servidor) não arranca.
+fn start_report_sender(log: Arc<drivingai_diag::Log>) -> Option<mpsc::SyncSender<()>> {
+    let Some(cfg) = drivingai_cloud::Config::from_build() else {
+        log.info("cloud", "envio de relatórios por configurar");
+        return None;
+    };
+    let (tx, rx) = mpsc::sync_channel::<()>(1);
+    let l = log.clone();
+    let spawned = thread::Builder::new()
+        .name("relatorios".into())
+        .spawn(move || {
+            let corre = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let https = drivingai_cloud::Https::default();
+                let dir = data_dir().join("relatorios");
+                let mut espera = ENVIO_ARRANQUE;
+                loop {
+                    match rx.recv_timeout(espera) {
+                        Ok(()) | Err(mpsc::RecvTimeoutError::Timeout) => {}
+                        Err(mpsc::RecvTimeoutError::Disconnected) => return,
+                    }
+                    espera = ENVIO_INTERVALO;
+                    let r = drivingai_cloud::enviar_pendentes(
+                        &dir,
+                        &cfg,
+                        &https,
+                        None,
+                        drivingai_cloud::MAX_POR_VEZ,
+                    );
+                    if r.enviados + r.recusados > 0 || r.adiado.is_some() {
+                        l.info(
+                            "cloud",
+                            format!(
+                                "relatórios: {} enviados, {} recusados{}",
+                                r.enviados,
+                                r.recusados,
+                                r.adiado
+                                    .map(|m| format!("; fica para depois ({m})"))
+                                    .unwrap_or_default()
+                            ),
+                        );
+                    }
+                }
+            }));
+            if corre.is_err() {
+                l.warn("cloud", "o envio de relatórios parou por um erro interno");
+            }
+        });
+    match spawned {
+        Ok(_) => Some(tx),
+        Err(e) => {
+            log.warn("cloud", format!("o envio de relatórios não arrancou: {e}"));
+            None
+        }
+    }
 }
 
 #[tauri::command]
@@ -180,6 +255,7 @@ fn main() {
     let reporter = Reporter {
         log: log.clone(),
         pc,
+        enviar_ja: start_report_sender(log.clone()),
     };
     log.info(
         "app",

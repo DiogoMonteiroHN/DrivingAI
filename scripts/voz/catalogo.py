@@ -1,0 +1,190 @@
+"""Constrói o catálogo de frases do engenheiro (agent/voice/catalog/<lingua>.yaml).
+
+Uso:  python3 scripts/voz/catalogo.py            (escreve os catálogos de todas as línguas)
+
+Lê as línguas de agent/voice/locales.yaml e as frases de agent/voice/catalog/fontes/<código>.yaml.
+Uma língua nova = acrescentar ao locales.yaml + escrever a fonte; não é preciso mudar código.
+
+O catálogo é a lista de PEDAÇOS de áudio que a app junta para formar as mensagens:
+- pedaços "meio" acabam em vírgula (entoação suspensa) e vêm antes de outro pedaço;
+- pedaços "fim" acabam em ponto (entoação a descer) e fecham a frase.
+Os números vão sempre por extenso (ver numeros.py).
+
+Cada id é estável: a app (Rust) vai referir-se aos ficheiros por estes ids.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from numeros import feminino, por_extenso  # noqa: E402
+
+RAIZ = Path(__file__).resolve().parents[2]
+PASTA_CATALOGO = RAIZ / "agent" / "voice" / "catalog"
+
+CURVAS = range(1, 31)
+PLACAS = (200, 150, 100, 50)
+METROS = range(5, 101, 5)  # "trava 15 metros mais tarde"
+METROS_LIVRES = range(10, 251, 10)  # sem placa perto: "trava a 120 metros"
+MUDANCAS = range(1, 9)
+VELOCIDADES = range(40, 341, 5)
+SETORES = (1, 2, 3)
+DECIMAS = range(1, 10)
+SEGUNDOS = range(1, 6)
+VOLTAS = range(1, 61)
+MINUTOS = (1, 2, 3, 5, 10, 15, 20, 30)
+TEMPERATURAS = range(10, 61)
+AVISOS_LIMITES = range(1, 6)
+
+PASTA_FONTES = PASTA_CATALOGO / "fontes"
+LOCALES = RAIZ / "agent" / "voice" / "locales.yaml"
+
+# Modelos com número que todas as línguas têm de ter (as frases fixas vêm das fontes).
+MODELOS_OBRIGATORIOS = (
+    "corner", "corner.end", "corner.next", "brake.current", "brake.last", "brake.target",
+    "brake.near", "brake.later", "brake.earlier", "brief.brake", "brief.brake.m", "gear.brief",
+    "gear.do", "speed.apex", "speed.carry", "speed.insteadof", "throttle.earlier", "sector",
+    "delta.minus", "delta.minus.pl", "delta.plus", "delta.plus.pl", "delta.minus.s",
+    "delta.minus.s.pl", "delta.plus.s", "delta.plus.s.pl", "flag.yellow", "flag.dyellow",
+    "lap.end", "rain.in", "rain.in.one", "track.temp", "limits.count", "limits.count.one",
+)
+
+
+def carregar_locales() -> dict:
+    return yaml.safe_load(LOCALES.read_text(encoding="utf-8"))
+
+
+def locale(codigo: str) -> dict:
+    for lg in carregar_locales()["linguas"]:
+        if lg["codigo"] == codigo:
+            return lg
+    raise KeyError(f"língua {codigo} não está em {LOCALES.relative_to(RAIZ)}")
+
+
+def carregar_fonte(codigo: str) -> dict:
+    f = yaml.safe_load((PASTA_FONTES / f"{codigo}.yaml").read_text(encoding="utf-8"))
+    falta = [k for k in MODELOS_OBRIGATORIOS if k not in f.get("modelos", {})]
+    if falta:
+        raise ValueError(f"{codigo}: faltam modelos {falta}")
+    return f
+
+
+class _Lingua:
+    """Dados de uma língua: modelos, frases fixas, ordinais e números por extenso."""
+
+    def __init__(self, codigo: str):
+        self.codigo = codigo
+        f = carregar_fonte(codigo)
+        self.modelos: dict[str, str] = f["modelos"]
+        self.fixas: dict[str, str] = f.get("fixas", {})
+        self.ordinais: list[str] = [""] + list(f.get("ordinais", []))
+        # Uma língua nova pode trazer os números escritos na fonte (numeros: {1: ...}).
+        self.numeros: dict[int, str] = {int(k): v for k, v in (f.get("numeros") or {}).items()}
+        self.placas: dict[int, str] = {int(k): v for k, v in (f.get("placas") or {}).items()}
+
+    def extenso(self, n: int) -> str:
+        return self.numeros[n] if n in self.numeros else por_extenso(n, self.codigo)
+
+
+def _f(tpl: str, lg: _Lingua, n: int | None = None, placa: bool = False) -> str:
+    if n is None:
+        return tpl
+    ext = lg.placas.get(n, lg.extenso(n)) if placa else lg.extenso(n)
+    o = lg.ordinais[n] if n < len(lg.ordinais) else ""
+    return tpl.format(n=ext, f=feminino(ext, lg.codigo), o=o)
+
+
+def frases(lingua: str) -> list[tuple[str, str]]:
+    """Lista ordenada (id, texto) de todos os pedaços de uma língua."""
+    lg = _Lingua(lingua)
+    t = lg.modelos
+    out: list[tuple[str, str]] = []
+
+    def serie(chave: str, valores, placa: bool = False) -> None:
+        for v in valores:
+            out.append((f"{chave}.{v}", _f(t[chave], lg, v, placa)))
+
+    serie("corner", CURVAS)
+    serie("corner.end", CURVAS)
+    serie("corner.next", CURVAS)
+    for chave in ("brake.current", "brake.last", "brake.target", "brake.near", "brief.brake"):
+        serie(chave, PLACAS, placa=True)
+    serie("brake.later", METROS)
+    serie("brake.earlier", METROS)
+    serie("brief.brake.m", METROS_LIVRES)
+    serie("throttle.earlier", METROS)
+    serie("gear.brief", MUDANCAS)
+    serie("gear.do", MUDANCAS)
+    for chave in ("speed.apex", "speed.carry", "speed.insteadof"):
+        serie(chave, VELOCIDADES)
+    serie("sector", SETORES)
+    for sinal in ("minus", "plus"):
+        for d in DECIMAS:
+            chave = f"delta.{sinal}" + ("" if d == 1 else ".pl")
+            out.append((f"delta.{sinal}.{d}", _f(t[chave], lg, d)))
+        for s in SEGUNDOS:
+            chave = f"delta.{sinal}.s" + ("" if s == 1 else ".pl")
+            out.append((f"delta.{sinal}.s.{s}", _f(t[chave], lg, s)))
+    serie("flag.yellow", SETORES)
+    serie("flag.dyellow", SETORES)
+    serie("lap.end", VOLTAS)
+    for m in MINUTOS:
+        if m == 1:
+            out.append(("rain.in.1", t["rain.in.one"]))
+        else:
+            out.append((f"rain.in.{m}", _f(t["rain.in"], lg, m)))
+    serie("track.temp", TEMPERATURAS)
+    for a in AVISOS_LIMITES:
+        if a == 1:
+            out.append(("limits.count.1", t["limits.count.one"]))
+        else:
+            out.append((f"limits.count.{a}", _f(t["limits.count"], lg, a)))
+    out.extend(lg.fixas.items())
+
+    ids = [i for i, _ in out]
+    assert len(ids) == len(set(ids)), "ids repetidos no catálogo"
+    return out
+
+
+def tipo(texto: str) -> str:
+    """'fim' se fecha a frase (., !, ?), senão 'meio'."""
+    return "fim" if texto.rstrip().endswith((".", "!", "?")) else "meio"
+
+
+def _yaml_str(s: str) -> str:
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def escrever(lingua: str) -> Path:
+    reg = carregar_locales()
+    lg = locale(lingua)
+    voz = dict(lg["voz"], scene=" ".join(lg["scene"].split()))
+    linhas = [
+        f"# Catálogo de pedaços de voz do engenheiro — {lingua} ({lg['nome']}).",
+        "# GERADO por scripts/voz/catalogo.py a partir de agent/voice/locales.yaml e",
+        f"# agent/voice/catalog/fontes/{lingua}.yaml (editar lá, não aqui).",
+        f"lingua: {lingua}",
+        f"modelo: {reg['modelo']}",
+        f"temperatura: {reg.get('temperatura', 1.0)}",
+        "voz:",
+    ]
+    for k in ("voice_name", "accent", "style", "pace"):
+        linhas.append(f"  {k}: {_yaml_str(str(voz[k]))}")
+    linhas.append(f"scene: {_yaml_str(voz['scene'])}")
+    linhas.append("frases:")
+    for i, texto in frases(lingua):
+        linhas.append(f"  - {{id: {i}, tipo: {tipo(texto)}, texto: {_yaml_str(texto)}}}")
+    PASTA_CATALOGO.mkdir(parents=True, exist_ok=True)
+    destino = PASTA_CATALOGO / f"{lingua}.yaml"
+    destino.write_text("\n".join(linhas) + "\n", encoding="utf-8")
+    return destino
+
+
+if __name__ == "__main__":
+    for lingua in [x["codigo"] for x in carregar_locales()["linguas"]]:
+        d = escrever(lingua)
+        print(f"{d.relative_to(RAIZ)}: {len(frases(lingua))} pedaços")

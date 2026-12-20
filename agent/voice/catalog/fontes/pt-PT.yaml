@@ -1,0 +1,165 @@
+# Frases do engenheiro em PT-PT (Portugal), escritas de raiz com o glossário
+# docs/localizacao/glossario-corrida.md. Tratamento por "tu".
+# modelos: {n} = número por extenso, {f} = número no feminino, {o} = ordinal (mudanças).
+# Pedaços do meio acabam em vírgula (ou sem pontuação); os do fim em ponto.
+lingua: pt-PT
+ordinais:
+- primeira
+- segunda
+- terceira
+- quarta
+- quinta
+- sexta
+- sétima
+- oitava
+modelos:
+  corner: Curva {n},
+  corner.end: curva {n}.
+  corner.next: A seguir, curva {n},
+  brake.current: estás a travar na placa dos {n}.
+  brake.last: da última vez travaste na placa dos {n}.
+  brake.target: Trava nos {n}.
+  brake.near: Perto da placa dos {n}.
+  brake.later: trava {n} metros mais tarde.
+  brake.earlier: trava {n} metros mais cedo.
+  brief.brake: trava nos {n},
+  brief.brake.m: trava a {n} metros,
+  gear.brief: em {o},
+  gear.do: faz a curva em {o}.
+  speed.apex: '{n} quilómetros por hora no meio.'
+  speed.carry: leva mais velocidade, {n} no meio,
+  speed.insteadof: em vez de {n}.
+  throttle.earlier: acelera a fundo {n} metros mais cedo.
+  sector: Setor {n},
+  delta.minus: menos {f} décima.
+  delta.minus.pl: menos {f} décimas.
+  delta.plus: mais {f} décima.
+  delta.plus.pl: mais {f} décimas.
+  delta.minus.s: menos {n} segundo.
+  delta.minus.s.pl: menos {n} segundos.
+  delta.plus.s: mais {n} segundo.
+  delta.plus.s.pl: mais {n} segundos.
+  flag.yellow: Bandeira amarela no setor {n}.
+  flag.dyellow: Dupla bandeira amarela no setor {n}.
+  lap.end: volta {n}.
+  rain.in: Chuva dentro de {n} minutos.
+  rain.in.one: Chuva dentro de um minuto.
+  track.temp: Pista a {n} graus.
+  limits.count: Já tens {n} avisos de limites de pista.
+  limits.count.one: Primeiro aviso de limites de pista.
+fixas:
+  corner.lose_time: perdes tempo aqui, segue a linha da referência.
+  corner.good: muito bem, igual à referência.
+  delta.same: igual à tua melhor volta.
+  energy.max_from: Modo de energia máximo a partir da
+  energy.medium: Volta ao modo de energia médio.
+  energy.harvest_before: Levanta o pé antes da
+  energy.save_for: Guarda energia na reta para a saída da
+  energy.overtake_available: Overtake disponível.
+  energy.overtake_use_exit: Usa-o à saída da
+  energy.overtake_unavailable: Overtake indisponível.
+  energy.battery_low: Bateria baixa, recupera energia.
+  energy.battery_full: Bateria cheia, podes gastar.
+  limits.four_wheels: Saíste com as quatro rodas na
+  limits.real_f1: Na F1 real, a volta seria apagada.
+  limits.next_penalty: Mais uma saída e há penalização.
+  limits.tip_less_steer: Menos volante na entrada.
+  limits.tip_half_kerb: Usa só metade do corretor.
+  limits.tip_wall: Imagina que ali há um muro.
+  limits.tip_throttle_later: Acelera um pouco mais tarde.
+  spot.left: Carro do lado esquerdo.
+  spot.right: Carro do lado direito.
+  spot.both: Carros dos dois lados.
+  spot.three_wide: Três lado a lado.
+  spot.still_there: Ainda lá está.
+  spot.clear: Livre.
+  spot.clear_left: Livre à esquerda.
+  spot.clear_right: Livre à direita.
+  spot.car_stopped: Carro parado na pista, cuidado.
+  spot.slow_car: Carro lento à frente.
+  flag.green: Bandeira verde.
+  flag.track_clear: Pista livre.
+  flag.blue: Bandeira azul, deixa passar.
+  flag.red: Bandeira vermelha, volta às boxes.
+  flag.chequered: Bandeira de xadrez.
+  flag.black_white: Bandeira preta e branca, aviso de comportamento.
+  flag.safety_car: Safety Car.
+  flag.safety_car_in: Safety Car a recolher nesta volta.
+  flag.vsc: Virtual Safety Car.
+  flag.vsc_ending: Virtual Safety Car a terminar.
+  penalty.5s: Penalização de cinco segundos.
+  penalty.10s: Penalização de dez segundos.
+  penalty.drive_through: Penalização de passagem pelas boxes.
+  rain.starting: Começa a chover.
+  rain.heavy: Chuva forte.
+  rain.brake_earlier: Com esta chuva, trava mais cedo.
+  rain.avoid_kerbs: Evita as zebras e a linha pintada.
+  rain.smooth_throttle: Acelera com suavidade à saída.
+  rain.wet_line: Linha de chuva, vai por fora.
+  rain.drying: A pista está a secar.
+  rain.dry_line: Há uma linha seca a formar-se.
+  tyres.to_inters: Boa altura para mudar para intermédios.
+  tyres.to_wets: Boa altura para mudar para pneus de chuva.
+  tyres.to_slicks: Boa altura para mudar para secos.
+  tyres.cold: Pneus frios, primeira volta com cuidado.
+  tyres.hot: Pneus quentes, cuidado com a patinagem.
+  tyres.rear_exit: Cuidado com a traseira na saída das curvas lentas.
+  tyres.worn: Pneus gastos, estamos a perder aderência.
+  tyres.puncture: Furo. Volta às boxes com calma.
+  damage.front_wing: Dano na asa da frente.
+  pit.box: Box, box.
+  pit.box_this_lap: Box nesta volta.
+  pit.stay_out: Fica fora.
+  pit.on_lap: Paramos na
+  plan.one_stop: 'Plano de corrida: uma paragem.'
+  plan.two_stops: 'Plano de corrida: duas paragens.'
+  plan.no_stop: 'Plano de corrida: sem paragens.'
+  plan.start_soft: Começamos com macios.
+  plan.start_medium: Começamos com médios.
+  plan.start_hard: Começamos com duros.
+  plan.b_rain: 'Plano B: se chover, paramos para intermédios.'
+  plan.sc_pit: 'Safety Car: boa altura para parar.'
+  mode.quali: Modo qualificação.
+  mode.race: Modo corrida.
+  mode.save_tyres: Poupa os pneus, saídas suaves.
+  mode.save_fuel: Poupa combustível, levanta o pé antes das travagens.
+  mode.attack: Ataca agora.
+  mode.defend: Defende o interior.
+  prefs.before_corner: Entendido, digo-te antes de cada curva.
+  prefs.after_corner: Entendido, digo-te à saída da curva.
+  prefs.slower: Falo mais devagar.
+  prefs.faster: Falo mais depressa.
+  prefs.louder: Volume mais alto.
+  prefs.quieter: Volume mais baixo.
+  prefs.essential: Só o essencial a partir de agora.
+  prefs.more_detail: Dou-te mais detalhe.
+  prefs.muted: Combinado, deixo de falar disso.
+  prefs.muted_safety_kept: Combinado, deixo de falar disso. Bandeiras, segurança e limites de pista continuo a avisar.
+  prefs.unmuted: Combinado, volto a falar disso.
+  prefs.cant_mute_safety: 'Isso não posso desligar: é segurança e regras. Digo só o essencial.'
+  prefs.not_understood: Não percebi, podes repetir?
+  prefs.one_moment: Um momento.
+  prefs.ok: Entendido.
+  fatigue.irregular: As últimas voltas estão mais irregulares.
+  fatigue.break: Que tal cinco minutos de pausa e água?
+  fatigue.in_rhythm: Estás em ritmo, continua assim.
+  praise.good_lap: Boa volta!
+  praise.personal_best: Melhor volta pessoal!
+  praise.well_done: Muito bem.
+  praise.good_braking: Boa travagem.
+  praise.thats_it: Isso mesmo.
+  praise.ideal_improved: Melhoraste a tua volta ideal.
+  praise.more_in_braking: Mas ainda há tempo na travagem da
+  summary.end: Sessão terminada. Bom trabalho.
+  summary.went_well: 'O que correu bem:'
+  summary.three_things: Três coisas a melhorar.
+  summary.first: Primeiro,
+  summary.second: Segundo,
+  summary.third: Terceiro,
+  summary.goal: 'Objetivo para a próxima sessão:'
+  summary.best_lap_on: A tua melhor volta foi na
+  summary.see_panel: Tens os detalhes no painel.
+  radio.check: Rádio a funcionar, boa sessão.
+  session.out_lap: Volta de saída, aquece os pneus.
+  session.push: Volta rápida, vai.
+  session.cool_down: Volta de arrefecimento.

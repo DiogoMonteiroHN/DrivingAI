@@ -1,0 +1,19 @@
+{
+ "modelo_whisper": "large-v3",
+ "verificados": 670,
+ "suspeitos": {
+  "speed.carry.60": {
+   "texto": "leva mais velocidade, sessenta no meio,",
+   "ouvido": "Eleva mais velocidade se senta no meio.",
+   "semelhanca": 0.96,
+   "numeros_em_falta": [
+    "sessenta"
+   ]
+  }
+ },
+ "ultima_parcial": {
+  "ids": "brake.later.35,corner.end.19,corner.next.12,lap.end.15,lap.end.19,lap.end.21,lap.end.23,limits.count.3,pit.on_lap,sector.2,speed.carry.60,speed.insteadof.50,speed.insteadof.70",
+  "verificados": 13,
+  "modelo_whisper": "large-v3"
+ }
+}
