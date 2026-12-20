@@ -118,10 +118,15 @@ def main():
                 "Equipa anual": 269.99, "Lugar extra (mês)": 7.99}
     print("\nMargem bruta — OTIMIZADO, preços B (Pro 11,99 / Equipa 29,99):")
     tabela(precos_b, True)
+    # Preços C = preços recomendados (B com anual 99,99 / lugar anual 71,99) + 40 % (decisão de 20/12/2026).
+    precos_c = {"Pro mensal": 16.79, "Pro anual": 139.99, "Equipa mensal": 41.99,
+                "Equipa anual": 377.99, "Lugar extra (mês)": 11.19}
+    print("\nMargem bruta — OTIMIZADO, preços C (+40 %: Pro 16,79 / Equipa 41,99):")
+    tabela(precos_c, True)
 
     fixos = sum(FIXOS_USD.values()) * USD_EUR
     print(f"\nCustos fixos: {fixos:.0f} €/mês")
-    for preco in (9.99, 11.99):
+    for preco in (9.99, 11.99, 16.79):
         contrib = liquido_mensal(preco, 1)[0] - custos["típico"]
         for g in (5, 10, 20):
             print(f"  Equilíbrio Pro {preco} €, {g:2} grátis por pago: {fixos / (contrib - g * gratis):.0f} subscritores")
