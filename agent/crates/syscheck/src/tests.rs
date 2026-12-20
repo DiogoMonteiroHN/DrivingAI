@@ -156,16 +156,31 @@ fn voice_cloud_and_overall() {
 #[test]
 fn full_run_is_quick_and_has_every_point() {
     let dir = std::env::temp_dir();
-    let start = Instant::now();
-    let checks = run(&Options {
+    let opts = Options {
         telemetry_port: 0,
         wait_for_game: Duration::ZERO,
         live_port: 0,
         voice_dir: None,
         data_dir: &dir,
         cloud: None,
-    });
-    assert!(start.elapsed() < Duration::from_secs(5));
+    };
+    // A primeira vez lê a placa gráfica (PowerShell no Windows, com limite de 15 s; num PC
+    // ou runner a frio pode passar dos 5 s): acaba sempre dentro dos limites.
+    let start = Instant::now();
+    run(&opts);
+    assert!(
+        start.elapsed() < Duration::from_secs(20),
+        "{:?}",
+        start.elapsed()
+    );
+    // Depois a placa fica guardada (a app lê-a uma vez): a verificação é rápida.
+    let start = Instant::now();
+    let checks = run(&opts);
+    assert!(
+        start.elapsed() < Duration::from_secs(5),
+        "{:?}",
+        start.elapsed()
+    );
     let ids: Vec<&str> = checks.iter().map(|c| c.id).collect();
     for id in [
         "os", "cpu", "ram", "disk", "udp", "live", "voice", "cloud", "gpu", "audio", "webview2",
@@ -344,5 +359,26 @@ mod gpu_review_tests {
             };
             assert_eq!(g.encoder(), Encoder::None, "{name}");
         }
+    }
+}
+
+#[test]
+fn webview2_instalado_ou_nao() {
+    use crate::webview2::webview2_check;
+    let ok = webview2_check(Some("131.0.2903.112"));
+    assert_eq!(ok.status, Status::Ok);
+    assert!(ok.detail.contains("131.0.2903.112"));
+    for falta in [
+        None,
+        Some("0.0.0.0"),
+        Some(""),
+        Some("lixo"),
+        Some("1.2.3"),
+        Some("1.2.3.4.5"),
+        Some("1.2.3.x"),
+    ] {
+        let c = webview2_check(falta);
+        assert_eq!(c.status, Status::Fail, "{falta:?}");
+        assert!(!c.fix.is_empty());
     }
 }

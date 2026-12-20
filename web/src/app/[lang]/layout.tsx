@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
   const d = await getDictionary(lang);
   return {
     // Endereço público do site (domínio por decidir: PLANO §12).
-    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://lapsmate.com"),
+    metadataBase: new URL(process.env.SITE_URL ?? "https://lapsmate.com"),
     title: d.meta.title,
     description: d.meta.description,
     alternates: {

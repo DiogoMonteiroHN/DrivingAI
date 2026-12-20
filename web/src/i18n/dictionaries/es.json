@@ -6,7 +6,9 @@
   "nav": {
     "toDark": "Cambiar al tema oscuro",
     "toLight": "Cambiar al tema claro",
-    "language": "Idioma"
+    "language": "Idioma",
+    "conta": "Mi cuenta",
+    "entrar": "Iniciar sesión"
   },
   "hero": {
     "kicker": "Ingeniero de carrera para sim racing",
@@ -36,5 +38,110 @@
     "title": "Esta página no existe",
     "text": "Puede que haya cambiado de sitio o que la dirección tenga un error.",
     "back": "Volver al inicio"
+  },
+  "conta": {
+    "indisponivel": "Las cuentas aún no están abiertas. Vuelve pronto.",
+    "entrar": {
+      "titulo": "Iniciar sesión",
+      "texto": "Escribe tu correo y te enviamos un enlace para iniciar sesión. Sin contraseña.",
+      "email": "Correo electrónico",
+      "enviar": "Enviar enlace",
+      "enviado": "Si hay una cuenta con este correo, te hemos enviado un enlace. Mira tu bandeja de entrada (y el spam).",
+      "erroEmail": "Ese correo no parece válido.",
+      "erroLink": "El enlace ya no es válido. Pide otro.",
+      "continuarTexto": "Pulsa Continuar para iniciar sesión en tu cuenta.",
+      "continuar": "Continuar"
+    },
+    "ligar": {
+      "titulo": "Vincular tu PC a tu cuenta",
+      "texto": "Escribe el código que aparece ahora en tu app LapsMate.",
+      "codigo": "Código",
+      "continuar": "Continuar",
+      "aviso": "Vas a vincular un PC a tu cuenta. Confirma solo si este código aparece ahora en TU app LapsMate. Si alguien te ha pedido que escribas un código, no confirmes.",
+      "pedido": "Solicitud hecha {quando}.",
+      "versaoDesconhecida": "versión desconocida",
+      "confirmar": "Sí, es mi PC",
+      "cancelar": "No, cancelar",
+      "ok": "PC vinculado. Ya puedes volver a la app.",
+      "invalido": "Ese código no existe o ha caducado. Mira el código en la app e inténtalo de nuevo.",
+      "limite": "Demasiados intentos. Espera una hora e inténtalo de nuevo.",
+      "precisa2fa": "Tu cuenta usa verificación en dos pasos: complétala primero.",
+      "erro": "Algo ha fallado. Inténtalo de nuevo.",
+      "sessaoComo": "Sesión iniciada como {email}.",
+      "pais": "País de la solicitud: {pais}.",
+      "versao": "App LapsMate {versao}.",
+      "sessao": "Tu sesión ha caducado.",
+      "entrar": "Volver a iniciar sesión",
+      "verificar2fa": "Completar la verificación"
+    },
+    "doisPassos": {
+      "titulo": "Verificación en dos pasos",
+      "texto": "Abre tu app de autenticación y escribe el código de 6 dígitos.",
+      "codigo": "Código",
+      "verificar": "Verificar",
+      "erroCodigo": "Ese código no es correcto o ha caducado. Escribe el código que aparece ahora.",
+      "semTotp": "Esta cuenta no tiene una app de autenticación. Escríbenos para vincular el PC."
+    },
+    "pcs": {
+      "titulo": "Mis PC",
+      "texto": "Los PC donde la app LapsMate está vinculada a tu cuenta. Si no reconoces alguno, desvincúlalo.",
+      "nenhum": "Aún no has vinculado ningún PC.",
+      "pc": "Vinculado el {data}",
+      "desligar": "Desvincular",
+      "desligado": "PC desvinculado.",
+      "erro": "No se ha podido desvincular. Inténtalo de nuevo.",
+      "nota": "Un PC desvinculado deja de poder enviar datos en, como mucho, una hora.",
+      "verPcs": "Ver mis PC",
+      "desligarEste": "Desvincular el PC vinculado el {data}",
+      "erroLista": "No se han podido mostrar tus PC. Inténtalo de nuevo."
+    },
+    "sessoes": {
+      "titulo": "Mis sesiones",
+      "nenhuma": "Aún no hay sesiones. Vincula la app a tu cuenta y sal a pista: las vueltas llegan aquí después de cada sesión.",
+      "erro": "No se han podido mostrar tus sesiones. Inténtalo de nuevo.",
+      "quando": "Recibida",
+      "pista": "Circuito",
+      "tipo": "Sesión",
+      "voltas": "Vueltas",
+      "melhor": "Mejor vuelta",
+      "voltasValidas": "{validas} válidas de {total}",
+      "pistaId": "Circuito n.º {id}",
+      "pistaDesconhecida": "Circuito desconocido",
+      "nota": "La fecha es la hora a la que la sesión llegó a la nube. Los nombres de los circuitos llegarán pronto. La mejor vuelta solo cuenta vueltas válidas con el tiempo oficial del juego.",
+      "tipos": {
+        "treino": "Libres",
+        "qualificacao": "Clasificación",
+        "sprint": "Sprint",
+        "corrida": "Carrera",
+        "contra-relogio": "Contrarreloj"
+      },
+      "voltar": "← Todas las sesiones",
+      "semVoltas": "Esta sesión aún no tiene vueltas en la nube.",
+      "volta": "Vuelta",
+      "tempo": "Tiempo",
+      "paraMelhor": "Dif. con la mejor",
+      "estado": "Estado",
+      "aMelhor": "La mejor",
+      "valida": "Válida",
+      "invalida": "No válida (el juego la anuló)",
+      "semTempo": "Sin tiempo oficial",
+      "notaDetalhe": "Solo cuentan las vueltas válidas con el tiempo oficial del juego. Las curvas se numeran por orden en la vuelta.",
+      "curvas": {
+        "titulo": "Curva a curva",
+        "texto": "Tiempo ganado (−) o perdido (+) en el tramo de cada curva (de la frenada a la salida), frente a la misma curva en la vuelta de referencia que usaba el ingeniero en ese momento (la mejor vuelta válida en las mismas condiciones).",
+        "volta": "Vuelta",
+        "curva": "C{n}",
+        "ganhou": "ganó tiempo",
+        "perdeu": "perdió tiempo",
+        "igual": "igual",
+        "curvaLonga": "Curva {n}"
+      }
+    },
+    "nav": {
+      "rotulo": "Mi cuenta",
+      "sessoes": "Sesiones",
+      "pcs": "PC",
+      "ligar": "Vincular un PC"
+    }
   }
 }

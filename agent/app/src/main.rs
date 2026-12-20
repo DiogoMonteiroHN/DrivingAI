@@ -7,9 +7,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod agent;
+mod conta;
+mod voltas;
 
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, mpsc};
+use std::thread;
 use std::time::Duration;
 
 use tauri::menu::{Menu, MenuItem};
@@ -138,7 +141,17 @@ fn reportar(rep: State<'_, Reporter>, descricao: String) -> Result<String, Strin
     )
     .with_description(&text)
     .save_pending(&data_dir().join("relatorios"))
-    .map(|_| "Obrigado! O relatório fica guardado e segue quando a ligação à cloud existir.".into())
+    .map(|_| {
+        // Acorda o envio; se já estiver acordado, este segue na mesma volta.
+        match &rep.enviar_ja {
+            // Cheio = já vai enviar; desligado = o envio parou: fica guardado.
+            Some(tx) if !matches!(tx.try_send(()), Err(mpsc::TrySendError::Disconnected(_))) => {
+                "Obrigado! O relatório segue para a nossa equipa assim que houver ligação.".into()
+            }
+            _ => "Obrigado! O relatório fica guardado e segue quando a ligação à cloud existir."
+                .into(),
+        }
+    })
     .map_err(|e| format!("Não consegui guardar o relatório: {e}"))
 }
 
@@ -146,6 +159,99 @@ fn reportar(rep: State<'_, Reporter>, descricao: String) -> Result<String, Strin
 struct Reporter {
     log: Arc<drivingai_diag::Log>,
     pc: String,
+    /// Acorda o envio para a cloud (o relatório do piloto segue logo, se houver ligação).
+    enviar_ja: Option<mpsc::SyncSender<()>>,
+}
+
+/// Entre voltas de envio, e o primeiro atraso depois de arrancar (o jogo e a voz primeiro).
+const ENVIO_INTERVALO: Duration = Duration::from_secs(30 * 60);
+const ENVIO_ARRANQUE: Duration = Duration::from_secs(60);
+
+/// Envia os relatórios guardados para a cloud, numa thread à parte e com pouca pressa:
+/// um minuto depois de arrancar, depois a cada 30 min, ou logo após "Reportar problema".
+/// Sem cloud configurada (ainda não há servidor) não arranca.
+fn start_report_sender(log: Arc<drivingai_diag::Log>) -> Option<mpsc::SyncSender<()>> {
+    let Some(cfg) = drivingai_cloud::Config::from_build() else {
+        log.info("cloud", "envio de relatórios por configurar");
+        return None;
+    };
+    let (tx, rx) = mpsc::sync_channel::<()>(1);
+    let l = log.clone();
+    let spawned = thread::Builder::new()
+        .name("relatorios".into())
+        .spawn(move || {
+            let corre = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let https = drivingai_cloud::Https::default();
+                let dir = data_dir().join("relatorios");
+                let mut espera = ENVIO_ARRANQUE;
+                loop {
+                    match rx.recv_timeout(espera) {
+                        Ok(()) | Err(mpsc::RecvTimeoutError::Timeout) => {}
+                        Err(mpsc::RecvTimeoutError::Disconnected) => return,
+                    }
+                    espera = ENVIO_INTERVALO;
+                    let r = drivingai_cloud::enviar_pendentes(
+                        &dir,
+                        &cfg,
+                        &https,
+                        None,
+                        drivingai_cloud::MAX_POR_VEZ,
+                    );
+                    if r.enviados + r.recusados > 0 || r.adiado.is_some() {
+                        l.info(
+                            "cloud",
+                            format!(
+                                "relatórios: {} enviados, {} recusados{}",
+                                r.enviados,
+                                r.recusados,
+                                r.adiado
+                                    .map(|m| format!("; fica para depois ({m})"))
+                                    .unwrap_or_default()
+                            ),
+                        );
+                    }
+                }
+            }));
+            if corre.is_err() {
+                l.warn("cloud", "o envio de relatórios parou por um erro interno");
+            }
+        });
+    match spawned {
+        Ok(_) => Some(tx),
+        Err(e) => {
+            log.warn("cloud", format!("o envio de relatórios não arrancou: {e}"));
+            None
+        }
+    }
+}
+
+/// Estado da conta (ligada, à espera do código, desligada).
+#[tauri::command]
+fn conta_estado(conta: State<'_, Arc<conta::Conta>>) -> conta::Vista {
+    conta.vista()
+}
+
+/// Pede um código para ligar a app à conta e abre a página do site onde se escreve.
+#[tauri::command]
+async fn ligar_conta(
+    app: tauri::AppHandle,
+    conta: State<'_, Arc<conta::Conta>>,
+) -> Result<conta::Vista, String> {
+    let c = conta.inner().clone();
+    let vista = tauri::async_runtime::spawn_blocking(move || c.ligar())
+        .await
+        .map_err(|_| "Erro interno.".to_string())??;
+    let url = conta::pagina_ligar();
+    if url.starts_with("https://") {
+        let _ = app.opener().open_url(url, None::<&str>);
+    }
+    Ok(vista)
+}
+
+/// Cancela a espera ou esquece a conta neste PC.
+#[tauri::command]
+fn desligar_conta(conta: State<'_, Arc<conta::Conta>>) -> conta::Vista {
+    conta.desligar()
 }
 
 #[tauri::command]
@@ -180,12 +286,17 @@ fn main() {
     let reporter = Reporter {
         log: log.clone(),
         pc,
+        enviar_ja: start_report_sender(log.clone()),
     };
     log.info(
         "app",
         format!("arranque (versão {})", env!("CARGO_PKG_VERSION")),
     );
     let agent = Agent::start(log.clone(), voice_dir(), VOICE_LANG);
+    let conta = conta::Conta::new(log.clone());
+    if let Some(tx) = voltas::iniciar(log.clone(), conta.clone()) {
+        agent.set_lap_sink(tx);
+    }
 
     let result = tauri::Builder::default()
         // Uma só cópia: abrir de novo mostra a janela que já existe (uma porta UDP, um ícone).
@@ -195,6 +306,7 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .manage(agent)
         .manage(reporter)
+        .manage(conta)
         .invoke_handler(tauri::generate_handler![
             estado,
             definir_voz,
@@ -202,6 +314,9 @@ fn main() {
             definir_botao,
             verificar,
             reportar,
+            conta_estado,
+            ligar_conta,
+            desligar_conta,
             abrir_ecra
         ])
         .setup(|app| {
@@ -238,9 +353,13 @@ fn main() {
     match result {
         Ok(app) => {
             let log_exit = log.clone();
+            let agent_exit = app.state::<Arc<Agent>>().inner().clone();
             app.run(move |_, event| {
                 // Ao sair, guardar os registos desta sessão.
                 if let RunEvent::Exit = event {
+                    // A última volta fechada segue para a fila (sem esperar).
+                    agent_exit.flush_laps();
+                    voltas::esperar_fila(Duration::from_millis(800));
                     log_exit.info("app", "saída");
                     let _ = log_exit.flush_to_disk(&data_dir());
                 }

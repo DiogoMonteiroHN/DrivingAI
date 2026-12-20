@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { COOKIE_LINGUA, hasLocale, pickLocale } from "./i18n/config";
+import { type CookieNovo, criarCliente } from "./lib/supabase-cliente";
 
 /** CSP estrita com um nonce novo em cada pedido: só correm os scripts do próprio Next.js
  *  (com o nonce) e os que eles carregam ('strict-dynamic'); nada de scripts injetados.
@@ -23,7 +24,31 @@ function csp(nonce: string): string {
 
 const UM_ANO = 60 * 60 * 24 * 365;
 
-export function proxy(request: NextRequest) {
+/** Renova a sessão do Supabase (cookies), só se já houver uma: visitantes sem conta não
+ *  pagam nenhum pedido ao Supabase. getClaims valida o token localmente (chaves públicas em
+ *  cache) e só vai ao Auth quando é preciso renovar. Os cookies novos vão para o pedido (as
+ *  páginas leem-nos já) e para a resposta (o browser guarda-os). */
+async function renovarSessao(
+  request: NextRequest,
+): Promise<{ novos: CookieNovo[]; cabecalhos: Record<string, string>; comSessao: boolean }> {
+  const r = { novos: [] as CookieNovo[], cabecalhos: {} as Record<string, string>, comSessao: false };
+  if (!request.cookies.getAll().some((c) => c.name.startsWith("sb-"))) return r;
+  const supabase = criarCliente({
+    getAll: () => request.cookies.getAll(),
+    setAll(lista, cabecalhos) {
+      for (const c of lista) {
+        request.cookies.set(c.name, c.value);
+        r.novos.push(c);
+      }
+      Object.assign(r.cabecalhos, cabecalhos);
+    },
+  });
+  const { data } = (await supabase?.auth.getClaims().catch(() => null)) ?? { data: null };
+  r.comSessao = !!data?.claims?.sub;
+  return r;
+}
+
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const first = pathname.split("/")[1] ?? "";
   // Sem língua no caminho: a última escolhida (cookie) ou a do browser.
@@ -38,10 +63,15 @@ export function proxy(request: NextRequest) {
     r.headers.set("Cache-Control", "private, no-store");
     return r;
   }
+  const sessao = await renovarSessao(request);
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const politica = csp(nonce);
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
+  // Há sessão válida? Decidido aqui (as páginas não voltam a perguntar ao Auth). O valor
+  // vindo do cliente é sempre apagado: só o proxy o escreve.
+  headers.delete("x-lapsmate-sessao");
+  if (sessao.comSessao) headers.set("x-lapsmate-sessao", "1");
   // A página de "não encontrado" usa isto para falar a língua certa.
   headers.set("x-lingua", first);
   headers.set("Content-Security-Policy", politica);
@@ -50,6 +80,8 @@ export function proxy(request: NextRequest) {
   if (request.cookies.get(COOKIE_LINGUA)?.value !== first) {
     res.cookies.set(COOKIE_LINGUA, first, { path: "/", maxAge: UM_ANO, sameSite: "lax" });
   }
+  for (const c of sessao.novos) res.cookies.set(c.name, c.value, c.options);
+  for (const [k, v] of Object.entries(sessao.cabecalhos)) res.headers.set(k, v);
   return res;
 }
 

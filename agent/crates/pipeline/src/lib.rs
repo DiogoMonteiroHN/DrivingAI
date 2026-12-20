@@ -55,7 +55,38 @@ pub struct Pipeline {
     session_kind: SessionKind,
     /// O que aconteceu com o botão desde a última leitura (para a voz e a app).
     talk_events: std::collections::VecDeque<PttEvent>,
+    /// Pista da sessão (id do jogo), do último pacote de sessão.
+    track_id: Option<i8>,
+    /// Voltas fechadas por ler (para guardar e enviar para a cloud).
+    closed_laps: std::collections::VecDeque<ClosedLap>,
+    /// Última volta fechada, ainda à espera: um flashback para trás da meta apaga-a. Sai
+    /// quando a volta seguinte passa de [`EMIT_AFTER_M`] ou a sessão muda.
+    held_lap: Option<ClosedLap>,
+    /// Curvas da primeira referência da sessão: a numeração fica fixa (as referências
+    /// seguintes numeram-se por elas, pelo ápice mais próximo).
+    session_corners: Vec<drivingai_engineer::Corner>,
 }
+
+/// Distância (m) na volta seguinte a partir da qual a volta fechada já não volta atrás
+/// (os flashbacks do jogo só recuam alguns segundos).
+const EMIT_AFTER_M: f32 = 800.0;
+
+/// Uma volta fechada, com o que é preciso para a guardar na cloud.
+#[derive(Debug, Clone)]
+pub struct ClosedLap {
+    /// Muda a cada sessão nova: as voltas com a mesma geração são da mesma sessão.
+    pub generation: u32,
+    pub lap: drivingai_core::Lap,
+    /// Id da pista no jogo (o nome atribui-se na cloud, confirmado).
+    pub track_id: Option<i8>,
+    pub session_kind: SessionKind,
+    pub condition: Condition,
+    /// Cada curva da referência medida nesta volta (vazio sem referência).
+    pub corners: Vec<drivingai_engineer::CornerMetric>,
+}
+
+/// Voltas fechadas guardadas por ler (as mais antigas saem primeiro).
+const MAX_CLOSED_LAPS: usize = 64;
 
 /// Eventos do botão guardados por ler (os mais antigos saem primeiro).
 const MAX_TALK_EVENTS: usize = 64;
@@ -115,6 +146,10 @@ impl Pipeline {
             talk_action: DEFAULT_TALK_ACTION,
             mode_auto: true,
             session_kind: SessionKind::Unknown,
+            track_id: None,
+            closed_laps: std::collections::VecDeque::new(),
+            held_lap: None,
+            session_corners: Vec::new(),
             talk_events: std::collections::VecDeque::new(),
         }
     }
@@ -179,6 +214,11 @@ impl Pipeline {
         self.speaking_until_ms != 0 && self.arbiter.current_priority() == Some(Priority::Critical)
     }
 
+    /// Voltas fechadas (já definitivas) desde a última leitura.
+    pub fn take_closed_laps(&mut self) -> Vec<ClosedLap> {
+        self.closed_laps.drain(..).collect()
+    }
+
     /// O que aconteceu com o botão para falar desde a última chamada: começar a ouvir
     /// (quem chama corta a voz, exceto se [`Self::saying_critical`]), fim da pergunta,
     /// "repete", botão encravado.
@@ -226,6 +266,7 @@ impl Pipeline {
         if let Packet::Session(s) = &packet {
             self.coach
                 .set_condition(Condition::from_f1(s.weather, s.track_temperature));
+            self.track_id = Some(s.track_id);
             let kind = SessionKind::from_f1(s.session_type);
             if kind != self.session_kind {
                 self.session_kind = kind;
@@ -253,6 +294,35 @@ impl Pipeline {
             self.undo_until(fb.lap, fb.distance_m);
         }
         if let Some(lap) = closed {
+            // A anterior à espera (se for outra volta) já é definitiva.
+            if let Some(h) = self.held_lap.take()
+                && h.lap.number != lap.number
+            {
+                self.emit_closed(h);
+            }
+            // Medidas por curva face à referência em vigor (antes de a volta poder passar a
+            // ser a referência nova).
+            let corners = match self.coach.reference() {
+                Some(r) => {
+                    if self.session_corners.is_empty() {
+                        self.session_corners = self.coach.corners().to_vec();
+                    }
+                    let fixas = drivingai_engineer::renumber_like(
+                        &self.session_corners,
+                        self.coach.corners(),
+                    );
+                    drivingai_engineer::lap_metrics(&lap, r, &fixas)
+                }
+                None => Vec::new(),
+            };
+            self.held_lap = Some(ClosedLap {
+                generation: self.generation,
+                corners,
+                lap: lap.clone(),
+                track_id: self.track_id,
+                session_kind: self.session_kind,
+                condition: self.coach.condition(),
+            });
             self.lap_condition.retain(|&(n, _)| n != lap.number);
             self.lap_condition
                 .push((lap.number, self.coach.condition()));
@@ -268,6 +338,15 @@ impl Pipeline {
                 }
             }
             self.maybe_update_map(&lap);
+        }
+        if matches!(packet, Packet::LapData(_))
+            && let Some(h) = &self.held_lap
+            && let Some(last) = self.tracker.current_samples().last()
+            && last.distance_m > EMIT_AFTER_M
+            && self.tracker.current_lap() == Some(h.lap.number.wrapping_add(1))
+        {
+            let h = self.held_lap.take().expect("existe");
+            self.emit_closed(h);
         }
         if matches!(packet, Packet::LapData(_)) {
             let calls = self
@@ -367,7 +446,24 @@ impl Pipeline {
 
     /// Sessão nova (outra pista, reinício): esquece tudo o que era da anterior —
     /// referência, curvas, mapa, rádio e transcrição.
+    fn emit_closed(&mut self, c: ClosedLap) {
+        if self.closed_laps.len() >= MAX_CLOSED_LAPS {
+            self.closed_laps.pop_front();
+        }
+        self.closed_laps.push_back(c);
+    }
+
+    /// A volta à espera sai já (fim da sessão ou da app).
+    pub fn flush_closed_laps(&mut self) {
+        if let Some(h) = self.held_lap.take() {
+            self.emit_closed(h);
+        }
+    }
+
     fn new_session(&mut self) {
+        // A última volta da sessão anterior já não volta atrás.
+        self.flush_closed_laps();
+        self.session_corners.clear();
         self.generation = self.tracker.session_generation();
         let condition = self.coach.condition();
         self.coach = LiveCoach::new();
@@ -391,6 +487,14 @@ impl Pipeline {
     /// Flashback para (`lap`, `distance_m`): tudo o que aconteceu depois deixa de existir.
     fn undo_until(&mut self, lap: u8, distance_m: f32) {
         let after = |l: u8, d: f32| lap_before(lap, l) || (l == lap && d > distance_m);
+        // Flashback para trás da meta da volta à espera: essa volta não aconteceu.
+        if self
+            .held_lap
+            .as_ref()
+            .is_some_and(|h| !lap_before(h.lap.number, lap))
+        {
+            self.held_lap = None;
+        }
         self.path.retain(|p| p.0 <= distance_m);
         let before = self.said.len();
         self.said.retain(|s| !after(s.lap, s.distance_m));

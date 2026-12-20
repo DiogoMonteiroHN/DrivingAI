@@ -6,7 +6,9 @@
   "nav": {
     "toDark": "Switch to dark theme",
     "toLight": "Switch to light theme",
-    "language": "Language"
+    "language": "Language",
+    "conta": "My account",
+    "entrar": "Sign in"
   },
   "hero": {
     "kicker": "Race engineer for sim racing",
@@ -36,5 +38,110 @@
     "title": "This page doesn't exist",
     "text": "It may have moved, or the address has a typo.",
     "back": "Back to the home page"
+  },
+  "conta": {
+    "indisponivel": "Accounts aren't open yet. Check back soon.",
+    "entrar": {
+      "titulo": "Sign in",
+      "texto": "Enter your email and we'll send you a link to sign in. No password.",
+      "email": "Email",
+      "enviar": "Send link",
+      "enviado": "If there's an account with this email, we've sent you a link. Check your inbox (and spam).",
+      "erroEmail": "That email doesn't look right.",
+      "erroLink": "That link is no longer valid. Ask for a new one.",
+      "continuarTexto": "Press Continue to sign in to your account.",
+      "continuar": "Continue"
+    },
+    "ligar": {
+      "titulo": "Link your PC to your account",
+      "texto": "Enter the code showing in your LapsMate app right now.",
+      "codigo": "Code",
+      "continuar": "Continue",
+      "aviso": "You're about to link a PC to your account. Only confirm if this code is showing right now in YOUR LapsMate app. If someone asked you to enter a code, don't confirm.",
+      "pedido": "Requested {quando}.",
+      "versaoDesconhecida": "unknown version",
+      "confirmar": "Yes, it's my PC",
+      "cancelar": "No, cancel",
+      "ok": "PC linked. You can go back to the app.",
+      "invalido": "That code doesn't exist or has expired. Check the code in the app and try again.",
+      "limite": "Too many attempts. Wait an hour and try again.",
+      "precisa2fa": "Your account uses two-step verification: complete it first.",
+      "erro": "Something went wrong. Try again.",
+      "sessaoComo": "Signed in as {email}.",
+      "pais": "Request country: {pais}.",
+      "versao": "LapsMate app {versao}.",
+      "sessao": "Your session has ended.",
+      "entrar": "Sign in again",
+      "verificar2fa": "Verify now"
+    },
+    "doisPassos": {
+      "titulo": "Two-step verification",
+      "texto": "Open your authenticator app and enter the 6-digit code.",
+      "codigo": "Code",
+      "verificar": "Verify",
+      "erroCodigo": "That code is incorrect or has expired. Enter the current code.",
+      "semTotp": "This account has no authenticator app. Contact us to link your PC."
+    },
+    "pcs": {
+      "titulo": "My PCs",
+      "texto": "The PCs where the LapsMate app is linked to your account. If you don't recognise one, unlink it.",
+      "nenhum": "You haven't linked any PC yet.",
+      "pc": "Linked on {data}",
+      "desligar": "Unlink",
+      "desligado": "PC unlinked.",
+      "erro": "Couldn't unlink. Try again.",
+      "nota": "An unlinked PC stops being able to send data within an hour at most.",
+      "verPcs": "See my PCs",
+      "desligarEste": "Unlink the PC linked on {data}",
+      "erroLista": "Couldn't show your PCs. Try again."
+    },
+    "sessoes": {
+      "titulo": "My sessions",
+      "nenhuma": "No sessions yet. Link the app to your account and drive: your laps arrive here after each session.",
+      "erro": "Couldn't show your sessions. Try again.",
+      "quando": "Received",
+      "pista": "Track",
+      "tipo": "Session",
+      "voltas": "Laps",
+      "melhor": "Best lap",
+      "voltasValidas": "{validas} of {total} valid",
+      "pistaId": "Track no. {id}",
+      "pistaDesconhecida": "Unknown track",
+      "nota": "The date is when the session reached the cloud. Track names are coming soon. The best lap only counts valid laps with the game's official time.",
+      "tipos": {
+        "treino": "Practice",
+        "qualificacao": "Qualifying",
+        "sprint": "Sprint",
+        "corrida": "Race",
+        "contra-relogio": "Time trial"
+      },
+      "voltar": "← All sessions",
+      "semVoltas": "This session has no laps in the cloud yet.",
+      "volta": "Lap",
+      "tempo": "Time",
+      "paraMelhor": "Gap to best",
+      "estado": "Status",
+      "aMelhor": "Best",
+      "valida": "Valid",
+      "invalida": "Invalid (deleted by the game)",
+      "semTempo": "No official time",
+      "notaDetalhe": "Only valid laps with the game's official time count. Corners are numbered in lap order.",
+      "curvas": {
+        "titulo": "Corner by corner",
+        "texto": "Time gained (−) or lost (+) through each corner (from braking to exit), against the same corner on the reference lap the engineer was using at the time (the best valid lap in the same conditions).",
+        "volta": "Lap",
+        "curva": "T{n}",
+        "ganhou": "gained time",
+        "perdeu": "lost time",
+        "igual": "level",
+        "curvaLonga": "Turn {n}"
+      }
+    },
+    "nav": {
+      "rotulo": "My account",
+      "sessoes": "Sessions",
+      "pcs": "PCs",
+      "ligar": "Link a PC"
+    }
   }
 }

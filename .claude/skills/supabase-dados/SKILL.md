@@ -39,3 +39,9 @@ description: Esquema da base de dados Supabase (Postgres), Storage e Auth do Dri
 - Classificações: vistas materializadas por jogo/carro/pista/condições/licença, só com perfis públicos
 - `radio_messages` (id, session_id, user_id, origem [engenheiro|piloto|debrief], especialista, texto, volta, curva, microsetor, distancia_m, enviado_em) — transcrição; RLS só por user_id (privada, nem a equipa lê); sem áudio
 - `subscriptions` (user_id, fornecedor, estado, plano, renova_em) — escrita só pelo webhook de pagamentos (service role).
+
+
+## corner_metrics (contrato com a app)
+- `curva`: número da curva na volta de referência do engenheiro (a melhor volta válida na mesma condição), pela ordem na volta.
+- `travagem_m`, `aceleracao_m`: onde começa a travagem e onde volta ao acelerador a fundo (m desde a meta); `vmin_kmh`: velocidade mínima.
+- `delta_ms`: tempo no troço da curva (janela da curva de referência) menos o mesmo troço na volta de referência; positivo = mais lento; `NULL` se não houver cobertura. Calculado na app (`drivingai_engineer::lap_metrics`), nunca estimado.

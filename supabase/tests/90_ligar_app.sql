@@ -196,6 +196,38 @@ reset role;
 do $$ begin
   assert (select n from public.limites_pedidos where chave = 'confirmar:00000000-0000-0000-0000-0000000000c2') = 11;
 end $$;
+-- Com 2FA verificado e sessão aal1: não vê nem desliga PCs.
+insert into public.app_dispositivos (user_id, session_id) values
+  ('00000000-0000-0000-0000-0000000000c4', '00000000-0000-0000-0000-00000000007e');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c4', false, 'aal1');
+do $$ begin
+  assert not exists (select 1 from public.app_dispositivos), 'aal1 com 2FA viu PCs';
+  assert pg_temp.fails($q$select public.desligar_dispositivo(1)$q$), 'aal1 com 2FA desligou';
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c4', false, 'aal2');
+do $$ begin
+  assert (select count(*) from public.app_dispositivos) = 1, 'aal2 não vê os seus PCs';
+  assert public.desligar_dispositivo((select id from public.app_dispositivos));
+end $$;
+reset role;
+
+-- Tentativas de 2FA no site: 10 por hora por piloto; anon não pode.
+select pg_temp.as_user(null);
+do $$ begin
+  assert pg_temp.fails('select public.tentar_2fa()'), 'anon tentou 2FA';
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
+do $$
+declare ok int := 0;
+begin
+  for i in 1..12 loop
+    if public.tentar_2fa() then ok := ok + 1; end if;
+  end loop;
+  assert ok = 10, format('tentativas de 2FA: %s', ok);
+end $$;
+reset role;
 rollback;
 
 select 'Ligar a app: todos os testes passaram' as resultado;

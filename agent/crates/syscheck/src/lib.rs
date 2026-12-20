@@ -20,6 +20,7 @@ use drivingai_telemetry_f1::{PACKET_FORMAT_2026, parse_header};
 pub mod gpu;
 pub mod perf;
 pub mod powershell;
+pub mod webview2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Status {
@@ -150,9 +151,19 @@ pub fn run(o: &Options<'_>) -> Vec<Check> {
     out.push(voice_check(o.voice_dir));
     out.push(cloud_check(o.cloud));
     out.push(gpu::gpu_check(gpu::read_gpus().as_deref()));
+    out.push(if cfg!(windows) {
+        webview2::webview2_check(webview2::read_version().as_deref())
+    } else {
+        Check::new(
+            "webview2",
+            "WebView2 (janela da app)",
+            Status::Unknown,
+            "só existe no Windows",
+        )
+        .fix("Nada a fazer.")
+    });
     for (id, title) in [
         ("audio", "Áudio: saída para a voz e microfone"),
-        ("webview2", "WebView2 (janela da app)"),
         ("wheel", "Volante e pedais"),
         ("firewall", "Firewall do Windows (telemetria)"),
     ] {

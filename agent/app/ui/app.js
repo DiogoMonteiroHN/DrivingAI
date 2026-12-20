@@ -99,6 +99,38 @@
       .then(function () { b.disabled = false; });
   });
 
+  // Conta: ligar com um código (escrito no site), como numa TV.
+  function conta(v) {
+    var txt = $("conta-texto"), cod = $("conta-codigo"), lig = $("conta-ligar"), des = $("conta-desligar");
+    cod.hidden = true; lig.hidden = true; des.hidden = true;
+    if (v.estado === "indisponivel") {
+      txt.textContent = "A ligação à conta chega numa próxima versão. O engenheiro funciona sem conta.";
+    } else if (v.estado === "desligada") {
+      txt.textContent = v.erro || "Liga a app à tua conta para guardar as voltas e ver a análise no site.";
+      lig.hidden = false;
+    } else if (v.estado === "a-espera") {
+      txt.textContent = "Abre " + v.endereco + " (já abrimos no browser) e escreve este código:";
+      cod.textContent = v.codigo; cod.hidden = false;
+      des.textContent = "Cancelar"; des.hidden = false;
+    } else if (v.estado === "ligada") {
+      txt.textContent = "Ligada à tua conta. Para tirar este PC da conta de vez, usa a lista de PCs no site.";
+      des.textContent = "Esquecer a conta neste PC"; des.hidden = false;
+    }
+  }
+  function contaRefresh() { invoke("conta_estado").then(conta).catch(function () {}); }
+  contaRefresh();
+  setInterval(contaRefresh, 2000);
+  $("conta-ligar").addEventListener("click", function () {
+    var b = this;
+    b.disabled = true;
+    invoke("ligar_conta").then(conta)
+      .catch(function (e) { $("conta-texto").textContent = String(e); })
+      .then(function () { b.disabled = false; });
+  });
+  $("conta-desligar").addEventListener("click", function () {
+    invoke("desligar_conta").then(conta).catch(function () {});
+  });
+
   $("abrir-ecra").addEventListener("click", function () {
     invoke("abrir_ecra").catch(function (e) { $("ajuda").textContent = String(e); });
   });
