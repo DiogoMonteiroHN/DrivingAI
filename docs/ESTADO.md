@@ -25,10 +25,10 @@
   - `passo/2.2-app-ligar` — app: cartão "Conta LapsMate" (código, espera, sessão no Gestor de Credenciais do Windows, renovação a cada 45 min).
 - **Regra dos PRs:** os PRs de código não mexem em `docs/PROGRESSO.md` nem em `progresso.csv`; o progresso vai num PR só de docs.
 - **Configuração para o primeiro deploy** (nada criado na cloud ainda):
-  - Supabase: aplicar `supabase/migrations`; funções `registo`, `relatorio`, `ligar-app` com os segredos `SUPABASE_*`, `ORIGENS_PERMITIDAS` e `IP_HASH_SECRET` (aleatório); modelo do e-mail de entrada = `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`; subir o limite de verificações do Auth; pg_cron ativo.
-  - Site (Vercel): `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+  - Supabase: aplicar `supabase/migrations`; funções `registo`, `relatorio`, `ligar-app` com os segredos `SUPABASE_*`, `ORIGENS_PERMITIDAS` e `IP_HASH_SECRET` (aleatório); modelo do e-mail de entrada (Magic Link) = link para `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`; subir o limite de verificações do Auth; pg_cron ativo.
+  - Site (Vercel, só do servidor, lidas em execução): `SITE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`; no Supabase, pôr `<SITE_URL>/*/auth/confirmar` na lista de endereços de regresso permitidos.
   - App (compilação): `LAPSMATE_SUPABASE_URL`, `LAPSMATE_SUPABASE_ANON_KEY`, `LAPSMATE_SITE_URL` (chave pública: pode ir na app).
-  - **Bloqueia o lançamento:** confirmar de onde vem o IP do cliente nas funções, a criação da sessão da app (link mágico do admin) com contas com 2FA, e se o `postgres` pode apagar `auth.sessions` (PLANO §4.35).
+  - **Bloqueia o lançamento:** o passo de 2FA no site (quem tem 2FA não consegue ligar um PC); confirmar de onde vem o IP do cliente nas funções, a criação da sessão da app (link mágico do admin) com contas com 2FA, e se o `postgres` pode apagar `auth.sessions` (PLANO §4.35).
 - **Biblioteca de voz PT-PT:** fica em **Ogg/Opus**; a app lê os 670 pedaços. 9 pedaços chegam ao pico (1,0): rever o volume na geração. Falta pô-la no instalador.
 - **Voz gerada na hora:** ElevenLabs através do nosso servidor (chave só no servidor; PLANO §4.32); a voz do Windows fica de reserva sem internet.
 - **Notas para depois:** biblioteca da comunidade — limite de setups por utilizador e links de download curtos; licença parte 2 — resumos validados no servidor; e-mail "novo PC ligado" quando houver serviço de e-mail; TLS da app com ring (rever quando tiver algoritmos pós-quânticos).
@@ -61,7 +61,7 @@
 - Preços dos planos; software de faturação certificado; dados da empresa.
 - **Idade mínima para registar** (RGPD art. 8.º: 13 anos em Portugal, até 16 noutros países da UE): a função `registar` do Supabase ainda não a verifica.
 - Confirmar a regra da equipa (proposta já no esquema): os colegas veem as sessões e voltas feitas **enquanto equipa** (depois de os dois entrarem), nunca o histórico de antes nem o rádio.
-- Domínio do site: definir `NEXT_PUBLIC_SITE_URL` (hoje o site assume https://lapsmate.com) e `ORIGENS_PERMITIDAS` da função `registar`.
+- Domínio do site: definir `SITE_URL` (hoje o site assume https://lapsmate.com) e `ORIGENS_PERMITIDAS` da função `registar`.
 
 ## Como continuar numa conta nova
 1. Abrir uma sessão Claude Code com o repositório `DiogoMonteiroHN/DrivingAI`.
