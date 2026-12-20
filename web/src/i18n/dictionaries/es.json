@@ -553,6 +553,50 @@
       "erro": "No se ha podido guardar. Inténtalo más tarde.",
       "ver": "Ver mi página pública",
       "todas": "Todos los circuitos, incluidos los próximos en los que ruedes"
+    },
+    "plano": {
+      "titulo": "Mi plan",
+      "atual": "Plan actual",
+      "modoTeste": "Pagos en modo de prueba: no se cobra ninguna tarjeta.",
+      "pagamentoOk": "Pago completado. El plan cambia en cuanto Stripe lo confirme (normalmente en segundos).",
+      "pagamentoCancelado": "Pago cancelado. No se ha cobrado nada.",
+      "nomes": {
+        "gratis": "Gratis",
+        "pro": "Pro",
+        "equipa": "Equipo"
+      },
+      "estados": {
+        "ativa": "Activo",
+        "teste": "En periodo de prueba",
+        "pagamento_falhou": "Pago pendiente: actualiza la tarjeta",
+        "cancelada": "Cancelado"
+      },
+      "periodos": {
+        "mensal": "mensual",
+        "anual": "anual"
+      },
+      "renovaEm": "Se renueva el {data}.",
+      "acabaEm": "Termina el {data} y no se renueva.",
+      "gerir": "Gestionar suscripción",
+      "proTexto": "Lo que el Pro añade al plan gratis:",
+      "proVoz": "la voz del ingeniero generada al momento (ElevenLabs), además de las frases grabadas;",
+      "proDebrief": "el debrief conversando con el ingeniero después de cada sesión.",
+      "emPreparacao": "Los pagos todavía están en preparación.",
+      "precoNoPagamento": "El precio, los impuestos y la renovación aparecen en el paso siguiente, antes de pagar.",
+      "assinar": {
+        "mensal": "Suscribirse al Pro (mensual)",
+        "anual": "Suscribirse al Pro (anual)"
+      },
+      "equipaEmBreve": "El plan Equipo llega pronto.",
+      "erros": {
+        "em_preparacao": "Los pagos todavía están en preparación.",
+        "ja_tem": "Ya tienes una suscripción en curso.",
+        "pais": "Todavía no vendemos en el país de tu dirección.",
+        "sem_cliente": "Todavía no tienes ningún pago que gestionar.",
+        "muitas": "Demasiadas solicitudes. Inténtalo dentro de una hora.",
+        "sessao": "La sesión ha terminado. Vuelve a entrar.",
+        "falhou": "No se ha podido abrir el pago. Inténtalo más tarde."
+      }
     }
   },
   "painel": {
@@ -579,7 +623,8 @@
       "licenca": "Licencia",
       "equipa": "Equipo",
       "pcs": "Mis PC",
-      "admin": "Super Admin"
+      "admin": "Super Admin",
+      "plano": "Mi plan"
     },
     "paginas": {
       "sessoes": "Todas las sesiones",
@@ -601,7 +646,8 @@
       "utilizadores": "Usuarios",
       "pagamentos": "Pagos",
       "convites": "Invitaciones",
-      "paginaPublica": "Página pública"
+      "paginaPublica": "Página pública",
+      "plano": "Mi plan"
     },
     "planos": {
       "gratis": "Plan gratuito",

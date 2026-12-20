@@ -1,0 +1,92 @@
+// Pagamentos (passo 4.1): o site (servidor, com o JWT do piloto) pede o estado, um
+// pagamento no Stripe Checkout ou o portal do cliente. O plano NÃO muda aqui: só o webhook
+// o muda. Sem configuração (chave de teste, preços, endereço do site): "em preparação".
+
+import { formulario, localeCheckout, type Periodo, type Plano, type Precos, urlStripe } from "../_shared/stripe.ts";
+
+export interface Deps {
+  configurado: boolean;
+  precos: Precos;
+  site: string | null;
+  allow(id: string): Promise<boolean>;
+  podeComprar(userId: string): Promise<{ estado: string; pais: string | null }>;
+  cliente(userId: string): Promise<string | null>;
+  ligarCliente(userId: string, cliente: string): Promise<string>;
+  /** POST à API do Stripe; devolve o estado HTTP e o JSON. */
+  stripe(caminho: string, corpo: string, chaveIdempotencia?: string): Promise<{ status: number; json: unknown }>;
+}
+
+export type Resposta = { status: number; corpo: Record<string, unknown> };
+const LINGUAS = new Set(["pt", "br", "es", "en"]);
+const r = (status: number, corpo: Record<string, unknown>): Resposta => ({ status, corpo });
+
+export async function handle(user: { id: string; email: string | null } | null, body: unknown, deps: Deps): Promise<Resposta> {
+  if (!user) return r(401, { ok: false, erro: "sessao" });
+  const b = body && typeof body === "object" ? body as Record<string, unknown> : {};
+  const acao = b.acao;
+  if (acao === "estado") {
+    return r(200, {
+      ok: true, configurado: deps.configurado && !!deps.site, modo: "teste",
+      planos: { pro_mensal: !!deps.precos.pro_mensal, pro_anual: !!deps.precos.pro_anual },
+    });
+  }
+  if (acao !== "checkout" && acao !== "portal") return r(400, { ok: false, erro: "pedido" });
+  const lang = typeof b.lang === "string" && LINGUAS.has(b.lang) ? b.lang : null;
+  if (!lang) return r(400, { ok: false, erro: "pedido" });
+  if (!deps.configurado || !deps.site) return r(503, { ok: false, erro: "em_preparacao" });
+  if (!(await deps.allow(user.id))) return r(429, { ok: false, erro: "muitas" });
+  const voltar = `${deps.site}/${lang}/conta/plano`;
+
+  if (acao === "portal") {
+    const cliente = await deps.cliente(user.id);
+    if (!cliente) return r(404, { ok: false, erro: "sem_cliente" });
+    const res = await deps.stripe("/v1/billing_portal/sessions", formulario({ customer: cliente, return_url: voltar, locale: localeCheckout(lang) }));
+    const url = urlStripe((res.json as Record<string, unknown> | null)?.url);
+    return res.status === 200 && url ? r(200, { ok: true, url }) : r(502, { ok: false, erro: "stripe" });
+  }
+
+  // Checkout. O Plano Equipa chega no passo 4.4.
+  const plano = b.plano as Plano;
+  const periodo = b.periodo as Periodo;
+  if (plano !== "pro" || (periodo !== "mensal" && periodo !== "anual")) return r(400, { ok: false, erro: "plano" });
+  const preco = deps.precos[`${plano}_${periodo}`];
+  if (!preco) return r(503, { ok: false, erro: "em_preparacao" });
+  const pode = await deps.podeComprar(user.id);
+  if (pode.estado === "ja_tem") return r(409, { ok: false, erro: "ja_tem" });
+  if (pode.estado === "pais") return r(403, { ok: false, erro: "pais" });
+  if (pode.estado !== "ok") return r(403, { ok: false, erro: "perfil" });
+
+  let cliente = await deps.cliente(user.id);
+  if (!cliente) {
+    const res = await deps.stripe("/v1/customers", formulario({
+      email: user.email ?? undefined,
+      "metadata[user_id]": user.id,
+      "address[country]": pode.pais ?? undefined,
+      "preferred_locales[0]": localeCheckout(lang),
+    }), `lapsmate-cliente-${user.id}`);
+    const id = (res.json as Record<string, unknown> | null)?.id;
+    if (res.status !== 200 || typeof id !== "string" || !/^cus_[A-Za-z0-9]{1,250}$/.test(id)) {
+      return r(502, { ok: false, erro: "stripe" });
+    }
+    cliente = await deps.ligarCliente(user.id, id);
+  }
+  const res = await deps.stripe("/v1/checkout/sessions", formulario({
+    mode: "subscription",
+    customer: cliente,
+    client_reference_id: user.id,
+    "line_items[0][price]": preco,
+    "line_items[0][quantity]": 1,
+    "subscription_data[metadata][user_id]": user.id,
+    "metadata[user_id]": user.id,
+    "automatic_tax[enabled]": true,
+    "customer_update[address]": "auto",
+    "customer_update[name]": "auto",
+    billing_address_collection: "required",
+    "tax_id_collection[enabled]": true,
+    locale: localeCheckout(lang),
+    success_url: `${voltar}?pagamento=ok`,
+    cancel_url: `${voltar}?pagamento=cancelado`,
+  }));
+  const url = urlStripe((res.json as Record<string, unknown> | null)?.url);
+  return res.status === 200 && url ? r(200, { ok: true, url }) : r(502, { ok: false, erro: "stripe" });
+}

@@ -1,0 +1,170 @@
+// Stripe (passo 4.1): lógica sem rede, testada em Node e usada nas funções `pagamentos` e
+// `stripe-webhook` (Deno). Sem SDK: a assinatura verifica-se com Web Crypto e a API chama-se
+// com fetch (pedidos x-www-form-urlencoded, como a documentação do Stripe).
+
+export type Plano = "pro" | "equipa";
+export type Periodo = "mensal" | "anual";
+export type Estado = "ativa" | "teste" | "pagamento_falhou" | "cancelada";
+
+export type Precos = Partial<Record<`${Plano}_${Periodo}`, string>>;
+
+export type ConfigStripe = {
+  chave: string;
+  segredoWebhook: string | null;
+  precos: Precos;
+};
+
+const PRECO = /^price_[A-Za-z0-9]{1,250}$/;
+
+/** Só chaves de TESTE por agora (decisão: nada se cobra até o Diogo ligar o modo real). */
+export function chaveTeste(v: string | undefined | null): string | null {
+  return typeof v === "string" && /^(sk|rk)_test_[A-Za-z0-9]{10,250}$/.test(v) ? v : null;
+}
+
+export function segredoWebhook(v: string | undefined | null): string | null {
+  return typeof v === "string" && /^whsec_[A-Za-z0-9+/=]{10,250}$/.test(v) ? v : null;
+}
+
+export function lerPrecos(env: (k: string) => string | undefined): Precos {
+  const p: Precos = {};
+  for (const plano of ["pro", "equipa"] as const) {
+    for (const periodo of ["mensal", "anual"] as const) {
+      const v = env(`STRIPE_PRECO_${plano.toUpperCase()}_${periodo.toUpperCase()}`);
+      if (v && PRECO.test(v)) p[`${plano}_${periodo}`] = v;
+    }
+  }
+  return p;
+}
+
+/** Plano e período de um preço configurado (null se o preço não é nosso). */
+export function planoDoPreco(preco: unknown, precos: Precos): { plano: Plano; periodo: Periodo } | null {
+  if (typeof preco !== "string") return null;
+  for (const [k, v] of Object.entries(precos)) {
+    if (v === preco) {
+      const [plano, periodo] = k.split("_") as [Plano, Periodo];
+      return { plano, periodo };
+    }
+  }
+  return null;
+}
+
+/** Estado do Stripe → o nosso. `incomplete` (primeiro pagamento por acabar) não conta. */
+export function estadoDoStripe(s: unknown): Estado | null {
+  switch (s) {
+    case "active": return "ativa";
+    case "trialing": return "teste";
+    case "past_due":
+    case "unpaid": return "pagamento_falhou";
+    case "canceled":
+    case "incomplete_expired":
+    case "paused": return "cancelada";
+    default: return null;
+  }
+}
+
+const ID = (prefixo: string) => new RegExp(`^${prefixo}_[A-Za-z0-9]{1,250}$`);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export type Subscricao = {
+  id: string;
+  cliente: string;
+  estadoStripe: string;
+  preco: string | null;
+  quantidade: number;
+  renovaEm: string | null;
+  cancelarNoFim: boolean;
+  userId: string | null;
+};
+
+/** Lê os campos que usamos de uma subscrição do Stripe (null se a forma não serve). */
+export function lerSubscricao(o: unknown): Subscricao | null {
+  if (!o || typeof o !== "object") return null;
+  const s = o as Record<string, unknown>;
+  if (s.object !== "subscription" || typeof s.id !== "string" || !ID("sub").test(s.id)) return null;
+  const cliente = typeof s.customer === "string" ? s.customer
+    : s.customer && typeof s.customer === "object" ? (s.customer as Record<string, unknown>).id : null;
+  if (typeof cliente !== "string" || !ID("cus").test(cliente)) return null;
+  if (typeof s.status !== "string") return null;
+  const itens = (s.items as { data?: unknown[] } | undefined)?.data;
+  const item = Array.isArray(itens) && itens.length === 1 ? itens[0] as Record<string, unknown> : null;
+  const preco = item && item.price && typeof item.price === "object"
+    ? (item.price as Record<string, unknown>).id : null;
+  const quantidade = item && Number.isInteger(item.quantity) ? item.quantity as number : 1;
+  // Fim do período: na API nova está em cada item; nas antigas, na subscrição.
+  const fim = typeof item?.current_period_end === "number" ? item.current_period_end
+    : typeof s.current_period_end === "number" ? s.current_period_end : null;
+  const meta = s.metadata && typeof s.metadata === "object" ? s.metadata as Record<string, unknown> : {};
+  const userId = typeof meta.user_id === "string" && UUID.test(meta.user_id) ? meta.user_id : null;
+  return {
+    id: s.id,
+    cliente,
+    estadoStripe: s.status,
+    preco: typeof preco === "string" ? preco : null,
+    quantidade,
+    renovaEm: fim ? new Date(fim * 1000).toISOString() : null,
+    cancelarNoFim: s.cancel_at_period_end === true,
+    userId,
+  };
+}
+
+// ---------------------------------------------------------------------------------------
+// Assinatura do webhook: cabeçalho "Stripe-Signature: t=<segundos>,v1=<hex>[,v1=...]";
+// HMAC-SHA256 de "<t>.<corpo>" com o segredo whsec_ (o segredo inteiro, como texto).
+
+function hexDe(b: ArrayBuffer): string {
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+/** Comparação em tempo constante (para o mesmo comprimento). */
+function iguais(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+export async function assinar(corpo: string, t: number, segredo: string): Promise<string> {
+  const chave = await crypto.subtle.importKey("raw", new TextEncoder().encode(segredo),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hexDe(await crypto.subtle.sign("HMAC", chave, new TextEncoder().encode(`${t}.${corpo}`)));
+}
+
+/** true se a assinatura é válida e recente (tolerância em segundos, por omissão 5 min). */
+export async function assinaturaValida(corpo: string, cabecalho: string | null, segredo: string,
+  agoraS: number, tolerancia = 300): Promise<boolean> {
+  if (!cabecalho || cabecalho.length > 2000) return false;
+  let t: number | null = null;
+  const v1: string[] = [];
+  for (const parte of cabecalho.split(",")) {
+    const [k, v] = parte.split("=", 2).map((x) => x?.trim());
+    if (k === "t" && /^\d{1,12}$/.test(v ?? "")) t = Number(v);
+    if (k === "v1" && /^[0-9a-f]{64}$/.test(v ?? "")) v1.push(v!);
+  }
+  if (t === null || v1.length === 0 || Math.abs(agoraS - t) > tolerancia) return false;
+  const esperado = await assinar(corpo, t, segredo);
+  return v1.some((v) => iguais(v, esperado));
+}
+
+/** Corpo x-www-form-urlencoded com chaves aninhadas (a[b][c]=v), como a API do Stripe. */
+export function formulario(dados: Record<string, string | number | boolean | null | undefined>): string {
+  const u = new URLSearchParams();
+  for (const [k, v] of Object.entries(dados)) if (v !== null && v !== undefined) u.append(k, String(v));
+  return u.toString();
+}
+
+/** Língua do Checkout a partir da do site. */
+export function localeCheckout(lang: string): string {
+  return ({ pt: "pt", br: "pt-BR", es: "es", en: "en-GB" } as Record<string, string>)[lang] ?? "auto";
+}
+
+/** Só se aceita um endereço do Stripe para onde mandar o piloto. */
+export function urlStripe(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  try {
+    const u = new URL(v);
+    return u.protocol === "https:" && (u.hostname === "checkout.stripe.com" || u.hostname === "billing.stripe.com")
+      ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}

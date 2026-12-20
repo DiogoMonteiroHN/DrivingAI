@@ -166,6 +166,7 @@ export const es: TextosLegais = {
             "ViaCEP: recibe solo el CEP, para validar la dirección en Brasil.",
             "Anthropic: genera las respuestas del debrief; recibe los datos de la sesión, las decisiones de debriefs anteriores en el mismo circuito, el estado de tus programas de entrenamiento (con fechas) y la conversación, sin tu nombre ni tu correo.",
             "ElevenLabs: genera la voz del ingeniero (en los planes de pago); recibe solo el texto que hay que decir.",
+            "Stripe: gestiona los pagos de las suscripciones (de momento solo en modo de prueba, sin cobros); recibe tu correo, el país y lo que escribas en el pago (nombre, dirección de facturación y tarjeta). Nosotros no vemos el número de la tarjeta: solo guardamos el plan, el estado, las fechas y los identificadores de Stripe.",
             "El proveedor de tu navegador (por ejemplo, Google en Chrome), si usas el micrófono en el debrief: es el navegador quien convierte tu voz en texto, y puede enviarla a su proveedor. Nosotros solo recibimos el texto que decidas enviar.",
           ],
           "Algunos de estos proveedores pueden tratar datos fuera del Espacio Económico Europeo; en esos casos se aplican las garantías previstas en el RGPD (decisiones de adecuación o cláusulas contractuales tipo). [POR CONFIRMAR: contrato de encargo de tratamiento y garantías de cada proveedor.]",

@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**19 de 63 passos feitos** · 29 em curso · 15 por fazer · progresso médio **65%** (média simples: todos os passos pesam o mesmo).
+**19 de 63 passos feitos** · 29 em curso · 15 por fazer · progresso médio **66%** (média simples: todos os passos pesam o mesmo).
 
-`█████████████░░░░░░░` 65%
+`█████████████░░░░░░░` 66%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -18,7 +18,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 83% |
 | 2 · Cloud e painel | 4/8 | `█████████░` 93% |
 | 3 · Engenheiro com IA | 0/14 | `█████░░░░░` 53% |
-| 4 · Venda | 0/10 | `███░░░░░░░` 27% |
+| 4 · Venda | 0/10 | `███░░░░░░░` 30% |
 | 5 · Mais jogos | 0/4 | `░░░░░░░░░░` 0% |
 | 6 · Línguas e vozes | 1/7 | `█████████░` 87% |
 
@@ -42,7 +42,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Resumo por voz no fim da sessão** (95%) — Resumo por voz no fim da sessão (#71, #77) dito com a ElevenLabs nos planos pagos (#88; voz do Windows no grátis ou sem rede). Falta: o Diogo escolher as vozes da ElevenLabs e configurar a chave no servidor
 - 🔄 **Cansaço e concentração** (92%) — Sugestão de pausa (#82); variação dita entre 0,3 e 3,0 s (#102), com as gravações nas 4 línguas (#103). "Em ritmo": não interrompe com conselhos pequenos (#163). Microsetores e pontos de travagem mais irregulares, com a frase gravada sem número (#185). Falta: saídas de pista; afinar os limites com sessões reais
 - 🔄 **Plano de corrida antes de começar** (80%) — Plano de corrida antes da partida (#151): voltas, janela de paragem do jogo, previsão de chuva com plano B e temperatura da pista; dito parado na grelha, cortado se a partida começar. Em pista (#189): janela aberta, última volta da janela, Safety Car e chuva (intermédios), com as frases gravadas nas 4 línguas (#183). Falta: desgaste dos treinos, combustível; confirmar no jogo a janela depois de uma paragem
-- 🔄 **Stripe; faturação; Super Admin** (10%) — Super Admin criado (o Diogo, com 2FA) pela página de arranque, que se fecha sozinha (#96). Falta: Stripe; faturação; validação fiscal na compra
+- 🔄 **Stripe; faturação; Super Admin** (40%) — Super Admin criado (#96). Pagamentos com o Stripe em modo de teste: página O meu plano, Checkout e portal, webhook assinado e idempotente como única fonte do plano (4.1). Falta: o Diogo configurar o Stripe; preços; faturação certificada; validação fiscal; página das anomalias no Super Admin
 - 🔄 **Site de vendas (4 línguas; claro/escuro; cookies; pixels)** (70%) — Publicado na Vercel ligado ao Supabase; entrar, 2FA, registo, ligar o PC; design novo em todas as páginas da conta e do Super Admin pela sessão de design: Hub, Sessões, Progresso, Equipa, Licença, Desafios, PCs, Voz, Relatórios e detalhe da sessão (#113, #116, #137, #141–#144); sino e novidades; cartão público da licença (#158); biblioteca de setups com partilhar, copiar e avaliar (#169, #178). Falta: domínio; preços; páginas legais; cookies e pixels
 - 🔄 **Convites e cartões para partilhar** (50%) — Link de convite por piloto, registo de quem convidou (só a contagem é visível) e cartão da licença em 4:5 e 9:16 com o link. Falta: recompensas (com os pagamentos), QR, cartões de feitos
 - 🔄 **Página pública: classificações e setups** (60%) — Página do piloto com o que ele escolhe (melhor/última volta, datas, licença, país, pistas), classificações por jogo, pista e condição; biblioteca de setups já existia (#169, #178). Falta: verificar os tempos; filtros por nível e carro; evolução do mês
@@ -120,7 +120,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 | | Passo | O quê | % | Notas / o que falta |
 |---|---|---|---|---|
-| 🔄 | 1 | Stripe; faturação; Super Admin | 10 | Super Admin criado (o Diogo, com 2FA) pela página de arranque, que se fecha sozinha (#96). Falta: Stripe; faturação; validação fiscal na compra |
+| 🔄 | 1 | Stripe; faturação; Super Admin | 40 | Super Admin criado (#96). Pagamentos com o Stripe em modo de teste: página O meu plano, Checkout e portal, webhook assinado e idempotente como única fonte do plano (4.1). Falta: o Diogo configurar o Stripe; preços; faturação certificada; validação fiscal; página das anomalias no Super Admin |
 | 🔄 | 2 | Site de vendas (4 línguas; claro/escuro; cookies; pixels) | 70 | Publicado na Vercel ligado ao Supabase; entrar, 2FA, registo, ligar o PC; design novo em todas as páginas da conta e do Super Admin pela sessão de design: Hub, Sessões, Progresso, Equipa, Licença, Desafios, PCs, Voz, Relatórios e detalhe da sessão (#113, #116, #137, #141–#144); sino e novidades; cartão público da licença (#158); biblioteca de setups com partilhar, copiar e avaliar (#169, #178). Falta: domínio; preços; páginas legais; cookies e pixels |
 | 🔄 | 3 | Convites e cartões para partilhar | 50 | Link de convite por piloto, registo de quem convidou (só a contagem é visível) e cartão da licença em 4:5 e 9:16 com o link. Falta: recompensas (com os pagamentos), QR, cartões de feitos |
 | ⬜ | 4 | Plano Equipa | 0 |  |
@@ -154,6 +154,13 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#222](https://github.com/DiogoMonteiroHN/DrivingAI/pull/222) — 4.5: acertos de texto da Conta B (PT-BR rankings, EN)
+- 2026-12-20 · [#217](https://github.com/DiogoMonteiroHN/DrivingAI/pull/217) — 4.5: página pública do piloto e classificações
+- 2026-12-20 · [#220](https://github.com/DiogoMonteiroHN/DrivingAI/pull/220) — Biblioteca: texto de privacidade volta a 'sem outros dados da tua conta' (#200 aplicado e conferido em produção)
+- 2026-12-20 · [#219](https://github.com/DiogoMonteiroHN/DrivingAI/pull/219) — Engenheiro de setup, parte 1: valores observados nos setups reais (3.2)
+- 2026-12-20 · [#218](https://github.com/DiogoMonteiroHN/DrivingAI/pull/218) — Textos do motor fora da pista nas 4 línguas (resumo, desafio, plano de corrida)
+- 2026-12-20 · [#216](https://github.com/DiogoMonteiroHN/DrivingAI/pull/216) — Novidades de 20/12 (noite) e progresso 6.4/6.5
+- 2026-12-20 · [#215](https://github.com/DiogoMonteiroHN/DrivingAI/pull/215) — EM-CURSO: Conta A marca 5.1 iRacing
 - 2026-12-20 · [#213](https://github.com/DiogoMonteiroHN/DrivingAI/pull/213) — EM-CURSO: 3.2 começa pelos limites observados
 - 2026-12-20 · [#212](https://github.com/DiogoMonteiroHN/DrivingAI/pull/212) — Progresso: 3.1 (#210), privacidade dos setups (#200), voz ES/EN (#206); EM-CURSO: 3.2 à espera de decisão
 - 2026-12-20 · [#206](https://github.com/DiogoMonteiroHN/DrivingAI/pull/206) — Voz ES-ES e EN-GB em pista (só frases gravadas)
@@ -187,10 +194,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#184](https://github.com/DiogoMonteiroHN/DrivingAI/pull/184) — Progresso 3.3 e 3.4; PLANO: como ficaram o debrief (Super Admin, voz) e os programas; EM-CURSO
 - 2026-12-20 · [#182](https://github.com/DiogoMonteiroHN/DrivingAI/pull/182) — IA do debrief configurada no Super Admin (3.3)
 - 2026-12-20 · [#179](https://github.com/DiogoMonteiroHN/DrivingAI/pull/179) — Programas de treinos livres no site (3.4)
-- 2026-12-20 · [#181](https://github.com/DiogoMonteiroHN/DrivingAI/pull/181) — Debrief por voz (3.3, parte 2)
-- 2026-12-20 · [#180](https://github.com/DiogoMonteiroHN/DrivingAI/pull/180) — Progresso: 2.8 (#168, #169, #178) e 3.11 em ritmo (#163); EM-CURSO sem o 2.8
-- 2026-12-20 · [#178](https://github.com/DiogoMonteiroHN/DrivingAI/pull/178) — Biblioteca: partilhar o setup de uma volta, copiar e avaliar (2.8)
-- 2026-12-20 · [#176](https://github.com/DiogoMonteiroHN/DrivingAI/pull/176) — Debrief com o engenheiro no site (3.3, parte 1: texto)
-- 2026-12-20 · [#168](https://github.com/DiogoMonteiroHN/DrivingAI/pull/168) — Setup da volta: ler o Car Setups e enviar com cada volta (2.8)
-- 2026-12-20 · [#172](https://github.com/DiogoMonteiroHN/DrivingAI/pull/172) — Vozes: correções de texto em EN-GB (31), PT-BR (37) e ES-ES (5), regravadas e verificadas
-- 2026-12-20 · [#165](https://github.com/DiogoMonteiroHN/DrivingAI/pull/165) — Site: link para o código no GitHub no rodapé da página inicial

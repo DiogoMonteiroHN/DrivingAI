@@ -100,6 +100,12 @@
 - Confirmar a regra da equipa (proposta já no esquema): os colegas veem as sessões e voltas feitas **enquanto equipa** (depois de os dois entrarem), nunca o histórico de antes nem o rádio.
 - Domínio do site: definir `SITE_URL` (hoje o site assume https://lapsmate.com) e `ORIGENS_PERMITIDAS` da função `registar`.
 
+- **Pagamentos (4.1), só em modo de teste:** sem isto a página "O meu plano" diz "em preparação" e nada se cobra.
+  1. No Stripe (modo de teste): criar o produto Pro com dois preços (mensal e anual) em euros; ligar o Stripe Tax e o Adaptive Pricing; configurar o portal do cliente (cancelar, mudar cartão, faturas).
+  2. Webhook no Stripe para `https://qudkjkowzydkkswdezxt.supabase.co/functions/v1/stripe-webhook` com os eventos `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.paid` e `invoice.payment_failed`.
+  3. Nos segredos das funções do Supabase (Edge Functions → Secrets): `STRIPE_SECRET_KEY` (só `sk_test_…` ou `rk_test_…`: uma chave real é recusada), `STRIPE_WEBHOOK_SECRET` (`whsec_…`), `STRIPE_PRECO_PRO_MENSAL` e `STRIPE_PRECO_PRO_ANUAL` (`price_…`) e `SITE_URL` (ex.: `https://lapsmate.vercel.app`). Na Vercel não é preciso nada.
+  4. Decidir: preços; dias de teste grátis; se um pagamento em falta tira logo o Pro (hoje tira: só "ativa" e "em teste" contam) ou dá uns dias; faturação certificada (InvoiceXpress/Moloni/Vendus); tratamento fiscal no Brasil (contabilista). Antes de abrir a sério: atualizar os Termos §5 (preços, renovação, cancelamento, livre resolução).
+  5. Anomalias de pagamento (duas subscrições da mesma conta, cliente ligado a outra conta, país onde não vendemos, preço desconhecido) ficam na tabela `pagamentos_anomalias`; ainda não há página no Super Admin para as ver.
 - **Páginas legais (4.6):**
   - preencher Super Admin → Dados da empresa: nome legal, NIF, morada da sede, e-mail de contacto, e-mail de privacidade e entidade de resolução alternativa de litígios. Até lá, as páginas mostram `[NOME DA EMPRESA]`, etc.;
   - revisão por um jurista dos Termos, da Privacidade e dos Cookies (as páginas dizem que são rascunho);

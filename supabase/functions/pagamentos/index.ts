@@ -1,0 +1,99 @@
+// Função do Supabase (Deno): POST /functions/v1/pagamentos, chamada pelo SERVIDOR do site
+// com o JWT do piloto (nunca pelo browser diretamente). Corpo: {acao: "estado"} ou
+// {acao: "checkout", plano: "pro", periodo: "mensal"|"anual", lang} ou {acao: "portal", lang}.
+// Ambiente (segredos da função): STRIPE_SECRET_KEY (só sk_test_/rk_test_), STRIPE_PRECO_*
+// (price_...), SITE_URL (https://...). O Supabase põe SUPABASE_URL, SUPABASE_ANON_KEY e
+// SUPABASE_SERVICE_ROLE_KEY.
+
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { chaveTeste, lerPrecos } from "../_shared/stripe.ts";
+import { handle } from "./handler.ts";
+
+const URL_ = Deno.env.get("SUPABASE_URL");
+const ANON = Deno.env.get("SUPABASE_ANON_KEY");
+const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+const CHAVE = chaveTeste(Deno.env.get("STRIPE_SECRET_KEY"));
+const PRECOS = lerPrecos((k) => Deno.env.get(k));
+const SITE = (() => {
+  try {
+    const u = new URL(Deno.env.get("SITE_URL") ?? "");
+    return u.protocol === "https:" ? u.origin : null;
+  } catch {
+    return null;
+  }
+})();
+const SEM_SESSAO = { auth: { persistSession: false, autoRefreshToken: false } };
+const admin = URL_ && SERVICE ? createClient(URL_, SERVICE, SEM_SESSAO) : null;
+
+// Limite por instância (as funções reiniciam): trava pedidos em série ao Stripe.
+const pedidos = new Map<string, number[]>();
+function permitir(id: string): boolean {
+  const agora = Date.now();
+  if (pedidos.size > 10_000) pedidos.clear();
+  const t = (pedidos.get(id) ?? []).filter((x) => agora - x < 3_600_000);
+  t.push(agora);
+  pedidos.set(id, t);
+  return t.length <= 20;
+}
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return json(405, { ok: false });
+  if (!URL_ || !ANON || !admin) return json(500, { ok: false, erro: "configuracao" });
+  if (Number(req.headers.get("Content-Length") ?? "0") > 4_000) return json(413, { ok: false });
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!token) return json(401, { ok: false, erro: "sessao" });
+  const asUser = createClient(URL_, ANON, { ...SEM_SESSAO, global: { headers: { Authorization: `Bearer ${token}` } } });
+  const { data: u, error } = await asUser.auth.getUser(token);
+  if (error && (error.status ?? 0) >= 500) return json(503, { ok: false, erro: "contas" });
+  const user = u?.user && !u.user.is_anonymous ? { id: u.user.id, email: u.user.email ?? null } : null;
+  const texto = await req.text();
+  if (texto.length > 4_000) return json(413, { ok: false });
+  let body: unknown = null;
+  try {
+    body = JSON.parse(texto);
+  } catch {
+    body = null;
+  }
+  const r = await handle(user, body, {
+    configurado: !!CHAVE,
+    precos: PRECOS,
+    site: SITE,
+    allow: (id) => Promise.resolve(permitir(id)),
+    async podeComprar(id) {
+      const { data, error } = await admin.rpc("pode_comprar", { p_user: id });
+      if (error) throw new Error(error.code ?? "rpc");
+      const linha = Array.isArray(data) ? data[0] : data;
+      return { estado: String(linha?.estado ?? "erro"), pais: typeof linha?.pais === "string" ? linha.pais : null };
+    },
+    async cliente(id) {
+      const { data, error } = await admin.rpc("cliente_stripe", { p_user: id });
+      if (error) throw new Error(error.code ?? "rpc");
+      return typeof data === "string" ? data : null;
+    },
+    async ligarCliente(id, cliente) {
+      const { data, error } = await admin.rpc("ligar_cliente_stripe", { p_user: id, p_customer: cliente });
+      if (error || typeof data !== "string") throw new Error(error?.code ?? "rpc");
+      return data;
+    },
+    async stripe(caminho, corpo, chave) {
+      const res = await fetch(`https://api.stripe.com${caminho}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${CHAVE}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+          ...(chave ? { "Idempotency-Key": chave } : {}),
+        },
+        body: corpo,
+        signal: AbortSignal.timeout(15_000),
+      });
+      return { status: res.status, json: await res.json().catch(() => null) };
+    },
+  }).catch((e) => {
+    console.error("pagamentos: falhou", e instanceof Error ? e.message.slice(0, 200) : "erro");
+    return { status: 500, corpo: { ok: false, erro: "falhou" } };
+  });
+  return json(r.status, r.corpo);
+});
