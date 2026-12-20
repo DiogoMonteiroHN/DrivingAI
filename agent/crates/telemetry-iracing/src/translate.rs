@@ -1,0 +1,365 @@
+//! Tradução de cada amostra do iRacing para os pacotes do `telemetry-f1` que o pipeline já
+//! lê (voltas por distância, microssetores, regras, voz): `LapData`, `CarTelemetry`,
+//! `Session` e alguns `Event`. O carro do piloto vai sempre no índice 0.
+//!
+//! O que o iRacing não publica ao vivo não se inventa: não há posição no mundo (sem mapa da
+//! pista), nem pacotes de setup, nem botões "UDP Action" (o botão para falar no iRacing
+//! precisa de ler o volante diretamente, ainda por fazer).
+//!
+//! ⚠️ Escrito a partir da documentação do iRacing SDK, sem o simulador: o que está marcado
+//! "a confirmar" só se confirma com o jogo real (voltas de reconhecimento).
+
+use drivingai_telemetry_f1::{
+    CarTelemetry, Event, Header, LapData, MAX_CARS, PACKET_FORMAT_2026, Packet, PacketCarTelemetry,
+    PacketEvent, PacketId, PacketLapData, PacketSession,
+};
+
+use crate::irsdk::Frame;
+use crate::session_info::SessionInfo;
+
+/// `irsdk_TrkLoc`
+const TRK_OFF_TRACK: i32 = 0;
+const TRK_IN_PIT_STALL: i32 = 1;
+/// `irsdk_SessionState`
+const STATE_RACING: i32 = 4;
+const STATE_CHECKERED: i32 = 5;
+const STATE_COOL_DOWN: i32 = 6;
+/// `irsdk_Flags`: amarela de pista inteira (o "Safety Car" do iRacing).
+const FLAG_CAUTION: u32 = 0x0000_4000;
+const FLAG_CAUTION_WAVING: u32 = 0x0000_8000;
+
+/// Tipos de sessão no formato do F1 (ver `SessionKind::from_f1`).
+const F1_PRACTICE: u8 = 1;
+const F1_QUALIFYING: u8 = 5;
+const F1_RACE: u8 = 15;
+
+/// O F1 manda o pacote de sessão 2 vezes por segundo; aqui igual (a 60 Hz, de 30 em 30).
+const SESSION_EVERY_TICKS: u32 = 30;
+
+/// Tipo de sessão do iRacing → número de sessão do F1. Desconhecido: 0.
+pub fn session_type(kind: &str) -> u8 {
+    let k = kind.to_ascii_lowercase();
+    if k.contains("race") {
+        F1_RACE
+    } else if k.contains("qualify") {
+        F1_QUALIFYING
+    } else if k.contains("practice") || k.contains("testing") || k.contains("warmup") {
+        F1_PRACTICE
+    } else {
+        0
+    }
+}
+
+/// `TrackWetness` (`irsdk_TrackWetness`, 0 desconhecido, 1 seca … 7 extremamente molhada)
+/// → tempo do F1 (0 limpo, 3 chuva fraca, 4 chuva forte). Molhado ≠ a chover, mas é o que
+/// muda a aderência (a confirmar com o jogo real).
+pub fn weather_from_wetness(wetness: Option<i32>, declared_wet: bool) -> u8 {
+    match wetness {
+        Some(3..=4) => 3,
+        Some(5..=7) => 4,
+        Some(_) => 0,
+        None if declared_wet => 3,
+        None => 0,
+    }
+}
+
+/// O que o pipeline precisa de saber da fonte para guardar as voltas na cloud: ids do jogo,
+/// nunca nomes (os nomes atribuem-se na cloud).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Identity {
+    /// `pista:<TrackID>`
+    pub track: Option<String>,
+    /// `carro:<CarID>`
+    pub car: Option<String>,
+}
+
+#[derive(Debug, Default)]
+pub struct Translator {
+    frames: u32,
+    session_uid: u64,
+    state: Option<i32>,
+    lap: Option<i32>,
+    lap_invalid: bool,
+    incidents_at_lap_start: Option<i32>,
+    pit_stops: u8,
+    in_stall: bool,
+    /// Corrida: a bandeira de xadrez já saiu e o piloto cruzou a meta depois dela.
+    checkered_seen: bool,
+    finished: bool,
+}
+
+/// Hash FNV-1a (estável entre versões, ao contrário do `DefaultHasher`).
+fn fnv(parts: &[i64]) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for p in parts {
+        for b in p.to_le_bytes() {
+            h ^= u64::from(b);
+            h = h.wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    h.max(1)
+}
+
+fn ms(seconds: Option<f32>) -> u32 {
+    seconds.filter(|s| *s > 0.0).map_or(0, |s| {
+        (f64::from(s) * 1000.0).round().min(f64::from(u32::MAX)) as u32
+    })
+}
+
+fn clamp_i8(v: Option<f32>) -> i8 {
+    v.map_or(0, |t| t.round().clamp(-128.0, 127.0) as i8)
+}
+
+impl Translator {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Ids da pista e do carro para a cloud.
+    pub fn identity(info: &SessionInfo) -> Identity {
+        Identity {
+            track: info.track_id.map(|t| format!("pista:{t}")),
+            car: info.player_car_id.map(|c| format!("carro:{c}")),
+        }
+    }
+
+    fn header(&self, id: PacketId, time_s: f32) -> Header {
+        Header {
+            packet_format: PACKET_FORMAT_2026,
+            game_year: 0,
+            game_major_version: 0,
+            game_minor_version: 0,
+            packet_version: 1,
+            packet_id: id as u8,
+            session_uid: self.session_uid,
+            session_time: time_s,
+            frame_identifier: self.frames,
+            overall_frame_identifier: self.frames,
+            player_car_index: 0,
+            secondary_player_car_index: 255,
+        }
+    }
+
+    /// Traduz uma amostra nova. Devolve os pacotes por ordem (sessão e eventos primeiro).
+    pub fn frame(&mut self, f: &Frame<'_>, info: &SessionInfo) -> Vec<Packet> {
+        let mut out = Vec::with_capacity(4);
+        let session_num = f.i32("SessionNum").unwrap_or(0);
+        let uid = fnv(&[
+            info.session_id.unwrap_or(0),
+            info.subsession_id.unwrap_or(0),
+            i64::from(session_num),
+            i64::from(f.i32("SessionUniqueID").unwrap_or(0)),
+            info.track_id.unwrap_or(0),
+        ]);
+        if uid != self.session_uid {
+            // Sessão nova: o tracker do pipeline vê o UID mudar e começa do zero.
+            *self = Self {
+                session_uid: uid,
+                ..Self::default()
+            };
+        }
+        self.frames = self.frames.wrapping_add(1);
+        let time_s = f.f32("SessionTime").unwrap_or(0.0);
+        let entry = info.session(session_num);
+        let kind = entry.map_or(0, |e| session_type(&e.kind));
+        let race = kind == F1_RACE;
+
+        // Eventos: mudanças do estado da sessão.
+        let state = f.i32("SessionState");
+        if let Some(st) = state
+            && self.state != Some(st)
+        {
+            let before = self.state.unwrap_or(0);
+            let ev = match st {
+                STATE_RACING if race && before < STATE_RACING => Some(Event::LightsOut),
+                STATE_CHECKERED if race => Some(Event::ChequeredFlag),
+                STATE_COOL_DOWN if self.state.is_some() => Some(Event::SessionEnded),
+                _ => None,
+            };
+            if st >= STATE_CHECKERED && race {
+                self.checkered_seen = true;
+            }
+            self.state = Some(st);
+            if let Some(event) = ev {
+                out.push(Packet::Event(PacketEvent {
+                    header: self.header(PacketId::Event, time_s),
+                    event,
+                }));
+            }
+        }
+
+        let flags = f.u32_bits("SessionFlags").unwrap_or(0);
+        let track_len = info.track_length_m.unwrap_or(0.0);
+        if self.frames % SESSION_EVERY_TICKS == 1 {
+            let wet = weather_from_wetness(
+                f.i32("TrackWetness"),
+                f.bool("WeatherDeclaredWet").unwrap_or(false),
+            );
+            out.push(Packet::Session(Box::new(PacketSession {
+                header: self.header(PacketId::Session, time_s),
+                weather: wet,
+                track_temperature: clamp_i8(f.f32("TrackTempCrew").or_else(|| f.f32("TrackTemp"))),
+                air_temperature: clamp_i8(f.f32("AirTemp")),
+                total_laps: entry
+                    .and_then(|e| e.laps)
+                    .and_then(|l| u8::try_from(l).ok())
+                    .unwrap_or(0),
+                track_length_m: track_len.round().clamp(0.0, f32::from(u16::MAX)) as u16,
+                session_type: kind,
+                // O id da pista do iRacing não cabe aqui: vai na identidade da fonte.
+                track_id: -1,
+                formula: 0,
+                session_time_left_s: f
+                    .f32("SessionTimeRemain")
+                    .map_or(0, |t| t.clamp(0.0, f32::from(u16::MAX)) as u16),
+                session_duration_s: 0,
+                pit_speed_limit_kmh: 0,
+                game_paused: false,
+                is_spectating: false,
+                marshal_zones: Vec::new(),
+                safety_car_status: u8::from(flags & (FLAG_CAUTION | FLAG_CAUTION_WAVING) != 0),
+                network_game: info.subsession_id.is_some_and(|s| s > 0),
+                weather_forecast: Vec::new(),
+                ai_difficulty: 0,
+                pit_stop_window_ideal_lap: 0,
+                pit_stop_window_latest_lap: 0,
+                steering_assist: 0,
+                braking_assist: 0,
+                gearbox_assist: 0,
+                dynamic_racing_line: 0,
+                game_mode: 0,
+                rule_set: 0,
+                corner_cutting_stringency: 0,
+                parc_ferme_rules: false,
+                sector2_start_m: 0.0,
+                sector3_start_m: 0.0,
+                active_aero_track_status: 0,
+                active_aero_zones_full: Vec::new(),
+                active_aero_zones_partial: Vec::new(),
+                drs_zones: Vec::new(),
+                anti_lock_brakes_assist: false,
+                traction_control_assist: 0,
+            })));
+        }
+
+        // Telemetria do carro.
+        let mut car = CarTelemetry {
+            speed_kmh: f.f32("Speed").map_or(0, |v| {
+                (v * 3.6).round().clamp(0.0, f32::from(u16::MAX)) as u16
+            }),
+            throttle: f.f32("Throttle").unwrap_or(0.0).clamp(0.0, 1.0),
+            brake: f.f32("Brake").unwrap_or(0.0).clamp(0.0, 1.0),
+            steer: 0.0,
+            gear: f
+                .i32("Gear")
+                .map_or(0, |g| g.clamp(-1, i32::from(i8::MAX)) as i8),
+            engine_rpm: f
+                .f32("RPM")
+                .map_or(0, |r| r.round().clamp(0.0, f32::from(u16::MAX)) as u16),
+            ..CarTelemetry::default()
+        };
+        // Ângulo do volante (rad, positivo = esquerda, a confirmar) → -1 (esquerda) … 1.
+        if let (Some(a), Some(max)) = (f.f32("SteeringWheelAngle"), f.f32("SteeringWheelAngleMax"))
+            && max > 0.0
+        {
+            car.steer = (-a / max).clamp(-1.0, 1.0);
+        }
+        let mut cars = [CarTelemetry::default(); MAX_CARS];
+        cars[0] = car;
+        out.push(Packet::CarTelemetry(Box::new(PacketCarTelemetry {
+            header: self.header(PacketId::CarTelemetry, time_s),
+            cars,
+            mfd_panel_index: 255,
+            mfd_panel_index_secondary: 255,
+            suggested_gear: 0,
+        })));
+
+        // Volta e posição na volta.
+        let on_track = f.bool("IsOnTrack").unwrap_or(false);
+        let in_garage = f.bool("IsInGarage").unwrap_or(false);
+        let on_pit_road = f.bool("OnPitRoad").unwrap_or(false);
+        let surface = f.i32("PlayerTrackSurface");
+        let incidents = f.i32("PlayerCarMyIncidentCount");
+        let lap = f.i32("Lap").unwrap_or(0).max(0);
+        if self.lap != Some(lap) {
+            if self.checkered_seen && self.lap.is_some_and(|l| lap > l) {
+                self.finished = true;
+            }
+            self.lap = Some(lap);
+            self.lap_invalid = false;
+            self.incidents_at_lap_start = incidents;
+        }
+        // Volta que não conta (a confirmar com o jogo real): fora de pista ou um incidente
+        // do piloto durante a volta.
+        if on_track
+            && (surface == Some(TRK_OFF_TRACK)
+                || incidents
+                    .zip(self.incidents_at_lap_start)
+                    .is_some_and(|(n, a)| n > a))
+        {
+            self.lap_invalid = true;
+        }
+        let stall = on_track && surface == Some(TRK_IN_PIT_STALL);
+        if stall && !self.in_stall && race {
+            self.pit_stops = self.pit_stops.saturating_add(1);
+        }
+        self.in_stall = stall;
+        let lap_dist = f.f32("LapDist").filter(|_| on_track).unwrap_or(-1.0);
+        let completed = f.i32("LapCompleted").unwrap_or(lap - 1).max(0);
+        let mut me = LapData {
+            last_lap_time_ms: ms(f.f32("LapLastLapTime")),
+            current_lap_time_ms: ms(f.f32("LapCurrentLapTime")),
+            lap_distance_m: lap_dist,
+            total_distance_m: if on_track && lap_dist >= 0.0 {
+                completed as f32 * track_len + lap_dist
+            } else {
+                f32::NAN
+            },
+            car_position: f
+                .i32("PlayerCarPosition")
+                .map_or(0, |p| p.clamp(0, 255) as u8),
+            current_lap_num: (lap & 0xFF) as u8,
+            pit_status: if stall { 2 } else { u8::from(on_pit_road) },
+            num_pit_stops: self.pit_stops,
+            current_lap_invalid: self.lap_invalid,
+            // 0 = garagem, 4 = em pista (o F1 tem também volta de saída/entrada).
+            driver_status: if on_track && !in_garage { 4 } else { 0 },
+            // 2 = ativo, 3 = terminou (o piloto cruzou a meta depois da bandeira de xadrez).
+            result_status: if self.finished { 3 } else { 2 },
+            pit_lane_timer_active: on_pit_road,
+            ..LapData::default()
+        };
+        if !me.total_distance_m.is_finite() {
+            me.total_distance_m = 0.0;
+        }
+        let mut laps = [LapData::default(); MAX_CARS];
+        laps[0] = me;
+        // Outros carros em pista (só o estado, para a licença contar adversários).
+        let player = info.player_car_idx.and_then(|p| usize::try_from(p).ok());
+        let mut slot = 1;
+        for j in 0..f.count("CarIdxTrackSurface") {
+            if slot >= MAX_CARS {
+                break;
+            }
+            if Some(j) == player
+                || info
+                    .pace_car_idx
+                    .iter()
+                    .any(|&p| usize::try_from(p).ok() == Some(j))
+            {
+                continue;
+            }
+            if f.i32_at("CarIdxTrackSurface", j).is_some_and(|s| s >= 0) {
+                laps[slot].result_status = 2;
+                slot += 1;
+            }
+        }
+        out.push(Packet::LapData(Box::new(PacketLapData {
+            header: self.header(PacketId::LapData, time_s),
+            cars: laps,
+            time_trial_pb_car_idx: 255,
+            time_trial_rival_car_idx: 255,
+        })));
+        out
+    }
+}

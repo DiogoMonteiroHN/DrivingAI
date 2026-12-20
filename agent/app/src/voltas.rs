@@ -51,13 +51,12 @@ pub(crate) fn condicao(c: Condition) -> &'static str {
 /// cloud, com a tabela oficial confirmada (nada de nomes inventados aqui).
 fn nova_sessao(v: &ClosedLap) -> NovaSessao {
     NovaSessao {
-        jogo: "f1-25".into(),
-        // A app lê o formato de telemetria 2026 (2026 Season Pack).
+        jogo: v.game.id().into(),
+        // F1 25: a app lê o formato de telemetria 2026 (2026 Season Pack). Nos outros jogos
+        // não há "ano das regras" no jogo: fica o ano da temporada em curso.
         ano_regras: 2026,
-        pista: v
-            .track_id
-            .map_or_else(|| "pista:?".into(), |id| format!("pista:{id}")),
-        carro: "f1".into(),
+        pista: v.track_key.clone().unwrap_or_else(|| "pista:?".into()),
+        carro: v.car_key.clone().unwrap_or_else(|| "carro:?".into()),
         tipo_sessao: tipo_sessao(v.session_kind).into(),
         condicoes: json!({ "inicio": condicao(v.condition) }),
     }

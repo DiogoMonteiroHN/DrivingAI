@@ -1242,3 +1242,58 @@ fn race_plan_is_followed_on_track_after_the_start() {
     treino[35] = 1;
     assert!(said_with(&mut p, &[lap_data(12, 100.0, 0, 0), treino], 0).is_empty());
 }
+
+#[test]
+fn closed_laps_say_which_game_and_track() {
+    let (mut p, _) = run(&[TRACK, TRACK, TRACK]);
+    p.flush_closed_laps();
+    let closed = p.take_closed_laps();
+    assert!(!closed.is_empty());
+    for c in &closed {
+        assert_eq!(c.game, Game::F1_25);
+        assert_eq!(c.track_key, c.track_id.map(|t| format!("pista:{t}")));
+        assert_eq!(c.car_key.as_deref(), Some("f1"));
+    }
+}
+
+#[test]
+fn other_games_use_the_ids_of_the_source() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.set_source(Source {
+        game: Game::IRacing,
+        track: Some("pista:524".into()),
+        car: Some("carro:132".into()),
+    });
+    // Os mesmos pacotes, já lidos (como o crate do iRacing os entrega).
+    let mut t = 0;
+    for lap in 1..=3u8 {
+        for step in 0..=400 {
+            let d = LEN * step as f32 / 400.0;
+            let ms = (step * 200) as u32;
+            let last = if lap > 1 { 80_000 } else { 0 };
+            for bytes in [
+                session(0, 25),
+                telemetry(200.0, 1.0, 0.0, 6, 0.0),
+                lap_data(lap, d, ms, last),
+            ] {
+                let packet = drivingai_telemetry_f1::parse(&bytes).unwrap();
+                p.on_packet(&packet, t);
+            }
+            t += 200;
+        }
+    }
+    p.flush_closed_laps();
+    let closed = p.take_closed_laps();
+    assert!(!closed.is_empty());
+    for c in &closed {
+        assert_eq!(c.game, Game::IRacing);
+        assert_eq!(
+            c.track_id, None,
+            "o id de pista do F1 não vale para o iRacing"
+        );
+        assert_eq!(c.track_key.as_deref(), Some("pista:524"));
+        assert_eq!(c.car_key.as_deref(), Some("carro:132"));
+    }
+    assert_eq!(p.track_now(), None, "desafios por pista: só no F1 25");
+    assert_eq!(Game::IRacing.id(), "iracing");
+}
