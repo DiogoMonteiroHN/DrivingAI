@@ -1,0 +1,683 @@
+# Catálogo de pedaços de voz do engenheiro — en-GB (English (UK)).
+# GERADO por scripts/voz/catalogo.py a partir de agent/voice/locales.yaml e
+# agent/voice/catalog/fontes/en-GB.yaml (editar lá, não aqui).
+lingua: en-GB
+modelo: gemini-3-1-flash-tts
+temperatura: 1.0
+voz:
+  voice_name: "Charon"
+  accent: "British (RP)"
+  style: "Newscaster"
+  pace: "Natural"
+scene: "Formula 1 team radio, calm British race engineer speaking to the driver in British English."
+frases:
+  - {id: corner.1, tipo: meio, texto: "Turn one,"}
+  - {id: corner.2, tipo: meio, texto: "Turn two,"}
+  - {id: corner.3, tipo: meio, texto: "Turn three,"}
+  - {id: corner.4, tipo: meio, texto: "Turn four,"}
+  - {id: corner.5, tipo: meio, texto: "Turn five,"}
+  - {id: corner.6, tipo: meio, texto: "Turn six,"}
+  - {id: corner.7, tipo: meio, texto: "Turn seven,"}
+  - {id: corner.8, tipo: meio, texto: "Turn eight,"}
+  - {id: corner.9, tipo: meio, texto: "Turn nine,"}
+  - {id: corner.10, tipo: meio, texto: "Turn ten,"}
+  - {id: corner.11, tipo: meio, texto: "Turn eleven,"}
+  - {id: corner.12, tipo: meio, texto: "Turn twelve,"}
+  - {id: corner.13, tipo: meio, texto: "Turn thirteen,"}
+  - {id: corner.14, tipo: meio, texto: "Turn fourteen,"}
+  - {id: corner.15, tipo: meio, texto: "Turn fifteen,"}
+  - {id: corner.16, tipo: meio, texto: "Turn sixteen,"}
+  - {id: corner.17, tipo: meio, texto: "Turn seventeen,"}
+  - {id: corner.18, tipo: meio, texto: "Turn eighteen,"}
+  - {id: corner.19, tipo: meio, texto: "Turn nineteen,"}
+  - {id: corner.20, tipo: meio, texto: "Turn twenty,"}
+  - {id: corner.21, tipo: meio, texto: "Turn twenty-one,"}
+  - {id: corner.22, tipo: meio, texto: "Turn twenty-two,"}
+  - {id: corner.23, tipo: meio, texto: "Turn twenty-three,"}
+  - {id: corner.24, tipo: meio, texto: "Turn twenty-four,"}
+  - {id: corner.25, tipo: meio, texto: "Turn twenty-five,"}
+  - {id: corner.26, tipo: meio, texto: "Turn twenty-six,"}
+  - {id: corner.27, tipo: meio, texto: "Turn twenty-seven,"}
+  - {id: corner.28, tipo: meio, texto: "Turn twenty-eight,"}
+  - {id: corner.29, tipo: meio, texto: "Turn twenty-nine,"}
+  - {id: corner.30, tipo: meio, texto: "Turn thirty,"}
+  - {id: corner.end.1, tipo: fim, texto: "turn one."}
+  - {id: corner.end.2, tipo: fim, texto: "turn two."}
+  - {id: corner.end.3, tipo: fim, texto: "turn three."}
+  - {id: corner.end.4, tipo: fim, texto: "turn four."}
+  - {id: corner.end.5, tipo: fim, texto: "turn five."}
+  - {id: corner.end.6, tipo: fim, texto: "turn six."}
+  - {id: corner.end.7, tipo: fim, texto: "turn seven."}
+  - {id: corner.end.8, tipo: fim, texto: "turn eight."}
+  - {id: corner.end.9, tipo: fim, texto: "turn nine."}
+  - {id: corner.end.10, tipo: fim, texto: "turn ten."}
+  - {id: corner.end.11, tipo: fim, texto: "turn eleven."}
+  - {id: corner.end.12, tipo: fim, texto: "turn twelve."}
+  - {id: corner.end.13, tipo: fim, texto: "turn thirteen."}
+  - {id: corner.end.14, tipo: fim, texto: "turn fourteen."}
+  - {id: corner.end.15, tipo: fim, texto: "turn fifteen."}
+  - {id: corner.end.16, tipo: fim, texto: "turn sixteen."}
+  - {id: corner.end.17, tipo: fim, texto: "turn seventeen."}
+  - {id: corner.end.18, tipo: fim, texto: "turn eighteen."}
+  - {id: corner.end.19, tipo: fim, texto: "turn nineteen."}
+  - {id: corner.end.20, tipo: fim, texto: "turn twenty."}
+  - {id: corner.end.21, tipo: fim, texto: "turn twenty-one."}
+  - {id: corner.end.22, tipo: fim, texto: "turn twenty-two."}
+  - {id: corner.end.23, tipo: fim, texto: "turn twenty-three."}
+  - {id: corner.end.24, tipo: fim, texto: "turn twenty-four."}
+  - {id: corner.end.25, tipo: fim, texto: "turn twenty-five."}
+  - {id: corner.end.26, tipo: fim, texto: "turn twenty-six."}
+  - {id: corner.end.27, tipo: fim, texto: "turn twenty-seven."}
+  - {id: corner.end.28, tipo: fim, texto: "turn twenty-eight."}
+  - {id: corner.end.29, tipo: fim, texto: "turn twenty-nine."}
+  - {id: corner.end.30, tipo: fim, texto: "turn thirty."}
+  - {id: corner.next.1, tipo: meio, texto: "Coming up, turn one,"}
+  - {id: corner.next.2, tipo: meio, texto: "Coming up, turn two,"}
+  - {id: corner.next.3, tipo: meio, texto: "Coming up, turn three,"}
+  - {id: corner.next.4, tipo: meio, texto: "Coming up, turn four,"}
+  - {id: corner.next.5, tipo: meio, texto: "Coming up, turn five,"}
+  - {id: corner.next.6, tipo: meio, texto: "Coming up, turn six,"}
+  - {id: corner.next.7, tipo: meio, texto: "Coming up, turn seven,"}
+  - {id: corner.next.8, tipo: meio, texto: "Coming up, turn eight,"}
+  - {id: corner.next.9, tipo: meio, texto: "Coming up, turn nine,"}
+  - {id: corner.next.10, tipo: meio, texto: "Coming up, turn ten,"}
+  - {id: corner.next.11, tipo: meio, texto: "Coming up, turn eleven,"}
+  - {id: corner.next.12, tipo: meio, texto: "Coming up, turn twelve,"}
+  - {id: corner.next.13, tipo: meio, texto: "Coming up, turn thirteen,"}
+  - {id: corner.next.14, tipo: meio, texto: "Coming up, turn fourteen,"}
+  - {id: corner.next.15, tipo: meio, texto: "Coming up, turn fifteen,"}
+  - {id: corner.next.16, tipo: meio, texto: "Coming up, turn sixteen,"}
+  - {id: corner.next.17, tipo: meio, texto: "Coming up, turn seventeen,"}
+  - {id: corner.next.18, tipo: meio, texto: "Coming up, turn eighteen,"}
+  - {id: corner.next.19, tipo: meio, texto: "Coming up, turn nineteen,"}
+  - {id: corner.next.20, tipo: meio, texto: "Coming up, turn twenty,"}
+  - {id: corner.next.21, tipo: meio, texto: "Coming up, turn twenty-one,"}
+  - {id: corner.next.22, tipo: meio, texto: "Coming up, turn twenty-two,"}
+  - {id: corner.next.23, tipo: meio, texto: "Coming up, turn twenty-three,"}
+  - {id: corner.next.24, tipo: meio, texto: "Coming up, turn twenty-four,"}
+  - {id: corner.next.25, tipo: meio, texto: "Coming up, turn twenty-five,"}
+  - {id: corner.next.26, tipo: meio, texto: "Coming up, turn twenty-six,"}
+  - {id: corner.next.27, tipo: meio, texto: "Coming up, turn twenty-seven,"}
+  - {id: corner.next.28, tipo: meio, texto: "Coming up, turn twenty-eight,"}
+  - {id: corner.next.29, tipo: meio, texto: "Coming up, turn twenty-nine,"}
+  - {id: corner.next.30, tipo: meio, texto: "Coming up, turn thirty,"}
+  - {id: brake.current.200, tipo: fim, texto: "you're braking at the two hundred board."}
+  - {id: brake.current.150, tipo: fim, texto: "you're braking at the one-fifty board."}
+  - {id: brake.current.100, tipo: fim, texto: "you're braking at the hundred board."}
+  - {id: brake.current.50, tipo: fim, texto: "you're braking at the fifty board."}
+  - {id: brake.last.200, tipo: fim, texto: "last time you braked at the two hundred board."}
+  - {id: brake.last.150, tipo: fim, texto: "last time you braked at the one-fifty board."}
+  - {id: brake.last.100, tipo: fim, texto: "last time you braked at the hundred board."}
+  - {id: brake.last.50, tipo: fim, texto: "last time you braked at the fifty board."}
+  - {id: brake.target.200, tipo: fim, texto: "Brake at the two hundred."}
+  - {id: brake.target.150, tipo: fim, texto: "Brake at the one-fifty."}
+  - {id: brake.target.100, tipo: fim, texto: "Brake at the hundred."}
+  - {id: brake.target.50, tipo: fim, texto: "Brake at the fifty."}
+  - {id: brake.near.200, tipo: fim, texto: "Around the two hundred board."}
+  - {id: brake.near.150, tipo: fim, texto: "Around the one-fifty board."}
+  - {id: brake.near.100, tipo: fim, texto: "Around the hundred board."}
+  - {id: brake.near.50, tipo: fim, texto: "Around the fifty board."}
+  - {id: brief.brake.200, tipo: meio, texto: "brake at the two hundred,"}
+  - {id: brief.brake.150, tipo: meio, texto: "brake at the one-fifty,"}
+  - {id: brief.brake.100, tipo: meio, texto: "brake at the hundred,"}
+  - {id: brief.brake.50, tipo: meio, texto: "brake at the fifty,"}
+  - {id: brake.later.5, tipo: fim, texto: "brake five metres later."}
+  - {id: brake.later.10, tipo: fim, texto: "brake ten metres later."}
+  - {id: brake.later.15, tipo: fim, texto: "brake fifteen metres later."}
+  - {id: brake.later.20, tipo: fim, texto: "brake twenty metres later."}
+  - {id: brake.later.25, tipo: fim, texto: "brake twenty-five metres later."}
+  - {id: brake.later.30, tipo: fim, texto: "brake thirty metres later."}
+  - {id: brake.later.35, tipo: fim, texto: "brake thirty-five metres later."}
+  - {id: brake.later.40, tipo: fim, texto: "brake forty metres later."}
+  - {id: brake.later.45, tipo: fim, texto: "brake forty-five metres later."}
+  - {id: brake.later.50, tipo: fim, texto: "brake fifty metres later."}
+  - {id: brake.later.55, tipo: fim, texto: "brake fifty-five metres later."}
+  - {id: brake.later.60, tipo: fim, texto: "brake sixty metres later."}
+  - {id: brake.later.65, tipo: fim, texto: "brake sixty-five metres later."}
+  - {id: brake.later.70, tipo: fim, texto: "brake seventy metres later."}
+  - {id: brake.later.75, tipo: fim, texto: "brake seventy-five metres later."}
+  - {id: brake.later.80, tipo: fim, texto: "brake eighty metres later."}
+  - {id: brake.later.85, tipo: fim, texto: "brake eighty-five metres later."}
+  - {id: brake.later.90, tipo: fim, texto: "brake ninety metres later."}
+  - {id: brake.later.95, tipo: fim, texto: "brake ninety-five metres later."}
+  - {id: brake.later.100, tipo: fim, texto: "brake one hundred metres later."}
+  - {id: brake.earlier.5, tipo: fim, texto: "brake five metres earlier."}
+  - {id: brake.earlier.10, tipo: fim, texto: "brake ten metres earlier."}
+  - {id: brake.earlier.15, tipo: fim, texto: "brake fifteen metres earlier."}
+  - {id: brake.earlier.20, tipo: fim, texto: "brake twenty metres earlier."}
+  - {id: brake.earlier.25, tipo: fim, texto: "brake twenty-five metres earlier."}
+  - {id: brake.earlier.30, tipo: fim, texto: "brake thirty metres earlier."}
+  - {id: brake.earlier.35, tipo: fim, texto: "brake thirty-five metres earlier."}
+  - {id: brake.earlier.40, tipo: fim, texto: "brake forty metres earlier."}
+  - {id: brake.earlier.45, tipo: fim, texto: "brake forty-five metres earlier."}
+  - {id: brake.earlier.50, tipo: fim, texto: "brake fifty metres earlier."}
+  - {id: brake.earlier.55, tipo: fim, texto: "brake fifty-five metres earlier."}
+  - {id: brake.earlier.60, tipo: fim, texto: "brake sixty metres earlier."}
+  - {id: brake.earlier.65, tipo: fim, texto: "brake sixty-five metres earlier."}
+  - {id: brake.earlier.70, tipo: fim, texto: "brake seventy metres earlier."}
+  - {id: brake.earlier.75, tipo: fim, texto: "brake seventy-five metres earlier."}
+  - {id: brake.earlier.80, tipo: fim, texto: "brake eighty metres earlier."}
+  - {id: brake.earlier.85, tipo: fim, texto: "brake eighty-five metres earlier."}
+  - {id: brake.earlier.90, tipo: fim, texto: "brake ninety metres earlier."}
+  - {id: brake.earlier.95, tipo: fim, texto: "brake ninety-five metres earlier."}
+  - {id: brake.earlier.100, tipo: fim, texto: "brake one hundred metres earlier."}
+  - {id: brief.brake.m.10, tipo: meio, texto: "brake at ten metres,"}
+  - {id: brief.brake.m.20, tipo: meio, texto: "brake at twenty metres,"}
+  - {id: brief.brake.m.30, tipo: meio, texto: "brake at thirty metres,"}
+  - {id: brief.brake.m.40, tipo: meio, texto: "brake at forty metres,"}
+  - {id: brief.brake.m.50, tipo: meio, texto: "brake at fifty metres,"}
+  - {id: brief.brake.m.60, tipo: meio, texto: "brake at sixty metres,"}
+  - {id: brief.brake.m.70, tipo: meio, texto: "brake at seventy metres,"}
+  - {id: brief.brake.m.80, tipo: meio, texto: "brake at eighty metres,"}
+  - {id: brief.brake.m.90, tipo: meio, texto: "brake at ninety metres,"}
+  - {id: brief.brake.m.100, tipo: meio, texto: "brake at one hundred metres,"}
+  - {id: brief.brake.m.110, tipo: meio, texto: "brake at one hundred and ten metres,"}
+  - {id: brief.brake.m.120, tipo: meio, texto: "brake at one hundred and twenty metres,"}
+  - {id: brief.brake.m.130, tipo: meio, texto: "brake at one hundred and thirty metres,"}
+  - {id: brief.brake.m.140, tipo: meio, texto: "brake at one hundred and forty metres,"}
+  - {id: brief.brake.m.150, tipo: meio, texto: "brake at one hundred and fifty metres,"}
+  - {id: brief.brake.m.160, tipo: meio, texto: "brake at one hundred and sixty metres,"}
+  - {id: brief.brake.m.170, tipo: meio, texto: "brake at one hundred and seventy metres,"}
+  - {id: brief.brake.m.180, tipo: meio, texto: "brake at one hundred and eighty metres,"}
+  - {id: brief.brake.m.190, tipo: meio, texto: "brake at one hundred and ninety metres,"}
+  - {id: brief.brake.m.200, tipo: meio, texto: "brake at two hundred metres,"}
+  - {id: brief.brake.m.210, tipo: meio, texto: "brake at two hundred and ten metres,"}
+  - {id: brief.brake.m.220, tipo: meio, texto: "brake at two hundred and twenty metres,"}
+  - {id: brief.brake.m.230, tipo: meio, texto: "brake at two hundred and thirty metres,"}
+  - {id: brief.brake.m.240, tipo: meio, texto: "brake at two hundred and forty metres,"}
+  - {id: brief.brake.m.250, tipo: meio, texto: "brake at two hundred and fifty metres,"}
+  - {id: throttle.earlier.5, tipo: fim, texto: "full throttle five metres earlier."}
+  - {id: throttle.earlier.10, tipo: fim, texto: "full throttle ten metres earlier."}
+  - {id: throttle.earlier.15, tipo: fim, texto: "full throttle fifteen metres earlier."}
+  - {id: throttle.earlier.20, tipo: fim, texto: "full throttle twenty metres earlier."}
+  - {id: throttle.earlier.25, tipo: fim, texto: "full throttle twenty-five metres earlier."}
+  - {id: throttle.earlier.30, tipo: fim, texto: "full throttle thirty metres earlier."}
+  - {id: throttle.earlier.35, tipo: fim, texto: "full throttle thirty-five metres earlier."}
+  - {id: throttle.earlier.40, tipo: fim, texto: "full throttle forty metres earlier."}
+  - {id: throttle.earlier.45, tipo: fim, texto: "full throttle forty-five metres earlier."}
+  - {id: throttle.earlier.50, tipo: fim, texto: "full throttle fifty metres earlier."}
+  - {id: throttle.earlier.55, tipo: fim, texto: "full throttle fifty-five metres earlier."}
+  - {id: throttle.earlier.60, tipo: fim, texto: "full throttle sixty metres earlier."}
+  - {id: throttle.earlier.65, tipo: fim, texto: "full throttle sixty-five metres earlier."}
+  - {id: throttle.earlier.70, tipo: fim, texto: "full throttle seventy metres earlier."}
+  - {id: throttle.earlier.75, tipo: fim, texto: "full throttle seventy-five metres earlier."}
+  - {id: throttle.earlier.80, tipo: fim, texto: "full throttle eighty metres earlier."}
+  - {id: throttle.earlier.85, tipo: fim, texto: "full throttle eighty-five metres earlier."}
+  - {id: throttle.earlier.90, tipo: fim, texto: "full throttle ninety metres earlier."}
+  - {id: throttle.earlier.95, tipo: fim, texto: "full throttle ninety-five metres earlier."}
+  - {id: throttle.earlier.100, tipo: fim, texto: "full throttle one hundred metres earlier."}
+  - {id: gear.brief.1, tipo: meio, texto: "first gear,"}
+  - {id: gear.brief.2, tipo: meio, texto: "second gear,"}
+  - {id: gear.brief.3, tipo: meio, texto: "third gear,"}
+  - {id: gear.brief.4, tipo: meio, texto: "fourth gear,"}
+  - {id: gear.brief.5, tipo: meio, texto: "fifth gear,"}
+  - {id: gear.brief.6, tipo: meio, texto: "sixth gear,"}
+  - {id: gear.brief.7, tipo: meio, texto: "seventh gear,"}
+  - {id: gear.brief.8, tipo: meio, texto: "eighth gear,"}
+  - {id: gear.do.1, tipo: fim, texto: "take it in first gear."}
+  - {id: gear.do.2, tipo: fim, texto: "take it in second gear."}
+  - {id: gear.do.3, tipo: fim, texto: "take it in third gear."}
+  - {id: gear.do.4, tipo: fim, texto: "take it in fourth gear."}
+  - {id: gear.do.5, tipo: fim, texto: "take it in fifth gear."}
+  - {id: gear.do.6, tipo: fim, texto: "take it in sixth gear."}
+  - {id: gear.do.7, tipo: fim, texto: "take it in seventh gear."}
+  - {id: gear.do.8, tipo: fim, texto: "take it in eighth gear."}
+  - {id: speed.apex.40, tipo: fim, texto: "forty kilometres an hour at the apex."}
+  - {id: speed.apex.45, tipo: fim, texto: "forty-five kilometres an hour at the apex."}
+  - {id: speed.apex.50, tipo: fim, texto: "fifty kilometres an hour at the apex."}
+  - {id: speed.apex.55, tipo: fim, texto: "fifty-five kilometres an hour at the apex."}
+  - {id: speed.apex.60, tipo: fim, texto: "sixty kilometres an hour at the apex."}
+  - {id: speed.apex.65, tipo: fim, texto: "sixty-five kilometres an hour at the apex."}
+  - {id: speed.apex.70, tipo: fim, texto: "seventy kilometres an hour at the apex."}
+  - {id: speed.apex.75, tipo: fim, texto: "seventy-five kilometres an hour at the apex."}
+  - {id: speed.apex.80, tipo: fim, texto: "eighty kilometres an hour at the apex."}
+  - {id: speed.apex.85, tipo: fim, texto: "eighty-five kilometres an hour at the apex."}
+  - {id: speed.apex.90, tipo: fim, texto: "ninety kilometres an hour at the apex."}
+  - {id: speed.apex.95, tipo: fim, texto: "ninety-five kilometres an hour at the apex."}
+  - {id: speed.apex.100, tipo: fim, texto: "one hundred kilometres an hour at the apex."}
+  - {id: speed.apex.105, tipo: fim, texto: "one hundred and five kilometres an hour at the apex."}
+  - {id: speed.apex.110, tipo: fim, texto: "one hundred and ten kilometres an hour at the apex."}
+  - {id: speed.apex.115, tipo: fim, texto: "one hundred and fifteen kilometres an hour at the apex."}
+  - {id: speed.apex.120, tipo: fim, texto: "one hundred and twenty kilometres an hour at the apex."}
+  - {id: speed.apex.125, tipo: fim, texto: "one hundred and twenty-five kilometres an hour at the apex."}
+  - {id: speed.apex.130, tipo: fim, texto: "one hundred and thirty kilometres an hour at the apex."}
+  - {id: speed.apex.135, tipo: fim, texto: "one hundred and thirty-five kilometres an hour at the apex."}
+  - {id: speed.apex.140, tipo: fim, texto: "one hundred and forty kilometres an hour at the apex."}
+  - {id: speed.apex.145, tipo: fim, texto: "one hundred and forty-five kilometres an hour at the apex."}
+  - {id: speed.apex.150, tipo: fim, texto: "one hundred and fifty kilometres an hour at the apex."}
+  - {id: speed.apex.155, tipo: fim, texto: "one hundred and fifty-five kilometres an hour at the apex."}
+  - {id: speed.apex.160, tipo: fim, texto: "one hundred and sixty kilometres an hour at the apex."}
+  - {id: speed.apex.165, tipo: fim, texto: "one hundred and sixty-five kilometres an hour at the apex."}
+  - {id: speed.apex.170, tipo: fim, texto: "one hundred and seventy kilometres an hour at the apex."}
+  - {id: speed.apex.175, tipo: fim, texto: "one hundred and seventy-five kilometres an hour at the apex."}
+  - {id: speed.apex.180, tipo: fim, texto: "one hundred and eighty kilometres an hour at the apex."}
+  - {id: speed.apex.185, tipo: fim, texto: "one hundred and eighty-five kilometres an hour at the apex."}
+  - {id: speed.apex.190, tipo: fim, texto: "one hundred and ninety kilometres an hour at the apex."}
+  - {id: speed.apex.195, tipo: fim, texto: "one hundred and ninety-five kilometres an hour at the apex."}
+  - {id: speed.apex.200, tipo: fim, texto: "two hundred kilometres an hour at the apex."}
+  - {id: speed.apex.205, tipo: fim, texto: "two hundred and five kilometres an hour at the apex."}
+  - {id: speed.apex.210, tipo: fim, texto: "two hundred and ten kilometres an hour at the apex."}
+  - {id: speed.apex.215, tipo: fim, texto: "two hundred and fifteen kilometres an hour at the apex."}
+  - {id: speed.apex.220, tipo: fim, texto: "two hundred and twenty kilometres an hour at the apex."}
+  - {id: speed.apex.225, tipo: fim, texto: "two hundred and twenty-five kilometres an hour at the apex."}
+  - {id: speed.apex.230, tipo: fim, texto: "two hundred and thirty kilometres an hour at the apex."}
+  - {id: speed.apex.235, tipo: fim, texto: "two hundred and thirty-five kilometres an hour at the apex."}
+  - {id: speed.apex.240, tipo: fim, texto: "two hundred and forty kilometres an hour at the apex."}
+  - {id: speed.apex.245, tipo: fim, texto: "two hundred and forty-five kilometres an hour at the apex."}
+  - {id: speed.apex.250, tipo: fim, texto: "two hundred and fifty kilometres an hour at the apex."}
+  - {id: speed.apex.255, tipo: fim, texto: "two hundred and fifty-five kilometres an hour at the apex."}
+  - {id: speed.apex.260, tipo: fim, texto: "two hundred and sixty kilometres an hour at the apex."}
+  - {id: speed.apex.265, tipo: fim, texto: "two hundred and sixty-five kilometres an hour at the apex."}
+  - {id: speed.apex.270, tipo: fim, texto: "two hundred and seventy kilometres an hour at the apex."}
+  - {id: speed.apex.275, tipo: fim, texto: "two hundred and seventy-five kilometres an hour at the apex."}
+  - {id: speed.apex.280, tipo: fim, texto: "two hundred and eighty kilometres an hour at the apex."}
+  - {id: speed.apex.285, tipo: fim, texto: "two hundred and eighty-five kilometres an hour at the apex."}
+  - {id: speed.apex.290, tipo: fim, texto: "two hundred and ninety kilometres an hour at the apex."}
+  - {id: speed.apex.295, tipo: fim, texto: "two hundred and ninety-five kilometres an hour at the apex."}
+  - {id: speed.apex.300, tipo: fim, texto: "three hundred kilometres an hour at the apex."}
+  - {id: speed.apex.305, tipo: fim, texto: "three hundred and five kilometres an hour at the apex."}
+  - {id: speed.apex.310, tipo: fim, texto: "three hundred and ten kilometres an hour at the apex."}
+  - {id: speed.apex.315, tipo: fim, texto: "three hundred and fifteen kilometres an hour at the apex."}
+  - {id: speed.apex.320, tipo: fim, texto: "three hundred and twenty kilometres an hour at the apex."}
+  - {id: speed.apex.325, tipo: fim, texto: "three hundred and twenty-five kilometres an hour at the apex."}
+  - {id: speed.apex.330, tipo: fim, texto: "three hundred and thirty kilometres an hour at the apex."}
+  - {id: speed.apex.335, tipo: fim, texto: "three hundred and thirty-five kilometres an hour at the apex."}
+  - {id: speed.apex.340, tipo: fim, texto: "three hundred and forty kilometres an hour at the apex."}
+  - {id: speed.carry.40, tipo: meio, texto: "carry more speed, forty at the apex,"}
+  - {id: speed.carry.45, tipo: meio, texto: "carry more speed, forty-five at the apex,"}
+  - {id: speed.carry.50, tipo: meio, texto: "carry more speed, fifty at the apex,"}
+  - {id: speed.carry.55, tipo: meio, texto: "carry more speed, fifty-five at the apex,"}
+  - {id: speed.carry.60, tipo: meio, texto: "carry more speed, sixty at the apex,"}
+  - {id: speed.carry.65, tipo: meio, texto: "carry more speed, sixty-five at the apex,"}
+  - {id: speed.carry.70, tipo: meio, texto: "carry more speed, seventy at the apex,"}
+  - {id: speed.carry.75, tipo: meio, texto: "carry more speed, seventy-five at the apex,"}
+  - {id: speed.carry.80, tipo: meio, texto: "carry more speed, eighty at the apex,"}
+  - {id: speed.carry.85, tipo: meio, texto: "carry more speed, eighty-five at the apex,"}
+  - {id: speed.carry.90, tipo: meio, texto: "carry more speed, ninety at the apex,"}
+  - {id: speed.carry.95, tipo: meio, texto: "carry more speed, ninety-five at the apex,"}
+  - {id: speed.carry.100, tipo: meio, texto: "carry more speed, one hundred at the apex,"}
+  - {id: speed.carry.105, tipo: meio, texto: "carry more speed, one hundred and five at the apex,"}
+  - {id: speed.carry.110, tipo: meio, texto: "carry more speed, one hundred and ten at the apex,"}
+  - {id: speed.carry.115, tipo: meio, texto: "carry more speed, one hundred and fifteen at the apex,"}
+  - {id: speed.carry.120, tipo: meio, texto: "carry more speed, one hundred and twenty at the apex,"}
+  - {id: speed.carry.125, tipo: meio, texto: "carry more speed, one hundred and twenty-five at the apex,"}
+  - {id: speed.carry.130, tipo: meio, texto: "carry more speed, one hundred and thirty at the apex,"}
+  - {id: speed.carry.135, tipo: meio, texto: "carry more speed, one hundred and thirty-five at the apex,"}
+  - {id: speed.carry.140, tipo: meio, texto: "carry more speed, one hundred and forty at the apex,"}
+  - {id: speed.carry.145, tipo: meio, texto: "carry more speed, one hundred and forty-five at the apex,"}
+  - {id: speed.carry.150, tipo: meio, texto: "carry more speed, one hundred and fifty at the apex,"}
+  - {id: speed.carry.155, tipo: meio, texto: "carry more speed, one hundred and fifty-five at the apex,"}
+  - {id: speed.carry.160, tipo: meio, texto: "carry more speed, one hundred and sixty at the apex,"}
+  - {id: speed.carry.165, tipo: meio, texto: "carry more speed, one hundred and sixty-five at the apex,"}
+  - {id: speed.carry.170, tipo: meio, texto: "carry more speed, one hundred and seventy at the apex,"}
+  - {id: speed.carry.175, tipo: meio, texto: "carry more speed, one hundred and seventy-five at the apex,"}
+  - {id: speed.carry.180, tipo: meio, texto: "carry more speed, one hundred and eighty at the apex,"}
+  - {id: speed.carry.185, tipo: meio, texto: "carry more speed, one hundred and eighty-five at the apex,"}
+  - {id: speed.carry.190, tipo: meio, texto: "carry more speed, one hundred and ninety at the apex,"}
+  - {id: speed.carry.195, tipo: meio, texto: "carry more speed, one hundred and ninety-five at the apex,"}
+  - {id: speed.carry.200, tipo: meio, texto: "carry more speed, two hundred at the apex,"}
+  - {id: speed.carry.205, tipo: meio, texto: "carry more speed, two hundred and five at the apex,"}
+  - {id: speed.carry.210, tipo: meio, texto: "carry more speed, two hundred and ten at the apex,"}
+  - {id: speed.carry.215, tipo: meio, texto: "carry more speed, two hundred and fifteen at the apex,"}
+  - {id: speed.carry.220, tipo: meio, texto: "carry more speed, two hundred and twenty at the apex,"}
+  - {id: speed.carry.225, tipo: meio, texto: "carry more speed, two hundred and twenty-five at the apex,"}
+  - {id: speed.carry.230, tipo: meio, texto: "carry more speed, two hundred and thirty at the apex,"}
+  - {id: speed.carry.235, tipo: meio, texto: "carry more speed, two hundred and thirty-five at the apex,"}
+  - {id: speed.carry.240, tipo: meio, texto: "carry more speed, two hundred and forty at the apex,"}
+  - {id: speed.carry.245, tipo: meio, texto: "carry more speed, two hundred and forty-five at the apex,"}
+  - {id: speed.carry.250, tipo: meio, texto: "carry more speed, two hundred and fifty at the apex,"}
+  - {id: speed.carry.255, tipo: meio, texto: "carry more speed, two hundred and fifty-five at the apex,"}
+  - {id: speed.carry.260, tipo: meio, texto: "carry more speed, two hundred and sixty at the apex,"}
+  - {id: speed.carry.265, tipo: meio, texto: "carry more speed, two hundred and sixty-five at the apex,"}
+  - {id: speed.carry.270, tipo: meio, texto: "carry more speed, two hundred and seventy at the apex,"}
+  - {id: speed.carry.275, tipo: meio, texto: "carry more speed, two hundred and seventy-five at the apex,"}
+  - {id: speed.carry.280, tipo: meio, texto: "carry more speed, two hundred and eighty at the apex,"}
+  - {id: speed.carry.285, tipo: meio, texto: "carry more speed, two hundred and eighty-five at the apex,"}
+  - {id: speed.carry.290, tipo: meio, texto: "carry more speed, two hundred and ninety at the apex,"}
+  - {id: speed.carry.295, tipo: meio, texto: "carry more speed, two hundred and ninety-five at the apex,"}
+  - {id: speed.carry.300, tipo: meio, texto: "carry more speed, three hundred at the apex,"}
+  - {id: speed.carry.305, tipo: meio, texto: "carry more speed, three hundred and five at the apex,"}
+  - {id: speed.carry.310, tipo: meio, texto: "carry more speed, three hundred and ten at the apex,"}
+  - {id: speed.carry.315, tipo: meio, texto: "carry more speed, three hundred and fifteen at the apex,"}
+  - {id: speed.carry.320, tipo: meio, texto: "carry more speed, three hundred and twenty at the apex,"}
+  - {id: speed.carry.325, tipo: meio, texto: "carry more speed, three hundred and twenty-five at the apex,"}
+  - {id: speed.carry.330, tipo: meio, texto: "carry more speed, three hundred and thirty at the apex,"}
+  - {id: speed.carry.335, tipo: meio, texto: "carry more speed, three hundred and thirty-five at the apex,"}
+  - {id: speed.carry.340, tipo: meio, texto: "carry more speed, three hundred and forty at the apex,"}
+  - {id: speed.insteadof.40, tipo: fim, texto: "not forty."}
+  - {id: speed.insteadof.45, tipo: fim, texto: "not forty-five."}
+  - {id: speed.insteadof.50, tipo: fim, texto: "not fifty."}
+  - {id: speed.insteadof.55, tipo: fim, texto: "not fifty-five."}
+  - {id: speed.insteadof.60, tipo: fim, texto: "not sixty."}
+  - {id: speed.insteadof.65, tipo: fim, texto: "not sixty-five."}
+  - {id: speed.insteadof.70, tipo: fim, texto: "not seventy."}
+  - {id: speed.insteadof.75, tipo: fim, texto: "not seventy-five."}
+  - {id: speed.insteadof.80, tipo: fim, texto: "not eighty."}
+  - {id: speed.insteadof.85, tipo: fim, texto: "not eighty-five."}
+  - {id: speed.insteadof.90, tipo: fim, texto: "not ninety."}
+  - {id: speed.insteadof.95, tipo: fim, texto: "not ninety-five."}
+  - {id: speed.insteadof.100, tipo: fim, texto: "not one hundred."}
+  - {id: speed.insteadof.105, tipo: fim, texto: "not one hundred and five."}
+  - {id: speed.insteadof.110, tipo: fim, texto: "not one hundred and ten."}
+  - {id: speed.insteadof.115, tipo: fim, texto: "not one hundred and fifteen."}
+  - {id: speed.insteadof.120, tipo: fim, texto: "not one hundred and twenty."}
+  - {id: speed.insteadof.125, tipo: fim, texto: "not one hundred and twenty-five."}
+  - {id: speed.insteadof.130, tipo: fim, texto: "not one hundred and thirty."}
+  - {id: speed.insteadof.135, tipo: fim, texto: "not one hundred and thirty-five."}
+  - {id: speed.insteadof.140, tipo: fim, texto: "not one hundred and forty."}
+  - {id: speed.insteadof.145, tipo: fim, texto: "not one hundred and forty-five."}
+  - {id: speed.insteadof.150, tipo: fim, texto: "not one hundred and fifty."}
+  - {id: speed.insteadof.155, tipo: fim, texto: "not one hundred and fifty-five."}
+  - {id: speed.insteadof.160, tipo: fim, texto: "not one hundred and sixty."}
+  - {id: speed.insteadof.165, tipo: fim, texto: "not one hundred and sixty-five."}
+  - {id: speed.insteadof.170, tipo: fim, texto: "not one hundred and seventy."}
+  - {id: speed.insteadof.175, tipo: fim, texto: "not one hundred and seventy-five."}
+  - {id: speed.insteadof.180, tipo: fim, texto: "not one hundred and eighty."}
+  - {id: speed.insteadof.185, tipo: fim, texto: "not one hundred and eighty-five."}
+  - {id: speed.insteadof.190, tipo: fim, texto: "not one hundred and ninety."}
+  - {id: speed.insteadof.195, tipo: fim, texto: "not one hundred and ninety-five."}
+  - {id: speed.insteadof.200, tipo: fim, texto: "not two hundred."}
+  - {id: speed.insteadof.205, tipo: fim, texto: "not two hundred and five."}
+  - {id: speed.insteadof.210, tipo: fim, texto: "not two hundred and ten."}
+  - {id: speed.insteadof.215, tipo: fim, texto: "not two hundred and fifteen."}
+  - {id: speed.insteadof.220, tipo: fim, texto: "not two hundred and twenty."}
+  - {id: speed.insteadof.225, tipo: fim, texto: "not two hundred and twenty-five."}
+  - {id: speed.insteadof.230, tipo: fim, texto: "not two hundred and thirty."}
+  - {id: speed.insteadof.235, tipo: fim, texto: "not two hundred and thirty-five."}
+  - {id: speed.insteadof.240, tipo: fim, texto: "not two hundred and forty."}
+  - {id: speed.insteadof.245, tipo: fim, texto: "not two hundred and forty-five."}
+  - {id: speed.insteadof.250, tipo: fim, texto: "not two hundred and fifty."}
+  - {id: speed.insteadof.255, tipo: fim, texto: "not two hundred and fifty-five."}
+  - {id: speed.insteadof.260, tipo: fim, texto: "not two hundred and sixty."}
+  - {id: speed.insteadof.265, tipo: fim, texto: "not two hundred and sixty-five."}
+  - {id: speed.insteadof.270, tipo: fim, texto: "not two hundred and seventy."}
+  - {id: speed.insteadof.275, tipo: fim, texto: "not two hundred and seventy-five."}
+  - {id: speed.insteadof.280, tipo: fim, texto: "not two hundred and eighty."}
+  - {id: speed.insteadof.285, tipo: fim, texto: "not two hundred and eighty-five."}
+  - {id: speed.insteadof.290, tipo: fim, texto: "not two hundred and ninety."}
+  - {id: speed.insteadof.295, tipo: fim, texto: "not two hundred and ninety-five."}
+  - {id: speed.insteadof.300, tipo: fim, texto: "not three hundred."}
+  - {id: speed.insteadof.305, tipo: fim, texto: "not three hundred and five."}
+  - {id: speed.insteadof.310, tipo: fim, texto: "not three hundred and ten."}
+  - {id: speed.insteadof.315, tipo: fim, texto: "not three hundred and fifteen."}
+  - {id: speed.insteadof.320, tipo: fim, texto: "not three hundred and twenty."}
+  - {id: speed.insteadof.325, tipo: fim, texto: "not three hundred and twenty-five."}
+  - {id: speed.insteadof.330, tipo: fim, texto: "not three hundred and thirty."}
+  - {id: speed.insteadof.335, tipo: fim, texto: "not three hundred and thirty-five."}
+  - {id: speed.insteadof.340, tipo: fim, texto: "not three hundred and forty."}
+  - {id: sector.1, tipo: meio, texto: "Sector one,"}
+  - {id: sector.2, tipo: meio, texto: "Sector two,"}
+  - {id: sector.3, tipo: meio, texto: "Sector three,"}
+  - {id: delta.minus.1, tipo: fim, texto: "down one tenth."}
+  - {id: delta.minus.2, tipo: fim, texto: "down two tenths."}
+  - {id: delta.minus.3, tipo: fim, texto: "down three tenths."}
+  - {id: delta.minus.4, tipo: fim, texto: "down four tenths."}
+  - {id: delta.minus.5, tipo: fim, texto: "down five tenths."}
+  - {id: delta.minus.6, tipo: fim, texto: "down six tenths."}
+  - {id: delta.minus.7, tipo: fim, texto: "down seven tenths."}
+  - {id: delta.minus.8, tipo: fim, texto: "down eight tenths."}
+  - {id: delta.minus.9, tipo: fim, texto: "down nine tenths."}
+  - {id: delta.minus.s.1, tipo: fim, texto: "down one second."}
+  - {id: delta.minus.s.2, tipo: fim, texto: "down two seconds."}
+  - {id: delta.minus.s.3, tipo: fim, texto: "down three seconds."}
+  - {id: delta.minus.s.4, tipo: fim, texto: "down four seconds."}
+  - {id: delta.minus.s.5, tipo: fim, texto: "down five seconds."}
+  - {id: delta.plus.1, tipo: fim, texto: "up one tenth."}
+  - {id: delta.plus.2, tipo: fim, texto: "up two tenths."}
+  - {id: delta.plus.3, tipo: fim, texto: "up three tenths."}
+  - {id: delta.plus.4, tipo: fim, texto: "up four tenths."}
+  - {id: delta.plus.5, tipo: fim, texto: "up five tenths."}
+  - {id: delta.plus.6, tipo: fim, texto: "up six tenths."}
+  - {id: delta.plus.7, tipo: fim, texto: "up seven tenths."}
+  - {id: delta.plus.8, tipo: fim, texto: "up eight tenths."}
+  - {id: delta.plus.9, tipo: fim, texto: "up nine tenths."}
+  - {id: delta.plus.s.1, tipo: fim, texto: "up one second."}
+  - {id: delta.plus.s.2, tipo: fim, texto: "up two seconds."}
+  - {id: delta.plus.s.3, tipo: fim, texto: "up three seconds."}
+  - {id: delta.plus.s.4, tipo: fim, texto: "up four seconds."}
+  - {id: delta.plus.s.5, tipo: fim, texto: "up five seconds."}
+  - {id: flag.yellow.1, tipo: fim, texto: "Yellow flag in sector one."}
+  - {id: flag.yellow.2, tipo: fim, texto: "Yellow flag in sector two."}
+  - {id: flag.yellow.3, tipo: fim, texto: "Yellow flag in sector three."}
+  - {id: flag.dyellow.1, tipo: fim, texto: "Double yellows in sector one."}
+  - {id: flag.dyellow.2, tipo: fim, texto: "Double yellows in sector two."}
+  - {id: flag.dyellow.3, tipo: fim, texto: "Double yellows in sector three."}
+  - {id: lap.end.1, tipo: fim, texto: "lap one."}
+  - {id: lap.end.2, tipo: fim, texto: "lap two."}
+  - {id: lap.end.3, tipo: fim, texto: "lap three."}
+  - {id: lap.end.4, tipo: fim, texto: "lap four."}
+  - {id: lap.end.5, tipo: fim, texto: "lap five."}
+  - {id: lap.end.6, tipo: fim, texto: "lap six."}
+  - {id: lap.end.7, tipo: fim, texto: "lap seven."}
+  - {id: lap.end.8, tipo: fim, texto: "lap eight."}
+  - {id: lap.end.9, tipo: fim, texto: "lap nine."}
+  - {id: lap.end.10, tipo: fim, texto: "lap ten."}
+  - {id: lap.end.11, tipo: fim, texto: "lap eleven."}
+  - {id: lap.end.12, tipo: fim, texto: "lap twelve."}
+  - {id: lap.end.13, tipo: fim, texto: "lap thirteen."}
+  - {id: lap.end.14, tipo: fim, texto: "lap fourteen."}
+  - {id: lap.end.15, tipo: fim, texto: "lap fifteen."}
+  - {id: lap.end.16, tipo: fim, texto: "lap sixteen."}
+  - {id: lap.end.17, tipo: fim, texto: "lap seventeen."}
+  - {id: lap.end.18, tipo: fim, texto: "lap eighteen."}
+  - {id: lap.end.19, tipo: fim, texto: "lap nineteen."}
+  - {id: lap.end.20, tipo: fim, texto: "lap twenty."}
+  - {id: lap.end.21, tipo: fim, texto: "lap twenty-one."}
+  - {id: lap.end.22, tipo: fim, texto: "lap twenty-two."}
+  - {id: lap.end.23, tipo: fim, texto: "lap twenty-three."}
+  - {id: lap.end.24, tipo: fim, texto: "lap twenty-four."}
+  - {id: lap.end.25, tipo: fim, texto: "lap twenty-five."}
+  - {id: lap.end.26, tipo: fim, texto: "lap twenty-six."}
+  - {id: lap.end.27, tipo: fim, texto: "lap twenty-seven."}
+  - {id: lap.end.28, tipo: fim, texto: "lap twenty-eight."}
+  - {id: lap.end.29, tipo: fim, texto: "lap twenty-nine."}
+  - {id: lap.end.30, tipo: fim, texto: "lap thirty."}
+  - {id: lap.end.31, tipo: fim, texto: "lap thirty-one."}
+  - {id: lap.end.32, tipo: fim, texto: "lap thirty-two."}
+  - {id: lap.end.33, tipo: fim, texto: "lap thirty-three."}
+  - {id: lap.end.34, tipo: fim, texto: "lap thirty-four."}
+  - {id: lap.end.35, tipo: fim, texto: "lap thirty-five."}
+  - {id: lap.end.36, tipo: fim, texto: "lap thirty-six."}
+  - {id: lap.end.37, tipo: fim, texto: "lap thirty-seven."}
+  - {id: lap.end.38, tipo: fim, texto: "lap thirty-eight."}
+  - {id: lap.end.39, tipo: fim, texto: "lap thirty-nine."}
+  - {id: lap.end.40, tipo: fim, texto: "lap forty."}
+  - {id: lap.end.41, tipo: fim, texto: "lap forty-one."}
+  - {id: lap.end.42, tipo: fim, texto: "lap forty-two."}
+  - {id: lap.end.43, tipo: fim, texto: "lap forty-three."}
+  - {id: lap.end.44, tipo: fim, texto: "lap forty-four."}
+  - {id: lap.end.45, tipo: fim, texto: "lap forty-five."}
+  - {id: lap.end.46, tipo: fim, texto: "lap forty-six."}
+  - {id: lap.end.47, tipo: fim, texto: "lap forty-seven."}
+  - {id: lap.end.48, tipo: fim, texto: "lap forty-eight."}
+  - {id: lap.end.49, tipo: fim, texto: "lap forty-nine."}
+  - {id: lap.end.50, tipo: fim, texto: "lap fifty."}
+  - {id: lap.end.51, tipo: fim, texto: "lap fifty-one."}
+  - {id: lap.end.52, tipo: fim, texto: "lap fifty-two."}
+  - {id: lap.end.53, tipo: fim, texto: "lap fifty-three."}
+  - {id: lap.end.54, tipo: fim, texto: "lap fifty-four."}
+  - {id: lap.end.55, tipo: fim, texto: "lap fifty-five."}
+  - {id: lap.end.56, tipo: fim, texto: "lap fifty-six."}
+  - {id: lap.end.57, tipo: fim, texto: "lap fifty-seven."}
+  - {id: lap.end.58, tipo: fim, texto: "lap fifty-eight."}
+  - {id: lap.end.59, tipo: fim, texto: "lap fifty-nine."}
+  - {id: lap.end.60, tipo: fim, texto: "lap sixty."}
+  - {id: rain.in.1, tipo: fim, texto: "Rain in one minute."}
+  - {id: rain.in.2, tipo: fim, texto: "Rain in two minutes."}
+  - {id: rain.in.3, tipo: fim, texto: "Rain in three minutes."}
+  - {id: rain.in.5, tipo: fim, texto: "Rain in five minutes."}
+  - {id: rain.in.10, tipo: fim, texto: "Rain in ten minutes."}
+  - {id: rain.in.15, tipo: fim, texto: "Rain in fifteen minutes."}
+  - {id: rain.in.20, tipo: fim, texto: "Rain in twenty minutes."}
+  - {id: rain.in.30, tipo: fim, texto: "Rain in thirty minutes."}
+  - {id: track.temp.10, tipo: fim, texto: "Track temp ten degrees."}
+  - {id: track.temp.11, tipo: fim, texto: "Track temp eleven degrees."}
+  - {id: track.temp.12, tipo: fim, texto: "Track temp twelve degrees."}
+  - {id: track.temp.13, tipo: fim, texto: "Track temp thirteen degrees."}
+  - {id: track.temp.14, tipo: fim, texto: "Track temp fourteen degrees."}
+  - {id: track.temp.15, tipo: fim, texto: "Track temp fifteen degrees."}
+  - {id: track.temp.16, tipo: fim, texto: "Track temp sixteen degrees."}
+  - {id: track.temp.17, tipo: fim, texto: "Track temp seventeen degrees."}
+  - {id: track.temp.18, tipo: fim, texto: "Track temp eighteen degrees."}
+  - {id: track.temp.19, tipo: fim, texto: "Track temp nineteen degrees."}
+  - {id: track.temp.20, tipo: fim, texto: "Track temp twenty degrees."}
+  - {id: track.temp.21, tipo: fim, texto: "Track temp twenty-one degrees."}
+  - {id: track.temp.22, tipo: fim, texto: "Track temp twenty-two degrees."}
+  - {id: track.temp.23, tipo: fim, texto: "Track temp twenty-three degrees."}
+  - {id: track.temp.24, tipo: fim, texto: "Track temp twenty-four degrees."}
+  - {id: track.temp.25, tipo: fim, texto: "Track temp twenty-five degrees."}
+  - {id: track.temp.26, tipo: fim, texto: "Track temp twenty-six degrees."}
+  - {id: track.temp.27, tipo: fim, texto: "Track temp twenty-seven degrees."}
+  - {id: track.temp.28, tipo: fim, texto: "Track temp twenty-eight degrees."}
+  - {id: track.temp.29, tipo: fim, texto: "Track temp twenty-nine degrees."}
+  - {id: track.temp.30, tipo: fim, texto: "Track temp thirty degrees."}
+  - {id: track.temp.31, tipo: fim, texto: "Track temp thirty-one degrees."}
+  - {id: track.temp.32, tipo: fim, texto: "Track temp thirty-two degrees."}
+  - {id: track.temp.33, tipo: fim, texto: "Track temp thirty-three degrees."}
+  - {id: track.temp.34, tipo: fim, texto: "Track temp thirty-four degrees."}
+  - {id: track.temp.35, tipo: fim, texto: "Track temp thirty-five degrees."}
+  - {id: track.temp.36, tipo: fim, texto: "Track temp thirty-six degrees."}
+  - {id: track.temp.37, tipo: fim, texto: "Track temp thirty-seven degrees."}
+  - {id: track.temp.38, tipo: fim, texto: "Track temp thirty-eight degrees."}
+  - {id: track.temp.39, tipo: fim, texto: "Track temp thirty-nine degrees."}
+  - {id: track.temp.40, tipo: fim, texto: "Track temp forty degrees."}
+  - {id: track.temp.41, tipo: fim, texto: "Track temp forty-one degrees."}
+  - {id: track.temp.42, tipo: fim, texto: "Track temp forty-two degrees."}
+  - {id: track.temp.43, tipo: fim, texto: "Track temp forty-three degrees."}
+  - {id: track.temp.44, tipo: fim, texto: "Track temp forty-four degrees."}
+  - {id: track.temp.45, tipo: fim, texto: "Track temp forty-five degrees."}
+  - {id: track.temp.46, tipo: fim, texto: "Track temp forty-six degrees."}
+  - {id: track.temp.47, tipo: fim, texto: "Track temp forty-seven degrees."}
+  - {id: track.temp.48, tipo: fim, texto: "Track temp forty-eight degrees."}
+  - {id: track.temp.49, tipo: fim, texto: "Track temp forty-nine degrees."}
+  - {id: track.temp.50, tipo: fim, texto: "Track temp fifty degrees."}
+  - {id: track.temp.51, tipo: fim, texto: "Track temp fifty-one degrees."}
+  - {id: track.temp.52, tipo: fim, texto: "Track temp fifty-two degrees."}
+  - {id: track.temp.53, tipo: fim, texto: "Track temp fifty-three degrees."}
+  - {id: track.temp.54, tipo: fim, texto: "Track temp fifty-four degrees."}
+  - {id: track.temp.55, tipo: fim, texto: "Track temp fifty-five degrees."}
+  - {id: track.temp.56, tipo: fim, texto: "Track temp fifty-six degrees."}
+  - {id: track.temp.57, tipo: fim, texto: "Track temp fifty-seven degrees."}
+  - {id: track.temp.58, tipo: fim, texto: "Track temp fifty-eight degrees."}
+  - {id: track.temp.59, tipo: fim, texto: "Track temp fifty-nine degrees."}
+  - {id: track.temp.60, tipo: fim, texto: "Track temp sixty degrees."}
+  - {id: limits.count.1, tipo: fim, texto: "First track limits warning."}
+  - {id: limits.count.2, tipo: fim, texto: "That's two track limits warnings."}
+  - {id: limits.count.3, tipo: fim, texto: "That's three track limits warnings."}
+  - {id: limits.count.4, tipo: fim, texto: "That's four track limits warnings."}
+  - {id: limits.count.5, tipo: fim, texto: "That's five track limits warnings."}
+  - {id: corner.lose_time, tipo: fim, texto: "you're losing time here, follow the reference line."}
+  - {id: corner.good, tipo: fim, texto: "good, matching the reference."}
+  - {id: delta.same, tipo: fim, texto: "same as your best lap."}
+  - {id: energy.max_from, tipo: meio, texto: "Max deployment from"}
+  - {id: energy.medium, tipo: fim, texto: "Back to medium deployment."}
+  - {id: energy.harvest_before, tipo: meio, texto: "Lift before"}
+  - {id: energy.save_for, tipo: meio, texto: "Save energy on the straight for the exit of"}
+  - {id: energy.overtake_available, tipo: fim, texto: "Overtake available."}
+  - {id: energy.overtake_use_exit, tipo: meio, texto: "Use it on the exit of"}
+  - {id: energy.overtake_unavailable, tipo: fim, texto: "Overtake not available."}
+  - {id: energy.battery_low, tipo: fim, texto: "Battery's low, harvest some energy."}
+  - {id: energy.battery_full, tipo: fim, texto: "Battery's full, you can deploy."}
+  - {id: limits.four_wheels, tipo: meio, texto: "Four wheels off at"}
+  - {id: limits.real_f1, tipo: fim, texto: "In real F1, that lap would be deleted."}
+  - {id: limits.next_penalty, tipo: fim, texto: "One more and it's a penalty."}
+  - {id: limits.tip_less_steer, tipo: fim, texto: "Less steering on entry."}
+  - {id: limits.tip_half_kerb, tipo: fim, texto: "Use only half the kerb."}
+  - {id: limits.tip_wall, tipo: fim, texto: "Imagine there's a wall there."}
+  - {id: limits.tip_throttle_later, tipo: fim, texto: "A bit later on the throttle."}
+  - {id: spot.left, tipo: fim, texto: "Car left."}
+  - {id: spot.right, tipo: fim, texto: "Car right."}
+  - {id: spot.both, tipo: fim, texto: "Cars both sides."}
+  - {id: spot.three_wide, tipo: fim, texto: "Three wide."}
+  - {id: spot.still_there, tipo: fim, texto: "Still there."}
+  - {id: spot.clear, tipo: fim, texto: "Clear."}
+  - {id: spot.clear_left, tipo: fim, texto: "Clear left."}
+  - {id: spot.clear_right, tipo: fim, texto: "Clear right."}
+  - {id: spot.car_stopped, tipo: fim, texto: "Car stopped on track, careful."}
+  - {id: spot.slow_car, tipo: fim, texto: "Slow car ahead."}
+  - {id: flag.green, tipo: fim, texto: "Green flag."}
+  - {id: flag.track_clear, tipo: fim, texto: "Track's clear."}
+  - {id: flag.blue, tipo: fim, texto: "Blue flag, let him through."}
+  - {id: flag.red, tipo: fim, texto: "Red flag, back to the pits."}
+  - {id: flag.chequered, tipo: fim, texto: "Chequered flag."}
+  - {id: flag.black_white, tipo: fim, texto: "Black and white flag, that's a warning."}
+  - {id: flag.safety_car, tipo: fim, texto: "Safety Car."}
+  - {id: flag.safety_car_in, tipo: fim, texto: "Safety Car in this lap."}
+  - {id: flag.vsc, tipo: fim, texto: "Virtual Safety Car."}
+  - {id: flag.vsc_ending, tipo: fim, texto: "Virtual Safety Car ending."}
+  - {id: penalty.5s, tipo: fim, texto: "Five-second penalty."}
+  - {id: penalty.10s, tipo: fim, texto: "Ten-second penalty."}
+  - {id: penalty.drive_through, tipo: fim, texto: "Drive-through penalty."}
+  - {id: rain.starting, tipo: fim, texto: "Rain's starting."}
+  - {id: rain.heavy, tipo: fim, texto: "Heavy rain."}
+  - {id: rain.brake_earlier, tipo: fim, texto: "In this rain, brake earlier."}
+  - {id: rain.avoid_kerbs, tipo: fim, texto: "Stay off the kerbs and the white lines."}
+  - {id: rain.smooth_throttle, tipo: fim, texto: "Smooth on the throttle on exit."}
+  - {id: rain.wet_line, tipo: fim, texto: "Wet line, go round the outside."}
+  - {id: rain.drying, tipo: fim, texto: "Track's drying."}
+  - {id: rain.dry_line, tipo: fim, texto: "There's a dry line forming."}
+  - {id: tyres.to_inters, tipo: fim, texto: "Good time to go to inters."}
+  - {id: tyres.to_wets, tipo: fim, texto: "Good time to go to full wets."}
+  - {id: tyres.to_slicks, tipo: fim, texto: "Good time to go to slicks."}
+  - {id: tyres.cold, tipo: fim, texto: "Tyres are cold, take it easy this lap."}
+  - {id: tyres.hot, tipo: fim, texto: "Tyres are hot, watch the wheelspin."}
+  - {id: tyres.rear_exit, tipo: fim, texto: "Careful with the rear out of the slow corners."}
+  - {id: tyres.worn, tipo: fim, texto: "Tyres are worn, we're losing grip."}
+  - {id: tyres.puncture, tipo: fim, texto: "Puncture. Bring it back to the pits, nice and easy."}
+  - {id: damage.front_wing, tipo: fim, texto: "Front wing damage."}
+  - {id: pit.box, tipo: fim, texto: "Box, box."}
+  - {id: pit.box_this_lap, tipo: fim, texto: "Box this lap."}
+  - {id: pit.stay_out, tipo: fim, texto: "Stay out."}
+  - {id: pit.on_lap, tipo: meio, texto: "We'll box on"}
+  - {id: plan.one_stop, tipo: fim, texto: "Race plan: one stop."}
+  - {id: plan.two_stops, tipo: fim, texto: "Race plan: two stops."}
+  - {id: plan.no_stop, tipo: fim, texto: "Race plan: no stop."}
+  - {id: plan.start_soft, tipo: fim, texto: "We start on the softs."}
+  - {id: plan.start_medium, tipo: fim, texto: "We start on the mediums."}
+  - {id: plan.start_hard, tipo: fim, texto: "We start on the hards."}
+  - {id: plan.b_rain, tipo: fim, texto: "Plan B: if it rains, we box for inters."}
+  - {id: plan.sc_pit, tipo: fim, texto: "Safety Car: good time to pit."}
+  - {id: mode.quali, tipo: fim, texto: "Quali mode."}
+  - {id: mode.race, tipo: fim, texto: "Race mode."}
+  - {id: mode.save_tyres, tipo: fim, texto: "Look after the tyres, smooth on exit."}
+  - {id: mode.save_fuel, tipo: fim, texto: "Save fuel, lift and coast into the braking zones."}
+  - {id: mode.attack, tipo: fim, texto: "Push now."}
+  - {id: mode.defend, tipo: fim, texto: "Defend the inside."}
+  - {id: prefs.before_corner, tipo: fim, texto: "Copy, I'll tell you before each corner."}
+  - {id: prefs.after_corner, tipo: fim, texto: "Copy, I'll tell you on corner exit."}
+  - {id: prefs.slower, tipo: fim, texto: "I'll speak slower."}
+  - {id: prefs.faster, tipo: fim, texto: "I'll speak faster."}
+  - {id: prefs.louder, tipo: fim, texto: "Volume up."}
+  - {id: prefs.quieter, tipo: fim, texto: "Volume down."}
+  - {id: prefs.essential, tipo: fim, texto: "Essentials only from now on."}
+  - {id: prefs.more_detail, tipo: fim, texto: "I'll give you more detail."}
+  - {id: prefs.muted, tipo: fim, texto: "Understood, I'll stop talking about that."}
+  - {id: prefs.muted_safety_kept, tipo: fim, texto: "Understood, I'll stop talking about that. I'll still call flags, safety and track limits."}
+  - {id: prefs.unmuted, tipo: fim, texto: "Understood, I'll talk about that again."}
+  - {id: prefs.cant_mute_safety, tipo: fim, texto: "I can't switch that off: it's safety and the rules. Essentials only."}
+  - {id: prefs.not_understood, tipo: fim, texto: "Didn't catch that, say again?"}
+  - {id: prefs.one_moment, tipo: fim, texto: "Stand by."}
+  - {id: prefs.ok, tipo: fim, texto: "Copy."}
+  - {id: fatigue.irregular, tipo: fim, texto: "The last few laps are getting inconsistent."}
+  - {id: fatigue.break, tipo: fim, texto: "How about a five-minute break and some water?"}
+  - {id: fatigue.in_rhythm, tipo: fim, texto: "You're in a good rhythm, keep it going."}
+  - {id: praise.good_lap, tipo: fim, texto: "Good lap!"}
+  - {id: praise.personal_best, tipo: fim, texto: "Personal best!"}
+  - {id: praise.well_done, tipo: fim, texto: "Well done."}
+  - {id: praise.good_braking, tipo: fim, texto: "Good braking."}
+  - {id: praise.thats_it, tipo: fim, texto: "That's it."}
+  - {id: praise.ideal_improved, tipo: fim, texto: "You've improved your ideal lap."}
+  - {id: praise.more_in_braking, tipo: meio, texto: "But there's still time in the braking for"}
+  - {id: summary.end, tipo: fim, texto: "Session's over. Good work."}
+  - {id: summary.went_well, tipo: meio, texto: "What went well:"}
+  - {id: summary.three_things, tipo: fim, texto: "Three things to improve."}
+  - {id: summary.first, tipo: meio, texto: "First,"}
+  - {id: summary.second, tipo: meio, texto: "Second,"}
+  - {id: summary.third, tipo: meio, texto: "Third,"}
+  - {id: summary.goal, tipo: meio, texto: "Target for next session:"}
+  - {id: summary.best_lap_on, tipo: meio, texto: "Your best lap was"}
+  - {id: summary.see_panel, tipo: fim, texto: "The details are on the dashboard."}
+  - {id: radio.check, tipo: fim, texto: "Radio check, have a good session."}
+  - {id: session.out_lap, tipo: fim, texto: "Out lap, get some heat in the tyres."}
+  - {id: session.push, tipo: fim, texto: "Push lap, go."}
+  - {id: session.cool_down, tipo: fim, texto: "Cool-down lap."}

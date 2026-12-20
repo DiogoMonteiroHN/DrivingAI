@@ -7,6 +7,12 @@ node_modules/
 /recordings/
 .DS_Store
 
+# Áudio bruto da biblioteca de voz (MP3 originais, regeneráveis)
+/agent/voice/.bruto/
+
+# Cache do Python
+__pycache__/
+
 # Gerado pelo Tauri ao compilar
 agent/app/gen/
 

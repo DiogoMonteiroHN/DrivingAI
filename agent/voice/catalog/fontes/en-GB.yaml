@@ -1,0 +1,159 @@
+# Race engineer lines in EN-GB (United Kingdom), written from scratch with the glossary
+# docs/localizacao/glossario-corrida.md. Short, dry British team-radio style
+# ("brake", "kerbs", "box box", "tyres"). ⚠️ Review by a British native.
+# modelos: {n} = number in words, {o} = ordinal (gears).
+lingua: en-GB
+ordinais: [first, second, third, fourth, fifth, sixth, seventh, eighth]
+# Boards as British engineers say them ("the one-fifty board").
+placas: {200: two hundred, 150: one-fifty, 100: hundred, 50: fifty}
+modelos:
+  corner: Turn {n},
+  corner.end: turn {n}.
+  corner.next: Coming up, turn {n},
+  brake.current: you're braking at the {n} board.
+  brake.last: last time you braked at the {n} board.
+  brake.target: Brake at the {n}.
+  brake.near: Around the {n} board.
+  brake.later: brake {n} metres later.
+  brake.earlier: brake {n} metres earlier.
+  brief.brake: brake at the {n},
+  brief.brake.m: brake at {n} metres,
+  gear.brief: "{o} gear,"
+  gear.do: take it in {o} gear.
+  speed.apex: "{n} kilometres an hour at the apex."
+  speed.carry: carry more speed, {n} at the apex,
+  speed.insteadof: not {n}.
+  throttle.earlier: full throttle {n} metres earlier.
+  sector: Sector {n},
+  delta.minus: down {n} tenth.
+  delta.minus.pl: down {n} tenths.
+  delta.plus: up {n} tenth.
+  delta.plus.pl: up {n} tenths.
+  delta.minus.s: down {n} second.
+  delta.minus.s.pl: down {n} seconds.
+  delta.plus.s: up {n} second.
+  delta.plus.s.pl: up {n} seconds.
+  flag.yellow: Yellow flag in sector {n}.
+  flag.dyellow: Double yellows in sector {n}.
+  lap.end: lap {n}.
+  rain.in: Rain in {n} minutes.
+  rain.in.one: Rain in one minute.
+  track.temp: Track temp {n} degrees.
+  limits.count: That's {n} track limits warnings.
+  limits.count.one: First track limits warning.
+fixas:
+  corner.lose_time: you're losing time here, follow the reference line.
+  corner.good: good, matching the reference.
+  delta.same: same as your best lap.
+  energy.max_from: Max deployment from
+  energy.medium: Back to medium deployment.
+  energy.harvest_before: Lift before
+  energy.save_for: Save energy on the straight for the exit of
+  energy.overtake_available: Overtake available.
+  energy.overtake_use_exit: Use it on the exit of
+  energy.overtake_unavailable: Overtake not available.
+  energy.battery_low: Battery's low, harvest some energy.
+  energy.battery_full: Battery's full, you can deploy.
+  limits.four_wheels: Four wheels off at
+  limits.real_f1: In real F1, that lap would be deleted.
+  limits.next_penalty: One more and it's a penalty.
+  limits.tip_less_steer: Less steering on entry.
+  limits.tip_half_kerb: Use only half the kerb.
+  limits.tip_wall: Imagine there's a wall there.
+  limits.tip_throttle_later: A bit later on the throttle.
+  spot.left: Car left.
+  spot.right: Car right.
+  spot.both: Cars both sides.
+  spot.three_wide: Three wide.
+  spot.still_there: Still there.
+  spot.clear: Clear.
+  spot.clear_left: Clear left.
+  spot.clear_right: Clear right.
+  spot.car_stopped: Car stopped on track, careful.
+  spot.slow_car: Slow car ahead.
+  flag.green: Green flag.
+  flag.track_clear: Track's clear.
+  flag.blue: Blue flag, let him through.
+  flag.red: Red flag, back to the pits.
+  flag.chequered: Chequered flag.
+  flag.black_white: Black and white flag, that's a warning.
+  flag.safety_car: Safety Car.
+  flag.safety_car_in: Safety Car in this lap.
+  flag.vsc: Virtual Safety Car.
+  flag.vsc_ending: Virtual Safety Car ending.
+  penalty.5s: Five-second penalty.
+  penalty.10s: Ten-second penalty.
+  penalty.drive_through: Drive-through penalty.
+  rain.starting: Rain's starting.
+  rain.heavy: Heavy rain.
+  rain.brake_earlier: In this rain, brake earlier.
+  rain.avoid_kerbs: Stay off the kerbs and the white lines.
+  rain.smooth_throttle: Smooth on the throttle on exit.
+  rain.wet_line: Wet line, go round the outside.
+  rain.drying: Track's drying.
+  rain.dry_line: There's a dry line forming.
+  tyres.to_inters: Good time to go to inters.
+  tyres.to_wets: Good time to go to full wets.
+  tyres.to_slicks: Good time to go to slicks.
+  tyres.cold: Tyres are cold, take it easy this lap.
+  tyres.hot: Tyres are hot, watch the wheelspin.
+  tyres.rear_exit: Careful with the rear out of the slow corners.
+  tyres.worn: Tyres are worn, we're losing grip.
+  tyres.puncture: Puncture. Bring it back to the pits, nice and easy.
+  damage.front_wing: Front wing damage.
+  pit.box: Box, box.
+  pit.box_this_lap: Box this lap.
+  pit.stay_out: Stay out.
+  pit.on_lap: We'll box on
+  plan.one_stop: "Race plan: one stop."
+  plan.two_stops: "Race plan: two stops."
+  plan.no_stop: "Race plan: no stop."
+  plan.start_soft: We start on the softs.
+  plan.start_medium: We start on the mediums.
+  plan.start_hard: We start on the hards.
+  plan.b_rain: "Plan B: if it rains, we box for inters."
+  plan.sc_pit: "Safety Car: good time to pit."
+  mode.quali: Quali mode.
+  mode.race: Race mode.
+  mode.save_tyres: Look after the tyres, smooth on exit.
+  mode.save_fuel: Save fuel, lift and coast into the braking zones.
+  mode.attack: Push now.
+  mode.defend: Defend the inside.
+  prefs.before_corner: Copy, I'll tell you before each corner.
+  prefs.after_corner: Copy, I'll tell you on corner exit.
+  prefs.slower: I'll speak slower.
+  prefs.faster: I'll speak faster.
+  prefs.louder: Volume up.
+  prefs.quieter: Volume down.
+  prefs.essential: Essentials only from now on.
+  prefs.more_detail: I'll give you more detail.
+  prefs.muted: Understood, I'll stop talking about that.
+  prefs.muted_safety_kept: Understood, I'll stop talking about that. I'll still call flags, safety and track limits.
+  prefs.unmuted: Understood, I'll talk about that again.
+  prefs.cant_mute_safety: "I can't switch that off: it's safety and the rules. Essentials only."
+  prefs.not_understood: Didn't catch that, say again?
+  prefs.one_moment: Stand by.
+  prefs.ok: Copy.
+  fatigue.irregular: The last few laps are getting inconsistent.
+  fatigue.break: How about a five-minute break and some water?
+  fatigue.in_rhythm: You're in a good rhythm, keep it going.
+  praise.good_lap: Good lap!
+  praise.personal_best: Personal best!
+  praise.well_done: Well done.
+  praise.good_braking: Good braking.
+  praise.thats_it: That's it.
+  praise.ideal_improved: You've improved your ideal lap.
+  praise.more_in_braking: But there's still time in the braking for
+  summary.end: Session's over. Good work.
+  summary.went_well: "What went well:"
+  summary.three_things: Three things to improve.
+  summary.first: First,
+  summary.second: Second,
+  summary.third: Third,
+  summary.goal: "Target for next session:"
+  summary.best_lap_on: Your best lap was
+  summary.see_panel: The details are on the dashboard.
+  radio.check: Radio check, have a good session.
+  session.out_lap: Out lap, get some heat in the tyres.
+  session.push: Push lap, go.
+  session.cool_down: Cool-down lap.
