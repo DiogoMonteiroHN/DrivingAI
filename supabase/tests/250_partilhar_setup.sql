@@ -89,3 +89,39 @@ reset role;
 rollback;
 
 select 'Partilhar setup: todos os testes passaram' as resultado;
+
+-- A mesma volta não dá dois setups públicos; quem tem sessão não lê a data.
+begin;
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000b3');
+insert into public.profiles (id, nome, apelido, data_nascimento, nome_publico) values
+  ('00000000-0000-0000-0000-0000000000b3', 'Duplo', 'D', '1990-01-01', 'duplo_d');
+insert into public.sessions (id, user_id, jogo, ano_regras, pista, carro, tipo_sessao) values
+  ('00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-0000000000b3', 'f1-25', 2026, 'pista:5', 'f1', 'corrida');
+do $$ begin
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b3', true);
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b3"}', true);
+end $$;
+set local role authenticated;
+insert into public.laps (session_id, numero, tempo_ms, valida, setup) values
+  ('00000000-0000-0000-0000-0000000000e3', 2, 90000, true, '{"asa_frente": 25}');
+insert into public.public_setups (jogo, carro, pista, condicao, tipo, valores, lap_id)
+  select 'f1-25', 'f1', 'pista:5', 'seco', 'corrida', '{"asa_frente": 25}', id from public.laps where numero = 2;
+do $$
+begin
+  begin
+    insert into public.public_setups (jogo, carro, pista, condicao, tipo, valores, lap_id)
+      select 'f1-25', 'f1', 'pista:5', 'seco', 'corrida', '{"asa_frente": 25}', id from public.laps where numero = 2;
+    raise exception 'devia recusar a segunda partilha da mesma volta';
+  exception when unique_violation then null;
+  end;
+  begin
+    perform criado_em from public.public_setups;
+    raise exception 'quem tem sessão não devia ler a data';
+  exception when insufficient_privilege then null;
+  end;
+  assert (select count(*) from public.public_setups) = 1;
+end $$;
+reset role;
+rollback;
+
+select 'Partilhar setup (uma por volta, sem data): todos os testes passaram' as resultado;
