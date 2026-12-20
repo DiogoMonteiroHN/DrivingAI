@@ -104,6 +104,20 @@ do $$ begin
 end $$;
 reset role;
 
+-- "Marcar todos como lidos" só mexe nos do próprio.
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f2');
+do $$ begin
+  perform public.marcar_todos_avisos_lidos();
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f1');
+do $$ begin
+  assert (public.minhas_novidades() ->> 'por_ler')::int = 3, 'a Lia não lê os do Ivo';
+  perform public.marcar_todos_avisos_lidos();
+  assert (public.minhas_novidades() ->> 'por_ler')::int = 0;
+end $$;
+reset role;
+
 -- Guarda só os 100 avisos mais recentes por piloto.
 do $$ declare i int;
 begin
@@ -119,6 +133,7 @@ do $$ begin
   assert pg_temp.negado($q$select public.minhas_novidades()$q$);
   assert pg_temp.negado($q$select public.marcar_modulo_visto('pcs')$q$);
   assert pg_temp.negado($q$select public.marcar_avisos_lidos('{1}')$q$);
+  assert pg_temp.negado($q$select public.marcar_todos_avisos_lidos()$q$);
 end $$;
 reset role;
 rollback;
