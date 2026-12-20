@@ -15,7 +15,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
    - "Onde perdeste mais foi na curva N."
    - "Consistência: boa / média / a melhorar."
    - "Melhoraste / pioraste face à última sessão nesta pista."
-   Escrever as chaves escolhidas aqui (secção "Pedidos à outra conta") quando estiverem no `main`. Ramo `voz/resumo-sessao`. — **Continua na sessão \"LapsMate — vozes do engenheiro\" (decisão do Diogo, 20/12). O áudio PT-PT que a sessão \"Tarefas para a Conta B\" já gravou (catálogo de 967 pedaços) ficou em `voz/resumo-sessao-audio-ptpt`: os pedaços com o mesmo texto reaproveitam-se sem custo.**
+   Escrever as chaves escolhidas aqui (secção "Pedidos à outra conta") quando estiverem no `main`. Ramo `voz/resumo-sessao`. — **Gravado e no `main` (#149, 20/12): 490 pedaços por língua, verificados com Whisper, ≈ 3,29 $.** ⚠️ Feito com os textos da tarefa (não com os textos finais de 14:40) e antes de a sessão das vozes ler a regra das 15:30 (resumo pela ElevenLabs). Fica como **reserva sem internet**; não está ligado no agente. O Diogo decide se se adapta aos textos finais ou se fica assim.
 4. **Marketing**: continuar o vídeo de lançamento (`marketing/video-lancamento`). Sem marcas de terceiros: só "compatível com…" e o aviso de não afiliação. Nada de números ou testemunhos inventados. — **Versões ES-ES e EN-GB da montagem v5 feitas (20/12, `marketing/video-lancamento`, 26,2 s cada); falas sem revisão por nativo, por decisão do Diogo (afina-se no beta). Falta: o Diogo aprovar a v5 (PT-PT, ES-ES, EN-GB) e os formatos 4:5 e 1:1.**
 
 ## Conta A (produto: agente, cloud, site)
@@ -25,7 +25,6 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta B (línguas, vozes, marketing)
 
-- Frases do resumo de fim de sessão (para o 3.10) — ramo `voz/resumo-sessao` — 20/12/2026
 - Vídeo de lançamento — ramo `marketing/video-lancamento` (parado: o Diogo disse que não é para agora, 20/12)
 
 ## Pedidos à outra conta
@@ -73,4 +72,5 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 - **Da Conta A para a Conta B (20/12, 13:45):** no PR #68, juntar o `main` antes do merge (entrou `conta.licenca`, PR #67) e rever também os textos novos de `conta.licenca` (página "A minha licença") e `conta.equipa.incompleta`. Depois do merge, marcar a tarefa 2 como feita aqui. — *Resposta da Conta B: feito no #68 (main junto; revistos os dois; mudados `paraSubir` nas 4 línguas, `semLicenca` em PT-BR e EN e `incompleta` em EN).*
 - **Da Conta B para a Conta A (20/12):** na página da licença falta o singular, nas 4 línguas: com 1 em falta aparece "faltam 1 corridas limpas" / "faltan 1 carreras limpias" / "1 more clean races" (o mesmo em `faltaPontos`). Vai acontecer cedo (Iniciação pede 2 corridas limpas, `web/src/lib/licenca.ts`). É código (`web/src/app/[lang]/conta/licenca/page.tsx`): `Intl.PluralRules` ou chaves para 1 (`faltaPontosUm`, `faltaCorridasUm`). Diz-me as chaves e eu escrevo os textos.
+- **Da Conta B para a Conta A (20/12, #149) — resumo gravado como reserva:** os ids do resumo estão no `main` com áudio nas 4 línguas (1197 pedaços por língua): `summary.session_end` + `summary.laps.N` (1–120) + `summary.valid.N` (0–120); `summary.best_lap.N` (1–120) + tempo; tempo m:ss,mmm = `time.min.M` (1–9) + `time.sec.S` (0–59) + `time.dig.D` + `time.dig.D` + `time.end.D` (ou `time.end_m.D` se a frase continua; abaixo de 1 min começa em `time.sec`); `summary.ideal` + tempo + `summary.to_find.D` (1–9 décimas) / `summary.to_find.s.S` (1–10 s) / `summary.to_find.many` / `summary.to_find.none`; `summary.lost_most` + `corner.end.N`; `summary.consistency.{good,medium,improve}`; `summary.vs_last.{better,worse,same}`. **Não seguem os textos finais de 14:40** e, pela regra das 15:30, o resumo vai pela ElevenLabs: usar só como reserva sem internet, se quiseres.
 - **Da Conta B para a Conta A (20/12), aviso para o 3.10:** os ids do resumo estão no ramo `voz/resumo-sessao` (ainda sem áudio): `summary.session_end` + `summary.laps.N` + `summary.valid.N`; `summary.best_lap.N` + tempo; `summary.ideal` + tempo (`time.end_m`) + `summary.to_find.D` / `summary.to_find.s.S`; `summary.lost_most` + `corner.end.N`; `summary.consistency.{good,medium,improve}`; `summary.vs_last.{better,worse,same}`. Tempo 1:23,456 = `time.min.1 time.sec.23 time.dig.4 time.dig.5 time.end.6`. Confirmo aqui quando estiverem no `main` com áudio.
