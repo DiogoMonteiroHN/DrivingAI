@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --no-warnings --test src/lib/*.test.ts"
+    "test": "node --experimental-strip-types --no-warnings --test src/lib/*.test.ts src/legal/*.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { HTML_LANG, hasLocale } from "@/i18n/config";
 import { enviarLink, type EstadoLink } from "@/lib/link-entrada";
 import { supabaseServidor } from "@/lib/supabase";
+import { VERSAO_LEGAL } from "@/legal/tipos";
 
 /** Passo 1: link para criar a conta (ou entrar, se já existir). */
 export async function pedirRegisto(_antes: EstadoLink, dados: FormData): Promise<EstadoLink> {
@@ -14,7 +15,7 @@ export async function pedirRegisto(_antes: EstadoLink, dados: FormData): Promise
 }
 
 export type EstadoRegisto = {
-  erro?: "campo" | "morada" | "nome" | "jaRegistado" | "muitas" | "pais" | "sessao" | "idade" | "erro";
+  erro?: "campo" | "morada" | "nome" | "jaRegistado" | "muitas" | "pais" | "sessao" | "idade" | "termos" | "erro";
   campo?: string;
   motivo?: string;
   /** O que o piloto escreveu, para o formulário não se apagar num erro. */
@@ -42,6 +43,8 @@ export async function registar(_antes: EstadoRegisto, dados: FormData): Promise<
   const valores = Object.fromEntries(CAMPOS.map((k) => [k, campo(dados, k, 200)]));
   const falha = (e: Omit<EstadoRegisto, "valores">): EstadoRegisto => ({ ...e, valores });
   if (!token) return falha({ erro: "sessao" });
+  // Sem aceitar os Termos e a Política de Privacidade não há conta.
+  if (dados.get("aceito") !== "1") return falha({ erro: "termos" });
   const corpo = {
     perfil: {
       nome: campo(dados, "nome", 200),
@@ -74,7 +77,12 @@ export async function registar(_antes: EstadoRegisto, dados: FormData): Promise<
   } catch {
     return falha({ erro: "erro" });
   }
-  if (r.ok && j?.ok) redirect(`/${lang}/conta/sessoes`);
+  if (r.ok && j?.ok) {
+    // Guardar a versão e a data aceites. Se falhar, o painel pede a aceitação na entrada.
+    const { error: eTermos } = await supabase.rpc("aceitar_termos", { p_versao: VERSAO_LEGAL });
+    if (eTermos) console.error("registo: aceitação dos termos não guardada", eTermos.code);
+    redirect(`/${lang}/conta/sessoes`);
+  }
   const e = typeof j?.erro === "string" ? j.erro : "";
   // A função responde em português; aqui passa a mensagem da língua do site.
   if (r.status === 401) return falha({ erro: "sessao" });

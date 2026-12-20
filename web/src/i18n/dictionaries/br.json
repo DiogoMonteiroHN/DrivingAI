@@ -402,8 +402,12 @@
           "pais": "Ainda não estamos disponíveis nesse país.",
           "sessao": "A sessão expirou. Entre de novo.",
           "erro": "Não foi possível criar a conta. Tente de novo.",
-          "idade": "Para criar uma conta, você precisa ter pelo menos 16 anos."
-        }
+          "idade": "Para criar uma conta, você precisa ter pelo menos 16 anos.",
+          "termos": "Para criar uma conta, você precisa aceitar os Termos de Uso e a Política de Privacidade."
+        },
+        "aceito": "Li e aceito os {termos} e a {privacidade}.",
+        "termos": "Termos de Uso",
+        "privacidade": "Política de Privacidade"
       }
     },
     "protecao": {
@@ -501,6 +505,13 @@
         }
       },
       "nota": "Contam suas últimas 100 sessões com voltas enviadas pelo app (um programa feito numa sessão mais antiga volta a ficar por fazer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída dos boxes não contam. A volta ideal é a da grade de microssetores da sessão. Os programas \"em preparação\" ainda não podem ser verificados com os dados das sessões."
+    },
+    "aceitarTermos": {
+      "titulo": "Termos e Privacidade",
+      "texto": "Para continuar usando o LapsMate, leia e aceite os Termos de Uso e a Política de Privacidade.",
+      "continuar": "Aceitar e continuar",
+      "erro": "Não foi possível salvar. Tente de novo.",
+      "falta": "Marque a caixa para continuar."
     }
   },
   "painel": {
