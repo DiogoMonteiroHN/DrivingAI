@@ -37,5 +37,10 @@ done
 # Validadores das funções do servidor (TypeScript; o mesmo código corre no Deno).
 if command -v node >/dev/null; then
   echo "teste: supabase/functions/_shared/*.test.ts"
-  node --experimental-strip-types --no-warnings --test supabase/functions/_shared/*.test.ts | grep -E "^# (pass|fail)"
+  node --experimental-strip-types --no-warnings --test supabase/functions/_shared/*.test.ts supabase/functions/*/*.test.ts | grep -E "^# (pass|fail)"
+fi
+# Com o Deno (o das funções do Supabase): tipos de tudo, incluindo os index.ts.
+if command -v deno >/dev/null; then
+  echo "deno check: supabase/functions"
+  deno check supabase/functions/*/index.ts supabase/functions/_shared/*.ts >/dev/null
 fi

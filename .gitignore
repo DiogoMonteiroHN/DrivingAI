@@ -9,3 +9,6 @@ node_modules/
 
 # Gerado pelo Tauri ao compilar
 agent/app/gen/
+
+# Gravações de sessões (dados do piloto; nunca no repositório)
+*.dai

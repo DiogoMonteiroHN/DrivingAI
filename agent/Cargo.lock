@@ -232,6 +232,7 @@ dependencies = [
  "drivingai-core",
  "drivingai-engineer",
  "drivingai-live",
+ "drivingai-recording",
  "drivingai-session",
  "drivingai-telemetry-f1",
 ]

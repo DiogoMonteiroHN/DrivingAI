@@ -198,6 +198,9 @@ impl Lap {
 pub struct SessionLaps {
     microsectors: usize,
     laps: Vec<Lap>,
+    /// Melhores microsetores (calculados uma vez; o ecrã ao vivo pede-os 25 vezes por
+    /// segundo e o custo cresceria com o número de voltas). Apagados quando as voltas mudam.
+    best_cache: std::cell::OnceCell<Option<Vec<(f32, u8)>>>,
 }
 
 /// Limite de voltas guardadas por sessão (memória limitada).
@@ -214,6 +217,7 @@ impl SessionLaps {
         Self {
             microsectors: microsectors.clamp(1, MAX_MICROSECTORS),
             laps: Vec::new(),
+            best_cache: std::cell::OnceCell::new(),
         }
     }
 
@@ -224,6 +228,7 @@ impl SessionLaps {
     /// Junta uma volta. No limite de [`MAX_LAPS`] sai a volta mais antiga que não seja a
     /// melhor; as voltas antigas (exceto a melhor) ficam com menos amostras.
     pub fn push(&mut self, lap: Lap) {
+        self.best_cache = std::cell::OnceCell::new();
         if self.laps.len() >= MAX_LAPS {
             let best = self.best_index();
             if let Some(i) = (0..self.laps.len()).find(|&i| Some(i) != best) {
@@ -243,6 +248,7 @@ impl SessionLaps {
     /// Apaga as voltas com número `>= lap_number` (o jogo voltou atrás com um flashback).
     /// Só olha para as voltas recentes, por causa da volta 255 → 0.
     pub fn truncate_from(&mut self, lap_number: u8) {
+        self.best_cache = std::cell::OnceCell::new();
         while let Some(last) = self.laps.last() {
             let ahead = last.number.wrapping_sub(lap_number);
             if ahead < 100 {
@@ -277,6 +283,12 @@ impl SessionLaps {
 
     /// Melhor tempo de cada microsetor entre todas as voltas válidas, e a volta de onde veio.
     pub fn best_microsectors(&self) -> Option<Vec<(f32, u8)>> {
+        self.best_cache
+            .get_or_init(|| self.compute_best_microsectors())
+            .clone()
+    }
+
+    fn compute_best_microsectors(&self) -> Option<Vec<(f32, u8)>> {
         let mut best: Option<Vec<(f32, u8)>> = None;
         for lap in self.usable() {
             let Some(times) = lap.microsector_times(self.microsectors) else {
