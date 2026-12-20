@@ -49,6 +49,19 @@ fn lingua_guardada() -> (&'static str, bool) {
     )
 }
 
+/// A língua da voz: a escolhida, se o engenheiro já a fala e a biblioteca gravada dela
+/// está instalada; senão PT-PT. O motor ainda escreve as frases em português: as vozes
+/// ES e EN só se usam quando ele falar essas línguas (nunca uma voz inglesa a ler texto
+/// português). PT-BR lê o mesmo texto com a voz do Brasil.
+fn lingua_da_voz(escolhida: &'static str) -> &'static str {
+    const FALADAS: [&str; 2] = ["pt-PT", "pt-BR"];
+    if FALADAS.contains(&escolhida) && voice_dir(escolhida).is_some() {
+        escolhida
+    } else {
+        "pt-PT"
+    }
+}
+
 /// Pasta da biblioteca de voz: ao lado do executável (instalador) ou nos dados da app.
 fn voice_dir(lang: &str) -> Option<PathBuf> {
     let beside_exe = std::env::current_exe()
@@ -350,7 +363,7 @@ fn main() {
         format!("arranque (versão {})", env!("CARGO_PKG_VERSION")),
     );
     let conta = conta::Conta::new(log.clone());
-    let (lingua_voz, _) = lingua_guardada();
+    let lingua_voz = lingua_da_voz(lingua_guardada().0);
     let _ = LINGUA_VOZ.set(lingua_voz);
     let agent = Agent::start(
         log.clone(),

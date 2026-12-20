@@ -18,7 +18,9 @@ LINGUAS = ["pt-PT", "pt-BR", "es-ES", "en-GB"]
 
 
 def celulas(linha):
-    return [c.strip() for c in linha.strip().strip("|").split("|")]
+    # Divide nos "|" que não estão escapados ("\\|" fica dentro da célula).
+    partes = re.split(r"(?<!\\)\|", linha.strip().strip("|"))
+    return [c.strip() for c in partes]
 
 
 def secao(texto, titulo):
@@ -53,7 +55,7 @@ def main():
             continue
         c = celulas(linha)
         if len(c) != 5:
-            continue
+            sys.exit(f"linha com {len(c)} colunas: {linha}")
         m = re.match(r"^`([a-z-]+)`(?: \(nome\))?$", c[0])
         if m:
             modo = m.group(1)

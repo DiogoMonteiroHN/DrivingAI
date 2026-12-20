@@ -9,11 +9,13 @@
   var NOMES = { "pt-PT": "Português (Portugal)", "pt-BR": "Português (Brasil)", "es-ES": "Español (España)", "en-GB": "English (UK)" };
   // Ainda não estão no documento das línguas (pedido à Conta B em docs/EM-CURSO.md).
   var EXTRA = {
-    "pt-PT": { titulo: "Língua", auto: "Automática (a do Windows)", nota: "A voz do engenheiro muda para esta língua na próxima vez que abrires a app." },
-    "pt-BR": { titulo: "Idioma", auto: "Automático (o do Windows)", nota: "A voz do engenheiro muda para este idioma na próxima vez que você abrir o app." },
-    "es-ES": { titulo: "Idioma", auto: "Automático (el de Windows)", nota: "La voz del ingeniero cambiará a este idioma la próxima vez que abras la app." },
-    "en-GB": { titulo: "Language", auto: "Automatic (Windows language)", nota: "The engineer's voice will switch to this language next time you open the app." }
+    "pt-PT": { titulo: "Língua", auto: "Automática (a do Windows)", nota: "A voz do engenheiro muda para esta língua na próxima vez que abrires a app.", soPt: "Por agora o engenheiro fala em português." },
+    "pt-BR": { titulo: "Idioma", auto: "Automático (o do Windows)", nota: "A voz do engenheiro muda para este idioma na próxima vez que você abrir o app.", soPt: "Por enquanto o engenheiro fala em português." },
+    "es-ES": { titulo: "Idioma", auto: "Automático (el de Windows)", nota: "La voz del ingeniero cambiará a este idioma la próxima vez que abras la app.", soPt: "Por ahora el ingeniero habla en portugués." },
+    "en-GB": { titulo: "Language", auto: "Automatic (Windows language)", nota: "The engineer's voice will switch to this language next time you open the app.", soPt: "For now the engineer speaks Portuguese." }
   };
+  // Línguas que o engenheiro já fala (o motor ainda escreve as frases em português).
+  var FALADAS = ["pt-PT", "pt-BR"];
   var TEXTOS = window.LM_TEXTOS || {};
   var lang = "pt-PT";
   /** A língua do Windows (a do WebView), entre as 4 do LapsMate. */
@@ -32,13 +34,25 @@
     Object.keys(vars || {}).forEach(function (n) { v = v.split("{" + n + "}").join(vars[n]); });
     return v;
   }
+  /** O texto da chave, ou null se não existir em nenhuma língua (fica o que está no HTML). */
+  function tOuNada(k) {
+    var l = TEXTOS[lang], p = TEXTOS["pt-PT"];
+    if (l && l[k] != null) return l[k];
+    if (p && p[k] != null) return p[k];
+    return null;
+  }
   function aplicar() {
     document.documentElement.lang = lang;
     Array.prototype.forEach.call(document.querySelectorAll("[data-t]"), function (el) {
-      var v = t(el.getAttribute("data-t"));
+      // Elementos com uma mensagem do momento (ex.: resultado do relatório) ficam como estão.
+      if (el.dataset.ocupado) return;
+      var v = tOuNada(el.getAttribute("data-t"));
+      if (v === null) return;
       el.textContent = v;
-      // Texto ainda por traduzir nesta língua (ex.: exemplos de pedidos por voz): não se mostra.
-      el.hidden = v === "";
+      // Texto de propósito vazio nesta língua (ex.: exemplos de pedidos por voz, que só se
+      // percebem em português): não se mostra. Só mexe no que ele próprio escondeu.
+      if (v === "") { el.hidden = true; el.dataset.tVazio = "1"; }
+      else if (el.dataset.tVazio) { el.hidden = false; delete el.dataset.tVazio; }
     });
     var x = EXTRA[lang];
     $("lingua-titulo").textContent = x.titulo;
@@ -54,8 +68,11 @@
     lang = v.auto ? doWindows() : v.lingua;
     linguaSel.value = v.auto ? "auto" : v.lingua;
     aplicar();
-    $("lingua-nota").textContent = lang !== v.voz ? EXTRA[lang].nota : "";
-    $("lingua-nota").hidden = lang === v.voz;
+    var nota = "";
+    if (FALADAS.indexOf(lang) < 0) nota = EXTRA[lang].soPt;
+    else if (lang !== v.voz) nota = EXTRA[lang].nota;
+    $("lingua-nota").textContent = nota;
+    $("lingua-nota").hidden = nota === "";
     // O que já estava desenhado volta a sair na língua nova.
     if (ultimaConta) conta(ultimaConta);
     if (ultimoEstado) show(ultimoEstado);
@@ -111,7 +128,7 @@
       $("volume").value = s.voz_volume;
     }
     $("velocidade-v").textContent = rate($("velocidade").value);
-    $("volume-v").textContent = $("volume").value + " %";
+    $("volume-v").textContent = $("volume").value + (lang === "pt-PT" || lang === "es-ES" ? " %" : "%");
     $("voz-estado").textContent = s.voz_estado || "";
     $("desempenho").textContent = s.desempenho
       ? t("pc.desempenho", { valor: s.desempenho }) +
@@ -174,7 +191,7 @@
     var b = $("reportar");
     b.disabled = true;
     invoke("reportar", { descricao: $("problema").value })
-      .then(function (msg) { $("reportar-r").textContent = msg; $("problema").value = ""; })
+      .then(function (msg) { $("reportar-r").textContent = msg; $("reportar-r").dataset.ocupado = "1"; $("problema").value = ""; })
       .catch(function (e) { $("reportar-r").textContent = String(e); })
       .then(function () { b.disabled = false; });
   });
@@ -218,7 +235,7 @@
 
   $("verificar").addEventListener("click", function () {
     var b = $("verificar"), ul = $("checks");
-    b.disabled = true; b.textContent = t("pc.aVerificar");
+    b.disabled = true; b.textContent = t("pc.aVerificar"); b.dataset.ocupado = "1";
     invoke("verificar").then(function (list) {
       ul.replaceChildren();
       list.forEach(function (c) {
@@ -233,6 +250,6 @@
         }
         ul.appendChild(li);
       });
-    }).catch(function () {}).then(function () { b.disabled = false; b.textContent = t("pc.verificar"); });
+    }).catch(function () {}).then(function () { b.disabled = false; delete b.dataset.ocupado; b.textContent = t("pc.verificar"); });
   });
 })();
