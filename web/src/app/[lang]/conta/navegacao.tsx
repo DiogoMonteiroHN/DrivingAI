@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { Locale } from "@/i18n/config";
 
-/** Navegação da área "conta" (sessões, PCs, ligar um PC). */
-export function NavConta({ lang, atual, t }: { lang: Locale; atual: "sessoes" | "pcs"; t: { sessoes: string; pcs: string; ligar: string; rotulo: string } }) {
+/** Navegação da área "conta" (sessões, progresso, PCs, ligar um PC). */
+export function NavConta({ lang, atual, t }: { lang: Locale; atual: "sessoes" | "progresso" | "pcs"; t: { sessoes: string; progresso: string; pcs: string; ligar: string; rotulo: string } }) {
   const item = (href: string, texto: string, ativo: boolean) => (
     <Link href={href} aria-current={ativo ? "page" : undefined}
       className={`min-h-11 px-3 py-3 ${ativo ? "border-b-2 border-botao text-texto" : "text-texto-3 hover:text-texto"}`}>
@@ -12,6 +12,7 @@ export function NavConta({ lang, atual, t }: { lang: Locale; atual: "sessoes" | 
   return (
     <nav aria-label={t.rotulo} className="flex flex-wrap gap-2 border-b border-linha text-sm">
       {item(`/${lang}/conta/sessoes`, t.sessoes, atual === "sessoes")}
+      {item(`/${lang}/conta/progresso`, t.progresso, atual === "progresso")}
       {item(`/${lang}/conta/pcs`, t.pcs, atual === "pcs")}
       {item(`/${lang}/ligar`, t.ligar, false)}
     </nav>

@@ -152,8 +152,41 @@
     "nav": {
       "rotulo": "My account",
       "sessoes": "Sessions",
+      "progresso": "Progress",
       "pcs": "PCs",
       "ligar": "Link a PC"
+    },
+    "progresso": {
+      "titulo": "My progress",
+      "texto": "For each track, your best lap in the most recent period you drove there, compared with the period before.",
+      "periodoRotulo": "Period",
+      "periodos": {
+        "week": "Week",
+        "month": "Month",
+        "year": "Year"
+      },
+      "erro": "We couldn't show your progress. Please try again.",
+      "nenhum": "No valid laps in the cloud yet. Link the app to your account and drive: your progress will show here.",
+      "pista": "Track",
+      "condicao": "Conditions",
+      "periodo": "Period",
+      "melhor": "Best lap",
+      "face": "Against previous",
+      "voltas": "Laps",
+      "consistencia": "Consistency",
+      "semanaDe": "Week of {data}",
+      "vs": "previous: {periodo}",
+      "primeiro": "first period",
+      "maisRapido": "faster",
+      "maisLento": "slower",
+      "igual": "level",
+      "condicoes": {
+        "seco": "Dry",
+        "seco-quente": "Dry and hot",
+        "chuva-fraca": "Light rain",
+        "chuva-forte": "Heavy rain"
+      },
+      "nota": "Only valid laps with the game's official time. Consistency from 0 to 100 (100 = every lap the same), with 3 laps or more. Weeks run Monday to Sunday, in UTC."
     }
   }
 }

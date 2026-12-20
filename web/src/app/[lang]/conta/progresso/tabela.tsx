@@ -1,0 +1,62 @@
+import { HTML_LANG, type Locale } from "@/i18n/config";
+import type { getDictionary } from "@/i18n/dictionaries";
+import { type Linha, nomePeriodo, type Periodo } from "@/lib/progresso";
+import { diferenca, idPista, tempoVolta } from "@/lib/tempos";
+
+type Dic = Awaited<ReturnType<typeof getDictionary>>;
+
+/** Tabela do progresso: uma linha por pista, carro e condição. */
+export function TabelaProgresso({ linhas, periodo, lang, d }: { linhas: Linha[]; periodo: Periodo; lang: Locale; d: Dic }) {
+  const t = d.conta.progresso;
+  const condicoes = t.condicoes as Record<string, string>;
+  const pista = (p: string) => {
+    const id = idPista(p);
+    return id === null ? p : d.conta.sessoes.pistaId.replace("{id}", String(id));
+  };
+  const quando = (inicio: string) => nomePeriodo(periodo, inicio, HTML_LANG[lang], t.semanaDe);
+  return (
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
+      <table className="w-full text-left">
+        <caption className="sr-only">{t.periodos[periodo]}</caption>
+        <thead>
+          <tr className="border-b border-linha-forte text-sm text-texto-3">
+            <th scope="col" className="p-2">{t.pista}</th>
+            <th scope="col" className="p-2">{t.condicao}</th>
+            <th scope="col" className="p-2">{t.periodo}</th>
+            <th scope="col" className="p-2 text-right">{t.melhor}</th>
+            <th scope="col" className="p-2 text-right">{t.face}</th>
+            <th scope="col" className="p-2 text-right">{t.voltas}</th>
+            <th scope="col" className="p-2 text-right">{t.consistencia}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {linhas.map((l) => {
+            const melhorou = l.diferenca !== null && l.diferenca < 0;
+            const piorou = l.diferenca !== null && l.diferenca > 0;
+            return (
+              <tr key={`${l.pista}|${l.carro}|${l.condicao}`} className="border-b border-linha">
+                <th scope="row" className="p-2 font-normal">{pista(l.pista)}</th>
+                <td className="p-2">{condicoes[l.condicao] ?? l.condicao}</td>
+                <td className="p-2 whitespace-nowrap">{quando(l.atual.inicio)}</td>
+                <td className="p-2 text-right font-titulo tabular-nums">{tempoVolta(l.atual.melhor_ms)}</td>
+                <td className={`p-2 text-right tabular-nums ${melhorou ? "text-verde" : piorou ? "text-vermelho-dado" : ""}`}>
+                  {l.anterior ? (
+                    <>
+                      {diferenca(l.atual.melhor_ms, l.anterior.melhor_ms)}
+                      <span className="block text-xs text-texto-3">{t.vs.replace("{periodo}", quando(l.anterior.inicio))}</span>
+                      <span className="sr-only"> ({melhorou ? t.maisRapido : piorou ? t.maisLento : t.igual})</span>
+                    </>
+                  ) : (
+                    <span className="text-texto-3">{t.primeiro}</span>
+                  )}
+                </td>
+                <td className="p-2 text-right tabular-nums">{l.atual.voltas}</td>
+                <td className="p-2 text-right tabular-nums">{l.atual.consistencia ?? "—"}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
