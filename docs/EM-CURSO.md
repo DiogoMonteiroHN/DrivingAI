@@ -22,7 +22,6 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 - 2.6 Média de cada piloto na equipa — ramo `passo/2.6-media` — 20/12/2026
 - 3.10 "O que correu bem" no resumo — ramo `passo/3.10-correu-bem` (PR #77) — 20/12/2026
-- 3.2 Engenheiro de setup — parte 1 no `main` (#219, migração `20261220007500`). **Parte 2 em curso:** ramo `passo/3.2-engenheiro-setup` (função do Supabase `setup-engenheiro` + migração `20261220007600` + ecrã no site) — 20/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; mexe em `supabase/functions/setup-engenheiro/`, `supabase/migrations/20261220007600_*`, `web/src/app/[lang]/conta/sessoes/[id]/`)
 - 4.9 Desafio semanal da comunidade — ramo `passo/4.9-desafio-semanal` (PR #221) — 20/12/2026 (sessão "4.9, 4.8, 4.10"; migrações reservadas `20261220009000`–`20261220009900`; testes SQL a partir de `300`; só no painel com conta e no Super Admin, não mexe nas páginas públicas)
 - A seguir, na mesma sessão e pela ordem: 4.8 Campeonatos por país e entre países (`passo/4.8-campeonatos`; classificações só no painel, sem mexer nas páginas públicas do 4.5) e 4.10 Avaliação após 30 dias (`passo/4.10-avaliacao`)
 - 5.1 iRacing (2.º jogo) — ramo `passo/5.1-iracing` — 20/12/2026 (sessão aberta pela "Tarefas para a Conta B"; crate novo `agent/crates/telemetry-iracing`; mudança mínima no `pipeline` para receber pacotes já lidos; depois 5.2 ACC em `passo/5.2-acc`)
