@@ -147,6 +147,13 @@
         "microLongo": "Microsetor {n}",
         "eMelhor": "o melhor",
         "atras": "atrás do melhor"
+      },
+      "mapa": {
+        "titulo": "Mapa da pista",
+        "texto": "Desenhado com as posições do carro que o jogo envia, na volta {volta}. As curvas têm a mesma numeração da tabela curva a curva.",
+        "partida": "Linha de meta",
+        "curvaLonga": "Curva {n}",
+        "descricao": "Mapa da pista desenhado na volta {volta}, com {n} curvas numeradas."
       }
     },
     "nav": {

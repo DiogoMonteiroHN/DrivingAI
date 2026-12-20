@@ -779,6 +779,15 @@ fn closed_laps_come_out_once_with_the_session_context() {
     assert!(!closed[1].corners.is_empty(), "{:?}", closed[1].corners);
     assert!(closed[1].corners.iter().all(|m| m.delta_ms.is_some()));
     assert!(p.take_closed_laps().is_empty(), "cada volta sai uma só vez");
+    // A volta que desenhou o mapa leva-o; as curvas têm a numeração das medidas.
+    let com_mapa: Vec<_> = closed.iter().filter(|c| c.map.is_some()).collect();
+    assert!(!com_mapa.is_empty(), "uma volta leva o mapa");
+    let mapa = com_mapa[0].map.as_ref().unwrap();
+    assert!(mapa.points.len() > 10);
+    let medidas: std::collections::BTreeSet<u8> =
+        closed[1].corners.iter().map(|m| m.corner).collect();
+    let no_mapa: std::collections::BTreeSet<u8> = mapa.corners.iter().map(|c| c.0).collect();
+    assert!(medidas.is_subset(&no_mapa), "{medidas:?} vs {no_mapa:?}");
 }
 
 #[test]

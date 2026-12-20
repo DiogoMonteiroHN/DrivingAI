@@ -3,11 +3,13 @@ import { notFound } from "next/navigation";
 import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
+import { escolherMapa } from "@/lib/mapa";
 import { grelhaMicrosetores } from "@/lib/microsetores";
 import { diferenca, idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
 import { Cabecalho } from "../../../cabecalho";
 import { NavConta } from "../../navegacao";
 import { type Medida, TabelaCurvas } from "./curvas";
+import { MapaPista } from "./mapa";
 import { GrelhaMicrosetores } from "./microsetores";
 
 type Volta = {
@@ -15,6 +17,7 @@ type Volta = {
   tempo_ms: number | null;
   valida: boolean;
   microsetores_ms: number[] | null;
+  mapa: unknown;
   corner_metrics: Medida[];
 };
 type Sessao = { id: string; created_at: string; jogo: string; pista: string; tipo_sessao: string; laps: Volta[] };
@@ -33,7 +36,7 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
   if (!conta) notFound();
   const { data, error } = await conta.supabase
     .from("sessions")
-    .select("id, created_at, jogo, pista, tipo_sessao, laps(numero, tempo_ms, valida, microsetores_ms, corner_metrics(curva, delta_ms))")
+    .select("id, created_at, jogo, pista, tipo_sessao, laps(numero, tempo_ms, valida, microsetores_ms, mapa, corner_metrics(curva, delta_ms))")
     .eq("id", id)
     .eq("user_id", conta.user.id)
     .maybeSingle();
@@ -105,6 +108,7 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
             </table>
           </div>
         )}
+        <MapaPista escolhido={escolherMapa(voltas)} t={t.mapa} />
         <GrelhaMicrosetores g={grelhaMicrosetores(voltas)} t={t.microsetores} />
         <TabelaCurvas voltas={voltas.map((v) => ({ ...v, corner_metrics: v.corner_metrics ?? [] }))} t={t.curvas} />
         <p className="text-sm text-texto-3">{t.notaDetalhe}</p>

@@ -204,6 +204,10 @@ fn guardar(rx: &Receiver<ClosedLap>, conta: &Conta, log: &drivingai_diag::Log) {
                     delta_ms: c.delta_ms,
                 })
                 .collect(),
+            mapa: v.map.as_ref().map(|m| voltas::Mapa {
+                pontos: m.points.clone(),
+                curvas: m.corners.clone(),
+            }),
         };
         if let Err(e) = voltas::guardar_volta(&pasta, &meta, &ficheiro) {
             log.warn(

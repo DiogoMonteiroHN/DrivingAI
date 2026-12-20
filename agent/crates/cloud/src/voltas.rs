@@ -44,6 +44,72 @@ pub struct MetaVolta {
     pub microsetores_ms: Option<Vec<u32>>,
     /// Medidas por curva (tabela `corner_metrics`); pode estar vazio.
     pub curvas: Vec<MetricaCurva>,
+    /// O mapa da pista, se esta volta o desenhou (posições publicadas pelo jogo).
+    pub mapa: Option<Mapa>,
+}
+
+/// Mapa da pista: o contorno (x, z em metros, coordenadas do jogo) e as curvas numeradas.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Mapa {
+    pub pontos: Vec<(f32, f32)>,
+    pub curvas: Vec<(u8, f32, f32)>,
+}
+
+/// Colunas de `laps` que são extras (mais recentes que a tabela): sem elas a volta entra.
+const EXTRAS_DA_VOLTA: &[&str] = &["microsetores_ms", "mapa"];
+
+/// Pontos do contorno (um a cada 10 m: 2000 dão 20 km de pista).
+pub const MAPA_PONTOS: std::ops::RangeInclusive<usize> = 10..=2_000;
+
+impl Mapa {
+    /// As mesmas regras da tabela (`public.mapa_ok`).
+    pub fn valido(&self) -> bool {
+        let c = |v: f32| v.is_finite() && v.abs() <= 100_000.0;
+        let mut numeros: Vec<u8> = self.curvas.iter().map(|k| k.0).collect();
+        numeros.sort_unstable();
+        numeros.dedup();
+        MAPA_PONTOS.contains(&self.pontos.len())
+            && self.pontos.iter().all(|&(x, z)| c(x) && c(z))
+            && self.curvas.len() <= 60
+            && numeros.len() == self.curvas.len()
+            && self
+                .curvas
+                .iter()
+                .all(|&(n, x, z)| (1..=60).contains(&n) && c(x) && c(z))
+    }
+
+    /// Ao décimo de metro (chega para desenhar e poupa espaço).
+    fn json(&self) -> Value {
+        let r = |v: f32| (f64::from(v) * 10.0).round() / 10.0;
+        json!({
+            "pts": self.pontos.iter().map(|&(x, z)| json!([r(x), r(z)])).collect::<Vec<_>>(),
+            "curvas": self.curvas.iter().map(|&(n, x, z)| json!([n, r(x), r(z)])).collect::<Vec<_>>(),
+        })
+    }
+
+    fn de_json(v: &Value) -> Option<Self> {
+        let f = |v: &Value| v.as_f64().map(|x| x as f32);
+        let pontos = v
+            .get("pts")?
+            .as_array()?
+            .iter()
+            .map(|p| match p.as_array()?.as_slice() {
+                [x, z] => Some((f(x)?, f(z)?)),
+                _ => None,
+            })
+            .collect::<Option<Vec<_>>>()?;
+        let curvas = v
+            .get("curvas")?
+            .as_array()?
+            .iter()
+            .map(|p| match p.as_array()?.as_slice() {
+                [n, x, z] => Some((u8::try_from(n.as_u64()?).ok()?, f(x)?, f(z)?)),
+                _ => None,
+            })
+            .collect::<Option<Vec<_>>>()?;
+        let m = Self { pontos, curvas };
+        m.valido().then_some(m)
+    }
 }
 
 /// Máximo de microsetores por volta (o mesmo limite da tabela).
@@ -187,6 +253,9 @@ impl MetaVolta {
         if let Some(m) = &self.microsetores_ms {
             v["microsetores_ms"] = json!(m);
         }
+        if let Some(m) = &self.mapa {
+            v["mapa"] = m.json();
+        }
         v
     }
 
@@ -213,6 +282,8 @@ impl MetaVolta {
             s3_ms: t("s3_ms")?,
             valida: v.get("valida")?.as_bool()?,
             microsetores_ms: None,
+            // Um mapa estranho sai; a volta fica (é um extra).
+            mapa: v.get("mapa").and_then(Mapa::de_json),
             // Medidas estranhas saem; a volta fica (as medidas são um extra).
             curvas: v
                 .get("curvas")
@@ -347,6 +418,7 @@ pub fn guardar_volta(pasta_sessao: &Path, m: &MetaVolta, ficheiro: &[u8]) -> io:
             .microsetores_ms
             .clone()
             .filter(|ms| microsetores_ok(ms, m.tempo_ms)),
+        mapa: m.mapa.clone().filter(Mapa::valido),
         ..m.clone()
     };
     if !pasta_sessao.join("sessao.json").is_file() {
@@ -663,7 +735,7 @@ pub fn enviar_fila(
                     let mut linha = meta.json();
                     linha["session_id"] = Value::String(sessao_id.clone());
                     linha["ficheiro_storage"] = Value::String(format!("laps/{caminho}"));
-                    let (passo, resposta) = classificar(
+                    let inserir = |linha: &Value| {
                         t.enviar(&Pedido {
                             metodo: "POST",
                             url: &format!("{}?select=id", rest("laps")),
@@ -672,9 +744,23 @@ pub fn enviar_fila(
                             tipo: "application/json",
                             cabecalhos: &[("Prefer", "return=representation")],
                             corpo: linha.to_string().as_bytes(),
-                        }),
-                        true,
-                    );
+                        })
+                    };
+                    let mut resp = inserir(&linha);
+                    // Base de dados ainda sem uma coluna nova (PGRST204): a volta vai sem os
+                    // extras, em vez de ser recusada e sair da fila.
+                    if matches!(&resp, Ok((400, corpo)) if corpo.contains("PGRST204")) {
+                        let mut so_base = linha.clone();
+                        if let Some(o) = so_base.as_object_mut() {
+                            for extra in EXTRAS_DA_VOLTA {
+                                o.remove(*extra);
+                            }
+                        }
+                        if so_base != linha {
+                            resp = inserir(&so_base);
+                        }
+                    }
+                    let (passo, resposta) = classificar(resp, true);
                     // Medidas por curva (um extra): precisam do id da volta. Se a volta já
                     // estava na cloud (409, numa nova tentativa), o id vem de id_da_volta.
                     // Erro passageiro: a volta fica na fila para tentar outra vez (a seguir
@@ -904,6 +990,7 @@ mod tests {
             valida: true,
             microsetores_ms: None,
             curvas: Vec::new(),
+            mapa: None,
         }
     }
 
@@ -1315,6 +1402,100 @@ mod tests {
             let c = corpos.iter().find(|c| c["numero"] == n).unwrap();
             assert!(c.get("microsetores_ms").is_none());
         }
+    }
+
+    fn mapa() -> Mapa {
+        Mapa {
+            pontos: (0..20)
+                .map(|i| {
+                    let a = i as f32 / 20.0 * std::f32::consts::TAU;
+                    (500.0 * a.cos(), 300.0 * a.sin())
+                })
+                .collect(),
+            curvas: vec![(1, 500.04, 0.0), (2, -500.0, 0.0)],
+        }
+    }
+
+    #[test]
+    fn mapa_vai_na_linha_da_volta_e_um_mau_sai() {
+        let d = fila("mapa");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        let mut m = meta(1);
+        m.mapa = Some(mapa());
+        guardar_volta(&p, &m, b"a").unwrap();
+        let mut m2 = meta(2);
+        let mut mau = mapa();
+        mau.curvas.push((1, 0.0, 0.0)); // número repetido
+        m2.mapa = Some(mau);
+        guardar_volta(&p, &m2, b"b").unwrap();
+        let t = Falso::new();
+        assert_eq!(enviar_fila(&d, &cfg(), &t, &token(), 10).enviadas, 2);
+        let corpos = t.corpos_laps.borrow();
+        let c1 = corpos.iter().find(|c| c["numero"] == 1u64).unwrap();
+        assert_eq!(c1["mapa"]["pts"].as_array().unwrap().len(), 20);
+        // Ao décimo de metro.
+        assert_eq!(c1["mapa"]["curvas"][0], json!([1, 500.0, 0.0]));
+        let c2 = corpos.iter().find(|c| c["numero"] == 2u64).unwrap();
+        assert!(c2.get("mapa").is_none());
+    }
+
+    #[test]
+    fn base_de_dados_sem_a_coluna_nova_recebe_a_volta_sem_extras() {
+        let d = fila("pgrst204");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        let mut m = meta(1);
+        m.mapa = Some(mapa());
+        guardar_volta(&p, &m, b"a").unwrap();
+        let t = Falso::new();
+        t.laps.borrow_mut().push(Ok((
+            400,
+            r#"{"code":"PGRST204","message":"Could not find the 'mapa' column"}"#.into(),
+        )));
+        assert_eq!(enviar_fila(&d, &cfg(), &t, &token(), 10).enviadas, 1);
+        let corpos = t.corpos_laps.borrow();
+        assert_eq!(corpos.len(), 2);
+        assert!(corpos[0].get("mapa").is_some());
+        assert!(corpos[1].get("mapa").is_none());
+        assert_eq!(corpos[1]["numero"], 1);
+        // Outro 400 continua a ser recusa (sem segunda tentativa).
+        let d2 = fila("pgrst400");
+        let p2 = guardar_sessao(&d2, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p2, &m, b"a").unwrap();
+        let t2 = Falso::new();
+        t2.laps.borrow_mut().push(Ok((400, String::new())));
+        enviar_fila(&d2, &cfg(), &t2, &token(), 10);
+        assert_eq!(t2.corpos_laps.borrow().len(), 1);
+    }
+
+    #[test]
+    fn regras_do_mapa() {
+        assert!(mapa().valido());
+        let mut m = mapa();
+        m.pontos.truncate(9);
+        assert!(!m.valido());
+        let mut m = mapa();
+        m.pontos[3].0 = f32::NAN;
+        assert!(!m.valido());
+        let mut m = mapa();
+        m.pontos[3].1 = 200_000.0;
+        assert!(!m.valido());
+        let mut m = mapa();
+        m.curvas[0].0 = 0;
+        assert!(!m.valido());
+        let mut m = mapa();
+        m.curvas[0].0 = 61;
+        assert!(!m.valido());
+        let mut m = mapa();
+        m.pontos = vec![(0.0, 0.0); 2_001];
+        assert!(!m.valido());
+        // Lido do disco: um mapa estragado sai, a volta fica.
+        let mut v = meta(1).json_fila();
+        v["mapa"] = json!({"pts": [[1, 2, 3]], "curvas": []});
+        let lida = MetaVolta::de_json(&v).unwrap();
+        assert_eq!(lida.mapa, None);
+        let mut v = meta(1).json_fila();
+        v["mapa"] = mapa().json();
+        assert!(MetaVolta::de_json(&v).unwrap().mapa.is_some());
     }
 
     #[test]
