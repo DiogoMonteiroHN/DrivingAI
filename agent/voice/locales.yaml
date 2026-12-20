@@ -21,8 +21,8 @@ linguas:
       Portuguese from Portugal (Lisbon accent), not Brazilian Portuguese.
   - codigo: pt-BR
     nome: Português (Brasil)
-    # Catálogo inteiro (670) gravado e verificado com Whisper a 20/12/2026; ativada a
-    # pedido do Diogo sem amostra prévia (ver docs/ESTADO.md). Falta revisão por um nativo.
+    # Catálogo inteiro (670) gravado e verificado com Whisper a 20/12/2026; amostra
+    # aprovada pelo Diogo a 20/12/2026. Falta revisão por um nativo.
     estado: ativa
     reserva: pt-PT
     whisper: pt
@@ -32,8 +32,8 @@ linguas:
       Brazilian Portuguese (São Paulo accent).
   - codigo: es-ES
     nome: Español (España)
-    # Catálogo inteiro (670) gravado e verificado com Whisper a 20/12/2026; ativada a
-    # pedido do Diogo sem amostra prévia (ver docs/ESTADO.md). Falta revisão por um nativo.
+    # Catálogo inteiro (670) gravado e verificado com Whisper a 20/12/2026; amostra
+    # aprovada pelo Diogo a 20/12/2026. Falta revisão por um nativo.
     estado: ativa
     reserva: en-GB
     whisper: es
@@ -43,8 +43,8 @@ linguas:
       Castilian Spanish from Spain (Madrid accent), not Latin American Spanish.
   - codigo: en-GB
     nome: English (UK)
-    # Catálogo inteiro (670) gravado e verificado com Whisper a 20/12/2026; ativada a
-    # pedido do Diogo sem amostra prévia (ver docs/ESTADO.md). Falta revisão por um nativo.
+    # Catálogo inteiro (670) gravado e verificado com Whisper a 20/12/2026; amostra
+    # aprovada pelo Diogo a 20/12/2026. Falta revisão por um nativo.
     estado: ativa
     reserva: en-GB
     whisper: en
