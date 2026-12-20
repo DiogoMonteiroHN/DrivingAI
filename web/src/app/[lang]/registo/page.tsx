@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { HTML_LANG, hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import { protecao } from "@/lib/protecao-link";
 import { supabaseServidor } from "@/lib/supabase";
 import { Cabecalho } from "../cabecalho";
 import { FormularioEmail, FormularioRegisto } from "./formularios";
@@ -40,7 +41,8 @@ export default async function Registo({ params }: PageProps<"/[lang]/registo">) 
         ) : !user ? (
           <>
             <p className="text-lg text-texto-2">{t.texto}</p>
-            <FormularioEmail lang={lang} t={{ ...t.email, erro: d.conta.ligar.erro, indisponivel: d.conta.indisponivel }} />
+            <FormularioEmail lang={lang} chaveSite={protecao().chaveSite}
+              t={{ ...t.email, ...d.conta.protecao, erro: d.conta.ligar.erro, indisponivel: d.conta.indisponivel }} />
             <p className="text-texto-2">
               {t.jaTens} <Link className="underline" href={`/${lang}/entrar`}>{d.nav.entrar}</Link>
             </p>

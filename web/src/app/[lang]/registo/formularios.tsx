@@ -2,16 +2,24 @@
 
 import { useActionState, useState } from "react";
 import type { EstadoLink } from "@/lib/link-entrada";
+import { CampoTurnstile } from "../turnstile";
 import { type EstadoRegisto, pedirRegisto, registar } from "./acoes";
 
 const campoCss = "min-h-11 border border-linha-forte bg-superficie px-3";
 const botaoCss = "min-h-11 w-fit bg-botao px-6 font-titulo font-bold uppercase tracking-wider text-white disabled:opacity-60";
 
-type TextosEmail = { email: string; enviar: string; enviado: string; erroEmail: string; erro: string; indisponivel: string };
+type TextosEmail = {
+  email: string; enviar: string; enviado: string; erroEmail: string; erroCaptcha: string; muitas: string;
+  erro: string; indisponivel: string; verificacao: string;
+};
+
+// O número de envios faz o CAPTCHA pedir um token novo depois de cada resposta.
+const comContagem = async (antes: EstadoLink & { n?: number }, dados: FormData) =>
+  ({ ...(await pedirRegisto(antes, dados)), n: (antes.n ?? 0) + 1 });
 
 /** Passo 1: o e-mail (recebe um link para continuar o registo). */
-export function FormularioEmail({ lang, t }: { lang: string; t: TextosEmail }) {
-  const [estado, acao, aEnviar] = useActionState<EstadoLink, FormData>(pedirRegisto, { estado: "novo" });
+export function FormularioEmail({ lang, chaveSite, t }: { lang: string; chaveSite: string | null; t: TextosEmail }) {
+  const [estado, acao, aEnviar] = useActionState(comContagem, { estado: "novo" as EstadoLink["estado"], n: 0 });
   const enviado = estado.estado === "enviado";
   const erro = estado.estado === "novo" || enviado ? null : t[estado.estado];
   return (
@@ -24,6 +32,7 @@ export function FormularioEmail({ lang, t }: { lang: string; t: TextosEmail }) {
           <input id="email" name="email" type="email" required autoComplete="email" maxLength={254}
             aria-invalid={estado.estado === "erroEmail"} aria-describedby={erro ? "erro-email" : undefined}
             className={campoCss} />
+          {chaveSite && <CampoTurnstile chaveSite={chaveSite} versao={estado.n ?? 0} rotulo={t.verificacao} />}
           <p id="erro-email" role="alert" className="text-sm text-vermelho-dado">{erro ?? ""}</p>
           <button type="submit" disabled={aEnviar} className={botaoCss}>{t.enviar}</button>
         </form>

@@ -329,6 +329,11 @@
           "erro": "We couldn't create the account. Please try again."
         }
       }
+    },
+    "protecao": {
+      "verificacao": "Security check",
+      "erroCaptcha": "The security check isn't done yet. Wait for the tick to appear and try again.",
+      "muitas": "You've asked for too many links in a row. Wait a little and try again."
     }
   },
   "painel": {

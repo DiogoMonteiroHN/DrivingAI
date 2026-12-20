@@ -1,17 +1,40 @@
 import "server-only";
+import { headers } from "next/headers";
 import { after } from "next/server";
 import type { Locale } from "@/i18n/config";
+import { chaveLimite, ipDoPedido, protecao, tokenCaptcha } from "@/lib/protecao-link";
 import { caminhoSeguinte } from "@/lib/seguinte";
 import { criarCliente, supabaseConfigurado } from "@/lib/supabase-cliente";
 
-export type EstadoLink = { estado: "novo" | "enviado" | "erroEmail" | "indisponivel" | "erro" };
+export type EstadoLink = {
+  estado: "novo" | "enviado" | "erroEmail" | "erroCaptcha" | "muitas" | "indisponivel" | "erro";
+};
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[A-Za-z]{2,24}$/;
 
+/** Sobe os contadores (IP e e-mail) na base de dados. true = dentro do limite; null = a base
+ *  de dados não respondeu. */
+async function dentroDoLimite(email: string, segredo: string): Promise<boolean | null> {
+  const supabase = criarCliente({ getAll: () => [], setAll: () => {} });
+  if (!supabase) return null;
+  const ip = ipDoPedido(await headers());
+  const { data, error } = await supabase.rpc("limite_link", {
+    p_ip_hash: chaveLimite("ip", ip, segredo),
+    p_email_hash: chaveLimite("email", email, segredo),
+  });
+  if (error || typeof data !== "boolean") {
+    console.error("link: limites indisponíveis", error?.code ?? "resposta inválida");
+    return null;
+  }
+  return data;
+}
+
 /** Envia o link do e-mail (entrar ou criar conta). Responde logo "enviado", exista a conta
  *  ou não, e o pedido ao Supabase corre depois da resposta: nem a resposta nem o tempo que
- *  demora revelam que e-mails têm conta. `criar`: só no registo cria a conta se não existir. */
-export function enviarLink(lang: Locale, emailBruto: string, seguinte: string, criar: boolean): EstadoLink {
+ *  demora revelam que e-mails têm conta. Antes disso: CAPTCHA presente e limites por IP e por
+ *  e-mail (iguais exista a conta ou não). `criar`: só no registo cria a conta se não existir. */
+export async function enviarLink(lang: Locale, emailBruto: string, seguinte: string, criar: boolean,
+  captchaBruto: unknown): Promise<EstadoLink> {
   const email = emailBruto.trim().toLowerCase();
   if (!EMAIL.test(email)) return { estado: "erroEmail" };
   let site: URL;
@@ -21,6 +44,21 @@ export function enviarLink(lang: Locale, emailBruto: string, seguinte: string, c
     return { estado: "indisponivel" };
   }
   if (site.protocol !== "https:" || !supabaseConfigurado()) return { estado: "indisponivel" };
+  const p = protecao();
+  if (p.indisponivel) {
+    console.error("link: falta TURNSTILE_SITE_KEY ou IP_HASH_SECRET em produção");
+    return { estado: "indisponivel" };
+  }
+  const captchaToken = tokenCaptcha(captchaBruto);
+  if (p.chaveSite && !captchaToken) return { estado: "erroCaptcha" };
+  if (p.segredoLimites) {
+    const ok = await dentroDoLimite(email, p.segredoLimites);
+    // Em produção, sem limites não se envia (o segredo existe, por isso é uma falha real).
+    if (ok === null && process.env.VERCEL_ENV === "production") return { estado: "indisponivel" };
+    if (ok === false) return { estado: "muitas" };
+  } else {
+    console.warn("link: sem IP_HASH_SECRET, envio sem limites (só fora de produção)");
+  }
   const volta = new URL(`/${lang}/auth/confirmar`, site);
   volta.searchParams.set("seguinte", caminhoSeguinte(lang, seguinte));
   after(async () => {
@@ -28,12 +66,18 @@ export function enviarLink(lang: Locale, emailBruto: string, seguinte: string, c
     const supabase = criarCliente({ getAll: () => [], setAll: () => {} });
     const { error } = (await supabase?.auth.signInWithOtp({
       email,
-      options: { shouldCreateUser: criar, emailRedirectTo: volta.toString() },
+      options: {
+        shouldCreateUser: criar,
+        emailRedirectTo: volta.toString(),
+        // O Auth confere o token (com a chave secreta guardada no Supabase).
+        ...(p.chaveSite && captchaToken ? { captchaToken } : {}),
+      },
     })) ?? { error: null };
     // Só o estado (nunca o e-mail). Conta inexistente é 4xx (normal); 429 é o limite de
     // e-mails do Supabase (partilhado pelo site todo): fica registado para se ver.
     if (error && (error.status ?? 500) >= 500) console.error("link: o Auth falhou", error.status ?? "rede");
     if (error?.status === 429) console.warn("link: limite de e-mails do Auth");
+    if (error?.code === "captcha_failed") console.warn("link: CAPTCHA recusado pelo Auth");
   });
   return { estado: "enviado" };
 }
