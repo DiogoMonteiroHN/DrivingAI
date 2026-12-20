@@ -28,15 +28,16 @@ insert into public.public_profile_settings (user_id, mostrar_licenca) values
 
 select pg_temp.as_user(null);
 do $$ begin
-  assert (select count(*) from public.licenses) = 1, 'anónimo: só a licença pública';
-  assert (select nivel from public.licenses) = 'nacional';
+  -- Desde 20261220008000: o anónimo não lê a tabela; a licença pública lê-se por cartao_licenca.
+  assert pg_temp.fails('select 1 from public.licenses'), 'anónimo lê a tabela';
   assert pg_temp.fails('select 1 from public.license_events'), 'anónimo vê eventos';
 end $$;
 reset role;
 
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 do $$ begin
-  assert (select count(*) from public.licenses) = 2, 'o Bruno vê a sua e a pública da Ana';
+  assert (select count(*) from public.licenses) = 1, 'o Bruno só vê a sua (a da Ana por cartao_licenca)';
+  assert pg_temp.fails('select atualizado_em from public.licenses'), 'a data da última atualização não se lê';
   assert (select count(*) from public.license_events) = 0, 'eventos de outros visíveis';
   assert pg_temp.fails($q$update public.licenses set nivel = 'elite'$q$), 'o piloto mudou a licença';
   assert pg_temp.fails($q$insert into public.license_events (user_id, tipo, pontos)
@@ -46,7 +47,7 @@ reset role;
 
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 do $$ begin
-  assert (select count(*) from public.licenses) = 1, 'a Carla só vê a pública';
+  assert (select count(*) from public.licenses) = 0, 'a Carla não vê a dos outros na tabela';
 end $$;
 rollback;
 
@@ -62,16 +63,13 @@ insert into public.public_profile_settings (user_id, mostrar_licenca) values
 select pg_temp.as_user(null);
 do $$ begin
   -- RGPD: privado por defeito (passa).
-  assert (select count(*) from public.licenses where user_id = '00000000-0000-0000-0000-00000000000d') = 0,
-    'licença sem definições de perfil ficou pública';
-  -- Defesa em profundidade (passa): anon/authenticated não escrevem nem apagam.
-  assert pg_temp.fails($q$delete from public.licenses$q$) or
-    (select count(*) from public.licenses) = 0, 'anónimo apagou';
+  assert pg_temp.fails('select 1 from public.licenses'), 'anónimo lê a tabela';
+  assert pg_temp.fails($q$delete from public.licenses$q$), 'anónimo apagou';
   -- FALHA HOJE (nit): o anónimo consegue perguntar por RPC a definição de privacidade de
   -- qualquer uuid, mesmo de quem não tem licença. Só deve responder "sim" se houver
   -- licença pública (ou a função não deve estar exposta em public / ao anon).
-  assert not coalesce(public.licenca_publica('00000000-0000-0000-0000-00000000000c'), false),
-    'licenca_publica revela mostrar_licenca de um utilizador sem licença';
+  assert pg_temp.fails($q$select public.licenca_publica('00000000-0000-0000-0000-00000000000c')$q$),
+    'licenca_publica deixou de estar aberta (20261220008000)';
 end $$;
 reset role;
 
