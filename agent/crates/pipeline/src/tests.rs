@@ -1,6 +1,8 @@
 //! Sessões simuladas em bytes, como o jogo as envia, a passar pelo agente inteiro.
 
 use super::*;
+use drivingai_engineer::PttEvent;
+use std::time::Duration;
 
 const LEN: f32 = 4000.0;
 const VMAX: f32 = 300.0 / 3.6;
@@ -446,5 +448,310 @@ fn after_a_flashback_into_the_previous_lap_old_advice_is_not_repeated() {
         1,
         "{:?}",
         p.transcript()
+    );
+}
+
+/// Evento `BUTN` com os botões carregados.
+fn buttons_event(status: u32) -> Vec<u8> {
+    let mut b = header(3);
+    b.extend(b"BUTN");
+    b.extend(status.to_le_bytes());
+    b.resize(45, 0);
+    b
+}
+
+const ACTION1: u32 = 0x0010_0000;
+
+#[test]
+fn holding_the_wheel_button_silences_the_engineer_and_listens() {
+    let hub = LiveHub::new();
+    let mut p = Pipeline::new(hub, DriverPrefs::default(), 25);
+    let mut slow = TRACK;
+    slow[0].3 = 22.0; // trava cedo na curva 1 na volta 2: há uma dica para dizer
+    let mut now = 0u64;
+    p.on_datagram(&session(0, 30), now);
+    let (packets, t1) = lap(1, &TRACK, 0, now);
+    for (ts, b) in packets {
+        p.on_datagram(&b, ts);
+        now = ts;
+    }
+    // Na volta 2, o piloto segura o botão antes da curva 1 e só larga na reta seguinte.
+    let (packets, _) = lap(2, &slow, t1, now);
+    let mut said_while_talking = Vec::new();
+    let mut said_after = Vec::new();
+    let (mut pressed, mut released) = (false, false);
+    for (ts, b) in packets {
+        let d = dist_of(&b);
+        let mut batch = Vec::new();
+        if !pressed && d.is_some_and(|d| d > 500.0) {
+            pressed = true;
+            batch.push(buttons_event(ACTION1));
+        }
+        if pressed && !released && d.is_some_and(|d| d > 1000.0) {
+            released = true;
+            batch.push(buttons_event(0));
+        }
+        batch.push(b);
+        let decs: Vec<Decision> = batch.iter().flat_map(|b| p.on_datagram(b, ts)).collect();
+        for dec in decs {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+            if pressed && !released {
+                said_while_talking.push(m.text);
+            } else if released {
+                said_after.push(m.text);
+            }
+        }
+    }
+    assert!(said_while_talking.is_empty(), "{said_while_talking:?}");
+    assert!(
+        said_after.iter().any(|t| t.starts_with("Curva 1:")),
+        "a dica espera e é dita depois: {said_after:?}"
+    );
+    let evs = p.take_talk_events();
+    assert!(
+        evs.iter()
+            .any(|e| matches!(e, PttEvent::TalkEnd { held_ms } if *held_ms > 3_000)),
+        "{evs:?}"
+    );
+}
+
+#[test]
+fn a_short_tap_repeats_the_last_message() {
+    let (mut p, said) = run(&[TRACK, {
+        let mut s = TRACK;
+        s[0].3 = 22.0;
+        s
+    }]);
+    let last = said.last().expect("disse alguma coisa").1.clone();
+    let t = said.last().unwrap().0 + 20_000;
+    let mut again = Vec::new();
+    let mut packets = vec![(t, buttons_event(ACTION1)), (t + 150, buttons_event(0))];
+    // Na reta (sem curvas por perto), repete logo.
+    packets.extend((0..10u64).map(|k| (t + 200 + k * 100, lap_data(3, 0.0, 0, 1))));
+    for (ts, b) in packets {
+        for dec in p.on_datagram(&b, ts) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+            again.push(m.text);
+        }
+    }
+    assert_eq!(again, vec![last]);
+    assert_eq!(p.take_talk_events(), vec![PttEvent::Repeat]);
+}
+
+#[test]
+fn other_buttons_and_another_action_do_nothing() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    // Botão A (bit 0) e UDP Action 2: não são o botão para falar.
+    p.on_datagram(&buttons_event(0x0000_0001 | 0x0020_0000), 10);
+    p.on_datagram(&buttons_event(0), 2_000);
+    assert!(p.take_talk_events().is_empty());
+    // Com a UDP Action 2 escolhida, passa a contar.
+    p.said.push(Said {
+        lap: 1,
+        distance_m: 0.0,
+        corner: None,
+        text: "olá".into(),
+    });
+    assert!(p.set_talk_action(2));
+    assert!(!p.set_talk_action(13));
+    p.on_datagram(&buttons_event(0x0020_0000), 3_000);
+    p.on_datagram(&buttons_event(0), 3_100);
+    assert_eq!(p.take_talk_events(), vec![PttEvent::Repeat]);
+}
+
+/// Duas voltas com a dica da curva 1 na volta 2; o botão carregado aos 500 m da volta 2.
+/// `release_at`: distância onde chega o "largar" (`None` = perdeu-se na rede).
+fn drive_with_button(release_at: Option<f32>) -> (Pipeline, Vec<String>) {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut slow = TRACK;
+    slow[0].3 = 22.0;
+    slow[2].3 = 22.0;
+    let mut now = 0u64;
+    p.on_datagram(&session(0, 30), now);
+    let (packets, t1) = lap(1, &TRACK, 0, now);
+    for (ts, b) in packets {
+        p.on_datagram(&b, ts);
+        now = ts;
+    }
+    let (packets, _) = lap(2, &slow, t1, now);
+    let mut said = Vec::new();
+    let (mut pressed, mut released) = (false, false);
+    for (ts, b) in packets {
+        let d = dist_of(&b);
+        let mut batch = Vec::new();
+        if !pressed && d.is_some_and(|d| d > 500.0) {
+            pressed = true;
+            batch.push(buttons_event(ACTION1));
+        }
+        if let Some(r) = release_at
+            && pressed
+            && !released
+            && d.is_some_and(|d| d > r)
+        {
+            released = true;
+            batch.push(buttons_event(0));
+        }
+        batch.push(b);
+        for b in batch {
+            for dec in p.on_datagram(&b, ts) {
+                let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+                said.push(m.text);
+            }
+        }
+    }
+    (p, said)
+}
+
+#[test]
+fn a_stuck_button_does_not_silence_the_engineer() {
+    // O "largar" perdeu-se: passados 20 s o botão conta como encravado e o engenheiro
+    // volta a falar (a dica da curva 3 é dita).
+    let (mut p, said) = drive_with_button(None);
+    let evs = p.take_talk_events();
+    assert!(evs.contains(&PttEvent::Stuck), "{evs:?}");
+    assert!(said.iter().any(|t| t.starts_with("Curva 3:")), "{said:?}");
+}
+
+#[test]
+fn after_the_question_tips_wait_the_normal_gap() {
+    let (_, said) = drive_with_button(Some(1000.0));
+    assert!(said.iter().any(|t| t.starts_with("Curva 1:")), "{said:?}");
+    // E o intervalo mínimo conta a partir do fim da pergunta: verificado no pipeline com
+    // um relógio fixo.
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    p.on_datagram(&buttons_event(ACTION1), 1_000);
+    p.on_datagram(&lap_data(1, 10.0, 100, 0), 2_000);
+    p.on_datagram(&buttons_event(0), 3_000);
+    p.arbiter.push(
+        Message::new(
+            "tip",
+            Topic::Braking,
+            Priority::Normal,
+            "dica",
+            3_000,
+            10_000,
+        ),
+        &DriverPrefs::default(),
+    );
+    assert!(p.on_datagram(&lap_data(1, 20.0, 200, 0), 3_100).is_empty());
+    let later = p.on_datagram(&lap_data(1, 30.0, 300, 0), 6_000);
+    assert_eq!(later.len(), 1, "dita depois do intervalo");
+}
+
+#[test]
+fn talking_does_not_cut_a_critical_warning() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    p.arbiter.push(
+        Message::new(
+            "yellow",
+            Topic::Safety,
+            Priority::Critical,
+            "Bandeira amarela.",
+            0,
+            5_000,
+        ),
+        &DriverPrefs::default(),
+    );
+    assert_eq!(p.on_datagram(&lap_data(1, 10.0, 100, 0), 100).len(), 1);
+    assert!(p.saying_critical());
+    p.on_datagram(&buttons_event(ACTION1), 200);
+    p.on_datagram(&lap_data(1, 20.0, 200, 0), 700);
+    assert_eq!(p.take_talk_events(), vec![PttEvent::TalkStart]);
+    assert!(p.saying_critical(), "o aviso crítico acaba de ser dito");
+}
+
+#[test]
+fn nothing_to_repeat_is_not_announced() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    p.on_datagram(&buttons_event(ACTION1), 100);
+    p.on_datagram(&buttons_event(0), 200);
+    assert!(p.take_talk_events().is_empty());
+}
+
+#[test]
+fn the_newest_button_events_are_kept() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    p.said.push(Said {
+        lap: 1,
+        distance_m: 0.0,
+        corner: None,
+        text: "olá".into(),
+    });
+    let mut t = 0;
+    for _ in 0..70 {
+        p.on_datagram(&buttons_event(ACTION1), t);
+        p.on_datagram(&buttons_event(0), t + 100);
+        t += 1_000;
+    }
+    p.on_datagram(&buttons_event(ACTION1), t);
+    p.on_datagram(&lap_data(1, 0.0, 0, 0), t + 500);
+    let evs = p.take_talk_events();
+    assert_eq!(evs.len(), MAX_TALK_EVENTS);
+    assert_eq!(evs.last(), Some(&PttEvent::TalkStart));
+}
+
+#[test]
+fn real_speech_duration_replaces_the_estimate_only_while_speaking() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    // Calado: não começa a "falar" só por receber uma duração.
+    p.set_speech_duration(1_000, Duration::from_secs(2));
+    assert_eq!(p.speaking_until_ms, 0);
+    p.speaking_until_ms = 5_000;
+    p.set_speech_duration(1_000, Duration::from_millis(1_800));
+    assert_eq!(p.speaking_until_ms, 2_800);
+    // Duração absurda: no máximo 30 s.
+    p.set_speech_duration(1_000, Duration::MAX);
+    assert_eq!(p.speaking_until_ms, 31_000);
+}
+
+fn session_of_type(t: u8) -> Vec<u8> {
+    let mut b = session(0, 30);
+    // m_sessionType: depois de weather, trackTemp, airTemp, totalLaps e trackLength.
+    b[35] = t;
+    b
+}
+
+#[test]
+fn driving_mode_follows_the_session_until_the_driver_chooses() {
+    use drivingai_engineer::DrivingMode;
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    assert!(p.mode_is_auto());
+    p.on_datagram(&session_of_type(15), 0);
+    assert_eq!(p.prefs_mut().mode, DrivingMode::Race);
+    p.on_datagram(&session_of_type(7), 10);
+    assert_eq!(p.prefs_mut().mode, DrivingMode::Qualifying);
+    // O piloto escolhe: a sessão deixa de mandar.
+    p.set_driving_mode(Some(DrivingMode::SaveTyres));
+    p.on_datagram(&session_of_type(15), 20);
+    assert_eq!(p.prefs_mut().mode, DrivingMode::SaveTyres);
+    // Volta ao automático: segue logo a sessão atual.
+    p.set_driving_mode(None);
+    assert_eq!(p.prefs_mut().mode, DrivingMode::Race);
+}
+
+/// O ecrã ao vivo (25 Hz) não pode ficar mais caro a cada volta: numa sessão longa o
+/// custo de cada instantâneo deve ser parecido com o do início.
+/// Lento em debug (constrói 60 voltas): corre no CI em release (`--ignored`).
+#[test]
+#[ignore]
+fn live_snapshot_cost_does_not_grow_with_the_number_of_laps() {
+    fn cost(p: &Pipeline) -> std::time::Duration {
+        let t = std::time::Instant::now();
+        for _ in 0..500 {
+            std::hint::black_box(p.snapshot());
+        }
+        t.elapsed()
+    }
+    let (short, _) = run(&[TRACK; 4]);
+    let (long, _) = run(&[TRACK; 60]);
+    let (a, b) = (cost(&short), cost(&long));
+    assert!(
+        b < a * 4,
+        "4 voltas: {a:?}; 60 voltas: {b:?} por 500 instantâneos"
     );
 }

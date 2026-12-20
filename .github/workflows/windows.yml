@@ -5,7 +5,7 @@ name: windows
 on:
   pull_request:
     branches: [main]
-    paths: ["agent/**", ".github/workflows/windows.yml"]
+    paths: ["agent/**", ".github/workflows/windows.yml", "scripts/gerar_sessao_simulada.py"]
   workflow_dispatch:
 
 permissions:
@@ -18,7 +18,7 @@ concurrency:
 jobs:
   agent:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: agent
@@ -38,3 +38,54 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      # Orçamento do agente (PLANO: CPU médio < 1 %; bloqueia releases): uma sessão
+      # simulada passa pelo agente inteiro e o custo é projetado para o ritmo do jogo.
+      - name: Orçamento de CPU
+        run: |
+          python ../scripts/gerar_sessao_simulada.py
+          if ($LASTEXITCODE) { exit 1 }
+          cargo run --release -p drivingai-pipeline --example orcamento -- sim.dai
+          if ($LASTEXITCODE) { exit 1 }
+          # O custo do ecrã ao vivo não pode crescer com o número de voltas.
+          cargo test --release -p drivingai-pipeline -- --ignored
+
+  # App Tauri (janela + bandeja): projeto à parte; confirma que compila no Windows e que o
+  # instalador (NSIS) se gera. O instalador fica como artefacto do workflow para testar no PC.
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: agent/app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            agent/app/target
+          key: win-app-${{ hashFiles('agent/app/Cargo.lock', 'agent/rust-toolchain.toml') }}
+      - name: Toolchain (de rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --all-targets -- -D warnings
+      # O tauri-cli demora ~10 min a compilar: guarda-se o executável (por versão).
+      - uses: actions/cache@v4
+        id: tauri-cli
+        with:
+          path: ~/.cargo/bin/cargo-tauri.exe
+          key: tauri-cli-2.13.1-${{ runner.os }}
+      - name: Tauri CLI
+        if: steps.tauri-cli.outputs.cache-hit != 'true'
+        run: cargo install tauri-cli --version "=2.13.1" --locked
+      - name: Instalador (NSIS)
+        run: cargo tauri build --bundles nsis
+      - uses: actions/upload-artifact@v4
+        # Instalador de TESTE: ainda sem assinatura de código (passo 10, parte 2).
+        with:
+          name: lapsmate-instalador
+          path: agent/app/target/release/bundle/nsis/*.exe
+          retention-days: 14

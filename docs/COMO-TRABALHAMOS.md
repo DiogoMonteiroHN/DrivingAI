@@ -7,7 +7,8 @@
      - ao começar numa conta, ler `docs/ESTADO.md` e fazer `git fetch` de todos os branches (o trabalho da outra conta pode estar num branch ainda não juntado);
      - antes de parar (ou quando os tokens estão a acabar), commit + push do que houver, mesmo a meio, e uma linha no `docs/ESTADO.md` a dizer onde ficou;
      - as duas contas não mexem no mesmo branch ao mesmo tempo; cada sessão diz em `docs/ESTADO.md` que branch tem;
-     - artefactos (painel, maquetes) e tarefas agendadas existem por conta: os links de cada conta ficam em `docs/ESTADO.md` e as fontes em `docs/artefactos/`;
+     - o progresso vive em `docs/PROGRESSO.md` (gerado de `docs/artefactos/progresso/progresso.csv` por `scripts/progresso.py`): cada PR que muda o estado de um passo atualiza o CSV e corre o script;
+     - artefactos (maquetes) e tarefas agendadas existem por conta: os links de cada conta ficam em `docs/ESTADO.md` e as fontes em `docs/artefactos/`;
      - chaves (MuAPI e outras) configuradas nas duas contas, nunca no repositório.
 1. **Um passo de cada vez.** Cada passo é pequeno, tem um objetivo claro e um "está feito quando…".
 2. **Um branch por passo**, a partir do `main` (ex.: `passo/02-parser-f1-25`).

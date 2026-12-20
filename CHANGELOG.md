@@ -3,6 +3,11 @@
 Por parte do produto. Cada PR juntado ao `main` acrescenta uma linha aqui. A versão pública, em linguagem simples, fica em `docs/novidades/` e só aparece no site depois de aprovada no Super Admin.
 
 ## App para Windows (agente)
+- 2026-12-19 — Passo 10 (parte 1): app LapsMate (Tauri 2) com janela pequena (estado do jogo, voz, botão do volante, verificação do PC, ecrã ao vivo) e ícone na bandeja; o engenheiro continua com a janela fechada; instalador NSIS gerado no GitHub Actions
+- 2026-12-19 — Passo 12 (parte 1): verificação do sistema antes de jogar (`drivingai-gravador verificar`): Windows 11, processador, memória, disco, porta da telemetria livre, se o jogo está a enviar dados e no formato 2026, porta do ecrã, voz e cloud — verde/amarelo/vermelho, o que fazer e o que fica desligado
+- 2026-12-19 — Passo 13 (parte 1): registos leves em memória circular (últimos 10 min, ≤ 200 KB), escritos no disco só quando há erro (1 MB × 3), modo diagnóstico que se desliga no fim da sessão, relatório de erro sem dados pessoais (caminhos com o nome do utilizador e e-mails apagados) e com id anónimo do PC; se a app encravar, o relatório fica guardado para enviar
+- 2026-12-19 — Passo 7 (parte 1): a voz junta os pedaços gravados da biblioteca (frase do engenheiro → ids), com pausas, velocidade (0,8–1,5×) e volume; se faltar um pedaço, a frase toda vai para a voz gerada na hora e o que falta fica registado; `drivingai-gravador ao-vivo --voz`
+- 2026-12-19 — Passo 8 (parte 1): botão do volante para falar pela UDP Action do F1 25 (segurar = falar, toque = repete, botão encravado ignorado); o engenheiro cala-se enquanto o piloto fala; "A ouvir-te…" no ecrã ao vivo
 - 2026-12-19 — Passo 9: ecrã ao vivo no browser (127.0.0.1; tablet/telemóvel na rede local com código de 12 símbolos e limite de tentativas), mapa da pista pela melhor volta, agente ligado de ponta a ponta (`drivingai-gravador ao-vivo`); sessão nova esquece a pista anterior; flashbacks apagam rádio e transcrição do que foi desfeito (#13)
 - 2026-12-19 — Passo 6: árbitro de mensagens (uma só voz): segurança primeiro, retas por defeito, nada em cima de nada
 - 2026-12-19 — Passo 5: motor de regras por curva (placas de travagem, mudança, velocidade), treinador ao vivo, preferências do piloto, referência por condição (#10)

@@ -1,7 +1,7 @@
 """Gera a biblioteca de voz do engenheiro (Gemini 3.1 Flash TTS via MuAPI).
 
 Lê agent/voice/catalog/<lingua>.yaml, gera o áudio de cada pedaço que ainda não exista
-(ou cujo texto/voz mudou), converte para OGG/Vorbis mono 24 kHz (qualidade 4) e atualiza
+(ou cujo texto/voz mudou), converte para OGG/Opus mono 24 kHz ~24 kbit/s e atualiza
 agent/voice/<lingua>/manifest.json.
 
 Uso:
@@ -65,10 +65,10 @@ SEPARADOR = " [long pause] "
 SILENCIO_CORTE_S = 0.8  # pausas internas das frases são mais curtas do que isto
 
 # Conversão: corta o silêncio do início e do fim (deixa 30 ms), normaliza o volume e
-# grava em OGG/Vorbis mono 24 kHz, qualidade 4 (a app descodifica Vorbis com symphonia,
-# em Rust; Opus não tem descodificador Rust conhecido sem C).
-CODEC = ["-c:a", "libvorbis", "-q:a", "4"]
-CODEC_NOME = "vorbis"
+# grava em OGG/Opus mono 24 kHz ~24 kbit/s (decisão do planeamento; a app lê Opus com
+# libopus desde o PR #20).
+CODEC = ["-c:a", "libopus", "-b:a", "24k", "-application", "voip"]
+CODEC_NOME = "opus"
 RID_VALIDO = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
 
 
@@ -250,7 +250,7 @@ def codec(f: Path) -> str:
 
 
 def converter(origem: Path, ogg: Path, filtrar: bool = True) -> float:
-    """MP3/WAV → OGG/Vorbis mono 24 kHz. Devolve a duração (s).
+    """MP3/WAV → OGG/Opus mono 24 kHz. Devolve a duração (s).
 
     filtrar=False: só muda o formato (para um .ogg já cortado e normalizado)."""
     ogg.parent.mkdir(parents=True, exist_ok=True)

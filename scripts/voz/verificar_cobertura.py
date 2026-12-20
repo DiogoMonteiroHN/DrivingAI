@@ -1,7 +1,7 @@
 """Cobertura da biblioteca de voz: que frases de cada catálogo têm áudio gravado e atual.
 
 Uma frase conta como gravada quando está no manifest com o mesmo hash (texto, voz e cena
-iguais aos do catálogo) e o ficheiro existe no formato atual (Vorbis). Não gasta nada nem usa a rede.
+iguais aos do catálogo) e o ficheiro existe no formato atual (Opus). Não gasta nada nem usa a rede.
 
 Uso:  python3 scripts/voz/verificar_cobertura.py [--lingua pt-PT] [--json]
 Sai com código 1 se faltar áudio em alguma língua.

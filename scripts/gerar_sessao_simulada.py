@@ -1,4 +1,5 @@
-# Gera uma sessão simulada (.dai) com 4 voltas, curvas e posição do carro, para ver o ecrã ao vivo.
+# Gera uma sessão simulada (.dai) com 4 voltas, curvas e posição do carro e o botão do volante
+# (segurar na volta 2, toque na volta 3), para ver o ecrã ao vivo.
 import struct, math
 LEN=4000.0; VMAX=300/3.6
 TRACK=[(700,90,2,40),(1800,160,4,40),(3000,120,3,40)]
@@ -16,6 +17,9 @@ def motion(d):
     # Pacote 0 (2026): 24 carros × 54 bytes; só o carro do jogador (índice 0) tem posição.
     x,z=pos(d)
     b=bytearray(hdr(0)); b+=struct.pack('<6f9h3f',x,0.0,z,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0); b+=bytes(1325-len(b)); return bytes(b)
+def butn(status):
+    # Evento BUTN (pacote 3, 45 bytes): botões carregados. UDP Action 1 = 0x00100000.
+    b=bytearray(hdr(3)); b+=b'BUTN'+struct.pack('<I',status); b+=bytes(45-len(b)); return bytes(b)
 def lapd(n,d,t,last):
     b=bytearray(hdr(2)); b+=struct.pack('<II',last,t)+bytes(12)+struct.pack('<f',d)+bytes(8)+bytes([1,n])+bytes(3)+bytes([0])+bytes(6)+bytes([4]); b+=bytes(1399-len(b)); return bytes(b)
 def speed(c,d):
@@ -37,6 +41,10 @@ for n,c in enumerate(laps,1):
         g=near[0][2] if near else 8
         us=int((now+t)*1e6)
         rec(us,tele(v*3.6,0.0 if br else (0.5 if near else 1.0),1.0 if br else 0.0,g,0.4 if near else 0.0))
+        # Volta 2: o piloto segura o botão (UDP Action 1) dos 500 aos 1000 m; volta 3: um toque.
+        if n==2 and abs(d-500)<v/120: rec(us,butn(0x00100000))
+        if n==2 and abs(d-1000)<v/120: rec(us,butn(0))
+        if n==3 and abs(d-2500)<v/120: rec(us,butn(0x00100000)); rec(us+150000,butn(0))
         rec(us,motion(d))
         rec(us,lapd(n,d,int(t*1000),last))
         if int(t*60)%120==0: rec(us,session())

@@ -11,11 +11,12 @@ use std::sync::Arc;
 
 use drivingai_core::{Lap, Sample};
 use drivingai_engineer::{
-    Arbiter, Condition, Decision, DriverPrefs, DrivingState, LiveCoach, Message, in_corner,
+    Arbiter, Condition, Decision, DriverPrefs, DrivingMode, DrivingState, LiveCoach, Message,
+    Priority, PttEvent, PushToTalk, Topic, in_corner,
 };
 use drivingai_live::{LiveHub, LiveSnapshot, SectorColor, TrackMap};
 use drivingai_session::F1SessionTracker;
-use drivingai_telemetry_f1::{Packet, parse};
+use drivingai_telemetry_f1::{Event, Packet, SessionKind, buttons, parse};
 
 /// Tempo estimado de fala por carácter (ms), até haver a voz verdadeira (passo 7).
 const MS_PER_CHAR: u64 = 65;
@@ -45,7 +46,24 @@ pub struct Pipeline {
     pos: Option<(f32, f32)>,
     map_lap: Option<(u8, u32)>,
     map_version: u32,
+    /// Botão do volante para falar.
+    ptt: PushToTalk,
+    /// UDP Action (1 a 12) associada a esse botão no jogo.
+    talk_action: u8,
+    /// O modo de condução segue o tipo de sessão do jogo até o piloto escolher um.
+    mode_auto: bool,
+    session_kind: SessionKind,
+    /// O que aconteceu com o botão desde a última leitura (para a voz e a app).
+    talk_events: std::collections::VecDeque<PttEvent>,
 }
+
+/// Eventos do botão guardados por ler (os mais antigos saem primeiro).
+const MAX_TALK_EVENTS: usize = 64;
+
+/// UDP Action usada por defeito para falar.
+pub const DEFAULT_TALK_ACTION: u8 = 1;
+/// Quanto tempo uma repetição pedida pelo piloto espera por uma reta (ms).
+const REPEAT_TTL_MS: u64 = 15_000;
 
 /// Ponto da trajetória: (distância na volta, x, z).
 type PathPoint = (f32, f32, f32);
@@ -93,7 +111,79 @@ impl Pipeline {
             pos: None,
             map_lap: None,
             map_version: 0,
+            ptt: PushToTalk::new(),
+            talk_action: DEFAULT_TALK_ACTION,
+            mode_auto: true,
+            session_kind: SessionKind::Unknown,
+            talk_events: std::collections::VecDeque::new(),
         }
+    }
+
+    /// Escolhe a UDP Action (1 a 12) do botão para falar. Fora disso, devolve `false`.
+    pub fn set_talk_action(&mut self, action: u8) -> bool {
+        if buttons::udp_action(action).is_none() {
+            return false;
+        }
+        self.talk_action = action;
+        self.ptt.reset();
+        true
+    }
+
+    /// Modo escolhido pelo piloto (`Some`) ou automático pela sessão do jogo (`None`).
+    pub fn set_driving_mode(&mut self, mode: Option<DrivingMode>) {
+        match mode {
+            Some(m) => {
+                self.mode_auto = false;
+                self.prefs.mode = m;
+            }
+            None => {
+                self.mode_auto = true;
+                self.apply_auto_mode();
+            }
+        }
+    }
+
+    pub fn mode_is_auto(&self) -> bool {
+        self.mode_auto
+    }
+
+    /// Qualificação, treinos e contra-relógio: volta no limite. Corrida: consistência.
+    fn apply_auto_mode(&mut self) {
+        if !self.mode_auto {
+            return;
+        }
+        let m = match self.session_kind {
+            SessionKind::Race => DrivingMode::Race,
+            SessionKind::Practice
+            | SessionKind::Qualifying
+            | SessionKind::SprintShootout
+            | SessionKind::TimeTrial => DrivingMode::Qualifying,
+            SessionKind::Unknown => return,
+        };
+        self.prefs.mode = m;
+    }
+
+    /// A voz sabe quanto demora a frase que começou agora (pedaços gravados): substitui a
+    /// estimativa por carácter. Limitado a 30 s (uma frase do engenheiro nunca é tão longa).
+    pub fn set_speech_duration(&mut self, now_ms: u64, duration: std::time::Duration) {
+        if self.speaking_until_ms != 0 {
+            let ms = u64::try_from(duration.as_millis())
+                .unwrap_or(u64::MAX)
+                .min(30_000);
+            self.speaking_until_ms = now_ms.saturating_add(ms.max(1));
+        }
+    }
+
+    /// A voz está a dizer um aviso crítico: um `TalkStart` não o corta.
+    pub fn saying_critical(&self) -> bool {
+        self.speaking_until_ms != 0 && self.arbiter.current_priority() == Some(Priority::Critical)
+    }
+
+    /// O que aconteceu com o botão para falar desde a última chamada: começar a ouvir
+    /// (quem chama corta a voz, exceto se [`Self::saying_critical`]), fim da pergunta,
+    /// "repete", botão encravado.
+    pub fn take_talk_events(&mut self) -> Vec<PttEvent> {
+        std::mem::take(&mut self.talk_events).into()
     }
 
     pub fn prefs_mut(&mut self) -> &mut DriverPrefs {
@@ -136,6 +226,24 @@ impl Pipeline {
         if let Packet::Session(s) = &packet {
             self.coach
                 .set_condition(Condition::from_f1(s.weather, s.track_temperature));
+            let kind = SessionKind::from_f1(s.session_type);
+            if kind != self.session_kind {
+                self.session_kind = kind;
+                self.apply_auto_mode();
+            }
+        }
+        // Botão do volante (evento BUTN). Os botões antes da corrida podem vir com o ano e
+        // os números de imagem a 0 (bug do F1 25): não se usam esses campos aqui.
+        if let Packet::Event(e) = &packet
+            && let Event::Buttons { status } = e.event
+        {
+            let down = buttons::is_udp_action_pressed(status, self.talk_action);
+            if let Some(ev) = self.ptt.on_button(down, now_ms) {
+                self.on_talk(ev, now_ms);
+            }
+        }
+        if let Some(ev) = self.ptt.tick(now_ms) {
+            self.on_talk(ev, now_ms);
         }
         let closed = self.tracker.push(&packet).cloned();
         if self.tracker.session_generation() != self.generation {
@@ -187,6 +295,8 @@ impl Pipeline {
                 now_ms,
                 in_corner: in_corner(self.coach.corners(), d),
                 speaking,
+                // Botão carregado (mesmo que ainda possa ser um toque): não começa a falar.
+                driver_talking: self.ptt.blocks_engineer(),
             },
             &self.prefs,
         ) {
@@ -216,6 +326,45 @@ impl Pipeline {
         out
     }
 
+    fn on_talk(&mut self, ev: PttEvent, now_ms: u64) {
+        match ev {
+            PttEvent::TalkStart => {
+                // O piloto vai falar: a voz do engenheiro pára (quem chama corta o áudio),
+                // exceto um aviso crítico, que acaba de ser dito.
+                let critical = self.arbiter.current_priority() == Some(Priority::Critical);
+                if self.speaking_until_ms != 0 && !critical {
+                    self.arbiter.finished_speaking(now_ms);
+                    self.speaking_until_ms = 0;
+                }
+            }
+            PttEvent::TalkEnd { .. } => {
+                // A seguir vem a resposta à pergunta: as dicas esperam o intervalo normal.
+                self.arbiter.finished_speaking(now_ms);
+            }
+            PttEvent::Repeat => {
+                let Some(last) = self.said.last() else {
+                    // Nada para repetir (sessão nova ou tudo desfeito por um flashback).
+                    return;
+                };
+                // Pedido do piloto: não se silencia por tema, mas espera por uma reta.
+                let msg = Message::new(
+                    "repeat",
+                    Topic::Safety,
+                    Priority::High,
+                    last.text.clone(),
+                    now_ms,
+                    REPEAT_TTL_MS,
+                );
+                self.arbiter.push(msg, &self.prefs);
+            }
+            PttEvent::Stuck => {}
+        }
+        if self.talk_events.len() >= MAX_TALK_EVENTS {
+            self.talk_events.pop_front();
+        }
+        self.talk_events.push_back(ev);
+    }
+
     /// Sessão nova (outra pista, reinício): esquece tudo o que era da anterior —
     /// referência, curvas, mapa, rádio e transcrição.
     fn new_session(&mut self) {
@@ -233,6 +382,8 @@ impl Pipeline {
         self.prev_path = None;
         self.pos = None;
         self.map_lap = None;
+        self.ptt.reset();
+        self.talk_events.clear();
         self.hub.publish_map(&TrackMap::default());
         self.map_version = self.map_version.wrapping_add(1);
     }
@@ -377,6 +528,8 @@ impl Pipeline {
             radio: self.radio.clone(),
             pos: self.pos,
             map_version: self.map_version,
+            listening: self.ptt.talking(),
+            mode: self.prefs.mode.label().to_string(),
         }
     }
 

@@ -1,0 +1,442 @@
+//! O agente a correr dentro da app: ouve o jogo, corre o engenheiro e o ecrã ao vivo.
+//!
+//! Corre numa thread própria, independente da janela: fechar a janela não pára o
+//! engenheiro (fica no ícone da bandeja). A janela só lê o estado e muda preferências.
+
+use std::net::UdpSocket;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use drivingai_audio::{Speaker, Voice};
+use drivingai_diag::Log;
+use drivingai_engineer::{Decision, DriverPrefs, DrivingMode, PttEvent, speech};
+use drivingai_live::{LiveConfig, LiveHub, LiveServer};
+use drivingai_pipeline::Pipeline;
+use drivingai_telemetry_f1::DEFAULT_UDP_PORT;
+use drivingai_voice::{Library, Speech};
+
+/// Margem para a voz gerada na hora (arranque e ritmo estimado).
+const GENERATED_MARGIN: Duration = Duration::from_millis(1_500);
+
+/// Sem pacotes há mais do que isto: o jogo não está a enviar.
+const GAME_TIMEOUT: Duration = Duration::from_secs(2);
+
+pub struct Agent {
+    inner: Mutex<Inner>,
+    log: Arc<Log>,
+    speaker: Speaker,
+}
+
+struct Inner {
+    pipe: Pipeline,
+    last_packet: Option<Instant>,
+    started: Instant,
+    udp_error: Option<String>,
+    live_url: Option<String>,
+    last_radio: String,
+    listening: bool,
+    /// Pedaços de voz gravados da língua do piloto (`None`: só a voz gerada na hora).
+    library: Option<Library>,
+    /// O que a janela diz sobre a biblioteca de voz.
+    library_note: String,
+}
+
+/// O que a janela mostra.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct Status {
+    pub jogo_ligado: bool,
+    /// Porta da telemetria ocupada ou outro problema a ouvir o jogo.
+    pub erro_telemetria: Option<String>,
+    pub volta: Option<u8>,
+    pub alvo_ms: Option<u32>,
+    pub ideal_ms: Option<u32>,
+    pub radio: String,
+    pub a_ouvir: bool,
+    pub ecra_url: Option<String>,
+    pub voz_velocidade: u8,
+    pub voz_volume: u8,
+    /// Estado da voz: biblioteca, saída de som e o último problema.
+    pub voz_estado: String,
+    /// Modo de condução escolhido (id, ou "auto": segue a sessão do jogo), o que está em
+    /// vigor agora e a lista para escolher.
+    pub modo: &'static str,
+    pub modo_atual: &'static str,
+    pub modos: Vec<ModeView>,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ModeView {
+    pub id: &'static str,
+    pub nome: &'static str,
+    pub ajuda: &'static str,
+}
+
+/// O que cada modo muda, em palavras do piloto.
+fn mode_help(m: DrivingMode) -> &'static str {
+    match m {
+        DrivingMode::Qualifying => {
+            "Volta no limite: todos os conselhos de travagem, curva e aceleração."
+        }
+        DrivingMode::Race => {
+            "Consistência: só os erros que custam mesmo tempo, menos conselhos por volta."
+        }
+        DrivingMode::SaveTyres => {
+            "Sem patinar nem bloquear: nunca te pede para travar mais tarde nem acelerar mais cedo."
+        }
+        DrivingMode::SaveFuel => {
+            "Levantar o pé e deixar correr: travar cedo e mudar cedo deixam de ser erros."
+        }
+        DrivingMode::Attack => {
+            "Como a qualificação (as linhas de ultrapassagem chegam com os dados dos outros carros)."
+        }
+        DrivingMode::Defend => {
+            "Como a corrida (proteger o interior chega com os dados dos outros carros)."
+        }
+    }
+}
+
+impl Agent {
+    /// Arranca o ecrã ao vivo e a thread que ouve o jogo.
+    pub fn start(log: Arc<Log>, voice_dir: Option<PathBuf>, lang: &str) -> Arc<Self> {
+        let (library, library_note) = load_library(voice_dir, lang, &log);
+        // A placa de som e a voz do sistema abrem-se na thread da voz.
+        let lang = lang.to_string();
+        let speaker = Speaker::start(Voice::open, move || drivingai_tts::system_voice(&lang));
+        let hub = LiveHub::new();
+        let live = LiveServer::start(LiveConfig::default(), hub.clone())
+            .or_else(|_| {
+                // Porta habitual ocupada: o sistema escolhe outra.
+                LiveServer::start(
+                    LiveConfig {
+                        port: 0,
+                        ..Default::default()
+                    },
+                    hub.clone(),
+                )
+            })
+            .map_err(|e| log.error("ecrã", format!("não arrancou: {e}")))
+            .ok();
+        let agent = Arc::new(Self {
+            inner: Mutex::new(Inner {
+                pipe: Pipeline::new(hub, DriverPrefs::default(), drivingai_live::DEFAULT_LIVE_HZ),
+                last_packet: None,
+                started: Instant::now(),
+                udp_error: None,
+                live_url: live.as_ref().map(|s| s.url("127.0.0.1")),
+                last_radio: String::new(),
+                listening: false,
+                library,
+                library_note,
+            }),
+            log,
+            speaker,
+        });
+        let a = agent.clone();
+        let spawned = thread::Builder::new().name("agente".into()).spawn(move || {
+            // O servidor do ecrã vive enquanto a thread do agente viver.
+            let _live = live;
+            // Se o agente for abaixo, a janela tem de o dizer (não ficar «à espera do jogo»).
+            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| a.run())).is_err() {
+                a.fail("o engenheiro parou por um erro interno; fecha e reabre o LapsMate");
+            }
+        });
+        if let Err(e) = spawned {
+            agent.fail(&format!(
+                "o engenheiro não arrancou ({e}); reabre o LapsMate"
+            ));
+        }
+        agent
+    }
+
+    /// Regista um erro que pára o agente e mostra-o na janela.
+    fn fail(&self, msg: &str) {
+        self.log.error("agente", msg.to_string());
+        self.lock().udp_error = Some(msg.to_string());
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Inner> {
+        self.inner.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn run(&self) {
+        let socket = match UdpSocket::bind(("127.0.0.1", DEFAULT_UDP_PORT)) {
+            Ok(s) => s,
+            Err(e) => {
+                let msg = format!(
+                    "a porta {DEFAULT_UDP_PORT} está ocupada por outra app ({e}); fecha-a e \
+                     reabre o LapsMate"
+                );
+                self.log.error("telemetria", msg.clone());
+                self.lock().udp_error = Some(msg);
+                return;
+            }
+        };
+        let _ = socket.set_read_timeout(Some(Duration::from_millis(250)));
+        self.log.info(
+            "telemetria",
+            format!("à espera do jogo na porta {DEFAULT_UDP_PORT}"),
+        );
+        // Buffer grande: no Windows um datagrama maior do que o buffer dá erro.
+        let mut buf = vec![0u8; 64 * 1024];
+        let mut connected = false;
+        loop {
+            let got = socket.recv_from(&mut buf);
+            let mut s = self.lock();
+            let now_ms = s.started.elapsed().as_millis() as u64;
+            match got {
+                Ok((n, _)) => {
+                    if !connected {
+                        connected = true;
+                        self.log.info("telemetria", "jogo ligado");
+                    }
+                    s.last_packet = Some(Instant::now());
+                    let n = n.min(drivingai_recording::MAX_DATAGRAM);
+                    let decs = s.pipe.on_datagram(&buf[..n], now_ms);
+                    for d in decs {
+                        let (Decision::Say(m) | Decision::Interrupt(m)) = d;
+                        let said = self.plan_speech(&mut s, &m.text);
+                        // A duração diz ao árbitro quando a voz acaba. A voz gerada demora
+                        // a começar e o ritmo dela é estimado: dar-lhe margem.
+                        let mut dur = said.duration();
+                        if matches!(said, Speech::Generated { .. }) {
+                            dur += GENERATED_MARGIN;
+                        }
+                        s.pipe.set_speech_duration(now_ms, dur);
+                        self.speaker.say(said);
+                        s.last_radio = m.text;
+                    }
+                    for ev in s.pipe.take_talk_events() {
+                        match ev {
+                            PttEvent::TalkStart => {
+                                s.listening = true;
+                                // O piloto vai falar: a voz cala-se, exceto um aviso crítico.
+                                if !s.pipe.saying_critical() {
+                                    self.speaker.stop();
+                                }
+                            }
+                            PttEvent::TalkEnd { .. } => s.listening = false,
+                            PttEvent::Stuck => {
+                                s.listening = false;
+                                self.log
+                                    .warn("botão", "botão para falar preso mais de 20 s");
+                            }
+                            PttEvent::Repeat => {}
+                        }
+                    }
+                }
+                Err(e) => {
+                    // Erros que não são o tempo de espera (p. ex. ligação recusada no
+                    // Windows) podem repetir-se: não ocupar o processador a girar.
+                    if !matches!(
+                        e.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) {
+                        drop(s);
+                        thread::sleep(Duration::from_millis(50));
+                        continue;
+                    }
+                    if connected && s.last_packet.is_some_and(|t| t.elapsed() > GAME_TIMEOUT) {
+                        connected = false;
+                        self.log.info("telemetria", "o jogo deixou de enviar dados");
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn status(&self) -> Status {
+        let mut s = self.lock();
+        let snap = s.pipe.snapshot();
+        let prefs = s.pipe.prefs_mut().clone();
+        let jogo_ligado = s.last_packet.is_some_and(|t| t.elapsed() <= GAME_TIMEOUT);
+        Status {
+            jogo_ligado,
+            erro_telemetria: s.udp_error.clone(),
+            volta: jogo_ligado.then_some(snap.lap),
+            alvo_ms: snap.target_ms,
+            ideal_ms: snap.ideal_ms,
+            radio: s.last_radio.clone(),
+            a_ouvir: s.listening,
+            ecra_url: s.live_url.clone(),
+            voz_velocidade: prefs.voice_rate_pct,
+            voz_volume: prefs.voice_volume_pct,
+            voz_estado: self.voice_note(&s.library_note),
+            modo: if s.pipe.mode_is_auto() {
+                "auto"
+            } else {
+                prefs.mode.id()
+            },
+            modo_atual: prefs.mode.label(),
+            modos: std::iter::once(ModeView {
+                id: "auto",
+                nome: "Automático (pela sessão)",
+                ajuda: "Qualificação nos treinos, na qualificação e no contra-relógio; corrida na corrida.",
+            })
+            .chain(DrivingMode::ALL.into_iter().map(|m| ModeView {
+                id: m.id(),
+                nome: m.label(),
+                ajuda: mode_help(m),
+            }))
+            .collect(),
+        }
+    }
+
+    /// Pedaços gravados se houver todos, senão a frase inteira para a voz gerada na hora.
+    fn plan_speech(&self, s: &mut Inner, text: &str) -> Speech {
+        let prefs = s.pipe.prefs_mut().clone();
+        let pieces = speech::pieces(text);
+        match s.library.as_mut() {
+            Some(lib) => lib.plan(
+                pieces.as_deref(),
+                text,
+                u16::from(prefs.voice_rate_pct),
+                prefs.voice_volume_pct,
+            ),
+            None => Speech::Generated {
+                text: text.to_string(),
+                speed: (f32::from(prefs.voice_rate_pct) / 100.0)
+                    .clamp(drivingai_voice::MIN_SPEED, drivingai_voice::MAX_SPEED),
+                volume: f32::from(prefs.voice_volume_pct.min(100)) / 100.0,
+            },
+        }
+    }
+
+    fn voice_note(&self, library_note: &str) -> String {
+        let v = self.speaker.state();
+        if let Some(e) = v.device_error {
+            return format!("Sem saída de som: {e}");
+        }
+        let mut note = library_note.to_string();
+        if let Some(e) = v.synth_error {
+            note.push_str(&format!(" · frases novas sem voz: {e}"));
+        }
+        if v.silent > 0 {
+            note.push_str(&format!(" · {} mensagens por dizer", v.silent));
+        }
+        if let Some(e) = v.last_error {
+            note.push_str(&format!(" (último problema: {e})"));
+        }
+        note
+    }
+
+    /// Velocidade da voz (80–150 %) e volume (0–100 %).
+    pub fn set_voice(&self, rate_pct: u8, volume_pct: u8) {
+        let mut s = self.lock();
+        let p = s.pipe.prefs_mut();
+        p.voice_rate_pct = rate_pct.clamp(80, 150);
+        p.voice_volume_pct = volume_pct.min(100);
+    }
+
+    /// Pontos da verificação do PC sobre a voz: (título, estado, detalhe, o que fazer).
+    pub fn voice_checks(&self) -> Vec<(&'static str, &'static str, String, String)> {
+        let v = self.speaker.state();
+        let has_library = self.lock().library.is_some();
+        let mut out = Vec::new();
+        out.push(match &v.device_error {
+            None => (
+                "Saída de som",
+                "verde",
+                "a voz toca no dispositivo de som por defeito".into(),
+                String::new(),
+            ),
+            Some(e) => (
+                "Saída de som",
+                "vermelho",
+                e.clone(),
+                "Liga os auscultadores ou colunas e reabre o LapsMate.".into(),
+            ),
+        });
+        out.push(if has_library {
+            (
+                "Voz gravada",
+                "verde",
+                self.lock().library_note.clone(),
+                String::new(),
+            )
+        } else {
+            (
+                "Voz gravada",
+                "amarelo",
+                self.lock().library_note.clone(),
+                "Reinstala o LapsMate para repor a voz gravada.".into(),
+            )
+        });
+        out.push(match &v.synth_error {
+            None => (
+                "Voz gerada na hora",
+                "verde",
+                "frases sem pedaços gravados ditas pela voz do sistema".into(),
+                String::new(),
+            ),
+            Some(e) => (
+                "Voz gerada na hora",
+                "amarelo",
+                e.clone(),
+                "As frases sem pedaços gravados ficam por dizer até haver a voz da cloud.".into(),
+            ),
+        });
+        out
+    }
+
+    /// Modo de condução escolhido na janela (só ids conhecidos).
+    pub fn set_mode(&self, id: &str) -> bool {
+        if id == "auto" {
+            self.lock().pipe.set_driving_mode(None);
+            self.log.info("modo", "automático (pela sessão)");
+            return true;
+        }
+        match DrivingMode::from_id(id) {
+            Some(m) => {
+                self.lock().pipe.set_driving_mode(Some(m));
+                self.log.info("modo", m.label());
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// UDP Action do botão para falar (1 a 12).
+    pub fn set_talk_action(&self, action: u8) -> bool {
+        self.lock().pipe.set_talk_action(action)
+    }
+
+    pub fn live_url(&self) -> Option<String> {
+        self.lock().live_url.clone()
+    }
+}
+
+/// Lê a biblioteca de voz (manifesto + `.ogg`). Sem ela, tudo vai para a voz gerada na hora.
+fn load_library(dir: Option<PathBuf>, lang: &str, log: &Log) -> (Option<Library>, String) {
+    let Some(dir) = dir else {
+        log.warn("voz", "biblioteca de voz não encontrada");
+        return (None, "Sem voz gravada instalada".into());
+    };
+    match Library::load(&dir) {
+        Ok(lib) if !lib.language().eq_ignore_ascii_case(lang) => {
+            log.warn(
+                "voz",
+                format!("biblioteca de voz em {} (esperado {lang})", lib.language()),
+            );
+            (None, format!("A voz gravada instalada não é {lang}"))
+        }
+        Ok(lib) => {
+            let missing = lib.missing_files().len();
+            log.info(
+                "voz",
+                format!(
+                    "voz {} com {} pedaços ({missing} ficheiros em falta)",
+                    lib.language(),
+                    lib.len()
+                ),
+            );
+            let note = format!("Voz gravada {} ({} pedaços)", lib.language(), lib.len());
+            (Some(lib), note)
+        }
+        Err(e) => {
+            log.warn("voz", format!("biblioteca de voz ilegível: {e}"));
+            (None, format!("Voz gravada ilegível: {e}"))
+        }
+    }
+}

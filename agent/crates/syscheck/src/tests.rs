@@ -1,0 +1,348 @@
+use super::*;
+
+fn s(v: &str) -> Option<String> {
+    Some(v.to_string())
+}
+
+#[test]
+fn windows_11_is_green_and_10_is_red() {
+    assert_eq!(
+        os_check(s("Windows"), s("11 (26100)"), s("26100")).status,
+        Status::Ok
+    );
+    assert_eq!(
+        os_check(s("Windows"), s("11"), s("10.0.22631")).status,
+        Status::Ok
+    );
+    let w10 = os_check(s("Windows"), s("10 (19045)"), s("19045"));
+    assert_eq!(w10.status, Status::Fail);
+    assert!(w10.fix.contains("Windows 11") && w10.disables == Some("app"));
+    assert_eq!(os_check(s("Windows"), None, None).status, Status::Warn);
+    assert_eq!(
+        os_check(s("Ubuntu"), s("24.04"), s("6.8.0")).status,
+        Status::Warn
+    );
+    assert_eq!(os_check(None, None, None).status, Status::Warn);
+    // Windows 7 / 8.1 também são vermelhos.
+    assert_eq!(
+        os_check(s("Windows"), s("7"), s("7601")).status,
+        Status::Fail
+    );
+    assert_eq!(
+        os_check(s("Windows"), s("8.1"), s("9600")).status,
+        Status::Fail
+    );
+}
+
+#[test]
+fn disk_cpu_and_memory_thresholds() {
+    assert_eq!(disk_status(50_000_000_000).status, Status::Ok);
+    let low = disk_status(2_000_000_000);
+    assert_eq!((low.status, low.disables), (Status::Warn, Some("clips")));
+    assert_eq!(disk_status(100_000_000).status, Status::Fail);
+    assert_eq!(cpu_check(Some(8), 16, s("CPU")).status, Status::Ok);
+    // 2 núcleos com 4 threads (ex.: i3) não passa por 4 núcleos.
+    assert_eq!(cpu_check(Some(2), 4, s("i3")).status, Status::Warn);
+    assert_eq!(cpu_check(None, 2, None).status, Status::Warn);
+    let gb = 1024 * 1024 * 1024u64;
+    assert_eq!(ram_check(16 * gb, 8 * gb).status, Status::Ok);
+    assert_eq!(ram_check(4 * gb, gb).status, Status::Warn);
+}
+
+#[test]
+fn a_busy_telemetry_port_is_red_and_says_what_to_do() {
+    let busy = UdpSocket::bind("127.0.0.1:0").unwrap();
+    let port = busy.local_addr().unwrap().port();
+    let c = udp_port_check(port);
+    assert_eq!(c.status, Status::Fail);
+    assert!(c.fix.contains("SimHub") && c.disables == Some("engenheiro ao vivo"));
+    drop(busy);
+    assert_eq!(udp_port_check(port).status, Status::Ok);
+    // Outra app em todas as interfaces também conta como ocupada.
+    let all = UdpSocket::bind("0.0.0.0:0").unwrap();
+    let port = all.local_addr().unwrap().port();
+    assert_eq!(udp_port_check(port).status, Status::Fail);
+}
+
+#[test]
+fn hears_the_game_and_spots_the_wrong_format() {
+    fn header(format: u16) -> Vec<u8> {
+        let mut b = Vec::new();
+        b.extend(format.to_le_bytes());
+        b.extend([25, 1, 20, 1, 2]);
+        b.extend(42u64.to_le_bytes());
+        b.extend(0f32.to_le_bytes());
+        b.extend(0u32.to_le_bytes());
+        b.extend(0u32.to_le_bytes());
+        b.extend([0u8, 255]);
+        b.resize(100, 0);
+        b
+    }
+    for (format, want) in [(2026u16, Status::Ok), (2025, Status::Fail)] {
+        let port = UdpSocket::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let sender = std::thread::spawn(move || {
+            let s = UdpSocket::bind("127.0.0.1:0").unwrap();
+            for _ in 0..30 {
+                let _ = s.send_to(&header(format), ("127.0.0.1", port));
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        });
+        let heard = listen_for_game(port, Duration::from_secs(2));
+        sender.join().unwrap();
+        let c = game_check(heard, port);
+        assert_eq!(c.status, want, "{format}: {heard:?} {c:?}");
+        if want == Status::Fail {
+            assert!(c.fix.contains("2026"));
+        }
+    }
+    let silent = game_check(Heard::default(), 20777);
+    assert_eq!(silent.status, Status::Warn);
+    assert!(silent.fix.contains("127.0.0.1") && silent.fix.contains("20777"));
+    assert!(game_check(Heard::default(), 20778).fix.contains("20778"));
+    // Lixo de outro jogo/app (formato implausível): amarelo, não "formato errado".
+    let noise = game_check(
+        Heard {
+            datagrams: 10,
+            ..Default::default()
+        },
+        20777,
+    );
+    assert_eq!(noise.status, Status::Warn);
+    let busy = game_check(
+        Heard {
+            bind_failed: true,
+            ..Default::default()
+        },
+        20777,
+    );
+    assert_eq!(busy.status, Status::Fail);
+    assert!(busy.detail.contains("ocupada"));
+}
+
+#[test]
+fn voice_cloud_and_overall() {
+    assert_eq!(voice_check(None).status, Status::Warn);
+    assert_eq!(
+        voice_check(Some(Path::new("/nao/existe"))).status,
+        Status::Warn
+    );
+    assert_eq!(cloud_check(None).status, Status::Ok);
+    for bad in ["localhost:443", "https://x.pt", "", "-a.pt", "a b"] {
+        let c = cloud_check(Some(bad));
+        assert_eq!(c.detail, "endereço da cloud inválido", "{bad}");
+    }
+    // Nome que não existe: amarelo, e dentro do prazo.
+    let t = Instant::now();
+    assert_eq!(cloud_check(Some("nao-existe.invalid")).status, Status::Warn);
+    assert!(t.elapsed() < Duration::from_secs(4));
+    let checks = vec![
+        Check::new("a", "a", Status::Ok, ""),
+        Check::new("b", "b", Status::Unknown, ""),
+    ];
+    assert_eq!(
+        overall(&checks),
+        Status::Ok,
+        "por verificar não pinta de amarelo"
+    );
+    let mut worse = checks.clone();
+    worse.push(Check::new("c", "c", Status::Fail, ""));
+    assert_eq!(overall(&worse), Status::Fail);
+}
+
+#[test]
+fn full_run_is_quick_and_has_every_point() {
+    let dir = std::env::temp_dir();
+    let start = Instant::now();
+    let checks = run(&Options {
+        telemetry_port: 0,
+        wait_for_game: Duration::ZERO,
+        live_port: 0,
+        voice_dir: None,
+        data_dir: &dir,
+        cloud: None,
+    });
+    assert!(start.elapsed() < Duration::from_secs(5));
+    let ids: Vec<&str> = checks.iter().map(|c| c.id).collect();
+    for id in [
+        "os", "cpu", "ram", "disk", "udp", "live", "voice", "cloud", "gpu", "audio", "webview2",
+        "wheel",
+    ] {
+        assert!(ids.contains(&id), "{id}: {ids:?}");
+    }
+    // Cada ponto que não está verde diz o que fazer.
+    for c in &checks {
+        if !matches!(c.status, Status::Ok) {
+            assert!(!c.fix.is_empty(), "{c:?}");
+        }
+    }
+}
+
+#[test]
+fn disk_is_found_for_the_temp_folder() {
+    // No Windows o canonicalize dá `\\?\C:\…`: tem de encontrar o disco na mesma.
+    let c = disk_check(&std::env::temp_dir());
+    assert!(c.detail.contains("GB livres"), "{c:?}");
+    let plain = absolute_plain(&std::env::temp_dir());
+    assert!(!plain.to_string_lossy().starts_with(r"\\?\"), "{plain:?}");
+}
+
+mod perf_tests {
+    use crate::perf::{BUDGET_RAM_MB, SelfMonitor, summarize};
+
+    #[test]
+    fn summary_ignores_bad_samples_and_checks_the_budget() {
+        let s = summarize(&[0.2, 0.4, f32::NAN, -1.0, 0.6], 48.0);
+        assert_eq!(s.samples, 3);
+        assert!((s.cpu_avg_pct - 0.4).abs() < 1e-6);
+        assert!((s.cpu_peak_pct - 0.6).abs() < 1e-6);
+        assert!(s.within_budget());
+        assert_eq!(s.label(), "CPU 0,4 % · 48 MB");
+        assert!(!summarize(&[3.0], 10.0).within_budget(), "CPU acima");
+        assert!(
+            !summarize(&[0.1], BUDGET_RAM_MB + 1.0).within_budget(),
+            "RAM acima"
+        );
+        assert_eq!(summarize(&[], f32::INFINITY).ram_mb, 0.0);
+    }
+
+    #[test]
+    fn reads_its_own_process() {
+        let Some(mut m) = SelfMonitor::new() else {
+            return; // sistema sem acesso aos processos: nada a medir
+        };
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        let s = m.sample();
+        assert_eq!(s.samples, 1);
+        assert!(s.ram_mb > 1.0, "{s:?}");
+        assert!(s.cpu_avg_pct >= 0.0);
+    }
+}
+
+mod gpu_tests {
+    use crate::Status;
+    use crate::gpu::{Encoder, Gpu, gpu_check, parse_gpus};
+
+    #[test]
+    fn parses_the_script_output_defensively() {
+        let g = parse_gpus(
+            "NVIDIA GeForce RTX 3060|12884901888\r\nMicrosoft Basic Display Adapter|\n\n|5\nIntel(R) UHD Graphics 630|lixo\n",
+        );
+        assert_eq!(g.len(), 3);
+        assert_eq!(g[0].vram_bytes, Some(12_884_901_888));
+        assert_eq!(g[1].vram_bytes, None);
+        assert_eq!(g[2].encoder(), Encoder::QuickSync);
+        let huge = format!("{}|1\n", "x".repeat(10_000)).repeat(100);
+        let g = parse_gpus(&huge);
+        assert!(g.len() <= 8 && g[0].name.len() <= 100);
+    }
+
+    fn gpu(name: &str, gb: u64) -> Gpu {
+        Gpu {
+            name: name.into(),
+            vram_bytes: Some(gb << 30),
+        }
+    }
+
+    #[test]
+    fn decides_like_the_plan_for_weak_pcs() {
+        let ok = gpu_check(Some(&[gpu("NVIDIA GeForce RTX 3060", 12)]));
+        assert_eq!(ok.status, Status::Ok);
+        assert!(ok.detail.contains("NVENC") && ok.detail.contains("12 GB"));
+        // Menos de 4 GB: amarelo (clips desligados por defeito).
+        let weak = gpu_check(Some(&[gpu("AMD Radeon RX 550", 2)]));
+        assert_eq!(weak.status, Status::Warn);
+        // Só o ecrã básico: amarelo, só os clips ficam desligados.
+        let basic = gpu_check(Some(&[gpu("Microsoft Basic Display Adapter", 0)]));
+        assert_eq!(basic.status, Status::Warn);
+        assert_eq!(basic.disables, Some("clips"));
+        // Portátil com Intel + NVIDIA: decide a NVIDIA.
+        let laptop = gpu_check(Some(&[
+            gpu("Intel(R) Iris(R) Xe Graphics", 1),
+            gpu("NVIDIA GeForce RTX 4060 Laptop GPU", 8),
+        ]));
+        assert_eq!(laptop.status, Status::Ok);
+        assert!(laptop.detail.starts_with("NVIDIA"));
+        // Fabricante desconhecido: sem codificador conhecido.
+        let m = gpu_check(Some(&[gpu("Matrox G200", 1)]));
+        assert_eq!((m.status, m.disables), (Status::Warn, Some("clips")));
+        // Não consegui ler (fora do Windows): por verificar.
+        assert_eq!(gpu_check(None).status, Status::Unknown);
+    }
+}
+
+/// No Windows (CI): o script lê o registo sem encravar e devolve uma lista.
+#[cfg(windows)]
+#[test]
+fn windows_reads_the_video_adapters() {
+    let t = std::time::Instant::now();
+    let g = crate::gpu::read_gpus();
+    eprintln!("placas: {g:?} em {:?}", t.elapsed());
+    assert!(t.elapsed() < std::time::Duration::from_secs(17));
+    // O runner tem pelo menos o adaptador de vídeo da máquina virtual.
+    assert!(g.as_ref().is_some_and(|v| !v.is_empty()), "{g:?}");
+    println!("{:?}", crate::gpu::gpu_check(g.as_deref()));
+}
+
+/// Testes da revisão (bugs confirmados na decisão; falham hoje).
+mod gpu_review_tests {
+    use crate::Status;
+    use crate::gpu::{Encoder, Gpu, gpu_check, parse_gpus};
+
+    /// PowerShell bloqueado (antivírus, ASR, modo de linguagem restrito) ou saída
+    /// inválida: o script não escreve nada. Não é "sem placa": é "por verificar".
+    #[test]
+    fn empty_script_output_is_unknown_not_fail() {
+        let g = parse_gpus("");
+        assert_eq!(gpu_check(Some(&g)).status, Status::Unknown);
+    }
+
+    /// Memória de vídeo desconhecida (controlador antigo só com `MemorySize`, ou sem
+    /// nenhum valor) não pode dar verde: a regra do PC fraco não foi verificada.
+    #[test]
+    fn unknown_vram_is_not_green() {
+        let g = [Gpu {
+            name: "NVIDIA GeForce GTX 1050".into(),
+            vram_bytes: None,
+        }];
+        assert_ne!(gpu_check(Some(&g)).status, Status::Ok);
+    }
+
+    /// Portátil híbrido: a NVIDIA sem `qwMemorySize` perde para a Intel integrada
+    /// (128 MB) e o PC aparece como fraco por causa da placa errada.
+    #[test]
+    fn hybrid_laptop_prefers_discrete_even_without_vram() {
+        let g = [
+            Gpu {
+                name: "Intel(R) UHD Graphics 620".into(),
+                vram_bytes: Some(128 << 20),
+            },
+            Gpu {
+                name: "NVIDIA GeForce GTX 1650".into(),
+                vram_bytes: None,
+            },
+        ];
+        assert!(gpu_check(Some(&g)).detail.starts_with("NVIDIA"));
+    }
+
+    /// Placas sem codificador vendidas com o nome do fabricante (GT 1030 / MX150 = GP108
+    /// sem NVENC; Radeon HD 5000/6000 sem VCE; Intel G41/GMA sem Quick Sync).
+    #[test]
+    fn encoderless_gpus_are_not_classified_by_brand() {
+        for name in [
+            "NVIDIA GeForce GT 1030",
+            "NVIDIA GeForce MX150",
+            "AMD Radeon HD 6450",
+            "Intel(R) G41 Express Chipset",
+        ] {
+            let g = Gpu {
+                name: name.into(),
+                vram_bytes: Some(2 << 30),
+            };
+            assert_eq!(g.encoder(), Encoder::None, "{name}");
+        }
+    }
+}

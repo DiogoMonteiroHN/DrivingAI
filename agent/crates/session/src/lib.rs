@@ -153,6 +153,11 @@ impl F1SessionTracker {
     }
 
     fn check_session(&mut self, uid: u64) {
+        // UID 0 não é uma sessão: alguns pacotes (ex.: botões antes da corrida, bug do F1
+        // 25) vêm com campos do cabeçalho a 0. Não podem apagar a sessão em curso.
+        if uid == 0 {
+            return;
+        }
         if self.session_uid != Some(uid) {
             if self.session_uid.is_some() {
                 self.reset();

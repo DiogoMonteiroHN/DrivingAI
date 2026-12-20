@@ -308,7 +308,7 @@ pub fn board_phrase(metres_before_corner: f32) -> Option<String> {
     }
     Some(match board(m) {
         Some(b) => format!("na placa dos {b}"),
-        None => format!("a {} metros", (m / 10.0).round() as u32 * 10),
+        None => format!("a {} metros", ((m / 10.0).round() as u32 * 10).max(10)),
     })
 }
 
@@ -327,12 +327,21 @@ fn round5(m: f32) -> i32 {
     ((m / 5.0).round() as i32 * 5).max(5)
 }
 
+/// Velocidade dita ao piloto, de 5 em 5 km/h (como os pedaços de voz gravados).
+fn kmh5(v: f32) -> i32 {
+    if v.is_finite() {
+        ((v / 5.0).round() as i32 * 5).max(0)
+    } else {
+        0
+    }
+}
+
 fn ordinal(g: i8) -> String {
     format!("{g}.ª")
 }
 
 /// Frase do rádio para um problema da curva, com números.
-fn message(target: &Corner, mine: &Corner, f: Option<&Finding>) -> String {
+pub(crate) fn message(target: &Corner, mine: &Corner, f: Option<&Finding>) -> String {
     let n = target.number;
     match f {
         Some(Finding::BrakesEarly { by_m }) | Some(Finding::BrakesLate { by_m }) => {
@@ -354,11 +363,16 @@ fn message(target: &Corner, mine: &Corner, f: Option<&Finding>) -> String {
                 ),
             }
         }
-        Some(Finding::SlowApex { .. }) => format!(
-            "Curva {n}: leva mais velocidade, {} km/h no meio em vez de {}.",
-            target.min_speed_kmh.round() as i32,
-            mine.min_speed_kmh.round() as i32
-        ),
+        Some(Finding::SlowApex { .. }) => {
+            // De 5 em 5 (como a voz gravada), mas mantendo a diferença certa: arredonda o
+            // alvo e a diferença, não os dois números à parte (102,6 vs 97,4 → 105 vs 100).
+            let t = kmh5(target.min_speed_kmh);
+            let gap = kmh5(target.min_speed_kmh - mine.min_speed_kmh).max(5);
+            format!(
+                "Curva {n}: leva mais velocidade, {t} km/h no meio em vez de {}.",
+                (t - gap).max(0)
+            )
+        }
         Some(Finding::LateThrottle { by_m }) => format!(
             "Curva {n}: acelera a fundo {} metros mais cedo.",
             round5(*by_m)
@@ -385,7 +399,7 @@ pub fn corner_brief(c: &Corner) -> String {
     format!(
         "Curva {}:{brake}{sep}{gear}, {} km/h no meio.",
         c.number,
-        c.min_speed_kmh.round() as i32
+        kmh5(c.min_speed_kmh)
     )
     .replace(":,", ":")
     .replace(",,", ",")

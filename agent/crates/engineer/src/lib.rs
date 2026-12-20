@@ -6,6 +6,8 @@ pub mod arbiter;
 pub mod corners;
 pub mod live;
 pub mod prefs;
+pub mod ptt;
+pub mod speech;
 #[cfg(test)]
 mod testlaps;
 
@@ -14,4 +16,5 @@ pub use corners::{
     Corner, CornerAdvice, Finding, board_phrase, compare, corner_brief, detect_corners,
 };
 pub use live::{Call, Condition, LiveCoach};
-pub use prefs::{CallTiming, Detail, DriverPrefs, PrefChange, Topic};
+pub use prefs::{CallTiming, Detail, DriverPrefs, DrivingMode, PrefChange, Topic};
+pub use ptt::{PttEvent, PushToTalk};

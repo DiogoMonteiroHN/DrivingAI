@@ -12,3 +12,9 @@ node_modules/
 
 # Cache do Python
 __pycache__/
+
+# Gerado pelo Tauri ao compilar
+agent/app/gen/
+
+# Gravações de sessões (dados do piloto; nunca no repositório)
+*.dai

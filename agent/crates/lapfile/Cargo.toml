@@ -1,0 +1,16 @@
+[package]
+name = "drivingai-lapfile"
+description = "Ficheiro de uma volta para a cloud (laps/<piloto>/<sessão>/<n>.zst): amostras em colunas, quantizadas e comprimidas com zstd."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+drivingai-core = { path = "../core" }
+zstd = { version = "0.13", default-features = false }
