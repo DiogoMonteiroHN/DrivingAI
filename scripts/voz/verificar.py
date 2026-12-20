@@ -102,6 +102,7 @@ def main() -> None:
     p.add_argument("--ids", default="")
     p.add_argument("--modelo", default="large-v3")
     a = p.parse_args()
+    lingua_whisper = locale(a.lingua)["whisper"]  # antes do modelo: língua em falta dá erro já
     from faster_whisper import WhisperModel
 
     man = json.loads((PASTA_VOZ / a.lingua / "manifest.json").read_text(encoding="utf-8"))
@@ -118,7 +119,7 @@ def main() -> None:
             continue
         total += 1
         segs, _ = modelo.transcribe(
-            _audio16k(PASTA_VOZ / a.lingua / e["ficheiro"]), language=locale(a.lingua)["whisper"],
+            _audio16k(PASTA_VOZ / a.lingua / e["ficheiro"]), language=lingua_whisper,
             beam_size=5, vad_filter=False, condition_on_previous_text=False,
         )
         ouvido = " ".join(s.text for s in segs).strip()
