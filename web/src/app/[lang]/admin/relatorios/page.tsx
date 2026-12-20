@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { exigirSuperAdmin } from "@/lib/admin";
-import { Cartao } from "../../_painel/blocos";
+import { Cartao, Separadores } from "../../_painel/blocos";
 
 // Super Admin → Relatórios de erro (PLANO §4.30). Ferramenta interna: só em português.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -41,13 +41,10 @@ export default async function Relatorios({ params, searchParams }: PageProps<"/[
       <p className="text-texto-2">
         Os últimos 200 (guardados 90 dias; horas de Lisboa). Sem dados pessoais: e-mails, nomes nas pastas, PCs de rede e IPs públicos são apagados na app e no servidor.
       </p>
-      <nav aria-label="Filtrar por tipo" className="flex flex-wrap gap-2 text-sm">
-        <Link href={`/${lang}/admin/relatorios`} aria-current={!tipo ? "page" : undefined} className="border border-linha-forte px-3 py-2">Todos</Link>
-        {TIPOS.map((t) => (
-          <Link key={t} href={`/${lang}/admin/relatorios?tipo=${encodeURIComponent(t)}`} aria-current={tipo === t ? "page" : undefined}
-            className="border border-linha-forte px-3 py-2">{t}</Link>
-        ))}
-      </nav>
+      <Separadores rotulo="Filtrar por tipo" itens={[
+        { href: `/${lang}/admin/relatorios`, texto: "Todos", atual: !tipo },
+        ...TIPOS.map((t) => ({ href: `/${lang}/admin/relatorios?tipo=${encodeURIComponent(t)}`, texto: t, atual: tipo === t })),
+      ]} />
       {error && <p role="alert" className="text-vermelho-dado">Não foi possível ler os relatórios.</p>}
       {linhas.length === 0 && !error ? (
         <p>Nenhum relatório.</p>
