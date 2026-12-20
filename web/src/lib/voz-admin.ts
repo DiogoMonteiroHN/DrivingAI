@@ -7,9 +7,12 @@ import { supabaseServidor } from "./supabase";
  *  biblioteca), para ouvir as duas vozes lado a lado no Super Admin. */
 export const LINGUAS_VOZ: readonly CodigoLingua[] = REGISTO_LINGUAS.map((l) => l.codigo);
 export type LinguaVoz = CodigoLingua;
-export const FRASE_AMOSTRA = Object.fromEntries(
-  REGISTO_LINGUAS.map((l) => [l.codigo, l.fraseAmostra]),
-) as Record<LinguaVoz, string>;
+export const FRASE_AMOSTRA: Record<LinguaVoz, string> = {
+  "pt-PT": "Curva 3: estás a travar na placa dos 100. Trava nos 50.",
+  "pt-BR": "Curva 3: você está freando na placa de 100. Freia na placa de 50.",
+  "es-ES": "Curva 3: estás frenando en el cartel de 100. Frena en el de 50.",
+  "en-GB": "Turn 3: you're braking at the 100 board. Brake at the 50.",
+};
 
 export type VozInfo = { id: string; nome: string; etiquetas: string };
 

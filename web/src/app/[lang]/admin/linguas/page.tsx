@@ -12,7 +12,7 @@ import { criarLingua, definirEstado } from "./acoes";
 // Ferramenta interna: só em português.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-type Lingua = { codigo: string; caminho: string; nome: string; estado: string; atualizado_em: string };
+type Lingua = { codigo: string; caminho: string; nome: string; estado: string };
 
 const ESTADOS: Record<string, string> = { "em-preparacao": "Em preparação", beta: "Beta", ativa: "Ativa" };
 
@@ -33,7 +33,7 @@ export default async function LinguasPedidas({ params, searchParams }: PageProps
   const q = await searchParams;
   const [{ data, error }, { data: dl, error: el }] = await Promise.all([
     supabase.rpc("linguas_pedidas"),
-    supabase.from("linguas").select("codigo, caminho, nome, estado, atualizado_em").order("codigo"),
+    supabase.from("linguas").select("codigo, caminho, nome, estado").order("codigo"),
   ]);
   const linhas = (data ?? []) as Linha[];
   const linguas = (dl ?? []) as Lingua[];

@@ -29,8 +29,8 @@ insert into public.linguas (codigo, caminho, nome, estado) values
 
 alter table public.linguas enable row level security;
 revoke all on public.linguas from anon, authenticated;
-grant select (codigo, caminho, nome, estado) on public.linguas to anon;
-grant select on public.linguas to authenticated;
+-- Só estas colunas (quem mudou e quando não se mostram a ninguém pela API).
+grant select (codigo, caminho, nome, estado) on public.linguas to anon, authenticated;
 -- Toda a gente vê as línguas em beta ou ativas (o site mostra-as sem sessão); as em preparação
 -- só o Super Admin.
 create policy "linguas: as disponíveis" on public.linguas for select to anon
@@ -53,7 +53,8 @@ grant execute on function public.lingua_disponivel(text) to service_role;
 create function public.verificar_lingua_perfil() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  if (tg_op = 'INSERT' or new.lingua is distinct from old.lingua)
+  -- Sem língua: deixa o "not null" da coluna dar o erro de sempre.
+  if new.lingua is not null and (tg_op = 'INSERT' or new.lingua is distinct from old.lingua)
      and not public.lingua_disponivel(new.lingua) then
     raise exception 'lingua_indisponivel' using errcode = 'check_violation';
   end if;

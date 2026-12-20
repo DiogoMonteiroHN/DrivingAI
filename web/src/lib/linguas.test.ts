@@ -39,7 +39,6 @@ test("registo: códigos e caminhos válidos e únicos", () => {
     // Duas letras: o menu do painel troca a língua no caminho com /^\/[a-z]{2}/.
     assert.match(l.caminho, /^[a-z]{2}$/);
     assert.ok(Intl.supportedValuesOf("timeZone").includes(l.fuso) || l.fuso === "UTC", l.fuso);
-    assert.ok(l.estiloEngenheiro.length > 20 && l.fraseAmostra.length > 10);
   }
   assert.ok(LOCALES.includes("pt"), "a língua por omissão tem de existir");
 });

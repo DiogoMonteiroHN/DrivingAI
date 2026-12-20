@@ -93,7 +93,7 @@ do $$ begin
   assert pg_temp.erro($q$update public.profiles set lingua = 'fr-FR' where id = '00000000-0000-0000-0000-000000000505'$q$)
     like '23514 lingua_indisponivel%';
   assert pg_temp.fails($q$update public.profiles set lingua = 'pt' where id = '00000000-0000-0000-0000-000000000505'$q$);
-  assert pg_temp.fails($q$update public.profiles set lingua = null where id = '00000000-0000-0000-0000-000000000505'$q$);
+  assert pg_temp.erro($q$update public.profiles set lingua = null where id = '00000000-0000-0000-0000-000000000505'$q$) like '23502%';
 end $$;
 reset role;
 do $$ begin
@@ -125,6 +125,7 @@ select pg_temp.as_user(null);
 do $$ begin
   assert (select count(*) from public.linguas) = 4;
   assert pg_temp.fails($q$select atualizado_por from public.linguas$q$), 'anon lê quem mudou';
+  assert pg_temp.fails($q$select atualizado_em from public.linguas$q$), 'anon lê quando mudou';
   assert pg_temp.fails($q$select public.criar_lingua('fr-FR', 'fr', 'Français')$q$);
   assert pg_temp.fails($q$select public.lingua_disponivel('pt-PT')$q$);
 end $$;
@@ -137,6 +138,7 @@ do $$ begin
   assert pg_temp.fails($q$update public.linguas set estado = 'em-preparacao'$q$);
   assert pg_temp.fails($q$delete from public.linguas$q$);
   assert pg_temp.fails($q$select public.lingua_disponivel('pt-PT')$q$);
+  assert pg_temp.fails($q$select atualizado_por from public.linguas$q$), 'o piloto lê quem mudou';
 end $$;
 reset role;
 -- Sem 2FA o Super Admin também não muda.

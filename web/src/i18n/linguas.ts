@@ -3,14 +3,17 @@
 //
 // Língua nova no site = uma entrada aqui (estado "em-preparacao") + o dicionário
 // `dictionaries/<caminho>.json` + as páginas legais `legal/<caminho>.ts` (registadas em
-// `legal/index.ts`). O teste `src/lib/linguas.test.ts` confirma que existem e que esta lista
+// `legal/index.ts`) + o estilo do engenheiro do debrief (`lib/debrief.ts`, ESTILO) e a frase
+// da amostra da voz (`lib/voz-admin.ts`, FRASE_AMOSTRA): sem eles o site não compila. Estes
+// dois ficam fora daqui porque este ficheiro também vai para o browser. O teste `src/lib/linguas.test.ts` confirma que existem e que esta lista
 // é igual à da tabela `public.linguas` criada pela migração.
 //
-// O estado que vale em produção é o da tabela (o Super Admin muda-o em Super Admin → Línguas);
-// o daqui só se usa se a base de dados não responder. Uma língua "em-preparacao" não aparece
-// no seletor, nunca é escolhida pelo browser e o registo recusa-a (a base de dados também).
+// O estado que vale em produção é o da tabela (o Super Admin muda-o em Super Admin → Línguas):
+// o seletor, o hreflang, o registo e os pedidos seguem-no. O daqui vale se a base de dados não
+// responder e, sempre, na escolha automática pelo Accept-Language (src/proxy.ts não pergunta à
+// base de dados): mudar o estado só na tabela não muda essa escolha.
 //
-// Só dados, sem lógica: este ficheiro é lido também pelos testes (node --test).
+// Só dados: este ficheiro é lido também pelos testes (node --test) e pelo browser.
 
 export type EstadoLingua = "em-preparacao" | "beta" | "ativa";
 
@@ -21,8 +24,6 @@ type Entrada<C extends string, K extends string> = {
   estado: EstadoLingua;
   fuso: string;
   decimal: "," | ".";
-  estiloEngenheiro: string;
-  fraseAmostra: string;
 };
 /** Mantém o caminho e o código exatos (para os tipos) e o estado como qualquer estado. */
 const lingua = <C extends string, K extends string>(e: Entrada<C, K>) => e;
@@ -40,12 +41,6 @@ export const REGISTO_LINGUAS = [
     fuso: "Europe/Lisbon",
     /** Separador decimal dos tempos (1:23,456). */
     decimal: ",",
-    /** Como o engenheiro do debrief (IA) escreve nesta língua (instrução em inglês). */
-    estiloEngenheiro:
-      "European Portuguese (Portugal). Address the driver as \"tu\" (\"estás a travar\"), never gerund, never Brazilian words. Vocabulary: travar/travagem, ponto de travagem, curva, reta, corretor, subviragem/sobreviragem, volta lançada, décimas. Decimal comma (1,4 s).",
-    /** Frase para comparar a voz da ElevenLabs com a gravada (Super Admin → Voz); igual à de
-     *  `public/vozes/amostras/<codigo>.ogg` (Conta B). */
-    fraseAmostra: "Curva 3: estás a travar na placa dos 100. Trava nos 50.",
   }),
   lingua({
     caminho: "br",
@@ -54,9 +49,6 @@ export const REGISTO_LINGUAS = [
     estado: "ativa",
     fuso: "America/Sao_Paulo",
     decimal: ",",
-    estiloEngenheiro:
-      "Brazilian Portuguese. Address the driver as \"você\" (\"você está freando\"). Vocabulary: frear/freada, ponto de freada, curva, reta, zebra, saída de frente/de traseira, décimos. Decimal comma (1,4 s).",
-    fraseAmostra: "Curva 3: você está freando na placa de 100. Freia na placa de 50.",
   }),
   lingua({
     caminho: "es",
@@ -65,9 +57,6 @@ export const REGISTO_LINGUAS = [
     estado: "ativa",
     fuso: "Europe/Madrid",
     decimal: ",",
-    estiloEngenheiro:
-      "Spanish from Spain. Address the driver as \"tú\" (\"estás frenando\"). Vocabulary: frenar/frenada, punto de frenada, curva, recta, piano, subviraje/sobreviraje, décimas. Decimal comma (1,4 s).",
-    fraseAmostra: "Curva 3: estás frenando en el cartel de 100. Frena en el de 50.",
   }),
   lingua({
     caminho: "en",
@@ -76,9 +65,6 @@ export const REGISTO_LINGUAS = [
     estado: "ativa",
     fuso: "Europe/London",
     decimal: ".",
-    estiloEngenheiro:
-      "British English. Short and direct. Vocabulary: brake/braking point, turn, straight, kerb, understeer/oversteer, push lap, tenths. Decimal point (1.4 s).",
-    fraseAmostra: "Turn 3: you're braking at the 100 board. Brake at the 50.",
   }),
 ] as const;
 

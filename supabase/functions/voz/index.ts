@@ -19,10 +19,19 @@ const CHAVE_AMBIENTE = Deno.env.get("ELEVENLABS_API_KEY");
 const SEM_SESSAO = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = URL_ && SERVICE ? createClient(URL_, SERVICE, SEM_SESSAO) : null;
 const vozOk = (v: unknown) => (typeof v === "string" && /^[A-Za-z0-9]{8,64}$/.test(v) ? v : undefined);
-/** Vozes de reserva do ambiente: ELEVENLABS_VOZ_PT_PT → "pt-PT". */
+/** Nome da variável da voz de reserva de uma língua: "pt-PT" → ELEVENLABS_VOZ_PT_PT. */
+const variavelVoz = (l: string) => `ELEVENLABS_VOZ_${l.replace("-", "_").toUpperCase()}`;
+/** Vozes de reserva do ambiente: ELEVENLABS_VOZ_PT_PT → "pt-PT". Se o ambiente não se
+ *  puder listar, ficam só as das línguas que a base de dados indicar (`configuracao`). */
 function vozesDoAmbiente(): Record<string, string | undefined> {
   const vozes: Record<string, string | undefined> = {};
-  for (const [k, v] of Object.entries(Deno.env.toObject())) {
+  let tudo: Record<string, string> = {};
+  try {
+    tudo = Deno.env.toObject();
+  } catch {
+    console.error("voz: não foi possível listar o ambiente; vozes de reserva só por língua");
+  }
+  for (const [k, v] of Object.entries(tudo)) {
     const m = /^ELEVENLABS_VOZ_([A-Z]{2})_([A-Z]{2})$/.exec(k);
     if (m && vozOk(v)) vozes[`${m[1].toLowerCase()}-${m[2]}`] = v;
   }
@@ -49,6 +58,13 @@ async function configuracao(): Promise<{ cfg: Config; chave: string | undefined 
   const pv = painel.vozes && typeof painel.vozes === "object" ? painel.vozes : {};
   // A voz do painel; sem ela, a do ambiente.
   const vozes: Record<string, string | undefined> = { ...AMBIENTE.vozes };
+  for (const l of Array.isArray(painel.linguas) ? painel.linguas : []) {
+    if (typeof l === "string" && CODIGO_LINGUA.test(l) && !vozes[l]) {
+      try {
+        vozes[l] = vozOk(Deno.env.get(variavelVoz(l)));
+      } catch { /* sem acesso ao ambiente: sem reserva */ }
+    }
+  }
   for (const [l, v] of Object.entries(pv)) if (CODIGO_LINGUA.test(l) && vozOk(v)) vozes[l] = vozOk(v);
   // Sem a lista (base de dados sem resposta, ou sem a migração do 6.7): null, vale a voz.
   const linguas = Array.isArray(painel.linguas) && painel.linguas.every((l) => typeof l === "string" && CODIGO_LINGUA.test(l))

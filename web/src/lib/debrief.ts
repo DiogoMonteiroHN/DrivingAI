@@ -154,7 +154,17 @@ export function contextoSessao(
   return linhas.join("\n");
 }
 
-const ESTILO = Object.fromEntries(REGISTO_LINGUAS.map((l) => [l.codigo, l.estiloEngenheiro])) as Record<Lingua, string>;
+/** Como o engenheiro escreve em cada língua do registo (uma por língua: sem ela não compila). */
+const ESTILO: Record<Lingua, string> = {
+  "pt-PT":
+    "European Portuguese (Portugal). Address the driver as \"tu\" (\"estás a travar\"), never gerund, never Brazilian words. Vocabulary: travar/travagem, ponto de travagem, curva, reta, corretor, subviragem/sobreviragem, volta lançada, décimas. Decimal comma (1,4 s).",
+  "pt-BR":
+    "Brazilian Portuguese. Address the driver as \"você\" (\"você está freando\"). Vocabulary: frear/freada, ponto de freada, curva, reta, zebra, saída de frente/de traseira, décimos. Decimal comma (1,4 s).",
+  "es-ES":
+    "Spanish from Spain. Address the driver as \"tú\" (\"estás frenando\"). Vocabulary: frenar/frenada, punto de frenada, curva, recta, piano, subviraje/sobreviraje, décimas. Decimal comma (1,4 s).",
+  "en-GB":
+    "British English. Short and direct. Vocabulary: brake/braking point, turn, straight, kerb, understeer/oversteer, push lap, tenths. Decimal point (1.4 s).",
+};
 
 /** Instruções fixas do engenheiro (iguais em todos os pedidos da mesma língua: cache). */
 export function instrucoes(lingua: Lingua): string {
