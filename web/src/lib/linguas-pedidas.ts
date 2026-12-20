@@ -1,0 +1,43 @@
+// Pedir uma língua nova (PLANO §4.32, passo 6.7). Os nomes vêm do browser/servidor
+// (Intl.DisplayNames), na língua do site: nada de nomes escritos à mão.
+
+/** Línguas que se podem pedir (ISO 639-1). */
+export const LINGUAS_PEDIDO = [
+  "fr", "it", "de", "nl", "pl", "ro", "cs", "sk", "hu", "sv", "da", "fi", "no", "el", "bg",
+  "hr", "sl", "lt", "lv", "et", "ga", "mt", "tr", "uk", "ru", "ja", "zh", "ko", "ar",
+  "pt", "es", "en",
+] as const;
+
+/** Países (ISO 3166-1 alfa-2) para o pedido: a UE, os vizinhos e os grandes mercados de sim racing. */
+export const PAISES_PEDIDO = [
+  "PT", "BR", "ES", "FR", "IT", "DE", "AT", "BE", "NL", "LU", "IE", "GB", "DK", "SE", "FI", "NO",
+  "PL", "CZ", "SK", "HU", "RO", "BG", "GR", "CY", "MT", "HR", "SI", "LT", "LV", "EE", "CH",
+  "TR", "UA", "US", "CA", "MX", "AR", "CL", "CO", "AU", "NZ", "JP", "KR", "CN", "AE", "SA",
+] as const;
+
+/** As que já existem (língua-país): não se pedem. */
+export const JA_EXISTEM = new Set(["pt-PT", "pt-BR", "es-ES", "en-GB"]);
+
+export type Pedido = { lingua: string; pais: string; comentario: string | null };
+
+/** O pedido validado, ou null. O comentário fica sem espaços nas pontas e até 500 caracteres. */
+export function lerPedido(l: unknown, p: unknown, c: unknown): Pedido | null {
+  const lingua = typeof l === "string" ? l : "";
+  const pais = typeof p === "string" ? p : "";
+  if (!(LINGUAS_PEDIDO as readonly string[]).includes(lingua)) return null;
+  if (!(PAISES_PEDIDO as readonly string[]).includes(pais)) return null;
+  if (JA_EXISTEM.has(`${lingua}-${pais}`)) return null;
+  const t = typeof c === "string" ? c.replace(/[\u0000-\u001f\u007f]/g, " ").trim() : "";
+  if (t.length > 500) return null;
+  return { lingua, pais, comentario: t || null };
+}
+
+/** Nome da língua e do país na língua do site (ex.: "francês (França)"). */
+export function nomes(htmlLang: string) {
+  const l = new Intl.DisplayNames([htmlLang], { type: "language" });
+  const p = new Intl.DisplayNames([htmlLang], { type: "region" });
+  return {
+    lingua: (c: string) => l.of(c) ?? c,
+    pais: (c: string) => p.of(c) ?? c,
+  };
+}

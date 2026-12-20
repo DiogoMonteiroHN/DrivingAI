@@ -357,6 +357,24 @@
       "verificacao": "Security check",
       "erroCaptcha": "The security check isn't done yet. Wait for the tick to appear and try again.",
       "muitas": "You've asked for too many links in a row. Wait a little and try again."
+    },
+    "linguas": {
+      "titulo": "Request a language",
+      "intro": "LapsMate speaks Portuguese (Portugal and Brazil), Spanish and English. Want another language? Request it here: the most requested ones are prepared next. One request per language and country.",
+      "lingua": "Language",
+      "pais": "Country",
+      "comentario": "Comment (optional)",
+      "pedir": "Request",
+      "escolher": "Choose…",
+      "meus": "Your requests",
+      "nenhum": "You haven't requested any language yet.",
+      "retirar": "Remove",
+      "ok": "Request saved. Thank you!",
+      "erros": {
+        "invalido": "Choose a language and a country from the list (comments can be up to 500 characters).",
+        "repetido": "You've already requested this language for this country.",
+        "erro": "Couldn't save it. Please try again."
+      }
     }
   },
   "painel": {
@@ -393,8 +411,10 @@
       "equipa": "Team",
       "pcs": "My PCs",
       "ligar": "Link a PC",
+      "linguas": "Request a language",
       "voz": "Voice",
       "custos": "Costs",
+      "linguasPedidas": "Requested languages",
       "relatorios": "Reports",
       "paises": "Countries",
       "utilizadores": "Users",

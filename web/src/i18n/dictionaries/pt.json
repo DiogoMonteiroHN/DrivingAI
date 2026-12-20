@@ -357,6 +357,24 @@
       "verificacao": "Verificação de segurança",
       "erroCaptcha": "Falta a verificação de segurança. Espera que apareça o visto e tenta outra vez.",
       "muitas": "Pediste muitos links seguidos. Espera um pouco e tenta outra vez."
+    },
+    "linguas": {
+      "titulo": "Pedir uma língua",
+      "intro": "O LapsMate fala português (Portugal e Brasil), espanhol e inglês. Queres outra língua? Pede-a aqui: as mais pedidas são as próximas a preparar. Um pedido por língua e país.",
+      "lingua": "Língua",
+      "pais": "País",
+      "comentario": "Comentário (opcional)",
+      "pedir": "Pedir",
+      "escolher": "Escolhe…",
+      "meus": "Os teus pedidos",
+      "nenhum": "Ainda não pediste nenhuma língua.",
+      "retirar": "Retirar",
+      "ok": "Pedido registado. Obrigado!",
+      "erros": {
+        "invalido": "Escolhe uma língua e um país da lista (o comentário vai até 500 caracteres).",
+        "repetido": "Já pediste esta língua para este país.",
+        "erro": "Não foi possível guardar. Tenta outra vez."
+      }
     }
   },
   "painel": {
@@ -393,8 +411,10 @@
       "equipa": "Equipa",
       "pcs": "Os meus PCs",
       "ligar": "Ligar um PC",
+      "linguas": "Pedir uma língua",
       "voz": "Voz",
       "custos": "Custos",
+      "linguasPedidas": "Línguas pedidas",
       "relatorios": "Relatórios",
       "paises": "Países",
       "utilizadores": "Utilizadores",
