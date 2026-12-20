@@ -9,6 +9,7 @@ pub mod fatigue;
 pub mod live;
 pub mod prefs;
 pub mod ptt;
+pub mod race_follow;
 pub mod speech;
 pub mod summary;
 #[cfg(test)]
@@ -23,4 +24,5 @@ pub use fatigue::{fatigue_call, in_rhythm};
 pub use live::{Call, Condition, LiveCoach};
 pub use prefs::{CallTiming, Detail, DriverPrefs, DrivingMode, PrefChange, Topic};
 pub use ptt::{PttEvent, PushToTalk};
+pub use race_follow::{RaceFollow, RaceNow};
 pub use summary::{RaceInfo, challenge_briefing, race_plan, session_summary, spoken_time};

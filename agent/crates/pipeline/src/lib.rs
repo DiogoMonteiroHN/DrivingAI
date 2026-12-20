@@ -105,6 +105,9 @@ pub struct Pipeline {
     em_ritmo: bool,
     /// Plano de corrida pronto para a voz da conversa.
     briefing: Vec<String>,
+    /// Seguir o plano de corrida em pista (passo 3.13): o que o jogo diz agora da corrida.
+    corrida: drivingai_engineer::RaceNow,
+    seguir_plano: drivingai_engineer::RaceFollow,
 }
 
 /// Abaixo disto (km/h) o carro está parado (briefings, plano de corrida).
@@ -150,6 +153,8 @@ const REPEAT_TTL_MS: u64 = 15_000;
 const FLAG_TTL_MS: u64 = 10_000;
 /// Quanto tempo um aviso de chuva espera por uma reta (ms).
 const RAIN_TTL_MS: u64 = 45_000;
+/// Uma chamada do plano em pista ("para nesta volta") só serve nesta volta (cerca de 1 min).
+const PLAN_TTL_MS: u64 = 30_000;
 
 /// Ponto da trajetória: (distância na volta, x, z).
 type PathPoint = (f32, f32, f32);
@@ -221,6 +226,8 @@ impl Pipeline {
             setup: None,
             em_ritmo: false,
             briefing: Vec::new(),
+            corrida: drivingai_engineer::RaceNow::default(),
+            seguir_plano: drivingai_engineer::RaceFollow::new(),
             talk_events: std::collections::VecDeque::new(),
         }
     }
@@ -359,6 +366,9 @@ impl Pipeline {
                     self.garagem.0 = Some(l.cars[i].driver_status);
                     self.garagem.1 = l.cars[i].pit_status;
                     self.volta_jogo = Some(l.cars[i].current_lap_num);
+                    self.corrida.lap = l.cars[i].current_lap_num;
+                    self.corrida.pit_stops = l.cars[i].num_pit_stops;
+                    self.corrida.in_pits = l.cars[i].pit_status != 0;
                 }
             }
             Packet::CarSetups(c) => {
@@ -451,6 +461,9 @@ impl Pipeline {
                     track_temp_c: s.track_temperature,
                 }
             });
+        }
+        if let Packet::Session(s) = &packet {
+            self.follow_race_plan(s, now_ms);
         }
         // Semáforos acesos ou apagados: a partida começou, o plano já não se diz.
         if let Packet::Event(e) = &packet
@@ -837,6 +850,32 @@ impl Pipeline {
         }
     }
 
+    /// Plano de corrida em pista (passo 3.13): janela de paragem, Safety Car e chuva, só
+    /// em corrida e depois da partida (ou com a corrida já a meio, da volta 2 em diante).
+    fn follow_race_plan(&mut self, s: &drivingai_telemetry_f1::PacketSession, now_ms: u64) {
+        if SessionKind::from_f1(s.session_type) != SessionKind::Race {
+            return;
+        }
+        self.corrida.total_laps = s.total_laps;
+        self.corrida.pit_window = (s.pit_stop_window_ideal_lap, s.pit_stop_window_latest_lap);
+        self.corrida.safety_car = s.safety_car_status;
+        self.corrida.weather = s.weather;
+        if !(self.plano_feito || self.corrida.lap >= 2) {
+            return;
+        }
+        for text in self.seguir_plano.update(&self.corrida) {
+            let (id, priority) = match text {
+                drivingai_engineer::race_follow::WINDOW_LAST
+                | drivingai_engineer::race_follow::SC_PIT => ("plano-boxes", Priority::High),
+                _ => ("plano", Priority::Normal),
+            };
+            self.arbiter.push(
+                Message::new(id, Topic::Tyres, priority, text, now_ms, PLAN_TTL_MS),
+                &self.prefs,
+            );
+        }
+    }
+
     /// O resumo do fim da sessão, quando o jogo disse que a sessão acabou (a app diz-o).
     pub fn take_end_summary(&mut self) -> Vec<String> {
         std::mem::take(&mut self.end_summary)
@@ -890,6 +929,8 @@ impl Pipeline {
         self.speaking_until_ms = 0;
         self.said.clear();
         self.lap_condition.clear();
+        self.corrida = drivingai_engineer::RaceNow::default();
+        self.seguir_plano = drivingai_engineer::RaceFollow::new();
         self.setup = None;
         self.em_ritmo = false;
         self.path.clear();
