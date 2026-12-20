@@ -160,6 +160,7 @@
       "rotulo": "A minha conta",
       "sessoes": "Sessões",
       "progresso": "Progresso",
+      "equipa": "Equipa",
       "pcs": "PCs",
       "ligar": "Ligar um PC"
     },
@@ -197,6 +198,26 @@
       "nota": "Só voltas válidas com o tempo oficial do jogo. Consistência de 0 a 100 (100 = voltas todas iguais), com 3 voltas ou mais. Semanas de segunda a domingo, em hora UTC.",
       "carro": "Carro",
       "atrasado": "Mostramos os resumos que já havia: as voltas mais recentes podem ainda não estar aqui."
+    },
+    "equipa": {
+      "titulo": "A minha equipa",
+      "texto": "Em cada pista, os colegas pela melhor volta do período. De cada colega só conta o que fez desde que estão os dois na equipa.",
+      "equipaRotulo": "Equipa",
+      "periodos": {
+        "week": "Esta semana",
+        "month": "Este mês",
+        "year": "Este ano"
+      },
+      "erro": "Não foi possível mostrar a equipa. Tenta outra vez.",
+      "semEquipa": "Ainda não estás numa equipa. As equipas fazem parte do plano Equipa.",
+      "nenhum": "Ainda ninguém da equipa tem voltas válidas em {periodo}.",
+      "posicao": "Pos.",
+      "piloto": "Piloto",
+      "melhor": "Melhor volta",
+      "atras": "Para o 1.º",
+      "voltas": "Voltas",
+      "tu": "tu",
+      "nota": "Só voltas válidas com o tempo oficial do jogo. Períodos em hora UTC (semanas de segunda a domingo); a data de cada sessão é a hora a que chegou à cloud."
     }
   }
 }
