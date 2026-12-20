@@ -276,9 +276,18 @@
         "internacional-a": "Internacional A",
         "elite": "Licença Elite"
       },
-      "nota": "Valores provisórios: os pontos e os requisitos vão ser afinados durante o beta. A licença é privada: só tu a vês. Conta só o que gravas com o LapsMate.",
+      "nota": "Valores provisórios: os pontos e os requisitos vão ser afinados durante o beta. A licença é privada, a não ser que a tornes pública em baixo. Conta só o que gravas com o LapsMate.",
       "faltaPontosUm": "falta 1 ponto",
-      "faltaCorridasUm": "falta 1 corrida limpa"
+      "faltaCorridasUm": "falta 1 corrida limpa",
+      "partilhar": {
+        "titulo": "Partilhar",
+        "privada": "Só tu vês a tua licença.",
+        "publica": "A tua licença é pública: quem tiver o link vê o nível, os pontos e os indicadores (nunca a morada nem os tempos).",
+        "tornarPublica": "Tornar pública",
+        "tornarPrivada": "Voltar a privada",
+        "link": "Link para partilhar",
+        "erro": "Não foi possível mudar. Tenta outra vez."
+      }
     },
     "desafios": {
       "titulo": "Desafios",
@@ -403,5 +412,13 @@
       "equipa_entrou": "{nome} entrou na tua equipa."
     },
     "novo": "Novo"
+  },
+  "cartao": {
+    "titulo": "Licença de {nome}",
+    "naoPublica": "Esta licença não existe ou não é pública.",
+    "feitaCom": "Licença de piloto LapsMate",
+    "cta": "Cria a tua licença com o LapsMate",
+    "atualizada": "Atualizada a {data}",
+    "descricao": "{nome}: {nivel} na licença de piloto LapsMate."
   }
 }
