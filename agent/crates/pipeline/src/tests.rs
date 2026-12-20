@@ -913,3 +913,36 @@ fn a_flashback_behind_the_line_then_quitting_never_sends_the_erased_lap() {
         "a volta apagada pelo flashback não sai"
     );
 }
+
+#[test]
+fn session_summary_comes_once_and_again_only_with_new_laps() {
+    let (mut p, _) = run(&[TRACK, TRACK, TRACK]);
+    let r = p.session_summary(false);
+    assert!(!r.is_empty());
+    assert!(r[0].starts_with("Resumo até agora: "), "{r:?}");
+    assert!(
+        r.iter().any(|l| l.starts_with("A tua melhor volta")),
+        "{r:?}"
+    );
+    assert!(p.session_summary(false).is_empty(), "não se repete");
+    // Fica na transcrição.
+    assert!(
+        p.transcript()
+            .iter()
+            .any(|t| t.starts_with("Resumo até agora"))
+    );
+}
+
+#[test]
+fn the_game_ending_the_session_gives_the_final_summary_once() {
+    let (mut p, _) = run(&[TRACK, TRACK, TRACK]);
+    let mut send = header(3);
+    send.extend(b"SEND");
+    send.resize(45, 0);
+    p.on_datagram(&send, 999_000);
+    let r = p.take_end_summary();
+    assert!(r[0].starts_with("Sessão terminada: "), "{r:?}");
+    assert!(p.take_end_summary().is_empty());
+    // Já dito: o "resumo até agora" (jogo parado) não se repete.
+    assert!(p.session_summary(false).is_empty());
+}

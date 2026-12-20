@@ -352,6 +352,17 @@ impl Agent {
                         self.speaker.say(said);
                         s.last_radio = m.text;
                     }
+                    // Fim da sessão dito pelo jogo: o resumo (uma só mensagem, porque cada
+                    // frase nova cortaria a anterior).
+                    let resumo = s.pipe.take_end_summary();
+                    if !resumo.is_empty() {
+                        let texto = resumo.join(" ");
+                        let said = self.plan_speech(&mut s, &texto);
+                        s.pipe.set_speech_duration(now_ms, said.duration());
+                        self.speaker.say(said);
+                        self.log.info("engenheiro", "resumo do fim da sessão");
+                        s.last_radio = texto;
+                    }
                     // Voltas fechadas: seguem para outra thread (comprimir e guardar nunca
                     // atrasa a telemetria nem a voz). Fila cheia: perde-se essa volta.
                     let fechadas = s.pipe.take_closed_laps();
@@ -412,6 +423,17 @@ impl Agent {
                     if s.last_packet
                         .is_some_and(|t| t.elapsed() > FLUSH_LAPS_AFTER)
                     {
+                        // O jogo parou de enviar (fim da sessão ou pausa longa): "resumo até
+                        // agora", uma vez (numa só mensagem). Se o jogo voltar a meio, a
+                        // primeira mensagem nova corta-o: é o que se quer.
+                        let resumo = s.pipe.session_summary(false);
+                        if !resumo.is_empty() {
+                            let texto = resumo.join(" ");
+                            let said = self.plan_speech(&mut s, &texto);
+                            self.speaker.say(said);
+                            self.log.info("engenheiro", "resumo do fim da sessão");
+                            s.last_radio = texto;
+                        }
                         drop(s);
                         self.flush_laps();
                         continue;

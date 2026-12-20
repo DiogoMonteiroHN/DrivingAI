@@ -8,6 +8,7 @@ pub mod live;
 pub mod prefs;
 pub mod ptt;
 pub mod speech;
+pub mod summary;
 #[cfg(test)]
 mod testlaps;
 
@@ -19,3 +20,4 @@ pub use corners::{
 pub use live::{Call, Condition, LiveCoach};
 pub use prefs::{CallTiming, Detail, DriverPrefs, DrivingMode, PrefChange, Topic};
 pub use ptt::{PttEvent, PushToTalk};
+pub use summary::{session_summary, spoken_time};
