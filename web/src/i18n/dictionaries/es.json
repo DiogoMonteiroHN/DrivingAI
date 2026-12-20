@@ -409,7 +409,8 @@
         "aceito": "He leído y acepto las {termos} y la {privacidade}.",
         "termos": "Condiciones de uso",
         "privacidade": "Política de privacidad"
-      }
+      },
+      "convidado": "Te ha invitado otro piloto. Crea tu cuenta con tu correo."
     },
     "protecao": {
       "verificacao": "Verificación de seguridad",
@@ -513,6 +514,24 @@
       "continuar": "Aceptar y continuar",
       "erro": "No se ha podido guardar. Vuelve a intentarlo.",
       "falta": "Marca la casilla para continuar."
+    },
+    "convites": {
+      "titulo": "Invitaciones",
+      "link": "Tu enlace de invitación",
+      "linkTexto": "Quien cree una cuenta desde este enlace queda registrado como tu invitado.",
+      "contagem": "{n} pilotos han creado una cuenta con tu enlace.",
+      "contagemUm": "1 piloto ha creado una cuenta con tu enlace.",
+      "contagemErro": "No se han podido contar tus invitados.",
+      "semRecompensas": "Todavía no hay recompensas por invitación.",
+      "cartoes": "Tarjetas para compartir",
+      "cartoesTexto": "Imagen de tu licencia con tu enlace de invitación. Muestra tu nombre público, el nivel, los puntos y los indicadores; solo es pública si la compartes.",
+      "formato4x5": "4:5 (Instagram, Facebook)",
+      "formato9x16": "9:16 (stories, TikTok)",
+      "descarregar": "Descargar {formato}",
+      "alt": "Tarjeta de la licencia en formato {formato}",
+      "semLicenca": "La tarjeta aparece cuando tengas licencia (después de la primera sesión enviada por la app).",
+      "erro": "No se ha podido crear tu enlace de invitación. Inténtalo más tarde.",
+      "cartaoConvite": "Entrena conmigo en LapsMate"
     }
   },
   "painel": {
@@ -559,7 +578,8 @@
       "relatorios": "Informes",
       "paises": "Países",
       "utilizadores": "Usuarios",
-      "pagamentos": "Pagos"
+      "pagamentos": "Pagos",
+      "convites": "Invitaciones"
     },
     "planos": {
       "gratis": "Plan gratuito",
