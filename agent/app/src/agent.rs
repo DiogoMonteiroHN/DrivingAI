@@ -22,6 +22,8 @@ const GENERATED_MARGIN: Duration = Duration::from_millis(1_500);
 
 /// Sem pacotes há mais do que isto: o jogo não está a enviar.
 const GAME_TIMEOUT: Duration = Duration::from_secs(2);
+/// Sem pacotes do jogo há tanto tempo: a última volta fechada segue para a fila.
+const FLUSH_LAPS_AFTER: Duration = Duration::from_secs(60);
 
 pub struct Agent {
     inner: Mutex<Inner>,
@@ -108,6 +110,26 @@ fn mode_help(m: DrivingMode) -> &'static str {
 }
 
 impl Agent {
+    /// A volta fechada que está à espera segue já para a fila (jogo parado, app a fechar).
+    /// Nunca espera: se a fila estiver cheia, perde-se.
+    pub fn flush_laps(&self) {
+        let fechadas = {
+            let mut s = self.lock();
+            s.pipe.flush_closed_laps();
+            s.pipe.take_closed_laps()
+        };
+        if let Some(tx) = self
+            .voltas
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+        {
+            for v in fechadas {
+                let _ = tx.try_send(v);
+            }
+        }
+    }
+
     /// Liga a saída das voltas fechadas (guardar e enviar para a cloud).
     pub fn set_lap_sink(&self, tx: std::sync::mpsc::SyncSender<drivingai_pipeline::ClosedLap>) {
         *self.voltas.lock().unwrap_or_else(PoisonError::into_inner) = Some(tx);
@@ -330,20 +352,16 @@ impl Agent {
                     if connected && s.last_packet.is_some_and(|t| t.elapsed() > GAME_TIMEOUT) {
                         connected = false;
                         self.log.info("telemetria", "o jogo deixou de enviar dados");
-                        // Jogo parado (fim da sessão, menu, jogo fechado): a última volta
-                        // fechada já não volta atrás com um flashback; segue para a fila.
-                        s.pipe.flush_closed_laps();
-                        let fechadas = s.pipe.take_closed_laps();
-                        if let Some(tx) = self
-                            .voltas
-                            .lock()
-                            .unwrap_or_else(PoisonError::into_inner)
-                            .as_ref()
-                        {
-                            for v in fechadas {
-                                let _ = tx.try_send(v);
-                            }
-                        }
+                    }
+                    // Jogo parado há 1 min (fim da sessão, menus, jogo fechado): a última
+                    // volta fechada já não volta atrás com um flashback; segue para a fila.
+                    // (Não aos 2 s: no menu do flashback o jogo pode parar de enviar.)
+                    if s.last_packet
+                        .is_some_and(|t| t.elapsed() > FLUSH_LAPS_AFTER)
+                    {
+                        drop(s);
+                        self.flush_laps();
+                        continue;
                     }
                 }
             }

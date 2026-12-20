@@ -359,15 +359,12 @@ fn classificar_storage(r: Result<(u16, String), String>) -> Passo {
                 || c.contains("already exists")
             {
                 Passo::Feito
-            } else if code == 401
-                || codigo == "401"
-                || c.contains("jwt")
-                || c.contains("unauthorized")
-            {
+            } else if code == 401 || codigo == "401" || c.contains("jwt") {
+                // Token expirado ou estragado: renovar e tentar outra vez. (Uma recusa da RLS
+                // também vem como "Unauthorized", mas sem "jwt": essa é definitiva.)
                 Passo::Expirada
-            } else if code == 404 && !c.contains("bucket") {
-                Passo::Parar("o Storage respondeu 404".into())
             } else if code == 404 || code == 429 {
+                // Bucket em falta (configuração) ou limite: nunca deita nada fora.
                 Passo::Parar(format!("o Storage respondeu {code}"))
             } else {
                 Passo::Recusado
@@ -915,5 +912,18 @@ mod tests {
         assert_eq!(podar_fila(&d, 3_000), 1, "a mais antiga sai");
         assert!(!d.join("s0").exists() && d.join("s2").exists());
         assert_eq!(podar_fila(&d, 1_000_000), 0);
+    }
+
+    #[test]
+    fn storage_recusa_de_rls_deita_fora_so_essa_volta() {
+        let d = fila("rls");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        guardar_volta(&p, &meta(2), b"b").unwrap();
+        let t = Falso::new();
+        t.storage.borrow_mut().push(Ok((400, r#"{"statusCode":"403","error":"Unauthorized","message":"new row violates row-level security policy"}"#.into())));
+        let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
+        assert!(!r.sessao_expirada, "RLS não é token expirado");
+        assert_eq!((r.enviadas, r.recusadas), (1, 1));
     }
 }

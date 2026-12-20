@@ -15,7 +15,7 @@ use drivingai_pipeline::ClosedLap;
 use drivingai_telemetry_f1::SessionKind;
 use serde_json::json;
 
-use crate::conta::{Conta, Vista};
+use crate::conta::Conta;
 
 /// Entre voltas de envio.
 const ENVIO_A_CADA: Duration = Duration::from_secs(120);
@@ -107,10 +107,7 @@ fn guardar(rx: &Receiver<ClosedLap>, conta: &Conta, log: &drivingai_diag::Log) {
     while let Ok(v) = rx.recv() {
         // Sem conta ligada não se guarda telemetria no PC (nem enche o disco). A sessão fica
         // presa ao piloto: nunca vai para outra conta que se ligue depois.
-        let piloto = (conta.vista() == Vista::Ligada)
-            .then(|| conta.access_token())
-            .flatten()
-            .and_then(|t| voltas::piloto_do_token(&t));
+        let piloto = conta.piloto();
         let Some(piloto) = piloto else { continue };
         let ficheiro = match drivingai_lapfile::encode(&v.lap) {
             Ok(f) => f,

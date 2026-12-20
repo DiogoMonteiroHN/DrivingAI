@@ -46,6 +46,9 @@ struct Estado {
     por_guardar: bool,
     /// Muda a cada ligar/cancelar/esquecer: uma resposta de antes já não mexe em nada.
     geracao: u64,
+    /// Id do piloto (não é segredo; também em disco, para a fila de voltas funcionar sem
+    /// rede no arranque).
+    piloto: Option<String>,
     /// Quando renovar (relógio do sistema).
     renovar_em: SystemTime,
     /// Falhas seguidas de rede a renovar (para o intervalo entre tentativas).
@@ -83,6 +86,17 @@ fn cofre() -> Box<dyn Cofre> {
     }
 }
 
+/// Ficheiro com o id do piloto da conta ligada (ao lado dos dados da app).
+fn ficheiro_piloto() -> std::path::PathBuf {
+    crate::data_dir().join("conta-piloto")
+}
+
+fn ler_piloto() -> Option<String> {
+    let s = std::fs::read_to_string(ficheiro_piloto()).ok()?;
+    let s = s.trim();
+    (s.len() == 36 && s.chars().all(|c| c.is_ascii_hexdigit() || c == '-')).then(|| s.to_string())
+}
+
 fn depois_de(s: &Sessao) -> SystemTime {
     SystemTime::now() + Duration::from_secs(s.expires_in * 3 / 4)
 }
@@ -103,6 +117,7 @@ impl Conta {
             estado: Mutex::new(Estado {
                 vista,
                 access_token: None,
+                piloto: guardado.as_ref().and_then(|_| ler_piloto()),
                 refresh_token: guardado,
                 por_guardar: false,
                 geracao: 0,
@@ -146,6 +161,14 @@ impl Conta {
         self.trancar().access_token.clone()
     }
 
+    /// Id do piloto da conta ligada (para a fila de voltas), mesmo sem rede.
+    pub fn piloto(&self) -> Option<String> {
+        let e = self.trancar();
+        (e.vista == Vista::Ligada)
+            .then(|| e.piloto.clone())
+            .flatten()
+    }
+
     /// Guarda a sessão nova (memória sempre; cofre se der), se ninguém mudou nada entretanto.
     fn aplicar(&self, geracao: u64, s: Sessao) -> bool {
         let mut e = self.trancar();
@@ -162,6 +185,12 @@ impl Conta {
         e.por_guardar = !guardou;
         e.renovar_em = depois_de(&s);
         e.falhas = 0;
+        if let Some(p) = drivingai_cloud::voltas::piloto_do_token(&s.access_token) {
+            if e.piloto.as_deref() != Some(p.as_str()) {
+                let _ = std::fs::write(ficheiro_piloto(), &p);
+            }
+            e.piloto = Some(p);
+        }
         e.refresh_token = Some(s.refresh_token);
         e.access_token = Some(s.access_token);
         e.vista = Vista::Ligada;
@@ -205,6 +234,8 @@ impl Conta {
                 let mut e = self.trancar();
                 if e.geracao == geracao {
                     self.cofre.apagar();
+                    let _ = std::fs::remove_file(ficheiro_piloto());
+                    e.piloto = None;
                     e.refresh_token = None;
                     e.access_token = None;
                     e.vista = Vista::Desligada {
@@ -349,6 +380,8 @@ impl Conta {
     pub fn desligar(&self) -> Vista {
         let mut e = self.trancar();
         self.cofre.apagar();
+        let _ = std::fs::remove_file(ficheiro_piloto());
+        e.piloto = None;
         e.geracao += 1;
         e.access_token = None;
         e.refresh_token = None;

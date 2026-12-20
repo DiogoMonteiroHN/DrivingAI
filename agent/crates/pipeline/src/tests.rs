@@ -777,3 +777,38 @@ fn closed_laps_come_out_once_with_the_session_context() {
     assert!(closed.iter().all(|c| !c.lap.samples().is_empty()));
     assert!(p.take_closed_laps().is_empty(), "cada volta sai uma só vez");
 }
+
+#[test]
+fn closed_lap_waits_until_the_next_lap_is_past_800_m() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut now = 0u64;
+    p.on_datagram(&session(0, 30), now);
+    let (packets, t1) = lap(1, &TRACK, 0, now);
+    for (ts, b) in packets {
+        p.on_datagram(&b, ts);
+        now = ts;
+    }
+    // Começo da volta 2 (até aos 500 m): a volta 1 ainda pode voltar atrás.
+    let (packets, _) = lap(2, &TRACK, t1, now);
+    let mut rest = Vec::new();
+    for (ts, b) in packets {
+        if dist_of(&b).is_some_and(|d| d > 500.0) || !rest.is_empty() {
+            rest.push((ts, b));
+            continue;
+        }
+        p.on_datagram(&b, ts);
+    }
+    assert!(p.take_closed_laps().is_empty(), "ainda à espera aos 500 m");
+    // Passados os 800 m, sai.
+    for (ts, b) in rest {
+        if dist_of(&b).is_some_and(|d| d > 1000.0) {
+            break;
+        }
+        p.on_datagram(&b, ts);
+    }
+    let out = p.take_closed_laps();
+    assert_eq!(
+        out.iter().map(|c| c.lap.number).collect::<Vec<_>>(),
+        vec![1]
+    );
+}

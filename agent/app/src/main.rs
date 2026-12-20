@@ -353,9 +353,12 @@ fn main() {
     match result {
         Ok(app) => {
             let log_exit = log.clone();
+            let agent_exit = app.state::<Arc<Agent>>().inner().clone();
             app.run(move |_, event| {
                 // Ao sair, guardar os registos desta sessão.
                 if let RunEvent::Exit = event {
+                    // A última volta fechada segue para a fila (sem esperar).
+                    agent_exit.flush_laps();
                     log_exit.info("app", "saída");
                     let _ = log_exit.flush_to_disk(&data_dir());
                 }
