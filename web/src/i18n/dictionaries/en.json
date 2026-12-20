@@ -41,7 +41,9 @@
     "compat": "Compatible with EA SPORTS F1® 25 (2026 Season Pack). More games coming soon.",
     "disclaimer": "LapsMate is not affiliated with, sponsored by or endorsed by Electronic Arts, Codemasters, the Formula One group or the FIA. Trademarks belong to their owners.",
     "github": "Source code on GitHub",
-    "novoSeparador": "(opens in a new tab)"
+    "novoSeparador": "(opens in a new tab)",
+    "classificacoes": "Leaderboards",
+    "biblioteca": "Setup library"
   },
   "notFound": {
     "title": "This page doesn't exist",
@@ -532,6 +534,25 @@
       "semLicenca": "The card appears once you have a licence (after the first session sent by the app).",
       "erro": "We couldn't create your invite link. Try again later.",
       "cartaoConvite": "Train with me on LapsMate"
+    },
+    "paginaPublica": {
+      "titulo": "Public page",
+      "intro": "Choose what appears on your public page and in the leaderboards. By default, nothing does.",
+      "oQueMostro": "What I show",
+      "melhorVolta": "My best lap at each track (also goes into the leaderboards)",
+      "ultimaVolta": "My latest lap at each track",
+      "datas": "The dates of the laps",
+      "licenca": "My licence (level, points and indicators)",
+      "pais": "My country",
+      "nunca": "We never show your age, address or email.",
+      "pistas": "Visible tracks",
+      "pistasTexto": "Choose the tracks that appear, or tick \"all\". For now, F1 25 only.",
+      "semPistas": "You don't have any sessions sent by the app yet.",
+      "guardar": "Save",
+      "guardado": "Saved.",
+      "erro": "We couldn't save. Try again later.",
+      "ver": "See my public page",
+      "todas": "All tracks, including any you drive in future"
     }
   },
   "painel": {
@@ -579,7 +600,8 @@
       "paises": "Countries",
       "utilizadores": "Users",
       "pagamentos": "Payments",
-      "convites": "Invites"
+      "convites": "Invites",
+      "paginaPublica": "Public page"
     },
     "planos": {
       "gratis": "Free plan",
@@ -698,5 +720,43 @@
     },
     "avaliacao1": "{media} (1 rating)",
     "erroRetirarAvaliacao": "Couldn't remove your rating. Please try again."
+  },
+  "publico": {
+    "naoVerificado": "Times sent by each driver's app; they aren't verified yet.",
+    "piloto": {
+      "pagina": "Driver page",
+      "privada": "This page is private or doesn't exist.",
+      "descricao": "{nome}'s laps, licence and setups on LapsMate.",
+      "pais": "Country",
+      "verLicenca": "See the licence card",
+      "voltas": "Laps by track",
+      "pista": "Track",
+      "carro": "Car",
+      "condicao": "Conditions",
+      "melhor": "Best lap",
+      "ultima": "Latest lap",
+      "semVoltas": "No laps to show yet.",
+      "setups": "Shared setups"
+    },
+    "classificacoes": {
+      "titulo": "Leaderboards",
+      "intro": "The best lap of each driver who chose to show it, by game, track and conditions.",
+      "jogo": "Game",
+      "pista": "Track",
+      "condicao": "Conditions",
+      "todas": "All",
+      "escolher": "Choose a track",
+      "ver": "Show",
+      "escolhaPista": "Choose a track to see the leaderboard.",
+      "semPistas": "No driver shows their laps in this game yet.",
+      "vazio": "No driver shows laps at this track in these conditions.",
+      "posicao": "Pos.",
+      "piloto": "Driver",
+      "carro": "Car",
+      "tempo": "Time",
+      "nivel": "Licence",
+      "data": "Date",
+      "biblioteca": "Setup library"
+    }
   }
 }

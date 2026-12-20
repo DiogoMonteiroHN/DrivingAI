@@ -41,7 +41,9 @@
     "compat": "Compatível com o EA SPORTS F1® 25 (2026 Season Pack). Mais jogos em breve.",
     "disclaimer": "O LapsMate não está associado à Electronic Arts, à Codemasters, ao Formula One group nem à FIA, nem é patrocinado ou aprovado por eles. As marcas pertencem aos seus donos.",
     "github": "Código no GitHub",
-    "novoSeparador": "(abre num novo separador)"
+    "novoSeparador": "(abre num novo separador)",
+    "classificacoes": "Classificações",
+    "biblioteca": "Biblioteca de setups"
   },
   "notFound": {
     "title": "Esta página não existe",
@@ -532,6 +534,25 @@
       "semLicenca": "O cartão aparece quando tiveres licença (depois da primeira sessão enviada pela app).",
       "erro": "Não foi possível criar o teu link de convite. Tenta mais tarde.",
       "cartaoConvite": "Treina comigo no LapsMate"
+    },
+    "paginaPublica": {
+      "titulo": "Página pública",
+      "intro": "Escolhe o que aparece na tua página pública e nas classificações. Por defeito, nada aparece.",
+      "oQueMostro": "O que mostro",
+      "melhorVolta": "A melhor volta em cada pista (também entra nas classificações)",
+      "ultimaVolta": "A última volta em cada pista",
+      "datas": "As datas das voltas",
+      "licenca": "A licença (nível, pontos e indicadores)",
+      "pais": "O país",
+      "nunca": "Nunca mostramos a tua idade, a morada nem o e-mail.",
+      "pistas": "Pistas visíveis",
+      "pistasTexto": "Escolhe as pistas que aparecem, ou marca \"todas\". Por agora, só as do F1 25.",
+      "semPistas": "Ainda não tens sessões enviadas pela app.",
+      "guardar": "Guardar",
+      "guardado": "Guardado.",
+      "erro": "Não foi possível guardar. Tenta mais tarde.",
+      "ver": "Ver a minha página pública",
+      "todas": "Todas as pistas, incluindo as próximas onde andares"
     }
   },
   "painel": {
@@ -579,7 +600,8 @@
       "paises": "Países",
       "utilizadores": "Utilizadores",
       "pagamentos": "Pagamentos",
-      "convites": "Convites"
+      "convites": "Convites",
+      "paginaPublica": "Página pública"
     },
     "planos": {
       "gratis": "Plano grátis",
@@ -698,5 +720,43 @@
     },
     "avaliacao1": "{media} (1 avaliação)",
     "erroRetirarAvaliacao": "Não foi possível retirar a avaliação. Tenta outra vez."
+  },
+  "publico": {
+    "naoVerificado": "Tempos enviados pela app de cada piloto; ainda não são verificados.",
+    "piloto": {
+      "pagina": "Página do piloto",
+      "privada": "Esta página é privada ou não existe.",
+      "descricao": "Voltas, licença e setups de {nome} no LapsMate.",
+      "pais": "País",
+      "verLicenca": "Ver o cartão da licença",
+      "voltas": "Voltas por pista",
+      "pista": "Pista",
+      "carro": "Carro",
+      "condicao": "Condição",
+      "melhor": "Melhor volta",
+      "ultima": "Última volta",
+      "semVoltas": "Ainda não há voltas para mostrar.",
+      "setups": "Setups partilhados"
+    },
+    "classificacoes": {
+      "titulo": "Classificações",
+      "intro": "A melhor volta de cada piloto que escolheu mostrá-la, por jogo, pista e condição.",
+      "jogo": "Jogo",
+      "pista": "Pista",
+      "condicao": "Condição",
+      "todas": "Todas",
+      "escolher": "Escolhe uma pista",
+      "ver": "Ver",
+      "escolhaPista": "Escolhe uma pista para ver a classificação.",
+      "semPistas": "Ainda nenhum piloto mostra as suas voltas neste jogo.",
+      "vazio": "Nenhum piloto mostra voltas nesta pista com esta condição.",
+      "posicao": "Pos.",
+      "piloto": "Piloto",
+      "carro": "Carro",
+      "tempo": "Tempo",
+      "nivel": "Licença",
+      "data": "Data",
+      "biblioteca": "Biblioteca de setups"
+    }
   }
 }

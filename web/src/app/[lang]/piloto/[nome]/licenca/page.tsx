@@ -17,7 +17,9 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/piloto/[no
   const nivel = (d.conta.licenca.niveis as Record<string, string>)[nivelValido(c.nivel)];
   const titulo = d.cartao.titulo.replace("{nome}", c.nome_publico);
   const descricao = d.cartao.descricao.replace("{nome}", c.nome_publico).replace("{nivel}", nivel);
-  return { title: titulo, description: descricao, openGraph: { title: titulo, description: descricao } };
+  // Fora dos motores de busca (como a página do piloto); a partilha nas redes não muda.
+  return { title: titulo, description: descricao, openGraph: { title: titulo, description: descricao },
+    robots: { index: false, follow: true } };
 }
 
 export default async function CartaoLicenca({ params }: PageProps<"/[lang]/piloto/[nome]/licenca">) {
