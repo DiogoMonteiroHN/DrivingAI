@@ -229,6 +229,10 @@ impl Pipeline {
         std::mem::take(&mut self.talk_events).into()
     }
 
+    pub fn prefs(&self) -> &DriverPrefs {
+        &self.prefs
+    }
+
     pub fn prefs_mut(&mut self) -> &mut DriverPrefs {
         &mut self.prefs
     }

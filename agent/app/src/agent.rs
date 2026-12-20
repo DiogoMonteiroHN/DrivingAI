@@ -560,9 +560,36 @@ impl Agent {
         self.prefs_pending_file().is_some_and(|f| f.exists())
     }
 
-    pub fn prefs_sent(&self) {
+    /// O texto enviado chegou à conta: deixa de haver mudanças por enviar, a menos que o
+    /// piloto tenha mudado algo entretanto (aí fica para o envio seguinte).
+    pub fn prefs_sent(&self, enviado: &str) {
+        let s = self.lock();
+        if s.pipe.prefs().to_text() == enviado
+            && let Some(f) = s.prefs_file.as_ref()
+        {
+            let _ = std::fs::remove_file(f.with_extension("pendente"));
+        }
+    }
+
+    /// Esquece as mudanças por enviar (vieram da conta, ou a conta recusou).
+    pub fn prefs_forget_pending(&self) {
         if let Some(f) = self.prefs_pending_file() {
             let _ = std::fs::remove_file(f);
+        }
+    }
+
+    /// A conta cujas preferências este PC tem (para não as levar para outra conta).
+    pub fn prefs_account(&self) -> Option<String> {
+        let f = self.lock().prefs_file.clone()?.with_extension("conta");
+        let t = std::fs::read_to_string(f).ok()?;
+        let t = t.trim();
+        (t.len() == 36 && t.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-'))
+            .then(|| t.to_string())
+    }
+
+    pub fn set_prefs_account(&self, uid: &str) {
+        if let Some(f) = self.lock().prefs_file.clone() {
+            let _ = write_atomic(&f.with_extension("conta"), uid);
         }
     }
 

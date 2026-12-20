@@ -1,8 +1,10 @@
 //! Preferências do piloto na conta (passo 3.7): seguem o piloto de PC para PC.
 //!
-//! Ao arrancar (com a conta ligada): se há mudanças deste PC por enviar, enviam-se; senão
-//! aplicam-se as da conta. Depois, cada mudança feita aqui vai para a conta. Numa thread
-//! própria: nunca atrasa a telemetria nem a voz.
+//! Na primeira vez com cada conta lê-se sempre a da conta antes de enviar o que quer que
+//! seja: se a conta tem preferências, ganham (a menos que as mudanças por enviar deste PC
+//! sejam dessa mesma conta); se não tem, enviam-se as deste PC. Depois, cada mudança feita
+//! aqui vai para a conta. Trocar de conta recomeça. Numa thread própria: nunca atrasa a
+//! telemetria nem a voz.
 
 use std::sync::Arc;
 use std::thread;
@@ -24,7 +26,8 @@ pub fn iniciar(log: Arc<drivingai_diag::Log>, conta: Arc<Conta>, agent: Arc<Agen
     let _ = thread::Builder::new()
         .name("preferencias".into())
         .spawn(move || {
-            let mut sincronizado = false;
+            // A conta com que já se sincronizou nesta execução.
+            let mut sincronizado: Option<String> = None;
             loop {
                 thread::sleep(A_CADA);
                 let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -43,36 +46,65 @@ fn passo(
     conta: &Conta,
     agent: &Agent,
     log: &drivingai_diag::Log,
-    sincronizado: &mut bool,
+    sincronizado: &mut Option<String>,
 ) {
-    let Some(token) = conta.access_token() else {
+    let (Some(uid), Some(token)) = (conta.piloto(), conta.access_token()) else {
         return;
     };
     let https = Https::default();
-    let r = if agent.prefs_pending() {
-        preferencias::enviar(cfg, &https, &token, &agent.prefs_text()).map(|()| {
-            agent.prefs_sent();
-        })
-    } else if !*sincronizado {
-        preferencias::buscar(cfg, &https, &token).map(|da_conta| {
-            if let Some(t) = da_conta
-                && t != agent.prefs_text()
-            {
-                agent.replace_prefs_from_cloud(&t);
-            }
-        })
+    let r = if sincronizado.as_deref() == Some(uid.as_str()) {
+        if !agent.prefs_pending() {
+            return;
+        }
+        enviar(cfg, &https, &token, agent)
     } else {
-        return;
+        primeira_vez(cfg, &https, &token, &uid, agent)
     };
     match r {
-        Ok(()) => *sincronizado = true,
+        Ok(()) => *sincronizado = Some(uid),
         Err(Falha::Expirada) => conta.renovar(),
         Err(Falha::Recusada(c)) => {
             // Não insistir com o mesmo texto: fica para a próxima mudança.
-            agent.prefs_sent();
-            *sincronizado = true;
-            log.warn("preferências", format!("a conta recusou ({c})"));
+            agent.prefs_forget_pending();
+            *sincronizado = Some(uid);
+            log.warn(
+                "preferências",
+                format!("a conta recusou as preferências ({c})"),
+            );
         }
         Err(Falha::Passageira(_)) => {}
     }
+}
+
+fn enviar(cfg: &Config, t: &Https, token: &str, agent: &Agent) -> Result<(), Falha> {
+    let texto = agent.prefs_text();
+    preferencias::enviar(cfg, t, token, &texto)?;
+    agent.prefs_sent(&texto);
+    Ok(())
+}
+
+fn primeira_vez(
+    cfg: &Config,
+    t: &Https,
+    token: &str,
+    uid: &str,
+    agent: &Agent,
+) -> Result<(), Falha> {
+    let da_conta = preferencias::buscar(cfg, t, token)?;
+    let mesma_conta = agent.prefs_account().as_deref() == Some(uid);
+    match da_conta {
+        // Mudanças deste PC, feitas com esta conta: vão para a conta.
+        Some(_) if agent.prefs_pending() && mesma_conta => enviar(cfg, t, token, agent)?,
+        // A conta já tem preferências: ganham (outro PC, ou outra conta antes neste).
+        Some(texto) => {
+            agent.prefs_forget_pending();
+            if texto != agent.prefs_text() {
+                agent.replace_prefs_from_cloud(&texto);
+            }
+        }
+        // A conta ainda não tem: as deste PC (nada se perde).
+        None => enviar(cfg, t, token, agent)?,
+    }
+    agent.set_prefs_account(uid);
+    Ok(())
 }
