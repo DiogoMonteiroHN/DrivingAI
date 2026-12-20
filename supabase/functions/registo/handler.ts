@@ -34,11 +34,13 @@ export interface Perfil {
 
 export interface Morada {
   rua: string;
-  numero: string;
+  /** Opcional: moradas rurais sem número de porta. */
+  numero?: string;
   complemento?: string;
   codigo_postal: string;
   localidade: string;
-  regiao: string;
+  /** Opcional: países sem região na morada (ex.: Luxemburgo, Malta). */
+  regiao?: string;
   pais: string;
 }
 
@@ -99,10 +101,10 @@ export async function handle(userId: string | null, body: unknown, deps: Deps): 
   }
   const morada = {
     rua: text(m.rua, MAX.rua),
-    numero: text(m.numero, MAX.numero),
+    numero: text(m.numero, MAX.numero, true),
     complemento: text(m.complemento, MAX.complemento, true),
     localidade: text(m.localidade, MAX.localidade),
-    regiao: text(m.regiao, MAX.regiao),
+    regiao: text(m.regiao, MAX.regiao, true),
   };
   for (const [k, v] of Object.entries(morada)) {
     if (v === null) return erro(400, `campo inválido: ${k}`);
