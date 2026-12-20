@@ -125,6 +125,7 @@ export const es: TextosLegais = {
         p: [
           [
             "Cuenta: tu correo (para entrar con un enlace), nombre, apellido, fecha de nacimiento (para confirmar que tienes 16 años; no se puede cambiar después), nombre público, idioma, dirección (país, calle, número, complemento, código postal, localidad y provincia) y la versión y la fecha en que aceptaste las Condiciones y la Política de privacidad. La dirección sirve para confirmar que estás en un país donde el servicio está disponible. [POR CONFIRMAR con el abogado: finalidad de la dirección completa (calle y número).]",
+            "Invitaciones: tu código de invitación y, si creaste la cuenta con el enlace de otro piloto, quién te invitó. Quien invita solo ve cuántos pilotos han creado una cuenta con su enlace, nunca quiénes.",
             "Sesiones enviadas por la app, si vinculas la cuenta: juego, circuito, coche, tipo de sesión y condiciones; por vuelta, los tiempos, los sectores, si es válida, los microsectores y la trazada; un archivo por vuelta con la distancia, el tiempo, la velocidad, el acelerador, el freno, el volante y la marcha; medidas por curva; el reglaje del coche; y un resumen de la sesión (kilómetros, incidentes, contactos, salidas de pista, accidentes, sanciones, vueltas anuladas y número de rivales).",
             "Preferencias del ingeniero (cuándo y cómo habla) y los PC vinculados a la cuenta (país aproximado, versión de la app y fecha).",
             "Debrief: los mensajes que escribes al ingeniero, sus respuestas y las decisiones acordadas.",

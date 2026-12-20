@@ -125,6 +125,7 @@ export const en: TextosLegais = {
         p: [
           [
             "Account: your email (so you can sign in with a link), first name, surname, date of birth (to confirm you're 16; it can't be changed later), public name, language, address (country, street, number, address line 2, postcode, town and region) and the version and date of the Terms and Privacy Policy you accepted. The address is used to confirm you're in a country where the service is available. [TO BE CONFIRMED with the lawyer: purpose of the full address (street and number).]",
+            "Invites: your invite code and, if you created your account from another driver's link, who invited you. The person who invites only sees how many drivers created an account with their link, never who.",
             "Sessions sent by the app, if you link your account: game, track, car, session type and conditions; for each lap, the times, sectors, whether it's valid, mini-sectors and racing line; one file per lap with distance, time, speed, throttle, brake, steering and gear; per-corner measurements; the car setup; and a session summary (kilometres, incidents, contacts, off-tracks, crashes, penalties, deleted laps and number of opponents).",
             "Engineer preferences (when and how it talks) and the PCs linked to your account (approximate country, app version and date).",
             "Debrief: the messages you write to your engineer, its replies and the decisions agreed.",

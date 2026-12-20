@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**19 de 63 passos feitos** · 26 em curso · 18 por fazer · progresso médio **62%** (média simples: todos os passos pesam o mesmo).
+**19 de 63 passos feitos** · 27 em curso · 17 por fazer · progresso médio **63%** (média simples: todos os passos pesam o mesmo).
 
-`████████████░░░░░░░░` 62%
+`█████████████░░░░░░░` 63%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -18,7 +18,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 83% |
 | 2 · Cloud e painel | 4/8 | `█████████░` 92% |
 | 3 · Engenheiro com IA | 0/14 | `█████░░░░░` 48% |
-| 4 · Venda | 0/10 | `██░░░░░░░░` 16% |
+| 4 · Venda | 0/10 | `██░░░░░░░░` 21% |
 | 5 · Mais jogos | 0/4 | `░░░░░░░░░░` 0% |
 | 6 · Línguas e vozes | 1/7 | `████████░░` 82% |
 
@@ -43,6 +43,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Plano de corrida antes de começar** (80%) — Plano de corrida antes da partida (#151): voltas, janela de paragem do jogo, previsão de chuva com plano B e temperatura da pista; dito parado na grelha, cortado se a partida começar. Em pista (#189): janela aberta, última volta da janela, Safety Car e chuva (intermédios), com as frases gravadas nas 4 línguas (#183). Falta: desgaste dos treinos, combustível; confirmar no jogo a janela depois de uma paragem
 - 🔄 **Stripe; faturação; Super Admin** (10%) — Super Admin criado (o Diogo, com 2FA) pela página de arranque, que se fecha sozinha (#96). Falta: Stripe; faturação; validação fiscal na compra
 - 🔄 **Site de vendas (4 línguas; claro/escuro; cookies; pixels)** (70%) — Publicado na Vercel ligado ao Supabase; entrar, 2FA, registo, ligar o PC; design novo em todas as páginas da conta e do Super Admin pela sessão de design: Hub, Sessões, Progresso, Equipa, Licença, Desafios, PCs, Voz, Relatórios e detalhe da sessão (#113, #116, #137, #141–#144); sino e novidades; cartão público da licença (#158); biblioteca de setups com partilhar, copiar e avaliar (#169, #178). Falta: domínio; preços; páginas legais; cookies e pixels
+- 🔄 **Convites e cartões para partilhar** (50%) — Link de convite por piloto, registo de quem convidou (só a contagem é visível) e cartão da licença em 4:5 e 9:16 com o link. Falta: recompensas (com os pagamentos), QR, cartões de feitos
 - 🔄 **Páginas legais automáticas** (80%) — Termos, Privacidade e Cookies nas 4 línguas, escritos a partir do que o produto faz hoje, com aceitação no registo (#193); dados da empresa no Super Admin preenchem as páginas (#195). Falta: o Diogo preencher os dados da empresa; revisão por um jurista; contratos com os prestadores
 - 🔄 **Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB)** (80%) — Glossário de corrida e rádio para PT-PT, PT-BR, ES-ES e EN-GB, e termos do produto (site e app) com regras de escrita (docs/localizacao/glossario-corrida.md). Falta: revisão por um nativo de cada país
 - 🔄 **Vozes PT-BR (engenheiro brasileiro)** (95%) — 1197/1197 frases PT-BR (inclui o resumo do fim da sessão como reserva sem internet (#149), a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Brasil
@@ -119,7 +120,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 |---|---|---|---|---|
 | 🔄 | 1 | Stripe; faturação; Super Admin | 10 | Super Admin criado (o Diogo, com 2FA) pela página de arranque, que se fecha sozinha (#96). Falta: Stripe; faturação; validação fiscal na compra |
 | 🔄 | 2 | Site de vendas (4 línguas; claro/escuro; cookies; pixels) | 70 | Publicado na Vercel ligado ao Supabase; entrar, 2FA, registo, ligar o PC; design novo em todas as páginas da conta e do Super Admin pela sessão de design: Hub, Sessões, Progresso, Equipa, Licença, Desafios, PCs, Voz, Relatórios e detalhe da sessão (#113, #116, #137, #141–#144); sino e novidades; cartão público da licença (#158); biblioteca de setups com partilhar, copiar e avaliar (#169, #178). Falta: domínio; preços; páginas legais; cookies e pixels |
-| ⬜ | 3 | Convites e cartões para partilhar | 0 |  |
+| 🔄 | 3 | Convites e cartões para partilhar | 50 | Link de convite por piloto, registo de quem convidou (só a contagem é visível) e cartão da licença em 4:5 e 9:16 com o link. Falta: recompensas (com os pagamentos), QR, cartões de feitos |
 | ⬜ | 4 | Plano Equipa | 0 |  |
 | ⬜ | 5 | Página pública: classificações e setups | 0 | Página do piloto (ele escolhe o que mostra); setups e voltas por condições |
 | 🔄 | 6 | Páginas legais automáticas | 80 | Termos, Privacidade e Cookies nas 4 línguas, escritos a partir do que o produto faz hoje, com aceitação no registo (#193); dados da empresa no Super Admin preenchem as páginas (#195). Falta: o Diogo preencher os dados da empresa; revisão por um jurista; contratos com os prestadores |
@@ -151,6 +152,13 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#204](https://github.com/DiogoMonteiroHN/DrivingAI/pull/204) — 4.6: corrigir textos legais (revisão da Conta B)
+- 2026-12-20 · [#205](https://github.com/DiogoMonteiroHN/DrivingAI/pull/205) — EM-CURSO: Conta A marca 4.3
+- 2026-12-20 · [#202](https://github.com/DiogoMonteiroHN/DrivingAI/pull/202) — Privacidade: textos da biblioteca e da licença só com o que é verdade
+- 2026-12-20 · [#203](https://github.com/DiogoMonteiroHN/DrivingAI/pull/203) — Licença: sem licença, a nota não fala da secção Partilhar
+- 2026-12-20 · [#201](https://github.com/DiogoMonteiroHN/DrivingAI/pull/201) — ESTADO: migrações do 4.6 aplicadas e conferidas pelo Diogo
+- 2026-12-20 · [#200](https://github.com/DiogoMonteiroHN/DrivingAI/pull/200) — Biblioteca: setups públicos sem o id da conta nem o da volta
+- 2026-12-20 · [#198](https://github.com/DiogoMonteiroHN/DrivingAI/pull/198) — ESTADO, progresso e EM-CURSO: 4.6 (páginas legais) e o que fica pendente
 - 2026-12-20 · [#195](https://github.com/DiogoMonteiroHN/DrivingAI/pull/195) — Dados da empresa no Super Admin preenchem as páginas legais (4.6, parte 2)
 - 2026-12-20 · [#197](https://github.com/DiogoMonteiroHN/DrivingAI/pull/197) — EM-CURSO: fila da Conta A (privacidade dos setups, licença, voz ES/EN, 3.1, 3.2)
 - 2026-12-20 · [#196](https://github.com/DiogoMonteiroHN/DrivingAI/pull/196) — Biblioteca: '1 avaliação' no singular e erro próprio ao retirar a avaliação (pedido da Conta B, #192)
@@ -184,10 +192,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#171](https://github.com/DiogoMonteiroHN/DrivingAI/pull/171) — Progresso com o trabalho das outras sessões; passagem da Conta A para outra conta
 - 2026-12-20 · [#170](https://github.com/DiogoMonteiroHN/DrivingAI/pull/170) — Licença: texto sem "está a ser preparado" (o cálculo já existe)
 - 2026-12-20 · [#153](https://github.com/DiogoMonteiroHN/DrivingAI/pull/153) — App: verificação do PC nas 4 línguas (6.6)
-- 2026-12-20 · [#166](https://github.com/DiogoMonteiroHN/DrivingAI/pull/166) — EM-CURSO: pedido à Conta B de frases gravadas para seguir o plano de corrida
-- 2026-12-20 · [#162](https://github.com/DiogoMonteiroHN/DrivingAI/pull/162) — Pedir uma língua e Línguas pedidas (6.7)
-- 2026-12-20 · [#164](https://github.com/DiogoMonteiroHN/DrivingAI/pull/164) — Progresso: licença completa, custos, idade mínima, plano de corrida
-- 2026-12-20 · [#151](https://github.com/DiogoMonteiroHN/DrivingAI/pull/151) — Engenheiro: plano de corrida antes da partida (3.13)
-- 2026-12-20 · [#158](https://github.com/DiogoMonteiroHN/DrivingAI/pull/158) — Licença: cartão público para partilhar (2.4)
-- 2026-12-20 · [#152](https://github.com/DiogoMonteiroHN/DrivingAI/pull/152) — Pedidos da Conta B: frases de voz escondidas; skill de design
-- 2026-12-20 · [#161](https://github.com/DiogoMonteiroHN/DrivingAI/pull/161) — Progresso (Conta B): 6.6 a 80 % (todos os textos do site revistos)

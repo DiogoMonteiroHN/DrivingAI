@@ -5,12 +5,15 @@ import { HTML_LANG, hasLocale } from "@/i18n/config";
 import { enviarLink, type EstadoLink } from "@/lib/link-entrada";
 import { supabaseServidor } from "@/lib/supabase";
 import { VERSAO_LEGAL } from "@/legal/tipos";
+import { codigoConvite } from "@/lib/convites";
 
 /** Passo 1: link para criar a conta (ou entrar, se já existir). */
 export async function pedirRegisto(_antes: EstadoLink, dados: FormData): Promise<EstadoLink> {
   const lang = String(dados.get("lang") ?? "");
   if (!hasLocale(lang)) return { estado: "erro" };
-  return enviarLink(lang, String(dados.get("email") ?? ""), `/${lang}/registo`, true,
+  // Com convite, o link do e-mail volta à página do convite (o código segue no caminho).
+  const convite = codigoConvite(dados.get("convite"));
+  return enviarLink(lang, String(dados.get("email") ?? ""), convite ? `/${lang}/registo/${convite}` : `/${lang}/registo`, true,
     dados.get("cf-turnstile-response"));
 }
 
@@ -81,6 +84,12 @@ export async function registar(_antes: EstadoRegisto, dados: FormData): Promise<
     // Guardar a versão e a data aceites. Se falhar, o painel pede a aceitação na entrada.
     const { error: eTermos } = await supabase.rpc("aceitar_termos", { p_versao: VERSAO_LEGAL });
     if (eTermos) console.error("registo: aceitação dos termos não guardada", eTermos.code);
+    // Quem convidou (se veio por um convite). Falhar aqui não impede a conta.
+    const convite = codigoConvite(dados.get("convite"));
+    if (convite) {
+      const { error: eConvite } = await supabase.rpc("registar_convite", { p_codigo: convite });
+      if (eConvite) console.error("registo: convite não registado", eConvite.code);
+    }
     redirect(`/${lang}/conta/sessoes`);
   }
   const e = typeof j?.erro === "string" ? j.erro : "";
