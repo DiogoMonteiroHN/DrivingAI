@@ -66,11 +66,29 @@ fn mean(t: &[f64]) -> f64 {
     t.iter().sum::<f64>() / t.len() as f64
 }
 
-/// A frase a dizer, se nas últimas [`RECENT`] voltas os tempos variam bem mais do que nas
-/// até [`RECENT`] * 2 anteriores (variação típica, já sem a tendência), com pelo menos
-/// [`MIN_OFF_LAPS`] voltas fora do ritmo, e o piloto está mais lento. `laps` são as voltas
-/// que contam (válidas, completas, sem boxes, tempo oficial) na condição de agora, por ordem.
+/// A frase a dizer quando a condução fica mais irregular (PLANO §4.19), ou `None`.
+/// `laps` são as voltas que contam (válidas, completas, sem boxes, tempo oficial) na
+/// condição de agora, por ordem.
+///
+/// 1. Os tempos de volta variam mais: diz-se quanto ([`lap_time_call`]).
+/// 2. Se não, os microsetores ou os pontos de travagem ficaram mais irregulares, com as
+///    voltas sem melhorar: diz-se [`IRREGULAR`], sem número (os erros podem compensar-se
+///    na volta, e a frase com número diria um tempo que não se mediu).
 pub fn fatigue_call(laps: &[&Lap]) -> Option<String> {
+    lap_time_call(laps).or_else(|| {
+        (not_improving(laps) && (microsectors_irregular(laps) || brakes_irregular(laps)))
+            .then(|| IRREGULAR.to_string())
+    })
+}
+
+/// A frase sem número: são as gravações `fatigue.irregular` + `fatigue.break`.
+pub const IRREGULAR: &str =
+    "As últimas voltas estão mais irregulares. Que tal 5 minutos de pausa e água?";
+
+/// A frase com número, se nas últimas [`RECENT`] voltas os tempos variam bem mais do que nas
+/// até [`RECENT`] * 2 anteriores (variação típica, já sem a tendência), com pelo menos
+/// [`MIN_OFF_LAPS`] voltas fora do ritmo, e o piloto está mais lento.
+pub fn lap_time_call(laps: &[&Lap]) -> Option<String> {
     if laps.len() < RECENT + MIN_BEFORE {
         return None;
     }
@@ -102,6 +120,132 @@ pub fn fatigue_call(laps: &[&Lap]) -> Option<String> {
         d / 10,
         d % 10
     ))
+}
+
+// Sinais por microsetor e por travagem. Os limites abaixo são uma primeira estimativa,
+// testada com voltas simuladas: falta afiná-los com sessões reais do F1 25.
+
+/// Microsetores por volta para o sinal de irregularidade (cerca de 200 m numa pista de 4 km).
+pub const MICROSECTORS: usize = 20;
+/// Um microsetor está "mais irregular" se a variação típica subir pelo menos isto (ms).
+pub const MICRO_WORSE_MS: f64 = 40.0;
+/// Quantos microsetores mais irregulares tem de haver: espalhados pela pista, não uma
+/// curva só (uma curva só é um conselho de curva, não cansaço).
+pub const MICRO_MIN_COUNT: usize = 3;
+/// E a soma das subidas nesses microsetores (ms).
+pub const MICRO_MIN_SUM_MS: f64 = 250.0;
+/// Um ponto de travagem está "mais irregular" se a variação típica subir pelo menos isto (m).
+pub const BRAKE_WORSE_M: f64 = 8.0;
+/// Quantas zonas de travagem mais irregulares tem de haver (e pelo menos um terço delas).
+pub const BRAKE_MIN_ZONES: usize = 2;
+/// Uma travagem conta a partir desta pressão no pedal (0–1), vinda de menos de 0,05.
+const BRAKE_ON: f32 = 0.3;
+/// Só travagens a sério (km/h no início): não toques no pedal em curva lenta.
+const BRAKE_MIN_KMH: f32 = 80.0;
+/// A mesma zona de travagem noutra volta: até esta distância (m) da referência.
+const BRAKE_MATCH_M: f32 = 60.0;
+
+/// As janelas comparadas (como em [`lap_time_call`]): até [`RECENT`] * 2 voltas antes e as
+/// últimas [`RECENT`]. `None` se ainda não há voltas que cheguem.
+fn windows<'a, 'b>(laps: &'a [&'b Lap]) -> Option<(&'a [&'b Lap], &'a [&'b Lap])> {
+    if laps.len() < RECENT + MIN_BEFORE {
+        return None;
+    }
+    let (before, recent) = laps.split_at(laps.len() - RECENT);
+    Some((&before[before.len().saturating_sub(RECENT * 2)..], recent))
+}
+
+/// As últimas voltas não estão a melhorar (a média não desce): irregular e mais rápido é
+/// alguém a aprender a pista, não cansaço.
+fn not_improving(laps: &[&Lap]) -> bool {
+    let Some((before, recent)) = windows(laps) else {
+        return false;
+    };
+    let t = |w: &[&Lap]| mean(&w.iter().map(|l| f64::from(l.time_ms)).collect::<Vec<_>>());
+    t(recent) >= t(before)
+}
+
+/// Variação típica (mediana dos desvios à mediana) de uns valores: um valor mau não a muda.
+fn spread(v: &[f64]) -> f64 {
+    let m = median(v.to_vec());
+    median(v.iter().map(|x| (x - m).abs()).collect())
+}
+
+/// Quantos itens ficaram mais irregulares (subida de pelo menos `min`) e a soma das subidas,
+/// com cada item medido nas duas janelas (pelo menos 4 valores em cada).
+fn worse(items: &[(Vec<f64>, Vec<f64>)], min: f64) -> (usize, f64) {
+    items
+        .iter()
+        .filter(|(b, r)| b.len() >= 4 && r.len() >= 4)
+        .map(|(b, r)| spread(r) - spread(b))
+        .filter(|&d| d >= min)
+        .fold((0, 0.0), |(n, s), d| (n + 1, s + d))
+}
+
+/// Os microsetores ficaram mais irregulares nas últimas voltas, espalhados pela pista.
+pub fn microsectors_irregular(laps: &[&Lap]) -> bool {
+    let Some((before, recent)) = windows(laps) else {
+        return false;
+    };
+    let times = |w: &[&Lap]| -> Vec<Vec<f32>> {
+        w.iter()
+            .filter_map(|l| l.microsector_times(MICROSECTORS))
+            .collect()
+    };
+    let (b, r) = (times(before), times(recent));
+    let col = |w: &[Vec<f32>], k: usize| w.iter().map(|t| f64::from(t[k])).collect::<Vec<_>>();
+    let items: Vec<_> = (0..MICROSECTORS)
+        .map(|k| (col(&b, k), col(&r, k)))
+        .collect();
+    let (n, sum) = worse(&items, MICRO_WORSE_MS);
+    n >= MICRO_MIN_COUNT && sum >= MICRO_MIN_SUM_MS
+}
+
+/// Onde começa cada travagem a sério da volta (m).
+fn brake_points(lap: &Lap) -> Vec<f32> {
+    let mut out = Vec::new();
+    let mut off = true;
+    for s in lap.samples() {
+        if off && s.brake >= BRAKE_ON && s.speed_kmh >= BRAKE_MIN_KMH {
+            out.push(s.distance_m);
+        }
+        off = s.brake < 0.05;
+    }
+    out
+}
+
+/// Os pontos de travagem ficaram mais irregulares nas últimas voltas, em várias zonas.
+/// As zonas são as da volta mais rápida das anteriores; em cada volta conta a travagem mais
+/// perto de cada zona (até [`BRAKE_MATCH_M`]).
+pub fn brakes_irregular(laps: &[&Lap]) -> bool {
+    let Some((before, recent)) = windows(laps) else {
+        return false;
+    };
+    let Some(reference) = before.iter().min_by_key(|l| l.time_ms) else {
+        return false;
+    };
+    let zones = brake_points(reference);
+    if zones.is_empty() {
+        return false;
+    }
+    let at = |w: &[&Lap], z: f32| -> Vec<f64> {
+        w.iter()
+            .filter_map(|l| {
+                brake_points(l)
+                    .into_iter()
+                    .map(|d| d - z)
+                    .filter(|x| x.abs() <= BRAKE_MATCH_M)
+                    .min_by(|a, b| a.abs().total_cmp(&b.abs()))
+            })
+            .map(f64::from)
+            .collect()
+    };
+    let items: Vec<_> = zones
+        .iter()
+        .map(|&z| (at(before, z), at(recent, z)))
+        .collect();
+    let (n, _) = worse(&items, BRAKE_WORSE_M);
+    n >= BRAKE_MIN_ZONES && n * 3 >= zones.len()
 }
 
 /// "Em ritmo" (PLANO §4.19): quantas voltas seguidas contam.
@@ -205,6 +349,83 @@ mod tests {
         let v = laps(&[
             90_000, 90_100, 89_950, 90_050, 90_000, 90_000, 90_100, 130_000, 90_050, 90_000,
         ]);
+        assert_eq!(fatigue_call(&v.iter().collect::<Vec<_>>()), None);
+    }
+
+    /// Voltas de pista com cada curva travada com a desaceleração `decel[i]` (muda o ponto de
+    /// travagem e o tempo dos microsetores) e o mesmo tempo oficial (a volta não muda).
+    fn shaped(decels: &[[f32; 3]]) -> Vec<Lap> {
+        decels
+            .iter()
+            .enumerate()
+            .map(|(i, d)| {
+                let mut t = track();
+                for (c, &x) in t.iter_mut().zip(d) {
+                    c.decel = x;
+                }
+                let mut l = make_lap(i as u8 + 1, &t);
+                l.time_ms = 90_000;
+                l
+            })
+            .collect()
+    }
+
+    const STEADY: [f32; 3] = [40.0, 40.0, 40.0];
+
+    #[test]
+    fn brakes_and_microsectors_getting_irregular_suggest_a_pause_without_a_number() {
+        let mut d = vec![STEADY; 6];
+        d.extend([
+            [20.0, 55.0, 30.0],
+            [55.0, 20.0, 70.0],
+            [30.0, 70.0, 20.0],
+            [70.0, 30.0, 55.0],
+            [40.0, 40.0, 40.0],
+        ]);
+        let v = shaped(&d);
+        let r: Vec<&Lap> = v.iter().collect();
+        assert!(
+            brakes_irregular(&r),
+            "pontos de travagem a mudar de volta para volta"
+        );
+        assert!(
+            microsectors_irregular(&r),
+            "microsetores a mudar de volta para volta"
+        );
+        // Os tempos de volta não mudam: a frase é a sem número.
+        assert_eq!(lap_time_call(&r), None);
+        assert_eq!(fatigue_call(&r).as_deref(), Some(IRREGULAR));
+    }
+
+    #[test]
+    fn steady_one_bad_lap_or_improving_is_not_irregular() {
+        let v = shaped(&[STEADY; 11]);
+        let r: Vec<&Lap> = v.iter().collect();
+        assert!(!brakes_irregular(&r) && !microsectors_irregular(&r));
+        assert_eq!(fatigue_call(&r), None);
+        // Um erro só numa volta das últimas não é cansaço.
+        let mut d = vec![STEADY; 8];
+        d.extend([[20.0, 60.0, 20.0], STEADY, STEADY]);
+        let v = shaped(&d);
+        let r: Vec<&Lap> = v.iter().collect();
+        assert!(!brakes_irregular(&r) && !microsectors_irregular(&r));
+        // Irregular mas a melhorar (voltas mais rápidas): a aprender, não cansaço.
+        let mut d = vec![STEADY; 6];
+        d.extend([
+            [20.0, 55.0, 30.0],
+            [55.0, 20.0, 70.0],
+            [30.0, 70.0, 20.0],
+            [70.0, 30.0, 55.0],
+            [40.0, 40.0, 40.0],
+        ]);
+        let mut v = shaped(&d);
+        for l in v.iter_mut().skip(6) {
+            l.time_ms = 89_000;
+        }
+        let r: Vec<&Lap> = v.iter().collect();
+        assert_eq!(fatigue_call(&r), None);
+        // Poucas voltas: nada.
+        let v = shaped(&d[..8]);
         assert_eq!(fatigue_call(&v.iter().collect::<Vec<_>>()), None);
     }
 
