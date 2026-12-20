@@ -582,6 +582,14 @@ Cada utilizador tem um **código/link próprio** (aparece nos cartões de partil
 - **Primeira versão (passo 4.3, decidido pelo Claude a 20/12/2026 — o Diogo pode mudar):** cada piloto tem um código de 10 caracteres e o link `/<língua>/registo/<código>` (com UTM `utm_source=convite`). **Sem cookies:** o código segue no caminho até a conta estar criada; se a pessoa sair do link, o convite perde-se (evita pedir consentimento para um cookie de convite). Só conta nas primeiras 24 h da conta e uma vez; nunca o próprio. Quem convida vê só **quantos** criaram conta, nunca quem. Página "Convites" (módulo Licença) com o link, a contagem e o cartão da licença para descarregar em 4:5 e 9:16 com o link de convite. **Ainda sem recompensas** (dependem dos pagamentos) nem QR; os cartões de feitos (nova melhor volta, −1,2 s em Monza) ficam para depois.
 - **Em aberto (decidir no Super Admin):** uma vez ou **todos os meses** enquanto o convidado pagar? Escalões (ex.: a partir de 20 convidados, Pro grátis para sempre)? Programa para criadores de conteúdo (comissão em dinheiro, com contrato).
 
+## 7D-bis. Pagamentos — primeira versão (passo 4.1, decidido pelo Claude a 20/12/2026 — o Diogo pode mudar)
+- **Stripe Checkout + portal do cliente**, chamados por duas funções do Supabase (`pagamentos` e `stripe-webhook`). As chaves ficam só nos segredos das funções; a Vercel não tem nenhuma.
+- **Só modo de teste:** a chave tem de ser `sk_test_`/`rk_test_`; uma chave real é recusada até se decidir abrir.
+- **O plano só muda pelo webhook** (assinatura verificada; a subscrição volta a ler-se ao Stripe em cada evento; o evento e a mudança gravam-se na mesma transação, por isso repetir o evento não muda nada; uma leitura mais antiga não sobrepõe uma mais nova).
+- **Só se vende onde a loja está aberta** (países abertos no Super Admin): o pagamento só abre com a morada num desses países; se a morada de faturação no Stripe for de fora, a subscrição é cancelada de imediato e fica uma anomalia para o reembolso manual.
+- **Casos estranhos não se resolvem sozinhos:** duas subscrições, cliente de outra conta e preço desconhecido ficam em `pagamentos_anomalias`.
+- **Só o Pro por agora** (mensal e anual); o Equipa chega no 4.4. Preços, teste grátis e período de graça por decidir.
+
 ## 7E. Super Admin (back-office na cloud)
 Área só para o dono do produto (e quem ele autorizar), para configurar tudo sem mexer no código:
 - **Dados da empresa e legal:** nome, NIF, morada, email de contacto e de privacidade, entidade de resolução de litígios, idade mínima, subcontratantes (fornecedores). Estes campos **preenchem automaticamente** os Termos, a Política de Privacidade, a Política de Cookies, o rodapé do site e as faturas, nas 4 línguas; cada alteração gera uma nova versão dos documentos (com data) e, se for importante, aviso aos utilizadores.

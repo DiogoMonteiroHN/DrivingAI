@@ -167,6 +167,7 @@ export const pt: TextosLegais = {
             "ViaCEP: recebe só o CEP, para validar a morada no Brasil.",
             "Anthropic: gera as respostas do debrief; recebe os dados da sessão, as decisões de debriefs anteriores na mesma pista, o estado dos teus programas de treino (com datas) e a conversa, sem o teu nome nem o teu e-mail.",
             "ElevenLabs: gera a voz do engenheiro (nos planos pagos); recebe só o texto a dizer.",
+            "Stripe: trata dos pagamentos das subscrições (por agora só em modo de teste, sem cobranças); recebe o teu e-mail, o país e o que escreveres no pagamento (nome, morada de faturação, cartão e o número de contribuinte, se o indicares). Nós não vemos o número do cartão: guardamos só o plano, o estado, as datas e os identificadores do Stripe.",
             "O fornecedor do teu browser (por exemplo, a Google no Chrome), se usares o microfone no debrief: é o browser que converte a tua voz em texto, e pode enviá-la ao seu fornecedor. Nós recebemos só o texto que decidires enviar.",
           ],
           "Alguns destes prestadores podem tratar dados fora do Espaço Económico Europeu; nesses casos aplicam-se as garantias previstas no RGPD (decisões de adequação ou cláusulas contratuais-tipo). [A CONFIRMAR: contrato de tratamento de dados e garantias de cada prestador.]",
