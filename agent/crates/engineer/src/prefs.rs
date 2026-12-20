@@ -859,4 +859,3 @@ mod review7c_tests {
         assert!(!p.is_muted(Topic::Tyres));
     }
 }
-
