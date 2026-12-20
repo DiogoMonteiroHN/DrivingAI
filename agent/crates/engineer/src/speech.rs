@@ -464,13 +464,29 @@ mod tests {
                 PrefChange::NotUnderstood => {}
             }
         }
-        assert!(
-            vistas >= comandos.len() - 2,
-            "{vistas} de {}",
-            comandos.len()
+        assert_eq!(
+            vistas,
+            comandos.len(),
+            "todos os comandos têm de ser entendidos"
         );
         assert_eq!(p("Modo poupar pneus."), ["prefs.mode.poupar_pneus"]);
         assert_eq!(pieces("Modo inventado."), None);
+    }
+
+    /// As frases inteiras (`FIXED`) estão gravadas em todas as línguas da biblioteca.
+    #[test]
+    fn fixed_pieces_are_recorded_in_every_language() {
+        let voz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../voice");
+        for lingua in ["pt-PT", "pt-BR", "es-ES", "en-GB"] {
+            let m = std::fs::read_to_string(voz.join(lingua).join("manifest.json"))
+                .unwrap_or_else(|e| panic!("{lingua}: {e}"));
+            for (_, id) in FIXED {
+                assert!(
+                    m.contains(&format!("\"{id}\": {{")),
+                    "{id} falta em {lingua}"
+                );
+            }
+        }
     }
 
     #[test]
