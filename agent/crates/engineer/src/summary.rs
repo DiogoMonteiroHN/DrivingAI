@@ -455,6 +455,47 @@ mod tests {
     }
 
     #[test]
+    fn singular_lap_counts_in_each_language() {
+        let mut bad = make_lap(1, &track());
+        bad.valid = false;
+        let um = [make_lap(1, &track())];
+        for (l, nenhuma, uma) in [
+            (
+                Lingua::EsEs,
+                "Resumen hasta ahora: 1 vuelta, ninguna cuenta para la mejor vuelta.",
+                "Sesión terminada: 1 vuelta, 1 cuenta para la mejor vuelta.",
+            ),
+            (
+                Lingua::EnGb,
+                "Summary so far: 1 lap, none count towards your best lap.",
+                "Session over: 1 lap, 1 counts towards your best lap.",
+            ),
+            (
+                Lingua::PtBr,
+                "Resumo até agora: 1 volta, nenhuma conta para a melhor volta.",
+                "Sessão encerrada: 1 volta, 1 conta para a melhor volta.",
+            ),
+        ] {
+            assert_eq!(
+                session_summary(
+                    std::slice::from_ref(&bad),
+                    &[],
+                    &[],
+                    false,
+                    false,
+                    l,
+                    &igual
+                ),
+                vec![nenhuma.to_string()]
+            );
+            assert_eq!(
+                session_summary(&um, &[], &[], true, false, l, &igual)[0],
+                uma
+            );
+        }
+    }
+
+    #[test]
     fn untranslated_tips_are_dropped_and_the_count_follows() {
         let laps = com_dois_conselhos();
         // Só o 1.º conselho tem texto nesta língua: "Una cosa", não "Dos cosas".

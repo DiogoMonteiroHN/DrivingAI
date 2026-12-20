@@ -21,6 +21,22 @@ pub fn translated(text: &str, texto_de: &dyn Fn(&str) -> Option<String>) -> Opti
     Some(primeira.to_uppercase().chain(c).collect())
 }
 
+/// Um conselho (escrito em PT-PT) na língua da voz: em PT-PT tal como está; nas outras, os
+/// textos dos pedaços gravados nessa língua ([`translated`]). Sem pedaços (ou sem o texto de
+/// algum): uma voz que lê português (`voz_le_pt`, PT-BR) diz o texto original; ES e EN não
+/// dizem nada (nunca uma voz estrangeira a ler português).
+pub fn advice_in(
+    text: &str,
+    lingua: crate::Lingua,
+    voz_le_pt: bool,
+    texto_de: &dyn Fn(&str) -> Option<String>,
+) -> Option<String> {
+    if lingua == crate::Lingua::PtPt {
+        return Some(text.to_string());
+    }
+    translated(text, texto_de).or_else(|| voz_le_pt.then(|| text.to_string()))
+}
+
 /// Ids dos pedaços de voz que dizem esta frase, ou `None` se não for uma frase conhecida
 /// ou se algum número estiver fora do que o catálogo grava (ver [`in_catalog`]).
 pub fn pieces(text: &str) -> Option<Vec<String>> {
@@ -544,6 +560,37 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn advice_in_each_language() {
+        use crate::Lingua;
+        let m = "Curva 2: trava 20 metros mais tarde.";
+        let ids = pieces(m).expect("conselho com pedaços");
+        let todos = |id: &str| Some(format!("<{id}>"));
+        let nenhum = |_: &str| None;
+        // PT-PT: tal como está, mesmo sem biblioteca.
+        assert_eq!(
+            advice_in(m, Lingua::PtPt, true, &nenhum).as_deref(),
+            Some(m)
+        );
+        // ES/EN: os textos gravados, juntos; sem eles, nada.
+        let es = advice_in(m, Lingua::EsEs, false, &todos).unwrap();
+        assert_eq!(es, format!("<{}>", ids.join("> <")));
+        assert_eq!(advice_in(m, Lingua::EnGb, false, &nenhum), None);
+        // Falta o texto de um pedaço: nada em EN; o original em PT-BR.
+        let falta_um = |id: &str| (id != ids[0]).then(|| "x".to_string());
+        assert_eq!(advice_in(m, Lingua::EnGb, false, &falta_um), None);
+        assert_eq!(
+            advice_in(m, Lingua::PtBr, true, &falta_um).as_deref(),
+            Some(m)
+        );
+        // Frase sem pedaços: idem.
+        assert_eq!(advice_in("Frase solta.", Lingua::EsEs, false, &todos), None);
+        assert_eq!(
+            advice_in("Frase solta.", Lingua::PtBr, true, &todos).as_deref(),
+            Some("Frase solta.")
+        );
     }
 
     #[test]

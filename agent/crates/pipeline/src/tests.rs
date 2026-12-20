@@ -552,12 +552,40 @@ fn other_buttons_and_another_action_do_nothing() {
         distance_m: 0.0,
         corner: None,
         text: "olá".into(),
+        conversa: false,
     });
     assert!(p.set_talk_action(2));
     assert!(!p.set_talk_action(13));
     p.on_datagram(&buttons_event(0x0020_0000), 3_000);
     p.on_datagram(&buttons_event(0), 3_100);
     assert_eq!(p.take_talk_events(), vec![PttEvent::Repeat]);
+}
+
+#[test]
+fn repeating_the_summary_goes_to_the_conversation_voice() {
+    let (mut p, _) = run(&[TRACK, TRACK, TRACK]);
+    p.set_language(
+        drivingai_engineer::Lingua::EnGb,
+        std::sync::Arc::new(|_: &str| None),
+    );
+    let resumo = p.session_summary(false).join(" ");
+    assert!(resumo.starts_with("Summary so far"));
+    assert!(p.set_talk_action(2));
+    let mut ditas = Vec::new();
+    for (b, ts) in [
+        (buttons_event(0x0020_0000), 900_000),
+        (buttons_event(0), 900_100),
+    ] {
+        for dec in p.on_datagram(&b, ts) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+            ditas.push(m.text);
+        }
+    }
+    assert_eq!(p.take_talk_events(), vec![PttEvent::Repeat]);
+    // Não vai pela voz de pista (em EN ficaria calado): sai para a voz da conversa.
+    assert!(ditas.iter().all(|t| *t != resumo), "{ditas:?}");
+    assert_eq!(p.take_repeat_conversation(), Some(resumo));
+    assert_eq!(p.take_repeat_conversation(), None);
 }
 
 /// Duas voltas com a dica da curva 1 na volta 2; o botão carregado aos 500 m da volta 2.
@@ -681,6 +709,7 @@ fn the_newest_button_events_are_kept() {
         distance_m: 0.0,
         corner: None,
         text: "olá".into(),
+        conversa: false,
     });
     let mut t = 0;
     for _ in 0..70 {

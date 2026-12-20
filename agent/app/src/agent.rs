@@ -482,6 +482,14 @@ impl Agent {
             self.log.info("engenheiro", "resumo do fim da sessão");
             s.last_radio = texto;
         }
+        // "Repete" do resumo: pela voz da conversa (a de pista só tem frases gravadas).
+        if let Some(texto) = s.pipe.take_repeat_conversation() {
+            let said = self.plan_conversation(s, &texto);
+            s.pipe
+                .set_conversation_duration(now_ms, said.duration() + GENERATED_MARGIN);
+            self.speaker.say(said);
+            s.last_radio = texto;
+        }
         // Plano de corrida antes da partida (não é tempo real: voz da conversa).
         // (Com o detalhe mínimo não se diz, como os outros briefings.)
         let minimo = s.pipe.prefs_mut().detail == drivingai_engineer::Detail::Minimal;
@@ -900,6 +908,12 @@ impl Agent {
                 "frases sem pedaços gravados ditas pela voz do sistema".into(),
                 String::new(),
             ),
+            Some(e) if !voz_le_pt => (
+                "Voz gerada na hora",
+                "amarelo",
+                e.clone(),
+                "O resumo, o desafio e o plano de corrida ficam por dizer até haver a voz da cloud ou uma voz do Windows nesta língua.".into(),
+            ),
             Some(e) => (
                 "Voz gerada na hora",
                 "amarelo",
@@ -937,19 +951,13 @@ impl Agent {
     }
 }
 
-/// Lê a biblioteca de voz (manifesto + `.ogg`). Sem ela, tudo vai para a voz gerada na hora.
-/// Como dizer na língua da voz um conselho de curva (o motor escreve-os em PT-PT): em PT-PT
-/// tal como está; nas outras, os textos dos pedaços gravados nessa língua
-/// (`speech::translated`). Sem pedaços (ou sem o `.ogg` de algum): em PT-BR lê-se o texto
-/// português (como antes); em ES e EN não se diz (nunca uma voz estrangeira a ler português).
+/// Como dizer na língua da voz um conselho de curva (o motor escreve-os em PT-PT): ver
+/// `speech::advice_in`, com os textos dos pedaços desta biblioteca (só os que têm `.ogg`).
 fn tradutor(
     lingua: drivingai_engineer::Lingua,
     voz_le_pt: bool,
     library: Option<&Library>,
 ) -> drivingai_pipeline::Traduzir {
-    if lingua == drivingai_engineer::Lingua::PtPt {
-        return Arc::new(|m: &str| Some(m.to_string()));
-    }
     let textos: std::collections::HashMap<String, String> = library
         .map(|l| {
             l.texts()
@@ -958,11 +966,11 @@ fn tradutor(
         })
         .unwrap_or_default();
     Arc::new(move |m: &str| {
-        drivingai_engineer::speech::translated(m, &|id| textos.get(id).cloned())
-            .or_else(|| voz_le_pt.then(|| m.to_string()))
+        drivingai_engineer::speech::advice_in(m, lingua, voz_le_pt, &|id| textos.get(id).cloned())
     })
 }
 
+/// Lê a biblioteca de voz (manifesto + `.ogg`). Sem ela, tudo vai para a voz gerada na hora.
 fn load_library(dir: Option<PathBuf>, lang: &str, log: &Log) -> (Option<Library>, String) {
     let Some(dir) = dir else {
         log.warn("voz", "biblioteca de voz não encontrada");

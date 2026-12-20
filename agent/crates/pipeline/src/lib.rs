@@ -116,6 +116,9 @@ pub struct Pipeline {
     em_ritmo: bool,
     /// Plano de corrida pronto para a voz da conversa.
     briefing: Vec<String>,
+    /// "Repete" de uma frase da voz da conversa (o resumo, na língua da voz): a app diz-a
+    /// pela voz da conversa (a de pista só tem as frases gravadas).
+    repetir_conversa: Option<String>,
     /// Seguir o plano de corrida em pista (passo 3.13): o que o jogo diz agora da corrida.
     corrida: drivingai_engineer::RaceNow,
     seguir_plano: drivingai_engineer::RaceFollow,
@@ -218,6 +221,8 @@ struct Said {
     distance_m: f32,
     corner: Option<u8>,
     text: String,
+    /// Dito pela voz da conversa (o resumo), não pela de pista: o "repete" diz-se igual.
+    conversa: bool,
 }
 
 /// Máximo de frases guardadas na transcrição de uma sessão.
@@ -282,6 +287,7 @@ impl Pipeline {
             setup: None,
             em_ritmo: false,
             briefing: Vec::new(),
+            repetir_conversa: None,
             corrida: drivingai_engineer::RaceNow::default(),
             seguir_plano: drivingai_engineer::RaceFollow::new(),
             talk_events: std::collections::VecDeque::new(),
@@ -569,6 +575,7 @@ impl Pipeline {
             self.plano_feito = true;
             self.plano_info = None;
             self.briefing.clear();
+            self.repetir_conversa = None;
             self.cut_plan_if_speaking(now_ms);
         }
         // Botão do volante (evento BUTN). Os botões antes da corrida podem vir com o ano e
@@ -713,6 +720,7 @@ impl Pipeline {
                 distance_m: if d.is_finite() { d } else { 0.0 },
                 corner,
                 text: text.clone(),
+                conversa: false,
             });
             self.radio = text;
             out.push(dec);
@@ -762,6 +770,11 @@ impl Pipeline {
         self.plano_a_falar = false;
     }
 
+    /// O "repete" pedido de uma frase da voz da conversa (o resumo), se houver.
+    pub fn take_repeat_conversation(&mut self) -> Option<String> {
+        self.repetir_conversa.take()
+    }
+
     /// Briefing que não é tempo real (plano de corrida), para a voz da conversa.
     pub fn take_briefing(&mut self) -> Vec<String> {
         let b = std::mem::take(&mut self.briefing);
@@ -796,16 +809,20 @@ impl Pipeline {
                     // Nada para repetir (sessão nova ou tudo desfeito por um flashback).
                     return;
                 };
-                // Pedido do piloto: não se silencia por tema, mas espera por uma reta.
-                let msg = Message::new(
-                    "repeat",
-                    Topic::Safety,
-                    Priority::High,
-                    last.text.clone(),
-                    now_ms,
-                    REPEAT_TTL_MS,
-                );
-                self.arbiter.push(msg, &self.prefs);
+                if last.conversa {
+                    self.repetir_conversa = Some(last.text.clone());
+                } else {
+                    // Pedido do piloto: não se silencia por tema, mas espera por uma reta.
+                    let msg = Message::new(
+                        "repeat",
+                        Topic::Safety,
+                        Priority::High,
+                        last.text.clone(),
+                        now_ms,
+                        REPEAT_TTL_MS,
+                    );
+                    self.arbiter.push(msg, &self.prefs);
+                }
             }
             PttEvent::Stuck => {}
         }
@@ -860,6 +877,7 @@ impl Pipeline {
                 distance_m: 0.0,
                 corner: None,
                 text: r.join(" "),
+                conversa: true,
             });
         }
         r
@@ -1034,6 +1052,7 @@ impl Pipeline {
         self.volta_jogo = None;
         self.plano_a_falar = false;
         self.briefing.clear();
+        self.repetir_conversa = None;
         self.session_corners.clear();
         self.summary_key = None;
         self.fatigue_at = None;
