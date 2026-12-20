@@ -256,13 +256,8 @@ mod tests {
         }
     }
     impl Transport for Resposta {
-        fn post(
-            &self,
-            url: &str,
-            _b: Option<&str>,
-            _a: &str,
-            body: &str,
-        ) -> Result<(u16, String), String> {
+        fn enviar(&self, p: &crate::Pedido<'_>) -> Result<(u16, String), String> {
+            let (url, body) = (p.url, std::str::from_utf8(p.corpo).unwrap_or(""));
             self.1.borrow_mut().push((url.into(), body.into()));
             self.0.borrow_mut().remove(0)
         }

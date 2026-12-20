@@ -358,6 +358,7 @@ fn stale_last_lap_time_waits_for_the_real_one() {
     let lap = tr.push(&lap_data(3, 1.0, 16, false, 20_010)).unwrap();
     assert_eq!(lap.number, 2);
     assert_eq!(lap.time_ms, 20_010);
+    assert!(!lap.time_estimated, "tempo oficial do jogo");
     assert!(lap.time_ms >= lap.samples().last().unwrap().time_ms);
 }
 
@@ -369,13 +370,17 @@ fn first_lap_with_zero_last_time_is_estimated_not_lost() {
     let mut closed = None;
     for i in 0..LAP_TIME_WAIT_PACKETS {
         if let Some(l) = tr.push(&lap_data(2, i as f32, i * 16, false, 0)) {
-            closed = Some((l.number, l.time_ms, l.is_complete()));
+            closed = Some((l.number, l.time_ms, l.is_complete(), l.time_estimated));
             break;
         }
     }
-    let (n, t, complete) = closed.expect("a volta 1 fecha com estimativa");
+    let (n, t, complete, estimated) = closed.expect("a volta 1 fecha com estimativa");
     assert_eq!(n, 1);
     assert!(complete);
+    assert!(
+        estimated,
+        "o tempo estimado fica marcado (não vai para a cloud)"
+    );
     assert!((15_984..17_000).contains(&t), "{t}");
 }
 

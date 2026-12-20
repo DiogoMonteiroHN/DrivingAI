@@ -346,3 +346,24 @@ mod gpu_review_tests {
         }
     }
 }
+
+#[test]
+fn webview2_instalado_ou_nao() {
+    use crate::webview2::webview2_check;
+    let ok = webview2_check(Some("131.0.2903.112"));
+    assert_eq!(ok.status, Status::Ok);
+    assert!(ok.detail.contains("131.0.2903.112"));
+    for falta in [
+        None,
+        Some("0.0.0.0"),
+        Some(""),
+        Some("lixo"),
+        Some("1.2.3"),
+        Some("1.2.3.4.5"),
+        Some("1.2.3.x"),
+    ] {
+        let c = webview2_check(falta);
+        assert_eq!(c.status, Status::Fail, "{falta:?}");
+        assert!(!c.fix.is_empty());
+    }
+}

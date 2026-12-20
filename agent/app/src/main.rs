@@ -8,6 +8,7 @@
 
 mod agent;
 mod conta;
+mod voltas;
 
 use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
@@ -293,6 +294,9 @@ fn main() {
     );
     let agent = Agent::start(log.clone(), voice_dir(), VOICE_LANG);
     let conta = conta::Conta::new(log.clone());
+    if let Some(tx) = voltas::iniciar(log.clone(), conta.clone()) {
+        agent.set_lap_sink(tx);
+    }
 
     let result = tauri::Builder::default()
         // Uma só cópia: abrir de novo mostra a janela que já existe (uma porta UDP, um ícone).
@@ -349,9 +353,13 @@ fn main() {
     match result {
         Ok(app) => {
             let log_exit = log.clone();
+            let agent_exit = app.state::<Arc<Agent>>().inner().clone();
             app.run(move |_, event| {
                 // Ao sair, guardar os registos desta sessão.
                 if let RunEvent::Exit = event {
+                    // A última volta fechada segue para a fila (sem esperar).
+                    agent_exit.flush_laps();
+                    voltas::esperar_fila(Duration::from_millis(800));
                     log_exit.info("app", "saída");
                     let _ = log_exit.flush_to_disk(&data_dir());
                 }
