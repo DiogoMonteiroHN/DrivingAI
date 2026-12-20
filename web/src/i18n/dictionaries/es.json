@@ -126,12 +126,13 @@
       "notaDetalhe": "Solo cuentan las vueltas válidas con el tiempo oficial del juego. Las curvas se numeran por orden en la vuelta.",
       "curvas": {
         "titulo": "Curva a curva",
-        "texto": "Tiempo ganado (−) o perdido (+) en cada curva, frente a la vuelta de referencia que usaba el ingeniero en ese momento.",
+        "texto": "Tiempo ganado (−) o perdido (+) en el tramo de cada curva (de la frenada a la salida), frente a la misma curva en la vuelta de referencia que usaba el ingeniero en ese momento (la mejor vuelta válida en las mismas condiciones).",
         "volta": "Vuelta",
         "curva": "C{n}",
         "ganhou": "ganó tiempo",
         "perdeu": "perdió tiempo",
-        "igual": "igual"
+        "igual": "igual",
+        "curvaLonga": "Curva {n}"
       }
     },
     "nav": {

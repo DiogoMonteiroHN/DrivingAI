@@ -25,7 +25,7 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
   if (!conta) notFound();
   const { data, error } = await conta.supabase
     .from("sessions")
-    .select("id, created_at, jogo, pista, tipo_sessao, laps(numero, tempo_ms, valida, corner_metrics(curva, delta_ms, vmin_kmh, travagem_m))")
+    .select("id, created_at, jogo, pista, tipo_sessao, laps(numero, tempo_ms, valida, corner_metrics(curva, delta_ms))")
     .eq("id", id)
     .eq("user_id", conta.user.id)
     .maybeSingle();

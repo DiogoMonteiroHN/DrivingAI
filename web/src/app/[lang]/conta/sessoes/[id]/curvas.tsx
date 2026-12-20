@@ -1,9 +1,12 @@
 import { deltaMs } from "@/lib/tempos";
 
-export type Medida = { curva: number; delta_ms: number | null; vmin_kmh: number | null; travagem_m: number | null };
+export type Medida = { curva: number; delta_ms: number | null };
 export type VoltaCurvas = { numero: number; valida: boolean; corner_metrics: Medida[] };
 
-type Textos = { titulo: string; texto: string; volta: string; curva: string; ganhou: string; perdeu: string; igual: string };
+type Textos = {
+  titulo: string; texto: string; volta: string; curva: string; curvaLonga: string;
+  ganhou: string; perdeu: string; igual: string;
+};
 
 /** Tabela curva a curva: cada volta (linha) e cada curva (coluna), com o tempo ganho ou
  *  perdido face à volta de referência. Só voltas válidas com medidas; nada estimado. */
@@ -22,29 +25,36 @@ export function TabelaCurvas({ voltas, t }: { voltas: VoltaCurvas[]; t: Textos }
             <tr className="border-b border-linha-forte text-texto-3">
               <th scope="col" className="p-2 text-left">{t.volta}</th>
               {curvas.map((c) => (
-                <th key={c} scope="col" className="p-2 text-right">{t.curva.replace("{n}", String(c))}</th>
+                <th key={c} scope="col" className="p-2 text-right">
+                  <abbr title={t.curvaLonga.replace("{n}", String(c))} className="no-underline">{t.curva.replace("{n}", String(c))}</abbr>
+                </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {comMedidas.sort((a, b) => a.numero - b.numero).map((v) => (
-              <tr key={v.numero} className="border-b border-linha">
-                <th scope="row" className="p-2 text-left font-normal">{v.numero}</th>
-                {curvas.map((c) => {
-                  const m = v.corner_metrics.find((x) => x.curva === c);
-                  const d = m?.delta_ms ?? null;
-                  // Cor e texto: quem não vê a cor lê o sinal e o rótulo.
-                  const cor = d === null ? "" : d > 20 ? "text-vermelho-dado" : d < -20 ? "text-verde" : "";
-                  const rotulo = d === null ? "—" : d > 20 ? t.perdeu : d < -20 ? t.ganhou : t.igual;
-                  return (
-                    <td key={c} className={`p-2 text-right ${cor}`} title={rotulo}>
-                      {deltaMs(d)}
-                      <span className="sr-only"> ({rotulo})</span>
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
+            {comMedidas.sort((a, b) => a.numero - b.numero).map((v) => {
+              const porCurva = new Map(v.corner_metrics.map((m) => [m.curva, m.delta_ms]));
+              return (
+                <tr key={v.numero} className="border-b border-linha">
+                  <th scope="row" className="p-2 text-left font-normal">{v.numero}</th>
+                  {curvas.map((c) => {
+                    const d = porCurva.get(c) ?? null;
+                    // Menos de 20 ms para um lado ou outro conta como igual (e mostra-se ±).
+                    // Cor e texto: quem não vê a cor lê o sinal e o rótulo.
+                    const perdeu = d !== null && d >= 20;
+                    const ganhou = d !== null && d <= -20;
+                    const cor = perdeu ? "text-vermelho-dado" : ganhou ? "text-verde" : "";
+                    const rotulo = perdeu ? t.perdeu : ganhou ? t.ganhou : t.igual;
+                    return (
+                      <td key={c} className={`p-2 text-right ${cor}`} title={d === null ? undefined : rotulo}>
+                        {d === null ? "—" : perdeu || ganhou ? deltaMs(d) : `±${(Math.abs(Math.round(d)) / 1000).toFixed(3)}`}
+                        {d !== null && <span className="sr-only"> ({rotulo})</span>}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
