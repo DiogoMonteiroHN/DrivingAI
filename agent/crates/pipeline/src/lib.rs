@@ -78,6 +78,8 @@ pub struct ClosedLap {
     pub track_id: Option<i8>,
     pub session_kind: SessionKind,
     pub condition: Condition,
+    /// Cada curva da referência medida nesta volta (vazio sem referência).
+    pub corners: Vec<drivingai_engineer::CornerMetric>,
 }
 
 /// Voltas fechadas guardadas por ler (as mais antigas saem primeiro).
@@ -294,8 +296,16 @@ impl Pipeline {
             {
                 self.emit_closed(h);
             }
+            // Medidas por curva face à referência em vigor (antes de a volta poder passar a
+            // ser a referência nova).
+            let corners = self
+                .coach
+                .reference()
+                .map(|r| drivingai_engineer::lap_metrics(&lap, r, self.coach.corners()))
+                .unwrap_or_default();
             self.held_lap = Some(ClosedLap {
                 generation: self.generation,
+                corners,
                 lap: lap.clone(),
                 track_id: self.track_id,
                 session_kind: self.session_kind,

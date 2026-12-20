@@ -31,8 +31,8 @@ pub struct NovaSessao {
     pub condicoes: Value,
 }
 
-/// Os tempos de uma volta (o resto está no ficheiro).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Os tempos de uma volta e as medidas por curva (o resto está no ficheiro).
+#[derive(Debug, Clone, PartialEq)]
 pub struct MetaVolta {
     pub numero: u16,
     pub tempo_ms: Option<u32>,
@@ -40,6 +40,58 @@ pub struct MetaVolta {
     pub s2_ms: Option<u32>,
     pub s3_ms: Option<u32>,
     pub valida: bool,
+    /// Medidas por curva (tabela `corner_metrics`); pode estar vazio.
+    pub curvas: Vec<MetricaCurva>,
+}
+
+/// Uma curva medida numa volta (colunas de `corner_metrics`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MetricaCurva {
+    pub curva: u8,
+    pub travagem_m: f32,
+    pub vmin_kmh: f32,
+    pub aceleracao_m: f32,
+    pub delta_ms: Option<i32>,
+}
+
+impl MetricaCurva {
+    /// As mesmas regras da tabela.
+    fn valida(&self) -> bool {
+        let m = |v: f32| v.is_finite() && (0.0..=30_000.0).contains(&v);
+        (1..=60).contains(&self.curva)
+            && m(self.travagem_m)
+            && m(self.aceleracao_m)
+            && self.vmin_kmh.is_finite()
+            && (0.0..=500.0).contains(&self.vmin_kmh)
+            && self
+                .delta_ms
+                .is_none_or(|d| (-60_000..=60_000).contains(&d))
+    }
+
+    fn json(&self) -> Value {
+        json!({
+            "curva": self.curva, "travagem_m": self.travagem_m, "vmin_kmh": self.vmin_kmh,
+            "aceleracao_m": self.aceleracao_m, "delta_ms": self.delta_ms,
+        })
+    }
+
+    fn de_json(v: &Value) -> Option<Self> {
+        let f = |k: &str| v.get(k)?.as_f64().map(|x| x as f32);
+        let m = Self {
+            curva: v
+                .get("curva")?
+                .as_u64()
+                .and_then(|n| u8::try_from(n).ok())?,
+            travagem_m: f("travagem_m")?,
+            vmin_kmh: f("vmin_kmh")?,
+            aceleracao_m: f("aceleracao_m")?,
+            delta_ms: match v.get("delta_ms") {
+                Some(Value::Null) | None => None,
+                Some(n) => Some(n.as_i64().and_then(|n| i32::try_from(n).ok())?),
+            },
+        };
+        m.valida().then_some(m)
+    }
 }
 
 const JOGOS: [&str; 2] = ["f1-25", "iracing"];
@@ -101,17 +153,27 @@ impl NovaSessao {
 impl MetaVolta {
     pub fn valida(&self) -> bool {
         self.numero <= 500
+            && self.curvas.len() <= 60
+            && self.curvas.iter().all(MetricaCurva::valida)
             && tempo_ok(self.tempo_ms)
             && tempo_ok(self.s1_ms)
             && tempo_ok(self.s2_ms)
             && tempo_ok(self.s3_ms)
     }
 
+    /// A linha da tabela `laps` (sem as curvas).
     fn json(&self) -> Value {
         json!({
             "numero": self.numero, "tempo_ms": self.tempo_ms, "s1_ms": self.s1_ms,
             "s2_ms": self.s2_ms, "s3_ms": self.s3_ms, "valida": self.valida,
         })
+    }
+
+    /// O que fica no PC (linha + curvas).
+    fn json_fila(&self) -> Value {
+        let mut v = self.json();
+        v["curvas"] = Value::Array(self.curvas.iter().map(MetricaCurva::json).collect());
+        v
     }
 
     fn de_json(v: &Value) -> Option<Self> {
@@ -129,6 +191,14 @@ impl MetaVolta {
             s2_ms: t("s2_ms")?,
             s3_ms: t("s3_ms")?,
             valida: v.get("valida")?.as_bool()?,
+            curvas: match v.get("curvas") {
+                None | Some(Value::Null) => Vec::new(),
+                Some(a) => a
+                    .as_array()?
+                    .iter()
+                    .map(MetricaCurva::de_json)
+                    .collect::<Option<Vec<_>>>()?,
+            },
         };
         m.valida().then_some(m)
     }
@@ -243,7 +313,7 @@ pub fn guardar_volta(pasta_sessao: &Path, m: &MetaVolta, ficheiro: &[u8]) -> io:
     )?;
     escrever(
         &pasta_sessao.join(format!("volta-{}.json", m.numero)),
-        m.json().to_string().as_bytes(),
+        m.json_fila().to_string().as_bytes(),
     )
 }
 
@@ -311,6 +381,8 @@ pub struct ResumoVoltas {
     pub sessao_expirada: bool,
     /// Parou para tentar mais tarde (limite, servidor em baixo, sem rede).
     pub adiado: Option<String>,
+    /// Voltas enviadas cujas medidas por curva não chegaram (são um extra: não travam nada).
+    pub curvas_falhadas: usize,
 }
 
 enum Passo {
@@ -537,19 +609,53 @@ pub fn enviar_fila(
                     let mut linha = meta.json();
                     linha["session_id"] = Value::String(sessao_id.clone());
                     linha["ficheiro_storage"] = Value::String(format!("laps/{caminho}"));
-                    classificar(
+                    let (passo, resposta) = classificar(
                         t.enviar(&Pedido {
                             metodo: "POST",
                             url: &rest("laps"),
                             bearer: Some(access_token),
                             apikey: cfg.anon_key(),
                             tipo: "application/json",
-                            cabecalhos: &[("Prefer", "return=minimal")],
+                            cabecalhos: &[("Prefer", "return=representation")],
                             corpo: linha.to_string().as_bytes(),
                         }),
                         true,
-                    )
-                    .0
+                    );
+                    // Medidas por curva: precisam do id da volta (sem ele, se a volta já
+                    // estava na cloud, ficam de fora). São um extra: nunca travam a fila.
+                    if matches!(passo, Passo::Feito) && !meta.curvas.is_empty() {
+                        let lap_id = serde_json::from_str::<Value>(&resposta)
+                            .ok()
+                            .and_then(|v| v.get(0)?.get("id")?.as_str().map(str::to_string))
+                            .filter(|s| uuid_ok(s));
+                        let ok = lap_id.is_some_and(|id| {
+                            let linhas: Vec<Value> = meta
+                                .curvas
+                                .iter()
+                                .map(|c| {
+                                    let mut v = c.json();
+                                    v["lap_id"] = Value::String(id.clone());
+                                    v
+                                })
+                                .collect();
+                            matches!(
+                                t.enviar(&Pedido {
+                                    metodo: "POST",
+                                    url: &rest("corner_metrics"),
+                                    bearer: Some(access_token),
+                                    apikey: cfg.anon_key(),
+                                    tipo: "application/json",
+                                    cabecalhos: &[("Prefer", "return=minimal")],
+                                    corpo: Value::Array(linhas).to_string().as_bytes(),
+                                }),
+                                Ok((200..=299 | 409, _))
+                            )
+                        });
+                        if !ok {
+                            r.curvas_falhadas += 1;
+                        }
+                    }
+                    passo
                 }
                 outro => outro,
             };
@@ -587,6 +693,7 @@ mod tests {
 
     const UID: &str = "00000000-0000-0000-0000-0000000000c1";
     const SID: &str = "11111111-2222-3333-4444-555555555555";
+    const LID: &str = "66666666-7777-8888-9999-aaaaaaaaaaaa";
 
     /// Um pedido visto: URL, tipo, cabeçalhos extra e tamanho do corpo.
     type Visto = (String, String, Vec<(String, String)>, usize);
@@ -596,6 +703,7 @@ mod tests {
         sessions: RefCell<Vec<Result<(u16, String), String>>>,
         storage: RefCell<Vec<Result<(u16, String), String>>>,
         laps: RefCell<Vec<Result<(u16, String), String>>>,
+        curvas: RefCell<Vec<Result<(u16, String), String>>>,
         pedidos: RefCell<Vec<Visto>>,
     }
     impl Falso {
@@ -604,6 +712,7 @@ mod tests {
                 sessions: RefCell::new(vec![]),
                 storage: RefCell::new(vec![]),
                 laps: RefCell::new(vec![]),
+                curvas: RefCell::new(vec![]),
                 pedidos: RefCell::new(vec![]),
             }
         }
@@ -622,8 +731,10 @@ mod tests {
                 (&self.sessions, (201, format!(r#"[{{"id":"{SID}"}}]"#)))
             } else if p.url.contains("/storage/v1/") {
                 (&self.storage, (200, "{}".into()))
+            } else if p.url.contains("/rest/v1/corner_metrics") {
+                (&self.curvas, (201, String::new()))
             } else {
-                (&self.laps, (201, String::new()))
+                (&self.laps, (201, format!(r#"[{{"id":"{LID}"}}]"#)))
             };
             let mut f = fila.borrow_mut();
             if f.is_empty() { Ok(ok) } else { f.remove(0) }
@@ -673,6 +784,7 @@ mod tests {
             s2_ms: None,
             s3_ms: None,
             valida: true,
+            curvas: Vec::new(),
         }
     }
 
@@ -926,5 +1038,60 @@ mod tests {
         let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
         assert!(!r.sessao_expirada, "RLS não é token expirado");
         assert_eq!((r.enviadas, r.recusadas), (1, 1));
+    }
+
+    #[test]
+    fn medidas_por_curva_vao_com_o_id_da_volta_e_nunca_travam() {
+        let d = fila("curvas");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        let mut m = meta(1);
+        m.curvas = vec![MetricaCurva {
+            curva: 1,
+            travagem_m: 600.0,
+            vmin_kmh: 92.5,
+            aceleracao_m: 780.0,
+            delta_ms: Some(-35),
+        }];
+        guardar_volta(&p, &m, b"a").unwrap();
+        let mut m2 = meta(2);
+        m2.curvas = m.curvas.clone();
+        guardar_volta(&p, &m2, b"b").unwrap();
+        // A volta lida do disco traz as curvas.
+        let lida = MetaVolta::de_json(
+            &serde_json::from_slice(&fs::read(p.join("volta-1.json")).unwrap()).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(lida.curvas, m.curvas);
+        let t = Falso::new();
+        // As curvas da volta 2 falham: a volta conta como enviada na mesma.
+        t.curvas
+            .borrow_mut()
+            .extend([Ok((201, String::new())), Ok((500, String::new()))]);
+        let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
+        assert_eq!((r.enviadas, r.curvas_falhadas), (2, 1));
+        let ped = t.pedidos.borrow();
+        let c: Vec<_> = ped
+            .iter()
+            .filter(|p| p.0.ends_with("/corner_metrics"))
+            .collect();
+        assert_eq!(c.len(), 2);
+        // A linha da volta não leva as curvas (colunas da tabela laps).
+        let laps: Vec<_> = ped
+            .iter()
+            .filter(|p| p.0.ends_with("/rest/v1/laps"))
+            .collect();
+        assert!(laps.iter().all(|p| {
+            p.2.contains(&("Prefer".into(), "return=representation".into()))
+        }));
+        // Curva impossível: a volta não entra na fila.
+        let mut mau = meta(3);
+        mau.curvas = vec![MetricaCurva {
+            curva: 0,
+            travagem_m: 1.0,
+            vmin_kmh: 1.0,
+            aceleracao_m: 1.0,
+            delta_ms: None,
+        }];
+        assert!(guardar_volta(&p, &mau, b"c").is_err());
     }
 }

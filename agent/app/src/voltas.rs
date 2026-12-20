@@ -184,6 +184,17 @@ fn guardar(rx: &Receiver<ClosedLap>, conta: &Conta, log: &drivingai_diag::Log) {
             s2_ms: None,
             s3_ms: None,
             valida: v.lap.valid,
+            curvas: v
+                .corners
+                .iter()
+                .map(|c| voltas::MetricaCurva {
+                    curva: c.corner,
+                    travagem_m: c.brake_m,
+                    vmin_kmh: c.min_speed_kmh,
+                    aceleracao_m: c.throttle_m,
+                    delta_ms: c.delta_ms,
+                })
+                .collect(),
         };
         if let Err(e) = voltas::guardar_volta(&pasta, &meta, &ficheiro) {
             log.warn(

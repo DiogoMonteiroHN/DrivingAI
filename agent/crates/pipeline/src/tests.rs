@@ -775,6 +775,9 @@ fn closed_laps_come_out_once_with_the_session_context() {
         "pista vem do pacote de sessão"
     );
     assert!(closed.iter().all(|c| !c.lap.samples().is_empty()));
+    // Com referência (a partir da 2.ª volta), cada volta leva as medidas das curvas.
+    assert!(!closed[1].corners.is_empty(), "{:?}", closed[1].corners);
+    assert!(closed[1].corners.iter().all(|m| m.delta_ms.is_some()));
     assert!(p.take_closed_laps().is_empty(), "cada volta sai uma só vez");
 }
 
