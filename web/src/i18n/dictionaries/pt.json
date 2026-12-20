@@ -176,7 +176,7 @@
       "filtroTipo": "Tipo de sessão",
       "debrief": {
         "titulo": "Debrief com o engenheiro",
-        "texto": "Fala com o engenheiro sobre esta sessão: ele começa com um resumo, tu contas o que sentiste no carro e no fim combinam o que fazer a seguir. Usa os dados desta sessão e o que ficou combinado nos debriefs anteriores nesta pista.",
+        "texto": "Fala com o engenheiro sobre esta sessão: ele começa com um resumo, tu contas o que sentiste no carro e no fim combinam o que fazer a seguir. O engenheiro usa os dados desta sessão e o que ficou combinado nos debriefs anteriores nesta pista.",
         "comecar": "Começar o debrief",
         "engenheiro": "Engenheiro",
         "piloto": "Tu",
@@ -196,7 +196,7 @@
           "vazio": "Escreve uma mensagem (até 1000 caracteres).",
           "plano": "O debrief com o engenheiro é dos planos Pro e Equipa.",
           "cheio": "Esta conversa chegou ao limite de 20 mensagens tuas.",
-          "limite": "Muitas mensagens seguidas. Espera um pouco e tenta de novo.",
+          "limite": "Limite de mensagens atingido por agora. Tenta mais tarde.",
           "configurar": "O debrief ainda não está disponível. Tenta mais tarde.",
           "falhou": "Não foi possível falar com o engenheiro. Tenta de novo."
         },
@@ -208,7 +208,7 @@
           "lerAlto": "Ler as respostas do engenheiro em voz alta",
           "falar": "Falar",
           "aOuvir": "A ouvir-te… toca para parar",
-          "notaMic": "O reconhecimento de voz é feito pelo teu browser, que pode enviar a tua voz ao seu fornecedor (por exemplo, a Google no Chrome) para a passar a texto. Nós não recebemos nem guardamos o áudio; revê o texto antes de enviar.",
+          "notaMic": "O reconhecimento de voz é feito pelo teu browser, que pode enviar a tua voz ao fornecedor do browser (por exemplo, a Google no Chrome) para a passar a texto. Nós não recebemos nem guardamos o áudio; revê o texto antes de enviar.",
           "erros": {
             "plano": "A voz do engenheiro é dos planos Pro e Equipa.",
             "limite": "Chegaste ao limite de voz por agora. Tenta mais tarde.",
@@ -329,7 +329,7 @@
         "internacional-a": "Internacional A",
         "elite": "Licença Elite"
       },
-      "nota": "Valores provisórios: os pontos e os requisitos vão ser afinados durante o beta. A licença é privada, a não ser que a tornes pública em baixo. Conta só o que gravas com o LapsMate.",
+      "nota": "Valores provisórios: os pontos e os requisitos vão ser afinados durante o beta. A licença é privada, a não ser que a tornes pública na secção Partilhar. Conta só o que gravas com o LapsMate.",
       "faltaPontosUm": "falta 1 ponto",
       "faltaCorridasUm": "falta 1 corrida limpa",
       "partilhar": {
@@ -337,7 +337,7 @@
         "privada": "Só tu vês a tua licença.",
         "publica": "A tua licença é pública: quem tiver o link vê o nível, os pontos, a segurança, o ritmo, a consistência e as corridas limpas. Mais nada.",
         "tornarPublica": "Tornar pública",
-        "tornarPrivada": "Voltar a privada",
+        "tornarPrivada": "Tornar privada",
         "link": "Link para partilhar",
         "erro": "Não foi possível mudar. Tenta outra vez."
       }
@@ -433,17 +433,17 @@
     },
     "treino": {
       "titulo": "Programas de treino",
-      "texto": "Tarefas concretas para os treinos, como numa equipa: tu evoluis e o engenheiro fica a conhecer-te. Um programa fica feito quando as voltas de uma sessão cumprem o objetivo.",
+      "texto": "Tarefas concretas para os treinos, como numa equipa: tu evoluis e, no debrief, o engenheiro sabe quais já fizeste. Um programa fica feito quando as voltas de uma sessão cumprem o objetivo.",
       "erro": "Não foi possível mostrar os programas. Tenta outra vez.",
       "proximo": "Para a próxima sessão",
-      "todosFeitos": "Fizeste todos os programas que já conseguimos medir. Os outros chegam em breve.",
+      "todosFeitos": "Fizeste todos os programas que já conseguimos medir. Os outros ainda estão em preparação.",
       "feito": "Feito",
       "porFazer": "Por fazer",
       "emPreparacao": "Em preparação",
       "feitoEm": "Feito a {data} em {pista}.",
       "verSessao": "Ver a sessão",
       "objetivo": "Objetivo",
-      "aprende": "O que o engenheiro aprende",
+      "aprende": "O que mede",
       "detalhe": {
         "voltas": "{n} voltas válidas.",
         "seguidas": "Voltas {de} a {ate}, todas válidas.",
@@ -457,7 +457,7 @@
         "reconhecimento": {
           "nome": "Reconhecimento da pista",
           "objetivo": "3 voltas válidas.",
-          "aprende": "O traçado e o teu ritmo de base."
+          "aprende": "Se consegues fazer voltas válidas nessa pista."
         },
         "limites": {
           "nome": "Limites de pista",
@@ -500,7 +500,7 @@
           "aprende": "Como te adaptas a pouca aderência."
         }
       },
-      "nota": "Contam as tuas últimas 100 sessões com voltas enviadas pela app (um programa feito numa sessão mais antiga deixa de aparecer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída das boxes não contam. A volta ideal é a da grelha de microssetores da sessão. Os programas \"em preparação\" precisam de dados que a app ainda não envia."
+      "nota": "Contam as tuas últimas 100 sessões com voltas enviadas pela app (um programa feito numa sessão mais antiga volta a ficar por fazer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída das boxes não contam. A volta ideal é a da grelha de microssetores da sessão. Os programas \"em preparação\" ainda não podem ser verificados com os dados das sessões."
     }
   },
   "painel": {
@@ -568,13 +568,13 @@
     "naoPublica": "Esta licença não existe ou não é pública.",
     "feitaCom": "Licença de piloto LapsMate",
     "cta": "Cria a tua licença com o LapsMate",
-    "descricao": "{nome}: {nivel} na licença de piloto LapsMate."
+    "descricao": "{nome} · {nivel} · Licença de piloto LapsMate"
   },
   "biblioteca": {
     "titulo": "Biblioteca de setups",
     "intro": "Setups partilhados pela comunidade LapsMate, com o tempo da volta feita com cada um (vem da telemetria, nunca escrito à mão).",
     "pista": "Pista",
-    "todas": "Todas",
+    "todas": "Qualquer",
     "condicao": "Condição",
     "tipo": "Tipo",
     "ordem": "Ordenar por",

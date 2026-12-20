@@ -196,7 +196,7 @@
           "vazio": "Escreva uma mensagem (até 1000 caracteres).",
           "plano": "O debrief com o engenheiro é dos planos Pro e Equipe.",
           "cheio": "Esta conversa chegou ao limite de 20 mensagens suas.",
-          "limite": "Muitas mensagens seguidas. Espere um pouco e tente de novo.",
+          "limite": "Limite de mensagens atingido por agora. Tente mais tarde.",
           "configurar": "O debrief ainda não está disponível. Tente mais tarde.",
           "falhou": "Não foi possível falar com o engenheiro. Tente de novo."
         },
@@ -329,7 +329,7 @@
         "internacional-a": "Internacional A",
         "elite": "Licença Elite"
       },
-      "nota": "Valores provisórios: os pontos e os requisitos vão ser ajustados durante o beta. A licença é privada, a não ser que você a torne pública abaixo. Só conta o que você grava com o LapsMate.",
+      "nota": "Valores provisórios: os pontos e os requisitos vão ser ajustados durante o beta. A licença é privada, a não ser que você a torne pública na seção Compartilhar. Só conta o que você grava com o LapsMate.",
       "faltaPontosUm": "falta 1 ponto",
       "faltaCorridasUm": "falta 1 corrida limpa",
       "partilhar": {
@@ -337,7 +337,7 @@
         "privada": "Só você vê a sua licença.",
         "publica": "A sua licença é pública: quem tiver o link vê o nível, os pontos, a segurança, o ritmo, a consistência e as corridas limpas. Mais nada.",
         "tornarPublica": "Tornar pública",
-        "tornarPrivada": "Voltar a privada",
+        "tornarPrivada": "Tornar privada",
         "link": "Link para compartilhar",
         "erro": "Não foi possível mudar. Tente de novo."
       }
@@ -433,17 +433,17 @@
     },
     "treino": {
       "titulo": "Programas de treino",
-      "texto": "Tarefas concretas para os treinos, como numa equipe: você evolui e o engenheiro passa a conhecer você. Um programa fica feito quando as voltas de uma sessão cumprem o objetivo.",
+      "texto": "Tarefas concretas para os treinos, como numa equipe: você evolui e, no debrief, o engenheiro sabe quais você já fez. Um programa fica feito quando as voltas de uma sessão cumprem o objetivo.",
       "erro": "Não foi possível mostrar os programas. Tente de novo.",
       "proximo": "Para a próxima sessão",
-      "todosFeitos": "Você fez todos os programas que já conseguimos medir. Os outros chegam em breve.",
+      "todosFeitos": "Você fez todos os programas que já conseguimos medir. Os outros ainda estão em preparação.",
       "feito": "Feito",
       "porFazer": "A fazer",
       "emPreparacao": "Em preparação",
-      "feitoEm": "Feito em {data} em {pista}.",
+      "feitoEm": "Feito em {data}, em {pista}.",
       "verSessao": "Ver a sessão",
       "objetivo": "Objetivo",
-      "aprende": "O que o engenheiro aprende",
+      "aprende": "O que mede",
       "detalhe": {
         "voltas": "{n} voltas válidas.",
         "seguidas": "Voltas {de} a {ate}, todas válidas.",
@@ -457,7 +457,7 @@
         "reconhecimento": {
           "nome": "Reconhecimento da pista",
           "objetivo": "3 voltas válidas.",
-          "aprende": "O traçado e o seu ritmo de base."
+          "aprende": "Se você consegue fazer voltas válidas nessa pista."
         },
         "limites": {
           "nome": "Limites de pista",
@@ -500,7 +500,7 @@
           "aprende": "Como você se adapta a pouca aderência."
         }
       },
-      "nota": "Contam suas últimas 100 sessões com voltas enviadas pela app (um programa feito numa sessão mais antiga deixa de aparecer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída dos boxes não contam. A volta ideal é a da grade de microssetores da sessão. Os programas \"em preparação\" precisam de dados que a app ainda não envia."
+      "nota": "Contam suas últimas 100 sessões com voltas enviadas pelo app (um programa feito numa sessão mais antiga volta a ficar por fazer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída dos boxes não contam. A volta ideal é a da grade de microssetores da sessão. Os programas \"em preparação\" ainda não podem ser verificados com os dados das sessões."
     }
   },
   "painel": {
@@ -568,13 +568,13 @@
     "naoPublica": "Esta licença não existe ou não é pública.",
     "feitaCom": "Licença de piloto LapsMate",
     "cta": "Crie a sua licença com o LapsMate",
-    "descricao": "{nome}: {nivel} na licença de piloto LapsMate."
+    "descricao": "{nome} · {nivel} · Licença de piloto LapsMate"
   },
   "biblioteca": {
     "titulo": "Biblioteca de setups",
     "intro": "Setups compartilhados pela comunidade LapsMate, com o tempo da volta feita com cada um (vem da telemetria, nunca digitado à mão).",
     "pista": "Pista",
-    "todas": "Todas",
+    "todas": "Qualquer",
     "condicao": "Condição",
     "tipo": "Tipo",
     "ordem": "Ordenar por",
