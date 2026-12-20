@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { FUSO, hasLocale, HTML_LANG, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -7,9 +8,12 @@ import { CircleCheck, Flag, Trophy } from "lucide-react";
 import { Cartao, CartaoResumo, Resumo } from "../../../_painel/blocos";
 import { condicaoDaSessao, tipoDaSessao } from "@/lib/biblioteca";
 import { escolherMapa } from "@/lib/mapa";
+import { emPreparacao, tracadoDaPista } from "@/lib/pista-real";
+import pistasOsm from "../../../../../../public/dados/pistas-osm.json";
 import { grelhaMicrosetores } from "@/lib/microsetores";
 import { rotuloPista } from "@/lib/pistas";
 import { diferenca, idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
+import { PedaisVolante } from "./pedais";
 import { type Medida, TabelaCurvas } from "./curvas";
 import { MapaPista } from "./mapa";
 import { GrelhaMicrosetores } from "./microsetores";
@@ -26,6 +30,7 @@ type Volta = {
   valida: boolean;
   microsetores_ms: number[] | null;
   mapa: unknown;
+  ficheiro_storage: string | null;
   corner_metrics: Medida[];
 };
 type Sessao = {
@@ -51,7 +56,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   if (!conta) notFound();
   const { data, error } = await conta.supabase
     .from("sessions")
-    .select("id, created_at, jogo, pista, tipo_sessao, condicoes, laps(id, numero, tempo_ms, valida, microsetores_ms, mapa, corner_metrics(curva, delta_ms))")
+    .select("id, created_at, jogo, pista, tipo_sessao, condicoes, laps(id, numero, tempo_ms, valida, microsetores_ms, mapa, ficheiro_storage, corner_metrics(curva, delta_ms, travagem_m))")
     .eq("id", id)
     .eq("user_id", conta.user.id)
     .maybeSingle();
@@ -84,7 +89,9 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   const pid = idPista(s.pista);
   const fmtData = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeStyle: "short", timeZone: FUSO[lang] });
   const tipos = t.tipos as Record<string, string>;
+  // Pedais e volante (3.14): se a leitura falhar, a sessão mostra-se sem o cartão.
   const comSetup = await voltasComSetup(conta.supabase, voltas);
+  const mapa = escolherMapa(voltas);
   return (
     <>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
@@ -136,9 +143,15 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
           </div>
           </Cartao>
         )}
-        <MapaPista escolhido={escolherMapa(voltas)} t={t.mapa} />
+        <MapaPista escolhido={mapa} real={tracadoDaPista(pistasOsm, s.jogo, pid)} preparar={emPreparacao(pistasOsm, s.jogo, pid)}
+          travagens={voltas.find((v) => v.numero === mapa?.volta)?.corner_metrics ?? []} t={t.mapa} />
         <GrelhaMicrosetores g={grelhaMicrosetores(voltas)} t={t.microsetores} sep={sep} />
         <TabelaCurvas voltas={voltas.map((v) => ({ ...v, corner_metrics: v.corner_metrics ?? [] }))} t={t.curvas} sep={sep} />
+        {/* Pedais e volante (3.14): à parte, a página não espera pelos downloads. */}
+        <Suspense fallback={<p className="text-texto-3" role="status">{t.pedais.aCarregar}</p>}>
+          <PedaisVolante supabase={conta.supabase} voltas={voltas} t={t.pedais as unknown as Record<string, string>}
+            chuva={/chuva/.test(condicaoTexto(s.condicoes))} lang={HTML_LANG[lang]} sep={sep} />
+        </Suspense>
         <PartilharSetup
           lang={lang}
           sessao={s.id}
@@ -198,4 +211,11 @@ async function voltasComSetup(supabase: Supabase, voltas: Volta[]): Promise<Volt
   return boas
     .filter((v) => temSetup.has(v.id))
     .map((v) => ({ numero: v.numero, tempo_ms: v.tempo_ms as number, partilhado: partilhado.get(v.id) ?? null }));
+}
+
+/** A condição da sessão em texto (para saber se choveu), ou "". */
+function condicaoTexto(c: unknown): string {
+  if (!c || typeof c !== "object" || Array.isArray(c)) return "";
+  const o = c as Record<string, unknown>;
+  return [o.condicao, o.inicio, o.fim].filter((x) => typeof x === "string").join(" ").toLowerCase();
 }

@@ -1,7 +1,7 @@
 -- Passo 5.2: o Assetto Corsa Competizione passa a ser um jogo aceite (`acc`), como o
 -- F1 25 e o iRacing. Só alarga a lista nas três tabelas que a verificam; nada mais muda.
 -- Os nomes das restrições são os que o Postgres dá às verificações escritas na coluna
--- (`<tabela>_jogo_check`); o teste `supabase/tests/287_jogo_acc.sql` confirma que a antiga
+-- (`<tabela>_jogo_check`); o teste `supabase/tests/290_jogo_acc.sql` confirma que a antiga
 -- desapareceu (sem ela, inserir `acc` falharia). As novas entram `not valid` e validam-se a
 -- seguir: os dados antigos já cumprem a lista antiga (mais curta), e assim a validação não
 -- bloqueia as escritas na tabela enquanto lê.
