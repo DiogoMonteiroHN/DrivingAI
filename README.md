@@ -1,8 +1,8 @@
-# DrivingAI
+# LabsMate
 
 Engenheiro de corrida com IA para sim racing: avisos de voz em tempo real enquanto conduzes, análise de cada volta na web e sugestões de setup que respeitam as regras reais da categoria (incluindo parc fermé).
 
-> Em planeamento. Nome provisório. Não afiliado à Formula One Group, FIA, EA, iRacing ou Kunos Simulazioni; os nomes dos jogos aparecem apenas para indicar compatibilidade.
+> Em planeamento. Nome oficial: **LabsMate** (antes "DrivingAI"; o repositório mantém o nome antigo por agora). Não afiliado à Formula One Group, FIA, EA, iRacing ou Kunos Simulazioni; os nomes dos jogos aparecem apenas para indicar compatibilidade.
 
 - **Plano:** [`docs/PLANO.md`](docs/PLANO.md)
 - **Pesquisa de regulamentos:** [`docs/pesquisa/regulamentos.md`](docs/pesquisa/regulamentos.md)
@@ -15,7 +15,7 @@ Engenheiro de corrida com IA para sim racing: avisos de voz em tempo real enquan
 - **Cloud (Vercel + Supabase):** painel web, histórico e engenheiro de setup com IA.
 
 ## Licença
-[FSL-1.1-ALv2](LICENSE.md) (Functional Source License): podes ver, copiar, alterar e melhorar o código e usá-lo para ti, mas não num produto ou serviço comercial que concorra com o DrivingAI. Cada versão passa a Apache 2.0 dois anos depois. É código disponível ("fair source"), não open source no sentido da OSI. O nome e o logótipo são marcas nossas.
+[FSL-1.1-ALv2](LICENSE.md) (Functional Source License): podes ver, copiar, alterar e melhorar o código e usá-lo para ti, mas não num produto ou serviço comercial que concorra com o LabsMate. Cada versão passa a Apache 2.0 dois anos depois. É código disponível ("fair source"), não open source no sentido da OSI. O nome e o logótipo são marcas nossas.
 
 ## Contribuir
 Contribuições são bem-vindas.
