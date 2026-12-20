@@ -8,6 +8,14 @@
 - **Artefactos (maquetes, apresentação, painel de progresso):** fontes em `docs/artefactos/` (ver o README de lá para os recriar noutra conta).
 - **Skills do projeto:** `.claude/skills/`.
 
+## Produção (20/12/2026)
+
+- **Supabase:** projeto `lapsmate` (ref `qudkjkowzydkkswdezxt`, Paris, plano grátis) na organização pessoal DMCAD. As 25 migrações estão aplicadas e conferidas contra a base de testes local (funções, tabelas, políticas, permissões, triggers e buckets iguais). Vault e `config_voz_servidor()` fechados a `anon`/`authenticated`, todas as tabelas com RLS, pg_cron com `apagar-relatorios`.
+- **Funções no ar:** `primeiro-admin`, `voz-admin`, `voz`, `registo`, `ligar-app`, `relatorio` (todas com `verify_jwt = false`: cada uma verifica a sessão por dentro).
+- **Faltam os segredos das funções** (o Diogo põe no painel → Edge Functions → Secrets): `IP_HASH_SECRET` (aleatório), `ORIGENS_PERMITIDAS` (`https://lapsmate.vercel.app`) e `PRIMEIRO_ADMIN_CODIGO` (só até criar o primeiro Super Admin).
+- **Vercel:** projeto `lapsmate` (conta pessoal) com `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SITE_URL=https://lapsmate.vercel.app`.
+- **Por fazer no Auth (painel):** Site URL e Redirect URLs para `https://lapsmate.vercel.app`, modelo do e-mail de entrada (ver abaixo), limite de verificações.
+
 ## Feito (no `main`)
 1. Passo 1 — esqueleto e verificações em Windows (#1)
 2. Passo 2 — leitura da telemetria UDP do F1 25 / 2026 Season Pack (#2)
