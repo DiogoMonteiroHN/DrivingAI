@@ -303,6 +303,7 @@ name = "drivingai-syscheck"
 version = "0.1.0"
 dependencies = [
  "drivingai-telemetry-f1",
+ "serde_json",
  "sysinfo",
  "winreg",
 ]

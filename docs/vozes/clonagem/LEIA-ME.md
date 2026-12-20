@@ -31,6 +31,9 @@ proxy desta sessão não deixou abrir as páginas; nada foi conferido na versão
 - **MuAPI:** termos de 2/7/2025 (PDF); o utilizador fica com os direitos dos resultados, mas
   não se viu se passam adiante as restrições do Google. Lei indiana.
 
-**Recomendação:** não clonar enquanto alguém não ler os termos atuais na íntegra (ou pedir
+**Decisão do Diogo (20/12/2026): avançar com a clonagem**, com o risco acima conhecido (termos
+não confirmados na versão em vigor). O Diogo cria as vozes na ElevenLabs a partir destes pacotes.
+
+**Recomendação original:** não clonar enquanto alguém não ler os termos atuais na íntegra (ou pedir
 resposta escrita ao Google/ElevenLabs). Alternativa sem este risco: escolher na ElevenLabs uma
 voz da biblioteca deles parecida com a gravada, usando as amostras de comparação.

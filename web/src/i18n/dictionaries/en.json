@@ -276,9 +276,18 @@
         "internacional-a": "International A",
         "elite": "Elite Licence"
       },
-      "nota": "Provisional values: points and requirements will be fine-tuned during the beta. Your licence is private: only you can see it. Only what you record with LapsMate counts.",
+      "nota": "Provisional values: points and requirements will be fine-tuned during the beta. Your licence is private unless you make it public below. Only what you record with LapsMate counts.",
       "faltaPontosUm": "1 more point",
-      "faltaCorridasUm": "1 more clean race"
+      "faltaCorridasUm": "1 more clean race",
+      "partilhar": {
+        "titulo": "Share",
+        "privada": "Only you can see your licence.",
+        "publica": "Your licence is public: anyone with the link sees your level, points, safety, pace, consistency and clean races. Nothing else.",
+        "tornarPublica": "Make public",
+        "tornarPrivada": "Make private again",
+        "link": "Link to share",
+        "erro": "Couldn't change it. Please try again."
+      }
     },
     "desafios": {
       "titulo": "Challenges",
@@ -339,7 +348,8 @@
           "muitas": "Too many attempts. Try again in a little while.",
           "pais": "We're not available in that country yet.",
           "sessao": "Your session has ended. Sign in again.",
-          "erro": "We couldn't create the account. Please try again."
+          "erro": "We couldn't create the account. Please try again.",
+          "idade": "You must be at least 16 to create an account."
         }
       }
     },
@@ -347,6 +357,26 @@
       "verificacao": "Security check",
       "erroCaptcha": "The security check isn't done yet. Wait for the tick to appear and try again.",
       "muitas": "You've asked for too many links in a row. Wait a little and try again."
+    },
+    "linguas": {
+      "titulo": "Request a language",
+      "intro": "LapsMate speaks Portuguese (Portugal and Brazil), Spanish and English. Want another language? Request it here: the most requested ones are prepared next. One request per language and country.",
+      "lingua": "Language",
+      "pais": "Country",
+      "comentario": "Comment (optional)",
+      "pedir": "Request",
+      "escolher": "Choose…",
+      "meus": "Your requests",
+      "nenhum": "You haven't requested any language yet.",
+      "retirar": "Remove",
+      "ok": "Request saved. Thank you!",
+      "erros": {
+        "invalido": "Choose a language and a country from the list (comments can be up to 500 characters).",
+        "repetido": "You've already requested this language for this country.",
+        "erro": "Couldn't save it. Please try again.",
+        "existe": "This language is already available in LapsMate for that country.",
+        "limite": "You already have 20 requests: remove one to request another."
+      }
     }
   },
   "painel": {
@@ -383,7 +413,10 @@
       "equipa": "Team",
       "pcs": "My PCs",
       "ligar": "Link a PC",
+      "linguas": "Request a language",
       "voz": "Voice",
+      "custos": "Costs",
+      "linguasPedidas": "Requested languages",
       "relatorios": "Reports",
       "paises": "Countries",
       "utilizadores": "Users",
@@ -403,5 +436,12 @@
       "equipa_entrou": "{nome} joined your team."
     },
     "novo": "New"
+  },
+  "cartao": {
+    "titulo": "{nome}'s licence",
+    "naoPublica": "This licence doesn't exist or isn't public.",
+    "feitaCom": "LapsMate driver licence",
+    "cta": "Create your licence with LapsMate",
+    "descricao": "{nome}: {nivel} on the LapsMate driver licence."
   }
 }

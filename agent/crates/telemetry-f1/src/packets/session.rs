@@ -83,6 +83,10 @@ pub struct PacketSession {
     pub network_game: bool,
     pub weather_forecast: Vec<WeatherForecast>,
     pub ai_difficulty: u8,
+    /// Volta ideal para parar na estratégia atual do piloto (0 = sem janela).
+    pub pit_stop_window_ideal_lap: u8,
+    /// Última volta para parar na estratégia atual do piloto (0 = sem janela).
+    pub pit_stop_window_latest_lap: u8,
     pub steering_assist: u8,
     pub braking_assist: u8,
     pub gearbox_assist: u8,
@@ -168,7 +172,9 @@ pub(crate) fn read(header: Header, r: &mut Reader<'_>) -> Result<PacketSession, 
     let _forecast_accuracy = r.u8()?;
     let ai_difficulty = r.u8()?;
     r.skip(3 * 4)?; // season/weekend/session link identifiers
-    r.skip(3)?; // pit stop window ideal/latest lap, rejoin position
+    let pit_stop_window_ideal_lap = r.u8()?;
+    let pit_stop_window_latest_lap = r.u8()?;
+    r.skip(1)?; // posição prevista ao voltar à pista
     let steering_assist = r.u8()?;
     let braking_assist = r.u8()?;
     let gearbox_assist = r.u8()?;
@@ -222,6 +228,8 @@ pub(crate) fn read(header: Header, r: &mut Reader<'_>) -> Result<PacketSession, 
         network_game,
         weather_forecast,
         ai_difficulty,
+        pit_stop_window_ideal_lap,
+        pit_stop_window_latest_lap,
         steering_assist,
         braking_assist,
         gearbox_assist,
@@ -317,6 +325,10 @@ mod tests {
         assert_eq!(s.weather_forecast.len(), 1);
         assert_eq!(s.weather_forecast[0].rain_percentage, 60);
         assert_eq!(s.ai_difficulty, 95);
+        assert_eq!(
+            (s.pit_stop_window_ideal_lap, s.pit_stop_window_latest_lap),
+            (22, 26)
+        );
         assert_eq!(s.braking_assist, 2);
         assert_eq!(s.gearbox_assist, 1);
         assert_eq!(s.dynamic_racing_line, 1);

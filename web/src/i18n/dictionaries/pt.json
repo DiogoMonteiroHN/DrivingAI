@@ -276,9 +276,18 @@
         "internacional-a": "Internacional A",
         "elite": "Licença Elite"
       },
-      "nota": "Valores provisórios: os pontos e os requisitos vão ser afinados durante o beta. A licença é privada: só tu a vês. Conta só o que gravas com o LapsMate.",
+      "nota": "Valores provisórios: os pontos e os requisitos vão ser afinados durante o beta. A licença é privada, a não ser que a tornes pública em baixo. Conta só o que gravas com o LapsMate.",
       "faltaPontosUm": "falta 1 ponto",
-      "faltaCorridasUm": "falta 1 corrida limpa"
+      "faltaCorridasUm": "falta 1 corrida limpa",
+      "partilhar": {
+        "titulo": "Partilhar",
+        "privada": "Só tu vês a tua licença.",
+        "publica": "A tua licença é pública: quem tiver o link vê o nível, os pontos, a segurança, o ritmo, a consistência e as corridas limpas. Mais nada.",
+        "tornarPublica": "Tornar pública",
+        "tornarPrivada": "Voltar a privada",
+        "link": "Link para partilhar",
+        "erro": "Não foi possível mudar. Tenta outra vez."
+      }
     },
     "desafios": {
       "titulo": "Desafios",
@@ -339,7 +348,8 @@
           "muitas": "Demasiadas tentativas. Tenta daqui a pouco.",
           "pais": "Ainda não estamos disponíveis nesse país.",
           "sessao": "A sessão terminou. Entra outra vez.",
-          "erro": "Não foi possível criar a conta. Tenta outra vez."
+          "erro": "Não foi possível criar a conta. Tenta outra vez.",
+          "idade": "Para criar conta tens de ter pelo menos 16 anos."
         }
       }
     },
@@ -347,6 +357,26 @@
       "verificacao": "Verificação de segurança",
       "erroCaptcha": "Falta a verificação de segurança. Espera que apareça o visto e tenta outra vez.",
       "muitas": "Pediste muitos links seguidos. Espera um pouco e tenta outra vez."
+    },
+    "linguas": {
+      "titulo": "Pedir uma língua",
+      "intro": "O LapsMate fala português (Portugal e Brasil), espanhol e inglês. Queres outra língua? Pede-a aqui: as mais pedidas são as próximas a preparar. Um pedido por língua e país.",
+      "lingua": "Língua",
+      "pais": "País",
+      "comentario": "Comentário (opcional)",
+      "pedir": "Pedir",
+      "escolher": "Escolhe…",
+      "meus": "Os teus pedidos",
+      "nenhum": "Ainda não pediste nenhuma língua.",
+      "retirar": "Retirar",
+      "ok": "Pedido registado. Obrigado!",
+      "erros": {
+        "invalido": "Escolhe uma língua e um país da lista (o comentário vai até 500 caracteres).",
+        "repetido": "Já pediste esta língua para este país.",
+        "erro": "Não foi possível guardar. Tenta outra vez.",
+        "existe": "Esta língua já existe no LapsMate para esse país.",
+        "limite": "Já tens 20 pedidos: retira um para pedires outro."
+      }
     }
   },
   "painel": {
@@ -383,7 +413,10 @@
       "equipa": "Equipa",
       "pcs": "Os meus PCs",
       "ligar": "Ligar um PC",
+      "linguas": "Pedir uma língua",
       "voz": "Voz",
+      "custos": "Custos",
+      "linguasPedidas": "Línguas pedidas",
       "relatorios": "Relatórios",
       "paises": "Países",
       "utilizadores": "Utilizadores",
@@ -403,5 +436,12 @@
       "equipa_entrou": "{nome} entrou na tua equipa."
     },
     "novo": "Novo"
+  },
+  "cartao": {
+    "titulo": "Licença de {nome}",
+    "naoPublica": "Esta licença não existe ou não é pública.",
+    "feitaCom": "Licença de piloto LapsMate",
+    "cta": "Cria a tua licença com o LapsMate",
+    "descricao": "{nome}: {nivel} na licença de piloto LapsMate."
   }
 }

@@ -14,7 +14,7 @@ export async function pedirRegisto(_antes: EstadoLink, dados: FormData): Promise
 }
 
 export type EstadoRegisto = {
-  erro?: "campo" | "morada" | "nome" | "jaRegistado" | "muitas" | "pais" | "sessao" | "erro";
+  erro?: "campo" | "morada" | "nome" | "jaRegistado" | "muitas" | "pais" | "sessao" | "idade" | "erro";
   campo?: string;
   motivo?: string;
   /** O que o piloto escreveu, para o formulário não se apagar num erro. */
@@ -81,6 +81,7 @@ export async function registar(_antes: EstadoRegisto, dados: FormData): Promise<
   if (r.status === 429) return falha({ erro: "muitas" });
   if (e.startsWith("campo inválido: ")) return falha({ erro: "campo", campo: e.slice("campo inválido: ".length, 40) });
   if (e.includes("nome público")) return falha({ erro: "nome" });
+  if (e === "idade mínima") return falha({ erro: "idade" });
   if (e.includes("já está registada")) return falha({ erro: "jaRegistado" });
   if (e.includes("disponíveis nesse país") || e.includes("país não disponível")) return falha({ erro: "pais" });
   if (e.includes("valor impossível") || e === "pedido inválido") return falha({ erro: "erro" });
