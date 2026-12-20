@@ -71,12 +71,16 @@ PERFIS = {  # uso mensal por piloto — ESTIMATIVA
 }
 GRATIS = dict(perguntas_ao_vivo=0, debriefs=4, turnos_por_debrief=1, setups=0, min_voz_cloud=0)
 
+# Preços escolhidos (20/12/2026): Pro 11,99 € e o resto derivado dele —
+# Equipa = 2,5 × Pro · lugar extra ≈ 2/3 do Pro · anual = 10 × mensal (2 meses grátis).
 PLANOS = {  # preço com IVA incluído, em €
-    "Pro mensal":       dict(preco=9.99,   meses=1,  pilotos=1),
-    "Pro anual":        dict(preco=89.99,  meses=12, pilotos=1),
-    "Equipa mensal":    dict(preco=24.99,  meses=1,  pilotos=3),
-    "Equipa anual":     dict(preco=224.99, meses=12, pilotos=3),
-    "Lugar extra (mês)": dict(preco=6.99,  meses=1,  pilotos=1),
+    "Pro mensal":        dict(preco=11.99,  meses=1,  pilotos=1),
+    "Pro anual":         dict(preco=119.99, meses=12, pilotos=1),
+    "Equipa mensal":     dict(preco=29.99,  meses=1,  pilotos=3),
+    "Equipa anual":      dict(preco=299.99, meses=12, pilotos=3),
+    "Lugar extra (mês)": dict(preco=7.99,   meses=1,  pilotos=1),
+    "Lugar extra (ano)": dict(preco=79.99,  meses=12, pilotos=1),
+    "Fundador (Pro mês)": dict(preco=9.99,  meses=1,  pilotos=1),
 }
 
 
@@ -110,29 +114,23 @@ def main():
     gratis = sum(custo_ia_usd(GRATIS).values()) * USD_EUR
     print(f"Custo de um utilizador grátis: {gratis:.2f} €/mês\n")
 
-    print("Margem bruta (€/piloto-ou-conta/mês, sem IVA e sem Stripe) — BASE, preços A:")
+    print("Margem bruta (€/mês, sem IVA e sem Stripe) — preços escolhidos, IA BASE:")
     tabela({}, False)
-    print("\nMargem bruta — OTIMIZADO, preços A (Pro 9,99 / Equipa 24,99):")
+    print("\nMargem bruta — preços escolhidos, IA OTIMIZADA:")
     custos = tabela({}, True)
-    precos_b = {"Pro mensal": 11.99, "Pro anual": 107.99, "Equipa mensal": 29.99,
-                "Equipa anual": 269.99, "Lugar extra (mês)": 7.99}
-    print("\nMargem bruta — OTIMIZADO, preços B (Pro 11,99 / Equipa 29,99):")
-    tabela(precos_b, True)
-    # Preços C = preços recomendados (B com anual 99,99 / lugar anual 71,99) + 40 % (decisão de 20/12/2026).
-    precos_c = {"Pro mensal": 16.79, "Pro anual": 139.99, "Equipa mensal": 41.99,
-                "Equipa anual": 377.99, "Lugar extra (mês)": 11.19}
-    print("\nMargem bruta — OTIMIZADO, preços C (+40 %: Pro 16,79 / Equipa 41,99):")
-    tabela(precos_c, True)
+    print("\nComparação — preços +40 % (Pro 16,79 / Equipa 41,99), IA OTIMIZADA:")
+    tabela({"Pro mensal": 16.79, "Pro anual": 167.99, "Equipa mensal": 41.99, "Equipa anual": 419.99,
+            "Lugar extra (mês)": 11.19, "Lugar extra (ano)": 111.99, "Fundador (Pro mês)": 13.99}, True)
 
     fixos = sum(FIXOS_USD.values()) * USD_EUR
     print(f"\nCustos fixos: {fixos:.0f} €/mês")
-    for preco in (9.99, 11.99, 16.79):
+    for preco in (9.99, 11.99):
         contrib = liquido_mensal(preco, 1)[0] - custos["típico"]
         for g in (5, 10, 20):
             print(f"  Equilíbrio Pro {preco} €, {g:2} grátis por pago: {fixos / (contrib - g * gratis):.0f} subscritores")
 
     print("\nConvites (1 € de desconto por convidado pagante, PLANO §7C):")
-    liq_conv = liquido_mensal(9.99, 1)[0] - custos["típico"]
+    liq_conv = liquido_mensal(11.99, 1)[0] - custos["típico"]
     print(f"  Cada convidado Pro deixa {liq_conv:.2f} € de margem; o desconto custa 1,00 € (sem IVA ≈ {1 / (1 + IVA):.2f} €) → compensa.")
 
 

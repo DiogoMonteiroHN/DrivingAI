@@ -1,38 +1,49 @@
-# Preços e margens — proposta (dezembro de 2026)
+# Preços e margens (dezembro de 2026)
 
-> **Estado: preços escolhidos a 20/12/2026 (opção C, +40 %); custos ainda por medir.** Os custos de uso são **ESTIMATIVAS** nossas (o PLANO §8 manda medir o custo real por utilizador na Fase 2). As contas estão em [`precos/calculadora.py`](precos/calculadora.py): mudar os pressupostos e correr `python3 docs/pesquisa/precos/calculadora.py`.
+> **Estado: preços escolhidos a 20/12/2026 (Pro 11,99 €, o resto derivado dele); custos ainda por medir.** Os custos de uso são **ESTIMATIVAS** nossas (o PLANO §8 manda medir o custo real por utilizador na Fase 2). As contas estão em [`precos/calculadora.py`](precos/calculadora.py): mudar os pressupostos e correr `python3 docs/pesquisa/precos/calculadora.py`.
 > Nada aqui é para usar em marketing até ser confirmado.
 
-## 1. Recomendação (atualizada a 20/12/2026: +40 % para ter mais margem)
+## 1. Tabela de preços (decidida a 20/12/2026: Pro a 11,99 €, o resto derivado dele)
 
-| Plano | Mensal (IVA incl.) | Anual (IVA incl.) | Por piloto | Margem bruta típica* |
+| Plano | Mensal (IVA incl.) | Anual (IVA incl.) | Por piloto/mês | Margem bruta típica* |
 |---|---|---|---|---|
 | **Grátis** | 0 € | — | — | custo ≈ 0,11 €/mês por utilizador |
-| **Pro** (1 piloto) | **16,79 €** | **139,99 €** (≈ 11,67 €/mês) | 16,79 € | ~84 % mensal / ~77 % anual |
-| **Equipa** (3 pilotos) | **41,99 €** (2,5 × Pro) | **377,99 €** | 14,00 € | ~81 % mensal / ~75 % anual |
-| Lugar extra (Equipa) | **11,19 €** | 100,79 € | — | ~76 % mensal / ~69 % anual |
+| **Pro** (1 piloto) | **11,99 €** | **119,99 €** (≈ 10 €/mês) | 11,99 € | ~78 % mensal / ~74 % anual |
+| **Equipa** (3 pilotos) | **29,99 €** | **299,99 €** (≈ 25 €/mês) | 10,00 € | ~73 % mensal / ~68 % anual |
+| Lugar extra (Equipa) | **7,99 €** | **79,99 €** | — | ~66 % mensal / ~60 % anual |
+| Pacote de voz extra (60 min) | **7,99 €** (uma vez) | — | — | ~26 % (ver §4) |
+| Preço de fundador (Pro, opcional) | **9,99 €** | 99,99 € | — | ~73 % |
 
 \* Margem bruta = (preço sem IVA − comissões Stripe − custo de IA e dados) ÷ (preço sem IVA − Stripe), para um piloto de uso "típico", com o encaminhamento e os limites da §4. Não inclui custos fixos nem marketing.
 
-**Como se chegou aqui:**
-- A proposta de partida era Pro 11,99 € / Equipa 29,99 € (margem típica ~78 % / ~73 %), já acima dos 9,99 € (~73 %).
-- Decisão de 20/12/2026: **somar 40 % a todos os preços** para ter mais margem. A margem típica sobe para ~84 % (Pro) e ~81 % (Equipa); mesmo o piloto intenso deixa ~9,50 €/mês no Pro.
-- **Atenção à concorrência (§3):** a 16,79 € ficamos **bem acima** do Coach Dave Delta (~11–12 €), do topo do trophi.ai (~12 €) e do Track Titan Plus (~7,5 €). O preço tem de ser justificado pelo que só nós temos (regras reais, setup validado, debrief por voz com memória, PT-PT/PT-BR) e convém medir a conversão na beta antes de fixar.
-- **Lançamento (opcional):** "preço de fundador" mais baixo (ex.: 11,99 €/mês, ~78 % de margem) para quem entrar na beta, mantido enquanto a subscrição estiver ativa. Cria urgência sem baixar o preço de tabela.
+**Regras usadas para derivar os preços a partir do Pro (11,99 €):**
+| Regra | Conta | Resultado |
+|---|---|---|
+| **Anual = 10 × mensal** (2 meses grátis, ≈ 17 % de desconto) | 10 × 11,99 € = 119,90 € | 119,99 € |
+| **Equipa = 2,5 × Pro** (3 pilotos pelo preço de 2,5) | 2,5 × 11,99 € = 29,98 € | 29,99 € |
+| Equipa anual = 10 × Equipa mensal | 10 × 29,99 € | 299,99 € |
+| **Lugar extra ≈ ⅔ do Pro** (mais barato que um Pro, mas sem tornar a Equipa de 4 mais barata que 2 × Pro) | ⅔ × 11,99 € = 7,99 € | 7,99 € / 79,99 € por ano |
+| **Fundador ≈ −17 %** do Pro, só para a beta | 11,99 € − 2 € | 9,99 € / 99,99 € por ano |
+| **Pacote de voz** = custo de 60 min (~4,48 €) + IVA + Stripe + margem pequena | — | 7,99 € |
 
-**Equipa = 2,5 × Pro:** cada piloto paga 14 € em vez de 16,79 € (≈ 17 % de poupança), o que torna a Equipa mais barata do que 3 × Pro mas protege a margem, porque cada piloto da equipa gasta a mesma IA que um Pro.
+**Notas:**
+- Ficamos no mesmo intervalo dos concorrentes diretos (§3): acima do Track Titan Plus (~7,5 €), ao nível do topo do trophi.ai e do Coach Dave Delta (~11–12 €).
+- Pilotos intensos continuam a dar margem: ~5,74 €/mês no Pro mensal e ~4,41 € no anual (com os limites da §4).
+- Os planos anuais têm menos margem (mais desconto e o dinheiro entra antes), mas reduzem as desistências; não descer abaixo de "2 meses grátis".
+- Uma Equipa com 4 pilotos custa 29,99 € + 7,99 € = 37,98 €/mês (9,50 € por piloto).
+- O teste de +40 % (Pro 16,79 €) dava ~84 % de margem mas ficava bem acima da concorrência; foi posto de parte. A comparação continua na calculadora.
 
 ## 2. Contas (resumo da calculadora)
 
-### 2.1 Do preço ao líquido (Pro mensal 16,79 €)
+### 2.1 Do preço ao líquido (Pro mensal 11,99 €)
 | | € |
 |---|---|
-| Preço pago pelo cliente | 16,79 |
-| − IVA 23 % (PT; no OSS usa-se a taxa do país do cliente, 17–27 %) | −3,14 |
-| − Stripe ~2,7 % + 0,25 € (cartão EEE 1,5 % + Billing 0,7 % + Tax 0,5 %) | −0,70 |
-| **= Líquido** | **12,95** |
+| Preço pago pelo cliente | 11,99 |
+| − IVA 23 % (PT; no OSS usa-se a taxa do país do cliente, 17–27 %) | −2,24 |
+| − Stripe ~2,7 % + 0,25 € (cartão EEE 1,5 % + Billing 0,7 % + Tax 0,5 %) | −0,57 |
+| **= Líquido** | **9,17** |
 | − IA e dados, piloto típico (otimizado) | −2,06 |
-| **= Margem bruta** | **10,88 (84 %)** |
+| **= Margem bruta** | **7,11 (78 %)** |
 
 ### 2.2 Custo de IA por piloto/mês (ESTIMATIVA)
 | Perfil de uso | Tudo em Sonnet, sem limites | **Otimizado** (Haiku nas perguntas simples + limites) |
@@ -45,30 +56,32 @@
 Onde vai o dinheiro (típico, otimizado): voz do debrief na cloud 1,12 € · debrief em texto 0,47 € · setup 0,37 € · perguntas ao vivo 0,05 € · dados 0,05 €.
 **A voz na cloud é o maior custo** → limite de minutos por plano (já previsto no PLANO §6B).
 
-### 2.3 Margem por plano (otimizado)
-| Plano | A: Pro 9,99 / Equipa 24,99 | B: Pro 11,99 / Equipa 29,99 | **C (recomendado): B + 40 %** |
-|---|---|---|---|
-| Pro mensal | 73 % | 78 % | **84 %** (16,79 €) |
-| Pro anual | 65 % (89,99 €) | 71 % (107,99 €) | **77 %** (139,99 €) |
-| Equipa mensal | 68 % | 73 % | **81 %** (41,99 €) |
-| Equipa anual | 58 % | 65 % | **75 %** (377,99 €) |
-| Lugar extra | 61 % | 66 % | **76 %** (11,19 €) |
+### 2.3 Margem por plano (IA otimizada, €/mês por conta)
+| Plano | Preço | Líquido | Margem (leve) | Margem (típico) | Margem (intenso) | % típico |
+|---|---|---|---|---|---|---|
+| Pro mensal | 11,99 | 9,17 | 8,54 | 7,11 | 5,74 | 78 % |
+| Pro anual | 119,99 | 7,84 | 7,21 | 5,78 | 4,41 | 74 % |
+| Equipa mensal | 29,99 | 23,32 | 21,43 | 17,14 | 13,03 | 73 % |
+| Equipa anual | 299,99 | 19,63 | 17,73 | 13,44 | 9,34 | 68 % |
+| Lugar extra (mês) | 7,99 | 6,03 | 5,40 | 3,97 | 2,60 | 66 % |
+| Lugar extra (ano) | 79,99 | 5,22 | 4,59 | 3,16 | 1,79 | 60 % |
+| Fundador (Pro mês) | 9,99 | 7,60 | 6,97 | 5,54 | 4,17 | 73 % |
 
-Na opção C, o Pro anual parte de 99,99 € (a proposta B arredondada) + 40 %.
+Sem o encaminhamento para o Haiku e sem limites, o piloto intenso custa ~8,33 €/mês e dá **prejuízo** em quase todos os planos — os limites da §4 são obrigatórios.
 
 ### 2.4 Ponto de equilíbrio (custos fixos ≈ 101 €/mês)
 Supabase Pro (~35 $), Vercel Pro (~20 $), assinatura de código (~300 €/ano), domínio/email, faturação certificada — **todos a confirmar**.
 
-| Utilizadores grátis por cada pagante | Pro a 9,99 € | Pro a 11,99 € | **Pro a 16,79 €** |
-|---|---|---|---|
-| 5 | 20 subscritores | 15 subscritores | **10 subscritores** |
-| 10 | 23 | 17 | **10** |
-| 20 | 31 | 21 | **12** |
+| Utilizadores grátis por cada pagante | Pro a 9,99 € (fundador) | **Pro a 11,99 €** |
+|---|---|---|
+| 5 | 20 subscritores | **15 subscritores** |
+| 10 | 23 | **17** |
+| 20 | 31 | **21** |
 
-Os custos fixos são pequenos: o que decide a rentabilidade é o **custo de aquisição** (anúncios) e a **retenção**, ainda por medir. Regra prática: o custo de aquisição de um pagante deve ficar abaixo de ~3 meses de margem (≈ 33 € a 16,79 €).
+Os custos fixos são pequenos: o que decide a rentabilidade é o **custo de aquisição** (anúncios) e a **retenção**, ainda por medir. Regra prática: o custo de aquisição de um pagante deve ficar abaixo de ~3 meses de margem (≈ 21 € a 11,99 €).
 
 ### 2.5 Convites (PLANO §7C)
-Cada convidado Pro deixa ~10,90 € de margem por mês (a 16,79 €); 1 € de desconto a quem convidou custa ~0,81 € sem IVA. **Compensa**, mesmo que seja mensal enquanto o convidado pagar. Limite natural: o desconto nunca passa do valor da subscrição de quem convidou.
+Cada convidado Pro deixa ~7,11 € de margem por mês (a 11,99 €); 1 € de desconto a quem convidou custa ~0,81 € sem IVA. **Compensa**, mesmo que seja mensal enquanto o convidado pagar. Limite natural: o desconto nunca passa do valor da subscrição de quem convidou.
 
 ## 3. Concorrência (preços aproximados, de `jogos-e-concorrencia.md` — confirmar)
 | App | Preço | Em € (1 $ = 0,934 €) |
@@ -89,7 +102,7 @@ Nota: os preços em dólares dos concorrentes normalmente **não incluem IVA**; 
 | Debrief por **voz** na cloud | — | **20 min/mês** | **20 min/mês** |
 | Setup com IA | — | uso justo | igual + setups partilhados |
 | Histórico | 7 dias | ilimitado | ilimitado |
-- Minutos extra de voz (opcional): 60 min custam ~4,48 € (60 × 0,08 $). Um pacote a **11,19 €** (7,99 € + 40 %; 9,10 € sem IVA) deixa ~4,1 € depois do Stripe (~48 %). Decidir depois de medir; com um pipeline de voz próprio o custo pode descer bastante.
+- Minutos extra de voz (opcional): 60 min custam ~4,48 € (60 × 0,08 $). Um pacote a **7,99 €** (6,50 € sem IVA) deixa ~1,55 € depois do Stripe (~26 %): serve para não perder dinheiro, não para lucrar. Decidir depois de medir; com um pipeline de voz próprio o custo pode descer bastante.
 - Encaminhamento: perguntas simples ("qual foi a minha melhor volta?") → **Claude Haiku 5.5**; debrief a sério e setup → **Claude Sonnet 5.5** com cache do contexto da sessão.
 - Tudo configurável no Super Admin (PLANO §7E) e revisto com os custos reais da Fase 2.
 
@@ -107,7 +120,7 @@ Nota: os preços em dólares dos concorrentes normalmente **não incluem IVA**; 
 | Uso por piloto (debriefs, minutos, tokens por pedido) | ver calculadora | **ESTIMATIVA — medir na beta** |
 
 ## 6. Próximos passos
-1. ~~Decidir os preços~~ → opção C (+40 %), decidida a 20/12/2026. Falta decidir se há "preço de fundador" e confirmar a conversão na beta.
+1. ~~Decidir os preços~~ → Pro 11,99 € e restantes derivados (§1), decididos a 20/12/2026. Falta decidir se há "preço de fundador" e confirmar a conversão na beta.
 2. Na beta fechada, registar tokens e minutos por piloto (Super Admin → Métricas) e voltar a correr a calculadora com valores reais.
 3. Confirmar Stripe, Vercel e assinatura de código; escolher a voz cloud (ElevenLabs vs pipeline próprio) — é o maior custo variável.
 4. Atualizar PLANO §7 e §12 (ponto 4) com a decisão.
