@@ -335,6 +335,7 @@ impl F1SessionTracker {
         let mut lap = Lap::new(p.number, time_ms, p.valid, len, p.samples);
         lap.pit = p.pit;
         lap.flashbacks = p.flashbacks;
+        lap.time_estimated = !official;
         self.laps.push(lap);
         true
     }

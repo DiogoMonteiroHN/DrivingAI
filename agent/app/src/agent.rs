@@ -22,6 +22,8 @@ const GENERATED_MARGIN: Duration = Duration::from_millis(1_500);
 
 /// Sem pacotes há mais do que isto: o jogo não está a enviar.
 const GAME_TIMEOUT: Duration = Duration::from_secs(2);
+/// Sem pacotes do jogo há tanto tempo: a última volta fechada segue para a fila.
+const FLUSH_LAPS_AFTER: Duration = Duration::from_secs(60);
 
 pub struct Agent {
     inner: Mutex<Inner>,
@@ -29,6 +31,8 @@ pub struct Agent {
     speaker: Speaker,
     /// Quanto o próprio LapsMate gasta (CPU e RAM), atualizado a cada 5 s.
     perf: Mutex<Option<drivingai_syscheck::perf::PerfStats>>,
+    /// Para onde vão as voltas fechadas (guardar e enviar para a cloud), se houver.
+    voltas: Mutex<Option<std::sync::mpsc::SyncSender<drivingai_pipeline::ClosedLap>>>,
 }
 
 /// Intervalo entre leituras do próprio processo.
@@ -106,6 +110,31 @@ fn mode_help(m: DrivingMode) -> &'static str {
 }
 
 impl Agent {
+    /// A volta fechada que está à espera segue já para a fila (jogo parado, app a fechar).
+    /// Nunca espera: se a fila estiver cheia, perde-se.
+    pub fn flush_laps(&self) {
+        let fechadas = {
+            let mut s = self.lock();
+            s.pipe.flush_closed_laps();
+            s.pipe.take_closed_laps()
+        };
+        if let Some(tx) = self
+            .voltas
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+        {
+            for v in fechadas {
+                crate::voltas::entregar(tx, v);
+            }
+        }
+    }
+
+    /// Liga a saída das voltas fechadas (guardar e enviar para a cloud).
+    pub fn set_lap_sink(&self, tx: std::sync::mpsc::SyncSender<drivingai_pipeline::ClosedLap>) {
+        *self.voltas.lock().unwrap_or_else(PoisonError::into_inner) = Some(tx);
+    }
+
     /// Arranca o ecrã ao vivo e a thread que ouve o jogo.
     pub fn start(log: Arc<Log>, voice_dir: Option<PathBuf>, lang: &str) -> Arc<Self> {
         let (library, library_note) = load_library(voice_dir, lang, &log);
@@ -141,6 +170,7 @@ impl Agent {
             log,
             speaker,
             perf: Mutex::new(None),
+            voltas: Mutex::new(None),
         });
         // Medidor do próprio processo, numa thread à parte (barato: só este processo).
         let m = agent.clone();
@@ -267,6 +297,26 @@ impl Agent {
                         self.speaker.say(said);
                         s.last_radio = m.text;
                     }
+                    // Voltas fechadas: seguem para outra thread (comprimir e guardar nunca
+                    // atrasa a telemetria nem a voz). Fila cheia: perde-se essa volta.
+                    let fechadas = s.pipe.take_closed_laps();
+                    if !fechadas.is_empty()
+                        && let Some(tx) = self
+                            .voltas
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .as_ref()
+                    {
+                        for v in fechadas {
+                            if !crate::voltas::entregar(tx, v) {
+                                self.log.warn(
+                                    "voltas",
+                                    "a fila de voltas parou: as voltas não se guardam",
+                                );
+                                break;
+                            }
+                        }
+                    }
                     for ev in s.pipe.take_talk_events() {
                         match ev {
                             PttEvent::TalkStart => {
@@ -300,6 +350,16 @@ impl Agent {
                     if connected && s.last_packet.is_some_and(|t| t.elapsed() > GAME_TIMEOUT) {
                         connected = false;
                         self.log.info("telemetria", "o jogo deixou de enviar dados");
+                    }
+                    // Jogo parado há 1 min (fim da sessão, menus, jogo fechado): a última
+                    // volta fechada já não volta atrás com um flashback; segue para a fila.
+                    // (Não aos 2 s: no menu do flashback o jogo pode parar de enviar.)
+                    if s.last_packet
+                        .is_some_and(|t| t.elapsed() > FLUSH_LAPS_AFTER)
+                    {
+                        drop(s);
+                        self.flush_laps();
+                        continue;
                     }
                 }
             }
