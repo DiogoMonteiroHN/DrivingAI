@@ -4,9 +4,9 @@ use crate::{Header, ParseError, reader::Reader};
 
 /// Tipo de sessão, a partir de `session_type` do pacote Session.
 ///
-/// Números segundo a especificação UDP do F1 24/F1 25 publicada pela EA (0 desconhecida,
-/// 1–4 treinos, 5–9 qualificação, 10–14 sprint shootout, 15–17 corrida, 18 contra-relógio).
-/// **Por confirmar no F1 25 com o 2026 Season Pack** (teste no PC do Diogo).
+/// Números confirmados na especificação oficial da EA (*Data Output from F1 25: 2026 Season
+/// Pack* v1.2, apêndice "Session types"): 0 desconhecida, 1–4 treinos, 5–9 qualificação,
+/// 10–14 sprint shootout, 15–17 corrida, 18 contra-relógio.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SessionKind {
     Unknown,

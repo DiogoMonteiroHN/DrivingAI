@@ -19,6 +19,9 @@ use drivingai_live::{LiveHub, LiveSnapshot, SectorColor, TrackMap};
 use drivingai_session::F1SessionTracker;
 use drivingai_telemetry_f1::{Event, Packet, SessionKind, buttons, parse};
 
+pub mod licenca;
+pub use licenca::{ContagemLicenca, ResumoLicenca};
+
 /// Tempo estimado de fala por carácter (ms), até haver a voz verdadeira (passo 7).
 const MS_PER_CHAR: u64 = 65;
 
@@ -74,6 +77,8 @@ pub struct Pipeline {
     /// Curvas da primeira referência da sessão: a numeração fica fixa (as referências
     /// seguintes numeram-se por elas, pelo ápice mais próximo).
     session_corners: Vec<drivingai_engineer::Corner>,
+    /// Contagens para a licença do piloto nesta sessão.
+    licenca: ContagemLicenca,
 }
 
 /// Distância (m) na volta seguinte a partir da qual a volta fechada já não volta atrás
@@ -95,6 +100,9 @@ pub struct ClosedLap {
     /// O mapa da pista, se esta volta o desenhou (passou a ser a referência e as posições
     /// do jogo cobrem a volta toda). Curvas com a mesma numeração das medidas.
     pub map: Option<TrackMap>,
+    /// Contagens da licença da sessão até esta volta sair (a última volta da sessão leva
+    /// o resumo final: sai no fim da sessão ou quando outra começa).
+    pub licenca: ResumoLicenca,
 }
 
 /// Voltas fechadas guardadas por ler (as mais antigas saem primeiro).
@@ -170,6 +178,7 @@ impl Pipeline {
             closed_laps: std::collections::VecDeque::new(),
             held_lap: None,
             session_corners: Vec::new(),
+            licenca: ContagemLicenca::new(),
             talk_events: std::collections::VecDeque::new(),
         }
     }
@@ -356,6 +365,7 @@ impl Pipeline {
         if self.tracker.session_generation() != self.generation {
             self.new_session();
         }
+        self.licenca.on_packet(&packet);
         if let Some(fb) = self.tracker.take_flashback() {
             self.undo_until(fb.lap, fb.distance_m);
         }
@@ -389,6 +399,7 @@ impl Pipeline {
                 session_kind: self.session_kind,
                 condition: self.coach.condition(),
                 map: None,
+                licenca: ResumoLicenca::default(),
             });
             self.lap_condition.retain(|&(n, _)| n != lap.number);
             self.lap_condition
@@ -514,7 +525,8 @@ impl Pipeline {
 
     /// Sessão nova (outra pista, reinício): esquece tudo o que era da anterior —
     /// referência, curvas, mapa, rádio e transcrição.
-    fn emit_closed(&mut self, c: ClosedLap) {
+    fn emit_closed(&mut self, mut c: ClosedLap) {
+        c.licenca = self.licenca.resumo();
         if self.closed_laps.len() >= MAX_CLOSED_LAPS {
             self.closed_laps.pop_front();
         }
@@ -625,6 +637,7 @@ impl Pipeline {
     fn new_session(&mut self) {
         // A última volta da sessão anterior já não volta atrás.
         self.flush_closed_laps();
+        self.licenca = ContagemLicenca::new();
         self.session_corners.clear();
         self.summary_key = None;
         self.fatigue_at = None;

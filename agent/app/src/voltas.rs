@@ -215,6 +215,24 @@ fn guardar(rx: &Receiver<ClosedLap>, conta: &Conta, log: &drivingai_diag::Log) {
                 format!("volta {} não guardada: {e}", v.lap.number),
             );
         }
+        // Contagens da licença até agora: a última volta da sessão traz o resumo final.
+        if let Err(e) = voltas::guardar_resumo(&pasta, &resumo_sessao(&v.licenca)) {
+            log.warn("voltas", format!("resumo da sessão não guardado: {e}"));
+        }
+    }
+}
+
+fn resumo_sessao(r: &drivingai_pipeline::ResumoLicenca) -> voltas::ResumoSessao {
+    voltas::ResumoSessao {
+        km: r.km,
+        incidentes: r.incidentes,
+        contactos: r.contactos,
+        saidas_pista: r.saidas_pista,
+        acidentes_causados: r.acidentes_causados,
+        penalizacoes: r.penalizacoes,
+        voltas_apagadas: r.voltas_apagadas,
+        adversarios: r.adversarios,
+        terminou: r.terminou,
     }
 }
 
@@ -237,14 +255,19 @@ fn enviar(cfg: &Config, conta: &Conta, log: &drivingai_diag::Log) {
             continue;
         };
         let r = voltas::enviar_fila(&fila, cfg, &https, &token, POR_VEZ);
-        if r.enviadas + r.recusadas + r.curvas_falhadas > 0 || r.adiado.is_some() {
+        if r.enviadas + r.recusadas + r.curvas_falhadas + r.resumos + r.resumos_recusados > 0
+            || r.adiado.is_some()
+        {
             log.info(
                 "voltas",
                 format!(
-                    "voltas: {} enviadas, {} recusadas, {} sem as medidas por curva{}",
+                    "voltas: {} enviadas, {} recusadas, {} sem as medidas por curva; \
+                     resumos da licença: {} aceites, {} recusados{}",
                     r.enviadas,
                     r.recusadas,
                     r.curvas_falhadas,
+                    r.resumos,
+                    r.resumos_recusados,
                     r.adiado
                         .as_deref()
                         .map(|m| format!("; fica para depois ({m})"))
