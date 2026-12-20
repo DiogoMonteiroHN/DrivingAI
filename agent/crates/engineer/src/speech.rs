@@ -11,7 +11,9 @@
 /// ou se algum número estiver fora do que o catálogo grava (ver [`in_catalog`]).
 pub fn pieces(text: &str) -> Option<Vec<String>> {
     let text = text.trim();
-    let out = if let Some(f) = fatigue(text) {
+    let out = if let Some(id) = fixed(text) {
+        vec![id.to_string()]
+    } else if let Some(f) = fatigue(text) {
         f
     } else {
         let (head, rest) = corner_prefix(text)?;
@@ -20,6 +22,47 @@ pub fn pieces(text: &str) -> Option<Vec<String>> {
         out
     };
     out.iter().all(|id| in_catalog(id)).then_some(out)
+}
+
+/// Frases inteiras gravadas como um só pedaço: as respostas aos pedidos por voz
+/// (`prefs::DriverPrefs::apply_command`).
+const FIXED: [(&str, &str); 23] = [
+    (
+        "Entendido, digo-te antes de cada curva.",
+        "prefs.before_corner",
+    ),
+    ("Entendido, digo-te à saída da curva.", "prefs.after_corner"),
+    ("Falo mais devagar.", "prefs.slower"),
+    ("Falo mais depressa.", "prefs.faster"),
+    ("Volume mais alto.", "prefs.louder"),
+    ("Volume mais baixo.", "prefs.quieter"),
+    ("Só o essencial a partir de agora.", "prefs.essential"),
+    ("Dou-te mais detalhe.", "prefs.more_detail"),
+    ("Combinado, deixo de falar disso.", "prefs.muted"),
+    (
+        "Combinado, deixo de falar disso. Bandeiras, segurança e limites de pista continuo a avisar.",
+        "prefs.muted_safety_kept",
+    ),
+    ("Combinado, volto a falar disso.", "prefs.unmuted"),
+    (
+        "Isso não posso desligar: é segurança e regras. Digo só o essencial.",
+        "prefs.cant_mute_safety",
+    ),
+    ("Não percebi, podes repetir?", "prefs.not_understood"),
+    ("Um momento.", "prefs.one_moment"),
+    ("Entendido.", "prefs.ok"),
+    ("Entendido, só falo nas retas.", "prefs.straights_only"),
+    ("Entendido, também falo nas curvas.", "prefs.corners_too"),
+    ("Modo qualificação.", "prefs.mode.qualificacao"),
+    ("Modo corrida.", "prefs.mode.corrida"),
+    ("Modo poupar pneus.", "prefs.mode.poupar_pneus"),
+    ("Modo poupar combustível.", "prefs.mode.poupar_combustivel"),
+    ("Modo atacar.", "prefs.mode.atacar"),
+    ("Modo defender.", "prefs.mode.defender"),
+];
+
+fn fixed(text: &str) -> Option<&'static str> {
+    FIXED.iter().find(|(t, _)| *t == text).map(|(_, id)| *id)
 }
 
 /// Cansaço (`fatigue::fatigue_call`): "Nas últimas 5 voltas os tempos estão a variar mais
@@ -48,7 +91,9 @@ pub fn in_catalog(id: &str) -> bool {
     let Some((family, n)) = id.rsplit_once('.') else {
         return false;
     };
-    if matches!(id, "corner.lose_time" | "fatigue.last5" | "fatigue.break") {
+    if matches!(id, "corner.lose_time" | "fatigue.last5" | "fatigue.break")
+        || FIXED.iter().any(|(_, f)| *f == id)
+    {
         return true;
     }
     let Ok(n) = n.parse::<u32>() else {
@@ -381,6 +426,51 @@ mod tests {
         }
         assert!(in_catalog("corner.30") && !in_catalog("corner.0"));
         assert!(in_catalog("corner.lose_time") && !in_catalog("corner.lose"));
+    }
+
+    /// Cada resposta aos pedidos por voz dá um pedaço gravado (nada vai para a voz gerada).
+    #[test]
+    fn every_preference_reply_maps_to_a_piece() {
+        use crate::prefs::{DriverPrefs, DrivingMode, PrefChange};
+        let mut comandos: Vec<String> = [
+            "diz-me antes da curva",
+            "diz-me à saída da curva",
+            "fala só nas retas",
+            "fala comigo nas curvas também",
+            "não fales nas curvas",
+            "fala mais devagar",
+            "fala mais depressa",
+            "fala mais alto",
+            "fala mais baixo",
+            "fala menos",
+            "quero mais detalhe",
+            "não me fales dos pneus",
+            "não me fales de energia nem de bandeiras",
+            "não me fales das bandeiras",
+            "volta a falar dos pneus",
+        ]
+        .map(String::from)
+        .to_vec();
+        comandos.extend(DrivingMode::ALL.map(|m| format!("modo {}", m.label().to_lowercase())));
+        let mut vistas = 0;
+        for c in &comandos {
+            let mut p = DriverPrefs::default();
+            p.apply_command("não me fales dos pneus"); // para "volta a falar" ter efeito
+            match p.apply_command(c) {
+                PrefChange::Applied(t) | PrefChange::Refused(t) => {
+                    vistas += 1;
+                    assert!(pieces(&t).is_some(), "{c} → {t}");
+                }
+                PrefChange::NotUnderstood => {}
+            }
+        }
+        assert!(
+            vistas >= comandos.len() - 2,
+            "{vistas} de {}",
+            comandos.len()
+        );
+        assert_eq!(p("Modo poupar pneus."), ["prefs.mode.poupar_pneus"]);
+        assert_eq!(pieces("Modo inventado."), None);
     }
 
     #[test]
