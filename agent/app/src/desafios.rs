@@ -34,8 +34,8 @@ pub fn iniciar(log: Arc<drivingai_diag::Log>, conta: Arc<Conta>, agent: Arc<Agen
                     passo(&cfg, &conta, &agent, &log, &mut estado)
                 }));
                 if r.is_err() {
-                    log.warn("desafios", "o briefing parou por um erro interno");
-                    return;
+                    // Fica registado e segue (um erro numa sessão não apaga as outras).
+                    log.warn("desafios", "erro interno no briefing do desafio");
                 }
             }
         });
@@ -60,6 +60,11 @@ fn passo(
         return;
     };
     if estado.feita == Some(sessao) {
+        return;
+    }
+    // Só na garagem ou parado nas boxes, com a voz calada: em pista nunca (regra da voz).
+    // Se o piloto já saiu, fica para a próxima vez que parar nesta sessão.
+    if !agent.quiet_for_briefing() {
         return;
     }
     let (Some(uid), Some(token)) = (conta.piloto(), conta.access_token()) else {

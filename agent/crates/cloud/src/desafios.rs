@@ -74,13 +74,12 @@ pub fn buscar(cfg: &Config, t: &dyn Transport, token: &str) -> Result<Vec<Desafi
         .collect())
 }
 
-/// O desafio desta pista: o da mesma condição, senão o da pista com mais voltas.
+/// O desafio desta pista na condição de agora (as margens do seco não valem para a chuva).
 pub fn desta_pista<'a>(lista: &'a [Desafio], pista: &str, condicao: &str) -> Option<&'a Desafio> {
-    let da_pista = || lista.iter().filter(|d| d.pista == pista);
-    da_pista()
-        .filter(|d| d.condicao == condicao)
+    lista
+        .iter()
+        .filter(|d| d.pista == pista && d.condicao == condicao)
         .max_by_key(|d| d.voltas)
-        .or_else(|| da_pista().max_by_key(|d| d.voltas))
 }
 
 #[cfg(test)]
@@ -125,10 +124,9 @@ mod tests {
         assert_eq!(l[0].curva, Some(5));
         assert_eq!(l[1].margem_ms, None);
         assert_eq!(desta_pista(&l, "pista:5", "seco").unwrap().voltas, 40);
-        assert_eq!(
-            desta_pista(&l, "pista:5", "chuva-forte").unwrap().voltas,
-            40,
-            "outra condição: a com mais voltas"
+        assert!(
+            desta_pista(&l, "pista:5", "chuva-forte").is_none(),
+            "outra condição: nada (as margens do seco não valem para a chuva)"
         );
         assert!(desta_pista(&l, "pista:1", "seco").is_none());
     }

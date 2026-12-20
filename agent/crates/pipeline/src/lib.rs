@@ -60,6 +60,9 @@ pub struct Pipeline {
     talk_events: std::collections::VecDeque<PttEvent>,
     /// Pista da sessão (id do jogo), do último pacote de sessão.
     track_id: Option<i8>,
+    /// Estado do carro do piloto: (driver_status, pit_status, velocidade km/h), para saber
+    /// se está na garagem ou parado nas boxes (briefing antes de sair).
+    garagem: (Option<u8>, u8, u16),
     /// Voltas fechadas por ler (para guardar e enviar para a cloud).
     closed_laps: std::collections::VecDeque<ClosedLap>,
     /// Última volta fechada, ainda à espera: um flashback para trás da meta apaga-a. Sai
@@ -167,6 +170,7 @@ impl Pipeline {
             mode_auto: true,
             session_kind: SessionKind::Unknown,
             track_id: None,
+            garagem: (None, 0, 0),
             closed_laps: std::collections::VecDeque::new(),
             held_lap: None,
             session_corners: Vec::new(),
@@ -229,6 +233,14 @@ impl Pipeline {
         }
     }
 
+    /// Pode-se falar de coisas que não são tempo real (briefing): o carro está na garagem ou
+    /// parado nas boxes, e a voz está calada. Em pista, nunca (só frases gravadas).
+    pub fn quiet_for_briefing(&self, now_ms: u64) -> bool {
+        let (estado, boxes, kmh) = self.garagem;
+        let parado = estado == Some(0) || (boxes == 2 && kmh < 5);
+        parado && now_ms >= self.speaking_until_ms
+    }
+
     /// A voz está a dizer um aviso crítico: um `TalkStart` não o corta.
     pub fn saying_critical(&self) -> bool {
         self.speaking_until_ms != 0 && self.arbiter.current_priority() == Some(Priority::Critical)
@@ -288,6 +300,13 @@ impl Pipeline {
             Packet::LapData(l) => {
                 if let Some(i) = l.header.player_index() {
                     self.track_path(l.cars[i].current_lap_num, l.cars[i].lap_distance_m);
+                    self.garagem.0 = Some(l.cars[i].driver_status);
+                    self.garagem.1 = l.cars[i].pit_status;
+                }
+            }
+            Packet::CarTelemetry(t) => {
+                if let Some(i) = t.header.player_index() {
+                    self.garagem.2 = t.cars[i].speed_kmh;
                 }
             }
             _ => {}
@@ -645,6 +664,9 @@ impl Pipeline {
         self.said.clear();
         self.lap_condition.clear();
         self.path.clear();
+        // A pista e o estado do carro voltam a ler-se da sessão nova.
+        self.track_id = None;
+        self.garagem = (None, 0, 0);
         self.path_lap = None;
         self.prev_path = None;
         self.pos = None;

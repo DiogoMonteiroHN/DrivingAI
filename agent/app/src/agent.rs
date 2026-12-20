@@ -515,6 +515,14 @@ impl Agent {
         }
     }
 
+    /// O carro está na garagem ou parado nas boxes e a voz calada (briefing sem cortar nada
+    /// nem falar em pista).
+    pub fn quiet_for_briefing(&self) -> bool {
+        let s = self.lock();
+        let now_ms = s.started.elapsed().as_millis() as u64;
+        s.pipe.quiet_for_briefing(now_ms)
+    }
+
     /// A sessão em curso, a pista e a condição (para o briefing do desafio).
     pub fn track_now(&self) -> Option<(u32, i8, drivingai_engineer::Condition)> {
         let s = self.lock();
@@ -526,10 +534,10 @@ impl Agent {
     /// detalhe no mínimo não diz nada.
     pub fn say_conversation(&self, text: &str) -> bool {
         let mut s = self.lock();
+        let now_ms = s.started.elapsed().as_millis() as u64;
         if s.pipe.prefs_mut().detail == drivingai_engineer::Detail::Minimal {
             return false;
         }
-        let now_ms = s.started.elapsed().as_millis() as u64;
         let said = self.plan_conversation(&mut s, text);
         s.pipe.set_speech_duration(now_ms, said.duration());
         self.speaker.say(said);
