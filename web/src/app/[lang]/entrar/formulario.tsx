@@ -10,8 +10,11 @@ type Textos = {
 };
 
 // O número de envios faz o CAPTCHA pedir um token novo depois de cada resposta.
-const comContagem = async (antes: EstadoEntrar & { n?: number }, dados: FormData) =>
-  ({ ...(await pedirLink(antes, dados)), n: (antes.n ?? 0) + 1 });
+// Com "erroEmail" o token não chegou a ser usado: não é preciso outro.
+const comContagem = async (antes: EstadoEntrar & { n?: number }, dados: FormData) => {
+  const r = await pedirLink(antes, dados);
+  return { ...r, n: (antes.n ?? 0) + (r.estado === "erroEmail" ? 0 : 1) };
+};
 
 export function FormularioEntrar({ lang, seguinte, chaveSite, t }:
   { lang: string; seguinte: string; chaveSite: string | null; t: Textos }) {

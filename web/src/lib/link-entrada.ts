@@ -2,7 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import type { Locale } from "@/i18n/config";
-import { chaveLimite, ipDoPedido, protecao, tokenCaptcha } from "@/lib/protecao-link";
+import { chaveLimite, emailParaLimite, ipDoPedido, protecao, tokenCaptcha } from "@/lib/protecao-link";
 import { caminhoSeguinte } from "@/lib/seguinte";
 import { criarCliente, supabaseConfigurado } from "@/lib/supabase-cliente";
 
@@ -18,9 +18,12 @@ async function dentroDoLimite(email: string, segredo: string): Promise<boolean |
   const supabase = criarCliente({ getAll: () => [], setAll: () => {} });
   if (!supabase) return null;
   const ip = ipDoPedido(await headers());
+  const e = emailParaLimite(email);
+  // O par e-mail+IP: quem pede o link de outra pessoa só gasta o seu próprio par.
   const { data, error } = await supabase.rpc("limite_link", {
     p_ip_hash: chaveLimite("ip", ip, segredo),
-    p_email_hash: chaveLimite("email", email, segredo),
+    p_par_hash: chaveLimite("par", `${e}|${ip}`, segredo),
+    p_email_hash: chaveLimite("email", e, segredo),
   });
   if (error || typeof data !== "boolean") {
     console.error("link: limites indisponíveis", error?.code ?? "resposta inválida");
@@ -54,7 +57,7 @@ export async function enviarLink(lang: Locale, emailBruto: string, seguinte: str
   if (p.segredoLimites) {
     const ok = await dentroDoLimite(email, p.segredoLimites);
     // Em produção, sem limites não se envia (o segredo existe, por isso é uma falha real).
-    if (ok === null && process.env.VERCEL_ENV === "production") return { estado: "indisponivel" };
+    if (ok === null && p.obrigatoria) return { estado: "indisponivel" };
     if (ok === false) return { estado: "muitas" };
   } else {
     console.warn("link: sem IP_HASH_SECRET, envio sem limites (só fora de produção)");

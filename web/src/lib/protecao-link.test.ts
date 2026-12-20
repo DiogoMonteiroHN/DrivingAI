@@ -1,7 +1,7 @@
 // node --experimental-strip-types --test web/src/lib/protecao-link.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chaveLimite, ipDoPedido, protecao, tokenCaptcha } from "./protecao-link.ts";
+import { chaveLimite, emailParaLimite, ipDoPedido, protecao, tokenCaptcha } from "./protecao-link.ts";
 
 const h = (o: Record<string, string>) => ({ get: (k: string) => o[k] ?? null });
 const SEGREDO = "x".repeat(32);
@@ -12,12 +12,18 @@ test("em produção, sem chave ou sem segredo, o envio recusa-se", () => {
   assert.equal(protecao({ VERCEL_ENV: "production", IP_HASH_SECRET: SEGREDO }).indisponivel, true);
   assert.equal(protecao({ VERCEL_ENV: "production", TURNSTILE_SITE_KEY: "0x4AAAAAAAabc", IP_HASH_SECRET: "curto" }).indisponivel, true);
   const ok = protecao({ VERCEL_ENV: "production", TURNSTILE_SITE_KEY: "0x4AAAAAAAabc", IP_HASH_SECRET: SEGREDO });
-  assert.deepEqual(ok, { chaveSite: "0x4AAAAAAAabc", segredoLimites: SEGREDO, indisponivel: false });
+  assert.deepEqual(ok, { chaveSite: "0x4AAAAAAAabc", segredoLimites: SEGREDO, obrigatoria: true, indisponivel: false });
+  // Fora da Vercel (sem VERCEL_ENV), NODE_ENV=production também é produção.
+  assert.equal(protecao({ NODE_ENV: "production" }).indisponivel, true);
+  assert.equal(protecao({ NODE_ENV: "production", PROTECAO_LINK: "desligada" }).indisponivel, false);
+  // Na Vercel manda o VERCEL_ENV (o PROTECAO_LINK não desliga produção).
+  assert.equal(protecao({ VERCEL_ENV: "production", NODE_ENV: "production", PROTECAO_LINK: "desligada" }).indisponivel, true);
 });
 
 test("fora de produção, o que falta é saltado", () => {
-  assert.deepEqual(protecao({}), { chaveSite: null, segredoLimites: null, indisponivel: false });
-  assert.equal(protecao({ VERCEL_ENV: "preview" }).indisponivel, false);
+  assert.deepEqual(protecao({}), { chaveSite: null, segredoLimites: null, obrigatoria: false, indisponivel: false });
+  assert.equal(protecao({ VERCEL_ENV: "preview", NODE_ENV: "production" }).indisponivel, false);
+  assert.equal(protecao({ NODE_ENV: "development" }).indisponivel, false);
   // Chave com caracteres estranhos não vai para o HTML.
   assert.equal(protecao({ TURNSTILE_SITE_KEY: "\"><script>" }).chaveSite, null);
 });
@@ -56,4 +62,12 @@ test("token do CAPTCHA: só formato", () => {
   assert.equal(tokenCaptcha("a b c d e f g h"), null);
   assert.equal(tokenCaptcha("x".repeat(5000)), null);
   assert.equal(tokenCaptcha("0.abcDEF_-123.xyz"), "0.abcDEF_-123.xyz");
+});
+
+test("e-mail para os limites: etiquetas e pontos do Gmail contam como o mesmo", () => {
+  assert.equal(emailParaLimite("Rui+teste@Exemplo.PT"), "rui@exemplo.pt");
+  assert.equal(emailParaLimite("r.u.i+1@googlemail.com"), "rui@gmail.com");
+  assert.equal(emailParaLimite("r.ui@gmail.com"), "rui@gmail.com");
+  assert.equal(emailParaLimite("r.ui@exemplo.pt"), "r.ui@exemplo.pt");
+  assert.equal(emailParaLimite("+x@exemplo.pt"), "+x@exemplo.pt");
 });

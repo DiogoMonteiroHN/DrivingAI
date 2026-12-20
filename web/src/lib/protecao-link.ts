@@ -6,9 +6,11 @@
 //                       no Supabase (Auth → Attack Protection → CAPTCHA): é o Auth que confere
 //                       o token, também quando alguém chama a API do Auth diretamente.
 //   IP_HASH_SECRET      segredo aleatório para o HMAC do IP e do e-mail nos limites.
-// Em produção (VERCEL_ENV=production) os dois são obrigatórios: sem eles o envio recusa-se
-// com "indisponível", em vez de ficar aberto sem proteção. Fora de produção (local, previews)
-// o que faltar é saltado, com um aviso no log.
+// Em produção os dois são obrigatórios: sem eles o envio recusa-se com "indisponível", em vez
+// de ficar aberto sem proteção. Produção = VERCEL_ENV=production, ou (fora da Vercel, sem
+// VERCEL_ENV) NODE_ENV=production. Só nos previews da Vercel, em `next dev`, ou com
+// PROTECAO_LINK=desligada (testes locais com `next start`) o que faltar é saltado, com aviso.
+// Fora da Vercel é preciso um proxy que reescreva o x-forwarded-for (senão o IP é falsificável).
 
 import { createHmac } from "node:crypto";
 
@@ -19,6 +21,8 @@ export type Protecao = {
   chaveSite: string | null;
   /** Segredo dos limites, ou null (sem limites). */
   segredoLimites: string | null;
+  /** Produção: CAPTCHA e limites obrigatórios (falhar fechado). */
+  obrigatoria: boolean;
   /** Falta algo obrigatório: recusar o envio. */
   indisponivel: boolean;
 };
@@ -29,8 +33,10 @@ export function protecao(env: Ambiente = process.env): Protecao {
   const chaveSite = /^[0-9A-Za-z_-]{8,100}$/.test(chave) ? chave : null;
   // Um segredo curto deixa adivinhar os hashes dos e-mails: no mínimo 32 caracteres.
   const segredoLimites = segredo.length >= 32 ? segredo : null;
-  const producao = env.VERCEL_ENV === "production";
-  return { chaveSite, segredoLimites, indisponivel: producao && (!chaveSite || !segredoLimites) };
+  const obrigatoria = env.VERCEL_ENV
+    ? env.VERCEL_ENV === "production"
+    : env.NODE_ENV === "production" && env.PROTECAO_LINK !== "desligada";
+  return { chaveSite, segredoLimites, obrigatoria, indisponivel: obrigatoria && (!chaveSite || !segredoLimites) };
 }
 
 type Cabecalhos = { get(nome: string): string | null };
@@ -55,9 +61,22 @@ export function ipDoPedido(h: Cabecalhos, env: Ambiente = process.env): string {
 
 /** HMAC-SHA-256 (64 hex) com sal diário: o que fica na base de dados não se liga a uma pessoa
  *  nem de um dia para o outro. `tipo` separa os IPs dos e-mails. */
-export function chaveLimite(tipo: "ip" | "email", valor: string, segredo: string,
+export function chaveLimite(tipo: "ip" | "par" | "email", valor: string, segredo: string,
   dia = new Date().toISOString().slice(0, 10)): string {
   return createHmac("sha256", segredo).update(`${tipo}|${dia}|${valor}`).digest("hex");
+}
+
+/** E-mail para os limites (só para a chave; o link vai para o e-mail escrito): sem a etiqueta
+ *  depois do "+" e, no Gmail, sem pontos, para `rui+1@` e `r.ui@gmail.com` contarem como um. */
+export function emailParaLimite(email: string): string {
+  const [local, dominio = ""] = email.trim().toLowerCase().split(/@(?=[^@]*$)/);
+  let l = local.split("+")[0] || local;
+  let d = dominio;
+  if (d === "gmail.com" || d === "googlemail.com") {
+    l = l.replace(/\./g, "");
+    d = "gmail.com";
+  }
+  return `${l}@${d}`;
 }
 
 /** Token do widget (campo `cf-turnstile-response`): só formato; quem o confere é o Auth. */
