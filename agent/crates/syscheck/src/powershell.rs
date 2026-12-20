@@ -55,14 +55,35 @@ pub fn run(script: &'static str, timeout: std::time::Duration) -> Option<String>
     let stdout = child.stdout.take()?;
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        let mut s = String::new();
-        let _ = stdout.take(MAX_OUTPUT).read_to_string(&mut s);
-        let _ = tx.send(s);
+        let mut b = Vec::new();
+        let ok = stdout.take(MAX_OUTPUT).read_to_end(&mut b).is_ok();
+        let _ = tx.send(ok.then_some(b));
     });
-    let out = rx.recv_timeout(timeout).ok();
+    // Só conta uma saída completa (fim do texto) de um PowerShell que terminou bem.
+    let out = rx.recv_timeout(timeout).ok().flatten();
+    let ended_ok = match out {
+        Some(_) => wait_ok(&mut child, timeout),
+        None => false,
+    };
     let _ = child.kill();
     let _ = child.wait();
-    out
+    out.filter(|_| ended_ok)
+        .map(|b| String::from_utf8_lossy(&b).into_owned())
+}
+
+/// Espera (no máximo `timeout`) que o processo acabe e diz se acabou com sucesso.
+#[cfg(windows)]
+fn wait_ok(child: &mut std::process::Child, timeout: std::time::Duration) -> bool {
+    let start = std::time::Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return status.success(),
+            Ok(None) if start.elapsed() < timeout => {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            _ => return false,
+        }
+    }
 }
 
 #[cfg(test)]
