@@ -24,6 +24,8 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 3.10 "O que correu bem" no resumo — ramo `passo/3.10-correu-bem` (PR #77) — 20/12/2026
 - 3.2 Engenheiro de setup — ramo `passo/3.2-limites-observados` (parte 1: limites provisórios a partir dos setups reais, decisão do Diogo) — 20/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; migração reservada `20261220006100`; mexe em `supabase/functions/_shared/regras*.ts` e numa migração nova)
 - 4.5 Página pública: classificações e setups — ramo `passo/4.5-pagina-publica` — 20/12/2026 (sessão "3.3 debrief, 3.4 programas"; só lê pelas funções públicas dos setups, não mexe em `public_setups` nem na biblioteca; migração reservada `20261220008000`, inclui tirar `user_id`/`atualizado_em` da leitura de `licenses` se a sessão dos setups concordar)
+- 4.9 Desafio semanal da comunidade — ramo `passo/4.9-desafio-semanal` — 20/12/2026 (sessão "4.9, 4.8, 4.10"; migrações reservadas `20261220009000`–`20261220009900`; testes SQL a partir de `300`; só no painel com conta e no Super Admin, não mexe nas páginas públicas)
+- A seguir, na mesma sessão e pela ordem: 4.8 Campeonatos por país e entre países (`passo/4.8-campeonatos`; as classificações públicas combinam-se antes com a sessão do 4.5) e 4.10 Avaliação após 30 dias (`passo/4.10-avaliacao`)
 
 ## Conta B (línguas, vozes, marketing)
 
