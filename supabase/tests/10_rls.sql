@@ -76,7 +76,7 @@ do $$ begin
   assert (select count(*) from public.laps) = 1, 'voltas: só as do Bruno';
   assert (select count(*) from public.radio_messages) = 0, 'rádio do colega visível';
   assert (select count(*) from public.team_members) = 3, 'membros da equipa';
-  assert pg_temp.fails('select 1 from public.crash_reports'), 'relatórios de erro legíveis';
+  assert not exists (select 1 from public.crash_reports), 'relatórios de erro legíveis';
 end $$;
 rollback;
 
