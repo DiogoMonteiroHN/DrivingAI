@@ -79,6 +79,10 @@ pub struct Pipeline {
     session_corners: Vec<drivingai_engineer::Corner>,
     /// Contagens para a licença do piloto nesta sessão.
     licenca: ContagemLicenca,
+    /// Resumos finais da licença por ler: (geração, contagens). Saem no fim da sessão, na
+    /// sessão nova e ao fechar a app, mesmo sem volta à espera (o que acontece depois da
+    /// última volta fechada — uma batida e abandono — também conta).
+    licenca_fim: Vec<(u32, ResumoLicenca)>,
 }
 
 /// Distância (m) na volta seguinte a partir da qual a volta fechada já não volta atrás
@@ -179,6 +183,7 @@ impl Pipeline {
             held_lap: None,
             session_corners: Vec::new(),
             licenca: ContagemLicenca::new(),
+            licenca_fim: Vec::new(),
             talk_events: std::collections::VecDeque::new(),
         }
     }
@@ -356,9 +361,7 @@ impl Pipeline {
         if let Packet::Event(e) = &packet
             && matches!(e.event, Event::SessionEnded)
         {
-            if let Some(h) = self.held_lap.take() {
-                self.emit_closed(h);
-            }
+            self.flush_closed_laps();
             self.end_summary = self.session_summary(true);
         }
         let closed = self.tracker.push(&packet).cloned();
@@ -628,10 +631,27 @@ impl Pipeline {
     }
 
     /// A volta à espera sai já (fim da sessão ou da app).
+    /// Também deixa pronto o resumo da licença da sessão até agora.
     pub fn flush_closed_laps(&mut self) {
         if let Some(h) = self.held_lap.take() {
             self.emit_closed(h);
         }
+        let r = self.licenca.resumo();
+        match self.licenca_fim.last_mut() {
+            Some((g, antigo)) if *g == self.generation => *antigo = r,
+            _ => {
+                if self.licenca_fim.len() >= 16 {
+                    self.licenca_fim.remove(0);
+                }
+                self.licenca_fim.push((self.generation, r));
+            }
+        }
+    }
+
+    /// Resumos finais da licença por ler (geração, contagens), da sessão mais antiga para a
+    /// mais nova. Ler depois de [`Self::take_closed_laps`]: as voltas da sessão vão primeiro.
+    pub fn take_licence_summaries(&mut self) -> Vec<(u32, ResumoLicenca)> {
+        std::mem::take(&mut self.licenca_fim)
     }
 
     fn new_session(&mut self) {

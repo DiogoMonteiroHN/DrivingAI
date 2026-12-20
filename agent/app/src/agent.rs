@@ -32,7 +32,7 @@ pub struct Agent {
     /// Quanto o próprio LapsMate gasta (CPU e RAM), atualizado a cada 5 s.
     perf: Mutex<Option<drivingai_syscheck::perf::PerfStats>>,
     /// Para onde vão as voltas fechadas (guardar e enviar para a cloud), se houver.
-    voltas: Mutex<Option<std::sync::mpsc::SyncSender<drivingai_pipeline::ClosedLap>>>,
+    voltas: Mutex<Option<std::sync::mpsc::SyncSender<crate::voltas::Entrega>>>,
 }
 
 /// Intervalo entre leituras do próprio processo.
@@ -134,10 +134,10 @@ impl Agent {
     /// A volta fechada que está à espera segue já para a fila (jogo parado, app a fechar).
     /// Nunca espera: se a fila estiver cheia, perde-se.
     pub fn flush_laps(&self) {
-        let fechadas = {
+        let (fechadas, resumos) = {
             let mut s = self.lock();
             s.pipe.flush_closed_laps();
-            s.pipe.take_closed_laps()
+            (s.pipe.take_closed_laps(), s.pipe.take_licence_summaries())
         };
         if let Some(tx) = self
             .voltas
@@ -145,14 +145,14 @@ impl Agent {
             .unwrap_or_else(PoisonError::into_inner)
             .as_ref()
         {
-            for v in fechadas {
-                crate::voltas::entregar(tx, v);
+            for e in entregas(fechadas, resumos) {
+                crate::voltas::entregar(tx, e);
             }
         }
     }
 
     /// Liga a saída das voltas fechadas (guardar e enviar para a cloud).
-    pub fn set_lap_sink(&self, tx: std::sync::mpsc::SyncSender<drivingai_pipeline::ClosedLap>) {
+    pub fn set_lap_sink(&self, tx: std::sync::mpsc::SyncSender<crate::voltas::Entrega>) {
         *self.voltas.lock().unwrap_or_else(PoisonError::into_inner) = Some(tx);
     }
 
@@ -376,15 +376,16 @@ impl Agent {
                     // Voltas fechadas: seguem para outra thread (comprimir e guardar nunca
                     // atrasa a telemetria nem a voz). Fila cheia: perde-se essa volta.
                     let fechadas = s.pipe.take_closed_laps();
-                    if !fechadas.is_empty()
+                    let resumos = s.pipe.take_licence_summaries();
+                    if !(fechadas.is_empty() && resumos.is_empty())
                         && let Some(tx) = self
                             .voltas
                             .lock()
                             .unwrap_or_else(PoisonError::into_inner)
                             .as_ref()
                     {
-                        for v in fechadas {
-                            if !crate::voltas::entregar(tx, v) {
+                        for e in entregas(fechadas, resumos) {
+                            if !crate::voltas::entregar(tx, e) {
                                 self.log.warn(
                                     "voltas",
                                     "a fila de voltas parou: as voltas não se guardam",
@@ -785,4 +786,20 @@ fn load_library(dir: Option<PathBuf>, lang: &str, log: &Log) -> (Option<Library>
             (None, format!("Voz gravada ilegível: {e}"))
         }
     }
+}
+
+/// Voltas primeiro, depois os resumos finais da licença (a ordem em que a fila as guarda).
+fn entregas(
+    fechadas: Vec<drivingai_pipeline::ClosedLap>,
+    resumos: Vec<(u32, drivingai_pipeline::ResumoLicenca)>,
+) -> impl Iterator<Item = crate::voltas::Entrega> {
+    use crate::voltas::Entrega;
+    fechadas
+        .into_iter()
+        .map(|v| Entrega::Volta(Box::new(v)))
+        .chain(
+            resumos
+                .into_iter()
+                .map(|(geracao, resumo)| Entrega::Resumo { geracao, resumo }),
+        )
 }

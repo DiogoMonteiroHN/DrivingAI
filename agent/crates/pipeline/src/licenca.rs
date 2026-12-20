@@ -8,6 +8,12 @@
 //! 3 terminou, 4 não terminou, 5 desclassificado, 6 não classificado, 7 retirado).
 //!
 //! Um flashback não apaga o que já se contou: um toque desfeito com flashback aconteceu.
+//! A distância recuada por um flashback volta a contar quando se conduz outra vez (o servidor
+//! limita os km pelas voltas gravadas).
+//!
+//! `incidentes` = contactos + saídas de pista. Um acidente causado (colisão grande) já vem
+//! também como contacto (`COLL`): não se soma outra vez aos incidentes, mas conta à parte em
+//! `acidentes_causados`, que pesa mais na licença.
 
 use drivingai_telemetry_f1::{Event, MAX_CARS, Packet};
 
@@ -42,7 +48,9 @@ const FLASHBACK: u8 = 31;
 const ACIDENTE: [u8; 2] = [3, 35];
 /// Saídas de pista: cortar curvas (7, 8, 9, 25), sair larga (26 a 29), raspar o muro (30).
 const SAIDA_PISTA: [u8; 9] = [7, 8, 9, 25, 26, 27, 28, 29, 30];
-/// Dois eventos `COLL` entre os mesmos carros com menos disto (s) são o mesmo toque.
+/// Dois eventos `COLL` entre os mesmos carros com menos disto (s) são o mesmo toque; duas
+/// infrações de saída de pista com menos disto (ex.: o aviso e a volta apagada do mesmo
+/// corte) são a mesma saída.
 const MESMO_TOQUE_S: f32 = 2.0;
 /// Saltos de distância maiores do que isto (m) entre dois pacotes não contam (reinício,
 /// teletransporte para a pista).
@@ -55,6 +63,8 @@ pub struct ContagemLicenca {
     ultima_distancia: Option<f32>,
     /// Último toque contado: (outro carro, tempo da sessão).
     ultimo_toque: Option<(u8, f32)>,
+    /// Tempo da sessão da última saída de pista contada.
+    ultima_saida: Option<f32>,
 }
 
 impl ContagemLicenca {
@@ -137,7 +147,14 @@ impl ContagemLicenca {
                             mais(&mut self.r.acidentes_causados);
                         }
                         if SAIDA_PISTA.contains(&infringement_type) {
-                            mais(&mut self.r.saidas_pista);
+                            let t = e.header.session_time;
+                            let mesma = self
+                                .ultima_saida
+                                .is_some_and(|t0| (t - t0).abs() < MESMO_TOQUE_S);
+                            self.ultima_saida = Some(t);
+                            if !mesma {
+                                mais(&mut self.r.saidas_pista);
+                            }
                         }
                     }
                     _ => {}
@@ -151,10 +168,7 @@ impl ContagemLicenca {
     pub fn resumo(&self) -> ResumoLicenca {
         let mut r = self.r;
         r.km = (self.metros / 1000.0) as f32;
-        r.incidentes = r
-            .contactos
-            .saturating_add(r.saidas_pista)
-            .saturating_add(r.acidentes_causados);
+        r.incidentes = r.contactos.saturating_add(r.saidas_pista);
         r
     }
 }
@@ -279,12 +293,15 @@ mod tests {
         c.on_packet(&ev(6.0, pena(2, 47, 0))); // troca de motor: não é condução
         c.on_packet(&ev(7.0, pena(4, 7, 9))); // outro carro
         c.on_packet(&ev(8.0, pena(5, 26, 0))); // aviso por sair larga
+        c.on_packet(&ev(8.5, pena(10, 26, 0))); // a mesma saída: volta apagada
         let r = c.resumo();
         assert_eq!(r.penalizacoes, 2);
-        assert_eq!(r.voltas_apagadas, 1);
+        assert_eq!(r.voltas_apagadas, 2);
         assert_eq!(r.acidentes_causados, 1);
-        assert_eq!(r.saidas_pista, 4);
-        assert_eq!(r.incidentes, 5);
+        // O corte de 1 s (penalização, aviso a 2 s e volta apagada a 3 s) é uma saída; a de
+        // 8 s (aviso e volta apagada) é outra.
+        assert_eq!(r.saidas_pista, 2);
+        assert_eq!(r.incidentes, 2);
     }
 
     #[test]

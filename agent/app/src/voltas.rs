@@ -11,7 +11,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use drivingai_cloud::voltas::{self, MetaVolta, NovaSessao};
 use drivingai_cloud::{Config, Https};
 use drivingai_engineer::Condition;
-use drivingai_pipeline::ClosedLap;
+use drivingai_pipeline::{ClosedLap, ResumoLicenca};
 use drivingai_telemetry_f1::SessionKind;
 use serde_json::json;
 
@@ -67,7 +67,14 @@ fn nova_sessao(v: &ClosedLap) -> NovaSessao {
 static EM_TRANSITO: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// Entrega uma volta à thread da fila, sem esperar. `false` se a fila parou.
-pub fn entregar(tx: &SyncSender<ClosedLap>, v: ClosedLap) -> bool {
+/// O que segue para a thread da fila, por ordem: as voltas de uma sessão e, no fim dela, o
+/// resumo final da licença (pode haver contagens depois da última volta fechada).
+pub enum Entrega {
+    Volta(Box<ClosedLap>),
+    Resumo { geracao: u32, resumo: ResumoLicenca },
+}
+
+pub fn entregar(tx: &SyncSender<Entrega>, v: Entrega) -> bool {
     use std::sync::atomic::Ordering;
     EM_TRANSITO.fetch_add(1, Ordering::SeqCst);
     match tx.try_send(v) {
@@ -95,9 +102,9 @@ pub fn pasta_fila() -> PathBuf {
 }
 
 /// Arranca as duas threads; devolve onde o agente manda as voltas fechadas.
-pub fn iniciar(log: Arc<drivingai_diag::Log>, conta: Arc<Conta>) -> Option<SyncSender<ClosedLap>> {
+pub fn iniciar(log: Arc<drivingai_diag::Log>, conta: Arc<Conta>) -> Option<SyncSender<Entrega>> {
     let cfg = Config::from_build()?;
-    let (tx, rx) = mpsc::sync_channel::<ClosedLap>(FILA_MEMORIA);
+    let (tx, rx) = mpsc::sync_channel::<Entrega>(FILA_MEMORIA);
     let (l1, c1) = (log.clone(), conta.clone());
     thread::Builder::new()
         .name("voltas-fila".into())
@@ -127,13 +134,13 @@ pub fn iniciar(log: Arc<drivingai_diag::Log>, conta: Arc<Conta>) -> Option<SyncS
     Some(tx)
 }
 
-fn guardar(rx: &Receiver<ClosedLap>, conta: &Conta, log: &drivingai_diag::Log) {
+fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
     let fila = pasta_fila();
     // O que está na fila é de antes desta execução: essas sessões já acabaram.
     voltas::fechar_todas(&fila);
     // A sessão em curso (geração do pipeline, piloto, pasta).
     let mut atual: Option<(u32, String, PathBuf)> = None;
-    while let Ok(v) = rx.recv() {
+    while let Ok(e) = rx.recv() {
         // Seja qual for o fim desta volta (guardada, ignorada, erro), deixa de estar em trânsito.
         struct Feita;
         impl Drop for Feita {
@@ -142,6 +149,20 @@ fn guardar(rx: &Receiver<ClosedLap>, conta: &Conta, log: &drivingai_diag::Log) {
             }
         }
         let _feita = Feita;
+        let v = match e {
+            Entrega::Volta(v) => v,
+            Entrega::Resumo { geracao, resumo } => {
+                // Só a sessão em curso na fila (uma sessão sem voltas não tem pasta).
+                if let Some((g, p_id, p)) = &atual
+                    && *g == geracao
+                    && conta.piloto().as_deref() == Some(p_id.as_str())
+                    && let Err(e) = voltas::guardar_resumo(p, &resumo_sessao(&resumo))
+                {
+                    log.warn("voltas", format!("resumo da sessão não guardado: {e}"));
+                }
+                continue;
+            }
+        };
         // Sem conta ligada não se guarda telemetria no PC (nem enche o disco). A sessão fica
         // presa ao piloto: nunca vai para outra conta que se ligue depois.
         let piloto = conta.piloto();

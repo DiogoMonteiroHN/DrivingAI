@@ -952,10 +952,16 @@ pub fn enviar_fila(
         //    houver) e depois sai da fila.
         if voltas(&pasta).is_empty() && pasta.join("fechada").is_file() {
             let resumo = pasta.join("resumo.json");
-            if let Some(corpo) = fs::read(&resumo)
-                .ok()
-                .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-            {
+            if resumo.exists() {
+                let corpo = fs::read(&resumo)
+                    .ok()
+                    .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+                let Some(corpo) = corpo else {
+                    // Estragado no PC: não há o que enviar.
+                    r.resumos_recusados += 1;
+                    let _ = fs::remove_dir_all(&pasta);
+                    continue;
+                };
                 let pedido = json!({ "session_id": sessao_id, "resumo": corpo });
                 let resposta = t.enviar(&Pedido {
                     metodo: "POST",
@@ -972,17 +978,20 @@ pub fn enviar_fila(
                         r.sessao_expirada = true;
                         return r;
                     }
-                    // Recusa definitiva (resumo inválido, sessão desconhecida ou antiga, não
-                    // bate com as voltas): não adianta repetir.
-                    Ok((400 | 404 | 410 | 422, _)) => r.resumos_recusados += 1,
-                    // Limite do dia (429), servidor em baixo, sem rede: tenta mais tarde.
+                    // Recusa definitiva: resumo inválido, sessão antiga, não bate com as voltas,
+                    // ou a sessão não existe (só quando é a função que o diz: um 404 sem isso é a
+                    // função por publicar, e aí espera-se).
+                    Ok((400 | 410 | 422, _)) => r.resumos_recusados += 1,
+                    Ok((404, c)) if c.contains("sessão desconhecida") => r.resumos_recusados += 1,
+                    // Limite do dia (429), função em falta, servidor em baixo, sem rede: fica
+                    // na fila e passa à sessão seguinte (as voltas das outras não esperam).
                     Ok((code, _)) => {
                         r.adiado = Some(format!("o resumo da sessão teve resposta {code}"));
-                        return r;
+                        continue;
                     }
                     Err(e) => {
                         r.adiado = Some(e);
-                        return r;
+                        continue;
                     }
                 }
             }
@@ -1212,6 +1221,9 @@ mod tests {
         guardar_volta(&p, &meta(1), b"a").unwrap();
         guardar_resumo(&p, &resumo()).unwrap();
         fechar_sessao(&p).unwrap();
+        // Outra sessão, depois desta, com uma volta por enviar.
+        let p2 = guardar_sessao(&d, "s2", UID, &sessao()).unwrap();
+        guardar_volta(&p2, &meta(1), b"b").unwrap();
         let t = Falso::new();
         t.funcoes.borrow_mut().push(Ok((429, String::new())));
         let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
@@ -1220,6 +1232,25 @@ mod tests {
             p.join("resumo.json").is_file(),
             "limite do dia: tenta depois"
         );
+        assert_eq!(r.enviadas, 2, "as voltas da sessão seguinte não esperam");
+        for code in [404, 503] {
+            let t = Falso::new();
+            t.funcoes.borrow_mut().push(Ok((code, "Not Found".into())));
+            enviar_fila(&d, &cfg(), &t, &token(), 10);
+            assert!(p.join("resumo.json").is_file(), "{code}: fica");
+        }
+        let t = Falso::new();
+        t.funcoes.borrow_mut().push(Ok((
+            404,
+            r#"{"ok":false,"erro":"sessão desconhecida"}"#.into(),
+        )));
+        let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
+        assert_eq!(r.resumos_recusados, 1);
+        assert!(!p.exists(), "a função disse que a sessão não existe: sai");
+        let p = guardar_sessao(&d, "s3", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        guardar_resumo(&p, &resumo()).unwrap();
+        fechar_sessao(&p).unwrap();
         let t = Falso::new();
         t.funcoes.borrow_mut().push(Ok((401, String::new())));
         assert!(enviar_fila(&d, &cfg(), &t, &token(), 10).sessao_expirada);
@@ -1229,6 +1260,31 @@ mod tests {
         let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
         assert_eq!(r.resumos_recusados, 1);
         assert!(!p.exists(), "recusa definitiva: sai");
+    }
+
+    #[test]
+    fn resumo_estragado_ou_com_voltas_por_enviar() {
+        let d = fila("resumo-estragado");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        guardar_resumo(&p, &resumo()).unwrap();
+        fechar_sessao(&p).unwrap();
+        // A volta falha (servidor em baixo): o resumo não sai antes dela.
+        let t = Falso::new();
+        t.storage.borrow_mut().push(Ok((503, String::new())));
+        let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
+        assert_eq!(r.resumos, 0);
+        assert!(
+            !t.pedidos
+                .borrow()
+                .iter()
+                .any(|v| v.0.contains("/functions/")),
+            "o resumo nunca vai antes das voltas"
+        );
+        fs::write(p.join("resumo.json"), b"{estragado").unwrap();
+        let r = enviar_fila(&d, &cfg(), &Falso::new(), &token(), 10);
+        assert_eq!((r.enviadas, r.resumos_recusados), (1, 1));
+        assert!(!p.exists());
     }
 
     #[test]
