@@ -42,6 +42,13 @@
   - A confirmar em produção: o widget real (aqui não há rede para a Cloudflare) e o IP visto pelo site (`x-real-ip` da Vercel). Fora da Vercel é preciso um proxy que reescreva o `x-forwarded-for`.
   - Riscos aceites: a função `limite_link` está aberta à chave anon (só hashes; alguém pode encher a tabela até à limpeza diária — passar a credencial de servidor quando houver); quem pedir links para o e-mail de outra pessoa consegue bloqueá-lo no máximo até ao fim da hora (o contador sobe antes de o Auth conferir o CAPTCHA); um token recusado pelo Auth (expirado) mostra "enviado" sem e-mail chegar.
 
+## Duelo, pedais e estilo (Conta A, 20/12, noite; decisões do Claude, o Diogo pode mudar)
+- **3.12 Duelo curva a curva (#232):** página Equipa → Duelo. Migração `20261220010000_duelo.sql` **por aplicar em produção** (depois do merge). Decisões: partilha explícita por equipa, desligada por omissão (só vê quem também partilha; sair e voltar desliga); condição desconhecida fica fora. A RLS que já existe continua a deixar os colegas lerem as sessões, voltas e ficheiros feitos em equipa (como diz a Privacidade): apertar isso é decisão do Diogo. **Parte em pista por fazer**: precisa de frases gravadas (pedidas à coordenadora) e da volta do colega no agente.
+- **3.14 Pedais e volante (#239, empilhado no #232):** cartão na página da sessão. Limites provisórios (na página). Calibração por marca: em preparação.
+- **3.6 Estilo e volta-alvo (#240, empilhado no #239):** página Sessões → O meu estilo. Volta-alvo = melhor volta menos uma parte do caminho até à volta ideal (Kart 40 % … Elite 100 %), em vez do "ganho realista nas curvas onde perde mais" do §4.6. Usa as 50 sessões mais recentes (o alvo pode descer quando sessões antigas saem; os Desafios usam 90 dias). Comparação com pilotos parecidos: em preparação.
+- **Os três leem os ficheiros das voltas no servidor com o zstd do Node (22.15+).** Não verificado: a versão do Node na Vercel. Sem ele, as páginas dizem que não leram a telemetria e registam um aviso.
+- Nesta sessão o merge pela API foi recusado pelo classificador de permissões: os merges ficam com a sessão coordenadora.
+
 ## Feito (no `main`)
 1. Passo 1 — esqueleto e verificações em Windows (#1)
 2. Passo 2 — leitura da telemetria UDP do F1 25 / 2026 Season Pack (#2)
