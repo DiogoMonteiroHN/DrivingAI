@@ -5,7 +5,7 @@ import {
   type Contexto,
   type DadosRegras,
   expandir,
-  limitesObservados,
+  valoresObservados,
   limparMotivo,
   MAX_ALTERACOES,
   type Momento,
@@ -315,35 +315,41 @@ test("pistas: todas com fontes https e ids de jogo únicos", () => {
   }
 });
 
-test("limites observados: só onde não há medidos, e a grelha só tem valores vistos ou entre eles", () => {
-  // O que a base de dados devolve (limites_setup_observados): numeric pode vir em texto.
+test("valores observados: só onde não há limites medidos, e só esses valores passam", () => {
+  // O que a base de dados devolve (valores_setup_observados): numeric pode vir em texto.
   const linhas = [
-    { valor: "asa_frente", minimo: 20, maximo: 25, passo: 2, setups: 6, contas: 3 },
-    { valor: "pneus_psi.fe", minimo: "25.0", maximo: "25.6", passo: "0.2", setups: 6, contas: 3 },
-    { valor: "asa_tras", minimo: 10, maximo: 10, passo: 1 }, // mínimo = máximo: fora
-    { valor: "lastro", minimo: 1, maximo: "x", passo: 1 }, // estragado: fora
-    { valor: "travao_motor", minimo: 0, maximo: 5, passo: 9 }, // passo maior que o intervalo: fora
+    { valor: "asa_frente", valores: [20, 23], contas: 3 },
+    { valor: "pneus_psi.fe", valores: ["25.0", "25.2"], contas: 3 },
+    { valor: "camber_frente", valores: [-3.5, -2.7], contas: 3 },
+    { valor: "asa_tras", valores: [10] }, // um só valor: fora
+    { valor: "lastro", valores: ["x", 2] }, // estragado: fica 1 valor, fora
+    { valor: "combustivel", valores: [10, 20] }, // não se usa
+    { valor: "pressao_pneu_frente_dir", valores: [1, 2] }, // só por pneus_psi
+    { valor: "travao_motor", valores: "50" },
     null, "asa",
   ];
-  const j = limitesObservados(f1, linhas);
+  const j = valoresObservados(f1, linhas);
   const p = (id: string) => j.parametros.find((x) => x.id === id)!;
-  assert.deepEqual([p("asa_frente").min, p("asa_frente").max, p("asa_frente").passo, p("asa_frente").limites], [20, 25, 2, "observados"]);
-  assert.equal(p("pressao_pneu_frente_esq").passo, 0.2);
-  for (const id of ["asa_tras", "lastro", "travao_motor", "combustivel"]) assert.equal(p(id).min, undefined, id);
+  assert.deepEqual([p("asa_frente").valores, p("asa_frente").limites], [[20, 23], "observados"]);
+  assert.deepEqual(p("pressao_pneu_frente_esq").valores, [25, 25.2]);
+  assert.deepEqual(p("camber_frente").valores, [-3.5, -2.7]);
+  for (const id of ["asa_tras", "lastro", "combustivel", "pressao_pneu_frente_dir", "travao_motor"]) {
+    assert.equal(p(id).valores, undefined, id);
+  }
   // Os dados originais não mudam.
-  assert.equal(f1.parametros.find((x) => x.id === "asa_frente")!.min, undefined);
-  // Validar com eles: 22 passa (na grelha), 21 não (fora do passo), 27 não (fora do visto).
+  assert.equal(f1.parametros.find((x) => x.id === "asa_frente")!.valores, undefined);
+  // Validar: 23 passa; 22 (entre os dois) e 1000 não; sem valores, sem limites.
   const m = ok(base);
   const v = (parametro: string, para: number) => validarAlteracoes([{ parametro, para, motivo: "x" }], m, j);
-  assert.equal(v("asa_frente", 22).aceites.length, 1);
-  assert.equal(v("asa_frente", 21).rejeitadas[0].motivo, "fora_do_passo");
-  assert.equal(v("asa_frente", 27).rejeitadas[0].motivo, "fora_dos_limites");
-  assert.equal(v("pressao_pneu_frente_esq", 25.4).aceites.length, 1);
+  assert.equal(v("asa_frente", 23).aceites.length, 1);
+  assert.equal(v("asa_frente", 22).rejeitadas[0].motivo, "fora_dos_limites");
+  assert.equal(v("asa_frente", 1000).rejeitadas[0].motivo, "fora_dos_limites");
+  assert.equal(v("camber_frente", -2.7).aceites.length, 1);
   assert.equal(v("asa_tras", 12).rejeitadas[0].motivo, "sem_limites");
-  // Limites medidos (no YAML) mandam sobre os observados.
+  // Qualquer limite medido (mesmo incompleto) manda sobre o observado.
   const medido = structuredClone(f1);
-  Object.assign(medido.parametros.find((x) => x.id === "asa_frente")!, { min: 0, max: 50, passo: 1 });
-  const jm = limitesObservados(medido, linhas).parametros.find((x) => x.id === "asa_frente")!;
-  assert.deepEqual([jm.min, jm.max, jm.limites], [0, 50, "medidos"]);
-  assert.deepEqual(limitesObservados(f1, "nada").parametros.filter((x) => x.min !== undefined), []);
+  Object.assign(medido.parametros.find((x) => x.id === "asa_frente")!, { min: 0, max: 50 });
+  const jm = valoresObservados(medido, linhas).parametros.find((x) => x.id === "asa_frente")!;
+  assert.deepEqual([jm.min, jm.max, jm.valores, jm.limites], [0, 50, undefined, "medidos"]);
+  assert.deepEqual(valoresObservados(f1, "nada").parametros.filter((x) => x.valores), []);
 });

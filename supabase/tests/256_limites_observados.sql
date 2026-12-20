@@ -1,4 +1,4 @@
--- Limites observados (3.2): agregados dos setups reais, só com amostras suficientes.
+-- Valores observados (3.2): só os que pelo menos 3 contas usaram, do mesmo jogo, carro e época.
 \set ON_ERROR_STOP on
 
 create function pg_temp.negado(q text) returns boolean language plpgsql as $$
@@ -22,25 +22,30 @@ insert into public.sessions (id, user_id, jogo, ano_regras, pista, carro, tipo_s
   ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000d1', 'f1-25', 2026, 'pista:5', 'f1', 'treino'),
   ('00000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000d2', 'f1-25', 2026, 'pista:5', 'f1', 'treino'),
   ('00000000-0000-0000-0000-0000000000f3', '00000000-0000-0000-0000-0000000000d3', 'f1-25', 2026, 'pista:5', 'f1', 'treino'),
-  ('00000000-0000-0000-0000-0000000000f4', '00000000-0000-0000-0000-0000000000d3', 'iracing', 2026, 'pista:5', 'f1', 'treino');
--- 6 voltas de 3 contas: asa_frente 20, 23, 25, 20, 23, 25 (passo visto 2); travao_motor sempre
--- 50 (um só valor: sem passo); lastro só numa conta (poucas contas); pressões aninhadas.
-insert into public.laps (session_id, user_id, numero, tempo_ms, valida, setup) values
-  ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000d1', 1, 90000, true,
-   '{"asa_frente": 20, "travao_motor": 50, "lastro": 3, "pneus_psi": {"fe": 25.0, "te": 22.5}}'),
-  ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000d1', 2, 90000, true,
-   '{"asa_frente": 23, "travao_motor": 50, "lastro": 5, "pneus_psi": {"fe": 25.4, "te": 22.5}}'),
-  ('00000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000d2', 1, 90000, true,
-   '{"asa_frente": 25, "travao_motor": 50, "pneus_psi": {"fe": 25.2, "te": 22.5}}'),
-  ('00000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000d2', 2, 90000, true,
-   '{"asa_frente": 20, "travao_motor": 50, "pneus_psi": {"fe": 25.0, "te": 22.5}}'),
-  ('00000000-0000-0000-0000-0000000000f3', '00000000-0000-0000-0000-0000000000d3', 1, 90000, true,
-   '{"asa_frente": 23, "travao_motor": 50, "pneus_psi": {"fe": 25.6, "te": 22.5}}'),
-  ('00000000-0000-0000-0000-0000000000f3', '00000000-0000-0000-0000-0000000000d3', 2, 90000, true,
-   '{"asa_frente": 25, "travao_motor": 50, "pneus_psi": {"fe": 25.0, "te": 22.5}}'),
-  -- Outro jogo não conta.
-  ('00000000-0000-0000-0000-0000000000f4', '00000000-0000-0000-0000-0000000000d3', 1, 90000, true,
-   '{"asa_frente": 99}');
+  -- Outro carro e outra época não contam.
+  ('00000000-0000-0000-0000-0000000000f4', '00000000-0000-0000-0000-0000000000d1', 'f1-25', 2026, 'pista:5', 'f2', 'treino'),
+  ('00000000-0000-0000-0000-0000000000f5', '00000000-0000-0000-0000-0000000000d2', 'f1-25', 2025, 'pista:5', 'f1', 'treino');
+
+-- As 3 contas usam asa 20 e 23, camber -3.5 e -2.7, pressão da frente esq. 25.0 e 25.2.
+-- A asa 25 só 2 contas; a d1 manda ainda asa 1000 (de propósito) e uma chave de topo
+-- pressao_pneu_frente_esq; a d3 manda pneus_psi como número; travao_motor só com um valor.
+insert into public.laps (session_id, user_id, numero, tempo_ms, valida, setup)
+select s.id, s.user_id, n, 90000, true, j::jsonb
+  from (values
+    ('00000000-0000-0000-0000-0000000000f1'::uuid, 1, '{"asa_frente": 20, "camber_frente": -3.5, "travao_motor": 50, "pneus_psi": {"fe": 25.0}}'),
+    ('00000000-0000-0000-0000-0000000000f1'::uuid, 2, '{"asa_frente": 23, "camber_frente": -2.7, "travao_motor": 50, "pneus_psi": {"fe": 25.2}}'),
+    ('00000000-0000-0000-0000-0000000000f1'::uuid, 3, '{"asa_frente": 25}'),
+    ('00000000-0000-0000-0000-0000000000f1'::uuid, 4, '{"asa_frente": 1000, "pressao_pneu_frente_esq": 99}'),
+    ('00000000-0000-0000-0000-0000000000f2'::uuid, 1, '{"asa_frente": 20, "camber_frente": -3.5, "travao_motor": 50, "pneus_psi": {"fe": 25.0}}'),
+    ('00000000-0000-0000-0000-0000000000f2'::uuid, 2, '{"asa_frente": 23, "camber_frente": -2.7, "pneus_psi": {"fe": 25.2}}'),
+    ('00000000-0000-0000-0000-0000000000f2'::uuid, 3, '{"asa_frente": 25}'),
+    ('00000000-0000-0000-0000-0000000000f3'::uuid, 1, '{"asa_frente": 20, "camber_frente": -3.5, "travao_motor": 50, "pneus_psi": {"fe": 25.0}}'),
+    ('00000000-0000-0000-0000-0000000000f3'::uuid, 2, '{"asa_frente": 23, "camber_frente": -2.7, "pneus_psi": {"fe": 25.2}}'),
+    ('00000000-0000-0000-0000-0000000000f3'::uuid, 3, '{"asa_frente": 21, "pneus_psi": 7}'),
+    ('00000000-0000-0000-0000-0000000000f4'::uuid, 1, '{"asa_frente": 30}'),
+    ('00000000-0000-0000-0000-0000000000f5'::uuid, 1, '{"asa_frente": 30}')
+  ) as d(sid, n, j)
+  join public.sessions s on s.id = d.sid;
 
 do $$ begin
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d1', true);
@@ -51,27 +56,27 @@ do $$
 declare
   r record;
 begin
-  select * into r from public.limites_setup_observados('f1-25') where valor = 'asa_frente';
-  assert (r.minimo, r.maximo, r.passo, r.setups, r.contas) = (20, 25, 2, 6, 3), 'asa_frente: ' || r::text;
-  select * into r from public.limites_setup_observados('f1-25') where valor = 'pneus_psi.fe';
-  assert (r.minimo, r.maximo, r.passo) = (25.0, 25.6, 0.2), 'pneus_psi.fe: ' || r::text;
-  assert not exists (select 1 from public.limites_setup_observados('f1-25') where valor = 'travao_motor'),
-    'um só valor visto: sem passo';
-  assert not exists (select 1 from public.limites_setup_observados('f1-25') where valor = 'pneus_psi.te'),
-    'um só valor visto (aninhado)';
-  assert not exists (select 1 from public.limites_setup_observados('f1-25') where valor = 'lastro'),
-    'poucos setups e uma só conta';
-  assert (select count(*) from public.limites_setup_observados('iracing')) = 0, 'outro jogo: poucas amostras';
-  -- O piloto continua sem ler os setups dos outros.
-  assert (select count(*) from public.lap_setups) = 2, 'só os seus';
+  select * into r from public.valores_setup_observados('f1-25', 'f1', 2026) where valor = 'asa_frente';
+  assert r.valores = array[20, 23]::numeric[] and r.contas = 3,
+    'só valores de 3 contas (nem o 25 de 2 contas, nem o 1000 de uma, nem o 30 de outro carro/época): ' || r::text;
+  select * into r from public.valores_setup_observados('f1-25', 'f1', 2026) where valor = 'camber_frente';
+  assert r.valores = array[-3.5, -2.7]::numeric[], 'negativos: ' || r::text;
+  select * into r from public.valores_setup_observados('f1-25', 'f1', 2026) where valor = 'pneus_psi.fe';
+  assert r.valores = array[25.0, 25.2]::numeric[], 'pressões aninhadas: ' || r::text;
+  assert not exists (select 1 from public.valores_setup_observados('f1-25', 'f1', 2026) where valor = 'travao_motor'),
+    'um só valor: nada a escolher';
+  assert not exists (select 1 from public.valores_setup_observados('f1-25', 'f1', 2026) where valor = 'pressao_pneu_frente_esq'),
+    'chave de topo de uma conta só';
+  assert (select count(*) from public.valores_setup_observados('f1-25', 'f2', 2026)) = 0;
+  assert (select count(*) from public.lap_setups) = 5, 'o piloto continua a ler só os seus (4 + 1 de outro carro)';
 end $$;
 reset role;
 
 set local role anon;
 do $$ begin
-  assert pg_temp.negado($q$select * from public.limites_setup_observados('f1-25')$q$), 'sem sessão: não';
+  assert pg_temp.negado($q$select * from public.valores_setup_observados('f1-25', 'f1', 2026)$q$), 'sem sessão: não';
 end $$;
 reset role;
 rollback;
 
-select 'Limites observados: todos os testes passaram' as resultado;
+select 'Valores observados: todos os testes passaram' as resultado;

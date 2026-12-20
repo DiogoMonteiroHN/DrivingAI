@@ -1,49 +1,52 @@
--- Engenheiro de setup (3.2, parte 1): limites provisórios de cada valor do setup a partir dos
--- setups reais que a app envia com as voltas (lap_setups). Decisão do Diogo (20/12): até se
--- medirem os limites no jogo, o servidor só aceita sugestões dentro do que já se viu.
+-- Engenheiro de setup (3.2, parte 1): valores do setup que a IA pode sugerir enquanto os
+-- limites do F1 25 não forem medidos no jogo (decisão do Diogo, 20/12): só os valores que pelo
+-- menos 3 contas diferentes usaram nos setups reais que a app envia (lap_setups).
 --
--- Porque é seguro: os valores que o jogo aceita são múltiplos do passo verdadeiro a partir do
--- mínimo, e a diferença entre dois valores vistos também é; tomar como passo a menor diferença
--- vista dá uma grelha mais apertada que a do jogo, só com valores que existem (entre o mínimo
--- e o máximo vistos).
+-- Porquê valores e não um intervalo: a coluna é escrita pela app de cada piloto, por isso um
+-- valor visto numa só conta (um erro, ou de propósito) não pode alargar o que se sugere a todos;
+-- um valor usado por 3 contas existe no jogo e não identifica ninguém. Também evita adivinhar o
+-- passo (a app arredonda a 2 casas).
 --
--- Privacidade: só devolve agregados (mínimo, máximo, passo, quantos), e só de valores vistos
--- em pelo menos 5 setups de pelo menos 3 contas. Nunca o setup de ninguém.
-create function public.limites_setup_observados(p_jogo text)
-returns table (valor text, minimo numeric, maximo numeric, passo numeric, setups int, contas int)
+-- Só do mesmo jogo, carro e época, das sessões dos últimos 180 dias (o trabalho não cresce
+-- sem fim). Nunca o setup de ninguém: só valores partilhados por várias contas.
+create function public.valores_setup_observados(p_jogo text, p_carro text, p_ano int)
+returns table (valor text, valores numeric[], contas int)
 language sql stable security definer set search_path = '' as $$
-  with folhas as (
-    -- Valores numéricos do setup, com os sub-valores (ex.: pneus_psi.fe) como "chave.sub".
-    select ls.user_id, ls.lap_id, e.key as valor, (e.value #>> '{}')::numeric as v
+  with base as (
+    select ls.user_id, ls.setup
       from public.lap_setups ls
       join public.laps l on l.id = ls.lap_id
       join public.sessions s on s.id = l.session_id
-      cross join lateral jsonb_each(ls.setup) e
-     where s.jogo = p_jogo and jsonb_typeof(e.value) = 'number'
+     where s.jogo = p_jogo and s.carro = p_carro and s.ano_regras = p_ano
+       and s.created_at > now() - interval '180 days'
+  ),
+  folhas as (
+    -- Valores numéricos de topo, e os das pressões (pneus_psi.fe…) como "chave.sub".
+    select b.user_id, e.key as valor, (e.value #>> '{}')::numeric as v
+      from base b
+      cross join lateral jsonb_each(b.setup) e
+     where jsonb_typeof(e.value) = 'number'
     union all
-    select ls.user_id, ls.lap_id, e.key || '.' || f.key, (f.value #>> '{}')::numeric
-      from public.lap_setups ls
-      join public.laps l on l.id = ls.lap_id
-      join public.sessions s on s.id = l.session_id
-      cross join lateral jsonb_each(ls.setup) e
-      cross join lateral jsonb_each(e.value) f
-     where s.jogo = p_jogo and jsonb_typeof(e.value) = 'object' and jsonb_typeof(f.value) = 'number'
+    select b.user_id, 'pneus_psi.' || f.key, (f.value #>> '{}')::numeric
+      from base b
+      cross join lateral jsonb_each(
+        case when jsonb_typeof(b.setup -> 'pneus_psi') = 'object' then b.setup -> 'pneus_psi' else '{}'::jsonb end
+      ) f
+     where jsonb_typeof(f.value) = 'number'
   ),
-  distintos as (
-    select distinct valor, v from folhas
-  ),
-  diferencas as (
-    select valor, v - lag(v) over (partition by valor order by v) as d from distintos
-  ),
-  passos as (
-    select valor, min(d) as passo from diferencas where d > 0.000001 group by valor
+  partilhados as (
+    -- Cada valor conta só se pelo menos 3 contas o usaram.
+    select valor, v, count(distinct user_id) as contas
+      from folhas
+     group by valor, v
+    having count(distinct user_id) >= 3
   )
-  select f.valor, min(f.v), max(f.v), p.passo, count(distinct f.lap_id)::int, count(distinct f.user_id)::int
-    from folhas f
-    join passos p on p.valor = f.valor
-   group by f.valor, p.passo
-  having count(distinct f.lap_id) >= 5 and count(distinct f.user_id) >= 3
-   order by f.valor
+  select valor, array_agg(v order by v), min(contas)::int
+    from partilhados
+   group by valor
+  -- Com um só valor não há escolha a fazer.
+  having count(*) >= 2
+   order by valor
 $$;
-revoke execute on function public.limites_setup_observados(text) from public, anon;
-grant execute on function public.limites_setup_observados(text) to authenticated;
+revoke execute on function public.valores_setup_observados(text, text, int) from public, anon;
+grant execute on function public.valores_setup_observados(text, text, int) to authenticated;

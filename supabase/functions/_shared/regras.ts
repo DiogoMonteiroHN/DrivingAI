@@ -35,9 +35,11 @@ export interface Parametro {
   min?: number;
   max?: number;
   passo?: number;
-  /** De onde vêm os limites: medidos no jogo (no YAML) ou observados nos setups reais
-   *  (provisórios, `limitesObservados`). */
+  /** De onde vêm os limites: medidos no jogo (no YAML), ou só os valores observados nos
+   *  setups reais (provisórios, `valoresObservados`). */
   limites?: "medidos" | "observados";
+  /** Com `limites: "observados"`: os únicos valores que se podem sugerir. */
+  valores?: number[];
 }
 export interface Jogo {
   jogo: string;
@@ -384,32 +386,35 @@ const PNEUS_APP: Record<string, string> = {
   "pneus_psi.fe": "pressao_pneu_frente_esq",
   "pneus_psi.fd": "pressao_pneu_frente_dir",
 };
+/** Fora dos valores observados: o combustível (não se sabe se a app envia o do setup ou o do
+ *  carro agora) e as pressões com o nome das regras (só chegam por `pneus_psi`). */
+const FORA_DOS_OBSERVADOS = new Set(["combustivel", ...Object.values(PNEUS_APP)]);
+const MAX_VALORES = 200;
 
 /**
- * Limites provisórios a partir dos setups reais (`limites_setup_observados` na base de dados:
- * mínimo, máximo e a menor diferença vista entre dois valores, só com amostras de várias
- * contas). Só se aplicam a parâmetros sem limites medidos no jogo. Decisão do Diogo (20/12):
- * até se medirem, a IA só pode sugerir valores dentro do que já se viu — uma grelha mais
- * apertada que a do jogo, só com valores que existem. Linhas estragadas ficam de fora.
+ * Valores provisórios a partir dos setups reais (`valores_setup_observados` na base de dados:
+ * só os valores que pelo menos 3 contas usaram, do mesmo jogo, carro e época). Só para
+ * parâmetros sem nenhum limite medido no jogo. Decisão do Diogo (20/12): até se medirem, a IA
+ * só pode sugerir valores que existem no jogo. Linhas estragadas ficam de fora.
  */
-export function limitesObservados(jogo: Jogo, linhas: unknown): Jogo {
+export function valoresObservados(jogo: Jogo, linhas: unknown): Jogo {
   const num = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN);
-  const vistos = new Map<string, { min: number; max: number; passo: number }>();
+  const vistos = new Map<string, number[]>();
   for (const x of Array.isArray(linhas) ? linhas.slice(0, 200) : []) {
     if (!x || typeof x !== "object") continue;
     const o = x as Record<string, unknown>;
-    if (typeof o.valor !== "string") continue;
+    if (typeof o.valor !== "string" || FORA_DOS_OBSERVADOS.has(o.valor) || !Array.isArray(o.valores)) continue;
     const id = Object.hasOwn(PNEUS_APP, o.valor) ? PNEUS_APP[o.valor] : o.valor;
-    const [min, max, passo] = [num(o.minimo), num(o.maximo), num(o.passo)];
-    if (![min, max, passo].every(Number.isFinite) || !(min < max) || !(passo > 0) || passo > max - min) continue;
-    vistos.set(id, { min, max, passo });
+    const vs = [...new Set(o.valores.slice(0, MAX_VALORES).map(num).filter(Number.isFinite))].sort((a, b) => a - b);
+    if (vs.length >= 2) vistos.set(id, vs);
   }
   return {
     ...jogo,
     parametros: jogo.parametros.map((p) => {
-      if (p.min !== undefined && p.max !== undefined && p.passo !== undefined) return { ...p, limites: "medidos" as const };
+      // Qualquer limite medido manda (mesmo incompleto): nunca se alarga com o observado.
+      if (p.min !== undefined || p.max !== undefined || p.passo !== undefined) return { ...p, limites: "medidos" as const };
       const v = vistos.get(p.id);
-      return v ? { ...p, ...v, limites: "observados" as const } : { ...p };
+      return v ? { ...p, limites: "observados" as const, valores: v } : { ...p };
     }),
   };
 }
@@ -482,7 +487,14 @@ export function validarAlteracoes(
       rejeita("sem_mudanca");
       continue;
     }
-    if (p.min !== undefined && p.max !== undefined && p.passo !== undefined) {
+    if (p.limites === "observados" && Array.isArray(p.valores) && p.valores.length > 0) {
+      // Provisório: só valores que várias contas já usaram no jogo.
+      const para = o.para as number; // já verificado como número finito
+      if (!p.valores.some((v) => Math.abs(v - para) <= EPS)) {
+        rejeita("fora_dos_limites");
+        continue;
+      }
+    } else if (p.min !== undefined && p.max !== undefined && p.passo !== undefined) {
       if (o.para < p.min - EPS || o.para > p.max + EPS) {
         rejeita("fora_dos_limites");
         continue;
