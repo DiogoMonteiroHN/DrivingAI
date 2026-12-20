@@ -1,7 +1,8 @@
 import { HTML_LANG, type Locale, SEP_DECIMAL } from "@/i18n/config";
 import type { getDictionary } from "@/i18n/dictionaries";
 import { type Linha, nomePeriodo, type Periodo } from "@/lib/progresso";
-import { diferenca, idPista, tempoVolta } from "@/lib/tempos";
+import { rotuloPista } from "@/lib/pistas";
+import { diferenca, tempoVolta } from "@/lib/tempos";
 
 type Dic = Awaited<ReturnType<typeof getDictionary>>;
 
@@ -10,10 +11,7 @@ export function TabelaProgresso({ linhas, periodo, lang, d }: { linhas: Linha[];
   const t = d.conta.progresso;
   const sep = SEP_DECIMAL[lang];
   const condicoes = t.condicoes as Record<string, string>;
-  const pista = (p: string) => {
-    const id = idPista(p);
-    return id === null ? p : d.conta.sessoes.pistaId.replace("{id}", String(id));
-  };
+  const pista = (p: string) => rotuloPista(p, d.conta.sessoes.pistaId, lang);
   // Só com mais de um carro (hoje a app envia sempre o mesmo id).
   const comCarro = new Set(linhas.map((l) => l.carro)).size > 1;
   const quando = (inicio: string) => nomePeriodo(periodo, inicio, HTML_LANG[lang], t.semanaDe);
