@@ -14,7 +14,15 @@ begin
 exception when others then
   return true;
 end $$;
-grant execute on function pg_temp.as_user(uuid), pg_temp.fails(text) to public;
+-- Falha por falta de permissão (e não por outro erro qualquer, ex.: a tabela não existir).
+create function pg_temp.negado(q text) returns boolean language plpgsql as $$
+begin
+  execute q;
+  return false;
+exception when insufficient_privilege then
+  return true;
+end $$;
+grant execute on function pg_temp.as_user(uuid), pg_temp.fails(text), pg_temp.negado(text) to public;
 
 begin;
 insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000f1'), ('00000000-0000-0000-0000-0000000000f2');
@@ -57,9 +65,13 @@ begin
   assert (public.minhas_novidades() ->> 'por_ler')::int = 0;
   assert pg_temp.fails($q$select public.marcar_modulo_visto('outra-coisa')$q$);
   -- Pilotos não escrevem avisos nem chamam a função interna.
-  assert pg_temp.fails($q$insert into public.avisos (user_id, tipo, modulo) values ('00000000-0000-0000-0000-0000000000f1', 'pc_ligado', 'pcs')$q$);
-  assert pg_temp.fails($q$select public.criar_aviso('00000000-0000-0000-0000-0000000000f2', 'pc_ligado', 'pcs', '{}')$q$);
-  assert pg_temp.fails($q$update public.avisos set lido_em = null$q$);
+  assert pg_temp.negado($q$insert into public.avisos (user_id, tipo, modulo) values ('00000000-0000-0000-0000-0000000000f1', 'pc_ligado', 'pcs')$q$);
+  assert pg_temp.negado($q$select public.criar_aviso('00000000-0000-0000-0000-0000000000f2', 'pc_ligado', 'pcs', '{}')$q$);
+  assert pg_temp.negado($q$update public.avisos set lido_em = null$q$);
+  assert pg_temp.negado($q$select * from public.modulos_vistos$q$);
+  assert pg_temp.negado($q$insert into public.modulos_vistos (user_id, modulo) values ('00000000-0000-0000-0000-0000000000f1', 'pcs')$q$);
+  -- O aviso de PC ligado não traz o país nem a versão (a lista de PCs pede 2FA).
+  assert (select dados from public.avisos where tipo = 'pc_ligado') = '{}'::jsonb;
 end $$;
 reset role;
 
@@ -69,14 +81,44 @@ do $$ begin
   assert (select count(*) from public.avisos) = 0;
   assert (public.minhas_novidades() -> 'modulos' ->> 'equipa')::int = 0;
   -- Marcar lidos os avisos de outro não faz nada.
-  perform public.marcar_avisos_lidos(array[1, 2, 3]::bigint[]);
+  perform public.marcar_avisos_lidos(array(select generate_series(1, 100)::bigint));
 end $$;
 reset role;
+
+-- Sair e voltar à equipa: avisa os colegas uma vez por hora, nunca o próprio.
+update public.avisos set lido_em = null where user_id = '00000000-0000-0000-0000-0000000000f1';
+update public.team_members set left_at = now() where user_id = '00000000-0000-0000-0000-0000000000f2';
+update public.team_members set left_at = null where user_id = '00000000-0000-0000-0000-0000000000f2';
+update public.team_members set left_at = now() where user_id = '00000000-0000-0000-0000-0000000000f2';
+update public.team_members set left_at = null where user_id = '00000000-0000-0000-0000-0000000000f2';
+do $$ begin
+  assert (select count(*) from public.avisos where user_id = '00000000-0000-0000-0000-0000000000f1' and tipo = 'equipa_entrou') = 1,
+    'sair e voltar não repete o aviso';
+  assert (select count(*) from public.avisos where user_id = '00000000-0000-0000-0000-0000000000f2') = 0;
+end $$;
+
+-- O Ivo continua com os seus avisos por ler (a Lia não os marcou).
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f1');
+do $$ begin
+  assert (public.minhas_novidades() ->> 'por_ler')::int = 3, (public.minhas_novidades())::text;
+end $$;
+reset role;
+
+-- Guarda só os 100 avisos mais recentes por piloto.
+do $$ declare i int;
+begin
+  for i in 1..105 loop
+    perform public.criar_aviso('00000000-0000-0000-0000-0000000000f2', 'pc_ligado', 'pcs', '{}');
+  end loop;
+  assert (select count(*) from public.avisos where user_id = '00000000-0000-0000-0000-0000000000f2') = 100;
+end $$;
 
 -- Sem sessão: nada.
 select pg_temp.as_user(null);
 do $$ begin
-  assert pg_temp.fails($q$select public.minhas_novidades()$q$);
+  assert pg_temp.negado($q$select public.minhas_novidades()$q$);
+  assert pg_temp.negado($q$select public.marcar_modulo_visto('pcs')$q$);
+  assert pg_temp.negado($q$select public.marcar_avisos_lidos('{1}')$q$);
 end $$;
 reset role;
 rollback;

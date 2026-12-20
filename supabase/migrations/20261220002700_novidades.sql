@@ -55,12 +55,12 @@ end $$;
 create trigger licenses_aviso after insert or update of nivel on public.licenses
   for each row execute function public.aviso_licenca();
 
--- Um PC novo ficou ligado à conta.
+-- Um PC novo ficou ligado à conta. Sem país nem versão: a lista de PCs só se vê com o 2FA
+-- desta sessão (desligar_com_2fa), e o aviso não pode contornar isso.
 create function public.aviso_pc() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  perform public.criar_aviso(new.user_id, 'pc_ligado', 'pcs',
-    jsonb_strip_nulls(jsonb_build_object('pais', new.pais, 'versao', new.versao_app)));
+  perform public.criar_aviso(new.user_id, 'pc_ligado', 'pcs', '{}');
   return null;
 end $$;
 create trigger app_dispositivos_aviso after insert on public.app_dispositivos
@@ -76,10 +76,19 @@ begin
   if tg_op = 'UPDATE' and not (old.left_at is not null and new.left_at is null) then
     return null;
   end if;
+  -- Ordem fixa (trancas sempre pela mesma ordem); sem repetir o mesmo aviso na mesma hora
+  -- (sair e voltar várias vezes não enche o sino nem empurra os outros avisos para fora).
   for m in select tm.user_id from public.team_members tm
            where tm.team_id = new.team_id and tm.left_at is null and tm.user_id <> new.user_id
+           order by tm.user_id
   loop
-    perform public.criar_aviso(m.user_id, 'equipa_entrou', 'equipa', jsonb_build_object('nome', nome));
+    if not exists (
+      select 1 from public.avisos a
+      where a.user_id = m.user_id and a.tipo = 'equipa_entrou' and a.dados ->> 'nome' = nome
+        and a.criado_em > now() - interval '1 hour'
+    ) then
+      perform public.criar_aviso(m.user_id, 'equipa_entrou', 'equipa', jsonb_build_object('nome', nome));
+    end if;
   end loop;
   return null;
 end $$;
@@ -133,8 +142,11 @@ begin
        join public.team_members eu on eu.team_id = o.team_id and eu.user_id = u and eu.left_at is null
        where o.user_id <> u and o.left_at is null
          and o.joined_at > greatest(eu.joined_at, coalesce((desde ->> 'equipa')::timestamptz, now() - interval '7 days'))) as equipa,
-    (select count(*) from public.app_dispositivos d where d.user_id = u
-       and d.ligado_em > coalesce((desde ->> 'pcs')::timestamptz, now() - interval '7 days')) as pcs,
+    -- Os PCs só contam com o 2FA desta sessão (como a lista de PCs).
+    (case when public.falta_2fa() then 0 else
+       (select count(*) from public.app_dispositivos d where d.user_id = u
+         and d.ligado_em > coalesce((desde ->> 'pcs')::timestamptz, now() - interval '7 days'))
+     end) as pcs,
     (case when public.is_super_admin() then
        (select count(*) from public.crash_reports c
          where c.created_at > coalesce((desde ->> 'admin')::timestamptz, now() - interval '7 days'))
