@@ -31,11 +31,11 @@ export const es: TextosLegais = {
         t: "3. El servicio",
         p: [
           [
-            "Una aplicación para Windows que lee la telemetría que publican los juegos compatibles (hoy, F1 25) y te da indicaciones por voz mientras conduces, con una pantalla en directo que solo funciona en tu PC.",
+            "Una app para Windows que lee la telemetría que publican los juegos compatibles (hoy, F1 25) y te da indicaciones por voz mientras conduces, con una pantalla en directo que solo funciona en tu PC.",
             "Una web con tus sesiones, vueltas, curva a curva, desafíos, programas de entrenamiento, licencia del piloto, biblioteca de reglajes de la comunidad y, en los planes de pago, el debrief con el ingeniero.",
           ],
           "LapsMate es una herramienta de entrenamiento para simuladores. Las indicaciones son sugerencias: tú eres responsable de tu conducción, de tu equipo y de cumplir las normas de cada juego, servidor o liga.",
-          "La aplicación nunca lee ni modifica la memoria de los juegos: solo usa la telemetría que publican.",
+          "La app nunca lee ni modifica la memoria de los juegos: solo usa la telemetría que publican.",
           "No estamos afiliados a Formula One Group, la FIA, EA, iRacing, Kunos Simulazioni ni a otros titulares. Los nombres de los juegos solo sirven para indicar compatibilidad.",
         ],
       },
@@ -54,14 +54,14 @@ export const es: TextosLegais = {
         t: "5. Planes y pagos",
         p: [
           "El plan gratuito está disponible. Los planes de pago (Pro y Equipo) y los pagos todavía no están abiertos.",
-          "Antes de que se abran, estas Condiciones se actualizarán con los precios, la renovación, la cancelación y tu derecho de desistimiento de 14 días, y tendrás que aceptarlas antes de pagar.",
+          "Antes de que se abran, estas Condiciones se actualizarán con los precios, la renovación, la cancelación y tu derecho de desistimiento (14 días en la Unión Europea; 7 días en Brasil), y tendrás que aceptarlas antes de pagar.",
         ],
       },
       {
         t: "6. El ingeniero con inteligencia artificial",
         p: [
           "El debrief de la web usa un modelo de inteligencia artificial para responder. Las respuestas se generan automáticamente a partir de los datos de tus sesiones y pueden ser erróneas: comprueba las sugerencias de reglaje en pista antes de fiarte de ellas.",
-          "Las indicaciones en pista las dan reglas de la aplicación, a partir de la telemetría, y también pueden equivocarse.",
+          "Las indicaciones en pista las dan reglas de la app, a partir de la telemetría, y también pueden equivocarse.",
         ],
       },
       {
@@ -74,7 +74,7 @@ export const es: TextosLegais = {
         t: "8. Lo que compartes",
         p: [
           "Los reglajes que compartes en la biblioteca y la tarjeta pública de tu licencia (si la activas) siguen siendo tuyos. Nos das una licencia gratuita para mostrarlos en el servicio, con tu nombre público, mientras estén compartidos.",
-          "Puedes retirar un reglaje compartido o hacer privada la licencia en cualquier momento.",
+          "Puedes retirar un reglaje compartido o hacer privada la licencia en cualquier momento. Quien ya haya copiado los valores de un reglaje los conserva aunque lo retires. Lo que queda público está en la sección 4 de la Política de privacidad.",
         ],
       },
       {
@@ -83,7 +83,7 @@ export const es: TextosLegais = {
       },
       {
         t: "10. Software y marca",
-        p: ["El código de la aplicación está publicado con la licencia FSL-1.1-ALv2. El nombre LapsMate, el logotipo y la identidad visual son nuestros. El servicio en la nube es nuestro."],
+        p: ["El código de la app está publicado con la licencia FSL-1.1-ALv2. El nombre LapsMate, el logotipo y la identidad visual son nuestros. El servicio en la nube es nuestro. [POR CONFIRMAR con el abogado: titular de los derechos de autor del código.]"],
       },
       {
         t: "11. Disponibilidad",
@@ -104,7 +104,12 @@ export const es: TextosLegais = {
         t: "14. Ley aplicable y litigios",
         p: [
           "Estas Condiciones se rigen por la ley portuguesa, sin perjuicio de las normas que te protegen como consumidor en el país donde vives.",
-          "En caso de litigio de consumo, puedes acudir a una entidad de resolución alternativa de litigios: {RAL}. En España también puedes acudir a las juntas arbitrales de consumo.",
+          "En caso de litigio de consumo, puedes acudir a una entidad de resolución alternativa de litigios: {RAL}.",
+          [
+            "En España: las juntas arbitrales de consumo.",
+            "En Portugal: el Libro de Reclamaciones Electrónico (www.livroreclamacoes.pt) y www.consumidor.gov.pt.",
+            "En Brasil: consumidor.gov.br y el Procon de tu estado.",
+          ],
         ],
       },
     ],
@@ -119,13 +124,13 @@ export const es: TextosLegais = {
         t: "2. Qué datos guardamos",
         p: [
           [
-            "Cuenta: tu correo (para entrar con un enlace), nombre, apellido, fecha de nacimiento (para confirmar que tienes 16 años; no se puede cambiar después), nombre público, idioma y dirección (país, calle, número, complemento, código postal, localidad y provincia). La dirección sirve para confirmar que estás en un país donde el servicio está disponible.",
-            "Sesiones enviadas por la aplicación, si conectas la cuenta: juego, circuito, coche, tipo de sesión y condiciones; por vuelta, los tiempos, los sectores, si es válida, los microsectores y la trazada; un archivo por vuelta con la distancia, el tiempo, la velocidad, el acelerador, el freno, el volante y la marcha; medidas por curva; el reglaje del coche; y un resumen de la sesión (kilómetros, incidentes, contactos, salidas de pista, accidentes, sanciones, vueltas anuladas y número de rivales).",
-            "Preferencias del ingeniero (cuándo y cómo habla) y los PC conectados a la cuenta (país aproximado, versión de la aplicación y fecha).",
+            "Cuenta: tu correo (para entrar con un enlace), nombre, apellido, fecha de nacimiento (para confirmar que tienes 16 años; no se puede cambiar después), nombre público, idioma, dirección (país, calle, número, complemento, código postal, localidad y provincia) y la versión y la fecha en que aceptaste las Condiciones y la Política de privacidad. La dirección sirve para confirmar que estás en un país donde el servicio está disponible. [POR CONFIRMAR con el abogado: finalidad de la dirección completa (calle y número).]",
+            "Sesiones enviadas por la app, si vinculas la cuenta: juego, circuito, coche, tipo de sesión y condiciones; por vuelta, los tiempos, los sectores, si es válida, los microsectores y la trazada; un archivo por vuelta con la distancia, el tiempo, la velocidad, el acelerador, el freno, el volante y la marcha; medidas por curva; el reglaje del coche; y un resumen de la sesión (kilómetros, incidentes, contactos, salidas de pista, accidentes, sanciones, vueltas anuladas y número de rivales).",
+            "Preferencias del ingeniero (cuándo y cómo habla) y los PC vinculados a la cuenta (país aproximado, versión de la app y fecha).",
             "Debrief: los mensajes que escribes al ingeniero, sus respuestas y las decisiones acordadas.",
             "Peticiones de un idioma nuevo: el idioma, el país y el comentario que dejes.",
             "Calculado a partir de tus sesiones: la licencia del piloto y el historial de puntos, el progreso, los desafíos y los avisos del panel. También las valoraciones y copias de reglajes de la biblioteca y el uso de la voz generada (caracteres por día, para medir costes).",
-            "Informes de errores de la aplicación: un identificador aleatorio del PC, la versión de la aplicación y del sistema, el tipo y el mensaje del error, la descripción que escribas y el registro técnico de los últimos minutos, limpios de datos personales antes del envío. Se envían automáticamente; todavía no hay opción para desactivarlos (si no quieres enviarlos, escríbenos).",
+            "Informes de errores de la app: un identificador aleatorio del PC, la versión de la app y del sistema, el tipo y el mensaje del error, la descripción que escribas y el registro técnico de los últimos minutos, limpios de datos personales antes del envío. Se envían automáticamente; todavía no hay opción para desactivarlos (si no quieres enviarlos, escríbenos).",
             "Protección contra abusos: para limitar peticiones, usamos la IP y el correo solo en forma de un código irreversible (hash con una clave secreta y la fecha del día), que se borra en un máximo de 3 días. Nuestros proveedores (Supabase, Vercel, Cloudflare) registran la IP en sus registros técnicos durante [PLAZO POR CONFIRMAR].",
           ],
           "No grabamos tu voz. No tenemos contraseñas. Todavía no tratamos pagos ni datos de facturación. No usamos cookies de publicidad ni de estadística (ver la Política de cookies).",
@@ -135,9 +140,9 @@ export const es: TextosLegais = {
         t: "3. Para qué los usamos y con qué base jurídica",
         p: [
           [
-            "Prestar el servicio (cuenta, análisis de las sesiones, voz del ingeniero, debrief, licencia, equipo, biblioteca de reglajes): ejecución del contrato (RGPD, art. 6.1.b).",
+            "Prestar el servicio (cuenta, análisis de las sesiones, voz del ingeniero, debrief, licencia, equipo, biblioteca de reglajes): ejecución del contrato (RGPD, art. 6.1.b; en Brasil, LGPD, art. 7, V).",
             "Confirmar la edad y el país: ejecución del contrato y cumplimiento de obligaciones legales.",
-            "Seguridad, prevención de abusos y corrección de errores de la aplicación: interés legítimo (art. 6.1.f).",
+            "Seguridad, prevención de abusos y corrección de errores de la app: interés legítimo (RGPD, art. 6.1.f; en Brasil, LGPD, art. 7, IX).",
           ],
           "No hacemos publicidad personalizada ni vendemos datos.",
         ],
@@ -148,8 +153,8 @@ export const es: TextosLegais = {
           [
             "Tú.",
             "Compañeros de equipo: mientras estéis en el mismo equipo, ven tu nombre público, tus sesiones, vueltas, telemetría, curvas y progreso desde que estáis juntos. Nunca tu nombre real.",
-            "Cualquier persona: los reglajes que compartas en la biblioteca (con tu nombre público y el tiempo de la vuelta) y la tarjeta de tu licencia, si la haces pública.",
-            "Nuestro equipo de administración, solo en lo necesario para el servicio, con segundo factor de autenticación obligatorio.",
+            "Cualquier persona, incluso sin cuenta: los reglajes que compartas en la biblioteca (los valores del reglaje, el juego, el coche, el circuito, la condición, la temperatura, el tipo, el tiempo de la vuelta, las valoraciones y las copias, con tu nombre público) y, si haces pública la licencia, tu nombre público, el nivel, los puntos y los indicadores. De momento, quien use la API directamente también puede ver, junto a la licencia pública, un identificador interno de tu cuenta y, si tiene cuenta, la fecha de la última actualización de la licencia; los estamos retirando.",
+            "Nuestro equipo de administración, solo en lo necesario para el servicio, con verificación en dos pasos obligatoria.",
           ],
           "Proveedores que tratan datos por cuenta nuestra:",
           [
@@ -158,7 +163,7 @@ export const es: TextosLegais = {
             "Cloudflare (Turnstile): verificación antibots en las páginas de entrar y de registro; recibe datos técnicos de tu navegador.",
             "komoot (Photon): recibe solo el código postal y la localidad, para validar la dirección en la Unión Europea.",
             "ViaCEP: recibe solo el CEP, para validar la dirección en Brasil.",
-            "Anthropic: genera las respuestas del debrief; recibe los datos de la sesión y la conversación, sin tu nombre ni tu correo.",
+            "Anthropic: genera las respuestas del debrief; recibe los datos de la sesión, las decisiones de debriefs anteriores en el mismo circuito, el estado de tus programas de entrenamiento (con fechas) y la conversación, sin tu nombre ni tu correo.",
             "ElevenLabs: genera la voz del ingeniero (en los planes de pago); recibe solo el texto que hay que decir.",
             "El proveedor de tu navegador (por ejemplo, Google en Chrome), si usas el micrófono en el debrief: es el navegador quien convierte tu voz en texto, y puede enviarla a su proveedor. Nosotros solo recibimos el texto que decidas enviar.",
           ],
@@ -170,9 +175,9 @@ export const es: TextosLegais = {
         p: [
           [
             "Cuenta, sesiones y debrief: mientras exista la cuenta.",
-            "Informes de errores de la aplicación: 90 días.",
+            "Informes de errores de la app: 90 días.",
             "Códigos de protección contra abusos (IP y correo en hash): hasta 3 días.",
-            "El audio de las respuestas del ingeniero se guarda sin ninguna identificación tuya, para no generarlo dos veces.",
+            "El audio de las respuestas del ingeniero se guarda sin ninguna identificación tuya, para no generarlo dos veces; no se borra cuando borras la cuenta. [PLAZO POR CONFIRMAR]",
           ],
           "Cuando pidas borrar la cuenta, borraremos tus datos en el plazo de un mes, salvo lo que la ley nos obligue a conservar.",
         ],
@@ -181,13 +186,13 @@ export const es: TextosLegais = {
         t: "6. Tus derechos",
         p: [
           "Tienes derecho de acceso, rectificación, supresión, portabilidad (recibir tus datos en un formato común), limitación y oposición. Para cualquiera de ellos, escribe a {EMAIL_PRIVACIDADE}; respondemos en el plazo de un mes.",
-          "En la web ya puedes: hacer pública o privada la licencia, retirar reglajes compartidos, retirar peticiones de idioma y desconectar PC. Exportar los datos, corregir el perfil y borrar la cuenta todavía se hacen por correo.",
-          "Puedes reclamar ante la autoridad de protección de datos: en España, la AEPD (www.aepd.es); en otro país de la Unión Europea, la de tu país; en Brasil, la ANPD.",
+          "En la web ya puedes: hacer pública o privada la licencia, retirar reglajes compartidos, retirar peticiones de idioma y desvincular PC. Exportar los datos, corregir el perfil y borrar la cuenta todavía se hacen por correo.",
+          "Puedes reclamar ante la autoridad de protección de datos: en España, la AEPD (www.aepd.es); en Portugal, la CNPD (www.cnpd.pt); en otro país de la Unión Europea, la de tu país; en Brasil, la ANPD (www.gov.br/anpd).",
         ],
       },
       {
         t: "7. Seguridad",
-        p: ["Conexiones cifradas, acceso sin contraseña (enlace por correo), segundo factor de autenticación obligatorio en la administración, y reglas en la base de datos que impiden que cada cuenta vea los datos de las demás."],
+        p: ["Conexiones cifradas, acceso sin contraseña (enlace por correo), verificación en dos pasos obligatoria en la administración, y reglas en la base de datos que impiden que cada cuenta vea los datos de las demás, salvo lo descrito en la sección 4."],
       },
       { t: "8. Menores", p: ["El servicio es solo para personas de 16 años o más. Pedimos la fecha de nacimiento en el registro y no dejamos crear una cuenta por debajo de los 16 años."] },
       { t: "9. Cambios", p: ["Si cambiamos esta política de forma importante, te avisaremos en la web o por correo antes de que el cambio entre en vigor."] },
@@ -204,7 +209,7 @@ export const es: TextosLegais = {
           "La web solo usa cookies y almacenamiento necesarios para funcionar. Por eso no te pedimos consentimiento ni mostramos un banner de cookies.",
           [
             "Sesión (cookies \"sb-…\"): mantienen tu sesión iniciada después de entrar. Duran hasta que salgas o, como máximo, 400 días.",
-            "Idioma (\"lapsmate-lingua\"): recuerda el idioma que elegiste. Dura 1 año.",
+            "Idioma (\"lapsmate-lingua\"): recuerda el idioma de la última página que abriste. Dura 1 año.",
             "Tema (\"lapsmate-tema\"): recuerda si elegiste el tema claro u oscuro. Dura 1 año.",
             "Almacenamiento local del navegador: recuerda si plegaste la barra lateral del panel y si activaste \"leer en voz alta\" en el debrief. Se queda en tu navegador hasta que lo borres.",
             "Cloudflare Turnstile: en las páginas de entrar y de registro, la verificación antibots de Cloudflare puede usar cookies o datos técnicos del navegador para distinguir personas de programas automáticos.",
