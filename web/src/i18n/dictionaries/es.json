@@ -224,7 +224,7 @@
     "licenca": {
       "titulo": "Mi licencia",
       "erro": "No se ha podido mostrar tu licencia. Inténtalo de nuevo.",
-      "semLicenca": "Todavía no tienes licencia. Empiezas en Kart: la licencia se calcula a partir de las carreras que grabas con LapsMate.",
+      "semLicenca": "Todavía no tienes licencia. Empiezas en Kart. El cálculo a partir de las carreras que grabas se está preparando.",
       "nivelAtual": "Tu nivel",
       "pontos": "Puntos",
       "seguranca": "Seguridad",
@@ -234,10 +234,10 @@
       "semDados": "todavía sin datos",
       "paraSubir": "Para llegar a {nivel}:",
       "faltaPontos": "faltan {n} puntos",
-      "faltaSeguranca": "faltan {n} de seguridad",
+      "faltaSeguranca": "seguridad mínima {min} (tienes {tens})",
       "faltaKm": "faltan km de carrera para medir la seguridad",
       "faltaCorridas": "faltan {n} carreras limpias",
-      "quaseLa": "ya lo tienes todo: subes en la próxima actualización",
+      "quaseLa": "ya cumples los requisitos: el servidor actualiza el nivel",
       "topo": "Estás en lo más alto de la escalera.",
       "escada": "La escalera",
       "nivel": "Nivel",
@@ -252,7 +252,7 @@
         "internacional-a": "Internacional A",
         "elite": "Licencia Élite"
       },
-      "nota": "Valores provisionales: los puntos y los requisitos se ajustarán durante la beta. La licencia es privada hasta que la hagas pública en tu perfil. Solo cuenta lo que grabas con LapsMate."
+      "nota": "Valores provisionales: los puntos y los requisitos se ajustarán durante la beta. La licencia es privada: solo la ves tú. Solo cuenta lo que grabas con LapsMate."
     }
   }
 }

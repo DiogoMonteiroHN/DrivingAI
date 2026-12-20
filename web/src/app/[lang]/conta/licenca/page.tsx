@@ -67,7 +67,9 @@ export default async function LicencaPage({ params }: PageProps<"/[lang]/conta/l
                       falta.seguranca === null
                         ? t.faltaKm
                         : falta.seguranca > 0
-                          ? t.faltaSeguranca.replace("{n}", String(falta.seguranca))
+                          ? t.faltaSeguranca
+                              .replace("{min}", String(REQUISITOS[falta.proximo].seguranca_min))
+                              .replace("{tens}", String(lic.seguranca))
                           : null,
                       falta.corridas_limpas > 0 ? t.faltaCorridas.replace("{n}", String(falta.corridas_limpas)) : null,
                     ]

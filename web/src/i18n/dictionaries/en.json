@@ -224,7 +224,7 @@
     "licenca": {
       "titulo": "My licence",
       "erro": "We couldn't show your licence. Please try again.",
-      "semLicenca": "You don't have a licence yet. You start at Kart: your licence is worked out from the races you record with LapsMate.",
+      "semLicenca": "You don't have a licence yet. You start at Kart. Working it out from the races you record is on its way.",
       "nivelAtual": "Your level",
       "pontos": "Points",
       "seguranca": "Safety",
@@ -234,10 +234,10 @@
       "semDados": "no data yet",
       "paraSubir": "To reach {nivel}:",
       "faltaPontos": "{n} more points",
-      "faltaSeguranca": "{n} more safety",
+      "faltaSeguranca": "safety {min} needed (you have {tens})",
       "faltaKm": "more race kilometres needed to measure safety",
       "faltaCorridas": "{n} more clean races",
-      "quaseLa": "you have everything: you'll move up at the next update",
+      "quaseLa": "you already meet the requirements: the server updates your level",
       "topo": "You're at the top of the ladder.",
       "escada": "The ladder",
       "nivel": "Level",
@@ -252,7 +252,7 @@
         "internacional-a": "International A",
         "elite": "Elite Licence"
       },
-      "nota": "Provisional values: points and requirements will be fine-tuned during the beta. Your licence stays private until you make it public on your profile. Only what you record with LapsMate counts."
+      "nota": "Provisional values: points and requirements will be fine-tuned during the beta. Your licence is private: only you can see it. Only what you record with LapsMate counts."
     }
   }
 }
