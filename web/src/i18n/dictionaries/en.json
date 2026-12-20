@@ -219,12 +219,12 @@
       "voltas": "Laps",
       "tu": "you",
       "nota": "Only valid laps with the game's official time. Periods in UTC (weeks run Monday to Sunday); each session's date is when it reached the cloud.",
-      "incompleta": "The list is too long and is incomplete: pick a shorter period."
+      "incompleta": "The list is too long to show in full: pick a shorter period."
     },
     "licenca": {
       "titulo": "My licence",
       "erro": "We couldn't show your licence. Please try again.",
-      "semLicenca": "You don't have a licence yet. You start at Kart. Working it out from the races you record is on its way.",
+      "semLicenca": "You don't have a licence yet: you start at Kart level. Calculating it from the races you record is still being built.",
       "nivelAtual": "Your level",
       "pontos": "Points",
       "seguranca": "Safety",
