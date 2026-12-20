@@ -1,6 +1,6 @@
 # Estado do projeto — para continuar noutra conta/sessão
 
-> Atualizado no fim de cada passo. Última atualização: **19/12/2026** (conta nova: código nesta sessão; vídeo, vozes e painel de progresso em sessões próprias).
+> Atualizado no fim de cada passo. Última atualização: **20/12/2026** (conta nova: código nesta sessão; vídeo e vozes em sessões próprias).
 > Regra do Diogo: **tudo fica no GitHub**. O projeto é desenvolvido em **duas contas Claude alternadas** (quando uma acaba os tokens, continua-se na outra) — ver `docs/COMO-TRABALHAMOS.md`, regra 0.
 
 ## Onde está tudo
@@ -18,20 +18,16 @@
 7. Marca LapsMate (#6, #9)
 8. Passo 9 — ecrã ao vivo no browser: servidor seguro (127.0.0.1; tablet/telemóvel com código), página Canvas sem GPU, mapa da pista, agente ligado de ponta a ponta (`drivingai-gravador ao-vivo`), duas revisões independentes (#13). Falta só o teste no PC com o jogo real. **Desvio ao §4.5 por decidir:** SSE/JSON em vez de WebSocket binário; página em `/` em vez de `/ao-vivo`.
 
-## Onde ficou (19/12/2026 — conta nova, sessão do Claude Code)
-- `main` tem os PRs #1–#18 (passos 1–6, 9; partes 1 dos passos 7, 8, 12 e 13; página de progresso; duas contas; merge automático).
-- Branch em uso: `hnferramentas/peaceful-fermi-ww2ek8` — voz a tocar (passo 7, parte 2), regra das atualizações e app Tauri (passo 10, parte 1). **Revisão independente feita**; corrigido:
-  - `audio`: ficheiro de voz com taxa de amostragem absurda fazia a app ir abaixo (overflow) ou gastar gigabytes — agora só 8–192 kHz e até 8 canais; pausas limitadas a 5 s.
-  - `update`: versões só em semver estrito e curto (vêm da rede); igualdade coerente com a ordem.
-  - App: sem permissões do Tauri na janela (`permissions: []`); uma só cópia aberta (`tauri-plugin-single-instance`); se o agente for abaixo a janela diz-o; não gira o processador com erros de UDP repetidos; registos guardados ao sair.
-  - CI: `tauri-cli` fixo em 2.13.1; o instalador é de teste (sem assinatura).
-  - `cargo audit`: workspace sem avisos; a app tem só crates «sem manutenção» que vêm do Tauri (chrono, unic-*, zbus/zvariant, proc-macro-error), sem versão corrigida — rever quando o Tauri atualizar.
-- Branch `passo/07-voz-na-app` (PR para o `main` a seguir ao #19): voz ligada à app (`audio::Speaker`, thread só para o som, cala-se logo com o botão; o árbitro usa a duração verdadeira da frase), **leitura de Ogg/Opus** (crates `ogg` + `opus`, libopus oficial compilada com o projeto) além de Vorbis, voz gerada na hora com a voz do Windows na língua do piloto (crate `tts`), modos de condução (`DrivingMode`, automático pela sessão do jogo ou escolhido na janela/rádio; mostrado no ecrã ao vivo) e o botão "Reportar problema". Duas revisões independentes feitas e corrigidas.
-- **Biblioteca de voz PT-PT:** os 670 pedaços do branch `passo/voz-biblioteca` (Opus) abrem todos (`cargo run -p drivingai-audio --example testar_biblioteca -- <pasta>`): **fica em Opus, como decidido no planeamento** (a ideia de converter para Vorbis foi anulada). 9 pedaços chegam ao pico máximo (1,0) e podem ter um pequeno corte (ex.: `brake.earlier.40`, `delta.plus.s.1`, `speed.insteadof.320`, `speed.carry.205`, `lap.end.53`): rever o volume na geração. Falta pôr a biblioteca no instalador.
-- Decidido (19/12): voz gerada na hora = ElevenLabs através do nosso servidor (chave só no servidor; PLANO §4.32). A voz do Windows (crate `tts`) fica como reserva sem internet. O cliente da cloud liga-se quando houver o servidor (fase 2).
-- Falta no passo 10: atualizações a sério — precisam de um servidor público (o repositório é privado: os releases do GitHub não servem) e de um par de chaves de assinatura do Tauri (a privada só como segredo do GitHub). Pôr a biblioteca de voz (Opus) no instalador.
-- Sessões noutras frentes (conta antiga): vídeo de lançamento (`marketing/video-lancamento`) e vozes (`passo/voz-biblioteca`, em Ogg/Opus — **não converter**: a app já lê Opus). Não mexer nesses branches.
-- O artefacto de progresso desta conta foi atualizado (63 passos, 13 feitos) e aponta para `docs/PROGRESSO.md`, que é a página principal.
+## Onde ficou (20/12/2026 — conta nova, sessão do Claude Code)
+- `main` tem os PRs #1–#30 e #33: passos 1–6 e 9; voz na app com Ogg/Opus, modos de condução e "Reportar problema" (#19, #20); GPU e orçamento de CPU no CI (#21, #22); Supabase — base, países, storage, fiscal, registo, licença, histórico, Super Admin → Países com 2FA, biblioteca da comunidade (#23–#30); esqueleto do site em `web/` (#33).
+- **PRs abertos (merge automático quando o CI do Windows passar):**
+  - #31 `passo/11-cpu-na-app` — a app mostra quanto o LapsMate gasta (CPU/RAM, média de 5 min).
+  - #34 `passo/13-relatorios-cloud` — receção dos relatórios de erro na cloud (limites atómicos na base de dados, segunda limpeza de dados pessoais, 90 dias). Duas revisões feitas. **A confirmar no deploy:** que cabeçalho de IP o Supabase escreve (`ipDoCliente` em `supabase/functions/relatorio/index.ts`).
+- **Regra nova dos PRs:** os PRs de código não mexem em `docs/PROGRESSO.md` nem em `progresso.csv`; o progresso vai num PR só de docs (evita conflitos entre PRs).
+- **Biblioteca de voz PT-PT:** fica em **Ogg/Opus** (decidido no planeamento; a conversão para Vorbis foi anulada); a app lê os 670 pedaços. 9 pedaços chegam ao pico (1,0): rever o volume na geração. Falta pô-la no instalador.
+- **Voz gerada na hora:** ElevenLabs através do nosso servidor (chave só no servidor; PLANO §4.32); a voz do Windows fica de reserva sem internet.
+- **Notas para depois:** biblioteca da comunidade — limite de setups por utilizador e links de download curtos pelo servidor; licença parte 2 — usar resumos validados no servidor; o envio dos relatórios na app deve desistir (não repetir) em 400/413/429 e manter o JSON abaixo de 250 KB.
+- Sessões noutras frentes: vídeo de lançamento (`marketing/video-lancamento`) e vozes (`passo/voz-biblioteca`, PR #32). Não mexer nesses branches.
 
 ## Em curso
 | O quê | Branch | Estado |
@@ -60,6 +56,7 @@
 - Preços dos planos; software de faturação certificado; dados da empresa.
 - **Idade mínima para registar** (RGPD art. 8.º: 13 anos em Portugal, até 16 noutros países da UE): a função `registar` do Supabase ainda não a verifica.
 - Confirmar a regra da equipa (proposta já no esquema): os colegas veem as sessões e voltas feitas **enquanto equipa** (depois de os dois entrarem), nunca o histórico de antes nem o rádio.
+- Domínio do site: definir `NEXT_PUBLIC_SITE_URL` (hoje o site assume https://lapsmate.com) e `ORIGENS_PERMITIDAS` da função `registar`.
 
 ## Como continuar numa conta nova
 1. Abrir uma sessão Claude Code com o repositório `DiogoMonteiroHN/DrivingAI`.

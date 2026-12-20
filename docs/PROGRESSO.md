@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**13 de 63 passos feitos** · 16 em curso · 34 por fazer · progresso médio **32%** (média simples: todos os passos pesam o mesmo).
+**13 de 63 passos feitos** · 17 em curso · 33 por fazer · progresso médio **33%** (média simples: todos os passos pesam o mesmo).
 
-`██████░░░░░░░░░░░░░░` 32%
+`███████░░░░░░░░░░░░░` 33%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -15,10 +15,10 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | Fase | Feitos | Progresso |
 |---|---|---|
 | 0 · Planeamento | 6/6 | `██████████` 100% |
-| 1 · Agente F1 25 (Windows) | 7/14 | `████████░░` 77% |
+| 1 · Agente F1 25 (Windows) | 7/14 | `████████░░` 79% |
 | 2 · Cloud e painel | 0/8 | `███░░░░░░░` 34% |
 | 3 · Engenheiro com IA | 0/14 | `░░░░░░░░░░` 5% |
-| 4 · Venda | 0/10 | `░░░░░░░░░░` 0% |
+| 4 · Venda | 0/10 | `░░░░░░░░░░` 2% |
 | 5 · Mais jogos | 0/4 | `░░░░░░░░░░` 0% |
 | 6 · Línguas e vozes | 0/7 | `░░░░░░░░░░` 2% |
 
@@ -29,7 +29,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **App Tauri mínima** (70%) — Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo; Reportar problema) + bandeja; fechar esconde; uma só cópia aberta; instalador NSIS no GitHub Actions. Falta: atualizações a sério (servidor e chave de assinatura); mostrar CPU/RAM na janela; instalar e testar no teu PC
 - 🔄 **Medição de CPU; GPU e FPS** (50%) — Orçamento no CI do Windows: sessão simulada pelo agente inteiro ≈ 0,07 % de CPU a 600 pacotes/s (orçamento 1 %), custo do ecrã ao vivo não cresce com as voltas; medidor do próprio processo (CPU e RAM; orçamento 100 MB). a app mostra "LapsMate agora: CPU · MB" e avisa se passar do orçamento. Falta: medir FPS e placa gráfica com o jogo no teu PC
 - 🔄 **Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria)** (70%) — Feito: Windows 11; processador (núcleos físicos); memória; disco; porta UDP livre; se o jogo envia dados e no formato 2026; porta do ecrã; voz; placa gráfica, memória de vídeo e codificador (NVENC/AMF/Quick Sync) com a regra do PC fraco; na app: saída de som e voz. Falta: microfone; volante; firewall; ligação à cloud (fase 2); confirmar no jogo os nomes do menu de telemetria; testar no teu PC
-- 🔄 **Relatórios de erros e registos leves para o Super Admin** (50%) — Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais com id anónimo; encravou → guardado; botão Reportar problema na app. Falta: envio para a cloud e Super Admin (fase 2)
+- 🔄 **Relatórios de erros e registos leves para o Super Admin** (70%) — Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais (agora também IPs públicos e caminhos de rede \\?\UNC) com id anónimo; encravou → guardado; botão Reportar problema na app. Receção na cloud feita (PR #34): limites atómicos por PC, por IP e totais, só o Super Admin com 2FA lê, apagados aos 90 dias. Falta: a app enviar os relatórios; ecrã no Super Admin; confirmar no deploy o cabeçalho de IP
 - 🔄 **Supabase: contas; tabelas; RLS** (70%) — Migrações em supabase/migrations (nada criado na cloud): países e zonas (UE-27 + BR; Super Admin com 2FA abre e fecha, a UE inteira; registo imutável), registo com morada obrigatória num país aberto, faturação e subscrições só pelo servidor, equipas (veem só o que se fez enquanto equipa), sessões, voltas, curvas, rádio privado, Storage privado (voltas e clips), relatórios de erro; RLS em todas as tabelas, testada num Postgres local (scripts/test-supabase.sh); 7 revisões de segurança. Falta: criar o projeto Supabase e aplicar; setups da comunidade; idade mínima
 - 🔄 **Envio de voltas para a cloud** (20%) — Formato do ficheiro de cada volta (crate lapfile: colunas, quantizado, zstd; ≈ 330 KB por volta de 72 000 amostras; leitura à prova de ficheiros estragados e bombas de descompressão). Falta: login na app; envio depois da sessão com velocidade adaptada à ligação; estado do envio na página
 - 🔄 **Licença do piloto** (30%) — Motor (escada Kart → Elite; segurança, ritmo e consistência 0–100; pontos; requisitos) e tabelas (privada por defeito; só o servidor escreve). Números são proposta. Falta: calcular a partir de resumos validados pelo servidor (não dos dados da app), mínimos por corrida e limite diário; página A minha licença; cartão para partilhar
@@ -38,6 +38,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Biblioteca da comunidade: setups e voltas por carro; pista; chuva; temperatura** (30%) — Tabelas da biblioteca: setups partilhados (jogo, carro, pista, condição, temperatura, tipo, tempo), avaliações 1–5 (privadas; média pública; nunca ao próprio), cópias contadas uma vez, voltas abertas para estudar curva a curva (o piloto escolhe). Falta: páginas no site; validar setups pelas regras; ficheiros .sto/.json
 - 🔄 **Preferências do piloto com memória (quando falar; detalhe; temas; voz)** (45%) — Base no agente feita (incl. falar nas curvas); falta guardar no perfil e aprender com o uso
 - 🔄 **Condições: chuva forte/fraca; pista a secar; calor; frio** (20%) — Referência por condição feita no agente (§4.17)
+- 🔄 **Site de vendas (4 línguas; claro/escuro; cookies; pixels)** (20%) — Esqueleto no main (#33): /pt, /br, /es, /en com a língua do browser (ou a última escolhida); CSP com nonce e cabeçalhos de segurança; tema claro/escuro do utilizador (cookie, sem clarão); 404 em cada língua; hreflang e canonical; textos sem números nem testemunhos e aviso de marcas. Falta: domínio; páginas de preços, registo e legais; cookies e pixels; publicar na Vercel
 - 🔄 **Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB)** (10%) — Sessão das vozes a escrever (§4.31)
 - 🔄 **Vozes PT-PT (Gemini; frases gravadas)** (5%) — Amostra de 15 frases para o Diogo ouvir
 
@@ -68,7 +69,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 10 | App Tauri mínima | 70 | Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo; Reportar problema) + bandeja; fechar esconde; uma só cópia aberta; instalador NSIS no GitHub Actions. Falta: atualizações a sério (servidor e chave de assinatura); mostrar CPU/RAM na janela; instalar e testar no teu PC |
 | 🔄 | 11 | Medição de CPU; GPU e FPS | 50 | Orçamento no CI do Windows: sessão simulada pelo agente inteiro ≈ 0,07 % de CPU a 600 pacotes/s (orçamento 1 %), custo do ecrã ao vivo não cresce com as voltas; medidor do próprio processo (CPU e RAM; orçamento 100 MB). a app mostra "LapsMate agora: CPU · MB" e avisa se passar do orçamento. Falta: medir FPS e placa gráfica com o jogo no teu PC |
 | 🔄 | 12 | Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria) | 70 | Feito: Windows 11; processador (núcleos físicos); memória; disco; porta UDP livre; se o jogo envia dados e no formato 2026; porta do ecrã; voz; placa gráfica, memória de vídeo e codificador (NVENC/AMF/Quick Sync) com a regra do PC fraco; na app: saída de som e voz. Falta: microfone; volante; firewall; ligação à cloud (fase 2); confirmar no jogo os nomes do menu de telemetria; testar no teu PC |
-| 🔄 | 13 | Relatórios de erros e registos leves para o Super Admin | 50 | Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais com id anónimo; encravou → guardado; botão Reportar problema na app. Falta: envio para a cloud e Super Admin (fase 2) |
+| 🔄 | 13 | Relatórios de erros e registos leves para o Super Admin | 70 | Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais (agora também IPs públicos e caminhos de rede \\?\UNC) com id anónimo; encravou → guardado; botão Reportar problema na app. Receção na cloud feita (PR #34): limites atómicos por PC, por IP e totais, só o Super Admin com 2FA lê, apagados aos 90 dias. Falta: a app enviar os relatórios; ecrã no Super Admin; confirmar no deploy o cabeçalho de IP |
 | ⬜ | 14 | Clips dos melhores momentos em 720p | 0 | Pro 40 GB; Equipa 100 GB + 10 GB/lugar; Grátis 1 GB sem apagar sozinho (§4.27) |
 
 ## 2 · Cloud e painel
@@ -108,7 +109,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | | Passo | O quê | % | Notas / o que falta |
 |---|---|---|---|---|
 | ⬜ | 1 | Stripe; faturação; Super Admin | 0 | Validação de NIF/IVA (VIES) e CPF/CNPJ; países UE-27 + BR |
-| ⬜ | 2 | Site de vendas (4 línguas; claro/escuro; cookies; pixels) | 0 |  |
+| 🔄 | 2 | Site de vendas (4 línguas; claro/escuro; cookies; pixels) | 20 | Esqueleto no main (#33): /pt, /br, /es, /en com a língua do browser (ou a última escolhida); CSP com nonce e cabeçalhos de segurança; tema claro/escuro do utilizador (cookie, sem clarão); 404 em cada língua; hreflang e canonical; textos sem números nem testemunhos e aviso de marcas. Falta: domínio; páginas de preços, registo e legais; cookies e pixels; publicar na Vercel |
 | ⬜ | 3 | Convites e cartões para partilhar | 0 |  |
 | ⬜ | 4 | Plano Equipa | 0 |  |
 | ⬜ | 5 | Página pública: classificações e setups | 0 | Página do piloto (ele escolhe o que mostra); setups e voltas por condições |
@@ -141,6 +142,9 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#33](https://github.com/DiogoMonteiroHN/DrivingAI/pull/33) — Passo 2.3: esqueleto do site (4 línguas, CSP com nonce, tema)
+- 2026-12-20 · [#20](https://github.com/DiogoMonteiroHN/DrivingAI/pull/20) — Passo 7 (partes 3–4): voz na app com Opus + Passo 10 (parte 2): modos de condução + Reportar problema
+- 2026-12-20 · [#30](https://github.com/DiogoMonteiroHN/DrivingAI/pull/30) — Passo 2.8 (parte 1): biblioteca da comunidade
 - 2026-12-20 · [#29](https://github.com/DiogoMonteiroHN/DrivingAI/pull/29) — Super Admin → Países: abrir e fechar países e zonas (com 2FA)
 - 2026-12-20 · [#24](https://github.com/DiogoMonteiroHN/DrivingAI/pull/24) — Passo 2.2 (parte 1): ficheiro de cada volta para a cloud (lapfile)
 - 2026-12-20 · [#28](https://github.com/DiogoMonteiroHN/DrivingAI/pull/28) — Passo 2.6 (parte 1): histórico por piloto e por equipa
