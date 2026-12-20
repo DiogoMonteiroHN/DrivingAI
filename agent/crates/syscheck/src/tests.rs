@@ -533,6 +533,18 @@ fn every_check_message_has_a_translation() {
         devices::firewall_check(Some(true), 20777),
         devices::firewall_check(None, 20777),
         gpu::gpu_check(Some(&gpus)),
+        gpu::gpu_check(Some(&[gpu::Gpu {
+            name: "Placa X".into(),
+            vram_bytes: None,
+        }])),
+        gpu::gpu_check(Some(&[gpu::Gpu {
+            name: "NVIDIA GeForce GT 710".into(),
+            vram_bytes: Some(1 << 30),
+        }])),
+        devices::wheel_check(Some(&["A", "B", "C", "D", "E", "F"].map(String::from))),
+        cpu_check(Some(8), 16, s("AMD Ryzen 7")),
+        ram_check(32 << 30, 20 << 30),
+        voice_check(Some(std::path::Path::new("C:/LapsMate/voz"))),
         gpu::gpu_check(None),
         gpu::gpu_check(Some(&[])),
     ];

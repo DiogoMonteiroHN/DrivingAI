@@ -647,12 +647,6 @@ window.LM_PC = [
   "Install the graphics card driver (from the NVIDIA, AMD or Intel website). Until then, clips are off (everything else works)."
  ],
  [
-  "{placa}{memoria}; codificador: {codificador}",
-  "{placa}{memoria}; codificador: {codificador}",
-  "{placa}{memoria}; codificador: {codificador}",
-  "{placa}{memoria}; encoder: {codificador}"
- ],
- [
   ", {tamanho} de memória de vídeo",
   ", {tamanho} de memória de vídeo",
   ", {tamanho} de memoria de vídeo",
@@ -821,12 +815,6 @@ window.LM_PC = [
   "Plug in your wheel (or controller) before opening the game. The talk-to-engineer button is set in the game."
  ],
  [
-  "o Windows conhece: {lista}{mais}",
-  "registrados no Windows: {lista}{mais}",
-  "Windows tiene registrados: {lista}{mais}",
-  "known to Windows: {lista}{mais}"
- ],
- [
   "e mais {n}",
   "e mais {n}",
   "y {n} más",
@@ -891,5 +879,29 @@ window.LM_PC = [
   "não verificado",
   "sin comprobar",
   "not checked"
+ ],
+ [
+  "{placa}, {tamanho} de memória de vídeo; codificador: {codificador}",
+  "{placa}, {tamanho} de memória de vídeo; codificador: {codificador}",
+  "{placa}, {tamanho} de memoria de vídeo; codificador: {codificador}",
+  "{placa}, {tamanho} of video memory; encoder: {codificador}"
+ ],
+ [
+  "{placa}; codificador: {codificador}",
+  "{placa}; codificador: {codificador}",
+  "{placa}; codificador: {codificador}",
+  "{placa}; encoder: {codificador}"
+ ],
+ [
+  "o Windows conhece: {lista} e mais {n}",
+  "registrados no Windows: {lista} e mais {n}",
+  "Windows tiene registrados: {lista} y {n} más",
+  "known to Windows: {lista} and {n} more"
+ ],
+ [
+  "o Windows conhece: {lista}",
+  "registrados no Windows: {lista}",
+  "Windows tiene registrados: {lista}",
+  "known to Windows: {lista}"
  ]
 ];

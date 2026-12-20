@@ -48,18 +48,24 @@
     return { re: new RegExp("^" + re + "$"), nomes: nomes, m: m, fixo: fixo };
   }).sort(function (a, b) { return b.fixo - a.fixo; });
   /** Texto da verificação na língua da janela (o que não está no documento fica igual). */
+  // Marcadores cujo valor é outra frase do documento (os outros são nomes e números do PC).
+  var FRASES = ["passos", "codificador", "detalhe", "memoria", "mais"];
+  // Marcadores com números (vírgula em PT, ponto em EN-GB).
+  var NUMEROS = ["total", "livre", "tamanho", "cpu", "ram"];
   function tPc(texto, fundo) {
     var i = LINGUAS.indexOf(lang);
-    if (i <= 0 || !texto || (fundo || 0) > 3) return texto;
+    // Textos enormes (de fora do LapsMate) ficam como estão: o encaixe é quadrático.
+    if (i <= 0 || !texto || texto.length > 2000 || (fundo || 0) > 3) return texto;
     for (var k = 0; k < PC.length; k++) {
       var e = PC[k], a = e.re.exec(texto);
       if (!a) continue;
       var v = e.m[i];
       e.nomes.forEach(function (n, j) {
         // Um valor pode ser outra frase do documento (ex.: os passos no jogo).
-        var x = tPc(a[j + 1], (fundo || 0) + 1);
+        var x = a[j + 1];
+        if (FRASES.indexOf(n) >= 0) x = tPc(x, (fundo || 0) + 1);
         // Números do código com vírgula ("15,8"): em inglês leva ponto.
-        if (lang === "en-GB") x = x.replace(/(\d),(\d)/g, "$1.$2");
+        if (lang === "en-GB" && NUMEROS.indexOf(n) >= 0) x = x.replace(/(\d),(\d)/g, "$1.$2");
         v = v.split("{" + n + "}").join(x);
       });
       return v;

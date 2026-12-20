@@ -68,6 +68,7 @@ def main():
                 textos[l][f"modo.{modo}.ajuda"] = limpo(v)
     # Verificação do PC: | onde | pt | br | es | en |, modelos com {x}.
     pc = []
+    pedacos = {}
     for linha in secao(doc, "## Verificação do PC").splitlines():
         if not linha.startswith("| `"):
             continue
@@ -75,6 +76,12 @@ def main():
         if len(c) != 5:
             sys.exit(f"linha com {len(c)} colunas: {linha}")
         pc.append([limpo(v) for v in c[1:]])
+        # Pedaço colado dentro de outra frase (ex.: `{memoria}`): guarda-se para montar a
+        # frase inteira (dois marcadores juntos não se separam ao traduzir).
+        m = re.search(r"· `\{(\w+)\}`", c[0])
+        if m:
+            espaco = " " if "começa por um espaço" in c[0] else ""
+            pedacos[m.group(1)] = [espaco + limpo(v) for v in c[1:]]
     # Estados da verificação ("verde / amarelo / …", na tabela das mensagens do código).
     for linha in secao(doc, "## Mensagens do código da app").splitlines():
         c = celulas(linha)
@@ -83,6 +90,18 @@ def main():
             if len({len(p) for p in partes}) != 1:
                 sys.exit("estados com números diferentes por língua")
             pc.extend([list(t) for t in zip(*partes)])
+    # Frases com um pedaço colado logo a seguir a outro marcador ("{placa}{memoria}"):
+    # junta-se também a frase inteira, com o pedaço de cada língua.
+    # Fica com duas frases: com o pedaço e sem ele (a original sai, para nunca haver dois
+    # marcadores juntos).
+    for m in list(pc):
+        for nome, p in pedacos.items():
+            if "}{" + nome + "}" in m[0]:
+                pc.remove(m)
+                pc.append([v.replace("{" + nome + "}", pl) for v, pl in zip(m, p)])
+                pc.append([v.replace("{" + nome + "}", "") for v in m])
+    if any(re.search(r"\}\{", m[0]) for m in pc):
+        sys.exit("ficou uma frase com dois marcadores juntos")
     vistos = {}
     for m in pc:
         if any(v == "" for v in m):
