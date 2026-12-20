@@ -321,6 +321,14 @@ impl Pipeline {
                         now_ms,
                         RAIN_TTL_MS,
                     ),
+                    Aviso::Conselho(t) => Message::new(
+                        "condicoes-conselho",
+                        Topic::Safety,
+                        Priority::Normal,
+                        t,
+                        now_ms,
+                        RAIN_TTL_MS * 2,
+                    ),
                 };
                 self.arbiter.push(msg, &self.prefs);
             }
