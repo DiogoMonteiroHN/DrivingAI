@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { hasLocale, HTML_LANG } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
+import { inicioAtual } from "@/lib/equipa";
 import { Flag, MapPin, TrendingUp } from "lucide-react";
 import { Cartao, CartaoResumo, Resumo as GrelhaResumo, Separadores } from "../../_painel/blocos";
 import { linhasProgresso, PERIODOS, periodoValido, type Resumo } from "@/lib/progresso";
@@ -29,6 +30,10 @@ export default async function Progresso({ params, searchParams }: PageProps<"/[l
   }
   const linhas = linhasProgresso(resumos);
   const num = new Intl.NumberFormat(HTML_LANG[lang]);
+  // O resumo conta só o período escolhido que está a decorrer (a tabela mostra também o
+  // último período de pistas onde não andaste agora).
+  const estas = linhas.filter((l) => l.atual.inicio === inicioAtual(periodo, new Date()));
+  const pistasDe = (ls: typeof linhas) => new Set(ls.map((l) => l.pista)).size;
   return (
     <>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
@@ -44,18 +49,20 @@ export default async function Progresso({ params, searchParams }: PageProps<"/[l
           <p className="text-lg text-texto-2">{t.nenhum}</p>
         ) : (
           <>
-            {linhas.length > 0 && (
+            {estas.length > 0 && (
               <GrelhaResumo>
-                <CartaoResumo icone={MapPin} cor="cobre" rotulo={t.resumo.pistas} valor={num.format(new Set(linhas.map((l) => l.pista)).size)} />
-                <CartaoResumo icone={Flag} cor="texto-2" rotulo={t.resumo.voltas} valor={num.format(linhas.reduce((n, l) => n + l.atual.voltas, 0))} />
+                <CartaoResumo icone={MapPin} cor="cobre" rotulo={t.resumo.pistas} valor={num.format(pistasDe(estas))} />
+                <CartaoResumo icone={Flag} cor="texto-2" rotulo={t.resumo.voltas} valor={num.format(estas.reduce((n, l) => n + l.atual.voltas, 0))} />
                 <CartaoResumo icone={TrendingUp} cor="verde" rotulo={t.resumo.melhoraste}
-                  valor={num.format(linhas.filter((l) => l.diferenca !== null && l.diferenca < 0).length)} />
+                  valor={num.format(pistasDe(estas.filter((l) => l.diferenca !== null && l.diferenca < 0)))} />
               </GrelhaResumo>
             )}
             {atrasado && <p role="status" className="text-texto-2">{t.atrasado}</p>}
-            <Cartao>
-              <TabelaProgresso linhas={linhas} periodo={periodo} lang={lang} d={d} />
-            </Cartao>
+            {linhas.length > 0 && (
+              <Cartao>
+                <TabelaProgresso linhas={linhas} periodo={periodo} lang={lang} d={d} />
+              </Cartao>
+            )}
           </>
         )}
         <p className="text-sm text-texto-3">{t.nota}</p>
