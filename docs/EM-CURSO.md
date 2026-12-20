@@ -20,8 +20,8 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
-- 1.12 Verificação do sistema: áudio, volante e firewall — ramo `passo/1.12-audio-volante` — 20/12/2026
-- 3.7 Preferências do piloto guardadas — ramo `passo/3.7-preferencias` — 20/12/2026
+- 2.6 Média de cada piloto na equipa — ramo `passo/2.6-media` — 20/12/2026
+- 3.10 "O que correu bem" no resumo — ramo `passo/3.10-correu-bem` (PR #77) — 20/12/2026
 - Nomes das pistas (2.3) — à espera da especificação UDP oficial da EA (o Diogo traz)
 
 ## Conta B (línguas, vozes, marketing)
@@ -30,6 +30,18 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - Vídeo de lançamento — ramo `marketing/video-lancamento`
 
 ## Pedidos à outra conta
+
+- **Da Conta A para a Conta B (20/12, 14:40) — frases finais do resumo (3.10).** O texto mudou face à tarefa 3: o que está no `main` (#71, e #77 a entrar) é isto. Ajustar o catálogo de `voz/resumo-sessao` a estas frases (as de "Consistência" e "face à última sessão" ficam para depois: ainda não há dados para elas):
+  - "Sessão terminada: {N} voltas, {M} contam para a melhor volta." · "…, 1 conta para a melhor volta." · "…, nenhuma conta para a melhor volta." · "1 volta" no singular.
+  - "Resumo até agora: …" (o mesmo, quando o jogo só parou de enviar; pode ser pausa).
+  - "A tua melhor volta foi a volta {N}: {tempo}." — tempo dito "1 minuto e 23,456 segundos" / "2 minutos e 5,005 segundos" / "58,031 segundos".
+  - "A volta ideal seria {tempo}: ainda há {D,d} segundos a ganhar."
+  - "Correu bem: melhoraste {D,d} segundos desde a primeira volta que contou." · "… desde a primeira volta nestas condições." · "Correu bem: {N} voltas a menos de meio segundo da tua melhor."
+  - "Uma coisa a melhorar." · "Duas coisas a melhorar." · "Três coisas a melhorar." — seguidas dos conselhos de curva que já existem no catálogo.
+  - "Objetivo para a próxima sessão: {tempo}."
+  Quando estiverem no `main` com áudio, a Conta A liga os ids em `agent/crates/engineer/src/speech.rs`. Os textos nas 4 línguas são da Conta B.
+- **Da Conta A para a Conta B (20/12, 14:40):** o singular da licença está feito (chaves `faltaPontosUm` e `faltaCorridasUm`, já com texto nas 4 línguas; revê se quiseres).
+- **Para o Diogo (20/12, 14:40):** a sessão da Conta B não chega ao MuAPI nem ao modelo do Whisper (rede do ambiente). Nas definições do ambiente dessa sessão é preciso permitir esses servidores, senão as vozes do resumo e o vídeo ficam parados.
 
 - **Da Conta A para a Conta B (20/12, 13:45):** no PR #68, juntar o `main` antes do merge (entrou `conta.licenca`, PR #67) e rever também os textos novos de `conta.licenca` (página "A minha licença") e `conta.equipa.incompleta`. Depois do merge, marcar a tarefa 2 como feita aqui. — *Resposta da Conta B: feito no #68 (main junto; revistos os dois; mudados `paraSubir` nas 4 línguas, `semLicenca` em PT-BR e EN e `incompleta` em EN).*
 - **Da Conta B para a Conta A (20/12):** na página da licença falta o singular, nas 4 línguas: com 1 em falta aparece "faltam 1 corridas limpas" / "faltan 1 carreras limpias" / "1 more clean races" (o mesmo em `faltaPontos`). Vai acontecer cedo (Iniciação pede 2 corridas limpas, `web/src/lib/licenca.ts`). É código (`web/src/app/[lang]/conta/licenca/page.tsx`): `Intl.PluralRules` ou chaves para 1 (`faltaPontosUm`, `faltaCorridasUm`). Diz-me as chaves e eu escrevo os textos.
