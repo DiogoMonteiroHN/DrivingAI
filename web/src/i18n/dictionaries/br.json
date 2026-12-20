@@ -92,6 +92,33 @@
       "verPcs": "Ver meus PCs",
       "desligarEste": "Desconectar o PC conectado em {data}",
       "erroLista": "Não deu para mostrar seus PCs. Tente de novo."
+    },
+    "sessoes": {
+      "titulo": "Minhas sessões",
+      "nenhuma": "Ainda não há sessões. Conecte o app à sua conta e corra: as voltas chegam aqui depois de cada sessão.",
+      "erro": "Não deu para mostrar suas sessões. Tente de novo.",
+      "quando": "Recebida",
+      "pista": "Pista",
+      "tipo": "Sessão",
+      "voltas": "Voltas",
+      "melhor": "Melhor volta",
+      "voltasValidas": "{validas} válidas de {total}",
+      "pistaId": "Pista nº {id}",
+      "pistaDesconhecida": "Pista desconhecida",
+      "nota": "A data é a hora em que a sessão chegou à nuvem. Os nomes das pistas aparecem em breve. A melhor volta conta só voltas válidas com o tempo oficial do jogo.",
+      "tipos": {
+        "treino": "Treino",
+        "qualificacao": "Classificação",
+        "sprint": "Sprint",
+        "corrida": "Corrida",
+        "contra-relogio": "Contra o relógio"
+      }
+    },
+    "nav": {
+      "rotulo": "Minha conta",
+      "sessoes": "Sessões",
+      "pcs": "PCs",
+      "ligar": "Conectar um PC"
     }
   }
 }
