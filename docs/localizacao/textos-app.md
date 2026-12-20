@@ -300,15 +300,6 @@ Cada verificação tem título, detalhe (o que se encontrou), "o que fazer" e, q
 | `lib.rs iracing_check` · o que fazer (versão desconhecida) | Atualiza o LapsMate. Se já está atualizado, diz-nos em Reportar problema. | Atualize o LapsMate. Se já estiver atualizado, avise a gente em Relatar problema. | Actualiza LapsMate. Si ya está actualizado, avísanos en Informar de un problema. | Update LapsMate. If it's already up to date, let us know via Report a problem. |
 | `lib.rs iracing_check` · fica desligado | engenheiro ao vivo no iRacing | engenheiro ao vivo no iRacing | ingeniero en directo en iRacing | live engineer in iRacing |
 | `lib.rs run` (`game`, a jogar iRacing) · detalhe | sem dados do F1 25: estás no iRacing | sem dados do F1 25: você está no iRacing | sin datos de F1 25: estás en iRacing | no F1 25 data: you're in iRacing |
-| `lib.rs acc_check` · título | ACC (telemetria) | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `lib.rs acc_check` · detalhe (a chegar dados) | a receber dados do ACC | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `lib.rs acc_check` · detalhe (aberto, sem carro) | o ACC está aberto, sem carro em pista | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `lib.rs acc_check` · detalhe (fechado) | o ACC está fechado (só conta se jogas ACC) | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `lib.rs acc_check` · o que fazer (fechado) | Nada a fazer. Se jogas ACC, abre-o: o LapsMate liga-se sozinho, sem configurar nada. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `lib.rs acc_check` · detalhe (versão desconhecida) | versão do ACC que o LapsMate ainda não conhece | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `lib.rs acc_check` · fica desligado | engenheiro ao vivo no ACC | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `lib.rs run` (`game`, a jogar ACC) · detalhe | sem dados do F1 25: estás no ACC | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `lib.rs acc_check` · o que fazer (aberto, sem carro; versão desconhecida) e "só existe no Windows" | iguais aos do iRacing (linhas acima) | | | |
 | `perf.rs PerfStats::label` · `{valor}` de `pc.desempenho` | CPU {cpu} % · {ram} MB | CPU {cpu}% · {ram} MB | CPU {cpu} % · {ram} MB | CPU {cpu}% · {ram} MB |
 
 ⚠️ Para a Conta A (verificação do PC):
@@ -326,4 +317,14 @@ Cada verificação tem título, detalhe (o que se encontrou), "o que fazer" e, q
 - As mensagens `{erro}` que vêm de outros crates (`conta`, `voice`) ficam em PT dentro da frase traduzida.
 
 ## Ainda por traduzir
+- **Verificação do PC do ACC (passo 5.2, Conta A, 20/12):** textos novos só em PT-PT, para a Conta B traduzir e pôr na tabela "Verificação do PC" (o `scripts/textos-app.py` só aceita linhas com as 4 línguas, por isso ficam aqui até lá; até lá a janela mostra-os em PT-PT). Seguem o modelo das linhas do `iracing_check`.
+  - `lib.rs acc_check` · título: ACC (telemetria)
+  - `lib.rs acc_check` · detalhe (a chegar dados): a receber dados do ACC
+  - `lib.rs acc_check` · detalhe (aberto, sem carro): o ACC está aberto, sem carro em pista
+  - `lib.rs acc_check` · detalhe (fechado): o ACC está fechado (só conta se jogas ACC)
+  - `lib.rs acc_check` · o que fazer (fechado): Nada a fazer. Se jogas ACC, abre-o: o LapsMate liga-se sozinho, sem configurar nada.
+  - `lib.rs acc_check` · detalhe (versão desconhecida): versão do ACC que o LapsMate ainda não conhece
+  - `lib.rs acc_check` · fica desligado: engenheiro ao vivo no ACC
+  - `lib.rs run` (`game`, a jogar ACC) · detalhe: sem dados do F1 25: estás no ACC
+  - `lib.rs acc_check` · o que fazer (aberto, sem carro; versão desconhecida) e "só existe no Windows": iguais aos do iRacing (`shm_game_check` com o nome "ACC").
 - As frases do engenheiro em pista vêm do catálogo de voz (`agent/voice/catalog/`), que já está nas 4 línguas.
