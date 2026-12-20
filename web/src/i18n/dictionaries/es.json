@@ -702,7 +702,7 @@
     },
     "campeonatos": {
       "titulo": "Campeonatos",
-      "texto": "Campeonatos por país y entre países: varias rondas, cada una en un circuito, con puntos por tu mejor vuelta. Entra en un campeonato de tu país y rueda con la app conectada a tu cuenta.",
+      "texto": "Campeonatos por país y entre países: varias rondas, cada una en un circuito, con puntos por tu mejor vuelta. Entra en un campeonato de tu país y rueda con la app vinculada a tu cuenta.",
       "erro": "No se han podido mostrar los campeonatos. Inténtalo de nuevo.",
       "nenhum": "Todavía no hay campeonatos. Cuando los haya, aparecerán aquí.",
       "naoExiste": "Ese campeonato no existe.",
@@ -732,7 +732,7 @@
       "motivos": {
         "ok": "",
         "fechado": "Este campeonato ya no admite pilotos.",
-        "pais": "Solo pueden entrar pilotos con dirección en uno de los países de este campeonato.",
+        "pais": "Solo pueden entrar pilotos con dirección en uno de los países de este campeonato. Quien ya entró y salió solo puede volver con la dirección en el mismo país.",
         "nivel": "Este campeonato es solo para otro nivel de licencia.",
         "perfil": "Termina primero el registro."
       },
@@ -779,7 +779,7 @@
       "estrelasAjuda": "1 = muy malo, 5 = muy bueno.",
       "frase": "Una frase (opcional)",
       "mostrar": "Acepto que esta valoración aparezca en la web de LapsMate, con mi nombre público, las estrellas, la frase y mis números. Puedo retirar esta autorización cuando quiera.",
-      "regras": "Sin esta casilla, tu valoración solo cuenta para la media. Publicar valoraciones en la web está en preparación.",
+      "regras": "Si no marcas esta casilla, tu valoración solo cuenta para la media. Publicar valoraciones en la web está en preparación.",
       "enviar": "Enviar valoración",
       "agoraNao": "Ahora no",
       "pedidoTitulo": "¿Qué tal te va?",
@@ -819,7 +819,6 @@
         "mensal": "Suscribirse al Pro (mensual)",
         "anual": "Suscribirse al Pro (anual)"
       },
-      "equipaEmBreve": "El plan Equipo llega pronto.",
       "erros": {
         "em_preparacao": "Los pagos todavía están en preparación.",
         "ja_tem": "Ya tienes una suscripción en curso.",
@@ -830,7 +829,16 @@
         "falhou": "No se ha podido abrir el pago. Inténtalo más tarde.",
         "perfil": "Para pagar tienes que terminar el registro (perfil y dirección).",
         "falhouPortal": "No se ha podido abrir la gestión de la suscripción. Inténtalo más tarde."
-      }
+      },
+      "equipaTexto": "Para equipos de liga u online: todo lo que tiene el Pro, para cada piloto del equipo.",
+      "equipaLugares": "3 plazas: tú y dos pilotos más, que invitas en Gestionar el equipo;",
+      "equipaColegas": "cada compañero en las plazas del equipo tiene las funciones del Pro mientras tu plan esté activo.",
+      "assinarEquipa": {
+        "mensal": "Suscribirse al plan Equipo (mensual)",
+        "anual": "Suscribirse al plan Equipo (anual)"
+      },
+      "mudarParaEquipa": "Para pasar al plan Equipo, cancela primero el Pro (sigue activo hasta el final del periodo) y después suscríbete al Equipo.",
+      "semPrecos": "Este plan todavía no tiene precio definido."
     },
     "duelo": {
       "titulo": "Duelo curva a curva",
@@ -838,7 +846,7 @@
       "partilhaTitulo": "Lo que compartes",
       "partilhaSim": "Estás compartiendo tus vueltas en el duelo de este equipo.",
       "partilhaNao": "No estás compartiendo tus vueltas en el duelo de este equipo. Para ver las vueltas de tus compañeros, comparte también las tuyas.",
-      "partilhaExplica": "Los compañeros que también comparten ven aquí tu mejor vuelta en cada circuito, coche y condiciones: el tiempo, la velocidad, la frenada y la aceleración en cada curva. Solo vueltas hechas desde que estáis los dos en el equipo. La radio nunca. Puedes dejar de compartir cuando quieras; si sales del equipo y vuelves, se desactiva. Esto vale para el duelo: por la regla del equipo (ver la Privacidad), tus compañeros ya pueden ver las sesiones y vueltas hechas en equipo.",
+      "partilhaExplica": "Los compañeros que también comparten ven aquí tu mejor vuelta en cada circuito, coche y condiciones: el tiempo, la velocidad, la frenada y la aceleración en cada curva. Solo vueltas hechas desde que estáis los dos en el equipo. La radio nunca. Puedes dejar de compartir cuando quieras; si sales del equipo y vuelves, la opción de compartir se desactiva. Esto vale para el duelo: por la regla del equipo (ver la Privacidad), tus compañeros ya pueden ver las sesiones y vueltas hechas en equipo.",
       "ligar": "Compartir mis vueltas",
       "desligar": "Dejar de compartir",
       "guardado": "Guardado.",
@@ -888,12 +896,12 @@
       "texto": "Cómo conduces, medido en tus propias vueltas: la mejor vuelta con telemetría de cada una de tus sesiones más recientes en el juego de la última sesión ({n} de un máximo de {max}). Solo cuentan curvas con frenada. Cambia a medida que conduces.",
       "erro": "No se ha podido mostrar tu estilo. Inténtalo de nuevo.",
       "perfilTitulo": "Perfil de estilo",
-      "semVoltas": "Todavía no hay vueltas con telemetría en la nube: conecta la app a tu cuenta y conduce.",
+      "semVoltas": "Todavía no hay vueltas con telemetría en la nube: vincula la app a tu cuenta y conduce.",
       "travagem": "Frenada",
       "travagem_agressiva": "Agresiva: pisas fuerte desde el principio",
       "travagem_progressiva": "Progresiva: vas pisando poco a poco",
       "travagem_entre": "Entre agresiva y progresiva",
-      "travagemNum": "{s} s hasta el pico, en la mediana de las curvas",
+      "travagemNum": "{s} s hasta el 80 % del pico, en la mediana de las curvas",
       "travarAVirar": "Frenar girando",
       "travarAVirar_muito": "Sí: sigues frenando cuando ya estás girando (trail braking)",
       "travarAVirar_pouco": "Poco: sueltas el freno antes de girar",
@@ -908,13 +916,13 @@
       "acelerador_rapido": "Rápido: abres a fondo de golpe",
       "acelerador_entre": "Entre suave y rápido",
       "aceleradorNum": "{s} s hasta el fondo, en la mediana de las curvas",
-      "consistencia": "Consistencia",
+      "consistencia": "Regularidad",
       "consistenciaValor": "Las vueltas varían {s} s (desviación típica)",
       "consistenciaNum": "{n} vueltas de la sesión más reciente con 3 o más",
       "pneus": "Gestión de neumáticos",
       "emPreparacao": "En preparación: la app todavía no envía los datos de los neumáticos.",
       "poucasMedidas": "Todavía hay pocas medidas (hacen falta al menos 5 curvas con frenada medidas).",
-      "notaPerfil": "Solo con la telemetría del juego. Límites provisionales, aún por ajustar: frenada agresiva hasta 0,15 s del inicio al pico y progresiva desde 0,4 s; frenar girando desde 20 m; curva en V hasta 40 m cerca de la velocidad mínima (a menos de 5 km/h) y en U desde 80 m; acelerador rápido hasta 0,4 s y suave desde 1 s.",
+      "notaPerfil": "Solo con la telemetría del juego. Límites provisionales, aún por ajustar: frenada agresiva hasta 0,15 s del inicio al 80 % del pico y progresiva desde 0,4 s; frenar girando desde 20 m; curva en V hasta 40 m cerca de la velocidad mínima (a menos de 5 km/h) y en U desde 80 m; acelerador rápido hasta 0,4 s y suave desde 1 s.",
       "alvoTitulo": "Vuelta objetivo",
       "alvoTexto": "En cada circuito, coche y condiciones: tu mejor vuelta menos una parte de lo que falta para tu vuelta ideal (la suma de tus mejores microsectores). La parte depende de tu nivel ({nivel}): quien empieza sube despacio; en lo más alto, el objetivo es la propia vuelta ideal. Cuando lo superas, el objetivo sube.",
       "alvoNenhum": "Todavía no hay vueltas válidas con condiciones conocidas.",
@@ -927,6 +935,61 @@
       "falhouLeitura": "No se ha podido leer la telemetría de tus vueltas. Inténtalo de nuevo más tarde.",
       "alvoTextoSemNivel": "En cada circuito, coche y condiciones: tu mejor vuelta menos una parte de lo que falta para tu vuelta ideal (la suma de tus mejores microsectores). Sin licencia todavía, usamos la parte del primer nivel: el objetivo sube despacio. Cuando lo superas, el objetivo sube.",
       "alvoMais": "Mostramos las 30 con más vueltas, de {n}."
+    },
+    "minhaEquipa": {
+      "titulo": "Gestionar el equipo",
+      "oks": {
+        "criada": "Equipo creado.",
+        "convite": "Invitación creada: copia el enlace y envíaselo a un compañero.",
+        "removido": "Miembro eliminado.",
+        "apagada": "Equipo eliminado.",
+        "saiu": "Has salido del equipo."
+      },
+      "erros": {
+        "plano": "Para crear un equipo e invitar a compañeros necesitas el plan Equipo activo.",
+        "ja_tem": "Ya tienes un equipo.",
+        "sem_equipa": "Todavía no tienes un equipo.",
+        "muitos": "Ya tienes 10 invitaciones sin usar. Cancela alguna primero.",
+        "convite": "Esta invitación no sirve: ya se ha usado, ha caducado o no existe.",
+        "ja_membro": "Ya eres miembro de este equipo.",
+        "cheia": "El equipo ya no tiene plazas libres.",
+        "nome": "El nombre debe tener entre 1 y 60 caracteres.",
+        "confirmar": "Marca la confirmación para eliminar el equipo.",
+        "falhou": "No se ha podido hacer. Inténtalo más tarde.",
+        "planoDono": "El plan Equipo del propietario no está activo: de momento no se puede entrar en este equipo."
+      },
+      "criar": "Crear un equipo",
+      "criarTexto": "Con el plan Equipo creas un equipo con 3 plazas: tú y dos pilotos más. Mientras tu plan esté activo, los compañeros en las plazas del equipo tienen lo mismo que el Pro.",
+      "nome": "Nombre del equipo",
+      "criarBotao": "Crear equipo",
+      "planoInativo": "El plan Equipo no está activo: los compañeros no tienen las funciones de pago y no puedes crear invitaciones.",
+      "lugares": "{n} de {total} plazas ocupadas.",
+      "dono": "propietario",
+      "desde": "Desde el {data}",
+      "semLugar": "fuera de las plazas de pago",
+      "remover": "Eliminar",
+      "removerRotulo": "Eliminar a {nome} del equipo",
+      "convites": "Invitaciones",
+      "convitesTexto": "Cada enlace sirve una vez y dura 7 días. Envíalo solo a quien quieras en el equipo.",
+      "expira": "Caduca el {data}",
+      "cancelar": "Cancelar invitación",
+      "novoConvite": "Crear invitación",
+      "apagar": "Eliminar el equipo",
+      "apagarTexto": "Los compañeros salen del equipo y dejan de tener las funciones de pago que les daba. Las sesiones de cada uno no se borran.",
+      "confirmo": "Quiero eliminar el equipo",
+      "apagarBotao": "Eliminar equipo",
+      "outras": "Equipos de los que eres miembro",
+      "sair": "Salir",
+      "convite": {
+        "titulo": "Invitación al equipo {equipa}",
+        "texto": "{dono} te ha invitado al equipo. Al entrar, los compañeros podrán ver tu nombre público y tus sesiones, vueltas, telemetría, curvas y progreso a partir de hoy (nunca tu nombre real). Puedes salir cuando quieras.",
+        "entrar": "Entrar en el equipo",
+        "invalido": "Invitación no válida",
+        "invalidoTexto": "Esta invitación ya se ha usado, ha caducado o no existe. Pide una nueva al propietario del equipo.",
+        "voltar": "Ir al panel",
+        "planoInativo": "El plan Equipo del propietario no está activo: de momento no se puede entrar en este equipo."
+      },
+      "semPlano": "Para crear un equipo necesitas el plan Equipo: suscríbete en Mi plan."
     }
   },
   "painel": {
@@ -985,7 +1048,8 @@
       "avaliacoes": "Valoraciones",
       "plano": "Mi plan",
       "duelo": "Duelo",
-      "estilo": "Mi estilo"
+      "estilo": "Mi estilo",
+      "minhaEquipa": "Gestionar el equipo"
     },
     "planos": {
       "gratis": "Plan gratuito",

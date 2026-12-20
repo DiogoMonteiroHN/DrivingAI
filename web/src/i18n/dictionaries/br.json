@@ -279,7 +279,7 @@
       },
       "pedais": {
         "titulo": "Pedais e volante",
-        "texto": "O que a telemetria do jogo mostra dos seus pedais e do volante nas voltas de ritmo desta sessão (válidas, até 105 % da melhor, sem boxes; analisadas: {n}). Funciona com qualquer marca. Só aparece como \"A revisar\" o que acontece na maioria das voltas.",
+        "texto": "O que a telemetria do jogo mostra dos seus pedais e do volante nas voltas de ritmo desta sessão (válidas, até 105% da melhor, sem boxes; analisadas: {n}). Funciona com qualquer marca. Só aparece como \"A revisar\" o que acontece na maioria das voltas.",
         "bem": "Bem",
         "atencao": "A revisar",
         "semDados": "Sem dados",
@@ -287,7 +287,7 @@
         "foraDasCurvas": "fora das curvas numeradas",
         "travaoFundo": "Freio no fundo",
         "travaoFundoBem": "Na maioria das frenagens fortes você chega ao fundo do freio (frenagens fortes no fundo: {a} de {n}).",
-        "travaoFundoAtencao": "Nas frenagens fortes ({n}) você nunca chega ao fundo do freio (o máximo costuma ficar em {p} %). Se o pé vai até o fim e o jogo não mostra 100 %, confira a calibração do pedal no jogo e no software da marca. Em carros sem ABS, ficar abaixo pode ser de propósito.",
+        "travaoFundoAtencao": "Nas frenagens fortes ({n}) você nunca chega ao fundo do freio (o máximo costuma ficar em {p}%). Se o pé vai até o fim e o jogo não mostra 100%, confira a calibração do pedal no jogo e no software da marca. Em carros sem ABS, ficar abaixo pode ser de propósito.",
         "travaoFundoSem": "Sem frenagens fortes medidas.",
         "solavancos": "Frear aos trancos",
         "solavancosBem": "Na maioria das voltas o freio não cai e volta a subir no meio das frenagens.",
@@ -309,11 +309,11 @@
         "troco": "de {a} m a {b} m",
         "calibracaoTitulo": "Calibração por marca e modelo",
         "calibracao": "em preparação. Os valores recomendados para o jogo e para o software de cada marca só aparecem depois de coletados e confirmados.",
-        "nota": "Só com a telemetria do jogo. Limites provisórios, ainda a ajustar: freio no fundo = 98 % ou mais; frenagem forte = perde 60 km/h ou mais; tranco = cai e volta a subir 15 pontos antes do ponto mais lento; soltar cedo = 0,6 s ou mais sem pedais antes do ponto mais lento; reta = 150 km/h ou mais com o volante reto e o acelerador entre 10 % e 90 % durante 150 m seguidos; correções = 2 ou mais idas e voltas do volante do mesmo lado, entre virar e acelerar no fundo.",
+        "nota": "Só com a telemetria do jogo. Limites provisórios, ainda a ajustar: freio no fundo = 98% ou mais; frenagem forte = perde 60 km/h ou mais; tranco = cai e volta a subir 15 pontos antes do ponto mais lento; soltar cedo = 0,6 s ou mais sem pedais antes do ponto mais lento; reta = 150 km/h ou mais com o volante reto e o acelerador entre 10% e 90% durante 150 m seguidos; correções = 2 ou mais idas e voltas do volante do mesmo lado, entre virar e acelerar no fundo.",
         "info": "Para saber",
         "aCarregar": "Analisando os pedais e o volante…",
         "falhou": "Não foi possível ler a telemetria das voltas desta sessão. Tente de novo mais tarde.",
-        "travaoFundoInfo": "Frenagens fortes no fundo: {a} de {n}. Em carros sem ABS, ficar abaixo de 100 % pode ser de propósito, para não travar as rodas.",
+        "travaoFundoInfo": "Frenagens fortes no fundo: {a} de {n}. Em carros sem ABS, ficar abaixo de 100% pode ser de propósito, para não travar as rodas.",
         "curvaSegundos": "curva {n} ({s} s)",
         "acelMeioChuva": "Não se avalia na chuva: aí, acelerar pela metade na reta é normal."
       }
@@ -732,7 +732,7 @@
       "motivos": {
         "ok": "",
         "fechado": "Este campeonato não aceita mais pilotos.",
-        "pais": "Só podem entrar pilotos com endereço em um dos países deste campeonato.",
+        "pais": "Só podem entrar pilotos com endereço em um dos países deste campeonato. Quem já entrou e saiu só pode voltar com o endereço no mesmo país.",
         "nivel": "Este campeonato é só para outro nível de licença.",
         "perfil": "Termine primeiro o cadastro."
       },
@@ -740,10 +740,10 @@
       "semCalendario": "O calendário ainda não foi anunciado.",
       "ronda": "Rodada {n}",
       "verRonda": "Ver o resultado",
-      "rondaVazia": "Ninguém tem ainda voltas que contem nesta rodada.",
+      "rondaVazia": "Ainda ninguém tem voltas que contem nesta rodada.",
       "classificacao": "Classificação dos pilotos",
       "desqualificado": "Você não está pontuando: a segurança da sua licença está abaixo da mínima deste campeonato. Os pontos das rodadas já encerradas ficam; você volta a pontuar quando sua segurança subir.",
-      "vazia": "Ninguém entrou ainda neste campeonato.",
+      "vazia": "Ainda ninguém entrou neste campeonato.",
       "posicao": "Pos.",
       "piloto": "Piloto",
       "pais": "País",
@@ -779,7 +779,7 @@
       "estrelasAjuda": "1 = muito ruim, 5 = muito bom.",
       "frase": "Uma frase (opcional)",
       "mostrar": "Aceito que esta avaliação apareça no site do LapsMate, com meu nome público, as estrelas, a frase e meus números. Posso retirar esta autorização quando quiser.",
-      "regras": "Sem esta caixa, sua avaliação só conta para a média. Publicar avaliações no site está em preparação.",
+      "regras": "Se você não marcar esta caixa, sua avaliação só conta para a média. Publicar avaliações no site está em preparação.",
       "enviar": "Enviar avaliação",
       "agoraNao": "Agora não",
       "pedidoTitulo": "Como está indo?",
@@ -819,7 +819,6 @@
         "mensal": "Assinar o Pro (mensal)",
         "anual": "Assinar o Pro (anual)"
       },
-      "equipaEmBreve": "O plano Equipe chega em breve.",
       "erros": {
         "em_preparacao": "Os pagamentos ainda estão em preparação.",
         "ja_tem": "Você já tem uma assinatura em andamento.",
@@ -830,7 +829,16 @@
         "falhou": "Não foi possível abrir o pagamento. Tente mais tarde.",
         "perfil": "Para pagar você precisa terminar o cadastro (perfil e endereço).",
         "falhouPortal": "Não foi possível abrir o gerenciamento da assinatura. Tente mais tarde."
-      }
+      },
+      "equipaTexto": "Para equipes de liga ou online: tudo o que o Pro tem, para cada piloto da equipe.",
+      "equipaLugares": "3 vagas: você e mais dois pilotos, que você convida em Gerenciar a equipe;",
+      "equipaColegas": "cada colega nas vagas da equipe tem as funções do Pro enquanto o seu plano estiver ativo.",
+      "assinarEquipa": {
+        "mensal": "Assinar o plano Equipe (mensal)",
+        "anual": "Assinar o plano Equipe (anual)"
+      },
+      "mudarParaEquipa": "Para passar ao plano Equipe, cancele primeiro o Pro (ele fica ativo até o fim do período) e depois assine o Equipe.",
+      "semPrecos": "Este plano ainda não tem preço definido."
     },
     "duelo": {
       "titulo": "Duelo curva a curva",
@@ -859,7 +867,7 @@
       "menosVel": "leva {v} km/h a menos no meio da curva",
       "tracosTitulo": "Velocidade ao longo da volta",
       "tracosDescricao": "Gráfico da velocidade ao longo da volta: a sua volta e a de {colega}.",
-      "tracosSemDados": "Não há telemetria suficiente das duas voltas para desenhar os traçados.",
+      "tracosSemDados": "Não há telemetria suficiente das duas voltas para desenhar o gráfico.",
       "eixo": "Desde a linha de chegada ({m} m de pista).",
       "mapaTitulo": "Onde você ganha e onde perde",
       "mapaTexto": "Verde: você é mais rápido. Vermelho: você perde tempo. Sem cor: menos de 0,02 s de diferença, ou sem medida.",
@@ -881,7 +889,7 @@
       "numeracaoPropria": "Esta volta não tem medidas por curva: as curvas foram encontradas na própria volta e o mapa não aparece. Em cada célula, em cima a sua medida e embaixo a do colega.",
       "nota": "Cada curva é medida no mesmo trecho para os dois: de 50 m antes da sua frenagem até 100 m depois de você acelerar no fundo. Frenagem e aceleração em metros desde a linha de chegada. Só medidas da telemetria do jogo: o que não foi medido aparece como —.",
       "escala": "Topo do gráfico: {v} km/h",
-      "resumoSemMedidas": "Não foi possível medir nenhuma curva nas duas voltas: veja os traçados abaixo."
+      "resumoSemMedidas": "Não foi possível medir nenhuma curva nas duas voltas: veja o gráfico abaixo."
     },
     "estilo": {
       "titulo": "Meu estilo",
@@ -893,7 +901,7 @@
       "travagem_agressiva": "Agressiva: você pisa forte logo no início",
       "travagem_progressiva": "Progressiva: você vai pisando aos poucos",
       "travagem_entre": "Entre agressiva e progressiva",
-      "travagemNum": "{s} s até o pico, na mediana das curvas",
+      "travagemNum": "{s} s até 80% do pico, na mediana das curvas",
       "travarAVirar": "Frear virando",
       "travarAVirar_muito": "Sim: você ainda freia quando já está virando (trail braking)",
       "travarAVirar_pouco": "Pouco: você solta o freio antes de virar",
@@ -914,7 +922,7 @@
       "pneus": "Gestão de pneus",
       "emPreparacao": "Em preparação: o app ainda não envia os dados dos pneus.",
       "poucasMedidas": "Ainda há poucas medidas (são necessárias pelo menos 5 curvas com frenagem medidas).",
-      "notaPerfil": "Só com a telemetria do jogo. Limites provisórios, ainda a ajustar: frenagem agressiva até 0,15 s do início ao pico e progressiva a partir de 0,4 s; frear virando a partir de 20 m; curva em V até 40 m perto da velocidade mínima (a menos de 5 km/h) e em U a partir de 80 m; acelerador rápido até 0,4 s e suave a partir de 1 s.",
+      "notaPerfil": "Só com a telemetria do jogo. Limites provisórios, ainda a ajustar: frenagem agressiva até 0,15 s do início a 80% do pico e progressiva a partir de 0,4 s; frear virando a partir de 20 m; curva em V até 40 m perto da velocidade mínima (a menos de 5 km/h) e em U a partir de 80 m; acelerador rápido até 0,4 s e suave a partir de 1 s.",
       "alvoTitulo": "Volta-alvo",
       "alvoTexto": "Em cada pista, carro e condição: sua melhor volta menos uma parte do que falta para a sua volta ideal (a soma dos seus melhores microssetores). A parte depende do seu nível ({nivel}): quem está começando sobe devagar; no topo, o alvo é a própria volta ideal. Quando você bate o alvo, ele sobe.",
       "alvoNenhum": "Ainda não há voltas válidas com condição conhecida.",
@@ -927,6 +935,61 @@
       "falhouLeitura": "Não foi possível ler a telemetria das suas voltas. Tente de novo mais tarde.",
       "alvoTextoSemNivel": "Em cada pista, carro e condição: sua melhor volta menos uma parte do que falta para a sua volta ideal (a soma dos seus melhores microssetores). Sem licença ainda, usamos a parte do primeiro nível: o alvo sobe devagar. Quando você bate o alvo, ele sobe.",
       "alvoMais": "Mostramos as 30 com mais voltas, de {n}."
+    },
+    "minhaEquipa": {
+      "titulo": "Gerenciar a equipe",
+      "oks": {
+        "criada": "Equipe criada.",
+        "convite": "Convite criado: copie o link e envie para um colega.",
+        "removido": "Membro removido.",
+        "apagada": "Equipe excluída.",
+        "saiu": "Você saiu da equipe."
+      },
+      "erros": {
+        "plano": "Para criar uma equipe e convidar colegas você precisa do plano Equipe ativo.",
+        "ja_tem": "Você já tem uma equipe.",
+        "sem_equipa": "Você ainda não tem uma equipe.",
+        "muitos": "Você já tem 10 convites não usados. Cancele algum primeiro.",
+        "convite": "Este convite não é válido: já foi usado, expirou ou não existe.",
+        "ja_membro": "Você já é membro desta equipe.",
+        "cheia": "A equipe não tem mais vagas livres.",
+        "nome": "O nome precisa ter entre 1 e 60 caracteres.",
+        "confirmar": "Marque a confirmação para excluir a equipe.",
+        "falhou": "Não foi possível fazer isso. Tente mais tarde.",
+        "planoDono": "O plano Equipe do dono não está ativo: por enquanto não é possível entrar nesta equipe."
+      },
+      "criar": "Criar uma equipe",
+      "criarTexto": "Com o plano Equipe você cria uma equipe com 3 vagas: você e mais dois pilotos. Enquanto o seu plano estiver ativo, os colegas nas vagas da equipe têm o mesmo que o Pro.",
+      "nome": "Nome da equipe",
+      "criarBotao": "Criar equipe",
+      "planoInativo": "O plano Equipe não está ativo: os colegas não têm as funções pagas e você não pode criar convites.",
+      "lugares": "{n} de {total} vagas ocupadas.",
+      "dono": "dono",
+      "desde": "Desde {data}",
+      "semLugar": "fora das vagas pagas",
+      "remover": "Remover",
+      "removerRotulo": "Remover {nome} da equipe",
+      "convites": "Convites",
+      "convitesTexto": "Cada link serve uma vez e dura 7 dias. Envie só para quem você quer na equipe.",
+      "expira": "Expira em {data}",
+      "cancelar": "Cancelar convite",
+      "novoConvite": "Criar convite",
+      "apagar": "Excluir a equipe",
+      "apagarTexto": "Os colegas saem da equipe e deixam de ter as funções pagas por ela. As sessões de cada um não são apagadas.",
+      "confirmo": "Quero excluir a equipe",
+      "apagarBotao": "Excluir equipe",
+      "outras": "Equipes de que você é membro",
+      "sair": "Sair",
+      "convite": {
+        "titulo": "Convite para a equipe {equipa}",
+        "texto": "{dono} convidou você para a equipe. Ao entrar, os colegas passam a ver o seu nome público e as suas sessões, voltas, telemetria, curvas e progresso a partir de hoje (nunca o seu nome real). Você pode sair quando quiser.",
+        "entrar": "Entrar na equipe",
+        "invalido": "Convite inválido",
+        "invalidoTexto": "Este convite já foi usado, expirou ou não existe. Peça um novo ao dono da equipe.",
+        "voltar": "Ir para o painel",
+        "planoInativo": "O plano Equipe do dono não está ativo: por enquanto não é possível entrar nesta equipe."
+      },
+      "semPlano": "Para criar uma equipe você precisa do plano Equipe: assine em Meu plano."
     }
   },
   "painel": {
@@ -985,7 +1048,8 @@
       "avaliacoes": "Avaliações",
       "plano": "Meu plano",
       "duelo": "Duelo",
-      "estilo": "Meu estilo"
+      "estilo": "Meu estilo",
+      "minhaEquipa": "Gerenciar a equipe"
     },
     "planos": {
       "gratis": "Plano grátis",

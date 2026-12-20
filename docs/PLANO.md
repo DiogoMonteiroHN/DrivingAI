@@ -536,6 +536,7 @@ Backlog de ideias (ver pesquisa): spotter completo; progressão e "lição da se
 | Extra | — | — | Feedback dos colegas, estratégia de stints e trocas de piloto, conta de treinador |
 
 ### 7.1 Plano Equipa: aprender com os colegas
+- **Primeira versão (passo 4.4, decidido pelo Claude a 20/12/2026 — o Diogo pode mudar):** quem tem o plano Equipa ativo cria **uma** equipa com **3 lugares** (ele e mais dois). Convida com **links de uso único que duram 7 dias** (no máximo 10 por usar); quem abre o link vê o nome da equipa e do dono e confirma. O dono remove membros e apaga a equipa; os membros saem. Só os primeiros 3 membros atuais (por ordem de entrada) têm as funções pagas. Os colegas veem-se só pelo nome público. A compra do Equipa faz-se em O meu plano (Stripe). Ficam para depois: lugares extra pagos, mudar o dono, passar do Pro ao Equipa sem cancelar.
 - **Feedback dos colegas, também por voz:** "O teu colega na volta 7 fez a T1 travando 10 m mais tarde e ganhou 0,15 s — experimenta." Por microsetor e por curva, nos dois sentidos (quem está mais rápido em cada troço ensina o outro).
 - **Comparação direta** no painel: sobrepor voltas de colegas na mesma pista, carro e condições.
 - **Setups partilhados** dentro da equipa, sempre validados pelas regras da sessão (parc fermé, setup fixo, BoP) antes de serem sugeridos.
@@ -588,7 +589,7 @@ Cada utilizador tem um **código/link próprio** (aparece nos cartões de partil
 - **O plano só muda pelo webhook** (assinatura verificada; a subscrição volta a ler-se ao Stripe em cada evento; o evento e a mudança gravam-se na mesma transação, por isso repetir o evento não muda nada; uma leitura mais antiga não sobrepõe uma mais nova).
 - **Só se vende onde a loja está aberta** (países abertos no Super Admin): o pagamento só abre com a morada num desses países; se a morada de faturação no Stripe for de fora, a subscrição é cancelada de imediato e fica uma anomalia para o reembolso manual.
 - **Casos estranhos não se resolvem sozinhos:** duas subscrições, cliente de outra conta e preço desconhecido ficam em `pagamentos_anomalias`.
-- **Só o Pro por agora** (mensal e anual); o Equipa chega no 4.4. Preços, teste grátis e período de graça por decidir.
+- **Pro e Equipa**, mensal e anual (o Equipa com 3 lugares, quantidade 1; lugares extra para depois). Para mudar de plano, cancela-se o atual primeiro (o portal não muda de plano). Preços, teste grátis e período de graça por decidir.
 
 ## 7E. Super Admin (back-office na cloud)
 Área só para o dono do produto (e quem ele autorizar), para configurar tudo sem mexer no código:

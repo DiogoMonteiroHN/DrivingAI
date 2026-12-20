@@ -732,7 +732,7 @@
       "motivos": {
         "ok": "",
         "fechado": "Este campeonato já não aceita pilotos.",
-        "pais": "Só podem entrar pilotos com a morada num dos países deste campeonato.",
+        "pais": "Só podem entrar pilotos com a morada num dos países deste campeonato. Quem já entrou e saiu só pode voltar com a morada no mesmo país.",
         "nivel": "Este campeonato é só para outro nível de licença.",
         "perfil": "Acaba primeiro o registo."
       },
@@ -779,7 +779,7 @@
       "estrelasAjuda": "1 = muito mau, 5 = muito bom.",
       "frase": "Uma frase (opcional)",
       "mostrar": "Aceito que esta avaliação apareça no site do LapsMate, com o meu nome público, as estrelas, a frase e os meus números. Posso tirar esta autorização quando quiser.",
-      "regras": "Sem esta caixa, a tua avaliação só conta para a média. Publicar avaliações no site está em preparação.",
+      "regras": "Se não marcares esta caixa, a tua avaliação só conta para a média. Publicar avaliações no site está em preparação.",
       "enviar": "Enviar avaliação",
       "agoraNao": "Agora não",
       "pedidoTitulo": "Como está a correr?",
@@ -819,7 +819,6 @@
         "mensal": "Assinar o Pro (mensal)",
         "anual": "Assinar o Pro (anual)"
       },
-      "equipaEmBreve": "O plano Equipa chega em breve.",
       "erros": {
         "em_preparacao": "Os pagamentos ainda estão em preparação.",
         "ja_tem": "Já tens uma subscrição em curso.",
@@ -830,7 +829,16 @@
         "falhou": "Não foi possível abrir o pagamento. Tenta mais tarde.",
         "perfil": "Para pagar precisas de acabar o registo (perfil e morada).",
         "falhouPortal": "Não foi possível abrir a gestão da subscrição. Tenta mais tarde."
-      }
+      },
+      "equipaTexto": "Para equipas de liga ou online: tudo o que o Pro tem, para cada piloto da equipa.",
+      "equipaLugares": "3 lugares: tu e mais dois pilotos, que convidas em Gerir a equipa;",
+      "equipaColegas": "cada colega nos lugares da equipa tem as funções do Pro enquanto o teu plano estiver ativo.",
+      "assinarEquipa": {
+        "mensal": "Assinar o plano Equipa (mensal)",
+        "anual": "Assinar o plano Equipa (anual)"
+      },
+      "mudarParaEquipa": "Para passar ao plano Equipa, cancela primeiro o Pro (fica ativo até ao fim do período) e depois assina o Equipa.",
+      "semPrecos": "Este plano ainda não tem preço definido."
     },
     "duelo": {
       "titulo": "Duelo curva a curva",
@@ -893,7 +901,7 @@
       "travagem_agressiva": "Agressiva: carregas forte logo no início",
       "travagem_progressiva": "Progressiva: vais carregando aos poucos",
       "travagem_entre": "Entre agressiva e progressiva",
-      "travagemNum": "{s} s até ao pico, na mediana das curvas",
+      "travagemNum": "{s} s até 80 % do pico, na mediana das curvas",
       "travarAVirar": "Travar a virar",
       "travarAVirar_muito": "Sim: ainda travas quando já estás a virar (trail braking)",
       "travarAVirar_pouco": "Pouco: largas o travão antes de virar",
@@ -914,7 +922,7 @@
       "pneus": "Gestão de pneus",
       "emPreparacao": "Em preparação: a app ainda não envia os dados dos pneus.",
       "poucasMedidas": "Ainda há poucas medidas (são precisas pelo menos 5 curvas com travagem medidas).",
-      "notaPerfil": "Só com a telemetria do jogo. Limites provisórios, ainda por afinar: travagem agressiva até 0,15 s do início ao pico e progressiva a partir de 0,4 s; travar a virar a partir de 20 m; curva em V até 40 m perto da velocidade mínima (a menos de 5 km/h) e em U a partir de 80 m; acelerador rápido até 0,4 s e suave a partir de 1 s.",
+      "notaPerfil": "Só com a telemetria do jogo. Limites provisórios, ainda por afinar: travagem agressiva até 0,15 s do início a 80 % do pico e progressiva a partir de 0,4 s; travar a virar a partir de 20 m; curva em V até 40 m perto da velocidade mínima (a menos de 5 km/h) e em U a partir de 80 m; acelerador rápido até 0,4 s e suave a partir de 1 s.",
       "alvoTitulo": "Volta-alvo",
       "alvoTexto": "Em cada pista, carro e condição: a tua melhor volta menos uma parte do que falta para a tua volta ideal (a soma dos teus melhores microssetores). A parte depende do teu nível ({nivel}): quem começa sobe devagar; no topo, o alvo é a própria volta ideal. Quando bates o alvo, ele sobe.",
       "alvoNenhum": "Ainda não há voltas válidas com condição conhecida.",
@@ -927,6 +935,61 @@
       "falhouLeitura": "Não foi possível ler a telemetria das tuas voltas. Tenta outra vez mais tarde.",
       "alvoTextoSemNivel": "Em cada pista, carro e condição: a tua melhor volta menos uma parte do que falta para a tua volta ideal (a soma dos teus melhores microssetores). Sem licença ainda, usamos a parte do primeiro nível: o alvo sobe devagar. Quando bates o alvo, ele sobe.",
       "alvoMais": "Mostramos as 30 com mais voltas, de {n}."
+    },
+    "minhaEquipa": {
+      "titulo": "Gerir a equipa",
+      "oks": {
+        "criada": "Equipa criada.",
+        "convite": "Convite criado: copia o link e envia-o a um colega.",
+        "removido": "Membro removido.",
+        "apagada": "Equipa apagada.",
+        "saiu": "Saíste da equipa."
+      },
+      "erros": {
+        "plano": "Para criar uma equipa e convidar colegas precisas do plano Equipa ativo.",
+        "ja_tem": "Já tens uma equipa.",
+        "sem_equipa": "Ainda não tens uma equipa.",
+        "muitos": "Já tens 10 convites por usar. Cancela algum primeiro.",
+        "convite": "Este convite não serve: já foi usado, expirou ou não existe.",
+        "ja_membro": "Já és membro desta equipa.",
+        "cheia": "A equipa já não tem lugares livres.",
+        "nome": "O nome tem de ter entre 1 e 60 caracteres.",
+        "confirmar": "Marca a confirmação para apagar a equipa.",
+        "falhou": "Não foi possível fazer isso. Tenta mais tarde.",
+        "planoDono": "O plano Equipa do dono não está ativo: por agora não se pode entrar nesta equipa."
+      },
+      "criar": "Criar uma equipa",
+      "criarTexto": "Com o plano Equipa crias uma equipa com 3 lugares: tu e mais dois pilotos. Enquanto o teu plano estiver ativo, os colegas nos lugares da equipa têm o mesmo que o Pro.",
+      "nome": "Nome da equipa",
+      "criarBotao": "Criar equipa",
+      "planoInativo": "O plano Equipa não está ativo: os colegas não têm as funções pagas e não podes criar convites.",
+      "lugares": "{n} de {total} lugares ocupados.",
+      "dono": "dono",
+      "desde": "Desde {data}",
+      "semLugar": "fora dos lugares pagos",
+      "remover": "Remover",
+      "removerRotulo": "Remover {nome} da equipa",
+      "convites": "Convites",
+      "convitesTexto": "Cada link serve uma vez e dura 7 dias. Envia-o só a quem queres na equipa.",
+      "expira": "Expira a {data}",
+      "cancelar": "Cancelar convite",
+      "novoConvite": "Criar convite",
+      "apagar": "Apagar a equipa",
+      "apagarTexto": "Os colegas saem da equipa e deixam de ter as funções pagas por ela. As sessões de cada um não são apagadas.",
+      "confirmo": "Quero apagar a equipa",
+      "apagarBotao": "Apagar equipa",
+      "outras": "Equipas de que és membro",
+      "sair": "Sair",
+      "convite": {
+        "titulo": "Convite para a equipa {equipa}",
+        "texto": "{dono} convidou-te para a equipa. Ao entrares, os colegas passam a ver o teu nome público e as tuas sessões, voltas, telemetria, curvas e progresso a partir de hoje (nunca o teu nome real). Podes sair quando quiseres.",
+        "entrar": "Entrar na equipa",
+        "invalido": "Convite inválido",
+        "invalidoTexto": "Este convite já foi usado, expirou ou não existe. Pede um novo ao dono da equipa.",
+        "voltar": "Ir para o painel",
+        "planoInativo": "O plano Equipa do dono não está ativo: por agora não se pode entrar nesta equipa."
+      },
+      "semPlano": "Para criar uma equipa precisas do plano Equipa: assina-o em O meu plano."
     }
   },
   "painel": {
@@ -985,7 +1048,8 @@
       "avaliacoes": "Avaliações",
       "plano": "O meu plano",
       "duelo": "Duelo",
-      "estilo": "O meu estilo"
+      "estilo": "O meu estilo",
+      "minhaEquipa": "Gerir a equipa"
     },
     "planos": {
       "gratis": "Plano grátis",
