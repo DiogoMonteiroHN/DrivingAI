@@ -45,9 +45,10 @@ pub struct Lap {
 /// contar como completa.
 const COMPLETE_TOLERANCE_M: f32 = 60.0;
 
-/// Maior troço sem amostras (m) para os microsetores contarem como medidos. As voltas
-/// antigas ficam com uma amostra a cada [`THIN_STEP_M`]; um buraco maior é pacotes perdidos.
-pub const MAX_GAP_M: f32 = 60.0;
+/// Maior troço sem amostras (m) para os microsetores contarem como medidos (o resto da
+/// fronteira entre dois microsetores é interpolado). A 300 km/h e 10 Hz são ~8 m entre
+/// amostras; as voltas antigas ficam com uma a cada [`THIN_STEP_M`]. Mais é pacotes perdidos.
+pub const MAX_GAP_M: f32 = 20.0;
 
 impl Lap {
     /// Cria uma volta. Remove amostras inválidas (NaN, fora da pista) e mantém só as de

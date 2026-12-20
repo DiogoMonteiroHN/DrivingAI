@@ -44,9 +44,10 @@ description: Esquema da base de dados Supabase (Postgres), Storage e Auth do Dri
 ## laps.microsetores_ms (contrato com a app)
 
 - Tempo (ms inteiros) de cada microsetor: a pista partida em pedaços iguais desde a linha de meta (24 no F1 25, `DEFAULT_MICROSECTORS`).
-- Só vai quando a volta tem tempo oficial (`time_estimated` falso), não passou pelas boxes e as amostras não têm buracos maiores que 60 m (`Lap::measured_microsectors_ms`). Caso contrário fica nulo: nunca se inventa.
+- Só vai quando a volta tem tempo oficial (`time_estimated` falso), não passou pelas boxes e as amostras não têm buracos maiores que 20 m (`Lap::measured_microsectors_ms`). Caso contrário fica nulo: nunca se inventa.
 - A soma é exatamente `tempo_ms` (arredonda-se o tempo acumulado). A tabela verifica: 1 a 100 valores, 0 a 3 600 000, sem nulos, soma = `tempo_ms` (`public.microsetores_ok`).
 - O site só compara voltas válidas com a mesma contagem; volta ideal = soma dos melhores.
+- Sem microsetores a app não manda a chave (uma base de dados sem a coluna aceita a volta). Mesmo assim: a migração `20261220001600` entra antes da app que a usa.
 
 ## corner_metrics (contrato com a app)
 - `curva`: número da curva na volta de referência do engenheiro (a melhor volta válida na mesma condição), pela ordem na volta.

@@ -179,11 +179,15 @@ impl MetaVolta {
 
     /// A linha da tabela `laps` (sem as curvas).
     fn json(&self) -> Value {
-        json!({
+        let mut v = json!({
             "numero": self.numero, "tempo_ms": self.tempo_ms, "s1_ms": self.s1_ms,
             "s2_ms": self.s2_ms, "s3_ms": self.s3_ms, "valida": self.valida,
-            "microsetores_ms": self.microsetores_ms,
-        })
+        });
+        // Só com valor: sem a chave, uma base de dados ainda sem a coluna aceita a volta.
+        if let Some(m) = &self.microsetores_ms {
+            v["microsetores_ms"] = json!(m);
+        }
+        v
     }
 
     /// O que fica no PC (linha + curvas).
@@ -1306,8 +1310,11 @@ mod tests {
         let por_numero =
             |n: u64| corpos.iter().find(|c| c["numero"] == n).unwrap()["microsetores_ms"].clone();
         assert_eq!(por_numero(1), json!([30_000, 30_000, 30_000]));
-        assert_eq!(por_numero(2), Value::Null);
-        assert_eq!(por_numero(3), Value::Null);
+        // Sem microsetores a chave nem vai (base de dados ainda sem a coluna aceita).
+        for n in [2u64, 3] {
+            let c = corpos.iter().find(|c| c["numero"] == n).unwrap();
+            assert!(c.get("microsetores_ms").is_none());
+        }
     }
 
     #[test]

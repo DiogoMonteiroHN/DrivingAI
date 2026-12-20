@@ -17,6 +17,9 @@ use serde_json::json;
 
 use crate::conta::Conta;
 
+// A cloud não aceita mais microsetores do que isto: falharia sem aviso.
+const _: () = assert!(drivingai_core::DEFAULT_MICROSECTORS <= voltas::MAX_MICROSETORES);
+
 /// Entre voltas de envio.
 const ENVIO_A_CADA: Duration = Duration::from_secs(120);
 /// Voltas enviadas de cada vez (≈ 330 KB cada): o resto segue na volta seguinte.
