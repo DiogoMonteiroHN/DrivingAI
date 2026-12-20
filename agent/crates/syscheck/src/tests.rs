@@ -560,3 +560,24 @@ fn every_check_message_has_a_translation() {
         }
     }
 }
+
+#[test]
+fn iracing_check_by_state() {
+    use drivingai_telemetry_iracing::SourceState;
+    assert_eq!(iracing_check(None).status, Status::Unknown);
+    assert_eq!(iracing_check(Some(SourceState::Live)).status, Status::Ok);
+    let fechado = iracing_check(Some(SourceState::Closed));
+    // Quem joga F1 não deve ver um aviso por o iRacing estar fechado.
+    assert_eq!(fechado.status, Status::Unknown);
+    assert!(fechado.fix.contains("sem configurar"));
+    let espera = iracing_check(Some(SourceState::Waiting));
+    assert_eq!(espera.status, Status::Unknown);
+    let velho = iracing_check(Some(SourceState::Unsupported));
+    assert_eq!(velho.status, Status::Fail);
+    assert!(velho.disables.is_some());
+    assert!(
+        [fechado, espera, velho]
+            .iter()
+            .all(|c| c.id == "iracing" && !c.fix.is_empty())
+    );
+}

@@ -14,6 +14,32 @@
 - **Funções no ar:** `primeiro-admin`, `voz-admin`, `voz`, `registo`, `ligar-app`, `relatorio` (todas com `verify_jwt = false`: cada uma verifica a sessão por dentro).
 - **Faltam os segredos das funções** (o Diogo põe no painel → Edge Functions → Secrets): `IP_HASH_SECRET` (aleatório), `ORIGENS_PERMITIDAS` (`https://lapsmate.vercel.app`) e `PRIMEIRO_ADMIN_CODIGO` (só até criar o primeiro Super Admin).
 - **Biblioteca de setups (2.8, 20/12):** migrações `20261220003500_setup_da_volta`, `20261220003600_biblioteca_lista` e `20261220003700_partilhar_setup` aplicadas pelo Diogo no SQL Editor (dito pela sessão "Tarefas para a Conta B"; não verificado pela Conta A, que não tem acesso ao projeto nem ao site a partir da sessão). Falta confirmar no site: `/pt/biblioteca` e "Partilhar este setup" na página de uma sessão com voltas enviadas depois do #168.
+- **Desafio semanal, campeonatos e avaliação (Conta A, 20/12, sessão "4.9, 4.8, 4.10"):**
+  - **4.9 no `main` (#221).** Migração `20261220009000_desafio_semanal` aplicada pela sessão coordenadora (23:05) e conferida pela Conta A no conector do Supabase: `laps.criado_em`, `laps.mudada_em` e `sessions.mudada_em` existem, os triggers `laps_mudada` e `sessions_mudada` também, `authenticated` não tem grant de escrita nessas colunas, e `desafios_semanais`/`desafio_participantes` têm RLS. Ainda não há nenhum desafio criado: o Super Admin escolhe-os em `/admin/desafios`.
+  - **4.8 no `main` (#235).** Migração `20261220009100_campeonatos` aplicada pela sessão coordenadora, que conferiu: as 19 funções iguais ao ficheiro (md5), o job `fechar-rondas-campeonato` (`*/15 * * * *`) agendado, RLS nas 5 tabelas e as funções internas fechadas. Se o pg_cron parar, o Super Admin vê as rondas por fechar e pode fechá-las à mão.
+  - **4.10 no `main` (#236).** Migração `20261220009200_avaliacoes` aplicada pela sessão coordenadora (Conta B), que conferiu: as 7 funções iguais ao ficheiro (md5), RLS nas 2 tabelas, `authenticated` só com SELECT em `avaliacoes`, ninguém executa `avaliacao_melhoria`, `anon` não executa `guardar_avaliacao`.
+  - **Decisões tomadas pelo Claude** (o PLANO não as cobria; escolhida a mais conservadora; o Diogo pode mudar):
+    - classificações do desafio e dos campeonatos só no painel, para quem tem sessão, e só de quem entra;
+      - no desafio, o país só aparece se o piloto o escolher; nos campeonatos, aparece sempre, porque faz parte do resultado;
+      - a licença só aparece se for pública;
+    - o Super Admin escolhe o desafio de cada semana e o calendário de cada campeonato; depois de começar, não mudam;
+    - contam só voltas válidas, com o caminho do ficheiro da telemetria preenchido, chegadas dentro da semana ou da ronda e nunca mudadas depois do fim;
+      - voltas abaixo do tempo mínimo ficam de fora e o Super Admin vê-as;
+      - ⚠️ as voltas são escritas pela app com o token do piloto: quem usar a API à mão consegue escrever voltas falsas plausíveis. Por isso não há prémios (além de o 4.1 ainda não existir);
+    - campeonatos: o país fica guardado ao entrar e sair não o apaga; quem tiver a morada noutro país ou a segurança da licença abaixo da mínima não pontua nas rondas abertas;
+      - cada ronda fecha e guarda o resultado e os pontos das seleções;
+      - mais apertado do que o §4.21: quem muda de país a meio da época deixa de pontuar;
+      - a morada continua a ser só declarada;
+    - avaliação: pedida a todos 30 dias depois da primeira sessão; "agora não" adia 3 dias; negativas contam na média; sem vantagens;
+      - os números de melhoria são calculados pela base de dados, mas não estão verificados (vêm das voltas da app; apagar voltas antigas pode aumentar a melhoria até 10 %; acima de 10 % não se mostram);
+      - mostrar no site é uma caixa à parte, só com o nome público, e pode sempre ser retirada;
+  - **Em preparação:**
+    - briefing por voz antes do desafio;
+    - prémios;
+    - campeonatos por região;
+    - o ecrã da avaliação na app do Windows;
+    - publicar avaliações no site. Antes disso, a política de privacidade tem de falar de avaliações e o Super Admin tem de rever os números.
+  - **Por verificar:** as páginas no browser com dados reais e o PNG do cartão do desafio.
 - **Vercel:** projeto `lapsmate` (conta pessoal) com `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SITE_URL=https://lapsmate.vercel.app`.
 - **Páginas legais (Conta A, 20/12, #193, #195):** `/termos`, `/privacidade` e `/cookies` nas 4 línguas, aceitação no registo e Super Admin → Dados da empresa.
   - **Migrações aplicadas e conferidas pelo Diogo** (20/12, 22:04; consulta no SQL Editor: 2 colunas, 1 tabela, 2 funções): `20261220005200_aceitar_termos` e `20261220005300_empresa`.
@@ -41,6 +67,13 @@
   4. Aplicar a migração `20261220003000_limite_link.sql` antes do deploy (sem ela, em produção, o envio dá "indisponível").
   - A confirmar em produção: o widget real (aqui não há rede para a Cloudflare) e o IP visto pelo site (`x-real-ip` da Vercel). Fora da Vercel é preciso um proxy que reescreva o `x-forwarded-for`.
   - Riscos aceites: a função `limite_link` está aberta à chave anon (só hashes; alguém pode encher a tabela até à limpeza diária — passar a credencial de servidor quando houver); quem pedir links para o e-mail de outra pessoa consegue bloqueá-lo no máximo até ao fim da hora (o contador sobe antes de o Auth conferir o CAPTCHA); um token recusado pelo Auth (expirado) mostra "enviado" sem e-mail chegar.
+
+## Duelo, pedais e estilo (Conta A, 20/12, noite; decisões do Claude, o Diogo pode mudar)
+- **3.12 Duelo curva a curva (#232):** página Equipa → Duelo. Migração `20261220010000_duelo.sql` **por aplicar em produção** (depois do merge). Decisões: partilha explícita por equipa, desligada por omissão (só vê quem também partilha; sair e voltar desliga); condição desconhecida fica fora. A RLS que já existe continua a deixar os colegas lerem as sessões, voltas e ficheiros feitos em equipa (como diz a Privacidade): apertar isso é decisão do Diogo. **Parte em pista por fazer**: precisa de frases gravadas (pedidas à coordenadora) e da volta do colega no agente.
+- **3.14 Pedais e volante (#239, empilhado no #232):** cartão na página da sessão. Limites provisórios (na página). Calibração por marca: em preparação.
+- **3.6 Estilo e volta-alvo (#240, empilhado no #239):** página Sessões → O meu estilo. Volta-alvo = melhor volta menos uma parte do caminho até à volta ideal (Kart 40 % … Elite 100 %), em vez do "ganho realista nas curvas onde perde mais" do §4.6. Usa as 50 sessões mais recentes (o alvo pode descer quando sessões antigas saem; os Desafios usam 90 dias). Comparação com pilotos parecidos: em preparação.
+- **Os três leem os ficheiros das voltas no servidor com o zstd do Node (22.15+).** Não verificado: a versão do Node na Vercel. Sem ele, as páginas dizem que não leram a telemetria e registam um aviso.
+- Nesta sessão o merge pela API foi recusado pelo classificador de permissões: os merges ficam com a sessão coordenadora.
 
 ## Feito (no `main`)
 1. Passo 1 — esqueleto e verificações em Windows (#1)
@@ -84,6 +117,26 @@
 | Vídeo de lançamento | `marketing/video-lancamento` | Sessão "LapsMate — vídeo de lançamento". Decidido pelo Diogo (19/12): sem texto, só voz de rádio e do piloto; versões PT-PT, ES-ES e EN (sem PT-BR); "Liga o som" em texto no início (única exceção); sem ecrã da app; com avisos legais. |
 | Página de progresso | — | **No GitHub:** `docs/PROGRESSO.md`, gerada por `python3 scripts/progresso.py` a partir de `docs/artefactos/progresso/progresso.csv` (substitui o painel/artefacto, que só existia numa conta). Quem muda o estado de um passo atualiza o CSV e corre o script no mesmo PR. |
 | Tarefa semanal (segunda 10:51, Lisboa) | — | Recriada a 20/12 (conta nova, sessão das vozes), id `trig_01ELzwJnzBPUeyFRJyeMeySd`; primeira execução 21/12. Sessão nova em cada execução, aviso no telemóvel, limite 5 $. Texto do pedido em `docs/artefactos/tarefa-semanal-vozes.md`. |
+
+## Fase 5 — mais jogos (Conta A, 20/12/2026)
+- **5.1 iRacing — no `main` (#229).** Crate `agent/crates/telemetry-iracing` (memória partilhada oficial do iRacing SDK) e `agent/crates/shm` (abre a memória só para leitura, com o `winsafe`, sem `unsafe`).
+  - **Decisão de arquitetura (tomada sem o Diogo, por ser a mais conservadora):** cada jogo novo traduz os dados para os mesmos `Packet` do `telemetry-f1`; o pipeline ganhou só `on_packet` e a `Source` (jogo, pista, carro). Voltas, microssetores, regras e voz não se duplicam. Explicado na skill `telemetria-iracing-acc`.
+  - **Decisões conservadoras registadas aqui:**
+    - no iRacing a licença do piloto não se conta (não há ainda os eventos de contacto/penalização; zeros diriam "sessão limpa");
+    - os desafios por pista continuam só no F1 25;
+    - a pista e o carro vão para a cloud como `pista:<TrackID>` e `carro:<CarID>`;
+    - o `ano_regras` do iRacing é o ano em curso;
+    - "volta que não conta" = fora de pista ou incidente do piloto.
+  - **Só com dados de teste (construídos a partir da documentação do SDK, conferidos com duas transcrições independentes do `irsdk_defines.h`).** A confirmar nas voltas de reconhecimento:
+    - o atraso do tempo oficial da volta;
+    - o sinal do volante;
+    - a regra da volta que não conta;
+    - a chuva (`TrackWetness`);
+    - o reboque para as boxes;
+    - o resumo no fim da sessão (`CoolDown`).
+  - **Não há no iRacing ao vivo:** mapa da pista (sem posição no mundo), setups, botão para falar (precisa de ler o volante: por fazer).
+  - Textos novos da verificação do PC em `docs/localizacao/textos-app.md`, em PT-PT, "por traduzir" (Conta B).
+- **5.2 ACC:** em curso, ramo `passo/5.2-acc`.
 
 ## A seguir (fase 1, agente no Windows)
 - Passo 7 (parte 2): tocar o som no Windows (Ogg/Opus → WASAPI), voz gerada na hora (Piper) quando faltam pedaços, duração real da fala no árbitro, teste no PC.
