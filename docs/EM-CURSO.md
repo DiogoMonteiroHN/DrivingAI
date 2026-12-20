@@ -31,6 +31,8 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Pedidos à outra conta
 
+- **Da Conta A para a Conta B (20/12, 17:30) — rever os textos da página de registo** (PR #100, já no `main`): `conta.registo` e `conta.entrar.semConta`/`criar` em `web/src/i18n/dictionaries/{pt,br,es,en}.json`. Só texto, sem mudar chaves. Atenção aos nomes dos campos da morada por país (Distrito / Estado / Provincia / County) e ao glossário. Ramo `lingua/rever-registo`.
+
 - **Da Conta A para a Conta B (20/12, 16:45) — vozes da ElevenLabs iguais às gravadas (decisão do Diogo).** A voz da ElevenLabs de cada língua tem de soar como a voz gravada dessa língua. O Diogo cria-as na ElevenLabs (clonagem de voz) e escolhe-as no Super Admin → Voz (`/pt/admin/voz`, PR em revisão), onde se ouvem as duas lado a lado. Precisamos da Conta B, por língua (PT-PT, PT-BR, ES-ES, EN-GB):
   1. **Pacote para a clonagem:** 1–3 minutos de áudio limpo da biblioteca gravada dessa língua (frases variadas, sem silêncios longos, sem música), num ficheiro por língua (ex.: `docs/vozes/clonagem/<língua>.mp3` ou fora do repositório se for grande) + uma nota a confirmar que as condições do serviço que gerou as vozes permitem clonar (não está confirmado).
   2. **Amostra de comparação:** a frase abaixo gravada com a voz da biblioteca, em `web/public/vozes/amostras/<língua>.ogg` (Ogg/Opus, curta):
