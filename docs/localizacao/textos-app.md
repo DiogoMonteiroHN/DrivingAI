@@ -38,12 +38,12 @@
 | `conta.ligada` | Ligada à tua conta. Para tirar este PC da conta de vez, usa a lista de PCs no site. | Conectado à sua conta. Para tirar este PC da conta de vez, use a lista de PCs no site. | Vinculada a tu cuenta. Para quitar este PC de la cuenta definitivamente, usa la lista de PC en la web. | Linked to your account. To remove this PC from your account for good, use the PC list on the website. |
 | `modo.titulo` | Modo de condução | Modo de pilotagem | Modo de conducción | Driving mode |
 | `modo.pede` | O que o engenheiro te pede | O que o engenheiro pede para você | Lo que te pide el ingeniero | What the engineer asks of you |
-| `modo.radio` | Também podes pedir ao rádio: "modo corrida", "vamos poupar pneus". | Você também pode pedir pelo rádio: "modo corrida", "vamos economizar pneus". | ⚠️ pendente — También puedes pedirlo por radio: «modo carrera», «vamos a cuidar los neumáticos». | ⚠️ pendente — You can also ask over the radio: "race mode", "let's look after the tyres". |
+| `modo.radio` | Também podes pedir ao rádio: "modo corrida", "vamos poupar pneus". | ⚠️ pendente — Você também pode pedir pelo rádio: "modo corrida", "vamos economizar pneus". | ⚠️ pendente — También puedes pedirlo por radio: «modo carrera», «vamos a cuidar los neumáticos». | ⚠️ pendente — You can also ask over the radio: "race mode", "let's look after the tyres". |
 | `modo.agora` | Agora: {modo}. | Agora: {modo}. | Ahora: {modo}. | Now: {modo}. |
 | `voz.titulo` | Voz do engenheiro | Voz do engenheiro | Voz del ingeniero | Engineer's voice |
 | `voz.velocidade` | Velocidade | Velocidade | Velocidad | Speed |
 | `voz.volume` | Volume | Volume | Volumen | Volume |
-| `voz.pedir` | Também podes pedir por voz: "fala mais depressa", "mais baixo". | Você também pode pedir por voz: "fala mais rápido", "fala mais baixo". | ⚠️ pendente — También puedes pedirlo por voz: «habla más rápido», «habla más bajo». | ⚠️ pendente — You can also ask by voice: "talk faster", "talk quieter". |
+| `voz.pedir` | Também podes pedir por voz: "fala mais depressa", "mais baixo". | ⚠️ pendente — Você também pode pedir por voz: "fala mais rápido", "fala mais baixo". | ⚠️ pendente — También puedes pedirlo por voz: «habla más rápido», «habla más bajo». | ⚠️ pendente — You can also ask by voice: "talk faster", "talk quieter". |
 | `botao.titulo` | Botão do volante para falar | Botão do volante para falar | Botón del volante para hablar | Wheel button to talk |
 | `botao.ajuda` | No jogo, em Controlos, associa esta UDP Action a um botão livre do volante. Segurar = falar; toque curto = repete a última mensagem. | No jogo, em Controles, associe esta UDP Action a um botão livre do volante. Segurar = falar; toque rápido = repete a última mensagem. | En el juego, en Controles, asigna esta UDP Action a un botón libre del volante. Mantener = hablar; pulsación corta = repite el último mensaje. | In the game, under Controls, assign this UDP Action to a free wheel button. Hold = talk; short press = repeat the last message. |
 | `pc.titulo` | Verificação do PC | Verificação do PC | Comprobación del PC | PC check |
@@ -299,7 +299,7 @@ Cada verificação tem título, detalhe (o que se encontrou), "o que fazer" e, q
 
 ## Para a Conta A (encontrado ao rever)
 - **Verificação do PC:** a janela mostra "O que fazer: Nada a fazer: os clips ficam desligados até se confirmar a placa." (dois "dois-pontos" seguidos; `gpu.rs gpu_check`). Proposta para o PT-PT do código: "Os clips ficam desligados até se confirmar a placa (não tens de fazer nada)." — as traduções já estão assim. Plurais com 1 no syscheck: "1 pacotes", "1 núcleos". O `game_check` mostra ao piloto "(nomes do menu por confirmar)"; o `gpu.rs` promete um "modo leve" para os clips que não existe noutro sítio do repositório.
-- **O reconhecedor de pedidos por voz (`prefs.rs`) só percebe português** (e "lift and coast"). Os exemplos de comandos em ES-ES e EN-GB estão marcados ⚠️ pendente: só se mostram quando o reconhecedor perceber essas línguas.
+- **O reconhecedor de pedidos por voz (`prefs.rs`) só percebe português** (e "lift and coast"). Os exemplos de pedidos por voz (`modo.radio`, `voz.pedir`) estão marcados ⚠️ pendente em PT-BR, ES-ES e EN-GB: o microfone ainda não existe (passo 8, parte 2). Em PT-PT o gerador não aceita texto vazio: **a Conta A tem de esconder estas duas frases na janela até haver microfone.**
 - O endereço para ligar a conta tem a língua fixa: `/pt/ligar` (`conta.rs`).
 - Números à portuguesa no `app.js`: "1,0×" e "80 %". Em EN-GB "1.0×" e "80%"; em PT-BR "80%".
 - PT-PT: o código diz "contra-relógio"; o site diz "Contrarrelógio" (Acordo Ortográfico). Aqui ficou como está no código.
