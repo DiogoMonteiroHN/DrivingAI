@@ -9,7 +9,7 @@ export const TIPOS_DECISAO = ["setup", "treino", "alvo", "nota"] as const;
 export type TipoDecisao = (typeof TIPOS_DECISAO)[number];
 export type Decisao = { tipo: TipoDecisao; texto: string };
 export type RespostaEngenheiro = { resposta: string; decisoes: Decisao[] };
-export type Mensagem = { papel: "piloto" | "engenheiro"; texto: string };
+export type Mensagem = { id?: number; papel: "piloto" | "engenheiro"; texto: string };
 
 /** Limites (iguais aos da base de dados, que volta a validar tudo). */
 export const MAX_PILOTO = 1000;

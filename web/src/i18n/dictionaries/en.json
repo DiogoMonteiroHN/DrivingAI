@@ -199,6 +199,26 @@
           "limite": "Too many messages in a row. Wait a moment and try again.",
           "configurar": "The debrief isn't available yet. Try again later.",
           "falhou": "Couldn't reach your engineer. Try again."
+        },
+        "voz": {
+          "ouvir": "Listen",
+          "parar": "Stop",
+          "aCarregar": "Preparing the voice…",
+          "lerAlto": "Read your engineer's replies aloud",
+          "falar": "Speak",
+          "aOuvir": "Listening… tap to stop",
+          "notaMic": "Speech recognition is done by your browser. We don't keep the audio; check the text before you send it.",
+          "erros": {
+            "plano": "Your engineer's voice is part of the Pro and Team plans.",
+            "limite": "You've reached the voice limit for now. Try again later.",
+            "configurar": "Your engineer's voice isn't available yet.",
+            "falhou": "Couldn't play the voice. Try again.",
+            "micNegado": "No access to the microphone. Allow it in your browser and try again.",
+            "sessao": "You've been signed out. Sign in again.",
+            "mensagem": "Couldn't play the voice. Try again.",
+            "origem": "Couldn't play the voice. Try again.",
+            "pedido": "Couldn't play the voice. Try again."
+          }
         }
       }
     },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { type EstadoDebrief, falarComEngenheiro } from "./debrief-acoes";
 
 type Textos = {
@@ -8,7 +8,86 @@ type Textos = {
   enviar: string; aPensar: string; decisoes: string; aviso: string;
   tipos: Record<string, string>;
   erros: Record<string, string>;
+  voz: {
+    ouvir: string; parar: string; aCarregar: string; lerAlto: string; falar: string; aOuvir: string; notaMic: string;
+    erros: Record<string, string>;
+  };
 };
+
+/** O mínimo do reconhecimento de voz do browser (Web Speech API; não está em todos). */
+type Reconhecimento = {
+  lang: string; interimResults: boolean; continuous: boolean;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start(): void; stop(): void;
+};
+type ConstrutorReconhecimento = new () => Reconhecimento;
+function construtorReconhecimento(): ConstrutorReconhecimento | null {
+  const w = window as unknown as { SpeechRecognition?: ConstrutorReconhecimento; webkitSpeechRecognition?: ConstrutorReconhecimento };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+const LINGUA_HTML: Record<string, string> = { pt: "pt-PT", br: "pt-BR", es: "es-ES", en: "en-GB" };
+const CHAVE_LER_ALTO = "lapsmate-debrief-ler-alto";
+const EVENTO_LER_ALTO = "lapsmate-ler-alto";
+
+/** "Ler em voz alta" guardado no browser (preferência de quem vê; sem ele fica desligado). */
+function lerLerAlto(): boolean {
+  try {
+    return localStorage.getItem(CHAVE_LER_ALTO) === "1";
+  } catch {
+    return false;
+  }
+}
+function subscreverLerAlto(avisar: () => void) {
+  window.addEventListener("storage", avisar);
+  window.addEventListener(EVENTO_LER_ALTO, avisar);
+  return () => {
+    window.removeEventListener("storage", avisar);
+    window.removeEventListener(EVENTO_LER_ALTO, avisar);
+  };
+}
+const semSubscricao = () => () => {};
+
+/** Ouvir as respostas do engenheiro (voz da ElevenLabs, pelo servidor). */
+function useVoz(lang: string, sessao: string) {
+  const [aTocar, setATocar] = useState<number | null>(null);
+  const [aCarregar, setACarregar] = useState<number | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const parar = useCallback(() => {
+    audio.current?.pause();
+    if (audio.current?.src) URL.revokeObjectURL(audio.current.src);
+    audio.current = null;
+    setATocar(null);
+  }, []);
+  const ouvir = useCallback(async (id: number) => {
+    parar();
+    setErro(null);
+    setACarregar(id);
+    try {
+      const r = await fetch(`/${lang}/conta/sessoes/${sessao}/debrief/voz?m=${id}`, { cache: "no-store" });
+      if (!r.ok) {
+        const j = (await r.json().catch(() => null)) as { erro?: string } | null;
+        setErro(j?.erro ?? "falhou");
+        return;
+      }
+      const url = URL.createObjectURL(await r.blob());
+      const a = new Audio(url);
+      audio.current = a;
+      a.onended = () => parar();
+      setATocar(id);
+      await a.play();
+    } catch {
+      setErro("falhou");
+      parar();
+    } finally {
+      setACarregar(null);
+    }
+  }, [lang, sessao, parar]);
+  useEffect(() => parar, [parar]);
+  return { aTocar, aCarregar, erro, ouvir, parar };
+}
 
 const botao = "min-h-11 w-fit cursor-pointer rounded-lg bg-botao px-4 text-white disabled:cursor-wait disabled:opacity-60";
 
@@ -20,16 +99,76 @@ export function Debrief({ lang, sessao, inicial, semPlano, t }: {
   const caixa = useRef<HTMLTextAreaElement>(null);
   const n = estado.mensagens.length;
   const nAntes = useRef(n);
+  const voz = useVoz(lang, sessao);
+  // Só no browser (no servidor: desligado e sem microfone; sem diferenças ao montar).
+  const lerAlto = useSyncExternalStore(subscreverLerAlto, lerLerAlto, () => false);
+  const temMic = useSyncExternalStore(semSubscricao, () => construtorReconhecimento() !== null, () => false);
+  const [aOuvir, setAOuvir] = useState(false);
+  const [erroMic, setErroMic] = useState(false);
+  const rec = useRef<Reconhecimento | null>(null);
+  useEffect(() => () => rec.current?.stop(), []);
   // Resposta nova (mais mensagens do que antes) sem erro: limpa a caixa e volta a pôr lá o
-  // foco, para continuar a falar. Ao abrir a página não mexe no foco nem salta para o fim.
+  // foco, para continuar a falar; com "ler em voz alta", diz a resposta. Ao abrir a página
+  // não mexe no foco, não salta para o fim e não fala.
+  const ultima = estado.mensagens[n - 1];
   useEffect(() => {
     const cresceu = n > nAntes.current;
     nAntes.current = n;
-    if (cresceu && !estado.erro && caixa.current) {
+    if (!cresceu || estado.erro) return;
+    if (caixa.current) {
       caixa.current.value = "";
       caixa.current.focus();
     }
+    if (lerAlto && ultima?.papel === "engenheiro" && typeof ultima.id === "number") void voz.ouvir(ultima.id);
+    // Só quando chega uma resposta nova (não quando muda a opção).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [n, estado.erro]);
+
+  const mudarLerAlto = (v: boolean) => {
+    if (!v) voz.parar();
+    try {
+      localStorage.setItem(CHAVE_LER_ALTO, v ? "1" : "0");
+    } catch {
+      /* sem armazenamento: a opção não fica guardada */
+    }
+    window.dispatchEvent(new Event(EVENTO_LER_ALTO));
+  };
+  const falar = () => {
+    if (aOuvir) {
+      rec.current?.stop();
+      return;
+    }
+    const C = construtorReconhecimento();
+    if (!C) return;
+    setErroMic(false);
+    const r = new C();
+    r.lang = LINGUA_HTML[lang] ?? "pt-PT";
+    r.interimResults = false;
+    r.continuous = false;
+    r.onresult = (e) => {
+      const dito = Array.from(e.results).map((x) => x[0]?.transcript ?? "").join(" ").trim();
+      if (dito && caixa.current) {
+        const atual = caixa.current.value.trim();
+        caixa.current.value = `${atual ? `${atual} ` : ""}${dito}`.slice(0, 1000);
+        caixa.current.focus();
+      }
+    };
+    r.onerror = (e) => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") setErroMic(true);
+    };
+    r.onend = () => {
+      setAOuvir(false);
+      rec.current = null;
+    };
+    rec.current = r;
+    voz.parar();
+    setAOuvir(true);
+    try {
+      r.start();
+    } catch {
+      setAOuvir(false);
+    }
+  };
 
   const ocultos = (
     <>
@@ -72,9 +211,24 @@ export function Debrief({ lang, sessao, inicial, semPlano, t }: {
           >
             <p className="text-sm font-semibold text-texto-3">{m.papel === "engenheiro" ? t.engenheiro : t.piloto}</p>
             <p className="whitespace-pre-line">{m.texto}</p>
+            {m.papel === "engenheiro" && typeof m.id === "number" && (
+              <button
+                type="button"
+                onClick={() => (voz.aTocar === m.id ? voz.parar() : void voz.ouvir(m.id!))}
+                disabled={voz.aCarregar !== null}
+                className="mt-1 min-h-11 cursor-pointer underline disabled:cursor-wait disabled:opacity-60"
+              >
+                {voz.aCarregar === m.id ? t.voz.aCarregar : voz.aTocar === m.id ? t.voz.parar : t.voz.ouvir}
+              </button>
+            )}
           </li>
         ))}
       </ol>
+      {voz.erro && <p role="alert" className="border-l-4 border-vermelho-dado p-3">{t.voz.erros[voz.erro] ?? t.voz.erros.falhou}</p>}
+      <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2">
+        <input type="checkbox" checked={lerAlto} onChange={(e) => mudarLerAlto(e.target.checked)} className="size-5" />
+        {t.voz.lerAlto}
+      </label>
       {estado.decisoes.length > 0 && (
         <div>
           <h3 className="font-titulo text-xl font-bold">{t.decisoes}</h3>
@@ -101,8 +255,22 @@ export function Debrief({ lang, sessao, inicial, semPlano, t }: {
           className="w-full rounded-lg border border-linha-forte bg-fundo p-3"
         />
         {erro}
-        <button type="submit" disabled={aEnviar} className={botao}>{t.enviar}</button>
+        {erroMic && <p role="alert" className="border-l-4 border-vermelho-dado p-3">{t.voz.erros.micNegado}</p>}
+        <div className="flex flex-wrap gap-3">
+          <button type="submit" disabled={aEnviar} className={botao}>{t.enviar}</button>
+          {temMic && (
+            <button
+              type="button"
+              onClick={falar}
+              aria-pressed={aOuvir}
+              className="min-h-11 w-fit cursor-pointer rounded-lg border border-linha-forte px-4"
+            >
+              {aOuvir ? t.voz.aOuvir : t.voz.falar}
+            </button>
+          )}
+        </div>
         {estadoVivo}
+        {temMic && <p className="text-sm text-texto-3">{t.voz.notaMic}</p>}
       </form>
       <p className="text-sm text-texto-3">{t.aviso}</p>
     </div>
