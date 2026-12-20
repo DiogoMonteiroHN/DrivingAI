@@ -14,6 +14,8 @@ import { type Medida, TabelaCurvas } from "./curvas";
 import { MapaPista } from "./mapa";
 import { GrelhaMicrosetores } from "./microsetores";
 import { PartilharSetup, type VoltaComSetup } from "./partilhar";
+import { Debrief } from "./debrief";
+import { lerDebrief } from "@/lib/debrief-dados";
 
 type Volta = {
   id: string;
@@ -30,6 +32,9 @@ type Sessao = {
 
 const JOGOS: Record<string, string> = { "f1-25": "F1 25", iracing: "iRacing" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// O debrief chama a IA numa server action desta página: até 60 s (pedido e uma repetição).
+export const maxDuration = 60;
 
 // Uma sessão: as voltas, com a melhor marcada e a diferença de cada uma para ela.
 export default async function SessaoDetalhe({ params, searchParams }: PageProps<"/[lang]/conta/sessoes/[id]">) {
@@ -59,6 +64,11 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   }
   if (!data) notFound();
   const s = data as Sessao;
+  // Sem a conversa (erro a ler), a página mostra-se na mesma, sem o debrief.
+  const [debrief, { data: comPlano }] = await Promise.all([
+    lerDebrief(conta.supabase, id),
+    conta.supabase.rpc("tenho_debrief"),
+  ]);
   const voltas = [...s.laps].sort((a, b) => a.numero - b.numero);
   const melhor = melhorVolta(voltas);
   // Empate: a melhor é a primeira a fazer o tempo (como na F1).
@@ -134,6 +144,11 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
           tipos={d.biblioteca.tipos as Record<string, string>}
           sep={sep}
         />
+        {debrief && (
+          <Cartao titulo={t.debrief.titulo} idTitulo="debrief-titulo">
+            <Debrief lang={lang} sessao={id} inicial={debrief} semPlano={comPlano === false} t={t.debrief} />
+          </Cartao>
+        )}
         <p className="text-sm text-texto-3">{t.notaDetalhe}</p>
       </div>
     </>
