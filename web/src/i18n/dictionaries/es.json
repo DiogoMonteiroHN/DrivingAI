@@ -248,7 +248,7 @@
     "licenca": {
       "titulo": "Mi licencia",
       "erro": "No se ha podido mostrar tu licencia. Inténtalo de nuevo.",
-      "semLicenca": "Todavía no tienes licencia. Empiezas en Kart. El cálculo a partir de las carreras que grabas se está preparando.",
+      "semLicenca": "Todavía no tienes licencia. Empiezas en Kart: la licencia se calcula a partir de las sesiones que grabas con LapsMate, cuando las vueltas llegan a la nube.",
       "nivelAtual": "Tu nivel",
       "pontos": "Puntos",
       "seguranca": "Seguridad",
@@ -443,5 +443,64 @@
     "feitaCom": "Licencia de piloto LapsMate",
     "cta": "Crea tu licencia con LapsMate",
     "descricao": "{nome}: {nivel} en la licencia de piloto LapsMate."
+  },
+  "biblioteca": {
+    "titulo": "Biblioteca de reglajes",
+    "intro": "Reglajes compartidos por la comunidad de LapsMate, con el tiempo de la vuelta hecha con cada uno (sale de la telemetría, nunca escrito a mano).",
+    "pista": "Circuito",
+    "todas": "Todos",
+    "condicao": "Condición",
+    "tipo": "Tipo",
+    "ordem": "Ordenar por",
+    "ordens": {
+      "tempo": "Tiempo",
+      "avaliacao": "Valoración",
+      "copias": "Más copiados"
+    },
+    "filtrar": "Filtrar",
+    "vazio": "Todavía no hay reglajes con estos filtros.",
+    "autor": "Autor",
+    "tempo": "Tiempo",
+    "avaliacao": "Valoración",
+    "copias": "Copias",
+    "semTempo": "sin vuelta vinculada",
+    "ver": "Ver el reglaje",
+    "tipos": {
+      "qualificacao": "Clasificación",
+      "corrida": "Carrera"
+    },
+    "voltar": "Volver a la biblioteca",
+    "naoExiste": "Este reglaje no existe.",
+    "temperatura": "Pista a {t} °C",
+    "valores": "Valores",
+    "setup": "Reglaje de {autor}",
+    "avaliacoes": "{media} ({n} valoraciones)",
+    "semAvaliacoes": "sin valoraciones",
+    "nomesValores": {
+      "asa_frente": "Alerón delantero",
+      "asa_tras": "Alerón trasero",
+      "diferencial_acelerar": "Diferencial al acelerar",
+      "diferencial_sem_acelerar": "Diferencial sin acelerar",
+      "camber_frente": "Caída delantera",
+      "camber_tras": "Caída trasera",
+      "convergencia_frente": "Convergencia delantera",
+      "convergencia_tras": "Convergencia trasera",
+      "suspensao_frente": "Suspensión delantera",
+      "suspensao_tras": "Suspensión trasera",
+      "barra_frente": "Barra estabilizadora delantera",
+      "barra_tras": "Barra estabilizadora trasera",
+      "altura_frente": "Altura delantera",
+      "altura_tras": "Altura trasera",
+      "pressao_travoes": "Presión de frenos",
+      "reparticao_travoes": "Reparto de frenada",
+      "travao_motor": "Freno motor",
+      "pneus_psi": "Presión de los neumáticos (PSI)",
+      "te": "trasero izquierdo",
+      "td": "trasero derecho",
+      "fe": "delantero izquierdo",
+      "fd": "delantero derecho",
+      "lastro": "Lastre",
+      "combustivel": "Combustible"
+    }
   }
 }

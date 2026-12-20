@@ -1167,3 +1167,11 @@ fn closed_laps_carry_the_car_setup() {
     let s = laps[0].setup.expect("setup da volta");
     assert_eq!((s.front_wing, s.brake_bias), (31, 56));
 }
+
+#[test]
+fn regular_laps_near_the_best_mean_the_driver_is_in_rhythm() {
+    let (p, _) = run(&[TRACK, TRACK, TRACK, TRACK, TRACK, TRACK]);
+    assert!(p.in_rhythm(), "voltas iguais à referência: em ritmo");
+    let (p, _) = run(&[TRACK, TRACK]);
+    assert!(!p.in_rhythm(), "poucas voltas");
+}

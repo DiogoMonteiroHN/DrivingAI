@@ -104,6 +104,39 @@ pub fn fatigue_call(laps: &[&Lap]) -> Option<String> {
     ))
 }
 
+/// "Em ritmo" (PLANO §4.19): quantas voltas seguidas contam.
+pub const RHYTHM_LAPS: usize = 4;
+/// Variação típica máxima (ms, já sem a tendência) nessas voltas.
+pub const RHYTHM_MS: f64 = 150.0;
+/// Nenhuma dessas voltas se afasta mais do que isto (ms) da tendência.
+pub const RHYTHM_MAX_OFF_MS: f64 = 400.0;
+/// A média dessas voltas fica a menos disto da melhor (0,5 %).
+pub const RHYTHM_NEAR_BEST: f64 = 1.005;
+/// Em ritmo, conselhos de curva que valem menos do que isto (ms) não se dizem: não se
+/// interrompe um piloto em ritmo por pouco (segurança e condições dizem-se sempre).
+pub const SMALL_TIP_MS: f32 = 200.0;
+
+/// O piloto está em ritmo: as últimas [`RHYTHM_LAPS`] voltas são regulares (variação típica
+/// até [`RHYTHM_MS`]) e perto da melhor da sessão. `laps` como em [`fatigue_call`].
+pub fn in_rhythm(laps: &[&Lap]) -> bool {
+    if laps.len() < RHYTHM_LAPS {
+        return false;
+    }
+    let times: Vec<f64> = laps.iter().map(|l| f64::from(l.time_ms)).collect();
+    let best = times.iter().copied().fold(f64::INFINITY, f64::min);
+    let recent = &times[times.len() - RHYTHM_LAPS..];
+    if recent.iter().any(|&t| t > best * 1.07) {
+        return false;
+    }
+    // A variação típica ignora uma volta má; em ritmo não pode haver nenhuma.
+    let pior = residuals(recent)
+        .iter()
+        .fold(0.0_f64, |m, r| m.max(r.abs()));
+    typical(recent) <= RHYTHM_MS
+        && pior <= RHYTHM_MAX_OFF_MS
+        && mean(recent) <= best * RHYTHM_NEAR_BEST
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -173,5 +206,24 @@ mod tests {
             90_000, 90_100, 89_950, 90_050, 90_000, 90_000, 90_100, 130_000, 90_050, 90_000,
         ]);
         assert_eq!(fatigue_call(&v.iter().collect::<Vec<_>>()), None);
+    }
+
+    #[test]
+    fn in_rhythm_needs_regular_laps_near_the_best() {
+        let l = laps(&[90_000, 89_000, 89_050, 88_980, 89_020]);
+        let r: Vec<&Lap> = l.iter().collect();
+        assert!(in_rhythm(&r));
+        // Uma volta 0,6 s fora: já não.
+        let l = laps(&[90_000, 89_000, 89_600, 88_980, 89_020]);
+        let r: Vec<&Lap> = l.iter().collect();
+        assert!(!in_rhythm(&r));
+        // Regular mas longe da melhor (1 %): não.
+        let l = laps(&[88_000, 90_000, 89_900, 89_950, 89_920]);
+        let r: Vec<&Lap> = l.iter().collect();
+        assert!(!in_rhythm(&r));
+        // Poucas voltas: não.
+        let l = laps(&[89_000, 89_000, 89_000]);
+        let r: Vec<&Lap> = l.iter().collect();
+        assert!(!in_rhythm(&r));
     }
 }

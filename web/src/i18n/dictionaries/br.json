@@ -248,7 +248,7 @@
     "licenca": {
       "titulo": "Minha licença",
       "erro": "Não foi possível mostrar sua licença. Tente de novo.",
-      "semLicenca": "Você ainda não tem licença e começa no Kart. O cálculo a partir das corridas que você grava está sendo preparado.",
+      "semLicenca": "Você ainda não tem licença. Você começa no Kart: a licença é calculada a partir das sessões que você grava com o LapsMate, depois que as voltas chegam à nuvem.",
       "nivelAtual": "Seu nível",
       "pontos": "Pontos",
       "seguranca": "Segurança",
@@ -443,5 +443,64 @@
     "feitaCom": "Licença de piloto LapsMate",
     "cta": "Crie a sua licença com o LapsMate",
     "descricao": "{nome}: {nivel} na licença de piloto LapsMate."
+  },
+  "biblioteca": {
+    "titulo": "Biblioteca de setups",
+    "intro": "Setups compartilhados pela comunidade LapsMate, com o tempo da volta feita com cada um (vem da telemetria, nunca digitado à mão).",
+    "pista": "Pista",
+    "todas": "Todas",
+    "condicao": "Condição",
+    "tipo": "Tipo",
+    "ordem": "Ordenar por",
+    "ordens": {
+      "tempo": "Tempo",
+      "avaliacao": "Avaliação",
+      "copias": "Mais copiados"
+    },
+    "filtrar": "Filtrar",
+    "vazio": "Ainda não há setups com estes filtros.",
+    "autor": "Autor",
+    "tempo": "Tempo",
+    "avaliacao": "Avaliação",
+    "copias": "Cópias",
+    "semTempo": "sem volta vinculada",
+    "ver": "Ver o setup",
+    "tipos": {
+      "qualificacao": "Classificação",
+      "corrida": "Corrida"
+    },
+    "voltar": "Voltar à biblioteca",
+    "naoExiste": "Este setup não existe.",
+    "temperatura": "Pista a {t} °C",
+    "valores": "Valores",
+    "setup": "Setup de {autor}",
+    "avaliacoes": "{media} ({n} avaliações)",
+    "semAvaliacoes": "sem avaliações",
+    "nomesValores": {
+      "asa_frente": "Asa dianteira",
+      "asa_tras": "Asa traseira",
+      "diferencial_acelerar": "Diferencial acelerando",
+      "diferencial_sem_acelerar": "Diferencial sem acelerar",
+      "camber_frente": "Câmber dianteiro",
+      "camber_tras": "Câmber traseiro",
+      "convergencia_frente": "Convergência dianteira",
+      "convergencia_tras": "Convergência traseira",
+      "suspensao_frente": "Suspensão dianteira",
+      "suspensao_tras": "Suspensão traseira",
+      "barra_frente": "Barra estabilizadora dianteira",
+      "barra_tras": "Barra estabilizadora traseira",
+      "altura_frente": "Altura dianteira",
+      "altura_tras": "Altura traseira",
+      "pressao_travoes": "Pressão de freio",
+      "reparticao_travoes": "Balanço de freio",
+      "travao_motor": "Freio-motor",
+      "pneus_psi": "Pressão dos pneus (PSI)",
+      "te": "traseiro esquerdo",
+      "td": "traseiro direito",
+      "fe": "dianteiro esquerdo",
+      "fd": "dianteiro direito",
+      "lastro": "Lastro",
+      "combustivel": "Combustível"
+    }
   }
 }

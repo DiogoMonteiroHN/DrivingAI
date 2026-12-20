@@ -248,7 +248,7 @@
     "licenca": {
       "titulo": "My licence",
       "erro": "We couldn't show your licence. Please try again.",
-      "semLicenca": "You don't have a licence yet: you start at Kart level. We're still building the calculation from the races you record.",
+      "semLicenca": "You don't have a licence yet. You start in Kart: your licence is worked out from the sessions you record with LapsMate, once the laps reach the cloud.",
       "nivelAtual": "Your level",
       "pontos": "Points",
       "seguranca": "Safety",
@@ -443,5 +443,64 @@
     "feitaCom": "LapsMate driver licence",
     "cta": "Create your licence with LapsMate",
     "descricao": "{nome}: {nivel} on the LapsMate driver licence."
+  },
+  "biblioteca": {
+    "titulo": "Setup library",
+    "intro": "Setups shared by the LapsMate community, each with the lap time set with it (taken from telemetry, never typed in).",
+    "pista": "Track",
+    "todas": "All",
+    "condicao": "Conditions",
+    "tipo": "Type",
+    "ordem": "Sort by",
+    "ordens": {
+      "tempo": "Lap time",
+      "avaliacao": "Rating",
+      "copias": "Most copied"
+    },
+    "filtrar": "Filter",
+    "vazio": "No setups with these filters yet.",
+    "autor": "Driver",
+    "tempo": "Lap time",
+    "avaliacao": "Rating",
+    "copias": "Copies",
+    "semTempo": "no linked lap",
+    "ver": "View setup",
+    "tipos": {
+      "qualificacao": "Qualifying",
+      "corrida": "Race"
+    },
+    "voltar": "Back to the library",
+    "naoExiste": "This setup doesn't exist.",
+    "temperatura": "Track at {t} °C",
+    "valores": "Values",
+    "setup": "{autor}'s setup",
+    "avaliacoes": "{media} ({n} ratings)",
+    "semAvaliacoes": "no ratings",
+    "nomesValores": {
+      "asa_frente": "Front wing",
+      "asa_tras": "Rear wing",
+      "diferencial_acelerar": "On-throttle differential",
+      "diferencial_sem_acelerar": "Off-throttle differential",
+      "camber_frente": "Front camber",
+      "camber_tras": "Rear camber",
+      "convergencia_frente": "Front toe",
+      "convergencia_tras": "Rear toe",
+      "suspensao_frente": "Front suspension",
+      "suspensao_tras": "Rear suspension",
+      "barra_frente": "Front anti-roll bar",
+      "barra_tras": "Rear anti-roll bar",
+      "altura_frente": "Front ride height",
+      "altura_tras": "Rear ride height",
+      "pressao_travoes": "Brake pressure",
+      "reparticao_travoes": "Brake bias",
+      "travao_motor": "Engine braking",
+      "pneus_psi": "Tyre pressures (PSI)",
+      "te": "rear left",
+      "td": "rear right",
+      "fe": "front left",
+      "fd": "front right",
+      "lastro": "Ballast",
+      "combustivel": "Fuel"
+    }
   }
 }
