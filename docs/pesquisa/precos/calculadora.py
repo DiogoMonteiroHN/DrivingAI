@@ -138,5 +138,34 @@ def main():
     print(f"  Cada convidado Pro deixa {liq_conv:.2f} € de margem; o desconto custa 1,00 € (sem IVA ≈ {1 / (1 + IVA):.2f} €) → compensa.")
 
 
+# Cenários de fornecedores (ver docs/pesquisa/modelos-ia-alternativas.md). Preços em USD — CONFIRMAR.
+CENARIOS = {
+    "Atual (Haiku 5.5 + Sonnet 5.5 + voz 0,08 $)": {},
+    "Haiku -> Nemotron 3 Super (0,10/0,50)": dict(HAIKU_IN=0.10, HAIKU_OUT=0.50),
+    "Haiku -> Qwen3.8 Flash (0,15/0,47)": dict(HAIKU_IN=0.15, HAIKU_OUT=0.47),
+    "Sonnet -> modelo médio aberto (0,30/1,20)": dict(SONNET_IN=0.30, SONNET_OUT=1.20, SONNET_CACHE=0.03),
+    "Voz própria em cascata (0,035 $/min)": dict(VOZ_CLOUD_MIN=0.035),
+    "Voz em cascata + TTS no browser (0,012 $/min)": dict(VOZ_CLOUD_MIN=0.012),
+    "Médio + voz 0,035": dict(SONNET_IN=0.30, SONNET_OUT=1.20, SONNET_CACHE=0.03, VOZ_CLOUD_MIN=0.035),
+    "Médio + voz 0,012": dict(SONNET_IN=0.30, SONNET_OUT=1.20, SONNET_CACHE=0.03, VOZ_CLOUD_MIN=0.012),
+}
+
+
+def cenarios():
+    print("\nCenários de fornecedores (IA otimizada, Pro mensal 11,99 €):")
+    liq = liquido_mensal(11.99, 1)[0]
+    g = globals()
+    for nome, over in CENARIOS.items():
+        antigos = {k: g[k] for k in over}
+        g.update(over)
+        partes = []
+        for perf in ("típico", "4h/dia"):
+            t = sum(custo_ia_usd(PERFIS[perf], True).values()) * USD_EUR
+            partes.append(f"{perf}: custo {t:.2f} € margem {liq - t:.2f} € ({(liq - t) / liq * 100:.0f} %)")
+        g.update(antigos)
+        print(f"  {nome:48} " + " | ".join(partes))
+
+
 if __name__ == "__main__":
     main()
+    cenarios()

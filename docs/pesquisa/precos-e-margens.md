@@ -111,6 +111,7 @@ Nota: os preços em dólares dos concorrentes normalmente **não incluem IVA**; 
 | Setup com IA | — | uso justo | igual + setups partilhados |
 | Histórico | 7 dias | ilimitado | ilimitado |
 - Minutos extra de voz (opcional): 60 min custam ~4,48 € (60 × 0,08 $). Um pacote a **7,99 €** (6,50 € sem IVA) deixa ~1,55 € depois do Stripe (~26 %): serve para não perder dinheiro, não para lucrar. Decidir depois de medir; com um pipeline de voz próprio o custo pode descer bastante.
+- Alternativas mais baratas (outros modelos e voz própria): [`modelos-ia-alternativas.md`](modelos-ia-alternativas.md).
 - Encaminhamento: perguntas simples ("qual foi a minha melhor volta?") → **Claude Haiku 5.5**; debrief a sério e setup → **Claude Sonnet 5.5** com cache do contexto da sessão.
 - Tudo configurável no Super Admin (PLANO §7E) e revisto com os custos reais da Fase 2. Valor inicial sugerido para os setups com IA: uso justo de ~30 por mês.
 
