@@ -40,6 +40,9 @@
     $("velocidade-v").textContent = rate($("velocidade").value);
     $("volume-v").textContent = $("volume").value + " %";
     $("voz-estado").textContent = s.voz_estado || "";
+    $("desempenho").textContent = s.desempenho
+      ? "LapsMate agora: " + s.desempenho + (s.dentro_orcamento ? "" : " — acima do previsto; diz-nos em Reportar problema.")
+      : "";
     if (modes.length === 0 && s.modos) {
       modes = s.modos;
       modes.forEach(function (m) { $("modo").appendChild(new Option(m.nome, m.id)); });

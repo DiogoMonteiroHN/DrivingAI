@@ -27,7 +27,12 @@ pub struct Agent {
     inner: Mutex<Inner>,
     log: Arc<Log>,
     speaker: Speaker,
+    /// Quanto o próprio LapsMate gasta (CPU e RAM), atualizado a cada 5 s.
+    perf: Mutex<Option<drivingai_syscheck::perf::PerfStats>>,
 }
+
+/// Intervalo entre leituras do próprio processo.
+const PERF_EVERY: Duration = Duration::from_secs(5);
 
 struct Inner {
     pipe: Pipeline,
@@ -59,6 +64,9 @@ pub struct Status {
     pub voz_volume: u8,
     /// Estado da voz: biblioteca, saída de som e o último problema.
     pub voz_estado: String,
+    /// Quanto o LapsMate gasta ("CPU 0,3 % · 48 MB") e se está dentro do orçamento.
+    pub desempenho: Option<String>,
+    pub dentro_orcamento: bool,
     /// Modo de condução escolhido (id, ou "auto": segue a sessão do jogo), o que está em
     /// vigor agora e a lista para escolher.
     pub modo: &'static str,
@@ -132,7 +140,13 @@ impl Agent {
             }),
             log,
             speaker,
+            perf: Mutex::new(None),
         });
+        // Medidor do próprio processo, numa thread à parte (barato: só este processo).
+        let m = agent.clone();
+        let _ = thread::Builder::new()
+            .name("desempenho".into())
+            .spawn(move || m.watch_perf());
         let a = agent.clone();
         let spawned = thread::Builder::new().name("agente".into()).spawn(move || {
             // O servidor do ecrã vive enquanto a thread do agente viver.
@@ -154,6 +168,26 @@ impl Agent {
     fn fail(&self, msg: &str) {
         self.log.error("agente", msg.to_string());
         self.lock().udp_error = Some(msg.to_string());
+    }
+
+    fn watch_perf(&self) {
+        let Some(mut mon) = drivingai_syscheck::perf::SelfMonitor::new() else {
+            self.log
+                .warn("desempenho", "não consegui ler o próprio processo");
+            return;
+        };
+        let mut avisado = false;
+        loop {
+            thread::sleep(PERF_EVERY);
+            let st = mon.sample();
+            // Com média de pelo menos 1 minuto: um arranque não conta como fora do orçamento.
+            if st.samples >= 12 && !st.within_budget() && !avisado {
+                avisado = true;
+                self.log
+                    .warn("desempenho", format!("fora do orçamento: {}", st.label()));
+            }
+            *self.perf.lock().unwrap_or_else(PoisonError::into_inner) = Some(st);
+        }
     }
 
     fn lock(&self) -> MutexGuard<'_, Inner> {
@@ -247,6 +281,7 @@ impl Agent {
     }
 
     pub fn status(&self) -> Status {
+        let perf = *self.perf.lock().unwrap_or_else(PoisonError::into_inner);
         let mut s = self.lock();
         let snap = s.pipe.snapshot();
         let prefs = s.pipe.prefs_mut().clone();
@@ -263,6 +298,8 @@ impl Agent {
             voz_velocidade: prefs.voice_rate_pct,
             voz_volume: prefs.voice_volume_pct,
             voz_estado: self.voice_note(&s.library_note),
+            desempenho: perf.map(|p| p.label()),
+            dentro_orcamento: perf.is_none_or(|p| p.samples < 12 || p.within_budget()),
             modo: if s.pipe.mode_is_auto() {
                 "auto"
             } else {
