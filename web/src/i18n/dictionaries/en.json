@@ -578,9 +578,9 @@
       "preparacao": "Your starting point",
       "prepMelhor": "Your best lap at this track, with this car and in these conditions (last 90 days): {t}.",
       "prepIdeal": "Your ideal lap is {t}: there are still {s} s to find.",
-      "prepCurva": "In your most recent session, you lost the most time at turn {n} ({s} s per lap, median).",
+      "prepCurva": "In your most recent session, you lost the most time at Turn {n} ({s} s per lap, median).",
       "prepNada": "You don't have any valid laps at this track, with this car and in these conditions yet. Your first one already counts.",
-      "prepVoz": "The engineer's spoken briefing before the challenge is in preparation.",
+      "prepVoz": "The engineer's spoken briefing before the challenge is in the works.",
       "classificacao": "Standings",
       "filtroPais": "Country",
       "filtroNivel": "Licence",
@@ -608,7 +608,7 @@
       "alt": "Card with your result in last week's challenge",
       "cartaoLugar": "P{pos} of {total}",
       "nota": "Only laps that are valid in the game count, with the official time, sent by the app with the telemetry file, from sessions started during the week (or the day before) at this track, with this car and in these conditions, and received within the week (Monday to Monday, UTC; a lap sent later, for example without internet, no longer counts). Times below the challenge minimum are left out. Tie-break: whoever sent the time first.",
-      "premios": "Prizes: in preparation."
+      "premios": "Prizes: in the works."
     }
   },
   "painel": {
