@@ -20,7 +20,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 3 · Engenheiro com IA | 0/14 | `█░░░░░░░░░` 14% |
 | 4 · Venda | 0/10 | `░░░░░░░░░░` 3% |
 | 5 · Mais jogos | 0/4 | `░░░░░░░░░░` 0% |
-| 6 · Línguas e vozes | 1/7 | `███████░░░` 74% |
+| 6 · Línguas e vozes | 1/7 | `████████░░` 76% |
 
 ## Em curso
 
@@ -42,7 +42,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Vozes PT-BR (engenheiro brasileiro)** (95%) — 670/670 frases PT-BR gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Brasil
 - 🔄 **Vozes ES-ES (engenheiro de Espanha)** (95%) — 670/670 frases ES-ES gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo de Espanha
 - 🔄 **Vozes EN-GB (engenheiro britânico)** (95%) — 670/670 frases EN-GB gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Reino Unido
-- 🔄 **Textos da app e do site por língua** (30%) — Site já escrito de raiz nas 4 línguas (início, entrar, ligar o PC, 2FA, Os meus PCs, sessões). Línguas e vozes estão com a outra conta: os textos da app (Windows) por língua ficam com ela
+- 🔄 **Textos da app e do site por língua** (45%) — Site escrito nas 4 línguas e revisto pela Conta B (#68). Textos da app do Windows nas 4 línguas em docs/localizacao/textos-app.md. Falta: mecanismo de línguas na app (Conta A), mensagens da verificação do PC (syscheck), revisão por nativos (no beta)
 - 🔄 **Sistema para adicionar línguas novas (registo de línguas; pedidos dos pilotos; Super Admin)** (25%) — Feito: registo de línguas (agent/voice/locales.yaml), scripts de geração, verificação e cobertura, tarefa semanal. Falta: "Pedir uma língua" no painel do piloto e Super Admin (§4.32)
 
 ## 0 · Planeamento
@@ -140,11 +140,14 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 3 | Vozes PT-BR (engenheiro brasileiro) | 95 | 670/670 frases PT-BR gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Brasil |
 | 🔄 | 4 | Vozes ES-ES (engenheiro de Espanha) | 95 | 670/670 frases ES-ES gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo de Espanha |
 | 🔄 | 5 | Vozes EN-GB (engenheiro britânico) | 95 | 670/670 frases EN-GB gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Reino Unido |
-| 🔄 | 6 | Textos da app e do site por língua | 30 | Site já escrito de raiz nas 4 línguas (início, entrar, ligar o PC, 2FA, Os meus PCs, sessões). Línguas e vozes estão com a outra conta: os textos da app (Windows) por língua ficam com ela |
+| 🔄 | 6 | Textos da app e do site por língua | 45 | Site escrito nas 4 línguas e revisto pela Conta B (#68). Textos da app do Windows nas 4 línguas em docs/localizacao/textos-app.md. Falta: mecanismo de línguas na app (Conta A), mensagens da verificação do PC (syscheck), revisão por nativos (no beta) |
 | 🔄 | 7 | Sistema para adicionar línguas novas (registo de línguas; pedidos dos pilotos; Super Admin) | 25 | Feito: registo de línguas (agent/voice/locales.yaml), scripts de geração, verificação e cobertura, tarefa semanal. Falta: "Pedir uma língua" no painel do piloto e Super Admin (§4.32) |
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#82](https://github.com/DiogoMonteiroHN/DrivingAI/pull/82) — Passo 3.11: cansaço e concentração
+- 2026-12-20 · [#83](https://github.com/DiogoMonteiroHN/DrivingAI/pull/83) — EM-CURSO: vídeo ES-ES/EN-GB feito; resumo de sessão continua na sessão das vozes
+- 2026-12-20 · [#81](https://github.com/DiogoMonteiroHN/DrivingAI/pull/81) — Progresso: 2.6 feito, 3.7 e 3.10 (20/12, 15:00)
 - 2026-12-20 · [#77](https://github.com/DiogoMonteiroHN/DrivingAI/pull/77) — Passo 3.10: o que correu bem no resumo
 - 2026-12-20 · [#80](https://github.com/DiogoMonteiroHN/DrivingAI/pull/80) — Passo 2.6: média de cada piloto na equipa
 - 2026-12-20 · [#79](https://github.com/DiogoMonteiroHN/DrivingAI/pull/79) — EM-CURSO: frases finais do resumo para a Conta B; singular da licença feito; estado da Conta A
@@ -182,6 +185,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#40](https://github.com/DiogoMonteiroHN/DrivingAI/pull/40) — Passo 2.2 (parte 3): a app liga-se à conta com um código
 - 2026-12-20 · [#47](https://github.com/DiogoMonteiroHN/DrivingAI/pull/47) — Passo 2.3 (parte 1): As minhas sessões no site
 - 2026-12-20 · [#45](https://github.com/DiogoMonteiroHN/DrivingAI/pull/45) — Progresso: línguas e vozes na outra conta; estado de 20/12, 03:00
-- 2026-12-20 · [#44](https://github.com/DiogoMonteiroHN/DrivingAI/pull/44) — Passo 13: Super Admin lê os relatórios de erro
-- 2026-12-20 · [#43](https://github.com/DiogoMonteiroHN/DrivingAI/pull/43) — Passo 2.2: Os meus PCs (lista com Desligar)
-- 2026-12-20 · [#42](https://github.com/DiogoMonteiroHN/DrivingAI/pull/42) — Progresso e estado (20/12, 02:45)
