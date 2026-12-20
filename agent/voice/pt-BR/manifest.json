@@ -5072,11 +5072,11 @@
    "custo_usd": 0.00077,
    "request_id": "89110299-2434-4a66-a56c-53560e6c881b"
   },
-  "prefs.mode.poupar-combustivel": {
+  "prefs.mode.poupar_combustivel": {
    "texto": "Modo economizar combustível.",
    "tipo": "fim",
    "hash": "8a3f8d74f705934a",
-   "ficheiro": "prefs.mode.poupar-combustivel.ogg",
+   "ficheiro": "prefs.mode.poupar_combustivel.ogg",
    "duracao_s": 1.775,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
@@ -5085,11 +5085,11 @@
    "custo_usd": 0.00154,
    "request_id": "89110299-2434-4a66-a56c-53560e6c881b"
   },
-  "prefs.mode.poupar-pneus": {
+  "prefs.mode.poupar_pneus": {
    "texto": "Modo economizar pneus.",
    "tipo": "fim",
    "hash": "5c627d65cb85f85b",
-   "ficheiro": "prefs.mode.poupar-pneus.ogg",
+   "ficheiro": "prefs.mode.poupar_pneus.ogg",
    "duracao_s": 1.625,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",

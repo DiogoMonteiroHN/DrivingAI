@@ -712,8 +712,8 @@ frases:
   - {id: fatigue.last5, tipo: meio, texto: "En las últimas cinco vueltas los tiempos están variando"}
   - {id: prefs.mode.qualificacao, tipo: fim, texto: "Modo clasificación."}
   - {id: prefs.mode.corrida, tipo: fim, texto: "Modo carrera."}
-  - {id: prefs.mode.poupar-pneus, tipo: fim, texto: "Modo cuidar los neumáticos."}
-  - {id: prefs.mode.poupar-combustivel, tipo: fim, texto: "Modo ahorrar combustible."}
+  - {id: prefs.mode.poupar_pneus, tipo: fim, texto: "Modo cuidar los neumáticos."}
+  - {id: prefs.mode.poupar_combustivel, tipo: fim, texto: "Modo ahorrar combustible."}
   - {id: prefs.mode.atacar, tipo: fim, texto: "Modo atacar."}
   - {id: prefs.mode.defender, tipo: fim, texto: "Modo defender."}
   - {id: prefs.straights_only, tipo: fim, texto: "Entendido, solo hablo en las rectas."}

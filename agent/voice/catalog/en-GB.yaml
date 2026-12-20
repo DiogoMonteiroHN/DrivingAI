@@ -712,8 +712,8 @@ frases:
   - {id: fatigue.last5, tipo: meio, texto: "Over the last five laps your times are varying by"}
   - {id: prefs.mode.qualificacao, tipo: fim, texto: "Qualifying mode."}
   - {id: prefs.mode.corrida, tipo: fim, texto: "Race mode."}
-  - {id: prefs.mode.poupar-pneus, tipo: fim, texto: "Tyre-saving mode."}
-  - {id: prefs.mode.poupar-combustivel, tipo: fim, texto: "Fuel-saving mode."}
+  - {id: prefs.mode.poupar_pneus, tipo: fim, texto: "Tyre-saving mode."}
+  - {id: prefs.mode.poupar_combustivel, tipo: fim, texto: "Fuel-saving mode."}
   - {id: prefs.mode.atacar, tipo: fim, texto: "Attack mode."}
   - {id: prefs.mode.defender, tipo: fim, texto: "Defend mode."}
   - {id: prefs.straights_only, tipo: fim, texto: "Understood, I'll only talk on the straights."}
