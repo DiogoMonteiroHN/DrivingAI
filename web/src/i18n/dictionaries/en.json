@@ -226,6 +226,56 @@
             "micRede": "Your browser's speech recognition needs the internet and didn't respond. Try again or type instead."
           }
         }
+      },
+      "setupIa": {
+        "titulo": "Setup suggested by your engineer",
+        "texto": "Your engineer looks at the lap times, corners and setup from this session and suggests changes. You only see the ones the rules allow right now (parc fermé), with values that exist in the game.",
+        "pedir": "Ask for setup suggestions",
+        "pedirOutra": "Ask for new suggestions",
+        "aPensar": "Your engineer is analysing the session… this can take up to a minute.",
+        "resumo": "What your engineer saw",
+        "alteracoes": "Suggested changes",
+        "semAlteracoes": "Your engineer doesn't suggest any changes for this session.",
+        "semValores": "There are no known in-game values yet for the parameters you can change now, so your engineer can't suggest anything. The values come from the setups drivers send and will build up over time.",
+        "rejeitadas": "{n} AI suggestions were left out because the rules don't allow them or the value doesn't exist in the game.",
+        "rejeitada1": "1 AI suggestion was left out because the rules don't allow it or the value doesn't exist in the game.",
+        "pedidaEm": "Suggestion requested on {d}.",
+        "pronto": "Suggestions ready.",
+        "avisos": "Notes from your engineer",
+        "regras": "Rules right now",
+        "doSetup": "Based on the setup from lap {n}.",
+        "aviso": "Your engineer is an AI and can get things wrong: try the changes on track before you rely on them.",
+        "provisorio": "The possible values come from other drivers' setups (provisional, until the game's limits are measured).",
+        "para": "Which session is this setup for?",
+        "escolher": "Choose the session",
+        "pedidoPara": "Requested for: {s}.",
+        "sessoes": {
+          "treino": "Practice",
+          "qualificacao": "Qualifying (before going out for Q1)",
+          "qualificacao_iniciada": "Qualifying already started (Q2 or Q3)",
+          "sprint": "Sprint",
+          "corrida": "Race",
+          "contra_relogio": "Time trial"
+        },
+        "codigos": {
+          "parc_ferme": "Parc fermé: after qualifying only some parameters can be changed.",
+          "parc_ferme_a_seguir": "Parc fermé comes next: pick a setup now that works for both qualifying and the race.",
+          "jogo_por_confirmar": "The game's rules haven't been confirmed by an official source yet.",
+          "regra_por_confirmar": "Some regulations still need to be confirmed by an official source.",
+          "excecao_por_confirmar": "An exception to the rules still needs to be confirmed by an official source.",
+          "regras_do_jogo": "You're following the game's rules only, not the real regulations.",
+          "outros_permitidos": "The regulations allow other changes that aren't setup changes.",
+          "consequencia": "Changing anything locked in parc fermé carries a penalty."
+        },
+        "erros": {
+          "para": "Choose which session the setup is for: parc fermé changes what you're allowed to change.",
+          "plano": "Setup suggestions from your engineer are part of the Pro and Team plans.",
+          "limite": "Request limit reached for now. Try again later.",
+          "configurar": "Setup suggestions aren't available yet. Try again later.",
+          "semRegras": "There are no rules for this game or season yet, so your engineer can't suggest anything.",
+          "demorado": "Your engineer is taking a while. Reload the page in a minute; if the suggestion doesn't show up, ask again.",
+          "falhou": "Couldn't reach your engineer. Try again."
+        }
       }
     },
     "nav": {
@@ -578,9 +628,9 @@
       "preparacao": "Your starting point",
       "prepMelhor": "Your best lap at this track, with this car and in these conditions (last 90 days): {t}.",
       "prepIdeal": "Your ideal lap is {t}: there are still {s} s to find.",
-      "prepCurva": "In your most recent session, you lost the most time at turn {n} ({s} s per lap, median).",
+      "prepCurva": "In your most recent session, you lost the most time at Turn {n} ({s} s per lap, median).",
       "prepNada": "You don't have any valid laps at this track, with this car and in these conditions yet. Your first one already counts.",
-      "prepVoz": "The engineer's spoken briefing before the challenge is in preparation.",
+      "prepVoz": "The engineer's spoken briefing before the challenge is in the works.",
       "classificacao": "Standings",
       "filtroPais": "Country",
       "filtroNivel": "Licence",
@@ -608,7 +658,7 @@
       "alt": "Card with your result in last week's challenge",
       "cartaoLugar": "P{pos} of {total}",
       "nota": "Only laps that are valid in the game count, with the official time, sent by the app with the telemetry file, from sessions started during the week (or the day before) at this track, with this car and in these conditions, and received within the week (Monday to Monday, UTC; a lap sent later, for example without internet, no longer counts). Times below the challenge minimum are left out. Tie-break: whoever sent the time first.",
-      "premios": "Prizes: in preparation."
+      "premios": "Prizes: in the works."
     },
     "campeonatos": {
       "titulo": "Championships",
