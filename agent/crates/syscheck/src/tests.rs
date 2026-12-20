@@ -189,3 +189,128 @@ fn disk_is_found_for_the_temp_folder() {
     let plain = absolute_plain(&std::env::temp_dir());
     assert!(!plain.to_string_lossy().starts_with(r"\\?\"), "{plain:?}");
 }
+
+mod gpu_tests {
+    use crate::Status;
+    use crate::gpu::{Encoder, Gpu, gpu_check, parse_gpus};
+
+    #[test]
+    fn parses_the_script_output_defensively() {
+        let g = parse_gpus(
+            "NVIDIA GeForce RTX 3060|12884901888\r\nMicrosoft Basic Display Adapter|\n\n|5\nIntel(R) UHD Graphics 630|lixo\n",
+        );
+        assert_eq!(g.len(), 3);
+        assert_eq!(g[0].vram_bytes, Some(12_884_901_888));
+        assert_eq!(g[1].vram_bytes, None);
+        assert_eq!(g[2].encoder(), Encoder::QuickSync);
+        let huge = format!("{}|1\n", "x".repeat(10_000)).repeat(100);
+        let g = parse_gpus(&huge);
+        assert!(g.len() <= 8 && g[0].name.len() <= 100);
+    }
+
+    fn gpu(name: &str, gb: u64) -> Gpu {
+        Gpu {
+            name: name.into(),
+            vram_bytes: Some(gb << 30),
+        }
+    }
+
+    #[test]
+    fn decides_like_the_plan_for_weak_pcs() {
+        let ok = gpu_check(Some(&[gpu("NVIDIA GeForce RTX 3060", 12)]));
+        assert_eq!(ok.status, Status::Ok);
+        assert!(ok.detail.contains("NVENC") && ok.detail.contains("12 GB"));
+        // Menos de 4 GB: amarelo (clips desligados por defeito).
+        let weak = gpu_check(Some(&[gpu("AMD Radeon RX 550", 2)]));
+        assert_eq!(weak.status, Status::Warn);
+        // Só o ecrã básico: amarelo, só os clips ficam desligados.
+        let basic = gpu_check(Some(&[gpu("Microsoft Basic Display Adapter", 0)]));
+        assert_eq!(basic.status, Status::Warn);
+        assert_eq!(basic.disables, Some("clips"));
+        // Portátil com Intel + NVIDIA: decide a NVIDIA.
+        let laptop = gpu_check(Some(&[
+            gpu("Intel(R) Iris(R) Xe Graphics", 1),
+            gpu("NVIDIA GeForce RTX 4060 Laptop GPU", 8),
+        ]));
+        assert_eq!(laptop.status, Status::Ok);
+        assert!(laptop.detail.starts_with("NVIDIA"));
+        // Fabricante desconhecido: sem codificador conhecido.
+        let m = gpu_check(Some(&[gpu("Matrox G200", 1)]));
+        assert_eq!((m.status, m.disables), (Status::Warn, Some("clips")));
+        // Não consegui ler (fora do Windows): por verificar.
+        assert_eq!(gpu_check(None).status, Status::Unknown);
+    }
+}
+
+/// No Windows (CI): o script lê o registo sem encravar e devolve uma lista.
+#[cfg(windows)]
+#[test]
+fn windows_reads_the_video_adapters() {
+    let t = std::time::Instant::now();
+    let g = crate::gpu::read_gpus();
+    eprintln!("placas: {g:?} em {:?}", t.elapsed());
+    assert!(t.elapsed() < std::time::Duration::from_secs(17));
+    // O runner tem pelo menos o adaptador de vídeo da máquina virtual.
+    assert!(g.as_ref().is_some_and(|v| !v.is_empty()), "{g:?}");
+    println!("{:?}", crate::gpu::gpu_check(g.as_deref()));
+}
+
+/// Testes da revisão (bugs confirmados na decisão; falham hoje).
+mod gpu_review_tests {
+    use crate::Status;
+    use crate::gpu::{Encoder, Gpu, gpu_check, parse_gpus};
+
+    /// PowerShell bloqueado (antivírus, ASR, modo de linguagem restrito) ou saída
+    /// inválida: o script não escreve nada. Não é "sem placa": é "por verificar".
+    #[test]
+    fn empty_script_output_is_unknown_not_fail() {
+        let g = parse_gpus("");
+        assert_eq!(gpu_check(Some(&g)).status, Status::Unknown);
+    }
+
+    /// Memória de vídeo desconhecida (controlador antigo só com `MemorySize`, ou sem
+    /// nenhum valor) não pode dar verde: a regra do PC fraco não foi verificada.
+    #[test]
+    fn unknown_vram_is_not_green() {
+        let g = [Gpu {
+            name: "NVIDIA GeForce GTX 1050".into(),
+            vram_bytes: None,
+        }];
+        assert_ne!(gpu_check(Some(&g)).status, Status::Ok);
+    }
+
+    /// Portátil híbrido: a NVIDIA sem `qwMemorySize` perde para a Intel integrada
+    /// (128 MB) e o PC aparece como fraco por causa da placa errada.
+    #[test]
+    fn hybrid_laptop_prefers_discrete_even_without_vram() {
+        let g = [
+            Gpu {
+                name: "Intel(R) UHD Graphics 620".into(),
+                vram_bytes: Some(128 << 20),
+            },
+            Gpu {
+                name: "NVIDIA GeForce GTX 1650".into(),
+                vram_bytes: None,
+            },
+        ];
+        assert!(gpu_check(Some(&g)).detail.starts_with("NVIDIA"));
+    }
+
+    /// Placas sem codificador vendidas com o nome do fabricante (GT 1030 / MX150 = GP108
+    /// sem NVENC; Radeon HD 5000/6000 sem VCE; Intel G41/GMA sem Quick Sync).
+    #[test]
+    fn encoderless_gpus_are_not_classified_by_brand() {
+        for name in [
+            "NVIDIA GeForce GT 1030",
+            "NVIDIA GeForce MX150",
+            "AMD Radeon HD 6450",
+            "Intel(R) G41 Express Chipset",
+        ] {
+            let g = Gpu {
+                name: name.into(),
+                vram_bytes: Some(2 << 30),
+            };
+            assert_eq!(g.encoder(), Encoder::None, "{name}");
+        }
+    }
+}
