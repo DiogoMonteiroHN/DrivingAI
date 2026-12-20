@@ -46,7 +46,7 @@ export const en: TextosLegais = {
             "You must be at least 16.",
             "For now, the service is only available to people living in a European Union country or in Brazil.",
             "The details you give when you sign up must be true. Your account is personal.",
-            "You sign in with a link sent to your email (there's no password) and can turn on two-factor authentication. You're responsible for keeping access to your email secure.",
+            "You sign in with a link sent to your email (there's no password). You're responsible for keeping access to your email secure.",
           ],
         ],
       },
@@ -120,14 +120,15 @@ export const en: TextosLegais = {
         p: [
           [
             "Account: your email (so you can sign in with a link), first name, surname, date of birth (to confirm you're 16; it can't be changed later), public name, language and address (country, street, number, address line 2, postcode, town and region). The address is used to confirm you're in a country where the service is available.",
-            "Sessions sent by the app, if you connect your account: game, track, car, session type and conditions; for each lap, the times, sectors, whether it's valid, mini-sectors and racing line; one file per lap with distance, time, speed, throttle, brake, steering and gear; per-corner measurements; the car setup; and a session summary (kilometres, incidents, contacts, off-tracks, penalties).",
+            "Sessions sent by the app, if you connect your account: game, track, car, session type and conditions; for each lap, the times, sectors, whether it's valid, mini-sectors and racing line; one file per lap with distance, time, speed, throttle, brake, steering and gear; per-corner measurements; the car setup; and a session summary (kilometres, incidents, contacts, off-tracks, crashes, penalties, deleted laps and number of opponents).",
             "Engineer preferences (when and how it talks) and the PCs connected to your account (approximate country, app version and date).",
             "Debrief: the messages you write to your engineer, its replies and the decisions agreed.",
             "Requests for a new language: the language, country and any comment you leave.",
+            "Calculated from your sessions: your driver licence and points history, progress, challenges and dashboard notifications. Also setup ratings and copies in the library and generated voice usage (characters per day, to measure costs).",
             "App error reports: a random PC identifier, the app and system version, the type and message of the error, any description you write and the technical log of the last few minutes, cleaned of personal data before sending. They're sent automatically; there isn't an option to turn them off yet (if you don't want to send them, write to us).",
-            "Abuse protection: to limit requests, we keep your IP address and email only as an irreversible code (a hash with a secret key that changes every day), for one or two days.",
+            "Abuse protection: to limit requests, we use your IP address and email only as an irreversible code (a hash with a secret key and the day's date), deleted within 2 days. Our providers (Supabase, Vercel, Cloudflare) record IP addresses in their technical logs for [PERIOD TO BE CONFIRMED].",
           ],
-          "We don't keep audio. We don't have passwords. We don't process payments or billing details yet. We don't use advertising or analytics cookies (see the Cookie Policy).",
+          "We don't record your voice. We don't have passwords. We don't process payments or billing details yet. We don't use advertising or analytics cookies (see the Cookie Policy).",
         ],
       },
       {
@@ -147,12 +148,12 @@ export const en: TextosLegais = {
           [
             "You.",
             "Team mates: while you're in the same team, they see your public name and the sessions, laps, telemetry, corners and progress you've done since you've been together. Never your real name.",
-            "Anyone: the setups you share in the library (with your public name) and your licence card, if you make it public.",
+            "Anyone: the setups you share in the library (with your public name and the lap time) and your licence card, if you make it public.",
             "Our admin team, only as needed to run the service, with mandatory two-factor authentication.",
           ],
           "Service providers that process data on our behalf:",
           [
-            "Supabase: database, authentication and sending the sign-in link emails.",
+            "Supabase: database, authentication and sending the sign-in link emails. [TO BE CONFIRMED: email delivery provider, if we move to our own.]",
             "Vercel: website hosting.",
             "Cloudflare (Turnstile): anti-bot check on the sign-in and sign-up pages; it receives technical data from your browser.",
             "komoot (Photon): receives only the postcode and town, to validate addresses in the European Union.",
@@ -170,7 +171,7 @@ export const en: TextosLegais = {
           [
             "Account, sessions and debrief: for as long as your account exists.",
             "App error reports: 90 days.",
-            "Abuse protection codes (hashed IP and email): one to two days.",
+            "Abuse protection codes (hashed IP and email): up to 2 days.",
             "The audio of your engineer's replies is kept without anything that identifies you, so it isn't generated twice.",
           ],
           "When you ask us to delete your account, we delete your data within one month, except what the law requires us to keep.",
@@ -186,9 +187,9 @@ export const en: TextosLegais = {
       },
       {
         t: "7. Security",
-        p: ["Encrypted connections, password-free sign-in (link by email) with optional two-factor authentication, mandatory two-factor authentication for admins, and database rules that stop each account from seeing other accounts' data."],
+        p: ["Encrypted connections, password-free sign-in (link by email), mandatory two-factor authentication for admins, and database rules that stop each account from seeing other accounts' data."],
       },
-      { t: "8. Children", p: ["The service is only for people aged 16 or over. Age is checked when you sign up."] },
+      { t: "8. Children", p: ["The service is only for people aged 16 or over. We ask for your date of birth when you sign up and don't allow accounts under 16."] },
       { t: "9. Changes", p: ["If we change this policy in an important way, we'll tell you on the website or by email before the change takes effect."] },
     ],
   },

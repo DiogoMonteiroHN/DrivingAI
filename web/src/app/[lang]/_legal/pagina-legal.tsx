@@ -57,7 +57,7 @@ export function LigacoesLegais({ lang }: { lang: Locale }) {
   return (
     <nav aria-label={t.nav.rotulo} className="mt-2 flex flex-wrap gap-x-4">
       {ORDEM.map((x) => (
-        <Link key={x} href={`/${lang}/${x}`} className="underline underline-offset-4 hover:text-texto-2">{t.nav[x]}</Link>
+        <Link key={x} href={`/${lang}/${x}`} className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-texto-2">{t.nav[x]}</Link>
       ))}
     </nav>
   );

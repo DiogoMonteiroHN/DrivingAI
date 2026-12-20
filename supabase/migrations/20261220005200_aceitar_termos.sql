@@ -28,3 +28,21 @@ end $$;
 
 revoke execute on function public.aceitar_termos(text) from public, anon;
 grant execute on function public.aceitar_termos(text) to authenticated;
+
+-- A Política de Privacidade diz que os códigos de proteção contra abusos (IP e e-mail em
+-- hash) se apagam em até 2 dias. Até aqui, limites_pedidos e app_links só se limpavam ao
+-- acaso (1 % e 5 % dos pedidos): passam para a limpeza diária que já corre às 03:17 (pg_cron).
+create or replace function public.apagar_relatorios_antigos() returns int
+language plpgsql security definer set search_path = '' as $$
+declare
+  n int;
+begin
+  delete from public.crash_reports where created_at < now() - interval '90 days';
+  get diagnostics n = row_count;
+  delete from public.crash_report_limits where janela < now() - interval '2 days';
+  delete from public.limites_pedidos where janela < now() - interval '2 days';
+  delete from public.app_links where expira_em < now() - interval '1 day';
+  return n;
+end $$;
+revoke execute on function public.apagar_relatorios_antigos() from public, anon, authenticated;
+grant execute on function public.apagar_relatorios_antigos() to service_role;

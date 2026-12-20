@@ -132,7 +132,8 @@ export function FormularioRegisto(
       </fieldset>
       <label className="flex items-start gap-3">
         <input type="checkbox" name="aceito" value="1" required className="mt-1 size-5 shrink-0"
-          aria-invalid={estado.erro === "termos" || undefined} autoFocus={estado.erro === "termos" || undefined} />
+          aria-invalid={estado.erro === "termos" || undefined} autoFocus={estado.erro === "termos" || undefined}
+          aria-describedby={estado.erro === "termos" ? "erro-registo" : undefined} />
         <span>
           {(() => {
             const [antes, resto = ""] = t.aceito.split("{termos}");

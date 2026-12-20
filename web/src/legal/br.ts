@@ -46,7 +46,7 @@ export const br: TextosLegais = {
             "Você precisa ter pelo menos 16 anos.",
             "Por enquanto, o serviço só está disponível para quem mora num país da União Europeia ou no Brasil.",
             "Os dados informados no cadastro precisam ser verdadeiros. A conta é pessoal.",
-            "Você entra com um link enviado para o seu e-mail (não há senha) e pode ativar o segundo fator de autenticação. Você é responsável por manter seguro o acesso ao seu e-mail.",
+            "Você entra com um link enviado para o seu e-mail (não há senha). Você é responsável por manter seguro o acesso ao seu e-mail.",
           ],
         ],
       },
@@ -54,7 +54,7 @@ export const br: TextosLegais = {
         t: "5. Planos e pagamentos",
         p: [
           "O plano grátis está disponível. Os planos pagos (Pro e Equipe) e os pagamentos ainda não estão abertos.",
-          "Antes de abrirem, estes Termos serão atualizados com os preços, a renovação, o cancelamento e o seu direito de arrependimento, e você precisará aceitá-los antes de pagar.",
+          "Antes de abrirem, estes Termos serão atualizados com os preços, a renovação, o cancelamento e o seu direito de arrependimento de 7 dias, e você precisará aceitá-los antes de pagar.",
         ],
       },
       {
@@ -120,14 +120,15 @@ export const br: TextosLegais = {
         p: [
           [
             "Conta: o seu e-mail (para você entrar com um link), nome, sobrenome, data de nascimento (para confirmar que você tem 16 anos; não pode ser alterada depois), nome público, idioma e endereço (país, rua, número, complemento, CEP, cidade e estado). O endereço serve para confirmar que você está num país onde o serviço está disponível.",
-            "Sessões enviadas pelo aplicativo, se você conectar a conta: jogo, pista, carro, tipo de sessão e condições; por volta, os tempos, os setores, se é válida, os microssetores e o traçado; um arquivo por volta com a distância, o tempo, a velocidade, o acelerador, o freio, o volante e a marcha; medidas por curva; o setup do carro; e um resumo da sessão (quilômetros, incidentes, contatos, saídas de pista, punições).",
+            "Sessões enviadas pelo aplicativo, se você conectar a conta: jogo, pista, carro, tipo de sessão e condições; por volta, os tempos, os setores, se é válida, os microssetores e o traçado; um arquivo por volta com a distância, o tempo, a velocidade, o acelerador, o freio, o volante e a marcha; medidas por curva; o setup do carro; e um resumo da sessão (quilômetros, incidentes, contatos, saídas de pista, acidentes, punições, voltas anuladas e número de adversários).",
             "Preferências do engenheiro (quando e como ele fala) e os PCs conectados à conta (país aproximado, versão do aplicativo e data).",
             "Debrief: as mensagens que você escreve ao engenheiro, as respostas dele e as decisões combinadas.",
             "Pedidos de um idioma novo: o idioma, o país e o comentário que você deixar.",
+            "Calculado a partir das suas sessões: a licença do piloto e o histórico de pontos, o progresso, os desafios e os avisos do painel. Também as avaliações e cópias de setups da biblioteca e o uso da voz gerada (caracteres por dia, para medir custos).",
             "Relatórios de erro do aplicativo: um identificador aleatório do PC, a versão do aplicativo e do sistema, o tipo e a mensagem do erro, a descrição que você escrever e o registro técnico dos últimos minutos, limpos de dados pessoais antes do envio. São enviados automaticamente; ainda não há opção para desativá-los (se não quiser enviá-los, escreva para nós).",
-            "Proteção contra abusos: para limitar pedidos, guardamos o IP e o e-mail apenas na forma de um código irreversível (hash com chave secreta, que muda todos os dias), durante um ou dois dias.",
+            "Proteção contra abusos: para limitar pedidos, usamos o IP e o e-mail só na forma de um código irreversível (hash com uma chave secreta e a data do dia), apagado em até 2 dias. Os nossos prestadores (Supabase, Vercel, Cloudflare) registram o IP nos seus registros técnicos durante [PRAZO A CONFIRMAR].",
           ],
-          "Não guardamos áudio. Não temos senhas. Ainda não tratamos pagamentos nem dados de faturamento. Não usamos cookies de publicidade nem de estatística (veja a Política de Cookies).",
+          "Não gravamos a sua voz. Não temos senhas. Ainda não tratamos pagamentos nem dados de faturamento. Não usamos cookies de publicidade nem de estatística (veja a Política de Cookies).",
         ],
       },
       {
@@ -147,12 +148,12 @@ export const br: TextosLegais = {
           [
             "Você.",
             "Colegas de equipe: enquanto estiverem na mesma equipe, veem o seu nome público, as suas sessões, voltas, telemetria, curvas e progresso feitos desde que estão juntos. O nome real nunca.",
-            "Qualquer pessoa: os setups que você compartilhar na biblioteca (com o seu nome público) e o cartão da sua licença, se você torná-lo público.",
+            "Qualquer pessoa: os setups que você compartilhar na biblioteca (com o seu nome público e o tempo da volta) e o cartão da sua licença, se você torná-lo público.",
             "A nossa equipe de administração, só no que for necessário para o serviço, com segundo fator de autenticação obrigatório.",
           ],
           "Prestadores de serviços que tratam dados em nosso nome:",
           [
-            "Supabase: banco de dados, autenticação e envio dos e-mails com o link de entrada.",
+            "Supabase: banco de dados, autenticação e envio dos e-mails com o link de entrada. [A CONFIRMAR: fornecedor de envio de e-mails, se passarmos a usar um próprio.]",
             "Vercel: hospedagem do site.",
             "Cloudflare (Turnstile): verificação antirrobô nas páginas de entrar e de cadastro; recebe dados técnicos do seu navegador.",
             "komoot (Photon): recebe só o código postal e a cidade, para validar o endereço na União Europeia.",
@@ -170,7 +171,7 @@ export const br: TextosLegais = {
           [
             "Conta, sessões e debrief: enquanto a conta existir.",
             "Relatórios de erro do aplicativo: 90 dias.",
-            "Códigos de proteção contra abusos (IP e e-mail em hash): um a dois dias.",
+            "Códigos de proteção contra abusos (IP e e-mail em hash): até 2 dias.",
             "O áudio das respostas do engenheiro fica guardado sem nenhuma identificação sua, para não ser gerado duas vezes.",
           ],
           "Quando você pedir a exclusão da conta, excluímos os seus dados em até um mês, exceto o que a lei nos obrigue a guardar.",
@@ -186,9 +187,9 @@ export const br: TextosLegais = {
       },
       {
         t: "7. Segurança",
-        p: ["Conexões criptografadas, entrada sem senha (link por e-mail) com segundo fator opcional, segundo fator obrigatório na administração, e regras no banco de dados que impedem cada conta de ver os dados das outras."],
+        p: ["Conexões criptografadas, entrada sem senha (link por e-mail), segundo fator de autenticação obrigatório na administração, e regras no banco de dados que impedem cada conta de ver os dados das outras."],
       },
-      { t: "8. Menores", p: ["O serviço é só para quem tem 16 anos ou mais. A idade é verificada no cadastro."] },
+      { t: "8. Menores", p: ["O serviço é só para quem tem 16 anos ou mais. Pedimos a data de nascimento no cadastro e não deixamos criar conta abaixo dos 16 anos."] },
       { t: "9. Alterações", p: ["Se mudarmos esta política de forma importante, avisaremos no site ou por e-mail antes de a mudança entrar em vigor."] },
     ],
   },

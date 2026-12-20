@@ -51,6 +51,17 @@ do $$ begin
   assert pg_temp.sqlstate($q$select public.aceitar_termos('2026-12-20')$q$) = 'P0002', 'sem perfil';
 end $$;
 reset role;
+-- A limpeza diária apaga os códigos de proteção com mais de 2 dias (e as ligações expiradas).
+do $$ begin
+  insert into public.limites_pedidos (chave, janela, n) values ('teste:velho', now() - interval '3 days', 1), ('teste:novo', now(), 1);
+  insert into public.app_links (device_hash, user_code, ip_hash, expira_em) values
+    (repeat('a', 64), 'ABCDEFGH', repeat('b', 64), now() - interval '2 days'),
+    (repeat('c', 64), 'ABCDEFGJ', repeat('d', 64), now() + interval '5 minutes');
+  perform public.apagar_relatorios_antigos();
+  assert not exists (select 1 from public.limites_pedidos where chave = 'teste:velho'), 'limite velho';
+  assert exists (select 1 from public.limites_pedidos where chave = 'teste:novo'), 'limite novo fica';
+  assert (select count(*) from public.app_links where user_code in ('ABCDEFGH', 'ABCDEFGJ')) = 1, 'ligação expirada';
+end $$;
 rollback;
 
 select 'Aceitar os termos: todos os testes passaram' as resultado;

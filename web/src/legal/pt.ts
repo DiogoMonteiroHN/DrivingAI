@@ -47,7 +47,7 @@ export const pt: TextosLegais = {
             "Tens de ter pelo menos 16 anos.",
             "Por agora, o serviço só está disponível para quem vive num país da União Europeia ou no Brasil.",
             "Os dados que dás no registo têm de ser verdadeiros. A conta é pessoal.",
-            "Entras com um link enviado para o teu e-mail (não há palavra-passe) e podes ligar o segundo fator de autenticação. És responsável por manter seguro o acesso ao teu e-mail.",
+            "Entras com um link enviado para o teu e-mail (não há palavra-passe). És responsável por manter seguro o acesso ao teu e-mail.",
           ],
         ],
       },
@@ -122,14 +122,15 @@ export const pt: TextosLegais = {
         p: [
           [
             "Conta: o teu e-mail (para entrares com um link), nome, apelido, data de nascimento (para confirmar que tens 16 anos; não se pode mudar depois), nome público, língua e morada (país, rua, número, complemento, código postal, localidade e região). A morada serve para confirmar que estás num país onde o serviço está disponível.",
-            "Sessões enviadas pela aplicação, se ligares a conta: jogo, pista, carro, tipo de sessão e condições; por volta, os tempos, os setores, se é válida, os microssetores e o traçado; um ficheiro por volta com a distância, o tempo, a velocidade, o acelerador, o travão, o volante e a mudança; medidas por curva; o setup do carro; e um resumo da sessão (quilómetros, incidentes, contactos, saídas de pista, penalizações).",
+            "Sessões enviadas pela aplicação, se ligares a conta: jogo, pista, carro, tipo de sessão e condições; por volta, os tempos, os setores, se é válida, os microssetores e o traçado; um ficheiro por volta com a distância, o tempo, a velocidade, o acelerador, o travão, o volante e a mudança; medidas por curva; o setup do carro; e um resumo da sessão (quilómetros, incidentes, contactos, saídas de pista, acidentes, penalizações, voltas apagadas e número de adversários).",
             "Preferências do engenheiro (quando e como fala) e os PCs ligados à conta (país aproximado, versão da aplicação e data).",
             "Debrief: as mensagens que escreves ao engenheiro, as respostas dele e as decisões combinadas.",
             "Pedidos de uma língua nova: a língua, o país e o comentário que deixares.",
+            "Calculado a partir das tuas sessões: a licença do piloto e o histórico de pontos, o progresso, os desafios e os avisos do painel. Também as avaliações e cópias de setups da biblioteca e o uso da voz gerada (caracteres por dia, para medir custos).",
             "Relatórios de erro da aplicação: um identificador aleatório do PC, a versão da aplicação e do sistema, o tipo e a mensagem do erro, a descrição que escreveres e o registo técnico dos últimos minutos, limpos de dados pessoais antes do envio. São enviados automaticamente; ainda não há opção para os desligar (se não os quiseres enviar, escreve-nos).",
-            "Proteção contra abusos: para limitar pedidos, guardamos o IP e o e-mail apenas na forma de um código irreversível (hash com chave secreta, que muda todos os dias), durante um ou dois dias.",
+            "Proteção contra abusos: para limitar pedidos, usamos o IP e o e-mail só na forma de um código irreversível (hash com uma chave secreta e a data do dia), apagado em até 2 dias. Os nossos prestadores (Supabase, Vercel, Cloudflare) registam o IP nos seus registos técnicos durante [PRAZO A CONFIRMAR].",
           ],
-          "Não guardamos áudio. Não temos palavras-passe. Ainda não tratamos pagamentos nem dados de faturação. Não usamos cookies de publicidade nem de estatística (ver a Política de Cookies).",
+          "Não gravamos a tua voz. Não temos palavras-passe. Ainda não tratamos pagamentos nem dados de faturação. Não usamos cookies de publicidade nem de estatística (ver a Política de Cookies).",
         ],
       },
       {
@@ -149,12 +150,12 @@ export const pt: TextosLegais = {
           [
             "Tu.",
             "Colegas de equipa: enquanto estiverem na mesma equipa, veem o teu nome público, as tuas sessões, voltas, telemetria, curvas e progresso feitos desde que estão juntos. O nome real nunca.",
-            "Qualquer pessoa: os setups que partilhares na biblioteca (com o teu nome público) e o cartão da tua licença, se o tornares público.",
+            "Qualquer pessoa: os setups que partilhares na biblioteca (com o teu nome público e o tempo da volta) e o cartão da tua licença, se o tornares público.",
             "A nossa equipa de administração, só no que for preciso para o serviço, com segundo fator de autenticação obrigatório.",
           ],
           "Prestadores de serviços que tratam dados por nossa conta:",
           [
-            "Supabase: base de dados, autenticação e envio dos e-mails com o link de entrada.",
+            "Supabase: base de dados, autenticação e envio dos e-mails com o link de entrada. [A CONFIRMAR: fornecedor de envio de e-mails, se passarmos a usar um próprio.]",
             "Vercel: alojamento do site.",
             "Cloudflare (Turnstile): verificação anti-robôs nas páginas de entrar e de registo; recebe dados técnicos do teu browser.",
             "komoot (Photon): recebe só o código postal e a localidade, para validar a morada na União Europeia.",
@@ -172,7 +173,7 @@ export const pt: TextosLegais = {
           [
             "Conta, sessões e debrief: enquanto a conta existir.",
             "Relatórios de erro da aplicação: 90 dias.",
-            "Códigos de proteção contra abusos (IP e e-mail em hash): um a dois dias.",
+            "Códigos de proteção contra abusos (IP e e-mail em hash): até 2 dias.",
             "O som das respostas do engenheiro fica guardado sem qualquer identificação tua, para não ser gerado duas vezes.",
           ],
           "Quando pedires para apagar a conta, apagamos os teus dados no prazo de um mês, exceto o que a lei nos obrigue a guardar.",
@@ -188,9 +189,9 @@ export const pt: TextosLegais = {
       },
       {
         t: "7. Segurança",
-        p: ["Ligações cifradas, entrada sem palavra-passe (link por e-mail) com segundo fator opcional, segundo fator obrigatório na administração, e regras na base de dados que impedem cada conta de ver os dados das outras."],
+        p: ["Ligações cifradas, entrada sem palavra-passe (link por e-mail), segundo fator de autenticação obrigatório na administração, e regras na base de dados que impedem cada conta de ver os dados das outras."],
       },
-      { t: "8. Menores", p: ["O serviço é só para quem tem 16 anos ou mais. A idade é verificada no registo."] },
+      { t: "8. Menores", p: ["O serviço é só para quem tem 16 anos ou mais. Pedimos a data de nascimento no registo e não deixamos criar conta abaixo dos 16 anos."] },
       { t: "9. Alterações", p: ["Se mudarmos esta política de forma importante, avisamos no site ou por e-mail antes de a mudança entrar em vigor."] },
     ],
   },
