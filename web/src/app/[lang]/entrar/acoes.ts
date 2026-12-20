@@ -1,34 +1,40 @@
 "use server";
 
+import { after } from "next/server";
 import { hasLocale } from "@/i18n/config";
 import { caminhoSeguinte } from "@/lib/seguinte";
-import { supabaseServidor } from "@/lib/supabase";
+import { criarCliente, supabaseConfigurado } from "@/lib/supabase-cliente";
 
 export type EstadoEntrar = { estado: "novo" | "enviado" | "erroEmail" | "indisponivel" | "erro" };
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[A-Za-z]{2,24}$/;
 
-/** Pede um link para entrar. A resposta é a mesma quer a conta exista quer não (ninguém
- *  descobre que e-mails têm conta). Só contas já registadas: o registo é à parte. */
+/** Pede um link para entrar. Responde logo "enviado", exista a conta ou não, e o pedido ao
+ *  Supabase corre depois da resposta: nem a resposta nem o tempo que demora revelam que
+ *  e-mails têm conta. Só contas já registadas (o registo é à parte). */
 export async function pedirLink(_antes: EstadoEntrar, dados: FormData): Promise<EstadoEntrar> {
   const lang = String(dados.get("lang") ?? "");
   const email = String(dados.get("email") ?? "").trim().toLowerCase();
   if (!hasLocale(lang)) return { estado: "erro" };
   if (!EMAIL.test(email)) return { estado: "erroEmail" };
-  const site = process.env.NEXT_PUBLIC_SITE_URL;
-  const supabase = await supabaseServidor();
-  if (!supabase || !site?.startsWith("https://")) return { estado: "indisponivel" };
-  const seguinte = caminhoSeguinte(lang, String(dados.get("seguinte") ?? ""));
-  // O e-mail do Supabase tem de levar para {{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email
-  // (modelo a configurar no painel: ver docs/ESTADO.md).
-  const volta = `${site}/${lang}/auth/confirmar?seguinte=${encodeURIComponent(seguinte)}`;
-  const { error } = await supabase.auth.signInWithOtp({
-    email,
-    options: { shouldCreateUser: false, emailRedirectTo: volta },
+  let site: URL;
+  try {
+    site = new URL(process.env.SITE_URL ?? "");
+  } catch {
+    return { estado: "indisponivel" };
+  }
+  if (site.protocol !== "https:" || !supabaseConfigurado()) return { estado: "indisponivel" };
+  const volta = new URL(`/${lang}/auth/confirmar`, site);
+  volta.searchParams.set("seguinte", caminhoSeguinte(lang, String(dados.get("seguinte") ?? "")));
+  after(async () => {
+    // Sem cookies: o fluxo sem PKCE não guarda nada no browser neste passo.
+    const supabase = criarCliente({ getAll: () => [], setAll: () => {} });
+    const { error } = (await supabase?.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: false, emailRedirectTo: volta.toString() },
+    })) ?? { error: null };
+    // Só o estado (nunca o e-mail) e só os erros do servidor (conta inexistente é 4xx).
+    if (error && (error.status ?? 500) >= 500) console.error("entrar: o Auth falhou", error.status ?? "rede");
   });
-  // "Conta não existe" (4xx) dá a mesma resposta que o sucesso: nada se revela. Rede em
-  // baixo, servidor em baixo ou limite do Auth (429): "algo correu mal".
-  const status = error?.status ?? 0;
-  if (error && !(status >= 400 && status < 500 && status !== 429)) return { estado: "erro" };
   return { estado: "enviado" };
 }

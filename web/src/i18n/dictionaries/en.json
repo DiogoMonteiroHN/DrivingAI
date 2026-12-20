@@ -44,26 +44,32 @@
       "texto": "Enter your email and we'll send you a link to sign in. No password.",
       "email": "Email",
       "enviar": "Send link",
-      "enviado": "If there's an account with this email, we've sent you a link. Open it in this browser.",
+      "enviado": "If there's an account with this email, we've sent you a link. Check your inbox (and spam).",
       "erroEmail": "That email doesn't look right.",
-      "erroLink": "That link is no longer valid. Ask for a new one."
+      "erroLink": "That link is no longer valid. Ask for a new one.",
+      "continuarTexto": "Press Continue to sign in to your account.",
+      "continuar": "Continue"
     },
     "ligar": {
-      "titulo": "Link the app to your PC",
+      "titulo": "Link your PC to your account",
       "texto": "Enter the code showing in your LapsMate app right now.",
       "codigo": "Code",
       "continuar": "Continue",
       "aviso": "You're about to link a PC to your account. Only confirm if this code is showing right now in YOUR LapsMate app. If someone asked you to enter a code, don't confirm.",
-      "pedido": "Requested {segundos} s ago{pais}, app {versao}.",
-      "paisDe": ", from {pais}",
+      "pedido": "Requested {quando}.",
       "versaoDesconhecida": "unknown version",
       "confirmar": "Yes, it's my PC",
       "cancelar": "No, cancel",
       "ok": "PC linked. You can go back to the app.",
       "invalido": "That code doesn't exist or has expired. Check the code in the app and try again.",
       "limite": "Too many attempts. Wait an hour and try again.",
-      "precisa2fa": "Your account uses two-step verification: sign in again with it to link a PC.",
-      "erro": "Something went wrong. Try again."
+      "precisa2fa": "Your account uses two-step verification, which this site doesn't ask for yet. You'll be able to link your PC soon.",
+      "erro": "Something went wrong. Try again.",
+      "sessaoComo": "Signed in as {email}.",
+      "pais": "Request country: {pais}.",
+      "versao": "LapsMate app {versao}.",
+      "sessao": "Your session has ended.",
+      "entrar": "Sign in again"
     }
   }
 }

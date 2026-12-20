@@ -12,9 +12,11 @@ export default async function Ligar({ params }: PageProps<"/[lang]/ligar">) {
   if (!hasLocale(lang)) notFound();
   const d = await getDictionary(lang);
   const supabase = await supabaseServidor();
+  let email: string | null = null;
   if (supabase) {
     const { data } = await supabase.auth.getUser();
     if (!data.user) redirect(`/${lang}/entrar?seguinte=/${lang}/ligar`);
+    email = data.user.email ?? null;
   }
   const t = d.conta.ligar;
   return (
@@ -24,6 +26,8 @@ export default async function Ligar({ params }: PageProps<"/[lang]/ligar">) {
         <h1 className="font-titulo text-4xl font-bold">{t.titulo}</h1>
         {supabase ? (
           <>
+            {/* Contra enganos: o piloto vê com que conta está a ligar o PC. */}
+            {email && <p className="text-texto-2">{t.sessaoComo.replace("{email}", email)}</p>}
             <p className="text-lg text-texto-2">{t.texto}</p>
             <FormularioLigar lang={lang} t={t} />
           </>

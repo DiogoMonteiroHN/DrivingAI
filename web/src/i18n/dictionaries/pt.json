@@ -44,26 +44,32 @@
       "texto": "Escreve o teu e-mail e enviamos-te um link para entrar. Sem palavra-passe.",
       "email": "E-mail",
       "enviar": "Enviar link",
-      "enviado": "Se houver uma conta com este e-mail, enviámos-te um link. Abre-o neste browser.",
+      "enviado": "Se houver uma conta com este e-mail, enviámos-te um link. Vê a caixa de correio (e o spam).",
       "erroEmail": "Esse e-mail não parece válido.",
-      "erroLink": "O link já não é válido. Pede outro."
+      "erroLink": "O link já não é válido. Pede outro.",
+      "continuarTexto": "Carrega em Continuar para entrar na tua conta.",
+      "continuar": "Continuar"
     },
     "ligar": {
-      "titulo": "Ligar a app ao teu PC",
+      "titulo": "Ligar o teu PC à tua conta",
       "texto": "Escreve o código que aparece agora na tua app LapsMate.",
       "codigo": "Código",
       "continuar": "Continuar",
       "aviso": "Vais ligar um PC à tua conta. Só confirma se este código está a aparecer agora na TUA app LapsMate. Se alguém te pediu para escreveres um código, não confirmes.",
-      "pedido": "Pedido feito há {segundos} s{pais}, app {versao}.",
-      "paisDe": ", a partir de {pais}",
+      "pedido": "Pedido feito {quando}.",
       "versaoDesconhecida": "versão desconhecida",
       "confirmar": "Sim, é o meu PC",
       "cancelar": "Não, cancelar",
       "ok": "PC ligado. Já podes voltar à app.",
       "invalido": "Esse código não existe ou já expirou. Vê o código na app e tenta outra vez.",
       "limite": "Demasiadas tentativas. Espera uma hora e tenta outra vez.",
-      "precisa2fa": "A tua conta tem verificação em dois passos: entra outra vez com ela para ligar um PC.",
-      "erro": "Algo correu mal. Tenta outra vez."
+      "precisa2fa": "A tua conta usa verificação em dois passos, que este site ainda não pede. Em breve poderás ligar o PC.",
+      "erro": "Algo correu mal. Tenta outra vez.",
+      "sessaoComo": "Sessão iniciada como {email}.",
+      "pais": "País do pedido: {pais}.",
+      "versao": "App LapsMate {versao}.",
+      "sessao": "A tua sessão terminou.",
+      "entrar": "Entrar outra vez"
     }
   }
 }

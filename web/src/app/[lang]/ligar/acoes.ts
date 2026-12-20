@@ -3,7 +3,7 @@
 import { supabaseServidor } from "@/lib/supabase";
 
 export type EstadoLigar =
-  | { passo: "codigo"; erro?: "invalido" | "limite" | "precisa2fa" | "erro" }
+  | { passo: "codigo"; erro?: "invalido" | "limite" | "precisa2fa" | "sessao" | "erro" }
   | { passo: "confirmar"; codigo: string; segundos: number; pais: string | null; versao: string | null }
   | { passo: "feito" };
 
@@ -23,7 +23,7 @@ export async function ligar(_antes: EstadoLigar, dados: FormData): Promise<Estad
   const supabase = await supabaseServidor();
   if (!supabase) return { passo: "codigo", erro: "erro" };
   const { data: u } = await supabase.auth.getUser();
-  if (!u.user) return { passo: "codigo", erro: "erro" };
+  if (!u.user) return { passo: "codigo", erro: "sessao" };
   const acao = String(dados.get("acao") ?? "");
   if (acao === "cancelar") return { passo: "codigo" };
   const codigo = limpar(dados.get("codigo"));

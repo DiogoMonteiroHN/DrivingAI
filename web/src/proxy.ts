@@ -1,6 +1,6 @@
-import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 import { COOKIE_LINGUA, hasLocale, pickLocale } from "./i18n/config";
+import { type CookieNovo, criarCliente } from "./lib/supabase-cliente";
 
 /** CSP estrita com um nonce novo em cada pedido: só correm os scripts do próprio Next.js
  *  (com o nonce) e os que eles carregam ('strict-dynamic'); nada de scripts injetados.
@@ -24,31 +24,27 @@ function csp(nonce: string): string {
 
 const UM_ANO = 60 * 60 * 24 * 365;
 
-type CookieNovo = { name: string; value: string; options: Record<string, unknown> };
-
 /** Renova a sessão do Supabase (cookies), só se já houver uma: visitantes sem conta não
- *  pagam nenhum pedido ao Supabase. Os cookies novos vão para o pedido (as páginas leem-nos
- *  já) e para a resposta (o browser guarda-os). */
-async function renovarSessao(request: NextRequest): Promise<CookieNovo[]> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const chave = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url?.startsWith("https://") || !chave) return [];
-  if (!request.cookies.getAll().some((c) => c.name.startsWith("sb-"))) return [];
-  const novos: CookieNovo[] = [];
-  const supabase = createServerClient(url, chave, {
-    cookies: {
-      getAll: () => request.cookies.getAll(),
-      setAll(lista) {
-        for (const c of lista) {
-          request.cookies.set(c.name, c.value);
-          novos.push(c);
-        }
-      },
+ *  pagam nenhum pedido ao Supabase. getClaims valida o token localmente (chaves públicas em
+ *  cache) e só vai ao Auth quando é preciso renovar. Os cookies novos vão para o pedido (as
+ *  páginas leem-nos já) e para a resposta (o browser guarda-os). */
+async function renovarSessao(
+  request: NextRequest,
+): Promise<{ novos: CookieNovo[]; cabecalhos: Record<string, string> }> {
+  const r = { novos: [] as CookieNovo[], cabecalhos: {} as Record<string, string> };
+  if (!request.cookies.getAll().some((c) => c.name.startsWith("sb-"))) return r;
+  const supabase = criarCliente({
+    getAll: () => request.cookies.getAll(),
+    setAll(lista, cabecalhos) {
+      for (const c of lista) {
+        request.cookies.set(c.name, c.value);
+        r.novos.push(c);
+      }
+      Object.assign(r.cabecalhos, cabecalhos);
     },
   });
-  // getUser valida o token no Auth (e renova-o se for preciso).
-  await supabase.auth.getUser().catch(() => null);
-  return novos;
+  await supabase?.auth.getClaims().catch(() => null);
+  return r;
 }
 
 export async function proxy(request: NextRequest) {
@@ -66,7 +62,7 @@ export async function proxy(request: NextRequest) {
     r.headers.set("Cache-Control", "private, no-store");
     return r;
   }
-  const novos = await renovarSessao(request);
+  const sessao = await renovarSessao(request);
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const politica = csp(nonce);
   const headers = new Headers(request.headers);
@@ -79,7 +75,8 @@ export async function proxy(request: NextRequest) {
   if (request.cookies.get(COOKIE_LINGUA)?.value !== first) {
     res.cookies.set(COOKIE_LINGUA, first, { path: "/", maxAge: UM_ANO, sameSite: "lax" });
   }
-  for (const c of novos) res.cookies.set(c.name, c.value, c.options);
+  for (const c of sessao.novos) res.cookies.set(c.name, c.value, c.options);
+  for (const [k, v] of Object.entries(sessao.cabecalhos)) res.headers.set(k, v);
   return res;
 }
 
