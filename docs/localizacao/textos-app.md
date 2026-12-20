@@ -300,6 +300,15 @@ Cada verificação tem título, detalhe (o que se encontrou), "o que fazer" e, q
 | `lib.rs iracing_check` · o que fazer (versão desconhecida) | Atualiza o LapsMate. Se já está atualizado, diz-nos em Reportar problema. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
 | `lib.rs iracing_check` · fica desligado | engenheiro ao vivo no iRacing | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
 | `lib.rs run` (`game`, a jogar iRacing) · detalhe | sem dados do F1 25: estás no iRacing | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `lib.rs acc_check` · título | ACC (telemetria) | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `lib.rs acc_check` · detalhe (a chegar dados) | a receber dados do ACC | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `lib.rs acc_check` · detalhe (aberto, sem carro) | o ACC está aberto, sem carro em pista | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `lib.rs acc_check` · detalhe (fechado) | o ACC está fechado (só conta se jogas ACC) | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `lib.rs acc_check` · o que fazer (fechado) | Nada a fazer. Se jogas ACC, abre-o: o LapsMate liga-se sozinho, sem configurar nada. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `lib.rs acc_check` · detalhe (versão desconhecida) | versão do ACC que o LapsMate ainda não conhece | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `lib.rs acc_check` · fica desligado | engenheiro ao vivo no ACC | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `lib.rs run` (`game`, a jogar ACC) · detalhe | sem dados do F1 25: estás no ACC | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `lib.rs acc_check` · o que fazer (aberto, sem carro; versão desconhecida) e "só existe no Windows" | iguais aos do iRacing (linhas acima) | | | |
 | `perf.rs PerfStats::label` · `{valor}` de `pc.desempenho` | CPU {cpu} % · {ram} MB | CPU {cpu}% · {ram} MB | CPU {cpu} % · {ram} MB | CPU {cpu}% · {ram} MB |
 
 ⚠️ Para a Conta A (verificação do PC):

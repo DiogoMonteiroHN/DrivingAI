@@ -14,6 +14,7 @@ use drivingai_diag::Log;
 use drivingai_engineer::{Decision, DriverPrefs, DrivingMode, PttEvent, speech};
 use drivingai_live::{LiveConfig, LiveHub, LiveServer};
 use drivingai_pipeline::{Game, Pipeline, Source};
+use drivingai_telemetry_acc::AccSource;
 use drivingai_telemetry_f1::DEFAULT_UDP_PORT;
 use drivingai_telemetry_iracing::{IracingSource, SourceState};
 use drivingai_voice::{Library, Speech};
@@ -23,11 +24,39 @@ const GENERATED_MARGIN: Duration = Duration::from_millis(1_500);
 
 /// Espera por um datagrama do F1 quando nenhum jogo de memória partilhada está aberto.
 const UDP_WAIT: Duration = Duration::from_millis(250);
-/// Com o iRacing aberto, o ciclo acorda a cada 10 ms para ler a memória (o SDK escreve a
-/// 60 Hz; cada leitura sem amostra nova é barata).
+/// Com o iRacing ou o ACC aberto, o ciclo acorda a cada 10 ms para ler a memória (os jogos
+/// escrevem a ~60 Hz; cada leitura sem amostra nova é barata).
 const SHM_TICK: Duration = Duration::from_millis(10);
-/// Com o iRacing fechado, procura-se de 2 em 2 s se abriu.
-const IRACING_LOOK_EVERY: Duration = Duration::from_secs(2);
+/// Um jogo de memória partilhada fechado procura-se de 2 em 2 s.
+const SHM_LOOK_EVERY: Duration = Duration::from_secs(2);
+
+/// Os jogos lidos pela memória partilhada e quando procurar cada um, se estiver fechado.
+struct ShmGames {
+    iracing: IracingSource,
+    acc: AccSource,
+    next_iracing: Instant,
+    next_acc: Instant,
+}
+
+impl ShmGames {
+    fn new() -> Self {
+        let now = Instant::now();
+        Self {
+            iracing: IracingSource::new(),
+            acc: AccSource::new(),
+            next_iracing: now,
+            next_acc: now,
+        }
+    }
+
+    fn open(&self) -> bool {
+        self.iracing.state() != SourceState::Closed || self.acc.state() != SourceState::Closed
+    }
+
+    fn live(&self) -> bool {
+        self.iracing.state() == SourceState::Live || self.acc.state() == SourceState::Live
+    }
+}
 
 /// Sem pacotes há mais do que isto: o jogo não está a enviar.
 const GAME_TIMEOUT: Duration = Duration::from_secs(2);
@@ -344,12 +373,11 @@ impl Agent {
         // Buffer grande: no Windows um datagrama maior do que o buffer dá erro.
         let mut buf = vec![0u8; 64 * 1024];
         let mut connected = false;
-        let mut iracing = IracingSource::new();
-        let mut iracing_next = Instant::now();
+        let mut shm = ShmGames::new();
         // Último pacote para o qual já se fez o "jogo parado há 1 min".
         let mut flushed_for: Option<Instant> = None;
         loop {
-            self.poll_iracing(&mut iracing, &mut iracing_next, &socket);
+            self.poll_shm(&mut shm, &socket);
             let got = socket.recv_from(&mut buf);
             // Preferências (também com o jogo a enviar 60 pacotes/s): compara com o lock,
             // escreve sem ele.
@@ -372,8 +400,9 @@ impl Agent {
                     }
                     s.last_packet = Some(Instant::now());
                     let n = n.min(drivingai_recording::MAX_DATAGRAM);
-                    if iracing.state() == SourceState::Live {
-                        // O iRacing está a enviar: um datagrama na porta do F1 é de outra app.
+                    if shm.live() {
+                        // O iRacing ou o ACC estão a enviar: um datagrama na porta do F1 é de
+                        // outra app.
                         continue;
                     }
                     if s.pipe.source().game != Game::F1_25 {
@@ -527,48 +556,69 @@ impl Agent {
         }
     }
 
-    /// iRacing (memória partilhada do SDK): com o simulador fechado só se procura de 2 em
-    /// 2 s; aberto, lê-se a cada volta do ciclo (o ciclo passa a acordar a cada 10 ms).
-    fn poll_iracing(&self, src: &mut IracingSource, next: &mut Instant, socket: &UdpSocket) {
-        let before = src.state();
-        if before == SourceState::Closed && Instant::now() < *next {
-            return;
-        }
-        let poll = src.poll();
-        let after = src.state();
-        if after != before {
-            let open = after != SourceState::Closed;
-            if open != (before != SourceState::Closed) {
-                let _ = socket.set_read_timeout(Some(if open { SHM_TICK } else { UDP_WAIT }));
+    /// Jogos de memória partilhada (iRacing, ACC): um jogo fechado só se procura de 2 em 2 s;
+    /// aberto, lê-se a cada volta do ciclo (o ciclo passa a acordar a cada 10 ms).
+    fn poll_shm(&self, g: &mut ShmGames, socket: &UdpSocket) {
+        let was_open = g.open();
+        let now = Instant::now();
+        if g.iracing.state() != SourceState::Closed || now >= g.next_iracing {
+            let before = g.iracing.state();
+            let p = g.iracing.poll();
+            if self.shm_state(Game::IRacing, before, g.iracing.state()) {
+                g.next_iracing = now + SHM_LOOK_EVERY;
             }
+            self.feed(Game::IRacing, &p.packets, p.identity.track, p.identity.car);
+        }
+        if g.acc.state() != SourceState::Closed || now >= g.next_acc {
+            let before = g.acc.state();
+            let p = g.acc.poll();
+            if self.shm_state(Game::Acc, before, g.acc.state()) {
+                g.next_acc = now + SHM_LOOK_EVERY;
+            }
+            self.feed(Game::Acc, &p.packets, p.identity.track, p.identity.car);
+        }
+        let open = g.open();
+        if open != was_open {
+            let _ = socket.set_read_timeout(Some(if open { SHM_TICK } else { UDP_WAIT }));
+        }
+    }
+
+    /// Regista as mudanças de estado de um jogo. Devolve `true` se o jogo está fechado.
+    fn shm_state(&self, game: Game, before: SourceState, after: SourceState) -> bool {
+        if after != before {
+            let nome = game.label();
             match after {
-                SourceState::Live => self.log.info("telemetria", "jogo: iRacing"),
+                SourceState::Live => self.log.info("telemetria", format!("jogo: {nome}")),
                 SourceState::Unsupported => self.log.warn(
                     "telemetria",
-                    "o iRacing está aberto mas a versão do SDK não é a que conhecemos",
+                    format!("o {nome} está aberto mas a versão não é a que conhecemos"),
                 ),
-                SourceState::Closed => self.log.info("telemetria", "o iRacing fechou"),
-                _ => {}
+                SourceState::Closed => self.log.info("telemetria", format!("o {nome} fechou")),
+                SourceState::Waiting => {}
             }
         }
-        if after == SourceState::Closed {
-            *next = Instant::now() + IRACING_LOOK_EVERY;
-        }
-        if poll.packets.is_empty() {
+        after == SourceState::Closed
+    }
+
+    /// Passa ao pipeline os pacotes traduzidos de um jogo de memória partilhada.
+    fn feed(
+        &self,
+        game: Game,
+        packets: &[drivingai_telemetry_f1::Packet],
+        track: Option<String>,
+        car: Option<String>,
+    ) {
+        if packets.is_empty() {
             return;
         }
         let mut s = self.lock();
-        let source = Source {
-            game: Game::IRacing,
-            track: poll.identity.track,
-            car: poll.identity.car,
-        };
+        let source = Source { game, track, car };
         if *s.pipe.source() != source {
             s.pipe.set_source(source);
         }
         s.last_packet = Some(Instant::now());
         let now_ms = s.started.elapsed().as_millis() as u64;
-        for p in &poll.packets {
+        for p in packets {
             let decs = s.pipe.on_packet(p, now_ms);
             self.after_packet(&mut s, decs, now_ms);
         }

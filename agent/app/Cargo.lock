@@ -988,6 +988,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "drivingai-telemetry-acc"
+version = "0.1.0"
+dependencies = [
+ "drivingai-shm",
+ "drivingai-telemetry-f1",
+]
+
+[[package]]
 name = "drivingai-telemetry-f1"
 version = "0.1.0"
 
@@ -2245,6 +2253,7 @@ dependencies = [
  "drivingai-pipeline",
  "drivingai-recording",
  "drivingai-syscheck",
+ "drivingai-telemetry-acc",
  "drivingai-telemetry-f1",
  "drivingai-telemetry-iracing",
  "drivingai-tts",

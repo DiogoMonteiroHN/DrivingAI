@@ -127,6 +127,8 @@ pub enum Game {
     #[default]
     F1_25,
     IRacing,
+    /// Assetto Corsa Competizione.
+    Acc,
 }
 
 impl Game {
@@ -135,6 +137,7 @@ impl Game {
         match self {
             Game::F1_25 => "f1-25",
             Game::IRacing => "iracing",
+            Game::Acc => "acc",
         }
     }
 
@@ -143,6 +146,7 @@ impl Game {
         match self {
             Game::F1_25 => "F1 25",
             Game::IRacing => "iRacing",
+            Game::Acc => "ACC",
         }
     }
 }
