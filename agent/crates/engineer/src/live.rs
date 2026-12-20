@@ -310,8 +310,12 @@ fn topic_of(f: Option<&Finding>) -> Topic {
     }
 }
 
-/// O primeiro problema da curva cujo tema o piloto não silenciou.
+/// O primeiro problema da curva que o modo de condução quer e cujo tema o piloto não
+/// silenciou.
 fn to_call(a: CornerAdvice, prefs: &DriverPrefs) -> Option<Call> {
+    if a.loss_ms < prefs.mode.min_loss_ms() {
+        return None;
+    }
     if a.findings.is_empty() {
         let topic = topic_of(None);
         return (!prefs.is_muted(topic)).then_some(Call {
@@ -324,9 +328,9 @@ fn to_call(a: CornerAdvice, prefs: &DriverPrefs) -> Option<Call> {
     let (i, topic) = a
         .findings
         .iter()
-        .map(|f| topic_of(Some(f)))
         .enumerate()
-        .find(|(_, t)| !prefs.is_muted(*t))?;
+        .find(|(_, f)| prefs.mode.wants(f) && !prefs.is_muted(topic_of(Some(f))))
+        .map(|(i, f)| (i, topic_of(Some(f))))?;
     Some(Call {
         corner: a.corner,
         topic,

@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+/* Marca (docs/marca/BRAND-BOOK.md): pouca luz azul, nenhum azul. O tema é SEMPRE escolhido
+   pelo utilizador (data-theme no <html>), nunca pelo prefers-color-scheme. */
+:root,
+[data-theme="claro"] {
+  --fundo: #f3efe8;
+  --superficie: #fbf8f2;
+  --superficie-2: #ece6dc;
+  --linha: #ddd5c8;
+  /* Bordas de controlos (contraste ≥ 3:1, WCAG 1.4.11). */
+  --linha-forte: #857d71;
+  --texto: #24231f;
+  --texto-2: #3f3b35;
+  --texto-3: #6b645a;
+  --roxo: #7a3fc0;
+  --verde: #1a7a43;
+  --amarelo: #8a6300;
+  --vermelho-dado: #c23a22;
+  --cobre: #9c5222;
+}
+[data-theme="escuro"] {
+  --fundo: #2a2724;
+  --superficie: #322f2b;
+  --superficie-2: #3a3631;
+  --linha: #47423b;
+  --linha-forte: #8f877b;
+  --texto: #f4efe6;
+  --texto-2: #d9d1c4;
+  --texto-3: #afa698;
+  --roxo: #b77cf2;
+  --verde: #5cc98b;
+  --amarelo: #f0c239;
+  --vermelho-dado: #ee6a52;
+  --cobre: #e0915a;
+}
+/* Botão principal: vermelho corretor com texto branco, nos dois temas. */
+:root {
+  --botao: #cd1e26;
+}
+
+@theme inline {
+  --color-fundo: var(--fundo);
+  --color-superficie: var(--superficie);
+  --color-superficie-2: var(--superficie-2);
+  --color-linha: var(--linha);
+  --color-linha-forte: var(--linha-forte);
+  --color-texto: var(--texto);
+  --color-texto-2: var(--texto-2);
+  --color-texto-3: var(--texto-3);
+  --color-roxo: var(--roxo);
+  --color-verde: var(--verde);
+  --color-amarelo: var(--amarelo);
+  --color-cobre: var(--cobre);
+  --color-botao: var(--botao);
+  --font-titulo: var(--font-barlow-condensed);
+  --font-marca: var(--font-barlow-semi);
+  --font-texto: var(--font-inter);
+}
+
+body {
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: var(--font-inter), system-ui, sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Ícone do logótipo conforme o tema escolhido. */
+.logo-escuro { display: none; }
+[data-theme="escuro"] .logo-claro { display: none; }
+[data-theme="escuro"] .logo-escuro { display: block; }
