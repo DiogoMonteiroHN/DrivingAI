@@ -52,3 +52,23 @@ grant usage on schema storage to anon, authenticated, service_role;
 grant select, insert, update, delete on storage.objects to anon, authenticated;
 grant select on storage.buckets to anon, authenticated;
 grant execute on function storage.foldername(text) to anon, authenticated;
+
+-- Vault (o essencial: no Supabase a sério os segredos ficam cifrados). Só o dono e o
+-- servidor mexem.
+create schema vault;
+create table vault.secrets (
+  id uuid primary key default gen_random_uuid(),
+  name text unique,
+  secret text not null,
+  updated_at timestamptz default now()
+);
+create function vault.create_secret(new_secret text, new_name text default null, new_description text default '')
+returns uuid language sql as $$
+  insert into vault.secrets (secret, name) values (new_secret, new_name) returning id
+$$;
+create function vault.update_secret(secret_id uuid, new_secret text default null, new_name text default null, new_description text default null)
+returns void language sql as $$
+  update vault.secrets set secret = coalesce(new_secret, secret), updated_at = now() where id = secret_id
+$$;
+create view vault.decrypted_secrets as select id, name, secret as decrypted_secret, updated_at from vault.secrets;
+revoke all on schema vault from public;
