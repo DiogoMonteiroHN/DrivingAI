@@ -20,3 +20,12 @@ export function idPista(p: string): number | null {
   const m = /^pista:(\d{1,5})$/.exec(p);
   return m ? Number(m[1]) : null;
 }
+
+/** Diferença para a melhor volta: "+0.345" (ou "—" sem tempo ou sem melhor). */
+export function diferenca(ms: number | null, melhor: number | null): string {
+  if (ms == null || melhor == null || ms <= 0) return "—";
+  const d = Math.round(ms) - Math.round(melhor);
+  if (d === 0) return "0.000";
+  const s = (Math.abs(d) / 1000).toFixed(3);
+  return d > 0 ? `+${s}` : `−${s}`;
+}

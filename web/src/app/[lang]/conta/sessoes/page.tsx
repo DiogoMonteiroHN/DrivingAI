@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -70,7 +71,9 @@ export default async function Sessoes({ params }: PageProps<"/[lang]/conta/sesso
                   const validas = s.laps.filter((v) => v.valida).length;
                   return (
                     <tr key={s.id} className="border-b border-linha">
-                      <td className="p-2 whitespace-nowrap">{fmtData.format(new Date(s.created_at))}</td>
+                      <td className="p-2 whitespace-nowrap">
+                        <Link href={`/${lang}/conta/sessoes/${s.id}`} className="underline">{fmtData.format(new Date(s.created_at))}</Link>
+                      </td>
                       <td className="p-2">
                         {JOGOS[s.jogo] ?? s.jogo} · {id === null ? t.pistaDesconhecida : t.pistaId.replace("{id}", String(id))}
                       </td>
