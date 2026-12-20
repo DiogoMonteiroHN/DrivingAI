@@ -592,26 +592,34 @@ impl Pipeline {
                 next = d + 10.0;
             }
         }
-        // A numeração das curvas fica a da sessão (a mesma das medidas por curva).
+        let place = |cs: &[drivingai_engineer::Corner]| -> Vec<(u8, f32, f32)> {
+            cs.iter()
+                .filter_map(|c| {
+                    path.iter()
+                        .min_by(|a, b| (a.0 - c.apex_m).abs().total_cmp(&(b.0 - c.apex_m).abs()))
+                        .map(|p| (c.number, p.1, p.2))
+                })
+                .collect()
+        };
+        // Ao vivo: a numeração da referência atual (a mesma que a voz diz).
+        self.hub.publish_map(&TrackMap {
+            points: points.clone(),
+            corners: place(self.coach.corners()),
+        });
+        // Guardado com a volta: a numeração fixa da sessão (a das medidas por curva).
         if self.session_corners.is_empty() {
             self.session_corners = self.coach.corners().to_vec();
         }
         let fixas = drivingai_engineer::renumber_like(&self.session_corners, self.coach.corners());
-        let corners = fixas
-            .iter()
-            .filter_map(|c| {
-                path.iter()
-                    .min_by(|a, b| (a.0 - c.apex_m).abs().total_cmp(&(b.0 - c.apex_m).abs()))
-                    .map(|p| (c.number, p.1, p.2))
-            })
-            .collect();
-        let map = TrackMap { points, corners };
-        self.hub.publish_map(&map);
+        let saved = TrackMap {
+            points,
+            corners: place(&fixas),
+        };
         if let Some(h) = self.held_lap.as_mut()
             && h.lap.number == lap.number
             && h.generation == self.generation
         {
-            h.map = Some(map);
+            h.map = Some(saved);
         }
         self.map_version = self.map_version.wrapping_add(1);
         self.map_lap = Some((lap.number, lap.time_ms));

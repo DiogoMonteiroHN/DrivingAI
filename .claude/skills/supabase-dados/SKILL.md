@@ -53,6 +53,7 @@ description: Esquema da base de dados Supabase (Postgres), Storage e Auth do Dri
 
 - `{"pts": [[x, z], ...], "curvas": [[n, x, z], ...]}`: x e z em metros, as posições que o jogo publica (pacote Motion), um ponto a cada 10 m, ao décimo de metro. 10 a 2000 pontos; até 60 curvas, números 1–60 sem repetir, com a numeração de `corner_metrics`.
 - Só a volta que desenhou o mapa o leva (passou a ser a referência e as posições cobrem a volta toda). Só se insere; não se muda.
+- Sem mapa a app não manda a chave. Se a base de dados responder PGRST204 (coluna ainda não existe), a app reenvia a volta sem os extras (`microsetores_ms`, `mapa`) em vez de a perder. Mesmo assim: a migração `20261220001700` entra antes da app.
 - O site mostra o da melhor volta válida com mapa (senão o mais recente), com x para a direita e z para baixo, como no ecrã ao vivo.
 
 ## corner_metrics (contrato com a app)

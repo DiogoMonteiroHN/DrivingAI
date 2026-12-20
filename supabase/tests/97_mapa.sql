@@ -60,6 +60,14 @@ begin
   -- Não é um objeto.
   assert pg_temp.fails($q$insert into public.laps (session_id, numero, mapa) values
     ('00000000-0000-0000-0000-00000000007a', 12, '[]')$q$);
+  -- A função responde falso (nunca erro) a formas inesperadas.
+  assert not public.mapa_ok('[]');
+  assert not public.mapa_ok('{"pts": {}, "curvas": []}');
+  assert not public.mapa_ok(format('{"pts": %s, "curvas": [["abc", 0, 0]]}', pts)::jsonb);
+  assert not public.mapa_ok('{"pts": [["abc", 1]], "curvas": []}');
+  assert not public.mapa_ok(null);
+  assert public.mapa_ok(format('{"pts": %s, "curvas": [[1.0, 0, 0]]}', pts)::jsonb);
+  assert not public.mapa_ok(format('{"pts": %s, "curvas": [[1, 0, 0], [1.0, 1, 1]]}', pts)::jsonb);
   -- O mapa não se muda depois (só se insere com a volta).
   assert pg_temp.fails($q$update public.laps set mapa = null
     where session_id = '00000000-0000-0000-0000-00000000007a' and numero = 1$q$);

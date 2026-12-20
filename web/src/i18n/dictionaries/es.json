@@ -150,7 +150,7 @@
       },
       "mapa": {
         "titulo": "Mapa del circuito",
-        "texto": "Dibujado con las posiciones del coche que envía el juego, en la vuelta {volta}. Los números son las curvas de la tabla curva a curva.",
+        "texto": "Dibujado con las posiciones del coche que envía el juego, en la vuelta {volta}. Las curvas siguen la misma numeración que la tabla curva a curva.",
         "partida": "Línea de meta",
         "curvaLonga": "Curva {n}",
         "descricao": "Mapa del circuito dibujado en la vuelta {volta}, con {n} curvas numeradas."

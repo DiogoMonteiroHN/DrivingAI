@@ -150,7 +150,7 @@
       },
       "mapa": {
         "titulo": "Mapa da pista",
-        "texto": "Desenhado com as posições do carro que o jogo envia, na volta {volta}. Os números são as curvas da tabela curva a curva.",
+        "texto": "Desenhado com as posições do carro que o jogo envia, na volta {volta}. As curvas têm a mesma numeração da tabela curva a curva.",
         "partida": "Linha de chegada",
         "curvaLonga": "Curva {n}",
         "descricao": "Mapa da pista desenhado na volta {volta}, com {n} curvas numeradas."

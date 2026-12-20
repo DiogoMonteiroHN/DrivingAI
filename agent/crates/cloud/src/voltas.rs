@@ -55,6 +55,9 @@ pub struct Mapa {
     pub curvas: Vec<(u8, f32, f32)>,
 }
 
+/// Colunas de `laps` que são extras (mais recentes que a tabela): sem elas a volta entra.
+const EXTRAS_DA_VOLTA: &[&str] = &["microsetores_ms", "mapa"];
+
 /// Pontos do contorno (um a cada 10 m: 2000 dão 20 km de pista).
 pub const MAPA_PONTOS: std::ops::RangeInclusive<usize> = 10..=2_000;
 
@@ -732,7 +735,7 @@ pub fn enviar_fila(
                     let mut linha = meta.json();
                     linha["session_id"] = Value::String(sessao_id.clone());
                     linha["ficheiro_storage"] = Value::String(format!("laps/{caminho}"));
-                    let (passo, resposta) = classificar(
+                    let inserir = |linha: &Value| {
                         t.enviar(&Pedido {
                             metodo: "POST",
                             url: &format!("{}?select=id", rest("laps")),
@@ -741,9 +744,23 @@ pub fn enviar_fila(
                             tipo: "application/json",
                             cabecalhos: &[("Prefer", "return=representation")],
                             corpo: linha.to_string().as_bytes(),
-                        }),
-                        true,
-                    );
+                        })
+                    };
+                    let mut resp = inserir(&linha);
+                    // Base de dados ainda sem uma coluna nova (PGRST204): a volta vai sem os
+                    // extras, em vez de ser recusada e sair da fila.
+                    if matches!(&resp, Ok((400, corpo)) if corpo.contains("PGRST204")) {
+                        let mut so_base = linha.clone();
+                        if let Some(o) = so_base.as_object_mut() {
+                            for extra in EXTRAS_DA_VOLTA {
+                                o.remove(*extra);
+                            }
+                        }
+                        if so_base != linha {
+                            resp = inserir(&so_base);
+                        }
+                    }
+                    let (passo, resposta) = classificar(resp, true);
                     // Medidas por curva (um extra): precisam do id da volta. Se a volta já
                     // estava na cloud (409, numa nova tentativa), o id vem de id_da_volta.
                     // Erro passageiro: a volta fica na fila para tentar outra vez (a seguir
@@ -1420,6 +1437,34 @@ mod tests {
         assert_eq!(c1["mapa"]["curvas"][0], json!([1, 500.0, 0.0]));
         let c2 = corpos.iter().find(|c| c["numero"] == 2u64).unwrap();
         assert!(c2.get("mapa").is_none());
+    }
+
+    #[test]
+    fn base_de_dados_sem_a_coluna_nova_recebe_a_volta_sem_extras() {
+        let d = fila("pgrst204");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        let mut m = meta(1);
+        m.mapa = Some(mapa());
+        guardar_volta(&p, &m, b"a").unwrap();
+        let t = Falso::new();
+        t.laps.borrow_mut().push(Ok((
+            400,
+            r#"{"code":"PGRST204","message":"Could not find the 'mapa' column"}"#.into(),
+        )));
+        assert_eq!(enviar_fila(&d, &cfg(), &t, &token(), 10).enviadas, 1);
+        let corpos = t.corpos_laps.borrow();
+        assert_eq!(corpos.len(), 2);
+        assert!(corpos[0].get("mapa").is_some());
+        assert!(corpos[1].get("mapa").is_none());
+        assert_eq!(corpos[1]["numero"], 1);
+        // Outro 400 continua a ser recusa (sem segunda tentativa).
+        let d2 = fila("pgrst400");
+        let p2 = guardar_sessao(&d2, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p2, &m, b"a").unwrap();
+        let t2 = Falso::new();
+        t2.laps.borrow_mut().push(Ok((400, String::new())));
+        enviar_fila(&d2, &cfg(), &t2, &token(), 10);
+        assert_eq!(t2.corpos_laps.borrow().len(), 1);
     }
 
     #[test]
