@@ -43,8 +43,7 @@ impl Output for crate::Voice {
         crate::Voice::stop(self);
     }
     fn stopper(&self) -> Option<Stopper> {
-        let player = self.player.clone();
-        Some(Box::new(move || player.clear()))
+        Some(crate::brake_for(self.current.clone()))
     }
 }
 

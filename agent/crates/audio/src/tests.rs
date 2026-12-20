@@ -414,3 +414,39 @@ mod review7b_tests {
         );
     }
 }
+
+mod review7c_tests {
+    use std::num::NonZero;
+    use std::sync::{Arc, mpsc};
+    use std::time::Duration;
+
+    use crate::Stopper;
+
+    /// O travão corre na thread da telemetria (app/src/agent.rs, com o estado do agente
+    /// trancado). Se a placa de som deixar de puxar amostras (auscultadores desligados a
+    /// meio de uma frase), o travão não pode ficar preso para sempre.
+    /// `Player::new()` sem ninguém a ler a saída = dispositivo parado.
+    #[test]
+    fn review7c_brake_does_not_block_when_the_device_stalls() {
+        let (player, _out) = rodio::Player::new();
+        player.append(rodio::buffer::SamplesBuffer::new(
+            NonZero::new(1u16).unwrap(),
+            NonZero::new(crate::RATE).unwrap(),
+            vec![0.1f32; crate::RATE as usize],
+        ));
+        let player = Arc::new(player);
+        // O mesmo que `impl Output for Voice { fn stopper }`.
+        let current = Arc::new(std::sync::Mutex::new(Some(player.clone())));
+        let brake: Stopper = crate::brake_for(current);
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            brake();
+            let _ = tx.send(());
+        });
+        assert!(
+            rx.recv_timeout(Duration::from_secs(2)).is_ok(),
+            "o travão ficou preso à espera da placa de som"
+        );
+        assert!(player.is_paused(), "o travão calou a frase");
+    }
+}

@@ -233,12 +233,31 @@ pub fn render(speech: &Speech) -> Result<Option<Pcm>, AudioError> {
     Ok(Some(Pcm { samples: out }))
 }
 
+/// A frase a tocar agora (partilhada com o "travão", que a cala de outra thread).
+type Current = std::sync::Arc<std::sync::Mutex<Option<std::sync::Arc<rodio::Player>>>>;
+
 /// Saída de som: toca uma mensagem de cada vez e pode parar a meio.
+///
+/// Cada frase tem o seu `Player`: calar é largá-lo (ou pô-lo em pausa, no travão), o que
+/// é só uma escrita atómica. Nunca se usa `Player::clear()`, que espera pela placa de som
+/// e ficaria preso para sempre com os auscultadores desligados a meio de uma frase.
 pub struct Voice {
     // Tem de viver enquanto houver som.
-    _sink: rodio::MixerDeviceSink,
-    // Partilhado com o "travão" ([`speaker::Output::stopper`]), que cala de outra thread.
-    player: std::sync::Arc<rodio::Player>,
+    sink: rodio::MixerDeviceSink,
+    current: Current,
+}
+
+fn lock_current(c: &Current) -> std::sync::MutexGuard<'_, Option<std::sync::Arc<rodio::Player>>> {
+    c.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// O travão: põe em pausa a frase a tocar, sem nunca esperar pela placa de som.
+pub(crate) fn brake_for(current: Current) -> speaker::Stopper {
+    Box::new(move || {
+        if let Some(p) = lock_current(&current).as_ref() {
+            p.pause();
+        }
+    })
 }
 
 impl Voice {
@@ -246,33 +265,36 @@ impl Voice {
     pub fn open() -> Result<Self, AudioError> {
         let sink = rodio::DeviceSinkBuilder::open_default_sink()
             .map_err(|e| AudioError::Device(e.to_string()))?;
-        let player = std::sync::Arc::new(rodio::Player::connect_new(sink.mixer()));
         Ok(Self {
-            _sink: sink,
-            player,
+            sink,
+            current: Current::default(),
         })
     }
 
-    /// Toca o som (pára o que estiver a tocar: uma só voz).
+    /// Toca o som (a frase anterior pára: uma só voz).
     pub fn say(&self, pcm: Pcm) {
-        self.player.clear();
         let channels = NonZero::new(1u16).expect("1 canal");
         let rate = NonZero::new(RATE).expect("taxa > 0");
-        self.player.append(rodio::buffer::SamplesBuffer::new(
+        let player = rodio::Player::connect_new(self.sink.mixer());
+        player.append(rodio::buffer::SamplesBuffer::new(
             channels,
             rate,
             pcm.samples,
         ));
-        self.player.play();
+        player.play();
+        // A anterior é largada aqui: pára sem esperar.
+        *lock_current(&self.current) = Some(std::sync::Arc::new(player));
     }
 
     /// Pára já (o piloto carregou no botão para falar).
     pub fn stop(&self) {
-        self.player.clear();
+        *lock_current(&self.current) = None;
     }
 
     pub fn speaking(&self) -> bool {
-        !self.player.empty()
+        lock_current(&self.current)
+            .as_ref()
+            .is_some_and(|p| !p.empty() && !p.is_paused())
     }
 }
 
