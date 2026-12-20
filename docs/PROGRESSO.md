@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**19 de 63 passos feitos** · 25 em curso · 19 por fazer · progresso médio **61%** (média simples: todos os passos pesam o mesmo).
+**19 de 63 passos feitos** · 26 em curso · 18 por fazer · progresso médio **62%** (média simples: todos os passos pesam o mesmo).
 
-`████████████░░░░░░░░` 61%
+`████████████░░░░░░░░` 62%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -18,7 +18,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 83% |
 | 2 · Cloud e painel | 4/8 | `█████████░` 92% |
 | 3 · Engenheiro com IA | 0/14 | `█████░░░░░` 48% |
-| 4 · Venda | 0/10 | `█░░░░░░░░░` 8% |
+| 4 · Venda | 0/10 | `██░░░░░░░░` 16% |
 | 5 · Mais jogos | 0/4 | `░░░░░░░░░░` 0% |
 | 6 · Línguas e vozes | 1/7 | `████████░░` 82% |
 
@@ -43,6 +43,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Plano de corrida antes de começar** (80%) — Plano de corrida antes da partida (#151): voltas, janela de paragem do jogo, previsão de chuva com plano B e temperatura da pista; dito parado na grelha, cortado se a partida começar. Em pista (#189): janela aberta, última volta da janela, Safety Car e chuva (intermédios), com as frases gravadas nas 4 línguas (#183). Falta: desgaste dos treinos, combustível; confirmar no jogo a janela depois de uma paragem
 - 🔄 **Stripe; faturação; Super Admin** (10%) — Super Admin criado (o Diogo, com 2FA) pela página de arranque, que se fecha sozinha (#96). Falta: Stripe; faturação; validação fiscal na compra
 - 🔄 **Site de vendas (4 línguas; claro/escuro; cookies; pixels)** (70%) — Publicado na Vercel ligado ao Supabase; entrar, 2FA, registo, ligar o PC; design novo em todas as páginas da conta e do Super Admin pela sessão de design: Hub, Sessões, Progresso, Equipa, Licença, Desafios, PCs, Voz, Relatórios e detalhe da sessão (#113, #116, #137, #141–#144); sino e novidades; cartão público da licença (#158); biblioteca de setups com partilhar, copiar e avaliar (#169, #178). Falta: domínio; preços; páginas legais; cookies e pixels
+- 🔄 **Páginas legais automáticas** (80%) — Termos, Privacidade e Cookies nas 4 línguas, escritos a partir do que o produto faz hoje, com aceitação no registo (#193); dados da empresa no Super Admin preenchem as páginas (#195). Falta: o Diogo preencher os dados da empresa; revisão por um jurista; contratos com os prestadores
 - 🔄 **Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB)** (80%) — Glossário de corrida e rádio para PT-PT, PT-BR, ES-ES e EN-GB, e termos do produto (site e app) com regras de escrita (docs/localizacao/glossario-corrida.md). Falta: revisão por um nativo de cada país
 - 🔄 **Vozes PT-BR (engenheiro brasileiro)** (95%) — 1197/1197 frases PT-BR (inclui o resumo do fim da sessão como reserva sem internet (#149), a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Brasil
 - 🔄 **Vozes ES-ES (engenheiro de Espanha)** (95%) — 1197/1197 frases ES-ES (inclui o resumo do fim da sessão como reserva sem internet (#149), a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo de Espanha
@@ -121,7 +122,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | ⬜ | 3 | Convites e cartões para partilhar | 0 |  |
 | ⬜ | 4 | Plano Equipa | 0 |  |
 | ⬜ | 5 | Página pública: classificações e setups | 0 | Página do piloto (ele escolhe o que mostra); setups e voltas por condições |
-| ⬜ | 6 | Páginas legais automáticas | 0 |  |
+| 🔄 | 6 | Páginas legais automáticas | 80 | Termos, Privacidade e Cookies nas 4 línguas, escritos a partir do que o produto faz hoje, com aceitação no registo (#193); dados da empresa no Super Admin preenchem as páginas (#195). Falta: o Diogo preencher os dados da empresa; revisão por um jurista; contratos com os prestadores |
 | ⬜ | 7 | Beta fechada com pilotos | 0 |  |
 | ⬜ | 8 | Campeonatos por país e entre países | 0 | §4.22 |
 | ⬜ | 9 | Desafio semanal da comunidade | 0 | §4.23 |
@@ -150,6 +151,11 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#195](https://github.com/DiogoMonteiroHN/DrivingAI/pull/195) — Dados da empresa no Super Admin preenchem as páginas legais (4.6, parte 2)
+- 2026-12-20 · [#197](https://github.com/DiogoMonteiroHN/DrivingAI/pull/197) — EM-CURSO: fila da Conta A (privacidade dos setups, licença, voz ES/EN, 3.1, 3.2)
+- 2026-12-20 · [#196](https://github.com/DiogoMonteiroHN/DrivingAI/pull/196) — Biblioteca: '1 avaliação' no singular e erro próprio ao retirar a avaliação (pedido da Conta B, #192)
+- 2026-12-20 · [#193](https://github.com/DiogoMonteiroHN/DrivingAI/pull/193) — Páginas legais nas 4 línguas e aceitação no registo (4.6, parte 1)
+- 2026-12-20 · [#194](https://github.com/DiogoMonteiroHN/DrivingAI/pull/194) — Progresso: 3.11 (#185) e 3.13 em pista (#189); ESTADO: migrações da biblioteca aplicadas pelo Diogo; EM-CURSO
 - 2026-12-20 · [#189](https://github.com/DiogoMonteiroHN/DrivingAI/pull/189) — Plano de corrida em pista: janela, Safety Car e chuva (3.13)
 - 2026-12-20 · [#192](https://github.com/DiogoMonteiroHN/DrivingAI/pull/192) — Rever textos novos do site (biblioteca, treino, debrief, licença, cartão)
 - 2026-12-20 · [#185](https://github.com/DiogoMonteiroHN/DrivingAI/pull/185) — Cansaço: microsetores e travagens mais irregulares (3.11)
@@ -185,8 +191,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#158](https://github.com/DiogoMonteiroHN/DrivingAI/pull/158) — Licença: cartão público para partilhar (2.4)
 - 2026-12-20 · [#152](https://github.com/DiogoMonteiroHN/DrivingAI/pull/152) — Pedidos da Conta B: frases de voz escondidas; skill de design
 - 2026-12-20 · [#161](https://github.com/DiogoMonteiroHN/DrivingAI/pull/161) — Progresso (Conta B): 6.6 a 80 % (todos os textos do site revistos)
-- 2026-12-20 · [#159](https://github.com/DiogoMonteiroHN/DrivingAI/pull/159) — Registo: idade mínima de 16 anos (2.1)
-- 2026-12-20 · [#160](https://github.com/DiogoMonteiroHN/DrivingAI/pull/160) — Vozes: decisão do Diogo — clonar na ElevenLabs; resumo fica como reserva
-- 2026-12-20 · [#157](https://github.com/DiogoMonteiroHN/DrivingAI/pull/157) — Super Admin: custos por piloto (2.5)
-- 2026-12-20 · [#156](https://github.com/DiogoMonteiroHN/DrivingAI/pull/156) — EM-CURSO: Conta B marca as correções de texto na voz gravada
-- 2026-12-20 · [#154](https://github.com/DiogoMonteiroHN/DrivingAI/pull/154) — Progresso e EM-CURSO: resumo de fim de sessão gravado como reserva (#149)
