@@ -1208,3 +1208,6 @@ frases:
   - {id: prefs.mode.defender, tipo: fim, texto: "Modo defender."}
   - {id: prefs.straights_only, tipo: fim, texto: "Beleza, só falo nas retas."}
   - {id: prefs.corners_too, tipo: fim, texto: "Beleza, também falo nas curvas."}
+  - {id: plan.pit_window_open, tipo: fim, texto: "Janela de parada aberta."}
+  - {id: plan.pit_window_last, tipo: fim, texto: "Última volta da janela: pare nesta volta."}
+  - {id: plan.rain_inters, tipo: fim, texto: "Está chovendo: vamos parar para intermediários."}

@@ -200,3 +200,6 @@ fixas:
   prefs.mode.defender: "Defend mode."
   prefs.straights_only: "Copy, I'll only talk on the straights."
   prefs.corners_too: "Copy, I'll talk in the corners too."
+  plan.pit_window_open: "Pit window open."
+  plan.pit_window_last: "Last lap of the window: box this lap."
+  plan.rain_inters: "It's raining: box for inters."

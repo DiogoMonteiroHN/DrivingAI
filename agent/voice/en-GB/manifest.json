@@ -1,6 +1,6 @@
 {
  "lingua": "en-GB",
- "custo_total_usd": 2.17188,
+ "custo_total_usd": 2.17675,
  "frases": {
   "brake.current.100": {
    "texto": "you're braking at the hundred board.",
@@ -4785,6 +4785,45 @@
    "data": "2026-12-20",
    "custo_usd": 0.00113,
    "request_id": "b6a21b4e-6a75-4f5a-b653-f7d29d73a53e"
+  },
+  "plan.pit_window_last": {
+   "texto": "Last lap of the window: box this lap.",
+   "tipo": "fim",
+   "hash": "95e7704747bb7bb7",
+   "ficheiro": "plan.pit_window_last.ogg",
+   "duracao_s": 2.23,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00174,
+   "request_id": "5f63b41c-d932-449a-afc3-b7f58690112d"
+  },
+  "plan.pit_window_open": {
+   "texto": "Pit window open.",
+   "tipo": "fim",
+   "hash": "b0e6294614ccf34d",
+   "ficheiro": "plan.pit_window_open.ogg",
+   "duracao_s": 0.923,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00075,
+   "request_id": "5f63b41c-d932-449a-afc3-b7f58690112d"
+  },
+  "plan.rain_inters": {
+   "texto": "It's raining: box for inters.",
+   "tipo": "fim",
+   "hash": "5749b7fcdacb7ebc",
+   "ficheiro": "plan.rain_inters.ogg",
+   "duracao_s": 2.126,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-20",
+   "custo_usd": 0.00102,
+   "request_id": "01b64f4c-7171-4c7c-bb5e-2e9688a3d476"
   },
   "plan.sc_pit": {
    "texto": "Safety Car: good time to pit.",

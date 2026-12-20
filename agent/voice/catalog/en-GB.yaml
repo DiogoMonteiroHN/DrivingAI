@@ -1208,3 +1208,6 @@ frases:
   - {id: prefs.mode.defender, tipo: fim, texto: "Defend mode."}
   - {id: prefs.straights_only, tipo: fim, texto: "Copy, I'll only talk on the straights."}
   - {id: prefs.corners_too, tipo: fim, texto: "Copy, I'll talk in the corners too."}
+  - {id: plan.pit_window_open, tipo: fim, texto: "Pit window open."}
+  - {id: plan.pit_window_last, tipo: fim, texto: "Last lap of the window: box this lap."}
+  - {id: plan.rain_inters, tipo: fim, texto: "It's raining: box for inters."}
