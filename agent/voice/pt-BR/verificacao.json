@@ -1,10 +1,35 @@
 {
  "modelo_whisper": "large-v3",
  "verificados": 628,
- "suspeitos": {},
+ "suspeitos": {
+  "summary.laps.100": {
+   "texto": "cem voltas,",
+   "ouvido": "Sem voltas.",
+   "semelhanca": 0.9,
+   "numeros_em_falta": [
+    "cem"
+   ]
+  },
+  "summary.valid.100": {
+   "texto": "cem válidas.",
+   "ouvido": "Sem válidas.",
+   "semelhanca": 0.91,
+   "numeros_em_falta": [
+    "cem"
+   ]
+  },
+  "time.end_m.1": {
+   "texto": "um,",
+   "ouvido": "Hum...",
+   "semelhanca": 0.8,
+   "numeros_em_falta": [
+    "um"
+   ]
+  }
+ },
  "ultima_parcial": {
-  "ids": "fatigue.last5,fatigue.var.*,prefs.mode.*,prefs.straights_only,prefs.corners_too",
-  "verificados": 37,
+  "ids": "time.*",
+  "verificados": 99,
   "modelo_whisper": "large-v3"
  },
  "aprovados_ao_ouvido": {

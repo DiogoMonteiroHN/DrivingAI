@@ -3,8 +3,8 @@
  "verificados": 646,
  "suspeitos": {},
  "ultima_parcial": {
-  "ids": "fatigue.last5,fatigue.var.*,prefs.mode.*,prefs.straights_only,prefs.corners_too",
-  "verificados": 37,
+  "ids": "time.sec.2",
+  "verificados": 1,
   "modelo_whisper": "large-v3"
  }
 }

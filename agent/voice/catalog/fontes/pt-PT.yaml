@@ -47,6 +47,22 @@ modelos:
   track.temp: Pista a {n} graus.
   limits.count: Já tens {n} avisos de limites de pista.
   limits.count.one: Primeiro aviso de limites de pista.
+  summary.laps: "{f} voltas,"
+  summary.laps.one: "uma volta,"
+  summary.valid: "{f} válidas."
+  summary.valid.one: "uma válida."
+  summary.valid.none: "nenhuma válida."
+  summary.best_lap: "A tua melhor volta foi a volta {n}:"
+  time.min: "{n} minutos e"
+  time.min.one: "um minuto e"
+  time.sec: "{n} vírgula"
+  time.dig: "{n}"
+  time.end: "{n}."
+  time.end_m: "{n},"
+  summary.to_find: "tens {f} décimas para encontrar."
+  summary.to_find.one: "tens uma décima para encontrar."
+  summary.to_find.s: "tens {n} segundos para encontrar."
+  summary.to_find.s.one: "tens um segundo para encontrar."
   fatigue.var.d: "{df} décimas do que antes."
   fatigue.var.s1: "um segundo do que antes."
   fatigue.var.s: "{sn} segundos do que antes."
@@ -170,6 +186,17 @@ fixas:
   session.out_lap: Volta de saída, aquece os pneus.
   session.push: Volta rápida, vai.
   session.cool_down: Volta de arrefecimento.
+  summary.session_end: "Sessão terminada:"
+  summary.ideal: "A volta ideal seria"
+  summary.to_find.none: "a tua melhor volta já está muito perto da ideal."
+  summary.to_find.many: "tens mais de dez segundos para encontrar."
+  summary.lost_most: "Onde perdeste mais tempo foi na"
+  summary.consistency.good: "Consistência: boa."
+  summary.consistency.medium: "Consistência: média."
+  summary.consistency.improve: "Consistência: a melhorar."
+  summary.vs_last.better: "Melhoraste face à última sessão nesta pista."
+  summary.vs_last.worse: "Pioraste face à última sessão nesta pista."
+  summary.vs_last.same: "Igual à última sessão nesta pista."
   fatigue.last5: "Nas últimas cinco voltas os tempos estão a variar mais"
   prefs.mode.qualificacao: "Modo qualificação."
   prefs.mode.corrida: "Modo corrida."
