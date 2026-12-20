@@ -1,0 +1,19 @@
+# Mensagens de exemplo montadas a partir de pedaços (scripts/voz/montar.py --exemplos).
+- {nome: 01-travagem-placas, ids: [corner.1, brake.current.100, brake.target.50]}
+- {nome: 02-briefing-iniciante, ids: [corner.1, brief.brake.50, gear.brief.2, speed.apex.90]}
+- {nome: 03-antes-da-curva, ids: [corner.next.4, brake.last.150, brake.target.100]}
+- {nome: 04-velocidade-no-meio, ids: [corner.7, speed.carry.125, speed.insteadof.110]}
+- {nome: 05-aceleracao, ids: [corner.3, throttle.earlier.15]}
+- {nome: 06-mudanca, ids: [corner.12, gear.do.3]}
+- {nome: 07-travar-mais-tarde, ids: [corner.9, brake.later.20, brake.near.100]}
+- {nome: 08-briefing-rapida, ids: [corner.11, brief.brake.150, gear.brief.6, speed.apex.215]}
+- {nome: 09-energia, ids: [energy.max_from, corner.end.5]}
+- {nome: 10-overtake, ids: [energy.overtake_available, energy.overtake_use_exit, corner.end.9]}
+- {nome: 11-limites-de-pista, ids: [limits.four_wheels, corner.end.4, limits.real_f1]}
+- {nome: 12-spotter, ids: [spot.left, spot.still_there, spot.clear]}
+- {nome: 13-bandeira-amarela, ids: [flag.yellow.2]}
+- {nome: 14-setor-e-diferenca, ids: [sector.2, delta.minus.2]}
+- {nome: 15-chuva, ids: [rain.in.5, rain.brake_earlier, track.temp.24]}
+- {nome: 16-preferencia, ids: [prefs.before_corner]}
+- {nome: 17-elogio, ids: [praise.good_lap, praise.more_in_braking, corner.end.1]}
+- {nome: 18-resumo, ids: [summary.end, summary.best_lap_on, lap.end.12, summary.three_things, summary.first, corner.3, brake.later.15]}
