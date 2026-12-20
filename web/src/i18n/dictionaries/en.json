@@ -12,7 +12,7 @@
   },
   "hero": {
     "title": "Talks to you on the straights. Tells you where you lose time.",
-    "subtitle": "LapsMate listens to the game's telemetry and, like a real engineer, tells you over the radio what to change at the next corner — without taking your eyes off the track.",
+    "subtitle": "LapsMate listens to the game's telemetry and, like a real engineer, tells you over the radio what to change at each corner — so you never take your eyes off the track.",
     "cta": "Coming soon",
     "assinatura": "Your race engineer. By voice.",
     "radio": {
@@ -26,11 +26,11 @@
   "features": [
     {
       "title": "One voice, at the right moment",
-      "text": "By default it talks on the straights, not mid-corner (you can change that). Press your wheel button and it goes quiet and listens."
+      "text": "By default it talks on the straights, not mid-corner. Press your wheel button and it goes quiet."
     },
     {
       "title": "Where you lose time, corner by corner",
-      "text": "It compares every lap with your best and shows braking, speed and throttle for each corner."
+      "text": "It compares every lap with your best and shows, corner by corner, where you gain and where you lose time."
     },
     {
       "title": "Alongside the game",
@@ -39,7 +39,7 @@
   ],
   "footer": {
     "compat": "Compatible with EA SPORTS F1® 25 (2026 Season Pack). More games coming soon.",
-    "disclaimer": "LapsMate is not affiliated with, sponsored or endorsed by Electronic Arts, Codemasters, the Formula One group or the FIA. Trademarks belong to their owners."
+    "disclaimer": "LapsMate is not affiliated with, sponsored by or endorsed by Electronic Arts, Codemasters, the Formula One group or the FIA. Trademarks belong to their owners."
   },
   "notFound": {
     "title": "This page doesn't exist",
@@ -94,7 +94,7 @@
     "pcs": {
       "titulo": "My PCs",
       "texto": "The PCs where the LapsMate app is linked to your account. If you don't recognise one, unlink it.",
-      "nenhum": "You haven't linked any PC yet.",
+      "nenhum": "You haven't linked any PCs yet.",
       "pc": "Linked on {data}",
       "desligar": "Unlink",
       "desligado": "PC unlinked.",
