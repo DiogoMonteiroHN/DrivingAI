@@ -199,6 +199,30 @@
           "limite": "Demasiados mensajes seguidos. Espera un poco y vuelve a intentarlo.",
           "configurar": "El debrief aún no está disponible. Inténtalo más tarde.",
           "falhou": "No se ha podido hablar con el ingeniero. Vuelve a intentarlo."
+        },
+        "voz": {
+          "ouvir": "Escuchar",
+          "ouvirRotulo": "Escuchar la respuesta {n} del ingeniero",
+          "parar": "Parar",
+          "aCarregar": "Preparando la voz…",
+          "lerAlto": "Leer en voz alta las respuestas del ingeniero",
+          "falar": "Hablar",
+          "aOuvir": "Te escucho… toca para parar",
+          "notaMic": "El reconocimiento de voz lo hace tu navegador, que puede enviar tu voz a su proveedor (por ejemplo, Google en Chrome) para pasarla a texto. Nosotros no recibimos ni guardamos el audio; revisa el texto antes de enviarlo.",
+          "erros": {
+            "plano": "La voz del ingeniero es de los planes Pro y Equipo.",
+            "limite": "Has llegado al límite de voz por ahora. Inténtalo más tarde.",
+            "configurar": "La voz del ingeniero aún no está disponible.",
+            "falhou": "No se ha podido reproducir la voz. Vuelve a intentarlo.",
+            "micNegado": "Sin acceso al micrófono. Da permiso en el navegador y vuelve a intentarlo.",
+            "sessao": "Tu sesión ha terminado. Vuelve a entrar.",
+            "mensagem": "No se ha podido reproducir la voz. Vuelve a intentarlo.",
+            "origem": "No se ha podido reproducir la voz. Vuelve a intentarlo.",
+            "pedido": "No se ha podido reproducir la voz. Vuelve a intentarlo.",
+            "bloqueado": "El navegador no ha dejado que la voz suene sola. Toca en Escuchar.",
+            "micNada": "No he oído nada. Comprueba el micrófono y vuelve a intentarlo.",
+            "micRede": "El reconocimiento de voz del navegador necesita internet y no ha respondido. Vuelve a intentarlo o escribe."
+          }
         }
       }
     },
@@ -602,6 +626,41 @@
       "fd": "delantero derecho",
       "lastro": "Lastre",
       "combustivel": "Combustible"
+    },
+    "usar": "Usar este reglaje",
+    "copiar": "Copiar",
+    "copiarNota": "Copiar pone los valores en el portapapeles, para que los pases al juego. Cuenta una copia por piloto.",
+    "copiado": "Copiado. Después de probarlo, puedes valorarlo.",
+    "copiadoSemTexto": "Copia registrada. El navegador no ha dejado copiar el texto: los valores están en la tabla de arriba.",
+    "erroCopiar": "La copia no se ha registrado. Inténtalo de nuevo.",
+    "avaliarPergunta": "¿Qué nota le das a este reglaje?",
+    "aTuaNota": "Tu nota: {n}. Puedes cambiarla.",
+    "avaliarEscala": "1 = peor, 5 = mejor. Tu nota no la ve nadie; solo la media es pública.",
+    "avaliarBotao": "Valorar",
+    "avaliarDepois": "Para valorarlo, primero copia el reglaje y pruébalo.",
+    "avaliado": "Valoración guardada.",
+    "erroAvaliar": "No se ha podido guardar la valoración. Solo valora quien ha copiado el reglaje, y nunca el propio.",
+    "retirarAvaliacao": "Quitar mi valoración",
+    "entrarParaUsar": "Inicia sesión para copiar y valorar este reglaje.",
+    "teu": "Este reglaje es tuyo: puedes copiarlo, pero no valorarlo, y tus copias no cuentan.",
+    "retirar": "Quitar de la biblioteca",
+    "retirarAviso": "El reglaje deja de aparecer en la biblioteca, con las valoraciones y las copias. Tu vuelta se queda en tu cuenta.",
+    "retirarSim": "Sí, quitar",
+    "erroRetirar": "No se ha podido quitar el reglaje. Inténtalo de nuevo.",
+    "partilhado": "Reglaje compartido en la biblioteca.",
+    "retirado": "Reglaje quitado de la biblioteca.",
+    "partilhar": {
+      "titulo": "Compartir este reglaje",
+      "intro": "El reglaje con el que hiciste la vuelta (leído del juego) va a la biblioteca, con el tiempo de esa vuelta.",
+      "volta": "Vuelta",
+      "condicao": "Condición",
+      "tipo": "Tipo",
+      "escolher": "Elegir…",
+      "botao": "Compartir",
+      "erro": "No se ha podido compartir el reglaje. Comprueba que la vuelta es válida e inténtalo de nuevo.",
+      "jaPartilhado": "Vuelta {n}: ya está en la biblioteca.",
+      "ver": "Ver el reglaje",
+      "privacidade": "Aparece con tu nombre público, sin la fecha ni otros datos de tu cuenta. Puedes quitarlo cuando quieras."
     }
   }
 }

@@ -2,10 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hasLocale, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
-import { linhasDoSetup } from "@/lib/biblioteca";
+import { linhasDoSetup, textoDoSetup } from "@/lib/biblioteca";
 import { rotuloPista } from "@/lib/pistas";
 import { supabaseServidor } from "@/lib/supabase";
 import { tempoVolta } from "@/lib/tempos";
+import { avaliarSetup, retirarAvaliacao, retirarSetup } from "../acoes";
+import { BotaoCopiar } from "./copiar";
 
 // Um setup da biblioteca (página pública): valores, tempo e avaliação. O autor só pelo nome
 // público; nunca a data nem outros dados da conta.
@@ -16,8 +18,12 @@ type Setup = {
   valores: unknown; tempo_ms: number | null; avaliacao_media: number | string; avaliacoes: number; copias: number;
 };
 
-export default async function SetupBiblioteca({ params }: PageProps<"/[lang]/biblioteca/[id]">) {
+const botao = "min-h-11 w-fit bg-botao px-6 font-titulo font-bold uppercase tracking-wider text-white disabled:opacity-60";
+const botaoLeve = "min-h-11 w-fit border border-linha-forte px-4 font-titulo font-bold uppercase tracking-wider";
+
+export default async function SetupBiblioteca({ params, searchParams }: PageProps<"/[lang]/biblioteca/[id]">) {
   const { lang, id } = await params;
+  const q = await searchParams;
   if (!hasLocale(lang)) notFound();
   const d = await getDictionary(lang);
   const t = d.biblioteca;
@@ -25,6 +31,10 @@ export default async function SetupBiblioteca({ params }: PageProps<"/[lang]/bib
   const supabase = UUID.test(id) ? await supabaseServidor() : null;
   let s: Setup | null = null;
   let autor = "";
+  // Quem está a ver (se tem sessão): o autor não copia nem avalia; só avalia quem copiou.
+  let quem: string | null = null;
+  let copiou = false;
+  let minhaNota: number | null = null;
   if (supabase) {
     const { data } = await supabase
       .from("public_setups")
@@ -35,6 +45,16 @@ export default async function SetupBiblioteca({ params }: PageProps<"/[lang]/bib
     if (s) {
       const { data: n } = await supabase.rpc("nome_publico", { uid: s.user_id });
       autor = typeof n === "string" ? n : "";
+      const { data: u } = await supabase.auth.getUser();
+      quem = u.user?.id ?? null;
+      if (quem && quem !== s.user_id) {
+        const [{ data: c }, { data: r }] = await Promise.all([
+          supabase.from("setup_copies").select("setup_id").eq("setup_id", s.id).eq("user_id", quem).maybeSingle(),
+          supabase.from("setup_ratings").select("nota").eq("setup_id", s.id).eq("user_id", quem).maybeSingle(),
+        ]);
+        copiou = !!c;
+        minhaNota = typeof r?.nota === "number" ? r.nota : null;
+      }
     }
   }
   const voltar = <Link href={`/${lang}/biblioteca`} className="w-fit underline">{t.voltar}</Link>;
@@ -84,6 +104,65 @@ export default async function SetupBiblioteca({ params }: PageProps<"/[lang]/bib
             ))}
           </tbody>
         </table>
+      </section>
+      <section id="avaliar" aria-labelledby="usar" className="flex flex-col gap-3 rounded-cartao border border-linha bg-superficie p-5 shadow-cartao">
+        <h2 id="usar" className="font-titulo text-2xl font-bold">{t.usar}</h2>
+        {q.partilhado === "1" && <p role="status" className="text-verde">{t.partilhado}</p>}
+        {q.avaliado === "1" && <p role="status" className="text-verde">{t.avaliado}</p>}
+        {q.erro === "avaliar" && <p role="alert" className="text-vermelho-dado">{t.erroAvaliar}</p>}
+        {q.erro === "retirar" && <p role="alert" className="text-vermelho-dado">{t.erroRetirar}</p>}
+        {!quem ? (
+          <p>
+            <Link href={`/${lang}/entrar?seguinte=${encodeURIComponent(`/${lang}/biblioteca/${s.id}`)}`} className="underline">{t.entrarParaUsar}</Link>
+          </p>
+        ) : quem === s.user_id ? (
+          <>
+            <p className="text-texto-2">{t.teu}</p>
+            <BotaoCopiar lang={lang} id={s.id} texto={textoDoSetup(s.valores, nomes, sep)} t={t} />
+            <details>
+              <summary className="inline-flex min-h-11 cursor-pointer items-center underline">{t.retirar}</summary>
+              <form action={retirarSetup} className="mt-2 flex flex-col gap-2">
+                <input type="hidden" name="lang" value={lang} />
+                <input type="hidden" name="id" value={s.id} />
+                <p>{t.retirarAviso}</p>
+                <button type="submit" className={botaoLeve}>{t.retirarSim}</button>
+              </form>
+            </details>
+          </>
+        ) : (
+          <>
+            <p className="text-texto-2">{t.copiarNota}</p>
+            <BotaoCopiar lang={lang} id={s.id} texto={textoDoSetup(s.valores, nomes, sep)} t={t} />
+            {copiou ? (
+              <form action={avaliarSetup} className="flex flex-col gap-3">
+                <input type="hidden" name="lang" value={lang} />
+                <input type="hidden" name="id" value={s.id} />
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="mb-2 font-bold">{minhaNota ? t.aTuaNota.replace("{n}", String(minhaNota)) : t.avaliarPergunta}</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <label key={n} className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 border border-linha-forte px-3 has-[:checked]:border-roxo has-[:checked]:font-bold">
+                        <input type="radio" name="nota" value={n} defaultChecked={minhaNota === n} required className="accent-roxo" />
+                        {n}
+                      </label>
+                    ))}
+                  </div>
+                  <p className="text-sm text-texto-3">{t.avaliarEscala}</p>
+                </fieldset>
+                <button type="submit" className={botao}>{t.avaliarBotao}</button>
+              </form>
+            ) : (
+              <p className="text-sm text-texto-3">{t.avaliarDepois}</p>
+            )}
+            {minhaNota !== null && (
+              <form action={retirarAvaliacao}>
+                <input type="hidden" name="lang" value={lang} />
+                <input type="hidden" name="id" value={s.id} />
+                <button type="submit" className="min-h-11 underline">{t.retirarAvaliacao}</button>
+              </form>
+            )}
+          </>
+        )}
       </section>
     </main>
   );

@@ -5,6 +5,7 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
 import { CircleCheck, Flag, Trophy } from "lucide-react";
 import { Cartao, CartaoResumo, Resumo } from "../../../_painel/blocos";
+import { condicaoDaSessao, tipoDaSessao } from "@/lib/biblioteca";
 import { escolherMapa } from "@/lib/mapa";
 import { grelhaMicrosetores } from "@/lib/microsetores";
 import { rotuloPista } from "@/lib/pistas";
@@ -12,10 +13,12 @@ import { diferenca, idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
 import { type Medida, TabelaCurvas } from "./curvas";
 import { MapaPista } from "./mapa";
 import { GrelhaMicrosetores } from "./microsetores";
+import { PartilharSetup, type VoltaComSetup } from "./partilhar";
 import { Debrief } from "./debrief";
 import { lerDebrief } from "@/lib/debrief-dados";
 
 type Volta = {
+  id: string;
   numero: number;
   tempo_ms: number | null;
   valida: boolean;
@@ -23,7 +26,9 @@ type Volta = {
   mapa: unknown;
   corner_metrics: Medida[];
 };
-type Sessao = { id: string; created_at: string; jogo: string; pista: string; tipo_sessao: string; laps: Volta[] };
+type Sessao = {
+  id: string; created_at: string; jogo: string; pista: string; tipo_sessao: string; condicoes: unknown; laps: Volta[];
+};
 
 const JOGOS: Record<string, string> = { "f1-25": "F1 25", iracing: "iRacing" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,8 +37,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const maxDuration = 60;
 
 // Uma sessão: as voltas, com a melhor marcada e a diferença de cada uma para ela.
-export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta/sessoes/[id]">) {
+export default async function SessaoDetalhe({ params, searchParams }: PageProps<"/[lang]/conta/sessoes/[id]">) {
   const { lang, id: idPedido } = await params;
+  const q = await searchParams;
   const id = idPedido.toLowerCase();
   if (!hasLocale(lang) || !UUID.test(id)) notFound();
   const d = await getDictionary(lang);
@@ -43,7 +49,7 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
   if (!conta) notFound();
   const { data, error } = await conta.supabase
     .from("sessions")
-    .select("id, created_at, jogo, pista, tipo_sessao, laps(numero, tempo_ms, valida, microsetores_ms, mapa, corner_metrics(curva, delta_ms))")
+    .select("id, created_at, jogo, pista, tipo_sessao, condicoes, laps(id, numero, tempo_ms, valida, microsetores_ms, mapa, corner_metrics(curva, delta_ms))")
     .eq("id", id)
     .eq("user_id", conta.user.id)
     .maybeSingle();
@@ -70,6 +76,7 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
   const pid = idPista(s.pista);
   const fmtData = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeStyle: "short", timeZone: FUSO[lang] });
   const tipos = t.tipos as Record<string, string>;
+  const comSetup = await voltasComSetup(conta.supabase, voltas);
   return (
     <>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
@@ -124,6 +131,19 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
         <MapaPista escolhido={escolherMapa(voltas)} t={t.mapa} />
         <GrelhaMicrosetores g={grelhaMicrosetores(voltas)} t={t.microsetores} sep={sep} />
         <TabelaCurvas voltas={voltas.map((v) => ({ ...v, corner_metrics: v.corner_metrics ?? [] }))} t={t.curvas} sep={sep} />
+        <PartilharSetup
+          lang={lang}
+          sessao={s.id}
+          voltas={comSetup}
+          melhor={nMelhor}
+          condicao={condicaoDaSessao(s.condicoes)}
+          tipo={tipoDaSessao(s.tipo_sessao)}
+          erro={q.erro === "partilhar"}
+          t={d.biblioteca.partilhar}
+          condicoes={d.conta.progresso.condicoes as Record<string, string>}
+          tipos={d.biblioteca.tipos as Record<string, string>}
+          sep={sep}
+        />
         {debrief && (
           <Cartao titulo={t.debrief.titulo} idTitulo="debrief-titulo">
             <Debrief lang={lang} sessao={id} inicial={debrief} semPlano={comPlano === false} t={t.debrief} />
@@ -133,4 +153,25 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
       </div>
     </>
   );
+}
+
+type Supabase = NonNullable<Awaited<ReturnType<typeof exigirConta>>>["supabase"];
+
+/** Voltas válidas com tempo que têm o setup guardado (só o dono o lê), e se já foram
+ *  partilhadas. Consultas à parte: se falharem (por exemplo, a tabela ainda não existe),
+ *  a sessão mostra-se sem a secção de partilhar. */
+async function voltasComSetup(supabase: Supabase, voltas: Volta[]): Promise<VoltaComSetup[]> {
+  const boas = voltas.filter((v) => v.valida && v.tempo_ms);
+  if (boas.length === 0) return [];
+  const ids = boas.map((v) => v.id);
+  const [{ data: setups, error }, { data: publicos }] = await Promise.all([
+    supabase.from("lap_setups").select("lap_id").in("lap_id", ids),
+    supabase.from("public_setups").select("id, lap_id").in("lap_id", ids),
+  ]);
+  if (error || !setups) return [];
+  const temSetup = new Set(setups.map((x) => x.lap_id as string));
+  const partilhado = new Map((publicos ?? []).map((x) => [x.lap_id as string, x.id as string]));
+  return boas
+    .filter((v) => temSetup.has(v.id))
+    .map((v) => ({ numero: v.numero, tempo_ms: v.tempo_ms as number, partilhado: partilhado.get(v.id) ?? null }));
 }
