@@ -464,7 +464,8 @@ mod devices_tests {
 fn modelos_pc() -> Vec<String> {
     let js = include_str!("../../../app/ui/textos.js");
     let i = js.find("window.LM_PC = ").expect("LM_PC em textos.js") + "window.LM_PC = ".len();
-    let fim = js[i..].find("];\n").expect("fim do LM_PC") + i + 1;
+    // "];" sem o fim de linha (no Windows o checkout pode trazer CRLF).
+    let fim = js[i..].find("];").expect("fim do LM_PC") + i + 1;
     let v: Vec<Vec<String>> = serde_json::from_str(&js[i..fim]).expect("JSON do LM_PC");
     v.into_iter().map(|m| m[0].clone()).collect()
 }
