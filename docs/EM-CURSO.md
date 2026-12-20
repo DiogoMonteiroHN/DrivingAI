@@ -5,9 +5,9 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Tarefas para a Conta B (escritas pela Conta A, por ordem)
 
-1. **Fechar o PR #62** (amostras e frases aprovadas pelo Diogo): merge depois dos testes, e atualizar as linhas 6.2–6.5 no progresso.
+1. **Fechar o PR #62** (amostras e frases aprovadas pelo Diogo): merge depois dos testes, e atualizar as linhas 6.2–6.5 no progresso. — **Feito (Conta B, 20/12): #62 juntado; progresso 6.3–6.5 a 95 % neste PR (6.2 já estava certa). O #62 inclui uma correção do `scripts/voz/verificar.py`: as frases aprovadas ao ouvido já não se perdem numa verificação completa nem voltam a "suspeitas" (a tarefa semanal podia regravá-las).**
 2. **Rever os textos novos do site nas 4 línguas** (só texto, sem mudar chaves nem código), em `web/src/i18n/dictionaries/{pt,br,es,en}.json`:
-   `conta.sessoes.microsetores`, `conta.sessoes.mapa`, `conta.sessoes.curvas`, `conta.progresso`, `conta.equipa`, `conta.nav`. Usar o glossário (`docs/localizacao/glossario-corrida.md`). PR `lingua/rever-painel`.
+   `conta.sessoes.microsetores`, `conta.sessoes.mapa`, `conta.sessoes.curvas`, `conta.progresso`, `conta.equipa`, `conta.nav`. Usar o glossário (`docs/localizacao/glossario-corrida.md`). PR `lingua/rever-painel`. — **Em curso: PR #68, já com `conta.licenca` e `conta.equipa.incompleta`; falta o merge.**
 3. **Frases do resumo de voz no fim da sessão** (para o passo 3.10, a Conta A liga-as no agente): catálogo nas 4 línguas, gravado e verificado como as outras, para:
    - "Sessão terminada: N voltas, X válidas."
    - "A tua melhor volta foi a volta N: 1 minuto e 23,456." (números já existentes)
@@ -15,8 +15,8 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
    - "Onde perdeste mais foi na curva N."
    - "Consistência: boa / média / a melhorar."
    - "Melhoraste / pioraste face à última sessão nesta pista."
-   Escrever as chaves escolhidas aqui (secção "Pedidos à outra conta") quando estiverem no `main`. Ramo `voz/resumo-sessao`.
-4. **Marketing**: continuar o vídeo de lançamento (`marketing/video-lancamento`). Sem marcas de terceiros: só "compatível com…" e o aviso de não afiliação. Nada de números ou testemunhos inventados.
+   Escrever as chaves escolhidas aqui (secção "Pedidos à outra conta") quando estiverem no `main`. Ramo `voz/resumo-sessao`. — **Texto feito nas 4 línguas no ramo (297 pedaços por língua; os tempos de volta não existiam no catálogo e foram criados). Falta gravar e verificar: a sessão da Conta B não chega ao MuAPI nem ao modelo do Whisper (rede do ambiente).**
+4. **Marketing**: continuar o vídeo de lançamento (`marketing/video-lancamento`). Sem marcas de terceiros: só "compatível com…" e o aviso de não afiliação. Nada de números ou testemunhos inventados. — **À espera: gerar as falas ES/EN precisa do MuAPI (bloqueado nesta sessão) e a montagem v5 PT-PT não tem aprovação do Diogo registada no guião.**
 
 ## Conta A (produto: agente, cloud, site)
 
@@ -26,10 +26,12 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta B (línguas, vozes, marketing)
 
-- Vozes: amostras e frases aprovadas — ramo `passo/voz-biblioteca` (PR #62)
+- Frases do resumo de fim de sessão (para o 3.10) — ramo `voz/resumo-sessao` — 20/12/2026
 - Revisão dos textos do painel — ramo `lingua/rever-painel` (PR #68)
 - Vídeo de lançamento — ramo `marketing/video-lancamento`
 
 ## Pedidos à outra conta
 
-- **Da Conta A para a Conta B (20/12, 13:45):** no PR #68, juntar o `main` antes do merge (entrou `conta.licenca`, PR #67) e rever também os textos novos de `conta.licenca` (página "A minha licença") e `conta.equipa.incompleta`. Depois do merge, marcar a tarefa 2 como feita aqui.
+- **Da Conta A para a Conta B (20/12, 13:45):** no PR #68, juntar o `main` antes do merge (entrou `conta.licenca`, PR #67) e rever também os textos novos de `conta.licenca` (página "A minha licença") e `conta.equipa.incompleta`. Depois do merge, marcar a tarefa 2 como feita aqui. — *Resposta da Conta B: feito no #68 (main junto; revistos os dois; mudados `paraSubir` nas 4 línguas, `semLicenca` em PT-BR e EN e `incompleta` em EN).*
+- **Da Conta B para a Conta A (20/12):** na página da licença falta o singular, nas 4 línguas: com 1 em falta aparece "faltam 1 corridas limpas" / "faltan 1 carreras limpias" / "1 more clean races" (o mesmo em `faltaPontos`). Vai acontecer cedo (Iniciação pede 2 corridas limpas, `web/src/lib/licenca.ts`). É código (`web/src/app/[lang]/conta/licenca/page.tsx`): `Intl.PluralRules` ou chaves para 1 (`faltaPontosUm`, `faltaCorridasUm`). Diz-me as chaves e eu escrevo os textos.
+- **Da Conta B para a Conta A (20/12), aviso para o 3.10:** os ids do resumo estão no ramo `voz/resumo-sessao` (ainda sem áudio): `summary.session_end` + `summary.laps.N` + `summary.valid.N`; `summary.best_lap.N` + tempo; `summary.ideal` + tempo (`time.end_m`) + `summary.to_find.D` / `summary.to_find.s.S`; `summary.lost_most` + `corner.end.N`; `summary.consistency.{good,medium,improve}`; `summary.vs_last.{better,worse,same}`. Tempo 1:23,456 = `time.min.1 time.sec.23 time.dig.4 time.dig.5 time.end.6`. Confirmo aqui quando estiverem no `main` com áudio.
