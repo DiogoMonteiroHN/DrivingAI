@@ -160,6 +160,7 @@ impl Agent {
         voice_dir: Option<PathBuf>,
         lang: &str,
         prefs_file: Option<PathBuf>,
+        conta: Arc<crate::conta::Conta>,
     ) -> Arc<Self> {
         let (library, library_note) = load_library(voice_dir, lang, &log);
         // As preferências do piloto ficam de uma vez para a outra (estragadas: o padrão).
@@ -182,9 +183,12 @@ impl Agent {
         // um antigo, nada se escreve nem se envia para a conta até o piloto mudar algo
         // (senão o padrão deste PC apagava as preferências da conta).
         let prefs_saved = prefs.to_text();
-        // A placa de som e a voz do sistema abrem-se na thread da voz.
+        // A placa de som e a voz gerada (ElevenLabs pelo nosso servidor, com a voz do Windows
+        // como reserva) abrem-se na thread da voz.
         let lang = lang.to_string();
-        let speaker = Speaker::start(Voice::open, move || drivingai_tts::system_voice(&lang));
+        let speaker = Speaker::start(Voice::open, move || {
+            crate::voz_cloud::sintetizador(conta, &lang)
+        });
         let hub = LiveHub::new();
         let live = LiveServer::start(LiveConfig::default(), hub.clone())
             .or_else(|_| {
