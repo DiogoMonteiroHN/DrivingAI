@@ -3,8 +3,8 @@
  "verificados": 662,
  "suspeitos": {},
  "ultima_parcial": {
-  "ids": "corner.next.17,corner.next.18,corner.next.19,gear.brief.5,speed.carry.100,speed.carry.105,speed.carry.110,speed.carry.115,speed.carry.120,speed.carry.125,speed.carry.195,speed.carry.290,speed.carry.90,speed.carry.95",
-  "verificados": 14,
+  "ids": "fatigue.last5,fatigue.var.*,prefs.mode.*,prefs.straights_only,prefs.corners_too",
+  "verificados": 37,
   "modelo_whisper": "large-v3"
  }
 }
