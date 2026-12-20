@@ -233,29 +233,71 @@ pub struct CornerMetric {
     pub delta_ms: Option<i32>,
 }
 
-/// Mede cada curva da referência numa volta: a mesma numeração em todas as voltas da sessão.
-/// Só medidas reais da volta (nada estimado); curvas que não se conseguem medir ficam de fora.
+/// Mede cada curva da referência numa volta, com a numeração das curvas recebidas
+/// (`corners`: quem chama mantém a numeração fixa na sessão). Só medidas reais: uma curva
+/// entra só se a volta cobrir o troço inteiro (desde 100 m antes da janela até ao fim dela),
+/// se a travagem começar dentro do troço e se houver acelerador a fundo antes do fim. Voltas
+/// de saída, de entrada nas boxes ou cortadas por um flashback ficam sem essas curvas.
 pub fn lap_metrics(lap: &Lap, reference: &Lap, corners: &[Corner]) -> Vec<CornerMetric> {
     let (mine, refs) = (lap.samples(), reference.samples());
+    let cobre = |s: &[Sample], w0: f32, w1: f32| {
+        s.first().is_some_and(|f| f.distance_m <= w0 - 100.0)
+            && s.last().is_some_and(|l| l.distance_m >= w1)
+    };
     corners
         .iter()
         .take(MAX_CORNERS)
         .filter_map(|c| {
-            let m = measure_like(lap, c)?;
             let (w0, w1) = c.window_m;
+            if !cobre(mine, w0, w1) || !cobre(refs, w0, w1) {
+                return None;
+            }
+            let m = measure_like(lap, c)?;
+            // Travagem "no início do troço" ou acelerador "no fim" = não se mediu (o piloto
+            // já travava antes, ou nunca acelerou a fundo dentro da janela).
+            let primeira = mine[mine.partition_point(|x| x.distance_m < w0 - 100.0)].distance_m;
+            let ultima = mine[mine
+                .partition_point(|x| x.distance_m <= w1)
+                .saturating_sub(1)]
+            .distance_m;
+            if m.brake_m <= primeira + 0.5 || m.throttle_m >= ultima - 0.5 {
+                return None;
+            }
             let troco = |s: &[Sample]| Some(time_on(s, w1)? - time_on(s, w0)?);
             let delta_ms = troco(mine)
                 .zip(troco(refs))
                 .map(|(a, b)| (a - b).round())
                 .filter(|d| d.is_finite() && d.abs() <= 60_000.0)
-                .map(|d| d as i32);
+                .map(|d| d as i32)?;
             let ok = |v: f32| v.is_finite() && v >= 0.0;
             (ok(m.brake_m) && ok(m.min_speed_kmh) && ok(m.throttle_m)).then_some(CornerMetric {
                 corner: c.number,
                 brake_m: m.brake_m,
                 min_speed_kmh: m.min_speed_kmh,
                 throttle_m: m.throttle_m,
-                delta_ms,
+                delta_ms: Some(delta_ms),
+            })
+        })
+        .collect()
+}
+
+/// Numeração fixa das curvas numa sessão: as curvas da referência nova recebem o número da
+/// curva fixada com o ápice mais próximo (até 50 m); as que não correspondem ficam de fora.
+pub fn renumber_like(fixed: &[Corner], current: &[Corner]) -> Vec<Corner> {
+    current
+        .iter()
+        .filter_map(|c| {
+            let f = fixed
+                .iter()
+                .filter(|f| (f.apex_m - c.apex_m).abs() <= 50.0)
+                .min_by(|a, b| {
+                    (a.apex_m - c.apex_m)
+                        .abs()
+                        .total_cmp(&(b.apex_m - c.apex_m).abs())
+                })?;
+            Some(Corner {
+                number: f.number,
+                ..*c
             })
         })
         .collect()

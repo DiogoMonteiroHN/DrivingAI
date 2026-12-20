@@ -224,13 +224,14 @@ fn enviar(cfg: &Config, conta: &Conta, log: &drivingai_diag::Log) {
             continue;
         };
         let r = voltas::enviar_fila(&fila, cfg, &https, &token, POR_VEZ);
-        if r.enviadas + r.recusadas > 0 || r.adiado.is_some() {
+        if r.enviadas + r.recusadas + r.curvas_falhadas > 0 || r.adiado.is_some() {
             log.info(
                 "voltas",
                 format!(
-                    "voltas: {} enviadas, {} recusadas{}",
+                    "voltas: {} enviadas, {} recusadas, {} sem as medidas por curva{}",
                     r.enviadas,
                     r.recusadas,
+                    r.curvas_falhadas,
                     r.adiado
                         .as_deref()
                         .map(|m| format!("; fica para depois ({m})"))

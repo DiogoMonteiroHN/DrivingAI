@@ -263,3 +263,49 @@ fn lap_metrics_skips_what_it_cannot_measure() {
     let lap = drivingai_core::Lap::new(3, 80_000, true, reference.track_length_m, partial);
     assert!(lap_metrics(&lap, &reference, &corners).is_empty());
 }
+
+#[test]
+fn lap_metrics_never_invents_a_partly_covered_corner() {
+    let reference = make_lap(1, &track());
+    let corners = detect_corners(&reference);
+    // Volta que acaba antes do ápice, ou logo depois, ou que começa a meio da travagem
+    // (saída das boxes): a curva 1 fica de fora.
+    for (de, ate) in [(0.0, 650.0), (0.0, 720.0), (660.0, 4000.0)] {
+        let s: Vec<_> = reference
+            .samples()
+            .iter()
+            .copied()
+            .filter(|x| x.distance_m >= de && x.distance_m <= ate)
+            .collect();
+        let lap = drivingai_core::Lap::new(4, 80_000, true, reference.track_length_m, s);
+        let m = lap_metrics(&lap, &reference, &corners);
+        assert!(m.iter().all(|x| x.corner != 1), "{de}-{ate}: {m:?}");
+    }
+}
+
+#[test]
+fn lap_metrics_faster_lap_has_a_negative_delta() {
+    let reference = make_lap(1, &track());
+    let corners = detect_corners(&reference);
+    let mut fast = track();
+    fast[0].vmin_kmh = 100.0;
+    let m = lap_metrics(&make_lap(2, &fast), &reference, &corners);
+    assert!(m[0].delta_ms.unwrap() < -20, "{:?}", m[0]);
+}
+
+#[test]
+fn renumber_keeps_the_session_numbering() {
+    let fixed = detect_corners(&make_lap(1, &track()));
+    // Referência nova com uma curva rápida a mais no início (antes da curva 1).
+    let mut extra = vec![spec(300.0, 200.0, 6)];
+    extra.extend(track());
+    let current = detect_corners(&make_lap(2, &extra));
+    assert_eq!(current.len(), 4);
+    let r = renumber_like(&fixed, &current);
+    assert_eq!(
+        r.iter().map(|c| c.number).collect::<Vec<_>>(),
+        vec![1, 2, 3],
+        "a curva a mais fica de fora"
+    );
+    assert!((r[0].apex_m - 700.0).abs() < 10.0);
+}
