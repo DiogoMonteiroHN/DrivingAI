@@ -63,13 +63,22 @@
       "ok": "PC ligado. Já podes voltar à app.",
       "invalido": "Esse código não existe ou já expirou. Vê o código na app e tenta outra vez.",
       "limite": "Demasiadas tentativas. Espera uma hora e tenta outra vez.",
-      "precisa2fa": "A tua conta usa verificação em dois passos, que este site ainda não pede. Em breve poderás ligar o PC.",
+      "precisa2fa": "A tua conta usa verificação em dois passos: faz a verificação primeiro.",
       "erro": "Algo correu mal. Tenta outra vez.",
       "sessaoComo": "Sessão iniciada como {email}.",
       "pais": "País do pedido: {pais}.",
       "versao": "App LapsMate {versao}.",
       "sessao": "A tua sessão terminou.",
-      "entrar": "Entrar outra vez"
+      "entrar": "Entrar outra vez",
+      "verificar2fa": "Fazer a verificação"
+    },
+    "doisPassos": {
+      "titulo": "Verificação em dois passos",
+      "texto": "Abre a tua app de autenticação e escreve o código de 6 algarismos.",
+      "codigo": "Código",
+      "verificar": "Verificar",
+      "erroCodigo": "Esse código não está certo ou já expirou. Escreve o código que aparece agora.",
+      "semTotp": "Esta conta não tem uma app de autenticação. Fala connosco para ligar o PC."
     }
   }
 }
