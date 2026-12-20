@@ -4,6 +4,15 @@ O Diogo trabalha com **duas contas do Claude Code** no mesmo repositório. Estas
 existem para as duas avançarem em paralelo sem estragarem o trabalho uma da outra. Valem
 para **todas as sessões**, das duas contas, e juntam-se às de [`COMO-TRABALHAMOS.md`](COMO-TRABALHAMOS.md).
 
+## 0. Quem coordena
+
+**A Conta A coordena** (decisão do Diogo, 20/12/2026). Distribui o trabalho, escreve as
+tarefas da Conta B em [`EM-CURSO.md`](EM-CURSO.md) ("Tarefas para a Conta B") e acompanha
+os ramos e PRs dela. A **Conta B lê `EM-CURSO.md` no início de cada sessão e antes de
+cada passo**, faz as tarefas pela ordem e, ao acabar cada uma, marca-a como feita (com o
+número do PR) na mesma lista. Dúvidas ou pedidos da Conta B vão para "Pedidos à outra
+conta"; a Conta A responde aí.
+
 ## 1. Cada conta tem a sua área
 
 | Área | Conta | O que inclui |
