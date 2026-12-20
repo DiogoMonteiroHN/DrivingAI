@@ -36,13 +36,14 @@ parc_ferme:
       confirmado: true
 
   # Afinados pelo piloto no volante durante a sessão (não são mudanças de setup na garagem).
+  # Sem artigo no resumo da pesquisa: por confirmar no regulamento.
   ajustavel_pelo_piloto:
-    - parametro: reparticao_travagem
+    - parametro: reparticao_travoes
       nota: "Repartição de travagem, no volante."
-      confirmado: true
+      confirmado: false
     - parametro: diferencial
       nota: "Diferencial, no volante."
-      confirmado: true
+      confirmado: false
 
   # Trabalho permitido que não corresponde a um parâmetro de setup do jogo (só para os avisos).
   outros_permitidos:
@@ -50,8 +51,10 @@ parc_ferme:
       artigo: "Apêndice B2 1"
     - texto: "Conforto do piloto (espelhos, cintos, pedais)."
       artigo: "Apêndice B2"
+      confirmado: false
     - texto: "Reparar danos de acidente."
       artigo: "Apêndice B2"
+      confirmado: false
 
   excecoes:
     - id: mudanca_climatica

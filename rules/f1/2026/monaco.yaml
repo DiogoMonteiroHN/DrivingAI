@@ -10,15 +10,15 @@ fontes:
     url: "https://www.fia.com/documents/championships/fia-formula-one-world-championship-14/season/season-2026-2072"
 velocidade_boxes_kmh:
   valor: 60
-  confirmado: true
+  confirmado: false
 regresso_pista:
   - texto: "Quem cortar a chicane das T10–T11 e ganhar posição devolve-a antes da T12."
     curvas: [10, 11, 12]
-    confirmado: true
+    confirmado: false
   - texto: "Escapatória das T10–T11: só se volta à pista com luz verde."
     curvas: [10, 11]
-    confirmado: true
+    confirmado: false
 alteracoes_circuito:
   - texto: "Zebras \"salsicha\" mais baixas nas T10 e T16."
     curvas: [10, 16]
-    confirmado: true
+    confirmado: false

@@ -11,17 +11,27 @@ import {
   momento,
   regras,
   regrasDaPista,
+  setupDaApp,
   validarAlteracoes,
 } from "./regras.ts";
 import { REGRAS } from "./regras_dados.ts";
 
 const base: Contexto = { categoria: "f1", ano: 2026, jogo: "f1-25", tipo: "treino" };
 const f1 = regras().jogo("f1-25")!;
-const ok = (c: Contexto): Momento => {
-  const m = momento(c);
+const ok = (c: Contexto, dados: DadosRegras = REGRAS): Momento => {
+  const m = momento(c, dados);
   assert.ok(m.ok, JSON.stringify(m));
   return m as Momento;
 };
+/** Só para os testes da lógica: limites largos em todos os parâmetros (os reais ainda não
+ *  foram medidos no jogo, e sem eles tudo é rejeitado). */
+const comLimites = (): DadosRegras => {
+  const d: DadosRegras = structuredClone(REGRAS);
+  for (const p of d.jogos["f1-25"].parametros) Object.assign(p, { min: -1000, max: 1000, passo: 0.01 });
+  return d;
+};
+const D = comLimites();
+const f1L = D.jogos["f1-25"];
 
 test("dados: as regras do F1 2026 e do F1 25 existem", () => {
   assert.ok(regras().categoria("f1", 2026));
@@ -51,22 +61,15 @@ test("antes da qualificação: aviso de que o setup vai fechar (PLANO §4.3)", (
   assert.ok(m3.avisos.some((a) => a.codigo === "parc_ferme_a_seguir"));
 });
 
-test("parc fermé na qualificação, sprint e corrida: só asa da frente, pressões, travagem e diferencial", () => {
+test("parc fermé na qualificação, sprint e corrida: só o que a FIA e o jogo deixam (asa da frente e diferencial)", () => {
   for (const tipo of ["qualificacao", "qualificacao_sprint", "sprint", "corrida"] as const) {
     const m = ok({ ...base, tipo });
     assert.equal(m.parc_ferme, true, tipo);
-    assert.deepEqual(m.livres, [
-      "asa_frente",
-      "diferencial_acelerador",
-      "diferencial_sem_acelerador",
-      "reparticao_travagem",
-      "pressao_pneu_frente_esq",
-      "pressao_pneu_frente_dir",
-      "pressao_pneu_tras_esq",
-      "pressao_pneu_tras_dir",
-    ]);
-    // Combustível é permitido no regulamento, mas o jogo (por confirmar) não o lista: fica fechado.
-    for (const id of ["asa_tras", "altura_frente", "suspensao_tras", "combustivel", "travao_motor", "camber_frente"]) {
+    assert.deepEqual(m.livres, ["asa_frente", "diferencial_acelerar", "diferencial_sem_acelerar"]);
+    // Combustível e pressões são permitidos no regulamento, mas o jogo (pelo que as duas fontes
+    // da comunidade dizem em comum) não os deixa: ficam fechados.
+    for (const id of ["asa_tras", "altura_frente", "suspensao_tras", "combustivel", "travao_motor", "camber_frente",
+      "pressao_pneu_frente_esq", "reparticao_travoes"]) {
       assert.ok(m.bloqueados.includes(id), `${tipo}: ${id}`);
     }
     assert.equal(m.livres.length + m.bloqueados.length, f1.parametros.length);
@@ -107,16 +110,45 @@ test("falha fechada: sem regras para a categoria, o ano ou o jogo", () => {
   assert.deepEqual(momento({ ...base, jogo: "iracing" }), { ok: false, erro: "sem_regras_jogo" });
   assert.deepEqual(momento({ ...base, tipo: "qualy" as never }), { ok: false, erro: "contexto_invalido" });
   assert.deepEqual(momento(null as never), { ok: false, erro: "contexto_invalido" });
+  // Tipos errados (vêm de fora): nunca abrem o setup.
+  const corrida = { ...base, tipo: "corrida" as const, parc_ferme_jogo: false };
+  for (const mau of [
+    { ...corrida, so_regras_do_jogo: "false" },
+    { ...corrida, jogo: ["f1-25"] },
+    { ...corrida, categoria: ["f1"] },
+    { ...corrida, excecoes: 5 },
+    { ...corrida, excecoes: [1] },
+    { ...corrida, parc_ferme_jogo: "false" },
+    { ...corrida, ano: "2026" },
+    { ...corrida, proxima: "qualy" },
+  ]) {
+    assert.deepEqual(momento(mau as never), { ok: false, erro: "contexto_invalido" }, JSON.stringify(mau));
+  }
+});
+
+test("exceções: só uma confirmada abre parâmetros; vale a mais restritiva nos dois sentidos", () => {
+  const d: DadosRegras = structuredClone(REGRAS);
+  const pf = d.categorias["f1/2026"].parc_ferme;
+  pf.excecoes = [
+    { id: "teste_sim", texto: "t", parametros: ["combustivel", "asa_tras"], confirmado: true },
+    { id: "teste_nao", texto: "t", parametros: ["altura_frente"], confirmado: false },
+  ];
+  d.jogos["f1-25"].parc_ferme.editavel.push("asa_tras", "altura_frente", "camber_frente");
+  const m = ok({ ...base, tipo: "corrida", excecoes: ["teste_sim", "teste_nao"] }, d);
+  assert.ok(m.livres.includes("asa_tras"), "exceção confirmada e o jogo deixa");
+  assert.ok(m.bloqueados.includes("combustivel"), "exceção confirmada, mas o jogo não deixa");
+  assert.ok(m.bloqueados.includes("altura_frente"), "exceção por confirmar não abre");
+  assert.ok(m.bloqueados.includes("camber_frente"), "o jogo deixa, o regulamento não");
 });
 
 test("expandir: grupos e ids", () => {
-  assert.deepEqual(expandir("diferencial", f1), ["diferencial_acelerador", "diferencial_sem_acelerador"]);
+  assert.deepEqual(expandir("diferencial", f1), ["diferencial_acelerar", "diferencial_sem_acelerar"]);
   assert.deepEqual(expandir("asa_frente", f1), ["asa_frente"]);
   assert.deepEqual(expandir("nada", f1), []);
 });
 
 // ---------------------------------------------------------------------------------------
-const corrida = () => ok({ ...base, tipo: "corrida" });
+const corrida = () => ok({ ...base, tipo: "corrida" }, D);
 
 test("validar: o servidor rejeita mudanças a parâmetros fechados", () => {
   const r = validarAlteracoes(
@@ -126,18 +158,57 @@ test("validar: o servidor rejeita mudanças a parâmetros fechados", () => {
       { parametro: "altura_tras", para: 5, motivo: "x" },
     ],
     corrida(),
-    f1,
+    f1L,
   );
   assert.deepEqual(r.aceites.map((a) => a.parametro), ["asa_frente"]);
   assert.deepEqual(r.rejeitadas, [
     { parametro: "asa_tras", motivo: "bloqueado" },
     { parametro: "altura_tras", motivo: "bloqueado" },
   ]);
-  assert.deepEqual(r.sem_limites, ["asa_frente"]);
+});
+
+test("validar: sem limites medidos no jogo, rejeita (falha fechada)", () => {
+  const r = validarAlteracoes([{ parametro: "asa_frente", de: 20, para: 22, motivo: "x" }], ok(base), f1);
+  assert.deepEqual(r, { aceites: [], rejeitadas: [{ parametro: "asa_frente", motivo: "sem_limites" }] });
+});
+
+test("validar: sem um momento válido do mesmo jogo, nada passa (e nunca lança)", () => {
+  const p = [{ parametro: "asa_frente", para: 22, motivo: "x" }];
+  for (const m of [momento({ ...base, jogo: "iracing" }), null, undefined, { ok: true } as never]) {
+    const r = validarAlteracoes(p, m as never, f1L);
+    assert.deepEqual(r.rejeitadas, [{ parametro: "asa_frente", motivo: "momento_invalido" }]);
+  }
+  const outroJogo = { ...ok(base, D), jogo: "outro" };
+  assert.equal(validarAlteracoes(p, outroJogo, f1L).rejeitadas[0].motivo, "momento_invalido");
+});
+
+test("validar: um setup atual estragado não deixa passar o `de`", () => {
+  const m = ok(base, D);
+  for (const mau of [NaN, Infinity, "20", null]) {
+    const r = validarAlteracoes([{ parametro: "asa_frente", de: 99, para: 22, motivo: "x" }], m, f1L, { asa_frente: mau });
+    assert.deepEqual(r.rejeitadas, [{ parametro: "asa_frente", motivo: "atual_invalido" }], String(mau));
+  }
+});
+
+test("setup da app: nomes e pressões dos pneus passam aos ids das regras", () => {
+  // O que a app grava com a volta (agent/app/src/voltas.rs, setup_json).
+  const app = { asa_frente: 30, reparticao_travoes: 56, diferencial_acelerar: 70, nota: "x",
+    pneus_psi: { te: 22.5, td: 22.6, fe: 25, fd: 25.1, zz: 1 } };
+  assert.deepEqual(setupDaApp(app), {
+    asa_frente: 30, reparticao_travoes: 56, diferencial_acelerar: 70,
+    pressao_pneu_tras_esq: 22.5, pressao_pneu_tras_dir: 22.6, pressao_pneu_frente_esq: 25, pressao_pneu_frente_dir: 25.1,
+  });
+  // Todos os nomes da app existem no jogo.
+  for (const id of Object.keys(setupDaApp(app))) assert.ok(f1.parametros.some((p) => p.id === id), id);
+  // Com o setup da app como atual, um `de` errado é apanhado.
+  const r = validarAlteracoes([{ parametro: "diferencial_acelerar", de: 99, para: 60, motivo: "x" }], ok(base, D), f1L, setupDaApp(app));
+  assert.deepEqual(r.rejeitadas, [{ parametro: "diferencial_acelerar", motivo: "de_diferente" }]);
+  assert.deepEqual(setupDaApp(null), {});
+  assert.deepEqual(setupDaApp([1]), {});
 });
 
 test("validar: formato, desconhecidos, repetidos e sem mudança", () => {
-  const m = ok(base);
+  const m = ok(base, D);
   const r = validarAlteracoes(
     [
       null,
@@ -152,17 +223,17 @@ test("validar: formato, desconhecidos, repetidos e sem mudança", () => {
       { parametro: "asa_tras", de: 18, para: 18, motivo: "igual" },
     ],
     m,
-    f1,
+    f1L,
   );
   assert.deepEqual(r.aceites.map((a) => a.parametro), ["asa_frente"]);
   assert.deepEqual(r.rejeitadas.map((x) => x.motivo), [
     "formato", "formato", "formato", "formato", "formato", "desconhecido", "desconhecido", "repetido", "sem_mudanca",
   ]);
-  assert.deepEqual(validarAlteracoes("nada", m, f1), { aceites: [], rejeitadas: [], sem_limites: [] });
+  assert.deepEqual(validarAlteracoes("nada", m, f1L), { aceites: [], rejeitadas: [] });
 });
 
 test("validar: `de` tem de bater com o setup atual; sem `de` usa-se o atual", () => {
-  const m = ok(base);
+  const m = ok(base, D);
   const r = validarAlteracoes(
     [
       { parametro: "asa_frente", de: 25, para: 22, motivo: "x" },
@@ -170,7 +241,7 @@ test("validar: `de` tem de bater com o setup atual; sem `de` usa-se o atual", ()
       { parametro: "lastro", para: 6, motivo: "igual ao atual" },
     ],
     m,
-    f1,
+    f1L,
     { asa_frente: 20, asa_tras: 18, lastro: 6 },
   );
   assert.deepEqual(r.rejeitadas, [
@@ -191,16 +262,15 @@ test("validar: limites e passo do jogo quando existem", () => {
   assert.equal(v(-1).rejeitadas[0].motivo, "fora_dos_limites");
   assert.equal(v(10.5).rejeitadas[0].motivo, "fora_do_passo");
   assert.equal(v(50).aceites.length, 1);
-  assert.deepEqual(v(50).sem_limites, []);
 });
 
 test("validar: no máximo MAX_ALTERACOES; motivo limpo e curto", () => {
-  const m = ok(base);
-  const props = f1.parametros.map((p, i) => ({ parametro: p.id, para: i + 100, motivo: "m" }));
-  const r = validarAlteracoes(props, m, f1);
+  const m = ok(base, D);
+  const props = f1L.parametros.map((p, i) => ({ parametro: p.id, para: i + 100, motivo: "m" }));
+  const r = validarAlteracoes(props, m, f1L);
   assert.equal(r.aceites.length, MAX_ALTERACOES);
   assert.equal(r.rejeitadas.filter((x) => x.motivo === "a_mais").length, f1.parametros.length - MAX_ALTERACOES);
-  const longo = validarAlteracoes([{ parametro: "asa_frente", para: 3, motivo: "a\u0000b\u202e c\n\n" + "x".repeat(900) }], m, f1);
+  const longo = validarAlteracoes([{ parametro: "asa_frente", para: 3, motivo: "a\u0000b\u202e c\n\n" + "x".repeat(900) }], m, f1L);
   assert.equal(longo.aceites[0].motivo.length, 300);
   assert.ok(longo.aceites[0].motivo.startsWith("a b c x"));
   assert.equal(limparMotivo("  dois   espaços \t "), "dois espaços");
@@ -211,9 +281,11 @@ test("pistas: Abu Dhabi pelo id do jogo, com a T16 e as boxes da categoria", () 
   const p = regrasDaPista("f1", 2026, "f1-25", 14)!;
   assert.equal(p.pista, "yas_marina");
   assert.deepEqual(p.limites_pista?.map((l) => [l.curva, l.consequencia]), [[16, "apaga_volta_e_seguinte"]]);
-  assert.deepEqual(p.boxes_kmh, { valor: 80, confirmado: true, da_pista: false });
+  // O valor por defeito da categoria não conta como confirmado para a pista.
+  assert.deepEqual(p.boxes_kmh, { valor: 80, confirmado: false, da_pista: false });
   const mon = regrasDaPista("f1", 2026, "f1-25", 5)!;
-  assert.deepEqual(mon.boxes_kmh, { valor: 60, confirmado: true, da_pista: true });
+  // Mónaco: lido nas notas da FIA, mas sem o link do PDF: por confirmar.
+  assert.deepEqual(mon.boxes_kmh, { valor: 60, confirmado: false, da_pista: true });
   assert.equal(regrasDaPista("f1", 2026, "f1-25", 10), null);
   assert.equal(regrasDaPista("f1", 2026, "iracing", 14), null);
   assert.equal(regrasDaPista("f1", 2026, "f1-25", 1.5), null);

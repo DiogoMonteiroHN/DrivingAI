@@ -11,6 +11,7 @@ Uso:
 """
 from __future__ import annotations
 
+import math
 import json
 import re
 import sys
@@ -101,6 +102,7 @@ def validar_jogo(p: Path) -> dict:
         if lim:
             for k in lim:
                 exigir(isinstance(prm[k], (int, float)) and not isinstance(prm[k], bool), w, f"{k} é um número")
+                exigir(math.isfinite(prm[k]), w, f"{k} é um número finito")
             exigir(prm["min"] < prm["max"] and prm["passo"] > 0, w, "min < max e passo > 0")
     pf = chaves(d["parc_ferme"], o + ".parc_ferme", {"editavel", "confirmado"}, {"campo_udp", "infracao_udp"})
     for x in lista(pf["editavel"], o + ".parc_ferme.editavel"):
@@ -148,8 +150,10 @@ def validar_categoria(p: Path, nomes: set[str]) -> dict:
         for i, x in enumerate(lista(pf[k], f"{o}.parc_ferme.{k}")):
             item_param(x, f"{o}.parc_ferme.{k}[{i}]", nomes)
     for i, x in enumerate(lista(pf.get("outros_permitidos", []), o + ".outros_permitidos")):
-        chaves(x, f"{o}.outros_permitidos[{i}]", {"texto"}, {"artigo"})
+        chaves(x, f"{o}.outros_permitidos[{i}]", {"texto"}, {"artigo", "confirmado"})
         texto(x["texto"], f"{o}.outros_permitidos[{i}].texto")
+        if "confirmado" in x:
+            booleano(x["confirmado"], f"{o}.outros_permitidos[{i}].confirmado")
     ex_ids: set[str] = set()
     for i, x in enumerate(lista(pf.get("excecoes", []), o + ".excecoes")):
         w = f"{o}.excecoes[{i}]"
@@ -164,12 +168,15 @@ def validar_categoria(p: Path, nomes: set[str]) -> dict:
     if "consequencia" in pf:
         c = chaves(pf["consequencia"], o + ".consequencia", {"texto", "confirmado"}, {"artigo"})
         texto(c["texto"], o + ".consequencia.texto")
+        booleano(c["confirmado"], o + ".consequencia.confirmado")
     if "velocidade_boxes_kmh" in d:
         v = chaves(d["velocidade_boxes_kmh"], o + ".velocidade_boxes_kmh", {"valor", "confirmado"}, {"artigo"})
         inteiro(v["valor"], o + ".velocidade_boxes_kmh.valor", 20, 120)
+        booleano(v["confirmado"], o + ".velocidade_boxes_kmh.confirmado")
     if "limites_pista" in d:
         lp = chaves(d["limites_pista"], o + ".limites_pista", {"texto", "confirmado"}, {"artigo"})
         texto(lp["texto"], o + ".limites_pista.texto")
+        booleano(lp["confirmado"], o + ".limites_pista.confirmado")
     return d
 
 
@@ -221,6 +228,9 @@ def validar_pista(p: Path, track_ids: dict[str, dict[int, str]]) -> dict:
 
 
 def carregar() -> dict:
+    # Só .yaml: um .yml ficaria de fora sem ninguém dar por isso.
+    yml = sorted(str(p.relative_to(RAIZ)) for p in REGRAS.rglob("*.yml"))
+    exigir(not yml, "rules", f"use a extensão .yaml: {', '.join(yml)}")
     jogos = {p.stem: validar_jogo(p) for p in sorted((REGRAS / "games").glob("*.yaml"))}
     exigir(bool(jogos), "rules/games", "nenhum jogo")
     nomes = {prm["id"] for j in jogos.values() for prm in j["parametros"]}

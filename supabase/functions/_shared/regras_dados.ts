@@ -19,12 +19,12 @@ export const REGRAS: DadosRegras = {
       "parc_ferme": {
         "ajustavel_pelo_piloto": [
           {
-            "confirmado": true,
+            "confirmado": false,
             "nota": "Repartição de travagem, no volante.",
-            "parametro": "reparticao_travagem"
+            "parametro": "reparticao_travoes"
           },
           {
-            "confirmado": true,
+            "confirmado": false,
             "nota": "Diferencial, no volante.",
             "parametro": "diferencial"
           }
@@ -63,10 +63,12 @@ export const REGRAS: DadosRegras = {
           },
           {
             "artigo": "Apêndice B2",
+            "confirmado": false,
             "texto": "Conforto do piloto (espelhos, cintos, pedais)."
           },
           {
             "artigo": "Apêndice B2",
+            "confirmado": false,
             "texto": "Reparar danos de acidente."
           }
         ],
@@ -124,12 +126,12 @@ export const REGRAS: DadosRegras = {
         {
           "campo_udp": "m_onThrottle",
           "grupo": "diferencial",
-          "id": "diferencial_acelerador"
+          "id": "diferencial_acelerar"
         },
         {
           "campo_udp": "m_offThrottle",
           "grupo": "diferencial",
-          "id": "diferencial_sem_acelerador"
+          "id": "diferencial_sem_acelerar"
         },
         {
           "campo_udp": "m_frontCamber",
@@ -188,8 +190,8 @@ export const REGRAS: DadosRegras = {
         },
         {
           "campo_udp": "m_brakeBias",
-          "grupo": "reparticao_travagem",
-          "id": "reparticao_travagem"
+          "grupo": "reparticao_travoes",
+          "id": "reparticao_travoes"
         },
         {
           "campo_udp": "m_engineBraking",
@@ -232,9 +234,7 @@ export const REGRAS: DadosRegras = {
         "confirmado": false,
         "editavel": [
           "asa_frente",
-          "reparticao_travagem",
-          "diferencial",
-          "pressao_pneus"
+          "diferencial"
         ],
         "infracao_udp": 49
       },
@@ -249,7 +249,7 @@ export const REGRAS: DadosRegras = {
     "f1/2026/monaco": {
       "alteracoes_circuito": [
         {
-          "confirmado": true,
+          "confirmado": false,
           "curvas": [
             10,
             16
@@ -274,7 +274,7 @@ export const REGRAS: DadosRegras = {
       "pista": "monaco",
       "regresso_pista": [
         {
-          "confirmado": true,
+          "confirmado": false,
           "curvas": [
             10,
             11,
@@ -283,7 +283,7 @@ export const REGRAS: DadosRegras = {
           "texto": "Quem cortar a chicane das T10–T11 e ganhar posição devolve-a antes da T12."
         },
         {
-          "confirmado": true,
+          "confirmado": false,
           "curvas": [
             10,
             11
@@ -292,14 +292,14 @@ export const REGRAS: DadosRegras = {
         }
       ],
       "velocidade_boxes_kmh": {
-        "confirmado": true,
+        "confirmado": false,
         "valor": 60
       }
     },
     "f1/2026/red_bull_ring": {
       "alteracoes_circuito": [
         {
-          "confirmado": true,
+          "confirmado": false,
           "curvas": [
             3,
             10
@@ -307,7 +307,7 @@ export const REGRAS: DadosRegras = {
           "texto": "Zebras altas retiradas no ápice da T3 e da T10."
         },
         {
-          "confirmado": true,
+          "confirmado": false,
           "curvas": [],
           "texto": "Linhas da velocidade das boxes mudadas (cerca de 18 m na entrada e 23 m na saída)."
         }
@@ -327,7 +327,7 @@ export const REGRAS: DadosRegras = {
       },
       "limites_pista": [
         {
-          "confirmado": true,
+          "confirmado": false,
           "consequencia": "apaga_volta_e_seguinte",
           "curva": 10,
           "onde": [

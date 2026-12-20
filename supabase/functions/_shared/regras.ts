@@ -73,7 +73,7 @@ export interface Categoria {
     avisar_antes_de: TipoSessao[];
     permitido: ItemParametro[];
     ajustavel_pelo_piloto: ItemParametro[];
-    outros_permitidos?: { texto: string; artigo?: string }[];
+    outros_permitidos?: { texto: string; artigo?: string; confirmado?: boolean }[];
     excecoes?: Excecao[];
     consequencia?: { texto: string; confirmado: boolean; artigo?: string };
   };
@@ -149,6 +149,8 @@ export interface Aviso {
 
 export interface Momento {
   ok: true;
+  /** O jogo destas regras (as alterações validam-se contra o mesmo jogo). */
+  jogo: string;
   parc_ferme: boolean;
   /** Ids dos parâmetros do jogo que se podem mudar agora. */
   livres: string[];
@@ -179,10 +181,22 @@ export function regras(dados: DadosRegras = REGRAS) {
   };
 }
 
+/** O contexto tem os tipos certos (vem de fora: nada de "false" em texto a abrir o setup). */
+export function contextoValido(c: unknown): c is Contexto {
+  if (!c || typeof c !== "object" || Array.isArray(c)) return false;
+  const x = c as Record<string, unknown>;
+  const tipo = (v: unknown) => typeof v === "string" && (TIPOS_SESSAO as readonly string[]).includes(v);
+  const opcionalBool = (v: unknown) => v === undefined || v === null || typeof v === "boolean";
+  return typeof x.categoria === "string" && typeof x.jogo === "string" && Number.isInteger(x.ano) &&
+    tipo(x.tipo) && (x.proxima === undefined || x.proxima === null || tipo(x.proxima)) &&
+    opcionalBool(x.parc_ferme_jogo) && (x.so_regras_do_jogo === undefined || typeof x.so_regras_do_jogo === "boolean") &&
+    (x.excecoes === undefined ||
+      (Array.isArray(x.excecoes) && x.excecoes.length <= 10 && x.excecoes.every((e) => typeof e === "string")));
+}
+
 export function momento(ctx: Contexto, dados: DadosRegras = REGRAS): Momento | ErroRegras {
-  if (!ctx || !TIPOS_SESSAO.includes(ctx.tipo) || !Number.isInteger(ctx.ano)) {
-    return { ok: false, erro: "contexto_invalido" };
-  }
+  // Falha fechada: um contexto com tipos errados não abre nada.
+  if (!contextoValido(ctx)) return { ok: false, erro: "contexto_invalido" };
   const r = regras(dados);
   const cat = r.categoria(ctx.categoria, ctx.ano);
   if (!cat) return { ok: false, erro: "sem_regras_categoria" };
@@ -216,7 +230,7 @@ export function momento(ctx: Contexto, dados: DadosRegras = REGRAS): Momento | E
         confirmado: pf.confirmado,
       });
     }
-    return { ok: true, parc_ferme: false, livres: todos, bloqueados: [], avisos, fontes: [...fontes] };
+    return { ok: true, jogo: ctx.jogo, parc_ferme: false, livres: todos, bloqueados: [], avisos, fontes: [...fontes] };
   }
 
   // Parc fermé: (categoria + exceções declaradas) ∩ jogo. Com "só as regras do jogo" vale
@@ -268,7 +282,7 @@ export function momento(ctx: Contexto, dados: DadosRegras = REGRAS): Momento | E
     avisos.push({
       codigo: "outros_permitidos",
       texto: "Também é permitido: " + pf.outros_permitidos.map((o) => o.texto).join(" "),
-      confirmado: pf.confirmado,
+      confirmado: pf.confirmado && pf.outros_permitidos.every((o) => o.confirmado !== false),
     });
   }
   if (pf.consequencia) {
@@ -282,7 +296,7 @@ export function momento(ctx: Contexto, dados: DadosRegras = REGRAS): Momento | E
   if (jogo.parc_ferme.confirmado === false) fontes.add(jogo.fonte);
 
   const l = ordem(livres, jogo);
-  return { ok: true, parc_ferme: true, livres: l, bloqueados: todos.filter((id) => !l.includes(id)), avisos, fontes: [...fontes] };
+  return { ok: true, jogo: ctx.jogo, parc_ferme: true, livres: l, bloqueados: todos.filter((id) => !l.includes(id)), avisos, fontes: [...fontes] };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -303,6 +317,9 @@ export type MotivoRejeicao =
   | "fora_do_passo"
   | "de_diferente"
   | "sem_mudanca"
+  | "sem_limites"
+  | "atual_invalido"
+  | "momento_invalido"
   | "a_mais";
 export interface Rejeitada {
   parametro: string;
@@ -311,8 +328,6 @@ export interface Rejeitada {
 export interface ResultadoValidacao {
   aceites: Alteracao[];
   rejeitadas: Rejeitada[];
-  /** Parâmetros aceites sem limites conhecidos no jogo (a interface pede para confirmar). */
-  sem_limites: string[];
 }
 
 export const MAX_ALTERACOES = 12;
@@ -329,18 +344,57 @@ export function limparMotivo(t: string): string {
 }
 
 /**
+ * O setup que a app grava com cada volta (`lap_setups.setup`, ver agent/app/src/voltas.rs) com
+ * os ids das regras: as pressões chegam como `pneus_psi: {te, td, fe, fd}` (trás esq., trás
+ * dir., frente esq., frente dir.). Só números finitos; o resto fica de fora (desconhecido).
+ */
+export function setupDaApp(v: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!v || typeof v !== "object" || Array.isArray(v)) return out;
+  const o = v as Record<string, unknown>;
+  const PNEUS: Record<string, string> = {
+    te: "pressao_pneu_tras_esq",
+    td: "pressao_pneu_tras_dir",
+    fe: "pressao_pneu_frente_esq",
+    fd: "pressao_pneu_frente_dir",
+  };
+  for (const [k, x] of Object.entries(o)) {
+    if (k === "pneus_psi" && x && typeof x === "object" && !Array.isArray(x)) {
+      for (const [r, y] of Object.entries(x as Record<string, unknown>)) {
+        if (Object.hasOwn(PNEUS, r) && numero(y)) out[PNEUS[r]] = y;
+      }
+    } else if (numero(x)) {
+      out[k] = x;
+    }
+  }
+  return out;
+}
+
+/**
  * Valida as alterações contra o momento (parc fermé) e os limites do jogo.
- * `atual`: o setup atual (id → valor), se se souber; quando há, `de` tem de bater com ele.
+ * `atual`: o setup atual (id → valor, ver `setupDaApp`), se se souber; quando há, `de` tem de
+ * bater com ele. Falha fechada: sem um momento válido do mesmo jogo, sem limites medidos no
+ * jogo ou com o valor atual estragado, a alteração é rejeitada.
  * Nunca lança: tudo o que não é uma alteração válida vai para `rejeitadas`.
  */
 export function validarAlteracoes(
   propostas: unknown,
-  m: Momento,
+  m: Momento | ErroRegras | null | undefined,
   jogo: Jogo,
-  atual: Readonly<Record<string, number>> = {},
+  atual: Readonly<Record<string, unknown>> = {},
 ): ResultadoValidacao {
-  const res: ResultadoValidacao = { aceites: [], rejeitadas: [], sem_limites: [] };
+  const res: ResultadoValidacao = { aceites: [], rejeitadas: [] };
   if (!Array.isArray(propostas)) return res;
+  const momentoOk = !!m && typeof m === "object" && m.ok === true && Array.isArray(m.livres) &&
+    !!jogo && m.jogo === jogo.jogo;
+  if (!momentoOk) {
+    for (const x of propostas.slice(0, MAX_ALTERACOES * 4)) {
+      const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+      res.rejeitadas.push({ parametro: typeof o.parametro === "string" ? o.parametro.slice(0, 40) : "?", motivo: "momento_invalido" });
+    }
+    return res;
+  }
+  const livres = (m as Momento).livres;
   const vistos = new Set<string>();
   const porId = new Map(jogo.parametros.map((p) => [p.id, p]));
   for (const x of propostas) {
@@ -362,12 +416,19 @@ export function validarAlteracoes(
       continue;
     }
     vistos.add(id);
-    if (!m.livres.includes(id)) {
+    if (!livres.includes(id)) {
       rejeita("bloqueado");
       continue;
     }
-    const de = numero(o.de) ? o.de : Object.hasOwn(atual, id) ? atual[id] : undefined;
-    if (Object.hasOwn(atual, id) && numero(o.de) && Math.abs(o.de - atual[id]) > EPS) {
+    // O setup atual vem de fora: um valor estragado não pode deixar passar o `de`.
+    const temAtual = Object.hasOwn(atual, id);
+    const valorAtual = temAtual ? atual[id] : undefined;
+    if (temAtual && !numero(valorAtual)) {
+      rejeita("atual_invalido");
+      continue;
+    }
+    const de = numero(o.de) ? o.de : numero(valorAtual) ? valorAtual : undefined;
+    if (numero(valorAtual) && numero(o.de) && Math.abs(o.de - valorAtual) > EPS) {
       rejeita("de_diferente");
       continue;
     }
@@ -386,7 +447,9 @@ export function validarAlteracoes(
         continue;
       }
     } else {
-      res.sem_limites.push(id);
+      // Limites ainda não medidos no jogo: não se sabe se o valor existe (falha fechada).
+      rejeita("sem_limites");
+      continue;
     }
     if (res.aceites.length >= MAX_ALTERACOES) {
       rejeita("a_mais");
@@ -421,7 +484,9 @@ export function regrasDaPista(
     const boxes = p.velocidade_boxes_kmh
       ? { ...p.velocidade_boxes_kmh, da_pista: true }
       : cat?.velocidade_boxes_kmh
-      ? { valor: cat.velocidade_boxes_kmh.valor, confirmado: cat.velocidade_boxes_kmh.confirmado, da_pista: false }
+      // O valor por defeito da categoria: a pista pode mudá-lo (Competition Notes), por isso
+      // não conta como confirmado para esta pista.
+      ? { valor: cat.velocidade_boxes_kmh.valor, confirmado: false, da_pista: false }
       : null;
     return { ...p, boxes_kmh: boxes };
   }

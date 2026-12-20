@@ -12,12 +12,13 @@ limites_pista:
   - curva: 10
     onde: [entrada, saida]
     consequencia: apaga_volta_e_seguinte
+    # A pesquisa diz "o mesmo na T10" que em Abu Dhabi (T16): a entrada e a saída são por analogia.
     texto: "Na T10, entrar ou sair fora dos limites apaga essa volta e a seguinte."
-    confirmado: true
+    confirmado: false
 alteracoes_circuito:
   - texto: "Zebras altas retiradas no ápice da T3 e da T10."
     curvas: [3, 10]
-    confirmado: true
+    confirmado: false
   - texto: "Linhas da velocidade das boxes mudadas (cerca de 18 m na entrada e 23 m na saída)."
     curvas: []
-    confirmado: true
+    confirmado: false
