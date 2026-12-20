@@ -53,7 +53,7 @@ export default async function VozAdmin({ params, searchParams }: PageProps<"/[la
     : null;
   const temGravada = (l: string) => existsSync(path.join(process.cwd(), "public", "vozes", "amostras", `${l}.ogg`));
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-5 py-10">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
       <h1 className="font-titulo text-4xl font-bold">Voz da ElevenLabs</h1>
       <p className="text-texto-2">
         Para o que não é tempo real (resumo do fim da sessão, conversa), só nos planos pagos. Em pista
@@ -154,6 +154,6 @@ export default async function VozAdmin({ params, searchParams }: PageProps<"/[la
           })
         )}
       </section>
-    </main>
+    </div>
   );
 }

@@ -11,10 +11,17 @@
     "entrar": "Iniciar sesión"
   },
   "hero": {
-    "kicker": "Ingeniero de carrera para sim racing",
     "title": "Te habla en las rectas. Te dice dónde pierdes tiempo.",
     "subtitle": "LapsMate escucha la telemetría del juego y, como un ingeniero de verdad, te dice por radio qué cambiar en cada curva, sin que apartes la vista de la pista.",
-    "cta": "Próximamente"
+    "cta": "Próximamente",
+    "assinatura": "Tu ingeniero de carrera. Por voz.",
+    "radio": {
+      "etiqueta": "Radio · ejemplo",
+      "frase": "Curva 3: estás frenando en el cartel de 100. Frena en el de 50.",
+      "nota": "En pista oyes frases cortas como esta, en las rectas.",
+      "abre": "«",
+      "fecha": "»"
+    }
   },
   "features": [
     {
@@ -323,5 +330,60 @@
         }
       }
     }
+  },
+  "painel": {
+    "titulo": "¿Adónde quieres ir?",
+    "procurar": "Buscar una página…",
+    "procurarRotulo": "Buscar páginas",
+    "atalho": "Pulsa / para buscar",
+    "semResultados": "Ninguna página con «{q}».",
+    "hub": "Hub",
+    "voltarHub": "Volver al Hub",
+    "esconderLateral": "Ocultar la barra lateral",
+    "mostrarLateral": "Mostrar la barra lateral",
+    "avisos": "Avisos",
+    "semAvisos": "No hay avisos nuevos.",
+    "ola": "¡Hola, {nome}!",
+    "menuConta": "Menú de la cuenta",
+    "sair": "Cerrar sesión",
+    "emBreve": "próximamente",
+    "grupoPiloto": "Mi LapsMate",
+    "grupoAdmin": "Super Admin",
+    "saltar": "Saltar al contenido",
+    "modulos": {
+      "sessoes": "Sesiones",
+      "licenca": "Licencia",
+      "equipa": "Equipo",
+      "pcs": "Mis PC",
+      "admin": "Super Admin"
+    },
+    "paginas": {
+      "sessoes": "Todas las sesiones",
+      "progresso": "Progreso",
+      "desafios": "Desafíos",
+      "licenca": "Mi licencia",
+      "equipa": "Equipo",
+      "pcs": "Mis PC",
+      "ligar": "Vincular un PC",
+      "voz": "Voz",
+      "relatorios": "Informes",
+      "paises": "Países",
+      "utilizadores": "Usuarios",
+      "pagamentos": "Pagos"
+    },
+    "planos": {
+      "gratis": "Plan gratuito",
+      "pro": "Plan Pro",
+      "equipa": "Plan Equipo"
+    },
+    "olaSemNome": "¡Hola!",
+    "resultadosUm": "1 página encontrada.",
+    "resultadosN": "{n} páginas encontradas.",
+    "avisosTipos": {
+      "licenca_nivel": "Has subido al nivel {nivel}.",
+      "pc_ligado": "Se ha vinculado un PC nuevo a tu cuenta.",
+      "equipa_entrou": "{nome} se ha unido a tu equipo."
+    },
+    "novo": "Nuevo"
   }
 }

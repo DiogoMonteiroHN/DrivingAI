@@ -28,7 +28,7 @@ export default async function Relatorio({ params }: PageProps<"/[lang]/admin/rel
     : [];
   const quando = new Intl.DateTimeFormat("pt-PT", { dateStyle: "long", timeStyle: "medium", timeZone: "Europe/Lisbon" });
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-5 py-10">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
       <Link href={`/${lang}/admin/relatorios`} className="w-fit underline">← Todos os relatórios</Link>
       <h1 className="font-titulo text-3xl font-bold">{texto(c.kind)} — {texto(c.area)}</h1>
       <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
@@ -58,6 +58,6 @@ export default async function Relatorio({ params }: PageProps<"/[lang]/admin/rel
           ))}
         </ol>
       </section>
-    </main>
+    </div>
   );
 }

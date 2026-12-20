@@ -4,8 +4,6 @@ import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
 import { linhasProgresso, PERIODOS, periodoValido, type Resumo } from "@/lib/progresso";
-import { Cabecalho } from "../../cabecalho";
-import { NavConta } from "../navegacao";
 import { TabelaProgresso } from "./tabela";
 
 // O progresso do piloto: em cada pista, o período mais recente face ao anterior.
@@ -31,10 +29,8 @@ export default async function Progresso({ params, searchParams }: PageProps<"/[l
   const linhas = linhasProgresso(resumos);
   return (
     <>
-      <Cabecalho lang={lang} d={d} atual="conta" />
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
         <h1 id="titulo" className="font-titulo text-4xl font-bold">{t.titulo}</h1>
-        <NavConta lang={lang} atual="progresso" t={d.conta.nav} />
         <p className="text-texto-2">{t.texto}</p>
         <nav aria-label={t.periodoRotulo} className="flex flex-wrap gap-2">
           {PERIODOS.map((p) => (
@@ -57,7 +53,7 @@ export default async function Progresso({ params, searchParams }: PageProps<"/[l
           </>
         )}
         <p className="text-sm text-texto-3">{t.nota}</p>
-      </main>
+      </div>
     </>
   );
 }

@@ -35,7 +35,7 @@ export default async function Relatorios({ params, searchParams }: PageProps<"/[
   }));
   const quando = new Intl.DateTimeFormat("pt-PT", { dateStyle: "short", timeStyle: "medium", timeZone: "Europe/Lisbon" });
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-5 py-10">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
       <h1 id="titulo" className="font-titulo text-4xl font-bold">Relatórios de erro</h1>
       <p className="text-texto-2">
         Os últimos 200 (guardados 90 dias; horas de Lisboa). Sem dados pessoais: e-mails, nomes nas pastas, PCs de rede e IPs públicos são apagados na app e no servidor.
@@ -81,6 +81,6 @@ export default async function Relatorios({ params, searchParams }: PageProps<"/[
           </table>
         </div>
       )}
-    </main>
+    </div>
   );
 }
