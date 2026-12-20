@@ -1,7 +1,8 @@
 // node --experimental-strip-types --test web/src/lib/tempos.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deltaMs, diferenca, idPista, melhorVolta, tempoVolta } from "./tempos.ts";
+import { deltaMs, diferenca, idPista, melhorVolta, segundosSemSinal, tempoVolta } from "./tempos.ts";
+import { segundos } from "./microsetores.ts";
 
 test("tempo de volta", () => {
   assert.equal(tempoVolta(83_456), "1:23.456");
@@ -48,4 +49,6 @@ test("tempos com o separador da língua (vírgula em pt, br e es)", () => {
   assert.equal(deltaMs(0, ","), "0,000");
   assert.equal(diferenca(84_000, 83_655, ","), "+0,345");
   assert.equal(tempoVolta(83_456), "1:23.456");
+  assert.equal(segundosSemSinal(-300, ","), "0,300");
+  assert.equal(segundos(3412, ","), "3,412");
 });

@@ -1,3 +1,4 @@
+import type { Sep } from "./tempos.ts";
 /** Microsetores de uma sessão: a grelha por volta e a volta ideal (soma dos melhores). */
 
 export type VoltaMicro = {
@@ -48,7 +49,7 @@ export function grelhaMicrosetores(voltas: VoltaMicro[]): Grelha | null {
   };
 }
 
-/** Um microsetor em segundos: 3412 → "3.412". */
-export function segundos(ms: number, sep: "," | "." = "."): string {
+/** Um microsetor em segundos: 3412 → "3.412" (ou "3,412" com sep ","). */
+export function segundos(ms: number, sep: Sep = "."): string {
   return (Math.round(ms) / 1000).toFixed(3).replace(".", sep);
 }
