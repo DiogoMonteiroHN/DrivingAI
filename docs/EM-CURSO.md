@@ -27,6 +27,8 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 3.12 Duelo, parte em pista — à espera das frases `duel.*` no `main` (site, 3.14 e 3.6 já no `main`: #232, #239, #240) — 20/12/2026
 - 5.4 Mapa real das pistas (OpenStreetMap) — ramo `passo/5.4-mapa-real` — 20/12/2026 (sessão aberta pela "Tarefas para a Conta B"; sem migração prevista; se for precisa, 20261220014000–20261220014900)
 - 3.5 Equipa virtual completa e spotter — ramos `passo/3.5-equipa-virtual` (parte 1), `passo/3.5-spotter` (parte 2), `passo/3.5-resto` (parte 3) — 20/12/2026 (sessão aberta pela "Tarefas para a Conta B"; plano em `docs/ESTADO.md`; migrações reservadas 20261220015000–20261220015900, só se forem precisas)
+- Correções (membro com lugar pago em O meu plano; campeonato sem calendário) — ramo `passo/correcoes-plano-campeonato` (PR #258) — 20/12/2026 (sessão "3.3 debrief, 3.4 programas"; migração `20261220016000`)
+- 4.7 Beta fechada — ramo `passo/4.7-beta` — 20/12/2026 (mesma sessão; migrações `20261220016100`–`20261220016900`; depois 4.2 cookies e pixels)
 
 ## Conta B (línguas, vozes, marketing)
 
