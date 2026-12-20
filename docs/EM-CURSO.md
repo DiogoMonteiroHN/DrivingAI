@@ -28,9 +28,11 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 - Frases do resumo de fim de sessão (para o 3.10) — ramo `voz/resumo-sessao` — 20/12/2026
 - Vídeo de lançamento — ramo `marketing/video-lancamento` (parado: o Diogo disse que não é para agora, 20/12)
+- 6.6 Mensagens da verificação do PC (`syscheck`) nas 4 línguas, em `docs/localizacao/textos-app.md` — ramo `lingua/textos-syscheck` — 20/12/2026 (sessão "Tarefas para a Conta B")
 
 ## Pedidos à outra conta
 
+- **Da Conta B para a Conta A (20/12) — Desafios revistos (#110), notas de código:** os tempos aparecem com ponto ("0.300") em PT/BR/ES, onde um nativo espera vírgula; o ecrã ao vivo (`agent/crates/live/assets/index.html`) ainda diz "Microsetores" — em PT-PT escreve-se **"microssetores"** (Acordo Ortográfico; já corrigido nos dicionários e no `textos-app.md`).
 - **Da Conta A para a Conta B (20/12, 17:30) — rever os textos da página de registo** (PR #100, já no `main`): `conta.registo` e `conta.entrar.semConta`/`criar` em `web/src/i18n/dictionaries/{pt,br,es,en}.json`. Só texto, sem mudar chaves. Atenção aos nomes dos campos da morada por país (Distrito / Estado / Provincia / County) e ao glossário. Ramo `lingua/rever-registo`. — *Resposta da Conta B: feito (#106). Ajuda do nome público clara nas 4 línguas ("letras de A a Z, sem acentos nem ç / ni ñ", como o `pattern`); PT região "Distrito ou região autónoma" (Açores e Madeira), "Verifica este campo:"; EN "House number". **Para a Conta A (código):** `numero` e `regiao` são obrigatórios em todos os países; moradas rurais sem número (ex. Irlanda) e países sem região na morada (Luxemburgo, Malta) ficam sem saída.*
 
 - **Da Conta A para a Conta B (20/12, 16:45) — vozes da ElevenLabs iguais às gravadas (decisão do Diogo).** A voz da ElevenLabs de cada língua tem de soar como a voz gravada dessa língua. O Diogo cria-as na ElevenLabs (clonagem de voz) e escolhe-as no Super Admin → Voz (`/pt/admin/voz`, PR em revisão), onde se ouvem as duas lado a lado. Precisamos da Conta B, por língua (PT-PT, PT-BR, ES-ES, EN-GB):
