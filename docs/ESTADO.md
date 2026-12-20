@@ -19,9 +19,8 @@
 8. Passo 9 — ecrã ao vivo no browser: servidor seguro (127.0.0.1; tablet/telemóvel com código), página Canvas sem GPU, mapa da pista, agente ligado de ponta a ponta (`drivingai-gravador ao-vivo`), duas revisões independentes (#13). Falta só o teste no PC com o jogo real. **Desvio ao §4.5 por decidir:** SSE/JSON em vez de WebSocket binário; página em `/` em vez de `/ao-vivo`.
 
 ## Onde ficou (20/12/2026, madrugada — conta nova, sessão do Claude Code)
-- `main` tem os PRs #1–#39 e #41–#44: passos 1–6 e 9; voz na app (#19, #20) e biblioteca PT-PT (#32, outra conta); GPU, CPU e CPU/RAM na janela (#21, #22, #31); Supabase (#23–#30); site em `web/` (#33); relatórios de erro: cloud, envio pela app e ecrã do Super Admin (#34, #36, #44); ligar o PC à conta — servidor, site, 2FA e "Os meus PCs" (#37, #39, #41, #43).
-- **À espera do CI do Windows:** #40 `passo/2.2-app-ligar` — app: cartão "Conta LapsMate".
-- **Em revisão / a corrigir (branches sem PR):** `passo/2.2-envio-voltas` (envio das voltas para a cloud), `passo/2.3-sessoes` (página "As minhas sessões"), `passo/1.12-webview2` (WebView2 na verificação do PC).
+- `main` tem os PRs #1–#51 (exceto os de outras sessões): passos 1–6 e 9; voz na app (#19, #20) e biblioteca PT-PT (#32, outra conta); verificação do PC com GPU e WebView2 (#21, #46); CPU/RAM (#22, #31); Supabase (#23–#30); site (#33); relatórios de erro completos (#34, #36, #44); ligar o PC à conta — servidor, site, app, 2FA, Os meus PCs (#37, #39–#41, #43); envio das voltas (#48); painel: As minhas sessões, página de cada sessão e curva a curva (#47, #49–#51).
+- **À espera do CI do Windows:** #52 `passo/2.3-metricas-curvas` — medidas por curva enviadas pela app (só medidas reais, numeração fixa na sessão).
 - **Regra dos PRs:** os PRs de código não mexem em `docs/PROGRESSO.md` nem em `progresso.csv`; o progresso vai num PR só de docs.
 - **Configuração para o primeiro deploy** (nada criado na cloud ainda):
   - Supabase: aplicar `supabase/migrations`; funções `registo`, `relatorio`, `ligar-app` com os segredos `SUPABASE_*`, `ORIGENS_PERMITIDAS` e `IP_HASH_SECRET` (aleatório); modelo do e-mail de entrada (Magic Link) = link para `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`; subir o limite de verificações do Auth; pg_cron ativo.

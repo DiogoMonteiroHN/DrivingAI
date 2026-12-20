@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**14 de 63 passos feitos** · 20 em curso · 29 por fazer · progresso médio **39%** (média simples: todos os passos pesam o mesmo).
+**16 de 63 passos feitos** · 19 em curso · 28 por fazer · progresso médio **40%** (média simples: todos os passos pesam o mesmo).
 
-`████████░░░░░░░░░░░░` 39%
+`████████░░░░░░░░░░░░` 40%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -15,8 +15,8 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | Fase | Feitos | Progresso |
 |---|---|---|
 | 0 · Planeamento | 6/6 | `██████████` 100% |
-| 1 · Agente F1 25 (Windows) | 7/14 | `████████░░` 81% |
-| 2 · Cloud e painel | 0/8 | `████░░░░░░` 40% |
+| 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 82% |
+| 2 · Cloud e painel | 1/8 | `█████░░░░░` 49% |
 | 3 · Engenheiro com IA | 0/14 | `░░░░░░░░░░` 5% |
 | 4 · Venda | 0/10 | `░░░░░░░░░░` 3% |
 | 5 · Mais jogos | 0/4 | `░░░░░░░░░░` 0% |
@@ -28,10 +28,9 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Botão do volante para falar** (60%) — Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC
 - 🔄 **App Tauri mínima** (75%) — Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo; Reportar problema; CPU/RAM do LapsMate, média de 5 min) + bandeja; fechar esconde; uma só cópia aberta; instalador NSIS no GitHub Actions. Em revisão: cartão Conta LapsMate (ligar com um código). Falta: atualizações a sério (servidor e chave de assinatura); instalar e testar no teu PC
 - 🔄 **Medição de CPU; GPU e FPS** (50%) — Orçamento no CI do Windows: sessão simulada pelo agente inteiro ≈ 0,07 % de CPU a 600 pacotes/s (orçamento 1 %), custo do ecrã ao vivo não cresce com as voltas; medidor do próprio processo (CPU e RAM; orçamento 100 MB). a app mostra "LapsMate agora: CPU · MB" e avisa se passar do orçamento. Falta: medir FPS e placa gráfica com o jogo no teu PC
-- 🔄 **Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria)** (70%) — Feito: Windows 11; processador (núcleos físicos); memória; disco; porta UDP livre; se o jogo envia dados e no formato 2026; porta do ecrã; voz; placa gráfica, memória de vídeo e codificador (NVENC/AMF/Quick Sync) com a regra do PC fraco; na app: saída de som e voz. Falta: microfone; volante; firewall; ligação à cloud (fase 2); confirmar no jogo os nomes do menu de telemetria; testar no teu PC
-- 🔄 **Relatórios de erros e registos leves para o Super Admin** (90%) — Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais (e-mails, nomes nas pastas, PCs de rede, IPs públicos) com id anónimo; encravou → guardado; Reportar problema na app. A app envia para a cloud (só HTTPS; recusa definitiva apaga; nunca repete para sempre) e a cloud recebe (limites por PC, IP e totais; só o Super Admin com 2FA lê; apagados aos 90 dias). Falta: ecrã no Super Admin; ligar a cloud no instalador (endereço e chave pública)
+- 🔄 **Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria)** (75%) — Feito: Windows 11; processador; memória; disco; porta UDP livre; se o jogo envia dados no formato 2026; porta do ecrã ao vivo; voz; placa gráfica e codificador (#21); WebView2 lido no registo do Windows (#46). Falta: áudio, volante e firewall (APIs do Windows, com a app); testar no teu PC
 - 🔄 **Supabase: contas; tabelas; RLS** (70%) — Migrações em supabase/migrations (nada criado na cloud): países e zonas (UE-27 + BR; Super Admin com 2FA abre e fecha, a UE inteira; registo imutável), registo com morada obrigatória num país aberto, faturação e subscrições só pelo servidor, equipas (veem só o que se fez enquanto equipa), sessões, voltas, curvas, rádio privado, Storage privado (voltas e clips), relatórios de erro; RLS em todas as tabelas, testada num Postgres local (scripts/test-supabase.sh); 7 revisões de segurança. Falta: criar o projeto Supabase e aplicar; setups da comunidade; idade mínima
-- 🔄 **Envio de voltas para a cloud** (70%) — Formato do ficheiro de cada volta (lapfile; ≈ 330 KB por volta). Ligar o PC à conta com um código, como numa TV: servidor (#37) e site — entrar com link por e-mail, 2FA, /ligar com aviso contra enganos (#39, #41) — no main; app (cartão Conta LapsMate, sessão no Gestor de Credenciais do Windows) à espera do CI (#40). Envio das voltas em revisão: cada volta fechada vai para uma fila no PC e segue para a cloud a cada 2 min, sem duplicados. Página Os meus PCs com Desligar em revisão. Falta: estado do envio na página; nomes das pistas e carros (confirmados); confirmar no 1.º deploy o IP do cliente e a criação da sessão
+- 🔄 **Painel: mapa do jogo; curvas; microsetores** (40%) — Site: As minhas sessões (#47), página de cada sessão com melhor volta e diferenças (#49), tabela curva a curva (#51). Em CI: as medidas por curva enviadas pela app (#52). Falta: mapa da pista e microsetores; nomes das pistas confirmados
 - 🔄 **Licença do piloto** (30%) — Motor (escada Kart → Elite; segurança, ritmo e consistência 0–100; pontos; requisitos) e tabelas (privada por defeito; só o servidor escreve). Números são proposta. Falta: calcular a partir de resumos validados pelo servidor (não dos dados da app), mínimos por corrida e limite diário; página A minha licença; cartão para partilhar
 - 🔄 **Histórico por piloto e equipa (há 1 semana / 1 mês / 1 ano)** (40%) — Resumos por piloto (pista, carro, condição; semana/mês/ano em UTC; melhor volta, voltas, consistência), recalculados pelo servidor e quando se apagam voltas; resumo da equipa na hora a partir dos membros atuais e só do que fizeram enquanto equipa. Falta: o painel com as comparações
 - 🔄 **Dados no registo: morada validada sem custos (Photon; ViaCEP no Brasil)** (80%) — Número fiscal sem custos (NIF; NIF/NIE/CIF; CPF; CNPJ alfanumérico) e online (VIES; BrasilAPI, sem guardar dados dos sócios); morada (código postal dos 28 países; ViaCEP; Photon) testada com os serviços reais; função de registo no servidor (morada marcada validada sem corrida entre passos; CORS; limites). Falta: o formulário no site; configurar ORIGENS_PERMITIDAS
@@ -71,8 +70,8 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | ✅ | 9 | Ecrã ao vivo no localhost (sem GPU) | 100 | No main (#13); falta só o teste no PC com o jogo real (decidido para o fim) |
 | 🔄 | 10 | App Tauri mínima | 75 | Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo; Reportar problema; CPU/RAM do LapsMate, média de 5 min) + bandeja; fechar esconde; uma só cópia aberta; instalador NSIS no GitHub Actions. Em revisão: cartão Conta LapsMate (ligar com um código). Falta: atualizações a sério (servidor e chave de assinatura); instalar e testar no teu PC |
 | 🔄 | 11 | Medição de CPU; GPU e FPS | 50 | Orçamento no CI do Windows: sessão simulada pelo agente inteiro ≈ 0,07 % de CPU a 600 pacotes/s (orçamento 1 %), custo do ecrã ao vivo não cresce com as voltas; medidor do próprio processo (CPU e RAM; orçamento 100 MB). a app mostra "LapsMate agora: CPU · MB" e avisa se passar do orçamento. Falta: medir FPS e placa gráfica com o jogo no teu PC |
-| 🔄 | 12 | Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria) | 70 | Feito: Windows 11; processador (núcleos físicos); memória; disco; porta UDP livre; se o jogo envia dados e no formato 2026; porta do ecrã; voz; placa gráfica, memória de vídeo e codificador (NVENC/AMF/Quick Sync) com a regra do PC fraco; na app: saída de som e voz. Falta: microfone; volante; firewall; ligação à cloud (fase 2); confirmar no jogo os nomes do menu de telemetria; testar no teu PC |
-| 🔄 | 13 | Relatórios de erros e registos leves para o Super Admin | 90 | Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais (e-mails, nomes nas pastas, PCs de rede, IPs públicos) com id anónimo; encravou → guardado; Reportar problema na app. A app envia para a cloud (só HTTPS; recusa definitiva apaga; nunca repete para sempre) e a cloud recebe (limites por PC, IP e totais; só o Super Admin com 2FA lê; apagados aos 90 dias). Falta: ecrã no Super Admin; ligar a cloud no instalador (endereço e chave pública) |
+| 🔄 | 12 | Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria) | 75 | Feito: Windows 11; processador; memória; disco; porta UDP livre; se o jogo envia dados no formato 2026; porta do ecrã ao vivo; voz; placa gráfica e codificador (#21); WebView2 lido no registo do Windows (#46). Falta: áudio, volante e firewall (APIs do Windows, com a app); testar no teu PC |
+| ✅ | 13 | Relatórios de erros e registos leves para o Super Admin | 100 | Registo em memória circular; disco só com erro; relatório sem dados pessoais; Reportar problema na app; a app envia para a cloud (#36); a cloud recebe com limites (#34); o Super Admin lê os relatórios com 2FA (#44). Falta só ligar a cloud no instalador (endereço e chave pública), no primeiro deploy |
 | ⬜ | 14 | Clips dos melhores momentos em 720p | 0 | Pro 40 GB; Equipa 100 GB + 10 GB/lugar; Grátis 1 GB sem apagar sozinho (§4.27) |
 
 ## 2 · Cloud e painel
@@ -80,8 +79,8 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | | Passo | O quê | % | Notas / o que falta |
 |---|---|---|---|---|
 | 🔄 | 1 | Supabase: contas; tabelas; RLS | 70 | Migrações em supabase/migrations (nada criado na cloud): países e zonas (UE-27 + BR; Super Admin com 2FA abre e fecha, a UE inteira; registo imutável), registo com morada obrigatória num país aberto, faturação e subscrições só pelo servidor, equipas (veem só o que se fez enquanto equipa), sessões, voltas, curvas, rádio privado, Storage privado (voltas e clips), relatórios de erro; RLS em todas as tabelas, testada num Postgres local (scripts/test-supabase.sh); 7 revisões de segurança. Falta: criar o projeto Supabase e aplicar; setups da comunidade; idade mínima |
-| 🔄 | 2 | Envio de voltas para a cloud | 70 | Formato do ficheiro de cada volta (lapfile; ≈ 330 KB por volta). Ligar o PC à conta com um código, como numa TV: servidor (#37) e site — entrar com link por e-mail, 2FA, /ligar com aviso contra enganos (#39, #41) — no main; app (cartão Conta LapsMate, sessão no Gestor de Credenciais do Windows) à espera do CI (#40). Envio das voltas em revisão: cada volta fechada vai para uma fila no PC e segue para a cloud a cada 2 min, sem duplicados. Página Os meus PCs com Desligar em revisão. Falta: estado do envio na página; nomes das pistas e carros (confirmados); confirmar no 1.º deploy o IP do cliente e a criação da sessão |
-| ⬜ | 3 | Painel: mapa do jogo; curvas; microsetores | 0 |  |
+| ✅ | 2 | Envio de voltas para a cloud | 100 | Formato de cada volta (lapfile); ligar o PC à conta com um código (#37, #39, #40, #41, #43); envio das voltas depois de fechadas, com fila no PC sem duplicados e só medidas reais (#48). Por confirmar no primeiro deploy: IP do cliente, criação da sessão da app e 2FA com contas de teste |
+| 🔄 | 3 | Painel: mapa do jogo; curvas; microsetores | 40 | Site: As minhas sessões (#47), página de cada sessão com melhor volta e diferenças (#49), tabela curva a curva (#51). Em CI: as medidas por curva enviadas pela app (#52). Falta: mapa da pista e microsetores; nomes das pistas confirmados |
 | 🔄 | 4 | Licença do piloto | 30 | Motor (escada Kart → Elite; segurança, ritmo e consistência 0–100; pontos; requisitos) e tabelas (privada por defeito; só o servidor escreve). Números são proposta. Falta: calcular a partir de resumos validados pelo servidor (não dos dados da app), mínimos por corrida e limite diário; página A minha licença; cartão para partilhar |
 | ⬜ | 5 | Medir custos por utilizador | 0 |  |
 | 🔄 | 6 | Histórico por piloto e equipa (há 1 semana / 1 mês / 1 ano) | 40 | Resumos por piloto (pista, carro, condição; semana/mês/ano em UTC; melhor volta, voltas, consistência), recalculados pelo servidor e quando se apagam voltas; resumo da equipa na hora a partir dos membros atuais e só do que fizeram enquanto equipa. Falta: o painel com as comparações |
@@ -145,6 +144,14 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#51](https://github.com/DiogoMonteiroHN/DrivingAI/pull/51) — Passo 2.3 (parte 4): curva a curva no site
+- 2026-12-20 · [#48](https://github.com/DiogoMonteiroHN/DrivingAI/pull/48) — Passo 2.2 (parte 4): as voltas vão para a cloud
+- 2026-12-20 · [#46](https://github.com/DiogoMonteiroHN/DrivingAI/pull/46) — Passo 12: WebView2 na verificação do PC
+- 2026-12-20 · [#50](https://github.com/DiogoMonteiroHN/DrivingAI/pull/50) — Conta: páginas usam exigirConta (sessão + 2FA num só sítio)
+- 2026-12-20 · [#49](https://github.com/DiogoMonteiroHN/DrivingAI/pull/49) — Passo 2.3 (parte 2): página de cada sessão
+- 2026-12-20 · [#40](https://github.com/DiogoMonteiroHN/DrivingAI/pull/40) — Passo 2.2 (parte 3): a app liga-se à conta com um código
+- 2026-12-20 · [#47](https://github.com/DiogoMonteiroHN/DrivingAI/pull/47) — Passo 2.3 (parte 1): As minhas sessões no site
+- 2026-12-20 · [#45](https://github.com/DiogoMonteiroHN/DrivingAI/pull/45) — Progresso: línguas e vozes na outra conta; estado de 20/12, 03:00
 - 2026-12-20 · [#44](https://github.com/DiogoMonteiroHN/DrivingAI/pull/44) — Passo 13: Super Admin lê os relatórios de erro
 - 2026-12-20 · [#43](https://github.com/DiogoMonteiroHN/DrivingAI/pull/43) — Passo 2.2: Os meus PCs (lista com Desligar)
 - 2026-12-20 · [#42](https://github.com/DiogoMonteiroHN/DrivingAI/pull/42) — Progresso e estado (20/12, 02:45)
@@ -177,11 +184,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-19 · [#14](https://github.com/DiogoMonteiroHN/DrivingAI/pull/14) — Forma de trabalhar: merge automático no main
 - 2026-12-19 · [#13](https://github.com/DiogoMonteiroHN/DrivingAI/pull/13) — Passo 9: ecrã ao vivo no browser + duas contas Claude
 - 2026-12-19 · [#12](https://github.com/DiogoMonteiroHN/DrivingAI/pull/12) — Estado do projeto e cópias dos artefactos
-- 2026-12-19 · [#11](https://github.com/DiogoMonteiroHN/DrivingAI/pull/11) — Passo 6: árbitro de mensagens (uma só voz) + decisões do plano
-- 2026-12-19 · [#10](https://github.com/DiogoMonteiroHN/DrivingAI/pull/10) — Passo 5: motor de regras por curva, treinador ao vivo e preferências do piloto
-- 2026-12-19 · [#9](https://github.com/DiogoMonteiroHN/DrivingAI/pull/9) — Marca LapsMate: brand book, cores claro/escuro e histórico
-- 2026-12-19 · [#8](https://github.com/DiogoMonteiroHN/DrivingAI/pull/8) — Passo 4: voltas, microsetores e volta ideal
-- 2026-12-19 · [#7](https://github.com/DiogoMonteiroHN/DrivingAI/pull/7) — branch passo/nome-repositorio-fica
-- 2026-12-19 · [#6](https://github.com/DiogoMonteiroHN/DrivingAI/pull/6) — branch passo/nome-e-logo-lapsmate
-- 2026-12-19 · [#5](https://github.com/DiogoMonteiroHN/DrivingAI/pull/5) — Plano: mudança, velocidade e energia por curva
-- 2026-12-19 · [#4](https://github.com/DiogoMonteiroHN/DrivingAI/pull/4) — Plano: transcrição de rádio e debrief na cloud
