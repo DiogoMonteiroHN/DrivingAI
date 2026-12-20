@@ -1,6 +1,6 @@
 {
  "lingua": "en-GB",
- "custo_total_usd": 2.03775,
+ "custo_total_usd": 2.05816,
  "frases": {
   "brake.current.100": {
    "texto": "you're braking at the hundred board.",
@@ -9466,6 +9466,71 @@
    "custo_usd": 0.00105,
    "request_id": "8ed38bc5-73b2-49db-8521-488f3c779b66"
   },
+  "summary.laps.115": {
+   "texto": "one hundred and fifteen laps,",
+   "tipo": "meio",
+   "hash": "d21b070b601aa4a6",
+   "ficheiro": "summary.laps.115.ogg",
+   "duracao_s": 1.991,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00142,
+   "request_id": "335982aa-f5b2-49d0-a844-663c683f0e35"
+  },
+  "summary.laps.116": {
+   "texto": "one hundred and sixteen laps,",
+   "tipo": "meio",
+   "hash": "b3ab4b799cc91dd8",
+   "ficheiro": "summary.laps.116.ogg",
+   "duracao_s": 1.898,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00142,
+   "request_id": "335982aa-f5b2-49d0-a844-663c683f0e35"
+  },
+  "summary.laps.117": {
+   "texto": "one hundred and seventeen laps,",
+   "tipo": "meio",
+   "hash": "ba15d83d3bbd5a0a",
+   "ficheiro": "summary.laps.117.ogg",
+   "duracao_s": 1.895,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00151,
+   "request_id": "335982aa-f5b2-49d0-a844-663c683f0e35"
+  },
+  "summary.laps.118": {
+   "texto": "one hundred and eighteen laps,",
+   "tipo": "meio",
+   "hash": "36b566707da9b6d7",
+   "ficheiro": "summary.laps.118.ogg",
+   "duracao_s": 1.753,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00147,
+   "request_id": "335982aa-f5b2-49d0-a844-663c683f0e35"
+  },
+  "summary.laps.119": {
+   "texto": "one hundred and nineteen laps,",
+   "tipo": "meio",
+   "hash": "63bcfe5158bd06dd",
+   "ficheiro": "summary.laps.119.ogg",
+   "duracao_s": 1.74,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00147,
+   "request_id": "335982aa-f5b2-49d0-a844-663c683f0e35"
+  },
   "summary.laps.12": {
    "texto": "twelve laps,",
    "tipo": "meio",
@@ -9478,6 +9543,19 @@
    "data": "2026-12-20",
    "custo_usd": 0.00095,
    "request_id": "dbe5627f-87dc-42c7-b4a4-d2c93ceeedcd"
+  },
+  "summary.laps.120": {
+   "texto": "one hundred and twenty laps,",
+   "tipo": "meio",
+   "hash": "49a0d68229bb2fa3",
+   "ficheiro": "summary.laps.120.ogg",
+   "duracao_s": 1.686,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00137,
+   "request_id": "335982aa-f5b2-49d0-a844-663c683f0e35"
   },
   "summary.laps.13": {
    "texto": "thirteen laps,",
@@ -9986,6 +10064,19 @@
    "custo_usd": 0.00107,
    "request_id": "632a3427-a53a-435c-b530-210a4f0fb90a"
   },
+  "summary.laps.49": {
+   "texto": "forty-nine laps,",
+   "tipo": "meio",
+   "hash": "881ef9812675670f",
+   "ficheiro": "summary.laps.49.ogg",
+   "duracao_s": 1.19,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00103,
+   "request_id": "20c44e61-0fb8-4509-a4ec-584c4c9c276e"
+  },
   "summary.laps.5": {
    "texto": "five laps,",
    "tipo": "meio",
@@ -9999,6 +10090,136 @@
    "custo_usd": 0.00079,
    "request_id": "dbe5627f-87dc-42c7-b4a4-d2c93ceeedcd"
   },
+  "summary.laps.50": {
+   "texto": "fifty laps,",
+   "tipo": "meio",
+   "hash": "8c3d2c14368ac0a5",
+   "ficheiro": "summary.laps.50.ogg",
+   "duracao_s": 0.891,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00071,
+   "request_id": "20c44e61-0fb8-4509-a4ec-584c4c9c276e"
+  },
+  "summary.laps.51": {
+   "texto": "fifty-one laps,",
+   "tipo": "meio",
+   "hash": "f056c8e628f05b56",
+   "ficheiro": "summary.laps.51.ogg",
+   "duracao_s": 1.092,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00097,
+   "request_id": "20c44e61-0fb8-4509-a4ec-584c4c9c276e"
+  },
+  "summary.laps.52": {
+   "texto": "fifty-two laps,",
+   "tipo": "meio",
+   "hash": "4572500aed3a768e",
+   "ficheiro": "summary.laps.52.ogg",
+   "duracao_s": 1.138,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00097,
+   "request_id": "20c44e61-0fb8-4509-a4ec-584c4c9c276e"
+  },
+  "summary.laps.53": {
+   "texto": "fifty-three laps,",
+   "tipo": "meio",
+   "hash": "95c30b45f4c1003b",
+   "ficheiro": "summary.laps.53.ogg",
+   "duracao_s": 1.18,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.0011,
+   "request_id": "20c44e61-0fb8-4509-a4ec-584c4c9c276e"
+  },
+  "summary.laps.54": {
+   "texto": "fifty-four laps,",
+   "tipo": "meio",
+   "hash": "f224c76f87be4145",
+   "ficheiro": "summary.laps.54.ogg",
+   "duracao_s": 1.138,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00103,
+   "request_id": "20c44e61-0fb8-4509-a4ec-584c4c9c276e"
+  },
+  "summary.laps.55": {
+   "texto": "fifty-five laps,",
+   "tipo": "meio",
+   "hash": "b958da68d2b8ec2c",
+   "ficheiro": "summary.laps.55.ogg",
+   "duracao_s": 1.17,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00103,
+   "request_id": "20c44e61-0fb8-4509-a4ec-584c4c9c276e"
+  },
+  "summary.laps.56": {
+   "texto": "fifty-six laps,",
+   "tipo": "meio",
+   "hash": "193f1225173381e0",
+   "ficheiro": "summary.laps.56.ogg",
+   "duracao_s": 1.172,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00097,
+   "request_id": "20c44e61-0fb8-4509-a4ec-584c4c9c276e"
+  },
+  "summary.laps.57": {
+   "texto": "fifty-seven laps,",
+   "tipo": "meio",
+   "hash": "c5407ff360060acd",
+   "ficheiro": "summary.laps.57.ogg",
+   "duracao_s": 1.168,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.0011,
+   "request_id": "20c44e61-0fb8-4509-a4ec-584c4c9c276e"
+  },
+  "summary.laps.58": {
+   "texto": "fifty-eight laps,",
+   "tipo": "meio",
+   "hash": "3b031a33d6731abc",
+   "ficheiro": "summary.laps.58.ogg",
+   "duracao_s": 1.105,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.0011,
+   "request_id": "20c44e61-0fb8-4509-a4ec-584c4c9c276e"
+  },
+  "summary.laps.59": {
+   "texto": "fifty-nine laps,",
+   "tipo": "meio",
+   "hash": "c14e683423c23e4b",
+   "ficheiro": "summary.laps.59.ogg",
+   "duracao_s": 1.114,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00103,
+   "request_id": "20c44e61-0fb8-4509-a4ec-584c4c9c276e"
+  },
   "summary.laps.6": {
    "texto": "six laps,",
    "tipo": "meio",
@@ -10011,6 +10232,19 @@
    "data": "2026-12-20",
    "custo_usd": 0.00071,
    "request_id": "dbe5627f-87dc-42c7-b4a4-d2c93ceeedcd"
+  },
+  "summary.laps.60": {
+   "texto": "sixty laps,",
+   "tipo": "meio",
+   "hash": "04127403a2120337",
+   "ficheiro": "summary.laps.60.ogg",
+   "duracao_s": 0.89,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-20",
+   "custo_usd": 0.00071,
+   "request_id": "20c44e61-0fb8-4509-a4ec-584c4c9c276e"
   },
   "summary.laps.61": {
    "texto": "sixty-one laps,",

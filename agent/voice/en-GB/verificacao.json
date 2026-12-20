@@ -1,10 +1,16 @@
 {
  "modelo_whisper": "large-v3",
  "verificados": 662,
- "suspeitos": {},
+ "suspeitos": {
+  "time.sec.4": {
+   "texto": "four point",
+   "ouvido": "4.",
+   "semelhanca": 0.57
+  }
+ },
  "ultima_parcial": {
-  "ids": "corner.next.17,corner.next.18,corner.next.19,gear.brief.5,speed.carry.100,speed.carry.105,speed.carry.110,speed.carry.115,speed.carry.120,speed.carry.125,speed.carry.195,speed.carry.290,speed.carry.90,speed.carry.95",
-  "verificados": 14,
+  "ids": "summary.*,time.*",
+  "verificados": 481,
   "modelo_whisper": "large-v3"
  }
 }
