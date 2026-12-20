@@ -35,10 +35,10 @@ export function lerNovidades(raw: unknown): Novidades {
   for (const a of Array.isArray(r.avisos) ? r.avisos : []) {
     if (!a || typeof a !== "object") continue;
     const x = a as Record<string, unknown>;
-    if (typeof x.id !== "number" || !TIPOS.includes(x.tipo as TipoAviso)) continue;
+    if (!Number.isSafeInteger(x.id) || !TIPOS.includes(x.tipo as TipoAviso)) continue;
     if (!MODULOS.includes(x.modulo as IdModulo) || typeof x.criado_em !== "string") continue;
     avisos.push({
-      id: x.id,
+      id: x.id as number,
       tipo: x.tipo as TipoAviso,
       modulo: x.modulo as IdModulo,
       dados: x.dados && typeof x.dados === "object" ? (x.dados as Record<string, unknown>) : {},
@@ -58,8 +58,8 @@ export function textoAviso(
   const texto = (v: unknown) => (typeof v === "string" ? v : "");
   if (a.tipo === "licenca_nivel") {
     const n = texto(a.dados.nivel);
-    return modelos.licenca_nivel.replace("{nivel}", niveis[n] ?? n);
+    return modelos.licenca_nivel.replace("{nivel}", () => niveis[n] ?? n);
   }
-  if (a.tipo === "equipa_entrou") return modelos.equipa_entrou.replace("{nome}", texto(a.dados.nome));
+  if (a.tipo === "equipa_entrou") return modelos.equipa_entrou.replace("{nome}", () => texto(a.dados.nome));
   return modelos.pc_ligado;
 }
