@@ -41,7 +41,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Cansaço e concentração** (80%) — Sugestão de pausa (#82); variação dita entre 0,3 e 3,0 s (#102), com as gravações nas 4 línguas (#103). Falta: sinais por microsetor, travagem e saídas de pista; deteção de "em ritmo"
 - 🔄 **Stripe; faturação; Super Admin** (10%) — Super Admin criado (o Diogo, com 2FA) pela página de arranque, que se fecha sozinha (#96). Falta: Stripe; faturação; validação fiscal na compra
 - 🔄 **Site de vendas (4 línguas; claro/escuro; cookies; pixels)** (60%) — Publicado na Vercel (lapsmate.vercel.app, conta pessoal) ligado ao Supabase; entrar com link, 2FA, registo (#100), ligar o PC; design novo: Hub com módulos e barra lateral (#113), página inicial (#116), tempos com vírgula (#119), sino com avisos e números por módulo (#118, #121, #125, #126). Falta: domínio; preços; páginas legais; cookies e pixels
-- 🔄 **Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB)** (80%) — Glossário escrito para PT-PT, PT-BR, ES-ES e EN-GB (docs/localizacao/glossario-corrida.md). Falta: revisão por um nativo de cada país
+- 🔄 **Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB)** (80%) — Glossário de corrida e rádio para PT-PT, PT-BR, ES-ES e EN-GB, e termos do produto (site e app) com regras de escrita (docs/localizacao/glossario-corrida.md). Falta: revisão por um nativo de cada país
 - 🔄 **Vozes PT-BR (engenheiro brasileiro)** (95%) — 707/707 frases PT-BR (inclui a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Brasil
 - 🔄 **Vozes ES-ES (engenheiro de Espanha)** (95%) — 707/707 frases ES-ES (inclui a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo de Espanha
 - 🔄 **Vozes EN-GB (engenheiro britânico)** (95%) — 707/707 frases EN-GB (inclui a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Reino Unido
@@ -138,7 +138,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 | | Passo | O quê | % | Notas / o que falta |
 |---|---|---|---|---|
-| 🔄 | 1 | Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB) | 80 | Glossário escrito para PT-PT, PT-BR, ES-ES e EN-GB (docs/localizacao/glossario-corrida.md). Falta: revisão por um nativo de cada país |
+| 🔄 | 1 | Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB) | 80 | Glossário de corrida e rádio para PT-PT, PT-BR, ES-ES e EN-GB, e termos do produto (site e app) com regras de escrita (docs/localizacao/glossario-corrida.md). Falta: revisão por um nativo de cada país |
 | ✅ | 2 | Vozes PT-PT (Gemini; frases gravadas) | 100 | Feito pela outra conta: amostra aprovada pelo Diogo; 707/707 frases PT-PT (inclui a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus), verificadas com Whisper e números; no main (#32). Custo ≈ 1,25 $. Originais guardados no repositório privado drivingai-voz-originais (exceto 46 pedaços perdidos antes). Frase marcada speed.carry.60 ouvida e aprovada pelo Diogo (#62) |
 | 🔄 | 3 | Vozes PT-BR (engenheiro brasileiro) | 95 | 707/707 frases PT-BR (inclui a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Brasil |
 | 🔄 | 4 | Vozes ES-ES (engenheiro de Espanha) | 95 | 707/707 frases ES-ES (inclui a frase do cansaço e 8 respostas aos pedidos por voz, #89) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo de Espanha |
@@ -148,6 +148,8 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#130](https://github.com/DiogoMonteiroHN/DrivingAI/pull/130) — Docs: ESTADO e README do site com o Hub e os módulos
+- 2026-12-20 · [#129](https://github.com/DiogoMonteiroHN/DrivingAI/pull/129) — Progresso (Conta A): licença no servidor, chuva e SC, voz, registo, Hub, instalador ligado (18:25)
 - 2026-12-20 · [#128](https://github.com/DiogoMonteiroHN/DrivingAI/pull/128) — Novidades de 20/12 (rascunho) e 19/12 sem promessas por cumprir
 - 2026-12-20 · [#115](https://github.com/DiogoMonteiroHN/DrivingAI/pull/115) — Engenheiro: chuva e Safety Car em pista (3.9)
 - 2026-12-20 · [#127](https://github.com/DiogoMonteiroHN/DrivingAI/pull/127) — EM-CURSO: contadores e sino ligados (pedido da sessão de design feito)
@@ -186,5 +188,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#93](https://github.com/DiogoMonteiroHN/DrivingAI/pull/93) — EM-CURSO: tarefa 5 feita (#89), ids e pedido do limite de 3,0 s; textos-app: respostas por voz iguais ao catálogo, modos EN
 - 2026-12-20 · [#92](https://github.com/DiogoMonteiroHN/DrivingAI/pull/92) — EM-CURSO: amostras das vozes para a clonagem e a comparação; textos da escolha de língua
 - 2026-12-20 · [#89](https://github.com/DiogoMonteiroHN/DrivingAI/pull/89) — Vozes: frase do cansaço e respostas aos pedidos por voz nas 4 línguas (tarefa 5)
-- 2026-12-20 · [#91](https://github.com/DiogoMonteiroHN/DrivingAI/pull/91) — Progresso: 3.8, 3.10, 3.11 e 6.6 (20/12, 16:20)
-- 2026-12-20 · [#88](https://github.com/DiogoMonteiroHN/DrivingAI/pull/88) — Voz da ElevenLabs para o que não é tempo real

@@ -56,6 +56,40 @@
 | atacar / defender | ataca / defende o interior | ataca / defende por dentro | ataca / defiende el interior | push / defend the inside |
 | poupar pneus | poupa os pneus | economiza os pneus | cuida los neumáticos | look after the tyres |
 
+## Termos do produto (site e app)
+
+Fixados nas revisões de 20/12/2026 (textos do site em `web/src/i18n/dictionaries/` e da app em
+[`textos-app.md`](textos-app.md)). Usar sempre o mesmo termo em todo o produto.
+
+| Conceito | PT-PT | PT-BR | ES-ES | EN-GB |
+|---|---|---|---|---|
+| microssetores | microssetores | microssetores | microsectores | mini-sectors |
+| volta ideal | volta ideal | volta ideal | vuelta ideal | ideal lap |
+| consistência (das voltas) | consistência | consistência | regularidad | consistency |
+| condição (seco, chuva…) | condição | condição | condición | conditions |
+| pista (na interface) | pista | pista | circuito | track |
+| curva (na interface) | curva {n} / C{n} | curva {n} / C{n} | curva {n} / C{n} | Turn {n} / T{n} |
+| ligar / desligar o PC da conta | ligar / desligar | conectar / desconectar | vincular / desvincular | link / unlink |
+| volta válida / anulada | válida / inválida (o jogo anulou-a) | válida / inválida | válida / no válida | valid / invalid (deleted by the game) |
+| diferença para a melhor | dif. para a melhor; margem | dif. para a melhor; margem | dif. con la mejor; margen | gap to best; gap |
+| tipos de sessão | treino, qualificação, sprint, corrida, contrarrelógio | treino, classificação, sprint, corrida, contra o relógio | libres, clasificación, sprint, carrera, contrarreloj | practice, qualifying, sprint, race, time trial |
+| modos de condução | qualificação, corrida, poupar pneus, poupar combustível, atacar, defender | classificação, corrida, economizar pneus, economizar combustível, atacar, defender | clasificación, carrera, cuidar los neumáticos, ahorrar combustible, atacar, defender | qualifying, race, tyre saving, fuel saving, attack, defend |
+| linha de meta | linha de meta | linha de chegada | línea de meta | start/finish line |
+| verificação em dois passos | verificação em dois passos | verificação em duas etapas | verificación en dos pasos | two-step verification |
+| cloud | cloud | nuvem | nube | cloud |
+| app (género) | a app | o app | la app | the app |
+| ecrã ao vivo | ecrã ao vivo | tela ao vivo | pantalla en directo | live screen |
+| verificação do PC | verificação do PC | verificação do PC | comprobación del PC | PC check |
+| reportar um problema | reportar problema | relatar problema | informar de un problema | report a problem |
+| equipa / licença | equipa / licença | equipe / licença | equipo / licencia | team / licence |
+| em breve / em preparação | em breve / em preparação | em breve / em preparação | próximamente / en preparación | coming soon / in progress |
+
+Regras de escrita do produto:
+- PT-PT segue o Acordo Ortográfico: "microssetores", "contrarrelógio" (o código ainda tem "contra-relógio" em alguns sítios).
+- Decimais com vírgula em PT-PT, PT-BR e ES-ES ("0,300 s"); ponto em EN-GB ("0.300 s"). Percentagens: "80 %" em PT-PT e ES-ES, "80%" em PT-BR e EN-GB.
+- EN-GB com ortografia britânica: licence, tyre, kerb, recognise. "Turn" com maiúscula antes do número.
+- Nunca prometer o que o produto ainda não faz: o que falta diz-se "em preparação" (ver `docs/novidades/`).
+
 ## Como escrever as frases
 - Curtas, com número, uma ideia por frase; a travagem sempre pelas placas.
 - Números **por extenso** no texto que vai para a voz (o TTS lê "16" à brasileira se não for).
