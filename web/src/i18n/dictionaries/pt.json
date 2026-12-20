@@ -161,6 +161,7 @@
       "sessoes": "Sessões",
       "progresso": "Progresso",
       "equipa": "Equipa",
+      "licenca": "Licença",
       "pcs": "PCs",
       "ligar": "Ligar um PC"
     },
@@ -219,6 +220,39 @@
       "tu": "tu",
       "nota": "Só voltas válidas com o tempo oficial do jogo. Períodos em hora UTC (semanas de segunda a domingo); a data de cada sessão é a hora a que chegou à cloud.",
       "incompleta": "A lista é grande demais e está incompleta: escolhe um período mais curto."
+    },
+    "licenca": {
+      "titulo": "A minha licença",
+      "erro": "Não foi possível mostrar a tua licença. Tenta outra vez.",
+      "semLicenca": "Ainda não tens licença. Começas no Kart: a licença é calculada a partir das corridas que gravas com o LapsMate.",
+      "nivelAtual": "O teu nível",
+      "pontos": "Pontos",
+      "seguranca": "Segurança",
+      "ritmo": "Ritmo",
+      "consistencia": "Consistência",
+      "corridasLimpas": "Corridas limpas",
+      "semDados": "sem dados ainda",
+      "paraSubir": "Para chegares a {nivel}:",
+      "faltaPontos": "faltam {n} pontos",
+      "faltaSeguranca": "faltam {n} de segurança",
+      "faltaKm": "faltam km de corrida para medir a segurança",
+      "faltaCorridas": "faltam {n} corridas limpas",
+      "quaseLa": "tens tudo: sobes na próxima atualização",
+      "topo": "Estás no topo da escada.",
+      "escada": "A escada",
+      "nivel": "Nível",
+      "segurancaMin": "Segurança mínima",
+      "tuEstas": "estás aqui",
+      "niveis": {
+        "kart": "Kart",
+        "iniciacao": "Iniciação",
+        "nacional": "Nacional",
+        "internacional-c": "Internacional C",
+        "internacional-b": "Internacional B",
+        "internacional-a": "Internacional A",
+        "elite": "Licença Elite"
+      },
+      "nota": "Valores provisórios: os pontos e os requisitos vão ser afinados durante o beta. A licença é privada até a pores pública no teu perfil. Conta só o que gravas com o LapsMate."
     }
   }
 }
