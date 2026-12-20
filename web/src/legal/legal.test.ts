@@ -27,6 +27,6 @@ test("as 4 línguas têm as mesmas secções, sem campos desconhecidos", () => {
       assert.ok([...CAMPOS_EMPRESA, "VERSAO"].includes(m[1]), `campo desconhecido {${m[1]}} em ${l}`);
     }
     // Nada do que não existe: palavra-passe/password só para dizer que não há.
-    assert.doesNotMatch(tudo, /Stripe|Google Analytics|Meta Pixel|DrivingAI/, `promessas antigas em ${l}`);
+    assert.doesNotMatch(tudo, /Google Analytics|Meta Pixel|DrivingAI/, `promessas antigas em ${l}`);
   }
 });

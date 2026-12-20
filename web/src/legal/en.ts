@@ -166,6 +166,7 @@ export const en: TextosLegais = {
             "ViaCEP: receives only the CEP, to validate addresses in Brazil.",
             "Anthropic: generates the debrief replies; it receives the session data, decisions from earlier debriefs at the same track, the status of your training programmes (with dates) and the conversation, without your name or email.",
             "ElevenLabs: generates the engineer's voice (on paid plans); it receives only the text to be spoken.",
+            "Stripe: handles subscription payments (for now in test mode only, with no charges); it receives your email, country and what you enter at checkout (name, billing address, card and your tax number, if you enter one). We never see your card number: we only keep the plan, its status, the dates and Stripe's identifiers.",
             "Your browser's provider (for example, Google in Chrome), if you use the microphone in the debrief: your browser turns your voice into text and may send it to its provider. We only receive the text you choose to send.",
           ],
           "Some of these providers may process data outside the European Economic Area; in those cases the safeguards set out in the GDPR apply (adequacy decisions or standard contractual clauses). [TO BE CONFIRMED: data processing agreement and safeguards for each provider.]",

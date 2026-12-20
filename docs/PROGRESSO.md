@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**19 de 63 passos feitos** · 33 em curso · 11 por fazer · progresso médio **70%** (média simples: todos os passos pesam o mesmo).
+**19 de 63 passos feitos** · 33 em curso · 11 por fazer · progresso médio **71%** (média simples: todos os passos pesam o mesmo).
 
-`██████████████░░░░░░` 70%
+`██████████████░░░░░░` 71%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -18,7 +18,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 83% |
 | 2 · Cloud e painel | 4/8 | `█████████░` 93% |
 | 3 · Engenheiro com IA | 0/14 | `██████░░░░` 59% |
-| 4 · Venda | 0/10 | `█████░░░░░` 50% |
+| 4 · Venda | 0/10 | `██████░░░░` 56% |
 | 5 · Mais jogos | 0/4 | `░░░░░░░░░░` 0% |
 | 6 · Línguas e vozes | 1/7 | `█████████░` 87% |
 
@@ -43,14 +43,14 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Resumo por voz no fim da sessão** (95%) — Resumo por voz no fim da sessão (#71, #77) dito com a ElevenLabs nos planos pagos (#88; voz do Windows no grátis ou sem rede). Falta: o Diogo escolher as vozes da ElevenLabs e configurar a chave no servidor
 - 🔄 **Cansaço e concentração** (92%) — Sugestão de pausa (#82); variação dita entre 0,3 e 3,0 s (#102), com as gravações nas 4 línguas (#103). "Em ritmo": não interrompe com conselhos pequenos (#163). Microsetores e pontos de travagem mais irregulares, com a frase gravada sem número (#185). Falta: saídas de pista; afinar os limites com sessões reais
 - 🔄 **Plano de corrida antes de começar** (80%) — Plano de corrida antes da partida (#151): voltas, janela de paragem do jogo, previsão de chuva com plano B e temperatura da pista; dito parado na grelha, cortado se a partida começar. Em pista (#189): janela aberta, última volta da janela, Safety Car e chuva (intermédios), com as frases gravadas nas 4 línguas (#183). Falta: desgaste dos treinos, combustível; confirmar no jogo a janela depois de uma paragem
-- 🔄 **Stripe; faturação; Super Admin** (10%) — Super Admin criado (o Diogo, com 2FA) pela página de arranque, que se fecha sozinha (#96). Falta: Stripe; faturação; validação fiscal na compra
+- 🔄 **Stripe; faturação; Super Admin** (40%) — Super Admin criado (#96). Pagamentos com o Stripe em modo de teste: página O meu plano, Checkout e portal, webhook assinado e idempotente como única fonte do plano (4.1). Falta: o Diogo configurar o Stripe; preços; faturação certificada; validação fiscal; página das anomalias no Super Admin
 - 🔄 **Site de vendas (4 línguas; claro/escuro; cookies; pixels)** (70%) — Publicado na Vercel ligado ao Supabase; entrar, 2FA, registo, ligar o PC; design novo em todas as páginas da conta e do Super Admin pela sessão de design: Hub, Sessões, Progresso, Equipa, Licença, Desafios, PCs, Voz, Relatórios e detalhe da sessão (#113, #116, #137, #141–#144); sino e novidades; cartão público da licença (#158); biblioteca de setups com partilhar, copiar e avaliar (#169, #178). Falta: domínio; preços; páginas legais; cookies e pixels
 - 🔄 **Convites e cartões para partilhar** (50%) — Link de convite por piloto, registo de quem convidou (só a contagem é visível) e cartão da licença em 4:5 e 9:16 com o link. Falta: recompensas (com os pagamentos), QR, cartões de feitos
 - 🔄 **Página pública: classificações e setups** (60%) — Página do piloto com o que ele escolhe (melhor/última volta, datas, licença, país, pistas), classificações por jogo, pista e condição; biblioteca de setups já existia (#169, #178). Falta: verificar os tempos; filtros por nível e carro; evolução do mês
 - 🔄 **Páginas legais automáticas** (80%) — Termos, Privacidade e Cookies nas 4 línguas, escritos a partir do que o produto faz hoje, com aceitação no registo (#193); dados da empresa no Super Admin preenchem as páginas (#195). Falta: o Diogo preencher os dados da empresa; revisão por um jurista; contratos com os prestadores
 - 🔄 **Campeonatos por país e entre países** (85%) — No main (#235) e migração 20261220009100 aplicada e conferida (pg_cron das rondas agendado): campeonatos por país e entre países no painel, seleções, rondas que fecham, Super Admin. Falta: campeonatos por região; prémios (com 4.1); ver no browser com dados
 - 🔄 **Desafio semanal da comunidade** (85%) — No main (#221) e migração 20261220009000 aplicada e conferida: desafio da semana no painel, classificação por país e licença (só quem entra), resumo e cartão da semana passada, Super Admin. Falta: briefing por voz do engenheiro; prémios (com 4.1); ver no browser com dados
-- 🔄 **Avaliação após 30 dias (testemunhos verdadeiros)** (60%) — Código feito e revisto (PR #236): pedido a todos aos 30 dias no painel, negativas contam, números calculados pela base de dados, consentimento à parte, Super Admin. Falta: merge e migração 20261220009200; ecrã na app do Windows; publicar no site (com a política de privacidade)
+- 🔄 **Avaliação após 30 dias (testemunhos verdadeiros)** (85%) — No main (#236) e migração 20261220009200 aplicada e conferida (md5 das funções, RLS, grants): pedido a todos aos 30 dias no painel, negativas contam, números calculados pela base de dados, consentimento à parte, Super Admin. Falta: ecrã na app do Windows; publicar no site (com a política de privacidade); ver no browser com dados
 - 🔄 **Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB)** (80%) — Glossário de corrida e rádio para PT-PT, PT-BR, ES-ES e EN-GB, e termos do produto (site e app) com regras de escrita (docs/localizacao/glossario-corrida.md). Falta: revisão por um nativo de cada país
 - 🔄 **Vozes PT-BR (engenheiro brasileiro)** (95%) — 1200/1200 frases PT-BR (inclui o resumo do fim da sessão como reserva sem internet (#149), a frase do cansaço e 8 respostas aos pedidos por voz, #89) (+3 do plano de corrida em pista, #183) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Brasil
 - 🔄 **Vozes ES-ES (engenheiro de Espanha)** (95%) — 1200/1200 frases ES-ES (inclui o resumo do fim da sessão como reserva sem internet (#149), a frase do cansaço e 8 respostas aos pedidos por voz, #89) (+3 do plano de corrida em pista, #183) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo de Espanha. A app já usa esta voz em pista, só com frases gravadas (#206); falta pôr a biblioteca no instalador (sem ela a app usa PT-PT)
@@ -124,7 +124,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 | | Passo | O quê | % | Notas / o que falta |
 |---|---|---|---|---|
-| 🔄 | 1 | Stripe; faturação; Super Admin | 10 | Super Admin criado (o Diogo, com 2FA) pela página de arranque, que se fecha sozinha (#96). Falta: Stripe; faturação; validação fiscal na compra |
+| 🔄 | 1 | Stripe; faturação; Super Admin | 40 | Super Admin criado (#96). Pagamentos com o Stripe em modo de teste: página O meu plano, Checkout e portal, webhook assinado e idempotente como única fonte do plano (4.1). Falta: o Diogo configurar o Stripe; preços; faturação certificada; validação fiscal; página das anomalias no Super Admin |
 | 🔄 | 2 | Site de vendas (4 línguas; claro/escuro; cookies; pixels) | 70 | Publicado na Vercel ligado ao Supabase; entrar, 2FA, registo, ligar o PC; design novo em todas as páginas da conta e do Super Admin pela sessão de design: Hub, Sessões, Progresso, Equipa, Licença, Desafios, PCs, Voz, Relatórios e detalhe da sessão (#113, #116, #137, #141–#144); sino e novidades; cartão público da licença (#158); biblioteca de setups com partilhar, copiar e avaliar (#169, #178). Falta: domínio; preços; páginas legais; cookies e pixels |
 | 🔄 | 3 | Convites e cartões para partilhar | 50 | Link de convite por piloto, registo de quem convidou (só a contagem é visível) e cartão da licença em 4:5 e 9:16 com o link. Falta: recompensas (com os pagamentos), QR, cartões de feitos |
 | ⬜ | 4 | Plano Equipa | 0 |  |
@@ -133,7 +133,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | ⬜ | 7 | Beta fechada com pilotos | 0 |  |
 | 🔄 | 8 | Campeonatos por país e entre países | 85 | No main (#235) e migração 20261220009100 aplicada e conferida (pg_cron das rondas agendado): campeonatos por país e entre países no painel, seleções, rondas que fecham, Super Admin. Falta: campeonatos por região; prémios (com 4.1); ver no browser com dados |
 | 🔄 | 9 | Desafio semanal da comunidade | 85 | No main (#221) e migração 20261220009000 aplicada e conferida: desafio da semana no painel, classificação por país e licença (só quem entra), resumo e cartão da semana passada, Super Admin. Falta: briefing por voz do engenheiro; prémios (com 4.1); ver no browser com dados |
-| 🔄 | 10 | Avaliação após 30 dias (testemunhos verdadeiros) | 60 | Código feito e revisto (PR #236): pedido a todos aos 30 dias no painel, negativas contam, números calculados pela base de dados, consentimento à parte, Super Admin. Falta: merge e migração 20261220009200; ecrã na app do Windows; publicar no site (com a política de privacidade) |
+| 🔄 | 10 | Avaliação após 30 dias (testemunhos verdadeiros) | 85 | No main (#236) e migração 20261220009200 aplicada e conferida (md5 das funções, RLS, grants): pedido a todos aos 30 dias no painel, negativas contam, números calculados pela base de dados, consentimento à parte, Super Admin. Falta: ecrã na app do Windows; publicar no site (com a política de privacidade); ver no browser com dados |
 
 ## 5 · Mais jogos
 
@@ -158,6 +158,9 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-20 · [#224](https://github.com/DiogoMonteiroHN/DrivingAI/pull/224) — EM-CURSO: Conta A marca 3.12 (a seguir 3.14 e 3.6)
+- 2026-12-20 · [#227](https://github.com/DiogoMonteiroHN/DrivingAI/pull/227) — 4.1: pagamentos com o Stripe (só modo de teste)
+- 2026-12-20 · [#236](https://github.com/DiogoMonteiroHN/DrivingAI/pull/236) — 4.10: avaliação após 30 dias (testemunhos verdadeiros)
 - 2026-12-20 · [#235](https://github.com/DiogoMonteiroHN/DrivingAI/pull/235) — 4.8: campeonatos por país e entre países
 - 2026-12-20 · [#234](https://github.com/DiogoMonteiroHN/DrivingAI/pull/234) — EM-CURSO: Conta A marca 5.2 ACC
 - 2026-12-20 · [#233](https://github.com/DiogoMonteiroHN/DrivingAI/pull/233) — ESTADO: publicar a função setup-engenheiro (3.2) quando os pagamentos estiverem ativos
@@ -195,6 +198,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#195](https://github.com/DiogoMonteiroHN/DrivingAI/pull/195) — Dados da empresa no Super Admin preenchem as páginas legais (4.6, parte 2)
 - 2026-12-20 · [#197](https://github.com/DiogoMonteiroHN/DrivingAI/pull/197) — EM-CURSO: fila da Conta A (privacidade dos setups, licença, voz ES/EN, 3.1, 3.2)
 - 2026-12-20 · [#196](https://github.com/DiogoMonteiroHN/DrivingAI/pull/196) — Biblioteca: '1 avaliação' no singular e erro próprio ao retirar a avaliação (pedido da Conta B, #192)
-- 2026-12-20 · [#193](https://github.com/DiogoMonteiroHN/DrivingAI/pull/193) — Páginas legais nas 4 línguas e aceitação no registo (4.6, parte 1)
-- 2026-12-20 · [#194](https://github.com/DiogoMonteiroHN/DrivingAI/pull/194) — Progresso: 3.11 (#185) e 3.13 em pista (#189); ESTADO: migrações da biblioteca aplicadas pelo Diogo; EM-CURSO
-- 2026-12-20 · [#189](https://github.com/DiogoMonteiroHN/DrivingAI/pull/189) — Plano de corrida em pista: janela, Safety Car e chuva (3.13)

@@ -719,6 +719,78 @@
       "tentarOutraVez": "Try again",
       "foraMorada": "You're not scoring: your address is no longer in the country you joined this championship with. Points from rounds already closed stay.",
       "rondaLugares": "Once the round has closed, positions don't change: if a number is missing, it belonged to a driver who left the championship."
+    },
+    "avaliacao": {
+      "titulo": "Rate LapsMate",
+      "texto": "You've been using LapsMate for more than 30 days. Tell us what you think, good or bad: every review counts towards the average, and you don't gain or lose anything by reviewing.",
+      "aindaNao": "We ask for your review 30 days after your first uploaded session. It's not time yet.",
+      "erro": "We couldn't show your review. Please try again.",
+      "obrigado": "Thank you. Your review has been saved; you can change it here whenever you like.",
+      "erroEstrelas": "Choose 1 to 5 stars (the comment can be up to 500 characters).",
+      "erroGuardar": "We couldn't save it. Please try again.",
+      "osTeusNumeros": "Your numbers",
+      "melhoria": "{pista}: in your first week, your best lap was {antes}; your best ever is {agora} (−{s} s).",
+      "melhoriaNota": "Worked out from the valid laps the app sent, at the game, track, car and conditions you've driven most. Laps changed after being sent don't count.",
+      "avaliar": "Your review",
+      "mudar": "Change your review",
+      "estrelas": "How many stars do you give LapsMate?",
+      "estrelaUm": "1 star",
+      "estrelasN": "{n} stars",
+      "estrelasAjuda": "1 = very bad, 5 = very good.",
+      "frase": "A comment (optional)",
+      "mostrar": "I agree that this review may appear on the LapsMate website, with my public name, the stars, the comment and my numbers. I can withdraw this permission whenever I like.",
+      "regras": "Without this box, your review only counts towards the average. Publishing reviews on the website is in preparation.",
+      "enviar": "Send review",
+      "agoraNao": "Not now",
+      "pedidoTitulo": "How's it going?",
+      "pedidoTexto": "You've been using LapsMate for more than 30 days. Would you give us your review? It takes a minute, and it can be negative.",
+      "pedidoBotao": "Review"
+    },
+    "plano": {
+      "titulo": "My plan",
+      "atual": "Current plan",
+      "modoTeste": "Payments in test mode: no card is charged.",
+      "pagamentoOk": "If you completed the payment, your plan changes as soon as Stripe confirms it (usually within seconds).",
+      "pagamentoCancelado": "Payment cancelled. Nothing was charged.",
+      "nomes": {
+        "gratis": "Free",
+        "pro": "Pro",
+        "equipa": "Team"
+      },
+      "estados": {
+        "ativa": "Active",
+        "teste": "On trial",
+        "pagamento_falhou": "Payment overdue: update your card",
+        "cancelada": "Cancelled"
+      },
+      "periodos": {
+        "mensal": "monthly",
+        "anual": "yearly"
+      },
+      "renovaEm": "Renews on {data}.",
+      "acabaEm": "Ends on {data} and won't renew.",
+      "gerir": "Manage subscription",
+      "proTexto": "What Pro adds to the free plan:",
+      "proVoz": "your engineer's voice generated on the fly (ElevenLabs), on top of the recorded phrases;",
+      "proDebrief": "the debrief as a conversation with your engineer after each session.",
+      "emPreparacao": "Payments are still being set up.",
+      "precoNoPagamento": "The price, taxes and renewal are shown on the next step, before you pay.",
+      "assinar": {
+        "mensal": "Subscribe to Pro (monthly)",
+        "anual": "Subscribe to Pro (yearly)"
+      },
+      "equipaEmBreve": "The Team plan is coming soon.",
+      "erros": {
+        "em_preparacao": "Payments are still being set up.",
+        "ja_tem": "You already have a subscription in progress.",
+        "pais": "We don't sell in the country of your address yet.",
+        "sem_cliente": "You don't have any payments to manage yet.",
+        "muitas": "Too many requests. Try again in an hour.",
+        "sessao": "Your session has ended. Sign in again.",
+        "falhou": "We couldn't open the payment. Try again later.",
+        "perfil": "To pay you need to finish signing up (profile and address).",
+        "falhouPortal": "We couldn't open subscription management. Try again later."
+      }
     }
   },
   "painel": {
@@ -745,7 +817,8 @@
       "licenca": "Licence",
       "equipa": "Team",
       "pcs": "My PCs",
-      "admin": "Super Admin"
+      "admin": "Super Admin",
+      "plano": "My plan"
     },
     "paginas": {
       "sessoes": "All sessions",
@@ -771,7 +844,10 @@
       "desafioSemanal": "Weekly challenge",
       "desafiosSemanais": "Weekly challenges",
       "campeonatos": "Championships",
-      "campeonatosAdmin": "Championships"
+      "campeonatosAdmin": "Championships",
+      "avaliacao": "Rate LapsMate",
+      "avaliacoes": "Reviews",
+      "plano": "My plan"
     },
     "planos": {
       "gratis": "Free plan",

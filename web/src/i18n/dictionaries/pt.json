@@ -719,6 +719,78 @@
       "tentarOutraVez": "Tentar outra vez",
       "foraMorada": "Não estás a pontuar: a tua morada já não é do país com que entraste neste campeonato. Os pontos das rondas já fechadas ficam.",
       "rondaLugares": "Depois de a ronda fechar, os lugares não mudam: se faltar um número, é de um piloto que saiu do campeonato."
+    },
+    "avaliacao": {
+      "titulo": "Avaliar o LapsMate",
+      "texto": "Já usas o LapsMate há mais de 30 dias. Diz-nos o que achas, bom ou mau: todas as avaliações contam para a média, e não ganhas nem perdes nada por avaliar.",
+      "aindaNao": "Pedimos a tua avaliação 30 dias depois da tua primeira sessão enviada. Ainda não chegou a altura.",
+      "erro": "Não foi possível mostrar a avaliação. Tenta outra vez.",
+      "obrigado": "Obrigado. A tua avaliação ficou guardada; podes mudá-la aqui quando quiseres.",
+      "erroEstrelas": "Escolhe de 1 a 5 estrelas (a frase pode ter até 500 caracteres).",
+      "erroGuardar": "Não foi possível guardar. Tenta outra vez.",
+      "osTeusNumeros": "Os teus números",
+      "melhoria": "{pista}: na primeira semana, a tua melhor volta foi {antes}; a tua melhor de sempre é {agora} (−{s} s).",
+      "melhoriaNota": "Calculado a partir das voltas válidas que a app enviou, no jogo, pista, carro e condições onde mais andaste. Voltas mudadas depois de enviadas não contam.",
+      "avaliar": "A tua avaliação",
+      "mudar": "Mudar a tua avaliação",
+      "estrelas": "Quantas estrelas dás ao LapsMate?",
+      "estrelaUm": "1 estrela",
+      "estrelasN": "{n} estrelas",
+      "estrelasAjuda": "1 = muito mau, 5 = muito bom.",
+      "frase": "Uma frase (opcional)",
+      "mostrar": "Aceito que esta avaliação apareça no site do LapsMate, com o meu nome público, as estrelas, a frase e os meus números. Posso tirar esta autorização quando quiser.",
+      "regras": "Sem esta caixa, a tua avaliação só conta para a média. Publicar avaliações no site está em preparação.",
+      "enviar": "Enviar avaliação",
+      "agoraNao": "Agora não",
+      "pedidoTitulo": "Como está a correr?",
+      "pedidoTexto": "Já usas o LapsMate há mais de 30 dias. Dás-nos a tua avaliação? Demora um minuto, e pode ser negativa.",
+      "pedidoBotao": "Avaliar"
+    },
+    "plano": {
+      "titulo": "O meu plano",
+      "atual": "Plano atual",
+      "modoTeste": "Pagamentos em modo de teste: nenhum cartão é cobrado.",
+      "pagamentoOk": "Se concluíste o pagamento, o plano muda assim que o Stripe o confirmar (normalmente em segundos).",
+      "pagamentoCancelado": "Pagamento cancelado. Nada foi cobrado.",
+      "nomes": {
+        "gratis": "Grátis",
+        "pro": "Pro",
+        "equipa": "Equipa"
+      },
+      "estados": {
+        "ativa": "Ativo",
+        "teste": "Em período de teste",
+        "pagamento_falhou": "Pagamento em falta: atualiza o cartão",
+        "cancelada": "Cancelado"
+      },
+      "periodos": {
+        "mensal": "mensal",
+        "anual": "anual"
+      },
+      "renovaEm": "Renova a {data}.",
+      "acabaEm": "Termina a {data} e não renova.",
+      "gerir": "Gerir subscrição",
+      "proTexto": "O que o Pro acrescenta ao plano grátis:",
+      "proVoz": "a voz do engenheiro gerada na hora (ElevenLabs), além das frases gravadas;",
+      "proDebrief": "o debrief por conversa com o engenheiro depois de cada sessão.",
+      "emPreparacao": "Os pagamentos ainda estão em preparação.",
+      "precoNoPagamento": "O preço, os impostos e a renovação aparecem no passo seguinte, antes de pagares.",
+      "assinar": {
+        "mensal": "Assinar o Pro (mensal)",
+        "anual": "Assinar o Pro (anual)"
+      },
+      "equipaEmBreve": "O plano Equipa chega em breve.",
+      "erros": {
+        "em_preparacao": "Os pagamentos ainda estão em preparação.",
+        "ja_tem": "Já tens uma subscrição em curso.",
+        "pais": "Ainda não vendemos no país da tua morada.",
+        "sem_cliente": "Ainda não tens nenhum pagamento para gerir.",
+        "muitas": "Demasiados pedidos. Tenta daqui a uma hora.",
+        "sessao": "A sessão terminou. Entra outra vez.",
+        "falhou": "Não foi possível abrir o pagamento. Tenta mais tarde.",
+        "perfil": "Para pagar precisas de acabar o registo (perfil e morada).",
+        "falhouPortal": "Não foi possível abrir a gestão da subscrição. Tenta mais tarde."
+      }
     }
   },
   "painel": {
@@ -745,7 +817,8 @@
       "licenca": "Licença",
       "equipa": "Equipa",
       "pcs": "Os meus PCs",
-      "admin": "Super Admin"
+      "admin": "Super Admin",
+      "plano": "O meu plano"
     },
     "paginas": {
       "sessoes": "Todas as sessões",
@@ -771,7 +844,10 @@
       "desafioSemanal": "Desafio semanal",
       "desafiosSemanais": "Desafios semanais",
       "campeonatos": "Campeonatos",
-      "campeonatosAdmin": "Campeonatos"
+      "campeonatosAdmin": "Campeonatos",
+      "avaliacao": "Avaliar o LapsMate",
+      "avaliacoes": "Avaliações",
+      "plano": "O meu plano"
     },
     "planos": {
       "gratis": "Plano grátis",
