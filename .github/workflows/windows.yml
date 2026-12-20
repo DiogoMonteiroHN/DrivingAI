@@ -72,7 +72,14 @@ jobs:
         run: rustup show active-toolchain || rustup toolchain install
       - run: cargo fmt --all -- --check
       - run: cargo clippy --all-targets -- -D warnings
+      # O tauri-cli demora ~10 min a compilar: guarda-se o executável (por versão).
+      - uses: actions/cache@v4
+        id: tauri-cli
+        with:
+          path: ~/.cargo/bin/cargo-tauri.exe
+          key: tauri-cli-2.13.1-${{ runner.os }}
       - name: Tauri CLI
+        if: steps.tauri-cli.outputs.cache-hit != 'true'
         run: cargo install tauri-cli --version "=2.13.1" --locked
       - name: Instalador (NSIS)
         run: cargo tauri build --bundles nsis
