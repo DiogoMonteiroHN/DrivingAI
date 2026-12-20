@@ -65,3 +65,11 @@ export function rotuloPista(p: string, modelo: string, lang = "en", jogo = "f1-2
   const id = Number(m[1]);
   return nomePista(id, lang, jogo) ?? modelo.replace("{id}", String(id));
 }
+
+/** As pistas do F1 25 com nome, por ordem alfabética na língua do site (para filtros). */
+export function pistasF1(lang = "en"): { id: number; nome: string }[] {
+  return Object.keys(F1_25)
+    .map(Number)
+    .map((id) => ({ id, nome: nomePista(id, lang) ?? String(id) }))
+    .sort((a, b) => a.nome.localeCompare(b.nome));
+}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nomePista, rotuloPista } from "./pistas.ts";
+import { nomePista, pistasF1, rotuloPista } from "./pistas.ts";
 
 test("nomes da tabela oficial da EA", () => {
   assert.equal(nomePista(0), "Melbourne");
@@ -31,4 +31,11 @@ test("rótulo: nome, modelo com o id, ou o texto como veio", () => {
   assert.equal(rotuloPista("pista:8", "Pista n.º {id}", "pt"), "Pista n.º 8");
   assert.equal(rotuloPista("Spa", "Pista n.º {id}", "pt"), "Spa");
   assert.equal(rotuloPista("pista:7x", "Pista n.º {id}", "pt"), "pista:7x");
+});
+
+test("lista das pistas para filtros", () => {
+  const l = pistasF1("pt");
+  assert.equal(l.length, 28);
+  assert.equal(l[0].nome, "Abu Dhabi");
+  assert.ok(l.some((p) => p.id === 16 && p.nome === "Brasil"));
 });
