@@ -1,0 +1,74 @@
+// node --experimental-strip-types --test supabase/functions/_shared/resumo.test.ts
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { eventosDoResumo, type Guardado, licencaDe, MAX_POSITIVOS_DIA, type Resumo, validarResumo } from "./resumo.ts";
+
+const limpo: Resumo = {
+  km: 60,
+  incidentes: 0,
+  contactos: 0,
+  saidas_pista: 0,
+  acidentes_causados: 0,
+  penalizacoes: 0,
+  voltas_apagadas: 0,
+  adversarios: 19,
+  terminou: true,
+};
+
+test("validação: aceita o normal, recusa o impossível (sem corrigir em silêncio)", () => {
+  assert.deepEqual(validarResumo(limpo), limpo);
+  assert.equal(validarResumo({ ...limpo, km: -1 }), null);
+  assert.equal(validarResumo({ ...limpo, km: 5_000 }), null);
+  assert.equal(validarResumo({ ...limpo, contactos: 1.5 }), null);
+  assert.equal(validarResumo({ ...limpo, contactos: "2" }), null);
+  assert.equal(validarResumo({ ...limpo, adversarios: 99 }), null);
+  assert.equal(validarResumo({ ...limpo, terminou: "sim" }), null);
+  assert.equal(validarResumo({ ...limpo, km: Number.NaN }), null);
+  assert.equal(validarResumo([limpo]), null);
+  assert.equal(validarResumo(null), null);
+  const { contactos: _c, ...sem } = limpo;
+  assert.equal(validarResumo(sem), null, "campo em falta");
+});
+
+test("eventos: corrida limpa só com distância, adversários e sem toques", () => {
+  const corrida = { tipo: "corrida", voltas_validas: 20 };
+  assert.deepEqual(eventosDoResumo(limpo, corrida), ["corrida_limpa"]);
+  assert.deepEqual(eventosDoResumo({ ...limpo, km: 5 }, corrida), [], "curta demais");
+  assert.deepEqual(eventosDoResumo({ ...limpo, adversarios: 0 }, corrida), [], "a solo");
+  assert.deepEqual(eventosDoResumo({ ...limpo, terminou: false }, corrida), [], "não terminou");
+  assert.deepEqual(eventosDoResumo({ ...limpo, contactos: 2 }, corrida), ["contacto", "contacto"]);
+  assert.equal(eventosDoResumo({ ...limpo, contactos: 400 }, corrida).length, 10, "teto por sessão");
+  // Treino: conta pelas voltas válidas que o servidor tem, não pelo que a app diz.
+  assert.deepEqual(eventosDoResumo(limpo, { tipo: "treino", voltas_validas: 5 }), ["treino_cumprido"]);
+  assert.deepEqual(eventosDoResumo(limpo, { tipo: "treino", voltas_validas: 4 }), []);
+});
+
+const dia = (d: string, tipo: string, eventos: string[], extra: Partial<Guardado> = {}): Guardado => ({
+  dia: d, tipo, km: 60, incidentes: 0, contactos: 0, saidas_pista: 0, acidentes_causados: 0, penalizacoes: 0,
+  eventos, ...extra,
+});
+
+test("licença: limite diário de pontos positivos; negativos contam sempre; nunca abaixo de 0", () => {
+  const muitas = Array.from({ length: 10 }, () => dia("2026-12-20", "corrida", ["corrida_limpa"]));
+  const l = licencaDe(muitas);
+  assert.equal(l.pontos, MAX_POSITIVOS_DIA, "10 corridas limpas no mesmo dia não dão 100 pontos");
+  assert.equal(l.corridas_limpas, MAX_POSITIVOS_DIA / 10, "só contam as que deram pontos");
+  const comToques = licencaDe([...muitas, dia("2026-12-20", "corrida", ["contacto", "contacto"], { contactos: 2 })]);
+  assert.equal(comToques.pontos, MAX_POSITIVOS_DIA - 8);
+  assert.equal(licencaDe([dia("2026-12-20", "corrida", ["incidente_causado"])]).pontos, 0, "nunca negativo");
+  // Dias diferentes somam.
+  const dias = ["2026-12-18", "2026-12-19", "2026-12-20"].map((d) => dia(d, "corrida", ["corrida_limpa"]));
+  assert.equal(licencaDe(dias).pontos, 30);
+});
+
+test("licença: segurança só com km de corrida; o nível sobe degrau a degrau", () => {
+  const treinos = Array.from({ length: 5 }, (_, i) => dia(`2026-12-1${i}`, "treino", ["treino_cumprido"], { km: 100 }));
+  assert.equal(licencaDe(treinos).seguranca, null, "km de treino não contam");
+  assert.equal(licencaDe(treinos).nivel, "kart");
+  const corridas = Array.from({ length: 6 }, (_, i) => dia(`2026-12-1${i}`, "corrida", ["corrida_limpa"]));
+  const l = licencaDe(corridas);
+  assert.equal(l.seguranca, 100);
+  assert.equal(l.pontos, 60);
+  assert.equal(l.corridas_limpas, 6);
+  assert.equal(l.nivel, "iniciacao");
+});
