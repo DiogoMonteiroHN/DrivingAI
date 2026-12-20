@@ -56,7 +56,7 @@ export default async function Desafios({ params }: PageProps<"/[lang]/conta/desa
         ) : (
           <>
             {topo && (
-              <section aria-labelledby="topo" className="rounded-cartao border border-linha bg-superficie p-5 shadow-cartao">
+              <section aria-labelledby="topo" className="rounded-cartao border border-linha bg-superficie p-4 shadow-cartao sm:p-5">
                 <h2 id="topo" className="text-texto-3">{t.maiorEspaco}</h2>
                 <p className="mt-1 text-xl">
                   {t.frase

@@ -3,6 +3,7 @@ import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
 import { Monitor } from "lucide-react";
+import { COR_MODULO, TRACO } from "../../_painel/icones";
 import { desligarPc } from "./acoes";
 
 type Pc = { id: number; pais: string | null; versao_app: string | null; ligado_em: string };
@@ -61,8 +62,8 @@ export default async function MeusPcs({ params, searchParams }: PageProps<"/[lan
                   return (
                   <li key={pc.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
                     <div className="flex items-center gap-3">
-                      <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-verde/12 text-verde">
-                        <Monitor size={20} strokeWidth={1.75} />
+                      <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full ${COR_MODULO.verde.fundo} ${COR_MODULO.verde.texto}`}>
+                        <Monitor size={20} strokeWidth={TRACO} />
                       </span>
                       <div>
                       <p className="font-titulo text-xl">{t.pc.replace("{data}", quando)}</p>
