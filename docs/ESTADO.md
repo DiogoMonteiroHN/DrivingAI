@@ -99,6 +99,7 @@
 - **Idade mínima para registar:** 16 anos em todo o lado (#159: formulário, função `registo` e restrição na base de dados). Baixar por país (ex.: 13 em Portugal) só depois de confirmado juridicamente.
 - Confirmar a regra da equipa (proposta já no esquema): os colegas veem as sessões e voltas feitas **enquanto equipa** (depois de os dois entrarem), nunca o histórico de antes nem o rádio.
 - Domínio do site: definir `SITE_URL` (hoje o site assume https://lapsmate.com) e `ORIGENS_PERMITIDAS` da função `registar`.
+- **Engenheiro de setup (3.2):** a migração `20261220007600_setup_engenheiro.sql` está aplicada em produção (Conta B, 20/12 23:14). Falta publicar a função quando os pagamentos estiverem ativos (hoje precisa de plano pago): `supabase functions deploy setup-engenheiro --no-verify-jwt` (verifica o JWT por dentro, como as outras). Usa a chave e o modelo do Super Admin → IA do debrief. Depois, testar com a IA real e no F1 25.
 
 - **Páginas legais (4.6):**
   - preencher Super Admin → Dados da empresa: nome legal, NIF, morada da sede, e-mail de contacto, e-mail de privacidade e entidade de resolução alternativa de litígios. Até lá, as páginas mostram `[NOME DA EMPRESA]`, etc.;
