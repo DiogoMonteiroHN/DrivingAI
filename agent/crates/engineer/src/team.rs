@@ -127,9 +127,10 @@ pub struct TeamLine {
 #[derive(Debug, Clone)]
 struct Observation {
     text: String,
-    priority: Priority,
-    at_ms: u64,
     said: bool,
+    /// Quando entregou a última observação importante ou crítica (pode não ser esta: um
+    /// conselho que vem logo a seguir ao aviso não lhe tira o amarelo).
+    attention_ms: Option<u64>,
 }
 
 /// Última observação de cada especialista.
@@ -149,15 +150,23 @@ impl TeamBoard {
         if who == Specialist::Engineer || text.trim().is_empty() {
             return;
         }
-        let obs = Observation {
-            text: text.to_string(),
-            priority,
-            at_ms: now_ms,
-            said: false,
-        };
+        let important = (priority <= Priority::High).then_some(now_ms);
         match self.last.iter_mut().find(|(w, _)| *w == who) {
-            Some((_, o)) => *o = obs,
-            None => self.last.push((who, obs)),
+            Some((_, o)) => {
+                o.text = text.to_string();
+                o.said = false;
+                if important.is_some() {
+                    o.attention_ms = important;
+                }
+            }
+            None => self.last.push((
+                who,
+                Observation {
+                    text: text.to_string(),
+                    said: false,
+                    attention_ms: important,
+                },
+            )),
         }
     }
 
@@ -183,10 +192,12 @@ impl TeamBoard {
             .iter()
             .map(|&who| match self.last.iter().find(|(w, _)| *w == who) {
                 Some((_, o)) => {
-                    // Tempo que volta atrás (flashback, sessão nova) não deixa a atenção
-                    // presa: conta como "agora".
-                    let age = now_ms.saturating_sub(o.at_ms);
-                    let status = if o.priority <= Priority::High && age < ATTENTION_MS {
+                    // Se o tempo voltou atrás (flashback, gravação), a observação importante
+                    // é de uma linha do tempo apagada: deixa de pedir atenção.
+                    let status = if o
+                        .attention_ms
+                        .is_some_and(|t| now_ms >= t && now_ms - t < ATTENTION_MS)
+                    {
                         TeamStatus::Attention
                     } else {
                         TeamStatus::Ok
@@ -300,8 +311,27 @@ mod tests {
         b.said(Specialist::Spotter, "Safety Car.");
         assert!(!b.lines(40_000)[1].said);
 
-        // O tempo volta atrás (flashback): não rebenta e conta como agora.
-        assert_eq!(b.lines(0)[1].status, TeamStatus::Attention);
+        // O tempo volta atrás (flashback): não rebenta e a atenção apagada não fica presa.
+        assert_eq!(b.lines(0)[1].status, TeamStatus::Ok);
+
+        // Um conselho logo a seguir ao aviso não lhe tira o amarelo.
+        b.observe(
+            Specialist::Weather,
+            Priority::High,
+            "Começa a chover.",
+            50_000,
+        );
+        b.observe(
+            Specialist::Weather,
+            Priority::Normal,
+            "Com esta chuva, trava mais cedo.",
+            50_000,
+        );
+        let w = b.lines(51_000)[6].clone();
+        assert_eq!(w.who, Specialist::Weather);
+        assert_eq!(w.status, TeamStatus::Attention);
+        assert_eq!(w.text, "Com esta chuva, trava mais cedo.");
+        assert_eq!(b.lines(50_000 + ATTENTION_MS)[6].status, TeamStatus::Ok);
 
         b.clear();
         assert!(b.lines(0).iter().all(|l| l.status == TeamStatus::Idle));

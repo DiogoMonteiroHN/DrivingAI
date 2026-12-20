@@ -153,6 +153,7 @@
       var r = teamRows[t[0]];
       if (r.li.className !== "i") r.li.className = "i";
       if (r.obs.textContent !== "Sem observações") r.obs.textContent = "Sem observações";
+      if (r.obs.title) r.obs.title = "";
     });
   }
 
