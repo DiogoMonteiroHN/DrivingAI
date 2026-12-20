@@ -265,8 +265,7 @@
       "nenhum": "Todavía no hay vueltas suficientes de los últimos 90 días. Rueda con la app vinculada a tu cuenta y los desafíos aparecerán aquí.",
       "maiorEspaco": "El mayor margen de mejora",
       "frase": "En {pista} estás a {s} s de tu ideal.",
-      "fraseCurva": "Donde más pierdes: curva {n} ({s} s por vuelta, de media).",
-      "decimal": ",",
+      "fraseCurva": "En la sesión más reciente, donde más perdiste fue en la curva {n} ({s} s por vuelta, la mediana).",
       "pista": "Circuito",
       "condicao": "Condición",
       "melhor": "Mejor vuelta",
@@ -275,7 +274,8 @@
       "curva": "Donde más pierdes",
       "curvaPerda": "Curva {n} ({s})",
       "voltas": "Vueltas",
-      "nota": "Últimos 90 días. Vuelta ideal: la suma de tus mejores microsectores medidos. La pérdida en una curva es la media frente a la vuelta de referencia, con al menos 3 vueltas medidas. Solo vueltas válidas con el tiempo oficial del juego."
+      "nota": "Últimos 90 días. Vuelta ideal: la suma de tus mejores microsectores medidos (nunca por encima de la mejor vuelta). La curva donde más pierdes es de la sesión más reciente con al menos 3 vueltas medidas en ella: la mediana frente a tu mejor vuelta de esa sesión hasta ese momento (la numeración de las curvas cambia de una sesión a otra; haz clic para ver la sesión y el mapa). Solo vueltas válidas con el tiempo oficial del juego.",
+      "carro": "Coche"
     }
   }
 }

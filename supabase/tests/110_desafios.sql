@@ -47,6 +47,44 @@ begin
   assert (select curva from public.meus_desafios()) = 3;
   assert (select curva_perda_ms from public.meus_desafios()) = 250;
   assert (select voltas from public.meus_desafios()) = 3;
+  assert (select curva_sessao from public.meus_desafios()) = sid;
+end $$;
+reset role;
+
+-- Outra sessão (mais recente) com a "curva 7": não se junta à 3 da anterior, e passa a ser
+-- a da sessão mais recente. (Criada como servidor, para ter uma hora diferente.)
+insert into public.sessions (id, user_id, jogo, ano_regras, pista, carro, tipo_sessao, condicoes, created_at) values
+  ('00000000-0000-0000-0000-000000000d71', '00000000-0000-0000-0000-0000000000d7', 'f1-25', 2026, 'pista:5', 'f1', 'treino', '{"inicio":"seco"}', now() + interval '1 minute');
+insert into public.laps (id, session_id, user_id, numero, tempo_ms, valida) values
+  ('00000000-0000-0000-0000-000000000d81', '00000000-0000-0000-0000-000000000d71', '00000000-0000-0000-0000-0000000000d7', 1, 91000, true),
+  ('00000000-0000-0000-0000-000000000d82', '00000000-0000-0000-0000-000000000d71', '00000000-0000-0000-0000-0000000000d7', 2, 91100, true),
+  ('00000000-0000-0000-0000-000000000d83', '00000000-0000-0000-0000-000000000d71', '00000000-0000-0000-0000-0000000000d7', 3, 91200, true);
+insert into public.corner_metrics (lap_id, user_id, curva, delta_ms) values
+  ('00000000-0000-0000-0000-000000000d81', '00000000-0000-0000-0000-0000000000d7', 7, 100),
+  ('00000000-0000-0000-0000-000000000d82', '00000000-0000-0000-0000-0000000000d7', 7, 120),
+  ('00000000-0000-0000-0000-000000000d83', '00000000-0000-0000-0000-0000000000d7', 7, 3000);
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d7');
+do $$ begin
+  assert (select curva from public.meus_desafios()) = 7;
+  assert (select curva_sessao from public.meus_desafios()) = '00000000-0000-0000-0000-000000000d71';
+  -- Mediana: um bloqueio de 3 s não domina.
+  assert (select curva_perda_ms from public.meus_desafios()) = 120;
+end $$;
+reset role;
+
+-- A volta ideal nunca aparece acima da melhor.
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d7');
+do $$
+declare sid uuid;
+begin
+  insert into public.sessions (jogo, ano_regras, pista, carro, tipo_sessao, condicoes) values
+    ('f1-25', 2026, 'pista:9', 'f1', 'treino', '{"inicio":"seco"}') returning id into sid;
+  -- A melhor (80,0 s) sem microsetores; a outra dá um "ideal" de 80,4 s.
+  insert into public.laps (session_id, numero, tempo_ms, valida) values (sid, 1, 80000, true);
+  insert into public.laps (session_id, numero, tempo_ms, valida, microsetores_ms) values
+    (sid, 2, 80400, true, '{40200,40200}');
+  assert (select ideal_ms from public.meus_desafios() where pista = 'pista:9') is null;
+  assert (select margem_ms from public.meus_desafios() where pista = 'pista:9') is null;
 end $$;
 reset role;
 

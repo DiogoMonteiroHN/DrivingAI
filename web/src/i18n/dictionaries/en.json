@@ -265,8 +265,7 @@
       "nenhum": "Not enough laps from the last 90 days yet. Drive with the app linked to your account and your challenges will show here.",
       "maiorEspaco": "Your biggest room to improve",
       "frase": "At {pista} you're {s} s off your ideal.",
-      "fraseCurva": "Where you lose the most: turn {n} ({s} s per lap, on average).",
-      "decimal": ".",
+      "fraseCurva": "In your most recent session, you lost the most at turn {n} ({s} s per lap, median).",
       "pista": "Track",
       "condicao": "Conditions",
       "melhor": "Best lap",
@@ -275,7 +274,8 @@
       "curva": "Where you lose the most",
       "curvaPerda": "Turn {n} ({s})",
       "voltas": "Laps",
-      "nota": "Last 90 days. Ideal lap: the sum of your best measured mini-sectors. The loss at a turn is the average against the reference lap, with at least 3 measured laps. Only valid laps with the game's official time."
+      "nota": "Last 90 days. Ideal lap: the sum of your best measured mini-sectors (never above your best lap). The turn where you lose the most comes from your most recent session with at least 3 measured laps there: the median against your best lap in that session up to that point (turn numbering changes from session to session; click to see the session and the map). Only valid laps with the game's official time.",
+      "carro": "Car"
     }
   }
 }
