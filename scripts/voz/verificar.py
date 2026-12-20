@@ -26,11 +26,11 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from catalogo import locale  # noqa: E402
 from numeros import feminino, por_extenso  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parents[2]
 PASTA_VOZ = RAIZ / "agent" / "voice"
-WHISPER_LINGUA = {"pt-PT": "pt", "pt-BR": "pt", "es-ES": "es", "en-GB": "en"}
 LIMIAR = 0.75
 SEPARADORES = {"virgula", "virgulas", "coma", "comas", "point"}
 
@@ -118,7 +118,7 @@ def main() -> None:
             continue
         total += 1
         segs, _ = modelo.transcribe(
-            _audio16k(PASTA_VOZ / a.lingua / e["ficheiro"]), language=WHISPER_LINGUA[a.lingua],
+            _audio16k(PASTA_VOZ / a.lingua / e["ficheiro"]), language=locale(a.lingua)["whisper"],
             beam_size=5, vad_filter=False, condition_on_previous_text=False,
         )
         ouvido = " ".join(s.text for s in segs).strip()

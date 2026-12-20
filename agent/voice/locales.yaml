@@ -10,7 +10,7 @@ linguas:
   - codigo: pt-PT
     nome: Português (Portugal)
     # Amostra (sotaque e montagem) aprovada pelo Diogo a 19/12/2026. Catálogo inteiro
-    # (670 frases) gravado e verificado com Whisper a 20/12/2026.
+    # (1200 pedaços) gravado e verificado com Whisper a 20/12/2026.
     estado: ativa
     amostra_aprovada: 2026-12-19
     reserva: pt-BR
@@ -21,7 +21,7 @@ linguas:
       Portuguese from Portugal (Lisbon accent), not Brazilian Portuguese.
   - codigo: pt-BR
     nome: Português (Brasil)
-    # Catálogo inteiro (670) gravado e verificado com Whisper a 20/12/2026; amostra
+    # Catálogo inteiro (1200 pedaços) gravado e verificado com Whisper a 20/12/2026; amostra
     # aprovada pelo Diogo a 20/12/2026. Falta revisão por um nativo.
     estado: ativa
     amostra_aprovada: 2026-12-20
@@ -33,7 +33,7 @@ linguas:
       Brazilian Portuguese (São Paulo accent).
   - codigo: es-ES
     nome: Español (España)
-    # Catálogo inteiro (670) gravado e verificado com Whisper a 20/12/2026; amostra
+    # Catálogo inteiro (1200 pedaços) gravado e verificado com Whisper a 20/12/2026; amostra
     # aprovada pelo Diogo a 20/12/2026. Falta revisão por um nativo.
     estado: ativa
     amostra_aprovada: 2026-12-20
@@ -45,7 +45,7 @@ linguas:
       Castilian Spanish from Spain (Madrid accent), not Latin American Spanish.
   - codigo: en-GB
     nome: English (UK)
-    # Catálogo inteiro (670) gravado e verificado com Whisper a 20/12/2026; amostra
+    # Catálogo inteiro (1200 pedaços) gravado e verificado com Whisper a 20/12/2026; amostra
     # aprovada pelo Diogo a 20/12/2026. Falta revisão por um nativo.
     estado: ativa
     amostra_aprovada: 2026-12-20
