@@ -31,6 +31,7 @@ function deps(over: Partial<Deps> = {}, photonCity = "Lisboa") {
     },
     marcarValidada: async (id, fonte) => {
       calls.push(`validada ${id} ${fonte}`);
+      return true;
     },
     ...over,
   };
@@ -63,6 +64,11 @@ test("recusas: sessão, limite, campos, país fechado, erro da base", async () =
   const dup = deps({ registar: async () => ({ ok: false, erro: "esta conta já está registada" }) });
   assert.deepEqual((await handle("u1", { perfil, morada }, dup.d)).status, 409);
   assert.deepEqual(dup.calls, [], "não marca a morada se o registo falhou");
+});
+
+test("morada mudada entretanto: não fica validada", async () => {
+  const { d } = deps({ marcarValidada: async () => false });
+  assert.deepEqual(await handle("u1", { perfil, morada }, d), { status: 201, body: { ok: true, morada_validada: false } });
 });
 
 test("falha ao marcar a morada: a conta fica, com a morada por confirmar", async () => {

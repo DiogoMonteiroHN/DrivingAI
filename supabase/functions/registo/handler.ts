@@ -18,9 +18,10 @@ export interface Deps {
   /** true se o piloto ainda pode tentar (ex.: 5 tentativas por hora). */
   allow(userId: string): Promise<boolean>;
   /** Chama public.registar com o JWT do piloto. Erro → mensagem curta. */
-  registar(perfil: Perfil, morada: Morada): Promise<{ ok: true } | { ok: false; erro: string }>;
-  /** Marca a morada como validada (papel do servidor). */
-  marcarValidada(userId: string, fonte: "photon" | "viacep"): Promise<void>;
+  registar(perfil: Perfil, morada: Morada): Promise<{ ok: true } | { ok: false; erro: string; status?: number }>;
+  /** Marca como validada (papel do servidor) SÓ se a morada guardada ainda for esta
+   *  (public.marcar_morada_validada). `false` se mudou entretanto. */
+  marcarValidada(userId: string, fonte: "photon" | "viacep", morada: Morada): Promise<boolean>;
 }
 
 export interface Perfil {
@@ -58,9 +59,22 @@ function text(v: unknown, max: number, opcional = false): string | undefined | n
 
 const erro = (status: number, e: string): Resposta => ({ status, body: { ok: false, erro: e } });
 
+const LINGUAS = ["pt-PT", "pt-BR", "es-ES", "en-GB"];
+/** Língua por defeito pelo país da morada. */
+const linguaDoPais = (pais: string) =>
+  pais === "PT" ? "pt-PT" : pais === "BR" ? "pt-BR" : pais === "ES" ? "es-ES" : "en-GB";
+
+/** AAAA-MM-DD que existe no calendário, depois de 1900 e antes de hoje. */
+function dataValida(v: unknown): string | null {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  const d = new Date(`${v}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) return null;
+  const hoje = new Date().toISOString().slice(0, 10);
+  return v > "1900-01-01" && v < hoje ? v : null;
+}
+
 export async function handle(userId: string | null, body: unknown, deps: Deps): Promise<Resposta> {
   if (!userId) return erro(401, "sessão em falta");
-  if (!(await deps.allow(userId))) return erro(429, "demasiadas tentativas; tenta daqui a pouco");
   if (!body || typeof body !== "object") return erro(400, "pedido inválido");
   const b = body as Record<string, unknown>;
   const p = (b.perfil ?? {}) as Record<string, unknown>;
@@ -70,13 +84,15 @@ export async function handle(userId: string | null, body: unknown, deps: Deps): 
   const perfil = {
     nome: text(p.nome, MAX.nome),
     apelido: text(p.apelido, MAX.apelido),
-    data_nascimento: typeof p.data_nascimento === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.data_nascimento)
-      ? p.data_nascimento
-      : null,
+    data_nascimento: dataValida(p.data_nascimento),
     nome_publico: typeof p.nome_publico === "string" && /^[A-Za-z0-9_.-]{3,24}$/.test(p.nome_publico)
       ? p.nome_publico
       : null,
-    lingua: ["pt-PT", "pt-BR", "es-ES", "en-GB"].includes(p.lingua as string) ? (p.lingua as string) : undefined,
+    lingua: p.lingua === undefined
+      ? linguaDoPais(String(m.pais ?? "").toUpperCase())
+      : LINGUAS.includes(p.lingua as string)
+      ? (p.lingua as string)
+      : null,
   };
   for (const [k, v] of Object.entries(perfil)) {
     if (v === null) return erro(400, `campo inválido: ${k}`);
@@ -92,28 +108,33 @@ export async function handle(userId: string | null, body: unknown, deps: Deps): 
     if (v === null) return erro(400, `campo inválido: ${k}`);
   }
 
+  // Só conta para o limite quem chega a consultar os serviços (erros de escrita não).
+  if (!(await deps.allow(userId))) return erro(429, "demasiadas tentativas; tenta daqui a pouco");
   const check = await checkAddress(deps.fetcher, {
     pais: m.pais,
     codigo_postal: m.codigo_postal,
     localidade: morada.localidade,
+    regiao: morada.regiao,
   });
   if (!check.ok || !check.codigo_postal) return erro(400, check.motivo ?? "morada inválida");
 
-  const r = await deps.registar(perfil as Perfil, {
+  const final: Morada = {
     ...(morada as Omit<Morada, "codigo_postal" | "pais">),
     codigo_postal: check.codigo_postal,
     pais: String(m.pais).toUpperCase(),
-  });
-  if (!r.ok) return erro(409, r.erro);
+  };
+  const r = await deps.registar(perfil as Perfil, final);
+  if (!r.ok) return erro(r.status ?? 409, r.erro);
 
   const validada = check.fonte === "photon" || check.fonte === "viacep";
   if (validada) {
     // Se falhar, a conta fica criada com a morada por confirmar (nunca se desfaz o registo).
     try {
-      await deps.marcarValidada(userId, check.fonte as "photon" | "viacep");
+      const marcada = await deps.marcarValidada(userId, check.fonte as "photon" | "viacep", final);
+      return { status: 201, body: { ok: true, morada_validada: marcada } };
     } catch {
       return { status: 201, body: { ok: true, morada_validada: false } };
     }
   }
-  return { status: 201, body: { ok: true, morada_validada: validada } };
+  return { status: 201, body: { ok: true, morada_validada: false } };
 }
