@@ -34,9 +34,18 @@ const F1_25: Readonly<Record<number, string>> = {
 
 /** Palavras do nome que mudam com a língua do site (o resto são nomes próprios). */
 const TRADUCAO: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  pt: { Brazil: "Brasil", Austria: "Áustria", Mexico: "México", Reverse: "invertida", Singapore: "Singapura" },
-  br: { Brazil: "Brasil", Austria: "Áustria", Mexico: "México", Reverse: "invertida", Singapore: "Singapura" },
-  es: { Brazil: "Brasil", Mexico: "México", Reverse: "inverso", Singapore: "Singapur", Monaco: "Mónaco" },
+  pt: {
+    Brazil: "Brasil", Austria: "Áustria", Mexico: "México", Reverse: "invertida", Singapore: "Singapura",
+    Monaco: "Mónaco", Bahrain: "Barém", Azerbaijan: "Azerbaijão", Shanghai: "Xangai",
+  },
+  br: {
+    Brazil: "Brasil", Austria: "Áustria", Mexico: "México", Reverse: "invertida", Singapore: "Singapura",
+    Monaco: "Mônaco", Bahrain: "Bahrein", Azerbaijan: "Azerbaijão", Shanghai: "Xangai",
+  },
+  es: {
+    Brazil: "Brasil", Mexico: "México", Reverse: "inverso", Singapore: "Singapur", Monaco: "Mónaco",
+    Bahrain: "Baréin", Azerbaijan: "Azerbaiyán", Shanghai: "Shanghái",
+  },
 };
 
 /** Nome da pista na língua do site, ou null se o id não estiver na tabela oficial. */
@@ -50,6 +59,7 @@ export function nomePista(id: number, lang = "en", jogo = "f1-25"): string | nul
 
 /** "pista:5" → "Monaco"; id sem nome → modelo ("Pista n.º {id}"); outro texto fica igual. */
 export function rotuloPista(p: string, modelo: string, lang = "en", jogo = "f1-25"): string {
+  // Mesmo formato que `idPista` em tempos.ts (sem import: os testes correm no Node puro).
   const m = /^pista:(\d{1,5})$/.exec(p);
   if (!m) return p;
   const id = Number(m[1]);

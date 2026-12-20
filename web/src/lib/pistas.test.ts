@@ -19,7 +19,10 @@ test("traduz só as palavras comuns", () => {
   assert.equal(nomePista(40, "pt"), "Áustria (invertida)");
   assert.equal(nomePista(39, "es"), "Silverstone (inverso)");
   assert.equal(nomePista(5, "es"), "Mónaco");
-  assert.equal(nomePista(3, "br"), "Sakhir (Bahrain)");
+  assert.equal(nomePista(3, "br"), "Sakhir (Bahrein)");
+  assert.equal(nomePista(5, "pt"), "Mónaco");
+  assert.equal(nomePista(20, "es"), "Baku (Azerbaiyán)");
+  assert.equal(nomePista(2, "pt"), "Xangai");
   assert.equal(nomePista(16, "en"), "Brazil");
 });
 
