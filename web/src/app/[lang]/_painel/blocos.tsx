@@ -12,8 +12,10 @@ export function Resumo({ children }: { children: ReactNode }) {
   return <dl className="grid grid-cols-3 gap-2 sm:gap-4">{children}</dl>;
 }
 
-export function CartaoResumo({ icone: Icone, cor, rotulo, valor }: {
+export function CartaoResumo({ icone: Icone, cor, rotulo, valor, valorNaCor = false }: {
   icone: LucideIcon; cor: CorModulo; rotulo: string; valor: string;
+  /** Valor na cor do cartão (ex.: roxo = melhor volta). Só em números grandes (BRAND-BOOK §4.4). */
+  valorNaCor?: boolean;
 }) {
   const c = COR_MODULO[cor];
   return (
@@ -25,7 +27,7 @@ export function CartaoResumo({ icone: Icone, cor, rotulo, valor }: {
         </span>
         <span className="col-span-2 text-xs text-texto-3 sm:col-span-1 sm:col-start-2 sm:text-sm">{rotulo}</span>
       </dt>
-      <dd className="col-span-2 font-titulo text-2xl leading-tight font-bold tabular-nums sm:col-span-1 sm:col-start-2 sm:text-3xl">{valor}</dd>
+      <dd className={`col-span-2 font-titulo text-2xl leading-tight font-bold tabular-nums sm:col-span-1 sm:col-start-2 sm:text-3xl ${valorNaCor ? c.texto : ""}`}>{valor}</dd>
     </div>
   );
 }

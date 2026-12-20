@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
+import { Cartao } from "../../_painel/blocos";
 import { faltaPara, type Licenca, NIVEIS, nivelValido, REQUISITOS } from "@/lib/licenca";
 
 // A licença do piloto: nível, indicadores e o que falta para o seguinte. Calcula-a o
@@ -38,7 +39,7 @@ export default async function LicencaPage({ params }: PageProps<"/[lang]/conta/l
         ) : (
           <>
             {lic ? (
-              <section aria-labelledby="nivel" className="flex flex-col gap-4 rounded-lg border border-linha bg-superficie p-5">
+              <section aria-labelledby="nivel" className="flex flex-col gap-4 rounded-cartao border border-linha bg-superficie p-5 shadow-cartao">
                 <p className="text-texto-3">{t.nivelAtual}</p>
                 <h2 id="nivel" className="font-titulo text-4xl font-bold">{nomes[atual]}</h2>
                 <dl className="grid grid-cols-2 gap-4 sm:grid-cols-5">
@@ -83,8 +84,7 @@ export default async function LicencaPage({ params }: PageProps<"/[lang]/conta/l
             ) : (
               <p className="text-lg text-texto-2">{t.semLicenca}</p>
             )}
-            <section aria-labelledby="escada" className="flex flex-col gap-3">
-              <h2 id="escada" className="font-titulo text-2xl font-bold">{t.escada}</h2>
+            <Cartao titulo={t.escada} idTitulo="escada">
               <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="escada">
                 <table className="w-full text-left">
                   <thead>
@@ -113,7 +113,7 @@ export default async function LicencaPage({ params }: PageProps<"/[lang]/conta/l
                   </tbody>
                 </table>
               </div>
-            </section>
+            </Cartao>
           </>
         )}
         <p className="text-sm text-texto-3">{t.nota}</p>

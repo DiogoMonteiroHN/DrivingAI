@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { exigirSuperAdmin } from "@/lib/admin";
+import { Cartao } from "../../../_painel/blocos";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
@@ -38,26 +39,23 @@ export default async function Relatorio({ params }: PageProps<"/[lang]/admin/rel
         <dt className="text-texto-3">PC (id anónimo)</dt><dd className="font-mono text-sm">{texto(data.device_id)}</dd>
         <dt className="text-texto-3">Conta</dt><dd className="font-mono text-sm">{data.user_id ? texto(data.user_id) : "anónimo"}</dd>
       </dl>
-      <section>
-        <h2 className="font-titulo text-xl font-bold">Mensagem</h2>
+      <Cartao titulo="Mensagem" idTitulo="mensagem">
         <p className="whitespace-pre-wrap break-words">{texto(c.message)}</p>
-      </section>
+      </Cartao>
       {texto(c.description) && (
-        <section>
-          <h2 className="font-titulo text-xl font-bold">O que o piloto escreveu</h2>
+        <Cartao titulo="O que o piloto escreveu" idTitulo="descricao">
           <p className="whitespace-pre-wrap break-words">{texto(c.description)}</p>
-        </section>
+        </Cartao>
       )}
-      <section>
-        <h2 className="font-titulo text-xl font-bold">Registo ({log.length} linhas)</h2>
-        <ol tabIndex={0} aria-label="Registo" className="max-h-[60vh] overflow-auto border border-linha bg-superficie p-2 font-mono text-xs">
+      <Cartao titulo={`Registo (${log.length} linhas)`} idTitulo="registo">
+        <ol tabIndex={0} aria-label="Registo" className="max-h-[60vh] overflow-auto rounded-lg border border-linha bg-fundo p-2 font-mono text-xs">
           {log.map((l, i) => (
             <li key={i} className={l.level === "Error" ? "text-vermelho-dado" : l.level === "Warn" ? "text-amarelo" : undefined}>
               {(typeof l.at_ms === "number" ? (l.at_ms / 1000).toFixed(1) : "?") + " s"} {texto(l.level)} [{texto(l.area)}] {texto(l.text)}
             </li>
           ))}
         </ol>
-      </section>
+      </Cartao>
     </div>
   );
 }

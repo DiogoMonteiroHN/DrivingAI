@@ -1,4 +1,5 @@
 import { deltaMs, segundosSemSinal, type Sep } from "@/lib/tempos";
+import { Cartao } from "../../../_painel/blocos";
 
 export type Medida = { curva: number; delta_ms: number | null };
 export type VoltaCurvas = { numero: number; valida: boolean; corner_metrics: Medida[] };
@@ -15,8 +16,7 @@ export function TabelaCurvas({ voltas, t, sep }: { voltas: VoltaCurvas[]; t: Tex
   if (comMedidas.length === 0) return null;
   const curvas = [...new Set(comMedidas.flatMap((v) => v.corner_metrics.map((m) => m.curva)))].sort((a, b) => a - b);
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="curvas-titulo">
-      <h2 id="curvas-titulo" className="font-titulo text-2xl font-bold">{t.titulo}</h2>
+    <Cartao titulo={t.titulo} idTitulo="curvas-titulo">
       <p className="text-texto-2">{t.texto}</p>
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="curvas-titulo">
         <table className="text-sm tabular-nums">
@@ -58,6 +58,6 @@ export function TabelaCurvas({ voltas, t, sep }: { voltas: VoltaCurvas[]; t: Tex
           </tbody>
         </table>
       </div>
-    </section>
+    </Cartao>
   );
 }

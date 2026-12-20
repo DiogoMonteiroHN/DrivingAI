@@ -38,7 +38,7 @@ fn tipo_sessao(k: SessionKind) -> &'static str {
     }
 }
 
-fn condicao(c: Condition) -> &'static str {
+pub(crate) fn condicao(c: Condition) -> &'static str {
     match c {
         Condition::DryHot => "seco-quente",
         Condition::Dry => "seco",

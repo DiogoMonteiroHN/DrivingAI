@@ -381,6 +381,7 @@ pub fn enviar_pendentes(
 }
 
 pub mod conta;
+pub mod desafios;
 pub mod preferencias;
 pub mod voltas;
 pub mod voz;
