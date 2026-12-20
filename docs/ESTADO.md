@@ -11,9 +11,35 @@
 ## Produção (20/12/2026)
 
 - **Supabase:** projeto `lapsmate` (ref `qudkjkowzydkkswdezxt`, Paris, plano grátis) na organização pessoal DMCAD. As 25 migrações estão aplicadas e conferidas contra a base de testes local (funções, tabelas, políticas, permissões, triggers e buckets iguais). Vault e `config_voz_servidor()` fechados a `anon`/`authenticated`, todas as tabelas com RLS, pg_cron com `apagar-relatorios`.
-- **Funções no ar:** `primeiro-admin`, `voz-admin`, `voz`, `registo`, `ligar-app`, `relatorio` (todas com `verify_jwt = false`: cada uma verifica a sessão por dentro).
+- **Funções no ar:** `primeiro-admin`, `voz-admin`, `voz`, `registo`, `ligar-app`, `relatorio`, `resumo-sessao`, `pagamentos` e `stripe-webhook` (todas com `verify_jwt = false`: cada uma verifica a sessão, ou a assinatura do Stripe, por dentro). As duas dos pagamentos foram publicadas pela Conta A a 20/12 pelo conector; os 5 ficheiros próprios foram conferidos byte a byte (md5) contra o `main`, e o `_shared/stripe.ts` na cópia da `pagamentos` (a da `stripe-webhook` foi enviada do mesmo texto). Sem os segredos do Stripe respondem "em preparação". Não testadas por pedido HTTP (esta sessão não chega ao endereço do Supabase).
 - **Faltam os segredos das funções** (o Diogo põe no painel → Edge Functions → Secrets): `IP_HASH_SECRET` (aleatório), `ORIGENS_PERMITIDAS` (`https://lapsmate.vercel.app`) e `PRIMEIRO_ADMIN_CODIGO` (só até criar o primeiro Super Admin).
 - **Biblioteca de setups (2.8, 20/12):** migrações `20261220003500_setup_da_volta`, `20261220003600_biblioteca_lista` e `20261220003700_partilhar_setup` aplicadas pelo Diogo no SQL Editor (dito pela sessão "Tarefas para a Conta B"; não verificado pela Conta A, que não tem acesso ao projeto nem ao site a partir da sessão). Falta confirmar no site: `/pt/biblioteca` e "Partilhar este setup" na página de uma sessão com voltas enviadas depois do #168.
+- **Desafio semanal, campeonatos e avaliação (Conta A, 20/12, sessão "4.9, 4.8, 4.10"):**
+  - **4.9 no `main` (#221).** Migração `20261220009000_desafio_semanal` aplicada pela sessão coordenadora (23:05) e conferida pela Conta A no conector do Supabase: `laps.criado_em`, `laps.mudada_em` e `sessions.mudada_em` existem, os triggers `laps_mudada` e `sessions_mudada` também, `authenticated` não tem grant de escrita nessas colunas, e `desafios_semanais`/`desafio_participantes` têm RLS. Ainda não há nenhum desafio criado: o Super Admin escolhe-os em `/admin/desafios`.
+  - **4.8 no `main` (#235).** Migração `20261220009100_campeonatos` aplicada pela sessão coordenadora, que conferiu: as 19 funções iguais ao ficheiro (md5), o job `fechar-rondas-campeonato` (`*/15 * * * *`) agendado, RLS nas 5 tabelas e as funções internas fechadas. Se o pg_cron parar, o Super Admin vê as rondas por fechar e pode fechá-las à mão.
+  - **4.10 no `main` (#236).** Migração `20261220009200_avaliacoes` aplicada pela sessão coordenadora (Conta B), que conferiu: as 7 funções iguais ao ficheiro (md5), RLS nas 2 tabelas, `authenticated` só com SELECT em `avaliacoes`, ninguém executa `avaliacao_melhoria`, `anon` não executa `guardar_avaliacao`.
+  - **Decisões tomadas pelo Claude** (o PLANO não as cobria; escolhida a mais conservadora; o Diogo pode mudar):
+    - classificações do desafio e dos campeonatos só no painel, para quem tem sessão, e só de quem entra;
+      - no desafio, o país só aparece se o piloto o escolher; nos campeonatos, aparece sempre, porque faz parte do resultado;
+      - a licença só aparece se for pública;
+    - o Super Admin escolhe o desafio de cada semana e o calendário de cada campeonato; depois de começar, não mudam;
+    - contam só voltas válidas, com o caminho do ficheiro da telemetria preenchido, chegadas dentro da semana ou da ronda e nunca mudadas depois do fim;
+      - voltas abaixo do tempo mínimo ficam de fora e o Super Admin vê-as;
+      - ⚠️ as voltas são escritas pela app com o token do piloto: quem usar a API à mão consegue escrever voltas falsas plausíveis. Por isso não há prémios (além de o 4.1 ainda não existir);
+    - campeonatos: o país fica guardado ao entrar e sair não o apaga; quem tiver a morada noutro país ou a segurança da licença abaixo da mínima não pontua nas rondas abertas;
+      - cada ronda fecha e guarda o resultado e os pontos das seleções;
+      - mais apertado do que o §4.21: quem muda de país a meio da época deixa de pontuar;
+      - a morada continua a ser só declarada;
+    - avaliação: pedida a todos 30 dias depois da primeira sessão; "agora não" adia 3 dias; negativas contam na média; sem vantagens;
+      - os números de melhoria são calculados pela base de dados, mas não estão verificados (vêm das voltas da app; apagar voltas antigas pode aumentar a melhoria até 10 %; acima de 10 % não se mostram);
+      - mostrar no site é uma caixa à parte, só com o nome público, e pode sempre ser retirada;
+  - **Em preparação:**
+    - briefing por voz antes do desafio;
+    - prémios;
+    - campeonatos por região;
+    - o ecrã da avaliação na app do Windows;
+    - publicar avaliações no site. Antes disso, a política de privacidade tem de falar de avaliações e o Super Admin tem de rever os números.
+  - **Por verificar:** as páginas no browser com dados reais e o PNG do cartão do desafio.
 - **Vercel:** projeto `lapsmate` (conta pessoal) com `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SITE_URL=https://lapsmate.vercel.app`.
 - **Páginas legais (Conta A, 20/12, #193, #195):** `/termos`, `/privacidade` e `/cookies` nas 4 línguas, aceitação no registo e Super Admin → Dados da empresa.
   - **Migrações aplicadas e conferidas pelo Diogo** (20/12, 22:04; consulta no SQL Editor: 2 colunas, 1 tabela, 2 funções): `20261220005200_aceitar_termos` e `20261220005300_empresa`.
@@ -24,6 +50,7 @@
     - `20261220005100_debrief_config`: aplicada, segundo o Diogo. Conferida só indiretamente: a página gerou o código do servidor, o que usa `gerar_token_debrief`.
     - `20261220007000_convites`: aplicada pela Conta A pelo conector do Supabase (20/12) e conferida: 2 tabelas com RLS e sem acesso direto, 3 funções só para quem tem sessão. Também conferido: a `20261220006000_setups_sem_ids` já estava aplicada.
     - `20261220008000_pagina_publica`: aplicada pela Conta A pelo conector (20/12) e conferida: licenças só com a política do próprio, anon sem acesso à tabela, authenticated sem `atualizado_em`; funções públicas abertas e as internas fechadas; `cartao_licenca` continua a responder.
+    - `20261220011000_pagamentos`: aplicada pela Conta A pelo conector (20/12) e conferida: 5 colunas novas em `subscriptions`, 3 tabelas com RLS sem acesso de anon/authenticated, funções só para o service_role (as do Super Admin para authenticated com `is_super_admin`); o código das 9 funções é igual ao do repositório (md5; a `aplicar_subscricao_stripe` sem os comentários, que se tiraram ao colar).
   - **IA do debrief configurada, segundo o Diogo (20/12, noite):**
     - a chave da Anthropic e o código do servidor estão no Super Admin;
     - `DEBRIEF_SERVIDOR_TOKEN` está na Vercel, com novo deploy.
@@ -41,6 +68,13 @@
   4. Aplicar a migração `20261220003000_limite_link.sql` antes do deploy (sem ela, em produção, o envio dá "indisponível").
   - A confirmar em produção: o widget real (aqui não há rede para a Cloudflare) e o IP visto pelo site (`x-real-ip` da Vercel). Fora da Vercel é preciso um proxy que reescreva o `x-forwarded-for`.
   - Riscos aceites: a função `limite_link` está aberta à chave anon (só hashes; alguém pode encher a tabela até à limpeza diária — passar a credencial de servidor quando houver); quem pedir links para o e-mail de outra pessoa consegue bloqueá-lo no máximo até ao fim da hora (o contador sobe antes de o Auth conferir o CAPTCHA); um token recusado pelo Auth (expirado) mostra "enviado" sem e-mail chegar.
+
+## Duelo, pedais e estilo (Conta A, 20/12, noite; decisões do Claude, o Diogo pode mudar)
+- **3.12 Duelo curva a curva (#232):** página Equipa → Duelo. Migração `20261220010000_duelo.sql` **por aplicar em produção** (depois do merge). Decisões: partilha explícita por equipa, desligada por omissão (só vê quem também partilha; sair e voltar desliga); condição desconhecida fica fora. A RLS que já existe continua a deixar os colegas lerem as sessões, voltas e ficheiros feitos em equipa (como diz a Privacidade): apertar isso é decisão do Diogo. **Parte em pista por fazer**: precisa de frases gravadas (pedidas à coordenadora) e da volta do colega no agente.
+- **3.14 Pedais e volante (#239, empilhado no #232):** cartão na página da sessão. Limites provisórios (na página). Calibração por marca: em preparação.
+- **3.6 Estilo e volta-alvo (#240, empilhado no #239):** página Sessões → O meu estilo. Volta-alvo = melhor volta menos uma parte do caminho até à volta ideal (Kart 40 % … Elite 100 %), em vez do "ganho realista nas curvas onde perde mais" do §4.6. Usa as 50 sessões mais recentes (o alvo pode descer quando sessões antigas saem; os Desafios usam 90 dias). Comparação com pilotos parecidos: em preparação.
+- **Os três leem os ficheiros das voltas no servidor com o zstd do Node (22.15+).** Não verificado: a versão do Node na Vercel. Sem ele, as páginas dizem que não leram a telemetria e registam um aviso.
+- Nesta sessão o merge pela API foi recusado pelo classificador de permissões: os merges ficam com a sessão coordenadora.
 
 ## Feito (no `main`)
 1. Passo 1 — esqueleto e verificações em Windows (#1)
@@ -85,6 +119,26 @@
 | Página de progresso | — | **No GitHub:** `docs/PROGRESSO.md`, gerada por `python3 scripts/progresso.py` a partir de `docs/artefactos/progresso/progresso.csv` (substitui o painel/artefacto, que só existia numa conta). Quem muda o estado de um passo atualiza o CSV e corre o script no mesmo PR. |
 | Tarefa semanal (segunda 10:51, Lisboa) | — | Recriada a 20/12 (conta nova, sessão das vozes), id `trig_01ELzwJnzBPUeyFRJyeMeySd`; primeira execução 21/12. Sessão nova em cada execução, aviso no telemóvel, limite 5 $. Texto do pedido em `docs/artefactos/tarefa-semanal-vozes.md`. |
 
+## Fase 5 — mais jogos (Conta A, 20/12/2026)
+- **5.1 iRacing — no `main` (#229).** Crate `agent/crates/telemetry-iracing` (memória partilhada oficial do iRacing SDK) e `agent/crates/shm` (abre a memória só para leitura, com o `winsafe`, sem `unsafe`).
+  - **Decisão de arquitetura (tomada sem o Diogo, por ser a mais conservadora):** cada jogo novo traduz os dados para os mesmos `Packet` do `telemetry-f1`; o pipeline ganhou só `on_packet` e a `Source` (jogo, pista, carro). Voltas, microssetores, regras e voz não se duplicam. Explicado na skill `telemetria-iracing-acc`.
+  - **Decisões conservadoras registadas aqui:**
+    - no iRacing a licença do piloto não se conta (não há ainda os eventos de contacto/penalização; zeros diriam "sessão limpa");
+    - os desafios por pista continuam só no F1 25;
+    - a pista e o carro vão para a cloud como `pista:<TrackID>` e `carro:<CarID>`;
+    - o `ano_regras` do iRacing é o ano em curso;
+    - "volta que não conta" = fora de pista ou incidente do piloto.
+  - **Só com dados de teste (construídos a partir da documentação do SDK, conferidos com duas transcrições independentes do `irsdk_defines.h`).** A confirmar nas voltas de reconhecimento:
+    - o atraso do tempo oficial da volta;
+    - o sinal do volante;
+    - a regra da volta que não conta;
+    - a chuva (`TrackWetness`);
+    - o reboque para as boxes;
+    - o resumo no fim da sessão (`CoolDown`).
+  - **Não há no iRacing ao vivo:** mapa da pista (sem posição no mundo), setups, botão para falar (precisa de ler o volante: por fazer).
+  - Textos novos da verificação do PC em `docs/localizacao/textos-app.md`, em PT-PT, "por traduzir" (Conta B).
+- **5.2 ACC:** em curso, ramo `passo/5.2-acc`.
+
 ## A seguir (fase 1, agente no Windows)
 - Passo 7 (parte 2): tocar o som no Windows (Ogg/Opus → WASAPI), voz gerada na hora (Piper) quando faltam pedaços, duração real da fala no árbitro, teste no PC.
 - Passo 8 (parte 2): gravar a pergunta (microfone) e responder, junto com a voz do passo 7; teste no PC.
@@ -99,7 +153,19 @@
 - **Idade mínima para registar:** 16 anos em todo o lado (#159: formulário, função `registo` e restrição na base de dados). Baixar por país (ex.: 13 em Portugal) só depois de confirmado juridicamente.
 - Confirmar a regra da equipa (proposta já no esquema): os colegas veem as sessões e voltas feitas **enquanto equipa** (depois de os dois entrarem), nunca o histórico de antes nem o rádio.
 - Domínio do site: definir `SITE_URL` (hoje o site assume https://lapsmate.com) e `ORIGENS_PERMITIDAS` da função `registar`.
+- **Engenheiro de setup (3.2):** a migração `20261220007600_setup_engenheiro.sql` está aplicada em produção (Conta B, 20/12 23:14). Falta publicar a função quando os pagamentos estiverem ativos (hoje precisa de plano pago): `supabase functions deploy setup-engenheiro --no-verify-jwt` (verifica o JWT por dentro, como as outras). Usa a chave e o modelo do Super Admin → IA do debrief. Depois, testar com a IA real e no F1 25.
 
+- **Plano Equipa (4.4):** quem abre um convite de equipa sem conta tem de voltar a abrir o link depois de se registar (o registo não guarda o convite). A compra do plano Equipa no Stripe ainda não está ligada.
+- **Pagamentos (4.1), só em modo de teste:** sem isto a página "O meu plano" diz "em preparação" e nada se cobra.
+  1. No Stripe (modo de teste): criar o produto Pro com dois preços (mensal e anual) em euros; ligar o Stripe Tax e o Adaptive Pricing; configurar o portal do cliente só com cancelar, mudar cartão e ver faturas (**não** ligar "mudar de plano" nem "mudar quantidade": o site não os trata).
+  2. Webhook no Stripe para `https://qudkjkowzydkkswdezxt.supabase.co/functions/v1/stripe-webhook` com os eventos `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded` e `charge.dispute.created`.
+  3. As funções `pagamentos` e `stripe-webhook` vão para o ar com `verify_jwt = false` (o Stripe não manda JWT; a `pagamentos` verifica a sessão por dentro). A Conta A publica-as pelo conector.
+  3. Nos segredos das funções do Supabase (Edge Functions → Secrets): `STRIPE_SECRET_KEY` (só `sk_test_…` ou `rk_test_…`: uma chave real é recusada), `STRIPE_WEBHOOK_SECRET` (`whsec_…`), `STRIPE_PRECO_PRO_MENSAL` e `STRIPE_PRECO_PRO_ANUAL` (`price_…`) e `SITE_URL` (ex.: `https://lapsmate.vercel.app`). Na Vercel não é preciso nada.
+  Preços: criar com **IVA incluído** ("tax behavior: inclusive") para o piloto ver o preço final; o Stripe Tax separa o IVA de cada país.
+  4. Decidir: preços; dias de teste grátis; se um pagamento em falta tira logo o Pro (hoje tira: só "ativa" e "em teste" contam) ou dá uns dias; faturação certificada (InvoiceXpress/Moloni/Vendus); tratamento fiscal no Brasil (contabilista). Antes de abrir a sério: atualizar os Termos §5 (preços, renovação, cancelamento, livre resolução).
+  5. Casos que o sistema não resolve sozinho (duas subscrições da mesma conta, cliente de outra conta, país de faturação de fora — a subscrição é cancelada mas o reembolso é à mão —, cartão de outro país, preço desconhecido, reembolsos e disputas) aparecem em **Super Admin → Pagamentos**. Um reembolso ou uma disputa não tira o plano sozinho.
+  6. Decidir (marcado como decisão do Diogo): o **país do cartão** fora da lista bloqueia ou não? O PLANO diz as duas coisas (§4.21 "tem de estar na lista" e "nunca se bloqueia só por isso"); por agora regista-se como caso a ver e não se bloqueia.
+  7. **Antes do modo real (bloqueante):** Termos §5 atualizados; decisões do ponto 4; a página Super Admin → Pagamentos vista e testada com eventos de teste; e mudar o código para aceitar a chave real (hoje recusa-a).
 - **Páginas legais (4.6):**
   - preencher Super Admin → Dados da empresa: nome legal, NIF, morada da sede, e-mail de contacto, e-mail de privacidade e entidade de resolução alternativa de litígios. Até lá, as páginas mostram `[NOME DA EMPRESA]`, etc.;
   - revisão por um jurista dos Termos, da Privacidade e dos Cookies (as páginas dizem que são rascunho);

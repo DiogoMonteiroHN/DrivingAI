@@ -1,0 +1,19 @@
+[package]
+name = "drivingai-telemetry-iracing"
+description = "Leitura da telemetria do iRacing (memória partilhada oficial do iRacing SDK) e tradução para os pacotes que o pipeline já lê."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+drivingai-telemetry-f1 = { path = "../telemetry-f1" }
+drivingai-shm = { path = "../shm" }
+
+[dev-dependencies]
+drivingai-session = { path = "../session" }

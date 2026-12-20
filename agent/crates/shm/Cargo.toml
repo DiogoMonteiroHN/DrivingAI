@@ -1,0 +1,18 @@
+[package]
+name = "drivingai-shm"
+description = "Abre, só para leitura, a memória partilhada que os simuladores publicam para apps (iRacing SDK, ACC)."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+
+# API segura sobre o Win32 (sem `unsafe` no nosso código).
+[target.'cfg(windows)'.dependencies]
+winsafe = { version = "0.0.29", default-features = false, features = ["kernel"] }

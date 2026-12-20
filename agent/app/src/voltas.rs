@@ -51,16 +51,38 @@ pub(crate) fn condicao(c: Condition) -> &'static str {
 /// cloud, com a tabela oficial confirmada (nada de nomes inventados aqui).
 fn nova_sessao(v: &ClosedLap) -> NovaSessao {
     NovaSessao {
-        jogo: "f1-25".into(),
-        // A app lê o formato de telemetria 2026 (2026 Season Pack).
-        ano_regras: 2026,
-        pista: v
-            .track_id
-            .map_or_else(|| "pista:?".into(), |id| format!("pista:{id}")),
-        carro: "f1".into(),
+        jogo: v.game.id().into(),
+        // F1 25: a app lê o formato de telemetria 2026 (2026 Season Pack). Nos outros jogos
+        // não há "ano das regras" no jogo: fica o ano em curso (UTC).
+        ano_regras: match v.game {
+            drivingai_pipeline::Game::F1_25 => 2026,
+            _ => ano_atual(),
+        },
+        pista: v.track_key.clone().unwrap_or_else(|| "pista:?".into()),
+        carro: v.car_key.clone().unwrap_or_else(|| "carro:?".into()),
         tipo_sessao: tipo_sessao(v.session_kind).into(),
         condicoes: json!({ "inicio": condicao(v.condition) }),
     }
+}
+
+/// Ano em curso (UTC), a partir do relógio do PC (algoritmo de dias civis de H. Hinnant).
+/// Relógio absurdo: 2026.
+fn ano_atual() -> u16 {
+    let dias = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() / 86_400) as i64;
+    let z = dias + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let mes = if mp < 10 { mp + 3 } else { mp - 9 };
+    let ano = yoe + era * 400 + i64::from(mes <= 2);
+    u16::try_from(ano)
+        .ok()
+        .filter(|a| (2026..=2100).contains(a))
+        .unwrap_or(2026)
 }
 
 /// Voltas entregues à thread da fila e ainda por guardar (para esperar por elas ao sair).
@@ -238,7 +260,10 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
             );
         }
         // Contagens da licença até agora: a última volta da sessão traz o resumo final.
-        if let Err(e) = voltas::guardar_resumo(&pasta, &resumo_sessao(&v.licenca)) {
+        // Só no F1 25: nos outros jogos a licença ainda não se conta (ver o pipeline).
+        if v.game == drivingai_pipeline::Game::F1_25
+            && let Err(e) = voltas::guardar_resumo(&pasta, &resumo_sessao(&v.licenca))
+        {
             log.warn("voltas", format!("resumo da sessão não guardado: {e}"));
         }
     }

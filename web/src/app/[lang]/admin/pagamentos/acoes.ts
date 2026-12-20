@@ -1,0 +1,16 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { hasLocale } from "@/i18n/config";
+import { exigirSuperAdmin } from "@/lib/admin";
+
+/** Marca uma anomalia de pagamento como resolvida (o reembolso ou a correção faz-se no Stripe). */
+export async function resolverAnomalia(dados: FormData): Promise<void> {
+  const l = String(dados.get("lang") ?? "");
+  const lang = hasLocale(l) ? l : "pt";
+  const id = Number(dados.get("id"));
+  const supabase = await exigirSuperAdmin();
+  if (!Number.isSafeInteger(id) || id < 1) redirect(`/${lang}/admin/pagamentos?erro=1`);
+  const { error } = await supabase.rpc("resolver_anomalia_pagamento", { p_id: id });
+  redirect(`/${lang}/admin/pagamentos${error ? "?erro=1" : ""}`);
+}

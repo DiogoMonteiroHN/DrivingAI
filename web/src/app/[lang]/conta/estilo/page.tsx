@@ -1,0 +1,111 @@
+import { notFound } from "next/navigation";
+import { hasLocale, SEP_DECIMAL } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
+import { exigirConta } from "@/lib/conta";
+import { carregarEstilo, type DadosEstilo, MAX_VOLTAS_ESTILO } from "@/lib/estilo-dados";
+import { rotuloPista } from "@/lib/pistas";
+import { segundosSemSinal, tempoVolta } from "@/lib/tempos";
+import { Cartao } from "../../_painel/blocos";
+
+type T = Record<string, string>;
+const troca = (s: string, v: Record<string, string | number>) =>
+  Object.entries(v).reduce((a, [k, x]) => a.replaceAll(`{${k}}`, String(x)), s);
+
+// Perfil de estilo e volta-alvo adaptável (passo 3.6; PLANO §4.6, §6C.3). Só com as voltas
+// do próprio piloto: nunca dados de outro piloto.
+export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/estilo">) {
+  const { lang } = await params;
+  if (!hasLocale(lang)) notFound();
+  const d = await getDictionary(lang);
+  const t = d.conta.estilo as unknown as T;
+  const sep = SEP_DECIMAL[lang];
+  const conta = await exigirConta(lang, `/${lang}/conta/estilo`);
+  let dados: DadosEstilo | null = null;
+  let falhou = false;
+  if (conta) {
+    dados = await carregarEstilo(conta.supabase, conta.user.id).catch(() => null);
+    falhou = !dados;
+  }
+  const condicoes = d.conta.progresso.condicoes as Record<string, string>;
+  const niveis = d.conta.licenca.niveis as Record<string, string>;
+  const e = dados?.estilo;
+  const s = (ms: number) => segundosSemSinal(ms, sep);
+  const tracos = e ? [
+    { titulo: t.travagem, valor: e.travagem.valor ? t[`travagem_${e.travagem.valor}`] : null,
+      numero: e.travagem.numero === null ? null : troca(t.travagemNum, { s: s(e.travagem.numero) }), n: e.travagem.medidas },
+    { titulo: t.travarAVirar, valor: e.travarAVirar.valor ? t[`travarAVirar_${e.travarAVirar.valor}`] : null,
+      numero: e.travarAVirar.numero === null ? null : troca(t.travarAVirarNum, { m: e.travarAVirar.numero }), n: e.travarAVirar.medidas },
+    { titulo: t.curvas, valor: e.curvas.valor ? t[`curvas_${e.curvas.valor}`] : null,
+      numero: e.curvas.numero === null ? null : troca(t.curvasNum, { m: e.curvas.numero }), n: e.curvas.medidas },
+    { titulo: t.acelerador, valor: e.acelerador.valor ? t[`acelerador_${e.acelerador.valor}`] : null,
+      numero: e.acelerador.numero === null ? null : troca(t.aceleradorNum, { s: s(e.acelerador.numero) }), n: e.acelerador.medidas },
+    { titulo: t.consistencia, valor: e.consistencia.desvioMs === null ? null : troca(t.consistenciaValor, { s: s(e.consistencia.desvioMs) }),
+      numero: e.consistencia.desvioMs === null ? null : troca(t.consistenciaNum, { n: e.consistencia.voltas }), n: e.consistencia.voltas },
+    { titulo: t.pneus, valor: null, numero: null, n: -1 },
+  ] : [];
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <h1 className="font-titulo text-4xl font-bold">{t.titulo}</h1>
+      {!conta ? (
+        <p className="text-lg text-texto-2">{d.conta.indisponivel}</p>
+      ) : falhou || !dados || !e ? (
+        <p role="alert">{t.erro}</p>
+      ) : (
+        <>
+          <p className="text-texto-2">{troca(t.texto, { n: dados.voltasLidas, max: MAX_VOLTAS_ESTILO })}</p>
+          <Cartao titulo={t.perfilTitulo} idTitulo="estilo-perfil">
+            {dados.voltasEscolhidas === 0 && <p className="text-texto-2">{t.semVoltas}</p>}
+            {dados.voltasEscolhidas > 0 && dados.voltasLidas === 0 && <p role="alert">{t.falhouLeitura}</p>}
+            <ul className="flex flex-col">
+              {tracos.map((x) => (
+                <li key={x.titulo} className="grid gap-1 border-b border-linha py-3 sm:grid-cols-[14rem_1fr] sm:gap-4">
+                  <span className="font-semibold">{x.titulo}</span>
+                  <span>
+                    {x.n === -1 ? <span className="text-texto-3">{t.emPreparacao}</span>
+                      : x.valor ? <>{x.valor}{x.numero && <span className="text-texto-3"> · {x.numero}</span>}</>
+                      : <span className="text-texto-3">{t.poucasMedidas}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-sm text-texto-3">{t.notaPerfil}</p>
+          </Cartao>
+          <Cartao titulo={t.alvoTitulo} idTitulo="estilo-alvo">
+            <p className="text-texto-2">{dados.nivel && niveis[dados.nivel]
+              ? troca(t.alvoTexto, { nivel: niveis[dados.nivel] }) : t.alvoTextoSemNivel}</p>
+            {dados.alvos.length === 0 ? <p className="text-texto-2">{t.alvoNenhum}</p> : (
+              <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="estilo-alvo">
+                <table className="w-full text-left tabular-nums">
+                  <caption className="sr-only">{t.alvoTitulo}</caption>
+                  <thead>
+                    <tr className="border-b border-linha-forte text-sm text-texto-3">
+                      <th scope="col" className="p-2">{t.pista}</th>
+                      <th scope="col" className="p-2 text-right">{t.melhor}</th>
+                      <th scope="col" className="p-2 text-right">{t.ideal}</th>
+                      <th scope="col" className="p-2 text-right">{t.alvo}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dados.alvos.slice(0, 30).map((a) => (
+                      <tr key={`${a.jogo}|${a.pista}|${a.carro}|${a.condicao}`} className="border-b border-linha">
+                        <th scope="row" className="p-2 font-normal">
+                          {[rotuloPista(a.pista, d.conta.sessoes.pistaId, lang, a.jogo), a.carro, condicoes[a.condicao] ?? a.condicao].join(" · ")}
+                        </th>
+                        <td className="p-2 text-right font-titulo">{tempoVolta(a.melhorMs, sep)}</td>
+                        <td className="p-2 text-right font-titulo text-roxo">{tempoVolta(a.idealMs, sep)}</td>
+                        <td className="p-2 text-right font-titulo font-bold">{tempoVolta(a.alvoMs, sep)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {dados.alvos.length > 30 && <p className="text-sm text-texto-3">{troca(t.alvoMais, { n: dados.alvos.length })}</p>}
+            <p className="text-sm text-texto-3">{t.notaAlvo}</p>
+          </Cartao>
+          <p className="text-sm text-texto-3">{t.outrosPilotos}</p>
+        </>
+      )}
+    </div>
+  );
+}
