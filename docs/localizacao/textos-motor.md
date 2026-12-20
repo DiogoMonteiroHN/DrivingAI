@@ -8,18 +8,28 @@ no grátis). Desde o #206, com a voz em espanhol ou inglês, ficam por dizer.
 Este ficheiro tem esses textos nas 4 línguas, com os mesmos marcadores, para quem ligar a tradução
 ao motor (código da Conta A). Escritos pela Conta B a 20/12/2026 e alinhados com o
 [glossário](glossario-corrida.md) e com as frases gravadas do plano (`plan.*` nas fontes do
-catálogo).
+catálogo). A naturalidade em pt-BR, es-ES e en-GB foi revista por um revisor que não é nativo:
+falta a revisão por nativos, como no resto das línguas.
 
 ## Como ligar (proposta)
 
 - **Esqueleto:** as frases das tabelas abaixo, escolhidas pela língua da voz (`pt-PT`, `pt-BR`,
   `es-ES`, `en-GB`).
+- **A língua chega ao motor:** hoje `summary.rs` não recebe a língua e `reads_portuguese_text`
+  (`agent/crates/voice/src/lib.rs`) só deixa as vozes PT lerem estas frases. É preciso passar a
+  língua da voz a `session_summary`, `challenge_briefing` e `race_plan`, e deixar de calar estas
+  frases nas vozes ES/EN.
 - **Conselhos de cada curva** ("Duas coisas a melhorar." seguido dos conselhos): o texto PT de cada
-  conselho já passa por `speech::pieces`, que devolve ids. O texto de cada id em cada língua está
-  em `agent/voice/catalog/<língua>.yaml`. Basta juntar esses textos, sem traduzir nada à mão. Se
-  um conselho não der ids, não se diz nessa língua (a mesma regra do #206).
+  conselho já passa por `speech::pieces`, que devolve ids. O texto de cada id na língua da voz está
+  no `manifest.json` da biblioteca carregada: `Library::get(id).text` (`agent/crates/voice/src/lib.rs`).
+  Os 4 catálogos têm os mesmos 1200 ids. Basta juntar esses textos, sem traduzir nada à mão. Se um
+  conselho não der ids, ou se faltar o `.ogg` de um id (o `Library::load` deixa-o de fora), não se
+  diz nessa língua (a mesma regra do #206). **A contagem** ("Uma/Duas/Três coisas a melhorar")
+  escolhe-se **depois** de filtrar, para nunca dizer "Duas" e sair só um conselho.
 - **Números:** décimas com vírgula em PT/BR/ES ("1,2") e ponto em EN ("1.2"). Tempo de volta:
-  ver a última tabela.
+  ver a última tabela. Os números vão em algarismos, como hoje no original. O glossário prefere
+  números por extenso para a voz; se a ElevenLabs ler "16" à brasileira na voz de Portugal, passar
+  a extenso com `scripts/voz/numeros.py` como referência.
 
 Marcadores: `{total}` voltas da sessão, `{v}` voltas que contam, `{n}` número da volta,
 `{tempo}` tempo de volta dito (última tabela), `{d}` e `{d2}` décimas ditas ("1,2" / "1.2"), `{c}` número
@@ -37,11 +47,11 @@ indicadas.
 | voltas, 1 conta | {cabeca}: {total} voltas, 1 conta para a melhor volta. | {cabeca}: {total} voltas, 1 conta para a melhor volta. | {cabeca}: {total} vueltas, 1 cuenta para la mejor vuelta. | {cabeca}: {total} laps, 1 counts towards your best lap. |
 | voltas, várias contam | {cabeca}: {total} voltas, {v} contam para a melhor volta. | {cabeca}: {total} voltas, {v} contam para a melhor volta. | {cabeca}: {total} vueltas, {v} cuentan para la mejor vuelta. | {cabeca}: {total} laps, {v} count towards your best lap. |
 | "voltas" com `{total}` = 1 | volta | volta | vuelta | lap |
-| melhor volta | A tua melhor volta foi a volta {n}: {tempo}. | Sua melhor volta foi a volta {n}: {tempo}. | Tu mejor vuelta fue la vuelta {n}: {tempo}. | Your best lap was lap {n}: {tempo}. |
+| melhor volta | A tua melhor volta foi a volta {n}: {tempo}. | Sua melhor volta foi a volta {n}: {tempo}. | Tu mejor vuelta ha sido la vuelta {n}: {tempo}. | Your best lap was lap {n}: {tempo}. |
 | volta ideal | A volta ideal seria {tempo}: ainda há {d} segundos a ganhar. | A volta ideal seria {tempo}: ainda dá para ganhar {d} segundos. | La vuelta ideal sería {tempo}: aún quedan {d} segundos por ganar. | Your ideal lap would be {tempo}: there's still {d} seconds to find. |
 | correu bem (melhoria) | Correu bem: melhoraste {d} segundos {desde}. | Foi bem: você melhorou {d} segundos {desde}. | Ha ido bien: has mejorado {d} segundos {desde}. | What went well: you improved by {d} seconds {desde}. |
 | `{desde}` com a condição a mudar | desde a primeira volta nestas condições | desde a primeira volta nessas condições | desde la primera vuelta en estas condiciones | since your first lap in these conditions |
-| `{desde}` normal | desde a primeira volta que contou | desde a primeira volta que contou | desde la primera vuelta que contó | since your first lap that counted |
+| `{desde}` normal | desde a primeira volta que contou | desde a primeira volta que contou | desde la primera vuelta que ha contado | since your first valid lap |
 | correu bem (regularidade) | Correu bem: {perto} voltas a menos de meio segundo da tua melhor. | Foi bem: {perto} voltas a menos de meio segundo da sua melhor. | Ha ido bien: {perto} vueltas a menos de medio segundo de tu mejor vuelta. | What went well: {perto} laps within half a second of your best. |
 | 1 conselho | Uma coisa a melhorar. | Uma coisa para melhorar. | Una cosa que mejorar. | One thing to work on. |
 | 2 conselhos | Duas coisas a melhorar. | Duas coisas para melhorar. | Dos cosas que mejorar. | Two things to work on. |
@@ -69,7 +79,7 @@ indicadas.
 | `{pneus}` chuva forte | pneus de chuva | pneus de chuva | neumáticos de lluvia | full wets |
 | só probabilidade | Há {p} por cento de probabilidade de chuva: se começar, paramos para intermédios. | Há {p} por cento de chance de chuva: se começar, a gente para e coloca intermediários. | Hay un {p} por ciento de probabilidad de lluvia: si empieza, paramos para poner intermedios. | There's a {p} per cent chance of rain: if it starts, we box for inters. |
 | sem chuva | Sem chuva prevista. | Sem previsão de chuva. | No se espera lluvia. | No rain forecast. |
-| pista quente | Pista quente, {t} graus: poupa os pneus traseiros nas saídas de curva. | Pista quente, {t} graus: poupe os pneus traseiros nas saídas de curva. | Pista caliente, {t} grados: cuida los neumáticos traseros a la salida de las curvas. | Hot track, {t} degrees: look after the rear tyres on corner exits. |
+| pista quente | Pista quente, {t} graus: poupa os pneus traseiros nas saídas de curva. | Pista quente, {t} graus: economiza os pneus traseiros nas saídas de curva. | Pista caliente, {t} grados: cuida los neumáticos traseros a la salida de las curvas. | Hot track, {t} degrees: look after the rear tyres on corner exits. |
 | pista fria | Pista fria, {t} graus: os pneus vão demorar a aquecer, cuidado nas primeiras voltas. | Pista fria, {t} graus: os pneus vão demorar a esquentar, cuidado nas primeiras voltas. | Pista fría, {t} grados: los neumáticos tardarán en calentarse, cuidado en las primeras vueltas. | Cold track, {t} degrees: the tyres will take a while to warm up, careful in the first few laps. |
 
 ## Tempo de volta dito (`{tempo}`)
