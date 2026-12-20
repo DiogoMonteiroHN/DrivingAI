@@ -14,6 +14,32 @@
 - **Funções no ar:** `primeiro-admin`, `voz-admin`, `voz`, `registo`, `ligar-app`, `relatorio` (todas com `verify_jwt = false`: cada uma verifica a sessão por dentro).
 - **Faltam os segredos das funções** (o Diogo põe no painel → Edge Functions → Secrets): `IP_HASH_SECRET` (aleatório), `ORIGENS_PERMITIDAS` (`https://lapsmate.vercel.app`) e `PRIMEIRO_ADMIN_CODIGO` (só até criar o primeiro Super Admin).
 - **Biblioteca de setups (2.8, 20/12):** migrações `20261220003500_setup_da_volta`, `20261220003600_biblioteca_lista` e `20261220003700_partilhar_setup` aplicadas pelo Diogo no SQL Editor (dito pela sessão "Tarefas para a Conta B"; não verificado pela Conta A, que não tem acesso ao projeto nem ao site a partir da sessão). Falta confirmar no site: `/pt/biblioteca` e "Partilhar este setup" na página de uma sessão com voltas enviadas depois do #168.
+- **Desafio semanal, campeonatos e avaliação (Conta A, 20/12, sessão "4.9, 4.8, 4.10"):**
+  - **4.9 no `main` (#221).** Migração `20261220009000_desafio_semanal` aplicada pela sessão coordenadora (23:05) e conferida pela Conta A no conector do Supabase: `laps.criado_em`, `laps.mudada_em` e `sessions.mudada_em` existem, os triggers `laps_mudada` e `sessions_mudada` também, `authenticated` não tem grant de escrita nessas colunas, e `desafios_semanais`/`desafio_participantes` têm RLS. Ainda não há nenhum desafio criado: o Super Admin escolhe-os em `/admin/desafios`.
+  - **4.8 (PR #235, migração `20261220009100_campeonatos`) e 4.10 (PR #236, migração `20261220009200_avaliacoes`):** à espera de merge e de migração.
+    - O 4.8 agenda no pg_cron `fechar-rondas-campeonato` (a cada 15 min). Depois de aplicar, confirmar que o job existe em `cron.job`. Se não existir, o Super Admin vê as rondas por fechar e pode fechá-las à mão.
+  - **Decisões tomadas pelo Claude** (o PLANO não as cobria; escolhida a mais conservadora; o Diogo pode mudar):
+    - classificações do desafio e dos campeonatos só no painel, para quem tem sessão, e só de quem entra;
+      - no desafio, o país só aparece se o piloto o escolher; nos campeonatos, aparece sempre, porque faz parte do resultado;
+      - a licença só aparece se for pública;
+    - o Super Admin escolhe o desafio de cada semana e o calendário de cada campeonato; depois de começar, não mudam;
+    - contam só voltas válidas, com o caminho do ficheiro da telemetria preenchido, chegadas dentro da semana ou da ronda e nunca mudadas depois do fim;
+      - voltas abaixo do tempo mínimo ficam de fora e o Super Admin vê-as;
+      - ⚠️ as voltas são escritas pela app com o token do piloto: quem usar a API à mão consegue escrever voltas falsas plausíveis. Por isso não há prémios (além de o 4.1 ainda não existir);
+    - campeonatos: o país fica guardado ao entrar e sair não o apaga; quem tiver a morada noutro país ou a segurança da licença abaixo da mínima não pontua nas rondas abertas;
+      - cada ronda fecha e guarda o resultado e os pontos das seleções;
+      - mais apertado do que o §4.21: quem muda de país a meio da época deixa de pontuar;
+      - a morada continua a ser só declarada;
+    - avaliação: pedida a todos 30 dias depois da primeira sessão; "agora não" adia 3 dias; negativas contam na média; sem vantagens;
+      - os números de melhoria são calculados pela base de dados, mas não estão verificados (vêm das voltas da app; apagar voltas antigas pode aumentar a melhoria até 10 %; acima de 10 % não se mostram);
+      - mostrar no site é uma caixa à parte, só com o nome público, e pode sempre ser retirada;
+  - **Em preparação:**
+    - briefing por voz antes do desafio;
+    - prémios;
+    - campeonatos por região;
+    - o ecrã da avaliação na app do Windows;
+    - publicar avaliações no site. Antes disso, a política de privacidade tem de falar de avaliações e o Super Admin tem de rever os números.
+  - **Por verificar:** as páginas no browser com dados reais e o PNG do cartão do desafio.
 - **Vercel:** projeto `lapsmate` (conta pessoal) com `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SITE_URL=https://lapsmate.vercel.app`.
 - **Páginas legais (Conta A, 20/12, #193, #195):** `/termos`, `/privacidade` e `/cookies` nas 4 línguas, aceitação no registo e Super Admin → Dados da empresa.
   - **Migrações aplicadas e conferidas pelo Diogo** (20/12, 22:04; consulta no SQL Editor: 2 colunas, 1 tabela, 2 funções): `20261220005200_aceitar_termos` e `20261220005300_empresa`.
