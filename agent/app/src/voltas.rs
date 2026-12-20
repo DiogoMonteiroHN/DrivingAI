@@ -184,6 +184,17 @@ fn guardar(rx: &Receiver<ClosedLap>, conta: &Conta, log: &drivingai_diag::Log) {
             s2_ms: None,
             s3_ms: None,
             valida: v.lap.valid,
+            curvas: v
+                .corners
+                .iter()
+                .map(|c| voltas::MetricaCurva {
+                    curva: c.corner,
+                    travagem_m: c.brake_m,
+                    vmin_kmh: c.min_speed_kmh,
+                    aceleracao_m: c.throttle_m,
+                    delta_ms: c.delta_ms,
+                })
+                .collect(),
         };
         if let Err(e) = voltas::guardar_volta(&pasta, &meta, &ficheiro) {
             log.warn(
@@ -213,13 +224,14 @@ fn enviar(cfg: &Config, conta: &Conta, log: &drivingai_diag::Log) {
             continue;
         };
         let r = voltas::enviar_fila(&fila, cfg, &https, &token, POR_VEZ);
-        if r.enviadas + r.recusadas > 0 || r.adiado.is_some() {
+        if r.enviadas + r.recusadas + r.curvas_falhadas > 0 || r.adiado.is_some() {
             log.info(
                 "voltas",
                 format!(
-                    "voltas: {} enviadas, {} recusadas{}",
+                    "voltas: {} enviadas, {} recusadas, {} sem as medidas por curva{}",
                     r.enviadas,
                     r.recusadas,
+                    r.curvas_falhadas,
                     r.adiado
                         .as_deref()
                         .map(|m| format!("; fica para depois ({m})"))

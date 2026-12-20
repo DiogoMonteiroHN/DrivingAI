@@ -226,3 +226,100 @@ fn every_finding_has_its_own_message() {
         "{a:?}"
     );
 }
+
+#[test]
+fn lap_metrics_measures_every_reference_corner() {
+    let reference = make_lap(1, &track());
+    let corners = detect_corners(&reference);
+    // A mesma volta: diferenças a zero.
+    let same = lap_metrics(&reference, &reference, &corners);
+    assert_eq!(same.len(), 3);
+    assert_eq!(
+        same.iter().map(|m| m.corner).collect::<Vec<_>>(),
+        vec![1, 2, 3]
+    );
+    assert!(same.iter().all(|m| m.delta_ms == Some(0)), "{same:?}");
+    // Curva 1 mais lenta no ápice: mais tempo nessa curva, as outras iguais.
+    let mut slow = track();
+    slow[0].vmin_kmh = 70.0;
+    let lap = make_lap(2, &slow);
+    let m = lap_metrics(&lap, &reference, &corners);
+    assert!(m[0].min_speed_kmh < same[0].min_speed_kmh - 10.0);
+    assert!(m[0].delta_ms.unwrap() > 50, "{:?}", m[0]);
+    assert!(m[1].delta_ms.unwrap().abs() < 20, "{:?}", m[1]);
+}
+
+#[test]
+fn lap_metrics_skips_what_it_cannot_measure() {
+    let reference = make_lap(1, &track());
+    let corners = detect_corners(&reference);
+    // Uma volta sem amostras perto das curvas (só a reta do início) não inventa nada.
+    let partial: Vec<_> = reference
+        .samples()
+        .iter()
+        .copied()
+        .filter(|s| s.distance_m < 300.0)
+        .collect();
+    let lap = drivingai_core::Lap::new(3, 80_000, true, reference.track_length_m, partial);
+    assert!(lap_metrics(&lap, &reference, &corners).is_empty());
+}
+
+#[test]
+fn lap_metrics_never_invents_a_partly_covered_corner() {
+    let reference = make_lap(1, &track());
+    let corners = detect_corners(&reference);
+    // Volta que acaba antes do ápice, ou logo depois, ou que começa a meio da travagem
+    // (saída das boxes): a curva 1 fica de fora.
+    for (de, ate) in [(0.0, 650.0), (0.0, 720.0), (660.0, 4000.0)] {
+        let s: Vec<_> = reference
+            .samples()
+            .iter()
+            .copied()
+            .filter(|x| x.distance_m >= de && x.distance_m <= ate)
+            .collect();
+        let lap = drivingai_core::Lap::new(4, 80_000, true, reference.track_length_m, s);
+        let m = lap_metrics(&lap, &reference, &corners);
+        assert!(m.iter().all(|x| x.corner != 1), "{de}-{ate}: {m:?}");
+    }
+}
+
+#[test]
+fn lap_metrics_faster_lap_has_a_negative_delta() {
+    let reference = make_lap(1, &track());
+    let corners = detect_corners(&reference);
+    let mut fast = track();
+    fast[0].vmin_kmh = 100.0;
+    let m = lap_metrics(&make_lap(2, &fast), &reference, &corners);
+    assert!(m[0].delta_ms.unwrap() < -20, "{:?}", m[0]);
+}
+
+#[test]
+fn renumber_keeps_the_session_numbering() {
+    let fixed = detect_corners(&make_lap(1, &track()));
+    // Referência nova com uma curva rápida a mais no início (antes da curva 1).
+    let mut extra = vec![spec(300.0, 200.0, 6)];
+    extra.extend(track());
+    let current = detect_corners(&make_lap(2, &extra));
+    assert_eq!(current.len(), 4);
+    let r = renumber_like(&fixed, &current);
+    assert_eq!(
+        r.iter().map(|c| c.number).collect::<Vec<_>>(),
+        vec![1, 2, 3],
+        "a curva a mais fica de fora"
+    );
+    assert!((r[0].apex_m - 700.0).abs() < 10.0);
+}
+
+#[test]
+fn renumber_never_gives_two_corners_the_same_number() {
+    let fixed = detect_corners(&make_lap(1, &track()));
+    // A curva 1 da referência nova parte-se em duas (chicane) a menos de 50 m uma da outra.
+    let mut chicane = vec![spec(680.0, 95.0, 2), spec(720.0, 90.0, 2)];
+    chicane.extend(track().into_iter().skip(1));
+    let current = detect_corners(&make_lap(2, &chicane));
+    let r = renumber_like(&fixed, &current);
+    let mut nums: Vec<u8> = r.iter().map(|c| c.number).collect();
+    let antes = nums.len();
+    nums.dedup();
+    assert_eq!(nums.len(), antes, "{r:?}");
+}
