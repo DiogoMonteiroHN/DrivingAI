@@ -218,6 +218,49 @@ pub fn time_on(s: &[Sample], d: f32) -> Option<f32> {
     Some(before.time_ms as f32 + k * (after.time_ms as f32 - before.time_ms as f32))
 }
 
+/// O que se guarda de cada curva numa volta (para a análise curva a curva no site).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CornerMetric {
+    /// Número da curva da referência (1, 2, 3…).
+    pub corner: u8,
+    /// Onde começa a travagem (m).
+    pub brake_m: f32,
+    pub min_speed_kmh: f32,
+    /// Onde volta ao acelerador a fundo (m).
+    pub throttle_m: f32,
+    /// Tempo no troço da curva face à referência (ms; positivo = mais lento). `None` se a
+    /// volta ou a referência não cobrirem o troço.
+    pub delta_ms: Option<i32>,
+}
+
+/// Mede cada curva da referência numa volta: a mesma numeração em todas as voltas da sessão.
+/// Só medidas reais da volta (nada estimado); curvas que não se conseguem medir ficam de fora.
+pub fn lap_metrics(lap: &Lap, reference: &Lap, corners: &[Corner]) -> Vec<CornerMetric> {
+    let (mine, refs) = (lap.samples(), reference.samples());
+    corners
+        .iter()
+        .take(MAX_CORNERS)
+        .filter_map(|c| {
+            let m = measure_like(lap, c)?;
+            let (w0, w1) = c.window_m;
+            let troco = |s: &[Sample]| Some(time_on(s, w1)? - time_on(s, w0)?);
+            let delta_ms = troco(mine)
+                .zip(troco(refs))
+                .map(|(a, b)| (a - b).round())
+                .filter(|d| d.is_finite() && d.abs() <= 60_000.0)
+                .map(|d| d as i32);
+            let ok = |v: f32| v.is_finite() && v >= 0.0;
+            (ok(m.brake_m) && ok(m.min_speed_kmh) && ok(m.throttle_m)).then_some(CornerMetric {
+                corner: c.number,
+                brake_m: m.brake_m,
+                min_speed_kmh: m.min_speed_kmh,
+                throttle_m: m.throttle_m,
+                delta_ms,
+            })
+        })
+        .collect()
+}
+
 /// Conselho para uma curva, a partir das amostras do piloto (volta completa ou em curso)
 /// e da volta de referência. `None` se não perder pelo menos `min_loss_ms`.
 pub fn advise(

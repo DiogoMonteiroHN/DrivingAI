@@ -226,3 +226,40 @@ fn every_finding_has_its_own_message() {
         "{a:?}"
     );
 }
+
+#[test]
+fn lap_metrics_measures_every_reference_corner() {
+    let reference = make_lap(1, &track());
+    let corners = detect_corners(&reference);
+    // A mesma volta: diferenças a zero.
+    let same = lap_metrics(&reference, &reference, &corners);
+    assert_eq!(same.len(), 3);
+    assert_eq!(
+        same.iter().map(|m| m.corner).collect::<Vec<_>>(),
+        vec![1, 2, 3]
+    );
+    assert!(same.iter().all(|m| m.delta_ms == Some(0)), "{same:?}");
+    // Curva 1 mais lenta no ápice: mais tempo nessa curva, as outras iguais.
+    let mut slow = track();
+    slow[0].vmin_kmh = 70.0;
+    let lap = make_lap(2, &slow);
+    let m = lap_metrics(&lap, &reference, &corners);
+    assert!(m[0].min_speed_kmh < same[0].min_speed_kmh - 10.0);
+    assert!(m[0].delta_ms.unwrap() > 50, "{:?}", m[0]);
+    assert!(m[1].delta_ms.unwrap().abs() < 20, "{:?}", m[1]);
+}
+
+#[test]
+fn lap_metrics_skips_what_it_cannot_measure() {
+    let reference = make_lap(1, &track());
+    let corners = detect_corners(&reference);
+    // Uma volta sem amostras perto das curvas (só a reta do início) não inventa nada.
+    let partial: Vec<_> = reference
+        .samples()
+        .iter()
+        .copied()
+        .filter(|s| s.distance_m < 300.0)
+        .collect();
+    let lap = drivingai_core::Lap::new(3, 80_000, true, reference.track_length_m, partial);
+    assert!(lap_metrics(&lap, &reference, &corners).is_empty());
+}

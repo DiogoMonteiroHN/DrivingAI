@@ -13,7 +13,8 @@ mod testlaps;
 
 pub use arbiter::{Arbiter, Decision, DrivingState, Message, Priority, in_corner};
 pub use corners::{
-    Corner, CornerAdvice, Finding, board_phrase, compare, corner_brief, detect_corners,
+    Corner, CornerAdvice, CornerMetric, Finding, board_phrase, compare, corner_brief,
+    detect_corners, lap_metrics,
 };
 pub use live::{Call, Condition, LiveCoach};
 pub use prefs::{CallTiming, Detail, DriverPrefs, DrivingMode, PrefChange, Topic};
