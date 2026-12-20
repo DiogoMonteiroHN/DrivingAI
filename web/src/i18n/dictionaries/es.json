@@ -218,7 +218,7 @@
       "atras": "Al 1.º",
       "voltas": "Vueltas",
       "tu": "tú",
-      "nota": "Solo vueltas válidas con el tiempo oficial del juego. Periodos en hora UTC (semanas de lunes a domingo); la fecha de cada sesión es la hora a la que llegó a la nube. La media cuenta las vueltas válidas hasta el 107 % de la mejor de cada piloto (una vuelta con un trompo no la estropea).",
+      "nota": "Solo vueltas válidas con el tiempo oficial del juego. Periodos en hora UTC (semanas de lunes a domingo); la fecha de cada sesión es la hora a la que llegó a la nube. La media cuenta las vueltas válidas hasta el 107 % de la mejor de cada piloto (una vuelta muy lenta, por ejemplo con un trompo, no cuenta).",
       "incompleta": "La lista es demasiado larga y está incompleta: elige un periodo más corto.",
       "media": "Media"
     },

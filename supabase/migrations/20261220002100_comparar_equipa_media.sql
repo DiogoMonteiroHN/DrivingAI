@@ -29,20 +29,18 @@ language sql stable security definer set search_path = '' set timezone = 'UTC' a
           when 'year' then interval '1 year'
         end
   ),
-  g as (
-    select v.pista, v.carro, v.condicao, v.piloto, v.sou_eu, v.user_id,
-           min(v.tempo_ms) as melhor, count(*) as voltas
-    from v group by 1, 2, 3, 4, 5, 6
+  -- A melhor de cada piloto ao lado de cada volta (uma janela: rápido mesmo num ano inteiro).
+  w as (
+    select v.*, min(v.tempo_ms) over (partition by v.pista, v.carro, v.condicao, v.user_id) as melhor
+    from v
   )
-  -- Média das voltas até 107 % da melhor do próprio piloto (uma volta com um pião ou um
-  -- incidente não estraga a média; a mesma regra da consistência).
-  select g.pista, g.carro, g.condicao, g.piloto, g.sou_eu, g.melhor::int, g.voltas,
-         (select round(avg(v.tempo_ms))::int from v
-          where v.user_id = g.user_id and v.pista = g.pista and v.carro = g.carro
-            and v.condicao = g.condicao and v.tempo_ms <= g.melhor * 1.07)
-  from g
+  -- Média das voltas até 107 % da melhor do próprio piloto (uma volta muito lenta, por
+  -- exemplo com um pião, não conta; a mesma regra da consistência).
+  select w.pista, w.carro, w.condicao, w.piloto, w.sou_eu, min(w.melhor)::int, count(*),
+         round(avg(w.tempo_ms) filter (where w.tempo_ms <= w.melhor * 1.07))::int
+  from w
+  group by 1, 2, 3, 4, 5, w.user_id
   order by 1, 2, 3, 6
-  -- 2001: se vierem tantas, a página avisa que a lista está incompleta.
   limit 2001
 $$;
 revoke execute on function public.comparar_equipa(uuid, text, date) from public, anon;

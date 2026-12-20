@@ -122,7 +122,7 @@ Depois da sessão ou da corrida, o piloto abre o site e **fala com o engenheiro 
 ### 4.10 Aprender com todos os pilotos (sem expor ninguém)
 - O sistema aprende com os dados de **todos** os pilotos (agregados e anónimos): por pista, carro, condições e nível — onde se trava, que linhas e setups funcionam, como evoluem os pilotos parecidos.
 - O engenheiro usa isso para sugerir ("pilotos com o teu estilo ganham tempo aqui travando mais cedo e saindo mais rápido") mas **nunca identifica outro piloto** nem mostra dados individuais de ninguém (exceto colegas de equipa que aceitaram partilhar).
-- **Na equipa (decidido pelo Claude, 20/12 — o Diogo pode mudar):** os colegas atuais veem o **nome público** e as **melhores voltas** uns dos outros (página "A minha equipa"), só do que fizeram desde que estão os dois na equipa. O nome real nunca. O ecrã de entrar numa equipa tem de o dizer antes de o piloto aceitar.
+- **Na equipa (decidido pelo Claude, 20/12 — o Diogo pode mudar):** os colegas atuais veem o **nome público**, as **melhores voltas** e a **média** uns dos outros (página "A minha equipa"), só do que fizeram desde que estão os dois na equipa. O nome real nunca. O ecrã de entrar numa equipa tem de o dizer antes de o piloto aceitar.
 - Só agregados com pilotos suficientes (ex.: mínimo de 20) para não ser possível identificar ninguém. Sem pedidos de consentimento à parte: explicado na Política de Privacidade aceite no registo (base: interesse legítimo + dados anonimizados), com opção de oposição nas definições da conta (ver `docs/legal/privacidade.md`).
 
 ### 4.11 Perfil e Licença do piloto (a "carteira")
