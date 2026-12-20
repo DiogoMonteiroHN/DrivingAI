@@ -63,7 +63,7 @@ export default async function LicencaPage({ params }: PageProps<"/[lang]/conta/l
                   <p className="text-texto-2">
                     {t.paraSubir.replace("{nivel}", nomes[falta.proximo])}{" "}
                     {[
-                      falta.pontos > 0 ? t.faltaPontos.replace("{n}", String(falta.pontos)) : null,
+                      falta.pontos > 0 ? (falta.pontos === 1 ? t.faltaPontosUm : t.faltaPontos.replace("{n}", String(falta.pontos))) : null,
                       falta.seguranca === null
                         ? t.faltaKm
                         : falta.seguranca > 0
@@ -71,7 +71,11 @@ export default async function LicencaPage({ params }: PageProps<"/[lang]/conta/l
                               .replace("{min}", String(REQUISITOS[falta.proximo].seguranca_min))
                               .replace("{tens}", String(lic.seguranca))
                           : null,
-                      falta.corridas_limpas > 0 ? t.faltaCorridas.replace("{n}", String(falta.corridas_limpas)) : null,
+                      falta.corridas_limpas > 0
+                        ? falta.corridas_limpas === 1
+                          ? t.faltaCorridasUm
+                          : t.faltaCorridas.replace("{n}", String(falta.corridas_limpas))
+                        : null,
                     ]
                       .filter(Boolean)
                       .join(" · ") || t.quaseLa}
