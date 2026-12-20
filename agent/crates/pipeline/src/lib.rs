@@ -99,6 +99,8 @@ pub struct Pipeline {
     plano_a_falar: bool,
     /// Cortar a voz da conversa já (o plano estava a falar e a partida começou).
     cortar_conversa: bool,
+    /// Último setup do carro do piloto (pacote Car Setups).
+    setup: Option<drivingai_telemetry_f1::CarSetup>,
     /// Plano de corrida pronto para a voz da conversa.
     briefing: Vec<String>,
 }
@@ -128,6 +130,8 @@ pub struct ClosedLap {
     /// Contagens da licença da sessão até esta volta sair (a última volta da sessão leva
     /// o resumo final: sai no fim da sessão ou quando outra começa).
     pub licenca: ResumoLicenca,
+    /// O setup do carro quando a volta fechou (pacote Car Setups do jogo), se o jogo o enviou.
+    pub setup: Option<drivingai_telemetry_f1::CarSetup>,
 }
 
 /// Voltas fechadas guardadas por ler (as mais antigas saem primeiro).
@@ -212,6 +216,7 @@ impl Pipeline {
             volta_jogo: None,
             plano_a_falar: false,
             cortar_conversa: false,
+            setup: None,
             briefing: Vec::new(),
             talk_events: std::collections::VecDeque::new(),
         }
@@ -351,6 +356,13 @@ impl Pipeline {
                     self.garagem.0 = Some(l.cars[i].driver_status);
                     self.garagem.1 = l.cars[i].pit_status;
                     self.volta_jogo = Some(l.cars[i].current_lap_num);
+                }
+            }
+            Packet::CarSetups(c) => {
+                if let Some(i) = c.header.player_index()
+                    && c.cars[i].is_set()
+                {
+                    self.setup = Some(c.cars[i]);
                 }
             }
             Packet::CarTelemetry(t) => {
@@ -500,6 +512,7 @@ impl Pipeline {
                 condition: self.coach.condition(),
                 map: None,
                 licenca: ResumoLicenca::default(),
+                setup: self.setup,
             });
             self.lap_condition.retain(|&(n, _)| n != lap.number);
             self.lap_condition
@@ -823,6 +836,7 @@ impl Pipeline {
         self.speaking_until_ms = 0;
         self.said.clear();
         self.lap_condition.clear();
+        self.setup = None;
         self.path.clear();
         // A pista e o estado do carro voltam a ler-se da sessão nova.
         self.track_id = None;
