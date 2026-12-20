@@ -82,7 +82,7 @@ Fixados nas revisões de 20/12/2026 (textos do site em `web/src/i18n/dictionarie
 | verificação do PC | verificação do PC | verificação do PC | comprobación del PC | PC check |
 | reportar um problema | reportar problema | relatar problema | informar de un problema | report a problem |
 | equipa / licença | equipa / licença | equipe / licença | equipo / licencia | team / licence |
-| em breve / em preparação | em breve / em preparação | em breve / em preparação | próximamente / en preparación | coming soon / in progress |
+| em breve / em preparação | em breve / em preparação | em breve / em preparação | próximamente / en preparación | coming soon / in the works |
 
 Regras de escrita do produto:
 - PT-PT segue o Acordo Ortográfico: "microssetores", "contrarrelógio" (o código ainda tem "contra-relógio" em alguns sítios).
