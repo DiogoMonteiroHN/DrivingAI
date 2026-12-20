@@ -12,7 +12,10 @@ test("lerResultado: lê o que a função devolve e ignora o que está estragado"
       { parametro: "camber_frente", para: "3", motivo: "x" },
       null,
     ],
-    rejeitadas: [{ parametro: "x", motivo: "bloqueado" }, { parametro: "y", motivo: "fora_dos_limites" }],
+    rejeitadas: [
+      { parametro: "x", motivo: "bloqueado" }, { parametro: "y", motivo: "fora_dos_limites" },
+      { parametro: "z", motivo: "a_mais" }, { parametro: "w", motivo: "repetido" }, null,
+    ],
     avisos_regras: [{ codigo: "parc_ferme" }, { codigo: "regra_por_confirmar" }, { codigo: "regra_por_confirmar" }, 7],
     avisos: ["Poucas voltas.", 3],
     parc_ferme: true,

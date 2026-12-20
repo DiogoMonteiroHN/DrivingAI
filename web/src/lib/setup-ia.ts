@@ -6,7 +6,8 @@ export type AlteracaoIa = { parametro: string; de: number | null; para: number; 
 export type ResultadoSetupIa = {
   resumo: string;
   aceites: AlteracaoIa[];
-  /** Quantas sugestões da IA ficaram de fora (regras ou valores que não existem no jogo). */
+  /** Quantas sugestões da IA ficaram de fora por causa das regras ou de valores que não
+   *  existem no jogo (as outras rejeitadas — repetidas, a mais, sem mudança — não contam). */
   rejeitadas: number;
   /** Códigos dos avisos das regras (parc_ferme, regra_por_confirmar…), sem repetidos. */
   avisosRegras: string[];
@@ -20,7 +21,9 @@ export type ResultadoSetupIa = {
 };
 
 /** As sessões que o piloto pode escolher como destino do setup (ids das regras). */
-export const PARA = ["treino", "qualificacao", "sprint", "corrida", "contra_relogio"] as const;
+export const PARA = ["treino", "qualificacao", "qualificacao_iniciada", "sprint", "corrida", "contra_relogio"] as const;
+/** Motivos de rejeição que vêm das regras ou dos valores do jogo. */
+const POR_REGRAS = new Set(["bloqueado", "fora_dos_limites", "fora_do_passo", "sem_limites"]);
 
 const MAX = 48;
 const texto = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
@@ -48,7 +51,9 @@ export function lerResultado(v: unknown): ResultadoSetupIa | null {
   return {
     resumo: texto(o.resumo, 600),
     aceites,
-    rejeitadas: Array.isArray(o.rejeitadas) ? Math.min(o.rejeitadas.length, MAX) : 0,
+    rejeitadas: Array.isArray(o.rejeitadas)
+      ? Math.min(o.rejeitadas.filter((x) => x && typeof x === "object" && POR_REGRAS.has((x as { motivo?: unknown }).motivo as string)).length, MAX)
+      : 0,
     avisosRegras: [...new Set(codigos)].slice(0, 10),
     avisos: Array.isArray(o.avisos) ? o.avisos.filter((x): x is string => typeof x === "string").map((x) => x.slice(0, 300)).slice(0, 5) : [],
     parcFerme: o.parc_ferme === true,

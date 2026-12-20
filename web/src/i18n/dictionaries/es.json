@@ -238,6 +238,9 @@
         "semAlteracoes": "El ingeniero no sugiere cambios para esta sesión.",
         "semValores": "Todavía no hay valores conocidos en el juego para los parámetros que se pueden cambiar ahora, así que el ingeniero no sugiere nada. Los valores salen de los reglajes que envían los pilotos y van apareciendo con el tiempo.",
         "rejeitadas": "{n} sugerencias de la IA se han quedado fuera porque las reglas no las permiten o el valor no existe en el juego.",
+        "rejeitada1": "1 sugerencia de la IA se ha quedado fuera porque las reglas no la permiten o el valor no existe en el juego.",
+        "pedidaEm": "Sugerencia pedida el {d}.",
+        "pronto": "Sugerencias listas.",
         "avisos": "Avisos del ingeniero",
         "regras": "Reglas de este momento",
         "doSetup": "A partir del reglaje de la vuelta {n}.",
@@ -248,7 +251,8 @@
         "pedidoPara": "Pedido para: {s}.",
         "sessoes": {
           "treino": "Libres",
-          "qualificacao": "Clasificación",
+          "qualificacao": "Clasificación (antes de salir a la Q1)",
+          "qualificacao_iniciada": "Clasificación ya empezada (Q2 o Q3)",
           "sprint": "Sprint",
           "corrida": "Carrera",
           "contra_relogio": "Contrarreloj"

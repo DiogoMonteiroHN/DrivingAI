@@ -238,6 +238,9 @@
         "semAlteracoes": "O engenheiro não sugere alterações para esta sessão.",
         "semValores": "Ainda não há valores conhecidos no jogo para os parâmetros que podem ser mudados agora, por isso o engenheiro não sugere nada. Os valores vêm dos setups que os pilotos enviam e vão aparecendo com o tempo.",
         "rejeitadas": "{n} sugestões da IA ficaram de fora porque as regras não permitem ou o valor não existe no jogo.",
+        "rejeitada1": "1 sugestão da IA ficou de fora porque as regras não permitem ou o valor não existe no jogo.",
+        "pedidaEm": "Sugestão pedida em {d}.",
+        "pronto": "Sugestões prontas.",
         "avisos": "Avisos do engenheiro",
         "regras": "Regras deste momento",
         "doSetup": "A partir do setup da volta {n}.",
@@ -248,7 +251,8 @@
         "pedidoPara": "Pedido para: {s}.",
         "sessoes": {
           "treino": "Treino",
-          "qualificacao": "Classificação",
+          "qualificacao": "Classificação (antes de sair para o Q1)",
+          "qualificacao_iniciada": "Classificação já iniciada (Q2 ou Q3)",
           "sprint": "Sprint",
           "corrida": "Corrida",
           "contra_relogio": "Contrarrelógio"

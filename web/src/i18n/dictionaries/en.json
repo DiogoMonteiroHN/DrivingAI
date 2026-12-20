@@ -238,6 +238,9 @@
         "semAlteracoes": "Your engineer doesn't suggest any changes for this session.",
         "semValores": "There are no known in-game values yet for the parameters you can change now, so your engineer can't suggest anything. The values come from the setups drivers send and will build up over time.",
         "rejeitadas": "{n} AI suggestions were left out because the rules don't allow them or the value doesn't exist in the game.",
+        "rejeitada1": "1 AI suggestion was left out because the rules don't allow it or the value doesn't exist in the game.",
+        "pedidaEm": "Suggestion requested on {d}.",
+        "pronto": "Suggestions ready.",
         "avisos": "Notes from your engineer",
         "regras": "Rules right now",
         "doSetup": "Based on the setup from lap {n}.",
@@ -248,7 +251,8 @@
         "pedidoPara": "Requested for: {s}.",
         "sessoes": {
           "treino": "Practice",
-          "qualificacao": "Qualifying",
+          "qualificacao": "Qualifying (before going out for Q1)",
+          "qualificacao_iniciada": "Qualifying already started (Q2 or Q3)",
           "sprint": "Sprint",
           "corrida": "Race",
           "contra_relogio": "Time trial"

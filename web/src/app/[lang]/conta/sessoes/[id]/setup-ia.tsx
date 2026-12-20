@@ -6,7 +6,7 @@ import { type EstadoSetupIa, pedirSetupIa } from "./setup-ia-acoes";
 
 type Textos = {
   texto: string; pedir: string; pedirOutra: string; aPensar: string; resumo: string; alteracoes: string;
-  semAlteracoes: string; semValores: string; rejeitadas: string; avisos: string; regras: string; doSetup: string;
+  semAlteracoes: string; semValores: string; rejeitadas: string; rejeitada1: string; pedidaEm: string; pronto: string; avisos: string; regras: string; doSetup: string;
   aviso: string; provisorio: string; para: string; escolher: string; pedidoPara: string;
   sessoes: Record<string, string>;
   codigos: Record<string, string>;
@@ -16,8 +16,10 @@ type Textos = {
 const botao = "min-h-11 w-fit cursor-pointer rounded-lg bg-botao px-4 text-white disabled:cursor-wait disabled:opacity-60";
 
 /** Sugestões de setup do engenheiro (IA) para esta sessão; a última fica guardada. */
-export function SetupIa({ lang, sessao, inicial, semPlano, t, nomes, sep }: {
+export function SetupIa({ lang, sessao, inicial, criada, semPlano, t, nomes, sep }: {
   lang: string; sessao: string; inicial: ResultadoSetupIa | null; semPlano: boolean; t: Textos;
+  /** Quando foi pedida a sugestão guardada (já formatado), ou null. */
+  criada: string | null;
   nomes: Record<string, string>; sep: string;
 }) {
   const [estado, acao, aEnviar] = useActionState<EstadoSetupIa, FormData>(pedirSetupIa, { resultado: inicial });
@@ -35,6 +37,7 @@ export function SetupIa({ lang, sessao, inicial, semPlano, t, nomes, sep }: {
   return (
     <div className="flex flex-col gap-4">
       {!r && <p className="text-texto-2">{t.texto}</p>}
+      {r && estado.resultado === inicial && criada && <p className="text-sm text-texto-3">{t.pedidaEm.replace("{d}", criada)}</p>}
       {r && <Resultado r={r} t={t} nomes={nomes} sep={sep} />}
       <form action={acao} className="flex flex-col gap-3">
         <input type="hidden" name="lang" value={lang} />
@@ -45,16 +48,19 @@ export function SetupIa({ lang, sessao, inicial, semPlano, t, nomes, sep }: {
           name="para"
           required
           defaultValue=""
+          aria-describedby={estado.erro ? "setup-ia-erro" : undefined}
           className="min-h-11 w-fit rounded-lg border border-linha-forte bg-fundo px-3"
         >
           <option value="" disabled>{t.escolher}</option>
           {PARA.map((p) => <option key={p} value={p}>{t.sessoes[p] ?? p}</option>)}
         </select>
         {estado.erro && (
-          <p role="alert" className="border-l-4 border-vermelho-dado p-3">{t.erros[estado.erro] ?? t.erros.falhou}</p>
+          <p id="setup-ia-erro" role="alert" className="border-l-4 border-vermelho-dado p-3">{t.erros[estado.erro] ?? t.erros.falhou}</p>
         )}
         <button type="submit" disabled={aEnviar} className={botao}>{r ? t.pedirOutra : t.pedir}</button>
-        <p role="status" className="text-texto-2">{aEnviar ? t.aPensar : ""}</p>
+        <p role="status" className="text-texto-2">
+          {aEnviar ? t.aPensar : estado.resultado && estado.resultado !== inicial && !estado.erro ? t.pronto : ""}
+        </p>
       </form>
       <p className="text-sm text-texto-3">{t.aviso}</p>
     </div>
@@ -99,7 +105,9 @@ function Resultado({ r, t, nomes, sep }: { r: ResultadoSetupIa; t: Textos; nomes
             ))}
           </ul>
         )}
-        {r.rejeitadas > 0 && <p className="text-sm text-texto-3">{t.rejeitadas.replace("{n}", String(r.rejeitadas))}</p>}
+        {r.rejeitadas > 0 && (
+          <p className="text-sm text-texto-3">{r.rejeitadas === 1 ? t.rejeitada1 : t.rejeitadas.replace("{n}", String(r.rejeitadas))}</p>
+        )}
         <p className="text-sm text-texto-3">{t.provisorio}</p>
       </div>
       {r.avisos.length > 0 && (

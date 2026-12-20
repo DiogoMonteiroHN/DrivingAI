@@ -74,7 +74,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   // A última sugestão de setup desta sessão (só o dono a lê; erro a ler: começa vazia).
   const { data: sugestao } = await conta.supabase
     .from("setup_sugestoes")
-    .select("resposta")
+    .select("resposta, created_at")
     .eq("session_id", id)
     .maybeSingle();
   const voltas = [...s.laps].sort((a, b) => a.numero - b.numero);
@@ -162,6 +162,10 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
             lang={lang}
             sessao={id}
             inicial={lerResultado((sugestao as { resposta?: unknown } | null)?.resposta)}
+            criada={(() => {
+              const c = (sugestao as { created_at?: unknown } | null)?.created_at;
+              return typeof c === "string" && !Number.isNaN(Date.parse(c)) ? fmtData.format(new Date(c)) : null;
+            })()}
             semPlano={comPlano === false}
             t={t.setupIa}
             nomes={d.biblioteca.nomesValores as Record<string, string>}
