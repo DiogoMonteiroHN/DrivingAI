@@ -309,3 +309,17 @@ fn renumber_keeps_the_session_numbering() {
     );
     assert!((r[0].apex_m - 700.0).abs() < 10.0);
 }
+
+#[test]
+fn renumber_never_gives_two_corners_the_same_number() {
+    let fixed = detect_corners(&make_lap(1, &track()));
+    // A curva 1 da referência nova parte-se em duas (chicane) a menos de 50 m uma da outra.
+    let mut chicane = vec![spec(680.0, 95.0, 2), spec(720.0, 90.0, 2)];
+    chicane.extend(track().into_iter().skip(1));
+    let current = detect_corners(&make_lap(2, &chicane));
+    let r = renumber_like(&fixed, &current);
+    let mut nums: Vec<u8> = r.iter().map(|c| c.number).collect();
+    let antes = nums.len();
+    nums.dedup();
+    assert_eq!(nums.len(), antes, "{r:?}");
+}

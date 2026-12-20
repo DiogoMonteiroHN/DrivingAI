@@ -640,32 +640,42 @@ pub fn enviar_fila(
                     // dá 409 e as medidas vão com ignorar duplicados). Recusa definitiva das
                     // medidas: contam como falhadas e a volta segue.
                     if matches!(passo, Passo::Feito) && !meta.curvas.is_empty() {
-                        let id = serde_json::from_str::<Value>(&resposta)
+                        let direto = serde_json::from_str::<Value>(&resposta)
                             .ok()
                             .and_then(|v| v.get(0)?.get("id")?.as_str().map(str::to_string))
-                            .filter(|s| uuid_ok(s))
-                            .or_else(|| {
+                            .filter(|s| uuid_ok(s));
+                        // Sem id na resposta (a volta já estava na cloud): pergunta-o. A
+                        // resposta passa pela mesma classificação: passageiro ou sessão
+                        // expirada deixam a volta na fila; só "não existe" é definitivo.
+                        let id: Result<String, Passo> = match direto {
+                            Some(id) => Ok(id),
+                            None => {
                                 let pergunta = json!({ "p_session": sessao_id, "p_numero": n });
-                                match t.enviar(&Pedido {
-                                    metodo: "POST",
-                                    url: &format!("{}/rest/v1/rpc/id_da_volta", cfg.url()),
-                                    bearer: Some(access_token),
-                                    apikey: cfg.anon_key(),
-                                    tipo: "application/json",
-                                    cabecalhos: &[],
-                                    corpo: pergunta.to_string().as_bytes(),
-                                }) {
-                                    Ok((200, corpo)) => serde_json::from_str::<Value>(&corpo)
-                                        .ok()?
-                                        .as_str()
-                                        .filter(|s| uuid_ok(s))
-                                        .map(str::to_string),
-                                    _ => None,
+                                match classificar(
+                                    t.enviar(&Pedido {
+                                        metodo: "POST",
+                                        url: &format!("{}/rest/v1/rpc/id_da_volta", cfg.url()),
+                                        bearer: Some(access_token),
+                                        apikey: cfg.anon_key(),
+                                        tipo: "application/json",
+                                        cabecalhos: &[],
+                                        corpo: pergunta.to_string().as_bytes(),
+                                    }),
+                                    false,
+                                ) {
+                                    (Passo::Feito, corpo) => serde_json::from_str::<Value>(&corpo)
+                                        .ok()
+                                        .and_then(|v| {
+                                            v.as_str().filter(|s| uuid_ok(s)).map(str::to_string)
+                                        })
+                                        .ok_or(Passo::Recusado),
+                                    (outro, _) => Err(outro),
                                 }
-                            });
+                            }
+                        };
                         let resultado = match id {
-                            None => Passo::Recusado,
-                            Some(id) => {
+                            Err(p) => p,
+                            Ok(id) => {
                                 let linhas: Vec<Value> = meta
                                     .curvas
                                     .iter()
@@ -1223,5 +1233,27 @@ mod tests {
         .unwrap();
         let m = MetaVolta::de_json(&v).unwrap();
         assert!(m.curvas.is_empty());
+    }
+
+    #[test]
+    fn falha_passageira_a_perguntar_o_id_deixa_a_volta_na_fila() {
+        let d = fila("rpc500");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        let mut m = meta(1);
+        m.curvas = vec![metrica()];
+        guardar_volta(&p, &m, b"a").unwrap();
+        let t = Falso::new();
+        t.laps.borrow_mut().push(Ok((409, String::new())));
+        t.rpc.borrow_mut().push(Ok((500, String::new())));
+        let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
+        assert_eq!((r.enviadas, r.curvas_falhadas), (0, 0));
+        assert!(r.adiado.is_some());
+        assert_eq!(voltas(&p), vec![1], "fica para tentar outra vez");
+        // "Não existe" (null) é definitivo: a volta segue sem as medidas.
+        let t2 = Falso::new();
+        t2.laps.borrow_mut().push(Ok((409, String::new())));
+        t2.rpc.borrow_mut().push(Ok((200, "null".into())));
+        let r2 = enviar_fila(&d, &cfg(), &t2, &token(), 10);
+        assert_eq!((r2.enviadas, r2.curvas_falhadas), (1, 1));
     }
 }

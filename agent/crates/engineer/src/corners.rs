@@ -284,23 +284,29 @@ pub fn lap_metrics(lap: &Lap, reference: &Lap, corners: &[Corner]) -> Vec<Corner
 /// Numeração fixa das curvas numa sessão: as curvas da referência nova recebem o número da
 /// curva fixada com o ápice mais próximo (até 50 m); as que não correspondem ficam de fora.
 pub fn renumber_like(fixed: &[Corner], current: &[Corner]) -> Vec<Corner> {
-    current
+    // Para cada curva fixada, a curva atual com o ápice mais próximo (até 50 m); nunca duas
+    // curvas com o mesmo número (ex.: chicane que a primeira referência viu como uma só).
+    let mut out: Vec<Corner> = fixed
         .iter()
-        .filter_map(|c| {
-            let f = fixed
+        .filter_map(|f| {
+            let c = current
                 .iter()
-                .filter(|f| (f.apex_m - c.apex_m).abs() <= 50.0)
+                .filter(|c| (c.apex_m - f.apex_m).abs() <= 50.0)
                 .min_by(|a, b| {
-                    (a.apex_m - c.apex_m)
+                    (a.apex_m - f.apex_m)
                         .abs()
-                        .total_cmp(&(b.apex_m - c.apex_m).abs())
+                        .total_cmp(&(b.apex_m - f.apex_m).abs())
                 })?;
             Some(Corner {
                 number: f.number,
                 ..*c
             })
         })
-        .collect()
+        .collect();
+    out.sort_by(|a, b| a.apex_m.total_cmp(&b.apex_m));
+    // A mesma curva atual não pode servir duas fixadas.
+    out.dedup_by(|a, b| a.apex_m == b.apex_m);
+    out
 }
 
 /// Conselho para uma curva, a partir das amostras do piloto (volta completa ou em curso)
