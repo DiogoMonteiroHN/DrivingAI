@@ -2,7 +2,7 @@
 
 > Baseado em `jogos-e-concorrencia.md`. Preços aproximados; confirmar antes de usar em marketing.
 
-| | **DrivingAI (planeado)** | trophi.ai | Track Titan | Coach Dave Delta | Garage 61 | CrewChief |
+| | **LapsMate (planeado)** | trophi.ai | Track Titan | Coach Dave Delta | Garage 61 | CrewChief |
 |---|---|---|---|---|---|---|
 | Voz ao vivo durante a condução | ✅ engenheiro + equipa virtual | ✅ coach curva a curva | ⚠️ pouco | ⚠️ | ❌ | ✅ spotter/engenheiro (frases fixas) |
 | Dicas de pilotagem (onde travar, acelerar) | ✅ por curva e microsetor | ✅ | ✅ (pós-sessão) | ✅ | ❌ (só dados) | ❌ |

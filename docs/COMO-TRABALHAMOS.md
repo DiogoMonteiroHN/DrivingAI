@@ -1,4 +1,4 @@
-# Como construímos o DrivingAI
+# Como construímos o LapsMate
 
 ## Regras
 1. **Um passo de cada vez.** Cada passo é pequeno, tem um objetivo claro e um "está feito quando…".

@@ -1,6 +1,6 @@
 ---
 name: design-web
-description: Regras de design do site e do painel DrivingAI — estilo ecrã de cronometragem simples para iniciantes, mapa da pista, ecrã ao vivo, tipografia, cores, gráficos de telemetria, animações e acessibilidade. Usar ao criar ou alterar qualquer página web, componente ou gráfico.
+description: Regras de design do site e do painel LapsMate — estilo ecrã de cronometragem simples para iniciantes, mapa da pista, ecrã ao vivo, tipografia, cores, gráficos de telemetria, animações e acessibilidade. Usar ao criar ou alterar qualquer página web, componente ou gráfico.
 ---
 
 # Design web

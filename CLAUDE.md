@@ -1,4 +1,4 @@
-# DrivingAI — instruções para o Claude
+# LapsMate — instruções para o Claude
 
 - Língua do projeto: **português de Portugal** (código e identificadores podem ser em inglês).
 - Plano e decisões: `docs/PLANO.md`. Forma de trabalhar: `docs/COMO-TRABALHAMOS.md` — seguir sempre.

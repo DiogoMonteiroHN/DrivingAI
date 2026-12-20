@@ -1,4 +1,4 @@
-"""Calculadora de preços e margens do DrivingAI.
+"""Calculadora de preços e margens do LapsMate.
 
 Todos os valores marcados ESTIMATIVA são pressupostos nossos, ainda NÃO medidos
 (o PLANO §8 manda medir o custo real por utilizador na Fase 2). Quando houver

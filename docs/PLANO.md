@@ -1,7 +1,7 @@
-# DrivingAI — Plano do projeto
+# LapsMate — Plano do projeto
 
-> Nome provisório. Estado: planeamento (dezembro de 2026).
-> Maquetes: canvas "DrivingAI — maquetes da app e da web" (link no README).
+> Nome: **LapsMate** (marca ainda por verificar e registar). Estado: planeamento (dezembro de 2026).
+> Maquetes: canvas "DrivingAI — maquetes da app e da web" (nome antigo do canvas; link no README).
 
 ## 1. Objetivo
 
@@ -394,7 +394,7 @@ Preço = custo por utilizador × margem (mínimo 50 % no pior caso); rever com o
 **Decidido:** licença FSL-1.1-ALv2 · Stripe + Stripe Tax + faturação certificada + Super Admin · IA em duas camadas · aprender com todos (anónimo) · voz masculina · PT-PT/PT-BR/ES/EN · euros com Adaptive Pricing · planos Grátis/Pro/Max/Equipa (3 pilotos, lugares Pro ou Max) e preços (§7) · convites configuráveis · aceitação no registo · estilo v3.1.
 
 **Falta definir:**
-1. Nome do produto e logótipo. **Nome proposto: LapsMate** (20/12/2026). Domínios: lapsmate.pt, lapsmate.com, lapsmate.eu, lapsmate.es e lapsmate.com.br — confirmar quais estão registados em nosso nome. Falta: logótipo, verificar se a marca está livre e registá-la (EUIPO para a UE, INPI Brasil; ver `legal/marcas-e-licencas.md`), e só depois trocar "DrivingAI" nos documentos, na app e no site.
+1. Nome do produto e logótipo. **Nome: LapsMate** (decidido a 20/12/2026). Domínios: lapsmate.pt, lapsmate.com, lapsmate.eu, lapsmate.es e lapsmate.com.br — confirmar quais estão registados em nosso nome. Falta: logótipo, verificar se a marca está livre e registá-la (EUIPO para a UE, INPI Brasil; ver `legal/marcas-e-licencas.md`). Nome trocado nos documentos a 20/12/2026; o repositório no GitHub continua a chamar-se DrivingAI.
 2. Empresa que vende (ENI ou Lda), NIF e morada para Termos e faturas; registo de IVA e OSS (UE); impostos no Brasil.
 3. Software de faturação (InvoiceXpress, Moloni, Vendus…).
 4. ~~Preços~~ (decididos a 20/12/2026, §7). Falta: dias de teste grátis (proposta: 7), benefício do convidado e convite uma vez vs mensal; rever tudo com os custos medidos na beta.
