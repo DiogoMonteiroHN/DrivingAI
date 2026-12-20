@@ -1,6 +1,6 @@
 ---
 name: supabase-dados
-description: Esquema da base de dados Supabase (Postgres), Storage e Auth do LabsMate — utilizadores, sessões, voltas, resumos por curva, setups, subscrições. Usar ao criar migrações, políticas RLS ou consultas.
+description: Esquema da base de dados Supabase (Postgres), Storage e Auth do LapsMate — utilizadores, sessões, voltas, resumos por curva, setups, subscrições. Usar ao criar migrações, políticas RLS ou consultas.
 ---
 
 # Dados no Supabase

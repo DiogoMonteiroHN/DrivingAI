@@ -1,9 +1,9 @@
-# Termos de Utilização — LabsMate
+# Termos de Utilização — LapsMate
 
 > Versão 0.1 (rascunho) · [DATA]. Campos entre [ ] são preenchidos automaticamente a partir do Super Admin (Dados da empresa e legal). Texto base em PT-PT; versões PT-BR, ES e EN traduzidas a partir deste.
 
 ## 1. Quem somos
-O LabsMate é um serviço de [EMPRESA], NIF [NIF], com sede em [MORADA], Portugal ("nós"). Contacto: [EMAIL].
+O LapsMate é um serviço de [EMPRESA], NIF [NIF], com sede em [MORADA], Portugal ("nós"). Contacto: [EMAIL].
 
 ## 2. Aceitação
 Ao criar uma conta, aceitas estes Termos e a Política de Privacidade. Guardamos a versão e a data que aceitaste. Se mudarmos algo importante, avisamos por email ou no site com pelo menos 30 dias de antecedência; se continuares a usar o serviço depois dessa data, aceitas a nova versão.
@@ -11,7 +11,7 @@ Ao criar uma conta, aceitas estes Termos e a Política de Privacidade. Guardamos
 ## 3. O serviço
 - Uma aplicação para Windows que lê a telemetria publicada pelos jogos compatíveis e dá indicações por voz em tempo real.
 - Um site com análise das sessões, ecrã ao vivo, debrief com o engenheiro, licença do piloto, classificações e biblioteca de setups.
-- O LabsMate é uma ferramenta de treino para simuladores. As indicações são sugestões: tu és responsável pela tua condução, pelo teu equipamento e pelo cumprimento das regras de cada jogo, servidor ou liga.
+- O LapsMate é uma ferramenta de treino para simuladores. As indicações são sugestões: tu és responsável pela tua condução, pelo teu equipamento e pelo cumprimento das regras de cada jogo, servidor ou liga.
 - Não somos afiliados à Formula One Group, FIA, EA, iRacing, Kunos Simulazioni ou outros titulares; os nomes dos jogos servem só para indicar compatibilidade.
 
 ## 4. Conta
@@ -32,7 +32,7 @@ Ao criar uma conta, aceitas estes Termos e a Política de Privacidade. Guardamos
 - Não contam convites para ti próprio (mesma pessoa, cartão, dispositivo ou email). Podemos anular descontos obtidos de forma abusiva e alterar as regras do programa com aviso no site.
 
 ## 7. Uso aceitável
-Não podes: usar o serviço para fazer batota ou violar as regras dos jogos; ler ou modificar a memória dos jogos através do LabsMate; tentar aceder a dados de outros utilizadores; fazer engenharia reversa do serviço na cloud; revender o acesso; publicar setups, textos ou imagens ilegais, ofensivos ou de terceiros sem direito.
+Não podes: usar o serviço para fazer batota ou violar as regras dos jogos; ler ou modificar a memória dos jogos através do LapsMate; tentar aceder a dados de outros utilizadores; fazer engenharia reversa do serviço na cloud; revender o acesso; publicar setups, textos ou imagens ilegais, ofensivos ou de terceiros sem direito.
 
 ## 8. Conteúdo que partilhas
 - Setups, voltas, perfis públicos e cartões que partilhas continuam a ser teus. Dás-nos uma licença gratuita e mundial para os mostrar no serviço (classificações, biblioteca de setups, perfil público) enquanto estiverem partilhados.
@@ -42,7 +42,7 @@ Não podes: usar o serviço para fazer batota ou violar as regras dos jogos; ler
 A licença, os indicadores (segurança, ritmo, consistência, estilo) e as classificações são calculados automaticamente a partir dos dados das tuas sessões. São indicadores de treino, sem valor oficial em nenhuma federação ou competição.
 
 ## 10. Software e propriedade intelectual
-- O código da aplicação está disponível sob a licença FSL-1.1-ALv2 (ver `LICENSE.md`). O nome, logótipo e identidade LabsMate são nossos.
+- O código da aplicação está disponível sob a licença FSL-1.1-ALv2 (ver `LICENSE.md`). O nome, logótipo e identidade LapsMate são nossos.
 - O serviço na cloud, os modelos e os dados agregados são nossos.
 
 ## 11. Disponibilidade

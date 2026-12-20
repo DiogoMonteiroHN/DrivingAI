@@ -1,4 +1,4 @@
-# Política de Cookies — LabsMate
+# Política de Cookies — LapsMate
 
 > Versão 0.1 (rascunho) · [DATA]. Campos entre [ ] vêm do Super Admin.
 

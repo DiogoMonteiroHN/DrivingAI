@@ -1,6 +1,6 @@
-# LabsMate — Plano do projeto
+# LapsMate — Plano do projeto
 
-> Nome oficial: **LabsMate** (antes "DrivingAI"). Estado: planeamento (dezembro de 2026).
+> Nome oficial: **LapsMate** (antes "DrivingAI"). Estado: planeamento (dezembro de 2026).
 > Maquetes: canvas "DrivingAI — maquetes da app e da web" (título antigo) (link no README).
 
 ## 1. Objetivo

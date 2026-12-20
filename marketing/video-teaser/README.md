@@ -1,24 +1,29 @@
-# LabsMate — teaser 9:16 (Reels / Stories / Meta Ads)
+# LapsMate — teaser 9:16 (Reels / Stories / Meta Ads)
 
-**Ficheiro final:** `labsmate-teaser-9x16.mp4` — 1080×1920, 30 fps, 24 s, H.264 + AAC, áudio normalizado a −14 LUFS (padrão Instagram/Facebook).
+**Ficheiro final:** `lapsmate-teaser-9x16.mp4` — 1080×1920, 30 fps, 24 s, H.264 + AAC, áudio a −14 LUFS (padrão Instagram/Facebook).
 
-## Estrutura (pensada para anúncio pago)
-| Tempo | Cena | Porquê |
+## Marca
+- Logótipo, cores e letras do **brand book** (maquetes › artboard "Marca"): grafite `#24231F`, vermelho corretor `#CD1E26`, papel `#F4EFE6`; títulos em Barlow Semi Condensed itálico, números em Barlow Condensed, texto em Inter. Sem azul.
+- `assets/brand/lapsmate-logo-escuro.svg`: o logótipo **vetorizado automaticamente** a partir do PNG do brand book (para ficar nítido em grande). Não substitui o redesenho em vetor por um designer, que continua por fazer.
+- Faixa de corretor (vermelho/branco) usada **uma só vez**, na entrada do logótipo, como pede o brand book.
+
+## Estrutura
+| Tempo | Cena | Acabamento |
 |---|---|---|
-| 0–4,5 s | Gancho: "E se tivesses um engenheiro de corrida no rádio…" + onda de rádio | Os primeiros 3 s decidem a retenção. |
-| 4,5–9,9 s | Mapa de pista (inventada) + mensagens do engenheiro (T4, T7, S2) | Mostra o produto, não só fala dele. |
-| 9,9–13,1 s | Telemetria volta a volta (tu vs alvo, acelerador/travão, onde perdes) | Prova de valor para quem já corre em sim. |
-| 13,1–16,6 s | Setup "dentro das regras" com parc fermé bloqueado | Diferenciador face à concorrência. |
-| 16,6–20,2 s | Marca LabsMate + código a ser escrito ("em público") | Ângulo pessoal de programador. |
-| 20,2–24 s | CTA "Segue o desenvolvimento" + avisos legais | Um só pedido, claro. |
+| 0–4,9 s | Gancho: "Um engenheiro de corrida no rádio… em cada metro." | Montagem rápida de 4 planos com punch-in, tipografia itálica sincronizada com a voz |
+| 4,9–10 s | Ao vivo: mapa (pista inventada) + rádio do engenheiro | Painéis com máscaras, plano de fundo desfocado, cliques de rádio |
+| 10–13 s | Volta a volta: tu vs alvo, acelerador/travão, onde perdes | Traços desenhados, etiqueta com "back-out" |
+| 13–16,5 s | Setup dentro das regras (parc fermé bloqueado) | Linhas a deslizar, valores a rolar, selo "válido" |
+| 16,5–20 s | Logótipo LapsMate + código "em público" | Faixa de corretor + impacto sonoro, revelação por máscara |
+| 20–24 s | CTA "Segue o desenvolvimento" + avisos | Botão vermelho corretor |
 
-**Imagens de corrida (fundo):** 5 planos de 5 s gerados com IA na MuAPI (modelo Kling 3.0 Pro, 9:16, ~0,55 USD cada, 2,75 USD no total), em `assets/clips/`: on-board à noite, carro a passar com faíscas, disco de travão em brasa (sem cor, porque as cores lembravam uma equipa real), chuva e um simulador em casa. Pedidos sempre como monolugar **genérico, sem logótipos, patrocínios, números ou equipas**. Não há imagens reais da F1, do jogo EA F1 nem de terceiros (direitos de autor e marcas; a Meta recusa). Prompts em `clips-prompts.json`.
+Acabamento de vídeo: motion blur real (4 sub-frames por frame), transições com placa grafite e whoosh, correção de cor quente, grão de filme e vinheta. As legendas aparecem palavra a palavra nas cenas sem tipografia grande.
 
-Legendas palavra a palavra queimadas no vídeo (a maioria vê sem som). Zonas seguras do Reels respeitadas (topo ~250 px e fundo ~400 px livres de texto importante).
+## Imagens de corrida
+4 planos gerados com IA na **MuAPI** (Kling 3.0 Pro, ~0,55 USD cada): on-board, carro a passar, travão em brasa (sem cor) e chuva. Sempre monolugar **genérico, sem logótipos, patrocínios, números ou equipas**. Para não terem "cara de IA": cortes curtos, cor da marca, grão e desfoque por trás dos gráficos. O plano com uma pessoa ficou de fora. Prompts em `clips-prompts.json`. Não há imagens reais da F1, do jogo EA F1 nem de terceiros.
 
-## Honestidade e marcas (regras do projeto)
-- No ecrã: "EM DESENVOLVIMENTO · IMAGENS ILUSTRATIVAS". Os números (+0.21 s, 24→26, etc.) são **ilustrativos**, não telemetria real.
-- Pista inventada; planos de corrida gerados por IA e genéricos; sem logótipos de jogos, F1, FIA, equipas ou pilotos. Aviso de não afiliação no fim.
+## Honestidade e marcas
+- No ecrã: "EM DESENVOLVIMENTO", "PISTA E DADOS ILUSTRATIVOS" e, no fim, "Imagens de corrida geradas por IA. Dados no ecrã ilustrativos." + aviso de não afiliação.
 - Sem números de marketing nem testemunhos.
 
 ## Texto para o anúncio / publicação (PT-PT)
@@ -27,25 +32,22 @@ Legendas palavra a palavra queimadas no vídeo (a maioria vê sem som). Zonas se
 > Fala contigo nas retas (onde travar, onde acelerar), mostra-te volta a volta onde perdes tempo e sugere setups dentro das regras reais da categoria.
 > Ainda está em desenvolvimento — e vou mostrar tudo pelo caminho. Segue para acompanhar.
 
-**Título (Meta):** O teu engenheiro de corrida, em cada metro
+**Título (Meta):** O teu engenheiro de corrida. Por voz.
 **Descrição:** Em desenvolvimento · Windows 11
-**Botão:** "Saber mais" (para a conta/página) ou "Inscrever-se" quando houver lista de espera.
+**Botão:** "Saber mais" (conta/página) ou "Inscrever-se" quando houver lista de espera.
 **Hashtags (orgânico):** #simracing #simrig #telemetria #buildinpublic #rust #indiedev #iracing #acc
 
 ## Sugestão para o primeiro teste pago
-- Objetivo: **Interação / Visualizações de vídeo (ThruPlay)** — ainda não há página de vendas; quando houver lista de espera, passar a **Leads** ou **Tráfego**.
-- Posicionamentos: Reels e Stories (Instagram + Facebook).
-- Público: PT + BR (e ES se legendarmos), 18–44, interesses em sim racing, volantes/pedais, jogos de corrida, automobilismo. Testar também Advantage+ (aberto).
-- Orçamento de teste: pequeno, 5–7 dias, e olhar para **retenção aos 3 s**, ThruPlay e custo por seguidor. [Valores a decidir pelo Diogo.]
-- Variações a testar depois: outro gancho no 1.º segundo ("Perdes 0,2 s nesta curva e não sabes porquê"), versão EN/ES, versão 1:1 para feed.
+- Objetivo: **Interação / ThruPlay** (ainda não há página de vendas); depois **Leads** com lista de espera.
+- Reels + Stories (Instagram e Facebook). PT + BR, 18–44, interesses em sim racing, volantes/pedais, jogos de corrida. Testar também Advantage+.
+- 5–7 dias com orçamento pequeno; ver retenção aos 3 s, ThruPlay e custo por seguidor. [Orçamento a decidir pelo Diogo.]
+- Na Meta, marcar o anúncio como tendo conteúdo gerado por IA se a plataforma o pedir.
 
 ## Como regenerar
 ```bash
-node render.js                      # grava frames e monta o MP4
-node render.js --preview 1.5,6,12   # só imagens de pré-visualização em out/
+node render.js                         # grava frames com motion blur e monta o MP4 (~5 min)
+node render.js --preview 1.2,7.6,17.4  # só imagens em out/
 ```
-`teaser.html` também abre num browser como pré-visualização em loop.
+`teaser.html` abre num browser como pré-visualização (sem vídeo por baixo). Os planos estão em `assets/clips/` (chave da MuAPI em `MUAPI_API_KEY` para gerar outros).
 
-Os planos de vídeo vêm da MuAPI (chave em `MUAPI_API_KEY`); o `render.js` monta-os por baixo da animação se existir `assets/clips/`.
-
-Áudio: narração (ElevenLabs, voz "Tiago", PT-PT), música e clique de rádio gerados na ElevenLabs (`assets/`).
+Áudio (ElevenLabs): narração (voz "Tiago", PT-PT), música, clique de rádio, whoosh e impacto em `assets/`.

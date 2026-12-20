@@ -1,4 +1,4 @@
-# Política de Privacidade — LabsMate
+# Política de Privacidade — LapsMate
 
 > Versão 0.1 (rascunho) · [DATA]. Campos entre [ ] são preenchidos automaticamente a partir do Super Admin (Dados da empresa e legal).
 
