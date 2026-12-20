@@ -70,7 +70,9 @@
   $("volume").addEventListener("input", voice);
 
   $("modo").addEventListener("change", function () {
-    invoke("definir_modo", { modo: $("modo").value }).then(show).catch(function () {});
+    invoke("definir_modo", { modo: $("modo").value })
+      .then(function (s) { $("modo").blur(); show(s); })
+      .catch(function (e) { $("modo-ajuda").textContent = String(e); });
   });
 
   var sel = $("botao");

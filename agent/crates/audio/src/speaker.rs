@@ -22,10 +22,17 @@ const QUEUE: usize = 4;
 /// Sem placa de som: tenta abrir outra vez no máximo a este intervalo.
 const REOPEN_EVERY: Duration = Duration::from_secs(10);
 
+/// Cala o que está a tocar, chamado de qualquer thread.
+pub type Stopper = Box<dyn Fn() + Send + Sync>;
+
 /// Para onde vai o som. No PC é a placa de som ([`crate::Voice`]); nos testes, uma lista.
 pub trait Output {
     fn play(&mut self, pcm: Pcm);
     fn stop(&mut self);
+    /// "Travão" que cala já, mesmo com a thread da voz ocupada a gerar outra frase.
+    fn stopper(&self) -> Option<Stopper> {
+        None
+    }
 }
 
 impl Output for crate::Voice {
@@ -34,6 +41,10 @@ impl Output for crate::Voice {
     }
     fn stop(&mut self) {
         crate::Voice::stop(self);
+    }
+    fn stopper(&self) -> Option<Stopper> {
+        let player = self.player.clone();
+        Some(Box::new(move || player.clear()))
     }
 }
 
@@ -70,6 +81,8 @@ pub struct Speaker {
     state: Arc<Mutex<SpeakerState>>,
     /// Sobe a cada [`Speaker::stop`]: a thread da voz deita fora o que for mais antigo.
     stops: Arc<AtomicU64>,
+    /// Travão da saída de som aberta (se a saída o tiver).
+    brake: Arc<Mutex<Option<Stopper>>>,
 }
 
 impl Speaker {
@@ -86,14 +99,20 @@ impl Speaker {
         let (tx, rx) = sync_channel(QUEUE);
         let state = Arc::new(Mutex::new(SpeakerState::default()));
         let stops = Arc::new(AtomicU64::new(0));
-        let (st, sp) = (state.clone(), stops.clone());
+        let brake: Arc<Mutex<Option<Stopper>>> = Arc::new(Mutex::new(None));
+        let (st, sp, br) = (state.clone(), stops.clone(), brake.clone());
         let spawned = thread::Builder::new()
             .name("voz".into())
-            .spawn(move || run(open, synth, rx, &st, &sp));
+            .spawn(move || run(open, synth, rx, &st, &sp, &br));
         if let Err(e) = spawned {
             lock(&state).device_error = Some(format!("a voz não arrancou: {e}"));
         }
-        Self { tx, state, stops }
+        Self {
+            tx,
+            state,
+            stops,
+            brake,
+        }
     }
 
     /// Diz a mensagem (corta o que estiver a dizer).
@@ -113,6 +132,15 @@ impl Speaker {
     /// deixa de ser tocado, e o que estiver a tocar pára quando a thread o vir.
     pub fn stop(&self) {
         self.stops.fetch_add(1, Ordering::SeqCst);
+        // Cala já o que está a tocar, sem esperar que a thread da voz acabe o que faz.
+        if let Some(brake) = self
+            .brake
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+        {
+            brake();
+        }
         // Acorda a thread se estiver parada à espera (fila cheia: ela verá o número).
         let _ = self.tx.try_send(Job {
             speech: Speech::Generated {
@@ -151,14 +179,19 @@ fn run<O, F, S>(
     rx: Receiver<Job>,
     state: &Mutex<SpeakerState>,
     stops: &AtomicU64,
+    brake: &Mutex<Option<Stopper>>,
 ) where
     O: Output,
     F: FnMut() -> Result<O, AudioError>,
     S: FnOnce() -> Result<Box<dyn Synth>, String>,
 {
     let mut last_open = Instant::now();
+    let set_brake = |o: &O| *brake.lock().unwrap_or_else(PoisonError::into_inner) = o.stopper();
     let mut out = match open() {
-        Ok(o) => Some(o),
+        Ok(o) => {
+            set_brake(&o);
+            Some(o)
+        }
         Err(e) => {
             lock(state).device_error = Some(e.to_string());
             None
@@ -176,6 +209,10 @@ fn run<O, F, S>(
         // Só a mensagem mais recente conta: se chegaram várias, as antigas já passaram.
         let mut job = job;
         while let Ok(next) = rx.try_recv() {
+            // O aviso de "cala-te" nunca substitui uma mensagem verdadeira.
+            if next.epoch == u64::MAX && job.epoch != u64::MAX {
+                continue;
+            }
             if job.epoch != u64::MAX {
                 lock(state).silent += 1;
             }
@@ -200,6 +237,7 @@ fn run<O, F, S>(
             last_open = Instant::now();
             match open() {
                 Ok(o) => {
+                    set_brake(&o);
                     out = Some(o);
                     lock(state).device_error = None;
                 }

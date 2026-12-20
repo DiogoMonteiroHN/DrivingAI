@@ -15,7 +15,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | Fase | Feitos | Progresso |
 |---|---|---|
 | 0 · Planeamento | 6/6 | `██████████` 100% |
-| 1 · Agente F1 25 (Windows) | 7/14 | `███████░░░` 72% |
+| 1 · Agente F1 25 (Windows) | 7/14 | `███████░░░` 73% |
 | 2 · Cloud e painel | 0/8 | `░░░░░░░░░░` 0% |
 | 3 · Engenheiro com IA | 0/14 | `░░░░░░░░░░` 5% |
 | 4 · Venda | 0/10 | `░░░░░░░░░░` 0% |
@@ -24,9 +24,9 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Em curso
 
-- 🔄 **Voz masculina PT-PT (velocidade e volume)** (70%) — Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; toca o som na app (uma só voz; cala-se quando falas); frases sem pedaços com a voz do Windows na tua língua (gerada na hora). Falta: biblioteca PT-PT em Ogg/Vorbis (está em Opus); pôr a biblioteca no instalador; gravar os pedaços em falta; testar no teu PC
+- 🔄 **Voz masculina PT-PT (velocidade e volume)** (80%) — Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; toca o som na app (uma só voz; cala-se logo quando falas); lê Ogg/Opus e Vorbis (os 670 pedaços PT-PT abrem); frases sem pedaços pela voz do Windows (ElevenLabs pelo nosso servidor na fase 2). Falta: pôr a biblioteca no instalador; rever 9 pedaços no limite do volume; gravar os pedaços em falta; testar no teu PC
 - 🔄 **Botão do volante para falar** (60%) — Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC
-- 🔄 **App Tauri mínima** (65%) — Janela (estado; modo de condução; voz; botão; verificação; ecrã ao vivo) + bandeja; fechar esconde; uma só cópia aberta; som da voz; instalador NSIS no GitHub Actions; revisão independente feita. Falta: atualizações a sério (servidor e chave de assinatura); instalar e testar no teu PC
+- 🔄 **App Tauri mínima** (70%) — Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo) + bandeja; fechar esconde; uma só cópia aberta; som da voz; instalador NSIS no GitHub Actions; revisão independente feita. Falta: atualizações a sério (servidor e chave de assinatura); instalar e testar no teu PC
 - 🔄 **Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria)** (60%) — Feito: Windows 11; processador (núcleos físicos); memória; disco; porta UDP livre; se o jogo envia dados e no formato 2026; porta do ecrã; voz (drivingai-gravador verificar). Falta: placa gráfica e codificador; áudio; WebView2; volante; firewall (APIs do Windows; passo 10); ligação à cloud (fase 2); confirmar no jogo os nomes do menu de telemetria; testar no teu PC
 - 🔄 **Relatórios de erros e registos leves para o Super Admin** (50%) — Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais com id anónimo; encravou → guardado; botão Reportar problema na app. Falta: envio para a cloud e Super Admin (fase 2)
 - 🔄 **Preferências do piloto com memória (quando falar; detalhe; temas; voz)** (45%) — Base no agente feita (incl. falar nas curvas); falta guardar no perfil e aprender com o uso
@@ -55,10 +55,10 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | ✅ | 4 | Voltas; microsetores; volta ideal | 100 |  |
 | ✅ | 5 | Motor de regras (travagem; velocidade mínima; aceleração) | 100 | Inclui treinador ao vivo e referência por condição (seco/chuva) |
 | ✅ | 6 | Árbitro de mensagens (uma só voz) | 100 |  |
-| 🔄 | 7 | Voz masculina PT-PT (velocidade e volume) | 70 | Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; toca o som na app (uma só voz; cala-se quando falas); frases sem pedaços com a voz do Windows na tua língua (gerada na hora). Falta: biblioteca PT-PT em Ogg/Vorbis (está em Opus); pôr a biblioteca no instalador; gravar os pedaços em falta; testar no teu PC |
+| 🔄 | 7 | Voz masculina PT-PT (velocidade e volume) | 80 | Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; toca o som na app (uma só voz; cala-se logo quando falas); lê Ogg/Opus e Vorbis (os 670 pedaços PT-PT abrem); frases sem pedaços pela voz do Windows (ElevenLabs pelo nosso servidor na fase 2). Falta: pôr a biblioteca no instalador; rever 9 pedaços no limite do volume; gravar os pedaços em falta; testar no teu PC |
 | 🔄 | 8 | Botão do volante para falar | 60 | Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC |
 | ✅ | 9 | Ecrã ao vivo no localhost (sem GPU) | 100 | No main (#13); falta só o teste no PC com o jogo real (decidido para o fim) |
-| 🔄 | 10 | App Tauri mínima | 65 | Janela (estado; modo de condução; voz; botão; verificação; ecrã ao vivo) + bandeja; fechar esconde; uma só cópia aberta; som da voz; instalador NSIS no GitHub Actions; revisão independente feita. Falta: atualizações a sério (servidor e chave de assinatura); instalar e testar no teu PC |
+| 🔄 | 10 | App Tauri mínima | 70 | Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo) + bandeja; fechar esconde; uma só cópia aberta; som da voz; instalador NSIS no GitHub Actions; revisão independente feita. Falta: atualizações a sério (servidor e chave de assinatura); instalar e testar no teu PC |
 | ⬜ | 11 | Medição de CPU; GPU e FPS | 0 | Testar no teu PC |
 | 🔄 | 12 | Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria) | 60 | Feito: Windows 11; processador (núcleos físicos); memória; disco; porta UDP livre; se o jogo envia dados e no formato 2026; porta do ecrã; voz (drivingai-gravador verificar). Falta: placa gráfica e codificador; áudio; WebView2; volante; firewall (APIs do Windows; passo 10); ligação à cloud (fase 2); confirmar no jogo os nomes do menu de telemetria; testar no teu PC |
 | 🔄 | 13 | Relatórios de erros e registos leves para o Super Admin | 50 | Registo em memória circular (10 min; 200 KB); disco só com erro (1 MB × 3); modo diagnóstico; relatório sem dados pessoais com id anónimo; encravou → guardado; botão Reportar problema na app. Falta: envio para a cloud e Super Admin (fase 2) |
@@ -134,6 +134,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-19 · [#19](https://github.com/DiogoMonteiroHN/DrivingAI/pull/19) — Passo 10 (parte 1): app LapsMate + Passo 7 (parte 2): tocar a voz + regra das atualizações
 - 2026-12-19 · [#18](https://github.com/DiogoMonteiroHN/DrivingAI/pull/18) — Passo 12 (parte 1): verificação do sistema antes de jogar
 - 2026-12-19 · [#17](https://github.com/DiogoMonteiroHN/DrivingAI/pull/17) — Passo 7 (parte 1): voz com pedaços gravados + Passo 13 (parte 1): registos e relatórios de erro
 - 2026-12-19 · [#16](https://github.com/DiogoMonteiroHN/DrivingAI/pull/16) — Passo 8 (parte 1): botão do volante para falar

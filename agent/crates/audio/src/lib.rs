@@ -10,7 +10,6 @@
 //! `None` e quem chama regista a falta.
 
 use std::fs::File;
-use std::io::BufReader;
 use std::num::NonZero;
 use std::path::Path;
 use std::time::Duration;
@@ -64,11 +63,32 @@ const MAX_CHANNELS: usize = 8;
 /// Pausa máxima entre pedaços.
 const MAX_PAUSE_SECS: f64 = 5.0;
 
-/// Lê um pedaço (Ogg/Vorbis) e devolve-o mono a [`RATE`].
+/// Ficheiro de pedaço maior do que isto não é lido (30 s de voz ocupam muito menos).
+const MAX_FILE_BYTES: u64 = 4 * 1024 * 1024;
+/// Amostras por canal no maior pacote Opus (120 ms a 48 kHz).
+const MAX_OPUS_FRAME: usize = 5_760;
+
+/// Lê um pedaço (Ogg com Opus ou Vorbis) e devolve-o mono a [`RATE`].
 pub fn decode(path: &Path) -> Result<Pcm, AudioError> {
-    let file = File::open(path).map_err(AudioError::Open)?;
-    let dec =
-        Decoder::new_vorbis(BufReader::new(file)).map_err(|e| AudioError::Decode(e.to_string()))?;
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    File::open(path)
+        .and_then(|f| f.take(MAX_FILE_BYTES + 1).read_to_end(&mut bytes))
+        .map_err(AudioError::Open)?;
+    if bytes.len() as u64 > MAX_FILE_BYTES {
+        return Err(AudioError::TooLong);
+    }
+    // O primeiro pacote Ogg diz o codec: "OpusHead" (Opus) ou "\x01vorbis" (Vorbis).
+    if bytes.get(28..36) == Some(b"OpusHead") {
+        decode_opus(&bytes)
+    } else {
+        decode_vorbis(bytes)
+    }
+}
+
+fn decode_vorbis(bytes: Vec<u8>) -> Result<Pcm, AudioError> {
+    let dec = Decoder::new_vorbis(std::io::Cursor::new(bytes))
+        .map_err(|e| AudioError::Decode(e.to_string()))?;
     let channels = usize::from(dec.channels().get());
     let rate = dec.sample_rate().get();
     // O cabeçalho vem do ficheiro: não confiar nele para o limite de memória.
@@ -96,6 +116,71 @@ pub fn decode(path: &Path) -> Result<Pcm, AudioError> {
     Ok(Pcm {
         samples: resample(&mono, rate, RATE),
     })
+}
+
+/// Ogg/Opus (RFC 7845): mono ou estéreo, descodificado já a 24 kHz pela libopus.
+fn decode_opus(bytes: &[u8]) -> Result<Pcm, AudioError> {
+    let bad = |e: &str| AudioError::Decode(format!("Opus: {e}"));
+    let mut r = ogg::PacketReader::new(std::io::Cursor::new(bytes));
+    let head = r
+        .read_packet()
+        .map_err(|e| bad(&e.to_string()))?
+        .ok_or_else(|| bad("vazio"))?;
+    let d = &head.data;
+    if d.len() < 19 || &d[..8] != b"OpusHead" || d[8] & 0xF0 != 0 {
+        return Err(bad("cabeçalho inválido"));
+    }
+    let channels = usize::from(d[9]);
+    if !(1..=2).contains(&channels) || d[18] != 0 {
+        return Err(bad(&format!("{channels} canais não suportados")));
+    }
+    let serial = head.stream_serial();
+    // O pre-skip vem em amostras a 48 kHz; a voz é descodificada a 24 kHz.
+    let skip = usize::from(u16::from_le_bytes([d[10], d[11]])) * RATE as usize / 48_000;
+    let mut dec = opus::Decoder::new(
+        RATE,
+        if channels == 1 {
+            opus::Channels::Mono
+        } else {
+            opus::Channels::Stereo
+        },
+    )
+    .map_err(|e| bad(&e.to_string()))?;
+    let max = MAX_CLIP_SECS as usize * RATE as usize;
+    let mut buf = vec![0f32; MAX_OPUS_FRAME * channels];
+    let mut mono = Vec::new();
+    let mut tags_seen = false;
+    while let Some(p) = r.read_packet().map_err(|e| bad(&e.to_string()))? {
+        if p.stream_serial() != serial {
+            continue;
+        }
+        // O segundo pacote são as etiquetas (OpusTags), não som.
+        if !tags_seen {
+            tags_seen = true;
+            if p.data.starts_with(b"OpusTags") {
+                continue;
+            }
+        }
+        let n = dec
+            .decode_float(&p.data, &mut buf, false)
+            .map_err(|e| bad(&e.to_string()))?;
+        for frame in buf[..n * channels].chunks_exact(channels) {
+            let v = frame.iter().sum::<f32>() / channels as f32;
+            mono.push(if v.is_finite() {
+                v.clamp(-1.0, 1.0)
+            } else {
+                0.0
+            });
+        }
+        if mono.len() > max + skip {
+            return Err(AudioError::TooLong);
+        }
+    }
+    if mono.len() <= skip {
+        return Err(bad("sem som"));
+    }
+    mono.drain(..skip);
+    Ok(Pcm { samples: mono })
 }
 
 /// Reamostragem linear (só para pedaços gravados noutra taxa; a voz é a 24 kHz).
@@ -151,7 +236,8 @@ pub fn render(speech: &Speech) -> Result<Option<Pcm>, AudioError> {
 pub struct Voice {
     // Tem de viver enquanto houver som.
     _sink: rodio::MixerDeviceSink,
-    player: rodio::Player,
+    // Partilhado com o "travão" ([`speaker::Output::stopper`]), que cala de outra thread.
+    player: std::sync::Arc<rodio::Player>,
 }
 
 impl Voice {
@@ -159,7 +245,7 @@ impl Voice {
     pub fn open() -> Result<Self, AudioError> {
         let sink = rodio::DeviceSinkBuilder::open_default_sink()
             .map_err(|e| AudioError::Device(e.to_string()))?;
-        let player = rodio::Player::connect_new(sink.mixer());
+        let player = std::sync::Arc::new(rodio::Player::connect_new(sink.mixer()));
         Ok(Self {
             _sink: sink,
             player,
@@ -190,7 +276,7 @@ impl Voice {
 }
 
 pub mod speaker;
-pub use speaker::{Output, Speaker, SpeakerState, Synth};
+pub use speaker::{Output, Speaker, SpeakerState, Stopper, Synth};
 
 #[cfg(test)]
 mod tests;

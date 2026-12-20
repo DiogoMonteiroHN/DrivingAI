@@ -228,8 +228,13 @@ impl DriverPrefs {
             "prefiro", "quero", "podes", "pode",
         ]);
 
-        // Modo de condução: "modo corrida", "vamos poupar pneus", "agora ataca".
-        if !negated && let Some(m) = mode_in(&t, &words) {
+        // Modo de condução: "modo corrida", "vamos poupar pneus", "agora ataca". Negado
+        // ("chega de poupar pneus") não muda nada e não silencia o tema dos pneus: pede-se
+        // de novo, de forma clara.
+        if let Some(m) = mode_in(&words) {
+            if negated {
+                return PrefChange::NotUnderstood;
+            }
             self.mode = m;
             return PrefChange::Applied(format!("Modo {}.", m.label().to_lowercase()));
         }
@@ -353,9 +358,39 @@ impl DriverPrefs {
 }
 
 /// Modo de condução pedido ao rádio (texto já normalizado, sem acentos).
-fn mode_in(t: &str, words: &[&str]) -> Option<DrivingMode> {
-    let word = |ws: &[&str]| words.iter().any(|w| ws.contains(w));
-    let save = word(&[
+///
+/// Só pedidos claros: "modo corrida", "vamos poupar pneus", "agora ataca". Conversa de
+/// rádio ("o carro de trás está a atacar-me", "qual foi a minha volta rápida",
+/// "poupa-me os avisos") não muda o modo.
+fn mode_in(words: &[&str]) -> Option<DrivingMode> {
+    const QUESTION: [&str; 9] = [
+        "qual", "quais", "quanto", "quantos", "como", "porque", "onde", "quando", "quem",
+    ];
+    if words.iter().any(|w| QUESTION.contains(w)) {
+        return None;
+    }
+    // "modo X" em qualquer sítio da frase.
+    if let Some(i) = words.iter().position(|w| *w == "modo") {
+        let next = words.get(i + 1).copied().unwrap_or("");
+        let after = words.get(i + 2).copied().unwrap_or("");
+        let m = match next {
+            "qualificacao" | "quali" | "qualy" => Some(DrivingMode::Qualifying),
+            "corrida" => Some(DrivingMode::Race),
+            "ataque" | "atacar" => Some(DrivingMode::Attack),
+            "defesa" | "defender" => Some(DrivingMode::Defend),
+            "poupar" | "poupanca" => match after {
+                "pneus" | "pneu" => Some(DrivingMode::SaveTyres),
+                "combustivel" | "gasolina" => Some(DrivingMode::SaveFuel),
+                _ => None,
+            },
+            _ => None,
+        };
+        if m.is_some() {
+            return m;
+        }
+    }
+    // Poupar: o verbo seguido (no máximo com um artigo) de pneus/combustível.
+    const SAVE: [&str; 7] = [
         "poupar",
         "poupa",
         "poupe",
@@ -363,27 +398,38 @@ fn mode_in(t: &str, words: &[&str]) -> Option<DrivingMode> {
         "gerir",
         "gere",
         "economizar",
-    ]);
-    if save && word(&["pneus", "pneu", "borracha"]) {
-        return Some(DrivingMode::SaveTyres);
+    ];
+    for (i, w) in words.iter().enumerate() {
+        if !SAVE.contains(w) {
+            continue;
+        }
+        let mut j = i + 1;
+        if matches!(words.get(j).copied(), Some("os" | "o" | "a" | "as")) {
+            j += 1;
+        }
+        match words.get(j).copied() {
+            Some("pneus" | "pneu" | "borracha") => return Some(DrivingMode::SaveTyres),
+            Some("combustivel" | "gasolina") => return Some(DrivingMode::SaveFuel),
+            _ => {}
+        }
     }
-    if save && word(&["combustivel", "gasolina", "fuel"]) || t.contains("lift and coast") {
-        return Some(DrivingMode::SaveFuel);
+    // Atacar/defender: só como ordem no início ("ataca", "agora ataca", "vamos defender"),
+    // e não "defende-te na curva um" (dica de condução, não modo).
+    let mut i = 0;
+    while matches!(
+        words.get(i).copied(),
+        Some("agora" | "vamos" | "ok" | "entao" | "pronto")
+    ) {
+        i += 1;
     }
-    let mode = word(&["modo"]);
-    if mode && word(&["qualificacao", "quali", "qualy"]) || t.contains("volta rapida") {
-        return Some(DrivingMode::Qualifying);
+    if matches!(words.get(i + 1).copied(), Some("te" | "me")) {
+        return None;
     }
-    if mode && word(&["corrida"]) {
-        return Some(DrivingMode::Race);
+    match words.get(i).copied() {
+        Some("ataca" | "atacar" | "ataque" | "atacamos") => Some(DrivingMode::Attack),
+        Some("defende" | "defender" | "defendemos") => Some(DrivingMode::Defend),
+        _ => None,
     }
-    if word(&["ataca", "atacar", "ataque", "atacamos"]) {
-        return Some(DrivingMode::Attack);
-    }
-    if word(&["defende", "defender", "defesa", "defendemos"]) {
-        return Some(DrivingMode::Defend);
-    }
-    None
 }
 
 /// Procura "fala(r)/fale(s) [comigo|me|so|apenas|tambem] (nas|na|durante a|a meio da) <onde>".
@@ -633,5 +679,35 @@ mod tests {
         assert_eq!(DrivingMode::from_id("../x"), None);
         p.mode = DrivingMode::Race;
         assert_eq!(p.max_corner_calls_per_lap(), 1);
+    }
+
+    #[test]
+    fn review7b_enough_saving_tyres_does_not_mute_tyres() {
+        let mut p = DriverPrefs {
+            mode: DrivingMode::SaveTyres,
+            ..Default::default()
+        };
+        p.apply_command("chega de poupar pneus, ataca");
+        assert!(!p.is_muted(Topic::Tyres), "deixou de falar dos pneus");
+        let mut p = DriverPrefs::default();
+        p.apply_command("não precisas de poupar os pneus");
+        assert!(!p.is_muted(Topic::Tyres), "deixou de falar dos pneus");
+    }
+
+    #[test]
+    fn review7b_radio_chatter_does_not_change_mode() {
+        for cmd in [
+            "o carro de trás está a atacar-me",
+            "o ataque da travagem na curva três está mau",
+            "qual foi a minha volta rápida",
+            "poupa-me os avisos dos pneus",
+        ] {
+            let mut p = DriverPrefs {
+                mode: DrivingMode::Race,
+                ..Default::default()
+            };
+            p.apply_command(cmd);
+            assert_eq!(p.mode, DrivingMode::Race, "{cmd}");
+        }
     }
 }

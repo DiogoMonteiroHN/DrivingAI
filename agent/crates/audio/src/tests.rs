@@ -32,9 +32,16 @@ fn decodes_vorbis_to_mono_24k() {
 }
 
 #[test]
-fn opus_and_missing_files_are_errors_not_crashes() {
+fn opus_decodes_and_bad_or_missing_files_are_errors_not_crashes() {
+    let p = decode(&fixture("opus.ogg")).expect("Ogg/Opus");
+    assert!(
+        p.duration() > Duration::from_millis(100),
+        "{:?}",
+        p.duration()
+    );
+    assert!(p.samples.iter().any(|s| s.abs() > 0.05), "tem som");
     assert!(matches!(
-        decode(&fixture("opus.ogg")),
+        decode(&fixture("estragado.ogg")),
         Err(AudioError::Decode(_))
     ));
     assert!(matches!(
@@ -207,11 +214,11 @@ mod speaker_tests {
             || Err("sem voz pt-PT".to_string()),
         );
         sp.say(generated("Curva nova."));
-        sp.say(recorded("opus.ogg"));
+        sp.say(recorded("estragado.ogg"));
         wait(|| sp.state().silent >= 2);
         let st = sp.state();
         assert_eq!(st.recorded + st.generated, 0);
-        assert!(st.last_error.is_some(), "o Opus fica registado");
+        assert!(st.last_error.is_some(), "o pedaço estragado fica registado");
         assert_eq!(st.synth_error.as_deref(), Some("sem voz pt-PT"));
         assert!(evs.lock().unwrap().is_empty());
     }
@@ -301,7 +308,7 @@ mod review_tests {
             clips: vec![(
                 Clip {
                     id: "x".into(),
-                    path: fixture("opus.ogg"),
+                    path: fixture("estragado.ogg"),
                     text: "trava nos cem.".into(),
                     duration: Duration::from_millis(600),
                 },
@@ -327,5 +334,83 @@ mod review_tests {
             return;
         }
         decode(&p).expect("pedaço real (Ogg/Opus) da biblioteca PT-PT");
+    }
+}
+
+mod review7b_tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+    use std::time::{Duration, Instant};
+
+    #[derive(Debug, PartialEq)]
+    enum Ev {
+        Play,
+        Stop,
+    }
+    struct Rec(Arc<Mutex<Vec<(Instant, Ev)>>>);
+    impl Output for Rec {
+        fn play(&mut self, _pcm: Pcm) {
+            self.0.lock().unwrap().push((Instant::now(), Ev::Play));
+        }
+        fn stop(&mut self) {
+            self.0.lock().unwrap().push((Instant::now(), Ev::Stop));
+        }
+        fn stopper(&self) -> Option<Stopper> {
+            let evs = self.0.clone();
+            Some(Box::new(move || {
+                evs.lock().unwrap().push((Instant::now(), Ev::Stop));
+            }))
+        }
+    }
+    /// Rápida para "curta", lenta (2 s, como o SAPI a arrancar ou preso) para o resto.
+    struct SlowSecond;
+    impl Synth for SlowSecond {
+        fn synth(&mut self, t: &str, _s: f32, _v: f32) -> Result<Pcm, String> {
+            if t != "curta" {
+                std::thread::sleep(Duration::from_secs(2));
+            }
+            Ok(Pcm {
+                samples: vec![0.0; 10],
+            })
+        }
+    }
+    fn generated(text: &str) -> Speech {
+        Speech::Generated {
+            text: text.into(),
+            speed: 1.0,
+            volume: 0.8,
+        }
+    }
+
+    /// A frase A está a tocar; a B está a ser gerada; o piloto carrega no botão para
+    /// falar: A tem de calar já, não só quando a B acabar de ser gerada.
+    #[test]
+    fn stop_silences_what_is_playing_while_the_next_phrase_is_being_generated() {
+        let evs = Arc::new(Mutex::new(Vec::new()));
+        let e = evs.clone();
+        let sp = Speaker::start(
+            move || Ok(Rec(e.clone())),
+            || Ok(Box::new(SlowSecond) as Box<dyn Synth>),
+        );
+        sp.say(generated("curta"));
+        let t = Instant::now();
+        while sp.state().generated == 0 {
+            assert!(t.elapsed() < Duration::from_secs(5));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        sp.say(generated("frase longa sem pedaços"));
+        std::thread::sleep(Duration::from_millis(100));
+        let pressed = Instant::now();
+        sp.stop();
+        std::thread::sleep(Duration::from_millis(2_500));
+        let evs = evs.lock().unwrap();
+        let stop_at = evs
+            .iter()
+            .find(|(_, e)| *e == Ev::Stop)
+            .map(|(t, _)| t.duration_since(pressed));
+        assert!(
+            stop_at.is_some_and(|d| d < Duration::from_millis(300)),
+            "a frase A continuou a tocar {stop_at:?} depois do botão"
+        );
     }
 }
