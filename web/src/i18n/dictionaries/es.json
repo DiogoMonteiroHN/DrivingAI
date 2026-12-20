@@ -586,7 +586,7 @@
       "descarregar": "Descargar la tarjeta",
       "alt": "Tarjeta con tu resultado en el desafío de la semana pasada",
       "cartaoLugar": "{pos}.º de {total}",
-      "nota": "Solo cuentan vueltas válidas para el juego, con el tiempo oficial, enviadas por la app con el archivo de telemetría, de sesiones empezadas en este circuito, con este coche y en estas condiciones, y que llegaron dentro de la semana (de lunes a lunes, en hora UTC; una vuelta enviada después, por ejemplo sin internet, ya no cuenta). Los tiempos por debajo del mínimo del desafío quedan fuera. Desempate: quien envió el tiempo primero.",
+      "nota": "Solo cuentan vueltas válidas para el juego, con el tiempo oficial, enviadas por la app con el archivo de telemetría, de sesiones empezadas en la semana (o la víspera) en este circuito, con este coche y en estas condiciones, y que llegaron dentro de la semana (de lunes a lunes, en hora UTC; una vuelta enviada después, por ejemplo sin internet, ya no cuenta). Los tiempos por debajo del mínimo del desafío quedan fuera. Desempate: quien envió el tiempo primero.",
       "premios": "Premios: en preparación."
     }
   },

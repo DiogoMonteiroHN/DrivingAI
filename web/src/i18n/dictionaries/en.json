@@ -586,7 +586,7 @@
       "descarregar": "Download the card",
       "alt": "Card with your result in last week's challenge",
       "cartaoLugar": "P{pos} of {total}",
-      "nota": "Only laps that are valid in the game count, with the official time, sent by the app with the telemetry file, from sessions started at this track, with this car and in these conditions, and received within the week (Monday to Monday, UTC; a lap sent later, for example without internet, no longer counts). Times below the challenge minimum are left out. Tie-break: whoever sent the time first.",
+      "nota": "Only laps that are valid in the game count, with the official time, sent by the app with the telemetry file, from sessions started during the week (or the day before) at this track, with this car and in these conditions, and received within the week (Monday to Monday, UTC; a lap sent later, for example without internet, no longer counts). Times below the challenge minimum are left out. Tie-break: whoever sent the time first.",
       "premios": "Prizes: in preparation."
     }
   },

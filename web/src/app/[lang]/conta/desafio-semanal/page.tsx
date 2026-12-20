@@ -70,7 +70,7 @@ export default async function DesafioSemanalPagina({ params, searchParams }: Pag
     ]);
     paisesVisiveis = [...new Set([...((todos?.data ?? cl?.data ?? []) as LinhaClassificacao[]).map((l) => l.pais), pais]
       .filter((c): c is string => !!c))].sort();
-    falhou ||= !!part?.error || !!cl?.error || !!clp?.error;
+    falhou ||= !!part?.error || !!cl?.error || !!clp?.error || !!todos?.error;
     dentro = (part?.data as { mostrar_pais: boolean } | null) ?? null;
     linhas = (cl?.data ?? []) as LinhaClassificacao[];
     linhasPassado = (clp?.data ?? []) as LinhaClassificacao[];

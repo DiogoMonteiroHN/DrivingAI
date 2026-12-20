@@ -586,7 +586,7 @@
       "descarregar": "Baixar o cartão",
       "alt": "Cartão com seu resultado no desafio da semana passada",
       "cartaoLugar": "{pos}º de {total}",
-      "nota": "Contam só voltas válidas para o jogo, com o tempo oficial, enviadas pelo app com o arquivo da telemetria, de sessões iniciadas nesta pista, com este carro e nestas condições, e que chegaram dentro da semana (de segunda a segunda, no horário UTC; uma volta enviada depois, por exemplo sem internet, já não conta). Tempos abaixo do mínimo do desafio ficam de fora. Desempate: quem enviou o tempo primeiro.",
+      "nota": "Contam só voltas válidas para o jogo, com o tempo oficial, enviadas pelo app com o arquivo da telemetria, de sessões iniciadas na semana (ou na véspera) nesta pista, com este carro e nestas condições, e que chegaram dentro da semana (de segunda a segunda, no horário UTC; uma volta enviada depois, por exemplo sem internet, já não conta). Tempos abaixo do mínimo do desafio ficam de fora. Desempate: quem enviou o tempo primeiro.",
       "premios": "Prêmios: em preparação."
     }
   },

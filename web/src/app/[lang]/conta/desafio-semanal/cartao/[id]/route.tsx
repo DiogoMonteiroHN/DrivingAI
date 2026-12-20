@@ -28,7 +28,7 @@ export async function GET(_pedido: Request, ctx: RouteContext<"/[lang]/conta/des
   const desafio = des as DesafioSemanal | null;
   const eu = ((cl ?? []) as LinhaClassificacao[]).find((l) => l.eu);
   if (!desafio || !eu || typeof codigo !== "string") return new Response(null, { status: 404 });
-  // Só depois de acabar (o resultado já não muda).
+  // Só depois de acabar (o resultado já não muda, a não ser que alguém apague voltas ou a conta).
   if (janela(desafio.semana).fim.getTime() > Date.now()) return new Response(null, { status: 404 });
   const d = await getDictionary(lang);
   const t = d.conta.desafioSemanal;

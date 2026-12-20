@@ -24,6 +24,8 @@
 --   dentro da semana e que não mudaram (nem a sessão) depois do fim. Uma volta enviada mais
 --   tarde (ex.: a app sem internet) conta para a semana em que chegou, não em que se correu.
 --   As voltas que já existiam ficam com a hora desta migração (os desafios são todos novos).
+--   Apagar continua livre (direito ao apagamento): quem apaga uma volta, uma sessão ou a
+--   conta depois do fim sai do resultado, e os outros sobem.
 
 alter table public.laps add column criado_em timestamptz not null default now();
 alter table public.laps add column mudada_em timestamptz;
@@ -61,7 +63,6 @@ create trigger sessions_mudada before update on public.sessions
 
 -- Para encontrar depressa as voltas de uma pista e carro numa semana.
 create index on public.sessions (jogo, pista, carro, created_at);
-create index on public.laps (session_id, criado_em);
 
 create table public.desafios_semanais (
   id bigint generated always as identity primary key,
