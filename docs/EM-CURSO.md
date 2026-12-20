@@ -28,7 +28,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 - Frases do resumo de fim de sessão (para o 3.10) — ramo `voz/resumo-sessao` — 20/12/2026
 - Vídeo de lançamento — ramo `marketing/video-lancamento` (parado: o Diogo disse que não é para agora, 20/12)
-- 6.6 Textos da app do Windows nas 4 línguas — ramo `lingua/textos-app` — 20/12/2026
+- Tarefa 5: frase do cansaço gravada nas 4 línguas + cobertura das frases de tempo real — ramo `voz/cansaco` — 20/12/2026 (sessão "Tarefas para a Conta B")
 
 ## Pedidos à outra conta
 
