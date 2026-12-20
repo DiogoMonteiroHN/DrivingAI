@@ -30,8 +30,8 @@ const UM_ANO = 60 * 60 * 24 * 365;
  *  páginas leem-nos já) e para a resposta (o browser guarda-os). */
 async function renovarSessao(
   request: NextRequest,
-): Promise<{ novos: CookieNovo[]; cabecalhos: Record<string, string> }> {
-  const r = { novos: [] as CookieNovo[], cabecalhos: {} as Record<string, string> };
+): Promise<{ novos: CookieNovo[]; cabecalhos: Record<string, string>; comSessao: boolean }> {
+  const r = { novos: [] as CookieNovo[], cabecalhos: {} as Record<string, string>, comSessao: false };
   if (!request.cookies.getAll().some((c) => c.name.startsWith("sb-"))) return r;
   const supabase = criarCliente({
     getAll: () => request.cookies.getAll(),
@@ -43,7 +43,8 @@ async function renovarSessao(
       Object.assign(r.cabecalhos, cabecalhos);
     },
   });
-  await supabase?.auth.getClaims().catch(() => null);
+  const { data } = (await supabase?.auth.getClaims().catch(() => null)) ?? { data: null };
+  r.comSessao = !!data?.claims?.sub;
   return r;
 }
 
@@ -67,6 +68,10 @@ export async function proxy(request: NextRequest) {
   const politica = csp(nonce);
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
+  // Há sessão válida? Decidido aqui (as páginas não voltam a perguntar ao Auth). O valor
+  // vindo do cliente é sempre apagado: só o proxy o escreve.
+  headers.delete("x-lapsmate-sessao");
+  if (sessao.comSessao) headers.set("x-lapsmate-sessao", "1");
   // A página de "não encontrado" usa isto para falar a língua certa.
   headers.set("x-lingua", first);
   headers.set("Content-Security-Policy", politica);

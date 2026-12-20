@@ -1,30 +1,22 @@
 import Image from "next/image";
 import Link from "next/link";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { COOKIE_TEMA, HTML_LANG, LOCALES, NOME_LINGUA, type Locale, temaValido } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
-import { supabaseServidor } from "@/lib/supabase";
+import { supabaseConfigurado } from "@/lib/supabase";
 import { BotaoTema } from "./tema";
 
-/** Há sessão? Só com o cookie do Supabase, e verificada localmente (getClaims: chaves
- *  públicas em cache), sem ir ao Auth em cada página. Sem Supabase: nenhum link de conta. */
-async function estadoConta(): Promise<"sem-contas" | "fora" | "dentro"> {
-  const jar = await cookies();
-  if (!jar.getAll().some((c) => c.name.startsWith("sb-"))) {
-    return (await supabaseServidor()) ? "fora" : "sem-contas";
-  }
-  const supabase = await supabaseServidor();
-  if (!supabase) return "sem-contas";
-  const { data } = await supabase.auth.getClaims().catch(() => ({ data: null }));
-  return data?.claims?.sub ? "dentro" : "fora";
-}
-
 /** Cabeçalho de todas as páginas: logótipo, línguas e tema. */
-export async function Cabecalho({ lang, d }: { lang: Locale; d: Dictionary }) {
+export async function Cabecalho({ lang, d, atual }: { lang: Locale; d: Dictionary; atual?: "conta" | "entrar" }) {
   const tema = temaValido((await cookies()).get(COOKIE_TEMA)?.value);
-  const conta = await estadoConta();
+  // Sessão já validada pelo proxy (x-lapsmate-sessao; o cliente não o consegue pôr).
+  const conta = !supabaseConfigurado()
+    ? "sem-contas"
+    : (await headers()).get("x-lapsmate-sessao") === "1"
+      ? "dentro"
+      : "fora";
   return (
-    <header className="flex items-center justify-between border-b border-linha px-5 py-3">
+    <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-linha px-5 py-3">
       <Link href={`/${lang}`} className="flex items-center gap-2">
         {/* Os dois ícones (o CSS mostra o do tema); só o do tema atual carrega já. */}
         <Image src="/lapsmate-icone-claro.png" alt="" width={32} height={32}
@@ -33,7 +25,9 @@ export async function Cabecalho({ lang, d }: { lang: Locale; d: Dictionary }) {
           loading={tema === "escuro" ? "eager" : "lazy"} className="logo-escuro" />
         <span className="font-marca text-xl font-bold italic">LapsMate</span>
       </Link>
-      <nav aria-label={d.nav.language} className="flex items-center gap-1 text-sm">
+      {/* Em ecrãs estreitos, línguas, conta e tema passam para a linha de baixo. */}
+      <div className="flex flex-wrap items-center gap-1 text-sm">
+      <nav aria-label={d.nav.language} className="flex items-center gap-1">
         {LOCALES.map((l) => (
           <Link
             key={l}
@@ -49,16 +43,18 @@ export async function Cabecalho({ lang, d }: { lang: Locale; d: Dictionary }) {
             {l}
           </Link>
         ))}
+      </nav>
         {conta !== "sem-contas" && (
           <Link
             href={conta === "dentro" ? `/${lang}/conta/sessoes` : `/${lang}/entrar`}
-            className="min-h-11 px-3 py-3 text-texto-2 hover:text-texto"
+            aria-current={(conta === "dentro" && atual === "conta") || (conta === "fora" && atual === "entrar") ? "page" : undefined}
+            className="min-h-11 whitespace-nowrap px-3 py-3 text-texto-2 hover:text-texto"
           >
             {conta === "dentro" ? d.nav.conta : d.nav.entrar}
           </Link>
         )}
         <BotaoTema inicial={tema} rotulos={{ claro: d.nav.toLight, escuro: d.nav.toDark }} />
-      </nav>
+      </div>
     </header>
   );
 }

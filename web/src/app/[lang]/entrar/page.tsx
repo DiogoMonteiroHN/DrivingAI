@@ -15,7 +15,7 @@ export default async function Entrar({ params, searchParams }: PageProps<"/[lang
   const t = d.conta.entrar;
   return (
     <>
-      <Cabecalho lang={lang} d={d} />
+      <Cabecalho lang={lang} d={d} atual="entrar" />
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
         <h1 className="font-titulo text-4xl font-bold">{t.titulo}</h1>
         {q.erro === "link" && <p role="alert" className="text-vermelho-dado">{t.erroLink}</p>}
