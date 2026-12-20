@@ -156,16 +156,31 @@ fn voice_cloud_and_overall() {
 #[test]
 fn full_run_is_quick_and_has_every_point() {
     let dir = std::env::temp_dir();
-    let start = Instant::now();
-    let checks = run(&Options {
+    let opts = Options {
         telemetry_port: 0,
         wait_for_game: Duration::ZERO,
         live_port: 0,
         voice_dir: None,
         data_dir: &dir,
         cloud: None,
-    });
-    assert!(start.elapsed() < Duration::from_secs(5));
+    };
+    // A primeira vez lê a placa gráfica (PowerShell no Windows, com limite de 15 s; num PC
+    // ou runner a frio pode passar dos 5 s): acaba sempre dentro dos limites.
+    let start = Instant::now();
+    run(&opts);
+    assert!(
+        start.elapsed() < Duration::from_secs(20),
+        "{:?}",
+        start.elapsed()
+    );
+    // Depois a placa fica guardada (a app lê-a uma vez): a verificação é rápida.
+    let start = Instant::now();
+    let checks = run(&opts);
+    assert!(
+        start.elapsed() < Duration::from_secs(5),
+        "{:?}",
+        start.elapsed()
+    );
     let ids: Vec<&str> = checks.iter().map(|c| c.id).collect();
     for id in [
         "os", "cpu", "ram", "disk", "udp", "live", "voice", "cloud", "gpu", "audio", "webview2",
