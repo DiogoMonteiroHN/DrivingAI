@@ -47,7 +47,9 @@ create table public.profiles (
   nome text not null check (length(nome) between 1 and 80),
   apelido text not null check (length(apelido) between 1 and 80),
   data_nascimento date not null check (data_nascimento > date '1900-01-01' and data_nascimento < current_date),
-  nome_publico text not null check (nome_publico ~ '^[[:alnum:]_.-]{3,24}$'),
+  -- Só ASCII: letras "parecidas" de outros alfabetos (ex.: о cirílico) permitiriam
+  -- fazer-se passar por outro piloto.
+  nome_publico text not null check (nome_publico ~ '^[A-Za-z0-9_.-]{3,24}$'),
   lingua text not null default 'pt-PT' check (lingua in ('pt-PT', 'pt-BR', 'es-ES', 'en-GB')),
   -- O plano só muda pelo webhook de pagamentos (servidor).
   plano text not null default 'gratis' check (plano in ('gratis', 'pro', 'equipa')),
@@ -86,6 +88,24 @@ create trigger addresses_country_open
   for each row execute function public.check_address_country();
 -- Nota: quem se registou num país que depois fechou mantém a morada (não se apaga), mas
 -- não pode mudá-la para outro país fechado.
+
+-- Morada mudada por quem não é o servidor deixa de estar validada.
+create function public.reset_address_validation() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if current_user <> 'service_role'
+     and (new.rua, new.numero, new.complemento, new.codigo_postal, new.localidade, new.regiao, new.pais)
+         is distinct from
+         (old.rua, old.numero, old.complemento, old.codigo_postal, old.localidade, old.regiao, old.pais) then
+    new.validada_em := null;
+    new.fonte := 'manual';
+  end if;
+  return new;
+end $$;
+
+create trigger addresses_reset_validation
+  before update on public.addresses
+  for each row execute function public.reset_address_validation();
 
 -- A morada é obrigatória: no fim da transação, cada perfil novo tem de ter morada.
 -- (O registo faz-se com public.registar, que grava os dois juntos.)
@@ -157,6 +177,20 @@ create table public.team_members (
   primary key (team_id, user_id)
 );
 
+-- Quem volta à equipa recomeça a contar daí (não mostra o que fez enquanto esteve fora).
+create function public.team_rejoin() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if old.left_at is not null and new.left_at is null then
+    new.joined_at := now();
+  end if;
+  return new;
+end $$;
+
+create trigger team_members_rejoin
+  before update of left_at on public.team_members
+  for each row execute function public.team_rejoin();
+
 -- Colegas de equipa ATUAIS (os dois sem left_at). security definer: lê team_members sem
 -- passar pela RLS dessa tabela (evita recursão) e só devolve sim/não.
 create function public.is_teammate(other uuid) returns boolean
@@ -187,6 +221,30 @@ language sql stable security definer set search_path = '' as $$
       and m1.joined_at <= at
       and m2.joined_at <= at
   )
+$$;
+
+-- Para a RLS ser rápida: calculados UMA vez por pedido (InitPlan), não por linha.
+-- Ids dos colegas atuais, e desde quando cada um é colega (o mais tardio dos dois).
+create function public.teammate_ids() returns uuid[]
+language sql stable security definer set search_path = '' as $$
+  select coalesce(array_agg(distinct m2.user_id), '{}')
+  from public.team_members m1
+  join public.team_members m2 using (team_id)
+  where m1.user_id = (select auth.uid()) and m2.user_id <> m1.user_id
+    and m1.left_at is null and m2.left_at is null
+$$;
+
+create function public.teammates_since() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_object_agg(user_id, since), '{}')
+  from (
+    select m2.user_id, min(greatest(m1.joined_at, m2.joined_at)) as since
+    from public.team_members m1
+    join public.team_members m2 using (team_id)
+    where m1.user_id = (select auth.uid()) and m2.user_id <> m1.user_id
+      and m1.left_at is null and m2.left_at is null
+    group by m2.user_id
+  ) t
 $$;
 
 create function public.is_team_member(team uuid) returns boolean
@@ -225,7 +283,7 @@ create table public.laps (
   -- Só o ficheiro desta volta: laps/<este piloto>/<esta sessão>/<n>.zst.
   ficheiro_storage text check (
     ficheiro_storage ~ '^laps/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9]{1,3}\.zst$'
-    and starts_with(ficheiro_storage, 'laps/' || user_id::text || '/' || session_id::text || '/')
+    and ficheiro_storage = 'laps/' || user_id::text || '/' || session_id::text || '/' || numero::text || '.zst'
   ),
   unique (session_id, numero)
 );
@@ -317,7 +375,7 @@ alter default privileges in schema public revoke execute on functions from publi
 -- O "executável por todos" das funções é uma regra global (não por esquema).
 alter default privileges revoke execute on functions from public;
 grant execute on function public.is_teammate(uuid), public.is_teammate_at(uuid, timestamptz),
-  public.is_team_member(uuid) to authenticated;
+  public.is_team_member(uuid), public.teammate_ids(), public.teammates_since() to authenticated;
 
 -- Países e zonas: leitura pública (o site mostra onde estamos disponíveis).
 grant select on public.zones, public.countries to anon, authenticated;
@@ -327,7 +385,8 @@ create policy "paises: todos leem" on public.countries for select using (true);
 -- Perfil: o próprio lê, cria e muda os seus dados (não o plano nem o id).
 grant select on public.profiles to authenticated;
 grant insert (id, nome, apelido, data_nascimento, nome_publico, lingua) on public.profiles to authenticated;
-grant update (nome, apelido, data_nascimento, nome_publico, lingua) on public.profiles to authenticated;
+-- A data de nascimento não se muda depois do registo (idade mínima).
+grant update (nome, apelido, nome_publico, lingua) on public.profiles to authenticated;
 create policy "perfil: o próprio lê" on public.profiles for select using (id = (select auth.uid()));
 create policy "perfil: o próprio cria" on public.profiles for insert
   with check (id = (select auth.uid()) and plano = 'gratis');
@@ -367,7 +426,13 @@ grant insert (session_id, numero, tempo_ms, s1_ms, s2_ms, s3_ms, valida, ficheir
 grant update (tempo_ms, s1_ms, s2_ms, s3_ms, valida, ficheiro_storage) on public.laps to authenticated;
 grant insert (lap_id, curva, travagem_m, vmin_kmh, aceleracao_m, delta_ms) on public.corner_metrics to authenticated;
 create policy "sessoes: ler" on public.sessions for select
-  using (user_id = (select auth.uid()) or public.is_teammate_at(user_id, created_at));
+  using (
+    user_id = (select auth.uid())
+    or (
+      user_id = any (coalesce((select public.teammate_ids()), '{}'::uuid[]))
+      and created_at >= ((select public.teammates_since()) ->> user_id::text)::timestamptz
+    )
+  );
 create policy "sessoes: o próprio escreve" on public.sessions for insert
   with check (user_id = (select auth.uid()));
 create policy "sessoes: o próprio muda" on public.sessions for update
@@ -378,7 +443,10 @@ create policy "sessoes: o próprio apaga" on public.sessions for delete
 create policy "voltas: ler" on public.laps for select
   using (
     user_id = (select auth.uid())
-    or exists (select 1 from public.sessions s where s.id = session_id)  -- RLS das sessões
+    or (
+      user_id = any (coalesce((select public.teammate_ids()), '{}'::uuid[]))
+      and exists (select 1 from public.sessions s where s.id = session_id)  -- RLS das sessões
+    )
   );
 create policy "voltas: o próprio escreve" on public.laps for insert
   with check (
@@ -397,7 +465,10 @@ create policy "voltas: o próprio apaga" on public.laps for delete
 create policy "curvas: ler" on public.corner_metrics for select
   using (
     user_id = (select auth.uid())
-    or exists (select 1 from public.laps l where l.id = lap_id)  -- RLS das voltas
+    or (
+      user_id = any (coalesce((select public.teammate_ids()), '{}'::uuid[]))
+      and exists (select 1 from public.laps l where l.id = lap_id)  -- RLS das voltas
+    )
   );
 create policy "curvas: o próprio escreve" on public.corner_metrics for insert
   with check (
@@ -408,7 +479,8 @@ create policy "curvas: o próprio apaga" on public.corner_metrics for delete
   using (user_id = (select auth.uid()));
 
 -- Rádio: só o próprio (nem a equipa).
-grant select, insert, delete on public.radio_messages to authenticated;
+grant select, delete on public.radio_messages to authenticated;
+grant insert (session_id, origem, especialista, texto, volta, curva, distancia_m) on public.radio_messages to authenticated;
 create policy "radio: o próprio lê" on public.radio_messages for select using (user_id = (select auth.uid()));
 create policy "radio: o próprio escreve" on public.radio_messages for insert
   with check (
@@ -418,7 +490,8 @@ create policy "radio: o próprio escreve" on public.radio_messages for insert
 create policy "radio: o próprio apaga" on public.radio_messages for delete using (user_id = (select auth.uid()));
 
 -- Pedidos de línguas: o próprio vê, pede e retira o seu.
-grant select, insert, delete on public.language_requests to authenticated;
+grant select, delete on public.language_requests to authenticated;
+grant insert (lingua, pais, comentario) on public.language_requests to authenticated;
 create policy "linguas: o próprio" on public.language_requests for all
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 

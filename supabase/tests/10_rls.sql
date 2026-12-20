@@ -307,4 +307,60 @@ do $$ begin
 end $$;
 rollback;
 
+
+-- Revisão independente 2 (passo 2.1, commit bfd43e6): falhas confirmadas.
+-- Cada bloco descreve o comportamento DESEJADO; hoje falham.
+
+-- R10. Morada validada pelo servidor e depois mudada pelo piloto deixa de estar validada.
+update public.addresses set validada_em = now(), fonte = 'photon'
+  where user_id = '00000000-0000-0000-0000-00000000000c';
+begin;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  update public.addresses set rua = 'Rua Inventada', pais = 'ES';
+  assert (select validada_em is null and fonte = 'manual' from public.addresses),
+    'R10: morada mudada pelo piloto continua marcada como validada (validada_em/fonte antigos)';
+end $$;
+rollback;
+update public.addresses set validada_em = null, fonte = 'manual'
+  where user_id = '00000000-0000-0000-0000-00000000000c';
+
+-- R11. Quem sai e volta à equipa não mostra o que fez enquanto esteve fora
+--      (joined_at tem de recomeçar quando left_at volta a null).
+begin;
+update public.team_members set left_at = null
+  where user_id = '00000000-0000-0000-0000-00000000000d';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  assert not exists (select 1 from public.sessions where user_id = '00000000-0000-0000-0000-00000000000d'),
+    'R11: ao voltar à equipa, os colegas veem as sessões feitas enquanto esteve fora';
+end $$;
+rollback;
+
+-- R12. nome_publico só ASCII (sem homóglifos: "brunо" com o cirílico, "ｂｒｕｎｏ").
+-- ⚠️ Só falha numa base UTF8 como a do Supabase: o script cria a base em SQL_ASCII/C;
+--    usar `initdb -E UTF8 --locale=C.UTF-8` em scripts/test-supabase.sh.
+begin;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  assert pg_temp.fails($q$update public.profiles set nome_publico = 'brun' || chr(1086)$q$),
+    'R12: nome público com letra cirílica (faz-se passar por "bruno")';
+  assert pg_temp.fails($q$update public.profiles set nome_publico = chr(65346) || chr(65362) || chr(65365) || chr(65358) || chr(65359)$q$),
+    'R12: nome público com letras de largura total';
+end $$;
+rollback;
+
+-- R13. Datas de envio/criação não vêm do browser (rádio, pedidos de língua).
+begin;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  assert pg_temp.fails($q$insert into public.radio_messages (session_id, origem, texto, enviado_em)
+    values ('20000000-0000-0000-0000-00000000000b', 'piloto', 'x', '2000-01-01')$q$),
+    'R13: o piloto escolhe enviado_em do rádio';
+  assert pg_temp.fails($q$insert into public.language_requests (lingua, pais, created_at)
+    values ('fr', 'FR', '2000-01-01')$q$),
+    'R13: o piloto escolhe created_at do pedido de língua';
+end $$;
+rollback;
+
 select 'RLS: todos os testes passaram' as resultado;

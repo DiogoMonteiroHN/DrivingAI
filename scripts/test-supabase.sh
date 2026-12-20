@@ -19,7 +19,8 @@ fi
 cleanup() { "${RUN[@]}" pg_ctl -D "$DIR/db" -m immediate stop >/dev/null 2>&1 || true; rm -rf "$DIR"; }
 trap cleanup EXIT
 
-"${RUN[@]}" initdb -D "$DIR/db" -U postgres -A trust >/dev/null
+# UTF8, como no Supabase (as regras de texto comportam-se de outra forma em SQL_ASCII).
+"${RUN[@]}" initdb -D "$DIR/db" -U postgres -A trust -E UTF8 --locale=C.UTF-8 >/dev/null
 "${RUN[@]}" pg_ctl -D "$DIR/db" -o "-p $PORT -k $DIR -c listen_addresses=''" -l "$DIR/log" -w start >/dev/null
 
 PSQL=("${RUN[@]}" psql -h "$DIR" -p "$PORT" -U postgres -d postgres -v ON_ERROR_STOP=1 -q -X)
