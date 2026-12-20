@@ -165,7 +165,7 @@
     },
     "progresso": {
       "titulo": "Meu progresso",
-      "texto": "Em cada pista, sua melhor volta no período mais recente em que você andou lá, comparada com o período anterior.",
+      "texto": "Em cada pista, sua melhor volta no período mais recente em que você correu lá, comparada com o período anterior.",
       "periodoRotulo": "Período",
       "periodos": {
         "week": "Semana",

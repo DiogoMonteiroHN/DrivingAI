@@ -138,7 +138,7 @@
       },
       "microsetores": {
         "titulo": "Microsectores",
-        "texto": "La pista dividida en {n} tramos iguales, desde la línea de meta. En la fila «Mejor», el mejor tiempo de cada tramo en esta sesión; en cada vuelta, cuánto quedó por detrás (0.000 en morado es el mejor).",
+        "texto": "La pista dividida en {n} tramos iguales, desde la línea de meta. En la fila «Mejor», el mejor tiempo de cada tramo en esta sesión; en cada vuelta, cuánto se quedó por detrás (0.000 en morado es el mejor).",
         "ideal": "Vuelta ideal",
         "idealTexto": "La suma de los mejores microsectores: {d} respecto a tu mejor vuelta con microsectores medidos.",
         "melhor": "Mejor",
