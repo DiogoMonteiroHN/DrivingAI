@@ -8,6 +8,14 @@
 - **Artefactos (maquetes, apresentação, painel de progresso):** fontes em `docs/artefactos/` (ver o README de lá para os recriar noutra conta).
 - **Skills do projeto:** `.claude/skills/`.
 
+## Produção (20/12/2026)
+
+- **Supabase:** projeto `lapsmate` (ref `qudkjkowzydkkswdezxt`, Paris, plano grátis) na organização pessoal DMCAD. As 25 migrações estão aplicadas e conferidas contra a base de testes local (funções, tabelas, políticas, permissões, triggers e buckets iguais). Vault e `config_voz_servidor()` fechados a `anon`/`authenticated`, todas as tabelas com RLS, pg_cron com `apagar-relatorios`.
+- **Funções no ar:** `primeiro-admin`, `voz-admin`, `voz`, `registo`, `ligar-app`, `relatorio` (todas com `verify_jwt = false`: cada uma verifica a sessão por dentro).
+- **Faltam os segredos das funções** (o Diogo põe no painel → Edge Functions → Secrets): `IP_HASH_SECRET` (aleatório), `ORIGENS_PERMITIDAS` (`https://lapsmate.vercel.app`) e `PRIMEIRO_ADMIN_CODIGO` (só até criar o primeiro Super Admin).
+- **Vercel:** projeto `lapsmate` (conta pessoal) com `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SITE_URL=https://lapsmate.vercel.app`.
+- **Por fazer no Auth (painel):** Site URL e Redirect URLs para `https://lapsmate.vercel.app`, modelo do e-mail de entrada (ver abaixo), limite de verificações.
+
 ## Feito (no `main`)
 1. Passo 1 — esqueleto e verificações em Windows (#1)
 2. Passo 2 — leitura da telemetria UDP do F1 25 / 2026 Season Pack (#2)
@@ -23,7 +31,7 @@
 - **À espera do CI do Windows:** #52 `passo/2.3-metricas-curvas` — medidas por curva enviadas pela app (só medidas reais, numeração fixa na sessão).
 - **Regra dos PRs:** os PRs de código não mexem em `docs/PROGRESSO.md` nem em `progresso.csv`; o progresso vai num PR só de docs.
 - **Configuração para o primeiro deploy** (nada criado na cloud ainda):
-  - Supabase: aplicar `supabase/migrations`; funções `registo`, `relatorio`, `ligar-app` com os segredos `SUPABASE_*`, `ORIGENS_PERMITIDAS` e `IP_HASH_SECRET` (aleatório); funções `voz` e `voz-admin` (a chave da ElevenLabs, o modelo e a voz de cada língua configuram-se no Super Admin → Voz, com a chave cifrada no Vault; as variáveis `ELEVENLABS_*` ficam só como reserva); depois do deploy confirmar no SQL editor que `has_schema_privilege('authenticated','vault','USAGE')`, o mesmo para `anon`, e `has_function_privilege` de `public.config_voz_servidor()` para `authenticated`/`anon` dão todos `false`, guardar uma chave pelo painel e ver que os logs da base de dados não registam parâmetros das instruções); modelo do e-mail de entrada (Magic Link) = link para `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`; subir o limite de verificações do Auth; pg_cron ativo.
+  - Supabase: aplicar `supabase/migrations`; funções `registo`, `relatorio`, `ligar-app` com os segredos `SUPABASE_*`, `ORIGENS_PERMITIDAS` e `IP_HASH_SECRET` (aleatório); função `primeiro-admin` (criar o primeiro Super Admin: pôr o segredo `PRIMEIRO_ADMIN_CODIGO` gerado com `openssl rand -base64 32` (a conta tem de estar registada, com perfil), abrir `/pt/admin/primeiro`, entrar, ativar o 2FA, escrever o código; depois apagar o segredo — a página fecha-se sozinha quando já há um Super Admin); funções `voz` e `voz-admin` (a chave da ElevenLabs, o modelo e a voz de cada língua configuram-se no Super Admin → Voz, com a chave cifrada no Vault; as variáveis `ELEVENLABS_*` ficam só como reserva); depois do deploy confirmar no SQL editor que `has_schema_privilege('authenticated','vault','USAGE')`, o mesmo para `anon`, e `has_function_privilege` de `public.config_voz_servidor()` para `authenticated`/`anon` dão todos `false`, guardar uma chave pelo painel e ver que os logs da base de dados não registam parâmetros das instruções); modelo do e-mail de entrada (Magic Link) = link para `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`; subir o limite de verificações do Auth; pg_cron ativo.
   - Site (Vercel, só do servidor, lidas em execução): `SITE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`; no Supabase, pôr `<SITE_URL>/*/auth/confirmar` na lista de endereços de regresso permitidos.
   - App (compilação): `LAPSMATE_SUPABASE_URL`, `LAPSMATE_SUPABASE_ANON_KEY`, `LAPSMATE_SITE_URL` (chave pública: pode ir na app).
   - **Bloqueia o lançamento:** confirmar com contas de teste o passo de 2FA no site (`/entrar/2fa`); confirmar de onde vem o IP do cliente nas funções, a criação da sessão da app (link mágico do admin) com contas com 2FA, e se o `postgres` pode apagar `auth.sessions` (PLANO §4.35).
