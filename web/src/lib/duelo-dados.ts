@@ -24,7 +24,7 @@ type Volta = { id: string; session_id: string; ficheiro_storage: string | null }
 
 /** Descarrega e lê o ficheiro de uma volta com a sessão de quem pede (a RLS do Storage só
  *  deixa ler as próprias e as dos colegas feitas em equipa). */
-async function lerFicheiro(supabase: SupabaseClient, caminho: string | null) {
+export async function lerFicheiro(supabase: SupabaseClient, caminho: string | null) {
   if (!caminho?.startsWith("laps/")) return null;
   const { data, error } = await supabase.storage.from("laps").download(caminho.slice("laps/".length));
   if (error || !data || data.size > MAX_FICHEIRO) return null;
