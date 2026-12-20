@@ -1,20 +1,18 @@
 import "server-only";
-import { notFound, redirect } from "next/navigation";
-import type { Locale } from "@/i18n/config";
+import { notFound } from "next/navigation";
 import { supabaseServidor } from "./supabase";
 
-/** Só o Super Admin, com 2FA feito nesta sessão (a base de dados volta a verificar tudo na
- *  RLS). Quem não é vê "não encontrado": a área nem se mostra. */
-export async function exigirSuperAdmin(lang: Locale, aqui: string) {
+/** Só o Super Admin, com 2FA feito nesta sessão. Quem não é (ou ainda não entrou, ou não
+ *  fez o 2FA) vê "não encontrado": o admin entra e faz o 2FA primeiro, noutra página.
+ *  A proteção a sério é a da base de dados (RLS com is_super_admin, que exige aal2); isto
+ *  é só uma camada a mais. */
+export async function exigirSuperAdmin() {
   const supabase = await supabaseServidor();
   if (!supabase) notFound();
   const { data: u } = await supabase.auth.getUser();
-  if (!u.user) redirect(`/${lang}/entrar?seguinte=${encodeURIComponent(aqui)}`);
+  if (!u.user) notFound();
   const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (nivel?.currentLevel !== "aal2") {
-    if (nivel?.nextLevel === "aal2") redirect(`/${lang}/entrar/2fa?seguinte=${encodeURIComponent(aqui)}`);
-    notFound();
-  }
+  if (nivel?.currentLevel !== "aal2") notFound();
   const { data: admin } = await supabase.rpc("is_super_admin");
   if (admin !== true) notFound();
   return supabase;

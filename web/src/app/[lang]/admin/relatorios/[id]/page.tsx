@@ -15,7 +15,7 @@ const texto = (v: unknown) => (typeof v === "string" ? v : "");
 export default async function Relatorio({ params }: PageProps<"/[lang]/admin/relatorios/[id]">) {
   const { lang, id } = await params;
   if (!hasLocale(lang) || !/^\d{1,18}$/.test(id)) notFound();
-  const supabase = await exigirSuperAdmin(lang, `/${lang}/admin/relatorios/${id}`);
+  const supabase = await exigirSuperAdmin();
   const { data } = await supabase
     .from("crash_reports")
     .select("id, created_at, versao, device_id, user_id, relatorio")
@@ -23,8 +23,10 @@ export default async function Relatorio({ params }: PageProps<"/[lang]/admin/rel
     .maybeSingle();
   if (!data) notFound();
   const c = (data.relatorio ?? {}) as Corpo;
-  const log = Array.isArray(c.log) ? c.log.slice(-3000) : [];
-  const quando = new Intl.DateTimeFormat("pt-PT", { dateStyle: "long", timeStyle: "medium" });
+  const log: LinhaLog[] = Array.isArray(c.log)
+    ? c.log.slice(-3000).filter((l): l is LinhaLog => !!l && typeof l === "object")
+    : [];
+  const quando = new Intl.DateTimeFormat("pt-PT", { dateStyle: "long", timeStyle: "medium", timeZone: "Europe/Lisbon" });
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-5 py-10">
       <Link href={`/${lang}/admin/relatorios`} className="w-fit underline">← Todos os relatórios</Link>
@@ -40,7 +42,7 @@ export default async function Relatorio({ params }: PageProps<"/[lang]/admin/rel
         <h2 className="font-titulo text-xl font-bold">Mensagem</h2>
         <p className="whitespace-pre-wrap break-words">{texto(c.message)}</p>
       </section>
-      {c.description && (
+      {texto(c.description) && (
         <section>
           <h2 className="font-titulo text-xl font-bold">O que o piloto escreveu</h2>
           <p className="whitespace-pre-wrap break-words">{texto(c.description)}</p>
@@ -48,7 +50,7 @@ export default async function Relatorio({ params }: PageProps<"/[lang]/admin/rel
       )}
       <section>
         <h2 className="font-titulo text-xl font-bold">Registo ({log.length} linhas)</h2>
-        <ol className="max-h-[60vh] overflow-auto border border-linha bg-superficie p-2 font-mono text-xs">
+        <ol tabIndex={0} aria-label="Registo" className="max-h-[60vh] overflow-auto border border-linha bg-superficie p-2 font-mono text-xs">
           {log.map((l, i) => (
             <li key={i} className={l.level === "Error" ? "text-vermelho-dado" : l.level === "Warn" ? "text-amarelo" : undefined}>
               {(typeof l.at_ms === "number" ? (l.at_ms / 1000).toFixed(1) : "?") + " s"} {texto(l.level)} [{texto(l.area)}] {texto(l.text)}

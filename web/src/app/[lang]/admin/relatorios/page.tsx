@@ -14,7 +14,7 @@ const TIPOS = ["erro", "encravou", "fechou sozinha", "reportado pelo piloto"];
 export default async function Relatorios({ params, searchParams }: PageProps<"/[lang]/admin/relatorios">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
-  const supabase = await exigirSuperAdmin(lang, `/${lang}/admin/relatorios`);
+  const supabase = await exigirSuperAdmin();
   const q = await searchParams;
   const tipo = typeof q.tipo === "string" && TIPOS.includes(q.tipo) ? q.tipo : null;
   let pedido = supabase
@@ -33,12 +33,12 @@ export default async function Relatorios({ params, searchParams }: PageProps<"/[
     mensagem: (r.mensagem as string | null) ?? null,
     com_conta: r.user_id !== null,
   }));
-  const quando = new Intl.DateTimeFormat("pt-PT", { dateStyle: "short", timeStyle: "medium" });
+  const quando = new Intl.DateTimeFormat("pt-PT", { dateStyle: "short", timeStyle: "medium", timeZone: "Europe/Lisbon" });
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-5 py-10">
-      <h1 className="font-titulo text-4xl font-bold">Relatórios de erro</h1>
+      <h1 id="titulo" className="font-titulo text-4xl font-bold">Relatórios de erro</h1>
       <p className="text-texto-2">
-        Os últimos 200 (guardados 90 dias). Sem dados pessoais: e-mails, nomes nas pastas, PCs de rede e IPs públicos são apagados na app e no servidor.
+        Os últimos 200 (guardados 90 dias; horas de Lisboa). Sem dados pessoais: e-mails, nomes nas pastas, PCs de rede e IPs públicos são apagados na app e no servidor.
       </p>
       <nav aria-label="Filtrar por tipo" className="flex flex-wrap gap-2 text-sm">
         <Link href={`/${lang}/admin/relatorios`} aria-current={!tipo ? "page" : undefined} className="border border-linha-forte px-3 py-2">Todos</Link>
@@ -51,8 +51,8 @@ export default async function Relatorios({ params, searchParams }: PageProps<"/[
       {linhas.length === 0 && !error ? (
         <p>Nenhum relatório.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
+          <table className="w-full text-left text-sm" aria-labelledby="titulo">
             <thead>
               <tr className="border-b border-linha-forte">
                 <th scope="col" className="p-2">Quando</th>
@@ -67,7 +67,8 @@ export default async function Relatorios({ params, searchParams }: PageProps<"/[
               {linhas.map((r) => (
                 <tr key={r.id} className="border-b border-linha align-top">
                   <td className="p-2 whitespace-nowrap">
-                    <Link href={`/${lang}/admin/relatorios/${r.id}`} className="underline">{quando.format(new Date(r.created_at))}</Link>
+                    <Link href={`/${lang}/admin/relatorios/${r.id}`} className="underline"
+                      aria-label={`Abrir o relatório de ${quando.format(new Date(r.created_at))}`}>{quando.format(new Date(r.created_at))}</Link>
                   </td>
                   <td className="p-2">{r.tipo}</td>
                   <td className="p-2">{r.area}</td>
