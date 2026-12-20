@@ -17,12 +17,40 @@ const MAX_SOM = 2 * 1024 * 1024;
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-async function chave(): Promise<string | null> {
-  if (!admin) return null;
-  const { data } = await admin.rpc("config_voz_servidor");
-  const c = (data as { chave?: unknown } | null)?.chave;
-  if (typeof c === "string" && /^[A-Za-z0-9_-]{20,200}$/.test(c)) return c;
-  return Deno.env.get("ELEVENLABS_API_KEY") ?? null;
+/** A chave e o modelo do painel (uma leitura), com o ambiente como reserva. */
+async function config(): Promise<{ chave: string | null; modelo: string }> {
+  type Painel = { chave?: unknown; modelo?: unknown };
+  const data: Painel | null = admin ? (((await admin.rpc("config_voz_servidor")).data ?? null) as Painel | null) : null;
+  const c = data?.chave;
+  const m = data?.modelo;
+  return {
+    chave: typeof c === "string" && /^[A-Za-z0-9_-]{20,200}$/.test(c) ? c : Deno.env.get("ELEVENLABS_API_KEY") ?? null,
+    modelo: typeof m === "string" && /^[a-z0-9_]{3,64}$/.test(m) ? m : Deno.env.get("ELEVENLABS_MODEL") ?? "eleven_multilingual_v2",
+  };
+}
+
+/** Lê o corpo até `max` bytes (também sem Content-Length). */
+async function lerAte(req: Request, max: number): Promise<string | null> {
+  const reader = req.body?.getReader();
+  const partes: Uint8Array[] = [];
+  let n = 0;
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > max) {
+      await reader.cancel();
+      return null;
+    }
+    partes.push(value);
+  }
+  const tudo = new Uint8Array(n);
+  let i = 0;
+  for (const p of partes) {
+    tudo.set(p, i);
+    i += p.byteLength;
+  }
+  return new TextDecoder().decode(tudo);
 }
 
 Deno.serve(async (req) => {
@@ -31,8 +59,8 @@ Deno.serve(async (req) => {
   if (Number(req.headers.get("Content-Length") ?? "0") > MAX_CORPO) return json(413, { ok: false });
   let body: unknown = null;
   try {
-    const t = await req.text();
-    body = t.length <= MAX_CORPO ? JSON.parse(t) : null;
+    const t = await lerAte(req, MAX_CORPO);
+    body = t === null ? null : JSON.parse(t);
   } catch {
     body = null;
   }
@@ -50,7 +78,7 @@ Deno.serve(async (req) => {
         return data === true;
       },
       async listar() {
-        const k = await chave();
+        const { chave: k } = await config();
         if (!k) throw new Error("sem chave");
         const r = await fetch("https://api.elevenlabs.io/v1/voices", {
           headers: { "xi-api-key": k },
@@ -60,16 +88,14 @@ Deno.serve(async (req) => {
         return vozesDe(await r.json());
       },
       async amostra(voz, texto) {
-        const k = await chave();
+        const { chave: k, modelo } = await config();
         if (!k) throw new Error("sem chave");
-        const { data } = await admin.rpc("config_voz_servidor");
-        const modelo = (data as { modelo?: unknown } | null)?.modelo;
         const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voz}?output_format=mp3_44100_128`, {
           method: "POST",
           headers: { "xi-api-key": k, "Content-Type": "application/json", Accept: "audio/mpeg" },
           body: JSON.stringify({
             text: texto,
-            model_id: typeof modelo === "string" ? modelo : Deno.env.get("ELEVENLABS_MODEL") ?? "eleven_multilingual_v2",
+            model_id: modelo,
           }),
           signal: AbortSignal.timeout(20_000),
         });

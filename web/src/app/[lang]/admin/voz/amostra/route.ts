@@ -5,6 +5,9 @@ import { FRASE_AMOSTRA, LINGUAS_VOZ, type LinguaVoz, pedirVozAdmin } from "@/lib
 // Super Admin: a frase de comparação de uma língua na voz da ElevenLabs escolhida (MP3).
 // Só o Super Admin com 2FA (verificado aqui e outra vez na função voz-admin).
 export async function GET(req: Request) {
+  // Só do próprio site (uma janela aberta por outro site não gasta caracteres da ElevenLabs).
+  const origem = req.headers.get("sec-fetch-site");
+  if (origem !== null && origem !== "same-origin") return new NextResponse(null, { status: 403 });
   const u = new URL(req.url);
   const lingua = u.searchParams.get("lingua") ?? "";
   const voz = u.searchParams.get("voz") ?? "";

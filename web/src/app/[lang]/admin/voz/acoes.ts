@@ -37,7 +37,8 @@ export async function definirVoz(dados: FormData): Promise<void> {
   const supabase = await exigirSuperAdmin();
   const lingua = String(dados.get("lingua") ?? "");
   const [voz, ...resto] = String(dados.get("voz") ?? "").split("|");
-  const nome = resto.join("|").slice(0, 100);
+  // deno-lint-ignore no-control-regex
+  const nome = resto.join("|").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 100);
   if (!(LINGUAS_VOZ as readonly string[]).includes(lingua) || !VOZ.test(voz ?? "")) voltar(lang, "erro=voz");
   const { error } = await supabase.rpc("definir_voz_lingua", { p_lingua: lingua, p_voz: voz, p_nome: nome });
   voltar(lang, error ? "erro=voz" : `ok=voz-${lingua}`);

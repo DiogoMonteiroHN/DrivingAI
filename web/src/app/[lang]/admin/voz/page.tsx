@@ -48,7 +48,9 @@ export default async function VozAdmin({ params, searchParams }: PageProps<"/[la
     const [a, b] = k.split("=");
     return q[a] === b;
   });
-  const vozOk = typeof q.ok === "string" && q.ok.startsWith("voz-") ? q.ok.slice(4) : null;
+  const vozOk = typeof q.ok === "string" && (LINGUAS_VOZ as readonly string[]).includes(q.ok.slice(4)) && q.ok.startsWith("voz-")
+    ? q.ok.slice(4)
+    : null;
   const temGravada = (l: string) => existsSync(path.join(process.cwd(), "public", "vozes", "amostras", `${l}.ogg`));
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-5 py-10">
