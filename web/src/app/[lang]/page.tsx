@@ -7,6 +7,9 @@ import { Cabecalho } from "./cabecalho";
 // Ícone de cada ponto, pela ordem de `features` nos dicionários (voz, análise, ao lado do jogo).
 const ICONES = [Radio, Gauge, Monitor];
 
+// Repositório público do projeto.
+const GITHUB = "https://github.com/DiogoMonteiroHN/DrivingAI";
+
 export default async function Inicio({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
@@ -68,6 +71,12 @@ export default async function Inicio({ params }: PageProps<"/[lang]">) {
         <div className="mx-auto max-w-6xl px-5">
           <p>{d.footer.compat}</p>
           <p className="mt-2">{d.footer.disclaimer}</p>
+          <p className="mt-2">
+            <a className="underline underline-offset-4 hover:text-texto-2" href={GITHUB} target="_blank" rel="noopener noreferrer">
+              {d.footer.github}
+              <span className="sr-only"> {d.footer.novoSeparador}</span>
+            </a>
+          </p>
         </div>
       </footer>
     </>
