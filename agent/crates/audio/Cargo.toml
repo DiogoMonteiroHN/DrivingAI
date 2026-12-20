@@ -1,0 +1,18 @@
+[package]
+name = "drivingai-audio"
+description = "Tocar a voz do engenheiro: descodifica os pedaços (Ogg/Opus, e Ogg/Vorbis), junta, ajusta velocidade e volume, toca e pára."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+drivingai-voice = { path = "../voice" }
+rodio = { version = "0.23", default-features = false, features = ["playback", "vorbis"] }
+ogg = "0.9"
+opus = "0.4"

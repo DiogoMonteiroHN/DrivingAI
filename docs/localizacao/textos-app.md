@@ -1,0 +1,309 @@
+# Textos da app do Windows nas 4 línguas (passo 6.6)
+
+> Escritos pela Conta B a partir dos textos PT-PT que estão hoje no código da app (20/12/2026),
+> com o glossário [`glossario-corrida.md`](glossario-corrida.md): **tu** (PT-PT), **você** (PT-BR),
+> **tú** (ES-ES), **you** curto (EN-GB). A revisão por nativos fica para o beta.
+>
+> **Para a Conta A:** a app ainda não tem mecanismo de línguas (`<html lang="pt-PT">` e textos no
+> código). Cada linha diz onde está o texto hoje; a chave é só uma sugestão. `{x}` = valor
+> que a app põe no lugar. Termos do jogo ("UDP Action", "F1 25") ficam iguais em todas as línguas.
+
+## Janela da app (`agent/app/ui/index.html`, `app.js`)
+
+| Chave sugerida | PT-PT | PT-BR | ES-ES | EN-GB |
+|---|---|---|---|---|
+| `app.sub` | Engenheiro de corrida | Engenheiro de corrida | Ingeniero de carrera | Race engineer |
+| `estado.espera` | À espera do jogo… | Aguardando o jogo… | Esperando al juego… | Waiting for the game… |
+| `estado.ajuda` | Abre o F1 25 e liga a telemetria UDP (127.0.0.1, porta 20777, formato 2026). | Abra o F1 25 e ative a telemetria UDP (127.0.0.1, porta 20777, formato 2026). | Abre F1 25 y activa la telemetría UDP (127.0.0.1, puerto 20777, formato 2026). | Open F1 25 and turn on UDP telemetry (127.0.0.1, port 20777, 2026 format). |
+| `estado.erro` | A telemetria não está a funcionar | A telemetria não está funcionando | La telemetría no funciona | Telemetry isn't working |
+| `estado.ligado` | Jogo ligado | Jogo conectado | Juego conectado | Game connected |
+| `estado.semApp` | Abre esta janela pela app do LapsMate. | Abra esta janela pelo app do LapsMate. | Abre esta ventana desde la app de LapsMate. | Open this window from the LapsMate app. |
+| `estado.volta` | Volta | Volta | Vuelta | Lap |
+| `estado.alvo` | Alvo | Alvo | Objetivo | Target |
+| `estado.ideal` | Volta ideal | Volta ideal | Vuelta ideal | Ideal lap |
+| `estado.radio` | Rádio | Rádio | Radio | Radio |
+| `estado.aOuvir` | 🎙 A ouvir-te… | 🎙 Ouvindo você… | 🎙 Te escucho… | 🎙 Listening… |
+| `estado.abrirEcra` | Abrir o ecrã ao vivo | Abrir a tela ao vivo | Abrir la pantalla en directo | Open the live screen |
+| `lingua.titulo` | Língua | Idioma | Idioma | Language |
+| `lingua.auto` | Automática (a do Windows) | Automático (o do Windows) | Automático (el de Windows) | Automatic (Windows language) |
+| `lingua.nota` | A voz do engenheiro muda para esta língua na próxima vez que abrires a app. | A voz do engenheiro muda para este idioma na próxima vez que você abrir o app. | La voz del ingeniero cambiará a este idioma la próxima vez que abras la app. | The engineer's voice will switch to this language next time you open the app. |
+| `lingua.soPt` | Por agora o engenheiro fala em português. | Por enquanto o engenheiro fala em português. | Por ahora el ingeniero habla en portugués. | For now the engineer speaks Portuguese. |
+| `conta.titulo` | Conta LapsMate | Conta LapsMate | Cuenta LapsMate | LapsMate account |
+| `conta.ligar` | Ligar à minha conta | Conectar à minha conta | Vincular a mi cuenta | Link to my account |
+| `conta.esquecer` | Esquecer a conta neste PC | Esquecer a conta neste PC | Olvidar la cuenta en este PC | Forget the account on this PC |
+| `conta.cancelar` | Cancelar | Cancelar | Cancelar | Cancel |
+| `conta.indisponivel` | A ligação à conta chega numa próxima versão. O engenheiro funciona sem conta. | A conexão com a conta chega numa próxima versão. O engenheiro funciona sem conta. | La vinculación con la cuenta llegará en una próxima versión. El ingeniero funciona sin cuenta. | Linking to an account is coming in a future version. The engineer works without one. |
+| `conta.desligada` | Liga a app à tua conta para guardar as voltas e ver a análise no site. | Conecte o app à sua conta para salvar as voltas e ver a análise no site. | Vincula la app a tu cuenta para guardar las vueltas y ver el análisis en la web. | Link the app to your account to save your laps and see the analysis on the website. |
+| `conta.aEspera` | Abre {endereco} (já abrimos no browser) e escreve este código: | Abra {endereco} (já abrimos no navegador) e digite este código: | Abre {endereco} (ya lo hemos abierto en el navegador) y escribe este código: | Go to {endereco} (we've opened it in your browser) and enter this code: |
+| `conta.ligada` | Ligada à tua conta. Para tirar este PC da conta de vez, usa a lista de PCs no site. | Conectado à sua conta. Para tirar este PC da conta de vez, use a lista de PCs no site. | Vinculada a tu cuenta. Para quitar este PC de la cuenta definitivamente, usa la lista de PC en la web. | Linked to your account. To remove this PC from your account for good, use the PC list on the website. |
+| `modo.titulo` | Modo de condução | Modo de pilotagem | Modo de conducción | Driving mode |
+| `modo.pede` | O que o engenheiro te pede | O que o engenheiro pede para você | Lo que te pide el ingeniero | What the engineer asks of you |
+| `modo.radio` | Também podes pedir ao rádio: "modo corrida", "vamos poupar pneus". | ⚠️ pendente — Você também pode pedir pelo rádio: "modo corrida", "vamos economizar pneus". | ⚠️ pendente — También puedes pedirlo por radio: «modo carrera», «vamos a cuidar los neumáticos». | ⚠️ pendente — You can also ask over the radio: "race mode", "let's look after the tyres". |
+| `modo.agora` | Agora: {modo}. | Agora: {modo}. | Ahora: {modo}. | Now: {modo}. |
+| `voz.titulo` | Voz do engenheiro | Voz do engenheiro | Voz del ingeniero | Engineer's voice |
+| `voz.velocidade` | Velocidade | Velocidade | Velocidad | Speed |
+| `voz.volume` | Volume | Volume | Volumen | Volume |
+| `voz.pedir` | Também podes pedir por voz: "fala mais depressa", "mais baixo". | ⚠️ pendente — Você também pode pedir por voz: "fala mais rápido", "fala mais baixo". | ⚠️ pendente — También puedes pedirlo por voz: «habla más rápido», «habla más bajo». | ⚠️ pendente — You can also ask by voice: "talk faster", "talk quieter". |
+| `botao.titulo` | Botão do volante para falar | Botão do volante para falar | Botón del volante para hablar | Wheel button to talk |
+| `botao.ajuda` | No jogo, em Controlos, associa esta UDP Action a um botão livre do volante. Segurar = falar; toque curto = repete a última mensagem. | No jogo, em Controles, associe esta UDP Action a um botão livre do volante. Segurar = falar; toque rápido = repete a última mensagem. | En el juego, en Controles, asigna esta UDP Action a un botón libre del volante. Mantener = hablar; pulsación corta = repite el último mensaje. | In the game, under Controls, assign this UDP Action to a free wheel button. Hold = talk; short press = repeat the last message. |
+| `pc.titulo` | Verificação do PC | Verificação do PC | Comprobación del PC | PC check |
+| `pc.verificar` | Verificar agora | Verificar agora | Comprobar ahora | Check now |
+| `pc.aVerificar` | A verificar… | Verificando… | Comprobando… | Checking… |
+| `pc.oQueFazer` | O que fazer: {texto} | O que fazer: {texto} | Qué hacer: {texto} | What to do: {texto} |
+| `pc.desempenho` | Motor do LapsMate (sem a janela), média dos últimos 5 min: {valor} | Motor do LapsMate (sem a janela), média dos últimos 5 min: {valor} | Motor de LapsMate (sin la ventana), media de los últimos 5 min: {valor} | LapsMate engine (without the window), average over the last 5 min: {valor} |
+| `pc.acima` | — acima do previsto; diz-nos em Reportar problema. | — acima do previsto; avise a gente em Relatar problema. | — por encima de lo previsto; avísanos en Informar de un problema. | — higher than expected; let us know under Report a problem. |
+| `problema.titulo` | Reportar problema | Relatar problema | Informar de un problema | Report a problem |
+| `problema.pergunta` | O que aconteceu? | O que aconteceu? | ¿Qué ha pasado? | What happened? |
+| `problema.enviar` | Enviar relatório | Enviar relatório | Enviar informe | Send report |
+| `problema.aviso` | Vai com os registos dos últimos minutos. Os e-mails e os nomes nas pastas do PC são apagados; não escrevas dados pessoais (nome, telefone, morada). | Vai com os registros dos últimos minutos. Os e-mails e os nomes nas pastas do PC são apagados; não escreva dados pessoais (nome, telefone, endereço). | Se envía con los registros de los últimos minutos. Los correos y los nombres que aparecen en las rutas de las carpetas del PC se borran; no escribas datos personales (nombre, teléfono, dirección). | It includes the logs from the last few minutes. Emails and names in the PC's folders are removed; don't write personal details (name, phone, address). |
+
+## Modos de condução (`agent/crates/engineer/src/prefs.rs` → `label`; `agent/app/src/agent.rs` → `mode_help`)
+
+| Modo | PT-PT | PT-BR | ES-ES | EN-GB |
+|---|---|---|---|---|
+| `auto` (nome) | Automático (pela sessão) | Automático (pela sessão) | Automático (según la sesión) | Automatic (by session) |
+| `auto` (ajuda) | Qualificação nos treinos, na qualificação e no contra-relógio; corrida na corrida. | Classificação nos treinos, na classificação e no contra o relógio; corrida na corrida. | Clasificación en los libres, la clasificación y la contrarreloj; carrera en la carrera. | Qualifying in practice, qualifying and time trial; race in the race. |
+| `qualificacao` | Qualificação | Classificação | Clasificación | Qualifying |
+| ajuda | Volta no limite: todos os conselhos de travagem, curva e aceleração. | Volta no limite: todas as dicas de frenagem, curva e aceleração. | Vuelta al límite: todos los consejos de frenada, curva y aceleración. | Flat-out lap: every braking, cornering and throttle tip. |
+| `corrida` | Corrida | Corrida | Carrera | Race |
+| ajuda | Consistência: só os erros que custam mesmo tempo, menos conselhos por volta. | Consistência: só os erros que custam tempo de verdade, menos dicas por volta. | Regularidad: solo los errores que de verdad cuestan tiempo, menos consejos por vuelta. | Consistency: only the mistakes that really cost time, fewer tips per lap. |
+| `poupar-pneus` | Poupar pneus | Economizar pneus | Cuidar los neumáticos | Tyre saving |
+| ajuda | Sem patinar nem bloquear: nunca te pede para travar mais tarde nem acelerar mais cedo. | Sem patinar nem travar as rodas: nunca pede para você frear mais tarde nem acelerar mais cedo. | Sin patinar ni bloquear: nunca te pide frenar más tarde ni acelerar antes. | No wheelspin or lock-ups: it never asks you to brake later or get on the throttle earlier. |
+| `poupar-combustivel` | Poupar combustível | Economizar combustível | Ahorrar combustible | Fuel saving |
+| ajuda | Levantar o pé e deixar correr: travar cedo e mudar cedo deixam de ser erros. | Tirar o pé e deixar o carro correr: frear cedo e trocar de marcha cedo deixam de ser erros. | Levantar el pie y dejar correr: frenar antes y cambiar de marcha antes dejan de ser errores. | Lift and coast: braking early and shifting early are no longer mistakes. |
+| `atacar` | Atacar | Atacar | Atacar | Attack |
+| ajuda | Como a qualificação (as linhas de ultrapassagem chegam com os dados dos outros carros). | Como a classificação (as linhas de ultrapassagem chegam com os dados dos outros carros). | Como la clasificación (las trazadas de adelantamiento llegarán con los datos de los demás coches). | Like qualifying (overtaking lines will come once we use the other cars' data). |
+| `defender` | Defender | Defender | Defender | Defend |
+| ajuda | Como a corrida (proteger o interior chega com os dados dos outros carros). | Como a corrida (proteger o lado de dentro chega com os dados dos outros carros). | Como la carrera (defender el interior llegará con los datos de los demás coches). | Like Race mode (defending the inside will come once we use the other cars' data). |
+
+## Mensagens do código da app (`agent/app/src/main.rs`, `conta.rs`, `agent.rs`)
+
+| Onde | PT-PT | PT-BR | ES-ES | EN-GB |
+|---|---|---|---|---|
+| bandeja | Abrir o LapsMate | Abrir o LapsMate | Abrir LapsMate | Open LapsMate |
+| bandeja | Ecrã ao vivo | Tela ao vivo | Pantalla en directo | Live screen |
+| bandeja | Sair | Sair | Salir | Quit |
+| bandeja (dica) | LapsMate — engenheiro de corrida | LapsMate — engenheiro de corrida | LapsMate — ingeniero de carrera | LapsMate — race engineer |
+| `main.rs` | Modo desconhecido. | Modo desconhecido. | Modo desconocido. | Unknown mode. |
+| `main.rs` | A UDP Action tem de ser de 1 a 12. | A UDP Action tem que ser de 1 a 12. | La UDP Action tiene que ser de 1 a 12. | The UDP Action must be between 1 and 12. |
+| `main.rs` | Escreve o que aconteceu. | Escreva o que aconteceu. | Escribe qué ha pasado. | Write what happened. |
+| `main.rs` | Obrigado! O relatório segue para a nossa equipa assim que houver ligação. | Obrigado! O relatório vai para a nossa equipe assim que houver conexão. | ¡Gracias! El informe llegará a nuestro equipo en cuanto haya conexión. | Thanks! The report will reach our team as soon as there's a connection. |
+| `main.rs` | Obrigado! O relatório fica guardado e segue quando a ligação à cloud existir. | Obrigado! O relatório fica salvo e será enviado quando houver conexão com a nuvem. | ¡Gracias! El informe queda guardado y se enviará cuando exista la conexión con la nube. | Thanks! The report is saved and will be sent once cloud sync is available. |
+| `main.rs` | Não consegui guardar o relatório: {erro} | Não consegui salvar o relatório: {erro} | No he podido guardar el informe: {erro} | Couldn't save the report: {erro} |
+| `main.rs` | Erro interno. | Erro interno. | Error interno. | Internal error. |
+| `main.rs` | O ecrã ao vivo não arrancou. | A tela ao vivo não iniciou. | La pantalla en directo no se ha iniciado. | The live screen didn't start. |
+| `main.rs` | Endereço inesperado. | Endereço inesperado. | Dirección inesperada. | Unexpected address. |
+| `conta.rs` | A ligação à conta terminou. Liga outra vez. | A conexão com a conta terminou. Conecte de novo. | La vinculación con la cuenta ha terminado. Vuelve a vincularla. | The account link has ended. Link it again. |
+| `conta.rs` | A ligação à conta ainda não está disponível nesta versão. | A conexão com a conta ainda não está disponível nesta versão. | La vinculación con la cuenta aún no está disponible en esta versión. | Account linking isn't available in this version yet. |
+| `conta.rs` | A app já está ligada (ou à espera de um código). | O app já está conectado (ou aguardando um código). | La app ya está vinculada (o esperando un código). | The app is already linked (or waiting for a code). |
+| `conta.rs` | Não foi possível pedir um código: {erro}. | Não foi possível pedir um código: {erro}. | No se ha podido pedir un código: {erro}. | Couldn't request a code: {erro}. |
+| `conta.rs` | Erro interno ao ligar. Tenta outra vez. | Erro interno ao conectar. Tente de novo. | Error interno al vincular. Inténtalo de nuevo. | Internal error while linking. Please try again. |
+| `conta.rs` | Não foi possível esperar pela confirmação: {erro} | Não foi possível aguardar a confirmação: {erro} | No se ha podido esperar a la confirmación: {erro} | Couldn't wait for the confirmation: {erro} |
+| `conta.rs` | O código expirou. Pede outro. | O código expirou. Peça outro. | El código ha caducado. Pide otro. | The code has expired. Request a new one. |
+| `conta.rs` | A resposta do servidor veio estragada. Se este PC aparecer na lista de PCs do site, desliga-o lá e liga outra vez. | A resposta do servidor veio corrompida. Se este PC aparecer na lista de PCs do site, desconecte-o lá e conecte de novo. | La respuesta del servidor ha llegado dañada. Si este PC aparece en la lista de PC de la web, desvincúlalo allí y vuelve a vincularlo. | The server's reply was corrupted. If this PC is in the PC list on the website, unlink it there and link it again. |
+| `conta.rs` | Sem ligação ao servidor. Vê a internet e tenta outra vez. | Sem conexão com o servidor. Verifique a internet e tente de novo. | Sin conexión con el servidor. Revisa internet e inténtalo de nuevo. | No connection to the server. Check your internet and try again. |
+| `agent.rs` (erro na janela) | o engenheiro parou por um erro interno; fecha e reabre o LapsMate | o engenheiro parou por um erro interno; feche e abra o LapsMate de novo | el ingeniero se ha detenido por un error interno; cierra y vuelve a abrir LapsMate | the engineer stopped because of an internal error; close and reopen LapsMate |
+| `agent.rs` (erro na janela) | o engenheiro não arrancou ({erro}); reabre o LapsMate | o engenheiro não iniciou ({erro}); abra o LapsMate de novo | el ingeniero no se ha iniciado ({erro}); vuelve a abrir LapsMate | the engineer didn't start ({erro}); reopen LapsMate |
+| `agent.rs` (erro na janela) | a porta 20777 está ocupada por outra app ({erro}); fecha-a e reabre o LapsMate | a porta 20777 está sendo usada por outro app ({erro}); feche-o e abra o LapsMate de novo | el puerto 20777 lo está usando otra app ({erro}); ciérrala y vuelve a abrir LapsMate | port 20777 is in use by another app ({erro}); close it and reopen LapsMate |
+| `agent.rs` (linha da voz) | · frases novas sem voz: {erro} | · frases novas sem voz: {erro} | · frases nuevas sin voz: {erro} | · new phrases without a voice: {erro} |
+| `agent.rs` (linha da voz) | · {n} mensagens por dizer | · {n} mensagens não ditas | · {n} mensajes sin decir | · {n} messages not spoken |
+| `agent.rs` (linha da voz) | (último problema: {erro}) | (último problema: {erro}) | (último problema: {erro}) | (last problem: {erro}) |
+| `agent.rs` | Sem saída de som: {erro} | Sem saída de som: {erro} | Sin salida de sonido: {erro} | No sound output: {erro} |
+| `agent.rs` (verificação) | Saída de som | Saída de som | Salida de sonido | Sound output |
+| `agent.rs` (verificação) | a voz toca no dispositivo de som por defeito | a voz toca no dispositivo de som padrão | la voz suena en el dispositivo de sonido predeterminado | the voice plays on the default sound device |
+| `agent.rs` (verificação) | Liga os auscultadores ou colunas e reabre o LapsMate. | Conecte os fones de ouvido ou as caixas de som e abra o LapsMate de novo. | Conecta los auriculares o los altavoces y vuelve a abrir LapsMate. | Plug in your headphones or speakers and reopen LapsMate. |
+| `agent.rs` (verificação) | Voz gravada | Voz gravada | Voz grabada | Recorded voice |
+| `agent.rs` (verificação) | Reinstala o LapsMate para repor a voz gravada. | Reinstale o LapsMate para restaurar a voz gravada. | Reinstala LapsMate para recuperar la voz grabada. | Reinstall LapsMate to restore the recorded voice. |
+| `agent.rs` (verificação) | Voz gerada na hora | Voz gerada na hora | Voz generada al momento | Voice generated on the fly |
+| `agent.rs` (verificação) | frases sem pedaços gravados ditas pela voz do sistema | frases sem trechos gravados ditas pela voz do sistema | frases sin fragmentos grabados dichas por la voz del sistema | phrases without recorded pieces are spoken by the system voice |
+| `agent.rs` (verificação) | As frases sem pedaços gravados ficam por dizer até haver a voz da cloud. | As frases sem trechos gravados ficam sem ser ditas até existir a voz da nuvem. | Las frases sin fragmentos grabados no se dirán hasta que exista la voz de la nube. | Phrases without recorded pieces won't be spoken until the cloud voice exists. |
+| `agent.rs` (voz) | Sem voz gravada instalada | Sem voz gravada instalada | No hay voz grabada instalada | No recorded voice installed |
+| `agent.rs` (voz) | A voz gravada instalada não é {lingua} | A voz gravada instalada não é {lingua} | La voz grabada instalada no es {lingua} | The installed recorded voice isn't {lingua} |
+| `agent.rs` (voz) | Voz gravada {lingua} ({n} pedaços) | Voz gravada {lingua} ({n} trechos) | Voz grabada {lingua} ({n} fragmentos) | Recorded voice: {lingua} ({n} pieces) |
+| `agent.rs` (voz) | Voz gravada ilegível: {erro} | Voz gravada ilegível: {erro} | Voz grabada ilegible: {erro} | Recorded voice unreadable: {erro} |
+| estado da verificação | verde / amarelo / vermelho / por verificar | verde / amarelo / vermelho / não verificado | verde / amarillo / rojo / sin comprobar | green / amber / red / not checked |
+
+⚠️ Para a Conta A: os estados da verificação também são classes CSS (`app.css`, `li.verde`) e o `app.js` compara `c.estado !== "verde"`; traduzem-se só ao mostrar, não no valor.
+
+## Respostas aos pedidos por voz (`agent/crates/engineer/src/prefs.rs`, `apply_command`)
+
+Ainda só os testes as usam; aparecem quando o rádio estiver ligado. São ditas com o carro em pista, por isso usam os **pedaços gravados** do catálogo (`agent/voice/catalog/fontes/`): o texto abaixo é o que está gravado. Os modos em cada língua têm pedaço próprio (`prefs.mode.qualificacao`, …).
+
+| Pedaço | PT-PT | PT-BR | ES-ES | EN-GB |
+|---|---|---|---|---|
+| `prefs.mode.<id>` | Modo {modo}. | Modo {modo}. | Modo {modo}. | {modo} mode. |
+| `prefs.cant_mute_safety` | Isso não posso desligar: é segurança e regras. Digo só o essencial. | Isso eu não posso desligar: é segurança e regulamento. Falo só o essencial. | Eso no lo puedo quitar: es seguridad y reglamento. Te digo solo lo esencial. | I can't switch that off: it's safety and the rules. Essentials only. |
+| `prefs.muted_safety_kept` | Combinado, deixo de falar disso. Bandeiras, segurança e limites de pista continuo a avisar. | Combinado, não falo mais disso. Bandeiras, segurança e limites de pista eu continuo avisando. | Vale, dejo de hablar de eso. Banderas, seguridad y límites de pista te los sigo avisando. | Understood, I'll stop talking about that. I'll still call flags, safety and track limits. |
+| `prefs.muted` | Combinado, deixo de falar disso. | Combinado, não falo mais disso. | Vale, dejo de hablar de eso. | Understood, I'll stop talking about that. |
+| `prefs.unmuted` | Combinado, volto a falar disso. | Combinado, volto a falar disso. | Vale, vuelvo a hablar de eso. | Understood, I'll talk about that again. |
+| `prefs.before_corner` | Entendido, digo-te antes de cada curva. | Beleza, te aviso antes de cada curva. | Entendido, te aviso antes de cada curva. | Copy, I'll tell you before each corner. |
+| `prefs.after_corner` | Entendido, digo-te à saída da curva. | Beleza, te aviso na saída da curva. | Entendido, te aviso a la salida de la curva. | Copy, I'll tell you on corner exit. |
+| `prefs.straights_only` | Entendido, só falo nas retas. | Entendido, só falo nas retas. | Entendido, solo hablo en las rectas. | Understood, I'll only talk on the straights. |
+| `prefs.corners_too` | Entendido, também falo nas curvas. | Entendido, também falo nas curvas. | Entendido, también hablo en las curvas. | Understood, I'll talk in the corners too. |
+| `prefs.slower` | Falo mais devagar. | Vou falar mais devagar. | Hablo más despacio. | I'll speak slower. |
+| `prefs.faster` | Falo mais depressa. | Vou falar mais rápido. | Hablo más rápido. | I'll speak faster. |
+| `prefs.louder` | Volume mais alto. | Volume mais alto. | Volumen más alto. | Volume up. |
+| `prefs.quieter` | Volume mais baixo. | Volume mais baixo. | Volumen más bajo. | Volume down. |
+| `prefs.essential` | Só o essencial a partir de agora. | Só o essencial a partir de agora. | A partir de ahora, solo lo esencial. | Essentials only from now on. |
+| `prefs.more_detail` | Dou-te mais detalhe. | Vou te dar mais detalhe. | Te doy más detalle. | I'll give you more detail. |
+
+## Ecrã ao vivo (`agent/crates/live/assets/index.html`, `app.js`)
+
+| Chave sugerida | PT-PT | PT-BR | ES-ES | EN-GB |
+|---|---|---|---|---|
+| `aoVivo.titulo` | LapsMate — ao vivo | LapsMate — ao vivo | LapsMate — en directo | LapsMate — live |
+| `aoVivo.volta` | Volta | Volta | Vuelta | Lap |
+| `aoVivo.tempo` | Tempo | Tempo | Tiempo | Time |
+| `aoVivo.delta` | Delta para o alvo | Delta para o alvo | Delta con el objetivo | Delta to target |
+| `aoVivo.alvo` | Alvo | Alvo | Objetivo | Target |
+| `aoVivo.ideal` | Volta ideal | Volta ideal | Vuelta ideal | Ideal lap |
+| `aoVivo.modo` | Modo | Modo | Modo | Mode |
+| `aoVivo.tema` | Claro / escuro | Claro / escuro | Claro / oscuro | Light / dark |
+| `aoVivo.temaAria` | Mudar para modo claro ou escuro | Mudar para modo claro ou escuro | Cambiar a modo claro u oscuro | Switch between light and dark mode |
+| `aoVivo.micro` | Microssetores | Microssetores | Microsectores | Mini-sectors |
+| `aoVivo.microAria` | Microssetores da volta | Microssetores da volta | Microsectores de la vuelta | Lap mini-sectors |
+| `aoVivo.pista` | Pista · posição em tempo real | Pista · posição em tempo real | Circuito · posición en tiempo real | Track · live position |
+| `aoVivo.pistaNota` | Traçado desenhado a partir da tua melhor volta | Traçado desenhado a partir da sua melhor volta | Trazado dibujado a partir de tu mejor vuelta | Layout drawn from your best lap |
+| `aoVivo.mapaAria` | Mapa da pista com a posição do carro | Mapa da pista com a posição do carro | Mapa del circuito con la posición del coche | Track map with the car's position |
+| `aoVivo.mapaVazio` | O mapa aparece depois da primeira volta completa. | O mapa aparece depois da primeira volta completa. | El mapa aparece después de la primera vuelta completa. | The map appears after the first full lap. |
+| `aoVivo.velocidade` | Velocidade | Velocidade | Velocidad | Speed |
+| `aoVivo.mudanca` | Mudança | Marcha | Marcha | Gear |
+| `aoVivo.traco` | Velocidade · últimos 6 s | Velocidade · últimos 6 s | Velocidad · últimos 6 s | Speed · last 6 s |
+| `aoVivo.tracoAria` | Velocidade nos últimos 6 segundos | Velocidade nos últimos 6 segundos | Velocidad en los últimos 6 segundos | Speed over the last 6 seconds |
+| `aoVivo.acelerador` | Acelerador | Acelerador | Acelerador | Throttle |
+| `aoVivo.travao` | Travão | Freio | Freno | Brake |
+| `aoVivo.radio` | Rádio | Rádio | Radio | Radio |
+| `aoVivo.aOuvir` | 🎙 A ouvir-te… | 🎙 Ouvindo você… | 🎙 Te escucho… | 🎙 Listening… |
+| `aoVivo.espera` | À espera do jogo… | Aguardando o jogo… | Esperando al juego… | Waiting for the game… |
+| `aoVivo.aLigar` | a ligar… | conectando… | conectando… | connecting… |
+| `aoVivo.ligado` | ligado ao agente | conectado ao agente | conectado al agente | connected to the agent |
+| `aoVivo.semLigacao` | sem ligação ao agente — nova tentativa em {s} s | sem conexão com o agente — nova tentativa em {s} s | sin conexión con el agente — nuevo intento en {s} s | no connection to the agent — retrying in {s} s |
+| `aoVivo.aTentar` | sem ligação — a tentar de novo… | sem conexão — tentando de novo… | sin conexión — reintentando… | no connection — retrying… |
+
+## Verificação do PC (`agent/crates/syscheck/src/`)
+
+Cada verificação tem título, detalhe (o que se encontrou), "o que fazer" e, quando fica vermelha, "fica desligado". `{x}` = valor que o código põe no lugar; `{erro}` é a mensagem do próprio Windows, que já vem na língua do sistema. Os estados (verde / amarelo / vermelho / por verificar) já estão na tabela de cima.
+
+| Onde | PT-PT | PT-BR | ES-ES | EN-GB |
+|---|---|---|---|---|
+| `lib.rs os_check` · título | Sistema operativo | Sistema operacional | Sistema operativo | Operating system |
+| `lib.rs os_check` · detalhe (sem nome do sistema) | sistema desconhecido | sistema desconhecido | sistema desconocido | unknown system |
+| `lib.rs os_check` · detalhe | {sistema} {versao} (kernel {kernel}) | {sistema} {versao} (kernel {kernel}) | {sistema} {versao} (kernel {kernel}) | {sistema} {versao} (kernel {kernel}) |
+| `lib.rs os_check` · o que fazer (não é Windows) | A app é para Windows 11. Noutros sistemas só servem as ferramentas de teste. | O app é para Windows 11. Em outros sistemas, só as ferramentas de teste funcionam. | La app es para Windows 11. En otros sistemas solo sirven las herramientas de prueba. | The app is for Windows 11. On other systems, only the test tools work. |
+| `lib.rs os_check` · o que fazer (Windows antigo) | O LapsMate precisa do Windows 11. Se o PC for compatível, atualiza em Definições > Atualização e Segurança > Windows Update. | O LapsMate precisa do Windows 11. Se o PC for compatível, atualize em Configurações > Atualização e Segurança > Windows Update. | LapsMate necesita Windows 11. Si tu PC es compatible, actualízalo en Configuración > Actualización y seguridad > Windows Update. | LapsMate needs Windows 11. If your PC supports it, update in Settings > Update & Security > Windows Update. |
+| `lib.rs os_check` · fica desligado | app | app | app | app |
+| `lib.rs os_check` · o que fazer (versão ilegível) | Não consegui ler a versão do Windows. Confirma que é o Windows 11. | Não consegui ler a versão do Windows. Confirme que é o Windows 11. | No he podido leer la versión de Windows. Comprueba que es Windows 11. | Couldn't read the Windows version. Check that it's Windows 11. |
+| `lib.rs cpu_check`, `run` · título | Processador | Processador | Procesador | Processor |
+| `lib.rs cpu_check` · detalhe (sem nome do processador) | processador | processador | procesador | processor |
+| `lib.rs cpu_check` · detalhe | {processador} ({nucleos} núcleos, {threads} threads) | {processador} ({nucleos} núcleos, {threads} threads) | {processador} ({nucleos} núcleos, {threads} hilos) | {processador} ({nucleos} cores, {threads} threads) |
+| `lib.rs cpu_check` · detalhe (sem núcleos físicos) | {processador} ({threads} threads) | {processador} ({threads} threads) | {processador} ({threads} hilos) | {processador} ({threads} threads) |
+| `lib.rs cpu_check` · o que fazer | Com menos de 4 núcleos o jogo pode perder imagens. Fecha outras apps enquanto jogas. | Com menos de 4 núcleos, o jogo pode perder quadros. Feche outros apps enquanto joga. | Con menos de 4 núcleos, el juego puede perder fotogramas. Cierra otras apps mientras juegas. | With fewer than 4 cores, the game may drop frames. Close other apps while you play. |
+| `lib.rs run` (processador e memória) · detalhe | não consegui ler | não consegui ler | no he podido leerlo | couldn't read it |
+| `lib.rs run` (processador, memória, WebView2 fora do Windows), `devices.rs wheel_check` · o que fazer | Nada a fazer. | Não precisa fazer nada. | No hace falta hacer nada. | No action needed. |
+| `lib.rs ram_check`, `run` · título | Memória | Memória | Memoria | Memory |
+| `lib.rs ram_check` · detalhe | {total} GB no total, {livre} GB livres | {total} GB no total, {livre} GB livres | {total} GB en total, {livre} GB libres | {total} GB in total, {livre} GB free |
+| `lib.rs ram_check` · o que fazer | Menos de 8 GB: fecha o browser e outras apps enquanto jogas. | Menos de 8 GB: feche o navegador e outros apps enquanto joga. | Menos de 8 GB: cierra el navegador y otras apps mientras juegas. | Less than 8 GB: close your browser and other apps while you play. |
+| `lib.rs disk_check`, `disk_status` · título | Espaço em disco | Espaço em disco | Espacio en disco | Disk space |
+| `lib.rs disk_check` · detalhe | Não consegui ler os discos. | Não consegui ler os discos. | No he podido leer los discos. | Couldn't read the drives. |
+| `lib.rs disk_check` · detalhe | Não encontrei o disco. | Não encontrei o disco. | No he encontrado el disco. | Couldn't find the drive. |
+| `lib.rs disk_check` · o que fazer | Confirma que há pelo menos 5 GB livres para gravações e clips. | Confirme que há pelo menos 5 GB livres para gravações e clipes. | Comprueba que hay al menos 5 GB libres para grabaciones y clips. | Check there's at least 5 GB free for recordings and clips. |
+| `lib.rs disk_status` · detalhe | {livre} GB livres | {livre} GB livres | {livre} GB libres | {livre} GB free |
+| `lib.rs disk_status` · o que fazer (pouco espaço) | Pouco espaço: os clips ficam desligados até haver pelo menos 5 GB livres. | Pouco espaço: os clipes ficam desativados até haver pelo menos 5 GB livres. | Poco espacio: los clips se desactivan hasta que haya al menos 5 GB libres. | Low on space: clips are turned off until there's at least 5 GB free. |
+| `lib.rs disk_status`, `gpu.rs gpu_check` · fica desligado | clips | clipes | clips | clips |
+| `lib.rs disk_status` · o que fazer (disco cheio) | Disco quase cheio: liberta espaço. Gravações e clips ficam desligados. | Disco quase cheio: libere espaço. Gravações e clipes ficam desativados. | Disco casi lleno: libera espacio. Las grabaciones y los clips se desactivan. | Disk almost full: free up some space. Recordings and clips are turned off. |
+| `lib.rs disk_status` · fica desligado | gravações e clips | gravações e clipes | grabaciones y clips | recordings and clips |
+| `lib.rs udp_port_check` · título | Porta da telemetria | Porta da telemetria | Puerto de telemetría | Telemetry port |
+| `lib.rs udp_port_check` · detalhe | porta {porta} livre | porta {porta} livre | puerto {porta} libre | port {porta} free |
+| `lib.rs udp_port_check` · detalhe | porta {porta} ocupada ({erro}) | porta {porta} ocupada ({erro}) | puerto {porta} ocupado ({erro}) | port {porta} in use ({erro}) |
+| `lib.rs udp_port_check` · o que fazer | Outra app de telemetria (ex.: SimHub) está a usar a porta {porta}. Fecha-a, ou escolhe outra porta no jogo e no LapsMate. | Outro app de telemetria (ex.: SimHub) está usando a porta {porta}. Feche-o ou escolha outra porta no jogo e no LapsMate. | Otra app de telemetría (p. ej., SimHub) está usando el puerto {porta}. Ciérrala o elige otro puerto en el juego y en LapsMate. | Another telemetry app (e.g. SimHub) is using port {porta}. Close it, or choose another port in the game and in LapsMate. |
+| `lib.rs udp_port_check`, `game_check` · fica desligado | engenheiro ao vivo | engenheiro ao vivo | ingeniero en directo | live race engineer |
+| `lib.rs game_check` · título | Dados do jogo (telemetria) | Dados do jogo (telemetria) | Datos del juego (telemetría) | Game data (telemetry) |
+| `lib.rs game_check` · `{passos}` (vai no fim de três "o que fazer") | No jogo (nomes do menu por confirmar): Definições > Telemetria: UDP ligado, IP 127.0.0.1, porta {porta}, formato 2026, frequência 60 Hz. | No jogo (nomes do menu a confirmar): Configurações > Telemetria: UDP ativado, IP 127.0.0.1, porta {porta}, formato 2026, frequência 60 Hz. | En el juego (nombres del menú por confirmar): Ajustes > Telemetría: UDP activado, IP 127.0.0.1, puerto {porta}, formato 2026, frecuencia 60 Hz. | In the game (menu names still to be confirmed): Settings > Telemetry: UDP on, IP 127.0.0.1, port {porta}, 2026 format, 60 Hz rate. |
+| `lib.rs game_check` · detalhe (porta tomada) | porta {porta} ocupada | porta {porta} ocupada | puerto {porta} ocupado | port {porta} in use |
+| `lib.rs game_check` · o que fazer (porta tomada) | Outra app ficou com a porta. Fecha-a e volta a verificar. | Outro app pegou a porta. Feche-o e verifique de novo. | Otra app se ha quedado con el puerto. Ciérrala y vuelve a comprobarlo. | Another app has taken the port. Close it and check again. |
+| `lib.rs game_check` · detalhe | {n} pacotes no formato 2026 | {n} pacotes no formato 2026 | {n} paquetes en formato 2026 | {n} packets in 2026 format |
+| `lib.rs game_check` · detalhe | o jogo envia no formato {formato} | o jogo está enviando no formato {formato} | el juego envía en formato {formato} | the game is sending in {formato} format |
+| `lib.rs game_check` · o que fazer | Muda o formato UDP para 2026. {passos} | Mude o formato UDP para 2026. {passos} | Cambia el formato UDP a 2026. {passos} | Change the UDP format to 2026. {passos} |
+| `lib.rs game_check` · detalhe | {n} pacotes que não são do F1 25 | {n} pacotes que não são do F1 25 | {n} paquetes que no son de F1 25 | {n} packets that aren't from F1 25 |
+| `lib.rs game_check` · o que fazer | Há outra app ou outro jogo a enviar para esta porta. {passos} | Tem outro app ou outro jogo enviando para esta porta. {passos} | Hay otra app u otro juego enviando a este puerto. {passos} | Another app or game is sending to this port. {passos} |
+| `lib.rs game_check` · detalhe | sem dados (o jogo está aberto?) | sem dados (o jogo está aberto?) | sin datos (¿está abierto el juego?) | no data (is the game open?) |
+| `lib.rs game_check` · o que fazer | Abre o jogo e entra numa sessão. {passos} | Abra o jogo e entre em uma sessão. {passos} | Abre el juego y entra en una sesión. {passos} | Open the game and start a session. {passos} |
+| `lib.rs tcp_port_check` · título | Porta do ecrã ao vivo | Porta da tela ao vivo | Puerto de la pantalla en directo | Live screen port |
+| `lib.rs tcp_port_check` · detalhe | 127.0.0.1:{porta} livre | 127.0.0.1:{porta} livre | 127.0.0.1:{porta} libre | 127.0.0.1:{porta} free |
+| `lib.rs tcp_port_check` · detalhe | 127.0.0.1:{porta} ocupada ({erro}) | 127.0.0.1:{porta} ocupada ({erro}) | 127.0.0.1:{porta} ocupado ({erro}) | 127.0.0.1:{porta} in use ({erro}) |
+| `lib.rs tcp_port_check` · o que fazer | Fecha a app que usa a porta {porta}. Na ferramenta de teste podes escolher outra com --ecra; a app do LapsMate escolhe outra sozinha. | Feche o app que está usando a porta {porta}. Na ferramenta de teste, você pode escolher outra com --ecra; o app do LapsMate escolhe outra sozinho. | Cierra la app que usa el puerto {porta}. En la herramienta de prueba puedes elegir otro con --ecra; la app de LapsMate elige otro automáticamente. | Close the app using port {porta}. In the test tool you can pick another one with --ecra; the LapsMate app picks another one by itself. |
+| `lib.rs tcp_port_check` · fica desligado | ecrã ao vivo nesta porta | tela ao vivo nesta porta | pantalla en directo en este puerto | live screen on this port |
+| `lib.rs voice_check` · título | Voz do engenheiro | Voz do engenheiro | Voz del ingeniero | Engineer's voice |
+| `lib.rs voice_check` · detalhe | sem biblioteca de voz configurada | sem biblioteca de voz configurada | no hay ninguna biblioteca de voz configurada | no voice library set up |
+| `lib.rs voice_check` · o que fazer | As mensagens vão em voz gerada na hora (pode soar diferente). | As mensagens saem com voz gerada na hora (pode soar diferente). | Los mensajes salen con voz generada al momento (puede sonar distinta). | Messages use a voice generated on the fly (it may sound different). |
+| `lib.rs voice_check` · detalhe | biblioteca em {pasta} | biblioteca em {pasta} | biblioteca en {pasta} | library at {pasta} |
+| `lib.rs voice_check` · detalhe | biblioteca de voz em falta | biblioteca de voz não encontrada | falta la biblioteca de voz | voice library missing |
+| `lib.rs voice_check` · o que fazer | Reinstala o LapsMate. Até lá, as mensagens vão em voz gerada na hora. | Reinstale o LapsMate. Até lá, as mensagens saem com voz gerada na hora. | Reinstala LapsMate. Mientras tanto, los mensajes salen con voz generada al momento. | Reinstall LapsMate. Until then, messages use a voice generated on the fly. |
+| `lib.rs cloud_check` · título | Ligação à cloud | Conexão com a nuvem | Conexión con la nube | Cloud connection |
+| `lib.rs cloud_check` · detalhe | ainda não configurada | ainda não configurada | aún no configurada | not set up yet |
+| `lib.rs cloud_check` · o que fazer | Nada a fazer: o engenheiro no PC funciona sem internet. | Não precisa fazer nada: o engenheiro no PC funciona sem internet. | No hace falta hacer nada: el ingeniero en el PC funciona sin internet. | No action needed: the engineer on your PC works without internet. |
+| `lib.rs cloud_check` · detalhe | endereço da cloud inválido | endereço da nuvem inválido | dirección de la nube no válida | invalid cloud address |
+| `lib.rs cloud_check` · o que fazer | Reinstala o LapsMate. | Reinstale o LapsMate. | Reinstala LapsMate. | Reinstall LapsMate. |
+| `lib.rs cloud_check` · detalhe | {servidor} responde | {servidor} está respondendo | {servidor} responde | {servidor} is responding |
+| `lib.rs cloud_check` · detalhe | sem ligação a {servidor} | sem conexão com {servidor} | sin conexión con {servidor} | no connection to {servidor} |
+| `lib.rs cloud_check` · o que fazer | Sem internet: o engenheiro funciona; debrief, setups e clips esperam pela ligação. | Sem internet: o engenheiro funciona; debrief, setups e clipes esperam a conexão voltar. | Sin internet: el ingeniero funciona; el debrief, los reglajes y los clips esperan a que vuelva la conexión. | No internet: the engineer still works; debrief, setups and clips wait until you're back online. |
+| `lib.rs cloud_check` · fica desligado | debrief, setups e envio de clips | debrief, setups e envio de clipes | debrief, reglajes y envío de clips | debrief, setups and clip uploads |
+| `gpu.rs gpu_check` · título | Placa gráfica e codificador de vídeo (clips) | Placa de vídeo e codificador de vídeo (clipes) | Tarjeta gráfica y codificador de vídeo (clips) | Graphics card and video encoder (clips) |
+| `gpu.rs gpu_check` · detalhe | não consegui ler as placas de vídeo | não consegui ler as placas de vídeo | no he podido leer las tarjetas gráficas | couldn't read the graphics cards |
+| `gpu.rs gpu_check` · o que fazer | Nada a fazer: os clips ficam desligados até se confirmar a placa. | Os clipes ficam desativados até a placa ser confirmada (você não precisa fazer nada). | Los clips se quedan desactivados hasta confirmar la tarjeta (no tienes que hacer nada). | Clips stay off until the card is confirmed (no action needed). |
+| `gpu.rs gpu_check` · detalhe | só o ecrã básico do Windows | só o adaptador de vídeo básico do Windows | solo el adaptador de pantalla básico de Windows | only the Microsoft Basic Display Adapter |
+| `gpu.rs gpu_check` · o que fazer | Instala o controlador da placa gráfica (site da NVIDIA, AMD ou Intel). Até lá, os clips ficam desligados (o resto funciona). | Instale o driver da placa de vídeo (site da NVIDIA, AMD ou Intel). Até lá, os clipes ficam desativados (o resto funciona). | Instala el controlador de la tarjeta gráfica (web de NVIDIA, AMD o Intel). Mientras tanto, los clips se quedan desactivados (lo demás funciona). | Install the graphics card driver (from the NVIDIA, AMD or Intel website). Until then, clips are off (everything else works). |
+| `gpu.rs gpu_check` · detalhe | {placa}{memoria}; codificador: {codificador} | {placa}{memoria}; codificador: {codificador} | {placa}{memoria}; codificador: {codificador} | {placa}{memoria}; encoder: {codificador} |
+| `gpu.rs gpu_check` · `{memoria}` (só se a memória for conhecida) | , {tamanho} de memória de vídeo | , {tamanho} de memória de vídeo | , {tamanho} de memoria de vídeo | , {tamanho} of video memory |
+| `gpu.rs Encoder::label` · `{codificador}` sem codificador | nenhum | nenhum | ninguno | none |
+| `gpu.rs gpu_check` · o que fazer (sem codificador) | Esta placa não tem codificador de vídeo: os clips ficam desligados (o resto funciona). | Esta placa não tem codificador de vídeo: os clipes ficam desativados (o resto funciona). | Esta tarjeta no tiene codificador de vídeo: los clips se quedan desactivados (lo demás funciona). | This card has no video encoder: clips are off (everything else works). |
+| `gpu.rs gpu_check` · o que fazer (pouca memória) | PC fraco para clips: ficam desligados por defeito; podes ligá-los em modo leve. | PC fraco para clipes: eles ficam desativados por padrão; você pode ativá-los no modo leve. | PC poco potente para clips: vienen desactivados por defecto; puedes activarlos en modo ligero. | PC too weak for clips: they're off by default; you can turn them on in lite mode. |
+| `gpu.rs gpu_check` · detalhe | {detalhe}; memória de vídeo desconhecida | {detalhe}; memória de vídeo desconhecida | {detalhe}; memoria de vídeo desconocida | {detalhe}; video memory unknown |
+| `gpu.rs gpu_check` · o que fazer (memória desconhecida) | Clips desligados por defeito até se saber a memória de vídeo; podes ligá-los em modo leve. | Clipes desativados por padrão até sabermos a memória de vídeo; você pode ativá-los no modo leve. | Clips desactivados por defecto hasta conocer la memoria de vídeo; puedes activarlos en modo ligero. | Clips are off by default until we know how much video memory the card has; you can turn them on in lite mode. |
+| `webview2.rs webview2_check`, `lib.rs run` · título | WebView2 (janela da app) | WebView2 (janela do app) | WebView2 (ventana de la app) | WebView2 (app window) |
+| `lib.rs run` · detalhe (fora do Windows) | só existe no Windows | só existe no Windows | solo existe en Windows | only exists on Windows |
+| `webview2.rs webview2_check` · detalhe | instalado (versão {versao}) | instalado (versão {versao}) | instalado (versión {versao}) | installed (version {versao}) |
+| `webview2.rs webview2_check` · detalhe | não encontrado: a janela da app pode não abrir | não encontrado: a janela do app pode não abrir | no encontrado: puede que la ventana de la app no se abra | not found: the app window may not open |
+| `webview2.rs webview2_check` · o que fazer | Instala o "Microsoft Edge WebView2 Runtime" (gratuito, da Microsoft) ou volta a correr o instalador do LapsMate. | Instale o "Microsoft Edge WebView2 Runtime" (gratuito, da Microsoft) ou execute de novo o instalador do LapsMate. | Instala «Microsoft Edge WebView2 Runtime» (gratuito, de Microsoft) o vuelve a ejecutar el instalador de LapsMate. | Install "Microsoft Edge WebView2 Runtime" (free, from Microsoft) or run the LapsMate installer again. |
+| `devices.rs read_audio` · `{dispositivo}` sem nome | sem nome | sem nome | sin nombre | unnamed |
+| `devices.rs audio_check` · título | Saída de som (voz do engenheiro) | Saída de som (voz do engenheiro) | Salida de sonido (voz del ingeniero) | Sound output (engineer's voice) |
+| `devices.rs audio_check`, `mic_check` · detalhe | não deu para ler | não foi possível ler | no se ha podido leer | couldn't be read |
+| `devices.rs audio_check` · o que fazer | Confirma que ouves o som do Windows nos auscultadores ou colunas. | Confirme que você ouve o som do Windows nos fones de ouvido ou nas caixas de som. | Comprueba que oyes el sonido de Windows en los auriculares o los altavoces. | Check you can hear Windows sounds through your headphones or speakers. |
+| `devices.rs audio_check` · detalhe | saída ativa: {dispositivo} | saída ativa: {dispositivo} | salida activa: {dispositivo} | active output: {dispositivo} |
+| `devices.rs audio_check` · detalhe | sem saída de som | sem saída de som | sin salida de sonido | no sound output |
+| `devices.rs audio_check` · o que fazer | Liga colunas ou auscultadores e escolhe-os como saída predefinida no Windows: sem isso não ouves o engenheiro. | Conecte caixas de som ou fones de ouvido e escolha-os como saída padrão no Windows: sem isso, você não ouve o engenheiro. | Conecta altavoces o auriculares y elígelos como salida predeterminada en Windows: si no, no oirás al ingeniero. | Plug in speakers or headphones and set them as the default output in Windows: otherwise you won't hear the engineer. |
+| `devices.rs audio_check` · fica desligado | voz do engenheiro | voz do engenheiro | voz del ingeniero | engineer's voice |
+| `devices.rs mic_check` · título | Microfone (falar com o engenheiro) | Microfone (falar com o engenheiro) | Micrófono (hablar con el ingeniero) | Microphone (talk to the engineer) |
+| `devices.rs mic_check` · o que fazer | Confirma que o microfone aparece nas definições de som do Windows. | Confirme que o microfone aparece nas configurações de som do Windows. | Comprueba que el micrófono aparece en la configuración de sonido de Windows. | Check the microphone shows up in Windows sound settings. |
+| `devices.rs mic_check` · detalhe | microfone encontrado: {dispositivo} | microfone encontrado: {dispositivo} | micrófono encontrado: {dispositivo} | microphone found: {dispositivo} |
+| `devices.rs mic_check` · detalhe | nenhum microfone encontrado | nenhum microfone encontrado | no se ha encontrado ningún micrófono | no microphone found |
+| `devices.rs mic_check` · o que fazer | Liga um microfone (ou auscultadores com microfone) para falar com o engenheiro. A voz funciona sem ele. | Conecte um microfone (ou um fone de ouvido com microfone) para falar com o engenheiro. A voz funciona sem ele. | Conecta un micrófono (o unos auriculares con micrófono) para hablar con el ingeniero. La voz funciona sin él. | Plug in a microphone (or a headset) to talk to the engineer. The voice works without one. |
+| `devices.rs wheel_check` · título | Volante e pedais | Volante e pedais | Volante y pedales | Wheel and pedals |
+| `devices.rs wheel_check` · detalhe | só se lê no Windows | só dá para ler no Windows | solo se puede leer en Windows | can only be read on Windows |
+| `devices.rs wheel_check` · detalhe | nenhum volante nem comando instalado | nenhum volante nem controle instalado | no hay ningún volante ni mando instalado | no wheel or controller installed |
+| `devices.rs wheel_check` · o que fazer | Liga o volante (ou comando) antes de abrir o jogo. O botão para falar com o engenheiro escolhe-se no jogo. | Conecte o volante (ou controle) antes de abrir o jogo. O botão para falar com o engenheiro é escolhido no jogo. | Conecta el volante (o el mando) antes de abrir el juego. El botón para hablar con el ingeniero se elige en el juego. | Plug in your wheel (or controller) before opening the game. The talk-to-engineer button is set in the game. |
+| `devices.rs wheel_check` · detalhe | o Windows conhece: {lista}{mais} | registrados no Windows: {lista}{mais} | Windows tiene registrados: {lista}{mais} | known to Windows: {lista}{mais} |
+| `devices.rs wheel_check` · `{mais}` (só com mais de 4; no código começa por um espaço) | e mais {n} | e mais {n} | y {n} más | and {n} more |
+| `devices.rs wheel_check` · o que fazer | Podem não estar ligados agora: confirma que o volante está ligado antes de abrir o jogo. | Podem não estar conectados agora: confirme que o volante está conectado antes de abrir o jogo. | Puede que no estén conectados ahora: comprueba que el volante está conectado antes de abrir el juego. | They may not be connected right now: check your wheel is plugged in before opening the game. |
+| `devices.rs firewall_check` · título | Firewall do Windows (telemetria) | Firewall do Windows (telemetria) | Firewall de Windows (telemetría) | Windows Firewall (telemetry) |
+| `devices.rs firewall_check` · detalhe | os dados do jogo chegam à app | os dados do jogo estão chegando ao app | los datos del juego llegan a la app | game data is reaching the app |
+| `devices.rs firewall_check` · detalhe | por confirmar: ainda não chegaram dados do jogo | a confirmar: ainda não chegaram dados do jogo | por confirmar: aún no han llegado datos del juego | to be confirmed: no game data has arrived yet |
+| `devices.rs firewall_check` · o que fazer | Com o jogo neste PC, nada a fazer. Se o jogo está noutro PC ou numa consola, permite a app nas redes privadas quando o Windows perguntar; se já recusaste, muda em Segurança do Windows > Firewall e proteção de rede > Permitir uma aplicação através da firewall (porta UDP {porta}). | Com o jogo neste PC, não precisa fazer nada. Se o jogo estiver em outro PC ou num console, permita o app nas redes privadas quando o Windows perguntar; se você já recusou, mude em Segurança do Windows > Firewall e proteção de rede > Permitir um aplicativo pelo firewall (porta UDP {porta}). | Si el juego está en este PC, no hace falta hacer nada. Si está en otro PC o en una consola, permite la app en las redes privadas cuando Windows lo pregunte; si ya lo has rechazado, cámbialo en Seguridad de Windows > Firewall y protección de red > Permitir una aplicación a través del firewall (puerto UDP {porta}). | With the game on this PC, nothing to do. If the game is on another PC or a console, allow the app on private networks when Windows asks; if you've already said no, change it in Windows Security > Firewall & network protection > Allow an app through firewall (UDP port {porta}). |
+| `perf.rs PerfStats::label` · `{valor}` de `pc.desempenho` | CPU {cpu} % · {ram} MB | CPU {cpu}% · {ram} MB | CPU {cpu} % · {ram} MB | CPU {cpu}% · {ram} MB |
+
+⚠️ Para a Conta A (verificação do PC):
+- **Nem tudo aparece hoje na janela.** A janela (`agent/app/src/main.rs`, `verificar`) tira as verificações `udp`, `live`, `voice` e `audio`, não espera pelo jogo (por isso o `game_check` não corre) e não mostra o "fica desligado"; essas linhas só se veem na ferramenta de teste (`drivingai-gravador verificar`). Ficam traduzidas na mesma, para quando a janela as mostrar. O "o que fazer" só aparece quando o estado não é verde (`app.js`), por isso o de `cloud_check` "ainda não configurada" (verde) hoje não se vê.
+- **Frases montadas aos bocados:** `{passos}`, `{memoria}`, `{mais}` e `{codificador}` são pedaços colados dentro de outras frases. Com chaves por língua, convém passar a frases inteiras com marcadores.
+- **Números:** o `PerfStats::label` troca sempre `.` por `,` (`perf.rs`); em EN-GB tem de ficar "0.3%". O mesmo nos `{:.1}` de `ram_check` e `disk_status`, que hoje saem com ponto também em PT-PT ("15.8 GB").
+- **Menus do Windows e do jogo:** os caminhos (Windows Update, Firewall, Telemetria do F1 25) estão escritos como o Windows e o jogo costumam chamar-lhes em cada língua, mas não foram confirmados num Windows/F1 25 em cada língua.
+
+## Para a Conta A (encontrado ao rever)
+- **Verificação do PC:** a janela mostra "O que fazer: Nada a fazer: os clips ficam desligados até se confirmar a placa." (dois "dois-pontos" seguidos; `gpu.rs gpu_check`). Proposta para o PT-PT do código: "Os clips ficam desligados até se confirmar a placa (não tens de fazer nada)." — as traduções já estão assim. Plurais com 1 no syscheck: "1 pacotes", "1 núcleos". O `game_check` mostra ao piloto "(nomes do menu por confirmar)"; o `gpu.rs` promete um "modo leve" para os clips que não existe noutro sítio do repositório.
+- **O reconhecedor de pedidos por voz (`prefs.rs`) só percebe português** (e "lift and coast"). Os exemplos de pedidos por voz (`modo.radio`, `voz.pedir`) estão marcados ⚠️ pendente em PT-BR, ES-ES e EN-GB: o microfone ainda não existe (passo 8, parte 2). Em PT-PT o gerador não aceita texto vazio: **a Conta A tem de esconder estas duas frases na janela até haver microfone.**
+- O endereço para ligar a conta tem a língua fixa: `/pt/ligar` (`conta.rs`).
+- Números à portuguesa no `app.js`: "1,0×" e "80 %". Em EN-GB "1.0×" e "80%"; em PT-BR "80%".
+- PT-PT: o código diz "contra-relógio"; o site diz "Contrarrelógio" (Acordo Ortográfico). Aqui ficou como está no código.
+- As mensagens `{erro}` que vêm de outros crates (`conta`, `voice`) ficam em PT dentro da frase traduzida.
+
+## Ainda por traduzir
+- As frases do engenheiro em pista vêm do catálogo de voz (`agent/voice/catalog/`), que já está nas 4 línguas.

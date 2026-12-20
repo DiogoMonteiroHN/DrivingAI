@@ -1,0 +1,407 @@
+{
+  "meta": {
+    "title": "LapsMate — o teu engenheiro de corrida",
+    "description": "Um engenheiro de corrida que fala contigo nas retas e te diz onde perdes tempo. Para sim racing."
+  },
+  "nav": {
+    "toDark": "Mudar para o tema escuro",
+    "toLight": "Mudar para o tema claro",
+    "language": "Língua",
+    "conta": "A minha conta",
+    "entrar": "Entrar"
+  },
+  "hero": {
+    "title": "Fala contigo nas retas. Diz-te onde perdes tempo.",
+    "subtitle": "O LapsMate ouve a telemetria do jogo e, como um engenheiro de verdade, diz-te pelo rádio o que mudar em cada curva — sem tirares os olhos da pista.",
+    "cta": "Em breve",
+    "assinatura": "O teu engenheiro de corrida. Por voz.",
+    "radio": {
+      "etiqueta": "Rádio · exemplo",
+      "frase": "Curva 3: estás a travar na placa dos 100. Trava nos 50.",
+      "nota": "Em pista ouves frases curtas como esta, nas retas.",
+      "abre": "«",
+      "fecha": "»"
+    }
+  },
+  "features": [
+    {
+      "title": "Uma só voz, na hora certa",
+      "text": "Por defeito, fala nas retas e não a meio das curvas. Se carregares no botão do volante, cala-se."
+    },
+    {
+      "title": "Onde perdes tempo, curva a curva",
+      "text": "Compara cada volta com a tua melhor e mostra, curva a curva, onde ganhas e onde perdes tempo."
+    },
+    {
+      "title": "Ao lado do jogo",
+      "text": "Funciona ao lado do jogo e lê só a telemetria oficial que o jogo publica."
+    }
+  ],
+  "footer": {
+    "compat": "Compatível com o EA SPORTS F1® 25 (2026 Season Pack). Mais jogos em breve.",
+    "disclaimer": "O LapsMate não está associado à Electronic Arts, à Codemasters, ao Formula One group nem à FIA, nem é patrocinado ou aprovado por eles. As marcas pertencem aos seus donos."
+  },
+  "notFound": {
+    "title": "Esta página não existe",
+    "text": "Pode ter mudado de sítio ou o endereço tem um erro.",
+    "back": "Voltar ao início"
+  },
+  "conta": {
+    "indisponivel": "As contas ainda não estão abertas. Volta em breve.",
+    "entrar": {
+      "titulo": "Entrar",
+      "texto": "Escreve o teu e-mail e enviamos-te um link para entrar. Sem palavra-passe.",
+      "email": "E-mail",
+      "enviar": "Enviar link",
+      "enviado": "Se houver uma conta com este e-mail, enviámos-te um link. Vê a caixa de correio (e o spam).",
+      "erroEmail": "Esse e-mail não parece válido.",
+      "erroLink": "O link já não é válido. Pede outro.",
+      "continuarTexto": "Carrega em Continuar para entrar na tua conta.",
+      "continuar": "Continuar",
+      "semConta": "Ainda não tens conta?",
+      "criar": "Criar conta"
+    },
+    "ligar": {
+      "titulo": "Ligar o teu PC à tua conta",
+      "texto": "Escreve o código que aparece agora na tua app LapsMate.",
+      "codigo": "Código",
+      "continuar": "Continuar",
+      "aviso": "Vais ligar um PC à tua conta. Confirma só se este código está a aparecer agora na TUA app LapsMate. Se alguém te pediu para escreveres um código, não confirmes.",
+      "pedido": "Pedido feito {quando}.",
+      "versaoDesconhecida": "versão desconhecida",
+      "confirmar": "Sim, é o meu PC",
+      "cancelar": "Não, cancelar",
+      "ok": "PC ligado. Já podes voltar à app.",
+      "invalido": "Esse código não existe ou já expirou. Vê o código na app e tenta outra vez.",
+      "limite": "Demasiadas tentativas. Espera uma hora e tenta outra vez.",
+      "precisa2fa": "A tua conta usa verificação em dois passos: faz a verificação primeiro.",
+      "erro": "Algo correu mal. Tenta outra vez.",
+      "sessaoComo": "Sessão iniciada como {email}.",
+      "pais": "País do pedido: {pais}.",
+      "versao": "App LapsMate {versao}.",
+      "sessao": "A tua sessão terminou.",
+      "entrar": "Entrar outra vez",
+      "verificar2fa": "Fazer a verificação"
+    },
+    "doisPassos": {
+      "titulo": "Verificação em dois passos",
+      "texto": "Abre a tua app de autenticação e escreve o código de 6 algarismos.",
+      "codigo": "Código",
+      "verificar": "Verificar",
+      "erroCodigo": "Esse código não está certo ou já expirou. Escreve o código que aparece agora.",
+      "semTotp": "Esta conta não tem uma app de autenticação. Fala connosco para ligar o PC."
+    },
+    "pcs": {
+      "titulo": "Os meus PCs",
+      "texto": "Os PCs onde a app LapsMate está ligada à tua conta. Se não reconheces algum, desliga-o.",
+      "nenhum": "Ainda não ligaste nenhum PC.",
+      "pc": "Ligado a {data}",
+      "desligar": "Desligar da conta",
+      "desligado": "PC desligado da conta.",
+      "erro": "Não foi possível desligar. Tenta outra vez.",
+      "nota": "Um PC desligado da conta deixa de conseguir enviar dados em, no máximo, uma hora.",
+      "verPcs": "Ver os meus PCs",
+      "desligarEste": "Desligar da conta o PC ligado a {data}",
+      "erroLista": "Não foi possível mostrar os teus PCs. Tenta outra vez."
+    },
+    "sessoes": {
+      "titulo": "As minhas sessões",
+      "nenhuma": "Ainda não há sessões. Liga a app à tua conta e corre: as voltas chegam aqui depois de cada sessão.",
+      "erro": "Não foi possível mostrar as tuas sessões. Tenta outra vez.",
+      "quando": "Recebida",
+      "pista": "Pista",
+      "tipo": "Sessão",
+      "voltas": "Voltas",
+      "melhor": "Melhor volta",
+      "voltasValidas": "{validas} válidas de {total}",
+      "pistaId": "Pista n.º {id}",
+      "pistaDesconhecida": "Pista desconhecida",
+      "nota": "A data é a hora a que a sessão chegou à cloud. Os nomes das pistas aparecem em breve. A melhor volta conta só voltas válidas com o tempo oficial do jogo.",
+      "tipos": {
+        "treino": "Treino",
+        "qualificacao": "Qualificação",
+        "sprint": "Sprint",
+        "corrida": "Corrida",
+        "contra-relogio": "Contrarrelógio"
+      },
+      "voltar": "← Todas as sessões",
+      "semVoltas": "Esta sessão ainda não tem voltas na cloud.",
+      "volta": "Volta",
+      "tempo": "Tempo",
+      "paraMelhor": "Dif. para a melhor",
+      "estado": "Estado",
+      "aMelhor": "A melhor",
+      "valida": "Válida",
+      "invalida": "Inválida (o jogo anulou-a)",
+      "semTempo": "Sem tempo oficial",
+      "notaDetalhe": "Só contam as voltas válidas com o tempo oficial do jogo. As curvas são numeradas pela ordem na volta.",
+      "curvas": {
+        "titulo": "Curva a curva",
+        "texto": "Tempo ganho (−) ou perdido (+) no troço de cada curva (da travagem à saída), face à mesma curva na volta de referência que o engenheiro usava nesse momento (a melhor volta válida na mesma condição).",
+        "volta": "Volta",
+        "curva": "C{n}",
+        "ganhou": "ganhou tempo",
+        "perdeu": "perdeu tempo",
+        "igual": "igual",
+        "curvaLonga": "Curva {n}"
+      },
+      "microsetores": {
+        "titulo": "Microssetores",
+        "texto": "A pista dividida em {n} partes iguais, desde a linha de meta. Na linha «Melhor», o melhor tempo de cada parte nesta sessão; em cada volta, quanto ficou atrás dele (0.000 a roxo é o melhor).",
+        "ideal": "Volta ideal",
+        "idealTexto": "A soma dos melhores microssetores: {d} face à tua melhor volta com microssetores medidos.",
+        "melhor": "Melhor",
+        "volta": "Volta",
+        "micro": "{n}",
+        "microLongo": "Microssetor {n}",
+        "eMelhor": "o melhor",
+        "atras": "atrás do melhor"
+      },
+      "mapa": {
+        "titulo": "Mapa da pista",
+        "texto": "Desenhado com as posições do carro que o jogo envia, na volta {volta}. As curvas têm a mesma numeração da tabela curva a curva.",
+        "partida": "Linha de meta",
+        "curvaLonga": "Curva {n}",
+        "descricao": "Mapa da pista desenhado na volta {volta}, com {n} curvas numeradas."
+      },
+      "todas": "Todas",
+      "resumo": {
+        "sessoes": "Sessões",
+        "voltas": "Voltas",
+        "validas": "Voltas válidas",
+        "limite": "Números das últimas 50 sessões."
+      },
+      "filtroTipo": "Tipo de sessão"
+    },
+    "nav": {
+      "rotulo": "A minha conta",
+      "sessoes": "Sessões",
+      "progresso": "Progresso",
+      "desafios": "Desafios",
+      "equipa": "Equipa",
+      "licenca": "Licença",
+      "pcs": "PCs",
+      "ligar": "Ligar um PC"
+    },
+    "progresso": {
+      "titulo": "O meu progresso",
+      "texto": "Em cada pista, a tua melhor volta no período mais recente em que lá andaste, comparada com o período anterior.",
+      "periodoRotulo": "Período",
+      "periodos": {
+        "week": "Semana",
+        "month": "Mês",
+        "year": "Ano"
+      },
+      "erro": "Não foi possível mostrar o teu progresso. Tenta outra vez.",
+      "nenhum": "Ainda não há voltas válidas na cloud. Liga a app à tua conta e corre: o progresso aparece aqui.",
+      "pista": "Pista",
+      "condicao": "Condição",
+      "periodo": "Período",
+      "melhor": "Melhor volta",
+      "face": "Face ao anterior",
+      "voltas": "Voltas",
+      "consistencia": "Consistência",
+      "semanaDe": "Semana de {data}",
+      "vs": "anterior: {periodo}",
+      "primeiro": "primeiro período",
+      "maisRapido": "mais rápido",
+      "maisLento": "mais lento",
+      "igual": "igual",
+      "condicoes": {
+        "seco": "Seco",
+        "seco-quente": "Seco e quente",
+        "chuva-fraca": "Chuva fraca",
+        "chuva-forte": "Chuva forte",
+        "desconhecida": "Desconhecida"
+      },
+      "nota": "Só voltas válidas com o tempo oficial do jogo. Consistência de 0 a 100 (100 = voltas todas iguais), com 3 voltas ou mais. Semanas de segunda a domingo, em hora UTC.",
+      "carro": "Carro",
+      "atrasado": "Mostramos os resumos que já havia: as voltas mais recentes podem ainda não estar aqui.",
+      "resumo": {
+        "pistas": "Pistas",
+        "voltas": "Voltas",
+        "melhoraste": "Onde melhoraste"
+      }
+    },
+    "equipa": {
+      "titulo": "A minha equipa",
+      "texto": "Em cada pista, os colegas ordenados pela melhor volta do período. De cada colega só conta o que fez desde que estão os dois na equipa.",
+      "equipaRotulo": "Equipa",
+      "periodos": {
+        "week": "Esta semana",
+        "month": "Este mês",
+        "year": "Este ano"
+      },
+      "erro": "Não foi possível mostrar a equipa. Tenta outra vez.",
+      "semEquipa": "Ainda não estás numa equipa. As equipas fazem parte do plano Equipa.",
+      "nenhum": "Ainda ninguém da equipa tem voltas válidas neste período ({periodo}).",
+      "posicao": "Pos.",
+      "piloto": "Piloto",
+      "melhor": "Melhor volta",
+      "atras": "Para o 1.º",
+      "voltas": "Voltas",
+      "tu": "tu",
+      "nota": "Só voltas válidas com o tempo oficial do jogo. Períodos em hora UTC (semanas de segunda a domingo); a data de cada sessão é a hora a que chegou à cloud. A média conta as voltas válidas até 107 % da melhor de cada piloto (uma volta muito lenta, por exemplo com um pião, não conta).",
+      "incompleta": "A lista é grande demais e está incompleta: escolhe um período mais curto.",
+      "media": "Média"
+    },
+    "licenca": {
+      "titulo": "A minha licença",
+      "erro": "Não foi possível mostrar a tua licença. Tenta outra vez.",
+      "semLicenca": "Ainda não tens licença. Começas no Kart. O cálculo a partir das corridas que gravas está a ser preparado.",
+      "nivelAtual": "O teu nível",
+      "pontos": "Pontos",
+      "seguranca": "Segurança",
+      "ritmo": "Ritmo",
+      "consistencia": "Consistência",
+      "corridasLimpas": "Corridas limpas",
+      "semDados": "sem dados ainda",
+      "paraSubir": "Para o nível seguinte ({nivel}):",
+      "faltaPontos": "faltam {n} pontos",
+      "faltaSeguranca": "segurança mínima {min} (tens {tens})",
+      "faltaKm": "faltam km de corrida para medir a segurança",
+      "faltaCorridas": "faltam {n} corridas limpas",
+      "quaseLa": "já cumpres os requisitos: o nível é atualizado pelo servidor",
+      "topo": "Estás no topo da escada.",
+      "escada": "A escada",
+      "nivel": "Nível",
+      "segurancaMin": "Segurança mínima",
+      "tuEstas": "estás aqui",
+      "niveis": {
+        "kart": "Kart",
+        "iniciacao": "Iniciação",
+        "nacional": "Nacional",
+        "internacional-c": "Internacional C",
+        "internacional-b": "Internacional B",
+        "internacional-a": "Internacional A",
+        "elite": "Licença Elite"
+      },
+      "nota": "Valores provisórios: os pontos e os requisitos vão ser afinados durante o beta. A licença é privada: só tu a vês. Conta só o que gravas com o LapsMate.",
+      "faltaPontosUm": "falta 1 ponto",
+      "faltaCorridasUm": "falta 1 corrida limpa"
+    },
+    "desafios": {
+      "titulo": "Desafios",
+      "texto": "Onde tens mais margem para melhorar: em cada pista, a distância da tua melhor volta à tua volta ideal e a curva onde mais perdes.",
+      "erro": "Não foi possível mostrar os desafios. Tenta outra vez.",
+      "nenhum": "Ainda não há voltas suficientes dos últimos 90 dias. Corre com a app ligada à conta e os desafios aparecem aqui.",
+      "maiorEspaco": "A maior margem para melhorar",
+      "frase": "{pista}: estás a {s} s da tua volta ideal.",
+      "fraseCurva": "Na sessão mais recente, onde mais perdeste foi na curva {n} (mediana de {s} s por volta).",
+      "pista": "Pista",
+      "condicao": "Condição",
+      "melhor": "Melhor volta",
+      "ideal": "Volta ideal",
+      "margem": "Margem",
+      "curva": "Onde mais perdes",
+      "curvaPerda": "Curva {n} ({s})",
+      "voltas": "Voltas",
+      "nota": "Últimos 90 dias. Volta ideal: a soma dos teus melhores microssetores medidos (nunca acima da melhor volta). A curva onde mais perdes é da sessão mais recente com pelo menos 3 voltas medidas nela: a mediana face à tua melhor volta dessa sessão até esse momento (a numeração das curvas muda de sessão para sessão; clica para ver a sessão e o mapa). Só voltas válidas com o tempo oficial do jogo.",
+      "carro": "Carro"
+    },
+    "registo": {
+      "titulo": "Criar conta",
+      "texto": "Escreve o teu e-mail e enviamos-te um link para continuar. Sem palavra-passe.",
+      "jaTens": "Já tens conta?",
+      "feito": "A tua conta já está criada.",
+      "textoPerfil": "Faltam o teu perfil e a morada. A morada é obrigatória e nunca é pública.",
+      "email": {
+        "email": "E-mail",
+        "enviar": "Enviar link",
+        "enviado": "Enviámos-te um link. Vê a caixa de correio (e o spam).",
+        "erroEmail": "Esse e-mail não parece válido."
+      },
+      "form": {
+        "perfil": "O teu perfil",
+        "morada": "Morada",
+        "campos": {
+          "nome": "Nome",
+          "apelido": "Apelido",
+          "data_nascimento": "Data de nascimento",
+          "nome_publico": "Nome público",
+          "rua": "Rua",
+          "numero": "Número",
+          "complemento": "Andar, porta…",
+          "codigo_postal": "Código postal",
+          "localidade": "Localidade",
+          "regiao": "Distrito ou região autónoma",
+          "pais": "País"
+        },
+        "ajudaNomePublico": "O nome que os outros pilotos veem: de 3 a 24 caracteres: letras de A a Z (sem acentos nem ç), números, _ . ou -.",
+        "opcional": "opcional",
+        "escolher": "Escolhe…",
+        "enviar": "Criar conta",
+        "erros": {
+          "campo": "Verifica este campo:",
+          "morada": "Não conseguimos aceitar esta morada. Confirma o código postal e a localidade.",
+          "nome": "Esse nome público já está a ser usado. Escolhe outro.",
+          "jaRegistado": "Esta conta já está registada.",
+          "muitas": "Demasiadas tentativas. Tenta daqui a pouco.",
+          "pais": "Ainda não estamos disponíveis nesse país.",
+          "sessao": "A sessão terminou. Entra outra vez.",
+          "erro": "Não foi possível criar a conta. Tenta outra vez."
+        }
+      }
+    },
+    "protecao": {
+      "verificacao": "Verificação de segurança",
+      "erroCaptcha": "Falta a verificação de segurança. Espera que apareça o visto e tenta outra vez.",
+      "muitas": "Pediste muitos links seguidos. Espera um pouco e tenta outra vez."
+    }
+  },
+  "painel": {
+    "titulo": "Para onde queres ir?",
+    "procurar": "Procurar uma página…",
+    "procurarRotulo": "Procurar páginas",
+    "atalho": "Carrega em / para procurar",
+    "semResultados": "Nenhuma página com «{q}».",
+    "hub": "Hub",
+    "voltarHub": "Voltar ao Hub",
+    "esconderLateral": "Esconder a barra lateral",
+    "mostrarLateral": "Mostrar a barra lateral",
+    "avisos": "Avisos",
+    "semAvisos": "Sem avisos novos.",
+    "ola": "Olá, {nome}!",
+    "menuConta": "Menu da conta",
+    "sair": "Sair",
+    "emBreve": "em breve",
+    "grupoPiloto": "O meu LapsMate",
+    "grupoAdmin": "Super Admin",
+    "saltar": "Saltar para o conteúdo",
+    "modulos": {
+      "sessoes": "Sessões",
+      "licenca": "Licença",
+      "equipa": "Equipa",
+      "pcs": "Os meus PCs",
+      "admin": "Super Admin"
+    },
+    "paginas": {
+      "sessoes": "Todas as sessões",
+      "progresso": "Progresso",
+      "desafios": "Desafios",
+      "licenca": "A minha licença",
+      "equipa": "Equipa",
+      "pcs": "Os meus PCs",
+      "ligar": "Ligar um PC",
+      "voz": "Voz",
+      "relatorios": "Relatórios",
+      "paises": "Países",
+      "utilizadores": "Utilizadores",
+      "pagamentos": "Pagamentos"
+    },
+    "planos": {
+      "gratis": "Plano grátis",
+      "pro": "Plano Pro",
+      "equipa": "Plano Equipa"
+    },
+    "olaSemNome": "Olá!",
+    "resultadosUm": "1 página encontrada.",
+    "resultadosN": "{n} páginas encontradas.",
+    "avisosTipos": {
+      "licenca_nivel": "Subiste para o nível {nivel}.",
+      "pc_ligado": "Um PC novo ficou ligado à tua conta.",
+      "equipa_entrou": "{nome} entrou na tua equipa."
+    },
+    "novo": "Novo"
+  }
+}

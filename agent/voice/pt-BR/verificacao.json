@@ -1,0 +1,48 @@
+{
+ "modelo_whisper": "large-v3",
+ "verificados": 628,
+ "suspeitos": {
+  "summary.laps.100": {
+   "texto": "cem voltas,",
+   "ouvido": "Sem voltas.",
+   "semelhanca": 0.9,
+   "numeros_em_falta": [
+    "cem"
+   ]
+  },
+  "summary.valid.100": {
+   "texto": "cem válidas.",
+   "ouvido": "Sem válidas.",
+   "semelhanca": 0.91,
+   "numeros_em_falta": [
+    "cem"
+   ]
+  },
+  "time.end_m.1": {
+   "texto": "um,",
+   "ouvido": "Hum...",
+   "semelhanca": 0.8,
+   "numeros_em_falta": [
+    "um"
+   ]
+  }
+ },
+ "ultima_parcial": {
+  "ids": "time.*",
+  "verificados": 99,
+  "modelo_whisper": "large-v3"
+ },
+ "aprovados_ao_ouvido": {
+  "speed.insteadof.100": {
+   "texto": "e não cem.",
+   "ouvido": "E não sem.",
+   "semelhanca": 0.89,
+   "numeros_em_falta": [
+    "cem"
+   ],
+   "aprovado_por": "Diogo",
+   "data": "2026-12-20",
+   "request_id": "eb82660d-d916-41c7-bf41-31e01a85fffe"
+  }
+ }
+}

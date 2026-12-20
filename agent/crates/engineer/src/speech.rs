@@ -1,0 +1,577 @@
+//! Das frases do engenheiro para os pedaços de voz gravados (passo 7).
+//!
+//! O engenheiro escreve frases curtas com números ("Curva 1: estás a travar na placa dos
+//! 100. Trava nos 50."). A voz não as lê com um TTS genérico: junta pedaços gravados da
+//! biblioteca (`agent/voice/<língua>/`), cada um com um id que é o mesmo em todas as
+//! línguas (`corner.1`, `brake.current.100`, `brake.target.50`). Este módulo converte a
+//! frase nesses ids. Se alguma parte não tiver pedaço conhecido, devolve `None` e a voz
+//! diz a frase inteira com a voz gerada na hora (nunca meia frase gravada e meia gerada).
+
+/// Ids dos pedaços de voz que dizem esta frase, ou `None` se não for uma frase conhecida
+/// ou se algum número estiver fora do que o catálogo grava (ver [`in_catalog`]).
+pub fn pieces(text: &str) -> Option<Vec<String>> {
+    let text = text.trim();
+    let out = if let Some(id) = fixed(text) {
+        vec![id.to_string()]
+    } else if let Some(f) = fatigue(text) {
+        f
+    } else if let Some(r) = rain_in(text) {
+        vec![r]
+    } else {
+        let (head, rest) = corner_prefix(text)?;
+        let mut out = vec![head];
+        out.extend(corner_body(rest)?);
+        out
+    };
+    out.iter().all(|id| in_catalog(id)).then_some(out)
+}
+
+/// Frases inteiras gravadas como um só pedaço: as respostas aos pedidos por voz
+/// (`prefs::DriverPrefs::apply_command`).
+const FIXED: [(&str, &str); 31] = [
+    (
+        "Entendido, digo-te antes de cada curva.",
+        "prefs.before_corner",
+    ),
+    ("Entendido, digo-te à saída da curva.", "prefs.after_corner"),
+    ("Falo mais devagar.", "prefs.slower"),
+    ("Falo mais depressa.", "prefs.faster"),
+    ("Volume mais alto.", "prefs.louder"),
+    ("Volume mais baixo.", "prefs.quieter"),
+    ("Só o essencial a partir de agora.", "prefs.essential"),
+    ("Dou-te mais detalhe.", "prefs.more_detail"),
+    ("Combinado, deixo de falar disso.", "prefs.muted"),
+    (
+        "Combinado, deixo de falar disso. Bandeiras, segurança e limites de pista continuo a avisar.",
+        "prefs.muted_safety_kept",
+    ),
+    ("Combinado, volto a falar disso.", "prefs.unmuted"),
+    (
+        "Isso não posso desligar: é segurança e regras. Digo só o essencial.",
+        "prefs.cant_mute_safety",
+    ),
+    ("Não percebi, podes repetir?", "prefs.not_understood"),
+    ("Um momento.", "prefs.one_moment"),
+    ("Entendido.", "prefs.ok"),
+    ("Entendido, só falo nas retas.", "prefs.straights_only"),
+    ("Entendido, também falo nas curvas.", "prefs.corners_too"),
+    ("Modo qualificação.", "prefs.mode.qualificacao"),
+    ("Modo corrida.", "prefs.mode.corrida"),
+    ("Modo poupar pneus.", "prefs.mode.poupar_pneus"),
+    ("Modo poupar combustível.", "prefs.mode.poupar_combustivel"),
+    ("Modo atacar.", "prefs.mode.atacar"),
+    ("Modo defender.", "prefs.mode.defender"),
+    // Condições (`conditions`).
+    ("Safety Car.", "flag.safety_car"),
+    ("Virtual Safety Car.", "flag.vsc"),
+    ("Bandeira verde.", "flag.green"),
+    ("Começa a chover.", "rain.starting"),
+    ("Chuva forte.", "rain.heavy"),
+    ("A pista está a secar.", "rain.drying"),
+    ("Com esta chuva, trava mais cedo.", "rain.brake_earlier"),
+    ("Evita as zebras e a linha pintada.", "rain.avoid_kerbs"),
+];
+
+fn fixed(text: &str) -> Option<&'static str> {
+    FIXED.iter().find(|(t, _)| *t == text).map(|(_, id)| *id)
+}
+
+/// "Chuva dentro de 5 minutos." → `rain.in.5` (`conditions`).
+fn rain_in(text: &str) -> Option<String> {
+    if text == "Chuva dentro de 1 minuto." {
+        return Some("rain.in.1".into());
+    }
+    let n = number(
+        text.strip_prefix("Chuva dentro de ")?
+            .strip_suffix(" minutos.")?,
+    )?;
+    (n > 1).then(|| format!("rain.in.{n}"))
+}
+
+/// Cansaço (`fatigue::fatigue_call`): "Nas últimas 5 voltas os tempos estão a variar mais
+/// 1,4 segundos do que antes. Que tal 5 minutos de pausa e água?" → `fatigue.last5`,
+/// `fatigue.var.14`, `fatigue.break`.
+fn fatigue(text: &str) -> Option<Vec<String>> {
+    let v = text
+        .strip_prefix("Nas últimas 5 voltas os tempos estão a variar mais ")?
+        .strip_suffix(" segundos do que antes. Que tal 5 minutos de pausa e água?")?;
+    let (s, d) = v.split_once(',')?;
+    if d.len() != 1 {
+        return None;
+    }
+    let tenths = number(s)?.checked_mul(10)?.checked_add(number(d)?)?;
+    Some(vec![
+        "fatigue.last5".into(),
+        format!("fatigue.var.{tenths}"),
+        "fatigue.break".into(),
+    ])
+}
+
+/// Os pedaços que o catálogo de cada língua tem de gravar (`agent/voice/catalog/`).
+/// Fora disto, a frase vai inteira para a voz gerada na hora (e não para a lista de
+/// pedaços a gravar).
+pub fn in_catalog(id: &str) -> bool {
+    let Some((family, n)) = id.rsplit_once('.') else {
+        return false;
+    };
+    if matches!(id, "corner.lose_time" | "fatigue.last5" | "fatigue.break")
+        || FIXED.iter().any(|(_, f)| *f == id)
+    {
+        return true;
+    }
+    let Ok(n) = n.parse::<u32>() else {
+        return false;
+    };
+    let step = |lo: u32, hi: u32, s: u32| (lo..=hi).contains(&n) && n % s == 0;
+    match family {
+        "corner" | "corner.next" | "corner.end" => step(1, 30, 1),
+        "brake.current" | "brake.last" | "brake.target" | "brake.near" | "brief.brake" => {
+            matches!(n, 50 | 100 | 150 | 200)
+        }
+        "brake.later" | "brake.earlier" | "throttle.earlier" => step(5, 100, 5),
+        "brief.brake.m" => step(10, 250, 10),
+        "speed.carry" | "speed.insteadof" | "speed.apex" => step(40, 340, 5),
+        "gear.do" | "gear.brief" => step(1, 8, 1),
+        // Décimas de segundo (0,3 a 3,0 s), como em `fatigue::fatigue_call`.
+        "fatigue.var" => step(3, 30, 1),
+        "rain.in" => crate::conditions::MINUTOS_GRAVADOS.contains(&u8::try_from(n).unwrap_or(0)),
+        _ => false,
+    }
+}
+
+/// "Curva 3: …" → `corner.3`; "A seguir, curva 3: …" → `corner.next.3`.
+fn corner_prefix(text: &str) -> Option<(String, &str)> {
+    let (kind, after) = if let Some(r) = text.strip_prefix("A seguir, curva ") {
+        ("corner.next.", r)
+    } else {
+        ("corner.", text.strip_prefix("Curva ")?)
+    };
+    let (n, rest) = after.split_once(": ").or_else(|| after.split_once(':'))?;
+    let n = number(n)?;
+    Some((format!("{kind}{n}"), rest.trim()))
+}
+
+fn number(s: &str) -> Option<u32> {
+    let s = s.trim();
+    (!s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| s.parse().ok())
+        .flatten()
+}
+
+/// Lê "<prefixo><número><sufixo>" e devolve o número.
+fn between(s: &str, prefix: &str, suffix: &str) -> Option<u32> {
+    number(s.strip_prefix(prefix)?.strip_suffix(suffix)?)
+}
+
+/// Ordinal da mudança ("3.ª") → 3.
+fn gear(s: &str) -> Option<u32> {
+    number(s.strip_suffix(".ª")?)
+}
+
+fn corner_body(rest: &str) -> Option<Vec<String>> {
+    let one = |id: String| Some(vec![id]);
+    if rest == "perdes tempo aqui, segue a linha da referência." {
+        return one("corner.lose_time".into());
+    }
+    // Duas frases: placa onde travou + placa onde travar.
+    for (start, id) in [
+        ("estás a travar na placa dos ", "brake.current"),
+        ("da última vez travaste na placa dos ", "brake.last"),
+    ] {
+        if let Some((a, b)) = rest.split_once(". Trava nos ")
+            && let Some(a) = a.strip_prefix(start).and_then(number)
+            && let Some(b) = b.strip_suffix('.').and_then(number)
+        {
+            return Some(vec![format!("{id}.{a}"), format!("brake.target.{b}")]);
+        }
+    }
+    if let Some((x, b)) = rest.split_once(" metros mais tarde, perto da placa dos ")
+        && let Some(x) = x.strip_prefix("trava ").and_then(number)
+        && let Some(b) = b.strip_suffix('.').and_then(number)
+    {
+        return Some(vec![format!("brake.later.{x}"), format!("brake.near.{b}")]);
+    }
+    if let Some(x) = between(rest, "trava ", " metros mais tarde.") {
+        return one(format!("brake.later.{x}"));
+    }
+    if let Some(x) = between(rest, "trava ", " metros mais cedo.") {
+        return one(format!("brake.earlier.{x}"));
+    }
+    if let Some(x) = between(rest, "acelera a fundo ", " metros mais cedo.") {
+        return one(format!("throttle.earlier.{x}"));
+    }
+    if let Some((t, m)) = rest.split_once(" km/h no meio em vez de ")
+        && let Some(t) = t.strip_prefix("leva mais velocidade, ").and_then(number)
+        && let Some(m) = m.strip_suffix('.').and_then(number)
+    {
+        return Some(vec![
+            format!("speed.carry.{t}"),
+            format!("speed.insteadof.{m}"),
+        ]);
+    }
+    if let Some(g) = rest
+        .strip_prefix("faz a curva em ")
+        .and_then(|g| g.strip_suffix('.'))
+        .and_then(gear)
+    {
+        return one(format!("gear.do.{g}"));
+    }
+    brief(rest)
+}
+
+/// Briefing: "trava nos 100, em 3.ª, 125 km/h no meio." (a placa e a mudança são opcionais).
+fn brief(rest: &str) -> Option<Vec<String>> {
+    let body = rest.strip_suffix(" km/h no meio.")?;
+    let mut parts: Vec<&str> = body.split(", ").collect();
+    let speed = number(parts.pop()?)?;
+    let mut out = Vec::new();
+    for p in parts {
+        if let Some(b) = p.strip_prefix("trava nos ").and_then(number) {
+            out.push(format!("brief.brake.{b}"));
+        } else if let Some(m) = between(p, "trava a ", " metros") {
+            out.push(format!("brief.brake.m.{m}"));
+        } else {
+            let g = p.strip_prefix("em ").and_then(gear)?;
+            out.push(format!("gear.brief.{g}"));
+        }
+    }
+    out.push(format!("speed.apex.{speed}"));
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn p(text: &str) -> Vec<String> {
+        pieces(text).unwrap_or_else(|| panic!("sem pedaços: {text}"))
+    }
+
+    #[test]
+    fn braking_with_boards() {
+        assert_eq!(
+            p("Curva 1: estás a travar na placa dos 100. Trava nos 50."),
+            ["corner.1", "brake.current.100", "brake.target.50"]
+        );
+        assert_eq!(
+            p("A seguir, curva 4: da última vez travaste na placa dos 150. Trava nos 100."),
+            ["corner.next.4", "brake.last.150", "brake.target.100"]
+        );
+        assert_eq!(
+            p("Curva 9: trava 20 metros mais tarde, perto da placa dos 100."),
+            ["corner.9", "brake.later.20", "brake.near.100"]
+        );
+        assert_eq!(
+            p("Curva 2: trava 15 metros mais cedo."),
+            ["corner.2", "brake.earlier.15"]
+        );
+    }
+
+    #[test]
+    fn speed_throttle_gear_and_line() {
+        assert_eq!(
+            p("Curva 7: leva mais velocidade, 125 km/h no meio em vez de 110."),
+            ["corner.7", "speed.carry.125", "speed.insteadof.110"]
+        );
+        assert_eq!(
+            p("Curva 3: acelera a fundo 15 metros mais cedo."),
+            ["corner.3", "throttle.earlier.15"]
+        );
+        assert_eq!(
+            p("Curva 12: faz a curva em 3.ª."),
+            ["corner.12", "gear.do.3"]
+        );
+        assert_eq!(
+            p("Curva 5: perdes tempo aqui, segue a linha da referência."),
+            ["corner.5", "corner.lose_time"]
+        );
+    }
+
+    #[test]
+    fn briefings() {
+        assert_eq!(
+            p("Curva 1: trava nos 50, em 2.ª, 90 km/h no meio."),
+            [
+                "corner.1",
+                "brief.brake.50",
+                "gear.brief.2",
+                "speed.apex.90"
+            ]
+        );
+        assert_eq!(
+            p("Curva 6: em 7.ª, 245 km/h no meio."),
+            ["corner.6", "gear.brief.7", "speed.apex.245"]
+        );
+        assert_eq!(
+            p("Curva 6: 245 km/h no meio."),
+            ["corner.6", "speed.apex.245"]
+        );
+        assert_eq!(
+            p("Curva 2: trava a 20 metros, em 4.ª, 160 km/h no meio."),
+            [
+                "corner.2",
+                "brief.brake.m.20",
+                "gear.brief.4",
+                "speed.apex.160"
+            ]
+        );
+    }
+
+    /// Cada tipo de frase do engenheiro, com os números a percorrer o intervalo que se
+    /// diz em corrida, dá pedaços do catálogo (`message` e `corner_brief` chamados à mão).
+    #[test]
+    fn every_engineer_phrase_maps_to_pieces() {
+        use crate::corners::message;
+        use crate::{Corner, Finding, corner_brief};
+        let corner = |n: u8, brake_m: f32, v: f32, g: i8| Corner {
+            number: n,
+            apex_m: 1_050.0,
+            min_speed_kmh: v,
+            apex_gear: g,
+            brake_m,
+            turn_in_m: 1_000.0,
+            throttle_m: 1_150.0,
+            window_m: (800.0, 1_200.0),
+        };
+        let mut texts = Vec::new();
+        let mut by_kind = std::collections::BTreeMap::<&str, usize>::new();
+        let mut add = |kind: &'static str, t: String| {
+            *by_kind.entry(kind).or_default() += 1;
+            texts.push(t);
+        };
+        for n in [1u8, 7, 15, 30] {
+            for v in (50..=330).step_by(7) {
+                let v = v as f32 + 0.4;
+                for g in 1i8..=8 {
+                    for before in [12.0f32, 48.0, 55.0, 97.0, 104.0, 150.0, 166.0, 203.0, 240.0] {
+                        add("briefing", corner_brief(&corner(n, 1_000.0 - before, v, g)));
+                    }
+                }
+                let tgt = corner(n, 900.0, v, 3);
+                let mine = corner(n, 880.0, v - 9.7, 3);
+                add(
+                    "velocidade",
+                    message(&tgt, &mine, Some(&Finding::SlowApex { by_kmh: 9.7 })),
+                );
+            }
+            for by in [5.0f32, 12.0, 37.0, 66.0, 98.0] {
+                let tgt = corner(n, 900.0, 100.0, 3);
+                for mine_brake in [850.0f32, 870.0, 899.0, 905.0, 930.0, 950.0] {
+                    let mine = corner(n, mine_brake, 100.0, 3);
+                    add(
+                        "travar mais tarde",
+                        message(&tgt, &mine, Some(&Finding::BrakesEarly { by_m: by })),
+                    );
+                    add(
+                        "travar mais cedo",
+                        message(&tgt, &mine, Some(&Finding::BrakesLate { by_m: by })),
+                    );
+                }
+                let c = corner(n, 900.0, 100.0, 3);
+                add(
+                    "acelerar",
+                    message(&c, &c, Some(&Finding::LateThrottle { by_m: by })),
+                );
+            }
+            for g in 1i8..=8 {
+                let c = corner(n, 900.0, 100.0, g);
+                add(
+                    "mudança",
+                    message(
+                        &c,
+                        &c,
+                        Some(&Finding::Gear {
+                            target: g,
+                            yours: g + 1,
+                        }),
+                    ),
+                );
+            }
+            let c = corner(n, 900.0, 100.0, 3);
+            add("linha", message(&c, &c, None));
+        }
+        let before: Vec<String> = texts
+            .iter()
+            .filter(|t| t.contains("estás a travar"))
+            .map(|t| {
+                t.replacen("Curva ", "A seguir, curva ", 1).replacen(
+                    "estás a travar",
+                    "da última vez travaste",
+                    1,
+                )
+            })
+            .collect();
+        texts.extend(before);
+        let missing: Vec<&String> = texts.iter().filter(|t| pieces(t).is_none()).collect();
+        assert!(missing.is_empty(), "frases sem pedaços: {missing:#?}");
+        // Cada tipo apareceu muitas vezes (não só "perdes tempo").
+        for kind in [
+            "briefing",
+            "velocidade",
+            "travar mais tarde",
+            "travar mais cedo",
+            "acelerar",
+            "mudança",
+            "linha",
+        ] {
+            assert!(
+                by_kind.get(kind).copied().unwrap_or(0) >= 4,
+                "{kind}: {by_kind:?}"
+            );
+        }
+        for want in [
+            "metros mais cedo.",
+            "acelera a fundo",
+            "perto da placa dos",
+            "Trava nos",
+            "trava a ",
+            "trava nos ",
+        ] {
+            assert!(
+                texts.iter().any(|t| t.contains(want)),
+                "nenhuma frase com «{want}»"
+            );
+        }
+    }
+
+    #[test]
+    fn numbers_outside_the_catalog_go_to_the_generated_voice() {
+        for t in [
+            "Curva 31: trava 15 metros mais cedo.",
+            "Curva 2: trava 105 metros mais tarde.",
+            "Curva 2: leva mais velocidade, 35 km/h no meio em vez de 30.",
+            "Curva 2: leva mais velocidade, 345 km/h no meio em vez de 340.",
+            "Curva 2: leva mais velocidade, 162 km/h no meio em vez de 140.",
+            "Curva 2: faz a curva em 9.ª.",
+            "Curva 2: trava a 0 metros, 90 km/h no meio.",
+            "Curva 2: estás a travar na placa dos 75. Trava nos 50.",
+        ] {
+            assert_eq!(pieces(t), None, "{t}");
+        }
+        assert!(in_catalog("corner.30") && !in_catalog("corner.0"));
+        assert!(in_catalog("corner.lose_time") && !in_catalog("corner.lose"));
+    }
+
+    /// Cada resposta aos pedidos por voz dá um pedaço gravado (nada vai para a voz gerada).
+    #[test]
+    fn every_preference_reply_maps_to_a_piece() {
+        use crate::prefs::{DriverPrefs, DrivingMode, PrefChange};
+        let mut comandos: Vec<String> = [
+            "diz-me antes da curva",
+            "diz-me à saída da curva",
+            "fala só nas retas",
+            "fala comigo nas curvas também",
+            "não fales nas curvas",
+            "fala mais devagar",
+            "fala mais depressa",
+            "fala mais alto",
+            "fala mais baixo",
+            "fala menos",
+            "quero mais detalhe",
+            "não me fales dos pneus",
+            "não me fales de energia nem de bandeiras",
+            "não me fales das bandeiras",
+            "volta a falar dos pneus",
+        ]
+        .map(String::from)
+        .to_vec();
+        comandos.extend(DrivingMode::ALL.map(|m| format!("modo {}", m.label().to_lowercase())));
+        let mut vistas = 0;
+        for c in &comandos {
+            let mut p = DriverPrefs::default();
+            p.apply_command("não me fales dos pneus"); // para "volta a falar" ter efeito
+            match p.apply_command(c) {
+                PrefChange::Applied(t) | PrefChange::Refused(t) => {
+                    vistas += 1;
+                    assert!(pieces(&t).is_some(), "{c} → {t}");
+                }
+                PrefChange::NotUnderstood => {}
+            }
+        }
+        assert_eq!(
+            vistas,
+            comandos.len(),
+            "todos os comandos têm de ser entendidos"
+        );
+        assert_eq!(p("Modo poupar pneus."), ["prefs.mode.poupar_pneus"]);
+        assert_eq!(pieces("Modo inventado."), None);
+    }
+
+    /// As frases inteiras (`FIXED`) estão gravadas em todas as línguas da biblioteca.
+    #[test]
+    fn fixed_pieces_are_recorded_in_every_language() {
+        let voz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../voice");
+        for lingua in ["pt-PT", "pt-BR", "es-ES", "en-GB"] {
+            let m = std::fs::read_to_string(voz.join(lingua).join("manifest.json"))
+                .unwrap_or_else(|e| panic!("{lingua}: {e}"));
+            for (_, id) in FIXED {
+                assert!(
+                    m.contains(&format!("\"{id}\": {{")),
+                    "{id} falta em {lingua}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn fatigue_phrase_maps_to_pieces() {
+        use crate::testlaps::{make_lap, track};
+        assert_eq!(
+            p(
+                "Nas últimas 5 voltas os tempos estão a variar mais 1,4 segundos do que antes. Que tal 5 minutos de pausa e água?"
+            ),
+            ["fatigue.last5", "fatigue.var.14", "fatigue.break"]
+        );
+        // A frase que o engenheiro diz mesmo, em todo o intervalo, dá sempre pedaços.
+        for extra in [0_u32, 1_000, 4_000] {
+            let times = [
+                90_000,
+                90_100,
+                89_950,
+                90_050,
+                90_000,
+                90_000,
+                90_400 + extra / 2,
+                94_800,
+                96_000 - extra / 4,
+                90_000,
+            ];
+            let laps: Vec<_> = times
+                .iter()
+                .enumerate()
+                .map(|(i, &t)| {
+                    let mut l = make_lap(i as u8 + 1, &track());
+                    l.time_ms = t;
+                    l
+                })
+                .collect();
+            if let Some(f) = crate::fatigue::fatigue_call(&laps.iter().collect::<Vec<_>>()) {
+                assert!(pieces(&f).is_some(), "{f}");
+            }
+        }
+        for t in [
+            "Nas últimas 5 voltas os tempos estão a variar mais 0,2 segundos do que antes. Que tal 5 minutos de pausa e água?",
+            "Nas últimas 5 voltas os tempos estão a variar mais 3,1 segundos do que antes. Que tal 5 minutos de pausa e água?",
+            "Nas últimas 5 voltas os tempos estão a variar mais 1,45 segundos do que antes. Que tal 5 minutos de pausa e água?",
+        ] {
+            assert_eq!(pieces(t), None, "{t}");
+        }
+        for v in 3..=30 {
+            assert!(in_catalog(&format!("fatigue.var.{v}")));
+        }
+    }
+
+    #[test]
+    fn unknown_phrases_have_no_pieces() {
+        for t in [
+            "",
+            "Olá.",
+            "Curva x: trava nos 50.",
+            "Curva 1: trava nos -50, 90 km/h no meio.",
+            "Curva 1: estás a travar na placa dos 100. Trava já.",
+            "Curva 1: algo novo que ainda não foi gravado.",
+        ] {
+            assert_eq!(pieces(t), None, "{t}");
+        }
+    }
+}

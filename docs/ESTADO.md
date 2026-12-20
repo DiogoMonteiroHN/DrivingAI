@@ -1,0 +1,92 @@
+# Estado do projeto — para continuar noutra conta/sessão
+
+> Atualizado no fim de cada passo. Última atualização: **20/12/2026** (conta nova: código nesta sessão; vídeo e vozes em sessões próprias).
+> Regra do Diogo: **tudo fica no GitHub**. O projeto é desenvolvido em **duas contas Claude alternadas** (quando uma acaba os tokens, continua-se na outra) — ver `docs/COMO-TRABALHAMOS.md`, regra 0.
+
+## Onde está tudo
+- **Plano e decisões:** `docs/PLANO.md` (§4.1–4.33) · forma de trabalhar: `docs/COMO-TRABALHAMOS.md` · marca: `docs/marca/BRAND-BOOK.md` · vozes: `docs/pesquisa/vozes.md` · histórico: `CHANGELOG.md` e `docs/novidades/`.
+- **Artefactos (maquetes, apresentação, painel de progresso):** fontes em `docs/artefactos/` (ver o README de lá para os recriar noutra conta).
+- **Skills do projeto:** `.claude/skills/`.
+
+## Produção (20/12/2026)
+
+- **Supabase:** projeto `lapsmate` (ref `qudkjkowzydkkswdezxt`, Paris, plano grátis) na organização pessoal DMCAD. As 25 migrações estão aplicadas e conferidas contra a base de testes local (funções, tabelas, políticas, permissões, triggers e buckets iguais). Vault e `config_voz_servidor()` fechados a `anon`/`authenticated`, todas as tabelas com RLS, pg_cron com `apagar-relatorios`.
+- **Funções no ar:** `primeiro-admin`, `voz-admin`, `voz`, `registo`, `ligar-app`, `relatorio` (todas com `verify_jwt = false`: cada uma verifica a sessão por dentro).
+- **Faltam os segredos das funções** (o Diogo põe no painel → Edge Functions → Secrets): `IP_HASH_SECRET` (aleatório), `ORIGENS_PERMITIDAS` (`https://lapsmate.vercel.app`) e `PRIMEIRO_ADMIN_CODIGO` (só até criar o primeiro Super Admin).
+- **Vercel:** projeto `lapsmate` (conta pessoal) com `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SITE_URL=https://lapsmate.vercel.app`.
+- **Por fazer no Auth (painel):** Site URL e Redirect URLs para `https://lapsmate.vercel.app`; os modelos de e-mail **Magic Link e Confirm signup** com o mesmo link (`{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`) — sem o segundo, criar conta falha sempre; limite de verificações.
+- **Antes de abrir ao público (registo):** SMTP próprio (o do Supabase só manda ~2 e-mails por hora para o projeto todo) e limpar contas por confirmar antigas — ainda por fazer. Os 429 do Auth ficam registados no Vercel ("limite de e-mails do Auth").
+- **CAPTCHA e limites no envio do link (passo `passo/registo-captcha-limites`, 20/12):** código feito (Turnstile em `/entrar` e `/registo`, token como `captchaToken` do Supabase; limites na base de dados com `limite_link`: IP 10/h e 30/dia, e-mail+IP 5/h e 10/dia, e-mail 10/h; só HMAC). **Em produção, sem a configuração abaixo, o envio do link responde "indisponível" (falha fechada).** Falta o Diogo:
+  1. Cloudflare → Turnstile → criar widget (modo "Managed", domínio `lapsmate.vercel.app`): dá a *site key* e a *secret key*.
+  2. Supabase → Authentication → Attack Protection → ligar CAPTCHA, fornecedor Turnstile, colar a *secret key*. Sem isto, quem chamar a API do Auth diretamente com a chave anon contorna o CAPTCHA.
+  3. Vercel → projeto `lapsmate` → Settings → Environment Variables (Production): `TURNSTILE_SITE_KEY` = a *site key*; `IP_HASH_SECRET` = texto aleatório com 32+ caracteres (pode ser diferente do das funções). Previews que usem o mesmo Supabase também precisam da `TURNSTILE_SITE_KEY`, senão o link nunca chega.
+  4. Aplicar a migração `20261220003000_limite_link.sql` antes do deploy (sem ela, em produção, o envio dá "indisponível").
+  - A confirmar em produção: o widget real (aqui não há rede para a Cloudflare) e o IP visto pelo site (`x-real-ip` da Vercel). Fora da Vercel é preciso um proxy que reescreva o `x-forwarded-for`.
+  - Riscos aceites: a função `limite_link` está aberta à chave anon (só hashes; alguém pode encher a tabela até à limpeza diária — passar a credencial de servidor quando houver); quem pedir links para o e-mail de outra pessoa consegue bloqueá-lo no máximo até ao fim da hora (o contador sobe antes de o Auth conferir o CAPTCHA); um token recusado pelo Auth (expirado) mostra "enviado" sem e-mail chegar.
+
+## Feito (no `main`)
+1. Passo 1 — esqueleto e verificações em Windows (#1)
+2. Passo 2 — leitura da telemetria UDP do F1 25 / 2026 Season Pack (#2)
+3. Passo 3 — gravador/reprodutor de sessões (#3)
+4. Passo 4 — voltas por distância, microsetores, volta ideal, tracker F1 (#8)
+5. Passo 5 — motor de regras por curva (placas), treinador ao vivo, preferências do piloto, referência por condição (#10)
+6. Passo 6 — árbitro de mensagens (uma só voz) + decisões do plano (#11)
+7. Marca LapsMate (#6, #9)
+8. Passo 9 — ecrã ao vivo no browser: servidor seguro (127.0.0.1; tablet/telemóvel com código), página Canvas sem GPU, mapa da pista, agente ligado de ponta a ponta (`drivingai-gravador ao-vivo`), duas revisões independentes (#13). Falta só o teste no PC com o jogo real. **Desvio ao §4.5 por decidir:** SSE/JSON em vez de WebSocket binário; página em `/` em vez de `/ao-vivo`.
+9. Design do site (sessão de design, 20/12): **Hub** em `/<língua>/conta` (pesquisa com `/`, um quadrado por módulo, contadores) e **módulos** com barra lateral só com as páginas do módulo (#113); página inicial sem o molde genérico (#116); tempos com vírgula em pt/br/es (#119); contadores e sino ligados a `minhas_novidades()` (#121, #126); número e região opcionais no registo, região obrigatória no BR (#123). Regras na skill `design-web`; módulos e páginas em `web/src/lib/modulos.ts`.
+
+## Onde ficou (20/12/2026, madrugada — conta nova, sessão do Claude Code)
+- `main` tem os PRs #1–#51 (exceto os de outras sessões): passos 1–6 e 9; voz na app (#19, #20) e biblioteca PT-PT (#32, outra conta); verificação do PC com GPU e WebView2 (#21, #46); CPU/RAM (#22, #31); Supabase (#23–#30); site (#33); relatórios de erro completos (#34, #36, #44); ligar o PC à conta — servidor, site, app, 2FA, Os meus PCs (#37, #39–#41, #43); envio das voltas (#48); painel: As minhas sessões, página de cada sessão e curva a curva (#47, #49–#51).
+- **À espera do CI do Windows:** #52 `passo/2.3-metricas-curvas` — medidas por curva enviadas pela app (só medidas reais, numeração fixa na sessão).
+- **Regra dos PRs:** os PRs de código não mexem em `docs/PROGRESSO.md` nem em `progresso.csv`; o progresso vai num PR só de docs.
+- **Configuração para o primeiro deploy** (nada criado na cloud ainda):
+  - Supabase: aplicar `supabase/migrations`; funções `registo`, `relatorio`, `ligar-app` com os segredos `SUPABASE_*`, `ORIGENS_PERMITIDAS` e `IP_HASH_SECRET` (aleatório); função `primeiro-admin` (criar o primeiro Super Admin: pôr o segredo `PRIMEIRO_ADMIN_CODIGO` gerado com `openssl rand -base64 32` (a conta tem de estar registada, com perfil), abrir `/pt/admin/primeiro`, entrar, ativar o 2FA, escrever o código; depois apagar o segredo — a página fecha-se sozinha quando já há um Super Admin); funções `voz` e `voz-admin` (a chave da ElevenLabs, o modelo e a voz de cada língua configuram-se no Super Admin → Voz, com a chave cifrada no Vault; as variáveis `ELEVENLABS_*` ficam só como reserva); depois do deploy confirmar no SQL editor que `has_schema_privilege('authenticated','vault','USAGE')`, o mesmo para `anon`, e `has_function_privilege` de `public.config_voz_servidor()` para `authenticated`/`anon` dão todos `false`, guardar uma chave pelo painel e ver que os logs da base de dados não registam parâmetros das instruções); modelo do e-mail de entrada (Magic Link) = link para `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`; subir o limite de verificações do Auth; pg_cron ativo.
+  - Site (Vercel, só do servidor, lidas em execução): `SITE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`; no Supabase, pôr `<SITE_URL>/*/auth/confirmar` na lista de endereços de regresso permitidos.
+  - App (compilação): `LAPSMATE_SUPABASE_URL`, `LAPSMATE_SUPABASE_ANON_KEY`, `LAPSMATE_SITE_URL` (chave pública: pode ir na app).
+  - **Bloqueia o lançamento:** confirmar com contas de teste o passo de 2FA no site (`/entrar/2fa`); confirmar de onde vem o IP do cliente nas funções, a criação da sessão da app (link mágico do admin) com contas com 2FA, e se o `postgres` pode apagar `auth.sessions` (PLANO §4.35).
+- **Línguas e vozes — na OUTRA CONTA** (sessão "LapsMate — vozes do engenheiro", branch `passo/voz-biblioteca`). Esta conta não mexe nisso para não haver trabalho a dobrar:
+  - PT-PT completa e ativa no `main` (670/670, #32; Ogg/Opus; a app lê-a).
+  - EN-GB 662/670 gravadas (8 por repetir); ES-ES 250/670; PT-BR com catálogo pronto, por gravar.
+  - Glossário de corrida por país em `docs/localizacao/glossario-corrida.md`.
+  - Textos da app (Windows) por língua: com a outra conta. O site já está nas 4 línguas (esta conta).
+  - Falta pôr a biblioteca no instalador (quando as línguas estiverem prontas).
+- **Voz gerada na hora:** ElevenLabs através do nosso servidor (chave só no servidor; PLANO §4.32); a voz do Windows fica de reserva sem internet.
+- **Notas para depois:** biblioteca da comunidade — limite de setups por utilizador e links de download curtos; licença parte 2 — resumos validados no servidor; e-mail "novo PC ligado" quando houver serviço de e-mail; TLS da app com ring (rever quando tiver algoritmos pós-quânticos).
+- Sessões noutras frentes: vídeo e teaser de lançamento (`marketing/…`, `diogomonteiro/friendly-fermi-x2m4ka`) e línguas/vozes (`passo/voz-biblioteca`). Não mexer nesses branches.
+
+## Em curso
+| O quê | Branch | Estado |
+|---|---|---|
+| Passo 7 — voz | `hnferramentas/peaceful-fermi-ww2ek8` | Parte 1 no `main` (#17): frase → ids dos pedaços, biblioteca, plano. Parte 2 no branch (commit 737f6f2, **sem revisão independente nem PR**): `voice::stretch` (velocidade sem mudar o tom, medido 115–117 Hz a 0,8/1,0/1,3×) e crate `audio` (rodio: descodifica Ogg/Vorbis, junta, velocidade, volume, toca e pára). **Decisão (planeamento): biblioteca em Ogg/Opus**; a app lê Opus desde o PR #20 (a conversão para Vorbis foi anulada). Falta: ligar a voz à app, voz gerada na hora (Piper/SAPI), ouvir no PC. |
+| Passo 10 — app LapsMate (Tauri) | `hnferramentas/peaceful-fermi-ww2ek8` | Parte 1 em `agent/app/` (projeto à parte do workspace), **sem revisão independente nem PR** (a revisão começou na conta nova e não chegou ao fim: repetir). Janela com estado do jogo, voz (velocidade/volume), botão do volante, "Verificar agora" e link do ecrã ao vivo; bandeja (fechar esconde); o agente corre numa thread própria. Testado aqui: arranca (xvfb), recebe a sessão simulada, o ecrã ao vivo mostra os dados. Job `app` novo em `.github/workflows/windows.yml` (compila no Windows e gera o instalador NSIS, artefacto `lapsmate-instalador`) — ainda não correu. Regra das atualizações em `crates/update` (só a decisão; falta servidor e chave de assinatura). Falta: ligar a voz (`crates/audio`), modos de condução, atualizações a sério, prioridade baixa do processo, instalar/testar no PC. |
+| Passo 12 — verificação do sistema | `hnferramentas/peaceful-fermi-ww2ek8` | Parte 1: crate `syscheck` + `drivingai-gravador verificar` (Windows 11, CPU, RAM, disco, porta UDP, dados do jogo e formato 2026, porta do ecrã, voz). Falta: placa gráfica/codificador, áudio, WebView2, volante e firewall (APIs do Windows, com a app do passo 10); a ligação à cloud está escrita mas só se usa na fase 2. Os nomes exatos do menu de telemetria do F1 25 estão por confirmar no jogo. |
+| Passo 13 — registos e relatórios de erro | `hnferramentas/peaceful-fermi-ww2ek8` | Parte 1: crate `diag` (memória circular ≤ 200 KB de memória real, disco só com erro, rotação, modo diagnóstico, relatório sem dados pessoais — nomes de utilizador e de PC nos caminhos, e-mails —, id anónimo, registo quando encrava sem nunca esperar por bloqueios, no máximo 10 relatórios por enviar e 5 encravamentos por execução), ligado ao `drivingai-gravador ao-vivo` (enganos nas opções não geram relatório). Relatórios ainda não comprimidos. Falta o envio para a cloud/Super Admin (fase 2) e o botão "Reportar problema" na app (passo 10). |
+| Passo 8 — botão do volante para falar | `hnferramentas/peaceful-fermi-ww2ek8` | Parte 1 feita: UDP Action lida (`--botao N`), segurar = falar (o engenheiro cala-se; só críticas passam), toque = repete, botão preso > 20 s ignorado, "A ouvir-te…" no ecrã. Falta a parte 2 (microfone + resposta, com o passo 7) e o teste no PC. |
+| Biblioteca de vozes (Gemini TTS via MuAPI, 4 línguas) | no `main` (#62); frases do resumo de fim de sessão em `voz/resumo-sessao` (texto feito, áudio por gravar) | **4 línguas ativas (20/12):** PT-PT, PT-BR, ES-ES e EN-GB com 670/670 frases cada, em Ogg/Opus, verificadas com Whisper large-v3 + números; suspeitas regravadas. Amostras PT-BR, ES-ES e EN-GB e as frases marcadas (`pt-PT/speed.carry.60`, `pt-BR/speed.insteadof.100`) **ouvidas e aprovadas pelo Diogo (20/12)**. Falta: revisão por um nativo de cada país. Custo: PT-PT ≈ 1,25 $; PT-BR, ES-ES e EN-GB ≈ 3,78 $ no total. Originais (`agent/voice/.bruto/`, fora do git) das 4 línguas guardados em ZIP no repositório **privado** `DiogoMonteiroHN/drivingai-voz-originais` (20/12; 12 partes de ≤ 90 MB, SHA-256 e LEIA-ME com como restaurar); faltam só os de 46 pedaços PT-PT, perdidos antes. **Atenção: o repositório DrivingAI é público** (não privado, como se dizia). Glossário por país em `docs/localizacao/`. |
+| Vídeo de lançamento | `marketing/video-lancamento` | Sessão "LapsMate — vídeo de lançamento". Decidido pelo Diogo (19/12): sem texto, só voz de rádio e do piloto; versões PT-PT, ES-ES e EN (sem PT-BR); "Liga o som" em texto no início (única exceção); sem ecrã da app; com avisos legais. |
+| Página de progresso | — | **No GitHub:** `docs/PROGRESSO.md`, gerada por `python3 scripts/progresso.py` a partir de `docs/artefactos/progresso/progresso.csv` (substitui o painel/artefacto, que só existia numa conta). Quem muda o estado de um passo atualiza o CSV e corre o script no mesmo PR. |
+| Tarefa semanal (segunda 10:51, Lisboa) | — | Recriada a 20/12 (conta nova, sessão das vozes), id `trig_01ELzwJnzBPUeyFRJyeMeySd`; primeira execução 21/12. Sessão nova em cada execução, aviso no telemóvel, limite 5 $. Texto do pedido em `docs/artefactos/tarefa-semanal-vozes.md`. |
+
+## A seguir (fase 1, agente no Windows)
+- Passo 7 (parte 2): tocar o som no Windows (Ogg/Opus → WASAPI), voz gerada na hora (Piper) quando faltam pedaços, duração real da fala no árbitro, teste no PC.
+- Passo 8 (parte 2): gravar a pergunta (microfone) e responder, junto com a voz do passo 7; teste no PC.
+- Passo 11: medir CPU/GPU/FPS (no PC do Diogo).
+- Passos 12–14: verificação do sistema antes de jogar; relatórios de erros e registos leves; clips 720p.
+- **Teste final com o jogo real no PC do Diogo**, no fim (decidido).
+
+## Pendente do Diogo
+- Registar os domínios (lapsmate.com, .app, .pt, .com.br).
+- Confirmar termos de uso comercial do áudio (Google/MuAPI) e da voz Piper.
+- Preços dos planos; software de faturação certificado; dados da empresa.
+- **Idade mínima para registar** (RGPD art. 8.º: 13 anos em Portugal, até 16 noutros países da UE): a função `registar` do Supabase ainda não a verifica.
+- Confirmar a regra da equipa (proposta já no esquema): os colegas veem as sessões e voltas feitas **enquanto equipa** (depois de os dois entrarem), nunca o histórico de antes nem o rádio.
+- Domínio do site: definir `SITE_URL` (hoje o site assume https://lapsmate.com) e `ORIGENS_PERMITIDAS` da função `registar`.
+
+## Como continuar numa conta nova
+1. Abrir uma sessão Claude Code com o repositório `DiogoMonteiroHN/DrivingAI`.
+2. Ler `CLAUDE.md`, este ficheiro, `docs/COMO-TRABALHAMOS.md` e `docs/PLANO.md`.
+3. Para as vozes: a chave do MuAPI tem de estar na variável de ambiente `MUAPI_API_KEY` do ambiente da conta nova.
+4. Continuar pelo "Em curso" acima; atualizar este ficheiro no fim de cada passo.
+
+## Anexo — pedido da tarefa semanal das vozes
+Ver `docs/artefactos/tarefa-semanal-vozes.md`.

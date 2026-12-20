@@ -1,0 +1,20 @@
+target/
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+/recordings/
+.DS_Store
+
+# Áudio bruto da biblioteca de voz (MP3 originais, regeneráveis)
+/agent/voice/.bruto/
+
+# Cache do Python
+__pycache__/
+
+# Gerado pelo Tauri ao compilar
+agent/app/gen/
+
+# Gravações de sessões (dados do piloto; nunca no repositório)
+*.dai

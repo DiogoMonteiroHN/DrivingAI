@@ -1,0 +1,22 @@
+[package]
+name = "drivingai-pipeline"
+description = "Liga tudo: telemetria do F1 25 → voltas → treinador ao vivo → árbitro → ecrã ao vivo."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+drivingai-core = { path = "../core" }
+drivingai-telemetry-f1 = { path = "../telemetry-f1" }
+drivingai-session = { path = "../session" }
+drivingai-engineer = { path = "../engineer" }
+drivingai-live = { path = "../live" }
+
+[dev-dependencies]
+drivingai-recording = { path = "../recording" }

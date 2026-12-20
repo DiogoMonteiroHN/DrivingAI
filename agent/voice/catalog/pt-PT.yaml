@@ -1,0 +1,1210 @@
+# Catálogo de pedaços de voz do engenheiro — pt-PT (Português (Portugal)).
+# GERADO por scripts/voz/catalogo.py a partir de agent/voice/locales.yaml e
+# agent/voice/catalog/fontes/pt-PT.yaml (editar lá, não aqui).
+lingua: pt-PT
+modelo: gemini-3-1-flash-tts
+temperatura: 1.0
+voz:
+  voice_name: "Charon"
+  accent: "Neutral"
+  style: "Newscaster"
+  pace: "Natural"
+scene: "Formula 1 team radio, calm race engineer speaking to the driver in European Portuguese from Portugal (Lisbon accent), not Brazilian Portuguese."
+frases:
+  - {id: corner.1, tipo: meio, texto: "Curva um,"}
+  - {id: corner.2, tipo: meio, texto: "Curva dois,"}
+  - {id: corner.3, tipo: meio, texto: "Curva três,"}
+  - {id: corner.4, tipo: meio, texto: "Curva quatro,"}
+  - {id: corner.5, tipo: meio, texto: "Curva cinco,"}
+  - {id: corner.6, tipo: meio, texto: "Curva seis,"}
+  - {id: corner.7, tipo: meio, texto: "Curva sete,"}
+  - {id: corner.8, tipo: meio, texto: "Curva oito,"}
+  - {id: corner.9, tipo: meio, texto: "Curva nove,"}
+  - {id: corner.10, tipo: meio, texto: "Curva dez,"}
+  - {id: corner.11, tipo: meio, texto: "Curva onze,"}
+  - {id: corner.12, tipo: meio, texto: "Curva doze,"}
+  - {id: corner.13, tipo: meio, texto: "Curva treze,"}
+  - {id: corner.14, tipo: meio, texto: "Curva catorze,"}
+  - {id: corner.15, tipo: meio, texto: "Curva quinze,"}
+  - {id: corner.16, tipo: meio, texto: "Curva dezasseis,"}
+  - {id: corner.17, tipo: meio, texto: "Curva dezassete,"}
+  - {id: corner.18, tipo: meio, texto: "Curva dezoito,"}
+  - {id: corner.19, tipo: meio, texto: "Curva dezanove,"}
+  - {id: corner.20, tipo: meio, texto: "Curva vinte,"}
+  - {id: corner.21, tipo: meio, texto: "Curva vinte e um,"}
+  - {id: corner.22, tipo: meio, texto: "Curva vinte e dois,"}
+  - {id: corner.23, tipo: meio, texto: "Curva vinte e três,"}
+  - {id: corner.24, tipo: meio, texto: "Curva vinte e quatro,"}
+  - {id: corner.25, tipo: meio, texto: "Curva vinte e cinco,"}
+  - {id: corner.26, tipo: meio, texto: "Curva vinte e seis,"}
+  - {id: corner.27, tipo: meio, texto: "Curva vinte e sete,"}
+  - {id: corner.28, tipo: meio, texto: "Curva vinte e oito,"}
+  - {id: corner.29, tipo: meio, texto: "Curva vinte e nove,"}
+  - {id: corner.30, tipo: meio, texto: "Curva trinta,"}
+  - {id: corner.end.1, tipo: fim, texto: "curva um."}
+  - {id: corner.end.2, tipo: fim, texto: "curva dois."}
+  - {id: corner.end.3, tipo: fim, texto: "curva três."}
+  - {id: corner.end.4, tipo: fim, texto: "curva quatro."}
+  - {id: corner.end.5, tipo: fim, texto: "curva cinco."}
+  - {id: corner.end.6, tipo: fim, texto: "curva seis."}
+  - {id: corner.end.7, tipo: fim, texto: "curva sete."}
+  - {id: corner.end.8, tipo: fim, texto: "curva oito."}
+  - {id: corner.end.9, tipo: fim, texto: "curva nove."}
+  - {id: corner.end.10, tipo: fim, texto: "curva dez."}
+  - {id: corner.end.11, tipo: fim, texto: "curva onze."}
+  - {id: corner.end.12, tipo: fim, texto: "curva doze."}
+  - {id: corner.end.13, tipo: fim, texto: "curva treze."}
+  - {id: corner.end.14, tipo: fim, texto: "curva catorze."}
+  - {id: corner.end.15, tipo: fim, texto: "curva quinze."}
+  - {id: corner.end.16, tipo: fim, texto: "curva dezasseis."}
+  - {id: corner.end.17, tipo: fim, texto: "curva dezassete."}
+  - {id: corner.end.18, tipo: fim, texto: "curva dezoito."}
+  - {id: corner.end.19, tipo: fim, texto: "curva dezanove."}
+  - {id: corner.end.20, tipo: fim, texto: "curva vinte."}
+  - {id: corner.end.21, tipo: fim, texto: "curva vinte e um."}
+  - {id: corner.end.22, tipo: fim, texto: "curva vinte e dois."}
+  - {id: corner.end.23, tipo: fim, texto: "curva vinte e três."}
+  - {id: corner.end.24, tipo: fim, texto: "curva vinte e quatro."}
+  - {id: corner.end.25, tipo: fim, texto: "curva vinte e cinco."}
+  - {id: corner.end.26, tipo: fim, texto: "curva vinte e seis."}
+  - {id: corner.end.27, tipo: fim, texto: "curva vinte e sete."}
+  - {id: corner.end.28, tipo: fim, texto: "curva vinte e oito."}
+  - {id: corner.end.29, tipo: fim, texto: "curva vinte e nove."}
+  - {id: corner.end.30, tipo: fim, texto: "curva trinta."}
+  - {id: corner.next.1, tipo: meio, texto: "A seguir, curva um,"}
+  - {id: corner.next.2, tipo: meio, texto: "A seguir, curva dois,"}
+  - {id: corner.next.3, tipo: meio, texto: "A seguir, curva três,"}
+  - {id: corner.next.4, tipo: meio, texto: "A seguir, curva quatro,"}
+  - {id: corner.next.5, tipo: meio, texto: "A seguir, curva cinco,"}
+  - {id: corner.next.6, tipo: meio, texto: "A seguir, curva seis,"}
+  - {id: corner.next.7, tipo: meio, texto: "A seguir, curva sete,"}
+  - {id: corner.next.8, tipo: meio, texto: "A seguir, curva oito,"}
+  - {id: corner.next.9, tipo: meio, texto: "A seguir, curva nove,"}
+  - {id: corner.next.10, tipo: meio, texto: "A seguir, curva dez,"}
+  - {id: corner.next.11, tipo: meio, texto: "A seguir, curva onze,"}
+  - {id: corner.next.12, tipo: meio, texto: "A seguir, curva doze,"}
+  - {id: corner.next.13, tipo: meio, texto: "A seguir, curva treze,"}
+  - {id: corner.next.14, tipo: meio, texto: "A seguir, curva catorze,"}
+  - {id: corner.next.15, tipo: meio, texto: "A seguir, curva quinze,"}
+  - {id: corner.next.16, tipo: meio, texto: "A seguir, curva dezasseis,"}
+  - {id: corner.next.17, tipo: meio, texto: "A seguir, curva dezassete,"}
+  - {id: corner.next.18, tipo: meio, texto: "A seguir, curva dezoito,"}
+  - {id: corner.next.19, tipo: meio, texto: "A seguir, curva dezanove,"}
+  - {id: corner.next.20, tipo: meio, texto: "A seguir, curva vinte,"}
+  - {id: corner.next.21, tipo: meio, texto: "A seguir, curva vinte e um,"}
+  - {id: corner.next.22, tipo: meio, texto: "A seguir, curva vinte e dois,"}
+  - {id: corner.next.23, tipo: meio, texto: "A seguir, curva vinte e três,"}
+  - {id: corner.next.24, tipo: meio, texto: "A seguir, curva vinte e quatro,"}
+  - {id: corner.next.25, tipo: meio, texto: "A seguir, curva vinte e cinco,"}
+  - {id: corner.next.26, tipo: meio, texto: "A seguir, curva vinte e seis,"}
+  - {id: corner.next.27, tipo: meio, texto: "A seguir, curva vinte e sete,"}
+  - {id: corner.next.28, tipo: meio, texto: "A seguir, curva vinte e oito,"}
+  - {id: corner.next.29, tipo: meio, texto: "A seguir, curva vinte e nove,"}
+  - {id: corner.next.30, tipo: meio, texto: "A seguir, curva trinta,"}
+  - {id: brake.current.200, tipo: fim, texto: "estás a travar na placa dos duzentos."}
+  - {id: brake.current.150, tipo: fim, texto: "estás a travar na placa dos cento e cinquenta."}
+  - {id: brake.current.100, tipo: fim, texto: "estás a travar na placa dos cem."}
+  - {id: brake.current.50, tipo: fim, texto: "estás a travar na placa dos cinquenta."}
+  - {id: brake.last.200, tipo: fim, texto: "da última vez travaste na placa dos duzentos."}
+  - {id: brake.last.150, tipo: fim, texto: "da última vez travaste na placa dos cento e cinquenta."}
+  - {id: brake.last.100, tipo: fim, texto: "da última vez travaste na placa dos cem."}
+  - {id: brake.last.50, tipo: fim, texto: "da última vez travaste na placa dos cinquenta."}
+  - {id: brake.target.200, tipo: fim, texto: "Trava nos duzentos."}
+  - {id: brake.target.150, tipo: fim, texto: "Trava nos cento e cinquenta."}
+  - {id: brake.target.100, tipo: fim, texto: "Trava nos cem."}
+  - {id: brake.target.50, tipo: fim, texto: "Trava nos cinquenta."}
+  - {id: brake.near.200, tipo: fim, texto: "Perto da placa dos duzentos."}
+  - {id: brake.near.150, tipo: fim, texto: "Perto da placa dos cento e cinquenta."}
+  - {id: brake.near.100, tipo: fim, texto: "Perto da placa dos cem."}
+  - {id: brake.near.50, tipo: fim, texto: "Perto da placa dos cinquenta."}
+  - {id: brief.brake.200, tipo: meio, texto: "trava nos duzentos,"}
+  - {id: brief.brake.150, tipo: meio, texto: "trava nos cento e cinquenta,"}
+  - {id: brief.brake.100, tipo: meio, texto: "trava nos cem,"}
+  - {id: brief.brake.50, tipo: meio, texto: "trava nos cinquenta,"}
+  - {id: brake.later.5, tipo: fim, texto: "trava cinco metros mais tarde."}
+  - {id: brake.later.10, tipo: fim, texto: "trava dez metros mais tarde."}
+  - {id: brake.later.15, tipo: fim, texto: "trava quinze metros mais tarde."}
+  - {id: brake.later.20, tipo: fim, texto: "trava vinte metros mais tarde."}
+  - {id: brake.later.25, tipo: fim, texto: "trava vinte e cinco metros mais tarde."}
+  - {id: brake.later.30, tipo: fim, texto: "trava trinta metros mais tarde."}
+  - {id: brake.later.35, tipo: fim, texto: "trava trinta e cinco metros mais tarde."}
+  - {id: brake.later.40, tipo: fim, texto: "trava quarenta metros mais tarde."}
+  - {id: brake.later.45, tipo: fim, texto: "trava quarenta e cinco metros mais tarde."}
+  - {id: brake.later.50, tipo: fim, texto: "trava cinquenta metros mais tarde."}
+  - {id: brake.later.55, tipo: fim, texto: "trava cinquenta e cinco metros mais tarde."}
+  - {id: brake.later.60, tipo: fim, texto: "trava sessenta metros mais tarde."}
+  - {id: brake.later.65, tipo: fim, texto: "trava sessenta e cinco metros mais tarde."}
+  - {id: brake.later.70, tipo: fim, texto: "trava setenta metros mais tarde."}
+  - {id: brake.later.75, tipo: fim, texto: "trava setenta e cinco metros mais tarde."}
+  - {id: brake.later.80, tipo: fim, texto: "trava oitenta metros mais tarde."}
+  - {id: brake.later.85, tipo: fim, texto: "trava oitenta e cinco metros mais tarde."}
+  - {id: brake.later.90, tipo: fim, texto: "trava noventa metros mais tarde."}
+  - {id: brake.later.95, tipo: fim, texto: "trava noventa e cinco metros mais tarde."}
+  - {id: brake.later.100, tipo: fim, texto: "trava cem metros mais tarde."}
+  - {id: brake.earlier.5, tipo: fim, texto: "trava cinco metros mais cedo."}
+  - {id: brake.earlier.10, tipo: fim, texto: "trava dez metros mais cedo."}
+  - {id: brake.earlier.15, tipo: fim, texto: "trava quinze metros mais cedo."}
+  - {id: brake.earlier.20, tipo: fim, texto: "trava vinte metros mais cedo."}
+  - {id: brake.earlier.25, tipo: fim, texto: "trava vinte e cinco metros mais cedo."}
+  - {id: brake.earlier.30, tipo: fim, texto: "trava trinta metros mais cedo."}
+  - {id: brake.earlier.35, tipo: fim, texto: "trava trinta e cinco metros mais cedo."}
+  - {id: brake.earlier.40, tipo: fim, texto: "trava quarenta metros mais cedo."}
+  - {id: brake.earlier.45, tipo: fim, texto: "trava quarenta e cinco metros mais cedo."}
+  - {id: brake.earlier.50, tipo: fim, texto: "trava cinquenta metros mais cedo."}
+  - {id: brake.earlier.55, tipo: fim, texto: "trava cinquenta e cinco metros mais cedo."}
+  - {id: brake.earlier.60, tipo: fim, texto: "trava sessenta metros mais cedo."}
+  - {id: brake.earlier.65, tipo: fim, texto: "trava sessenta e cinco metros mais cedo."}
+  - {id: brake.earlier.70, tipo: fim, texto: "trava setenta metros mais cedo."}
+  - {id: brake.earlier.75, tipo: fim, texto: "trava setenta e cinco metros mais cedo."}
+  - {id: brake.earlier.80, tipo: fim, texto: "trava oitenta metros mais cedo."}
+  - {id: brake.earlier.85, tipo: fim, texto: "trava oitenta e cinco metros mais cedo."}
+  - {id: brake.earlier.90, tipo: fim, texto: "trava noventa metros mais cedo."}
+  - {id: brake.earlier.95, tipo: fim, texto: "trava noventa e cinco metros mais cedo."}
+  - {id: brake.earlier.100, tipo: fim, texto: "trava cem metros mais cedo."}
+  - {id: brief.brake.m.10, tipo: meio, texto: "trava a dez metros,"}
+  - {id: brief.brake.m.20, tipo: meio, texto: "trava a vinte metros,"}
+  - {id: brief.brake.m.30, tipo: meio, texto: "trava a trinta metros,"}
+  - {id: brief.brake.m.40, tipo: meio, texto: "trava a quarenta metros,"}
+  - {id: brief.brake.m.50, tipo: meio, texto: "trava a cinquenta metros,"}
+  - {id: brief.brake.m.60, tipo: meio, texto: "trava a sessenta metros,"}
+  - {id: brief.brake.m.70, tipo: meio, texto: "trava a setenta metros,"}
+  - {id: brief.brake.m.80, tipo: meio, texto: "trava a oitenta metros,"}
+  - {id: brief.brake.m.90, tipo: meio, texto: "trava a noventa metros,"}
+  - {id: brief.brake.m.100, tipo: meio, texto: "trava a cem metros,"}
+  - {id: brief.brake.m.110, tipo: meio, texto: "trava a cento e dez metros,"}
+  - {id: brief.brake.m.120, tipo: meio, texto: "trava a cento e vinte metros,"}
+  - {id: brief.brake.m.130, tipo: meio, texto: "trava a cento e trinta metros,"}
+  - {id: brief.brake.m.140, tipo: meio, texto: "trava a cento e quarenta metros,"}
+  - {id: brief.brake.m.150, tipo: meio, texto: "trava a cento e cinquenta metros,"}
+  - {id: brief.brake.m.160, tipo: meio, texto: "trava a cento e sessenta metros,"}
+  - {id: brief.brake.m.170, tipo: meio, texto: "trava a cento e setenta metros,"}
+  - {id: brief.brake.m.180, tipo: meio, texto: "trava a cento e oitenta metros,"}
+  - {id: brief.brake.m.190, tipo: meio, texto: "trava a cento e noventa metros,"}
+  - {id: brief.brake.m.200, tipo: meio, texto: "trava a duzentos metros,"}
+  - {id: brief.brake.m.210, tipo: meio, texto: "trava a duzentos e dez metros,"}
+  - {id: brief.brake.m.220, tipo: meio, texto: "trava a duzentos e vinte metros,"}
+  - {id: brief.brake.m.230, tipo: meio, texto: "trava a duzentos e trinta metros,"}
+  - {id: brief.brake.m.240, tipo: meio, texto: "trava a duzentos e quarenta metros,"}
+  - {id: brief.brake.m.250, tipo: meio, texto: "trava a duzentos e cinquenta metros,"}
+  - {id: throttle.earlier.5, tipo: fim, texto: "acelera a fundo cinco metros mais cedo."}
+  - {id: throttle.earlier.10, tipo: fim, texto: "acelera a fundo dez metros mais cedo."}
+  - {id: throttle.earlier.15, tipo: fim, texto: "acelera a fundo quinze metros mais cedo."}
+  - {id: throttle.earlier.20, tipo: fim, texto: "acelera a fundo vinte metros mais cedo."}
+  - {id: throttle.earlier.25, tipo: fim, texto: "acelera a fundo vinte e cinco metros mais cedo."}
+  - {id: throttle.earlier.30, tipo: fim, texto: "acelera a fundo trinta metros mais cedo."}
+  - {id: throttle.earlier.35, tipo: fim, texto: "acelera a fundo trinta e cinco metros mais cedo."}
+  - {id: throttle.earlier.40, tipo: fim, texto: "acelera a fundo quarenta metros mais cedo."}
+  - {id: throttle.earlier.45, tipo: fim, texto: "acelera a fundo quarenta e cinco metros mais cedo."}
+  - {id: throttle.earlier.50, tipo: fim, texto: "acelera a fundo cinquenta metros mais cedo."}
+  - {id: throttle.earlier.55, tipo: fim, texto: "acelera a fundo cinquenta e cinco metros mais cedo."}
+  - {id: throttle.earlier.60, tipo: fim, texto: "acelera a fundo sessenta metros mais cedo."}
+  - {id: throttle.earlier.65, tipo: fim, texto: "acelera a fundo sessenta e cinco metros mais cedo."}
+  - {id: throttle.earlier.70, tipo: fim, texto: "acelera a fundo setenta metros mais cedo."}
+  - {id: throttle.earlier.75, tipo: fim, texto: "acelera a fundo setenta e cinco metros mais cedo."}
+  - {id: throttle.earlier.80, tipo: fim, texto: "acelera a fundo oitenta metros mais cedo."}
+  - {id: throttle.earlier.85, tipo: fim, texto: "acelera a fundo oitenta e cinco metros mais cedo."}
+  - {id: throttle.earlier.90, tipo: fim, texto: "acelera a fundo noventa metros mais cedo."}
+  - {id: throttle.earlier.95, tipo: fim, texto: "acelera a fundo noventa e cinco metros mais cedo."}
+  - {id: throttle.earlier.100, tipo: fim, texto: "acelera a fundo cem metros mais cedo."}
+  - {id: gear.brief.1, tipo: meio, texto: "em primeira,"}
+  - {id: gear.brief.2, tipo: meio, texto: "em segunda,"}
+  - {id: gear.brief.3, tipo: meio, texto: "em terceira,"}
+  - {id: gear.brief.4, tipo: meio, texto: "em quarta,"}
+  - {id: gear.brief.5, tipo: meio, texto: "em quinta,"}
+  - {id: gear.brief.6, tipo: meio, texto: "em sexta,"}
+  - {id: gear.brief.7, tipo: meio, texto: "em sétima,"}
+  - {id: gear.brief.8, tipo: meio, texto: "em oitava,"}
+  - {id: gear.do.1, tipo: fim, texto: "faz a curva em primeira."}
+  - {id: gear.do.2, tipo: fim, texto: "faz a curva em segunda."}
+  - {id: gear.do.3, tipo: fim, texto: "faz a curva em terceira."}
+  - {id: gear.do.4, tipo: fim, texto: "faz a curva em quarta."}
+  - {id: gear.do.5, tipo: fim, texto: "faz a curva em quinta."}
+  - {id: gear.do.6, tipo: fim, texto: "faz a curva em sexta."}
+  - {id: gear.do.7, tipo: fim, texto: "faz a curva em sétima."}
+  - {id: gear.do.8, tipo: fim, texto: "faz a curva em oitava."}
+  - {id: speed.apex.40, tipo: fim, texto: "quarenta quilómetros por hora no meio."}
+  - {id: speed.apex.45, tipo: fim, texto: "quarenta e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.50, tipo: fim, texto: "cinquenta quilómetros por hora no meio."}
+  - {id: speed.apex.55, tipo: fim, texto: "cinquenta e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.60, tipo: fim, texto: "sessenta quilómetros por hora no meio."}
+  - {id: speed.apex.65, tipo: fim, texto: "sessenta e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.70, tipo: fim, texto: "setenta quilómetros por hora no meio."}
+  - {id: speed.apex.75, tipo: fim, texto: "setenta e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.80, tipo: fim, texto: "oitenta quilómetros por hora no meio."}
+  - {id: speed.apex.85, tipo: fim, texto: "oitenta e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.90, tipo: fim, texto: "noventa quilómetros por hora no meio."}
+  - {id: speed.apex.95, tipo: fim, texto: "noventa e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.100, tipo: fim, texto: "cem quilómetros por hora no meio."}
+  - {id: speed.apex.105, tipo: fim, texto: "cento e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.110, tipo: fim, texto: "cento e dez quilómetros por hora no meio."}
+  - {id: speed.apex.115, tipo: fim, texto: "cento e quinze quilómetros por hora no meio."}
+  - {id: speed.apex.120, tipo: fim, texto: "cento e vinte quilómetros por hora no meio."}
+  - {id: speed.apex.125, tipo: fim, texto: "cento e vinte e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.130, tipo: fim, texto: "cento e trinta quilómetros por hora no meio."}
+  - {id: speed.apex.135, tipo: fim, texto: "cento e trinta e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.140, tipo: fim, texto: "cento e quarenta quilómetros por hora no meio."}
+  - {id: speed.apex.145, tipo: fim, texto: "cento e quarenta e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.150, tipo: fim, texto: "cento e cinquenta quilómetros por hora no meio."}
+  - {id: speed.apex.155, tipo: fim, texto: "cento e cinquenta e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.160, tipo: fim, texto: "cento e sessenta quilómetros por hora no meio."}
+  - {id: speed.apex.165, tipo: fim, texto: "cento e sessenta e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.170, tipo: fim, texto: "cento e setenta quilómetros por hora no meio."}
+  - {id: speed.apex.175, tipo: fim, texto: "cento e setenta e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.180, tipo: fim, texto: "cento e oitenta quilómetros por hora no meio."}
+  - {id: speed.apex.185, tipo: fim, texto: "cento e oitenta e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.190, tipo: fim, texto: "cento e noventa quilómetros por hora no meio."}
+  - {id: speed.apex.195, tipo: fim, texto: "cento e noventa e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.200, tipo: fim, texto: "duzentos quilómetros por hora no meio."}
+  - {id: speed.apex.205, tipo: fim, texto: "duzentos e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.210, tipo: fim, texto: "duzentos e dez quilómetros por hora no meio."}
+  - {id: speed.apex.215, tipo: fim, texto: "duzentos e quinze quilómetros por hora no meio."}
+  - {id: speed.apex.220, tipo: fim, texto: "duzentos e vinte quilómetros por hora no meio."}
+  - {id: speed.apex.225, tipo: fim, texto: "duzentos e vinte e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.230, tipo: fim, texto: "duzentos e trinta quilómetros por hora no meio."}
+  - {id: speed.apex.235, tipo: fim, texto: "duzentos e trinta e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.240, tipo: fim, texto: "duzentos e quarenta quilómetros por hora no meio."}
+  - {id: speed.apex.245, tipo: fim, texto: "duzentos e quarenta e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.250, tipo: fim, texto: "duzentos e cinquenta quilómetros por hora no meio."}
+  - {id: speed.apex.255, tipo: fim, texto: "duzentos e cinquenta e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.260, tipo: fim, texto: "duzentos e sessenta quilómetros por hora no meio."}
+  - {id: speed.apex.265, tipo: fim, texto: "duzentos e sessenta e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.270, tipo: fim, texto: "duzentos e setenta quilómetros por hora no meio."}
+  - {id: speed.apex.275, tipo: fim, texto: "duzentos e setenta e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.280, tipo: fim, texto: "duzentos e oitenta quilómetros por hora no meio."}
+  - {id: speed.apex.285, tipo: fim, texto: "duzentos e oitenta e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.290, tipo: fim, texto: "duzentos e noventa quilómetros por hora no meio."}
+  - {id: speed.apex.295, tipo: fim, texto: "duzentos e noventa e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.300, tipo: fim, texto: "trezentos quilómetros por hora no meio."}
+  - {id: speed.apex.305, tipo: fim, texto: "trezentos e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.310, tipo: fim, texto: "trezentos e dez quilómetros por hora no meio."}
+  - {id: speed.apex.315, tipo: fim, texto: "trezentos e quinze quilómetros por hora no meio."}
+  - {id: speed.apex.320, tipo: fim, texto: "trezentos e vinte quilómetros por hora no meio."}
+  - {id: speed.apex.325, tipo: fim, texto: "trezentos e vinte e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.330, tipo: fim, texto: "trezentos e trinta quilómetros por hora no meio."}
+  - {id: speed.apex.335, tipo: fim, texto: "trezentos e trinta e cinco quilómetros por hora no meio."}
+  - {id: speed.apex.340, tipo: fim, texto: "trezentos e quarenta quilómetros por hora no meio."}
+  - {id: speed.carry.40, tipo: meio, texto: "leva mais velocidade, quarenta no meio,"}
+  - {id: speed.carry.45, tipo: meio, texto: "leva mais velocidade, quarenta e cinco no meio,"}
+  - {id: speed.carry.50, tipo: meio, texto: "leva mais velocidade, cinquenta no meio,"}
+  - {id: speed.carry.55, tipo: meio, texto: "leva mais velocidade, cinquenta e cinco no meio,"}
+  - {id: speed.carry.60, tipo: meio, texto: "leva mais velocidade, sessenta no meio,"}
+  - {id: speed.carry.65, tipo: meio, texto: "leva mais velocidade, sessenta e cinco no meio,"}
+  - {id: speed.carry.70, tipo: meio, texto: "leva mais velocidade, setenta no meio,"}
+  - {id: speed.carry.75, tipo: meio, texto: "leva mais velocidade, setenta e cinco no meio,"}
+  - {id: speed.carry.80, tipo: meio, texto: "leva mais velocidade, oitenta no meio,"}
+  - {id: speed.carry.85, tipo: meio, texto: "leva mais velocidade, oitenta e cinco no meio,"}
+  - {id: speed.carry.90, tipo: meio, texto: "leva mais velocidade, noventa no meio,"}
+  - {id: speed.carry.95, tipo: meio, texto: "leva mais velocidade, noventa e cinco no meio,"}
+  - {id: speed.carry.100, tipo: meio, texto: "leva mais velocidade, cem no meio,"}
+  - {id: speed.carry.105, tipo: meio, texto: "leva mais velocidade, cento e cinco no meio,"}
+  - {id: speed.carry.110, tipo: meio, texto: "leva mais velocidade, cento e dez no meio,"}
+  - {id: speed.carry.115, tipo: meio, texto: "leva mais velocidade, cento e quinze no meio,"}
+  - {id: speed.carry.120, tipo: meio, texto: "leva mais velocidade, cento e vinte no meio,"}
+  - {id: speed.carry.125, tipo: meio, texto: "leva mais velocidade, cento e vinte e cinco no meio,"}
+  - {id: speed.carry.130, tipo: meio, texto: "leva mais velocidade, cento e trinta no meio,"}
+  - {id: speed.carry.135, tipo: meio, texto: "leva mais velocidade, cento e trinta e cinco no meio,"}
+  - {id: speed.carry.140, tipo: meio, texto: "leva mais velocidade, cento e quarenta no meio,"}
+  - {id: speed.carry.145, tipo: meio, texto: "leva mais velocidade, cento e quarenta e cinco no meio,"}
+  - {id: speed.carry.150, tipo: meio, texto: "leva mais velocidade, cento e cinquenta no meio,"}
+  - {id: speed.carry.155, tipo: meio, texto: "leva mais velocidade, cento e cinquenta e cinco no meio,"}
+  - {id: speed.carry.160, tipo: meio, texto: "leva mais velocidade, cento e sessenta no meio,"}
+  - {id: speed.carry.165, tipo: meio, texto: "leva mais velocidade, cento e sessenta e cinco no meio,"}
+  - {id: speed.carry.170, tipo: meio, texto: "leva mais velocidade, cento e setenta no meio,"}
+  - {id: speed.carry.175, tipo: meio, texto: "leva mais velocidade, cento e setenta e cinco no meio,"}
+  - {id: speed.carry.180, tipo: meio, texto: "leva mais velocidade, cento e oitenta no meio,"}
+  - {id: speed.carry.185, tipo: meio, texto: "leva mais velocidade, cento e oitenta e cinco no meio,"}
+  - {id: speed.carry.190, tipo: meio, texto: "leva mais velocidade, cento e noventa no meio,"}
+  - {id: speed.carry.195, tipo: meio, texto: "leva mais velocidade, cento e noventa e cinco no meio,"}
+  - {id: speed.carry.200, tipo: meio, texto: "leva mais velocidade, duzentos no meio,"}
+  - {id: speed.carry.205, tipo: meio, texto: "leva mais velocidade, duzentos e cinco no meio,"}
+  - {id: speed.carry.210, tipo: meio, texto: "leva mais velocidade, duzentos e dez no meio,"}
+  - {id: speed.carry.215, tipo: meio, texto: "leva mais velocidade, duzentos e quinze no meio,"}
+  - {id: speed.carry.220, tipo: meio, texto: "leva mais velocidade, duzentos e vinte no meio,"}
+  - {id: speed.carry.225, tipo: meio, texto: "leva mais velocidade, duzentos e vinte e cinco no meio,"}
+  - {id: speed.carry.230, tipo: meio, texto: "leva mais velocidade, duzentos e trinta no meio,"}
+  - {id: speed.carry.235, tipo: meio, texto: "leva mais velocidade, duzentos e trinta e cinco no meio,"}
+  - {id: speed.carry.240, tipo: meio, texto: "leva mais velocidade, duzentos e quarenta no meio,"}
+  - {id: speed.carry.245, tipo: meio, texto: "leva mais velocidade, duzentos e quarenta e cinco no meio,"}
+  - {id: speed.carry.250, tipo: meio, texto: "leva mais velocidade, duzentos e cinquenta no meio,"}
+  - {id: speed.carry.255, tipo: meio, texto: "leva mais velocidade, duzentos e cinquenta e cinco no meio,"}
+  - {id: speed.carry.260, tipo: meio, texto: "leva mais velocidade, duzentos e sessenta no meio,"}
+  - {id: speed.carry.265, tipo: meio, texto: "leva mais velocidade, duzentos e sessenta e cinco no meio,"}
+  - {id: speed.carry.270, tipo: meio, texto: "leva mais velocidade, duzentos e setenta no meio,"}
+  - {id: speed.carry.275, tipo: meio, texto: "leva mais velocidade, duzentos e setenta e cinco no meio,"}
+  - {id: speed.carry.280, tipo: meio, texto: "leva mais velocidade, duzentos e oitenta no meio,"}
+  - {id: speed.carry.285, tipo: meio, texto: "leva mais velocidade, duzentos e oitenta e cinco no meio,"}
+  - {id: speed.carry.290, tipo: meio, texto: "leva mais velocidade, duzentos e noventa no meio,"}
+  - {id: speed.carry.295, tipo: meio, texto: "leva mais velocidade, duzentos e noventa e cinco no meio,"}
+  - {id: speed.carry.300, tipo: meio, texto: "leva mais velocidade, trezentos no meio,"}
+  - {id: speed.carry.305, tipo: meio, texto: "leva mais velocidade, trezentos e cinco no meio,"}
+  - {id: speed.carry.310, tipo: meio, texto: "leva mais velocidade, trezentos e dez no meio,"}
+  - {id: speed.carry.315, tipo: meio, texto: "leva mais velocidade, trezentos e quinze no meio,"}
+  - {id: speed.carry.320, tipo: meio, texto: "leva mais velocidade, trezentos e vinte no meio,"}
+  - {id: speed.carry.325, tipo: meio, texto: "leva mais velocidade, trezentos e vinte e cinco no meio,"}
+  - {id: speed.carry.330, tipo: meio, texto: "leva mais velocidade, trezentos e trinta no meio,"}
+  - {id: speed.carry.335, tipo: meio, texto: "leva mais velocidade, trezentos e trinta e cinco no meio,"}
+  - {id: speed.carry.340, tipo: meio, texto: "leva mais velocidade, trezentos e quarenta no meio,"}
+  - {id: speed.insteadof.40, tipo: fim, texto: "em vez de quarenta."}
+  - {id: speed.insteadof.45, tipo: fim, texto: "em vez de quarenta e cinco."}
+  - {id: speed.insteadof.50, tipo: fim, texto: "em vez de cinquenta."}
+  - {id: speed.insteadof.55, tipo: fim, texto: "em vez de cinquenta e cinco."}
+  - {id: speed.insteadof.60, tipo: fim, texto: "em vez de sessenta."}
+  - {id: speed.insteadof.65, tipo: fim, texto: "em vez de sessenta e cinco."}
+  - {id: speed.insteadof.70, tipo: fim, texto: "em vez de setenta."}
+  - {id: speed.insteadof.75, tipo: fim, texto: "em vez de setenta e cinco."}
+  - {id: speed.insteadof.80, tipo: fim, texto: "em vez de oitenta."}
+  - {id: speed.insteadof.85, tipo: fim, texto: "em vez de oitenta e cinco."}
+  - {id: speed.insteadof.90, tipo: fim, texto: "em vez de noventa."}
+  - {id: speed.insteadof.95, tipo: fim, texto: "em vez de noventa e cinco."}
+  - {id: speed.insteadof.100, tipo: fim, texto: "em vez de cem."}
+  - {id: speed.insteadof.105, tipo: fim, texto: "em vez de cento e cinco."}
+  - {id: speed.insteadof.110, tipo: fim, texto: "em vez de cento e dez."}
+  - {id: speed.insteadof.115, tipo: fim, texto: "em vez de cento e quinze."}
+  - {id: speed.insteadof.120, tipo: fim, texto: "em vez de cento e vinte."}
+  - {id: speed.insteadof.125, tipo: fim, texto: "em vez de cento e vinte e cinco."}
+  - {id: speed.insteadof.130, tipo: fim, texto: "em vez de cento e trinta."}
+  - {id: speed.insteadof.135, tipo: fim, texto: "em vez de cento e trinta e cinco."}
+  - {id: speed.insteadof.140, tipo: fim, texto: "em vez de cento e quarenta."}
+  - {id: speed.insteadof.145, tipo: fim, texto: "em vez de cento e quarenta e cinco."}
+  - {id: speed.insteadof.150, tipo: fim, texto: "em vez de cento e cinquenta."}
+  - {id: speed.insteadof.155, tipo: fim, texto: "em vez de cento e cinquenta e cinco."}
+  - {id: speed.insteadof.160, tipo: fim, texto: "em vez de cento e sessenta."}
+  - {id: speed.insteadof.165, tipo: fim, texto: "em vez de cento e sessenta e cinco."}
+  - {id: speed.insteadof.170, tipo: fim, texto: "em vez de cento e setenta."}
+  - {id: speed.insteadof.175, tipo: fim, texto: "em vez de cento e setenta e cinco."}
+  - {id: speed.insteadof.180, tipo: fim, texto: "em vez de cento e oitenta."}
+  - {id: speed.insteadof.185, tipo: fim, texto: "em vez de cento e oitenta e cinco."}
+  - {id: speed.insteadof.190, tipo: fim, texto: "em vez de cento e noventa."}
+  - {id: speed.insteadof.195, tipo: fim, texto: "em vez de cento e noventa e cinco."}
+  - {id: speed.insteadof.200, tipo: fim, texto: "em vez de duzentos."}
+  - {id: speed.insteadof.205, tipo: fim, texto: "em vez de duzentos e cinco."}
+  - {id: speed.insteadof.210, tipo: fim, texto: "em vez de duzentos e dez."}
+  - {id: speed.insteadof.215, tipo: fim, texto: "em vez de duzentos e quinze."}
+  - {id: speed.insteadof.220, tipo: fim, texto: "em vez de duzentos e vinte."}
+  - {id: speed.insteadof.225, tipo: fim, texto: "em vez de duzentos e vinte e cinco."}
+  - {id: speed.insteadof.230, tipo: fim, texto: "em vez de duzentos e trinta."}
+  - {id: speed.insteadof.235, tipo: fim, texto: "em vez de duzentos e trinta e cinco."}
+  - {id: speed.insteadof.240, tipo: fim, texto: "em vez de duzentos e quarenta."}
+  - {id: speed.insteadof.245, tipo: fim, texto: "em vez de duzentos e quarenta e cinco."}
+  - {id: speed.insteadof.250, tipo: fim, texto: "em vez de duzentos e cinquenta."}
+  - {id: speed.insteadof.255, tipo: fim, texto: "em vez de duzentos e cinquenta e cinco."}
+  - {id: speed.insteadof.260, tipo: fim, texto: "em vez de duzentos e sessenta."}
+  - {id: speed.insteadof.265, tipo: fim, texto: "em vez de duzentos e sessenta e cinco."}
+  - {id: speed.insteadof.270, tipo: fim, texto: "em vez de duzentos e setenta."}
+  - {id: speed.insteadof.275, tipo: fim, texto: "em vez de duzentos e setenta e cinco."}
+  - {id: speed.insteadof.280, tipo: fim, texto: "em vez de duzentos e oitenta."}
+  - {id: speed.insteadof.285, tipo: fim, texto: "em vez de duzentos e oitenta e cinco."}
+  - {id: speed.insteadof.290, tipo: fim, texto: "em vez de duzentos e noventa."}
+  - {id: speed.insteadof.295, tipo: fim, texto: "em vez de duzentos e noventa e cinco."}
+  - {id: speed.insteadof.300, tipo: fim, texto: "em vez de trezentos."}
+  - {id: speed.insteadof.305, tipo: fim, texto: "em vez de trezentos e cinco."}
+  - {id: speed.insteadof.310, tipo: fim, texto: "em vez de trezentos e dez."}
+  - {id: speed.insteadof.315, tipo: fim, texto: "em vez de trezentos e quinze."}
+  - {id: speed.insteadof.320, tipo: fim, texto: "em vez de trezentos e vinte."}
+  - {id: speed.insteadof.325, tipo: fim, texto: "em vez de trezentos e vinte e cinco."}
+  - {id: speed.insteadof.330, tipo: fim, texto: "em vez de trezentos e trinta."}
+  - {id: speed.insteadof.335, tipo: fim, texto: "em vez de trezentos e trinta e cinco."}
+  - {id: speed.insteadof.340, tipo: fim, texto: "em vez de trezentos e quarenta."}
+  - {id: sector.1, tipo: meio, texto: "Setor um,"}
+  - {id: sector.2, tipo: meio, texto: "Setor dois,"}
+  - {id: sector.3, tipo: meio, texto: "Setor três,"}
+  - {id: delta.minus.1, tipo: fim, texto: "menos uma décima."}
+  - {id: delta.minus.2, tipo: fim, texto: "menos duas décimas."}
+  - {id: delta.minus.3, tipo: fim, texto: "menos três décimas."}
+  - {id: delta.minus.4, tipo: fim, texto: "menos quatro décimas."}
+  - {id: delta.minus.5, tipo: fim, texto: "menos cinco décimas."}
+  - {id: delta.minus.6, tipo: fim, texto: "menos seis décimas."}
+  - {id: delta.minus.7, tipo: fim, texto: "menos sete décimas."}
+  - {id: delta.minus.8, tipo: fim, texto: "menos oito décimas."}
+  - {id: delta.minus.9, tipo: fim, texto: "menos nove décimas."}
+  - {id: delta.minus.s.1, tipo: fim, texto: "menos um segundo."}
+  - {id: delta.minus.s.2, tipo: fim, texto: "menos dois segundos."}
+  - {id: delta.minus.s.3, tipo: fim, texto: "menos três segundos."}
+  - {id: delta.minus.s.4, tipo: fim, texto: "menos quatro segundos."}
+  - {id: delta.minus.s.5, tipo: fim, texto: "menos cinco segundos."}
+  - {id: delta.plus.1, tipo: fim, texto: "mais uma décima."}
+  - {id: delta.plus.2, tipo: fim, texto: "mais duas décimas."}
+  - {id: delta.plus.3, tipo: fim, texto: "mais três décimas."}
+  - {id: delta.plus.4, tipo: fim, texto: "mais quatro décimas."}
+  - {id: delta.plus.5, tipo: fim, texto: "mais cinco décimas."}
+  - {id: delta.plus.6, tipo: fim, texto: "mais seis décimas."}
+  - {id: delta.plus.7, tipo: fim, texto: "mais sete décimas."}
+  - {id: delta.plus.8, tipo: fim, texto: "mais oito décimas."}
+  - {id: delta.plus.9, tipo: fim, texto: "mais nove décimas."}
+  - {id: delta.plus.s.1, tipo: fim, texto: "mais um segundo."}
+  - {id: delta.plus.s.2, tipo: fim, texto: "mais dois segundos."}
+  - {id: delta.plus.s.3, tipo: fim, texto: "mais três segundos."}
+  - {id: delta.plus.s.4, tipo: fim, texto: "mais quatro segundos."}
+  - {id: delta.plus.s.5, tipo: fim, texto: "mais cinco segundos."}
+  - {id: flag.yellow.1, tipo: fim, texto: "Bandeira amarela no setor um."}
+  - {id: flag.yellow.2, tipo: fim, texto: "Bandeira amarela no setor dois."}
+  - {id: flag.yellow.3, tipo: fim, texto: "Bandeira amarela no setor três."}
+  - {id: flag.dyellow.1, tipo: fim, texto: "Dupla bandeira amarela no setor um."}
+  - {id: flag.dyellow.2, tipo: fim, texto: "Dupla bandeira amarela no setor dois."}
+  - {id: flag.dyellow.3, tipo: fim, texto: "Dupla bandeira amarela no setor três."}
+  - {id: lap.end.1, tipo: fim, texto: "volta um."}
+  - {id: lap.end.2, tipo: fim, texto: "volta dois."}
+  - {id: lap.end.3, tipo: fim, texto: "volta três."}
+  - {id: lap.end.4, tipo: fim, texto: "volta quatro."}
+  - {id: lap.end.5, tipo: fim, texto: "volta cinco."}
+  - {id: lap.end.6, tipo: fim, texto: "volta seis."}
+  - {id: lap.end.7, tipo: fim, texto: "volta sete."}
+  - {id: lap.end.8, tipo: fim, texto: "volta oito."}
+  - {id: lap.end.9, tipo: fim, texto: "volta nove."}
+  - {id: lap.end.10, tipo: fim, texto: "volta dez."}
+  - {id: lap.end.11, tipo: fim, texto: "volta onze."}
+  - {id: lap.end.12, tipo: fim, texto: "volta doze."}
+  - {id: lap.end.13, tipo: fim, texto: "volta treze."}
+  - {id: lap.end.14, tipo: fim, texto: "volta catorze."}
+  - {id: lap.end.15, tipo: fim, texto: "volta quinze."}
+  - {id: lap.end.16, tipo: fim, texto: "volta dezasseis."}
+  - {id: lap.end.17, tipo: fim, texto: "volta dezassete."}
+  - {id: lap.end.18, tipo: fim, texto: "volta dezoito."}
+  - {id: lap.end.19, tipo: fim, texto: "volta dezanove."}
+  - {id: lap.end.20, tipo: fim, texto: "volta vinte."}
+  - {id: lap.end.21, tipo: fim, texto: "volta vinte e um."}
+  - {id: lap.end.22, tipo: fim, texto: "volta vinte e dois."}
+  - {id: lap.end.23, tipo: fim, texto: "volta vinte e três."}
+  - {id: lap.end.24, tipo: fim, texto: "volta vinte e quatro."}
+  - {id: lap.end.25, tipo: fim, texto: "volta vinte e cinco."}
+  - {id: lap.end.26, tipo: fim, texto: "volta vinte e seis."}
+  - {id: lap.end.27, tipo: fim, texto: "volta vinte e sete."}
+  - {id: lap.end.28, tipo: fim, texto: "volta vinte e oito."}
+  - {id: lap.end.29, tipo: fim, texto: "volta vinte e nove."}
+  - {id: lap.end.30, tipo: fim, texto: "volta trinta."}
+  - {id: lap.end.31, tipo: fim, texto: "volta trinta e um."}
+  - {id: lap.end.32, tipo: fim, texto: "volta trinta e dois."}
+  - {id: lap.end.33, tipo: fim, texto: "volta trinta e três."}
+  - {id: lap.end.34, tipo: fim, texto: "volta trinta e quatro."}
+  - {id: lap.end.35, tipo: fim, texto: "volta trinta e cinco."}
+  - {id: lap.end.36, tipo: fim, texto: "volta trinta e seis."}
+  - {id: lap.end.37, tipo: fim, texto: "volta trinta e sete."}
+  - {id: lap.end.38, tipo: fim, texto: "volta trinta e oito."}
+  - {id: lap.end.39, tipo: fim, texto: "volta trinta e nove."}
+  - {id: lap.end.40, tipo: fim, texto: "volta quarenta."}
+  - {id: lap.end.41, tipo: fim, texto: "volta quarenta e um."}
+  - {id: lap.end.42, tipo: fim, texto: "volta quarenta e dois."}
+  - {id: lap.end.43, tipo: fim, texto: "volta quarenta e três."}
+  - {id: lap.end.44, tipo: fim, texto: "volta quarenta e quatro."}
+  - {id: lap.end.45, tipo: fim, texto: "volta quarenta e cinco."}
+  - {id: lap.end.46, tipo: fim, texto: "volta quarenta e seis."}
+  - {id: lap.end.47, tipo: fim, texto: "volta quarenta e sete."}
+  - {id: lap.end.48, tipo: fim, texto: "volta quarenta e oito."}
+  - {id: lap.end.49, tipo: fim, texto: "volta quarenta e nove."}
+  - {id: lap.end.50, tipo: fim, texto: "volta cinquenta."}
+  - {id: lap.end.51, tipo: fim, texto: "volta cinquenta e um."}
+  - {id: lap.end.52, tipo: fim, texto: "volta cinquenta e dois."}
+  - {id: lap.end.53, tipo: fim, texto: "volta cinquenta e três."}
+  - {id: lap.end.54, tipo: fim, texto: "volta cinquenta e quatro."}
+  - {id: lap.end.55, tipo: fim, texto: "volta cinquenta e cinco."}
+  - {id: lap.end.56, tipo: fim, texto: "volta cinquenta e seis."}
+  - {id: lap.end.57, tipo: fim, texto: "volta cinquenta e sete."}
+  - {id: lap.end.58, tipo: fim, texto: "volta cinquenta e oito."}
+  - {id: lap.end.59, tipo: fim, texto: "volta cinquenta e nove."}
+  - {id: lap.end.60, tipo: fim, texto: "volta sessenta."}
+  - {id: rain.in.1, tipo: fim, texto: "Chuva dentro de um minuto."}
+  - {id: rain.in.2, tipo: fim, texto: "Chuva dentro de dois minutos."}
+  - {id: rain.in.3, tipo: fim, texto: "Chuva dentro de três minutos."}
+  - {id: rain.in.5, tipo: fim, texto: "Chuva dentro de cinco minutos."}
+  - {id: rain.in.10, tipo: fim, texto: "Chuva dentro de dez minutos."}
+  - {id: rain.in.15, tipo: fim, texto: "Chuva dentro de quinze minutos."}
+  - {id: rain.in.20, tipo: fim, texto: "Chuva dentro de vinte minutos."}
+  - {id: rain.in.30, tipo: fim, texto: "Chuva dentro de trinta minutos."}
+  - {id: track.temp.10, tipo: fim, texto: "Pista a dez graus."}
+  - {id: track.temp.11, tipo: fim, texto: "Pista a onze graus."}
+  - {id: track.temp.12, tipo: fim, texto: "Pista a doze graus."}
+  - {id: track.temp.13, tipo: fim, texto: "Pista a treze graus."}
+  - {id: track.temp.14, tipo: fim, texto: "Pista a catorze graus."}
+  - {id: track.temp.15, tipo: fim, texto: "Pista a quinze graus."}
+  - {id: track.temp.16, tipo: fim, texto: "Pista a dezasseis graus."}
+  - {id: track.temp.17, tipo: fim, texto: "Pista a dezassete graus."}
+  - {id: track.temp.18, tipo: fim, texto: "Pista a dezoito graus."}
+  - {id: track.temp.19, tipo: fim, texto: "Pista a dezanove graus."}
+  - {id: track.temp.20, tipo: fim, texto: "Pista a vinte graus."}
+  - {id: track.temp.21, tipo: fim, texto: "Pista a vinte e um graus."}
+  - {id: track.temp.22, tipo: fim, texto: "Pista a vinte e dois graus."}
+  - {id: track.temp.23, tipo: fim, texto: "Pista a vinte e três graus."}
+  - {id: track.temp.24, tipo: fim, texto: "Pista a vinte e quatro graus."}
+  - {id: track.temp.25, tipo: fim, texto: "Pista a vinte e cinco graus."}
+  - {id: track.temp.26, tipo: fim, texto: "Pista a vinte e seis graus."}
+  - {id: track.temp.27, tipo: fim, texto: "Pista a vinte e sete graus."}
+  - {id: track.temp.28, tipo: fim, texto: "Pista a vinte e oito graus."}
+  - {id: track.temp.29, tipo: fim, texto: "Pista a vinte e nove graus."}
+  - {id: track.temp.30, tipo: fim, texto: "Pista a trinta graus."}
+  - {id: track.temp.31, tipo: fim, texto: "Pista a trinta e um graus."}
+  - {id: track.temp.32, tipo: fim, texto: "Pista a trinta e dois graus."}
+  - {id: track.temp.33, tipo: fim, texto: "Pista a trinta e três graus."}
+  - {id: track.temp.34, tipo: fim, texto: "Pista a trinta e quatro graus."}
+  - {id: track.temp.35, tipo: fim, texto: "Pista a trinta e cinco graus."}
+  - {id: track.temp.36, tipo: fim, texto: "Pista a trinta e seis graus."}
+  - {id: track.temp.37, tipo: fim, texto: "Pista a trinta e sete graus."}
+  - {id: track.temp.38, tipo: fim, texto: "Pista a trinta e oito graus."}
+  - {id: track.temp.39, tipo: fim, texto: "Pista a trinta e nove graus."}
+  - {id: track.temp.40, tipo: fim, texto: "Pista a quarenta graus."}
+  - {id: track.temp.41, tipo: fim, texto: "Pista a quarenta e um graus."}
+  - {id: track.temp.42, tipo: fim, texto: "Pista a quarenta e dois graus."}
+  - {id: track.temp.43, tipo: fim, texto: "Pista a quarenta e três graus."}
+  - {id: track.temp.44, tipo: fim, texto: "Pista a quarenta e quatro graus."}
+  - {id: track.temp.45, tipo: fim, texto: "Pista a quarenta e cinco graus."}
+  - {id: track.temp.46, tipo: fim, texto: "Pista a quarenta e seis graus."}
+  - {id: track.temp.47, tipo: fim, texto: "Pista a quarenta e sete graus."}
+  - {id: track.temp.48, tipo: fim, texto: "Pista a quarenta e oito graus."}
+  - {id: track.temp.49, tipo: fim, texto: "Pista a quarenta e nove graus."}
+  - {id: track.temp.50, tipo: fim, texto: "Pista a cinquenta graus."}
+  - {id: track.temp.51, tipo: fim, texto: "Pista a cinquenta e um graus."}
+  - {id: track.temp.52, tipo: fim, texto: "Pista a cinquenta e dois graus."}
+  - {id: track.temp.53, tipo: fim, texto: "Pista a cinquenta e três graus."}
+  - {id: track.temp.54, tipo: fim, texto: "Pista a cinquenta e quatro graus."}
+  - {id: track.temp.55, tipo: fim, texto: "Pista a cinquenta e cinco graus."}
+  - {id: track.temp.56, tipo: fim, texto: "Pista a cinquenta e seis graus."}
+  - {id: track.temp.57, tipo: fim, texto: "Pista a cinquenta e sete graus."}
+  - {id: track.temp.58, tipo: fim, texto: "Pista a cinquenta e oito graus."}
+  - {id: track.temp.59, tipo: fim, texto: "Pista a cinquenta e nove graus."}
+  - {id: track.temp.60, tipo: fim, texto: "Pista a sessenta graus."}
+  - {id: limits.count.1, tipo: fim, texto: "Primeiro aviso de limites de pista."}
+  - {id: limits.count.2, tipo: fim, texto: "Já tens dois avisos de limites de pista."}
+  - {id: limits.count.3, tipo: fim, texto: "Já tens três avisos de limites de pista."}
+  - {id: limits.count.4, tipo: fim, texto: "Já tens quatro avisos de limites de pista."}
+  - {id: limits.count.5, tipo: fim, texto: "Já tens cinco avisos de limites de pista."}
+  - {id: summary.laps.1, tipo: meio, texto: "uma volta,"}
+  - {id: summary.laps.2, tipo: meio, texto: "duas voltas,"}
+  - {id: summary.laps.3, tipo: meio, texto: "três voltas,"}
+  - {id: summary.laps.4, tipo: meio, texto: "quatro voltas,"}
+  - {id: summary.laps.5, tipo: meio, texto: "cinco voltas,"}
+  - {id: summary.laps.6, tipo: meio, texto: "seis voltas,"}
+  - {id: summary.laps.7, tipo: meio, texto: "sete voltas,"}
+  - {id: summary.laps.8, tipo: meio, texto: "oito voltas,"}
+  - {id: summary.laps.9, tipo: meio, texto: "nove voltas,"}
+  - {id: summary.laps.10, tipo: meio, texto: "dez voltas,"}
+  - {id: summary.laps.11, tipo: meio, texto: "onze voltas,"}
+  - {id: summary.laps.12, tipo: meio, texto: "doze voltas,"}
+  - {id: summary.laps.13, tipo: meio, texto: "treze voltas,"}
+  - {id: summary.laps.14, tipo: meio, texto: "catorze voltas,"}
+  - {id: summary.laps.15, tipo: meio, texto: "quinze voltas,"}
+  - {id: summary.laps.16, tipo: meio, texto: "dezasseis voltas,"}
+  - {id: summary.laps.17, tipo: meio, texto: "dezassete voltas,"}
+  - {id: summary.laps.18, tipo: meio, texto: "dezoito voltas,"}
+  - {id: summary.laps.19, tipo: meio, texto: "dezanove voltas,"}
+  - {id: summary.laps.20, tipo: meio, texto: "vinte voltas,"}
+  - {id: summary.laps.21, tipo: meio, texto: "vinte e uma voltas,"}
+  - {id: summary.laps.22, tipo: meio, texto: "vinte e duas voltas,"}
+  - {id: summary.laps.23, tipo: meio, texto: "vinte e três voltas,"}
+  - {id: summary.laps.24, tipo: meio, texto: "vinte e quatro voltas,"}
+  - {id: summary.laps.25, tipo: meio, texto: "vinte e cinco voltas,"}
+  - {id: summary.laps.26, tipo: meio, texto: "vinte e seis voltas,"}
+  - {id: summary.laps.27, tipo: meio, texto: "vinte e sete voltas,"}
+  - {id: summary.laps.28, tipo: meio, texto: "vinte e oito voltas,"}
+  - {id: summary.laps.29, tipo: meio, texto: "vinte e nove voltas,"}
+  - {id: summary.laps.30, tipo: meio, texto: "trinta voltas,"}
+  - {id: summary.laps.31, tipo: meio, texto: "trinta e uma voltas,"}
+  - {id: summary.laps.32, tipo: meio, texto: "trinta e duas voltas,"}
+  - {id: summary.laps.33, tipo: meio, texto: "trinta e três voltas,"}
+  - {id: summary.laps.34, tipo: meio, texto: "trinta e quatro voltas,"}
+  - {id: summary.laps.35, tipo: meio, texto: "trinta e cinco voltas,"}
+  - {id: summary.laps.36, tipo: meio, texto: "trinta e seis voltas,"}
+  - {id: summary.laps.37, tipo: meio, texto: "trinta e sete voltas,"}
+  - {id: summary.laps.38, tipo: meio, texto: "trinta e oito voltas,"}
+  - {id: summary.laps.39, tipo: meio, texto: "trinta e nove voltas,"}
+  - {id: summary.laps.40, tipo: meio, texto: "quarenta voltas,"}
+  - {id: summary.laps.41, tipo: meio, texto: "quarenta e uma voltas,"}
+  - {id: summary.laps.42, tipo: meio, texto: "quarenta e duas voltas,"}
+  - {id: summary.laps.43, tipo: meio, texto: "quarenta e três voltas,"}
+  - {id: summary.laps.44, tipo: meio, texto: "quarenta e quatro voltas,"}
+  - {id: summary.laps.45, tipo: meio, texto: "quarenta e cinco voltas,"}
+  - {id: summary.laps.46, tipo: meio, texto: "quarenta e seis voltas,"}
+  - {id: summary.laps.47, tipo: meio, texto: "quarenta e sete voltas,"}
+  - {id: summary.laps.48, tipo: meio, texto: "quarenta e oito voltas,"}
+  - {id: summary.laps.49, tipo: meio, texto: "quarenta e nove voltas,"}
+  - {id: summary.laps.50, tipo: meio, texto: "cinquenta voltas,"}
+  - {id: summary.laps.51, tipo: meio, texto: "cinquenta e uma voltas,"}
+  - {id: summary.laps.52, tipo: meio, texto: "cinquenta e duas voltas,"}
+  - {id: summary.laps.53, tipo: meio, texto: "cinquenta e três voltas,"}
+  - {id: summary.laps.54, tipo: meio, texto: "cinquenta e quatro voltas,"}
+  - {id: summary.laps.55, tipo: meio, texto: "cinquenta e cinco voltas,"}
+  - {id: summary.laps.56, tipo: meio, texto: "cinquenta e seis voltas,"}
+  - {id: summary.laps.57, tipo: meio, texto: "cinquenta e sete voltas,"}
+  - {id: summary.laps.58, tipo: meio, texto: "cinquenta e oito voltas,"}
+  - {id: summary.laps.59, tipo: meio, texto: "cinquenta e nove voltas,"}
+  - {id: summary.laps.60, tipo: meio, texto: "sessenta voltas,"}
+  - {id: summary.laps.61, tipo: meio, texto: "sessenta e uma voltas,"}
+  - {id: summary.laps.62, tipo: meio, texto: "sessenta e duas voltas,"}
+  - {id: summary.laps.63, tipo: meio, texto: "sessenta e três voltas,"}
+  - {id: summary.laps.64, tipo: meio, texto: "sessenta e quatro voltas,"}
+  - {id: summary.laps.65, tipo: meio, texto: "sessenta e cinco voltas,"}
+  - {id: summary.laps.66, tipo: meio, texto: "sessenta e seis voltas,"}
+  - {id: summary.laps.67, tipo: meio, texto: "sessenta e sete voltas,"}
+  - {id: summary.laps.68, tipo: meio, texto: "sessenta e oito voltas,"}
+  - {id: summary.laps.69, tipo: meio, texto: "sessenta e nove voltas,"}
+  - {id: summary.laps.70, tipo: meio, texto: "setenta voltas,"}
+  - {id: summary.laps.71, tipo: meio, texto: "setenta e uma voltas,"}
+  - {id: summary.laps.72, tipo: meio, texto: "setenta e duas voltas,"}
+  - {id: summary.laps.73, tipo: meio, texto: "setenta e três voltas,"}
+  - {id: summary.laps.74, tipo: meio, texto: "setenta e quatro voltas,"}
+  - {id: summary.laps.75, tipo: meio, texto: "setenta e cinco voltas,"}
+  - {id: summary.laps.76, tipo: meio, texto: "setenta e seis voltas,"}
+  - {id: summary.laps.77, tipo: meio, texto: "setenta e sete voltas,"}
+  - {id: summary.laps.78, tipo: meio, texto: "setenta e oito voltas,"}
+  - {id: summary.laps.79, tipo: meio, texto: "setenta e nove voltas,"}
+  - {id: summary.laps.80, tipo: meio, texto: "oitenta voltas,"}
+  - {id: summary.laps.81, tipo: meio, texto: "oitenta e uma voltas,"}
+  - {id: summary.laps.82, tipo: meio, texto: "oitenta e duas voltas,"}
+  - {id: summary.laps.83, tipo: meio, texto: "oitenta e três voltas,"}
+  - {id: summary.laps.84, tipo: meio, texto: "oitenta e quatro voltas,"}
+  - {id: summary.laps.85, tipo: meio, texto: "oitenta e cinco voltas,"}
+  - {id: summary.laps.86, tipo: meio, texto: "oitenta e seis voltas,"}
+  - {id: summary.laps.87, tipo: meio, texto: "oitenta e sete voltas,"}
+  - {id: summary.laps.88, tipo: meio, texto: "oitenta e oito voltas,"}
+  - {id: summary.laps.89, tipo: meio, texto: "oitenta e nove voltas,"}
+  - {id: summary.laps.90, tipo: meio, texto: "noventa voltas,"}
+  - {id: summary.laps.91, tipo: meio, texto: "noventa e uma voltas,"}
+  - {id: summary.laps.92, tipo: meio, texto: "noventa e duas voltas,"}
+  - {id: summary.laps.93, tipo: meio, texto: "noventa e três voltas,"}
+  - {id: summary.laps.94, tipo: meio, texto: "noventa e quatro voltas,"}
+  - {id: summary.laps.95, tipo: meio, texto: "noventa e cinco voltas,"}
+  - {id: summary.laps.96, tipo: meio, texto: "noventa e seis voltas,"}
+  - {id: summary.laps.97, tipo: meio, texto: "noventa e sete voltas,"}
+  - {id: summary.laps.98, tipo: meio, texto: "noventa e oito voltas,"}
+  - {id: summary.laps.99, tipo: meio, texto: "noventa e nove voltas,"}
+  - {id: summary.laps.100, tipo: meio, texto: "cem voltas,"}
+  - {id: summary.laps.101, tipo: meio, texto: "cento e uma voltas,"}
+  - {id: summary.laps.102, tipo: meio, texto: "cento e duas voltas,"}
+  - {id: summary.laps.103, tipo: meio, texto: "cento e três voltas,"}
+  - {id: summary.laps.104, tipo: meio, texto: "cento e quatro voltas,"}
+  - {id: summary.laps.105, tipo: meio, texto: "cento e cinco voltas,"}
+  - {id: summary.laps.106, tipo: meio, texto: "cento e seis voltas,"}
+  - {id: summary.laps.107, tipo: meio, texto: "cento e sete voltas,"}
+  - {id: summary.laps.108, tipo: meio, texto: "cento e oito voltas,"}
+  - {id: summary.laps.109, tipo: meio, texto: "cento e nove voltas,"}
+  - {id: summary.laps.110, tipo: meio, texto: "cento e dez voltas,"}
+  - {id: summary.laps.111, tipo: meio, texto: "cento e onze voltas,"}
+  - {id: summary.laps.112, tipo: meio, texto: "cento e doze voltas,"}
+  - {id: summary.laps.113, tipo: meio, texto: "cento e treze voltas,"}
+  - {id: summary.laps.114, tipo: meio, texto: "cento e catorze voltas,"}
+  - {id: summary.laps.115, tipo: meio, texto: "cento e quinze voltas,"}
+  - {id: summary.laps.116, tipo: meio, texto: "cento e dezasseis voltas,"}
+  - {id: summary.laps.117, tipo: meio, texto: "cento e dezassete voltas,"}
+  - {id: summary.laps.118, tipo: meio, texto: "cento e dezoito voltas,"}
+  - {id: summary.laps.119, tipo: meio, texto: "cento e dezanove voltas,"}
+  - {id: summary.laps.120, tipo: meio, texto: "cento e vinte voltas,"}
+  - {id: summary.valid.0, tipo: fim, texto: "nenhuma válida."}
+  - {id: summary.valid.1, tipo: fim, texto: "uma válida."}
+  - {id: summary.valid.2, tipo: fim, texto: "duas válidas."}
+  - {id: summary.valid.3, tipo: fim, texto: "três válidas."}
+  - {id: summary.valid.4, tipo: fim, texto: "quatro válidas."}
+  - {id: summary.valid.5, tipo: fim, texto: "cinco válidas."}
+  - {id: summary.valid.6, tipo: fim, texto: "seis válidas."}
+  - {id: summary.valid.7, tipo: fim, texto: "sete válidas."}
+  - {id: summary.valid.8, tipo: fim, texto: "oito válidas."}
+  - {id: summary.valid.9, tipo: fim, texto: "nove válidas."}
+  - {id: summary.valid.10, tipo: fim, texto: "dez válidas."}
+  - {id: summary.valid.11, tipo: fim, texto: "onze válidas."}
+  - {id: summary.valid.12, tipo: fim, texto: "doze válidas."}
+  - {id: summary.valid.13, tipo: fim, texto: "treze válidas."}
+  - {id: summary.valid.14, tipo: fim, texto: "catorze válidas."}
+  - {id: summary.valid.15, tipo: fim, texto: "quinze válidas."}
+  - {id: summary.valid.16, tipo: fim, texto: "dezasseis válidas."}
+  - {id: summary.valid.17, tipo: fim, texto: "dezassete válidas."}
+  - {id: summary.valid.18, tipo: fim, texto: "dezoito válidas."}
+  - {id: summary.valid.19, tipo: fim, texto: "dezanove válidas."}
+  - {id: summary.valid.20, tipo: fim, texto: "vinte válidas."}
+  - {id: summary.valid.21, tipo: fim, texto: "vinte e uma válidas."}
+  - {id: summary.valid.22, tipo: fim, texto: "vinte e duas válidas."}
+  - {id: summary.valid.23, tipo: fim, texto: "vinte e três válidas."}
+  - {id: summary.valid.24, tipo: fim, texto: "vinte e quatro válidas."}
+  - {id: summary.valid.25, tipo: fim, texto: "vinte e cinco válidas."}
+  - {id: summary.valid.26, tipo: fim, texto: "vinte e seis válidas."}
+  - {id: summary.valid.27, tipo: fim, texto: "vinte e sete válidas."}
+  - {id: summary.valid.28, tipo: fim, texto: "vinte e oito válidas."}
+  - {id: summary.valid.29, tipo: fim, texto: "vinte e nove válidas."}
+  - {id: summary.valid.30, tipo: fim, texto: "trinta válidas."}
+  - {id: summary.valid.31, tipo: fim, texto: "trinta e uma válidas."}
+  - {id: summary.valid.32, tipo: fim, texto: "trinta e duas válidas."}
+  - {id: summary.valid.33, tipo: fim, texto: "trinta e três válidas."}
+  - {id: summary.valid.34, tipo: fim, texto: "trinta e quatro válidas."}
+  - {id: summary.valid.35, tipo: fim, texto: "trinta e cinco válidas."}
+  - {id: summary.valid.36, tipo: fim, texto: "trinta e seis válidas."}
+  - {id: summary.valid.37, tipo: fim, texto: "trinta e sete válidas."}
+  - {id: summary.valid.38, tipo: fim, texto: "trinta e oito válidas."}
+  - {id: summary.valid.39, tipo: fim, texto: "trinta e nove válidas."}
+  - {id: summary.valid.40, tipo: fim, texto: "quarenta válidas."}
+  - {id: summary.valid.41, tipo: fim, texto: "quarenta e uma válidas."}
+  - {id: summary.valid.42, tipo: fim, texto: "quarenta e duas válidas."}
+  - {id: summary.valid.43, tipo: fim, texto: "quarenta e três válidas."}
+  - {id: summary.valid.44, tipo: fim, texto: "quarenta e quatro válidas."}
+  - {id: summary.valid.45, tipo: fim, texto: "quarenta e cinco válidas."}
+  - {id: summary.valid.46, tipo: fim, texto: "quarenta e seis válidas."}
+  - {id: summary.valid.47, tipo: fim, texto: "quarenta e sete válidas."}
+  - {id: summary.valid.48, tipo: fim, texto: "quarenta e oito válidas."}
+  - {id: summary.valid.49, tipo: fim, texto: "quarenta e nove válidas."}
+  - {id: summary.valid.50, tipo: fim, texto: "cinquenta válidas."}
+  - {id: summary.valid.51, tipo: fim, texto: "cinquenta e uma válidas."}
+  - {id: summary.valid.52, tipo: fim, texto: "cinquenta e duas válidas."}
+  - {id: summary.valid.53, tipo: fim, texto: "cinquenta e três válidas."}
+  - {id: summary.valid.54, tipo: fim, texto: "cinquenta e quatro válidas."}
+  - {id: summary.valid.55, tipo: fim, texto: "cinquenta e cinco válidas."}
+  - {id: summary.valid.56, tipo: fim, texto: "cinquenta e seis válidas."}
+  - {id: summary.valid.57, tipo: fim, texto: "cinquenta e sete válidas."}
+  - {id: summary.valid.58, tipo: fim, texto: "cinquenta e oito válidas."}
+  - {id: summary.valid.59, tipo: fim, texto: "cinquenta e nove válidas."}
+  - {id: summary.valid.60, tipo: fim, texto: "sessenta válidas."}
+  - {id: summary.valid.61, tipo: fim, texto: "sessenta e uma válidas."}
+  - {id: summary.valid.62, tipo: fim, texto: "sessenta e duas válidas."}
+  - {id: summary.valid.63, tipo: fim, texto: "sessenta e três válidas."}
+  - {id: summary.valid.64, tipo: fim, texto: "sessenta e quatro válidas."}
+  - {id: summary.valid.65, tipo: fim, texto: "sessenta e cinco válidas."}
+  - {id: summary.valid.66, tipo: fim, texto: "sessenta e seis válidas."}
+  - {id: summary.valid.67, tipo: fim, texto: "sessenta e sete válidas."}
+  - {id: summary.valid.68, tipo: fim, texto: "sessenta e oito válidas."}
+  - {id: summary.valid.69, tipo: fim, texto: "sessenta e nove válidas."}
+  - {id: summary.valid.70, tipo: fim, texto: "setenta válidas."}
+  - {id: summary.valid.71, tipo: fim, texto: "setenta e uma válidas."}
+  - {id: summary.valid.72, tipo: fim, texto: "setenta e duas válidas."}
+  - {id: summary.valid.73, tipo: fim, texto: "setenta e três válidas."}
+  - {id: summary.valid.74, tipo: fim, texto: "setenta e quatro válidas."}
+  - {id: summary.valid.75, tipo: fim, texto: "setenta e cinco válidas."}
+  - {id: summary.valid.76, tipo: fim, texto: "setenta e seis válidas."}
+  - {id: summary.valid.77, tipo: fim, texto: "setenta e sete válidas."}
+  - {id: summary.valid.78, tipo: fim, texto: "setenta e oito válidas."}
+  - {id: summary.valid.79, tipo: fim, texto: "setenta e nove válidas."}
+  - {id: summary.valid.80, tipo: fim, texto: "oitenta válidas."}
+  - {id: summary.valid.81, tipo: fim, texto: "oitenta e uma válidas."}
+  - {id: summary.valid.82, tipo: fim, texto: "oitenta e duas válidas."}
+  - {id: summary.valid.83, tipo: fim, texto: "oitenta e três válidas."}
+  - {id: summary.valid.84, tipo: fim, texto: "oitenta e quatro válidas."}
+  - {id: summary.valid.85, tipo: fim, texto: "oitenta e cinco válidas."}
+  - {id: summary.valid.86, tipo: fim, texto: "oitenta e seis válidas."}
+  - {id: summary.valid.87, tipo: fim, texto: "oitenta e sete válidas."}
+  - {id: summary.valid.88, tipo: fim, texto: "oitenta e oito válidas."}
+  - {id: summary.valid.89, tipo: fim, texto: "oitenta e nove válidas."}
+  - {id: summary.valid.90, tipo: fim, texto: "noventa válidas."}
+  - {id: summary.valid.91, tipo: fim, texto: "noventa e uma válidas."}
+  - {id: summary.valid.92, tipo: fim, texto: "noventa e duas válidas."}
+  - {id: summary.valid.93, tipo: fim, texto: "noventa e três válidas."}
+  - {id: summary.valid.94, tipo: fim, texto: "noventa e quatro válidas."}
+  - {id: summary.valid.95, tipo: fim, texto: "noventa e cinco válidas."}
+  - {id: summary.valid.96, tipo: fim, texto: "noventa e seis válidas."}
+  - {id: summary.valid.97, tipo: fim, texto: "noventa e sete válidas."}
+  - {id: summary.valid.98, tipo: fim, texto: "noventa e oito válidas."}
+  - {id: summary.valid.99, tipo: fim, texto: "noventa e nove válidas."}
+  - {id: summary.valid.100, tipo: fim, texto: "cem válidas."}
+  - {id: summary.valid.101, tipo: fim, texto: "cento e uma válidas."}
+  - {id: summary.valid.102, tipo: fim, texto: "cento e duas válidas."}
+  - {id: summary.valid.103, tipo: fim, texto: "cento e três válidas."}
+  - {id: summary.valid.104, tipo: fim, texto: "cento e quatro válidas."}
+  - {id: summary.valid.105, tipo: fim, texto: "cento e cinco válidas."}
+  - {id: summary.valid.106, tipo: fim, texto: "cento e seis válidas."}
+  - {id: summary.valid.107, tipo: fim, texto: "cento e sete válidas."}
+  - {id: summary.valid.108, tipo: fim, texto: "cento e oito válidas."}
+  - {id: summary.valid.109, tipo: fim, texto: "cento e nove válidas."}
+  - {id: summary.valid.110, tipo: fim, texto: "cento e dez válidas."}
+  - {id: summary.valid.111, tipo: fim, texto: "cento e onze válidas."}
+  - {id: summary.valid.112, tipo: fim, texto: "cento e doze válidas."}
+  - {id: summary.valid.113, tipo: fim, texto: "cento e treze válidas."}
+  - {id: summary.valid.114, tipo: fim, texto: "cento e catorze válidas."}
+  - {id: summary.valid.115, tipo: fim, texto: "cento e quinze válidas."}
+  - {id: summary.valid.116, tipo: fim, texto: "cento e dezasseis válidas."}
+  - {id: summary.valid.117, tipo: fim, texto: "cento e dezassete válidas."}
+  - {id: summary.valid.118, tipo: fim, texto: "cento e dezoito válidas."}
+  - {id: summary.valid.119, tipo: fim, texto: "cento e dezanove válidas."}
+  - {id: summary.valid.120, tipo: fim, texto: "cento e vinte válidas."}
+  - {id: summary.best_lap.1, tipo: meio, texto: "A tua melhor volta foi a volta um:"}
+  - {id: summary.best_lap.2, tipo: meio, texto: "A tua melhor volta foi a volta dois:"}
+  - {id: summary.best_lap.3, tipo: meio, texto: "A tua melhor volta foi a volta três:"}
+  - {id: summary.best_lap.4, tipo: meio, texto: "A tua melhor volta foi a volta quatro:"}
+  - {id: summary.best_lap.5, tipo: meio, texto: "A tua melhor volta foi a volta cinco:"}
+  - {id: summary.best_lap.6, tipo: meio, texto: "A tua melhor volta foi a volta seis:"}
+  - {id: summary.best_lap.7, tipo: meio, texto: "A tua melhor volta foi a volta sete:"}
+  - {id: summary.best_lap.8, tipo: meio, texto: "A tua melhor volta foi a volta oito:"}
+  - {id: summary.best_lap.9, tipo: meio, texto: "A tua melhor volta foi a volta nove:"}
+  - {id: summary.best_lap.10, tipo: meio, texto: "A tua melhor volta foi a volta dez:"}
+  - {id: summary.best_lap.11, tipo: meio, texto: "A tua melhor volta foi a volta onze:"}
+  - {id: summary.best_lap.12, tipo: meio, texto: "A tua melhor volta foi a volta doze:"}
+  - {id: summary.best_lap.13, tipo: meio, texto: "A tua melhor volta foi a volta treze:"}
+  - {id: summary.best_lap.14, tipo: meio, texto: "A tua melhor volta foi a volta catorze:"}
+  - {id: summary.best_lap.15, tipo: meio, texto: "A tua melhor volta foi a volta quinze:"}
+  - {id: summary.best_lap.16, tipo: meio, texto: "A tua melhor volta foi a volta dezasseis:"}
+  - {id: summary.best_lap.17, tipo: meio, texto: "A tua melhor volta foi a volta dezassete:"}
+  - {id: summary.best_lap.18, tipo: meio, texto: "A tua melhor volta foi a volta dezoito:"}
+  - {id: summary.best_lap.19, tipo: meio, texto: "A tua melhor volta foi a volta dezanove:"}
+  - {id: summary.best_lap.20, tipo: meio, texto: "A tua melhor volta foi a volta vinte:"}
+  - {id: summary.best_lap.21, tipo: meio, texto: "A tua melhor volta foi a volta vinte e um:"}
+  - {id: summary.best_lap.22, tipo: meio, texto: "A tua melhor volta foi a volta vinte e dois:"}
+  - {id: summary.best_lap.23, tipo: meio, texto: "A tua melhor volta foi a volta vinte e três:"}
+  - {id: summary.best_lap.24, tipo: meio, texto: "A tua melhor volta foi a volta vinte e quatro:"}
+  - {id: summary.best_lap.25, tipo: meio, texto: "A tua melhor volta foi a volta vinte e cinco:"}
+  - {id: summary.best_lap.26, tipo: meio, texto: "A tua melhor volta foi a volta vinte e seis:"}
+  - {id: summary.best_lap.27, tipo: meio, texto: "A tua melhor volta foi a volta vinte e sete:"}
+  - {id: summary.best_lap.28, tipo: meio, texto: "A tua melhor volta foi a volta vinte e oito:"}
+  - {id: summary.best_lap.29, tipo: meio, texto: "A tua melhor volta foi a volta vinte e nove:"}
+  - {id: summary.best_lap.30, tipo: meio, texto: "A tua melhor volta foi a volta trinta:"}
+  - {id: summary.best_lap.31, tipo: meio, texto: "A tua melhor volta foi a volta trinta e um:"}
+  - {id: summary.best_lap.32, tipo: meio, texto: "A tua melhor volta foi a volta trinta e dois:"}
+  - {id: summary.best_lap.33, tipo: meio, texto: "A tua melhor volta foi a volta trinta e três:"}
+  - {id: summary.best_lap.34, tipo: meio, texto: "A tua melhor volta foi a volta trinta e quatro:"}
+  - {id: summary.best_lap.35, tipo: meio, texto: "A tua melhor volta foi a volta trinta e cinco:"}
+  - {id: summary.best_lap.36, tipo: meio, texto: "A tua melhor volta foi a volta trinta e seis:"}
+  - {id: summary.best_lap.37, tipo: meio, texto: "A tua melhor volta foi a volta trinta e sete:"}
+  - {id: summary.best_lap.38, tipo: meio, texto: "A tua melhor volta foi a volta trinta e oito:"}
+  - {id: summary.best_lap.39, tipo: meio, texto: "A tua melhor volta foi a volta trinta e nove:"}
+  - {id: summary.best_lap.40, tipo: meio, texto: "A tua melhor volta foi a volta quarenta:"}
+  - {id: summary.best_lap.41, tipo: meio, texto: "A tua melhor volta foi a volta quarenta e um:"}
+  - {id: summary.best_lap.42, tipo: meio, texto: "A tua melhor volta foi a volta quarenta e dois:"}
+  - {id: summary.best_lap.43, tipo: meio, texto: "A tua melhor volta foi a volta quarenta e três:"}
+  - {id: summary.best_lap.44, tipo: meio, texto: "A tua melhor volta foi a volta quarenta e quatro:"}
+  - {id: summary.best_lap.45, tipo: meio, texto: "A tua melhor volta foi a volta quarenta e cinco:"}
+  - {id: summary.best_lap.46, tipo: meio, texto: "A tua melhor volta foi a volta quarenta e seis:"}
+  - {id: summary.best_lap.47, tipo: meio, texto: "A tua melhor volta foi a volta quarenta e sete:"}
+  - {id: summary.best_lap.48, tipo: meio, texto: "A tua melhor volta foi a volta quarenta e oito:"}
+  - {id: summary.best_lap.49, tipo: meio, texto: "A tua melhor volta foi a volta quarenta e nove:"}
+  - {id: summary.best_lap.50, tipo: meio, texto: "A tua melhor volta foi a volta cinquenta:"}
+  - {id: summary.best_lap.51, tipo: meio, texto: "A tua melhor volta foi a volta cinquenta e um:"}
+  - {id: summary.best_lap.52, tipo: meio, texto: "A tua melhor volta foi a volta cinquenta e dois:"}
+  - {id: summary.best_lap.53, tipo: meio, texto: "A tua melhor volta foi a volta cinquenta e três:"}
+  - {id: summary.best_lap.54, tipo: meio, texto: "A tua melhor volta foi a volta cinquenta e quatro:"}
+  - {id: summary.best_lap.55, tipo: meio, texto: "A tua melhor volta foi a volta cinquenta e cinco:"}
+  - {id: summary.best_lap.56, tipo: meio, texto: "A tua melhor volta foi a volta cinquenta e seis:"}
+  - {id: summary.best_lap.57, tipo: meio, texto: "A tua melhor volta foi a volta cinquenta e sete:"}
+  - {id: summary.best_lap.58, tipo: meio, texto: "A tua melhor volta foi a volta cinquenta e oito:"}
+  - {id: summary.best_lap.59, tipo: meio, texto: "A tua melhor volta foi a volta cinquenta e nove:"}
+  - {id: summary.best_lap.60, tipo: meio, texto: "A tua melhor volta foi a volta sessenta:"}
+  - {id: summary.best_lap.61, tipo: meio, texto: "A tua melhor volta foi a volta sessenta e um:"}
+  - {id: summary.best_lap.62, tipo: meio, texto: "A tua melhor volta foi a volta sessenta e dois:"}
+  - {id: summary.best_lap.63, tipo: meio, texto: "A tua melhor volta foi a volta sessenta e três:"}
+  - {id: summary.best_lap.64, tipo: meio, texto: "A tua melhor volta foi a volta sessenta e quatro:"}
+  - {id: summary.best_lap.65, tipo: meio, texto: "A tua melhor volta foi a volta sessenta e cinco:"}
+  - {id: summary.best_lap.66, tipo: meio, texto: "A tua melhor volta foi a volta sessenta e seis:"}
+  - {id: summary.best_lap.67, tipo: meio, texto: "A tua melhor volta foi a volta sessenta e sete:"}
+  - {id: summary.best_lap.68, tipo: meio, texto: "A tua melhor volta foi a volta sessenta e oito:"}
+  - {id: summary.best_lap.69, tipo: meio, texto: "A tua melhor volta foi a volta sessenta e nove:"}
+  - {id: summary.best_lap.70, tipo: meio, texto: "A tua melhor volta foi a volta setenta:"}
+  - {id: summary.best_lap.71, tipo: meio, texto: "A tua melhor volta foi a volta setenta e um:"}
+  - {id: summary.best_lap.72, tipo: meio, texto: "A tua melhor volta foi a volta setenta e dois:"}
+  - {id: summary.best_lap.73, tipo: meio, texto: "A tua melhor volta foi a volta setenta e três:"}
+  - {id: summary.best_lap.74, tipo: meio, texto: "A tua melhor volta foi a volta setenta e quatro:"}
+  - {id: summary.best_lap.75, tipo: meio, texto: "A tua melhor volta foi a volta setenta e cinco:"}
+  - {id: summary.best_lap.76, tipo: meio, texto: "A tua melhor volta foi a volta setenta e seis:"}
+  - {id: summary.best_lap.77, tipo: meio, texto: "A tua melhor volta foi a volta setenta e sete:"}
+  - {id: summary.best_lap.78, tipo: meio, texto: "A tua melhor volta foi a volta setenta e oito:"}
+  - {id: summary.best_lap.79, tipo: meio, texto: "A tua melhor volta foi a volta setenta e nove:"}
+  - {id: summary.best_lap.80, tipo: meio, texto: "A tua melhor volta foi a volta oitenta:"}
+  - {id: summary.best_lap.81, tipo: meio, texto: "A tua melhor volta foi a volta oitenta e um:"}
+  - {id: summary.best_lap.82, tipo: meio, texto: "A tua melhor volta foi a volta oitenta e dois:"}
+  - {id: summary.best_lap.83, tipo: meio, texto: "A tua melhor volta foi a volta oitenta e três:"}
+  - {id: summary.best_lap.84, tipo: meio, texto: "A tua melhor volta foi a volta oitenta e quatro:"}
+  - {id: summary.best_lap.85, tipo: meio, texto: "A tua melhor volta foi a volta oitenta e cinco:"}
+  - {id: summary.best_lap.86, tipo: meio, texto: "A tua melhor volta foi a volta oitenta e seis:"}
+  - {id: summary.best_lap.87, tipo: meio, texto: "A tua melhor volta foi a volta oitenta e sete:"}
+  - {id: summary.best_lap.88, tipo: meio, texto: "A tua melhor volta foi a volta oitenta e oito:"}
+  - {id: summary.best_lap.89, tipo: meio, texto: "A tua melhor volta foi a volta oitenta e nove:"}
+  - {id: summary.best_lap.90, tipo: meio, texto: "A tua melhor volta foi a volta noventa:"}
+  - {id: summary.best_lap.91, tipo: meio, texto: "A tua melhor volta foi a volta noventa e um:"}
+  - {id: summary.best_lap.92, tipo: meio, texto: "A tua melhor volta foi a volta noventa e dois:"}
+  - {id: summary.best_lap.93, tipo: meio, texto: "A tua melhor volta foi a volta noventa e três:"}
+  - {id: summary.best_lap.94, tipo: meio, texto: "A tua melhor volta foi a volta noventa e quatro:"}
+  - {id: summary.best_lap.95, tipo: meio, texto: "A tua melhor volta foi a volta noventa e cinco:"}
+  - {id: summary.best_lap.96, tipo: meio, texto: "A tua melhor volta foi a volta noventa e seis:"}
+  - {id: summary.best_lap.97, tipo: meio, texto: "A tua melhor volta foi a volta noventa e sete:"}
+  - {id: summary.best_lap.98, tipo: meio, texto: "A tua melhor volta foi a volta noventa e oito:"}
+  - {id: summary.best_lap.99, tipo: meio, texto: "A tua melhor volta foi a volta noventa e nove:"}
+  - {id: summary.best_lap.100, tipo: meio, texto: "A tua melhor volta foi a volta cem:"}
+  - {id: summary.best_lap.101, tipo: meio, texto: "A tua melhor volta foi a volta cento e um:"}
+  - {id: summary.best_lap.102, tipo: meio, texto: "A tua melhor volta foi a volta cento e dois:"}
+  - {id: summary.best_lap.103, tipo: meio, texto: "A tua melhor volta foi a volta cento e três:"}
+  - {id: summary.best_lap.104, tipo: meio, texto: "A tua melhor volta foi a volta cento e quatro:"}
+  - {id: summary.best_lap.105, tipo: meio, texto: "A tua melhor volta foi a volta cento e cinco:"}
+  - {id: summary.best_lap.106, tipo: meio, texto: "A tua melhor volta foi a volta cento e seis:"}
+  - {id: summary.best_lap.107, tipo: meio, texto: "A tua melhor volta foi a volta cento e sete:"}
+  - {id: summary.best_lap.108, tipo: meio, texto: "A tua melhor volta foi a volta cento e oito:"}
+  - {id: summary.best_lap.109, tipo: meio, texto: "A tua melhor volta foi a volta cento e nove:"}
+  - {id: summary.best_lap.110, tipo: meio, texto: "A tua melhor volta foi a volta cento e dez:"}
+  - {id: summary.best_lap.111, tipo: meio, texto: "A tua melhor volta foi a volta cento e onze:"}
+  - {id: summary.best_lap.112, tipo: meio, texto: "A tua melhor volta foi a volta cento e doze:"}
+  - {id: summary.best_lap.113, tipo: meio, texto: "A tua melhor volta foi a volta cento e treze:"}
+  - {id: summary.best_lap.114, tipo: meio, texto: "A tua melhor volta foi a volta cento e catorze:"}
+  - {id: summary.best_lap.115, tipo: meio, texto: "A tua melhor volta foi a volta cento e quinze:"}
+  - {id: summary.best_lap.116, tipo: meio, texto: "A tua melhor volta foi a volta cento e dezasseis:"}
+  - {id: summary.best_lap.117, tipo: meio, texto: "A tua melhor volta foi a volta cento e dezassete:"}
+  - {id: summary.best_lap.118, tipo: meio, texto: "A tua melhor volta foi a volta cento e dezoito:"}
+  - {id: summary.best_lap.119, tipo: meio, texto: "A tua melhor volta foi a volta cento e dezanove:"}
+  - {id: summary.best_lap.120, tipo: meio, texto: "A tua melhor volta foi a volta cento e vinte:"}
+  - {id: time.min.1, tipo: meio, texto: "um minuto e"}
+  - {id: time.min.2, tipo: meio, texto: "dois minutos e"}
+  - {id: time.min.3, tipo: meio, texto: "três minutos e"}
+  - {id: time.min.4, tipo: meio, texto: "quatro minutos e"}
+  - {id: time.min.5, tipo: meio, texto: "cinco minutos e"}
+  - {id: time.min.6, tipo: meio, texto: "seis minutos e"}
+  - {id: time.min.7, tipo: meio, texto: "sete minutos e"}
+  - {id: time.min.8, tipo: meio, texto: "oito minutos e"}
+  - {id: time.min.9, tipo: meio, texto: "nove minutos e"}
+  - {id: time.sec.0, tipo: meio, texto: "zero vírgula"}
+  - {id: time.sec.1, tipo: meio, texto: "um vírgula"}
+  - {id: time.sec.2, tipo: meio, texto: "dois vírgula"}
+  - {id: time.sec.3, tipo: meio, texto: "três vírgula"}
+  - {id: time.sec.4, tipo: meio, texto: "quatro vírgula"}
+  - {id: time.sec.5, tipo: meio, texto: "cinco vírgula"}
+  - {id: time.sec.6, tipo: meio, texto: "seis vírgula"}
+  - {id: time.sec.7, tipo: meio, texto: "sete vírgula"}
+  - {id: time.sec.8, tipo: meio, texto: "oito vírgula"}
+  - {id: time.sec.9, tipo: meio, texto: "nove vírgula"}
+  - {id: time.sec.10, tipo: meio, texto: "dez vírgula"}
+  - {id: time.sec.11, tipo: meio, texto: "onze vírgula"}
+  - {id: time.sec.12, tipo: meio, texto: "doze vírgula"}
+  - {id: time.sec.13, tipo: meio, texto: "treze vírgula"}
+  - {id: time.sec.14, tipo: meio, texto: "catorze vírgula"}
+  - {id: time.sec.15, tipo: meio, texto: "quinze vírgula"}
+  - {id: time.sec.16, tipo: meio, texto: "dezasseis vírgula"}
+  - {id: time.sec.17, tipo: meio, texto: "dezassete vírgula"}
+  - {id: time.sec.18, tipo: meio, texto: "dezoito vírgula"}
+  - {id: time.sec.19, tipo: meio, texto: "dezanove vírgula"}
+  - {id: time.sec.20, tipo: meio, texto: "vinte vírgula"}
+  - {id: time.sec.21, tipo: meio, texto: "vinte e um vírgula"}
+  - {id: time.sec.22, tipo: meio, texto: "vinte e dois vírgula"}
+  - {id: time.sec.23, tipo: meio, texto: "vinte e três vírgula"}
+  - {id: time.sec.24, tipo: meio, texto: "vinte e quatro vírgula"}
+  - {id: time.sec.25, tipo: meio, texto: "vinte e cinco vírgula"}
+  - {id: time.sec.26, tipo: meio, texto: "vinte e seis vírgula"}
+  - {id: time.sec.27, tipo: meio, texto: "vinte e sete vírgula"}
+  - {id: time.sec.28, tipo: meio, texto: "vinte e oito vírgula"}
+  - {id: time.sec.29, tipo: meio, texto: "vinte e nove vírgula"}
+  - {id: time.sec.30, tipo: meio, texto: "trinta vírgula"}
+  - {id: time.sec.31, tipo: meio, texto: "trinta e um vírgula"}
+  - {id: time.sec.32, tipo: meio, texto: "trinta e dois vírgula"}
+  - {id: time.sec.33, tipo: meio, texto: "trinta e três vírgula"}
+  - {id: time.sec.34, tipo: meio, texto: "trinta e quatro vírgula"}
+  - {id: time.sec.35, tipo: meio, texto: "trinta e cinco vírgula"}
+  - {id: time.sec.36, tipo: meio, texto: "trinta e seis vírgula"}
+  - {id: time.sec.37, tipo: meio, texto: "trinta e sete vírgula"}
+  - {id: time.sec.38, tipo: meio, texto: "trinta e oito vírgula"}
+  - {id: time.sec.39, tipo: meio, texto: "trinta e nove vírgula"}
+  - {id: time.sec.40, tipo: meio, texto: "quarenta vírgula"}
+  - {id: time.sec.41, tipo: meio, texto: "quarenta e um vírgula"}
+  - {id: time.sec.42, tipo: meio, texto: "quarenta e dois vírgula"}
+  - {id: time.sec.43, tipo: meio, texto: "quarenta e três vírgula"}
+  - {id: time.sec.44, tipo: meio, texto: "quarenta e quatro vírgula"}
+  - {id: time.sec.45, tipo: meio, texto: "quarenta e cinco vírgula"}
+  - {id: time.sec.46, tipo: meio, texto: "quarenta e seis vírgula"}
+  - {id: time.sec.47, tipo: meio, texto: "quarenta e sete vírgula"}
+  - {id: time.sec.48, tipo: meio, texto: "quarenta e oito vírgula"}
+  - {id: time.sec.49, tipo: meio, texto: "quarenta e nove vírgula"}
+  - {id: time.sec.50, tipo: meio, texto: "cinquenta vírgula"}
+  - {id: time.sec.51, tipo: meio, texto: "cinquenta e um vírgula"}
+  - {id: time.sec.52, tipo: meio, texto: "cinquenta e dois vírgula"}
+  - {id: time.sec.53, tipo: meio, texto: "cinquenta e três vírgula"}
+  - {id: time.sec.54, tipo: meio, texto: "cinquenta e quatro vírgula"}
+  - {id: time.sec.55, tipo: meio, texto: "cinquenta e cinco vírgula"}
+  - {id: time.sec.56, tipo: meio, texto: "cinquenta e seis vírgula"}
+  - {id: time.sec.57, tipo: meio, texto: "cinquenta e sete vírgula"}
+  - {id: time.sec.58, tipo: meio, texto: "cinquenta e oito vírgula"}
+  - {id: time.sec.59, tipo: meio, texto: "cinquenta e nove vírgula"}
+  - {id: time.dig.0, tipo: meio, texto: "zero"}
+  - {id: time.dig.1, tipo: meio, texto: "um"}
+  - {id: time.dig.2, tipo: meio, texto: "dois"}
+  - {id: time.dig.3, tipo: meio, texto: "três"}
+  - {id: time.dig.4, tipo: meio, texto: "quatro"}
+  - {id: time.dig.5, tipo: meio, texto: "cinco"}
+  - {id: time.dig.6, tipo: meio, texto: "seis"}
+  - {id: time.dig.7, tipo: meio, texto: "sete"}
+  - {id: time.dig.8, tipo: meio, texto: "oito"}
+  - {id: time.dig.9, tipo: meio, texto: "nove"}
+  - {id: time.end.0, tipo: fim, texto: "zero."}
+  - {id: time.end.1, tipo: fim, texto: "um."}
+  - {id: time.end.2, tipo: fim, texto: "dois."}
+  - {id: time.end.3, tipo: fim, texto: "três."}
+  - {id: time.end.4, tipo: fim, texto: "quatro."}
+  - {id: time.end.5, tipo: fim, texto: "cinco."}
+  - {id: time.end.6, tipo: fim, texto: "seis."}
+  - {id: time.end.7, tipo: fim, texto: "sete."}
+  - {id: time.end.8, tipo: fim, texto: "oito."}
+  - {id: time.end.9, tipo: fim, texto: "nove."}
+  - {id: time.end_m.0, tipo: meio, texto: "zero,"}
+  - {id: time.end_m.1, tipo: meio, texto: "um,"}
+  - {id: time.end_m.2, tipo: meio, texto: "dois,"}
+  - {id: time.end_m.3, tipo: meio, texto: "três,"}
+  - {id: time.end_m.4, tipo: meio, texto: "quatro,"}
+  - {id: time.end_m.5, tipo: meio, texto: "cinco,"}
+  - {id: time.end_m.6, tipo: meio, texto: "seis,"}
+  - {id: time.end_m.7, tipo: meio, texto: "sete,"}
+  - {id: time.end_m.8, tipo: meio, texto: "oito,"}
+  - {id: time.end_m.9, tipo: meio, texto: "nove,"}
+  - {id: summary.to_find.1, tipo: fim, texto: "tens uma décima para encontrar."}
+  - {id: summary.to_find.2, tipo: fim, texto: "tens duas décimas para encontrar."}
+  - {id: summary.to_find.3, tipo: fim, texto: "tens três décimas para encontrar."}
+  - {id: summary.to_find.4, tipo: fim, texto: "tens quatro décimas para encontrar."}
+  - {id: summary.to_find.5, tipo: fim, texto: "tens cinco décimas para encontrar."}
+  - {id: summary.to_find.6, tipo: fim, texto: "tens seis décimas para encontrar."}
+  - {id: summary.to_find.7, tipo: fim, texto: "tens sete décimas para encontrar."}
+  - {id: summary.to_find.8, tipo: fim, texto: "tens oito décimas para encontrar."}
+  - {id: summary.to_find.9, tipo: fim, texto: "tens nove décimas para encontrar."}
+  - {id: summary.to_find.s.1, tipo: fim, texto: "tens um segundo para encontrar."}
+  - {id: summary.to_find.s.2, tipo: fim, texto: "tens dois segundos para encontrar."}
+  - {id: summary.to_find.s.3, tipo: fim, texto: "tens três segundos para encontrar."}
+  - {id: summary.to_find.s.4, tipo: fim, texto: "tens quatro segundos para encontrar."}
+  - {id: summary.to_find.s.5, tipo: fim, texto: "tens cinco segundos para encontrar."}
+  - {id: summary.to_find.s.6, tipo: fim, texto: "tens seis segundos para encontrar."}
+  - {id: summary.to_find.s.7, tipo: fim, texto: "tens sete segundos para encontrar."}
+  - {id: summary.to_find.s.8, tipo: fim, texto: "tens oito segundos para encontrar."}
+  - {id: summary.to_find.s.9, tipo: fim, texto: "tens nove segundos para encontrar."}
+  - {id: summary.to_find.s.10, tipo: fim, texto: "tens dez segundos para encontrar."}
+  - {id: fatigue.var.3, tipo: fim, texto: "três décimas do que antes."}
+  - {id: fatigue.var.4, tipo: fim, texto: "quatro décimas do que antes."}
+  - {id: fatigue.var.5, tipo: fim, texto: "cinco décimas do que antes."}
+  - {id: fatigue.var.6, tipo: fim, texto: "seis décimas do que antes."}
+  - {id: fatigue.var.7, tipo: fim, texto: "sete décimas do que antes."}
+  - {id: fatigue.var.8, tipo: fim, texto: "oito décimas do que antes."}
+  - {id: fatigue.var.9, tipo: fim, texto: "nove décimas do que antes."}
+  - {id: fatigue.var.10, tipo: fim, texto: "um segundo do que antes."}
+  - {id: fatigue.var.11, tipo: fim, texto: "um segundo e uma décima do que antes."}
+  - {id: fatigue.var.12, tipo: fim, texto: "um segundo e duas décimas do que antes."}
+  - {id: fatigue.var.13, tipo: fim, texto: "um segundo e três décimas do que antes."}
+  - {id: fatigue.var.14, tipo: fim, texto: "um segundo e quatro décimas do que antes."}
+  - {id: fatigue.var.15, tipo: fim, texto: "um segundo e cinco décimas do que antes."}
+  - {id: fatigue.var.16, tipo: fim, texto: "um segundo e seis décimas do que antes."}
+  - {id: fatigue.var.17, tipo: fim, texto: "um segundo e sete décimas do que antes."}
+  - {id: fatigue.var.18, tipo: fim, texto: "um segundo e oito décimas do que antes."}
+  - {id: fatigue.var.19, tipo: fim, texto: "um segundo e nove décimas do que antes."}
+  - {id: fatigue.var.20, tipo: fim, texto: "dois segundos do que antes."}
+  - {id: fatigue.var.21, tipo: fim, texto: "dois segundos e uma décima do que antes."}
+  - {id: fatigue.var.22, tipo: fim, texto: "dois segundos e duas décimas do que antes."}
+  - {id: fatigue.var.23, tipo: fim, texto: "dois segundos e três décimas do que antes."}
+  - {id: fatigue.var.24, tipo: fim, texto: "dois segundos e quatro décimas do que antes."}
+  - {id: fatigue.var.25, tipo: fim, texto: "dois segundos e cinco décimas do que antes."}
+  - {id: fatigue.var.26, tipo: fim, texto: "dois segundos e seis décimas do que antes."}
+  - {id: fatigue.var.27, tipo: fim, texto: "dois segundos e sete décimas do que antes."}
+  - {id: fatigue.var.28, tipo: fim, texto: "dois segundos e oito décimas do que antes."}
+  - {id: fatigue.var.29, tipo: fim, texto: "dois segundos e nove décimas do que antes."}
+  - {id: fatigue.var.30, tipo: fim, texto: "três segundos do que antes."}
+  - {id: corner.lose_time, tipo: fim, texto: "perdes tempo aqui, segue a linha da referência."}
+  - {id: corner.good, tipo: fim, texto: "muito bem, igual à referência."}
+  - {id: delta.same, tipo: fim, texto: "igual à tua melhor volta."}
+  - {id: energy.max_from, tipo: meio, texto: "Modo de energia máximo a partir da"}
+  - {id: energy.medium, tipo: fim, texto: "Volta ao modo de energia médio."}
+  - {id: energy.harvest_before, tipo: meio, texto: "Levanta o pé antes da"}
+  - {id: energy.save_for, tipo: meio, texto: "Guarda energia na reta para a saída da"}
+  - {id: energy.overtake_available, tipo: fim, texto: "Overtake disponível."}
+  - {id: energy.overtake_use_exit, tipo: meio, texto: "Usa-o à saída da"}
+  - {id: energy.overtake_unavailable, tipo: fim, texto: "Overtake indisponível."}
+  - {id: energy.battery_low, tipo: fim, texto: "Bateria baixa, recupera energia."}
+  - {id: energy.battery_full, tipo: fim, texto: "Bateria cheia, podes gastar."}
+  - {id: limits.four_wheels, tipo: meio, texto: "Saíste com as quatro rodas na"}
+  - {id: limits.real_f1, tipo: fim, texto: "Na F1 real, a volta seria apagada."}
+  - {id: limits.next_penalty, tipo: fim, texto: "Mais uma saída e há penalização."}
+  - {id: limits.tip_less_steer, tipo: fim, texto: "Menos volante na entrada."}
+  - {id: limits.tip_half_kerb, tipo: fim, texto: "Usa só metade do corretor."}
+  - {id: limits.tip_wall, tipo: fim, texto: "Imagina que ali há um muro."}
+  - {id: limits.tip_throttle_later, tipo: fim, texto: "Acelera um pouco mais tarde."}
+  - {id: spot.left, tipo: fim, texto: "Carro do lado esquerdo."}
+  - {id: spot.right, tipo: fim, texto: "Carro do lado direito."}
+  - {id: spot.both, tipo: fim, texto: "Carros dos dois lados."}
+  - {id: spot.three_wide, tipo: fim, texto: "Três lado a lado."}
+  - {id: spot.still_there, tipo: fim, texto: "Ainda lá está."}
+  - {id: spot.clear, tipo: fim, texto: "Livre."}
+  - {id: spot.clear_left, tipo: fim, texto: "Livre à esquerda."}
+  - {id: spot.clear_right, tipo: fim, texto: "Livre à direita."}
+  - {id: spot.car_stopped, tipo: fim, texto: "Carro parado na pista, cuidado."}
+  - {id: spot.slow_car, tipo: fim, texto: "Carro lento à frente."}
+  - {id: flag.green, tipo: fim, texto: "Bandeira verde."}
+  - {id: flag.track_clear, tipo: fim, texto: "Pista livre."}
+  - {id: flag.blue, tipo: fim, texto: "Bandeira azul, deixa passar."}
+  - {id: flag.red, tipo: fim, texto: "Bandeira vermelha, volta às boxes."}
+  - {id: flag.chequered, tipo: fim, texto: "Bandeira de xadrez."}
+  - {id: flag.black_white, tipo: fim, texto: "Bandeira preta e branca, aviso de comportamento."}
+  - {id: flag.safety_car, tipo: fim, texto: "Safety Car."}
+  - {id: flag.safety_car_in, tipo: fim, texto: "Safety Car a recolher nesta volta."}
+  - {id: flag.vsc, tipo: fim, texto: "Virtual Safety Car."}
+  - {id: flag.vsc_ending, tipo: fim, texto: "Virtual Safety Car a terminar."}
+  - {id: penalty.5s, tipo: fim, texto: "Penalização de cinco segundos."}
+  - {id: penalty.10s, tipo: fim, texto: "Penalização de dez segundos."}
+  - {id: penalty.drive_through, tipo: fim, texto: "Penalização de passagem pelas boxes."}
+  - {id: rain.starting, tipo: fim, texto: "Começa a chover."}
+  - {id: rain.heavy, tipo: fim, texto: "Chuva forte."}
+  - {id: rain.brake_earlier, tipo: fim, texto: "Com esta chuva, trava mais cedo."}
+  - {id: rain.avoid_kerbs, tipo: fim, texto: "Evita as zebras e a linha pintada."}
+  - {id: rain.smooth_throttle, tipo: fim, texto: "Acelera com suavidade à saída."}
+  - {id: rain.wet_line, tipo: fim, texto: "Linha de chuva, vai por fora."}
+  - {id: rain.drying, tipo: fim, texto: "A pista está a secar."}
+  - {id: rain.dry_line, tipo: fim, texto: "Há uma linha seca a formar-se."}
+  - {id: tyres.to_inters, tipo: fim, texto: "Boa altura para mudar para intermédios."}
+  - {id: tyres.to_wets, tipo: fim, texto: "Boa altura para mudar para pneus de chuva."}
+  - {id: tyres.to_slicks, tipo: fim, texto: "Boa altura para mudar para secos."}
+  - {id: tyres.cold, tipo: fim, texto: "Pneus frios, primeira volta com cuidado."}
+  - {id: tyres.hot, tipo: fim, texto: "Pneus quentes, cuidado com a patinagem."}
+  - {id: tyres.rear_exit, tipo: fim, texto: "Cuidado com a traseira na saída das curvas lentas."}
+  - {id: tyres.worn, tipo: fim, texto: "Pneus gastos, estamos a perder aderência."}
+  - {id: tyres.puncture, tipo: fim, texto: "Furo. Volta às boxes com calma."}
+  - {id: damage.front_wing, tipo: fim, texto: "Dano na asa da frente."}
+  - {id: pit.box, tipo: fim, texto: "Box, box."}
+  - {id: pit.box_this_lap, tipo: fim, texto: "Box nesta volta."}
+  - {id: pit.stay_out, tipo: fim, texto: "Fica fora."}
+  - {id: pit.on_lap, tipo: meio, texto: "Paramos na"}
+  - {id: plan.one_stop, tipo: fim, texto: "Plano de corrida: uma paragem."}
+  - {id: plan.two_stops, tipo: fim, texto: "Plano de corrida: duas paragens."}
+  - {id: plan.no_stop, tipo: fim, texto: "Plano de corrida: sem paragens."}
+  - {id: plan.start_soft, tipo: fim, texto: "Começamos com macios."}
+  - {id: plan.start_medium, tipo: fim, texto: "Começamos com médios."}
+  - {id: plan.start_hard, tipo: fim, texto: "Começamos com duros."}
+  - {id: plan.b_rain, tipo: fim, texto: "Plano B: se chover, paramos para intermédios."}
+  - {id: plan.sc_pit, tipo: fim, texto: "Safety Car: boa altura para parar."}
+  - {id: mode.quali, tipo: fim, texto: "Modo qualificação."}
+  - {id: mode.race, tipo: fim, texto: "Modo corrida."}
+  - {id: mode.save_tyres, tipo: fim, texto: "Poupa os pneus, saídas suaves."}
+  - {id: mode.save_fuel, tipo: fim, texto: "Poupa combustível, levanta o pé antes das travagens."}
+  - {id: mode.attack, tipo: fim, texto: "Ataca agora."}
+  - {id: mode.defend, tipo: fim, texto: "Defende o interior."}
+  - {id: prefs.before_corner, tipo: fim, texto: "Entendido, digo-te antes de cada curva."}
+  - {id: prefs.after_corner, tipo: fim, texto: "Entendido, digo-te à saída da curva."}
+  - {id: prefs.slower, tipo: fim, texto: "Falo mais devagar."}
+  - {id: prefs.faster, tipo: fim, texto: "Falo mais depressa."}
+  - {id: prefs.louder, tipo: fim, texto: "Volume mais alto."}
+  - {id: prefs.quieter, tipo: fim, texto: "Volume mais baixo."}
+  - {id: prefs.essential, tipo: fim, texto: "Só o essencial a partir de agora."}
+  - {id: prefs.more_detail, tipo: fim, texto: "Dou-te mais detalhe."}
+  - {id: prefs.muted, tipo: fim, texto: "Combinado, deixo de falar disso."}
+  - {id: prefs.muted_safety_kept, tipo: fim, texto: "Combinado, deixo de falar disso. Bandeiras, segurança e limites de pista continuo a avisar."}
+  - {id: prefs.unmuted, tipo: fim, texto: "Combinado, volto a falar disso."}
+  - {id: prefs.cant_mute_safety, tipo: fim, texto: "Isso não posso desligar: é segurança e regras. Digo só o essencial."}
+  - {id: prefs.not_understood, tipo: fim, texto: "Não percebi, podes repetir?"}
+  - {id: prefs.one_moment, tipo: fim, texto: "Um momento."}
+  - {id: prefs.ok, tipo: fim, texto: "Entendido."}
+  - {id: fatigue.irregular, tipo: fim, texto: "As últimas voltas estão mais irregulares."}
+  - {id: fatigue.break, tipo: fim, texto: "Que tal cinco minutos de pausa e água?"}
+  - {id: fatigue.in_rhythm, tipo: fim, texto: "Estás em ritmo, continua assim."}
+  - {id: praise.good_lap, tipo: fim, texto: "Boa volta!"}
+  - {id: praise.personal_best, tipo: fim, texto: "Melhor volta pessoal!"}
+  - {id: praise.well_done, tipo: fim, texto: "Muito bem."}
+  - {id: praise.good_braking, tipo: fim, texto: "Boa travagem."}
+  - {id: praise.thats_it, tipo: fim, texto: "Isso mesmo."}
+  - {id: praise.ideal_improved, tipo: fim, texto: "Melhoraste a tua volta ideal."}
+  - {id: praise.more_in_braking, tipo: meio, texto: "Mas ainda há tempo na travagem da"}
+  - {id: summary.end, tipo: fim, texto: "Sessão terminada. Bom trabalho."}
+  - {id: summary.went_well, tipo: meio, texto: "O que correu bem:"}
+  - {id: summary.three_things, tipo: fim, texto: "Três coisas a melhorar."}
+  - {id: summary.first, tipo: meio, texto: "Primeiro,"}
+  - {id: summary.second, tipo: meio, texto: "Segundo,"}
+  - {id: summary.third, tipo: meio, texto: "Terceiro,"}
+  - {id: summary.goal, tipo: meio, texto: "Objetivo para a próxima sessão:"}
+  - {id: summary.best_lap_on, tipo: meio, texto: "A tua melhor volta foi na"}
+  - {id: summary.see_panel, tipo: fim, texto: "Tens os detalhes no painel."}
+  - {id: radio.check, tipo: fim, texto: "Rádio a funcionar, boa sessão."}
+  - {id: session.out_lap, tipo: fim, texto: "Volta de saída, aquece os pneus."}
+  - {id: session.push, tipo: fim, texto: "Volta rápida, vai."}
+  - {id: session.cool_down, tipo: fim, texto: "Volta de arrefecimento."}
+  - {id: summary.session_end, tipo: meio, texto: "Sessão terminada:"}
+  - {id: summary.ideal, tipo: meio, texto: "A volta ideal seria"}
+  - {id: summary.to_find.none, tipo: fim, texto: "a tua melhor volta já está muito perto da ideal."}
+  - {id: summary.to_find.many, tipo: fim, texto: "tens mais de dez segundos para encontrar."}
+  - {id: summary.lost_most, tipo: meio, texto: "Onde perdeste mais tempo foi na"}
+  - {id: summary.consistency.good, tipo: fim, texto: "Consistência: boa."}
+  - {id: summary.consistency.medium, tipo: fim, texto: "Consistência: média."}
+  - {id: summary.consistency.improve, tipo: fim, texto: "Consistência: a melhorar."}
+  - {id: summary.vs_last.better, tipo: fim, texto: "Melhoraste face à última sessão nesta pista."}
+  - {id: summary.vs_last.worse, tipo: fim, texto: "Pioraste face à última sessão nesta pista."}
+  - {id: summary.vs_last.same, tipo: fim, texto: "Igual à última sessão nesta pista."}
+  - {id: fatigue.last5, tipo: meio, texto: "Nas últimas cinco voltas os tempos estão a variar mais"}
+  - {id: prefs.mode.qualificacao, tipo: fim, texto: "Modo qualificação."}
+  - {id: prefs.mode.corrida, tipo: fim, texto: "Modo corrida."}
+  - {id: prefs.mode.poupar_pneus, tipo: fim, texto: "Modo poupar pneus."}
+  - {id: prefs.mode.poupar_combustivel, tipo: fim, texto: "Modo poupar combustível."}
+  - {id: prefs.mode.atacar, tipo: fim, texto: "Modo atacar."}
+  - {id: prefs.mode.defender, tipo: fim, texto: "Modo defender."}
+  - {id: prefs.straights_only, tipo: fim, texto: "Entendido, só falo nas retas."}
+  - {id: prefs.corners_too, tipo: fim, texto: "Entendido, também falo nas curvas."}

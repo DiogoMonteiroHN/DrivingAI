@@ -1,0 +1,19 @@
+[package]
+name = "drivingai-session"
+description = "Transforma os pacotes do F1 25 em voltas por distância (core::SessionLaps)."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+drivingai-core = { path = "../core" }
+drivingai-telemetry-f1 = { path = "../telemetry-f1" }
+
+[dev-dependencies]
+drivingai-recording = { path = "../recording" }

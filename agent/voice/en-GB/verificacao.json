@@ -1,0 +1,16 @@
+{
+ "modelo_whisper": "large-v3",
+ "verificados": 662,
+ "suspeitos": {
+  "time.sec.4": {
+   "texto": "four point",
+   "ouvido": "4.5",
+   "semelhanca": 0.63
+  }
+ },
+ "ultima_parcial": {
+  "ids": "summary.laps.115,summary.laps.116,summary.laps.117,summary.laps.118,summary.laps.119,summary.laps.120,summary.laps.49,summary.laps.50,summary.laps.51,summary.laps.52,summary.laps.53,summary.laps.54,summary.laps.55,summary.laps.56,summary.laps.57,summary.laps.58,summary.laps.59,summary.laps.60",
+  "verificados": 18,
+  "modelo_whisper": "large-v3"
+ }
+}

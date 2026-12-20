@@ -1,0 +1,359 @@
+//! Treinador ao vivo: avalia cada curva durante a volta e decide quando falar,
+//! conforme as preferências do piloto (à saída da curva ou antes dela na volta seguinte).
+
+use drivingai_core::{Lap, Sample};
+
+use crate::corners::{
+    Corner, CornerAdvice, Finding, advise, compare, corner_brief, detect_corners,
+};
+use crate::prefs::{CallTiming, DriverPrefs, Topic};
+use std::collections::BTreeMap;
+
+/// Perda mínima (ms) numa curva para valer a pena falar.
+pub const MIN_LOSS_MS: f32 = 80.0;
+/// Antecedência (m) do aviso "antes da curva", contada a partir do início da travagem.
+pub const BEFORE_CORNER_M: f32 = 350.0;
+
+/// Condições da pista. Cada uma tem a sua volta de referência: nunca se compara uma volta à
+/// chuva com uma volta em seco.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+pub enum Condition {
+    /// Seco com a pista a 35 °C ou mais.
+    DryHot,
+    #[default]
+    Dry,
+    LightRain,
+    HeavyRain,
+}
+
+/// Temperatura da pista (°C) a partir da qual o seco conta como "quente".
+/// ⚠️ Valor inicial por confirmar com dados reais do jogo.
+pub const HOT_TRACK_C: i8 = 35;
+
+impl Condition {
+    /// A partir do tempo do F1 25 (0 limpo, 1 pouco nublado, 2 nublado, 3 chuva fraca,
+    /// 4 chuva forte, 5 tempestade) e da temperatura da pista.
+    pub fn from_f1(weather: u8, track_temp_c: i8) -> Self {
+        match weather {
+            3 => Condition::LightRain,
+            4 | 5 => Condition::HeavyRain,
+            _ if track_temp_c >= HOT_TRACK_C => Condition::DryHot,
+            _ => Condition::Dry,
+        }
+    }
+
+    pub fn is_wet(self) -> bool {
+        matches!(self, Condition::LightRain | Condition::HeavyRain)
+    }
+}
+
+/// Uma mensagem pronta para o árbitro (passo 6) pôr na fila do rádio.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Call {
+    pub corner: u8,
+    pub topic: Topic,
+    pub loss_ms: f32,
+    pub text: String,
+}
+
+#[derive(Debug, Default)]
+pub struct LiveCoach {
+    condition: Condition,
+    reference: Option<Lap>,
+    corners: Vec<Corner>,
+    /// Referências das outras condições, guardadas para quando o tempo voltar.
+    others: BTreeMap<Condition, (Lap, Vec<Corner>)>,
+    /// Próxima curva a avaliar na volta em curso.
+    next: usize,
+    /// Conselhos guardados para dizer antes da curva, na volta seguinte.
+    pending_before: Vec<CornerAdvice>,
+    /// Conselhos "antes da curva" já ditos nesta volta (por índice de curva).
+    said_before: Vec<bool>,
+    calls_this_lap: usize,
+}
+
+impl LiveCoach {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn condition(&self) -> Condition {
+        self.condition
+    }
+
+    /// As condições mudaram (ex.: começou a chover): troca para a referência dessa condição.
+    /// Devolve `true` se mudou; sem referência para a nova condição, fica sem conselhos de
+    /// curva até haver uma volta boa nessas condições.
+    pub fn set_condition(&mut self, c: Condition) -> bool {
+        if c == self.condition {
+            return false;
+        }
+        if let Some(r) = self.reference.take() {
+            self.others
+                .insert(self.condition, (r, std::mem::take(&mut self.corners)));
+        }
+        self.condition = c;
+        let (r, corners) = self
+            .others
+            .remove(&c)
+            .map_or((None, Vec::new()), |(r, k)| (Some(r), k));
+        self.reference = r;
+        self.corners = corners;
+        self.next = 0;
+        self.pending_before.clear();
+        self.said_before = vec![false; self.corners.len()];
+        true
+    }
+
+    pub fn reference(&self) -> Option<&Lap> {
+        self.reference.as_ref()
+    }
+
+    pub fn corners(&self) -> &[Corner] {
+        &self.corners
+    }
+
+    /// Um flashback apagou as voltas com número `>= n`: esquece as referências que eram
+    /// dessas voltas (nesta condição e nas outras). Devolve `true` se a referência atual
+    /// foi esquecida (fica sem conselhos de curva até haver outra).
+    pub fn forget_laps_from(&mut self, n: u8) -> bool {
+        let gone = |l: &Lap| l.number.wrapping_sub(n) < 100;
+        self.others.retain(|_, (r, _)| !gone(r));
+        if !self.reference.as_ref().is_some_and(gone) {
+            return false;
+        }
+        self.reference = None;
+        self.corners.clear();
+        self.said_before.clear();
+        self.pending_before.clear();
+        self.next = 0;
+        self.calls_this_lap = 0;
+        true
+    }
+
+    /// Depois de um flashback para `d` metros da volta (às vezes da volta anterior, com as
+    /// amostras dela recuperadas): as curvas que já ficaram para trás não voltam a ser
+    /// avaliadas, as janelas "antes da curva" já passadas não voltam a falar, e o limite de
+    /// conselhos da volta conta os `calls_made` que ficaram (os desfeitos já não contam).
+    pub fn resume_at(&mut self, d: f32, calls_made: usize) {
+        self.next = self
+            .corners
+            .iter()
+            .position(|c| c.window_m.1 > d)
+            .unwrap_or(self.corners.len());
+        let len = self.reference.as_ref().map_or(0.0, |r| r.track_length_m);
+        self.said_before = self
+            .corners
+            .iter()
+            .map(|c| d >= before_window(c, len).1)
+            .collect();
+        self.calls_this_lap = calls_made;
+    }
+
+    /// Usa esta volta como referência (melhor volta ou volta-alvo).
+    pub fn set_reference(&mut self, lap: Lap) -> bool {
+        self.install(lap, false)
+    }
+
+    fn install(&mut self, lap: Lap, keep_pending: bool) -> bool {
+        if !lap.usable() {
+            return false;
+        }
+        self.corners = detect_corners(&lap);
+        self.reference = Some(lap);
+        self.said_before = vec![false; self.corners.len()];
+        self.next = 0;
+        self.calls_this_lap = 0;
+        if keep_pending {
+            let n = self.corners.len();
+            self.pending_before.retain(|a| usize::from(a.corner) <= n);
+        } else {
+            self.pending_before.clear();
+        }
+        true
+    }
+
+    /// Briefing antes de sair: placa, mudança e velocidade de cada curva.
+    pub fn briefing(&self) -> Vec<String> {
+        self.corners.iter().map(corner_brief).collect()
+    }
+
+    /// Fim de volta: atualiza a referência se for a melhor e devolve o resumo da volta
+    /// (as curvas onde mais se perdeu), já filtrado pelas preferências.
+    pub fn on_lap_closed(&mut self, lap: &Lap, prefs: &DriverPrefs) -> Vec<Call> {
+        // Curvas que ficaram por avaliar durante a volta (ex.: a última antes da meta).
+        if prefs.timing == CallTiming::BeforeCorner
+            && let Some(r) = &self.reference
+        {
+            for c in self.corners.iter().skip(self.next) {
+                if let Some(a) = advise(lap.samples(), r, c, MIN_LOSS_MS) {
+                    self.pending_before.retain(|p| p.corner != a.corner);
+                    self.pending_before.push(before_phrase(a));
+                }
+            }
+        }
+        self.next = 0;
+        self.calls_this_lap = 0;
+        self.said_before.iter_mut().for_each(|s| *s = false);
+        let summary = match &self.reference {
+            Some(r) if r.number != lap.number || r.time_ms != lap.time_ms => {
+                compare(lap, r, &self.corners, MIN_LOSS_MS)
+            }
+            _ => Vec::new(),
+        };
+        let better = lap.usable()
+            && self
+                .reference
+                .as_ref()
+                .is_none_or(|r| lap.time_ms < r.time_ms);
+        if better {
+            self.install(lap.clone(), true);
+        }
+        summary
+            .into_iter()
+            .filter_map(|a| to_call(a, prefs))
+            .take(prefs.max_corner_calls_per_lap())
+            .collect()
+    }
+
+    /// Durante a volta, com as amostras até agora. Devolve o que dizer neste momento.
+    pub fn on_progress(&mut self, samples: &[Sample], prefs: &DriverPrefs) -> Vec<Call> {
+        let (Some(reference), Some(now)) = (&self.reference, samples.last()) else {
+            return Vec::new();
+        };
+        let d = now.distance_m;
+        // Flashback: volta para trás nas curvas já avaliadas.
+        while self.next > 0
+            && self
+                .corners
+                .get(self.next - 1)
+                .is_some_and(|c| d < c.window_m.1)
+        {
+            self.next -= 1;
+        }
+        self.next = self.next.min(self.corners.len());
+        let len = reference.track_length_m;
+        let mut out = Vec::new();
+
+        // Antes da curva: o que ficou guardado da volta anterior.
+        if prefs.timing == CallTiming::BeforeCorner {
+            for (i, c) in self.corners.iter().enumerate() {
+                let (from, to) = before_window(c, len);
+                if self.said_before.get(i).copied().unwrap_or(true) || !(from..to).contains(&d) {
+                    continue;
+                }
+                self.said_before[i] = true;
+                if let Some(pos) = self
+                    .pending_before
+                    .iter()
+                    .position(|a| a.corner == c.number)
+                {
+                    let a = self.pending_before.remove(pos);
+                    if self.calls_this_lap < prefs.max_corner_calls_per_lap()
+                        && let Some(call) = to_call(a, prefs)
+                    {
+                        self.calls_this_lap += 1;
+                        out.push(call);
+                    }
+                }
+            }
+        }
+
+        // À saída da curva: avalia cada curva que acabou de passar.
+        while let Some(c) = self.corners.get(self.next) {
+            if d < c.window_m.1 {
+                break;
+            }
+            self.next += 1;
+            let Some(a) = advise(samples, reference, c, MIN_LOSS_MS) else {
+                continue;
+            };
+            match prefs.timing {
+                CallTiming::AfterCorner => {
+                    if self.calls_this_lap < prefs.max_corner_calls_per_lap()
+                        && let Some(call) = to_call(a, prefs)
+                    {
+                        self.calls_this_lap += 1;
+                        out.push(call);
+                    }
+                }
+                CallTiming::BeforeCorner => {
+                    self.pending_before.retain(|p| p.corner != a.corner);
+                    self.pending_before.push(before_phrase(a));
+                }
+            }
+        }
+        out
+    }
+}
+
+/// Onde dizer o aviso "antes da curva" (m na volta). Para curvas logo a seguir à meta,
+/// o aviso é dito no fim da volta anterior.
+fn before_window(c: &Corner, len: f32) -> (f32, f32) {
+    let from = c.brake_m - BEFORE_CORNER_M;
+    let to = c.brake_m - 100.0;
+    if to >= 50.0 {
+        (from.max(0.0), to)
+    } else {
+        (len + from, len)
+    }
+}
+
+/// Tema de um problema.
+fn topic_of(f: Option<&Finding>) -> Topic {
+    match f {
+        Some(Finding::BrakesEarly { .. }) | Some(Finding::BrakesLate { .. }) => Topic::Braking,
+        Some(Finding::SlowApex { .. }) => Topic::CornerSpeed,
+        Some(Finding::LateThrottle { .. }) => Topic::Throttle,
+        Some(Finding::Gear { .. }) => Topic::Gears,
+        None => Topic::CornerSpeed,
+    }
+}
+
+/// O primeiro problema da curva que o modo de condução quer e cujo tema o piloto não
+/// silenciou.
+fn to_call(a: CornerAdvice, prefs: &DriverPrefs) -> Option<Call> {
+    if a.loss_ms < prefs.mode.min_loss_ms() {
+        return None;
+    }
+    if a.findings.is_empty() {
+        let topic = topic_of(None);
+        return (!prefs.is_muted(topic)).then_some(Call {
+            corner: a.corner,
+            topic,
+            loss_ms: a.loss_ms,
+            text: a.message,
+        });
+    }
+    let (i, topic) = a
+        .findings
+        .iter()
+        .enumerate()
+        .find(|(_, f)| prefs.mode.wants(f) && !prefs.is_muted(topic_of(Some(f))))
+        .map(|(i, f)| (i, topic_of(Some(f))))?;
+    Some(Call {
+        corner: a.corner,
+        topic,
+        loss_ms: a.loss_ms,
+        text: a.messages.get(i).cloned().unwrap_or(a.message),
+    })
+}
+
+/// "Curva 1: estás a travar…" passa a "Na curva 1, …" para ser dito antes de lá chegar.
+pub(crate) fn before_phrase(mut a: CornerAdvice) -> CornerAdvice {
+    let prefix = format!("Curva {}: ", a.corner);
+    let n = a.corner;
+    let convert = |m: &str| match m.strip_prefix(&prefix) {
+        Some(rest) => format!(
+            "A seguir, curva {n}: {}",
+            rest.replacen("estás a travar", "da última vez travaste", 1)
+        ),
+        None => m.to_string(),
+    };
+    a.message = convert(&a.message);
+    a.messages = a.messages.iter().map(|m| convert(m)).collect();
+    a
+}
+
+#[cfg(test)]
+mod tests;

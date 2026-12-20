@@ -1,0 +1,407 @@
+{
+  "meta": {
+    "title": "LapsMate — your race engineer",
+    "description": "A race engineer that talks to you on the straights and tells you where you lose time. For sim racing."
+  },
+  "nav": {
+    "toDark": "Switch to dark theme",
+    "toLight": "Switch to light theme",
+    "language": "Language",
+    "conta": "My account",
+    "entrar": "Sign in"
+  },
+  "hero": {
+    "title": "Talks to you on the straights. Tells you where you lose time.",
+    "subtitle": "LapsMate listens to the game's telemetry and, like a real engineer, tells you over the radio what to change at each corner — so you never take your eyes off the track.",
+    "cta": "Coming soon",
+    "assinatura": "Your race engineer. By voice.",
+    "radio": {
+      "etiqueta": "Radio · example",
+      "frase": "Turn 3: you're braking at the 100 board. Brake at the 50.",
+      "nota": "On track you hear short lines like this one, on the straights.",
+      "abre": "“",
+      "fecha": "”"
+    }
+  },
+  "features": [
+    {
+      "title": "One voice, at the right moment",
+      "text": "By default it talks on the straights, not mid-corner. Press your wheel button and it goes quiet."
+    },
+    {
+      "title": "Where you lose time, corner by corner",
+      "text": "It compares every lap with your best and shows, corner by corner, where you gain and where you lose time."
+    },
+    {
+      "title": "Alongside the game",
+      "text": "It runs alongside the game and reads only the official telemetry the game publishes."
+    }
+  ],
+  "footer": {
+    "compat": "Compatible with EA SPORTS F1® 25 (2026 Season Pack). More games coming soon.",
+    "disclaimer": "LapsMate is not affiliated with, sponsored by or endorsed by Electronic Arts, Codemasters, the Formula One group or the FIA. Trademarks belong to their owners."
+  },
+  "notFound": {
+    "title": "This page doesn't exist",
+    "text": "It may have moved, or the address has a typo.",
+    "back": "Back to the home page"
+  },
+  "conta": {
+    "indisponivel": "Accounts aren't open yet. Check back soon.",
+    "entrar": {
+      "titulo": "Sign in",
+      "texto": "Enter your email and we'll send you a link to sign in. No password.",
+      "email": "Email",
+      "enviar": "Send link",
+      "enviado": "If there's an account with this email, we've sent you a link. Check your inbox (and spam).",
+      "erroEmail": "That email doesn't look right.",
+      "erroLink": "That link is no longer valid. Ask for a new one.",
+      "continuarTexto": "Press Continue to sign in to your account.",
+      "continuar": "Continue",
+      "semConta": "Don't have an account yet?",
+      "criar": "Create account"
+    },
+    "ligar": {
+      "titulo": "Link your PC to your account",
+      "texto": "Enter the code showing in your LapsMate app right now.",
+      "codigo": "Code",
+      "continuar": "Continue",
+      "aviso": "You're about to link a PC to your account. Only confirm if this code is showing right now in YOUR LapsMate app. If someone asked you to enter a code, don't confirm.",
+      "pedido": "Requested {quando}.",
+      "versaoDesconhecida": "unknown version",
+      "confirmar": "Yes, it's my PC",
+      "cancelar": "No, cancel",
+      "ok": "PC linked. You can go back to the app.",
+      "invalido": "That code doesn't exist or has expired. Check the code in the app and try again.",
+      "limite": "Too many attempts. Wait an hour and try again.",
+      "precisa2fa": "Your account uses two-step verification: complete it first.",
+      "erro": "Something went wrong. Try again.",
+      "sessaoComo": "Signed in as {email}.",
+      "pais": "Request country: {pais}.",
+      "versao": "LapsMate app {versao}.",
+      "sessao": "Your session has ended.",
+      "entrar": "Sign in again",
+      "verificar2fa": "Verify now"
+    },
+    "doisPassos": {
+      "titulo": "Two-step verification",
+      "texto": "Open your authenticator app and enter the 6-digit code.",
+      "codigo": "Code",
+      "verificar": "Verify",
+      "erroCodigo": "That code is incorrect or has expired. Enter the current code.",
+      "semTotp": "This account has no authenticator app. Contact us to link your PC."
+    },
+    "pcs": {
+      "titulo": "My PCs",
+      "texto": "The PCs where the LapsMate app is linked to your account. If you don't recognise one, unlink it.",
+      "nenhum": "You haven't linked any PCs yet.",
+      "pc": "Linked on {data}",
+      "desligar": "Unlink",
+      "desligado": "PC unlinked.",
+      "erro": "Couldn't unlink. Try again.",
+      "nota": "An unlinked PC stops being able to send data within an hour at most.",
+      "verPcs": "See my PCs",
+      "desligarEste": "Unlink the PC linked on {data}",
+      "erroLista": "Couldn't show your PCs. Try again."
+    },
+    "sessoes": {
+      "titulo": "My sessions",
+      "nenhuma": "No sessions yet. Link the app to your account and drive: your laps arrive here after each session.",
+      "erro": "Couldn't show your sessions. Try again.",
+      "quando": "Received",
+      "pista": "Track",
+      "tipo": "Session",
+      "voltas": "Laps",
+      "melhor": "Best lap",
+      "voltasValidas": "{validas} of {total} valid",
+      "pistaId": "Track no. {id}",
+      "pistaDesconhecida": "Unknown track",
+      "nota": "The date is when the session reached the cloud. Track names are coming soon. The best lap only counts valid laps with the game's official time.",
+      "tipos": {
+        "treino": "Practice",
+        "qualificacao": "Qualifying",
+        "sprint": "Sprint",
+        "corrida": "Race",
+        "contra-relogio": "Time trial"
+      },
+      "voltar": "← All sessions",
+      "semVoltas": "This session has no laps in the cloud yet.",
+      "volta": "Lap",
+      "tempo": "Time",
+      "paraMelhor": "Gap to best",
+      "estado": "Status",
+      "aMelhor": "Best",
+      "valida": "Valid",
+      "invalida": "Invalid (deleted by the game)",
+      "semTempo": "No official time",
+      "notaDetalhe": "Only valid laps with the game's official time count. Corners are numbered in lap order.",
+      "curvas": {
+        "titulo": "Corner by corner",
+        "texto": "Time gained (−) or lost (+) through each corner (from braking to exit), against the same corner on the reference lap the engineer was using at the time (the best valid lap in the same conditions).",
+        "volta": "Lap",
+        "curva": "T{n}",
+        "ganhou": "gained time",
+        "perdeu": "lost time",
+        "igual": "level",
+        "curvaLonga": "Turn {n}"
+      },
+      "microsetores": {
+        "titulo": "Mini-sectors",
+        "texto": "The track is split into {n} equal sections from the start/finish line. The “Best” row shows the best time for each section this session; each lap shows how far behind it you were (0.000 in purple is the best).",
+        "ideal": "Ideal lap",
+        "idealTexto": "The sum of your best mini-sectors: {d} compared with your best lap that has mini-sector times.",
+        "melhor": "Best",
+        "volta": "Lap",
+        "micro": "{n}",
+        "microLongo": "Mini-sector {n}",
+        "eMelhor": "the best",
+        "atras": "behind the best"
+      },
+      "mapa": {
+        "titulo": "Track map",
+        "texto": "Drawn from the car positions the game sends, on lap {volta}. Turns use the same numbering as the corner-by-corner table.",
+        "partida": "Start/finish line",
+        "curvaLonga": "Turn {n}",
+        "descricao": "Track map drawn on lap {volta}, with {n} numbered turns."
+      },
+      "todas": "All",
+      "resumo": {
+        "sessoes": "Sessions",
+        "voltas": "Laps",
+        "validas": "Valid laps",
+        "limite": "Figures from your last 50 sessions."
+      },
+      "filtroTipo": "Session type"
+    },
+    "nav": {
+      "rotulo": "My account",
+      "sessoes": "Sessions",
+      "progresso": "Progress",
+      "desafios": "Challenges",
+      "equipa": "Team",
+      "licenca": "Licence",
+      "pcs": "PCs",
+      "ligar": "Link a PC"
+    },
+    "progresso": {
+      "titulo": "My progress",
+      "texto": "For each track, your best lap in the most recent period you drove there, compared with the period before.",
+      "periodoRotulo": "Period",
+      "periodos": {
+        "week": "Week",
+        "month": "Month",
+        "year": "Year"
+      },
+      "erro": "We couldn't show your progress. Please try again.",
+      "nenhum": "No valid laps in the cloud yet. Link the app to your account and drive: your progress will show here.",
+      "pista": "Track",
+      "condicao": "Conditions",
+      "periodo": "Period",
+      "melhor": "Best lap",
+      "face": "Change vs previous",
+      "voltas": "Laps",
+      "consistencia": "Consistency",
+      "semanaDe": "Week of {data}",
+      "vs": "previous: {periodo}",
+      "primeiro": "first period",
+      "maisRapido": "faster",
+      "maisLento": "slower",
+      "igual": "same",
+      "condicoes": {
+        "seco": "Dry",
+        "seco-quente": "Dry and hot",
+        "chuva-fraca": "Light rain",
+        "chuva-forte": "Heavy rain",
+        "desconhecida": "Unknown"
+      },
+      "nota": "Only valid laps with the game's official time. Consistency from 0 to 100 (100 = every lap the same), with 3 laps or more. Weeks run Monday to Sunday, in UTC.",
+      "carro": "Car",
+      "atrasado": "Showing the summaries we already had: your latest laps may not be in yet.",
+      "resumo": {
+        "pistas": "Tracks",
+        "voltas": "Laps",
+        "melhoraste": "Where you improved"
+      }
+    },
+    "equipa": {
+      "titulo": "My team",
+      "texto": "For each track, teammates ranked by their best lap in the period. For each teammate, only laps set since you've both been on the team count.",
+      "equipaRotulo": "Team",
+      "periodos": {
+        "week": "This week",
+        "month": "This month",
+        "year": "This year"
+      },
+      "erro": "We couldn't show your team. Please try again.",
+      "semEquipa": "You're not in a team yet. Teams come with the Team plan.",
+      "nenhum": "Nobody on the team has valid laps in this period yet ({periodo}).",
+      "posicao": "Pos.",
+      "piloto": "Driver",
+      "melhor": "Best lap",
+      "atras": "Gap to P1",
+      "voltas": "Laps",
+      "tu": "you",
+      "nota": "Only valid laps with the game's official time. Periods in UTC (weeks run Monday to Sunday); each session's date is when it reached the cloud. The average counts valid laps within 107% of each driver's best (a very slow lap, for example with a spin, doesn't count).",
+      "incompleta": "The list is too long to show in full: pick a shorter period.",
+      "media": "Average"
+    },
+    "licenca": {
+      "titulo": "My licence",
+      "erro": "We couldn't show your licence. Please try again.",
+      "semLicenca": "You don't have a licence yet: you start at Kart level. We're still building the calculation from the races you record.",
+      "nivelAtual": "Your level",
+      "pontos": "Points",
+      "seguranca": "Safety",
+      "ritmo": "Pace",
+      "consistencia": "Consistency",
+      "corridasLimpas": "Clean races",
+      "semDados": "no data yet",
+      "paraSubir": "For the next level ({nivel}):",
+      "faltaPontos": "{n} more points",
+      "faltaSeguranca": "safety {min} needed (you have {tens})",
+      "faltaKm": "more race kilometres needed to measure safety",
+      "faltaCorridas": "{n} more clean races",
+      "quaseLa": "you already meet the requirements: the server updates your level",
+      "topo": "You're at the top of the ladder.",
+      "escada": "The ladder",
+      "nivel": "Level",
+      "segurancaMin": "Minimum safety",
+      "tuEstas": "you're here",
+      "niveis": {
+        "kart": "Kart",
+        "iniciacao": "Novice",
+        "nacional": "National",
+        "internacional-c": "International C",
+        "internacional-b": "International B",
+        "internacional-a": "International A",
+        "elite": "Elite Licence"
+      },
+      "nota": "Provisional values: points and requirements will be fine-tuned during the beta. Your licence is private: only you can see it. Only what you record with LapsMate counts.",
+      "faltaPontosUm": "1 more point",
+      "faltaCorridasUm": "1 more clean race"
+    },
+    "desafios": {
+      "titulo": "Challenges",
+      "texto": "Where you have the most room to improve: for each track, the gap from your best lap to your ideal lap and the turn where you lose the most.",
+      "erro": "We couldn't show your challenges. Please try again.",
+      "nenhum": "Not enough laps from the last 90 days yet. Drive with the app linked to your account and your challenges will show here.",
+      "maiorEspaco": "Where you can gain the most",
+      "frase": "{pista}: you're {s} s off your ideal lap.",
+      "fraseCurva": "In your most recent session, you lost the most at Turn {n} (median {s} s per lap).",
+      "pista": "Track",
+      "condicao": "Conditions",
+      "melhor": "Best lap",
+      "ideal": "Ideal lap",
+      "margem": "Gap",
+      "curva": "Where you lose the most",
+      "curvaPerda": "Turn {n} ({s})",
+      "voltas": "Laps",
+      "nota": "Last 90 days. Ideal lap: the sum of your best measured mini-sectors (never above your best lap). The turn where you lose the most comes from your most recent session with at least 3 measured laps there: the median against your best lap in that session up to that point (turn numbering changes from session to session; click to see the session and the map). Only valid laps with the game's official time.",
+      "carro": "Car"
+    },
+    "registo": {
+      "titulo": "Create account",
+      "texto": "Enter your email and we'll send you a link to continue. No password.",
+      "jaTens": "Already have an account?",
+      "feito": "Your account has been created.",
+      "textoPerfil": "We still need your profile and address. The address is required and is never public.",
+      "email": {
+        "email": "Email",
+        "enviar": "Send link",
+        "enviado": "We've sent you a link. Check your inbox (and spam).",
+        "erroEmail": "That email doesn't look valid."
+      },
+      "form": {
+        "perfil": "Your profile",
+        "morada": "Address",
+        "campos": {
+          "nome": "First name",
+          "apelido": "Surname",
+          "data_nascimento": "Date of birth",
+          "nome_publico": "Public name",
+          "rua": "Street",
+          "numero": "House number",
+          "complemento": "Flat, floor…",
+          "codigo_postal": "Postcode",
+          "localidade": "Town or city",
+          "regiao": "County or region",
+          "pais": "Country"
+        },
+        "ajudaNomePublico": "The name other drivers see: 3 to 24 characters: letters A–Z (no accents), numbers, _ . or -.",
+        "opcional": "optional",
+        "escolher": "Choose…",
+        "enviar": "Create account",
+        "erros": {
+          "campo": "Check this field:",
+          "morada": "We couldn't accept this address. Check the postcode and town.",
+          "nome": "That public name is already taken. Choose another.",
+          "jaRegistado": "This account is already registered.",
+          "muitas": "Too many attempts. Try again in a little while.",
+          "pais": "We're not available in that country yet.",
+          "sessao": "Your session has ended. Sign in again.",
+          "erro": "We couldn't create the account. Please try again."
+        }
+      }
+    },
+    "protecao": {
+      "verificacao": "Security check",
+      "erroCaptcha": "The security check isn't done yet. Wait for the tick to appear and try again.",
+      "muitas": "You've asked for too many links in a row. Wait a little and try again."
+    }
+  },
+  "painel": {
+    "titulo": "Where do you want to go?",
+    "procurar": "Search for a page…",
+    "procurarRotulo": "Search pages",
+    "atalho": "Press / to search",
+    "semResultados": "No page matches “{q}”.",
+    "hub": "Hub",
+    "voltarHub": "Back to Hub",
+    "esconderLateral": "Hide the sidebar",
+    "mostrarLateral": "Show the sidebar",
+    "avisos": "Notifications",
+    "semAvisos": "No new notifications.",
+    "ola": "Hi, {nome}!",
+    "menuConta": "Account menu",
+    "sair": "Sign out",
+    "emBreve": "coming soon",
+    "grupoPiloto": "My LapsMate",
+    "grupoAdmin": "Super Admin",
+    "saltar": "Skip to content",
+    "modulos": {
+      "sessoes": "Sessions",
+      "licenca": "Licence",
+      "equipa": "Team",
+      "pcs": "My PCs",
+      "admin": "Super Admin"
+    },
+    "paginas": {
+      "sessoes": "All sessions",
+      "progresso": "Progress",
+      "desafios": "Challenges",
+      "licenca": "My licence",
+      "equipa": "Team",
+      "pcs": "My PCs",
+      "ligar": "Link a PC",
+      "voz": "Voice",
+      "relatorios": "Reports",
+      "paises": "Countries",
+      "utilizadores": "Users",
+      "pagamentos": "Payments"
+    },
+    "planos": {
+      "gratis": "Free plan",
+      "pro": "Pro plan",
+      "equipa": "Team plan"
+    },
+    "olaSemNome": "Hi!",
+    "resultadosUm": "1 page found.",
+    "resultadosN": "{n} pages found.",
+    "avisosTipos": {
+      "licenca_nivel": "You moved up to {nivel}.",
+      "pc_ligado": "A new PC was linked to your account.",
+      "equipa_entrou": "{nome} joined your team."
+    },
+    "novo": "New"
+  }
+}

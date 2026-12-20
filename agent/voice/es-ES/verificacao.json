@@ -1,0 +1,10 @@
+{
+ "modelo_whisper": "large-v3",
+ "verificados": 646,
+ "suspeitos": {},
+ "ultima_parcial": {
+  "ids": "time.sec.2",
+  "verificados": 1,
+  "modelo_whisper": "large-v3"
+ }
+}

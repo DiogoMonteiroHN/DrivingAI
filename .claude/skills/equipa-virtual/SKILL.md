@@ -38,9 +38,12 @@ Como numa equipa real de F1: **só o engenheiro de corrida fala com o piloto**. 
 - Depois da sessão, o mesmo engenheiro de corrida conversa com o piloto no site (voz ou texto), com acesso só de leitura aos dados da sessão e às conclusões dos especialistas (ver `docs/PLANO.md` §4.8).
 - Ordem do debrief: engenheiro resume → piloto conta o que sentiu → decisões (setup, programa de treino, alvo), guardadas para o próximo briefing.
 
+## Transcrição
+- Cada sessão guarda a transcrição (mensagens do engenheiro, perguntas/respostas do piloto, debrief). Ao responder a uma pergunta, o engenheiro usa a transcrição da sessão atual e das anteriores do mesmo fim de semana como contexto.
+
 ## Contrato
 - Cada especialista produz `Mensagem { prioridade, urgência, validade_ate (distância/tempo), texto_curto, dados }` — nunca fala diretamente.
-- O engenheiro de corrida escolhe: no máximo uma mensagem de cada vez, nas retas; segurança (spotter, bandeiras, dano) passa à frente de tudo; descarta mensagens expiradas.
+- O engenheiro de corrida escolhe: no máximo uma mensagem de cada vez, por defeito nas retas (o piloto pode escolher ouvir também nas curvas); segurança (spotter, bandeiras, dano) passa à frente de tudo; descarta mensagens expiradas.
 - Os especialistas de tempo real não podem bloquear à espera da cloud.
 - **Ecrã ao vivo (localhost):** o foco é onde ganhas/perdes, microsetores, volta ideal e alvo. A equipa fica num painel **fechado por defeito** ("Ver equipa"), uma linha por especialista com estado (verde/amarelo) e a última observação — sem distrair.
 - **Análise na cloud:** secção "A tua equipa" com o resumo de cada especialista na sessão; cada um pode ter o seu separador (Pneus, Estratégia, Regras…).

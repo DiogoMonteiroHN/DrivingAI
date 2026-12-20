@@ -1,0 +1,18 @@
+[workspace]
+resolver = "3"
+# A app Tauri (janela + bandeja) é um projeto à parte: compila só quando é preciso.
+exclude = ["app"]
+members = ["crates/telemetry-f1", "crates/core", "crates/engineer", "crates/live", "crates/recording", "crates/gravador", "crates/session", "crates/pipeline", "crates/voice", "crates/diag", "crates/syscheck", "crates/update", "crates/audio", "crates/tts", "crates/lapfile", "crates/cloud"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license-file = "../LICENSE.md"
+repository = "https://github.com/DiogoMonteiroHN/DrivingAI"
+rust-version = "1.88"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

@@ -1,0 +1,15 @@
+[package]
+name = "drivingai-engineer"
+description = "Motor de regras, equipa virtual e árbitro de mensagens do engenheiro de corrida."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+drivingai-core = { path = "../core" }

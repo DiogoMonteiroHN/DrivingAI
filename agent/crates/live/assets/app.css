@@ -1,0 +1,26 @@
+/* Pouca luz azul: grafite quente no escuro, papel no claro. Sem animações nem sombras (sem GPU). */
+:root{--bg:#2A2724;--sf:#322F2B;--ln:#47423B;--tx:#F4EFE6;--t2:#D9D1C4;--t3:#AFA698;--pu:#B77CF2;--gr:#5CC98B;--ye:#F0C239;--re:#EE6A52;--off:#47423B}
+:root.light{--bg:#F3EFE8;--sf:#FBF8F2;--ln:#DDD5C8;--tx:#24231F;--t2:#3F3B35;--t3:#6B645A;--pu:#7A3FC0;--gr:#1A7A43;--ye:#8A6300;--re:#C23A22;--off:#DDD5C8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--t3);display:block}
+.n{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums;font-weight:600;line-height:1}
+.big{font-size:44px}.mid{font-size:30px}.huge{font-size:88px}
+.purple{color:var(--pu)}.good{color:var(--gr)}.bad{color:var(--re)}
+.unit{color:var(--t3);font-size:14px}
+header,main,footer,.ms{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--ln)}
+.cell{padding:12px 20px;border-right:1px solid var(--ln)}
+.wide{flex:1 1 420px}
+header button{margin-left:auto;align-self:center;margin-right:16px;background:transparent;color:var(--t2);border:1px solid var(--ln);padding:8px 12px;font:inherit;cursor:pointer}
+.ms{align-items:center;gap:12px;padding:10px 20px}.ms canvas{flex:1;height:14px}
+canvas{display:block;width:100%}
+.pedals{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center;margin-top:10px}
+main{flex:1}
+footer{border-bottom:0;border-top:1px solid var(--ln);background:var(--sf);padding:12px 20px;gap:16px;align-items:center;margin-top:auto}
+#radio{font-size:18px;flex:1}
+.state{font-size:12px;color:var(--t3)}
+.map{flex:3 1 520px;min-width:0}
+.map canvas{height:420px}
+.side{flex:2 1 360px;display:flex;flex-wrap:wrap;align-content:flex-start;border-left:1px solid var(--ln)}
+.side .cell{border-bottom:1px solid var(--ln)}
+.side .wide{flex:1 1 100%}

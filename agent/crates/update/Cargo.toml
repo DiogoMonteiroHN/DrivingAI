@@ -1,0 +1,14 @@
+[package]
+name = "drivingai-update"
+description = "Regra das atualizações: só com aviso e nunca durante o jogo."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]

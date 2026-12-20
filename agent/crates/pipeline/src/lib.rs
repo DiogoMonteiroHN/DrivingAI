@@ -1,0 +1,946 @@
+//! O agente por dentro: cada pacote do jogo passa por aqui.
+//!
+//! ```text
+//! UDP do F1 25 → leitor → voltas (tracker) → treinador ao vivo → árbitro → rádio
+//!                                                    ↘ ecrã ao vivo (20–30 Hz)
+//! ```
+//! Sem threads nem rede: quem chama (o gravador, a app) decide de onde vêm os pacotes e
+//! o relógio, o que deixa testar tudo com sessões gravadas ou simuladas.
+
+use std::sync::Arc;
+
+use drivingai_core::{Lap, Sample};
+use drivingai_engineer::conditions::{Aviso, Condicoes, Previsao};
+use drivingai_engineer::{
+    Arbiter, Condition, Decision, DriverPrefs, DrivingMode, DrivingState, LiveCoach, Message,
+    Priority, PttEvent, PushToTalk, Topic, in_corner,
+};
+use drivingai_live::{LiveHub, LiveSnapshot, SectorColor, TrackMap};
+use drivingai_session::F1SessionTracker;
+use drivingai_telemetry_f1::{Event, Packet, SessionKind, buttons, parse};
+
+pub mod licenca;
+pub use licenca::{ContagemLicenca, ResumoLicenca};
+
+/// Tempo estimado de fala por carácter (ms), até haver a voz verdadeira (passo 7).
+const MS_PER_CHAR: u64 = 65;
+
+pub struct Pipeline {
+    tracker: F1SessionTracker,
+    coach: LiveCoach,
+    /// Chuva e Safety Car (avisos ditos uma vez em cada mudança).
+    conditions: Condicoes,
+    arbiter: Arbiter,
+    prefs: DriverPrefs,
+    hub: Arc<LiveHub>,
+    radio: String,
+    speaking_until_ms: u64,
+    publish_every_ms: u64,
+    last_publish_ms: Option<u64>,
+    /// Transcrição da sessão: o que o engenheiro disse, onde e sobre que curva.
+    said: Vec<Said>,
+    /// Sessão do tracker que este estado segue (muda: outra pista ou reinício).
+    generation: u32,
+    /// Condição (seco, chuva…) de cada volta fechada, para escolher outra referência
+    /// quando um flashback apaga a atual.
+    lap_condition: Vec<(u8, Condition)>,
+    /// Trajetória da volta em curso: (distância, x, z).
+    path: Vec<PathPoint>,
+    path_lap: Option<u8>,
+    /// Trajetória da volta anterior, à espera de a volta fechar.
+    prev_path: Option<(u8, Vec<PathPoint>)>,
+    pos: Option<(f32, f32)>,
+    map_lap: Option<(u8, u32)>,
+    map_version: u32,
+    /// Botão do volante para falar.
+    ptt: PushToTalk,
+    /// UDP Action (1 a 12) associada a esse botão no jogo.
+    talk_action: u8,
+    /// O modo de condução segue o tipo de sessão do jogo até o piloto escolher um.
+    mode_auto: bool,
+    session_kind: SessionKind,
+    /// O que aconteceu com o botão desde a última leitura (para a voz e a app).
+    talk_events: std::collections::VecDeque<PttEvent>,
+    /// Pista da sessão (id do jogo), do último pacote de sessão.
+    track_id: Option<i8>,
+    /// Estado do carro do piloto: (driver_status, pit_status, velocidade km/h), para saber
+    /// se está na garagem ou parado nas boxes (briefing antes de sair).
+    garagem: (Option<u8>, u8, u16),
+    /// Voltas fechadas por ler (para guardar e enviar para a cloud).
+    closed_laps: std::collections::VecDeque<ClosedLap>,
+    /// Última volta fechada, ainda à espera: um flashback para trás da meta apaga-a. Sai
+    /// quando a volta seguinte passa de [`EMIT_AFTER_M`] ou a sessão muda.
+    held_lap: Option<ClosedLap>,
+    /// As voltas da sessão quando se deu o último resumo (para não o repetir).
+    summary_key: Option<(usize, Option<(u8, u32)>)>,
+    /// Resumo pronto quando o jogo diz que a sessão acabou (antes de as voltas se perderem).
+    end_summary: Vec<String>,
+    /// Voltas que contavam quando se sugeriu a última pausa (para não insistir).
+    fatigue_at: Option<usize>,
+    /// Curvas da primeira referência da sessão: a numeração fica fixa (as referências
+    /// seguintes numeram-se por elas, pelo ápice mais próximo).
+    session_corners: Vec<drivingai_engineer::Corner>,
+    /// Contagens para a licença do piloto nesta sessão.
+    licenca: ContagemLicenca,
+    /// Resumos finais da licença por ler: (geração, contagens). Saem no fim da sessão, na
+    /// sessão nova e ao fechar a app, mesmo sem volta à espera (o que acontece depois da
+    /// última volta fechada — uma batida e abandono — também conta).
+    licenca_fim: Vec<(u32, ResumoLicenca)>,
+}
+
+/// Distância (m) na volta seguinte a partir da qual a volta fechada já não volta atrás
+/// (os flashbacks do jogo só recuam alguns segundos).
+const EMIT_AFTER_M: f32 = 800.0;
+
+/// Uma volta fechada, com o que é preciso para a guardar na cloud.
+#[derive(Debug, Clone)]
+pub struct ClosedLap {
+    /// Muda a cada sessão nova: as voltas com a mesma geração são da mesma sessão.
+    pub generation: u32,
+    pub lap: drivingai_core::Lap,
+    /// Id da pista no jogo (o nome atribui-se na cloud, confirmado).
+    pub track_id: Option<i8>,
+    pub session_kind: SessionKind,
+    pub condition: Condition,
+    /// Cada curva da referência medida nesta volta (vazio sem referência).
+    pub corners: Vec<drivingai_engineer::CornerMetric>,
+    /// O mapa da pista, se esta volta o desenhou (passou a ser a referência e as posições
+    /// do jogo cobrem a volta toda). Curvas com a mesma numeração das medidas.
+    pub map: Option<TrackMap>,
+    /// Contagens da licença da sessão até esta volta sair (a última volta da sessão leva
+    /// o resumo final: sai no fim da sessão ou quando outra começa).
+    pub licenca: ResumoLicenca,
+}
+
+/// Voltas fechadas guardadas por ler (as mais antigas saem primeiro).
+const MAX_CLOSED_LAPS: usize = 64;
+
+/// Eventos do botão guardados por ler (os mais antigos saem primeiro).
+const MAX_TALK_EVENTS: usize = 64;
+
+/// UDP Action usada por defeito para falar.
+pub const DEFAULT_TALK_ACTION: u8 = 1;
+/// Quanto tempo uma repetição pedida pelo piloto espera por uma reta (ms).
+const REPEAT_TTL_MS: u64 = 15_000;
+/// Quanto tempo um aviso de Safety Car ou bandeira pode esperar (ms): depois já não serve.
+const FLAG_TTL_MS: u64 = 10_000;
+/// Quanto tempo um aviso de chuva espera por uma reta (ms).
+const RAIN_TTL_MS: u64 = 45_000;
+
+/// Ponto da trajetória: (distância na volta, x, z).
+type PathPoint = (f32, f32, f32);
+
+/// Uma frase dita pelo engenheiro, com o sítio onde foi dita (para um flashback a apagar).
+#[derive(Debug, Clone)]
+struct Said {
+    lap: u8,
+    distance_m: f32,
+    corner: Option<u8>,
+    text: String,
+}
+
+/// Máximo de frases guardadas na transcrição de uma sessão.
+const MAX_SAID: usize = 5_000;
+
+/// `a` vem antes de `b` (números de volta, com a volta 255 → 0).
+fn lap_before(a: u8, b: u8) -> bool {
+    a != b && b.wrapping_sub(a) < 128
+}
+
+/// Máximo de pontos da trajetória por volta.
+const MAX_PATH: usize = 6_000;
+/// Distância mínima (m) entre pontos da trajetória.
+const PATH_STEP_M: f32 = 5.0;
+
+impl Pipeline {
+    pub fn new(hub: Arc<LiveHub>, prefs: DriverPrefs, hz: u32) -> Self {
+        Self {
+            tracker: F1SessionTracker::new(),
+            coach: LiveCoach::new(),
+            conditions: Condicoes::new(),
+            arbiter: Arbiter::new(),
+            prefs,
+            hub,
+            radio: String::new(),
+            speaking_until_ms: 0,
+            publish_every_ms: 1000 / u64::from(hz.clamp(5, 60)),
+            last_publish_ms: None,
+            said: Vec::new(),
+            generation: 0,
+            lap_condition: Vec::new(),
+            path: Vec::new(),
+            path_lap: None,
+            summary_key: None,
+            end_summary: Vec::new(),
+            fatigue_at: None,
+            prev_path: None,
+            pos: None,
+            map_lap: None,
+            map_version: 0,
+            ptt: PushToTalk::new(),
+            talk_action: DEFAULT_TALK_ACTION,
+            mode_auto: true,
+            session_kind: SessionKind::Unknown,
+            track_id: None,
+            garagem: (None, 0, 0),
+            closed_laps: std::collections::VecDeque::new(),
+            held_lap: None,
+            session_corners: Vec::new(),
+            licenca: ContagemLicenca::new(),
+            licenca_fim: Vec::new(),
+            talk_events: std::collections::VecDeque::new(),
+        }
+    }
+
+    /// Escolhe a UDP Action (1 a 12) do botão para falar. Fora disso, devolve `false`.
+    pub fn set_talk_action(&mut self, action: u8) -> bool {
+        if buttons::udp_action(action).is_none() {
+            return false;
+        }
+        self.talk_action = action;
+        self.ptt.reset();
+        true
+    }
+
+    /// Modo escolhido pelo piloto (`Some`) ou automático pela sessão do jogo (`None`).
+    pub fn set_driving_mode(&mut self, mode: Option<DrivingMode>) {
+        match mode {
+            Some(m) => {
+                self.mode_auto = false;
+                self.prefs.mode = m;
+            }
+            None => {
+                self.mode_auto = true;
+                self.apply_auto_mode();
+            }
+        }
+    }
+
+    pub fn mode_is_auto(&self) -> bool {
+        self.mode_auto
+    }
+
+    /// Qualificação, treinos e contra-relógio: volta no limite. Corrida: consistência.
+    fn apply_auto_mode(&mut self) {
+        if !self.mode_auto {
+            return;
+        }
+        let m = match self.session_kind {
+            SessionKind::Race => DrivingMode::Race,
+            SessionKind::Practice
+            | SessionKind::Qualifying
+            | SessionKind::SprintShootout
+            | SessionKind::TimeTrial => DrivingMode::Qualifying,
+            SessionKind::Unknown => return,
+        };
+        self.prefs.mode = m;
+    }
+
+    /// A voz sabe quanto demora a frase que começou agora (pedaços gravados): substitui a
+    /// estimativa por carácter. Limitado a 30 s (uma frase do engenheiro nunca é tão longa).
+    pub fn set_speech_duration(&mut self, now_ms: u64, duration: std::time::Duration) {
+        if self.speaking_until_ms != 0 {
+            let ms = u64::try_from(duration.as_millis())
+                .unwrap_or(u64::MAX)
+                .min(30_000);
+            self.speaking_until_ms = now_ms.saturating_add(ms.max(1));
+        }
+    }
+
+    /// Pode-se falar de coisas que não são tempo real (briefing): o carro está na garagem ou
+    /// parado nas boxes, e a voz está calada. Em pista, nunca (só frases gravadas).
+    pub fn quiet_for_briefing(&self, now_ms: u64) -> bool {
+        let (estado, boxes, kmh) = self.garagem;
+        let parado = estado == Some(0) || (boxes == 2 && kmh < 5);
+        parado && now_ms >= self.speaking_until_ms
+    }
+
+    /// A voz está a dizer um aviso crítico: um `TalkStart` não o corta.
+    pub fn saying_critical(&self) -> bool {
+        self.speaking_until_ms != 0 && self.arbiter.current_priority() == Some(Priority::Critical)
+    }
+
+    /// Voltas fechadas (já definitivas) desde a última leitura.
+    pub fn take_closed_laps(&mut self) -> Vec<ClosedLap> {
+        self.closed_laps.drain(..).collect()
+    }
+
+    /// O que aconteceu com o botão para falar desde a última chamada: começar a ouvir
+    /// (quem chama corta a voz, exceto se [`Self::saying_critical`]), fim da pergunta,
+    /// "repete", botão encravado.
+    pub fn take_talk_events(&mut self) -> Vec<PttEvent> {
+        std::mem::take(&mut self.talk_events).into()
+    }
+
+    pub fn prefs(&self) -> &DriverPrefs {
+        &self.prefs
+    }
+
+    pub fn prefs_mut(&mut self) -> &mut DriverPrefs {
+        &mut self.prefs
+    }
+
+    /// Tudo o que o engenheiro disse nesta sessão (para a transcrição; sem o que um
+    /// flashback desfez).
+    pub fn transcript(&self) -> Vec<&str> {
+        self.said.iter().map(|s| s.text.as_str()).collect()
+    }
+
+    pub fn condition(&self) -> Condition {
+        self.coach.condition()
+    }
+
+    /// A sessão em curso (muda a cada sessão nova do jogo) e a pista dela, se já se sabe.
+    pub fn track_now(&self) -> Option<(u32, i8)> {
+        self.track_id.map(|t| (self.generation, t))
+    }
+
+    /// Processa um datagrama UDP do jogo. `now_ms` é o relógio de quem chama.
+    /// Devolve o que o rádio deve dizer agora (normalmente nada ou uma mensagem).
+    pub fn on_datagram(&mut self, data: &[u8], now_ms: u64) -> Vec<Decision> {
+        let Ok(packet) = parse(data) else {
+            self.tracker.push_datagram(data);
+            return Vec::new();
+        };
+        match &packet {
+            Packet::Motion(m) => {
+                if let Some(i) = m.header.player_index() {
+                    let w = m.cars[i].world_position;
+                    if w[0].is_finite() && w[2].is_finite() {
+                        self.pos = Some((w[0], w[2]));
+                    }
+                }
+            }
+            Packet::LapData(l) => {
+                if let Some(i) = l.header.player_index() {
+                    self.track_path(l.cars[i].current_lap_num, l.cars[i].lap_distance_m);
+                    self.garagem.0 = Some(l.cars[i].driver_status);
+                    self.garagem.1 = l.cars[i].pit_status;
+                }
+            }
+            Packet::CarTelemetry(t) => {
+                if let Some(i) = t.header.player_index() {
+                    self.garagem.2 = t.cars[i].speed_kmh;
+                }
+            }
+            _ => {}
+        }
+        if let Packet::Session(s) = &packet {
+            self.coach
+                .set_condition(Condition::from_f1(s.weather, s.track_temperature));
+            self.track_id = Some(s.track_id);
+            let previsao: Vec<Previsao> = s
+                .weather_forecast
+                .iter()
+                .filter(|f| f.session_type == s.session_type)
+                .map(|f| Previsao {
+                    minutos: f.time_offset_min,
+                    tempo: f.weather,
+                })
+                .collect();
+            for aviso in
+                self.conditions
+                    .on_session(s.weather, s.safety_car_status, &previsao, now_ms)
+            {
+                let msg = match aviso {
+                    Aviso::Critico(t) => Message::new(
+                        "condicoes-bandeira",
+                        Topic::Safety,
+                        Priority::Critical,
+                        t,
+                        now_ms,
+                        FLAG_TTL_MS,
+                    ),
+                    Aviso::Importante(t) => Message::new(
+                        "condicoes-chuva",
+                        Topic::Safety,
+                        Priority::High,
+                        t,
+                        now_ms,
+                        RAIN_TTL_MS,
+                    ),
+                    Aviso::Conselho(t) => Message::new(
+                        "condicoes-conselho",
+                        Topic::Safety,
+                        Priority::Normal,
+                        t,
+                        now_ms,
+                        // Mesmo prazo do aviso: um conselho de chuva dito sozinho minutos
+                        // depois (ou depois de "a pista está a secar") já não serve.
+                        RAIN_TTL_MS,
+                    ),
+                };
+                self.arbiter.push(msg, &self.prefs);
+            }
+            let kind = SessionKind::from_f1(s.session_type);
+            if kind != self.session_kind {
+                self.session_kind = kind;
+                self.apply_auto_mode();
+            }
+        }
+        // Botão do volante (evento BUTN). Os botões antes da corrida podem vir com o ano e
+        // os números de imagem a 0 (bug do F1 25): não se usam esses campos aqui.
+        if let Packet::Event(e) = &packet
+            && let Event::Buttons { status } = e.event
+        {
+            let down = buttons::is_udp_action_pressed(status, self.talk_action);
+            if let Some(ev) = self.ptt.on_button(down, now_ms) {
+                self.on_talk(ev, now_ms);
+            }
+        }
+        if let Some(ev) = self.ptt.tick(now_ms) {
+            self.on_talk(ev, now_ms);
+        }
+        // Fim da sessão dito pelo jogo: resumo já (com as voltas ainda todas aqui).
+        if let Packet::Event(e) = &packet
+            && matches!(e.event, Event::SessionEnded)
+        {
+            self.flush_closed_laps();
+            self.end_summary = self.session_summary(true);
+        }
+        let closed = self.tracker.push(&packet).cloned();
+        if self.tracker.session_generation() != self.generation {
+            self.new_session();
+        }
+        self.licenca.on_packet(&packet);
+        if let Some(fb) = self.tracker.take_flashback() {
+            self.undo_until(fb.lap, fb.distance_m);
+        }
+        if let Some(lap) = closed {
+            // A anterior à espera (se for outra volta) já é definitiva.
+            if let Some(h) = self.held_lap.take()
+                && h.lap.number != lap.number
+            {
+                self.emit_closed(h);
+            }
+            // Medidas por curva face à referência em vigor (antes de a volta poder passar a
+            // ser a referência nova).
+            let corners = match self.coach.reference() {
+                Some(r) => {
+                    if self.session_corners.is_empty() {
+                        self.session_corners = self.coach.corners().to_vec();
+                    }
+                    let fixas = drivingai_engineer::renumber_like(
+                        &self.session_corners,
+                        self.coach.corners(),
+                    );
+                    drivingai_engineer::lap_metrics(&lap, r, &fixas)
+                }
+                None => Vec::new(),
+            };
+            self.held_lap = Some(ClosedLap {
+                generation: self.generation,
+                corners,
+                lap: lap.clone(),
+                track_id: self.track_id,
+                session_kind: self.session_kind,
+                condition: self.coach.condition(),
+                map: None,
+                licenca: ResumoLicenca::default(),
+            });
+            self.lap_condition.retain(|&(n, _)| n != lap.number);
+            self.lap_condition
+                .push((lap.number, self.coach.condition()));
+            for call in self.coach.on_lap_closed(&lap, &self.prefs) {
+                // Não repete no resumo uma curva já comentada durante a volta.
+                let already = self
+                    .said
+                    .iter()
+                    .any(|s| s.lap == lap.number && s.corner == Some(call.corner));
+                if !already {
+                    self.arbiter
+                        .push(Message::from_call(call, now_ms), &self.prefs);
+                }
+            }
+            self.maybe_update_map(&lap);
+            self.check_fatigue(now_ms);
+        }
+        if matches!(packet, Packet::LapData(_))
+            && let Some(h) = &self.held_lap
+            && let Some(last) = self.tracker.current_samples().last()
+            && last.distance_m > EMIT_AFTER_M
+            && self.tracker.current_lap() == Some(h.lap.number.wrapping_add(1))
+        {
+            let h = self.held_lap.take().expect("existe");
+            self.emit_closed(h);
+        }
+        if matches!(packet, Packet::LapData(_)) {
+            let calls = self
+                .coach
+                .on_progress(self.tracker.current_samples(), &self.prefs);
+            for call in calls {
+                self.arbiter
+                    .push(Message::from_call(call, now_ms), &self.prefs);
+            }
+        }
+
+        let d = self
+            .tracker
+            .current_samples()
+            .last()
+            .map_or(f32::NAN, |s| s.distance_m);
+        let speaking = now_ms < self.speaking_until_ms;
+        if !speaking && self.speaking_until_ms != 0 {
+            self.arbiter.finished_speaking(self.speaking_until_ms);
+            self.speaking_until_ms = 0;
+        }
+        let mut out = Vec::new();
+        if let Some(dec) = self.arbiter.poll(
+            DrivingState {
+                now_ms,
+                in_corner: in_corner(self.coach.corners(), d),
+                speaking,
+                // Botão carregado (mesmo que ainda possa ser um toque): não começa a falar.
+                driver_talking: self.ptt.blocks_engineer(),
+            },
+            &self.prefs,
+        ) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = &dec;
+            let text = m.text.clone();
+            let corner = m.key.strip_prefix("corner.").and_then(|n| n.parse().ok());
+            self.speaking_until_ms = now_ms + MS_PER_CHAR * text.chars().count() as u64;
+            if self.said.len() >= MAX_SAID {
+                self.said.drain(..MAX_SAID / 10);
+            }
+            self.said.push(Said {
+                lap: self.tracker.current_lap().unwrap_or(0),
+                distance_m: if d.is_finite() { d } else { 0.0 },
+                corner,
+                text: text.clone(),
+            });
+            self.radio = text;
+            out.push(dec);
+        }
+        if self
+            .last_publish_ms
+            .is_none_or(|t| now_ms >= t + self.publish_every_ms || now_ms < t)
+        {
+            self.last_publish_ms = Some(now_ms);
+            self.hub.publish(&self.snapshot());
+        }
+        out
+    }
+
+    fn on_talk(&mut self, ev: PttEvent, now_ms: u64) {
+        match ev {
+            PttEvent::TalkStart => {
+                // O piloto vai falar: a voz do engenheiro pára (quem chama corta o áudio),
+                // exceto um aviso crítico, que acaba de ser dito.
+                let critical = self.arbiter.current_priority() == Some(Priority::Critical);
+                if self.speaking_until_ms != 0 && !critical {
+                    self.arbiter.finished_speaking(now_ms);
+                    self.speaking_until_ms = 0;
+                }
+            }
+            PttEvent::TalkEnd { .. } => {
+                // A seguir vem a resposta à pergunta: as dicas esperam o intervalo normal.
+                self.arbiter.finished_speaking(now_ms);
+            }
+            PttEvent::Repeat => {
+                let Some(last) = self.said.last() else {
+                    // Nada para repetir (sessão nova ou tudo desfeito por um flashback).
+                    return;
+                };
+                // Pedido do piloto: não se silencia por tema, mas espera por uma reta.
+                let msg = Message::new(
+                    "repeat",
+                    Topic::Safety,
+                    Priority::High,
+                    last.text.clone(),
+                    now_ms,
+                    REPEAT_TTL_MS,
+                );
+                self.arbiter.push(msg, &self.prefs);
+            }
+            PttEvent::Stuck => {}
+        }
+        if self.talk_events.len() >= MAX_TALK_EVENTS {
+            self.talk_events.pop_front();
+        }
+        self.talk_events.push_back(ev);
+    }
+
+    /// Sessão nova (outra pista, reinício): esquece tudo o que era da anterior —
+    /// referência, curvas, mapa, rádio e transcrição.
+    fn emit_closed(&mut self, mut c: ClosedLap) {
+        c.licenca = self.licenca.resumo();
+        if self.closed_laps.len() >= MAX_CLOSED_LAPS {
+            self.closed_laps.pop_front();
+        }
+        self.closed_laps.push_back(c);
+    }
+
+    /// A volta à espera sai já (fim da sessão ou da app).
+    /// Resumo por voz (PLANO §4.18). `ended`: o jogo disse que a sessão acabou ("Sessão
+    /// terminada"); senão é um "Resumo até agora" (o jogo parou de enviar, pode ser pausa).
+    /// Só se repete se, entretanto, se fecharem mais voltas. Fica na transcrição.
+    pub fn session_summary(&mut self, ended: bool) -> Vec<String> {
+        let laps = self.tracker.laps().laps();
+        let key = (laps.len(), laps.last().map(|l| (l.number, l.time_ms)));
+        if laps.is_empty() || Some(key) == self.summary_key {
+            return Vec::new();
+        }
+        self.summary_key = Some(key);
+        let r = drivingai_engineer::session_summary(
+            laps,
+            &self.lap_condition,
+            &self.session_corners,
+            ended,
+            matches!(self.session_kind, SessionKind::Race),
+        );
+        if !r.is_empty() {
+            if self.said.len() >= MAX_SAID {
+                self.said.drain(..MAX_SAID / 10);
+            }
+            self.said.push(Said {
+                lap: self.tracker.current_lap().unwrap_or(0),
+                distance_m: 0.0,
+                corner: None,
+                text: r.join(" "),
+            });
+        }
+        r
+    }
+
+    /// Cansaço e concentração (PLANO §4.19): se as últimas voltas ficaram bem mais
+    /// irregulares, uma sugestão de pausa, com calma (prioridade baixa; como tudo o que não
+    /// é crítico, o árbitro só a diz fora das curvas, a menos que o piloto o tenha pedido).
+    /// Nunca em corrida nem em ataque/defesa (o §4.19 diz "nunca a meio de um duelo"; ainda
+    /// não há deteção de duelo). No máximo uma a cada
+    /// [`drivingai_engineer::fatigue::COOLDOWN_LAPS`] voltas.
+    fn check_fatigue(&mut self, now_ms: u64) {
+        if matches!(self.session_kind, SessionKind::Race)
+            || matches!(
+                self.prefs.mode,
+                DrivingMode::Race | DrivingMode::Attack | DrivingMode::Defend
+            )
+        {
+            return;
+        }
+        let agora = self.coach.condition();
+        let contam: Vec<&drivingai_core::Lap> = self
+            .tracker
+            .laps()
+            .laps()
+            .iter()
+            .filter(|l| l.usable() && !l.time_estimated)
+            .collect();
+        // A pausa entre sugestões conta todas as voltas (também noutra condição).
+        if self
+            .fatigue_at
+            .is_some_and(|n| contam.len() < n + drivingai_engineer::fatigue::COOLDOWN_LAPS)
+        {
+            return;
+        }
+        let laps: Vec<&drivingai_core::Lap> = contam
+            .iter()
+            .copied()
+            .filter(|l| {
+                self.lap_condition
+                    .iter()
+                    .rev()
+                    .find(|(n, _)| *n == l.number)
+                    .is_none_or(|(_, c)| *c == agora)
+            })
+            .collect();
+        if let Some(text) = drivingai_engineer::fatigue_call(&laps) {
+            self.fatigue_at = Some(contam.len());
+            self.arbiter.push(
+                Message::new(
+                    "fatigue",
+                    Topic::Fatigue,
+                    Priority::Low,
+                    text,
+                    now_ms,
+                    90_000,
+                ),
+                &self.prefs,
+            );
+        }
+    }
+
+    /// O resumo do fim da sessão, quando o jogo disse que a sessão acabou (a app diz-o).
+    pub fn take_end_summary(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.end_summary)
+    }
+
+    /// A volta à espera sai já (fim da sessão ou da app).
+    /// Também deixa pronto o resumo da licença da sessão até agora.
+    pub fn flush_closed_laps(&mut self) {
+        if let Some(h) = self.held_lap.take() {
+            self.emit_closed(h);
+        }
+        let r = self.licenca.resumo();
+        match self.licenca_fim.last_mut() {
+            Some((g, antigo)) if *g == self.generation => *antigo = r,
+            _ => {
+                if self.licenca_fim.len() >= 16 {
+                    self.licenca_fim.remove(0);
+                }
+                self.licenca_fim.push((self.generation, r));
+            }
+        }
+    }
+
+    /// Resumos finais da licença por ler (geração, contagens), da sessão mais antiga para a
+    /// mais nova. Ler depois de [`Self::take_closed_laps`]: as voltas da sessão vão primeiro.
+    pub fn take_licence_summaries(&mut self) -> Vec<(u32, ResumoLicenca)> {
+        std::mem::take(&mut self.licenca_fim)
+    }
+
+    fn new_session(&mut self) {
+        // A última volta da sessão anterior já não volta atrás.
+        self.flush_closed_laps();
+        self.licenca = ContagemLicenca::new();
+        self.session_corners.clear();
+        self.summary_key = None;
+        self.fatigue_at = None;
+        self.end_summary.clear();
+        self.generation = self.tracker.session_generation();
+        let condition = self.coach.condition();
+        self.conditions = Condicoes::new();
+        self.coach = LiveCoach::new();
+        self.coach.set_condition(condition);
+        self.arbiter.clear();
+        self.radio.clear();
+        self.speaking_until_ms = 0;
+        self.said.clear();
+        self.lap_condition.clear();
+        self.path.clear();
+        // A pista e o estado do carro voltam a ler-se da sessão nova.
+        self.track_id = None;
+        self.garagem = (None, 0, 0);
+        self.path_lap = None;
+        self.prev_path = None;
+        self.pos = None;
+        self.map_lap = None;
+        self.ptt.reset();
+        self.talk_events.clear();
+        self.hub.publish_map(&TrackMap::default());
+        self.map_version = self.map_version.wrapping_add(1);
+    }
+
+    /// Flashback para (`lap`, `distance_m`): tudo o que aconteceu depois deixa de existir.
+    fn undo_until(&mut self, lap: u8, distance_m: f32) {
+        let after = |l: u8, d: f32| lap_before(lap, l) || (l == lap && d > distance_m);
+        // Uma sugestão de pausa feita numa volta que o flashback apagou nunca chegou a ser
+        // dita: não bloqueia a próxima (as voltas do tracker já foram cortadas).
+        let contam = self
+            .tracker
+            .laps()
+            .laps()
+            .iter()
+            .filter(|l| l.usable() && !l.time_estimated)
+            .count();
+        self.fatigue_at = self.fatigue_at.filter(|&n| n < contam);
+        // Flashback para trás da meta da volta à espera: essa volta não aconteceu.
+        if self
+            .held_lap
+            .as_ref()
+            .is_some_and(|h| !lap_before(h.lap.number, lap))
+        {
+            self.held_lap = None;
+        }
+        self.path.retain(|p| p.0 <= distance_m);
+        let before = self.said.len();
+        self.said.retain(|s| !after(s.lap, s.distance_m));
+        if self.said.len() != before {
+            self.radio.clear();
+        }
+        // Nada do que estava para ser dito se diz.
+        self.arbiter.clear();
+        self.speaking_until_ms = 0;
+        // Se a referência era uma volta apagada, passa para a melhor que sobra (na mesma
+        // condição); sem nenhuma, fica sem referência até haver outra.
+        self.lap_condition.retain(|&(n, _)| lap_before(n, lap));
+        if self.coach.forget_laps_from(lap) {
+            let condition = self.coach.condition();
+            let best = self
+                .tracker
+                .laps()
+                .laps()
+                .iter()
+                .filter(|l| {
+                    l.usable()
+                        && self
+                            .lap_condition
+                            .iter()
+                            .any(|&(n, c)| n == l.number && c == condition)
+                })
+                .min_by_key(|l| l.time_ms)
+                .cloned();
+            if let Some(best) = best {
+                self.coach.set_reference(best);
+            }
+        }
+        // Retoma o treinador no ponto do flashback: nada sobre curvas já passadas.
+        let calls = self
+            .said
+            .iter()
+            .filter(|s| s.lap == lap && s.corner.is_some())
+            .count();
+        self.coach.resume_at(distance_m, calls);
+    }
+
+    /// Junta o ponto atual à trajetória da volta.
+    fn track_path(&mut self, lap: u8, d: f32) {
+        if self.path_lap != Some(lap) {
+            let back = self.prev_path.as_ref().is_some_and(|(n, _)| *n == lap);
+            if back {
+                // Flashback para a volta anterior: retoma a trajetória dela.
+                self.path = self.prev_path.take().map(|(_, p)| p).unwrap_or_default();
+            } else {
+                if let Some(prev) = self.path_lap
+                    && lap == prev.wrapping_add(1)
+                {
+                    self.prev_path = Some((prev, std::mem::take(&mut self.path)));
+                }
+                self.path.clear();
+            }
+            self.path_lap = Some(lap);
+        }
+        let (Some((x, z)), true) = (self.pos, d.is_finite() && d >= 0.0) else {
+            return;
+        };
+        if self.path.len() < MAX_PATH && self.path.last().is_none_or(|p| d >= p.0 + PATH_STEP_M) {
+            self.path.push((d, x, z));
+        }
+    }
+
+    /// Desenha o mapa a partir da volta de referência (a melhor): a primeira volta
+    /// completa e, depois, sempre que a referência muda.
+    fn maybe_update_map(&mut self, lap: &Lap) {
+        let Some(reference) = self.coach.reference() else {
+            return;
+        };
+        if reference.number != lap.number || self.map_lap == Some((lap.number, lap.time_ms)) {
+            return;
+        }
+        let Some((n, path)) = self.prev_path.take() else {
+            return;
+        };
+        let len = lap.track_length_m;
+        let covered = n == lap.number
+            && path.first().is_some_and(|p| p.0 < 80.0)
+            && path.last().is_some_and(|p| p.0 > len - 80.0);
+        if !covered {
+            return;
+        }
+        let mut points = Vec::new();
+        let mut next = f32::MIN;
+        for &(d, x, z) in &path {
+            if d >= next {
+                points.push((x, z));
+                next = d + 10.0;
+            }
+        }
+        let place = |cs: &[drivingai_engineer::Corner]| -> Vec<(u8, f32, f32)> {
+            cs.iter()
+                .filter_map(|c| {
+                    path.iter()
+                        .min_by(|a, b| (a.0 - c.apex_m).abs().total_cmp(&(b.0 - c.apex_m).abs()))
+                        .map(|p| (c.number, p.1, p.2))
+                })
+                .collect()
+        };
+        // Ao vivo: a numeração da referência atual (a mesma que a voz diz).
+        self.hub.publish_map(&TrackMap {
+            points: points.clone(),
+            corners: place(self.coach.corners()),
+        });
+        // Guardado com a volta: a numeração fixa da sessão (a das medidas por curva).
+        if self.session_corners.is_empty() {
+            self.session_corners = self.coach.corners().to_vec();
+        }
+        let fixas = drivingai_engineer::renumber_like(&self.session_corners, self.coach.corners());
+        let saved = TrackMap {
+            points,
+            corners: place(&fixas),
+        };
+        if let Some(h) = self.held_lap.as_mut()
+            && h.lap.number == lap.number
+            && h.generation == self.generation
+        {
+            h.map = Some(saved);
+        }
+        self.map_version = self.map_version.wrapping_add(1);
+        self.map_lap = Some((lap.number, lap.time_ms));
+    }
+
+    /// O instante atual para o ecrã ao vivo.
+    pub fn snapshot(&self) -> LiveSnapshot {
+        let samples = self.tracker.current_samples();
+        let last = samples.last().copied().unwrap_or_default();
+        let laps = self.tracker.laps();
+        let reference = self.coach.reference();
+        let delta_ms = reference
+            .and_then(|r| r.time_at(last.distance_m))
+            .map_or(0, |t| (last.time_ms as f32 - t).round() as i32);
+        LiveSnapshot {
+            lap: self
+                .tracker
+                .current_lap()
+                .or_else(|| laps.laps().last().map(|l| l.number.wrapping_add(1)))
+                .unwrap_or(1),
+            lap_time_ms: last.time_ms,
+            delta_ms,
+            target_ms: reference.map(|r| r.time_ms),
+            ideal_ms: laps.ideal_lap_ms().map(|t| t.round() as u32),
+            distance_m: last.distance_m,
+            track_length_m: self.tracker.track_length_m().unwrap_or(0.0),
+            speed_kmh: last.speed_kmh,
+            gear: last.gear,
+            throttle: last.throttle,
+            brake: last.brake,
+            microsectors: self.microsector_colors(samples, reference),
+            radio: self.radio.clone(),
+            pos: self.pos,
+            map_version: self.map_version,
+            listening: self.ptt.talking(),
+            mode: self.prefs.mode.label().to_string(),
+        }
+    }
+
+    /// Cores dos microsetores já completos na volta em curso.
+    fn microsector_colors(&self, samples: &[Sample], reference: Option<&Lap>) -> Vec<SectorColor> {
+        let laps = self.tracker.laps();
+        let n = laps.microsectors();
+        let (Some(len), Some(first), Some(last)) = (
+            self.tracker.track_length_m(),
+            samples.first(),
+            samples.last(),
+        ) else {
+            return Vec::new();
+        };
+        let best = laps.best_microsectors();
+        let mine_ref = reference.and_then(|r| r.microsector_times(n));
+        let step = len / n as f32;
+        let time_at = |d: f32| -> Option<f32> {
+            let i = samples.partition_point(|s| s.distance_m < d);
+            let s = samples.get(i)?;
+            Some(s.time_ms as f32)
+        };
+        let mut out = vec![SectorColor::None; n];
+        for (k, slot) in out.iter_mut().enumerate() {
+            let (a, b) = (step * k as f32, step * (k + 1) as f32);
+            if b > last.distance_m || a < first.distance_m - 1.0 {
+                continue;
+            }
+            let t0 = if k == 0 { Some(0.0) } else { time_at(a) };
+            let (Some(t0), Some(t1)) = (t0, time_at(b.min(last.distance_m))) else {
+                continue;
+            };
+            let t = t1 - t0;
+            *slot = match (&best, &mine_ref) {
+                (Some(bm), _) if t <= bm[k].0 => SectorColor::Purple,
+                (_, Some(mr)) if t <= mr[k] => SectorColor::Green,
+                (None, None) => SectorColor::None,
+                _ => SectorColor::Yellow,
+            };
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,121 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { FUSO, hasLocale, HTML_LANG, SEP_DECIMAL } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
+import { exigirConta } from "@/lib/conta";
+import { CircleCheck, Flag, Trophy } from "lucide-react";
+import { Cartao, CartaoResumo, Resumo } from "../../../_painel/blocos";
+import { escolherMapa } from "@/lib/mapa";
+import { grelhaMicrosetores } from "@/lib/microsetores";
+import { rotuloPista } from "@/lib/pistas";
+import { diferenca, idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
+import { type Medida, TabelaCurvas } from "./curvas";
+import { MapaPista } from "./mapa";
+import { GrelhaMicrosetores } from "./microsetores";
+
+type Volta = {
+  numero: number;
+  tempo_ms: number | null;
+  valida: boolean;
+  microsetores_ms: number[] | null;
+  mapa: unknown;
+  corner_metrics: Medida[];
+};
+type Sessao = { id: string; created_at: string; jogo: string; pista: string; tipo_sessao: string; laps: Volta[] };
+
+const JOGOS: Record<string, string> = { "f1-25": "F1 25", iracing: "iRacing" };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Uma sessão: as voltas, com a melhor marcada e a diferença de cada uma para ela.
+export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta/sessoes/[id]">) {
+  const { lang, id: idPedido } = await params;
+  const id = idPedido.toLowerCase();
+  if (!hasLocale(lang) || !UUID.test(id)) notFound();
+  const d = await getDictionary(lang);
+  const sep = SEP_DECIMAL[lang];
+  const t = d.conta.sessoes;
+  const conta = await exigirConta(lang, `/${lang}/conta/sessoes/${id}`);
+  if (!conta) notFound();
+  const { data, error } = await conta.supabase
+    .from("sessions")
+    .select("id, created_at, jogo, pista, tipo_sessao, laps(numero, tempo_ms, valida, microsetores_ms, mapa, corner_metrics(curva, delta_ms))")
+    .eq("id", id)
+    .eq("user_id", conta.user.id)
+    .maybeSingle();
+  if (error) {
+    return (
+      <>
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+          <p role="alert">{t.erro}</p>
+        </div>
+      </>
+    );
+  }
+  if (!data) notFound();
+  const s = data as Sessao;
+  const voltas = [...s.laps].sort((a, b) => a.numero - b.numero);
+  const melhor = melhorVolta(voltas);
+  // Empate: a melhor é a primeira a fazer o tempo (como na F1).
+  const nMelhor = voltas.find((v) => v.valida && melhor !== null && v.tempo_ms === melhor)?.numero ?? null;
+  const pid = idPista(s.pista);
+  const fmtData = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeStyle: "short", timeZone: FUSO[lang] });
+  const tipos = t.tipos as Record<string, string>;
+  return (
+    <>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+        <h1 id="titulo" className="font-titulo text-4xl font-bold">
+          {JOGOS[s.jogo] ?? s.jogo} · {pid === null ? t.pistaDesconhecida : rotuloPista(s.pista, t.pistaId, lang, s.jogo)}
+        </h1>
+        <Link href={`/${lang}/conta/sessoes`} className="inline-flex min-h-11 w-fit items-center underline">{t.voltar}</Link>
+        <p className="text-texto-2">
+          {tipos[s.tipo_sessao] ?? s.tipo_sessao} · {t.quando}: {fmtData.format(new Date(s.created_at))}
+        </p>
+        <Resumo>
+          <CartaoResumo icone={Trophy} cor="roxo" rotulo={t.melhor} valor={tempoVolta(melhor, sep)} valorNaCor />
+          <CartaoResumo icone={Flag} cor="texto-2" rotulo={t.resumo.voltas} valor={String(voltas.length)} />
+          <CartaoResumo icone={CircleCheck} cor="verde" rotulo={t.resumo.validas} valor={String(voltas.filter((v) => v.valida).length)} />
+        </Resumo>
+        {voltas.length === 0 ? (
+          <p>{t.semVoltas}</p>
+        ) : (
+          <Cartao>
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
+            <table className="w-full text-left">
+              <caption className="sr-only">{t.voltas}</caption>
+              <thead>
+                <tr className="border-b border-linha-forte text-sm text-texto-3">
+                  <th scope="col" className="p-2">{t.volta}</th>
+                  <th scope="col" className="p-2 text-right">{t.tempo}</th>
+                  <th scope="col" className="p-2 text-right">{t.paraMelhor}</th>
+                  <th scope="col" className="p-2">{t.estado}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {voltas.map((v) => {
+                  const eMelhor = v.numero === nMelhor;
+                  return (
+                    <tr key={v.numero} className="border-b border-linha">
+                      <th scope="row" className="p-2 font-normal">{v.numero}</th>
+                      <td className={`p-2 text-right font-titulo tabular-nums ${eMelhor ? "text-roxo" : ""}`}>
+                        {tempoVolta(v.tempo_ms, sep)}
+                      </td>
+                      <td className="p-2 text-right tabular-nums">{v.valida ? diferenca(v.tempo_ms, melhor, sep) : "—"}</td>
+                      <td className="p-2">
+                        {eMelhor ? t.aMelhor : v.valida ? (v.tempo_ms ? t.valida : t.semTempo) : t.invalida}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          </Cartao>
+        )}
+        <MapaPista escolhido={escolherMapa(voltas)} t={t.mapa} />
+        <GrelhaMicrosetores g={grelhaMicrosetores(voltas)} t={t.microsetores} sep={sep} />
+        <TabelaCurvas voltas={voltas.map((v) => ({ ...v, corner_metrics: v.corner_metrics ?? [] }))} t={t.curvas} sep={sep} />
+        <p className="text-sm text-texto-3">{t.notaDetalhe}</p>
+      </div>
+    </>
+  );
+}

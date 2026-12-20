@@ -1,0 +1,20 @@
+[package]
+name = "drivingai-syscheck"
+description = "Verificação do sistema antes de jogar (verde / amarelo / vermelho, com o que fazer)."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+drivingai-telemetry-f1 = { path = "../telemetry-f1" }
+sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
+
+# WebView2: lido no registo do Windows.
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"

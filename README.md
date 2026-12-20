@@ -1,9 +1,17 @@
-# LapsMate
+# DrivingAI
 
 Engenheiro de corrida com IA para sim racing: avisos de voz em tempo real enquanto conduzes, análise de cada volta na web e sugestões de setup que respeitam as regras reais da categoria (incluindo parc fermé).
 
-> Em planeamento. Nome oficial: **LapsMate** (antes "DrivingAI"; o repositório mantém o nome antigo por agora). Não afiliado à Formula One Group, FIA, EA, iRacing ou Kunos Simulazioni; os nomes dos jogos aparecem apenas para indicar compatibilidade.
+> Em planeamento. Nome do produto: **LapsMate**; o repositório e o código mantêm o nome interno DrivingAI. Não afiliado à Formula One Group, FIA, EA, iRacing ou Kunos Simulazioni; os nomes dos jogos aparecem apenas para indicar compatibilidade.
 
+## Para quem continua o trabalho
+O projeto é desenvolvido em **duas contas Claude alternadas** e o GitHub é a única fonte de verdade. Começar sempre por aqui:
+- **Progresso (passos, percentagens e histórico de PRs):** [`docs/PROGRESSO.md`](docs/PROGRESSO.md)
+- **Estado do projeto (o que está feito, em curso e a seguir):** [`docs/ESTADO.md`](docs/ESTADO.md)
+- **Forma de trabalhar (passos, testes, revisão, duas contas):** [`docs/COMO-TRABALHAMOS.md`](docs/COMO-TRABALHAMOS.md)
+- **Histórico de alterações:** [`CHANGELOG.md`](CHANGELOG.md)
+
+## Documentos
 - **Plano:** [`docs/PLANO.md`](docs/PLANO.md)
 - **Pesquisa de regulamentos:** [`docs/pesquisa/regulamentos.md`](docs/pesquisa/regulamentos.md)
 - **Maquetes:** https://claude.ai/artifact/FZXJxCrLvVSptw15LjyDnz (privadas por agora)
