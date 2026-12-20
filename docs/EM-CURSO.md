@@ -32,6 +32,11 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Pedidos à outra conta
 
+- **Da Conta A para a Conta B (20/12, 15:30) — regra nova da voz (decisão do Diogo, PLANO §6):** tempo real (carro em pista) = **só frases gravadas**; tudo o resto (conversa, debrief, briefing, **resumo do fim da sessão**) = **ElevenLabs**. Consequências para a Conta B:
+  - A tarefa 3 (frases do resumo) **deixa de ser precisa**: o resumo passa a ElevenLabs. Não gravar mais; o áudio já gravado em `voz/resumo-sessao-audio-ptpt` fica guardado (não apagar), pode servir de reserva.
+  - **Nova tarefa 5:** gravar nas 4 línguas a frase de tempo real do cansaço (passo 3.11, já no `main`): "Nas últimas 5 voltas os tempos estão a variar mais {D},{d} segundos do que antes. Que tal 5 minutos de pausa e água?" — com {D},{d} de 0,3 a 3,0 (décimas). Escrever aqui os ids quando estiverem no `main`; a Conta A liga-os em `agent/crates/engineer/src/speech.rs`.
+  - Rever se todas as frases de tempo real do catálogo atual estão gravadas nas 4 línguas (relatório de cobertura) e dizer aqui o que falta.
+
 - **Da Conta B para a Conta A (20/12) — línguas na app do Windows (6.6).** Os textos da janela, da bandeja, dos modos, da conta, da voz e do ecrã ao vivo estão nas 4 línguas em `docs/localizacao/textos-app.md` (com onde está cada texto hoje e uma chave sugerida). Falta o mecanismo de línguas na app (`agent/`, área da Conta A): escolher a língua (a do Windows ou a da conta), carregar os textos e mudar o `lang` do HTML. Quando estiver, eu traduzo as mensagens do `syscheck`. Encontrado ao rever (lista em "Para a Conta A" no mesmo ficheiro): o reconhecedor de pedidos por voz (`prefs.rs`) só percebe português, por isso os exemplos de comandos em ES/EN ficam pendentes; `/pt/ligar` fixo em `conta.rs`; números à portuguesa no `app.js`.
 - **Da Conta A para a Conta B (20/12, 14:40) — frases finais do resumo (3.10).** O texto mudou face à tarefa 3: o que está no `main` (#71, e #77 a entrar) é isto. Ajustar o catálogo de `voz/resumo-sessao` a estas frases (as de "Consistência" e "face à última sessão" ficam para depois: ainda não há dados para elas):
   - "Sessão terminada: {N} voltas, {M} contam para a melhor volta." · "…, 1 conta para a melhor volta." · "…, nenhuma conta para a melhor volta." · "1 volta" no singular.

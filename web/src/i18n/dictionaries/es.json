@@ -160,6 +160,7 @@
       "rotulo": "Mi cuenta",
       "sessoes": "Sesiones",
       "progresso": "Progreso",
+      "desafios": "Desafíos",
       "equipa": "Equipo",
       "licenca": "Licencia",
       "pcs": "PC",
@@ -256,6 +257,25 @@
       "nota": "Valores provisionales: los puntos y los requisitos se ajustarán durante la beta. La licencia es privada: solo la ves tú. Solo cuenta lo que grabas con LapsMate.",
       "faltaPontosUm": "falta 1 punto",
       "faltaCorridasUm": "falta 1 carrera limpia"
+    },
+    "desafios": {
+      "titulo": "Desafíos",
+      "texto": "Dónde tienes más margen de mejora: en cada circuito, la distancia de tu mejor vuelta a tu vuelta ideal y la curva donde más pierdes.",
+      "erro": "No se han podido mostrar los desafíos. Inténtalo de nuevo.",
+      "nenhum": "Todavía no hay vueltas suficientes de los últimos 90 días. Rueda con la app vinculada a tu cuenta y los desafíos aparecerán aquí.",
+      "maiorEspaco": "El mayor margen de mejora",
+      "frase": "En {pista} estás a {s} s de tu ideal.",
+      "fraseCurva": "En la sesión más reciente, donde más perdiste fue en la curva {n} ({s} s por vuelta, la mediana).",
+      "pista": "Circuito",
+      "condicao": "Condición",
+      "melhor": "Mejor vuelta",
+      "ideal": "Vuelta ideal",
+      "margem": "Margen",
+      "curva": "Donde más pierdes",
+      "curvaPerda": "Curva {n} ({s})",
+      "voltas": "Vueltas",
+      "nota": "Últimos 90 días. Vuelta ideal: la suma de tus mejores microsectores medidos (nunca por encima de la mejor vuelta). La curva donde más pierdes es de la sesión más reciente con al menos 3 vueltas medidas en ella: la mediana frente a tu mejor vuelta de esa sesión hasta ese momento (la numeración de las curvas cambia de una sesión a otra; haz clic para ver la sesión y el mapa). Solo vueltas válidas con el tiempo oficial del juego.",
+      "carro": "Coche"
     }
   }
 }
