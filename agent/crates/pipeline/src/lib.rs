@@ -55,7 +55,26 @@ pub struct Pipeline {
     session_kind: SessionKind,
     /// O que aconteceu com o botão desde a última leitura (para a voz e a app).
     talk_events: std::collections::VecDeque<PttEvent>,
+    /// Pista da sessão (id do jogo), do último pacote de sessão.
+    track_id: Option<i8>,
+    /// Voltas fechadas por ler (para guardar e enviar para a cloud).
+    closed_laps: std::collections::VecDeque<ClosedLap>,
 }
+
+/// Uma volta fechada, com o que é preciso para a guardar na cloud.
+#[derive(Debug, Clone)]
+pub struct ClosedLap {
+    /// Muda a cada sessão nova: as voltas com a mesma geração são da mesma sessão.
+    pub generation: u32,
+    pub lap: drivingai_core::Lap,
+    /// Id da pista no jogo (o nome atribui-se na cloud, confirmado).
+    pub track_id: Option<i8>,
+    pub session_kind: SessionKind,
+    pub condition: Condition,
+}
+
+/// Voltas fechadas guardadas por ler (as mais antigas saem primeiro).
+const MAX_CLOSED_LAPS: usize = 64;
 
 /// Eventos do botão guardados por ler (os mais antigos saem primeiro).
 const MAX_TALK_EVENTS: usize = 64;
@@ -115,6 +134,8 @@ impl Pipeline {
             talk_action: DEFAULT_TALK_ACTION,
             mode_auto: true,
             session_kind: SessionKind::Unknown,
+            track_id: None,
+            closed_laps: std::collections::VecDeque::new(),
             talk_events: std::collections::VecDeque::new(),
         }
     }
@@ -182,6 +203,11 @@ impl Pipeline {
     /// O que aconteceu com o botão para falar desde a última chamada: começar a ouvir
     /// (quem chama corta a voz, exceto se [`Self::saying_critical`]), fim da pergunta,
     /// "repete", botão encravado.
+    /// Voltas fechadas desde a última leitura.
+    pub fn take_closed_laps(&mut self) -> Vec<ClosedLap> {
+        self.closed_laps.drain(..).collect()
+    }
+
     pub fn take_talk_events(&mut self) -> Vec<PttEvent> {
         std::mem::take(&mut self.talk_events).into()
     }
@@ -226,6 +252,7 @@ impl Pipeline {
         if let Packet::Session(s) = &packet {
             self.coach
                 .set_condition(Condition::from_f1(s.weather, s.track_temperature));
+            self.track_id = Some(s.track_id);
             let kind = SessionKind::from_f1(s.session_type);
             if kind != self.session_kind {
                 self.session_kind = kind;
@@ -253,6 +280,16 @@ impl Pipeline {
             self.undo_until(fb.lap, fb.distance_m);
         }
         if let Some(lap) = closed {
+            if self.closed_laps.len() >= MAX_CLOSED_LAPS {
+                self.closed_laps.pop_front();
+            }
+            self.closed_laps.push_back(ClosedLap {
+                generation: self.generation,
+                lap: lap.clone(),
+                track_id: self.track_id,
+                session_kind: self.session_kind,
+                condition: self.coach.condition(),
+            });
             self.lap_condition.retain(|&(n, _)| n != lap.number);
             self.lap_condition
                 .push((lap.number, self.coach.condition()));

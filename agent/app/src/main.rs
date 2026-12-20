@@ -8,6 +8,7 @@
 
 mod agent;
 mod conta;
+mod voltas;
 
 use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
@@ -293,6 +294,9 @@ fn main() {
     );
     let agent = Agent::start(log.clone(), voice_dir(), VOICE_LANG);
     let conta = conta::Conta::new(log.clone());
+    if let Some(tx) = voltas::iniciar(log.clone(), conta.clone()) {
+        agent.set_lap_sink(tx);
+    }
 
     let result = tauri::Builder::default()
         // Uma só cópia: abrir de novo mostra a janela que já existe (uma porta UDP, um ícone).

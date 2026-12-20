@@ -755,3 +755,18 @@ fn live_snapshot_cost_does_not_grow_with_the_number_of_laps() {
         "4 voltas: {a:?}; 60 voltas: {b:?} por 500 instantâneos"
     );
 }
+
+#[test]
+fn closed_laps_come_out_once_with_the_session_context() {
+    let (mut p, _) = run(&[TRACK, TRACK, TRACK]);
+    let closed = p.take_closed_laps();
+    let numbers: Vec<u8> = closed.iter().map(|c| c.lap.number).collect();
+    assert_eq!(numbers, vec![1, 2, 3]);
+    assert!(closed.iter().all(|c| c.generation == closed[0].generation));
+    assert!(
+        closed.iter().all(|c| c.track_id.is_some()),
+        "pista vem do pacote de sessão"
+    );
+    assert!(closed.iter().all(|c| !c.lap.samples().is_empty()));
+    assert!(p.take_closed_laps().is_empty(), "cada volta sai uma só vez");
+}

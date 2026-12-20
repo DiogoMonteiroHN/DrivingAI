@@ -29,6 +29,8 @@ pub struct Agent {
     speaker: Speaker,
     /// Quanto o próprio LapsMate gasta (CPU e RAM), atualizado a cada 5 s.
     perf: Mutex<Option<drivingai_syscheck::perf::PerfStats>>,
+    /// Para onde vão as voltas fechadas (guardar e enviar para a cloud), se houver.
+    voltas: Mutex<Option<std::sync::mpsc::SyncSender<drivingai_pipeline::ClosedLap>>>,
 }
 
 /// Intervalo entre leituras do próprio processo.
@@ -107,6 +109,11 @@ fn mode_help(m: DrivingMode) -> &'static str {
 
 impl Agent {
     /// Arranca o ecrã ao vivo e a thread que ouve o jogo.
+    /// Liga a saída das voltas fechadas (guardar e enviar para a cloud).
+    pub fn set_lap_sink(&self, tx: std::sync::mpsc::SyncSender<drivingai_pipeline::ClosedLap>) {
+        *self.voltas.lock().unwrap_or_else(PoisonError::into_inner) = Some(tx);
+    }
+
     pub fn start(log: Arc<Log>, voice_dir: Option<PathBuf>, lang: &str) -> Arc<Self> {
         let (library, library_note) = load_library(voice_dir, lang, &log);
         // A placa de som e a voz do sistema abrem-se na thread da voz.
@@ -141,6 +148,7 @@ impl Agent {
             log,
             speaker,
             perf: Mutex::new(None),
+            voltas: Mutex::new(None),
         });
         // Medidor do próprio processo, numa thread à parte (barato: só este processo).
         let m = agent.clone();
@@ -266,6 +274,20 @@ impl Agent {
                         s.pipe.set_speech_duration(now_ms, dur);
                         self.speaker.say(said);
                         s.last_radio = m.text;
+                    }
+                    // Voltas fechadas: seguem para outra thread (comprimir e guardar nunca
+                    // atrasa a telemetria nem a voz). Fila cheia: perde-se essa volta.
+                    let fechadas = s.pipe.take_closed_laps();
+                    if !fechadas.is_empty()
+                        && let Some(tx) = self
+                            .voltas
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .as_ref()
+                    {
+                        for v in fechadas {
+                            let _ = tx.try_send(v);
+                        }
                     }
                     for ev in s.pipe.take_talk_events() {
                         match ev {

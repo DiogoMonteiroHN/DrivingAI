@@ -142,7 +142,6 @@ impl Conta {
     }
 
     /// Access token atual (para enviar dados em nome do piloto), se a conta estiver ligada.
-    #[allow(dead_code)] // usado pelo envio de voltas (próximo passo)
     pub fn access_token(&self) -> Option<String> {
         self.trancar().access_token.clone()
     }
