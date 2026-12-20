@@ -33,6 +33,19 @@ create table public.debrief_decisoes (
 create index on public.debrief_decisoes (session_id);
 create index on public.debrief_decisoes (user_id, created_at desc);
 
+-- Pedidos de uso único: pedir_debrief cria um (já com o plano e os limites verificados) e
+-- guardar_debrief só grava se consumir um com menos de 3 minutos. Sem isto, guardar_debrief
+-- chamada à mão escapava ao plano e aos limites. Só as funções lhe mexem.
+create table public.debrief_pedidos (
+  id bigint generated always as identity primary key,
+  session_id uuid not null references public.sessions (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  criado_em timestamptz not null default now()
+);
+create index on public.debrief_pedidos (user_id, session_id, criado_em);
+alter table public.debrief_pedidos enable row level security;
+revoke all on public.debrief_pedidos from public, anon, authenticated;
+
 alter table public.debrief_mensagens enable row level security;
 alter table public.debrief_decisoes enable row level security;
 revoke all on public.debrief_mensagens, public.debrief_decisoes from public, anon, authenticated;
@@ -42,10 +55,17 @@ create policy "debrief: o próprio apaga" on public.debrief_mensagens for delete
 create policy "decisões: o próprio lê" on public.debrief_decisoes for select using (user_id = (select auth.uid()));
 create policy "decisões: o próprio apaga" on public.debrief_decisoes for delete using (user_id = (select auth.uid()));
 
+-- Tem plano pago quem tem a sessão? (Para a página mostrar logo o aviso do plano.)
+create function public.tenho_debrief() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select (select auth.uid()) is not null and public.tem_plano_pago((select auth.uid()))
+$$;
+
 -- Antes de cada resposta do engenheiro (chamada pelo servidor do site, com a sessão do
--- piloto). Devolve 'ok', 'plano' (sem plano pago) ou 'cheio' (a conversa desta sessão já
--- tem 20 mensagens do piloto). Limite passado: erro LR429. Sessão que não é do piloto:
--- erro 42501. Quem a chamar à mão só gasta os próprios limites.
+-- piloto). Devolve 'ok' (e cria um pedido de uso único), 'plano' (sem plano pago) ou
+-- 'cheio' (a conversa desta sessão já tem 20 mensagens do piloto). Limite passado: erro
+-- LR429. Sessão que não é do piloto: erro 42501. Quem a chamar à mão só gasta os próprios
+-- limites.
 create function public.pedir_debrief(p_sessao uuid) returns text
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -68,12 +88,16 @@ begin
   end if;
   perform public.subir_contador('debrief:dia:' || eu::text, date_trunc('day', now()), 1, 30);
   perform public.subir_contador('debrief:global', date_trunc('hour', now()), 1, 2000);
+  delete from public.debrief_pedidos p where p.criado_em < now() - interval '1 day';
+  insert into public.debrief_pedidos (session_id, user_id) values (p_sessao, eu);
   return 'ok';
 end $$;
 
 -- Guarda uma volta da conversa: a mensagem do piloto (nula na abertura), a resposta do
 -- engenheiro e até 3 decisões novas ([{tipo, texto}]; no máximo 10 por sessão, as que
--- passarem não se guardam). Valida tudo aqui: o servidor não é a única defesa.
+-- passarem não se guardam). Valida tudo aqui: o servidor não é a única defesa. Precisa de
+-- um pedido de pedir_debrief (erro 42501 sem ele); a abertura só entra numa conversa vazia
+-- e a mensagem do piloto só até às 20 (erro P0001: dois separadores ao mesmo tempo).
 create function public.guardar_debrief(p_sessao uuid, p_piloto text, p_engenheiro text, p_decisoes jsonb)
 returns void
 language plpgsql security definer set search_path = '' as $$
@@ -100,6 +124,22 @@ begin
   end if;
   -- Uma conversa de cada vez por piloto (dois separadores ao mesmo tempo não baralham a ordem).
   perform pg_advisory_xact_lock(hashtextextended('debrief:' || eu::text, 0));
+  delete from public.debrief_pedidos p
+  where p.id = (
+    select q.id from public.debrief_pedidos q
+    where q.user_id = eu and q.session_id = p_sessao and q.criado_em > now() - interval '3 minutes'
+    order by q.criado_em limit 1
+  );
+  if not found then
+    raise exception 'sem pedido' using errcode = '42501';
+  end if;
+  if p_piloto is null and exists (select 1 from public.debrief_mensagens m where m.session_id = p_sessao) then
+    raise exception 'debrief já começado' using errcode = 'P0001';
+  end if;
+  if p_piloto is not null and (select count(*) from public.debrief_mensagens m
+      where m.session_id = p_sessao and m.papel = 'piloto') >= 20 then
+    raise exception 'conversa cheia' using errcode = 'P0001';
+  end if;
   if p_piloto is not null then
     insert into public.debrief_mensagens (session_id, user_id, papel, texto)
     values (p_sessao, eu, 'piloto', p_piloto);
@@ -121,6 +161,8 @@ begin
   end loop;
 end $$;
 
+revoke execute on function public.tenho_debrief() from public, anon;
+grant execute on function public.tenho_debrief() to authenticated;
 revoke execute on function public.pedir_debrief(uuid) from public, anon;
 revoke execute on function public.guardar_debrief(uuid, text, text, jsonb) from public, anon;
 grant execute on function public.pedir_debrief(uuid) to authenticated;

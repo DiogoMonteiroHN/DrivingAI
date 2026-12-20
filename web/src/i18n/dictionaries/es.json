@@ -174,7 +174,7 @@
       "filtroTipo": "Tipo de sesión",
       "debrief": {
         "titulo": "Debrief con el ingeniero",
-        "texto": "Habla con el ingeniero sobre esta sesión: empieza con un resumen, tú le cuentas qué sentiste en el coche y al final acordáis qué hacer después. Solo usa los datos de esta sesión.",
+        "texto": "Habla con el ingeniero sobre esta sesión: empieza con un resumen, tú le cuentas qué sentiste en el coche y al final acordáis qué hacer después. Usa los datos de esta sesión y lo acordado en los debriefs anteriores en este circuito.",
         "comecar": "Empezar el debrief",
         "engenheiro": "Ingeniero",
         "piloto": "Tú",
@@ -193,7 +193,7 @@
         "erros": {
           "vazio": "Escribe un mensaje (hasta 1000 caracteres).",
           "plano": "El debrief con el ingeniero es de los planes Pro y Equipo.",
-          "cheio": "Esta conversación ha llegado al límite de 20 mensajes.",
+          "cheio": "Esta conversación ha llegado al límite de 20 mensajes tuyos.",
           "limite": "Demasiados mensajes seguidos. Espera un poco y vuelve a intentarlo.",
           "configurar": "El debrief aún no está disponible. Inténtalo más tarde.",
           "falhou": "No se ha podido hablar con el ingeniero. Vuelve a intentarlo."

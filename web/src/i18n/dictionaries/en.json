@@ -174,7 +174,7 @@
       "filtroTipo": "Session type",
       "debrief": {
         "titulo": "Debrief with your engineer",
-        "texto": "Talk to your engineer about this session: they start with a summary, you say how the car felt, and you finish by agreeing what to do next. They only use this session's data.",
+        "texto": "Talk to your engineer about this session: they start with a summary, you say how the car felt, and you finish by agreeing what to do next. They use this session's data and what you agreed in earlier debriefs at this track.",
         "comecar": "Start the debrief",
         "engenheiro": "Engineer",
         "piloto": "You",
@@ -193,7 +193,7 @@
         "erros": {
           "vazio": "Write a message (up to 1,000 characters).",
           "plano": "The engineer debrief is part of the Pro and Team plans.",
-          "cheio": "This conversation has reached the limit of 20 messages.",
+          "cheio": "This conversation has reached the limit of 20 messages from you.",
           "limite": "Too many messages in a row. Wait a moment and try again.",
           "configurar": "The debrief isn't available yet. Try again later.",
           "falhou": "Couldn't reach your engineer. Try again."

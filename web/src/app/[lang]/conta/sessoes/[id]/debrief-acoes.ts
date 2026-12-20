@@ -8,6 +8,7 @@ import {
 } from "@/lib/debrief";
 import { lerDebrief } from "@/lib/debrief-dados";
 import { iaConfigurada, perguntarEngenheiro } from "@/lib/debrief-ia";
+import { grelhaMicrosetores } from "@/lib/microsetores";
 import { rotuloPista } from "@/lib/pistas";
 
 export type EstadoDebrief = {
@@ -68,6 +69,7 @@ export async function falarComEngenheiro(anterior: EstadoDebrief, dados: FormDat
     sd,
     rotuloPista(sd.pista, "track id {id} (name unknown)", "en", sd.jogo),
     (anteriores ?? []) as { tipo: string; texto: string; created_at: string }[],
+    grelhaMicrosetores(sd.laps),
   )}`;
   const ia = await perguntarEngenheiro(sistema, conversaParaModelo(atual.mensagens, piloto, ABERTURA));
   if (!ia.ok) return { ...atual, erro: ia.erro, rascunho: piloto ?? undefined };
@@ -78,7 +80,12 @@ export async function falarComEngenheiro(anterior: EstadoDebrief, dados: FormDat
     p_engenheiro: ia.r.resposta,
     p_decisoes: ia.r.decisoes,
   });
-  if (eGuardar) return { ...atual, erro: "falhou", rascunho: piloto ?? undefined };
+  if (eGuardar) {
+    // P0001: outro separador já começou o debrief ou encheu a conversa entretanto.
+    const agora = eGuardar.code === "P0001" ? await lerDebrief(supabase, sessao) : null;
+    if (agora) return piloto === null ? agora : { ...agora, erro: "cheio", rascunho: piloto };
+    return { ...atual, erro: "falhou", rascunho: piloto ?? undefined };
+  }
   const depois = await lerDebrief(supabase, sessao);
   return depois ?? { ...atual, erro: "falhou" };
 }

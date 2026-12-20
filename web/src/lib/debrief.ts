@@ -1,5 +1,6 @@
 /** Debrief com o engenheiro (passo 3.3, PLANO §4.8): o que se manda ao modelo de IA e a
  *  validação do que ele devolve. Sem rede e sem Supabase (testado com node --test). */
+import type { Grelha } from "./microsetores.ts";
 
 export type Lingua = "pt-PT" | "pt-BR" | "es-ES" | "en-GB";
 export const LINGUA_DO_SITE: Record<string, Lingua> = { pt: "pt-PT", br: "pt-BR", es: "es-ES", en: "en-GB" };
@@ -58,6 +59,13 @@ export function limparTexto(t: unknown, max: number): string | null {
 
 /** Segundos com 3 casas (ex.: 83456 → "83.456"); sem números inventados: null → "—". */
 const seg = (ms: number | null | undefined) => (typeof ms === "number" && Number.isFinite(ms) ? (ms / 1000).toFixed(3) : "—");
+/** Tempo de volta como no ecrã, m:ss.mmm (83456 → "1:23.456"). */
+function volta(ms: number | null | undefined): string {
+  if (typeof ms !== "number" || !Number.isFinite(ms) || ms < 0) return "—";
+  const m = Math.floor(ms / 60_000);
+  const resto = ((ms % 60_000) / 1000).toFixed(3).padStart(6, "0");
+  return m > 0 ? `${m}:${resto}` : `${(ms / 1000).toFixed(3)}`;
+}
 const num = (x: number | null | undefined, casas = 0) => (typeof x === "number" && Number.isFinite(x) ? x.toFixed(casas) : "—");
 
 function mediana(xs: number[]): number | null {
@@ -87,7 +95,13 @@ function condicoesTexto(c: unknown): string {
 
 /** Os dados da sessão em texto compacto, só com o que está medido. É a única fonte de
  *  números do engenheiro (as instruções proíbem-lhe inventar outros). */
-export function contextoSessao(s: SessaoDebrief, nomePista: string, anteriores: DecisaoAnterior[]): string {
+export function contextoSessao(
+  s: SessaoDebrief,
+  nomePista: string,
+  anteriores: DecisaoAnterior[],
+  /** A grelha de microssetores da página (grelhaMicrosetores): a mesma volta ideal do ecrã. */
+  g: Grelha | null,
+): string {
   const voltas = [...s.laps].sort((a, b) => a.numero - b.numero).slice(0, 200);
   const validas = voltas.filter((v) => v.valida && typeof v.tempo_ms === "number");
   const melhor = validas.reduce<VoltaDebrief | null>((m, v) => (m === null || v.tempo_ms! < m.tempo_ms! ? v : m), null);
@@ -95,23 +109,15 @@ export function contextoSessao(s: SessaoDebrief, nomePista: string, anteriores: 
   linhas.push(`Game: ${s.jogo}. Track: ${nomePista}. Car: ${s.carro}. Session type: ${s.tipo_sessao}. Date: ${s.created_at.slice(0, 10)}.`);
   linhas.push(`Conditions: ${condicoesTexto(s.condicoes)}.`);
   linhas.push(`Laps: ${voltas.length} in total, ${validas.length} valid (count for best lap).`);
-  if (melhor) linhas.push(`Best valid lap: lap ${melhor.numero}, ${seg(melhor.tempo_ms)} s.`);
+  linhas.push("Lap times are written m:ss.mmm, as the driver sees them on screen; sector times in seconds.");
+  if (melhor) linhas.push(`Best valid lap: lap ${melhor.numero}, ${volta(melhor.tempo_ms)}.`);
 
-  // Volta ideal: soma dos melhores microssetores das voltas válidas com a mesma contagem.
-  const comMicro = validas.filter(
-    (v) => Array.isArray(v.microsetores_ms) && v.microsetores_ms.length > 0 &&
-      v.microsetores_ms.reduce((a, b) => a + b, 0) === v.tempo_ms,
-  );
-  if (comMicro.length > 0) {
-    const n = comMicro[0].microsetores_ms!.length;
-    const mesmas = comMicro.filter((v) => v.microsetores_ms!.length === n);
-    const ideal = Array.from({ length: n }, (_, i) => Math.min(...mesmas.map((v) => v.microsetores_ms![i]))).reduce((a, b) => a + b, 0);
-    linhas.push(`Ideal lap (sum of best ${n} microsectors over ${mesmas.length} valid laps): ${seg(ideal)} s.`);
-  }
+  // Volta ideal: a mesma conta da grelha de microssetores da página (o mesmo número).
+  if (g) linhas.push(`Ideal lap (sum of best ${g.n} microsectors over ${g.voltas.length} valid laps): ${volta(g.ideal)}.`);
 
-  linhas.push("", "Lap list (number | time s | valid | S1 | S2 | S3):");
+  linhas.push("", "Lap list (number | time | valid | S1 s | S2 s | S3 s):");
   for (const v of voltas) {
-    linhas.push(`${v.numero} | ${seg(v.tempo_ms)} | ${v.valida ? "yes" : "no"} | ${seg(v.s1_ms)} | ${seg(v.s2_ms)} | ${seg(v.s3_ms)}`);
+    linhas.push(`${v.numero} | ${volta(v.tempo_ms)} | ${v.valida ? "yes" : "no"} | ${seg(v.s1_ms)} | ${seg(v.s2_ms)} | ${seg(v.s3_ms)}`);
   }
 
   // Curva a curva: delta mediano nas voltas válidas (face à volta de referência do

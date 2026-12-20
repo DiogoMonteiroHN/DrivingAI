@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   contextoSessao, conversaParaModelo, instrucoes, limparTexto, type SessaoDebrief, validarResposta,
 } from "./debrief.ts";
+import { grelhaMicrosetores } from "./microsetores.ts";
 
 const volta = (numero: number, tempo_ms: number | null, valida = true, micro: number[] | null = null, curvas: SessaoDebrief["laps"][0]["corner_metrics"] = []) => ({
   numero, tempo_ms, valida, s1_ms: null, s2_ms: null, s3_ms: null, microsetores_ms: micro, corner_metrics: curvas,
@@ -26,14 +27,14 @@ const sessao: SessaoDebrief = {
 };
 
 test("contexto: só o medido, melhor volta, ideal e curvas", () => {
-  const c = contextoSessao(sessao, "Spa-Francorchamps", [{ tipo: "setup", texto: "Menos asa", created_at: "2026-12-19T09:00:00Z" }]);
+  const c = contextoSessao(sessao, "Spa-Francorchamps", [{ tipo: "setup", texto: "Menos asa", created_at: "2026-12-19T09:00:00Z" }], grelhaMicrosetores((sessao).laps));
   assert.match(c, /Track: Spa-Francorchamps/);
   assert.match(c, /Laps: 3 in total, 2 valid/);
   // A volta 3 (inválida, mais rápida) não é a melhor.
-  assert.match(c, /Best valid lap: lap 2, 106\.000 s/);
+  assert.match(c, /Best valid lap: lap 2, 1:46\.000/);
   // Ideal = 49,5 + 56,0.
-  assert.match(c, /Ideal lap \(sum of best 2 microsectors over 2 valid laps\): 105\.500 s/);
-  assert.match(c, /3 \| 104\.000 \| no \| — \| — \| —/);
+  assert.match(c, /Ideal lap \(sum of best 2 microsectors over 2 valid laps\): 1:45\.500/);
+  assert.match(c, /3 \| 1:44\.000 \| no \| — \| — \| —/);
   // T6: mediana de 0 e 400 = 200; medidas da melhor volta (2).
   assert.match(c, /T6 \| 200 \| 90 \| 140 \| 20/);
   assert.match(c, /inicio=seco/);
@@ -41,8 +42,19 @@ test("contexto: só o medido, melhor volta, ideal e curvas", () => {
   assert.match(c, /2026-12-19 \[setup\] Menos asa/);
 });
 
+test("ideal: a contagem de microssetores mais comum, como a grelha da página", () => {
+  const laps = [
+    volta(1, 100_000, true, [100_000]),
+    volta(2, 101_000, true, [50_000, 51_000]),
+    volta(3, 100_800, true, [50_800, 50_000]),
+  ];
+  const c = contextoSessao({ ...sessao, laps }, "Spa", [], grelhaMicrosetores(({ ...sessao, laps }).laps));
+  assert.match(c, /Ideal lap \(sum of best 2 microsectors over 2 valid laps\): 1:40\.000/);
+  assert.match(c, /Best valid lap: lap 1, 1:40\.000/);
+});
+
 test("contexto sem voltas nem curvas não inventa nada", () => {
-  const c = contextoSessao({ ...sessao, laps: [] }, "Spa", []);
+  const c = contextoSessao({ ...sessao, laps: [] }, "Spa", [], grelhaMicrosetores(({ ...sessao, laps: [] }).laps));
   assert.match(c, /Laps: 0 in total, 0 valid/);
   assert.doesNotMatch(c, /Best valid lap|Ideal lap/);
   assert.match(c, /no per-corner measurements/);

@@ -25,7 +25,7 @@ export async function perguntarEngenheiro(
   mensagens: { role: "user" | "assistant"; content: string }[],
 ): Promise<ResultadoIa> {
   if (!iaConfigurada()) return { ok: false, erro: "configurar" };
-  cliente ??= new Anthropic({ timeout: 45_000, maxRetries: 1 });
+  cliente ??= new Anthropic({ timeout: 25_000, maxRetries: 0 });
   const pedir = (comReserva: boolean) =>
     cliente!.beta.messages.create({
       model: MODELO,
@@ -43,7 +43,8 @@ export async function perguntarEngenheiro(
       resposta = await pedir(COM_RESERVA.has(MODELO));
     } catch (e) {
       // Se o plano B (beta) for recusado, tenta uma vez sem ele.
-      if (!(e instanceof Anthropic.BadRequestError) || !COM_RESERVA.has(MODELO)) throw e;
+      const doPlanoB = e instanceof Anthropic.BadRequestError && /fallback|beta/i.test(e.message);
+      if (!doPlanoB || !COM_RESERVA.has(MODELO)) throw e;
       console.error("debrief: pedido recusado com reserva; sem reserva");
       resposta = await pedir(false);
     }
