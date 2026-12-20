@@ -34,6 +34,11 @@ export function lerPrecos(env: (k: string) => string | undefined): Precos {
       if (v && PRECO.test(v)) p[`${plano}_${periodo}`] = v;
     }
   }
+  // O mesmo preço em dois planos é um erro de configuração: não se usa nenhum dos dois.
+  const vistos = Object.values(p);
+  for (const [k, v] of Object.entries(p)) {
+    if (vistos.filter((x) => x === v).length > 1) delete p[k as keyof Precos];
+  }
   return p;
 }
 

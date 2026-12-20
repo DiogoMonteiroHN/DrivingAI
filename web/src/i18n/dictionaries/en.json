@@ -834,9 +834,11 @@
       "equipaLugares": "3 seats: you and two more drivers, whom you invite under Manage team;",
       "equipaColegas": "every teammate in the team's seats gets the Pro features while your plan is active.",
       "assinarEquipa": {
-        "mensal": "Subscribe to Team (monthly)",
-        "anual": "Subscribe to Team (yearly)"
-      }
+        "mensal": "Subscribe to the Team plan (monthly)",
+        "anual": "Subscribe to the Team plan (yearly)"
+      },
+      "mudarParaEquipa": "To move to the Team plan, cancel Pro first (it stays active until the end of the period) and then subscribe to Team.",
+      "semPrecos": "This plan doesn't have a price yet."
     },
     "duelo": {
       "titulo": "Corner-by-corner duel",

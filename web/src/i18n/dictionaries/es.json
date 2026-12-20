@@ -834,9 +834,11 @@
       "equipaLugares": "3 plazas: tú y dos pilotos más, que invitas en Gestionar el equipo;",
       "equipaColegas": "cada compañero en las plazas del equipo tiene las funciones del Pro mientras tu plan esté activo.",
       "assinarEquipa": {
-        "mensal": "Suscribirse al Equipo (mensual)",
-        "anual": "Suscribirse al Equipo (anual)"
-      }
+        "mensal": "Suscribirse al plan Equipo (mensual)",
+        "anual": "Suscribirse al plan Equipo (anual)"
+      },
+      "mudarParaEquipa": "Para pasar al plan Equipo, cancela primero el Pro (sigue activo hasta el final del periodo) y después suscríbete al Equipo.",
+      "semPrecos": "Este plan todavía no tiene precio definido."
     },
     "duelo": {
       "titulo": "Duelo curva a curva",

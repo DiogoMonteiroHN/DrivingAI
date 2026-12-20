@@ -23,6 +23,9 @@ test("preços do ambiente e plano de cada preço", () => {
   assert.deepEqual(planoDoPreco("price_B2", p), { plano: "pro", periodo: "anual" });
   assert.equal(planoDoPreco("price_X", p), null);
   assert.equal(planoDoPreco(null, p), null);
+  // Preço repetido em dois planos: nenhum dos dois conta.
+  const rep = lerPrecos((k) => ({ STRIPE_PRECO_PRO_MENSAL: "price_X", STRIPE_PRECO_EQUIPA_MENSAL: "price_X", STRIPE_PRECO_PRO_ANUAL: "price_Y" } as Record<string, string>)[k]);
+  assert.deepEqual(rep, { pro_anual: "price_Y" });
 });
 
 test("estados do Stripe", () => {

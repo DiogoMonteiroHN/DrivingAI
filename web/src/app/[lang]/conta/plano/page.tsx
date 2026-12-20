@@ -61,6 +61,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
                     {(sub.cancelar_no_fim ? t.acabaEm : t.renovaEm).replace("{data}", data(sub.renova_em) ?? "")}
                   </p>
                 )}
+                {sub.plano === "pro" && <p className="text-sm text-texto-3">{t.mudarParaEquipa}</p>}
                 <form action={abrirPortal}>
                   <input type="hidden" name="lang" value={lang} />
                   <button type="submit" className={botao} disabled={!configurado}>{t.gerir}</button>
@@ -91,6 +92,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
               ) : (
                 <>
                   <p className="text-sm text-texto-3">{t.precoNoPagamento}</p>
+                  {!planos[`${plano}_mensal`] && !planos[`${plano}_anual`] && <p className="text-sm">{t.semPrecos}</p>}
                   <div className="flex flex-wrap gap-3">
                     {(["mensal", "anual"] as const).map((periodo) => (
                       <form key={periodo} action={abrirPagamento}>
