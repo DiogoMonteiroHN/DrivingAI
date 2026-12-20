@@ -719,6 +719,32 @@
       "tentarOutraVez": "Intentar de nuevo",
       "foraMorada": "No estás puntuando: tu dirección ya no es del país con el que entraste en este campeonato. Los puntos de las rondas ya cerradas se mantienen.",
       "rondaLugares": "Cuando la ronda se cierra, las posiciones no cambian: si falta un número, es de un piloto que salió del campeonato."
+    },
+    "avaliacao": {
+      "titulo": "Valorar LapsMate",
+      "texto": "Ya llevas más de 30 días usando LapsMate. Dinos qué te parece, bueno o malo: todas las valoraciones cuentan para la media, y no ganas ni pierdes nada por valorar.",
+      "aindaNao": "Te pedimos tu valoración 30 días después de tu primera sesión enviada. Todavía no ha llegado el momento.",
+      "erro": "No se ha podido mostrar la valoración. Inténtalo de nuevo.",
+      "obrigado": "Gracias. Tu valoración se ha guardado; puedes cambiarla aquí cuando quieras.",
+      "erroEstrelas": "Elige de 1 a 5 estrellas (la frase puede tener hasta 500 caracteres).",
+      "erroGuardar": "No se ha podido guardar. Inténtalo de nuevo.",
+      "osTeusNumeros": "Tus números",
+      "melhoria": "{pista}: en la primera semana, tu mejor vuelta fue {antes}; tu mejor de siempre es {agora} (−{s} s).",
+      "melhoriaNota": "Calculado a partir de las vueltas válidas que envió la app, en el juego, circuito, coche y condiciones donde más has rodado. Las vueltas modificadas después de enviarse no cuentan.",
+      "avaliar": "Tu valoración",
+      "mudar": "Cambiar tu valoración",
+      "estrelas": "¿Cuántas estrellas le das a LapsMate?",
+      "estrelaUm": "1 estrella",
+      "estrelasN": "{n} estrellas",
+      "estrelasAjuda": "1 = muy malo, 5 = muy bueno.",
+      "frase": "Una frase (opcional)",
+      "mostrar": "Acepto que esta valoración aparezca en la web de LapsMate, con mi nombre público, las estrellas, la frase y mis números. Puedo retirar esta autorización cuando quiera.",
+      "regras": "Sin esta casilla, tu valoración solo cuenta para la media. Publicar valoraciones en la web está en preparación.",
+      "enviar": "Enviar valoración",
+      "agoraNao": "Ahora no",
+      "pedidoTitulo": "¿Qué tal te va?",
+      "pedidoTexto": "Ya llevas más de 30 días usando LapsMate. ¿Nos das tu valoración? Te lleva un minuto, y puede ser negativa.",
+      "pedidoBotao": "Valorar"
     }
   },
   "painel": {
@@ -771,7 +797,9 @@
       "desafioSemanal": "Desafío semanal",
       "desafiosSemanais": "Desafíos semanales",
       "campeonatos": "Campeonatos",
-      "campeonatosAdmin": "Campeonatos"
+      "campeonatosAdmin": "Campeonatos",
+      "avaliacao": "Valorar LapsMate",
+      "avaliacoes": "Valoraciones"
     },
     "planos": {
       "gratis": "Plan gratuito",
