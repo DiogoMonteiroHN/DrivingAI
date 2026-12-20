@@ -1,0 +1,54 @@
+{
+  "aviso": "Valores INICIAIS decididos a 20/12/2026: margem mínima de 50 % em todos os preços, mesmo para um piloto de 8 h/dia, com a voz própria ainda sem cache (verificado em calculadora.py → verificar_precos_finais). No produto ficam na base de dados e mudam-se no Super Admin (PLANO §7E); a página pública lê-os de lá. Preços em euros, IVA incluído. Limites de uso = estimativas a rever com os custos medidos na beta.",
+  "moeda": "EUR",
+  "iva_incluido": true,
+  "margem_minima_pior_caso": 0.50,
+  "teste_gratis": {"plano": "pro", "dias": 7},
+  "planos": [
+    {
+      "id": "gratis",
+      "nome": "Grátis",
+      "pilotos": 1,
+      "preco_mensal": 0,
+      "preco_anual": 0,
+      "limites": {"jogos": 1, "historico_dias": 7, "voz_debrief_min": 0, "setups_ia": 0, "debrief_texto": "resumo da sessão"}
+    },
+    {
+      "id": "pro",
+      "nome": "Pro",
+      "pilotos": 1,
+      "preco_mensal": 11.99,
+      "preco_anual": 119.99,
+      "limites": {"jogos": "todos", "historico_dias": "ilimitado", "voz_debrief_min": 20, "setups_ia": 30, "debrief_texto_turnos": 120}
+    },
+    {
+      "id": "max",
+      "nome": "Max",
+      "pilotos": 1,
+      "preco_mensal": 31.99,
+      "preco_anual": 379.99,
+      "condicao_lancamento": "Só lançar com a voz própria (docs/pesquisa/voz-cache-e-consistencia.md); com o agente de voz gerido a margem do piloto de 8 h/dia fica abaixo de 50 %.",
+      "limites": {"jogos": "todos", "historico_dias": "ilimitado", "voz_debrief_min": 120, "setups_ia": 100, "debrief_texto_turnos": 400}
+    },
+    {
+      "id": "equipa",
+      "nome": "Equipa",
+      "pilotos_incluidos": 3,
+      "lugares_incluidos": "pro",
+      "preco_mensal": 30.99,
+      "preco_anual": 359.99,
+      "lugar_extra_pro": {"mensal": 10.99, "anual": 119.99},
+      "passar_lugar_a_max": {"mensal": 20.99, "anual": 259.99, "nota": "por lugar, a somar ao lugar Pro"},
+      "limites_por_lugar": "os do plano do lugar (Pro ou Max)",
+      "extras": ["comparação entre colegas", "setups partilhados (validados pelas regras)", "feedback dos colegas por voz", "estratégia de stints e trocas de piloto", "conta de treinador"]
+    }
+  ],
+  "ofertas": [
+    {"id": "fundador_pro", "plano": "pro", "preco_mensal": 10.99, "preco_anual": 119.99, "lugares": 50, "mantem_enquanto_ativo": true, "nota": "benefício: 1 €/mês a menos no mensal e preço garantido enquanto a subscrição estiver ativa"},
+    {"id": "fundador_equipa", "plano": "equipa", "preco_mensal": 30.99, "preco_anual": 359.99, "lugares": 20, "mantem_enquanto_ativo": true, "nota": "benefício: preço garantido enquanto a subscrição estiver ativa (sem desconto, para manter 50 % de margem)"}
+  ],
+  "pacotes": [
+    {"id": "voz_60", "nome": "60 minutos extra de voz no debrief", "preco": 7.99, "validade": "a definir no Super Admin"}
+  ],
+  "convites": {"desconto_por_convidado_pagante": 1.00, "limite": "valor da subscrição de quem convida", "nota": "o desconto reduz a margem de quem convida; rever no Super Admin para não descer dos 50 %"}
+}

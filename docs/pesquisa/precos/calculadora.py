@@ -69,6 +69,13 @@ PERFIS = {  # uso mensal por piloto — ESTIMATIVA
     "típico": dict(perguntas_ao_vivo=150, debriefs=12, turnos_por_debrief=6,  setups=8,  min_voz_cloud=15),
     "intenso": dict(perguntas_ao_vivo=500, debriefs=30, turnos_por_debrief=10, setups=20, min_voz_cloud=30),
     "4h/dia":  dict(perguntas_ao_vivo=1200, debriefs=60, turnos_por_debrief=6, setups=40, min_voz_cloud=60),
+    "8h/dia":  dict(perguntas_ao_vivo=2400, debriefs=120, turnos_por_debrief=6, setups=80, min_voz_cloud=240),
+}
+
+# Limites por plano (valores iniciais; no produto vêm do Super Admin).
+LIMITES = {
+    "Pro": dict(voz_min=20, turnos=120, setups=30),
+    "Max": dict(voz_min=120, turnos=400, setups=100),
 }
 GRATIS = dict(perguntas_ao_vivo=0, debriefs=4, turnos_por_debrief=1, setups=0, min_voz_cloud=0)
 
@@ -168,6 +175,69 @@ def cenarios():
         print(f"  {nome:48} " + " | ".join(partes))
 
 
+def margem_por_plano():
+    """Margem de Pro e Max (mensal e anual) com os limites de cada plano, para as duas vozes."""
+    g = globals()
+    planos = [("Pro", 11.99, 119.99), ("Max", 24.99, 249.99), ("Lugar Max na Equipa", 20.99, 209.99)]
+    for voz, rot in ((0.08, "voz agente gerido 0,08 $/min"), (0.022, "voz própria com cache 0,022 $/min")):
+        print(f"\nMargem por plano com limites — {rot}:")
+        antigos = {k: g[k] for k in ("VOZ_CLOUD_MIN", "LIMITE_VOZ_MIN", "LIMITE_TURNOS")}
+        for nome, mes, ano in planos:
+            lim = LIMITES["Max" if "Max" in nome else "Pro"]
+            g.update(VOZ_CLOUD_MIN=voz, LIMITE_VOZ_MIN=lim["voz_min"], LIMITE_TURNOS=lim["turnos"])
+            partes = []
+            for perf in ("típico", "4h/dia", "8h/dia"):
+                p = dict(PERFIS[perf]); p["setups"] = min(p["setups"], lim["setups"])
+                k = sum(custo_ia_usd(p, True).values()) * USD_EUR
+                partes.append(f"{perf} {liquido_mensal(mes, 1)[0] - k:5.2f}/{liquido_mensal(ano, 12)[0] - k:5.2f} €")
+            print(f"  {nome:20} (mensal/anual) " + " | ".join(partes))
+        g.update(antigos)
+
+
+# Preços finais (20/12/2026): margem mínima de 50 % mesmo no piloto de 8 h/dia,
+# com a voz própria ainda sem cache (0,044 $/min). (nome, preço, meses, pilotos, limites)
+VOZ_PIOR_CASO = 0.044
+MARGEM_MINIMA = 0.50
+PRECOS_FINAIS = [
+    ("Pro mensal", 11.99, 1, 1, "Pro"), ("Pro anual", 119.99, 12, 1, "Pro"),
+    ("Max mensal", 31.99, 1, 1, "Max"), ("Max anual", 379.99, 12, 1, "Max"),
+    ("Equipa mensal (3 Pro)", 30.99, 1, 3, "Pro"), ("Equipa anual (3 Pro)", 359.99, 12, 3, "Pro"),
+    ("Lugar extra Pro mensal", 10.99, 1, 1, "Pro"), ("Lugar extra Pro anual", 119.99, 12, 1, "Pro"),
+    ("Lugar Max na Equipa mensal (10,33 + 20,99)", 30.99 / 3 + 20.99, 1, 1, "Max"),
+    ("Lugar Max na Equipa anual (120 + 259,99)", 359.99 / 3 + 259.99, 12, 1, "Max"),
+    ("Fundador Pro mensal", 10.99, 1, 1, "Pro"), ("Fundador Pro anual", 119.99, 12, 1, "Pro"),
+    ("Fundador Equipa mensal", 30.99, 1, 3, "Pro"), ("Fundador Equipa anual", 359.99, 12, 3, "Pro"),
+]
+
+
+def verificar_precos_finais():
+    g = globals()
+    antigos = {k: g[k] for k in ("VOZ_CLOUD_MIN", "LIMITE_VOZ_MIN", "LIMITE_TURNOS")}
+    print(f"\nPreços finais — margem com voz própria sem cache ({VOZ_PIOR_CASO} $/min):")
+    print(f"  {'item':44} {'preço':>8} {'típico':>7} {'4h/dia':>7} {'8h/dia':>7}")
+    ok = True
+    for nome, preco, meses, pilotos, plano in PRECOS_FINAIS:
+        lim = LIMITES[plano]
+        g.update(VOZ_CLOUD_MIN=VOZ_PIOR_CASO, LIMITE_VOZ_MIN=lim["voz_min"], LIMITE_TURNOS=lim["turnos"])
+        liq = liquido_mensal(preco, meses)[0]
+        ms = []
+        for perf in ("típico", "4h/dia", "8h/dia"):
+            p = dict(PERFIS[perf]); p["setups"] = min(p["setups"], lim["setups"])
+            k = sum(custo_ia_usd(p, True).values()) * USD_EUR * pilotos
+            ms.append((liq - k) / liq)
+        ok &= min(ms) >= MARGEM_MINIMA
+        print(f"  {nome:44} {preco:8.2f} " + " ".join(f"{m * 100:6.0f}%" for m in ms) + ("" if min(ms) >= MARGEM_MINIMA else "  ← ABAIXO"))
+    k = 60 * VOZ_PIOR_CASO * USD_EUR
+    m = (liquido_mensal(7.99, 1)[0] - k) / liquido_mensal(7.99, 1)[0]
+    ok &= m >= MARGEM_MINIMA
+    print(f"  {'Pacote 60 min de voz':44} {7.99:8.2f} {m * 100:6.0f}%")
+    print("  Todos ≥ 50 %: " + ("SIM" if ok else "NÃO"))
+    g.update(antigos)
+    return ok
+
+
 if __name__ == "__main__":
     main()
     cenarios()
+    margem_por_plano()
+    verificar_precos_finais()

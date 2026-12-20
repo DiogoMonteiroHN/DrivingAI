@@ -273,6 +273,8 @@ Backlog de ideias (ver pesquisa): spotter completo; chuva e evolução da pista;
 | Pilotos | 1 | 1 | **3 incluídos** (dois carros de F1 + reserva, ou um carro de WEC); lugares extra pagos à parte |
 | Extra | — | — | Feedback dos colegas, estratégia de stints e trocas de piloto, conta de treinador |
 
+**Preços e plano Max (decidido a 20/12/2026):** Grátis 0 € · **Pro 11,99 €/mês (119,99 €/ano)** · **Max 31,99 €/mês (379,99 €/ano)** — igual ao Pro com 120 min de voz no debrief e 100 setups por mês, para quem corre muitas horas · **Equipa 30,99 €/mês (359,99 €/ano)** com 3 lugares Pro, lugar extra 10,99 €, cada lugar pode passar a Max por +20,99 € · fundadores: 50 Pro a 10,99 € e 20 Equipas com o preço garantido. Regra: **margem mínima de 50 % em todos os preços, mesmo para um piloto de 8 h/dia**. Detalhes, limites e texto para a página pública: [`pesquisa/precos-e-margens.md`](pesquisa/precos-e-margens.md) §1–§1A; valores iniciais para a base de dados: [`pesquisa/precos/planos-iniciais.json`](pesquisa/precos/planos-iniciais.json). Tudo configurável no Super Admin (§7E).
+
 ### 7.1 Plano Equipa: aprender com os colegas
 - **Feedback dos colegas, também por voz:** "O teu colega na volta 7 fez a T1 travando 10 m mais tarde e ganhou 0,15 s — experimenta." Por microsetor e por curva, nos dois sentidos (quem está mais rápido em cada troço ensina o outro).
 - **Comparação direta** no painel: sobrepor voltas de colegas na mesma pista, carro e condições.
@@ -362,7 +364,7 @@ Cada utilizador tem um **código/link próprio** (aparece nos cartões de partil
 | Assinatura de código Windows | fixo anual | evita avisos do SmartScreen |
 | Domínio | fixo anual | |
 
-Preço = custo médio por utilizador Pro × margem, medido na Fase 2. No site fica `[PREÇO]` até lá. **Valores iniciais e contas:** [`pesquisa/precos-e-margens.md`](pesquisa/precos-e-margens.md) (Pro 11,99 €/mês ou 119,99 €/ano, Equipa 29,99 €/mês ou 299,99 €/ano, lugar extra 7,99 € — escolhidos a 20/12/2026, custos ainda por medir). São só os **valores iniciais**: planos, preços, limites e ofertas são todos geridos no Super Admin (§7E), não no código.
+Preço = custo por utilizador × margem (mínimo 50 % no pior caso); rever com os custos medidos na Fase 2. A página pública lê os preços do Super Admin. **Valores iniciais e contas:** [`pesquisa/precos-e-margens.md`](pesquisa/precos-e-margens.md) (Pro 11,99 €/mês ou 119,99 €/ano, Max 31,99 €/mês ou 379,99 €/ano, Equipa 30,99 €/mês ou 359,99 €/ano, lugar extra 10,99 € — decididos a 20/12/2026 com margem mínima de 50 % no pior caso; custos ainda por medir). São só os **valores iniciais**: planos, preços, limites e ofertas são todos geridos no Super Admin (§7E), não no código.
 
 ## 9. Marca e aspetos legais
 - **Para já só texto** ("compatível com …"), sem logótipos nem capas dos jogos. Contactos de licenciamento e registo de marca: [`docs/legal/marcas-e-licencas.md`](legal/marcas-e-licencas.md).
@@ -376,13 +378,13 @@ Preço = custo médio por utilizador Pro × margem, medido na Fase 2. No site fi
 `telemetria-f1-udp`, `telemetria-iracing-acc`, `regulamentos-e-parc-ferme`, `engenheiro-de-corrida`, `engenheiro-de-setup`, `supabase-dados`, `pagamentos-subscricoes`, `design-web`, `release-windows`, `equipa-virtual`. Plugin **Superpowers** ativo em `.claude/settings.json`.
 
 ## 12. Decisões pendentes
-**Decidido:** licença FSL-1.1-ALv2 · Stripe + Stripe Tax + faturação certificada + Super Admin · IA em duas camadas · aprender com todos (anónimo) · voz masculina · PT-PT/PT-BR/ES/EN · euros com Adaptive Pricing · planos Grátis/Pro/Equipa (3 pilotos) · convites configuráveis · aceitação no registo · estilo v3.1.
+**Decidido:** licença FSL-1.1-ALv2 · Stripe + Stripe Tax + faturação certificada + Super Admin · IA em duas camadas · aprender com todos (anónimo) · voz masculina · PT-PT/PT-BR/ES/EN · euros com Adaptive Pricing · planos Grátis/Pro/Max/Equipa (3 pilotos, lugares Pro ou Max) e preços (§7) · convites configuráveis · aceitação no registo · estilo v3.1.
 
 **Falta definir:**
 1. Nome do produto, logótipo e domínio.
 2. Empresa que vende (ENI ou Lda), NIF e morada para Termos e faturas; registo de IVA e OSS (UE); impostos no Brasil.
 3. Software de faturação (InvoiceXpress, Moloni, Vendus…).
-4. Preços, dias de teste grátis, benefício do convidado e convite uma vez vs mensal (depois de medir custos).
+4. ~~Preços~~ (decididos a 20/12/2026, §7). Falta: dias de teste grátis (proposta: 7), benefício do convidado e convite uma vez vs mensal; rever tudo com os custos medidos na beta.
 5. Fornecedores de IA (rápido e cloud) e voz masculina PT-PT/PT-BR/ES/EN — testar e escolher.
 6. Próximo jogo depois do F1 25: iRacing ou ACC.
 7. Microsetores: 24 iguais ou um por curva/reta.
