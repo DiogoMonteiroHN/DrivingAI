@@ -703,7 +703,7 @@
     },
     "estilo": {
       "titulo": "My style",
-      "texto": "How you drive, measured on your own laps: the best lap with telemetry from each of your most recent sessions ({n} of at most {max}). It changes as you drive.",
+      "texto": "How you drive, measured on your own laps: the best lap with telemetry from each of your most recent sessions in your latest session's game ({n} of at most {max}). Only corners with braking count. It changes as you drive.",
       "erro": "Couldn't show your style. Please try again.",
       "perfilTitulo": "Style profile",
       "semVoltas": "No laps with telemetry in the cloud yet: link the app to your account and drive.",
@@ -731,7 +731,7 @@
       "consistenciaNum": "{n} laps from the latest session with 3 or more",
       "pneus": "Tyre management",
       "emPreparacao": "Coming soon: the app doesn't send tyre data yet.",
-      "poucasMedidas": "Not enough measurements yet (at least 5 measured corners are needed).",
+      "poucasMedidas": "Not enough measurements yet (at least 5 measured corners with braking are needed).",
       "notaPerfil": "Game telemetry only. Provisional limits, still being tuned: aggressive braking up to 0.15 s from start to peak and progressive from 0.4 s; trail braking from 20 m; V-shaped corner up to 40 m near minimum speed (within 5 km/h) and U-shaped from 80 m; quick throttle up to 0.4 s and smooth from 1 s.",
       "alvoTitulo": "Target lap",
       "alvoTexto": "For each track, car and conditions: your best lap minus part of the gap to your ideal lap (the sum of your best microsectors). How much depends on your level ({nivel}): beginners move up slowly; at the top, the target is the ideal lap itself. When you beat the target, it moves up.",
@@ -741,7 +741,10 @@
       "ideal": "Ideal lap",
       "alvo": "Target",
       "notaAlvo": "From your 50 most recent sessions; only valid laps with the game's official time. Without microsectors, the target is your best lap.",
-      "outrosPilotos": "Comparison with drivers of a similar style (always anonymous, with at least 20 drivers per group) is coming soon."
+      "outrosPilotos": "Comparison with drivers of a similar style (always anonymous, with at least 20 drivers per group) is coming soon.",
+      "falhouLeitura": "Couldn't read your laps' telemetry. Please try again later.",
+      "alvoTextoSemNivel": "For each track, car and conditions: your best lap minus part of the gap to your ideal lap (the sum of your best microsectors). With no licence yet, we use the first level's share: the target moves up slowly. When you beat the target, it moves up.",
+      "alvoMais": "Showing the 30 with the most laps, of {n}."
     }
   },
   "painel": {

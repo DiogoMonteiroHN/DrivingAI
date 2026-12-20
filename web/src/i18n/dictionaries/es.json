@@ -703,7 +703,7 @@
     },
     "estilo": {
       "titulo": "Mi estilo",
-      "texto": "Cómo conduces, medido en tus propias vueltas: la mejor vuelta con telemetría de cada una de tus sesiones más recientes ({n} de un máximo de {max}). Cambia a medida que conduces.",
+      "texto": "Cómo conduces, medido en tus propias vueltas: la mejor vuelta con telemetría de cada una de tus sesiones más recientes en el juego de la última sesión ({n} de un máximo de {max}). Solo cuentan curvas con frenada. Cambia a medida que conduces.",
       "erro": "No se ha podido mostrar tu estilo. Inténtalo de nuevo.",
       "perfilTitulo": "Perfil de estilo",
       "semVoltas": "Todavía no hay vueltas con telemetría en la nube: conecta la app a tu cuenta y conduce.",
@@ -731,7 +731,7 @@
       "consistenciaNum": "{n} vueltas de la sesión más reciente con 3 o más",
       "pneus": "Gestión de neumáticos",
       "emPreparacao": "En preparación: la app todavía no envía los datos de los neumáticos.",
-      "poucasMedidas": "Todavía hay pocas medidas (hacen falta al menos 5 curvas medidas).",
+      "poucasMedidas": "Todavía hay pocas medidas (hacen falta al menos 5 curvas con frenada medidas).",
       "notaPerfil": "Solo con la telemetría del juego. Límites provisionales, aún por ajustar: frenada agresiva hasta 0,15 s del inicio al pico y progresiva desde 0,4 s; frenar girando desde 20 m; curva en V hasta 40 m cerca de la velocidad mínima (a menos de 5 km/h) y en U desde 80 m; acelerador rápido hasta 0,4 s y suave desde 1 s.",
       "alvoTitulo": "Vuelta objetivo",
       "alvoTexto": "En cada circuito, coche y condiciones: tu mejor vuelta menos una parte de lo que falta para tu vuelta ideal (la suma de tus mejores microsectores). La parte depende de tu nivel ({nivel}): quien empieza sube despacio; en lo más alto, el objetivo es la propia vuelta ideal. Cuando lo superas, el objetivo sube.",
@@ -741,7 +741,10 @@
       "ideal": "Vuelta ideal",
       "alvo": "Objetivo",
       "notaAlvo": "De tus 50 sesiones más recientes; solo vueltas válidas con el tiempo oficial del juego. Sin microsectores, el objetivo es la mejor vuelta.",
-      "outrosPilotos": "La comparación con pilotos de estilo parecido (siempre anónima, con al menos 20 pilotos por grupo) está en preparación."
+      "outrosPilotos": "La comparación con pilotos de estilo parecido (siempre anónima, con al menos 20 pilotos por grupo) está en preparación.",
+      "falhouLeitura": "No se ha podido leer la telemetría de tus vueltas. Inténtalo de nuevo más tarde.",
+      "alvoTextoSemNivel": "En cada circuito, coche y condiciones: tu mejor vuelta menos una parte de lo que falta para tu vuelta ideal (la suma de tus mejores microsectores). Sin licencia todavía, usamos la parte del primer nivel: el objetivo sube despacio. Cuando lo superas, el objetivo sube.",
+      "alvoMais": "Mostramos las 30 con más vueltas, de {n}."
     }
   },
   "painel": {

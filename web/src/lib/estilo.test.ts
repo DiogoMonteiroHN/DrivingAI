@@ -97,3 +97,22 @@ test("alvos por pista, carro e condição (sem condição: fora)", () => {
   assert.equal(a[0].alvoMs, 88500);
   assert.equal(a[0].voltas, 3);
 });
+
+test("travagem que vem de antes do troço: não mede ataque nem travar a virar", () => {
+  const m = medirEstilo(volta({ ataque: 100 }), { curva: 1, w0: 395, w1: 800 });
+  assert.ok(m);
+  assert.equal(m.ataqueMs, null);
+  assert.equal(m.travarAVirarM, null);
+});
+
+test("curva sem travagem (só levantar o pé) fica de fora", () => {
+  const s = volta().map((a) => ({ ...a, trav: 0 }));
+  assert.equal(medirEstilo(s, troco), null);
+});
+
+test("ideal mais lenta do que a melhor não se mostra", () => {
+  const a = alvos([{ jogo: "f1-25", pista: "pista:5", carro: "f1", condicoes: { inicio: "seco" },
+    laps: [{ tempo_ms: 89000, valida: true, microsetores_ms: null }, { tempo_ms: 90400, valida: true, microsetores_ms: [45000, 45400] }] }], "elite");
+  assert.equal(a[0].idealMs, null);
+  assert.equal(a[0].alvoMs, 89000);
+});

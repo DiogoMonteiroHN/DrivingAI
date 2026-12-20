@@ -11,7 +11,9 @@ export const MAX_VOLTAS_ESTILO = 6;
 type VoltaE = SessaoAlvo["laps"][number] & { id: string; ficheiro_storage: string | null };
 type Sessao = Omit<SessaoAlvo, "laps"> & { id: string; created_at: string; laps: VoltaE[] };
 
-export type DadosEstilo = { estilo: Estilo; voltasLidas: number; alvos: Alvo[]; nivel: string | null };
+export type DadosEstilo = {
+  estilo: Estilo; voltasEscolhidas: number; voltasLidas: number; jogo: string | null; alvos: Alvo[]; nivel: string | null;
+};
 
 /** O meu estilo (só as minhas voltas: a RLS e o filtro por user_id) e a volta-alvo. */
 export async function carregarEstilo(supabase: SupabaseClient, userId: string): Promise<DadosEstilo | null> {
@@ -26,9 +28,13 @@ export async function carregarEstilo(supabase: SupabaseClient, userId: string): 
   ]);
   if (error || !data) return null;
   const sessoes = data as unknown as Sessao[];
+  // Sem licença lida: null (o alvo usa a parte do primeiro nível, mas a página não diz um nível).
   const nivel = lic.error ? null : ((lic.data?.nivel as string | undefined) ?? null);
   // A melhor volta com telemetria de cada uma das sessões mais recentes.
+  // Só o jogo da sessão mais recente: o volante e as curvas não se comparam entre jogos.
+  const jogo = sessoes[0]?.jogo ?? null;
   const escolhidas = sessoes
+    .filter((s) => s.jogo === jogo)
     .map((s) => s.laps
       .filter((l) => l.valida && l.tempo_ms && l.tempo_ms > 0 && l.ficheiro_storage)
       .sort((a, b) => (a.tempo_ms as number) - (b.tempo_ms as number))[0])
@@ -37,8 +43,9 @@ export async function carregarEstilo(supabase: SupabaseClient, userId: string): 
   const medidas: MedidaEstilo[] = [];
   let voltasLidas = 0;
   await Promise.all(escolhidas.map(async (l) => {
+    // Uma volta que falha não deita a página abaixo: só não conta.
     const [v, cm] = await Promise.all([
-      lerFicheiro(supabase, l.ficheiro_storage),
+      lerFicheiro(supabase, l.ficheiro_storage).catch(() => null),
       supabase.from("corner_metrics").select("curva, travagem_m, aceleracao_m").eq("lap_id", l.id),
     ]);
     if (!v || v.amostras.length < 3) return;
@@ -54,5 +61,9 @@ export async function carregarEstilo(supabase: SupabaseClient, userId: string): 
   const comVoltas = sessoes
     .map((s) => s.laps.filter((l) => l.valida && l.tempo_ms && l.tempo_ms > 0).map((l) => l.tempo_ms as number))
     .find((t) => consistencia(t).desvioMs !== null) ?? [];
-  return { estilo: perfilEstilo(medidas, comVoltas), voltasLidas, alvos: alvos(sessoes, nivel), nivel };
+  if (escolhidas.length > 0 && voltasLidas === 0) console.error("estilo: não foi possível ler nenhuma volta");
+  return {
+    estilo: perfilEstilo(medidas, comVoltas), voltasEscolhidas: escolhidas.length, voltasLidas, jogo,
+    alvos: alvos(sessoes, nivel), nivel,
+  };
 }

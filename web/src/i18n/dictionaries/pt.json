@@ -703,7 +703,7 @@
     },
     "estilo": {
       "titulo": "O meu estilo",
-      "texto": "Como conduzes, medido nas tuas próprias voltas: a melhor volta com telemetria de cada uma das tuas sessões mais recentes ({n} de no máximo {max}). Muda à medida que conduzes.",
+      "texto": "Como conduzes, medido nas tuas próprias voltas: a melhor volta com telemetria de cada uma das tuas sessões mais recentes no jogo da última sessão ({n} de no máximo {max}). Só contam curvas com travagem. Muda à medida que conduzes.",
       "erro": "Não foi possível mostrar o teu estilo. Tenta outra vez.",
       "perfilTitulo": "Perfil de estilo",
       "semVoltas": "Ainda não há voltas com telemetria na cloud: liga a app à tua conta e corre.",
@@ -731,7 +731,7 @@
       "consistenciaNum": "{n} voltas da sessão mais recente com 3 ou mais",
       "pneus": "Gestão de pneus",
       "emPreparacao": "Em preparação: a app ainda não envia os dados dos pneus.",
-      "poucasMedidas": "Ainda há poucas medidas (são precisas pelo menos 5 curvas medidas).",
+      "poucasMedidas": "Ainda há poucas medidas (são precisas pelo menos 5 curvas com travagem medidas).",
       "notaPerfil": "Só com a telemetria do jogo. Limites provisórios, ainda por afinar: travagem agressiva até 0,15 s do início ao pico e progressiva a partir de 0,4 s; travar a virar a partir de 20 m; curva em V até 40 m perto da velocidade mínima (a menos de 5 km/h) e em U a partir de 80 m; acelerador rápido até 0,4 s e suave a partir de 1 s.",
       "alvoTitulo": "Volta-alvo",
       "alvoTexto": "Em cada pista, carro e condição: a tua melhor volta menos uma parte do que falta para a tua volta ideal (a soma dos teus melhores microssetores). A parte depende do teu nível ({nivel}): quem começa sobe devagar; no topo, o alvo é a própria volta ideal. Quando bates o alvo, ele sobe.",
@@ -741,7 +741,10 @@
       "ideal": "Volta ideal",
       "alvo": "Alvo",
       "notaAlvo": "Das tuas 50 sessões mais recentes; só voltas válidas com o tempo oficial do jogo. Sem microssetores, o alvo é a melhor volta.",
-      "outrosPilotos": "A comparação com pilotos de estilo parecido (sempre anónima, com pelo menos 20 pilotos por grupo) está em preparação."
+      "outrosPilotos": "A comparação com pilotos de estilo parecido (sempre anónima, com pelo menos 20 pilotos por grupo) está em preparação.",
+      "falhouLeitura": "Não foi possível ler a telemetria das tuas voltas. Tenta outra vez mais tarde.",
+      "alvoTextoSemNivel": "Em cada pista, carro e condição: a tua melhor volta menos uma parte do que falta para a tua volta ideal (a soma dos teus melhores microssetores). Sem licença ainda, usamos a parte do primeiro nível: o alvo sobe devagar. Quando bates o alvo, ele sobe.",
+      "alvoMais": "Mostramos as 30 com mais voltas, de {n}."
     }
   },
   "painel": {

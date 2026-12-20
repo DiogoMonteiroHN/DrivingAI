@@ -54,7 +54,8 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
         <>
           <p className="text-texto-2">{troca(t.texto, { n: dados.voltasLidas, max: MAX_VOLTAS_ESTILO })}</p>
           <Cartao titulo={t.perfilTitulo} idTitulo="estilo-perfil">
-            {dados.voltasLidas === 0 && <p className="text-texto-2">{t.semVoltas}</p>}
+            {dados.voltasEscolhidas === 0 && <p className="text-texto-2">{t.semVoltas}</p>}
+            {dados.voltasEscolhidas > 0 && dados.voltasLidas === 0 && <p role="alert">{t.falhouLeitura}</p>}
             <ul className="flex flex-col">
               {tracos.map((x) => (
                 <li key={x.titulo} className="grid gap-1 border-b border-linha py-3 sm:grid-cols-[14rem_1fr] sm:gap-4">
@@ -70,7 +71,8 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
             <p className="text-sm text-texto-3">{t.notaPerfil}</p>
           </Cartao>
           <Cartao titulo={t.alvoTitulo} idTitulo="estilo-alvo">
-            <p className="text-texto-2">{troca(t.alvoTexto, { nivel: niveis[dados.nivel ?? "kart"] ?? dados.nivel ?? "" })}</p>
+            <p className="text-texto-2">{dados.nivel && niveis[dados.nivel]
+              ? troca(t.alvoTexto, { nivel: niveis[dados.nivel] }) : t.alvoTextoSemNivel}</p>
             {dados.alvos.length === 0 ? <p className="text-texto-2">{t.alvoNenhum}</p> : (
               <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="estilo-alvo">
                 <table className="w-full text-left tabular-nums">
@@ -98,6 +100,7 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
                 </table>
               </div>
             )}
+            {dados.alvos.length > 30 && <p className="text-sm text-texto-3">{troca(t.alvoMais, { n: dados.alvos.length })}</p>}
             <p className="text-sm text-texto-3">{t.notaAlvo}</p>
           </Cartao>
           <p className="text-sm text-texto-3">{t.outrosPilotos}</p>

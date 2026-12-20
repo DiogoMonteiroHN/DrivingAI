@@ -28,7 +28,8 @@ export type MedidaEstilo = {
   aceleracaoMs: number | null;
 };
 
-/** Mede o estilo numa curva (troço [w0, w1]). `null` se a volta não cobrir o troço. */
+/** Mede o estilo numa curva (troço [w0, w1]). `null` se a volta não cobrir o troço ou se
+ *  não houver travagem nele. */
 export function medirEstilo(s: Amostra[], t: Troco): MedidaEstilo | null {
   if (s.length < 3 || s[0].d > t.w0 || s[s.length - 1].d < t.w1) return null;
   const lo = primeiroIndice(s, (x) => x.d >= t.w0);
@@ -41,7 +42,13 @@ export function medirEstilo(s: Amostra[], t: Troco): MedidaEstilo | null {
   let ataqueMs: number | null = null;
   let travarAVirarM: number | null = null;
   const ini = (() => { for (let i = lo; i <= apice; i++) if (s[i].trav >= TRAVAO) return i; return -1; })();
-  if (ini >= 0) {
+  // Sem travagem, é uma curva rápida (só a levantar o pé): não diz nada do estilo no meio da
+  // curva nem no acelerador (puxava tudo para "U" e "suave"). Fica de fora.
+  if (ini < 0) return null;
+  // A travagem já vinha de antes do troço (curvas seguidas): não se sabe onde começou, por
+  // isso o ataque e o travar a virar não se medem.
+  const travagemInteira = ini > lo || s[lo].trav < TRAVAO;
+  if (travagemInteira) {
     let max = 0;
     for (let i = ini; i <= apice; i++) max = Math.max(max, s[i].trav);
     for (let i = ini; i <= apice; i++) {
@@ -199,7 +206,9 @@ export function alvos(sessoes: SessaoAlvo[], nivel: string | null): Alvo[] {
     const idealMs = idealDeVoltas(e.micro);
     out.push({
       jogo: e.s.jogo, pista: e.s.pista, carro: e.s.carro, condicao: e.condicao, melhorMs,
-      idealMs, alvoMs: voltaAlvo(melhorMs, idealMs, nivel) as number, voltas: e.tempos.length,
+      // Uma "ideal" mais lenta do que a melhor (a melhor sem microssetores) não se mostra.
+      idealMs: idealMs !== null && idealMs < melhorMs ? idealMs : null,
+      alvoMs: voltaAlvo(melhorMs, idealMs, nivel) as number, voltas: e.tempos.length,
     });
   }
   return out.sort((a, b) => b.voltas - a.voltas || a.pista.localeCompare(b.pista));
