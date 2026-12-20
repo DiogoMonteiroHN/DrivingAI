@@ -248,7 +248,7 @@
     "licenca": {
       "titulo": "Mi licencia",
       "erro": "No se ha podido mostrar tu licencia. Inténtalo de nuevo.",
-      "semLicenca": "Todavía no tienes licencia. Empiezas en Kart. El cálculo a partir de las carreras que grabas se está preparando.",
+      "semLicenca": "Todavía no tienes licencia. Empiezas en Kart: la licencia se calcula a partir de las sesiones que grabas con LapsMate, cuando las vueltas llegan a la nube.",
       "nivelAtual": "Tu nivel",
       "pontos": "Puntos",
       "seguranca": "Seguridad",

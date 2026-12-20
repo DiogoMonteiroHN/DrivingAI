@@ -248,7 +248,7 @@
     "licenca": {
       "titulo": "My licence",
       "erro": "We couldn't show your licence. Please try again.",
-      "semLicenca": "You don't have a licence yet: you start at Kart level. We're still building the calculation from the races you record.",
+      "semLicenca": "You don't have a licence yet. You start in Kart: your licence is worked out from the sessions you record with LapsMate, once the laps reach the cloud.",
       "nivelAtual": "Your level",
       "pontos": "Points",
       "seguranca": "Safety",

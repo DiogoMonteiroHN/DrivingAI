@@ -248,7 +248,7 @@
     "licenca": {
       "titulo": "Minha licença",
       "erro": "Não foi possível mostrar sua licença. Tente de novo.",
-      "semLicenca": "Você ainda não tem licença e começa no Kart. O cálculo a partir das corridas que você grava está sendo preparado.",
+      "semLicenca": "Você ainda não tem licença. Você começa no Kart: a licença é calculada a partir das sessões que você grava com o LapsMate, depois que as voltas chegam à nuvem.",
       "nivelAtual": "Seu nível",
       "pontos": "Pontos",
       "seguranca": "Segurança",
