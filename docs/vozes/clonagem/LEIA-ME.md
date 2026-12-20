@@ -6,14 +6,14 @@ Super Admin → Voz (`/pt/admin/voz`).
 
 ## Ficheiros
 - `pt-PT.mp3`, `pt-BR.mp3`, `es-ES.mp3`, `en-GB.mp3`: ~90 s cada (36–38 frases), MP3 128 kbit/s,
-  mono 24 kHz. Frases completas e variadas da biblioteca gravada (bandeiras, chuva, spotter,
+  mono 24 kHz. Frases e fins de frase variados da biblioteca gravada (bandeiras, chuva, spotter,
   conselhos, elogios, planos de corrida), pausas de 0,35 s, sem música.
 - Gerados por `python3 scripts/voz/pacote_clonagem.py --lingua <língua> --saida <ficheiro>`
   (o script lista as frases usadas).
 - Amostras de comparação (a frase do Super Admin dita com a voz gravada, montada como a app a
   diz): `web/public/vozes/amostras/<língua>.ogg`.
 - ⚠️ Qualidade: a biblioteca está em Opus ~24 kbit/s. Para um clone melhor, usar os originais
-  (MP3 do serviço) guardados no repositório privado `drivingai-voz-originais`.
+  (MP3 do serviço) guardados no repositório privado `drivingai-voz-originais` (faltam lá 46 pedaços PT-PT, perdidos antes).
 
 ## ⚠️ Antes de clonar: as condições de uso NÃO estão confirmadas
 As vozes foram geradas com o Google **Gemini 3.1 Flash TTS** (voz pré-feita **Charon**), através
