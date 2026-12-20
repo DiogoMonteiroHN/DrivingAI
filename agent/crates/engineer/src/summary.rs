@@ -1,5 +1,5 @@
-//! Resumo por voz no fim da sessão (PLANO §4.18): voltas, melhor volta, volta ideal, as
-//! 3 coisas a melhorar (curva e placa/velocidade) e o objetivo para a próxima sessão.
+//! Resumo por voz no fim da sessão (PLANO §4.18): voltas, melhor volta, volta ideal, o que
+//! correu bem, as 3 coisas a melhorar (curva e placa/velocidade) e o objetivo para a próxima sessão.
 //!
 //! Só com dados medidos: a melhor volta e a volta ideal usam só voltas válidas, completas,
 //! sem boxes e com o tempo oficial do jogo (nunca um tempo estimado).
@@ -48,11 +48,13 @@ pub const TIP_LAPS: usize = drivingai_core::lap::FULL_DETAIL_LAPS;
 /// - `fixed`: a numeração das curvas da sessão (a da tabela curva a curva).
 /// - `ended`: `true` quando o jogo disse que a sessão acabou; `false` num resumo "até agora"
 ///   (o jogo parou de enviar, mas pode ser só uma pausa).
+/// - `race`: sessão de corrida (a volta 1 sai da grelha parada: não serve de comparação).
 pub fn session_summary(
     laps: &[Lap],
     conditions: &[(u8, Condition)],
     fixed: &[Corner],
     ended: bool,
+    race: bool,
 ) -> Vec<String> {
     if laps.is_empty() {
         return Vec::new();
@@ -110,6 +112,10 @@ pub fn session_summary(
             tenths(best.time_ms - ideal)
         ));
     }
+    let mudou = oficiais.len() < contam_todas.len();
+    if let Some(bem) = went_well(&oficiais, best, race, mudou) {
+        out.push(bem);
+    }
     // Curvas da melhor volta, com a numeração da sessão.
     let detetadas = detect_corners(best);
     let corners = if fixed.is_empty() {
@@ -131,6 +137,31 @@ pub fn session_summary(
         spoken_time(alvo)
     ));
     out
+}
+
+/// O que correu bem (só factos medidos): quanto se melhorou desde a primeira volta que
+/// contou (nunca em corrida: a volta 1 sai da grelha parada), ou quantas outras voltas
+/// ficaram a menos de meio segundo da melhor (regularidade).
+fn went_well(oficiais: &[&Lap], best: &Lap, race: bool, mudou_condicao: bool) -> Option<String> {
+    let primeira = oficiais.first()?;
+    let ganho = primeira.time_ms.saturating_sub(best.time_ms);
+    if !race && primeira.number != best.number && ganho >= 100 {
+        let desde = if mudou_condicao {
+            "desde a primeira volta nestas condições"
+        } else {
+            "desde a primeira volta que contou"
+        };
+        return Some(format!(
+            "Correu bem: melhoraste {} segundos {desde}.",
+            tenths(ganho)
+        ));
+    }
+    let perto = oficiais
+        .iter()
+        .filter(|l| l.number != best.number && l.time_ms < best.time_ms + 500)
+        .count();
+    (perto >= 2)
+        .then(|| format!("Correu bem: {perto} voltas a menos de meio segundo da tua melhor."))
 }
 
 /// Soma dos melhores microsetores medidos (só voltas com o tempo oficial).
@@ -195,7 +226,7 @@ mod tests {
 
     #[test]
     fn nothing_to_say_without_laps() {
-        assert!(session_summary(&[], &[], &[], true).is_empty());
+        assert!(session_summary(&[], &[], &[], true, false).is_empty());
     }
 
     #[test]
@@ -204,7 +235,7 @@ mod tests {
         let mut slow = track();
         slow[0] = spec(700.0, 75.0, 2); // curva 1 mais lenta
         let laps = vec![make_lap(1, &slow), make_lap(2, &slow), best];
-        let r = session_summary(&laps, &[], &[], true);
+        let r = session_summary(&laps, &[], &[], true, false);
         assert_eq!(
             r[0],
             "Sessão terminada: 3 voltas, 3 contam para a melhor volta."
@@ -235,7 +266,7 @@ mod tests {
         invalid.time_ms -= 4_000;
         invalid.valid = false;
         let ok = make_lap(3, &track());
-        let r = session_summary(&[quick, invalid, ok], &[], &[], true);
+        let r = session_summary(&[quick, invalid, ok], &[], &[], true, false);
         assert_eq!(
             r[0],
             "Sessão terminada: 3 voltas, 1 conta para a melhor volta."
@@ -248,9 +279,47 @@ mod tests {
         let mut bad = make_lap(1, &track());
         bad.valid = false;
         assert_eq!(
-            session_summary(&[bad], &[], &[], false),
+            session_summary(&[bad], &[], &[], false, false),
             vec!["Resumo até agora: 1 volta, nenhuma conta para a melhor volta.".to_string()]
         );
+    }
+
+    #[test]
+    fn what_went_well_is_only_measured_facts() {
+        let mut lenta = make_lap(1, &track());
+        lenta.time_ms += 1_200;
+        let r = session_summary(&[lenta, make_lap(2, &track())], &[], &[], true, false);
+        assert!(
+            r.iter()
+                .any(|l| l
+                    == "Correu bem: melhoraste 1,2 segundos desde a primeira volta que contou."),
+            "{r:?}"
+        );
+        // A primeira foi a melhor, mas outras 2 perto dela: regularidade.
+        let r = session_summary(
+            &[
+                make_lap(1, &track()),
+                make_lap(2, &track()),
+                make_lap(3, &track()),
+            ],
+            &[],
+            &[],
+            true,
+            false,
+        );
+        assert!(
+            r.iter()
+                .any(|l| l == "Correu bem: 2 voltas a menos de meio segundo da tua melhor."),
+            "{r:?}"
+        );
+        // Corrida: a volta 1 sai da grelha parada; não se compara com ela.
+        let mut arranque = make_lap(1, &track());
+        arranque.time_ms += 4_000;
+        let r = session_summary(&[arranque, make_lap(2, &track())], &[], &[], true, true);
+        assert!(!r.iter().any(|l| l.contains("melhoraste")), "{r:?}");
+        // Uma volta só: nada a dizer (não se inventa).
+        let r = session_summary(&[make_lap(1, &track())], &[], &[], true, false);
+        assert!(!r.iter().any(|l| l.starts_with("Correu bem")), "{r:?}");
     }
 
     #[test]
@@ -272,7 +341,7 @@ mod tests {
             (3, Condition::HeavyRain),
             (4, Condition::HeavyRain),
         ];
-        let r = session_summary(&laps, &cond, &[], true);
+        let r = session_summary(&laps, &cond, &[], true, false);
         // A melhor é a da chuva (a condição de agora), não a seca.
         assert!(
             r[1].starts_with("A tua melhor volta foi a volta 3"),
@@ -289,7 +358,7 @@ mod tests {
         a[2] = spec(3000.0, 100.0, 3);
         let mut b = track();
         b[0] = spec(700.0, 75.0, 2);
-        let r = session_summary(&[make_lap(1, &a), make_lap(2, &b)], &[], &[], true);
+        let r = session_summary(&[make_lap(1, &a), make_lap(2, &b)], &[], &[], true, false);
         assert!(
             r.iter().any(|l| l.starts_with("A volta ideal seria ")),
             "{r:?}"

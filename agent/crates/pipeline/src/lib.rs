@@ -492,6 +492,7 @@ impl Pipeline {
             &self.lap_condition,
             &self.session_corners,
             ended,
+            matches!(self.session_kind, SessionKind::Race),
         );
         if !r.is_empty() {
             if self.said.len() >= MAX_SAID {
