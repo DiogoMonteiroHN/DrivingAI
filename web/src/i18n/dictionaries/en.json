@@ -532,6 +532,32 @@
       "semLicenca": "The card appears once you have a licence (after the first session sent by the app).",
       "erro": "We couldn't create your invite link. Try again later.",
       "cartaoConvite": "Train with me on LapsMate"
+    },
+    "avaliacao": {
+      "titulo": "Rate LapsMate",
+      "texto": "You've been using LapsMate for more than 30 days. Tell us what you think, good or bad: every review counts towards the average, and you don't gain or lose anything by reviewing.",
+      "aindaNao": "We ask for your review 30 days after your first uploaded session. It's not time yet.",
+      "erro": "We couldn't show your review. Please try again.",
+      "obrigado": "Thank you. Your review has been saved; you can change it here whenever you like.",
+      "erroEstrelas": "Choose 1 to 5 stars (the comment can be up to 500 characters).",
+      "erroGuardar": "We couldn't save it. Please try again.",
+      "osTeusNumeros": "Your numbers",
+      "melhoria": "{pista}: in your first week, your best lap was {antes}; now it's {agora} (−{s} s).",
+      "melhoriaNota": "Worked out from your valid laps, at the track, car and conditions you've driven most.",
+      "avaliar": "Your review",
+      "mudar": "Change your review",
+      "estrelas": "How many stars do you give LapsMate?",
+      "estrelaUm": "1 star",
+      "estrelasN": "{n} stars",
+      "estrelasAjuda": "1 = very bad, 5 = very good.",
+      "frase": "A comment (optional)",
+      "mostrar": "I agree that this review may appear on the LapsMate website, with my public name, the stars, the comment and my numbers. You can withdraw this permission whenever you like.",
+      "regras": "Without this box, your review only counts towards the average. Publishing reviews on the website is in preparation.",
+      "enviar": "Send review",
+      "agoraNao": "Not now",
+      "pedidoTitulo": "How's it going?",
+      "pedidoTexto": "You've been using LapsMate for more than 30 days. Would you give us your review? It takes a minute, and it can be negative.",
+      "pedidoBotao": "Review"
     }
   },
   "painel": {
@@ -579,7 +605,9 @@
       "paises": "Countries",
       "utilizadores": "Users",
       "pagamentos": "Payments",
-      "convites": "Invites"
+      "convites": "Invites",
+      "avaliacao": "Rate LapsMate",
+      "avaliacoes": "Reviews"
     },
     "planos": {
       "gratis": "Free plan",

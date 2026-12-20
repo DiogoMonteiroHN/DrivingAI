@@ -532,6 +532,32 @@
       "semLicenca": "O cartão aparece quando tiveres licença (depois da primeira sessão enviada pela app).",
       "erro": "Não foi possível criar o teu link de convite. Tenta mais tarde.",
       "cartaoConvite": "Treina comigo no LapsMate"
+    },
+    "avaliacao": {
+      "titulo": "Avaliar o LapsMate",
+      "texto": "Já usas o LapsMate há mais de 30 dias. Diz-nos o que achas, bom ou mau: todas as avaliações contam para a média, e não ganhas nem perdes nada por avaliar.",
+      "aindaNao": "Pedimos a tua avaliação 30 dias depois da tua primeira sessão enviada. Ainda não chegou a altura.",
+      "erro": "Não foi possível mostrar a avaliação. Tenta outra vez.",
+      "obrigado": "Obrigado. A tua avaliação ficou guardada; podes mudá-la aqui quando quiseres.",
+      "erroEstrelas": "Escolhe de 1 a 5 estrelas (a frase pode ter até 500 caracteres).",
+      "erroGuardar": "Não foi possível guardar. Tenta outra vez.",
+      "osTeusNumeros": "Os teus números",
+      "melhoria": "{pista}: na primeira semana, a tua melhor volta foi {antes}; agora é {agora} (−{s} s).",
+      "melhoriaNota": "Calculado a partir das tuas voltas válidas, na pista, carro e condições onde mais andaste.",
+      "avaliar": "A tua avaliação",
+      "mudar": "Mudar a tua avaliação",
+      "estrelas": "Quantas estrelas dás ao LapsMate?",
+      "estrelaUm": "1 estrela",
+      "estrelasN": "{n} estrelas",
+      "estrelasAjuda": "1 = muito mau, 5 = muito bom.",
+      "frase": "Uma frase (opcional)",
+      "mostrar": "Aceito que esta avaliação apareça no site do LapsMate, com o meu nome público, as estrelas, a frase e os meus números. Podes tirar esta autorização quando quiseres.",
+      "regras": "Sem esta caixa, a tua avaliação só conta para a média. Publicar avaliações no site está em preparação.",
+      "enviar": "Enviar avaliação",
+      "agoraNao": "Agora não",
+      "pedidoTitulo": "Como está a correr?",
+      "pedidoTexto": "Já usas o LapsMate há mais de 30 dias. Dás-nos a tua avaliação? Demora um minuto, e pode ser negativa.",
+      "pedidoBotao": "Avaliar"
     }
   },
   "painel": {
@@ -579,7 +605,9 @@
       "paises": "Países",
       "utilizadores": "Utilizadores",
       "pagamentos": "Pagamentos",
-      "convites": "Convites"
+      "convites": "Convites",
+      "avaliacao": "Avaliar o LapsMate",
+      "avaliacoes": "Avaliações"
     },
     "planos": {
       "gratis": "Plano grátis",

@@ -532,6 +532,32 @@
       "semLicenca": "La tarjeta aparece cuando tengas licencia (después de la primera sesión enviada por la app).",
       "erro": "No se ha podido crear tu enlace de invitación. Inténtalo más tarde.",
       "cartaoConvite": "Entrena conmigo en LapsMate"
+    },
+    "avaliacao": {
+      "titulo": "Valorar LapsMate",
+      "texto": "Ya llevas más de 30 días usando LapsMate. Dinos qué te parece, bueno o malo: todas las valoraciones cuentan para la media, y no ganas ni pierdes nada por valorar.",
+      "aindaNao": "Te pedimos tu valoración 30 días después de tu primera sesión enviada. Todavía no ha llegado el momento.",
+      "erro": "No se ha podido mostrar la valoración. Inténtalo de nuevo.",
+      "obrigado": "Gracias. Tu valoración se ha guardado; puedes cambiarla aquí cuando quieras.",
+      "erroEstrelas": "Elige de 1 a 5 estrellas (la frase puede tener hasta 500 caracteres).",
+      "erroGuardar": "No se ha podido guardar. Inténtalo de nuevo.",
+      "osTeusNumeros": "Tus números",
+      "melhoria": "{pista}: en la primera semana, tu mejor vuelta fue {antes}; ahora es {agora} (−{s} s).",
+      "melhoriaNota": "Calculado a partir de tus vueltas válidas, en el circuito, coche y condiciones donde más has rodado.",
+      "avaliar": "Tu valoración",
+      "mudar": "Cambiar tu valoración",
+      "estrelas": "¿Cuántas estrellas le das a LapsMate?",
+      "estrelaUm": "1 estrella",
+      "estrelasN": "{n} estrellas",
+      "estrelasAjuda": "1 = muy malo, 5 = muy bueno.",
+      "frase": "Una frase (opcional)",
+      "mostrar": "Acepto que esta valoración aparezca en la web de LapsMate, con mi nombre público, las estrellas, la frase y mis números. Puedes retirar esta autorización cuando quieras.",
+      "regras": "Sin esta casilla, tu valoración solo cuenta para la media. Publicar valoraciones en la web está en preparación.",
+      "enviar": "Enviar valoración",
+      "agoraNao": "Ahora no",
+      "pedidoTitulo": "¿Qué tal te va?",
+      "pedidoTexto": "Ya llevas más de 30 días usando LapsMate. ¿Nos das tu valoración? Te lleva un minuto, y puede ser negativa.",
+      "pedidoBotao": "Valorar"
     }
   },
   "painel": {
@@ -579,7 +605,9 @@
       "paises": "Países",
       "utilizadores": "Usuarios",
       "pagamentos": "Pagos",
-      "convites": "Invitaciones"
+      "convites": "Invitaciones",
+      "avaliacao": "Valorar LapsMate",
+      "avaliacoes": "Valoraciones"
     },
     "planos": {
       "gratis": "Plan gratuito",
