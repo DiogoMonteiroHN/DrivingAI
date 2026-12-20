@@ -6,8 +6,8 @@
 
 use drivingai_core::{DEFAULT_MICROSECTORS, Lap};
 
-use crate::corners::{Corner, CornerAdvice, compare};
-use crate::live::MIN_LOSS_MS;
+use crate::corners::{Corner, CornerAdvice, compare, detect_corners, renumber_like};
+use crate::live::{Condition, MIN_LOSS_MS};
 
 /// Máximo de coisas a melhorar no resumo.
 pub const MAX_TIPS: usize = 3;
@@ -36,20 +36,56 @@ fn official(l: &Lap) -> bool {
     l.usable() && !l.time_estimated
 }
 
+/// Conselhos só das voltas recentes (as que têm todas as amostras e mostram o hábito de
+/// agora, não um erro já corrigido no início da sessão).
+pub const TIP_LAPS: usize = drivingai_core::lap::FULL_DETAIL_LAPS;
+
 /// As frases do resumo, pela ordem em que se dizem. Vazio se não houver voltas.
-/// `corners` são as curvas da referência da sessão (para os conselhos).
-pub fn session_summary(laps: &[Lap], corners: &[Corner]) -> Vec<String> {
+///
+/// - `conditions`: a condição (seco, chuva…) de cada volta; melhor volta, volta ideal e
+///   conselhos usam só as voltas na condição da última volta que conta (nunca chuva contra
+///   seco).
+/// - `fixed`: a numeração das curvas da sessão (a da tabela curva a curva).
+/// - `ended`: `true` quando o jogo disse que a sessão acabou; `false` num resumo "até agora"
+///   (o jogo parou de enviar, mas pode ser só uma pausa).
+pub fn session_summary(
+    laps: &[Lap],
+    conditions: &[(u8, Condition)],
+    fixed: &[Corner],
+    ended: bool,
+) -> Vec<String> {
     if laps.is_empty() {
         return Vec::new();
     }
-    let oficiais: Vec<&Lap> = laps.iter().filter(|l| official(l)).collect();
+    let cond = |l: &Lap| {
+        conditions
+            .iter()
+            .rev()
+            .find(|(n, _)| *n == l.number)
+            .map(|(_, c)| *c)
+    };
+    let contam_todas: Vec<&Lap> = laps.iter().filter(|l| official(l)).collect();
     let total = laps.len();
     let voltas = if total == 1 { "volta" } else { "voltas" };
-    let mut out = vec![match oficiais.len() {
-        0 => format!("Sessão terminada: {total} {voltas}, nenhuma válida."),
-        1 => format!("Sessão terminada: {total} {voltas}, 1 válida."),
-        v => format!("Sessão terminada: {total} {voltas}, {v} válidas."),
+    let cabeca = if ended {
+        "Sessão terminada"
+    } else {
+        "Resumo até agora"
+    };
+    let mut out = vec![match contam_todas.len() {
+        0 => format!("{cabeca}: {total} {voltas}, nenhuma conta para a melhor volta."),
+        1 => format!("{cabeca}: {total} {voltas}, 1 conta para a melhor volta."),
+        v => format!("{cabeca}: {total} {voltas}, {v} contam para a melhor volta."),
     }];
+    // Só a condição da última volta que conta (a de agora).
+    let Some(agora) = contam_todas.last().map(|l| cond(l)) else {
+        return out;
+    };
+    let oficiais: Vec<&Lap> = contam_todas
+        .iter()
+        .copied()
+        .filter(|l| cond(l) == agora)
+        .collect();
     // A melhor: a mais rápida; empate, a primeira a fazer o tempo.
     let Some(best) = oficiais
         .iter()
@@ -69,17 +105,24 @@ pub fn session_summary(laps: &[Lap], corners: &[Corner]) -> Vec<String> {
         && ideal + 50 <= best.time_ms
     {
         out.push(format!(
-            "A volta ideal seria {}: tens {} segundos para encontrar.",
+            "A volta ideal seria {}: ainda há {} segundos a ganhar.",
             spoken_time(ideal),
             tenths(best.time_ms - ideal)
         ));
     }
-    let tips = top_tips(&oficiais, best, corners);
+    // Curvas da melhor volta, com a numeração da sessão.
+    let detetadas = detect_corners(best);
+    let corners = if fixed.is_empty() {
+        detetadas
+    } else {
+        renumber_like(fixed, &detetadas)
+    };
+    let tips = top_tips(&oficiais, best, &corners);
     match tips.len() {
         0 => {}
-        1 => out.push("Uma coisa a melhorar:".into()),
-        2 => out.push("Duas coisas a melhorar:".into()),
-        _ => out.push("Três coisas a melhorar:".into()),
+        1 => out.push("Uma coisa a melhorar.".into()),
+        2 => out.push("Duas coisas a melhorar.".into()),
+        _ => out.push("Três coisas a melhorar.".into()),
     }
     out.extend(tips.into_iter().map(|a| a.message));
     let alvo = ideal.filter(|&i| i < best.time_ms).unwrap_or(best.time_ms);
@@ -105,22 +148,25 @@ fn ideal_ms(oficiais: &[&Lap]) -> Option<u32> {
     best.map(|b| b.iter().sum())
 }
 
-/// As curvas onde se perdeu mais tempo ao longo da sessão, face à melhor volta, com o
-/// conselho da volta em que se perdeu mais nessa curva.
+/// As curvas onde se perdeu mais tempo nas voltas recentes, face à melhor volta. O
+/// conselho é o da volta mais recente que perde nessa curva (o hábito de agora, não um
+/// erro isolado). Só conselhos com um problema concreto (placa, velocidade, mudança).
 fn top_tips(oficiais: &[&Lap], best: &Lap, corners: &[Corner]) -> Vec<CornerAdvice> {
+    let recentes = oficiais
+        .iter()
+        .filter(|l| !(l.number == best.number && l.time_ms == best.time_ms))
+        .rev()
+        .take(TIP_LAPS);
+    // (curva, perda total, conselho da volta mais recente)
     let mut por_curva: Vec<(u8, f32, CornerAdvice)> = Vec::new();
-    for l in oficiais {
-        if l.number == best.number && l.time_ms == best.time_ms {
-            continue;
-        }
+    for l in recentes {
         for a in compare(l, best, corners, MIN_LOSS_MS) {
+            if a.findings.is_empty() {
+                continue;
+            }
             match por_curva.iter_mut().find(|(c, _, _)| *c == a.corner) {
-                Some((_, total, pior)) => {
-                    *total += a.loss_ms;
-                    if a.loss_ms > pior.loss_ms {
-                        *pior = a;
-                    }
-                }
+                // As voltas vêm da mais recente para a mais antiga: o conselho fica o 1.º.
+                Some((_, total, _)) => *total += a.loss_ms,
                 None => por_curva.push((a.corner, a.loss_ms, a)),
             }
         }
@@ -136,7 +182,6 @@ fn top_tips(oficiais: &[&Lap], best: &Lap, corners: &[Corner]) -> Vec<CornerAdvi
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::corners::detect_corners;
     use crate::testlaps::{make_lap, spec, track};
 
     #[test]
@@ -150,7 +195,7 @@ mod tests {
 
     #[test]
     fn nothing_to_say_without_laps() {
-        assert!(session_summary(&[], &[]).is_empty());
+        assert!(session_summary(&[], &[], &[], true).is_empty());
     }
 
     #[test]
@@ -158,17 +203,19 @@ mod tests {
         let best = make_lap(3, &track());
         let mut slow = track();
         slow[0] = spec(700.0, 75.0, 2); // curva 1 mais lenta
-        let laps = vec![make_lap(1, &slow), make_lap(2, &slow), best.clone()];
-        let corners = detect_corners(&best);
-        let r = session_summary(&laps, &corners);
-        assert_eq!(r[0], "Sessão terminada: 3 voltas, 3 válidas.");
+        let laps = vec![make_lap(1, &slow), make_lap(2, &slow), best];
+        let r = session_summary(&laps, &[], &[], true);
+        assert_eq!(
+            r[0],
+            "Sessão terminada: 3 voltas, 3 contam para a melhor volta."
+        );
         assert!(
             r[1].starts_with("A tua melhor volta foi a volta 3: "),
             "{r:?}"
         );
         assert!(
             r.iter()
-                .any(|l| l.ends_with("coisa a melhorar:") || l.ends_with("coisas a melhorar:")),
+                .any(|l| l.ends_with("coisa a melhorar.") || l.ends_with("coisas a melhorar.")),
             "{r:?}"
         );
         assert!(r.iter().any(|l| l.starts_with("Curva 1")), "{r:?}");
@@ -188,8 +235,11 @@ mod tests {
         invalid.time_ms -= 4_000;
         invalid.valid = false;
         let ok = make_lap(3, &track());
-        let r = session_summary(&[quick, invalid, ok.clone()], &detect_corners(&ok));
-        assert_eq!(r[0], "Sessão terminada: 3 voltas, 1 válida.");
+        let r = session_summary(&[quick, invalid, ok], &[], &[], true);
+        assert_eq!(
+            r[0],
+            "Sessão terminada: 3 voltas, 1 conta para a melhor volta."
+        );
         assert!(
             r[1].starts_with("A tua melhor volta foi a volta 3"),
             "{r:?}"
@@ -198,8 +248,52 @@ mod tests {
         let mut bad = make_lap(1, &track());
         bad.valid = false;
         assert_eq!(
-            session_summary(&[bad], &[]),
-            vec!["Sessão terminada: 1 volta, nenhuma válida.".to_string()]
+            session_summary(&[bad], &[], &[], false),
+            vec!["Resumo até agora: 1 volta, nenhuma conta para a melhor volta.".to_string()]
         );
+    }
+
+    #[test]
+    fn rain_laps_are_never_compared_with_a_dry_best() {
+        // Voltas 1-2 em seco (rápidas), 3-4 à chuva (mais lentas na curva 1).
+        let mut chuva = track();
+        chuva[0] = spec(700.0, 70.0, 2);
+        let mut seca = make_lap(1, &track());
+        seca.time_ms -= 3_000;
+        let laps = vec![
+            seca,
+            make_lap(2, &track()),
+            make_lap(3, &chuva),
+            make_lap(4, &chuva),
+        ];
+        let cond = [
+            (1, Condition::Dry),
+            (2, Condition::Dry),
+            (3, Condition::HeavyRain),
+            (4, Condition::HeavyRain),
+        ];
+        let r = session_summary(&laps, &cond, &[], true);
+        // A melhor é a da chuva (a condição de agora), não a seca.
+        assert!(
+            r[1].starts_with("A tua melhor volta foi a volta 3"),
+            "{r:?}"
+        );
+        // Iguais entre si: nada a melhorar na curva 1 face à chuva.
+        assert!(!r.iter().any(|l| l.starts_with("Curva 1")), "{r:?}");
+    }
+
+    #[test]
+    fn ideal_lap_line_when_microsectors_beat_the_best() {
+        // Volta 1 rápida no início, volta 2 rápida no fim: a ideal junta as duas.
+        let mut a = track();
+        a[2] = spec(3000.0, 100.0, 3);
+        let mut b = track();
+        b[0] = spec(700.0, 75.0, 2);
+        let r = session_summary(&[make_lap(1, &a), make_lap(2, &b)], &[], &[], true);
+        assert!(
+            r.iter().any(|l| l.starts_with("A volta ideal seria ")),
+            "{r:?}"
+        );
+        assert!(r.iter().any(|l| l.contains("a ganhar")), "{r:?}");
     }
 }

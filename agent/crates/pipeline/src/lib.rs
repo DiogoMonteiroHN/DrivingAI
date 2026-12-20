@@ -62,8 +62,10 @@ pub struct Pipeline {
     /// Última volta fechada, ainda à espera: um flashback para trás da meta apaga-a. Sai
     /// quando a volta seguinte passa de [`EMIT_AFTER_M`] ou a sessão muda.
     held_lap: Option<ClosedLap>,
-    /// Voltas da sessão quando se deu o último resumo (para não o repetir).
-    summary_laps: usize,
+    /// As voltas da sessão quando se deu o último resumo (para não o repetir).
+    summary_key: Option<(usize, Option<(u8, u32)>)>,
+    /// Resumo pronto quando o jogo diz que a sessão acabou (antes de as voltas se perderem).
+    end_summary: Vec<String>,
     /// Curvas da primeira referência da sessão: a numeração fica fixa (as referências
     /// seguintes numeram-se por elas, pelo ápice mais próximo).
     session_corners: Vec<drivingai_engineer::Corner>,
@@ -143,7 +145,8 @@ impl Pipeline {
             lap_condition: Vec::new(),
             path: Vec::new(),
             path_lap: None,
-            summary_laps: 0,
+            summary_key: None,
+            end_summary: Vec::new(),
             prev_path: None,
             pos: None,
             map_lap: None,
@@ -291,6 +294,15 @@ impl Pipeline {
         }
         if let Some(ev) = self.ptt.tick(now_ms) {
             self.on_talk(ev, now_ms);
+        }
+        // Fim da sessão dito pelo jogo: resumo já (com as voltas ainda todas aqui).
+        if let Packet::Event(e) = &packet
+            && matches!(e.event, Event::SessionEnded)
+        {
+            if let Some(h) = self.held_lap.take() {
+                self.emit_closed(h);
+            }
+            self.end_summary = self.session_summary(true);
         }
         let closed = self.tracker.push(&packet).cloned();
         if self.tracker.session_generation() != self.generation {
@@ -461,24 +473,42 @@ impl Pipeline {
     }
 
     /// A volta à espera sai já (fim da sessão ou da app).
-    /// Resumo por voz do fim da sessão (PLANO §4.18), uma vez por sessão: só volta a dar
-    /// um se, entretanto, se fecharam mais voltas (ex.: o piloto voltou à pista depois de
-    /// uma pausa longa). Vazio se não há nada novo a dizer.
-    pub fn session_summary(&mut self) -> Vec<String> {
+    /// Resumo por voz (PLANO §4.18). `ended`: o jogo disse que a sessão acabou ("Sessão
+    /// terminada"); senão é um "Resumo até agora" (o jogo parou de enviar, pode ser pausa).
+    /// Só se repete se, entretanto, se fecharem mais voltas. Fica na transcrição.
+    pub fn session_summary(&mut self, ended: bool) -> Vec<String> {
         let laps = self.tracker.laps().laps();
-        if laps.is_empty() || laps.len() == self.summary_laps {
+        let key = (laps.len(), laps.last().map(|l| (l.number, l.time_ms)));
+        if laps.is_empty() || Some(key) == self.summary_key {
             return Vec::new();
         }
-        self.summary_laps = laps.len();
-        // A numeração das curvas é a da sessão (a mesma da tabela curva a curva).
-        let corners = if self.session_corners.is_empty() {
-            self.coach.corners().to_vec()
-        } else {
-            drivingai_engineer::renumber_like(&self.session_corners, self.coach.corners())
-        };
-        drivingai_engineer::session_summary(laps, &corners)
+        self.summary_key = Some(key);
+        let r = drivingai_engineer::session_summary(
+            laps,
+            &self.lap_condition,
+            &self.session_corners,
+            ended,
+        );
+        if !r.is_empty() {
+            if self.said.len() >= MAX_SAID {
+                self.said.drain(..MAX_SAID / 10);
+            }
+            self.said.push(Said {
+                lap: self.tracker.current_lap().unwrap_or(0),
+                distance_m: 0.0,
+                corner: None,
+                text: r.join(" "),
+            });
+        }
+        r
     }
 
+    /// O resumo do fim da sessão, quando o jogo disse que a sessão acabou (a app diz-o).
+    pub fn take_end_summary(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.end_summary)
+    }
+
+    /// A volta à espera sai já (fim da sessão ou da app).
     pub fn flush_closed_laps(&mut self) {
         if let Some(h) = self.held_lap.take() {
             self.emit_closed(h);
@@ -489,7 +519,8 @@ impl Pipeline {
         // A última volta da sessão anterior já não volta atrás.
         self.flush_closed_laps();
         self.session_corners.clear();
-        self.summary_laps = 0;
+        self.summary_key = None;
+        self.end_summary.clear();
         self.generation = self.tracker.session_generation();
         let condition = self.coach.condition();
         self.coach = LiveCoach::new();
