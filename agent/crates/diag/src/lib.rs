@@ -401,7 +401,9 @@ fn redact_ips(text: &str) -> String {
     while i < n {
         let boundary =
             i == 0 || !(chars[i - 1].is_alphanumeric() || matches!(chars[i - 1], '.' | ':'));
-        if boundary && chars[i].is_ascii_hexdigit() {
+        let starts =
+            chars[i].is_ascii_hexdigit() || (chars[i] == ':' && chars.get(i + 1) == Some(&':'));
+        if boundary && starts {
             // Sequência mais longa de dígitos, pontos e dois pontos.
             let mut k = i;
             while k < n && (chars[k].is_ascii_hexdigit() || matches!(chars[k], '.' | ':')) {
@@ -434,6 +436,10 @@ fn redact_ips(text: &str) -> String {
 
 /// Se `run` começa com um IP público, devolve o seu comprimento (em caracteres ASCII).
 fn public_ip_prefix(run: &str) -> Option<usize> {
+    // IPv4 dentro de IPv6 (`::ffff:85.240.1.2`, como o Rust escreve num socket duplo).
+    if run.len() > 7 && run[..7].eq_ignore_ascii_case("::ffff:") && run[7..].contains('.') {
+        return public_ip_prefix(&run[7..]).map(|n| n + 7);
+    }
     // IPv4: quatro números até 255; pode vir seguido de ":porta".
     let v4_len = run.find(':').unwrap_or(run.len());
     let v4 = run[..v4_len].trim_end_matches('.');

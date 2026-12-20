@@ -15,7 +15,7 @@ const admin = URL_ && SERVICE ? createClient(URL_, SERVICE, SEM_SESSAO) : null;
  * de dados aceita até 256 KB já guardado). */
 const MAX_BYTES = 250_000;
 /** Erros da base de dados que não passam por repetir (a app não deve tentar de novo). */
-const ERROS_PERMANENTES: Record<string, number> = { "23514": 413, "23503": 400, "22P02": 400, "22023": 400 };
+const ERROS_PERMANENTES: Record<string, number> = { "23514": 413, "23503": 400, "22P02": 400, "22023": 400, "22P05": 400 };
 
 class ErroBd extends Error {
   constructor(readonly code: string) {
@@ -30,6 +30,22 @@ async function hashIp(ip: string, segredo: string): Promise<string> {
   const chave = await crypto.subtle.importKey("raw", enc.encode(segredo), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = new Uint8Array(await crypto.subtle.sign("HMAC", chave, enc.encode(`${dia}|${ip}`)));
   return Array.from(sig, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** IP do cliente para o limite por IP. Usa o que o proxy de confiança escreve (o cliente não
+ * o escolhe): cf-connecting-ip, x-real-ip ou o ÚLTIMO endereço do x-forwarded-for (o
+ * primeiro pode vir do cliente). A CONFIRMAR no deploy qual o Supabase põe. Um IPv6 conta
+ * pelo prefixo /64 (uma casa tem milhões de endereços). */
+function ipDoCliente(h: Headers): string {
+  const ip = (h.get("cf-connecting-ip") ?? h.get("x-real-ip") ??
+    (h.get("x-forwarded-for") ?? "").split(",").at(-1) ?? "").trim().toLowerCase();
+  if (!ip) return "sem-ip";
+  if (!ip.includes(":")) return ip;
+  // Expande "::" e fica com os 4 primeiros grupos.
+  const [a, b = ""] = ip.split("::");
+  const esq = a ? a.split(":") : [], dir = b ? b.split(":") : [];
+  const grupos = [...esq, ...Array(Math.max(0, 8 - esq.length - dir.length)).fill("0"), ...dir];
+  return grupos.slice(0, 4).join(":") + "::/64";
 }
 
 function idAleatorio(): string {
@@ -85,8 +101,7 @@ Deno.serve(async (req) => {
     body = null;
   }
 
-  // O primeiro endereço do x-forwarded-for é o do cliente (o Supabase põe-no).
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "sem-ip";
+  const ip = ipDoCliente(req.headers);
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
 
   const deps: Deps = {
@@ -99,7 +114,7 @@ Deno.serve(async (req) => {
     },
     idAleatorio,
     async guardar(r) {
-      const { data, error } = await admin.rpc("guardar_relatorio", {
+      const { error } = await admin.rpc("guardar_relatorio", {
         p_device: r.device_id,
         p_limite_pc: r.limite_pc,
         p_ip: await hashIp(ip, SERVICE!),
@@ -107,8 +122,9 @@ Deno.serve(async (req) => {
         p_versao: r.versao,
         p_relatorio: r.relatorio,
       });
+      if (error?.code === "LR429") return "limite";
       if (error) throw new ErroBd(error.code ?? "");
-      return data === true ? "ok" : "limite";
+      return "ok";
     },
   };
 

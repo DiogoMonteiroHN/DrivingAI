@@ -127,6 +127,8 @@ fn removes_personal_data() {
         ("versão 1.2.3.4-beta", "versão <ip>-beta"),
         ("v6 2001:db8:85a3::8a2e:370:7334 fim", "v6 <ip> fim"),
         ("local fe80::1 fim", "local fe80::1 fim"),
+        ("de ::ffff:85.240.1.2:20777", "de <ip>:20777"),
+        ("de ::ffff:192.168.1.5", "de ::ffff:192.168.1.5"),
         ("volta 1:23.456 às 12:30:45", "volta 1:23.456 às 12:30:45"),
         ("std::io::Error deadbeef", "std::io::Error deadbeef"),
         ("", ""),
