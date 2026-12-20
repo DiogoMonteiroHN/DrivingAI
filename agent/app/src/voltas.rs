@@ -272,6 +272,7 @@ fn setup_json(c: &drivingai_telemetry_f1::CarSetup) -> Option<serde_json::Value>
         "travao_motor": c.engine_braking,
         "pneus_psi": { "te": f(te)?, "td": f(td)?, "fe": f(fe)?, "fd": f(fd)? },
         "lastro": c.ballast,
+        // ⚠️ Por confirmar num registo real: se é o combustível do setup ou o do carro agora.
         "combustivel": f(c.fuel_load)?,
     });
     voltas::setup_ok(&v).then_some(v)

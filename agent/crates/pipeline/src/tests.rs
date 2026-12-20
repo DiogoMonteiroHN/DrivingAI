@@ -1143,6 +1143,15 @@ fn closed_laps_carry_the_car_setup() {
     let mut now = 0u64;
     p.on_datagram(&session(0, 30), now);
     p.on_datagram(&car_setups(31), now);
+    // Um pacote sem setup (tudo a zeros) não apaga o último setup bom.
+    p.on_datagram(
+        &car_setups(0)
+            .iter()
+            .enumerate()
+            .map(|(i, &b)| if i >= 29 { 0 } else { b })
+            .collect::<Vec<u8>>(),
+        now,
+    );
     let mut t = 0;
     for n in 1..=2 {
         let (packets, t1) = lap(n, &TRACK, t, now);
