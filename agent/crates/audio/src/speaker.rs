@@ -49,7 +49,13 @@ impl Output for crate::Voice {
 
 /// Voz gerada na hora (para frases sem pedaços gravados). `Err` com o motivo.
 pub trait Synth {
+    /// Tempo real (carro em pista): nunca espera pela rede.
     fn synth(&mut self, text: &str, speed: f32, volume: f32) -> Result<Pcm, String>;
+
+    /// O que não é tempo real (conversa, resumo do fim da sessão): pode usar a voz da cloud.
+    fn synth_conversation(&mut self, text: &str, speed: f32, volume: f32) -> Result<Pcm, String> {
+        self.synth(text, speed, volume)
+    }
 }
 
 /// O que a janela mostra sobre a voz.
@@ -146,6 +152,7 @@ impl Speaker {
                 text: String::new(),
                 speed: 1.0,
                 volume: 0.0,
+                conversation: false,
             },
             epoch: u64::MAX,
         });
@@ -267,7 +274,20 @@ fn run<O, F, S>(
             Some(p) => Some((p, true)),
             None => {
                 let text = text_of(&job.speech);
-                match synth.as_mut().map(|s| s.synth(&text, speed, volume)) {
+                let conversa = matches!(
+                    job.speech,
+                    Speech::Generated {
+                        conversation: true,
+                        ..
+                    }
+                );
+                match synth.as_mut().map(|s| {
+                    if conversa {
+                        s.synth_conversation(&text, speed, volume)
+                    } else {
+                        s.synth(&text, speed, volume)
+                    }
+                }) {
                     Some(Ok(p)) => Some((p, false)),
                     Some(Err(e)) => {
                         lock(state).last_error = Some(e);

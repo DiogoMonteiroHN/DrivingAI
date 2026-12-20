@@ -365,7 +365,7 @@ impl Agent {
                     let resumo = s.pipe.take_end_summary();
                     if !resumo.is_empty() {
                         let texto = resumo.join(" ");
-                        let said = self.plan_speech(&mut s, &texto);
+                        let said = self.plan_conversation(&mut s, &texto);
                         s.pipe.set_speech_duration(now_ms, said.duration());
                         self.speaker.say(said);
                         self.log.info("engenheiro", "resumo do fim da sessão");
@@ -437,7 +437,7 @@ impl Agent {
                         let resumo = s.pipe.session_summary(false);
                         if !resumo.is_empty() {
                             let texto = resumo.join(" ");
-                            let said = self.plan_speech(&mut s, &texto);
+                            let said = self.plan_conversation(&mut s, &texto);
                             self.speaker.say(said);
                             self.log.info("engenheiro", "resumo do fim da sessão");
                             s.last_radio = texto;
@@ -507,7 +507,21 @@ impl Agent {
                 speed: (f32::from(prefs.voice_rate_pct) / 100.0)
                     .clamp(drivingai_voice::MIN_SPEED, drivingai_voice::MAX_SPEED),
                 volume: f32::from(prefs.voice_volume_pct.min(100)) / 100.0,
+                conversation: false,
             },
+        }
+    }
+
+    /// O que não é tempo real (resumo do fim da sessão, conversa): voz gerada, que pode ir
+    /// à cloud (ElevenLabs pelo nosso servidor). Nunca para o que se diz em pista.
+    fn plan_conversation(&self, s: &mut Inner, text: &str) -> Speech {
+        let prefs = s.pipe.prefs_mut().clone();
+        Speech::Generated {
+            text: text.to_string(),
+            speed: (f32::from(prefs.voice_rate_pct) / 100.0)
+                .clamp(drivingai_voice::MIN_SPEED, drivingai_voice::MAX_SPEED),
+            volume: f32::from(prefs.voice_volume_pct.min(100)) / 100.0,
+            conversation: true,
         }
     }
 

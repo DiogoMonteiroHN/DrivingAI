@@ -81,7 +81,11 @@ Deno.serve(async (req) => {
     const r = await handle(body, cfg, {
       async piloto() {
         if (!token || token === ANON) return null;
-        const { data } = await createClient(URL_, ANON, SEM_SESSAO).auth.getUser(token);
+        const { data, error } = await createClient(URL_, ANON, SEM_SESSAO).auth.getUser(token);
+        // O Auth em baixo não é "sessão inválida": 503, para a app não tentar renovar.
+        if (error && !data?.user && (error.status === undefined || error.status >= 500)) {
+          throw new Error("auth indisponível");
+        }
         return data?.user && !data.user.is_anonymous ? data.user.id : null;
       },
       async pedir(user) {

@@ -24,8 +24,15 @@ pub fn pedir(
     texto: &str,
     lingua: &str,
 ) -> Result<Vec<f32>, Falha> {
-    let texto = texto.trim();
-    if texto.is_empty() || texto.chars().count() > MAX_CHARS || !LINGUAS.contains(&lingua) {
+    // Como o servidor: espaços juntos, sem caracteres de controlo; o tamanho contado como lá
+    // (unidades UTF-16).
+    let texto = texto.split_whitespace().collect::<Vec<_>>().join(" ");
+    let texto = texto.as_str();
+    if texto.is_empty()
+        || texto.encode_utf16().count() > MAX_CHARS
+        || texto.chars().any(char::is_control)
+        || !LINGUAS.contains(&lingua)
+    {
         return Err(Falha::Recusada(0));
     }
     let corpo = json!({ "texto": texto, "lingua": lingua }).to_string();

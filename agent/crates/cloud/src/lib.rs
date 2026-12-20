@@ -110,7 +110,8 @@ pub trait Transport {
     /// Faz o pedido; devolve o código HTTP e a resposta (no máximo 64 KB), ou um erro de rede.
     fn enviar(&self, p: &Pedido<'_>) -> Result<(u16, String), String>;
 
-    /// Como [`Transport::enviar`], mas a resposta em bytes, até `max` (som da voz).
+    /// Como [`Transport::enviar`], mas a resposta em bytes, até `max` (som da voz). Por
+    /// defeito (transportes de teste) não aplica `max`; o HTTPS verdadeiro aplica.
     fn enviar_bytes(&self, p: &Pedido<'_>, max: u64) -> Result<(u16, Vec<u8>), String> {
         let _ = max;
         self.enviar(p).map(|(s, t)| (s, t.into_bytes()))
