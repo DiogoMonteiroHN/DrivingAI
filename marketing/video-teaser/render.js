@@ -35,7 +35,7 @@ const OUTFILE = path.join(here, 'lapsmate-teaser-9x16.mp4');
   await page.goto(base + '/teaser.html?render' + (useBg ? '&video' : ''));
   await page.evaluate(() => window.ready);
   if (preview > 0) {
-    for (const t of process.argv[preview + 1].split(',').map(Number)) {
+    for (const t of (process.argv[preview + 1] || '1,7,12,17.5,21').split(',').map(Number)) {
       const d = await page.evaluate(t => { window.renderBlur(t); return document.getElementById('c').toDataURL('image/png'); }, t);
       fs.writeFileSync(path.join(out, `preview-${t}.png`), Buffer.from(d.split(',')[1], 'base64'));
     }
@@ -99,7 +99,7 @@ const OUTFILE = path.join(here, 'lapsmate-teaser-9x16.mp4');
   ].join(';');
 
   const cmd = `ffmpeg -y -loglevel error ${bgIn} -framerate ${FPS} -i ${frames}/f%04d.png ${audIn} -filter_complex "${vf};${concat};${ui};${comp};${af}" ` +
-    `-map "[vout]" -map "[aout]" -c:v libx264 -preset slow -crf 17 -pix_fmt yuv420p -r ${FPS} -c:a aac -b:a 192k -t ${DUR} -movflags +faststart ${OUTFILE}`;
+    `-map "[vout]" -map "[aout]" -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p -r ${FPS} -c:a aac -b:a 192k -t ${DUR} -movflags +faststart ${OUTFILE}`;
   execSync(cmd, { stdio: 'inherit', maxBuffer: 1 << 26 });
   console.log('ok', N, 'frames →', OUTFILE);
 })();

@@ -156,10 +156,11 @@ function sceneTitle(t,t0,kicker,title){
 function panel(X,Y,w,h,k){
   const hh=h*eo(k);if(hh<=0)return;R(X,Y+h-hh,w,hh,'rgba(42,39,36,0.92)');x.strokeStyle=C.line;x.lineWidth=2;x.strokeRect(X,Y+h-hh,w,hh);
 }
+function illus(t,t0){const k=eo(P(t,t0+0.6,t0+1.0));x.globalAlpha=k;font(600,20,'IN');T('PISTA E DADOS ILUSTRATIVOS',W-96,392,C.tx3,'right',3);x.globalAlpha=1}
 function camPush(t,a,b){const c=1+0.03*P(t,a,b);x.save();x.translate(W/2,H/2);x.scale(c,c);x.translate(-W/2,-H/2)}
 function sceneRadio(t){
   const t0=S.radio[0];camPush(t,t0,S.radio[1]);
-  sceneTitle(t,t0,'AO VIVO · POR VOZ','Fala-te nas retas.');
+  sceneTitle(t,t0,'AO VIVO · POR VOZ','Fala contigo nas retas.');illus(t,t0);
   const ox=120,oy=600,sw=840,sh=640;const pk=P(t,t0+0.3,t0+0.9);
   panel(96,570,888,700,pk);
   if(pk>=1){
@@ -170,7 +171,7 @@ function sceneRadio(t){
       if(on){const r=eo(P(t,m.t,m.t+0.7));x.strokeStyle=m.col;x.lineWidth=3;x.globalAlpha=1-r;x.strokeRect(X-32-50*r,Y-32-50*r,64+100*r,64+100*r);x.globalAlpha=1}});
     const u=0.02+eio(P(t,t0+1.2,S.radio[1]))*0.7;const[cu,cv2]=trackAt(u);
     if(dr>=1){x.fillStyle=C.purple;x.beginPath();x.arc(ox+cu*sw,oy+cv2*sh,16,0,7);x.fill();x.strokeStyle=C.tx;x.lineWidth=4;x.stroke()}
-    font(600,20,'IN');T('PISTA E DADOS ILUSTRATIVOS',960,1250,C.tx3,'right',3);
+    
   }
   const cur=[...MSGS].reverse().find(m=>t>=m.t);
   if(cur){const k=eo(P(t,cur.t,cur.t+0.35));const Y=1300;
@@ -183,7 +184,7 @@ function sceneRadio(t){
 // ================= CENA 3 · volta a volta =================
 function sceneTele(t){
   const t0=S.tele[0];camPush(t,t0,S.tele[1]);
-  sceneTitle(t,t0,'DEPOIS DA SESSÃO','Volta a volta.');
+  sceneTitle(t,t0,'DEPOIS DA SESSÃO','Volta a volta.');illus(t,t0);
   const gx=96,gw=888,gy=570,gh=420;const pk=P(t,t0+0.25,t0+0.8);panel(gx,gy,gw,gh,pk);
   const d=eio(P(t,t0+0.6,t0+1.9));
   if(pk>=1){
@@ -206,7 +207,7 @@ function sceneTele(t){
 // ================= CENA 4 · setup dentro das regras =================
 function sceneSetup(t){
   const t0=S.setup[0];camPush(t,t0,S.setup[1]);
-  sceneTitle(t,t0,'SETUP · COM IA','Dentro das regras.');
+  sceneTitle(t,t0,'SETUP · COM IA','Dentro das regras.');illus(t,t0);
   const rows=[['Asa dianteira','24','26',0],['Diferencial (aceleração)','60%','55%',0],['Pressão traseira','22.5','22.0',0],['Altura ao solo','','',1],['Suspensão','','',1]];
   rows.forEach((r,i)=>{const Y=570+i*120;const k=P(t,t0+0.25+i*0.08,t0+0.7+i*0.08);if(k<=0)return;
     masked(96,Y,888,108,()=>{const dx=-888*(1-eo(k));R(96+dx,Y,888,108,'rgba(42,39,36,0.92)');HL(96+dx,Y+107,888);
