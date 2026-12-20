@@ -12,6 +12,8 @@ Uso:
   ... --limite-usd 5             obrigatório ao gerar: nenhum pedido pago é feito depois de o
                                  custo desta execução (todas as línguas) chegar a este valor
   ... --lote 1                   um pedido por pedaço (por defeito junta até 12 por pedido)
+  ... --ids x,y --regravar       pede áudio novo para pedaços com defeito (não reaproveita
+                                 o original guardado em .bruto/, que tem o mesmo defeito)
 
 Lotes: cada pedido à API demora ~60 s, por isso juntamos vários pedaços num só texto,
 separados por "[long pause]", e cortamos o áudio pelos silêncios (~1,6 s). Se o número
@@ -347,6 +349,16 @@ def processar(lingua: str, args, orcamento: Orcamento) -> float:
     for f in frases:
         h = hash_pedaco(f["texto"], voz, scene)
         atual = manifesto["frases"].get(f["id"])
+        if args.regravar:
+            # Áudio com defeito: o original guardado também o tem; põe-no de lado
+            # (fica em .bruto/<lingua>/descartados/) para forçar um pedido novo.
+            for ext in ("mp3", "wav"):
+                b = PASTA_BRUTO / lingua / f"{h}.{ext}"
+                if b.exists() and not args.simular:
+                    (b.parent / "descartados").mkdir(exist_ok=True)
+                    b.replace(b.parent / "descartados" / f"{h}-{int(time.time())}.{ext}")
+            a_fazer.append((f, h))
+            continue
         if atual and atual.get("hash") == h and (pasta / atual["ficheiro"]).exists():
             if codec(pasta / atual["ficheiro"]) != CODEC_NOME:
                 a_converter.append((f["id"], h))
@@ -403,6 +415,13 @@ def processar(lingua: str, args, orcamento: Orcamento) -> float:
         ficheiro = f"{f['id']}.ogg"
         dur = converter(bruto, pasta / ficheiro)
         with trinco:
+            anterior = manifesto["frases"].get(f["id"]) or {}
+            if modo == "cache" and anterior.get("hash") == h:
+                # Áudio reaproveitado: mantém o custo e o pedido de origem.
+                custo, rid, modo = 0.0, anterior.get("request_id"), anterior.get("modo", modo)
+                custo_registado = anterior.get("custo_usd", 0.0)
+            else:
+                custo_registado = round(custo, 5)
             gasto += custo
             manifesto["custo_total_usd"] = round(manifesto.get("custo_total_usd", 0.0) + custo, 5)
             manifesto["frases"][f["id"]] = {
@@ -415,7 +434,7 @@ def processar(lingua: str, args, orcamento: Orcamento) -> float:
                 "voz": voz["voice_name"],
                 "modo": modo,
                 "data": dt.date.today().isoformat(),
-                "custo_usd": round(custo, 5),
+                "custo_usd": custo_registado,
                 "request_id": rid,
             }
             guardar()
@@ -494,8 +513,12 @@ def main() -> None:
     p.add_argument("--limite-usd", type=float, default=0.0)
     p.add_argument("--paralelo", type=int, default=MAX_PARALELO)
     p.add_argument("--lote", type=int, default=LOTE, help="pedaços por pedido (1 = um a um)")
+    p.add_argument("--regravar", action="store_true",
+                   help="pede áudio novo para os --ids escolhidos (descarta o original guardado)")
     args = p.parse_args()
     sys.stdout.reconfigure(line_buffering=True)
+    if args.regravar and not args.ids:
+        sys.exit("--regravar só com --ids (para não regravar uma língua inteira por engano).")
     if not args.simular and args.limite_usd <= 0:
         sys.exit("Indica o limite de custo desta execução, ex.: --limite-usd 5 "
                  "(ou --simular para só contar).")
