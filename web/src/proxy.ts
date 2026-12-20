@@ -18,6 +18,8 @@ function csp(nonce: string): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self'",
+    // A voz do debrief toca-se a partir de um blob: (o WAV vem da própria rota do site).
+    "media-src 'self' blob:",
     "connect-src 'self'",
     `frame-src ${TURNSTILE}`,
     "object-src 'none'",

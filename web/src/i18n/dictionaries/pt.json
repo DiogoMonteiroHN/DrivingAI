@@ -199,6 +199,30 @@
           "limite": "Muitas mensagens seguidas. Espera um pouco e tenta de novo.",
           "configurar": "O debrief ainda não está disponível. Tenta mais tarde.",
           "falhou": "Não foi possível falar com o engenheiro. Tenta de novo."
+        },
+        "voz": {
+          "ouvir": "Ouvir",
+          "ouvirRotulo": "Ouvir a resposta {n} do engenheiro",
+          "parar": "Parar",
+          "aCarregar": "A preparar a voz…",
+          "lerAlto": "Ler as respostas do engenheiro em voz alta",
+          "falar": "Falar",
+          "aOuvir": "A ouvir-te… toca para parar",
+          "notaMic": "O reconhecimento de voz é feito pelo teu browser, que pode enviar a tua voz ao seu fornecedor (por exemplo, a Google no Chrome) para a passar a texto. Nós não recebemos nem guardamos o áudio; revê o texto antes de enviar.",
+          "erros": {
+            "plano": "A voz do engenheiro é dos planos Pro e Equipa.",
+            "limite": "Chegaste ao limite de voz por agora. Tenta mais tarde.",
+            "configurar": "A voz do engenheiro ainda não está disponível.",
+            "falhou": "Não foi possível tocar a voz. Tenta de novo.",
+            "micNegado": "Sem acesso ao microfone. Dá a permissão no browser e tenta de novo.",
+            "sessao": "A tua sessão terminou. Entra outra vez.",
+            "mensagem": "Não foi possível tocar a voz. Tenta de novo.",
+            "origem": "Não foi possível tocar a voz. Tenta de novo.",
+            "pedido": "Não foi possível tocar a voz. Tenta de novo.",
+            "bloqueado": "O browser não deixou a voz tocar sozinha. Toca em Ouvir.",
+            "micNada": "Não ouvi nada. Verifica o microfone e tenta de novo.",
+            "micRede": "O reconhecimento de voz do browser precisa de internet e não respondeu. Tenta de novo ou escreve."
+          }
         }
       }
     },
