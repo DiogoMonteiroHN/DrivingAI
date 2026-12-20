@@ -11,10 +11,15 @@
     "entrar": "Sign in"
   },
   "hero": {
-    "kicker": "Race engineer for sim racing",
     "title": "Talks to you on the straights. Tells you where you lose time.",
     "subtitle": "LapsMate listens to the game's telemetry and, like a real engineer, tells you over the radio what to change at the next corner — without taking your eyes off the track.",
-    "cta": "Coming soon"
+    "cta": "Coming soon",
+    "assinatura": "Your race engineer. By voice.",
+    "radio": {
+      "etiqueta": "Radio · example",
+      "frase": "Turn 3: you're braking at the 100 board. Brake at the 50.",
+      "nota": "On track you hear short lines like this one, on the straights."
+    }
   },
   "features": [
     {
