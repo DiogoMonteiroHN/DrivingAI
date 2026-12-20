@@ -340,7 +340,8 @@
         "tornarPrivada": "Tornar privada",
         "link": "Link para partilhar",
         "erro": "Não foi possível mudar. Tenta outra vez."
-      }
+      },
+      "notaSemLicenca": "Valores provisórios: os pontos e os requisitos vão ser afinados durante o beta. Conta só o que gravas com o LapsMate."
     },
     "desafios": {
       "titulo": "Desafios",
