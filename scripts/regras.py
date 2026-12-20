@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""Valida as regras em rules/ (YAML) e gera supabase/functions/_shared/regras_dados.ts.
+
+As regras vivem como dados (PLANO §5): rules/<categoria>/<ano>.yaml (regulamento real),
+rules/<categoria>/<ano>/<pista>.yaml (cada fim de semana) e rules/games/<jogo>.yaml (o jogo).
+O servidor (funções do Supabase) não lê YAML: usa o ficheiro gerado, que entra no git.
+
+Uso:
+  python3 scripts/regras.py              # valida e gera
+  python3 scripts/regras.py --verificar  # valida e falha se o gerado estiver desatualizado
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+import yaml
+
+RAIZ = Path(__file__).resolve().parent.parent
+REGRAS = RAIZ / "rules"
+SAIDA = RAIZ / "supabase" / "functions" / "_shared" / "regras_dados.ts"
+
+TIPOS_SESSAO = {"treino", "qualificacao_sprint", "sprint", "qualificacao", "corrida", "contra_relogio"}
+ONDE = {"entrada", "saida", "apice"}
+CONSEQUENCIAS = {"aviso", "apaga_volta", "apaga_volta_e_seguinte"}
+ID = re.compile(r"^[a-z0-9_]{1,40}$")
+JOGO = re.compile(r"^[a-z0-9-]{1,20}$")
+
+
+class Erro(Exception):
+    pass
+
+
+def exigir(cond: bool, onde: str, msg: str) -> None:
+    if not cond:
+        raise Erro(f"{onde}: {msg}")
+
+
+def chaves(d: object, onde: str, obrig: set[str], opc: set[str] = frozenset()) -> dict:
+    exigir(isinstance(d, dict), onde, "devia ser um mapa")
+    assert isinstance(d, dict)
+    falta = obrig - d.keys()
+    exigir(not falta, onde, f"faltam {sorted(falta)}")
+    a_mais = d.keys() - obrig - opc
+    exigir(not a_mais, onde, f"chaves desconhecidas {sorted(a_mais)}")
+    return d
+
+
+def texto(v: object, onde: str, maximo: int = 300) -> str:
+    exigir(isinstance(v, str) and 0 < len(v.strip()) <= maximo, onde, f"texto de 1 a {maximo} caracteres")
+    return v  # type: ignore[return-value]
+
+
+def url(v: object, onde: str) -> str:
+    exigir(isinstance(v, str) and v.startswith("https://") and " " not in v, onde, "URL https")
+    return v  # type: ignore[return-value]
+
+
+def booleano(v: object, onde: str) -> bool:
+    exigir(isinstance(v, bool), onde, "sim/não (true/false)")
+    return v  # type: ignore[return-value]
+
+
+def inteiro(v: object, onde: str, lo: int, hi: int) -> int:
+    exigir(isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi, onde, f"inteiro entre {lo} e {hi}")
+    return v  # type: ignore[return-value]
+
+
+def lista(v: object, onde: str) -> list:
+    exigir(isinstance(v, list), onde, "devia ser uma lista")
+    return v  # type: ignore[return-value]
+
+
+def ler(p: Path) -> object:
+    with p.open(encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+# ---------------------------------------------------------------------------------------
+def validar_jogo(p: Path) -> dict:
+    o = str(p.relative_to(RAIZ))
+    d = chaves(ler(p), o, {"jogo", "nome", "fonte", "confirmado", "parametros", "parc_ferme"}, {"setup_fixo"})
+    exigir(JOGO.match(str(d["jogo"])) is not None and p.stem == d["jogo"], o, "jogo = nome do ficheiro")
+    texto(d["nome"], o + ".nome")
+    url(d["fonte"], o + ".fonte")
+    booleano(d["confirmado"], o + ".confirmado")
+    ids: set[str] = set()
+    grupos: set[str] = set()
+    for i, prm in enumerate(lista(d["parametros"], o + ".parametros")):
+        w = f"{o}.parametros[{i}]"
+        chaves(prm, w, {"id", "grupo"}, {"campo_udp", "min", "max", "passo"})
+        exigir(ID.match(str(prm["id"])) is not None, w, "id em minúsculas_com_traço")
+        exigir(ID.match(str(prm["grupo"])) is not None, w, "grupo em minúsculas_com_traço")
+        exigir(prm["id"] not in ids, w, "id repetido")
+        ids.add(prm["id"])
+        grupos.add(prm["grupo"])
+        lim = [k for k in ("min", "max", "passo") if k in prm]
+        exigir(len(lim) in (0, 3), w, "min, max e passo vão juntos (ou nenhum)")
+        if lim:
+            for k in lim:
+                exigir(isinstance(prm[k], (int, float)) and not isinstance(prm[k], bool), w, f"{k} é um número")
+            exigir(prm["min"] < prm["max"] and prm["passo"] > 0, w, "min < max e passo > 0")
+    pf = chaves(d["parc_ferme"], o + ".parc_ferme", {"editavel", "confirmado"}, {"campo_udp", "infracao_udp"})
+    for x in lista(pf["editavel"], o + ".parc_ferme.editavel"):
+        exigir(x in ids or x in grupos, o + ".parc_ferme.editavel", f"'{x}' não é parâmetro nem grupo")
+    booleano(pf["confirmado"], o + ".parc_ferme.confirmado")
+    if "setup_fixo" in d:
+        sf = chaves(d["setup_fixo"], o + ".setup_fixo", {"texto", "fonte", "confirmado"})
+        texto(sf["texto"], o + ".setup_fixo.texto")
+        url(sf["fonte"], o + ".setup_fixo.fonte")
+        booleano(sf["confirmado"], o + ".setup_fixo.confirmado")
+    return d
+
+
+def item_param(x: object, w: str, nomes: set[str], com_artigo: bool = False) -> None:
+    chaves(x, w, {"parametro", "confirmado"}, {"artigo", "nota"})
+    assert isinstance(x, dict)
+    exigir(x["parametro"] in nomes, w, f"'{x['parametro']}' não é parâmetro nem grupo de nenhum jogo")
+    booleano(x["confirmado"], w + ".confirmado")
+    for k in ("artigo", "nota"):
+        if k in x:
+            texto(x[k], f"{w}.{k}")
+
+
+def validar_categoria(p: Path, nomes: set[str]) -> dict:
+    o = str(p.relative_to(RAIZ))
+    d = chaves(
+        ler(p), o, {"categoria", "ano", "nome", "versao", "data", "fonte", "confirmado", "parc_ferme"},
+        {"velocidade_boxes_kmh", "limites_pista"},
+    )
+    exigir(d["categoria"] == p.parent.name and str(d["ano"]) == p.stem, o, "categoria/ano = pasta/ficheiro")
+    inteiro(d["ano"], o + ".ano", 2020, 2100)
+    for k in ("nome", "versao", "data"):
+        texto(d[k], f"{o}.{k}")
+    url(d["fonte"], o + ".fonte")
+    booleano(d["confirmado"], o + ".confirmado")
+    pf = chaves(
+        d["parc_ferme"], o + ".parc_ferme",
+        {"artigo", "confirmado", "sessoes", "avisar_antes_de", "permitido", "ajustavel_pelo_piloto"},
+        {"outros_permitidos", "excecoes", "consequencia"},
+    )
+    for k in ("sessoes", "avisar_antes_de"):
+        for s in lista(pf[k], f"{o}.parc_ferme.{k}"):
+            exigir(s in TIPOS_SESSAO, f"{o}.parc_ferme.{k}", f"tipo de sessão desconhecido '{s}'")
+    for k in ("permitido", "ajustavel_pelo_piloto"):
+        for i, x in enumerate(lista(pf[k], f"{o}.parc_ferme.{k}")):
+            item_param(x, f"{o}.parc_ferme.{k}[{i}]", nomes)
+    for i, x in enumerate(lista(pf.get("outros_permitidos", []), o + ".outros_permitidos")):
+        chaves(x, f"{o}.outros_permitidos[{i}]", {"texto"}, {"artigo"})
+        texto(x["texto"], f"{o}.outros_permitidos[{i}].texto")
+    ex_ids: set[str] = set()
+    for i, x in enumerate(lista(pf.get("excecoes", []), o + ".excecoes")):
+        w = f"{o}.excecoes[{i}]"
+        chaves(x, w, {"id", "texto", "parametros", "confirmado"}, {"artigo"})
+        exigir(ID.match(str(x["id"])) is not None and x["id"] not in ex_ids, w, "id único em minúsculas")
+        ex_ids.add(x["id"])
+        texto(x["texto"], w + ".texto", 400)
+        booleano(x["confirmado"], w + ".confirmado")
+        for prm in lista(x["parametros"], w + ".parametros"):
+            exigir(prm in nomes, w, f"'{prm}' não é parâmetro nem grupo")
+        exigir(x["confirmado"] or not x["parametros"], w, "exceção por confirmar não pode abrir parâmetros")
+    if "consequencia" in pf:
+        c = chaves(pf["consequencia"], o + ".consequencia", {"texto", "confirmado"}, {"artigo"})
+        texto(c["texto"], o + ".consequencia.texto")
+    if "velocidade_boxes_kmh" in d:
+        v = chaves(d["velocidade_boxes_kmh"], o + ".velocidade_boxes_kmh", {"valor", "confirmado"}, {"artigo"})
+        inteiro(v["valor"], o + ".velocidade_boxes_kmh.valor", 20, 120)
+    if "limites_pista" in d:
+        lp = chaves(d["limites_pista"], o + ".limites_pista", {"texto", "confirmado"}, {"artigo"})
+        texto(lp["texto"], o + ".limites_pista.texto")
+    return d
+
+
+def validar_pista(p: Path, track_ids: dict[str, dict[int, str]]) -> dict:
+    o = str(p.relative_to(RAIZ))
+    d = chaves(
+        ler(p), o, {"categoria", "ano", "pista", "nome", "jogos", "fontes"},
+        {"velocidade_boxes_kmh", "limites_pista", "regresso_pista", "alteracoes_circuito"},
+    )
+    exigir(d["categoria"] == p.parent.parent.name and str(d["ano"]) == p.parent.name, o, "categoria/ano = pastas")
+    exigir(d["pista"] == p.stem and ID.match(p.stem) is not None, o, "pista = nome do ficheiro")
+    texto(d["nome"], o + ".nome", 80)
+    jogos = d["jogos"]
+    exigir(isinstance(jogos, dict) and jogos, o + ".jogos", "pelo menos um jogo")
+    for j, v in jogos.items():
+        chaves(v, f"{o}.jogos.{j}", {"track_id"})
+        tid = inteiro(v["track_id"], f"{o}.jogos.{j}.track_id", 0, 255)
+        ja = track_ids.setdefault(f"{d['categoria']}/{d['ano']}/{j}", {})
+        exigir(tid not in ja, o, f"track_id {tid} já usado em {ja.get(tid)}")
+        ja[tid] = d["pista"]
+    fontes = lista(d["fontes"], o + ".fontes")
+    exigir(len(fontes) > 0, o + ".fontes", "pelo menos uma fonte")
+    for i, f in enumerate(fontes):
+        chaves(f, f"{o}.fontes[{i}]", {"titulo", "url"}, {"versao", "data"})
+        texto(f["titulo"], f"{o}.fontes[{i}].titulo")
+        url(f["url"], f"{o}.fontes[{i}].url")
+    if "velocidade_boxes_kmh" in d:
+        v = chaves(d["velocidade_boxes_kmh"], o + ".velocidade_boxes_kmh", {"valor", "confirmado"})
+        inteiro(v["valor"], o + ".velocidade_boxes_kmh.valor", 20, 120)
+        booleano(v["confirmado"], o + ".velocidade_boxes_kmh.confirmado")
+    for i, x in enumerate(lista(d.get("limites_pista", []), o + ".limites_pista")):
+        w = f"{o}.limites_pista[{i}]"
+        chaves(x, w, {"curva", "onde", "consequencia", "texto", "confirmado"})
+        inteiro(x["curva"], w + ".curva", 1, 40)
+        for s in lista(x["onde"], w + ".onde"):
+            exigir(s in ONDE, w + ".onde", f"'{s}' não é {sorted(ONDE)}")
+        exigir(x["consequencia"] in CONSEQUENCIAS, w, f"consequência não é {sorted(CONSEQUENCIAS)}")
+        texto(x["texto"], w + ".texto")
+        booleano(x["confirmado"], w + ".confirmado")
+    for k in ("regresso_pista", "alteracoes_circuito"):
+        for i, x in enumerate(lista(d.get(k, []), f"{o}.{k}")):
+            w = f"{o}.{k}[{i}]"
+            chaves(x, w, {"texto", "confirmado"}, {"curvas"})
+            texto(x["texto"], w + ".texto")
+            booleano(x["confirmado"], w + ".confirmado")
+            for c in lista(x.get("curvas", []), w + ".curvas"):
+                inteiro(c, w + ".curvas", 1, 40)
+    return d
+
+
+def carregar() -> dict:
+    jogos = {p.stem: validar_jogo(p) for p in sorted((REGRAS / "games").glob("*.yaml"))}
+    exigir(bool(jogos), "rules/games", "nenhum jogo")
+    nomes = {prm["id"] for j in jogos.values() for prm in j["parametros"]}
+    nomes |= {prm["grupo"] for j in jogos.values() for prm in j["parametros"]}
+    categorias: dict[str, dict] = {}
+    pistas: dict[str, dict] = {}
+    track_ids: dict[str, dict[int, str]] = {}
+    for pasta in sorted(p for p in REGRAS.iterdir() if p.is_dir() and p.name != "games"):
+        for f in sorted(pasta.glob("*.yaml")):
+            categorias[f"{pasta.name}/{f.stem}"] = validar_categoria(f, nomes)
+        for sub in sorted(p for p in pasta.iterdir() if p.is_dir()):
+            exigir(f"{pasta.name}/{sub.name}" in categorias, str(sub.relative_to(RAIZ)), "falta o ficheiro do ano")
+            for f in sorted(sub.glob("*.yaml")):
+                pistas[f"{pasta.name}/{sub.name}/{f.stem}"] = validar_pista(f, track_ids)
+    return {"jogos": jogos, "categorias": categorias, "pistas": pistas}
+
+
+def gerar(dados: dict) -> str:
+    corpo = json.dumps(dados, ensure_ascii=False, indent=2, sort_keys=True)
+    return (
+        "// GERADO por scripts/regras.py a partir de rules/*.yaml — não editar à mão.\n"
+        "// Para mudar uma regra: editar o YAML e correr `python3 scripts/regras.py`.\n"
+        "import type { DadosRegras } from \"./regras.ts\";\n\n"
+        f"export const REGRAS: DadosRegras = {corpo};\n"
+    )
+
+
+def main() -> int:
+    try:
+        texto_ts = gerar(carregar())
+    except Erro as e:
+        print(f"regras inválidas — {e}", file=sys.stderr)
+        return 1
+    if "--verificar" in sys.argv:
+        atual = SAIDA.read_text(encoding="utf-8") if SAIDA.exists() else ""
+        if atual != texto_ts:
+            print("regras_dados.ts desatualizado: correr python3 scripts/regras.py", file=sys.stderr)
+            return 1
+        print("regras: ok")
+        return 0
+    SAIDA.write_text(texto_ts, encoding="utf-8")
+    print(f"regras: escrito {SAIDA.relative_to(RAIZ)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

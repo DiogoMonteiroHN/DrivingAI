@@ -1,0 +1,23 @@
+# GP da Áustria 2026 (Red Bull Ring). Só factos resumidos por nós + link para a FIA.
+categoria: f1
+ano: 2026
+pista: red_bull_ring
+nome: "Red Bull Ring (Áustria)"
+jogos:
+  f1-25: { track_id: 17 }
+fontes:
+  - titulo: "Race Director's Competition Notes (GP da Áustria 2026)"
+    url: "https://www.fia.com/documents/championships/fia-formula-one-world-championship-14/season/season-2026-2072"
+limites_pista:
+  - curva: 10
+    onde: [entrada, saida]
+    consequencia: apaga_volta_e_seguinte
+    texto: "Na T10, entrar ou sair fora dos limites apaga essa volta e a seguinte."
+    confirmado: true
+alteracoes_circuito:
+  - texto: "Zebras altas retiradas no ápice da T3 e da T10."
+    curvas: [3, 10]
+    confirmado: true
+  - texto: "Linhas da velocidade das boxes mudadas (cerca de 18 m na entrada e 23 m na saída)."
+    curvas: []
+    confirmado: true

@@ -1,0 +1,57 @@
+# Regras do jogo EA SPORTS F1 25 (e do 2026 Season Pack). Validado e convertido por
+# scripts/regras.py. Vale sempre a regra mais restritiva entre o jogo e a categoria.
+jogo: f1-25
+nome: "EA SPORTS F1 25"
+fonte: "https://help.ea.com/en/articles/f1/f1-25/car-setups-guide/"
+confirmado: false
+
+# Parâmetros do setup, como o jogo os publica no pacote Car Setups (id 5). Os nomes dos campos
+# vêm de uma cópia não oficial da especificação (https://github.com/MacManley/f1-25-udp):
+# confirmar no documento oficial da EA. Os limites (mínimo, máximo, passo) de cada
+# parâmetro ainda não foram medidos no jogo: sem limites, o servidor aceita a alteração
+# mas marca-a "sem limites" e o painel pede para confirmar o valor no jogo (rules/README.md).
+# Quando se medirem, juntar `min`, `max` e `passo` (os três) a cada parâmetro.
+parametros:
+  - { id: asa_frente, grupo: asa_frente, campo_udp: m_frontWing }
+  - { id: asa_tras, grupo: asa_tras, campo_udp: m_rearWing }
+  - { id: diferencial_acelerador, grupo: diferencial, campo_udp: m_onThrottle }
+  - { id: diferencial_sem_acelerador, grupo: diferencial, campo_udp: m_offThrottle }
+  - { id: camber_frente, grupo: geometria, campo_udp: m_frontCamber }
+  - { id: camber_tras, grupo: geometria, campo_udp: m_rearCamber }
+  - { id: convergencia_frente, grupo: geometria, campo_udp: m_frontToe }
+  - { id: convergencia_tras, grupo: geometria, campo_udp: m_rearToe }
+  - { id: suspensao_frente, grupo: suspensao, campo_udp: m_frontSuspension }
+  - { id: suspensao_tras, grupo: suspensao, campo_udp: m_rearSuspension }
+  - { id: barra_frente, grupo: suspensao, campo_udp: m_frontAntiRollBar }
+  - { id: barra_tras, grupo: suspensao, campo_udp: m_rearAntiRollBar }
+  - { id: altura_frente, grupo: suspensao, campo_udp: m_frontSuspensionHeight }
+  - { id: altura_tras, grupo: suspensao, campo_udp: m_rearSuspensionHeight }
+  - { id: pressao_travoes, grupo: travoes, campo_udp: m_brakePressure }
+  - { id: reparticao_travagem, grupo: reparticao_travagem, campo_udp: m_brakeBias }
+  - { id: travao_motor, grupo: travao_motor, campo_udp: m_engineBraking }
+  - { id: pressao_pneu_frente_esq, grupo: pressao_pneus, campo_udp: m_frontLeftTyrePressure }
+  - { id: pressao_pneu_frente_dir, grupo: pressao_pneus, campo_udp: m_frontRightTyrePressure }
+  - { id: pressao_pneu_tras_esq, grupo: pressao_pneus, campo_udp: m_rearLeftTyrePressure }
+  - { id: pressao_pneu_tras_dir, grupo: pressao_pneus, campo_udp: m_rearRightTyrePressure }
+  - { id: lastro, grupo: lastro, campo_udp: m_ballast }
+  - { id: combustivel, grupo: combustivel, campo_udp: m_fuelLoad }
+
+parc_ferme:
+  # O jogo diz no pacote Session (m_parcFermeRules: 0 desligado, 1 ligado) se o parc fermé
+  # está ativo. Com ele desligado, o jogo não fecha o setup — mas o engenheiro continua a
+  # seguir o regulamento real, a não ser que o piloto escolha "só as regras do jogo".
+  campo_udp: m_parcFermeRules
+  # O que o jogo deixa editar em parc fermé NÃO está documentado pela EA. A comunidade fala
+  # de asa dianteira, repartição de travagem e diferencial (F1 23) e de asa dianteira,
+  # diferencial e pressões (SimRacingSetup). Usamos a junção das duas listas como limite
+  # (intersetada com a categoria): testar no jogo e marcar confirmado quando se souber.
+  editavel: [asa_frente, reparticao_travagem, diferencial, pressao_pneus]
+  confirmado: false
+  # Infração do jogo por mexer no setup em parc fermé (Event "PENA", infringementType 49).
+  infracao_udp: 49
+
+# Ranked e alguns eventos do F1 World usam setups fixos (a opção Car Setup aparece desativada).
+setup_fixo:
+  texto: "Ranked e alguns eventos do F1 World usam setups fixos."
+  fonte: "https://help.ea.com/en/articles/f1/f1-25/car-setups-guide/"
+  confirmado: true

@@ -34,6 +34,12 @@ for f in supabase/tests/[1-9b]*.sql; do
   "${PSQL[@]}" -t < "$f"
 done
 
+# Regras (rules/*.yaml): válidas e iguais ao que as funções usam (regras_dados.ts).
+if command -v python3 >/dev/null; then
+  echo "regras: rules/*.yaml"
+  python3 scripts/regras.py --verificar
+fi
+
 # Validadores das funções do servidor (TypeScript; o mesmo código corre no Deno).
 if command -v node >/dev/null; then
   echo "teste: supabase/functions/_shared/*.test.ts"
