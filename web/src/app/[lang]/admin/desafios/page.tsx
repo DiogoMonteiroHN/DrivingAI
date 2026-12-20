@@ -44,16 +44,17 @@ export default async function DesafiosAdmin({ params, searchParams }: PageProps<
   const lista = (data ?? []) as DesafioSemanal[];
   const comecados = lista.filter((x) => x.semana <= esta).slice(0, 4);
   const contagens = new Map<number, Contagem>();
+  let falhouContagem = false;
   await Promise.all(comecados.map(async (x) => {
-    const { data: c } = await supabase.rpc("desafio_semanal_contagens", { p_desafio: x.id });
+    const { data: c, error: e } = await supabase.rpc("desafio_semanal_contagens", { p_desafio: x.id });
+    falhouContagem ||= !!e;
     const linha = (c as Contagem[] | null)?.[0];
     if (linha) contagens.set(x.id, linha);
   }));
   const rev = Number(sp.rev);
   const revisto = comecados.find((x) => x.id === rev) ?? null;
-  const suspeitas = revisto
-    ? (((await supabase.rpc("desafio_semanal_revisao", { p_desafio: revisto.id })).data ?? []) as Suspeita[])
-    : [];
+  const leitura = revisto ? await supabase.rpc("desafio_semanal_revisao", { p_desafio: revisto.id }) : null;
+  const suspeitas = (leitura?.data ?? []) as Suspeita[];
   const quando = new Intl.DateTimeFormat("pt-PT", { dateStyle: "short", timeStyle: "short", timeZone: "UTC" });
   const proxima = segundaDe(new Date(agora.getTime() + 7 * 86_400_000));
   const erro = typeof sp.erro === "string" ? ERROS[sp.erro] : undefined;
@@ -72,6 +73,7 @@ export default async function DesafiosAdmin({ params, searchParams }: PageProps<
         {sp.ok === "apagado" && <p role="status" className="rounded-cartao border border-linha p-3">Desafio apagado.</p>}
       </div>
       {error && <p role="alert" className="text-vermelho-dado">Não foi possível ler os desafios.</p>}
+      {falhouContagem && <p role="alert" className="text-vermelho-dado">Não foi possível ler algumas contagens (aparecem com —).</p>}
 
       <Cartao titulo="Escolher o desafio de uma semana" idTitulo="novo">
         <form action={definirDesafio} className="flex flex-col gap-3">
@@ -159,12 +161,14 @@ export default async function DesafiosAdmin({ params, searchParams }: PageProps<
             </table>
           </div>
         )}
-        <p className="text-sm text-texto-3">Contagens só das 4 semanas mais recentes já começadas. &quot;Voltas&quot; = voltas que contam, de quem entrou.</p>
+        <p className="text-sm text-texto-3">Contagens só das 4 semanas mais recentes já começadas. &quot;Voltas&quot; = voltas que contam, de quem entrou. Conta a hora a que cada volta chegou: uma volta enviada depois do fim da semana (ex.: a app estava sem internet) não conta.</p>
       </Cartao>
 
       {revisto && (
         <Cartao titulo={`Voltas suspeitas — semana de ${revisto.semana}`} idTitulo="revisao">
-          {suspeitas.length === 0 ? (
+          {leitura?.error ? (
+            <p role="alert" className="text-vermelho-dado">Não foi possível ler as voltas suspeitas.</p>
+          ) : suspeitas.length === 0 ? (
             <p>Nenhuma.</p>
           ) : (
             <ul className="flex flex-col gap-1 text-sm">
@@ -176,7 +180,7 @@ export default async function DesafiosAdmin({ params, searchParams }: PageProps<
               ))}
             </ul>
           )}
-          <p className="text-sm text-texto-3">Estas voltas não contam. Por agora não há forma de as aprovar à mão: se o mínimo estiver mal escolhido, fica registado para o próximo desafio.</p>
+          <p className="text-sm text-texto-3">Estas voltas não contam. Por agora não há forma de as aprovar à mão: se o mínimo estiver mal escolhido, ajusta-o no próximo desafio.</p>
         </Cartao>
       )}
     </div>

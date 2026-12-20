@@ -546,7 +546,7 @@
       "condicao": "Conditions",
       "ate": "Until {data} (UTC).",
       "entrar": "Join the challenge",
-      "entrarTexto": "When you join, your public name, your best time and how many laps counted appear in the standings, which only people with an account can see. You can leave whenever you like.",
+      "entrarTexto": "When you join, your public name, your best time and how many laps counted appear in the standings, which only people with an account can see; if you're the most improved driver of the week, your name appears there too. Your licence level only appears if your licence is public. You can leave whenever you like.",
       "mostrarPais": "Show my country in the standings",
       "guardar": "Save",
       "dentro": "You're in the challenge.",
@@ -586,7 +586,7 @@
       "descarregar": "Download the card",
       "alt": "Card with your result in last week's challenge",
       "cartaoLugar": "P{pos} of {total}",
-      "nota": "Only laps that are valid in the game count, with the official time, sent by the app with the telemetry file, from sessions started at this track, with this car and in these conditions, within the week (Monday to Monday, UTC). Times below the challenge minimum are left out and reviewed. Tie-break: whoever set the time first.",
+      "nota": "Only laps that are valid in the game count, with the official time, sent by the app with the telemetry file, from sessions started at this track, with this car and in these conditions, and received within the week (Monday to Monday, UTC; a lap sent later, for example without internet, no longer counts). Times below the challenge minimum are left out. Tie-break: whoever sent the time first.",
       "premios": "Prizes: in preparation."
     }
   },

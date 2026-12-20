@@ -546,7 +546,7 @@
       "condicao": "Condiciones",
       "ate": "Hasta el {data} (UTC).",
       "entrar": "Entrar en el desafío",
-      "entrarTexto": "Al entrar, tu nombre público, tu mejor tiempo y cuántas vueltas han contado aparecen en la clasificación, que solo ven quienes tienen cuenta. Puedes salir cuando quieras.",
+      "entrarTexto": "Al entrar, tu nombre público, tu mejor tiempo y cuántas vueltas han contado aparecen en la clasificación, que solo ven quienes tienen cuenta; si eres quien más mejoró en la semana, tu nombre también aparece ahí. El nivel de la licencia solo aparece si tu licencia es pública. Puedes salir cuando quieras.",
       "mostrarPais": "Mostrar mi país en la clasificación",
       "guardar": "Guardar",
       "dentro": "Estás en el desafío.",
@@ -586,7 +586,7 @@
       "descarregar": "Descargar la tarjeta",
       "alt": "Tarjeta con tu resultado en el desafío de la semana pasada",
       "cartaoLugar": "{pos}.º de {total}",
-      "nota": "Solo cuentan vueltas válidas para el juego, con el tiempo oficial, enviadas por la app con el archivo de telemetría, de sesiones empezadas en este circuito, con este coche y en estas condiciones, dentro de la semana (de lunes a lunes, en hora UTC). Los tiempos por debajo del mínimo del desafío quedan fuera y se revisan. Desempate: quien hizo el tiempo primero.",
+      "nota": "Solo cuentan vueltas válidas para el juego, con el tiempo oficial, enviadas por la app con el archivo de telemetría, de sesiones empezadas en este circuito, con este coche y en estas condiciones, y que llegaron dentro de la semana (de lunes a lunes, en hora UTC; una vuelta enviada después, por ejemplo sin internet, ya no cuenta). Los tiempos por debajo del mínimo del desafío quedan fuera. Desempate: quien envió el tiempo primero.",
       "premios": "Premios: en preparación."
     }
   },

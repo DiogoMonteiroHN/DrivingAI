@@ -42,6 +42,7 @@ export default async function DesafioSemanalPagina({ params, searchParams }: Pag
   let linhas: LinhaClassificacao[] = [];
   let linhasPassado: LinhaClassificacao[] = [];
   let prep: MeuDesafio | null = null;
+  let paisesVisiveis: string[] = [];
   // Segunda-feira desta semana (UTC): o Super Admin também lê os desafios futuros.
   const segunda = segundaDe(new Date());
   if (conta) {
@@ -54,15 +55,21 @@ export default async function DesafioSemanalPagina({ params, searchParams }: Pag
     falhou = !!lista.error || !!idAtual.error;
     const ds = (lista.data ?? []) as DesafioSemanal[];
     atual = ds.find((x) => x.id === idAtual.data) ?? null;
-    passado = ds.find((x) => x.semana < segunda) ?? null;
-    const [part, cl, clp, meus] = await Promise.all([
+    // Só a semana imediatamente antes (se não houve desafio, não se mostra um mais antigo).
+    const anterior = segundaDe(new Date(Date.parse(`${segunda}T00:00:00Z`) - 86_400_000));
+    passado = ds.find((x) => x.semana === anterior) ?? null;
+    const [part, cl, clp, meus, todos] = await Promise.all([
       atual
         ? conta.supabase.from("desafio_participantes").select("mostrar_pais").eq("desafio_id", atual.id).eq("user_id", conta.user.id).maybeSingle()
         : null,
       atual ? conta.supabase.rpc("classificacao_desafio_semanal", { p_desafio: atual.id, p_pais: pais, p_nivel: nivel }) : null,
       passado ? conta.supabase.rpc("classificacao_desafio_semanal", { p_desafio: passado.id }) : null,
       atual ? conta.supabase.rpc("meus_desafios") : null,
+      // Com um país escolhido, a lista de países vem da classificação sem filtro.
+      atual && pais ? conta.supabase.rpc("classificacao_desafio_semanal", { p_desafio: atual.id }) : null,
     ]);
+    paisesVisiveis = [...new Set([...((todos?.data ?? cl?.data ?? []) as LinhaClassificacao[]).map((l) => l.pais), pais]
+      .filter((c): c is string => !!c))].sort();
     falhou ||= !!part?.error || !!cl?.error || !!clp?.error;
     dentro = (part?.data as { mostrar_pais: boolean } | null) ?? null;
     linhas = (cl?.data ?? []) as LinhaClassificacao[];
@@ -178,8 +185,7 @@ export default async function DesafioSemanalPagina({ params, searchParams }: Pag
                     <select name="pais" defaultValue={pais ?? ""} className={campo}>
                       <option value="">{t.todos}</option>
                       {/* Só os países que alguém mostra (e o filtro atual). */}
-                      {[...new Set([...linhas.map((l) => l.pais).filter((c): c is string => !!c), ...(pais ? [pais] : [])])]
-                        .sort().map((c) => <option key={c} value={c}>{fmtPais(c)}</option>)}
+                      {paisesVisiveis.map((c) => <option key={c} value={c}>{fmtPais(c)}</option>)}
                     </select>
                   </label>
                   <label className="flex flex-col gap-1">

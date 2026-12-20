@@ -11,12 +11,57 @@
 -- - A classificação só se vê com sessão (painel), não no site público.
 -- - Contam só voltas válidas para o jogo, com tempo oficial e enviadas pela app com o
 --   ficheiro da telemetria (ficheiro_storage), de sessões com a mesma pista, carro e
---   condição de início, feitas dentro da semana. Voltas abaixo do tempo mínimo do desafio
+--   condição de início, chegadas dentro da semana. Voltas abaixo do tempo mínimo do desafio
 --   ficam de fora como suspeitas (o Super Admin vê-as para rever).
 --   ⚠️ A volta é escrita pela app com o token do piloto: alguém que use a API à mão consegue
 --   escrever uma volta falsa com um caminho de ficheiro. O tempo mínimo apanha os tempos
 --   impossíveis, não os plausíveis. Por isso: sem prémios (PLANO §4.1 ainda não existe).
 -- - Sem prémios nem pagamentos: "em preparação".
+-- - O resultado de uma semana fecha no fim dela: cada volta passa a ter a hora em que chegou
+--   (laps.criado_em, escrita só pela base de dados) e a hora da última mudança do tempo,
+--   da validade ou do ficheiro (laps.mudada_em); cada sessão, a hora da última mudança da
+--   pista, do carro ou das condições (sessions.mudada_em). Só contam voltas que chegaram
+--   dentro da semana e que não mudaram (nem a sessão) depois do fim. Uma volta enviada mais
+--   tarde (ex.: a app sem internet) conta para a semana em que chegou, não em que se correu.
+--   As voltas que já existiam ficam com a hora desta migração (os desafios são todos novos).
+
+alter table public.laps add column criado_em timestamptz not null default now();
+alter table public.laps add column mudada_em timestamptz;
+alter table public.sessions add column mudada_em timestamptz;
+-- Ninguém escreve estas colunas (não há grant); os triggers abaixo põem a hora.
+
+create function public.marcar_volta_mudada() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  new.criado_em := old.criado_em;
+  if (new.tempo_ms, new.valida, new.ficheiro_storage, new.session_id, new.numero)
+     is distinct from (old.tempo_ms, old.valida, old.ficheiro_storage, old.session_id, old.numero) then
+    new.mudada_em := now();
+  else
+    new.mudada_em := old.mudada_em;
+  end if;
+  return new;
+end $$;
+create trigger laps_mudada before update on public.laps
+  for each row execute function public.marcar_volta_mudada();
+
+create function public.marcar_sessao_mudada() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if (new.jogo, new.pista, new.carro, new.condicoes, new.created_at, new.user_id)
+     is distinct from (old.jogo, old.pista, old.carro, old.condicoes, old.created_at, old.user_id) then
+    new.mudada_em := now();
+  else
+    new.mudada_em := old.mudada_em;
+  end if;
+  return new;
+end $$;
+create trigger sessions_mudada before update on public.sessions
+  for each row execute function public.marcar_sessao_mudada();
+
+-- Para encontrar depressa as voltas de uma pista e carro numa semana.
+create index on public.sessions (jogo, pista, carro, created_at);
+create index on public.laps (session_id, criado_em);
 
 create table public.desafios_semanais (
   id bigint generated always as identity primary key,
@@ -103,16 +148,21 @@ grant execute on function public.entrar_desafio_semanal(bigint, boolean) to auth
 -- Voltas que contam (uma linha por volta), para a classificação e para as suspeitas.
 -- Interna: sem execute para ninguém (só a usam as funções abaixo, como dono).
 create function public.desafio_voltas(p_desafio bigint)
-returns table (user_id uuid, tempo_ms int, quando timestamptz, suspeita boolean)
+returns table (user_id uuid, tempo_ms int, quando timestamptz, numero int, suspeita boolean)
 language sql stable security definer set search_path = '' as $$
-  select l.user_id, l.tempo_ms, s.created_at, l.tempo_ms < d.tempo_minimo_ms
+  select l.user_id, l.tempo_ms, l.criado_em, l.numero, l.tempo_ms < d.tempo_minimo_ms
   from public.desafios_semanais d
   join public.sessions s
     on s.jogo = d.jogo and s.pista = d.pista and s.carro = d.carro
-   and s.created_at >= public.desafio_inicio(d.semana) and s.created_at < public.desafio_fim(d.semana)
+   -- A sessão começou na semana (com folga de um dia antes, para sessões longas que
+   -- atravessam a meia-noite de domingo: o que conta é a hora de cada volta).
+   and s.created_at >= public.desafio_inicio(d.semana) - interval '1 day' and s.created_at < public.desafio_fim(d.semana)
+   and (s.mudada_em is null or s.mudada_em < public.desafio_fim(d.semana))
    and left(coalesce(nullif(lower(s.condicoes ->> 'condicao'), ''), nullif(lower(s.condicoes ->> 'inicio'), ''), 'desconhecida'), 30) = d.condicao
   join public.laps l on l.session_id = s.id and l.user_id = s.user_id
   where d.id = p_desafio
+    and l.criado_em >= public.desafio_inicio(d.semana) and l.criado_em < public.desafio_fim(d.semana)
+    and (l.mudada_em is null or l.mudada_em < public.desafio_fim(d.semana))
     and l.valida and l.tempo_ms is not null and l.ficheiro_storage is not null
 $$;
 revoke execute on function public.desafio_voltas(bigint) from public, anon, authenticated;
@@ -147,10 +197,10 @@ begin
   ),
   por_piloto as (
     select v.user_id, min(v.tempo_ms) as melhor, count(*)::int as n,
-           (array_agg(v.tempo_ms order by v.quando, v.tempo_ms desc))[1] - min(v.tempo_ms) as melhoria
+           (array_agg(v.tempo_ms order by v.quando, v.numero))[1] - min(v.tempo_ms) as melhoria
     from v group by v.user_id
   ),
-  -- Desempate: quem fez primeiro a melhor volta.
+  -- Desempate: quem enviou primeiro a melhor volta (hora de chegada da volta).
   quando_melhor as (
     select v.user_id, min(v.quando) as quando
     from v join por_piloto pp on pp.user_id = v.user_id and v.tempo_ms = pp.melhor
