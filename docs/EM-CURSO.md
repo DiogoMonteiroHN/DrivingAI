@@ -25,6 +25,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 4.4 Plano Equipa — ramo `passo/4.4-equipa` (PR #238) — 20/12/2026 (sessão "3.3 debrief, 3.4 programas"; migração `20261220011500`; a seguir ligar a compra do Equipa ao Stripe)
 - 5.2 Assetto Corsa Competizione — ramo `passo/5.2-acc` — 20/12/2026 (mesma sessão do 5.1; crate novo `agent/crates/telemetry-acc`; migração reservada `20261220012000` só para aceitar `acc` na coluna `jogo`)
 - 3.12 Duelo, parte em pista — à espera das frases `duel.*` no `main` (site, 3.14 e 3.6 já no `main`: #232, #239, #240) — 20/12/2026
+- 5.4 Mapa real das pistas (OpenStreetMap) — ramo `passo/5.4-mapa-real` — 20/12/2026 (sessão aberta pela "Tarefas para a Conta B"; sem migração prevista; se for precisa, 20261220014000–20261220014900)
 
 ## Conta B (línguas, vozes, marketing)
 
