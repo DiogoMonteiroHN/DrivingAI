@@ -105,7 +105,7 @@ Todas são gratuitas (Google Fonts, licença OFL) e ficam alojadas no nosso serv
 
 ## 6. Elementos gráficos
 - **Faixa de corretor** vermelha e branca (diagonal): elemento de marca para anúncios, capas, cartaz e separadores do site. No máximo uma por peça.
-- **Ecrã de cronometragem:** cantos retos, linhas finas a separar zonas, sem cartões arredondados, sem sombras, sem gradientes. **Exceção (20/12):** o Hub e os módulos da conta usam cantos de 12 px e uma sombra leve no modo claro.
+- **Ecrã de cronometragem:** cantos retos, linhas finas a separar zonas, sem cartões arredondados, sem sombras, sem gradientes. **Exceção (decisão do Diogo, 20/12):** no Hub e nos módulos do painel, os cartões têm cantos de 12 px e uma sombra quase invisível (só no tema claro). O resto mantém cantos retos e sem sombras.
 - **Mapa da pista** desenhado a partir da telemetria, com as curvas numeradas em quadrados de cor.
 - **Imagens:** prints reais da app e da telemetria (no site e no painel); em **vídeo e anúncios**, também cenas geradas com **carros inventados** com a decoração LapsMate (grafite, vermelho corretor e branco), como no vídeo de lançamento (decisão do Diogo, 19/12). Nunca carros, pilotos, equipas, circuitos com nome ou logótipos reais.
 
