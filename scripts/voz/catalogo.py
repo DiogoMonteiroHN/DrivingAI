@@ -21,7 +21,7 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from numeros import feminino, por_extenso  # noqa: E402
+from numeros import antes_de_nome, feminino, por_extenso  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parents[2]
 PASTA_CATALOGO = RAIZ / "agent" / "voice" / "catalog"
@@ -95,7 +95,7 @@ def _f(tpl: str, lg: _Lingua, n: int | None = None, placa: bool = False) -> str:
         return tpl
     ext = lg.placas.get(n, lg.extenso(n)) if placa else lg.extenso(n)
     o = lg.ordinais[n] if n < len(lg.ordinais) else ""
-    return tpl.format(n=ext, f=feminino(ext, lg.codigo), o=o)
+    return tpl.format(n=ext, f=feminino(ext, lg.codigo), m=antes_de_nome(ext, lg.codigo), o=o)
 
 
 def frases(lingua: str) -> list[tuple[str, str]]:

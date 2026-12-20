@@ -1,0 +1,19 @@
+{
+ "modelo_whisper": "large-v3",
+ "verificados": 628,
+ "suspeitos": {
+  "gear.brief.6": {
+   "texto": "em sexta,",
+   "ouvido": "Insista.",
+   "semelhanca": 0.4
+  },
+  "speed.insteadof.100": {
+   "texto": "e não cem.",
+   "ouvido": "E não sempre.",
+   "semelhanca": 0.76,
+   "numeros_em_falta": [
+    "cem"
+   ]
+  }
+ }
+}

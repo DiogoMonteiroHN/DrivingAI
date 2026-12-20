@@ -91,6 +91,14 @@ def por_extenso(n: int, lingua: str) -> str:
     raise ValueError(f"língua desconhecida: {lingua}")
 
 
+def antes_de_nome(texto: str, lingua: str) -> str:
+    """ES: 'uno' → 'un' antes de um substantivo masculino ("un segundo", "treinta y un
+    grados"). Nas outras línguas fica igual."""
+    if lingua == "es-ES" and (texto == "uno" or texto.endswith(" uno")):
+        return texto[:-3] + "un"
+    return texto
+
+
 def feminino(texto: str, lingua: str) -> str:
     """'um'/'dois' → 'uma'/'duas' (ex.: "duas décimas"). Só PT; ES 'una' para 'uno'."""
     if lingua in ("pt-PT", "pt-BR"):

@@ -1,7 +1,7 @@
 # Frases del ingeniero en ES-ES (España), escritas de raíz con el glosario
 # docs/localizacao/glossario-corrida.md. Tratamiento de "tú", vocabulario de España
 # ("coche", "frenar", "pianos", "boxes"). ⚠️ Revisar por un nativo de España.
-# modelos: {n} = número en letras, {f} = femenino, {o} = ordinal (marchas).
+# modelos: {n} = número en letras, {f} = femenino, {m} = antes de nombre ("un"), {o} = ordinal (marchas).
 lingua: es-ES
 ordinais: [primera, segunda, tercera, cuarta, quinta, sexta, séptima, octava]
 modelos:
@@ -27,16 +27,16 @@ modelos:
   delta.minus.pl: "{f} décimas menos."
   delta.plus: "{f} décima más."
   delta.plus.pl: "{f} décimas más."
-  delta.minus.s: "{n} segundo menos."
+  delta.minus.s: "{m} segundo menos."
   delta.minus.s.pl: "{n} segundos menos."
-  delta.plus.s: "{n} segundo más."
+  delta.plus.s: "{m} segundo más."
   delta.plus.s.pl: "{n} segundos más."
   flag.yellow: Bandera amarilla en el sector {n}.
   flag.dyellow: Doble amarilla en el sector {n}.
   lap.end: vuelta {n}.
   rain.in: Lluvia en {n} minutos.
   rain.in.one: Lluvia en un minuto.
-  track.temp: Pista a {n} grados.
+  track.temp: Pista a {m} grados.
   limits.count: Llevas {n} avisos por límites de pista.
   limits.count.one: Primer aviso por límites de pista.
 fixas:

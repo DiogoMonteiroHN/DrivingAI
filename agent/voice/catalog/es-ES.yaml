@@ -417,7 +417,7 @@ frases:
   - {id: delta.minus.7, tipo: fim, texto: "siete décimas menos."}
   - {id: delta.minus.8, tipo: fim, texto: "ocho décimas menos."}
   - {id: delta.minus.9, tipo: fim, texto: "nueve décimas menos."}
-  - {id: delta.minus.s.1, tipo: fim, texto: "uno segundo menos."}
+  - {id: delta.minus.s.1, tipo: fim, texto: "un segundo menos."}
   - {id: delta.minus.s.2, tipo: fim, texto: "dos segundos menos."}
   - {id: delta.minus.s.3, tipo: fim, texto: "tres segundos menos."}
   - {id: delta.minus.s.4, tipo: fim, texto: "cuatro segundos menos."}
@@ -431,7 +431,7 @@ frases:
   - {id: delta.plus.7, tipo: fim, texto: "siete décimas más."}
   - {id: delta.plus.8, tipo: fim, texto: "ocho décimas más."}
   - {id: delta.plus.9, tipo: fim, texto: "nueve décimas más."}
-  - {id: delta.plus.s.1, tipo: fim, texto: "uno segundo más."}
+  - {id: delta.plus.s.1, tipo: fim, texto: "un segundo más."}
   - {id: delta.plus.s.2, tipo: fim, texto: "dos segundos más."}
   - {id: delta.plus.s.3, tipo: fim, texto: "tres segundos más."}
   - {id: delta.plus.s.4, tipo: fim, texto: "cuatro segundos más."}
@@ -531,7 +531,7 @@ frases:
   - {id: track.temp.28, tipo: fim, texto: "Pista a veintiocho grados."}
   - {id: track.temp.29, tipo: fim, texto: "Pista a veintinueve grados."}
   - {id: track.temp.30, tipo: fim, texto: "Pista a treinta grados."}
-  - {id: track.temp.31, tipo: fim, texto: "Pista a treinta y uno grados."}
+  - {id: track.temp.31, tipo: fim, texto: "Pista a treinta y un grados."}
   - {id: track.temp.32, tipo: fim, texto: "Pista a treinta y dos grados."}
   - {id: track.temp.33, tipo: fim, texto: "Pista a treinta y tres grados."}
   - {id: track.temp.34, tipo: fim, texto: "Pista a treinta y cuatro grados."}
@@ -541,7 +541,7 @@ frases:
   - {id: track.temp.38, tipo: fim, texto: "Pista a treinta y ocho grados."}
   - {id: track.temp.39, tipo: fim, texto: "Pista a treinta y nueve grados."}
   - {id: track.temp.40, tipo: fim, texto: "Pista a cuarenta grados."}
-  - {id: track.temp.41, tipo: fim, texto: "Pista a cuarenta y uno grados."}
+  - {id: track.temp.41, tipo: fim, texto: "Pista a cuarenta y un grados."}
   - {id: track.temp.42, tipo: fim, texto: "Pista a cuarenta y dos grados."}
   - {id: track.temp.43, tipo: fim, texto: "Pista a cuarenta y tres grados."}
   - {id: track.temp.44, tipo: fim, texto: "Pista a cuarenta y cuatro grados."}
@@ -551,7 +551,7 @@ frases:
   - {id: track.temp.48, tipo: fim, texto: "Pista a cuarenta y ocho grados."}
   - {id: track.temp.49, tipo: fim, texto: "Pista a cuarenta y nueve grados."}
   - {id: track.temp.50, tipo: fim, texto: "Pista a cincuenta grados."}
-  - {id: track.temp.51, tipo: fim, texto: "Pista a cincuenta y uno grados."}
+  - {id: track.temp.51, tipo: fim, texto: "Pista a cincuenta y un grados."}
   - {id: track.temp.52, tipo: fim, texto: "Pista a cincuenta y dos grados."}
   - {id: track.temp.53, tipo: fim, texto: "Pista a cincuenta y tres grados."}
   - {id: track.temp.54, tipo: fim, texto: "Pista a cincuenta y cuatro grados."}

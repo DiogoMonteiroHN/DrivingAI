@@ -35,6 +35,7 @@ LIMIAR = 0.75
 def normalizar(t: str, lingua: str) -> str:
     # Whisper escreve números em algarismos: passa-os a extenso para comparar
     # ("200m" → "200 m" → "duzentos m").
+    t = re.sub(r"\b(\d)\.(\d{2})\b", r"\1\2", t)  # Whisper (EN): "3.05" = 305
     t = re.sub(r"(\d)([^\W\d_])", r"\1 \2", t)
     t = re.sub(r"([^\W\d_])(\d)", r"\1 \2", t)  # "P2" → "P 2"
     t = re.sub(r"\d+", lambda m: por_extenso(int(m.group()), lingua) if int(m.group()) < 1000

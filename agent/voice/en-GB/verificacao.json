@@ -1,0 +1,57 @@
+{
+ "modelo_whisper": "large-v3",
+ "verificados": 662,
+ "suspeitos": {
+  "corner.next.17": {
+   "texto": "Coming up, turn seventeen,",
+   "ouvido": "Coming up, turn 70.",
+   "semelhanca": 0.91,
+   "numeros_em_falta": [
+    "seventeen"
+   ]
+  },
+  "corner.next.18": {
+   "texto": "Coming up, turn eighteen,",
+   "ouvido": "Coming up, turn 80.",
+   "semelhanca": 0.91,
+   "numeros_em_falta": [
+    "eighteen"
+   ]
+  },
+  "corner.next.19": {
+   "texto": "Coming up, turn nineteen,",
+   "ouvido": "Coming up, turn 90.",
+   "semelhanca": 0.91,
+   "numeros_em_falta": [
+    "nineteen"
+   ]
+  },
+  "gear.brief.5": {
+   "texto": "fifth gear,",
+   "ouvido": "",
+   "semelhanca": 0.0
+  },
+  "speed.carry.195": {
+   "texto": "carry more speed, one hundred and ninety-five at the apex,",
+   "ouvido": "carry more speed, 190 at the apex.",
+   "semelhanca": 0.95,
+   "numeros_em_falta": [
+    "five"
+   ]
+  },
+  "speed.carry.290": {
+   "texto": "carry more speed, two hundred and ninety at the apex,",
+   "ouvido": "carry more speed to 90 at the apex.",
+   "semelhanca": 0.85,
+   "numeros_em_falta": [
+    "hundred",
+    "two"
+   ]
+  }
+ },
+ "ultima_parcial": {
+  "ids": "speed.carry.305,speed.carry.310,speed.carry.330",
+  "verificados": 3,
+  "modelo_whisper": "large-v3"
+ }
+}
