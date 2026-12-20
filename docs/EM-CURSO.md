@@ -22,6 +22,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 - 2.6 Média de cada piloto na equipa — ramo `passo/2.6-media` — 20/12/2026
 - 3.10 "O que correu bem" no resumo — ramo `passo/3.10-correu-bem` (PR #77) — 20/12/2026
+- 3.1 Regras por categoria e pista (F1 2026) em YAML + validação no servidor — ramo `passo/3.1-regras` — 20/12/2026 (sessão da Fase 3)
 
 ## Conta B (línguas, vozes, marketing)
 
