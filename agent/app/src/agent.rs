@@ -453,6 +453,11 @@ impl Agent {
     }
 
     /// Pontos da verificação do PC sobre a voz: (título, estado, detalhe, o que fazer).
+    /// Se já chegou algum pacote do jogo desde que a app abriu (passou a firewall).
+    pub fn game_heard(&self) -> bool {
+        self.lock().last_packet.is_some()
+    }
+
     pub fn voice_checks(&self) -> Vec<(&'static str, &'static str, String, String)> {
         let v = self.speaker.state();
         let has_library = self.lock().library.is_some();

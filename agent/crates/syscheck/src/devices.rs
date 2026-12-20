@@ -11,8 +11,34 @@ fn limpo(s: &str) -> String {
     t.trim().to_string()
 }
 
-/// Saída de som e microfone predefinidos (nomes), lidos com o cpal.
-pub fn read_audio() -> (Option<String>, Option<String>) {
+/// O que o sistema diz da saída de som e do microfone predefinidos (nomes).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Audio {
+    pub output: Option<String>,
+    pub input: Option<String>,
+}
+
+/// Lê a saída de som e o microfone predefinidos (no Windows, com o cpal). Numa thread só
+/// dela, com prazo de 3 s e sem deixar um pânico da biblioteca chegar à app: `None` se não
+/// deu para ler (ou fora do Windows, onde os nomes não dizem se há dispositivo).
+pub fn read_audio() -> Option<Audio> {
+    if !cfg!(windows) {
+        return None;
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::Builder::new()
+        .name("syscheck-audio".into())
+        .spawn(move || {
+            let r = std::panic::catch_unwind(ler_audio).ok();
+            let _ = tx.send(r);
+        })
+        .ok()?;
+    rx.recv_timeout(std::time::Duration::from_secs(3))
+        .ok()
+        .flatten()
+}
+
+fn ler_audio() -> Audio {
     use cpal::traits::{DeviceTrait, HostTrait};
     let host = cpal::default_host();
     let nome = |d: Option<cpal::Device>| {
@@ -24,31 +50,45 @@ pub fn read_audio() -> (Option<String>, Option<String>) {
                 .unwrap_or_else(|| "sem nome".into())
         })
     };
-    (
-        nome(host.default_output_device()),
-        nome(host.default_input_device()),
-    )
+    Audio {
+        output: nome(host.default_output_device()),
+        input: nome(host.default_input_device()),
+    }
 }
 
-/// Sem saída de som não há voz; sem microfone, o botão de falar não serve (o resto sim).
-pub fn audio_check(output: Option<&str>, input: Option<&str>) -> Check {
-    let title = "Áudio: saída para a voz e microfone";
-    match (output, input) {
-        (Some(o), Some(i)) => Check::new(
+/// Sem saída de som não há voz do engenheiro.
+pub fn audio_check(a: Option<&Audio>) -> Check {
+    let title = "Saída de som (voz do engenheiro)";
+    match a {
+        None => Check::new("audio", title, Status::Unknown, "não deu para ler")
+            .fix("Confirma que ouves o som do Windows nos auscultadores ou colunas."),
+        Some(Audio { output: Some(o), .. }) => Check::new(
             "audio",
             title,
             Status::Ok,
-            format!("som: {}; microfone: {}", limpo(o), limpo(i)),
+            format!("saída predefinida: {}", limpo(o)),
         ),
-        (Some(o), None) => Check::new(
-            "audio",
+        Some(Audio { output: None, .. }) => Check::new("audio", title, Status::Fail, "sem saída de som")
+            .fix("Liga colunas ou auscultadores e escolhe-os como saída predefinida no Windows: sem isso não ouves o engenheiro.")
+            .disables("voz do engenheiro"),
+    }
+}
+
+/// O microfone serve para falar com o engenheiro; sem ele, o resto funciona. Só se diz que
+/// foi encontrado (as definições de privacidade do Windows podem bloqueá-lo).
+pub fn mic_check(a: Option<&Audio>) -> Check {
+    let title = "Microfone (falar com o engenheiro)";
+    match a {
+        None => Check::new("mic", title, Status::Unknown, "não deu para ler")
+            .fix("Confirma que o microfone aparece nas definições de som do Windows."),
+        Some(Audio { input: Some(i), .. }) => Check::new(
+            "mic",
             title,
-            Status::Warn,
-            format!("som: {}; sem microfone", limpo(o)),
-        )
-        .fix("Liga um microfone (ou os auscultadores com microfone) para falar com o engenheiro. A voz funciona sem ele."),
-        (None, _) => Check::new("audio", title, Status::Fail, "sem saída de som")
-            .fix("Liga colunas ou auscultadores e escolhe-os como saída predefinida no Windows: sem isso não ouves o engenheiro."),
+            Status::Ok,
+            format!("microfone encontrado: {}", limpo(i)),
+        ),
+        Some(Audio { input: None, .. }) => Check::new("mic", title, Status::Warn, "nenhum microfone encontrado")
+            .fix("Liga um microfone (ou auscultadores com microfone) para falar com o engenheiro. A voz funciona sem ele."),
     }
 }
 
@@ -86,8 +126,9 @@ pub fn read_controllers() -> Option<Vec<String>> {
     None
 }
 
-/// Volante, pedais ou comando. Sem nenhum: aviso (com teclado também se joga, mas o botão
-/// de falar com o engenheiro é no volante ou comando).
+/// Volante, pedais ou comando. A lista do Windows guarda também os que já foram ligados
+/// (e alguns programas dos fabricantes escrevem lá): não prova que estejam ligados agora,
+/// por isso nunca fica verde. Sem nenhum: aviso.
 pub fn wheel_check(found: Option<&[String]>) -> Check {
     let title = "Volante e pedais";
     match found {
@@ -107,9 +148,10 @@ pub fn wheel_check(found: Option<&[String]>) -> Check {
             Check::new(
                 "wheel",
                 title,
-                Status::Ok,
-                format!("{}{mais}", mostra.join(", ")),
+                Status::Unknown,
+                format!("o Windows conhece: {}{mais}", mostra.join(", ")),
             )
+            .fix("Podem não estar ligados agora: confirma que o volante está ligado antes de abrir o jogo.")
         }
     }
 }
@@ -132,7 +174,7 @@ pub fn firewall_check(game_heard: Option<bool>, port: u16) -> Check {
             "por confirmar: ainda não chegaram dados do jogo",
         )
         .fix(format!(
-            "Com o jogo neste PC, nada a fazer. Se o jogo está noutro PC ou numa consola, quando o Windows perguntar, permite o LapsMate nas redes privadas (porta UDP {port})."
+            "Com o jogo neste PC, nada a fazer. Se o jogo está noutro PC ou numa consola, permite a app nas redes privadas quando o Windows perguntar; se já recusaste, muda em Segurança do Windows > Firewall e proteção de rede > Permitir uma aplicação através da firewall (porta UDP {port})."
         )),
     }
 }
