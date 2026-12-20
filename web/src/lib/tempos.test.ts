@@ -40,3 +40,12 @@ test("diferença por curva", () => {
   assert.equal(deltaMs(0), "0.000");
   assert.equal(deltaMs(null), "—");
 });
+
+test("tempos com o separador da língua (vírgula em pt, br e es)", () => {
+  assert.equal(tempoVolta(83_456, ","), "1:23,456");
+  assert.equal(deltaMs(345, ","), "+0,345");
+  assert.equal(deltaMs(-45, ","), "−0,045");
+  assert.equal(deltaMs(0, ","), "0,000");
+  assert.equal(diferenca(84_000, 83_655, ","), "+0,345");
+  assert.equal(tempoVolta(83_456), "1:23.456");
+});

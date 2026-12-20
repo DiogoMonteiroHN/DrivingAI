@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
+import { FUSO, hasLocale, HTML_LANG, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
 import { escolherMapa } from "@/lib/mapa";
@@ -31,6 +31,7 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
   const id = idPedido.toLowerCase();
   if (!hasLocale(lang) || !UUID.test(id)) notFound();
   const d = await getDictionary(lang);
+  const sep = SEP_DECIMAL[lang];
   const t = d.conta.sessoes;
   const conta = await exigirConta(lang, `/${lang}/conta/sessoes/${id}`);
   if (!conta) notFound();
@@ -72,7 +73,7 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
           {tipos[s.tipo_sessao] ?? s.tipo_sessao} · {t.quando}: {fmtData.format(new Date(s.created_at))}
         </p>
         <p className="text-lg">
-          {t.melhor}: <span className="font-titulo text-2xl tabular-nums text-roxo">{tempoVolta(melhor)}</span>
+          {t.melhor}: <span className="font-titulo text-2xl tabular-nums text-roxo">{tempoVolta(melhor, sep)}</span>
         </p>
         {voltas.length === 0 ? (
           <p>{t.semVoltas}</p>
@@ -95,9 +96,9 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
                     <tr key={v.numero} className="border-b border-linha">
                       <th scope="row" className="p-2 font-normal">{v.numero}</th>
                       <td className={`p-2 text-right font-titulo tabular-nums ${eMelhor ? "text-roxo" : ""}`}>
-                        {tempoVolta(v.tempo_ms)}
+                        {tempoVolta(v.tempo_ms, sep)}
                       </td>
-                      <td className="p-2 text-right tabular-nums">{v.valida ? diferenca(v.tempo_ms, melhor) : "—"}</td>
+                      <td className="p-2 text-right tabular-nums">{v.valida ? diferenca(v.tempo_ms, melhor, sep) : "—"}</td>
                       <td className="p-2">
                         {eMelhor ? t.aMelhor : v.valida ? (v.tempo_ms ? t.valida : t.semTempo) : t.invalida}
                       </td>
@@ -109,8 +110,8 @@ export default async function SessaoDetalhe({ params }: PageProps<"/[lang]/conta
           </div>
         )}
         <MapaPista escolhido={escolherMapa(voltas)} t={t.mapa} />
-        <GrelhaMicrosetores g={grelhaMicrosetores(voltas)} t={t.microsetores} />
-        <TabelaCurvas voltas={voltas.map((v) => ({ ...v, corner_metrics: v.corner_metrics ?? [] }))} t={t.curvas} />
+        <GrelhaMicrosetores g={grelhaMicrosetores(voltas)} t={t.microsetores} sep={sep} />
+        <TabelaCurvas voltas={voltas.map((v) => ({ ...v, corner_metrics: v.corner_metrics ?? [] }))} t={t.curvas} sep={sep} />
         <p className="text-sm text-texto-3">{t.notaDetalhe}</p>
       </main>
     </>

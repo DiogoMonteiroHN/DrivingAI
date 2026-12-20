@@ -49,6 +49,6 @@ export function grelhaMicrosetores(voltas: VoltaMicro[]): Grelha | null {
 }
 
 /** Um microsetor em segundos: 3412 → "3.412". */
-export function segundos(ms: number): string {
-  return (Math.round(ms) / 1000).toFixed(3);
+export function segundos(ms: number, sep: "," | "." = "."): string {
+  return (Math.round(ms) / 1000).toFixed(3).replace(".", sep);
 }
