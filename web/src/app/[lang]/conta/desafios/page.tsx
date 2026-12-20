@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { hasLocale, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
+import { Cartao } from "../../_painel/blocos";
 import { rotuloPista } from "@/lib/pistas";
 import { deltaMs, segundosSemSinal, tempoVolta } from "@/lib/tempos";
 
@@ -55,7 +56,7 @@ export default async function Desafios({ params }: PageProps<"/[lang]/conta/desa
         ) : (
           <>
             {topo && (
-              <section aria-labelledby="topo" className="rounded-lg border border-linha bg-superficie p-5">
+              <section aria-labelledby="topo" className="rounded-cartao border border-linha bg-superficie p-5 shadow-cartao">
                 <h2 id="topo" className="text-texto-3">{t.maiorEspaco}</h2>
                 <p className="mt-1 text-xl">
                   {t.frase
@@ -67,6 +68,7 @@ export default async function Desafios({ params }: PageProps<"/[lang]/conta/desa
                 </p>
               </section>
             )}
+            <Cartao>
             <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
               <table className="w-full text-left">
                 <caption className="sr-only">{t.titulo}</caption>
@@ -108,6 +110,7 @@ export default async function Desafios({ params }: PageProps<"/[lang]/conta/desa
                 </tbody>
               </table>
             </div>
+            </Cartao>
           </>
         )}
         <p className="text-sm text-texto-3">{t.nota}</p>
