@@ -73,7 +73,9 @@ Fonte: https://europeregs.sporting.gt-world-challenge.com/assets/2026GTWCSportin
 - **[NÃO CONFIRMADO]** bloqueio de setup entre qualificação e corrida (na prática parece livre).
 
 ### Le Mans Ultimate
-- **[NÃO CONFIRMADO]** sem fonte oficial sobre parc fermé.
+- Categoria real: FIA WEC (§2: parc fermé temporário, pneus por classe Hypercar/LMGT3, pressões e camber mínimos por prova). As regras WEC **não** entram ainda em `rules/` (passo 5.3): o esquema não tem pneus por classe nem mínimos de pressão/camber, e uma categoria sem parc fermé abriria todo o setup ao servidor sem esses mínimos — vale a falha fechada.
+- A memória partilhada oficial do LMU (`LMU_Data`) **não publica o setup** do carro: o engenheiro não sugere setups no LMU (nem há `rules/games/lmu.yaml`).
+- **[NÃO CONFIRMADO]** sem fonte oficial sobre o que o jogo aplica: parc fermé, número de pneus por sessão, pressões mínimas, BoP. Testar no jogo.
 
 ## 5. Implicações para o engenheiro
 - **F1:** depois da Q, só sugerir asa dianteira, pressões, troca de pneus, combustível, travões (manutenção) e arrefecimento (só com mudança climática / Rain Hazard). Fim de semana Sprint: setup livre entre a Sprint e a Q.
