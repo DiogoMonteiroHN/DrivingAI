@@ -81,6 +81,10 @@ const MAX_IMAGENS_A_ESPERA: usize = 4;
 /// Uma janela que muda de tamanho só ganha codificador novo depois de ficar quieta este
 /// tempo (arrastar a borda não cria dezenas de codificadores).
 const TAMANHO_ESTAVEL: Duration = Duration::from_secs(1);
+/// Falhas seguidas a preparar um codificador antes de desistir dos clips nesta sessão.
+const MAX_FALHAS: u32 = 3;
+/// Um pedaço pode esticar até este número de vezes a sua duração à espera do seguinte.
+const MAX_ESTICAR: u64 = 3;
 /// Abaixo disto (janela minimizada ou minúscula) não se grava.
 const MIN_LARGURA: u32 = 640;
 const MIN_ALTURA: u32 = 360;
@@ -124,10 +128,10 @@ impl Captura {
                 let _ = tx_acabou.send(());
             })
             .map_err(|e| Erro::Captura(e.to_string()))?;
-        let settings = |borda| {
+        let settings = |cursor, borda| {
             Settings::new(
                 janela,
-                CursorCaptureSettings::WithoutCursor,
+                cursor,
                 borda,
                 SecondaryWindowSettings::Default,
                 // A cadência (30 imagens/s) é do `Ritmo`: pedir um intervalo mínimo ao
@@ -142,16 +146,24 @@ impl Captura {
                 },
             )
         };
-        // Sem a moldura amarela quando o Windows deixa; senão, com ela (a captura é igual).
-        let control =
-            match Handler::start_free_threaded(settings(DrawBorderSettings::WithoutBorder)) {
-                Ok(c) => Ok(c),
+        // Sem cursor e sem a moldura amarela quando o Windows deixa; senão, com eles (as
+        // versões mais antigas não têm estas opções).
+        let mut cursor = CursorCaptureSettings::WithoutCursor;
+        let mut borda = DrawBorderSettings::WithoutBorder;
+        let control = loop {
+            match Handler::start_free_threaded(settings(cursor, borda)) {
                 Err(GraphicsCaptureApiError::GraphicsCaptureApiError(
                     graphics_capture_api::Error::BorderConfigUnsupported,
-                )) => Handler::start_free_threaded(settings(DrawBorderSettings::Default)),
-                Err(e) => Err(e),
+                )) if borda != DrawBorderSettings::Default => borda = DrawBorderSettings::Default,
+                Err(GraphicsCaptureApiError::GraphicsCaptureApiError(
+                    graphics_capture_api::Error::CursorConfigUnsupported,
+                )) if cursor != CursorCaptureSettings::Default => {
+                    cursor = CursorCaptureSettings::Default
+                }
+                r => break r,
             }
-            .map_err(|e| Erro::Captura(e.to_string()))?;
+        }
+        .map_err(|e| Erro::Captura(e.to_string()))?;
         Ok(Self {
             control,
             fecho_acabou,
@@ -196,8 +208,14 @@ pub(crate) struct Handler {
     atual: Option<Pedaco>,
     /// Pedidos de codificadores novos (tamanho de entrada) à thread que os prepara. A
     /// captura nunca cria um codificador ela própria (podia ficar à espera do Windows).
-    preparar: Sender<(u32, u32)>,
+    /// `None` depois do fim (a thread que prepara acaba).
+    preparar: Option<Sender<(u32, u32)>>,
     preparados: Receiver<Result<Pedaco, ErroCaptura>>,
+    /// Falhas seguidas a preparar um codificador do tamanho atual.
+    falhas: u32,
+    /// Já chegou alguma imagem ou o fim da janela (uma tentativa de arranque que o Windows
+    /// recusou não pode avisar a app de um fim).
+    arrancou: bool,
     /// Tamanho do codificador pedido e ainda não recebido.
     a_preparar: Option<(u32, u32)>,
     /// O preparado já recebido (para a próxima troca).
@@ -235,8 +253,10 @@ impl GraphicsCaptureApiHandler for Handler {
             inicio,
             ritmo: Ritmo::new(FPS),
             atual: None,
-            preparar,
+            preparar: Some(preparar),
             preparados,
+            falhas: 0,
+            arrancou: false,
             a_preparar: None,
             seguinte: None,
             tamanho: None,
@@ -253,6 +273,7 @@ impl GraphicsCaptureApiHandler for Handler {
         if self.fim_enviado {
             return Ok(());
         }
+        self.arrancou = true;
         if let Err(e) = self.imagem(frame) {
             // Um erro do codificador pára os clips desta sessão (o resto da app continua).
             self.terminar(Some(e.0));
@@ -262,6 +283,7 @@ impl GraphicsCaptureApiHandler for Handler {
     }
 
     fn on_closed(&mut self) -> Result<(), Self::Error> {
+        self.arrancou = true;
         self.terminar(None);
         Ok(())
     }
@@ -269,7 +291,9 @@ impl GraphicsCaptureApiHandler for Handler {
 
 impl Drop for Handler {
     fn drop(&mut self) {
-        self.terminar(None);
+        if self.arrancou {
+            self.terminar(None);
+        }
     }
 }
 
@@ -282,16 +306,19 @@ impl Handler {
         self.fim_enviado = true;
         self.fechar_atual();
         self.seguinte = None;
+        // Acaba a thread que prepara e larga os codificadores já preparados.
+        self.preparar = None;
+        while self.preparados.try_recv().is_ok() {}
         if let Err(mpsc::TrySendError::Full(Fecho::Fim(erro))) =
             self.fechar.try_send(Fecho::Fim(erro))
         {
             // A thread de fecho está encravada: o aviso vai mesmo assim (fora de ordem).
-            std::thread::spawn({
-                let fechar = self.fechar.clone();
-                move || {
+            let fechar = self.fechar.clone();
+            let _ = std::thread::Builder::new()
+                .name("clips-fim".into())
+                .spawn(move || {
                     let _ = fechar.send(Fecho::Fim(erro));
-                }
-            });
+                });
         }
     }
 
@@ -306,10 +333,22 @@ impl Handler {
         let agora = self.inicio.elapsed();
         // Codificadores preparados entretanto (os de outro tamanho deitam-se fora).
         while let Ok(r) = self.preparados.try_recv() {
-            let p = r?;
-            if self.a_preparar == Some(p.entrada) {
-                self.a_preparar = None;
-                self.seguinte = Some(p);
+            match r {
+                Ok(p) if self.a_preparar == Some(p.entrada) => {
+                    self.a_preparar = None;
+                    self.falhas = 0;
+                    self.seguinte = Some(p);
+                }
+                // De um tamanho que já não interessa: deita-se fora.
+                Ok(_) => {}
+                Err(e) => {
+                    // Volta a tentar na próxima imagem; à terceira seguida, desiste.
+                    self.a_preparar = None;
+                    self.falhas += 1;
+                    if self.falhas >= MAX_FALHAS {
+                        return Err(e);
+                    }
+                }
             }
         }
         if !self
@@ -342,7 +381,9 @@ impl Handler {
         // Há sempre um codificador a ser preparado para a próxima troca.
         if estavel && self.seguinte.is_none() && self.a_preparar != Some((w, h)) {
             self.a_preparar = Some((w, h));
-            let _ = self.preparar.send((w, h));
+            if let Some(tx) = &self.preparar {
+                let _ = tx.send((w, h));
+            }
         }
         let trocar = self
             .atual
@@ -352,6 +393,13 @@ impl Handler {
             if let Some(p) = self.seguinte.take() {
                 self.fechar_atual();
                 self.atual = Some(p);
+            } else if self.atual.as_ref().is_some_and(|p| {
+                p.duracao(agora) >= Duration::from_millis(self.perfil.segmento_ms * MAX_ESTICAR)
+            }) {
+                // O seguinte não chega (o Windows encravou a preparar): fecha este, para não
+                // crescer sem fim, e perde as imagens até haver codificador.
+                self.fechar_atual();
+                return Ok(());
             } else if self.atual.is_some() {
                 // O seguinte ainda não está pronto: o pedaço atual estica um pouco.
             } else {

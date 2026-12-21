@@ -39,18 +39,18 @@ impl Ring {
 
     /// Junta um pedaço novo e larga os mais antigos que já não são precisos.
     ///
-    /// Pedaços vazios, com o tempo ao contrário ou que começam antes do fim do anterior
-    /// (o relógio não anda para trás) são ignorados: devolve `false`.
-    pub fn push(&mut self, seg: Segment) -> bool {
+    /// Pedaços vazios ou com o tempo ao contrário são ignorados (devolve `false`), e também
+    /// os que acabam antes do fim do anterior. Um pedaço que começa um pouco antes do fim
+    /// do anterior (a cadência das imagens não é exata) passa a começar nesse fim.
+    pub fn push(&mut self, mut seg: Segment) -> bool {
         if seg.mp4.is_empty() || seg.end_ms <= seg.start_ms {
             return false;
         }
-        if self
-            .segs
-            .back()
-            .is_some_and(|last| seg.start_ms < last.end_ms)
-        {
-            return false;
+        if let Some(fim) = self.segs.back().map(|last| last.end_ms) {
+            if seg.end_ms <= fim {
+                return false;
+            }
+            seg.start_ms = seg.start_ms.max(fim);
         }
         self.bytes += seg.mp4.len() as u64;
         self.segs.push_back(seg);

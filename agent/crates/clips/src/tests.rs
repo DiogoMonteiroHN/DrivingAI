@@ -99,7 +99,10 @@ fn anel_ignora_pedacos_invalidos() {
     assert!(!r.push(seg(0, 5_000, Vec::new())));
     assert!(!r.push(seg(5_000, 5_000, vec![1])));
     assert!(r.push(seg(5_000, 10_000, vec![1])));
-    // Começa antes do fim do anterior: o relógio não anda para trás.
+    // Começa um pouco antes do fim do anterior: passa a começar nesse fim.
+    assert!(r.push(seg(9_967, 15_000, vec![1])));
+    assert_eq!(r.window(14_999, 15_000)[0].start_ms, 10_000);
+    // Acaba antes do fim do anterior: o relógio não anda para trás.
     assert!(!r.push(seg(9_000, 14_000, vec![1])));
     r.clear();
     assert!(r.is_empty() && r.bytes() == 0);

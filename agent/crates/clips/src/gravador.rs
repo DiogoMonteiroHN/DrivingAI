@@ -174,7 +174,7 @@ pub const MAX_EVENTOS: usize = 8;
 
 /// Um pedido cujo vídeo de depois do momento não chegou passado este tempo (jogo em pausa,
 /// ecrã parado: o Windows não manda imagens) fecha com o que houver.
-pub const ESPERA_MAX_MS: u64 = 10_000;
+pub const ESPERA_MAX_MS: u64 = 15_000;
 
 fn correr(mut clipper: Clipper, rx: Receiver<Cmd>, tx: SyncSender<Evento>, inicio: Instant) {
     let enviar = |ev: Evento| {
@@ -193,6 +193,11 @@ fn correr(mut clipper: Clipper, rx: Receiver<Cmd>, tx: SyncSender<Evento>, inici
             }
             Err(RecvTimeoutError::Disconnected) => break,
         };
+        // Também aqui: com mensagens sempre a chegar, o prazo acima nunca dispararia.
+        let agora = u64::try_from(inicio.elapsed().as_millis()).unwrap_or(u64::MAX);
+        for r in clipper.expirar(agora, ESPERA_MAX_MS) {
+            enviar(Evento::Clip(r));
+        }
         match cmd {
             Cmd::Segmento(seg) => {
                 for r in clipper.push(seg) {
