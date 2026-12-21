@@ -130,7 +130,11 @@ pub fn in_catalog(id: &str) -> bool {
     };
     if matches!(
         id,
-        "corner.lose_time" | "fatigue.last5" | "fatigue.irregular" | "fatigue.break"
+        "corner.lose_time"
+            | "fatigue.last5"
+            | "fatigue.irregular"
+            | "fatigue.break"
+            | "duel.mate_gains"
     ) || FIXED.iter().any(|(_, f)| *f == id)
         || PLAN.iter().any(|(_, f)| *f == id)
     {
@@ -151,6 +155,8 @@ pub fn in_catalog(id: &str) -> bool {
         "gear.do" | "gear.brief" => step(1, 8, 1),
         // Décimas de segundo (0,3 a 3,0 s), como em `fatigue::fatigue_call`.
         "fatigue.var" => step(3, 30, 1),
+        // Duelo: décimas de 0,1 a 3,0 s (`duel::duel_call`).
+        "duel.gain" => step(crate::duel::MIN_TENTHS, crate::duel::MAX_TENTHS, 1),
         "rain.in" => crate::conditions::MINUTOS_GRAVADOS.contains(&u8::try_from(n).unwrap_or(0)),
         _ => false,
     }
@@ -189,6 +195,20 @@ fn corner_body(rest: &str) -> Option<Vec<String>> {
     let one = |id: String| Some(vec![id]);
     if rest == "perdes tempo aqui, segue a linha da referência." {
         return one("corner.lose_time".into());
+    }
+    // Duelo (`duel::duel_call`): "o teu colega ganha-te 0,2 segundos."
+    if let Some(v) = rest
+        .strip_prefix(crate::duel::MATE_GAINS)
+        .and_then(|r| r.strip_prefix(' '))
+        .and_then(|r| r.strip_suffix(" segundos."))
+        && let Some((s, d)) = v.split_once(',')
+        && d.len() == 1
+    {
+        let tenths = number(s)?.checked_mul(10)?.checked_add(number(d)?)?;
+        return Some(vec![
+            "duel.mate_gains".into(),
+            format!("duel.gain.{tenths}"),
+        ]);
     }
     // Duas frases: placa onde travou + placa onde travar.
     for (start, id) in [

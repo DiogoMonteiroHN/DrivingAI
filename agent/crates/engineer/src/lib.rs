@@ -5,6 +5,7 @@
 pub mod arbiter;
 pub mod conditions;
 pub mod corners;
+pub mod duel;
 pub mod fatigue;
 pub mod live;
 pub mod prefs;
@@ -20,6 +21,7 @@ pub use corners::{
     Corner, CornerAdvice, CornerMetric, Finding, board_phrase, compare, corner_brief,
     detect_corners, lap_metrics, renumber_like,
 };
+pub use duel::{duel_call, mate_gains};
 pub use fatigue::{fatigue_call, in_rhythm};
 pub use live::{Call, Condition, LiveCoach};
 pub use prefs::{CallTiming, Detail, DriverPrefs, DrivingMode, PrefChange, Topic};
