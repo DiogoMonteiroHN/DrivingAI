@@ -2,6 +2,11 @@
  "modelo_whisper": "large-v3",
  "verificados": 670,
  "suspeitos": {
+  "gap.start": {
+   "texto": "Estás",
+   "ouvido": "O que é isso?",
+   "semelhanca": 0.35
+  },
   "summary.laps.100": {
    "texto": "cem voltas,",
    "ouvido": "Sem voltas.",
@@ -33,8 +38,8 @@
   }
  },
  "ultima_parcial": {
-  "ids": "programa.travagem",
-  "verificados": 1,
+  "ids": "voice.*,fuel.*,gap.*",
+  "verificados": 265,
   "modelo_whisper": "large-v3"
  },
  "aprovados_ao_ouvido": {
