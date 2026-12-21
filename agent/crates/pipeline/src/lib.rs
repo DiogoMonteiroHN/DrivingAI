@@ -117,6 +117,8 @@ pub struct Pipeline {
     licenca_fim: Vec<(u32, ResumoLicenca)>,
     /// Plano de corrida (3.13): já dito nesta sessão, ou a partida já começou (semáforos).
     plano_feito: bool,
+    /// Desde quando o plano está pronto à espera do estado e dos danos do carro (F1 25).
+    plano_espera_desde: Option<u64>,
     /// Os semáforos apagaram-se nesta sessão (a corrida começou).
     arrancou: bool,
     /// O que o jogo disse da corrida (último pacote de sessão), à espera de o carro estar
@@ -132,6 +134,9 @@ pub struct Pipeline {
     cortar_conversa: bool,
     /// Último setup do carro do piloto (pacote Car Setups).
     setup: Option<drivingai_telemetry_f1::CarSetup>,
+    /// Desgaste por volta de cada composto em cada pista, medido nos treinos (3.13): fica
+    /// enquanto a app está aberta (um fim de semana inteiro), não muda com a sessão.
+    desgaste: drivingai_engineer::WearLearner,
     /// Estado e danos do carro do piloto (pacotes 7 e 10 do F1 25), os mais recentes, com o
     /// id da sessão do jogo de onde vieram.
     car_status: Option<(u64, drivingai_telemetry_f1::CarStatus)>,
@@ -153,6 +158,10 @@ pub struct Pipeline {
 
 /// Abaixo disto (km/h) o carro está parado (briefings, plano de corrida).
 const PARADO_KMH: u16 = 5;
+
+/// Quanto o plano de corrida espera pelo estado e pelos danos do carro (pacotes 7 e 10; os
+/// danos chegam só 2 vezes por segundo). Sem eles, diz-se sem pneus nem combustível.
+const CAR_STATE_WAIT_MS: u64 = 2_000;
 
 /// Distância (m) na volta seguinte a partir da qual a volta fechada já não volta atrás
 /// (os flashbacks do jogo só recuam alguns segundos).
@@ -320,6 +329,7 @@ impl Pipeline {
             licenca: ContagemLicenca::new(),
             licenca_fim: Vec::new(),
             plano_feito: false,
+            plano_espera_desde: None,
             arrancou: false,
             plano_info: None,
             velocidade_lida: false,
@@ -327,6 +337,7 @@ impl Pipeline {
             plano_a_falar: false,
             cortar_conversa: false,
             setup: None,
+            desgaste: drivingai_engineer::WearLearner::new(),
             car_status: None,
             car_damage: None,
             uid_voltas: None,
@@ -760,6 +771,7 @@ impl Pipeline {
             self.undo_until(fb.lap, fb.distance_m);
         }
         if let Some(lap) = closed {
+            self.learn_wear(&lap);
             // A anterior à espera (se for outra volta) já é definitiva.
             if let Some(h) = self.held_lap.take()
                 && h.lap.number != lap.number
@@ -923,13 +935,75 @@ impl Pipeline {
         {
             return;
         }
-        let Some(info) = self.plano_info.take() else {
+        if self.plano_info.is_none() {
+            return;
+        }
+        if self.source.game == Game::F1_25
+            && (self.car_status().is_none() || self.car_damage().is_none())
+        {
+            let desde = *self.plano_espera_desde.get_or_insert(now_ms);
+            if now_ms.saturating_sub(desde) < CAR_STATE_WAIT_MS {
+                return;
+            }
+        }
+        let Some(mut info) = self.plano_info.take() else {
             return;
         };
         self.plano_feito = true;
+        self.plano_espera_desde = None;
+        self.fill_tyres_and_fuel(&mut info);
         if let Some(t) = drivingai_engineer::race_plan(&info, self.lingua) {
             self.briefing.push(t);
         }
+    }
+
+    /// Fim de uma volta do F1 25: o desgaste dos pneus nessa volta ensina o ritmo de desgaste
+    /// do composto nesta pista (para o plano de corrida). Só voltas sem boxes e sem
+    /// flashbacks; sem estado ou danos do carro desta sessão, nada.
+    fn learn_wear(&mut self, lap: &drivingai_core::Lap) {
+        if self.source.game != Game::F1_25 {
+            return;
+        }
+        let (Some(track), Some(st), Some(dmg)) =
+            (self.track_id, self.car_status(), self.car_damage())
+        else {
+            return;
+        };
+        let sample = drivingai_engineer::TyreSample {
+            track,
+            compound: st.visual_tyre_compound,
+            age_laps: st.tyres_age_laps,
+            wear: dmg.tyres_wear,
+            clean_lap: !lap.pit && lap.flashbacks == 0,
+        };
+        self.desgaste.on_lap(sample);
+    }
+
+    /// Completa o plano com os pneus da grelha, o desgaste medido nos treinos com esse
+    /// composto nesta pista e a margem de combustível do MFD (pacotes 7 e 10 desta sessão).
+    fn fill_tyres_and_fuel(&self, info: &mut drivingai_engineer::RaceInfo) {
+        let Some(st) = self.car_status() else {
+            return;
+        };
+        // Depósito e capacidade a 0: o jogo não deu o combustível (telemetria restrita).
+        if st.fuel_capacity > 0.0 {
+            info.fuel_margin_laps = Some(st.fuel_remaining_laps);
+        }
+        // Um valor que não é número entre 0 e 100 estraga a medida: sem desgaste na grelha.
+        let wear_pct = self
+            .car_damage()
+            .map(|d| d.tyres_wear)
+            .filter(|w| w.iter().all(|x| x.is_finite() && (0.0..=100.0).contains(x)))
+            .map(|w| w.iter().copied().fold(0.0_f32, f32::max))
+            .unwrap_or(f32::NAN);
+        info.start_tyre = Some(drivingai_engineer::StartTyre {
+            compound: st.visual_tyre_compound,
+            age_laps: st.tyres_age_laps,
+            wear_pct,
+        });
+        info.practice_wear = self
+            .track_id
+            .and_then(|t| self.desgaste.rate(t, st.visual_tyre_compound));
     }
 
     /// A partida começou (semáforos, ou o carro a andar) com o plano ainda a falar: corta-o.
@@ -1290,8 +1364,11 @@ impl Pipeline {
     fn new_session(&mut self) {
         // A última volta da sessão anterior já não volta atrás.
         self.flush_closed_laps();
+        // O desgaste aprendido fica; a volta seguinte não se compara com a da outra sessão.
+        self.desgaste.break_stint();
         self.licenca = ContagemLicenca::new();
         self.plano_feito = false;
+        self.plano_espera_desde = None;
         self.arrancou = false;
         self.plano_info = None;
         self.velocidade_lida = false;
