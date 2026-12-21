@@ -1200,6 +1200,8 @@ frases:
   - {id: fatigue.off_track, tipo: fim, texto: "Nas últimas voltas estás a sair mais vezes da pista."}
   - {id: fatigue.break, tipo: fim, texto: "Que tal cinco minutos de pausa e água?"}
   - {id: fatigue.in_rhythm, tipo: fim, texto: "Estás em ritmo, continua assim."}
+  - {id: target.today, tipo: meio, texto: "Volta-alvo para hoje:"}
+  - {id: target.beaten, tipo: fim, texto: "Bateste a volta-alvo."}
   - {id: praise.good_lap, tipo: fim, texto: "Boa volta!"}
   - {id: praise.personal_best, tipo: fim, texto: "Melhor volta pessoal!"}
   - {id: praise.well_done, tipo: fim, texto: "Muito bem."}
@@ -1249,4 +1251,7 @@ frases:
   - {id: programa.qualificacao, tipo: fim, texto: "Programa de hoje: volta de qualificação. A tua melhor volta a menos de três décimas da volta ideal."}
   - {id: programa.simulacao, tipo: fim, texto: "Programa de hoje: simulação de corrida. Dez voltas seguidas, pelo menos oito válidas."}
   - {id: programa.pneus, tipo: fim, texto: "Programa de hoje: gestão de pneus e combustível. Cinco voltas válidas seguidas a gastar menos do que as outras, sem perder mais de um segundo por volta."}
+  - {id: programa.travagem, tipo: fim, texto: "Programa de hoje: calibração da travagem. Escolhe uma curva e trava um pouco mais tarde em cada volta: cinco voltas válidas seguidas, pelo menos dez metros mais tarde no fim."}
+  - {id: programa.setup_ab, tipo: fim, texto: "Programa de hoje: teste de setup. Três voltas válidas com o teu setup; depois muda só uma coisa, por exemplo um ponto de asa da frente, e faz mais três."}
+  - {id: programa.chuva, tipo: fim, texto: "Programa de hoje: treino à chuva. Escolhe uma sessão com chuva e faz cinco voltas válidas seguidas com pneus intermédios ou de chuva."}
   - {id: programa.feitos, tipo: fim, texto: "Já fizeste todos os programas de treino. Hoje é treino livre."}

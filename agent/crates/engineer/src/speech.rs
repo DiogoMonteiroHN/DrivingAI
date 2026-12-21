@@ -55,6 +55,10 @@ pub fn pieces(text: &str) -> Option<Vec<String>> {
         vec![id.to_string()]
     } else if let Some(&(_, id)) = PROGRAMA.iter().find(|(t, _)| *t == text) {
         vec![id.to_string()]
+    } else if let Some(&(_, id)) = crate::target::PHRASES.iter().find(|(t, _)| *t == text) {
+        vec![id.to_string()]
+    } else if let Some(p) = crate::target::pieces(text) {
+        p
     } else if let Some(f) = fatigue(text) {
         f
     } else if let Some(r) = rain_in(text) {
@@ -244,6 +248,8 @@ pub fn in_catalog(id: &str) -> bool {
         || crate::tyres::PHRASES.iter().any(|(_, f)| *f == id)
         || crate::car_health::PHRASES.iter().any(|(_, f)| *f == id)
         || PROGRAMA.iter().any(|(_, f)| *f == id)
+        || crate::target::PHRASES.iter().any(|(_, f)| *f == id)
+        || id == "target.today"
     {
         return true;
     }
@@ -265,6 +271,10 @@ pub fn in_catalog(id: &str) -> bool {
         // Duelo: décimas de 0,1 a 3,0 s (`duel::duel_call`).
         "duel.gain" => step(crate::duel::MIN_TENTHS, crate::duel::MAX_TENTHS, 1),
         "rain.in" => crate::conditions::MINUTOS_GRAVADOS.contains(&u8::try_from(n).unwrap_or(0)),
+        // Tempo de volta dito (volta-alvo): minutos 1 a 9, segundos 0 a 59, algarismos.
+        "time.min" => step(1, 9, 1),
+        "time.sec" => n <= 59,
+        "time.dig" | "time.end" => n <= 9,
         _ => false,
     }
 }
@@ -651,7 +661,28 @@ mod tests {
                 .unwrap_or_else(|e| panic!("{lingua}: {e}"));
             let plan = PLAN.iter().map(|(_, id)| *id);
             let programa = PROGRAMA.iter().map(|(_, id)| *id);
-            for id in FIXED.iter().map(|(_, id)| *id).chain(plan).chain(programa) {
+            let alvo = crate::target::PHRASES
+                .iter()
+                .map(|(_, id)| *id)
+                .chain(["target.today"]);
+            for id in FIXED
+                .iter()
+                .map(|(_, id)| *id)
+                .chain(plan)
+                .chain(programa)
+                .chain(alvo)
+            {
+                assert!(
+                    m.contains(&format!("\"{id}\": {{")),
+                    "{id} falta em {lingua}"
+                );
+            }
+            // O tempo da volta-alvo (`target::pieces`).
+            let tempos = (1..=9)
+                .map(|n| format!("time.min.{n}"))
+                .chain((0..=59).map(|n| format!("time.sec.{n}")))
+                .chain((0..=9).flat_map(|n| [format!("time.dig.{n}"), format!("time.end.{n}")]));
+            for id in tempos {
                 assert!(
                     m.contains(&format!("\"{id}\": {{")),
                     "{id} falta em {lingua}"

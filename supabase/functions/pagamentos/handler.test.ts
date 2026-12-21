@@ -28,6 +28,7 @@ function falso(o: Partial<Deps> = {}) {
       return { status: 200, json: { data: [] } };
     },
     agora: () => 1_800_000_000_000,
+    linguaDoCaminho: async (c) => ({ pt: "pt-PT", br: "pt-BR", es: "es-ES", en: "en-GB" } as Record<string, string>)[c] ?? null,
     ...o,
   };
   return { deps, pedidos };
@@ -124,4 +125,59 @@ test("portal: só com cliente; devolve o endereço do portal", async () => {
   assert.equal(r.corpo.url, "https://billing.stripe.com/p/session/x");
   assert.equal(g.pedidos[0].corpo.get("customer"), "cus_1");
   assert.equal(g.pedidos[0].corpo.get("return_url"), "https://lapsmate.com/en/conta/plano");
+});
+
+test("6.7: a língua do pedido vem do registo (caminho → código) e dá a língua do Stripe", async () => {
+  const f = falso({ linguaDoCaminho: async (c) => (c === "fr" ? "fr-FR" : null) });
+  const r = await handle(USER, { acao: "checkout", plano: "pro", periodo: "mensal", lang: "fr" }, f.deps);
+  assert.equal(r.status, 200);
+  const sessao = f.pedidos.find((p) => p.caminho === "/v1/checkout/sessions")!;
+  assert.equal(sessao.corpo.get("locale"), "fr");
+  assert.equal(sessao.corpo.get("success_url"), "https://lapsmate.com/fr/conta/plano?pagamento=ok");
+  // Checkout num caminho que não é uma língua aberta: 400 e nada vai ao Stripe.
+  const g = falso({ linguaDoCaminho: async () => null });
+  assert.equal((await handle(USER, { acao: "checkout", plano: "pro", periodo: "mensal", lang: "pt" }, g.deps)).status, 400);
+  assert.equal(g.pedidos.length, 0);
+  // Caminho mal formado nem chega a perguntar.
+  let perguntas = 0;
+  const h = falso({ linguaDoCaminho: async () => { perguntas++; return "pt-PT"; } });
+  for (const lang of ["PT", "pt/x", "../a", "", 1]) {
+    assert.equal((await handle(USER, { acao: "portal", lang }, h.deps)).status, 400);
+  }
+  assert.equal(perguntas, 0);
+});
+
+test("6.7: o portal nunca fica bloqueado pela língua (fechada ou registo sem resposta → auto)", async () => {
+  for (const linguaDoCaminho of [async () => null, async () => { throw new Error("bd"); }]) {
+    const f = falso({ cliente: async () => "cus_1", linguaDoCaminho });
+    const r = await handle(USER, { acao: "portal", lang: "it" }, f.deps);
+    assert.equal(r.status, 200);
+    assert.equal(f.pedidos[0].corpo.get("locale"), "auto");
+    assert.equal(f.pedidos[0].corpo.get("return_url"), "https://lapsmate.com/it/conta/plano");
+  }
+});
+
+test("6.7: checkout com o registo sem resposta: erro, nada vai ao Stripe", async () => {
+  const f = falso({ linguaDoCaminho: async () => { throw new Error("bd"); } });
+  await assert.rejects(handle(USER, { acao: "checkout", plano: "pro", periodo: "mensal", lang: "pt" }, f.deps));
+  assert.equal(f.pedidos.length, 0);
+});
+
+test("6.7: língua sem equivalente no Stripe: Checkout em auto e o cliente sem preferência de língua", async () => {
+  const f = falso({ linguaDoCaminho: async () => "ga-IE" });
+  const r = await handle(USER, { acao: "checkout", plano: "pro", periodo: "mensal", lang: "ga" }, f.deps);
+  assert.equal(r.status, 200);
+  const cliente = f.pedidos.find((p) => p.caminho === "/v1/customers")!;
+  assert.equal(cliente.corpo.has("preferred_locales[0]"), false);
+  assert.equal(f.pedidos.find((p) => p.caminho === "/v1/checkout/sessions")!.corpo.get("locale"), "auto");
+  // As 4 de sempre continuam a mandar a preferência.
+  const g = falso();
+  await handle(USER, { acao: "checkout", plano: "pro", periodo: "mensal", lang: "br" }, g.deps);
+  assert.equal(g.pedidos.find((p) => p.caminho === "/v1/customers")!.corpo.get("preferred_locales[0]"), "pt-BR");
+});
+
+test("6.7: ordem — língua inválida dá 400 antes de 'em preparação'; válida e sem Stripe dá 503", async () => {
+  const f = falso({ configurado: false });
+  assert.equal((await handle(USER, { acao: "checkout", plano: "pro", periodo: "mensal", lang: "xx" }, f.deps)).status, 400);
+  assert.equal((await handle(USER, { acao: "checkout", plano: "pro", periodo: "mensal", lang: "pt" }, f.deps)).status, 503);
 });

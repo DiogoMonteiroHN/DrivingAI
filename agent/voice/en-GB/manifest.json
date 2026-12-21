@@ -1,6 +1,6 @@
 {
  "lingua": "en-GB",
- "custo_total_usd": 2.2497,
+ "custo_total_usd": 2.26591,
  "frases": {
   "brake.current.100": {
    "texto": "you're braking at the hundred board.",
@@ -5696,6 +5696,19 @@
    "custo_usd": 0.00193,
    "request_id": "8db9c1f7-efe7-4959-a845-fa2dc27979be"
   },
+  "programa.chuva": {
+   "texto": "Today's programme: wet-weather practice. Pick a wet session and do five valid laps in a row on inters or full wets.",
+   "tipo": "fim",
+   "hash": "746b5b74447c7633",
+   "ficheiro": "programa.chuva.ogg",
+   "duracao_s": 8.507,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00402,
+   "request_id": "bc104f30-e8e1-4e7e-acc2-fa7d9ed35c8c"
+  },
   "programa.consistencia": {
    "texto": "Today's programme: consistency. Five valid laps in a row, all within three tenths of the average.",
    "tipo": "fim",
@@ -5774,6 +5787,19 @@
    "custo_usd": 0.00206,
    "request_id": "6f4fc32c-3f81-44ff-a425-3f6a071b93d8"
   },
+  "programa.setup_ab": {
+   "texto": "Today's programme: setup test. Three valid laps on your setup; then change just one thing, for example one click of front wing, and do three more.",
+   "tipo": "fim",
+   "hash": "bfad94f878507a94",
+   "ficheiro": "programa.setup_ab.ogg",
+   "duracao_s": 11.107,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00511,
+   "request_id": "62312b93-9a20-48f7-9284-219a70cedf86"
+  },
   "programa.simulacao": {
    "texto": "Today's programme: race simulation. Ten laps in a row, at least eight valid.",
    "tipo": "fim",
@@ -5786,6 +5812,19 @@
    "data": "2026-12-21",
    "custo_usd": 0.00266,
    "request_id": "92e60da8-a265-49ab-87a6-8b658baf2b6f"
+  },
+  "programa.travagem": {
+   "texto": "Today's programme: braking calibration. Pick a corner and brake a little later each lap: five valid laps in a row, at least ten metres later by the end.",
+   "tipo": "fim",
+   "hash": "1010b8fa55c233f4",
+   "ficheiro": "programa.travagem.ogg",
+   "duracao_s": 10.406,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00532,
+   "request_id": "5a43f7fc-de86-470a-87d2-76dd8f2ef613"
   },
   "radio.check": {
    "texto": "Radio check, have a good session.",
@@ -13794,6 +13833,32 @@
    "data": "2026-12-20",
    "custo_usd": 0.0008,
    "request_id": "066e5c8d-32b8-420e-8aaa-c75878f91316"
+  },
+  "target.beaten": {
+   "texto": "You've beaten the target lap.",
+   "tipo": "fim",
+   "hash": "fd16b53bff9daa01",
+   "ficheiro": "target.beaten.ogg",
+   "duracao_s": 1.615,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00102,
+   "request_id": "3a326bda-ecb0-454d-bf7c-ae024a5b40ca"
+  },
+  "target.today": {
+   "texto": "Target lap for today:",
+   "tipo": "meio",
+   "hash": "78eb106b3feced9c",
+   "ficheiro": "target.today.ogg",
+   "duracao_s": 1.507,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00073,
+   "request_id": "b9f98c49-3731-4d00-9ca0-3038bbe66066"
   },
   "throttle.earlier.10": {
    "texto": "full throttle ten metres earlier.",

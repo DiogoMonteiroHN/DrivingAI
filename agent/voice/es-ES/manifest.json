@@ -1,6 +1,6 @@
 {
  "lingua": "es-ES",
- "custo_total_usd": 2.18437,
+ "custo_total_usd": 2.20321,
  "frases": {
   "brake.current.100": {
    "texto": "estás frenando en el cartel de cien.",
@@ -5696,6 +5696,19 @@
    "custo_usd": 0.00102,
    "request_id": "ce41b331-1f28-4453-927f-b00fd369f638"
   },
+  "programa.chuva": {
+   "texto": "Programa de hoy: entrenamiento con lluvia. Elige una sesión con lluvia y haz cinco vueltas válidas seguidas con neumáticos intermedios o de lluvia.",
+   "tipo": "fim",
+   "hash": "86c9d359c8858b6f",
+   "ficheiro": "programa.chuva.ogg",
+   "duracao_s": 9.906,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00515,
+   "request_id": "620bf01e-bd97-49ff-b6e0-9d3a0cf4d80d"
+  },
   "programa.consistencia": {
    "texto": "Programa de hoy: regularidad. Cinco vueltas válidas seguidas, todas a menos de tres décimas de la media.",
    "tipo": "fim",
@@ -5774,6 +5787,19 @@
    "custo_usd": 0.00234,
    "request_id": "ca4ce221-165e-4d2c-8c1c-9a061765d063"
   },
+  "programa.setup_ab": {
+   "texto": "Programa de hoy: prueba de reglaje. Tres vueltas válidas con tu reglaje; después cambia solo una cosa, por ejemplo un punto de alerón delantero, y haz otras tres.",
+   "tipo": "fim",
+   "hash": "d900afa5499fdde2",
+   "ficheiro": "programa.setup_ab.ogg",
+   "duracao_s": 11.407,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00567,
+   "request_id": "a533bb3e-eb8c-4526-b4dd-b9b7d93f6eda"
+  },
   "programa.simulacao": {
    "texto": "Programa de hoy: simulación de carrera. Diez vueltas seguidas, al menos ocho válidas.",
    "tipo": "fim",
@@ -5786,6 +5812,19 @@
    "data": "2026-12-21",
    "custo_usd": 0.00298,
    "request_id": "2fc1b722-e778-4dd5-aa80-935b3716a599"
+  },
+  "programa.travagem": {
+   "texto": "Programa de hoy: calibración de la frenada. Elige una curva y frena un poco más tarde en cada vuelta: cinco vueltas válidas seguidas, al menos diez metros más tarde al final.",
+   "tipo": "fim",
+   "hash": "ed7bea6276074eec",
+   "ficheiro": "programa.travagem.ogg",
+   "duracao_s": 12.607,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00609,
+   "request_id": "683ad587-edf5-4710-bf36-355250446e04"
   },
   "radio.check": {
    "texto": "Radio funcionando, buena sesión.",
@@ -13794,6 +13833,32 @@
    "data": "2026-12-20",
    "custo_usd": 0.00067,
    "request_id": "54505dfb-8ee3-4ae9-887f-4cea5ed651b5"
+  },
+  "target.beaten": {
+   "texto": "Has batido la vuelta objetivo.",
+   "tipo": "fim",
+   "hash": "2e02351ba371b208",
+   "ficheiro": "target.beaten.ogg",
+   "duracao_s": 1.822,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00105,
+   "request_id": "17ea9f16-d088-4e28-bdbe-3abfee48a9dd"
+  },
+  "target.today": {
+   "texto": "Vuelta objetivo para hoy:",
+   "tipo": "meio",
+   "hash": "5089c7831c003e2f",
+   "ficheiro": "target.today.ogg",
+   "duracao_s": 1.491,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00088,
+   "request_id": "a3ea8ba8-54e3-4157-87cf-c9e5f5e22ee1"
   },
   "throttle.earlier.10": {
    "texto": "acelera a fondo diez metros antes.",

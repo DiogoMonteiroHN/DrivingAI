@@ -171,6 +171,8 @@ fixas:
   fatigue.off_track: You're going off track more often in the last few laps.
   fatigue.break: How about a five-minute break and some water?
   fatigue.in_rhythm: You're in a good rhythm, keep it going.
+  target.today: 'Target lap for today:'
+  target.beaten: 'You''ve beaten the target lap.'
   praise.good_lap: Good lap!
   praise.personal_best: Personal best!
   praise.well_done: Well done.
@@ -221,4 +223,7 @@ fixas:
   programa.qualificacao: "Today's programme: qualifying lap. Your best lap within three tenths of your ideal lap."
   programa.simulacao: "Today's programme: race simulation. Ten laps in a row, at least eight valid."
   programa.pneus: "Today's programme: tyre and fuel management. Five valid laps in a row using less than the others, without losing more than a second a lap."
+  programa.travagem: "Today's programme: braking calibration. Pick a corner and brake a little later each lap: five valid laps in a row, at least ten metres later by the end."
+  programa.setup_ab: "Today's programme: setup test. Three valid laps on your setup; then change just one thing, for example one click of front wing, and do three more."
+  programa.chuva: "Today's programme: wet-weather practice. Pick a wet session and do five valid laps in a row on inters or full wets."
   programa.feitos: "You've done every training programme. Today is free practice."

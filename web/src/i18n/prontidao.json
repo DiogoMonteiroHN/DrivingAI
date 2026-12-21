@@ -19,8 +19,8 @@
       "suspeitos": 1,
       "voz": {
         "faltam": 0,
-        "gravadas": 1239,
-        "total": 1239
+        "gravadas": 1244,
+        "total": 1244
       }
     },
     "es-ES": {
@@ -41,8 +41,8 @@
       "suspeitos": 0,
       "voz": {
         "faltam": 0,
-        "gravadas": 1239,
-        "total": 1239
+        "gravadas": 1244,
+        "total": 1244
       }
     },
     "pt-BR": {
@@ -63,8 +63,8 @@
       "suspeitos": 3,
       "voz": {
         "faltam": 0,
-        "gravadas": 1239,
-        "total": 1239
+        "gravadas": 1244,
+        "total": 1244
       }
     },
     "pt-PT": {
@@ -85,8 +85,8 @@
       "suspeitos": 4,
       "voz": {
         "faltam": 0,
-        "gravadas": 1239,
-        "total": 1239
+        "gravadas": 1244,
+        "total": 1244
       }
     }
   }

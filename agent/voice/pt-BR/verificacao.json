@@ -28,8 +28,8 @@
   }
  },
  "ultima_parcial": {
-  "ids": "fatigue.off_track",
-  "verificados": 1,
+  "ids": "programa.travagem,programa.setup_ab,programa.chuva",
+  "verificados": 3,
   "modelo_whisper": "large-v3"
  },
  "aprovados_ao_ouvido": {

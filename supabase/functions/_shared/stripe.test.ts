@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   assinar, assinaturaValida, chaveTeste, estadoDoStripe, formulario, lerPrecos, lerSubscricao, planoDoPreco,
-  segredoWebhook, urlStripe,
+  segredoWebhook, urlStripe, localeCheckout,
 } from "./stripe.ts";
 
 test("só chaves de teste", () => {
@@ -83,4 +83,18 @@ test("formulário e endereços do Stripe", () => {
   assert.equal(urlStripe("https://evil.com/checkout.stripe.com"), null);
   assert.equal(urlStripe("http://checkout.stripe.com/x"), null);
   assert.equal(urlStripe(5), null);
+});
+
+test("língua do Checkout: as 4 de sempre como antes, as outras pela língua, desconhecida em auto", () => {
+  // Igual ao mapa antigo por caminho (pt → pt, br → pt-BR, es → es, en → en-GB).
+  assert.equal(localeCheckout("pt-PT"), "pt");
+  assert.equal(localeCheckout("pt-BR"), "pt-BR");
+  assert.equal(localeCheckout("es-ES"), "es");
+  assert.equal(localeCheckout("en-GB"), "en-GB");
+  assert.equal(localeCheckout("fr-FR"), "fr");
+  assert.equal(localeCheckout("fr-CA"), "fr-CA");
+  assert.equal(localeCheckout("de-AT"), "de");
+  assert.equal(localeCheckout("xx-YY"), "auto");
+  assert.equal(localeCheckout("pt"), "auto");
+  assert.equal(localeCheckout("constructor"), "auto");
 });
