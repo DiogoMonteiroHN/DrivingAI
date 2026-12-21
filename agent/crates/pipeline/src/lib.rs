@@ -115,8 +115,12 @@ pub struct Pipeline {
     /// sessão nova e ao fechar a app, mesmo sem volta à espera (o que acontece depois da
     /// última volta fechada — uma batida e abandono — também conta).
     licenca_fim: Vec<(u32, ResumoLicenca)>,
+    /// Resumos da equipa virtual por ler (geração, o que cada especialista fez), um por sessão.
+    equipa_fim: Vec<(u32, Vec<drivingai_engineer::TeamSummary>)>,
     /// Plano de corrida (3.13): já dito nesta sessão, ou a partida já começou (semáforos).
     plano_feito: bool,
+    /// Desde quando o plano está pronto à espera do estado e dos danos do carro (F1 25).
+    plano_espera_desde: Option<u64>,
     /// Os semáforos apagaram-se nesta sessão (a corrida começou).
     arrancou: bool,
     /// O que o jogo disse da corrida (último pacote de sessão), à espera de o carro estar
@@ -132,6 +136,10 @@ pub struct Pipeline {
     cortar_conversa: bool,
     /// Último setup do carro do piloto (pacote Car Setups).
     setup: Option<drivingai_telemetry_f1::CarSetup>,
+    /// Desgaste por volta de cada composto em cada pista e consumo de combustível por volta,
+    /// medidos nos treinos e na qualificação (3.13): fica
+    /// enquanto a app está aberta (um fim de semana inteiro), não muda com a sessão.
+    desgaste: drivingai_engineer::WearLearner,
     /// Estado e danos do carro do piloto (pacotes 7 e 10 do F1 25), os mais recentes, com o
     /// id da sessão do jogo de onde vieram.
     car_status: Option<(u64, drivingai_telemetry_f1::CarStatus)>,
@@ -153,6 +161,11 @@ pub struct Pipeline {
 
 /// Abaixo disto (km/h) o carro está parado (briefings, plano de corrida).
 const PARADO_KMH: u16 = 5;
+
+/// Quanto o plano de corrida espera pelo estado e pelos danos do carro (pacotes 7 e 10; a
+/// especificação dá aos danos 10 por segundo num sítio e 2 por segundo noutro). Sem eles,
+/// diz-se sem pneus nem combustível. Curto, para os semáforos não chegarem a meio da espera.
+const CAR_STATE_WAIT_MS: u64 = 1_000;
 
 /// Distância (m) na volta seguinte a partir da qual a volta fechada já não volta atrás
 /// (os flashbacks do jogo só recuam alguns segundos).
@@ -319,7 +332,9 @@ impl Pipeline {
             session_corners: Vec::new(),
             licenca: ContagemLicenca::new(),
             licenca_fim: Vec::new(),
+            equipa_fim: Vec::new(),
             plano_feito: false,
+            plano_espera_desde: None,
             arrancou: false,
             plano_info: None,
             velocidade_lida: false,
@@ -327,6 +342,7 @@ impl Pipeline {
             plano_a_falar: false,
             cortar_conversa: false,
             setup: None,
+            desgaste: drivingai_engineer::WearLearner::new(),
             car_status: None,
             car_damage: None,
             uid_voltas: None,
@@ -702,6 +718,7 @@ impl Pipeline {
                         .map(|f| (f.time_offset_min, f.weather, f.rain_percentage))
                         .collect(),
                     track_temp_c: s.track_temperature,
+                    ..Default::default()
                 }
             });
         }
@@ -759,6 +776,7 @@ impl Pipeline {
             self.undo_until(fb.lap, fb.distance_m);
         }
         if let Some(lap) = closed {
+            self.learn_wear(&lap);
             // A anterior à espera (se for outra volta) já é definitiva.
             if let Some(h) = self.held_lap.take()
                 && h.lap.number != lap.number
@@ -920,15 +938,90 @@ impl Pipeline {
             || !self.volta_jogo.is_some_and(|l| l <= 1)
             || now_ms < self.speaking_until_ms
         {
+            // A espera recomeça quando voltar a estar parado na grelha com a voz calada.
+            self.plano_espera_desde = None;
             return;
         }
-        let Some(info) = self.plano_info.take() else {
+        if self.plano_info.is_none() {
+            return;
+        }
+        if self.source.game == Game::F1_25
+            && (self.car_status().is_none() || self.car_damage().is_none())
+        {
+            let desde = *self.plano_espera_desde.get_or_insert(now_ms);
+            if now_ms.saturating_sub(desde) < CAR_STATE_WAIT_MS {
+                return;
+            }
+        }
+        let Some(mut info) = self.plano_info.take() else {
             return;
         };
         self.plano_feito = true;
+        self.plano_espera_desde = None;
+        self.fill_tyres_and_fuel(&mut info);
         if let Some(t) = drivingai_engineer::race_plan(&info, self.lingua) {
             self.briefing.push(t);
         }
+    }
+
+    /// Fim de uma volta do F1 25 em treinos ou qualificação: o desgaste dos pneus e o
+    /// combustível gasto nessa volta ensinam o ritmo de desgaste do composto e o consumo
+    /// nesta pista (para o plano de corrida, que diz "nos treinos"). Só voltas sem boxes e
+    /// sem flashbacks; sem estado ou danos do carro desta sessão, nada.
+    fn learn_wear(&mut self, lap: &drivingai_core::Lap) {
+        if self.source.game != Game::F1_25
+            || !matches!(
+                self.session_kind,
+                SessionKind::Practice | SessionKind::Qualifying
+            )
+        {
+            return;
+        }
+        let (Some(track), Some(st), Some(dmg)) =
+            (self.track_id, self.car_status(), self.car_damage())
+        else {
+            return;
+        };
+        let sample = drivingai_engineer::TyreSample {
+            track,
+            compound: st.visual_tyre_compound,
+            age_laps: st.tyres_age_laps,
+            wear: dmg.tyres_wear,
+            fuel_kg: st.fuel_in_tank,
+            clean_lap: !lap.pit && lap.flashbacks == 0,
+        };
+        self.desgaste.on_lap(sample);
+    }
+
+    /// Completa o plano com os pneus da grelha, o desgaste medido nos treinos com esse
+    /// composto nesta pista e a margem de combustível: o depósito na grelha a dividir pelo
+    /// consumo por volta dos treinos nesta pista, menos as voltas da corrida (pacotes 7 e 10
+    /// desta sessão). O valor do MFD não se usa: não está confirmado o que é.
+    fn fill_tyres_and_fuel(&self, info: &mut drivingai_engineer::RaceInfo) {
+        let Some(st) = self.car_status() else {
+            return;
+        };
+        if let Some(kg) = self.track_id.and_then(|t| self.desgaste.fuel_rate(t))
+            && st.fuel_in_tank.is_finite()
+            && st.fuel_in_tank > 0.0
+        {
+            info.fuel_margin_laps = Some(st.fuel_in_tank / kg - f32::from(info.total_laps));
+        }
+        // Um valor que não é número entre 0 e 100 estraga a medida: sem desgaste na grelha.
+        let wear_pct = self
+            .car_damage()
+            .map(|d| d.tyres_wear)
+            .filter(|w| w.iter().all(|x| x.is_finite() && (0.0..=100.0).contains(x)))
+            .map(|w| w.iter().copied().fold(0.0_f32, f32::max))
+            .unwrap_or(f32::NAN);
+        info.start_tyre = Some(drivingai_engineer::StartTyre {
+            compound: st.visual_tyre_compound,
+            age_laps: st.tyres_age_laps,
+            wear_pct,
+        });
+        info.practice_wear = self
+            .track_id
+            .and_then(|t| self.desgaste.rate(t, st.visual_tyre_compound));
     }
 
     /// A partida começou (semáforos, ou o carro a andar) com o plano ainda a falar: corta-o.
@@ -1263,6 +1356,19 @@ impl Pipeline {
         if let Some(h) = self.held_lap.take() {
             self.emit_closed(h);
         }
+        // O que a equipa virtual fez nesta sessão (todos os jogos), se alguém observou algo.
+        let equipa = self.arbiter.team_summary();
+        if !equipa.is_empty() {
+            match self.equipa_fim.last_mut() {
+                Some((g, antigo)) if *g == self.generation => *antigo = equipa,
+                _ => {
+                    if self.equipa_fim.len() >= 16 {
+                        self.equipa_fim.remove(0);
+                    }
+                    self.equipa_fim.push((self.generation, equipa));
+                }
+            }
+        }
         // A licença só se conta no F1 25: nos outros jogos ainda não há os eventos de
         // contacto, saída de pista e penalização, e zeros diriam "sessão limpa" sem o ser.
         if self.source.game != Game::F1_25 {
@@ -1286,11 +1392,20 @@ impl Pipeline {
         std::mem::take(&mut self.licenca_fim)
     }
 
+    /// Resumos da equipa virtual por ler (geração, especialistas), como
+    /// [`Self::take_licence_summaries`].
+    pub fn take_team_summaries(&mut self) -> Vec<(u32, Vec<drivingai_engineer::TeamSummary>)> {
+        std::mem::take(&mut self.equipa_fim)
+    }
+
     fn new_session(&mut self) {
         // A última volta da sessão anterior já não volta atrás.
         self.flush_closed_laps();
+        // O desgaste aprendido fica; a volta seguinte não se compara com a da outra sessão.
+        self.desgaste.break_stint();
         self.licenca = ContagemLicenca::new();
         self.plano_feito = false;
+        self.plano_espera_desde = None;
         self.arrancou = false;
         self.plano_info = None;
         self.velocidade_lida = false;

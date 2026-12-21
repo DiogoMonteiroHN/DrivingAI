@@ -93,7 +93,15 @@ static EM_TRANSITO: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUs
 /// resumo final da licença (pode haver contagens depois da última volta fechada).
 pub enum Entrega {
     Volta(Box<ClosedLap>),
-    Resumo { geracao: u32, resumo: ResumoLicenca },
+    Resumo {
+        geracao: u32,
+        resumo: ResumoLicenca,
+    },
+    /// O que cada especialista da equipa virtual fez na sessão (3.5).
+    Equipa {
+        geracao: u32,
+        linhas: Vec<drivingai_engineer::TeamSummary>,
+    },
 }
 
 pub fn entregar(tx: &SyncSender<Entrega>, v: Entrega) -> bool {
@@ -173,6 +181,16 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
         let _feita = Feita;
         let v = match e {
             Entrega::Volta(v) => v,
+            Entrega::Equipa { geracao, linhas } => {
+                if let Some((g, p_id, p)) = &atual
+                    && *g == geracao
+                    && conta.piloto().as_deref() == Some(p_id.as_str())
+                    && let Err(e) = voltas::guardar_equipa(p, &linhas_equipa(&linhas))
+                {
+                    log.warn("voltas", format!("equipa da sessão não guardada: {e}"));
+                }
+                continue;
+            }
             Entrega::Resumo { geracao, resumo } => {
                 // Só a sessão em curso na fila (uma sessão sem voltas não tem pasta).
                 if let Some((g, p_id, p)) = &atual
@@ -362,4 +380,20 @@ fn enviar(cfg: &Config, conta: &Conta, log: &drivingai_diag::Log) {
         }
         return;
     }
+}
+
+/// O resumo de cada especialista para a cloud: as frases passam a ids dos pedaços de voz (o
+/// site mostra-as na língua de quem vê); uma frase sem pedaços fica vazia.
+fn linhas_equipa(linhas: &[drivingai_engineer::TeamSummary]) -> Vec<voltas::LinhaEquipa> {
+    let pedacos = |t: &str| drivingai_engineer::speech::pieces(t).unwrap_or_default();
+    linhas
+        .iter()
+        .map(|l| voltas::LinhaEquipa {
+            id: l.who.id().to_string(),
+            observacoes: l.observed,
+            ditas: l.said.min(l.observed),
+            ultima: pedacos(&l.last),
+            importante: l.important.as_deref().map(pedacos).unwrap_or_default(),
+        })
+        .collect()
 }
