@@ -20,12 +20,6 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
-- 4.9 Desafio semanal: briefing por voz do engenheiro — ramo `passo/4.9-briefing-voz` — 21/12/2026 (pedido da coordenadora; voz da conversa, parado; lê pelas funções que já existem; migrações reservadas 20261220026000–026900, só se forem precisas)
-- 3.7 Aprender com o uso (o engenheiro repara no que o piloto corta, repete ou silencia e propõe mudanças; nunca segurança) — ramo `passo/3.7-aprender` — 21/12/2026 (pedido da coordenadora; guardado no PC; sem migrações; não mexe em `agent/crates/live`)
-- 3.5 parte 4: pneus, dano e energia — ramo `passo/3.5-pneus-dano-energia` — 21/12/2026 (pedido do Diogo; lê os pacotes 7 e 10 do F1 25 no `telemetry-f1`; só frases já gravadas; sem migrações)
-- 2.8 Validar setups pelas regras (só os novos; os antigos ficam "por verificar") — ramo `passo/2.8-setups-regras` — 21/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; migração `20261220017000`; mexe em `public_setups`, `web/src/app/[lang]/biblioteca/`)
-
-- Auditoria 21/12, fecho: migração `20261220024300` (já aplicada; ramo `passo/servidor-sem-anon`, #381) e tirar do site o caminho antigo com anon (ramo `passo/site-sem-caminho-antigo`) — 21/12/2026 (sessão A9; mexe em `web/src/lib/debrief-ia.ts`, `web/src/lib/link-entrada.ts`, `web/src/lib/site-servidor.ts`); apagar esta linha quando os dois entrarem
 
 ## Conta B (línguas, vozes, marketing)
 
