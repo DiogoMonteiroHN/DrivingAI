@@ -268,6 +268,7 @@ fn offsets_follow_the_documented_struct_order() {
         ("rpms", P_RPMS),
         ("steerAngle", P_STEER),
         ("speedKmh", P_SPEED_KMH),
+        ("carDamage", P_CAR_DAMAGE),
         ("airTemp", P_AIR_TEMP),
         ("roadTemp", P_ROAD_TEMP),
     ] {
@@ -292,6 +293,7 @@ fn offsets_follow_the_documented_struct_order() {
         ("carID", G_CAR_ID),
         ("playerCarID", G_PLAYER_CAR_ID),
         ("flag", G_FLAG),
+        ("penalty", G_PENALTY),
         ("isInPitLane", G_IS_IN_PIT_LANE),
         ("sessionIndex", G_SESSION_INDEX),
         ("isValidLap", G_IS_VALID_LAP),
@@ -755,4 +757,86 @@ fn a_wet_track_without_rain_counts_as_wet() {
     assert_eq!(weather_with_grip(0, 4), 3);
     assert_eq!(weather_with_grip(0, 6), 4);
     assert_eq!(weather_with_grip(4, 4), 4);
+}
+
+// --- Licença do piloto ---
+
+/// Uma corrida com toques (o dano sobe), uma penalização e uma volta apagada pelo jogo, lida
+/// pela contagem da licença do pipeline (a mesma do F1 25).
+#[test]
+fn licence_counts_touches_penalties_and_deleted_laps() {
+    use crate::layout::{PenaltyKind, penalty_kind};
+    use drivingai_pipeline::ContagemLicenca;
+
+    let mut pg = Pages::new();
+    pg.g_i32(G_SESSION, 2); // corrida
+    pg.g_i32(G_ACTIVE_CARS, 20);
+    let mut src = AccSource::new();
+    let mut c = ContagemLicenca::new();
+    let mut evs = Vec::new();
+    let secs = 100.0;
+    let frames = (secs * 60.0) as i32;
+    for lap in 0..3 {
+        for i in 0..frames {
+            let t = i as f32 / 60.0;
+            pg.g_i32(G_COMPLETED_LAPS, lap);
+            pg.g_f32(G_NORMALIZED_POS, t / secs);
+            pg.g_i32(G_I_CURRENT_TIME, (t * 1000.0) as i32);
+            // Volta 2: o jogo apaga-a a meio (limites da pista).
+            pg.g_i32(G_IS_VALID_LAP, i32::from(!(lap == 1 && i > frames / 2)));
+            // Volta 1: um toque que sobe o dano durante 1 s (um só toque) e, 10 s depois,
+            // outro. Volta 3: a reparação nas boxes baixa o dano (não é um toque).
+            let dano = match (lap, i) {
+                (0, ..600) => 0.0,
+                (0, 600..660) => (i - 600) as f32 * 0.5,
+                (0, 660..1260) => 30.0,
+                (0, _) | (1, _) => 42.0,
+                _ => 0.0,
+            };
+            pg.p_f32(P_CAR_DAMAGE + 4, dano);
+            // Volta 2: drive-through por cortar caminho, que fica pendente uns segundos.
+            let pen = if lap == 1 && (1000..1300).contains(&i) { 1 } else { 0 };
+            pg.g_i32(G_PENALTY, pen);
+            for p in pg.poll(&mut src) {
+                if let Packet::Event(e) = &p {
+                    evs.push(e.event);
+                }
+                c.on_packet(&p);
+            }
+        }
+    }
+    let r = c.resumo();
+    assert_eq!(r.contactos, 2, "{evs:?}");
+    assert_eq!(r.penalizacoes, 1, "{evs:?}");
+    assert_eq!(r.voltas_apagadas, 1, "{evs:?}");
+    assert_eq!(r.saidas_pista, 1, "a volta apagada é uma saída de pista, como no F1");
+    assert_eq!(r.adversarios, 19);
+    assert!(r.km > 2.0 * LEN / 1000.0, "{} km", r.km);
+    assert_eq!(penalty_kind(0), None);
+    assert_eq!(penalty_kind(13), Some(PenaltyKind::Disqualified));
+    assert_eq!(penalty_kind(22), None, "fora da documentação");
+}
+
+/// A volta de saída das boxes não é uma volta apagada, nem o dano que já vinha de antes.
+#[test]
+fn an_out_lap_and_old_damage_do_not_count() {
+    use drivingai_pipeline::ContagemLicenca;
+
+    let mut pg = Pages::new();
+    pg.p_f32(P_CAR_DAMAGE, 15.0);
+    pg.g_i32(G_IS_IN_PIT_LANE, 1);
+    pg.g_i32(G_IS_VALID_LAP, 0);
+    let mut src = AccSource::new();
+    let mut c = ContagemLicenca::new();
+    for i in 0..3000 {
+        if i == 300 {
+            pg.g_i32(G_IS_IN_PIT_LANE, 0);
+        }
+        pg.g_f32(G_NORMALIZED_POS, i as f32 / 6000.0);
+        for p in pg.poll(&mut src) {
+            c.on_packet(&p);
+        }
+    }
+    let r = c.resumo();
+    assert_eq!((r.contactos, r.voltas_apagadas, r.saidas_pista), (0, 0, 0));
 }
