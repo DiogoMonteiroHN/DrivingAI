@@ -563,7 +563,10 @@
         "ideal": "Volta {volta}: a {s} s da volta ideal.",
         "ritmo": "Voltas {de} a {ate}.",
         "ritmoQueda": "Voltas {de} a {ate}: no fim, {s} s por volta mais lento do que no início.",
-        "ritmoGanho": "Voltas {de} a {ate}: no fim, {s} s por volta mais rápido do que no início."
+        "ritmoGanho": "Voltas {de} a {ate}: no fim, {s} s por volta mais rápido do que no início.",
+        "poupancaCombustivel": "Voltas {de} a {ate}: {c}% menos combustível por volta do que nas outras.",
+        "poupancaDesgaste": "Voltas {de} a {ate}: {g}% menos desgaste dos pneus por volta do que nas outras.",
+        "poupancaAmbos": "Voltas {de} a {ate}: {c}% menos combustível e {g}% menos desgaste dos pneus por volta do que nas outras."
       },
       "programas": {
         "reconhecimento": {
@@ -598,8 +601,8 @@
         },
         "pneus": {
           "nome": "Gestão de pneus e combustível",
-          "objetivo": "Um stint economizando pneus ou combustível.",
-          "aprende": "Quanto você controla a temperatura e o consumo."
+          "objetivo": "5 voltas válidas seguidas gastando pelo menos 5% menos combustível ou 10% menos pneus por volta do que as suas outras voltas válidas da sessão (pelo menos 3), sem perder mais de 1 s por volta.",
+          "aprende": "Quanto você consegue economizar combustível e pneus sem perder ritmo."
         },
         "setupAB": {
           "nome": "Teste de setup A/B",

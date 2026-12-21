@@ -563,7 +563,10 @@
         "ideal": "Vuelta {volta}: a {s} s de la vuelta ideal.",
         "ritmo": "Vueltas {de} a {ate}.",
         "ritmoQueda": "Vueltas {de} a {ate}: al final, {s} s por vuelta más lento que al principio.",
-        "ritmoGanho": "Vueltas {de} a {ate}: al final, {s} s por vuelta más rápido que al principio."
+        "ritmoGanho": "Vueltas {de} a {ate}: al final, {s} s por vuelta más rápido que al principio.",
+        "poupancaCombustivel": "Vueltas {de} a {ate}: un {c} % menos de combustible por vuelta que en las demás.",
+        "poupancaDesgaste": "Vueltas {de} a {ate}: un {g} % menos de desgaste de neumáticos por vuelta que en las demás.",
+        "poupancaAmbos": "Vueltas {de} a {ate}: un {c} % menos de combustible y un {g} % menos de desgaste de neumáticos por vuelta que en las demás."
       },
       "programas": {
         "reconhecimento": {
@@ -598,8 +601,8 @@
         },
         "pneus": {
           "nome": "Gestión de neumáticos y combustible",
-          "objetivo": "Un stint cuidando los neumáticos o ahorrando combustible.",
-          "aprende": "Cuánto controlas la temperatura y el consumo."
+          "objetivo": "5 vueltas válidas seguidas gastando al menos un 5 % menos de combustible o un 10 % menos de neumáticos por vuelta que tus otras vueltas válidas de la sesión (al menos 3), sin perder más de 1 s por vuelta.",
+          "aprende": "Cuánto puedes ahorrar combustible y neumáticos sin perder ritmo."
         },
         "setupAB": {
           "nome": "Prueba de reglaje A/B",

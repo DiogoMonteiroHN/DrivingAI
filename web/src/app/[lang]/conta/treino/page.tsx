@@ -5,7 +5,7 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
 import { grelhaMicrosetores } from "@/lib/microsetores";
 import { rotuloPista } from "@/lib/pistas";
-import { type Detalhe, type Estado, estadoProgramas, proximoPrograma } from "@/lib/programas";
+import { AVALIADOS, type Detalhe, type Estado, estadoProgramas, proximoPrograma } from "@/lib/programas";
 import { sessoesParaProgramas } from "@/lib/programas-dados";
 import { segundosSemSinal } from "@/lib/tempos";
 import { Cartao } from "../../_painel/blocos";
@@ -23,7 +23,7 @@ export default async function Treino({ params }: PageProps<"/[lang]/conta/treino
   const conta = await exigirConta(lang, `/${lang}/conta/treino`);
   const sessoes = conta ? await sessoesParaProgramas(conta.supabase, conta.user.id) : null;
   const estados: Estado[] | null = sessoes ? estadoProgramas(sessoes, grelhaMicrosetores) : null;
-  const proximo = estados ? proximoPrograma(estados) : null;
+  const proximo = estados ? proximoPrograma(estados, AVALIADOS) : null;
   const fmtData = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: FUSO[lang] });
   const programas = t.programas as Record<string, { nome: string; objetivo: string; aprende: string }>;
   const s = (ms: number) => segundosSemSinal(ms, sep);
@@ -37,6 +37,12 @@ export default async function Treino({ params }: PageProps<"/[lang]/conta/treino
       case "ritmo": {
         const base = x.quedaMs === 0 ? dt.ritmo : x.quedaMs > 0 ? dt.ritmoQueda : dt.ritmoGanho;
         return base.replace("{de}", String(x.de)).replace("{ate}", String(x.ate)).replace("{s}", s(Math.abs(x.quedaMs)));
+      }
+      case "poupanca": {
+        const base = x.combustivelPct !== null && x.desgastePct !== null ? dt.poupancaAmbos
+          : x.combustivelPct !== null ? dt.poupancaCombustivel : dt.poupancaDesgaste;
+        return base.replace("{de}", String(x.de)).replace("{ate}", String(x.ate))
+          .replace("{c}", String(x.combustivelPct ?? "")).replace("{g}", String(x.desgastePct ?? ""));
       }
     }
   };

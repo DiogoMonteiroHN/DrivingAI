@@ -563,7 +563,10 @@
         "ideal": "Lap {volta}: {s} s off the ideal lap.",
         "ritmo": "Laps {de} to {ate}.",
         "ritmoQueda": "Laps {de} to {ate}: by the end, {s} s a lap slower than at the start.",
-        "ritmoGanho": "Laps {de} to {ate}: by the end, {s} s a lap quicker than at the start."
+        "ritmoGanho": "Laps {de} to {ate}: by the end, {s} s a lap quicker than at the start.",
+        "poupancaCombustivel": "Laps {de} to {ate}: {c}% less fuel per lap than the others.",
+        "poupancaDesgaste": "Laps {de} to {ate}: {g}% less tyre wear per lap than the others.",
+        "poupancaAmbos": "Laps {de} to {ate}: {c}% less fuel and {g}% less tyre wear per lap than the others."
       },
       "programas": {
         "reconhecimento": {
@@ -598,8 +601,8 @@
         },
         "pneus": {
           "nome": "Tyre and fuel management",
-          "objetivo": "A stint saving tyres or fuel.",
-          "aprende": "How well you control temperature and consumption."
+          "objetivo": "5 valid laps in a row using at least 5% less fuel or 10% less tyre wear per lap than your other valid laps in the session (at least 3), without losing more than 1 s a lap.",
+          "aprende": "How much fuel and tyre life you can save without losing pace."
         },
         "setupAB": {
           "nome": "Setup A/B test",
