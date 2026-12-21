@@ -1,7 +1,7 @@
 -- 4.7 Beta fechada (PLANO §12.5): inscrição com conta e consentimento, decisão pelo Super
 -- Admin (auditada), acesso às funções pagas durante a beta sem tocar nas subscrições do
 -- Stripe, e feedback dos pilotos da beta.
--- Dados mínimos: os jogos e uma frase opcional; tudo apaga-se com a conta. Não se guarda
+-- Dados mínimos: os jogos e uma frase opcional; tudo (também o registo) apaga-se com a conta. Não se guarda
 -- nenhuma autorização para usar o feedback como testemunho público (isso pede outro
 -- consentimento, mais tarde).
 
@@ -18,12 +18,13 @@ create table public.beta_inscricoes (
   check (estado <> 'ativo' or acesso_ate is not null)
 );
 
--- Quem decidiu o quê e quando (o Super Admin). Fica mesmo que a inscrição seja apagada
--- (sem dados pessoais além do nome público na altura).
+-- Quem decidiu o quê e quando (o Super Admin). Fica mesmo que o piloto saia da beta;
+-- apaga-se com a conta do piloto.
 create table public.beta_registo (
   id bigint generated always as identity primary key,
   em timestamptz not null default now(),
   admin uuid references public.profiles (id) on delete set null,
+  piloto_id uuid not null references public.profiles (id) on delete cascade,
   piloto text not null check (length(piloto) between 1 and 40),
   acao text not null check (acao in ('ativo', 'recusado', 'terminado', 'prolongado')),
   acesso_ate timestamptz
@@ -172,8 +173,8 @@ begin
   end if;
   update public.beta_inscricoes set estado = p_estado, acesso_ate = ate, decidido_em = now()
   where user_id = alvo;
-  insert into public.beta_registo (admin, piloto, acao, acesso_ate)
-  values (auth.uid(), (select nome_publico from public.profiles where id = alvo),
+  insert into public.beta_registo (admin, piloto_id, piloto, acao, acesso_ate)
+  values (auth.uid(), alvo, (select nome_publico from public.profiles where id = alvo),
     case when p_estado = 'ativo' and atual = 'ativo' then 'prolongado' else p_estado end, ate);
   return true;
 end $$;

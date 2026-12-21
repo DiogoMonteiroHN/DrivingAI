@@ -852,7 +852,9 @@
       },
       "mudarParaEquipa": "To move to the Team plan, cancel Pro first (it stays active until the end of the period) and then subscribe to Team.",
       "semPrecos": "This plan doesn't have a price yet.",
-      "pelaEquipa": "You get the Pro features through the team {equipa}, while {dono}'s Team plan is active. You don't need to subscribe."
+      "pelaEquipa": "You get the Pro features through the team {equipa}, while {dono}'s Team plan is active. You don't need to subscribe.",
+      "beta": "Beta",
+      "pelaBeta": "You're in the closed beta: you have the Pro features without paying until {data}. No need to subscribe."
     },
     "duelo": {
       "titulo": "Corner-by-corner duel",
@@ -1004,6 +1006,60 @@
         "planoInativo": "The owner's Team plan isn't active: you can't join this team for now."
       },
       "semPlano": "To create a team you need the Team plan: subscribe under My plan."
+    },
+    "beta": {
+      "titulo": "Closed beta",
+      "intro": "We're choosing a small group of drivers to try LapsMate before launch. Drivers who are accepted get the Pro features without paying during the beta and can leave us feedback here.",
+      "inscrever": "Sign me up",
+      "jogos": "Which games do you race in?",
+      "motivo": "Why do you want to join? (optional)",
+      "motivoAjuda": "Up to 500 characters. Don't include personal data.",
+      "consentimento": "I agree that LapsMate keeps this sign-up (games and the text above) to choose the beta drivers, and the feedback I send to improve the product. I can leave and delete my sign-up at any time.",
+      "enviarInscricao": "Send sign-up",
+      "aMinha": "My sign-up",
+      "estados": {
+        "pendente": "Awaiting decision",
+        "ativo": "In the beta",
+        "recusado": "Not this time",
+        "terminado": "Beta ended"
+      },
+      "explica": {
+        "pendente": "We've received your sign-up. We'll let you know when we decide.",
+        "ativo": "You have the Pro features without paying. Tell us what works and what doesn't.",
+        "recusado": "You weren't selected this time. Thanks for your interest.",
+        "terminado": "Your beta participation has ended. Thanks for your help."
+      },
+      "ate": "until {data}",
+      "inscritoEm": "Signed up on {data}",
+      "sairConfirmo": "I want to leave the beta and delete my sign-up.",
+      "sair": "Leave the beta",
+      "feedback": "Feedback",
+      "feedbackIntro": "What helped, what broke, what's missing. We read everything. Don't include personal data.",
+      "area": "About what?",
+      "escolher": "Choose…",
+      "areas": {
+        "app": "PC app",
+        "engenheiro": "Race engineer",
+        "site": "Website",
+        "voz": "Voice",
+        "outro": "Other"
+      },
+      "texto": "Your feedback",
+      "textoAjuda": "Up to 2000 characters. Up to 10 per day.",
+      "enviarFeedback": "Send feedback",
+      "oks": {
+        "inscrito": "Sign-up saved.",
+        "saiu": "You've left the beta and your sign-up was deleted.",
+        "feedback": "Thank you! We've received your feedback."
+      },
+      "erros": {
+        "geral": "Couldn't complete that. Please try again.",
+        "inscricao": "Choose at least one game and accept the condition to sign up.",
+        "confirmar": "Confirm that you want to leave.",
+        "feedback": "Choose a topic and write your feedback (up to 2000 characters).",
+        "fora": "Only beta drivers can send feedback.",
+        "muitos": "You've already sent 10 today. Come back tomorrow."
+      }
     }
   },
   "painel": {
@@ -1063,7 +1119,9 @@
       "plano": "My plan",
       "duelo": "Duel",
       "estilo": "My style",
-      "minhaEquipa": "Manage team"
+      "minhaEquipa": "Manage team",
+      "beta": "Closed beta",
+      "betaAdmin": "Beta"
     },
     "planos": {
       "gratis": "Free plan",
