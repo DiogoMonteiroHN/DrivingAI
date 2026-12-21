@@ -209,11 +209,15 @@ export function avaliar(id: IdPrograma, s: SessaoPrograma, grelha: FazGrelha): D
   }
 }
 
-/** O estado de cada programa: feito na primeira sessão (por data) que o cumpriu. */
+/** O estado de cada programa: feito na primeira sessão (por data) que o cumpriu. O de pneus
+ *  e combustível só se avalia se alguma volta destas sessões tem consumo medido (a app só o
+ *  mede no F1 25): sem isso fica "em preparação" e não se sugere (quem joga ACC ouvia todos
+ *  os dias um programa que não consegue fazer). */
 export function estadoProgramas(sessoes: SessaoPrograma[], grelha: FazGrelha): Estado[] {
   const porData = [...sessoes].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const comConsumo = sessoes.some((s) => s.laps.some((v) => combustivel(v) !== null || desgaste(v) !== null));
   return PROGRAMAS.map((id) => {
-    const avaliado = AVALIADOS.includes(id);
+    const avaliado = AVALIADOS.includes(id) && (id !== "pneus" || comConsumo);
     let feito: Feito | null = null;
     if (avaliado) {
       for (const s of porData) {
@@ -233,7 +237,10 @@ export function estadoProgramas(sessoes: SessaoPrograma[], grelha: FazGrelha): E
  *  para nunca dizer "fizeste todos" com um medível por fazer. */
 export function proximoPrograma(estados: Estado[], ordem: readonly IdPrograma[] = SUGERIDOS): IdPrograma | null {
   for (const id of ordem) {
-    if (!estados.find((e) => e.id === id)?.feito) return id;
+    const e = estados.find((x) => x.id === id);
+    // Um que ainda não se consegue medir para este piloto não se sugere.
+    if (e && !e.avaliado) continue;
+    if (!e?.feito) return id;
   }
   return null;
 }

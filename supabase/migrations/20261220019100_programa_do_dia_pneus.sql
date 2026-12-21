@@ -4,7 +4,12 @@
 -- (scripts/programas_equivalencia.ts, agora também com consumo por volta).
 --
 -- Só muda: programa_feito_na_sessao ganha o ramo 'pneus' (o resto do corpo é igual ao da
--- 20261220017200), a função nova programa_pneus_poupa e meu_programa_do_dia com 'pneus' no fim.
+-- 20261220017200), a função nova programa_pneus_poupa e meu_programa_do_dia com 'pneus' no fim
+-- (só para quem tem alguma volta com consumo medido; senão salta-o, como o site).
+--
+-- Tempo: o ramo 'pneus' cresce com o quadrado das voltas da sessão (medido localmente pela
+-- revisão: 100 sessões de 60 voltas ≈ 0,2 s; de 200 voltas ≈ 1,9 s). Se crescer, somar a base
+-- uma vez por composto.
 
 -- Um stint de 5 (índices k..k+4 nos arrays da sessão, por ordem do número da volta) poupa
 -- `minimo` % de uma medida (combustível ou desgaste) face à base: as outras voltas que contam
@@ -176,8 +181,10 @@ begin
     -- Gestão de pneus e combustível: 5 seguidas que contam (números seguidos) a gastar ≥5 %
     -- menos combustível ou ≥10 % menos desgaste do que ≥3 outras que contam com o mesmo
     -- composto, sem perder mais de 1 s por volta (programa_pneus_poupa).
-    select coalesce(array_agg(c.combustivel_kg::float8 order by l.numero), '{}'),
-           coalesce(array_agg(c.desgaste_pct::float8 order by l.numero), '{}'),
+    -- Pelo texto: o mesmo número que o site recebe no JSON do PostgREST (2.85::real dá
+    -- 2.85, e não 2.8499999 como a conversão direta), para os limites darem o mesmo.
+    select coalesce(array_agg(c.combustivel_kg::text::float8 order by l.numero), '{}'),
+           coalesce(array_agg(c.desgaste_pct::text::float8 order by l.numero), '{}'),
            coalesce(array_agg(c.composto::int order by l.numero), '{}')
       into kg, pct, comp
       from public.laps l left join public.lap_consumo c on c.lap_id = l.id
@@ -219,6 +226,18 @@ begin
     return null;
   end if;
   foreach prog in array array['reconhecimento', 'limites', 'consistencia', 'qualificacao', 'simulacao', 'pneus'] loop
+    -- Pneus e combustível só para quem tem alguma volta com consumo medido nestas sessões
+    -- (a app só o mede no F1 25), como o site (estadoProgramas).
+    if prog = 'pneus' and not exists (
+      select 1
+        from (select s.id from public.sessions s
+               where s.user_id = eu and exists (select 1 from public.laps l where l.session_id = s.id)
+               order by s.created_at desc limit 100) ultimas
+        join public.laps l on l.session_id = ultimas.id
+        join public.lap_consumo c on c.lap_id = l.id
+    ) then
+      continue;
+    end if;
     if not exists (
       select 1
         from (select s.id from public.sessions s

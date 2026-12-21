@@ -96,6 +96,12 @@ function casosFixos(): [string, SessaoPrograma[]][] {
     laps,
   });
   const cinco = (ts: number[]) => ses(ts.map((t, i) => v(i + 1, t)));
+  /** 10 voltas para o limite de 1 s: 1–5 com macios (90 000 ms, 2 kg), 6–10 com médios a
+   *  `t` ms e 1,5 kg, e a base com médios (2 kg, 90 000 ms) nas voltas 12–14. */
+  const limite = (t: number) => [
+    ...dez((k) => (k > 5 ? [t, 1.5, null, 17] : [90000, 2, null, 16])),
+    ...[12, 13, 14].map((k) => ({ ...v(k, 90000), combustivel_kg: 2, desgaste_pct: null, composto: 17 })),
+  ];
   /** 10 voltas seguidas que contam, cada uma com [tempo, kg, % de desgaste, composto]. */
   const dez = (f: (k: number) => [number, number | null, number | null, number]) =>
     Array.from({ length: 10 }, (_, i) => {
@@ -137,8 +143,13 @@ function casosFixos(): [string, SessaoPrograma[]][] {
     ["datas iguais", [ses([1, 2, 3].map((k) => v(k, 90000)), 0, "2026-12-20T00:00:00.000Z"), ses([v(1, 90000)], 0, "2026-12-20T00:00:00.000Z")]],
     // Pneus e combustível: 10 voltas que cumprem os outros 5; o consumo decide.
     ["pneus com 5 % exatos", [ses(dez((k) => [90000, k >= 4 && k <= 8 ? 2.375 : 2.5, 2, 17]))]],
-    ["pneus a perder 1000 ms exatos", [ses(dez((k) => [k > 5 ? 91000 : 90000, k > 5 ? 1.5 : 2, 2, 17]))]],
-    ["pneus a perder 1001 ms", [ses(dez((k) => [k > 5 ? 91001 : 90000, k > 5 ? 1.5 : 2, 2, 17]))]],
+    // Só a janela 6–10 pode cumprir: 1–5 com outro composto e a base (17) em voltas à parte.
+    ["pneus a perder 1000 ms exatos", [ses(limite(91000))]],
+    ["pneus a perder 1001 ms", [ses(limite(91001))]],
+    // Valores que não são exatos em real (o site lê-os pelo JSON: 2.85, não 2.8499999).
+    ["pneus com 3 kg contra 2,85 kg", [ses(dez((k) => [90000, k > 5 ? 2.85 : 3, null, 17]))]],
+    ["pneus com desgaste 2 contra 1,8", [ses(dez((k) => [90000, null, k > 5 ? 1.8 : 2, 17]))]],
+    ["sem consumo nenhum (ex.: ACC)", [ses(dez(() => [90000, null, null, 17]))]],
     ["pneus com 10 % exatos de desgaste", [ses(dez((k) => [90000, 2, k > 5 ? 2.25 : 2.5, 17]))]],
     ["pneus com compostos diferentes", [ses(dez((k) => [90000, k > 5 ? 1.5 : 2, k > 5 ? 1 : 3, k > 5 ? 18 : 16]))]],
     ["pneus com uma volta sem medida no stint", [ses(dez((k) => [90000, k === 7 ? null : k > 5 ? 1.5 : 2, null, 17]))]],
