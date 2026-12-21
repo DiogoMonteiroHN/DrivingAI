@@ -16,7 +16,8 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 type Inscricao = { nome_publico: string; pais: string | null; jogos: JogoBeta[]; motivo: string; estado: string;
   acesso_ate: string | null; criado_em: string; feedbacks: number };
 type Convite = { id: number; email: string; lingua: string; acesso_ate: string; expira_em: string; criado_em: string;
-  convidou: string | null; usado_em: string | null; usou: string | null; revogado_em: string | null; estado: string };
+  convidou: string | null; usado_em: string | null; usou: string | null; revogado_em: string | null; estado: string;
+  inscricao: string | null };
 type Feedback = { id: number; em: string; nome_publico: string; area: string; texto: string; visto_em: string | null };
 
 const ESTADO: Record<string, string> = { pendente: "Por decidir", ativo: "Na beta", recusado: "Recusado", terminado: "Terminado" };
@@ -94,7 +95,14 @@ export default async function BetaAdmin({ params, searchParams }: PageProps<"/[l
               <tbody>
                 {convites.map((cv) => (
                   <tr key={cv.id} className="border-b border-linha align-top">
-                    <td className="p-2 break-all">{cv.email}<br /><span className="text-texto-3">{cv.lingua}</span></td>
+                    <td className="p-2 break-all">
+                      {cv.email}<br /><span className="text-texto-3">{cv.lingua}</span>
+                      {cv.inscricao && cv.estado !== "usado" && (
+                        <><br /><span className={cv.inscricao === "recusado" || cv.inscricao === "terminado" ? "text-vermelho-dado" : "text-texto-3"}>
+                          Já tem conta: {(ESTADO[cv.inscricao] ?? cv.inscricao).toLowerCase()}
+                        </span></>
+                      )}
+                    </td>
                     <td className="p-2">{quando.format(new Date(cv.criado_em))}<br /><span className="text-texto-3">por {cv.convidou ?? "—"}</span></td>
                     <td className="p-2">{ultimoDia.format(new Date(`${cv.acesso_ate}T00:00:00Z`))}</td>
                     <td className="p-2">

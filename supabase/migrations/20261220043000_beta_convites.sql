@@ -5,7 +5,8 @@
 -- vê o link uma vez e envia-o ele (copiar ou abrir no seu programa de e-mail).
 --
 -- Segurança:
--- - O código do convite (32 bytes aleatórios, base64url) nunca fica guardado: só o SHA-256.
+-- - O código do convite (SHA-256 de dois UUID v4 aleatórios, ~244 bits; 43 caracteres
+--   base64url) nunca fica guardado: só o SHA-256 do código.
 --   Só aparece uma vez, na resposta a quem o criou.
 -- - Só serve à conta cujo e-mail (confirmado, no Auth) é o do convite; serve uma vez; não
 --   serve depois da validade nem se for revogado.
@@ -13,7 +14,9 @@
 --   por usar por e-mail.
 -- - Quem convidou fica no convite e no registo da beta (beta_registo, ação 'convite').
 -- - Dados mínimos: o e-mail de quem ainda não tem conta. Convites por usar apagam-se 30 dias
---   depois de acabarem (validade ou revogação); o usado apaga-se com a conta de quem o usou.
+--   depois de acabarem (validade ou revogação), todos os dias pelo pg_cron; o usado apaga-se
+--   com a conta de quem o usou; ao apagar a conta, saem também os por usar com o e-mail dela.
+-- - Quem tem 2FA tem de o ter feito na sessão para ver ou aceitar (como o site já pede).
 
 create table public.beta_convites (
   id bigint generated always as identity primary key,
@@ -51,6 +54,39 @@ language sql immutable set search_path = '' as $$
 $$;
 revoke execute on function public.beta_convite_hash(text) from public, anon, authenticated;
 
+-- Convites por usar acabados (validade ou revogação) há mais de 30 dias: só guardavam um
+-- e-mail. Corre todos os dias (pg_cron) e também antes de cada convite novo.
+create function public.apagar_convites_beta_antigos() returns int
+language plpgsql volatile security definer set search_path = '' as $$
+declare n int;
+begin
+  delete from public.beta_convites
+  where usado_em is null and coalesce(revogado_em, expira_em) < now() - interval '30 days';
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke execute on function public.apagar_convites_beta_antigos() from public, anon, authenticated;
+grant execute on function public.apagar_convites_beta_antigos() to service_role;
+
+do $$
+begin
+  if exists (select 1 from pg_available_extensions where name = 'pg_cron') then
+    create extension if not exists pg_cron;
+    execute $c$select cron.schedule('apagar-convites-beta', '37 3 * * *',
+      'select public.apagar_convites_beta_antigos()')$c$;
+  end if;
+exception when others then
+  raise warning 'pg_cron indisponível: agendar apagar_convites_beta_antigos() à mão';
+end $$;
+
+-- 2FA: quem o tem ligado tem de o ter feito nesta sessão (aal2).
+create function public.beta_dois_passos_ok() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
+    or not exists (select 1 from auth.mfa_factors f where f.user_id = auth.uid() and f.status = 'verified')
+$$;
+revoke execute on function public.beta_dois_passos_ok() from public, anon, authenticated;
+
 -- ---------------------------------------------------------------------------------------
 -- Super Admin (com 2FA: is_super_admin)
 
@@ -77,9 +113,7 @@ begin
   end if;
   -- Um pedido de cada vez (os limites contam todos os convites).
   perform pg_advisory_xact_lock(hashtextextended('beta_convites', 0));
-  -- Limpeza: convites por usar acabados há mais de 30 dias (só guardavam um e-mail).
-  delete from public.beta_convites
-  where usado_em is null and coalesce(revogado_em, expira_em) < now() - interval '30 days';
+  perform public.apagar_convites_beta_antigos();
   if (select count(*) from public.beta_convites where criado_em > now() - interval '24 hours') >= 20 then
     raise exception 'muitos_hoje' using errcode = 'P0001';
   end if;
@@ -100,10 +134,13 @@ begin
   return codigo;
 end $$;
 
--- Lista para o Super Admin (sem códigos), mais recentes primeiro.
+-- Lista para o Super Admin (sem códigos), mais recentes primeiro. `inscricao`: se o e-mail
+-- já é de uma conta com inscrição na beta, o estado dela (para não voltar a pôr na beta,
+-- sem dar por isso, quem foi recusado ou terminado).
 create function public.beta_convites_lista()
 returns table (id bigint, email text, lingua text, acesso_ate date, expira_em timestamptz,
-  criado_em timestamptz, convidou text, usado_em timestamptz, usou text, revogado_em timestamptz, estado text)
+  criado_em timestamptz, convidou text, usado_em timestamptz, usou text, revogado_em timestamptz, estado text,
+  inscricao text)
 language plpgsql stable security definer set search_path = '' as $$
 begin
   if not public.is_super_admin() then raise exception 'sem permissão' using errcode = '42501'; end if;
@@ -116,7 +153,9 @@ begin
       case when c.usado_em is not null then 'usado'
            when c.revogado_em is not null then 'revogado'
            when c.expira_em <= now() then 'expirado'
-           else 'aberto' end
+           else 'aberto' end,
+      (select b.estado from auth.users u join public.beta_inscricoes b on b.user_id = u.id
+        where lower(u.email) = c.email order by b.criado_em desc limit 1)
     from public.beta_convites c
     order by c.criado_em desc, c.id desc
     limit 300;
@@ -152,6 +191,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare eu uuid := auth.uid(); c public.beta_convites;
 begin
   if eu is null then raise exception 'sem sessão' using errcode = '42501'; end if;
+  if not public.beta_dois_passos_ok() then raise exception 'dois_passos' using errcode = 'P0001'; end if;
   if p_codigo is null or p_codigo !~ '^[A-Za-z0-9_-]{43}$' then
     return query select 'invalido'::text, null::date; return;
   end if;
@@ -182,6 +222,7 @@ declare
 begin
   if eu is null then raise exception 'sem sessão' using errcode = '42501'; end if;
   if not exists (select 1 from public.profiles where id = eu) then raise exception 'perfil' using errcode = 'P0001'; end if;
+  if not public.beta_dois_passos_ok() then raise exception 'dois_passos' using errcode = 'P0001'; end if;
   if p_codigo is null or p_codigo !~ '^[A-Za-z0-9_-]{43}$' then return 'invalido'; end if;
   select * into c from public.beta_convites where codigo_hash = public.beta_convite_hash(p_codigo) for update;
   if c.id is null or c.revogado_em is not null then return 'invalido'; end if;
@@ -222,3 +263,51 @@ begin
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;
 end $$;
+
+-- ---------------------------------------------------------------------------------------
+-- Apagar a conta: igual à 20261220023000, mais os convites para a beta por usar com o e-mail
+-- da conta.
+create or replace function public.preparar_apagar_conta(p_user uuid) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  t record;
+  novo uuid;
+  feito jsonb := '[]'::jsonb;
+  mail text := (select u.email from auth.users u where u.id = p_user);
+  n int;
+  nc int := 0;
+begin
+  if p_user is null then
+    raise exception 'sem utilizador' using errcode = '22023';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('apagar-conta:' || p_user::text, 0));
+  -- A mesma ordem de trancas que entrar_equipa (equipa primeiro).
+  for t in select id from public.teams where owner_id = p_user order by created_at, id for update loop
+    novo := public.sucessor_equipa(t.id, p_user);
+    if novo is null then
+      delete from public.teams where id = t.id;
+      feito := feito || jsonb_build_object('equipa', t.id, 'acao', 'apagada');
+    else
+      update public.teams set owner_id = novo where id = t.id;
+      update public.team_members set papel = 'dono' where team_id = t.id and user_id = novo;
+      update public.team_members set papel = 'membro', left_at = coalesce(left_at, now())
+        where team_id = t.id and user_id = p_user;
+      feito := feito || jsonb_build_object('equipa', t.id, 'acao', 'passou', 'para', novo);
+    end if;
+  end loop;
+  -- Os avisos dos colegas que mostram o nome público do piloto ("X entrou na equipa").
+  delete from public.avisos a
+  where a.tipo = 'equipa_entrou'
+    and lower(a.dados ->> 'nome') = lower((select p.nome_publico from public.profiles p where p.id = p_user));
+  n := 0;
+  if mail is not null and mail <> '' then
+    delete from public.country_waitlist w where lower(w.email) = lower(mail);
+    get diagnostics n = row_count;
+    -- Convites para a beta por usar com o e-mail da conta (4.7; o usado sai em cascata).
+    delete from public.beta_convites c where c.email = lower(mail) and c.usado_em is null;
+    get diagnostics nc = row_count;
+  end if;
+  return jsonb_build_object('equipas', feito, 'lista_espera', n, 'convites_beta', nc);
+end $$;
+revoke execute on function public.preparar_apagar_conta(uuid) from public, anon, authenticated;
+grant execute on function public.preparar_apagar_conta(uuid) to service_role;

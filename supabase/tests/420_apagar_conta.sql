@@ -181,7 +181,7 @@ begin
   assert (select count(*) from public.avisos) = outros, format('só os avisos com o nome dela saem: %s em vez de %s', (select count(*) from public.avisos), outros);
   assert not exists (select 1 from public.avisos where dados ->> 'nome' ilike 'ana_apaga');
   r := public.preparar_apagar_conta('00000000-0000-0000-0000-0000000042a0');
-  assert r = '{"equipas": [], "lista_espera": 0}'::jsonb, 'repetir: ' || r::text;
+  assert r = '{"equipas": [], "lista_espera": 0, "convites_beta": 0}'::jsonb, 'repetir: ' || r::text;
 end $$;
 
 -- 8. Apagar no Auth (o que a função faz no fim): tudo o que é da Ana desaparece, a equipa

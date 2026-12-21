@@ -361,13 +361,46 @@ do $$ begin
 end $$;
 reset role;
 
+-- 5b. O Gil foi terminado da beta: a lista mostra-o ao lado do convite. Com 2FA ligado, só
+-- vê e aceita com o 2FA feito na sessão.
+insert into public.beta_inscricoes (user_id, jogos, motivo, consentimento_em, estado, acesso_ate, decidido_em)
+  values ('00000000-0000-0000-0000-0000000505a7', array['acc'], '', now(), 'terminado', null, now());
+insert into auth.mfa_factors (user_id, status) values ('00000000-0000-0000-0000-0000000505a7', 'verified');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000505ad');
+do $$ begin
+  insert into cod values ('gil', public.beta_convidar('GIL@exemplo.pt', 'pt', current_date + 40, 7));
+  assert (select inscricao from public.beta_convites_lista() where email = 'gil@exemplo.pt') = 'terminado', 'lista: inscrição terminada';
+  assert (select inscricao from public.beta_convites_lista() where email = 'eva@exemplo.pt') = 'ativo', 'lista: inscrição ativa';
+  assert (select inscricao from public.beta_convites_lista() where email = 'dani@exemplo.pt' and estado = 'usado') = 'ativo',
+    'lista: a Dani já aceitou o novo';
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000505a7', 'aal1');
+do $$ begin
+  assert pg_temp.erro($q$select * from public.ver_convite_beta((select codigo from cod where nome = 'gil'))$q$) like '%dois_passos%', 'ver sem 2FA';
+  assert pg_temp.erro($q$select public.usar_convite_beta((select codigo from cod where nome = 'gil'), array['acc'], '', true)$q$)
+    like '%dois_passos%', 'usar sem 2FA';
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000505a7', 'aal2');
+do $$ begin
+  assert (select estado from public.ver_convite_beta((select codigo from cod where nome = 'gil'))) = 'valido', 'com 2FA vê';
+  assert pg_temp.erro('select public.apagar_convites_beta_antigos()') like '42501%', 'limpeza só do servidor';
+  assert pg_temp.erro('select public.beta_dois_passos_ok()') like '42501%', 'verificação interna';
+end $$;
+reset role;
+do $$ begin
+  assert has_function_privilege('service_role', 'public.apagar_convites_beta_antigos()', 'execute'), 'servidor limpa';
+  assert not has_function_privilege('anon', 'public.apagar_convites_beta_antigos()', 'execute'), 'anon não limpa';
+end $$;
+
 -- 6. Limites: até 20 criados em 24 h e até 100 por usar.
--- Já há 7 criados nas últimas 24 h (o do Bruno ficou com criado_em de há 2 dias).
+-- Já há 8 criados nas últimas 24 h (o do Bruno ficou com criado_em de há 2 dias).
 select pg_temp.as_user('00000000-0000-0000-0000-0000000505ad');
 do $$
 declare i int; n int := (select count(*) from public.beta_convites_lista() where criado_em > now() - interval '24 hours');
 begin
-  assert n = 7, format('sete nas últimas 24 h, não %s', n);
+  assert n = 8, format('oito nas últimas 24 h, não %s', n);
   for i in 1..(20 - n) loop
     perform public.beta_convidar(format('lote%s@exemplo.pt', i), 'pt', current_date + 40, 7);
   end loop;
@@ -410,6 +443,18 @@ do $$ begin
   assert not exists (select 1 from public.beta_convites where email like 'massa%'), 'acabados há muito apagados (também revogados)';
   assert exists (select 1 from public.beta_convites where email = 'ana.convite@exemplo.pt'), 'usado fica';
   assert exists (select 1 from public.beta_convites where email = 'limpa@exemplo.pt'), 'o novo existe';
+end $$;
+
+-- 7b. Preparar o apagamento da conta do Bruno: saem os convites por usar com o e-mail dele.
+do $$
+declare r jsonb;
+begin
+  assert exists (select 1 from public.beta_convites where email = 'bruno@exemplo.pt' and usado_em is null), 'antes: há';
+  assert public.apagar_convites_beta_antigos() = 0, 'nada antigo para limpar';
+  r := public.preparar_apagar_conta('00000000-0000-0000-0000-0000000505a2');
+  assert (r ->> 'convites_beta')::int >= 1, r::text;
+  assert not exists (select 1 from public.beta_convites where email = 'bruno@exemplo.pt'), 'convites do Bruno apagados';
+  assert exists (select 1 from public.beta_convites where email = 'carla@exemplo.pt'), 'os dos outros ficam';
 end $$;
 
 -- 8. Apagar contas: o convite usado sai com a conta de quem o usou; o do Super Admin fica
