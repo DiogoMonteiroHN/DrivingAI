@@ -1209,6 +1209,47 @@
       "pagina": "Page {n} of {total}",
       "porResolver": "Files to sort out",
       "porResolverTexto": "Files that arrived but didn't become clips (the upload didn't finish properly). They count towards your storage: delete them to free it up."
+    },
+    "exportar": {
+      "titulo": "Export my data",
+      "intro": "Download a copy of everything we hold about you, in a format you can open or take to another service.",
+      "entraTitulo": "What's included",
+      "entra": [
+        "Your account and profile: email, first name, surname, date of birth, public name, language, address and billing details.",
+        "Your sessions and laps (times, sectors, mini-sectors, track outline, setup and consumption), per-corner measurements and session summaries.",
+        "The debrief, radio transcripts, licence and points history, progress, challenges, championships, your review and the beta.",
+        "Setups you shared (with the average rating and number of ratings), ratings and copies you made, engineer preferences, linked PCs, notifications and language requests.",
+        "Your subscription and your Stripe customer ID. Invoices can be downloaded from the payment portal, in My plan.",
+        "Each lap's telemetry files and your clips, as links valid for 15 minutes."
+      ],
+      "foraTitulo": "What's not included, and why",
+      "fora": [
+        "Other drivers' data: for teams, only your membership and the team name; for your setups, only rating totals, not who rated; for invitations, only how many were accepted; notifications without the name of who joined the team.",
+        "Security codes used to link PCs: they give access to the account and aren't data about you.",
+        "Invoices and your card: they're held by Stripe and shown in the payment portal."
+      ],
+      "reentrarTitulo": "Sign in again",
+      "reentrar": "For your security, you can only export your data within 15 minutes of signing in. Sign in again with the link in your email and come back to this page.",
+      "reentrarBotao": "Sign in again",
+      "descarregarTitulo": "Download",
+      "formatos": {
+        "json": "Everything (JSON)",
+        "csv": "Laps (CSV)",
+        "links": "Links to files (text)"
+      },
+      "formatosAjuda": {
+        "json": "One file with all your data, organised by type.",
+        "csv": "One lap per row, to open in a spreadsheet.",
+        "links": "One link per telemetry file or clip; valid for 15 minutes."
+      },
+      "limite": "You can download up to 5 times an hour.",
+      "erros": {
+        "reentrar": "You signed in more than 15 minutes ago. Sign in again to export your data.",
+        "dois_passos": "Please complete two-step verification first.",
+        "muitas": "You've already downloaded 5 times in the last hour. Please try again later.",
+        "perfil": "Please finish signing up first.",
+        "falhou": "We couldn't prepare your data. Please try again; if it keeps failing, contact us."
+      }
     }
   },
   "painel": {
@@ -1272,7 +1313,8 @@
       "beta": "Closed beta",
       "betaAdmin": "Beta",
       "apagarConta": "Delete account",
-      "clips": "Clips"
+      "clips": "Clips",
+      "exportar": "Export my data"
     },
     "planos": {
       "gratis": "Free plan",

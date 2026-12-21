@@ -1,5 +1,5 @@
 import {
-  Award, Bot, FlaskConical, Building2, CalendarDays, CreditCard, MessageSquare, Star, Dumbbell, Euro, FileText, Globe, Languages, IdCard, Link, type LucideIcon, Mic, Monitor, ShieldCheck,
+  Award, Bot, Download, FlaskConical, Building2, CalendarDays, CreditCard, MessageSquare, Star, Dumbbell, Euro, FileText, Globe, Languages, IdCard, Link, type LucideIcon, Mic, Monitor, ShieldCheck,
   Film, Fingerprint, Swords, Timer,
   TrendingUp, Trophy, UserCog, UserPlus, UserX, Users, Eye, Settings,
 } from "lucide-react";
@@ -50,6 +50,7 @@ export const ICONE_PAGINA: Record<IdPagina, LucideIcon> = {
   utilizadores: UserCog,
   pagamentos: CreditCard,
   beta: FlaskConical,
+  exportar: Download,
   apagarConta: UserX,
   betaAdmin: FlaskConical,
 };

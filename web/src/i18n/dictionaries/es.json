@@ -1209,6 +1209,47 @@
       "pagina": "Página {n} de {total}",
       "porResolver": "Archivos pendientes",
       "porResolverTexto": "Archivos que llegaron pero no quedaron como clips (el envío no terminó bien). Cuentan en el espacio: bórralos para liberarlo."
+    },
+    "exportar": {
+      "titulo": "Exportar mis datos",
+      "intro": "Descarga una copia de todo lo que guardamos sobre ti, en un formato que puedes abrir o llevar a otro servicio.",
+      "entraTitulo": "Qué incluye",
+      "entra": [
+        "La cuenta y el perfil: correo, nombre, apellidos, fecha de nacimiento, nombre público, idioma, dirección y datos de facturación.",
+        "Las sesiones y las vueltas (tiempos, sectores, microsectores, trazada, reglaje y consumo), las medidas por curva y los resúmenes de las sesiones.",
+        "El debrief, las transcripciones de la radio, la licencia y el historial de puntos, el progreso, los desafíos, los campeonatos, la valoración y la beta.",
+        "Los reglajes que compartiste (con la media y el número de valoraciones), las valoraciones y copias que hiciste, las preferencias del ingeniero, los PC vinculados, los avisos y las peticiones de idioma.",
+        "La suscripción y tu identificador de cliente en Stripe. Las facturas se descargan en el portal de pagos, en Mi plan.",
+        "Los archivos de telemetría de cada vuelta y los clips, como enlaces válidos durante 15 minutos."
+      ],
+      "foraTitulo": "Qué no incluye, y por qué",
+      "fora": [
+        "Datos de otros pilotos: de los equipos solo va tu pertenencia y el nombre del equipo; de tus reglajes, solo los totales de las valoraciones, no quién valoró; de las invitaciones, solo cuántas se aceptaron; en los avisos, sin el nombre de quien entró en el equipo.",
+        "Los códigos de seguridad usados para vincular los PC: sirven para entrar en la cuenta, no son datos sobre ti.",
+        "Las facturas y la tarjeta: están en Stripe y se ven en el portal de pagos."
+      ],
+      "reentrarTitulo": "Vuelve a entrar",
+      "reentrar": "Por seguridad, solo puedes exportar los datos hasta 15 minutos después de entrar. Vuelve a entrar con el enlace de tu correo y regresa a esta página.",
+      "reentrarBotao": "Volver a entrar",
+      "descarregarTitulo": "Descargar",
+      "formatos": {
+        "json": "Todo (JSON)",
+        "csv": "Las vueltas (CSV)",
+        "links": "Enlaces a los archivos (texto)"
+      },
+      "formatosAjuda": {
+        "json": "Un archivo con todos los datos, organizados por tipo.",
+        "csv": "Una vuelta por línea, para abrir en una hoja de cálculo.",
+        "links": "Un enlace por archivo de telemetría o clip; válidos durante 15 minutos."
+      },
+      "limite": "Puedes descargar hasta 5 veces por hora.",
+      "erros": {
+        "reentrar": "Entraste hace más de 15 minutos. Vuelve a entrar para exportar los datos.",
+        "dois_passos": "Confirma primero la verificación en dos pasos.",
+        "muitas": "Ya has descargado 5 veces en la última hora. Inténtalo más tarde.",
+        "perfil": "Termina primero el registro.",
+        "falhou": "No se han podido preparar los datos. Vuelve a intentarlo; si sigue fallando, escríbenos."
+      }
     }
   },
   "painel": {
@@ -1272,7 +1313,8 @@
       "beta": "Beta cerrada",
       "betaAdmin": "Beta",
       "apagarConta": "Eliminar la cuenta",
-      "clips": "Clips"
+      "clips": "Clips",
+      "exportar": "Exportar mis datos"
     },
     "planos": {
       "gratis": "Plan gratuito",

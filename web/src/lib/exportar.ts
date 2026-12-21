@@ -1,0 +1,69 @@
+// Exportar os meus dados (RGPD art. 15/20): a função `exportar_meus_dados` (base de dados)
+// junta tudo o que é do piloto; aqui só se transforma para descarregar (JSON, CSV das voltas
+// e links curtos para os ficheiros), sem rede (testado em Node).
+
+/** Validade dos links dos ficheiros (telemetria e clips), em segundos. */
+export const VALIDADE_LINKS_S = 15 * 60;
+
+export const FORMATOS = ["json", "csv", "links"] as const;
+export type Formato = (typeof FORMATOS)[number];
+
+export const ERROS_EXPORTAR = ["reentrar", "dois_passos", "muitas", "perfil", "falhou"] as const;
+export type ErroExportar = (typeof ERROS_EXPORTAR)[number];
+
+/** Mensagem de erro da base de dados → chave da página. */
+export function erroExportar(mensagem: string | null | undefined): ErroExportar {
+  const m = (mensagem ?? "").trim();
+  return (ERROS_EXPORTAR as readonly string[]).includes(m) ? m as ErroExportar : "falhou";
+}
+
+type Linha = Record<string, unknown>;
+const lista = (v: unknown): Linha[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object") as Linha[] : []);
+
+/** Uma célula de CSV: entre aspas se precisar; nunca começa por = + - @ (fórmulas no Excel). */
+export function celula(v: unknown): string {
+  if (v === null || v === undefined) return "";
+  let s = typeof v === "object" ? JSON.stringify(v) : String(v);
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
+  return /[",\r\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** Tempo em ms → m:ss.mmm (sem língua: é um ficheiro de dados). */
+export function tempo(ms: unknown): string {
+  if (typeof ms !== "number" || !Number.isFinite(ms) || ms < 0) return "";
+  const m = Math.floor(ms / 60000);
+  const s = Math.floor((ms % 60000) / 1000);
+  return `${m}:${String(s).padStart(2, "0")}.${String(Math.round(ms % 1000)).padStart(3, "0")}`;
+}
+
+const COLUNAS = ["sessao", "data", "jogo", "pista", "carro", "tipo_sessao", "volta", "tempo", "tempo_ms", "s1_ms", "s2_ms", "s3_ms", "valida", "combustivel_kg", "desgaste_pct", "ficheiro"];
+
+/** CSV das voltas (uma por linha), com os dados da sessão. Separador vírgula, UTF-8 com BOM. */
+export function voltasCsv(dados: Linha): string {
+  const sessoes = new Map(lista(dados.sessions).map((s) => [String(s.id), s]));
+  const linhas = lista(dados.laps).map((l) => {
+    const s = sessoes.get(String(l.session_id)) ?? {};
+    return [l.session_id, s.created_at, s.jogo, s.pista, s.carro, s.tipo_sessao, l.numero, tempo(l.tempo_ms), l.tempo_ms,
+      l.s1_ms, l.s2_ms, l.s3_ms, l.valida, l.combustivel_kg, l.desgaste_pct, l.ficheiro_storage].map(celula).join(",");
+  });
+  return "\uFEFF" + [COLUNAS.join(","), ...linhas].join("\r\n") + "\r\n";
+}
+
+/** Ficheiros do próprio no Storage: telemetria das voltas e clips. Só os da pasta dele. */
+export function ficheirosDoPiloto(dados: Linha, uid: string): { bucket: "laps" | "clips"; caminho: string }[] {
+  const pasta = `${uid}/`;
+  const ok = (c: string) => c.startsWith(pasta) && !c.includes("..") && c.length <= 300;
+  const voltas = lista(dados.laps)
+    .map((l) => (typeof l.ficheiro_storage === "string" && l.ficheiro_storage.startsWith("laps/") ? l.ficheiro_storage.slice(5) : ""))
+    .filter(ok).map((caminho) => ({ bucket: "laps" as const, caminho }));
+  const clips = lista(dados.clips)
+    .map((c) => (typeof c.id === "string" && /^[0-9a-f-]{36}$/.test(c.id) ? `${uid}/${c.id}.mp4` : ""))
+    .filter(ok).map((caminho) => ({ bucket: "clips" as const, caminho }));
+  return [...voltas, ...clips];
+}
+
+/** Nome do ficheiro descarregado. */
+export function nomeFicheiro(formato: Formato, agora: Date): string {
+  const d = agora.toISOString().slice(0, 10);
+  return `lapsmate-dados-${d}.${formato === "json" ? "json" : formato === "csv" ? "csv" : "txt"}`;
+}
