@@ -299,7 +299,7 @@
 - **Teste final com o jogo real no PC do Diogo**, no fim (decidido).
 
 ## Pendente do Diogo
-- **Deploys de pré-visualização da Vercel e o link de entrada (21/12):** o `SITE_SERVIDOR_TOKEN` está só em Production. Numa pré-visualização que use o mesmo Supabase, os limites do link não respondem e, como fora de produção a proteção não é obrigatória (`web/src/lib/protecao-link.ts:36-38`), **o link é enviado sem limites** (o CAPTCHA só se o Turnstile estiver configurado nessa pré-visualização). Não verifiquei se as pré-visualizações usam o mesmo Supabase nem que variáveis têm. Decidir: pôr também o segredo em Preview, ou tornar a proteção obrigatória nas pré-visualizações (aí ficam "indisponível" sem o segredo).
+- **Pôr `SITE_SERVIDOR_TOKEN` em Preview ao passar a Vercel para Pro; até lá, as pré-visualizações enviam o link de entrada sem limites se usarem o Supabase de produção** (decisão do Diogo, 21/12: o plano grátis da Vercel não o deixa; fica para o fim do desenvolvimento). Porquê: sem o segredo os limites não respondem e, fora de produção, a proteção não é obrigatória (`web/src/lib/protecao-link.ts:36-38`); o CAPTCHA só conta se o Turnstile estiver configurado nessa pré-visualização. Não verifiquei que Supabase nem que variáveis as pré-visualizações usam.
 - **Chaves das atualizações da app (1.10):** gerar o par de chaves e pôr a privada nos segredos do GitHub (passos na secção "1.10 Atualizações da app").
 - Registar os domínios (lapsmate.com, .app, .pt, .com.br).
 - Confirmar termos de uso comercial do áudio (Google/MuAPI) e da voz Piper.
