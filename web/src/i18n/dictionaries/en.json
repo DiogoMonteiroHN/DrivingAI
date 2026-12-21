@@ -1284,5 +1284,19 @@
       "data": "Date",
       "biblioteca": "Setup library"
     }
+  },
+  "cookies": {
+    "rotulo": "Cookies",
+    "texto": "We use Meta and Google pixels to measure our ads, only if you accept. The cookies the website needs always work.",
+    "aceitar": "Accept",
+    "recusar": "Decline",
+    "politica": "Cookie Policy",
+    "mudarTitulo": "Your choice about pixels",
+    "agora": "Now: {estado}.",
+    "estados": {
+      "aceito": "you accepted",
+      "recusado": "you declined",
+      "nenhum": "you haven't chosen yet"
+    }
   }
 }

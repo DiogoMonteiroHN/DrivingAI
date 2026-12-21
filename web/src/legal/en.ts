@@ -135,7 +135,7 @@ export const en: TextosLegais = {
             "App error reports: a random PC identifier, the app and system version, the type and message of the error, any description you write and the technical log of the last few minutes, cleaned of personal data before sending. They're sent automatically; there isn't an option to turn them off yet (if you don't want to send them, write to us).",
             "Abuse protection: to limit requests, we use your IP address and email only as an irreversible code (a hash with a secret key and the day's date), deleted within 3 days. Our providers (Supabase, Vercel, Cloudflare) record IP addresses in their technical logs for [PERIOD TO BE CONFIRMED].",
           ],
-          "We don't record your voice. We don't have passwords. We don't process payments or billing details yet. We don't use advertising or analytics cookies (see the Cookie Policy).",
+          "We don't record your voice. We don't have passwords. Payments are handled by Stripe (see above): we never see or store your card details. Advertising and measurement pixels only with your consent (see the Cookie Policy).",
         ],
       },
       {
@@ -168,6 +168,7 @@ export const en: TextosLegais = {
             "Anthropic: generates the debrief replies; it receives the session data, decisions from earlier debriefs at the same track, the status of your training programmes (with dates) and the conversation, without your name or email.",
             "ElevenLabs: generates the engineer's voice (on paid plans); it receives only the text to be spoken.",
             "Stripe: handles subscription payments (for now in test mode only, with no charges); it receives your email, country and what you enter at checkout (name, billing address, card and your tax number, if you enter one). We never see your card number: we only keep the plan, its status, the dates and Stripe's identifiers.",
+            "Meta Platforms Ireland and Google Ireland: only if you accept the pixels in the cookie banner, they receive the page visited, technical browser data and your IP address, so we can measure our ads (see the Cookie Policy). Off by default. [TO BE CONFIRMED with the lawyer: joint controllership and transfers outside the EU.]",
             "Your browser's provider (for example, Google in Chrome), if you use the microphone in the debrief: your browser turns your voice into text and may send it to its provider. We only receive the text you choose to send.",
           ],
           "Some of these providers may process data outside the European Economic Area; in those cases the safeguards set out in the GDPR apply (adequacy decisions or standard contractual clauses). [TO BE CONFIRMED: data processing agreement and safeguards for each provider.]",
@@ -204,24 +205,32 @@ export const en: TextosLegais = {
 
   cookies: {
     titulo: "Cookie Policy",
-    resumo: "The cookies and storage the website uses. Only the necessary ones: no advertising or analytics.",
+    resumo: "The cookies and storage the website uses. The necessary ones always work; advertising and measurement pixels only with your consent.",
     secoes: [
       {
         t: "1. What we use",
         p: [
-          "The website only uses cookies and storage it needs to work. That's why we don't ask for consent or show a cookie banner.",
+          "These cookies and this storage are needed for the website to work, so they don't need your consent:",
           [
             "Session (\"sb-…\" cookies): keep you signed in after you sign in. They last until you sign out or, at most, 400 days.",
             "Language (\"lapsmate-lingua\"): remembers the language of the last page you opened. Lasts 1 year.",
             "Theme (\"lapsmate-tema\"): remembers whether you chose the light or dark theme. Lasts 1 year.",
             "Browser local storage: remembers whether you collapsed the dashboard sidebar and whether you turned on \"read aloud\" in the debrief. It stays in your browser until you clear it.",
             "Cloudflare Turnstile: on the sign-in and sign-up pages, Cloudflare's anti-bot check may use cookies or technical browser data to tell people from automated programs.",
+            "Pixel choice (\"lapsmate-consentimento\"): remembers whether you accepted or declined the pixels in section 2. Lasts 6 months; then we ask again.",
           ],
         ],
       },
       {
-        t: "2. What we don't use",
-        p: ["We don't use advertising cookies, social media pixels or analytics tools. If we ever do, we'll first show a banner so you can accept or decline, and update this policy."],
+        t: "2. Advertising and measurement pixels (only with consent)",
+        p: [
+          "They're off by default. When we turn them on, we'll show a banner with \"Accept\" and \"Decline\", given equal weight, and nothing loads before you accept. You can change your choice at any time on this page; if you decline, we delete their cookies on this website.",
+          [
+            "Meta pixel (Meta Platforms Ireland): measures visits that come from our ads on Facebook and Instagram. Cookies \"_fbp\" and \"_fbc\" (up to 90 days).",
+            "Google tag (Google Ireland): measures visits that come from our Google ads and counts page visits. Cookies \"_ga\" and \"_ga_…\" (up to 2 years) and \"_gcl_au\" (up to 90 days).",
+            "What they receive: the page visited, technical browser data and your IP address, which they also process under their own policies. We don't send them your email or account data. [TO BE CONFIRMED with the lawyer: cookie lifetimes and transfers outside the EU.]",
+          ],
+        ],
       },
       {
         t: "3. How to control them",

@@ -135,7 +135,7 @@ export const es: TextosLegais = {
             "Informes de errores de la app: un identificador aleatorio del PC, la versión de la app y del sistema, el tipo y el mensaje del error, la descripción que escribas y el registro técnico de los últimos minutos, limpios de datos personales antes del envío. Se envían automáticamente; todavía no hay opción para desactivarlos (si no quieres enviarlos, escríbenos).",
             "Protección contra abusos: para limitar peticiones, usamos la IP y el correo solo en forma de un código irreversible (hash con una clave secreta y la fecha del día), que se borra en un máximo de 3 días. Nuestros proveedores (Supabase, Vercel, Cloudflare) registran la IP en sus registros técnicos durante [PLAZO POR CONFIRMAR].",
           ],
-          "No grabamos tu voz. No tenemos contraseñas. Todavía no tratamos pagos ni datos de facturación. No usamos cookies de publicidad ni de estadística (ver la Política de cookies).",
+          "No grabamos tu voz. No tenemos contraseñas. Los pagos los gestiona Stripe (ver arriba): nunca vemos ni guardamos los datos de la tarjeta. Píxeles de publicidad y medición solo con tu consentimiento (ver la Política de cookies).",
         ],
       },
       {
@@ -168,6 +168,7 @@ export const es: TextosLegais = {
             "Anthropic: genera las respuestas del debrief; recibe los datos de la sesión, las decisiones de debriefs anteriores en el mismo circuito, el estado de tus programas de entrenamiento (con fechas) y la conversación, sin tu nombre ni tu correo.",
             "ElevenLabs: genera la voz del ingeniero (en los planes de pago); recibe solo el texto que hay que decir.",
             "Stripe: gestiona los pagos de las suscripciones (de momento solo en modo de prueba, sin cobros); recibe tu correo, el país y lo que escribas en el pago (nombre, dirección de facturación, tarjeta y el número de identificación fiscal, si lo indicas). Nosotros no vemos el número de la tarjeta: solo guardamos el plan, el estado, las fechas y los identificadores de Stripe.",
+            "Meta Platforms Ireland y Google Ireland: solo si aceptas los píxeles en el banner de cookies, reciben la página visitada, datos técnicos del navegador y la IP, para medir nuestros anuncios (ver la Política de cookies). Desactivados por defecto. [POR CONFIRMAR con el abogado: corresponsabilidad y transferencias fuera de la UE.]",
             "El proveedor de tu navegador (por ejemplo, Google en Chrome), si usas el micrófono en el debrief: es el navegador quien convierte tu voz en texto, y puede enviarla a su proveedor. Nosotros solo recibimos el texto que decidas enviar.",
           ],
           "Algunos de estos proveedores pueden tratar datos fuera del Espacio Económico Europeo; en esos casos se aplican las garantías previstas en el RGPD (decisiones de adecuación o cláusulas contractuales tipo). [POR CONFIRMAR: contrato de encargo de tratamiento y garantías de cada proveedor.]",
@@ -204,24 +205,32 @@ export const es: TextosLegais = {
 
   cookies: {
     titulo: "Política de cookies",
-    resumo: "Las cookies y el almacenamiento que usa la web. Solo los necesarios: sin publicidad ni estadística.",
+    resumo: "Las cookies y el almacenamiento que usa la web. Las necesarias funcionan siempre; los píxeles de publicidad y medición, solo con tu consentimiento.",
     secoes: [
       {
         t: "1. Qué usamos",
         p: [
-          "La web solo usa cookies y almacenamiento necesarios para funcionar. Por eso no te pedimos consentimiento ni mostramos un banner de cookies.",
+          "Estas cookies y este almacenamiento son necesarios para que la web funcione, por eso no necesitan tu consentimiento:",
           [
             "Sesión (cookies \"sb-…\"): mantienen tu sesión iniciada después de entrar. Duran hasta que salgas o, como máximo, 400 días.",
             "Idioma (\"lapsmate-lingua\"): recuerda el idioma de la última página que abriste. Dura 1 año.",
             "Tema (\"lapsmate-tema\"): recuerda si elegiste el tema claro u oscuro. Dura 1 año.",
             "Almacenamiento local del navegador: recuerda si plegaste la barra lateral del panel y si activaste \"leer en voz alta\" en el debrief. Se queda en tu navegador hasta que lo borres.",
             "Cloudflare Turnstile: en las páginas de entrar y de registro, la verificación antibots de Cloudflare puede usar cookies o datos técnicos del navegador para distinguir personas de programas automáticos.",
+            "Elección sobre los píxeles (\"lapsmate-consentimento\"): recuerda si aceptaste o rechazaste los píxeles de la sección 2. Dura 6 meses; después volvemos a preguntar.",
           ],
         ],
       },
       {
-        t: "2. Qué no usamos",
-        p: ["No usamos cookies de publicidad, píxeles de redes sociales ni herramientas de estadística. Si algún día los usamos, antes mostraremos un banner para que aceptes o rechaces, y actualizaremos esta política."],
+        t: "2. Píxeles de publicidad y medición (solo con consentimiento)",
+        p: [
+          "Están desactivados por defecto. Cuando los activemos, mostraremos un banner con «Aceptar» y «Rechazar», con el mismo peso, y nada se carga antes de que aceptes. Puedes cambiar tu elección en cualquier momento en esta página; si rechazas, borramos sus cookies en esta web.",
+          [
+            "Píxel de Meta (Meta Platforms Ireland): mide las visitas que llegan desde nuestros anuncios en Facebook e Instagram. Cookies \"_fbp\" y \"_fbc\" (hasta 90 días).",
+            "Etiqueta de Google (Google Ireland): mide las visitas que llegan desde nuestros anuncios en Google y cuenta las visitas a las páginas. Cookies \"_ga\" y \"_ga_…\" (hasta 2 años) y \"_gcl_au\" (hasta 90 días).",
+            "Qué reciben: la página visitada, datos técnicos del navegador y la IP, que tratan también según sus propias políticas. No les enviamos tu correo ni datos de la cuenta. [POR CONFIRMAR con el abogado: plazos de las cookies y transferencias fuera de la UE.]",
+          ],
+        ],
       },
       {
         t: "3. Cómo controlarlas",

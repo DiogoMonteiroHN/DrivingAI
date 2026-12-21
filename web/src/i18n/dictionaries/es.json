@@ -1284,5 +1284,19 @@
       "data": "Fecha",
       "biblioteca": "Biblioteca de reglajes"
     }
+  },
+  "cookies": {
+    "rotulo": "Cookies",
+    "texto": "Usamos píxeles de Meta y de Google para medir nuestros anuncios, solo si aceptas. Las cookies necesarias para la web funcionan siempre.",
+    "aceitar": "Aceptar",
+    "recusar": "Rechazar",
+    "politica": "Política de Cookies",
+    "mudarTitulo": "Tu elección sobre los píxeles",
+    "agora": "Ahora: {estado}.",
+    "estados": {
+      "aceito": "has aceptado",
+      "recusado": "has rechazado",
+      "nenhum": "todavía no has elegido"
+    }
   }
 }
