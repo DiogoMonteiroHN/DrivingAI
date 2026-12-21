@@ -43,7 +43,8 @@
     "github": "Source code on GitHub",
     "novoSeparador": "(opens in a new tab)",
     "classificacoes": "Leaderboards",
-    "biblioteca": "Setup library"
+    "biblioteca": "Setup library",
+    "beta": "Closed beta"
   },
   "notFound": {
     "title": "This page doesn't exist",
@@ -168,13 +169,13 @@
         "curvaLonga": "Turn {n}",
         "descricao": "Track map drawn on lap {volta}, with {n} numbered turns.",
         "travagem": "Braking (or lifting) into the turn, on lap {volta}",
-        "curvaReal": "Turn {n} (real layout: turn {real})",
+        "curvaReal": "Turn {n} (real layout: Turn {real})",
         "descricaoReal": "Real track layout from OpenStreetMap, with {n} numbered turns.",
         "real": {
           "sobreposto": "The wide band underneath is the real track layout (OpenStreetMap), aligned with the game's.",
           "naoAlinha": "The real layout of this track doesn't match the game's (it may be a different configuration), so only the game's is shown.",
-          "emPreparacao": "Real layout of this track (OpenStreetMap): coming soon.",
-          "semVoltas": "Real track layout (OpenStreetMap). There's no lap with a map in this session yet: the finish line, the game's turns and the braking zones will appear once there is.",
+          "emPreparacao": "Real layout of this track (OpenStreetMap): in the works.",
+          "semVoltas": "Real track layout (OpenStreetMap). There's no lap with a map in this session yet: the start/finish line, the game's turns and the braking zones will appear once there is.",
           "numeracaoOsm": "Turn numbers come from OpenStreetMap and may not match the corner-by-corner table.",
           "contribuidores": "OpenStreetMap contributors",
           "dados": "layout data (ODbL)"
@@ -827,14 +828,14 @@
       "proTexto": "What Pro adds to the free plan:",
       "proVoz": "your engineer's voice generated on the fly (ElevenLabs), on top of the recorded phrases;",
       "proDebrief": "the debrief as a conversation with your engineer after each session.",
-      "emPreparacao": "Payments are still being set up.",
+      "emPreparacao": "Payments are still in the works.",
       "precoNoPagamento": "The price, taxes and renewal are shown on the next step, before you pay.",
       "assinar": {
         "mensal": "Subscribe to Pro (monthly)",
         "anual": "Subscribe to Pro (yearly)"
       },
       "erros": {
-        "em_preparacao": "Payments are still being set up.",
+        "em_preparacao": "Payments are still in the works.",
         "ja_tem": "You already have a subscription in progress.",
         "pais": "We don't sell in the country of your address yet.",
         "sem_cliente": "You don't have any payments to manage yet.",
@@ -852,12 +853,14 @@
         "mensal": "Subscribe to the Team plan (monthly)",
         "anual": "Subscribe to the Team plan (yearly)"
       },
-      "mudarParaEquipa": "To move to the Team plan, cancel Pro first (it stays active until the end of the period) and then subscribe to Team.",
+      "mudarParaEquipa": "To move to the Team plan, Pro has to end first: cancel it in \"Manage subscription\" (it stays active until the end of the period) and, once the period is over, subscribe to Team here.",
       "semPrecos": "This plan doesn't have a price yet.",
       "pelaEquipa": "You get the Pro features through the team {equipa}, while {dono}'s Team plan is active. You don't need to subscribe.",
       "avisoDuplo": "You already pay for Pro. With your team seat you don't need it: you can cancel it in \"Manage subscription\" and keep everything until the end of the period.",
       "beta": "Beta",
-      "pelaBeta": "You're in the closed beta: you have the Pro features without paying until {data}. No need to subscribe."
+      "pelaBeta": "You're in the closed beta: you have the Pro features without paying until {data}. No need to subscribe.",
+      "betaTambem": "You're also in the closed beta, until {data}.",
+      "avisoBetaPro": "You're in the closed beta until {data}: until then you have the Pro features without paying. If you like, you can cancel Pro in \"Manage subscription\"; the paid features continue until whichever comes later, the end of your Pro period or the end of the beta."
     },
     "duelo": {
       "titulo": "Corner-by-corner duel",
@@ -994,7 +997,7 @@
       "cancelar": "Cancel invite",
       "novoConvite": "Create invite",
       "apagar": "Delete the team",
-      "apagarTexto": "Teammates leave the team and lose the paid features it gave them. Everyone's sessions are kept.",
+      "apagarTexto": "Teammates leave the team and lose the paid features it gave them. Everyone's sessions are kept. Deleting the team doesn't cancel your Team plan: to stop paying, cancel it in \"Manage subscription\" under My plan.",
       "confirmo": "I want to delete the team",
       "apagarBotao": "Delete team",
       "outras": "Teams you're a member of",
@@ -1052,7 +1055,7 @@
       "enviarFeedback": "Send feedback",
       "oks": {
         "inscrito": "Sign-up saved.",
-        "saiu": "You've left the beta and your sign-up was deleted.",
+        "saiu": "You've left the beta and your sign-up and feedback were deleted.",
         "feedback": "Thank you! We've received your feedback."
       },
       "erros": {
@@ -1061,7 +1064,7 @@
         "confirmar": "Confirm that you want to leave.",
         "feedback": "Choose a topic and write your feedback (up to 2000 characters).",
         "fora": "Only beta drivers can send feedback.",
-        "muitos": "You've already sent 10 today. Come back tomorrow."
+        "muitos": "You've already sent 10 in the last 24 hours. Try again later."
       }
     }
   },
@@ -1129,7 +1132,8 @@
     "planos": {
       "gratis": "Free plan",
       "pro": "Pro plan",
-      "equipa": "Team plan"
+      "equipa": "Team plan",
+      "beta": "Closed beta"
     },
     "olaSemNome": "Hi!",
     "resultadosUm": "1 page found.",
@@ -1290,6 +1294,38 @@
       "nivel": "Licence",
       "data": "Date",
       "biblioteca": "Setup library"
+    },
+    "beta": {
+      "titulo": "Closed beta",
+      "intro": "We're choosing a small group of drivers to try LapsMate before launch and tell us what works and what's missing.",
+      "comoTitulo": "How to join",
+      "passos": [
+        "Create an account (or sign in).",
+        "In My plan → Closed beta, tell us which games you race in and accept the condition.",
+        "We choose drivers gradually. We'll let you know in the dashboard bell when we decide."
+      ],
+      "recebesTitulo": "What you get in the beta",
+      "recebes": [
+        "The Pro features without paying, until the date we give you.",
+        "A place in the dashboard to send us feedback."
+      ],
+      "inscrever": "Ask to join",
+      "criarConta": "Create account",
+      "nota": "You can leave the beta whenever you like; your sign-up and feedback are deleted."
+    }
+  },
+  "cookies": {
+    "rotulo": "Cookies",
+    "texto": "We use Meta and Google pixels to measure our ads, only if you accept. The cookies the website needs always work.",
+    "aceitar": "Accept",
+    "recusar": "Decline",
+    "politica": "Cookie Policy",
+    "mudarTitulo": "Your choice about pixels",
+    "agora": "Now: {estado}.",
+    "estados": {
+      "aceito": "you accepted",
+      "recusado": "you declined",
+      "nenhum": "you haven't chosen yet"
     }
   }
 }

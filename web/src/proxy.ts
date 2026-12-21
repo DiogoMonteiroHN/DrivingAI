@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { COOKIE_LINGUA, hasLocale, pickLocale } from "./i18n/config";
 import { type CookieNovo, criarCliente } from "./lib/supabase-cliente";
+import { cspPixeis, idsDoAmbiente } from "./lib/consentimento";
 
 /** CSP estrita com um nonce novo em cada pedido: só correm os scripts do próprio Next.js
  *  (com o nonce) e os que eles carregam ('strict-dynamic'); nada de scripts injetados.
@@ -12,16 +13,20 @@ const TURNSTILE = "https://challenges.cloudflare.com";
 
 function csp(nonce: string): string {
   const dev = process.env.NODE_ENV === "development";
+  // Pixels (4.2): as origens só entram se houver ids configurados; os scripts só carregam
+  // depois de o visitante aceitar (decidido no layout).
+  const px = cspPixeis(idsDoAmbiente());
+  const mais = (l: string[]) => (l.length ? ` ${l.join(" ")}` : "");
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${TURNSTILE}${dev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${TURNSTILE}${mais(px.script)}${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' blob: data:",
+    `img-src 'self' blob: data:${mais(px.img)}`,
     "font-src 'self'",
     // A voz do debrief toca-se a partir de um blob: (o WAV vem da própria rota do site).
     "media-src 'self' blob:",
-    "connect-src 'self'",
-    `frame-src ${TURNSTILE}`,
+    `connect-src 'self'${mais(px.connect)}`,
+    `frame-src ${TURNSTILE}${mais(px.frame)}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

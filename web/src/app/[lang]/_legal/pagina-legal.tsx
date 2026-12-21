@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { type DocLegal, TEXTOS_LEGAIS } from "@/legal";
@@ -10,7 +11,7 @@ const ORDEM: DocLegal[] = ["termos", "privacidade", "cookies"];
 
 /** Uma página legal (Termos, Privacidade ou Cookies), com o aviso de rascunho em destaque e
  *  os dados da empresa preenchidos (ou marcadores visíveis enquanto faltarem). */
-export async function PaginaLegal({ lang, d, doc }: { lang: Locale; d: Dictionary; doc: DocLegal }) {
+export async function PaginaLegal({ lang, d, doc, extra }: { lang: Locale; d: Dictionary; doc: DocLegal; extra?: ReactNode }) {
   const t = TEXTOS_LEGAIS[lang];
   const dados = await dadosEmpresa();
   const f = (s: string) => preencher(s, dados, t.marcadores);
@@ -41,6 +42,7 @@ export async function PaginaLegal({ lang, d, doc }: { lang: Locale; d: Dictionar
             )}
           </section>
         ))}
+        {extra}
         <nav aria-label={t.nav.rotulo} className="flex flex-wrap gap-x-5 gap-y-2 border-t border-linha pt-5 text-sm">
           {ORDEM.filter((x) => x !== doc).map((x) => (
             <Link key={x} href={`/${lang}/${x}`} className="min-h-11 py-3 underline">{t.nav[x]}</Link>

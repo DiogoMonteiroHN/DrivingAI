@@ -47,6 +47,10 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
   const estados = t.estados as Record<string, string>;
   const nomes = t.nomes as Record<string, string>;
   const erro = typeof q.erro === "string" && ERROS.has(q.erro) ? (t.erros as Record<string, string>)[q.erro] : null;
+  // O acesso da beta acaba às 00:00 UTC do dia a seguir ao escolhido: mostra-se esse dia.
+  const fimBeta = betaAte ? new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: "UTC" })
+    .format(new Date(new Date(betaAte).getTime() - 1)) : null;
+  const proAPagar = !!sub && sub.plano === "pro" && sub.estado === "ativa" && !sub.cancelar_no_fim;
   const botao = "min-h-11 cursor-pointer rounded-lg bg-botao px-4 text-white disabled:cursor-not-allowed disabled:opacity-50";
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
@@ -70,8 +74,11 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
                   </p>
                 )}
                 {/* Só quando o Pro está mesmo a ser pago e vai renovar (não em teste nem já cancelado). */}
-                {sub.plano === "pro" && pelaEquipa && sub.estado === "ativa" && !sub.cancelar_no_fim ? (
+                {proAPagar && pelaEquipa ? (
                   <p role="status" className="border-l-4 border-cobre p-3">{t.avisoDuplo}</p>
+                ) : proAPagar && fimBeta ? (
+                  // Na beta e a pagar o Pro: avisa, nunca cancela sozinho.
+                  <p role="status" className="border-l-4 border-cobre p-3">{t.avisoBetaPro.replace("{data}", fimBeta)}</p>
                 ) : sub.plano === "pro" && <p className="text-sm text-texto-3">{t.mudarParaEquipa}</p>}
                 <form action={abrirPortal}>
                   <input type="hidden" name="lang" value={lang} />
@@ -83,15 +90,16 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
                 <p className="font-titulo text-3xl font-bold">{nomes.equipa}</p>
                 <p>{t.pelaEquipa.replace("{equipa}", pelaEquipa.equipa).replace("{dono}", pelaEquipa.dono)}</p>
               </>
-            ) : betaAte ? (
+            ) : fimBeta ? (
               <>
                 <p className="font-titulo text-3xl font-bold">{t.beta}</p>
-                <p>{t.pelaBeta.replace("{data}", new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: "UTC" })
-                  .format(new Date(new Date(betaAte).getTime() - 1)))}</p>
+                <p>{t.pelaBeta.replace("{data}", fimBeta)}</p>
               </>
             ) : (
               <p className="font-titulo text-3xl font-bold">{nomes.gratis}</p>
             )}
+            {/* A data da beta vê-se sempre, também a quem tem subscrição ou lugar de equipa. */}
+            {fimBeta && (emCurso || pelaEquipa) && !(proAPagar && !pelaEquipa) && <p className="text-texto-2">{t.betaTambem.replace("{data}", fimBeta)}</p>}
           </Cartao>
           {!emCurso && !pelaEquipa && !betaAte && (["pro", "equipa"] as const).map((plano) => (
             <Cartao key={plano} titulo={nomes[plano]} idTitulo={plano}>

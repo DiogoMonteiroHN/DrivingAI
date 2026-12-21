@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { Barlow_Condensed, Barlow_Semi_Condensed, Inter } from "next/font/google";
 import { notFound } from "next/navigation";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import { COOKIE_TEMA, HTML_LANG, hasLocale, temaValido } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { linguasDisponiveis } from "@/lib/linguas";
+import { COOKIE_CONSENTIMENTO, idsDoAmbiente, lerConsentimento, temPixeis } from "@/lib/consentimento";
+import { BannerCookies } from "./banner-cookies";
+import { Pixeis } from "./pixeis";
 import "../globals.css";
 
 // Tipos de letra servidos pelo próprio site (next/font): nenhum pedido ao Google no browser.
@@ -47,14 +50,25 @@ export default async function LangLayout({ children, params }: LayoutProps<"/[la
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
   // O site começa claro; o utilizador escolhe (botão, guardado num cookie), nunca o sistema.
-  const tema = temaValido((await cookies()).get(COOKIE_TEMA)?.value);
+  const jar = await cookies();
+  const tema = temaValido(jar.get(COOKIE_TEMA)?.value);
+  // Pixels (4.2): só com ids configurados; o banner até haver escolha; os scripts só depois
+  // de aceitar.
+  const ids = idsDoAmbiente();
+  const escolha = temPixeis(ids) ? lerConsentimento(jar.get(COOKIE_CONSENTIMENTO)?.value) : null;
+  const nonce = (await headers()).get("x-nonce") ?? "";
+  const tc = temPixeis(ids) && escolha === null ? (await getDictionary(lang)).cookies : null;
   return (
     <html
       lang={HTML_LANG[lang]}
       data-theme={tema}
       className={`${barlowCondensed.variable} ${barlowSemi.variable} ${inter.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        {children}
+        {tc && <BannerCookies lang={lang} t={tc} />}
+        {escolha === "aceito" && <Pixeis lang={lang} meta={ids.meta} google={ids.google} nonce={nonce} />}
+      </body>
     </html>
   );
 }

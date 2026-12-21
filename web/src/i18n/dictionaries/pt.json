@@ -43,7 +43,8 @@
     "github": "Código no GitHub",
     "novoSeparador": "(abre num novo separador)",
     "classificacoes": "Classificações",
-    "biblioteca": "Biblioteca de setups"
+    "biblioteca": "Biblioteca de setups",
+    "beta": "Beta fechada"
   },
   "notFound": {
     "title": "Esta página não existe",
@@ -852,12 +853,14 @@
         "mensal": "Assinar o plano Equipa (mensal)",
         "anual": "Assinar o plano Equipa (anual)"
       },
-      "mudarParaEquipa": "Para passar ao plano Equipa, cancela primeiro o Pro (fica ativo até ao fim do período) e depois assina o Equipa.",
+      "mudarParaEquipa": "Para passar ao plano Equipa, o Pro tem de terminar primeiro: cancela-o em «Gerir subscrição» (fica ativo até ao fim do período) e, quando o período acabar, assina aqui o Equipa.",
       "semPrecos": "Este plano ainda não tem preço definido.",
       "pelaEquipa": "Tens as funções do Pro pela equipa {equipa}, enquanto o plano Equipa de {dono} estiver ativo. Não precisas de assinar.",
       "avisoDuplo": "Já pagas o Pro. Com o teu lugar na equipa não precisas dele: podes cancelá-lo em «Gerir subscrição», sem perder nada até ao fim do período.",
       "beta": "Beta",
-      "pelaBeta": "Estás na beta fechada: tens as funções do Pro sem pagar até {data}. Não precisas de assinar."
+      "pelaBeta": "Estás na beta fechada: tens as funções do Pro sem pagar até {data}. Não precisas de assinar.",
+      "betaTambem": "Também estás na beta fechada, até {data}.",
+      "avisoBetaPro": "Estás na beta fechada até {data}: até lá tens as funções do Pro sem pagar. Se quiseres, podes cancelar o Pro em «Gerir subscrição»; as funções pagas continuam até à data que chegar mais tarde, o fim do período do Pro ou o fim da beta."
     },
     "duelo": {
       "titulo": "Duelo curva a curva",
@@ -994,7 +997,7 @@
       "cancelar": "Cancelar convite",
       "novoConvite": "Criar convite",
       "apagar": "Apagar a equipa",
-      "apagarTexto": "Os colegas saem da equipa e deixam de ter as funções pagas por ela. As sessões de cada um não são apagadas.",
+      "apagarTexto": "Os colegas saem da equipa e deixam de ter as funções pagas por ela. As sessões de cada um não são apagadas. Apagar a equipa não cancela o teu plano Equipa: para deixares de pagar, cancela-o em «Gerir subscrição», em O meu plano.",
       "confirmo": "Quero apagar a equipa",
       "apagarBotao": "Apagar equipa",
       "outras": "Equipas de que és membro",
@@ -1052,7 +1055,7 @@
       "enviarFeedback": "Enviar feedback",
       "oks": {
         "inscrito": "Inscrição guardada.",
-        "saiu": "Saíste da beta e a inscrição foi apagada.",
+        "saiu": "Saíste da beta e a inscrição e o feedback foram apagados.",
         "feedback": "Obrigado! Recebemos o teu feedback."
       },
       "erros": {
@@ -1061,7 +1064,7 @@
         "confirmar": "Confirma que queres sair.",
         "feedback": "Escolhe o tema e escreve o feedback (até 2000 caracteres).",
         "fora": "Só quem está na beta pode enviar feedback.",
-        "muitos": "Já enviaste 10 hoje. Volta amanhã."
+        "muitos": "Já enviaste 10 nas últimas 24 horas. Tenta mais tarde."
       }
     }
   },
@@ -1129,7 +1132,8 @@
     "planos": {
       "gratis": "Plano grátis",
       "pro": "Plano Pro",
-      "equipa": "Plano Equipa"
+      "equipa": "Plano Equipa",
+      "beta": "Beta fechada"
     },
     "olaSemNome": "Olá!",
     "resultadosUm": "1 página encontrada.",
@@ -1138,7 +1142,7 @@
       "licenca_nivel": "Subiste para o nível {nivel}.",
       "pc_ligado": "Um PC novo ficou ligado à tua conta.",
       "equipa_entrou": "{nome} entrou na tua equipa.",
-      "beta_decisao": "Entraste na beta fechada: tens as funções do Pro sem pagar. Vê até quando em O meu plano.",
+      "beta_decisao": "Estás na beta fechada: tens as funções do Pro sem pagar. Vê até quando em O meu plano.",
       "beta_recusado": "Desta vez não entraste na beta fechada. Obrigado pelo interesse.",
       "beta_terminado": "A tua participação na beta fechada terminou. Obrigado pela ajuda."
     },
@@ -1290,6 +1294,38 @@
       "nivel": "Licença",
       "data": "Data",
       "biblioteca": "Biblioteca de setups"
+    },
+    "beta": {
+      "titulo": "Beta fechada",
+      "intro": "Estamos a escolher um grupo pequeno de pilotos para experimentar o LapsMate antes do lançamento e nos dizerem o que funciona e o que falta.",
+      "comoTitulo": "Como entrar",
+      "passos": [
+        "Cria uma conta (ou entra na tua).",
+        "Em O meu plano → Beta fechada, diz-nos em que jogos corres e aceita a condição.",
+        "Escolhemos os pilotos aos poucos. Avisamos no sino do painel quando decidirmos."
+      ],
+      "recebesTitulo": "O que tens na beta",
+      "recebes": [
+        "As funções do Pro sem pagar, até à data que te indicarmos.",
+        "Um sítio no painel para nos mandares feedback."
+      ],
+      "inscrever": "Pedir para entrar",
+      "criarConta": "Criar conta",
+      "nota": "Podes sair da beta quando quiseres; a inscrição e o feedback são apagados."
+    }
+  },
+  "cookies": {
+    "rotulo": "Cookies",
+    "texto": "Usamos pixels da Meta e do Google para medir os nossos anúncios, só se aceitares. Os cookies necessários ao site funcionam sempre.",
+    "aceitar": "Aceitar",
+    "recusar": "Recusar",
+    "politica": "Política de Cookies",
+    "mudarTitulo": "A tua escolha sobre os pixels",
+    "agora": "Agora: {estado}.",
+    "estados": {
+      "aceito": "aceitaste",
+      "recusado": "recusaste",
+      "nenhum": "ainda não escolheste"
     }
   }
 }

@@ -136,7 +136,7 @@ export const pt: TextosLegais = {
             "Relatórios de erro da app: um identificador aleatório do PC, a versão da app e do sistema, o tipo e a mensagem do erro, a descrição que escreveres e o registo técnico dos últimos minutos, limpos de dados pessoais antes do envio. São enviados automaticamente; ainda não há opção para os desligar (se não os quiseres enviar, escreve-nos).",
             "Proteção contra abusos: para limitar pedidos, usamos o IP e o e-mail só na forma de um código irreversível (hash com uma chave secreta e a data do dia), apagado em até 3 dias. Os nossos prestadores (Supabase, Vercel, Cloudflare) registam o IP nos seus registos técnicos durante [PRAZO A CONFIRMAR].",
           ],
-          "Não gravamos a tua voz. Não temos palavras-passe. Ainda não tratamos pagamentos nem dados de faturação. Não usamos cookies de publicidade nem de estatística (ver a Política de Cookies).",
+          "Não gravamos a tua voz. Não temos palavras-passe. Os pagamentos são tratados pelo Stripe (ver acima): nunca vemos nem guardamos os dados do cartão. Pixels de publicidade e medição só com o teu consentimento (ver a Política de Cookies).",
         ],
       },
       {
@@ -169,6 +169,7 @@ export const pt: TextosLegais = {
             "Anthropic: gera as respostas do debrief; recebe os dados da sessão, as decisões de debriefs anteriores na mesma pista, o estado dos teus programas de treino (com datas) e a conversa, sem o teu nome nem o teu e-mail.",
             "ElevenLabs: gera a voz do engenheiro (nos planos pagos); recebe só o texto a dizer.",
             "Stripe: trata dos pagamentos das subscrições (por agora só em modo de teste, sem cobranças); recebe o teu e-mail, o país e o que escreveres no pagamento (nome, morada de faturação, cartão e o número de contribuinte, se o indicares). Nós não vemos o número do cartão: guardamos só o plano, o estado, as datas e os identificadores do Stripe.",
+            "Meta Platforms Ireland e Google Ireland: só se aceitares os pixels no banner de cookies, recebem o endereço da página pública visitada, dados técnicos do browser e o IP, para medirmos os nossos anúncios (ver a Política de Cookies). Desligados por omissão. [A CONFIRMAR com o jurista: responsabilidade conjunta e transferências para fora da UE.]",
             "O fornecedor do teu browser (por exemplo, a Google no Chrome), se usares o microfone no debrief: é o browser que converte a tua voz em texto, e pode enviá-la ao seu fornecedor. Nós recebemos só o texto que decidires enviar.",
           ],
           "Alguns destes prestadores podem tratar dados fora do Espaço Económico Europeu; nesses casos aplicam-se as garantias previstas no RGPD (decisões de adequação ou cláusulas contratuais-tipo). [A CONFIRMAR: contrato de tratamento de dados e garantias de cada prestador.]",
@@ -205,24 +206,32 @@ export const pt: TextosLegais = {
 
   cookies: {
     titulo: "Política de Cookies",
-    resumo: "Os cookies e o armazenamento que o site usa. Só os necessários: sem publicidade nem estatística.",
+    resumo: "Os cookies e o armazenamento que o site usa. Os necessários funcionam sempre; os pixels de publicidade e medição só com o teu consentimento.",
     secoes: [
       {
         t: "1. O que usamos",
         p: [
-          "O site só usa cookies e armazenamento necessários para funcionar. Por isso não te pedimos consentimento nem mostramos um banner de cookies.",
+          "Estes cookies e este armazenamento são necessários para o site funcionar, por isso não precisam do teu consentimento:",
           [
             "Sessão (cookies \"sb-…\"): mantêm-te com sessão iniciada depois de entrares. Duram até saíres ou, no máximo, 400 dias.",
             "Língua (\"lapsmate-lingua\"): lembra a língua da última página que abriste. Dura 1 ano.",
             "Tema (\"lapsmate-tema\"): lembra se escolheste o tema claro ou escuro. Dura 1 ano.",
             "Armazenamento local do browser: lembra se recolheste a barra lateral do painel e se ligaste \"ler em voz alta\" no debrief. Fica no teu browser até o limpares.",
             "Cloudflare Turnstile: nas páginas de entrar e de registo, a verificação anti-robôs da Cloudflare pode usar cookies ou dados técnicos do browser para distinguir pessoas de programas automáticos.",
+            "Escolha sobre os pixels (\"lapsmate-consentimento\"): lembra se aceitaste ou recusaste os pixels da secção 2. Dura 6 meses; depois voltamos a perguntar.",
           ],
         ],
       },
       {
-        t: "2. O que não usamos",
-        p: ["Não usamos cookies de publicidade, pixels de redes sociais nem ferramentas de estatística. Se um dia os usarmos, mostramos antes um banner para aceitares ou recusares, e atualizamos esta política."],
+        t: "2. Pixels de publicidade e medição (só com consentimento)",
+        p: [
+          "Estão desligados por omissão e só carregam se aceitares no banner, que tem «Aceitar» e «Recusar» com o mesmo destaque. Mesmo aceites, só contam visitas nas páginas públicas (página inicial, registo e textos legais), nunca nas páginas da tua conta. Podes mudar a escolha a qualquer momento nesta página; se recusares, deixam de funcionar logo e apagamos os cookies deles neste site. [A CONFIRMAR com o jurista: escolha única para publicidade e medição, em vez de uma por finalidade.]",
+          [
+            "Pixel da Meta (Meta Platforms Ireland): mede as visitas que chegam dos nossos anúncios no Facebook e no Instagram. Cookies \"_fbp\" e \"_fbc\" (até 90 dias).",
+            "Etiqueta do Google (Google Ireland): mede as visitas que chegam dos nossos anúncios no Google e conta as visitas às páginas. Cookies \"_ga\" e \"_ga_…\" (até 2 anos) e \"_gcl_…\" (até 90 dias).",
+            "O que recebem: o endereço da página pública visitada (sem parâmetros), dados técnicos do browser e o IP, que tratam também segundo as suas próprias políticas. Não lhes enviamos o teu e-mail nem dados da conta. [A CONFIRMAR com o jurista: prazos dos cookies e transferências para fora da UE.]",
+          ],
+        ],
       },
       {
         t: "3. Como os controlar",

@@ -1242,3 +1242,9 @@ frases:
   - {id: plan.pit_window_open, tipo: fim, texto: "Pit window open."}
   - {id: plan.pit_window_last, tipo: fim, texto: "Last lap of the window: box this lap."}
   - {id: plan.rain_inters, tipo: fim, texto: "It's raining: box for inters."}
+  - {id: programa.reconhecimento, tipo: fim, texto: "Today's programme: track familiarisation. Three valid laps."}
+  - {id: programa.limites, tipo: fim, texto: "Today's programme: track limits. Five valid laps in a row."}
+  - {id: programa.consistencia, tipo: fim, texto: "Today's programme: consistency. Five valid laps in a row, all within three tenths of the average."}
+  - {id: programa.qualificacao, tipo: fim, texto: "Today's programme: qualifying lap. Your best lap within three tenths of your ideal lap."}
+  - {id: programa.simulacao, tipo: fim, texto: "Today's programme: race simulation. Ten laps in a row, at least eight valid."}
+  - {id: programa.feitos, tipo: fim, texto: "You've done every training programme. Today is free practice."}

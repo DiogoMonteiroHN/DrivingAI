@@ -43,7 +43,8 @@
     "github": "Código no GitHub",
     "novoSeparador": "(abre em uma nova aba)",
     "classificacoes": "Rankings",
-    "biblioteca": "Biblioteca de setups"
+    "biblioteca": "Biblioteca de setups",
+    "beta": "Beta fechado"
   },
   "notFound": {
     "title": "Essa página não existe",
@@ -852,12 +853,14 @@
         "mensal": "Assinar o plano Equipe (mensal)",
         "anual": "Assinar o plano Equipe (anual)"
       },
-      "mudarParaEquipa": "Para passar ao plano Equipe, cancele primeiro o Pro (ele fica ativo até o fim do período) e depois assine o Equipe.",
+      "mudarParaEquipa": "Para passar ao plano Equipe, o Pro precisa terminar primeiro: cancele-o em \"Gerenciar assinatura\" (ele fica ativo até o fim do período) e, quando o período acabar, assine aqui o Equipe.",
       "semPrecos": "Este plano ainda não tem preço definido.",
       "pelaEquipa": "Você tem as funções do Pro pela equipe {equipa}, enquanto o plano Equipe de {dono} estiver ativo. Você não precisa assinar.",
       "avisoDuplo": "Você já paga o Pro. Com sua vaga na equipe você não precisa dele: pode cancelá-lo em \"Gerenciar assinatura\", sem perder nada até o fim do período.",
       "beta": "Beta",
-      "pelaBeta": "Você está no beta fechado: tem as funções do Pro sem pagar até {data}. Não precisa assinar."
+      "pelaBeta": "Você está no beta fechado: tem as funções do Pro sem pagar até {data}. Não precisa assinar.",
+      "betaTambem": "Você também está no beta fechado, até {data}.",
+      "avisoBetaPro": "Você está no beta fechado até {data}: até lá tem as funções do Pro sem pagar. Se quiser, pode cancelar o Pro em \"Gerenciar assinatura\"; as funções pagas continuam até a data que chegar mais tarde, o fim do período do Pro ou o fim do beta."
     },
     "duelo": {
       "titulo": "Duelo curva a curva",
@@ -994,7 +997,7 @@
       "cancelar": "Cancelar convite",
       "novoConvite": "Criar convite",
       "apagar": "Excluir a equipe",
-      "apagarTexto": "Os colegas saem da equipe e deixam de ter as funções pagas por ela. As sessões de cada um não são apagadas.",
+      "apagarTexto": "Os colegas saem da equipe e deixam de ter as funções pagas por ela. As sessões de cada um não são apagadas. Excluir a equipe não cancela o seu plano Equipe: para parar de pagar, cancele-o em \"Gerenciar assinatura\", em Meu plano.",
       "confirmo": "Quero excluir a equipe",
       "apagarBotao": "Excluir equipe",
       "outras": "Equipes de que você é membro",
@@ -1052,7 +1055,7 @@
       "enviarFeedback": "Enviar feedback",
       "oks": {
         "inscrito": "Inscrição salva.",
-        "saiu": "Você saiu do beta e a inscrição foi apagada.",
+        "saiu": "Você saiu do beta e a inscrição e o feedback foram apagados.",
         "feedback": "Obrigado! Recebemos seu feedback."
       },
       "erros": {
@@ -1061,7 +1064,7 @@
         "confirmar": "Confirme que quer sair.",
         "feedback": "Escolha o tema e escreva o feedback (até 2000 caracteres).",
         "fora": "Só quem está no beta pode enviar feedback.",
-        "muitos": "Você já enviou 10 hoje. Volte amanhã."
+        "muitos": "Você já enviou 10 nas últimas 24 horas. Tente mais tarde."
       }
     }
   },
@@ -1129,7 +1132,8 @@
     "planos": {
       "gratis": "Plano grátis",
       "pro": "Plano Pro",
-      "equipa": "Plano Equipe"
+      "equipa": "Plano Equipe",
+      "beta": "Beta fechado"
     },
     "olaSemNome": "Olá!",
     "resultadosUm": "1 página encontrada.",
@@ -1138,7 +1142,7 @@
       "licenca_nivel": "Você subiu para o nível {nivel}.",
       "pc_ligado": "Um PC novo foi conectado à sua conta.",
       "equipa_entrou": "{nome} entrou na sua equipe.",
-      "beta_decisao": "Você entrou no beta fechado: tem as funções do Pro sem pagar. Veja até quando em Meu plano.",
+      "beta_decisao": "Você está no beta fechado: tem as funções do Pro sem pagar. Veja até quando em Meu plano.",
       "beta_recusado": "Desta vez você não entrou no beta fechado. Obrigado pelo interesse.",
       "beta_terminado": "Sua participação no beta fechado terminou. Obrigado pela ajuda."
     },
@@ -1290,6 +1294,38 @@
       "nivel": "Licença",
       "data": "Data",
       "biblioteca": "Biblioteca de setups"
+    },
+    "beta": {
+      "titulo": "Beta fechado",
+      "intro": "Estamos escolhendo um grupo pequeno de pilotos para experimentar o LapsMate antes do lançamento e contar para a gente o que funciona e o que falta.",
+      "comoTitulo": "Como entrar",
+      "passos": [
+        "Crie uma conta (ou entre na sua).",
+        "Em Meu plano → Beta fechado, diga em quais jogos você corre e aceite a condição.",
+        "Escolhemos os pilotos aos poucos. Avisamos no sino do painel quando decidirmos."
+      ],
+      "recebesTitulo": "O que você tem no beta",
+      "recebes": [
+        "As funções do Pro sem pagar, até a data que indicarmos.",
+        "Um lugar no painel para mandar feedback."
+      ],
+      "inscrever": "Pedir para entrar",
+      "criarConta": "Criar conta",
+      "nota": "Você pode sair do beta quando quiser; a inscrição e o feedback são apagados."
+    }
+  },
+  "cookies": {
+    "rotulo": "Cookies",
+    "texto": "Usamos pixels da Meta e do Google para medir nossos anúncios, só se você aceitar. Os cookies necessários ao site funcionam sempre.",
+    "aceitar": "Aceitar",
+    "recusar": "Recusar",
+    "politica": "Política de Cookies",
+    "mudarTitulo": "Sua escolha sobre os pixels",
+    "agora": "Agora: {estado}.",
+    "estados": {
+      "aceito": "você aceitou",
+      "recusado": "você recusou",
+      "nenhum": "você ainda não escolheu"
     }
   }
 }

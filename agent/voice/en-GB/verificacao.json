@@ -9,8 +9,8 @@
   }
  },
  "ultima_parcial": {
-  "ids": "duel.*",
-  "verificados": 31,
+  "ids": "programa.*",
+  "verificados": 6,
   "modelo_whisper": "large-v3"
  }
 }
