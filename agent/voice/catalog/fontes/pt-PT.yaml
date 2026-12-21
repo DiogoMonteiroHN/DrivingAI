@@ -80,12 +80,12 @@ modelos:
   duel.gain.sd1: "{sn} segundos e uma décima."
   duel.gain.sd: "{sn} segundos e {df} décimas."
   # Pedidos por voz (1.8): combustível e diferença para o carro da frente/de trás.
-  # fuel.laps.N (N = 1 a 60); gap.start + gap.ahead.N / gap.behind.N (N em décimas, 1 a 99;
-  # gap.ahead.many / gap.behind.many a partir de 10 s). {x} = gap.num.* (a diferença dita).
+  # fuel.laps.N (N = 1 a 60); gap.start + gap.ahead.N / gap.behind.N (N em décimas, 1 a 100;
+  # gap.ahead.many / gap.behind.many acima de 10 s). {x} = gap.num.* (a diferença dita).
   fuel.laps: "Tens combustível para mais {f} voltas."
   fuel.laps.one: "Tens combustível para mais uma volta."
-  gap.ahead: "{x} do carro da frente."
-  gap.behind: "{x} do carro de trás."
+  gap.ahead: "a {x} do carro da frente."
+  gap.behind: "a {x} do carro de trás."
   gap.num.d1: "uma décima"
   gap.num.d: "{df} décimas"
   gap.num.s1: "um segundo"
@@ -252,5 +252,5 @@ fixas:
   # Pedidos por voz (1.8): melhor volta sem nenhuma válida, última volta (+ tempo time.*),
   # início da diferença para os outros carros (+ gap.ahead.N / gap.behind.N).
   voice.no_valid_lap: "Ainda não tens nenhuma volta válida."
-  voice.last_lap: "A tua última volta foi"
-  gap.start: "Estás a"
+  voice.last_lap: "A tua última volta foi de"
+  gap.start: "Estás"

@@ -48,7 +48,7 @@ VOLTAS_RESUMO = range(1, 121)  # sessões longas podem passar das 60 voltas
 VARIACAO = range(3, 31)  # cansaço (passo 3.11): 0,3 a 3,0 s, em décimas
 DUELO = range(1, 31)  # duelo com colega (3.12): 0,1 a 3,0 s, em décimas
 COMBUSTIVEL = range(1, 61)  # pedido por voz (1.8): "tens combustível para mais N voltas"
-DIFERENCA = range(1, 100)  # pedido por voz (1.8): 0,1 a 9,9 s para o carro da frente/de trás
+DIFERENCA = range(1, 101)  # pedido por voz (1.8): 0,1 a 10,0 s para o carro da frente/de trás (mais: .many)
 
 PASTA_FONTES = PASTA_CATALOGO / "fontes"
 LOCALES = RAIZ / "agent" / "voice" / "locales.yaml"
@@ -216,7 +216,7 @@ def frases(lingua: str) -> list[tuple[str, str]]:
         out.append((f"duel.gain.{n}", t[chave].format(
             sn=sn, sm=antes_de_nome(sn, lg.codigo), dn=dn, df=feminino(dn, lg.codigo))))
     # Pedidos por voz (1.8): fuel.laps.N; gap.start + gap.ahead.N / gap.behind.N (N em
-    # décimas) ou gap.ahead.many / gap.behind.many (10 s ou mais).
+    # décimas, 1 a 100) ou gap.ahead.many / gap.behind.many (mais de 10 s).
     for v in COMBUSTIVEL:
         plural("fuel.laps", v, "fuel.laps.one")
     for lado in ("ahead", "behind"):

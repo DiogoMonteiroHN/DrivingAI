@@ -1262,6 +1262,7 @@ frases:
   - {id: gap.ahead.97, tipo: fim, texto: "nine point seven seconds behind the car ahead."}
   - {id: gap.ahead.98, tipo: fim, texto: "nine point eight seconds behind the car ahead."}
   - {id: gap.ahead.99, tipo: fim, texto: "nine point nine seconds behind the car ahead."}
+  - {id: gap.ahead.100, tipo: fim, texto: "ten seconds behind the car ahead."}
   - {id: gap.ahead.many, tipo: fim, texto: "more than ten seconds behind the car ahead."}
   - {id: gap.behind.1, tipo: fim, texto: "one tenth ahead of the car behind."}
   - {id: gap.behind.2, tipo: fim, texto: "two tenths ahead of the car behind."}
@@ -1362,6 +1363,7 @@ frases:
   - {id: gap.behind.97, tipo: fim, texto: "nine point seven seconds ahead of the car behind."}
   - {id: gap.behind.98, tipo: fim, texto: "nine point eight seconds ahead of the car behind."}
   - {id: gap.behind.99, tipo: fim, texto: "nine point nine seconds ahead of the car behind."}
+  - {id: gap.behind.100, tipo: fim, texto: "ten seconds ahead of the car behind."}
   - {id: gap.behind.many, tipo: fim, texto: "more than ten seconds ahead of the car behind."}
   - {id: duel.mate_gains, tipo: meio, texto: "your teammate gains"}
   - {id: corner.lose_time, tipo: fim, texto: "you're losing time here, follow the reference line."}
