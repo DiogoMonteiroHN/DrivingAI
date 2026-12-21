@@ -48,6 +48,8 @@ pub fn pieces(text: &str) -> Option<Vec<String>> {
     } else if let Some(&(_, id)) = crate::spotter::PHRASES
         .iter()
         .chain(crate::steward::PHRASES.iter())
+        .chain(crate::tyres::PHRASES.iter())
+        .chain(crate::car_health::PHRASES.iter())
         .find(|(t, _)| *t == text)
     {
         vec![id.to_string()]
@@ -114,8 +116,8 @@ const FIXED: [(&str, &str); 31] = [
 
 /// Briefing do programa de treino do dia (passo 3.4), dito parado nas boxes no início de um
 /// treino: uma frase gravada por programa (os ids de `meu_programa_do_dia` na cloud, mais
-/// "feitos"). Gravadas nas 4 línguas pela Conta B (#278).
-pub const PROGRAMA: [(&str, &str); 6] = [
+/// "feitos"). Gravadas nas 4 línguas pela Conta B (#278; pneus e combustível no #326).
+pub const PROGRAMA: [(&str, &str); 7] = [
     (
         "Programa de hoje: reconhecimento da pista. Três voltas válidas.",
         "programa.reconhecimento",
@@ -135,6 +137,10 @@ pub const PROGRAMA: [(&str, &str); 6] = [
     (
         "Programa de hoje: simulação de corrida. Dez voltas seguidas, pelo menos oito válidas.",
         "programa.simulacao",
+    ),
+    (
+        "Programa de hoje: gestão de pneus e combustível. Cinco voltas válidas seguidas a gastar menos do que as outras, sem perder mais de um segundo por volta.",
+        "programa.pneus",
     ),
     (
         "Já fizeste todos os programas de treino. Hoje é treino livre.",
@@ -215,6 +221,8 @@ pub fn in_catalog(id: &str) -> bool {
         || PLAN.iter().any(|(_, f)| *f == id)
         || crate::spotter::PHRASES.iter().any(|(_, f)| *f == id)
         || crate::steward::PHRASES.iter().any(|(_, f)| *f == id)
+        || crate::tyres::PHRASES.iter().any(|(_, f)| *f == id)
+        || crate::car_health::PHRASES.iter().any(|(_, f)| *f == id)
         || PROGRAMA.iter().any(|(_, f)| *f == id)
     {
         return true;
@@ -671,6 +679,7 @@ mod tests {
             "consistencia",
             "qualificacao",
             "simulacao",
+            "pneus",
             "feitos",
         ] {
             let t = program_briefing(id).unwrap_or_else(|| panic!("{id}"));

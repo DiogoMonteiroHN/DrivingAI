@@ -213,3 +213,77 @@ export function alvos(sessoes: SessaoAlvo[], nivel: string | null): Alvo[] {
   }
   return out.sort((a, b) => b.voltas - a.voltas || a.pista.localeCompare(b.pista));
 }
+
+/** Consumo de cada volta (tabela lap_consumo, só o dono lê): combustível (kg), subida do
+ *  desgaste do pneu mais gasto (pontos %) e composto visual do jogo. */
+export type ConsumoVolta = { combustivel_kg: number | null; desgaste_pct: number | null; composto: number | null };
+export type SessaoPneus = { created_at: string; jogo: string; pista: string; tipo_sessao?: string; laps: ConsumoVolta[] };
+
+/** Pneus e combustível de uma pista e composto: mediana por volta na sessão mais recente com
+ *  esse composto e, para comparar com o próprio piloto, nas sessões anteriores. */
+export type LinhaPneus = {
+  jogo: string; pista: string; composto: number; quando: string; voltas: number;
+  desgaste: number | null; desgasteAntes: number | null; combustivel: number | null; combustivelAntes: number | null;
+};
+
+/** Voltas com medida precisas para uma mediana (menos do que isto não se mostra). */
+export const MIN_VOLTAS_PNEUS = 3;
+/** Linhas mostradas no máximo (as mais recentes). */
+export const MAX_LINHAS_PNEUS = 10;
+
+/** Medida que conta: número acima de 0 e dentro dos limites da tabela. O 0 fica de fora (desgaste
+ *  desligado nas definições, depósito que não desce): não é uma medida da condução. */
+const valor = (x: unknown, max: number): number | null =>
+  typeof x === "number" && Number.isFinite(x) && x > 0 && x <= max ? x : null;
+const medianaReal = (xs: number[]): number | null => {
+  if (xs.length < MIN_VOLTAS_PNEUS) return null;
+  const o = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(o.length / 2);
+  return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2;
+};
+
+/** As linhas de pneus e combustível, com as sessões por qualquer ordem. Só voltas com medida
+ *  plausível (os limites da tabela) e composto conhecido, fora do contrarrelógio. A "última" é
+ *  a sessão mais recente com pelo menos MIN_VOLTAS_PNEUS voltas medidas (numa das duas
+ *  medidas); o "antes" junta as voltas das sessões mais antigas do que ela. A mais recente
+ *  primeiro. */
+export function pneusEstilo(sessoes: SessaoPneus[]): LinhaPneus[] {
+  const porData = [...sessoes].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  type G = { jogo: string; pista: string; composto: number; sessoes: { quando: string; kg: number[]; pct: number[] }[] };
+  const g = new Map<string, G>();
+  for (const s of porData) {
+    if (s.tipo_sessao === "contra-relogio") continue;
+    const doComposto = new Map<number, { kg: number[]; pct: number[] }>();
+    for (const l of s.laps) {
+      const c = typeof l.composto === "number" && Number.isInteger(l.composto) && l.composto >= 0 && l.composto <= 255 ? l.composto : null;
+      const kg = valor(l.combustivel_kg, 10);
+      const pct = valor(l.desgaste_pct, 25);
+      if (c === null || (kg === null && pct === null)) continue;
+      const e = doComposto.get(c) ?? { kg: [], pct: [] };
+      if (kg !== null) e.kg.push(kg);
+      if (pct !== null) e.pct.push(pct);
+      doComposto.set(c, e);
+    }
+    for (const [c, e] of doComposto) {
+      const k = JSON.stringify([s.jogo, s.pista, c]);
+      const x = g.get(k) ?? { jogo: s.jogo, pista: s.pista, composto: c, sessoes: [] };
+      x.sessoes.push({ quando: s.created_at, ...e });
+      g.set(k, x);
+    }
+  }
+  const out: LinhaPneus[] = [];
+  for (const x of g.values()) {
+    const i = x.sessoes.findIndex((s) => s.kg.length >= MIN_VOLTAS_PNEUS || s.pct.length >= MIN_VOLTAS_PNEUS);
+    if (i < 0) continue;
+    const ultima = x.sessoes[i];
+    const antes = x.sessoes.slice(i + 1);
+    const linha: LinhaPneus = {
+      jogo: x.jogo, pista: x.pista, composto: x.composto, quando: ultima.quando,
+      voltas: Math.max(ultima.kg.length, ultima.pct.length),
+      desgaste: medianaReal(ultima.pct), desgasteAntes: medianaReal(antes.flatMap((a) => a.pct)),
+      combustivel: medianaReal(ultima.kg), combustivelAntes: medianaReal(antes.flatMap((a) => a.kg)),
+    };
+    if (linha.desgaste !== null || linha.combustivel !== null) out.push(linha);
+  }
+  return out.sort((a, b) => b.quando.localeCompare(a.quando)).slice(0, MAX_LINHAS_PNEUS);
+}

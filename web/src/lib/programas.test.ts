@@ -153,11 +153,18 @@ test("pneus e combustível: só compara voltas com o mesmo composto", () => {
   });
 });
 
-test("pneus e combustível: medido, mas não se sugere em pista (só na página)", () => {
+test("pneus e combustível: sugere-se depois dos outros 5, só a quem tem consumo medido", () => {
   assert.ok(AVALIADOS.includes("pneus"));
   const feitos = (["reconhecimento", "limites", "consistencia", "qualificacao", "simulacao"] as IdPrograma[]);
-  const estados = estadoProgramas([], grelhaMicrosetores).map((e) =>
+  const marca = (estados: ReturnType<typeof estadoProgramas>) => estados.map((e) =>
     feitos.includes(e.id) ? { ...e, feito: { sessao: "s", pista: "p", jogo: "f1-25", quando: "2026-12-20", detalhe: { tipo: "voltas", n: 3 } as const } } : e);
-  assert.equal(proximoPrograma(estados), null, "o briefing em pista (e a função SQL) diz 'feitos'");
-  assert.equal(proximoPrograma(estados, AVALIADOS), "pneus", "a página não diz 'fizeste todos'");
+  // Com uma volta com consumo (F1 25): sugere-se.
+  const comConsumo = marca(estadoProgramas([sessao([c(1, 90_000, 1.5, null)])], grelhaMicrosetores));
+  assert.equal(proximoPrograma(comConsumo), "pneus", "o briefing em pista (e a função SQL)");
+  assert.equal(proximoPrograma(comConsumo, AVALIADOS), "pneus", "a página");
+  // Sem nenhuma volta com consumo (ex.: ACC): em preparação, não se sugere.
+  const semConsumo = marca(estadoProgramas([sessao([v(1, 90_000)], "s1", "2026-12-20T10:00:00Z")], grelhaMicrosetores));
+  assert.equal(semConsumo.find((e) => e.id === "pneus")!.avaliado, false);
+  assert.equal(proximoPrograma(semConsumo), null);
+  assert.equal(proximoPrograma(semConsumo, AVALIADOS), null);
 });

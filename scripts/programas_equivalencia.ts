@@ -1,5 +1,7 @@
-// Gera um teste SQL que confere que `meu_programa_do_dia()` (migração 20261220017200) dá o
-// mesmo que o site (web/src/lib/programas.ts) para sessões geradas ao acaso. Escreve o SQL
+// Gera um teste SQL que confere que `meu_programa_do_dia()` (migrações 20261220017200 e
+// 20261220019100, com o programa de pneus) dá o mesmo que o site (web/src/lib/programas.ts)
+// para sessões geradas ao acaso, com consumo por volta (combustível, desgaste, composto) em
+// valores exatos em `real` (múltiplos de 1/8 kg e 1/4 %), para as contas serem as mesmas. Escreve o SQL
 // para a saída; scripts/test-supabase.sh corre-o no Postgres local.
 // Uso: node --experimental-strip-types scripts/programas_equivalencia.ts [pilotos] [semente]
 import { grelhaMicrosetores } from "../web/src/lib/microsetores.ts";
@@ -35,7 +37,14 @@ function sessao(id: string, dias: number): SessaoPrograma {
   const contagem = aleatorio() < 0.8 ? 3 : 4;
   const base = Array.from({ length: contagem }, () => 30_000);
   let numero = inteiro(0, 2);
+  // Consumo: metade das sessões tem (como uma app nova); compostos por troços; às vezes um
+  // stint a poupar combustível ou pneus, às vezes uma volta sem medida.
+  const comConsumo = aleatorio() < 0.5;
+  const poupaDe = inteiro(0, 10);
+  const poupaAte = poupaDe + inteiro(3, 7);
+  let composto = [16, 17, 18][inteiro(0, 2)];
   for (let i = 0; i < nVoltas; i++) {
+    if (aleatorio() < 0.1) composto = [16, 17, 18][inteiro(0, 2)];
     numero += aleatorio() < 0.08 ? 2 : 1;
     const semTempo = aleatorio() < 0.04;
     const tempo = 90_000 + inteiro(-ruido, ruido);
@@ -43,11 +52,23 @@ function sessao(id: string, dias: number): SessaoPrograma {
     const comMicro = aleatorio() < 0.93;
     const outraContagem = aleatorio() < 0.08;
     const b = outraContagem ? Array.from({ length: contagem + 1 }, () => Math.round(90_000 / (contagem + 1))) : base;
+    const poupa = i >= poupaDe && i < poupaAte;
+    const consumo = comConsumo && aleatorio() < 0.93
+      ? {
+        combustivel_kg: aleatorio() < 0.9 ? (poupa ? inteiro(12, 15) : inteiro(14, 17)) / 8 : null,
+        desgaste_pct: aleatorio() < 0.9 ? (poupa ? inteiro(5, 8) : inteiro(7, 10)) / 4 : null,
+        composto,
+      }
+      : { combustivel_kg: null, desgaste_pct: null, composto: null };
+    if (consumo.combustivel_kg === null && consumo.desgaste_pct === null) consumo.composto = null;
+    // A poupar, às vezes mais lento (até 1,3 s: uns passam o limite de 1 s, outros não).
+    const t = tempo + (poupa ? inteiro(0, 1300) : 0);
     voltas.push({
       numero,
-      tempo_ms: semTempo ? null : tempo,
+      tempo_ms: semTempo ? null : t,
       valida,
-      microsetores_ms: semTempo || !comMicro ? null : microsetores(tempo, b),
+      microsetores_ms: semTempo || !comMicro ? null : microsetores(t, b),
+      ...consumo,
     });
   }
   const quando = new Date(Date.UTC(2026, 11, 20) - dias * 86_400_000).toISOString();
@@ -75,6 +96,18 @@ function casosFixos(): [string, SessaoPrograma[]][] {
     laps,
   });
   const cinco = (ts: number[]) => ses(ts.map((t, i) => v(i + 1, t)));
+  /** 10 voltas para o limite de 1 s: 1–5 com macios (90 000 ms, 2 kg), 6–10 com médios a
+   *  `t` ms e 1,5 kg, e a base com médios (2 kg, 90 000 ms) nas voltas 12–14. */
+  const limite = (t: number) => [
+    ...dez((k) => (k > 5 ? [t, 1.5, null, 17] : [90000, 2, null, 16])),
+    ...[12, 13, 14].map((k) => ({ ...v(k, 90000), combustivel_kg: 2, desgaste_pct: null, composto: 17 })),
+  ];
+  /** 10 voltas seguidas que contam, cada uma com [tempo, kg, % de desgaste, composto]. */
+  const dez = (f: (k: number) => [number, number | null, number | null, number]) =>
+    Array.from({ length: 10 }, (_, i) => {
+      const [t, kg, pct, comp] = f(i + 1);
+      return { ...v(i + 1, t), combustivel_kg: kg, desgaste_pct: pct, composto: kg === null && pct === null ? null : comp };
+    });
   const prefixo = () =>
     ses([
       v(1, 90000, true, [30000, 30000, 30000]),
@@ -108,6 +141,18 @@ function casosFixos(): [string, SessaoPrograma[]][] {
     ["simulação com uma sem tempo", [ses([...[1, 2, 3, 4, 5, 6, 7, 8].map((k) => v(k, 90000)), v(9, 90000, false), v(10, 90000, false), v(11, null, true, null), ...[12, 13].map((k) => v(k, 90000))])]],
     ["simulação com 8 válidas em 10", [ses([...[1, 2, 3, 4, 5, 6, 7, 8].map((k) => v(k, 90000)), v(9, 90000, false), v(10, 90000, false)])]],
     ["datas iguais", [ses([1, 2, 3].map((k) => v(k, 90000)), 0, "2026-12-20T00:00:00.000Z"), ses([v(1, 90000)], 0, "2026-12-20T00:00:00.000Z")]],
+    // Pneus e combustível: 10 voltas que cumprem os outros 5; o consumo decide.
+    ["pneus com 5 % exatos", [ses(dez((k) => [90000, k >= 4 && k <= 8 ? 2.375 : 2.5, 2, 17]))]],
+    // Só a janela 6–10 pode cumprir: 1–5 com outro composto e a base (17) em voltas à parte.
+    ["pneus a perder 1000 ms exatos", [ses(limite(91000))]],
+    ["pneus a perder 1001 ms", [ses(limite(91001))]],
+    // Valores que não são exatos em real (o site lê-os pelo JSON: 2.85, não 2.8499999).
+    ["pneus com 3 kg contra 2,85 kg", [ses(dez((k) => [90000, k > 5 ? 2.85 : 3, null, 17]))]],
+    ["pneus com desgaste 2 contra 1,8", [ses(dez((k) => [90000, null, k > 5 ? 1.8 : 2, 17]))]],
+    ["sem consumo nenhum (ex.: ACC)", [ses(dez(() => [90000, null, null, 17]))]],
+    ["pneus com 10 % exatos de desgaste", [ses(dez((k) => [90000, 2, k > 5 ? 2.25 : 2.5, 17]))]],
+    ["pneus com compostos diferentes", [ses(dez((k) => [90000, k > 5 ? 1.5 : 2, k > 5 ? 1 : 3, k > 5 ? 18 : 16]))]],
+    ["pneus com uma volta sem medida no stint", [ses(dez((k) => [90000, k === 7 ? null : k > 5 ? 1.5 : 2, null, 17]))]],
   ];
 }
 
@@ -127,7 +172,8 @@ function piloto(nome: string, sessoes: SessaoPrograma[]) {
     sql.push(`insert into public.sessions (id, user_id, jogo, ano_regras, pista, carro, tipo_sessao, created_at) values ('${se.id}', '${user}', 'f1-25', 2026, 'pista:5', 'f1', 'treino', '${se.created_at}');`);
     for (const v of se.laps) {
       const m = v.microsetores_ms ? `'{${v.microsetores_ms.join(",")}}'` : "null";
-      sql.push(`insert into public.laps (session_id, user_id, numero, tempo_ms, valida, microsetores_ms) values ('${se.id}', '${user}', ${v.numero}, ${v.tempo_ms ?? "null"}, ${v.valida}, ${m});`);
+      const x = (n: number | null | undefined) => (n === null || n === undefined ? "null" : String(n));
+      sql.push(`insert into public.laps (session_id, user_id, numero, tempo_ms, valida, microsetores_ms, combustivel_kg, desgaste_pct, composto) values ('${se.id}', '${user}', ${v.numero}, ${v.tempo_ms ?? "null"}, ${v.valida}, ${m}, ${x(v.combustivel_kg)}, ${x(v.desgaste_pct)}, ${x(v.composto)});`);
     }
   }
   // Como o site (sessoesParaProgramas): só sessões com voltas, as 100 mais recentes.
