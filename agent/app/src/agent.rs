@@ -108,6 +108,8 @@ pub struct Agent {
     usage_io: Mutex<bool>,
     /// Clips dos melhores momentos (recebem as voltas fechadas), se houver.
     clips: Mutex<Option<Arc<crate::clips::Clips>>>,
+    /// Botão do volante lido diretamente (iRacing, ACC).
+    volante: std::sync::OnceLock<crate::volante::Volante>,
 }
 
 /// Intervalo entre leituras do próprio processo.
@@ -363,7 +365,17 @@ impl Agent {
             perf: Mutex::new(None),
             voltas: Mutex::new(None),
             clips: Mutex::new(None),
+            volante: std::sync::OnceLock::new(),
         });
+        // Botão do volante (iRacing, ACC): a thread só guarda uma referência fraca ao agente.
+        let fraco = Arc::downgrade(&agent);
+        let _ = agent
+            .volante
+            .set(crate::volante::Volante::arrancar(move |carregado| {
+                if let Some(a) = fraco.upgrade() {
+                    a.on_wheel_button(carregado);
+                }
+            }));
         // Medidor do próprio processo, numa thread à parte (barato: só este processo).
         let m = agent.clone();
         if let Err(e) = thread::Builder::new()
@@ -1238,6 +1250,44 @@ impl Agent {
     /// UDP Action do botão para falar (1 a 12).
     pub fn set_talk_action(&self, action: u8) -> bool {
         self.lock().pipe.set_talk_action(action)
+    }
+
+    /// O botão do volante lido diretamente mudou (`Some`) ou o tempo passou com ele
+    /// carregado (`None`). iRacing e ACC; no F1 25 o pipeline ignora.
+    pub fn on_wheel_button(&self, carregado: Option<bool>) {
+        let mut s = self.lock();
+        let now_ms = s.started.elapsed().as_millis() as u64;
+        match carregado {
+            Some(c) => s.pipe.on_wheel_button(c, now_ms),
+            None => s.pipe.tick_wheel_button(now_ms),
+        }
+        self.after_packet(&mut s, Vec::new(), now_ms);
+    }
+
+    /// Botão do volante a seguir (`None`: nenhum).
+    pub fn set_wheel_button(&self, b: Option<&crate::volante::BotaoVolante>) -> Result<(), String> {
+        match self.volante.get() {
+            Some(v) => {
+                v.usar(b)?;
+                match b {
+                    Some(b) => self.log.info(
+                        "botão",
+                        format!("volante {} ({}), botão {}", b.nome, b.dispositivo, b.botao),
+                    ),
+                    None => self.log.info("botão", "sem botão do volante"),
+                }
+                Ok(())
+            }
+            None => Err("A leitura do volante não arrancou.".into()),
+        }
+    }
+
+    /// Espera que o piloto carregue num botão do volante (bloqueia até 10 s).
+    pub fn choose_wheel_button(&self) -> Result<crate::volante::BotaoVolante, String> {
+        self.volante
+            .get()
+            .ok_or_else(|| "A leitura do volante não arrancou.".to_string())?
+            .escolher()
     }
 
     pub fn live_url(&self) -> Option<String> {

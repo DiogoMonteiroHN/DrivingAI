@@ -89,6 +89,11 @@
   <label for="botao">UDP Action</label>
   <select id="botao"></select>
   <p class="muted" data-t="botao.ajuda">No jogo, em Controlos, associa esta UDP Action a um botão livre do volante. Segurar = falar; toque curto = repete a última mensagem.</p>
+  <h3 data-t="volante.titulo">iRacing e ACC</h3>
+  <p data-t="volante.ajuda">Nestes jogos a app lê o botão diretamente do volante (o jogo continua a recebê-lo). Carrega em "Escolher botão" e depois, em 10 segundos, carrega e larga um botão que não uses no jogo.</p>
+  <p id="volante-escolhido" aria-live="polite"></p>
+  <button type="button" id="volante-escolher" data-t="volante.escolher">Escolher botão</button>
+  <button type="button" id="volante-esquecer" data-t="volante.esquecer">Não usar</button>
 </section>
 
 <section class="card" id="clips">
