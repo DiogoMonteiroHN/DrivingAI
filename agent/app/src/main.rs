@@ -10,6 +10,7 @@ mod agent;
 mod atualizacoes;
 mod clips;
 mod conta;
+mod desafio_semanal;
 mod desafios;
 mod duelo;
 mod preferencias;
