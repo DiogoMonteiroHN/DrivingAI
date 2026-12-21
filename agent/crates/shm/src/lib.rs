@@ -7,6 +7,19 @@
 //! Só existe no Windows; noutros sistemas [`Mapping::open`] devolve sempre `None` (o resto
 //! do agente continua a compilar e a testar com bytes de exemplo).
 
+/// Estado da ligação a um jogo de memória partilhada (para a app e a verificação do PC).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SourceState {
+    /// O jogo não está aberto (ou não é Windows).
+    Closed,
+    /// O jogo está aberto mas não há carro em pista nem dados (menu, a carregar).
+    Waiting,
+    /// A chegar dados.
+    Live,
+    /// A memória existe mas não se percebe (outra versão).
+    Unsupported,
+}
+
 /// Uma vista só de leitura de uma memória partilhada com nome (ex.: `Local\acpmf_physics`).
 pub struct Mapping {
     #[cfg(windows)]
@@ -31,12 +44,14 @@ impl Mapping {
         }
         let size = u64::try_from(len).ok()?;
         let map = w::HFILE::INVALID
-            .CreateFileMapping(None, co::PAGE::READONLY, None, Some(size), Some(name))
+            .CreateFileMapping(None, co::PAGE::READWRITE, None, Some(size), Some(name))
             .ok()?;
         // Risco conhecido e aceite: se o jogo criar a memória exatamente entre esta chamada e
-        // o drop abaixo (microssegundos), fica com a nossa (só leitura). Quem chama reduz a
-        // janela confirmando antes que o jogo está aberto. O `winsafe` 0.0.29 não tem
-        // `OpenFileMapping`, que evitaria isto.
+        // o drop abaixo (microssegundos), fica com a nossa. Por isso é criada como o jogo a
+        // cria (leitura e escrita, com o tamanho da página do jogo), para lhe servir; a nossa
+        // vista é sempre só de leitura. Quem chama reduz a janela confirmando antes que o
+        // jogo está aberto, quando pode. O `winsafe` 0.0.29 não tem `OpenFileMapping`, que
+        // evitaria isto.
         if w::GetLastError() != co::ERROR::ALREADY_EXISTS {
             // Não existia: criámo-lo nós. O jogo está fechado; larga (o drop fecha-o).
             return None;

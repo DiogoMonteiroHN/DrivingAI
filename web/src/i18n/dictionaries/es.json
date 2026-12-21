@@ -855,7 +855,9 @@
       "mudarParaEquipa": "Para pasar al plan Equipo, cancela primero el Pro (sigue activo hasta el final del periodo) y después suscríbete al Equipo.",
       "semPrecos": "Este plan todavía no tiene precio definido.",
       "pelaEquipa": "Tienes las funciones del Pro por el equipo {equipa}, mientras el plan Equipo de {dono} esté activo. No necesitas suscribirte.",
-      "avisoDuplo": "Ya pagas Pro. Con tu plaza en el equipo no lo necesitas: puedes cancelarlo en «Gestionar suscripción», sin perder nada hasta el final del periodo."
+      "avisoDuplo": "Ya pagas Pro. Con tu plaza en el equipo no lo necesitas: puedes cancelarlo en «Gestionar suscripción», sin perder nada hasta el final del periodo.",
+      "beta": "Beta",
+      "pelaBeta": "Estás en la beta cerrada: tienes las funciones de Pro sin pagar hasta el {data}. No necesitas suscribirte."
     },
     "duelo": {
       "titulo": "Duelo curva a curva",
@@ -1007,6 +1009,60 @@
         "planoInativo": "El plan Equipo del propietario no está activo: de momento no se puede entrar en este equipo."
       },
       "semPlano": "Para crear un equipo necesitas el plan Equipo: suscríbete en Mi plan."
+    },
+    "beta": {
+      "titulo": "Beta cerrada",
+      "intro": "Estamos eligiendo un grupo pequeño de pilotos para probar LapsMate antes del lanzamiento. Quien sea aceptado tiene las funciones de Pro sin pagar durante la beta y puede dejarnos su opinión aquí.",
+      "inscrever": "Apuntarme",
+      "jogos": "¿En qué juegos corres?",
+      "motivo": "¿Por qué quieres entrar? (opcional)",
+      "motivoAjuda": "Hasta 500 caracteres. No escribas datos personales.",
+      "consentimento": "Acepto que LapsMate guarde esta inscripción (juegos y el texto de arriba) para elegir a los pilotos de la beta, y las opiniones que envíe para mejorar el producto. Puedo salir en cualquier momento: la inscripción y las opiniones se borran.",
+      "enviarInscricao": "Enviar inscripción",
+      "aMinha": "Mi inscripción",
+      "estados": {
+        "pendente": "Pendiente",
+        "ativo": "En la beta",
+        "recusado": "Esta vez no",
+        "terminado": "Beta terminada"
+      },
+      "explica": {
+        "pendente": "Hemos recibido tu inscripción. Cuando decidamos, te avisaremos en la campana del panel y aquí.",
+        "ativo": "Tienes las funciones de Pro sin pagar. Cuéntanos qué funciona y qué no.",
+        "recusado": "Esta vez no has entrado. Gracias por tu interés.",
+        "terminado": "Tu participación en la beta ha terminado. Gracias por la ayuda."
+      },
+      "ate": "hasta el {data}",
+      "inscritoEm": "Inscripción del {data}",
+      "sairConfirmo": "Quiero salir de la beta y borrar mi inscripción y mis opiniones.",
+      "sair": "Salir de la beta",
+      "feedback": "Opiniones",
+      "feedbackIntro": "Qué te ayudó, qué falló, qué falta. Lo leemos todo. No escribas datos personales.",
+      "area": "¿Sobre qué?",
+      "escolher": "Elegir…",
+      "areas": {
+        "app": "App en el PC",
+        "engenheiro": "Ingeniero de carrera",
+        "site": "Web",
+        "voz": "Voz",
+        "outro": "Otro"
+      },
+      "texto": "Tu opinión",
+      "textoAjuda": "Hasta 2000 caracteres. Hasta 10 al día.",
+      "enviarFeedback": "Enviar opinión",
+      "oks": {
+        "inscrito": "Inscripción guardada.",
+        "saiu": "Has salido de la beta y la inscripción se ha borrado.",
+        "feedback": "¡Gracias! Hemos recibido tu opinión."
+      },
+      "erros": {
+        "geral": "No se ha podido completar. Inténtalo de nuevo.",
+        "inscricao": "Elige al menos un juego y acepta la condición para apuntarte.",
+        "confirmar": "Confirma que quieres salir.",
+        "feedback": "Elige el tema y escribe tu opinión (hasta 2000 caracteres).",
+        "fora": "Solo quien está en la beta puede enviar opiniones.",
+        "muitos": "Ya has enviado 10 hoy. Vuelve mañana."
+      }
     }
   },
   "painel": {
@@ -1066,7 +1122,9 @@
       "plano": "Mi plan",
       "duelo": "Duelo",
       "estilo": "Mi estilo",
-      "minhaEquipa": "Gestionar el equipo"
+      "minhaEquipa": "Gestionar el equipo",
+      "beta": "Beta cerrada",
+      "betaAdmin": "Beta"
     },
     "planos": {
       "gratis": "Plan gratuito",
@@ -1079,7 +1137,10 @@
     "avisosTipos": {
       "licenca_nivel": "Has subido al nivel {nivel}.",
       "pc_ligado": "Se ha vinculado un PC nuevo a tu cuenta.",
-      "equipa_entrou": "{nome} se ha unido a tu equipo."
+      "equipa_entrou": "{nome} se ha unido a tu equipo.",
+      "beta_decisao": "Has entrado en la beta cerrada: tienes las funciones de Pro sin pagar. Mira hasta cuándo en Mi plan.",
+      "beta_recusado": "Esta vez no has entrado en la beta cerrada. Gracias por tu interés.",
+      "beta_terminado": "Tu participación en la beta cerrada ha terminado. Gracias por la ayuda."
     },
     "novo": "Nuevo"
   },
@@ -1109,6 +1170,12 @@
     "tempo": "Tiempo",
     "avaliacao": "Valoración",
     "copias": "Copias",
+    "verificacao": {
+      "regras": "Valores comprobados con los límites del juego.",
+      "sem_limites": "Parámetros comprobados con las reglas del juego; los límites de los valores aún no están medidos.",
+      "por_verificar": "Aún no comprobado con las reglas del juego.",
+      "fora_das_regras": "Los valores ya no cuadran con las reglas actuales del juego (cambiaron después de compartirlo)."
+    },
     "semTempo": "sin vuelta vinculada",
     "ver": "Ver el reglaje",
     "tipos": {
@@ -1179,6 +1246,7 @@
       "escolher": "Elegir…",
       "botao": "Compartir",
       "erro": "No se ha podido compartir el reglaje. Comprueba que la vuelta es válida e inténtalo de nuevo.",
+      "erroRegras": "Este reglaje no se ha compartido: tiene valores que no cuadran con las reglas del juego (por ejemplo, un parámetro que el juego no tiene).",
       "jaPartilhado": "Vuelta {n}: ya está en la biblioteca.",
       "ver": "Ver el reglaje",
       "privacidade": "Aparece con tu nombre público, sin la fecha ni otros datos de tu cuenta. Puedes quitarlo cuando quieras."

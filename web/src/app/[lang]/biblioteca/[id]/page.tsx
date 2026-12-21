@@ -36,6 +36,8 @@ export default async function SetupBiblioteca({ params, searchParams }: PageProp
   let quem: string | null = null;
   let copiou = false;
   let minhaNota: number | null = null;
+  // Conferido com as regras do jogo de agora? (null: sem a migração 20261220017000, ou erro.)
+  let verificacao: string | null = null;
   if (supabase) {
     const { data, error } = await supabase.rpc("setup_publico", { sid: id }).maybeSingle();
     s = (data as Setup | null) ?? null;
@@ -49,6 +51,8 @@ export default async function SetupBiblioteca({ params, searchParams }: PageProp
       s = d2 ? ({ ...d2, autor: null, meu: false } as Setup) : null;
     }
     if (s) {
+      const { data: v } = await supabase.rpc("estado_regras_setup", { sid: s.id });
+      verificacao = typeof v === "string" ? v : null;
       autor = s.autor ?? "";
       const { data: u } = await supabase.auth.getUser();
       quem = u.user?.id ?? null;
@@ -93,6 +97,11 @@ export default async function SetupBiblioteca({ params, searchParams }: PageProp
         </dd></div>
         <div><dt className="text-sm text-texto-3">{t.copias}</dt><dd className="font-titulo text-2xl tabular-nums">{s.copias}</dd></div>
       </dl>
+      {verificacao && Object.hasOwn(t.verificacao, verificacao) && (
+        <p className={verificacao === "regras" ? "text-verde" : verificacao === "fora_das_regras" ? "text-vermelho-dado" : "text-texto-2"}>
+          {t.verificacao[verificacao as keyof typeof t.verificacao]}
+        </p>
+      )}
       <section aria-labelledby="valores" className="flex flex-col gap-2 rounded-cartao border border-linha bg-superficie p-5 shadow-cartao">
         <h2 id="valores" className="font-titulo text-2xl font-bold">{t.valores}</h2>
         <table className="w-full text-left">
