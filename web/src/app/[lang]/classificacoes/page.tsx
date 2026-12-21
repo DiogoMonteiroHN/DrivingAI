@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hasLocale, HTML_LANG, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
-import { nivelValido } from "@/lib/licenca";
+import { NIVEIS, nivelValido } from "@/lib/licenca";
 import { CONDICOES_PUBLICAS, JOGOS, lerClassificacao, NOME_JOGO } from "@/lib/pagina-publica";
 import { rotuloPista } from "@/lib/pistas";
 import { supabaseServidor } from "@/lib/supabase";
@@ -32,7 +32,9 @@ export default async function Classificacoes({ params, searchParams }: PageProps
   const listaPistas = ((pistas?.data ?? []) as { pista: string; pilotos: number }[]);
   const pista = f.pista && listaPistas.some((p) => p.pista === f.pista) ? f.pista : null;
   const tabela = supabase && pista
-    ? await supabase.rpc("classificacao", { p_jogo: f.jogo, p_pista: pista, p_condicao: f.condicao, p_limite: 100 })
+    ? await supabase.rpc("classificacao", { p_jogo: f.jogo, p_pista: pista, p_condicao: f.condicao, p_limite: 100,
+      // Só com nível escolhido: sem ele, a chamada funciona também com a função antiga.
+      ...(f.nivel ? { p_nivel: f.nivel } : {}) })
     : null;
   const linhas = (tabela?.data ?? []) as Linha[];
   const falhou = !supabase || !!pistas?.error || !!tabela?.error;
@@ -71,8 +73,16 @@ export default async function Classificacoes({ params, searchParams }: PageProps
             {CONDICOES_PUBLICAS.map((c) => <option key={c} value={c}>{condicoes[c]}</option>)}
           </select>
         </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-sm text-texto-3">{t.nivel}</span>
+          <select name="nivel" defaultValue={f.nivel ?? ""} className={campo}>
+            <option value="">{t.todosNiveis}</option>
+            {NIVEIS.map((n) => <option key={n} value={n}>{niveis[n]}</option>)}
+          </select>
+        </label>
         <button type="submit" className="min-h-11 cursor-pointer rounded-lg bg-botao px-4 text-white">{t.ver}</button>
       </form>
+      {f.nivel && <p className="text-sm text-texto-3">{t.soQuemMostra}</p>}
       {falhou ? (
         <p role="alert" className="text-vermelho-dado">{d.conta.indisponivel}</p>
       ) : listaPistas.length === 0 ? (

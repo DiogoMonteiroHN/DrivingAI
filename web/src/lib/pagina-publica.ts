@@ -1,5 +1,6 @@
 // Página pública do piloto e classificações (passo 4.5, PLANO §4.12). Validação do que vem
 // do endereço e do formulário das definições; quem decide o que é público é a base de dados.
+import { NIVEIS, type Nivel } from "./licenca.ts";
 
 /** Jogos com página pública: só o F1 25 por agora (pistas com identificador conhecido; o
  *  iRacing fica de fora até haver uma lista de pistas). */
@@ -22,15 +23,16 @@ export function pistaValida(v: unknown): string | null {
   return p.length >= 1 && p.length <= 60 && !/[\u0000-\u001f\u007f]/.test(p) ? p : null;
 }
 
-export type FiltrosClassificacao = { jogo: Jogo; pista: string | null; condicao: CondicaoPublica | null };
+export type FiltrosClassificacao = { jogo: Jogo; pista: string | null; condicao: CondicaoPublica | null; nivel: Nivel | null };
 
-/** Filtros das classificações a partir do endereço (?jogo=&pista=&condicao=). */
+/** Filtros das classificações a partir do endereço (?jogo=&pista=&condicao=&nivel=). */
 export function lerClassificacao(q: Record<string, string | string[] | undefined>): FiltrosClassificacao {
   const s = (k: string) => (typeof q[k] === "string" ? q[k] : undefined);
   return {
     jogo: um(s("jogo"), JOGOS) ?? "f1-25",
     pista: pistaValida(s("pista")),
     condicao: um(s("condicao"), CONDICOES_PUBLICAS),
+    nivel: um(s("nivel"), NIVEIS),
   };
 }
 
