@@ -649,8 +649,27 @@ fn waits_without_a_car_on_track() {
     assert!(m.poll(&mut src).is_empty());
     assert_eq!(src.state(), SourceState::Waiting);
     let mut m = Mem::new();
+    // A telemetria diz que há carro, mas nenhum carro da classificação é do piloto:
+    // desacordo (não fica "à espera" para sempre com um formato deslocado).
     m.vs_u8(PLAYER_ROW, VS_IS_PLAYER, 0);
-    assert_eq!(Sample::parse(&m.b), Err(NoSample::Waiting));
+    assert_eq!(Sample::parse(&m.b), Err(NoSample::Mismatch));
+    let mut src = LmuSource::new();
+    assert!(src.poll_bytes(&m.b).packets.is_empty());
+    assert_eq!(src.state(), SourceState::Waiting, "aberto, não fechado");
+}
+
+#[test]
+fn leaving_without_a_car_still_ends_the_session() {
+    let mut m = Mem::new();
+    let mut src = LmuSource::new();
+    let p = m.poll(&mut src);
+    let before = uid(&p);
+    put(&mut m.b, TELEMETRY + T_PLAYER_HAS_VEHICLE, &[0]);
+    assert_eq!(events(&m.poll(&mut src)), vec![Event::SessionEnded]);
+    assert!(m.poll(&mut src).is_empty(), "só uma vez");
+    put(&mut m.b, TELEMETRY + T_PLAYER_HAS_VEHICLE, &[1]);
+    let p = m.poll(&mut src);
+    assert_ne!(uid(&p), before, "a saída seguinte é outra sessão");
 }
 
 #[test]

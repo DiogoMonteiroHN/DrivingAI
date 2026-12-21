@@ -66,10 +66,11 @@ impl ShmGames {
     }
 
     /// Estes pacotes seguem para o engenheiro? Só os do jogo ativo; o primeiro jogo com
-    /// pacotes passa a ativo e deixa de o ser quando fecha ou deixa de estar ao vivo.
+    /// pacotes passa a ativo e deixa de o ser quando deixa de estar ao vivo (fechado, no menu,
+    /// ou com a memória parada: ex.: o LMU fechado com um overlay a manter a memória aberta).
     fn take(&mut self, game: Game, packets: &[drivingai_telemetry_f1::Packet]) -> bool {
         if let Some(a) = self.active
-            && !matches!(self.state(a), SourceState::Live | SourceState::Waiting)
+            && self.state(a) != SourceState::Live
         {
             self.active = None;
         }

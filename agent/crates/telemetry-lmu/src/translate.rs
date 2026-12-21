@@ -21,15 +21,16 @@ const F1_PRACTICE: u8 = 1;
 const F1_QUALIFYING: u8 = 5;
 const F1_RACE: u8 = 15;
 
-/// O F1 manda o pacote de sessão 2 vezes por segundo; aqui a cada 50 amostras (o LMU
-/// escreve a telemetria a ~100 Hz; ⚠️ a confirmar).
-const SESSION_EVERY: u32 = 50;
+/// O F1 manda o pacote de sessão 2 vezes por segundo; aqui a cada 25 amostras (a fonte
+/// entrega no máximo 50 por segundo).
+const SESSION_EVERY: u32 = 25;
 /// Uma volta que demora mais do que isto não é um tempo.
 const MAX_LAP_S: f64 = 3_600.0;
 /// Entre duas atualizações da pontuação (~5 por segundo) a distância na volta avança com a
 /// velocidade; mais do que isto sem pontuação nova, não se estima.
 const MAX_EXTRAPOLATE_S: f64 = 0.5;
-/// Amostras depois de mudar de volta em que o "volta não conta" ainda pode ser da anterior.
+/// Amostras (~1 s a 50 Hz) depois de mudar de volta em que o "volta não conta" ainda pode
+/// ser da anterior.
 const LAP_FLAG_GRACE: u32 = 50;
 
 /// `mSession` (rF2: 0 dia de testes, 1–4 treinos, 5–8 qualificação, 9 warm-up, 10–13
@@ -143,12 +144,30 @@ impl Translator {
         }));
     }
 
+    /// O último `mInRealtime` visto (em pista ou não).
+    pub fn in_realtime(&self) -> Option<bool> {
+        self.in_realtime
+    }
+
+    /// O jogo deixou de ter o carro do piloto (monitor, garagem, menu) sem antes mostrar
+    /// `mInRealtime` a falso: se estava em pista, é o fim da sessão (com o UID dela) e a
+    /// próxima saída para a pista é outra sessão.
+    pub fn left_track(&mut self) -> Vec<Packet> {
+        let mut out = Vec::new();
+        if self.in_realtime == Some(true) {
+            self.event(&mut out, Event::SessionEnded);
+            self.in_realtime = Some(false);
+        }
+        out
+    }
+
     /// Ver o `Translator` do iRacing: o número só sobe; se o jogo recuar (volta à garagem,
     /// reinício sem mudar de sessão), salta 2 e a volta seguinte não conta.
     fn lap_number(&self, lap: i32) -> i32 {
         match self.lap {
-            Some(prev) if lap < prev => self.lap_out + 2,
-            Some(prev) => self.lap_out + (lap - prev),
+            // `saturating`: os valores vêm de memória que outro processo pode escrever.
+            Some(prev) if lap < prev => self.lap_out.saturating_add(2),
+            Some(prev) => self.lap_out.saturating_add(lap - prev),
             None => lap,
         }
     }

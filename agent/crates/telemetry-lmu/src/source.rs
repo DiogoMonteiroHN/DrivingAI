@@ -21,9 +21,9 @@ pub struct Poll {
 
 /// Sem amostra nova há este tempo: larga-se a memória e volta-se a procurar o jogo.
 const STALE_LIMIT: Duration = Duration::from_secs(2);
-/// A pontuação e a telemetria em desacordo durante tantas leituras seguidas (~2 s a 10 ms):
-/// não é uma transição, é um formato que não conhecemos.
-const MISMATCH_LIMIT: u32 = 200;
+/// A pontuação e a telemetria em desacordo durante este tempo seguido: não é uma transição,
+/// é um formato que não conhecemos.
+const MISMATCH_LIMIT: Duration = Duration::from_secs(2);
 /// No máximo 50 amostras por segundo para o pipeline (o LMU escreve a telemetria mais
 /// depressa, ~100 Hz segundo quem já a lê; ⚠️ a confirmar). Uma volta a Le Mans (13,6 km,
 /// ~3 min 30 s) a 100 Hz passaria o limite de amostras por volta do `session`
@@ -40,7 +40,8 @@ pub struct LmuSource {
     last_times: Option<(u64, u64)>,
     /// Tempo da telemetria da última amostra traduzida.
     last_emitted: Option<f64>,
-    mismatches: u32,
+    /// Desde quando a pontuação e a telemetria estão em desacordo.
+    mismatch_since: Option<Instant>,
     translator: Translator,
     state: SourceState,
     last_fresh: Instant,
@@ -67,7 +68,9 @@ fn ranges(src: &[u8]) -> Option<[std::ops::Range<usize>; 4]> {
 
 /// Copia as partes lidas e confirma que o jogo não as reescreveu durante a cópia (comparando
 /// com uma segunda leitura). Não há na memória do LMU um contador de versão confirmado para
-/// isto. `black_box`: ver `drivingai_shm::Mapping`.
+/// isto. É o melhor que se consegue sem `unsafe`: o `black_box` só dificulta que o compilador
+/// reaproveite a primeira leitura (ver `drivingai_shm::Mapping`); o pior caso é uma amostra
+/// com valores de dois instantes, que a validação da amostra ainda pode recusar.
 fn copy_consistent(src: &[u8], dst: &mut [u8]) -> bool {
     if src.len() < LAYOUT_SIZE || dst.len() < LAYOUT_SIZE {
         return false;
@@ -96,7 +99,7 @@ impl LmuSource {
             buf: Vec::new(),
             last_times: None,
             last_emitted: None,
-            mismatches: 0,
+            mismatch_since: None,
             translator: Translator::new(),
             state: SourceState::Closed,
             last_fresh: Instant::now(),
@@ -118,8 +121,12 @@ impl LmuSource {
                 return Poll::default();
             };
             self.map = Some(map);
-            self.last_times = None;
+            // `last_times` fica: se outra app mantiver a memória viva com o LMU fechado (ex.:
+            // overlays), a mesma amostra congelada não volta a contar como nova.
             self.last_fresh = Instant::now();
+            if self.state == SourceState::Closed {
+                self.state = SourceState::Waiting;
+            }
         }
         let Some(map) = self.map.as_ref() else {
             return Poll::default();
@@ -146,37 +153,46 @@ impl LmuSource {
         let sample = match Sample::parse(bytes) {
             Ok(s) => s,
             Err(why) => {
+                let mut out = Poll::default();
                 match why {
                     NoSample::Unsupported => self.state = SourceState::Unsupported,
                     NoSample::Waiting => {
-                        self.mismatches = 0;
+                        self.mismatch_since = None;
                         self.state = SourceState::Waiting;
+                        // Saiu da pista sem carro (monitor, garagem, menu): o resumo do fim da
+                        // sessão sai na mesma.
+                        out.packets = self.translator.left_track();
                     }
                     NoSample::Mismatch => {
-                        self.mismatches = self.mismatches.saturating_add(1);
-                        if self.mismatches >= MISMATCH_LIMIT {
+                        let since = *self.mismatch_since.get_or_insert_with(Instant::now);
+                        if since.elapsed() >= MISMATCH_LIMIT {
                             self.state = SourceState::Unsupported;
+                        } else if self.state == SourceState::Closed {
+                            self.state = SourceState::Waiting;
                         }
                     }
                 }
                 self.stale();
-                return Poll::default();
+                return out;
             }
         };
-        self.mismatches = 0;
+        self.mismatch_since = None;
         let times = (
             sample.telem.elapsed_time.to_bits(),
             sample.scoring.current_et.to_bits(),
         );
         if self.last_times == Some(times) {
             // Nada de novo (pausa, ou o jogo ainda não escreveu outra amostra).
+            if self.state == SourceState::Closed {
+                self.state = SourceState::Waiting;
+            }
             self.stale();
             return Poll::default();
         }
         self.last_times = Some(times);
         self.last_fresh = Instant::now();
         let t = sample.telem.elapsed_time;
-        let in_realtime_changed = (self.state == SourceState::Live) != sample.scoring.in_realtime;
+        let in_realtime_changed = self.translator.in_realtime() != Some(sample.scoring.in_realtime);
         if let Some(prev) = self.last_emitted
             && t >= prev
             && t - prev < MIN_STEP_S

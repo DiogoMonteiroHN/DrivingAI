@@ -41,6 +41,9 @@ const SCORING_STREAM_SIZE: usize = 65_536;
 /// Deslocamentos dos blocos dentro de `SharedMemoryObjectOut`.
 pub const GENERIC: usize = 0;
 pub const SCORING_INFO: usize = 1632;
+/// ⚠️ Os 12 bytes entre `scoringInfo` e `vehScoringInfo` (`scoringStreamSize`) são da
+/// transcrição; um `size_t` daria 8 com pack 4. É um dos sítios possíveis dos 4 bytes em
+/// dúvida: por isso a validação da amostra.
 pub const VEHICLE_SCORING: usize = SCORING_INFO + SCORING_INFO_SIZE + 12;
 pub const TELEMETRY: usize =
     VEHICLE_SCORING + MAX_VEHICLES * VEHICLE_SCORING_SIZE + SCORING_STREAM_SIZE;
@@ -289,7 +292,8 @@ impl VehicleScoring {
 #[derive(Debug, Clone, PartialEq)]
 pub struct TelemInfo {
     pub id: i32,
-    /// Tempo da sessão (s), no mesmo relógio que `ScoringInfo::current_et`.
+    /// Tempo da sessão (s). Assume-se o mesmo relógio que `ScoringInfo::current_et` (no rF2
+    /// é; ⚠️ a confirmar no LMU): a distância entre pontuações depende disso.
     pub elapsed_time: f64,
     pub lap_start_et: f64,
     pub track_name: String,
@@ -399,7 +403,10 @@ impl Sample {
             }
         }
         let Some(player) = player else {
-            return Err(NoSample::Waiting);
+            // A telemetria diz que o piloto tem carro, mas nenhum carro da classificação é
+            // dele: transição, ou um formato que não conhecemos (ex.: `vehScoringInfo` noutro
+            // sítio). Conta como desacordo, para não ficar "à espera" para sempre.
+            return Err(NoSample::Mismatch);
         };
         if player.id != telem.id
             || telem.track_name.is_empty()
