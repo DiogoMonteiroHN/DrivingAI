@@ -1335,7 +1335,7 @@
   },
   "cookies": {
     "rotulo": "Cookies",
-    "texto": "We use Meta and Google pixels to measure our ads, only if you accept. The cookies the website needs always work.",
+    "texto": "We use advertising pixels ({fornecedores}) to measure our ads, only if you accept. The cookies the website needs always work.",
     "aceitar": "Accept",
     "recusar": "Decline",
     "politica": "Cookie Policy",

@@ -1335,7 +1335,7 @@
   },
   "cookies": {
     "rotulo": "Cookies",
-    "texto": "Usamos píxeles de Meta y de Google para medir nuestros anuncios, solo si aceptas. Las cookies necesarias para la web funcionan siempre.",
+    "texto": "Usamos píxeles de publicidad ({fornecedores}) para medir nuestros anuncios, solo si aceptas. Las cookies necesarias para la web funcionan siempre.",
     "aceitar": "Aceptar",
     "recusar": "Rechazar",
     "politica": "Política de Cookies",

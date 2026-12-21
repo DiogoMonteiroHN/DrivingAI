@@ -168,7 +168,7 @@ export const en: TextosLegais = {
             "Anthropic: generates the debrief replies; it receives the session data, decisions from earlier debriefs at the same track, the status of your training programmes (with dates) and the conversation, without your name or email.",
             "ElevenLabs: generates the engineer's voice (on paid plans); it receives only the text to be spoken.",
             "Stripe: handles subscription payments (for now in test mode only, with no charges); it receives your email, country and what you enter at checkout (name, billing address, card and your tax number, if you enter one). We never see your card number: we only keep the plan, its status, the dates and Stripe's identifiers.",
-            "Meta Platforms Ireland and Google Ireland: only if you accept the pixels in the cookie banner, they receive the address of the public page visited, technical browser data and your IP address, so we can measure our ads (see the Cookie Policy). Off by default. [TO BE CONFIRMED with the lawyer: joint controllership and transfers outside the EU.]",
+            "Meta Platforms Ireland, Google Ireland and TikTok Technology Limited: only those that are enabled and only if you accept the pixels in the cookie banner, they receive the address of the public page visited, technical browser data and your IP address, so we can measure our ads (see the Cookie Policy). Off by default. [TO BE CONFIRMED with the lawyer: joint controllership and transfers outside the EU.]",
             "Your browser's provider (for example, Google in Chrome), if you use the microphone in the debrief: your browser turns your voice into text and may send it to its provider. We only receive the text you choose to send.",
           ],
           "Some of these providers may process data outside the European Economic Area; in those cases the safeguards set out in the GDPR apply (adequacy decisions or standard contractual clauses). [TO BE CONFIRMED: data processing agreement and safeguards for each provider.]",
@@ -226,9 +226,10 @@ export const en: TextosLegais = {
         p: [
           "They're off by default and only load if you accept in the banner, which shows \"Accept\" and \"Decline\" with equal weight. Even when accepted, they only count visits on public pages (home page, sign-up and legal texts), never on your account pages. You can change your choice at any time on this page; if you decline, they stop straight away and we delete their cookies on this website. [TO BE CONFIRMED with the lawyer: a single choice for advertising and measurement instead of one per purpose.]",
           [
-            "Meta pixel (Meta Platforms Ireland): measures visits that come from our ads on Facebook and Instagram. Cookies \"_fbp\" and \"_fbc\" (up to 90 days).",
-            "Google tag (Google Ireland): measures visits that come from our Google ads and counts page visits. Cookies \"_ga\" and \"_ga_…\" (up to 2 years) and \"_gcl_…\" (up to 90 days).",
-            "What they receive: the address of the public page visited (without parameters), technical browser data and your IP address, which they also process under their own policies. We don't send them your email or account data. [TO BE CONFIRMED with the lawyer: cookie lifetimes and transfers outside the EU.]",
+            "Meta pixel (Meta Platforms Ireland), if enabled: measures visits that come from our ads on Facebook and Instagram. Cookies \"_fbp\" and \"_fbc\" (up to 90 days).",
+            "Google tag (Google Ireland), if enabled: measures visits that come from our Google ads and counts page visits. Cookies \"_ga\" and \"_ga_…\" (up to 2 years) and \"_gcl_…\" (up to 90 days).",
+            "TikTok pixel (TikTok Technology Limited, Ireland), if enabled: measures visits that come from our TikTok ads. Cookies \"_ttp\", \"_tt_enable_cookie\" and \"ttcsid…\" (up to 13 months [TO BE CONFIRMED]) and browser local storage.",
+            "What they receive: the address of the public page visited (Google without parameters; Meta and TikTok read the full address), technical browser data and your IP address, which they also process under their own policies. We don't send them your email or account data. [TO BE CONFIRMED with the lawyer: cookie lifetimes and transfers outside the EU.]",
           ],
         ],
       },
