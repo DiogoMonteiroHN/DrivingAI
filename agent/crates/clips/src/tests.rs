@@ -112,7 +112,7 @@ fn juntar_pedacos_da_um_mp4_com_tudo_seguido() {
     let a = pedaco_mp4(150, 100, SPS);
     let b = pedaco_mp4(150, 100, SPS);
     let (mp4, n) = join_segments(&[&a, &b], MAX_CLIP_BYTES).unwrap();
-    assert_eq!(n, 2);
+    assert_eq!(n, 0..=1);
     let (ms, imagens) = probe(&mp4).unwrap();
     assert_eq!(imagens, 300);
     assert_eq!(ms, 10_000);
@@ -123,7 +123,7 @@ fn juntar_larga_os_mais_antigos_se_nao_cabe() {
     // ~1 MB por pedaço; limite de ~2,3 MB com a margem das caixas: entram os últimos 2.
     let p = pedaco_mp4(150, 7_000, SPS);
     let (mp4, n) = join_segments(&[&p, &p, &p, &p], 2_400_000).unwrap();
-    assert_eq!(n, 2);
+    assert_eq!(n, 2..=3);
     assert!(mp4.len() <= 2_400_000);
     assert_eq!(probe(&mp4).unwrap().1, 300);
     // Nem um cabe.
@@ -141,7 +141,7 @@ fn juntar_so_pedacos_com_a_mesma_configuracao() {
     let b = pedaco_mp4(90, 100, SPS);
     // O jogo mudou de resolução antes de `a`: fica só `a` + `b`.
     let (mp4, n) = join_segments(&[&velho, &a, &b], MAX_CLIP_BYTES).unwrap();
-    assert_eq!(n, 2);
+    assert_eq!(n, 1..=2);
     assert_eq!(probe(&mp4).unwrap().1, 240);
 }
 
@@ -152,7 +152,10 @@ fn juntar_ignora_pedacos_estragados_e_nunca_rebenta() {
     estragado.truncate(estragado.len() / 3);
     let lixo = vec![0xffu8; 64];
     let (mp4, n) = join_segments(&[&lixo, &estragado, &a], MAX_CLIP_BYTES).unwrap();
-    assert_eq!(n, 1);
+    assert_eq!(n, 2..=2);
+    // O último estragado: usa os anteriores e diz quais.
+    let (_, n) = join_segments(&[&a, &a, &estragado], MAX_CLIP_BYTES).unwrap();
+    assert_eq!(n, 0..=1);
     assert_eq!(probe(&mp4).unwrap().1, 150);
     assert_eq!(
         join_segments(&[&lixo], MAX_CLIP_BYTES),
@@ -202,10 +205,10 @@ fn clip_cobre_antes_e_depois_do_momento() {
     let Resultado::Pronto(clip) = &r[0] else {
         panic!("{r:?}")
     };
-    // De 4 s (19 − 15) até 22 s (19 + 3): entram os pedaços que tocam esse intervalo (0–25 s).
-    assert_eq!((clip.de_ms, clip.ate_ms), (0, 25_000));
+    // De 7 s (19 − 12) até 22 s (19 + 3): entram os pedaços que tocam esse intervalo (5–25 s).
+    assert_eq!((clip.de_ms, clip.ate_ms), (5_000, 25_000));
     assert!(clip.duracao_ms() <= crate::MAX_CLIP_MS);
-    assert_eq!(probe(&clip.mp4).unwrap().1, 750);
+    assert_eq!(probe(&clip.mp4).unwrap().1, 600);
     // O mesmo momento (ou outro já coberto) não dá outro clip.
     assert!(!c.pedir(Momento {
         tipo: TipoMomento::MelhorCurva,
@@ -289,7 +292,7 @@ fn flush_fecha_os_pedidos_com_o_que_houver() {
 
 #[test]
 fn gravador_sem_captura_entrega_clips_pela_thread() {
-    let (g, fonte) = Gravador::sem_captura(Perfil::normal());
+    let (g, fonte) = Gravador::sem_captura(Perfil::normal()).unwrap();
     g.momento(Momento {
         tipo: TipoMomento::VoltaRecorde,
         quando_ms: 2_000,
@@ -399,4 +402,57 @@ fn caminho_na_cloud_so_com_uuids() {
     );
     assert!(e_uuid(u));
     assert!(!e_uuid("0b7c6a1e1d2f4c3b9a8e112233445566"));
+}
+
+#[test]
+fn o_pior_caso_de_cada_perfil_cabe_num_clip() {
+    for p in [Perfil::normal(), Perfil::leve()] {
+        let janela = p.antes_ms + p.depois_ms;
+        // Pedaços que uma janela pode tocar (desalinhada com os pedaços).
+        let pedacos = janela.div_ceil(p.segmento_ms) + 1;
+        let ms = pedacos * p.segmento_ms;
+        let bytes = u64::from(p.bitrate) / 8 * ms / 1000;
+        assert!(bytes + 256 * 1024 <= MAX_CLIP_BYTES, "{p:?}: {bytes}");
+        assert!(ms <= crate::MAX_CLIP_MS, "{p:?}");
+        // O anel tem de ter o "antes" quando o pedido se resolve (até um pedaço depois).
+        assert!(p.anel_ms >= janela + p.segmento_ms, "{p:?}");
+        assert!(
+            p.anel_max_bytes >= u64::from(p.bitrate) / 8 * p.anel_ms / 1000,
+            "{p:?}"
+        );
+    }
+}
+
+#[test]
+fn pedido_sem_video_depois_expira_com_o_que_ha() {
+    let mut c = Clipper::new(Perfil::normal());
+    c.push(seg5(0));
+    c.push(seg5(5_000));
+    c.pedir(Momento {
+        tipo: TipoMomento::VoltaRecorde,
+        quando_ms: 9_000,
+    });
+    // O jogo pausou: não chegam pedaços. Antes do prazo, nada; depois, o clip com o que há.
+    assert!(c.expirar(15_000, 10_000).is_empty());
+    let r = c.expirar(22_000, 10_000);
+    assert!(
+        matches!(&r[..], [Resultado::Pronto(clip)] if clip.ate_ms == 10_000),
+        "{r:?}"
+    );
+}
+
+#[test]
+fn clip_diz_os_pedacos_que_usou_mesmo_com_o_ultimo_estragado() {
+    let mut c = Clipper::new(Perfil::normal());
+    c.push(seg5(0));
+    c.push(seg5(5_000));
+    c.pedir(Momento {
+        tipo: TipoMomento::VoltaRecorde,
+        quando_ms: 9_000,
+    });
+    let r = c.push(seg(10_000, 15_000, vec![0xff; 64]));
+    let Resultado::Pronto(clip) = &r[0] else {
+        panic!("{r:?}")
+    };
+    assert_eq!((clip.de_ms, clip.ate_ms), (0, 10_000));
 }

@@ -111,6 +111,12 @@ impl Clipper {
         self.resolver(|_| true)
     }
 
+    /// Fecha, com o vídeo que houver, os pedidos cujo fim (`ate_ms`) passou há mais de
+    /// `espera_ms` sem chegar vídeo que o cubra.
+    pub fn expirar(&mut self, agora_ms: u64, espera_ms: u64) -> Vec<Resultado> {
+        self.resolver(|p| agora_ms >= p.ate_ms.saturating_add(espera_ms))
+    }
+
     /// Esquece o vídeo e os pedidos (clips desligados ou o jogo fechou).
     pub fn clear(&mut self) {
         self.ring.clear();
@@ -133,8 +139,8 @@ impl Clipper {
         }
         let bytes: Vec<&[u8]> = segs.iter().map(|s| s.mp4.as_slice()).collect();
         match join_segments(&bytes, MAX_CLIP_BYTES) {
-            Ok((mp4, n)) => {
-                let usados = &segs[segs.len() - n..];
+            Ok((mp4, usados)) => {
+                let usados = &segs[usados];
                 let de_ms = usados.first().map_or(p.de_ms, |s| s.start_ms);
                 let ate_ms = usados.last().map_or(p.ate_ms, |s| s.end_ms);
                 self.ultimo_ate_ms = Some(ate_ms);

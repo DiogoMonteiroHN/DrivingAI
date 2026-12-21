@@ -113,8 +113,12 @@ fn ler_sem_panico(mp4: &[u8]) -> Result<Pedaco, JoinError> {
 /// `max_bytes`. Se não cabe tudo, larga os pedaços mais antigos (o momento está no fim).
 /// Pedaços que não se leem são ignorados; a configuração que vale é a do último legível.
 ///
-/// Devolve o MP4 e quantos pedaços entraram (os últimos `n`).
-pub fn join_segments(segments: &[&[u8]], max_bytes: u64) -> Result<(Vec<u8>, usize), JoinError> {
+/// Devolve o MP4 e os índices (em `segments`) do primeiro e do último pedaço que entraram
+/// (entram sempre todos os do meio).
+pub fn join_segments(
+    segments: &[&[u8]],
+    max_bytes: u64,
+) -> Result<(Vec<u8>, std::ops::RangeInclusive<usize>), JoinError> {
     let mut lidos: Vec<Option<Pedaco>> = segments.iter().map(|s| ler(s).ok()).collect();
     // A configuração do último pedaço legível manda; os anteriores diferentes saem.
     let ultimo = lidos
@@ -131,6 +135,7 @@ pub fn join_segments(segments: &[&[u8]], max_bytes: u64) -> Result<(Vec<u8>, usi
         inicio -= 1;
     }
     let mut usados: Vec<Pedaco> = lidos.drain(inicio..=ultimo).flatten().collect();
+    let mut primeiro = inicio;
 
     // Limite de tamanho: larga os mais antigos até caber (fica pelo menos o último).
     let orcamento = max_bytes.saturating_sub(MARGEM_CAIXAS);
@@ -139,14 +144,14 @@ pub fn join_segments(segments: &[&[u8]], max_bytes: u64) -> Result<(Vec<u8>, usi
             return Err(JoinError::DemasiadoGrande);
         }
         usados.remove(0);
+        primeiro += 1;
     }
-    let n = usados.len();
 
     let mp4 = escrever(&cfg, &usados)?;
     if mp4.len() as u64 > max_bytes {
         return Err(JoinError::DemasiadoGrande);
     }
-    Ok((mp4, n))
+    Ok((mp4, primeiro..=ultimo))
 }
 
 fn escrever(cfg: &AvcConfig, pedacos: &[Pedaco]) -> Result<Vec<u8>, JoinError> {

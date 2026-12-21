@@ -68,9 +68,9 @@ pub fn tamanho_saida(w: u32, h: u32) -> (u32, u32) {
 /// Modo dos clips (PLANO §4.27, "regras para PCs fracos").
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Modo {
-    /// PC normal ou forte: ≈ 4 Mbit/s, anel de 30 s, todos os momentos.
+    /// PC normal ou forte: ≈ 3,5 Mbit/s, anel de 30 s, todos os momentos.
     Normal,
-    /// PC fraco (o piloto ligou-os à mão): ≈ 2,5 Mbit/s, anel de 15 s, só os momentos
+    /// PC fraco (o piloto ligou-os à mão): ≈ 2,5 Mbit/s, anel de 20 s, só os momentos
     /// principais (volta recorde e desafio semanal).
     Leve,
 }
@@ -97,12 +97,15 @@ impl Perfil {
     pub const fn normal() -> Self {
         Self {
             modo: Modo::Normal,
-            bitrate: 4_000_000,
+            // O PLANO fala em 4–5 Mbit/s; com o limite de 10 MB por clip isso só dava ~20 s
+            // no total e o clip perdia o "antes". A 3,5 Mbit/s, os 4 pedaços que um momento
+            // de 15 s toca (no pior caso 20 s) dão ~8,8 MB. ⚠️ Ver a qualidade no PC.
+            bitrate: 3_500_000,
             segmento_ms: 5_000,
             anel_ms: 30_000,
-            // 30 s a 4 Mbit/s são ~15 MB; folga para picos do débito variável.
+            // 30 s a 3,5 Mbit/s são ~13 MB; folga para picos do débito variável.
             anel_max_bytes: 24 * 1024 * 1024,
-            antes_ms: 15_000,
+            antes_ms: 12_000,
             depois_ms: 3_000,
         }
     }
@@ -112,8 +115,10 @@ impl Perfil {
             modo: Modo::Leve,
             bitrate: 2_500_000,
             segmento_ms: 5_000,
-            anel_ms: 15_000,
-            anel_max_bytes: 8 * 1024 * 1024,
+            // 20 s: o pedido só se resolve quando fecha o pedaço que passa o "depois" (até
+            // 5 s mais tarde), e o "antes" (10 s) tem de continuar no anel.
+            anel_ms: 20_000,
+            anel_max_bytes: 10 * 1024 * 1024,
             antes_ms: 10_000,
             depois_ms: 3_000,
         }

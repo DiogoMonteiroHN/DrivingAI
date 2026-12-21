@@ -2,9 +2,9 @@
 //! Windows. Fora do Windows não há captura ([`Gravador::iniciar`] devolve
 //! [`Erro::SoWindows`]); os testes usam [`Gravador::sem_captura`] e dão-lhe os pedaços.
 
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender};
 use std::thread::JoinHandle;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use crate::clipper::{Clipper, Resultado};
 use crate::ring::Segment;
@@ -83,7 +83,7 @@ impl Gravador {
     pub fn iniciar(perfil: Perfil) -> Result<Self, Erro> {
         #[cfg(windows)]
         {
-            let (mut g, fonte) = Self::sem_captura(perfil);
+            let (mut g, fonte) = Self::sem_captura(perfil)?;
             let captura = crate::windows_capture::Captura::iniciar(perfil, fonte, g.inicio)?;
             g.captura = Some(captura);
             Ok(g)
@@ -96,23 +96,24 @@ impl Gravador {
     }
 
     /// Um gravador sem captura: quem chama entrega os pedaços pela [`FonteSegmentos`].
-    pub fn sem_captura(perfil: Perfil) -> (Self, FonteSegmentos) {
+    pub fn sem_captura(perfil: Perfil) -> Result<(Self, FonteSegmentos), Erro> {
         let (tx, rx_cmd) = mpsc::channel::<Cmd>();
-        let (tx_ev, rx) = mpsc::channel::<Evento>();
+        let (tx_ev, rx) = mpsc::sync_channel::<Evento>(MAX_EVENTOS);
+        let inicio = Instant::now();
         let thread = std::thread::Builder::new()
             .name("clips".into())
-            .spawn(move || correr(Clipper::new(perfil), rx_cmd, tx_ev))
-            .ok();
+            .spawn(move || correr(Clipper::new(perfil), rx_cmd, tx_ev, inicio))
+            .map_err(|e| Erro::Captura(e.to_string()))?;
         let g = Self {
             tx: tx.clone(),
             rx,
-            thread,
-            inicio: Instant::now(),
+            thread: Some(thread),
+            inicio,
             perfil,
             #[cfg(windows)]
             captura: None,
         };
-        (g, FonteSegmentos { tx })
+        Ok((g, FonteSegmentos { tx }))
     }
 
     pub fn perfil(&self) -> Perfil {
@@ -167,12 +168,35 @@ impl Drop for Gravador {
     }
 }
 
-fn correr(mut clipper: Clipper, rx: Receiver<Cmd>, tx: Sender<Evento>) {
-    for cmd in rx {
+/// Eventos por ler guardados (cada clip tem até 10 MB): se a app não os lê, os seguintes
+/// perdem-se em vez de encherem a memória.
+pub const MAX_EVENTOS: usize = 8;
+
+/// Um pedido cujo vídeo de depois do momento não chegou passado este tempo (jogo em pausa,
+/// ecrã parado: o Windows não manda imagens) fecha com o que houver.
+pub const ESPERA_MAX_MS: u64 = 10_000;
+
+fn correr(mut clipper: Clipper, rx: Receiver<Cmd>, tx: SyncSender<Evento>, inicio: Instant) {
+    let enviar = |ev: Evento| {
+        // Cheio: perde-se este evento (a app não está a ler).
+        let _ = tx.try_send(ev);
+    };
+    loop {
+        let cmd = match rx.recv_timeout(Duration::from_secs(1)) {
+            Ok(cmd) => cmd,
+            Err(RecvTimeoutError::Timeout) => {
+                let agora = u64::try_from(inicio.elapsed().as_millis()).unwrap_or(u64::MAX);
+                for r in clipper.expirar(agora, ESPERA_MAX_MS) {
+                    enviar(Evento::Clip(r));
+                }
+                continue;
+            }
+            Err(RecvTimeoutError::Disconnected) => break,
+        };
         match cmd {
             Cmd::Segmento(seg) => {
                 for r in clipper.push(seg) {
-                    let _ = tx.send(Evento::Clip(r));
+                    enviar(Evento::Clip(r));
                 }
             }
             Cmd::Pedido(m) => {
@@ -180,14 +204,14 @@ fn correr(mut clipper: Clipper, rx: Receiver<Cmd>, tx: Sender<Evento>) {
             }
             Cmd::FimCaptura(erro) => {
                 for r in clipper.flush() {
-                    let _ = tx.send(Evento::Clip(r));
+                    enviar(Evento::Clip(r));
                 }
                 clipper.clear();
-                let _ = tx.send(Evento::CapturaParou(erro));
+                enviar(Evento::CapturaParou(erro));
             }
             Cmd::Parar => {
                 for r in clipper.flush() {
-                    let _ = tx.send(Evento::Clip(r));
+                    enviar(Evento::Clip(r));
                 }
                 break;
             }

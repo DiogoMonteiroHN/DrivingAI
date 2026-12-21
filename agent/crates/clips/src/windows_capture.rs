@@ -11,11 +11,13 @@
 //!
 //! ⚠️ Por verificar no PC (não há Windows nesta sessão): que a troca de pedaços não perde
 //! imagens; o custo em FPS; jogos em ecrã inteiro exclusivo (a captura pode sair preta: usar
-//! "janela sem bordas"); o formato do MP4 que o Windows escreve (lido pelo `join`).
+//! "janela sem bordas"); o formato do MP4 que o Windows escreve (lido pelo `join`); se a
+//! preparação do codificador pede imagens antes de começar (a thread que prepara ficaria à
+//! espera e não haveria clips, mas a captura e o jogo não param); a superfície da captura
+//! enviada sem cópia (ver `Pedaco::enviar`).
 
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
 use std::sync::{Arc, Mutex};
-use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use windows::Foundation::{TimeSpan, TypedEventHandler};
@@ -31,9 +33,12 @@ use windows::Media::Transcoding::MediaTranscoder;
 use windows::Storage::Streams::{DataReader, IRandomAccessStream, InMemoryRandomAccessStream};
 use windows::System::Threading::{ThreadPool, WorkItemHandler, WorkItemOptions, WorkItemPriority};
 use windows::core::Interface;
-use windows_capture::capture::{CaptureControl, Context, GraphicsCaptureApiHandler};
+use windows_capture::capture::{
+    CaptureControl, Context, GraphicsCaptureApiError, GraphicsCaptureApiHandler,
+};
 use windows_capture::d3d11::SendDirectX;
 use windows_capture::frame::Frame;
+use windows_capture::graphics_capture_api;
 use windows_capture::graphics_capture_api::InternalCaptureControl;
 use windows_capture::settings::{
     ColorFormat, CursorCaptureSettings, DirtyRegionSettings, DrawBorderSettings,
@@ -65,9 +70,32 @@ impl From<windows::core::Error> for ErroCaptura {
     }
 }
 
-/// A captura a correr (numa thread do `windows-capture`).
+/// Quantos pedaços podem esperar pelo fecho. Se o Windows encravar a fechar, os seguintes
+/// perdem-se (em vez de se juntarem codificadores abertos sem fim).
+const MAX_POR_FECHAR: usize = 3;
+/// Quanto tempo se espera que o Windows acabe de escrever um pedaço.
+const PRAZO_FECHO: Duration = Duration::from_secs(10);
+/// Imagens à espera do codificador; se ele se atrasar (codificador de software num PC
+/// fraco), as seguintes deitam-se fora em vez de se acumularem.
+const MAX_IMAGENS_A_ESPERA: usize = 4;
+/// Uma janela que muda de tamanho só ganha codificador novo depois de ficar quieta este
+/// tempo (arrastar a borda não cria dezenas de codificadores).
+const TAMANHO_ESTAVEL: Duration = Duration::from_secs(1);
+/// Abaixo disto (janela minimizada ou minúscula) não se grava.
+const MIN_LARGURA: u32 = 640;
+const MIN_ALTURA: u32 = 360;
+
+/// O que a thread de fecho recebe, por ordem: pedaços a fechar e, no fim, o aviso de que a
+/// captura acabou (depois do último pedaço, para ele ainda entrar nos clips).
+enum Fecho {
+    Pedaco(Pedaco),
+    Fim(Option<String>),
+}
+
+/// A captura a correr (numa thread do `windows-capture`) e a thread que fecha os pedaços.
 pub(crate) struct Captura {
     control: CaptureControl<Handler, ErroCaptura>,
+    fecho_acabou: Receiver<()>,
 }
 
 impl Captura {
@@ -77,27 +105,67 @@ impl Captura {
         inicio: Instant,
     ) -> Result<Self, Erro> {
         let janela = janela_do_jogo()?;
-        let settings = Settings::new(
-            janela,
-            CursorCaptureSettings::WithoutCursor,
-            DrawBorderSettings::WithoutBorder,
-            SecondaryWindowSettings::Default,
-            MinimumUpdateIntervalSettings::Custom(Duration::from_millis(1000 / u64::from(FPS))),
-            DirtyRegionSettings::Default,
-            ColorFormat::Bgra8,
-            Flags {
-                perfil,
-                fonte,
-                inicio,
-            },
-        );
+        let (fechar, rx_fechar) = mpsc::sync_channel::<Fecho>(MAX_POR_FECHAR);
+        let (tx_acabou, fecho_acabou) = mpsc::channel::<()>();
+        std::thread::Builder::new()
+            .name("clips-fechar".into())
+            .spawn(move || {
+                // Acaba quando a captura larga o seu lado do canal.
+                for f in rx_fechar {
+                    match f {
+                        Fecho::Pedaco(p) => {
+                            if let Some(seg) = p.acabar() {
+                                fonte.enviar(seg);
+                            }
+                        }
+                        Fecho::Fim(erro) => fonte.fim(erro),
+                    }
+                }
+                let _ = tx_acabou.send(());
+            })
+            .map_err(|e| Erro::Captura(e.to_string()))?;
+        let settings = |borda| {
+            Settings::new(
+                janela,
+                CursorCaptureSettings::WithoutCursor,
+                borda,
+                SecondaryWindowSettings::Default,
+                // A cadência (30 imagens/s) é do `Ritmo`: pedir um intervalo mínimo ao
+                // Windows falha nas versões sem essa opção.
+                MinimumUpdateIntervalSettings::Default,
+                DirtyRegionSettings::Default,
+                ColorFormat::Bgra8,
+                Flags {
+                    perfil,
+                    fechar: fechar.clone(),
+                    inicio,
+                },
+            )
+        };
+        // Sem a moldura amarela quando o Windows deixa; senão, com ela (a captura é igual).
         let control =
-            Handler::start_free_threaded(settings).map_err(|e| Erro::Captura(e.to_string()))?;
-        Ok(Self { control })
+            match Handler::start_free_threaded(settings(DrawBorderSettings::WithoutBorder)) {
+                Ok(c) => Ok(c),
+                Err(GraphicsCaptureApiError::GraphicsCaptureApiError(
+                    graphics_capture_api::Error::BorderConfigUnsupported,
+                )) => Handler::start_free_threaded(settings(DrawBorderSettings::Default)),
+                Err(e) => Err(e),
+            }
+            .map_err(|e| Erro::Captura(e.to_string()))?;
+        Ok(Self {
+            control,
+            fecho_acabou,
+        })
     }
 
+    /// Pára a captura e espera (com prazo) que o último pedaço chegue ao anel.
     pub(crate) fn parar(self) {
+        // Pára a thread da captura; o `Drop` do `Handler` manda o pedaço atual e o fim para
+        // a thread de fecho, que acaba quando os despachar.
         let _ = self.control.stop();
+        let _ = self
+            .fecho_acabou
+            .recv_timeout(PRAZO_FECHO + Duration::from_secs(2));
     }
 }
 
@@ -117,22 +185,27 @@ fn janela_do_jogo() -> Result<Window, Erro> {
 
 pub(crate) struct Flags {
     perfil: Perfil,
-    fonte: FonteSegmentos,
+    fechar: SyncSender<Fecho>,
     inicio: Instant,
 }
 
 pub(crate) struct Handler {
     perfil: Perfil,
-    fonte: FonteSegmentos,
     inicio: Instant,
     ritmo: Ritmo,
     atual: Option<Pedaco>,
-    /// Pedidos de codificadores novos (tamanho de entrada) à thread que os prepara.
+    /// Pedidos de codificadores novos (tamanho de entrada) à thread que os prepara. A
+    /// captura nunca cria um codificador ela própria (podia ficar à espera do Windows).
     preparar: Sender<(u32, u32)>,
     preparados: Receiver<Result<Pedaco, ErroCaptura>>,
-    /// Codificadores a fechar (o fecho espera pelo Windows; não pode parar a captura).
-    fechar: Sender<Pedaco>,
-    parou: bool,
+    /// Tamanho do codificador pedido e ainda não recebido.
+    a_preparar: Option<(u32, u32)>,
+    /// O preparado já recebido (para a próxima troca).
+    seguinte: Option<Pedaco>,
+    /// Último tamanho visto e desde quando.
+    tamanho: Option<((u32, u32), Duration)>,
+    fechar: SyncSender<Fecho>,
+    fim_enviado: bool,
 }
 
 impl GraphicsCaptureApiHandler for Handler {
@@ -142,7 +215,7 @@ impl GraphicsCaptureApiHandler for Handler {
     fn new(ctx: Context<Self::Flags>) -> Result<Self, Self::Error> {
         let Flags {
             perfil,
-            fonte,
+            fechar,
             inicio,
         } = ctx.flags;
         let (preparar, rx_prep) = mpsc::channel::<(u32, u32)>();
@@ -157,28 +230,18 @@ impl GraphicsCaptureApiHandler for Handler {
                 }
             })
             .map_err(|e| ErroCaptura(e.to_string()))?;
-        let (fechar, rx_fechar) = mpsc::channel::<Pedaco>();
-        let fonte_fecho = fonte.clone();
-        std::thread::Builder::new()
-            .name("clips-fechar".into())
-            .spawn(move || {
-                for p in rx_fechar {
-                    if let Some(seg) = p.acabar() {
-                        fonte_fecho.enviar(seg);
-                    }
-                }
-            })
-            .map_err(|e| ErroCaptura(e.to_string()))?;
         Ok(Self {
             perfil,
-            fonte,
             inicio,
             ritmo: Ritmo::new(FPS),
             atual: None,
             preparar,
             preparados,
+            a_preparar: None,
+            seguinte: None,
+            tamanho: None,
             fechar,
-            parou: false,
+            fim_enviado: false,
         })
     }
 
@@ -187,63 +250,114 @@ impl GraphicsCaptureApiHandler for Handler {
         frame: &mut Frame,
         control: InternalCaptureControl,
     ) -> Result<(), Self::Error> {
-        if self.parou {
+        if self.fim_enviado {
             return Ok(());
         }
         if let Err(e) = self.imagem(frame) {
             // Um erro do codificador pára os clips desta sessão (o resto da app continua).
-            self.parou = true;
-            if let Some(p) = self.atual.take() {
-                let _ = self.fechar.send(p);
-            }
-            self.fonte.fim(Some(e.0));
+            self.terminar(Some(e.0));
             control.stop();
         }
         Ok(())
     }
 
     fn on_closed(&mut self) -> Result<(), Self::Error> {
-        if let Some(p) = self.atual.take() {
-            let _ = self.fechar.send(p);
-        }
-        self.fonte.fim(None);
+        self.terminar(None);
         Ok(())
     }
 }
 
+impl Drop for Handler {
+    fn drop(&mut self) {
+        self.terminar(None);
+    }
+}
+
 impl Handler {
+    /// Manda o pedaço atual e o fim para a thread de fecho (uma vez só).
+    fn terminar(&mut self, erro: Option<String>) {
+        if self.fim_enviado {
+            return;
+        }
+        self.fim_enviado = true;
+        self.fechar_atual();
+        self.seguinte = None;
+        if let Err(mpsc::TrySendError::Full(Fecho::Fim(erro))) =
+            self.fechar.try_send(Fecho::Fim(erro))
+        {
+            // A thread de fecho está encravada: o aviso vai mesmo assim (fora de ordem).
+            std::thread::spawn({
+                let fechar = self.fechar.clone();
+                move || {
+                    let _ = fechar.send(Fecho::Fim(erro));
+                }
+            });
+        }
+    }
+
+    fn fechar_atual(&mut self) {
+        if let Some(p) = self.atual.take() {
+            // Fila cheia (o Windows encravou a fechar): este pedaço perde-se.
+            let _ = self.fechar.try_send(Fecho::Pedaco(p));
+        }
+    }
+
     fn imagem(&mut self, frame: &Frame) -> Result<(), ErroCaptura> {
         let agora = self.inicio.elapsed();
+        // Codificadores preparados entretanto (os de outro tamanho deitam-se fora).
+        while let Ok(r) = self.preparados.try_recv() {
+            let p = r?;
+            if self.a_preparar == Some(p.entrada) {
+                self.a_preparar = None;
+                self.seguinte = Some(p);
+            }
+        }
         if !self
             .ritmo
             .deixa(u64::try_from(agora.as_micros()).unwrap_or(u64::MAX))
         {
             return Ok(());
         }
-        let (w, h) = (frame.width() & !1, frame.height() & !1);
-        if w < 2 || h < 2 {
+        let (w, h) = (frame.width(), frame.height());
+        if w < MIN_LARGURA || h < MIN_ALTURA {
+            // Minimizada: fecha o pedaço e espera que volte.
+            self.fechar_atual();
             return Ok(());
         }
-        let trocar = self.atual.as_ref().is_none_or(|p| {
-            p.entrada != (w, h)
-                || p.duracao(agora) >= Duration::from_millis(self.perfil.segmento_ms)
-        });
-        if trocar {
-            if let Some(p) = self.atual.take() {
-                let _ = self.fechar.send(p);
-            }
-            // O preparado, se for do tamanho certo; senão, um novo já (só na primeira vez
-            // ou quando a janela muda de tamanho).
-            let pronto = match self.preparados.try_recv() {
-                Ok(Ok(p)) if p.entrada == (w, h) => Some(p),
-                _ => None,
-            };
-            let p = match pronto {
-                Some(p) => p,
-                None => Pedaco::novo(self.perfil, w, h)?,
-            };
-            self.atual = Some(p);
+        match self.tamanho {
+            Some((t, _)) if t == (w, h) => {}
+            // A primeira imagem conta logo como estável; uma mudança espera.
+            None => self.tamanho = Some(((w, h), agora.saturating_sub(TAMANHO_ESTAVEL))),
+            Some(_) => self.tamanho = Some(((w, h), agora)),
+        }
+        let estavel = self
+            .tamanho
+            .is_some_and(|(_, desde)| agora.saturating_sub(desde) >= TAMANHO_ESTAVEL);
+        if self.atual.as_ref().is_some_and(|p| p.entrada != (w, h)) {
+            self.fechar_atual();
+        }
+        if self.seguinte.as_ref().is_some_and(|p| p.entrada != (w, h)) {
+            self.seguinte = None;
+        }
+        // Há sempre um codificador a ser preparado para a próxima troca.
+        if estavel && self.seguinte.is_none() && self.a_preparar != Some((w, h)) {
+            self.a_preparar = Some((w, h));
             let _ = self.preparar.send((w, h));
+        }
+        let trocar = self
+            .atual
+            .as_ref()
+            .is_none_or(|p| p.duracao(agora) >= Duration::from_millis(self.perfil.segmento_ms));
+        if trocar {
+            if let Some(p) = self.seguinte.take() {
+                self.fechar_atual();
+                self.atual = Some(p);
+            } else if self.atual.is_some() {
+                // O seguinte ainda não está pronto: o pedaço atual estica um pouco.
+            } else {
+                // Ainda sem codificador (a arrancar ou a janela mudou): esta imagem perde-se.
+                return Ok(());
+            }
         }
         if let Some(p) = self.atual.as_mut() {
             p.enviar(frame, agora)?;
@@ -255,11 +369,13 @@ impl Handler {
 /// Um codificador que escreve um pedaço MP4 em memória.
 struct Pedaco {
     entrada: (u32, u32),
-    tx: Sender<Amostra>,
+    /// `None` depois de fechado (largar o canal é o fim do vídeo para o codificador).
+    tx: Option<SyncSender<Amostra>>,
     stream: InMemoryRandomAccessStream,
     mss: MediaStreamSource,
     tokens: (i64, i64),
-    transcode: Option<JoinHandle<windows::core::Result<()>>>,
+    /// Recebe o resultado da codificação quando acaba.
+    transcode: Receiver<bool>,
     /// Primeiro e último instante enviados (relógio do gravador) e o carimbo do Windows da
     /// primeira imagem.
     primeiro: Option<(Duration, TimeSpan)>,
@@ -295,7 +411,7 @@ impl Pedaco {
             }
             Ok(())
         }))?;
-        let (tx, rx) = mpsc::channel::<Amostra>();
+        let (tx, rx) = mpsc::sync_channel::<Amostra>(MAX_IMAGENS_A_ESPERA);
         let rx = Arc::new(Mutex::new(rx));
         let requested = mss.SampleRequested(&TypedEventHandler::<
             MediaStreamSource,
@@ -341,21 +457,22 @@ impl Pedaco {
                 preparado.FailureReason()?
             )));
         }
-        let transcode = std::thread::Builder::new()
+        let (tx_fim, transcode) = mpsc::channel::<bool>();
+        std::thread::Builder::new()
             .name("clips-codificar".into())
             .spawn(move || {
-                let r = preparado.TranscodeAsync()?.join();
+                let ok = preparado.TranscodeAsync().and_then(|a| a.join()).is_ok();
                 drop(transcoder);
-                r
+                let _ = tx_fim.send(ok);
             })
             .map_err(|e| ErroCaptura(e.to_string()))?;
         Ok(Self {
             entrada: (w, h),
-            tx,
+            tx: Some(tx),
             stream,
             mss,
             tokens: (starting, requested),
-            transcode: Some(transcode),
+            transcode,
             primeiro: None,
             ultimo: Duration::ZERO,
         })
@@ -373,18 +490,26 @@ impl Pedaco {
             Duration: (carimbo.Duration - t0.Duration).max(0),
         };
         self.ultimo = agora;
-        self.tx
-            .send(Some((SendDirectX::new(frame.as_raw_surface().clone()), t)))
-            .map_err(|_| ErroCaptura("o codificador parou".into()))
+        let Some(tx) = self.tx.as_ref() else {
+            return Ok(());
+        };
+        // ⚠️ A superfície é a da captura, sem cópia (como o codificador do próprio
+        // `windows-capture`): se o codificador se atrasar, o Windows pode já ter escrito a
+        // imagem seguinte nela. Ver no PC se aparecem imagens repetidas ou rasgadas.
+        match tx.try_send(Some((SendDirectX::new(frame.as_raw_surface().clone()), t))) {
+            Ok(()) | Err(mpsc::TrySendError::Full(_)) => Ok(()),
+            Err(mpsc::TrySendError::Disconnected(_)) => {
+                Err(ErroCaptura("o codificador parou".into()))
+            }
+        }
     }
 
     /// Fecha o pedaço e devolve-o (`None` se não teve imagens ou o Windows falhou).
     fn acabar(mut self) -> Option<Segment> {
-        let _ = self.tx.send(None);
-        let ok = self
-            .transcode
-            .take()
-            .is_some_and(|t| matches!(t.join(), Ok(Ok(()))));
+        // Largar o canal: o codificador recebe as imagens que faltam e depois o fim.
+        drop(self.tx.take());
+        // Com prazo: se o Windows encravar, o pedaço perde-se (a thread fica para trás).
+        let ok = self.transcode.recv_timeout(PRAZO_FECHO).unwrap_or(false);
         let _ = self.mss.RemoveStarting(self.tokens.0);
         let _ = self.mss.RemoveSampleRequested(self.tokens.1);
         let (t0, _) = self.primeiro?;
