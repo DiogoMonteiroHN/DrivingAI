@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { FUSO, hasLocale, HTML_LANG, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
+import { quarto } from "@/lib/estilo";
 import { carregarEstilo, type DadosEstilo, MAX_VOLTAS_ESTILO } from "@/lib/estilo-dados";
 import { rotuloPista } from "@/lib/pistas";
 import { segundosSemSinal, tempoVolta } from "@/lib/tempos";
@@ -142,7 +143,48 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
             {dados.alvos.length > 30 && <p className="text-sm text-texto-3">{troca(t.alvoMais, { n: dados.alvos.length })}</p>}
             <p className="text-sm text-texto-3">{t.notaAlvo}</p>
           </Cartao>
-          <p className="text-sm text-texto-3">{t.outrosPilotos}</p>
+          <Cartao titulo={t.parecidosTitulo} idTitulo="estilo-parecidos">
+            {dados.parecidos === null ? <p role="alert">{t.parecidosErro}</p>
+              : !dados.nivel ? <p className="text-texto-2">{t.parecidosSemLicenca}</p>
+              : dados.parecidos.length === 0 ? <p className="text-texto-2">{t.parecidosNenhuma}</p> : (
+                <>
+                  <p className="text-texto-2">{troca(t.parecidosTexto, { nivel: niveis[dados.nivel] ?? dados.nivel })}</p>
+                  <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="estilo-parecidos">
+                    <table className="w-full text-left tabular-nums">
+                      <caption className="sr-only">{t.parecidosTitulo}</caption>
+                      <thead>
+                        <tr className="border-b border-linha-forte text-sm text-texto-3">
+                          <th scope="col" className="p-2">{t.pista}</th>
+                          <th scope="col" className="p-2 text-right">{t.melhor}</th>
+                          <th scope="col" className="p-2">{t.parecidosGrupo}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {dados.parecidos.map((p) => (
+                          <tr key={`${p.jogo}|${p.pista}|${p.condicao}`} className="border-b border-linha">
+                            <th scope="row" className="p-2 font-normal">
+                              {[rotuloPista(p.pista, d.conta.sessoes.pistaId, lang, p.jogo), condicoes[p.condicao] ?? p.condicao].join(" · ")}
+                            </th>
+                            <td className="p-2 text-right font-titulo">{tempoVolta(p.minhaMelhorMs, sep)}</td>
+                            <td className="p-2">
+                              {p.medianaMs === null || p.p25Ms === null || p.p75Ms === null || p.pilotos === null
+                                ? <span className="text-texto-3">{t.parecidosPoucos}</span>
+                                : <>
+                                  {troca(t.parecidosValor, {
+                                    mediana: tempoVolta(p.medianaMs, sep), q1: tempoVolta(p.p25Ms, sep), q3: tempoVolta(p.p75Ms, sep), n: p.pilotos,
+                                  })}
+                                  <span className="block text-sm text-texto-3">{t[`parecidosQuarto${quarto(p)}`]}</span>
+                                </>}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            <p className="text-sm text-texto-3">{t.notaParecidos}</p>
+          </Cartao>
         </>
       )}
     </div>

@@ -287,3 +287,47 @@ export function pneusEstilo(sessoes: SessaoPneus[]): LinhaPneus[] {
   }
   return out.sort((a, b) => b.quando.localeCompare(a.quando)).slice(0, MAX_LINHAS_PNEUS);
 }
+
+/** Uma linha de `comparar_pilotos_parecidos()` (só agregados; os do grupo a null com menos de
+ *  20 pilotos). */
+export type LinhaParecidos = {
+  jogo: string; pista: string; condicao: string; nivel: string; minhaMelhorMs: number;
+  pilotos: number | null; medianaMs: number | null; p25Ms: number | null; p75Ms: number | null;
+};
+
+/** Em que quarto do grupo fica a melhor volta do piloto (1 = o quarto mais rápido), pelos
+ *  quartis do grupo; null sem grupo. A função da base de dados não dá a posição exata (deixava
+ *  reconstruir os tempos dos outros mudando a própria volta). */
+export function quarto(l: LinhaParecidos): 1 | 2 | 3 | 4 | null {
+  if (l.p25Ms === null || l.medianaMs === null || l.p75Ms === null) return null;
+  return l.minhaMelhorMs <= l.p25Ms ? 1 : l.minhaMelhorMs <= l.medianaMs ? 2 : l.minhaMelhorMs <= l.p75Ms ? 3 : 4;
+}
+
+/** Mínimo de pilotos no grupo (o mesmo da função da base de dados). */
+export const MIN_PILOTOS_PARECIDOS = 20;
+
+/** Lê o que a função devolve, sem confiar: uma linha estranha sai; um grupo com menos de 20
+ *  ou com algum agregado em falta fica sem agregados (nunca meio grupo). */
+export function lerParecidos(data: unknown): LinhaParecidos[] {
+  if (!Array.isArray(data)) return [];
+  const tempo = (x: unknown) => (typeof x === "number" && Number.isInteger(x) && x > 0 && x <= 3_600_000 ? x : null);
+  const texto = (x: unknown) => (typeof x === "string" && x.length > 0 && x.length <= 60 ? x : null);
+  const out: LinhaParecidos[] = [];
+  for (const r of data) {
+    if (!r || typeof r !== "object") continue;
+    const o = r as Record<string, unknown>;
+    const jogo = texto(o.jogo), pista = texto(o.pista), condicao = texto(o.condicao), nivel = texto(o.nivel);
+    const minha = tempo(o.minha_melhor_ms);
+    if (!jogo || !pista || !condicao || !nivel || minha === null) continue;
+    const n = typeof o.pilotos === "number" && Number.isInteger(o.pilotos) && o.pilotos >= MIN_PILOTOS_PARECIDOS ? o.pilotos : null;
+    const med = tempo(o.mediana_ms), q1 = tempo(o.p25_ms), q3 = tempo(o.p75_ms);
+    // Quartis por ordem (q1 ≤ mediana ≤ q3); senão o grupo não se mostra.
+    const completo = n !== null && med !== null && q1 !== null && q3 !== null && q1 <= med && med <= q3;
+    out.push({
+      jogo, pista, condicao, nivel, minhaMelhorMs: minha,
+      pilotos: completo ? n : null, medianaMs: completo ? med : null, p25Ms: completo ? q1 : null,
+      p75Ms: completo ? q3 : null,
+    });
+  }
+  return out;
+}
