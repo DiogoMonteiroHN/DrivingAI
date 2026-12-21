@@ -108,7 +108,14 @@
       "nota": "An unlinked PC stops being able to send data within an hour at most.",
       "verPcs": "See my PCs",
       "desligarEste": "Unlink the PC linked on {data}",
-      "erroLista": "Couldn't show your PCs. Try again."
+      "erroLista": "Couldn't show your PCs. Try again.",
+      "app": {
+        "titulo": "The LapsMate app for Windows",
+        "descarregar": "Download",
+        "versao": "Version {versao}, for Windows 11.",
+        "emPreparacao": "Coming soon: the first version hasn't been released yet.",
+        "nota": "Once installed, open the app and link it to your account with the code it shows."
+      }
     },
     "sessoes": {
       "titulo": "My sessions",
@@ -363,6 +370,24 @@
         "fechou": "Lap closed.",
         "ver": "See in the library",
         "volta": "Lap {n}"
+      },
+      "recomendado": {
+        "titulo": "Recommended setup from the library",
+        "texto": "Your engineer looks in the library for other drivers' setups for this track, car and conditions (and for qualifying or race, if the session says so). Setups from drivers at your level, and ones made with a similar track temperature, come first.",
+        "recomendado": "Recommended",
+        "alternativa": "Alternative",
+        "porque": "Why:",
+        "motivoBase": "same track, car and conditions",
+        "motivoNivel": "driver at your level ({nivel})",
+        "motivoTemperatura": "track at {t} °C, close to yours",
+        "motivoAvaliacao": "average rating {media} from {n} drivers",
+        "motivoAvaliacao1": "rating {media} from 1 driver",
+        "vazio": "No setups from other drivers in the library for this track, car and conditions yet.",
+        "semCondicao": "This session has no track conditions (dry or wet), so your engineer doesn't recommend a setup from the library.",
+        "verBiblioteca": "Open the setup library",
+        "nota": "Lap times and temperatures come from each driver's app and aren't verified yet. Try the setup in practice before using it in a race.",
+        "motivoTemperaturaPiloto": "track at {t} °C (entered by the driver), close to yours",
+        "porVerificar": "Not yet checked against the game's rules."
       }
     },
     "nav": {
@@ -652,7 +677,9 @@
           "aprende": "How you adapt to low grip."
         }
       },
-      "nota": "Based on your last 100 sessions with laps sent by the app (a programme done in an older session goes back to not done). Only valid, fully measured laps with the game's official time count; in and out laps don't. The ideal lap comes from the session's mini-sector grid. \"In the works\" programmes can't be checked from session data yet. Braking, the setup A/B test and the wet track can only be checked when the app sends the braking points, setup or consumption of each lap (consumption, for now, only in F1 25)."
+      "nota": "Based on your last 100 sessions with laps sent by the app (a programme done in an older session goes back to not done). Only valid, fully measured laps with the game's official time count; in and out laps don't. The ideal lap comes from the session's mini-sector grid. \"In the works\" programmes can't be checked from session data yet. Braking, the setup A/B test and the wet track can only be checked when the app sends the braking points, setup or consumption of each lap (consumption, for now, only in F1 25).",
+      "pontosDados": "You earned {n} licence points with this programme.",
+      "notaPontos": "Each programme gives {n} licence points, once only: doing it again gives no more. The points are added when the app sends the end of a session (usually the one where you did it) and stay in your licence history, even if the programme goes back to not done."
     },
     "aceitarTermos": {
       "titulo": "Terms and Privacy",
@@ -1576,7 +1603,12 @@
       "jogo": "Game",
       "carro": "Car"
     },
-    "verVoltas": "Laps open to study"
+    "verVoltas": "Laps open to study",
+    "meuNivel": "Only drivers at my level",
+    "meuNivelNota": "Showing setups from drivers with the {nivel} licence, like yours. Only authors who show their licence on their public page are included.",
+    "meuNivelSemConta": "To see setups from drivers at your level, sign in.",
+    "meuNivelEntrar": "Sign in",
+    "meuNivelSemLicenca": "You don't have a licence yet, so this filter doesn't apply. Your licence appears after your first sessions."
   },
   "publico": {
     "naoVerificado": "Times sent by each driver's app; they aren't verified yet.",

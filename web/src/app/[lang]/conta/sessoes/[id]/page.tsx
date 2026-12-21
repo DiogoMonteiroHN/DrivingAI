@@ -24,6 +24,7 @@ import { Debrief } from "./debrief";
 import { lerDebrief } from "@/lib/debrief-dados";
 import { lerResultado } from "@/lib/setup-ia";
 import { SetupIa } from "./setup-ia";
+import { SetupRecomendado } from "./recomendado";
 
 type Volta = {
   id: string;
@@ -198,6 +199,12 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
             sep={sep}
           />
         </Cartao>
+        {/* Setup da biblioteca recomendado pelo engenheiro (2.8): à parte, como os pedais. */}
+        <Suspense fallback={null}>
+          <SetupRecomendado supabase={conta.supabase} sessao={id} jogo={s.jogo} pista={s.pista} condicoes={s.condicoes}
+            lang={lang} sep={sep} t={t.recomendado} ver={d.biblioteca.ver} semTempo={d.biblioteca.semTempo}
+            niveis={d.conta.licenca.niveis as Record<string, string>} />
+        </Suspense>
         <p className="text-sm text-texto-3">{t.notaDetalhe}</p>
       </div>
     </>

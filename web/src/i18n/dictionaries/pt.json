@@ -108,7 +108,14 @@
       "nota": "Um PC desligado da conta deixa de conseguir enviar dados em, no máximo, uma hora.",
       "verPcs": "Ver os meus PCs",
       "desligarEste": "Desligar da conta o PC ligado a {data}",
-      "erroLista": "Não foi possível mostrar os teus PCs. Tenta outra vez."
+      "erroLista": "Não foi possível mostrar os teus PCs. Tenta outra vez.",
+      "app": {
+        "titulo": "A app LapsMate para Windows",
+        "descarregar": "Descarregar",
+        "versao": "Versão {versao}, para Windows 11.",
+        "emPreparacao": "Em preparação: a primeira versão ainda não foi publicada.",
+        "nota": "Depois de instalar, abre a app e liga-a à tua conta com o código que aparece na app."
+      }
     },
     "sessoes": {
       "titulo": "As minhas sessões",
@@ -363,6 +370,24 @@
         "fechou": "Volta fechada.",
         "ver": "Ver na biblioteca",
         "volta": "Volta {n}"
+      },
+      "recomendado": {
+        "titulo": "Setup da biblioteca recomendado",
+        "texto": "O engenheiro procura na biblioteca setups de outros pilotos para esta pista, carro e condição (e para qualificação ou corrida, se a sessão o disser). Põe primeiro os de pilotos do teu nível e os feitos com a pista a uma temperatura parecida.",
+        "recomendado": "Recomendado",
+        "alternativa": "Alternativa",
+        "porque": "Porquê:",
+        "motivoBase": "mesma pista, carro e condição",
+        "motivoNivel": "piloto do teu nível ({nivel})",
+        "motivoTemperatura": "pista a {t} °C, perto da tua",
+        "motivoAvaliacao": "nota média {media} de {n} pilotos",
+        "motivoAvaliacao1": "nota {media} de 1 piloto",
+        "vazio": "Ainda não há setups de outros pilotos na biblioteca para esta pista, carro e condição.",
+        "semCondicao": "Esta sessão não tem a condição da pista (seco ou chuva), por isso o engenheiro não recomenda nenhum setup da biblioteca.",
+        "verBiblioteca": "Ver a biblioteca de setups",
+        "nota": "Os tempos e as temperaturas vêm da app de cada piloto e ainda não são verificados. Experimenta o setup num treino antes de o usar numa corrida.",
+        "motivoTemperaturaPiloto": "pista a {t} °C (indicada pelo piloto), perto da tua",
+        "porVerificar": "Ainda não conferido com as regras do jogo."
       }
     },
     "nav": {
@@ -652,7 +677,9 @@
           "aprende": "Como te adaptas a pouca aderência."
         }
       },
-      "nota": "Contam as tuas últimas 100 sessões com voltas enviadas pela app (um programa feito numa sessão mais antiga volta a ficar por fazer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída das boxes não contam. A volta ideal é a da grelha de microssetores da sessão. Os programas \"em preparação\" ainda não podem ser verificados com os dados das sessões. A travagem, o setup A/B e a chuva só se podem verificar quando a app envia os pontos de travagem, o setup ou o consumo de cada volta (o consumo, hoje, só no F1 25)."
+      "nota": "Contam as tuas últimas 100 sessões com voltas enviadas pela app (um programa feito numa sessão mais antiga volta a ficar por fazer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída das boxes não contam. A volta ideal é a da grelha de microssetores da sessão. Os programas \"em preparação\" ainda não podem ser verificados com os dados das sessões. A travagem, o setup A/B e a chuva só se podem verificar quando a app envia os pontos de travagem, o setup ou o consumo de cada volta (o consumo, hoje, só no F1 25).",
+      "pontosDados": "Ganhaste {n} pontos para a licença com este programa.",
+      "notaPontos": "Cada programa dá {n} pontos para a licença, uma só vez: fazê-lo outra vez não dá mais. Os pontos entram quando a app envia o fim de uma sessão (normalmente, a mesma em que o fizeste) e ficam no histórico da licença, mesmo que o programa volte a ficar por fazer."
     },
     "aceitarTermos": {
       "titulo": "Termos e Privacidade",
@@ -1576,7 +1603,12 @@
       "jogo": "Jogo",
       "carro": "Carro"
     },
-    "verVoltas": "Voltas abertas para estudar"
+    "verVoltas": "Voltas abertas para estudar",
+    "meuNivel": "Só de pilotos do meu nível",
+    "meuNivelNota": "A mostrar setups de pilotos com a licença {nivel}, como a tua. Só entram autores que mostram a licença na página pública.",
+    "meuNivelSemConta": "Para ver setups de pilotos do teu nível, entra na tua conta.",
+    "meuNivelEntrar": "Entrar",
+    "meuNivelSemLicenca": "Ainda não tens licença, por isso este filtro não se aplica. A licença aparece depois das primeiras sessões."
   },
   "publico": {
     "naoVerificado": "Tempos enviados pela app de cada piloto; ainda não são verificados.",
