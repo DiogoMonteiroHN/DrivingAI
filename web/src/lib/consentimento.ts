@@ -1,0 +1,86 @@
+// 4.2 Cookies e pixels: nenhum pixel de publicidade ou de medição carrega sem consentimento
+// explícito. Desligados por omissão: só existem se o Diogo puser os ids nas variáveis de
+// ambiente (META_PIXEL_ID, GOOGLE_TAG_ID); sem ids, não há banner nem pixels.
+// Lógica sem Next para poder ser testada em Node.
+
+export const COOKIE_CONSENTIMENTO = "lapsmate-consentimento";
+/** Muda quando mudarem os fornecedores ou as finalidades: a escolha antiga deixa de valer. */
+export const VERSAO_CONSENTIMENTO = 1;
+/** A escolha vale 6 meses; depois volta a perguntar-se. */
+export const VALIDADE_CONSENTIMENTO_S = 60 * 60 * 24 * 182;
+
+export type Escolha = "aceito" | "recusado";
+export type IdsPixeis = { meta: string | null; google: string | null };
+
+export function valorConsentimento(e: Escolha): string {
+  return `${VERSAO_CONSENTIMENTO}:${e}`;
+}
+
+/** Escolha guardada (só a da versão atual conta; qualquer outra coisa = ainda não escolheu). */
+export function lerConsentimento(v: string | undefined | null): Escolha | null {
+  if (v === `${VERSAO_CONSENTIMENTO}:aceito`) return "aceito";
+  if (v === `${VERSAO_CONSENTIMENTO}:recusado`) return "recusado";
+  return null;
+}
+
+/** Ids dos pixels a partir do ambiente; um id com forma errada fica desligado. */
+export function idsPixeis(env: (k: string) => string | undefined): IdsPixeis {
+  const meta = env("META_PIXEL_ID")?.trim() ?? "";
+  const google = env("GOOGLE_TAG_ID")?.trim() ?? "";
+  return {
+    meta: /^\d{5,20}$/.test(meta) ? meta : null,
+    // G-… (estatística) ou AW-… (anúncios do Google).
+    google: /^(G|AW)-[A-Z0-9]{4,20}$/.test(google) ? google : null,
+  };
+}
+
+/** Lê as duas variáveis pelo nome, com o servidor a correr (no proxy e no layout). Na Vercel,
+ *  mudar uma variável só vale depois de um novo deploy. */
+export function idsDoAmbiente(): IdsPixeis {
+  const v: Record<string, string | undefined> = {
+    META_PIXEL_ID: process.env.META_PIXEL_ID,
+    GOOGLE_TAG_ID: process.env.GOOGLE_TAG_ID,
+  };
+  return idsPixeis((k) => v[k]);
+}
+
+export const temPixeis = (ids: IdsPixeis) => ids.meta !== null || ids.google !== null;
+
+/** Origens a juntar à CSP quando há pixels configurados (só nesse caso). */
+export function cspPixeis(ids: IdsPixeis): { script: string[]; img: string[]; connect: string[]; frame: string[] } {
+  const r = { script: [] as string[], img: [] as string[], connect: [] as string[], frame: [] as string[] };
+  if (ids.meta) {
+    r.script.push("https://connect.facebook.net");
+    r.img.push("https://www.facebook.com");
+    r.connect.push("https://www.facebook.com", "https://connect.facebook.net");
+  }
+  if (ids.google) {
+    r.script.push("https://www.googletagmanager.com");
+    r.img.push("https://www.googletagmanager.com", "https://*.google-analytics.com", "https://*.g.doubleclick.net", "https://www.google.com");
+    r.connect.push("https://*.google-analytics.com", "https://*.analytics.google.com", "https://www.googletagmanager.com", "https://*.g.doubleclick.net", "https://www.google.com");
+    r.frame.push("https://www.googletagmanager.com");
+  }
+  return r;
+}
+
+/** Cookies que os pixels deixam no nosso domínio: apagam-se quando o visitante recusa. */
+export function cookiesDosPixeis(nomes: string[]): string[] {
+  return nomes.filter((n) => n === "_fbp" || n === "_fbc" || n === "_ga" || n.startsWith("_ga_") || n.startsWith("_gcl_")
+    || n === "_gid" || n.startsWith("_gat") || n.startsWith("_gac_"));
+}
+
+/** Para onde voltar depois de escolher: só caminhos do próprio site, na língua certa. */
+export function caminhoSeguro(lang: string, p: unknown): string {
+  const base = `/${lang}`;
+  if (typeof p !== "string" || p.length > 300) return base;
+  if (p !== base && !p.startsWith(`${base}/`)) return base;
+  return /^[A-Za-z0-9/_.-]+$/.test(p) && !p.includes("//") && !p.includes("..") ? p : base;
+}
+
+/** Páginas onde os pixels podem contar visitas: só as públicas de apresentação (página inicial,
+ *  registo sem convite e textos legais). Nunca a conta, o Super Admin, convites, pilotos ou
+ *  qualquer endereço com dados de alguém. */
+export function paginaComPixeis(lang: string, caminho: string): boolean {
+  const resto = caminho === `/${lang}` ? "" : caminho.startsWith(`/${lang}/`) ? caminho.slice(lang.length + 1) : null;
+  return resto !== null && ["", "/registo", "/termos", "/privacidade", "/cookies"].includes(resto);
+}
