@@ -412,6 +412,7 @@ pub fn enviar_pendentes(
 
 pub mod clips;
 pub mod conta;
+pub mod desafio_semanal;
 pub mod desafios;
 pub mod duelo;
 /// Línguas ativas (geradas de `agent/voice/locales.yaml` por `scripts/linguas-app.py`).

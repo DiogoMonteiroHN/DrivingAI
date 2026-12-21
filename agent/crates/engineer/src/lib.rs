@@ -23,6 +23,7 @@ pub mod team;
 mod testlaps;
 pub mod tyres;
 pub mod wear;
+pub mod weekly;
 
 pub use arbiter::{Arbiter, Decision, DrivingState, Message, Priority, in_corner};
 pub use corners::{
