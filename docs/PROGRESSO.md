@@ -18,7 +18,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 1 · Agente F1 25 (Windows) | 8/14 | `█████████░` 89% |
 | 2 · Cloud e painel | 5/8 | `█████████░` 95% |
 | 3 · Engenheiro com IA | 0/14 | `████████░░` 84% |
-| 4 · Venda | 0/10 | `███████░░░` 74% |
+| 4 · Venda | 0/10 | `████████░░` 75% |
 | 5 · Mais jogos | 0/4 | `█████░░░░░` 52% |
 | 6 · Línguas e vozes | 1/7 | `█████████░` 88% |
 
@@ -56,7 +56,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Beta fechada com pilotos** (60%) — Inscrição em O meu plano e página pública /beta (sem números), decisão e acesso até uma data pelo Super Admin (2FA) com aviso no sino, funções do Pro sem pagar durante a beta, feedback dos pilotos (#264, #287; migrações 16100 e 18000 aplicadas). Falta: escolher os pilotos e abrir a beta; convites a quem não se inscreveu; ver as páginas no browser com contas reais
 - 🔄 **Campeonatos por país; entre países e por região** (90%) — No main (#235, #355) e migrações 20261220009100 e 20261220028000 aplicadas e conferidas: campeonatos por país, entre países e por região (lista oficial de distritos de PT, províncias de ES e estados do BR; só entra quem tem a morada na região; com menos de 5 pilotos cada um só se vê a si), seleções, rondas que fecham, Super Admin. Falta: prémios (com 4.1); mudar a morada depois do registo (Corrigir o perfil); ver no browser com dados
 - 🔄 **Desafio semanal da comunidade** (85%) — No main (#221) e migração 20261220009000 aplicada e conferida: desafio da semana no painel, classificação por país e licença (só quem entra), resumo e cartão da semana passada, Super Admin. Falta: briefing por voz do engenheiro; prémios (com 4.1); ver no browser com dados
-- 🔄 **Avaliação após 30 dias (testemunhos verdadeiros)** (85%) — No main (#236) e migração 20261220009200 aplicada e conferida (md5 das funções, RLS, grants): pedido a todos aos 30 dias no painel, negativas contam, números calculados pela base de dados, consentimento à parte, Super Admin. Falta: ecrã na app do Windows; publicar no site (com a política de privacidade); ver no browser com dados
+- 🔄 **Avaliação após 30 dias (testemunhos verdadeiros)** (95%) — Pedido a todos aos 30 dias no painel (#236) e na janela da app (#356); publicar no site (#354): só com autorização à parte e revisão do Super Admin, média de todas, Política de Privacidade nas 4 línguas; migrações 20261220009200 e 20261220027000 aplicadas e conferidas (md5). Falta: ver no browser com dados reais; traduções da app (avaliacao.*) pela Conta B
 - 🔄 **Glossário de corrida por país (PT-PT; PT-BR; ES-ES; EN-GB)** (80%) — Glossário de corrida e rádio para PT-PT, PT-BR, ES-ES e EN-GB, e termos do produto (site e app) com regras de escrita (docs/localizacao/glossario-corrida.md). Falta: revisão por um nativo de cada país
 - 🔄 **Vozes PT-BR (engenheiro brasileiro)** (95%) — 1200/1200 frases PT-BR (inclui o resumo do fim da sessão como reserva sem internet (#149), a frase do cansaço e 8 respostas aos pedidos por voz, #89) (+3 do plano de corrida em pista, #183) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Brasil
 - 🔄 **Vozes ES-ES (engenheiro de Espanha)** (95%) — 1200/1200 frases ES-ES (inclui o resumo do fim da sessão como reserva sem internet (#149), a frase do cansaço e 8 respostas aos pedidos por voz, #89) (+3 do plano de corrida em pista, #183) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo de Espanha. A app já usa esta voz em pista, só com frases gravadas (#206); falta pôr a biblioteca no instalador (sem ela a app usa PT-PT)
@@ -142,7 +142,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 7 | Beta fechada com pilotos | 60 | Inscrição em O meu plano e página pública /beta (sem números), decisão e acesso até uma data pelo Super Admin (2FA) com aviso no sino, funções do Pro sem pagar durante a beta, feedback dos pilotos (#264, #287; migrações 16100 e 18000 aplicadas). Falta: escolher os pilotos e abrir a beta; convites a quem não se inscreveu; ver as páginas no browser com contas reais |
 | 🔄 | 8 | Campeonatos por país; entre países e por região | 90 | No main (#235, #355) e migrações 20261220009100 e 20261220028000 aplicadas e conferidas: campeonatos por país, entre países e por região (lista oficial de distritos de PT, províncias de ES e estados do BR; só entra quem tem a morada na região; com menos de 5 pilotos cada um só se vê a si), seleções, rondas que fecham, Super Admin. Falta: prémios (com 4.1); mudar a morada depois do registo (Corrigir o perfil); ver no browser com dados |
 | 🔄 | 9 | Desafio semanal da comunidade | 85 | No main (#221) e migração 20261220009000 aplicada e conferida: desafio da semana no painel, classificação por país e licença (só quem entra), resumo e cartão da semana passada, Super Admin. Falta: briefing por voz do engenheiro; prémios (com 4.1); ver no browser com dados |
-| 🔄 | 10 | Avaliação após 30 dias (testemunhos verdadeiros) | 85 | No main (#236) e migração 20261220009200 aplicada e conferida (md5 das funções, RLS, grants): pedido a todos aos 30 dias no painel, negativas contam, números calculados pela base de dados, consentimento à parte, Super Admin. Falta: ecrã na app do Windows; publicar no site (com a política de privacidade); ver no browser com dados |
+| 🔄 | 10 | Avaliação após 30 dias (testemunhos verdadeiros) | 95 | Pedido a todos aos 30 dias no painel (#236) e na janela da app (#356); publicar no site (#354): só com autorização à parte e revisão do Super Admin, média de todas, Política de Privacidade nas 4 línguas; migrações 20261220009200 e 20261220027000 aplicadas e conferidas (md5). Falta: ver no browser com dados reais; traduções da app (avaliacao.*) pela Conta B |
 
 ## 5 · Mais jogos
 
@@ -167,6 +167,10 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-21 · [#356](https://github.com/DiogoMonteiroHN/DrivingAI/pull/356) — 4.10: pedido da avaliação na janela da app
+- 2026-12-21 · [#353](https://github.com/DiogoMonteiroHN/DrivingAI/pull/353) — 4.9: briefing por voz do desafio semanal (parado, voz da conversa)
+- 2026-12-21 · [#359](https://github.com/DiogoMonteiroHN/DrivingAI/pull/359) — EM-CURSO: Conta A marca 6.6 rádio e equipa na língua da voz
+- 2026-12-21 · [#361](https://github.com/DiogoMonteiroHN/DrivingAI/pull/361) — ESTADO/progresso/EM-CURSO: 3.11 saídas de pista no cansaço (#351)
 - 2026-12-21 · [#351](https://github.com/DiogoMonteiroHN/DrivingAI/pull/351) — 3.11: saídas de pista no sinal de cansaço (frase gravada fatigue.off_track)
 - 2026-12-21 · [#357](https://github.com/DiogoMonteiroHN/DrivingAI/pull/357) — Docs 4.8 região: progresso 90 %, ESTADO com a migração aplicada
 - 2026-12-21 · [#355](https://github.com/DiogoMonteiroHN/DrivingAI/pull/355) — 4.8: campeonatos por região/distrito
@@ -203,7 +207,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-21 · [#324](https://github.com/DiogoMonteiroHN/DrivingAI/pull/324) — 1.10: atualizações a sério (Releases do GitHub, assinatura verificada)
 - 2026-12-21 · [#318](https://github.com/DiogoMonteiroHN/DrivingAI/pull/318) — EM-CURSO: Conta A marca o 3.7 (aprender com o uso)
 - 2026-12-21 · [#316](https://github.com/DiogoMonteiroHN/DrivingAI/pull/316) — 6.6: ecrã ao vivo na língua da voz
-- 2026-12-21 · [#327](https://github.com/DiogoMonteiroHN/DrivingAI/pull/327) — ESTADO/progresso: 3.5 "A tua equipa" no main (#308) e leitor 7/10 (#299)
-- 2026-12-21 · [#308](https://github.com/DiogoMonteiroHN/DrivingAI/pull/308) — 3.5: "A tua equipa" — o que cada especialista viu na sessão
-- 2026-12-21 · [#320](https://github.com/DiogoMonteiroHN/DrivingAI/pull/320) — EM-CURSO: 1.10 atualizações (Conta A, sessão A5)
-- 2026-12-21 · [#305](https://github.com/DiogoMonteiroHN/DrivingAI/pull/305) — 1.14 clips (parte 1): anel de pedaços H.264 720p, junção MP4 e captura da janela do jogo no Windows
