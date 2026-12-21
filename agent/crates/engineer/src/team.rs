@@ -124,13 +124,38 @@ pub struct TeamLine {
     pub said: bool,
 }
 
+/// Quantas observações por dizer se guardam por especialista (para contar as ditas).
+const PENDING_MAX: usize = 8;
+
 #[derive(Debug, Clone)]
 struct Observation {
     text: String,
     said: bool,
+    /// Quantas observações entregou nesta sessão e quantas o engenheiro disse.
+    observed: u32,
+    said_count: u32,
+    /// A observação mais importante da sessão (a de prioridade mais alta; empate: a mais
+    /// recente), para o resumo do fim da sessão.
+    important_text: Option<String>,
+    important_priority: Option<Priority>,
+    /// Observações entregues e ainda não ditas (as últimas [`PENDING_MAX`]): o engenheiro
+    /// pode dizer uma que já não é a última (estava na fila quando chegou outra).
+    pending: Vec<String>,
     /// Quando entregou a última observação importante ou crítica (pode não ser esta: um
     /// conselho que vem logo a seguir ao aviso não lhe tira o amarelo).
     attention_ms: Option<u64>,
+}
+
+/// O que um especialista fez numa sessão (resumo do fim da sessão).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TeamSummary {
+    pub who: Specialist,
+    /// Observações entregues ao engenheiro e quantas ele disse.
+    pub observed: u32,
+    pub said: u32,
+    /// A última observação e a última importante ou crítica (texto PT-PT do motor).
+    pub last: String,
+    pub important: Option<String>,
 }
 
 /// Última observação de cada especialista.
@@ -155,15 +180,29 @@ impl TeamBoard {
             Some((_, o)) => {
                 o.text = text.to_string();
                 o.said = false;
+                o.observed = o.observed.saturating_add(1);
                 if important.is_some() {
                     o.attention_ms = important;
                 }
+                if important.is_some() && o.important_priority.is_none_or(|p| priority <= p) {
+                    o.important_text = Some(text.to_string());
+                    o.important_priority = Some(priority);
+                }
+                if o.pending.len() == PENDING_MAX {
+                    o.pending.remove(0);
+                }
+                o.pending.push(text.to_string());
             }
             None => self.last.push((
                 who,
                 Observation {
                     text: text.to_string(),
                     said: false,
+                    observed: 1,
+                    said_count: 0,
+                    important_text: important.map(|_| text.to_string()),
+                    important_priority: important.map(|_| priority),
+                    pending: vec![text.to_string()],
                     attention_ms: important,
                 },
             )),
@@ -172,13 +211,36 @@ impl TeamBoard {
 
     /// O engenheiro disse esta mensagem ao piloto.
     pub fn said(&mut self, who: Specialist, text: &str) {
-        if let Some((_, o)) = self
-            .last
-            .iter_mut()
-            .find(|(w, o)| *w == who && o.text == text)
-        {
+        let Some((_, o)) = self.last.iter_mut().find(|(w, _)| *w == who) else {
+            return;
+        };
+        // Conta cada observação entregue uma vez, mesmo que já não seja a última.
+        if let Some(i) = o.pending.iter().position(|t| t == text) {
+            o.pending.remove(i);
+            o.said_count = o.said_count.saturating_add(1).min(o.observed);
+        }
+        if o.text == text {
             o.said = true;
         }
+    }
+
+    /// O resumo de cada especialista na sessão (para guardar no fim): quantas observações
+    /// entregou, quantas foram ditas, a última e a última importante. Só quem observou
+    /// alguma coisa, pela ordem de [`Specialist::TEAM`].
+    pub fn summary(&self) -> Vec<TeamSummary> {
+        Specialist::TEAM
+            .iter()
+            .filter_map(|&who| {
+                let (_, o) = self.last.iter().find(|(w, _)| *w == who)?;
+                Some(TeamSummary {
+                    who,
+                    observed: o.observed,
+                    said: o.said_count,
+                    last: o.text.clone(),
+                    important: o.important_text.clone(),
+                })
+            })
+            .collect()
     }
 
     /// Esquece tudo (sessão nova).
@@ -253,6 +315,45 @@ mod tests {
             ids.iter()
                 .all(|i| i.chars().all(|c| c.is_ascii_lowercase()))
         );
+    }
+
+    #[test]
+    fn summary_counts_what_each_specialist_saw_and_said() {
+        let mut b = TeamBoard::new();
+        b.observe(
+            Specialist::Spotter,
+            Priority::Critical,
+            "Carro do lado esquerdo.",
+            0,
+        );
+        b.said(Specialist::Spotter, "Carro do lado esquerdo.");
+        b.said(Specialist::Spotter, "Carro do lado esquerdo.");
+        b.observe(Specialist::Spotter, Priority::Normal, "Livre.", 10);
+        b.observe(
+            Specialist::Steward,
+            Priority::High,
+            "Aviso de limites de pista: um.",
+            20,
+        );
+        // Dita depois de chegar outra (estava na fila): conta na mesma.
+        b.observe(Specialist::Steward, Priority::Normal, "Bom ritmo.", 30);
+        b.said(Specialist::Steward, "Aviso de limites de pista: um.");
+        // Um aviso só importante depois do crítico não lhe tira o lugar.
+        b.observe(Specialist::Spotter, Priority::High, "Carro atrás.", 40);
+        let s = b.summary();
+        assert_eq!(s.len(), 2);
+        assert_eq!(s[0].who, Specialist::Spotter);
+        assert_eq!(
+            (s[0].observed, s[0].said),
+            (3, 1),
+            "dita duas vezes, conta uma"
+        );
+        assert_eq!(s[0].last, "Carro atrás.");
+        assert_eq!(s[0].important.as_deref(), Some("Carro do lado esquerdo."));
+        assert_eq!(s[1].who, Specialist::Steward);
+        assert_eq!((s[1].observed, s[1].said), (2, 1));
+        b.clear();
+        assert!(b.summary().is_empty());
     }
 
     #[test]

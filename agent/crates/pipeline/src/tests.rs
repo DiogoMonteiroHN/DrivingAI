@@ -1566,6 +1566,24 @@ fn the_steward_calls_track_limits_and_penalties() {
 }
 
 #[test]
+fn the_team_summary_is_ready_when_the_session_closes() {
+    let mut slow = TRACK;
+    slow[0].3 = 22.0; // trava cedo na curva 1 na volta 2: o treinador vê-o
+    let (mut p, said) = run(&[TRACK, slow]);
+    assert!(!said.is_empty());
+    p.flush_closed_laps();
+    let r = p.take_team_summaries();
+    assert_eq!(r.len(), 1, "{r:?}");
+    let perf = r[0]
+        .1
+        .iter()
+        .find(|t| t.who == drivingai_engineer::Specialist::Performance)
+        .expect("treinador");
+    assert!(perf.observed >= 1 && perf.said >= 1, "{perf:?}");
+    assert!(p.take_team_summaries().is_empty(), "lido uma vez");
+}
+
+#[test]
 fn keeps_the_player_car_status_and_damage() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
     assert!(p.car_status().is_none() && p.car_damage().is_none());
