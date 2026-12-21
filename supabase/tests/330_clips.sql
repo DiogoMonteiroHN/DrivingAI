@@ -261,6 +261,11 @@ insert into public.clips (id, user_id, momento, tamanho_bytes, duracao_ms, grava
   ('00000000-0000-0000-0000-0000033000c3', '00000000-0000-0000-0000-0000003300a6', 'volta-recorde', 1000, 15000, now(), now() - interval '5 hours');
 select pg_temp.servidor();
 select pg_temp.ficheiro('00000000-0000-0000-0000-0000003300a6/00000000-0000-0000-0000-0000033000c3.mp4', 5000000);
+reset role;
+-- Chegou dentro do prazo (1 h depois da reserva).
+update storage.objects set created_at = now() - interval '4 hours'
+  where name = '00000000-0000-0000-0000-0000003300a6/00000000-0000-0000-0000-0000033000c3.mp4';
+select pg_temp.servidor();
 do $$ begin
   assert (select usado_bytes from public.clips_espaco_de('00000000-0000-0000-0000-0000003300a6'))
     = 10 * 1024 * 1024 + 5000000, 'contagem das reservas';
@@ -315,5 +320,47 @@ begin
   perform pg_temp.ficheiro(r.caminho, 1000, 'video/MP4; x=y');
   perform public.reservar_clip_servidor('00000000-0000-0000-0000-0000003300a6', 'volta-recorde', 1000, 15000, now());
   assert (select estado from public.clips where id = r.id) = 'reservado', 'inválido ficou enviado';
+end $$;
+rollback;
+
+-- Ficheiro inválido por confirmar (e linha apagada com ficheiro que chegou depois): aparecem
+-- como "por resolver" e o piloto apaga-os pelo site; um válido numa linha apagada volta a
+-- enviado.
+begin;
+select pg_temp.servidor();
+select set_config('t.a', (select id::text from public.reservar_clip_servidor('00000000-0000-0000-0000-0000003300a6', 'volta-recorde', 1000, 15000, now())), true);
+select set_config('t.b', (select id::text from public.reservar_clip_servidor('00000000-0000-0000-0000-0000003300a6', 'volta-recorde', 1000, 15000, now())), true);
+select pg_temp.ficheiro('00000000-0000-0000-0000-0000003300a6/' || current_setting('t.a') || '.mp4', 1000, 'video/mp4; x=y');
+reset role;
+update public.clips set estado = 'apagado' where id = current_setting('t.b')::uuid;
+select pg_temp.servidor();
+select pg_temp.ficheiro('00000000-0000-0000-0000-0000003300a6/' || current_setting('t.b') || '.mp4', 2000);
+select public.reservar_clip_servidor('00000000-0000-0000-0000-0000003300a6', 'volta-recorde', 1000, 15000, now());
+select pg_temp.as_user('00000000-0000-0000-0000-0000003300a6');
+do $$
+declare a uuid := current_setting('t.a')::uuid; b uuid := current_setting('t.b')::uuid;
+begin
+  assert (select estado from public.clips where id = b) = 'enviado', 'apagado com ficheiro válido não voltou';
+  assert (select array_agg(id) from public.meus_ficheiros_por_resolver()) = array[a], 'por resolver';
+  delete from storage.objects where name = '00000000-0000-0000-0000-0000003300a6/' || a || '.mp4';
+  assert public.apagar_clip(a), 'não apagou o por resolver';
+  assert (select count(*) from public.meus_ficheiros_por_resolver()) = 0, 'continua por resolver';
+end $$;
+rollback;
+
+-- Ficheiro chegado depois do prazo dos links: inválido na confirmação.
+begin;
+insert into public.clips (id, user_id, momento, tamanho_bytes, duracao_ms, gravado_em, created_at) values
+  ('00000000-0000-0000-0000-0000033000d1', '00000000-0000-0000-0000-0000003300a6', 'volta-recorde', 1000, 15000, now(), now() - interval '3 hours');
+select pg_temp.servidor();
+select pg_temp.ficheiro('00000000-0000-0000-0000-0000003300a6/00000000-0000-0000-0000-0000033000d1.mp4', 1000);
+do $$ begin
+  assert public.confirmar_clip_servidor('00000000-0000-0000-0000-0000003300a6', '00000000-0000-0000-0000-0000033000d1') = 'invalido',
+    'aceitou ficheiro tardio';
+  -- Tamanho que não é número: conta 10 MB, sem rebentar.
+  perform pg_temp.ficheiro('00000000-0000-0000-0000-0000003300a6/' || gen_random_uuid() || '.mp4', 0);
+  update storage.objects set metadata = '{"size": "abc"}' where name like '00000000-0000-0000-0000-0000003300a6/%' and metadata ->> 'size' = '0';
+  assert (select usado_bytes from public.clips_espaco_de('00000000-0000-0000-0000-0000003300a6')) = 1000 + 10 * 1024 * 1024,
+    'tamanho estranho';
 end $$;
 rollback;

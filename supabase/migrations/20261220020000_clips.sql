@@ -72,26 +72,37 @@ create function public.clips_janela_reserva() returns interval
 language sql immutable set search_path = '' as $$ select interval '3 hours' $$;
 revoke execute on function public.clips_janela_reserva() from public, anon, authenticated;
 
--- Espaço usado por um piloto: os ficheiros que tem no bucket (tamanho real; sem tamanho,
--- 10 MB) + 10 MB por linha recente sem ficheiro (qualquer estado: um link pode chegar). Procura por intervalo do nome
--- (`<uid>/` … `<uid>0`, '0' vem logo a seguir a '/'), que usa o índice do Storage.
-create function public.clips_usado(p_user uuid) returns bigint
-language sql stable security definer set search_path = '' as $$
-  select
-    coalesce((
-      select sum(coalesce((o.metadata ->> 'size')::bigint, 10 * 1024 * 1024))
-      from storage.objects o
-      where o.bucket_id = 'clips'
-        and o.name >= p_user::text || '/' and o.name < p_user::text || '0'
-    ), 0)
-    + 10 * 1024 * 1024 * (
-      select count(*) from public.clips c
-      where c.user_id = p_user
-        and c.created_at > now() - public.clips_janela_reserva()
-        and not exists (select 1 from storage.objects o
-                        where o.bucket_id = 'clips' and o.name = public.clip_caminho(c))
-    )
+-- Tamanho de um ficheiro para a quota: o que o Storage guardou se for um número inteiro;
+-- senão 10 MB (o máximo do bucket). Nunca falha.
+create function public.clip_tamanho(m jsonb) returns bigint
+language sql immutable set search_path = '' as $$
+  select case when (m ->> 'size') ~ '^[0-9]{1,12}$' then (m ->> 'size')::bigint
+              else 10 * 1024 * 1024 end
 $$;
+revoke execute on function public.clip_tamanho(jsonb) from public, anon, authenticated;
+
+-- Espaço usado por um piloto: os ficheiros que tem no bucket + 10 MB por linha recente sem
+-- ficheiro (qualquer estado: um link de envio ainda a pode usar). A procura dos ficheiros
+-- é por `like '<uid>/%'` com o texto fixo (SQL dinâmico): usa o índice de prefixos do
+-- Storage e não depende da regra de ordenação da base de dados (um intervalo de nomes
+-- dependia: em en_US a '/' é ignorada).
+create function public.clips_usado(p_user uuid) returns bigint
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_ficheiros bigint;
+  v_reservas bigint;
+begin
+  execute format(
+    'select coalesce(sum(public.clip_tamanho(o.metadata)), 0) from storage.objects o '
+    'where o.bucket_id = %L and o.name like %L', 'clips', p_user::text || '/%')
+    into v_ficheiros;
+  select 10 * 1024 * 1024 * count(*) into v_reservas from public.clips c
+  where c.user_id = p_user
+    and c.created_at > now() - public.clips_janela_reserva()
+    and not exists (select 1 from storage.objects o
+                    where o.bucket_id = 'clips' and o.name = public.clip_caminho(c));
+  return v_ficheiros + v_reservas;
+end $$;
 revoke execute on function public.clips_usado(uuid) from public, anon, authenticated;
 
 -- As equipas cujo espaço o piloto usa (dono com o plano Equipa ativo, ou lugar pago).
@@ -225,14 +236,17 @@ begin
     perform pg_advisory_xact_lock(hashtextextended('clips:equipa:' || t::text, 0));
   end loop;
   perform pg_advisory_xact_lock(hashtextextended('clips:' || p_user::text, 0));
-  -- Reservas com ficheiro por confirmar (a confirmação perdeu-se): ficam enviadas se o
-  -- ficheiro cumprir as mesmas regras da confirmação (os outros continuam a contar).
+  -- Linhas com ficheiro por confirmar (a confirmação perdeu-se, ou um link chegou depois
+  -- de apagar): ficam enviadas — visíveis e apagáveis no site — se o ficheiro cumprir as
+  -- regras da confirmação. Os outros continuam a contar e aparecem no site como
+  -- ficheiros por resolver (meus_ficheiros_por_resolver).
   update public.clips c set estado = 'enviado', enviado_em = now(),
     tamanho_bytes = (o.metadata ->> 'size')::bigint
   from storage.objects o
-  where c.user_id = p_user and c.estado = 'reservado'
+  where c.user_id = p_user and c.estado in ('reservado', 'apagado')
     and o.bucket_id = 'clips' and o.name = public.clip_caminho(c)
-    and public.clip_ficheiro_ok(o.metadata);
+    and public.clip_ficheiro_ok(o.metadata)
+    and o.created_at <= c.created_at + interval '2 hours 50 minutes';
   -- Linhas velhas sem ficheiro (reservas e apagados): saem (já nenhum link as pode usar).
   delete from public.clips c
   where c.user_id = p_user and c.estado in ('reservado', 'apagado')
@@ -303,7 +317,12 @@ begin
   if not found then
     return case when c.estado = 'enviado' then 'ok' else 'sem_ficheiro' end;
   end if;
-  if not public.clip_ficheiro_ok(m) then
+  -- Ficheiro que chegou tarde (depois do prazo dos links): inválido (a quota já não
+  -- contava esta reserva).
+  if not public.clip_ficheiro_ok(m)
+     or (select o.created_at from storage.objects o
+         where o.bucket_id = 'clips' and o.name = public.clip_caminho(c))
+        > c.created_at + interval '2 hours 50 minutes' then
     return 'invalido';
   end if;
   v_tamanho := (m ->> 'size')::bigint;
@@ -349,14 +368,15 @@ revoke execute on function public.marcar_clip_favorito(uuid, boolean) from publi
 grant execute on function public.marcar_clip_favorito(uuid, boolean) to authenticated;
 
 -- O site apaga um clip: primeiro o ficheiro no Storage (política do próprio), depois a linha.
--- Erro 'ficheiro' enquanto o ficheiro existir. Só clips enviados (as reservas expiram).
+-- Erro 'ficheiro' enquanto o ficheiro existir. Serve para os clips enviados e para os
+-- ficheiros por resolver (linhas por confirmar com ficheiro).
 create function public.apagar_clip(p_id uuid) returns boolean
 language plpgsql security definer set search_path = '' as $$
 declare
   c public.clips;
 begin
   select * into c from public.clips
-  where clips.id = p_id and user_id = auth.uid() and estado = 'enviado' for update;
+  where clips.id = p_id and user_id = auth.uid() and estado <> 'apagado' for update;
   if not found then
     return null;
   end if;
@@ -374,3 +394,19 @@ begin
 end $$;
 revoke execute on function public.apagar_clip(uuid) from public, anon;
 grant execute on function public.apagar_clip(uuid) to authenticated;
+
+-- Ficheiros que contam no espaço mas não são clips enviados (ficheiro de uma reserva por
+-- confirmar que não cumpre as regras, ou chegado tarde): o site mostra-os para o piloto os
+-- poder apagar. Só do próprio.
+create function public.meus_ficheiros_por_resolver()
+returns table (id uuid, user_id uuid, momento text, created_at timestamptz, tamanho_bytes bigint)
+language sql stable security definer set search_path = '' as $$
+  select c.id, c.user_id, c.momento, c.created_at, public.clip_tamanho(o.metadata)
+  from public.clips c
+  join storage.objects o on o.bucket_id = 'clips' and o.name = public.clip_caminho(c)
+  where c.user_id = auth.uid() and c.estado <> 'enviado'
+  order by c.created_at desc
+  limit 200
+$$;
+revoke execute on function public.meus_ficheiros_por_resolver() from public, anon;
+grant execute on function public.meus_ficheiros_por_resolver() to authenticated;

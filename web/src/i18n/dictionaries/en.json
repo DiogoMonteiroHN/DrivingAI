@@ -1108,7 +1108,9 @@
       "paginas": "Clip pages",
       "anteriores": "Newer",
       "seguintes": "Older",
-      "pagina": "Page {n} of {total}"
+      "pagina": "Page {n} of {total}",
+      "porResolver": "Files to sort out",
+      "porResolverTexto": "Files that arrived but didn't become clips (the upload didn't finish properly). They count towards your storage: delete them to free it up."
     }
   },
   "painel": {

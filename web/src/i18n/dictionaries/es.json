@@ -1108,7 +1108,9 @@
       "paginas": "Páginas de los clips",
       "anteriores": "Más recientes",
       "seguintes": "Más antiguos",
-      "pagina": "Página {n} de {total}"
+      "pagina": "Página {n} de {total}",
+      "porResolver": "Archivos pendientes",
+      "porResolverTexto": "Archivos que llegaron pero no quedaron como clips (el envío no terminó bien). Cuentan en el espacio: bórralos para liberarlo."
     }
   },
   "painel": {

@@ -16,6 +16,7 @@ type Clip = {
   gravado_em: string;
   favorito: boolean;
 };
+type PorResolver = { id: string; user_id: string; momento: string; created_at: string; tamanho_bytes: number };
 type Espaco = {
   plano: string;
   limite_bytes: number;
@@ -46,9 +47,10 @@ export default async function MeusClips({ params, searchParams }: PageProps<"/[l
   let falhou = false;
   let total = 0;
   let aCaminho = 0;
+  let porResolver: PorResolver[] = [];
   const pagina = Math.max(0, Math.min(10_000, Number.parseInt(String(q.pagina ?? "0"), 10) || 0));
   if (conta) {
-    const [lista, esp, reservados] = await Promise.all([
+    const [lista, esp, reservados, resolver] = await Promise.all([
       conta.supabase
         .from("clips")
         .select("id, user_id, momento, tamanho_bytes, duracao_ms, gravado_em, favorito", { count: "exact" })
@@ -63,7 +65,9 @@ export default async function MeusClips({ params, searchParams }: PageProps<"/[l
         .select("id", { count: "exact", head: true })
         .eq("estado", "reservado")
         .gt("created_at", inicioJanelaReservas()),
+      conta.supabase.rpc("meus_ficheiros_por_resolver"),
     ]);
+    porResolver = (resolver.data ?? []) as PorResolver[];
     falhou = !!lista.error;
     clips = (lista.data ?? []) as Clip[];
     total = lista.count ?? clips.length;
@@ -181,6 +185,31 @@ export default async function MeusClips({ params, searchParams }: PageProps<"/[l
                 );
               })}
             </ul>
+          )}
+          {porResolver.length > 0 && (
+            <section aria-labelledby="clips-resolver" className="flex flex-col gap-3 rounded-cartao border border-linha bg-superficie p-4 shadow-cartao">
+              <h2 id="clips-resolver" className="font-titulo text-xl font-bold">{t.porResolver}</h2>
+              <p className="text-texto-2">{t.porResolverTexto}</p>
+              <ul className="flex flex-col divide-y divide-linha">
+                {porResolver.map((f) => {
+                  const quando = fmtData.format(new Date(f.created_at));
+                  return (
+                    <li key={f.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                      <span className="tabular-nums">{quando} · {tamanho(f.tamanho_bytes, loc)}</span>
+                      <form action={apagarClip}>
+                        <input type="hidden" name="lang" value={lang} />
+                        <input type="hidden" name="id" value={f.id} />
+                        <button type="submit" aria-label={t.apagarEste.replace("{clip}", quando)}
+                          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-linha-forte px-4 font-titulo font-bold uppercase tracking-wider hover:bg-superficie-2">
+                          <Trash2 size={18} strokeWidth={TRACO} aria-hidden />
+                          {t.apagar}
+                        </button>
+                      </form>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
           )}
           {paginas > 1 && (
             <nav aria-label={t.paginas} className="flex flex-wrap items-center gap-3">
