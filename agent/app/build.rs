@@ -36,6 +36,7 @@ fn ficheiro_de_licenca(nome: &str) -> bool {
 fn licencas() {
     println!("cargo:rerun-if-changed=Cargo.toml");
     println!("cargo:rerun-if-changed=Cargo.lock");
+    println!("cargo:rerun-if-changed=licencas");
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let pasta = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
     let alvo = std::env::var("TARGET").expect("TARGET");
@@ -54,7 +55,7 @@ fn licencas() {
         String::from_utf8_lossy(&saida.stderr)
     );
     let meta: Value = serde_json::from_slice(&saida.stdout).expect("cargo metadata: JSON");
-    let json = lista(&meta);
+    let json = lista(&meta, &pasta.join("licencas"));
     let out = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR")).join("licencas.json");
     std::fs::write(out, json).expect("escrever licencas.json");
 }
@@ -64,7 +65,7 @@ fn texto(v: &Value, k: &str) -> String {
 }
 
 /// O JSON da lista: `{ "pacotes": [...], "textos": [...] }` (os textos sem repetidos).
-fn lista(meta: &Value) -> String {
+fn lista(meta: &Value, referencia: &Path) -> String {
     let pacotes: HashMap<&str, &Value> = meta["packages"]
         .as_array()
         .expect("packages")
@@ -79,11 +80,21 @@ fn lista(meta: &Value) -> String {
         .collect();
     let raiz = meta["resolve"]["root"].as_str().expect("resolve.root");
 
-    // Só o que vai no executável: dependências normais, a partir da app.
+    // Só o que vai no executável: dependências normais, a partir da app. Os proc-macros correm
+    // só ao compilar (nem eles nem as dependências deles vão no executável).
+    let proc_macro = |p: &Value| {
+        p["targets"].as_array().into_iter().flatten().any(|t| {
+            t["kind"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|k| k == "proc-macro")
+        })
+    };
     let mut vistos = BTreeSet::new();
     let mut pilha = vec![raiz];
     while let Some(id) = pilha.pop() {
-        if !vistos.insert(id) {
+        if proc_macro(pacotes[id]) || !vistos.insert(id) {
             continue;
         }
         for d in nos[id]["deps"].as_array().into_iter().flatten() {
@@ -112,6 +123,10 @@ fn lista(meta: &Value) -> String {
         let mut caminhos = BTreeSet::new();
         if let Some(f) = p["license_file"].as_str() {
             caminhos.insert(dir.join(f));
+            if nosso {
+                // O LICENSE.md do repositório: mudá-lo volta a gerar a lista.
+                println!("cargo:rerun-if-changed={}", dir.join(f).display());
+            }
         }
         if !nosso {
             for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
@@ -123,21 +138,57 @@ fn lista(meta: &Value) -> String {
         }
         let mut ids = Vec::new();
         for c in caminhos {
-            let Ok(t) = std::fs::read_to_string(&c) else {
-                continue;
-            };
-            let t = t.replace("\r\n", "\n").trim().to_string();
-            if t.is_empty() {
-                continue;
-            }
-            let i = *indice.entry(t.clone()).or_insert_with(|| {
-                textos.push(t);
-                textos.len() - 1
-            });
-            if !ids.contains(&i) {
-                ids.push(i);
+            let b = std::fs::read(&c).unwrap_or_else(|e| panic!("ler {}: {e}", c.display()));
+            let t = String::from_utf8_lossy(&b).replace("\r\n", "\n");
+            let t = t.trim();
+            if !t.is_empty() {
+                ids.push(guardar(&mut textos, &mut indice, t.to_string()));
             }
         }
+        // Sem ficheiro no pacote: o texto de referência de cada licença da expressão SPDX
+        // (pasta `licencas/`), com o copyright dos autores declarados quando a licença o pede.
+        // Uma licença sem texto de referência faz falhar o build (nunca sai sem o texto).
+        if ids.is_empty() {
+            let spdx = texto(p, "license");
+            let autores: Vec<&str> = p["authors"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|a| a.as_str())
+                .collect();
+            let copyright = if autores.is_empty() {
+                format!("Copyright (c) the {} authors", texto(p, "name"))
+            } else {
+                format!("Copyright (c) {}", autores.join(", "))
+            };
+            for id_licenca in licencas_spdx(&spdx) {
+                let f = referencia.join(format!("{id_licenca}.txt"));
+                let Ok(base) = std::fs::read_to_string(&f) else {
+                    continue;
+                };
+                let base = base.replace("\r\n", "\n").trim().to_string();
+                let t = if matches!(id_licenca.as_str(), "MIT" | "BSD-3-Clause") {
+                    format!("{copyright}\n\n{base}")
+                } else {
+                    base
+                };
+                ids.push(guardar(&mut textos, &mut indice, t));
+            }
+            assert!(
+                !ids.is_empty(),
+                "{} {} ({spdx}) não traz o texto da licença e não há texto de referência em \
+                 agent/app/licencas/: junta-o lá",
+                texto(p, "name"),
+                texto(p, "version")
+            );
+        }
+        let mut unicos = Vec::new();
+        ids.retain(|i| {
+            !unicos.contains(i) && {
+                unicos.push(*i);
+                true
+            }
+        });
         lista.push(json!({
             "nome": texto(p, "name"),
             "versao": texto(p, "version"),
@@ -152,4 +203,25 @@ fn lista(meta: &Value) -> String {
         k(a).cmp(&k(b))
     });
     serde_json::to_string(&json!({ "pacotes": lista, "textos": textos })).expect("JSON")
+}
+
+/// Guarda um texto sem repetidos e devolve o índice.
+fn guardar(textos: &mut Vec<String>, indice: &mut BTreeMap<String, usize>, t: String) -> usize {
+    *indice.entry(t.clone()).or_insert_with(|| {
+        textos.push(t);
+        textos.len() - 1
+    })
+}
+
+/// Os identificadores de uma expressão SPDX ("MIT OR Apache-2.0", "MIT/Apache-2.0",
+/// "(MIT OR Apache-2.0) AND BSD-3-Clause"), sem repetidos e pela ordem.
+fn licencas_spdx(expr: &str) -> Vec<String> {
+    let mut v: Vec<String> = Vec::new();
+    for t in expr.split(|c: char| c.is_whitespace() || "()/".contains(c)) {
+        if t.is_empty() || ["OR", "AND", "WITH"].contains(&t) || v.iter().any(|x| x == t) {
+            continue;
+        }
+        v.push(t.to_string());
+    }
+    v
 }

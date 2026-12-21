@@ -111,14 +111,13 @@ mod tests {
         assert!(l.pacotes.iter().any(|p| p.nome == "tauri"));
         assert!(l.pacotes.iter().any(|p| p.nome == "serde_json"));
         assert!(!l.pacotes.iter().any(|p| p.nome == "tauri-build"));
+        // Os proc-macros correm só ao compilar: não vão no executável.
+        assert!(!l.pacotes.iter().any(|p| p.nome == "serde_derive"));
         // Os outros crates do LapsMate não se repetem (mesma licença da app).
         assert!(!l.pacotes.iter().any(|p| p.nome.starts_with("drivingai-")));
         for p in &l.pacotes {
-            assert!(
-                !p.licenca.is_empty() || !p.textos.is_empty(),
-                "{} sem licença nem texto",
-                p.nome
-            );
+            // Todos com o texto da licença (do pacote ou o de referência em `licencas/`).
+            assert!(!p.textos.is_empty(), "{} sem o texto da licença", p.nome);
             assert!(p.textos.iter().all(|&i| i < l.textos.len()));
         }
         assert!(licenca_texto(l.textos.len()).is_err());

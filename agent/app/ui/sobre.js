@@ -76,7 +76,12 @@
         corpo.appendChild(pre);
         invoke("licenca_texto", { i: i })
           .then(function (txt) { pre.textContent = txt; })
-          .catch(function () { pre.textContent = t("sobre.erro"); });
+          .catch(function () {
+            // Fechar e voltar a abrir tenta de novo.
+            pre.textContent = t("sobre.erro");
+            carregado = false;
+            corpo.textContent = "";
+          });
       });
     });
     li.appendChild(d);
