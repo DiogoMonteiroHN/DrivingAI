@@ -253,7 +253,7 @@ export default async function CampeonatosAdmin({ params, searchParams }: PagePro
                 <label className="flex flex-col gap-1">Pontos por lugar
                   <input name="pontos" required defaultValue="25, 18, 15, 12, 10, 8, 6, 4, 2, 1" className={campo} />
                 </label>
-                <label className="flex flex-col gap-1">Pilotos que somam por país
+                <label className="flex flex-col gap-1">Pilotos que somam por país (não conta nos regionais)
                   <input name="pilotos_por_pais" inputMode="numeric" required defaultValue="3" className={`${campo} w-24`} />
                 </label>
               </div>

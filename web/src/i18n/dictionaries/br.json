@@ -816,6 +816,7 @@
       "foraMorada": "Você não está pontuando: seu endereço não é mais do país com que você entrou neste campeonato. Os pontos das rodadas já encerradas ficam.",
       "foraRegiao": "Não estás a pontuar: a tua morada já não é da região com que entraste neste campeonato. Os pontos das rondas já fechadas ficam.",
       "poucosPilotos": "Os nomes dos outros pilotos só aparecem quando houver pelo menos {n} neste campeonato regional. Para já, vês só a tua linha.",
+      "poucosPilotosFora": "A classificação deste campeonato regional só aparece quando houver pelo menos {n} pilotos com a morada na região.",
       "rondaLugares": "Depois que a rodada é encerrada, as posições não mudam: se faltar um número, é de um piloto que saiu do campeonato."
     },
     "avaliacao": {

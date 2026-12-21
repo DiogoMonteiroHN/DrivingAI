@@ -97,8 +97,10 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
   const nomeRegiao = (c: Campeonato) =>
     c.regiao ? regioes.find((x) => x.pais === c.paises[0] && x.codigo === c.regiao)?.nome ?? c.regiao : null;
   const lugar = (c: Campeonato) => c.regiao ? `${nomeRegiao(c)} (${fmtPais(c.paises[0])})` : c.paises.map(fmtPais).join(", ");
-  // Regional com poucos participantes: a classificação só traz a linha do próprio.
+  // Regional com poucos participantes: a classificação só traz a linha do próprio (e nada a
+  // quem não entrou, por isso uma lista vazia num regional não quer dizer "ninguém entrou").
   const poucos = !!atual?.regiao && (linhas[0]?.total ?? 0) < MINIMO_REGIONAL;
+  const avisoPoucos = (linhas.length > 0 ? t.poucosPilotos : t.poucosPilotosFora).replace("{n}", String(MINIMO_REGIONAL));
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
@@ -202,8 +204,9 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
           <Cartao titulo={t.classificacao} idTitulo="classificacao">
             {linhas.some((l) => l.eu && l.fora === "seguranca") && <p role="alert" className="text-vermelho-dado">{t.desqualificado}</p>}
             {linhas.some((l) => l.eu && l.fora === "morada") && <p role="alert" className="text-vermelho-dado">{atual.regiao ? t.foraRegiao : t.foraMorada}</p>}
-            {poucos && linhas.length > 0 && <p className="text-texto-2">{t.poucosPilotos.replace("{n}", String(MINIMO_REGIONAL))}</p>}
+            {poucos && <p className="text-texto-2">{avisoPoucos}</p>}
             {linhas.length === 0 ? (
+              poucos ? null :
               <p className="text-texto-2">{t.vazia}</p>
             ) : (
               <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="classificacao">
@@ -253,8 +256,9 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
 
           {numRonda !== null && (
             <Cartao titulo={t.ronda.replace("{n}", String(numRonda))} idTitulo="ronda">
-              {poucos && <p className="text-texto-2">{t.poucosPilotos.replace("{n}", String(MINIMO_REGIONAL))}</p>}
+              {poucos && <p className="text-texto-2">{avisoPoucos}</p>}
               {ronda.length === 0 ? (
+                poucos ? null :
                 <p className="text-texto-2">{t.rondaVazia}</p>
               ) : (
                 <>

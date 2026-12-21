@@ -816,6 +816,7 @@
       "foraMorada": "You're not scoring: your address is no longer in the country you joined this championship with. Points from rounds already closed stay.",
       "foraRegiao": "Não estás a pontuar: a tua morada já não é da região com que entraste neste campeonato. Os pontos das rondas já fechadas ficam.",
       "poucosPilotos": "Os nomes dos outros pilotos só aparecem quando houver pelo menos {n} neste campeonato regional. Para já, vês só a tua linha.",
+      "poucosPilotosFora": "A classificação deste campeonato regional só aparece quando houver pelo menos {n} pilotos com a morada na região.",
       "rondaLugares": "Once the round has closed, positions don't change: if a number is missing, it belonged to a driver who left the championship."
     },
     "avaliacao": {

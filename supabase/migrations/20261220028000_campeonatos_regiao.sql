@@ -15,8 +15,9 @@
 --   idade, o e-mail ou o id da conta. Os campeonatos nacionais não mostram a região de
 --   ninguém (sem consentimento à parte, não há classificação por região dentro deles).
 -- - Região sem pilotos suficientes não aparece: enquanto um campeonato regional tiver menos
---   de 5 participantes, cada um só vê a sua própria linha (e o total); os nomes dos outros
---   não aparecem. O Super Admin vê quantos pilotos há por região (só contagens, e "menos de 5"
+--   de 5 participantes (com a morada ainda na região), cada um só vê a sua própria linha (e o
+--   total); os nomes dos outros não aparecem. A morada é só declarada: quem mantiver uma
+--   região falsa, ou tiver várias contas, conta para os 5 (como no país). O Super Admin vê quantos pilotos há por região (só contagens, e "menos de 5"
 --   quando são poucos) para decidir onde criar.
 -- - Sem prémios (como nos outros campeonatos).
 
@@ -36,15 +37,15 @@ alter table public.regioes enable row level security;
 grant select on public.regioes to authenticated;
 create policy "regioes: com sessão" on public.regioes for select to authenticated using (true);
 
--- Minúsculas, sem acentos e só letras e algarismos separados por um espaço.
+-- Minúsculas, sem acentos (também os escritos como letra + acento à parte: NFC primeiro) e
+-- só letras e algarismos separados por um espaço.
 create function public.normalizar_regiao(t text) returns text
 language sql immutable set search_path = '' as $$
-  select nullif(btrim(regexp_replace(lower(translate(coalesce(t, ''),
+  select nullif(btrim(regexp_replace(lower(translate(normalize(coalesce(t, ''), NFC),
     'ÁÀÂÃÄáàâãäÉÈÊËéèêëÍÌÎÏíìîïÓÒÔÕÖóòôõöÚÙÛÜúùûüÇçÑñ',
     'AAAAAaaaaaEEEEeeeeIIIIiiiiOOOOOoooooUUUUuuuuCcNn')), '[^a-z0-9]+', ' ', 'g')), '')
 $$;
-revoke execute on function public.normalizar_regiao(text) from public, anon;
-grant execute on function public.normalizar_regiao(text) to authenticated;
+revoke execute on function public.normalizar_regiao(text) from public, anon, authenticated;
 
 -- Código da região oficial que bate com o texto escrito na morada (ou null). Aceita "Distrito
 -- de Braga", "provincia de León" ou "Estado de São Paulo".
@@ -125,11 +126,16 @@ grant select (regiao) on public.campeonatos to authenticated;
 -- A região da morada quando entrou num campeonato regional (null nos outros).
 alter table public.campeonato_participantes add column regiao text;
 
--- Menos do que isto num campeonato regional: os nomes dos outros não aparecem.
+-- Menos do que isto num campeonato regional: os nomes dos outros não aparecem. Só contam os
+-- participantes com a morada ainda no país e na região com que entraram (quem a mudou para
+-- entrar e depois a repôs não conta para os 5).
 create function public.campeonato_regional_visivel(p_id bigint) returns boolean
 language sql stable security definer set search_path = '' as $$
   select c.regiao is null
-      or (select count(*) from public.campeonato_participantes p where p.campeonato_id = c.id and p.saiu_em is null) >= 5
+      or (select count(*) from public.campeonato_participantes p
+          join public.addresses a on a.user_id = p.user_id
+          where p.campeonato_id = c.id and p.saiu_em is null
+            and a.pais = p.pais and public.regiao_de(a.pais, a.regiao) = p.regiao) >= 5
   from public.campeonatos c where c.id = p_id
 $$;
 revoke execute on function public.campeonato_regional_visivel(bigint) from public, anon, authenticated;
@@ -276,6 +282,40 @@ begin
   join public.campeonato_elegiveis(p_id) e on e.user_id = r.user_id
   where r.numero = p_numero and ((todos and r.posicao <= 200) or r.user_id = u)
   order by r.posicao;
+end $$;
+
+-- Substitui a de 20261220009100 (mesma assinatura): num campeonato regional com menos de 5
+-- participantes não devolve nada (com 2, cada um deduzia os pontos do outro).
+create or replace function public.classificacao_campeonato_paises(p_id bigint)
+returns table (posicao int, pais text, pontos int, pilotos int)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if (select auth.uid()) is null then
+    raise exception 'sem sessão' using errcode = '42501';
+  end if;
+  if not coalesce(public.campeonato_regional_visivel(p_id), false) then
+    return;
+  end if;
+  return query
+  with e as (select * from public.campeonato_elegiveis(p_id)),
+  -- Rondas abertas: ao vivo. Rondas fechadas: os pontos guardados no fecho.
+  r as (
+    select v.numero, e.pais, v.pontos,
+           row_number() over (partition by v.numero, e.pais order by v.pontos desc, v.posicao) as k
+    from public.campeonato_resultados_vivos(p_id) v join e on e.user_id = v.user_id
+  ),
+  n as (select c.pilotos_por_pais from public.campeonatos c where c.id = p_id),
+  soma as (
+    select c.p as pais,
+           (coalesce((select sum(r.pontos) from r where r.pais = c.p and r.k <= (select pilotos_por_pais from n)), 0)
+            + coalesce((select sum(f.pontos) from public.campeonato_selecoes_fechadas f where f.campeonato_id = p_id and f.pais = c.p), 0))::int as pts,
+           (select count(*) from e where e.pais = c.p)::int as pil
+    from public.campeonatos x, unnest(x.paises) as c (p)
+    where x.id = p_id
+  )
+  select (rank() over (order by s.pts desc))::int, s.pais::text, s.pts, s.pil
+  from soma s
+  order by 1, 2;
 end $$;
 
 -- ---------------------------------------------------------------------------------------

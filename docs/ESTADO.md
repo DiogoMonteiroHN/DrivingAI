@@ -35,9 +35,10 @@
       - o Super Admin cria o regional como os outros (um país e uma região da lista) e vê quantos pilotos há por região (só contagens; "menos de 5" não mostra o número);
       - entrar num regional é o consentimento explícito para aparecer com o nome público, o país e, pelo campeonato, a região; nos campeonatos nacionais ninguém aparece por região;
       - a região fica guardada ao entrar, como o país: quem muda a morada para outra região não pontua nas rondas abertas e não volta com outra região;
-      - com menos de 5 participantes num regional, cada um só vê a sua linha (e o total);
+      - com menos de 5 participantes num regional (contam só os que têm a morada ainda na região), cada um só vê a sua linha (e o total), e a classificação das seleções vem vazia;
+      - ⚠️ a morada é só declarada: quem mantiver uma região falsa, ou tiver várias contas, conta para os 5 (o mesmo limite que já existe no país);
       - ⚠️ o site não tem onde mudar a morada depois do registo: quem escreveu a região de forma que não bate (ou a deixou vazia) não consegue entrar em regionais até haver esse ecrã;
-      - mudou 4 funções da `009100` com a mesma assinatura (`entrar_campeonato`, `campeonato_elegiveis`, `classificacao_campeonato`, `resultado_ronda_campeonato`); a coordenadora foi avisada antes (21/12) para guardar as definições;
+      - mudou 5 funções da `009100` com a mesma assinatura e as mesmas permissões (`entrar_campeonato`, `campeonato_elegiveis`, `classificacao_campeonato`, `resultado_ronda_campeonato`, `classificacao_campeonato_paises`); a coordenadora guardou as 4 primeiras antes (21/12; a reposição é o próprio ficheiro `009100`); a quinta veio da revisão independente;
     - avaliação: pedida a todos 30 dias depois da primeira sessão; "agora não" adia 3 dias; negativas contam na média; sem vantagens;
       - os números de melhoria são calculados pela base de dados, mas não estão verificados (vêm das voltas da app; apagar voltas antigas pode aumentar a melhoria até 10 %; acima de 10 % não se mostram);
       - mostrar no site é uma caixa à parte, só com o nome público, e pode sempre ser retirada;

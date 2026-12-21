@@ -23,6 +23,7 @@ do $$ begin
   assert public.regiao_de('PT', 'Braga') = '03', 'Braga';
   assert public.regiao_de('pt', '  distrito de  BRAGANÇA ') = '04', 'distrito de Bragança';
   assert public.regiao_de('PT', 'Évora') = '07' and public.regiao_de('PT', 'evora') = '07', 'acentos';
+  assert public.regiao_de('PT', 'E' || chr(769) || 'vora') = '07', 'acento à parte (NFD)';
   assert public.regiao_de('PT', 'Região Autónoma dos Açores') = '20', 'Açores';
   assert public.regiao_de('PT', 'Algarve') = '08', 'Algarve = Faro';
   assert public.regiao_de('PT', 'Grande Lisboa') is null, 'não bate';
@@ -176,7 +177,31 @@ do $$ begin
   assert (select eu from public.classificacao_campeonato((select br from ids))), 'é a minha';
   assert (select count(*) from public.resultado_ronda_campeonato((select br from ids), 1)) = 1, 'ronda: só a minha';
   assert (select melhor_ms from public.resultado_ronda_campeonato((select br from ids), 1)) = 91000, 'ronda: o meu tempo';
+  assert (select count(*) from public.classificacao_campeonato_paises((select br from ids))) = 0, 'países: nada com menos de 5';
 end $$;
+reset role;
+
+-- L1 (Lisboa) põe "Braga" na morada só para entrar e depois repõe: não conta para os 5.
+update public.addresses set regiao = 'Braga' where user_id = '00000000-0000-0000-0000-0000000315b1';
+select pg_temp.as_user('00000000-0000-0000-0000-0000000315b1');
+do $$ begin
+  assert public.entrar_campeonato((select br from ids)) = 'ok', 'L1 entra com Braga';
+end $$;
+reset role;
+update public.addresses set regiao = 'Lisboa' where user_id = '00000000-0000-0000-0000-0000000315b1';
+select pg_temp.as_user('00000000-0000-0000-0000-0000000315a2');
+do $$ begin
+  assert (select count(*) from public.classificacao_campeonato((select br from ids))) = 1, 'quem mudou a região não conta para os 5';
+  assert (select total from public.classificacao_campeonato((select br from ids))) = 5, 'mas está no total';
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000315b2');
+do $$ begin
+  assert (select count(*) from public.classificacao_campeonato((select br from ids))) = 0, 'quem não entrou não vê ninguém';
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000315b1');
+select public.sair_campeonato((select br from ids));
 reset role;
 
 -- R5 e R6 ("distrito de braga") entram: 6 participantes, todos se veem.
@@ -192,6 +217,7 @@ do $$ begin
   assert (select nome_publico from public.classificacao_campeonato((select br from ids)) where posicao = 1) = 'rg_5', 'R5 1.º';
   assert (select pontos from public.classificacao_campeonato((select br from ids)) where posicao = 1) = 10, 'R5 10';
   assert (select count(*) from public.resultado_ronda_campeonato((select br from ids), 1)) = 4, 'ronda: os quatro com tempo';
+  assert (select count(*) from public.classificacao_campeonato_paises((select br from ids))) = 1, 'países: com 6, aparece';
 end $$;
 reset role;
 
