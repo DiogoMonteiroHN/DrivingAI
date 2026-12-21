@@ -36,6 +36,16 @@
     ],
     "windows": {
       "webviewInstallMode": { "type": "embedBootstrapper" }
+    },
+    "resources": {
+      "../voice/pt-PT/manifest.json": "voice/pt-PT/manifest.json",
+      "../voice/pt-PT/*.ogg": "voice/pt-PT/",
+      "../voice/pt-BR/manifest.json": "voice/pt-BR/manifest.json",
+      "../voice/pt-BR/*.ogg": "voice/pt-BR/",
+      "../voice/es-ES/manifest.json": "voice/es-ES/manifest.json",
+      "../voice/es-ES/*.ogg": "voice/es-ES/",
+      "../voice/en-GB/manifest.json": "voice/en-GB/manifest.json",
+      "../voice/en-GB/*.ogg": "voice/en-GB/"
     }
   }
 }
