@@ -9,7 +9,7 @@
 
 use drivingai_core::Lap;
 
-use crate::corners::{Corner, time_on};
+use crate::corners::{Corner, lap_metrics};
 
 /// O meio da frase (o pedaço `duel.mate_gains`).
 pub const MATE_GAINS: &str = "o teu colega ganha-te";
@@ -17,41 +17,42 @@ pub const MATE_GAINS: &str = "o teu colega ganha-te";
 pub const MIN_TENTHS: u32 = 1;
 pub const MAX_TENTHS: u32 = 30;
 
-/// Tempo (ms) que o colega ganha em cada curva (positivo = o colega é mais rápido), só nas
-/// curvas que as duas voltas cobrem de ponta a ponta (desde 100 m antes do troço).
+/// Diferença máxima entre os comprimentos de pista das duas voltas (m): mais do que isto,
+/// não é a mesma pista (ou o mesmo traçado) e não se compara.
+const MESMA_PISTA_M: f32 = 50.0;
+/// Curvas com pedaço gravado (`corner.1` a `corner.30`).
+const MAX_CURVA_GRAVADA: u8 = 30;
+
+/// Tempo (ms) que o colega ganha em cada curva (positivo = o colega é mais rápido). As
+/// mesmas regras do [`lap_metrics`] nas duas voltas: a volta cobre o troço, a travagem começa
+/// dentro dele e há acelerador a fundo antes do fim (fora ficam voltas de saída, entradas
+/// nas boxes e voltas cortadas por um flashback). Pistas de comprimento diferente: nada.
 pub fn mate_gains(mine: &Lap, mate: &Lap, corners: &[Corner]) -> Vec<(u8, f32)> {
-    let (a, b) = (mine.samples(), mate.samples());
-    let cobre = |s: &[drivingai_core::Sample], w0: f32, w1: f32| {
-        s.first().is_some_and(|f| f.distance_m <= w0 - 100.0)
-            && s.last().is_some_and(|l| l.distance_m >= w1)
-    };
-    corners
+    if (mine.track_length_m - mate.track_length_m).abs() > MESMA_PISTA_M {
+        return Vec::new();
+    }
+    // `lap_metrics(volta, referência)` dá o troço da volta menos o da referência.
+    let minhas = lap_metrics(mine, mate, corners);
+    let dele = lap_metrics(mate, mine, corners);
+    minhas
         .iter()
-        .filter_map(|c| {
-            let (w0, w1) = c.window_m;
-            if !cobre(a, w0, w1) || !cobre(b, w0, w1) {
-                return None;
-            }
-            let troco = |s| Some(time_on(s, w1)? - time_on(s, w0)?);
-            let g = troco(a)? - troco(b)?;
-            g.is_finite().then_some((c.number, g))
-        })
+        .filter(|m| dele.iter().any(|d| d.corner == m.corner))
+        .filter_map(|m| Some((m.corner, m.delta_ms? as f32)))
         .collect()
 }
 
-/// A frase do duelo para esta volta, ou `None` (o colega não ganha 0,1 s em nenhuma curva,
-/// ganha mais de 3 s, ou a volta não cobre as curvas). Ex.: "Curva 6: o teu colega ganha-te
-/// 0,2 segundos."
+/// A frase do duelo para esta volta, ou `None`. Diz a curva (1 a 30) onde o colega ganha
+/// mais, entre as que arredondam a 0,1–3,0 s (de 50 ms a 3049 ms); uma curva fora disso (um
+/// pião, por exemplo) não cala as outras. Ex.: "Curva 6: o teu colega ganha-te 0,2
+/// segundos."
 pub fn duel_call(mine: &Lap, mate: &Lap, corners: &[Corner]) -> Option<String> {
-    let (n, g) = mate_gains(mine, mate, corners)
+    let (n, t) = mate_gains(mine, mate, corners)
         .into_iter()
-        .filter(|(_, g)| *g > 0.0)
+        .filter(|(n, _)| (1..=MAX_CURVA_GRAVADA).contains(n))
+        .map(|(n, g)| (n, (g / 100.0).round()))
+        .filter(|(_, t)| (MIN_TENTHS as f32..=MAX_TENTHS as f32).contains(t))
         .max_by(|a, b| a.1.total_cmp(&b.1))?;
-    let tenths = (g / 100.0).round();
-    if !(MIN_TENTHS as f32..=MAX_TENTHS as f32).contains(&tenths) {
-        return None;
-    }
-    let t = tenths as u32;
+    let t = t as u32;
     Some(format!(
         "Curva {n}: {MATE_GAINS} {},{} segundos.",
         t / 10,
@@ -98,6 +99,35 @@ mod tests {
         t[0] = spec(700.0, 80.0, 2);
         let slower = make_lap(2, &t);
         assert_eq!(duel_call(&mine, &slower, &corners), None);
+    }
+
+    #[test]
+    fn other_track_or_unrecorded_corner_is_silent() {
+        let mine = make_lap(1, &track());
+        let mut t = track();
+        t[1] = spec(1800.0, 172.0, 4);
+        let mate = make_lap(2, &t);
+        let mut corners = detect_corners(&mine);
+        // A curva onde ganha, renumerada para 31 (sem pedaço gravado): não se diz.
+        for c in &mut corners {
+            if c.number == 2 {
+                c.number = 31;
+            }
+        }
+        if let Some(call) = duel_call(&mine, &mate, &corners) {
+            assert!(!call.starts_with("Curva 31"), "{call}");
+            assert!(pieces(&call).is_some(), "{call}");
+        }
+        // Outra pista (comprimento diferente): nada.
+        let corners = detect_corners(&mine);
+        let other = Lap::new(
+            2,
+            mate.time_ms,
+            true,
+            mate.track_length_m + 200.0,
+            mate.samples().to_vec(),
+        );
+        assert_eq!(duel_call(&mine, &other, &corners), None);
     }
 
     #[test]
