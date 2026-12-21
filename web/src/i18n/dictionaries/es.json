@@ -1210,7 +1210,8 @@
       "oks": {
         "inscrito": "Inscripción guardada.",
         "saiu": "Has salido de la beta y se han borrado la inscripción y tus opiniones.",
-        "feedback": "¡Gracias! Hemos recibido tu opinión."
+        "feedback": "¡Gracias! Hemos recibido tu opinión.",
+        "convite": "Invitación aceptada: estás en la beta."
       },
       "erros": {
         "geral": "No se ha podido completar. Inténtalo de nuevo.",
@@ -1670,7 +1671,34 @@
       ],
       "inscrever": "Pedir entrar",
       "criarConta": "Crear cuenta",
-      "nota": "Puedes salir de la beta cuando quieras; la inscripción y las opiniones se borran."
+      "nota": "Puedes salir de la beta cuando quieras; la inscripción y las opiniones se borran.",
+      "convite": {
+        "titulo": "Invitación a la beta cerrada",
+        "intro": "Te han invitado a probar LapsMate antes del lanzamiento: las funciones de Pro sin pagar, a cambio de tus comentarios.",
+        "semSessao": "Para aceptar, crea una cuenta o inicia sesión con el correo en el que recibiste esta invitación. Después vuelve a esta página.",
+        "criarConta": "Crear cuenta",
+        "entrar": "Ya tengo cuenta: iniciar sesión",
+        "ate": "Con esta invitación tienes las funciones de Pro sin pagar hasta el {data} (incluido).",
+        "aceitar": "Aceptar la invitación",
+        "estados": {
+          "aceite": "Ya aceptaste esta invitación. Estás en la beta.",
+          "outro_email": "Esta invitación es para otro correo. Cierra sesión y entra con el correo en el que la recibiste.",
+          "usado": "Esta invitación ya se ha usado.",
+          "expirado": "Esta invitación ya no es válida. Pide una nueva a quien te invitó.",
+          "invalido": "Esta invitación no existe o se ha cancelado."
+        },
+        "sairOutro": "Cerrar sesión y entrar con otro correo",
+        "verBeta": "Ver mi beta",
+        "pedir": "También puedes pedir entrar en la beta.",
+        "erros": {
+          "geral": "No se ha podido aceptar. Inténtalo de nuevo.",
+          "dados": "Elige al menos un juego y acepta la condición."
+        },
+        "email": {
+          "assunto": "Invitación a la beta cerrada de LapsMate",
+          "corpo": "¡Hola!\n\nTe invitamos a la beta cerrada de LapsMate: tienes las funciones de Pro sin pagar hasta el {data}, a cambio de tus comentarios.\n\nPara aceptar, abre este enlace y crea una cuenta (o inicia sesión) con este correo, {email}:\n{link}\n\nLa invitación es solo para ti, sirve una vez y es válida hasta el {validade}.\n\nGracias,\nEl equipo de LapsMate"
+        }
+      }
     },
     "avaliacoes": {
       "titulo": "Valoraciones de los pilotos",

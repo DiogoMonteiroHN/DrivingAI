@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { paginaComPixeis } from "@/lib/consentimento";
 
 // Pixels de publicidade e medição (4.2). Só é desenhado quando o visitante ACEITOU no banner
 // (decidido no servidor, pelo cookie). Regras:
 // - só contam visitas nas páginas públicas de apresentação (paginaComPixeis); nas outras
-//   (conta, Super Admin, convites, pilotos) ficam parados;
+//   (conta, Super Admin, convites, pilotos) ficam parados; também quando o endereço traz
+//   `seguinte` (ex.: o registo a partir de um convite para a beta leva o código do convite);
 // - o Google recebe o endereço sem parâmetros (a Meta e o TikTok leem o endereço completo); sem
 //   eventos automáticos da Meta (texto de botões, etc.);
 // - ao recusar (o componente sai do ecrã), revoga-se o consentimento nos três fornecedores,
@@ -60,7 +61,8 @@ function arrancarTiktok(w: Janela, id: string, nonce: string): Ttq {
 
 export function Pixeis({ lang, meta, google, tiktok, nonce }: { lang: string; meta: string | null; google: string | null; tiktok: string | null; nonce: string }) {
   const caminho = usePathname();
-  const ativa = paginaComPixeis(lang, caminho);
+  const comSeguinte = useSearchParams().has("seguinte");
+  const ativa = paginaComPixeis(lang, caminho) && !comSeguinte;
 
   // Carregar uma vez (só a partir de uma página pública).
   useEffect(() => {

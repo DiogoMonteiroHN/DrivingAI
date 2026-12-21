@@ -1210,7 +1210,8 @@
       "oks": {
         "inscrito": "Inscrição guardada.",
         "saiu": "Saíste da beta e a inscrição e o feedback foram apagados.",
-        "feedback": "Obrigado! Recebemos o teu feedback."
+        "feedback": "Obrigado! Recebemos o teu feedback.",
+        "convite": "Convite aceite: estás na beta."
       },
       "erros": {
         "geral": "Não foi possível concluir. Tenta outra vez.",
@@ -1670,7 +1671,34 @@
       ],
       "inscrever": "Pedir para entrar",
       "criarConta": "Criar conta",
-      "nota": "Podes sair da beta quando quiseres; a inscrição e o feedback são apagados."
+      "nota": "Podes sair da beta quando quiseres; a inscrição e o feedback são apagados.",
+      "convite": {
+        "titulo": "Convite para a beta fechada",
+        "intro": "Foste convidado para experimentar o LapsMate antes do lançamento: as funções do Pro sem pagar, em troca do teu feedback.",
+        "semSessao": "Para aceitar, cria uma conta ou entra com o e-mail onde recebeste este convite. Depois voltas a esta página.",
+        "criarConta": "Criar conta",
+        "entrar": "Já tenho conta: entrar",
+        "ate": "Com este convite tens as funções do Pro sem pagar até {data} (inclusive).",
+        "aceitar": "Aceitar o convite",
+        "estados": {
+          "aceite": "Já aceitaste este convite. Estás na beta.",
+          "outro_email": "Este convite é para outro e-mail. Sai e entra com o e-mail onde o recebeste.",
+          "usado": "Este convite já foi usado.",
+          "expirado": "Este convite já não é válido. Pede um novo a quem te convidou.",
+          "invalido": "Este convite não existe ou foi cancelado."
+        },
+        "sairOutro": "Sair e entrar com outro e-mail",
+        "verBeta": "Ver a minha beta",
+        "pedir": "Também podes pedir para entrar na beta.",
+        "erros": {
+          "geral": "Não foi possível aceitar. Tenta outra vez.",
+          "dados": "Escolhe pelo menos um jogo e aceita a condição."
+        },
+        "email": {
+          "assunto": "Convite para a beta fechada do LapsMate",
+          "corpo": "Olá!\n\nConvidamos-te para a beta fechada do LapsMate: tens as funções do Pro sem pagar até {data}, em troca do teu feedback.\n\nPara aceitar, abre este link e cria uma conta (ou entra) com este e-mail, {email}:\n{link}\n\nO convite é só para ti, serve uma vez e é válido até {validade}.\n\nObrigado,\nA equipa do LapsMate"
+        }
+      }
     },
     "avaliacoes": {
       "titulo": "Avaliações dos pilotos",

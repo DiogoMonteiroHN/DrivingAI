@@ -1210,7 +1210,8 @@
       "oks": {
         "inscrito": "Sign-up saved.",
         "saiu": "You've left the beta and your sign-up and feedback were deleted.",
-        "feedback": "Thank you! We've received your feedback."
+        "feedback": "Thank you! We've received your feedback.",
+        "convite": "Invitation accepted: you're in the beta."
       },
       "erros": {
         "geral": "Couldn't complete that. Please try again.",
@@ -1670,7 +1671,34 @@
       ],
       "inscrever": "Ask to join",
       "criarConta": "Create account",
-      "nota": "You can leave the beta whenever you like; your sign-up and feedback are deleted."
+      "nota": "You can leave the beta whenever you like; your sign-up and feedback are deleted.",
+      "convite": {
+        "titulo": "Closed beta invitation",
+        "intro": "You've been invited to try LapsMate before launch: the Pro features for free, in exchange for your feedback.",
+        "semSessao": "To accept, create an account or sign in with the email address this invitation was sent to. Then come back to this page.",
+        "criarConta": "Create account",
+        "entrar": "I have an account: sign in",
+        "ate": "With this invitation you get the Pro features for free until {data} (inclusive).",
+        "aceitar": "Accept the invitation",
+        "estados": {
+          "aceite": "You've already accepted this invitation. You're in the beta.",
+          "outro_email": "This invitation is for a different email address. Sign out and sign in with the address it was sent to.",
+          "usado": "This invitation has already been used.",
+          "expirado": "This invitation is no longer valid. Ask whoever invited you for a new one.",
+          "invalido": "This invitation doesn't exist or has been cancelled."
+        },
+        "sairOutro": "Sign out and use another email",
+        "verBeta": "See my beta",
+        "pedir": "You can also ask to join the beta.",
+        "erros": {
+          "geral": "Couldn't accept. Please try again.",
+          "dados": "Choose at least one game and accept the condition."
+        },
+        "email": {
+          "assunto": "Your invitation to the LapsMate closed beta",
+          "corpo": "Hi!\n\nWe'd like to invite you to the LapsMate closed beta: you get the Pro features for free until {data}, in exchange for your feedback.\n\nTo accept, open this link and create an account (or sign in) with this email address, {email}:\n{link}\n\nThe invitation is just for you, works once and is valid until {validade}.\n\nThanks,\nThe LapsMate team"
+        }
+      }
     },
     "avaliacoes": {
       "titulo": "Driver reviews",

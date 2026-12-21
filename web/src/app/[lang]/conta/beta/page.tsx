@@ -12,7 +12,7 @@ import { enviarFeedback, inscreverBeta, sairBeta } from "./acoes";
 type Minha = { estado: EstadoBeta; jogos: JogoBeta[]; motivo: string; acesso_ate: string | null; criado_em: string };
 
 const ERROS = new Set(["geral", "inscricao", "confirmar", "feedback", "fora", "muitos"]);
-const OKS = new Set(["inscrito", "saiu", "feedback"]);
+const OKS = new Set(["inscrito", "saiu", "feedback", "convite"]);
 
 export default async function Beta({ params, searchParams }: PageProps<"/[lang]/conta/beta">) {
   const { lang } = await params;
