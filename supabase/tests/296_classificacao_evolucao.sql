@@ -57,6 +57,25 @@ do $$ begin
 end $$;
 reset role;
 
+-- Só pistas visíveis e públicas: a Ana passa a mostrar só pista:21 (sem evolução), e uma
+-- pista em texto livre nunca entra.
+update public.public_profile_settings set todas_pistas = false, pistas_visiveis = '{pista:21}'
+where user_id = '00000000-0000-0000-0000-0000000296a1';
+insert into public.sessions (id, user_id, jogo, ano_regras, pista, carro, tipo_sessao, condicoes, created_at) values
+  ('00000000-0000-0000-0000-00000296b007', '00000000-0000-0000-0000-0000000296a2', 'f1-25', 2025, 'Spa livre', 'f1', 'treino', '{}', now() - interval '60 days'),
+  ('00000000-0000-0000-0000-00000296b008', '00000000-0000-0000-0000-0000000296a2', 'f1-25', 2025, 'Spa livre', 'f1', 'treino', '{}', now() - interval '1 day');
+insert into public.laps (session_id, user_id, numero, tempo_ms, valida) values
+  ('00000000-0000-0000-0000-00000296b007', '00000000-0000-0000-0000-0000000296a2', 1, 99000, true),
+  ('00000000-0000-0000-0000-00000296b008', '00000000-0000-0000-0000-0000000296a2', 1, 98000, true);
+update public.public_profile_settings set mostrar_datas = true where user_id = '00000000-0000-0000-0000-0000000296a2';
+set local role anon;
+do $$ begin
+  assert (select count(*) from public.evolucao_piloto('ev_ana')) = 0, 'pista:20 deixou de estar visível';
+  assert (select string_agg(pista, ',') from public.evolucao_piloto('ev_bruno')) = 'pista:20', 'pista em texto livre não entra';
+end $$;
+reset role;
+update public.public_profile_settings set todas_pistas = true where user_id = '00000000-0000-0000-0000-0000000296a1';
+
 -- Sem mostrar a melhor volta, nada (mesmo com datas).
 update public.public_profile_settings set mostrar_melhor_volta = false where user_id = '00000000-0000-0000-0000-0000000296a1';
 set local role anon;

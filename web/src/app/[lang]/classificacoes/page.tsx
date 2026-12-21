@@ -32,7 +32,9 @@ export default async function Classificacoes({ params, searchParams }: PageProps
   const listaPistas = ((pistas?.data ?? []) as { pista: string; pilotos: number }[]);
   const pista = f.pista && listaPistas.some((p) => p.pista === f.pista) ? f.pista : null;
   const tabela = supabase && pista
-    ? await supabase.rpc("classificacao", { p_jogo: f.jogo, p_pista: pista, p_condicao: f.condicao, p_limite: 100, p_nivel: f.nivel })
+    ? await supabase.rpc("classificacao", { p_jogo: f.jogo, p_pista: pista, p_condicao: f.condicao, p_limite: 100,
+      // Só com nível escolhido: sem ele, a chamada funciona também com a função antiga.
+      ...(f.nivel ? { p_nivel: f.nivel } : {}) })
     : null;
   const linhas = (tabela?.data ?? []) as Linha[];
   const falhou = !supabase || !!pistas?.error || !!tabela?.error;
