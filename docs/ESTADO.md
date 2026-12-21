@@ -88,10 +88,10 @@ Plano em três partes, cada uma no seu PR (só frases já gravadas nas 4 língua
 
 ## Registo de línguas (6.7, Conta A, 20/12; decisões do Claude, o Diogo pode mudar)
 - **No `main` (#260).** Migração `20261220013000_linguas.sql` aplicada em produção pela coordenadora (21/12, 00:0x), com cópia de segurança das regras antigas e dos valores antes (profiles: 1 linha pt-PT; voz_config: 4; language_requests: 0). Conferido também pela Conta A no conector: as 4 línguas ativas, `profiles_lingua_fkey` e `voz_config_lingua_fkey` criadas, as 3 regras antigas retiradas, os 2 triggers criados, `authenticated` sem `execute` em `lingua_disponivel` nem `select` em `atualizado_por`, o perfil continua pt-PT.
-- **⚠️ Por fazer: publicar as funções `voz` e `registo`** (a Conta A tentou pelo conector e foi recusado pelo classificador de permissões). Comando, por esta ordem: `supabase functions deploy voz --no-verify-jwt` e depois `supabase functions deploy registo --no-verify-jwt`; conferir que os ficheiros publicados são iguais aos do `main` (md5). Até lá ficam as versões antigas, que funcionam com a migração aplicada (a lista delas é a das 4 línguas de hoje). Tabela `public.linguas` (código, caminho do site, nome, estado `em-preparacao`/`beta`/`ativa`), com pt-PT, pt-BR, es-ES e en-GB ativas. Super Admin → Línguas (`/pt/admin/linguas`): juntar uma língua (começa em preparação) e mudar o estado.
+- **Funções `voz` (versão 5) e `registo` (versão 7) publicadas pela Conta A pelo conector (21/12, a pedido do Diogo)**, com `verify_jwt = false` como antes. Conferido com `get_edge_function`: os 5 ficheiros publicados têm o mesmo md5 que o `main` (`voz/index.ts`, `voz/handler.ts`, `registo/index.ts`, `registo/handler.ts`, `_shared/morada.ts`). A `registo` antes publicada era uma cópia resumida, sem comentários; o `_shared/morada.ts` não muda no repositório desde o #26, por isso a validação da morada continua igual. **Não testadas por pedido HTTP** (esta sessão não chega ao endereço do Supabase): falta um registo de teste e um pedido à voz com sessão.
 - **Regras da base de dados:** `profiles.lingua` e `voz_config.lingua` deixam a lista fixa e passam a chave estrangeira para `linguas`; um trigger impede escolher uma língua em preparação no registo e ao mudar o perfil, e impede pedir uma em beta/ativa. Os dados existentes não mudaram (testes em `supabase/tests/500_linguas.sql`).
 - **Site:** a lista técnica está só em `web/src/i18n/linguas.ts` (caminho, código, nome, estado, fuso, separador decimal); `config.ts`, `debrief.ts`, `voz-admin.ts`, `linguas-pedidas.ts` e os dicionários leem daí. O estilo do engenheiro do debrief e a frase da amostra da voz ficam em `debrief.ts` e `voz-admin.ts` (o ficheiro do registo vai para o browser); sem eles uma língua nova não compila. O teste `web/src/lib/linguas.test.ts` confirma que é igual às linhas da migração e que cada língua tem dicionário com as mesmas chaves e páginas legais. O seletor, o hreflang, o registo e os pedidos seguem o estado da base de dados (lido no máximo a cada 60 s; sem resposta, vale o do ficheiro).
-- **Funções:** `registo` valida a língua na base de dados (`lingua_disponivel`; sem língua no pedido, a do país em `countries`, ou en-GB); `voz` aceita as línguas em beta/ativas que `config_voz_servidor()` devolve e lê as vozes de reserva de `ELEVENLABS_VOZ_<XX>_<YY>`. Por publicar (ver acima).
+- **Funções:** `registo` valida a língua na base de dados (`lingua_disponivel`; sem língua no pedido, a do país em `countries`, ou en-GB); `voz` aceita as línguas em beta/ativas que `config_voz_servidor()` devolve e lê as vozes de reserva de `ELEVENLABS_VOZ_<XX>_<YY>`. Publicadas a 21/12 (ver acima).
 - **Decisões:**
   - sem língua no pedido, o registo usa a língua do país em `countries` (hoje igual ao de antes em todos os países abertos; Angola e Moçambique passariam a pt-PT e a Argentina a es-ES quando abrirem, em vez de en-GB);
   - uma língua em preparação ainda se pode pedir (conta como voto) e já pode ter voz configurada;
@@ -104,7 +104,7 @@ Plano em três partes, cada uma no seu PR (só frases já gravadas nas 4 língua
   - `supabase/functions/pagamentos/handler.ts` (aceita só `pt/br/es/en`: uma 5.ª língua em beta dá 400 no checkout e no portal; zona de faturação, por isso fica para um passo próprio), `supabase/functions/setup-engenheiro/handler.ts` (uma 5.ª dá 400 no setup com IA) e `supabase/functions/_shared/stripe.ts` (língua do checkout; outra cai em "auto", não parte);
   - `countries.lingua` (`20261220000200_paises.sql`): a língua de cada país é um dado, não uma regra; não tem chave estrangeira para `linguas`;
   - `scripts/textos-app.py` e `scripts/voz/numeros.py` (Conta B).
-- **Por verificar:** a página Super Admin → Línguas no browser (precisa de Super Admin com 2FA); as funções `registo` e `voz` novas no Deno (sem `deno check` nesta sessão) e em produção.
+- **Por verificar:** a página Super Admin → Línguas no browser (precisa de Super Admin com 2FA); as funções `registo` e `voz` novas com um pedido real (registo de teste; voz com sessão de um plano pago).
 
 ## Feito (no `main`)
 1. Passo 1 — esqueleto e verificações em Windows (#1)
@@ -131,7 +131,7 @@ Plano em três partes, cada uma no seu PR (só frases já gravadas nas 4 língua
   - EN-GB 662/670 gravadas (8 por repetir); ES-ES 250/670; PT-BR com catálogo pronto, por gravar.
   - Glossário de corrida por país em `docs/localizacao/glossario-corrida.md`.
   - Textos da app (Windows) por língua: com a outra conta. O site já está nas 4 línguas (esta conta).
-  - Falta pôr a biblioteca no instalador (quando as línguas estiverem prontas).
+  - As 4 bibliotecas (só `manifest.json` e `.ogg`) vão no instalador desde o #276 (21/12), em `voice/<língua>/` ao lado do `LapsMate.exe`. O job `app` do CI falha se faltar uma língua ou um som (`scripts/verificar-voz-instalador.py`). O instalador passa de ~4 MB para ~31 MB. O `manifest.json` leva também os custos e os ids dos pedidos ao fornecedor de voz (já públicos no repositório). Falta confirmar no PC que a pasta fica ao lado do exe e que a voz ES/EN fala em pista.
 - **Voz gerada na hora:** ElevenLabs através do nosso servidor (chave só no servidor; PLANO §4.32); a voz do Windows fica de reserva sem internet.
 - **Notas para depois:** biblioteca da comunidade — limite de setups por utilizador e links de download curtos; licença parte 2 — resumos validados no servidor; e-mail "novo PC ligado" quando houver serviço de e-mail; TLS da app com ring (rever quando tiver algoritmos pós-quânticos).
 - Sessões noutras frentes: vídeo e teaser de lançamento (`marketing/…`, `diogomonteiro/friendly-fermi-x2m4ka`) e línguas/vozes (`passo/voz-biblioteca`). Não mexer nesses branches.
@@ -167,7 +167,30 @@ Plano em três partes, cada uma no seu PR (só frases já gravadas nas 4 língua
     - o resumo no fim da sessão (`CoolDown`).
   - **Não há no iRacing ao vivo:** mapa da pista (sem posição no mundo), setups, botão para falar (precisa de ler o volante: por fazer).
   - Textos novos da verificação do PC em `docs/localizacao/textos-app.md`, em PT-PT, "por traduzir" (Conta B).
-- **5.2 ACC:** em curso, ramo `passo/5.2-acc`.
+- **5.2 ACC — no `main` (#243; número da migração corrigido no #270).** Crate `agent/crates/telemetry-acc`: lê as três páginas da memória partilhada oficial da Kunos e traduz para os mesmos pacotes do F1, como o iRacing.
+  - **Há mapa da pista**, porque o ACC dá a posição do carro.
+  - **Migrações:** `20261220017100_jogo_acc.sql` aplicada em produção pela sessão coordenadora (21/12). **Por aplicar:** `20261220017300_campeonatos_acc.sql` (#280), que junta `acc` também aos campeonatos. Mesmo assim o Super Admin só cria campeonatos de F1 25 (`web/src/lib/campeonatos.ts:90`): abrir a outros jogos é decisão de produto. Só junta `acc` à lista de jogos aceites em `sessions`, `public_setups` e `desafios_semanais`.
+    - Sem ela, as voltas do ACC são recusadas pela base de dados ao chegar à cloud.
+    - Não a apliquei: mexe em produção e não foi pedido explicitamente.
+  - **Decisões conservadoras registadas aqui:**
+    - a licença não se conta;
+    - `sessionTimeLeft` não se usa (a unidade não está confirmada);
+    - um Assetto Corsa original (mesmos nomes de memória, outra estrutura) é tratado como "ACC fechado" ou "versão desconhecida", nunca lido como ACC;
+    - com o iRacing e o ACC abertos ao mesmo tempo, só o primeiro alimenta o engenheiro;
+    - cada saída do menu para a pista é uma sessão nova.
+  - **Só com dados de teste:** os deslocamentos foram conferidos com duas transcrições independentes da documentação v1.8.12 e com `offset_of!` pelo revisor.
+  - **A confirmar no jogo:**
+    - o sinal do volante;
+    - a mudança 0 = marcha atrás;
+    - os eixos do mapa;
+    - a ordem entre a posição na volta e o contador de voltas na meta;
+    - o atraso do `iLastTime` e do `isValidLap`;
+    - o `status` ao sair para o menu;
+    - o `packetId` em pausa;
+    - o tamanho com que o ACC cria as páginas.
+  - **Não há na memória do ACC:** Safety Car, semáforos, setups, botão para falar. A Broadcasting API (UDP, outros carros) ainda não é usada.
+  - **Risco conhecido:** sem o ACC aberto, a página `static` é criada e largada de 2 em 2 s. Se o ACC arrancar nesse microssegundo, fica com a nossa (criada como ele a cria, com o mesmo tamanho).
+  - Textos novos da verificação do PC: em `docs/localizacao/textos-app.md`, "Ainda por traduzir" (o gerador só aceita linhas com as 4 línguas).
 - **5.4 Mapa real das pistas — no `main` (#256).** Decisões tomadas pelo Claude (o PLANO não as cobria; a mais conservadora; o Diogo pode mudar):
   - **Nenhuma pista tem ainda traçado real.** A rede deste ambiente recusa o OpenStreetMap e o Overpass (`overpass-api.de`, `overpass.kumi.systems`, `www.openstreetmap.org`, `nominatim.openstreetmap.org`: 403 do proxy, 20/12). Não se inventou nenhuma coordenada.
   - **`overpass-api.de` foi juntado ao ambiente (Diogo, 20/12, ~23:55)**, mas às 21/12 ~00:00–00:10 as 6 tentativas desta sessão foram cortadas no túnel de saída (`ws_closed_mid_exchange`, sem 403). Por isso as 7 pistas continuam em preparação.

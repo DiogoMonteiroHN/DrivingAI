@@ -1042,6 +1042,34 @@ fn safety_car_and_rain_are_announced_once() {
 }
 
 #[test]
+fn the_team_panel_says_who_observed_what() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    assert!(p.snapshot().team.iter().all(|t| t.status == "i"));
+    p.on_datagram(&session_with(1, 0, &[(5, 1)]), 0);
+    p.on_datagram(&session_with(1, 1, &[(10, 3)]), 1_000);
+    let team = p.snapshot().team;
+    assert_eq!(team.len(), 9);
+    let linha = |id: &str| team.iter().find(|t| t.id == id).cloned().unwrap();
+    // O Safety Car é do spotter (dito já, crítico); a chuva é da meteorologia (à espera).
+    let spot = linha("spotter");
+    assert_eq!(
+        (spot.status, spot.text.as_str(), spot.said),
+        ("a", "Safety Car.", true)
+    );
+    let met = linha("meteorologia");
+    assert_eq!(met.text, "Chuva dentro de 10 minutos.");
+    assert_eq!(met.status, "a");
+    assert!(!met.said);
+    assert_eq!(linha("pneus").status, "i");
+    // O mesmo painel no JSON do ecrã ao vivo.
+    assert!(
+        p.snapshot()
+            .to_json()
+            .contains("[\"spotter\",\"a\",\"Safety Car.\",1]")
+    );
+}
+
+#[test]
 fn licence_counts_after_the_last_closed_lap_still_reach_the_final_summary() {
     let (mut p, _) = run(&[TRACK, TRACK, TRACK]);
     let laps = p.take_closed_laps();
@@ -1354,5 +1382,77 @@ fn other_games_use_the_ids_of_the_source() {
         Game::Acc.id(),
         "acc",
         "o mesmo id que a base de dados aceita"
+    );
+}
+
+/// Pacotes de movimento e de voltas com o piloto (carro 0) a 50 m/s para +x e outro carro
+/// (carro 1) em `(x, z)`, ativo e fora das boxes.
+fn two_cars(x: f32, z: f32) -> (Packet, Packet) {
+    let Ok(Packet::Motion(mut m)) = parse(&motion(0.0, 0.0)) else {
+        panic!("movimento");
+    };
+    for c in m.cars.iter_mut().take(2) {
+        c.world_velocity = [50.0, 0.0, 0.0];
+        c.forward_dir = [1.0, 0.0, 0.0];
+        c.right_dir = [0.0, 0.0, 1.0];
+    }
+    m.cars[1].world_position = [x, 0.0, z];
+    let Ok(Packet::LapData(mut l)) = parse(&lap_data(1, 1000.0, 10_000, 0)) else {
+        panic!("voltas");
+    };
+    for c in l.cars.iter_mut().take(2) {
+        c.result_status = 2;
+        c.pit_status = 0;
+        c.driver_status = 4; // em pista
+    }
+    l.cars[1].lap_distance_m = 1000.0 + x;
+    (Packet::Motion(m), Packet::LapData(l))
+}
+
+#[test]
+fn the_spotter_calls_a_car_alongside_and_clear_through_the_whole_agent() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut said = Vec::new();
+    let mut t = 0;
+    for (x, z, until) in [(-30.0, 2.0, 500), (1.0, 2.0, 1_000), (40.0, 2.0, 2_000)] {
+        let (m, l) = two_cars(x, z);
+        while t <= until {
+            for pk in [&l, &m] {
+                for dec in p.on_packet(pk, t) {
+                    let (Decision::Say(msg) | Decision::Interrupt(msg)) = dec;
+                    said.push(msg.text);
+                    p.set_speech_duration(t, Duration::from_millis(300));
+                }
+            }
+            t += 20;
+        }
+    }
+    assert_eq!(said, ["Carro do lado direito.", "Livre."], "{said:?}");
+    let team = p.snapshot().team;
+    let spot = team.iter().find(|l| l.id == "spotter").unwrap();
+    assert_eq!(spot.text, "Livre.");
+    // As frases do spotter são todas gravadas.
+    for s in &said {
+        assert!(drivingai_engineer::speech::pieces(s).is_some(), "{s}");
+    }
+}
+
+#[test]
+fn red_and_chequered_flags_are_called() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut said = Vec::new();
+    for (code, t) in [(b"RDFL", 1_000), (b"CHQF", 10_000)] {
+        let mut e = header(3);
+        e.extend(code);
+        e.resize(45, 0);
+        for dec in p.on_datagram(&e, t) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+            said.push(m.text);
+            p.set_speech_duration(t, Duration::from_millis(500));
+        }
+    }
+    assert_eq!(
+        said,
+        ["Bandeira vermelha, volta às boxes.", "Bandeira de xadrez."]
     );
 }

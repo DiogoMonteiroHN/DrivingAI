@@ -5,6 +5,7 @@
 pub mod arbiter;
 pub mod conditions;
 pub mod corners;
+pub mod duel;
 pub mod fatigue;
 pub mod lingua;
 pub mod live;
@@ -12,7 +13,9 @@ pub mod prefs;
 pub mod ptt;
 pub mod race_follow;
 pub mod speech;
+pub mod spotter;
 pub mod summary;
+pub mod team;
 #[cfg(test)]
 mod testlaps;
 
@@ -21,6 +24,7 @@ pub use corners::{
     Corner, CornerAdvice, CornerMetric, Finding, board_phrase, compare, corner_brief,
     detect_corners, lap_metrics, renumber_like,
 };
+pub use duel::{duel_call, mate_gains};
 pub use fatigue::{fatigue_call, in_rhythm};
 pub use lingua::Lingua;
 pub use live::{Call, Condition, LiveCoach};
@@ -30,3 +34,4 @@ pub use race_follow::{RaceFollow, RaceNow};
 pub use summary::{
     RaceInfo, challenge_briefing, race_plan, session_summary, spoken_time, spoken_time_in,
 };
+pub use team::{Specialist, TeamBoard, TeamLine, TeamStatus};

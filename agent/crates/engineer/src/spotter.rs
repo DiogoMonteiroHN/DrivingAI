@@ -1,0 +1,512 @@
+//! Spotter (passo 3.5, parte 2): carros ao lado, carro parado ou lento à frente e bandeiras.
+//!
+//! Só usa telemetria publicada pelo jogo (no F1 25: posições e direções de todos os carros no
+//! pacote de movimento, distância na volta de cada carro no pacote das voltas, zonas dos
+//! comissários no pacote de sessão e os eventos de bandeira vermelha e de xadrez). Diz só
+//! frases já gravadas nas 4 línguas (`spot.*`, `flag.*`; ver [`crate::speech`]).
+//!
+//! ⚠️ POR CONFIRMAR no PC do Diogo com o F1 25: o comprimento usado para "ao lado"
+//! ([`CAR_LENGTH_M`]), as larguras ([`SIDE_MIN_M`], [`SIDE_MAX_M`]) e o sentido de
+//! `right_dir` (assume-se que aponta para a direita do carro, como diz a especificação da EA).
+
+use crate::arbiter::Priority;
+
+/// Comprimento de um carro (m): dois carros "estão ao lado" se a distância entre eles na
+/// direção do carro do piloto for menor do que isto. F1 2026: ~5,6 m (⚠️ por confirmar).
+pub const CAR_LENGTH_M: f32 = 5.6;
+/// Distância lateral mínima (m) para ser "ao lado" (menos do que isto é à frente ou atrás,
+/// ou um toque, e não se diz).
+pub const SIDE_MIN_M: f32 = 0.5;
+/// Distância lateral máxima (m): mais longe do que isto não é o carro do lado.
+pub const SIDE_MAX_M: f32 = 5.0;
+/// Diferença de altura máxima (m): pontes e pistas que se cruzam não contam.
+pub const HEIGHT_MAX_M: f32 = 4.0;
+/// Velocidade mínima do piloto (m/s, ~40 km/h): parado ou nas boxes não há spotter.
+pub const MIN_SPEED_MS: f32 = 11.0;
+/// Um carro ao lado tem de estar lá este tempo (ms) antes de se dizer.
+pub const SIDE_HOLD_MS: u64 = 100;
+/// "Livre" só depois de estar livre este tempo (ms), para não dizer livre/ao lado em ciclo.
+pub const CLEAR_HOLD_MS: u64 = 400;
+/// "Ainda lá está." depois deste tempo (ms) lado a lado (uma vez por cada vez).
+pub const STILL_THERE_MS: u64 = 5_000;
+/// Validade das frases de lado (ms): ditas tarde já não servem.
+pub const SIDE_TTL_MS: u64 = 1_500;
+
+/// Carro parado: abaixo desta velocidade (m/s, ~15 km/h).
+pub const STOPPED_MS: f32 = 4.2;
+/// Carro parado ou lento: só se está à frente entre estas distâncias na volta (m).
+pub const AHEAD_MIN_M: f32 = 30.0;
+pub const AHEAD_MAX_M: f32 = 400.0;
+/// Carro lento: o piloto vai a mais do que isto (m/s, ~120 km/h)…
+pub const SLOW_PLAYER_MIN_MS: f32 = 33.3;
+/// … e o outro vai a menos do que esta fração da velocidade da volta de referência do
+/// piloto **no ponto onde o outro está** (uma curva lenta não é um carro lento).
+pub const SLOW_RATIO: f32 = 0.5;
+/// Entre dois avisos de carro parado (ms), mesmo que sejam carros diferentes (acidente
+/// com vários carros: diz-se uma vez).
+pub const STOPPED_GAP_MS: u64 = 10_000;
+/// O mesmo carro parado ou lento não se repete antes deste tempo (ms).
+pub const SAME_CAR_MS: u64 = 30_000;
+/// A mesma bandeira amarela no mesmo setor não se repete antes deste tempo (ms).
+pub const YELLOW_REPEAT_MS: u64 = 20_000;
+
+/// Frases (iguais ao catálogo PT-PT, `agent/voice/catalog/pt-PT.yaml`).
+pub const LEFT: &str = "Carro do lado esquerdo.";
+pub const RIGHT: &str = "Carro do lado direito.";
+pub const THREE_WIDE: &str = "Três lado a lado.";
+pub const STILL_THERE: &str = "Ainda lá está.";
+pub const CLEAR: &str = "Livre.";
+pub const CLEAR_LEFT: &str = "Livre à esquerda.";
+pub const CLEAR_RIGHT: &str = "Livre à direita.";
+pub const CAR_STOPPED: &str = "Carro parado na pista, cuidado.";
+pub const SLOW_CAR: &str = "Carro lento à frente.";
+pub const YELLOW: [&str; 3] = [
+    "Bandeira amarela no setor um.",
+    "Bandeira amarela no setor dois.",
+    "Bandeira amarela no setor três.",
+];
+pub const TRACK_CLEAR: &str = "Pista livre.";
+pub const RED_FLAG: &str = "Bandeira vermelha, volta às boxes.";
+pub const CHEQUERED: &str = "Bandeira de xadrez.";
+
+/// Todas as frases do spotter e o pedaço gravado de cada uma.
+pub const PHRASES: [(&str, &str); 15] = [
+    (LEFT, "spot.left"),
+    (RIGHT, "spot.right"),
+    (THREE_WIDE, "spot.three_wide"),
+    (STILL_THERE, "spot.still_there"),
+    (CLEAR, "spot.clear"),
+    (CLEAR_LEFT, "spot.clear_left"),
+    (CLEAR_RIGHT, "spot.clear_right"),
+    (CAR_STOPPED, "spot.car_stopped"),
+    (SLOW_CAR, "spot.slow_car"),
+    (YELLOW[0], "flag.yellow.1"),
+    (YELLOW[1], "flag.yellow.2"),
+    (YELLOW[2], "flag.yellow.3"),
+    (TRACK_CLEAR, "flag.track_clear"),
+    (RED_FLAG, "flag.red"),
+    (CHEQUERED, "flag.chequered"),
+];
+
+/// O que o spotter tem a dizer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpotCall {
+    /// Chave da mensagem (a mais nova com a mesma chave substitui a que está à espera).
+    pub key: &'static str,
+    pub text: &'static str,
+    pub priority: Priority,
+    pub ttl_ms: u64,
+}
+
+impl SpotCall {
+    fn side(text: &'static str) -> Self {
+        SpotCall {
+            key: "spotter.lado",
+            text,
+            priority: Priority::Critical,
+            ttl_ms: SIDE_TTL_MS,
+        }
+    }
+}
+
+/// Um carro no pacote de movimento (coordenadas do mundo do jogo, metros).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct CarPose {
+    pub pos: [f32; 3],
+    pub vel: [f32; 3],
+    pub forward: [f32; 3],
+    pub right: [f32; 3],
+}
+
+/// Um carro no pacote das voltas.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct CarLap {
+    /// Em pista e a contar (no F1 25: `m_resultStatus` 2 = ativo).
+    pub active: bool,
+    /// Nas boxes ou na via das boxes.
+    pub in_pits: bool,
+    /// Distância na volta (m).
+    pub lap_distance_m: f32,
+    /// Setor em que está (0, 1, 2).
+    pub sector: u8,
+}
+
+fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn speed(v: [f32; 3]) -> f32 {
+    dot(v, v).sqrt()
+}
+
+fn finite(v: [f32; 3]) -> bool {
+    v.iter().all(|x| x.is_finite())
+}
+
+/// Lados ocupados (esquerda, direita).
+type Sides = (bool, bool);
+
+#[derive(Debug, Default)]
+pub struct Spotter {
+    /// O último lado entregue ao engenheiro (pode ter caducado sem ser dito, se outra
+    /// mensagem crítica estava a ser dita).
+    said: Sides,
+    /// O que se vê agora e desde quando.
+    seen: Sides,
+    seen_since_ms: u64,
+    /// Desde quando está lado a lado sem mudar (para "Ainda lá está.").
+    alongside_since_ms: Option<u64>,
+    still_said: bool,
+    /// Velocidade (m/s) de cada carro, do último pacote de movimento.
+    speeds: Vec<f32>,
+    /// Último aviso de carro parado ou lento por carro.
+    car_said_ms: Vec<(usize, u64)>,
+    /// Onde começam os setores 2 e 3 (m), aprendido com o carro do piloto.
+    sector_start_m: [Option<f32>; 2],
+    last_sector: Option<u8>,
+    /// Setores com amarela e quando foi dita cada uma.
+    yellow: [bool; 3],
+    yellow_said_ms: [Option<u64>; 3],
+    /// Disse-se uma amarela desde o último "Pista livre." (sem ela, não há "Pista livre.").
+    yellow_announced: bool,
+    last_stopped_ms: Option<u64>,
+    safety_car: bool,
+    /// Volta de formação, grelha antes da partida ou contrarrelógio (fantasmas): só as
+    /// bandeiras; nada de carros ao lado, parados ou lentos.
+    quiet_cars: bool,
+    last_ms: Option<u64>,
+}
+
+impl Spotter {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Esquece tudo (sessão nova).
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
+
+    /// Safety Car ou VSC em pista: não há avisos de carro lento (vão todos devagar) nem
+    /// de amarelas (o Safety Car já foi dito).
+    pub fn set_safety_car(&mut self, on: bool) {
+        self.safety_car = on;
+    }
+
+    /// Volta de formação, grelha ou contrarrelógio: sem avisos de outros carros.
+    pub fn set_quiet_cars(&mut self, on: bool) {
+        self.quiet_cars = on;
+    }
+
+    /// Flashback: o que estava a contar era de uma linha do tempo apagada. Guarda só onde
+    /// começam os setores e o modo (Safety Car, carros calados).
+    pub fn on_flashback(&mut self) {
+        let keep = (
+            self.sector_start_m,
+            self.speeds.clone(),
+            self.safety_car,
+            self.quiet_cars,
+        );
+        self.reset();
+        (
+            self.sector_start_m,
+            self.speeds,
+            self.safety_car,
+            self.quiet_cars,
+        ) = keep;
+    }
+
+    /// Se o relógio de quem chama voltar atrás (gravações), é como um flashback.
+    fn clock(&mut self, now_ms: u64) {
+        if self.last_ms.is_some_and(|t| now_ms < t) {
+            self.on_flashback();
+        }
+        self.last_ms = Some(now_ms);
+    }
+
+    /// Pacote de movimento: carros ao lado. `laps`: o último pacote das voltas (quem está
+    /// em pista e quem está nas boxes).
+    pub fn on_motion(
+        &mut self,
+        player: usize,
+        cars: &[CarPose],
+        laps: &[CarLap],
+        now_ms: u64,
+    ) -> Vec<SpotCall> {
+        self.clock(now_ms);
+        self.speeds = cars
+            .iter()
+            .map(|c| if finite(c.vel) { speed(c.vel) } else { 0.0 })
+            .collect();
+        let Some(me) = cars.get(player).copied() else {
+            return Vec::new();
+        };
+        let me_lap = laps.get(player).copied().unwrap_or_default();
+        let ok = finite(me.pos)
+            && finite(me.forward)
+            && finite(me.right)
+            && self.speeds[player] >= MIN_SPEED_MS
+            && !me_lap.in_pits
+            && !self.quiet_cars;
+        let mut sides = (false, false);
+        if ok {
+            for (i, c) in cars.iter().enumerate() {
+                if i == player || !finite(c.pos) {
+                    continue;
+                }
+                // Só carros em pista (fora das boxes) e a correr.
+                match laps.get(i) {
+                    Some(l) if l.active && !l.in_pits => {}
+                    _ => continue,
+                }
+                let r = [
+                    c.pos[0] - me.pos[0],
+                    c.pos[1] - me.pos[1],
+                    c.pos[2] - me.pos[2],
+                ];
+                if r[1].abs() > HEIGHT_MAX_M {
+                    continue;
+                }
+                let along = dot(r, me.forward);
+                let lateral = dot(r, me.right);
+                if along.abs() < CAR_LENGTH_M && (SIDE_MIN_M..=SIDE_MAX_M).contains(&lateral.abs())
+                {
+                    if lateral < 0.0 {
+                        sides.0 = true;
+                    } else {
+                        sides.1 = true;
+                    }
+                }
+            }
+        }
+        self.update_sides(sides, now_ms)
+    }
+
+    fn update_sides(&mut self, sides: Sides, now_ms: u64) -> Vec<SpotCall> {
+        if sides != self.seen {
+            self.seen = sides;
+            self.seen_since_ms = now_ms;
+        }
+        let mut out = Vec::new();
+        let hold = if sides == (false, false) {
+            CLEAR_HOLD_MS
+        } else {
+            SIDE_HOLD_MS
+        };
+        if sides != self.said && now_ms.saturating_sub(self.seen_since_ms) >= hold {
+            let text = match (self.said, sides) {
+                (_, (true, true)) => THREE_WIDE,
+                ((true, true), (true, false)) => CLEAR_RIGHT,
+                ((true, true), (false, true)) => CLEAR_LEFT,
+                (_, (true, false)) => LEFT,
+                (_, (false, true)) => RIGHT,
+                (_, (false, false)) => CLEAR,
+            };
+            out.push(SpotCall::side(text));
+            self.said = sides;
+            self.alongside_since_ms = (sides != (false, false)).then_some(now_ms);
+            self.still_said = false;
+        }
+        if let Some(t) = self.alongside_since_ms
+            && !self.still_said
+            && self.said == sides
+            && now_ms.saturating_sub(t) >= STILL_THERE_MS
+        {
+            // Não é perigo novo: importante, mas não interrompe.
+            out.push(SpotCall {
+                priority: Priority::High,
+                ..SpotCall::side(STILL_THERE)
+            });
+            self.still_said = true;
+        }
+        out
+    }
+
+    /// Pacote das voltas: carro parado ou lento à frente; aprende onde começam os setores.
+    /// `ref_speed`: velocidade (m/s) da volta de referência do piloto a uma distância da
+    /// volta; sem referência não há avisos de carro lento.
+    pub fn on_lap_data(
+        &mut self,
+        player: usize,
+        laps: &[CarLap],
+        track_length_m: f32,
+        ref_speed: &dyn Fn(f32) -> Option<f32>,
+        now_ms: u64,
+    ) -> Vec<SpotCall> {
+        self.clock(now_ms);
+        let mut out = Vec::new();
+        let Some(me) = laps.get(player).copied() else {
+            return out;
+        };
+        // Onde muda de setor (só para a frente na volta; um flashback não estraga).
+        if let Some(s) = self.last_sector
+            && s.checked_add(1) == Some(me.sector)
+            && (1..=2).contains(&me.sector)
+            && me.lap_distance_m.is_finite()
+            && me.lap_distance_m > 0.0
+        {
+            self.sector_start_m[usize::from(me.sector) - 1] = Some(me.lap_distance_m);
+        }
+        self.last_sector = Some(me.sector);
+
+        let my_speed = self.speeds.get(player).copied().unwrap_or(0.0);
+        if me.in_pits
+            || self.quiet_cars
+            || !me.active
+            || my_speed < MIN_SPEED_MS
+            || !(track_length_m.is_finite() && track_length_m > 0.0)
+            || !me.lap_distance_m.is_finite()
+        {
+            return out;
+        }
+        self.car_said_ms
+            .retain(|&(_, t)| now_ms.saturating_sub(t) < SAME_CAR_MS);
+        // O mais perto primeiro; um aviso de cada vez.
+        let mut best: Option<(f32, usize, &'static str)> = None;
+        for (i, l) in laps.iter().enumerate() {
+            if i == player || !l.active || l.in_pits || !l.lap_distance_m.is_finite() {
+                continue;
+            }
+            let Some(&v) = self.speeds.get(i) else {
+                continue;
+            };
+            let ahead = (l.lap_distance_m - me.lap_distance_m).rem_euclid(track_length_m);
+            if !(AHEAD_MIN_M..=AHEAD_MAX_M).contains(&ahead) {
+                continue;
+            }
+            let text = if v < STOPPED_MS {
+                if self
+                    .last_stopped_ms
+                    .is_some_and(|t| now_ms.saturating_sub(t) < STOPPED_GAP_MS)
+                {
+                    continue;
+                }
+                CAR_STOPPED
+            } else if !self.safety_car
+                && my_speed >= SLOW_PLAYER_MIN_MS
+                && ref_speed(l.lap_distance_m).is_some_and(|r| v < r * SLOW_RATIO)
+            {
+                SLOW_CAR
+            } else {
+                continue;
+            };
+            if self.car_said_ms.iter().any(|&(c, _)| c == i) {
+                continue;
+            }
+            if best.is_none_or(|(d, _, _)| ahead < d) {
+                best = Some((ahead, i, text));
+            }
+        }
+        if let Some((_, i, text)) = best {
+            self.car_said_ms.push((i, now_ms));
+            if text == CAR_STOPPED {
+                self.last_stopped_ms = Some(now_ms);
+            }
+            out.push(if text == CAR_STOPPED {
+                SpotCall {
+                    key: "spotter.parado",
+                    text,
+                    priority: Priority::Critical,
+                    ttl_ms: 4_000,
+                }
+            } else {
+                SpotCall {
+                    key: "spotter.lento",
+                    text,
+                    priority: Priority::High,
+                    ttl_ms: 3_000,
+                }
+            });
+        }
+        out
+    }
+
+    /// Zonas dos comissários (início da zona em fração da volta, bandeira: 3 = amarela).
+    /// Sem saber ainda onde começam os setores (primeira volta), não diz nada.
+    pub fn on_marshal_zones(
+        &mut self,
+        zones: &[(f32, i8)],
+        track_length_m: f32,
+        now_ms: u64,
+    ) -> Vec<SpotCall> {
+        self.clock(now_ms);
+        let mut out = Vec::new();
+        let (Some(s2), Some(s3)) = (self.sector_start_m[0], self.sector_start_m[1]) else {
+            return out;
+        };
+        if !(track_length_m.is_finite() && track_length_m > 0.0) {
+            return out;
+        }
+        let mut now = [false; 3];
+        for &(start, flag) in zones {
+            if flag != 3 || !start.is_finite() {
+                continue;
+            }
+            let d = start.clamp(0.0, 1.0) * track_length_m;
+            let sector = if d < s2 {
+                0
+            } else if d < s3 {
+                1
+            } else {
+                2
+            };
+            now[sector] = true;
+        }
+        for s in 0..3 {
+            if now[s]
+                && !self.safety_car
+                && !self.yellow[s]
+                && self.yellow_said_ms[s]
+                    .is_none_or(|t| now_ms.saturating_sub(t) >= YELLOW_REPEAT_MS)
+            {
+                self.yellow_said_ms[s] = Some(now_ms);
+                self.yellow_announced = true;
+                out.push(SpotCall {
+                    key: [
+                        "spotter.amarela.1",
+                        "spotter.amarela.2",
+                        "spotter.amarela.3",
+                    ][s],
+                    text: YELLOW[s],
+                    priority: Priority::Critical,
+                    ttl_ms: 5_000,
+                });
+            }
+        }
+        self.yellow = now;
+        // As amarelas ditas acabaram (sem Safety Car, que tem o seu "Bandeira verde.").
+        if self.yellow_announced && !now.iter().any(|&y| y) && !self.safety_car {
+            self.yellow_announced = false;
+            out.push(SpotCall {
+                key: "spotter.pista_livre",
+                text: TRACK_CLEAR,
+                priority: Priority::High,
+                ttl_ms: 5_000,
+            });
+        }
+        out
+    }
+
+    /// Bandeira vermelha (evento do jogo).
+    pub fn red_flag(&self) -> SpotCall {
+        SpotCall {
+            key: "spotter.vermelha",
+            text: RED_FLAG,
+            priority: Priority::Critical,
+            ttl_ms: 10_000,
+        }
+    }
+
+    /// Bandeira de xadrez (evento do jogo).
+    pub fn chequered(&self) -> SpotCall {
+        SpotCall {
+            key: "spotter.xadrez",
+            text: CHEQUERED,
+            priority: Priority::High,
+            ttl_ms: 10_000,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

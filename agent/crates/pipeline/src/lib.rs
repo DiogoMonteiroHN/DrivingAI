@@ -11,11 +11,12 @@ use std::sync::Arc;
 
 use drivingai_core::{Lap, Sample};
 use drivingai_engineer::conditions::{Aviso, Condicoes, Previsao};
+use drivingai_engineer::spotter::{CarLap, CarPose, SpotCall, Spotter};
 use drivingai_engineer::{
     Arbiter, Condition, Decision, DriverPrefs, DrivingMode, DrivingState, LiveCoach, Message,
-    Priority, PttEvent, PushToTalk, Topic, in_corner,
+    Priority, PttEvent, PushToTalk, Specialist, Topic, in_corner,
 };
-use drivingai_live::{LiveHub, LiveSnapshot, SectorColor, TrackMap};
+use drivingai_live::{LiveHub, LiveSnapshot, SectorColor, TeamEntry, TrackMap};
 use drivingai_session::F1SessionTracker;
 use drivingai_telemetry_f1::{Event, Packet, SessionKind, buttons, parse};
 
@@ -35,6 +36,12 @@ pub struct Pipeline {
     coach: LiveCoach,
     /// Chuva e Safety Car (avisos ditos uma vez em cada mudança).
     conditions: Condicoes,
+    /// Carros ao lado, carro parado ou lento, bandeiras (passo 3.5).
+    spotter: Spotter,
+    /// Último pacote das voltas, para o spotter (quem está em pista e onde).
+    spot_laps: Vec<CarLap>,
+    /// Volta de formação (o jogo diz `m_safetyCarStatus` 3).
+    corrida_formacao: bool,
     arbiter: Arbiter,
     prefs: DriverPrefs,
     hub: Arc<LiveHub>,
@@ -42,6 +49,8 @@ pub struct Pipeline {
     speaking_until_ms: u64,
     publish_every_ms: u64,
     last_publish_ms: Option<u64>,
+    /// Relógio do último pacote (ms de sessão), para o painel da equipa.
+    clock_ms: u64,
     /// Transcrição da sessão: o que o engenheiro disse, onde e sobre que curva.
     said: Vec<Said>,
     /// Sessão do tracker que este estado segue (muda: outra pista ou reinício).
@@ -249,6 +258,9 @@ impl Pipeline {
             tracker: F1SessionTracker::new(),
             coach: LiveCoach::new(),
             conditions: Condicoes::new(),
+            spotter: Spotter::new(),
+            spot_laps: Vec::new(),
+            corrida_formacao: false,
             arbiter: Arbiter::new(),
             prefs,
             hub,
@@ -256,6 +268,7 @@ impl Pipeline {
             speaking_until_ms: 0,
             publish_every_ms: 1000 / u64::from(hz.clamp(5, 60)),
             last_publish_ms: None,
+            clock_ms: 0,
             said: Vec::new(),
             generation: 0,
             lap_condition: Vec::new(),
@@ -452,6 +465,7 @@ impl Pipeline {
     /// Processa um pacote já lido: do F1 25 (por [`Self::on_datagram`]) ou traduzido de outro
     /// jogo para os mesmos tipos (iRacing, ACC). Devolve o que o rádio deve dizer agora.
     pub fn on_packet(&mut self, packet: &Packet, now_ms: u64) -> Vec<Decision> {
+        self.clock_ms = now_ms;
         match packet {
             Packet::Motion(m) => {
                 if let Some(i) = m.header.player_index() {
@@ -459,10 +473,45 @@ impl Pipeline {
                     if w[0].is_finite() && w[2].is_finite() {
                         self.pos = Some((w[0], w[2]));
                     }
+                    let poses: Vec<CarPose> = m
+                        .cars
+                        .iter()
+                        .map(|c| CarPose {
+                            pos: c.world_position,
+                            vel: c.world_velocity,
+                            forward: c.forward_dir,
+                            right: c.right_dir,
+                        })
+                        .collect();
+                    let calls = self.spotter.on_motion(i, &poses, &self.spot_laps, now_ms);
+                    self.push_spot(calls, now_ms);
                 }
             }
             Packet::LapData(l) => {
                 if let Some(i) = l.header.player_index() {
+                    self.spot_laps = l
+                        .cars
+                        .iter()
+                        .map(|c| CarLap {
+                            // `m_resultStatus` 2 = ativo; `m_pitStatus` 0 = fora das boxes.
+                            active: c.result_status == 2,
+                            // Nas boxes, ou na garagem (`m_driverStatus` 0).
+                            in_pits: c.pit_status != 0 || c.driver_status == 0,
+                            lap_distance_m: c.lap_distance_m,
+                            sector: c.sector,
+                        })
+                        .collect();
+                    let len = self.tracker.track_length_m().unwrap_or(0.0);
+                    let reference = self.coach.reference();
+                    let ref_speed = |d: f32| {
+                        reference
+                            .and_then(|r| r.sample_near(d))
+                            .map(|s| s.speed_kmh / 3.6)
+                    };
+                    let calls =
+                        self.spotter
+                            .on_lap_data(i, &self.spot_laps, len, &ref_speed, now_ms);
+                    self.push_spot(calls, now_ms);
                     self.track_path(l.cars[i].current_lap_num, l.cars[i].lap_distance_m);
                     self.garagem.0 = Some(l.cars[i].driver_status);
                     self.garagem.1 = l.cars[i].pit_status;
@@ -531,7 +580,8 @@ impl Pipeline {
                         t,
                         now_ms,
                         RAIN_TTL_MS,
-                    ),
+                    )
+                    .by(Specialist::Weather),
                     Aviso::Conselho(t) => Message::new(
                         "condicoes-conselho",
                         Topic::Safety,
@@ -541,10 +591,21 @@ impl Pipeline {
                         // Mesmo prazo do aviso: um conselho de chuva dito sozinho minutos
                         // depois (ou depois de "a pista está a secar") já não serve.
                         RAIN_TTL_MS,
-                    ),
+                    )
+                    .by(Specialist::Weather),
                 };
                 self.arbiter.push(msg, &self.prefs);
             }
+            // Primeiro as zonas, com o Safety Car de antes: se o Safety Car acaba no mesmo
+            // pacote em que as amarelas acabam, diz-se só "Bandeira verde.".
+            self.corrida_formacao = s.safety_car_status == 3;
+            let zones: Vec<(f32, i8)> = s.marshal_zones.iter().map(|z| (z.start, z.flag)).collect();
+            let calls = self
+                .spotter
+                .on_marshal_zones(&zones, f32::from(s.track_length_m), now_ms);
+            self.push_spot(calls, now_ms);
+            self.spotter
+                .set_safety_car(matches!(s.safety_car_status, 1 | 2));
             let kind = SessionKind::from_f1(s.session_type);
             if kind != self.session_kind {
                 self.session_kind = kind;
@@ -581,6 +642,15 @@ impl Pipeline {
             self.briefing.clear();
             self.repetir_conversa = None;
             self.cut_plan_if_speaking(now_ms);
+        }
+        // Bandeira vermelha e de xadrez (eventos do jogo): o spotter avisa.
+        if let Packet::Event(e) = packet {
+            let call = match e.event {
+                Event::RedFlag => Some(self.spotter.red_flag()),
+                Event::ChequeredFlag => Some(self.spotter.chequered()),
+                _ => None,
+            };
+            self.push_spot(call.into_iter().collect(), now_ms);
         }
         // Botão do volante (evento BUTN). Os botões antes da corrida podem vir com o ano e
         // os números de imagem a 0 (bug do F1 25): não se usam esses campos aqui.
@@ -691,6 +761,14 @@ impl Pipeline {
             }
         }
 
+        // Volta de formação, grelha antes da partida, contrarrelógio (fantasmas): o spotter
+        // não fala de outros carros.
+        self.spotter.set_quiet_cars(
+            self.corrida_formacao
+                || self.session_kind == SessionKind::TimeTrial
+                || (self.session_kind == SessionKind::Race
+                    && !(self.arrancou || self.corrida.lap >= 2)),
+        );
         let d = self
             .tracker
             .current_samples()
@@ -742,6 +820,15 @@ impl Pipeline {
             self.plano_a_falar = false;
         }
         out
+    }
+
+    /// Entrega ao árbitro o que o spotter tem a dizer (segurança: não se silencia).
+    fn push_spot(&mut self, calls: Vec<SpotCall>, now_ms: u64) {
+        for c in calls {
+            let msg = Message::new(c.key, Topic::Safety, c.priority, c.text, now_ms, c.ttl_ms)
+                .by(Specialist::Spotter);
+            self.arbiter.push(msg, &self.prefs);
+        }
     }
 
     /// Diz o plano de corrida se o carro está mesmo parado na grelha antes da partida:
@@ -824,7 +911,8 @@ impl Pipeline {
                         last.text.clone(),
                         now_ms,
                         REPEAT_TTL_MS,
-                    );
+                    )
+                    .by(Specialist::Engineer);
                     self.arbiter.push(msg, &self.prefs);
                 }
             }
@@ -1005,7 +1093,8 @@ impl Pipeline {
                 _ => ("plano-janela", Priority::Normal),
             };
             self.arbiter.push(
-                Message::new(id, Topic::Tyres, priority, text, now_ms, PLAN_TTL_MS),
+                Message::new(id, Topic::Tyres, priority, text, now_ms, PLAN_TTL_MS)
+                    .by(Specialist::Strategist),
                 &self.prefs,
             );
         }
@@ -1064,9 +1153,13 @@ impl Pipeline {
         self.generation = self.tracker.session_generation();
         let condition = self.coach.condition();
         self.conditions = Condicoes::new();
+        self.spotter.reset();
+        self.spot_laps.clear();
+        self.corrida_formacao = false;
         self.coach = LiveCoach::new();
         self.coach.set_condition(condition);
         self.arbiter.clear();
+        self.arbiter.clear_team();
         self.radio.clear();
         self.speaking_until_ms = 0;
         self.said.clear();
@@ -1118,6 +1211,7 @@ impl Pipeline {
         }
         // Nada do que estava para ser dito se diz.
         self.arbiter.clear();
+        self.spotter.on_flashback();
         self.speaking_until_ms = 0;
         // Se a referência era uma volta apagada, passa para a melhor que sobra (na mesma
         // condição); sem nenhuma, fica sem referência até haver outra.
@@ -1269,6 +1363,17 @@ impl Pipeline {
             map_version: self.map_version,
             listening: self.ptt.talking(),
             mode: self.prefs.mode.label().to_string(),
+            team: self
+                .arbiter
+                .team(self.clock_ms)
+                .into_iter()
+                .map(|l| TeamEntry {
+                    id: l.who.id(),
+                    status: l.status.code(),
+                    text: l.text,
+                    said: l.said,
+                })
+                .collect(),
         }
     }
 
