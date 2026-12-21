@@ -752,7 +752,7 @@
     },
     "campeonatos": {
       "titulo": "Campeonatos",
-      "texto": "Campeonatos por país e entre países: várias rondas, cada uma numa pista, com pontos pela tua melhor volta. Entra num campeonato do teu país e corre com a app ligada à conta.",
+      "texto": "Campeonatos por país, entre países e por região: várias rondas, cada uma numa pista, com pontos pela tua melhor volta. Entra num campeonato do teu país ou da tua região e corre com a app ligada à conta.",
       "erro": "Não foi possível mostrar os campeonatos. Tenta outra vez.",
       "nenhum": "Ainda não há campeonatos. Quando houver, aparecem aqui.",
       "naoExiste": "Esse campeonato não existe.",
@@ -766,6 +766,7 @@
       "estasDentro": "Estás neste campeonato.",
       "regras": "Regras",
       "paises": "Países",
+      "regiao": "Região",
       "carro": "Carro",
       "nivel": "Licença",
       "todosNiveis": "Todos os níveis",
@@ -775,6 +776,9 @@
       "selecaoTexto": "Em cada ronda, somam os {n} melhores pilotos de cada país.",
       "entrar": "Entrar no campeonato",
       "entrarTexto": "Ao entrares, o teu nome público, o teu país, os teus pontos e os teus tempos em cada ronda aparecem nas classificações, que só quem tem conta vê. O país é o da tua morada agora e fica até ao fim do campeonato: se mudares a morada para outro país, deixas de pontuar. Podes sair quando quiseres; se voltares, voltas com o mesmo país.",
+      "entrarTextoRegiao": "Ao entrares, o teu nome público, o teu país, os teus pontos e os teus tempos em cada ronda aparecem nas classificações, que só quem tem conta vê. Como este campeonato é de uma região, quem o vê fica a saber que a tua morada é desta região (nunca a morada em si). A região é a da tua morada agora e fica até ao fim do campeonato: se mudares a morada para outra região, deixas de pontuar. Podes sair quando quiseres; se voltares, voltas com a mesma região.",
+      "tuaRegiao": "A região da tua morada: {regiao}.",
+      "regiaoNaoReconhecida": "A região escrita na tua morada está vazia ou não bate com a lista de distritos, províncias e estados, por isso não podes entrar em campeonatos regionais. Para já, só há lista para Portugal, Espanha e Brasil.",
       "sair": "Sair do campeonato",
       "sairTexto": "Ao saíres, deixas de aparecer nas classificações. As tuas voltas continuam na tua conta.",
       "erroEntrar": "Não foi possível entrar no campeonato. Tenta outra vez.",
@@ -783,6 +787,7 @@
         "ok": "",
         "fechado": "Este campeonato já não aceita pilotos.",
         "pais": "Só podem entrar pilotos com a morada num dos países deste campeonato. Quem já entrou e saiu só pode voltar com a morada no mesmo país.",
+        "regiao": "Só podem entrar pilotos com a morada nesta região (o distrito, a província ou o estado escrito na morada tem de bater com a lista). Quem já entrou e saiu só pode voltar com a morada na mesma região.",
         "nivel": "Este campeonato é só para outro nível de licença.",
         "perfil": "Acaba primeiro o registo.",
         "semRondas": "As inscrições abrem quando o calendário for anunciado."
@@ -806,9 +811,11 @@
       "pilotosN": "{n} pilotos",
       "pilotosUm": "1 piloto",
       "nota": "Em cada ronda conta a melhor volta de cada piloto: válida para o jogo, com o tempo oficial, enviada pela app com o ficheiro da telemetria, de sessões começadas durante a ronda (ou na véspera) nesta pista, com este carro e nestas condições, e chegada dentro da ronda (horas em UTC). Tempos abaixo do mínimo da ronda ficam de fora. Cada ronda fecha pouco depois de acabar e o resultado deixa de mudar. Desempate numa ronda: quem enviou o tempo primeiro; na geral: mais vitórias, depois quem entrou primeiro. Seleções com os mesmos pontos ficam no mesmo lugar.",
-      "emPreparacao": "Prémios e campeonatos por região: em preparação.",
+      "emPreparacao": "Prémios: em preparação. Campeonatos por região: para já, só com a lista de regiões de Portugal, Espanha e Brasil.",
       "tentarOutraVez": "Tentar outra vez",
       "foraMorada": "Não estás a pontuar: a tua morada já não é do país com que entraste neste campeonato. Os pontos das rondas já fechadas ficam.",
+      "foraRegiao": "Não estás a pontuar: a tua morada já não é da região com que entraste neste campeonato. Os pontos das rondas já fechadas ficam.",
+      "poucosPilotos": "Os nomes dos outros pilotos só aparecem quando houver pelo menos {n} neste campeonato regional. Para já, vês só a tua linha.",
       "rondaLugares": "Depois de a ronda fechar, os lugares não mudam: se faltar um número, é de um piloto que saiu do campeonato."
     },
     "avaliacao": {

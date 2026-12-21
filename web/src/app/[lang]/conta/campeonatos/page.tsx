@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { HTML_LANG, hasLocale, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import {
-  type Campeonato, estadoCampeonato, lerMotivo, type LinhaCampeonato, type LinhaPais, type LinhaRonda, type Ronda,
+  type Campeonato, estadoCampeonato, lerMotivo, type LinhaCampeonato, type LinhaPais, type LinhaRonda, MINIMO_REGIONAL,
+  type Regiao, type Ronda,
 } from "@/lib/campeonatos";
 import { exigirConta } from "@/lib/conta";
 import { rotuloPista } from "@/lib/pistas";
@@ -14,8 +15,8 @@ import { entrarCampeonato, sairCampeonato } from "./acoes";
 const botao = "min-h-11 w-fit bg-botao px-6 font-titulo font-bold uppercase tracking-wider text-white";
 const botao2 = "min-h-11 w-fit border border-linha-forte px-6 font-titulo font-bold uppercase tracking-wider";
 
-// Campeonatos por país e entre países (passo 4.8, PLANO §4.22): o calendário, entrar (só com
-// a morada num dos países), a classificação dos pilotos, a das seleções e cada ronda. Só no
+// Campeonatos por país, entre países e por região (passo 4.8, PLANO §4.22): o calendário,
+// entrar (só com a morada num dos países e, nos regionais, na região), a classificação dos pilotos, a das seleções e cada ronda. Só no
 // painel; só aparece quem entra. Sem prémios por agora.
 export default async function Campeonatos({ params, searchParams }: PageProps<"/[lang]/conta/campeonatos">) {
   const { lang } = await params;
@@ -38,21 +39,27 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
   let linhas: LinhaCampeonato[] = [];
   let selecoes: LinhaPais[] = [];
   let ronda: LinhaRonda[] = [];
+  let regioes: Regiao[] = [];
+  let minha: Regiao | null = null;
   if (conta) {
-    const [c, r, p] = await Promise.all([
+    const [c, r, p, rg, mr] = await Promise.all([
       conta.supabase.from("campeonatos")
-        .select("id, nome, jogo, carro, paises, nivel, seguranca_minima, pontos, pilotos_por_pais")
+        .select("id, nome, jogo, carro, paises, nivel, seguranca_minima, pontos, pilotos_por_pais, regiao")
         .order("id", { ascending: false }).limit(50),
       conta.supabase.from("campeonato_rondas").select("campeonato_id, numero, pista, condicao, inicio, fim, tempo_minimo_ms")
         .order("numero").limit(1000),
       conta.supabase.from("campeonato_participantes").select("campeonato_id").eq("user_id", conta.user.id).is("saiu_em", null),
+      conta.supabase.from("regioes").select("pais, codigo, nome").limit(500),
+      conta.supabase.rpc("minha_regiao"),
     ]);
-    falhou = !!c.error || !!r.error || !!p.error;
+    falhou = !!c.error || !!r.error || !!p.error || !!rg.error || !!mr.error;
+    regioes = (rg.data ?? []) as Regiao[];
+    minha = ((mr.data ?? []) as Regiao[])[0] ?? null;
     lista = (c.data ?? []) as Campeonato[];
     // Um campeonato mais antigo do que os 50 da lista também se abre pelo endereço.
     if (id !== null && !lista.some((x) => x.id === id)) {
       const um = await conta.supabase.from("campeonatos")
-        .select("id, nome, jogo, carro, paises, nivel, seguranca_minima, pontos, pilotos_por_pais").eq("id", id).maybeSingle();
+        .select("id, nome, jogo, carro, paises, nivel, seguranca_minima, pontos, pilotos_por_pais, regiao").eq("id", id).maybeSingle();
       falhou ||= !!um.error;
       if (um.data) lista = [...lista, um.data as Campeonato];
     }
@@ -87,6 +94,11 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
   const dataFmt = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
   const rondasDe = (cid: number) => rondas.filter((r) => r.campeonato_id === cid);
   const atual = id !== null ? lista.find((x) => x.id === id) ?? null : null;
+  const nomeRegiao = (c: Campeonato) =>
+    c.regiao ? regioes.find((x) => x.pais === c.paises[0] && x.codigo === c.regiao)?.nome ?? c.regiao : null;
+  const lugar = (c: Campeonato) => c.regiao ? `${nomeRegiao(c)} (${fmtPais(c.paises[0])})` : c.paises.map(fmtPais).join(", ");
+  // Regional com poucos participantes: a classificação só traz a linha do próprio.
+  const poucos = !!atual?.regiao && (linhas[0]?.total ?? 0) < MINIMO_REGIONAL;
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
@@ -110,7 +122,7 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
                       <Link href={`/${lang}/conta/campeonatos?id=${c.id}`} className="underline">{c.nome}</Link>
                     </h2>
                     <p className="text-texto-2">
-                      {estados[estadoCampeonato(rondasDe(c.id), agora)]} · {c.paises.map(fmtPais).join(", ")}
+                      {estados[estadoCampeonato(rondasDe(c.id), agora)]} · {lugar(c)}
                       {c.nivel && <> · {niveis[c.nivel] ?? c.nivel}</>}
                       {meus.has(c.id) && <> · {t.estasDentro}</>}
                     </p>
@@ -128,6 +140,7 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
           <Cartao titulo={t.regras} idTitulo="regras">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
               <dt className="text-texto-3">{t.paises}</dt><dd>{atual.paises.map(fmtPais).join(", ")}</dd>
+              {atual.regiao && (<><dt className="text-texto-3">{t.regiao}</dt><dd>{nomeRegiao(atual)}</dd></>)}
               <dt className="text-texto-3">{t.carro}</dt><dd>{atual.carro}</dd>
               <dt className="text-texto-3">{t.nivel}</dt><dd>{atual.nivel ? niveis[atual.nivel] ?? atual.nivel : t.todosNiveis}</dd>
               {atual.seguranca_minima !== null && (<><dt className="text-texto-3">{t.seguranca}</dt><dd>{atual.seguranca_minima}</dd></>)}
@@ -152,7 +165,12 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
                 <form action={entrarCampeonato} className="flex flex-col gap-3">
                   <input type="hidden" name="lang" value={lang} />
                   <input type="hidden" name="campeonato" value={atual.id} />
-                  <p className="text-texto-2">{t.entrarTexto}</p>
+                  <p className="text-texto-2">{atual.regiao ? t.entrarTextoRegiao : t.entrarTexto}</p>
+                  {atual.regiao && (
+                    <p className="text-sm text-texto-3">
+                      {minha ? t.tuaRegiao.replace("{regiao}", `${minha.nome} (${fmtPais(minha.pais)})`) : t.regiaoNaoReconhecida}
+                    </p>
+                  )}
                   <button type="submit" className={botao}>{t.entrar}</button>
                 </form>
               )}
@@ -183,7 +201,8 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
 
           <Cartao titulo={t.classificacao} idTitulo="classificacao">
             {linhas.some((l) => l.eu && l.fora === "seguranca") && <p role="alert" className="text-vermelho-dado">{t.desqualificado}</p>}
-            {linhas.some((l) => l.eu && l.fora === "morada") && <p role="alert" className="text-vermelho-dado">{t.foraMorada}</p>}
+            {linhas.some((l) => l.eu && l.fora === "morada") && <p role="alert" className="text-vermelho-dado">{atual.regiao ? t.foraRegiao : t.foraMorada}</p>}
+            {poucos && linhas.length > 0 && <p className="text-texto-2">{t.poucosPilotos.replace("{n}", String(MINIMO_REGIONAL))}</p>}
             {linhas.length === 0 ? (
               <p className="text-texto-2">{t.vazia}</p>
             ) : (
@@ -234,6 +253,7 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
 
           {numRonda !== null && (
             <Cartao titulo={t.ronda.replace("{n}", String(numRonda))} idTitulo="ronda">
+              {poucos && <p className="text-texto-2">{t.poucosPilotos.replace("{n}", String(MINIMO_REGIONAL))}</p>}
               {ronda.length === 0 ? (
                 <p className="text-texto-2">{t.rondaVazia}</p>
               ) : (

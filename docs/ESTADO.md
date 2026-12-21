@@ -30,13 +30,20 @@
       - cada ronda fecha e guarda o resultado e os pontos das seleções;
       - mais apertado do que o §4.21: quem muda de país a meio da época deixa de pontuar;
       - a morada continua a ser só declarada;
+    - campeonatos por região (4.8, ramo `passo/4.8-regiao`, migração `20261220028000_campeonatos_regiao`; decisões da Conta A, as mais conservadoras):
+      - a região da morada é texto livre: só conta se bater com a lista oficial `regioes` (18 distritos e 2 regiões autónomas de PT, 50 províncias de ES com Ceuta e Melilla, 26 estados e o DF do BR), sem maiúsculas, acentos nem "distrito de"; outros países em preparação;
+      - o Super Admin cria o regional como os outros (um país e uma região da lista) e vê quantos pilotos há por região (só contagens; "menos de 5" não mostra o número);
+      - entrar num regional é o consentimento explícito para aparecer com o nome público, o país e, pelo campeonato, a região; nos campeonatos nacionais ninguém aparece por região;
+      - a região fica guardada ao entrar, como o país: quem muda a morada para outra região não pontua nas rondas abertas e não volta com outra região;
+      - com menos de 5 participantes num regional, cada um só vê a sua linha (e o total);
+      - ⚠️ o site não tem onde mudar a morada depois do registo: quem escreveu a região de forma que não bate (ou a deixou vazia) não consegue entrar em regionais até haver esse ecrã;
+      - mudou 4 funções da `009100` com a mesma assinatura (`entrar_campeonato`, `campeonato_elegiveis`, `classificacao_campeonato`, `resultado_ronda_campeonato`); a coordenadora foi avisada antes (21/12) para guardar as definições;
     - avaliação: pedida a todos 30 dias depois da primeira sessão; "agora não" adia 3 dias; negativas contam na média; sem vantagens;
       - os números de melhoria são calculados pela base de dados, mas não estão verificados (vêm das voltas da app; apagar voltas antigas pode aumentar a melhoria até 10 %; acima de 10 % não se mostram);
       - mostrar no site é uma caixa à parte, só com o nome público, e pode sempre ser retirada;
   - **Em preparação:**
     - briefing por voz antes do desafio;
     - prémios;
-    - campeonatos por região;
     - o ecrã da avaliação na app do Windows;
     - publicar avaliações no site. Antes disso, a política de privacidade tem de falar de avaliações e o Super Admin tem de rever os números.
   - **Por verificar:** as páginas no browser com dados reais e o PNG do cartão do desafio.

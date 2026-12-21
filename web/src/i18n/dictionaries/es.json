@@ -766,6 +766,7 @@
       "estasDentro": "Estás en este campeonato.",
       "regras": "Reglas",
       "paises": "Países",
+      "regiao": "Região",
       "carro": "Coche",
       "nivel": "Licencia",
       "todosNiveis": "Todos los niveles",
@@ -775,6 +776,9 @@
       "selecaoTexto": "En cada ronda suman los {n} mejores pilotos de cada país.",
       "entrar": "Entrar en el campeonato",
       "entrarTexto": "Al entrar, tu nombre público, tu país, tus puntos y tus tiempos en cada ronda aparecen en las clasificaciones, que solo ven quienes tienen cuenta. El país es el de tu dirección actual y se mantiene hasta el final del campeonato: si cambias tu dirección a otro país, dejas de puntuar. Puedes salir cuando quieras; si vuelves, vuelves con el mismo país.",
+      "entrarTextoRegiao": "Ao entrares, o teu nome público, o teu país, os teus pontos e os teus tempos em cada ronda aparecem nas classificações, que só quem tem conta vê. Como este campeonato é de uma região, quem o vê fica a saber que a tua morada é desta região (nunca a morada em si). A região é a da tua morada agora e fica até ao fim do campeonato: se mudares a morada para outra região, deixas de pontuar. Podes sair quando quiseres; se voltares, voltas com a mesma região.",
+      "tuaRegiao": "A região da tua morada: {regiao}.",
+      "regiaoNaoReconhecida": "A região escrita na tua morada está vazia ou não bate com a lista de distritos, províncias e estados, por isso não podes entrar em campeonatos regionais. Para já, só há lista para Portugal, Espanha e Brasil.",
       "sair": "Salir del campeonato",
       "sairTexto": "Al salir, dejas de aparecer en las clasificaciones. Tus vueltas siguen en tu cuenta.",
       "erroEntrar": "No se ha podido entrar en el campeonato. Inténtalo de nuevo.",
@@ -783,6 +787,7 @@
         "ok": "",
         "fechado": "Este campeonato ya no admite pilotos.",
         "pais": "Solo pueden entrar pilotos con dirección en uno de los países de este campeonato. Quien ya entró y salió solo puede volver con la dirección en el mismo país.",
+        "regiao": "Só podem entrar pilotos com a morada nesta região (o distrito, a província ou o estado escrito na morada tem de bater com a lista). Quem já entrou e saiu só pode voltar com a morada na mesma região.",
         "nivel": "Este campeonato es solo para otro nivel de licencia.",
         "perfil": "Termina primero el registro.",
         "semRondas": "Las inscripciones se abren cuando se anuncie el calendario."
@@ -806,9 +811,11 @@
       "pilotosN": "{n} pilotos",
       "pilotosUm": "1 piloto",
       "nota": "En cada ronda cuenta la mejor vuelta de cada piloto: válida para el juego, con el tiempo oficial, enviada por la app con el archivo de telemetría, de sesiones empezadas durante la ronda (o la víspera) en este circuito, con este coche y en estas condiciones, y recibida dentro de la ronda (horas en UTC). Los tiempos por debajo del mínimo de la ronda quedan fuera. Cada ronda se cierra poco después de terminar y el resultado deja de cambiar. Desempate en una ronda: quien envió el tiempo primero; en la general: más victorias y, después, quien entró primero. Las selecciones con los mismos puntos comparten posición.",
-      "emPreparacao": "Premios y campeonatos por región: en preparación.",
+      "emPreparacao": "Prémios: em preparação. Campeonatos por região: para já, só com a lista de regiões de Portugal, Espanha e Brasil.",
       "tentarOutraVez": "Intentar de nuevo",
       "foraMorada": "No estás puntuando: tu dirección ya no es del país con el que entraste en este campeonato. Los puntos de las rondas ya cerradas se mantienen.",
+      "foraRegiao": "Não estás a pontuar: a tua morada já não é da região com que entraste neste campeonato. Os pontos das rondas já fechadas ficam.",
+      "poucosPilotos": "Os nomes dos outros pilotos só aparecem quando houver pelo menos {n} neste campeonato regional. Para já, vês só a tua linha.",
       "rondaLugares": "Cuando la ronda se cierra, las posiciones no cambian: si falta un número, es de un piloto que salió del campeonato."
     },
     "avaliacao": {

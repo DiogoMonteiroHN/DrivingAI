@@ -3,15 +3,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { exigirSuperAdmin } from "@/lib/admin";
-import { type Campeonato, estadoCampeonato, type Ronda } from "@/lib/campeonatos";
+import { type Campeonato, estadoCampeonato, MINIMO_REGIONAL, type Regiao, type Ronda } from "@/lib/campeonatos";
 import { NIVEIS } from "@/lib/licenca";
 import { pistasF1, rotuloPista } from "@/lib/pistas";
 import { tempoVolta } from "@/lib/tempos";
 import { Cartao } from "../../_painel/blocos";
 import { apagarCampeonato, apagarRonda, criarCampeonato, definirRonda, fecharRondas } from "./acoes";
 
-// Super Admin → Campeonatos (passo 4.8, PLANO §4.22): criar campeonatos por país ou entre
-// países, o calendário de rondas (só antes de começar) e rever voltas suspeitas.
+// Super Admin → Campeonatos (passo 4.8, PLANO §4.22): criar campeonatos por país, entre
+// países ou por região (distrito, província, estado), o calendário de rondas (só antes de começar) e rever voltas suspeitas.
 // Ferramenta interna: só em português.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
@@ -26,6 +26,7 @@ const ERROS: Record<string, string> = {
   jogo: "Jogo inválido.",
   carro: "Carro com 1 a 60 caracteres, como a app o envia (no F1 25: f1).",
   paises: "Países: códigos de 2 letras separados por vírgulas (ex.: PT, ES).",
+  regiao: "Num campeonato regional escreve só um país, o da região escolhida.",
   nivel: "Nível de licença inválido.",
   seguranca_minima: "Segurança mínima: inteiro de 0 a 100, ou vazio.",
   pontos: "Pontos: 1 a 50 números inteiros de 0 a 1000, pela ordem (ex.: 25, 18, 15).",
@@ -36,7 +37,7 @@ const ERROS: Record<string, string> = {
   inicio: "O início tem de ser no futuro (hora UTC).",
   fim: "O fim tem de ser depois do início, no máximo 31 dias depois.",
   tempo_minimo: "Tempo mínimo em segundos, entre 10 e 3600.",
-  guardar: "Não foi possível guardar (sem permissão, país desconhecido, rondas sobrepostas, campeonato já começado ou serviço indisponível).",
+  guardar: "Não foi possível guardar (sem permissão, país ou região desconhecidos, rondas sobrepostas, campeonato já começado ou serviço indisponível).",
   apagar: "Não foi possível apagar (sem permissão ou campeonato já começado).",
   fechar: "Não foi possível fechar as rondas.",
 };
@@ -46,6 +47,10 @@ const OK: Record<string, string> = {
 const campo = "min-h-11 rounded-lg border border-linha-forte bg-fundo px-3";
 const botao = "min-h-11 w-fit cursor-pointer rounded-lg bg-botao px-4 text-white";
 const botao2 = "min-h-11 w-fit cursor-pointer rounded-lg border border-linha-forte px-3";
+
+// Países com a lista de regiões (os outros: em preparação).
+const PAISES_REGIOES = ["PT", "ES", "BR"] as const;
+type PilotosRegiao = { codigo: string; nome: string; pilotos: number | null };
 
 type Contagem = { participantes: number; desqualificados: number; suspeitas: number };
 type Suspeita = { numero: number; nome_publico: string; tempo_ms: number; quando: string; participante: boolean };
@@ -57,11 +62,18 @@ export default async function CampeonatosAdmin({ params, searchParams }: PagePro
   const supabase = await exigirSuperAdmin();
   const agora = new Date();
   const [c, r, pf] = await Promise.all([
-    supabase.from("campeonatos").select("id, nome, jogo, carro, paises, nivel, seguranca_minima, pontos, pilotos_por_pais")
+    supabase.from("campeonatos").select("id, nome, jogo, carro, paises, nivel, seguranca_minima, pontos, pilotos_por_pais, regiao")
       .order("id", { ascending: false }).limit(50),
     supabase.from("campeonato_rondas").select("campeonato_id, numero, pista, condicao, inicio, fim, tempo_minimo_ms").order("numero").limit(1000),
     supabase.rpc("campeonato_rondas_por_fechar"),
   ]);
+  const [rg, ...porRegiao] = await Promise.all([
+    supabase.from("regioes").select("pais, codigo, nome").order("pais").order("nome").limit(500),
+    ...PAISES_REGIOES.map((p) => supabase.rpc("regioes_pilotos", { p_pais: p })),
+  ]);
+  const regioes = (rg.data ?? []) as Regiao[];
+  const nomeRegiao = (pais: string, codigo: string | null) =>
+    codigo ? regioes.find((x) => x.pais === pais && x.codigo === codigo)?.nome ?? codigo : null;
   const porFechar = (pf.data ?? []) as { campeonato_id: number; nome: string; numero: number; fim: string }[];
   const lista = (c.data ?? []) as Campeonato[];
   const rondas = (r.data ?? []) as Ronda[];
@@ -85,7 +97,9 @@ export default async function CampeonatosAdmin({ params, searchParams }: PagePro
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
       <h1 className="font-titulo text-4xl font-bold">Campeonatos</h1>
       <p className="text-texto-2">
-        Campeonatos por país (um país) ou entre países (dois ou mais). Só entra quem tem a morada num dos países. Cada ronda
+        Campeonatos por país (um país), entre países (dois ou mais) ou por região (um país e uma região: distrito, província
+        ou estado). Só entra quem tem a morada num dos países e, nos regionais, na região (a região escrita na morada tem de
+        bater com a lista oficial). Num regional com menos de {MINIMO_REGIONAL} participantes cada piloto só vê a sua linha. Cada ronda
         conta a melhor volta de cada piloto, com as regras do desafio semanal. As rondas só se mudam antes de o campeonato
         começar e não se podem sobrepor. Cada ronda fecha até 15 minutos depois de acabar (pg_cron): a partir daí o
         resultado não muda. Horas em UTC. Sem prémios por agora.
@@ -94,7 +108,7 @@ export default async function CampeonatosAdmin({ params, searchParams }: PagePro
         {erro && <p role="alert" className="rounded-cartao border border-vermelho-dado p-3">{erro}</p>}
         {ok && <p role="status" className="rounded-cartao border border-linha p-3">{ok}</p>}
       </div>
-      {(c.error || r.error || pf.error) && <p role="alert" className="text-vermelho-dado">Não foi possível ler os campeonatos.</p>}
+      {(c.error || r.error || pf.error || rg.error) && <p role="alert" className="text-vermelho-dado">Não foi possível ler os campeonatos.</p>}
       {porFechar.length > 0 && (
         <section role="alert" className="flex flex-col gap-2 rounded-cartao border border-vermelho-dado p-3">
           <p>
@@ -113,7 +127,8 @@ export default async function CampeonatosAdmin({ params, searchParams }: PagePro
           <p><Link href={`/${lang}/admin/campeonatos`} className="underline">Todos os campeonatos</Link></p>
           <Cartao titulo={atual.nome} idTitulo="atual">
             <p>
-              {ESTADOS[estadoCampeonato(rondasAtual, agora)]} · {atual.paises.join(", ")} · carro {atual.carro}
+              {ESTADOS[estadoCampeonato(rondasAtual, agora)]} · {atual.paises.join(", ")}
+              {atual.regiao && <> · região {nomeRegiao(atual.paises[0], atual.regiao)}</>} · carro {atual.carro}
               {atual.nivel && <> · só {atual.nivel}</>}
               {atual.seguranca_minima !== null && <> · segurança mínima {atual.seguranca_minima}</>}
               {" "}· pontos {atual.pontos.join(", ")} · {atual.pilotos_por_pais} por país
@@ -121,7 +136,7 @@ export default async function CampeonatosAdmin({ params, searchParams }: PagePro
             {cont?.error ? (
               <p role="alert" className="text-vermelho-dado">Não foi possível ler as contagens.</p>
             ) : contagem && (
-              <p>{contagem.participantes} participantes · {contagem.desqualificados} sem pontuar agora (segurança ou morada noutro país) · {contagem.suspeitas} voltas suspeitas</p>
+              <p>{contagem.participantes} participantes · {contagem.desqualificados} sem pontuar agora (segurança ou morada noutro país{atual.regiao ? " ou região" : ""}) · {contagem.suspeitas} voltas suspeitas</p>
             )}
             {!comecou && (
               <form action={apagarCampeonato}>
@@ -211,6 +226,18 @@ export default async function CampeonatosAdmin({ params, searchParams }: PagePro
                 <label className="flex flex-col gap-1">Países
                   <input name="paises" required placeholder="PT, ES" className={campo} />
                 </label>
+                <label className="flex flex-col gap-1">Região (opcional, só com um país)
+                  <select name="regiao" defaultValue="" className={campo}>
+                    <option value="">Sem região</option>
+                    {PAISES_REGIOES.map((p) => (
+                      <optgroup key={p} label={p}>
+                        {regioes.filter((x) => x.pais === p).map((x) => (
+                          <option key={x.codigo} value={`${p}:${x.codigo}`}>{p} · {x.nome}</option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </label>
                 <label className="flex flex-col gap-1">Carro
                   <input name="carro" required defaultValue="f1" maxLength={60} className={campo} />
                 </label>
@@ -233,6 +260,26 @@ export default async function CampeonatosAdmin({ params, searchParams }: PagePro
               <button type="submit" className={botao}>Criar</button>
             </form>
           </Cartao>
+          <Cartao titulo="Pilotos por região" idTitulo="regioes">
+            <p className="text-sm text-texto-3">
+              Quantos pilotos têm a morada em cada região (a região escrita tem de bater com a lista). Abaixo de {MINIMO_REGIONAL}
+              {" "}não se mostra o número. Outros países: em preparação.
+            </p>
+            {PAISES_REGIOES.map((p, i) => {
+              const res = porRegiao[i];
+              const linhas = ((res?.data ?? []) as PilotosRegiao[]).filter((x) => x.pilotos !== null);
+              return (
+                <details key={p}>
+                  <summary className="cursor-pointer">{p}: {res?.error ? "não foi possível ler" : `${linhas.length} regiões com ${MINIMO_REGIONAL} ou mais pilotos`}</summary>
+                  {linhas.length > 0 && (
+                    <ul className="flex flex-col gap-1 pt-2 text-sm">
+                      {linhas.map((x) => <li key={x.codigo}>{x.nome}: <span className="tabular-nums">{x.pilotos}</span></li>)}
+                    </ul>
+                  )}
+                </details>
+              );
+            })}
+          </Cartao>
           <Cartao titulo="Campeonatos" idTitulo="lista">
             {lista.length === 0 ? <p>Ainda não há campeonatos.</p> : (
               <ul className="flex flex-col gap-2">
@@ -240,6 +287,7 @@ export default async function CampeonatosAdmin({ params, searchParams }: PagePro
                   <li key={x.id}>
                     <Link href={`/${lang}/admin/campeonatos?id=${x.id}`} className="underline">{x.nome}</Link>
                     {" "}· {ESTADOS[estadoCampeonato(rondas.filter((y) => y.campeonato_id === x.id), agora)]} · {x.paises.join(", ")}
+                    {x.regiao && <> · {nomeRegiao(x.paises[0], x.regiao)}</>}
                   </li>
                 ))}
               </ul>

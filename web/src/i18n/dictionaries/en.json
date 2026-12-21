@@ -766,6 +766,7 @@
       "estasDentro": "You're in this championship.",
       "regras": "Rules",
       "paises": "Countries",
+      "regiao": "Região",
       "carro": "Car",
       "nivel": "Licence",
       "todosNiveis": "All levels",
@@ -775,6 +776,9 @@
       "selecaoTexto": "In each round, the {n} best drivers from each country count.",
       "entrar": "Join the championship",
       "entrarTexto": "When you join, your public name, your country, your points and your times in each round appear in the standings, which only people with an account can see. Your country is the one in your current address and stays the same until the championship ends: if you change your address to another country, you stop scoring. You can leave whenever you like; if you come back, you come back with the same country.",
+      "entrarTextoRegiao": "Ao entrares, o teu nome público, o teu país, os teus pontos e os teus tempos em cada ronda aparecem nas classificações, que só quem tem conta vê. Como este campeonato é de uma região, quem o vê fica a saber que a tua morada é desta região (nunca a morada em si). A região é a da tua morada agora e fica até ao fim do campeonato: se mudares a morada para outra região, deixas de pontuar. Podes sair quando quiseres; se voltares, voltas com a mesma região.",
+      "tuaRegiao": "A região da tua morada: {regiao}.",
+      "regiaoNaoReconhecida": "A região escrita na tua morada está vazia ou não bate com a lista de distritos, províncias e estados, por isso não podes entrar em campeonatos regionais. Para já, só há lista para Portugal, Espanha e Brasil.",
       "sair": "Leave the championship",
       "sairTexto": "If you leave, you no longer appear in the standings. Your laps stay in your account.",
       "erroEntrar": "We couldn't add you to the championship. Please try again.",
@@ -783,6 +787,7 @@
         "ok": "",
         "fechado": "This championship is no longer accepting drivers.",
         "pais": "Only drivers with an address in one of this championship's countries can join. If you joined and left, you can only come back with your address in the same country.",
+        "regiao": "Só podem entrar pilotos com a morada nesta região (o distrito, a província ou o estado escrito na morada tem de bater com a lista). Quem já entrou e saiu só pode voltar com a morada na mesma região.",
         "nivel": "This championship is for a different licence level.",
         "perfil": "Please finish signing up first.",
         "semRondas": "Entries open once the calendar is announced."
@@ -806,9 +811,11 @@
       "pilotosN": "{n} drivers",
       "pilotosUm": "1 driver",
       "nota": "In each round, each driver's best lap counts: valid in the game, with the official time, sent by the app with the telemetry file, from sessions started during the round (or the day before) at this track, with this car and in these conditions, and received within the round (times in UTC). Times below the round minimum are left out. Each round closes shortly after it ends and its result no longer changes. Tie-break in a round: whoever sent the time first; overall: most wins, then whoever joined first. National teams on the same points share the position.",
-      "emPreparacao": "Prizes and regional championships: in the works.",
+      "emPreparacao": "Prémios: em preparação. Campeonatos por região: para já, só com a lista de regiões de Portugal, Espanha e Brasil.",
       "tentarOutraVez": "Try again",
       "foraMorada": "You're not scoring: your address is no longer in the country you joined this championship with. Points from rounds already closed stay.",
+      "foraRegiao": "Não estás a pontuar: a tua morada já não é da região com que entraste neste campeonato. Os pontos das rondas já fechadas ficam.",
+      "poucosPilotos": "Os nomes dos outros pilotos só aparecem quando houver pelo menos {n} neste campeonato regional. Para já, vês só a tua linha.",
       "rondaLugares": "Once the round has closed, positions don't change: if a number is missing, it belonged to a driver who left the championship."
     },
     "avaliacao": {
