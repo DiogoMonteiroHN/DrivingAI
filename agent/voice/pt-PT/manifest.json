@@ -1,6 +1,6 @@
 {
  "lingua": "pt-PT",
- "custo_total_usd": 2.17518,
+ "custo_total_usd": 2.1905,
  "frases": {
   "brake.current.100": {
    "texto": "estás a travar na placa dos cem.",
@@ -5814,17 +5814,17 @@
    "request_id": "a14456a1-b3a8-4b51-a9c6-254e2284c422"
   },
   "programa.travagem": {
-   "texto": "Programa de hoje: calibração da travagem. Escolhe uma curva e trava um pouco mais tarde em cada volta: cinco voltas válidas seguidas, pelo menos dez metros mais tarde no fim.",
+   "texto": "Programa de hoje: calibração da travagem. Escolhe uma curva e faz primeiro três voltas válidas normais; depois trava um pouco mais tarde em cada volta: cinco voltas válidas seguidas, pelo menos dez metros mais tarde no fim.",
    "tipo": "fim",
-   "hash": "5ef36ea3c695c19b",
+   "hash": "fb53a71105615b18",
    "ficheiro": "programa.travagem.ogg",
-   "duracao_s": 11.607,
+   "duracao_s": 16.107,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
    "modo": "individual",
    "data": "2026-12-21",
-   "custo_usd": 0.00609,
-   "request_id": "b7c51cbd-2237-489b-b5b9-e2aa292466e9"
+   "custo_usd": 0.00781,
+   "request_id": "fbcaf992-b857-4242-b651-b48073fc34de"
   },
   "radio.check": {
    "texto": "Rádio a funcionar, boa sessão.",

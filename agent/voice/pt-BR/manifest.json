@@ -1,6 +1,6 @@
 {
  "lingua": "pt-BR",
- "custo_total_usd": 2.32137,
+ "custo_total_usd": 2.33662,
  "frases": {
   "brake.current.100": {
    "texto": "você está freando na placa de cem.",
@@ -5814,17 +5814,17 @@
    "request_id": "5dfcdd22-a9a5-42df-a55d-f656b5c9b3ff"
   },
   "programa.travagem": {
-   "texto": "Programa de hoje: calibração da frenagem. Escolha uma curva e freie um pouco mais tarde a cada volta: cinco voltas válidas seguidas, pelo menos dez metros mais tarde no fim.",
+   "texto": "Programa de hoje: calibração da freada. Escolha uma curva e faça primeiro três voltas válidas normais; depois freie um pouco mais tarde a cada volta: cinco voltas válidas seguidas, pelo menos dez metros mais tarde no fim.",
    "tipo": "fim",
-   "hash": "51bdba2c8e7d4f1f",
+   "hash": "68844330291a16a0",
    "ficheiro": "programa.travagem.ogg",
-   "duracao_s": 12.307,
+   "duracao_s": 16.607,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
    "modo": "individual",
    "data": "2026-12-21",
-   "custo_usd": 0.00605,
-   "request_id": "1d069ddf-6263-4e4d-bb62-6a4792cb182f"
+   "custo_usd": 0.00773,
+   "request_id": "aa2643f3-3a09-4228-82c1-d465876bc062"
   },
   "radio.check": {
    "texto": "Rádio funcionando, boa sessão.",

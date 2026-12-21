@@ -446,7 +446,7 @@
 "programa.reconhecimento": "Programa de hoje: reconhecimento da pista. Três voltas válidas.",
 "programa.setup_ab": "Programa de hoje: teste de setup. Três voltas válidas com o seu setup; depois mude só uma coisa, por exemplo um ponto da asa dianteira, e faça mais três.",
 "programa.simulacao": "Programa de hoje: simulação de corrida. Dez voltas seguidas, pelo menos oito válidas.",
-"programa.travagem": "Programa de hoje: calibração da frenagem. Escolha uma curva e freie um pouco mais tarde a cada volta: cinco voltas válidas seguidas, pelo menos dez metros mais tarde no fim.",
+"programa.travagem": "Programa de hoje: calibração da freada. Escolha uma curva e faça primeiro três voltas válidas normais; depois freie um pouco mais tarde a cada volta: cinco voltas válidas seguidas, pelo menos dez metros mais tarde no fim.",
 "radio.check": "Rádio funcionando, boa sessão.",
 "rain.avoid_kerbs": "Evita as zebras e a faixa pintada.",
 "rain.brake_earlier": "Com essa chuva, freia mais cedo.",

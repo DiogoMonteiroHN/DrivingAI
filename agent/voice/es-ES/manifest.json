@@ -1,6 +1,6 @@
 {
  "lingua": "es-ES",
- "custo_total_usd": 2.20321,
+ "custo_total_usd": 2.21867,
  "frases": {
   "brake.current.100": {
    "texto": "estás frenando en el cartel de cien.",
@@ -5814,17 +5814,17 @@
    "request_id": "2fc1b722-e778-4dd5-aa80-935b3716a599"
   },
   "programa.travagem": {
-   "texto": "Programa de hoy: calibración de la frenada. Elige una curva y frena un poco más tarde en cada vuelta: cinco vueltas válidas seguidas, al menos diez metros más tarde al final.",
+   "texto": "Programa de hoy: calibración de la frenada. Elige una curva y haz primero tres vueltas válidas normales; después frena un poco más tarde en cada vuelta: cinco vueltas válidas seguidas, al menos diez metros más tarde al final.",
    "tipo": "fim",
-   "hash": "ed7bea6276074eec",
+   "hash": "d9be103692b05777",
    "ficheiro": "programa.travagem.ogg",
-   "duracao_s": 12.607,
+   "duracao_s": 15.207,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
    "modo": "individual",
    "data": "2026-12-21",
-   "custo_usd": 0.00609,
-   "request_id": "683ad587-edf5-4710-bf36-355250446e04"
+   "custo_usd": 0.00788,
+   "request_id": "0033099a-6c32-481c-a19a-287c587d8c8a"
   },
   "radio.check": {
    "texto": "Radio funcionando, buena sesión.",
