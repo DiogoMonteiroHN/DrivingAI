@@ -166,6 +166,7 @@ fixas:
   prefs.one_moment: Un momento.
   prefs.ok: Entendido.
   fatigue.irregular: Las últimas vueltas están siendo más irregulares.
+  fatigue.off_track: En las últimas vueltas te estás saliendo más de la pista.
   fatigue.break: ¿Qué tal cinco minutos de descanso y un poco de agua?
   fatigue.in_rhythm: Llevas buen ritmo, sigue así.
   praise.good_lap: ¡Buena vuelta!
