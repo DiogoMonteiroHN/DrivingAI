@@ -125,6 +125,33 @@ fn definir_lingua(lingua: String, auto: bool) -> Result<LinguaView, String> {
     Ok(self::lingua())
 }
 
+/// Propostas do engenheiro, aprendidas com o uso (ids: `calar:<tema>`, `devagar`).
+#[tauri::command]
+fn aprendizagem(agent: State<'_, Arc<Agent>>) -> Vec<String> {
+    agent.suggestions()
+}
+
+/// Aceitar ou recusar uma proposta.
+#[tauri::command]
+fn responder_proposta(
+    agent: State<'_, Arc<Agent>>,
+    id: String,
+    aceitar: bool,
+) -> Result<Status, String> {
+    if agent.answer_suggestion(&id, aceitar) {
+        Ok(agent.status())
+    } else {
+        // A janela mostra o texto na língua dela (`aprender.jaNaoVale`).
+        Err("proposta".into())
+    }
+}
+
+/// Esquecer tudo o que o engenheiro aprendeu com o uso.
+#[tauri::command]
+fn esquecer_aprendizagem(agent: State<'_, Arc<Agent>>) {
+    agent.forget_usage();
+}
+
 #[tauri::command]
 fn estado(agent: State<'_, Arc<Agent>>) -> Status {
     agent.status()
@@ -452,6 +479,9 @@ fn main() {
             abrir_ecra,
             lingua,
             definir_lingua,
+            aprendizagem,
+            responder_proposta,
+            esquecer_aprendizagem,
             clips_estado,
             definir_clips,
             abrir_pasta_clips,

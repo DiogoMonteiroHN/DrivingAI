@@ -553,6 +553,7 @@ fn other_buttons_and_another_action_do_nothing() {
         corner: None,
         text: "olá".into(),
         conversa: false,
+        topic: None,
     });
     assert!(p.set_talk_action(2));
     assert!(!p.set_talk_action(13));
@@ -710,6 +711,7 @@ fn the_newest_button_events_are_kept() {
         corner: None,
         text: "olá".into(),
         conversa: false,
+        topic: None,
     });
     let mut t = 0;
     for _ in 0..70 {
@@ -1915,4 +1917,63 @@ fn front_wing_damage_and_worn_tyres_through_the_whole_agent() {
         team.iter().find(|l| l.id == "pneus").unwrap().text,
         "Pneus gastos, estamos a perder aderência."
     );
+}
+
+#[test]
+fn cuts_and_repeats_are_learned_by_topic() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    // "Começa a chover." (tema segurança): dito, e o piloto corta-o a meio.
+    p.on_datagram(&session_with(1, 0, &[]), 0);
+    let said = p.on_datagram(&session_with(3, 0, &[]), 1_000);
+    assert!(!said.is_empty());
+    p.set_speech_duration(1_000, Duration::from_secs(5));
+    p.on_datagram(&buttons_event(ACTION1), 1_100);
+    p.on_datagram(&buttons_event(ACTION1), 1_600);
+    p.on_datagram(&buttons_event(0), 1_700);
+    assert!(
+        p.usage().to_text().contains("seguranca 1 1 0"),
+        "{}",
+        p.usage().to_text()
+    );
+    // Segurança nunca se propõe calar.
+    assert!(p.suggestions().is_empty());
+    // Toque curto: repete a última; conta como repetição do mesmo tema.
+    p.on_datagram(&buttons_event(ACTION1), 10_000);
+    p.on_datagram(&buttons_event(0), 10_100);
+    p.on_datagram(&session_with(3, 0, &[]), 10_200);
+    assert!(
+        p.usage().to_text().contains("seguranca 1 1 1"),
+        "{}",
+        p.usage().to_text()
+    );
+    // Uma frase que já acabou não se corta: segurar o botão durante a voz da conversa
+    // (resposta, plano) não conta.
+    let cortes = |p: &Pipeline| {
+        let t = p.usage().to_text();
+        let l = t
+            .lines()
+            .find(|l| l.starts_with("seguranca "))
+            .unwrap_or("")
+            .to_string();
+        l.split(' ')
+            .nth(2)
+            .and_then(|n| n.parse::<u32>().ok())
+            .unwrap_or(0)
+    };
+    p.on_datagram(&session_with(1, 0, &[]), 100_000);
+    assert!(
+        !p.on_datagram(&session_with(1, 1, &[]), 101_000).is_empty(),
+        "Safety Car."
+    );
+    p.set_speech_duration(101_000, Duration::from_secs(1));
+    p.on_datagram(&session_with(1, 1, &[]), 104_000);
+    let antes = cortes(&p);
+    p.set_conversation_duration(105_000, Duration::from_secs(5));
+    p.on_datagram(&buttons_event(ACTION1), 105_100);
+    p.on_datagram(&buttons_event(ACTION1), 105_700);
+    p.on_datagram(&buttons_event(0), 105_800);
+    assert_eq!(cortes(&p), antes, "{}", p.usage().to_text());
+    // Esquecer.
+    p.forget_usage();
+    assert_eq!(p.usage().to_text(), "v1\n");
 }

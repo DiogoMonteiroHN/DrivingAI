@@ -8,6 +8,7 @@ pub mod conditions;
 pub mod corners;
 pub mod duel;
 pub mod fatigue;
+pub mod learn;
 pub mod lingua;
 pub mod live;
 pub mod prefs;
