@@ -228,8 +228,8 @@ export const en: TextosLegais = {
           [
             "Meta pixel (Meta Platforms Ireland), if enabled: measures visits that come from our ads on Facebook and Instagram. Cookies \"_fbp\" and \"_fbc\" (up to 90 days).",
             "Google tag (Google Ireland), if enabled: measures visits that come from our Google ads and counts page visits. Cookies \"_ga\" and \"_ga_…\" (up to 2 years) and \"_gcl_…\" (up to 90 days).",
-            "TikTok pixel (TikTok Technology Limited, Ireland), if enabled: measures visits that come from our TikTok ads. Cookies \"_ttp\" and \"ttcsid…\" (up to 13 months).",
-            "What they receive: the address of the public page visited (without parameters), technical browser data and your IP address, which they also process under their own policies. We don't send them your email or account data. [TO BE CONFIRMED with the lawyer: cookie lifetimes and transfers outside the EU.]",
+            "TikTok pixel (TikTok Technology Limited, Ireland), if enabled: measures visits that come from our TikTok ads. Cookies \"_ttp\", \"_tt_enable_cookie\" and \"ttcsid…\" (up to 13 months [TO BE CONFIRMED]) and browser local storage.",
+            "What they receive: the address of the public page visited (Google without parameters; Meta and TikTok read the full address), technical browser data and your IP address, which they also process under their own policies. We don't send them your email or account data. [TO BE CONFIRMED with the lawyer: cookie lifetimes and transfers outside the EU.]",
           ],
         ],
       },

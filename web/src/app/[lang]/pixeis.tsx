@@ -9,7 +9,7 @@ import { paginaComPixeis } from "@/lib/consentimento";
 // - só contam visitas nas páginas públicas de apresentação (paginaComPixeis); nas outras
 //   (conta, Super Admin, convites, pilotos) ficam parados;
 // - endereço enviado sem parâmetros; sem eventos automáticos da Meta (texto de botões, etc.);
-// - ao recusar (o componente sai do ecrã), revoga-se o consentimento nos dois fornecedores,
+// - ao recusar (o componente sai do ecrã), revoga-se o consentimento nos três fornecedores,
 //   mesmo sem recarregar a página;
 // - scripts pelo src, sem código inline (CSP com 'strict-dynamic' e origens em src/proxy.ts).
 
@@ -100,7 +100,15 @@ export function Pixeis({ lang, meta, google, tiktok, nonce }: { lang: string; me
   useEffect(() => {
     const w = window as unknown as Janela;
     if (google) w[`ga-disable-${google}`] = !ativa;
-    if (!ativa) return;
+    // Meta e TikTok: consentimento só enquanto se está numa página pública (assim não
+    // enviam nada sozinhos, nem eventos automáticos, nas páginas da conta).
+    if (!ativa) {
+      w.fbq?.("consent", "revoke");
+      w.ttq?.revokeConsent?.();
+      return;
+    }
+    w.fbq?.("consent", "grant");
+    w.ttq?.grantConsent?.();
     const local = `${window.location.origin}${caminho}`;
     w.fbq?.("track", "PageView");
     if (tiktok) w.ttq?.page?.();

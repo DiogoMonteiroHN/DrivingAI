@@ -228,8 +228,8 @@ export const es: TextosLegais = {
           [
             "Píxel de Meta (Meta Platforms Ireland), si está activado: mide las visitas que llegan desde nuestros anuncios en Facebook e Instagram. Cookies \"_fbp\" y \"_fbc\" (hasta 90 días).",
             "Etiqueta de Google (Google Ireland), si está activada: mide las visitas que llegan desde nuestros anuncios en Google y cuenta las visitas a las páginas. Cookies \"_ga\" y \"_ga_…\" (hasta 2 años) y \"_gcl_…\" (hasta 90 días).",
-            "Píxel de TikTok (TikTok Technology Limited, Irlanda), si está activado: mide las visitas que llegan desde nuestros anuncios en TikTok. Cookies \"_ttp\" y \"ttcsid…\" (hasta 13 meses).",
-            "Qué reciben: la dirección de la página pública visitada (sin parámetros), datos técnicos del navegador y la IP, que tratan también según sus propias políticas. No les enviamos tu correo ni datos de la cuenta. [POR CONFIRMAR con el abogado: plazos de las cookies y transferencias fuera de la UE.]",
+            "Píxel de TikTok (TikTok Technology Limited, Irlanda), si está activado: mide las visitas que llegan desde nuestros anuncios en TikTok. Cookies \"_ttp\", \"_tt_enable_cookie\" y \"ttcsid…\" (hasta 13 meses [POR CONFIRMAR]) y almacenamiento local del navegador.",
+            "Qué reciben: la dirección de la página pública visitada (Google sin parámetros; Meta y TikTok leen la dirección completa), datos técnicos del navegador y la IP, que tratan también según sus propias políticas. No les enviamos tu correo ni datos de la cuenta. [POR CONFIRMAR con el abogado: plazos de las cookies y transferencias fuera de la UE.]",
           ],
         ],
       },
