@@ -37,7 +37,8 @@ export default async function VoltasSuspeitasAdmin({ params, searchParams }: Pag
         As voltas são escritas pela app com a conta do piloto. O servidor faz uma verificação simples de plausibilidade:
         os setores têm de somar o tempo, a velocidade média não pode passar de 300 km/h no comprimento oficial da pista,
         e o ficheiro da telemetria tem de estar no Storage com um tamanho possível. As que falham não entram nas
-        classificações públicas, no desafio semanal nem nos campeonatos. Não mexem na licença do piloto. Um tempo falso
+        classificações públicas, na página pública do piloto, na comparação anónima, no desafio semanal nem nos
+        campeonatos (aqui, o ficheiro tem também de chegar antes do fim). Não mexem na licença do piloto. Um tempo falso
         plausível ainda passa: isto não é uma verificação completa.
       </p>
       <p className="text-sm text-texto-3">Os limites são uma proposta, a afinar com voltas reais (explicados na migração 20261220040000).</p>

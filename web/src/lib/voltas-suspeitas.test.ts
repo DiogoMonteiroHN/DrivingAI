@@ -10,7 +10,7 @@ const MIGRACAO = readFileSync(
 );
 
 test("os motivos do site são os da base de dados", () => {
-  const funcao = MIGRACAO.slice(MIGRACAO.indexOf("create function public.motivos_volta_suspeita"));
+  const funcao = MIGRACAO.slice(MIGRACAO.indexOf("create function public.motivos_volta("));
   const naBase = new Set([...funcao.slice(0, funcao.indexOf("$$;")).matchAll(/then '([a-z_]+)'/g)].map((m) => m[1]));
   naBase.add("abaixo_minimo");
   assert.ok(MIGRACAO.includes("array['abaixo_minimo']"));

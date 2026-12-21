@@ -60,8 +60,8 @@ insert into public.laps (session_id, user_id, numero, tempo_ms, valida) values
 update public.laps set ficheiro_storage = 'laps/' || user_id || '/' || session_id || '/' || numero || '.zst'
 where ficheiro_storage is null;
 -- 4.5: o ficheiro da telemetria de cada volta está no Storage (sem ele a volta é suspeita).
-insert into storage.objects (bucket_id, name, metadata)
-select 'laps', substr(l.ficheiro_storage, 6), '{"size": 100000}' from public.laps l
+insert into storage.objects (bucket_id, name, metadata, created_at)
+select 'laps', substr(l.ficheiro_storage, 6), '{"size": 100000}', now() - interval '30 days' from public.laps l
 where l.ficheiro_storage is not null
 on conflict (bucket_id, name) do nothing;
 

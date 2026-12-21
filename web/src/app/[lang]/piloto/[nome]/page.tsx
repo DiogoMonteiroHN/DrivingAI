@@ -86,7 +86,7 @@ export default async function PaginaPiloto({ params }: PageProps<"/[lang]/piloto
       {(p.melhor_volta || p.ultima_volta) && (
         <section aria-labelledby="voltas" className={caixa}>
           <h2 id="voltas" className="font-titulo text-2xl font-bold">{t.voltas}</h2>
-          <p className="text-sm text-texto-3">{d.publico.naoVerificado}</p>
+          <p className="text-sm text-texto-3">{d.publico.verificacaoSimples}</p>
           {voltas.error ? (
             <p role="alert">{d.conta.indisponivel}</p>
           ) : vs.length === 0 ? (

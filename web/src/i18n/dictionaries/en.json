@@ -1612,8 +1612,7 @@
     "meuNivelSemLicenca": "You don't have a licence yet, so this filter doesn't apply. Your licence appears after your first sessions."
   },
   "publico": {
-    "naoVerificado": "Times sent by each driver's app; they aren't verified yet.",
-    "verificacaoSimples": "Times sent by each driver's app. There is only a simple check: laps whose sectors don't add up to the time, with an average speed impossible for the track or without the telemetry file are left out. A plausible fake time can still get through.",
+    "verificacaoSimples": "Times sent by each driver's app. There is only a simple check: laps whose sectors don't add up to the time, with an average speed impossible for the track or without the telemetry file (or with a file of impossible size) are left out. A plausible fake time can still get through.",
     "piloto": {
       "pagina": "Driver page",
       "privada": "This page is private or doesn't exist.",

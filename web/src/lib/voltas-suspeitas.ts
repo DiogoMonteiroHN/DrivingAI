@@ -1,5 +1,5 @@
 /** Motivos de suspeita de uma volta (4.5), os mesmos códigos de
- *  `public.motivos_volta_suspeita` (migração 20261220040000). Só para o Super Admin
+ *  `public.motivos_volta` (migração 20261220040000). Só para o Super Admin
  *  (ferramenta interna: só em português). Os limites são uma proposta, a afinar com voltas
  *  reais: estão explicados na migração. */
 export const MOTIVOS: Readonly<Record<string, string>> = {

@@ -238,5 +238,63 @@ do $$ begin
 end $$;
 reset role;
 
+-- Campeonato: uma volta acima do mínimo mas suspeita (B, 74 000 sem ficheiro) não conta no
+-- resultado ao vivo; a de 30 s também não.
+insert into public.addresses (user_id, rua, numero, codigo_postal, localidade, regiao, pais)
+select u, 'Rua', '1', '1000-001', 'Lisboa', 'Lisboa', 'PT'
+from unnest(array['00000000-0000-0000-0000-0000000470a1', '00000000-0000-0000-0000-0000000470a2']::uuid[]) u;
+insert into public.campeonato_participantes (campeonato_id, user_id, pais)
+select c.id, u, 'PT' from public.campeonatos c,
+  unnest(array['00000000-0000-0000-0000-0000000470a1', '00000000-0000-0000-0000-0000000470a2']::uuid[]) u
+where c.nome = 'Verificar tempos';
+do $$
+declare
+  c bigint := (select id from public.campeonatos where nome = 'Verificar tempos');
+begin
+  assert (select string_agg(user_id::text || '=' || melhor_ms, ',' order by melhor_ms) from public.campeonato_resultados_vivos(c))
+         = '00000000-0000-0000-0000-0000000470a2=74000,00000000-0000-0000-0000-0000000470a1=75000', 'ao vivo com as duas boas';
+  delete from storage.objects where name = '00000000-0000-0000-0000-0000000470a2/00000000-0000-0000-0000-00000470b002/2.zst';
+  assert (select string_agg(user_id::text || '=' || melhor_ms, ',') from public.campeonato_resultados_vivos(c))
+         = '00000000-0000-0000-0000-0000000470a1=75000', 'B sem ficheiro sai';
+  -- O ficheiro chega depois do fim da ronda: continua a não contar.
+  insert into storage.objects (bucket_id, name, metadata, created_at) values
+    ('laps', '00000000-0000-0000-0000-0000000470a2/00000000-0000-0000-0000-00000470b002/2.zst', '{"size": 50000}', now() + interval '2 days');
+  assert (select string_agg(user_id::text || '=' || melhor_ms, ',') from public.campeonato_resultados_vivos(c))
+         = '00000000-0000-0000-0000-0000000470a1=75000', 'ficheiro depois do fim';
+  update storage.objects set created_at = now() where name = '00000000-0000-0000-0000-0000000470a2/00000000-0000-0000-0000-00000470b002/2.zst';
+  assert (select count(*) from public.campeonato_resultados_vivos(c)) = 2, 'ficheiro a tempo volta a contar';
+end $$;
+
+-- Página pública do piloto e comparação anónima: a de 30 s de B não aparece.
+update public.public_profile_settings set mostrar_datas = true where user_id = '00000000-0000-0000-0000-0000000470a2';
+select pg_temp.as_user(null);
+do $$ begin
+  assert (select melhor_ms from public.voltas_piloto('vt_b') where pista = 'pista:5') = 74000, 'página do piloto';
+end $$;
+reset role;
+refresh materialized view public.melhores_voltas_pista;
+do $$ begin
+  assert (select melhor_ms from public.melhores_voltas_pista
+          where user_id = '00000000-0000-0000-0000-0000000470a2' and pista = 'pista:5') = 74000, 'comparação anónima';
+end $$;
+
+-- Metadata hostil do Storage: nunca rebenta, é sempre 'ficheiro_tamanho'.
+do $$ begin
+  assert public.motivos_volta(75000, null, null, null, null, true, '99999999999999999999') = '{ficheiro_tamanho}', '20 dígitos';
+  assert public.motivos_volta(75000, null, null, null, null, true, '-5') = '{ficheiro_tamanho}', 'negativo';
+  assert public.motivos_volta(75000, null, null, null, null, true, '5000.5') = '{ficheiro_tamanho}', 'decimal';
+  assert public.motivos_volta(75000, null, null, null, null, true, '{"a": 1}') = '{ficheiro_tamanho}', 'objeto';
+  assert public.motivos_volta(75000, null, null, null, null, true, null) = '{ficheiro_tamanho}', 'sem tamanho';
+  assert public.motivos_volta(75000, null, null, null, null, null, '5000') = '{sem_ficheiro}', 'ficheiro null';
+  assert public.motivos_volta(null, null, null, null, 5000, true, '5000') = '{}'::text[], 'sem tempo';
+  assert public.motivos_volta(3600000, 2000000000, 2000000000, 2000000000, 5000, true, '999999999999999') = '{setores,ficheiro_tamanho}', 'sem overflow';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000470a1');
+do $$ begin
+  assert pg_temp.sqlstate($q$select public.motivos_volta(1, null, null, null, null, true, '1')$q$) = '42501', 'piloto motivos_volta';
+  assert pg_temp.sqlstate($q$select * from public.melhores_voltas_pista$q$) = '42501', 'piloto vista';
+end $$;
+reset role;
+
 rollback;
 select 'Verificar os tempos: todos os testes passaram';

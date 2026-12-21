@@ -1612,8 +1612,7 @@
     "meuNivelSemLicenca": "Você ainda não tem licença, por isso este filtro não se aplica. A licença aparece depois das primeiras sessões."
   },
   "publico": {
-    "naoVerificado": "Tempos enviados pelo app de cada piloto; ainda não são verificados.",
-    "verificacaoSimples": "Tempos enviados pelo app de cada piloto. Há só uma verificação simples: ficam de fora voltas com setores que não somam o tempo, com velocidade média impossível para a pista ou sem o arquivo da telemetria. Um tempo falso plausível ainda pode passar.",
+    "verificacaoSimples": "Tempos enviados pelo app de cada piloto. Há só uma verificação simples: ficam de fora voltas com setores que não somam o tempo, com velocidade média impossível para a pista ou sem o arquivo da telemetria (ou com um arquivo de tamanho impossível). Um tempo falso plausível ainda pode passar.",
     "piloto": {
       "pagina": "Página do piloto",
       "privada": "Esta página é privada ou não existe.",

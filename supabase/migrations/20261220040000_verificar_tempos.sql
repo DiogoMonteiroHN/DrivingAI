@@ -8,7 +8,12 @@
 --     desafio semanal nem nos campeonatos;
 --   - aparece ao Super Admin com os motivos (desafio, campeonatos e uma lista nova para as
 --     classificações públicas);
---   - não muda nada na licença nem nas páginas privadas do piloto (suspeita não é prova).
+--   - também sai da página pública do piloto (melhor/última volta, evolução do mês) e do
+--     grupo da comparação anónima com pilotos do mesmo nível;
+--   - não muda nada na licença nem no que o próprio piloto vê das suas voltas (suspeita não
+--     é prova).
+-- No desafio e nos campeonatos o ficheiro tem também de ter chegado ao Storage antes do fim
+-- da semana ou da ronda (como a volta).
 --
 -- Motivos (códigos estáveis, o site traduz):
 --   'setores'          s1 + s2 + s3 difere do tempo em mais de 10 ms (só com os três setores).
@@ -46,6 +51,10 @@
 --   desafio_semanal_revisao(bigint)         → 20261220009000 (nova coluna motivos)
 --   campeonato_voltas(bigint)               → 20261220009100 (interna; nova coluna motivos)
 --   campeonato_revisao(bigint)              → 20261220009100 (nova coluna motivos)
+--   voltas_piloto(text)                     → 20261220008000 (mesma assinatura e permissões)
+--   evolucao_piloto(text)                   → 20261220018100 (mesma assinatura e permissões)
+--   vista materializada melhores_voltas_pista → 20261220024000 (recriada; refresh de hora a hora
+--                                             pelo pg_cron, que continua a chamar a mesma função)
 
 -- ---------------------------------------------------------------------------------------
 -- Comprimento mínimo de cada pista (m). Só a base de dados lê (sem grants nem políticas).
@@ -92,30 +101,42 @@ insert into public.pistas_comprimento (jogo, pista, comprimento_min_m, nome) val
   ('f1-25', 'pista:42', 5400, 'Madrid (5,416 ou 5,474 km)');
 
 -- ---------------------------------------------------------------------------------------
--- Motivos de suspeita de uma volta (vazio = passa). Interna: sem execute para ninguém
--- (as funções abaixo usam-na como dono). Lê o Storage na hora: um ficheiro apagado ou
--- trocado depois conta logo.
-create function public.motivos_volta_suspeita(p_volta uuid) returns text[]
-language sql stable security definer set search_path = '' as $$
+-- Motivos de suspeita a partir dos valores da linha (vazio = passa). Função pura e barata:
+-- as consultas juntam a volta, o comprimento da pista e o objeto do Storage em bloco e
+-- chamam-na por linha (nunca uma consulta por volta: as classificações são públicas e um
+-- piloto pode ter muitas voltas). Interna: sem execute para ninguém.
+-- p_ficheiro: o objeto do Storage existe (e, no desafio e nos campeonatos, chegou antes do
+-- fim da janela); p_tamanho: metadata->>'size' do objeto, tal e qual (pode ser lixo).
+create function public.motivos_volta(p_tempo_ms int, p_s1_ms int, p_s2_ms int, p_s3_ms int,
+  p_comprimento_min_m int, p_ficheiro boolean, p_tamanho text) returns text[]
+language sql immutable set search_path = '' as $$
   select array_remove(array[
-    case when l.s1_ms is not null and l.s2_ms is not null and l.s3_ms is not null and l.tempo_ms is not null
-          and abs(l.s1_ms::bigint + l.s2_ms + l.s3_ms - l.tempo_ms) > 10 then 'setores' end,
+    case when p_s1_ms is not null and p_s2_ms is not null and p_s3_ms is not null and p_tempo_ms is not null
+          and abs(p_s1_ms::bigint + p_s2_ms + p_s3_ms - p_tempo_ms) > 10 then 'setores' end,
     -- 300 km/h = 12 ms por metro.
-    case when pc.comprimento_min_m is not null and l.tempo_ms is not null
-          and l.tempo_ms::bigint < pc.comprimento_min_m::bigint * 12 then 'velocidade' end,
-    case when l.ficheiro_storage is null or o.id is null then 'sem_ficheiro'
-         when not coalesce(o.metadata ->> 'size' ~ '^[0-9]{1,15}$', false) then 'ficheiro_tamanho'
-         when (o.metadata ->> 'size')::bigint > 8 * 1024 * 1024 then 'ficheiro_tamanho'
+    case when p_comprimento_min_m is not null and p_tempo_ms is not null
+          and p_tempo_ms::bigint < p_comprimento_min_m::bigint * 12 then 'velocidade' end,
+    -- O CASE avalia pela ordem: o cast só corre depois de a expressão regular passar.
+    case when not coalesce(p_ficheiro, false) then 'sem_ficheiro'
+         when not coalesce(p_tamanho ~ '^[0-9]{1,15}$', false) then 'ficheiro_tamanho'
+         when p_tamanho::bigint > 8 * 1024 * 1024 then 'ficheiro_tamanho'
          -- 10 bytes por segundo de volta = tempo_ms / 100; nunca menos de 64 bytes.
-         when (o.metadata ->> 'size')::bigint < greatest(64, coalesce(l.tempo_ms, 0) / 100) then 'ficheiro_tamanho'
+         when p_tamanho::bigint < greatest(64, coalesce(p_tempo_ms, 0) / 100) then 'ficheiro_tamanho'
     end
   ]::text[], null)
+$$;
+revoke execute on function public.motivos_volta(int, int, int, int, int, boolean, text) from public, anon, authenticated;
+
+-- Motivos de uma volta (para uma volta só, p.ex. nos testes). Interna. Lê o Storage na
+-- hora: um ficheiro apagado depois conta logo.
+create function public.motivos_volta_suspeita(p_volta uuid) returns text[]
+language sql stable security definer set search_path = '' as $$
+  select public.motivos_volta(l.tempo_ms, l.s1_ms, l.s2_ms, l.s3_ms, pc.comprimento_min_m,
+                              o.id is not null, o.metadata ->> 'size')
   from public.laps l
   join public.sessions s on s.id = l.session_id
   left join public.pistas_comprimento pc on pc.jogo = s.jogo and pc.pista = s.pista
-  left join storage.objects o
-    on o.bucket_id = 'laps' and l.ficheiro_storage is not null
-   and o.name = substr(l.ficheiro_storage, 6)  -- tira o 'laps/'
+  left join storage.objects o on o.bucket_id = 'laps' and o.name = substr(l.ficheiro_storage, 6)  -- tira o 'laps/'
   where l.id = p_volta
 $$;
 revoke execute on function public.motivos_volta_suspeita(uuid) from public, anon, authenticated;
@@ -141,12 +162,14 @@ language sql stable security definer set search_path = '' as $$
     join public.profiles p on p.id = s.user_id
     join public.sessions se on se.user_id = p.id
     join public.laps l on l.session_id = se.id and l.user_id = p.id
+    left join public.pistas_comprimento pc on pc.jogo = se.jogo and pc.pista = se.pista
+    left join storage.objects o on o.bucket_id = 'laps' and o.name = substr(l.ficheiro_storage, 6)
     where s.mostrar_melhor_volta
       and se.jogo = p_jogo and se.pista = p_pista and public.pista_publica(se.jogo, se.pista)
       and (s.todas_pistas or se.pista = any(s.pistas_visiveis))
       and (p_condicao is null or public.condicao_publica(se.condicoes) = p_condicao)
       and l.valida and l.tempo_ms is not null
-      and public.volta_plausivel(l.id)
+      and cardinality(public.motivos_volta(l.tempo_ms, l.s1_ms, l.s2_ms, l.s3_ms, pc.comprimento_min_m, o.id is not null, o.metadata ->> 'size')) = 0
       and (p_nivel is null or (s.mostrar_licenca
         and exists (select 1 from public.licenses li where li.user_id = p.id and li.nivel = p_nivel)))
     order by p.id, l.tempo_ms, se.created_at
@@ -169,8 +192,12 @@ language sql stable security definer set search_path = '' as $$
   join public.sessions se on se.user_id = s.user_id
   where s.mostrar_melhor_volta and se.jogo = p_jogo and public.pista_publica(se.jogo, se.pista)
     and (s.todas_pistas or se.pista = any(s.pistas_visiveis))
-    and exists (select 1 from public.laps l where l.session_id = se.id and l.user_id = se.user_id
-                and l.valida and l.tempo_ms is not null and public.volta_plausivel(l.id))
+    and exists (select 1 from public.laps l
+                left join public.pistas_comprimento pc on pc.jogo = se.jogo and pc.pista = se.pista
+                left join storage.objects o on o.bucket_id = 'laps' and o.name = substr(l.ficheiro_storage, 6)
+                where l.session_id = se.id and l.user_id = se.user_id
+                  and l.valida and l.tempo_ms is not null
+                  and cardinality(public.motivos_volta(l.tempo_ms, l.s1_ms, l.s2_ms, l.s3_ms, pc.comprimento_min_m, o.id is not null, o.metadata ->> 'size')) = 0)
   group by se.pista
   order by se.pista
   limit 200
@@ -187,7 +214,8 @@ language sql stable security definer set search_path = '' as $$
   select x.user_id, x.tempo_ms, x.quando, x.numero, cardinality(x.motivos) > 0, x.motivos
   from (
     select l.user_id, l.tempo_ms, l.criado_em as quando, l.numero,
-           public.motivos_volta_suspeita(l.id)
+           public.motivos_volta(l.tempo_ms, l.s1_ms, l.s2_ms, l.s3_ms, pc.comprimento_min_m,
+                                o.id is not null and o.created_at < public.desafio_fim(d.semana), o.metadata ->> 'size')
              || case when l.tempo_ms < d.tempo_minimo_ms then array['abaixo_minimo'] else array[]::text[] end as motivos
     from public.desafios_semanais d
     join public.sessions s
@@ -196,6 +224,8 @@ language sql stable security definer set search_path = '' as $$
      and (s.mudada_em is null or s.mudada_em < public.desafio_fim(d.semana))
      and left(coalesce(nullif(lower(s.condicoes ->> 'condicao'), ''), nullif(lower(s.condicoes ->> 'inicio'), ''), 'desconhecida'), 30) = d.condicao
     join public.laps l on l.session_id = s.id and l.user_id = s.user_id
+    left join public.pistas_comprimento pc on pc.jogo = s.jogo and pc.pista = s.pista
+    left join storage.objects o on o.bucket_id = 'laps' and o.name = substr(l.ficheiro_storage, 6)
     where d.id = p_desafio
       and l.criado_em >= public.desafio_inicio(d.semana) and l.criado_em < public.desafio_fim(d.semana)
       and (l.mudada_em is null or l.mudada_em < public.desafio_fim(d.semana))
@@ -235,7 +265,8 @@ language sql stable security definer set search_path = '' as $$
   select x.numero, x.user_id, x.tempo_ms, x.quando, cardinality(x.motivos) > 0, x.motivos
   from (
     select r.numero, l.user_id, l.tempo_ms, l.criado_em as quando,
-           public.motivos_volta_suspeita(l.id)
+           public.motivos_volta(l.tempo_ms, l.s1_ms, l.s2_ms, l.s3_ms, pc.comprimento_min_m,
+                                o.id is not null and o.created_at < r.fim, o.metadata ->> 'size')
              || case when l.tempo_ms < r.tempo_minimo_ms then array['abaixo_minimo'] else array[]::text[] end as motivos
     from public.campeonatos c
     join public.campeonato_rondas r on r.campeonato_id = c.id
@@ -245,6 +276,8 @@ language sql stable security definer set search_path = '' as $$
      and (s.mudada_em is null or s.mudada_em < r.fim)
      and left(coalesce(nullif(lower(s.condicoes ->> 'condicao'), ''), nullif(lower(s.condicoes ->> 'inicio'), ''), 'desconhecida'), 30) = r.condicao
     join public.laps l on l.session_id = s.id and l.user_id = s.user_id
+    left join public.pistas_comprimento pc on pc.jogo = s.jogo and pc.pista = s.pista
+    left join storage.objects o on o.bucket_id = 'laps' and o.name = substr(l.ficheiro_storage, 6)
     where c.id = p_id and r.inicio <= now()
       and l.criado_em >= r.inicio and l.criado_em < r.fim
       and (l.mudada_em is null or l.mudada_em < r.fim)
@@ -292,7 +325,10 @@ begin
   join public.profiles p on p.id = s.user_id
   join public.sessions se on se.user_id = p.id
   join public.laps l on l.session_id = se.id and l.user_id = p.id
-  cross join lateral (select public.motivos_volta_suspeita(l.id) as motivos) m
+  left join public.pistas_comprimento pc on pc.jogo = se.jogo and pc.pista = se.pista
+  left join storage.objects o on o.bucket_id = 'laps' and o.name = substr(l.ficheiro_storage, 6)
+  cross join lateral (select public.motivos_volta(l.tempo_ms, l.s1_ms, l.s2_ms, l.s3_ms, pc.comprimento_min_m,
+                                                  o.id is not null, o.metadata ->> 'size') as motivos) m
   where s.mostrar_melhor_volta and public.pista_publica(se.jogo, se.pista)
     and (s.todas_pistas or se.pista = any(s.pistas_visiveis))
     and l.valida and l.tempo_ms is not null
@@ -303,3 +339,96 @@ begin
 end $$;
 revoke execute on function public.voltas_suspeitas_publicas(int) from public, anon;
 grant execute on function public.voltas_suspeitas_publicas(int) to authenticated;
+
+-- ---------------------------------------------------------------------------------------
+-- Página pública do piloto (melhor e última volta, evolução do mês): igual a
+-- 20261220008000 e 20261220018100, só com voltas plausíveis.
+create or replace function public.voltas_piloto(p_nome text)
+returns table (jogo text, pista text, condicao text, melhor_ms int, melhor_em date,
+  ultima_ms int, ultima_em date)
+language sql stable security definer set search_path = '' as $$
+  with x as (
+    select * from public.piloto_por_nome(p_nome)
+    where (s).mostrar_melhor_volta or (s).mostrar_ultima_volta
+  ), v as (
+    select se.jogo, se.pista, public.condicao_publica(se.condicoes) as condicao,
+      l.tempo_ms, se.created_at, l.numero
+    from x
+    join public.sessions se on se.user_id = x.uid
+    join public.laps l on l.session_id = se.id and l.user_id = x.uid
+    left join public.pistas_comprimento pc on pc.jogo = se.jogo and pc.pista = se.pista
+    left join storage.objects o on o.bucket_id = 'laps' and o.name = substr(l.ficheiro_storage, 6)
+    where l.valida and l.tempo_ms is not null
+      and public.pista_publica(se.jogo, se.pista)
+      and ((x.s).todas_pistas or se.pista = any((x.s).pistas_visiveis))
+      and cardinality(public.motivos_volta(l.tempo_ms, l.s1_ms, l.s2_ms, l.s3_ms, pc.comprimento_min_m, o.id is not null, o.metadata ->> 'size')) = 0
+  ), r as (
+    select jogo, pista, condicao,
+      first_value(tempo_ms) over w_melhor as melhor_ms,
+      first_value(created_at) over w_melhor as melhor_quando,
+      first_value(tempo_ms) over w_ultima as ultima_ms,
+      first_value(created_at) over w_ultima as ultima_quando,
+      row_number() over w_melhor as n
+    from v
+    window w_melhor as (partition by jogo, pista, condicao order by tempo_ms, created_at),
+           w_ultima as (partition by jogo, pista, condicao order by created_at desc, numero desc)
+  )
+  select r.jogo, r.pista, r.condicao,
+    case when (x.s).mostrar_melhor_volta then r.melhor_ms end,
+    case when (x.s).mostrar_melhor_volta and (x.s).mostrar_datas then (r.melhor_quando at time zone 'UTC')::date end,
+    case when (x.s).mostrar_ultima_volta then r.ultima_ms end,
+    case when (x.s).mostrar_ultima_volta and (x.s).mostrar_datas then (r.ultima_quando at time zone 'UTC')::date end
+  from r cross join x
+  where r.n = 1
+  order by r.jogo, r.pista, r.condicao nulls last
+  limit 200
+$$;
+
+create or replace function public.evolucao_piloto(p_nome text)
+returns table (jogo text, pista text, condicao text, antes_ms int, mes_ms int)
+language sql stable security definer set search_path = '' as $$
+  with x as (
+    select * from public.piloto_por_nome(p_nome)
+    where (s).mostrar_melhor_volta and (s).mostrar_datas
+  ), v as (
+    select se.jogo, se.pista, public.condicao_publica(se.condicoes) as condicao,
+      l.tempo_ms, se.created_at >= now() - interval '30 days' as no_mes
+    from x
+    join public.sessions se on se.user_id = x.uid
+    join public.laps l on l.session_id = se.id and l.user_id = x.uid
+    left join public.pistas_comprimento pc on pc.jogo = se.jogo and pc.pista = se.pista
+    left join storage.objects o on o.bucket_id = 'laps' and o.name = substr(l.ficheiro_storage, 6)
+    where l.valida and l.tempo_ms is not null
+      and public.pista_publica(se.jogo, se.pista)
+      and ((x.s).todas_pistas or se.pista = any((x.s).pistas_visiveis))
+      and cardinality(public.motivos_volta(l.tempo_ms, l.s1_ms, l.s2_ms, l.s3_ms, pc.comprimento_min_m, o.id is not null, o.metadata ->> 'size')) = 0
+  )
+  select v.jogo, v.pista, v.condicao,
+    min(v.tempo_ms) filter (where not v.no_mes),
+    min(v.tempo_ms) filter (where v.no_mes)
+  from v
+  group by v.jogo, v.pista, v.condicao
+  having count(*) filter (where not v.no_mes) > 0 and count(*) filter (where v.no_mes) > 0
+  order by v.jogo, v.pista, v.condicao nulls last
+  limit 100
+$$;
+
+-- Comparação anónima com pilotos do mesmo nível (20261220024000): o grupo vem desta vista;
+-- uma volta suspeita de outro piloto não pode mexer nos quartis. Recriada igual, só com
+-- voltas plausíveis (a melhor volta do próprio, na função, continua a ser a dele).
+drop materialized view public.melhores_voltas_pista;
+create materialized view public.melhores_voltas_pista as
+  select se.user_id, se.jogo, se.pista, public.condicao_publica(se.condicoes) as condicao,
+         min(l.tempo_ms)::int as melhor_ms
+  from public.sessions se
+  join public.laps l on l.session_id = se.id and l.user_id = se.user_id
+  left join public.pistas_comprimento pc on pc.jogo = se.jogo and pc.pista = se.pista
+  left join storage.objects o on o.bucket_id = 'laps' and o.name = substr(l.ficheiro_storage, 6)
+  where l.valida and l.tempo_ms is not null
+    and public.pista_publica(se.jogo, se.pista)
+    and public.condicao_publica(se.condicoes) is not null
+    and cardinality(public.motivos_volta(l.tempo_ms, l.s1_ms, l.s2_ms, l.s3_ms, pc.comprimento_min_m, o.id is not null, o.metadata ->> 'size')) = 0
+  group by 1, 2, 3, 4;
+create unique index melhores_voltas_pista_chave on public.melhores_voltas_pista (user_id, jogo, pista, condicao);
+create index melhores_voltas_pista_grupo on public.melhores_voltas_pista (jogo, pista, condicao);
+revoke all on public.melhores_voltas_pista from public, anon, authenticated;

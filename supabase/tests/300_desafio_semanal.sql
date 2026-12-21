@@ -85,8 +85,8 @@ from (values
   ('00000000-0000-0000-0000-0000000300e6', '00000000-0000-0000-0000-0000000300a1', 1, 115000, true, true, 0)
 ) as x (s, u, n, t, v, f, q);
 -- 4.5: o ficheiro da telemetria de cada volta está no Storage (sem ele a volta é suspeita).
-insert into storage.objects (bucket_id, name, metadata)
-select 'laps', substr(l.ficheiro_storage, 6), '{"size": 100000}' from public.laps l
+insert into storage.objects (bucket_id, name, metadata, created_at)
+select 'laps', substr(l.ficheiro_storage, 6), '{"size": 100000}', now() - interval '30 days' from public.laps l
 where l.ficheiro_storage is not null
 on conflict (bucket_id, name) do nothing;
 -- A volta da semana passada chegou nessa semana (o trigger não deixa mudar a hora de chegada).
@@ -100,8 +100,8 @@ insert into public.laps (session_id, user_id, numero, tempo_ms, valida, ficheiro
 values ('00000000-0000-0000-0000-0000000300e6', '00000000-0000-0000-0000-0000000300a1', 2, 100100,
         true, 'laps/00000000-0000-0000-0000-0000000300a1/00000000-0000-0000-0000-0000000300e6/2.zst');
 -- 4.5: o ficheiro da telemetria de cada volta está no Storage (sem ele a volta é suspeita).
-insert into storage.objects (bucket_id, name, metadata)
-select 'laps', substr(l.ficheiro_storage, 6), '{"size": 100000}' from public.laps l
+insert into storage.objects (bucket_id, name, metadata, created_at)
+select 'laps', substr(l.ficheiro_storage, 6), '{"size": 100000}', now() - interval '30 days' from public.laps l
 where l.ficheiro_storage is not null
 on conflict (bucket_id, name) do nothing;
 -- O trigger guarda a hora de chegada e marca as mudanças.
@@ -255,8 +255,8 @@ insert into public.laps (session_id, user_id, numero, tempo_ms, valida, ficheiro
    'laps/00000000-0000-0000-0000-0000000300a4/00000000-0000-0000-0000-0000000300e8/2.zst',
    public.desafio_fim(date_trunc('week', now() at time zone 'UTC')::date));
 -- 4.5: o ficheiro da telemetria de cada volta está no Storage (sem ele a volta é suspeita).
-insert into storage.objects (bucket_id, name, metadata)
-select 'laps', substr(l.ficheiro_storage, 6), '{"size": 100000}' from public.laps l
+insert into storage.objects (bucket_id, name, metadata, created_at)
+select 'laps', substr(l.ficheiro_storage, 6), '{"size": 100000}', now() - interval '30 days' from public.laps l
 where l.ficheiro_storage is not null
 on conflict (bucket_id, name) do nothing;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000300a2');

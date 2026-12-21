@@ -10,7 +10,8 @@ import { supabaseServidor } from "@/lib/supabase";
 import { tempoVolta } from "@/lib/tempos";
 
 // Classificações (passo 4.5, PLANO §4.12): a melhor volta de cada piloto que escolheu
-// mostrá-la, por jogo, pista e condição. Os tempos vêm da app do piloto, sem verificação.
+// mostrá-la, por jogo, pista e condição. Os tempos vêm da app do piloto; o servidor só tira as
+// voltas que falham a verificação de plausibilidade (4.5, migração 20261220040000).
 type Linha = { posicao: number; nome_publico: string; condicao: string | null;
   tempo_ms: number; nivel: string | null; em: string | null };
 
