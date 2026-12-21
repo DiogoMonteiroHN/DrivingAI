@@ -1406,10 +1406,22 @@
       "erroRegras": "Este reglaje no se ha compartido: tiene valores que no cuadran con las reglas del juego (por ejemplo, un parámetro que el juego no tiene).",
       "jaPartilhado": "Vuelta {n}: ya está en la biblioteca.",
       "ver": "Ver el reglaje",
-      "privacidade": "Aparece con tu nombre público, sin la fecha ni otros datos de tu cuenta. Puedes quitarlo cuando quieras."
+      "privacidade": "Aparece con tu nombre público, sin la fecha ni otros datos de tu cuenta. Puedes quitarlo cuando quieras.",
+      "temperatura": "Temperatura de la pista (°C, opcional)",
+      "temperaturaAjuda": "Si la sabes, de -10 a 70. Aparece como indicada por ti.",
+      "temperaturaSessao": "Temperatura de la pista: {t} °C (de la sesión).",
+      "erroLimite": "Ya has compartido 10 reglajes en las últimas 24 horas. Vuelve a intentarlo más tarde."
     },
     "avaliacao1": "{media} (1 valoración)",
-    "erroRetirarAvaliacao": "No se ha podido quitar la valoración. Inténtalo de nuevo."
+    "erroRetirarAvaliacao": "No se ha podido quitar la valoración. Inténtalo de nuevo.",
+    "temperaturaFiltro": "Temperatura de la pista (°C)",
+    "de": "de",
+    "ate": "a",
+    "temperaturaCurta": "{t} °C",
+    "temperaturaPiloto": "Pista a {t} °C (indicada por el piloto)",
+    "licenca": "Licencia",
+    "licencaAutor": "Licencia del autor: {nivel}",
+    "notaTemperatura": "* Temperatura indicada por el piloto. Las demás las envió la app con la sesión; como los tiempos, aún no se verifican."
   },
   "publico": {
     "naoVerificado": "Tiempos enviados por la app de cada piloto; todavía no se verifican.",
