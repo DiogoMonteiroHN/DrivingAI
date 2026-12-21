@@ -26,6 +26,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 2.8 Validar setups pelas regras (só os novos; os antigos ficam "por verificar") — ramo `passo/2.8-setups-regras` — 21/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; migração `20261220017000`; mexe em `public_setups`, `web/src/app/[lang]/biblioteca/`)
 
 - Auditoria 21/12, fecho: migração `20261220024300` (já aplicada; ramo `passo/servidor-sem-anon`, #381) e tirar do site o caminho antigo com anon (ramo `passo/site-sem-caminho-antigo`) — 21/12/2026 (sessão A9; mexe em `web/src/lib/debrief-ia.ts`, `web/src/lib/link-entrada.ts`, `web/src/lib/site-servidor.ts`); apagar esta linha quando os dois entrarem
+- 3.6 parte 2: volta-alvo adaptável em pista (o engenheiro diz a volta-alvo ao sair das boxes e avisa quando a bates; só pedaços gravados, `target.today`/`target.beaten` + `time.*`) — ramo `passo/3.6-estilo-em-pista` — 21/12/2026 (sessão A5; migração `20261220033000`; mexe em `agent/crates/engineer`, `pipeline`, `cloud`, `agent/app/src`)
 
 ## Conta B (línguas, vozes, marketing)
 
