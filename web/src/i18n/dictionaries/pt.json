@@ -1098,7 +1098,7 @@
       "marcarFavorito": "Marcar como favorito",
       "apagar": "Apagar",
       "apagarEste": "Apagar o clip {clip}",
-      "nota": "Os links para ver e descarregar valem 10 minutos: se um vídeo deixar de abrir, recarrega a página.",
+      "nota": "Os links para ver e descarregar valem 10 minutos: se um vídeo deixar de abrir, recarrega a página. Um clip apagado continua a contar no espaço durante 3 horas.",
       "momentos": {
         "volta-recorde": "Volta recorde",
         "melhor-curva": "Melhor curva",

@@ -133,9 +133,12 @@ begin
   assert public.marcar_clip_favorito(v, true), 'favorito';
   assert pg_temp.erro(format('select public.apagar_clip(%L)', v)) = 'ficheiro', 'apagou a linha com o ficheiro lá';
   delete from storage.objects where bucket_id = 'clips';
-  assert (select usado_bytes from public.meu_espaco_clips()) = 0, 'espaço depois de apagar o ficheiro';
+  -- Linha recente sem ficheiro: conta 10 MB (só deixa de contar ao fim de 3 h).
+  assert (select usado_bytes from public.meu_espaco_clips()) = 10 * 1024 * 1024, 'espaço depois de apagar o ficheiro';
   assert public.apagar_clip(v), 'não apagou o próprio';
-  assert (select count(*) from public.clips) = 0, 'clip ficou';
+  -- Recente: fica escondida e a contar 10 MB (um link de envio ainda a podia usar).
+  assert (select estado from public.clips where id = v) = 'apagado', 'clip não ficou apagado';
+  assert (select usado_bytes from public.meu_espaco_clips()) = 10 * 1024 * 1024, 'apagado recente deixou de contar';
 end $$;
 rollback;
 
@@ -150,14 +153,19 @@ begin
     select * into r from public.reservar_clip_servidor(
       '00000000-0000-0000-0000-0000003300a2', 'melhor-curva', 1000, 15000, now());
     if i = 1 then perform pg_temp.ficheiro(r.caminho, 20 * 1024 * 1024);
-    elsif i = 2 then perform pg_temp.ficheiro(r.caminho, 5000, 'text/html');
+    elsif i = 2 then perform pg_temp.ficheiro(r.caminho, 5000, 'video/mp4; a=b');
     else insert into storage.objects (bucket_id, name, metadata) values ('clips', r.caminho, '{}');
     end if;
     assert public.confirmar_clip_servidor('00000000-0000-0000-0000-0000003300a2', r.id) = 'invalido', 'aceitou inválido ' || i;
     assert public.esquecer_clip_servidor('00000000-0000-0000-0000-0000003300a2', r.id) is null, 'esqueceu com o ficheiro lá';
     delete from storage.objects where name = r.caminho;
     assert public.esquecer_clip_servidor('00000000-0000-0000-0000-0000003300a2', r.id), 'não esqueceu';
+    assert (select estado from public.clips where id = r.id) = 'apagado', 'esquecido recente saiu';
+    assert public.confirmar_clip_servidor('00000000-0000-0000-0000-0000003300a2', r.id) = 'clip', 'confirmou apagado';
   end loop;
+  -- Os três continuam a contar 10 MB cada durante 3 h (os links ainda os podiam usar).
+  assert (select usado_bytes from public.clips_espaco_de('00000000-0000-0000-0000-0000003300a2')) = 30 * 1024 * 1024,
+    'esquecidos deixaram de contar';
 end $$;
 rollback;
 
@@ -263,5 +271,49 @@ do $$ begin
   assert exists (select 1 from public.clips where id = '00000000-0000-0000-0000-0000033000c2'), 'reserva de 2 h esquecida';
   assert (select estado = 'enviado' from public.clips where id = '00000000-0000-0000-0000-0000033000c3'),
     'reserva com ficheiro não ficou enviada';
+end $$;
+rollback;
+
+-- Ataque do link reutilizado: reservar → ficheiro pequeno → confirmar → apagar ficheiro e
+-- linha, em ciclo. As linhas recentes continuam a contar 10 MB: o Grátis enche por volta
+-- dos 100 ciclos em vez de ficar com links ilimitados.
+begin;
+select pg_temp.servidor();
+do $$
+declare r record; n int := 0;
+begin
+  loop
+    begin
+      select * into r from public.reservar_clip_servidor(
+        '00000000-0000-0000-0000-0000003300a6', 'volta-recorde', 1000, 15000, now());
+    exception when others then
+      assert sqlerrm = 'cheio', 'erro inesperado: ' || sqlerrm;
+      exit;
+    end;
+    n := n + 1;
+    perform pg_temp.ficheiro(r.caminho, 1000);
+    assert public.confirmar_clip_servidor('00000000-0000-0000-0000-0000003300a6', r.id) = 'ok', 'confirmar';
+    delete from storage.objects where name = r.caminho;
+    perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000003300a6', true);
+    reset role;
+    perform pg_temp.as_user('00000000-0000-0000-0000-0000003300a6');
+    assert public.apagar_clip(r.id), 'apagar';
+    perform pg_temp.servidor();
+    exit when n > 200;
+  end loop;
+  assert n between 95 and 103, 'ciclos até encher: ' || n;
+end $$;
+rollback;
+
+-- Ficheiro por confirmar com tipo errado não passa a enviado na reserva seguinte.
+begin;
+select pg_temp.servidor();
+do $$
+declare r record;
+begin
+  select * into r from public.reservar_clip_servidor('00000000-0000-0000-0000-0000003300a6', 'volta-recorde', 1000, 15000, now());
+  perform pg_temp.ficheiro(r.caminho, 1000, 'video/MP4; x=y');
+  perform public.reservar_clip_servidor('00000000-0000-0000-0000-0000003300a6', 'volta-recorde', 1000, 15000, now());
+  assert (select estado from public.clips where id = r.id) = 'reservado', 'inválido ficou enviado';
 end $$;
 rollback;

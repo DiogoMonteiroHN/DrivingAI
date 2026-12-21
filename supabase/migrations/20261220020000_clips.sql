@@ -19,9 +19,12 @@
 --     equipa conta em todas e só envia se houver espaço em todas (decisão do Claude, a
 --     mais conservadora; o Diogo pode mudar).
 -- - **O espaço usado conta os ficheiros que existem** em `clips/<piloto>/` (o tamanho que o
---   Storage guardou; sem tamanho, 10 MB) mais 10 MB por reserva sem ficheiro com menos de
---   3 h (os links de envio só se dão na primeira hora e valem 2 h). Apagar ou perder uma
---   linha nunca liberta espaço sem apagar o ficheiro.
+--   Storage guardou; sem tamanho, 10 MB) mais 10 MB por cada linha sem ficheiro com menos de
+--   3 h, seja qual for o estado. Os links de envio só se dão nos primeiros 50 min da
+--   reserva e valem 2 h (⚠️ validade do Supabase, a confirmar no projeto): durante as 3 h
+--   um link pode receber um ficheiro, por isso a linha **nunca desaparece antes** — apagar
+--   ou esquecer uma linha recente marca-a `apagado` (escondida, mas a contar). Apagar um
+--   ficheiro nunca liberta mais do que esse ficheiro.
 -- - Quando enche, **recusa-se** o clip novo em todos os planos. Nunca se apaga nada
 --   sozinho (no Grátis é a regra do PLANO; nos pagos o PLANO pede apagar o mais antigo
 --   não favorito com aviso — fica para depois, decisão registada no ESTADO).
@@ -41,7 +44,9 @@ create table public.clips (
   duracao_ms int not null check (duracao_ms between 1 and 30000),
   -- Quando foi gravado (relógio do PC, só para mostrar).
   gravado_em timestamptz not null,
-  estado text not null default 'reservado' check (estado in ('reservado', 'enviado')),
+  -- 'apagado': o piloto apagou (ou o ficheiro era inválido) há menos de 3 h; fica escondida
+  -- e a contar até o link de envio já não poder ser usado, depois sai.
+  estado text not null default 'reservado' check (estado in ('reservado', 'enviado', 'apagado')),
   favorito boolean not null default false,
   created_at timestamptz not null default now(),
   enviado_em timestamptz
@@ -68,7 +73,7 @@ language sql immutable set search_path = '' as $$ select interval '3 hours' $$;
 revoke execute on function public.clips_janela_reserva() from public, anon, authenticated;
 
 -- Espaço usado por um piloto: os ficheiros que tem no bucket (tamanho real; sem tamanho,
--- 10 MB) + 10 MB por reserva recente sem ficheiro. Procura por intervalo do nome
+-- 10 MB) + 10 MB por linha recente sem ficheiro (qualquer estado: um link pode chegar). Procura por intervalo do nome
 -- (`<uid>/` … `<uid>0`, '0' vem logo a seguir a '/'), que usa o índice do Storage.
 create function public.clips_usado(p_user uuid) returns bigint
 language sql stable security definer set search_path = '' as $$
@@ -81,7 +86,7 @@ language sql stable security definer set search_path = '' as $$
     ), 0)
     + 10 * 1024 * 1024 * (
       select count(*) from public.clips c
-      where c.user_id = p_user and c.estado = 'reservado'
+      where c.user_id = p_user
         and c.created_at > now() - public.clips_janela_reserva()
         and not exists (select 1 from storage.objects o
                         where o.bucket_id = 'clips' and o.name = public.clip_caminho(c))
@@ -176,6 +181,18 @@ $$;
 revoke execute on function public.meu_espaco_clips() from public, anon;
 grant execute on function public.meu_espaco_clips() to authenticated;
 
+-- O ficheiro cumpre as regras de um clip: tamanho conhecido até 10 MB e tipo exatamente
+-- video/mp4 (sem parâmetros).
+create function public.clip_ficheiro_ok(m jsonb) returns boolean
+language sql immutable set search_path = '' as $$
+  select coalesce(
+    (m ->> 'size') ~ '^[0-9]{1,9}$'
+      and (m ->> 'size')::bigint between 1 and 10 * 1024 * 1024
+      and m ->> 'mimetype' = 'video/mp4',
+    false)
+$$;
+revoke execute on function public.clip_ficheiro_ok(jsonb) from public, anon, authenticated;
+
 -- Reserva o lugar de um clip (pela função `clips`). Erros (SQLSTATE P0001, mensagem):
 -- 'cheio', 'grande' (> 10 MB), 'dados', 'muitos' (reservas sem ficheiro a mais),
 -- 'limite' (reservas a mais hoje). Devolve o id e o caminho no bucket.
@@ -208,14 +225,17 @@ begin
     perform pg_advisory_xact_lock(hashtextextended('clips:equipa:' || t::text, 0));
   end loop;
   perform pg_advisory_xact_lock(hashtextextended('clips:' || p_user::text, 0));
-  -- Reservas com ficheiro por confirmar (a confirmação perdeu-se): ficam enviadas.
-  update public.clips c set estado = 'enviado', enviado_em = now()
+  -- Reservas com ficheiro por confirmar (a confirmação perdeu-se): ficam enviadas se o
+  -- ficheiro cumprir as mesmas regras da confirmação (os outros continuam a contar).
+  update public.clips c set estado = 'enviado', enviado_em = now(),
+    tamanho_bytes = (o.metadata ->> 'size')::bigint
+  from storage.objects o
   where c.user_id = p_user and c.estado = 'reservado'
-    and exists (select 1 from storage.objects o
-                where o.bucket_id = 'clips' and o.name = public.clip_caminho(c));
-  -- Reservas velhas sem ficheiro: esquecidas (já não podem ganhar ficheiro).
+    and o.bucket_id = 'clips' and o.name = public.clip_caminho(c)
+    and public.clip_ficheiro_ok(o.metadata);
+  -- Linhas velhas sem ficheiro (reservas e apagados): saem (já nenhum link as pode usar).
   delete from public.clips c
-  where c.user_id = p_user and c.estado = 'reservado'
+  where c.user_id = p_user and c.estado in ('reservado', 'apagado')
     and c.created_at <= now() - public.clips_janela_reserva()
     and not exists (select 1 from storage.objects o
                     where o.bucket_id = 'clips' and o.name = public.clip_caminho(c));
@@ -250,12 +270,13 @@ grant execute on function public.reservar_clip_servidor(uuid, text, bigint, int,
   to service_role;
 
 -- Uma reserva do piloto que ainda pode receber um link de envio (sem ficheiro, com menos de
--- 1 h). Devolve o caminho, ou null.
+-- 50 min: com a validade do link, nunca passa das 3 h em que a linha conta). Devolve o
+-- caminho, ou null.
 create function public.clip_reservado_servidor(p_user uuid, p_id uuid) returns text
 language sql stable security definer set search_path = '' as $$
   select public.clip_caminho(c) from public.clips c
   where c.id = p_id and c.user_id = p_user and c.estado = 'reservado'
-    and c.created_at > now() - interval '1 hour'
+    and c.created_at > now() - interval '50 minutes'
     and not exists (select 1 from storage.objects o
                     where o.bucket_id = 'clips' and o.name = public.clip_caminho(c))
 $$;
@@ -272,7 +293,8 @@ declare
   m jsonb;
   v_tamanho bigint;
 begin
-  select * into c from public.clips where clips.id = p_id and user_id = p_user for update;
+  select * into c from public.clips
+  where clips.id = p_id and user_id = p_user and estado <> 'apagado' for update;
   if not found then
     return 'clip';
   end if;
@@ -281,11 +303,10 @@ begin
   if not found then
     return case when c.estado = 'enviado' then 'ok' else 'sem_ficheiro' end;
   end if;
-  v_tamanho := (m ->> 'size')::bigint;
-  if v_tamanho is null or v_tamanho < 1 or v_tamanho > 10 * 1024 * 1024
-     or coalesce(m ->> 'mimetype', '') <> 'video/mp4' then
+  if not public.clip_ficheiro_ok(m) then
     return 'invalido';
   end if;
+  v_tamanho := (m ->> 'size')::bigint;
   update public.clips set
     estado = 'enviado',
     enviado_em = coalesce(enviado_em, now()),
@@ -296,15 +317,25 @@ end $$;
 revoke execute on function public.confirmar_clip_servidor(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.confirmar_clip_servidor(uuid, uuid) to service_role;
 
--- A linha de um clip inválido, depois de a função apagar o ficheiro.
+-- A linha de um clip inválido, depois de a função apagar o ficheiro. Recente: fica
+-- `apagado` (a contar enquanto um link a puder usar); velha: sai.
 create function public.esquecer_clip_servidor(p_user uuid, p_id uuid) returns boolean
-language sql security definer set search_path = '' as $$
-  delete from public.clips c
-  where c.id = p_id and c.user_id = p_user
-    and not exists (select 1 from storage.objects o
-                    where o.bucket_id = 'clips' and o.name = public.clip_caminho(c))
-  returning true
-$$;
+language plpgsql security definer set search_path = '' as $$
+declare
+  c public.clips;
+begin
+  select * into c from public.clips where clips.id = p_id and user_id = p_user for update;
+  if not found or exists (select 1 from storage.objects o
+                          where o.bucket_id = 'clips' and o.name = public.clip_caminho(c)) then
+    return null;
+  end if;
+  if c.created_at > now() - public.clips_janela_reserva() then
+    update public.clips set estado = 'apagado' where clips.id = c.id;
+  else
+    delete from public.clips where clips.id = c.id;
+  end if;
+  return true;
+end $$;
 revoke execute on function public.esquecer_clip_servidor(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.esquecer_clip_servidor(uuid, uuid) to service_role;
 
@@ -333,7 +364,12 @@ begin
              where o.bucket_id = 'clips' and o.name = public.clip_caminho(c)) then
     raise exception 'ficheiro';
   end if;
-  delete from public.clips where clips.id = c.id;
+  -- Recente: fica escondida e a contar (um link de envio ainda a podia usar); velha: sai.
+  if c.created_at > now() - public.clips_janela_reserva() then
+    update public.clips set estado = 'apagado', favorito = false where clips.id = c.id;
+  else
+    delete from public.clips where clips.id = c.id;
+  end if;
   return true;
 end $$;
 revoke execute on function public.apagar_clip(uuid) from public, anon;

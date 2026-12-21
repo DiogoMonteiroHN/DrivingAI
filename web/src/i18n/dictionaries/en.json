@@ -1098,7 +1098,7 @@
       "marcarFavorito": "Mark as favourite",
       "apagar": "Delete",
       "apagarEste": "Delete the clip {clip}",
-      "nota": "The links to watch and download last 10 minutes: if a video stops opening, reload the page.",
+      "nota": "The links to watch and download last 10 minutes: if a video stops opening, reload the page. A deleted clip keeps counting towards your storage for 3 hours.",
       "momentos": {
         "volta-recorde": "Record lap",
         "melhor-curva": "Best corner",
