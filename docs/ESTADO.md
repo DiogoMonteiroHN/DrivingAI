@@ -55,6 +55,7 @@
     - `20261220016000_plano_pela_equipa`: aplicada pela Conta A pelo conector (21/12), com o ficheiro inteiro, e conferida: o código de `meu_lugar_pago_equipa` é igual byte a byte ao local (md5); anon sem execução, authenticated com execução.
     - `20261220016100_beta` (4.7, #264): aplicada pela Conta A pelo conector (21/12), com o ficheiro inteiro, e conferida: o código das 11 funções (incluindo a `tem_plano_pago` nova) é igual byte a byte ao local (md5); 3 tabelas com RLS e sem acesso de anon/authenticated; `na_beta`, `texto_limpo` e `tem_plano_pago` fechadas aos pilotos; avisos aceitam `beta_decisao` no módulo `plano`. Antes, a `tem_plano_pago` em produção tinha o código do repositório sem os comentários (colada à mão).
     - `20261220016200_lugar_pago_servidor` (#267): aplicada pela Conta A pelo conector (21/12) e conferida: `tem_lugar_pago_equipa` igual byte a byte à local (md5), só o service_role a executa.
+    - `20261220018000_plano_real` (#287): aplicada pela Conta A pelo conector (21/12), com o ficheiro inteiro, e conferida: `tem_plano_pago`, `linguas_pedidas`, `plano_pago_real` e `meu_plano` iguais byte a byte às locais (md5); `plano_pago_real` e `tem_plano_pago` fechadas aos pilotos, `meu_plano` só para quem tem sessão. Antes, as versões em produção eram as do repositório.
   - **IA do debrief configurada, segundo o Diogo (20/12, noite):**
     - a chave da Anthropic e o código do servidor estão no Super Admin;
     - `DEBRIEF_SERVIDOR_TOKEN` está na Vercel, com novo deploy.

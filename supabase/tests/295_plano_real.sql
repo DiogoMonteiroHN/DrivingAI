@@ -50,6 +50,21 @@ do $$ begin
   assert not public.tem_plano_pago('00000000-0000-0000-0000-0000000290a5'), 'grátis não';
 end $$;
 
+-- Equivalência com a regra anterior: membro fora dos lugares, pagamento em falta, dono sem
+-- subscrição ativa.
+update public.teams set lugares = 1 where id = '00000000-0000-0000-0000-00000290f001';
+do $$ begin
+  assert not public.plano_pago_real('00000000-0000-0000-0000-0000000290a3'), 'membro fora dos lugares';
+  assert not public.tem_plano_pago('00000000-0000-0000-0000-0000000290a3'), 'membro fora dos lugares (funções)';
+end $$;
+update public.teams set lugares = 3 where id = '00000000-0000-0000-0000-00000290f001';
+update public.subscriptions set estado = 'pagamento_falhou' where user_id = '00000000-0000-0000-0000-0000000290a2';
+do $$ begin
+  assert not public.plano_pago_real('00000000-0000-0000-0000-0000000290a2'), 'dono com pagamento em falta';
+  assert not public.tem_plano_pago('00000000-0000-0000-0000-0000000290a3'), 'membro de dono sem plano ativo';
+end $$;
+update public.subscriptions set estado = 'ativa' where user_id = '00000000-0000-0000-0000-0000000290a2';
+
 -- O plano de cada um, visto pelo próprio.
 do $$
 declare r record;
