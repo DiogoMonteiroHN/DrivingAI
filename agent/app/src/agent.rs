@@ -235,6 +235,14 @@ impl Agent {
         *self.clips.lock().unwrap_or_else(PoisonError::into_inner) = Some(clips);
     }
 
+    /// O número da volta em curso, se há jogo (os clips veem quando o piloto passa a linha
+    /// com o relógio real: o da volta do jogo pára nas pausas).
+    pub fn volta_atual(&self) -> Option<u8> {
+        let s = self.lock();
+        let jogo = s.last_packet.is_some_and(|t| t.elapsed() <= GAME_TIMEOUT);
+        jogo.then(|| s.pipe.snapshot().lap)
+    }
+
     /// Há quanto tempo chegou o último pacote do jogo (`None`: nenhum desde que a app abriu).
     pub fn telemetry_age(&self) -> Option<Duration> {
         self.lock().last_packet.map(|t| t.elapsed())
@@ -588,15 +596,8 @@ impl Agent {
                 .unwrap_or_else(PoisonError::into_inner)
                 .as_ref()
         {
-            let snap = s.pipe.snapshot();
             for v in &fechadas {
-                // A volta sai ~800 m depois da linha: há quanto tempo a passou.
-                let ha = if snap.lap == v.lap.number.wrapping_add(1) {
-                    u64::from(snap.lap_time_ms)
-                } else {
-                    0
-                };
-                c.volta(crate::clips::resumo(v), ha);
+                c.volta(crate::clips::resumo(v), v.lap.number);
             }
         }
         if !(fechadas.is_empty() && resumos.is_empty())

@@ -103,6 +103,24 @@ pub fn guardar(
     Ok(destino)
 }
 
+/// Apaga os `.mp4.parcial` que um corte de luz ou uma falha deixou a meio (chamar no
+/// arranque, antes de gravar).
+pub fn limpar_parciais(dir: &Path) {
+    let Ok(entradas) = fs::read_dir(dir) else {
+        return;
+    };
+    for e in entradas.flatten() {
+        let Ok(nome) = e.file_name().into_string() else {
+            continue;
+        };
+        if let Some(base) = nome.strip_suffix(".parcial")
+            && e_ficheiro_valido(base)
+        {
+            let _ = fs::remove_file(e.path());
+        }
+    }
+}
+
 /// Apaga um clip da pasta. Só aceita nomes nossos (nunca outro ficheiro nem outra pasta).
 pub fn apagar(dir: &Path, nome: &str) -> Result<(), ErroPasta> {
     if !e_ficheiro_valido(nome) {

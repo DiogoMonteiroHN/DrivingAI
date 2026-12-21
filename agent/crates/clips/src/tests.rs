@@ -483,9 +483,15 @@ fn tipos(m: &[Momento]) -> Vec<TipoMomento> {
 fn volta_recorde_so_quando_bate_a_melhor_da_sessao() {
     let mut d = Detetor::new();
     // A primeira volta válida não é recorde.
-    assert!(d.volta(&volta(1, 90_000), 100_000, 13_000).is_empty());
-    assert!(d.volta(&volta(1, 91_000), 191_000, 13_000).is_empty());
-    let m = d.volta(&volta(1, 89_500), 281_000, 13_000);
+    assert!(
+        d.volta(&volta(1, 90_000), 100_000, 13_000, |_| true)
+            .is_empty()
+    );
+    assert!(
+        d.volta(&volta(1, 91_000), 191_000, 13_000, |_| true)
+            .is_empty()
+    );
+    let m = d.volta(&volta(1, 89_500), 281_000, 13_000, |_| true);
     assert_eq!(
         m,
         vec![Momento {
@@ -496,12 +502,15 @@ fn volta_recorde_so_quando_bate_a_melhor_da_sessao() {
     // Voltas que não contam (inválidas, boxes, flashback) nunca são recorde.
     let mut v = volta(1, 80_000);
     v.conta = false;
-    assert!(d.volta(&v, 361_000, 13_000).is_empty());
+    assert!(d.volta(&v, 361_000, 13_000, |_| true).is_empty());
     // Outra condição tem o seu recorde; sessão nova recomeça.
     let mut molhado = volta(1, 95_000);
     molhado.condicao = "molhado".into();
-    assert!(d.volta(&molhado, 456_000, 13_000).is_empty());
-    assert!(d.volta(&volta(2, 99_000), 600_000, 13_000).is_empty());
+    assert!(d.volta(&molhado, 456_000, 13_000, |_| true).is_empty());
+    assert!(
+        d.volta(&volta(2, 99_000), 600_000, 13_000, |_| true)
+            .is_empty()
+    );
 }
 
 #[test]
@@ -525,7 +534,7 @@ fn melhor_curva_so_se_ainda_esta_no_anel() {
             saida_antes_do_fim_ms: Some(4_000),
         },
     ];
-    let m = d.volta(&v, 100_000, 13_000);
+    let m = d.volta(&v, 100_000, 13_000, |_| true);
     // A curva 3 ganhou mais mas já saiu do anel; a 10 ganhou pouco: fica a 9.
     assert_eq!(
         m,
@@ -536,7 +545,7 @@ fn melhor_curva_so_se_ainda_esta_no_anel() {
     );
     // Na volta seguinte, não (no máximo uma a cada 3 voltas).
     assert!(
-        d.volta(&v, 190_000, 13_000)
+        d.volta(&v, 190_000, 13_000, |_| true)
             .iter()
             .all(|m| m.tipo != TipoMomento::MelhorCurva)
     );
@@ -548,19 +557,19 @@ fn desafio_e_teto_por_sessao() {
     let mut v = volta(1, 90_000);
     v.desafio = true;
     assert_eq!(
-        tipos(&d.volta(&v, 100_000, 13_000)),
+        tipos(&d.volta(&v, 100_000, 13_000, |_| true)),
         vec![TipoMomento::DesafioSemanal]
     );
     v.tempo_ms = 89_000;
     // Recorde e desafio na mesma volta: o desafio primeiro (o clipper junta-os num só).
     assert_eq!(
-        tipos(&d.volta(&v, 190_000, 13_000)),
+        tipos(&d.volta(&v, 190_000, 13_000, |_| true)),
         vec![TipoMomento::DesafioSemanal, TipoMomento::VoltaRecorde]
     );
     let mut total = 3;
     for i in 0..30 {
         v.tempo_ms -= 10;
-        total += d.volta(&v, 300_000 + i * 90_000, 13_000).len() as u32;
+        total += d.volta(&v, 300_000 + i * 90_000, 13_000, |_| true).len() as u32;
     }
     assert_eq!(total, MAX_POR_SESSAO);
 }
@@ -683,5 +692,38 @@ fn pasta_guarda_com_nome_unico_e_tem_teto() {
         guardar(&d, &[], t, TipoMomento::MelhorCurva, 250),
         Err(ErroPasta::ClipInvalido)
     ));
+    // Um parcial deixado a meio sai no arranque; outros ficheiros ficam.
+    std::fs::write(d.join("20261221-140509-melhor-curva.mp4.parcial"), b"x").unwrap();
+    crate::pasta::limpar_parciais(&d);
+    assert!(!d.join("20261221-140509-melhor-curva.mp4.parcial").exists());
+    assert!(d.join("notas.txt").exists());
     let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn momentos_sem_clip_nao_gastam_o_teto_e_o_recorde_e_da_sessao_toda() {
+    let mut d = Detetor::new();
+    // Sem gravador (clips desligados): as voltas contam para a melhor da sessão.
+    assert!(
+        d.volta(&volta(1, 90_000), 100_000, 13_000, |_| false)
+            .is_empty()
+    );
+    // Já a gravar: 90,5 s não é recorde (a melhor da sessão é 90,0 s).
+    assert!(
+        d.volta(&volta(1, 90_500), 190_000, 13_000, |_| true)
+            .is_empty()
+    );
+    for i in 0..30u64 {
+        let _ = d.volta(
+            &volta(1, 80_000 - i as u32),
+            300_000 + i * 90_000,
+            13_000,
+            |_| false,
+        );
+    }
+    // Os recusados não contaram: ainda há teto.
+    assert_eq!(
+        tipos(&d.volta(&volta(1, 70_000), 9_000_000, 13_000, |_| true)),
+        vec![TipoMomento::VoltaRecorde]
+    );
 }
