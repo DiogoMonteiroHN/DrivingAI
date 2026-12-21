@@ -1,0 +1,8 @@
+# Vale para o workspace e para a app (agent/app), que ficam por baixo desta pasta.
+[env]
+# whisper.cpp (crate drivingai-stt): nunca compilar para o CPU da máquina de build. Com
+# GGML_NATIVE ligado (o padrão), um instalador feito num servidor com AVX-512 iria abaixo
+# com "instrução ilegal" num PC sem AVX-512. Desligado, a base é SSE4.2/AVX/AVX2/FMA/F16C
+# (qualquer PC de jogo desde 2013). O build.rs do whisper-rs-sys passa as variáveis GGML_*
+# ao CMake. Ao mudar isto: `cargo clean -p whisper-rs-sys` (o build.rs não o vigia).
+GGML_NATIVE = "OFF"

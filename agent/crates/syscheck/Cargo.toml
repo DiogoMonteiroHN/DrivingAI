@@ -15,6 +15,7 @@ workspace = true
 drivingai-telemetry-f1 = { path = "../telemetry-f1" }
 drivingai-telemetry-iracing = { path = "../telemetry-iracing" }
 drivingai-telemetry-acc = { path = "../telemetry-acc" }
+drivingai-telemetry-lmu = { path = "../telemetry-lmu" }
 sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
 
 # WebView2: lido no registo do Windows.

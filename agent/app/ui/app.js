@@ -17,6 +17,8 @@
   var FALADAS = ["pt-PT", "pt-BR"];
   var TEXTOS = window.LM_TEXTOS || {};
   var lang = "pt-PT";
+  /** O reconhecimento de voz está pronto (do último estado do agente). */
+  var microfoneOk = false;
   /** A língua do Windows (a do WebView), entre as do LapsMate: a mesma língua e país; senão
    *  a primeira do registo com a mesma língua (ex.: "pt" → pt-PT, "en-US" → en-GB); senão
    *  a primeira do registo. */
@@ -92,7 +94,11 @@
       // Texto de propósito vazio nesta língua (ex.: exemplos de pedidos por voz, que só se
       // percebem em português): não se mostra. Só mexe no que ele próprio escondeu.
       if (v === "") { el.hidden = true; el.dataset.tVazio = "1"; }
-      else if (el.dataset.tVazio) { el.hidden = false; delete el.dataset.tVazio; }
+      else if (el.dataset.tVazio) {
+        delete el.dataset.tVazio;
+        // Os exemplos de pedidos por voz só aparecem com o microfone pronto (ver `mostrar`).
+        el.hidden = el.hasAttribute("data-microfone") ? !microfoneOk : false;
+      }
     });
     // Textos da escolha de língua: do documento (textos-app.md, "Janela da app").
     $("lingua-titulo").textContent = t("lingua.titulo");
@@ -166,6 +172,12 @@
     $("alvo").textContent = fmt(s.alvo_ms);
     $("ideal").textContent = fmt(s.ideal_ms);
     $("radio").textContent = s.a_ouvir ? t("estado.aOuvir") : (s.radio || "—");
+    // Exemplos de pedidos por voz: só com o reconhecimento de voz pronto e com texto nesta
+    // língua (vazio = ainda por rever pela Conta B).
+    Array.prototype.forEach.call(document.querySelectorAll("[data-microfone]"), function (el) {
+      el.hidden = !s.microfone || !!el.dataset.tVazio || !el.textContent;
+    });
+    microfoneOk = !!s.microfone;
     $("abrir-ecra").disabled = !s.ecra_url;
     if (!touched) {
       $("velocidade").value = s.voz_velocidade;
@@ -299,6 +311,43 @@
   }
   sel.addEventListener("change", button);
   button();
+
+  // Botão do volante no iRacing e no ACC (lido diretamente do volante). Fica guardado
+  // nesta janela, como a UDP Action, e volta a ser dado à app a cada arranque.
+  // Textos de `volante.*` por traduzir (pedido à Conta B): até lá, PT-PT.
+  function volanteGuardado() {
+    try { return JSON.parse(localStorage.getItem("lm-volante") || "null"); } catch (e) { return null; }
+  }
+  function volanteMostrar(b, msg) {
+    var p = $("volante-escolhido");
+    if (msg) p.textContent = msg;
+    else if (b) p.textContent = (tOuNada("volante.escolhido") || "Botão {botao} de {nome}")
+      .split("{botao}").join(String(b.botao)).split("{nome}").join(b.nome);
+    else p.textContent = tOuNada("volante.nenhum") || "Nenhum botão escolhido.";
+    $("volante-esquecer").hidden = !b;
+  }
+  function volanteUsar(b) {
+    return invoke("definir_botao_volante", { botao: b })
+      .then(function () {
+        try {
+          if (b) localStorage.setItem("lm-volante", JSON.stringify(b));
+          else localStorage.removeItem("lm-volante");
+        } catch (e) {}
+        volanteMostrar(b);
+      })
+      .catch(function (e) { volanteMostrar(volanteGuardado(), String(e)); });
+  }
+  $("volante-escolher").addEventListener("click", function () {
+    var b = $("volante-escolher");
+    b.disabled = true;
+    volanteMostrar(null, tOuNada("volante.agora") || "Carrega agora no botão do volante…");
+    invoke("escolher_botao_volante")
+      .then(volanteUsar)
+      .catch(function (e) { volanteMostrar(volanteGuardado(), String(e)); })
+      .then(function () { b.disabled = false; });
+  });
+  $("volante-esquecer").addEventListener("click", function () { volanteUsar(null); });
+  volanteUsar(volanteGuardado());
 
   $("reportar").addEventListener("click", function () {
     var b = $("reportar");

@@ -538,6 +538,109 @@ fn a_short_tap_repeats_the_last_message() {
     assert_eq!(p.take_talk_events(), vec![PttEvent::Repeat]);
 }
 
+/// Pacotes na reta (sem curvas por perto), para o árbitro poder falar; devolve o que disse.
+fn straight_after(p: &mut Pipeline, t: u64) -> Vec<String> {
+    let mut out = Vec::new();
+    for k in 0..10u64 {
+        for dec in p.on_datagram(&lap_data(3, 0.0, 0, 1), t + k * 100) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+            out.push(m.text);
+        }
+    }
+    out
+}
+
+#[test]
+fn the_button_is_pressed_before_it_counts_as_talking() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    assert!(!p.talk_pressed());
+    // Logo ao carregar (ainda pode ser um toque): o microfone já pode abrir.
+    p.on_datagram(&buttons_event(ACTION1), 10);
+    assert!(p.talk_pressed());
+    p.on_datagram(&buttons_event(0), 100);
+    assert!(!p.talk_pressed());
+    // Preso mais de 20 s: deixa de contar (o microfone fecha).
+    p.on_datagram(&buttons_event(ACTION1), 1_000);
+    p.on_datagram(&lap_data(1, 0.0, 0, 1), 22_000);
+    assert!(!p.talk_pressed());
+}
+
+#[test]
+fn a_spoken_mode_request_is_applied_and_answered_with_a_recorded_phrase() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    // O que o Whisper tiny ouviu num pedaço gravado "Modo corrida." (com o erro dele).
+    let r = p.on_driver_said("Mado corrida, modo corrida,", 1_000);
+    assert_eq!(r.as_deref(), Some("Modo corrida."));
+    assert_eq!(p.prefs().mode, DrivingMode::Race);
+    assert!(
+        !p.mode_is_auto(),
+        "pedido por voz: o modo deixa de seguir a sessão"
+    );
+    let said = straight_after(&mut p, 1_100);
+    assert_eq!(said, vec!["Modo corrida.".to_string()]);
+    assert!(drivingai_engineer::speech::pieces(&said[0]).is_some());
+}
+
+#[test]
+fn a_spoken_request_in_spanish_and_one_not_understood() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.set_language(
+        drivingai_engineer::Lingua::EsEs,
+        Arc::new(|t: &str| Some(t.to_string())),
+    );
+    p.on_datagram(&session(0, 30), 0);
+    assert_eq!(
+        p.on_driver_said("A partir de ahora, solo lo esencial.", 1_000)
+            .as_deref(),
+        Some("Só o essencial a partir de agora.")
+    );
+    assert_eq!(p.prefs().detail, drivingai_engineer::Detail::Minimal);
+    assert_eq!(
+        straight_after(&mut p, 1_100),
+        vec!["Só o essencial a partir de agora.".to_string()]
+    );
+    assert_eq!(
+        p.on_driver_said("Música,", 20_000).as_deref(),
+        Some("Não percebi, podes repetir?")
+    );
+    let said = straight_after(&mut p, 25_000);
+    assert_eq!(said, vec!["Não percebi, podes repetir?".to_string()]);
+}
+
+#[test]
+fn spoken_repeat_and_best_lap() {
+    let (mut p, said) = run(&[TRACK, TRACK]);
+    let last = said.last().map(|s| s.1.clone());
+    let t = said.last().map_or(0, |s| s.0) + 20_000;
+    assert_eq!(p.on_driver_said("Repete!", t), None);
+    let again = straight_after(&mut p, t + 100);
+    assert_eq!(again.first().cloned(), last);
+    // A melhor volta, com o número e o tempo dela, em pedaços gravados.
+    let best = p.tracker.laps().best_lap().map(|l| (l.number, l.time_ms));
+    let r = p.on_driver_said("Qual é a minha melhor volta?", t + 30_000);
+    match best {
+        Some((n, ms)) => {
+            let text = r.expect("há melhor volta");
+            assert_eq!(Some(text.clone()), drivingai_engineer::best_lap_call(n, ms));
+            assert!(
+                drivingai_engineer::speech::pieces(&text).is_some(),
+                "{text}"
+            );
+        }
+        None => assert_eq!(r, None),
+    }
+}
+
+#[test]
+fn no_best_lap_yet_says_nothing() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    assert_eq!(p.on_driver_said("qual é a minha melhor volta", 1_000), None);
+    assert!(straight_after(&mut p, 1_100).is_empty());
+}
+
 #[test]
 fn other_buttons_and_another_action_do_nothing() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
@@ -1420,14 +1523,20 @@ fn other_games_use_the_ids_of_the_source() {
         assert_eq!(c.car_key.as_deref(), Some("carro:132"));
     }
     assert_eq!(p.track_now(), None, "desafios por pista: só no F1 25");
-    assert!(
-        p.take_licence_summaries().is_empty(),
-        "licença só no F1 25: sem contagens inventadas"
-    );
+    // A licença conta também no iRacing (os incidentes chegam como eventos do F1, traduzidos
+    // pelo crate do iRacing; aqui não houve nenhum).
+    let fim = p.take_licence_summaries();
+    let (_, r) = fim.last().expect("resumo da licença também no iRacing");
+    assert_eq!((r.contactos, r.saidas_pista, r.penalizacoes), (0, 0, 0));
     assert_eq!(Game::IRacing.id(), "iracing");
     assert_eq!(
         Game::Acc.id(),
         "acc",
+        "o mesmo id que a base de dados aceita"
+    );
+    assert_eq!(
+        Game::Lmu.id(),
+        "lmu",
         "o mesmo id que a base de dados aceita"
     );
 }
@@ -2264,4 +2373,62 @@ fn beating_the_target_is_said_once() {
         1,
         "{s:?}"
     );
+}
+
+/// Botão do volante lido diretamente (iRacing, ACC): segurar = falar, toque = repete; no
+/// F1 25 só conta o evento `BUTN` (passo 5.1/5.2).
+#[test]
+fn the_wheel_button_read_directly_works_outside_f1_only() {
+    let tick = |p: &mut Pipeline, t: u64| {
+        let packet = drivingai_telemetry_f1::parse(&lap_data(1, 100.0, 1_000, 0)).unwrap();
+        p.on_packet(&packet, t);
+    };
+    // F1 25: ignorado.
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_wheel_button(true, 0);
+    for t in (100..3_000).step_by(100) {
+        tick(&mut p, t);
+    }
+    p.on_wheel_button(false, 3_000);
+    assert!(p.take_talk_events().is_empty());
+
+    for game in [Game::IRacing, Game::Acc] {
+        let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        p.set_source(Source {
+            game,
+            track: Some("pista:1".into()),
+            car: Some("carro:1".into()),
+        });
+        tick(&mut p, 0);
+        p.on_wheel_button(true, 100);
+        for t in (200..3_000).step_by(100) {
+            tick(&mut p, t);
+        }
+        p.on_wheel_button(false, 3_000);
+        let evs = p.take_talk_events();
+        assert_eq!(evs.first(), Some(&PttEvent::TalkStart), "{game:?}");
+        assert!(
+            matches!(evs.last(), Some(PttEvent::TalkEnd { held_ms }) if *held_ms >= 2_800),
+            "{game:?}: {evs:?}"
+        );
+        // Sem pacotes do jogo (pausa): o tique do volante basta para começar a ouvir.
+        p.on_wheel_button(true, 5_000);
+        p.tick_wheel_button(5_200);
+        assert!(
+            p.take_talk_events().is_empty(),
+            "{game:?}: ainda pode ser um toque"
+        );
+        p.tick_wheel_button(5_500);
+        assert_eq!(p.take_talk_events(), vec![PttEvent::TalkStart], "{game:?}");
+        p.on_wheel_button(false, 6_000);
+        assert!(matches!(
+            p.take_talk_events().as_slice(),
+            [PttEvent::TalkEnd { .. }]
+        ));
+        // Toque curto: é um "repete", não uma pergunta (sem nada dito, não há o que repetir;
+        // o "repete" é o mesmo caminho do F1, testado em `a_short_tap_repeats_the_last_message`).
+        p.on_wheel_button(true, 10_000);
+        p.on_wheel_button(false, 10_150);
+        assert!(p.take_talk_events().is_empty(), "{game:?}");
+    }
 }

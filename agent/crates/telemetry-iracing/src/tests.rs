@@ -536,3 +536,54 @@ fn going_back_a_lap_does_not_erase_laps() {
     let l = tracker.current_lap().unwrap();
     assert_eq!(l, 4, "a volta entregue só sobe (2 + 2)");
 }
+
+// --- Licença do piloto ---
+
+/// Incidentes e bandeiras do piloto, lidos pela contagem da licença do pipeline (a mesma
+/// do F1 25). ⚠️ Os valores dos incidentes seguem o Sporting Code do iRacing, sem o jogo.
+#[test]
+fn licence_counts_incidents_and_the_drivers_flags() {
+    use drivingai_pipeline::ContagemLicenca;
+
+    let mut m = Mem::standard();
+    m.set_i32("SessionNum", 1);
+    m.set_i32("Lap", 1);
+    // Já havia 3 incidentes antes de a app abrir: não contam.
+    m.set_i32("PlayerCarMyIncidentCount", 3);
+    let mut src = IracingSource::new();
+    let mut c = ContagemLicenca::new();
+    let mut evs = Vec::new();
+    // (tempo da sessão em s, incidentes, bandeiras do piloto)
+    let passos: &[(f32, i32, i32)] = &[
+        (10.0, 3, 0x0001_0000), // bandeira preta de antes de a app abrir: não conta
+        (15.0, 3, 0),
+        (20.0, 4, 0),            // 1x fora de pista: saída
+        (20.5, 6, 0),            // 2x logo a seguir (o mesmo despiste): a mesma saída
+        (60.0, 10, 0),           // 4x: contacto
+        (90.0, 10, 0x0001_0000), // bandeira preta: penalização
+        (91.0, 10, 0x0001_0000), // ainda a mesma
+        (120.0, 10, 0),
+        (130.0, 10, 0x0001_0000), // outra bandeira preta
+        (200.0, 10, 0x0003_0000), // desclassificado
+    ];
+    for (k, &(t, inc, flags)) in passos.iter().enumerate() {
+        m.set_f32("SessionTime", t);
+        m.set_i32("PlayerCarMyIncidentCount", inc);
+        m.set_i32("SessionFlags", flags);
+        for p in src.poll_bytes(&m.bytes(k as i32 + 1)).packets {
+            if let Packet::Event(e) = &p {
+                evs.push(e.event);
+            }
+            c.on_packet(&p);
+        }
+    }
+    let r = c.resumo();
+    assert_eq!(r.saidas_pista, 1, "{evs:?}");
+    assert_eq!(r.contactos, 1, "{evs:?}");
+    assert_eq!(r.incidentes, 2);
+    assert_eq!(
+        r.penalizacoes, 3,
+        "duas pretas e a desclassificação: {evs:?}"
+    );
+    assert_eq!((r.voltas_apagadas, r.acidentes_causados), (0, 0));
+}

@@ -9,8 +9,8 @@ import { pistasF1, rotuloPista } from "@/lib/pistas";
 import { tempoVolta } from "@/lib/tempos";
 import type { VoltaAberta } from "@/lib/voltas-abertas-dados";
 
-const JOGOS = ["f1-25", "iracing", "acc"] as const;
-const NOMES_JOGOS: Record<(typeof JOGOS)[number], string> = { "f1-25": "F1 25", iracing: "iRacing", acc: "ACC" };
+const JOGOS = ["f1-25", "iracing", "acc", "lmu"] as const;
+const NOMES_JOGOS: Record<(typeof JOGOS)[number], string> = { "f1-25": "F1 25", iracing: "iRacing", acc: "ACC", lmu: "Le Mans Ultimate" };
 
 // Voltas abertas para estudar (2.8, PLANO §4.12): só para quem tem sessão. O autor só pelo
 // nome público; nunca ids de conta nem de sessão (vêm de `voltas_abertas`).

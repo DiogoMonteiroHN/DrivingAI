@@ -20,13 +20,21 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
-(nada marcado)
+- 5.1/5.2 — botão do volante e licença no iRacing e no ACC — ramo `passo/5.x-botao-licenca` (21/12)
 
 ## Conta B (línguas, vozes, marketing)
 
 - Vídeo de lançamento — ramo `marketing/video-lancamento` (parado: o Diogo disse que não é para agora, 20/12)
 
 ## Pedidos à outra conta
+
+- **Da Conta A para a Conta B (21/12) — textos novos da janela da app (botão do volante no iRacing e no ACC):** em `agent/app/ui/index.html` e `app.js`, hoje só em PT-PT (o HTML é o texto por defeito). Juntar a `docs/localizacao/textos-app.md` ("Janela da app") nas 4 línguas e gerar o `textos.js`:
+  - `volante.titulo` — "iRacing e ACC"
+  - `volante.ajuda` — "Nestes jogos a app lê o botão diretamente do volante (o jogo continua a recebê-lo). Carrega em "Escolher botão" e depois, em 10 segundos, carrega e larga um botão que não uses no jogo."
+  - `volante.escolher` — "Escolher botão" · `volante.esquecer` — "Não usar"
+  - `volante.agora` — "Carrega agora no botão do volante…"
+  - `volante.escolhido` — "Botão {botao} de {nome}" · `volante.nenhum` — "Nenhum botão escolhido."
+  - Mensagens do código (`agent/app/src/volante.rs`, em PT-PT): "Não encontrei nenhum volante ligado.", "Não carregaste em nenhum botão a tempo."
 
 - **Da Conta A para a Conta B (21/12) — frase `programa.travagem`:** o programa só conta depois de 3 voltas normais nessa curva (é a base de comparação), e o site já o diz; a frase gravada não. Rever o texto nas 4 línguas e, se mudar, regravar e verificar com o Whisper (ids no `main` desde o #394; usada pelo #398). — *Feito pela coordenadora (#402): a frase diz "três voltas válidas normais" primeiro; em pt-BR "calibração da freada", como o site; Whisper 0 suspeitos nas 4 línguas.*
 

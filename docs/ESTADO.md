@@ -20,6 +20,7 @@
 - **Funções do 6.7 parte 3 (#393) publicadas pela coordenadora (21/12, ~19h45 UTC, com autorização do Diogo), com os ficheiros do `main`, por esta ordem:** `stripe-webhook` (versão 5, `verify_jwt` desligado), `pagamentos` (versão 6, `verify_jwt` desligado) e `apagar-conta` (versão 4, `verify_jwt` ligado). A `pagamentos` lida de volta é igual ao enviado. As outras duas não se leram de volta. A `setup-engenheiro` não está publicada em produção.
 - **`deno check` com Deno 2.9 (21/12):** `scripts/test-supabase.sh` (o Deno é opcional) dá 2 erros só de tipos, também no `main`: `registo/handler.ts:125` (`perfil.lingua` pode ser `null` para o TypeScript, embora o ciclo de cima já o recuse) e `volta-aberta/index.ts:76` (`Uint8Array<ArrayBufferLike>` não é `BodyInit` nos tipos novos). Não mudam o que as funções fazem. Ficam por corrigir na próxima vez que estas duas funções forem republicadas, para o código no ar continuar igual ao `main`: `typeof perfil.lingua === "string"` e `new Response(new Uint8Array(r.bytes), …)`.
 - **Aplicado pela coordenadora (21/12, noite, autorizado pelo Diogo), uma a uma com o texto exato e conferido por md5 e grants:** `20261220034000_biblioteca_nivel_recomendacao` (#406; antes `biblioteca_setups` = 20261220022000), `20261220035000_pontos_programas` (#407; antes `gravar_licenca` e `resumos_para_licenca` = 20261220002600; `license_events_tipo_check` antiga sem `programa_cumprido`), `20261220036000_lugares_extra` (#408; antes `criar_equipa`/`entrar_equipa` = 20261220011500). Funções publicadas com os ficheiros do `main`: `resumo-sessao` v5, `stripe-webhook` v6, `pagamentos` v7 (verify_jwt desligado, como antes). ⚠️ A `aplicar_subscricao_stripe` de 11 argumentos em produção tem md5 diferente do ficheiro `20261220011000` (não mexida; ver na próxima auditoria). **Falta o Diogo:** no Stripe (teste) criar os preços do lugar extra (mensal e anual) e pôr `STRIPE_PRECO_LUGAR_MENSAL` e `STRIPE_PRECO_LUGAR_ANUAL` nos segredos das funções; até lá os lugares extra mostram "em preparação". O máximo de 20 lugares e os 3 pontos por programa são decisões do Claude (o Diogo pode mudar).
+- **Aplicado pela coordenadora (21/12, ~22h30 UTC, autorizado pelo Diogo), uma a uma com o texto exato e conferido por md5 e grants:** `20261220039000_admin_paises_utilizadores` (#414; antes `mudar_estado_pais` só sem 2 comentários face a 20261220000700), `20261220041000_setup_ficheiro` (#416), `20261220042000_admin_auditoria_metricas` (#419; 15 triggers de auditoria, job `apagar-auditoria-antiga` às 03:29, service_role sem escrita), `20261220040000_verificar_tempos` (#418; antes as 8 funções iguais aos ficheiros de reposição 018100/008000/009000/009100; vista `melhores_voltas_pista` recriada). Produção tinha 0 voltas, por isso nada saiu de nenhuma classificação. **Por aplicar:** `20261220043000_beta_convites` (#417, ainda sem merge) só depois de o Diogo confirmar no Auth: "Confirm email" ligado, palavra-passe com confirmação, sem fornecedores OAuth. `20261220038000_jogo_lmu` (#410) aplicada a seguir: as 4 restrições `*_jogo_check` aceitam `lmu` e estão validadas.
 - **Faltam os segredos das funções** (o Diogo põe no painel → Edge Functions → Secrets): `IP_HASH_SECRET` (aleatório), `ORIGENS_PERMITIDAS` (`https://lapsmate.vercel.app`) e `PRIMEIRO_ADMIN_CODIGO` (só até criar o primeiro Super Admin).
 - **Biblioteca de setups (2.8, 20/12):** migrações `20261220003500_setup_da_volta`, `20261220003600_biblioteca_lista` e `20261220003700_partilhar_setup` aplicadas pelo Diogo no SQL Editor (dito pela sessão "Tarefas para a Conta B"; não verificado pela Conta A, que não tem acesso ao projeto nem ao site a partir da sessão). Falta confirmar no site: `/pt/biblioteca` e "Partilhar este setup" na página de uma sessão com voltas enviadas depois do #168.
 - **Desafio semanal, campeonatos e avaliação (Conta A, 20/12, sessão "4.9, 4.8, 4.10"):**
@@ -201,6 +202,15 @@
 - **Por verificar:** o `amr` real (como no Apagar a conta); `createSignedUrls` com o Storage real; o tempo de uma exportação grande no Supabase (limite por instrução); as páginas com sessão no browser. Os limites da `corrigir-morada` ficam em memória por instância (como o registo).
 - **Mudar o nome público** liberta o antigo para outro piloto e muda o endereço da página pública (a página avisa); não há limite de mudanças.
 
+## 3.1 mais pistas (Conta A, 21/12; ramo `passo/3.1-mais-pistas`)
+- `rules/f1/2026/` passa de 3 para 22 pistas: os GP de 2026 que existem no F1 25, cada um com as
+  Race Director's Competition Notes da FIA (última versão) como fonte. Mónaco e Áustria ficaram
+  confirmados com o link do PDF. Lista e o que não entrou: `docs/pesquisa/documentos-fia-por-gp.md` §7.
+- Formato novo (opcional): `fim_de_semana: {formato: sprint}` e `limites_pista[].sessoes` ("During
+  any LTCS" = treinos e qualificações); `onde: []` = a nota não diz onde na curva.
+- Só regras gerais (não houve GP lá em 2026): Sakhir (o GP do Barém foi na Malásia), Jeddah, Imola
+  e os traçados invertidos. Falta: a distância de cada curva no jogo (`game_mapping`).
+
 ## Feito (no `main`)
 1. Passo 1 — esqueleto e verificações em Windows (#1)
 2. Passo 2 — leitura da telemetria UDP do F1 25 / 2026 Season Pack (#2)
@@ -248,7 +258,7 @@
 - **5.1 iRacing — no `main` (#229).** Crate `agent/crates/telemetry-iracing` (memória partilhada oficial do iRacing SDK) e `agent/crates/shm` (abre a memória só para leitura, com o `winsafe`, sem `unsafe`).
   - **Decisão de arquitetura (tomada sem o Diogo, por ser a mais conservadora):** cada jogo novo traduz os dados para os mesmos `Packet` do `telemetry-f1`; o pipeline ganhou só `on_packet` e a `Source` (jogo, pista, carro). Voltas, microssetores, regras e voz não se duplicam. Explicado na skill `telemetria-iracing-acc`.
   - **Decisões conservadoras registadas aqui:**
-    - no iRacing a licença do piloto não se conta (não há ainda os eventos de contacto/penalização; zeros diriam "sessão limpa");
+    - ~~no iRacing a licença do piloto não se conta~~ — **conta desde o ramo `passo/5.x-botao-licenca` (21/12):** incidentes do piloto e bandeiras preta/desclassificação (regras na skill `telemetria-iracing-acc`; a confirmar no jogo);
     - os desafios por pista continuam só no F1 25;
     - a pista e o carro vão para a cloud como `pista:<TrackID>` e `carro:<CarID>`;
     - o `ano_regras` do iRacing é o ano em curso;
@@ -260,7 +270,7 @@
     - a chuva (`TrackWetness`);
     - o reboque para as boxes;
     - o resumo no fim da sessão (`CoolDown`).
-  - **Não há no iRacing ao vivo:** mapa da pista (sem posição no mundo), setups, botão para falar (precisa de ler o volante: por fazer).
+  - **Não há no iRacing ao vivo:** mapa da pista (sem posição no mundo), setups. **Botão para falar:** lido do volante pelo HID do Windows (crate `agent/crates/wheel`, ramo `passo/5.x-botao-licenca`, 21/12; a confirmar no PC).
   - Textos novos da verificação do PC em `docs/localizacao/textos-app.md`, em PT-PT, "por traduzir" (Conta B).
 - **5.2 ACC — no `main` (#243; número da migração corrigido no #270).** Crate `agent/crates/telemetry-acc`: lê as três páginas da memória partilhada oficial da Kunos e traduz para os mesmos pacotes do F1, como o iRacing.
   - **Há mapa da pista**, porque o ACC dá a posição do carro.
@@ -268,7 +278,7 @@
     - Sem ela, as voltas do ACC são recusadas pela base de dados ao chegar à cloud.
     - Não a apliquei: mexe em produção e não foi pedido explicitamente.
   - **Decisões conservadoras registadas aqui:**
-    - a licença não se conta;
+    - ~~a licença não se conta~~ — **conta desde o ramo `passo/5.x-botao-licenca` (21/12):** dano novo = contacto (também contra o muro), penalizações do jogo, voltas apagadas pelo jogo, adversários (regras na skill; a confirmar no jogo);
     - `sessionTimeLeft` não se usa (a unidade não está confirmada);
     - um Assetto Corsa original (mesmos nomes de memória, outra estrutura) é tratado como "ACC fechado" ou "versão desconhecida", nunca lido como ACC;
     - com o iRacing e o ACC abertos ao mesmo tempo, só o primeiro alimenta o engenheiro;
@@ -283,7 +293,7 @@
     - o `status` ao sair para o menu;
     - o `packetId` em pausa;
     - o tamanho com que o ACC cria as páginas.
-  - **Não há na memória do ACC:** Safety Car, semáforos, setups, botão para falar. A Broadcasting API (UDP, outros carros) ainda não é usada.
+  - **Não há na memória do ACC:** Safety Car, semáforos, setups. O botão para falar lê-se do volante (como no iRacing). A Broadcasting API (UDP, outros carros) ainda não é usada.
   - **Risco conhecido:** sem o ACC aberto, a página `static` é criada e largada de 2 em 2 s. Se o ACC arrancar nesse microssegundo, fica com a nossa (criada como ele a cria, com o mesmo tamanho).
   - Textos novos da verificação do PC: em `docs/localizacao/textos-app.md`, "Ainda por traduzir" (o gerador só aceita linhas com as 4 línguas).
 - **5.4 Mapa real das pistas — no `main` (#256; traçados no #396).** Decisões tomadas pelo Claude (o PLANO não as cobria; a mais conservadora; o Diogo pode mudar):

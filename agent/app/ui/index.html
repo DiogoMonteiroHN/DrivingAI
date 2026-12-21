@@ -55,8 +55,8 @@
   <label for="modo" data-t="modo.pede">O que o engenheiro te pede</label>
   <select id="modo"></select>
   <p class="muted" id="modo-ajuda"></p>
-  <!-- Escondido até haver microfone (passo 8, parte 2). -->
-  <p class="muted" data-t="modo.radio" hidden>Também podes pedir ao rádio: "modo corrida", "vamos poupar pneus".</p>
+  <!-- Só aparece com o reconhecimento de voz pronto (passo 8, parte 2). -->
+  <p class="muted" data-t="modo.radio" data-microfone hidden>Também podes pedir ao rádio: "modo corrida", "vamos poupar pneus".</p>
 </section>
 
 <section class="card">
@@ -72,8 +72,8 @@
   <label for="volume"><span data-t="voz.volume">Volume</span> <output id="volume-v">80 %</output></label>
   <input type="range" id="volume" min="0" max="100" step="10" value="80">
   <p class="muted" id="voz-estado"></p>
-  <!-- Escondido até haver microfone (passo 8, parte 2). -->
-  <p class="muted" data-t="voz.pedir" hidden>Também podes pedir por voz: "fala mais depressa", "mais baixo".</p>
+  <!-- Só aparece com o reconhecimento de voz pronto (passo 8, parte 2). -->
+  <p class="muted" data-t="voz.pedir" data-microfone hidden>Também podes pedir por voz: "fala mais depressa", "mais baixo".</p>
 </section>
 
 <section class="card" id="aprender">
@@ -89,6 +89,11 @@
   <label for="botao">UDP Action</label>
   <select id="botao"></select>
   <p class="muted" data-t="botao.ajuda">No jogo, em Controlos, associa esta UDP Action a um botão livre do volante. Segurar = falar; toque curto = repete a última mensagem.</p>
+  <h3 data-t="volante.titulo">iRacing e ACC</h3>
+  <p data-t="volante.ajuda">Nestes jogos a app lê o botão diretamente do volante (o jogo continua a recebê-lo). Carrega em "Escolher botão" e depois, em 10 segundos, carrega e larga um botão que não uses no jogo.</p>
+  <p id="volante-escolhido" aria-live="polite"></p>
+  <button type="button" id="volante-escolher" data-t="volante.escolher">Escolher botão</button>
+  <button type="button" id="volante-esquecer" data-t="volante.esquecer">Não usar</button>
 </section>
 
 <section class="card" id="clips">

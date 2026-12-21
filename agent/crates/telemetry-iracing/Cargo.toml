@@ -17,3 +17,5 @@ drivingai-shm = { path = "../shm" }
 
 [dev-dependencies]
 drivingai-session = { path = "../session" }
+# A contagem da licença, para confirmar que os eventos traduzidos contam como devem.
+drivingai-pipeline = { path = "../pipeline" }

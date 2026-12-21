@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 use drivingai_telemetry_acc::AccSource;
 use drivingai_telemetry_f1::{PACKET_FORMAT_2026, parse_header};
 use drivingai_telemetry_iracing::{IracingSource, SourceState};
+use drivingai_telemetry_lmu::LmuSource;
 
 pub mod devices;
 pub mod gpu;
@@ -159,6 +160,11 @@ pub fn run(o: &Options<'_>) -> Vec<Check> {
         let _ = src.poll();
         src.state()
     });
+    let lmu = cfg!(windows).then(|| {
+        let mut src = LmuSource::new();
+        let _ = src.poll();
+        src.state()
+    });
     let mut ouviu = o.game_heard;
     if out.last().is_some_and(|c| c.status == Status::Ok) && !o.wait_for_game.is_zero() {
         let h = listen_for_game(o.telemetry_port, o.wait_for_game);
@@ -169,6 +175,8 @@ pub fn run(o: &Options<'_>) -> Vec<Check> {
             Some("iRacing")
         } else if acc == Some(SourceState::Live) {
             Some("ACC")
+        } else if lmu == Some(SourceState::Live) {
+            Some("Le Mans Ultimate")
         } else {
             None
         };
@@ -187,6 +195,7 @@ pub fn run(o: &Options<'_>) -> Vec<Check> {
     }
     out.push(iracing_check(iracing));
     out.push(acc_check(acc));
+    out.push(lmu_check(lmu));
     out.push(tcp_port_check(o.live_port));
     out.push(voice_check(o.voice_dir));
     out.push(cloud_check(o.cloud));
@@ -514,6 +523,27 @@ pub fn acc_check(state: Option<SourceState>) -> Check {
     shm_game_check("acc", "ACC (telemetria)", "ACC", state)
 }
 
+/// Le Mans Ultimate: a memória partilhada oficial do jogo (`LMU_Data`; `None` fora do
+/// Windows). Ao contrário do iRacing e do ACC, segundo quem já a lê o LMU só a publica com
+/// "Enable Plugins" ligado nas definições do jogo (⚠️ nome e sítio da opção a confirmar).
+pub fn lmu_check(state: Option<SourceState>) -> Check {
+    let c = shm_game_check(
+        "lmu",
+        "Le Mans Ultimate (telemetria)",
+        "Le Mans Ultimate",
+        state,
+    );
+    if state == Some(SourceState::Closed) {
+        c.fix(
+            "Nada a fazer. Se jogas Le Mans Ultimate, abre-o: o LapsMate liga-se sozinho. Se \
+             não ligar, no jogo liga a opção dos plugins (Enable Plugins) e reinicia-o \
+             (nome da opção por confirmar).",
+        )
+    } else {
+        c
+    }
+}
+
 /// Um jogo lido pela memória partilhada: verde a receber; fechado ou à espera não é aviso
 /// (o piloto pode estar a jogar outro jogo).
 fn shm_game_check(
@@ -555,6 +585,8 @@ fn shm_game_check(
         .fix("Atualiza o LapsMate. Se já está atualizado, diz-nos em Reportar problema.")
         .disables(if id == "acc" {
             "engenheiro ao vivo no ACC"
+        } else if id == "lmu" {
+            "engenheiro ao vivo no Le Mans Ultimate"
         } else {
             "engenheiro ao vivo no iRacing"
         }),

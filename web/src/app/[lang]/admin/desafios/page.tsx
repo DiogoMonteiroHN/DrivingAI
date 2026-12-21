@@ -5,6 +5,7 @@ import { exigirSuperAdmin } from "@/lib/admin";
 import { CONDICOES_DESAFIO, type DesafioSemanal, janela, segundaDe } from "@/lib/desafio-semanal";
 import { pistasF1, rotuloPista } from "@/lib/pistas";
 import { tempoVolta } from "@/lib/tempos";
+import { rotuloMotivos } from "@/lib/voltas-suspeitas";
 import { Cartao } from "../../_painel/blocos";
 import { apagarDesafio, definirDesafio } from "./acoes";
 
@@ -29,7 +30,7 @@ const ERROS: Record<string, string> = {
 const campo = "min-h-11 rounded-lg border border-linha-forte bg-fundo px-3";
 
 type Contagem = { participantes: number; voltas: number; suspeitas: number };
-type Suspeita = { nome_publico: string; tempo_ms: number; quando: string; participante: boolean };
+type Suspeita = { nome_publico: string; tempo_ms: number; quando: string; participante: boolean; motivos: unknown };
 
 export default async function DesafiosAdmin({ params, searchParams }: PageProps<"/[lang]/admin/desafios">) {
   const { lang } = await params;
@@ -64,8 +65,8 @@ export default async function DesafiosAdmin({ params, searchParams }: PageProps<
       <h1 id="titulo" className="font-titulo text-4xl font-bold">Desafios semanais</h1>
       <p className="text-texto-2">
         Cada semana (segunda a segunda, hora UTC) tem uma pista, um carro e umas condições para todos. Só se escolhem
-        semanas que ainda não começaram; depois de começar, o desafio não muda. Voltas abaixo do tempo mínimo não contam
-        e aparecem aqui para rever. Sem prémios por agora.
+        semanas que ainda não começaram; depois de começar, o desafio não muda. Voltas abaixo do tempo mínimo ou que falham a verificação de
+        plausibilidade (setores, velocidade média, ficheiro da telemetria) não contam e aparecem aqui para rever. Sem prémios por agora.
       </p>
       <div aria-live="polite">
         {erro && <p role="alert" className="rounded-cartao border border-vermelho-dado p-3">{erro}</p>}
@@ -176,11 +177,12 @@ export default async function DesafiosAdmin({ params, searchParams }: PageProps<
                 <li key={i}>
                   {s.nome_publico} · <span className="tabular-nums">{tempoVolta(s.tempo_ms, ",")}</span> · {quando.format(new Date(s.quando))} UTC
                   {s.participante ? " · entrou no desafio" : ""}
+                  {rotuloMotivos(s.motivos) && ` · ${rotuloMotivos(s.motivos)}`}
                 </li>
               ))}
             </ul>
           )}
-          <p className="text-sm text-texto-3">Estas voltas não contam. Por agora não há forma de as aprovar à mão: se o mínimo estiver mal escolhido, ajusta-o no próximo desafio.</p>
+          <p className="text-sm text-texto-3">Estas voltas não contam. Por agora não há forma de as aprovar à mão: se o mínimo estiver mal escolhido, ajusta-o no próximo desafio. Os limites da verificação são uma proposta, a afinar com voltas reais. Uma volta suspeita não mexe na licença do piloto.</p>
         </Cartao>
       )}
     </div>

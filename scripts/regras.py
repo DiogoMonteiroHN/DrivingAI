@@ -26,8 +26,10 @@ SAIDA = RAIZ / "supabase" / "functions" / "_shared" / "regras_dados.ts"
 TIPOS_SESSAO = {"treino", "qualificacao_sprint", "sprint", "qualificacao", "corrida", "contra_relogio"}
 ONDE = {"entrada", "saida", "apice"}
 CONSEQUENCIAS = {"aviso", "apaga_volta", "apaga_volta_e_seguinte"}
+FORMATOS = {"normal", "sprint"}
 ID = re.compile(r"^[a-z0-9_]{1,40}$")
 JOGO = re.compile(r"^[a-z0-9-]{1,20}$")
+DATA = re.compile(r"^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$")
 
 
 class Erro(Exception):
@@ -184,7 +186,7 @@ def validar_pista(p: Path, track_ids: dict[str, dict[int, str]]) -> dict:
     o = str(p.relative_to(RAIZ))
     d = chaves(
         ler(p), o, {"categoria", "ano", "pista", "nome", "jogos", "fontes"},
-        {"velocidade_boxes_kmh", "limites_pista", "regresso_pista", "alteracoes_circuito"},
+        {"fim_de_semana", "velocidade_boxes_kmh", "limites_pista", "regresso_pista", "alteracoes_circuito"},
     )
     exigir(d["categoria"] == p.parent.parent.name and str(d["ano"]) == p.parent.name, o, "categoria/ano = pastas")
     exigir(d["pista"] == p.stem and ID.match(p.stem) is not None, o, "pista = nome do ficheiro")
@@ -203,16 +205,35 @@ def validar_pista(p: Path, track_ids: dict[str, dict[int, str]]) -> dict:
         chaves(f, f"{o}.fontes[{i}]", {"titulo", "url"}, {"versao", "data"})
         texto(f["titulo"], f"{o}.fontes[{i}].titulo")
         url(f["url"], f"{o}.fontes[{i}].url")
+        if "versao" in f:
+            texto(f["versao"], f"{o}.fontes[{i}].versao", 40)
+        if "data" in f:
+            exigir(isinstance(f["data"], str) and DATA.match(f["data"]) is not None, f"{o}.fontes[{i}].data", "data AAAA-MM-DD (entre aspas)")
+    if "fim_de_semana" in d:
+        fs = chaves(d["fim_de_semana"], o + ".fim_de_semana", {"formato", "confirmado"})
+        exigir(fs["formato"] in FORMATOS, o + ".fim_de_semana", f"formato não é {sorted(FORMATOS)}")
+        booleano(fs["confirmado"], o + ".fim_de_semana.confirmado")
     if "velocidade_boxes_kmh" in d:
         v = chaves(d["velocidade_boxes_kmh"], o + ".velocidade_boxes_kmh", {"valor", "confirmado"})
         inteiro(v["valor"], o + ".velocidade_boxes_kmh.valor", 20, 120)
         booleano(v["confirmado"], o + ".velocidade_boxes_kmh.confirmado")
     for i, x in enumerate(lista(d.get("limites_pista", []), o + ".limites_pista")):
         w = f"{o}.limites_pista[{i}]"
-        chaves(x, w, {"curva", "onde", "consequencia", "texto", "confirmado"})
+        chaves(x, w, {"curva", "onde", "consequencia", "texto", "confirmado"}, {"sessoes"})
         inteiro(x["curva"], w + ".curva", 1, 40)
-        for s in lista(x["onde"], w + ".onde"):
+        # Lista vazia: a fonte não diz se é na entrada, no ápice ou na saída (vale a curva toda).
+        onde = lista(x["onde"], w + ".onde")
+        for s in onde:
             exigir(s in ONDE, w + ".onde", f"'{s}' não é {sorted(ONDE)}")
+        exigir(len(set(onde)) == len(onde), w + ".onde", "repetido")
+        # Sem `sessoes`: vale em todas. Com elas: só nesses tipos de sessão (ex.: "During any
+        # LTCS" = treinos e qualificações, Secção B, Apêndice B1).
+        if "sessoes" in x:
+            ss = lista(x["sessoes"], w + ".sessoes")
+            exigir(len(ss) > 0, w + ".sessoes", "pelo menos uma (ou tirar a chave)")
+            exigir(len(set(map(str, ss))) == len(ss), w + ".sessoes", "repetido")
+            for s in ss:
+                exigir(s in TIPOS_SESSAO, w + ".sessoes", f"tipo de sessão desconhecido '{s}'")
         exigir(x["consequencia"] in CONSEQUENCIAS, w, f"consequência não é {sorted(CONSEQUENCIAS)}")
         texto(x["texto"], w + ".texto")
         booleano(x["confirmado"], w + ".confirmado")

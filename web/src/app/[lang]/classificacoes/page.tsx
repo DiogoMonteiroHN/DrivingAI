@@ -10,7 +10,8 @@ import { supabaseServidor } from "@/lib/supabase";
 import { tempoVolta } from "@/lib/tempos";
 
 // Classificações (passo 4.5, PLANO §4.12): a melhor volta de cada piloto que escolheu
-// mostrá-la, por jogo, pista e condição. Os tempos vêm da app do piloto, sem verificação.
+// mostrá-la, por jogo, pista e condição. Os tempos vêm da app do piloto; o servidor só tira as
+// voltas que falham a verificação de plausibilidade (4.5, migração 20261220040000).
 type Linha = { posicao: number; nome_publico: string; condicao: string | null;
   tempo_ms: number; nivel: string | null; em: string | null };
 
@@ -48,7 +49,7 @@ export default async function Classificacoes({ params, searchParams }: PageProps
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-6">
       <h1 id="titulo" className="font-titulo text-4xl font-bold">{t.titulo}</h1>
       <p className="text-texto-2">{t.intro}</p>
-      <p className="text-sm text-texto-3">{d.publico.naoVerificado}</p>
+      <p className="text-sm text-texto-3">{d.publico.verificacaoSimples}</p>
       <form method="get" className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1">
           <span className="text-sm text-texto-3">{t.jogo}</span>

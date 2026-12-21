@@ -59,6 +59,8 @@ pub fn pieces(text: &str) -> Option<Vec<String>> {
         vec![id.to_string()]
     } else if let Some(p) = crate::target::pieces(text) {
         p
+    } else if let Some(p) = crate::voice_request::best_lap_pieces(text) {
+        p
     } else if let Some(f) = fatigue(text) {
         f
     } else if let Some(r) = rain_in(text) {
@@ -275,6 +277,8 @@ pub fn in_catalog(id: &str) -> bool {
         "time.min" => step(1, 9, 1),
         "time.sec" => n <= 59,
         "time.dig" | "time.end" => n <= 9,
+        // Resposta a "qual é a minha melhor volta?" (gravado com o resumo, #149).
+        "summary.best_lap" => step(1, 120, 1),
         _ => false,
     }
 }
@@ -681,7 +685,9 @@ mod tests {
             let tempos = (1..=9)
                 .map(|n| format!("time.min.{n}"))
                 .chain((0..=59).map(|n| format!("time.sec.{n}")))
-                .chain((0..=9).flat_map(|n| [format!("time.dig.{n}"), format!("time.end.{n}")]));
+                .chain((0..=9).flat_map(|n| [format!("time.dig.{n}"), format!("time.end.{n}")]))
+                // A resposta a "qual é a minha melhor volta?" (`voice_request`).
+                .chain((1..=120).map(|n| format!("summary.best_lap.{n}")));
             for id in tempos {
                 assert!(
                     m.contains(&format!("\"{id}\": {{")),

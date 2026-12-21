@@ -84,6 +84,11 @@ from (values
   -- A, semana passada (chegou há 7 dias).
   ('00000000-0000-0000-0000-0000000300e6', '00000000-0000-0000-0000-0000000300a1', 1, 115000, true, true, 0)
 ) as x (s, u, n, t, v, f, q);
+-- 4.5: o ficheiro da telemetria de cada volta está no Storage (sem ele a volta é suspeita).
+insert into storage.objects (bucket_id, name, metadata, created_at)
+select 'laps', substr(l.ficheiro_storage, 6), '{"size": 100000}', now() - interval '30 days' from public.laps l
+where l.ficheiro_storage is not null
+on conflict (bucket_id, name) do nothing;
 -- A volta da semana passada chegou nessa semana (o trigger não deixa mudar a hora de chegada).
 alter table public.laps disable trigger laps_mudada;
 update public.laps set criado_em = (select created_at + interval '1 minute' from public.sessions where id = '00000000-0000-0000-0000-0000000300e6')
@@ -94,6 +99,11 @@ alter table public.laps enable trigger laps_mudada;
 insert into public.laps (session_id, user_id, numero, tempo_ms, valida, ficheiro_storage)
 values ('00000000-0000-0000-0000-0000000300e6', '00000000-0000-0000-0000-0000000300a1', 2, 100100,
         true, 'laps/00000000-0000-0000-0000-0000000300a1/00000000-0000-0000-0000-0000000300e6/2.zst');
+-- 4.5: o ficheiro da telemetria de cada volta está no Storage (sem ele a volta é suspeita).
+insert into storage.objects (bucket_id, name, metadata, created_at)
+select 'laps', substr(l.ficheiro_storage, 6), '{"size": 100000}', now() - interval '30 days' from public.laps l
+where l.ficheiro_storage is not null
+on conflict (bucket_id, name) do nothing;
 -- O trigger guarda a hora de chegada e marca as mudanças.
 do $$ begin
   assert (select mudada_em is null from public.laps where session_id = '00000000-0000-0000-0000-0000000300e6' and numero = 1), 'nova sem mudança';
@@ -244,6 +254,11 @@ insert into public.laps (session_id, user_id, numero, tempo_ms, valida, ficheiro
   ('00000000-0000-0000-0000-0000000300e8', '00000000-0000-0000-0000-0000000300a4', 2, 100000, true,
    'laps/00000000-0000-0000-0000-0000000300a4/00000000-0000-0000-0000-0000000300e8/2.zst',
    public.desafio_fim(date_trunc('week', now() at time zone 'UTC')::date));
+-- 4.5: o ficheiro da telemetria de cada volta está no Storage (sem ele a volta é suspeita).
+insert into storage.objects (bucket_id, name, metadata, created_at)
+select 'laps', substr(l.ficheiro_storage, 6), '{"size": 100000}', now() - interval '30 days' from public.laps l
+where l.ficheiro_storage is not null
+on conflict (bucket_id, name) do nothing;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000300a2');
 do $$ begin
   -- A saiu: C (enviou primeiro) 1.º, D 2.º com o mesmo tempo, B 3.º.

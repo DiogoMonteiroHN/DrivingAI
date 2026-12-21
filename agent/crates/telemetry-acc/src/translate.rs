@@ -1,7 +1,9 @@
 //! Tradução de cada amostra do ACC para os pacotes do `telemetry-f1` que o pipeline já lê
 //! (`Motion`, `LapData`, `CarTelemetry`, `Session` e alguns `Event`), com o carro do piloto
 //! no índice 0. O que o ACC não publica na memória partilhada não se inventa: sem Safety Car,
-//! sem semáforos da partida, sem setups, sem botões "UDP Action".
+//! sem semáforos da partida, sem setups, sem botões "UDP Action" (o botão para falar lê-se do
+//! volante no crate `drivingai-wheel`). Para a licença do piloto, o dano novo, as
+//! penalizações e as voltas apagadas pelo jogo passam a eventos `COLL`/`PENA` do F1.
 //!
 //! ⚠️ Escrito a partir da documentação oficial, sem o jogo: o que está marcado "a confirmar"
 //! só se confirma com o jogo real (voltas de reconhecimento).
@@ -11,7 +13,10 @@ use drivingai_telemetry_f1::{
     PacketCarTelemetry, PacketEvent, PacketId, PacketLapData, PacketMotion, PacketSession,
 };
 
-use crate::layout::{FLAG_CHECKERED, Graphics, Physics, STATUS_LIVE, STATUS_OFF, Static, game_id};
+use crate::layout::{
+    FLAG_CHECKERED, Graphics, PenaltyKind, Physics, STATUS_LIVE, STATUS_OFF, Static, game_id,
+    penalty_kind,
+};
 
 /// Tipos de sessão no formato do F1 (ver `SessionKind::from_f1`).
 const F1_PRACTICE: u8 = 1;
@@ -23,6 +28,28 @@ const F1_TIME_TRIAL: u8 = 18;
 const SESSION_EVERY: u32 = 30;
 /// Uma volta que demora mais do que isto não é um tempo (o ACC usa `INT_MAX` sem volta).
 const MAX_LAP_MS: i32 = 3_600_000;
+
+// Licença do piloto: o que o ACC publica passa a eventos do F1 que a contagem da licença já
+// lê (`drivingai_pipeline::licenca`, códigos da especificação da EA). ⚠️ A confirmar no jogo.
+/// `COLL` com o outro carro desconhecido (a memória do ACC não diz contra quem foi).
+const OUTRO_DESCONHECIDO: u8 = 255;
+/// Tipos de penalização do F1 (`PENA`): drive-through, stop-go, tempo, desclassificação e
+/// "volta invalidada".
+const F1_DRIVE_THROUGH: u8 = 0;
+const F1_STOP_GO: u8 = 1;
+const F1_TIME: u8 = 4;
+const F1_DISQUALIFIED: u8 = 6;
+const F1_LAP_INVALIDATED: u8 = 10;
+/// Infração do F1: "volta invalidada por cortar caminho" (conta como saída de pista).
+const F1_INFR_CORNER_CUTTING: u8 = 25;
+/// Infração sem equivalente no F1 (não é nenhuma das que a licença trata à parte).
+const F1_INFR_NONE: u8 = 255;
+/// O dano a subir com menos amostras do que isto entre duas subidas é o mesmo toque
+/// (~2 s a 60 Hz; a frequência da página `graphics` está por confirmar).
+const MESMO_TOQUE_AMOSTRAS: u32 = 120;
+/// Relógio dos eventos da licença (s por amostra): a memória do ACC não tem a hora da
+/// sessão; a contagem só precisa de saber o que está perto no tempo.
+const SEGUNDOS_POR_AMOSTRA: f32 = 1.0 / 60.0;
 
 /// `ACC_SESSION_TYPE` → número de sessão do F1. Desconhecido, drift, drag: 0.
 pub fn session_type(acc: i32) -> u8 {
@@ -110,6 +137,16 @@ pub struct Translator {
     in_box: bool,
     checkered_seen: bool,
     finished: bool,
+    /// Licença: dano total visto, amostra da última subida, penalização em curso e se a
+    /// volta passou pelas boxes (uma volta de saída inválida não é uma volta apagada).
+    damage: Option<f32>,
+    damage_frame: Option<u32>,
+    /// Penalização vista na última amostra (`None`: ainda nenhuma amostra nesta sessão).
+    penalty: Option<i32>,
+    pit_this_lap: bool,
+    /// O jogo apagou a volta em curso: conta só quando a volta fecha sem ter passado pelas
+    /// boxes (a volta de entrada pode ficar inválida antes de o carro entrar no pit lane).
+    deleted_pending: bool,
 }
 
 impl Translator {
@@ -139,6 +176,68 @@ impl Translator {
             header: self.header(PacketId::Event),
             event,
         }));
+    }
+
+    /// Evento para a licença, com um relógio que avança (a contagem junta os que estão a
+    /// menos de 2 s uns dos outros).
+    fn licence_event(&self, out: &mut Vec<Packet>, event: Event) {
+        let mut header = self.header(PacketId::Event);
+        header.session_time = self.frames as f32 * SEGUNDOS_POR_AMOSTRA;
+        out.push(Packet::Event(PacketEvent { header, event }));
+    }
+
+    fn penalty(&self, out: &mut Vec<Packet>, penalty_type: u8, infringement_type: u8) {
+        self.licence_event(
+            out,
+            Event::Penalty {
+                penalty_type,
+                infringement_type,
+                vehicle_idx: 0,
+                other_vehicle_idx: 255,
+                time: 0,
+                lap_num: (self.lap_out & 0xFF) as u8,
+                places_gained: 0,
+            },
+        );
+    }
+
+    /// Licença: um toque (o dano do carro sobe; contra outro carro ou contra o muro, a
+    /// memória não distingue), as penalizações do jogo.
+    fn licence(&mut self, out: &mut Vec<Packet>, p: &Physics, g: &Graphics) {
+        let damage: f32 = p.car_damage.iter().filter(|d| d.is_finite()).sum();
+        if let Some(before) = self.damage
+            && damage > before + 1e-3
+        {
+            let new_touch = self
+                .damage_frame
+                .is_none_or(|f| self.frames.wrapping_sub(f) > MESMO_TOQUE_AMOSTRAS);
+            self.damage_frame = Some(self.frames);
+            if new_touch {
+                self.licence_event(
+                    out,
+                    Event::Collision {
+                        vehicle1_idx: 0,
+                        vehicle2_idx: OUTRO_DESCONHECIDO,
+                        severity: 0,
+                    },
+                );
+            }
+        }
+        // O dano também desce (reparação nas boxes): passa a ser o novo ponto de partida.
+        self.damage = Some(damage);
+        // A penalização que já existia na primeira amostra da sessão não conta.
+        let before = self.penalty.replace(g.penalty);
+        if before.is_some_and(|b| b != g.penalty) {
+            let tipo = penalty_kind(g.penalty).map(|k| match k {
+                PenaltyKind::DriveThrough => F1_DRIVE_THROUGH,
+                PenaltyKind::StopAndGo => F1_STOP_GO,
+                PenaltyKind::Time => F1_TIME,
+                PenaltyKind::Disqualified => F1_DISQUALIFIED,
+            });
+            if let Some(tipo) = tipo {
+                self.penalty(out, tipo, F1_INFR_NONE);
+            }
+        }
     }
 
     /// Ver o `Translator` do iRacing: o número só sobe; se o jogo recuar (volta ao box,
@@ -286,9 +385,16 @@ impl Translator {
             self.lap_out = self.lap_number(lap);
             self.lap = Some(lap);
             self.lap_changed_frame = self.frames;
+            // A volta anterior apagada pelo jogo conta agora, se não passou pelas boxes.
+            if std::mem::take(&mut self.deleted_pending) && !self.pit_this_lap && !back {
+                self.penalty(&mut out, F1_LAP_INVALIDATED, F1_INFR_CORNER_CUTTING);
+            }
             self.lap_wrap_pending = true;
             self.lap_invalid = back;
+            self.pit_this_lap = g.in_pit_lane;
         }
+        self.pit_this_lap |= g.in_pit_lane;
+        self.licence(&mut out, p, g);
         let mut dist = if len > 0.0 && (0.0..=1.0).contains(&g.normalized_pos) {
             g.normalized_pos * len
         } else {
@@ -310,6 +416,12 @@ impl Translator {
         // Nas primeiras amostras da volta o `isValidLap` ainda pode ser o da volta anterior
         // (a confirmar no jogo): só conta meio segundo depois da meta.
         if !g.valid_lap && self.frames.wrapping_sub(self.lap_changed_frame) > 30 {
+            // O jogo apagou a volta (limites da pista): para a licença é uma volta apagada e
+            // uma saída de pista, como no F1, contada quando a volta fecha (uma volta que
+            // passou pelas boxes não conta).
+            if !self.lap_invalid {
+                self.deleted_pending = true;
+            }
             self.lap_invalid = true;
         }
         if g.in_pit && !self.in_box && race {
@@ -342,6 +454,11 @@ impl Translator {
         };
         let mut laps = [LapData::default(); MAX_CARS];
         laps[0] = me;
+        // Os outros carros da sessão (só o estado, para a licença contar adversários).
+        let others = usize::try_from(g.active_cars.saturating_sub(1)).unwrap_or(0);
+        for c in laps.iter_mut().skip(1).take(others) {
+            c.result_status = 2;
+        }
         out.push(Packet::LapData(Box::new(PacketLapData {
             header: self.header(PacketId::LapData),
             cars: laps,

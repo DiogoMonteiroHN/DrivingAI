@@ -1,0 +1,28 @@
+# GP de Barcelona-Catalunha 2026. Só factos resumidos por nós + link para a FIA.
+categoria: f1
+ano: 2026
+pista: catalunya
+nome: "Barcelona-Catalunha"
+jogos:
+  f1-25: { track_id: 4 }
+fontes:
+  - titulo: "Race Director's Competition Notes (GP de Barcelona-Catalunha 2026)"
+    versao: "V3"
+    data: "2026-06-14"
+    url: "https://www.fia.com/system/files/decision-document/2026_barcelona-catalunya_grand_prix_-_race_directors_competition_notes_v3.pdf"
+limites_pista:
+  - curva: 14
+    onde: []
+    consequencia: apaga_volta_e_seguinte
+    texto: "Na T14, sair dos limites apaga essa volta e a seguinte."
+    confirmado: true
+alteracoes_circuito:
+  - texto: "Linha branca realinhada no ápice da T1; tirados os pinos no fim da escapatória da T1."
+    curvas: [1]
+    confirmado: true
+  - texto: "Linha branca realinhada na saída da T8."
+    curvas: [8]
+    confirmado: true
+  - texto: "T13, lado esquerdo: o asfalto depois da zona pintada de verde passou a gravilha."
+    curvas: [13]
+    confirmado: true

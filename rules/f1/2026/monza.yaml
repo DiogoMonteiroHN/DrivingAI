@@ -1,0 +1,40 @@
+# GP de Itália 2026 (Monza). Só factos resumidos por nós + link para a FIA.
+categoria: f1
+ano: 2026
+pista: monza
+nome: "Monza (Itália)"
+jogos:
+  f1-25: { track_id: 11 }
+fontes:
+  - titulo: "Race Director's Competition Notes (GP de Itália 2026)"
+    versao: "V2"
+    data: "2026-09-05"
+    url: "https://www.fia.com/system/files/decision-document/2026_italian_grand_prix_-_race_directors_competition_notes_v2.pdf"
+# "During any LTCS" = treinos e qualificações (Secção B, Apêndice B1, definições).
+limites_pista:
+  - curva: 11
+    onde: []
+    sessoes: [treino, qualificacao_sprint, qualificacao]
+    consequencia: apaga_volta_e_seguinte
+    texto: "Nos treinos e qualificações, sair dos limites na T11 pode apagar essa volta e a seguinte."
+    confirmado: true
+regresso_pista:
+  - texto: "Na escapatória da primeira chicane (T1–T2), contornar o fim de cada fila de blocos de esferovite e voltar no fim da escapatória."
+    curvas: [1, 2]
+    confirmado: true
+  - texto: "Quem falhar a T4 e passar à direita da gravilha fica à direita da linha e do pino amarelos e só volta no fim da escapatória, depois da T5."
+    curvas: [4, 5]
+    confirmado: true
+alteracoes_circuito:
+  - texto: "Zebras negativas novas antes da T1 (esquerda), da T4 e da T8 (direita), a partir da placa dos 100 m."
+    curvas: [1, 4, 8]
+    confirmado: true
+  - texto: "Início da gravilha da T5, lado esquerdo, passou a asfalto."
+    curvas: [5]
+    confirmado: true
+  - texto: "Relva natural nova no ápice da T9, lado direito."
+    curvas: [9]
+    confirmado: true
+  - texto: "Linha branca da saída das boxes mais curta (acaba na linha do Safety Car 2)."
+    curvas: []
+    confirmado: true

@@ -1,0 +1,29 @@
+# GP dos Países Baixos 2026 (Zandvoort). Só factos resumidos por nós + link para a FIA.
+# Sem regra de limites de pista por curva: herda as regras gerais (rules/f1/2026.yaml, B1.8.6).
+categoria: f1
+ano: 2026
+pista: zandvoort
+nome: "Zandvoort (Países Baixos)"
+jogos:
+  f1-25: { track_id: 26 }
+fontes:
+  - titulo: "Race Director's Competition Notes (GP dos Países Baixos 2026)"
+    data: "2026-08-20"
+    url: "https://www.fia.com/system/files/decision-document/2026_dutch_grand_prix_-_race_directors_competition_notes.pdf"
+fim_de_semana:
+  formato: sprint
+  confirmado: true
+regresso_pista:
+  - texto: "Quem falhar a T1 e seguir em frente segue a estrada junto às barreiras de pneus e volta na saída da T1."
+    curvas: [1]
+    confirmado: true
+  - texto: "Quem falhar a T8 e seguir em frente segue a estrada junto às barreiras de pneus e volta na T9."
+    curvas: [8, 9]
+    confirmado: true
+  - texto: "Quem falhar a T11 e seguir em frente segue a estrada junto às barreiras de pneus e volta na T12."
+    curvas: [11, 12]
+    confirmado: true
+alteracoes_circuito:
+  - texto: "Início da zebra do ápice da T8 mais suave."
+    curvas: [8]
+    confirmado: true
