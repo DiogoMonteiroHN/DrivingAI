@@ -773,6 +773,29 @@ impl Agent {
             .set_duel_reference(generation, condition, lap);
     }
 
+    /// A sessão é um treino livre (para o briefing do programa do dia).
+    pub fn is_practice(&self) -> bool {
+        self.lock().pipe.is_practice()
+    }
+
+    /// Diz uma frase que não é tempo real só se estiver gravada na língua da voz (pedaços
+    /// gravados; nunca voz gerada). Com o detalhe no mínimo não diz nada.
+    pub fn say_recorded(&self, text: &str) -> bool {
+        let mut s = self.lock();
+        let now_ms = s.started.elapsed().as_millis() as u64;
+        if s.pipe.prefs_mut().detail == drivingai_engineer::Detail::Minimal {
+            return false;
+        }
+        let said = self.plan_speech(&mut s, text);
+        if matches!(said, Speech::Generated { .. }) {
+            return false;
+        }
+        s.pipe.set_conversation_duration(now_ms, said.duration());
+        self.speaker.say(said);
+        s.last_radio = text.to_string();
+        true
+    }
+
     /// A língua da voz (para escrever as frases que não são de tempo real).
     pub fn lingua(&self) -> drivingai_engineer::Lingua {
         self.lingua

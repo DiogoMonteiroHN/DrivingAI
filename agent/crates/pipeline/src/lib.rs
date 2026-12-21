@@ -401,6 +401,11 @@ impl Pipeline {
         parado && now_ms >= self.speaking_until_ms
     }
 
+    /// A sessão é um treino livre (o jogo disse-o). Desconhecida: não.
+    pub fn is_practice(&self) -> bool {
+        matches!(self.session_kind, SessionKind::Practice)
+    }
+
     /// A voz está a dizer um aviso crítico: um `TalkStart` não o corta.
     pub fn saying_critical(&self) -> bool {
         self.speaking_until_ms != 0 && self.arbiter.current_priority() == Some(Priority::Critical)
