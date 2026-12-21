@@ -216,3 +216,26 @@ begin
 end $$;
 revoke execute on function public.exportar_meus_dados(text, int) from public, anon;
 grant execute on function public.exportar_meus_dados(text, int) to authenticated;
+
+-- ---------------------------------------------------------------------------------------
+-- O meu perfil: aviso antes de mudar a região da morada (campeonatos regionais, 4.8 do A10,
+-- migração 20261220028000). A região fica guardada ao entrar; quem muda a morada para outra
+-- região deixa de pontuar nas rondas abertas. Esta função diz em que campeonatos regionais
+-- com rondas por acabar o piloto está, para a página o avisar. plpgsql: as tabelas das
+-- regiões vêm numa migração com número maior (lidas só quando a função corre).
+create function public.meus_regionais_ativos() returns table (campeonato text, regiao text)
+language plpgsql stable security definer set search_path = '' as $$
+declare u uuid := (select auth.uid());
+begin
+  if u is null then raise exception 'sem sessão' using errcode = '42501'; end if;
+  return query
+  select c.nome, r.nome
+  from public.campeonato_participantes p
+  join public.campeonatos c on c.id = p.campeonato_id
+  join public.regioes r on r.pais = c.regiao_pais and r.codigo = c.regiao
+  where p.user_id = u and p.saiu_em is null and c.regiao is not null
+    and exists (select 1 from public.campeonato_rondas d where d.campeonato_id = c.id and d.fim > now())
+  order by c.nome;
+end $$;
+revoke execute on function public.meus_regionais_ativos() from public, anon;
+grant execute on function public.meus_regionais_ativos() to authenticated;

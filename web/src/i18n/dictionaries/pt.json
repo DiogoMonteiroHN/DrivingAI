@@ -1297,7 +1297,10 @@
         "morada": "Não conseguimos aceitar esta morada. Confirma o código postal e a localidade.",
         "pais": "O país não se muda aqui.",
         "sem_morada": "Não encontrámos a tua morada. Escreve-nos para a corrigirmos."
-      }
+      },
+      "regiaoConta": "A tua região conta para os campeonatos regionais: {regiao}.",
+      "regiaoNaoConta": "Esta região não bate com a lista oficial, por isso não entras em campeonatos regionais. Escolhe uma das sugestões.",
+      "regionalAviso": "Estás no campeonato regional «{campeonato}» ({regiao}). Se mudares a região da morada, deixas de pontuar nas rondas abertas e não podes voltar a entrar com outra região."
     }
   },
   "painel": {

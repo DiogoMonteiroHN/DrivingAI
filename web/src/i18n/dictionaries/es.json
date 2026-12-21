@@ -1297,7 +1297,10 @@
         "morada": "No podemos aceptar esta dirección. Comprueba el código postal y la localidad.",
         "pais": "El país no se cambia aquí.",
         "sem_morada": "No hemos encontrado tu dirección. Escríbenos para corregirla."
-      }
+      },
+      "regiaoConta": "Tu región cuenta para los campeonatos regionales: {regiao}.",
+      "regiaoNaoConta": "Esta región no coincide con la lista oficial, así que no entras en campeonatos regionales. Elige una de las sugerencias.",
+      "regionalAviso": "Estás en el campeonato regional «{campeonato}» ({regiao}). Si cambias la región de la dirección, dejas de puntuar en las rondas abiertas y no puedes volver a entrar con otra región."
     }
   },
   "painel": {

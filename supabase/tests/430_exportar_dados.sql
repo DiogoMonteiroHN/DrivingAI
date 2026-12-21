@@ -161,3 +161,30 @@ reset role;
 rollback;
 
 select 'Exportar os meus dados: todos os testes passaram';
+
+-- 5. O meu perfil: campeonatos regionais em curso em que o piloto está (para o aviso).
+begin;
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000043e0');
+insert into public.profiles (id, nome, apelido, data_nascimento, nome_publico) values
+  ('00000000-0000-0000-0000-0000000043e0', 'Rita', 'R', '1990-01-01', 'rita_regiao');
+insert into public.addresses (user_id, rua, numero, codigo_postal, localidade, regiao, pais) values
+  ('00000000-0000-0000-0000-0000000043e0', 'Rua', '1', '4700-000', 'Braga', 'Distrito de Braga', 'PT');
+insert into public.campeonatos (id, nome, jogo, carro, paises, regiao, criado_por) overriding system value values
+  (430001, 'Taça de Braga', 'f1-25', 'f1', '{PT}', '03', '00000000-0000-0000-0000-0000000043e0'),
+  (430002, 'Taça acabada', 'f1-25', 'f1', '{PT}', '03', '00000000-0000-0000-0000-0000000043e0');
+insert into public.campeonato_rondas (campeonato_id, numero, pista, condicao, inicio, fim, tempo_minimo_ms) values
+  (430001, 1, 'pista:5', 'seco', now() - interval '1 day', now() + interval '3 days', 60000),
+  (430002, 1, 'pista:5', 'seco', now() - interval '10 days', now() - interval '3 days', 60000);
+insert into public.campeonato_participantes (campeonato_id, user_id, pais, regiao) values
+  (430001, '00000000-0000-0000-0000-0000000043e0', 'PT', '03'),
+  (430002, '00000000-0000-0000-0000-0000000043e0', 'PT', '03');
+select pg_temp.como('00000000-0000-0000-0000-0000000043e0');
+do $$ begin
+  assert (select array_agg(campeonato || '/' || regiao) from public.meus_regionais_ativos()) = '{Taça de Braga/Braga}',
+    (select array_agg(campeonato || '/' || regiao) from public.meus_regionais_ativos())::text;
+end $$;
+reset role;
+do $$ begin assert not has_function_privilege('anon', 'public.meus_regionais_ativos()', 'execute'); end $$;
+rollback;
+
+select 'Regionais em curso (perfil): todos os testes passaram';

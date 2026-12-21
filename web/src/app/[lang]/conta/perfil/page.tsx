@@ -22,13 +22,25 @@ export default async function MeuPerfil({ params, searchParams }: PageProps<"/[l
   const conta = await exigirConta(lang, `/${lang}/conta/perfil`);
   let perfil: Perfil | null = null;
   let morada: Morada | null = null;
+  let regioes: string[] = [];
+  let minhaRegiao: string | null = null;
+  let regionais: { campeonato: string; regiao: string }[] = [];
   if (conta) {
-    const [p, m] = await Promise.all([
+    const [p, m, mr, ra] = await Promise.all([
       conta.supabase.from("profiles").select("nome, apelido, nome_publico, data_nascimento").eq("id", conta.user.id).maybeSingle(),
       conta.supabase.from("addresses").select("rua, numero, complemento, codigo_postal, localidade, regiao, pais, validada_em").eq("user_id", conta.user.id).maybeSingle(),
+      conta.supabase.rpc("minha_regiao"),
+      conta.supabase.rpc("meus_regionais_ativos"),
     ]);
     perfil = (p.data as Perfil | null) ?? null;
     morada = (m.data as Morada | null) ?? null;
+    minhaRegiao = Array.isArray(mr.data) && mr.data.length === 1 ? String((mr.data[0] as { nome: unknown }).nome) : null;
+    regionais = Array.isArray(ra.data) ? ra.data as { campeonato: string; regiao: string }[] : [];
+    // Lista oficial de regiões do país da morada (PT, ES, BR); noutros países não há.
+    if (morada) {
+      const { data } = await conta.supabase.from("regioes").select("nome").eq("pais", morada.pais).order("nome");
+      regioes = Array.isArray(data) ? data.map((x) => String((x as { nome: unknown }).nome)) : [];
+    }
   }
   const erros = t.erros as Record<string, string>;
   const erro = typeof q.erro === "string" && (ERROS_PERFIL as readonly string[]).includes(q.erro) ? erros[q.erro] : null;
@@ -83,7 +95,18 @@ export default async function MeuPerfil({ params, searchParams }: PageProps<"/[l
                 {linha("complemento", morada.complemento, { maxLength: 80, required: false, autoComplete: "address-line2" })}
                 {linha("codigo_postal", morada.codigo_postal, { maxLength: 12, autoComplete: "postal-code" })}
                 {linha("localidade", morada.localidade, { maxLength: 80, autoComplete: "address-level2" })}
-                {linha("regiao", morada.regiao, { maxLength: 80, required: morada.pais === "BR", autoComplete: "address-level1" })}
+                {linha("regiao", morada.regiao, { maxLength: 80, required: morada.pais === "BR", autoComplete: "address-level1", list: regioes.length ? "regioes" : undefined })}
+                {regioes.length > 0 && (
+                  <>
+                    <datalist id="regioes">{regioes.map((r) => <option key={r} value={r} />)}</datalist>
+                    <p className="text-sm text-texto-3">{minhaRegiao ? t.regiaoConta.replace("{regiao}", minhaRegiao) : t.regiaoNaoConta}</p>
+                  </>
+                )}
+                {regionais.map((c) => (
+                  <p key={c.campeonato} role="note" className="border-l-4 border-cobre p-3 text-sm">
+                    {t.regionalAviso.replace("{campeonato}", c.campeonato).replace("{regiao}", c.regiao)}
+                  </p>
+                ))}
                 <div className="flex flex-col gap-1">
                   <span>{campos.pais}</span>
                   <p className="font-semibold">{pais}</p>

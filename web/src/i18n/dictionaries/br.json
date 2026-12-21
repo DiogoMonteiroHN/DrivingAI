@@ -1297,7 +1297,10 @@
         "morada": "Não conseguimos aceitar este endereço. Confirme o CEP e a cidade.",
         "pais": "O país não muda aqui.",
         "sem_morada": "Não encontramos seu endereço. Escreva para a gente para corrigir."
-      }
+      },
+      "regiaoConta": "Sua região conta para os campeonatos regionais: {regiao}.",
+      "regiaoNaoConta": "Esta região não bate com a lista oficial, por isso você não entra em campeonatos regionais. Escolha uma das sugestões.",
+      "regionalAviso": "Você está no campeonato regional \"{campeonato}\" ({regiao}). Se mudar a região do endereço, deixa de pontuar nas rodadas abertas e não pode voltar a entrar com outra região."
     }
   },
   "painel": {
