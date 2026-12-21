@@ -790,7 +790,7 @@
       "descarregar": "Descarregar o cartão",
       "alt": "Cartão com o teu resultado no desafio da semana passada",
       "cartaoLugar": "{pos}.º de {total}",
-      "nota": "Contam só voltas válidas para o jogo, com o tempo oficial, enviadas pela app com o ficheiro da telemetria, de sessões começadas na semana (ou na véspera) nesta pista, com este carro e nestas condições, e que chegaram dentro da semana (de segunda a segunda, em hora UTC; uma volta enviada depois, por exemplo sem internet, já não conta). Tempos abaixo do mínimo do desafio ficam de fora. Desempate: quem enviou o tempo primeiro.",
+      "nota": "Contam só voltas válidas para o jogo, com o tempo oficial, enviadas pela app com o ficheiro da telemetria, de sessões começadas na semana (ou na véspera) nesta pista, com este carro e nestas condições, e que chegaram dentro da semana (de segunda a segunda, em hora UTC; uma volta enviada depois, por exemplo sem internet, já não conta). Tempos abaixo do mínimo do desafio ficam de fora. Também ficam de fora voltas que falham uma verificação simples de plausibilidade (setores que não somam o tempo, velocidade média impossível para a pista, ficheiro da telemetria em falta ou pequeno demais); não é uma verificação completa. Desempate: quem enviou o tempo primeiro.",
       "premios": "Prémios: em preparação."
     },
     "campeonatos": {
@@ -853,7 +853,7 @@
       "pontosN": "{n} pts",
       "pilotosN": "{n} pilotos",
       "pilotosUm": "1 piloto",
-      "nota": "Em cada ronda conta a melhor volta de cada piloto: válida para o jogo, com o tempo oficial, enviada pela app com o ficheiro da telemetria, de sessões começadas durante a ronda (ou na véspera) nesta pista, com este carro e nestas condições, e chegada dentro da ronda (horas em UTC). Tempos abaixo do mínimo da ronda ficam de fora. Cada ronda fecha pouco depois de acabar e o resultado deixa de mudar. Desempate numa ronda: quem enviou o tempo primeiro; na geral: mais vitórias, depois quem entrou primeiro. Seleções com os mesmos pontos ficam no mesmo lugar.",
+      "nota": "Em cada ronda conta a melhor volta de cada piloto: válida para o jogo, com o tempo oficial, enviada pela app com o ficheiro da telemetria, de sessões começadas durante a ronda (ou na véspera) nesta pista, com este carro e nestas condições, e chegada dentro da ronda (horas em UTC). Tempos abaixo do mínimo da ronda ficam de fora. Também ficam de fora voltas que falham uma verificação simples de plausibilidade (setores que não somam o tempo, velocidade média impossível para a pista, ficheiro da telemetria em falta ou pequeno demais); não é uma verificação completa. Cada ronda fecha pouco depois de acabar e o resultado deixa de mudar. Desempate numa ronda: quem enviou o tempo primeiro; na geral: mais vitórias, depois quem entrou primeiro. Seleções com os mesmos pontos ficam no mesmo lugar.",
       "emPreparacao": "Prémios: em preparação. Campeonatos por região: para já, só com a lista de regiões de Portugal, Espanha e Brasil.",
       "tentarOutraVez": "Tentar outra vez",
       "foraMorada": "Não estás a pontuar: a tua morada já não é do país com que entraste neste campeonato. Os pontos das rondas já fechadas ficam.",
@@ -1432,6 +1432,7 @@
       "desafiosSemanais": "Desafios semanais",
       "campeonatos": "Campeonatos",
       "campeonatosAdmin": "Campeonatos",
+      "voltasSuspeitas": "Voltas suspeitas",
       "avaliacao": "Avaliar o LapsMate",
       "avaliacoes": "Avaliações",
       "plano": "O meu plano",
@@ -1612,6 +1613,7 @@
   },
   "publico": {
     "naoVerificado": "Tempos enviados pela app de cada piloto; ainda não são verificados.",
+    "verificacaoSimples": "Tempos enviados pela app de cada piloto. Só há uma verificação simples: ficam de fora voltas com setores que não somam o tempo, com velocidade média impossível para a pista ou sem o ficheiro da telemetria. Um tempo falso plausível ainda pode passar.",
     "piloto": {
       "pagina": "Página do piloto",
       "privada": "Esta página é privada ou não existe.",

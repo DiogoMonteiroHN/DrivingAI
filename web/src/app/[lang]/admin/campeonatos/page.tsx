@@ -7,6 +7,7 @@ import { type Campeonato, estadoCampeonato, MINIMO_REGIONAL, type Regiao, type R
 import { NIVEIS } from "@/lib/licenca";
 import { pistasF1, rotuloPista } from "@/lib/pistas";
 import { tempoVolta } from "@/lib/tempos";
+import { rotuloMotivos } from "@/lib/voltas-suspeitas";
 import { Cartao } from "../../_painel/blocos";
 import { apagarCampeonato, apagarRonda, criarCampeonato, definirRonda, fecharRondas } from "./acoes";
 
@@ -53,7 +54,7 @@ const PAISES_REGIOES = ["PT", "ES", "BR"] as const;
 type PilotosRegiao = { codigo: string; nome: string; pilotos: number | null };
 
 type Contagem = { participantes: number; desqualificados: number; suspeitas: number };
-type Suspeita = { numero: number; nome_publico: string; tempo_ms: number; quando: string; participante: boolean };
+type Suspeita = { numero: number; nome_publico: string; tempo_ms: number; quando: string; participante: boolean; motivos: unknown };
 
 export default async function CampeonatosAdmin({ params, searchParams }: PageProps<"/[lang]/admin/campeonatos">) {
   const { lang } = await params;
@@ -206,11 +207,11 @@ export default async function CampeonatosAdmin({ params, searchParams }: PagePro
               : suspeitas.length === 0 ? <p>Nenhuma.</p> : (
                 <ul className="flex flex-col gap-1 text-sm">
                   {suspeitas.map((s, i) => (
-                    <li key={i}>Ronda {s.numero} · {s.nome_publico} · <span className="tabular-nums">{tempoVolta(s.tempo_ms, ",")}</span> · {quando.format(new Date(s.quando))} UTC{s.participante ? " · participante" : ""}</li>
+                    <li key={i}>Ronda {s.numero} · {s.nome_publico} · <span className="tabular-nums">{tempoVolta(s.tempo_ms, ",")}</span> · {quando.format(new Date(s.quando))} UTC{s.participante ? " · participante" : ""}{rotuloMotivos(s.motivos) && ` · ${rotuloMotivos(s.motivos)}`}</li>
                   ))}
                 </ul>
               )}
-            <p className="text-sm text-texto-3">Estas voltas não contam. Por agora não há forma de as aprovar à mão.</p>
+            <p className="text-sm text-texto-3">Estas voltas não contam (abaixo do tempo mínimo ou a falhar a verificação de plausibilidade). Por agora não há forma de as aprovar à mão. Os limites da verificação são uma proposta, a afinar com voltas reais; uma volta suspeita não mexe na licença do piloto.</p>
           </Cartao>
         </>
       ) : (

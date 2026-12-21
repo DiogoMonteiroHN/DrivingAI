@@ -790,7 +790,7 @@
       "descarregar": "Descargar la tarjeta",
       "alt": "Tarjeta con tu resultado en el desafío de la semana pasada",
       "cartaoLugar": "{pos}.º de {total}",
-      "nota": "Solo cuentan vueltas válidas para el juego, con el tiempo oficial, enviadas por la app con el archivo de telemetría, de sesiones empezadas en la semana (o la víspera) en este circuito, con este coche y en estas condiciones, y que llegaron dentro de la semana (de lunes a lunes, en hora UTC; una vuelta enviada después, por ejemplo sin internet, ya no cuenta). Los tiempos por debajo del mínimo del desafío quedan fuera. Desempate: quien envió el tiempo primero.",
+      "nota": "Solo cuentan vueltas válidas para el juego, con el tiempo oficial, enviadas por la app con el archivo de telemetría, de sesiones empezadas en la semana (o la víspera) en este circuito, con este coche y en estas condiciones, y que llegaron dentro de la semana (de lunes a lunes, en hora UTC; una vuelta enviada después, por ejemplo sin internet, ya no cuenta). Los tiempos por debajo del mínimo del desafío quedan fuera. También quedan fuera las vueltas que no superan una comprobación sencilla de plausibilidad (sectores que no suman el tiempo, velocidad media imposible para el circuito, archivo de telemetría ausente o demasiado pequeño); no es una verificación completa. Desempate: quien envió el tiempo primero.",
       "premios": "Premios: en preparación."
     },
     "campeonatos": {
@@ -853,7 +853,7 @@
       "pontosN": "{n} pts",
       "pilotosN": "{n} pilotos",
       "pilotosUm": "1 piloto",
-      "nota": "En cada ronda cuenta la mejor vuelta de cada piloto: válida para el juego, con el tiempo oficial, enviada por la app con el archivo de telemetría, de sesiones empezadas durante la ronda (o la víspera) en este circuito, con este coche y en estas condiciones, y recibida dentro de la ronda (horas en UTC). Los tiempos por debajo del mínimo de la ronda quedan fuera. Cada ronda se cierra poco después de terminar y el resultado deja de cambiar. Desempate en una ronda: quien envió el tiempo primero; en la general: más victorias y, después, quien entró primero. Las selecciones con los mismos puntos comparten posición.",
+      "nota": "En cada ronda cuenta la mejor vuelta de cada piloto: válida para el juego, con el tiempo oficial, enviada por la app con el archivo de telemetría, de sesiones empezadas durante la ronda (o la víspera) en este circuito, con este coche y en estas condiciones, y recibida dentro de la ronda (horas en UTC). Los tiempos por debajo del mínimo de la ronda quedan fuera. También quedan fuera las vueltas que no superan una comprobación sencilla de plausibilidad (sectores que no suman el tiempo, velocidad media imposible para el circuito, archivo de telemetría ausente o demasiado pequeño); no es una verificación completa. Cada ronda se cierra poco después de terminar y el resultado deja de cambiar. Desempate en una ronda: quien envió el tiempo primero; en la general: más victorias y, después, quien entró primero. Las selecciones con los mismos puntos comparten posición.",
       "emPreparacao": "Premios: en preparación. Campeonatos por región: por ahora, solo con la lista de regiones de Portugal, España y Brasil.",
       "tentarOutraVez": "Intentar de nuevo",
       "foraMorada": "No estás puntuando: tu dirección ya no es del país con el que entraste en este campeonato. Los puntos de las rondas ya cerradas se mantienen.",
@@ -1432,6 +1432,7 @@
       "desafiosSemanais": "Desafíos semanales",
       "campeonatos": "Campeonatos",
       "campeonatosAdmin": "Campeonatos",
+      "voltasSuspeitas": "Vueltas sospechosas",
       "avaliacao": "Valorar LapsMate",
       "avaliacoes": "Valoraciones",
       "plano": "Mi plan",
@@ -1612,6 +1613,7 @@
   },
   "publico": {
     "naoVerificado": "Tiempos enviados por la app de cada piloto; todavía no se verifican.",
+    "verificacaoSimples": "Tiempos enviados por la app de cada piloto. Solo hay una comprobación sencilla: quedan fuera las vueltas con sectores que no suman el tiempo, con una velocidad media imposible para el circuito o sin el archivo de telemetría. Un tiempo falso pero plausible todavía puede pasar.",
     "piloto": {
       "pagina": "Página del piloto",
       "privada": "Esta página es privada o no existe.",
