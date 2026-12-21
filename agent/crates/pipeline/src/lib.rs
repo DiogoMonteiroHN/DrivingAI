@@ -677,6 +677,7 @@ impl Pipeline {
                         .map(|f| (f.time_offset_min, f.weather, f.rain_percentage))
                         .collect(),
                     track_temp_c: s.track_temperature,
+                    ..Default::default()
                 }
             });
         }
