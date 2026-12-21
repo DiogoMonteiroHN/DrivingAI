@@ -129,7 +129,8 @@ pub fn descarregar(
     );
     match r {
         Ok((200..=299, b)) if !b.is_empty() && b.len() as u64 <= MAX_FICHEIRO => Ok(b),
-        Ok((200..=299, _)) => Err(Falha::Passageira("ficheiro vazio ou grande demais".into())),
+        // Vazio ou maior do que o limite: não se tenta outra vez (seria sempre igual).
+        Ok((200..=299, _)) => Err(Falha::Recusada(413)),
         Ok((401, _)) => Err(Falha::Expirada),
         Ok((c @ (400 | 403 | 404), _)) => Err(Falha::Recusada(c)),
         Ok((c, _)) => Err(Falha::Passageira(format!("o servidor respondeu {c}"))),

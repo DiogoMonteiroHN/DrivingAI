@@ -214,6 +214,22 @@ do $$ begin
   assert (select count(*) from public.duelo_volta_app('f1-25', 'pista:7', 'f1', 'seco')) = 0;
 end $$;
 commit;
+-- Se o colega deixa de partilhar (ou eu deixo), a app deixa de receber a volta.
+begin;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000004a2');
+select public.duelo_mudar_partilha('00000000-0000-0000-0000-0000000004e1', false);
+select pg_temp.as_user('00000000-0000-0000-0000-0000000004a1');
+do $$ begin
+  assert (select count(*) from public.duelo_volta_app('f1-25', 'pista:5', 'f1', 'seco')) = 0, 'colega sem partilha';
+end $$;
+rollback;
+begin;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000004a1');
+select public.duelo_mudar_partilha('00000000-0000-0000-0000-0000000004e1', false);
+do $$ begin
+  assert (select count(*) from public.duelo_volta_app('f1-25', 'pista:5', 'f1', 'seco')) = 0, 'eu sem partilha';
+end $$;
+rollback;
 begin;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000004a4');
 do $$ begin
