@@ -71,9 +71,9 @@ pub fn tamanho_saida(w: u32, h: u32) -> (u32, u32) {
 /// Modo dos clips (PLANO §4.27, "regras para PCs fracos").
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Modo {
-    /// PC normal ou forte: ≈ 3,5 Mbit/s, anel de 30 s, todos os momentos.
+    /// PC normal ou forte: ≈ 3,5 Mbit/s, anel de 40 s, todos os momentos.
     Normal,
-    /// PC fraco (o piloto ligou-os à mão): ≈ 2,5 Mbit/s, anel de 25 s, só os momentos
+    /// PC fraco (o piloto ligou-os à mão): ≈ 2,5 Mbit/s, anel de 30 s, só os momentos
     /// principais (volta recorde e desafio semanal).
     Leve,
 }
@@ -105,8 +105,10 @@ impl Perfil {
             // de 15 s toca (no pior caso 20 s) dão ~8,8 MB. ⚠️ Ver a qualidade no PC.
             bitrate: 3_500_000,
             segmento_ms: 5_000,
-            anel_ms: 30_000,
-            // 30 s a 3,5 Mbit/s são ~13 MB; folga para picos do débito variável.
+            // 40 s (o PLANO diz 20–30 s): a volta fechada só chega à app ~800 m depois da
+            // linha (10–15 s), e o "antes" do clip ainda tem de estar no anel.
+            // 40 s a 3,5 Mbit/s são ~17 MB; folga para picos do débito variável.
+            anel_ms: 40_000,
             anel_max_bytes: 24 * 1024 * 1024,
             antes_ms: 12_000,
             depois_ms: 3_000,
@@ -118,10 +120,9 @@ impl Perfil {
             modo: Modo::Leve,
             bitrate: 2_500_000,
             segmento_ms: 5_000,
-            // 25 s: a volta fechada chega à app ~10 s depois de passar a linha (o jogo pode
-            // voltar atrás com um flashback), e o "antes" (10 s) ainda tem de estar no anel.
-            anel_ms: 25_000,
-            anel_max_bytes: 10 * 1024 * 1024,
+            // 30 s (o PLANO diz 15 s), pela mesma razão do modo normal.
+            anel_ms: 30_000,
+            anel_max_bytes: 12 * 1024 * 1024,
             antes_ms: 10_000,
             depois_ms: 3_000,
         }

@@ -9,6 +9,7 @@
 //!   guardar clips novos.
 //! - Tudo numa thread própria: nunca atrasa a telemetria nem a voz.
 
+use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -104,17 +105,19 @@ struct Estado {
     config: Config,
     eleg: Option<Elegibilidade>,
     a_gravar: bool,
-    cheia: bool,
 }
 
 enum Msg {
-    /// Uma volta fechada e há quanto tempo passou a linha (ms).
-    Volta(Box<VoltaResumo>, u64),
+    /// Uma volta fechada e o número dela.
+    Volta(Box<VoltaResumo>, u8),
     Config,
 }
 
 impl Clips {
     pub fn vista(&self) -> Vista {
+        // A pasta lê-se fora do cadeado (o disco pode demorar).
+        let lista = pasta::listar(&self.dir);
+        let usados: u64 = lista.iter().map(|(_, b)| b).sum();
         let e = self.lock();
         let bloqueio = match e.eleg {
             Some(Elegibilidade::Nao(m)) => Some(motivo(m)),
@@ -131,8 +134,9 @@ impl Clips {
             bloqueio,
             so_leve: e.eleg == Some(Elegibilidade::SoLeve),
             a_gravar: e.a_gravar,
-            guardados: pasta::listar(&self.dir).len(),
-            cheia: e.cheia,
+            guardados: lista.len(),
+            // Já não cabe mais um clip do tamanho máximo.
+            cheia: usados + drivingai_clips::MAX_CLIP_BYTES > MAX_PASTA_BYTES,
         }
     }
 
@@ -156,8 +160,8 @@ impl Clips {
     }
 
     /// Entrega uma volta fechada (nunca espera; fila cheia: perde-se).
-    pub fn volta(&self, v: VoltaResumo, fechou_ha_ms: u64) {
-        let _ = self.voltas.try_send(Msg::Volta(Box::new(v), fechou_ha_ms));
+    pub fn volta(&self, v: VoltaResumo, numero: u8) {
+        let _ = self.voltas.try_send(Msg::Volta(Box::new(v), numero));
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Estado> {
@@ -186,7 +190,6 @@ pub fn iniciar(log: Arc<drivingai_diag::Log>, dados: PathBuf, agent: Arc<Agent>)
             config,
             eleg: None,
             a_gravar: false,
-            cheia: false,
         }),
         dir: dados.join("clips"),
         ficheiro,
@@ -235,6 +238,12 @@ fn agora_unix() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
+/// De quanto em quanto tempo se voltam a ler a placa e o disco (a placa pode não ter
+/// respondido à primeira; o disco enche e esvazia).
+const RELER_PC: Duration = Duration::from_secs(5 * 60);
+/// Passagens pela linha lembradas (número da volta que começou e quando).
+const MAX_LINHAS: usize = 8;
+
 fn correr(
     clips: &Clips,
     agent: &Agent,
@@ -242,7 +251,9 @@ fn correr(
     rx: Receiver<Msg>,
     dados: &std::path::Path,
 ) {
-    let eleg = regras::elegibilidade(&ler_pc(dados));
+    pasta::limpar_parciais(&clips.dir);
+    let mut eleg = regras::elegibilidade(&ler_pc(dados));
+    let mut lido = Instant::now();
     clips.lock().eleg = Some(eleg);
     if let Elegibilidade::Nao(m) = eleg {
         log.info(
@@ -251,14 +262,37 @@ fn correr(
         );
     }
     let mut gravador: Option<Gravador> = None;
+    // Recebe todas as voltas da sessão, mesmo sem gravar (o recorde é o da sessão).
     let mut detetor = Detetor::new();
     let mut ultima_tentativa: Option<Instant> = None;
+    // Quando começou cada volta, no relógio real (o da volta do jogo pára nas pausas).
+    let mut linhas: VecDeque<(u8, Instant)> = VecDeque::new();
     loop {
         let msg = match rx.recv_timeout(Duration::from_secs(1)) {
             Ok(m) => Some(m),
             Err(RecvTimeoutError::Timeout) => None,
             Err(RecvTimeoutError::Disconnected) => break,
         };
+        if lido.elapsed() >= RELER_PC {
+            lido = Instant::now();
+            let nova = regras::elegibilidade(&ler_pc(dados));
+            if nova != eleg {
+                log.info("clips", format!("clips neste PC: {nova:?}"));
+                eleg = nova;
+                clips.lock().eleg = Some(eleg);
+            }
+        }
+        match agent.volta_atual() {
+            Some(n) if linhas.back().is_none_or(|(v, _)| *v != n) => {
+                linhas.push_back((n, Instant::now()));
+                if linhas.len() > MAX_LINHAS {
+                    linhas.pop_front();
+                }
+            }
+            Some(_) => {}
+            // Sem jogo: as passagens antigas já não servem.
+            None => linhas.clear(),
+        }
         let config = clips.lock().config;
         let modo = regras::modo_efetivo(config.ligado, config.modo, eleg);
         let jogo = agent.telemetry_age().is_some_and(|t| t <= SEM_JOGO);
@@ -271,7 +305,6 @@ fn correr(
             for ev in g.parar() {
                 tratar(clips, log, ev);
             }
-            detetor = Detetor::new();
         }
         // Arrancar: ligados, jogo a enviar, e não se tentou há pouco.
         if gravador.is_none()
@@ -291,12 +324,35 @@ fn correr(
         }
         clips.lock().a_gravar = gravador.is_some();
 
-        if let (Some(Msg::Volta(v, fechou_ha)), Some(g)) = (&msg, &gravador) {
-            let agora = g.agora_ms();
-            let fechou = agora.saturating_sub(*fechou_ha);
-            let max_atras = g.perfil().max_atras_ms().saturating_sub(*fechou_ha);
-            for m in detetor.volta(v, fechou, max_atras) {
-                g.momento(m);
+        if let Some(Msg::Volta(v, numero)) = &msg {
+            // A volta N acabou quando começou a N+1 (a volta só chega à app ~800 m depois).
+            let fim = linhas
+                .iter()
+                .rev()
+                .find(|(n, _)| *n == numero.wrapping_add(1))
+                .map(|(_, t)| *t);
+            match (&gravador, fim) {
+                (Some(g), Some(fim)) => {
+                    let p = g.perfil();
+                    let agora = g.agora_ms();
+                    let atras = u64::try_from(fim.elapsed().as_millis()).unwrap_or(u64::MAX);
+                    let fechou = agora.saturating_sub(atras);
+                    let aceita = |m: &drivingai_clips::Momento| {
+                        // O "antes" ainda no anel, e o gravador já gravava nessa altura.
+                        agora.saturating_sub(m.quando_ms) <= p.max_atras_ms()
+                            && m.quando_ms >= p.antes_ms
+                            && (p.modo == Modo::Normal || m.tipo.no_modo_leve())
+                    };
+                    let max_curva = p.max_atras_ms().saturating_sub(atras);
+                    for m in detetor.volta(v, fechou, max_curva, aceita) {
+                        g.momento(m);
+                    }
+                }
+                // Sem gravar, ou sem saber quando passou a linha: conta para a melhor volta
+                // da sessão, mas não pede clips.
+                _ => {
+                    let _ = detetor.volta(v, 0, 0, |_| false);
+                }
             }
         }
         if let Some(g) = &gravador {
@@ -323,7 +379,6 @@ fn tratar(clips: &Clips, log: &drivingai_diag::Log, ev: Evento) {
                 MAX_PASTA_BYTES,
             ) {
                 Ok(_) => {
-                    clips.lock().cheia = false;
                     log.info(
                         "clips",
                         format!(
@@ -334,7 +389,6 @@ fn tratar(clips: &Clips, log: &drivingai_diag::Log, ev: Evento) {
                     );
                 }
                 Err(ErroPasta::Cheia { .. }) => {
-                    clips.lock().cheia = true;
                     log.warn("clips", "pasta dos clips cheia: o clip não foi guardado");
                 }
                 Err(e) => log.warn("clips", format!("clip não guardado: {e}")),

@@ -57,7 +57,7 @@
 | `problema.enviar` | Enviar relatório | Enviar relatório | Enviar informe | Send report |
 | `problema.aviso` | Vai com os registos dos últimos minutos. Os e-mails e os nomes nas pastas do PC são apagados; não escrevas dados pessoais (nome, telefone, morada). | Vai com os registros dos últimos minutos. Os e-mails e os nomes nas pastas do PC são apagados; não escreva dados pessoais (nome, telefone, endereço). | Se envía con los registros de los últimos minutos. Los correos y los nombres que aparecen en las rutas de las carpetas del PC se borran; no escribas datos personales (nombre, teléfono, dirección). | It includes the logs from the last few minutes. Emails and names in the PC's folders are removed; don't write personal details (name, phone, address). |
 | `clips.titulo` | Clips dos melhores momentos | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `clips.ligar` | Gravar clips curtos dos melhores momentos (volta recorde, melhor curva) | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `clips.ligar` | Gravar clips curtos das tuas voltas recorde (e da melhor curva, quando é perto do fim da volta) | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
 | `clips.modo` | Qualidade | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
 | `clips.modo.normal` | Normal (720p) | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
 | `clips.modo.leve` | Leve (para PCs mais fracos) | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |

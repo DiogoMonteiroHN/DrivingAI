@@ -63,9 +63,18 @@ impl Detetor {
     }
 
     /// Momentos de uma volta que fechou em `fechou_ms` (relógio do gravador).
-    /// `max_atras_ms` é o mais para trás que o anel ainda cobre com o "antes" do clip:
-    /// curvas mais antigas não se pedem.
-    pub fn volta(&mut self, v: &VoltaResumo, fechou_ms: u64, max_atras_ms: u64) -> Vec<Momento> {
+    /// `max_atras_ms` é quanto antes do fim da volta uma curva ainda tem o "antes" do clip
+    /// no anel: curvas mais antigas não se pedem. `aceita` diz se um momento dá mesmo um
+    /// clip (há gravador, o vídeo ainda está no anel, o modo grava esse momento): os que
+    /// não dão não contam para o teto. Dar **todas** as voltas da sessão, mesmo sem gravar,
+    /// para o recorde ser o da sessão.
+    pub fn volta(
+        &mut self,
+        v: &VoltaResumo,
+        fechou_ms: u64,
+        max_atras_ms: u64,
+        aceita: impl Fn(&Momento) -> bool,
+    ) -> Vec<Momento> {
         if self.sessao != Some(v.sessao) {
             *self = Self::new();
             self.sessao = Some(v.sessao);
@@ -111,14 +120,18 @@ impl Detetor {
                 .filter(|(d, atras)| *d <= -GANHO_MIN_MS && u64::from(*atras) <= max_atras_ms)
                 .min_by_key(|(d, _)| *d);
             if let Some((_, atras)) = curva {
-                self.voltas_desde_curva = 0;
-                out.push(Momento {
+                let m = Momento {
                     tipo: TipoMomento::MelhorCurva,
                     quando_ms: fechou_ms.saturating_sub(u64::from(atras)),
-                });
+                };
+                if aceita(&m) {
+                    self.voltas_desde_curva = 0;
+                    out.push(m);
+                }
             }
         }
 
+        out.retain(|m| aceita(m));
         // Teto por sessão (os mais importantes primeiro).
         out.sort_by_key(|m| std::cmp::Reverse(importancia(m.tipo)));
         let cabe = MAX_POR_SESSAO.saturating_sub(self.clips) as usize;
