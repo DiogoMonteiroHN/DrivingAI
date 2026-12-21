@@ -74,7 +74,9 @@ export function linhasDoSetup(v: unknown): [string, number | boolean | [string, 
 export function condicaoDaSessao(condicoes: unknown): Filtros["condicao"] {
   if (!condicoes || typeof condicoes !== "object" || Array.isArray(condicoes)) return null;
   const c = condicoes as Record<string, unknown>;
-  const v = typeof c.condicao === "string" ? c.condicao : typeof c.inicio === "string" ? c.inicio : null;
+  // Como `condicao_publica` na base de dados: `condicao` vazia cai para `inicio`, sem maiúsculas.
+  const texto = (x: unknown) => (typeof x === "string" && x !== "" ? x.toLowerCase() : null);
+  const v = texto(c.condicao) ?? texto(c.inicio);
   if (v === "seco-quente") return "seco";
   return um(v, CONDICOES);
 }

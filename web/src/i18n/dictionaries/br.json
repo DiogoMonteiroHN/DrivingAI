@@ -378,7 +378,9 @@
         "vazio": "Ainda não há setups de outros pilotos na biblioteca para esta pista, carro e condição.",
         "semCondicao": "Esta sessão não tem a condição da pista (seco ou chuva), por isso o engenheiro não recomenda nenhum setup da biblioteca.",
         "verBiblioteca": "Ver a biblioteca de setups",
-        "nota": "Os tempos e as temperaturas vêm do app de cada piloto e ainda não são verificados. Teste o setup num treino antes de usá-lo numa corrida."
+        "nota": "Os tempos e as temperaturas vêm do app de cada piloto e ainda não são verificados. Teste o setup num treino antes de usá-lo numa corrida.",
+        "motivoTemperaturaPiloto": "pista a {t} °C (indicada pelo piloto), perto da sua",
+        "porVerificar": "Ainda não conferido com as regras do jogo."
       }
     },
     "nav": {

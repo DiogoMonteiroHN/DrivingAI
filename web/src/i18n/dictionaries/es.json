@@ -378,7 +378,9 @@
         "vazio": "Todavía no hay reglajes de otros pilotos en la biblioteca para este circuito, coche y condición.",
         "semCondicao": "Esta sesión no tiene la condición de la pista (seco o lluvia), así que el ingeniero no recomienda ningún reglaje de la biblioteca.",
         "verBiblioteca": "Ver la biblioteca de reglajes",
-        "nota": "Los tiempos y las temperaturas vienen de la app de cada piloto y todavía no están verificados. Prueba el reglaje en unos libres antes de usarlo en carrera."
+        "nota": "Los tiempos y las temperaturas vienen de la app de cada piloto y todavía no están verificados. Prueba el reglaje en unos libres antes de usarlo en carrera.",
+        "motivoTemperaturaPiloto": "pista a {t} °C (indicada por el piloto), cerca de la tuya",
+        "porVerificar": "Todavía no comprobado con las reglas del juego."
       }
     },
     "nav": {

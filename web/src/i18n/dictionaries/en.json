@@ -378,7 +378,9 @@
         "vazio": "No setups from other drivers in the library for this track, car and conditions yet.",
         "semCondicao": "This session has no track conditions (dry or wet), so your engineer doesn't recommend a setup from the library.",
         "verBiblioteca": "Open the setup library",
-        "nota": "Lap times and temperatures come from each driver's app and aren't verified yet. Try the setup in practice before using it in a race."
+        "nota": "Lap times and temperatures come from each driver's app and aren't verified yet. Try the setup in practice before using it in a race.",
+        "motivoTemperaturaPiloto": "track at {t} °C (entered by the driver), close to yours",
+        "porVerificar": "Not yet checked against the game's rules."
       }
     },
     "nav": {

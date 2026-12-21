@@ -116,7 +116,7 @@ export default async function Biblioteca({ params, searchParams }: PageProps<"/[
       {nivel && <p className="text-sm text-texto-3">{t.meuNivelNota.replace("{nivel}", niveis[nivel] ?? nivel)}</p>}
       {semNivel === "sem-conta" && (
         <p role="status" className="border-l-4 border-cobre p-3">
-          {t.meuNivelSemConta} <Link href={`/${lang}/entrar?seguinte=${encodeURIComponent(`/${lang}/biblioteca?nivel=meu`)}`} className="underline">{t.meuNivelEntrar}</Link>
+          {t.meuNivelSemConta} <Link href={`/${lang}/entrar?seguinte=${encodeURIComponent(`/${lang}/biblioteca`)}`} className="underline">{t.meuNivelEntrar}</Link>
         </p>
       )}
       {semNivel === "sem-licenca" && <p role="status" className="border-l-4 border-cobre p-3">{t.meuNivelSemLicenca}</p>}

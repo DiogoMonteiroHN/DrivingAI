@@ -36,6 +36,9 @@ test("condição e tipo sugeridos pela sessão", () => {
   assert.equal(condicaoDaSessao({ inicio: "chuva-forte" }), "chuva-forte");
   assert.equal(condicaoDaSessao({ condicao: "chuva-fraca", inicio: "seco" }), "chuva-fraca");
   assert.equal(condicaoDaSessao({ inicio: "desconhecida" }), null);
+  // Igual a condicao_publica (SQL): vazia cai para o início, sem maiúsculas.
+  assert.equal(condicaoDaSessao({ condicao: "", inicio: "seco" }), "seco");
+  assert.equal(condicaoDaSessao({ condicao: "Chuva-Fraca" }), "chuva-fraca");
   assert.equal(condicaoDaSessao(null), null);
   assert.equal(condicaoDaSessao([1]), null);
   assert.equal(tipoDaSessao("qualificacao"), "qualificacao");

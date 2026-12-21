@@ -10,12 +10,12 @@ type Supabase = NonNullable<Awaited<ReturnType<typeof exigirConta>>>["supabase"]
 type Recomendado = {
   id: string; autor: string; temperatura_pista: number | null; temperatura_origem: string | null;
   tempo_ms: number | null; avaliacao_media: number | string; avaliacoes: number;
-  autor_licenca: string | null; mesmo_nivel: boolean; temperatura_perto: boolean;
+  autor_licenca: string | null; mesmo_nivel: boolean; temperatura_perto: boolean; estado_regras: string | null;
 };
 
 export type TextosRecomendado = {
   titulo: string; texto: string; recomendado: string; alternativa: string; porque: string;
-  motivoBase: string; motivoNivel: string; motivoTemperatura: string; motivoAvaliacao: string; motivoAvaliacao1: string;
+  motivoBase: string; motivoNivel: string; motivoTemperatura: string; motivoTemperaturaPiloto: string; porVerificar: string; motivoAvaliacao: string; motivoAvaliacao1: string;
   vazio: string; semCondicao: string; verBiblioteca: string; nota: string;
 };
 
@@ -46,7 +46,8 @@ export async function SetupRecomendado({ supabase, sessao, jogo, pista, condicoe
             const n = nivel(r.autor_licenca);
             if (r.mesmo_nivel && n) motivos.push(t.motivoNivel.replace("{nivel}", n));
             if (r.temperatura_perto && r.temperatura_pista !== null) {
-              motivos.push(t.motivoTemperatura.replace("{t}", String(r.temperatura_pista)));
+              const txt = r.temperatura_origem === "piloto" ? t.motivoTemperaturaPiloto : t.motivoTemperatura;
+              motivos.push(txt.replace("{t}", String(r.temperatura_pista)));
             }
             if (r.avaliacoes > 0) {
               const media = Number(r.avaliacao_media).toFixed(1).replace(".", sep);
@@ -62,6 +63,7 @@ export async function SetupRecomendado({ supabase, sessao, jogo, pista, condicoe
                   <span className="font-titulo tabular-nums">{r.tempo_ms ? tempoVolta(r.tempo_ms, sep) : semTempo}</span>
                 </p>
                 <p className="text-texto-2">{t.porque} {motivos.join(" · ")}</p>
+                {r.estado_regras === "por_verificar" && <p className="text-sm text-texto-3">{t.porVerificar}</p>}
                 <Link href={`/${lang}/biblioteca/${r.id}`} className="inline-flex min-h-11 items-center underline">{ver}</Link>
               </li>
             );
