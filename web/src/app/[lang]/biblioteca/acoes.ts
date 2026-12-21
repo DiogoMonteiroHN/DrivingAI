@@ -59,6 +59,8 @@ export async function partilharSetup(dados: FormData): Promise<void> {
     const outro = await jaPartilhado();
     if (outro) redirect(`/${lang}/biblioteca/${outro}`);
   }
+  // Recusado pelas regras do jogo (código próprio SR001: parâmetro que o jogo não tem, …).
+  if (error?.code === "SR001") redirect(`${volta}?erro=regras#partilhar`);
   if (error || !novo) redirect(`${volta}?erro=partilhar#partilhar`);
   redirect(`/${lang}/biblioteca/${novo.id}?partilhado=1`);
 }

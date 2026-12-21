@@ -37,7 +37,7 @@ type Sessao = {
   id: string; created_at: string; jogo: string; pista: string; tipo_sessao: string; condicoes: unknown; laps: Volta[];
 };
 
-const JOGOS: Record<string, string> = { "f1-25": "F1 25", iracing: "iRacing" };
+const JOGOS: Record<string, string> = { "f1-25": "F1 25", iracing: "iRacing", acc: "ACC" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // O debrief chama a IA numa server action desta página: até 60 s (pedido e uma repetição).
@@ -159,7 +159,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
           melhor={nMelhor}
           condicao={condicaoDaSessao(s.condicoes)}
           tipo={tipoDaSessao(s.tipo_sessao)}
-          erro={q.erro === "partilhar"}
+          erro={q.erro === "partilhar" || q.erro === "regras" ? q.erro : null}
           t={d.biblioteca.partilhar}
           condicoes={d.conta.progresso.condicoes as Record<string, string>}
           tipos={d.biblioteca.tipos as Record<string, string>}

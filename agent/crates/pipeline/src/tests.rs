@@ -1378,6 +1378,11 @@ fn other_games_use_the_ids_of_the_source() {
         "licença só no F1 25: sem contagens inventadas"
     );
     assert_eq!(Game::IRacing.id(), "iracing");
+    assert_eq!(
+        Game::Acc.id(),
+        "acc",
+        "o mesmo id que a base de dados aceita"
+    );
 }
 
 /// Pacotes de movimento e de voltas com o piloto (carro 0) a 50 m/s para +x e outro carro

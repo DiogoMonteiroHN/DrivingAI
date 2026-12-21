@@ -855,7 +855,9 @@
       "mudarParaEquipa": "Para passar ao plano Equipe, cancele primeiro o Pro (ele fica ativo até o fim do período) e depois assine o Equipe.",
       "semPrecos": "Este plano ainda não tem preço definido.",
       "pelaEquipa": "Você tem as funções do Pro pela equipe {equipa}, enquanto o plano Equipe de {dono} estiver ativo. Você não precisa assinar.",
-      "avisoDuplo": "Você já paga o Pro. Com sua vaga na equipe você não precisa dele: pode cancelá-lo em \"Gerenciar assinatura\", sem perder nada até o fim do período."
+      "avisoDuplo": "Você já paga o Pro. Com sua vaga na equipe você não precisa dele: pode cancelá-lo em \"Gerenciar assinatura\", sem perder nada até o fim do período.",
+      "beta": "Beta",
+      "pelaBeta": "Você está no beta fechado: tem as funções do Pro sem pagar até {data}. Não precisa assinar."
     },
     "duelo": {
       "titulo": "Duelo curva a curva",
@@ -1007,6 +1009,60 @@
         "planoInativo": "O plano Equipe do dono não está ativo: por enquanto não é possível entrar nesta equipe."
       },
       "semPlano": "Para criar uma equipe você precisa do plano Equipe: assine em Meu plano."
+    },
+    "beta": {
+      "titulo": "Beta fechado",
+      "intro": "Estamos escolhendo um grupo pequeno de pilotos para experimentar o LapsMate antes do lançamento. Quem for aceito tem as funções do Pro sem pagar durante o beta e pode deixar feedback aqui.",
+      "inscrever": "Quero participar",
+      "jogos": "Em quais jogos você corre?",
+      "motivo": "Por que você quer entrar? (opcional)",
+      "motivoAjuda": "Até 500 caracteres. Não escreva dados pessoais.",
+      "consentimento": "Aceito que o LapsMate guarde esta inscrição (jogos e o texto acima) para escolher os pilotos do beta, e o feedback que eu enviar para melhorar o produto. Posso sair a qualquer momento: a inscrição e o feedback são apagados.",
+      "enviarInscricao": "Enviar inscrição",
+      "aMinha": "Minha inscrição",
+      "estados": {
+        "pendente": "Aguardando decisão",
+        "ativo": "No beta",
+        "recusado": "Não foi desta vez",
+        "terminado": "Beta encerrado"
+      },
+      "explica": {
+        "pendente": "Recebemos sua inscrição. Quando decidirmos, avisaremos no sino do painel e aqui.",
+        "ativo": "Você tem as funções do Pro sem pagar. Conte para a gente o que funciona e o que não funciona.",
+        "recusado": "Desta vez você não entrou. Obrigado pelo interesse.",
+        "terminado": "Sua participação no beta terminou. Obrigado pela ajuda."
+      },
+      "ate": "até {data}",
+      "inscritoEm": "Inscrição de {data}",
+      "sairConfirmo": "Quero sair do beta e apagar minha inscrição e meu feedback.",
+      "sair": "Sair do beta",
+      "feedback": "Feedback",
+      "feedbackIntro": "O que ajudou, o que falhou, o que falta. Lemos tudo. Não escreva dados pessoais.",
+      "area": "Sobre o quê?",
+      "escolher": "Escolher…",
+      "areas": {
+        "app": "App no PC",
+        "engenheiro": "Engenheiro de corrida",
+        "site": "Site",
+        "voz": "Voz",
+        "outro": "Outro"
+      },
+      "texto": "Seu feedback",
+      "textoAjuda": "Até 2000 caracteres. Até 10 por dia.",
+      "enviarFeedback": "Enviar feedback",
+      "oks": {
+        "inscrito": "Inscrição salva.",
+        "saiu": "Você saiu do beta e a inscrição foi apagada.",
+        "feedback": "Obrigado! Recebemos seu feedback."
+      },
+      "erros": {
+        "geral": "Não foi possível concluir. Tente de novo.",
+        "inscricao": "Escolha pelo menos um jogo e aceite a condição para se inscrever.",
+        "confirmar": "Confirme que quer sair.",
+        "feedback": "Escolha o tema e escreva o feedback (até 2000 caracteres).",
+        "fora": "Só quem está no beta pode enviar feedback.",
+        "muitos": "Você já enviou 10 hoje. Volte amanhã."
+      }
     }
   },
   "painel": {
@@ -1066,7 +1122,9 @@
       "plano": "Meu plano",
       "duelo": "Duelo",
       "estilo": "Meu estilo",
-      "minhaEquipa": "Gerenciar a equipe"
+      "minhaEquipa": "Gerenciar a equipe",
+      "beta": "Beta fechado",
+      "betaAdmin": "Beta"
     },
     "planos": {
       "gratis": "Plano grátis",
@@ -1079,7 +1137,10 @@
     "avisosTipos": {
       "licenca_nivel": "Você subiu para o nível {nivel}.",
       "pc_ligado": "Um PC novo foi conectado à sua conta.",
-      "equipa_entrou": "{nome} entrou na sua equipe."
+      "equipa_entrou": "{nome} entrou na sua equipe.",
+      "beta_decisao": "Você entrou no beta fechado: tem as funções do Pro sem pagar. Veja até quando em Meu plano.",
+      "beta_recusado": "Desta vez você não entrou no beta fechado. Obrigado pelo interesse.",
+      "beta_terminado": "Sua participação no beta fechado terminou. Obrigado pela ajuda."
     },
     "novo": "Novo"
   },
@@ -1109,6 +1170,12 @@
     "tempo": "Tempo",
     "avaliacao": "Avaliação",
     "copias": "Cópias",
+    "verificacao": {
+      "regras": "Valores conferidos com os limites do jogo.",
+      "sem_limites": "Parâmetros conferidos com as regras do jogo; os limites dos valores ainda não foram medidos.",
+      "por_verificar": "Ainda não conferido com as regras do jogo.",
+      "fora_das_regras": "Os valores não batem mais com as regras atuais do jogo (mudaram depois de ser compartilhado)."
+    },
     "semTempo": "sem volta vinculada",
     "ver": "Ver o setup",
     "tipos": {
@@ -1179,6 +1246,7 @@
       "escolher": "Escolher…",
       "botao": "Compartilhar",
       "erro": "Não foi possível compartilhar o setup. Confirme que a volta é válida e tente de novo.",
+      "erroRegras": "Este setup não foi compartilhado: tem valores que não batem com as regras do jogo (por exemplo, um parâmetro que o jogo não tem).",
       "jaPartilhado": "Volta {n}: já está na biblioteca.",
       "ver": "Ver o setup",
       "privacidade": "Aparece com seu nome público, sem a data nem outros dados da sua conta. Você pode removê-lo quando quiser."

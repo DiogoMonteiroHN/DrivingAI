@@ -981,10 +981,19 @@ dependencies = [
 name = "drivingai-syscheck"
 version = "0.1.0"
 dependencies = [
+ "drivingai-telemetry-acc",
  "drivingai-telemetry-f1",
  "drivingai-telemetry-iracing",
  "sysinfo",
  "winreg",
+]
+
+[[package]]
+name = "drivingai-telemetry-acc"
+version = "0.1.0"
+dependencies = [
+ "drivingai-shm",
+ "drivingai-telemetry-f1",
 ]
 
 [[package]]
@@ -2245,6 +2254,7 @@ dependencies = [
  "drivingai-pipeline",
  "drivingai-recording",
  "drivingai-syscheck",
+ "drivingai-telemetry-acc",
  "drivingai-telemetry-f1",
  "drivingai-telemetry-iracing",
  "drivingai-tts",

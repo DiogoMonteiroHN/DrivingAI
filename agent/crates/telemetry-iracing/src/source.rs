@@ -12,18 +12,7 @@ use crate::irsdk::{Error, HEADER_SIZE, Header, Snapshot};
 use crate::session_info::SessionInfo;
 use crate::translate::{Identity, Translator};
 
-/// Estado da ligação ao iRacing (para a app e a verificação do PC).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SourceState {
-    /// O iRacing não está aberto (ou não é Windows).
-    Closed,
-    /// O iRacing está aberto mas não há carro em pista nem dados (menu, a carregar).
-    Waiting,
-    /// A chegar dados.
-    Live,
-    /// A memória existe mas não se percebe (outra versão do SDK).
-    Unsupported,
-}
+pub use drivingai_shm::SourceState;
 
 /// O que saiu de uma leitura.
 #[derive(Debug, Default)]
