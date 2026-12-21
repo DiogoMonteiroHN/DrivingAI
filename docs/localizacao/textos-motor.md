@@ -118,6 +118,20 @@ e `{os_pneus}` o mesmo com artigo (tabelas acima); `{n}` voltas; `{d}` com uma c
 Em es/en junta-se "de desgaste"/"worn" a {p} para não soar a percentagem solta; em pt fica como
 o A9 escreveu (o contexto "gastaram" já o diz).
 
+## Briefing do desafio semanal (`agent/crates/engineer/src/weekly.rs`, passo 4.9)
+
+Dito parado na garagem ou nas boxes, pela voz da conversa. `{tempo}` e `{lider}` como em "Tempo de volta dito".
+
+| Uso | pt-PT | pt-BR | es-ES | en-GB |
+|---|---|---|---|---|
+| não entrou no desafio | Esta pista é a do desafio da semana. Entra no desafio no painel para as tuas voltas contarem. | Esta pista é a do desafio da semana. Entre no desafio no painel para suas voltas contarem. | Este circuito es el del desafío de la semana. Únete al desafío en el panel para que tus vueltas cuenten. | This is the weekly challenge track. Join the challenge in the dashboard so your laps count. |
+| em primeiro | Desafio da semana: estás em primeiro, com {tempo}. Defende o lugar. | Desafio da semana: você está em primeiro, com {tempo}. Defenda a posição. | Desafío de la semana: vas primero, con {tempo}. Defiende la posición. | Weekly challenge: you're first, with {tempo}. Defend it. |
+| noutro lugar | Desafio da semana: estás no lugar {p} de {total}, com {tempo}. O primeiro tem {lider}. | Desafio da semana: você está no lugar {p} de {total}, com {tempo}. O primeiro tem {lider}. | Desafío de la semana: vas en el puesto {p} de {total}, con {tempo}. El primero tiene {lider}. | Weekly challenge: you're in position {p} of {total}, with {tempo}. The leader has {lider}. |
+| sem volta, com primeiro | Desafio da semana: ainda não tens volta. O primeiro tem {lider}. | Desafio da semana: você ainda não tem volta. O primeiro tem {lider}. | Desafío de la semana: aún no tienes vuelta. El primero tiene {lider}. | Weekly challenge: you don't have a lap yet. The leader has {lider}. |
+| ninguém tem volta | Desafio da semana: ainda ninguém tem volta. Podes ser o primeiro. | Desafio da semana: ninguém tem volta ainda. Você pode ser o primeiro. | Desafío de la semana: todavía nadie tiene vuelta. Puedes ser el primero. | Weekly challenge: nobody has a lap yet. You could be the first. |
+
+Sem ordinais falados ("3.º"): a voz podia lê-los mal; por isso "no lugar {p} de {total}".
+
 ## Tempo de volta dito (`{tempo}`)
 
 `{s}` segundos com milésimos ("23,456" / "23.456"), `{min}` minutos.

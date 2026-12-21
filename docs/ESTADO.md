@@ -30,13 +30,21 @@
       - cada ronda fecha e guarda o resultado e os pontos das seleções;
       - mais apertado do que o §4.21: quem muda de país a meio da época deixa de pontuar;
       - a morada continua a ser só declarada;
+    - campeonatos por região (4.8, no `main` (#355); migração `20261220028000_campeonatos_regiao` aplicada pela coordenadora em 21/12 e conferida: 11 funções com md5 iguais ao ficheiro, 99 regiões, grants como desenhados; decisões da Conta A, as mais conservadoras):
+      - a região da morada é texto livre: só conta se bater com a lista oficial `regioes` (18 distritos e 2 regiões autónomas de PT, 50 províncias de ES com Ceuta e Melilla, 26 estados e o DF do BR), sem maiúsculas, acentos nem "distrito de"; outros países em preparação;
+      - o Super Admin cria o regional como os outros (um país e uma região da lista) e vê quantos pilotos há por região (só contagens; "menos de 5" não mostra o número);
+      - entrar num regional é o consentimento explícito para aparecer com o nome público, o país e, pelo campeonato, a região; nos campeonatos nacionais ninguém aparece por região;
+      - a região fica guardada ao entrar, como o país: quem muda a morada para outra região não pontua nas rondas abertas e não volta com outra região;
+      - com menos de 5 participantes num regional (contam só os que têm a morada ainda na região), cada um só vê a sua linha (e o total), e a classificação das seleções vem vazia;
+      - ⚠️ a morada é só declarada: quem mantiver uma região falsa, ou tiver várias contas, conta para os 5 (o mesmo limite que já existe no país);
+      - ⚠️ o site ainda não tem onde mudar a morada depois do registo: quem escreveu a região de forma que não bate (ou a deixou vazia) não entra em regionais. Depende do "Corrigir o perfil" (sessão A11, ramo `passo/exportar-corrigir`), que inclui a morada com a mesma validação do registo;
+      - mudou 5 funções da `009100` com a mesma assinatura e as mesmas permissões (`entrar_campeonato`, `campeonato_elegiveis`, `classificacao_campeonato`, `resultado_ronda_campeonato`, `classificacao_campeonato_paises`); a coordenadora guardou as 4 primeiras antes (21/12; a reposição é o próprio ficheiro `009100`); a quinta veio da revisão independente;
     - avaliação: pedida a todos 30 dias depois da primeira sessão; "agora não" adia 3 dias; negativas contam na média; sem vantagens;
       - os números de melhoria são calculados pela base de dados, mas não estão verificados (vêm das voltas da app; apagar voltas antigas pode aumentar a melhoria até 10 %; acima de 10 % não se mostram);
       - mostrar no site é uma caixa à parte, só com o nome público, e pode sempre ser retirada;
   - **Em preparação:**
     - briefing por voz antes do desafio;
     - prémios;
-    - campeonatos por região;
     - ~~o ecrã da avaliação na app do Windows~~ feito no ramo `passo/4.10-app` (21/12): cartão na janela com [Avaliar no site] [Agora não] (`avaliacao_por_pedir`/`adiar_avaliacao`); avalia-se no site. Textos só em PT-PT: noutras línguas o cartão não aparece até a coordenadora traduzir `avaliacao.*` em `docs/localizacao/textos-app.md`.
     - ~~publicar avaliações no site~~ feito no ramo `passo/4.10-app-publicar` (21/12): página `/[lang]/avaliacoes` (rodapé), só com a autorização à parte e depois de o Super Admin a publicar em Super Admin → Avaliações → "Para o site" (a revisão fica presa à versão e ao nome público: qualquer mudança volta a "por rever"; tirar a autorização tira-a logo); média de todas as avaliações; Política de Privacidade nas 4 línguas (com "[A CONFIRMAR com o jurista]"). Migração `20261220027000_avaliacoes_no_site` (não muda funções existentes). Recusar esconde a avaliação inteira (não há "publicar sem números"); a decidir se for preciso.
   - **Por verificar:** as páginas no browser com dados reais e o PNG do cartão do desafio.
@@ -109,6 +117,13 @@
   3. No GitHub: Settings → Secrets and variables → Actions → New repository secret. Criar `TAURI_SIGNING_PRIVATE_KEY`, com o **conteúdo** do `lapsmate.key`, e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, com a palavra-passe.
   4. Copiar o conteúdo do `lapsmate.key.pub` (a chave pública, que pode ser vista por todos) e mandá-lo ao Claude, ou colá-lo em `plugins.updater.pubkey` no `agent/app/tauri.conf.json` num PR. Só as apps compiladas depois disso procuram atualizações. Até lá, a janela diz "Atualizações automáticas por configurar".
 - **Por verificar:** ainda não houve nenhum release (não há chave): o caminho todo (release → aviso → instalar → reiniciar) não foi testado. Testar no PC com duas versões, por exemplo 0.1.0 instalada e 0.1.1 publicada. O instalador ainda não tem assinatura de código (certificado para o SmartScreen): é outra coisa, que continua pendente.
+
+## 3.11 saídas de pista no cansaço (Conta A, sessão A9, 21/12; decisões do Claude, o Diogo pode mudar)
+- **No `main` (#351):** o engenheiro sugere uma pausa ("Nas últimas voltas estás a sair mais vezes da pista. Que tal cinco minutos de pausa e água?", gravada nas 4 línguas no #345: `fatigue.off_track` + `fatigue.break`) quando, nas últimas 5 voltas, há pelo menos 3 com saída de pista e 2 a mais do que o ritmo das até 10 voltas antes, na mesma condição. Saída = volta invalidada pelo jogo ou aviso de limites de pista (`m_cornerCuttingWarnings`) novo nessa volta; voltas de boxes e com flashbacks não contam. Nunca em corrida nem nos modos corrida/ataque/defesa.
+- **Decisões:** ordem no cansaço = tempos a variar (com número) → saídas de pista → irregularidade sem número; a pausa de 10 voltas entre sugestões conta só voltas válidas (a sair da pista, o silêncio pode durar mais).
+- **Correção de passagem (já existia no `main`):** um flashback que não apagava voltas apagava a pausa de 10 voltas e a sugestão de cansaço repetia-se na volta seguinte; agora não (teste no pipeline).
+- **CI do Windows (#351):** os testes `tests::windows_reads_the_video_adapters` e `tests::full_run_is_quick_and_has_every_point` do `syscheck` falharam uma vez por tempo no runner (a consulta às placas demorou ~31 s, limite 17 s) e passaram ao repetir o job: candidatos a instáveis; não foram mudados.
+- **⚠️ Por verificar no F1 25 real:** se o jogo repõe `m_cornerCuttingWarnings` num flashback; se cortar a última curva invalida também a volta seguinte (uma saída contaria duas voltas); o atraso do tempo oficial no fecho da volta (um aviso nos primeiros metros da volta seguinte pode contar na anterior); afinar os limites com sessões reais.
 
 ## 3.13 combustível e desgaste · 3.4 programa de pneus e combustível (Conta A, sessão A9, 21/12; decisões do Claude, o Diogo pode mudar)
 - **3.13 no `main` (#311):** o plano de corrida na grelha diz também os pneus da partida ("Partimos com médios novos."), até onde chegam ao ritmo de desgaste medido nos treinos/qualificação dessa pista (≥3 voltas medidas com esse composto: volta ideal da janela, fim da corrida ou a volta dos 100 %) e se o combustível chega (depósito na grelha ÷ consumo por volta medido nos mesmos treinos − voltas). Textos nas 4 línguas em `docs/localizacao/textos-motor.md` (#300, #309). Usa o leitor dos pacotes 7/10 do #299. O aprendido fica em memória enquanto a app está aberta (não vai para a cloud).

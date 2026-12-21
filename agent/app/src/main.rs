@@ -11,6 +11,7 @@ mod atualizacoes;
 mod avaliacao;
 mod clips;
 mod conta;
+mod desafio_semanal;
 mod desafios;
 mod duelo;
 mod preferencias;

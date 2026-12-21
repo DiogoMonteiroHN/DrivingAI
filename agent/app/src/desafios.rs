@@ -51,6 +51,8 @@ struct Estado {
     feita: Option<u32>,
     /// Os desafios lidos, de que conta e quando.
     lidos: Option<(String, Instant, Vec<Desafio>)>,
+    /// O briefing do desafio semanal (4.9), depois deste e antes do programa do dia.
+    semanal: crate::desafio_semanal::Estado,
 }
 
 fn passo(
@@ -64,7 +66,18 @@ fn passo(
         return;
     };
     if estado.feita == Some(sessao) {
-        // Depois do desafio (dito ou não), o programa do dia (3.4), também com a voz calada.
+        // Depois do desafio da pista (dito ou não), o desafio semanal (4.9) e depois o
+        // programa do dia (3.4), um de cada vez, também com a voz calada.
+        if !crate::desafio_semanal::semanal(
+            cfg,
+            conta,
+            agent,
+            log,
+            &mut estado.semanal,
+            (sessao, pista, condicao),
+        ) {
+            return;
+        }
         programa_do_dia(cfg, conta, agent, log, estado, sessao);
         return;
     }

@@ -81,6 +81,33 @@ pub fn fatigue_call(laps: &[&Lap]) -> Option<String> {
     })
 }
 
+/// Saídas de pista (3.11): as gravações `fatigue.off_track` + `fatigue.break`.
+pub const OFF_TRACK: &str =
+    "Nas últimas voltas estás a sair mais vezes da pista. Que tal 5 minutos de pausa e água?";
+
+/// Voltas com saída de pista que tem de haver nas últimas [`RECENT`].
+pub const MIN_OFF_TRACK: usize = 3;
+/// Quantas voltas com saída a mais do que o esperado pelo ritmo de antes.
+pub const OFF_TRACK_MORE: f64 = 2.0;
+
+/// A frase das saídas de pista, ou `None`. `off_track` diz, por ordem, se cada volta (sem
+/// boxes nem flashbacks, válida ou não) teve uma saída de pista: volta invalidada pelo jogo ou
+/// um aviso de limites de pista nela. Compara as últimas [`RECENT`] com as até [`RECENT`] * 2
+/// anteriores (pelo menos [`MIN_BEFORE`]): têm de ser pelo menos [`MIN_OFF_TRACK`] e
+/// [`OFF_TRACK_MORE`] a mais do que as que o ritmo de antes daria em [`RECENT`] voltas. Quem
+/// sempre sai muito (a aprender a pista) não ouve isto: não subiu face ao início.
+pub fn off_track_call(off_track: &[bool]) -> Option<&'static str> {
+    if off_track.len() < RECENT + MIN_BEFORE {
+        return None;
+    }
+    let (before, recent) = off_track.split_at(off_track.len() - RECENT);
+    let before = &before[before.len().saturating_sub(RECENT * 2)..];
+    let n = |w: &[bool]| w.iter().filter(|&&x| x).count();
+    let esperado = n(before) as f64 / before.len() as f64 * RECENT as f64;
+    let agora = n(recent);
+    (agora >= MIN_OFF_TRACK && agora as f64 >= esperado + OFF_TRACK_MORE).then_some(OFF_TRACK)
+}
+
 /// A frase sem número: são as gravações `fatigue.irregular` + `fatigue.break`.
 pub const IRREGULAR: &str =
     "As últimas voltas estão mais irregulares. Que tal 5 minutos de pausa e água?";
@@ -514,5 +541,23 @@ mod tests {
         let l = laps(&[89_000, 89_000, 89_000]);
         let r: Vec<&Lap> = l.iter().collect();
         assert!(!in_rhythm(&r));
+    }
+
+    #[test]
+    fn more_off_track_laps_than_at_the_start() {
+        use super::{OFF_TRACK, off_track_call};
+        let v = |s: &str| s.chars().map(|c| c == 'x').collect::<Vec<bool>>();
+        // 10 voltas limpas e 3 saídas nas 5 últimas: diz-se.
+        assert_eq!(off_track_call(&v("..........x.x.x")), Some(OFF_TRACK));
+        // Poucas voltas antes: nada.
+        assert_eq!(off_track_call(&v("....xx.x.")), None);
+        // Só 2 nas últimas: nada.
+        assert_eq!(off_track_call(&v("..........x..x.")), None);
+        // Sempre a sair (a aprender a pista): 4 em 10 antes → 2 esperadas; 3 não chega.
+        assert_eq!(off_track_call(&v(".x.x.x.x..x.x.x")), None);
+        // ... mas 5 em 5 sim (2 + 2 ≤ 5).
+        assert_eq!(off_track_call(&v(".x.x.x.x..xxxxx")), Some(OFF_TRACK));
+        // Só contam as 10 antes das últimas 5 (as do início da sessão já não).
+        assert_eq!(off_track_call(&v("xxxxx..........x.x.x")), Some(OFF_TRACK));
     }
 }
