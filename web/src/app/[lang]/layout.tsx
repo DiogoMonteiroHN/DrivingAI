@@ -55,7 +55,7 @@ export default async function LangLayout({ children, params }: LayoutProps<"/[la
   // Pixels (4.2): só com ids configurados; o banner até haver escolha; os scripts só depois
   // de aceitar.
   const ids = idsDoAmbiente();
-  const escolha = temPixeis(ids) ? lerConsentimento(jar.get(COOKIE_CONSENTIMENTO)?.value) : null;
+  const escolha = temPixeis(ids) ? lerConsentimento(jar.get(COOKIE_CONSENTIMENTO)?.value, ids) : null;
   const nonce = (await headers()).get("x-nonce") ?? "";
   const tc = temPixeis(ids) && escolha === null ? (await getDictionary(lang)).cookies : null;
   return (

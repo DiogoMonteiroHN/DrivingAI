@@ -21,7 +21,7 @@ export default async function Pagina({ params }: PageProps<"/[lang]/cookies">) {
   const d = await getDictionary(lang);
   // Mudar a escolha a qualquer momento (só quando há pixels configurados).
   const ids = idsDoAmbiente();
-  const escolha = temPixeis(ids) ? lerConsentimento((await cookies()).get(COOKIE_CONSENTIMENTO)?.value) : null;
+  const escolha = temPixeis(ids) ? lerConsentimento((await cookies()).get(COOKIE_CONSENTIMENTO)?.value, ids) : null;
   const t = d.cookies;
   const botao = "min-h-11 cursor-pointer rounded-lg border border-linha-forte bg-fundo px-4 font-semibold";
   const extra = temPixeis(ids) && (

@@ -3,7 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
-import { caminhoSeguro, COOKIE_CONSENTIMENTO, cookiesDosPixeis, VALIDADE_CONSENTIMENTO_S, valorConsentimento } from "@/lib/consentimento";
+import { caminhoSeguro, COOKIE_CONSENTIMENTO, cookiesDosPixeis, idsDoAmbiente, VALIDADE_CONSENTIMENTO_S, valorConsentimento } from "@/lib/consentimento";
 
 /** Guarda a escolha sobre os pixels (aceitar ou recusar, com o mesmo peso). Ao recusar, apaga
  *  os cookies que os pixels possam ter deixado neste domínio. */
@@ -14,7 +14,7 @@ export async function escolherCookies(dados: FormData): Promise<void> {
   const voltar = caminhoSeguro(lang, dados.get("voltar"));
   if (e !== "aceito" && e !== "recusado") redirect(voltar);
   const jar = await cookies();
-  jar.set(COOKIE_CONSENTIMENTO, valorConsentimento(e), {
+  jar.set(COOKIE_CONSENTIMENTO, valorConsentimento(e, idsDoAmbiente()), {
     path: "/", maxAge: VALIDADE_CONSENTIMENTO_S, sameSite: "lax", secure: process.env.NODE_ENV === "production", httpOnly: true,
   });
   if (e === "recusado") {
