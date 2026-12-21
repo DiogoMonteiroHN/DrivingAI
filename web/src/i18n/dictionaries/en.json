@@ -643,10 +643,10 @@
         "texto": "Cards to share whenever you like, with your invite link and QR code. Only you see them here; nothing is made public.",
         "nenhum": "No achievements yet. Move up a licence level, complete a training programme or win a championship round.",
         "erro": "Couldn't load your achievements.",
-        "licenca": "You reached the {nivel} level",
+        "licenca": "You reached {nivel} level",
         "programa": "You completed the \"{programa}\" programme at {pista}",
         "ronda": "1st in round {numero} of {campeonato} ({pista})",
-        "cartaoLicenca": "I reached the level",
+        "cartaoLicenca": "I reached level",
         "cartaoPrograma": "I completed the programme",
         "cartaoRonda": "1st in round {numero}"
       }
