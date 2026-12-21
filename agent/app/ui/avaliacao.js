@@ -23,25 +23,32 @@
   function mostrar() { cartao.hidden = !(pedir && !aberta && traduzido()); }
   function falhou() { erro.textContent = TEXTOS[lingua()]["avaliacao.erro"]; erro.hidden = false; }
   function refresh() {
+    // Numa língua sem textos não se mostra: nem se pergunta à conta.
+    if (!traduzido()) return;
     invoke("avaliacao_pedir").then(function (v) { pedir = v === true; mostrar(); }).catch(function () {});
   }
   avaliar.addEventListener("click", function () {
     erro.hidden = true;
+    avaliar.disabled = true;
     invoke("avaliacao_abrir", { lingua: lingua() })
       .then(function () { aberta = true; mostrar(); })
-      .catch(falhou);
+      .catch(falhou)
+      .then(function () { avaliar.disabled = false; });
   });
   depois.addEventListener("click", function () {
     erro.hidden = true;
     depois.disabled = true;
     invoke("avaliacao_adiar")
+      // Também se false (sem conta ou perfil): esconde-se na mesma.
       .then(function () { pedir = false; mostrar(); })
       .catch(falhou)
       .then(function () { depois.disabled = false; });
   });
   // A língua pode mudar na janela: volta a ver se há textos nessa língua.
-  new MutationObserver(mostrar).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
-  // A conta liga-se uns segundos depois de a app abrir; depois, de 10 em 10 minutos.
+  new MutationObserver(function () { mostrar(); refresh(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+  // A conta liga-se uns segundos depois de a app abrir (outra vez ao minuto, se a renovação
+  // do token demorar); depois, de 10 em 10 minutos.
   setTimeout(refresh, 10000);
+  setTimeout(refresh, 60000);
   setInterval(refresh, 10 * 60 * 1000);
 })();
