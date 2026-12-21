@@ -652,7 +652,9 @@
           "aprende": "Como te adaptas a pouca aderência."
         }
       },
-      "nota": "Contam as tuas últimas 100 sessões com voltas enviadas pela app (um programa feito numa sessão mais antiga volta a ficar por fazer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída das boxes não contam. A volta ideal é a da grelha de microssetores da sessão. Os programas \"em preparação\" ainda não podem ser verificados com os dados das sessões. A travagem, o setup A/B e a chuva só se podem verificar quando a app envia os pontos de travagem, o setup ou o consumo de cada volta (o consumo, hoje, só no F1 25)."
+      "nota": "Contam as tuas últimas 100 sessões com voltas enviadas pela app (um programa feito numa sessão mais antiga volta a ficar por fazer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída das boxes não contam. A volta ideal é a da grelha de microssetores da sessão. Os programas \"em preparação\" ainda não podem ser verificados com os dados das sessões. A travagem, o setup A/B e a chuva só se podem verificar quando a app envia os pontos de travagem, o setup ou o consumo de cada volta (o consumo, hoje, só no F1 25).",
+      "pontosDados": "Deu {n} pontos à tua licença.",
+      "notaPontos": "Cada programa dá {n} pontos para a licença, uma só vez: fazê-lo outra vez não dá mais. Os pontos entram quando a app envia o fim de uma sessão (normalmente, a mesma em que o fizeste) e ficam, mesmo que o programa volte a ficar por fazer."
     },
     "aceitarTermos": {
       "titulo": "Termos e Privacidade",

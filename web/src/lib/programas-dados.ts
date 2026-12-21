@@ -41,3 +41,19 @@ export async function programasDaBase(supabase: Cliente): Promise<Estado[]> {
   const { data, error } = await supabase.rpc("meus_programas_extra");
   return error ? [] : lerProgramasDaBase(data);
 }
+
+/** Os pontos que cada programa já deu à licença (license_events, RLS: só os do próprio). Os
+ *  pontos só os dá o servidor (atribuir_pontos_programas); aqui só se leem. Sem a coluna
+ *  (migração 20261220035000 por aplicar) ou com erro: nenhum (a página não mostra pontos). */
+export async function pontosDosProgramas(supabase: Cliente): Promise<Map<string, number>> {
+  const { data, error } = await supabase
+    .from("license_events")
+    .select("programa, pontos")
+    .eq("tipo", "programa_cumprido");
+  const m = new Map<string, number>();
+  if (error || !Array.isArray(data)) return m;
+  for (const r of data as { programa: unknown; pontos: unknown }[]) {
+    if (typeof r.programa === "string" && typeof r.pontos === "number" && r.pontos > 0) m.set(r.programa, r.pontos);
+  }
+  return m;
+}
