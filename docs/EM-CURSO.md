@@ -28,6 +28,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 6.6 linha do rádio e observações da equipa no ecrã ao vivo na língua da voz (texto do catálogo pelos ids; sem textos novos) — ramo `passo/6.6-radio-equipa-linguas` — 21/12/2026 (pedido da coordenadora; sem migrações; mínimo em `agent/crates/engineer`)
 
 - Auditoria 21/12, seguimento: índices `lap_consumo`/`lap_setups` (migração `20261220024100`) e tirar ao `anon` `config_debrief_servidor`/`limite_link` (site chama-as pelo servidor; migração no intervalo `20261220024200`–`024900` se a coordenadora confirmar) — ramos `passo/indices-apagar-conta` e `passo/servidor-sem-anon` — 21/12/2026 (sessão A9, pedido da coordenadora; mexe em `web/src/lib/debrief-ia.ts`, `web/src/lib/link-entrada.ts`)
+- 5.4 mapa real: traçados OSM (#330) no mapa do Duelo e no ecrã ao vivo, com a posição do carro alinhada por transformação calculada dos dados (ou "a calibrar com voltas reais"); atribuição ODbL — ramo `passo/5.4-mapa-ecra` — 21/12/2026 (pedido da coordenadora; sem migrações; mexe em `agent/crates/live` e no Duelo do site)
 
 ## Conta B (línguas, vozes, marketing)
 
