@@ -157,12 +157,18 @@ mod tests {
         let antes = Instant::now();
         e.falhou();
         let um = e.proxima.unwrap() - antes;
-        assert!(um >= Duration::from_secs(20) && um < Duration::from_secs(21), "{um:?}");
+        assert!(
+            um >= Duration::from_secs(20) && um < Duration::from_secs(21),
+            "{um:?}"
+        );
         for _ in 0..20 {
             e.falhou();
         }
         let teto = e.proxima.unwrap() - Instant::now();
-        assert!(teto <= ESPERA_MAX && teto > ESPERA_MAX - Duration::from_secs(1), "{teto:?}");
+        assert!(
+            teto <= ESPERA_MAX && teto > ESPERA_MAX - Duration::from_secs(1),
+            "{teto:?}"
+        );
         e.feito((1, Condition::default()));
         assert_eq!(e.falhas, 0);
         assert!(e.proxima.is_none());
