@@ -146,11 +146,11 @@ window.LM_TEXTOS = {
  "pt-BR": {
   "app.sub": "Engenheiro de corrida",
   "atualizacao.aInstalar": "Baixando e instalando… o app reinicia sozinho em segundos. Suas configurações e voltas são mantidas.",
-  "atualizacao.adiada": "Versão {versao} disponível: aviso você de novo mais tarde.",
+  "atualizacao.adiada": "Versão {versao} disponível: vou te avisar de novo mais tarde.",
   "atualizacao.agora": "Atualizar agora",
   "atualizacao.emDia": "Você tem a versão mais recente ({versao}).",
   "atualizacao.falhou": "A atualização falhou; você continua na versão que tinha. Tente de novo mais tarde.",
-  "atualizacao.jogo": "Há uma versão nova: aviso você quando parar de jogar.",
+  "atualizacao.jogo": "Há uma versão nova: vou te avisar quando você parar de jogar.",
   "atualizacao.maisTarde": "Mais tarde",
   "atualizacao.nova": "Há uma versão nova do LapsMate: {versao}.",
   "atualizacao.porConfigurar": "Atualizações automáticas ainda não configuradas.",
