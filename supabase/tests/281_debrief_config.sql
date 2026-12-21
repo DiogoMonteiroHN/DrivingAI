@@ -26,12 +26,20 @@ insert into public.profiles (id, nome, apelido, data_nascimento, nome_publico) v
   ('00000000-0000-0000-0000-0000000028b9', 'Admin', 'Z', '1990-01-01', 'admin_29');
 insert into public.super_admins (user_id) values ('00000000-0000-0000-0000-0000000028b9');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000028b9');
-do $$ declare t text; begin
-  t := public.gerar_token_debrief();
+do $$ begin insert into pg_temp.guardado values (public.gerar_token_debrief()); end $$;
+-- Quem tem sessão (mesmo o Super Admin) não lê a configuração: só o servidor, sem sessão
+-- (20261220024200).
+do $$ begin
+  assert pg_temp.sqlstate($q$select public.config_debrief_servidor((select t from pg_temp.guardado))$q$) = '42501', 'com sessão';
+end $$;
+reset role;
+select pg_temp.as_user(null);
+do $$ declare t text := (select t from pg_temp.guardado); begin
   assert public.config_debrief_servidor(t) ->> 'chave' is null, 'sem chave';
   assert public.config_debrief_servidor(t) ->> 'modelo' = 'claude-opus-5-5', 'modelo por omissão';
 end $$;
 reset role;
+delete from pg_temp.guardado;
 insert into auth.users (id) values ('00000000-0000-0000-0000-0000000028b1'), ('00000000-0000-0000-0000-0000000028b2');
 insert into public.profiles (id, nome, apelido, data_nascimento, nome_publico) values
   ('00000000-0000-0000-0000-0000000028b1', 'Admin', 'A', '1990-01-01', 'admin_28'),
