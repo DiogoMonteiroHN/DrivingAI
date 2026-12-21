@@ -353,7 +353,7 @@
       },
       "abrir": {
         "titulo": "Abrir vueltas para estudiar",
-        "texto": "Abre una vuelta para que otros pilotos con sesión iniciada puedan compararla curva a curva con la suya. Va con tu nombre público, la pista, el coche, la condición, el tiempo y la telemetría de esa vuelta (velocidad, pedales, volante y marchas); nunca el reglaje, el combustible, los flashbacks ni las demás vueltas. Puedes cerrarla cuando quieras.",
+        "texto": "Abre una vuelta para que otros pilotos con sesión iniciada puedan compararla curva a curva con la suya. Va con tu nombre público, el circuito, el coche, la condición, el tiempo y la telemetría de esa vuelta (velocidad, pedales, volante y marchas); nunca el reglaje, el combustible, los flashbacks ni las demás vueltas. Puedes cerrarla cuando quieras.",
         "abrir": "Abrir para estudiar",
         "fechar": "Cerrar",
         "aberta": "Abierta",
@@ -1428,7 +1428,7 @@
     "notaTemperatura": "* Temperatura indicada por el piloto. Las demás las envió la app con la sesión; como los tiempos, aún no se verifican.",
     "voltas": {
       "titulo": "Vueltas abiertas para estudiar",
-      "intro": "Vueltas que otros pilotos han abierto para estudiarlas. Compáralas curva a curva con tu mejor vuelta en la misma pista y coche: dónde frenan, la velocidad en el centro de la curva, dónde aceleran y el tiempo en cada curva.",
+      "intro": "Vueltas que otros pilotos han abierto para estudiarlas. Compáralas curva a curva con tu mejor vuelta en el mismo circuito y coche: dónde frenan, la velocidad en el centro de la curva, dónde aceleran y el tiempo en cada curva.",
       "voltarBiblioteca": "Volver a la biblioteca",
       "vazio": "Todavía no hay vueltas abiertas con estos filtros.",
       "comparar": "Comparar con la mía",
@@ -1437,7 +1437,7 @@
       "voltar": "Volver a las vueltas abiertas",
       "naoExiste": "Esta vuelta no existe o ya se ha cerrado.",
       "tituloVolta": "Vuelta de {autor}",
-      "semMinha": "Todavía no tienes una vuelta válida en esta pista y coche, con la telemetría enviada por la app, para comparar.",
+      "semMinha": "Todavía no tienes una vuelta válida en este circuito y coche, con la telemetría enviada por la app, para comparar.",
       "tuMelhor": "Tu mejor vuelta",
       "numeracao": "La numeración de las curvas es la de tu sesión (la misma del mapa). En cada celda, arriba tu medida y abajo la de la vuelta abierta.",
       "numeracaoPropria": "Tu vuelta no tiene medidas por curva: las curvas se han encontrado en la propia vuelta y el mapa no aparece. En cada celda, arriba tu medida y abajo la de la vuelta abierta.",
