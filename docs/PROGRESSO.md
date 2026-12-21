@@ -15,7 +15,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | Fase | Feitos | Progresso |
 |---|---|---|
 | 0 · Planeamento | 6/6 | `██████████` 100% |
-| 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 83% |
+| 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 84% |
 | 2 · Cloud e painel | 4/8 | `█████████░` 94% |
 | 3 · Engenheiro com IA | 0/14 | `████████░░` 82% |
 | 4 · Venda | 0/10 | `███████░░░` 74% |
@@ -26,7 +26,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 - 🔄 **Voz masculina PT-PT (velocidade e volume)** (85%) — Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; toca o som na app; lê Ogg/Opus. Biblioteca PT-PT completa e ativa no main (670/670, #32). PT-BR, ES-ES e EN-GB também completas (670/670 cada, passos 6.3–6.5). As 4 bibliotecas vão no instalador (#276; o CI falha se faltar uma: 1231 frases por língua, instalador de 31 MB). Falta: testar no teu PC (voz ES-ES e EN-GB em pista só com frases gravadas, #206).
 - 🔄 **Botão do volante para falar** (60%) — Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC
-- 🔄 **App Tauri mínima** (80%) — Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo; Reportar problema; CPU/RAM do LapsMate, média de 5 min) + bandeja; fechar esconde; uma só cópia aberta; conta LapsMate (ligar com um código); instalador NSIS no GitHub Actions já ligado à cloud de produção (#109). Falta: atualizações a sério (servidor e chave de assinatura); instalar e testar no teu PC
+- 🔄 **App Tauri mínima** (85%) — Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo; Reportar problema; CPU/RAM do LapsMate, média de 5 min) + bandeja; fechar esconde; uma só cópia aberta; conta LapsMate (ligar com um código); instalador NSIS no GitHub Actions já ligado à cloud de produção (#109); atualizações pelos Releases do GitHub com assinatura verificada, só com aviso e nunca durante o jogo, e workflow para publicar versões (#324). Falta: gerar as chaves das atualizações (passos no ESTADO); instalar e testar no teu PC
 - 🔄 **Medição de CPU; GPU e FPS** (50%) — Orçamento no CI do Windows: sessão simulada pelo agente inteiro ≈ 0,07 % de CPU a 600 pacotes/s (orçamento 1 %), custo do ecrã ao vivo não cresce com as voltas; medidor do próprio processo (CPU e RAM; orçamento 100 MB). a app mostra "LapsMate agora: CPU · MB" e avisa se passar do orçamento. Falta: medir FPS e placa gráfica com o jogo no teu PC
 - 🔄 **Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria)** (90%) — Feito: Windows 11; processador; memória; disco; porta UDP; formato 2026 do jogo; ecrã ao vivo; voz; placa gráfica e codificador (#21); WebView2 (#46); saída de som, microfone, volantes que o Windows conhece e firewall (#65). Falta: testar no teu PC
 - 🔄 **Supabase: contas; tabelas; RLS** (95%) — Contas, tabelas e RLS em produção (Supabase, testes locais de RLS); idade mínima de 16 anos no registo, na função e na base de dados (#159). Falta: setups da comunidade
@@ -91,7 +91,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 7 | Voz masculina PT-PT (velocidade e volume) | 85 | Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; toca o som na app; lê Ogg/Opus. Biblioteca PT-PT completa e ativa no main (670/670, #32). PT-BR, ES-ES e EN-GB também completas (670/670 cada, passos 6.3–6.5). As 4 bibliotecas vão no instalador (#276; o CI falha se faltar uma: 1231 frases por língua, instalador de 31 MB). Falta: testar no teu PC (voz ES-ES e EN-GB em pista só com frases gravadas, #206). |
 | 🔄 | 8 | Botão do volante para falar | 60 | Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC |
 | ✅ | 9 | Ecrã ao vivo no localhost (sem GPU) | 100 | No main (#13); falta só o teste no PC com o jogo real (decidido para o fim) |
-| 🔄 | 10 | App Tauri mínima | 80 | Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo; Reportar problema; CPU/RAM do LapsMate, média de 5 min) + bandeja; fechar esconde; uma só cópia aberta; conta LapsMate (ligar com um código); instalador NSIS no GitHub Actions já ligado à cloud de produção (#109). Falta: atualizações a sério (servidor e chave de assinatura); instalar e testar no teu PC |
+| 🔄 | 10 | App Tauri mínima | 85 | Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo; Reportar problema; CPU/RAM do LapsMate, média de 5 min) + bandeja; fechar esconde; uma só cópia aberta; conta LapsMate (ligar com um código); instalador NSIS no GitHub Actions já ligado à cloud de produção (#109); atualizações pelos Releases do GitHub com assinatura verificada, só com aviso e nunca durante o jogo, e workflow para publicar versões (#324). Falta: gerar as chaves das atualizações (passos no ESTADO); instalar e testar no teu PC |
 | 🔄 | 11 | Medição de CPU; GPU e FPS | 50 | Orçamento no CI do Windows: sessão simulada pelo agente inteiro ≈ 0,07 % de CPU a 600 pacotes/s (orçamento 1 %), custo do ecrã ao vivo não cresce com as voltas; medidor do próprio processo (CPU e RAM; orçamento 100 MB). a app mostra "LapsMate agora: CPU · MB" e avisa se passar do orçamento. Falta: medir FPS e placa gráfica com o jogo no teu PC |
 | 🔄 | 12 | Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria) | 90 | Feito: Windows 11; processador; memória; disco; porta UDP; formato 2026 do jogo; ecrã ao vivo; voz; placa gráfica e codificador (#21); WebView2 (#46); saída de som, microfone, volantes que o Windows conhece e firewall (#65). Falta: testar no teu PC |
 | ✅ | 13 | Relatórios de erros e registos leves para o Super Admin | 100 | Registo em memória circular; disco só com erro; relatório sem dados pessoais; Reportar problema na app; a app envia para a cloud (#36); a cloud recebe com limites (#34); o Super Admin lê os relatórios com 2FA (#44); o instalador já sai ligado à cloud de produção (#109) |
@@ -167,6 +167,10 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-21 · [#321](https://github.com/DiogoMonteiroHN/DrivingAI/pull/321) — 3.4: programa "Gestão de pneus e combustível" — a app envia o consumo de cada volta e o site verifica-o
+- 2026-12-21 · [#324](https://github.com/DiogoMonteiroHN/DrivingAI/pull/324) — 1.10: atualizações a sério (Releases do GitHub, assinatura verificada)
+- 2026-12-21 · [#318](https://github.com/DiogoMonteiroHN/DrivingAI/pull/318) — EM-CURSO: Conta A marca o 3.7 (aprender com o uso)
+- 2026-12-21 · [#316](https://github.com/DiogoMonteiroHN/DrivingAI/pull/316) — 6.6: ecrã ao vivo na língua da voz
 - 2026-12-21 · [#327](https://github.com/DiogoMonteiroHN/DrivingAI/pull/327) — ESTADO/progresso: 3.5 "A tua equipa" no main (#308) e leitor 7/10 (#299)
 - 2026-12-21 · [#308](https://github.com/DiogoMonteiroHN/DrivingAI/pull/308) — 3.5: "A tua equipa" — o que cada especialista viu na sessão
 - 2026-12-21 · [#320](https://github.com/DiogoMonteiroHN/DrivingAI/pull/320) — EM-CURSO: 1.10 atualizações (Conta A, sessão A5)
@@ -203,7 +207,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-21 · [#268](https://github.com/DiogoMonteiroHN/DrivingAI/pull/268) — 3.5 parte 3: diretor desportivo (limites de pista e penalizações)
 - 2026-12-21 · [#288](https://github.com/DiogoMonteiroHN/DrivingAI/pull/288) — EM-CURSO: correções da beta e do plano usam 018000–018900 (017xxx ocupado)
 - 2026-12-21 · [#278](https://github.com/DiogoMonteiroHN/DrivingAI/pull/278) — Voz: programa de treino do dia (3.4) nas 4 línguas
-- 2026-12-21 · [#285](https://github.com/DiogoMonteiroHN/DrivingAI/pull/285) — EM-CURSO: 4.2 no main; Conta A marca correções da beta e do plano
-- 2026-12-21 · [#277](https://github.com/DiogoMonteiroHN/DrivingAI/pull/277) — 4.2: cookies e pixels só com consentimento
-- 2026-12-21 · [#282](https://github.com/DiogoMonteiroHN/DrivingAI/pull/282) — Fim do 1.7 e migração dos campeonatos: ESTADO, EM-CURSO e progresso
-- 2026-12-21 · [#276](https://github.com/DiogoMonteiroHN/DrivingAI/pull/276) — 1.7: as 4 bibliotecas de voz vão no instalador
