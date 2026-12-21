@@ -1562,6 +1562,8 @@ fn the_steward_calls_track_limits_and_penalties() {
 fn keeps_the_player_car_status_and_damage() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
     assert!(p.car_status().is_none() && p.car_damage().is_none());
+    // Só valem com o pacote das voltas da mesma sessão (aqui, a 42 do cabeçalho).
+    p.on_datagram(&lap_data(1, 10.0, 100, 0), 0);
     // Car Status (7): 24 carros × 59 bytes; o piloto é o carro 0. Pneus com 3 voltas.
     let mut s = header(7);
     for _ in 0..24 {
@@ -1589,4 +1591,9 @@ fn keeps_the_player_car_status_and_damage() {
     p.on_datagram(&d, 10);
     let dm = p.car_damage().expect("danos");
     assert_eq!((dm.tyres_wear[0], dm.front_left_wing_damage), (42.0, 30));
+    // Espectador (índice 255): esquece.
+    let mut e = d.clone();
+    e[27] = 255;
+    p.on_datagram(&e, 20);
+    assert!(p.car_damage().is_none());
 }

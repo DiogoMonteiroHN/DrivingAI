@@ -90,42 +90,57 @@ pub(crate) fn read(header: Header, r: &mut Reader<'_>) -> Result<PacketCarStatus
 
 #[cfg(test)]
 mod tests {
+    use super::CarStatus;
     use crate::{Packet, PacketId, parse, testutil::Writer};
 
     #[test]
-    fn parses_the_player_status() {
+    fn parses_every_field_in_order() {
         let mut w = Writer::default();
         w.header(PacketId::CarStatus as u8, 0);
+        // Cada campo com um valor diferente: uma troca de campos vizinhos falha o teste.
         for i in 0..24u8 {
-            w.u8(2).u8(1).u8(1).u8(56).u8(0);
+            w.u8(2).u8(1).u8(3).u8(56).u8(1);
             w.f32(30.0 + f32::from(i)).f32(110.0).f32(4.5);
-            w.u16(13_000).u16(4_000).u8(8).u8(1).u16(0);
-            w.u8(18).u8(17).u8(3).i8(1);
-            w.f32(560_000.0).f32(120_000.0).f32(2_500_000.0).u8(1);
-            w.f32(1.0).f32(2.0).f32(3.0).f32(4.0).u8(0);
+            w.u16(13_000).u16(4_000).u8(8).u8(1).u16(120);
+            w.u8(18).u8(17).u8(3).i8(-1);
+            w.f32(560_000.0).f32(120_000.0).f32(2_500_000.0).u8(2);
+            w.f32(1.5).f32(2.5).f32(3.5).f32(4.5).u8(1);
         }
         assert_eq!(w.len(), 1445);
         let Packet::CarStatus(p) = parse(w.bytes()).unwrap() else {
             panic!()
         };
-        let s = p.cars[0];
         assert_eq!(
-            (s.traction_control, s.anti_lock_brakes, s.front_brake_bias),
-            (2, 1, 56)
+            p.cars[0],
+            CarStatus {
+                traction_control: 2,
+                anti_lock_brakes: 1,
+                fuel_mix: 3,
+                front_brake_bias: 56,
+                pit_limiter: true,
+                fuel_in_tank: 30.0,
+                fuel_capacity: 110.0,
+                fuel_remaining_laps: 4.5,
+                max_rpm: 13_000,
+                idle_rpm: 4_000,
+                max_gears: 8,
+                drs_allowed: true,
+                drs_activation_distance: 120,
+                actual_tyre_compound: 18,
+                visual_tyre_compound: 17,
+                tyres_age_laps: 3,
+                vehicle_fia_flags: -1,
+                engine_power_ice: 560_000.0,
+                engine_power_mguk: 120_000.0,
+                ers_store_energy: 2_500_000.0,
+                ers_deploy_mode: 2,
+                ers_harvested_this_lap_mguk: 1.5,
+                ers_harvested_this_lap_mguh: 2.5,
+                ers_harvested_limit_per_lap: 3.5,
+                ers_deployed_this_lap: 4.5,
+                network_paused: true,
+            }
         );
-        assert_eq!((s.fuel_in_tank, s.fuel_remaining_laps), (30.0, 4.5));
-        assert_eq!(
-            (
-                s.actual_tyre_compound,
-                s.visual_tyre_compound,
-                s.tyres_age_laps
-            ),
-            (18, 17, 3)
-        );
-        assert_eq!(s.vehicle_fia_flags, 1);
-        assert_eq!(s.ers_store_energy, 2_500_000.0);
-        assert_eq!(s.ers_deployed_this_lap, 4.0);
-        assert!(s.drs_allowed && !s.pit_limiter && !s.network_paused);
         assert_eq!(p.cars[23].fuel_in_tank, 53.0);
     }
 }

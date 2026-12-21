@@ -79,26 +79,28 @@ pub(crate) fn read(header: Header, r: &mut Reader<'_>) -> Result<PacketCarDamage
 
 #[cfg(test)]
 mod tests {
+    use super::CarDamage;
     use crate::{Packet, PacketId, parse, testutil::Writer};
 
     #[test]
-    fn parses_the_player_damage() {
+    fn parses_every_field_in_order() {
         let mut w = Writer::default();
         w.header(PacketId::CarDamage as u8, 0);
+        // Cada campo com um valor diferente: uma troca de campos vizinhos falha o teste.
         for i in 0..24u8 {
             w.f32(10.0).f32(11.0).f32(12.0 + f32::from(i)).f32(13.0);
             w.u8(1).u8(2).u8(3).u8(4);
             w.u8(5).u8(6).u8(7).u8(8);
             w.u8(9).u8(10).u8(11).u8(12);
-            w.u8(25).u8(0).u8(3).u8(4).u8(5).u8(6).u8(0).u8(1);
-            w.u8(7)
-                .u8(8)
-                .u8(9)
-                .u8(10)
-                .u8(11)
-                .u8(12)
-                .u8(13)
-                .u8(14)
+            w.u8(25).u8(26).u8(27).u8(28).u8(29).u8(30).u8(0).u8(1);
+            w.u8(31)
+                .u8(32)
+                .u8(33)
+                .u8(34)
+                .u8(35)
+                .u8(36)
+                .u8(37)
+                .u8(38)
                 .u8(0)
                 .u8(1);
         }
@@ -106,24 +108,33 @@ mod tests {
         let Packet::CarDamage(p) = parse(w.bytes()).unwrap() else {
             panic!()
         };
-        let d = p.cars[0];
-        assert_eq!(d.tyres_wear, [10.0, 11.0, 12.0, 13.0]);
-        assert_eq!(d.tyres_damage, [1, 2, 3, 4]);
-        assert_eq!(d.tyre_blisters, [9, 10, 11, 12]);
         assert_eq!(
-            (
-                d.front_left_wing_damage,
-                d.front_right_wing_damage,
-                d.rear_wing_damage
-            ),
-            (25, 0, 3)
+            p.cars[0],
+            CarDamage {
+                tyres_wear: [10.0, 11.0, 12.0, 13.0],
+                tyres_damage: [1, 2, 3, 4],
+                brakes_damage: [5, 6, 7, 8],
+                tyre_blisters: [9, 10, 11, 12],
+                front_left_wing_damage: 25,
+                front_right_wing_damage: 26,
+                rear_wing_damage: 27,
+                floor_damage: 28,
+                diffuser_damage: 29,
+                sidepod_damage: 30,
+                drs_fault: false,
+                ers_fault: true,
+                gearbox_damage: 31,
+                engine_damage: 32,
+                engine_mguh_wear: 33,
+                engine_es_wear: 34,
+                engine_ce_wear: 35,
+                engine_ice_wear: 36,
+                engine_mguk_wear: 37,
+                engine_tc_wear: 38,
+                engine_blown: false,
+                engine_seized: true,
+            }
         );
-        assert!(!d.drs_fault && d.ers_fault);
-        assert_eq!(
-            (d.gearbox_damage, d.engine_damage, d.engine_tc_wear),
-            (7, 8, 14)
-        );
-        assert!(!d.engine_blown && d.engine_seized);
         assert_eq!(p.cars[23].tyres_wear[2], 35.0);
     }
 }

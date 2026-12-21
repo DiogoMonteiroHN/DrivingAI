@@ -132,9 +132,13 @@ pub struct Pipeline {
     cortar_conversa: bool,
     /// Último setup do carro do piloto (pacote Car Setups).
     setup: Option<drivingai_telemetry_f1::CarSetup>,
-    /// Estado e danos do carro do piloto (pacotes 7 e 10 do F1 25), os mais recentes.
-    car_status: Option<drivingai_telemetry_f1::CarStatus>,
-    car_damage: Option<drivingai_telemetry_f1::CarDamage>,
+    /// Estado e danos do carro do piloto (pacotes 7 e 10 do F1 25), os mais recentes, com o
+    /// id da sessão do jogo de onde vieram.
+    car_status: Option<(u64, drivingai_telemetry_f1::CarStatus)>,
+    car_damage: Option<(u64, drivingai_telemetry_f1::CarDamage)>,
+    /// Id da sessão do jogo do último pacote das voltas (o estado do carro só vale se for
+    /// da mesma).
+    uid_voltas: Option<u64>,
     /// O piloto está em ritmo (PLANO §4.19): não se interrompe com conselhos pequenos.
     em_ritmo: bool,
     /// Plano de corrida pronto para a voz da conversa.
@@ -325,6 +329,7 @@ impl Pipeline {
             setup: None,
             car_status: None,
             car_damage: None,
+            uid_voltas: None,
             em_ritmo: false,
             briefing: Vec::new(),
             repetir_conversa: None,
@@ -516,6 +521,7 @@ impl Pipeline {
                 }
             }
             Packet::LapData(l) => {
+                self.uid_voltas = Some(l.header.session_uid);
                 if let Some(i) = l.header.player_index() {
                     self.spot_laps = l
                         .cars
@@ -586,16 +592,19 @@ impl Pipeline {
                     self.setup = Some(c.cars[i]);
                 }
             }
-            // Só o carro do piloto (os outros não interessam aos especialistas dele).
+            // Só o carro do piloto (os outros não interessam aos especialistas dele). Sem
+            // carro do piloto (espectador, índice 255), esquece o que havia.
             Packet::CarStatus(c) => {
-                if let Some(i) = c.header.player_index() {
-                    self.car_status = Some(c.cars[i]);
-                }
+                self.car_status = c
+                    .header
+                    .player_index()
+                    .map(|i| (c.header.session_uid, c.cars[i]));
             }
             Packet::CarDamage(c) => {
-                if let Some(i) = c.header.player_index() {
-                    self.car_damage = Some(c.cars[i]);
-                }
+                self.car_damage = c
+                    .header
+                    .player_index()
+                    .map(|i| (c.header.session_uid, c.cars[i]));
             }
             Packet::CarTelemetry(t) => {
                 if let Some(i) = t.header.player_index() {
@@ -1481,18 +1490,26 @@ impl Pipeline {
         self.map_lap = Some((lap.number, lap.time_ms));
     }
 
-    /// O instante atual para o ecrã ao vivo.
-    /// Estado do carro do piloto (pacote Car Status do F1 25), se já chegou nesta sessão.
+    /// Estado do carro do piloto (pacote Car Status do F1 25), se já chegou nesta sessão (o
+    /// mesmo id de sessão do último pacote das voltas: um pacote atrasado da sessão anterior
+    /// não conta).
     pub fn car_status(&self) -> Option<&drivingai_telemetry_f1::CarStatus> {
-        self.car_status.as_ref()
+        self.car_status
+            .as_ref()
+            .filter(|(u, _)| Some(*u) == self.uid_voltas)
+            .map(|(_, c)| c)
     }
 
-    /// Danos e desgaste do carro do piloto (pacote Car Damage do F1 25), se já chegou nesta
-    /// sessão.
+    /// Danos e desgaste do carro do piloto (pacote Car Damage do F1 25), nas mesmas
+    /// condições de [`Self::car_status`].
     pub fn car_damage(&self) -> Option<&drivingai_telemetry_f1::CarDamage> {
-        self.car_damage.as_ref()
+        self.car_damage
+            .as_ref()
+            .filter(|(u, _)| Some(*u) == self.uid_voltas)
+            .map(|(_, c)| c)
     }
 
+    /// O instante atual para o ecrã ao vivo.
     pub fn snapshot(&self) -> LiveSnapshot {
         let samples = self.tracker.current_samples();
         let last = samples.last().copied().unwrap_or_default();
