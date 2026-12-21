@@ -25,7 +25,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 2.8 Validar setups pelas regras (só os novos; os antigos ficam "por verificar") — ramo `passo/2.8-setups-regras` — 21/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; migração `20261220017000`; mexe em `public_setups`, `web/src/app/[lang]/biblioteca/`)
 - 1.14 Clips dos melhores momentos (720p) — parte 1, captura e anel: ramo `passo/1.14-clips-captura`; depois `passo/1.14-clips-momentos` e `passo/1.14-clips-cloud` — 21/12/2026 (sessão do 1.14; migrações `20261220020000`–`20261220020900`)
 - 6.7 línguas da app a partir do `agent/voice/locales.yaml` (main.rs, ui/app.js, cloud/voz.rs) — ramo `passo/6.7-linguas-app` — 21/12/2026 (sessão "3.3 debrief, 3.4 programas"; sem tocar em `agent/crates/engineer` nem `pipeline`; o 6.6 está no PR #316)
-
+- 3.11 cansaço e concentração: saídas de pista e voltas invalidadas por bloco de voltas no sinal de cansaço — ramo `passo/3.11-saidas-pista` — 21/12/2026 (sessão A9; só frases gravadas; sem migrações; mexe em `engineer/src/fatigue.rs` e `pipeline`)
 
 ## Conta B (línguas, vozes, marketing)
 
