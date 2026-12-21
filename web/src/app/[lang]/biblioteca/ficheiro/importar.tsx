@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { TIPOS } from "@/lib/biblioteca";
 import { ladoALado } from "@/lib/setup-ficheiro";
+import { nomeParametro } from "@/lib/setup-ia";
 import type { Sep } from "@/lib/tempos";
 import { BotaoEnviar } from "../../conta/sessoes/[id]/botao-enviar";
 import { importarFicheiros, partilharFicheiro, type EstadoImportar } from "./acoes";
@@ -27,7 +28,7 @@ export function Importar({
   verificacao: Record<string, string>; nomes: Record<string, string>;
 }) {
   const [estado, acao, aLer] = useActionState<EstadoImportar, FormData>(importarFicheiros, { estado: "inicio" });
-  const nome = (k: string) => (Object.hasOwn(nomes, k) ? nomes[k] : k);
+  const nome = (k: string) => nomeParametro(k, nomes);
   const num = (v: number | boolean | null) =>
     v === null ? t.falta : typeof v === "boolean" ? (v ? "✓" : "—") : String(v).replace(".", sep);
   const a = estado.estado === "ok" ? estado.a : null;

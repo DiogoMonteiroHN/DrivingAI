@@ -1,4 +1,5 @@
 // Biblioteca de setups (passo 2.8): filtros da página pública.
+import { nomeParametro } from "./setup-ia.ts";
 
 export const CONDICOES = ["seco", "chuva-fraca", "chuva-forte"] as const;
 export const TIPOS = ["qualificacao", "corrida"] as const;
@@ -141,7 +142,7 @@ export function lerNota(v: unknown): number | null {
 
 /** O setup em texto, uma linha por valor, para levar para o jogo (o F1 25 não importa ficheiros). */
 export function textoDoSetup(v: unknown, nomes: Record<string, string>, sep: string): string {
-  const nome = (k: string) => (Object.hasOwn(nomes, k) ? nomes[k] : k);
+  const nome = (k: string) => nomeParametro(k, nomes);
   const num = (x: number | boolean) => (typeof x === "boolean" ? (x ? "✓" : "—") : String(x).replace(".", sep));
   return linhasDoSetup(v)
     .map(([k, x]) =>

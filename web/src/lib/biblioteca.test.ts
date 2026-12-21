@@ -84,4 +84,9 @@ test("setup em texto para levar para o jogo", () => {
     "Asa da frente: 30\nPneus: TE 22,5; TD 23\nx: ✓",
   );
   assert.equal(textoDoSetup(null, {}, ","), "");
+  // Pressões gravadas com os ids das regras: nome e unidade, como as outras.
+  assert.equal(
+    textoDoSetup({ pressao_pneu_frente_esq: 23.5, pressao_pneu_x: 1 }, { pneus_psi: "Pressão dos pneus (PSI)", fe: "dianteiro esquerdo" }, ","),
+    "Pressão dos pneus (PSI), dianteiro esquerdo: 23,5\npressao_pneu_x: 1",
+  );
 });

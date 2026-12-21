@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { hasLocale, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { linhasDoSetup, textoDoSetup } from "@/lib/biblioteca";
+import { nomeParametro } from "@/lib/setup-ia";
 import { rotuloPista } from "@/lib/pistas";
 import { supabaseServidor } from "@/lib/supabase";
 import { tempoVolta } from "@/lib/tempos";
@@ -125,10 +126,10 @@ export default async function SetupBiblioteca({ params, searchParams }: PageProp
           <tbody>
             {linhasDoSetup(s.valores).map(([k, v]) => (
               <tr key={k} className="border-b border-linha align-top">
-                <th scope="row" className="p-2 font-normal">{Object.hasOwn(nomes, k) ? nomes[k] : k}</th>
+                <th scope="row" className="p-2 font-normal">{nomeParametro(k, nomes)}</th>
                 <td className="p-2 text-right tabular-nums">
                   {Array.isArray(v)
-                    ? v.map(([k2, x]) => <span key={k2} className="block">{Object.hasOwn(nomes, k2) ? nomes[k2] : k2}: {num(x)}</span>)
+                    ? v.map(([k2, x]) => <span key={k2} className="block">{nomeParametro(k2, nomes)}: {num(x)}</span>)
                     : num(v)}
                 </td>
               </tr>
