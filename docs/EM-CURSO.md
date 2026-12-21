@@ -27,6 +27,8 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 - Auditoria 21/12, fecho: migração `20261220024300` (já aplicada; ramo `passo/servidor-sem-anon`, #381) e tirar do site o caminho antigo com anon (ramo `passo/site-sem-caminho-antigo`) — 21/12/2026 (sessão A9; mexe em `web/src/lib/debrief-ia.ts`, `web/src/lib/link-entrada.ts`, `web/src/lib/site-servidor.ts`); apagar esta linha quando os dois entrarem
 
+- 6.7 Registo de línguas, fecho: verificação automática de que uma língua está pronta (textos do site e da app, páginas legais, biblioteca de voz, voz da conversa) e "ativar" no Super Admin só com tudo completo; tirar as línguas escritas à mão que faltam nas funções `pagamentos`/`setup-engenheiro`/`_shared/stripe.ts` e chave estrangeira em `countries.lingua`. Sem línguas novas — ramo `passo/6.7-registo-linguas` (e ramos `passo/6.7-*` por PR) — 21/12/2026 (sessão A9, pedido da coordenadora; migrações `20261220032000`–`032900`; mexe em `web/src/app/[lang]/admin/linguas/`, `web/src/i18n/`, `scripts/`, `supabase/functions/{pagamentos,setup-engenheiro,_shared}`)
+
 ## Conta B (línguas, vozes, marketing)
 
 - Vídeo de lançamento — ramo `marketing/video-lancamento` (parado: o Diogo disse que não é para agora, 20/12)
