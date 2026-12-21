@@ -147,7 +147,9 @@ class Testes(unittest.TestCase):
         dados = po.ler_ficheiro()
         for p in dados["pistas"]:
             po.validar(p)
-            self.assertIsNotNone(self.antes.get(p["pista"], {}).get("osm"), f"pista {p['pista']} sem ids do OSM no script")
+            cfg = self.antes.get(p["pista"], {})
+            base = self.antes.get(cfg.get("inversa_de"), {}) if cfg.get("inversa_de") is not None else cfg
+            self.assertIsNotNone(base.get("osm"), f"pista {p['pista']} sem ids do OSM no script")
         bruto = json.loads(po.FICHEIRO.read_text(encoding="utf-8"))
         self.assertEqual(bruto["licenca"], "ODbL-1.0")
         self.assertIn("OpenStreetMap", bruto["atribuicao"])
@@ -214,6 +216,21 @@ class Testes(unittest.TestCase):
         po.PISTAS[99]["comprimento_m"] = 3337  # mais de 1 % de diferença
         with self.assertRaisesRegex(po.ErroPista, "1 %"):
             po.ler_resposta(r, 99)
+
+    def test_inversas_sao_a_normal_ao_contrario(self):
+        e = po.ler_resposta(resposta_sintetica(curvas={3: 10}), 99)
+        po.PISTAS[98] = {"nome": "Sintética (Reverse)", "inversa_de": 99, "osm": None}
+        ps = po.com_inversas([e])
+        inv = next(p for p in ps if p["pista"] == 98)
+        self.assertEqual(inv["lonlat"], e["lonlat"][::-1])
+        self.assertEqual(inv["curvas"], [], "a numeração do OSM é a do sentido normal")
+        self.assertEqual(inv["osm"], e["osm"])
+        po.validar(inv)
+        # Sem a normal, não há invertida; e uma invertida antiga é refeita, nunca copiada.
+        self.assertEqual([p["pista"] for p in po.com_inversas([])], [])
+        velha = {**inv, "lonlat": e["lonlat"]}
+        self.assertEqual(next(p for p in po.com_inversas([e, velha]) if p["pista"] == 98)["lonlat"], e["lonlat"][::-1])
+        del po.PISTAS[98]
 
     def test_consultas(self):
         self.assertIn("way(id:1,2)", po.consulta_gerar({"tipo": "way", "ids": [1, 2]}))

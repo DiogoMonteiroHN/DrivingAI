@@ -55,9 +55,11 @@ PISTAS: dict[int, dict] = {
     # do traçado (verificado a 21/12 com a recolha do PC do Diogo).
     # Circuito de rua: as ruas da relação continuam para lá do traçado e cruzam-se a meio das
     # vias, por isso junta-se por grafo (`juntar_grafo`) e confere-se o comprimento com o
-    # oficial do GP (3337 m, ±1 %). ⚠️ Por confirmar com a recolha (sem Overpass na cloud).
+    # oficial do GP (3337 m, ±1 %).
+    # A saída das boxes ("Sortie des stands", via 1388331347) está na relação sem o papel
+    # pit_lane e fecha um anel com o traçado: fica de fora (`excluir`).
     5: {"nome": "Monaco", "procurar": "Circuit de Monaco", "osm": {"tipo": "relation", "ids": [148194]},
-        "juntar": "grafo", "comprimento_m": 3337},
+        "juntar": "grafo", "excluir": [1388331347], "comprimento_m": 3337},
     # 10: relação "Circuit de Spa Francorchamps" (type=circuit), 21/12 (recolha no PC do Diogo).
     10: {"nome": "Spa", "procurar": "Spa-Francorchamps", "osm": {"tipo": "relation", "ids": [284560]}},
     # 7: as vias da relação "Silverstone Grand Prix" (51160), sem repetidas (a relação lista cada
@@ -72,6 +74,10 @@ PISTAS: dict[int, dict] = {
     # 9: as duas vias "Hungaroring" (highway=raceway, 2 faixas, wikidata Q171356), escolhidas a 21/12
     # pelo Diogo a partir de `procurar` (o pit lane "Bokszutca" e as pistas de karting ficam de fora).
     9: {"nome": "Hungaroring", "procurar": "Hungaroring", "osm": {"tipo": "way", "ids": [231328650, 1333262244]}},
+    # Invertidas: o traçado da normal no sentido contrário (`com_inversas`), sem recolha.
+    39: {"nome": "Silverstone (Reverse)", "inversa_de": 7, "osm": None},
+    40: {"nome": "Austria (Reverse)", "inversa_de": 17, "osm": None},
+    41: {"nome": "Zandvoort (Reverse)", "inversa_de": 26, "osm": None},
 }
 
 PONTOS_MIN, PONTOS_MAX = 10, 2000
@@ -188,13 +194,24 @@ def juntar_grafo(vias: list[list[int]], lonlat: dict[int, tuple[float, float]], 
                 viz.setdefault(b, set()).add(a)
     if any(n not in lonlat for n in viz):
         raise ErroPista("nós em falta na resposta")
-    # Falhas pequenas entre pontas soltas.
+    # Falhas pequenas entre pontas soltas. Duas pontas que já estão perto uma da outra no
+    # grafo (até 3 troços: dois bocados de rua a sair do mesmo cruzamento) não são uma falha.
     soltas = [n for n, s in viz.items() if len(s) == 1]
+
+    def perto_no_grafo(a: int, b: int, saltos: int = 3) -> bool:
+        fronteira, vistos = {a}, {a}
+        for _ in range(saltos):
+            fronteira = {m for n in fronteira for m in viz[n]} - vistos
+            if b in fronteira:
+                return True
+            vistos |= fronteira
+        return False
+
     pares = sorted(
         (d, a, b)
         for i, a in enumerate(soltas)
         for b in soltas[i + 1 :]
-        if b not in viz[a] and (d := _dist_m(lonlat[a], lonlat[b])) <= ponte_max_m
+        if (d := _dist_m(lonlat[a], lonlat[b])) <= ponte_max_m and not perto_no_grafo(a, b)
     )
     usadas: set[int] = set()
     for _, a, b in pares:
@@ -250,7 +267,9 @@ def ler_resposta(resposta: dict, pista: int) -> dict:
         rel = next((e for e in elementos if e.get("type") == "relation" and e["id"] == osm["ids"][0]), None)
         if rel is None:
             raise ErroPista("a relação não veio na resposta")
-        ids_vias = [m["ref"] for m in rel.get("members", []) if m.get("type") == "way" and m.get("role", "") in ("", "forward", "backward")]
+        excluir = set(cfg.get("excluir", []))
+        ids_vias = [m["ref"] for m in rel.get("members", [])
+                    if m.get("type") == "way" and m.get("role", "") in ("", "forward", "backward") and m["ref"] not in excluir]
     else:
         ids_vias = list(osm["ids"])
     falta = [i for i in ids_vias if i not in vias]
@@ -347,6 +366,7 @@ def gravar(entrada: dict, ficheiro: Path = FICHEIRO) -> None:
         [p for p in dados["pistas"] if not (p["jogo"] == entrada["jogo"] and p["pista"] == entrada["pista"])] + [entrada],
         key=lambda p: (p["jogo"], p["pista"]),
     )
+    dados["pistas"] = com_inversas(dados["pistas"])
     feitas = {p["pista"] for p in dados["pistas"] if p["jogo"] == "f1-25"}
     dados["em_preparacao"] = [x for x in dados["em_preparacao"] if x["pista"] not in feitas]
     escrever(dados, ficheiro)
@@ -366,15 +386,43 @@ def ler_ficheiro(ficheiro: Path = FICHEIRO) -> dict:
         d = json.loads(ficheiro.read_text(encoding="utf-8"))
     else:
         d = {"pistas": []}
-    feitas = {p.get("pista") for p in d.get("pistas", []) if p.get("jogo") == "f1-25"}
+    pistas = com_inversas(d.get("pistas", []))
+    feitas = {p.get("pista") for p in pistas if p.get("jogo") == "f1-25"}
+    # Só estas dizem "em preparação" no site (as outras não têm plano por agora), com o motivo
+    # quando se sabe porque é que ainda não há traçado.
+    em_prep = []
+    for pid in sorted(PISTAS):
+        if pid in feitas:
+            continue
+        x = {"jogo": "f1-25", "pista": pid}
+        if PISTAS[pid].get("motivo"):
+            x["motivo"] = PISTAS[pid]["motivo"]
+        em_prep.append(x)
     return {
         "licenca": LICENCA,
         "atribuicao": ATRIBUICAO,
         "fonte": FONTE,
-        # Só estas dizem "em preparação" no site (as outras não têm plano por agora).
-        "em_preparacao": [{"jogo": "f1-25", "pista": pid} for pid in sorted(PISTAS) if pid not in feitas],
-        "pistas": d.get("pistas", []),
+        "em_preparacao": em_prep,
+        "pistas": pistas,
     }
+
+
+def com_inversas(pistas: list[dict]) -> list[dict]:
+    """As pistas invertidas do jogo (`inversa_de` em PISTAS) usam o traçado da normal no
+    sentido contrário, sem nova recolha: refazem-se sempre a partir da normal (sem curvas
+    numeradas, porque a numeração do OSM é a do sentido normal)."""
+    inversas = {pid for pid, cfg in PISTAS.items() if cfg.get("inversa_de") is not None}
+    base = [p for p in pistas if not (p.get("jogo") == "f1-25" and p.get("pista") in inversas)]
+    novas = []
+    for pid in sorted(inversas):
+        cfg = PISTAS[pid]
+        normal = next((p for p in base if p.get("jogo") == "f1-25" and p.get("pista") == cfg["inversa_de"]), None)
+        if normal:
+            novas.append({
+                "jogo": "f1-25", "pista": pid, "nome": cfg["nome"], "osm": dict(normal["osm"]),
+                "extraido_em": normal["extraido_em"], "lonlat": [list(q) for q in reversed(normal["lonlat"])], "curvas": [],
+            })
+    return sorted(base + novas, key=lambda p: (p["jogo"], p["pista"]))
 
 
 def pedir(consulta: str) -> dict:
