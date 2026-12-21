@@ -73,5 +73,11 @@ Uma mudança que um leitor da versão 1 não perceba (campo novo, outro signific
 
 ## Ainda não
 
-- **`.sto` do iRacing:** o formato é binário e do iRacing; fica como próximo passo.
+- **`.sto` do iRacing (decidido, 21/12/2026: não se implementa):** a iRacing não publica o
+  formato dos ficheiros `.sto` (é dela e não há documentação oficial; o SDK oficial documenta
+  só a telemetria). Sem formato oficial não se lê o ficheiro nem se faz engenharia inversa dele.
+  O site avisa que o iRacing partilha setups pelos próprios `.sto` (guardados na pasta do jogo,
+  `Documents\iRacing\setups`) e que a biblioteca só guarda setups no `.json` do LapsMate (da
+  telemetria oficial ou de ficheiros conferidos com as regras do jogo); um ficheiro `.sto` escolhido para importar é recusado pelo nome com uma mensagem
+  própria (`sto`), antes de se lerem os bytes. Voltar a isto só se a iRacing publicar o formato.
 - **ACC** (`.json` próprio do jogo): só depois de haver regras do ACC em `rules/`.

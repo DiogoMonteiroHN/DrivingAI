@@ -67,11 +67,21 @@ export function nomeDoFicheiro(f: Pick<FicheiroSetup, "jogo" | "pista" | "condic
   return `${partes.join("-")}.json`;
 }
 
-export type Triagem = { ok: true; json: unknown } | { ok: false; erro: "vazio" | "grande" | "json" };
+export type Triagem = { ok: true; json: unknown } | { ok: false; erro: "vazio" | "grande" | "json" | "sto" };
+
+/**
+ * Se o nome é de um ficheiro de setup do iRacing (.sto). O formato .sto é do iRacing e não
+ * está documentado publicamente (só a telemetria do SDK oficial o está): não se lê nem se faz
+ * engenharia inversa dele. Recusa-se com uma mensagem própria, para o piloto perceber porquê.
+ */
+export function ehSto(nome: unknown): boolean {
+  return typeof nome === "string" && /\.sto\s*$/i.test(nome);
+}
 
 /** Primeira triagem de um ficheiro vindo de fora (no servidor do site, antes da base de dados). */
 export async function triarFicheiro(f: unknown): Promise<Triagem> {
   if (!f || typeof f !== "object" || !("size" in f) || !("arrayBuffer" in f)) return { ok: false, erro: "vazio" };
+  if ("name" in f && ehSto(f.name)) return { ok: false, erro: "sto" };
   const ficheiro = f as Blob;
   if (ficheiro.size === 0) return { ok: false, erro: "vazio" };
   if (ficheiro.size > TAMANHO_MAX) return { ok: false, erro: "grande" };

@@ -41,14 +41,14 @@ export function Importar({
         <input type="hidden" name="lang" value={lang} />
         <label className="flex flex-col gap-1">
           {t.ficheiroA}
-          <input type="file" name="a" required accept=".json,application/json" className={campo} />
+          <input type="file" name="a" required accept=".json,application/json,.sto" className={campo} />
         </label>
         {base ? (
           <p className="text-texto-2">{t.comparandoCom.replace("{setup}", base.nome)}</p>
         ) : (
           <label className="flex flex-col gap-1">
             {t.ficheiroB}
-            <input type="file" name="b" accept=".json,application/json" className={campo} />
+            <input type="file" name="b" accept=".json,application/json,.sto" className={campo} />
           </label>
         )}
         <button type="submit" disabled={aLer} className={botao}>{t.botaoLer}</button>
