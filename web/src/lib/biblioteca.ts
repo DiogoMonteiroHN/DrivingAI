@@ -12,7 +12,17 @@ export type Filtros = {
   /** Temperatura da pista (°C), intervalo; com ele só aparecem setups com temperatura. */
   tmin: number | null;
   tmax: number | null;
+  /** "Do meu nível": só autores que mostram a licença com o nível de quem está a ver. */
+  meuNivel: boolean;
 };
+
+/** Níveis da licença (os mesmos da base de dados, `licenses.nivel`). */
+export const NIVEIS = ["kart", "iniciacao", "nacional", "internacional-c", "internacional-b", "internacional-a", "elite"] as const;
+
+/** Um nível da licença válido, ou null. */
+export function lerNivel(v: unknown): (typeof NIVEIS)[number] | null {
+  return um(v, NIVEIS);
+}
 
 /** Temperatura da pista aceite (a mesma da base de dados). */
 export const TEMP_MIN = -10;
@@ -37,6 +47,7 @@ export function lerFiltros(q: Record<string, string | string[] | undefined>): Fi
     tipo: um(q.tipo, TIPOS),
     ordem: um(q.ordem, ORDENS) ?? "tempo",
     ...intervalo(lerTemperatura(q.tmin), lerTemperatura(q.tmax)),
+    meuNivel: q.nivel === "meu",
   };
 }
 

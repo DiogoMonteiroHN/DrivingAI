@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hasLocale, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
-import { CONDICOES, lerFiltros, ORDENS, TIPOS } from "@/lib/biblioteca";
+import { CONDICOES, lerFiltros, lerNivel, ORDENS, TIPOS } from "@/lib/biblioteca";
 import { pistasF1, rotuloPista } from "@/lib/pistas";
 import { supabaseServidor } from "@/lib/supabase";
 import { tempoVolta } from "@/lib/tempos";
@@ -32,11 +32,26 @@ export default async function Biblioteca({ params, searchParams }: PageProps<"/[
   const q = await searchParams;
   const f = lerFiltros(q);
   const supabase = await supabaseServidor();
+  // "Do meu nível": o nível da licença de quem está a ver (só com sessão iniciada).
+  // "sem-conta" / "sem-licenca": o filtro não se aplica e a página diz porquê.
+  let nivel: string | null = null;
+  let semNivel: "sem-conta" | "sem-licenca" | null = null;
+  if (f.meuNivel && supabase) {
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) semNivel = "sem-conta";
+    else {
+      const { data: lic } = await supabase.from("licenses").select("nivel").eq("user_id", u.user.id).maybeSingle();
+      nivel = lerNivel((lic as { nivel?: unknown } | null)?.nivel);
+      if (!nivel) semNivel = "sem-licenca";
+    }
+  }
   const { data, error } = supabase
     ? await supabase.rpc("biblioteca_setups", {
       p_jogo: "f1-25", p_pista: f.pista, p_condicao: f.condicao, p_tipo: f.tipo, p_ordem: f.ordem, p_limite: 50,
       // Só com intervalo (sem ele a chamada é a mesma de antes da migração 20261220022000).
       ...(f.tmin !== null || f.tmax !== null ? { p_temp_min: f.tmin, p_temp_max: f.tmax } : {}),
+      // Só com o filtro do nível (precisa da migração 20261220034000).
+      ...(nivel ? { p_nivel: nivel } : {}),
     })
     : { data: null, error: true };
   const linhas = (data ?? []) as Linha[];
@@ -86,6 +101,10 @@ export default async function Biblioteca({ params, searchParams }: PageProps<"/[
             </label>
           </div>
         </fieldset>
+        <label className="flex min-h-11 items-center gap-2 self-end">
+          <input type="checkbox" name="nivel" value="meu" defaultChecked={f.meuNivel} className="size-5" />
+          <span>{t.meuNivel}</span>
+        </label>
         <label className="flex flex-col gap-1">
           <span className="text-sm text-texto-3">{t.ordem}</span>
           <select name="ordem" defaultValue={f.ordem} className={campo}>
@@ -94,6 +113,13 @@ export default async function Biblioteca({ params, searchParams }: PageProps<"/[
         </label>
         <button type="submit" className="min-h-11 cursor-pointer rounded-lg bg-botao px-4 text-white">{t.filtrar}</button>
       </form>
+      {nivel && <p className="text-sm text-texto-3">{t.meuNivelNota.replace("{nivel}", niveis[nivel] ?? nivel)}</p>}
+      {semNivel === "sem-conta" && (
+        <p role="status" className="border-l-4 border-cobre p-3">
+          {t.meuNivelSemConta} <Link href={`/${lang}/entrar?seguinte=${encodeURIComponent(`/${lang}/biblioteca?nivel=meu`)}`} className="underline">{t.meuNivelEntrar}</Link>
+        </p>
+      )}
+      {semNivel === "sem-licenca" && <p role="status" className="border-l-4 border-cobre p-3">{t.meuNivelSemLicenca}</p>}
       {error && <p role="alert" className="text-vermelho-dado">{d.conta.indisponivel}</p>}
       {error ? null : linhas.length === 0 ? (
         <p className="text-texto-2">{t.vazio}</p>

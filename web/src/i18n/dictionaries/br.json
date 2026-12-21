@@ -363,6 +363,22 @@
         "fechou": "Volta fechada.",
         "ver": "Ver na biblioteca",
         "volta": "Volta {n}"
+      },
+      "recomendado": {
+        "titulo": "Setup da biblioteca recomendado",
+        "texto": "O engenheiro procura na biblioteca setups de outros pilotos para esta pista, carro e condição (e para classificação ou corrida, se a sessão disser). Coloca primeiro os de pilotos do seu nível e os feitos com a pista numa temperatura parecida.",
+        "recomendado": "Recomendado",
+        "alternativa": "Alternativa",
+        "porque": "Por quê:",
+        "motivoBase": "mesma pista, carro e condição",
+        "motivoNivel": "piloto do seu nível ({nivel})",
+        "motivoTemperatura": "pista a {t} °C, perto da sua",
+        "motivoAvaliacao": "nota média {media} de {n} pilotos",
+        "motivoAvaliacao1": "nota {media} de 1 piloto",
+        "vazio": "Ainda não há setups de outros pilotos na biblioteca para esta pista, carro e condição.",
+        "semCondicao": "Esta sessão não tem a condição da pista (seco ou chuva), por isso o engenheiro não recomenda nenhum setup da biblioteca.",
+        "verBiblioteca": "Ver a biblioteca de setups",
+        "nota": "Os tempos e as temperaturas vêm do app de cada piloto e ainda não são verificados. Teste o setup num treino antes de usá-lo numa corrida."
       }
     },
     "nav": {
@@ -1541,7 +1557,12 @@
       "jogo": "Jogo",
       "carro": "Carro"
     },
-    "verVoltas": "Voltas abertas para estudar"
+    "verVoltas": "Voltas abertas para estudar",
+    "meuNivel": "Só de pilotos do meu nível",
+    "meuNivelNota": "Mostrando setups de pilotos com a licença {nivel}, como a sua. Só entram autores que mostram a licença na página pública.",
+    "meuNivelSemConta": "Para ver setups de pilotos do seu nível, entre na sua conta.",
+    "meuNivelEntrar": "Entrar",
+    "meuNivelSemLicenca": "Você ainda não tem licença, por isso este filtro não se aplica. A licença aparece depois das primeiras sessões."
   },
   "publico": {
     "naoVerificado": "Tempos enviados pelo app de cada piloto; ainda não são verificados.",
