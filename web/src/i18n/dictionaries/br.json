@@ -1084,7 +1084,10 @@
         "convite": "Convite criado: copie o link e envie para um colega.",
         "removido": "Membro removido.",
         "apagada": "Equipe excluída.",
-        "saiu": "Você saiu da equipe."
+        "saiu": "Você saiu da equipe.",
+        "lugares": "Pedido feito no Stripe. As vagas são atualizadas aqui assim que o Stripe confirmar (normalmente em segundos): recarregue a página.",
+        "lugaresPendente": "O pagamento das novas vagas está pendente de confirmação (por exemplo, o banco pediu autorização). Conclua-o nas faturas, em «Gerenciar assinatura», em Meu plano. As vagas só contam depois de pagas; se você não pagar em 23 horas, as vagas não mudam.",
+        "lugaresIgual": "Você já tem esse número de vagas: nada mudou."
       },
       "erros": {
         "plano": "Para criar uma equipe e convidar colegas você precisa do plano Equipe ativo.",
@@ -1097,10 +1100,21 @@
         "nome": "O nome precisa ter entre 1 e 60 caracteres.",
         "confirmar": "Marque a confirmação para excluir a equipe.",
         "falhou": "Não foi possível fazer isso. Tente mais tarde.",
-        "planoDono": "O plano Equipe do dono não está ativo: por enquanto não é possível entrar nesta equipe."
+        "planoDono": "O plano Equipe do dono não está ativo: por enquanto não é possível entrar nesta equipe.",
+        "lugaresMembros": "Você não pode ficar com menos vagas do que os membros que a equipe tem agora (incluindo você). Remova membros primeiro.",
+        "lugaresPagamento": "O último pagamento do plano falhou: atualize o cartão em «Gerenciar assinatura», em Meu plano, antes de mudar as vagas.",
+        "lugaresPendente": "Há um pagamento de vagas a concluir. Conclua-o (ou espere que expire) antes de pedir outra mudança.",
+        "lugaresCartao": "O cartão foi recusado: nada mudou. Atualize-o em «Gerenciar assinatura», em Meu plano.",
+        "lugaresPreparacao": "As vagas extras ainda estão em preparação. Tente mais tarde.",
+        "lugaresPreco": "O preço das vagas mudou nesse meio-tempo: nada foi cobrado. Confirme o novo preço e tente de novo.",
+        "lugaresSubscricao": "Não conseguimos mudar as vagas desta assinatura. Escreva para nós pelo contato do site.",
+        "lugaresMuitos": "Pedidos demais. Tente daqui a uma hora.",
+        "lugaresConfirmar": "Marque a confirmação para mudar as vagas.",
+        "lugaresEmCurso": "Já há um pedido de vagas sendo processado. Espere um minuto e recarregue a página.",
+        "lugaresEmTeste": "Durante o período de teste você não pode adicionar vagas. Você poderá fazer isso quando o plano começar a ser pago."
       },
       "criar": "Criar uma equipe",
-      "criarTexto": "Com o plano Equipe você cria uma equipe com 3 vagas: você e mais dois pilotos. Enquanto o seu plano estiver ativo, os colegas nas vagas da equipe têm o mesmo que o Pro.",
+      "criarTexto": "Com o plano Equipe você cria uma equipe com 3 vagas: você e mais dois pilotos. Enquanto o seu plano estiver ativo, os colegas nas vagas da equipe têm o mesmo que o Pro. Depois você pode comprar vagas extras.",
       "nome": "Nome da equipe",
       "criarBotao": "Criar equipe",
       "planoInativo": "O plano Equipe não está ativo: os colegas não têm as funções pagas e você não pode criar convites.",
@@ -1130,7 +1144,28 @@
         "voltar": "Ir para o painel",
         "planoInativo": "O plano Equipe do dono não está ativo: por enquanto não é possível entrar nesta equipe."
       },
-      "semPlano": "Para criar uma equipe você precisa do plano Equipe: assine em Meu plano."
+      "semPlano": "Para criar uma equipe você precisa do plano Equipe: assine em Meu plano.",
+      "lugaresExtra": {
+        "titulo": "Vagas",
+        "total": "Você tem {total} vagas: {incluidos} incluídas no plano e {extra} extras.",
+        "emPreparacao": "As vagas extras ainda estão em preparação.",
+        "preco": "Cada vaga extra: {preco} por {periodo}",
+        "periodos": {
+          "mensal": "mês",
+          "anual": "ano"
+        },
+        "impostos": {
+          "inclusive": " (impostos incluídos).",
+          "exclusive": " (mais impostos, se aplicável).",
+          "nd": "."
+        },
+        "aumentar": "Aumentar: você paga já, no cartão do plano, a parte proporcional até a próxima renovação. As novas vagas contam assim que o pagamento for aprovado.",
+        "reduzir": "Reduzir: vale na hora, sem crédito nem reembolso do que você já pagou.",
+        "minimo": "Mínimo: os membros que a equipe tem agora (incluindo você); para reduzir mais, remova membros primeiro. Máximo: {max} vagas.",
+        "campo": "Vagas no total ({min} a {max})",
+        "confirmo": "Confirmo: cada vaga a mais custa {preco} por período; cobram-se já, no cartão do plano, só os dias que faltam até a renovação (nunca mais do que {preco} por vaga). Reduzir não dá reembolso.",
+        "botao": "Mudar vagas"
+      }
     },
     "beta": {
       "titulo": "Beta fechado",

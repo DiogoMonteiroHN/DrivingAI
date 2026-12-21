@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  assinar, assinaturaValida, chaveTeste, estadoDoStripe, formulario, lerPrecos, lerSubscricao, planoDoPreco,
+  assinar, assinaturaValida, chaveTeste, estadoDoStripe, formulario, lerPrecos, lerSubscricao, planoDoPreco, planoDosItens,
   segredoWebhook, urlStripe, localeCheckout,
 } from "./stripe.ts";
 
@@ -26,6 +26,10 @@ test("preços do ambiente e plano de cada preço", () => {
   // Preço repetido em dois planos: nenhum dos dois conta.
   const rep = lerPrecos((k) => ({ STRIPE_PRECO_PRO_MENSAL: "price_X", STRIPE_PRECO_EQUIPA_MENSAL: "price_X", STRIPE_PRECO_PRO_ANUAL: "price_Y" } as Record<string, string>)[k]);
   assert.deepEqual(rep, { pro_anual: "price_Y" });
+  // Lugar extra do Equipa (4.4): lê-se, e não pode ser o preço de um plano.
+  assert.deepEqual(lerPrecos((k) => ({ STRIPE_PRECO_LUGAR_MENSAL: "price_L1", STRIPE_PRECO_LUGAR_ANUAL: "price_L2" } as Record<string, string>)[k]),
+    { lugar_mensal: "price_L1", lugar_anual: "price_L2" });
+  assert.deepEqual(lerPrecos((k) => ({ STRIPE_PRECO_EQUIPA_MENSAL: "price_L1", STRIPE_PRECO_LUGAR_MENSAL: "price_L1" } as Record<string, string>)[k]), {});
 });
 
 test("estados do Stripe", () => {
@@ -48,6 +52,7 @@ const SUB = {
 test("lê a subscrição", () => {
   assert.deepEqual(lerSubscricao(SUB), {
     id: "sub_123", cliente: "cus_9", estadoStripe: "active", preco: "price_A1", quantidade: 1,
+    itens: [{ id: null, preco: "price_A1", quantidade: 1 }], pendente: false,
     renovaEm: new Date(1800000000 * 1000).toISOString(), cancelarNoFim: false,
     userId: "00000000-0000-0000-0000-0000000000a1", paisCartao: null,
   });
@@ -59,6 +64,42 @@ test("lê a subscrição", () => {
   assert.equal(lerSubscricao({ ...SUB, metadata: { user_id: "nao-uuid" } })?.userId, null);
   // Dois itens: não sabemos que plano é.
   assert.equal(lerSubscricao({ ...SUB, items: { data: [SUB.items.data[0], SUB.items.data[0]] } })?.preco, null);
+  // ... mas os itens leem-se todos (plano Equipa com lugares extra).
+  const dois = lerSubscricao({ ...SUB, pending_update: { expires_at: 1 }, items: { data: [
+    { id: "si_A", price: { id: "price_EM" }, quantity: 1, current_period_end: 1800000000 },
+    { id: "si_B", price: { id: "price_LM" }, quantity: 2, current_period_end: 1800000000 },
+  ] } });
+  assert.deepEqual(dois?.itens, [{ id: "si_A", preco: "price_EM", quantidade: 1 }, { id: "si_B", preco: "price_LM", quantidade: 2 }]);
+  assert.equal(dois?.pendente, true);
+  assert.equal(dois?.renovaEm, new Date(1800000000 * 1000).toISOString());
+  // Quantidade em falta conta 0 (nunca se aceita), não 1.
+  assert.equal(lerSubscricao({ ...SUB, items: { data: [{ price: { id: "price_A1" } }] } })?.itens[0].quantidade, 0);
+  // Itens a mais: forma inesperada.
+  assert.equal(lerSubscricao({ ...SUB, items: { data: Array(21).fill(SUB.items.data[0]) } }), null);
+});
+
+test("plano pelos itens: Equipa com lugares extra só do mesmo período e dentro do máximo", () => {
+  const precos = { pro_mensal: "price_PM", equipa_mensal: "price_EM", equipa_anual: "price_EA",
+    lugar_mensal: "price_LM", lugar_anual: "price_LA" };
+  const i = (preco: string | null, quantidade = 1, id: string | null = null) => ({ id, preco, quantidade });
+  assert.deepEqual(planoDosItens([i("price_PM")], precos), { plano: "pro", periodo: "mensal", lugares: null });
+  assert.deepEqual(planoDosItens([i("price_EM")], precos), { plano: "equipa", periodo: "mensal", lugares: 3 });
+  assert.deepEqual(planoDosItens([i("price_EM"), i("price_LM", 2)], precos), { plano: "equipa", periodo: "mensal", lugares: 5 });
+  assert.deepEqual(planoDosItens([i("price_LA", 17), i("price_EA")], precos), { plano: "equipa", periodo: "anual", lugares: 20 });
+  assert.equal(planoDosItens([i("price_EM"), i("price_LM", 18)], precos), null, "acima do máximo");
+  assert.equal(planoDosItens([i("price_EM"), i("price_LM", 0)], precos), null, "quantidade 0");
+  assert.equal(planoDosItens([i("price_EM"), i("price_LA", 2)], precos), null, "outro período");
+  assert.equal(planoDosItens([i("price_PM"), i("price_LM", 2)], precos), null, "lugar extra no Pro");
+  assert.equal(planoDosItens([i("price_EM", 2)], precos), null, "plano com quantidade 2");
+  assert.equal(planoDosItens([i("price_EM"), i("price_EM")], precos), null, "dois planos");
+  assert.equal(planoDosItens([i("price_LM", 2)], precos), null, "só lugares, sem plano");
+  assert.equal(planoDosItens([i("price_EM"), i("price_X", 2)], precos), null, "preço que não é nosso");
+  assert.equal(planoDosItens([i("price_EM"), i("price_LM"), i("price_LM")], precos), null, "três itens");
+  assert.equal(planoDosItens([], precos), null);
+  // Sem o preço do lugar configurado, um item de lugar não se reconhece.
+  assert.equal(planoDosItens([i("price_EM"), i("price_LM", 2)], { equipa_mensal: "price_EM" }), null);
+  // O preço do lugar nunca é um plano.
+  assert.equal(planoDoPreco("price_LM", precos), null);
 });
 
 test("assinatura do webhook", async () => {
