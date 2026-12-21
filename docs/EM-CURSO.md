@@ -27,6 +27,8 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 3.4 o engenheiro sugere em pista o programa de pneus e combustível — ramo `passo/3.4-programa-pneus-pista` (migração `20261220019100`; PR depois do #326) — 21/12/2026 (sessão A9; 3.13 #311 e 3.4 #321 já no `main`)
 - 6.7 línguas da app a partir do `agent/voice/locales.yaml` (main.rs, ui/app.js, cloud/voz.rs) — ramo `passo/6.7-linguas-app` — 21/12/2026 (sessão "3.3 debrief, 3.4 programas"; sem tocar em `agent/crates/engineer` nem `pipeline`; o 6.6 está no PR #316)
 
+- Apagar a conta (RGPD): botão na página da conta + Edge Function `apagar-conta` (equipa, Stripe, Storage, Auth) — ramo `passo/apagar-conta` — 21/12/2026 (pedido do Diogo via coordenadora; migrações só em `20261220023000`–`20261220023900`; mexe em `web/src/legal/*`, página da conta)
+
 ## Conta B (línguas, vozes, marketing)
 
 - Vídeo de lançamento — ramo `marketing/video-lancamento` (parado: o Diogo disse que não é para agora, 20/12)

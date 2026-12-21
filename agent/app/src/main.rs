@@ -37,8 +37,9 @@ fn data_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("lapsmate-dados"))
 }
 
-/// Línguas da app e da voz (as 4 do LapsMate).
-const LINGUAS: [&str; 4] = ["pt-PT", "pt-BR", "es-ES", "en-GB"];
+// Línguas da app e da voz: as ativas do registo (`agent/voice/locales.yaml`), geradas por
+// `scripts/linguas-app.py`.
+use drivingai_cloud::linguas::LINGUAS;
 
 /// A língua guardada (`lingua.txt`: "pt-BR", ou "auto pt-BR" quando veio do Windows).
 /// Sem ficheiro: PT-PT, automática. Um ficheiro estranho nunca impede a app de arrancar.
@@ -57,8 +58,7 @@ fn lingua_guardada() -> (&'static str, bool) {
 /// EN dizem só os pedaços gravados na sua língua (o resto fica por dizer; ver `agent.rs`,
 /// `voz_le_pt`). O resumo, o desafio e o plano de corrida escrevem-se na língua da voz.
 fn lingua_da_voz(escolhida: &'static str) -> &'static str {
-    const FALADAS: [&str; 4] = ["pt-PT", "pt-BR", "es-ES", "en-GB"];
-    let Some(dir) = voice_dir(escolhida).filter(|_| FALADAS.contains(&escolhida)) else {
+    let Some(dir) = voice_dir(escolhida).filter(|_| LINGUAS.contains(&escolhida)) else {
         return "pt-PT";
     };
     // ES e EN dependem da biblioteca gravada (sem ela ficariam mudos): tem de carregar e ser
