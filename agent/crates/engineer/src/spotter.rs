@@ -39,8 +39,12 @@ pub const AHEAD_MIN_M: f32 = 30.0;
 pub const AHEAD_MAX_M: f32 = 400.0;
 /// Carro lento: o piloto vai a mais do que isto (m/s, ~120 km/h)…
 pub const SLOW_PLAYER_MIN_MS: f32 = 33.3;
-/// … e o outro vai a menos do que esta fração da velocidade do piloto.
+/// … e o outro vai a menos do que esta fração da velocidade da volta de referência do
+/// piloto **no ponto onde o outro está** (uma curva lenta não é um carro lento).
 pub const SLOW_RATIO: f32 = 0.5;
+/// Entre dois avisos de carro parado (ms), mesmo que sejam carros diferentes (acidente
+/// com vários carros: diz-se uma vez).
+pub const STOPPED_GAP_MS: u64 = 10_000;
 /// O mesmo carro parado ou lento não se repete antes deste tempo (ms).
 pub const SAME_CAR_MS: u64 = 30_000;
 /// A mesma bandeira amarela no mesmo setor não se repete antes deste tempo (ms).
@@ -144,7 +148,8 @@ type Sides = (bool, bool);
 
 #[derive(Debug, Default)]
 pub struct Spotter {
-    /// O que o piloto ouviu por último.
+    /// O último lado entregue ao engenheiro (pode ter caducado sem ser dito, se outra
+    /// mensagem crítica estava a ser dita).
     said: Sides,
     /// O que se vê agora e desde quando.
     seen: Sides,
@@ -162,7 +167,13 @@ pub struct Spotter {
     /// Setores com amarela e quando foi dita cada uma.
     yellow: [bool; 3],
     yellow_said_ms: [Option<u64>; 3],
+    /// Disse-se uma amarela desde o último "Pista livre." (sem ela, não há "Pista livre.").
+    yellow_announced: bool,
+    last_stopped_ms: Option<u64>,
     safety_car: bool,
+    /// Volta de formação, grelha antes da partida ou contrarrelógio (fantasmas): só as
+    /// bandeiras; nada de carros ao lado, parados ou lentos.
+    quiet_cars: bool,
     last_ms: Option<u64>,
 }
 
@@ -176,17 +187,39 @@ impl Spotter {
         *self = Self::default();
     }
 
-    /// Safety Car ou VSC em pista: não há avisos de carro lento (vão todos devagar).
+    /// Safety Car ou VSC em pista: não há avisos de carro lento (vão todos devagar) nem
+    /// de amarelas (o Safety Car já foi dito).
     pub fn set_safety_car(&mut self, on: bool) {
         self.safety_car = on;
     }
 
-    /// O tempo voltou atrás (flashback, sessão nova): esquece o que estava a contar.
+    /// Volta de formação, grelha ou contrarrelógio: sem avisos de outros carros.
+    pub fn set_quiet_cars(&mut self, on: bool) {
+        self.quiet_cars = on;
+    }
+
+    /// Flashback: o que estava a contar era de uma linha do tempo apagada. Guarda só onde
+    /// começam os setores e o modo (Safety Car, carros calados).
+    pub fn on_flashback(&mut self) {
+        let keep = (
+            self.sector_start_m,
+            self.speeds.clone(),
+            self.safety_car,
+            self.quiet_cars,
+        );
+        self.reset();
+        (
+            self.sector_start_m,
+            self.speeds,
+            self.safety_car,
+            self.quiet_cars,
+        ) = keep;
+    }
+
+    /// Se o relógio de quem chama voltar atrás (gravações), é como um flashback.
     fn clock(&mut self, now_ms: u64) {
         if self.last_ms.is_some_and(|t| now_ms < t) {
-            let keep = (self.sector_start_m, self.speeds.clone());
-            self.reset();
-            (self.sector_start_m, self.speeds) = keep;
+            self.on_flashback();
         }
         self.last_ms = Some(now_ms);
     }
@@ -213,7 +246,8 @@ impl Spotter {
             && finite(me.forward)
             && finite(me.right)
             && self.speeds[player] >= MIN_SPEED_MS
-            && !me_lap.in_pits;
+            && !me_lap.in_pits
+            && !self.quiet_cars;
         let mut sides = (false, false);
         if ok {
             for (i, c) in cars.iter().enumerate() {
@@ -278,18 +312,25 @@ impl Spotter {
             && self.said == sides
             && now_ms.saturating_sub(t) >= STILL_THERE_MS
         {
-            out.push(SpotCall::side(STILL_THERE));
+            // Não é perigo novo: importante, mas não interrompe.
+            out.push(SpotCall {
+                priority: Priority::High,
+                ..SpotCall::side(STILL_THERE)
+            });
             self.still_said = true;
         }
         out
     }
 
     /// Pacote das voltas: carro parado ou lento à frente; aprende onde começam os setores.
+    /// `ref_speed`: velocidade (m/s) da volta de referência do piloto a uma distância da
+    /// volta; sem referência não há avisos de carro lento.
     pub fn on_lap_data(
         &mut self,
         player: usize,
         laps: &[CarLap],
         track_length_m: f32,
+        ref_speed: &dyn Fn(f32) -> Option<f32>,
         now_ms: u64,
     ) -> Vec<SpotCall> {
         self.clock(now_ms);
@@ -299,7 +340,7 @@ impl Spotter {
         };
         // Onde muda de setor (só para a frente na volta; um flashback não estraga).
         if let Some(s) = self.last_sector
-            && me.sector == s + 1
+            && s.checked_add(1) == Some(me.sector)
             && (1..=2).contains(&me.sector)
             && me.lap_distance_m.is_finite()
             && me.lap_distance_m > 0.0
@@ -310,6 +351,7 @@ impl Spotter {
 
         let my_speed = self.speeds.get(player).copied().unwrap_or(0.0);
         if me.in_pits
+            || self.quiet_cars
             || !me.active
             || my_speed < MIN_SPEED_MS
             || !(track_length_m.is_finite() && track_length_m > 0.0)
@@ -333,10 +375,16 @@ impl Spotter {
                 continue;
             }
             let text = if v < STOPPED_MS {
+                if self
+                    .last_stopped_ms
+                    .is_some_and(|t| now_ms.saturating_sub(t) < STOPPED_GAP_MS)
+                {
+                    continue;
+                }
                 CAR_STOPPED
             } else if !self.safety_car
                 && my_speed >= SLOW_PLAYER_MIN_MS
-                && v < my_speed * SLOW_RATIO
+                && ref_speed(l.lap_distance_m).is_some_and(|r| v < r * SLOW_RATIO)
             {
                 SLOW_CAR
             } else {
@@ -351,6 +399,9 @@ impl Spotter {
         }
         if let Some((_, i, text)) = best {
             self.car_said_ms.push((i, now_ms));
+            if text == CAR_STOPPED {
+                self.last_stopped_ms = Some(now_ms);
+            }
             out.push(if text == CAR_STOPPED {
                 SpotCall {
                     key: "spotter.parado",
@@ -401,14 +452,15 @@ impl Spotter {
             };
             now[sector] = true;
         }
-        let had_any = self.yellow.iter().any(|&y| y);
         for s in 0..3 {
             if now[s]
+                && !self.safety_car
                 && !self.yellow[s]
                 && self.yellow_said_ms[s]
                     .is_none_or(|t| now_ms.saturating_sub(t) >= YELLOW_REPEAT_MS)
             {
                 self.yellow_said_ms[s] = Some(now_ms);
+                self.yellow_announced = true;
                 out.push(SpotCall {
                     key: [
                         "spotter.amarela.1",
@@ -422,8 +474,9 @@ impl Spotter {
             }
         }
         self.yellow = now;
-        // As amarelas acabaram (sem Safety Car, que tem o seu "Bandeira verde.").
-        if had_any && !now.iter().any(|&y| y) && !self.safety_car {
+        // As amarelas ditas acabaram (sem Safety Car, que tem o seu "Bandeira verde.").
+        if self.yellow_announced && !now.iter().any(|&y| y) && !self.safety_car {
+            self.yellow_announced = false;
             out.push(SpotCall {
                 key: "spotter.pista_livre",
                 text: TRACK_CLEAR,

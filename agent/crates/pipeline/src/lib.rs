@@ -37,6 +37,8 @@ pub struct Pipeline {
     spotter: Spotter,
     /// Último pacote das voltas, para o spotter (quem está em pista e onde).
     spot_laps: Vec<CarLap>,
+    /// Volta de formação (o jogo diz `m_safetyCarStatus` 3).
+    corrida_formacao: bool,
     arbiter: Arbiter,
     prefs: DriverPrefs,
     hub: Arc<LiveHub>,
@@ -242,6 +244,7 @@ impl Pipeline {
             conditions: Condicoes::new(),
             spotter: Spotter::new(),
             spot_laps: Vec::new(),
+            corrida_formacao: false,
             arbiter: Arbiter::new(),
             prefs,
             hub,
@@ -473,13 +476,22 @@ impl Pipeline {
                         .map(|c| CarLap {
                             // `m_resultStatus` 2 = ativo; `m_pitStatus` 0 = fora das boxes.
                             active: c.result_status == 2,
-                            in_pits: c.pit_status != 0,
+                            // Nas boxes, ou na garagem (`m_driverStatus` 0).
+                            in_pits: c.pit_status != 0 || c.driver_status == 0,
                             lap_distance_m: c.lap_distance_m,
                             sector: c.sector,
                         })
                         .collect();
                     let len = self.tracker.track_length_m().unwrap_or(0.0);
-                    let calls = self.spotter.on_lap_data(i, &self.spot_laps, len, now_ms);
+                    let reference = self.coach.reference();
+                    let ref_speed = |d: f32| {
+                        reference
+                            .and_then(|r| r.sample_near(d))
+                            .map(|s| s.speed_kmh / 3.6)
+                    };
+                    let calls =
+                        self.spotter
+                            .on_lap_data(i, &self.spot_laps, len, &ref_speed, now_ms);
                     self.push_spot(calls, now_ms);
                     self.track_path(l.cars[i].current_lap_num, l.cars[i].lap_distance_m);
                     self.garagem.0 = Some(l.cars[i].driver_status);
@@ -565,13 +577,16 @@ impl Pipeline {
                 };
                 self.arbiter.push(msg, &self.prefs);
             }
-            self.spotter
-                .set_safety_car(matches!(s.safety_car_status, 1 | 2));
+            // Primeiro as zonas, com o Safety Car de antes: se o Safety Car acaba no mesmo
+            // pacote em que as amarelas acabam, diz-se só "Bandeira verde.".
+            self.corrida_formacao = s.safety_car_status == 3;
             let zones: Vec<(f32, i8)> = s.marshal_zones.iter().map(|z| (z.start, z.flag)).collect();
             let calls = self
                 .spotter
                 .on_marshal_zones(&zones, f32::from(s.track_length_m), now_ms);
             self.push_spot(calls, now_ms);
+            self.spotter
+                .set_safety_car(matches!(s.safety_car_status, 1 | 2));
             let kind = SessionKind::from_f1(s.session_type);
             if kind != self.session_kind {
                 self.session_kind = kind;
@@ -726,6 +741,14 @@ impl Pipeline {
             }
         }
 
+        // Volta de formação, grelha antes da partida, contrarrelógio (fantasmas): o spotter
+        // não fala de outros carros.
+        self.spotter.set_quiet_cars(
+            self.corrida_formacao
+                || self.session_kind == SessionKind::TimeTrial
+                || (self.session_kind == SessionKind::Race
+                    && !(self.arrancou || self.corrida.lap >= 2)),
+        );
         let d = self
             .tracker
             .current_samples()
@@ -1091,6 +1114,7 @@ impl Pipeline {
         self.conditions = Condicoes::new();
         self.spotter.reset();
         self.spot_laps.clear();
+        self.corrida_formacao = false;
         self.coach = LiveCoach::new();
         self.coach.set_condition(condition);
         self.arbiter.clear();
@@ -1146,6 +1170,7 @@ impl Pipeline {
         }
         // Nada do que estava para ser dito se diz.
         self.arbiter.clear();
+        self.spotter.on_flashback();
         self.speaking_until_ms = 0;
         // Se a referência era uma volta apagada, passa para a melhor que sobra (na mesma
         // condição); sem nenhuma, fica sem referência até haver outra.

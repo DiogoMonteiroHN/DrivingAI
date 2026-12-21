@@ -1348,6 +1348,7 @@ fn two_cars(x: f32, z: f32) -> (Packet, Packet) {
     for c in l.cars.iter_mut().take(2) {
         c.result_status = 2;
         c.pit_status = 0;
+        c.driver_status = 4; // em pista
     }
     l.cars[1].lap_distance_m = 1000.0 + x;
     (Packet::Motion(m), Packet::LapData(l))
