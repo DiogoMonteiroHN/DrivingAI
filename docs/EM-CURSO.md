@@ -27,6 +27,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 4.5 resto (filtro por nível nas classificações; evolução do mês na página do piloto) — ramo `passo/4.5-filtros-evolucao`; depois 4.3 resto (QR no cartão de convite; cartões de feitos) — ramo `passo/4.3-qr-feitos` — 21/12/2026 (sessão "3.3 debrief, 3.4 programas"; migrações `20261220018100`–`20261220018900`)
 - 1.14 Clips dos melhores momentos (720p) — parte 1, captura e anel: ramo `passo/1.14-clips-captura`; depois `passo/1.14-clips-momentos` e `passo/1.14-clips-cloud` — 21/12/2026 (sessão do 1.14; migrações `20261220020000`–`20261220020900`)
 - 3.13 combustível e desgaste no plano de corrida — ramo `passo/3.13-combustivel-desgaste`; depois 3.4 programa "Gestão de pneus e combustível" — ramo `passo/3.4-programa-pneus` — 21/12/2026 (sessão A9; usa o leitor dos pacotes 7/10 da sessão A5, não escreve outro; migrações, se precisar, `20261220019000`–`20261220019900`)
+- 3.5 "A tua equipa" no site (o que cada especialista viu na sessão) — ramo `passo/3.5-a-tua-equipa` — 21/12/2026 (sessão do 3.12; migrações `20261220021000`–`20261220021900`; mexe no engineer só para exportar o resumo)
 
 ## Conta B (línguas, vozes, marketing)
 
