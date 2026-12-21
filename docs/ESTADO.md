@@ -201,6 +201,15 @@
 - **Por verificar:** o `amr` real (como no Apagar a conta); `createSignedUrls` com o Storage real; o tempo de uma exportação grande no Supabase (limite por instrução); as páginas com sessão no browser. Os limites da `corrigir-morada` ficam em memória por instância (como o registo).
 - **Mudar o nome público** liberta o antigo para outro piloto e muda o endereço da página pública (a página avisa); não há limite de mudanças.
 
+## 3.1 mais pistas (Conta A, 21/12; ramo `passo/3.1-mais-pistas`)
+- `rules/f1/2026/` passa de 3 para 22 pistas: os GP de 2026 que existem no F1 25, cada um com as
+  Race Director's Competition Notes da FIA (última versão) como fonte. Mónaco e Áustria ficaram
+  confirmados com o link do PDF. Lista e o que não entrou: `docs/pesquisa/documentos-fia-por-gp.md` §7.
+- Formato novo (opcional): `fim_de_semana: {formato: sprint}` e `limites_pista[].sessoes` ("During
+  any LTCS" = treinos e qualificações); `onde: []` = a nota não diz onde na curva.
+- Só regras gerais (não houve GP lá em 2026): Sakhir (o GP do Barém foi na Malásia), Jeddah, Imola
+  e os traçados invertidos. Falta: a distância de cada curva no jogo (`game_mapping`).
+
 ## Feito (no `main`)
 1. Passo 1 — esqueleto e verificações em Windows (#1)
 2. Passo 2 — leitura da telemetria UDP do F1 25 / 2026 Season Pack (#2)
