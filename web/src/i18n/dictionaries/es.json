@@ -44,7 +44,8 @@
     "novoSeparador": "(se abre en una pestaña nueva)",
     "classificacoes": "Clasificaciones",
     "biblioteca": "Biblioteca de reglajes",
-    "beta": "Beta cerrada"
+    "beta": "Beta cerrada",
+    "avaliacoes": "Valoraciones"
   },
   "notFound": {
     "title": "Esta página no existe",
@@ -764,7 +765,7 @@
     },
     "campeonatos": {
       "titulo": "Campeonatos",
-      "texto": "Campeonatos por país y entre países: varias rondas, cada una en un circuito, con puntos por tu mejor vuelta. Entra en un campeonato de tu país y rueda con la app vinculada a tu cuenta.",
+      "texto": "Campeonatos por país, entre países y por región: varias rondas, cada una en un circuito, con puntos por tu mejor vuelta. Entra en un campeonato de tu país o de tu región y rueda con la app vinculada a tu cuenta.",
       "erro": "No se han podido mostrar los campeonatos. Inténtalo de nuevo.",
       "nenhum": "Todavía no hay campeonatos. Cuando los haya, aparecerán aquí.",
       "naoExiste": "Ese campeonato no existe.",
@@ -778,6 +779,7 @@
       "estasDentro": "Estás en este campeonato.",
       "regras": "Reglas",
       "paises": "Países",
+      "regiao": "Región",
       "carro": "Coche",
       "nivel": "Licencia",
       "todosNiveis": "Todos los niveles",
@@ -787,6 +789,9 @@
       "selecaoTexto": "En cada ronda suman los {n} mejores pilotos de cada país.",
       "entrar": "Entrar en el campeonato",
       "entrarTexto": "Al entrar, tu nombre público, tu país, tus puntos y tus tiempos en cada ronda aparecen en las clasificaciones, que solo ven quienes tienen cuenta. El país es el de tu dirección actual y se mantiene hasta el final del campeonato: si cambias tu dirección a otro país, dejas de puntuar. Puedes salir cuando quieras; si vuelves, vuelves con el mismo país.",
+      "entrarTextoRegiao": "Al entrar, tu nombre público, tu país, tus puntos y tus tiempos en cada ronda aparecen en las clasificaciones, que solo ven quienes tienen cuenta. Como este campeonato es de una región, quien lo ve sabe que tu dirección es de esta región (nunca la dirección en sí). La región es la de tu dirección ahora y se mantiene hasta el final del campeonato: si cambias tu dirección a otra región, dejas de puntuar. Puedes salir cuando quieras; si vuelves, vuelves con la misma región.",
+      "tuaRegiao": "La región de tu dirección: {regiao}.",
+      "regiaoNaoReconhecida": "La región escrita en tu dirección está vacía o no coincide con la lista de distritos, provincias y estados, así que no puedes entrar en campeonatos regionales. Por ahora solo hay lista para Portugal, España y Brasil.",
       "sair": "Salir del campeonato",
       "sairTexto": "Al salir, dejas de aparecer en las clasificaciones. Tus vueltas siguen en tu cuenta.",
       "erroEntrar": "No se ha podido entrar en el campeonato. Inténtalo de nuevo.",
@@ -795,6 +800,7 @@
         "ok": "",
         "fechado": "Este campeonato ya no admite pilotos.",
         "pais": "Solo pueden entrar pilotos con dirección en uno de los países de este campeonato. Quien ya entró y salió solo puede volver con la dirección en el mismo país.",
+        "regiao": "Solo pueden entrar pilotos con la dirección en esta región (el distrito, la provincia o el estado escrito en la dirección tiene que coincidir con la lista). Quien ya entró y salió solo puede volver con la dirección en la misma región.",
         "nivel": "Este campeonato es solo para otro nivel de licencia.",
         "perfil": "Termina primero el registro.",
         "semRondas": "Las inscripciones se abren cuando se anuncie el calendario."
@@ -818,9 +824,12 @@
       "pilotosN": "{n} pilotos",
       "pilotosUm": "1 piloto",
       "nota": "En cada ronda cuenta la mejor vuelta de cada piloto: válida para el juego, con el tiempo oficial, enviada por la app con el archivo de telemetría, de sesiones empezadas durante la ronda (o la víspera) en este circuito, con este coche y en estas condiciones, y recibida dentro de la ronda (horas en UTC). Los tiempos por debajo del mínimo de la ronda quedan fuera. Cada ronda se cierra poco después de terminar y el resultado deja de cambiar. Desempate en una ronda: quien envió el tiempo primero; en la general: más victorias y, después, quien entró primero. Las selecciones con los mismos puntos comparten posición.",
-      "emPreparacao": "Premios y campeonatos por región: en preparación.",
+      "emPreparacao": "Premios: en preparación. Campeonatos por región: por ahora, solo con la lista de regiones de Portugal, España y Brasil.",
       "tentarOutraVez": "Intentar de nuevo",
       "foraMorada": "No estás puntuando: tu dirección ya no es del país con el que entraste en este campeonato. Los puntos de las rondas ya cerradas se mantienen.",
+      "foraRegiao": "No estás puntuando: tu dirección ya no es de la región con la que entraste en este campeonato. Los puntos de las rondas ya cerradas se mantienen.",
+      "poucosPilotos": "Los nombres de los demás pilotos solo aparecen cuando haya al menos {n} en este campeonato regional. Por ahora solo ves tu línea.",
+      "poucosPilotosFora": "La clasificación de este campeonato regional solo aparece cuando haya al menos {n} pilotos con la dirección en la región.",
       "rondaLugares": "Cuando la ronda se cierra, las posiciones no cambian: si falta un número, es de un piloto que salió del campeonato."
     },
     "avaliacao": {
@@ -842,12 +851,19 @@
       "estrelasAjuda": "1 = muy malo, 5 = muy bueno.",
       "frase": "Una frase (opcional)",
       "mostrar": "Acepto que esta valoración aparezca en la web de LapsMate, con mi nombre público, las estrellas, la frase y mis números. Puedo retirar esta autorización cuando quiera.",
-      "regras": "Si no marcas esta casilla, tu valoración solo cuenta para la media. Publicar valoraciones en la web está en preparación.",
+      "regras": "Si no marcas esta casilla, tu valoración solo cuenta para la media. Si la marcas, nuestro equipo la lee antes de que aparezca en la web: solo la dejamos sin publicar si tiene datos personales, contenido ilegal u ofensivo o números poco plausibles, nunca por tener pocas estrellas. Si la cambias, volvemos a leerla.",
       "enviar": "Enviar valoración",
       "agoraNao": "Ahora no",
       "pedidoTitulo": "¿Qué tal te va?",
       "pedidoTexto": "Ya llevas más de 30 días usando LapsMate. ¿Nos das tu valoración? Te lleva un minuto, y puede ser negativa.",
-      "pedidoBotao": "Valorar"
+      "pedidoBotao": "Valorar",
+      "site": {
+        "nao": "En la web: no aparece (solo cuenta para la media).",
+        "por_rever": "En la web: pendiente de que la lea nuestro equipo.",
+        "publicada": "En la web: publicada.",
+        "recusada": "En la web: no publicada (datos personales, contenido ilegal u ofensivo o números poco plausibles). Si la cambias, volvemos a leerla."
+      },
+      "verPublicadas": "Ver las valoraciones publicadas"
     },
     "plano": {
       "titulo": "Mi plan",
@@ -1221,6 +1237,82 @@
       "pagina": "Página {n} de {total}",
       "porResolver": "Archivos pendientes",
       "porResolverTexto": "Archivos que llegaron pero no quedaron como clips (el envío no terminó bien). Cuentan en el espacio: bórralos para liberarlo."
+    },
+    "exportar": {
+      "titulo": "Exportar mis datos",
+      "intro": "Descarga una copia de todo lo que guardamos sobre ti, en un formato que puedes abrir o llevar a otro servicio.",
+      "entraTitulo": "Qué incluye",
+      "entra": [
+        "La cuenta y el perfil: correo, fecha de creación de la cuenta, último acceso, si tienes verificación en dos pasos, nombre, apellidos, fecha de nacimiento, nombre público, idioma, dirección y datos de facturación.",
+        "Las sesiones y las vueltas (tiempos, sectores, microsectores, trazada, reglaje y consumo), las medidas por curva y los resúmenes de las sesiones.",
+        "El debrief, las transcripciones de la radio, la licencia y el historial de puntos, el progreso, los desafíos, los campeonatos, la valoración y la beta.",
+        "Los reglajes que compartiste (con la media y el número de valoraciones), las valoraciones y copias que hiciste, las preferencias del ingeniero, los PC vinculados, los avisos y las peticiones de idioma.",
+        "La suscripción y tu identificador de cliente en Stripe. Las facturas se descargan en el portal de pagos, en Mi plan.",
+        "Los archivos de telemetría de cada vuelta y los clips, como enlaces válidos durante 15 minutos."
+      ],
+      "foraTitulo": "Qué no incluye, y por qué",
+      "fora": [
+        "Datos de otros pilotos: de los equipos solo va tu pertenencia y el nombre del equipo; de tus reglajes, solo los totales de las valoraciones, no quién valoró; de las invitaciones, solo cuántas se aceptaron; en los avisos, sin el nombre de quien entró en el equipo.",
+        "Los códigos de seguridad usados para vincular los PC: sirven para entrar en la cuenta, no son datos sobre ti.",
+        "Las facturas y la tarjeta: están en Stripe y se ven en el portal de pagos.",
+        "Del servicio de cuentas, nada más de lo indicado arriba (ni códigos de acceso ni claves)."
+      ],
+      "reentrarTitulo": "Vuelve a entrar",
+      "reentrar": "Por seguridad, solo puedes exportar los datos hasta 15 minutos después de entrar. Vuelve a entrar con el enlace de tu correo y regresa a esta página.",
+      "reentrarBotao": "Volver a entrar",
+      "descarregarTitulo": "Descargar",
+      "limite": "Cada archivo descargado cuenta: hasta 60 por hora.",
+      "erros": {
+        "reentrar": "Entraste hace más de 15 minutos. Vuelve a entrar para exportar los datos.",
+        "dois_passos": "Confirma primero la verificación en dos pasos.",
+        "muitas": "Has llegado al límite de 60 archivos por hora. Inténtalo más tarde.",
+        "perfil": "Termina primero el registro.",
+        "falhou": "No se han podido preparar los datos. Vuelve a intentarlo; si sigue fallando, escríbenos."
+      },
+      "partes": {
+        "conta": "La cuenta y el resto",
+        "voltas": "Vueltas",
+        "conversas": "Radio y debrief",
+        "ficheiros": "Enlaces a los archivos"
+      },
+      "partesAjuda": {
+        "conta": "Perfil, dirección, licencia, progreso, desafíos, equipos, suscripción y el resto, en un archivo JSON.",
+        "voltas": "200 vueltas por parte, con las medidas por curva, el reglaje y el consumo; en JSON o en CSV (una vuelta por línea, para una hoja de cálculo).",
+        "conversas": "Las transcripciones de la radio y las conversaciones del debrief, 20 sesiones por parte (JSON).",
+        "ficheiros": "Un enlace por archivo de telemetría o clip, 1000 por parte; válidos durante 15 minutos."
+      },
+      "parte": "Parte {n}"
+    },
+    "perfil": {
+      "titulo": "Mi perfil",
+      "intro": "Corrige aquí tus datos. La dirección nunca es pública.",
+      "perfilTitulo": "Perfil",
+      "moradaTitulo": "Dirección",
+      "guardar": "Guardar",
+      "nomePublicoAviso": "Si lo cambias, la dirección de tu página pública cambia y el nombre antiguo queda libre para otro piloto.",
+      "nascimento": "La fecha de nacimiento no se cambia aquí, porque confirma que tienes al menos 16 años. Si es incorrecta, escríbenos con un documento que la demuestre (el contacto está en la Política de Privacidad).",
+      "pais": "El país no se cambia aquí, porque decide si el servicio está disponible para ti y el IVA. Si te has mudado de país, escríbenos.",
+      "moradaConfirmada": "Dirección confirmada.",
+      "moradaPorConfirmar": "Dirección por confirmar: no pudimos confirmarla cuando la guardaste.",
+      "faturacao": "Los datos de las facturas (nombre, dirección de facturación y NIF) son los que indicaste en el pago, en Stripe; no se cambian aquí.",
+      "ok": {
+        "perfil": "Perfil guardado.",
+        "morada": "Dirección guardada y confirmada.",
+        "moradaPorConfirmar": "Dirección guardada. No hemos podido confirmarla ahora: queda por confirmar."
+      },
+      "erros": {
+        "campo": "Revisa este campo:",
+        "nome": "Ese nombre público ya está en uso. Elige otro.",
+        "muitas": "Demasiados intentos. Vuelve a intentarlo dentro de una hora.",
+        "sessao": "Tu sesión ha terminado. Vuelve a entrar.",
+        "erro": "No se ha podido guardar. Vuelve a intentarlo.",
+        "morada": "No podemos aceptar esta dirección. Comprueba el código postal y la localidad.",
+        "pais": "El país no se cambia aquí.",
+        "sem_morada": "No hemos encontrado tu dirección. Escríbenos para corregirla."
+      },
+      "regiaoConta": "Tu región cuenta para los campeonatos regionales: {regiao}.",
+      "regiaoNaoConta": "Esta región no coincide con la lista oficial, así que no entras en campeonatos regionales. Elige una de las sugerencias.",
+      "regionalAviso": "Estás en el campeonato regional «{campeonato}» ({regiao}). Si cambias la región de la dirección, dejas de puntuar en las rondas abiertas y no puedes volver a entrar con otra región."
     }
   },
   "painel": {
@@ -1284,7 +1376,9 @@
       "beta": "Beta cerrada",
       "betaAdmin": "Beta",
       "apagarConta": "Eliminar la cuenta",
-      "clips": "Clips"
+      "clips": "Clips",
+      "exportar": "Exportar mis datos",
+      "perfil": "Mi perfil"
     },
     "planos": {
       "gratis": "Plan gratuito",
@@ -1507,6 +1601,29 @@
       "inscrever": "Pedir entrar",
       "criarConta": "Crear cuenta",
       "nota": "Puedes salir de la beta cuando quieras; la inscripción y las opiniones se borran."
+    },
+    "avaliacoes": {
+      "titulo": "Valoraciones de los pilotos",
+      "intro": "Pedimos a todos los pilotos una valoración 30 días después de la primera sesión enviada, sea buena o mala. Nadie gana nada por valorar, ni por valorar bien.",
+      "media": "Media de {media} sobre 5, en {total} {palavra}. Cuentan todas, también las que no aparecen aquí.",
+      "uma": "valoración",
+      "varias": "valoraciones",
+      "semAvaliacoes": "Todavía no hay valoraciones.",
+      "semPublicadas": "Todavía no hay valoraciones publicadas.",
+      "estrelas": "{n} de 5 estrellas",
+      "melhoria": "{pista}: mejor vuelta en la primera semana {antes}, mejor de siempre {agora}.",
+      "erro": "No se han podido mostrar las valoraciones. Inténtalo de nuevo.",
+      "comoTitulo": "Cómo elegimos lo que aparece",
+      "como": [
+        "Solo valora quien tiene cuenta y envió su primera sesión hace más de 30 días.",
+        "Solo aparecen valoraciones de pilotos que lo autorizaron aparte, con el nombre público que eligieron.",
+        "Mostramos las estrellas y la frase tal como se escribieron, sin editarlas ni traducirlas.",
+        "Antes de que aparezca, nuestro equipo lee cada valoración. Solo la dejamos sin publicar si tiene datos personales, contenido ilegal u ofensivo o números poco plausibles; nunca por tener pocas estrellas.",
+        "Los números los calcula LapsMate a partir de las vueltas válidas que envió la app del piloto. No confirmamos que fuera el propio piloto quien las hizo en el juego.",
+        "El piloto puede cambiar su valoración o retirar la autorización cuando quiera. Si la cambia, volvemos a leerla antes de que aparezca."
+      ],
+      "publicadas": "Publicadas: {n}.",
+      "publicadasMais": "Publicadas: {n}. Se muestran las {mostradas} más recientes."
     }
   },
   "cookies": {

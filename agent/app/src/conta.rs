@@ -69,10 +69,17 @@ const ESPERAS_FALHA: [u64; 4] = [60, 120, 300, 600];
 /// Sem validade conhecida, renova a cada 45 min.
 const RENOVAR_POR_DEFEITO: Duration = Duration::from_secs(45 * 60);
 
+/// Endereço do site (sem "/" no fim).
+pub fn site() -> String {
+    option_env!("LAPSMATE_SITE_URL")
+        .unwrap_or("https://lapsmate.com")
+        .trim_end_matches('/')
+        .to_string()
+}
+
 /// Página do site onde o piloto escreve o código (a língua escolhe-se lá).
 pub fn pagina_ligar() -> String {
-    let site = option_env!("LAPSMATE_SITE_URL").unwrap_or("https://lapsmate.com");
-    format!("{}/pt/ligar", site.trim_end_matches('/'))
+    format!("{}/pt/ligar", site())
 }
 
 fn cofre() -> Box<dyn Cofre> {

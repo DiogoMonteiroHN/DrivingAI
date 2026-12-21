@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { exigirSuperAdmin } from "@/lib/admin";
-import { validarCampeonato, validarRonda } from "@/lib/campeonatos";
+import { lerRegiao, validarCampeonato, validarRonda } from "@/lib/campeonatos";
 import { NIVEIS } from "@/lib/licenca";
 
 const ler = (dados: FormData) => {
@@ -21,10 +21,18 @@ export async function criarCampeonato(dados: FormData): Promise<void> {
   const r = validarCampeonato(campos(dados, ["nome", "jogo", "carro", "paises", "nivel", "seguranca_minima", "pontos", "pilotos_por_pais"]), NIVEIS);
   if (!r.ok) redirect(`${base}?erro=${r.campo}`);
   const v = r.valores;
-  const { data, error } = await supabase.rpc("criar_campeonato", {
-    p_nome: v.nome, p_jogo: v.jogo, p_carro: v.carro, p_paises: v.paises, p_nivel: v.nivel,
-    p_seguranca_minima: v.seguranca_minima, p_pontos: v.pontos, p_pilotos_por_pais: v.pilotos_por_pais,
-  });
+  // Com região: campeonato regional (um país e uma região da lista; a base de dados confirma).
+  const regiao = lerRegiao(dados.get("regiao"), v.paises);
+  if (regiao === "erro") redirect(`${base}?erro=regiao`);
+  const { data, error } = regiao
+    ? await supabase.rpc("criar_campeonato_regional", {
+      p_nome: v.nome, p_jogo: v.jogo, p_carro: v.carro, p_pais: regiao.pais, p_regiao: regiao.codigo,
+      p_nivel: v.nivel, p_seguranca_minima: v.seguranca_minima, p_pontos: v.pontos,
+    })
+    : await supabase.rpc("criar_campeonato", {
+      p_nome: v.nome, p_jogo: v.jogo, p_carro: v.carro, p_paises: v.paises, p_nivel: v.nivel,
+      p_seguranca_minima: v.seguranca_minima, p_pontos: v.pontos, p_pilotos_por_pais: v.pilotos_por_pais,
+    });
   if (error || typeof data !== "number") redirect(`${base}?erro=guardar`);
   redirect(`${base}?id=${data}&ok=criado`);
 }

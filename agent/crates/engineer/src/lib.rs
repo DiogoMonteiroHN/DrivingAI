@@ -23,6 +23,7 @@ pub mod team;
 mod testlaps;
 pub mod tyres;
 pub mod wear;
+pub mod weekly;
 
 pub use arbiter::{Arbiter, Decision, DrivingState, Message, Priority, in_corner};
 pub use corners::{
@@ -30,7 +31,7 @@ pub use corners::{
     detect_corners, lap_metrics, renumber_like,
 };
 pub use duel::{duel_call, mate_gains};
-pub use fatigue::{fatigue_call, in_rhythm};
+pub use fatigue::{fatigue_call, in_rhythm, off_track_call};
 pub use lingua::Lingua;
 pub use live::{Call, Condition, LiveCoach};
 pub use prefs::{CallTiming, Detail, DriverPrefs, DrivingMode, PrefChange, Topic};

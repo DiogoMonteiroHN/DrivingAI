@@ -24,10 +24,10 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 3.7 Aprender com o uso (o engenheiro repara no que o piloto corta, repete ou silencia e propõe mudanças; nunca segurança) — ramo `passo/3.7-aprender` — 21/12/2026 (pedido da coordenadora; guardado no PC; sem migrações; não mexe em `agent/crates/live`)
 - 3.5 parte 4: pneus, dano e energia — ramo `passo/3.5-pneus-dano-energia` — 21/12/2026 (pedido do Diogo; lê os pacotes 7 e 10 do F1 25 no `telemetry-f1`; só frases já gravadas; sem migrações)
 - 2.8 Validar setups pelas regras (só os novos; os antigos ficam "por verificar") — ramo `passo/2.8-setups-regras` — 21/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; migração `20261220017000`; mexe em `public_setups`, `web/src/app/[lang]/biblioteca/`)
-- 1.14 Clips dos melhores momentos (720p) — parte 1, captura e anel: ramo `passo/1.14-clips-captura`; depois `passo/1.14-clips-momentos` e `passo/1.14-clips-cloud` — 21/12/2026 (sessão do 1.14; migrações `20261220020000`–`20261220020900`)
-- 3.11 cansaço e concentração: saídas de pista e voltas invalidadas por bloco de voltas no sinal de cansaço — ramo `passo/3.11-saidas-pista` — 21/12/2026 (sessão A9; só frases gravadas; sem migrações; mexe em `engineer/src/fatigue.rs` e `pipeline`)
-- 4.10 resto: publicar avaliações no site (com revisão do Super Admin e Política de Privacidade) e o pedido aos 30 dias na janela da app — ramo `passo/4.10-app-publicar` — 21/12/2026 (sessão "3.3 debrief, 3.4 programas"; migrações `20261220027000`–`20261220027900`)
-- Exportar os meus dados e corrigir o perfil (RGPD art. 15/16/20; data de nascimento fica bloqueada; faturação de fora) — ramo `passo/exportar-corrigir` — 21/12/2026 (pedido do Diogo via coordenadora; migrações só em `20261220025000`–`20261220025900`; mexe na página da conta, `web/src/legal/*`)
+- 2.8 Voltas abertas para estudar (abrir/fechar na sessão, lista e comparação curva a curva na biblioteca; tira as políticas largas de leitura das voltas partilhadas; função nova `volta-aberta`) — ramo `passo/2.8-voltas-abertas` — 21/12/2026 (sessão A5; migração `20261220022100`; mexe em `web/src/app/[lang]/biblioteca/`, `conta/sessoes/[id]/`, `web/src/legal/`, `supabase/functions/volta-aberta`)
+- 6.6 linha do rádio e observações da equipa no ecrã ao vivo na língua da voz (texto do catálogo pelos ids; sem textos novos) — ramo `passo/6.6-radio-equipa-linguas` — 21/12/2026 (pedido da coordenadora; sem migrações; mínimo em `agent/crates/engineer`)
+
+- Auditoria 21/12, seguimento: índices `lap_consumo`/`lap_setups` (migração `20261220024100`) e tirar ao `anon` `config_debrief_servidor`/`limite_link` (site chama-as pelo servidor; migração no intervalo `20261220024200`–`024900` se a coordenadora confirmar) — ramos `passo/indices-apagar-conta` e `passo/servidor-sem-anon` — 21/12/2026 (sessão A9, pedido da coordenadora; mexe em `web/src/lib/debrief-ia.ts`, `web/src/lib/link-entrada.ts`)
 
 ## Conta B (línguas, vozes, marketing)
 

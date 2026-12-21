@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { estadoCampeonato, lerDataUtc, lerMotivo, lerPaises, lerPontos, validarCampeonato, validarRonda, type Ronda } from "./campeonatos.ts";
+import { estadoCampeonato, lerDataUtc, lerMotivo, lerPaises, lerRegiao, lerPontos, validarCampeonato, validarRonda, type Ronda } from "./campeonatos.ts";
 
 const r = (inicio: string, fim: string): Ronda => ({
   campeonato_id: 1, numero: 1, pista: "pista:10", condicao: "seco", inicio, fim, tempo_minimo_ms: 60000,
@@ -25,6 +25,7 @@ test("pontos, países e motivos", () => {
   assert.equal(lerPaises(""), null);
   assert.equal(lerMotivo("pais"), "pais");
   assert.equal(lerMotivo("x"), null);
+  assert.equal(lerMotivo("regiao"), "regiao");
 });
 
 test("datas do formulário em UTC", () => {
@@ -60,4 +61,15 @@ test("formulário da ronda", () => {
   assert.deepEqual(validarRonda({ ...base, fim: "2026-12-21T17:00" }, agora), { ok: false, campo: "fim" });
   assert.deepEqual(validarRonda({ ...base, fim: "2027-02-21T17:00" }, agora), { ok: false, campo: "fim" });
   assert.deepEqual(validarRonda({ ...base, numero: "51" }, agora), { ok: false, campo: "numero" });
+});
+
+test("região do campeonato regional", () => {
+  assert.equal(lerRegiao("", ["PT"]), null);
+  assert.equal(lerRegiao(null, ["PT"]), null);
+  assert.deepEqual(lerRegiao("PT:03", ["PT"]), { pais: "PT", codigo: "03" });
+  assert.deepEqual(lerRegiao("ES:LE", ["ES"]), { pais: "ES", codigo: "LE" });
+  assert.equal(lerRegiao("PT:03", ["ES"]), "erro", "região de outro país");
+  assert.equal(lerRegiao("PT:03", ["ES", "PT"]), "erro", "só com um país");
+  assert.equal(lerRegiao("PT:03; drop", ["PT"]), "erro");
+  assert.equal(lerRegiao("pt:03", ["PT"]), "erro");
 });

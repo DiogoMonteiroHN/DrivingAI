@@ -78,6 +78,7 @@ export default async function Inicio({ params }: PageProps<"/[lang]">) {
             <Link className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-texto-2" href={`/${lang}/classificacoes`}>{d.footer.classificacoes}</Link>
             <Link className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-texto-2" href={`/${lang}/biblioteca`}>{d.footer.biblioteca}</Link>
             <Link className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-texto-2" href={`/${lang}/beta`}>{d.footer.beta}</Link>
+            <Link className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-texto-2" href={`/${lang}/avaliacoes`}>{d.footer.avaliacoes}</Link>
           </p>
           <p className="mt-2">
             <a className="underline underline-offset-4 hover:text-texto-2" href={GITHUB} target="_blank" rel="noopener noreferrer">

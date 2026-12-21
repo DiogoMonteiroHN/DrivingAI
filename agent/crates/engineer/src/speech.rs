@@ -180,6 +180,9 @@ fn fatigue(text: &str) -> Option<Vec<String>> {
     if text == crate::fatigue::IRREGULAR {
         return Some(vec!["fatigue.irregular".into(), "fatigue.break".into()]);
     }
+    if text == crate::fatigue::OFF_TRACK {
+        return Some(vec!["fatigue.off_track".into(), "fatigue.break".into()]);
+    }
     let v = text
         .strip_prefix("Nas últimas 5 voltas os tempos estão a variar mais ")?
         .strip_suffix(" segundos do que antes. Que tal 5 minutos de pausa e água?")?;
@@ -215,6 +218,7 @@ pub fn in_catalog(id: &str) -> bool {
         "corner.lose_time"
             | "fatigue.last5"
             | "fatigue.irregular"
+            | "fatigue.off_track"
             | "fatigue.break"
             | "duel.mate_gains"
     ) || FIXED.iter().any(|(_, f)| *f == id)
@@ -701,6 +705,10 @@ mod tests {
         assert_eq!(
             pieces(crate::fatigue::IRREGULAR).unwrap(),
             ["fatigue.irregular", "fatigue.break"]
+        );
+        assert_eq!(
+            pieces(crate::fatigue::OFF_TRACK).unwrap(),
+            ["fatigue.off_track", "fatigue.break"]
         );
     }
 

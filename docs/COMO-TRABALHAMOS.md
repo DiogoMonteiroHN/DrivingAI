@@ -24,6 +24,12 @@
 6. **Teste final com o jogo (decidido):** construímos tudo primeiro, testado com sessões simuladas e revisto; no fim o Diogo corre no F1 25 para testar tudo de uma vez (telemetria real, voz, FPS) e afinamos.
 7. **O que só dá para testar com o jogo** (telemetria real, voz, FPS): o Diogo instala o build gerado pelo GitHub Actions no PC e grava/testa com instruções curtas.
 
+## Migrações em produção (decidido, 21/12/2026)
+- **Nunca `supabase db push` (nem `supabase migration repair`) em produção.** O histórico de migrações de produção não corresponde aos ficheiros (versões = hora de aplicação, registos que juntam vários ficheiros, 9 ficheiros aplicados no SQL Editor sem registo — ver [`auditoria/2026-12-21-producao.md`](auditoria/2026-12-21-producao.md)); a CLI tentaria reaplicar tudo.
+- **As migrações aplicam-se uma a uma pela coordenadora**, depois do PR no `main`, e conferem-se logo a seguir pelo md5 das funções face ao ficheiro (e RLS/grants quando mudam).
+- Quem escreve a migração não a aplica: diz no PR o número, o que muda e se precisa de cópia de segurança antes.
+- Não colar migrações no SQL Editor a partir de cópias com fins de linha do Windows (ficam funções com CRLF diferentes do repositório).
+
 ## Segurança (em todos os passos)
 Os dados dos clientes têm de estar bem protegidos. Cada passo é revisto também para segurança.
 - **Segredos:** nunca no repositório nem no browser. Só em variáveis de ambiente do servidor (Vercel/Supabase) e no Super Admin cifrados. `.env` está no `.gitignore`.
