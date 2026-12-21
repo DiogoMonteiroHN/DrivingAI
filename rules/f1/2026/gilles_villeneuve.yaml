@@ -1,0 +1,45 @@
+# GP do Canadá 2026 (Circuito Gilles Villeneuve, Montreal). Só factos resumidos por nós + link.
+categoria: f1
+ano: 2026
+pista: gilles_villeneuve
+nome: "Gilles Villeneuve (Canadá)"
+jogos:
+  f1-25: { track_id: 6 }
+fontes:
+  - titulo: "Race Director's Competition Notes (GP do Canadá 2026)"
+    data: "2026-05-21"
+    url: "https://www.fia.com/system/files/decision-document/2026_canadian_grand_prix_-_race_directors_competition_notes_.pdf"
+fim_de_semana:
+  formato: sprint
+  confirmado: true
+# "During any LTCS" = treinos e qualificações (Secção B, artigo B4); não vale na Sprint nem na corrida.
+limites_pista:
+  - curva: 13
+    onde: []
+    sessoes: [treino, qualificacao_sprint, qualificacao]
+    consequencia: apaga_volta_e_seguinte
+    texto: "Nos treinos e qualificações, sair dos limites na T13/T14 apaga essa volta e a seguinte."
+    confirmado: true
+  - curva: 14
+    onde: []
+    sessoes: [treino, qualificacao_sprint, qualificacao]
+    consequencia: apaga_volta_e_seguinte
+    texto: "Nos treinos e qualificações, sair dos limites na T13/T14 apaga essa volta e a seguinte."
+    confirmado: true
+regresso_pista:
+  - texto: "Quem falhar a T1 e seguir em frente para a escapatória volta à pista pelo caminho marcado pela FIA."
+    curvas: [1]
+    confirmado: true
+  - texto: "Quem falhar a T9 e passar todo à esquerda da zebra laranja do ápice fica à esquerda e só volta no fim da escapatória de asfalto."
+    curvas: [9]
+    confirmado: true
+  - texto: "Quem falhar a T13 e passar todo à esquerda da zebra laranja fica à esquerda da linha laranja e só volta no fim da escapatória."
+    curvas: [13]
+    confirmado: true
+alteracoes_circuito:
+  - texto: "Zebra do ápice da T1 mais suave."
+    curvas: [1]
+    confirmado: true
+  - texto: "Linha branca larga prolongada na saída da T14."
+    curvas: [14]
+    confirmado: true

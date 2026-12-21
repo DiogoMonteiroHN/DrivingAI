@@ -1,0 +1,24 @@
+# GP de Las Vegas 2026. Só factos resumidos por nós + link para a FIA.
+categoria: f1
+ano: 2026
+pista: las_vegas
+nome: "Las Vegas (EUA)"
+jogos:
+  f1-25: { track_id: 31 }
+fontes:
+  - titulo: "Race Director's Competition Notes (GP de Las Vegas 2026)"
+    versao: "V2"
+    data: "2026-11-19"
+    url: "https://www.fia.com/system/files/decision-document/2026_las_vegas_grand_prix_-_race_directors_competition_notes_v2.pdf"
+# "During any LTCS" = treinos e qualificações (Secção B, artigo B4).
+limites_pista:
+  - curva: 17
+    onde: [apice]
+    sessoes: [treino, qualificacao_sprint, qualificacao]
+    consequencia: apaga_volta_e_seguinte
+    texto: "Nos treinos e qualificações, sair dos limites no ápice da T17 apaga essa volta e a seguinte."
+    confirmado: true
+alteracoes_circuito:
+  - texto: "Tiradas as zebras pintadas na saída da T4 e da T5, lado esquerdo."
+    curvas: [4, 5]
+    confirmado: true

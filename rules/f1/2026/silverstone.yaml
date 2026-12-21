@@ -1,0 +1,30 @@
+# GP da Grã-Bretanha 2026 (Silverstone). Só factos resumidos por nós + link para a FIA.
+categoria: f1
+ano: 2026
+pista: silverstone
+nome: "Silverstone (Grã-Bretanha)"
+jogos:
+  f1-25: { track_id: 7 }
+fontes:
+  - titulo: "Race Director's Competition Notes (GP da Grã-Bretanha 2026)"
+    data: "2026-07-02"
+    url: "https://www.fia.com/system/files/decision-document/2026_british_grand_prix_-_race_directors_competition_notes.pdf"
+fim_de_semana:
+  formato: sprint
+  confirmado: true
+limites_pista:
+  - curva: 18
+    onde: []
+    consequencia: apaga_volta_e_seguinte
+    texto: "Na T18, sair dos limites apaga essa volta e a seguinte."
+    confirmado: true
+alteracoes_circuito:
+  - texto: "Relva na saída da T3 trocada por asfalto."
+    curvas: [3]
+    confirmado: true
+  - texto: "Faixa de asfalto nova atrás da zebra na entrada da T15, lado esquerdo."
+    curvas: [15]
+    confirmado: true
+  - texto: "Tirada a zebra \"salsicha\" vermelha atrás da zebra do ápice da T17 e da T18."
+    curvas: [17, 18]
+    confirmado: true

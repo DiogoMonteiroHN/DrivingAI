@@ -1,0 +1,25 @@
+# GP da Austrália 2026 (Albert Park, Melbourne). Só factos resumidos por nós + link para a FIA.
+# Sem regra de limites de pista por curva: herda as regras gerais (rules/f1/2026.yaml, B1.8.6).
+# Não modelado (o formato só tem regras por curva): as notas (19) dizem que na qualificação e
+# na corrida cada volta fora dos limites é apagada.
+categoria: f1
+ano: 2026
+pista: albert_park
+nome: "Albert Park (Austrália)"
+jogos:
+  f1-25: { track_id: 0 }
+fontes:
+  - titulo: "Race Director's Competition Notes (GP da Austrália 2026)"
+    versao: "V2"
+    data: "2026-03-07"
+    url: "https://www.fia.com/system/files/decision-document/2026_australian_grand_prix_-_race_directors_competition_notes_v2.pdf"
+alteracoes_circuito:
+  - texto: "Linha branca e barreira realinhadas na saída da T2, do lado direito."
+    curvas: [2]
+    confirmado: true
+  - texto: "Faixa de gravilha na saída da T6 trocada por relva."
+    curvas: [6]
+    confirmado: true
+  - texto: "Saída da T10, lado esquerdo: linha branca realinhada e o betão atrás da zebra trocado por relva."
+    curvas: [10]
+    confirmado: true

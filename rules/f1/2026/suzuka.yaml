@@ -1,0 +1,19 @@
+# GP do Japão 2026 (Suzuka). Só factos resumidos por nós + link para a FIA.
+categoria: f1
+ano: 2026
+pista: suzuka
+nome: "Suzuka (Japão)"
+jogos:
+  f1-25: { track_id: 13 }
+fontes:
+  - titulo: "Race Director's Competition Notes (GP do Japão 2026)"
+    versao: "V2"
+    data: "2026-03-27"
+    url: "https://www.fia.com/system/files/decision-document/2026_japanese_grand_prix_-_race_directors_competition_notes_v2.pdf"
+limites_pista:
+  - curva: 17
+    # A nota diz "entry (apex) or exit": a entrada é o ápice.
+    onde: [entrada, saida]
+    consequencia: apaga_volta_e_seguinte
+    texto: "Na T17, sair dos limites na entrada (ápice) ou na saída apaga essa volta e a seguinte."
+    confirmado: true
