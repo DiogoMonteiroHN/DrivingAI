@@ -48,6 +48,12 @@ command -v python3 >/dev/null || { echo "Falta o python3 (para verificar rules/*
 echo "regras: rules/*.yaml"
 python3 scripts/regras.py --verificar
 
+# Prontidão das línguas (6.7): web/src/i18n/prontidao.json igual ao que o repositório dá hoje
+# (textos, páginas legais, biblioteca de voz). Correr python3 scripts/prontidao-linguas.py depois
+# de mudar textos ou vozes.
+echo "línguas: prontidão"
+python3 scripts/prontidao-linguas.py --verificar
+
 # Validadores das funções do servidor (TypeScript; o mesmo código corre no Deno).
 if command -v node >/dev/null; then
   echo "teste: supabase/functions/_shared/*.test.ts"

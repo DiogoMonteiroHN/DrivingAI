@@ -169,6 +169,8 @@ fixas:
   fatigue.off_track: Nas últimas voltas você está saindo mais vezes da pista.
   fatigue.break: Que tal uma pausa de cinco minutos e uma água?
   fatigue.in_rhythm: Você está no ritmo, continua assim.
+  target.today: 'Volta-alvo para hoje:'
+  target.beaten: Você bateu a volta-alvo.
   praise.good_lap: Boa volta!
   praise.personal_best: Melhor volta pessoal!
   praise.well_done: Muito bem.

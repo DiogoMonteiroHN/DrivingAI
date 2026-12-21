@@ -64,6 +64,30 @@ não: a lista do que falta está no fim.
 - **App do Windows:** uma coluna nova em `docs/localizacao/textos-app.md`, depois
   `python3 scripts/textos-app.py`. O script tem a lista das 4 línguas escrita à mão (ver em baixo).
 
+## 3a. Abrir a língua (Super Admin → Línguas)
+
+A página Super Admin → Línguas mostra, para cada língua, o que falta para a abrir, e só deixa passar
+a **beta** ou **ativa** uma língua pronta (a ação do servidor volta a verificar). Pronta quer dizer:
+
+- textos do site: o dicionário tem todas as chaves do `pt.json`, sem textos vazios;
+- páginas legais em `web/src/legal/<caminho>.ts`;
+- textos da app e do motor: a coluna da língua em `textos-app.md` e `textos-motor.md`, sem células vazias;
+- biblioteca de voz: todos os pedaços do catálogo gravados e atuais (a mesma regra do
+  `verificar_cobertura.py`) e já verificada com o Whisper (existe `verificacao.json`). Os suspeitos
+  por regravar ou aprovar ao ouvido aparecem como **aviso**, mas não impedem abrir. Limite: o
+  `verificacao.json` não diz que pedaços foram ouvidos, por isso não prova que todos o foram;
+- voz da conversa configurada em Super Admin → Voz (lida da base de dados).
+
+Os quatro primeiros vêm de `web/src/i18n/prontidao.json`, gerado por
+`python3 scripts/prontidao-linguas.py` (o `scripts/test-supabase.sh` falha se estiver desatualizado:
+correr o script depois de mudar textos ou vozes). Por isso a página mostra o estado do **último
+deploy** do site. Não se verifica sozinha a revisão por um nativo nem as páginas legais revistas por
+um advogado. A base de dados não vê o repositório: um Super Admin que chame `definir_estado_lingua`
+diretamente pela API salta esta verificação. Só **subir** de estado (em preparação → beta → ativa) exige
+a língua pronta: descer (ativa → beta, ou fechar) e guardar o estado que já tem passam sempre.
+⚠️ A verificação não corre em GitHub Actions (só em `scripts/test-supabase.sh`, local): depois de
+mudar textos ou vozes, correr `python3 scripts/prontidao-linguas.py` e juntar o ficheiro ao PR.
+
 ## 4. O que ainda obriga a mudar código (para a Conta A)
 
 Procura feita com `grep` por `"pt-BR"`, `"es-ES"`, `"en-GB"` e `"br"` em `.ts`, `.tsx`, `.rs`,

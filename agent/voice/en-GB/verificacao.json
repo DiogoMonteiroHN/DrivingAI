@@ -9,8 +9,8 @@
   }
  },
  "ultima_parcial": {
-  "ids": "fatigue.off_track",
-  "verificados": 1,
+  "ids": "target.today,target.beaten",
+  "verificados": 2,
   "modelo_whisper": "large-v3"
  }
 }

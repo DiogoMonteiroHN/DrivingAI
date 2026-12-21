@@ -1,6 +1,6 @@
 {
  "lingua": "pt-PT",
- "custo_total_usd": 2.15763,
+ "custo_total_usd": 2.15911,
  "frases": {
   "brake.current.100": {
    "texto": "estás a travar na placa dos cem.",
@@ -13794,6 +13794,32 @@
    "data": "2026-12-19",
    "custo_usd": 0.00098,
    "request_id": "9b25a286-7ade-4152-8808-2e28c1a475b7"
+  },
+  "target.beaten": {
+   "texto": "Bateste a volta-alvo.",
+   "tipo": "fim",
+   "hash": "a1bc2dfc9706d5f3",
+   "ficheiro": "target.beaten.ogg",
+   "duracao_s": 1.48,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00073,
+   "request_id": "a2fdfef0-8fe6-4d6b-8290-4e98af9d36b6"
+  },
+  "target.today": {
+   "texto": "Volta-alvo para hoje:",
+   "tipo": "meio",
+   "hash": "97e563091b11cdb9",
+   "ficheiro": "target.today.ogg",
+   "duracao_s": 1.402,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00073,
+   "request_id": "b35eafc6-c004-4f14-83b6-0795e19b1e30"
   },
   "throttle.earlier.10": {
    "texto": "acelera a fundo dez metros mais cedo.",
