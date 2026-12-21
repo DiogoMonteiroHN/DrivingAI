@@ -1581,7 +1581,7 @@
       "semPublicadas": "There are no published reviews yet.",
       "estrelas": "{n} out of 5 stars",
       "melhoria": "{pista}: best lap in the first week {antes}, best ever {agora}.",
-      "erro": "The reviews could not be shown. Please try again.",
+      "erro": "We couldn't show the reviews. Please try again.",
       "comoTitulo": "How we choose what appears",
       "como": [
         "Only drivers with an account whose first session was uploaded more than 30 days ago can review.",

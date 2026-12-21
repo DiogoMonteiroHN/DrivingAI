@@ -839,7 +839,7 @@
       "estrelasAjuda": "1 = muy malo, 5 = muy bueno.",
       "frase": "Una frase (opcional)",
       "mostrar": "Acepto que esta valoración aparezca en la web de LapsMate, con mi nombre público, las estrellas, la frase y mis números. Puedo retirar esta autorización cuando quiera.",
-      "regras": "Si no marcas esta casilla, tu valoración solo cuenta para la media. Si la marcas, nuestro equipo la lee antes de que aparezca en la web: solo no la publicamos si tiene datos personales, contenido ilegal u ofensivo o números poco plausibles, nunca por tener pocas estrellas. Si la cambias, volvemos a leerla.",
+      "regras": "Si no marcas esta casilla, tu valoración solo cuenta para la media. Si la marcas, nuestro equipo la lee antes de que aparezca en la web: solo la dejamos sin publicar si tiene datos personales, contenido ilegal u ofensivo o números poco plausibles, nunca por tener pocas estrellas. Si la cambias, volvemos a leerla.",
       "enviar": "Enviar valoración",
       "agoraNao": "Ahora no",
       "pedidoTitulo": "¿Qué tal te va?",
@@ -1587,7 +1587,7 @@
         "Solo valora quien tiene cuenta y envió su primera sesión hace más de 30 días.",
         "Solo aparecen valoraciones de pilotos que lo autorizaron aparte, con el nombre público que eligieron.",
         "Mostramos las estrellas y la frase tal como se escribieron, sin editarlas ni traducirlas.",
-        "Antes de que aparezca, nuestro equipo lee cada valoración. Solo no la publicamos si tiene datos personales, contenido ilegal u ofensivo o números poco plausibles; nunca por tener pocas estrellas.",
+        "Antes de que aparezca, nuestro equipo lee cada valoración. Solo la dejamos sin publicar si tiene datos personales, contenido ilegal u ofensivo o números poco plausibles; nunca por tener pocas estrellas.",
         "Los números los calcula LapsMate a partir de las vueltas válidas que envió la app del piloto. No confirmamos que fuera el propio piloto quien las hizo en el juego.",
         "El piloto puede cambiar su valoración o retirar la autorización cuando quiera. Si la cambia, volvemos a leerla antes de que aparezca."
       ],
