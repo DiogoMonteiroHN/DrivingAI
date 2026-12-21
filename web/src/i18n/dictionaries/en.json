@@ -1763,7 +1763,7 @@
     },
     "utilizadores": {
       "titulo": "Users",
-      "intro": "Search by email or public name, exact or by the start (at least 3 characters, up to 20 results). Every search and every record opened is logged. Only the minimum is shown: the full email only appears if you type the exact email; never the address, date of birth or payment details.",
+      "intro": "Search by email or public name, exact or by the start (at least 3 characters, up to 20 results). Every search and every record opened is logged. Only the minimum is shown: the full email only appears if you type the exact email or ask for it on the record (this is logged); never the address, date of birth or payment details.",
       "termo": "Email or public name",
       "pesquisar": "Search",
       "aPesquisar": "Searching…",
@@ -1791,6 +1791,7 @@
         "voltar": "Back to search",
         "naoEncontrada": "Account not found.",
         "email": "Email",
+        "mostrarEmail": "Show the full email (this is logged)",
         "lingua": "Language",
         "pais": "Country",
         "plano": "Plan",

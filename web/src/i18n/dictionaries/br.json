@@ -1763,7 +1763,7 @@
     },
     "utilizadores": {
       "titulo": "Usuários",
-      "intro": "Pesquise por e-mail ou nome público, exato ou pelo começo (mínimo 3 caracteres, até 20 resultados). Cada pesquisa e cada ficha aberta ficam registradas. Mostra-se o mínimo: o e-mail completo só aparece se você digitar o e-mail exato; nunca o endereço, a data de nascimento nem dados de pagamento.",
+      "intro": "Pesquise por e-mail ou nome público, exato ou pelo começo (mínimo 3 caracteres, até 20 resultados). Cada pesquisa e cada ficha aberta ficam registradas. Mostra-se o mínimo: o e-mail completo só aparece se você digitar o e-mail exato ou pedir na ficha (fica registrado); nunca o endereço, a data de nascimento nem dados de pagamento.",
       "termo": "E-mail ou nome público",
       "pesquisar": "Pesquisar",
       "aPesquisar": "Pesquisando…",
@@ -1791,6 +1791,7 @@
         "voltar": "Voltar à pesquisa",
         "naoEncontrada": "Conta não encontrada.",
         "email": "E-mail",
+        "mostrarEmail": "Mostrar o e-mail completo (fica registrado)",
         "lingua": "Idioma",
         "pais": "País",
         "plano": "Plano",

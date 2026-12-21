@@ -52,7 +52,7 @@ export function notasPais(v: unknown): string | null {
 export type Resultado = { id: string; nome_publico: string; email: string | null; plano: string; criado_em: string };
 
 export type Ficha = {
-  id: string; nome_publico: string; email: string | null; lingua: string; pais: string | null; plano: string;
+  id: string; nome_publico: string; email: string | null; email_completo: boolean; lingua: string; pais: string | null; plano: string;
   plano_pago: boolean; criado_em: string; ultimo_acesso: string | null; dois_fatores: boolean;
   subscricao: { estado: string; plano: string; periodo: string | null; renova_em: string | null;
     cancelar_no_fim: boolean; lugares: number | null } | null;

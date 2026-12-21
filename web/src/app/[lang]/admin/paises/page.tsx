@@ -38,8 +38,8 @@ export default async function Paises({ params, searchParams }: PageProps<"/[lang
   const paises = (data ?? []) as Pais[];
   const historico = (dh ?? []) as Mudanca[];
   const zonas = [...new Map(paises.map((p) => [p.zona, p.zona_nome])).entries()];
-  const erro = typeof q.erro === "string" && q.erro in t.erros ? t.erros[q.erro as keyof typeof t.erros] : null;
-  const ok = typeof q.ok === "string" && q.ok in t.ok ? t.ok[q.ok as keyof typeof t.ok] : null;
+  const erro = typeof q.erro === "string" && Object.hasOwn(t.erros, q.erro) ? t.erros[q.erro as keyof typeof t.erros] : null;
+  const ok = typeof q.ok === "string" && Object.hasOwn(t.ok, q.ok) ? t.ok[q.ok as keyof typeof t.ok] : null;
   const loc = HTML_LANG[lang];
   const quando = new Intl.DateTimeFormat(loc, { dateStyle: "short", timeStyle: "short", timeZone: FUSO[lang] });
   const num = new Intl.NumberFormat(loc);

@@ -1763,7 +1763,7 @@
     },
     "utilizadores": {
       "titulo": "Usuarios",
-      "intro": "Busca por correo o nombre público, exacto o por el principio (mínimo 3 caracteres, hasta 20 resultados). Cada búsqueda y cada ficha abierta quedan registradas. Se muestra lo mínimo: el correo completo solo aparece si escribes el correo exacto; nunca la dirección, la fecha de nacimiento ni datos de pago.",
+      "intro": "Busca por correo o nombre público, exacto o por el principio (mínimo 3 caracteres, hasta 20 resultados). Cada búsqueda y cada ficha abierta quedan registradas. Se muestra lo mínimo: el correo completo solo aparece si escribes el correo exacto o lo pides en la ficha (queda registrado); nunca la dirección, la fecha de nacimiento ni datos de pago.",
       "termo": "Correo o nombre público",
       "pesquisar": "Buscar",
       "aPesquisar": "Buscando…",
@@ -1791,6 +1791,7 @@
         "voltar": "Volver a la búsqueda",
         "naoEncontrada": "Cuenta no encontrada.",
         "email": "Correo",
+        "mostrarEmail": "Mostrar el correo completo (queda registrado)",
         "lingua": "Idioma",
         "pais": "País",
         "plano": "Plan",

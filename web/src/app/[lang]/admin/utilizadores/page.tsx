@@ -35,7 +35,7 @@ export default async function Utilizadores({ params, searchParams }: PageProps<"
   let ficha: Ficha | null = null;
   let erroFicha: "limite" | "invalido" | "geral" | "naoEncontrada" | null = null;
   if (id) {
-    const r = await supabase.rpc("admin_ver_utilizador", { p_id: id });
+    const r = await supabase.rpc("admin_ver_utilizador", { p_id: id, p_mostrar_email: q.email === "1" });
     if (r.error) erroFicha = erroAdmin(r.error.code);
     else if (!r.data) erroFicha = "naoEncontrada";
     else ficha = r.data as Ficha;
@@ -71,7 +71,12 @@ export default async function Utilizadores({ params, searchParams }: PageProps<"
           <Cartao>
             <h2 className="font-titulo text-2xl font-bold">{ficha.nome_publico}</h2>
             <dl className="mt-2 grid grid-cols-1 gap-y-1 sm:grid-cols-2">
-              {linha(f.email, <span className="break-all">{ficha.email ?? "—"}</span>)}
+              {linha(f.email, <>
+                <span className="break-all">{ficha.email ?? "—"}</span>
+                {!ficha.email_completo && ficha.email && (
+                  <> · <Link prefetch={false} className="underline" href={`/${lang}/admin/utilizadores?id=${ficha.id}&email=1`}>{f.mostrarEmail}</Link></>
+                )}
+              </>)}
               {linha(f.lingua, <span lang={ficha.lingua}>{lingua.of(ficha.lingua) ?? ficha.lingua}</span>)}
               {linha(f.pais, ficha.pais ? regiao.of(ficha.pais) ?? ficha.pais : "—")}
               {linha(f.plano, t.planos[ficha.plano as keyof typeof t.planos] ?? ficha.plano)}

@@ -10,8 +10,14 @@
 --   (já existia); passa também a ter limite de pedidos.
 -- - Minimização (RGPD): a pesquisa devolve o mínimo; o e-mail completo só aparece quando o
 --   admin escreveu o e-mail exato; nunca a morada (só o país), a data de nascimento, o nome
---   civil nem dados de pagamento além do estado da subscrição. O registo de auditoria guarda
---   o resumo (sha256) do que se pesquisou, não o texto, e os ids das contas que apareceram.
+--   civil nem dados de pagamento além do estado da subscrição. Na ficha o e-mail também vem
+--   mascarado; vê-se inteiro só a pedido, e isso fica registado à parte. O registo de auditoria
+--   NÃO guarda o que se pesquisou (nem resumo: um sha256 de um e-mail adivinha-se); guarda o
+--   tipo de pesquisa e os ids das contas que apareceram.
+-- - Retenção: as linhas de admin_auditoria com mais de 2 anos podem ser apagadas (só essas);
+--   antes disso não se mudam nem se apagam. Ao apagar uma conta, o id dela fica nas linhas de
+--   auditoria até esse prazo (sem perfil, já não aponta para ninguém); pais_notas.atualizado_por
+--   é o id de um admin.
 -- - Os países nunca abrem sozinhos: só mudar_estado_pais, à mão.
 -- Apagar/exportar dados: só existem para o próprio (preparar_apagar_conta, exportar_meus_dados).
 -- Não há aqui "apagar pelo admin": fica para um passo próprio.
@@ -23,10 +29,8 @@ create table public.admin_auditoria (
   -- Sem chave estrangeira: apagar a conta do admin não apaga o que ele fez.
   feito_por uuid not null,
   acao text not null check (acao in ('pesquisar_utilizadores', 'ver_utilizador', 'notas_pais')),
-  -- pesquisa: 'email' / 'nome'; notas: código do país; ficha: null.
+  -- pesquisa: 'email' / 'nome'; notas: código do país; ficha: null ou 'email' (e-mail mostrado).
   alvo text check (length(alvo) <= 40),
-  -- sha256 do texto pesquisado (em minúsculas), nunca o texto.
-  termo_sha256 text check (termo_sha256 ~ '^[0-9a-f]{64}$'),
   -- Contas que apareceram (pesquisa) ou que se abriram (ficha): para responder "quem viu os
   -- meus dados?". Ids soltos, sem chave estrangeira.
   utilizadores uuid[] not null default '{}' check (cardinality(utilizadores) <= 50),
@@ -39,8 +43,17 @@ revoke all on public.admin_auditoria from public, anon, authenticated;
 grant select on public.admin_auditoria to authenticated;
 create policy "auditoria: super admin lê" on public.admin_auditoria for select to authenticated
   using ((select public.is_super_admin()));
+-- Não se muda; só se apaga depois de 2 anos (retenção).
+create function public.admin_auditoria_protegida() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if tg_op = 'DELETE' and old.feito_em < now() - interval '2 years' then
+    return old;
+  end if;
+  raise exception 'o registo de auditoria não se muda nem se apaga antes de 2 anos' using errcode = 'insufficient_privilege';
+end $$;
 create trigger admin_auditoria_imutavel before update or delete on public.admin_auditoria
-  for each row execute function public.registo_imutavel();
+  for each row execute function public.admin_auditoria_protegida();
 
 -- Notas fiscais por país (IVA, faturação). Tabela à parte: countries é pública.
 create table public.pais_notas (
@@ -200,12 +213,13 @@ revoke execute on function public.mudar_estado_pais(text, text) from public, ano
 grant execute on function public.mudar_estado_pais(text, text) to authenticated;
 
 -- ---------------------------------------------------------------------------------------------
--- Utilizadores: e-mail mascarado (di***@exemplo.pt), para a lista de resultados.
+-- Utilizadores: e-mail mascarado (d***@e***.pt): 1.ª letra, 1.ª letra do domínio e o fim.
 create function public.mascarar_email(p text) returns text
 language sql immutable set search_path = '' as $$
   select case
     when p is null or position('@' in p) = 0 then null
-    else left(split_part(p, '@', 1), 2) || '***@' || split_part(p, '@', 2)
+    else left(split_part(p, '@', 1), 1) || '***@' || left(split_part(p, '@', 2), 1) || '***'
+         || coalesce(substring(split_part(p, '@', 2) from '\.[^.]+$'), '')
   end
 $$;
 revoke execute on function public.mascarar_email(text) from public, anon, authenticated;
@@ -245,9 +259,9 @@ begin
      order by 6, p.nome_publico
      limit 20
   ), registo as (
-    insert into public.admin_auditoria (feito_por, acao, alvo, termo_sha256, utilizadores)
+    insert into public.admin_auditoria (feito_por, acao, alvo, utilizadores)
     select quem, 'pesquisar_utilizadores', case when por_email then 'email' else 'nome' end,
-           encode(sha256(convert_to(t, 'UTF8')), 'hex'), coalesce(array_agg(r.id), '{}')
+           coalesce(array_agg(r.id), '{}')
       from r
   )
   select r.id, r.nome_publico, r.email, r.plano, r.created_at from r order by r.ordem, r.nome_publico;
@@ -257,7 +271,8 @@ grant execute on function public.admin_pesquisar_utilizadores(text) to authentic
 
 -- Ficha de uma conta (para suporte): plano e estado da subscrição, equipas e lugares, licença,
 -- beta, datas. Sem morada (só o país), sem data de nascimento, sem nome civil, sem ids do Stripe.
-create function public.admin_ver_utilizador(p_id uuid) returns jsonb
+-- E-mail mascarado; inteiro só com p_mostrar_email (fica registado com alvo 'email').
+create function public.admin_ver_utilizador(p_id uuid, p_mostrar_email boolean default false) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
   quem uuid := (select auth.uid());
@@ -270,7 +285,8 @@ begin
   select jsonb_build_object(
       'id', p.id,
       'nome_publico', p.nome_publico,
-      'email', u.email,
+      'email', case when p_mostrar_email then u.email else public.mascarar_email(u.email) end,
+      'email_completo', coalesce(p_mostrar_email, false),
       'lingua', p.lingua,
       'pais', a.pais,
       'plano', p.plano,
@@ -301,9 +317,10 @@ begin
    where p.id = p_id;
 
   -- Também se regista quando a conta não existe (alguém a tentar ids ao acaso).
-  insert into public.admin_auditoria (feito_por, acao, utilizadores)
-    values (quem, 'ver_utilizador', case when p_id is null then '{}' else array[p_id] end);
+  insert into public.admin_auditoria (feito_por, acao, alvo, utilizadores)
+    values (quem, 'ver_utilizador', case when p_mostrar_email then 'email' end,
+            case when p_id is null then '{}' else array[p_id] end);
   return r;
 end $$;
-revoke execute on function public.admin_ver_utilizador(uuid) from public, anon;
-grant execute on function public.admin_ver_utilizador(uuid) to authenticated;
+revoke execute on function public.admin_ver_utilizador(uuid, boolean) from public, anon;
+grant execute on function public.admin_ver_utilizador(uuid, boolean) to authenticated;

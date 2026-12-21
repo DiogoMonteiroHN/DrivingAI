@@ -41,7 +41,7 @@ do $$ begin
   assert pg_temp.sqlstate($q$select public.admin_definir_notas_pais('PT', 'x')$q$) = '42501', 'piloto muda notas';
   assert pg_temp.sqlstate('select * from public.admin_paises_historico()') = '42501', 'piloto lê histórico';
   assert pg_temp.sqlstate($q$select * from public.admin_pesquisar_utilizadores('dio')$q$) = '42501', 'piloto pesquisa';
-  assert pg_temp.sqlstate($q$select public.admin_ver_utilizador('00000000-0000-0000-0000-0000000510b2')$q$) = '42501', 'piloto vê ficha';
+  assert pg_temp.sqlstate($q$select public.admin_ver_utilizador('00000000-0000-0000-0000-0000000510b2', true)$q$) = '42501', 'piloto vê ficha';
   assert pg_temp.sqlstate($q$select public.mudar_estado_pais('GB', 'aberto')$q$) = '42501', 'piloto abre país';
   assert pg_temp.sqlstate($q$select public.admin_limite('x', 1, 1)$q$) = '42501', 'piloto chama admin_limite';
   assert pg_temp.sqlstate($q$select public.mascarar_email('a@b.pt')$q$) = '42501', 'piloto chama mascarar_email';
@@ -108,7 +108,7 @@ do $$
 declare f jsonb;
 begin
   assert (select count(*) from public.admin_pesquisar_utilizadores('din')) = 1, 'prefixo do nome';
-  assert (select email from public.admin_pesquisar_utilizadores('din')) = 'di***@exemplo.pt', 'e-mail mascarado no prefixo';
+  assert (select email from public.admin_pesquisar_utilizadores('din')) = 'd***@e***.pt', 'e-mail mascarado no prefixo';
   assert (select count(*) from public.admin_pesquisar_utilizadores('dio_')) = 1, '_ não é curinga';
   assert (select count(*) from public.admin_pesquisar_utilizadores('di%')) = 0, '% não é curinga';
   -- E-mail exato (maiúsculas não contam): e-mail completo.
@@ -116,22 +116,25 @@ begin
   -- Com '@' só procura no e-mail.
   assert (select count(*) from public.admin_pesquisar_utilizadores('zz_510@')) = 0, 'nome com @';
   assert pg_temp.sqlstate($q$select * from public.admin_pesquisar_utilizadores(E'ab\u0000c')$q$) is not null, 'controlo recusado';
-  -- Auditoria: sem o texto pesquisado, com o resumo e os ids que apareceram.
+  -- Auditoria: sem o texto pesquisado, com os ids que apareceram.
   assert (select count(*) from public.admin_auditoria where acao = 'pesquisar_utilizadores') >= 5, 'pesquisas auditadas';
-  assert (select utilizadores from public.admin_auditoria where acao = 'pesquisar_utilizadores'
-           and termo_sha256 = encode(sha256(convert_to('din', 'UTF8')), 'hex') limit 1)
-         = array['00000000-0000-0000-0000-0000000510b2'::uuid], 'ids na auditoria';
+  assert exists (select 1 from public.admin_auditoria where acao = 'pesquisar_utilizadores'
+           and alvo = 'nome' and utilizadores = array['00000000-0000-0000-0000-0000000510b2'::uuid]), 'ids na auditoria';
   assert not exists (select 1 from public.admin_auditoria a where a::text like '%diogo.piloto%'), 'texto pesquisado guardado';
 
   -- Ficha: plano, datas, país; sem morada, data de nascimento nem nome civil.
   f := public.admin_ver_utilizador('00000000-0000-0000-0000-0000000510b1');
   assert f ->> 'nome_publico' = 'dio_510' and f ->> 'pais' = 'PT' and f ->> 'plano' = 'gratis', 'ficha';
+  assert f ->> 'email' = 'd***@e***.pt', 'ficha com e-mail inteiro sem pedir';
   assert f ? 'ultimo_acesso' and f ->> 'ultimo_acesso' is not null, 'último acesso';
   assert f::text not like '%Rua Secreta%' and f::text not like '%1992%' and f::text not like '%Silva%', 'ficha com dados a mais';
   assert (select count(*) from public.admin_auditoria where acao = 'ver_utilizador'
            and utilizadores = array['00000000-0000-0000-0000-0000000510b1'::uuid]) = 1, 'ficha auditada';
   assert public.admin_ver_utilizador('00000000-0000-0000-0000-000000000999') is null, 'conta inexistente';
   assert (select count(*) from public.admin_auditoria where acao = 'ver_utilizador') = 2, 'tentativa auditada';
+  f := public.admin_ver_utilizador('00000000-0000-0000-0000-0000000510b1', true);
+  assert f ->> 'email' = 'diogo.piloto@exemplo.pt', 'mostrar e-mail';
+  assert (select count(*) from public.admin_auditoria where acao = 'ver_utilizador' and alvo = 'email') = 1, 'e-mail mostrado auditado';
 
   -- O registo não se muda nem se apaga (nem pelo admin).
   assert pg_temp.sqlstate('delete from public.admin_auditoria') is not null, 'admin apagou a auditoria';
@@ -140,6 +143,12 @@ end $$;
 reset role;
 do $$ begin
   assert pg_temp.sqlstate('delete from public.admin_auditoria') = '42501', 'servidor apagou a auditoria';
+  -- Retenção: com mais de 2 anos apaga-se.
+  alter table public.admin_auditoria disable trigger admin_auditoria_imutavel;
+  update public.admin_auditoria set feito_em = now() - interval '3 years' where acao = 'notas_pais';
+  alter table public.admin_auditoria enable trigger admin_auditoria_imutavel;
+  delete from public.admin_auditoria where feito_em < now() - interval '2 years';
+  assert not exists (select 1 from public.admin_auditoria where acao = 'notas_pais'), 'retenção';
 end $$;
 rollback;
 

@@ -42,7 +42,7 @@ export function Pesquisa({ lang, loc, t }: { lang: string; loc: string; t: T }) 
                       {" "}· {t.colunas.registo} {dia.format(new Date(r.criado_em))}
                     </span>
                   </div>
-                  <Link href={`/${lang}/admin/utilizadores?id=${r.id}`}
+                  <Link prefetch={false} href={`/${lang}/admin/utilizadores?id=${r.id}`}
                     className="inline-flex min-h-11 items-center underline"
                     aria-label={t.abrir.replace("{nome}", r.nome_publico)}>
                     {t.abrirCurto}
