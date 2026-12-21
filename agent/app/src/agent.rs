@@ -103,6 +103,9 @@ pub struct Agent {
     perf: Mutex<Option<drivingai_syscheck::perf::PerfStats>>,
     /// Para onde vão as voltas fechadas (guardar e enviar para a cloud), se houver.
     voltas: Mutex<Option<std::sync::mpsc::SyncSender<crate::voltas::Entrega>>>,
+    /// Uma escrita do que aprendeu de cada vez (uma escrita velha nunca tapa um "esquecer");
+    /// guarda se a última falhou, para o aviso não se repetir a cada 2 s.
+    usage_io: Mutex<bool>,
 }
 
 /// Intervalo entre leituras do próprio processo.
@@ -330,6 +333,7 @@ impl Agent {
                 prefs_error: None,
                 usage_saved,
             }),
+            usage_io: Mutex::new(false),
             log,
             speaker,
             lingua,
@@ -443,16 +447,18 @@ impl Agent {
             let got = socket.recv_from(&mut buf);
             // Preferências (também com o jogo a enviar 60 pacotes/s): compara com o lock,
             // escreve sem ele.
-            let (pending, usage) = {
+            let (pending, check) = {
                 let mut s = self.lock();
                 if s.prefs_checked.elapsed() >= PREFS_CHECK {
-                    (Self::prefs_to_save(&mut s), Self::usage_to_save(&mut s))
+                    (Self::prefs_to_save(&mut s), true)
                 } else {
-                    (None, None)
+                    (None, false)
                 }
             };
             self.write_prefs(pending);
-            self.write_usage(usage);
+            if check {
+                self.save_usage();
+            }
             let mut s = self.lock();
             let now_ms = s.started.elapsed().as_millis() as u64;
             match got {
@@ -906,23 +912,33 @@ impl Agent {
 
     /// O que há para escrever, se as preferências mudaram desde a última vez (janela ou
     /// pedido por voz). Só compara: a escrita no disco faz-se fora do lock.
-    /// O que o engenheiro aprendeu, se mudou desde a última escrita (escreve-se fora do
-    /// lock, como as preferências; um erro só fica no registo).
-    fn usage_to_save(s: &mut Inner) -> Option<(PathBuf, String)> {
-        let text = s.pipe.usage().to_text();
-        if text == s.usage_saved {
-            return None;
-        }
-        let f = usage_file(s.prefs_file.as_ref()?);
-        s.usage_saved = text.clone();
-        Some((f, text))
-    }
-
-    fn write_usage(&self, pending: Option<(PathBuf, String)>) {
-        if let Some((f, t)) = pending
-            && let Err(e) = write_atomic(&f, &t)
-        {
-            self.log.warn("aprendizagem", format!("não guardada: {e}"));
+    /// Guarda o que o engenheiro aprendeu, se mudou desde a última escrita. Uma escrita de
+    /// cada vez, com o texto tirado já dentro dela: nunca se grava por cima uma fotografia
+    /// mais velha. Nunca chamar com o `inner` trancado.
+    fn save_usage(&self) {
+        let mut falhou = self.usage_io.lock().unwrap_or_else(|e| e.into_inner());
+        let pending = {
+            let s = self.lock();
+            let text = s.pipe.usage().to_text();
+            if text == s.usage_saved {
+                return;
+            }
+            s.prefs_file.as_ref().map(|f| (usage_file(f), text))
+        };
+        let Some((f, text)) = pending else {
+            return;
+        };
+        match write_atomic(&f, &text) {
+            Ok(()) => {
+                self.lock().usage_saved = text;
+                *falhou = false;
+            }
+            Err(e) => {
+                if !*falhou {
+                    self.log.warn("aprendizagem", format!("não guardada: {e}"));
+                }
+                *falhou = true;
+            }
         }
     }
 
@@ -941,7 +957,7 @@ impl Agent {
         let Some(sug) = drivingai_engineer::learn::Suggestion::from_id(id) else {
             return false;
         };
-        let (prefs, usage, ok) = {
+        let (prefs, ok) = {
             let mut s = self.lock();
             let ok = if accept {
                 s.pipe.accept_suggestion(sug)
@@ -949,21 +965,17 @@ impl Agent {
                 s.pipe.decline_suggestion(sug);
                 true
             };
-            (Self::prefs_to_save(&mut s), Self::usage_to_save(&mut s), ok)
+            (Self::prefs_to_save(&mut s), ok)
         };
         self.write_prefs(prefs);
-        self.write_usage(usage);
+        self.save_usage();
         ok
     }
 
     /// Esquecer tudo o que aprendeu. Guarda já.
     pub fn forget_usage(&self) {
-        let usage = {
-            let mut s = self.lock();
-            s.pipe.forget_usage();
-            Self::usage_to_save(&mut s)
-        };
-        self.write_usage(usage);
+        self.lock().pipe.forget_usage();
+        self.save_usage();
     }
 
     fn prefs_to_save(s: &mut Inner) -> Option<(PathBuf, String)> {
@@ -1073,12 +1085,9 @@ impl Agent {
 
     /// Guarda já, se mudaram (ao sair da app).
     pub fn save_prefs_now(&self) {
-        let (pending, usage) = {
-            let mut s = self.lock();
-            (Self::prefs_to_save(&mut s), Self::usage_to_save(&mut s))
-        };
+        let pending = Self::prefs_to_save(&mut self.lock());
         self.write_prefs(pending);
-        self.write_usage(usage);
+        self.save_usage();
     }
 
     /// Pontos da verificação do PC sobre a voz: (título, estado, detalhe, o que fazer).

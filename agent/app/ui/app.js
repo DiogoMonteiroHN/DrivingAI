@@ -219,7 +219,9 @@
     var tema = id.indexOf("calar:") === 0 && TEMAS[id.slice(6)];
     return tema ? tPt("aprender.calar", { tema: tPt("tema." + tema) }) : null;
   }
-  var ultimasPropostas = null, avisoAprender = "";
+  // Aviso do momento (chave do texto, para mudar de língua) e quando sai.
+  var ultimasPropostas = null, avisoAprender = "", avisoAte = 0;
+  function avisar(k) { avisoAprender = k; avisoAte = Date.now() + 8000; }
   function propostas(lista) {
     ultimasPropostas = lista;
     $("aprender-titulo").textContent = tPt("aprender.titulo");
@@ -242,14 +244,15 @@
         bt.textContent = tPt(b[0]);
         bt.addEventListener("click", function () {
           invoke("responder_proposta", { id: String(id), aceitar: b[1] })
-            .then(function (st) { avisoAprender = ""; show(st); propostasRefresh(); })
-            .catch(function () { avisoAprender = tPt("aprender.jaNaoVale"); propostasRefresh(); });
+            .then(function (st) { avisar(""); show(st); propostasRefresh(); })
+            .catch(function () { avisar("aprender.jaNaoVale"); propostasRefresh(); });
         });
         li.appendChild(bt);
       });
       ul.appendChild(li);
     });
-    $("aprender-vazio").textContent = avisoAprender || (n ? "" : tPt("aprender.vazio"));
+    if (avisoAprender && Date.now() > avisoAte) avisoAprender = "";
+    $("aprender-vazio").textContent = avisoAprender ? tPt(avisoAprender) : (n ? "" : tPt("aprender.vazio"));
     $("aprender-vazio").hidden = !avisoAprender && n > 0;
   }
   function propostasRefresh() {
@@ -257,7 +260,7 @@
   }
   $("aprender-esquecer").addEventListener("click", function () {
     invoke("esquecer_aprendizagem").then(function () {
-      avisoAprender = tPt("aprender.esquecido");
+      avisar("aprender.esquecido");
       propostasRefresh();
     }).catch(function () {});
   });

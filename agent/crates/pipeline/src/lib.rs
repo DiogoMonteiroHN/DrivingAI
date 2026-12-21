@@ -423,6 +423,8 @@ impl Pipeline {
             .unwrap_or(u64::MAX)
             .min(60_000);
         self.speaking_until_ms = now_ms.saturating_add(ms.max(1));
+        // A voz da conversa (resposta, plano, resumo) não é uma frase de um tema.
+        self.speaking_topic = None;
     }
 
     /// Pode-se falar de coisas que não são tempo real (briefing): o carro está na garagem ou
@@ -881,6 +883,7 @@ impl Pipeline {
         if !speaking && self.speaking_until_ms != 0 {
             self.arbiter.finished_speaking(self.speaking_until_ms);
             self.speaking_until_ms = 0;
+            self.speaking_topic = None;
         }
         let mut out = Vec::new();
         if let Some(dec) = self.arbiter.poll(
@@ -1110,6 +1113,7 @@ impl Pipeline {
                     }
                     self.arbiter.finished_speaking(now_ms);
                     self.speaking_until_ms = 0;
+                    self.speaking_topic = None;
                 }
             }
             PttEvent::TalkEnd { .. } => {
@@ -1466,6 +1470,7 @@ impl Pipeline {
         self.arbiter.clear_team();
         self.radio.clear();
         self.speaking_until_ms = 0;
+        self.speaking_topic = None;
         self.said.clear();
         self.lap_condition.clear();
         self.corrida = drivingai_engineer::RaceNow::default();
@@ -1520,6 +1525,7 @@ impl Pipeline {
         self.spotter.on_flashback();
         self.steward.reset();
         self.speaking_until_ms = 0;
+        self.speaking_topic = None;
         // Se a referência era uma volta apagada, passa para a melhor que sobra (na mesma
         // condição); sem nenhuma, fica sem referência até haver outra.
         self.lap_condition.retain(|&(n, _)| lap_before(n, lap));

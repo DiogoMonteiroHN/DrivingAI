@@ -1773,6 +1773,33 @@ fn cuts_and_repeats_are_learned_by_topic() {
         "{}",
         p.usage().to_text()
     );
+    // Uma frase que já acabou não se corta: segurar o botão durante a voz da conversa
+    // (resposta, plano) não conta.
+    let cortes = |p: &Pipeline| {
+        let t = p.usage().to_text();
+        let l = t
+            .lines()
+            .find(|l| l.starts_with("seguranca "))
+            .unwrap_or("")
+            .to_string();
+        l.split(' ')
+            .nth(2)
+            .and_then(|n| n.parse::<u32>().ok())
+            .unwrap_or(0)
+    };
+    p.on_datagram(&session_with(1, 0, &[]), 100_000);
+    assert!(
+        !p.on_datagram(&session_with(1, 1, &[]), 101_000).is_empty(),
+        "Safety Car."
+    );
+    p.set_speech_duration(101_000, Duration::from_secs(1));
+    p.on_datagram(&session_with(1, 1, &[]), 104_000);
+    let antes = cortes(&p);
+    p.set_conversation_duration(105_000, Duration::from_secs(5));
+    p.on_datagram(&buttons_event(ACTION1), 105_100);
+    p.on_datagram(&buttons_event(ACTION1), 105_700);
+    p.on_datagram(&buttons_event(0), 105_800);
+    assert_eq!(cortes(&p), antes, "{}", p.usage().to_text());
     // Esquecer.
     p.forget_usage();
     assert_eq!(p.usage().to_text(), "v1\n");
