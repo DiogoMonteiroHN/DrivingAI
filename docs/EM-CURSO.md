@@ -22,7 +22,6 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 - 2.6 Média de cada piloto na equipa — ramo `passo/2.6-media` — 20/12/2026
 - 3.10 "O que correu bem" no resumo — ramo `passo/3.10-correu-bem` (PR #77) — 20/12/2026
-- 3.12 Duelo, parte em pista — à espera das frases `duel.*` no `main` (site, 3.14 e 3.6 já no `main`: #232, #239, #240) — 20/12/2026
 - 2.8 Validar setups pelas regras (só os novos; os antigos ficam "por verificar") — ramo `passo/2.8-setups-regras` — 21/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; migração `20261220017000`; mexe em `public_setups`, `web/src/app/[lang]/biblioteca/`)
 - 4.5 resto (filtro por nível nas classificações; evolução do mês na página do piloto) — ramo `passo/4.5-filtros-evolucao`; depois 4.3 resto (QR no cartão de convite; cartões de feitos) — ramo `passo/4.3-qr-feitos` — 21/12/2026 (sessão "3.3 debrief, 3.4 programas"; migrações `20261220018100`–`20261220018900`)
 

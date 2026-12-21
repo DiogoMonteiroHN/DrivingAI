@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**19 de 63 passos feitos** · 41 em curso · 3 por fazer · progresso médio **80%** (média simples: todos os passos pesam o mesmo).
+**19 de 63 passos feitos** · 41 em curso · 3 por fazer · progresso médio **81%** (média simples: todos os passos pesam o mesmo).
 
-`████████████████░░░░` 80%
+`████████████████░░░░` 81%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -17,7 +17,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 0 · Planeamento | 6/6 | `██████████` 100% |
 | 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 83% |
 | 2 · Cloud e painel | 4/8 | `█████████░` 93% |
-| 3 · Engenheiro com IA | 0/14 | `████████░░` 78% |
+| 3 · Engenheiro com IA | 0/14 | `████████░░` 80% |
 | 4 · Venda | 0/10 | `██████░░░░` 64% |
 | 5 · Mais jogos | 0/4 | `█████░░░░░` 52% |
 | 6 · Línguas e vozes | 1/7 | `█████████░` 87% |
@@ -44,7 +44,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Condições: chuva forte/fraca; pista a secar; calor; frio** (75%) — Avisos de chuva, Safety Car e bandeiras (#115); conselhos com chuva (#131); calor e frio da pista no plano de corrida (#151). Por confirmar no PC: a contagem dos minutos da previsão
 - 🔄 **Resumo por voz no fim da sessão** (95%) — Resumo por voz no fim da sessão (#71, #77) dito com a ElevenLabs nos planos pagos (#88; voz do Windows no grátis ou sem rede). Falta: o Diogo escolher as vozes da ElevenLabs e configurar a chave no servidor
 - 🔄 **Cansaço e concentração** (92%) — Sugestão de pausa (#82); variação dita entre 0,3 e 3,0 s (#102), com as gravações nas 4 línguas (#103). "Em ritmo": não interrompe com conselhos pequenos (#163). Microsetores e pontos de travagem mais irregulares, com a frase gravada sem número (#185). Falta: saídas de pista; afinar os limites com sessões reais
-- 🔄 **Duelo com colega curva a curva** (70%) — Site feito (#232). Falta: parte em pista (frases duel.* a gravar) e teste com voltas reais
+- 🔄 **Duelo com colega curva a curva** (90%) — Site (#232) e em pista (#265, #284: 'Curva N: o teu colega ganha-te D,d segundos', só voz gravada). Falta: testar com voltas reais e o jogo no PC
 - 🔄 **Plano de corrida antes de começar** (80%) — Plano de corrida antes da partida (#151): voltas, janela de paragem do jogo, previsão de chuva com plano B e temperatura da pista; dito parado na grelha, cortado se a partida começar. Em pista (#189): janela aberta, última volta da janela, Safety Car e chuva (intermédios), com as frases gravadas nas 4 línguas (#183). Falta: desgaste dos treinos, combustível; confirmar no jogo a janela depois de uma paragem
 - 🔄 **Pedais e volante (todas as marcas)** (60%) — Análise pela telemetria no site (#239). Falta: calibração por marca (valores a recolher e confirmar), limites a afinar com voltas reais
 - 🔄 **Stripe; faturação; Super Admin** (40%) — Super Admin criado (#96). Pagamentos com o Stripe em modo de teste: página O meu plano, Checkout e portal, webhook assinado e idempotente como única fonte do plano (4.1). Falta: o Diogo configurar o Stripe; preços; faturação certificada; validação fiscal; página das anomalias no Super Admin
@@ -124,7 +124,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 9 | Condições: chuva forte/fraca; pista a secar; calor; frio | 75 | Avisos de chuva, Safety Car e bandeiras (#115); conselhos com chuva (#131); calor e frio da pista no plano de corrida (#151). Por confirmar no PC: a contagem dos minutos da previsão |
 | 🔄 | 10 | Resumo por voz no fim da sessão | 95 | Resumo por voz no fim da sessão (#71, #77) dito com a ElevenLabs nos planos pagos (#88; voz do Windows no grátis ou sem rede). Falta: o Diogo escolher as vozes da ElevenLabs e configurar a chave no servidor |
 | 🔄 | 11 | Cansaço e concentração | 92 | Sugestão de pausa (#82); variação dita entre 0,3 e 3,0 s (#102), com as gravações nas 4 línguas (#103). "Em ritmo": não interrompe com conselhos pequenos (#163). Microsetores e pontos de travagem mais irregulares, com a frase gravada sem número (#185). Falta: saídas de pista; afinar os limites com sessões reais |
-| 🔄 | 12 | Duelo com colega curva a curva | 70 | Site feito (#232). Falta: parte em pista (frases duel.* a gravar) e teste com voltas reais |
+| 🔄 | 12 | Duelo com colega curva a curva | 90 | Site (#232) e em pista (#265, #284: 'Curva N: o teu colega ganha-te D,d segundos', só voz gravada). Falta: testar com voltas reais e o jogo no PC |
 | 🔄 | 13 | Plano de corrida antes de começar | 80 | Plano de corrida antes da partida (#151): voltas, janela de paragem do jogo, previsão de chuva com plano B e temperatura da pista; dito parado na grelha, cortado se a partida começar. Em pista (#189): janela aberta, última volta da janela, Safety Car e chuva (intermédios), com as frases gravadas nas 4 línguas (#183). Falta: desgaste dos treinos, combustível; confirmar no jogo a janela depois de uma paragem |
 | 🔄 | 14 | Pedais e volante (todas as marcas) | 60 | Análise pela telemetria no site (#239). Falta: calibração por marca (valores a recolher e confirmar), limites a afinar com voltas reais |
 
@@ -166,6 +166,9 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-21 · [#284](https://github.com/DiogoMonteiroHN/DrivingAI/pull/284) — 3.12 em pista, parte 2: a app usa a volta do colega no duelo
+- 2026-12-21 · [#283](https://github.com/DiogoMonteiroHN/DrivingAI/pull/283) — textos.js: traduções do ACC e do painel 'Ver equipa' (gerado de textos-app.md, #279)
+- 2026-12-21 · [#292](https://github.com/DiogoMonteiroHN/DrivingAI/pull/292) — ESTADO/EM-CURSO/progresso: 3.5 partes 1–3 no main (equipa virtual, spotter, diretor desportivo)
 - 2026-12-21 · [#290](https://github.com/DiogoMonteiroHN/DrivingAI/pull/290) — EM-CURSO: Conta A marca 4.5 resto e 4.3 resto
 - 2026-12-21 · [#289](https://github.com/DiogoMonteiroHN/DrivingAI/pull/289) — EM-CURSO: correções da beta e do plano no main (#287)
 - 2026-12-21 · [#287](https://github.com/DiogoMonteiroHN/DrivingAI/pull/287) — Correções: plano real, data da beta, página pública da beta
@@ -203,6 +206,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#257](https://github.com/DiogoMonteiroHN/DrivingAI/pull/257) — ESTADO/progresso: 5.4 no main (#256), traçados em preparação
 - 2026-12-20 · [#256](https://github.com/DiogoMonteiroHN/DrivingAI/pull/256) — 5.4: mapa real das pistas (OpenStreetMap) — preparação, zonas de travagem e licença
 - 2026-12-20 · [#255](https://github.com/DiogoMonteiroHN/DrivingAI/pull/255) — ESTADO/EM-CURSO: 4.4 no main; funções dos pagamentos republicadas
-- 2026-12-20 · [#248](https://github.com/DiogoMonteiroHN/DrivingAI/pull/248) — EM-CURSO: marcar 6.7 registo de línguas (Conta A)
-- 2026-12-20 · [#253](https://github.com/DiogoMonteiroHN/DrivingAI/pull/253) — Rever textos novos: duelo, campeonatos, avaliação, pedais e estilo (47 acertos nas 4 línguas)
-- 2026-12-20 · [#252](https://github.com/DiogoMonteiroHN/DrivingAI/pull/252) — EM-CURSO: Conta A marca o 3.5 (equipa virtual e spotter); plano no ESTADO
