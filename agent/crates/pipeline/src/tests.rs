@@ -2064,7 +2064,7 @@ fn a_flashback_after_the_suggestion_does_not_repeat_it() {
     let mut said = Vec::new();
     let mut now = 0u64;
     let mut last = 0u32;
-    let mut passa = |p: &mut Pipeline, ts: u64, mut b: Vec<u8>, k: u8, said: &mut Vec<String>| {
+    let passa = |p: &mut Pipeline, ts: u64, mut b: Vec<u8>, k: u8, said: &mut Vec<String>| {
         if b[6] == 2 {
             b[69] = avisos(k);
         }
