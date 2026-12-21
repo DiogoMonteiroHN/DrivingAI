@@ -1250,6 +1250,34 @@
         "perfil": "Termina primero el registro.",
         "falhou": "No se han podido preparar los datos. Vuelve a intentarlo; si sigue fallando, escríbenos."
       }
+    },
+    "perfil": {
+      "titulo": "Mi perfil",
+      "intro": "Corrige aquí tus datos. La dirección nunca es pública.",
+      "perfilTitulo": "Perfil",
+      "moradaTitulo": "Dirección",
+      "guardar": "Guardar",
+      "nomePublicoAviso": "Si lo cambias, la dirección de tu página pública cambia y el nombre antiguo queda libre para otro piloto.",
+      "nascimento": "La fecha de nacimiento no se cambia aquí, porque confirma que tienes al menos 16 años. Si es incorrecta, escríbenos con un documento que la demuestre (el contacto está en la Política de Privacidad).",
+      "pais": "El país no se cambia aquí, porque decide si el servicio está disponible para ti y el IVA. Si te has mudado de país, escríbenos.",
+      "moradaConfirmada": "Dirección confirmada.",
+      "moradaPorConfirmar": "Dirección por confirmar: no pudimos confirmarla cuando la guardaste.",
+      "faturacao": "Los datos de las facturas (nombre, dirección de facturación y NIF) son los que indicaste en el pago, en Stripe; no se cambian aquí.",
+      "ok": {
+        "perfil": "Perfil guardado.",
+        "morada": "Dirección guardada y confirmada.",
+        "moradaPorConfirmar": "Dirección guardada. No hemos podido confirmarla ahora: queda por confirmar."
+      },
+      "erros": {
+        "campo": "Revisa este campo:",
+        "nome": "Ese nombre público ya está en uso. Elige otro.",
+        "muitas": "Demasiados intentos. Vuelve a intentarlo dentro de una hora.",
+        "sessao": "Tu sesión ha terminado. Vuelve a entrar.",
+        "erro": "No se ha podido guardar. Vuelve a intentarlo.",
+        "morada": "No podemos aceptar esta dirección. Comprueba el código postal y la localidad.",
+        "pais": "El país no se cambia aquí.",
+        "sem_morada": "No hemos encontrado tu dirección. Escríbenos para corregirla."
+      }
     }
   },
   "painel": {
@@ -1314,7 +1342,8 @@
       "betaAdmin": "Beta",
       "apagarConta": "Eliminar la cuenta",
       "clips": "Clips",
-      "exportar": "Exportar mis datos"
+      "exportar": "Exportar mis datos",
+      "perfil": "Mi perfil"
     },
     "planos": {
       "gratis": "Plan gratuito",

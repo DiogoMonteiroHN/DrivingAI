@@ -1250,6 +1250,34 @@
         "perfil": "Acaba primeiro o registo.",
         "falhou": "Não foi possível preparar os dados. Tenta outra vez; se continuar a falhar, contacta-nos."
       }
+    },
+    "perfil": {
+      "titulo": "O meu perfil",
+      "intro": "Corrige aqui os teus dados. A morada nunca é pública.",
+      "perfilTitulo": "Perfil",
+      "moradaTitulo": "Morada",
+      "guardar": "Guardar",
+      "nomePublicoAviso": "Se o mudares, o endereço da tua página pública muda e o nome antigo fica livre para outro piloto.",
+      "nascimento": "A data de nascimento não se muda aqui, porque confirma que tens pelo menos 16 anos. Se estiver errada, escreve-nos com um documento que a prove (o contacto está na Política de Privacidade).",
+      "pais": "O país não se muda aqui, porque decide se o serviço está disponível para ti e o IVA. Se mudaste de país, escreve-nos.",
+      "moradaConfirmada": "Morada confirmada.",
+      "moradaPorConfirmar": "Morada por confirmar: não conseguimos confirmá-la quando a guardaste.",
+      "faturacao": "Os dados das faturas (nome, morada de faturação e número de contribuinte) são os que indicaste no pagamento, no Stripe; não mudam aqui.",
+      "ok": {
+        "perfil": "Perfil guardado.",
+        "morada": "Morada guardada e confirmada.",
+        "moradaPorConfirmar": "Morada guardada. Não conseguimos confirmá-la agora: fica por confirmar."
+      },
+      "erros": {
+        "campo": "Verifica este campo:",
+        "nome": "Esse nome público já está a ser usado. Escolhe outro.",
+        "muitas": "Demasiadas tentativas. Tenta daqui a uma hora.",
+        "sessao": "A tua sessão terminou. Entra outra vez.",
+        "erro": "Não foi possível guardar. Tenta outra vez.",
+        "morada": "Não conseguimos aceitar esta morada. Confirma o código postal e a localidade.",
+        "pais": "O país não se muda aqui.",
+        "sem_morada": "Não encontrámos a tua morada. Escreve-nos para a corrigirmos."
+      }
     }
   },
   "painel": {
@@ -1314,7 +1342,8 @@
       "betaAdmin": "Beta",
       "apagarConta": "Apagar a conta",
       "clips": "Clips",
-      "exportar": "Exportar os meus dados"
+      "exportar": "Exportar os meus dados",
+      "perfil": "O meu perfil"
     },
     "planos": {
       "gratis": "Plano grátis",

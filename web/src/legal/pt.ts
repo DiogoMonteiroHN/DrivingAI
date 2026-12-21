@@ -193,7 +193,7 @@ export const pt: TextosLegais = {
         t: "6. Os teus direitos",
         p: [
           "Tens direito de acesso, retificação, apagamento, portabilidade (receber os teus dados num formato comum), limitação e oposição. Para qualquer um, escreve para {EMAIL_PRIVACIDADE}; respondemos no prazo de um mês.",
-          "No site já podes: tornar a licença pública ou privada, retirar setups partilhados, retirar pedidos de língua, desligar PCs, ver, descarregar e apagar os teus clips e apagar a conta. Exportar os dados e corrigir o perfil ainda se fazem por e-mail.",
+          "No site já podes: tornar a licença pública ou privada, retirar setups partilhados, retirar pedidos de língua, desligar PCs, ver, descarregar e apagar os teus clips, exportar os teus dados (em O meu plano → Exportar os meus dados), corrigir o nome, o apelido, o nome público e a morada (em O meu plano → O meu perfil) e apagar a conta. A data de nascimento e o país da morada só se corrigem por e-mail.",
           "Podes apresentar queixa à autoridade de proteção de dados: em Portugal, a CNPD (www.cnpd.pt); em Espanha, a AEPD (www.aepd.es); noutro país da União Europeia, a do teu país; no Brasil, a ANPD (www.gov.br/anpd), ao abrigo da LGPD.",
         ],
       },

@@ -192,7 +192,7 @@ export const en: TextosLegais = {
         t: "6. Your rights",
         p: [
           "You have the right of access, rectification, erasure, portability (receiving your data in a common format), restriction and objection. For any of them, write to {EMAIL_PRIVACIDADE}; we reply within one month.",
-          "On the website you can already: make your licence public or private, remove shared setups, remove language requests, unlink PCs, watch, download and delete your clips and delete your account. Exporting your data and correcting your profile are still done by email.",
+          "On the website you can already: make your licence public or private, remove shared setups, remove language requests, unlink PCs, watch, download and delete your clips, export your data (in My plan → Export my data), correct your first name, surname, public name and address (in My plan → My profile) and delete your account. Your date of birth and the country of your address can only be corrected by email.",
           "You can complain to a data protection authority: in Portugal, the CNPD (www.cnpd.pt); in Spain, the AEPD (www.aepd.es); in another European Union country, your national authority; in Brazil, the ANPD (www.gov.br/anpd).",
         ],
       },

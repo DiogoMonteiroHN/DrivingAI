@@ -1250,6 +1250,34 @@
         "perfil": "Please finish signing up first.",
         "falhou": "We couldn't prepare your data. Please try again; if it keeps failing, contact us."
       }
+    },
+    "perfil": {
+      "titulo": "My profile",
+      "intro": "Correct your details here. Your address is never public.",
+      "perfilTitulo": "Profile",
+      "moradaTitulo": "Address",
+      "guardar": "Save",
+      "nomePublicoAviso": "If you change it, the address of your public page changes and the old name becomes free for another driver.",
+      "nascimento": "Your date of birth can't be changed here, because it confirms you are at least 16. If it's wrong, write to us with a document that proves it (contact details are in the Privacy Policy).",
+      "pais": "Your country can't be changed here, because it decides whether the service is available to you and the VAT. If you've moved country, write to us.",
+      "moradaConfirmada": "Address confirmed.",
+      "moradaPorConfirmar": "Address not yet confirmed: we couldn't confirm it when you saved it.",
+      "faturacao": "Invoice details (name, billing address and tax number) are the ones you gave when paying, held by Stripe; they don't change here.",
+      "ok": {
+        "perfil": "Profile saved.",
+        "morada": "Address saved and confirmed.",
+        "moradaPorConfirmar": "Address saved. We couldn't confirm it right now, so it stays unconfirmed."
+      },
+      "erros": {
+        "campo": "Please check this field:",
+        "nome": "That public name is already taken. Please choose another.",
+        "muitas": "Too many attempts. Try again in an hour.",
+        "sessao": "Your session has ended. Please sign in again.",
+        "erro": "We couldn't save. Please try again.",
+        "morada": "We can't accept this address. Please check the postcode and town.",
+        "pais": "Your country can't be changed here.",
+        "sem_morada": "We couldn't find your address. Write to us so we can correct it."
+      }
     }
   },
   "painel": {
@@ -1314,7 +1342,8 @@
       "betaAdmin": "Beta",
       "apagarConta": "Delete account",
       "clips": "Clips",
-      "exportar": "Export my data"
+      "exportar": "Export my data",
+      "perfil": "My profile"
     },
     "planos": {
       "gratis": "Free plan",
