@@ -43,7 +43,7 @@ type Sessao = {
   id: string; created_at: string; jogo: string; pista: string; carro: string; tipo_sessao: string; condicoes: unknown; laps: Volta[];
 };
 
-const JOGOS: Record<string, string> = { "f1-25": "F1 25", iracing: "iRacing", acc: "ACC" };
+const JOGOS: Record<string, string> = { "f1-25": "F1 25", iracing: "iRacing", acc: "ACC", lmu: "Le Mans Ultimate" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // O debrief chama a IA numa server action desta página: até 60 s (pedido e uma repetição).

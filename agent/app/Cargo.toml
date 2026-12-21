@@ -38,6 +38,7 @@ drivingai-syscheck = { path = "../crates/syscheck" }
 drivingai-telemetry-f1 = { path = "../crates/telemetry-f1" }
 drivingai-telemetry-iracing = { path = "../crates/telemetry-iracing" }
 drivingai-telemetry-acc = { path = "../crates/telemetry-acc" }
+drivingai-telemetry-lmu = { path = "../crates/telemetry-lmu" }
 drivingai-recording = { path = "../crates/recording" }
 drivingai-voice = { path = "../crates/voice" }
 drivingai-audio = { path = "../crates/audio" }

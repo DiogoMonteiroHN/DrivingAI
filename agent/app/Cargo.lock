@@ -1084,6 +1084,7 @@ dependencies = [
  "drivingai-telemetry-acc",
  "drivingai-telemetry-f1",
  "drivingai-telemetry-iracing",
+ "drivingai-telemetry-lmu",
  "sysinfo",
  "winreg",
 ]
@@ -1102,6 +1103,14 @@ version = "0.1.0"
 
 [[package]]
 name = "drivingai-telemetry-iracing"
+version = "0.1.0"
+dependencies = [
+ "drivingai-shm",
+ "drivingai-telemetry-f1",
+]
+
+[[package]]
+name = "drivingai-telemetry-lmu"
 version = "0.1.0"
 dependencies = [
  "drivingai-shm",
@@ -2418,6 +2427,7 @@ dependencies = [
  "drivingai-telemetry-acc",
  "drivingai-telemetry-f1",
  "drivingai-telemetry-iracing",
+ "drivingai-telemetry-lmu",
  "drivingai-tts",
  "drivingai-update",
  "drivingai-voice",

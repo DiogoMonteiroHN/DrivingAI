@@ -1534,6 +1534,11 @@ fn other_games_use_the_ids_of_the_source() {
         "acc",
         "o mesmo id que a base de dados aceita"
     );
+    assert_eq!(
+        Game::Lmu.id(),
+        "lmu",
+        "o mesmo id que a base de dados aceita"
+    );
 }
 
 /// Como [`run`], com a volta de um colega como referência do duelo (passo 3.12).

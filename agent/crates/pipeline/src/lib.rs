@@ -215,6 +215,8 @@ pub enum Game {
     IRacing,
     /// Assetto Corsa Competizione.
     Acc,
+    /// Le Mans Ultimate.
+    Lmu,
 }
 
 impl Game {
@@ -224,6 +226,7 @@ impl Game {
             Game::F1_25 => "f1-25",
             Game::IRacing => "iracing",
             Game::Acc => "acc",
+            Game::Lmu => "lmu",
         }
     }
 
@@ -233,6 +236,7 @@ impl Game {
             Game::F1_25 => "F1 25",
             Game::IRacing => "iRacing",
             Game::Acc => "ACC",
+            Game::Lmu => "Le Mans Ultimate",
         }
     }
 }

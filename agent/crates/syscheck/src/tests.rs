@@ -597,3 +597,13 @@ fn acc_check_like_iracing() {
         "o iRacing está fechado (só conta se jogas iRacing)"
     );
 }
+
+#[test]
+fn lmu_check_like_acc_but_mentions_the_plugins_option() {
+    assert_eq!(lmu_check(Some(SourceState::Live)).status, Status::Ok);
+    let f = lmu_check(Some(SourceState::Closed));
+    assert_eq!((f.id, f.status), ("lmu", Status::Unknown));
+    assert!(f.detail.contains("Le Mans Ultimate") && f.fix.contains("Enable Plugins"));
+    let v = lmu_check(Some(SourceState::Unsupported));
+    assert_eq!(v.disables, Some("engenheiro ao vivo no Le Mans Ultimate"));
+}
