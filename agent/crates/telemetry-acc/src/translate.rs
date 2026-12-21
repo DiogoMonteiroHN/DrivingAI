@@ -1,7 +1,9 @@
 //! Tradução de cada amostra do ACC para os pacotes do `telemetry-f1` que o pipeline já lê
 //! (`Motion`, `LapData`, `CarTelemetry`, `Session` e alguns `Event`), com o carro do piloto
 //! no índice 0. O que o ACC não publica na memória partilhada não se inventa: sem Safety Car,
-//! sem semáforos da partida, sem setups, sem botões "UDP Action".
+//! sem semáforos da partida, sem setups, sem botões "UDP Action" (o botão para falar lê-se do
+//! volante no crate `drivingai-wheel`). Para a licença do piloto, o dano novo, as
+//! penalizações e as voltas apagadas pelo jogo passam a eventos `COLL`/`PENA` do F1.
 //!
 //! ⚠️ Escrito a partir da documentação oficial, sem o jogo: o que está marcado "a confirmar"
 //! só se confirma com o jogo real (voltas de reconhecimento).

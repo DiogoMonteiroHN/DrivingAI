@@ -795,7 +795,11 @@ fn licence_counts_touches_penalties_and_deleted_laps() {
             };
             pg.p_f32(P_CAR_DAMAGE + 4, dano);
             // Volta 2: drive-through por cortar caminho, que fica pendente uns segundos.
-            let pen = if lap == 1 && (1000..1300).contains(&i) { 1 } else { 0 };
+            let pen = if lap == 1 && (1000..1300).contains(&i) {
+                1
+            } else {
+                0
+            };
             pg.g_i32(G_PENALTY, pen);
             for p in pg.poll(&mut src) {
                 if let Packet::Event(e) = &p {
@@ -809,7 +813,10 @@ fn licence_counts_touches_penalties_and_deleted_laps() {
     assert_eq!(r.contactos, 2, "{evs:?}");
     assert_eq!(r.penalizacoes, 1, "{evs:?}");
     assert_eq!(r.voltas_apagadas, 1, "{evs:?}");
-    assert_eq!(r.saidas_pista, 1, "a volta apagada é uma saída de pista, como no F1");
+    assert_eq!(
+        r.saidas_pista, 1,
+        "a volta apagada é uma saída de pista, como no F1"
+    );
     assert_eq!(r.adversarios, 19);
     assert!(r.km > 2.0 * LEN / 1000.0, "{} km", r.km);
     assert_eq!(penalty_kind(0), None);

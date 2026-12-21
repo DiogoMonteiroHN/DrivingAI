@@ -16,6 +16,7 @@ mod desafio_semanal;
 mod desafios;
 mod duelo;
 mod preferencias;
+mod volante;
 mod voltas;
 mod voz_cloud;
 
@@ -182,6 +183,27 @@ fn definir_botao(agent: State<'_, Arc<Agent>>, acao: u8) -> Result<(), String> {
     } else {
         Err("A UDP Action tem de ser de 1 a 12.".into())
     }
+}
+
+/// Botão do volante para o iRacing e o ACC (`None`: nenhum).
+#[tauri::command]
+fn definir_botao_volante(
+    agent: State<'_, Arc<Agent>>,
+    botao: Option<volante::BotaoVolante>,
+) -> Result<(), String> {
+    agent.set_wheel_button(botao.as_ref())
+}
+
+/// Espera (até 10 s) que o piloto carregue no botão do volante que quer usar. Não muda o
+/// botão em uso: a janela guarda-o e chama `definir_botao_volante`.
+#[tauri::command]
+async fn escolher_botao_volante(
+    agent: State<'_, Arc<Agent>>,
+) -> Result<volante::BotaoVolante, String> {
+    let a = agent.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || a.choose_wheel_button())
+        .await
+        .map_err(|_| "A escolha do botão parou.".to_string())?
 }
 
 #[derive(serde::Serialize)]
@@ -475,6 +497,8 @@ fn main() {
             definir_voz,
             definir_modo,
             definir_botao,
+            definir_botao_volante,
+            escolher_botao_volante,
             verificar,
             reportar,
             conta_estado,

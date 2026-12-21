@@ -217,7 +217,14 @@ mod tests {
         assert_eq!(key(0xc24f).as_str(), "046d:c24f");
         assert_eq!(key(0xc24f).ids(), Some((0x046d, 0xc24f)));
         assert_eq!(DeviceKey::parse("046D:C24F"), Some(key(0xc24f)));
-        for mau in ["", "046d", "046d:c24", "xyzw:0000", "046d:c24f:1", "046d-c24f"] {
+        for mau in [
+            "",
+            "046d",
+            "046d:c24",
+            "xyzw:0000",
+            "046d:c24f:1",
+            "046d-c24f",
+        ] {
             assert_eq!(DeviceKey::parse(mau), None, "{mau}");
         }
     }

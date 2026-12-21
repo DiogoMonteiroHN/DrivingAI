@@ -3,8 +3,9 @@
 //! `Session` e alguns `Event`. O carro do piloto vai sempre no índice 0.
 //!
 //! O que o iRacing não publica ao vivo não se inventa: não há posição no mundo (sem mapa da
-//! pista), nem pacotes de setup, nem botões "UDP Action" (o botão para falar no iRacing
-//! precisa de ler o volante diretamente, ainda por fazer).
+//! pista), nem pacotes de setup, nem botões "UDP Action" (o botão para falar lê-se do volante
+//! no crate `drivingai-wheel`). Para a licença do piloto, os incidentes e as bandeiras do
+//! piloto passam a eventos `COLL`/`PENA` do F1 (ver [`Translator::licence`]).
 //!
 //! ⚠️ Escrito a partir da documentação do iRacing SDK, sem o simulador: o que está marcado
 //! "a confirmar" só se confirma com o jogo real (voltas de reconhecimento).
@@ -27,6 +28,27 @@ const STATE_COOL_DOWN: i32 = 6;
 /// `irsdk_Flags`: amarela de pista inteira (o "Safety Car" do iRacing).
 const FLAG_CAUTION: u32 = 0x0000_4000;
 const FLAG_CAUTION_WAVING: u32 = 0x0000_8000;
+/// `irsdk_Flags` do piloto: bandeira preta (penalização) e desclassificação.
+const FLAG_BLACK: u32 = 0x0001_0000;
+const FLAG_DISQUALIFY: u32 = 0x0002_0000;
+
+// Licença do piloto: o que o iRacing publica passa a eventos do F1 que a contagem da
+// licença já lê (`drivingai_pipeline::licenca`, códigos da especificação da EA).
+// ⚠️ A confirmar no jogo: os pontos de incidente do iRacing (Sporting Code) são 1x fora de
+// pista, 2x perda de controlo (ou toque ligeiro), 4x toque forte com outro carro; vários
+// incidentes seguidos juntam-se no maior. Aqui: subir 4 ou mais de uma vez = um contacto;
+// subir 1 a 3 = uma saída de pista (o mais leve dos dois). O iRacing não diz quem causou o
+// toque (sem "acidentes causados") nem apaga voltas (sem "voltas apagadas").
+/// `COLL` com o outro carro desconhecido.
+const OUTRO_DESCONHECIDO: u8 = 255;
+const INCIDENTE_CONTACTO: i32 = 4;
+/// Tipos de penalização do F1 (`PENA`): drive-through, aviso, desclassificação.
+const F1_DRIVE_THROUGH: u8 = 0;
+const F1_WARNING: u8 = 5;
+const F1_DISQUALIFIED: u8 = 6;
+/// Infrações do F1: "sair larga" (saída de pista) e nenhuma em especial.
+const F1_INFR_RAN_WIDE: u8 = 26;
+const F1_INFR_NONE: u8 = 255;
 
 /// Tipos de sessão no formato do F1 (ver `SessionKind::from_f1`).
 const F1_PRACTICE: u8 = 1;
@@ -95,6 +117,10 @@ pub struct Translator {
     /// Corrida: a bandeira de xadrez já saiu e o piloto cruzou a meta depois dela.
     checkered_seen: bool,
     finished: bool,
+    /// Licença: incidentes do piloto vistos nesta sessão e as bandeiras dele já contadas.
+    incidents_seen: Option<i32>,
+    black: bool,
+    disqualified: bool,
 }
 
 /// Hash FNV-1a (estável entre versões, ao contrário do `DefaultHasher`).
@@ -147,6 +173,64 @@ impl Translator {
             player_car_index: 0,
             secondary_player_car_index: 255,
         }
+    }
+
+    fn licence_event(&self, out: &mut Vec<Packet>, time_s: f32, event: Event) {
+        out.push(Packet::Event(PacketEvent {
+            header: self.header(PacketId::Event, time_s),
+            event,
+        }));
+    }
+
+    fn penalty(&self, out: &mut Vec<Packet>, time_s: f32, penalty_type: u8, infringement: u8) {
+        self.licence_event(
+            out,
+            time_s,
+            Event::Penalty {
+                penalty_type,
+                infringement_type: infringement,
+                vehicle_idx: 0,
+                other_vehicle_idx: 255,
+                time: 0,
+                lap_num: (self.lap_out & 0xFF) as u8,
+                places_gained: 0,
+            },
+        );
+    }
+
+    /// Licença: incidentes novos do piloto e as bandeiras preta e de desclassificação dele.
+    /// Os incidentes de antes da app abrir (primeira leitura da sessão) não contam.
+    fn licence(&mut self, out: &mut Vec<Packet>, time_s: f32, incidents: Option<i32>, flags: u32) {
+        if let Some(n) = incidents {
+            if let Some(before) = self.incidents_seen
+                && n > before
+            {
+                if n - before >= INCIDENTE_CONTACTO {
+                    self.licence_event(
+                        out,
+                        time_s,
+                        Event::Collision {
+                            vehicle1_idx: 0,
+                            vehicle2_idx: OUTRO_DESCONHECIDO,
+                            severity: 0,
+                        },
+                    );
+                } else {
+                    self.penalty(out, time_s, F1_WARNING, F1_INFR_RAN_WIDE);
+                }
+            }
+            self.incidents_seen = Some(n);
+        }
+        let black = flags & FLAG_BLACK != 0;
+        if black && !self.black {
+            self.penalty(out, time_s, F1_DRIVE_THROUGH, F1_INFR_NONE);
+        }
+        self.black = black;
+        let dq = flags & FLAG_DISQUALIFY != 0;
+        if dq && !self.disqualified {
+            self.penalty(out, time_s, F1_DISQUALIFIED, F1_INFR_NONE);
+        }
+        self.disqualified = dq;
     }
 
     /// Número de volta a entregar quando a volta do jogo passa a `lap`. Sobe com o jogo; se o
@@ -339,6 +423,7 @@ impl Translator {
         {
             self.lap_invalid = true;
         }
+        self.licence(&mut out, time_s, incidents, flags);
         let stall = on_track && surface == Some(TRK_IN_PIT_STALL);
         if stall && !self.in_stall && race {
             self.pit_stops = self.pit_stops.saturating_add(1);

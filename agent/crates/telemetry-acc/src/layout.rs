@@ -219,9 +219,7 @@ impl Graphics {
             return None;
         }
         let active_cars = i32_at(b, off::G_ACTIVE_CARS)?;
-        let active = usize::try_from(active_cars)
-            .unwrap_or(0)
-            .min(MAX_CARS);
+        let active = usize::try_from(active_cars).unwrap_or(0).min(MAX_CARS);
         let player = i32_at(b, off::G_PLAYER_CAR_ID)?;
         let player_coordinates = (0..active)
             .find(|&i| i32_at(b, off::G_CAR_ID + i * 4) == Some(player))

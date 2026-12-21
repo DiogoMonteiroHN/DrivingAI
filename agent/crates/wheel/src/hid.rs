@@ -80,17 +80,15 @@ impl HidButtons {
     pub fn rescan(&mut self, only: Option<&DeviceKey>) -> Vec<Input> {
         let found = find(only);
         let mut out = Vec::new();
-        let (keep, gone): (Vec<Open>, Vec<Open>) = std::mem::take(&mut self.open)
-            .into_iter()
-            .partition(|o| {
+        let (keep, gone): (Vec<Open>, Vec<Open>) =
+            std::mem::take(&mut self.open).into_iter().partition(|o| {
                 found.iter().any(|(id, _)| *id == o.id) && only.is_none_or(|k| *k == o.key)
             });
         self.open = keep;
         for o in gone {
             let key = o.key.clone();
             o.close();
-            if !self.open.iter().any(|x| x.key == key) && !out.contains(&Input::Lost(key.clone()))
-            {
+            if !self.open.iter().any(|x| x.key == key) && !out.contains(&Input::Lost(key.clone())) {
                 out.push(Input::Lost(key));
             }
         }
@@ -134,7 +132,9 @@ fn find(only: Option<&DeviceKey>) -> Vec<(HSTRING, String)> {
     let mut out: Vec<(HSTRING, String)> = Vec::new();
     for usage in DEVICE_USAGES {
         let selector = match only.and_then(DeviceKey::ids) {
-            Some((v, p)) => HidDevice::GetDeviceSelectorVidPid(USAGE_PAGE_GENERIC_DESKTOP, usage, v, p),
+            Some((v, p)) => {
+                HidDevice::GetDeviceSelectorVidPid(USAGE_PAGE_GENERIC_DESKTOP, usage, v, p)
+            }
             None => HidDevice::GetDeviceSelector(USAGE_PAGE_GENERIC_DESKTOP, usage),
         };
         let Ok(selector) = selector else { continue };
