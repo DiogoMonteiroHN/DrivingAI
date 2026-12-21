@@ -45,6 +45,8 @@ pub fn iniciar(log: Arc<drivingai_diag::Log>, conta: Arc<Conta>, agent: Arc<Agen
 struct Estado {
     /// A sessão do jogo que já teve o briefing do programa do dia.
     programa: Option<u32>,
+    /// O programa dito hoje (dia UTC): recomeçar o treino não o repete no mesmo dia.
+    dito_hoje: Option<(u64, &'static str)>,
     /// A sessão do jogo que já teve briefing.
     feita: Option<u32>,
     /// Os desafios lidos, de que conta e quando.
@@ -107,7 +109,7 @@ fn passo(
         d.curva,
         d.curva_perda_ms,
         agent.lingua(),
-    ) && agent.say_conversation(&texto)
+    ) && agent.say_conversation(sessao, &texto)
     {
         log.info("desafios", "briefing do desafio desta pista");
     }
@@ -152,10 +154,28 @@ fn programa_do_dia(
         // Rede: tenta outra vez daqui a pouco.
         Err(Falha::Passageira(_)) => return,
     };
-    estado.programa = Some(sessao);
-    if let Some(texto) = id.and_then(drivingai_engineer::speech::program_briefing)
-        && agent.say_recorded(texto)
-    {
+    let Some(id) = id else {
+        estado.programa = Some(sessao);
+        return;
+    };
+    let hoje = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() / 86_400);
+    if estado.dito_hoje == Some((hoje, id)) {
+        estado.programa = Some(sessao);
+        return;
+    }
+    let Some(texto) = drivingai_engineer::speech::program_briefing(id) else {
+        estado.programa = Some(sessao);
+        return;
+    };
+    // Confirmado outra vez ao falar (o pedido pode ter demorado). Se já não for o momento,
+    // tenta-se na próxima paragem desta sessão.
+    if agent.say_recorded(sessao, texto) {
+        estado.programa = Some(sessao);
+        estado.dito_hoje = Some((hoje, id));
         log.info("programa", "briefing do programa do dia");
+    } else if !agent.is_practice() || !agent.has_recording(texto) {
+        estado.programa = Some(sessao);
     }
 }

@@ -778,12 +778,32 @@ impl Agent {
         self.lock().pipe.is_practice()
     }
 
-    /// Diz uma frase que não é tempo real só se estiver gravada na língua da voz (pedaços
-    /// gravados; nunca voz gerada). Com o detalhe no mínimo não diz nada.
-    pub fn say_recorded(&self, text: &str) -> bool {
+    /// Pode-se dizer um briefing já, nesta sessão (confirmado no mesmo lock em que se fala:
+    /// o pedido à cloud pode ter demorado e o piloto ter saído das boxes ou mudado de sessão).
+    fn briefing_ok(s: &mut Inner, sessao: u32, so_treino: bool) -> bool {
+        let now_ms = s.started.elapsed().as_millis() as u64;
+        s.pipe.prefs_mut().detail != drivingai_engineer::Detail::Minimal
+            && s.pipe.quiet_for_briefing(now_ms)
+            && s.pipe.track_now().map(|(g, _)| g) == Some(sessao)
+            && (!so_treino || s.pipe.is_practice())
+    }
+
+    /// A frase está gravada (todos os pedaços) na biblioteca da língua da voz.
+    pub fn has_recording(&self, text: &str) -> bool {
+        let s = self.lock();
+        match (speech::pieces(text), s.library.as_ref()) {
+            (Some(ids), Some(lib)) => ids.iter().all(|id| lib.get(id).is_some()),
+            _ => false,
+        }
+    }
+
+    /// Diz o briefing do programa do dia (3.4) só se ainda for o momento (parado nas boxes, a
+    /// voz calada, a mesma sessão de treino) e só se estiver gravado na língua da voz (nunca
+    /// voz gerada). `false`: não disse.
+    pub fn say_recorded(&self, sessao: u32, text: &str) -> bool {
         let mut s = self.lock();
         let now_ms = s.started.elapsed().as_millis() as u64;
-        if s.pipe.prefs_mut().detail == drivingai_engineer::Detail::Minimal {
+        if !Self::briefing_ok(&mut s, sessao, true) {
             return false;
         }
         let said = self.plan_speech(&mut s, text);
@@ -801,12 +821,13 @@ impl Agent {
         self.lingua
     }
 
-    /// Diz uma frase que não é tempo real (briefing antes de sair): voz da conversa. O texto
-    /// tem de vir já na língua da voz ([`Self::lingua`]). Com o detalhe no mínimo não diz nada.
-    pub fn say_conversation(&self, text: &str) -> bool {
+    /// Diz uma frase que não é tempo real (briefing antes de sair): voz da conversa, só se
+    /// ainda for o momento (parado nas boxes, a voz calada, a mesma sessão). O texto tem de vir
+    /// já na língua da voz ([`Self::lingua`]). Com o detalhe no mínimo não diz nada.
+    pub fn say_conversation(&self, sessao: u32, text: &str) -> bool {
         let mut s = self.lock();
         let now_ms = s.started.elapsed().as_millis() as u64;
-        if s.pipe.prefs_mut().detail == drivingai_engineer::Detail::Minimal {
+        if !Self::briefing_ok(&mut s, sessao, false) {
             return false;
         }
         let said = self.plan_conversation(&mut s, text);
