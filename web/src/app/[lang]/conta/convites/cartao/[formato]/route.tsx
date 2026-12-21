@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
-import { linkConvite, linkConviteCurto } from "@/lib/convites";
+import { codigoConvite, linkConvite, linkConviteCurto } from "@/lib/convites";
 import { type Licenca, nivelValido } from "@/lib/licenca";
 import { qrSvgDataUri } from "@/lib/qr";
 import { supabaseServidor } from "@/lib/supabase";
@@ -25,7 +25,7 @@ export async function GET(_pedido: Request, ctx: RouteContext<"/[lang]/conta/con
   if (!u.user) return new Response(null, { status: 401 });
   const { data: mfa } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (mfa?.currentLevel === "aal1" && mfa.nextLevel === "aal2") return new Response(null, { status: 401 });
-  const [{ data: perfil }, { data: lic }, { data: codigo }] = await Promise.all([
+  const [{ data: perfil }, { data: lic }, { data: c }] = await Promise.all([
     supabase.from("profiles").select("nome_publico").eq("id", u.user.id).maybeSingle(),
     supabase.from("licenses").select("nivel, pontos, seguranca, ritmo, consistencia, corridas_limpas")
       .eq("user_id", u.user.id).maybeSingle(),
@@ -33,7 +33,8 @@ export async function GET(_pedido: Request, ctx: RouteContext<"/[lang]/conta/con
   ]);
   const nome = (perfil?.nome_publico as string | undefined) ?? null;
   const l = lic as Licenca | null;
-  if (!nome || !l || typeof codigo !== "string") return new Response(null, { status: 404 });
+  const codigo = codigoConvite(c);
+  if (!nome || !l || !codigo) return new Response(null, { status: 404 });
   const d = await getDictionary(lang);
   const t = d.conta.licenca;
   const nivel = (t.niveis as Record<string, string>)[nivelValido(l.nivel)];

@@ -24,4 +24,5 @@ test("o mesmo texto dá sempre o mesmo QR; textos inválidos são recusados", ()
   assert.ok(qrSvgDataUri("https://lapsmate.com/pt").startsWith("data:image/svg+xml;base64,"));
   assert.throws(() => matrizQr(""));
   assert.throws(() => matrizQr("x".repeat(501)));
+  assert.throws(() => qrSvgDataUri("https://lapsmate.com/pt", "red\"/><script>"));
 });

@@ -36,8 +36,9 @@ export default async function Convites({ params }: PageProps<"/[lang]/conta/conv
   const programas = d.conta.treino.programas as Record<string, { nome: string }>;
   const descricao = (f: FeitoDados) =>
     f.tipo === "licenca" ? tf.licenca.replace("{nivel}", (d.conta.licenca.niveis as Record<string, string>)[nivelValido(f.nivel)])
-    : f.tipo === "programa" ? tf.programa.replace("{programa}", programas[f.id]?.nome ?? f.id).replace("{pista}", pista(f.pista, f.jogo))
-    : tf.ronda.replace("{numero}", String(f.numero)).replace("{campeonato}", f.campeonato).replace("{pista}", pista(f.pista, f.jogo));
+    : f.tipo === "programa" ? tf.programa.replace("{pista}", () => pista(f.pista, f.jogo)).replace("{programa}", () => programas[f.id]?.nome ?? f.id)
+    // Funções de substituição: um nome com "$&" ou "{pista}" não altera a frase.
+    : tf.ronda.replace("{numero}", () => String(f.numero)).replace("{pista}", () => pista(f.pista, f.jogo)).replace("{campeonato}", () => f.campeonato);
   const formatos = [
     { id: "4x5", rotulo: t.formato4x5 },
     { id: "9x16", rotulo: t.formato9x16 },

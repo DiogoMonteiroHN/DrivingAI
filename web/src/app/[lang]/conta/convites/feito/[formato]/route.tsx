@@ -1,9 +1,9 @@
 import { ImageResponse } from "next/og";
 import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
-import { linkConvite, linkConviteCurto } from "@/lib/convites";
+import { codigoConvite, linkConvite, linkConviteCurto } from "@/lib/convites";
 import { meusFeitos } from "@/lib/feitos";
-import { lerFeito } from "@/lib/feitos-id";
+import { lerFeito, letraDetalhe, textoCartao } from "@/lib/feitos-id";
 import { nivelValido } from "@/lib/licenca";
 import { rotuloPista } from "@/lib/pistas";
 import { qrSvgDataUri } from "@/lib/qr";
@@ -30,21 +30,24 @@ export async function GET(pedido: Request, ctx: RouteContext<"/[lang]/conta/conv
   if (!u.user) return new Response(null, { status: 401 });
   const { data: mfa } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (mfa?.currentLevel === "aal1" && mfa.nextLevel === "aal2") return new Response(null, { status: 401 });
-  const [{ data: perfil }, { data: codigo }, feitos] = await Promise.all([
+  const [{ data: perfil }, { data: c }, feitos] = await Promise.all([
     supabase.from("profiles").select("nome_publico").eq("id", u.user.id).maybeSingle(),
     supabase.rpc("meu_convite"),
     meusFeitos(supabase, u.user.id),
   ]);
   const nome = (perfil?.nome_publico as string | undefined) ?? null;
+  const codigo = codigoConvite(c);
   const f = feitos?.find((x) => x.tipo === pedidoFeito.tipo && x.id === pedidoFeito.id) ?? null;
-  if (!nome || typeof codigo !== "string" || !f) return new Response(null, { status: 404 });
+  if (!nome || !codigo || !f) return new Response(null, { status: 404 });
   const d = await getDictionary(lang);
   const t = d.conta.convites.feitos;
   const pista = (p: string, jogo: string) => rotuloPista(p, d.conta.sessoes.pistaId, lang, jogo);
-  const [titulo, detalhe] =
+  const [titulo, detalheBruto] =
     f.tipo === "licenca" ? [t.cartaoLicenca, (d.conta.licenca.niveis as Record<string, string>)[nivelValido(f.nivel)]]
     : f.tipo === "programa" ? [t.cartaoPrograma, `${(d.conta.treino.programas as Record<string, { nome: string }>)[f.id]?.nome ?? f.id} · ${pista(f.pista, f.jogo)}`]
     : [t.cartaoRonda.replace("{numero}", String(f.numero)), `${f.campeonato} · ${pista(f.pista, f.jogo)}`];
+  // Nomes de campeonatos e pistas são texto livre: só caracteres da fonte, e cortados.
+  const detalhe = textoCartao(detalheBruto, 90);
   const alto = formato === "9x16";
   const qr = qrSvgDataUri(linkConvite(process.env.SITE_URL, lang, codigo), "#2a2724", "#f4efe6");
   const imagem = new ImageResponse(
@@ -55,7 +58,7 @@ export async function GET(pedido: Request, ctx: RouteContext<"/[lang]/conta/conv
         <div style={{ display: "flex", flexDirection: "column", gap: alto ? 40 : 28 }}>
           <div style={{ display: "flex", fontSize: 64 }}>{nome}</div>
           <div style={{ display: "flex", fontSize: 56, color: "#d9d1c4" }}>{titulo}</div>
-          <div style={{ display: "flex", fontSize: 96, fontWeight: 700, color: "#b77cf2", lineHeight: 1.1 }}>{detalhe}</div>
+          <div style={{ display: "flex", fontSize: letraDetalhe(detalhe), fontWeight: 700, color: "#b77cf2", lineHeight: 1.1 }}>{detalhe}</div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 40 }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- imagem dentro do cartão gerado */}

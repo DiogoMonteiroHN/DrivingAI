@@ -17,3 +17,14 @@ export function lerFeito(tipo: unknown, id: unknown): Feito | null {
 }
 
 export const idRonda = (campeonato: number, numero: number) => `${campeonato}-${numero}`;
+
+/** Texto que entra num cartão (nomes de campeonatos, pistas, programas): só caracteres que a
+ *  fonte do cartão tem (latim, Latin-1 e Latin Extended-A, pontuação comum). Sem isto, o
+ *  gerador de imagens iria buscar fontes ou emojis à internet. Corta com "…" acima de `max`. */
+export function textoCartao(s: string, max = 70): string {
+  const limpo = s.replace(/[^\u0020-\u007e\u00a0-\u017f\u2013\u2014\u2018\u2019\u201c\u201d\u2026\u00b7]/g, "").replace(/\s+/g, " ").trim();
+  return limpo.length > max ? `${limpo.slice(0, max - 1).trimEnd()}…` : limpo;
+}
+
+/** Tamanho da letra do detalhe do cartão, para caber em poucas linhas. */
+export const letraDetalhe = (t: string) => (t.length > 50 ? 56 : t.length > 28 ? 72 : 96);

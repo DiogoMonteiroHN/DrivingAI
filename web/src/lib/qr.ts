@@ -14,6 +14,7 @@ export function matrizQr(texto: string): boolean[][] {
 
 /** SVG do QR (com a margem de 4 módulos que a norma pede), em data URI. */
 export function qrSvgDataUri(texto: string, cor = "#000000", fundo = "#ffffff"): string {
+  if (!/^#[0-9a-fA-F]{6}$/.test(cor) || !/^#[0-9a-fA-F]{6}$/.test(fundo)) throw new Error("qr: cor inválida");
   const m = matrizQr(texto);
   const n = m.length;
   const margem = 4;
