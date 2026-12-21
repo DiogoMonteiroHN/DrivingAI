@@ -108,7 +108,14 @@
       "nota": "An unlinked PC stops being able to send data within an hour at most.",
       "verPcs": "See my PCs",
       "desligarEste": "Unlink the PC linked on {data}",
-      "erroLista": "Couldn't show your PCs. Try again."
+      "erroLista": "Couldn't show your PCs. Try again.",
+      "app": {
+        "titulo": "The LapsMate app for Windows",
+        "descarregar": "Download",
+        "versao": "Version {versao}, for Windows 11.",
+        "emPreparacao": "Coming soon: the first version hasn't been released yet.",
+        "nota": "Once installed, open the app and link it to your account with the code it shows."
+      }
     },
     "sessoes": {
       "titulo": "My sessions",

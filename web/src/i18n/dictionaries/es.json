@@ -108,7 +108,14 @@
       "nota": "Un PC desvinculado deja de poder enviar datos en, como mucho, una hora.",
       "verPcs": "Ver mis PC",
       "desligarEste": "Desvincular el PC vinculado el {data}",
-      "erroLista": "No se han podido mostrar tus PC. Inténtalo de nuevo."
+      "erroLista": "No se han podido mostrar tus PC. Inténtalo de nuevo.",
+      "app": {
+        "titulo": "La app LapsMate para Windows",
+        "descarregar": "Descargar",
+        "versao": "Versión {versao}, para Windows 11.",
+        "emPreparacao": "En preparación: la primera versión aún no se ha publicado.",
+        "nota": "Después de instalarla, abre la app y vincúlala a tu cuenta con el código que muestra."
+      }
     },
     "sessoes": {
       "titulo": "Mis sesiones",

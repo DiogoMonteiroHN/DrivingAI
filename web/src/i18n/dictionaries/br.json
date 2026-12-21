@@ -108,7 +108,14 @@
       "nota": "Um PC desconectado para de conseguir enviar dados em, no máximo, uma hora.",
       "verPcs": "Ver meus PCs",
       "desligarEste": "Desconectar o PC conectado em {data}",
-      "erroLista": "Não deu para mostrar seus PCs. Tente de novo."
+      "erroLista": "Não deu para mostrar seus PCs. Tente de novo.",
+      "app": {
+        "titulo": "O app LapsMate para Windows",
+        "descarregar": "Baixar",
+        "versao": "Versão {versao}, para Windows 11.",
+        "emPreparacao": "Em preparação: a primeira versão ainda não foi publicada.",
+        "nota": "Depois de instalar, abra o app e conecte-o à sua conta com o código que ele mostra."
+      }
     },
     "sessoes": {
       "titulo": "Minhas sessões",
