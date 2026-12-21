@@ -16,6 +16,7 @@ function falso(o: Partial<Deps> = {}) {
     lugarPagoEquipa: async () => false,
     pedirLugares: async () => ({ estado: "ok", subscricao: "sub_1", periodo: "mensal", membros: 1 }),
     cancelarPedidoLugares: async () => {},
+    fimPedidoLugares: async () => {},
     cliente: async () => cliente,
     ligarCliente: async (_u, c) => { cliente ??= c; return cliente; },
     async stripe(caminho, corpo, chave) {
@@ -198,16 +199,22 @@ const SUB_EQUIPA = (extra: number | null, o: Record<string, unknown> = {}) => ({
   ...o,
 });
 
+const VISTO = { valor: 500, moeda: "EUR", impostos: "nd" };
 const PRECO_LM = { id: "price_LM", active: true, unit_amount: 500, currency: "eur", recurring: { interval: "month", interval_count: 1 } };
 
-function falsoLugares(sub: unknown, o: Partial<Deps> = {}, resposta = { status: 200, json: {} as unknown }) {
+function falsoLugares(sub: unknown, o: Partial<Deps> = {}, resposta = { status: 200, json: {} as unknown }, precoLM: unknown = PRECO_LM) {
   const reg: string[] = [];
   const f = falso({
     precos: PRECOS_L,
-    precoStripe: async (id) => ({ status: 200, json: id === "price_LM" ? PRECO_LM : null }),
+    precoStripe: async () => ({ status: 500, json: null }),
     pedirLugares: async (_u, n) => { reg.push(`pedir ${n}`); return { estado: "ok", subscricao: "sub_1", periodo: "mensal", membros: 2 }; },
     cancelarPedidoLugares: async () => { reg.push("cancelar"); },
-    async stripeGet(caminho) { reg.push(`GET ${caminho}`); return { status: 200, json: sub }; },
+    fimPedidoLugares: async () => { reg.push("fim"); },
+    async stripeGet(caminho) {
+      if (caminho === "/v1/prices/price_LM") return { status: 200, json: precoLM };
+      reg.push(`GET ${caminho}`);
+      return { status: 200, json: sub };
+    },
     async stripe(caminho, corpo) { reg.push(`POST ${caminho} ${decodeURIComponent(corpo)}`); return resposta; },
     ...o,
   });
@@ -217,7 +224,7 @@ function falsoLugares(sub: unknown, o: Partial<Deps> = {}, resposta = { status: 
 test("lugares: aumentar cobra já e só conta depois de pago; o plano não muda aqui", async () => {
   // Sem lugares extra ainda: acrescenta o item do lugar.
   const f = falsoLugares(SUB_EQUIPA(null));
-  const r = await handle(USER, { acao: "lugares", lugares: 5, valor: 500 }, f.deps);
+  const r = await handle(USER, { acao: "lugares", lugares: 5, ...VISTO }, f.deps);
   assert.deepEqual(r, { status: 200, corpo: { ok: true, mudou: true, pendente: false, lugares: 5 } });
   assert.deepEqual(f.reg, [
     "pedir 5", "GET /v1/subscriptions/sub_1",
@@ -226,37 +233,44 @@ test("lugares: aumentar cobra já e só conta depois de pago; o plano não muda 
   ]);
   // Já com 2 extra: muda a quantidade do item que existe. Pagamento por confirmar: pendente.
   const g = falsoLugares(SUB_EQUIPA(2), {}, { status: 200, json: { pending_update: { expires_at: 1 } } });
-  const r2 = await handle(USER, { acao: "lugares", lugares: 8, valor: 500 }, g.deps);
+  const r2 = await handle(USER, { acao: "lugares", lugares: 8, ...VISTO }, g.deps);
   assert.equal(r2.corpo.pendente, true);
   assert.ok(g.reg.includes("POST /v1/subscriptions/sub_1 items[0][id]=si_extra&items[0][quantity]=5&proration_behavior=always_invoice&payment_behavior=pending_if_incomplete"));
 });
 
 test("lugares: aumentar só com o preço que o dono viu e um preço válido no Stripe", async () => {
-  for (const valor of [undefined, 400, "500"]) {
+  for (const visto of [{}, { ...VISTO, valor: 400 }, { ...VISTO, valor: "500" }, { ...VISTO, moeda: "BRL" }, { ...VISTO, impostos: "inclusive" }]) {
     const f = falsoLugares(SUB_EQUIPA(null));
-    assert.equal((await handle(USER, { acao: "lugares", lugares: 5, valor }, f.deps)).corpo.erro, "preco_mudou");
+    assert.equal((await handle(USER, { acao: "lugares", lugares: 5, ...visto }, f.deps)).corpo.erro, "preco_mudou");
     assert.ok(!f.reg.some((x) => x.startsWith("POST")));
     assert.equal(f.reg.at(-1), "cancelar");
   }
-  const g = falsoLugares(SUB_EQUIPA(null), { precoStripe: async () => ({ status: 200, json: { ...PRECO_LM, active: false } }) });
-  assert.equal((await handle(USER, { acao: "lugares", lugares: 5, valor: 500 }, g.deps)).corpo.erro, "em_preparacao");
+  // Para cobrar, o preço lê-se ao Stripe (não o guardado para mostrar): desativado, não cobra.
+  const g = falsoLugares(SUB_EQUIPA(null), {}, undefined, { ...PRECO_LM, active: false });
+  assert.equal((await handle(USER, { acao: "lugares", lugares: 5, ...VISTO }, g.deps)).corpo.erro, "em_preparacao");
   assert.ok(!g.reg.some((x) => x.startsWith("POST")));
   // Reduzir não precisa do preço.
-  const h = falsoLugares(SUB_EQUIPA(2), { precoStripe: async () => ({ status: 500, json: null }) });
+  const h = falsoLugares(SUB_EQUIPA(2), {}, undefined, null);
   assert.equal((await handle(USER, { acao: "lugares", lugares: 4 }, h.deps)).status, 200);
+  // No período de teste não se aumenta (reduzir sim).
+  const k = falsoLugares(SUB_EQUIPA(2, { status: "trialing" }));
+  assert.equal((await handle(USER, { acao: "lugares", lugares: 6, ...VISTO }, k.deps)).corpo.erro, "em_teste");
+  assert.ok(!k.reg.some((x) => x.startsWith("POST")));
+  const m = falsoLugares(SUB_EQUIPA(2, { status: "trialing" }));
+  assert.equal((await handle(USER, { acao: "lugares", lugares: 4 }, m.deps)).status, 200);
 });
 
 test("lugares: reduzir sem crédito; para 3 tira o item; o trinco das entradas fica até ao webhook", async () => {
   const f = falsoLugares(SUB_EQUIPA(4));
   assert.equal((await handle(USER, { acao: "lugares", lugares: 4 }, f.deps)).status, 200);
-  assert.deepEqual(f.reg.slice(2), ["POST /v1/subscriptions/sub_1 items[0][id]=si_extra&items[0][quantity]=1&proration_behavior=none"]);
+  assert.deepEqual(f.reg.slice(2), ["POST /v1/subscriptions/sub_1 items[0][id]=si_extra&items[0][quantity]=1&proration_behavior=none", "fim"]);
   const g = falsoLugares(SUB_EQUIPA(4));
   await handle(USER, { acao: "lugares", lugares: 3 }, g.deps);
-  assert.deepEqual(g.reg.slice(2), ["POST /v1/subscriptions/sub_1 items[0][id]=si_extra&items[0][deleted]=true&proration_behavior=none"]);
+  assert.deepEqual(g.reg.slice(2), ["POST /v1/subscriptions/sub_1 items[0][id]=si_extra&items[0][deleted]=true&proration_behavior=none", "fim"]);
 });
 
 test("lugares: abaixo dos membros atuais, sem plano ou com pagamento em falta, nada vai ao Stripe", async () => {
-  for (const [estado, membros] of [["membros", 4], ["sem_plano", 0], ["pagamento", 0]] as const) {
+  for (const [estado, membros] of [["membros", 4], ["sem_plano", 0], ["pagamento", 0], ["em_curso", 0]] as const) {
     const f = falsoLugares(SUB_EQUIPA(2), {
       pedirLugares: async () => ({ estado, subscricao: null, periodo: null, membros }),
     });
@@ -312,15 +326,17 @@ test("lugares: o mesmo número não muda nada; falha ou cartão recusado no Stri
   const f = falsoLugares(SUB_EQUIPA(2));
   assert.deepEqual((await handle(USER, { acao: "lugares", lugares: 5 }, f.deps)).corpo, { ok: true, mudou: false, lugares: 5 });
   assert.deepEqual(f.reg, ["pedir 5", "GET /v1/subscriptions/sub_1", "cancelar"]);
-  for (const [status, erro] of [[402, "cartao"], [500, "stripe"]] as const) {
+  // Recusa certa do Stripe (402, 4xx): desfaz o limite de entrada. 5xx: não se sabe se aplicou,
+  // o limite fica e larga-se só o pedido.
+  for (const [status, erro, fim] of [[402, "cartao", "cancelar"], [400, "stripe", "cancelar"], [500, "stripe", "fim"]] as const) {
     const g = falsoLugares(SUB_EQUIPA(2), {}, { status, json: {} });
     assert.equal((await handle(USER, { acao: "lugares", lugares: 3 }, g.deps)).corpo.erro, erro);
-    assert.equal(g.reg.at(-1), "cancelar");
+    assert.equal(g.reg.at(-1), fim);
   }
-  // A leitura falha a meio (exceção): desfaz o trinco e a exceção segue (500 na função).
-  const h = falsoLugares(SUB_EQUIPA(2), { async stripeGet() { throw new Error("rede"); } });
+  // Exceção a meio (ex.: tempo esgotado no POST): larga só o pedido; a exceção segue (500).
+  const h = falsoLugares(SUB_EQUIPA(2), { async stripe() { throw new Error("rede"); } });
   await assert.rejects(handle(USER, { acao: "lugares", lugares: 3 }, h.deps));
-  assert.equal(h.reg.at(-1), "cancelar");
+  assert.equal(h.reg.at(-1), "fim");
 });
 
 test("preço do lugar: só o que está ativo no Stripe, com o intervalo certo; sem chave, em preparação", async () => {

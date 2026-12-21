@@ -1059,7 +1059,7 @@
         "apagada": "Equipa apagada.",
         "saiu": "Saíste da equipa.",
         "lugares": "Pedido feito no Stripe. Os lugares atualizam-se aqui assim que o Stripe confirmar (normalmente em segundos): recarrega a página.",
-        "lugaresPendente": "O pagamento dos lugares novos está por confirmar (por exemplo, o banco pediu autorização). Conclui-o nas faturas, em «Gerir subscrição», em O meu plano. Os lugares só contam depois de pagos; se não pagares em 23 horas, nada muda.",
+        "lugaresPendente": "O pagamento dos lugares novos está por confirmar (por exemplo, o banco pediu autorização). Conclui-o nas faturas, em «Gerir subscrição», em O meu plano. Os lugares só contam depois de pagos; se não pagares em 23 horas, os lugares não mudam.",
         "lugaresIgual": "Já tens esse número de lugares: nada mudou."
       },
       "erros": {
@@ -1082,7 +1082,9 @@
         "lugaresPreco": "O preço dos lugares mudou entretanto: nada foi cobrado. Confirma o preço novo e tenta outra vez.",
         "lugaresSubscricao": "Não conseguimos mudar os lugares desta subscrição. Escreve-nos pelo contacto do site.",
         "lugaresMuitos": "Demasiados pedidos. Tenta daqui a uma hora.",
-        "lugaresConfirmar": "Marca a confirmação para mudar os lugares."
+        "lugaresConfirmar": "Marca a confirmação para mudar os lugares.",
+        "lugaresEmCurso": "Já há um pedido de lugares a ser tratado. Espera um minuto e recarrega a página.",
+        "lugaresEmTeste": "Durante o período de teste não podes acrescentar lugares. Podes fazê-lo quando o plano começar a ser pago."
       },
       "criar": "Criar uma equipa",
       "criarTexto": "Com o plano Equipa crias uma equipa com 3 lugares: tu e mais dois pilotos. Enquanto o teu plano estiver ativo, os colegas nos lugares da equipa têm o mesmo que o Pro. Depois podes comprar lugares extra.",
@@ -1134,7 +1136,7 @@
         "reduzir": "Reduzir: tem efeito já, sem crédito nem reembolso do que já pagaste.",
         "minimo": "Mínimo: os membros que a equipa tem agora (tu incluído); para reduzir mais, remove membros primeiro. Máximo: {max} lugares.",
         "campo": "Lugares no total ({min} a {max})",
-        "confirmo": "Confirmo: cada lugar a mais custa {preco} por período, cobrado já de forma proporcional; reduzir não dá reembolso.",
+        "confirmo": "Confirmo: cada lugar a mais custa {preco} por período; cobram-se já, no cartão do plano, só os dias que faltam até à renovação (nunca mais do que {preco} por lugar). Reduzir não dá reembolso.",
         "botao": "Mudar lugares"
       }
     },

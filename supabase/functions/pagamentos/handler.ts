@@ -20,8 +20,12 @@ export interface Deps {
   /** Antes de mudar os lugares do Equipa (4.4): estado, subscrição e período, membros atuais.
    *  Numa redução que passa, a base de dados deixa de aceitar entradas acima do pedido. */
   pedirLugares(userId: string, lugares: number): Promise<{ estado: string; subscricao: string | null; periodo: string | null; membros: number }>;
-  /** O pedido ao Stripe falhou ou não mudou nada: volta a deixar entrar até aos lugares. */
+  /** O pedido ao Stripe falhou de certeza ou não mudou nada: volta a deixar entrar até aos
+   *  lugares e larga o pedido da conta. */
   cancelarPedidoLugares(userId: string): Promise<void>;
+  /** O pedido acabou (feito, ou sem se saber se o Stripe o aplicou): larga só o pedido da conta;
+   *  o limite de entrada de uma redução fica até o webhook a aplicar (ou 1 hora). */
+  fimPedidoLugares(userId: string): Promise<void>;
   /** POST à API do Stripe; devolve o estado HTTP e o JSON. */
   stripe(caminho: string, corpo: string, chaveIdempotencia?: string): Promise<{ status: number; json: unknown }>;
   /** GET de um preço à API do Stripe (a função guarda-o uns minutos). */
@@ -56,7 +60,7 @@ export async function handle(user: { id: string; email: string | null } | null, 
       lugares: { incluidos: LUGARES_INCLUIDOS, max: LUGARES_MAX },
     });
   }
-  if (acao === "lugares") return await lugares(user.id, b.lugares, b.valor, deps);
+  if (acao === "lugares") return await lugares(user.id, b.lugares, { valor: b.valor, moeda: b.moeda, impostos: b.impostos }, deps);
   if (acao === "precoLugar") return await precoLugar(deps);
   if (acao !== "checkout" && acao !== "portal") return r(400, { ok: false, erro: "pedido" });
   const lang = typeof b.lang === "string" && CAMINHO.test(b.lang) ? b.lang : null;
@@ -153,14 +157,16 @@ export async function handle(user: { id: string; email: string | null } | null, 
   return res.status === 200 && url ? r(200, { ok: true, url }) : r(502, { ok: false, erro: "stripe" });
 }
 
-const ESTADOS_LUGARES: Record<string, number> = { sem_plano: 409, pagamento: 409, membros: 409 };
+const ESTADOS_LUGARES: Record<string, number> = { sem_plano: 409, pagamento: 409, membros: 409, em_curso: 409 };
 
 /** Lugares do Equipa (4.4): o dono pede um total (3 a LUGARES_MAX). A mudança vai à
  *  subscrição no Stripe; os lugares só mudam aqui quando o webhook a ler. Aumentar cobra já a
  *  parte proporcional e só conta depois de pago (pending_if_incomplete); reduzir tem efeito já,
  *  sem crédito nem reembolso, e nunca abaixo dos membros atuais. Para aumentar, o site manda o
- *  preço por lugar que o dono viu (cêntimos): se o do Stripe for outro, não se cobra nada. */
-async function lugares(userId: string, pedido: unknown, valorVisto: unknown, deps: Deps): Promise<Resposta> {
+ *  preço por lugar que o dono viu (cêntimos, moeda e IVA incluído ou não): se o do Stripe for
+ *  outro, não se cobra nada. Durante o período de teste não se aumenta (seriam lugares grátis
+ *  que se podiam tirar antes de pagar). */
+async function lugares(userId: string, pedido: unknown, visto: Record<string, unknown>, deps: Deps): Promise<Resposta> {
   if (typeof pedido !== "number" || !Number.isInteger(pedido) || pedido < LUGARES_INCLUIDOS || pedido > LUGARES_MAX) {
     return r(400, { ok: false, erro: "lugares" });
   }
@@ -201,9 +207,12 @@ async function lugares(userId: string, pedido: unknown, valorVisto: unknown, dep
     if (extra && !extra.id) return await desfazer(r(409, { ok: false, erro: "subscricao" }));
     const aumenta = pedido > pp.lugares;
     if (aumenta) {
-      const preco = await lerPrecoLugar(deps, periodo);
+      const preco = await lerPrecoLugar(deps, periodo, true);
       if (!preco) return await desfazer(r(503, { ok: false, erro: "em_preparacao" }));
-      if (valorVisto !== preco.valor) return await desfazer(r(409, { ok: false, erro: "preco_mudou" }));
+      if (visto.valor !== preco.valor || visto.moeda !== preco.moeda || visto.impostos !== preco.impostos) {
+        return await desfazer(r(409, { ok: false, erro: "preco_mudou" }));
+      }
+      if (s.estadoStripe === "trialing") return await desfazer(r(409, { ok: false, erro: "em_teste" }));
     }
     const corpo = aumenta
       ? formulario({
@@ -221,13 +230,21 @@ async function lugares(userId: string, pedido: unknown, valorVisto: unknown, dep
       });
     const res = await deps.stripe(`/v1/subscriptions/${encodeURIComponent(sub)}`, corpo);
     if (res.status === 402) return await desfazer(r(402, { ok: false, erro: "cartao" }));
-    if (res.status !== 200) return await desfazer(r(502, { ok: false, erro: "stripe" }));
+    // 4xx: o Stripe recusou, nada mudou. 5xx: não se sabe se aplicou; o limite de entrada fica.
+    if (res.status >= 400 && res.status < 500) return await desfazer(r(502, { ok: false, erro: "stripe" }));
+    if (res.status !== 200) {
+      await deps.fimPedidoLugares(userId);
+      return r(502, { ok: false, erro: "stripe" });
+    }
     const pendente = !!(res.json as Record<string, unknown> | null)?.pending_update;
-    // Numa redução, o trinco das entradas fica até o webhook aplicar (ou 1 hora).
+    // Numa redução, o limite de entrada fica até o webhook aplicar (ou 1 hora).
     if (aumenta) await deps.cancelarPedidoLugares(userId);
+    else await deps.fimPedidoLugares(userId);
     return r(200, { ok: true, mudou: true, pendente, lugares: pedido });
   } catch (e) {
-    await deps.cancelarPedidoLugares(userId).catch(() => {});
+    // Pode ter falhado depois de o Stripe aplicar (ex.: tempo esgotado): não se tira o limite
+    // de entrada de uma redução; larga-se só o pedido.
+    await deps.fimPedidoLugares(userId).catch(() => {});
     throw e;
   }
 }
@@ -236,10 +253,11 @@ type PrecoLugar = { valor: number; moeda: string; impostos: string };
 
 /** Preço de um lugar extra, tal como está no Stripe: só preços ativos, em cêntimos inteiros e
  *  com o intervalo do período (1 mês ou 1 ano). null se não serve. */
-async function lerPrecoLugar(deps: Deps, periodo: Periodo): Promise<PrecoLugar | null> {
+async function lerPrecoLugar(deps: Deps, periodo: Periodo, fresco = false): Promise<PrecoLugar | null> {
   const id = deps.precos[`lugar_${periodo}`];
   if (!id) return null;
-  const res = await (deps.precoStripe ? deps.precoStripe(id) : deps.stripeGet(`/v1/prices/${encodeURIComponent(id)}`));
+  // Para cobrar lê-se sempre ao Stripe (nunca o guardado); para mostrar pode vir guardado.
+  const res = await (deps.precoStripe && !fresco ? deps.precoStripe(id) : deps.stripeGet(`/v1/prices/${encodeURIComponent(id)}`));
   const p = res.status === 200 && res.json && typeof res.json === "object" ? res.json as Record<string, unknown> : null;
   const rec = p?.recurring && typeof p.recurring === "object" ? p.recurring as Record<string, unknown> : null;
   const intervalo = periodo === "mensal" ? "month" : "year";

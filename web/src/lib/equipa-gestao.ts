@@ -2,7 +2,7 @@
 
 export const ERROS_EQUIPA = ["plano", "ja_tem", "sem_equipa", "muitos", "convite", "ja_membro", "cheia", "nome",
   "confirmar", "planoDono", "falhou", "lugaresMembros", "lugaresPagamento", "lugaresPendente", "lugaresCartao",
-  "lugaresPreparacao", "lugaresPreco", "lugaresSubscricao", "lugaresMuitos", "lugaresConfirmar"] as const;
+  "lugaresPreparacao", "lugaresPreco", "lugaresSubscricao", "lugaresMuitos", "lugaresConfirmar", "lugaresEmCurso", "lugaresEmTeste"] as const;
 export type ErroEquipa = (typeof ERROS_EQUIPA)[number];
 
 /** A função levanta exceções com o nome do erro na mensagem (P0001) ou 22023 (nome). */
@@ -35,7 +35,7 @@ export const LUGARES_MAX = 20;
 const ERROS_LUGARES: Record<string, ErroEquipa> = {
   membros: "lugaresMembros", sem_plano: "plano", pagamento: "lugaresPagamento", pendente: "lugaresPendente",
   cartao: "lugaresCartao", em_preparacao: "lugaresPreparacao", preco_mudou: "lugaresPreco",
-  subscricao: "lugaresSubscricao", muitas: "lugaresMuitos",
+  subscricao: "lugaresSubscricao", muitas: "lugaresMuitos", em_curso: "lugaresEmCurso", em_teste: "lugaresEmTeste",
 };
 
 /** Resposta da função `pagamentos` a {acao: "lugares"} → mensagem da página (ok ou erro). */
@@ -54,6 +54,14 @@ export function lugaresDoFormulario(v: unknown): number | null {
   if (typeof v !== "string" || !/^\d{1,2}$/.test(v)) return null;
   const n = Number(v);
   return n >= LUGARES_INCLUIDOS && n <= LUGARES_MAX ? n : null;
+}
+
+/** Moeda (EUR…) e IVA (inclusive, exclusive, nd) do preço que o dono viu, ou null. */
+export function moedaDoFormulario(v: unknown): string | null {
+  return typeof v === "string" && /^[A-Z]{3}$/.test(v) ? v : null;
+}
+export function impostosDoFormulario(v: unknown): string | null {
+  return v === "inclusive" || v === "exclusive" || v === "nd" ? v : null;
 }
 
 /** Preço de um lugar extra em cêntimos (como veio da função), ou null. */

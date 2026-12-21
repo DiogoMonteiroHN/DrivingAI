@@ -49,16 +49,32 @@ begin
       where user_id = p_user and stripe_subscription_id = p_sub;
     if p_lugares is not null then
       -- Trinco da equipa (o mesmo de entrar_equipa): quem entra ao mesmo tempo espera.
-      update public.teams set lugares = p_lugares, entrada_limite = null, entrada_limite_ate = null
+      -- O limite de entrada de uma redução a caminho só sai quando o que se aplica já a
+      -- cumpre (ou já passou da hora): uma leitura de antes da redução não o tira.
+      update public.teams set lugares = p_lugares,
+          entrada_limite = case when entrada_limite_ate > now() and p_lugares > entrada_limite then entrada_limite end,
+          entrada_limite_ate = case when entrada_limite_ate > now() and p_lugares > entrada_limite then entrada_limite_ate end
         where id = (select id from public.teams where owner_id = p_user order by created_at, id limit 1);
     end if;
   end if;
   return v_res;
 end $$;
 
+-- Um pedido de lugares de cada vez por conta, durante toda a ida ao Stripe (não só a
+-- transação): dois pedidos ao mesmo tempo leriam os mesmos lugares e um "aumento" que afinal
+-- reduz geraria crédito automático. Dura no máximo 2 minutos (se a função morrer a meio).
+create table public.lugares_pedidos (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  ate timestamptz not null
+);
+alter table public.lugares_pedidos enable row level security;
+revoke all on public.lugares_pedidos from public, anon, authenticated;
+grant select, insert, update, delete on public.lugares_pedidos to service_role;
+
 -- Antes de pedir ao Stripe outro número de lugares (função pagamentos, service_role).
--- Devolve o estado ('ok', 'sem_plano', 'pagamento', 'membros'), a subscrição e o período a
--- mudar, e os membros atuais. Numa redução que passa, ninguém entra acima do pedido durante
+-- Devolve o estado ('ok', 'sem_plano', 'pagamento', 'membros', 'em_curso'), a subscrição e o
+-- período a mudar, e os membros atuais. Com 'ok', fica com o pedido da conta (lugares_pedidos)
+-- até fim_pedido_lugares ou cancelar_pedido_lugares. Numa redução que passa, ninguém entra acima do pedido durante
 -- 1 hora (ou até o webhook aplicar o que o Stripe disser). Não muda os lugares.
 create function public.pedir_lugares_equipa(p_user uuid, p_lugares integer)
 returns table (estado text, subscricao text, periodo text, membros integer)
@@ -79,10 +95,17 @@ begin
     return query select 'pagamento'::text, null::text, null::text, 0;
     return;
   end if;
+  insert into public.lugares_pedidos (user_id, ate) values (p_user, now() + interval '2 minutes')
+  on conflict (user_id) do update set ate = excluded.ate where public.lugares_pedidos.ate <= now();
+  if not found then
+    return query select 'em_curso'::text, null::text, null::text, 0;
+    return;
+  end if;
   select * into t from public.teams where owner_id = p_user order by created_at, id limit 1 for update;
   if t.id is not null then
     select count(*) into n from public.team_members where team_id = t.id and left_at is null;
     if p_lugares < n then
+      delete from public.lugares_pedidos where user_id = p_user;
       return query select 'membros'::text, null::text, null::text, n;
       return;
     end if;
@@ -94,19 +117,47 @@ begin
   return query select 'ok'::text, s.stripe_subscription_id, s.periodo, n;
 end $$;
 
--- O pedido ao Stripe falhou ou não mudou nada: as entradas voltam a seguir os lugares.
+-- O pedido ao Stripe falhou de certeza ou não mudou nada: as entradas voltam a seguir os
+-- lugares e a conta pode fazer outro pedido.
 create function public.cancelar_pedido_lugares(p_user uuid) returns void
 language sql volatile security definer set search_path = '' as $$
   update public.teams set entrada_limite = null, entrada_limite_ate = null
-  where owner_id = p_user and entrada_limite is not null
+  where owner_id = p_user and entrada_limite is not null;
+  delete from public.lugares_pedidos where user_id = p_user;
 $$;
+
+-- O pedido acabou (feito, ou sem se saber se o Stripe o aplicou): a conta pode fazer outro;
+-- o limite de entrada de uma redução fica até o webhook a aplicar (ou 1 hora).
+create function public.fim_pedido_lugares(p_user uuid) returns void
+language sql volatile security definer set search_path = '' as $$
+  delete from public.lugares_pedidos where user_id = p_user
+$$;
+
+-- Quando a equipa muda de dono (ex.: apagar a conta passa-a ao membro mais antigo), os lugares
+-- passam a ser os que o novo dono paga (3 se não tem lugares extra): nunca os do anterior.
+create function public.lugares_do_novo_dono() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.owner_id is distinct from old.owner_id then
+    new.lugares := coalesce((select s.lugares from public.subscriptions s
+      where s.user_id = new.owner_id and s.plano = 'equipa'), 3);
+    new.entrada_limite := null;
+    new.entrada_limite_ate := null;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.lugares_do_novo_dono() from public, anon, authenticated;
+create trigger teams_lugares_do_novo_dono before update of owner_id on public.teams
+  for each row execute function public.lugares_do_novo_dono();
 
 revoke execute on function public.aplicar_subscricao_stripe(text, text, uuid, text, text, text, text, text, timestamptz, boolean, timestamptz, integer) from public, anon, authenticated;
 revoke execute on function public.pedir_lugares_equipa(uuid, integer) from public, anon, authenticated;
 revoke execute on function public.cancelar_pedido_lugares(uuid) from public, anon, authenticated;
+revoke execute on function public.fim_pedido_lugares(uuid) from public, anon, authenticated;
 grant execute on function public.aplicar_subscricao_stripe(text, text, uuid, text, text, text, text, text, timestamptz, boolean, timestamptz, integer) to service_role;
 grant execute on function public.pedir_lugares_equipa(uuid, integer) to service_role;
 grant execute on function public.cancelar_pedido_lugares(uuid) to service_role;
+grant execute on function public.fim_pedido_lugares(uuid) to service_role;
 
 -- Substitui a de 20261220011500 (mesma assinatura): a equipa nasce com os lugares pagos do
 -- dono (3, ou mais se já os comprou).

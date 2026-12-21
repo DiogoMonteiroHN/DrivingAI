@@ -95,6 +95,10 @@ Deno.serve(async (req) => {
       const { error } = await admin.rpc("cancelar_pedido_lugares", { p_user: id });
       if (error) throw new Error(error.code ?? "rpc");
     },
+    async fimPedidoLugares(id) {
+      const { error } = await admin.rpc("fim_pedido_lugares", { p_user: id });
+      if (error) throw new Error(error.code ?? "rpc");
+    },
     async cliente(id) {
       const { data, error } = await admin.rpc("cliente_stripe", { p_user: id });
       if (error) throw new Error(error.code ?? "rpc");
@@ -120,13 +124,15 @@ Deno.serve(async (req) => {
     },
     async precoStripe(id) {
       const guardado = precosLidos.get(id);
-      if (guardado && Date.now() - guardado.em < 10 * 60_000) return guardado.r;
+      // 10 min o que serve; 1 min um erro (para não perguntar ao Stripe a cada página aberta).
+      if (guardado && Date.now() - guardado.em < (guardado.r.status === 200 ? 10 * 60_000 : 60_000)) return guardado.r;
       const res = await fetch(`https://api.stripe.com/v1/prices/${encodeURIComponent(id)}`, {
         headers: { Authorization: `Bearer ${CHAVE}` },
         signal: AbortSignal.timeout(15_000),
       });
       const lido = { status: res.status, json: await res.json().catch(() => null) };
-      if (lido.status === 200) precosLidos.set(id, { em: Date.now(), r: lido });
+      if (precosLidos.size > 100) precosLidos.clear();
+      precosLidos.set(id, { em: Date.now(), r: lido });
       return lido;
     },
     async stripeGet(caminho) {

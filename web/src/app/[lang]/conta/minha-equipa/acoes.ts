@@ -3,7 +3,9 @@
 import { redirect } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { exigirConta } from "@/lib/conta";
-import { erroEquipa, lugaresDoFormulario, resultadoLugares, valorDoFormulario } from "@/lib/equipa-gestao";
+import {
+  erroEquipa, impostosDoFormulario, lugaresDoFormulario, moedaDoFormulario, resultadoLugares, valorDoFormulario,
+} from "@/lib/equipa-gestao";
 import { chamarPagamentos } from "@/lib/pagamentos";
 
 const UUID = /^[0-9a-f-]{36}$/;
@@ -91,8 +93,13 @@ export async function mudarLugares(dados: FormData): Promise<void> {
   if (dados.get("confirmo") !== "1") redirect(`${aqui}?erro=lugaresConfirmar#lugares`);
   const lugares = lugaresDoFormulario(dados.get("lugares"));
   if (lugares === null) redirect(`${aqui}?erro=falhou#lugares`);
-  const valor = valorDoFormulario(dados.get("valor"));
-  const r = await chamarPagamentos({ acao: "lugares", lugares, ...(valor !== null ? { valor } : {}) });
+  // O preço que o dono viu: a função só cobra se o do Stripe for este (valor, moeda e IVA).
+  const visto = {
+    valor: valorDoFormulario(dados.get("valor")),
+    moeda: moedaDoFormulario(dados.get("moeda")),
+    impostos: impostosDoFormulario(dados.get("impostos")),
+  };
+  const r = await chamarPagamentos({ acao: "lugares", lugares, ...visto });
   const x = resultadoLugares(r);
   redirect("ok" in x ? `${aqui}?ok=${x.ok}#lugares` : `${aqui}?erro=${x.erro}#lugares`);
 }

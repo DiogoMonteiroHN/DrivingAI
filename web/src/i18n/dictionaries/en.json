@@ -1059,7 +1059,7 @@
         "apagada": "Team deleted.",
         "saiu": "You've left the team.",
         "lugares": "Request sent to Stripe. Your seats update here as soon as Stripe confirms (usually within seconds): reload the page.",
-        "lugaresPendente": "Payment for the new seats is awaiting confirmation (for example, your bank asked for authorisation). Complete it in the invoices, under “Manage subscription” in My plan. The seats only count once paid; if you don't pay within 23 hours, nothing changes.",
+        "lugaresPendente": "Payment for the new seats is awaiting confirmation (for example, your bank asked for authorisation). Complete it in the invoices, under “Manage subscription” in My plan. The seats only count once paid; if you don't pay within 23 hours, your seats don't change.",
         "lugaresIgual": "You already have that number of seats: nothing changed."
       },
       "erros": {
@@ -1082,7 +1082,9 @@
         "lugaresPreco": "The seat price changed in the meantime: nothing was charged. Check the new price and try again.",
         "lugaresSubscricao": "We couldn't change the seats on this subscription. Contact us through the site.",
         "lugaresMuitos": "Too many requests. Try again in an hour.",
-        "lugaresConfirmar": "Tick the confirmation to change the seats."
+        "lugaresConfirmar": "Tick the confirmation to change the seats.",
+        "lugaresEmCurso": "A seat request is already being processed. Wait a minute and reload the page.",
+        "lugaresEmTeste": "You can't add seats during the trial period. You can do it once the plan starts being paid."
       },
       "criar": "Create a team",
       "criarTexto": "With the Team plan you create a team with 3 seats: you and two more drivers. While your plan is active, teammates in the team's seats get the same as Pro. You can buy extra seats later.",
@@ -1134,7 +1136,7 @@
         "reduzir": "Removing seats: takes effect now, with no credit or refund for what you've already paid.",
         "minimo": "Minimum: the team's current members (including you); to go lower, remove members first. Maximum: {max} seats.",
         "campo": "Total seats ({min} to {max})",
-        "confirmo": "I confirm: each additional seat costs {preco} per period, charged now on a prorated basis; removing seats gives no refund.",
+        "confirmo": "I confirm: each additional seat costs {preco} per period; only the days left until renewal are charged now, on the plan's card (never more than {preco} per seat). Removing seats gives no refund.",
         "botao": "Change seats"
       }
     },

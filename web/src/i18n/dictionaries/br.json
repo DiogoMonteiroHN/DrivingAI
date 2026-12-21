@@ -1059,7 +1059,7 @@
         "apagada": "Equipe excluída.",
         "saiu": "Você saiu da equipe.",
         "lugares": "Pedido feito no Stripe. As vagas são atualizadas aqui assim que o Stripe confirmar (normalmente em segundos): recarregue a página.",
-        "lugaresPendente": "O pagamento das novas vagas está pendente de confirmação (por exemplo, o banco pediu autorização). Conclua-o nas faturas, em «Gerenciar assinatura», em Meu plano. As vagas só contam depois de pagas; se você não pagar em 23 horas, nada muda.",
+        "lugaresPendente": "O pagamento das novas vagas está pendente de confirmação (por exemplo, o banco pediu autorização). Conclua-o nas faturas, em «Gerenciar assinatura», em Meu plano. As vagas só contam depois de pagas; se você não pagar em 23 horas, as vagas não mudam.",
         "lugaresIgual": "Você já tem esse número de vagas: nada mudou."
       },
       "erros": {
@@ -1082,7 +1082,9 @@
         "lugaresPreco": "O preço das vagas mudou nesse meio-tempo: nada foi cobrado. Confirme o novo preço e tente de novo.",
         "lugaresSubscricao": "Não conseguimos mudar as vagas desta assinatura. Escreva para nós pelo contato do site.",
         "lugaresMuitos": "Pedidos demais. Tente daqui a uma hora.",
-        "lugaresConfirmar": "Marque a confirmação para mudar as vagas."
+        "lugaresConfirmar": "Marque a confirmação para mudar as vagas.",
+        "lugaresEmCurso": "Já há um pedido de vagas sendo processado. Espere um minuto e recarregue a página.",
+        "lugaresEmTeste": "Durante o período de teste você não pode adicionar vagas. Você poderá fazer isso quando o plano começar a ser pago."
       },
       "criar": "Criar uma equipe",
       "criarTexto": "Com o plano Equipe você cria uma equipe com 3 vagas: você e mais dois pilotos. Enquanto o seu plano estiver ativo, os colegas nas vagas da equipe têm o mesmo que o Pro. Depois você pode comprar vagas extras.",
@@ -1134,7 +1136,7 @@
         "reduzir": "Reduzir: vale na hora, sem crédito nem reembolso do que você já pagou.",
         "minimo": "Mínimo: os membros que a equipe tem agora (incluindo você); para reduzir mais, remova membros primeiro. Máximo: {max} vagas.",
         "campo": "Vagas no total ({min} a {max})",
-        "confirmo": "Confirmo: cada vaga a mais custa {preco} por período, cobrado já de forma proporcional; reduzir não dá reembolso.",
+        "confirmo": "Confirmo: cada vaga a mais custa {preco} por período; cobram-se já, no cartão do plano, só os dias que faltam até a renovação (nunca mais do que {preco} por vaga). Reduzir não dá reembolso.",
         "botao": "Mudar vagas"
       }
     },

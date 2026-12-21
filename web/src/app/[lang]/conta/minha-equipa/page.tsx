@@ -132,6 +132,8 @@ export default async function MinhaEquipa({ params, searchParams }: PageProps<"/
                         <form action={mudarLugares} className="flex max-w-md flex-col gap-3">
                           <input type="hidden" name="lang" value={lang} />
                           <input type="hidden" name="valor" value={precoLugar!.valor} />
+                          <input type="hidden" name="moeda" value={precoLugar!.moeda} />
+                          <input type="hidden" name="impostos" value={precoLugar!.impostos} />
                           <label className="flex flex-col gap-1">
                             <span className="text-sm text-texto-3">{tl.campo.replace("{min}", String(minimo)).replace("{max}", String(LUGARES_MAX))}</span>
                             <input name="lugares" type="number" inputMode="numeric" required min={minimo} max={LUGARES_MAX} step={1}
@@ -139,7 +141,7 @@ export default async function MinhaEquipa({ params, searchParams }: PageProps<"/
                           </label>
                           <label className="flex min-h-11 items-center gap-3">
                             <input type="checkbox" name="confirmo" value="1" required className="size-5" />
-                            <span>{tl.confirmo.replace("{preco}", preco)}</span>
+                            <span>{tl.confirmo.replaceAll("{preco}", preco)}</span>
                           </label>
                           <button type="submit" className={`${botao} w-fit`}>{tl.botao}</button>
                         </form>
