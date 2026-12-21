@@ -503,6 +503,7 @@
           "morada": "We couldn't accept this address. Check the postcode and town.",
           "nome": "That public name is already taken. Choose another.",
           "jaRegistado": "This account is already registered.",
+          "lingua": "You can't create an account in this language yet. Choose another one at the top of the page.",
           "muitas": "Too many attempts. Try again in a little while.",
           "pais": "We're not available in that country yet.",
           "sessao": "Your session has ended. Sign in again.",

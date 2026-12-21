@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { HTML_LANG, hasLocale } from "@/i18n/config";
 import { enviarLink, type EstadoLink } from "@/lib/link-entrada";
+import { linguasDisponiveis } from "@/lib/linguas";
 import { supabaseServidor } from "@/lib/supabase";
 import { VERSAO_LEGAL } from "@/legal/tipos";
 import { codigoConvite } from "@/lib/convites";
@@ -18,7 +19,7 @@ export async function pedirRegisto(_antes: EstadoLink, dados: FormData): Promise
 }
 
 export type EstadoRegisto = {
-  erro?: "campo" | "morada" | "nome" | "jaRegistado" | "muitas" | "pais" | "sessao" | "idade" | "termos" | "erro";
+  erro?: "campo" | "morada" | "nome" | "jaRegistado" | "lingua" | "muitas" | "pais" | "sessao" | "idade" | "termos" | "erro";
   campo?: string;
   motivo?: string;
   /** O que o piloto escreveu, para o formulário não se apagar num erro. */
@@ -48,6 +49,9 @@ export async function registar(_antes: EstadoRegisto, dados: FormData): Promise<
   if (!token) return falha({ erro: "sessao" });
   // Sem aceitar os Termos e a Política de Privacidade não há conta.
   if (dados.get("aceito") !== "1") return falha({ erro: "termos" });
+  // Numa língua em preparação não se cria conta (a função `registo` e a base de dados também
+  // a recusam).
+  if (!(await linguasDisponiveis()).codigos.has(HTML_LANG[lang])) return falha({ erro: "lingua" });
   const corpo = {
     perfil: {
       nome: campo(dados, "nome", 200),
@@ -96,6 +100,7 @@ export async function registar(_antes: EstadoRegisto, dados: FormData): Promise<
   // A função responde em português; aqui passa a mensagem da língua do site.
   if (r.status === 401) return falha({ erro: "sessao" });
   if (r.status === 429) return falha({ erro: "muitas" });
+  if (e === "campo inválido: lingua") return falha({ erro: "lingua" });
   if (e.startsWith("campo inválido: ")) return falha({ erro: "campo", campo: e.slice("campo inválido: ".length, 40) });
   if (e.includes("nome público")) return falha({ erro: "nome" });
   if (e === "idade mínima") return falha({ erro: "idade" });
