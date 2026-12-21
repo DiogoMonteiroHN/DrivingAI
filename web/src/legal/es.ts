@@ -194,7 +194,7 @@ export const es: TextosLegais = {
         t: "6. Tus derechos",
         p: [
           "Tienes derecho de acceso, rectificación, supresión, portabilidad (recibir tus datos en un formato común), limitación y oposición. Para cualquiera de ellos, escribe a {EMAIL_PRIVACIDADE}; respondemos en el plazo de un mes.",
-          "En la web ya puedes: hacer pública o privada la licencia, retirar reglajes compartidos, retirar peticiones de idioma, desvincular PC, ver, descargar y borrar tus clips y eliminar la cuenta. Exportar los datos y corregir el perfil todavía se hacen por correo.",
+          "En la web ya puedes: hacer pública o privada la licencia, retirar reglajes compartidos, retirar peticiones de idioma, desvincular PC, ver, descargar y borrar tus clips, exportar tus datos (en Mi plan → Exportar mis datos), corregir el nombre, los apellidos, el nombre público y la dirección (en Mi plan → Mi perfil) y eliminar la cuenta. Para corregir la fecha de nacimiento o cambiar el país de la dirección, escríbenos.",
           "Puedes reclamar ante la autoridad de protección de datos: en España, la AEPD (www.aepd.es); en Portugal, la CNPD (www.cnpd.pt); en otro país de la Unión Europea, la de tu país; en Brasil, la ANPD (www.gov.br/anpd).",
         ],
       },

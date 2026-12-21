@@ -1225,6 +1225,82 @@
       "pagina": "Página {n} de {total}",
       "porResolver": "Ficheiros por resolver",
       "porResolverTexto": "Ficheiros que chegaram mas não ficaram como clips (o envio não acabou bem). Contam no espaço: apaga-os para o libertar."
+    },
+    "exportar": {
+      "titulo": "Exportar os meus dados",
+      "intro": "Descarrega uma cópia de tudo o que guardamos sobre ti, num formato que podes abrir ou levar para outro serviço.",
+      "entraTitulo": "O que entra",
+      "entra": [
+        "A conta e o perfil: e-mail, data em que criaste a conta, última entrada, se tens a verificação em dois passos, nome, apelido, data de nascimento, nome público, língua, morada e dados de faturação.",
+        "As sessões e as voltas (tempos, setores, microssetores, traçado, setup e consumo), as medidas por curva e os resumos das sessões.",
+        "O debrief, as transcrições do rádio, a licença e o histórico de pontos, o progresso, os desafios, os campeonatos, a avaliação e a beta.",
+        "Os setups que partilhaste (com a média e o número de avaliações), as avaliações e cópias que fizeste, as preferências do engenheiro, os PCs ligados, os avisos e os pedidos de língua.",
+        "A subscrição e o teu identificador de cliente no Stripe. As faturas descarregam-se no portal de pagamentos, em O meu plano.",
+        "Os ficheiros da telemetria de cada volta e os clips, como links que valem 15 minutos."
+      ],
+      "foraTitulo": "O que não entra, e porquê",
+      "fora": [
+        "Dados de outros pilotos: nas equipas vai só a tua pertença e o nome da equipa; nos teus setups, só os totais das avaliações, não quem avaliou; dos convites, só quantos aceitaram; nos avisos, sem o nome de quem entrou na equipa.",
+        "Os códigos de segurança usados para ligar os PCs: servem para entrar na conta, não são dados sobre ti.",
+        "As faturas e o cartão: estão no Stripe e veem-se no portal de pagamentos.",
+        "Do serviço de contas, nada além do que está acima (nem códigos de entrada nem chaves)."
+      ],
+      "reentrarTitulo": "Entra outra vez",
+      "reentrar": "Por segurança, só podes exportar os dados até 15 minutos depois de entrares. Entra outra vez com o link do teu e-mail e volta a esta página.",
+      "reentrarBotao": "Entrar outra vez",
+      "descarregarTitulo": "Descarregar",
+      "limite": "Cada ficheiro descarregado conta: até 60 por hora.",
+      "erros": {
+        "reentrar": "Entraste há mais de 15 minutos. Entra outra vez para exportar os dados.",
+        "dois_passos": "Confirma primeiro a verificação em dois passos.",
+        "muitas": "Chegaste ao limite de 60 ficheiros por hora. Tenta mais tarde.",
+        "perfil": "Acaba primeiro o registo.",
+        "falhou": "Não foi possível preparar os dados. Tenta outra vez; se continuar a falhar, contacta-nos."
+      },
+      "partes": {
+        "conta": "A conta e o resto",
+        "voltas": "Voltas",
+        "conversas": "Rádio e debrief",
+        "ficheiros": "Links para os ficheiros"
+      },
+      "partesAjuda": {
+        "conta": "Perfil, morada, licença, progresso, desafios, equipas, subscrição e o resto, num ficheiro JSON.",
+        "voltas": "200 voltas por parte, com as medidas por curva, o setup e o consumo; em JSON ou em CSV (uma volta por linha, para uma folha de cálculo).",
+        "conversas": "As transcrições do rádio e as conversas do debrief, 20 sessões por parte (JSON).",
+        "ficheiros": "Um link por ficheiro de telemetria ou clip, 1000 por parte; valem 15 minutos."
+      },
+      "parte": "Parte {n}"
+    },
+    "perfil": {
+      "titulo": "O meu perfil",
+      "intro": "Corrige aqui os teus dados. A morada nunca é pública.",
+      "perfilTitulo": "Perfil",
+      "moradaTitulo": "Morada",
+      "guardar": "Guardar",
+      "nomePublicoAviso": "Se o mudares, o endereço da tua página pública muda e o nome antigo fica livre para outro piloto.",
+      "nascimento": "A data de nascimento não se muda aqui, porque confirma que tens pelo menos 16 anos. Se estiver errada, escreve-nos com um documento que a prove (o contacto está na Política de Privacidade).",
+      "pais": "O país não se muda aqui, porque decide se o serviço está disponível para ti e o IVA. Se mudaste de país, escreve-nos.",
+      "moradaConfirmada": "Morada confirmada.",
+      "moradaPorConfirmar": "Morada por confirmar: não conseguimos confirmá-la quando a guardaste.",
+      "faturacao": "Os dados das faturas (nome, morada de faturação e número de contribuinte) são os que indicaste no pagamento, no Stripe; não mudam aqui.",
+      "ok": {
+        "perfil": "Perfil guardado.",
+        "morada": "Morada guardada e confirmada.",
+        "moradaPorConfirmar": "Morada guardada. Não conseguimos confirmá-la agora: fica por confirmar."
+      },
+      "erros": {
+        "campo": "Verifica este campo:",
+        "nome": "Esse nome público já está a ser usado. Escolhe outro.",
+        "muitas": "Demasiadas tentativas. Tenta daqui a uma hora.",
+        "sessao": "A tua sessão terminou. Entra outra vez.",
+        "erro": "Não foi possível guardar. Tenta outra vez.",
+        "morada": "Não conseguimos aceitar esta morada. Confirma o código postal e a localidade.",
+        "pais": "O país não se muda aqui.",
+        "sem_morada": "Não encontrámos a tua morada. Escreve-nos para a corrigirmos."
+      },
+      "regiaoConta": "A tua região conta para os campeonatos regionais: {regiao}.",
+      "regiaoNaoConta": "Esta região não bate com a lista oficial, por isso não entras em campeonatos regionais. Escolhe uma das sugestões.",
+      "regionalAviso": "Estás no campeonato regional «{campeonato}» ({regiao}). Se mudares a região da morada, deixas de pontuar nas rondas abertas e não podes voltar a entrar com outra região."
     }
   },
   "painel": {
@@ -1288,7 +1364,9 @@
       "beta": "Beta fechada",
       "betaAdmin": "Beta",
       "apagarConta": "Apagar a conta",
-      "clips": "Clips"
+      "clips": "Clips",
+      "exportar": "Exportar os meus dados",
+      "perfil": "O meu perfil"
     },
     "planos": {
       "gratis": "Plano grátis",

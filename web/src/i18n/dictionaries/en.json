@@ -1225,6 +1225,82 @@
       "pagina": "Page {n} of {total}",
       "porResolver": "Files to sort out",
       "porResolverTexto": "Files that arrived but didn't become clips (the upload didn't finish properly). They count towards your storage: delete them to free it up."
+    },
+    "exportar": {
+      "titulo": "Export my data",
+      "intro": "Download a copy of everything we hold about you, in a format you can open or take to another service.",
+      "entraTitulo": "What's included",
+      "entra": [
+        "Your account and profile: email, when you created the account, last sign-in, whether you use two-step verification, first name, surname, date of birth, public name, language, address and billing details.",
+        "Your sessions and laps (times, sectors, mini-sectors, track outline, setup and consumption), per-corner measurements and session summaries.",
+        "The debrief, radio transcripts, licence and points history, progress, challenges, championships, your review and the beta.",
+        "Setups you shared (with the average rating and number of ratings), ratings and copies you made, engineer preferences, linked PCs, notifications and language requests.",
+        "Your subscription and your Stripe customer ID. Invoices can be downloaded from the payment portal, in My plan.",
+        "Each lap's telemetry files and your clips, as links valid for 15 minutes."
+      ],
+      "foraTitulo": "What's not included, and why",
+      "fora": [
+        "Other drivers' data: for teams, only your membership and the team name; for your setups, only rating totals, not who rated; for invitations, only how many were accepted; notifications without the name of who joined the team.",
+        "Security codes used to link PCs: they give access to the account and aren't data about you.",
+        "Invoices and your card: they're held by Stripe and shown in the payment portal.",
+        "From the accounts service, nothing beyond the above (no sign-in codes or keys)."
+      ],
+      "reentrarTitulo": "Sign in again",
+      "reentrar": "For your security, you can only export your data within 15 minutes of signing in. Sign in again with the link in your email and come back to this page.",
+      "reentrarBotao": "Sign in again",
+      "descarregarTitulo": "Download",
+      "limite": "Every file you download counts: up to 60 an hour.",
+      "erros": {
+        "reentrar": "You signed in more than 15 minutes ago. Sign in again to export your data.",
+        "dois_passos": "Please complete two-step verification first.",
+        "muitas": "You've reached the limit of 60 files an hour. Please try again later.",
+        "perfil": "Please finish signing up first.",
+        "falhou": "We couldn't prepare your data. Please try again; if it keeps failing, contact us."
+      },
+      "partes": {
+        "conta": "Account and everything else",
+        "voltas": "Laps",
+        "conversas": "Radio and debrief",
+        "ficheiros": "Links to files"
+      },
+      "partesAjuda": {
+        "conta": "Profile, address, licence, progress, challenges, teams, subscription and the rest, in one JSON file.",
+        "voltas": "200 laps per part, with per-corner measurements, setup and consumption; as JSON or CSV (one lap per row, for a spreadsheet).",
+        "conversas": "Radio transcripts and debrief conversations, 20 sessions per part (JSON).",
+        "ficheiros": "One link per telemetry file or clip, 1000 per part; valid for 15 minutes."
+      },
+      "parte": "Part {n}"
+    },
+    "perfil": {
+      "titulo": "My profile",
+      "intro": "Correct your details here. Your address is never public.",
+      "perfilTitulo": "Profile",
+      "moradaTitulo": "Address",
+      "guardar": "Save",
+      "nomePublicoAviso": "If you change it, the address of your public page changes and the old name becomes free for another driver.",
+      "nascimento": "Your date of birth can't be changed here, because it confirms you are at least 16. If it's wrong, write to us with a document that proves it (contact details are in the Privacy Policy).",
+      "pais": "Your country can't be changed here, because it decides whether the service is available to you and the VAT. If you've moved country, write to us.",
+      "moradaConfirmada": "Address confirmed.",
+      "moradaPorConfirmar": "Address not yet confirmed: we couldn't confirm it when you saved it.",
+      "faturacao": "Invoice details (name, billing address and tax number) are the ones you gave when paying, held by Stripe; they don't change here.",
+      "ok": {
+        "perfil": "Profile saved.",
+        "morada": "Address saved and confirmed.",
+        "moradaPorConfirmar": "Address saved. We couldn't confirm it right now, so it stays unconfirmed."
+      },
+      "erros": {
+        "campo": "Please check this field:",
+        "nome": "That public name is already taken. Please choose another.",
+        "muitas": "Too many attempts. Try again in an hour.",
+        "sessao": "Your session has ended. Please sign in again.",
+        "erro": "We couldn't save. Please try again.",
+        "morada": "We can't accept this address. Please check the postcode and town.",
+        "pais": "Your country can't be changed here.",
+        "sem_morada": "We couldn't find your address. Write to us so we can correct it."
+      },
+      "regiaoConta": "Your region counts for regional championships: {regiao}.",
+      "regiaoNaoConta": "This region doesn't match the official list, so you can't enter regional championships. Pick one of the suggestions.",
+      "regionalAviso": "You're in the regional championship “{campeonato}” ({regiao}). If you change the region in your address, you stop scoring in open rounds and can't rejoin with another region."
     }
   },
   "painel": {
@@ -1288,7 +1364,9 @@
       "beta": "Closed beta",
       "betaAdmin": "Beta",
       "apagarConta": "Delete account",
-      "clips": "Clips"
+      "clips": "Clips",
+      "exportar": "Export my data",
+      "perfil": "My profile"
     },
     "planos": {
       "gratis": "Free plan",

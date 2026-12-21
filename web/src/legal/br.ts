@@ -194,7 +194,7 @@ export const br: TextosLegais = {
         t: "6. Os seus direitos",
         p: [
           "Você tem direito de acesso, correção, exclusão, portabilidade (receber os seus dados num formato comum), limitação e oposição, além dos demais direitos do art. 18 da LGPD. Para qualquer um deles, escreva para {EMAIL_PRIVACIDADE}; respondemos em até um mês.",
-          "No site você já pode: tornar a licença pública ou privada, retirar setups compartilhados, retirar pedidos de idioma, desconectar PCs, ver, baixar e apagar seus clipes e excluir a conta. Exportar os dados e corrigir o perfil ainda são feitos por e-mail.",
+          "No site você já pode: tornar a licença pública ou privada, retirar setups compartilhados, retirar pedidos de idioma, desconectar PCs, ver, baixar e apagar seus clipes, exportar seus dados (em Meu plano → Exportar meus dados), corrigir o nome, o sobrenome, o nome público e o endereço (em Meu plano → Meu perfil) e excluir a conta. Para corrigir a data de nascimento ou mudar o país do endereço, escreva para a gente.",
           "Você pode apresentar reclamação à autoridade de proteção de dados: no Brasil, a ANPD (www.gov.br/anpd); em Portugal, a CNPD (www.cnpd.pt); na Espanha, a AEPD (www.aepd.es); em outro país da União Europeia, a do seu país.",
         ],
       },

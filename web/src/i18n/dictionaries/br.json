@@ -1225,6 +1225,82 @@
       "pagina": "Página {n} de {total}",
       "porResolver": "Arquivos pendentes",
       "porResolverTexto": "Arquivos que chegaram mas não viraram clipes (o envio não terminou bem). Contam no espaço: apague-os para liberá-lo."
+    },
+    "exportar": {
+      "titulo": "Exportar meus dados",
+      "intro": "Baixe uma cópia de tudo o que guardamos sobre você, num formato que você pode abrir ou levar para outro serviço.",
+      "entraTitulo": "O que entra",
+      "entra": [
+        "A conta e o perfil: e-mail, data de criação da conta, último acesso, se você tem verificação em duas etapas, nome, sobrenome, data de nascimento, nome público, idioma, endereço e dados de cobrança.",
+        "As sessões e as voltas (tempos, setores, microssetores, traçado, setup e consumo), as medidas por curva e os resumos das sessões.",
+        "O debrief, as transcrições do rádio, a licença e o histórico de pontos, o progresso, os desafios, os campeonatos, a avaliação e o beta.",
+        "Os setups que você compartilhou (com a média e o número de avaliações), as avaliações e cópias que você fez, as preferências do engenheiro, os PCs conectados, os avisos e os pedidos de idioma.",
+        "A assinatura e o seu identificador de cliente no Stripe. As faturas são baixadas no portal de pagamentos, em Meu plano.",
+        "Os arquivos da telemetria de cada volta e os clipes, como links que valem 15 minutos."
+      ],
+      "foraTitulo": "O que não entra, e por quê",
+      "fora": [
+        "Dados de outros pilotos: nas equipes vai só a sua participação e o nome da equipe; nos seus setups, só os totais das avaliações, não quem avaliou; dos convites, só quantos aceitaram; nos avisos, sem o nome de quem entrou na equipe.",
+        "Os códigos de segurança usados para conectar os PCs: servem para entrar na conta, não são dados sobre você.",
+        "As faturas e o cartão: estão no Stripe e aparecem no portal de pagamentos.",
+        "Do serviço de contas, nada além do que está acima (nem códigos de acesso nem chaves)."
+      ],
+      "reentrarTitulo": "Entre de novo",
+      "reentrar": "Por segurança, você só pode exportar os dados até 15 minutos depois de entrar. Entre de novo com o link do seu e-mail e volte para esta página.",
+      "reentrarBotao": "Entrar de novo",
+      "descarregarTitulo": "Baixar",
+      "limite": "Cada arquivo baixado conta: até 60 por hora.",
+      "erros": {
+        "reentrar": "Você entrou há mais de 15 minutos. Entre de novo para exportar os dados.",
+        "dois_passos": "Confirme primeiro a verificação em duas etapas.",
+        "muitas": "Você atingiu o limite de 60 arquivos por hora. Tente mais tarde.",
+        "perfil": "Termine primeiro o cadastro.",
+        "falhou": "Não foi possível preparar os dados. Tente de novo; se continuar falhando, fale com a gente."
+      },
+      "partes": {
+        "conta": "A conta e o resto",
+        "voltas": "Voltas",
+        "conversas": "Rádio e debrief",
+        "ficheiros": "Links para os arquivos"
+      },
+      "partesAjuda": {
+        "conta": "Perfil, endereço, licença, progresso, desafios, equipes, assinatura e o resto, num arquivo JSON.",
+        "voltas": "200 voltas por parte, com as medidas por curva, o setup e o consumo; em JSON ou em CSV (uma volta por linha, para uma planilha).",
+        "conversas": "As transcrições do rádio e as conversas do debrief, 20 sessões por parte (JSON).",
+        "ficheiros": "Um link por arquivo de telemetria ou clipe, 1000 por parte; valem 15 minutos."
+      },
+      "parte": "Parte {n}"
+    },
+    "perfil": {
+      "titulo": "Meu perfil",
+      "intro": "Corrija seus dados aqui. O endereço nunca é público.",
+      "perfilTitulo": "Perfil",
+      "moradaTitulo": "Endereço",
+      "guardar": "Salvar",
+      "nomePublicoAviso": "Se você mudar, o endereço da sua página pública muda e o nome antigo fica livre para outro piloto.",
+      "nascimento": "A data de nascimento não muda aqui, porque confirma que você tem pelo menos 16 anos. Se estiver errada, escreva para a gente com um documento que a comprove (o contato está na Política de Privacidade).",
+      "pais": "O país não muda aqui, porque define se o serviço está disponível para você e os impostos. Se você mudou de país, escreva para a gente.",
+      "moradaConfirmada": "Endereço confirmado.",
+      "moradaPorConfirmar": "Endereço a confirmar: não conseguimos confirmá-lo quando você salvou.",
+      "faturacao": "Os dados das faturas (nome, endereço de cobrança e CPF/CNPJ ou número fiscal) são os que você informou no pagamento, no Stripe; não mudam aqui.",
+      "ok": {
+        "perfil": "Perfil salvo.",
+        "morada": "Endereço salvo e confirmado.",
+        "moradaPorConfirmar": "Endereço salvo. Não conseguimos confirmá-lo agora: fica a confirmar."
+      },
+      "erros": {
+        "campo": "Verifique este campo:",
+        "nome": "Esse nome público já está em uso. Escolha outro.",
+        "muitas": "Tentativas demais. Tente de novo daqui a uma hora.",
+        "sessao": "Sua sessão terminou. Entre de novo.",
+        "erro": "Não foi possível salvar. Tente de novo.",
+        "morada": "Não conseguimos aceitar este endereço. Confirme o CEP e a cidade.",
+        "pais": "O país não muda aqui.",
+        "sem_morada": "Não encontramos seu endereço. Escreva para a gente para corrigir."
+      },
+      "regiaoConta": "Sua região conta para os campeonatos regionais: {regiao}.",
+      "regiaoNaoConta": "Esta região não bate com a lista oficial, por isso você não entra em campeonatos regionais. Escolha uma das sugestões.",
+      "regionalAviso": "Você está no campeonato regional \"{campeonato}\" ({regiao}). Se mudar a região do endereço, deixa de pontuar nas rodadas abertas e não pode voltar a entrar com outra região."
     }
   },
   "painel": {
@@ -1288,7 +1364,9 @@
       "beta": "Beta fechado",
       "betaAdmin": "Beta",
       "apagarConta": "Excluir a conta",
-      "clips": "Clipes"
+      "clips": "Clipes",
+      "exportar": "Exportar meus dados",
+      "perfil": "Meu perfil"
     },
     "planos": {
       "gratis": "Plano grátis",
