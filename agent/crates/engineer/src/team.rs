@@ -32,7 +32,7 @@ pub enum Specialist {
     Weather,
     /// Setup (na cloud, depois da sessão).
     Setup,
-    /// Sistemas: saúde da telemetria e do agente.
+    /// Sistemas: saúde da telemetria e do agente, e dano no carro (asa da frente).
     Systems,
 }
 

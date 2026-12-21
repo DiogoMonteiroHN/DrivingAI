@@ -1601,7 +1601,9 @@ fn cold_tyres_after_leaving_the_pits_through_the_whole_agent() {
         }
     }
     assert_eq!(n, 0);
+}
 
+#[test]
 fn keeps_the_player_car_status_and_damage() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
     assert!(p.car_status().is_none() && p.car_damage().is_none());
@@ -1639,4 +1641,53 @@ fn keeps_the_player_car_status_and_damage() {
     e[27] = 255;
     p.on_datagram(&e, 20);
     assert!(p.car_damage().is_none());
+}
+
+/// Pacote de danos (10) com a asa da frente esquerda a `asa` % e os pneus a `desgaste` %.
+fn damage(asa: u8, desgaste: f32) -> Vec<u8> {
+    let mut d = header(10);
+    for _ in 0..24 {
+        for _ in 0..4 {
+            d.extend(desgaste.to_le_bytes());
+        }
+        d.extend([0u8; 12]);
+        d.push(asa);
+        d.extend([0u8; 17]);
+    }
+    assert_eq!(d.len(), 1133);
+    d
+}
+
+#[test]
+fn front_wing_damage_and_worn_tyres_through_the_whole_agent() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut said = Vec::new();
+    for (t, asa, desgaste) in [
+        (0u64, 0u8, 20.0f32),
+        (1_000, 30, 20.0),
+        (2_000, 30, 20.0),
+        (10_000, 30, 65.0),
+    ] {
+        for dec in p.on_datagram(&damage(asa, desgaste), t) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+            said.push(m.text);
+            p.set_speech_duration(t, Duration::from_millis(500));
+        }
+    }
+    assert_eq!(
+        said,
+        [
+            "Dano na asa da frente.",
+            "Pneus gastos, estamos a perder aderência."
+        ]
+    );
+    let team = p.snapshot().team;
+    assert_eq!(
+        team.iter().find(|l| l.id == "sistemas").unwrap().text,
+        "Dano na asa da frente."
+    );
+    assert_eq!(
+        team.iter().find(|l| l.id == "pneus").unwrap().text,
+        "Pneus gastos, estamos a perder aderência."
+    );
 }

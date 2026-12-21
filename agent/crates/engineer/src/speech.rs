@@ -49,6 +49,7 @@ pub fn pieces(text: &str) -> Option<Vec<String>> {
         .iter()
         .chain(crate::steward::PHRASES.iter())
         .chain(crate::tyres::PHRASES.iter())
+        .chain(crate::car_health::PHRASES.iter())
         .find(|(t, _)| *t == text)
     {
         vec![id.to_string()]
@@ -217,6 +218,7 @@ pub fn in_catalog(id: &str) -> bool {
         || crate::spotter::PHRASES.iter().any(|(_, f)| *f == id)
         || crate::steward::PHRASES.iter().any(|(_, f)| *f == id)
         || crate::tyres::PHRASES.iter().any(|(_, f)| *f == id)
+        || crate::car_health::PHRASES.iter().any(|(_, f)| *f == id)
         || PROGRAMA.iter().any(|(_, f)| *f == id)
     {
         return true;

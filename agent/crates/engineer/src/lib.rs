@@ -3,6 +3,7 @@
 //! Ver `.claude/skills/engenheiro-de-corrida/SKILL.md` e `.claude/skills/equipa-virtual/SKILL.md`.
 
 pub mod arbiter;
+pub mod car_health;
 pub mod conditions;
 pub mod corners;
 pub mod duel;
