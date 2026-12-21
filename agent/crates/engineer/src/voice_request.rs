@@ -133,8 +133,30 @@ const EN: &[(&str, Act)] = &[
     ("more detail", Act::Cmd("quero mais detalhe")),
 ];
 
-/// Palavras que negam o pedido: aí não se adivinha (só `apply_command`, em português).
-const NEGATION: &[&str] = &["nao", "no", "not", "dont", "never", "nunca", "sem", "chega"];
+/// Palavras que negam, cancelam ou perguntam ("sai do modo atacar", "devo poupar pneus?",
+/// "stop race mode"): aí não se adivinha um pedido curto (só "repete" e "melhor volta"). Em
+/// português o texto segue para `apply_command`, que tem as suas próprias proteções.
+const BLOCK_PT: &[&str] = &[
+    "nao", "sem", "chega", "para", "pare", "parar", "sai", "sair", "esquece", "acabou", "acaba",
+    "deixa", "larga", "devo", "deveria", "devia", "sera", "nunca", "cancela",
+];
+const BLOCK_ES: &[&str] = &[
+    "no", "deja", "dejar", "sal", "salir", "para", "parar", "basta", "debo", "deberia", "nunca",
+    "sin", "quita", "cancela",
+];
+const BLOCK_EN: &[&str] = &[
+    "no", "not", "dont", "stop", "quit", "cancel", "exit", "leave", "end", "never", "should",
+    "shall", "without",
+];
+/// Em inglês, uma pergunta começa assim ("is it louder now", "should I save the tyres").
+const QUESTION_EN: &[&str] = &[
+    "is", "are", "do", "does", "did", "should", "can", "could", "would", "will", "why", "how",
+    "which", "when",
+];
+
+/// Um pedido curto ao rádio tem no máximo tantas palavras a mais do que o pedido da tabela
+/// ("vamos lá, modo corrida agora"); conversa mais comprida não é um destes pedidos.
+const EXTRA_WORDS: usize = 4;
 
 /// Minúsculas, sem acentos, só letras e algarismos separados por um espaço.
 pub fn normalize(t: &str) -> String {
@@ -157,40 +179,61 @@ pub fn normalize(t: &str) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Menor distância de edição entre `needle` e qualquer pedaço de `hay` (contada em letras).
-fn substring_distance(needle: &[char], hay: &[char]) -> usize {
-    // Algoritmo de Sellers: a primeira linha é 0 (o pedaço pode começar em qualquer sítio).
-    let mut prev = vec![0usize; hay.len() + 1];
-    let mut cur = vec![0usize; hay.len() + 1];
-    for (i, &n) in needle.iter().enumerate() {
+/// Distância de edição entre duas palavras ou frases (em letras).
+fn distance(a: &[char], b: &[char]) -> usize {
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    let mut cur = vec![0usize; b.len() + 1];
+    for (i, &x) in a.iter().enumerate() {
         cur[0] = i + 1;
-        for (j, &h) in hay.iter().enumerate() {
-            let sub = prev[j] + usize::from(n != h);
-            cur[j + 1] = sub.min(prev[j + 1] + 1).min(cur[j] + 1);
+        for (j, &y) in b.iter().enumerate() {
+            cur[j + 1] = (prev[j] + usize::from(x != y))
+                .min(prev[j + 1] + 1)
+                .min(cur[j] + 1);
         }
         std::mem::swap(&mut prev, &mut cur);
     }
-    prev.into_iter().min().unwrap_or(needle.len())
+    prev[b.len()]
 }
 
-/// O pedido mais parecido com o texto (até 1 erro por cada 5 letras, a contar com
-/// espaços), ou `None`.
-fn best_match(text: &str, table: &[(&'static str, Act)]) -> Option<Act> {
-    let hay: Vec<char> = text.chars().collect();
+/// Erros aceites num pedido com tantas letras: nenhum em pedidos curtos ("repete",
+/// "louder", "mais alto"), 1 a partir de 10 letras ("mado corrida"), 2 a partir de 18.
+fn allowed_errors(len: usize) -> usize {
+    match len {
+        0..=9 => 0,
+        10..=17 => 1,
+        _ => 2,
+    }
+}
+
+/// O pedido da tabela que aparece no texto (palavras inteiras, com os erros aceites), ou
+/// `None`. Compara com grupos de palavras seguidas do texto com o mesmo número de palavras
+/// do pedido, ou uma a mais ou a menos (o Whisper junta ou separa palavras: "vou lume").
+fn best_match(words: &[&str], table: &[(&'static str, Act)]) -> Option<Act> {
     let mut best: Option<(usize, usize, Act)> = None;
     for &(phrase, act) in table {
+        let k = phrase.split(' ').count();
+        if words.len() > k + EXTRA_WORDS {
+            continue;
+        }
         let needle: Vec<char> = phrase.chars().collect();
-        let d = substring_distance(&needle, &hay);
-        if d > needle.len() / 5 {
+        let max = allowed_errors(needle.len());
+        let mut d_min = usize::MAX;
+        for n in k.saturating_sub(1).max(1)..=k + 1 {
+            for w in words.windows(n) {
+                let hay: Vec<char> = w.join(" ").chars().collect();
+                d_min = d_min.min(distance(&needle, &hay));
+            }
+        }
+        if d_min > max {
             continue;
         }
         // Menos erros ganha; com os mesmos erros, o pedido mais comprido (mais preciso).
         let better = match best {
             None => true,
-            Some((bd, bl, _)) => d < bd || (d == bd && needle.len() > bl),
+            Some((bd, bl, _)) => d_min < bd || (d_min == bd && needle.len() > bl),
         };
         if better {
-            best = Some((d, needle.len(), act));
+            best = Some((d_min, needle.len(), act));
         }
     }
     best.map(|(_, _, a)| a)
@@ -203,7 +246,16 @@ pub fn interpret(heard: &str, lingua: Lingua) -> VoiceRequest {
         return VoiceRequest::Unknown;
     }
     let portuguese = matches!(lingua, Lingua::PtPt | Lingua::PtBr);
-    let negated = t.split(' ').any(|w| NEGATION.contains(&w));
+    let words: Vec<&str> = t.split(' ').collect();
+    let block: &[&str] = match lingua {
+        Lingua::PtPt | Lingua::PtBr => BLOCK_PT,
+        Lingua::EsEs => BLOCK_ES,
+        Lingua::EnGb => BLOCK_EN,
+    };
+    let question = heard.trim_end().ends_with('?')
+        || heard.trim_start().starts_with('¿')
+        || (lingua == Lingua::EnGb && QUESTION_EN.contains(&words[0]));
+    let blocked = question || words.iter().any(|w| block.contains(w));
     let table: Vec<(&'static str, Act)> = match lingua {
         Lingua::PtPt => PT.to_vec(),
         // O piloto brasileiro também pode dizer as palavras de Portugal.
@@ -211,16 +263,17 @@ pub fn interpret(heard: &str, lingua: Lingua) -> VoiceRequest {
         Lingua::EsEs => ES.to_vec(),
         Lingua::EnGb => EN.to_vec(),
     };
-    // "Não ouvi" / "não entendi" é pedir para repetir, mesmo com o "não".
-    let repeat_only: Vec<(&'static str, Act)> = table
-        .iter()
-        .copied()
-        .filter(|(_, a)| *a == Act::Repeat)
-        .collect();
-    let found = if negated {
-        best_match(&t, &repeat_only)
+    // "Não ouvi, repete" e "qual é a minha melhor volta?" valem mesmo com o "não" ou a
+    // pergunta; mudar o modo ou a voz não.
+    let found = if blocked {
+        let safe: Vec<(&'static str, Act)> = table
+            .iter()
+            .copied()
+            .filter(|(_, a)| matches!(a, Act::Repeat | Act::BestLap))
+            .collect();
+        best_match(&words, &safe)
     } else {
-        best_match(&t, &table)
+        best_match(&words, &table)
     };
     match found {
         Some(Act::Repeat) => VoiceRequest::Repeat,
@@ -279,7 +332,11 @@ mod tests {
             pt("Mado corrida, modo corrida,"),
             VoiceRequest::Command("modo corrida")
         );
-        assert_eq!(pt("Mado-currida."), VoiceRequest::Command("modo corrida"));
+        // Dois erros ("Mado-currida", sem o vocabulário no Whisper) já é demais: não adivinha.
+        assert_eq!(
+            pt("Mado-currida."),
+            VoiceRequest::Free("Mado-currida.".into())
+        );
         assert_eq!(
             pt("modo poupar pneu,"),
             VoiceRequest::Command("modo poupar pneus")
@@ -356,6 +413,64 @@ mod tests {
         );
         assert_eq!(interpret("Música,", Lingua::EsEs), VoiceRequest::Unknown);
         assert_eq!(pt("   "), VoiceRequest::Unknown);
+    }
+
+    #[test]
+    fn cancelling_or_asking_never_changes_the_mode() {
+        // Casos do revisor: com a tolerância, estas frases mudavam o modo ao contrário.
+        for t in [
+            "para de poupar pneus",
+            "sai do modo atacar",
+            "esquece o modo corrida",
+            "acabou o modo qualificação",
+            "devo poupar pneus?",
+            "poupar pneus ou atacar?",
+        ] {
+            assert!(
+                !matches!(pt(t), VoiceRequest::Command(_)),
+                "{t} → {:?}",
+                pt(t)
+            );
+        }
+        for t in [
+            "stop attack mode",
+            "quit race mode",
+            "cancel fuel saving",
+            "should I save the tyres?",
+            "is it louder now",
+        ] {
+            assert_eq!(interpret(t, Lingua::EnGb), VoiceRequest::Unknown, "{t}");
+        }
+        for t in ["deja de ahorrar combustible", "sal del modo ataque"] {
+            assert_eq!(interpret(t, Lingua::EsEs), VoiceRequest::Unknown, "{t}");
+        }
+    }
+
+    #[test]
+    fn radio_talk_is_not_a_request() {
+        // Conversa normal de rádio (casos do revisor) não vira pedido curto.
+        for t in [
+            "muda para o modo de energia máximo",
+            "modo de energia médio",
+            "o carro à direita",
+            "estou a perder na direita",
+            "o volume está mais alto que o jogo",
+            "a pressão está mais alta",
+            "Bandeira vermelha, volta às boxes",
+        ] {
+            assert!(
+                !matches!(
+                    pt(t),
+                    VoiceRequest::Command(_) | VoiceRequest::Repeat | VoiceRequest::BestLap
+                ),
+                "{t} → {:?}",
+                pt(t)
+            );
+        }
+        assert!(!matches!(
+            interpret("pode atacar", Lingua::PtBr),
+            VoiceRequest::Command(_)
+        ));
     }
 
     #[test]

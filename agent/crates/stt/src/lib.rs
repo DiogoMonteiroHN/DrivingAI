@@ -7,8 +7,8 @@
 //! - **Reconhecimento local** ([`recognizer`]): Whisper (whisper.cpp) no PC, modelo *tiny*
 //!   multilíngue quantizado (≈ 31 MB), só CPU e com 2 threads. Corre só depois de o piloto
 //!   largar o botão (nunca enquanto conduz sem falar) e o modelo só fica em memória enquanto
-//!   é usado (sai ao fim de [`listener::IDLE_UNLOAD`] sem pedidos). Nenhum áudio vai para a
-//!   cloud.
+//!   é usado (carrega enquanto o piloto fala e sai logo depois da resposta). Nenhum áudio
+//!   vai para a cloud.
 //! - **Modelo** ([`model`]): descarregado uma vez (HTTPS) e conferido por SHA-256 antes de
 //!   ser usado; um ficheiro diferente nunca é carregado.
 //! - **Ouvinte** ([`listener`]): junta tudo numa thread à parte, para o ciclo da telemetria
@@ -21,7 +21,7 @@ pub mod recognizer;
 pub mod resample;
 
 pub use listener::{Heard, Listener};
-pub use mic::{MicError, Recording};
+pub use mic::{Audio, MicError, Recording};
 pub use model::{MODEL, ModelFile};
 pub use recognizer::{Recognizer, SttError};
 

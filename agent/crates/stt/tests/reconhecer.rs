@@ -120,26 +120,52 @@ fn silence_and_noise_are_not_requests() {
     };
     let r = Recognizer::load(&path, &MODEL).expect("o modelo carrega");
     assert_eq!(r.transcribe(&vec![0.0; 32_000], "pt-PT").unwrap(), "");
-    // Ruído branco (gerador determinista), como o de um motor.
+    // Ruído constante (gerador determinista), 4 s, fraco e forte, como o de um motor: nada
+    // de pedidos (nem os do vocabulário que o Whisper conhece).
+    for amp in [0.02f32, 0.1] {
+        let noise = noise(64_000, amp);
+        for (code, lingua) in [
+            ("pt-PT", Lingua::PtPt),
+            ("pt-BR", Lingua::PtBr),
+            ("es-ES", Lingua::EsEs),
+            ("en-GB", Lingua::EnGb),
+        ] {
+            let heard = r.transcribe(&noise, code).unwrap();
+            let got = interpret(&heard, lingua);
+            assert!(
+                matches!(got, VoiceRequest::Unknown | VoiceRequest::Free(_)),
+                "ruído {amp} em {code} → {heard:?} → {got:?}"
+            );
+        }
+    }
+}
+
+fn noise(n: usize, amp: f32) -> Vec<f32> {
     let mut x: u32 = 12_345;
-    let noise: Vec<f32> = (0..32_000)
+    (0..n)
         .map(|_| {
             x = x.wrapping_mul(1_103_515_245).wrapping_add(12_345);
-            ((x >> 16) as f32 / 32_768.0 - 1.0) * 0.1
+            ((x >> 16) as f32 / 32_768.0 - 1.0) * amp
         })
-        .collect();
-    for (code, lingua) in [
-        ("pt-PT", Lingua::PtPt),
-        ("es-ES", Lingua::EsEs),
-        ("en-GB", Lingua::EnGb),
-    ] {
-        let heard = r.transcribe(&noise, code).unwrap();
-        let got = interpret(&heard, lingua);
-        assert!(
-            matches!(got, VoiceRequest::Unknown | VoiceRequest::Free(_)),
-            "ruído em {code} → {heard:?} → {got:?}"
-        );
-    }
+        .collect()
+}
+
+#[test]
+fn a_request_over_engine_noise_is_still_understood() {
+    let Some(path) = model_path() else {
+        return;
+    };
+    let r = Recognizer::load(&path, &MODEL).expect("o modelo carrega");
+    // O pedido gravado com ruído constante por baixo (como o motor no auscultador).
+    let s = sound("en-GB", "prefs.mode.corrida");
+    let n = noise(s.len(), 0.01);
+    let mixed: Vec<f32> = s.iter().zip(&n).map(|(a, b)| a + b).collect();
+    let heard = r.transcribe(&mixed, "en-GB").unwrap();
+    assert_eq!(
+        interpret(&heard, Lingua::EnGb),
+        VoiceRequest::Command("modo corrida"),
+        "{heard:?}"
+    );
 }
 
 #[test]

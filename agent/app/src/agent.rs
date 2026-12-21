@@ -445,6 +445,8 @@ impl Agent {
 
     /// O microfone segue o botão: abre logo ao carregar, fecha ao largar (e manda
     /// reconhecer) ou quando o botão fica preso. O que se ouviu vai para o engenheiro.
+    /// Nada aqui espera pelo microfone nem pelo reconhecimento (corre na thread da
+    /// telemetria).
     fn sync_listener(&self, s: &mut Inner, events: &[PttEvent], now_ms: u64) {
         let Some(l) = s.ouvido.as_mut() else {
             return;
@@ -453,11 +455,12 @@ impl Agent {
             match ev {
                 PttEvent::TalkEnd { .. } => {
                     if let Err(e) = l.release() {
-                        self.log.warn("microfone", e.to_string());
+                        self.log.warn("microfone", e);
                     }
                 }
                 PttEvent::Repeat | PttEvent::Stuck => l.cancel(),
-                PttEvent::TalkStart => {}
+                // Já não é um toque: o modelo carrega enquanto o piloto fala.
+                PttEvent::TalkStart => l.prepare(),
             }
         }
         if s.pipe.talk_pressed() {

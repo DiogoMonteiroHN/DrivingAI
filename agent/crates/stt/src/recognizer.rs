@@ -101,6 +101,12 @@ impl Recognizer {
         if !crate::model::verify(path, m) {
             return Err(SttError::Model("em falta ou não confere".into()));
         }
+        Self::load_verified(path)
+    }
+
+    /// Carrega um modelo que quem chama já conferiu ([`crate::model::verify`]) e que não
+    /// mudou desde então (mesmo tamanho e data).
+    pub fn load_verified(path: &Path) -> Result<Self, SttError> {
         quiet_logs();
         let mut params = WhisperContextParameters::default();
         params.use_gpu(false);
@@ -118,7 +124,10 @@ impl Recognizer {
     pub fn transcribe(&self, samples: &[f32], code: &str) -> Result<String, SttError> {
         let max = (MAX_SECS * SAMPLE_RATE) as usize;
         let samples = &samples[..samples.len().min(max)];
-        if (samples.len() as f32) < MIN_SECS * SAMPLE_RATE as f32 || rms(samples) < MIN_RMS {
+        if (samples.len() as f32) < MIN_SECS * SAMPLE_RATE as f32
+            || rms(samples) < MIN_RMS
+            || !looks_like_speech(samples)
+        {
             return Ok(String::new());
         }
         // O Whisper precisa de pelo menos 1 s: completa com silêncio.
@@ -178,6 +187,29 @@ impl Recognizer {
         Ok(clean(&text))
     }
 }
+
+/// A fala tem altos e baixos (sílabas e pausas); um ruído constante (motor, ventoinha,
+/// chiado) não. Sem esta diferença, o Whisper tende a "ouvir" as palavras do vocabulário no
+/// ruído. Compara a energia das janelas mais fortes com a das mais fracas (30 ms cada).
+fn looks_like_speech(s: &[f32]) -> bool {
+    const FRAME: usize = 480;
+    let mut e: Vec<f32> = s
+        .chunks(FRAME)
+        .filter(|c| c.len() == FRAME)
+        .map(rms)
+        .collect();
+    if e.len() < 5 {
+        return false;
+    }
+    e.sort_by(f32::total_cmp);
+    let low = e[e.len() / 10].max(1e-4);
+    let high = e[e.len() * 9 / 10];
+    high / low >= MIN_DYNAMICS
+}
+
+/// Quantas vezes mais forte tem de ser a fala do que o fundo (energia, ver
+/// [`looks_like_speech`]).
+const MIN_DYNAMICS: f32 = 3.0;
 
 fn rms(s: &[f32]) -> f32 {
     if s.is_empty() {
@@ -279,6 +311,23 @@ mod tests {
             assert!(vocabulary(c).len() > 50);
         }
         assert_ne!(vocabulary("pt-PT"), vocabulary("pt-BR"));
+    }
+
+    #[test]
+    fn constant_noise_is_not_speech_but_bursts_are() {
+        let mut x: u32 = 7;
+        let mut noise = || {
+            x = x.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            (x >> 16) as f32 / 32_768.0 - 1.0
+        };
+        let flat: Vec<f32> = (0..64_000).map(|_| noise() * 0.05).collect();
+        assert!(!looks_like_speech(&flat));
+        // "Sílabas": 0,2 s fortes, 0,2 s fracas, sobre o mesmo ruído.
+        let bursts: Vec<f32> = (0..64_000)
+            .map(|i| noise() * if (i / 3_200) % 2 == 0 { 0.3 } else { 0.02 })
+            .collect();
+        assert!(looks_like_speech(&bursts));
+        assert!(!looks_like_speech(&[0.5; 1_000]));
     }
 
     #[test]

@@ -7,9 +7,9 @@
 //! Mesmo que ninguém a feche, a gravação fecha-se sozinha passado esse tempo e mais um
 //! pouco.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::thread::JoinHandle;
 use std::time::Duration;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -72,8 +72,24 @@ impl Captured {
 #[derive(Debug)]
 pub struct Recording {
     stop: Option<mpsc::Sender<()>>,
-    thread: Option<JoinHandle<()>>,
+    /// Já se mandou parar: se o microfone ainda estiver a abrir, não chega a tocar.
+    stopped: Arc<AtomicBool>,
     buf: Arc<Mutex<Captured>>,
+}
+
+/// O som gravado, ainda à taxa do microfone (passa a 16 kHz na thread do reconhecimento,
+/// nunca na da telemetria).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Audio {
+    pub mono: Vec<f32>,
+    pub rate: u32,
+}
+
+impl Audio {
+    /// Em mono a 16 kHz, para o Whisper.
+    pub fn to_16k(&self) -> Vec<f32> {
+        crate::resample::to_16k(&self.mono, self.rate)
+    }
 }
 
 fn build<T>(
@@ -100,7 +116,7 @@ where
     )
 }
 
-fn open(buf: Arc<Mutex<Captured>>) -> Result<cpal::Stream, MicError> {
+fn open(buf: Arc<Mutex<Captured>>, stopped: &AtomicBool) -> Result<Option<cpal::Stream>, MicError> {
     let host = cpal::default_host();
     let device = host.default_input_device().ok_or(MicError::NoDevice)?;
     let supported = device
@@ -111,8 +127,9 @@ fn open(buf: Arc<Mutex<Captured>>) -> Result<cpal::Stream, MicError> {
         let mut b = buf.lock().unwrap_or_else(PoisonError::into_inner);
         b.rate = config.sample_rate;
         b.max = (MAX_SECS as usize).saturating_mul(config.sample_rate as usize);
-        let cap = b.max.min(48_000 * 4);
-        b.mono.reserve(cap);
+        // Tudo reservado já: a thread do som nunca tem de pedir memória.
+        let cap = b.max;
+        b.mono.reserve_exact(cap);
     }
     let stream = match supported.sample_format() {
         SampleFormat::F32 => build::<f32>(&device, config, buf),
@@ -125,8 +142,12 @@ fn open(buf: Arc<Mutex<Captured>>) -> Result<cpal::Stream, MicError> {
         other => return Err(MicError::Open(format!("formato {other:?} não suportado"))),
     }
     .map_err(|e| MicError::Open(e.to_string()))?;
+    // O botão já foi largado enquanto o microfone abria: não chega a ouvir.
+    if stopped.load(Ordering::SeqCst) {
+        return Ok(None);
+    }
     stream.play().map_err(|e| MicError::Open(e.to_string()))?;
-    Ok(stream)
+    Ok(Some(stream))
 }
 
 impl Recording {
@@ -135,13 +156,15 @@ impl Recording {
     /// erro vem em [`Self::finish`].
     pub fn start() -> Self {
         let buf = Arc::new(Mutex::new(Captured::default()));
+        let stopped = Arc::new(AtomicBool::new(false));
         let (stop_tx, stop_rx) = mpsc::channel::<()>();
-        let b = Arc::clone(&buf);
-        let thread = std::thread::Builder::new()
+        let (b, st) = (Arc::clone(&buf), Arc::clone(&stopped));
+        let spawned = std::thread::Builder::new()
             .name("microfone".into())
             .spawn(move || {
-                let stream = match open(Arc::clone(&b)) {
-                    Ok(s) => s,
+                let stream = match open(Arc::clone(&b), &st) {
+                    Ok(Some(s)) => s,
+                    Ok(None) => return,
                     Err(e) => {
                         b.lock().unwrap_or_else(PoisonError::into_inner).error = Some(e);
                         return;
@@ -152,42 +175,38 @@ impl Recording {
                 let _ = stop_rx.recv_timeout(SAFETY_CLOSE);
                 drop(stream);
             });
-        let thread = match thread {
-            Ok(t) => Some(t),
-            Err(e) => {
-                buf.lock().unwrap_or_else(PoisonError::into_inner).error =
-                    Some(MicError::Open(e.to_string()));
-                None
-            }
-        };
+        if let Err(e) = spawned {
+            buf.lock().unwrap_or_else(PoisonError::into_inner).error =
+                Some(MicError::Open(e.to_string()));
+        }
         Self {
             stop: Some(stop_tx),
-            thread,
+            stopped,
             buf,
         }
     }
 
-    /// Fecha o microfone e espera que a thread acabe.
+    /// Manda fechar o microfone, sem esperar (a thread dele fecha-o logo; quem chama pode
+    /// ser a thread da telemetria, que nunca espera pelo controlador de som).
     fn close(&mut self) {
+        self.stopped.store(true, Ordering::SeqCst);
         if let Some(tx) = self.stop.take() {
             let _ = tx.send(());
         }
-        if let Some(t) = self.thread.take() {
-            let _ = t.join();
-        }
     }
 
-    /// Fecha o microfone e devolve o que ouviu, em mono a 16 kHz.
-    pub fn finish(mut self) -> Result<Vec<f32>, MicError> {
+    /// Fecha o microfone e devolve o que ouviu (mono, à taxa do microfone). Se o microfone
+    /// ainda não tinha aberto, devolve som vazio.
+    pub fn finish(mut self) -> Result<Audio, MicError> {
         self.close();
         let mut b = self.buf.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(e) = b.error.take() {
             return Err(e);
         }
-        let mono = std::mem::take(&mut b.mono);
-        let rate = b.rate;
-        drop(b);
-        Ok(crate::resample::to_16k(&mono, rate))
+        Ok(Audio {
+            mono: std::mem::take(&mut b.mono),
+            rate: b.rate,
+        })
     }
 }
 

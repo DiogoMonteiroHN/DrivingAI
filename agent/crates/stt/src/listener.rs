@@ -1,27 +1,26 @@
 //! O ouvinte: microfone + reconhecimento numa thread à parte.
 //!
-//! - [`Listener::press`]: o botão foi carregado → abre o microfone e prepara o modelo (que
-//!   carrega enquanto o piloto fala).
+//! - [`Listener::press`]: o botão foi carregado → abre o microfone (já, para não perder o
+//!   início da pergunta).
+//! - [`Listener::prepare`]: passou o tempo de um toque, é mesmo uma pergunta → carrega o
+//!   modelo enquanto o piloto fala.
 //! - [`Listener::release`]: o piloto acabou de falar → fecha o microfone e manda o som para
 //!   reconhecer.
 //! - [`Listener::cancel`]: toque curto ("repete") ou botão preso → fecha o microfone e o som
 //!   perde-se sem ser ouvido.
 //! - [`Listener::try_heard`]: o resultado, quando estiver pronto (nunca bloqueia).
 //!
-//! O som de cada pergunta só existe na memória até ser reconhecido. O modelo sai da
-//! memória ao fim de [`IDLE_UNLOAD`] sem perguntas.
+//! Nada disto espera pelo microfone nem pelo reconhecimento: quem chama pode ser a thread
+//! da telemetria. O som de cada pergunta só existe na memória até ser reconhecido; o modelo
+//! sai da memória logo depois de cada resposta.
 
 use std::path::PathBuf;
 use std::sync::mpsc;
-use std::time::Duration;
 
-use crate::{MicError, ModelFile, Recognizer, Recording};
+use crate::{Audio, ModelFile, Recognizer, Recording};
 
-/// Sem perguntas durante isto, o modelo sai da memória (volta a carregar no próximo botão).
-pub const IDLE_UNLOAD: Duration = Duration::from_secs(120);
-
-/// Perguntas à espera de reconhecimento (mais do que isto: a nova perde-se).
-const QUEUE: usize = 2;
+/// Pedidos à espera na thread do reconhecimento (mais do que isto: o novo perde-se).
+const QUEUE: usize = 4;
 
 /// O que se ouviu numa pergunta.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,7 +35,7 @@ pub enum Heard {
 
 enum Job {
     Prepare,
-    Transcribe { samples: Vec<f32>, code: String },
+    Transcribe { audio: Audio, code: String },
 }
 
 /// Reconhece o som de uma pergunta (separado da thread para se testar).
@@ -55,13 +54,32 @@ struct Whisper {
     path: PathBuf,
     model: ModelFile,
     rec: Option<Recognizer>,
+    /// O ficheiro já foi conferido (SHA-256) nesta execução, com este tamanho e esta data:
+    /// não se volta a ler os 31 MB a cada pergunta.
+    verified: Option<(u64, std::time::SystemTime)>,
+}
+
+impl Whisper {
+    fn stamp(&self) -> Option<(u64, std::time::SystemTime)> {
+        let m = std::fs::metadata(&self.path).ok()?;
+        Some((m.len(), m.modified().ok()?))
+    }
 }
 
 impl Transcriber for Whisper {
     fn prepare(&mut self) -> Result<(), String> {
-        if self.rec.is_none() {
-            self.rec = Some(Recognizer::load(&self.path, &self.model).map_err(|e| e.to_string())?);
+        if self.rec.is_some() {
+            return Ok(());
         }
+        let stamp = self.stamp();
+        let rec = if stamp.is_some() && stamp == self.verified {
+            Recognizer::load_verified(&self.path)
+        } else {
+            Recognizer::load(&self.path, &self.model)
+        }
+        .map_err(|e| e.to_string())?;
+        self.verified = stamp;
+        self.rec = Some(rec);
         Ok(())
     }
 
@@ -79,26 +97,27 @@ impl Transcriber for Whisper {
 }
 
 fn work(mut t: Box<dyn Transcriber + Send>, jobs: mpsc::Receiver<Job>, out: mpsc::Sender<Heard>) {
-    loop {
-        match jobs.recv_timeout(IDLE_UNLOAD) {
-            Ok(Job::Prepare) => {
-                // Um erro aqui volta a aparecer (e a ser dito) na transcrição.
+    while let Ok(job) = jobs.recv() {
+        match job {
+            Job::Prepare => {
+                // Um erro aqui volta a aparecer (e a ser registado) na transcrição.
                 let _ = t.prepare();
             }
-            Ok(Job::Transcribe { samples, code }) => {
+            Job::Transcribe { audio, code } => {
+                let samples = audio.to_16k();
+                drop(audio);
                 let heard = match t.transcribe(&samples, &code) {
                     Ok(text) if text.trim().is_empty() => Heard::Nothing,
                     Ok(text) => Heard::Text(text),
                     Err(e) => Heard::Failed(e),
                 };
-                // O som da pergunta acaba aqui.
+                // O som da pergunta acaba aqui; o modelo sai da memória até à próxima.
                 drop(samples);
+                t.unload();
                 if out.send(heard).is_err() {
                     return;
                 }
             }
-            Err(mpsc::RecvTimeoutError::Timeout) => t.unload(),
-            Err(mpsc::RecvTimeoutError::Disconnected) => return,
         }
     }
 }
@@ -130,6 +149,7 @@ impl Listener {
                 path,
                 model,
                 rec: None,
+                verified: None,
             }),
             code,
         )
@@ -139,7 +159,7 @@ impl Listener {
     pub fn with(t: Box<dyn Transcriber + Send>, code: &str) -> Self {
         let (jobs, jobs_rx) = mpsc::sync_channel(QUEUE);
         let (out, heard) = mpsc::channel();
-        // Sem thread não há reconhecimento: as perguntas dão "falhou" (ver `release`).
+        // Sem thread não há reconhecimento: as perguntas dão "ocupado" (ver `submit`).
         let _ = std::thread::Builder::new()
             .name("reconhecimento".into())
             .spawn(move || work(t, jobs_rx, out));
@@ -161,34 +181,37 @@ impl Listener {
         self.rec.is_some()
     }
 
-    /// Botão carregado: abre o microfone (se ainda não estiver) e prepara o modelo.
+    /// Botão carregado: abre o microfone (se ainda não estiver). Não espera por ele.
     pub fn press(&mut self) {
         if self.rec.is_none() {
             self.rec = Some(Recording::start());
-            let _ = self.jobs.try_send(Job::Prepare);
         }
+    }
+
+    /// É mesmo uma pergunta (não um toque): carrega o modelo enquanto o piloto fala.
+    pub fn prepare(&self) {
+        let _ = self.jobs.try_send(Job::Prepare);
     }
 
     /// Botão largado depois de falar: fecha o microfone e manda reconhecer. O resultado
     /// chega por [`Self::try_heard`]. Sem gravação aberta não faz nada.
-    pub fn release(&mut self) -> Result<(), MicError> {
+    pub fn release(&mut self) -> Result<(), String> {
         let Some(rec) = self.rec.take() else {
             return Ok(());
         };
-        let samples = rec.finish()?;
-        self.submit(samples)
+        let audio = rec.finish().map_err(|e| e.to_string())?;
+        self.submit(audio)
     }
 
-    /// Manda reconhecer um som já gravado (mono, 16 kHz). Com a fila cheia, perde-se.
-    pub fn submit(&self, samples: Vec<f32>) -> Result<(), MicError> {
+    /// Manda reconhecer um som já gravado. Com a fila cheia, perde-se.
+    pub fn submit(&self, audio: Audio) -> Result<(), String> {
         let job = Job::Transcribe {
-            samples,
+            audio,
             code: self.code.clone(),
         };
-        if self.jobs.try_send(job).is_err() {
-            return Err(MicError::Open("reconhecimento ocupado".into()));
-        }
-        Ok(())
+        self.jobs
+            .try_send(job)
+            .map_err(|_| "reconhecimento de voz ocupado: a pergunta perdeu-se".to_string())
     }
 
     /// Toque curto ou botão preso: fecha o microfone e esquece o som.
@@ -206,6 +229,7 @@ impl Listener {
 mod tests {
     use super::*;
     use std::sync::{Arc, Mutex};
+    use std::time::Duration;
 
     #[derive(Default)]
     struct Log {
@@ -234,6 +258,13 @@ mod tests {
         }
     }
 
+    fn audio(n: usize) -> Audio {
+        Audio {
+            mono: vec![0.1; n],
+            rate: crate::SAMPLE_RATE,
+        }
+    }
+
     fn wait(l: &Listener) -> Heard {
         for _ in 0..200 {
             if let Some(h) = l.try_heard() {
@@ -249,14 +280,17 @@ mod tests {
         let log = Arc::new(Mutex::new(Log::default()));
         let mut l = Listener::with(Box::new(Fake(Arc::clone(&log))), "pt-PT");
         assert_eq!(l.try_heard(), None);
-        l.submit(vec![0.1; 16_000]).unwrap();
+        l.submit(audio(16_000)).unwrap();
         assert_eq!(wait(&l), Heard::Text("modo corrida".into()));
-        l.submit(Vec::new()).unwrap();
+        l.submit(audio(0)).unwrap();
         assert_eq!(wait(&l), Heard::Nothing);
         l.set_language("es-ES");
-        l.submit(vec![0.1]).unwrap();
+        l.submit(audio(1)).unwrap();
         assert_eq!(wait(&l), Heard::Failed("falhou".into()));
-        assert_eq!(log.lock().unwrap().langs, ["pt-PT", "pt-PT", "es-ES"]);
+        let log = log.lock().unwrap();
+        assert_eq!(log.langs, ["pt-PT", "pt-PT", "es-ES"]);
+        // O modelo sai da memória depois de cada resposta.
+        assert_eq!(log.unloaded, 3);
     }
 
     #[test]
@@ -268,8 +302,16 @@ mod tests {
         // Aqui (sem placa de som) o microfone não abre; o botão nunca bloqueia por isso.
         l.press();
         assert!(l.recording());
+        // Largar logo (ainda a abrir): não espera pelo microfone.
+        let t = std::time::Instant::now();
+        let _ = l.release();
+        assert!(t.elapsed() < Duration::from_millis(500));
+        assert!(!l.recording());
+        l.press();
+        l.prepare();
         l.cancel();
         assert!(!l.recording());
-        assert_eq!(l.try_heard(), None);
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(log.lock().unwrap().prepared >= 1);
     }
 }
