@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**19 de 63 passos feitos** · 42 em curso · 2 por fazer · progresso médio **83%** (média simples: todos os passos pesam o mesmo).
+**19 de 63 passos feitos** · 42 em curso · 2 por fazer · progresso médio **84%** (média simples: todos os passos pesam o mesmo).
 
-`█████████████████░░░` 83%
+`█████████████████░░░` 84%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -17,7 +17,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 0 · Planeamento | 6/6 | `██████████` 100% |
 | 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 84% |
 | 2 · Cloud e painel | 4/8 | `█████████░` 94% |
-| 3 · Engenheiro com IA | 0/14 | `████████░░` 83% |
+| 3 · Engenheiro com IA | 0/14 | `████████░░` 84% |
 | 4 · Venda | 0/10 | `███████░░░` 74% |
 | 5 · Mais jogos | 0/4 | `█████░░░░░` 52% |
 | 6 · Línguas e vozes | 1/7 | `█████████░` 88% |
@@ -38,7 +38,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Debrief por voz e texto** (85%) — Debrief com o engenheiro na página de cada sessão, por texto (#176) e por voz (#181): ouvir as respostas na voz da ElevenLabs e falar pelo microfone do browser. Chave e modelo da IA no Super Admin (#182). Falta: o Diogo configurar a chave da Anthropic e o código do servidor na Vercel; testar com uma conta real
 - 🔄 **Programas de treinos livres** (85%) — Página Treino com 6 programas medidos nas voltas e o próximo sugerido; o engenheiro do debrief sugere-os (#179). Briefing do programa do dia em pista (#286), com Gestão de pneus e combustível medida com o consumo enviado pela app (#321) e sugerida em pista a quem tem consumo medido (#335; migrações 20261220019000 e 20261220019100 aplicadas). Falta: travagem, setup A/B e chuva; pontos e licença.
 - 🔄 **Equipa virtual completa e spotter** (85%) — Painel "Ver equipa" no ecrã ao vivo, spotter (carros ao lado, parado/lento, bandeiras) e diretor desportivo (limites de pista, penalizações), só com frases gravadas (#254, #266, #268); leitor dos pacotes de estado do carro e de danos (#299); "A tua equipa" na página da sessão do site (#308). Falta: especialistas de pneus, dano e energia; testar no PC com o F1 25
-- 🔄 **Perfil de estilo e volta-alvo adaptável** (70%) — No site (#240). Falta: pneus (a app não envia), comparação com pilotos parecidos (anónima, mín. 20), uso no engenheiro em pista; limites a afinar com voltas reais
+- 🔄 **Perfil de estilo e volta-alvo adaptável** (85%) — No site (#240). Pneus e combustível por pista e composto, comparados com o próprio (#340). Comparação anónima com pilotos do mesmo nível, mín. 20, só quem já é público (#342, migração 20261220024000 aplicada). Falta: uso no engenheiro em pista (frases gravadas); limites a afinar com voltas reais
 - 🔄 **Preferências do piloto com memória (quando falar; detalhe; temas; voz)** (85%) — Base no agente; preferências guardadas no PC (#70) e na conta, de PC para PC (#76); as respostas aos pedidos por voz usam as gravações nas 4 línguas (#105). Falta: aprender com o uso
 - 🔄 **Desafios: pistas e curvas com mais margem para melhorar** (95%) — Página "Desafios" (#85) e briefing por voz na garagem ou parado nas boxes com o desafio da pista (#134). Programas de treino na página Treino (#179)
 - 🔄 **Condições: chuva forte/fraca; pista a secar; calor; frio** (75%) — Avisos de chuva, Safety Car e bandeiras (#115); conselhos com chuva (#131); calor e frio da pista no plano de corrida (#151). Por confirmar no PC: a contagem dos minutos da previsão
@@ -119,7 +119,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 3 | Debrief por voz e texto | 85 | Debrief com o engenheiro na página de cada sessão, por texto (#176) e por voz (#181): ouvir as respostas na voz da ElevenLabs e falar pelo microfone do browser. Chave e modelo da IA no Super Admin (#182). Falta: o Diogo configurar a chave da Anthropic e o código do servidor na Vercel; testar com uma conta real |
 | 🔄 | 4 | Programas de treinos livres | 85 | Página Treino com 6 programas medidos nas voltas e o próximo sugerido; o engenheiro do debrief sugere-os (#179). Briefing do programa do dia em pista (#286), com Gestão de pneus e combustível medida com o consumo enviado pela app (#321) e sugerida em pista a quem tem consumo medido (#335; migrações 20261220019000 e 20261220019100 aplicadas). Falta: travagem, setup A/B e chuva; pontos e licença. |
 | 🔄 | 5 | Equipa virtual completa e spotter | 85 | Painel "Ver equipa" no ecrã ao vivo, spotter (carros ao lado, parado/lento, bandeiras) e diretor desportivo (limites de pista, penalizações), só com frases gravadas (#254, #266, #268); leitor dos pacotes de estado do carro e de danos (#299); "A tua equipa" na página da sessão do site (#308). Falta: especialistas de pneus, dano e energia; testar no PC com o F1 25 |
-| 🔄 | 6 | Perfil de estilo e volta-alvo adaptável | 70 | No site (#240). Falta: pneus (a app não envia), comparação com pilotos parecidos (anónima, mín. 20), uso no engenheiro em pista; limites a afinar com voltas reais |
+| 🔄 | 6 | Perfil de estilo e volta-alvo adaptável | 85 | No site (#240). Pneus e combustível por pista e composto, comparados com o próprio (#340). Comparação anónima com pilotos do mesmo nível, mín. 20, só quem já é público (#342, migração 20261220024000 aplicada). Falta: uso no engenheiro em pista (frases gravadas); limites a afinar com voltas reais |
 | 🔄 | 7 | Preferências do piloto com memória (quando falar; detalhe; temas; voz) | 85 | Base no agente; preferências guardadas no PC (#70) e na conta, de PC para PC (#76); as respostas aos pedidos por voz usam as gravações nas 4 línguas (#105). Falta: aprender com o uso |
 | 🔄 | 8 | Desafios: pistas e curvas com mais margem para melhorar | 95 | Página "Desafios" (#85) e briefing por voz na garagem ou parado nas boxes com o desafio da pista (#134). Programas de treino na página Treino (#179) |
 | 🔄 | 9 | Condições: chuva forte/fraca; pista a secar; calor; frio | 75 | Avisos de chuva, Safety Car e bandeiras (#115); conselhos com chuva (#131); calor e frio da pista no plano de corrida (#151). Por confirmar no PC: a contagem dos minutos da previsão |
@@ -167,6 +167,13 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-21 · [#342](https://github.com/DiogoMonteiroHN/DrivingAI/pull/342) — 3.6: comparação anónima com pilotos do mesmo nível no "O meu estilo" (migração 20261220024000)
+- 2026-12-21 · [#341](https://github.com/DiogoMonteiroHN/DrivingAI/pull/341) — ESTADO/EM-CURSO: Apagar a conta no ar (#336, migração 23000, função apagar-conta)
+- 2026-12-21 · [#340](https://github.com/DiogoMonteiroHN/DrivingAI/pull/340) — 3.6: pneus e combustível no "O meu estilo" (comparados com o próprio piloto)
+- 2026-12-21 · [#317](https://github.com/DiogoMonteiroHN/DrivingAI/pull/317) — 3.5 parte 4: pneus (frios, quentes, gastos), dano na asa e combustível
+- 2026-12-21 · [#339](https://github.com/DiogoMonteiroHN/DrivingAI/pull/339) — EM-CURSO: Conta A marca 3.6 estilo (pneus, comparação anónima)
+- 2026-12-21 · [#336](https://github.com/DiogoMonteiroHN/DrivingAI/pull/336) — Apagar a conta (RGPD): página, função apagar-conta e migração
+- 2026-12-21 · [#338](https://github.com/DiogoMonteiroHN/DrivingAI/pull/338) — ESTADO/progresso/EM-CURSO: 3.4 programa de pneus em pista (#335) e migração 19100
 - 2026-12-21 · [#335](https://github.com/DiogoMonteiroHN/DrivingAI/pull/335) — 3.4: o engenheiro sugere em pista o programa de pneus e combustível (migração 20261220019100)
 - 2026-12-21 · [#337](https://github.com/DiogoMonteiroHN/DrivingAI/pull/337) — ESTADO: Apagar a conta (RGPD), PR #336
 - 2026-12-21 · [#323](https://github.com/DiogoMonteiroHN/DrivingAI/pull/323) — 1.14 clips (parte 2): quando gravar, regras do PC e opção na app (desligada por defeito)
@@ -200,10 +207,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-21 · [#301](https://github.com/DiogoMonteiroHN/DrivingAI/pull/301) — 4.3: QR no cartão de convite e cartões de feitos
 - 2026-12-21 · [#291](https://github.com/DiogoMonteiroHN/DrivingAI/pull/291) — 4.5: filtro por nível e evolução do mês
 - 2026-12-21 · [#300](https://github.com/DiogoMonteiroHN/DrivingAI/pull/300) — Textos do motor: pneus e combustível no plano de corrida (3.13) em pt-BR, es-ES e en-GB
-- 2026-12-21 · [#298](https://github.com/DiogoMonteiroHN/DrivingAI/pull/298) — EM-CURSO: Conta A marca 3.13 combustível/desgaste e 3.4 programa de pneus e combustível
-- 2026-12-21 · [#296](https://github.com/DiogoMonteiroHN/DrivingAI/pull/296) — EM-CURSO: Conta A marca o 3.5 parte 4 (pneus, dano e energia)
-- 2026-12-21 · [#297](https://github.com/DiogoMonteiroHN/DrivingAI/pull/297) — 1.14 clips: plano no ESTADO e marca no EM-CURSO
-- 2026-12-21 · [#295](https://github.com/DiogoMonteiroHN/DrivingAI/pull/295) — Novidades de 21/12; ESTADO das migrações 17000/17200/17300; progresso da beta
-- 2026-12-21 · [#294](https://github.com/DiogoMonteiroHN/DrivingAI/pull/294) — Progresso: 2.8 (setups pelas regras, #273) e 3.4 (programa do dia em pista, #286); tira o 3.4 do EM-CURSO
-- 2026-12-21 · [#286](https://github.com/DiogoMonteiroHN/DrivingAI/pull/286) — 3.4: o engenheiro diz o programa de treino do dia, parado nas boxes
-- 2026-12-21 · [#293](https://github.com/DiogoMonteiroHN/DrivingAI/pull/293) — ESTADO e progresso: 3.12 em pista no main (#265, #284)

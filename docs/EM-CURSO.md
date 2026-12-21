@@ -26,7 +26,6 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 1.14 Clips dos melhores momentos (720p) — parte 1, captura e anel: ramo `passo/1.14-clips-captura`; depois `passo/1.14-clips-momentos` e `passo/1.14-clips-cloud` — 21/12/2026 (sessão do 1.14; migrações `20261220020000`–`20261220020900`)
 - 6.7 línguas da app a partir do `agent/voice/locales.yaml` (main.rs, ui/app.js, cloud/voz.rs) — ramo `passo/6.7-linguas-app` — 21/12/2026 (sessão "3.3 debrief, 3.4 programas"; sem tocar em `agent/crates/engineer` nem `pipeline`; o 6.6 está no PR #316)
 
-- 3.6 Perfil de estilo: pneus e combustível no "O meu estilo", comparação anónima com pilotos parecidos (mín. 20) e uso em pista só com frases gravadas — ramo `passo/3.6-estilo-pneus` — 21/12/2026 (sessão A9; migrações `20261220024000`–`20261220024900`)
 
 ## Conta B (línguas, vozes, marketing)
 
