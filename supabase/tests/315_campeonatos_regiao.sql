@@ -167,6 +167,11 @@ select ('00000000-0000-0000-0000-0000000315e' || n)::uuid, ('00000000-0000-0000-
        'laps/00000000-0000-0000-0000-0000000315a' || n || '/00000000-0000-0000-0000-0000000315e' || n || '/1.zst',
        now() - interval '30 minutes'
 from (values ('1', 90000), ('2', 91000), ('3', 92000), ('5', 89000)) as x (n, t);
+-- 4.5: o ficheiro da telemetria de cada volta está no Storage (sem ele a volta é suspeita).
+insert into storage.objects (bucket_id, name, metadata)
+select 'laps', substr(l.ficheiro_storage, 6), '{"size": 100000}' from public.laps l
+where l.ficheiro_storage is not null
+on conflict (bucket_id, name) do nothing;
 
 select pg_temp.as_user('00000000-0000-0000-0000-0000000315a2');
 do $$ begin
