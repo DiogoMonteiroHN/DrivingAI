@@ -318,9 +318,15 @@ update public.addresses set validada_em = now(), fonte = 'photon'
 begin;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 do $$ begin
-  update public.addresses set rua = 'Rua Inventada', pais = 'ES';
+  update public.addresses set rua = 'Rua Inventada';
   assert (select validada_em is null and fonte = 'manual' from public.addresses),
     'R10: morada mudada pelo piloto continua marcada como validada (validada_em/fonte antigos)';
+  -- O país já não se muda com a sessão do piloto (20261220025100): só por e-mail.
+  begin
+    update public.addresses set pais = 'ES';
+    raise exception 'R10: o piloto mudou o país da morada';
+  exception when insufficient_privilege then null;  -- 42501: sem permissão (não outra falha)
+  end;
 end $$;
 rollback;
 update public.addresses set validada_em = null, fonte = 'manual'
