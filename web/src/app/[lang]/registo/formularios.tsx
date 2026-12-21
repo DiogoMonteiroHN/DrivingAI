@@ -22,7 +22,8 @@ const comContagem = async (antes: EstadoLink & { n?: number }, dados: FormData) 
 
 /** Passo 1: o e-mail (recebe um link para continuar o registo). */
 export function FormularioEmail(
-  { lang, chaveSite, t, convite = null }: { lang: string; chaveSite: string | null; t: TextosEmail; convite?: string | null },
+  { lang, chaveSite, t, convite = null, seguinte = null }:
+  { lang: string; chaveSite: string | null; t: TextosEmail; convite?: string | null; seguinte?: string | null },
 ) {
   const [estado, acao, aEnviar] = useActionState(comContagem, { estado: "novo" as EstadoLink["estado"], n: 0 });
   const enviado = estado.estado === "enviado";
@@ -34,6 +35,7 @@ export function FormularioEmail(
         <form action={acao} className="flex max-w-md flex-col gap-3">
           <input type="hidden" name="lang" value={lang} />
           {convite && <input type="hidden" name="convite" value={convite} />}
+          {seguinte && <input type="hidden" name="seguinte" value={seguinte} />}
           <label htmlFor="email" className="text-sm text-texto-2">{t.email}</label>
           <input id="email" name="email" type="email" required autoComplete="email" maxLength={254}
             aria-invalid={estado.estado === "erroEmail"} aria-describedby={erro ? "erro-email" : undefined}
@@ -76,8 +78,9 @@ function maxNascimento(hoje: string): string {
 
 /** Passo 2: perfil e morada (obrigatórios para todos). */
 export function FormularioRegisto(
-  { lang, paises, hoje, t, convite = null }: {
+  { lang, paises, hoje, t, convite = null, seguinte = null }: {
     lang: string; paises: { code: string; nome: string }[]; hoje: string; t: TextosRegisto; convite?: string | null;
+    seguinte?: string | null;
   },
 ) {
   const [estado, acao, aEnviar] = useActionState<EstadoRegisto, FormData>(registar, {});
@@ -112,6 +115,7 @@ export function FormularioRegisto(
     <form action={acao} className="flex max-w-xl flex-col gap-6">
       <input type="hidden" name="lang" value={lang} />
       {convite && <input type="hidden" name="convite" value={convite} />}
+      {seguinte && <input type="hidden" name="seguinte" value={seguinte} />}
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-2 font-titulo text-2xl font-bold">{t.perfil}</legend>
         {linha("nome", { maxLength: 80, autoComplete: "given-name" })}

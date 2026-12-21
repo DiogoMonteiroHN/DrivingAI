@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Barlow_Condensed, Barlow_Semi_Condensed, Inter } from "next/font/google";
 import { notFound } from "next/navigation";
 import { cookies, headers } from "next/headers";
@@ -67,7 +68,12 @@ export default async function LangLayout({ children, params }: LayoutProps<"/[la
       <body className="flex min-h-full flex-col">
         {children}
         {tc && <BannerCookies lang={lang} mostrados={chavesAtivas(ids).join(",")} t={{ ...tc, texto: tc.texto.replace("{fornecedores}", () => fornecedoresAtivos(ids).join(", ")) }} />}
-        {escolha === "aceito" && <Pixeis lang={lang} meta={ids.meta} google={ids.google} tiktok={ids.tiktok} nonce={nonce} />}
+        {escolha === "aceito" && (
+          // useSearchParams pede um Suspense à volta (os pixels não desenham nada).
+          <Suspense fallback={null}>
+            <Pixeis lang={lang} meta={ids.meta} google={ids.google} tiktok={ids.tiktok} nonce={nonce} />
+          </Suspense>
+        )}
       </body>
     </html>
   );

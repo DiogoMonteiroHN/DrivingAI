@@ -8,7 +8,8 @@ import { FormularioEmail, FormularioRegisto } from "./formularios";
 
 // Criar conta: 1) e-mail → link; 2) com sessão e sem perfil → perfil e morada (obrigatórios).
 // Com `convite`, o código segue no link do e-mail e no formulário do perfil (passo 4.3).
-export async function PaginaRegisto({ lang, convite }: { lang: Locale; convite: string | null }) {
+// Com `seguinte` (ex.: convite para a beta, 4.7), o link do e-mail e o fim do registo voltam lá.
+export async function PaginaRegisto({ lang, convite, seguinte = null }: { lang: Locale; convite: string | null; seguinte?: string | null }) {
   const d = await getDictionary(lang);
   const t = d.conta.registo;
   const supabase = await supabaseServidor();
@@ -37,15 +38,15 @@ export async function PaginaRegisto({ lang, convite }: { lang: Locale; convite: 
           <>
             {convite && <p className="text-lg">{t.convidado}</p>}
             <p className="text-lg text-texto-2">{t.texto}</p>
-            <FormularioEmail lang={lang} convite={convite} chaveSite={protecao().chaveSite}
+            <FormularioEmail lang={lang} convite={convite} seguinte={seguinte} chaveSite={protecao().chaveSite}
               t={{ ...t.email, ...d.conta.protecao, erro: d.conta.ligar.erro, indisponivel: d.conta.indisponivel }} />
             <p className="text-texto-2">
-              {t.jaTens} <Link className="underline" href={`/${lang}/entrar`}>{d.nav.entrar}</Link>
+              {t.jaTens} <Link className="underline" href={seguinte ? `/${lang}/entrar?seguinte=${encodeURIComponent(seguinte)}` : `/${lang}/entrar`}>{d.nav.entrar}</Link>
             </p>
           </>
         ) : perfil ? (
           <p className="text-lg">
-            {t.feito} <Link className="underline" href={`/${lang}/conta/sessoes`}>{d.nav.conta}</Link>
+            {t.feito} <Link className="underline" href={seguinte ?? `/${lang}/conta/sessoes`}>{d.nav.conta}</Link>
           </p>
         ) : (
           <>
@@ -53,7 +54,7 @@ export async function PaginaRegisto({ lang, convite }: { lang: Locale; convite: 
             {paises.length === 0 ? (
               <p role="alert" className="text-lg">{d.conta.indisponivel}</p>
             ) : (
-              <FormularioRegisto lang={lang} convite={convite} paises={paises} hoje={new Date().toISOString().slice(0, 10)}
+              <FormularioRegisto lang={lang} convite={convite} seguinte={seguinte} paises={paises} hoje={new Date().toISOString().slice(0, 10)}
                 t={{ ...t.form, entrar: d.nav.entrar, novoSeparador: d.footer.novoSeparador }} />
             )}
           </>

@@ -35,7 +35,7 @@ begin
   from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
   where c.contype = 'f' and c.confrelid in ('public.profiles'::regclass, 'auth.users'::regclass)
     and c.confdeltype = 'n';
-  assert nulas = 'beta_registo.admin,convites_equipa.usado_por,crash_reports.user_id,debrief_config.atualizado_por,'
+  assert nulas = 'beta_convites.criado_por,beta_registo.admin,convites_equipa.usado_por,crash_reports.user_id,debrief_config.atualizado_por,'
     || 'empresa.atualizado_por,linguas.atualizado_por,pagamentos_anomalias.user_id,voz_config.atualizado_por,voz_modelo.atualizado_por',
     'colunas set null mudaram (rever o que fica depois de apagar a conta): ' || nulas;
 end $$;
@@ -181,7 +181,7 @@ begin
   assert (select count(*) from public.avisos) = outros, format('só os avisos com o nome dela saem: %s em vez de %s', (select count(*) from public.avisos), outros);
   assert not exists (select 1 from public.avisos where dados ->> 'nome' ilike 'ana_apaga');
   r := public.preparar_apagar_conta('00000000-0000-0000-0000-0000000042a0');
-  assert r = '{"equipas": [], "lista_espera": 0}'::jsonb, 'repetir: ' || r::text;
+  assert r = '{"equipas": [], "lista_espera": 0, "convites_beta": 0}'::jsonb, 'repetir: ' || r::text;
 end $$;
 
 -- 8. Apagar no Auth (o que a função faz no fim): tudo o que é da Ana desaparece, a equipa

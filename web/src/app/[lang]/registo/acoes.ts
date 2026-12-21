@@ -7,15 +7,19 @@ import { linguasDisponiveis } from "@/lib/linguas";
 import { supabaseServidor } from "@/lib/supabase";
 import { VERSAO_LEGAL } from "@/legal/tipos";
 import { codigoConvite } from "@/lib/convites";
+import { seguinteOpcional } from "@/lib/seguinte";
 
 /** Passo 1: link para criar a conta (ou entrar, se já existir). */
 export async function pedirRegisto(_antes: EstadoLink, dados: FormData): Promise<EstadoLink> {
   const lang = String(dados.get("lang") ?? "");
   if (!hasLocale(lang)) return { estado: "erro" };
   // Com convite, o link do e-mail volta à página do convite (o código segue no caminho).
+  // Com `seguinte` (ex.: convite para a beta), volta lá; sem perfil, essa página manda acabar
+  // o registo e voltar.
   const convite = codigoConvite(dados.get("convite"));
-  return enviarLink(lang, String(dados.get("email") ?? ""), convite ? `/${lang}/registo/${convite}` : `/${lang}/registo`, true,
-    dados.get("cf-turnstile-response"));
+  const seguinte = seguinteOpcional(lang, String(dados.get("seguinte") ?? ""));
+  return enviarLink(lang, String(dados.get("email") ?? ""),
+    convite ? `/${lang}/registo/${convite}` : seguinte ?? `/${lang}/registo`, true, dados.get("cf-turnstile-response"));
 }
 
 export type EstadoRegisto = {
@@ -94,7 +98,7 @@ export async function registar(_antes: EstadoRegisto, dados: FormData): Promise<
       const { error: eConvite } = await supabase.rpc("registar_convite", { p_codigo: convite });
       if (eConvite) console.error("registo: convite não registado", eConvite.code);
     }
-    redirect(`/${lang}/conta/sessoes`);
+    redirect(seguinteOpcional(lang, String(dados.get("seguinte") ?? "")) ?? `/${lang}/conta/sessoes`);
   }
   const e = typeof j?.erro === "string" ? j.erro : "";
   // A função responde em português; aqui passa a mensagem da língua do site.

@@ -20,7 +20,7 @@ export async function exigirConta(lang: Locale, aqui: string) {
     .select("id, termos_versao")
     .eq("id", u.user.id)
     .maybeSingle();
-  if (!error && !perfil) redirect(`/${lang}/registo`);
+  if (!error && !perfil) redirect(`/${lang}/registo?seguinte=${encodeURIComponent(aqui)}`);
   // Sem a versão atual dos Termos e da Política de Privacidade aceite (contas de antes do 4.6,
   // ou uma versão nova): aceitar primeiro. Se a leitura falhar, o painel abre na mesma (nunca
   // fica preso aqui).
