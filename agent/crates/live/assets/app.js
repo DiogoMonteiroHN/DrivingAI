@@ -4,6 +4,17 @@
 // Com o separador escondido não desenha nada.
 (function () {
   "use strict";
+  // ---- Língua: a do <html lang> (o agente põe a da voz); textos em textos.js, gerado a
+  // partir de docs/localizacao/textos-app.md. Sem tradução, fica o texto em PT-PT.
+  var LM = window.LM_AO_VIVO || {};
+  var TX = LM[document.documentElement.lang] || LM["pt-PT"] || {};
+  function T(k, pt) { return TX[k] || pt; }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-t]"), function (el) {
+    el.textContent = T(el.getAttribute("data-t"), el.textContent);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-ta]"), function (el) {
+    el.setAttribute("aria-label", T(el.getAttribute("data-ta"), el.getAttribute("aria-label")));
+  });
   var root = document.documentElement;
   var $ = function (id) { return document.getElementById(id); };
 
@@ -86,7 +97,7 @@
     g.clearRect(0, 0, c.width, c.height);
     if (!map || !map.pts || map.pts.length < 2) {
       g.fillStyle = C["--t3"]; g.font = "14px Inter, sans-serif"; g.textAlign = "left"; g.textBaseline = "alphabetic";
-      g.fillText("O mapa aparece depois da primeira volta completa.", 12, 24);
+      g.fillText(T("mapaVazio", "O mapa aparece depois da primeira volta completa."), 12, 24);
       return;
     }
     if (!track || track.w !== c.width || track.h !== c.height) track = buildTrack(c.width, c.height);
@@ -127,7 +138,7 @@
       var li = document.createElement("li"), dot = document.createElement("span"),
         who = document.createElement("span"), obs = document.createElement("span");
       dot.className = "dot"; who.className = "who"; obs.className = "obs";
-      who.textContent = t[1]; obs.textContent = "Sem observações";
+      who.textContent = T("equipa." + t[0], t[1]); obs.textContent = T("equipa.semObs", "Sem observações");
       li.className = "i"; li.appendChild(dot); li.appendChild(who); li.appendChild(obs);
       ul.appendChild(li);
       teamRows[t[0]] = { li: li, obs: obs };
@@ -144,7 +155,7 @@
       seen[t[0]] = true;
       var st = t[1] === "a" ? "a" : "o";
       if (r.li.className !== st) r.li.className = st;
-      var txt = String(t[2] || "") + (t[3] ? "" : " · não dito");
+      var txt = String(t[2] || "") + (t[3] ? "" : " · " + T("equipa.naoDito", "não dito"));
       if (r.obs.textContent !== txt) r.obs.textContent = txt;
       if (r.obs.title !== txt) r.obs.title = txt;
     });
@@ -152,7 +163,8 @@
       if (seen[t[0]]) return;
       var r = teamRows[t[0]];
       if (r.li.className !== "i") r.li.className = "i";
-      if (r.obs.textContent !== "Sem observações") r.obs.textContent = "Sem observações";
+      var sem = T("equipa.semObs", "Sem observações");
+      if (r.obs.textContent !== sem) r.obs.textContent = sem;
       if (r.obs.title) r.obs.title = "";
     });
   }
@@ -167,10 +179,11 @@
     if (d.className !== cls) d.className = cls;
     text("target", fmt(s.target));
     text("ideal", fmt(s.ideal));
-    text("mode", s.mode || "—");
+    // O agente manda o nome do modo em PT-PT: aqui mostra-se na língua do ecrã.
+    text("mode", s.mode ? T("modo:" + s.mode, s.mode) : "—");
     text("v", s.v == null ? "—" : Math.round(s.v));
     text("g", s.g === 0 ? "N" : s.g < 0 ? "R" : s.g);
-    text("radio", s.ptt ? "🎙 A ouvir-te…" : (s.radio || ""));
+    text("radio", s.ptt ? T("aOuvir", "🎙 A ouvir-te…") : (s.radio || ""));
     drawTeam(s.team);
 
     var ms = $("ms"), g1 = fit(ms), n = (s.ms || "").length;
@@ -215,17 +228,17 @@
   var es = null, waitMs = 2000;
   function connect() {
     es = new EventSource("events" + location.search);
-    es.onopen = function () { waitMs = 2000; text("state", "ligado ao agente"); };
+    es.onopen = function () { waitMs = 2000; text("state", T("ligado", "ligado ao agente")); };
     es.onerror = function () {
       if (es.readyState === EventSource.CLOSED) {
         // O browser desiste sozinho quando o agente recusa (ecrãs a mais, código, agente
         // fechado): tenta de novo, cada vez mais devagar.
-        text("state", "sem ligação ao agente — nova tentativa em " + Math.round(waitMs / 1000) + " s");
+        text("state", T("semLigacao", "sem ligação ao agente — nova tentativa em {s} s").replace("{s}", String(Math.round(waitMs / 1000))));
         es.close();
         setTimeout(connect, waitMs);
         waitMs = Math.min(waitMs * 2, 30000);
       } else {
-        text("state", "sem ligação — a tentar de novo…");
+        text("state", T("aTentar", "sem ligação — a tentar de novo…"));
       }
     };
     es.onmessage = function (e) {

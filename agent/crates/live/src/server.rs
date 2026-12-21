@@ -21,6 +21,21 @@ use crate::snapshot::LiveSnapshot;
 const INDEX_HTML: &str = include_str!("../assets/index.html");
 const APP_JS: &str = include_str!("../assets/app.js");
 const APP_CSS: &str = include_str!("../assets/app.css");
+/// Textos do ecrã nas 4 línguas (gerado por `scripts/textos-app.py`).
+const TEXTOS_JS: &str = include_str!("../assets/textos.js");
+/// Línguas do ecrã (as da voz); outra qualquer fica em PT-PT.
+const LINGUAS: [&str; 4] = ["pt-PT", "pt-BR", "es-ES", "en-GB"];
+
+/// A página na língua pedida: só muda o `lang` do `<html>` (o `app.js` escolhe os textos por
+/// ele). Uma língua desconhecida fica em PT-PT.
+fn index_html(lingua: &str) -> String {
+    let l = LINGUAS
+        .iter()
+        .find(|x| **x == lingua)
+        .copied()
+        .unwrap_or("pt-PT");
+    INDEX_HTML.replacen("<html lang=\"pt-PT\">", &format!("<html lang=\"{l}\">"), 1)
+}
 
 /// Tamanho máximo do pedido HTTP (cabeçalhos).
 const MAX_REQUEST: usize = 8 * 1024;
@@ -54,6 +69,8 @@ pub struct LiveConfig {
     pub hz: u32,
     /// Máximo de ecrãs ligados ao mesmo tempo.
     pub max_clients: usize,
+    /// Língua dos textos do ecrã (a da voz): "pt-PT", "pt-BR", "es-ES" ou "en-GB".
+    pub lingua: String,
 }
 
 impl Default for LiveConfig {
@@ -63,6 +80,7 @@ impl Default for LiveConfig {
             lan: false,
             hz: crate::DEFAULT_LIVE_HZ,
             max_clients: 4,
+            lingua: "pt-PT".into(),
         }
     }
 }
@@ -136,6 +154,7 @@ impl LiveServer {
         let stop = Arc::new(AtomicBool::new(false));
         let ctx = Arc::new(Ctx {
             hub,
+            index_html: index_html(&config.lingua),
             code: code.clone(),
             port: addr.port(),
             lan: config.lan,
@@ -194,6 +213,8 @@ impl Drop for LiveServer {
 
 struct Ctx {
     hub: Arc<LiveHub>,
+    /// A página já com a língua do ecrã.
+    index_html: String,
     code: Option<String>,
     port: u16,
     lan: bool,
@@ -313,12 +334,15 @@ fn handle(mut s: TcpStream, peer: IpAddr, ctx: &Ctx) -> io::Result<()> {
     if cross_site && !(navigate && path == "/") {
         return respond(&mut s, 403, "text/plain", "");
     }
-    if !matches!(path, "/" | "/app.js" | "/app.css" | "/map" | "/events") {
+    if !matches!(
+        path,
+        "/" | "/app.js" | "/app.css" | "/textos.js" | "/map" | "/events"
+    ) {
         // Antes do código: um pedido do browser como `/favicon.ico` não conta como tentativa.
         return respond(&mut s, 404, "text/plain", "");
     }
     // Os ficheiros estáticos não têm dados: o browser pede-os sem o `?k=` da página.
-    let is_static = matches!(path, "/app.js" | "/app.css");
+    let is_static = matches!(path, "/app.js" | "/app.css" | "/textos.js");
     if let Some(code) = &ctx.code
         && !is_static
     {
@@ -344,7 +368,8 @@ fn handle(mut s: TcpStream, peer: IpAddr, ctx: &Ctx) -> io::Result<()> {
         }
     }
     match path {
-        "/" => respond(&mut s, 200, "text/html; charset=utf-8", INDEX_HTML),
+        "/" => respond(&mut s, 200, "text/html; charset=utf-8", &ctx.index_html),
+        "/textos.js" => respond(&mut s, 200, "text/javascript; charset=utf-8", TEXTOS_JS),
         "/app.js" => respond(&mut s, 200, "text/javascript; charset=utf-8", APP_JS),
         "/app.css" => respond(&mut s, 200, "text/css; charset=utf-8", APP_CSS),
         "/map" => {

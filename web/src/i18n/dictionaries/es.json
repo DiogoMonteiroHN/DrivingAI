@@ -329,6 +329,27 @@
         "travaoFundoInfo": "Frenadas fuertes a fondo: {a} de {n}. En coches sin ABS, quedarse por debajo del 100 % puede ser a propósito, para no bloquear las ruedas.",
         "curvaSegundos": "curva {n} ({s} s)",
         "acelMeioChuva": "No se evalúa con lluvia: ahí, acelerar a medias en la recta es normal."
+      },
+      "equipa": {
+        "titulo": "Tu equipo",
+        "texto": "Lo que vio cada especialista en esta sesión. Mientras conduces, solo te habla el ingeniero de carrera: el resto del equipo le pasa lo que ve.",
+        "contagem": "Vio {o} · dijo {d}",
+        "ultima": "Último",
+        "importante": "Lo más importante",
+        "semFrase": "Sin frase que mostrar.",
+        "semNada": "Nada que destacar en esta sesión.",
+        "nota": "Guardado por la app al final de la sesión. Solo tú lo ves.",
+        "nomes": {
+          "performance": "Rendimiento",
+          "spotter": "Spotter",
+          "diretor": "Director deportivo",
+          "pneus": "Neumáticos",
+          "energia": "Energía y combustible",
+          "estratega": "Estratega",
+          "meteorologia": "Meteorología",
+          "setup": "Reglaje",
+          "sistemas": "Sistemas"
+        }
       }
     },
     "nav": {

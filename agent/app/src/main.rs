@@ -7,6 +7,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod agent;
+mod atualizacoes;
 mod conta;
 mod desafios;
 mod duelo;
@@ -389,15 +390,19 @@ fn main() {
     desafios::iniciar(log.clone(), conta.clone(), agent.clone());
     duelo::iniciar(log.clone(), conta.clone(), agent.clone());
 
+    let atualizacoes = atualizacoes::Atualizacoes::new(log.clone(), agent.clone());
+
     let result = tauri::Builder::default()
         // Uma só cópia: abrir de novo mostra a janela que já existe (uma porta UDP, um ícone).
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_window(app);
         }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(agent)
         .manage(reporter)
         .manage(conta)
+        .manage(atualizacoes)
         .invoke_handler(tauri::generate_handler![
             estado,
             definir_voz,
@@ -410,7 +415,10 @@ fn main() {
             desligar_conta,
             abrir_ecra,
             lingua,
-            definir_lingua
+            definir_lingua,
+            atualizacoes::atualizacao_estado,
+            atualizacoes::atualizacao_mais_tarde,
+            atualizacoes::atualizar_agora
         ])
         .setup(|app| {
             let abrir = MenuItem::with_id(app, "abrir", "Abrir o LapsMate", true, None::<&str>)?;
@@ -433,6 +441,11 @@ fn main() {
                 tray = tray.icon(icon.clone());
             }
             tray.build(app)?;
+            let a = app
+                .state::<Arc<atualizacoes::Atualizacoes>>()
+                .inner()
+                .clone();
+            atualizacoes::iniciar(app.handle(), a);
             Ok(())
         })
         .on_window_event(|window, event| {
