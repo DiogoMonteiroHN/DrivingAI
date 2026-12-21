@@ -1,0 +1,178 @@
+//! Clips dos melhores momentos (PLANO §4.27, passo 1.14).
+//!
+//! Como funciona:
+//! - No Windows, a app captura **só a janela do jogo** pela API oficial de captura de ecrã
+//!   (Windows.Graphics.Capture) e o próprio Windows codifica-a em H.264 720p a 30 imagens/s
+//!   (Media Foundation: reduz a imagem e usa o codificador da placa gráfica, ou o de software
+//!   se a placa não tiver). Nunca se lê a memória do jogo.
+//! - O vídeo codificado sai em **pedaços de ~5 s** (cada um um MP4 completo, a começar numa
+//!   imagem-chave) que ficam num **anel em memória** com os últimos 15–30 s ([`ring::Ring`]).
+//!   Nunca se guardam imagens soltas (30 s de imagens 720p seriam ~2,7 GB).
+//! - Quando a telemetria deteta um bom momento, pede-se um clip ([`clipper::Clipper`]): os
+//!   pedaços que cobrem o momento juntam-se num só MP4 ([`join::join_segments`]), com limite
+//!   de tamanho e de duração. Nunca se grava a corrida toda.
+//!
+//! A lógica (anel, junção, pedidos, nomes, limites) é Rust puro e testa-se em Linux; só a
+//! captura e a codificação ([`gravador`]) dependem do Windows.
+
+pub mod clipper;
+pub mod janela;
+pub mod join;
+pub mod nome;
+pub mod ring;
+
+#[cfg(windows)]
+mod windows_capture;
+
+pub mod gravador;
+
+#[cfg(test)]
+mod tests;
+
+/// Tamanho máximo de um clip (bytes). É também o limite por ficheiro no plano Grátis
+/// (verificado no servidor); os planos pagos usam o mesmo, para os clips serem iguais.
+pub const MAX_CLIP_BYTES: u64 = 10 * 1024 * 1024;
+
+/// Duração máxima de um clip (ms): os clips são de 20–30 s, nunca a corrida toda.
+pub const MAX_CLIP_MS: u64 = 30_000;
+
+/// Largura e altura dos clips (720p).
+pub const LARGURA: u32 = 1280;
+pub const ALTURA: u32 = 720;
+
+/// Imagens por segundo dos clips.
+pub const FPS: u32 = 30;
+
+/// Tamanho do vídeo para uma janela `w`×`h`: cabe em 1280×720 sem deformar a imagem
+/// (uma janela 16:10 fica 1152×720; uma ultrawide 3440×1440 fica 1280×536), com lados pares
+/// (o codificador H.264 pede-o). Janelas mais pequenas do que 720p não se aumentam.
+pub fn tamanho_saida(w: u32, h: u32) -> (u32, u32) {
+    if w == 0 || h == 0 {
+        return (LARGURA, ALTURA);
+    }
+    let (w64, h64) = (u64::from(w), u64::from(h));
+    let (mw, mh) = (u64::from(LARGURA), u64::from(ALTURA));
+    // Escala = min(mw/w, mh/h, 1), em inteiros.
+    let (sw, sh) = if w64 * mh >= h64 * mw {
+        // Mais larga do que 16:9: manda a largura.
+        let sw = w64.min(mw);
+        (sw, (h64 * sw + w64 / 2) / w64)
+    } else {
+        let sh = h64.min(mh);
+        ((w64 * sh + h64 / 2) / h64, sh)
+    };
+    let par = |v: u64| (v & !1).max(2) as u32;
+    (par(sw), par(sh))
+}
+
+/// Modo dos clips (PLANO §4.27, "regras para PCs fracos").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Modo {
+    /// PC normal ou forte: ≈ 4 Mbit/s, anel de 30 s, todos os momentos.
+    Normal,
+    /// PC fraco (o piloto ligou-os à mão): ≈ 2,5 Mbit/s, anel de 15 s, só os momentos
+    /// principais (volta recorde e desafio semanal).
+    Leve,
+}
+
+/// Parâmetros de gravação de um modo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Perfil {
+    pub modo: Modo,
+    /// Débito de vídeo pedido ao codificador (bit/s).
+    pub bitrate: u32,
+    /// Duração de cada pedaço do anel (ms).
+    pub segmento_ms: u64,
+    /// Quanto vídeo o anel guarda (ms).
+    pub anel_ms: u64,
+    /// Teto de memória do anel (bytes); passa à frente da duração.
+    pub anel_max_bytes: u64,
+    /// Quanto vídeo antes do momento entra no clip (ms).
+    pub antes_ms: u64,
+    /// Quanto vídeo depois do momento entra no clip (ms).
+    pub depois_ms: u64,
+}
+
+impl Perfil {
+    pub const fn normal() -> Self {
+        Self {
+            modo: Modo::Normal,
+            bitrate: 4_000_000,
+            segmento_ms: 5_000,
+            anel_ms: 30_000,
+            // 30 s a 4 Mbit/s são ~15 MB; folga para picos do débito variável.
+            anel_max_bytes: 24 * 1024 * 1024,
+            antes_ms: 15_000,
+            depois_ms: 3_000,
+        }
+    }
+
+    pub const fn leve() -> Self {
+        Self {
+            modo: Modo::Leve,
+            bitrate: 2_500_000,
+            segmento_ms: 5_000,
+            anel_ms: 15_000,
+            anel_max_bytes: 8 * 1024 * 1024,
+            antes_ms: 10_000,
+            depois_ms: 3_000,
+        }
+    }
+
+    pub const fn de(modo: Modo) -> Self {
+        match modo {
+            Modo::Normal => Self::normal(),
+            Modo::Leve => Self::leve(),
+        }
+    }
+}
+
+/// Que momento originou o clip (escolhido pela telemetria; passo 1.14, parte 2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TipoMomento {
+    /// Volta mais rápida da sessão.
+    VoltaRecorde,
+    /// Melhor passagem numa curva.
+    MelhorCurva,
+    /// Volta do desafio semanal (4.9).
+    DesafioSemanal,
+}
+
+impl TipoMomento {
+    /// Nome curto, estável, para ficheiros e para a base de dados (só `a-z` e `-`).
+    pub const fn slug(self) -> &'static str {
+        match self {
+            Self::VoltaRecorde => "volta-recorde",
+            Self::MelhorCurva => "melhor-curva",
+            Self::DesafioSemanal => "desafio-semanal",
+        }
+    }
+
+    /// Momentos que também se gravam no modo leve.
+    pub const fn no_modo_leve(self) -> bool {
+        matches!(self, Self::VoltaRecorde | Self::DesafioSemanal)
+    }
+}
+
+/// Um momento detetado, no relógio do gravador (ms desde que começou).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Momento {
+    pub tipo: TipoMomento,
+    pub quando_ms: u64,
+}
+
+/// Um clip pronto (MP4 em memória), à espera de ser guardado no disco.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClipPronto {
+    pub momento: Momento,
+    /// Primeiro e último instante cobertos (ms, relógio do gravador).
+    pub de_ms: u64,
+    pub ate_ms: u64,
+    pub mp4: Vec<u8>,
+}
+
+impl ClipPronto {
+    pub fn duracao_ms(&self) -> u64 {
+        self.ate_ms.saturating_sub(self.de_ms)
+    }
+}
