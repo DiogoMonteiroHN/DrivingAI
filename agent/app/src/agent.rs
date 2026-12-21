@@ -566,8 +566,8 @@ impl Agent {
             // Voz ES/EN e frase não gravada nessa língua: não se diz (a voz gerada
             // leria o texto português); fica contada para a tarefa das vozes.
             // O árbitro já a deu como dita: duração zero liberta-o já (senão
-            // ficava calado o tempo estimado da frase). Limitação: o "repete" e o
-            // ecrã ao vivo ainda mostram esta frase.
+            // ficava calado o tempo estimado da frase). O ecrã ao vivo também não a
+            // mostra (não há texto nessa língua). Limitação: o "repete" ainda usa esta frase.
             if !s.voz_le_pt && matches!(said, Speech::Generated { .. }) {
                 s.caladas = s.caladas.saturating_add(1);
                 s.pipe.set_speech_duration(now_ms, Duration::ZERO);
@@ -581,7 +581,7 @@ impl Agent {
             }
             s.pipe.set_speech_duration(now_ms, dur);
             self.speaker.say(said);
-            s.last_radio = m.text;
+            s.last_radio = s.pipe.na_lingua(&m.text).unwrap_or(m.text);
         }
         // Fim da sessão dito pelo jogo: o resumo (uma só mensagem, porque cada
         // frase nova cortaria a anterior).
@@ -889,7 +889,7 @@ impl Agent {
         }
         s.pipe.set_conversation_duration(now_ms, said.duration());
         self.speaker.say(said);
-        s.last_radio = text.to_string();
+        s.last_radio = s.pipe.na_lingua(text).unwrap_or_else(|| text.to_string());
         true
     }
 

@@ -1046,6 +1046,42 @@ fn safety_car_and_rain_are_announced_once() {
 }
 
 #[test]
+fn the_live_screen_shows_the_radio_and_the_team_in_the_voice_language() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    // Voz ES: só o "Safety Car." tem texto (pedaço gravado) nesta língua.
+    p.set_language(
+        drivingai_engineer::Lingua::EsEs,
+        std::sync::Arc::new(|m: &str| {
+            (m == "Safety Car.").then(|| "Coche de seguridad.".to_string())
+        }),
+    );
+    p.on_datagram(&session_with(1, 0, &[(5, 1)]), 0);
+    assert_eq!(
+        p.na_lingua("Safety Car.").as_deref(),
+        Some("Coche de seguridad.")
+    );
+    p.on_datagram(&session_with(1, 1, &[(10, 3)]), 1_000);
+    assert_eq!(
+        p.snapshot().radio,
+        "Coche de seguridad.",
+        "o rádio na língua da voz"
+    );
+    let team = p.snapshot().team;
+    let linha = |id: &str| team.iter().find(|t| t.id == id).cloned().unwrap();
+    assert_eq!(linha("spotter").text, "Coche de seguridad.");
+    // A chuva não tem texto em ES: não vai em português (nem no JSON).
+    assert_eq!(linha("meteorologia").text, "");
+    // O rádio continua com a última frase dita (a chuva não foi dita em ES).
+    assert_eq!(p.snapshot().radio, "Coche de seguridad.");
+    let j = p.snapshot().to_json();
+    assert!(
+        j.contains("[\"spotter\",\"a\",\"Coche de seguridad.\",1]"),
+        "{j}"
+    );
+    assert!(!j.contains("Chuva"), "{j}");
+}
+
+#[test]
 fn the_team_panel_says_who_observed_what() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
     assert!(p.snapshot().team.iter().all(|t| t.status == "i"));

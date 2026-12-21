@@ -1038,7 +1038,12 @@ impl Pipeline {
                 conversa: false,
                 topic: learn_topic,
             });
-            self.radio = text;
+            // O ecrã mostra o que se disse na língua da voz (o texto dos pedaços gravados
+            // nessa língua). Sem texto nessa língua a voz ES/EN não a diz: o ecrã também não
+            // (fica a anterior, como na janela da app).
+            if let Some(t) = (self.traduzir)(&text) {
+                self.radio = t;
+            }
             out.push(dec);
         }
         if self
@@ -1386,6 +1391,12 @@ impl Pipeline {
     pub fn set_language(&mut self, lingua: drivingai_engineer::Lingua, traduzir: Traduzir) {
         self.lingua = lingua;
         self.traduzir = traduzir;
+    }
+
+    /// Uma frase do motor (escrita em PT-PT) na língua da voz, para mostrar: o texto dos
+    /// pedaços gravados nessa língua (ver `set_language`). `None`: não há texto nessa língua.
+    pub fn na_lingua(&self, text: &str) -> Option<String> {
+        (self.traduzir)(text)
     }
 
     /// Resumo por voz (PLANO §4.18). `ended`: o jogo disse que a sessão acabou ("Sessão
@@ -1971,7 +1982,8 @@ impl Pipeline {
                 .map(|l| TeamEntry {
                     id: l.who.id(),
                     status: l.status.code(),
-                    text: l.text,
+                    // Na língua da voz, como o rádio; sem texto nessa língua a linha não vai.
+                    text: (self.traduzir)(&l.text).unwrap_or_default(),
                     said: l.said,
                 })
                 .collect(),
