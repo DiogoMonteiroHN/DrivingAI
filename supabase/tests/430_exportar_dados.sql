@@ -127,7 +127,9 @@ begin
   ) x
   where not (r ? x.t)
     -- lugares_pedidos (4.4): trinco de 2 minutos de um pedido de lugares ao Stripe, sem dados.
-    and x.t not in ('debrief_config', 'empresa', 'voz_config', 'voz_modelo', 'linguas', 'lugares_pedidos');
+    -- beta_convites (4.7): o convite usado já sai em beta_registo (ação 'convite', data e
+    -- acesso); a linha só tem o e-mail da própria conta e o id de quem convidou.
+    and x.t not in ('debrief_config', 'empresa', 'voz_config', 'voz_modelo', 'linguas', 'lugares_pedidos', 'beta_convites');
   assert falta is null, 'tabelas ligadas ao piloto fora da exportação (decidir): ' || falta;
 end $$;
 reset role;

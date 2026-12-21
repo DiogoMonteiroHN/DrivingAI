@@ -35,7 +35,7 @@ begin
   from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
   where c.contype = 'f' and c.confrelid in ('public.profiles'::regclass, 'auth.users'::regclass)
     and c.confdeltype = 'n';
-  assert nulas = 'beta_registo.admin,convites_equipa.usado_por,crash_reports.user_id,debrief_config.atualizado_por,'
+  assert nulas = 'beta_convites.criado_por,beta_registo.admin,convites_equipa.usado_por,crash_reports.user_id,debrief_config.atualizado_por,'
     || 'empresa.atualizado_por,linguas.atualizado_por,pagamentos_anomalias.user_id,voz_config.atualizado_por,voz_modelo.atualizado_por',
     'colunas set null mudaram (rever o que fica depois de apagar a conta): ' || nulas;
 end $$;
