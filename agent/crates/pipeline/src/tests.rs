@@ -1406,12 +1406,18 @@ fn red_and_chequered_flags_are_called() {
 fn the_steward_calls_track_limits_and_penalties() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
     let mut said = Vec::new();
-    for (t, (warn, pen)) in [(0u64, (0u8, 0u8)), (1_000, (1, 0)), (5_000, (1, 5))] {
+    for (t, (warn, pen, dt)) in [
+        (0u64, (0u8, 0u8, 0u8)),
+        (1_000, (1, 0, 0)),
+        (5_000, (1, 5, 1)),
+        (15_000, (1, 5, 1)),
+    ] {
         let Ok(Packet::LapData(mut l)) = parse(&lap_data(1, 500.0, 10_000, 0)) else {
             panic!("voltas");
         };
         l.cars[0].corner_cutting_warnings = warn;
         l.cars[0].penalties_s = pen;
+        l.cars[0].unserved_drive_through = dt;
         for dec in p.on_packet(&Packet::LapData(l), t) {
             let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
             said.push(m.text);
@@ -1422,10 +1428,12 @@ fn the_steward_calls_track_limits_and_penalties() {
         said,
         [
             "Primeiro aviso de limites de pista.",
-            "Penalização de cinco segundos."
-        ]
+            "Penalização de cinco segundos.",
+            "Penalização de passagem pelas boxes."
+        ],
+        "duas penalizações no mesmo pacote: dizem-se as duas"
     );
     let team = p.snapshot().team;
     let d = team.iter().find(|l| l.id == "diretor").unwrap();
-    assert_eq!(d.text, "Penalização de cinco segundos.");
+    assert_eq!(d.text, "Penalização de passagem pelas boxes.");
 }

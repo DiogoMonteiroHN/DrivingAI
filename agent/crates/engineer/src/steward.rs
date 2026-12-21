@@ -69,7 +69,9 @@ impl Steward {
             // Primeiro pacote (app aberta a meio da sessão): não diz o que já vinha de trás.
             return out;
         };
+        // Saltos que o jogo não dá num pacote (pacote estragado) não se dizem.
         if now.track_limits > before.track_limits
+            && now.track_limits - before.track_limits <= 2
             && let Some(t) = LIMITS.get(usize::from(now.track_limits).wrapping_sub(1))
         {
             out.push(StewardCall::TrackLimits(t));
@@ -81,7 +83,7 @@ impl Steward {
                 _ => {}
             }
         }
-        if now.drive_throughs > before.drive_throughs {
+        if now.drive_throughs == before.drive_throughs.saturating_add(1) {
             out.push(StewardCall::Penalty(DRIVE_THROUGH));
         }
         out
@@ -133,8 +135,13 @@ mod tests {
             s.on_lap_data(c(1, 0, 0)),
             [StewardCall::TrackLimits(LIMITS[0])]
         );
-        // Um salto de 0 para 255 (pacote estragado) não rebenta.
-        assert!(s.on_lap_data(c(255, 255, 255)).len() <= 3);
+        // Um salto impossível (pacote estragado) não rebenta nem se diz.
+        assert!(s.on_lap_data(c(255, 255, 255)).is_empty());
+        assert!(s.on_lap_data(c(1, 0, 0)).is_empty());
+        assert!(
+            s.on_lap_data(c(4, 0, 0)).is_empty(),
+            "de 1 para 4 de uma vez"
+        );
     }
 
     #[test]

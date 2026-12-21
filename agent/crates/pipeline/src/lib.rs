@@ -495,9 +495,18 @@ impl Pipeline {
                         penalties_s: me.penalties_s,
                         drive_throughs: me.unserved_drive_through,
                     }) {
+                        // Cada penalização com a sua chave: duas seguidas dizem-se as duas;
+                        // os avisos de limites substituem-se ("três" substitui "dois").
                         let (key, text) = match call {
                             StewardCall::TrackLimits(t) => ("diretor.limites", t),
-                            StewardCall::Penalty(t) => ("diretor.penalizacao", t),
+                            StewardCall::Penalty(t) => (
+                                match t {
+                                    drivingai_engineer::steward::PENALTY_5S => "diretor.pen.5s",
+                                    drivingai_engineer::steward::PENALTY_10S => "diretor.pen.10s",
+                                    _ => "diretor.pen.boxes",
+                                },
+                                t,
+                            ),
                         };
                         let msg = Message::new(
                             key,
