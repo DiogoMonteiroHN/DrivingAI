@@ -1,6 +1,6 @@
 {
  "lingua": "pt-PT",
- "custo_total_usd": 2.15049,
+ "custo_total_usd": 2.15581,
  "frases": {
   "brake.current.100": {
    "texto": "estás a travar na placa dos cem.",
@@ -5721,6 +5721,19 @@
    "data": "2026-12-21",
    "custo_usd": 0.00231,
    "request_id": "957eab6f-03d9-437a-83fc-9e6c2d37861a"
+  },
+  "programa.pneus": {
+   "texto": "Programa de hoje: gestão de pneus e combustível. Cinco voltas válidas seguidas a gastar menos do que as outras, sem perder mais de um segundo por volta.",
+   "tipo": "fim",
+   "hash": "7db478519b749ba3",
+   "ficheiro": "programa.pneus.ogg",
+   "duracao_s": 10.407,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00532,
+   "request_id": "18f933aa-03b8-41a0-9ff7-1ea89431a496"
   },
   "programa.qualificacao": {
    "texto": "Programa de hoje: volta de qualificação. A tua melhor volta a menos de três décimas da volta ideal.",
