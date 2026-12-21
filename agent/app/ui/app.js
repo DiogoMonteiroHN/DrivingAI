@@ -28,7 +28,8 @@
    *  a primeira do registo com a mesma língua (ex.: "pt" → pt-PT, "en-US" → en-GB); senão
    *  a primeira do registo. */
   function doWindows() {
-    var n = (navigator.language || "").toLowerCase();
+    // Só a língua e o país (sem extensões como "-u-nu-latn").
+    var n = (navigator.language || "").toLowerCase().split("-").slice(0, 2).join("-");
     var exata = LINGUAS.filter(function (c) { return c.toLowerCase() === n; })[0];
     if (exata) return exata;
     var base = n.split("-")[0];

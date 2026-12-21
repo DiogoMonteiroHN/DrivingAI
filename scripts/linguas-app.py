@@ -37,9 +37,12 @@ def main():
     if not linguas:
         sys.exit("nenhuma língua ativa no registo")
     for l in linguas:
-        if not re.fullmatch(r"[a-z]{2}-[A-Z]{2}", l["codigo"]) or not l.get("nome"):
-            sys.exit(f"língua mal escrita no registo: {l}")
+        if not isinstance(l.get("codigo"), str) or not re.fullmatch(r"[a-z]{2}-[A-Z]{2}", l["codigo"]) or not l.get("nome"):
+            sys.exit(f"língua sem código xx-YY ou sem nome no registo: {l.get('codigo') or l}")
     codigos = [l["codigo"] for l in linguas]
+    repetidos = sorted({c for c in codigos if codigos.count(c) > 1})
+    if repetidos:
+        sys.exit(f"código repetido no registo: {', '.join(repetidos)}")
     n = len(codigos)
     rust = (
         "// Gerado por scripts/linguas-app.py a partir de agent/voice/locales.yaml.\n"
