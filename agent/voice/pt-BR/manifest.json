@@ -1,6 +1,6 @@
 {
  "lingua": "pt-BR",
- "custo_total_usd": 2.30158,
+ "custo_total_usd": 2.30354,
  "frases": {
   "brake.current.100": {
    "texto": "você está freando na placa de cem.",
@@ -3264,6 +3264,19 @@
    "data": "2026-12-20",
    "custo_usd": 0.00243,
    "request_id": "9ea29071-4601-4799-8fe8-55c9350107f0"
+  },
+  "fatigue.off_track": {
+   "texto": "Nas últimas voltas você está saindo mais vezes da pista.",
+   "tipo": "fim",
+   "hash": "b74e774595e0e442",
+   "ficheiro": "fatigue.off_track.ogg",
+   "duracao_s": 3.207,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00196,
+   "request_id": "6c1d644d-3f8b-47c7-b610-89cfe2c91d09"
   },
   "fatigue.var.10": {
    "texto": "um segundo do que antes.",

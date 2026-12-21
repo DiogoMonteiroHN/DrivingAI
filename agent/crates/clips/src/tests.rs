@@ -375,6 +375,11 @@ fn nomes_dos_ficheiros() {
     assert!(e_ficheiro_valido(&n));
     assert_eq!(tipo_do_ficheiro(&n), Some(TipoMomento::VoltaRecorde));
     assert_eq!(
+        crate::nome::gravado_em(&n).as_deref(),
+        Some("2026-12-21T14:05:09Z")
+    );
+    assert_eq!(crate::nome::gravado_em("x.mp4"), None);
+    assert_eq!(
         ficheiro(0, TipoMomento::MelhorCurva),
         "19700101-000000-melhor-curva.mp4"
     );

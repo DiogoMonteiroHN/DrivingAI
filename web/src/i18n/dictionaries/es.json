@@ -985,7 +985,13 @@
       "pneusAntes": "{v} (antes: {a})",
       "pneusSessao": "{n} vueltas · {data}",
       "notaPneus": "Mediana por vuelta en tu sesión más reciente con al menos 3 vueltas medidas con ese compuesto en ese circuito; entre paréntesis, la mediana de las vueltas de tus sesiones más antiguas (de las 50 más recientes). El desgaste es el del neumático más gastado. No se distinguen sesiones con ajustes de desgaste o tipos de sesión distintos.",
-      "compostos": {"16": "Blandos", "17": "Medios", "18": "Duros", "7": "Intermedios", "8": "Lluvia"},
+      "compostos": {
+        "16": "Blandos",
+        "17": "Medios",
+        "18": "Duros",
+        "7": "Intermedios",
+        "8": "Lluvia"
+      },
       "poucasMedidas": "Todavía hay pocas medidas (hacen falta al menos 5 curvas con frenada medidas).",
       "notaPerfil": "Solo con la telemetría del juego. Límites provisionales, aún por ajustar: frenada agresiva hasta 0,15 s del inicio al 80 % del pico y progresiva desde 0,4 s; frenar girando desde 20 m; curva en V hasta 40 m cerca de la velocidad mínima (a menos de 5 km/h) y en U desde 80 m; acelerador rápido hasta 0,4 s y suave desde 1 s.",
       "alvoTitulo": "Vuelta objetivo",
@@ -1170,6 +1176,39 @@
       "titulo": "Cuenta eliminada",
       "texto": "Tu cuenta y tus datos se han eliminado. Las facturas se conservan en el proveedor de pagos durante el plazo que exige la ley.",
       "inicio": "Volver al inicio"
+    },
+    "clips": {
+      "titulo": "Mis clips",
+      "texto": "Los clips cortos que la app graba en tus mejores momentos (vuelta récord, mejor curva). Solo tú los ves.",
+      "espaco": "Espacio",
+      "usado": "Has usado {usado} de {limite}.",
+      "usadoEquipa": "El equipo ha usado {usado} de {limite}.",
+      "quaseCheio": "Te queda poco espacio: descarga o borra los clips que no quieras guardar.",
+      "cheioGratis": "Tu espacio de 1 GB está lleno: borra clips para guardar nuevos, o pásate a Pro para tener 40 GB. No se borra nada automáticamente.",
+      "cheio": "El espacio está lleno: los clips nuevos se quedan en el PC hasta que borres algunos. No se borra nada automáticamente.",
+      "nenhum": "Aún no tienes clips. Actívalos en la app de LapsMate, en \"Clips de los mejores momentos\": están desactivados hasta que los actives.",
+      "erroLista": "No se han podido mostrar tus clips. Inténtalo de nuevo.",
+      "erro": "No se ha podido hacer. Inténtalo de nuevo.",
+      "apagado": "Clip borrado.",
+      "semVideo": "Vídeo no disponible en este momento.",
+      "descarregar": "Descargar",
+      "favorito": "Favorito",
+      "marcarFavorito": "Marcar como favorito",
+      "apagar": "Borrar",
+      "apagarEste": "Borrar el clip {clip}",
+      "nota": "Los enlaces para ver y descargar valen 10 minutos: si un vídeo deja de abrirse, recarga la página. Un clip borrado sigue contando en el espacio durante 3 horas.",
+      "momentos": {
+        "volta-recorde": "Vuelta récord",
+        "melhor-curva": "Mejor curva",
+        "desafio-semanal": "Desafío semanal"
+      },
+      "aCaminho": "{n} clips en camino (reservados por la app; cuentan 10 MB cada uno hasta que llegan).",
+      "paginas": "Páginas de los clips",
+      "anteriores": "Más recientes",
+      "seguintes": "Más antiguos",
+      "pagina": "Página {n} de {total}",
+      "porResolver": "Archivos pendientes",
+      "porResolverTexto": "Archivos que llegaron pero no quedaron como clips (el envío no terminó bien). Cuentan en el espacio: bórralos para liberarlo."
     }
   },
   "painel": {
@@ -1232,7 +1271,8 @@
       "minhaEquipa": "Gestionar el equipo",
       "beta": "Beta cerrada",
       "betaAdmin": "Beta",
-      "apagarConta": "Eliminar la cuenta"
+      "apagarConta": "Eliminar la cuenta",
+      "clips": "Clips"
     },
     "planos": {
       "gratis": "Plan gratuito",

@@ -12,6 +12,7 @@ use std::sync::Arc;
 use drivingai_core::{Lap, Sample};
 use drivingai_engineer::car_health::{CarHealth, HealthCall};
 use drivingai_engineer::conditions::{Aviso, Condicoes, Previsao};
+use drivingai_engineer::learn::{Suggestion, UsageLog};
 use drivingai_engineer::spotter::{CarLap, CarPose, SpotCall, Spotter};
 use drivingai_engineer::steward::{Counters, Steward, StewardCall};
 use drivingai_engineer::tyres::TyreWatch;
@@ -56,6 +57,10 @@ pub struct Pipeline {
     corrida_formacao: bool,
     /// Limites de pista e penalizações do jogo (passo 3.5).
     steward: Steward,
+    /// O que o engenheiro aprende com o uso (passo 3.7): cortes e repetições por tema.
+    usage: UsageLog,
+    /// Tema do que está a ser dito agora (para contar um corte).
+    speaking_topic: Option<Topic>,
     /// Pneus frios à saída das boxes e quentes em pista (passo 3.5).
     tyres: TyreWatch,
     /// Desgaste dos pneus, dano na asa da frente e combustível (passo 3.5).
@@ -319,6 +324,8 @@ struct Said {
     text: String,
     /// Dito pela voz da conversa (o resumo), não pela de pista: o "repete" diz-se igual.
     conversa: bool,
+    /// Tema da frase, para aprender com o uso (não há nas respostas do próprio engenheiro).
+    topic: Option<Topic>,
 }
 
 /// Máximo de frases guardadas na transcrição de uma sessão.
@@ -345,6 +352,8 @@ impl Pipeline {
             spot_laps: Vec::new(),
             corrida_formacao: false,
             steward: Steward::new(),
+            usage: UsageLog::new(),
+            speaking_topic: None,
             tyres: TyreWatch::new(),
             car_health: CarHealth::new(),
             arbiter: Arbiter::new(),
@@ -471,6 +480,8 @@ impl Pipeline {
             .unwrap_or(u64::MAX)
             .min(60_000);
         self.speaking_until_ms = now_ms.saturating_add(ms.max(1));
+        // A voz da conversa (resposta, plano, resumo) não é uma frase de um tema.
+        self.speaking_topic = None;
     }
 
     /// Pode-se falar de coisas que não são tempo real (briefing): o carro está na garagem ou
@@ -978,6 +989,7 @@ impl Pipeline {
         if !speaking && self.speaking_until_ms != 0 {
             self.arbiter.finished_speaking(self.speaking_until_ms);
             self.speaking_until_ms = 0;
+            self.speaking_topic = None;
         }
         let mut out = Vec::new();
         if let Some(dec) = self.arbiter.poll(
@@ -992,6 +1004,14 @@ impl Pipeline {
         ) {
             let (Decision::Say(m) | Decision::Interrupt(m)) = &dec;
             let text = m.text.clone();
+            // Aprender com o uso: o que o engenheiro diz, por tema (a repetição pedida e as
+            // respostas dele próprio não contam).
+            let learn_topic =
+                (m.from != Specialist::Engineer && m.key != "repeat").then_some(m.topic);
+            if let Some(t) = learn_topic {
+                self.usage.said(t);
+            }
+            self.speaking_topic = learn_topic;
             let corner = m.key.strip_prefix("corner.").and_then(|n| n.parse().ok());
             self.speaking_until_ms = now_ms + MS_PER_CHAR * text.chars().count() as u64;
             if self.said.len() >= MAX_SAID {
@@ -1003,6 +1023,7 @@ impl Pipeline {
                 corner,
                 text: text.clone(),
                 conversa: false,
+                topic: learn_topic,
             });
             self.radio = text;
             out.push(dec);
@@ -1020,6 +1041,36 @@ impl Pipeline {
             self.plano_a_falar = false;
         }
         out
+    }
+
+    /// O que o engenheiro aprendeu com o uso (para guardar no PC).
+    pub fn usage(&self) -> &UsageLog {
+        &self.usage
+    }
+
+    /// Repõe o que estava guardado no PC (ao abrir a app).
+    pub fn set_usage(&mut self, log: UsageLog) {
+        self.usage = log;
+    }
+
+    /// Propostas ao piloto (aprender com o uso): nunca segurança nem limites de pista.
+    pub fn suggestions(&self) -> Vec<Suggestion> {
+        self.usage.suggestions(&self.prefs)
+    }
+
+    /// O piloto aceitou uma proposta: muda as preferências. `false` se já não vale.
+    pub fn accept_suggestion(&mut self, s: Suggestion) -> bool {
+        self.usage.accept(s, &mut self.prefs)
+    }
+
+    /// O piloto recusou: não volta a ser proposta.
+    pub fn decline_suggestion(&mut self, s: Suggestion) {
+        self.usage.decline(s);
+    }
+
+    /// Esquecer tudo o que aprendeu.
+    pub fn forget_usage(&mut self) {
+        self.usage.forget();
     }
 
     /// Entrega ao árbitro o desgaste, o dano e o combustível.
@@ -1262,8 +1313,13 @@ impl Pipeline {
                 // exceto um aviso crítico, que acaba de ser dito.
                 let critical = self.arbiter.current_priority() == Some(Priority::Critical);
                 if self.speaking_until_ms != 0 && !critical {
+                    // Cortou a frase a meio: conta para aprender com o uso.
+                    if let Some(t) = self.speaking_topic.take() {
+                        self.usage.cut(t);
+                    }
                     self.arbiter.finished_speaking(now_ms);
                     self.speaking_until_ms = 0;
+                    self.speaking_topic = None;
                 }
             }
             PttEvent::TalkEnd { .. } => {
@@ -1275,6 +1331,9 @@ impl Pipeline {
                     // Nada para repetir (sessão nova ou tudo desfeito por um flashback).
                     return;
                 };
+                if let Some(t) = last.topic {
+                    self.usage.repeated(t);
+                }
                 if last.conversa {
                     self.repetir_conversa = Some(last.text.clone());
                 } else {
@@ -1345,6 +1404,7 @@ impl Pipeline {
                 corner: None,
                 text: r.join(" "),
                 conversa: true,
+                topic: None,
             });
         }
         r
@@ -1647,6 +1707,7 @@ impl Pipeline {
         self.arbiter.clear_team();
         self.radio.clear();
         self.speaking_until_ms = 0;
+        self.speaking_topic = None;
         self.said.clear();
         self.lap_condition.clear();
         self.corrida = drivingai_engineer::RaceNow::default();
@@ -1707,6 +1768,7 @@ impl Pipeline {
         self.tyres.on_flashback();
         self.car_health.on_flashback();
         self.speaking_until_ms = 0;
+        self.speaking_topic = None;
         // Se a referência era uma volta apagada, passa para a melhor que sobra (na mesma
         // condição); sem nenhuma, fica sem referência até haver outra.
         self.lap_condition.retain(|&(n, _)| lap_before(n, lap));

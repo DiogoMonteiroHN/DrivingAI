@@ -1197,6 +1197,7 @@ frases:
   - {id: prefs.one_moment, tipo: fim, texto: "Un momento."}
   - {id: prefs.ok, tipo: fim, texto: "Entendido."}
   - {id: fatigue.irregular, tipo: fim, texto: "Las últimas vueltas están siendo más irregulares."}
+  - {id: fatigue.off_track, tipo: fim, texto: "En las últimas vueltas te estás saliendo más de la pista."}
   - {id: fatigue.break, tipo: fim, texto: "¿Qué tal cinco minutos de descanso y un poco de agua?"}
   - {id: fatigue.in_rhythm, tipo: fim, texto: "Llevas buen ritmo, sigue así."}
   - {id: praise.good_lap, tipo: fim, texto: "¡Buena vuelta!"}

@@ -250,6 +250,7 @@
 "fatigue.in_rhythm": "You're in a good rhythm, keep it going.",
 "fatigue.irregular": "The last few laps are getting inconsistent.",
 "fatigue.last5": "Over the last five laps your times are varying by",
+"fatigue.off_track": "You're going off track more often in the last few laps.",
 "fatigue.var.10": "one second more than before.",
 "fatigue.var.11": "one point one seconds more than before.",
 "fatigue.var.12": "one point two seconds more than before.",

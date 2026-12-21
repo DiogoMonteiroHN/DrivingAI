@@ -1197,6 +1197,7 @@ frases:
   - {id: prefs.one_moment, tipo: fim, texto: "Stand by."}
   - {id: prefs.ok, tipo: fim, texto: "Copy."}
   - {id: fatigue.irregular, tipo: fim, texto: "The last few laps are getting inconsistent."}
+  - {id: fatigue.off_track, tipo: fim, texto: "You're going off track more often in the last few laps."}
   - {id: fatigue.break, tipo: fim, texto: "How about a five-minute break and some water?"}
   - {id: fatigue.in_rhythm, tipo: fim, texto: "You're in a good rhythm, keep it going."}
   - {id: praise.good_lap, tipo: fim, texto: "Good lap!"}

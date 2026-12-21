@@ -118,6 +118,7 @@
     // O que já estava desenhado volta a sair na língua nova.
     if (ultimaConta) conta(ultimaConta);
     if (ultimoEstado) show(ultimoEstado);
+    if (ultimasPropostas) propostas(ultimasPropostas);
   }
   var ultimaConta = null, ultimoEstado = null;
   invoke("lingua").then(function (v) {
@@ -200,6 +201,75 @@
     invoke("estado").then(show).catch(function () {});
   }
   setInterval(refresh, 1000);
+
+  // ---- O que o engenheiro aprendeu com o uso (passo 3.7) ---------------------------
+  // Só propostas: o piloto aceita ou recusa; nada muda sozinho. Textos por traduzir caem
+  // para PT-PT (em vez de ficarem vazios).
+  function tPt(k, vars) {
+    var v = t(k, vars);
+    if (v) return v;
+    var guarda = lang; lang = "pt-PT";
+    v = t(k, vars);
+    lang = guarda;
+    return v;
+  }
+  var TEMAS = {
+    "travagem": "travagem", "velocidade-curva": "velocidadeCurva", "acelerador": "acelerador",
+    "mudancas": "mudancas", "energia": "energia", "pneus": "pneus", "combustivel": "combustivel",
+    "diferencas": "diferencas", "cansaco": "cansaco"
+  };
+  function textoProposta(id) {
+    if (id === "devagar") return tPt("aprender.devagar");
+    var tema = id.indexOf("calar:") === 0 && TEMAS[id.slice(6)];
+    return tema ? tPt("aprender.calar", { tema: tPt("tema." + tema) }) : null;
+  }
+  // Aviso do momento (chave do texto, para mudar de língua) e quando sai.
+  var ultimasPropostas = null, avisoAprender = "", avisoAte = 0;
+  function avisar(k) { avisoAprender = k; avisoAte = Date.now() + 8000; }
+  function propostas(lista) {
+    ultimasPropostas = lista;
+    $("aprender-titulo").textContent = tPt("aprender.titulo");
+    $("aprender-esquecer").textContent = tPt("aprender.esquecer");
+    $("aprender-nota").textContent = tPt("aprender.nota");
+    var ul = $("propostas");
+    while (ul.firstChild) ul.removeChild(ul.firstChild);
+    var n = 0;
+    (lista || []).forEach(function (id) {
+      var texto = textoProposta(String(id));
+      if (!texto) return;
+      n++;
+      var li = document.createElement("li");
+      var p = document.createElement("p");
+      p.textContent = texto;
+      li.appendChild(p);
+      [["aprender.sim", true], ["aprender.nao", false]].forEach(function (b) {
+        var bt = document.createElement("button");
+        bt.type = "button";
+        bt.textContent = tPt(b[0]);
+        bt.addEventListener("click", function () {
+          invoke("responder_proposta", { id: String(id), aceitar: b[1] })
+            .then(function (st) { avisar(""); show(st); propostasRefresh(); })
+            .catch(function () { avisar("aprender.jaNaoVale"); propostasRefresh(); });
+        });
+        li.appendChild(bt);
+      });
+      ul.appendChild(li);
+    });
+    if (avisoAprender && Date.now() > avisoAte) avisoAprender = "";
+    $("aprender-vazio").textContent = avisoAprender ? tPt(avisoAprender) : (n ? "" : tPt("aprender.vazio"));
+    $("aprender-vazio").hidden = !avisoAprender && n > 0;
+  }
+  function propostasRefresh() {
+    invoke("aprendizagem").then(propostas).catch(function () {});
+  }
+  $("aprender-esquecer").addEventListener("click", function () {
+    invoke("esquecer_aprendizagem").then(function () {
+      avisar("aprender.esquecido");
+      propostasRefresh();
+    }).catch(function () {});
+  });
+  propostasRefresh();
+  setInterval(propostasRefresh, 5000);
   document.addEventListener("visibilitychange", refresh);
   refresh();
 
@@ -309,6 +379,7 @@
     CLIPS_MOTIVOS.forEach(function (m) { $("clips-" + m).hidden = v.bloqueio !== m; });
     $("clips-so_leve").hidden = bloqueado || !v.so_leve;
     $("clips-cheia").hidden = !v.cheia;
+    $("clips-cloud_cheia").hidden = !v.cloud_cheia;
     $("clips-a_gravar").hidden = !v.a_gravar;
     var modelo = tOuNada("clips.guardados") || "Clips guardados neste PC: {n}";
     $("clips-guardados").textContent = modelo.split("{n}").join(String(v.guardados));
