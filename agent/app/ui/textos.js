@@ -286,6 +286,8 @@ window.LM_TEXTOS = {
   "voz.volume": "Volume"
  }
 };
+// Colunas do documento (a ordem das línguas em LM_PC).
+window.LM_PC_LINGUAS = ["pt-PT", "pt-BR", "es-ES", "en-GB"];
 // Verificação do PC: [PT-PT, PT-BR, ES-ES, EN-GB], com {x} no lugar dos valores.
 window.LM_PC = [
  [
