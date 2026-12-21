@@ -81,6 +81,42 @@ indicadas.
 | sem chuva | Sem chuva prevista. | Sem previsão de chuva. | No se espera lluvia. | No rain forecast. |
 | pista quente | Pista quente, {t} graus: poupa os pneus traseiros nas saídas de curva. | Pista quente, {t} graus: economiza os pneus traseiros nas saídas de curva. | Pista caliente, {t} grados: cuida los neumáticos traseros a la salida de las curvas. | Hot track, {t} degrees: look after the rear tyres on corner exits. |
 | pista fria | Pista fria, {t} graus: os pneus vão demorar a aquecer, cuidado nas primeiras voltas. | Pista fria, {t} graus: os pneus vão demorar a esquentar, cuidado nas primeiras voltas. | Pista fría, {t} grados: los neumáticos tardarán en calentarse, cuidado en las primeras vueltas. | Cold track, {t} degrees: the tyres will take a while to warm up, careful in the first few laps. |
+| pneus novos | Partimos com {pneus} novos. | A gente larga com {pneus} novos. | Salimos con {pneus} nuevos. | We start on new {pneus}. |
+| pneus usados | Partimos com {pneus} com {n} voltas. | A gente larga com {pneus} com {n} voltas. | Salimos con {pneus} con {n} vueltas. | We start on {pneus} with {n} laps on them. |
+| pneus usados, 1 volta | Partimos com {pneus} com 1 volta. | A gente larga com {pneus} com 1 volta. | Salimos con {pneus} con 1 vuelta. | We start on {pneus} with 1 lap on them. |
+| desgaste até à janela | Nos treinos, {os_pneus} gastaram {d} por cento por volta: na volta {n}, a ideal da janela, devem estar perto de {p} por cento. | Nos treinos, {os_pneus} gastaram {d} por cento por volta: na volta {n}, a ideal da janela, devem estar perto de {p} por cento. | En los entrenamientos, {os_pneus} se desgastaron un {d} por ciento por vuelta: en la vuelta {n}, la ideal de la ventana, deberían rondar el {p} por ciento de desgaste. | From our running so far, {os_pneus} were wearing {d} per cent a lap: on lap {n}, the ideal point in the window, they should be around {p} per cent worn. |
+| desgaste até ao fim (sem janela) | Nos treinos, {os_pneus} gastaram {d} por cento por volta: no fim da corrida devem estar perto de {p} por cento. | Nos treinos, {os_pneus} gastaram {d} por cento por volta: no fim da corrida devem estar perto de {p} por cento. | En los entrenamientos, {os_pneus} se desgastaron un {d} por ciento por vuelta: al final de la carrera deberían rondar el {p} por ciento de desgaste. | From our running so far, {os_pneus} were wearing {d} per cent a lap: by the end of the race they should be around {p} per cent worn. |
+| desgaste chega a 100 | Nos treinos, {os_pneus} gastaram {d} por cento por volta: a esse ritmo chegam aos 100 por cento na volta {n}. | Nos treinos, {os_pneus} gastaram {d} por cento por volta: nesse ritmo chegam a 100 por cento na volta {n}. | En los entrenamientos, {os_pneus} se desgastaron un {d} por ciento por vuelta: a ese ritmo llegan al 100 por ciento en la vuelta {n}. | From our running so far, {os_pneus} were wearing {d} per cent a lap: at that rate they hit 100 per cent on lap {n}. |
+| combustível a mais | Combustível: chega para a corrida, com {d} voltas de margem. | Combustível: dá para a corrida, com {d} voltas de folga. | Combustible: suficiente para la carrera, con {d} vueltas de margen. | Fuel: enough for the race, with {d} laps in hand. |
+| combustível à justa | Combustível: à justa para a corrida. | Combustível: no limite para a corrida. | Combustible: justo para la carrera. | Fuel: tight for the race. |
+| combustível a menos | Combustível: faltam {d} voltas para chegar ao fim: vamos ter de poupar ao longo da corrida. | Combustível: faltam {d} voltas para chegar ao fim: a gente vai ter que economizar durante a corrida. | Combustible: faltan {d} vueltas para llegar al final: tendremos que ahorrar durante la carrera. | Fuel: we're {d} laps short: we'll have to save fuel through the race. |
+| `{pneus}` macios | macios | macios | blandos | softs |
+| `{pneus}` médios | médios | médios | medios | mediums |
+| `{pneus}` duros | duros | duros | duros | hards |
+| `{pneus}` intermédios | intermédios | intermediários | intermedios | inters |
+| `{pneus}` chuva | pneus de chuva | pneus de chuva | neumáticos de lluvia | full wets |
+| `{os_pneus}` macios | os macios | os macios | los blandos | the softs |
+| `{os_pneus}` médios | os médios | os médios | los medios | the mediums |
+| `{os_pneus}` duros | os duros | os duros | los duros | the hards |
+| `{os_pneus}` intermédios | os intermédios | os intermediários | los intermedios | the inters |
+| `{os_pneus}` chuva | os pneus de chuva | os pneus de chuva | los neumáticos de lluvia | the full wets |
+
+Pneus e combustível no plano (3.13, pedido pelo A9 a 21/12; regras de quando se dizem
+actualizadas pelo A9 depois da revisão do código): `{pneus}` é o composto no plural sem artigo
+e `{os_pneus}` o mesmo com artigo (tabelas acima); `{n}` voltas; `{d}` com uma casa decimal
+("1,8" em pt/es, "1.8" em en); `{p}` percentagem inteira.
+- **Pneus novos/usados:** só se o jogo der o composto (F1 moderno, visual 16/17/18/7/8); com
+  mais de 60 voltas de idade não se diz.
+- **Desgaste:** só com ≥3 voltas medidas (não precisam de ser seguidas) em treinos ou
+  qualificação nesta pista com esse composto; nunca aprendido em corrida.
+- **Combustível:** não usa o valor do MFD (`m_fuelRemainingLaps`: não está confirmado se é a
+  margem ou as voltas totais). Margem = combustível no depósito na grelha ÷ consumo por volta
+  medido nos treinos/qualificação nesta pista − voltas da corrida. Sem ≥3 voltas medidas, não
+  se diz nada de combustível. "A mais" com margem ≥ +0,5; "à justa" entre −0,05 e +0,5; "a
+  menos" com ≤ −0,05 (uma margem negativa já não se diz "à justa").
+
+Em es/en junta-se "de desgaste"/"worn" a {p} para não soar a percentagem solta; em pt fica como
+o A9 escreveu (o contexto "gastaram" já o diz).
 
 ## Tempo de volta dito (`{tempo}`)
 

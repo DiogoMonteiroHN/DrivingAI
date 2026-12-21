@@ -1601,4 +1601,42 @@ fn cold_tyres_after_leaving_the_pits_through_the_whole_agent() {
         }
     }
     assert_eq!(n, 0);
+
+fn keeps_the_player_car_status_and_damage() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    assert!(p.car_status().is_none() && p.car_damage().is_none());
+    // Só valem com o pacote das voltas da mesma sessão (aqui, a 42 do cabeçalho).
+    p.on_datagram(&lap_data(1, 10.0, 100, 0), 0);
+    // Car Status (7): 24 carros × 59 bytes; o piloto é o carro 0. Pneus com 3 voltas.
+    let mut s = header(7);
+    for _ in 0..24 {
+        let mut c = vec![0u8; 59];
+        c[25] = 18; // composto real (C3)
+        c[27] = 3; // voltas do jogo de pneus
+        s.extend(c);
+    }
+    assert_eq!(s.len(), 1445);
+    p.on_datagram(&s, 0);
+    let st = p.car_status().expect("estado do carro");
+    assert_eq!((st.actual_tyre_compound, st.tyres_age_laps), (18, 3));
+    // Car Damage (10): 24 carros × 46 bytes; asa da frente esquerda a 30 %.
+    let mut d = header(10);
+    for _ in 0..24 {
+        let mut c = Vec::new();
+        c.extend(42.0f32.to_le_bytes());
+        c.extend([0u8; 12]);
+        c.extend([0u8; 12]);
+        c.push(30);
+        c.extend([0u8; 17]);
+        d.extend(c);
+    }
+    assert_eq!(d.len(), 1133);
+    p.on_datagram(&d, 10);
+    let dm = p.car_damage().expect("danos");
+    assert_eq!((dm.tyres_wear[0], dm.front_left_wing_damage), (42.0, 30));
+    // Espectador (índice 255): esquece.
+    let mut e = d.clone();
+    e[27] = 255;
+    p.on_datagram(&e, 20);
+    assert!(p.car_damage().is_none());
 }
