@@ -1103,7 +1103,12 @@
         "volta-recorde": "Volta recorde",
         "melhor-curva": "Melhor curva",
         "desafio-semanal": "Desafio semanal"
-      }
+      },
+      "aCaminho": "{n} clips a caminho (reservados pela app; contam 10 MB cada até chegarem).",
+      "paginas": "Páginas dos clips",
+      "anteriores": "Mais recentes",
+      "seguintes": "Mais antigos",
+      "pagina": "Página {n} de {total}"
     }
   },
   "painel": {

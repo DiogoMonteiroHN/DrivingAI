@@ -7,7 +7,9 @@ export function origemMedia(url: string | undefined): string | null {
   if (!url) return null;
   try {
     const u = new URL(url);
-    if (u.protocol !== "https:" || u.username || u.password) return null;
+    // http só para o Supabase local de desenvolvimento.
+    const local = u.protocol === "http:" && (u.hostname === "127.0.0.1" || u.hostname === "localhost");
+    if ((u.protocol !== "https:" && !local) || u.username || u.password) return null;
     return u.origin;
   } catch {
     return null;

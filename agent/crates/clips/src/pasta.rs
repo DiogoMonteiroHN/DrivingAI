@@ -127,5 +127,7 @@ pub fn apagar(dir: &Path, nome: &str) -> Result<(), ErroPasta> {
         return Err(ErroPasta::ClipInvalido);
     }
     fs::remove_file(dir.join(nome))?;
+    // A reserva na cloud guardada ao lado (se houver) já não serve.
+    let _ = fs::remove_file(dir.join(format!("{nome}.reserva")));
     Ok(())
 }

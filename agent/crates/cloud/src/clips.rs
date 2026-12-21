@@ -24,6 +24,10 @@ pub enum FalhaClip {
     Cheio,
     /// Recusado de vez (clip inválido): não insistir com este ficheiro.
     Recusada(String),
+    /// A reserva guardada já não serve (prazo, ou já não existe): fazer outra.
+    Reserva,
+    /// A reserva existe mas o ficheiro ainda não chegou ao Storage.
+    SemFicheiro,
 }
 
 impl From<Falha> for FalhaClip {
@@ -91,9 +95,13 @@ fn rpc(
         Ok((200..=299, c)) => Ok(c),
         Ok((401, _)) => Err(FalhaClip::Expirada),
         Ok((400, c)) if mensagem(&c).as_deref() == Some("cheio") => Err(FalhaClip::Cheio),
-        // Muitas reservas à espera ou ficheiro ainda por chegar: tentar mais tarde.
-        Ok((400, c)) if matches!(mensagem(&c).as_deref(), Some("muitos" | "sem_ficheiro")) => {
-            Err(FalhaClip::Passageira(mensagem(&c).unwrap_or_default()))
+        Ok((400, c)) if mensagem(&c).as_deref() == Some("sem_ficheiro") => {
+            Err(FalhaClip::SemFicheiro)
+        }
+        Ok((400, c)) if mensagem(&c).as_deref() == Some("clip") => Err(FalhaClip::Reserva),
+        // Muitas reservas à espera: tentar mais tarde.
+        Ok((400, c)) if mensagem(&c).as_deref() == Some("muitos") => {
+            Err(FalhaClip::Passageira("reservas à espera".into()))
         }
         Ok((c @ (400 | 403 | 404 | 409 | 422), corpo)) => Err(FalhaClip::Recusada(format!(
             "{nome}: {c} {}",
@@ -106,14 +114,32 @@ fn rpc(
     }
 }
 
-/// Envia um clip (reserva, ficheiro, confirmação). `piloto` é o id da conta ligada.
-pub fn enviar(
-    cfg: &Config,
-    t: &dyn Transport,
-    token: &str,
-    piloto: &str,
-    c: &ClipParaEnviar<'_>,
-) -> Result<(), FalhaClip> {
+/// Uma reserva feita no servidor: o id do clip e o caminho no bucket. A app guarda-a junto
+/// do ficheiro, para uma nova tentativa usar a mesma (sem gastar outra reserva).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reserva {
+    pub id: String,
+    pub caminho: String,
+}
+
+impl Reserva {
+    /// Texto para guardar no PC (`<id>\n<caminho>`).
+    pub fn texto(&self) -> String {
+        format!("{}\n{}\n", self.id, self.caminho)
+    }
+
+    /// Lê o texto guardado; `None` se não for uma reserva deste piloto.
+    pub fn ler(texto: &str, piloto: &str) -> Option<Self> {
+        let mut l = texto.lines();
+        let (id, caminho) = (l.next()?.trim(), l.next()?.trim());
+        caminho_ok(caminho, piloto, id).then(|| Self {
+            id: id.into(),
+            caminho: caminho.into(),
+        })
+    }
+}
+
+fn validar(c: &ClipParaEnviar<'_>) -> Result<(), FalhaClip> {
     if c.mp4.is_empty() || c.mp4.len() > MAX_CLIP || c.duracao_ms == 0 || c.duracao_ms > 30_000 {
         return Err(FalhaClip::Recusada("clip inválido".into()));
     }
@@ -124,6 +150,18 @@ pub fn enviar(
     {
         return Err(FalhaClip::Recusada("clip inválido".into()));
     }
+    Ok(())
+}
+
+/// Passo 1: reserva o lugar (o servidor verifica a quota).
+pub fn reservar(
+    cfg: &Config,
+    t: &dyn Transport,
+    token: &str,
+    piloto: &str,
+    c: &ClipParaEnviar<'_>,
+) -> Result<Reserva, FalhaClip> {
+    validar(c)?;
     let corpo = rpc(
         cfg,
         t,
@@ -155,28 +193,89 @@ pub fn enviar(
             "resposta inesperada da reserva".into(),
         ));
     }
+    Ok(Reserva { id, caminho })
+}
+
+/// Passo 2: o ficheiro para o caminho reservado. "Já existe" (409) conta como feito.
+/// 400/403: a reserva já não serve (passou 1 h, ou a sessão expirou): [`FalhaClip::Reserva`].
+pub fn enviar_ficheiro(
+    cfg: &Config,
+    t: &dyn Transport,
+    token: &str,
+    r: &Reserva,
+    mp4: &[u8],
+) -> Result<(), FalhaClip> {
+    if mp4.is_empty() || mp4.len() > MAX_CLIP {
+        return Err(FalhaClip::Recusada("clip inválido".into()));
+    }
     match t.enviar(&Pedido {
         metodo: "POST",
-        url: &format!("{}/storage/v1/object/clips/{caminho}", cfg.url()),
+        url: &format!("{}/storage/v1/object/clips/{}", cfg.url(), r.caminho),
         bearer: Some(token),
         apikey: cfg.anon_key(),
         tipo: "video/mp4",
         cabecalhos: &[("x-upsert", "false")],
-        corpo: c.mp4,
+        corpo: mp4,
     }) {
-        // 409: já lá estava (uma tentativa anterior chegou a enviar).
-        Ok((200..=299 | 409, _)) => {}
-        Ok((401, _)) => return Err(FalhaClip::Expirada),
-        Ok((c @ (400 | 403 | 413 | 415), _)) => {
-            return Err(FalhaClip::Recusada(format!(
-                "o Storage recusou o clip ({c})"
-            )));
-        }
-        Ok((c, _)) => return Err(FalhaClip::Passageira(format!("Storage: {c}"))),
-        Err(e) => return Err(FalhaClip::Passageira(e)),
+        Ok((200..=299 | 409, _)) => Ok(()),
+        Ok((401, _)) => Err(FalhaClip::Expirada),
+        Ok((400 | 403, _)) => Err(FalhaClip::Reserva),
+        Ok((c @ (413 | 415), _)) => Err(FalhaClip::Recusada(format!(
+            "o Storage recusou o clip ({c})"
+        ))),
+        Ok((c, _)) => Err(FalhaClip::Passageira(format!("Storage: {c}"))),
+        Err(e) => Err(FalhaClip::Passageira(e)),
     }
-    rpc(cfg, t, token, "confirmar_clip", &json!({ "p_id": id }))?;
-    Ok(())
+}
+
+/// Passo 3: confirma (o servidor lê o tamanho real). Repetir não faz mal.
+/// `sem_ficheiro`: falta o passo 2 ([`FalhaClip::SemFicheiro`]); `clip`: a reserva já não
+/// existe ([`FalhaClip::Reserva`]).
+pub fn confirmar(
+    cfg: &Config,
+    t: &dyn Transport,
+    token: &str,
+    r: &Reserva,
+) -> Result<(), FalhaClip> {
+    rpc(cfg, t, token, "confirmar_clip", &json!({ "p_id": r.id })).map(|_| ())
+}
+
+/// Envia um clip de uma ponta à outra: com a reserva guardada (se houver) tenta confirmar
+/// e enviar o que falta; sem ela reserva primeiro. `guardar` é chamado com a reserva nova
+/// (para a app a escrever no PC) antes de enviar o ficheiro.
+pub fn enviar(
+    cfg: &Config,
+    t: &dyn Transport,
+    token: &str,
+    piloto: &str,
+    c: &ClipParaEnviar<'_>,
+    guardada: Option<Reserva>,
+    guardar: &mut dyn FnMut(Option<&Reserva>),
+) -> Result<(), FalhaClip> {
+    validar(c)?;
+    if let Some(r) = guardada {
+        match confirmar(cfg, t, token, &r) {
+            Ok(()) => return Ok(()),
+            Err(FalhaClip::SemFicheiro) => match enviar_ficheiro(cfg, t, token, &r, c.mp4) {
+                Ok(()) => return confirmar(cfg, t, token, &r),
+                // A reserva passou do prazo: esquece-a e faz outra na próxima vez.
+                Err(FalhaClip::Reserva) => {
+                    guardar(None);
+                    return Err(FalhaClip::Passageira("reserva fora do prazo".into()));
+                }
+                Err(e) => return Err(e),
+            },
+            Err(FalhaClip::Reserva) => guardar(None),
+            Err(e) => return Err(e),
+        }
+    }
+    let r = reservar(cfg, t, token, piloto, c)?;
+    guardar(Some(&r));
+    match enviar_ficheiro(cfg, t, token, &r, c.mp4) {
+        Ok(()) => confirmar(cfg, t, token, &r),
+        Err(FalhaClip::Reserva) => Err(FalhaClip::Passageira("o Storage recusou a reserva".into())),
+        Err(e) => Err(e),
+    }
 }
 
 #[cfg(test)]
@@ -236,11 +335,20 @@ mod tests {
         format!(r#"[{{"id":"{ID}","caminho":"{P}/{ID}.mp4"}}]"#)
     }
 
+    fn sem_guardar() -> impl FnMut(Option<&Reserva>) {
+        |_| {}
+    }
+
     #[test]
     fn reserva_envia_e_confirma() {
         let r = reserva();
         let t = Roteiro::new(vec![Ok((200, &r)), Ok((200, "{}")), Ok((200, "true"))]);
-        assert_eq!(enviar(&cfg(), &t, "tok", P, &clip(&[1; 100])), Ok(()));
+        let mut guardadas = Vec::new();
+        let mut g = |x: Option<&Reserva>| guardadas.push(x.cloned());
+        assert_eq!(
+            enviar(&cfg(), &t, "tok", P, &clip(&[1; 100]), None, &mut g),
+            Ok(())
+        );
         let u = t.urls.borrow();
         assert!(u[0].0.ends_with("/rest/v1/rpc/reservar_clip"));
         assert_eq!(
@@ -251,13 +359,109 @@ mod tests {
             )
         );
         assert!(u[2].0.ends_with("/rest/v1/rpc/confirmar_clip"));
+        // A reserva foi guardada antes de enviar o ficheiro.
+        assert_eq!(
+            guardadas,
+            vec![Some(Reserva {
+                id: ID.into(),
+                caminho: format!("{P}/{ID}.mp4")
+            })]
+        );
+    }
+
+    #[test]
+    fn nova_tentativa_usa_a_mesma_reserva() {
+        let guardada = Reserva {
+            id: ID.into(),
+            caminho: format!("{P}/{ID}.mp4"),
+        };
+        // A confirmação tinha-se perdido: só confirma (não reserva nem envia outra vez).
+        let t = Roteiro::new(vec![Ok((200, "true"))]);
+        assert_eq!(
+            enviar(
+                &cfg(),
+                &t,
+                "tok",
+                P,
+                &clip(&[1; 100]),
+                Some(guardada.clone()),
+                &mut sem_guardar()
+            ),
+            Ok(())
+        );
+        assert_eq!(t.urls.borrow().len(), 1);
+        // O ficheiro não chegou: envia para o mesmo caminho e confirma.
+        let t = Roteiro::new(vec![
+            Ok((400, r#"{"message":"sem_ficheiro"}"#)),
+            Ok((200, "{}")),
+            Ok((200, "true")),
+        ]);
+        assert_eq!(
+            enviar(
+                &cfg(),
+                &t,
+                "tok",
+                P,
+                &clip(&[1; 100]),
+                Some(guardada.clone()),
+                &mut sem_guardar()
+            ),
+            Ok(())
+        );
+        assert!(
+            t.urls.borrow()[1]
+                .0
+                .ends_with(&format!("clips/{P}/{ID}.mp4"))
+        );
+        // A reserva já não existe: esquece-a e reserva outra.
+        let r = reserva();
+        let t = Roteiro::new(vec![
+            Ok((400, r#"{"message":"clip"}"#)),
+            Ok((200, &r)),
+            Ok((200, "{}")),
+            Ok((200, "true")),
+        ]);
+        let mut guardadas = Vec::new();
+        let mut g = |x: Option<&Reserva>| guardadas.push(x.is_some());
+        assert_eq!(
+            enviar(
+                &cfg(),
+                &t,
+                "tok",
+                P,
+                &clip(&[1; 100]),
+                Some(guardada),
+                &mut g
+            ),
+            Ok(())
+        );
+        assert_eq!(guardadas, vec![false, true]);
+    }
+
+    #[test]
+    fn reserva_guardada_so_se_for_do_piloto() {
+        let r = Reserva {
+            id: ID.into(),
+            caminho: format!("{P}/{ID}.mp4"),
+        };
+        assert_eq!(Reserva::ler(&r.texto(), P), Some(r));
+        assert_eq!(Reserva::ler(&format!("{ID}\noutro/{ID}.mp4"), P), None);
+        assert_eq!(Reserva::ler("lixo", P), None);
     }
 
     #[test]
     fn cheio_nao_envia_nada() {
         let t = Roteiro::new(vec![Ok((400, r#"{"code":"P0001","message":"cheio"}"#))]);
         assert_eq!(
-            enviar(&cfg(), &t, "tok", P, &clip(&[1; 100])),
+            enviar(
+                &cfg(),
+                &t,
+                "tok",
+                P,
+                &clip(&[1; 100]),
+                None,
+                &mut sem_guardar()
+            ),
             Err(FalhaClip::Cheio)
         );
         assert_eq!(t.urls.borrow().len(), 1);
@@ -272,7 +476,15 @@ mod tests {
         ] {
             let t = Roteiro::new(vec![Ok((200, &mau))]);
             assert!(matches!(
-                enviar(&cfg(), &t, "tok", P, &clip(&[1; 100])),
+                enviar(
+                    &cfg(),
+                    &t,
+                    "tok",
+                    P,
+                    &clip(&[1; 100]),
+                    None,
+                    &mut sem_guardar()
+                ),
                 Err(FalhaClip::Passageira(_))
             ));
             assert_eq!(t.urls.borrow().len(), 1, "{mau}");
@@ -282,33 +494,74 @@ mod tests {
     #[test]
     fn falhas_classificadas() {
         let r = reserva();
-        // Já estava no Storage (tentativa anterior): confirma na mesma.
         let t = Roteiro::new(vec![Ok((200, &r)), Ok((409, "")), Ok((200, "true"))]);
-        assert_eq!(enviar(&cfg(), &t, "tok", P, &clip(&[1; 100])), Ok(()));
+        assert_eq!(
+            enviar(
+                &cfg(),
+                &t,
+                "tok",
+                P,
+                &clip(&[1; 100]),
+                None,
+                &mut sem_guardar()
+            ),
+            Ok(())
+        );
         let t = Roteiro::new(vec![Ok((401, ""))]);
         assert_eq!(
-            enviar(&cfg(), &t, "tok", P, &clip(&[1; 100])),
+            enviar(
+                &cfg(),
+                &t,
+                "tok",
+                P,
+                &clip(&[1; 100]),
+                None,
+                &mut sem_guardar()
+            ),
             Err(FalhaClip::Expirada)
         );
         let t = Roteiro::new(vec![Ok((200, &r)), Err("sem rede")]);
         assert!(matches!(
-            enviar(&cfg(), &t, "tok", P, &clip(&[1; 100])),
+            enviar(
+                &cfg(),
+                &t,
+                "tok",
+                P,
+                &clip(&[1; 100]),
+                None,
+                &mut sem_guardar()
+            ),
             Err(FalhaClip::Passageira(_))
         ));
         let t = Roteiro::new(vec![Ok((200, &r)), Ok((413, ""))]);
         assert!(matches!(
-            enviar(&cfg(), &t, "tok", P, &clip(&[1; 100])),
+            enviar(
+                &cfg(),
+                &t,
+                "tok",
+                P,
+                &clip(&[1; 100]),
+                None,
+                &mut sem_guardar()
+            ),
             Err(FalhaClip::Recusada(_))
         ));
-        // Clip grande demais ou vazio: nem se pede.
         let t = Roteiro::new(vec![]);
         assert!(matches!(
-            enviar(&cfg(), &t, "tok", P, &clip(&[])),
+            enviar(&cfg(), &t, "tok", P, &clip(&[]), None, &mut sem_guardar()),
             Err(FalhaClip::Recusada(_))
         ));
         let grande = vec![0u8; MAX_CLIP + 1];
         assert!(matches!(
-            enviar(&cfg(), &t, "tok", P, &clip(&grande)),
+            enviar(
+                &cfg(),
+                &t,
+                "tok",
+                P,
+                &clip(&grande),
+                None,
+                &mut sem_guardar()
+            ),
             Err(FalhaClip::Recusada(_))
         ));
         assert!(t.urls.borrow().is_empty());

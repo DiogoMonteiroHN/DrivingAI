@@ -17,8 +17,9 @@ async function contaOuSair(lang: string) {
   return { supabase, userId: u.user.id };
 }
 
-/** Apagar um clip: primeiro o ficheiro (só o próprio, pela regra do Storage), depois a linha.
- *  Se o ficheiro não sair, a linha fica (nunca um clip a contar espaço sem se ver). */
+/** Apagar um clip: primeiro o ficheiro (só o próprio, pela regra do Storage), depois a linha
+ *  (a base de dados recusa apagar a linha enquanto o ficheiro existir). O espaço usado
+ *  conta os ficheiros, por isso só liberta quando o ficheiro sai. */
 export async function apagarClip(dados: FormData): Promise<void> {
   const lang = String(dados.get("lang") ?? "");
   if (!hasLocale(lang)) redirect("/");

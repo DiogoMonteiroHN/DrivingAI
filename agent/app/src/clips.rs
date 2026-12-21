@@ -23,7 +23,7 @@ use drivingai_clips::pasta::{self, ErroPasta, MAX_PASTA_BYTES};
 use drivingai_clips::regras::{self, Elegibilidade, Motivo, Pc};
 use drivingai_clips::{Modo, Perfil};
 
-use drivingai_cloud::clips::{ClipParaEnviar, FalhaClip};
+use drivingai_cloud::clips::{ClipParaEnviar, FalhaClip, Reserva};
 
 use crate::agent::Agent;
 use crate::conta::Conta;
@@ -209,14 +209,38 @@ pub fn iniciar(
         voltas: tx,
     });
     let c = clips.clone();
+    let (a, l) = (agent.clone(), log.clone());
     let _ = thread::Builder::new()
         .name("clips-app".into())
         .spawn(move || {
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                correr(&c, &agent, &conta, &log, rx, &dados)
+                correr(&c, &a, &l, rx, &dados)
             }));
             if r.is_err() {
-                log.warn("clips", "os clips pararam por um erro interno");
+                l.warn("clips", "os clips pararam por um erro interno");
+            }
+        });
+    // O envio para a cloud numa thread à parte: um clip grande numa ligação lenta pode
+    // demorar minutos, e a gravação tem de poder arrancar logo que o jogo abre.
+    let c = clips.clone();
+    let _ = thread::Builder::new()
+        .name("clips-envio".into())
+        .spawn(move || {
+            let mut envio = Envio::default();
+            loop {
+                thread::sleep(Duration::from_secs(5));
+                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    let ligado = c.lock().config.ligado;
+                    // Só depois da sessão (jogo parado), só com os clips ligados.
+                    let parado = agent.telemetry_age().is_none_or(|t| t > SEM_JOGO);
+                    if ligado && parado {
+                        enviar_um(&c, &conta, &log, &mut envio);
+                    }
+                }));
+                if r.is_err() {
+                    log.warn("clips", "o envio dos clips parou por um erro interno");
+                    return;
+                }
             }
         });
     clips
@@ -260,7 +284,6 @@ const MAX_LINHAS: usize = 8;
 fn correr(
     clips: &Clips,
     agent: &Agent,
-    conta: &Conta,
     log: &drivingai_diag::Log,
     rx: Receiver<Msg>,
     dados: &std::path::Path,
@@ -281,7 +304,6 @@ fn correr(
     let mut ultima_tentativa: Option<Instant> = None;
     // Quando começou cada volta, no relógio real (o da volta do jogo pára nas pausas).
     let mut linhas: VecDeque<(u8, Instant)> = VecDeque::new();
-    let mut envio = Envio::default();
     loop {
         let msg = match rx.recv_timeout(Duration::from_secs(1)) {
             Ok(m) => Some(m),
@@ -375,11 +397,6 @@ fn correr(
                 tratar(clips, log, ev);
             }
         }
-        // Envio para a cloud: só depois da sessão (jogo parado), só com os clips ligados.
-        let parado = agent.telemetry_age().is_none_or(|t| t > SEM_JOGO);
-        if config.ligado && parado && gravador.is_none() {
-            enviar_um(clips, conta, log, &mut envio);
-        }
     }
     if let Some(g) = gravador.take() {
         for ev in g.parar() {
@@ -434,16 +451,33 @@ fn enviar_um(clips: &Clips, conta: &Conta, log: &drivingai_diag::Log, envio: &mu
         duracao_ms: u32::try_from(duracao.clamp(1, 30_000)).unwrap_or(30_000),
         gravado_em: &gravado,
     };
+    // A reserva de uma tentativa anterior (para não gastar outra nem duplicar o clip).
+    let ficheiro_reserva = clips.dir.join(format!("{nome}.reserva"));
+    let guardada = std::fs::read_to_string(&ficheiro_reserva)
+        .ok()
+        .and_then(|t| Reserva::ler(&t, &piloto));
+    let mut guardar = |r: Option<&Reserva>| match r {
+        Some(r) => {
+            let _ = std::fs::write(&ficheiro_reserva, r.texto());
+        }
+        None => {
+            let _ = std::fs::remove_file(&ficheiro_reserva);
+        }
+    };
+    let https = drivingai_cloud::Https::default();
     match drivingai_cloud::clips::enviar(
         &cfg,
-        &drivingai_cloud::Https::default(),
+        &https,
         &token,
         &piloto,
         &clip,
+        guardada,
+        &mut guardar,
     ) {
         Ok(()) => {
             // Já está na cloud: sai do PC.
             let _ = pasta::apagar(&clips.dir, &nome);
+            let _ = std::fs::remove_file(&ficheiro_reserva);
             clips.lock().cloud_cheia = false;
             log.info("clips", "clip enviado para a cloud");
             envio.pausa_ate = pausa(2);
@@ -467,6 +501,10 @@ fn enviar_um(clips: &Clips, conta: &Conta, log: &drivingai_diag::Log, envio: &mu
                 format!("clip recusado pela cloud: {e} (fica no PC)"),
             );
             envio.recusados.insert(nome);
+        }
+        // Já tratadas dentro de `enviar` (não chegam aqui); por segurança, tenta mais tarde.
+        Err(FalhaClip::Reserva | FalhaClip::SemFicheiro) => {
+            envio.pausa_ate = pausa(60);
         }
     }
 }

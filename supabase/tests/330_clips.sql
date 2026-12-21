@@ -90,15 +90,36 @@ begin
 end $$;
 commit;
 
--- Grátis cheio: recusa (e não apaga nada).
+-- Grátis cheio (contam os ficheiros, mesmo sem linha): recusa e não apaga nada.
 begin;
-insert into public.clips (user_id, momento, tamanho_bytes, duracao_ms, gravado_em, estado)
-select '00000000-0000-0000-0000-0000003300a1', 'melhor-curva', 10 * 1024 * 1024, 15000, now(), 'enviado'
+insert into storage.objects (bucket_id, name, metadata)
+select 'clips', '00000000-0000-0000-0000-0000003300a1/' || gen_random_uuid() || '.mp4',
+  jsonb_build_object('size', 10 * 1024 * 1024)
 from generate_series(1, 101);
 select pg_temp.as_user('00000000-0000-0000-0000-0000003300a1');
 do $$ begin
   assert pg_temp.erro($q$select public.reservar_clip('volta-recorde', 1000, 15000, now())$q$) = 'cheio', 'grátis cheio aceitou';
-  assert (select count(*) from public.clips) = 102, 'apagou clips sozinho';
+  assert (select count(*) from public.clips) = 1, 'apagou clips sozinho';
+end $$;
+rollback;
+
+-- Apagar a linha sem apagar o ficheiro não liberta espaço nem é aceite.
+begin;
+select pg_temp.as_user('00000000-0000-0000-0000-0000003300a1');
+do $$
+declare v uuid; antes bigint;
+begin
+  select id into v from public.clips limit 1;
+  antes := (select usado_bytes from public.meu_espaco_clips());
+  assert pg_temp.erro(format('select public.apagar_clip(%L)', v)) = 'ficheiro', 'apagou a linha com o ficheiro lá';
+  assert (select usado_bytes from public.meu_espaco_clips()) = antes, 'espaço mudou';
+end $$;
+reset role;
+-- Mesmo que a linha desapareça (ex.: pelo servidor), o ficheiro continua a contar.
+delete from public.clips where user_id = '00000000-0000-0000-0000-0000003300a1';
+select pg_temp.as_user('00000000-0000-0000-0000-0000003300a1');
+do $$ begin
+  assert (select usado_bytes from public.meu_espaco_clips()) = 6543210, 'ficheiro sem linha deixou de contar';
 end $$;
 rollback;
 
@@ -158,8 +179,9 @@ rollback;
 
 -- Equipa cheia: o membro M recusa por causa do total da equipa, mesmo abaixo dos 40 GB dele.
 begin;
-insert into public.clips (user_id, momento, tamanho_bytes, duracao_ms, gravado_em, estado)
-select '00000000-0000-0000-0000-0000003300a3', 'melhor-curva', 10 * 1024 * 1024, 15000, now(), 'enviado'
+insert into storage.objects (bucket_id, name, metadata)
+select 'clips', '00000000-0000-0000-0000-0000003300a3/' || gen_random_uuid() || '.mp4',
+  jsonb_build_object('size', 10 * 1024 * 1024)
 from generate_series(1, 10240);
 select pg_temp.as_user('00000000-0000-0000-0000-0000003300a4');
 do $$ begin
@@ -167,13 +189,15 @@ do $$ begin
 end $$;
 rollback;
 
--- Apagar o próprio: a linha sai; o resto fica.
+-- Apagar o próprio: primeiro o ficheiro, depois a linha.
 begin;
 select pg_temp.as_user('00000000-0000-0000-0000-0000003300a1');
 do $$
 declare v uuid;
 begin
   select id into v from public.clips limit 1;
+  delete from storage.objects where bucket_id = 'clips';
+  assert (select usado_bytes from public.meu_espaco_clips()) = 0, 'espaço depois de apagar o ficheiro';
   assert public.apagar_clip(v), 'não apagou o próprio';
   assert (select count(*) from public.clips) = 0, 'clip ficou';
 end $$;
@@ -193,7 +217,13 @@ rollback;
 -- Reservas velhas sem ficheiro são esquecidas; envio para uma reserva velha é recusado.
 begin;
 insert into public.clips (id, user_id, momento, tamanho_bytes, duracao_ms, gravado_em, created_at) values
-  ('00000000-0000-0000-0000-0000033000c1', '00000000-0000-0000-0000-0000003300a6', 'volta-recorde', 1000, 15000, now(), now() - interval '2 hours');
+  ('00000000-0000-0000-0000-0000033000c1', '00000000-0000-0000-0000-0000003300a6', 'volta-recorde', 1000, 15000, now(), now() - interval '25 hours'),
+  ('00000000-0000-0000-0000-0000033000c2', '00000000-0000-0000-0000-0000003300a6', 'volta-recorde', 1000, 15000, now(), now() - interval '2 hours'),
+  ('00000000-0000-0000-0000-0000033000c3', '00000000-0000-0000-0000-0000003300a6', 'volta-recorde', 1000, 15000, now(), now() - interval '3 hours');
+-- c3: enviado mas a confirmação perdeu-se.
+insert into storage.objects (bucket_id, name, metadata, owner) values
+  ('clips', '00000000-0000-0000-0000-0000003300a6/00000000-0000-0000-0000-0000033000c3.mp4',
+   '{"size": 5000000}', '00000000-0000-0000-0000-0000003300a6');
 select pg_temp.as_user('00000000-0000-0000-0000-0000003300a6');
 do $$ begin
   assert pg_temp.erro($q$insert into storage.objects (bucket_id, name) values
@@ -201,5 +231,9 @@ do $$ begin
     'enviou para reserva velha';
   perform public.reservar_clip('volta-recorde', 1000, 15000, now());
   assert not exists (select 1 from public.clips where id = '00000000-0000-0000-0000-0000033000c1'), 'reserva velha ficou';
+  -- Com 2 h ainda fica (nenhum envio pode ter ficado a meio para trás).
+  assert exists (select 1 from public.clips where id = '00000000-0000-0000-0000-0000033000c2'), 'reserva de 2 h esquecida';
+  assert (select estado = 'enviado' and tamanho_bytes = 5000000 from public.clips
+          where id = '00000000-0000-0000-0000-0000033000c3'), 'reserva com ficheiro não ficou enviada';
 end $$;
 rollback;

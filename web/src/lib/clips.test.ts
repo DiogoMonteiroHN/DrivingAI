@@ -6,6 +6,7 @@ test("origem do Supabase para a CSP: só https e só a origem", () => {
   assert.equal(origemMedia("https://abc.supabase.co"), "https://abc.supabase.co");
   assert.equal(origemMedia("https://abc.supabase.co/rest/v1/"), "https://abc.supabase.co");
   assert.equal(origemMedia("http://abc.supabase.co"), null);
+  assert.equal(origemMedia("http://127.0.0.1:54321"), "http://127.0.0.1:54321");
   assert.equal(origemMedia("https://u:p@abc.supabase.co"), null);
   assert.equal(origemMedia("javascript:alert(1)"), null);
   assert.equal(origemMedia(""), null);

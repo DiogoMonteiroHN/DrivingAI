@@ -1103,7 +1103,12 @@
         "volta-recorde": "Record lap",
         "melhor-curva": "Best corner",
         "desafio-semanal": "Weekly challenge"
-      }
+      },
+      "aCaminho": "{n} clips on their way (reserved by the app; each counts as 10 MB until it arrives).",
+      "paginas": "Clip pages",
+      "anteriores": "Newer",
+      "seguintes": "Older",
+      "pagina": "Page {n} of {total}"
     }
   },
   "painel": {
