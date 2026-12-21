@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  erroDoServidor, ficheiroDoSetup, FORMATO, importavel, ladoALado, nomeDoFicheiro, TAMANHO_MAX, textoDoFicheiro, triarFicheiro, triarTexto, VERSAO,
+  ehSto, erroDoServidor, ficheiroDoSetup, FORMATO, importavel, ladoALado, nomeDoFicheiro, TAMANHO_MAX, textoDoFicheiro, triarFicheiro, triarTexto, VERSAO,
 } from "./setup-ficheiro.ts";
 
 const base = {
@@ -61,6 +61,18 @@ test("triagem: vazio, grande, UTF-8 e JSON", async () => {
   assert.deepEqual(await triarFicheiro(new Blob([])), { ok: false, erro: "vazio" });
   assert.deepEqual(await triarFicheiro(new Blob([new Uint8Array(TAMANHO_MAX + 1)])), { ok: false, erro: "grande" });
   assert.deepEqual(await triarFicheiro(new Blob(['{"x": true}'])), { ok: true, json: { x: true } });
+});
+
+test(".sto do iRacing: recusado pelo nome, antes de ler os bytes", async () => {
+  assert.equal(ehSto("baseline.sto"), true);
+  assert.equal(ehSto("Corrida Spa.STO"), true);
+  assert.equal(ehSto("setup.sto.json"), false);
+  assert.equal(ehSto("lapsmate-setup.json"), false);
+  assert.equal(ehSto(undefined), false);
+  // Mesmo com conteúdo JSON válido ou vazio: a mensagem é a do .sto.
+  assert.deepEqual(await triarFicheiro(new File(['{"x": true}'], "baseline.sto")), { ok: false, erro: "sto" });
+  assert.deepEqual(await triarFicheiro(new File([], "vazio.sto")), { ok: false, erro: "sto" });
+  assert.deepEqual(await triarFicheiro(new File(['{"x": true}'], "setup.json")), { ok: true, json: { x: true } });
 });
 
 test("lado a lado: as chaves de A, depois as que só B tem, e as diferenças", () => {

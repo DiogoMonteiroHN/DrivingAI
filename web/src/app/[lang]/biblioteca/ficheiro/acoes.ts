@@ -6,7 +6,7 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { lerTipo } from "@/lib/biblioteca";
 import { exigirConta } from "@/lib/conta";
 import { rotuloPista } from "@/lib/pistas";
-import { erroDoServidor, ficheiroDoSetup, TAMANHO_MAX, textoDoFicheiro, triarFicheiro, triarTexto } from "@/lib/setup-ficheiro";
+import { ehSto, erroDoServidor, ficheiroDoSetup, TAMANHO_MAX, textoDoFicheiro, triarFicheiro, triarTexto } from "@/lib/setup-ficheiro";
 
 // Setups em ficheiro .json (2.8): importar um ficheiro para comparar ou partilhar. Um ficheiro
 // vem de fora: aqui só se faz a triagem (tamanho, UTF-8, JSON); quem confere tudo e recusa o
@@ -29,7 +29,7 @@ export type Lido = {
   texto: string;
 };
 
-export type ErroFicheiro = "vazio" | "grande" | "json" | "formato" | "jogo" | "regras" | "limite" | "erro";
+export type ErroFicheiro = "vazio" | "grande" | "json" | "sto" | "formato" | "jogo" | "regras" | "limite" | "erro";
 
 export type EstadoImportar =
   | { estado: "inicio" }
@@ -85,8 +85,9 @@ export async function importarFicheiros(_antes: EstadoImportar, dados: FormData)
   if (!ta.ok) return { estado: "erro", qual: "a", erro: ta.erro };
   const ra = await lerUm(conta.supabase, ta.json, nomeSeguro(fa), lang);
   if (!ra.ok) return { estado: "erro", qual: "a", erro: ra.erro };
-  // Segundo ficheiro: só se foi escolhido (um campo vazio chega como ficheiro de 0 bytes).
-  if (fb && typeof fb === "object" && "size" in fb && (fb as Blob).size > 0) {
+  // Segundo ficheiro: só se foi escolhido (um campo vazio chega como ficheiro de 0 bytes; um
+  // .sto, mesmo vazio, dá a mensagem própria).
+  if (fb && typeof fb === "object" && "size" in fb && ((fb as Blob).size > 0 || ("name" in fb && ehSto(fb.name)))) {
     const tb = await triarFicheiro(fb);
     if (!tb.ok) return { estado: "erro", qual: "b", erro: tb.erro };
     const rb = await lerUm(conta.supabase, tb.json, nomeSeguro(fb), lang);

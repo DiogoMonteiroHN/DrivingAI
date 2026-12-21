@@ -9,7 +9,8 @@ import { supabaseServidor } from "@/lib/supabase";
 import { Importar, type Base } from "./importar";
 
 // Setups em ficheiro .json (2.8): importar para comparar ou partilhar. O F1 25 não lê
-// ficheiros de setup externos: a página di-lo logo no início.
+// ficheiros de setup externos: a página di-lo logo no início. Os .sto do iRacing não se
+// leem (formato do iRacing, sem documentação pública): a página avisa e o servidor recusa-os.
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/biblioteca/ficheiro">): Promise<Metadata> {
   const { lang } = await params;
@@ -18,7 +19,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/biblioteca
   return { title: d.biblioteca.ficheiro.titulo };
 }
 
-const ERROS = ["vazio", "grande", "json", "formato", "jogo", "regras", "limite", "erro"] as const;
+const ERROS = ["vazio", "grande", "json", "sto", "formato", "jogo", "regras", "limite", "erro"] as const;
 
 export default async function FicheiroSetup({ params, searchParams }: PageProps<"/[lang]/biblioteca/ficheiro">) {
   const { lang } = await params;
@@ -54,6 +55,7 @@ export default async function FicheiroSetup({ params, searchParams }: PageProps<
       <h1 className="font-titulo text-4xl font-bold">{t.titulo}</h1>
       <p className="text-lg text-texto-2">{t.intro}</p>
       <p role="note" className="border-l-4 border-cobre p-3">{t.avisoJogo}</p>
+      <p role="note" className="border-l-4 border-cobre p-3">{t.avisoIracing}</p>
       <section id="importar" aria-labelledby="importar-titulo" className="flex flex-col gap-3 rounded-cartao border border-linha bg-superficie p-5 shadow-cartao">
         <h2 id="importar-titulo" className="font-titulo text-2xl font-bold">{t.importarTitulo}</h2>
         <p className="text-texto-2">{t.soF1}</p>
