@@ -553,6 +553,7 @@ fn other_buttons_and_another_action_do_nothing() {
         corner: None,
         text: "olá".into(),
         conversa: false,
+        topic: None,
     });
     assert!(p.set_talk_action(2));
     assert!(!p.set_talk_action(13));
@@ -710,6 +711,7 @@ fn the_newest_button_events_are_kept() {
         corner: None,
         text: "olá".into(),
         conversa: false,
+        topic: None,
     });
     let mut t = 0;
     for _ in 0..70 {
@@ -1742,4 +1744,36 @@ fn wear_and_fuel_are_learned_only_in_practice_and_qualifying() {
     let t = p.track_id.expect("pista");
     assert_eq!(p.desgaste.rate(t, 17), None);
     assert_eq!(p.desgaste.fuel_rate(t), None);
+}
+
+#[test]
+fn cuts_and_repeats_are_learned_by_topic() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    // "Começa a chover." (tema segurança): dito, e o piloto corta-o a meio.
+    p.on_datagram(&session_with(1, 0, &[]), 0);
+    let said = p.on_datagram(&session_with(3, 0, &[]), 1_000);
+    assert!(!said.is_empty());
+    p.set_speech_duration(1_000, Duration::from_secs(5));
+    p.on_datagram(&buttons_event(ACTION1), 1_100);
+    p.on_datagram(&buttons_event(ACTION1), 1_600);
+    p.on_datagram(&buttons_event(0), 1_700);
+    assert!(
+        p.usage().to_text().contains("seguranca 1 1 0"),
+        "{}",
+        p.usage().to_text()
+    );
+    // Segurança nunca se propõe calar.
+    assert!(p.suggestions().is_empty());
+    // Toque curto: repete a última; conta como repetição do mesmo tema.
+    p.on_datagram(&buttons_event(ACTION1), 10_000);
+    p.on_datagram(&buttons_event(0), 10_100);
+    p.on_datagram(&session_with(3, 0, &[]), 10_200);
+    assert!(
+        p.usage().to_text().contains("seguranca 1 1 1"),
+        "{}",
+        p.usage().to_text()
+    );
+    // Esquecer.
+    p.forget_usage();
+    assert_eq!(p.usage().to_text(), "v1\n");
 }

@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use drivingai_core::{Lap, Sample};
 use drivingai_engineer::conditions::{Aviso, Condicoes, Previsao};
+use drivingai_engineer::learn::{Suggestion, UsageLog};
 use drivingai_engineer::spotter::{CarLap, CarPose, SpotCall, Spotter};
 use drivingai_engineer::steward::{Counters, Steward, StewardCall};
 use drivingai_engineer::{
@@ -48,6 +49,10 @@ pub struct Pipeline {
     corrida_formacao: bool,
     /// Limites de pista e penalizações do jogo (passo 3.5).
     steward: Steward,
+    /// O que o engenheiro aprende com o uso (passo 3.7): cortes e repetições por tema.
+    usage: UsageLog,
+    /// Tema do que está a ser dito agora (para contar um corte).
+    speaking_topic: Option<Topic>,
     arbiter: Arbiter,
     prefs: DriverPrefs,
     hub: Arc<LiveHub>,
@@ -269,6 +274,8 @@ struct Said {
     text: String,
     /// Dito pela voz da conversa (o resumo), não pela de pista: o "repete" diz-se igual.
     conversa: bool,
+    /// Tema da frase, para aprender com o uso (não há nas respostas do próprio engenheiro).
+    topic: Option<Topic>,
 }
 
 /// Máximo de frases guardadas na transcrição de uma sessão.
@@ -295,6 +302,8 @@ impl Pipeline {
             spot_laps: Vec::new(),
             corrida_formacao: false,
             steward: Steward::new(),
+            usage: UsageLog::new(),
+            speaking_topic: None,
             arbiter: Arbiter::new(),
             prefs,
             hub,
@@ -886,6 +895,14 @@ impl Pipeline {
         ) {
             let (Decision::Say(m) | Decision::Interrupt(m)) = &dec;
             let text = m.text.clone();
+            // Aprender com o uso: o que o engenheiro diz, por tema (a repetição pedida e as
+            // respostas dele próprio não contam).
+            let learn_topic =
+                (m.from != Specialist::Engineer && m.key != "repeat").then_some(m.topic);
+            if let Some(t) = learn_topic {
+                self.usage.said(t);
+            }
+            self.speaking_topic = learn_topic;
             let corner = m.key.strip_prefix("corner.").and_then(|n| n.parse().ok());
             self.speaking_until_ms = now_ms + MS_PER_CHAR * text.chars().count() as u64;
             if self.said.len() >= MAX_SAID {
@@ -897,6 +914,7 @@ impl Pipeline {
                 corner,
                 text: text.clone(),
                 conversa: false,
+                topic: learn_topic,
             });
             self.radio = text;
             out.push(dec);
@@ -914,6 +932,36 @@ impl Pipeline {
             self.plano_a_falar = false;
         }
         out
+    }
+
+    /// O que o engenheiro aprendeu com o uso (para guardar no PC).
+    pub fn usage(&self) -> &UsageLog {
+        &self.usage
+    }
+
+    /// Repõe o que estava guardado no PC (ao abrir a app).
+    pub fn set_usage(&mut self, log: UsageLog) {
+        self.usage = log;
+    }
+
+    /// Propostas ao piloto (aprender com o uso): nunca segurança nem limites de pista.
+    pub fn suggestions(&self) -> Vec<Suggestion> {
+        self.usage.suggestions(&self.prefs)
+    }
+
+    /// O piloto aceitou uma proposta: muda as preferências. `false` se já não vale.
+    pub fn accept_suggestion(&mut self, s: Suggestion) -> bool {
+        self.usage.accept(s, &mut self.prefs)
+    }
+
+    /// O piloto recusou: não volta a ser proposta.
+    pub fn decline_suggestion(&mut self, s: Suggestion) {
+        self.usage.decline(s);
+    }
+
+    /// Esquecer tudo o que aprendeu.
+    pub fn forget_usage(&mut self) {
+        self.usage.forget();
     }
 
     /// Entrega ao árbitro o que o spotter tem a dizer (segurança: não se silencia).
@@ -1056,6 +1104,10 @@ impl Pipeline {
                 // exceto um aviso crítico, que acaba de ser dito.
                 let critical = self.arbiter.current_priority() == Some(Priority::Critical);
                 if self.speaking_until_ms != 0 && !critical {
+                    // Cortou a frase a meio: conta para aprender com o uso.
+                    if let Some(t) = self.speaking_topic.take() {
+                        self.usage.cut(t);
+                    }
                     self.arbiter.finished_speaking(now_ms);
                     self.speaking_until_ms = 0;
                 }
@@ -1069,6 +1121,9 @@ impl Pipeline {
                     // Nada para repetir (sessão nova ou tudo desfeito por um flashback).
                     return;
                 };
+                if let Some(t) = last.topic {
+                    self.usage.repeated(t);
+                }
                 if last.conversa {
                     self.repetir_conversa = Some(last.text.clone());
                 } else {
@@ -1139,6 +1194,7 @@ impl Pipeline {
                 corner: None,
                 text: r.join(" "),
                 conversa: true,
+                topic: None,
             });
         }
         r

@@ -131,10 +131,17 @@ struct Inner {
     prefs_checked: Instant,
     /// Último erro ao guardar (para não o repetir no registo a cada 2 s).
     prefs_error: Option<String>,
+    /// O que o engenheiro aprendeu com o uso (passo 3.7) e o que está no disco.
+    usage_saved: String,
 }
 
 /// De quanto em quanto tempo se vê se as preferências mudaram (pedidos por voz incluídos).
 const PREFS_CHECK: Duration = Duration::from_secs(2);
+
+/// Ficheiro do que o engenheiro aprendeu com o uso, na pasta das preferências.
+fn usage_file(prefs_file: &std::path::Path) -> PathBuf {
+    prefs_file.with_file_name("aprendizagem.txt")
+}
 
 /// Escreve num `.tmp` e troca (um corte de luz nunca deixa o ficheiro a meio).
 fn write_atomic(path: &std::path::Path, text: &str) -> std::io::Result<()> {
@@ -261,6 +268,20 @@ impl Agent {
             })
             .unwrap_or_default();
         let prefs = DriverPrefs::from_text(&prefs_saved);
+        // O que o engenheiro aprendeu com o uso (ao lado das preferências; estragado: zero).
+        let usage_saved = prefs_file
+            .as_ref()
+            .and_then(|f| {
+                use std::io::Read;
+                let mut b = Vec::new();
+                std::fs::File::open(usage_file(f))
+                    .ok()?
+                    .take(32_768)
+                    .read_to_end(&mut b)
+                    .ok()?;
+                Some(String::from_utf8_lossy(&b).into_owned())
+            })
+            .unwrap_or_default();
         // O que conta como "guardado" é a forma normalizada: sem ficheiro (PC novo) ou com
         // um antigo, nada se escreve nem se envia para a conta até o piloto mudar algo
         // (senão o padrão deste PC apagava as preferências da conta).
@@ -290,6 +311,7 @@ impl Agent {
                 pipe: {
                     let mut p = Pipeline::new(hub, prefs, drivingai_live::DEFAULT_LIVE_HZ);
                     p.set_language(lingua, traduzir);
+                    p.set_usage(drivingai_engineer::learn::UsageLog::from_text(&usage_saved));
                     p
                 },
                 last_packet: None,
@@ -306,6 +328,7 @@ impl Agent {
                 prefs_saved,
                 prefs_checked: Instant::now(),
                 prefs_error: None,
+                usage_saved,
             }),
             log,
             speaker,
@@ -420,15 +443,16 @@ impl Agent {
             let got = socket.recv_from(&mut buf);
             // Preferências (também com o jogo a enviar 60 pacotes/s): compara com o lock,
             // escreve sem ele.
-            let pending = {
+            let (pending, usage) = {
                 let mut s = self.lock();
                 if s.prefs_checked.elapsed() >= PREFS_CHECK {
-                    Self::prefs_to_save(&mut s)
+                    (Self::prefs_to_save(&mut s), Self::usage_to_save(&mut s))
                 } else {
-                    None
+                    (None, None)
                 }
             };
             self.write_prefs(pending);
+            self.write_usage(usage);
             let mut s = self.lock();
             let now_ms = s.started.elapsed().as_millis() as u64;
             match got {
@@ -882,6 +906,66 @@ impl Agent {
 
     /// O que há para escrever, se as preferências mudaram desde a última vez (janela ou
     /// pedido por voz). Só compara: a escrita no disco faz-se fora do lock.
+    /// O que o engenheiro aprendeu, se mudou desde a última escrita (escreve-se fora do
+    /// lock, como as preferências; um erro só fica no registo).
+    fn usage_to_save(s: &mut Inner) -> Option<(PathBuf, String)> {
+        let text = s.pipe.usage().to_text();
+        if text == s.usage_saved {
+            return None;
+        }
+        let f = usage_file(s.prefs_file.as_ref()?);
+        s.usage_saved = text.clone();
+        Some((f, text))
+    }
+
+    fn write_usage(&self, pending: Option<(PathBuf, String)>) {
+        if let Some((f, t)) = pending
+            && let Err(e) = write_atomic(&f, &t)
+        {
+            self.log.warn("aprendizagem", format!("não guardada: {e}"));
+        }
+    }
+
+    /// Propostas do que o engenheiro aprendeu com o uso (ids estáveis, para a janela).
+    pub fn suggestions(&self) -> Vec<String> {
+        self.lock()
+            .pipe
+            .suggestions()
+            .into_iter()
+            .map(|s| s.id())
+            .collect()
+    }
+
+    /// O piloto aceitou (`true`) ou recusou uma proposta. Guarda já.
+    pub fn answer_suggestion(&self, id: &str, accept: bool) -> bool {
+        let Some(sug) = drivingai_engineer::learn::Suggestion::from_id(id) else {
+            return false;
+        };
+        let (prefs, usage, ok) = {
+            let mut s = self.lock();
+            let ok = if accept {
+                s.pipe.accept_suggestion(sug)
+            } else {
+                s.pipe.decline_suggestion(sug);
+                true
+            };
+            (Self::prefs_to_save(&mut s), Self::usage_to_save(&mut s), ok)
+        };
+        self.write_prefs(prefs);
+        self.write_usage(usage);
+        ok
+    }
+
+    /// Esquecer tudo o que aprendeu. Guarda já.
+    pub fn forget_usage(&self) {
+        let usage = {
+            let mut s = self.lock();
+            s.pipe.forget_usage();
+            Self::usage_to_save(&mut s)
+        };
+        self.write_usage(usage);
+    }
+
     fn prefs_to_save(s: &mut Inner) -> Option<(PathBuf, String)> {
         s.prefs_checked = Instant::now();
         let text = s.pipe.prefs_mut().to_text();
@@ -989,8 +1073,12 @@ impl Agent {
 
     /// Guarda já, se mudaram (ao sair da app).
     pub fn save_prefs_now(&self) {
-        let pending = Self::prefs_to_save(&mut self.lock());
+        let (pending, usage) = {
+            let mut s = self.lock();
+            (Self::prefs_to_save(&mut s), Self::usage_to_save(&mut s))
+        };
         self.write_prefs(pending);
+        self.write_usage(usage);
     }
 
     /// Pontos da verificação do PC sobre a voz: (título, estado, detalhe, o que fazer).

@@ -56,6 +56,25 @@
 | `problema.pergunta` | O que aconteceu? | O que aconteceu? | ¿Qué ha pasado? | What happened? |
 | `problema.enviar` | Enviar relatório | Enviar relatório | Enviar informe | Send report |
 | `problema.aviso` | Vai com os registos dos últimos minutos. Os e-mails e os nomes nas pastas do PC são apagados; não escrevas dados pessoais (nome, telefone, morada). | Vai com os registros dos últimos minutos. Os e-mails e os nomes nas pastas do PC são apagados; não escreva dados pessoais (nome, telefone, endereço). | Se envía con los registros de los últimos minutos. Los correos y los nombres que aparecen en las rutas de las carpetas del PC se borran; no escribas datos personales (nombre, teléfono, dirección). | It includes the logs from the last few minutes. Emails and names in the PC's folders are removed; don't write personal details (name, phone, address). |
+| `aprender.titulo` | O que o engenheiro aprendeu | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `aprender.vazio` | Ainda nada para propor. O engenheiro repara no que cortas com o botão do volante e no que pedes para repetir, e propõe mudanças aqui; nunca muda nada sozinho. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `aprender.calar` | Cortaste muitas vezes as mensagens sobre {tema}. Queres que deixe de falar disso? | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `aprender.devagar` | Pedes muitas vezes para repetir. Queres que fale mais devagar? | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `aprender.sim` | Sim | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `aprender.nao` | Não, obrigado | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `aprender.esquecer` | Esquecer o que aprendeu | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `aprender.esquecido` | Esquecido. O engenheiro começa a aprender de novo. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `aprender.jaNaoVale` | Essa proposta já não vale. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `aprender.nota` | Bandeiras, segurança e limites de pista nunca se desligam. Fica guardado só neste PC. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `tema.travagem` | travagem | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `tema.velocidadeCurva` | velocidade em curva | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `tema.acelerador` | acelerador | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `tema.mudancas` | mudanças | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `tema.energia` | energia | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `tema.pneus` | pneus | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `tema.combustivel` | combustível | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `tema.diferencas` | diferenças para os outros | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `tema.cansaco` | cansaço | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
 
 ## Modos de condução (`agent/crates/engineer/src/prefs.rs` → `label`; `agent/app/src/agent.rs` → `mode_help`)
 
