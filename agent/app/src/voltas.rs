@@ -291,10 +291,8 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
             );
         }
         // Contagens da licença até agora: a última volta da sessão traz o resumo final.
-        // Só no F1 25: nos outros jogos a licença ainda não se conta (ver o pipeline).
-        if v.game == drivingai_pipeline::Game::F1_25
-            && let Err(e) = voltas::guardar_resumo(&pasta, &resumo_sessao(&v.licenca))
-        {
+        // Nos três jogos (o iRacing e o ACC traduzem os incidentes para os eventos do F1).
+        if let Err(e) = voltas::guardar_resumo(&pasta, &resumo_sessao(&v.licenca)) {
             log.warn("voltas", format!("resumo da sessão não guardado: {e}"));
         }
     }

@@ -1,0 +1,18 @@
+# GP do Catar 2026 (Lusail). Só factos resumidos por nós + link para a FIA.
+categoria: f1
+ano: 2026
+pista: lusail
+nome: "Lusail (Catar)"
+jogos:
+  f1-25: { track_id: 32 }
+fontes:
+  - titulo: "Race Director's Competition Notes (GP do Catar 2026)"
+    versao: "V3"
+    data: "2026-11-29"
+    url: "https://www.fia.com/system/files/decision-document/2026_qatar_grand_prix_-_race_directors_competition_notes_v3.pdf"
+limites_pista:
+  - curva: 16
+    onde: []
+    consequencia: apaga_volta_e_seguinte
+    texto: "Na T16, sair dos limites apaga essa volta e a seguinte."
+    confirmado: true

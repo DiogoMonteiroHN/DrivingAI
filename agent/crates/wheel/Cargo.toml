@@ -1,0 +1,26 @@
+[package]
+name = "drivingai-wheel"
+description = "Botão do volante para falar nos jogos sem UDP Action (iRacing, ACC): lê os botões do volante pela API oficial de HID do Windows, só leitura e partilhada (o jogo continua a recebê-los). Nunca lê a memória do jogo."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+
+# Windows.Devices.HumanInterfaceDevice (WinRT): abrir o volante só para leitura e receber os
+# relatórios de entrada com os botões já interpretados pelo Windows. APIs seguras: sem
+# `unsafe` no nosso código.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = [
+    "Devices_Enumeration",
+    "Devices_HumanInterfaceDevice",
+    "Foundation",
+    "Foundation_Collections",
+    "Storage",
+] }

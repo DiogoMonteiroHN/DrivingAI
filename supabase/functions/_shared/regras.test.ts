@@ -296,11 +296,42 @@ test("pistas: Abu Dhabi pelo id do jogo, com a T16 e as boxes da categoria", () 
   // O valor por defeito da categoria não conta como confirmado para a pista.
   assert.deepEqual(p.boxes_kmh, { valor: 80, confirmado: false, da_pista: false });
   const mon = regrasDaPista("f1", 2026, "f1-25", 5)!;
-  // Mónaco: lido nas notas da FIA, mas sem o link do PDF: por confirmar.
-  assert.deepEqual(mon.boxes_kmh, { valor: 60, confirmado: false, da_pista: true });
-  assert.equal(regrasDaPista("f1", 2026, "f1-25", 10), null);
+  // Mónaco: as notas da FIA (V3, nota 16) mudam o B1.6.3a para 60 km/h.
+  assert.deepEqual(mon.boxes_kmh, { valor: 60, confirmado: true, da_pista: true });
+  // Sakhir: não houve GP em Sakhir em 2026 (o GP do Barém foi na Malásia): só regras gerais.
+  assert.equal(regrasDaPista("f1", 2026, "f1-25", 3), null);
   assert.equal(regrasDaPista("f1", 2026, "iracing", 14), null);
   assert.equal(regrasDaPista("f1", 2026, "f1-25", 1.5), null);
+});
+
+test("pistas: o calendário de 2026 que existe no F1 25", () => {
+  const ids = Object.values(REGRAS.pistas)
+    .filter((p) => p.categoria === "f1" && p.ano === 2026)
+    .map((p) => p.jogos["f1-25"]?.track_id)
+    .sort((a, b) => a - b);
+  // 22 GP de 2026 no F1 25 (ids da EA). Sem GP em 2026: Sakhir (3), Imola (27), Jeddah (29) e
+  // os traçados invertidos (39–41).
+  assert.deepEqual(ids, [0, 2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 26, 30, 31, 32, 42]);
+  // Fins de semana Sprint de 2026: China, Miami, Canadá, Grã-Bretanha, Países Baixos e Singapura.
+  const sprint = Object.values(REGRAS.pistas)
+    .filter((p) => p.fim_de_semana?.formato === "sprint")
+    .map((p) => p.jogos["f1-25"].track_id)
+    .sort((a, b) => a - b);
+  assert.deepEqual(sprint, [2, 6, 7, 12, 26, 30]);
+});
+
+test("pistas: limites só em algumas sessões (LTCS) e curva inteira", () => {
+  const can = regrasDaPista("f1", 2026, "f1-25", 6)!;
+  assert.deepEqual(can.fim_de_semana, { formato: "sprint", confirmado: true });
+  assert.deepEqual(can.limites_pista?.map((l) => l.curva), [13, 14]);
+  for (const l of can.limites_pista ?? []) {
+    assert.deepEqual(l.sessoes, ["treino", "qualificacao_sprint", "qualificacao"]);
+    assert.deepEqual(l.onde, []);
+  }
+  // Sem `sessoes`: vale em todas (ex.: Abu Dhabi).
+  assert.equal(regrasDaPista("f1", 2026, "f1-25", 14)!.limites_pista?.[0].sessoes, undefined);
+  // Fim de semana normal: sem `fim_de_semana`.
+  assert.equal(regrasDaPista("f1", 2026, "f1-25", 13)!.fim_de_semana, undefined);
 });
 
 test("pistas: todas com fontes https e ids de jogo únicos", () => {

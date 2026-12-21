@@ -201,6 +201,15 @@
 - **Por verificar:** o `amr` real (como no Apagar a conta); `createSignedUrls` com o Storage real; o tempo de uma exportação grande no Supabase (limite por instrução); as páginas com sessão no browser. Os limites da `corrigir-morada` ficam em memória por instância (como o registo).
 - **Mudar o nome público** liberta o antigo para outro piloto e muda o endereço da página pública (a página avisa); não há limite de mudanças.
 
+## 3.1 mais pistas (Conta A, 21/12; ramo `passo/3.1-mais-pistas`)
+- `rules/f1/2026/` passa de 3 para 22 pistas: os GP de 2026 que existem no F1 25, cada um com as
+  Race Director's Competition Notes da FIA (última versão) como fonte. Mónaco e Áustria ficaram
+  confirmados com o link do PDF. Lista e o que não entrou: `docs/pesquisa/documentos-fia-por-gp.md` §7.
+- Formato novo (opcional): `fim_de_semana: {formato: sprint}` e `limites_pista[].sessoes` ("During
+  any LTCS" = treinos e qualificações); `onde: []` = a nota não diz onde na curva.
+- Só regras gerais (não houve GP lá em 2026): Sakhir (o GP do Barém foi na Malásia), Jeddah, Imola
+  e os traçados invertidos. Falta: a distância de cada curva no jogo (`game_mapping`).
+
 ## Feito (no `main`)
 1. Passo 1 — esqueleto e verificações em Windows (#1)
 2. Passo 2 — leitura da telemetria UDP do F1 25 / 2026 Season Pack (#2)
@@ -248,7 +257,7 @@
 - **5.1 iRacing — no `main` (#229).** Crate `agent/crates/telemetry-iracing` (memória partilhada oficial do iRacing SDK) e `agent/crates/shm` (abre a memória só para leitura, com o `winsafe`, sem `unsafe`).
   - **Decisão de arquitetura (tomada sem o Diogo, por ser a mais conservadora):** cada jogo novo traduz os dados para os mesmos `Packet` do `telemetry-f1`; o pipeline ganhou só `on_packet` e a `Source` (jogo, pista, carro). Voltas, microssetores, regras e voz não se duplicam. Explicado na skill `telemetria-iracing-acc`.
   - **Decisões conservadoras registadas aqui:**
-    - no iRacing a licença do piloto não se conta (não há ainda os eventos de contacto/penalização; zeros diriam "sessão limpa");
+    - ~~no iRacing a licença do piloto não se conta~~ — **conta desde o ramo `passo/5.x-botao-licenca` (21/12):** incidentes do piloto e bandeiras preta/desclassificação (regras na skill `telemetria-iracing-acc`; a confirmar no jogo);
     - os desafios por pista continuam só no F1 25;
     - a pista e o carro vão para a cloud como `pista:<TrackID>` e `carro:<CarID>`;
     - o `ano_regras` do iRacing é o ano em curso;
@@ -260,7 +269,7 @@
     - a chuva (`TrackWetness`);
     - o reboque para as boxes;
     - o resumo no fim da sessão (`CoolDown`).
-  - **Não há no iRacing ao vivo:** mapa da pista (sem posição no mundo), setups, botão para falar (precisa de ler o volante: por fazer).
+  - **Não há no iRacing ao vivo:** mapa da pista (sem posição no mundo), setups. **Botão para falar:** lido do volante pelo HID do Windows (crate `agent/crates/wheel`, ramo `passo/5.x-botao-licenca`, 21/12; a confirmar no PC).
   - Textos novos da verificação do PC em `docs/localizacao/textos-app.md`, em PT-PT, "por traduzir" (Conta B).
 - **5.2 ACC — no `main` (#243; número da migração corrigido no #270).** Crate `agent/crates/telemetry-acc`: lê as três páginas da memória partilhada oficial da Kunos e traduz para os mesmos pacotes do F1, como o iRacing.
   - **Há mapa da pista**, porque o ACC dá a posição do carro.
@@ -268,7 +277,7 @@
     - Sem ela, as voltas do ACC são recusadas pela base de dados ao chegar à cloud.
     - Não a apliquei: mexe em produção e não foi pedido explicitamente.
   - **Decisões conservadoras registadas aqui:**
-    - a licença não se conta;
+    - ~~a licença não se conta~~ — **conta desde o ramo `passo/5.x-botao-licenca` (21/12):** dano novo = contacto (também contra o muro), penalizações do jogo, voltas apagadas pelo jogo, adversários (regras na skill; a confirmar no jogo);
     - `sessionTimeLeft` não se usa (a unidade não está confirmada);
     - um Assetto Corsa original (mesmos nomes de memória, outra estrutura) é tratado como "ACC fechado" ou "versão desconhecida", nunca lido como ACC;
     - com o iRacing e o ACC abertos ao mesmo tempo, só o primeiro alimenta o engenheiro;
@@ -283,7 +292,7 @@
     - o `status` ao sair para o menu;
     - o `packetId` em pausa;
     - o tamanho com que o ACC cria as páginas.
-  - **Não há na memória do ACC:** Safety Car, semáforos, setups, botão para falar. A Broadcasting API (UDP, outros carros) ainda não é usada.
+  - **Não há na memória do ACC:** Safety Car, semáforos, setups. O botão para falar lê-se do volante (como no iRacing). A Broadcasting API (UDP, outros carros) ainda não é usada.
   - **Risco conhecido:** sem o ACC aberto, a página `static` é criada e largada de 2 em 2 s. Se o ACC arrancar nesse microssegundo, fica com a nossa (criada como ele a cria, com o mesmo tamanho).
   - Textos novos da verificação do PC: em `docs/localizacao/textos-app.md`, "Ainda por traduzir" (o gerador só aceita linhas com as 4 línguas).
 - **5.4 Mapa real das pistas — no `main` (#256; traçados no #396).** Decisões tomadas pelo Claude (o PLANO não as cobria; a mais conservadora; o Diogo pode mudar):

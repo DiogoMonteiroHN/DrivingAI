@@ -1,0 +1,25 @@
+# GP da Bélgica 2026 (Spa-Francorchamps). Só factos resumidos por nós + link para a FIA.
+categoria: f1
+ano: 2026
+pista: spa_francorchamps
+nome: "Spa-Francorchamps (Bélgica)"
+jogos:
+  f1-25: { track_id: 10 }
+fontes:
+  - titulo: "Race Director's Competition Notes (GP da Bélgica 2026)"
+    data: "2026-07-16"
+    url: "https://www.fia.com/system/files/decision-document/2026_belgian_grand_prix_-_race_directors_competition_notes.pdf"
+limites_pista:
+  - curva: 19
+    onde: [saida]
+    consequencia: apaga_volta_e_seguinte
+    # A nota diz "may be invalidated": os comissários podem apagar.
+    texto: "Na saída da T19, sair dos limites pode apagar essa volta e a seguinte."
+    confirmado: true
+alteracoes_circuito:
+  - texto: "Ápice da T5: a relva com betão atrás da zebra passou a asfalto."
+    curvas: [5]
+    confirmado: true
+  - texto: "Início da zebra do ápice da T19 mais suave."
+    curvas: [19]
+    confirmado: true

@@ -1,0 +1,24 @@
+# GP do Azerbaijão 2026 (Baku). Só factos resumidos por nós + link para a FIA.
+# Sem regra de limites de pista por curva: herda as regras gerais (rules/f1/2026.yaml, B1.8.6).
+categoria: f1
+ano: 2026
+pista: baku
+nome: "Baku (Azerbaijão)"
+jogos:
+  f1-25: { track_id: 20 }
+fontes:
+  - titulo: "Race Director's Competition Notes (GP do Azerbaijão 2026)"
+    versao: "V3"
+    data: "2026-09-26"
+    url: "https://www.fia.com/system/files/decision-document/2026_azerbaijan_grand_prix_-_race_directors_competition_notes_v3.pdf"
+alteracoes_circuito:
+  - texto: "Tiradas as zebras pintadas nos ápices."
+    confirmado: true
+  - texto: "Tiradas zebras pintadas (a nota não diz em que curvas)."
+    confirmado: true
+  - texto: "Linha branca realinhada na saída da T1, lado direito."
+    curvas: [1]
+    confirmado: true
+  - texto: "Linha branca mais larga no ápice da T15."
+    curvas: [15]
+    confirmado: true

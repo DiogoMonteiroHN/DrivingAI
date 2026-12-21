@@ -7,6 +7,8 @@ import { rotuloPista } from "@/lib/pistas";
 import { supabaseServidor } from "@/lib/supabase";
 import { tempoVolta } from "@/lib/tempos";
 import { avaliarSetup, retirarAvaliacao, retirarSetup } from "../acoes";
+import { ficheiroDoSetup } from "@/lib/setup-ficheiro";
+import { BotaoDescarregar } from "../descarregar";
 import { BotaoCopiar } from "./copiar";
 
 // Um setup da biblioteca (página pública): valores, tempo e avaliação. O autor só pelo nome
@@ -15,7 +17,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // Vem de `setup_publico`: sem o id da conta do autor nem o da volta; `meu` diz se é de quem vê.
 type Setup = {
-  id: string; autor: string | null; meu: boolean; pista: string; condicao: string; temperatura_pista: number | null; tipo: string;
+  id: string; autor: string | null; meu: boolean; jogo?: string; carro?: string; pista: string; condicao: string; temperatura_pista: number | null; tipo: string;
   valores: unknown; tempo_ms: number | null; avaliacao_media: number | string; avaliacoes: number; copias: number;
   /** Só com a migração 20261220022000. */
   temperatura_origem?: string | null; autor_licenca?: string | null;
@@ -79,6 +81,12 @@ export default async function SetupBiblioteca({ params, searchParams }: PageProp
   }
   const condicoes = d.conta.progresso.condicoes as Record<string, string>;
   const nomes = t.nomesValores as Record<string, string>;
+  // O ficheiro .json (2.8): só com o jogo e o carro (vêm de `setup_publico`).
+  const ficheiro = s.jogo && s.carro
+    ? ficheiroDoSetup({ jogo: s.jogo, carro: s.carro, pista: s.pista, condicao: s.condicao, tipo: s.tipo,
+        temperatura_pista: s.temperatura_pista, valores: s.valores })
+    : null;
+  const tf = t.ficheiro;
   const num = (v: number | boolean) => (typeof v === "boolean" ? (v ? "✓" : "—") : String(v).replace(".", sep));
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 p-6">
@@ -127,6 +135,12 @@ export default async function SetupBiblioteca({ params, searchParams }: PageProp
             ))}
           </tbody>
         </table>
+      </section>
+      <section aria-labelledby="em-ficheiro" className="flex flex-col gap-3 rounded-cartao border border-linha bg-superficie p-5 shadow-cartao">
+        <h2 id="em-ficheiro" className="font-titulo text-2xl font-bold">{tf.setupTitulo}</h2>
+        <p className="text-texto-2">{tf.avisoJogo}</p>
+        {ficheiro && <BotaoDescarregar ficheiro={ficheiro} extra={autor} t={tf} />}
+        <Link href={`/${lang}/biblioteca/ficheiro?com=${s.id}`} className="w-fit underline">{tf.compararComFicheiro}</Link>
       </section>
       <section id="avaliar" aria-labelledby="usar" className="flex flex-col gap-3 rounded-cartao border border-linha bg-superficie p-5 shadow-cartao">
         <h2 id="usar" className="font-titulo text-2xl font-bold">{t.usar}</h2>
