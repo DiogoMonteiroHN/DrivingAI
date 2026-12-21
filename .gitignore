@@ -18,3 +18,4 @@ agent/app/gen/
 
 # Gravações de sessões (dados do piloto; nunca no repositório)
 *.dai
+.e2e/
