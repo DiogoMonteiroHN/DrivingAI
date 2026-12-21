@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**20 de 63 passos feitos** · 42 em curso · 1 por fazer · progresso médio **85%** (média simples: todos os passos pesam o mesmo).
+**20 de 63 passos feitos** · 42 em curso · 1 por fazer · progresso médio **86%** (média simples: todos os passos pesam o mesmo).
 
-`█████████████████░░░` 85%
+`█████████████████░░░` 86%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -19,7 +19,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 2 · Cloud e painel | 5/8 | `█████████░` 95% |
 | 3 · Engenheiro com IA | 0/14 | `████████░░` 84% |
 | 4 · Venda | 0/10 | `████████░░` 75% |
-| 5 · Mais jogos | 0/4 | `█████░░░░░` 52% |
+| 5 · Mais jogos | 0/4 | `██████░░░░` 60% |
 | 6 · Línguas e vozes | 1/7 | `█████████░` 88% |
 
 ## Em curso
@@ -65,7 +65,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Sistema para adicionar línguas novas (registo de línguas; pedidos dos pilotos; Super Admin)** (60%) — Feito: registo de línguas (agent/voice/locales.yaml), scripts de geração, verificação e cobertura; "Pedir uma língua" no painel e Super Admin → Línguas pedidas (#162); guia para juntar uma língua (docs/localizacao/NOVA-LINGUA.md, #199). Falta: as línguas estão escritas à mão em 20 sítios do site, da app e da base de dados (lista no guia); um só registo e "ativar no Super Admin" (Conta A)
 - 🔄 **iRacing (2.º jogo)** (80%) — No main (#229): telemetria pela memória partilhada do SDK, deteção automática na app, verificação do PC, voltas na cloud com jogo/pista/carro. Feito só com dados de teste da documentação: falta confirmar no jogo (voltas de reconhecimento). Falta: botão para falar (ler o volante), licença, mapa (o iRacing ao vivo não dá a posição)
 - 🔄 **Assetto Corsa Competizione** (80%) — No main (#243, #270): telemetria pela memória partilhada da Kunos, com mapa da pista; deteção automática na app; verificação do PC; voltas na cloud (jogo=acc). Feito só com dados de teste da documentação: falta confirmar no jogo. Falta: aplicar a migração 20261220017100 em produção; botão para falar; licença; Broadcasting API
-- 🔄 **Mapa real (OpenStreetMap)** (50%) — No main (#256): script que prepara os traçados do OSM, alinhamento com o traçado do jogo, zonas de travagem no mapa da sessão, atribuição e licença ODbL. Falta: os traçados (sem acesso ao Overpass nesta sessão; 7 pistas do F1 25 em preparação), o ecrã ao vivo e o mapa do Duelo, confirmar a ODbL
+- 🔄 **Mapa real (OpenStreetMap)** (80%) — No main (#256, #330, #377, #379): traçados do OSM de Montreal, Silverstone, Hungaroring, Spa, Monza e Singapura (ODbL, atribuição visível); no mapa da sessão, no Duelo, nas voltas abertas e no ecrã ao vivo da app, alinhados por mínimos quadrados com o contorno que o jogo desenha (sem offsets à mão; se não encaixar, não aparece). Falta: calibrar com voltas reais no F1 25 (testes só sintéticos), Mónaco, ecrã Sobre/avisos de terceiros na app antes da release, confirmar a ODbL com o jurista
 
 ## 0 · Planeamento
 
@@ -151,7 +151,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 1 | iRacing (2.º jogo) | 80 | No main (#229): telemetria pela memória partilhada do SDK, deteção automática na app, verificação do PC, voltas na cloud com jogo/pista/carro. Feito só com dados de teste da documentação: falta confirmar no jogo (voltas de reconhecimento). Falta: botão para falar (ler o volante), licença, mapa (o iRacing ao vivo não dá a posição) |
 | 🔄 | 2 | Assetto Corsa Competizione | 80 | No main (#243, #270): telemetria pela memória partilhada da Kunos, com mapa da pista; deteção automática na app; verificação do PC; voltas na cloud (jogo=acc). Feito só com dados de teste da documentação: falta confirmar no jogo. Falta: aplicar a migração 20261220017100 em produção; botão para falar; licença; Broadcasting API |
 | ⬜ | 3 | Le Mans Ultimate e outros | 0 |  |
-| 🔄 | 4 | Mapa real (OpenStreetMap) | 50 | No main (#256): script que prepara os traçados do OSM, alinhamento com o traçado do jogo, zonas de travagem no mapa da sessão, atribuição e licença ODbL. Falta: os traçados (sem acesso ao Overpass nesta sessão; 7 pistas do F1 25 em preparação), o ecrã ao vivo e o mapa do Duelo, confirmar a ODbL |
+| 🔄 | 4 | Mapa real (OpenStreetMap) | 80 | No main (#256, #330, #377, #379): traçados do OSM de Montreal, Silverstone, Hungaroring, Spa, Monza e Singapura (ODbL, atribuição visível); no mapa da sessão, no Duelo, nas voltas abertas e no ecrã ao vivo da app, alinhados por mínimos quadrados com o contorno que o jogo desenha (sem offsets à mão; se não encaixar, não aparece). Falta: calibrar com voltas reais no F1 25 (testes só sintéticos), Mónaco, ecrã Sobre/avisos de terceiros na app antes da release, confirmar a ODbL com o jurista |
 
 ## 6 · Línguas e vozes
 
@@ -167,6 +167,14 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-21 · [#379](https://github.com/DiogoMonteiroHN/DrivingAI/pull/379) — Corrige o build: voltas abertas passa o traçado real e a atribuição OSM ao MapaDuelo (conflito do #377 com o #360)
+- 2026-12-21 · [#377](https://github.com/DiogoMonteiroHN/DrivingAI/pull/377) — 5.4: mapa real (OSM) no Duelo e no ecrã ao vivo
+- 2026-12-21 · [#360](https://github.com/DiogoMonteiroHN/DrivingAI/pull/360) — 2.8: voltas abertas para estudar (abrir/fechar, lista e comparação curva a curva)
+- 2026-12-21 · [#367](https://github.com/DiogoMonteiroHN/DrivingAI/pull/367) — Textos da app: cartão da avaliação aos 30 dias (avaliacao.*) em pt-BR, es-ES e en-GB
+- 2026-12-21 · [#376](https://github.com/DiogoMonteiroHN/DrivingAI/pull/376) — Auditoria 21/12: Edge Functions, privilégios por omissão, grants por coluna/sequências; nova comparação
+- 2026-12-21 · [#374](https://github.com/DiogoMonteiroHN/DrivingAI/pull/374) — Função site-servidor (preparada, desligada sem SITE_SERVIDOR_TOKEN)
+- 2026-12-21 · [#372](https://github.com/DiogoMonteiroHN/DrivingAI/pull/372) — Docs: 6.6 rádio e equipa no main (#362); progresso 4.2 e 3.2 atualizados; EM-CURSO sem o 6.6
+- 2026-12-21 · [#373](https://github.com/DiogoMonteiroHN/DrivingAI/pull/373) — config_debrief_servidor deixa de ser executável por authenticated (20261220024200)
 - 2026-12-21 · [#362](https://github.com/DiogoMonteiroHN/DrivingAI/pull/362) — 6.6: rádio e equipa no ecrã ao vivo na língua da voz
 - 2026-12-21 · [#371](https://github.com/DiogoMonteiroHN/DrivingAI/pull/371) — Índices de user_id em lap_consumo e lap_setups (auditoria 21/12)
 - 2026-12-21 · [#369](https://github.com/DiogoMonteiroHN/DrivingAI/pull/369) — Docs: nunca db push em produção; auditoria no ESTADO; EM-CURSO (A9)
@@ -199,11 +207,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-21 · [#343](https://github.com/DiogoMonteiroHN/DrivingAI/pull/343) — ESTADO/progresso/EM-CURSO: 3.6 pneus no estilo (#340) e comparação anónima (#342)
 - 2026-12-21 · [#342](https://github.com/DiogoMonteiroHN/DrivingAI/pull/342) — 3.6: comparação anónima com pilotos do mesmo nível no "O meu estilo" (migração 20261220024000)
 - 2026-12-21 · [#341](https://github.com/DiogoMonteiroHN/DrivingAI/pull/341) — ESTADO/EM-CURSO: Apagar a conta no ar (#336, migração 23000, função apagar-conta)
-- 2026-12-21 · [#340](https://github.com/DiogoMonteiroHN/DrivingAI/pull/340) — 3.6: pneus e combustível no "O meu estilo" (comparados com o próprio piloto)
-- 2026-12-21 · [#317](https://github.com/DiogoMonteiroHN/DrivingAI/pull/317) — 3.5 parte 4: pneus (frios, quentes, gastos), dano na asa e combustível
-- 2026-12-21 · [#339](https://github.com/DiogoMonteiroHN/DrivingAI/pull/339) — EM-CURSO: Conta A marca 3.6 estilo (pneus, comparação anónima)
-- 2026-12-21 · [#336](https://github.com/DiogoMonteiroHN/DrivingAI/pull/336) — Apagar a conta (RGPD): página, função apagar-conta e migração
-- 2026-12-21 · [#338](https://github.com/DiogoMonteiroHN/DrivingAI/pull/338) — ESTADO/progresso/EM-CURSO: 3.4 programa de pneus em pista (#335) e migração 19100
-- 2026-12-21 · [#335](https://github.com/DiogoMonteiroHN/DrivingAI/pull/335) — 3.4: o engenheiro sugere em pista o programa de pneus e combustível (migração 20261220019100)
-- 2026-12-21 · [#337](https://github.com/DiogoMonteiroHN/DrivingAI/pull/337) — ESTADO: Apagar a conta (RGPD), PR #336
-- 2026-12-21 · [#323](https://github.com/DiogoMonteiroHN/DrivingAI/pull/323) — 1.14 clips (parte 2): quando gravar, regras do PC e opção na app (desligada por defeito)
