@@ -168,7 +168,7 @@ export const br: TextosLegais = {
             "Anthropic: gera as respostas do debrief; recebe os dados da sessão, as decisões de debriefs anteriores na mesma pista, o estado dos seus programas de treino (com datas) e a conversa, sem o seu nome nem o seu e-mail.",
             "ElevenLabs: gera a voz do engenheiro (nos planos pagos); recebe só o texto a ser dito.",
             "Stripe: cuida dos pagamentos das assinaturas (por enquanto só em modo de teste, sem cobranças); recebe o seu e-mail, o país e o que você escrever no pagamento (nome, endereço de cobrança, cartão e o número de contribuinte, se você informar). Nós não vemos o número do cartão: guardamos só o plano, o status, as datas e os identificadores do Stripe.",
-            "Meta Platforms Ireland e Google Ireland: só se você aceitar os pixels no banner de cookies, recebem o endereço da página pública visitada, dados técnicos do navegador e o IP, para medirmos nossos anúncios (veja a Política de Cookies). Desligados por padrão. [A CONFIRMAR com o jurista: responsabilidade conjunta e transferências para fora da UE.]",
+            "Meta Platforms Ireland, Google Ireland e TikTok Technology Limited: só os que estiverem ativados e só se você aceitar os pixels no banner de cookies, recebem o endereço da página pública visitada, dados técnicos do navegador e o IP, para medirmos nossos anúncios (veja a Política de Cookies). Desligados por padrão. [A CONFIRMAR com o jurista: responsabilidade conjunta e transferências para fora da UE.]",
             "O fornecedor do seu navegador (por exemplo, o Google no Chrome), se você usar o microfone no debrief: é o navegador que converte a sua voz em texto, e pode enviá-la ao seu fornecedor. Nós recebemos só o texto que você decidir enviar.",
           ],
           "Alguns destes prestadores podem tratar dados fora do Brasil e do Espaço Econômico Europeu; nesses casos aplicam-se as garantias previstas no RGPD e na LGPD (decisões de adequação ou cláusulas contratuais-padrão). [A CONFIRMAR: contrato de tratamento de dados e garantias de cada prestador.]",
@@ -226,9 +226,10 @@ export const br: TextosLegais = {
         p: [
           "Ficam desligados por padrão e só carregam se você aceitar no banner, que tem \"Aceitar\" e \"Recusar\" com o mesmo destaque. Mesmo aceitos, só contam visitas nas páginas públicas (página inicial, cadastro e textos legais), nunca nas páginas da sua conta. Você pode mudar a escolha a qualquer momento nesta página; se recusar, eles param na hora e apagamos os cookies deles neste site. [A CONFIRMAR com o jurista: escolha única para publicidade e medição, em vez de uma por finalidade.]",
           [
-            "Pixel da Meta (Meta Platforms Ireland): mede as visitas que chegam dos nossos anúncios no Facebook e no Instagram. Cookies \"_fbp\" e \"_fbc\" (até 90 dias).",
-            "Tag do Google (Google Ireland): mede as visitas que chegam dos nossos anúncios no Google e conta as visitas às páginas. Cookies \"_ga\" e \"_ga_…\" (até 2 anos) e \"_gcl_…\" (até 90 dias).",
-            "O que recebem: o endereço da página pública visitada (sem parâmetros), dados técnicos do navegador e o IP, que tratam também segundo as próprias políticas. Não enviamos seu e-mail nem dados da conta. [A CONFIRMAR com o jurista: prazos dos cookies e transferências para fora da UE.]",
+            "Pixel da Meta (Meta Platforms Ireland), se estiver ativado: mede as visitas que chegam dos nossos anúncios no Facebook e no Instagram. Cookies \"_fbp\" e \"_fbc\" (até 90 dias).",
+            "Tag do Google (Google Ireland), se estiver ativada: mede as visitas que chegam dos nossos anúncios no Google e conta as visitas às páginas. Cookies \"_ga\" e \"_ga_…\" (até 2 anos) e \"_gcl_…\" (até 90 dias).",
+            "Pixel do TikTok (TikTok Technology Limited, Irlanda), se estiver ativado: mede as visitas que chegam dos nossos anúncios no TikTok. Cookies \"_ttp\", \"_tt_enable_cookie\" e \"ttcsid…\" (até 13 meses [A CONFIRMAR]) e armazenamento local do navegador.",
+            "O que recebem: o endereço da página pública visitada (o Google sem parâmetros; a Meta e o TikTok leem o endereço completo), dados técnicos do navegador e o IP, que tratam também segundo as próprias políticas. Não enviamos seu e-mail nem dados da conta. [A CONFIRMAR com o jurista: prazos dos cookies e transferências para fora da UE.]",
           ],
         ],
       },

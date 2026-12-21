@@ -637,7 +637,19 @@
       "alt": "Tarjeta de la licencia en formato {formato}",
       "semLicenca": "La tarjeta aparece cuando tengas licencia (después de la primera sesión enviada por la app).",
       "erro": "No se ha podido crear tu enlace de invitación. Inténtalo más tarde.",
-      "cartaoConvite": "Entrena conmigo en LapsMate"
+      "cartaoConvite": "Entrena conmigo en LapsMate",
+      "feitos": {
+        "titulo": "Tus logros",
+        "texto": "Tarjetas para compartir cuando quieras, con tu enlace de invitación y el QR. Solo tú las ves aquí; nada se hace público.",
+        "nenhum": "Todavía no hay logros. Sube de nivel en la licencia, completa un programa de entrenamiento o gana una ronda de un campeonato.",
+        "erro": "No se han podido leer tus logros.",
+        "licenca": "Has llegado al nivel {nivel}",
+        "programa": "Has completado el programa «{programa}» en {pista}",
+        "ronda": "1.º en la ronda {numero} de {campeonato} ({pista})",
+        "cartaoLicenca": "He llegado al nivel",
+        "cartaoPrograma": "He completado el programa",
+        "cartaoRonda": "1.º en la ronda {numero}"
+      }
     },
     "paginaPublica": {
       "titulo": "Página pública",
@@ -1273,7 +1285,12 @@
       "melhor": "Mejor vuelta",
       "ultima": "Última vuelta",
       "semVoltas": "Todavía no hay vueltas que mostrar.",
-      "setups": "Reglajes compartidos"
+      "setups": "Reglajes compartidos",
+      "evolucao": "Evolución del mes",
+      "evolucaoTexto": "La mejor vuelta de los últimos 30 días, comparada con la mejor de antes. Solo en los circuitos con vueltas en los dos periodos.",
+      "antes": "Antes",
+      "noMes": "Últimos 30 días",
+      "diferenca": "Diferencia"
     },
     "classificacoes": {
       "titulo": "Clasificaciones",
@@ -1293,7 +1310,9 @@
       "tempo": "Tiempo",
       "nivel": "Licencia",
       "data": "Fecha",
-      "biblioteca": "Biblioteca de reglajes"
+      "biblioteca": "Biblioteca de reglajes",
+      "todosNiveis": "Todos los niveles",
+      "soQuemMostra": "Con un nivel elegido, solo aparecen los pilotos que muestran su licencia."
     },
     "beta": {
       "titulo": "Beta cerrada",
@@ -1316,7 +1335,7 @@
   },
   "cookies": {
     "rotulo": "Cookies",
-    "texto": "Usamos píxeles de Meta y de Google para medir nuestros anuncios, solo si aceptas. Las cookies necesarias para la web funcionan siempre.",
+    "texto": "Usamos píxeles de publicidad ({fornecedores}) para medir nuestros anuncios, solo si aceptas. Las cookies necesarias para la web funcionan siempre.",
     "aceitar": "Aceptar",
     "recusar": "Rechazar",
     "politica": "Política de Cookies",
