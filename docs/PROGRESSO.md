@@ -17,7 +17,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 0 · Planeamento | 6/6 | `██████████` 100% |
 | 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 83% |
 | 2 · Cloud e painel | 4/8 | `█████████░` 94% |
-| 3 · Engenheiro com IA | 0/14 | `████████░░` 81% |
+| 3 · Engenheiro com IA | 0/14 | `████████░░` 82% |
 | 4 · Venda | 0/10 | `███████░░░` 74% |
 | 5 · Mais jogos | 0/4 | `█████░░░░░` 52% |
 | 6 · Línguas e vozes | 1/7 | `█████████░` 87% |
@@ -37,7 +37,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Engenheiro de setup** (85%) — Função setup-engenheiro (#226) e ecrã na página da sessão (#230): a IA só sugere parâmetros livres (parc fermé pelo destino do setup) com valores que pelo menos 5 contas usaram; tudo passa por validarAlteracoes. Falta: aplicar a migração 7600 e publicar a função; testar com a IA real e no F1 25; medir os limites do jogo (hoje nenhum)
 - 🔄 **Debrief por voz e texto** (85%) — Debrief com o engenheiro na página de cada sessão, por texto (#176) e por voz (#181): ouvir as respostas na voz da ElevenLabs e falar pelo microfone do browser. Chave e modelo da IA no Super Admin (#182). Falta: o Diogo configurar a chave da Anthropic e o código do servidor na Vercel; testar com uma conta real
 - 🔄 **Programas de treinos livres** (75%) — Página Treino com 5 programas medidos nas voltas e o próximo sugerido; o engenheiro do debrief sugere-os (#179). Briefing do programa do dia em pista, parado nas boxes (#286). Falta: travagem, pneus, setup A/B e chuva (dados que a app ainda não envia); pontos e licença.
-- 🔄 **Equipa virtual completa e spotter** (75%) — Painel "Ver equipa" no ecrã ao vivo, spotter (carros ao lado, parado/lento, bandeiras) e diretor desportivo (limites de pista, penalizações), só com frases gravadas (#254, #266, #268). Falta: pneus, dano e energia (ler os pacotes de estado do carro e de danos); "A tua equipa" no site; testar no PC com o F1 25
+- 🔄 **Equipa virtual completa e spotter** (85%) — Painel "Ver equipa" no ecrã ao vivo, spotter (carros ao lado, parado/lento, bandeiras) e diretor desportivo (limites de pista, penalizações), só com frases gravadas (#254, #266, #268); leitor dos pacotes de estado do carro e de danos (#299); "A tua equipa" na página da sessão do site (#308). Falta: especialistas de pneus, dano e energia; testar no PC com o F1 25
 - 🔄 **Perfil de estilo e volta-alvo adaptável** (70%) — No site (#240). Falta: pneus (a app não envia), comparação com pilotos parecidos (anónima, mín. 20), uso no engenheiro em pista; limites a afinar com voltas reais
 - 🔄 **Preferências do piloto com memória (quando falar; detalhe; temas; voz)** (85%) — Base no agente; preferências guardadas no PC (#70) e na conta, de PC para PC (#76); as respostas aos pedidos por voz usam as gravações nas 4 línguas (#105). Falta: aprender com o uso
 - 🔄 **Desafios: pistas e curvas com mais margem para melhorar** (95%) — Página "Desafios" (#85) e briefing por voz na garagem ou parado nas boxes com o desafio da pista (#134). Programas de treino na página Treino (#179)
@@ -118,7 +118,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 2 | Engenheiro de setup | 85 | Função setup-engenheiro (#226) e ecrã na página da sessão (#230): a IA só sugere parâmetros livres (parc fermé pelo destino do setup) com valores que pelo menos 5 contas usaram; tudo passa por validarAlteracoes. Falta: aplicar a migração 7600 e publicar a função; testar com a IA real e no F1 25; medir os limites do jogo (hoje nenhum) |
 | 🔄 | 3 | Debrief por voz e texto | 85 | Debrief com o engenheiro na página de cada sessão, por texto (#176) e por voz (#181): ouvir as respostas na voz da ElevenLabs e falar pelo microfone do browser. Chave e modelo da IA no Super Admin (#182). Falta: o Diogo configurar a chave da Anthropic e o código do servidor na Vercel; testar com uma conta real |
 | 🔄 | 4 | Programas de treinos livres | 75 | Página Treino com 5 programas medidos nas voltas e o próximo sugerido; o engenheiro do debrief sugere-os (#179). Briefing do programa do dia em pista, parado nas boxes (#286). Falta: travagem, pneus, setup A/B e chuva (dados que a app ainda não envia); pontos e licença. |
-| 🔄 | 5 | Equipa virtual completa e spotter | 75 | Painel "Ver equipa" no ecrã ao vivo, spotter (carros ao lado, parado/lento, bandeiras) e diretor desportivo (limites de pista, penalizações), só com frases gravadas (#254, #266, #268). Falta: pneus, dano e energia (ler os pacotes de estado do carro e de danos); "A tua equipa" no site; testar no PC com o F1 25 |
+| 🔄 | 5 | Equipa virtual completa e spotter | 85 | Painel "Ver equipa" no ecrã ao vivo, spotter (carros ao lado, parado/lento, bandeiras) e diretor desportivo (limites de pista, penalizações), só com frases gravadas (#254, #266, #268); leitor dos pacotes de estado do carro e de danos (#299); "A tua equipa" na página da sessão do site (#308). Falta: especialistas de pneus, dano e energia; testar no PC com o F1 25 |
 | 🔄 | 6 | Perfil de estilo e volta-alvo adaptável | 70 | No site (#240). Falta: pneus (a app não envia), comparação com pilotos parecidos (anónima, mín. 20), uso no engenheiro em pista; limites a afinar com voltas reais |
 | 🔄 | 7 | Preferências do piloto com memória (quando falar; detalhe; temas; voz) | 85 | Base no agente; preferências guardadas no PC (#70) e na conta, de PC para PC (#76); as respostas aos pedidos por voz usam as gravações nas 4 línguas (#105). Falta: aprender com o uso |
 | 🔄 | 8 | Desafios: pistas e curvas com mais margem para melhorar | 95 | Página "Desafios" (#85) e briefing por voz na garagem ou parado nas boxes com o desafio da pista (#134). Programas de treino na página Treino (#179) |
@@ -167,6 +167,21 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-21 · [#308](https://github.com/DiogoMonteiroHN/DrivingAI/pull/308) — 3.5: "A tua equipa" — o que cada especialista viu na sessão
+- 2026-12-21 · [#320](https://github.com/DiogoMonteiroHN/DrivingAI/pull/320) — EM-CURSO: 1.10 atualizações (Conta A, sessão A5)
+- 2026-12-21 · [#305](https://github.com/DiogoMonteiroHN/DrivingAI/pull/305) — 1.14 clips (parte 1): anel de pedaços H.264 720p, junção MP4 e captura da janela do jogo no Windows
+- 2026-12-21 · [#319](https://github.com/DiogoMonteiroHN/DrivingAI/pull/319) — EM-CURSO: consentimento no main (#313); Conta A marca 6.7 línguas da app
+- 2026-12-21 · [#311](https://github.com/DiogoMonteiroHN/DrivingAI/pull/311) — 3.13: combustível e desgaste no plano de corrida (pneus, desgaste dos treinos, margem de combustível)
+- 2026-12-21 · [#315](https://github.com/DiogoMonteiroHN/DrivingAI/pull/315) — 5.4: script para o Diogo recolher no PC os dados do OSM das 7 pistas e juntar num zip
+- 2026-12-21 · [#313](https://github.com/DiogoMonteiroHN/DrivingAI/pull/313) — Consentimento por fornecedor (voltar a perguntar com pixel novo)
+- 2026-12-21 · [#314](https://github.com/DiogoMonteiroHN/DrivingAI/pull/314) — 5.4: ids do OSM do Hungaroring (pista 9), escolhidos pelo Diogo
+- 2026-12-21 · [#312](https://github.com/DiogoMonteiroHN/DrivingAI/pull/312) — EM-CURSO: Conta A marca consentimento por fornecedor e 6.6 ecrã ao vivo
+- 2026-12-21 · [#310](https://github.com/DiogoMonteiroHN/DrivingAI/pull/310) — EM-CURSO: pixel do TikTok no main (#307)
+- 2026-12-21 · [#307](https://github.com/DiogoMonteiroHN/DrivingAI/pull/307) — 4.2: pixel do TikTok com consentimento
+- 2026-12-21 · [#299](https://github.com/DiogoMonteiroHN/DrivingAI/pull/299) — 3.5: leitor dos pacotes Car Status (7) e Car Damage (10) do F1 25
+- 2026-12-21 · [#309](https://github.com/DiogoMonteiroHN/DrivingAI/pull/309) — Textos do motor: nota do plano de corrida com as regras de quando se dizem as frases de pneus e combustível (A9, depois da revisão)
+- 2026-12-21 · [#306](https://github.com/DiogoMonteiroHN/DrivingAI/pull/306) — EM-CURSO: Conta A marca pixel do TikTok (4.2)
+- 2026-12-21 · [#304](https://github.com/DiogoMonteiroHN/DrivingAI/pull/304) — Progresso (CSV + script): 4.3 e 4.5; EM-CURSO sem 2.6 e 3.10 (entraram em #80 e #77)
 - 2026-12-21 · [#303](https://github.com/DiogoMonteiroHN/DrivingAI/pull/303) — EM-CURSO: 4.5 e 4.3 (resto) no main (#291, #301)
 - 2026-12-21 · [#301](https://github.com/DiogoMonteiroHN/DrivingAI/pull/301) — 4.3: QR no cartão de convite e cartões de feitos
 - 2026-12-21 · [#291](https://github.com/DiogoMonteiroHN/DrivingAI/pull/291) — 4.5: filtro por nível e evolução do mês
@@ -192,18 +207,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-21 · [#282](https://github.com/DiogoMonteiroHN/DrivingAI/pull/282) — Fim do 1.7 e migração dos campeonatos: ESTADO, EM-CURSO e progresso
 - 2026-12-21 · [#276](https://github.com/DiogoMonteiroHN/DrivingAI/pull/276) — 1.7: as 4 bibliotecas de voz vão no instalador
 - 2026-12-21 · [#281](https://github.com/DiogoMonteiroHN/DrivingAI/pull/281) — Rever textos novos: plano, equipa, beta e mapa (30 acertos; faturação a bater com o código)
-- 2026-12-21 · [#280](https://github.com/DiogoMonteiroHN/DrivingAI/pull/280) — 5.2 (seguimento): campeonatos também aceitam 'acc' (migração 20261220017300)
-- 2026-12-21 · [#266](https://github.com/DiogoMonteiroHN/DrivingAI/pull/266) — 3.5 parte 2: spotter (carros ao lado, parado/lento, bandeiras)
-- 2026-12-21 · [#279](https://github.com/DiogoMonteiroHN/DrivingAI/pull/279) — Textos da app: ecrã ao vivo da equipa virtual (3.5) e verificação do ACC (5.2) nas 4 línguas
-- 2026-12-21 · [#265](https://github.com/DiogoMonteiroHN/DrivingAI/pull/265) — 3.12 em pista, parte 1: frase do duelo com pedaços gravados
-- 2026-12-21 · [#274](https://github.com/DiogoMonteiroHN/DrivingAI/pull/274) — ESTADO 6.7: funções voz e registo publicadas
-- 2026-12-21 · [#275](https://github.com/DiogoMonteiroHN/DrivingAI/pull/275) — EM-CURSO: Conta A marca 1.7 (voz no instalador)
-- 2026-12-21 · [#254](https://github.com/DiogoMonteiroHN/DrivingAI/pull/254) — 3.5 parte 1: equipa virtual — quem observa o quê, painel "Ver equipa"
-- 2026-12-21 · [#272](https://github.com/DiogoMonteiroHN/DrivingAI/pull/272) — Fim do 5.2: ESTADO, EM-CURSO e progresso
-- 2026-12-21 · [#273](https://github.com/DiogoMonteiroHN/DrivingAI/pull/273) — 2.8: setups partilhados conferidos pelas regras do jogo
-- 2026-12-21 · [#270](https://github.com/DiogoMonteiroHN/DrivingAI/pull/270) — Migração do ACC passa a 20261220017100 (o 17000 já está no ramo passo/2.8-setups-regras)
-- 2026-12-21 · [#271](https://github.com/DiogoMonteiroHN/DrivingAI/pull/271) — ESTADO/EM-CURSO: 4.7 e lugar pago no main e em produção; Conta A marca 4.2
-- 2026-12-21 · [#264](https://github.com/DiogoMonteiroHN/DrivingAI/pull/264) — 4.7: beta fechada
-- 2026-12-21 · [#243](https://github.com/DiogoMonteiroHN/DrivingAI/pull/243) — 5.2 ACC: telemetria pela memória partilhada da Kunos
-- 2026-12-21 · [#267](https://github.com/DiogoMonteiroHN/DrivingAI/pull/267) — Pagamentos: recusar o Pro a quem tem lugar pago numa equipa
-- 2026-12-21 · [#269](https://github.com/DiogoMonteiroHN/DrivingAI/pull/269) — EM-CURSO: voz ES/EN fora da pista no main (#246)
