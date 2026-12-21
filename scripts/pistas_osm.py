@@ -29,6 +29,7 @@ import argparse
 import datetime as dt
 import json
 import math
+import os
 import re
 import sys
 import urllib.parse
@@ -39,34 +40,98 @@ RAIZ = Path(__file__).resolve().parent.parent
 FICHEIRO = RAIZ / "web" / "public" / "dados" / "pistas-osm.json"
 # Cópia que vai dentro da app (ecrã ao vivo sem rede); um teste do agente confirma que é igual.
 COPIA_APP = RAIZ / "agent" / "crates" / "live" / "assets" / "pistas-osm.json"
-OVERPASS = "https://overpass-api.de/api/interpreter"
+# Outro servidor Overpass (com os mesmos dados do OSM): variável OVERPASS_URL.
+OVERPASS = os.environ.get("OVERPASS_URL", "https://overpass-api.de/api/interpreter")
 AGENTE = "LapsMate-pistas/1.0 (script manual, uma pista de cada vez)"
 
 LICENCA = "ODbL-1.0"
 ATRIBUICAO = "© contribuidores do OpenStreetMap"
 FONTE = "https://www.openstreetmap.org/copyright"
 
-# Pistas do F1 25 por ordem de prioridade: primeiro as que já têm voltas na base de dados de
-# testes (supabase/tests). `osm`: None até alguém escolher os ids no mapa ("em preparação").
-# Nomes e ids do jogo: web/src/lib/pistas.ts.
+# Comprimento oficial de cada pista (metros), da página do circuito em formula1.com ("Circuit
+# Length"), consultada a 21/12/2026: https://www.formula1.com/en/racing/<época>/<prova> (a época e
+# a prova estão em `fonte`). O traçado gerado tem de ficar a ±1 % deste valor; se não ficar, a
+# pista fica "em preparação" (não se aceita um traçado que não bate com o oficial).
+F1 = "https://www.formula1.com/en/racing/"
+TOLERANCIA_COMPRIMENTO = 0.01
+
+# Pistas do F1 25 (todas as da tabela oficial da EA em web/src/lib/pistas.ts, menos as inversas).
+# `osm`: None até alguém escolher os ids no mapa ("em preparação"); o comentário diz porquê.
 PISTAS: dict[int, dict] = {
-    # 5: em preparação — a relação "Circuit de Monaco" (148194) no OSM tem 11 vias que não ligam
-    # ao resto do traçado (verificado a 21/12 com a recolha do PC do Diogo).
-    5: {"nome": "Monaco", "procurar": "Circuit de Monaco", "osm": None},
-    # 10: relação "Circuit de Spa Francorchamps" (type=circuit), 21/12 (recolha no PC do Diogo).
-    10: {"nome": "Spa", "procurar": "Spa-Francorchamps", "osm": {"tipo": "relation", "ids": [284560]}},
+    # 0: relação "Albert Park Circuit" (type=circuit), 21/12.
+    0: {"nome": "Melbourne", "procurar": "Albert Park", "osm": {"tipo": "relation", "ids": [280443]}, "oficial_m": 5278, "fonte": F1 + "2026/australia"},
+    # 2: relação "Shanghai International Circuit" (type=circuit), 21/12.
+    2: {"nome": "Shanghai", "procurar": "Shanghai International Circuit", "osm": {"tipo": "relation", "ids": [2094941]}, "oficial_m": 5451, "fonte": F1 + "2026/china"},
+    # 3: relação "Bahrain Grand Prix Circuit" (name:en; type=circuit), 21/12. As outras do OSM são o
+    # circuito exterior, o "oval" e a de resistência. A página de 2026 do Bahrain na F1 é de outra
+    # pista (Sepang); fica a de 2025 (Sakhir).
+    3: {"nome": "Sakhir (Bahrain)", "procurar": "Bahrain International Circuit", "osm": {"tipo": "relation", "ids": [284538]}, "oficial_m": 5412, "fonte": F1 + "2025/bahrain"},
+    # 4: relação "Grand Prix Circuit Without Chicane" (name:en; type=circuit), 21/12 (a da F1 desde 2023).
+    4: {"nome": "Catalunya", "procurar": "Barcelona-Catalunya", "osm": {"tipo": "relation", "ids": [284540]}, "oficial_m": 4657, "fonte": F1 + "2026/barcelona-catalunya"},
+    # 5: as vias da relação "Circuit de Monaco" (148194) sem a saída das boxes ("Sortie des stands",
+    # 1388331347), mais o bocado da "Avenue Princesse Alice" (35092475) que liga a Avenue d'Ostende à
+    # Avenue de Monte-Carlo (a relação não o tem: era o buraco que deixava 11 vias soltas). As vias
+    # são ruas inteiras: o contorno sai de `juntar_por_nos`. Dados em bruto: ramo dados/monaco-bruto. 21/12.
+    5: {"nome": "Monaco", "procurar": "Circuit de Monaco", "osm": {"tipo": "way", "ids": [39839529, 1081401615, 214636589, 1081401614, 503475642, 485746484, 1081401613, 348019480, 1451501763, 4229536, 161775592, 1082515450, 161752645, 4229658, 4230009, 4230006, 434567309, 166399501, 568187257, 4230007, 1148675745, 1470365906, 1470365907, 1148199871, 41929969, 4230891, 1230247123, 160004393, 1081401617, 168681959, 60767229, 4226740, 1019174508, 166399479, 1453878835, 1081401616, 157719644, 254596486, 1551240830, 1551240829, 35092475], "trechos": {"35092475": [12571844664, 918118157]}}, "oficial_m": 3337, "fonte": F1 + "2026/monaco"},
+    # 6: a via "Circuit Gilles-Villeneuve" (papel main_track na relação 284595), 21/12.
+    6: {"nome": "Montreal", "procurar": "Gilles Villeneuve", "osm": {"tipo": "way", "ids": [136717490]}, "oficial_m": 4361, "fonte": F1 + "2026/canada"},
     # 7: as vias da relação "Silverstone Grand Prix" (51160), sem repetidas (a relação lista cada
     # via duas vezes) e sem o pit lane, 21/12.
-    7: {"nome": "Silverstone", "procurar": "Silverstone", "osm": {"tipo": "way", "ids": [169800225, 169848882, 1588401720, 169800224, 169800222, 169618242, 169618240, 169618241, 169618245, 169609611, 169730588, 3571477, 169730585, 169730587, 169733768, 169730586, 430075118, 169733766, 169733769, 169733770, 169848880, 169848884, 169848881, 55224168, 55224167, 169854842, 169800226, 169800223]}},
-    # 11: relação "Autodromo Nazionale di Monza" (type=circuit), 21/12.
-    11: {"nome": "Monza", "procurar": "Monza", "osm": {"tipo": "relation", "ids": [284565]}},
-    # 6: a via "Circuit Gilles-Villeneuve" (papel main_track na relação 284595), 21/12.
-    6: {"nome": "Montreal", "procurar": "Gilles Villeneuve", "osm": {"tipo": "way", "ids": [136717490]}},
-    # 12: relação "Marina Bay Street Circuit" (type=circuit), 21/12.
-    12: {"nome": "Singapore", "procurar": "Marina Bay", "osm": {"tipo": "relation", "ids": [421263]}},
+    7: {"nome": "Silverstone", "procurar": "Silverstone", "osm": {"tipo": "way", "ids": [169800225, 169848882, 1588401720, 169800224, 169800222, 169618242, 169618240, 169618241, 169618245, 169609611, 169730588, 3571477, 169730585, 169730587, 169733768, 169730586, 430075118, 169733766, 169733769, 169733770, 169848880, 169848884, 169848881, 55224168, 55224167, 169854842, 169800226, 169800223]}, "oficial_m": 5891, "fonte": F1 + "2026/great-britain"},
     # 9: as duas vias "Hungaroring" (highway=raceway, 2 faixas, wikidata Q171356), escolhidas a 21/12
     # pelo Diogo a partir de `procurar` (o pit lane "Bokszutca" e as pistas de karting ficam de fora).
-    9: {"nome": "Hungaroring", "procurar": "Hungaroring", "osm": {"tipo": "way", "ids": [231328650, 1333262244]}},
+    9: {"nome": "Hungaroring", "procurar": "Hungaroring", "osm": {"tipo": "way", "ids": [231328650, 1333262244]}, "oficial_m": 4381, "fonte": F1 + "2026/hungary"},
+    # 10: relação "Circuit de Spa Francorchamps" (type=circuit), 21/12 (recolha no PC do Diogo).
+    10: {"nome": "Spa", "procurar": "Spa-Francorchamps", "osm": {"tipo": "relation", "ids": [284560]}, "oficial_m": 7004, "fonte": F1 + "2026/belgium"},
+    # 11: relação "Autodromo Nazionale di Monza" (type=circuit), 21/12.
+    11: {"nome": "Monza", "procurar": "Monza", "osm": {"tipo": "relation", "ids": [284565]}, "oficial_m": 5793, "fonte": F1 + "2026/italy"},
+    # 12: relação "Marina Bay Street Circuit" (type=circuit), 21/12.
+    12: {"nome": "Singapore", "procurar": "Marina Bay", "osm": {"tipo": "relation", "ids": [421263]}, "oficial_m": 4927, "fonte": F1 + "2026/singapore"},
+    # 13: relação "Suzuka International Racing Course" (name:en; type=circuit), 21/12.
+    13: {"nome": "Suzuka", "procurar": "Suzuka", "osm": {"tipo": "relation", "ids": [284570]}, "oficial_m": 5807, "fonte": F1 + "2026/japan"},
+    # 14: relação "Yas Marina Circuit" (11378665; a outra, "Grand Prix Corkscrew", é o traçado antigo), 21/12.
+    14: {"nome": "Abu Dhabi", "procurar": "Yas Marina", "osm": {"tipo": "relation", "ids": [11378665]}, "oficial_m": 5281, "fonte": F1 + "2026/united-arab-emirates"},
+    # 15: relação "Circuit of the Americas" (6537729; a "COTA Short Track" fica de fora), 21/12.
+    15: {"nome": "Texas", "procurar": "Circuit of the Americas", "osm": {"tipo": "relation", "ids": [6537729]}, "oficial_m": 5513, "fonte": F1 + "2026/united-states"},
+    # 16: relação "Autódromo José Carlos Pace" (type=circuit), 21/12.
+    16: {"nome": "Brazil", "procurar": "Interlagos", "osm": {"tipo": "relation", "ids": [6781071]}, "oficial_m": 4309, "fonte": F1 + "2026/brazil"},
+    # 17: as 14 vias de pista da relação "Red Bull Ring" (5309181), sem o pit lane ("Boxenstraße"),
+    # o "MotoGP Long Lap Penalty" e a "Moto GP chicane", 21/12.
+    17: {"nome": "Austria", "procurar": "Red Bull Ring", "osm": {"tipo": "way", "ids": [347958266, 822592398, 822592399, 822592400, 822592401, 822592402, 822592405, 822592406, 822592407, 822592408, 822592409, 822592410, 822592403, 822592404]}, "oficial_m": 4326, "fonte": F1 + "2026/austria"},
+    # 19: relação "Mexican Grand Prix" (16251935; a do "Mexico City E-Prix" fica de fora), 21/12.
+    19: {"nome": "Mexico", "procurar": "Hermanos Rodríguez", "osm": {"tipo": "relation", "ids": [16251935]}, "oficial_m": 4304, "fonte": F1 + "2026/mexico"},
+    # 20: relação "Baku City Circuit" (type=circuit), 21/12.
+    20: {"nome": "Baku (Azerbaijan)", "procurar": "Baku City Circuit", "osm": {"tipo": "relation", "ids": [11266687]}, "oficial_m": 6003, "fonte": F1 + "2026/azerbaijan"},
+    # 26: relação "Grand Prix Formule 1 van Nederland" (type=circuit), 21/12.
+    26: {"nome": "Zandvoort", "procurar": "Zandvoort", "osm": {"tipo": "relation", "ids": [13545573]}, "oficial_m": 4259, "fonte": F1 + "2026/netherlands"},
+    # 27: as vias da relação "Autodromo Internazionale Enzo e Dino Ferrari" (9291096) sem o pit lane e
+    # sem as 3 da "Variante Bassa" (a F1 passa a direito). Sem prova em 2026 no site da F1: página de 2025.
+    27: {"nome": "Imola", "procurar": "Enzo e Dino Ferrari", "osm": {"tipo": "way", "ids": [1025616649, 1025616648, 1021771404, 1025616650, 1025616651, 1025616652, 1021771401, 1025616654, 1025616653, 1025616655, 1021771402, 1021771399, 1025616656, 1025616657, 1021771400, 1021771393, 7920430, 1025616641, 1025616643, 1021771394, 1025616642, 1021771395, 1021771396, 1021771397, 1025616640, 1021771398, 1021771405, 1025616639, 1025616638, 1025616644, 1025616645, 1021771403]}, "oficial_m": 4909, "fonte": F1 + "2025/emiliaromagna"},
+    # 29: as vias "Jeddah Corniche Circuit" (highway=raceway; não há relação) sem as marcadas
+    # "fixme=Formula E version" (1359884755, 1359884764, 1359884765). Sem prova em 2026 no site da F1:
+    # página de 2025.
+    29: {"nome": "Jeddah", "procurar": "Jeddah Corniche", "osm": {"tipo": "way", "ids": [1007989410, 1359884757, 1257884699, 1359884761, 1359884760, 1359884759, 1359884758, 1359884756, 1359884762]}, "oficial_m": 6174, "fonte": F1 + "2025/saudi-arabia"},
+    # 30: as vias highway=raceway à volta do estádio (não há relação), sem o pit lane. Há dois pares de
+    # ligações alternativas sem etiquetas que as distingam (1233165737 em vez de 1472684485, 1485453201 em
+    # vez de 1472686141, e o atalho 1485454063): são as voltas curtas; só esta combinação dá uma volta
+    # completa (as outras ficam 12 a 16 % mais curtas). 21/12.
+    30: {"nome": "Miami", "procurar": "Miami International Autodrome", "osm": {"tipo": "way", "ids": [1017340351, 1485453204, 1472684485, 1485453202, 1485453200, 1472686141, 1485453197]}, "oficial_m": 5412, "fonte": F1 + "2026/miami"},
+    # 31: relação "Las Vegas Strip Circuit" (type=circuit), 21/12.
+    31: {"nome": "Las Vegas", "procurar": "Las Vegas Strip Circuit", "osm": {"tipo": "relation", "ids": [16696508]}, "oficial_m": 6201, "fonte": F1 + "2026/las-vegas"},
+    # 32: as duas vias de pista da relação "Lusail Grand Prix Circuit" (21297662), sem o pit lane, a
+    # entrada das boxes e o "MotoGP Long Lap Penalty", 21/12.
+    32: {"nome": "Losail", "procurar": "Lusail", "osm": {"tipo": "way", "ids": [152483595, 1553605580]}, "oficial_m": 5419, "fonte": F1 + "2026/qatar"},
+    # 42: em preparação — no OSM (21/12) o Madring são só 7 bocados de via soltos (~3 km, alguns ainda
+    # "construction"), sem relação do circuito: não dá um contorno fechado.
+    42: {"nome": "Madrid", "procurar": "Madring", "osm": None, "oficial_m": 5414, "fonte": F1 + "2026/spain"},
+}
+
+# Pistas inversas do F1 25 → a pista normal: usam o mesmo traçado (o site e a app alinham o
+# sentido sozinhos). Ficam "em preparação" enquanto a normal estiver.
+INVERSAS: dict[int, tuple[int, str]] = {
+    39: (7, "Silverstone (Reverse)"),
+    40: (17, "Austria (Reverse)"),
+    41: (26, "Zandvoort (Reverse)"),
 }
 
 PONTOS_MIN, PONTOS_MAX = 10, 2000
@@ -88,6 +153,20 @@ def projetar(ll: list[tuple[float, float]], centro: tuple[float, float]) -> list
     k = math.pi / 180 * R_TERRA
     c = math.cos(math.radians(lat0))
     return [((lon - lon0) * k * c, -(lat - lat0) * k) for lon, lat in ll]
+
+
+def comprimento_m(lonlat: list) -> float:
+    """Comprimento do contorno fechado (metros), medido no plano local de `projetar`."""
+    ll = [tuple(p) for p in lonlat]
+    centro = (sum(p[0] for p in ll) / len(ll), sum(p[1] for p in ll) / len(ll))
+    m = projetar(ll, centro)
+    return sum(math.dist(m[i], m[(i + 1) % len(m)]) for i in range(len(m)))
+
+
+def desvio_oficial(lonlat: list, pista: int) -> float:
+    """(comprimento do traçado − oficial) / oficial; 0,01 = 1 % a mais."""
+    oficial = PISTAS[pista]["oficial_m"]
+    return (comprimento_m(lonlat) - oficial) / oficial
 
 
 def _dist_segmento(p, a, b) -> float:
@@ -153,6 +232,43 @@ def juntar_vias(vias: list[list[int]]) -> list[int]:
     return contorno[:-1]
 
 
+def juntar_por_nos(vias: list[list[int]]) -> list[int]:
+    """Plano B de `juntar_vias`, para circuitos de rua: as vias do OSM são ruas inteiras, que
+    entram e saem do traçado a meio (o circuito usa só parte delas). Junta todos os troços entre
+    nós seguidos, corta as pontas soltas (nós com um só vizinho, de fora para dentro) e aceita o
+    resultado só se sobrar um único ciclo simples. Erro se sobrarem ramos (mais de um traçado)."""
+    viz: dict[int, set[int]] = {}
+    for v in vias:
+        for a, b in zip(v, v[1:]):
+            if a != b:
+                viz.setdefault(a, set()).add(b)
+                viz.setdefault(b, set()).add(a)
+    soltos = [n for n, s in viz.items() if len(s) < 2]
+    while soltos:
+        n = soltos.pop()
+        for o in viz.pop(n, set()):
+            if o in viz:
+                viz[o].discard(n)
+                if len(viz[o]) < 2:
+                    soltos.append(o)
+    if len(viz) < 3:
+        raise ErroPista("o traçado não fecha (sem nenhum ciclo)")
+    if any(len(s) != 2 for s in viz.values()):
+        raise ErroPista("o traçado tem ramos (mais de um caminho possível)")
+    inicio = vias[0][0] if vias[0][0] in viz else next(iter(viz))
+    contorno, antes = [inicio], None
+    while True:
+        a, b = sorted(viz[contorno[-1]])
+        seguinte = a if a != antes else b
+        if seguinte == inicio:
+            break
+        antes = contorno[-1]
+        contorno.append(seguinte)
+    if len(contorno) != len(viz):
+        raise ErroPista("as vias formam mais de um contorno")
+    return contorno
+
+
 def ler_resposta(resposta: dict, pista: int) -> dict:
     """Resposta do Overpass (`out body; >; out skel qt;` com os nós numerados por tags) →
     uma entrada do ficheiro, com o contorno simplificado."""
@@ -175,7 +291,19 @@ def ler_resposta(resposta: dict, pista: int) -> dict:
     falta = [i for i in ids_vias if i not in vias]
     if falta:
         raise ErroPista(f"vias em falta na resposta: {falta[:5]}")
-    contorno = juntar_vias([vias[i]["nodes"] for i in ids_vias])
+    # `trechos`: vias de que só se usa um bocado, entre dois dos seus nós (ruas que o circuito
+    # percorre só em parte, quando a relação do OSM não tem a via certa). Escolhidas por uma pessoa.
+    nos_via = {i: vias[i]["nodes"] for i in ids_vias}
+    for via, (n1, n2) in osm.get("trechos", {}).items():
+        v = nos_via.get(int(via))
+        if v is None or n1 not in v or n2 not in v:
+            raise ErroPista(f"trecho da via {via}: a via ou os nós {n1}, {n2} não vieram na resposta")
+        i, j = sorted((v.index(n1), v.index(n2)))
+        nos_via[int(via)] = v[i : j + 1]
+    try:
+        contorno = juntar_vias([nos_via[i] for i in ids_vias])
+    except ErroPista:
+        contorno = juntar_por_nos([nos_via[i] for i in ids_vias])
     if any(n not in nos for n in contorno):
         raise ErroPista("nós em falta na resposta")
     ll = [(nos[n]["lon"], nos[n]["lat"]) for n in contorno]
@@ -204,12 +332,18 @@ def ler_resposta(resposta: dict, pista: int) -> dict:
         "jogo": "f1-25",
         "pista": pista,
         "nome": cfg["nome"],
-        "osm": {"tipo": osm["tipo"], "ids": list(osm["ids"])},
+        "osm": {"tipo": osm["tipo"], "ids": list(osm["ids"]), **({"trechos": osm["trechos"]} if osm.get("trechos") else {})},
         "extraido_em": data,
         "lonlat": lonlat,
         "curvas": sorted(curvas),
     }
     validar(entrada)
+    dv = desvio_oficial(lonlat, pista)
+    if abs(dv) > TOLERANCIA_COMPRIMENTO:
+        raise ErroPista(
+            f"comprimento {comprimento_m(lonlat):.0f} m, {dv:+.2%} do oficial ({cfg['oficial_m']} m): "
+            f"fora de ±{TOLERANCIA_COMPRIMENTO:.0%} (outra configuração ou vias erradas)"
+        )
     return entrada
 
 
@@ -257,9 +391,7 @@ def gravar(entrada: dict, ficheiro: Path = FICHEIRO) -> None:
         [p for p in dados["pistas"] if not (p["jogo"] == entrada["jogo"] and p["pista"] == entrada["pista"])] + [entrada],
         key=lambda p: (p["jogo"], p["pista"]),
     )
-    feitas = {p["pista"] for p in dados["pistas"] if p["jogo"] == "f1-25"}
-    dados["em_preparacao"] = [x for x in dados["em_preparacao"] if x["pista"] not in feitas]
-    escrever(dados, ficheiro)
+    escrever(ler_dados(dados), ficheiro)
 
 
 def escrever(dados: dict, ficheiro: Path = FICHEIRO) -> None:
@@ -276,14 +408,28 @@ def ler_ficheiro(ficheiro: Path = FICHEIRO) -> dict:
         d = json.loads(ficheiro.read_text(encoding="utf-8"))
     else:
         d = {"pistas": []}
-    feitas = {p.get("pista") for p in d.get("pistas", []) if p.get("jogo") == "f1-25"}
+    return ler_dados(d)
+
+
+def ler_dados(d: dict) -> dict:
+    """O ficheiro completo a partir das pistas normais: junta as inversas (cópia da normal, com
+    `inversa_de`) e a lista das pistas em preparação."""
+    normais = [p for p in d.get("pistas", []) if not (p.get("jogo") == "f1-25" and p.get("pista") in INVERSAS)]
+    por_id = {p.get("pista"): p for p in normais if p.get("jogo") == "f1-25"}
+    inversas = [
+        {**por_id[base], "pista": inv, "nome": nome, "inversa_de": base}
+        for inv, (base, nome) in INVERSAS.items()
+        if base in por_id
+    ]
+    pistas = sorted(normais + inversas, key=lambda p: (p["jogo"], p["pista"]))
+    feitas = {p.get("pista") for p in pistas if p.get("jogo") == "f1-25"}
     return {
         "licenca": LICENCA,
         "atribuicao": ATRIBUICAO,
         "fonte": FONTE,
-        # Só estas dizem "em preparação" no site (as outras não têm plano por agora).
-        "em_preparacao": [{"jogo": "f1-25", "pista": pid} for pid in sorted(PISTAS) if pid not in feitas],
-        "pistas": d.get("pistas", []),
+        # Só estas dizem "em preparação" no site (todas as do F1 25 ainda sem traçado).
+        "em_preparacao": [{"jogo": "f1-25", "pista": pid} for pid in sorted({*PISTAS, *INVERSAS}) if pid not in feitas],
+        "pistas": pistas,
     }
 
 
@@ -324,7 +470,13 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "estado":
         feitas = {p["pista"] for p in ler_ficheiro()["pistas"] if p.get("jogo") == "f1-25"}
         for pid, cfg in PISTAS.items():
-            print(f"{pid:>3} {cfg['nome']:<14} {'traçado real' if pid in feitas else 'em preparação'}")
+            estado = "em preparação"
+            if pid in feitas:
+                ll = next(p["lonlat"] for p in ler_ficheiro()["pistas"] if p.get("jogo") == "f1-25" and p["pista"] == pid)
+                estado = f"traçado real, {comprimento_m(ll):.0f} m ({desvio_oficial(ll, pid):+.2%} do oficial)"
+            print(f"{pid:>3} {cfg['nome']:<18} {estado}")
+        for inv, (base, nome) in INVERSAS.items():
+            print(f"{inv:>3} {nome:<18} {'traçado real' if inv in feitas else 'em preparação'} (o da pista {base})")
         return 0
     if a.cmd == "atualizar":
         d = ler_ficheiro()

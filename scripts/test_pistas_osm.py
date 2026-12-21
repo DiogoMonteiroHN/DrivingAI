@@ -5,6 +5,7 @@ pistas reais e não vão para o ficheiro do site."""
 
 import json
 import math
+import re
 import sys
 import tempfile
 import unittest
@@ -35,7 +36,8 @@ def resposta_sintetica(n=60, raio_m=500.0, vias=3, curvas=None):
 class Testes(unittest.TestCase):
     def setUp(self):
         self.antes = dict(po.PISTAS)
-        po.PISTAS[99] = {"nome": "Sintética", "procurar": "x", "osm": {"tipo": "way", "ids": [10, 11, 12]}}
+        # Um 60-gono de raio 500 m tem ~3140 m; simplificado a 1,5 m fica um pouco mais curto.
+        po.PISTAS[99] = {"nome": "Sintética", "procurar": "x", "osm": {"tipo": "way", "ids": [10, 11, 12]}, "oficial_m": 3130, "fonte": "teste"}
 
     def tearDown(self):
         po.PISTAS.clear()
@@ -53,6 +55,68 @@ class Testes(unittest.TestCase):
             po.juntar_vias([[1, 2], [2, 3], [2, 4], [3, 1]])
         with self.assertRaises(po.ErroPista):
             po.juntar_vias([])
+
+    def test_juntar_por_nos_corta_pontas_soltas(self):
+        # Circuito de rua: um quadrado 1-2-3-4 feito de ruas que continuam para fora (5, 6, 7).
+        self.assertEqual(po.juntar_por_nos([[5, 1, 2, 6], [2, 3, 4], [7, 4, 1]]), [1, 2, 3, 4])
+        with self.assertRaisesRegex(po.ErroPista, "ramos"):
+            po.juntar_por_nos([[1, 2, 3, 4, 1], [2, 4]])  # dois caminhos entre 2 e 4
+        with self.assertRaisesRegex(po.ErroPista, "não fecha"):
+            po.juntar_por_nos([[1, 2, 3], [3, 4]])
+        with self.assertRaisesRegex(po.ErroPista, "mais de um contorno"):
+            po.juntar_por_nos([[1, 2, 3, 1], [7, 8, 9, 7]])
+
+    def test_trechos_usam_so_parte_da_via(self):
+        r = resposta_sintetica(vias=3)
+        # A via 11 passa a continuar para longe (nós 1 e 2, fora do círculo): o trecho corta-os.
+        k = math.pi / 180 * po.R_TERRA
+        r["elements"] += [{"type": "node", "id": i, "lon": 2000 / k, "lat": i * 100 / k} for i in (1, 2)]
+        via = next(e for e in r["elements"] if e.get("id") == 11)
+        inicio, fim = via["nodes"][0], via["nodes"][-1]
+        via["nodes"] = via["nodes"] + [1, 2]
+        with self.assertRaises(po.ErroPista):
+            po.juntar_vias([e["nodes"] for e in r["elements"] if e.get("type") == "way"])
+        po.PISTAS[99]["osm"] = {"tipo": "way", "ids": [10, 11, 12], "trechos": {"11": [fim, inicio]}}
+        e = po.ler_resposta(r, 99)
+        self.assertEqual(e["osm"]["trechos"], {"11": [fim, inicio]})
+        po.PISTAS[99]["osm"] = {"tipo": "way", "ids": [10, 11, 12], "trechos": {"11": [fim, 999]}}
+        with self.assertRaisesRegex(po.ErroPista, "trecho"):
+            po.ler_resposta(r, 99)
+
+    def test_comprimento_tem_de_bater_com_o_oficial(self):
+        e = po.ler_resposta(resposta_sintetica(), 99)
+        self.assertLess(abs(po.desvio_oficial(e["lonlat"], 99)), po.TOLERANCIA_COMPRIMENTO)
+        po.PISTAS[99]["oficial_m"] = 3200  # ~2 % a mais do que o traçado
+        with self.assertRaisesRegex(po.ErroPista, "do oficial"):
+            po.ler_resposta(resposta_sintetica(), 99)
+
+    def test_comprimento_m_de_um_quadrado(self):
+        k = math.pi / 180 * po.R_TERRA
+        lado = 1000 / k
+        self.assertAlmostEqual(po.comprimento_m([[0, 0], [lado, 0], [lado, lado], [0, lado]]), 4000, delta=1)
+
+    def test_todas_as_pistas_do_jogo_estao_no_script(self):
+        ts = (po.RAIZ / "web" / "src" / "lib" / "pistas.ts").read_text(encoding="utf-8")
+        bloco = ts[ts.index("const F1_25") : ts.index("};", ts.index("const F1_25"))]
+        ids = {int(m) for m in re.findall(r"^\s*(\d+):", bloco, re.MULTILINE)}
+        self.assertEqual(ids, set(self.antes) | set(po.INVERSAS))
+        for pid, cfg in self.antes.items():
+            self.assertIsInstance(cfg["oficial_m"], int, pid)
+            self.assertTrue(cfg["fonte"].startswith("https://www.formula1.com/"), pid)
+        for inv, (base, _) in po.INVERSAS.items():
+            self.assertIn(base, self.antes)
+
+    def test_inversas_usam_o_tracado_da_normal(self):
+        dados = po.ler_ficheiro()
+        por_id = {p["pista"]: p for p in dados["pistas"] if p["jogo"] == "f1-25"}
+        em_prep = {x["pista"] for x in dados["em_preparacao"]}
+        for inv, (base, nome) in po.INVERSAS.items():
+            if base in por_id:
+                self.assertEqual(por_id[inv]["lonlat"], por_id[base]["lonlat"])
+                self.assertEqual((por_id[inv]["inversa_de"], por_id[inv]["nome"]), (base, nome))
+            else:
+                self.assertNotIn(inv, por_id)
+                self.assertIn(inv, em_prep)
 
     def test_simplificar_tira_pontos_numa_reta(self):
         m = [(float(i), 0.0) for i in range(11)]
@@ -108,7 +172,12 @@ class Testes(unittest.TestCase):
         dados = po.ler_ficheiro()
         for p in dados["pistas"]:
             po.validar(p)
+            if p["pista"] in po.INVERSAS:
+                continue
             self.assertIsNotNone(self.antes.get(p["pista"], {}).get("osm"), f"pista {p['pista']} sem ids do OSM no script")
+            # A regra do passo 5.4: ±1 % do comprimento oficial, ou a pista fica em preparação.
+            dv = po.desvio_oficial(p["lonlat"], p["pista"])
+            self.assertLessEqual(abs(dv), po.TOLERANCIA_COMPRIMENTO, f"pista {p['pista']}: {dv:+.2%}")
         bruto = json.loads(po.FICHEIRO.read_text(encoding="utf-8"))
         self.assertEqual(bruto["licenca"], "ODbL-1.0")
         self.assertIn("OpenStreetMap", bruto["atribuicao"])
