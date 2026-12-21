@@ -66,7 +66,7 @@ alter table public.admin_auditoria
   add column if not exists depois jsonb check (pg_column_size(depois) < 8192);
 alter table public.admin_auditoria drop constraint if exists admin_auditoria_feito_por_check;
 alter table public.admin_auditoria add constraint admin_auditoria_feito_por_check
-  check (feito_por is not null or area = 'super_admins');
+  check (feito_por is not null or coalesce(area, '') = 'super_admins');
 create index if not exists admin_auditoria_area on public.admin_auditoria (area, feito_em desc);
 
 -- Proteção: nunca se muda; só se apaga pela retenção (linhas com mais de 24 meses, dentro de
