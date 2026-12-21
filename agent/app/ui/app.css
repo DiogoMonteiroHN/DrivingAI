@@ -29,3 +29,11 @@ li .fix{display:block;color:var(--t3);font-size:12px}
 
 .codigo { font-size: 2rem; font-weight: 700; letter-spacing: 0.2em; margin: 0.5rem 0; }
 #atualizacao-notas{white-space:pre-line}
+
+/* Sobre: avisos de terceiros e licenças (lista gerada no build). */
+#sobre-endereco{margin-left:8px}
+details{margin-top:8px}
+summary{cursor:pointer;color:var(--t2)}
+summary:focus-visible{outline:2px solid var(--ye);outline-offset:2px}
+#sobre-lista li{font-size:12px}
+#sobre-lista pre{white-space:pre-wrap;word-break:break-word;max-height:240px;overflow:auto;margin:6px 0 0;padding:6px;border:1px solid var(--ln);font:11px/1.4 ui-monospace,Consolas,monospace;color:var(--t2)}

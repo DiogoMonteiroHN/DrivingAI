@@ -16,6 +16,7 @@ mod desafio_semanal;
 mod desafios;
 mod duelo;
 mod preferencias;
+mod sobre;
 mod voltas;
 mod voz_cloud;
 
@@ -494,7 +495,11 @@ fn main() {
             atualizacoes::atualizar_agora,
             avaliacao::avaliacao_pedir,
             avaliacao::avaliacao_adiar,
-            avaliacao::avaliacao_abrir
+            avaliacao::avaliacao_abrir,
+            sobre::sobre,
+            sobre::licencas_lista,
+            sobre::licenca_texto,
+            sobre::abrir_site
         ])
         .setup(|app| {
             let abrir = MenuItem::with_id(app, "abrir", "Abrir o LapsMate", true, None::<&str>)?;
