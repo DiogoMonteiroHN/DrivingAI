@@ -332,12 +332,12 @@
       },
       "equipa": {
         "titulo": "Your team",
-        "texto": "What each specialist saw in this session. While you drive, only the race engineer talks to you: the rest of the team passes on what they see.",
+        "texto": "What each specialist saw in this session. While you drive, only the race engineer talks to you: the rest of the team passes what they see to the engineer.",
         "contagem": "Saw {o} · said {d}",
         "ultima": "Latest",
         "importante": "Most important",
         "semFrase": "No phrase to show.",
-        "semNada": "Nothing to say in this session.",
+        "semNada": "Nothing to report this session.",
         "nota": "Saved by the app at the end of the session. Only you can see it.",
         "nomes": {
           "performance": "Performance",
