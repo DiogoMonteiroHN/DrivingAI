@@ -12,6 +12,7 @@ use std::sync::Arc;
 use drivingai_core::{Lap, Sample};
 use drivingai_engineer::conditions::{Aviso, Condicoes, Previsao};
 use drivingai_engineer::spotter::{CarLap, CarPose, SpotCall, Spotter};
+use drivingai_engineer::steward::{Counters, Steward, StewardCall};
 use drivingai_engineer::{
     Arbiter, Condition, Decision, DriverPrefs, DrivingMode, DrivingState, LiveCoach, Message,
     Priority, PttEvent, PushToTalk, Specialist, Topic, in_corner,
@@ -22,6 +23,9 @@ use drivingai_telemetry_f1::{Event, Packet, SessionKind, buttons, parse};
 
 pub mod licenca;
 pub use licenca::{ContagemLicenca, ResumoLicenca};
+
+/// Validade dos avisos do diretor desportivo (ms): ditos na reta seguinte, ou nunca.
+const STEWARD_TTL_MS: u64 = 20_000;
 
 /// Tempo estimado de fala por carácter (ms), até haver a voz verdadeira (passo 7).
 const MS_PER_CHAR: u64 = 65;
@@ -39,6 +43,8 @@ pub struct Pipeline {
     spot_laps: Vec<CarLap>,
     /// Volta de formação (o jogo diz `m_safetyCarStatus` 3).
     corrida_formacao: bool,
+    /// Limites de pista e penalizações do jogo (passo 3.5).
+    steward: Steward,
     arbiter: Arbiter,
     prefs: DriverPrefs,
     hub: Arc<LiveHub>,
@@ -245,6 +251,7 @@ impl Pipeline {
             spotter: Spotter::new(),
             spot_laps: Vec::new(),
             corrida_formacao: false,
+            steward: Steward::new(),
             arbiter: Arbiter::new(),
             prefs,
             hub,
@@ -482,6 +489,27 @@ impl Pipeline {
                             sector: c.sector,
                         })
                         .collect();
+                    let me = &l.cars[i];
+                    for call in self.steward.on_lap_data(Counters {
+                        track_limits: me.corner_cutting_warnings,
+                        penalties_s: me.penalties_s,
+                        drive_throughs: me.unserved_drive_through,
+                    }) {
+                        let (key, text) = match call {
+                            StewardCall::TrackLimits(t) => ("diretor.limites", t),
+                            StewardCall::Penalty(t) => ("diretor.penalizacao", t),
+                        };
+                        let msg = Message::new(
+                            key,
+                            Topic::TrackLimits,
+                            Priority::High,
+                            text,
+                            now_ms,
+                            STEWARD_TTL_MS,
+                        )
+                        .by(Specialist::Steward);
+                        self.arbiter.push(msg, &self.prefs);
+                    }
                     let len = self.tracker.track_length_m().unwrap_or(0.0);
                     let reference = self.coach.reference();
                     let ref_speed = |d: f32| {
@@ -1113,6 +1141,7 @@ impl Pipeline {
         let condition = self.coach.condition();
         self.conditions = Condicoes::new();
         self.spotter.reset();
+        self.steward.reset();
         self.spot_laps.clear();
         self.corrida_formacao = false;
         self.coach = LiveCoach::new();
@@ -1171,6 +1200,7 @@ impl Pipeline {
         // Nada do que estava para ser dito se diz.
         self.arbiter.clear();
         self.spotter.on_flashback();
+        self.steward.reset();
         self.speaking_until_ms = 0;
         // Se a referência era uma volta apagada, passa para a melhor que sobra (na mesma
         // condição); sem nenhuma, fica sem referência até haver outra.
