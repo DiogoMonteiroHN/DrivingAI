@@ -1372,6 +1372,7 @@ impl Pipeline {
         self.arbiter.clear();
         self.spotter.on_flashback();
         self.steward.reset();
+        self.tyres.on_flashback();
         self.speaking_until_ms = 0;
         // Se a referência era uma volta apagada, passa para a melhor que sobra (na mesma
         // condição); sem nenhuma, fica sem referência até haver outra.

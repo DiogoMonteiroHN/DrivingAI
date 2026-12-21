@@ -17,6 +17,8 @@ pub const OUT_DELAY_MS: u64 = 3_000;
 pub const HOT_HOLD_MS: u64 = 10_000;
 /// "Pneus quentes" não se repete antes deste tempo (ms).
 pub const HOT_REPEAT_MS: u64 = 120_000;
+/// "Pneus quentes" no máximo tantas vezes por sessão (não vira ruído numa pista quente).
+pub const HOT_MAX: u8 = 3;
 
 pub const COLD: &str = "Pneus frios, primeira volta com cuidado.";
 pub const HOT: &str = "Pneus quentes, cuidado com a patinagem.";
@@ -32,6 +34,10 @@ pub struct TyreWatch {
     left_pits_ms: Option<u64>,
     hot_since_ms: Option<u64>,
     hot_said_ms: Option<u64>,
+    hot_count: u8,
+    /// "Pneus frios" já se disse nesta sessão (só na primeira saída: o texto fala da
+    /// "primeira volta").
+    cold_said: bool,
 }
 
 impl TyreWatch {
@@ -41,6 +47,15 @@ impl TyreWatch {
 
     pub fn reset(&mut self) {
         *self = Self::default();
+    }
+
+    /// Flashback: o aviso que estava à espera pode ter sido apagado sem ser dito; os
+    /// pneus quentes podem voltar a avisar-se (o limite por sessão continua).
+    pub fn on_flashback(&mut self) {
+        self.hot_since_ms = None;
+        if self.hot_said_ms.take().is_some() {
+            self.hot_count = self.hot_count.saturating_sub(1);
+        }
     }
 
     /// Um pacote de telemetria do carro do piloto. `inner_c`: temperatura interior dos 4
@@ -58,7 +73,7 @@ impl TyreWatch {
             self.hot_since_ms = None;
             return None;
         }
-        if was_in_pits == Some(true) {
+        if was_in_pits == Some(true) && !self.cold_said {
             self.left_pits_ms = Some(now_ms);
         }
         // Zeros = o jogo ainda não mandou temperaturas: não se julga.
@@ -73,17 +88,20 @@ impl TyreWatch {
             self.left_pits_ms = None;
             let avg = inner_c.iter().map(|&t| f32::from(t)).sum::<f32>() / 4.0;
             if avg < COLD_C {
+                self.cold_said = true;
                 return Some(COLD);
             }
         }
         if inner_c.iter().any(|&t| f32::from(t) > HOT_C) {
             let since = *self.hot_since_ms.get_or_insert(now_ms);
             if now_ms.saturating_sub(since) >= HOT_HOLD_MS
+                && self.hot_count < HOT_MAX
                 && self
                     .hot_said_ms
                     .is_none_or(|s| now_ms.saturating_sub(s) >= HOT_REPEAT_MS)
             {
                 self.hot_said_ms = Some(now_ms);
+                self.hot_count += 1;
                 return Some(HOT);
             }
         } else {
@@ -109,7 +127,12 @@ mod tests {
             None,
             "uma vez"
         );
+        // Segunda saída das boxes na mesma sessão: já não se diz (fala da "primeira volta").
+        w.on_telemetry([50; 4], true, false, 5_500);
+        w.on_telemetry([50; 4], false, false, 5_600);
+        assert_eq!(w.on_telemetry([50; 4], false, false, 9_000), None);
         // Já quentes à saída: nada.
+        let mut w = TyreWatch::new();
         w.on_telemetry([90; 4], true, false, 6_000);
         w.on_telemetry([90; 4], false, false, 6_100);
         assert_eq!(w.on_telemetry([90; 4], false, false, 10_000), None);
@@ -129,6 +152,12 @@ mod tests {
             }
         }
         assert_eq!(said, [(10_000, HOT), (130_000, HOT), (250_000, HOT)]);
+        // No máximo 3 por sessão.
+        assert_eq!(w.on_telemetry([120; 4], false, false, 400_000), None);
+        // Um flashback devolve o último (pode ter sido apagado antes de ser dito).
+        w.on_flashback();
+        w.on_telemetry([120; 4], false, false, 410_000);
+        assert_eq!(w.on_telemetry([120; 4], false, false, 420_000), Some(HOT));
         // Um pico curto não chega.
         let mut w = TyreWatch::new();
         for t in (0..5_000).step_by(500) {

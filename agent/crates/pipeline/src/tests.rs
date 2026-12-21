@@ -1557,3 +1557,48 @@ fn the_steward_calls_track_limits_and_penalties() {
     let d = team.iter().find(|l| l.id == "diretor").unwrap();
     assert_eq!(d.text, "Penalização de passagem pelas boxes.");
 }
+
+#[test]
+fn cold_tyres_after_leaving_the_pits_through_the_whole_agent() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut said = Vec::new();
+    for (t, pit) in [(0u64, 1u8), (500, 0), (1_000, 0), (4_000, 0), (5_000, 0)] {
+        let Ok(Packet::LapData(mut l)) = parse(&lap_data(1, 100.0, 1_000, 0)) else {
+            panic!("voltas");
+        };
+        l.cars[0].pit_status = pit;
+        let Ok(Packet::CarTelemetry(mut c)) = parse(&telemetry(120.0, 1.0, 0.0, 3, 0.0)) else {
+            panic!("telemetria");
+        };
+        c.cars[0].tyres_inner_temperature = [50; 4];
+        for pk in [Packet::LapData(l), Packet::CarTelemetry(c)] {
+            for dec in p.on_packet(&pk, t) {
+                let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+                said.push(m.text);
+                p.set_speech_duration(t, Duration::from_millis(500));
+            }
+        }
+    }
+    assert_eq!(said, ["Pneus frios, primeira volta com cuidado."]);
+    let team = p.snapshot().team;
+    assert_eq!(team.iter().find(|l| l.id == "pneus").unwrap().text, said[0]);
+    // Silenciado pelo piloto ("não me fales dos pneus"): não se diz.
+    let mut prefs = DriverPrefs::default();
+    prefs.mute(Topic::Tyres);
+    let mut p = Pipeline::new(LiveHub::new(), prefs, 25);
+    let mut n = 0;
+    for (t, pit) in [(0u64, 1u8), (500, 0), (4_000, 0), (5_000, 0)] {
+        let Ok(Packet::LapData(mut l)) = parse(&lap_data(1, 100.0, 1_000, 0)) else {
+            panic!("voltas");
+        };
+        l.cars[0].pit_status = pit;
+        let Ok(Packet::CarTelemetry(mut c)) = parse(&telemetry(120.0, 1.0, 0.0, 3, 0.0)) else {
+            panic!("telemetria");
+        };
+        c.cars[0].tyres_inner_temperature = [50; 4];
+        for pk in [Packet::LapData(l), Packet::CarTelemetry(c)] {
+            n += p.on_packet(&pk, t).len();
+        }
+    }
+    assert_eq!(n, 0);
+}
