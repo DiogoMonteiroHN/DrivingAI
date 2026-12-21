@@ -1273,7 +1273,12 @@
       "melhor": "Melhor volta",
       "ultima": "Última volta",
       "semVoltas": "Ainda não há voltas para mostrar.",
-      "setups": "Setups compartilhados"
+      "setups": "Setups compartilhados",
+      "evolucao": "Evolução do mês",
+      "evolucaoTexto": "A melhor volta dos últimos 30 dias, comparada com a melhor de antes. Só nas pistas com voltas nos dois períodos.",
+      "antes": "Antes",
+      "noMes": "Últimos 30 dias",
+      "diferenca": "Diferença"
     },
     "classificacoes": {
       "titulo": "Rankings",
@@ -1293,7 +1298,9 @@
       "tempo": "Tempo",
       "nivel": "Licença",
       "data": "Data",
-      "biblioteca": "Biblioteca de setups"
+      "biblioteca": "Biblioteca de setups",
+      "todosNiveis": "Todos os níveis",
+      "soQuemMostra": "Com um nível escolhido, só aparecem os pilotos que mostram a licença."
     },
     "beta": {
       "titulo": "Beta fechado",
