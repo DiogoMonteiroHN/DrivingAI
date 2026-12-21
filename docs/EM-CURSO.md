@@ -20,6 +20,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
+- 3.4 programas de treinos livres, parte que falta: travagem, setup A/B e chuva (objetivo medido pela telemetria que já guardamos) — ramo `passo/3.4-travagem-ab-chuva` — 21/12/2026 (sessão A2 "3.3 debrief, 3.4 programas"; migrações `20261220031000`–`20261220031900`; frases novas só gravadas, pela Conta B)
 - 4.9 Desafio semanal: briefing por voz do engenheiro — ramo `passo/4.9-briefing-voz` — 21/12/2026 (pedido da coordenadora; voz da conversa, parado; lê pelas funções que já existem; migrações reservadas 20261220026000–026900, só se forem precisas)
 - 3.7 Aprender com o uso (o engenheiro repara no que o piloto corta, repete ou silencia e propõe mudanças; nunca segurança) — ramo `passo/3.7-aprender` — 21/12/2026 (pedido da coordenadora; guardado no PC; sem migrações; não mexe em `agent/crates/live`)
 - 3.5 parte 4: pneus, dano e energia — ramo `passo/3.5-pneus-dano-energia` — 21/12/2026 (pedido do Diogo; lê os pacotes 7 e 10 do F1 25 no `telemetry-f1`; só frases já gravadas; sem migrações)
