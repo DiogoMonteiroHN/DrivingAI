@@ -1060,6 +1060,8 @@
 "summary.vs_last.same": "Level with your last session at this track.",
 "summary.vs_last.worse": "Not as good as your last session at this track.",
 "summary.went_well": "What went well:",
+"target.beaten": "You've beaten the target lap.",
+"target.today": "Target lap for today:",
 "throttle.earlier.10": "full throttle ten metres earlier.",
 "throttle.earlier.100": "full throttle one hundred metres earlier.",
 "throttle.earlier.15": "full throttle fifteen metres earlier.",

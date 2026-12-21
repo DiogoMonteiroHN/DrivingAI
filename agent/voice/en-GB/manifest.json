@@ -1,6 +1,6 @@
 {
  "lingua": "en-GB",
- "custo_total_usd": 2.2497,
+ "custo_total_usd": 2.25145,
  "frases": {
   "brake.current.100": {
    "texto": "you're braking at the hundred board.",
@@ -13794,6 +13794,32 @@
    "data": "2026-12-20",
    "custo_usd": 0.0008,
    "request_id": "066e5c8d-32b8-420e-8aaa-c75878f91316"
+  },
+  "target.beaten": {
+   "texto": "You've beaten the target lap.",
+   "tipo": "fim",
+   "hash": "fd16b53bff9daa01",
+   "ficheiro": "target.beaten.ogg",
+   "duracao_s": 1.615,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00102,
+   "request_id": "3a326bda-ecb0-454d-bf7c-ae024a5b40ca"
+  },
+  "target.today": {
+   "texto": "Target lap for today:",
+   "tipo": "meio",
+   "hash": "78eb106b3feced9c",
+   "ficheiro": "target.today.ogg",
+   "duracao_s": 1.507,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00073,
+   "request_id": "b9f98c49-3731-4d00-9ca0-3038bbe66066"
   },
   "throttle.earlier.10": {
    "texto": "full throttle ten metres earlier.",

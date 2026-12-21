@@ -1,6 +1,6 @@
 {
  "lingua": "pt-BR",
- "custo_total_usd": 2.30354,
+ "custo_total_usd": 2.30512,
  "frases": {
   "brake.current.100": {
    "texto": "você está freando na placa de cem.",
@@ -13794,6 +13794,32 @@
    "data": "2026-12-20",
    "custo_usd": 0.00085,
    "request_id": "c6ed5ae5-347e-43b3-9340-db4d47e54504"
+  },
+  "target.beaten": {
+   "texto": "Você bateu a volta-alvo.",
+   "tipo": "fim",
+   "hash": "06db8f3f882a41c9",
+   "ficheiro": "target.beaten.ogg",
+   "duracao_s": 1.544,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00084,
+   "request_id": "755750c4-18cf-4fad-9cdf-1de05bf65ba2"
+  },
+  "target.today": {
+   "texto": "Volta-alvo para hoje:",
+   "tipo": "meio",
+   "hash": "b769c98b9c4d8a5e",
+   "ficheiro": "target.today.ogg",
+   "duracao_s": 1.289,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00073,
+   "request_id": "8a2dae00-0ef7-4c47-894c-cd54c5ba8771"
   },
   "throttle.earlier.10": {
    "texto": "acelera tudo dez metros antes.",

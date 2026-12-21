@@ -171,6 +171,8 @@ fixas:
   fatigue.off_track: You're going off track more often in the last few laps.
   fatigue.break: How about a five-minute break and some water?
   fatigue.in_rhythm: You're in a good rhythm, keep it going.
+  target.today: 'Target lap for today:'
+  target.beaten: 'You''ve beaten the target lap.'
   praise.good_lap: Good lap!
   praise.personal_best: Personal best!
   praise.well_done: Well done.

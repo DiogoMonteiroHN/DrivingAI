@@ -1200,6 +1200,8 @@ frases:
   - {id: fatigue.off_track, tipo: fim, texto: "En las últimas vueltas te estás saliendo más de la pista."}
   - {id: fatigue.break, tipo: fim, texto: "¿Qué tal cinco minutos de descanso y un poco de agua?"}
   - {id: fatigue.in_rhythm, tipo: fim, texto: "Llevas buen ritmo, sigue así."}
+  - {id: target.today, tipo: meio, texto: "Vuelta objetivo para hoy:"}
+  - {id: target.beaten, tipo: fim, texto: "Has batido la vuelta objetivo."}
   - {id: praise.good_lap, tipo: fim, texto: "¡Buena vuelta!"}
   - {id: praise.personal_best, tipo: fim, texto: "¡Mejor vuelta personal!"}
   - {id: praise.well_done, tipo: fim, texto: "Muy bien."}

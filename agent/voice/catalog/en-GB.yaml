@@ -1200,6 +1200,8 @@ frases:
   - {id: fatigue.off_track, tipo: fim, texto: "You're going off track more often in the last few laps."}
   - {id: fatigue.break, tipo: fim, texto: "How about a five-minute break and some water?"}
   - {id: fatigue.in_rhythm, tipo: fim, texto: "You're in a good rhythm, keep it going."}
+  - {id: target.today, tipo: meio, texto: "Target lap for today:"}
+  - {id: target.beaten, tipo: fim, texto: "You've beaten the target lap."}
   - {id: praise.good_lap, tipo: fim, texto: "Good lap!"}
   - {id: praise.personal_best, tipo: fim, texto: "Personal best!"}
   - {id: praise.well_done, tipo: fim, texto: "Well done."}

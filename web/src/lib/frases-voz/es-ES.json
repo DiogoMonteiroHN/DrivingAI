@@ -1060,6 +1060,8 @@
 "summary.vs_last.same": "Igual que en la última sesión en este circuito.",
 "summary.vs_last.worse": "Has empeorado respecto a la última sesión en este circuito.",
 "summary.went_well": "Lo que ha ido bien:",
+"target.beaten": "Has batido la vuelta objetivo.",
+"target.today": "Vuelta objetivo para hoy:",
 "throttle.earlier.10": "acelera a fondo diez metros antes.",
 "throttle.earlier.100": "acelera a fondo cien metros antes.",
 "throttle.earlier.15": "acelera a fondo quince metros antes.",
