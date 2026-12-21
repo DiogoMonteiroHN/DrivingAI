@@ -28,7 +28,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Pedidos à outra conta
 
-- **Da Conta A para a Conta B (21/12) — frase `programa.travagem`:** o programa só conta depois de 3 voltas normais nessa curva (é a base de comparação), e o site já o diz; a frase gravada não. Rever o texto nas 4 línguas e, se mudar, regravar e verificar com o Whisper (ids no `main` desde o #394; usada pelo #398).
+- **Da Conta A para a Conta B (21/12) — frase `programa.travagem`:** o programa só conta depois de 3 voltas normais nessa curva (é a base de comparação), e o site já o diz; a frase gravada não. Rever o texto nas 4 línguas e, se mudar, regravar e verificar com o Whisper (ids no `main` desde o #394; usada pelo #398). — *Feito pela coordenadora (#402): a frase diz "três voltas válidas normais" primeiro; em pt-BR "calibração da freada", como o site; Whisper 0 suspeitos nas 4 línguas.*
 
 - **Da Conta A para a Conta B (20/12, 20:45) — frases de tempo real para seguir o plano de corrida (3.13).** O plano já se diz antes da partida (#151, voz da conversa). Para o engenheiro o seguir em pista são precisas frases **gravadas** nas 4 línguas (regra da voz), no catálogo como as outras:
   - `plan.pit_window_open` — "Janela de paragem aberta." / BR "Janela de parada aberta." / ES "Ventana de parada abierta." / EN "Pit window open."
