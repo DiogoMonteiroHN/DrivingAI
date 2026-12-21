@@ -1916,3 +1916,52 @@ fn front_wing_damage_and_worn_tyres_through_the_whole_agent() {
         "Pneus gastos, estamos a perder aderência."
     );
 }
+
+/// Treino de `n` voltas iguais; `avisos(volta)` dá o total de avisos de limites do jogo nessa
+/// volta (byte 69 do pacote das voltas, carro 0). Devolve tudo o que o engenheiro disse.
+fn practice_with_warnings(n: u8, avisos: impl Fn(u8) -> u8) -> Vec<String> {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut said = Vec::new();
+    let mut now = 0u64;
+    let mut last = 0u32;
+    p.on_datagram(&session_of_type(1), now);
+    for k in 1..=n {
+        let (packets, t) = lap(k, &TRACK, last, now);
+        for (ts, mut b) in packets {
+            if b[6] == 2 {
+                b[69] = avisos(k);
+            }
+            for d in p.on_datagram(&b, ts) {
+                let (Decision::Say(m) | Decision::Interrupt(m)) = d;
+                said.push(m.text);
+            }
+            now = ts;
+        }
+        last = t + u32::from(k);
+    }
+    said
+}
+
+#[test]
+fn more_track_limit_warnings_late_in_the_session_suggest_a_break() {
+    // Voltas 1–10 limpas; avisos nas voltas 12, 14 e 16 (a 17 fecha a 16).
+    let said = practice_with_warnings(17, |k| match k {
+        ..=11 => 0,
+        12..=13 => 1,
+        14..=15 => 2,
+        _ => 3,
+    });
+    assert!(
+        said.iter()
+            .any(|t| t == drivingai_engineer::fatigue::OFF_TRACK),
+        "{said:?}"
+    );
+    // Sem avisos: nada disso.
+    let said = practice_with_warnings(17, |_| 0);
+    assert!(
+        !said
+            .iter()
+            .any(|t| t == drivingai_engineer::fatigue::OFF_TRACK),
+        "{said:?}"
+    );
+}

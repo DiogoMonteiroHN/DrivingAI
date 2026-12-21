@@ -113,6 +113,12 @@ pub struct Pipeline {
     traduzir: Traduzir,
     /// Voltas que contavam quando se sugeriu a última pausa (para não insistir).
     fatigue_at: Option<usize>,
+    /// Saídas de pista por volta (3.11): (volta, teve saída), só voltas sem boxes nem
+    /// flashbacks; e os avisos de limites do jogo (total da sessão) agora e no fim da última
+    /// volta, para saber se houve aviso numa volta.
+    saidas: Vec<(u8, bool)>,
+    avisos_limites: Option<u8>,
+    avisos_no_fecho: Option<u8>,
     /// Duelo em pista (passo 3.12): a volta do colega de equipa que serve de referência, para
     /// que sessão e condição (a app vai buscá-la à cloud), e a volta em que se disse a última
     /// frase do duelo.
@@ -359,6 +365,9 @@ impl Pipeline {
             lingua: drivingai_engineer::Lingua::PtPt,
             traduzir: Arc::new(|m: &str| Some(m.to_string())),
             fatigue_at: None,
+            saidas: Vec::new(),
+            avisos_limites: None,
+            avisos_no_fecho: None,
             duel_ref: None,
             duel_said_at: None,
             prev_path: None,
@@ -597,6 +606,7 @@ impl Pipeline {
                         })
                         .collect();
                     let me = &l.cars[i];
+                    self.avisos_limites = Some(me.corner_cutting_warnings);
                     for call in self.steward.on_lap_data(Counters {
                         track_limits: me.corner_cutting_warnings,
                         penalties_s: me.penalties_s,
@@ -866,6 +876,7 @@ impl Pipeline {
             self.undo_until(fb.lap, fb.distance_m);
         }
         if let Some(lap) = closed {
+            self.note_off_track(&lap);
             self.learn_wear(&lap);
             let consumo = self.lap_consumption(&lap);
             // A anterior à espera (se for outra volta) já é definitiva.
@@ -1088,6 +1099,27 @@ impl Pipeline {
         self.fill_tyres_and_fuel(&mut info);
         if let Some(t) = drivingai_engineer::race_plan(&info, self.lingua) {
             self.briefing.push(t);
+        }
+    }
+
+    /// Fim de uma volta: guarda se teve uma saída de pista (volta invalidada pelo jogo ou um
+    /// aviso de limites novo nela), para o cansaço (3.11). Voltas com boxes ou flashbacks não
+    /// contam (um flashback desfaz a saída). Os avisos são o total da sessão no jogo: se
+    /// descerem (o jogo reiniciou a contagem), nessa volta não se conta aviso.
+    fn note_off_track(&mut self, lap: &drivingai_core::Lap) {
+        let antes = self
+            .avisos_no_fecho
+            .replace(self.avisos_limites.unwrap_or(0));
+        if lap.pit || lap.flashbacks > 0 {
+            return;
+        }
+        let aviso = matches!((antes, self.avisos_limites), (Some(a), Some(b)) if b > a);
+        self.saidas.retain(|&(n, _)| n != lap.number);
+        self.saidas.push((lap.number, !lap.valid || aviso));
+        // Só interessam as últimas voltas (as 5 recentes e até 10 antes).
+        let max = drivingai_engineer::fatigue::RECENT * 3;
+        if self.saidas.len() > max {
+            self.saidas.drain(..self.saidas.len() - max);
         }
     }
 
@@ -1396,7 +1428,13 @@ impl Pipeline {
                     .is_none_or(|(_, c)| *c == agora)
             })
             .collect();
-        if let Some(text) = drivingai_engineer::fatigue_call(&laps) {
+        // Os tempos a variar mais (com número) primeiro; depois as saídas de pista; por fim a
+        // irregularidade sem número (microssetores, travagens).
+        let saidas: Vec<bool> = self.saidas.iter().map(|&(_, s)| s).collect();
+        let text = drivingai_engineer::fatigue::lap_time_call(&laps)
+            .or_else(|| drivingai_engineer::off_track_call(&saidas).map(str::to_string))
+            .or_else(|| drivingai_engineer::fatigue_call(&laps));
+        if let Some(text) = text {
             self.fatigue_at = Some(contam.len());
             self.arbiter.push(
                 Message::new(
@@ -1588,6 +1626,9 @@ impl Pipeline {
         self.session_corners.clear();
         self.summary_key = None;
         self.fatigue_at = None;
+        self.saidas.clear();
+        self.avisos_limites = None;
+        self.avisos_no_fecho = None;
         self.duel_ref = None;
         self.duel_said_at = None;
         self.end_summary.clear();
@@ -1631,6 +1672,8 @@ impl Pipeline {
     /// Flashback para (`lap`, `distance_m`): tudo o que aconteceu depois deixa de existir.
     fn undo_until(&mut self, lap: u8, distance_m: f32) {
         let after = |l: u8, d: f32| lap_before(lap, l) || (l == lap && d > distance_m);
+        // As voltas que o flashback apagou já não contam como saídas de pista.
+        self.saidas.retain(|&(n, _)| lap_before(n, lap));
         // Uma sugestão de pausa feita numa volta que o flashback apagou nunca chegou a ser
         // dita: não bloqueia a próxima (as voltas do tracker já foram cortadas).
         let contam = self
