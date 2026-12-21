@@ -14,7 +14,9 @@ pub mod packets;
 mod reader;
 
 pub use packets::{
+    car_damage::{CarDamage, PacketCarDamage},
     car_setups::{CarSetup, PacketCarSetups},
+    car_status::{CarStatus, PacketCarStatus},
     car_telemetry::{CarTelemetry, PacketCarTelemetry},
     event::{Event, PacketEvent, buttons},
     lap_data::{LapData, PacketLapData},
@@ -132,6 +134,8 @@ impl PacketId {
             PacketId::Event => Some(45),
             PacketId::CarTelemetry => Some(1448),
             PacketId::CarSetups => Some(1233),
+            PacketId::CarStatus => Some(1445),
+            PacketId::CarDamage => Some(1133),
             _ => None,
         }
     }
@@ -188,6 +192,8 @@ pub enum Packet {
     Event(PacketEvent),
     CarTelemetry(Box<PacketCarTelemetry>),
     CarSetups(Box<PacketCarSetups>),
+    CarStatus(Box<PacketCarStatus>),
+    CarDamage(Box<PacketCarDamage>),
     Other { header: Header, id: PacketId },
 }
 
@@ -225,6 +231,12 @@ pub fn parse(buf: &[u8]) -> Result<Packet, ParseError> {
         }
         PacketId::CarSetups => {
             Packet::CarSetups(Box::new(packets::car_setups::read(header, &mut r)?))
+        }
+        PacketId::CarStatus => {
+            Packet::CarStatus(Box::new(packets::car_status::read(header, &mut r)?))
+        }
+        PacketId::CarDamage => {
+            Packet::CarDamage(Box::new(packets::car_damage::read(header, &mut r)?))
         }
         other => Packet::Other { header, id: other },
     })
@@ -331,9 +343,9 @@ mod tests {
     #[test]
     fn other_packets_are_passed_through() {
         let mut w = Writer::default();
-        w.header(PacketId::CarStatus as u8, 0);
+        w.header(PacketId::SessionHistory as u8, 0);
         match parse(w.bytes()).unwrap() {
-            Packet::Other { id, .. } => assert_eq!(id, PacketId::CarStatus),
+            Packet::Other { id, .. } => assert_eq!(id, PacketId::SessionHistory),
             p => panic!("esperado Other, veio {p:?}"),
         }
     }
