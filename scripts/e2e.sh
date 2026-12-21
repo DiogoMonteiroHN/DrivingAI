@@ -4,6 +4,7 @@
 #   ./scripts/e2e.sh            monta o ambiente, corre os testes e desliga tudo
 #   ./scripts/e2e.sh --manter   igual, mas deixa o ambiente ligado no fim (para ver à mão)
 #   ./scripts/e2e.sh --parar    desliga um ambiente deixado ligado
+#   ./scripts/e2e.sh --testes   só volta a correr os testes num ambiente deixado ligado
 #
 # O que monta (tudo em .e2e/, fora do git):
 #   - Supabase local em Docker (supabase CLI): Postgres com as migrações do repositório, Auth
@@ -43,15 +44,32 @@ DENO="$FERR/node_modules/.bin/deno"
 
 parar() {
   if [ -f "$E2E/pids" ]; then
-    while read -r p; do kill "$p" 2>/dev/null || true; done < "$E2E/pids"
+    # Cada processo arrancou no seu grupo (setsid): mata-se o grupo (o next start tem filhos).
+    while read -r p; do kill -- "-$p" 2>/dev/null || kill "$p" 2>/dev/null || true; done < "$E2E/pids"
     rm -f "$E2E/pids"
   fi
   if [ -x "$SB" ] && [ -d "$PROJ/supabase" ]; then
     "$SB" stop --no-backup --workdir "$PROJ" >/dev/null 2>&1 || true
   fi
+  rm -f "$E2E/ambiente.env"
+}
+
+correr_testes() {
+  echo "a correr os testes (Playwright)"
+  set +e
+  # shellcheck disable=SC1091
+  ( set -a; . "$E2E/ambiente.env"; set +a; node "$RAIZ/web/e2e/testes.mjs" )
+  r=$?
+  set -e
+  echo "relatório: $RES/relatorio.html"
 }
 
 if [ "${1:-}" = "--parar" ]; then parar; echo "ambiente desligado"; exit 0; fi
+if [ "${1:-}" = "--testes" ]; then
+  [ -f "$E2E/ambiente.env" ] || { echo "Não há ambiente ligado (./scripts/e2e.sh --manter)."; exit 1; }
+  correr_testes
+  exit "$r"
+fi
 MANTER=0
 [ "${1:-}" = "--manter" ] && MANTER=1
 
@@ -78,6 +96,10 @@ if ! docker info >/dev/null 2>&1; then
 fi
 
 parar
+# Portas ocupadas (ex.: um ambiente antigo que ficou ligado) dariam testes contra o servidor errado.
+for p in "$PORTA_SITE_HTTP" "$PORTA_SITE" "$PORTA_SB" $(seq "$PORTA_FN" $((PORTA_FN + ${#FUNCOES[@]} - 1))); do
+  if (exec 3<>"/dev/tcp/127.0.0.1/$p") 2>/dev/null; then echo "A porta $p já está ocupada."; exit 1; fi
+done
 trap '[ "$MANTER" = 1 ] || parar' EXIT
 : > "$E2E/pids"
 
@@ -122,17 +144,17 @@ for f in "${FUNCOES[@]}"; do
     SITE_URL="https://localhost:$PORTA_SITE" IP_HASH_SECRET="$IP_HASH_SECRET" \
     SITE_SERVIDOR_TOKEN="$SITE_SERVIDOR_TOKEN" PRIMEIRO_ADMIN_CODIGO="$PRIMEIRO_ADMIN_CODIGO" \
     DENO_SERVE_ADDRESS="tcp:127.0.0.1:$porta" \
-    "$DENO" run --quiet --allow-env --allow-read --allow-net=127.0.0.1,localhost \
+    setsid "$DENO" run --quiet --allow-env --allow-read --allow-net=127.0.0.1,localhost \
     "$RAIZ/supabase/functions/$f/index.ts" >"$LOGS/funcao-$f.log" 2>&1 &
   echo $! >> "$E2E/pids"
   i=$((i + 1))
 done
 echo "}" >> "$E2E/funcoes.json"
 
-node "$RAIZ/web/e2e/proxy-tls.mjs" "$TLS/cert.pem" "$TLS/chave.pem" "$PORTA_SB" \
+setsid node "$RAIZ/web/e2e/proxy-tls.mjs" "$TLS/cert.pem" "$TLS/chave.pem" "$PORTA_SB" \
   "http://127.0.0.1:$PORTA_SB_HTTP" "$E2E/funcoes.json" >"$LOGS/proxy-supabase.log" 2>&1 &
 echo $! >> "$E2E/pids"
-node "$RAIZ/web/e2e/proxy-tls.mjs" "$TLS/cert.pem" "$TLS/chave.pem" "$PORTA_SITE" \
+setsid node "$RAIZ/web/e2e/proxy-tls.mjs" "$TLS/cert.pem" "$TLS/chave.pem" "$PORTA_SITE" \
   "http://127.0.0.1:$PORTA_SITE_HTTP" >"$LOGS/proxy-site.log" 2>&1 &
 echo $! >> "$E2E/pids"
 
@@ -146,7 +168,7 @@ npm run build >"$LOGS/build.log" 2>&1 || { tail -30 "$LOGS/build.log"; exit 1; }
 env SUPABASE_URL="https://localhost:$PORTA_SB" SUPABASE_ANON_KEY="$ANON_KEY" \
   SITE_URL="https://localhost:$PORTA_SITE" SITE_SERVIDOR_TOKEN="$SITE_SERVIDOR_TOKEN" \
   IP_HASH_SECRET="$IP_HASH_SECRET" PROTECAO_LINK=desligada NODE_EXTRA_CA_CERTS="$TLS/confianca.pem" \
-  npx next start -p "$PORTA_SITE_HTTP" -H 127.0.0.1 >"$LOGS/site.log" 2>&1 &
+  setsid npx next start -p "$PORTA_SITE_HTTP" -H 127.0.0.1 >"$LOGS/site.log" 2>&1 &
 echo $! >> "$E2E/pids"
 cd "$RAIZ"
 
@@ -164,17 +186,18 @@ for f in "${FUNCOES[@]}"; do
 done
 
 # --- Testes ------------------------------------------------------------------------------
-echo "a correr os testes (Playwright)"
-set +e
-env E2E_SITE="https://localhost:$PORTA_SITE" E2E_SUPABASE="https://localhost:$PORTA_SB" \
-  E2E_MAILPIT="http://127.0.0.1:$PORTA_MAIL" E2E_ANON_KEY="$ANON_KEY" \
-  E2E_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" E2E_DB_URL="$DB_URL" \
-  E2E_PRIMEIRO_ADMIN_CODIGO="$PRIMEIRO_ADMIN_CODIGO" E2E_RESULTADOS="$RES" \
-  NODE_EXTRA_CA_CERTS="$TLS/confianca.pem" \
-  node "$RAIZ/web/e2e/testes.mjs"
-r=$?
-set -e
-echo "relatório: $RES/relatorio.html"
+cat > "$E2E/ambiente.env" <<FIM
+E2E_SITE=https://localhost:$PORTA_SITE
+E2E_SUPABASE=https://localhost:$PORTA_SB
+E2E_MAILPIT=http://127.0.0.1:$PORTA_MAIL
+E2E_ANON_KEY=$ANON_KEY
+E2E_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY
+E2E_PRIMEIRO_ADMIN_CODIGO=$PRIMEIRO_ADMIN_CODIGO
+E2E_RESULTADOS=$RES
+NODE_EXTRA_CA_CERTS=$TLS/confianca.pem
+FIM
+rm -f "$RES"/*.png
+correr_testes
 if [ "$MANTER" = 1 ]; then
   echo "ambiente ligado: site https://localhost:$PORTA_SITE · Mailpit http://127.0.0.1:$PORTA_MAIL"
   echo "desligar: ./scripts/e2e.sh --parar"
