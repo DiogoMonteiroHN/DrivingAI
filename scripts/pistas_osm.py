@@ -54,7 +54,9 @@ PISTAS: dict[int, dict] = {
     11: {"nome": "Monza", "procurar": "Monza", "osm": None},
     6: {"nome": "Montreal", "procurar": "Gilles Villeneuve", "osm": None},
     12: {"nome": "Singapore", "procurar": "Marina Bay", "osm": None},
-    9: {"nome": "Hungaroring", "procurar": "Hungaroring", "osm": None},
+    # 9: as duas vias "Hungaroring" (highway=raceway, 2 faixas, wikidata Q171356), escolhidas a 21/12
+    # pelo Diogo a partir de `procurar` (o pit lane "Bokszutca" e as pistas de karting ficam de fora).
+    9: {"nome": "Hungaroring", "procurar": "Hungaroring", "osm": {"tipo": "way", "ids": [231328650, 1333262244]}},
 }
 
 PONTOS_MIN, PONTOS_MAX = 10, 2000

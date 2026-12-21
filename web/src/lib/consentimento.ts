@@ -4,23 +4,38 @@
 // Lógica sem Next para poder ser testada em Node.
 
 export const COOKIE_CONSENTIMENTO = "lapsmate-consentimento";
-/** Muda quando mudarem os fornecedores ou as finalidades: a escolha antiga deixa de valer. */
-export const VERSAO_CONSENTIMENTO = 1;
+/** Muda quando mudarem as finalidades: a escolha antiga deixa de valer. Os fornecedores
+ *  aceites ficam guardados no próprio cookie: se entrar um pixel novo, volta a perguntar-se. */
+export const VERSAO_CONSENTIMENTO = 2;
 /** A escolha vale 6 meses; depois volta a perguntar-se. */
 export const VALIDADE_CONSENTIMENTO_S = 60 * 60 * 24 * 182;
 
 export type Escolha = "aceito" | "recusado";
 export type IdsPixeis = { meta: string | null; google: string | null; tiktok: string | null };
 
-export function valorConsentimento(e: Escolha): string {
-  return `${VERSAO_CONSENTIMENTO}:${e}`;
+/** Chaves dos pixels ativos ("meta", "google", "tiktok"). */
+export function chavesAtivas(ids: IdsPixeis): string[] {
+  return (["meta", "google", "tiktok"] as const).filter((k) => ids[k] !== null);
 }
 
-/** Escolha guardada (só a da versão atual conta; qualquer outra coisa = ainda não escolheu). */
-export function lerConsentimento(v: string | undefined | null): Escolha | null {
-  if (v === `${VERSAO_CONSENTIMENTO}:aceito`) return "aceito";
+/** Valor do cookie: "2:recusado" ou "2:aceito:google,meta". Ao aceitar, guardam-se só os
+ *  fornecedores que estavam ativos E que o banner mostrou (`mostrados`, do formulário): um
+ *  deploy entre ver e clicar não junta um pixel que a pessoa não viu. */
+export function valorConsentimento(e: Escolha, ids: IdsPixeis, mostrados?: string): string {
+  if (e !== "aceito") return `${VERSAO_CONSENTIMENTO}:recusado`;
+  const vistos = mostrados === undefined ? null : new Set(mostrados.split(","));
+  const chaves = chavesAtivas(ids).filter((k) => vistos === null || vistos.has(k));
+  return `${VERSAO_CONSENTIMENTO}:aceito:${chaves.sort().join(",")}`;
+}
+
+/** Escolha guardada. "aceito" só vale se todos os pixels ativos agora estavam aceites; um
+ *  fornecedor novo (ou outra versão) = ainda não escolheu, e o banner volta a aparecer. */
+export function lerConsentimento(v: string | undefined | null, ids: IdsPixeis): Escolha | null {
   if (v === `${VERSAO_CONSENTIMENTO}:recusado`) return "recusado";
-  return null;
+  const m = typeof v === "string" ? /^(\d+):aceito:([a-z,]{0,40})$/.exec(v) : null;
+  if (!m || Number(m[1]) !== VERSAO_CONSENTIMENTO) return null;
+  const aceites = new Set(m[2].split(",").filter(Boolean));
+  return chavesAtivas(ids).every((k) => aceites.has(k)) ? "aceito" : null;
 }
 
 /** Ids dos pixels a partir do ambiente; um id com forma errada fica desligado. */

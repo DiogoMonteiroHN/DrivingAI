@@ -599,7 +599,37 @@ pub struct RaceInfo {
     /// Previsão desta sessão: (minutos, tempo 0–5, % de chuva).
     pub forecast: Vec<(u8, u8, u8)>,
     pub track_temp_c: i8,
+    /// Combustível a mais (+) ou a menos (−) no fim da corrida, em voltas: o combustível no
+    /// depósito na grelha a dividir pelo consumo por volta medido nos treinos nesta pista,
+    /// menos as voltas da corrida. `None` sem essa medida. (Não se usa o valor do MFD,
+    /// `m_fuelRemainingLaps`: não está confirmado se é a margem ou as voltas totais.)
+    pub fuel_margin_laps: Option<f32>,
+    /// Pneus com que se parte: composto visual do jogo, idade (voltas) e desgaste do pneu
+    /// mais gasto (%).
+    pub start_tyre: Option<StartTyre>,
+    /// Desgaste medido nos treinos nesta pista com o composto da partida.
+    pub practice_wear: Option<crate::wear::WearRate>,
 }
+
+/// Os pneus na grelha (pacotes de estado do carro e de danos).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct StartTyre {
+    pub compound: u8,
+    pub age_laps: u8,
+    pub wear_pct: f32,
+}
+
+/// Margem de combustível (voltas) abaixo da qual se diz "à justa". Escolha nossa.
+pub const FUEL_TIGHT_LAPS: f32 = 0.5;
+
+/// Margem negativa a partir da qual se diz que falta (menos do que isto arredonda a 0,0).
+const FUEL_SHORT_LAPS: f32 = 0.05;
+
+/// Margem maior do que esta não é plausível (medida estragada): não se diz nada.
+const FUEL_MAX_MARGIN_LAPS: f32 = 10.0;
+
+/// Idade dos pneus na grelha acima da qual o valor não é plausível: não se diz.
+const MAX_START_TYRE_AGE: u8 = 60;
 
 /// Pista fria (°C): os pneus demoram a aquecer. Escolha nossa, não do jogo.
 pub const COLD_TRACK_C: i8 = 18;
@@ -612,13 +642,26 @@ pub fn race_plan(info: &RaceInfo, l: Lingua) -> Option<String> {
         return None;
     }
     let mut out = vec![t::plano(l, info.total_laps)];
+    if let Some(p) = info.start_tyre
+        && p.age_laps <= MAX_START_TYRE_AGE
+        && let Some(f) = t::pneus_partida(l, p.compound, p.age_laps)
+    {
+        out.push(f);
+    }
     let (ideal, ultima) = info.pit_window;
-    if ideal > 0 && ideal < info.total_laps {
+    let janela = ideal > 0 && ideal < info.total_laps;
+    if janela {
         if ultima > ideal && ultima < info.total_laps {
             out.push(t::janela(l, ideal, Some(ultima)));
         } else {
             out.push(t::janela(l, ideal, None));
         }
+    }
+    if let Some(f) = wear_line(info, janela.then_some(ideal), l) {
+        out.push(f);
+    }
+    if let Some(f) = fuel_line(info.fuel_margin_laps, l) {
+        out.push(f);
     }
     let mut previsao: Vec<(u8, u8, u8)> = info.forecast.clone();
     previsao.sort_unstable_by_key(|&(m, _, _)| m);
@@ -642,10 +685,55 @@ pub fn race_plan(info: &RaceInfo, l: Lingua) -> Option<String> {
     Some(out.join(" "))
 }
 
+/// Até onde chegam os pneus da partida ao ritmo medido nos treinos: na volta ideal da
+/// janela ou, sem janela, no fim da corrida; ou a volta em que chegam aos 100 %.
+fn wear_line(info: &RaceInfo, ideal: Option<u8>, l: Lingua) -> Option<String> {
+    let p = info.start_tyre?;
+    let w = info.practice_wear?;
+    if w.compound != p.compound
+        || !w.pct_per_lap.is_finite()
+        || w.pct_per_lap < crate::wear::MIN_WEAR_PER_LAP
+        || !p.wear_pct.is_finite()
+        || !(0.0..100.0).contains(&p.wear_pct)
+    {
+        return None;
+    }
+    let ate = ideal.unwrap_or(info.total_laps);
+    // As contas com o ritmo dito (arredondado às décimas), para quem as faz de cabeça.
+    let rate = (w.pct_per_lap * 10.0).round() / 10.0;
+    let d = format!("{:.1}", rate).replace('.', &l.decimal().to_string());
+    // Volta em que o pneu mais gasto chega aos 100 % (fim dessa volta).
+    let cem = ((100.0 - p.wear_pct) / rate).ceil();
+    let pct = (p.wear_pct + rate * f32::from(ate)).round();
+    if cem <= f32::from(ate) || pct >= 100.0 {
+        let n = cem.clamp(1.0, f32::from(ate)) as u8;
+        return t::desgaste_cem(l, p.compound, &d, n);
+    }
+    let pct = pct as u8;
+    t::desgaste_ate(l, p.compound, &d, ideal, pct)
+}
+
+/// Combustível pelo valor do MFD: margem, à justa ou a menos.
+fn fuel_line(margem: Option<f32>, l: Lingua) -> Option<String> {
+    let m = margem?;
+    if !m.is_finite() || m.abs() > FUEL_MAX_MARGIN_LAPS {
+        return None;
+    }
+    let d = |x: f32| format!("{:.1}", x.abs()).replace('.', &l.decimal().to_string());
+    Some(if m >= FUEL_TIGHT_LAPS {
+        t::combustivel_mais(l, &d(m))
+    } else if m <= -FUEL_SHORT_LAPS {
+        t::combustivel_menos(l, &d(m))
+    } else {
+        t::combustivel_justo(l).to_string()
+    })
+}
+
 #[cfg(test)]
 mod race_plan_tests {
-    use super::{RaceInfo, race_plan};
+    use super::{RaceInfo, StartTyre, race_plan};
     use crate::lingua::Lingua;
+    use crate::wear::WearRate;
 
     fn info() -> RaceInfo {
         RaceInfo {
@@ -653,7 +741,158 @@ mod race_plan_tests {
             pit_window: (12, 16),
             forecast: vec![(0, 1, 5), (10, 2, 10)],
             track_temp_c: 30,
+            ..Default::default()
         }
+    }
+
+    fn com_pneus(i: &mut RaceInfo, wear: f32, rate: f32) {
+        i.start_tyre = Some(StartTyre {
+            compound: 17,
+            age_laps: 0,
+            wear_pct: wear,
+        });
+        i.practice_wear = Some(WearRate {
+            compound: 17,
+            pct_per_lap: rate,
+            laps: 5,
+        });
+    }
+
+    #[test]
+    fn tyres_wear_and_fuel_in_portuguese() {
+        let mut i = info();
+        com_pneus(&mut i, 0.4, 1.84);
+        i.fuel_margin_laps = Some(1.26);
+        assert_eq!(
+            race_plan(&i, Lingua::PtPt).unwrap(),
+            "Plano de corrida: 28 voltas. Partimos com médios novos. Janela de paragem: o ideal é na volta 12, o mais tardar na volta 16. Nos treinos, os médios gastaram 1,8 por cento por volta: na volta 12, a ideal da janela, devem estar perto de 22 por cento. Combustível: chega para a corrida, com 1,3 voltas de margem. Sem chuva prevista."
+        );
+        // Sem janela: até ao fim da corrida.
+        i.pit_window = (0, 0);
+        i.fuel_margin_laps = Some(0.2);
+        let t = race_plan(&i, Lingua::PtPt).unwrap();
+        assert!(
+            t.contains("no fim da corrida devem estar perto de 51 por cento.")
+                && t.contains("Combustível: à justa para a corrida."),
+            "{t}"
+        );
+        // Chega aos 100 % antes do fim: (100 − 0,4) / 4 = 24,9 → volta 25.
+        com_pneus(&mut i, 0.4, 4.0);
+        i.fuel_margin_laps = Some(-0.75);
+        let t = race_plan(&i, Lingua::PtPt).unwrap();
+        assert!(
+            t.contains("gastaram 4,0 por cento por volta: a esse ritmo chegam aos 100 por cento na volta 25.")
+                && t.contains("faltam 0,8 voltas para chegar ao fim"),
+            "{t}"
+        );
+    }
+
+    #[test]
+    fn tyre_and_fuel_lines_only_with_trustworthy_values() {
+        let mut i = info();
+        i.pit_window = (0, 0);
+        i.forecast.clear();
+        com_pneus(&mut i, 0.0, 2.0);
+        i.start_tyre = Some(StartTyre {
+            compound: 16,
+            age_laps: 3,
+            wear_pct: 5.0,
+        });
+        // Treinos com outro composto: diz os pneus, não o desgaste.
+        assert_eq!(
+            race_plan(&i, Lingua::PtPt).unwrap(),
+            "Plano de corrida: 28 voltas. Partimos com macios com 3 voltas."
+        );
+        // Composto que não é do F1 moderno (ex.: F2): nada de pneus.
+        i.start_tyre = Some(StartTyre {
+            compound: 19,
+            age_laps: 1,
+            wear_pct: 1.0,
+        });
+        i.practice_wear = None;
+        assert_eq!(
+            race_plan(&i, Lingua::PtPt).unwrap(),
+            "Plano de corrida: 28 voltas."
+        );
+        // Margens de combustível estranhas ou não números: nada.
+        for m in [f32::NAN, f32::INFINITY, 12.0, -11.0] {
+            i.fuel_margin_laps = Some(m);
+            assert_eq!(
+                race_plan(&i, Lingua::PtPt).unwrap(),
+                "Plano de corrida: 28 voltas."
+            );
+        }
+        // Idade impossível: não se diz.
+        i.start_tyre = Some(StartTyre {
+            compound: 17,
+            age_laps: 255,
+            wear_pct: 1.0,
+        });
+        i.fuel_margin_laps = None;
+        assert_eq!(
+            race_plan(&i, Lingua::PtPt).unwrap(),
+            "Plano de corrida: 28 voltas."
+        );
+        // Margem negativa pequena: falta (não "à justa").
+        i.fuel_margin_laps = Some(-0.3);
+        assert!(race_plan(&i, Lingua::PtPt).unwrap().ends_with(
+            "faltam 0,3 voltas para chegar ao fim: vamos ter de poupar ao longo da corrida."
+        ));
+        i.fuel_margin_laps = Some(-0.04);
+        assert!(
+            race_plan(&i, Lingua::PtPt)
+                .unwrap()
+                .ends_with("Combustível: à justa para a corrida.")
+        );
+        // Desgaste inválido na grelha: nada de desgaste.
+        com_pneus(&mut i, f32::NAN, 2.0);
+        i.fuel_margin_laps = None;
+        assert_eq!(
+            race_plan(&i, Lingua::PtPt).unwrap(),
+            "Plano de corrida: 28 voltas. Partimos com médios novos."
+        );
+        // Ritmo dito 3,6 (de 3,55): as contas com 3,6 dão 101 % no fim → a frase dos 100 %.
+        com_pneus(&mut i, 0.4, 3.55);
+        assert!(race_plan(&i, Lingua::PtPt).unwrap().contains(
+            "gastaram 3,6 por cento por volta: a esse ritmo chegam aos 100 por cento na volta 28."
+        ));
+        com_pneus(&mut i, 1.0, 0.05);
+        assert_eq!(
+            race_plan(&i, Lingua::PtPt).unwrap(),
+            "Plano de corrida: 28 voltas. Partimos com médios novos."
+        );
+    }
+
+    #[test]
+    fn tyre_and_fuel_lines_in_each_language() {
+        let mut i = info();
+        com_pneus(&mut i, 0.4, 1.84);
+        i.fuel_margin_laps = Some(1.26);
+        assert_eq!(
+            race_plan(&i, Lingua::EnGb).unwrap(),
+            "Race plan: 28 laps. We start on new mediums. Pit window: ideally lap 12, lap 16 at the latest. From our running so far, the mediums were wearing 1.8 per cent a lap: on lap 12, the ideal point in the window, they should be around 22 per cent worn. Fuel: enough for the race, with 1.3 laps in hand. No rain forecast."
+        );
+        i.start_tyre = Some(StartTyre {
+            compound: 7,
+            age_laps: 1,
+            wear_pct: 0.4,
+        });
+        i.practice_wear = Some(WearRate {
+            compound: 7,
+            pct_per_lap: 4.0,
+            laps: 3,
+        });
+        i.fuel_margin_laps = Some(-1.0);
+        assert_eq!(
+            race_plan(&i, Lingua::EsEs).unwrap(),
+            "Plan de carrera: 28 vueltas. Salimos con intermedios con 1 vuelta. Ventana de parada: lo ideal es en la vuelta 12, como muy tarde en la vuelta 16. En los entrenamientos, los intermedios se desgastaron un 4,0 por ciento por vuelta: en la vuelta 12, la ideal de la ventana, deberían rondar el 48 por ciento de desgaste. Combustible: faltan 1,0 vueltas para llegar al final: tendremos que ahorrar durante la carrera. No se espera lluvia."
+        );
+        i.pit_window = (0, 0);
+        i.fuel_margin_laps = Some(0.0);
+        assert_eq!(
+            race_plan(&i, Lingua::PtBr).unwrap(),
+            "Estratégia: 28 voltas. A gente larga com intermediários com 1 volta. Nos treinos, os intermediários gastaram 4,0 por cento por volta: nesse ritmo chegam a 100 por cento na volta 25. Combustível: no limite para a corrida. Sem previsão de chuva."
+        );
     }
 
     #[test]
@@ -1023,6 +1262,127 @@ mod t {
                 "Pista caliente, {t} grados: cuida los neumáticos traseros a la salida de las curvas."
             ),
             EnGb => format!("Hot track, {t} degrees: look after the rear tyres on corner exits."),
+        }
+    }
+
+    /// Composto visual no plural, sem e com artigo, na língua da voz. Só F1 moderno; o
+    /// resto não se diz.
+    fn composto(l: Lingua, c: u8) -> Option<(&'static str, &'static str)> {
+        Some(match (c, l) {
+            (16, PtPt | PtBr) => ("macios", "os macios"),
+            (16, EsEs) => ("blandos", "los blandos"),
+            (16, EnGb) => ("softs", "the softs"),
+            (17, PtPt | PtBr) => ("médios", "os médios"),
+            (17, EsEs) => ("medios", "los medios"),
+            (17, EnGb) => ("mediums", "the mediums"),
+            (18, PtPt | PtBr) => ("duros", "os duros"),
+            (18, EsEs) => ("duros", "los duros"),
+            (18, EnGb) => ("hards", "the hards"),
+            (7, PtPt) => ("intermédios", "os intermédios"),
+            (7, PtBr) => ("intermediários", "os intermediários"),
+            (7, EsEs) => ("intermedios", "los intermedios"),
+            (7, EnGb) => ("inters", "the inters"),
+            (8, PtPt | PtBr) => ("pneus de chuva", "os pneus de chuva"),
+            (8, EsEs) => ("neumáticos de lluvia", "los neumáticos de lluvia"),
+            (8, EnGb) => ("full wets", "the full wets"),
+            _ => return None,
+        })
+    }
+
+    // Combustível e desgaste (3.13): tabela "Plano de corrida" de `textos-motor.md` (#300).
+
+    pub fn pneus_partida(l: Lingua, c: u8, idade: u8) -> Option<String> {
+        let (pneus, _) = composto(l, c)?;
+        Some(match (l, idade) {
+            (PtPt, 0) => format!("Partimos com {pneus} novos."),
+            (PtBr, 0) => format!("A gente larga com {pneus} novos."),
+            (EsEs, 0) => format!("Salimos con {pneus} nuevos."),
+            (EnGb, 0) => format!("We start on new {pneus}."),
+            (PtPt, 1) => format!("Partimos com {pneus} com 1 volta."),
+            (PtBr, 1) => format!("A gente larga com {pneus} com 1 volta."),
+            (EsEs, 1) => format!("Salimos con {pneus} con 1 vuelta."),
+            (EnGb, 1) => format!("We start on {pneus} with 1 lap on them."),
+            (PtPt, n) => format!("Partimos com {pneus} com {n} voltas."),
+            (PtBr, n) => format!("A gente larga com {pneus} com {n} voltas."),
+            (EsEs, n) => format!("Salimos con {pneus} con {n} vueltas."),
+            (EnGb, n) => format!("We start on {pneus} with {n} laps on them."),
+        })
+    }
+
+    pub fn desgaste_ate(l: Lingua, c: u8, d: &str, ideal: Option<u8>, p: u8) -> Option<String> {
+        let (_, os) = composto(l, c)?;
+        Some(match (l, ideal) {
+            (PtPt | PtBr, Some(n)) => format!(
+                "Nos treinos, {os} gastaram {d} por cento por volta: na volta {n}, a ideal da janela, devem estar perto de {p} por cento."
+            ),
+            (EsEs, Some(n)) => format!(
+                "En los entrenamientos, {os} se desgastaron un {d} por ciento por vuelta: en la vuelta {n}, la ideal de la ventana, deberían rondar el {p} por ciento de desgaste."
+            ),
+            (EnGb, Some(n)) => format!(
+                "From our running so far, {os} were wearing {d} per cent a lap: on lap {n}, the ideal point in the window, they should be around {p} per cent worn."
+            ),
+            (PtPt | PtBr, None) => format!(
+                "Nos treinos, {os} gastaram {d} por cento por volta: no fim da corrida devem estar perto de {p} por cento."
+            ),
+            (EsEs, None) => format!(
+                "En los entrenamientos, {os} se desgastaron un {d} por ciento por vuelta: al final de la carrera deberían rondar el {p} por ciento de desgaste."
+            ),
+            (EnGb, None) => format!(
+                "From our running so far, {os} were wearing {d} per cent a lap: by the end of the race they should be around {p} per cent worn."
+            ),
+        })
+    }
+
+    pub fn desgaste_cem(l: Lingua, c: u8, d: &str, n: u8) -> Option<String> {
+        let (_, os) = composto(l, c)?;
+        Some(match l {
+            PtPt => format!(
+                "Nos treinos, {os} gastaram {d} por cento por volta: a esse ritmo chegam aos 100 por cento na volta {n}."
+            ),
+            PtBr => format!(
+                "Nos treinos, {os} gastaram {d} por cento por volta: nesse ritmo chegam a 100 por cento na volta {n}."
+            ),
+            EsEs => format!(
+                "En los entrenamientos, {os} se desgastaron un {d} por ciento por vuelta: a ese ritmo llegan al 100 por ciento en la vuelta {n}."
+            ),
+            EnGb => format!(
+                "From our running so far, {os} were wearing {d} per cent a lap: at that rate they hit 100 per cent on lap {n}."
+            ),
+        })
+    }
+
+    pub fn combustivel_mais(l: Lingua, d: &str) -> String {
+        match l {
+            PtPt => format!("Combustível: chega para a corrida, com {d} voltas de margem."),
+            PtBr => format!("Combustível: dá para a corrida, com {d} voltas de folga."),
+            EsEs => format!("Combustible: suficiente para la carrera, con {d} vueltas de margen."),
+            EnGb => format!("Fuel: enough for the race, with {d} laps in hand."),
+        }
+    }
+
+    pub fn combustivel_justo(l: Lingua) -> &'static str {
+        match l {
+            PtPt => "Combustível: à justa para a corrida.",
+            PtBr => "Combustível: no limite para a corrida.",
+            EsEs => "Combustible: justo para la carrera.",
+            EnGb => "Fuel: tight for the race.",
+        }
+    }
+
+    pub fn combustivel_menos(l: Lingua, d: &str) -> String {
+        match l {
+            PtPt => format!(
+                "Combustível: faltam {d} voltas para chegar ao fim: vamos ter de poupar ao longo da corrida."
+            ),
+            PtBr => format!(
+                "Combustível: faltam {d} voltas para chegar ao fim: a gente vai ter que economizar durante a corrida."
+            ),
+            EsEs => format!(
+                "Combustible: faltan {d} vueltas para llegar al final: tendremos que ahorrar durante la carrera."
+            ),
+            EnGb => {
+                format!("Fuel: we're {d} laps short: we'll have to save fuel through the race.")
+            }
         }
     }
 
