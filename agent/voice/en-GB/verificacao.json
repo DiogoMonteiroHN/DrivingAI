@@ -9,8 +9,8 @@
   }
  },
  "ultima_parcial": {
-  "ids": "programa.*",
-  "verificados": 6,
+  "ids": "programa.pneus",
+  "verificados": 1,
   "modelo_whisper": "large-v3"
  }
 }

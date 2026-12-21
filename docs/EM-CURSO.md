@@ -20,12 +20,14 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
+- 3.7 Aprender com o uso (o engenheiro repara no que o piloto corta, repete ou silencia e propõe mudanças; nunca segurança) — ramo `passo/3.7-aprender` — 21/12/2026 (pedido da coordenadora; guardado no PC; sem migrações; não mexe em `agent/crates/live`)
 - 3.5 parte 4: pneus, dano e energia — ramo `passo/3.5-pneus-dano-energia` — 21/12/2026 (pedido do Diogo; lê os pacotes 7 e 10 do F1 25 no `telemetry-f1`; só frases já gravadas; sem migrações)
-- 2.6 Média de cada piloto na equipa — ramo `passo/2.6-media` — 20/12/2026
-- 3.10 "O que correu bem" no resumo — ramo `passo/3.10-correu-bem` (PR #77) — 20/12/2026
 - 2.8 Validar setups pelas regras (só os novos; os antigos ficam "por verificar") — ramo `passo/2.8-setups-regras` — 21/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; migração `20261220017000`; mexe em `public_setups`, `web/src/app/[lang]/biblioteca/`)
 - 1.14 Clips dos melhores momentos (720p) — parte 1, captura e anel: ramo `passo/1.14-clips-captura`; depois `passo/1.14-clips-momentos` e `passo/1.14-clips-cloud` — 21/12/2026 (sessão do 1.14; migrações `20261220020000`–`20261220020900`)
-- 3.13 combustível e desgaste no plano de corrida — ramo `passo/3.13-combustivel-desgaste`; depois 3.4 programa "Gestão de pneus e combustível" — ramo `passo/3.4-programa-pneus` — 21/12/2026 (sessão A9; usa o leitor dos pacotes 7/10 da sessão A5, não escreve outro; migrações, se precisar, `20261220019000`–`20261220019900`)
+- 3.4 o engenheiro sugere em pista o programa de pneus e combustível — ramo `passo/3.4-programa-pneus-pista` (migração `20261220019100`; PR depois do #326) — 21/12/2026 (sessão A9; 3.13 #311 e 3.4 #321 já no `main`)
+- 6.7 línguas da app a partir do `agent/voice/locales.yaml` (main.rs, ui/app.js, cloud/voz.rs) — ramo `passo/6.7-linguas-app` — 21/12/2026 (sessão "3.3 debrief, 3.4 programas"; sem tocar em `agent/crates/engineer` nem `pipeline`; o 6.6 está no PR #316)
+
+- Apagar a conta (RGPD): botão na página da conta + Edge Function `apagar-conta` (equipa, Stripe, Storage, Auth) — ramo `passo/apagar-conta` — 21/12/2026 (pedido do Diogo via coordenadora; migrações só em `20261220023000`–`20261220023900`; mexe em `web/src/legal/*`, página da conta)
 
 ## Conta B (línguas, vozes, marketing)
 

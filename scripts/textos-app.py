@@ -16,6 +16,8 @@ import sys
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 DOC = RAIZ / "docs/localizacao/textos-app.md"
 SAIDA = RAIZ / "agent/app/ui/textos.js"
+# Ecrã ao vivo (servido pelo agente, sem rede), na língua da voz.
+SAIDA_AO_VIVO = RAIZ / "agent/crates/live/assets/textos.js"
 LINGUAS = ["pt-PT", "pt-BR", "es-ES", "en-GB"]
 
 
@@ -125,16 +127,54 @@ def main():
         "window.LM_TEXTOS = "
         + json.dumps(textos, ensure_ascii=False, indent=1, sort_keys=True)
         + ";\n"
+        + "// Colunas do documento (a ordem das línguas em LM_PC).\n"
+        + "window.LM_PC_LINGUAS = " + json.dumps(LINGUAS) + ";\n"
         + "// Verificação do PC: [PT-PT, PT-BR, ES-ES, EN-GB], com {x} no lugar dos valores.\n"
         + "window.LM_PC = "
         + json.dumps(pc, ensure_ascii=False, indent=1)
         + ";\n"
     )
     SAIDA.write_text(js, encoding="utf-8")
+    ao_vivo(doc)
     print(
         f"{SAIDA.relative_to(RAIZ)}: {len(chaves)} textos x {len(LINGUAS)} línguas, "
         f"{len(pc)} modelos da verificação do PC"
     )
+
+
+def ao_vivo(doc):
+    """Textos do ecrã ao vivo (secção "Ecrã ao vivo") e os nomes dos modos (a etiqueta em
+    PT-PT que o agente manda → a língua do ecrã)."""
+    t = {l: {} for l in LINGUAS}
+    for linha in secao(doc, "## Ecrã ao vivo").splitlines():
+        m = re.match(r"^\|\s*`aoVivo\.([a-zA-Z.]+)`\s*\|", linha)
+        if not m:
+            continue
+        c = celulas(linha)
+        if len(c) != 5:
+            sys.exit(f"linha com {len(c)} colunas: {linha}")
+        for l, v in zip(LINGUAS, c[1:]):
+            v = limpo(v)
+            t[l][m.group(1)] = v or t["pt-PT"].get(m.group(1), "")
+    for linha in secao(doc, "## Modos de condução").splitlines():
+        c = celulas(linha)
+        if len(c) == 5 and re.match(r"^`[a-z-]+`$", c[0]):
+            for l, v in zip(LINGUAS, c[1:]):
+                t[l][f"modo:{limpo(c[1])}"] = limpo(v) or limpo(c[1])
+    chaves = set(t["pt-PT"])
+    if not chaves or any(set(t[l]) != chaves for l in LINGUAS):
+        sys.exit("ecrã ao vivo: chaves diferentes entre línguas")
+    if any(v == "" for v in t["pt-PT"].values()):
+        sys.exit("ecrã ao vivo: PT-PT com texto vazio")
+    js = (
+        "// Gerado por scripts/textos-app.py a partir de docs/localizacao/textos-app.md.\n"
+        "// Não editar à mão: mudar o documento e voltar a gerar.\n"
+        "window.LM_AO_VIVO = "
+        + json.dumps(t, ensure_ascii=False, indent=1, sort_keys=True)
+        + ";\n"
+    )
+    SAIDA_AO_VIVO.write_text(js, encoding="utf-8")
+    print(f"{SAIDA_AO_VIVO.relative_to(RAIZ)}: {len(chaves)} textos x {len(LINGUAS)} línguas")
 
 
 if __name__ == "__main__":

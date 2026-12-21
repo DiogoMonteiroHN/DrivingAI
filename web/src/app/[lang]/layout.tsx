@@ -6,7 +6,7 @@ import { connection } from "next/server";
 import { COOKIE_TEMA, HTML_LANG, hasLocale, temaValido } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { linguasDisponiveis } from "@/lib/linguas";
-import { COOKIE_CONSENTIMENTO, idsDoAmbiente, lerConsentimento, temPixeis } from "@/lib/consentimento";
+import { chavesAtivas, COOKIE_CONSENTIMENTO, fornecedoresAtivos, idsDoAmbiente, lerConsentimento, temPixeis } from "@/lib/consentimento";
 import { BannerCookies } from "./banner-cookies";
 import { Pixeis } from "./pixeis";
 import "../globals.css";
@@ -55,7 +55,7 @@ export default async function LangLayout({ children, params }: LayoutProps<"/[la
   // Pixels (4.2): só com ids configurados; o banner até haver escolha; os scripts só depois
   // de aceitar.
   const ids = idsDoAmbiente();
-  const escolha = temPixeis(ids) ? lerConsentimento(jar.get(COOKIE_CONSENTIMENTO)?.value) : null;
+  const escolha = temPixeis(ids) ? lerConsentimento(jar.get(COOKIE_CONSENTIMENTO)?.value, ids) : null;
   const nonce = (await headers()).get("x-nonce") ?? "";
   const tc = temPixeis(ids) && escolha === null ? (await getDictionary(lang)).cookies : null;
   return (
@@ -66,8 +66,8 @@ export default async function LangLayout({ children, params }: LayoutProps<"/[la
     >
       <body className="flex min-h-full flex-col">
         {children}
-        {tc && <BannerCookies lang={lang} t={tc} />}
-        {escolha === "aceito" && <Pixeis lang={lang} meta={ids.meta} google={ids.google} nonce={nonce} />}
+        {tc && <BannerCookies lang={lang} mostrados={chavesAtivas(ids).join(",")} t={{ ...tc, texto: tc.texto.replace("{fornecedores}", () => fornecedoresAtivos(ids).join(", ")) }} />}
+        {escolha === "aceito" && <Pixeis lang={lang} meta={ids.meta} google={ids.google} tiktok={ids.tiktok} nonce={nonce} />}
       </body>
     </html>
   );

@@ -5,27 +5,28 @@
   var $ = function (id) { return document.getElementById(id); };
 
   // ---- Línguas (textos em textos.js, gerado de docs/localizacao/textos-app.md) ----
-  var LINGUAS = ["pt-PT", "pt-BR", "es-ES", "en-GB"];
-  var NOMES = { "pt-PT": "Português (Portugal)", "pt-BR": "Português (Brasil)", "es-ES": "Español (España)", "en-GB": "English (UK)" };
-  // Ainda não estão no documento das línguas (pedido à Conta B em docs/EM-CURSO.md).
-  var EXTRA = {
-    "pt-PT": { titulo: "Língua", auto: "Automática (a do Windows)", nota: "A voz do engenheiro muda para esta língua na próxima vez que abrires a app.", soPt: "Por agora o engenheiro fala em português." },
-    "pt-BR": { titulo: "Idioma", auto: "Automático (o do Windows)", nota: "A voz do engenheiro muda para este idioma na próxima vez que você abrir o app.", soPt: "Por enquanto o engenheiro fala em português." },
-    "es-ES": { titulo: "Idioma", auto: "Automático (el de Windows)", nota: "La voz del ingeniero cambiará a este idioma la próxima vez que abras la app.", soPt: "Por ahora el ingeniero habla en portugués." },
-    "en-GB": { titulo: "Language", auto: "Automatic (Windows language)", nota: "The engineer's voice will switch to this language next time you open the app.", soPt: "For now the engineer speaks Portuguese." }
-  };
+  // Línguas ativas do registo (agent/voice/locales.yaml), em linguas.js (gerado por
+  // scripts/linguas-app.py): código, nome e separador decimal.
+  var REG = window.LM_LINGUAS && window.LM_LINGUAS.length ? window.LM_LINGUAS
+    : [{ codigo: "pt-PT", nome: "Português (Portugal)", decimal: "," }];
+  var LINGUAS = REG.map(function (l) { return l.codigo; });
+  var NOMES = {}, DECIMAL = {};
+  REG.forEach(function (l) { NOMES[l.codigo] = l.nome; DECIMAL[l.codigo] = l.decimal; });
+  function dec() { return DECIMAL[lang] || ","; }
   // Línguas que o engenheiro já fala (o motor ainda escreve as frases em português).
   var FALADAS = ["pt-PT", "pt-BR"];
   var TEXTOS = window.LM_TEXTOS || {};
   var lang = "pt-PT";
-  /** A língua do Windows (a do WebView), entre as 4 do LapsMate. */
+  /** A língua do Windows (a do WebView), entre as do LapsMate: a mesma língua e país; senão
+   *  a primeira do registo com a mesma língua (ex.: "pt" → pt-PT, "en-US" → en-GB); senão
+   *  a primeira do registo. */
   function doWindows() {
-    var n = (navigator.language || "pt-PT").toLowerCase();
-    if (n.indexOf("pt-br") === 0) return "pt-BR";
-    if (n.indexOf("pt") === 0) return "pt-PT";
-    if (n.indexOf("es") === 0) return "es-ES";
-    if (n.indexOf("en") === 0) return "en-GB";
-    return "pt-PT";
+    // Só a língua e o país (sem extensões como "-u-nu-latn").
+    var n = (navigator.language || "").toLowerCase().split("-").slice(0, 2).join("-");
+    var exata = LINGUAS.filter(function (c) { return c.toLowerCase() === n; })[0];
+    if (exata) return exata;
+    var base = n.split("-")[0];
+    return LINGUAS.filter(function (c) { return c.split("-")[0].toLowerCase() === base; })[0] || LINGUAS[0];
   }
   /** Texto na língua da janela (se faltar, PT-PT). `{x}` substituídos por `vars.x`. */
   function t(k, vars) {
@@ -53,7 +54,8 @@
   // Marcadores com números (vírgula em PT, ponto em EN-GB).
   var NUMEROS = ["total", "livre", "tamanho", "cpu", "ram"];
   function tPc(texto, fundo) {
-    var i = LINGUAS.indexOf(lang);
+    // As colunas da verificação do PC são as do documento dos textos (não as do registo).
+    var i = (window.LM_PC_LINGUAS || LINGUAS).indexOf(lang);
     // Textos enormes (de fora do LapsMate) ficam como estão: o encaixe é quadrático.
     if (i <= 0 || !texto || texto.length > 2000 || (fundo || 0) > 3) return texto;
     for (var k = 0; k < PC.length; k++) {
@@ -65,7 +67,7 @@
         var x = a[j + 1];
         if (FRASES.indexOf(n) >= 0) x = tPc(x, (fundo || 0) + 1);
         // Números do código com vírgula ("15,8"): em inglês leva ponto.
-        if (lang === "en-GB" && NUMEROS.indexOf(n) >= 0) x = x.replace(/(\d),(\d)/g, "$1.$2");
+        if (dec() === "." && NUMEROS.indexOf(n) >= 0) x = x.replace(/(\d),(\d)/g, "$1.$2");
         v = v.split("{" + n + "}").join(x);
       });
       return v;
@@ -92,9 +94,11 @@
       if (v === "") { el.hidden = true; el.dataset.tVazio = "1"; }
       else if (el.dataset.tVazio) { el.hidden = false; delete el.dataset.tVazio; }
     });
-    var x = EXTRA[lang];
-    $("lingua-titulo").textContent = x.titulo;
-    $("lingua").options[0].textContent = x.auto;
+    // Textos da escolha de língua: do documento (textos-app.md, "Janela da app").
+    $("lingua-titulo").textContent = t("lingua.titulo");
+    // A lista só tem opções com a app (sem ela, a janela mostra só o aviso).
+    var auto = $("lingua").options[0];
+    if (auto) auto.textContent = t("lingua.auto");
   }
 
   if (!invoke) { lang = doWindows(); aplicar(); $("jogo").textContent = t("estado.semApp"); return; }
@@ -107,8 +111,8 @@
     linguaSel.value = v.auto ? "auto" : v.lingua;
     aplicar();
     var nota = "";
-    if (FALADAS.indexOf(lang) < 0) nota = EXTRA[lang].soPt;
-    else if (lang !== v.voz) nota = EXTRA[lang].nota;
+    if (FALADAS.indexOf(lang) < 0) nota = t("lingua.soPt");
+    else if (lang !== v.voz) nota = t("lingua.nota");
     $("lingua-nota").textContent = nota;
     $("lingua-nota").hidden = nota === "";
     // O que já estava desenhado volta a sair na língua nova.
@@ -136,7 +140,7 @@
   }
   function rate(v) {
     var x = (v / 100).toFixed(1);
-    return (lang === "en-GB" ? x : x.replace(".", ",")) + "×";
+    return (dec() === "." ? x : x.replace(".", dec())) + "×";
   }
 
   var touched = false;

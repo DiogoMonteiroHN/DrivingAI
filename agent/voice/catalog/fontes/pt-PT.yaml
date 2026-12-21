@@ -225,4 +225,5 @@ fixas:
   programa.consistencia: "Programa de hoje: consistência. Cinco voltas válidas seguidas, todas a menos de três décimas da média."
   programa.qualificacao: "Programa de hoje: volta de qualificação. A tua melhor volta a menos de três décimas da volta ideal."
   programa.simulacao: "Programa de hoje: simulação de corrida. Dez voltas seguidas, pelo menos oito válidas."
+  programa.pneus: "Programa de hoje: gestão de pneus e combustível. Cinco voltas válidas seguidas a gastar menos do que as outras, sem perder mais de um segundo por volta."
   programa.feitos: "Já fizeste todos os programas de treino. Hoje é treino livre."

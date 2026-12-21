@@ -329,6 +329,27 @@
         "travaoFundoInfo": "Frenadas fuertes a fondo: {a} de {n}. En coches sin ABS, quedarse por debajo del 100 % puede ser a propósito, para no bloquear las ruedas.",
         "curvaSegundos": "curva {n} ({s} s)",
         "acelMeioChuva": "No se evalúa con lluvia: ahí, acelerar a medias en la recta es normal."
+      },
+      "equipa": {
+        "titulo": "Tu equipo",
+        "texto": "Lo que vio cada especialista en esta sesión. Mientras conduces, solo te habla el ingeniero de carrera: el resto del equipo le pasa lo que ve.",
+        "contagem": "Vio {o} · dijo {d}",
+        "ultima": "Último",
+        "importante": "Lo más importante",
+        "semFrase": "Sin frase que mostrar.",
+        "semNada": "Nada que destacar en esta sesión.",
+        "nota": "Guardado por la app al final de la sesión. Solo tú lo ves.",
+        "nomes": {
+          "performance": "Rendimiento",
+          "spotter": "Spotter",
+          "diretor": "Director deportivo",
+          "pneus": "Neumáticos",
+          "energia": "Energía y combustible",
+          "estratega": "Estratega",
+          "meteorologia": "Meteorología",
+          "setup": "Reglaje",
+          "sistemas": "Sistemas"
+        }
       }
     },
     "nav": {
@@ -563,7 +584,10 @@
         "ideal": "Vuelta {volta}: a {s} s de la vuelta ideal.",
         "ritmo": "Vueltas {de} a {ate}.",
         "ritmoQueda": "Vueltas {de} a {ate}: al final, {s} s por vuelta más lento que al principio.",
-        "ritmoGanho": "Vueltas {de} a {ate}: al final, {s} s por vuelta más rápido que al principio."
+        "ritmoGanho": "Vueltas {de} a {ate}: al final, {s} s por vuelta más rápido que al principio.",
+        "poupancaCombustivel": "Vueltas {de} a {ate}: un {c} % menos de combustible por vuelta que en las demás.",
+        "poupancaDesgaste": "Vueltas {de} a {ate}: un {g} % menos de desgaste de neumáticos por vuelta que en las demás.",
+        "poupancaAmbos": "Vueltas {de} a {ate}: un {c} % menos de combustible y un {g} % menos de desgaste de neumáticos por vuelta que en las demás."
       },
       "programas": {
         "reconhecimento": {
@@ -598,8 +622,8 @@
         },
         "pneus": {
           "nome": "Gestión de neumáticos y combustible",
-          "objetivo": "Un stint cuidando los neumáticos o ahorrando combustible.",
-          "aprende": "Cuánto controlas la temperatura y el consumo."
+          "objetivo": "5 vueltas válidas seguidas gastando al menos un 5 % menos de combustible o un 10 % menos de desgaste de neumáticos por vuelta que tus otras vueltas válidas de la sesión con el mismo tipo de neumático (hacen falta al menos 3), sin perder más de 1 s por vuelta.",
+          "aprende": "Cuánto puedes ahorrar combustible y neumáticos sin perder ritmo."
         },
         "setupAB": {
           "nome": "Prueba de reglaje A/B",
@@ -954,7 +978,7 @@
       "consistenciaValor": "Las vueltas varían {s} s (desviación típica)",
       "consistenciaNum": "{n} vueltas de la sesión más reciente con 3 o más",
       "pneus": "Gestión de neumáticos",
-      "emPreparacao": "En preparación: la app todavía no envía los datos de los neumáticos.",
+      "emPreparacao": "En preparación: el estilo aún no usa los datos de los neumáticos.",
       "poucasMedidas": "Todavía hay pocas medidas (hacen falta al menos 5 curvas con frenada medidas).",
       "notaPerfil": "Solo con la telemetría del juego. Límites provisionales, aún por ajustar: frenada agresiva hasta 0,15 s del inicio al 80 % del pico y progresiva desde 0,4 s; frenar girando desde 20 m; curva en V hasta 40 m cerca de la velocidad mínima (a menos de 5 km/h) y en U desde 80 m; acelerador rápido hasta 0,4 s y suave desde 1 s.",
       "alvoTitulo": "Vuelta objetivo",
@@ -1369,7 +1393,7 @@
   },
   "cookies": {
     "rotulo": "Cookies",
-    "texto": "Usamos píxeles de Meta y de Google para medir nuestros anuncios, solo si aceptas. Las cookies necesarias para la web funcionan siempre.",
+    "texto": "Usamos píxeles de publicidad ({fornecedores}) para medir nuestros anuncios, solo si aceptas. Las cookies necesarias para la web funcionan siempre.",
     "aceitar": "Aceptar",
     "recusar": "Rechazar",
     "politica": "Política de Cookies",

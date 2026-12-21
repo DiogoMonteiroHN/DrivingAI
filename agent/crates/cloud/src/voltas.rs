@@ -48,6 +48,23 @@ pub struct MetaVolta {
     pub mapa: Option<Mapa>,
     /// O setup do carro nesta volta (do jogo), já em `{"nome": número}`; ver [`setup_ok`].
     pub setup: Option<Value>,
+    /// Combustível gasto na volta (kg) e subida do desgaste do pneu mais gasto (pontos %),
+    /// medidos pela app; ver [`combustivel_ok`] e [`desgaste_ok`]. Privados na cloud
+    /// (`lap_consumo`, só o dono lê).
+    pub combustivel_kg: Option<f32>,
+    pub desgaste_pct: Option<f32>,
+    /// Composto visual dos pneus nessa volta; só vai com combustível ou desgaste.
+    pub composto: Option<u8>,
+}
+
+/// As mesmas regras da tabela (`lap_consumo`): número entre 0 e 10 kg.
+pub fn combustivel_ok(kg: f32) -> bool {
+    kg.is_finite() && (0.0..=10.0).contains(&kg)
+}
+
+/// As mesmas regras da tabela (`lap_consumo`): número entre 0 e 25 pontos percentuais.
+pub fn desgaste_ok(pct: f32) -> bool {
+    pct.is_finite() && (0.0..=25.0).contains(&pct)
 }
 
 /// A mesma regra da base de dados (`setup_valores_ok`): objeto com nomes curtos
@@ -81,7 +98,22 @@ pub struct Mapa {
 }
 
 /// Colunas de `laps` que são extras (mais recentes que a tabela): sem elas a volta entra.
-const EXTRAS_DA_VOLTA: &[&str] = &["microsetores_ms", "mapa", "setup"];
+const EXTRAS_DA_VOLTA: &[&str] = &[
+    "microsetores_ms",
+    "mapa",
+    "setup",
+    "combustivel_kg",
+    "desgaste_pct",
+    "composto",
+];
+
+/// A coluna extra que o PostgREST diz que não existe ("Could not find the 'x' column…").
+fn coluna_em_falta(corpo: &str) -> Option<&'static str> {
+    EXTRAS_DA_VOLTA
+        .iter()
+        .copied()
+        .find(|c| corpo.contains(&format!("'{c}' column")))
+}
 
 /// Pontos do contorno (um a cada 10 m: 2000 dão 20 km de pista).
 pub const MAPA_PONTOS: std::ops::RangeInclusive<usize> = 10..=2_000;
@@ -284,6 +316,17 @@ impl MetaVolta {
         if let Some(st) = self.setup.as_ref().filter(|s| setup_ok(s)) {
             v["setup"] = st.clone();
         }
+        if let Some(kg) = self.combustivel_kg.filter(|&k| combustivel_ok(k)) {
+            v["combustivel_kg"] = json!(kg);
+        }
+        if let Some(pct) = self.desgaste_pct.filter(|&w| desgaste_ok(w)) {
+            v["desgaste_pct"] = json!(pct);
+        }
+        if let Some(c) = self.composto
+            && (v.get("combustivel_kg").is_some() || v.get("desgaste_pct").is_some())
+        {
+            v["composto"] = json!(c);
+        }
         v
     }
 
@@ -314,6 +357,21 @@ impl MetaVolta {
             mapa: v.get("mapa").and_then(Mapa::de_json),
             // Um setup estranho sai; a volta fica (é um extra).
             setup: v.get("setup").filter(|s| setup_ok(s)).cloned(),
+            // Consumo estranho sai; a volta fica (é um extra).
+            combustivel_kg: v
+                .get("combustivel_kg")
+                .and_then(Value::as_f64)
+                .map(|x| x as f32)
+                .filter(|&k| combustivel_ok(k)),
+            desgaste_pct: v
+                .get("desgaste_pct")
+                .and_then(Value::as_f64)
+                .map(|x| x as f32)
+                .filter(|&w| desgaste_ok(w)),
+            composto: v
+                .get("composto")
+                .and_then(Value::as_u64)
+                .and_then(|c| u8::try_from(c).ok()),
             // Medidas estranhas saem; a volta fica (as medidas são um extra).
             curvas: v
                 .get("curvas")
@@ -451,6 +509,93 @@ pub fn guardar_resumo(pasta_sessao: &Path, r: &ResumoSessao) -> io::Result<()> {
     )
 }
 
+/// Um especialista da equipa virtual na sessão: quantas observações entregou, quantas o
+/// engenheiro disse, e a última e a última importante como ids de pedaços de voz (o site
+/// mostra-as na língua de quem vê). Ver a tabela `sessao_equipa`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LinhaEquipa {
+    pub id: String,
+    pub observacoes: u32,
+    pub ditas: u32,
+    pub ultima: Vec<String>,
+    pub importante: Vec<String>,
+}
+
+/// Os especialistas que existem (os mesmos ids de `Specialist::id`, sem o engenheiro).
+const ESPECIALISTAS: [&str; 9] = [
+    "performance",
+    "spotter",
+    "diretor",
+    "pneus",
+    "energia",
+    "estratega",
+    "meteorologia",
+    "setup",
+    "sistemas",
+];
+/// Limites (os mesmos da base de dados, `sessao_equipa_ok`).
+const EQUIPA_MAX_CONTAGEM: u32 = 100_000;
+const EQUIPA_MAX_PEDACOS: usize = 12;
+
+fn pedaco_ok(id: &str) -> bool {
+    (1..=60).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.' || b == b'_')
+}
+
+impl LinhaEquipa {
+    fn valida(&self) -> bool {
+        ESPECIALISTAS.contains(&self.id.as_str())
+            && self.observacoes <= EQUIPA_MAX_CONTAGEM
+            && self.ditas <= self.observacoes
+            && self.ultima.len() <= EQUIPA_MAX_PEDACOS
+            && self.importante.len() <= EQUIPA_MAX_PEDACOS
+            && self
+                .ultima
+                .iter()
+                .chain(&self.importante)
+                .all(|p| pedaco_ok(p))
+    }
+}
+
+/// O JSON da equipa para a cloud, ou `None` se alguma linha for estranha ou repetida.
+pub fn equipa_json(linhas: &[LinhaEquipa]) -> Option<Value> {
+    let mut vistos = std::collections::HashSet::new();
+    if linhas.is_empty()
+        || linhas.len() > ESPECIALISTAS.len()
+        || !linhas
+            .iter()
+            .all(|l| l.valida() && vistos.insert(l.id.as_str()))
+    {
+        return None;
+    }
+    Some(json!({
+        "especialistas": linhas.iter().map(|l| json!({
+            "id": l.id,
+            "observacoes": l.observacoes,
+            "ditas": l.ditas,
+            "ultima": l.ultima,
+            "importante": l.importante,
+        })).collect::<Vec<_>>()
+    }))
+}
+
+/// Guarda (ou atualiza) o resumo da equipa virtual na fila. Vai com a sessão, depois das
+/// voltas; é um extra (se falhar de vez, não trava nada).
+pub fn guardar_equipa(pasta_sessao: &Path, linhas: &[LinhaEquipa]) -> io::Result<()> {
+    let Some(v) = equipa_json(linhas) else {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "equipa inválida",
+        ));
+    };
+    if !pasta_sessao.is_dir() {
+        return Err(io::Error::new(io::ErrorKind::NotFound, "sessão sem pasta"));
+    }
+    escrever(&pasta_sessao.join("equipa.json"), v.to_string().as_bytes())
+}
+
 /// Marca a sessão como acabada: só então o envio a pode tirar da fila quando ficar vazia
 /// (uma sessão a decorrer nunca perde a pasta).
 pub fn fechar_sessao(pasta_sessao: &Path) -> io::Result<()> {
@@ -524,6 +669,8 @@ pub fn guardar_volta(pasta_sessao: &Path, m: &MetaVolta, ficheiro: &[u8]) -> io:
             .filter(|ms| microsetores_ok(ms, m.tempo_ms)),
         mapa: m.mapa.clone().filter(Mapa::valido),
         setup: m.setup.clone().filter(setup_ok),
+        combustivel_kg: m.combustivel_kg.filter(|&k| combustivel_ok(k)),
+        desgaste_pct: m.desgaste_pct.filter(|&w| desgaste_ok(w)),
         ..m.clone()
     };
     if !pasta_sessao.join("sessao.json").is_file() {
@@ -618,6 +765,8 @@ pub struct ResumoVoltas {
     pub resumos: usize,
     /// Resumos recusados de vez (sessão antiga, não bate com as voltas…): deitados fora.
     pub resumos_recusados: usize,
+    /// Resumos da equipa virtual aceites.
+    pub equipas: usize,
 }
 
 enum Passo {
@@ -856,18 +1005,32 @@ pub fn enviar_fila(
                         })
                     };
                     let mut resp = inserir(&linha);
-                    // Base de dados ainda sem uma coluna nova (PGRST204): a volta vai sem os
-                    // extras, em vez de ser recusada e sair da fila.
-                    if matches!(&resp, Ok((400, corpo)) if corpo.contains("PGRST204")) {
-                        let mut so_base = linha.clone();
-                        if let Some(o) = so_base.as_object_mut() {
-                            for extra in EXTRAS_DA_VOLTA {
-                                o.remove(*extra);
+                    // Base de dados ainda sem uma coluna nova (PGRST204): a volta vai sem essa
+                    // coluna (a que a mensagem nomeia, se for um extra; senão sem os extras
+                    // todos), em vez de ser recusada e sair da fila. Os outros extras ficam.
+                    let mut tentativa = linha.clone();
+                    for _ in 0..=EXTRAS_DA_VOLTA.len() {
+                        let Ok((400, corpo)) = &resp else { break };
+                        if !corpo.contains("PGRST204") {
+                            break;
+                        }
+                        let antes = tentativa.clone();
+                        if let Some(o) = tentativa.as_object_mut() {
+                            match coluna_em_falta(corpo).filter(|c| o.contains_key(*c)) {
+                                Some(c) => {
+                                    o.remove(c);
+                                }
+                                None => {
+                                    for extra in EXTRAS_DA_VOLTA {
+                                        o.remove(*extra);
+                                    }
+                                }
                             }
                         }
-                        if so_base != linha {
-                            resp = inserir(&so_base);
+                        if tentativa == antes {
+                            break;
                         }
+                        resp = inserir(&tentativa);
                     }
                     let (passo, resposta) = classificar(resp, true);
                     // Medidas por curva (um extra): precisam do id da volta. Se a volta já
@@ -987,40 +1150,85 @@ pub fn enviar_fila(
                 let corpo = fs::read(&resumo)
                     .ok()
                     .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
-                let Some(corpo) = corpo else {
+                if let Some(corpo) = corpo {
+                    let pedido = json!({ "session_id": sessao_id, "resumo": corpo });
+                    let resposta = t.enviar(&Pedido {
+                        metodo: "POST",
+                        url: &format!("{}/functions/v1/resumo-sessao", cfg.url()),
+                        bearer: Some(access_token),
+                        apikey: cfg.anon_key(),
+                        tipo: "application/json",
+                        cabecalhos: &[],
+                        corpo: pedido.to_string().as_bytes(),
+                    });
+                    match resposta {
+                        Ok((200..=299, _)) => r.resumos += 1,
+                        Ok((401, _)) => {
+                            r.sessao_expirada = true;
+                            return r;
+                        }
+                        // Recusa definitiva: resumo inválido, sessão antiga, não bate com as voltas,
+                        // ou a sessão não existe (só quando é a função que o diz: um 404 sem isso é a
+                        // função por publicar, e aí espera-se).
+                        Ok((400 | 410 | 422, _)) => r.resumos_recusados += 1,
+                        Ok((404, c)) if c.contains("sessão desconhecida") => {
+                            r.resumos_recusados += 1
+                        }
+                        // Limite do dia (429), função em falta, servidor em baixo, sem rede: fica
+                        // na fila e passa à sessão seguinte (as voltas das outras não esperam).
+                        Ok((code, _)) => {
+                            r.adiado = Some(format!("o resumo da sessão teve resposta {code}"));
+                            continue;
+                        }
+                        Err(e) => {
+                            r.adiado = Some(e);
+                            continue;
+                        }
+                    }
+                } else {
                     // Estragado no PC: não há o que enviar.
                     r.resumos_recusados += 1;
-                    let _ = fs::remove_dir_all(&pasta);
-                    continue;
-                };
-                let pedido = json!({ "session_id": sessao_id, "resumo": corpo });
-                let resposta = t.enviar(&Pedido {
-                    metodo: "POST",
-                    url: &format!("{}/functions/v1/resumo-sessao", cfg.url()),
-                    bearer: Some(access_token),
-                    apikey: cfg.anon_key(),
-                    tipo: "application/json",
-                    cabecalhos: &[],
-                    corpo: pedido.to_string().as_bytes(),
+                }
+                let _ = fs::remove_file(&resumo);
+            }
+            // O resumo da equipa virtual, depois do da licença (é um extra: nunca o atrasa). Recusa
+            // definitiva ou 404 (tabela ainda por criar em produção): deita-o fora, a fila não
+            // fica presa à espera dele.
+            let equipa = pasta.join("equipa.json");
+            if equipa.exists() {
+                let corpo = fs::read(&equipa)
+                    .ok()
+                    .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+                let resposta = corpo.map(|c| {
+                    let pedido = json!({ "session_id": sessao_id, "resumo": c });
+                    t.enviar(&Pedido {
+                        metodo: "POST",
+                        url: &format!("{}/rest/v1/sessao_equipa?on_conflict=session_id", cfg.url()),
+                        bearer: Some(access_token),
+                        apikey: cfg.anon_key(),
+                        tipo: "application/json",
+                        cabecalhos: &[("Prefer", "resolution=merge-duplicates,return=minimal")],
+                        corpo: pedido.to_string().as_bytes(),
+                    })
                 });
                 match resposta {
-                    Ok((200..=299, _)) => r.resumos += 1,
-                    Ok((401, _)) => {
+                    // Enviado, estragado no PC, ou recusado de vez: sai.
+                    None | Some(Ok((200..=299 | 400 | 402..=407 | 409..=428 | 430..=499, _))) => {
+                        if matches!(resposta, Some(Ok((200..=299, _)))) {
+                            r.equipas += 1;
+                        }
+                        let _ = fs::remove_file(&equipa);
+                    }
+                    Some(Ok((401, _))) => {
                         r.sessao_expirada = true;
                         return r;
                     }
-                    // Recusa definitiva: resumo inválido, sessão antiga, não bate com as voltas,
-                    // ou a sessão não existe (só quando é a função que o diz: um 404 sem isso é a
-                    // função por publicar, e aí espera-se).
-                    Ok((400 | 410 | 422, _)) => r.resumos_recusados += 1,
-                    Ok((404, c)) if c.contains("sessão desconhecida") => r.resumos_recusados += 1,
-                    // Limite do dia (429), função em falta, servidor em baixo, sem rede: fica
-                    // na fila e passa à sessão seguinte (as voltas das outras não esperam).
-                    Ok((code, _)) => {
-                        r.adiado = Some(format!("o resumo da sessão teve resposta {code}"));
+                    // 408/429, servidor em baixo, sem rede: tenta depois (o resumo da licença já foi).
+                    Some(Ok((code, _))) => {
+                        r.adiado = Some(format!("a equipa da sessão teve resposta {code}"));
                         continue;
                     }
-                    Err(e) => {
+                    Some(Err(e)) => {
                         r.adiado = Some(e);
                         continue;
                     }
@@ -1052,6 +1260,7 @@ mod tests {
         curvas: RefCell<Vec<Result<(u16, String), String>>>,
         rpc: RefCell<Vec<Result<(u16, String), String>>>,
         funcoes: RefCell<Vec<Result<(u16, String), String>>>,
+        equipa: RefCell<Vec<Result<(u16, String), String>>>,
         pedidos: RefCell<Vec<Visto>>,
         /// Corpos dos pedidos à tabela `laps`.
         corpos_laps: RefCell<Vec<Value>>,
@@ -1065,6 +1274,7 @@ mod tests {
                 curvas: RefCell::new(vec![]),
                 rpc: RefCell::new(vec![]),
                 funcoes: RefCell::new(vec![]),
+                equipa: RefCell::new(vec![]),
                 pedidos: RefCell::new(vec![]),
                 corpos_laps: RefCell::new(vec![]),
             }
@@ -1098,6 +1308,8 @@ mod tests {
                 (&self.storage, (200, "{}".into()))
             } else if p.url.contains("/rest/v1/rpc/id_da_volta") {
                 (&self.rpc, (200, format!(r#""{LID}""#)))
+            } else if p.url.contains("/rest/v1/sessao_equipa") {
+                (&self.equipa, (201, String::new()))
             } else if p.url.contains("/rest/v1/corner_metrics") {
                 (&self.curvas, (201, String::new()))
             } else {
@@ -1155,6 +1367,9 @@ mod tests {
             curvas: Vec::new(),
             mapa: None,
             setup: None,
+            combustivel_kg: None,
+            desgaste_pct: None,
+            composto: None,
         }
     }
 
@@ -1190,6 +1405,41 @@ mod tests {
             .collect();
         assert_eq!(voltas[0]["setup"]["asa_frente"], 30);
         assert!(voltas[1].get("setup").is_none(), "setup estranho não vai");
+    }
+
+    #[test]
+    fn consumo_vai_com_a_volta_e_o_estranho_fica_de_fora() {
+        let d = fila("consumo");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        let mut m = meta(1);
+        m.combustivel_kg = Some(1.5);
+        m.desgaste_pct = Some(2.25);
+        guardar_volta(&p, &m, b"a").unwrap();
+        let mut m2 = meta(2);
+        m2.combustivel_kg = Some(f32::NAN);
+        m2.desgaste_pct = Some(30.0);
+        guardar_volta(&p, &m2, b"b").unwrap();
+        let mut m3 = meta(3);
+        m3.combustivel_kg = Some(-0.1);
+        m3.desgaste_pct = Some(f32::INFINITY);
+        guardar_volta(&p, &m3, b"c").unwrap();
+        fechar_sessao(&p).unwrap();
+        let t = Falso::new();
+        enviar_fila(&d, &cfg(), &t, &token(), 10);
+        let corpos = t.corpos_laps.borrow();
+        let voltas: Vec<&Value> = corpos
+            .iter()
+            .filter(|c| c.get("numero").is_some())
+            .collect();
+        assert_eq!(voltas.len(), 3, "o consumo estranho não estraga a volta");
+        assert_eq!(voltas[0]["combustivel_kg"], 1.5);
+        assert_eq!(voltas[0]["desgaste_pct"], 2.25);
+        for v in &voltas[1..] {
+            assert!(
+                v.get("combustivel_kg").is_none() && v.get("desgaste_pct").is_none(),
+                "{v}"
+            );
+        }
     }
 
     fn fila(nome: &str) -> PathBuf {
@@ -1278,6 +1528,96 @@ mod tests {
         assert_eq!(corpo["resumo"]["adversarios"], 19);
         assert_eq!(corpo["resumo"]["terminou"], true);
         assert!(!p.exists(), "a sessão saiu da fila");
+    }
+
+    fn linha(id: &str) -> LinhaEquipa {
+        LinhaEquipa {
+            id: id.into(),
+            observacoes: 12,
+            ditas: 10,
+            ultima: vec!["spot.clear".into()],
+            importante: vec!["spot.left".into()],
+        }
+    }
+
+    #[test]
+    fn equipa_vai_com_a_sessao_acabada() {
+        let d = fila("equipa");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        guardar_equipa(&p, &[linha("spotter"), linha("diretor")]).unwrap();
+        fechar_sessao(&p).unwrap();
+        let t = Falso::new();
+        let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
+        assert_eq!((r.enviadas, r.equipas), (1, 1));
+        let ped = t.pedidos.borrow();
+        let e = ped
+            .iter()
+            .find(|v| v.0.contains("/rest/v1/sessao_equipa"))
+            .expect("pedido da equipa");
+        assert!(e.0.ends_with("?on_conflict=session_id"));
+        assert!(
+            e.2.iter()
+                .any(|(k, v)| k == "Prefer" && v.contains("merge-duplicates"))
+        );
+        assert!(!p.exists(), "a sessão saiu da fila");
+    }
+
+    #[test]
+    fn equipa_nunca_atrasa_o_resumo_nem_prende_a_fila() {
+        let d = fila("equipa-respostas");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        guardar_resumo(&p, &resumo()).unwrap();
+        guardar_equipa(&p, &[linha("spotter")]).unwrap();
+        fechar_sessao(&p).unwrap();
+        let t = Falso::new();
+        // 429 e 503: o resumo da licença vai na mesma; a equipa fica para depois.
+        t.equipa.borrow_mut().push(Ok((429, String::new())));
+        t.equipa.borrow_mut().push(Ok((503, String::new())));
+        let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
+        assert_eq!((r.resumos, r.equipas), (1, 0));
+        assert!(r.adiado.is_some());
+        assert!(!p.join("resumo.json").exists(), "o resumo já foi");
+        assert!(p.join("equipa.json").exists(), "a equipa espera");
+        let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
+        assert_eq!(
+            (r.resumos, r.equipas),
+            (0, 0),
+            "o resumo não vai duas vezes"
+        );
+        assert!(p.join("equipa.json").exists());
+        // 404 (tabela ainda por criar em produção): deita-a fora e a sessão sai da fila.
+        t.equipa.borrow_mut().push(Ok((404, String::new())));
+        let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
+        assert_eq!(r.equipas, 0);
+        assert!(!p.exists(), "a sessão saiu da fila");
+        let resumos = t
+            .pedidos
+            .borrow()
+            .iter()
+            .filter(|v| v.0.contains("resumo-sessao"))
+            .count();
+        assert_eq!(resumos, 1);
+    }
+
+    #[test]
+    fn equipa_estranha_nao_se_guarda() {
+        let d = fila("equipa-estranha");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        assert!(guardar_equipa(&p, &[]).is_err());
+        assert!(guardar_equipa(&p, &[linha("spotter"), linha("spotter")]).is_err());
+        assert!(guardar_equipa(&p, &[linha("colegas")]).is_err());
+        let mut l = linha("spotter");
+        l.ditas = 99;
+        assert!(
+            guardar_equipa(&p, &[l]).is_err(),
+            "mais ditas do que observações"
+        );
+        let mut l = linha("spotter");
+        l.ultima = vec!["../x".into()];
+        assert!(guardar_equipa(&p, &[l]).is_err());
+        assert!(!p.join("equipa.json").exists());
     }
 
     #[test]
@@ -1772,6 +2112,52 @@ mod tests {
         assert_eq!(c1["mapa"]["curvas"][0], json!([1, 500.0, 0.0]));
         let c2 = corpos.iter().find(|c| c["numero"] == 2u64).unwrap();
         assert!(c2.get("mapa").is_none());
+    }
+
+    #[test]
+    fn base_de_dados_sem_as_colunas_do_consumo_tira_so_essas() {
+        let d = fila("pgrst204-consumo");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        let mut m = meta(1);
+        m.microsetores_ms = Some(vec![80_001]);
+        m.combustivel_kg = Some(1.5);
+        m.desgaste_pct = Some(2.0);
+        m.composto = Some(17);
+        guardar_volta(&p, &m, b"a").unwrap();
+        let t = Falso::new();
+        for c in ["composto", "combustivel_kg", "desgaste_pct"] {
+            t.laps.borrow_mut().push(Ok((
+                400,
+                format!(
+                    r#"{{"code":"PGRST204","message":"Could not find the '{c}' column of 'laps' in the schema cache"}}"#
+                ),
+            )));
+        }
+        assert_eq!(enviar_fila(&d, &cfg(), &t, &token(), 10).enviadas, 1);
+        let corpos = t.corpos_laps.borrow();
+        let voltas: Vec<&Value> = corpos
+            .iter()
+            .filter(|c| c.get("numero").is_some())
+            .collect();
+        assert_eq!(voltas.len(), 4);
+        assert_eq!(voltas[0]["composto"], 17);
+        assert!(voltas[1].get("composto").is_none() && voltas[1]["combustivel_kg"] == 1.5);
+        let ultima = voltas[3];
+        assert!(ultima.get("combustivel_kg").is_none() && ultima.get("desgaste_pct").is_none());
+        assert_eq!(
+            ultima["microsetores_ms"],
+            json!([80_001]),
+            "os microssetores ficam"
+        );
+    }
+
+    #[test]
+    fn composto_so_vai_com_consumo() {
+        let mut m = meta(1);
+        m.composto = Some(16);
+        assert!(m.json().get("composto").is_none());
+        m.desgaste_pct = Some(1.0);
+        assert_eq!(m.json()["composto"], 16);
     }
 
     #[test]
