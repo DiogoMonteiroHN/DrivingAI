@@ -264,3 +264,17 @@ test("6.7: uma língua nova do registo (beta ou ativa) serve, com o nome que lá
   assert.equal((await handle({ session_id: S, para: "treino", lingua: "pt-BR" }, z.d)).status, 201);
   assert.equal(perguntas, 0);
 });
+
+test("6.7: sem língua no pedido vale pt-PT, sem perguntar à base de dados", async () => {
+  let perguntas = 0;
+  const x = deps({ nomeLingua: async () => { perguntas++; return null; } });
+  assert.equal((await handle({ session_id: S, para: "treino" }, x.d)).status, 201);
+  assert.equal(perguntas, 0);
+  assert.match(x.visto.sistema!, /português de Portugal/);
+});
+
+test("6.7: registo sem resposta ao perguntar uma língua nova: erro, nada vai à IA", async () => {
+  const x = deps({ nomeLingua: async () => { throw new Error("bd"); } });
+  await assert.rejects(handle({ session_id: S, para: "treino", lingua: "it-IT" }, x.d));
+  assert.equal(x.n.ia, 0);
+});

@@ -47,9 +47,16 @@ export async function handle(user: { id: string; email: string | null } | null, 
   if (acao !== "checkout" && acao !== "portal") return r(400, { ok: false, erro: "pedido" });
   const lang = typeof b.lang === "string" && CAMINHO.test(b.lang) ? b.lang : null;
   if (!lang) return r(400, { ok: false, erro: "pedido" });
-  // Só as línguas abertas do registo: o caminho vai para os endereços de volta ao site.
-  const codigoLingua = await deps.linguaDoCaminho(lang);
-  if (!codigoLingua) return r(400, { ok: false, erro: "pedido" });
+  // Língua do registo (código pt-PT…) do caminho. O checkout só numa língua aberta (beta/ativa).
+  // O portal (mudar o cartão, ver faturas, cancelar) nunca fica bloqueado pela língua: se o
+  // caminho não for de uma língua aberta, ou o registo não responder, abre com a língua "auto".
+  let codigoLingua: string | null;
+  if (acao === "portal") {
+    codigoLingua = await deps.linguaDoCaminho(lang).catch(() => null);
+  } else {
+    codigoLingua = await deps.linguaDoCaminho(lang);
+    if (!codigoLingua) return r(400, { ok: false, erro: "pedido" });
+  }
   if (!deps.configurado || !deps.site) return r(503, { ok: false, erro: "em_preparacao" });
   if (!(await deps.allow(user.id))) return r(429, { ok: false, erro: "muitas" });
   const voltar = `${deps.site}/${lang}/conta/plano`;
@@ -57,7 +64,7 @@ export async function handle(user: { id: string; email: string | null } | null, 
   if (acao === "portal") {
     const cliente = await deps.cliente(user.id);
     if (!cliente) return r(404, { ok: false, erro: "sem_cliente" });
-    const res = await deps.stripe("/v1/billing_portal/sessions", formulario({ customer: cliente, return_url: voltar, locale: localeCheckout(codigoLingua) }));
+    const res = await deps.stripe("/v1/billing_portal/sessions", formulario({ customer: cliente, return_url: voltar, locale: codigoLingua ? localeCheckout(codigoLingua) : "auto" }));
     const url = urlStripe((res.json as Record<string, unknown> | null)?.url);
     return res.status === 200 && url ? r(200, { ok: true, url }) : r(502, { ok: false, erro: "stripe" });
   }
@@ -82,7 +89,8 @@ export async function handle(user: { id: string; email: string | null } | null, 
       email: user.email ?? undefined,
       "metadata[user_id]": user.id,
       "address[country]": pode.pais ?? undefined,
-      "preferred_locales[0]": localeCheckout(codigoLingua),
+      // "auto" não é uma língua: sem língua do Stripe para esta, não se manda preferência.
+      "preferred_locales[0]": localeCheckout(codigoLingua!) === "auto" ? undefined : localeCheckout(codigoLingua!),
     }), `lapsmate-cliente-${user.id}`);
     const id = (res.json as Record<string, unknown> | null)?.id;
     if (res.status !== 200 || typeof id !== "string" || !/^cus_[A-Za-z0-9]{1,250}$/.test(id)) {
@@ -123,7 +131,7 @@ export async function handle(user: { id: string; email: string | null } | null, 
     "customer_update[name]": "auto",
     billing_address_collection: "required",
     "tax_id_collection[enabled]": true,
-    locale: localeCheckout(codigoLingua),
+    locale: localeCheckout(codigoLingua!),
     success_url: `${voltar}?pagamento=ok`,
     cancel_url: `${voltar}?pagamento=cancelado`,
   }));

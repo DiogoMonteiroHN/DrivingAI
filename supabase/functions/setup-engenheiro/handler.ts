@@ -97,7 +97,9 @@ export interface Resposta {
 const CODIGO_LINGUA = /^[a-z]{2}-[A-Z]{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** Nome das línguas de sempre nas instruções à IA; uma língua nova do registo usa o nome que tem
- *  lá (na própria língua) e o código. */
+ *  lá (na própria língua) e o código. Decidido: estas 4 aceitam-se sempre, mesmo que o registo as
+ *  ponha em preparação (o setup é para quem já tem conta nessa língua; o pagamento, ao contrário,
+ *  só abre o checkout numa língua aberta). */
 const NOME_LINGUA: Record<string, string> = {
   "pt-PT": "português de Portugal",
   "pt-BR": "português do Brasil",
