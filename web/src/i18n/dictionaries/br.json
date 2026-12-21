@@ -601,7 +601,7 @@
         },
         "pneus": {
           "nome": "Gestão de pneus e combustível",
-          "objetivo": "5 voltas válidas seguidas gastando pelo menos 5% menos combustível ou 10% menos pneus por volta do que as suas outras voltas válidas da sessão com o mesmo tipo de pneu (pelo menos 3), sem perder mais de 1 s por volta.",
+          "objetivo": "5 voltas válidas seguidas gastando pelo menos 5% menos combustível ou 10% menos desgaste dos pneus por volta do que as suas outras voltas válidas da sessão com o mesmo tipo de pneu (são necessárias pelo menos 3), sem perder mais de 1 s por volta.",
           "aprende": "Quanto você consegue economizar combustível e pneus sem perder ritmo."
         },
         "setupAB": {
@@ -957,7 +957,7 @@
       "consistenciaValor": "As voltas variam {s} s (desvio padrão)",
       "consistenciaNum": "{n} voltas da sessão mais recente com 3 ou mais",
       "pneus": "Gestão de pneus",
-      "emPreparacao": "Em preparação: o app ainda não envia os dados dos pneus.",
+      "emPreparacao": "Em preparação: o estilo ainda não usa os dados dos pneus.",
       "poucasMedidas": "Ainda há poucas medidas (são necessárias pelo menos 5 curvas com frenagem medidas).",
       "notaPerfil": "Só com a telemetria do jogo. Limites provisórios, ainda a ajustar: frenagem agressiva até 0,15 s do início a 80% do pico e progressiva a partir de 0,4 s; frear virando a partir de 20 m; curva em V até 40 m perto da velocidade mínima (a menos de 5 km/h) e em U a partir de 80 m; acelerador rápido até 0,4 s e suave a partir de 1 s.",
       "alvoTitulo": "Volta-alvo",
