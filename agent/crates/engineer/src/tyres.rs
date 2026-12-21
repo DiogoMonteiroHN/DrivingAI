@@ -49,13 +49,11 @@ impl TyreWatch {
         *self = Self::default();
     }
 
-    /// Flashback: o aviso que estava à espera pode ter sido apagado sem ser dito; os
-    /// pneus quentes podem voltar a avisar-se (o limite por sessão continua).
+    /// Flashback: recomeça a contar os 10 s de pneu quente.
     pub fn on_flashback(&mut self) {
+        // Os limites (intervalo e máximo por sessão) continuam: um flashback não os pode
+        // anular. Um aviso apagado da fila pelo flashback pode perder-se (raro).
         self.hot_since_ms = None;
-        if self.hot_said_ms.take().is_some() {
-            self.hot_count = self.hot_count.saturating_sub(1);
-        }
     }
 
     /// Um pacote de telemetria do carro do piloto. `inner_c`: temperatura interior dos 4
@@ -154,17 +152,16 @@ mod tests {
         assert_eq!(said, [(10_000, HOT), (130_000, HOT), (250_000, HOT)]);
         // No máximo 3 por sessão.
         assert_eq!(w.on_telemetry([120; 4], false, false, 400_000), None);
-        // Um flashback devolve o último (pode ter sido apagado antes de ser dito).
-        w.on_flashback();
-        w.on_telemetry([120; 4], false, false, 410_000);
-        assert_eq!(w.on_telemetry([120; 4], false, false, 420_000), Some(HOT));
-        // Um pico curto não chega.
-        let mut w = TyreWatch::new();
-        for t in (0..5_000).step_by(500) {
-            assert_eq!(w.on_telemetry([120; 4], false, false, t), None);
+        // Flashbacks seguidos não anulam o máximo nem o intervalo.
+        for k in 0..10u64 {
+            w.on_flashback();
+            for t in (0..30_000).step_by(1_000) {
+                assert_eq!(
+                    w.on_telemetry([120; 4], false, false, 400_000 + k * 30_000 + t),
+                    None
+                );
+            }
         }
-        assert_eq!(w.on_telemetry([100; 4], false, false, 5_500), None);
-        assert_eq!(w.on_telemetry([120; 4], false, false, 12_000), None);
     }
 
     #[test]

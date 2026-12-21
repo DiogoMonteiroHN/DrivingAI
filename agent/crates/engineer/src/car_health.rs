@@ -4,7 +4,8 @@
 //! `m_fuelInTank` (pacote 7, Car Status). Só frases já gravadas nas 4 línguas.
 //!
 //! - **Pneus gastos:** quando o pneu mais gasto passa de [`WORN_PCT`]; uma vez por jogo de
-//!   pneus (volta a poder dizer-se quando o desgaste desce, ou seja, pneus novos).
+//!   pneus (volta a poder dizer-se quando o desgaste desce [`NEW_SET_DROP_PCT`] pontos de uma
+//!   vez: outro jogo, novo ou usado).
 //! - **Asa da frente:** quando o dano do lado pior passa de [`WING_PCT`]; volta a poder
 //!   dizer-se depois de reparada (abaixo de [`WING_FIXED_PCT`]).
 //! - **Combustível (só em corrida):** o consumo por volta mede-se pela descida de
@@ -20,8 +21,8 @@
 
 /// Desgaste (%) do pneu mais gasto a partir do qual se diz "pneus gastos".
 pub const WORN_PCT: f32 = 60.0;
-/// Desgaste (%) abaixo do qual se considera um jogo novo.
-pub const NEW_SET_PCT: f32 = 10.0;
+/// Descida do desgaste (pontos %) de um pacote para o outro que quer dizer outro jogo de pneus.
+pub const NEW_SET_DROP_PCT: f32 = 20.0;
 /// Dano (%) da asa da frente (lado pior) a partir do qual se avisa.
 pub const WING_PCT: u8 = 20;
 /// Dano (%) abaixo do qual a asa conta como reparada.
@@ -65,6 +66,8 @@ impl HealthCall {
 #[derive(Debug, Default)]
 pub struct CarHealth {
     worn_said: bool,
+    /// Desgaste do pneu mais gasto no último pacote.
+    last_wear: Option<f32>,
     wing_said: bool,
     /// (volta, combustível no início dessa volta).
     fuel_at_lap: Vec<(u8, f32)>,
@@ -100,15 +103,18 @@ impl CarHealth {
             .filter(|w| w.is_finite() && (0.0..=100.0).contains(w))
             .fold(None, |m: Option<f32>, w| Some(m.map_or(w, |m| m.max(w))));
         if let Some(w) = wear {
-            if w < NEW_SET_PCT {
+            if self.last_wear.is_some_and(|l| w <= l - NEW_SET_DROP_PCT) {
                 self.worn_said = false;
-            } else if w >= WORN_PCT && !self.worn_said {
+            }
+            self.last_wear = Some(w);
+            if w >= WORN_PCT && !self.worn_said {
                 self.worn_said = true;
                 out.push(HealthCall::TyresWorn);
             }
         }
-        let wing = wing_left.max(wing_right);
-        if wing <= 100 {
+        // Um lado estragado (> 100 %) não conta, o outro sim.
+        let lado = |v: u8| (v <= 100).then_some(v);
+        if let Some(wing) = lado(wing_left).into_iter().chain(lado(wing_right)).max() {
             if wing < WING_FIXED_PCT {
                 self.wing_said = false;
             } else if wing >= WING_PCT && !self.wing_said {
@@ -132,7 +138,9 @@ impl CarHealth {
     ) -> Option<HealthCall> {
         if !is_race
             || total_laps == 0
-            || lap == 0
+            // A volta 1 tem a grelha e a volta de formação; depois da meta já não conta.
+            || lap < 2
+            || lap > total_laps
             || !fuel_in_tank.is_finite()
             || fuel_in_tank < 0.0
         {
@@ -199,10 +207,10 @@ mod tests {
             h.on_damage([55.0, 70.0, 50.0, 50.0], 0, 0).is_empty(),
             "uma vez"
         );
-        // Pneus novos e gastos outra vez.
-        assert!(h.on_damage([1.0, 1.0, 1.0, 1.0], 0, 0).is_empty());
+        // Outro jogo, usado (15 %), e gasto outra vez.
+        assert!(h.on_damage([15.0, 15.0, 15.0, 15.0], 0, 0).is_empty());
         assert_eq!(
-            h.on_damage([60.0, 0.0, 0.0, 0.0], 0, 0),
+            h.on_damage([62.0, 0.0, 0.0, 0.0], 0, 0),
             [HealthCall::TyresWorn]
         );
         // Valores estragados não contam.
@@ -237,20 +245,29 @@ mod tests {
 
     #[test]
     fn fuel_warning_when_the_tank_does_not_reach_the_end() {
-        // 20 voltas a 1,5 kg: precisa de 30 kg; leva 28.
+        // 20 voltas a 1,5 kg: precisa de 30 kg; leva 28. A volta 1 não se mede.
         let mut h = CarHealth::new();
         let said = race(&mut h, 28.0, 1.5, 10);
         assert_eq!(
             said,
             [
-                (3, HealthCall::SaveFuel),
-                (6, HealthCall::SaveFuel),
-                (9, HealthCall::SaveFuel)
+                (4, HealthCall::SaveFuel),
+                (7, HealthCall::SaveFuel),
+                (10, HealthCall::SaveFuel)
             ]
         );
         // Com combustível que chega: nada.
         let mut h = CarHealth::new();
         assert!(race(&mut h, 32.0, 1.5, 20).is_empty());
+        // Volta de formação a gastar mais na volta 1 e uma volta de folga: nada.
+        let mut h = CarHealth::new();
+        assert_eq!(h.on_status(32.1, 1, 20, true, false), None);
+        for lap in 2..=20u8 {
+            let fuel = 32.1 - 0.6 - 1.5 * f32::from(lap - 1);
+            assert_eq!(h.on_status(fuel, lap, 20, true, false), None, "volta {lap}");
+        }
+        // Depois da meta (volta 21 de 20): nada.
+        assert_eq!(h.on_status(0.4, 21, 20, true, false), None);
         // Fora da corrida: nada.
         let mut h = CarHealth::new();
         for lap in 1..10 {
@@ -263,18 +280,22 @@ mod tests {
 
     #[test]
     fn pit_laps_and_flashbacks_do_not_count_as_consumption() {
+        // 20 voltas a 1 kg com 21 kg: chega. Na volta 3, nas boxes, o pacote traz um valor
+        // estranho (10 kg); se essa volta contasse, o consumo médio dava para avisar.
         let mut h = CarHealth::new();
-        assert_eq!(h.on_status(30.0, 1, 20, true, false), None);
-        assert_eq!(h.on_status(28.5, 2, 20, true, true), None);
-        assert_eq!(h.on_status(27.0, 3, 20, true, false), None);
+        assert_eq!(h.on_status(20.0, 2, 20, true, false), None);
+        assert_eq!(h.on_status(10.0, 3, 20, true, true), None);
+        assert_eq!(h.on_status(18.0, 4, 20, true, false), None);
+        assert_eq!(h.on_status(17.0, 5, 20, true, false), None);
         assert_eq!(
-            h.on_status(25.5, 4, 20, true, false),
+            h.on_status(16.0, 6, 20, true, false),
             None,
-            "só uma volta medida"
+            "a volta das boxes não conta"
         );
+        // Flashback: recomeça a medir (uma medida só não chega).
         h.on_flashback();
-        assert_eq!(h.on_status(25.5, 4, 20, true, false), None);
-        assert_eq!(h.on_status(f32::NAN, 5, 20, true, false), None);
+        assert_eq!(h.on_status(7.0, 7, 20, true, false), None);
+        assert_eq!(h.on_status(f32::NAN, 8, 20, true, false), None);
     }
 
     #[test]
