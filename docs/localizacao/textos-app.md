@@ -102,6 +102,11 @@
 | `atualizacao.jogo` | Há uma versão nova: aviso-te quando parares de jogar. | Há uma versão nova: vou te avisar quando você parar de jogar. | Hay una versión nueva: te aviso cuando dejes de jugar. | There's a new version: I'll let you know when you stop playing. |
 | `atualizacao.aInstalar` | A descarregar e instalar… a app reinicia sozinha em segundos. As tuas definições e voltas ficam. | Baixando e instalando… o app reinicia sozinho em segundos. Suas configurações e voltas são mantidas. | Descargando e instalando… la app se reinicia sola en unos segundos. Tus ajustes y vueltas se mantienen. | Downloading and installing… the app restarts by itself in a few seconds. Your settings and laps are kept. |
 | `atualizacao.falhou` | A atualização falhou; continuas na versão que tinhas. Tenta outra vez mais tarde. | A atualização falhou; você continua na versão que tinha. Tente de novo mais tarde. | La actualización ha fallado; sigues con la versión que tenías. Vuelve a intentarlo más tarde. | The update failed; you're still on the version you had. Try again later. |
+| `avaliacao.titulo` | Como está a correr? | ⚠️ pendente — Como está indo? | ⚠️ pendente — ¿Qué tal te va? | ⚠️ pendente — How's it going? |
+| `avaliacao.texto` | Já usas o LapsMate há mais de 30 dias. Dás-nos a tua avaliação? Demora um minuto, e pode ser negativa. | ⚠️ pendente — Você já usa o LapsMate há mais de 30 dias. Pode nos dar sua avaliação? Leva um minuto, e pode ser negativa. | ⚠️ pendente — Ya llevas más de 30 días usando LapsMate. ¿Nos das tu valoración? Te lleva un minuto, y puede ser negativa. | ⚠️ pendente — You've been using LapsMate for more than 30 days. Would you give us your review? It takes a minute, and it can be negative. |
+| `avaliacao.avaliar` | Avaliar no site | ⚠️ pendente — Avaliar no site | ⚠️ pendente — Valorar en la web | ⚠️ pendente — Review on the website |
+| `avaliacao.agoraNao` | Agora não | ⚠️ pendente — Agora não | ⚠️ pendente — Ahora no | ⚠️ pendente — Not now |
+| `avaliacao.erro` | Não foi possível. Tenta outra vez. | ⚠️ pendente — Não foi possível. Tente de novo. | ⚠️ pendente — No ha sido posible. Inténtalo de nuevo. | ⚠️ pendente — That didn't work. Please try again. |
 
 ## Modos de condução (`agent/crates/engineer/src/prefs.rs` → `label`; `agent/app/src/agent.rs` → `mode_help`)
 
@@ -383,4 +388,5 @@ Cada verificação tem título, detalhe (o que se encontrou), "o que fazer" e, q
 - As mensagens `{erro}` que vêm de outros crates (`conta`, `voice`) ficam em PT dentro da frase traduzida.
 
 ## Ainda por traduzir
+- Cartão da avaliação após 30 dias na janela (`avaliacao.*`, passo 4.10, Conta A, 21/12/2026): só PT-PT; as outras colunas são sugestões da Conta A por confirmar. Enquanto estiverem pendentes, o cartão não aparece nessas línguas (o painel do site continua a pedir).
 - As frases do engenheiro em pista vêm do catálogo de voz (`agent/voice/catalog/`), que já está nas 4 línguas.

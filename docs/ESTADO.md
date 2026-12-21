@@ -45,7 +45,7 @@
   - **Em preparação:**
     - briefing por voz antes do desafio;
     - prémios;
-    - o ecrã da avaliação na app do Windows;
+    - ~~o ecrã da avaliação na app do Windows~~ feito no ramo `passo/4.10-app` (21/12): cartão na janela com [Avaliar no site] [Agora não] (`avaliacao_por_pedir`/`adiar_avaliacao`); avalia-se no site. Textos só em PT-PT: noutras línguas o cartão não aparece até a coordenadora traduzir `avaliacao.*` em `docs/localizacao/textos-app.md`.
     - ~~publicar avaliações no site~~ feito no ramo `passo/4.10-app-publicar` (21/12): página `/[lang]/avaliacoes` (rodapé), só com a autorização à parte e depois de o Super Admin a publicar em Super Admin → Avaliações → "Para o site" (a revisão fica presa à versão e ao nome público: qualquer mudança volta a "por rever"; tirar a autorização tira-a logo); média de todas as avaliações; Política de Privacidade nas 4 línguas (com "[A CONFIRMAR com o jurista]"). Migração `20261220027000_avaliacoes_no_site` (não muda funções existentes). Recusar esconde a avaliação inteira (não há "publicar sem números"); a decidir se for preciso.
   - **Por verificar:** as páginas no browser com dados reais e o PNG do cartão do desafio.
 - **Vercel:** projeto `lapsmate` (conta pessoal) com `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SITE_URL=https://lapsmate.vercel.app`.

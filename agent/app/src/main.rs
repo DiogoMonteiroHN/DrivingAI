@@ -8,6 +8,7 @@
 
 mod agent;
 mod atualizacoes;
+mod avaliacao;
 mod clips;
 mod conta;
 mod desafio_semanal;
@@ -488,7 +489,10 @@ fn main() {
             abrir_pasta_clips,
             atualizacoes::atualizacao_estado,
             atualizacoes::atualizacao_mais_tarde,
-            atualizacoes::atualizar_agora
+            atualizacoes::atualizar_agora,
+            avaliacao::avaliacao_pedir,
+            avaliacao::avaliacao_adiar,
+            avaliacao::avaliacao_abrir
         ])
         .setup(|app| {
             let abrir = MenuItem::with_id(app, "abrir", "Abrir o LapsMate", true, None::<&str>)?;
