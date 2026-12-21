@@ -800,6 +800,8 @@ fn closed_laps_come_out_once_with_the_session_context() {
     closed.extend(p.take_closed_laps());
     let numbers: Vec<u8> = closed.iter().map(|c| c.lap.number).collect();
     assert_eq!(numbers, vec![1, 2, 3]);
+    // A temperatura da pista do pacote de sessão (30 °C em `run`) vai com cada volta.
+    assert!(closed.iter().all(|c| c.track_temp_c == Some(30)));
     assert!(closed.iter().all(|c| c.generation == closed[0].generation));
     assert!(
         closed.iter().all(|c| c.track_id.is_some()),

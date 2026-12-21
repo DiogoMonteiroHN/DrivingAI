@@ -17,6 +17,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 type Setup = {
   id: string; autor: string | null; meu: boolean; pista: string; condicao: string; temperatura_pista: number | null; tipo: string;
   valores: unknown; tempo_ms: number | null; avaliacao_media: number | string; avaliacoes: number; copias: number;
+  /** Só com a migração 20261220022000. */
+  temperatura_origem?: string | null; autor_licenca?: string | null;
 };
 
 const botao = "min-h-11 w-fit bg-botao px-6 font-titulo font-bold uppercase tracking-wider text-white disabled:opacity-60";
@@ -87,9 +89,16 @@ export default async function SetupBiblioteca({ params, searchParams }: PageProp
           rotuloPista(s.pista, d.conta.sessoes.pistaId, lang),
           condicoes[s.condicao] ?? s.condicao,
           t.tipos[s.tipo as keyof typeof t.tipos] ?? s.tipo,
-          s.temperatura_pista !== null ? t.temperatura.replace("{t}", String(s.temperatura_pista)) : null,
+          s.temperatura_pista !== null
+            ? (s.temperatura_origem === "piloto" ? t.temperaturaPiloto : t.temperatura).replace("{t}", String(s.temperatura_pista))
+            : null,
         ].filter(Boolean).join(" · ")}
       </p>
+      {s.autor_licenca && Object.hasOwn(d.conta.licenca.niveis, s.autor_licenca) && (
+        <p className="text-texto-2">
+          {t.licencaAutor.replace("{nivel}", (d.conta.licenca.niveis as Record<string, string>)[s.autor_licenca])}
+        </p>
+      )}
       <dl className="grid grid-cols-3 gap-4">
         <div><dt className="text-sm text-texto-3">{t.tempo}</dt><dd className="font-titulo text-2xl tabular-nums">{s.tempo_ms ? tempoVolta(s.tempo_ms, sep) : t.semTempo}</dd></div>
         <div><dt className="text-sm text-texto-3">{t.avaliacao}</dt><dd className="font-titulo text-2xl tabular-nums">

@@ -100,6 +100,8 @@ pub struct Pipeline {
     talk_events: std::collections::VecDeque<PttEvent>,
     /// Pista da sessão (id do jogo), do último pacote de sessão.
     track_id: Option<i8>,
+    /// Temperatura da pista (°C) no último pacote de sessão do F1 25.
+    track_temp_c: Option<i8>,
     /// Estado do carro do piloto: (driver_status, pit_status, velocidade km/h), para saber
     /// se está na garagem ou parado nas boxes (briefing antes de sair).
     garagem: (Option<u8>, u8, u16),
@@ -243,6 +245,8 @@ pub struct ClosedLap {
     pub lap: drivingai_core::Lap,
     /// Id da pista no jogo (o nome atribui-se na cloud, confirmado).
     pub track_id: Option<i8>,
+    /// Temperatura da pista (°C) quando a volta fechou, se o jogo a diz (F1 25).
+    pub track_temp_c: Option<i8>,
     pub session_kind: SessionKind,
     pub condition: Condition,
     /// Cada curva da referência medida nesta volta (vazio sem referência).
@@ -379,6 +383,7 @@ impl Pipeline {
             mode_auto: true,
             session_kind: SessionKind::Unknown,
             track_id: None,
+            track_temp_c: None,
             garagem: (None, 0, 0),
             closed_laps: std::collections::VecDeque::new(),
             held_lap: None,
@@ -559,6 +564,7 @@ impl Pipeline {
     pub fn set_source(&mut self, source: Source) {
         if source.game != self.source.game {
             self.track_id = None;
+            self.track_temp_c = None;
         }
         self.source = source;
     }
@@ -745,6 +751,7 @@ impl Pipeline {
             // Só o F1 25 diz a pista neste campo; os outros jogos dizem-na na fonte.
             if self.source.game == Game::F1_25 {
                 self.track_id = Some(s.track_id);
+                self.track_temp_c = Some(s.track_temperature);
             }
             let previsao: Vec<Previsao> = s
                 .weather_forecast
@@ -908,6 +915,7 @@ impl Pipeline {
                 corners,
                 lap: lap.clone(),
                 track_id: self.track_id,
+                track_temp_c: self.track_temp_c,
                 session_kind: self.session_kind,
                 condition: self.coach.condition(),
                 map: None,
@@ -1678,6 +1686,7 @@ impl Pipeline {
         self.path.clear();
         // A pista e o estado do carro voltam a ler-se da sessão nova.
         self.track_id = None;
+        self.track_temp_c = None;
         self.garagem = (None, 0, 0);
         self.path_lap = None;
         self.prev_path = None;

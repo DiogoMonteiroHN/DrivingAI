@@ -61,8 +61,18 @@ fn nova_sessao(v: &ClosedLap) -> NovaSessao {
         pista: v.track_key.clone().unwrap_or_else(|| "pista:?".into()),
         carro: v.car_key.clone().unwrap_or_else(|| "carro:?".into()),
         tipo_sessao: tipo_sessao(v.session_kind).into(),
-        condicoes: json!({ "inicio": condicao(v.condition) }),
+        condicoes: condicoes(v),
     }
+}
+
+/// As condições da sessão: a do início e, se o jogo a diz (F1 25), a temperatura da pista
+/// em °C (a biblioteca de setups usa-a ao partilhar; fora de -10..70 não vai).
+fn condicoes(v: &ClosedLap) -> serde_json::Value {
+    let mut c = json!({ "inicio": condicao(v.condition) });
+    if let Some(t) = v.track_temp_c.filter(|t| (-10..=70).contains(t)) {
+        c["temperatura_pista"] = json!(t);
+    }
+    c
 }
 
 /// Ano em curso (UTC), a partir do relógio do PC (algoritmo de dias civis de H. Hinnant).
