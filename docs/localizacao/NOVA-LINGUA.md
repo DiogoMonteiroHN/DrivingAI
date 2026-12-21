@@ -88,7 +88,7 @@ aparecem escritas à mão nestes sítios (fora os testes: `debrief.test.ts`,
 | `supabase/functions/voz/index.ts` | um segredo por língua (`ELEVENLABS_VOZ_PT_PT`…) e a escolha da voz | A |
 | `supabase/migrations/…0200_paises.sql` | a língua de cada país (a França, por exemplo, fica en-GB) | A |
 | `agent/app/src/main.rs` | ~~`LINGUAS`~~ lê do registo (`drivingai_cloud::linguas`); `lingua_da_voz` continua a decidir se a voz da língua pode ser usada (ver em baixo) | A |
-| `agent/app/ui/app.js` | ~~`LINGUAS`, `NOMES`, separador decimal~~ leem do registo (`linguas.js`); ficam à mão os textos da escolha de língua (`EXTRA`, por passar para o `textos-app.md`), `FALADAS` e o espaço antes de "%" | A |
+| `agent/app/ui/app.js` | ~~`LINGUAS`, `NOMES`, separador decimal~~ leem do registo (`linguas.js`); os textos da escolha de língua vêm do `textos-app.md`; ficam à mão `FALADAS` e o espaço antes de "%" | A |
 | `agent/crates/cloud/src/voz.rs` | ~~`LINGUAS`~~ lê do registo (`cloud/src/linguas.rs`) | A |
 | `agent/crates/engineer/src/speech.rs` | teste de que as frases fixas estão nas 4 bibliotecas | A |
 | `scripts/textos-app.py` | colunas lidas do `textos-app.md` | B |

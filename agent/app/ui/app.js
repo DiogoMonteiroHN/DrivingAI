@@ -13,13 +13,6 @@
   var NOMES = {}, DECIMAL = {};
   REG.forEach(function (l) { NOMES[l.codigo] = l.nome; DECIMAL[l.codigo] = l.decimal; });
   function dec() { return DECIMAL[lang] || ","; }
-  // Ainda não estão no documento das línguas (pedido à Conta B em docs/EM-CURSO.md).
-  var EXTRA = {
-    "pt-PT": { titulo: "Língua", auto: "Automática (a do Windows)", nota: "A voz do engenheiro muda para esta língua na próxima vez que abrires a app.", soPt: "Por agora o engenheiro fala em português." },
-    "pt-BR": { titulo: "Idioma", auto: "Automático (o do Windows)", nota: "A voz do engenheiro muda para este idioma na próxima vez que você abrir o app.", soPt: "Por enquanto o engenheiro fala em português." },
-    "es-ES": { titulo: "Idioma", auto: "Automático (el de Windows)", nota: "La voz del ingeniero cambiará a este idioma la próxima vez que abras la app.", soPt: "Por ahora el ingeniero habla en portugués." },
-    "en-GB": { titulo: "Language", auto: "Automatic (Windows language)", nota: "The engineer's voice will switch to this language next time you open the app.", soPt: "For now the engineer speaks Portuguese." }
-  };
   // Línguas que o engenheiro já fala (o motor ainda escreve as frases em português).
   var FALADAS = ["pt-PT", "pt-BR"];
   var TEXTOS = window.LM_TEXTOS || {};
@@ -101,9 +94,11 @@
       if (v === "") { el.hidden = true; el.dataset.tVazio = "1"; }
       else if (el.dataset.tVazio) { el.hidden = false; delete el.dataset.tVazio; }
     });
-    var x = EXTRA[lang];
-    $("lingua-titulo").textContent = x.titulo;
-    $("lingua").options[0].textContent = x.auto;
+    // Textos da escolha de língua: do documento (textos-app.md, "Janela da app").
+    $("lingua-titulo").textContent = t("lingua.titulo");
+    // A lista só tem opções com a app (sem ela, a janela mostra só o aviso).
+    var auto = $("lingua").options[0];
+    if (auto) auto.textContent = t("lingua.auto");
   }
 
   if (!invoke) { lang = doWindows(); aplicar(); $("jogo").textContent = t("estado.semApp"); return; }
@@ -116,8 +111,8 @@
     linguaSel.value = v.auto ? "auto" : v.lingua;
     aplicar();
     var nota = "";
-    if (FALADAS.indexOf(lang) < 0) nota = EXTRA[lang].soPt;
-    else if (lang !== v.voz) nota = EXTRA[lang].nota;
+    if (FALADAS.indexOf(lang) < 0) nota = t("lingua.soPt");
+    else if (lang !== v.voz) nota = t("lingua.nota");
     $("lingua-nota").textContent = nota;
     $("lingua-nota").hidden = nota === "";
     // O que já estava desenhado volta a sair na língua nova.
