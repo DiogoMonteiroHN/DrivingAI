@@ -13,6 +13,8 @@ import { tempoVolta } from "@/lib/tempos";
 type Linha = {
   id: string; autor: string; pista: string; condicao: string; temperatura_pista: number | null;
   tipo: string; tempo_ms: number | null; avaliacao_media: number | string; avaliacoes: number; copias: number;
+  /** Só com a migração 20261220022000: de onde vem a temperatura e a licença do autor (se pública). */
+  temperatura_origem?: string | null; autor_licenca?: string | null;
 };
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/biblioteca">): Promise<Metadata> {
@@ -33,6 +35,8 @@ export default async function Biblioteca({ params, searchParams }: PageProps<"/[
   const { data, error } = supabase
     ? await supabase.rpc("biblioteca_setups", {
       p_jogo: "f1-25", p_pista: f.pista, p_condicao: f.condicao, p_tipo: f.tipo, p_ordem: f.ordem, p_limite: 50,
+      // Só com intervalo (sem ele a chamada é a mesma de antes da migração 20261220022000).
+      ...(f.tmin !== null || f.tmax !== null ? { p_temp_min: f.tmin, p_temp_max: f.tmax } : {}),
     })
     : { data: null, error: true };
   const linhas = (data ?? []) as Linha[];
@@ -40,6 +44,7 @@ export default async function Biblioteca({ params, searchParams }: PageProps<"/[
   const sep = SEP_DECIMAL[lang];
   const campo = "min-h-11 rounded-lg border border-linha-forte bg-fundo px-3";
   const pistaAtual = f.pista ? f.pista.slice("pista:".length) : "";
+  const niveis = d.conta.licenca.niveis as Record<string, string>;
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-6">
       <h1 id="titulo" className="font-titulo text-4xl font-bold">{t.titulo}</h1>
@@ -67,6 +72,19 @@ export default async function Biblioteca({ params, searchParams }: PageProps<"/[
             {TIPOS.map((c) => <option key={c} value={c}>{t.tipos[c]}</option>)}
           </select>
         </label>
+        <fieldset className="flex flex-col gap-1">
+          <legend className="text-sm text-texto-3">{t.temperaturaFiltro}</legend>
+          <div className="flex items-center gap-2">
+            <label className="flex items-center gap-1">
+              <span className="text-sm">{t.de}</span>
+              <input type="number" name="tmin" min={-10} max={70} step={1} defaultValue={f.tmin ?? ""} className={`${campo} w-20`} />
+            </label>
+            <label className="flex items-center gap-1">
+              <span className="text-sm">{t.ate}</span>
+              <input type="number" name="tmax" min={-10} max={70} step={1} defaultValue={f.tmax ?? ""} className={`${campo} w-20`} />
+            </label>
+          </div>
+        </fieldset>
         <label className="flex flex-col gap-1">
           <span className="text-sm text-texto-3">{t.ordem}</span>
           <select name="ordem" defaultValue={f.ordem} className={campo}>
@@ -86,8 +104,10 @@ export default async function Biblioteca({ params, searchParams }: PageProps<"/[
                 <th scope="col" className="p-2">{t.pista}</th>
                 <th scope="col" className="p-2">{t.condicao}</th>
                 <th scope="col" className="p-2">{t.tipo}</th>
+                <th scope="col" className="p-2 text-right">{t.temperaturaFiltro}</th>
                 <th scope="col" className="p-2 text-right">{t.tempo}</th>
                 <th scope="col" className="p-2">{t.autor}</th>
+                <th scope="col" className="p-2">{t.licenca}</th>
                 <th scope="col" className="p-2 text-right">{t.avaliacao}</th>
                 <th scope="col" className="p-2 text-right">{t.copias}</th>
               </tr>
@@ -100,8 +120,12 @@ export default async function Biblioteca({ params, searchParams }: PageProps<"/[
                   </th>
                   <td className="p-2">{condicoes[l.condicao] ?? l.condicao}</td>
                   <td className="p-2">{t.tipos[l.tipo as keyof typeof t.tipos] ?? l.tipo}</td>
+                  <td className="p-2 text-right tabular-nums">
+                    {l.temperatura_pista !== null ? `${t.temperaturaCurta.replace("{t}", String(l.temperatura_pista))}${l.temperatura_origem === "piloto" ? "*" : ""}` : "—"}
+                  </td>
                   <td className="p-2 text-right tabular-nums">{l.tempo_ms ? tempoVolta(l.tempo_ms, sep) : t.semTempo}</td>
                   <td className="p-2">{l.autor}</td>
+                  <td className="p-2">{l.autor_licenca && Object.hasOwn(niveis, l.autor_licenca) ? niveis[l.autor_licenca] : "—"}</td>
                   <td className="p-2 text-right tabular-nums">
                     {l.avaliacoes > 0 ? Number(l.avaliacao_media).toFixed(1).replace(".", sep) : "—"}
                   </td>
@@ -110,6 +134,7 @@ export default async function Biblioteca({ params, searchParams }: PageProps<"/[
               ))}
             </tbody>
           </table>
+          {linhas.some((l) => l.temperatura_origem === "piloto") && <p className="mt-2 text-sm text-texto-3">{t.notaTemperatura}</p>}
         </div>
       )}
     </main>

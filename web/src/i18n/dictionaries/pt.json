@@ -1406,10 +1406,22 @@
       "erroRegras": "Este setup não foi partilhado: tem valores que não batem com as regras do jogo (por exemplo, um parâmetro que o jogo não tem).",
       "jaPartilhado": "Volta {n}: já está na biblioteca.",
       "ver": "Ver o setup",
-      "privacidade": "Aparece com o teu nome público, sem a data nem outros dados da tua conta. Podes retirá-lo quando quiseres."
+      "privacidade": "Aparece com o teu nome público, sem a data nem outros dados da tua conta. Podes retirá-lo quando quiseres.",
+      "temperatura": "Temperatura da pista (°C, opcional)",
+      "temperaturaAjuda": "Se souberes, de -10 a 70. Aparece como indicada por ti.",
+      "temperaturaSessao": "Temperatura da pista: {t} °C (da sessão).",
+      "erroLimite": "Já partilhaste 10 setups nas últimas 24 horas. Tenta outra vez mais tarde."
     },
     "avaliacao1": "{media} (1 avaliação)",
-    "erroRetirarAvaliacao": "Não foi possível retirar a avaliação. Tenta outra vez."
+    "erroRetirarAvaliacao": "Não foi possível retirar a avaliação. Tenta outra vez.",
+    "temperaturaFiltro": "Temperatura da pista (°C)",
+    "de": "de",
+    "ate": "até",
+    "temperaturaCurta": "{t} °C",
+    "temperaturaPiloto": "Pista a {t} °C (indicada pelo piloto)",
+    "licenca": "Licença",
+    "licencaAutor": "Licença do autor: {nivel}",
+    "notaTemperatura": "* Temperatura indicada pelo piloto. As outras foram enviadas pela app com a sessão; como os tempos, ainda não são verificadas."
   },
   "publico": {
     "naoVerificado": "Tempos enviados pela app de cada piloto; ainda não são verificados.",
