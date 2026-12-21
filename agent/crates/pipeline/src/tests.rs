@@ -2145,3 +2145,123 @@ fn a_flashback_after_the_suggestion_does_not_repeat_it() {
         .count();
     assert_eq!(n, 1, "{said:?}");
 }
+
+/// Volta-alvo (3.6 parte 2): sai das boxes com o alvo da sessão → diz-se uma vez; outra
+/// saída na mesma sessão não repete. A janela mostra-o como "Alvo".
+#[test]
+fn the_target_lap_is_said_once_when_leaving_the_pits() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    let (g, _) = p.track_now().expect("pista");
+    p.set_target(g, p.condition(), Some(83_456));
+    // A janela continua a mostrar a volta de referência (o delta mede-se contra ela).
+    assert_eq!(p.snapshot().target_ms, None);
+    let mut said = Vec::new();
+    for (t, pit) in [
+        (100u64, 1u8),
+        (500, 0),
+        (1_000, 0),
+        (30_000, 1),
+        (31_000, 0),
+    ] {
+        let Ok(Packet::LapData(mut l)) = parse(&lap_data(1, 100.0, 1_000, 0)) else {
+            panic!("voltas");
+        };
+        l.cars[0].pit_status = pit;
+        for dec in p.on_packet(&Packet::LapData(l), t) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+            said.push(m.text);
+            p.set_speech_duration(t, Duration::from_millis(500));
+        }
+    }
+    assert_eq!(said, ["Volta-alvo para hoje: 1:23,456."]);
+    assert_eq!(
+        drivingai_engineer::speech::pieces(&said[0]).unwrap()[..2],
+        ["target.today", "time.min.1"]
+    );
+    // Sem alvo (ainda sem voltas nesta pista): nada; a janela volta à referência.
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    let (g, _) = p.track_now().expect("pista");
+    p.set_target(g, p.condition(), None);
+    let mut n = 0;
+    for (t, pit) in [(100u64, 1u8), (500, 0)] {
+        let Ok(Packet::LapData(mut l)) = parse(&lap_data(1, 100.0, 1_000, 0)) else {
+            panic!("voltas");
+        };
+        l.cars[0].pit_status = pit;
+        n += p.on_packet(&Packet::LapData(l), t).len();
+    }
+    assert_eq!(n, 0);
+    // O alvo chega outra vez na mesma sessão e condição (seco → sem alvo → seco): não se repete.
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    let (g, _) = p.track_now().expect("pista");
+    let mut said = Vec::new();
+    for (t, pit, alvo) in [
+        (100u64, 1u8, Some(83_456)),
+        (500, 0, Some(83_456)),
+        (900, 1, None),
+        (30_000, 1, Some(83_456)),
+        (31_000, 0, Some(83_456)),
+    ] {
+        p.set_target(g, p.condition(), alvo);
+        let Ok(Packet::LapData(mut l)) = parse(&lap_data(1, 100.0, 1_000, 0)) else {
+            panic!("voltas");
+        };
+        l.cars[0].pit_status = pit;
+        for dec in p.on_packet(&Packet::LapData(l), t) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+            said.push(m.text);
+            p.set_speech_duration(t, Duration::from_millis(500));
+        }
+    }
+    assert_eq!(said.len(), 1, "{said:?}");
+}
+
+fn run_with_target(laps: &[Corners], alvo: u32) -> Vec<String> {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut said = Vec::new();
+    let mut now = 0u64;
+    let mut last = 0u32;
+    p.on_datagram(&session(0, 30), now);
+    let mut set = false;
+    for (i, c) in laps.iter().enumerate() {
+        let (packets, t) = lap(i as u8 + 1, c, last, now);
+        for (ts, b) in packets {
+            for dec in p.on_datagram(&b, ts) {
+                let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+                said.push(m.text);
+            }
+            if !set && let Some((g, _)) = p.track_now() {
+                p.set_target(g, p.condition(), Some(alvo));
+                set = true;
+            }
+            now = ts;
+        }
+        last = t + i as u32;
+    }
+    p.on_datagram(&lap_data(laps.len() as u8 + 1, 0.0, 0, last), now + 20);
+    said
+}
+
+#[test]
+fn beating_the_target_is_said_once() {
+    let batido = |s: &Vec<String>| s.iter().filter(|t| *t == "Bateste a volta-alvo.").count();
+    // Alvo lento (qualquer volta o bate): diz-se uma vez, mesmo com várias voltas mais rápidas.
+    assert_eq!(
+        batido(&run_with_target(&[TRACK, TRACK, TRACK], 3_599_999)),
+        1
+    );
+    // Alvo impossível: nunca bate; como o alvo chegou com o carro já em pista (sem sair das
+    // boxes), diz-se na passagem pela meta, uma vez.
+    let s = run_with_target(&[TRACK, TRACK, TRACK], 1);
+    assert_eq!(batido(&s), 0);
+    assert_eq!(
+        s.iter()
+            .filter(|t| t.starts_with("Volta-alvo para hoje:"))
+            .count(),
+        1,
+        "{s:?}"
+    );
+}

@@ -18,6 +18,7 @@ pub mod speech;
 pub mod spotter;
 pub mod steward;
 pub mod summary;
+pub mod target;
 pub mod team;
 #[cfg(test)]
 mod testlaps;
