@@ -43,7 +43,8 @@
     "github": "Código no GitHub",
     "novoSeparador": "(abre em uma nova aba)",
     "classificacoes": "Rankings",
-    "biblioteca": "Biblioteca de setups"
+    "biblioteca": "Biblioteca de setups",
+    "beta": "Beta fechado"
   },
   "notFound": {
     "title": "Essa página não existe",
@@ -857,7 +858,9 @@
       "pelaEquipa": "Você tem as funções do Pro pela equipe {equipa}, enquanto o plano Equipe de {dono} estiver ativo. Você não precisa assinar.",
       "avisoDuplo": "Você já paga o Pro. Com sua vaga na equipe você não precisa dele: pode cancelá-lo em \"Gerenciar assinatura\", sem perder nada até o fim do período.",
       "beta": "Beta",
-      "pelaBeta": "Você está no beta fechado: tem as funções do Pro sem pagar até {data}. Não precisa assinar."
+      "pelaBeta": "Você está no beta fechado: tem as funções do Pro sem pagar até {data}. Não precisa assinar.",
+      "betaTambem": "Você também está no beta fechado, até {data}.",
+      "avisoBetaPro": "Você está no beta fechado até {data}: até lá tem as funções do Pro sem pagar. Se quiser, pode cancelar o Pro em \"Gerenciar assinatura\"; as funções pagas continuam até a data que chegar mais tarde, o fim do período do Pro ou o fim do beta."
     },
     "duelo": {
       "titulo": "Duelo curva a curva",
@@ -1129,7 +1132,8 @@
     "planos": {
       "gratis": "Plano grátis",
       "pro": "Plano Pro",
-      "equipa": "Plano Equipe"
+      "equipa": "Plano Equipe",
+      "beta": "Beta fechado"
     },
     "olaSemNome": "Olá!",
     "resultadosUm": "1 página encontrada.",
@@ -1290,6 +1294,24 @@
       "nivel": "Licença",
       "data": "Data",
       "biblioteca": "Biblioteca de setups"
+    },
+    "beta": {
+      "titulo": "Beta fechado",
+      "intro": "Estamos escolhendo um grupo pequeno de pilotos para experimentar o LapsMate antes do lançamento e contar para a gente o que funciona e o que falta.",
+      "comoTitulo": "Como entrar",
+      "passos": [
+        "Crie uma conta (ou entre na sua).",
+        "Em Meu plano → Beta fechado, diga em quais jogos você corre e aceite a condição.",
+        "Escolhemos os pilotos aos poucos. Avisamos no sino do painel quando decidirmos."
+      ],
+      "recebesTitulo": "O que você tem no beta",
+      "recebes": [
+        "As funções do Pro sem pagar, até a data que indicarmos.",
+        "Um lugar no painel para mandar feedback."
+      ],
+      "inscrever": "Pedir para entrar",
+      "criarConta": "Criar conta",
+      "nota": "Você pode sair do beta quando quiser; a inscrição e o feedback são apagados."
     }
   },
   "cookies": {

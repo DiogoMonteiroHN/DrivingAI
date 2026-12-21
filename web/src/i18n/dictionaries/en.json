@@ -43,7 +43,8 @@
     "github": "Source code on GitHub",
     "novoSeparador": "(opens in a new tab)",
     "classificacoes": "Leaderboards",
-    "biblioteca": "Setup library"
+    "biblioteca": "Setup library",
+    "beta": "Closed beta"
   },
   "notFound": {
     "title": "This page doesn't exist",
@@ -857,7 +858,9 @@
       "pelaEquipa": "You get the Pro features through the team {equipa}, while {dono}'s Team plan is active. You don't need to subscribe.",
       "avisoDuplo": "You already pay for Pro. With your team seat you don't need it: you can cancel it in \"Manage subscription\" and keep everything until the end of the period.",
       "beta": "Beta",
-      "pelaBeta": "You're in the closed beta: you have the Pro features without paying until {data}. No need to subscribe."
+      "pelaBeta": "You're in the closed beta: you have the Pro features without paying until {data}. No need to subscribe.",
+      "betaTambem": "You're also in the closed beta, until {data}.",
+      "avisoBetaPro": "You're in the closed beta until {data}: until then you have the Pro features without paying. If you like, you can cancel Pro in \"Manage subscription\"; the paid features continue until whichever comes later, the end of your Pro period or the end of the beta."
     },
     "duelo": {
       "titulo": "Corner-by-corner duel",
@@ -1129,7 +1132,8 @@
     "planos": {
       "gratis": "Free plan",
       "pro": "Pro plan",
-      "equipa": "Team plan"
+      "equipa": "Team plan",
+      "beta": "Closed beta"
     },
     "olaSemNome": "Hi!",
     "resultadosUm": "1 page found.",
@@ -1290,6 +1294,24 @@
       "nivel": "Licence",
       "data": "Date",
       "biblioteca": "Setup library"
+    },
+    "beta": {
+      "titulo": "Closed beta",
+      "intro": "We're choosing a small group of drivers to try LapsMate before launch and tell us what works and what's missing.",
+      "comoTitulo": "How to join",
+      "passos": [
+        "Create an account (or sign in).",
+        "In My plan → Closed beta, tell us which games you race in and accept the condition.",
+        "We choose drivers gradually. We'll let you know in the dashboard bell when we decide."
+      ],
+      "recebesTitulo": "What you get in the beta",
+      "recebes": [
+        "The Pro features without paying, until the date we give you.",
+        "A place in the dashboard to send us feedback."
+      ],
+      "inscrever": "Ask to join",
+      "criarConta": "Create account",
+      "nota": "You can leave the beta whenever you like; your sign-up and feedback are deleted."
     }
   },
   "cookies": {
