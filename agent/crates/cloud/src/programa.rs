@@ -7,14 +7,18 @@ use serde_json::Value;
 use crate::preferencias::Falha;
 use crate::{Config, Pedido, Transport};
 
-/// Os ids que a função pode devolver (o resto não se diz: nunca se inventa).
-pub const PROGRAMAS: [&str; 7] = [
+/// Os ids que a função pode devolver (o resto não se diz: nunca se inventa). Travagem, setup
+/// A/B e chuva desde a migração 20261220031000; só se dizem com a frase gravada.
+pub const PROGRAMAS: [&str; 10] = [
     "reconhecimento",
     "limites",
     "consistencia",
     "qualificacao",
     "simulacao",
     "pneus",
+    "travagem",
+    "setupAB",
+    "chuva",
     "feitos",
 ];
 
@@ -71,6 +75,8 @@ mod tests {
     fn le_o_programa_e_ignora_o_resto() {
         let t = falso(Ok((200, r#""consistencia""#.into())));
         assert_eq!(do_dia(&cfg(), &t, "tok").unwrap(), Some("consistencia"));
+        let t = falso(Ok((200, r#""setupAB""#.into())));
+        assert_eq!(do_dia(&cfg(), &t, "tok").unwrap(), Some("setupAB"));
         assert!(t.url.borrow().ends_with("/rest/v1/rpc/meu_programa_do_dia"));
         assert_eq!(
             do_dia(&cfg(), &falso(Ok((200, "null".into()))), "tok").unwrap(),

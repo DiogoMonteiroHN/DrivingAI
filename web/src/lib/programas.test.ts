@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { grelhaMicrosetores } from "./microsetores.ts";
 import {
-  AVALIADOS, avaliar as avaliarCom, estadoProgramas, type IdPrograma, programasParaEngenheiro, proximoPrograma, type SessaoPrograma,
+  AVALIADOS, avaliar as avaliarCom, DA_BASE, estadoProgramas, type IdPrograma, lerProgramasDaBase, programasParaEngenheiro, proximoPrograma, type SessaoPrograma,
   type VoltaPrograma,
 } from "./programas.ts";
 
@@ -167,4 +167,30 @@ test("pneus e combustível: sugere-se depois dos outros 5, só a quem tem consum
   assert.equal(semConsumo.find((e) => e.id === "pneus")!.avaliado, false);
   assert.equal(proximoPrograma(semConsumo), null);
   assert.equal(proximoPrograma(semConsumo, AVALIADOS), null);
+});
+
+test("programas medidos pela base de dados (travagem, setup A/B, chuva)", () => {
+  const daBase = lerProgramasDaBase([
+    { programa: "travagem", disponivel: true, sessao: "s1", quando: "2026-12-20T10:00:00Z", pista: "pista:5", jogo: "f1-25", detalhe: { curva: 7, ganho_m: 10.0 } },
+    { programa: "setupAB", disponivel: true, sessao: null, quando: null, pista: null, jogo: null, detalhe: null },
+    { programa: "chuva", disponivel: false, sessao: null, quando: null, pista: null, jogo: null, detalhe: null },
+    // Estranhas: id desconhecido; feito sem detalhe válido não conta como feito.
+    { programa: "outro", disponivel: true },
+  ]);
+  assert.equal(daBase.length, 3);
+  assert.deepEqual(daBase[0].feito?.detalhe, { tipo: "travagem", curva: 7, ganhoM: 10 });
+  assert.equal(daBase[1].avaliado, true);
+  assert.equal(daBase[1].feito, null);
+  assert.equal(daBase[2].avaliado, false);
+  assert.equal(lerProgramasDaBase([{ programa: "travagem", disponivel: true, sessao: "s", quando: "q", pista: "p", jogo: "j", detalhe: { curva: 7, ganho_m: 9 } }])[0].feito, null);
+  assert.equal(lerProgramasDaBase([{ programa: "setupAB", disponivel: true, sessao: "s", quando: "q", pista: "p", jogo: "j", detalhe: { item: "Asa!", voltas_a: 3, voltas_b: 3 } }])[0].feito, null);
+  assert.deepEqual(lerProgramasDaBase(null), []);
+  // Sem o estado da base: em preparação, e não se sugerem.
+  const semBase = estadoProgramas([], () => null);
+  assert.equal(semBase.find((e) => e.id === "travagem")?.avaliado, false);
+  const comBase = estadoProgramas([], () => null, daBase);
+  assert.equal(comBase.find((e) => e.id === "travagem")?.feito?.sessao, "s1");
+  // Com os 6 primeiros feitos, o próximo seria o setup A/B (travagem feita, chuva sem dados).
+  const feitos = comBase.map((e) => (DA_BASE.includes(e.id) ? e : { ...e, avaliado: true, feito: { sessao: "x", pista: "p", jogo: "j", quando: "q", detalhe: { tipo: "voltas" as const, n: 3 } } }));
+  assert.equal(proximoPrograma(feitos), "setupAB");
 });

@@ -120,8 +120,9 @@ const FIXED: [(&str, &str); 31] = [
 
 /// Briefing do programa de treino do dia (passo 3.4), dito parado nas boxes no início de um
 /// treino: uma frase gravada por programa (os ids de `meu_programa_do_dia` na cloud, mais
-/// "feitos"). Gravadas nas 4 línguas pela Conta B (#278; pneus e combustível no #326).
-pub const PROGRAMA: [(&str, &str); 7] = [
+/// "feitos"). Gravadas nas 4 línguas pela Conta B (#278; pneus e combustível no #326;
+/// travagem, setup A/B e chuva no ramo `voz/programas-extra`).
+pub const PROGRAMA: [(&str, &str); 10] = [
     (
         "Programa de hoje: reconhecimento da pista. Três voltas válidas.",
         "programa.reconhecimento",
@@ -147,13 +148,28 @@ pub const PROGRAMA: [(&str, &str); 7] = [
         "programa.pneus",
     ),
     (
+        "Programa de hoje: calibração da travagem. Escolhe uma curva e trava um pouco mais tarde em cada volta: cinco voltas válidas seguidas, pelo menos dez metros mais tarde no fim.",
+        "programa.travagem",
+    ),
+    (
+        "Programa de hoje: teste de setup. Três voltas válidas com o teu setup; depois muda só uma coisa, por exemplo um ponto de asa da frente, e faz mais três.",
+        "programa.setup_ab",
+    ),
+    (
+        "Programa de hoje: treino à chuva. Escolhe uma sessão com chuva e faz cinco voltas válidas seguidas com pneus intermédios ou de chuva.",
+        "programa.chuva",
+    ),
+    (
         "Já fizeste todos os programas de treino. Hoje é treino livre.",
         "programa.feitos",
     ),
 ];
 
 /// A frase do programa do dia pelo id que a cloud devolve ("consistencia", "feitos"…).
+/// O setup A/B chega como "setupAB" e a frase gravada é `programa.setup_ab` (o catálogo só
+/// usa minúsculas).
 pub fn program_briefing(id: &str) -> Option<&'static str> {
+    let id = if id == "setupAB" { "setup_ab" } else { id };
     PROGRAMA
         .iter()
         .find(|(_, p)| p.strip_prefix("programa.") == Some(id))
@@ -715,11 +731,16 @@ mod tests {
             "qualificacao",
             "simulacao",
             "pneus",
+            "travagem",
+            "chuva",
             "feitos",
         ] {
             let t = program_briefing(id).unwrap_or_else(|| panic!("{id}"));
             assert_eq!(pieces(t).unwrap(), [format!("programa.{id}")]);
         }
+        let t = program_briefing("setupAB").unwrap();
+        assert_eq!(pieces(t).unwrap(), ["programa.setup_ab"]);
+        assert_eq!(program_briefing("setup_ab"), Some(t));
         assert_eq!(program_briefing("inventado"), None);
         assert_eq!(program_briefing("programa.limites"), None);
     }

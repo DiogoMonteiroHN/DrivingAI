@@ -600,7 +600,10 @@
         "ritmoGanho": "Voltas {de} a {ate}: no fim, {s} s por volta mais rápido do que no início.",
         "poupancaCombustivel": "Voltas {de} a {ate}: {c} % menos combustível por volta do que nas outras.",
         "poupancaDesgaste": "Voltas {de} a {ate}: {g} % menos desgaste dos pneus por volta do que nas outras.",
-        "poupancaAmbos": "Voltas {de} a {ate}: {c} % menos combustível e {g} % menos desgaste dos pneus por volta do que nas outras."
+        "poupancaAmbos": "Voltas {de} a {ate}: {c} % menos combustível e {g} % menos desgaste dos pneus por volta do que nas outras.",
+        "travagem": "Curva {curva}: em cada volta travaste mais tarde, {m} m mais tarde no fim.",
+        "setupAB": "Item mudado: {item} ({a} voltas com um setup e {b} com o outro).",
+        "chuva": "{n} voltas válidas seguidas em molhado."
       },
       "programas": {
         "reconhecimento": {
@@ -630,8 +633,8 @@
         },
         "travagem": {
           "nome": "Calibração da travagem",
-          "objetivo": "Travar um pouco mais tarde numa curva, volta a volta.",
-          "aprende": "Até onde travas com confiança."
+          "objetivo": "Numa curva, depois de pelo menos 3 voltas válidas normais, travar pelo menos 1 m mais tarde em cada volta: 5 voltas válidas seguidas, 10 m mais tarde no fim.",
+          "aprende": "Quanto mais tarde consegues travar nessa curva sem perder a volta."
         },
         "pneus": {
           "nome": "Gestão de pneus e combustível",
@@ -640,16 +643,16 @@
         },
         "setupAB": {
           "nome": "Teste de setup A/B",
-          "objetivo": "3 voltas com uma mudança de setup e 3 sem ela.",
+          "objetivo": "3 voltas válidas com um setup e 3 com uma só mudança, na mesma sessão.",
           "aprende": "O efeito real dessa mudança em ti."
         },
         "chuva": {
           "nome": "Pista molhada",
-          "objetivo": "Voltas à chuva ou com a pista a evoluir.",
+          "objetivo": "5 voltas válidas seguidas à chuva (pneus intermédios ou de chuva).",
           "aprende": "Como te adaptas a pouca aderência."
         }
       },
-      "nota": "Contam as tuas últimas 100 sessões com voltas enviadas pela app (um programa feito numa sessão mais antiga volta a ficar por fazer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída das boxes não contam. A volta ideal é a da grelha de microssetores da sessão. Os programas \"em preparação\" ainda não podem ser verificados com os dados das sessões."
+      "nota": "Contam as tuas últimas 100 sessões com voltas enviadas pela app (um programa feito numa sessão mais antiga volta a ficar por fazer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída das boxes não contam. A volta ideal é a da grelha de microssetores da sessão. Os programas \"em preparação\" ainda não podem ser verificados com os dados das sessões. A travagem, o setup A/B e a chuva só se podem verificar quando a app envia os pontos de travagem, o setup ou o consumo de cada volta (o consumo, hoje, só no F1 25)."
     },
     "aceitarTermos": {
       "titulo": "Termos e Privacidade",

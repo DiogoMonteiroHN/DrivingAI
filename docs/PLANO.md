@@ -466,11 +466,15 @@ Como numa equipa real (e na mecânica de "programas de treino" de alguns jogos),
     - **Consistência:** 5 seguidas, cada uma a menos de 0,3 s da média delas.
     - **Volta de qualificação:** a melhor a menos de 0,3 s da volta ideal da sessão, com 3 voltas ou mais.
     - **Simulação de corrida:** 10 seguidas, pelo menos 8 que contam.
-  - **Em preparação** (a app ainda não envia os dados): travagem, pneus e combustível, setup A/B e chuva.
+    - **Pneus e combustível (#335):** 5 seguidas a gastar menos do que as outras da sessão, sem perder mais de 1 s por volta.
+    - **Calibração da travagem (21/12):** numa curva, 5 seguidas a travar ≥1 m mais tarde em cada volta, ≥10 m no total (pontos de travagem por curva). Não mede a pressão no pedal nem "até onde trava com confiança".
+    - **Setup A/B (21/12):** dois setups na mesma sessão, ≥3 voltas que contam com cada um, a diferirem num só item. Mede que o teste se fez; qual foi melhor fica para o 3.10.
+    - **Chuva (21/12):** 5 seguidas em molhado (pneus intermédios ou de chuva, ou sessão que começou com chuva; a app só envia a condição do início).
+    - Travagem, setup A/B e chuva medem-se só na base de dados (migração `20261220031000`) e só se sugerem a quem tem esses dados (pontos de travagem, setup; a chuva só com consumo medido, hoje só no F1 25). A travagem exige sair do ruído dessa curva na sessão (ver a migração).
+  - **Briefing de pista com o programa do dia:** feito (frase gravada por programa).
   - **Ainda não:**
     - pontos e ligação à licença;
-    - guardar a conclusão numa tabela própria (hoje calcula-se sobre as últimas 100 sessões com voltas);
-    - briefing de pista com o programa do dia.
+    - guardar a conclusão numa tabela própria (hoje calcula-se sobre as últimas 100 sessões com voltas).
 
 ## 6. Funcionalidades por fase
 

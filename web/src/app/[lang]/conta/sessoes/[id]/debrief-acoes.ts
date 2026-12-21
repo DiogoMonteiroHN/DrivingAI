@@ -12,7 +12,7 @@ import { iaConfigurada, perguntarEngenheiro } from "@/lib/debrief-ia";
 import { grelhaMicrosetores } from "@/lib/microsetores";
 import { rotuloPista } from "@/lib/pistas";
 import { estadoProgramas, programasParaEngenheiro } from "@/lib/programas";
-import { sessoesParaProgramas } from "@/lib/programas-dados";
+import { programasDaBase, sessoesParaProgramas } from "@/lib/programas-dados";
 
 export type EstadoDebrief = {
   mensagens: Mensagem[];
@@ -60,7 +60,7 @@ export async function falarComEngenheiro(anterior: EstadoDebrief, dados: FormDat
   // programas de treino (3.4: o engenheiro sugere-os pelo nome e sabe quais estão feitos).
   // As duas leituras ao mesmo tempo.
   const sd = s as unknown as SessaoDebrief;
-  const [{ data: anteriores }, sessoesProg, dic] = await Promise.all([
+  const [{ data: anteriores }, sessoesProg, daBase, dic] = await Promise.all([
     supabase
       .from("debrief_decisoes")
       .select("tipo, texto, created_at, sessions!inner(jogo, pista)")
@@ -70,12 +70,13 @@ export async function falarComEngenheiro(anterior: EstadoDebrief, dados: FormDat
       .order("created_at", { ascending: false })
       .limit(10),
     sessoesParaProgramas(supabase, user.id),
+    programasDaBase(supabase),
     getDictionary(lang),
   ]);
   const fmtData = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "short", timeZone: FUSO[lang] });
   const programas = sessoesProg
     ? `\n\nTraining programmes (names in the driver's language; suggest them by these exact names for a training decision):\n${programasParaEngenheiro(
-      estadoProgramas(sessoesProg, grelhaMicrosetores),
+      estadoProgramas(sessoesProg, grelhaMicrosetores, daBase),
       dic.conta.treino.programas,
       (iso) => fmtData.format(new Date(iso)),
     )}`

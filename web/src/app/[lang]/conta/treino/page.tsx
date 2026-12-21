@@ -6,7 +6,7 @@ import { exigirConta } from "@/lib/conta";
 import { grelhaMicrosetores } from "@/lib/microsetores";
 import { rotuloPista } from "@/lib/pistas";
 import { AVALIADOS, type Detalhe, type Estado, estadoProgramas, proximoPrograma } from "@/lib/programas";
-import { sessoesParaProgramas } from "@/lib/programas-dados";
+import { programasDaBase, sessoesParaProgramas } from "@/lib/programas-dados";
 import { segundosSemSinal } from "@/lib/tempos";
 import { Cartao } from "../../_painel/blocos";
 
@@ -21,8 +21,11 @@ export default async function Treino({ params }: PageProps<"/[lang]/conta/treino
   const t = d.conta.treino;
   const sep = SEP_DECIMAL[lang];
   const conta = await exigirConta(lang, `/${lang}/conta/treino`);
-  const sessoes = conta ? await sessoesParaProgramas(conta.supabase, conta.user.id) : null;
-  const estados: Estado[] | null = sessoes ? estadoProgramas(sessoes, grelhaMicrosetores) : null;
+  const [sessoes, daBase] = conta
+    ? await Promise.all([sessoesParaProgramas(conta.supabase, conta.user.id), programasDaBase(conta.supabase)])
+    : [null, []];
+  const estados: Estado[] | null = sessoes ? estadoProgramas(sessoes, grelhaMicrosetores, daBase) : null;
+  const itens = d.biblioteca.nomesValores as Record<string, string>;
   const proximo = estados ? proximoPrograma(estados, AVALIADOS) : null;
   const fmtData = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: FUSO[lang] });
   const programas = t.programas as Record<string, { nome: string; objetivo: string; aprende: string }>;
@@ -44,6 +47,9 @@ export default async function Treino({ params }: PageProps<"/[lang]/conta/treino
         return base.replace("{de}", String(x.de)).replace("{ate}", String(x.ate))
           .replace("{c}", String(x.combustivelPct ?? "")).replace("{g}", String(x.desgastePct ?? ""));
       }
+      case "travagem": return dt.travagem.replace("{curva}", String(x.curva)).replace("{m}", String(x.ganhoM).replace(".", sep));
+      case "setupAB": return dt.setupAB.replace("{item}", itens[x.item] ?? x.item).replace("{a}", String(x.voltasA)).replace("{b}", String(x.voltasB));
+      case "chuva": return dt.chuva.replace("{n}", String(x.n));
     }
   };
 

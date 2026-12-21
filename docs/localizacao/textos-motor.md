@@ -144,3 +144,15 @@ Sem ordinais falados ("3.º"): a voz podia lê-los mal; por isso "no lugar {p} d
 
 Nota EN: na rádio britânica diz-se "one minute twenty-three point four" sem "seconds" a seguir
 aos minutos. Abaixo de 1 minuto fica "seconds" para não soar a um número solto.
+
+## Programa de treino do dia: travagem, setup A/B e chuva (passo 3.4, Conta A, 21/12/2026)
+
+Frases **gravadas** (como as outras `programa.*` em `agent/voice/catalog/fontes/`), ditas parado nas boxes no início de um treino livre. Só PT-PT; a Conta B traduz e grava nas 4 línguas. Os critérios estão em `supabase/migrations/20261220031000_programas_travagem_ab_chuva.sql`.
+
+| Id | pt-PT | pt-BR | es-ES | en-GB |
+|---|---|---|---|---|
+| `programa.travagem` | Programa de hoje: calibração da travagem. Escolhe uma curva e trava um pouco mais tarde em cada volta: cinco voltas válidas seguidas, pelo menos dez metros mais tarde no fim. | ⚠️ pendente | ⚠️ pendente | ⚠️ pendente |
+| `programa.setup_ab` | Programa de hoje: teste de setup. Três voltas válidas com o teu setup; depois muda só uma coisa, por exemplo um ponto de asa da frente, e faz mais três. | ⚠️ pendente | ⚠️ pendente | ⚠️ pendente |
+| `programa.chuva` | Programa de hoje: treino à chuva. Escolhe uma sessão com chuva e faz cinco voltas válidas seguidas com pneus intermédios ou de chuva. | ⚠️ pendente | ⚠️ pendente | ⚠️ pendente |
+
+O id do site e da cloud para o setup A/B é `setupAB`; a frase gravada fica `programa.setup_ab` (o catálogo só usa minúsculas).
