@@ -10,12 +10,26 @@ test("sem ids não há pixels (desligados por omissão); ids com forma errada fi
   assert.equal(idsPixeis((k) => (k === "GOOGLE_TAG_ID" ? "AW-1234567" : undefined)).google, "AW-1234567");
 });
 
-test("só vale a escolha da versão atual", () => {
-  assert.equal(lerConsentimento(valorConsentimento("aceito")), "aceito");
-  assert.equal(lerConsentimento(valorConsentimento("recusado")), "recusado");
-  assert.equal(lerConsentimento("0:aceito"), null);
-  assert.equal(lerConsentimento("aceito"), null);
-  assert.equal(lerConsentimento(undefined), null);
+test("só vale a escolha da versão atual e com os fornecedores ativos aceites", () => {
+  const mg = { meta: "123456", google: "G-ABCD", tiktok: null };
+  const mgt = { ...mg, tiktok: "CABCDEFGHIJ1234567" };
+  assert.equal(valorConsentimento("aceito", mg), "2:aceito:google,meta");
+  assert.equal(lerConsentimento(valorConsentimento("aceito", mg), mg), "aceito");
+  assert.equal(lerConsentimento(valorConsentimento("recusado", mg), mgt), "recusado");
+  // Aceitou Meta e Google; entra o TikTok: volta a perguntar-se.
+  assert.equal(lerConsentimento(valorConsentimento("aceito", mg), mgt), null);
+  // Aceitou os três; o Diogo desliga um: continua aceite para os que ficam.
+  assert.equal(lerConsentimento(valorConsentimento("aceito", mgt), mg), "aceito");
+  // Escolha da versão 1 (antes desta mudança) já não vale.
+  assert.equal(lerConsentimento("1:aceito", mg), null);
+  assert.equal(lerConsentimento("1:recusado", mg), null);
+  assert.equal(lerConsentimento("2:aceito:meta;x", mg), null);
+  assert.equal(lerConsentimento(undefined, mg), null);
+  assert.equal(lerConsentimento("2:aceito:tiktok,meta,google,meta", mgt), "aceito", "duplicados e ordem");
+  assert.equal(lerConsentimento("2:aceito:", mg), null, "lista vazia");
+  // O banner mostrou Meta e Google; entretanto ligou-se o TikTok: só se guardam os mostrados.
+  assert.equal(valorConsentimento("aceito", mgt, "meta,google"), "2:aceito:google,meta");
+  assert.equal(lerConsentimento(valorConsentimento("aceito", mgt, "meta,google"), mgt), null);
 });
 
 test("a CSP só se abre para os pixels configurados", () => {
