@@ -130,8 +130,8 @@ do $$ begin
 end $$;
 rollback;
 
--- R5. Quem tem morada num país que fechou continua a poder corrigir a rua, mesmo que o
--- formulário envie o país (igual) no PATCH.
+-- R5. Quem tem morada num país que fechou continua a poder corrigir a rua. Desde
+-- 20261220025100 o país não vai no pedido (o piloto já não o muda; corrigir-morada não o envia).
 begin;
 insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000c1');
 insert into public.profiles (id, nome, apelido, data_nascimento, nome_publico)
@@ -141,9 +141,14 @@ insert into public.addresses (user_id, rua, numero, codigo_postal, localidade, r
 update public.countries set estado = 'fechado' where zone_id = 'lusofonia';
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
 do $$ begin
-  assert not pg_temp.fails($q$update public.addresses set rua = 'Rua B', pais = 'BR'
+  assert not pg_temp.fails($q$update public.addresses set rua = 'Rua B'
     where user_id = '00000000-0000-0000-0000-0000000000c1'$q$),
     'morada num país fechado ficou impossível de corrigir';
+  begin
+    update public.addresses set pais = 'BR' where user_id = '00000000-0000-0000-0000-0000000000c1';
+    raise exception 'o piloto ainda consegue escrever o país da morada';
+  exception when insufficient_privilege then null;  -- 42501: sem permissão (não outra falha)
+  end;
 end $$;
 reset role;
 rollback;
