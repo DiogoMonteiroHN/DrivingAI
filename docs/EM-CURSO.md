@@ -24,7 +24,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 3.10 "O que correu bem" no resumo — ramo `passo/3.10-correu-bem` (PR #77) — 20/12/2026
 - 3.12 Duelo, parte em pista — à espera das frases `duel.*` no `main` (site, 3.14 e 3.6 já no `main`: #232, #239, #240) — 20/12/2026
 - 3.5 Equipa virtual completa e spotter — ramos `passo/3.5-equipa-virtual` (parte 1), `passo/3.5-spotter` (parte 2), `passo/3.5-resto` (parte 3) — 20/12/2026 (sessão aberta pela "Tarefas para a Conta B"; plano em `docs/ESTADO.md`; migrações reservadas 20261220015000–20261220015900, só se forem precisas)
-- Correções beta e plano (data da beta sempre em O meu plano e aviso a quem paga o Pro e está na beta; menu do perfil com o plano real; línguas pedidas sem contar a beta como paga; ligação pública para a inscrição na beta) — ramo `passo/correcoes-beta-plano` — 21/12/2026 (sessão "3.3 debrief, 3.4 programas"; migrações `20261220017000`–`20261220017900`)
+- Correções beta e plano (data da beta sempre em O meu plano e aviso a quem paga o Pro e está na beta; menu do perfil com o plano real; línguas pedidas sem contar a beta como paga; ligação pública para a inscrição na beta) — ramo `passo/correcoes-beta-plano` — 21/12/2026 (sessão "3.3 debrief, 3.4 programas"; migrações `20261220018000`–`20261220018900`)
 - 2.8 Validar setups pelas regras (só os novos; os antigos ficam "por verificar") — ramo `passo/2.8-setups-regras` — 21/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; migração `20261220017000`; mexe em `public_setups`, `web/src/app/[lang]/biblioteca/`)
 
 ## Conta B (línguas, vozes, marketing)
