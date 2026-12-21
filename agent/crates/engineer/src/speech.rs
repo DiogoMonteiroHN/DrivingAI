@@ -45,7 +45,11 @@ pub fn pieces(text: &str) -> Option<Vec<String>> {
         vec![id.to_string()]
     } else if let Some(&(_, id)) = PLAN.iter().find(|(t, _)| *t == text) {
         vec![id.to_string()]
-    } else if let Some(&(_, id)) = crate::spotter::PHRASES.iter().find(|(t, _)| *t == text) {
+    } else if let Some(&(_, id)) = crate::spotter::PHRASES
+        .iter()
+        .chain(crate::steward::PHRASES.iter())
+        .find(|(t, _)| *t == text)
+    {
         vec![id.to_string()]
     } else if let Some(f) = fatigue(text) {
         f
@@ -170,6 +174,7 @@ pub fn in_catalog(id: &str) -> bool {
     ) || FIXED.iter().any(|(_, f)| *f == id)
         || PLAN.iter().any(|(_, f)| *f == id)
         || crate::spotter::PHRASES.iter().any(|(_, f)| *f == id)
+        || crate::steward::PHRASES.iter().any(|(_, f)| *f == id)
     {
         return true;
     }

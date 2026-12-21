@@ -14,6 +14,7 @@ pub mod ptt;
 pub mod race_follow;
 pub mod speech;
 pub mod spotter;
+pub mod steward;
 pub mod summary;
 pub mod team;
 #[cfg(test)]
