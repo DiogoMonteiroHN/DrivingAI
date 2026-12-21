@@ -132,6 +132,9 @@ pub struct Pipeline {
     cortar_conversa: bool,
     /// Último setup do carro do piloto (pacote Car Setups).
     setup: Option<drivingai_telemetry_f1::CarSetup>,
+    /// Estado e danos do carro do piloto (pacotes 7 e 10 do F1 25), os mais recentes.
+    car_status: Option<drivingai_telemetry_f1::CarStatus>,
+    car_damage: Option<drivingai_telemetry_f1::CarDamage>,
     /// O piloto está em ritmo (PLANO §4.19): não se interrompe com conselhos pequenos.
     em_ritmo: bool,
     /// Plano de corrida pronto para a voz da conversa.
@@ -320,6 +323,8 @@ impl Pipeline {
             plano_a_falar: false,
             cortar_conversa: false,
             setup: None,
+            car_status: None,
+            car_damage: None,
             em_ritmo: false,
             briefing: Vec::new(),
             repetir_conversa: None,
@@ -579,6 +584,17 @@ impl Pipeline {
                     && c.cars[i].is_set()
                 {
                     self.setup = Some(c.cars[i]);
+                }
+            }
+            // Só o carro do piloto (os outros não interessam aos especialistas dele).
+            Packet::CarStatus(c) => {
+                if let Some(i) = c.header.player_index() {
+                    self.car_status = Some(c.cars[i]);
+                }
+            }
+            Packet::CarDamage(c) => {
+                if let Some(i) = c.header.player_index() {
+                    self.car_damage = Some(c.cars[i]);
                 }
             }
             Packet::CarTelemetry(t) => {
@@ -1297,6 +1313,8 @@ impl Pipeline {
         self.corrida = drivingai_engineer::RaceNow::default();
         self.seguir_plano = drivingai_engineer::RaceFollow::new();
         self.setup = None;
+        self.car_status = None;
+        self.car_damage = None;
         self.em_ritmo = false;
         self.path.clear();
         // A pista e o estado do carro voltam a ler-se da sessão nova.
@@ -1464,6 +1482,17 @@ impl Pipeline {
     }
 
     /// O instante atual para o ecrã ao vivo.
+    /// Estado do carro do piloto (pacote Car Status do F1 25), se já chegou nesta sessão.
+    pub fn car_status(&self) -> Option<&drivingai_telemetry_f1::CarStatus> {
+        self.car_status.as_ref()
+    }
+
+    /// Danos e desgaste do carro do piloto (pacote Car Damage do F1 25), se já chegou nesta
+    /// sessão.
+    pub fn car_damage(&self) -> Option<&drivingai_telemetry_f1::CarDamage> {
+        self.car_damage.as_ref()
+    }
+
     pub fn snapshot(&self) -> LiveSnapshot {
         let samples = self.tracker.current_samples();
         let last = samples.last().copied().unwrap_or_default();
