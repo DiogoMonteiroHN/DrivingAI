@@ -1117,7 +1117,7 @@
       ],
       "ficaTitulo": "O que fica, e por quê",
       "fica": [
-        "As faturas das assinaturas e os dados que constam nelas (nome, endereço de cobrança, CPF/CNPJ ou número fiscal) ficam no Stripe, nosso provedor de pagamentos, porque a lei nos obriga a guardar as faturas. [PRAZO A CONFIRMAR com o contador]",
+        "As faturas das assinaturas e os dados que constam nelas (nome, endereço de cobrança, CPF/CNPJ ou número fiscal) ficam no Stripe, nosso provedor de pagamentos, porque a lei nos obriga a guardar as faturas. Os cartões salvos são removidos do Stripe. [PRAZO A CONFIRMAR com o contador]",
         "Os relatórios de erro que o app tenha enviado ficam sem vínculo com a sua conta e são excluídos após 90 dias.",
         "O áudio das respostas do engenheiro, que não tem nenhuma identificação sua."
       ],

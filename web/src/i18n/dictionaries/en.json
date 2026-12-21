@@ -1117,7 +1117,7 @@
       ],
       "ficaTitulo": "What we keep, and why",
       "fica": [
-        "Subscription invoices and the details on them (name, billing address, tax number) stay with Stripe, our payment provider, because the law requires us to keep invoices. [PERIOD TO BE CONFIRMED with the accountant]",
+        "Subscription invoices and the details on them (name, billing address, tax number) stay with Stripe, our payment provider, because the law requires us to keep invoices. Saved cards are removed from Stripe. [PERIOD TO BE CONFIRMED with the accountant]",
         "Error reports sent by the app are unlinked from your account and deleted after 90 days.",
         "The audio of the engineer's replies, which carries no identification of you."
       ],

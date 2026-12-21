@@ -6,7 +6,9 @@ const AGORA = 1_800_000_000_000;
 
 test("sessão recente: o método mais recente do amr, até 15 minutos", () => {
   assert.ok(sessaoRecente([{ method: "otp", timestamp: AGORA / 1000 - 60 }], AGORA));
-  assert.ok(sessaoRecente([{ method: "otp", timestamp: 1 }, { method: "totp", timestamp: AGORA / 1000 - 60 }], AGORA));
+  assert.ok(!sessaoRecente([{ method: "otp", timestamp: 1 }, { method: "totp", timestamp: AGORA / 1000 - 60 }], AGORA),
+    "um 2FA inscrito agora numa sessão antiga não conta como entrada");
+  assert.ok(sessaoRecente([{ method: "totp", timestamp: 1 }, { method: "magiclink", timestamp: AGORA / 1000 - 60 }], AGORA));
   assert.ok(!sessaoRecente([{ method: "otp", timestamp: (AGORA - SESSAO_RECENTE_MS) / 1000 - 1 }], AGORA));
   assert.ok(!sessaoRecente([{ method: "otp", timestamp: AGORA / 1000 + 3600 }], AGORA), "no futuro não conta");
   assert.ok(!sessaoRecente(undefined, AGORA));

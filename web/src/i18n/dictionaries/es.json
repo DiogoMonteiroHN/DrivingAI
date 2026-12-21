@@ -1117,7 +1117,7 @@
       ],
       "ficaTitulo": "Qué se queda, y por qué",
       "fica": [
-        "Las facturas de las suscripciones y los datos que figuran en ellas (nombre, dirección de facturación, NIF) se quedan en Stripe, nuestro proveedor de pagos, porque la ley nos obliga a conservar las facturas. [PLAZO POR CONFIRMAR con el contable]",
+        "Las facturas de las suscripciones y los datos que figuran en ellas (nombre, dirección de facturación, NIF) se quedan en Stripe, nuestro proveedor de pagos, porque la ley nos obliga a conservar las facturas. Las tarjetas guardadas se retiran de Stripe. [PLAZO POR CONFIRMAR con el contable]",
         "Los informes de error que haya enviado la app se quedan sin relación con tu cuenta y se eliminan a los 90 días.",
         "El audio de las respuestas del ingeniero, que no lleva ninguna identificación tuya."
       ],

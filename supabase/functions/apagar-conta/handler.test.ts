@@ -25,6 +25,9 @@ type Opcoes = {
   storageNaoApaga: boolean;
   stripeFalhaCancelar: boolean;
   porPagina: number;
+  cartoes: string[];
+  /** O DELETE devolve 400 porque outro pedido já a cancelou (duplo clique). */
+  jaCanceladaPorOutro: boolean;
   auth: "ok" | "nao_existe";
   allow: boolean;
 };
@@ -32,11 +35,12 @@ type Opcoes = {
 function simulado(o: Partial<Opcoes> = {}) {
   const op: Opcoes = {
     nome: "ana_apaga", cliente: null, guardada: null, subs: [], abertas: [], configurado: true, ficheiros: [],
-    storageFalhaEm: 0, storageNaoApaga: false, stripeFalhaCancelar: false, porPagina: 100, auth: "ok", allow: true, ...o,
+    storageFalhaEm: 0, storageNaoApaga: false, stripeFalhaCancelar: false, porPagina: 100, auth: "ok", allow: true, cartoes: [], jaCanceladaPorOutro: false, ...o,
   };
   const estado = {
     subs: op.subs.map((s) => ({ ...s })),
     abertas: [...op.abertas],
+    cartoes: [...op.cartoes],
     ficheiros: op.ficheiros.map((f) => ({ ...f })),
     ordem: [] as string[],
     pedidosStripe: [] as string[],
@@ -75,8 +79,21 @@ function simulado(o: Partial<Opcoes> = {}) {
         estado.abertas = estado.abertas.filter((x) => x !== id);
         return { status: 200, json: { id, status: "expired" } };
       }
+      if (metodo === "GET" && u.pathname === "/v1/payment_methods") {
+        assert.equal(u.searchParams.get("customer"), op.cliente);
+        return { status: 200, json: { data: estado.cartoes.map((id) => ({ id })), has_more: false } };
+      }
+      if (metodo === "POST" && /^\/v1\/payment_methods\/[^/]+\/detach$/.test(u.pathname)) {
+        const id = decodeURIComponent(u.pathname.split("/")[3]);
+        estado.cartoes = estado.cartoes.filter((x) => x !== id);
+        return { status: 200, json: { id } };
+      }
       if (metodo === "DELETE" && u.pathname.startsWith("/v1/subscriptions/")) {
         if (op.stripeFalhaCancelar) return { status: 500, json: null };
+        if (op.jaCanceladaPorOutro) {
+          for (const x of estado.subs) x.status = "canceled";
+          return { status: 400, json: { error: { code: "resource_missing" } } };
+        }
         assert.equal(u.searchParams.get("prorate"), "false", "sem acerto proporcional (nada de crédito/reembolso)");
         assert.equal(u.searchParams.get("invoice_now"), "false", "sem fatura final");
         const s = estado.subs.find((x) => x.id === decodeURIComponent(u.pathname.split("/").pop()!));
@@ -119,7 +136,8 @@ const muitos = (n: number, bucket: "laps" | "clips", dono = ID) =>
 
 test("sessão recente: amr do JWT, 15 minutos", () => {
   assert.equal(entrouEm(null), null);
-  assert.equal(entrouEm([{ method: "otp", timestamp: 10 }, { method: "totp", timestamp: 20 }]), 20_000);
+  assert.equal(entrouEm([{ method: "otp", timestamp: 10 }, { method: "totp", timestamp: 20 }]), 10_000, "o totp não é uma entrada");
+  assert.equal(entrouEm([{ method: "otp", timestamp: 10 }, { method: "magiclink", timestamp: 20 }]), 20_000);
   assert.ok(sessaoRecente(recente, AGORA));
   const velho = [{ method: "otp", timestamp: Math.floor((AGORA - SESSAO_RECENTE_MS) / 1000) - 1 }];
   assert.ok(!sessaoRecente(velho, AGORA));
@@ -147,6 +165,9 @@ test("recusas antes de mexer em seja o que for", async () => {
     [eu({ tem2fa: true, aal: "aal1" }), { confirmacao: "ana_apaga" }, {}, 403, "dois_passos"],
     [eu({ amr: [{ method: "otp", timestamp: Math.floor(AGORA / 1000) - 3600 }] }), { confirmacao: "ana_apaga" }, {}, 403, "reentrar"],
     [eu({ amr: undefined }), { confirmacao: "ana_apaga" }, {}, 403, "reentrar"],
+    // Sessão antiga + 2FA inscrito agora (sessão roubada): o totp não é uma entrada.
+    [eu({ tem2fa: true, aal: "aal2", amr: [{ method: "otp", timestamp: Math.floor(AGORA / 1000) - 3 * 86400 }, { method: "totp", timestamp: Math.floor(AGORA / 1000) - 10 }] }),
+      { confirmacao: "ana_apaga" }, {}, 403, "reentrar"],
     [eu(), { confirmacao: "outro_nome" }, {}, 400, "confirmacao"],
   ];
   for (const [u, corpo, o, status, erro] of casos) {
@@ -174,6 +195,7 @@ test("caminho completo: cancela já, fecha pagamentos abertos, apaga ficheiros a
       { id: "sub_DeOutro", customer: "cus_B2", status: "active" },
     ],
     abertas: ["cs_test_aberta1"],
+    cartoes: ["pm_Cartao1", "pm_Cartao2"],
     ficheiros: [...muitos(1200, "laps"), ...muitos(30, "clips"), ...muitos(5, "laps", OUTRO)],
   });
   const res = await handle(eu(), { confirmacao: "ANA_APAGA", user_id: OUTRO }, deps);
@@ -184,6 +206,7 @@ test("caminho completo: cancela já, fecha pagamentos abertos, apaga ficheiros a
   assert.equal(estado.pedidosStripe.filter((p) => p.startsWith("DELETE")).length, 2, "a já cancelada não se volta a cancelar");
   assert.ok(!estado.pedidosStripe.some((p) => /refund|credit_note|customers\/cus_[^/?]+$/.test(p)), "nada de reembolsos nem apagar o cliente");
   assert.deepEqual(estado.abertas, []);
+  assert.deepEqual(estado.cartoes, [], "os cartões saem do cliente do Stripe");
   assert.deepEqual(estado.ficheiros.map((f) => f.nome.slice(0, 36)), Array(5).fill(OUTRO), "só ficam os do outro");
   assert.ok(estado.chamadasStorage >= 3, "aos bocados (500 de cada vez)");
   // Ordem: Stripe → preparar → Storage → Auth.
@@ -275,4 +298,27 @@ test("já apagado no Auth (pedido repetido) e conta sem perfil", async () => {
   const semPerfil = simulado({ nome: null });
   assert.equal((await handle(eu(), { confirmacao: "ana_apaga" }, semPerfil.deps)).corpo.erro, "confirmacao");
   assert.equal((await handle(eu(), { confirmacao: "Apagar" }, semPerfil.deps)).status, 200);
+});
+
+test("duplo clique: o outro pedido já cancelou, este segue", async () => {
+  const { deps, estado } = simulado({ cliente: "cus_A1", subs: [{ id: "sub_A1", customer: "cus_A1", status: "active" }], jaCanceladaPorOutro: true });
+  assert.equal((await handle(eu(), { confirmacao: "ana_apaga" }, deps)).status, 200);
+  assert.ok(estado.apagado);
+});
+
+test("depois do Stripe, uma falha diz 'ficou a meio'; um envio da app durante o apagamento também se apaga", async () => {
+  const a = simulado({ cliente: "cus_A1", subs: [{ id: "sub_A1", customer: "cus_A1", status: "active" }] });
+  a.deps.preparar = async () => { throw new Error("rpc"); };
+  const r = await handle(eu(), { confirmacao: "ana_apaga" }, a.deps);
+  assert.equal(r.corpo.erro, "ficheiros");
+  assert.ok(!a.estado.apagado);
+  // A app envia uma volta já depois da última passagem e antes do Auth.
+  const b = simulado({ ficheiros: muitos(2, "laps") });
+  const auth = b.deps.apagarUtilizador;
+  b.deps.apagarUtilizador = async (id) => {
+    b.estado.ficheiros.push({ bucket: "laps", nome: `${ID}/s/tardio.zst` });
+    return auth(id);
+  };
+  assert.equal((await handle(eu(), { confirmacao: "ana_apaga" }, b.deps)).status, 200);
+  assert.deepEqual(b.estado.ficheiros, []);
 });

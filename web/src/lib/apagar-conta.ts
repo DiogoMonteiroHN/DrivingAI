@@ -16,11 +16,15 @@ export function corpoJwt(token: string | null | undefined): Record<string, unkno
   }
 }
 
-/** Entrou há pouco (o método mais recente do `amr`; datas no futuro não contam). */
+/** Os mesmos da função: só entradas contam (o `totp` não). */
+const METODOS_ENTRADA = new Set(["otp", "magiclink", "password", "oauth", "email/signup", "sso/saml", "invite", "recovery"]);
+
+/** Entrou há pouco (o método de entrada mais recente do `amr`; datas no futuro não contam). */
 export function sessaoRecente(amr: unknown, agora: number): boolean {
   if (!Array.isArray(amr)) return false;
   let t = 0;
   for (const x of amr) {
+    if (!METODOS_ENTRADA.has(String((x as Record<string, unknown> | null)?.method))) continue;
     const v = (x as Record<string, unknown> | null)?.timestamp;
     if (typeof v === "number" && Number.isFinite(v)) t = Math.max(t, v * 1000);
   }

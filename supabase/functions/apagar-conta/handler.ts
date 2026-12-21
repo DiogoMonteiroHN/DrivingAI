@@ -53,14 +53,20 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SUB = /^sub_[A-Za-z0-9]{1,250}$/;
 const CUS = /^cus_[A-Za-z0-9]{1,250}$/;
 const CS = /^cs_[A-Za-z0-9_]{1,250}$/;
+const PM = /^(pm|card|src)_[A-Za-z0-9_]{1,250}$/;
 const LOTE = 500;
 const MAX_VOLTAS = 200;
 
-/** A última vez que entrou (o mais recente dos métodos do `amr`), em ms; null se não se sabe. */
+/** Métodos do `amr` que são uma ENTRADA (o primeiro passo). O `totp` não conta: quem roubou
+ *  uma sessão antiga podia inscrever um 2FA seu e parecer que acabou de entrar. */
+export const METODOS_ENTRADA = new Set(["otp", "magiclink", "password", "oauth", "email/signup", "sso/saml", "invite", "recovery"]);
+
+/** A última vez que entrou (o método de entrada mais recente do `amr`), em ms; null se não se sabe. */
 export function entrouEm(amr: unknown): number | null {
   if (!Array.isArray(amr)) return null;
   let max: number | null = null;
   for (const x of amr) {
+    if (!METODOS_ENTRADA.has(String((x as Record<string, unknown> | null)?.method))) continue;
     const t = (x as Record<string, unknown> | null)?.timestamp;
     if (typeof t === "number" && Number.isFinite(t) && t > 0) max = Math.max(max ?? 0, t * 1000);
   }
@@ -138,7 +144,22 @@ async function cancelarStripe(cliente: string | null, guardada: string | null, d
     const st = String((c.json as Record<string, unknown> | null)?.status ?? "");
     if (c.status === 200 && (st === "canceled" || st === "incomplete_expired")) continue;
     if (c.status === 404) continue; // já não existe
+    // Outro pedido ao mesmo tempo (duplo clique) pode tê-la cancelado: confirma-se.
+    const v = await deps.stripe("GET", `/v1/subscriptions/${encodeURIComponent(id)}`);
+    const vs = String((v.json as Record<string, unknown> | null)?.status ?? "");
+    if (v.status === 200 && !EM_CURSO.has(vs)) continue;
     return false;
+  }
+  // Os cartões guardados desligam-se do cliente (as faturas não precisam deles).
+  if (cliente) {
+    const pm = lista(await deps.stripe("GET", `/v1/payment_methods?${form({ customer: cliente, limit: 100 })}`));
+    if (!pm) return false;
+    for (const x of pm.data) {
+      if (typeof x.id !== "string" || !PM.test(x.id)) continue;
+      const d = await deps.stripe("POST", `/v1/payment_methods/${encodeURIComponent(x.id)}/detach`, "");
+      // 400: já não estava ligado ao cliente.
+      if (d.status !== 200 && d.status !== 400) return false;
+    }
   }
   return true;
 }
@@ -186,13 +207,22 @@ export async function handle(user: Utilizador | null, body: unknown, deps: Deps)
     if (!(await cancelarStripe(cliente, guardada, deps))) return r(502, { ok: false, erro: "stripe" });
   }
 
-  // 3. Equipas, avisos e lista de espera.
-  await deps.preparar(user.id);
-
-  // 4. Ficheiros.
-  if (!(await apagarFicheiros(user.id, deps))) return r(502, { ok: false, erro: "ficheiros" });
-
-  // 5. Auth (e tudo o que está ligado em cascata).
-  await deps.apagarUtilizador(user.id);
+  // 3–5. Depois do Stripe, qualquer falha diz "ficou a meio" (a subscrição já foi cancelada).
+  try {
+    // 3. Equipas, avisos e lista de espera.
+    await deps.preparar(user.id);
+    // 4. Ficheiros.
+    if (!(await apagarFicheiros(user.id, deps))) return r(502, { ok: false, erro: "ficheiros" });
+    // 5. Auth (e tudo o que está ligado em cascata).
+    await deps.apagarUtilizador(user.id);
+  } catch (e) {
+    if (e instanceof Error && e.message === "ficheiro fora da pasta") throw e;
+    return r(500, { ok: false, erro: "ficheiros" });
+  }
+  // Um envio da app entre a última passagem e o Auth deixaria um ficheiro sem dono (o
+  // utilizador já não pode repetir): mais uma passagem. Se falhar, a conta já foi apagada.
+  if (!(await apagarFicheiros(user.id, deps).catch(() => false))) {
+    console.error("apagar-conta: ficheiros por apagar depois do Auth");
+  }
   return r(200, { ok: true });
 }

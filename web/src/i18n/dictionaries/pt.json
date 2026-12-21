@@ -1117,7 +1117,7 @@
       ],
       "ficaTitulo": "O que fica, e porquê",
       "fica": [
-        "As faturas das subscrições e os dados que nelas constam (nome, morada de faturação, número de contribuinte) ficam no Stripe, o nosso prestador de pagamentos, porque a lei nos obriga a guardar as faturas. [PRAZO A CONFIRMAR com o contabilista]",
+        "As faturas das subscrições e os dados que nelas constam (nome, morada de faturação, número de contribuinte) ficam no Stripe, o nosso prestador de pagamentos, porque a lei nos obriga a guardar as faturas. Os cartões guardados são retirados do Stripe. [PRAZO A CONFIRMAR com o contabilista]",
         "Os relatórios de erro que a app tenha enviado ficam sem ligação à tua conta e apagam-se aos 90 dias.",
         "O som das respostas do engenheiro, que não tem qualquer identificação tua."
       ],

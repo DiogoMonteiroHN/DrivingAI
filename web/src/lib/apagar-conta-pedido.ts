@@ -21,7 +21,9 @@ export async function chamarApagarConta(confirmacao: string): Promise<RespostaAp
       cache: "no-store",
     });
     return { status: r.status, corpo: (await r.json().catch(() => null)) as Record<string, unknown> | null };
-  } catch {
+  } catch (e) {
+    // Cortado por tempo: a função pode ter ficado a meio (repete-se do que falta).
+    if (e instanceof Error && e.name === "TimeoutError") return { status: 504, corpo: { erro: "ficheiros" } };
     return { status: 503, corpo: null };
   }
 }

@@ -17,7 +17,8 @@ const CHAVE = chaveTeste(Deno.env.get("STRIPE_SECRET_KEY"));
 const SEM_SESSAO = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = URL_ && SERVICE ? createClient(URL_, SERVICE, SEM_SESSAO) : null;
 
-// Limite por instância (as funções reiniciam): 5 tentativas por hora por conta.
+// Limite por instância (as funções reiniciam): 10 tentativas por hora por conta (contas com
+// muitos ficheiros podem precisar de repetir).
 const pedidos = new Map<string, number[]>();
 function permitir(id: string): boolean {
   const agora = Date.now();
@@ -25,7 +26,7 @@ function permitir(id: string): boolean {
   const t = (pedidos.get(id) ?? []).filter((x) => agora - x < 3_600_000);
   t.push(agora);
   pedidos.set(id, t);
-  return t.length <= 5;
+  return t.length <= 10;
 }
 
 const json = (status: number, body: unknown) =>
