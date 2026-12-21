@@ -26,6 +26,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 1.14 Clips dos melhores momentos (720p) — parte 1, captura e anel: ramo `passo/1.14-clips-captura`; depois `passo/1.14-clips-momentos` e `passo/1.14-clips-cloud` — 21/12/2026 (sessão do 1.14; migrações `20261220020000`–`20261220020900`)
 - 3.11 cansaço e concentração: saídas de pista e voltas invalidadas por bloco de voltas no sinal de cansaço — ramo `passo/3.11-saidas-pista` — 21/12/2026 (sessão A9; só frases gravadas; sem migrações; mexe em `engineer/src/fatigue.rs` e `pipeline`)
 - 4.10 resto: publicar avaliações no site (com revisão do Super Admin e Política de Privacidade) e o pedido aos 30 dias na janela da app — ramo `passo/4.10-app-publicar` — 21/12/2026 (sessão "3.3 debrief, 3.4 programas"; migrações `20261220027000`–`20261220027900`)
+- 4.8 campeonatos e classificações por região/distrito (lista oficial de regiões; sem dados pessoais; regiões com poucos pilotos não aparecem) — ramo `passo/4.8-regiao` — 21/12/2026 (pedido da coordenadora; migrações `20261220028000`–`20261220028900`; mexe em funções da `009100` e em `web/src/app/[lang]/{conta,admin}/campeonatos/`)
 
 ## Conta B (línguas, vozes, marketing)
 
