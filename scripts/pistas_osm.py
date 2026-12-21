@@ -48,12 +48,20 @@ FONTE = "https://www.openstreetmap.org/copyright"
 # testes (supabase/tests). `osm`: None até alguém escolher os ids no mapa ("em preparação").
 # Nomes e ids do jogo: web/src/lib/pistas.ts.
 PISTAS: dict[int, dict] = {
+    # 5: em preparação — a relação "Circuit de Monaco" (148194) no OSM tem 11 vias que não ligam
+    # ao resto do traçado (verificado a 21/12 com a recolha do PC do Diogo).
     5: {"nome": "Monaco", "procurar": "Circuit de Monaco", "osm": None},
-    10: {"nome": "Spa", "procurar": "Spa-Francorchamps", "osm": None},
-    7: {"nome": "Silverstone", "procurar": "Silverstone", "osm": None},
-    11: {"nome": "Monza", "procurar": "Monza", "osm": None},
-    6: {"nome": "Montreal", "procurar": "Gilles Villeneuve", "osm": None},
-    12: {"nome": "Singapore", "procurar": "Marina Bay", "osm": None},
+    # 10: relação "Circuit de Spa Francorchamps" (type=circuit), 21/12 (recolha no PC do Diogo).
+    10: {"nome": "Spa", "procurar": "Spa-Francorchamps", "osm": {"tipo": "relation", "ids": [284560]}},
+    # 7: as vias da relação "Silverstone Grand Prix" (51160), sem repetidas (a relação lista cada
+    # via duas vezes) e sem o pit lane, 21/12.
+    7: {"nome": "Silverstone", "procurar": "Silverstone", "osm": {"tipo": "way", "ids": [169800225, 169848882, 1588401720, 169800224, 169800222, 169618242, 169618240, 169618241, 169618245, 169609611, 169730588, 3571477, 169730585, 169730587, 169733768, 169730586, 430075118, 169733766, 169733769, 169733770, 169848880, 169848884, 169848881, 55224168, 55224167, 169854842, 169800226, 169800223]}},
+    # 11: relação "Autodromo Nazionale di Monza" (type=circuit), 21/12.
+    11: {"nome": "Monza", "procurar": "Monza", "osm": {"tipo": "relation", "ids": [284565]}},
+    # 6: a via "Circuit Gilles-Villeneuve" (papel main_track na relação 284595), 21/12.
+    6: {"nome": "Montreal", "procurar": "Gilles Villeneuve", "osm": {"tipo": "way", "ids": [136717490]}},
+    # 12: relação "Marina Bay Street Circuit" (type=circuit), 21/12.
+    12: {"nome": "Singapore", "procurar": "Marina Bay", "osm": {"tipo": "relation", "ids": [421263]}},
     # 9: as duas vias "Hungaroring" (highway=raceway, 2 faixas, wikidata Q171356), escolhidas a 21/12
     # pelo Diogo a partir de `procurar` (o pit lane "Bokszutca" e as pistas de karting ficam de fora).
     9: {"nome": "Hungaroring", "procurar": "Hungaroring", "osm": {"tipo": "way", "ids": [231328650, 1333262244]}},
