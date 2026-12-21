@@ -45,6 +45,8 @@ pub fn pieces(text: &str) -> Option<Vec<String>> {
         vec![id.to_string()]
     } else if let Some(&(_, id)) = PLAN.iter().find(|(t, _)| *t == text) {
         vec![id.to_string()]
+    } else if let Some(&(_, id)) = crate::spotter::PHRASES.iter().find(|(t, _)| *t == text) {
+        vec![id.to_string()]
     } else if let Some(f) = fatigue(text) {
         f
     } else if let Some(r) = rain_in(text) {
@@ -167,6 +169,7 @@ pub fn in_catalog(id: &str) -> bool {
             | "duel.mate_gains"
     ) || FIXED.iter().any(|(_, f)| *f == id)
         || PLAN.iter().any(|(_, f)| *f == id)
+        || crate::spotter::PHRASES.iter().any(|(_, f)| *f == id)
     {
         return true;
     }
