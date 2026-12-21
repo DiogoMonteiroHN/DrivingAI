@@ -82,8 +82,8 @@ test("estado: feito na primeira sessão que cumpriu; os não medidos ficam por a
 });
 
 /** Volta que conta com consumo medido. */
-const c = (numero: number, tempo_ms: number, kg: number | null, pct: number | null): VoltaPrograma => ({
-  ...v(numero, tempo_ms), combustivel_kg: kg, desgaste_pct: pct,
+const c = (numero: number, tempo_ms: number, kg: number | null, pct: number | null, composto: number | null = 17): VoltaPrograma => ({
+  ...v(numero, tempo_ms), combustivel_kg: kg, desgaste_pct: pct, composto,
 });
 
 test("pneus e combustível: 5 seguidas a poupar face às outras da sessão, sem perder mais de 1 s", () => {
@@ -131,6 +131,26 @@ test("pneus e combustível: o que não conta", () => {
   assert.equal(avaliar("pneus", sessao([...base, ...absurdo])), null);
   // Base a gastar 0: sem percentagem.
   assert.equal(avaliar("pneus", sessao([...[10, 11, 12].map((n) => c(n, 90_000, 0, 0)), ...stint(90_000, 0)])), null);
+});
+
+test("pneus e combustível: só compara voltas com o mesmo composto", () => {
+  // Corrida a duas fases: macios (3 %) e depois duros (1,5 %), mais leves e mais rápidos.
+  const macios = [1, 2, 3, 4, 5].map((n) => c(n, 91_500, 1.6, 3.0, 16));
+  const duros = [8, 9, 10, 11, 12].map((n) => c(n, 91_000, 1.6, 1.5, 18));
+  assert.equal(avaliar("pneus", sessao([...macios, ...duros])), null);
+  // Sem composto (app antiga) também não conta.
+  const sem = [1, 2, 3].map((n) => c(n, 90_000, 2.0, 2.0, null));
+  const stint = [5, 6, 7, 8, 9].map((n) => c(n, 90_000, 1.5, 2.0, null));
+  assert.equal(avaliar("pneus", sessao([...sem, ...stint])), null);
+  // Stint com composto misturado: não conta; base com outros compostos não entra.
+  const base = [10, 11, 12].map((n) => c(n, 90_000, 2.0, 2.0, 17));
+  const misto = [4, 5, 6, 7, 8].map((n) => c(n, 90_000, 1.5, 2.0, n === 6 ? 16 : 17));
+  assert.equal(avaliar("pneus", sessao([...base, ...misto])), null);
+  const outros = [20, 21, 22].map((n) => c(n, 90_000, 3.0, 2.0, 16));
+  const bom = [4, 5, 6, 7, 8].map((n) => c(n, 90_000, 1.9, 2.0, 17));
+  assert.deepEqual(avaliar("pneus", sessao([...base, ...outros, ...bom])), {
+    tipo: "poupanca", de: 4, ate: 8, combustivelPct: 5, desgastePct: null, perdaMs: 0,
+  });
 });
 
 test("pneus e combustível: medido, mas não se sugere em pista (só na página)", () => {

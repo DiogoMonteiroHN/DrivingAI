@@ -1772,8 +1772,16 @@ fn closed_laps_carry_fuel_used_and_tyre_wear() {
         last = t + u32::from(n);
     }
     p.flush_closed_laps();
-    let c: Vec<(u8, Option<f32>, Option<f32>)> = p
-        .take_closed_laps()
+    let fechadas = p.take_closed_laps();
+    // O composto vai com o consumo (volta 1, sem medida: sem composto).
+    assert_eq!(
+        fechadas
+            .iter()
+            .map(|c| c.consumo.composto)
+            .collect::<Vec<_>>(),
+        vec![None, Some(17), Some(17), Some(17)]
+    );
+    let c: Vec<(u8, Option<f32>, Option<f32>)> = fechadas
         .iter()
         .map(|c| {
             (

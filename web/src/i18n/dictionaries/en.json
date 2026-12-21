@@ -601,7 +601,7 @@
         },
         "pneus": {
           "nome": "Tyre and fuel management",
-          "objetivo": "5 valid laps in a row using at least 5% less fuel or 10% less tyre wear per lap than your other valid laps in the session (at least 3), without losing more than 1 s a lap.",
+          "objetivo": "5 valid laps in a row using at least 5% less fuel or 10% less tyre wear per lap than your other valid laps in the session on the same tyre compound (at least 3), without losing more than 1 s a lap.",
           "aprende": "How much fuel and tyre life you can save without losing pace."
         },
         "setupAB": {

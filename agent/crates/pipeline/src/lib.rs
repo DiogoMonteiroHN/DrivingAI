@@ -247,6 +247,9 @@ pub struct ClosedLap {
 pub struct Consumo {
     pub combustivel_kg: Option<f32>,
     pub desgaste_pct: Option<f32>,
+    /// Composto visual dos pneus no fim da volta (só com combustível ou desgaste medidos),
+    /// para o site só comparar voltas com os mesmos pneus.
+    pub composto: Option<u8>,
 }
 
 /// Limites plausíveis do consumo de uma volta (os mesmos da tabela `lap_consumo`).
@@ -1054,10 +1057,13 @@ impl Pipeline {
             (Some(w0), Some(w1)) if mesmo_jogo => Some(w1 - w0),
             _ => None,
         };
+        let combustivel_kg =
+            Some(kg).filter(|k| k.is_finite() && (0.0..=MAX_COMBUSTIVEL_KG).contains(k));
+        let desgaste_pct = pct.filter(|w| w.is_finite() && (0.0..=MAX_DESGASTE_PCT).contains(w));
         Consumo {
-            combustivel_kg: Some(kg)
-                .filter(|k| k.is_finite() && (0.0..=MAX_COMBUSTIVEL_KG).contains(k)),
-            desgaste_pct: pct.filter(|w| w.is_finite() && (0.0..=MAX_DESGASTE_PCT).contains(w)),
+            combustivel_kg,
+            desgaste_pct,
+            composto: (combustivel_kg.is_some() || desgaste_pct.is_some()).then_some(a.composto),
         }
     }
 

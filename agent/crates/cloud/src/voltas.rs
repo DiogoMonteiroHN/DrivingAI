@@ -53,6 +53,8 @@ pub struct MetaVolta {
     /// (`lap_consumo`, só o dono lê).
     pub combustivel_kg: Option<f32>,
     pub desgaste_pct: Option<f32>,
+    /// Composto visual dos pneus nessa volta; só vai com combustível ou desgaste.
+    pub composto: Option<u8>,
 }
 
 /// As mesmas regras da tabela (`lap_consumo`): número entre 0 e 10 kg.
@@ -102,7 +104,16 @@ const EXTRAS_DA_VOLTA: &[&str] = &[
     "setup",
     "combustivel_kg",
     "desgaste_pct",
+    "composto",
 ];
+
+/// A coluna extra que o PostgREST diz que não existe ("Could not find the 'x' column…").
+fn coluna_em_falta(corpo: &str) -> Option<&'static str> {
+    EXTRAS_DA_VOLTA
+        .iter()
+        .copied()
+        .find(|c| corpo.contains(&format!("'{c}' column")))
+}
 
 /// Pontos do contorno (um a cada 10 m: 2000 dão 20 km de pista).
 pub const MAPA_PONTOS: std::ops::RangeInclusive<usize> = 10..=2_000;
@@ -311,6 +322,11 @@ impl MetaVolta {
         if let Some(pct) = self.desgaste_pct.filter(|&w| desgaste_ok(w)) {
             v["desgaste_pct"] = json!(pct);
         }
+        if let Some(c) = self.composto
+            && (v.get("combustivel_kg").is_some() || v.get("desgaste_pct").is_some())
+        {
+            v["composto"] = json!(c);
+        }
         v
     }
 
@@ -352,6 +368,10 @@ impl MetaVolta {
                 .and_then(Value::as_f64)
                 .map(|x| x as f32)
                 .filter(|&w| desgaste_ok(w)),
+            composto: v
+                .get("composto")
+                .and_then(Value::as_u64)
+                .and_then(|c| u8::try_from(c).ok()),
             // Medidas estranhas saem; a volta fica (as medidas são um extra).
             curvas: v
                 .get("curvas")
@@ -896,18 +916,32 @@ pub fn enviar_fila(
                         })
                     };
                     let mut resp = inserir(&linha);
-                    // Base de dados ainda sem uma coluna nova (PGRST204): a volta vai sem os
-                    // extras, em vez de ser recusada e sair da fila.
-                    if matches!(&resp, Ok((400, corpo)) if corpo.contains("PGRST204")) {
-                        let mut so_base = linha.clone();
-                        if let Some(o) = so_base.as_object_mut() {
-                            for extra in EXTRAS_DA_VOLTA {
-                                o.remove(*extra);
+                    // Base de dados ainda sem uma coluna nova (PGRST204): a volta vai sem essa
+                    // coluna (a que a mensagem nomeia, se for um extra; senão sem os extras
+                    // todos), em vez de ser recusada e sair da fila. Os outros extras ficam.
+                    let mut tentativa = linha.clone();
+                    for _ in 0..=EXTRAS_DA_VOLTA.len() {
+                        let Ok((400, corpo)) = &resp else { break };
+                        if !corpo.contains("PGRST204") {
+                            break;
+                        }
+                        let antes = tentativa.clone();
+                        if let Some(o) = tentativa.as_object_mut() {
+                            match coluna_em_falta(corpo).filter(|c| o.contains_key(*c)) {
+                                Some(c) => {
+                                    o.remove(c);
+                                }
+                                None => {
+                                    for extra in EXTRAS_DA_VOLTA {
+                                        o.remove(*extra);
+                                    }
+                                }
                             }
                         }
-                        if so_base != linha {
-                            resp = inserir(&so_base);
+                        if tentativa == antes {
+                            break;
                         }
+                        resp = inserir(&tentativa);
                     }
                     let (passo, resposta) = classificar(resp, true);
                     // Medidas por curva (um extra): precisam do id da volta. Se a volta já
@@ -1197,6 +1231,7 @@ mod tests {
             setup: None,
             combustivel_kg: None,
             desgaste_pct: None,
+            composto: None,
         }
     }
 
@@ -1849,6 +1884,52 @@ mod tests {
         assert_eq!(c1["mapa"]["curvas"][0], json!([1, 500.0, 0.0]));
         let c2 = corpos.iter().find(|c| c["numero"] == 2u64).unwrap();
         assert!(c2.get("mapa").is_none());
+    }
+
+    #[test]
+    fn base_de_dados_sem_as_colunas_do_consumo_tira_so_essas() {
+        let d = fila("pgrst204-consumo");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        let mut m = meta(1);
+        m.microsetores_ms = Some(vec![80_001]);
+        m.combustivel_kg = Some(1.5);
+        m.desgaste_pct = Some(2.0);
+        m.composto = Some(17);
+        guardar_volta(&p, &m, b"a").unwrap();
+        let t = Falso::new();
+        for c in ["composto", "combustivel_kg", "desgaste_pct"] {
+            t.laps.borrow_mut().push(Ok((
+                400,
+                format!(
+                    r#"{{"code":"PGRST204","message":"Could not find the '{c}' column of 'laps' in the schema cache"}}"#
+                ),
+            )));
+        }
+        assert_eq!(enviar_fila(&d, &cfg(), &t, &token(), 10).enviadas, 1);
+        let corpos = t.corpos_laps.borrow();
+        let voltas: Vec<&Value> = corpos
+            .iter()
+            .filter(|c| c.get("numero").is_some())
+            .collect();
+        assert_eq!(voltas.len(), 4);
+        assert_eq!(voltas[0]["composto"], 17);
+        assert!(voltas[1].get("composto").is_none() && voltas[1]["combustivel_kg"] == 1.5);
+        let ultima = voltas[3];
+        assert!(ultima.get("combustivel_kg").is_none() && ultima.get("desgaste_pct").is_none());
+        assert_eq!(
+            ultima["microsetores_ms"],
+            json!([80_001]),
+            "os microssetores ficam"
+        );
+    }
+
+    #[test]
+    fn composto_so_vai_com_consumo() {
+        let mut m = meta(1);
+        m.composto = Some(16);
+        assert!(m.json().get("composto").is_none());
+        m.desgaste_pct = Some(1.0);
+        assert_eq!(m.json()["composto"], 16);
     }
 
     #[test]

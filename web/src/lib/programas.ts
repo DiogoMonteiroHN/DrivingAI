@@ -52,6 +52,9 @@ export type VoltaPrograma = {
    *  medidos pela app (tabela lap_consumo). Sem medida (voltas antigas, outros jogos): null. */
   combustivel_kg?: number | null;
   desgaste_pct?: number | null;
+  /** Composto visual dos pneus nessa volta (com o consumo); só se comparam voltas com o
+   *  mesmo composto (macios contra duros pareceria poupança sem o ser). */
+  composto?: number | null;
 };
 export type SessaoPrograma = { id: string; created_at: string; pista: string; jogo: string; laps: VoltaPrograma[] };
 
@@ -103,11 +106,16 @@ const medida = (x: number | null | undefined, max: number): x is number =>
 const combustivel = (v: VoltaPrograma) => (medida(v.combustivel_kg, 10) ? v.combustivel_kg : null);
 const desgaste = (v: VoltaPrograma) => (medida(v.desgaste_pct, 25) ? v.desgaste_pct : null);
 
+const composto = (v: VoltaPrograma) =>
+  typeof v.composto === "number" && Number.isInteger(v.composto) && v.composto >= 0 && v.composto <= 255 ? v.composto : null;
+
 /** Quanto o stint poupa face à base numa medida (% da base), e quanto mais lento é, se o
- *  stint todo e pelo menos `baseMin` voltas da base têm a medida. */
+ *  stint todo tem a medida e o mesmo composto, e pelo menos `baseMin` voltas da base têm a
+ *  medida com esse composto. */
 function poupanca(stint: VoltaPrograma[], resto: VoltaPrograma[], m: (v: VoltaPrograma) => number | null) {
-  if (stint.some((v) => m(v) === null)) return null;
-  const base = resto.filter((v) => m(v) !== null);
+  const c = composto(stint[0]);
+  if (c === null || stint.some((v) => m(v) === null || composto(v) !== c)) return null;
+  const base = resto.filter((v) => m(v) !== null && composto(v) === c);
   if (base.length < CRITERIOS.pneus.baseMin) return null;
   const mb = media(base.map((v) => m(v)!));
   if (!(mb > 0)) return null;
@@ -171,7 +179,8 @@ export function avaliar(id: IdPrograma, s: SessaoPrograma, grelha: FazGrelha): D
     }
     case "pneus": {
       // O primeiro stint de voltas seguidas que contam que poupa combustível ou pneus face às
-      // outras voltas que contam da sessão, sem perder mais do que perdaMaxMs por volta.
+      // outras voltas que contam da sessão com o mesmo composto, sem perder mais do que
+      // perdaMaxMs por volta.
       const { seguidas: k, combustivelPct, desgastePct, perdaMaxMs } = CRITERIOS.pneus;
       const boas = voltas.filter(valida);
       for (const seq of sequencias(voltas, valida)) {

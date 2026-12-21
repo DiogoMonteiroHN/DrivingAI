@@ -601,7 +601,7 @@
         },
         "pneus": {
           "nome": "Gestión de neumáticos y combustible",
-          "objetivo": "5 vueltas válidas seguidas gastando al menos un 5 % menos de combustible o un 10 % menos de neumáticos por vuelta que tus otras vueltas válidas de la sesión (al menos 3), sin perder más de 1 s por vuelta.",
+          "objetivo": "5 vueltas válidas seguidas gastando al menos un 5 % menos de combustible o un 10 % menos de neumáticos por vuelta que tus otras vueltas válidas de la sesión con el mismo tipo de neumático (al menos 3), sin perder más de 1 s por vuelta.",
           "aprende": "Cuánto puedes ahorrar combustible y neumáticos sin perder ritmo."
         },
         "setupAB": {

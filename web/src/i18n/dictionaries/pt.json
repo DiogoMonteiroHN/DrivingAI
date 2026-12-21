@@ -601,7 +601,7 @@
         },
         "pneus": {
           "nome": "Gestão de pneus e combustível",
-          "objetivo": "5 voltas válidas seguidas a gastar pelo menos 5 % menos combustível ou 10 % menos pneus por volta do que as tuas outras voltas válidas da sessão (pelo menos 3), sem perder mais de 1 s por volta.",
+          "objetivo": "5 voltas válidas seguidas a gastar pelo menos 5 % menos combustível ou 10 % menos pneus por volta do que as tuas outras voltas válidas da sessão com o mesmo tipo de pneus (pelo menos 3), sem perder mais de 1 s por volta.",
           "aprende": "Quanto consegues poupar combustível e pneus sem perder ritmo."
         },
         "setupAB": {
