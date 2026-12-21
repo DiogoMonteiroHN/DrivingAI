@@ -28,17 +28,17 @@ O supabase CLI e o Deno (versões fixas no script) instalam-se em `.e2e/ferramen
 | `registo` | `/pt/registo` → link por e-mail (Mailpit) → Continuar → perfil e morada → painel |
 | `hub` | Hub e O meu perfil (muda o apelido e confere que ficou guardado) |
 | `entrar` | sem sessão o painel manda para `/entrar`; entrar outra vez pelo link |
-| `sessao` | sessão sintética enviada como a app (REST com o token do piloto): lista, detalhe (melhor volta, mapa, curva a curva), progresso |
+| `sessao` | sessão sintética enviada como a app (REST com o token do piloto): lista, detalhe (melhor volta 1:22,455 e a volta inválida conferidas; mapa e curva a curva só na captura), progresso |
 | `partilhar` | "Partilhar este setup" na sessão → página do setup na biblioteca |
 | `registo-b` | segundo piloto |
-| `biblioteca` | lista, filtros (pista/condição/tipo, chuva forte vazio, temperatura fora, "do meu nível"), copiar, avaliar |
-| `biblioteca-autor` | o autor não tem o formulário para avaliar o próprio setup |
+| `biblioteca` | lista; cada filtro (pista, condição, tipo, temperatura) mostra o setup quando bate e esconde-o quando não; "do meu nível" sem licença; copiar (texto na área de transferência) e avaliar |
+| `biblioteca-autor` | a página reconhece o autor e, mesmo depois de copiar, não o deixa avaliar o próprio setup |
 | `plano` | O meu plano sem Stripe: "em preparação" |
 | `equipa` | sem plano; com plano Equipa (escrito na base de dados, ver limites); criar equipa, convite, o piloto B entra; comparação da equipa com sessões novas dos dois |
 | `pcs` | Os meus PCs e `/ligar` (sem PC ligado) |
-| `exportar` | descarrega a conta em JSON e as voltas em CSV e confere o conteúdo |
+| `exportar` | descarrega a conta em JSON (com o e-mail e o nome público do piloto A, sem o do B) e as voltas em CSV (as 12 do piloto A, nenhuma do B) |
 | `legais` | início, termos, privacidade e cookies em pt, br, es, en (título, `lang` do HTML, sem texto por preencher) |
-| `admin` | `/admin/primeiro`: ativar o 2FA (TOTP calculado no teste), código de arranque → Super Admin; entrar outra vez: Super Admin escondido (404) sem 2FA, código errado recusado, código certo entra; 11 páginas do Super Admin; o piloto B recebe 404 |
+| `admin` | `/admin/primeiro`: ativar o 2FA (TOTP calculado no teste), código de arranque → Super Admin; entrar outra vez: Super Admin escondido (404) sem 2FA, código errado recusado com mensagem, código certo entra; 11 páginas do Super Admin; o piloto B recebe 404 |
 | `telemovel` | 4 páginas a 390 px sem scroll horizontal |
 
 ## Limites (o que **não** está coberto, e porquê)
@@ -59,3 +59,11 @@ O supabase CLI e o Deno (versões fixas no script) instalam-se em `.e2e/ferramen
 - **App do Windows, PCs ligados, clips, telemetria no Storage, voz, debrief com IA,
   campeonatos/desafios com dados:** fora destes testes.
 - O passo `admin` cria o primeiro Super Admin: só passa numa base limpa (corrida completa).
+- **Rede:** o site, o proxy e as funções escutam só em 127.0.0.1, mas o supabase CLI publica
+  as portas do Docker em todas as interfaces (Postgres 55422 com a palavra-passe `postgres`,
+  API 55421 com as chaves de demonstração do CLI, Mailpit 55424). Os dados são sintéticos;
+  ainda assim, num PC numa rede partilhada, correr com a firewall a fechar essas portas ou
+  usar `--manter` só o tempo preciso.
+- Se o script arrancar o `dockerd` (Linux, como root), deixa-o a correr no fim.
+- Recusa-se a correr se existir `web/.env*` e tira do ambiente do site as chaves e os pixels
+  (`ANTHROPIC_API_KEY`, `GOOGLE_TAG_ID`, `META_PIXEL_ID`, …): nada sai para serviços reais.

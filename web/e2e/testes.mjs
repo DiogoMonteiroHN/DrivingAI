@@ -52,7 +52,7 @@ async function passo(id, titulo, fn, { depende = [] } = {}) {
     await fn(p);
   } catch (e) {
     p.estado = "falhou";
-    p.erro = String(e?.stack ?? e).split("\n").slice(0, 6).join("\n");
+    p.erro = semToken(String(e?.stack ?? e).split("\n").slice(0, 6).join("\n"));
     falhados.add(id);
   }
   p.ms = Date.now() - t0;
@@ -68,12 +68,15 @@ function verifica(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 
+/** O token do link do e-mail nunca fica no relatório nem no resultado.json. */
+const semToken = (t) => String(t).replace(/token_hash=[^&\s"']+/g, "token_hash=…");
+
 let nCaptura = 0;
 async function captura(page, nome) {
   nCaptura += 1;
   const f = `${String(nCaptura).padStart(3, "0")}-${nome}.png`;
   await page.screenshot({ path: path.join(RES, f), fullPage: true });
-  atual?.capturas.push({ f, nome, url: page.url().replace(SITE, "") });
+  atual?.capturas.push({ f, nome, url: semToken(page.url().replace(SITE, "")) });
 }
 
 /** Abre e confere que não é uma página de erro (500 ou "não encontrado"). */
@@ -88,7 +91,7 @@ async function abrir(page, caminho, { estado = 200 } = {}) {
 function vigiar(page) {
   page.on("pageerror", (e) => nota(`erro JS: ${e.message.slice(0, 200)}`));
   page.on("console", (m) => {
-    if (m.type() === "error") nota(`consola: ${m.text().slice(0, 200)}`);
+    if (m.type() === "error") nota(semToken(`consola: ${m.text().slice(0, 200)}`));
   });
 }
 
@@ -278,7 +281,9 @@ await passo("sessao", "Sessão com voltas (dados SINTÉTICOS) e páginas da sess
   verifica(await pa.locator(`a[href*="${s.id}"]`).count() > 0, "a sessão não aparece na lista");
   await abrir(pa, `/pt/conta/sessoes/${s.id}`);
   await captura(pa, "sessao-detalhe");
-  verifica(await pa.getByText("1:22", { exact: false }).count() > 0, "a melhor volta (1:22,455) não aparece");
+  verifica(await pa.getByText("1:22,455").count() > 0, "a melhor volta (1:22,455) não aparece");
+  verifica(await pa.getByText("1:22,455").count() > 0 && (await pa.locator("main").innerText()).includes("Inválida"),
+    "a volta 5 (inválida) não aparece marcada");
   await abrir(pa, "/pt/conta/progresso");
   await captura(pa, "progresso");
 }, { depende: ["registo"] });
@@ -309,25 +314,39 @@ await passo("registo-b", "Criar conta (piloto B)", async () => {
   await Promise.all([pb.waitForURL(/\/conta\//, { timeout: 30_000 }), pb.click("form button[type=submit]")]);
 });
 
+/** A lista da biblioteca com estes filtros mostra (ou não) o setup? Recusa a página de erro. */
+async function bibliotecaMostra(page, query, deveMostrar) {
+  await abrir(page, `/pt/biblioteca${query}`);
+  verifica(await page.locator("main [role=alert]").count() === 0, `/biblioteca${query}: a lista deu erro`);
+  const tem = await page.locator(`a[href*="${setupId}"]`).count() > 0;
+  verifica(tem === deveMostrar, `/biblioteca${query}: o setup ${deveMostrar ? "não aparece" : "aparece e não devia"}`);
+  if (!deveMostrar) verifica(await page.getByText("Ainda não há setups com estes filtros.").count() > 0, `/biblioteca${query}: falta o aviso de lista vazia`);
+}
+
 await passo("biblioteca", "Biblioteca: filtros, copiar e avaliar (piloto B)", async () => {
   await abrir(pb, "/pt/biblioteca");
   await captura(pb, "biblioteca-lista");
   verifica(await pb.locator(`a[href*="${setupId}"]`).count() > 0, "o setup partilhado não aparece na lista");
-  await abrir(pb, "/pt/biblioteca?pista=11&condicao=seco&tipo=qualificacao&ordem=tempo");
-  verifica(await pb.locator(`a[href*="${setupId}"]`).count() > 0, "o filtro (Monza, seco, qualificação) esconde o setup");
+  await bibliotecaMostra(pb, "?pista=11&condicao=seco&tipo=qualificacao&ordem=tempo", true);
   await captura(pb, "biblioteca-filtro-certo");
-  await abrir(pb, "/pt/biblioteca?condicao=chuva-forte");
-  verifica(await pb.locator(`a[href*="${setupId}"]`).count() === 0, "o filtro chuva forte mostra um setup de seco");
+  // Cada filtro, sozinho, esconde o setup quando não bate (assim sabe-se que é aplicado).
+  await bibliotecaMostra(pb, "?condicao=chuva-forte", false);
   await captura(pb, "biblioteca-filtro-vazio");
-  await abrir(pb, "/pt/biblioteca?tmin=40&tmax=50");
-  verifica(await pb.locator(`a[href*="${setupId}"]`).count() === 0, "o filtro 40–50 °C mostra um setup de 32 °C");
+  await bibliotecaMostra(pb, "?pista=5", false);
+  await bibliotecaMostra(pb, "?tipo=corrida", false);
+  await bibliotecaMostra(pb, "?tmin=40&tmax=50", false);
+  await bibliotecaMostra(pb, "?tmin=30&tmax=35", true);
   await abrir(pb, "/pt/biblioteca?nivel=meu");
+  // Sem licença o filtro "do meu nível" não se aplica e a página diz porquê (a lista fica).
+  verifica(await pb.locator(`a[href*="${setupId}"]`).count() > 0, "sem licença, o filtro do meu nível escondeu a lista");
   await captura(pb, "biblioteca-meu-nivel");
   await abrir(pb, `/pt/biblioteca/${setupId}`);
   await captura(pb, "biblioteca-setup");
   const copiar = pb.locator("form:has(input[name=id]) button[type=submit]").first();
   await copiar.click();
-  await pb.waitForTimeout(1500);
+  await pb.getByText("Copiado.").first().waitFor({ timeout: 10_000 });
+  const copiado = await pb.evaluate(() => navigator.clipboard.readText());
+  verifica(copiado.includes("22") && copiado.length > 50, "o texto do setup não foi para a área de transferência");
   await captura(pb, "biblioteca-copiado");
   await abrir(pb, `/pt/biblioteca/${setupId}`);
   const av = pb.locator("form:has(input[name=nota])");
@@ -340,7 +359,13 @@ await passo("biblioteca", "Biblioteca: filtros, copiar e avaliar (piloto B)", as
 await passo("biblioteca-autor", "Biblioteca: o autor não pode avaliar o próprio setup", async () => {
   await abrir(pa, `/pt/biblioteca/${setupId}`);
   await captura(pa, "biblioteca-vista-do-autor");
+  verifica(await pa.getByText("Este setup é teu").count() > 0, "a página não reconhece o autor");
   verifica(await pa.locator("form:has(input[name=nota])").count() === 0, "o autor vê o formulário para avaliar o próprio setup");
+  // Mesmo depois de copiar o próprio setup, continua sem poder avaliá-lo.
+  await pa.locator("form:has(input[name=id]) button[type=submit]").first().click();
+  await pa.waitForTimeout(1000);
+  await abrir(pa, `/pt/biblioteca/${setupId}`);
+  verifica(await pa.locator("form:has(input[name=nota])").count() === 0, "depois de copiar, o autor pode avaliar o próprio setup");
 }, { depende: ["partilhar"] });
 
 await passo("plano", "O meu plano (sem Stripe: em preparação)", async () => {
@@ -409,7 +434,8 @@ await passo("exportar", "Exportar os meus dados (JSON e CSV)", async () => {
   const f = path.join(RES, `exportar-${d.suggestedFilename()}`);
   await d.saveAs(f);
   const txt = (await import("node:fs")).readFileSync(f, "utf8");
-  verifica(txt.includes(PILOTO_A.nome_publico) || txt.includes("Teste"), "o ficheiro exportado não tem os dados do piloto");
+  verifica(txt.includes(PILOTO_A.email) && txt.includes(PILOTO_A.nome_publico), "o ficheiro exportado não tem os dados do piloto A");
+  verifica(!txt.includes(PILOTO_B.email), "o ficheiro exportado do piloto A tem o e-mail do piloto B");
   nota(`descarregado: ${d.suggestedFilename()} (${txt.length} bytes)`);
   // As voltas em CSV: as 6 voltas sintéticas da sessão.
   const csv = pa.locator("form[action$='/conta/exportar/ficheiro']:has(input[name=formato][value=csv]) button[type=submit]").first();
@@ -417,7 +443,9 @@ await passo("exportar", "Exportar os meus dados (JSON e CSV)", async () => {
   const f2 = path.join(RES, `exportar-${d2.suggestedFilename()}`);
   await d2.saveAs(f2);
   const linhas = (await import("node:fs")).readFileSync(f2, "utf8").trim().split("\n");
-  verifica(linhas.length >= 7, `o CSV das voltas tem ${linhas.length} linhas (esperado cabeçalho + 6 voltas)`);
+  // O piloto A tem 12 voltas (2 sessões sintéticas); as 6 do piloto B não podem aparecer.
+  verifica(linhas.length === 13, `o CSV das voltas tem ${linhas.length} linhas (esperado cabeçalho + 12 voltas do piloto A)`);
+  verifica(!linhas.some((l) => l.includes("83100") || l.includes("1:23,100")), "o CSV tem voltas do piloto B");
   nota(`descarregado: ${d2.suggestedFilename()} (${linhas.length} linhas)`);
 }, { depende: ["registo"] });
 
@@ -431,7 +459,7 @@ await passo("legais", "Páginas públicas e legais nas 4 línguas", async () => 
       const h1 = await p.locator("h1").first().innerText().catch(() => "");
       verifica(h1.trim().length > 0, `/${l}${pg}: sem título`);
       const html = await p.content();
-      verifica(!/undefined|\[object Object\]|\{\{|TODO/.test(await p.locator("body").innerText()), `/${l}${pg}: texto por preencher`);
+      verifica(!/undefined|\[object Object\]|\{\{|\bTODO\b/.test(await p.locator("body").innerText()), `/${l}${pg}: texto por preencher`);
       verifica(html.includes(`lang="${{ pt: "pt-PT", br: "pt-BR", es: "es-ES", en: "en-GB" }[l]}"`), `/${l}${pg}: lang do HTML errado`);
       await captura(p, `legal-${l}${pg.replace("/", "-") || "-inicio"}`);
     }
@@ -465,6 +493,7 @@ await passo("admin", "Super Admin: 2FA (TOTP), código de arranque e páginas do
   await pa.click("form button[type=submit]");
   await pa.waitForLoadState("networkidle");
   verifica(pa.url().includes("/entrar/2fa"), "um código errado deixou entrar");
+  verifica(await pa.locator("#erro-2fa").count() > 0, "o código errado não deu mensagem de erro");
   await captura(pa, "admin-2fa-errado");
   await pa.fill("input[name=codigo]", totp(segredo));
   await Promise.all([pa.waitForURL((u) => !u.pathname.includes("/2fa"), { timeout: 15_000 }), pa.click("form button[type=submit]")]);
@@ -503,7 +532,7 @@ process.exit(maus.length ? 1 : 0);
 function relatorio({ quando, passos }) {
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   // O token do link do e-mail não fica no relatório.
-  const url = (u) => u.replace(/token_hash=[^&]+/, "token_hash=…");
+  const url = semToken;
   const ok = passos.filter((p) => p.estado === "ok").length;
   const cor = { ok: "#1f7a3a", falhou: "#b3261e", saltado: "#8a6d00" };
   const linhas = passos.map((p) => `

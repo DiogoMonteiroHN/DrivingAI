@@ -41,15 +41,21 @@ PORTA_FN=56000
 mkdir -p "$E2E" "$LOGS" "$RES"
 SB="$FERR/node_modules/.bin/supabase"
 DENO="$FERR/node_modules/.bin/deno"
+# O CLI escreve uma cache (supabase/.temp) na pasta onde corre: corre sempre dentro de .e2e/.
+sb() { (cd "$E2E" && "$SB" "$@"); }
 
 parar() {
   if [ -f "$E2E/pids" ]; then
     # Cada processo arrancou no seu grupo (setsid): mata-se o grupo (o next start tem filhos).
-    while read -r p; do kill -- "-$p" 2>/dev/null || kill "$p" 2>/dev/null || true; done < "$E2E/pids"
+    # Só se o processo ainda for um dos nossos (depois de reiniciar o PC o número pode ser de outro).
+    while read -r p; do
+      grep -qaE "proxy-tls\.mjs|next|supabase/functions" "/proc/$p/cmdline" 2>/dev/null || continue
+      kill -- "-$p" 2>/dev/null || kill "$p" 2>/dev/null || true
+    done < "$E2E/pids"
     rm -f "$E2E/pids"
   fi
   if [ -x "$SB" ] && [ -d "$PROJ/supabase" ]; then
-    "$SB" stop --no-backup --workdir "$PROJ" >/dev/null 2>&1 || true
+    sb stop --no-backup --workdir "$PROJ" >/dev/null 2>&1 || true
   fi
   rm -f "$E2E/ambiente.env"
 }
@@ -74,10 +80,14 @@ MANTER=0
 [ "${1:-}" = "--manter" ] && MANTER=1
 
 # --- Ferramentas -------------------------------------------------------------------------
+# O next carrega web/.env*: com um ficheiro destes os testes podiam usar chaves ou pixels reais.
+for f in "$RAIZ"/web/.env "$RAIZ"/web/.env.*; do
+  [ -e "$f" ] && { echo "Existe $f: os testes não correm com variáveis locais do site (tira-o primeiro)."; exit 1; }
+done
 for c in node npm openssl docker; do
   command -v "$c" >/dev/null || { echo "Falta: $c"; exit 1; }
 done
-if [ ! -x "$SB" ] || [ ! -x "$DENO" ] || ! "$SB" --version | grep -qx "$SUPABASE_VERSAO"; then
+if [ ! -x "$SB" ] || [ ! -x "$DENO" ] || ! sb --version | grep -qx "$SUPABASE_VERSAO"; then
   echo "a instalar supabase CLI $SUPABASE_VERSAO e Deno $DENO_VERSAO em .e2e/ferramentas"
   mkdir -p "$FERR"
   ( cd "$FERR" && [ -f package.json ] || echo '{"private":true}' > package.json
@@ -108,12 +118,13 @@ rm -rf "$PROJ"
 mkdir -p "$PROJ/supabase"
 cp "$RAIZ/web/e2e/supabase/config.toml" "$PROJ/supabase/config.toml"
 cp -r "$RAIZ/web/e2e/supabase/templates" "$PROJ/supabase/templates"
-ln -s "$RAIZ/supabase/migrations" "$PROJ/supabase/migrations"
+# Cópia (não ligação): o CLI escreve ficheiros ao lado das migrações.
+cp -r "$RAIZ/supabase/migrations" "$PROJ/supabase/migrations"
 echo "a arrancar o Supabase local (migrações do repositório)"
-"$SB" start --workdir "$PROJ" \
+sb start --workdir "$PROJ" \
   -x studio,imgproxy,logflare,vector,realtime,edge-runtime,postgres-meta,supavisor \
   >"$LOGS/supabase.log" 2>&1 || { tail -30 "$LOGS/supabase.log"; exit 1; }
-eval "$("$SB" status --workdir "$PROJ" -o env 2>/dev/null | grep -E '^(ANON_KEY|SERVICE_ROLE_KEY|DB_URL)=')"
+eval "$(sb status --workdir "$PROJ" -o env 2>/dev/null | grep -E '^(ANON_KEY|SERVICE_ROLE_KEY|DB_URL)=')"
 
 # --- Segredos só destes testes (gerados em cada corrida) ---------------------------------
 aleatorio() { openssl rand -hex 24; }
@@ -162,10 +173,13 @@ echo $! >> "$E2E/pids"
 cd "$RAIZ/web"
 [ -d node_modules ] || npm ci --no-audit --no-fund >/dev/null
 echo "a compilar o site (next build)"
-npm run build >"$LOGS/build.log" 2>&1 || { tail -30 "$LOGS/build.log"; exit 1; }
+env -u GOOGLE_TAG_ID -u META_PIXEL_ID -u TIKTOK_PIXEL_ID npm run build >"$LOGS/build.log" 2>&1 || { tail -30 "$LOGS/build.log"; exit 1; }
 # PROTECAO_LINK=desligada: sem CAPTCHA (não há Turnstile local); os limites por IP/e-mail
 # ficam ligados (IP_HASH_SECRET + site-servidor).
-env SUPABASE_URL="https://localhost:$PORTA_SB" SUPABASE_ANON_KEY="$ANON_KEY" \
+# Sem chaves nem pixels do ambiente de quem corre (nada sai para serviços reais).
+env -u ANTHROPIC_API_KEY -u DEBRIEF_SERVIDOR_TOKEN -u DEBRIEF_MODELO -u GOOGLE_TAG_ID -u META_PIXEL_ID \
+  -u TIKTOK_PIXEL_ID -u TURNSTILE_SITE_KEY -u VERCEL -u VERCEL_ENV \
+  SUPABASE_URL="https://localhost:$PORTA_SB" SUPABASE_ANON_KEY="$ANON_KEY" \
   SITE_URL="https://localhost:$PORTA_SITE" SITE_SERVIDOR_TOKEN="$SITE_SERVIDOR_TOKEN" \
   IP_HASH_SECRET="$IP_HASH_SECRET" PROTECAO_LINK=desligada NODE_EXTRA_CA_CERTS="$TLS/confianca.pem" \
   setsid npx next start -p "$PORTA_SITE_HTTP" -H 127.0.0.1 >"$LOGS/site.log" 2>&1 &
@@ -174,7 +188,9 @@ cd "$RAIZ"
 
 espera() { # url
   for _ in $(seq 1 120); do
-    curl -sk -o /dev/null --max-time 2 "$1" && return 0
+    # 000 = ninguém escuta; 502 = o proxy já escuta mas o destino ainda não.
+    c="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 2 "$1" || true)"
+    [ "$c" != 000 ] && [ "$c" != 502 ] && return 0
     sleep 1
   done
   echo "sem resposta: $1"; return 1
