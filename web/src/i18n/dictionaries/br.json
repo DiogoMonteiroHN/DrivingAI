@@ -1758,5 +1758,143 @@
       "recusado": "você recusou",
       "nenhum": "você ainda não escolheu"
     }
+  },
+  "admin": {
+    "paises": {
+      "titulo": "Países",
+      "intro": "Os países nunca abrem sozinhos: só aqui, manualmente. Na União Europeia, a zona abre e fecha inteira (regulamento contra o bloqueio geográfico). Cada mudança fica registrada (quem, quando, o quê).",
+      "estados": {
+        "fechado": "Fechado",
+        "espera": "Lista de espera",
+        "aberto": "Aberto"
+      },
+      "aEspera": "Na espera",
+      "colunas": {
+        "pais": "País",
+        "estado": "Estado",
+        "lingua": "Idioma padrão",
+        "moeda": "Moeda",
+        "aEspera": "Na espera",
+        "notas": "Notas fiscais"
+      },
+      "porAvisar": "{n} para avisar",
+      "linguaEstados": {
+        "em-preparacao": "em preparação",
+        "beta": "beta",
+        "ativa": "ativo"
+      },
+      "ue": "UE",
+      "soZona": "Muda com a zona inteira.",
+      "zonaInteira": "Mudar a zona inteira",
+      "zonaUe": "União Europeia: abre e fecha inteira.",
+      "novoEstado": "Novo estado de {nome}",
+      "guardar": "Salvar",
+      "confirmar": "Conferi a lista antes de abrir: idioma pronto, faturamento e impostos do país, pagamentos (Stripe) disponíveis e textos legais.",
+      "notas": "Notas fiscais (IVA, faturamento) de {nome}",
+      "semNotas": "Sem notas.",
+      "editarNotas": "Editar notas",
+      "guardarNotas": "Salvar notas",
+      "notasAjuda": "Até 2000 caracteres. Vazio apaga as notas.",
+      "historico": "Últimas mudanças",
+      "semHistorico": "Ainda não houve mudanças.",
+      "por": "por {quem}",
+      "ok": {
+        "estado": "Estado salvo.",
+        "notas": "Notas salvas."
+      },
+      "erros": {
+        "confirmar": "Para abrir, confirme primeiro a lista antes de abrir.",
+        "ue": "A União Europeia abre e fecha inteira: mude a zona.",
+        "limite": "Muitos pedidos seguidos. Espere um minuto.",
+        "invalido": "Dados inválidos.",
+        "geral": "Não foi possível ler ou salvar."
+      }
+    },
+    "utilizadores": {
+      "titulo": "Usuários",
+      "intro": "Pesquise por e-mail ou nome público, exato ou pelo começo (mínimo 3 caracteres, até 20 resultados). Cada pesquisa e cada ficha aberta ficam registradas. Mostra-se o mínimo: o e-mail completo só aparece se você digitar o e-mail exato ou pedir na ficha (fica registrado); nunca o endereço, a data de nascimento nem dados de pagamento.",
+      "termo": "E-mail ou nome público",
+      "pesquisar": "Pesquisar",
+      "aPesquisar": "Pesquisando…",
+      "resultados": "Resultados",
+      "semResultados": "Nenhuma conta encontrada.",
+      "colunas": {
+        "nome": "Nome público",
+        "email": "E-mail",
+        "plano": "Plano",
+        "registo": "Cadastro"
+      },
+      "abrir": "Abrir ficha de {nome}",
+      "abrirCurto": "Abrir ficha",
+      "planos": {
+        "gratis": "Grátis",
+        "pro": "Pro",
+        "equipa": "Equipe"
+      },
+      "erros": {
+        "limite": "Muitos pedidos seguidos. Espere um minuto.",
+        "invalido": "Digite pelo menos 3 caracteres, sem caracteres especiais.",
+        "geral": "Não foi possível pesquisar."
+      },
+      "ficha": {
+        "voltar": "Voltar à pesquisa",
+        "naoEncontrada": "Conta não encontrada.",
+        "email": "E-mail",
+        "mostrarEmail": "Mostrar o e-mail completo (fica registrado)",
+        "lingua": "Idioma",
+        "pais": "País",
+        "plano": "Plano",
+        "planoPago": "Funções pagas",
+        "sim": "Sim",
+        "nao": "Não",
+        "registo": "Cadastro",
+        "ultimoAcesso": "Último acesso",
+        "nunca": "Nunca",
+        "doisFatores": "2FA",
+        "subscricao": "Assinatura",
+        "semSubscricao": "Sem assinatura.",
+        "estado": "Estado",
+        "periodo": "Período",
+        "renova": "Renova em",
+        "cancelaNoFim": "Cancela no fim do período",
+        "lugares": "Vagas",
+        "estadosSub": {
+          "ativa": "Ativa",
+          "teste": "Em teste",
+          "pagamento_falhou": "Pagamento falhou",
+          "cancelada": "Cancelada"
+        },
+        "periodos": {
+          "mensal": "Mensal",
+          "anual": "Anual"
+        },
+        "equipas": "Equipes",
+        "semEquipas": "Não está em nenhuma equipe.",
+        "papeis": {
+          "dono": "Dono",
+          "membro": "Membro"
+        },
+        "membros": "{n} membros, {l} vagas",
+        "desde": "desde {data}",
+        "licenca": "Licença",
+        "semLicenca": "Ainda sem licença.",
+        "pontos": "{n} pontos",
+        "beta": "Beta",
+        "semBeta": "Não se inscreveu.",
+        "ate": "até {data}",
+        "estadosBeta": {
+          "pendente": "A decidir",
+          "ativo": "Na beta",
+          "recusado": "Recusado",
+          "terminado": "Encerrado"
+        },
+        "acoes": "Ações",
+        "acaoBeta": "Decidir a beta",
+        "acaoPagamentos": "Pagamentos e anomalias",
+        "rgpd": "Exportar e apagar dados (LGPD/RGPD): por enquanto só o próprio piloto faz isso, nas páginas abaixo (Meu plano). Ainda não dá para exportar nem apagar pelo Super Admin.",
+        "acaoExportar": "Exportar os dados (página do piloto)",
+        "acaoApagar": "Apagar a conta (página do piloto)"
+      }
+    }
   }
 }

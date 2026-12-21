@@ -1758,5 +1758,143 @@
       "recusado": "you declined",
       "nenhum": "you haven't chosen yet"
     }
+  },
+  "admin": {
+    "paises": {
+      "titulo": "Countries",
+      "intro": "Countries never open on their own: only here, by hand. In the European Union, the zone opens and closes as a whole (geo-blocking regulation). Every change is logged (who, when, what).",
+      "estados": {
+        "fechado": "Closed",
+        "espera": "Waiting list",
+        "aberto": "Open"
+      },
+      "aEspera": "Waiting",
+      "colunas": {
+        "pais": "Country",
+        "estado": "Status",
+        "lingua": "Default language",
+        "moeda": "Currency",
+        "aEspera": "Waiting",
+        "notas": "Tax notes"
+      },
+      "porAvisar": "{n} to notify",
+      "linguaEstados": {
+        "em-preparacao": "in preparation",
+        "beta": "beta",
+        "ativa": "active"
+      },
+      "ue": "EU",
+      "soZona": "Changes with the whole zone.",
+      "zonaInteira": "Change the whole zone",
+      "zonaUe": "European Union: opens and closes as a whole.",
+      "novoEstado": "New status for {nome}",
+      "guardar": "Save",
+      "confirmar": "I have checked the pre-opening list: language ready, invoicing and taxes for the country, payments (Stripe) available and legal texts.",
+      "notas": "Tax notes (VAT, invoicing) for {nome}",
+      "semNotas": "No notes.",
+      "editarNotas": "Edit notes",
+      "guardarNotas": "Save notes",
+      "notasAjuda": "Up to 2000 characters. Empty deletes the notes.",
+      "historico": "Latest changes",
+      "semHistorico": "No changes yet.",
+      "por": "by {quem}",
+      "ok": {
+        "estado": "Status saved.",
+        "notas": "Notes saved."
+      },
+      "erros": {
+        "confirmar": "To open, first confirm the pre-opening list.",
+        "ue": "The European Union opens and closes as a whole: change the zone.",
+        "limite": "Too many requests in a row. Wait a minute.",
+        "invalido": "Invalid data.",
+        "geral": "Couldn't read or save."
+      }
+    },
+    "utilizadores": {
+      "titulo": "Users",
+      "intro": "Search by email or public name, exact or by the start (at least 3 characters, up to 20 results). Every search and every record opened is logged. Only the minimum is shown: the full email only appears if you type the exact email or ask for it on the record (this is logged); never the address, date of birth or payment details.",
+      "termo": "Email or public name",
+      "pesquisar": "Search",
+      "aPesquisar": "Searching…",
+      "resultados": "Results",
+      "semResultados": "No account found.",
+      "colunas": {
+        "nome": "Public name",
+        "email": "Email",
+        "plano": "Plan",
+        "registo": "Signed up"
+      },
+      "abrir": "Open record for {nome}",
+      "abrirCurto": "Open record",
+      "planos": {
+        "gratis": "Free",
+        "pro": "Pro",
+        "equipa": "Team"
+      },
+      "erros": {
+        "limite": "Too many requests in a row. Wait a minute.",
+        "invalido": "Type at least 3 characters, no special characters.",
+        "geral": "Couldn't search."
+      },
+      "ficha": {
+        "voltar": "Back to search",
+        "naoEncontrada": "Account not found.",
+        "email": "Email",
+        "mostrarEmail": "Show the full email (this is logged)",
+        "lingua": "Language",
+        "pais": "Country",
+        "plano": "Plan",
+        "planoPago": "Paid features",
+        "sim": "Yes",
+        "nao": "No",
+        "registo": "Signed up",
+        "ultimoAcesso": "Last sign-in",
+        "nunca": "Never",
+        "doisFatores": "2FA",
+        "subscricao": "Subscription",
+        "semSubscricao": "No subscription.",
+        "estado": "Status",
+        "periodo": "Billing period",
+        "renova": "Renews on",
+        "cancelaNoFim": "Cancels at period end",
+        "lugares": "Seats",
+        "estadosSub": {
+          "ativa": "Active",
+          "teste": "Trial",
+          "pagamento_falhou": "Payment failed",
+          "cancelada": "Cancelled"
+        },
+        "periodos": {
+          "mensal": "Monthly",
+          "anual": "Yearly"
+        },
+        "equipas": "Teams",
+        "semEquipas": "Not in any team.",
+        "papeis": {
+          "dono": "Owner",
+          "membro": "Member"
+        },
+        "membros": "{n} members, {l} seats",
+        "desde": "since {data}",
+        "licenca": "Licence",
+        "semLicenca": "No licence yet.",
+        "pontos": "{n} points",
+        "beta": "Beta",
+        "semBeta": "Not signed up.",
+        "ate": "until {data}",
+        "estadosBeta": {
+          "pendente": "Pending",
+          "ativo": "In the beta",
+          "recusado": "Declined",
+          "terminado": "Ended"
+        },
+        "acoes": "Actions",
+        "acaoBeta": "Decide on the beta",
+        "acaoPagamentos": "Payments and anomalies",
+        "rgpd": "Export and delete data (GDPR): for now only the driver can do this, on the pages below (My plan). There is no export or delete from the Super Admin yet.",
+        "acaoExportar": "Export data (driver's page)",
+        "acaoApagar": "Delete account (driver's page)"
+      }
+    }
   }
 }
