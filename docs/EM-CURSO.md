@@ -28,6 +28,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 4.10 resto: publicar avaliações no site (com revisão do Super Admin e Política de Privacidade) e o pedido aos 30 dias na janela da app — ramo `passo/4.10-app-publicar` — 21/12/2026 (sessão "3.3 debrief, 3.4 programas"; migrações `20261220027000`–`20261220027900`)
 - Exportar os meus dados e corrigir o perfil (RGPD art. 15/16/20; data de nascimento fica bloqueada; faturação de fora) — ramo `passo/exportar-corrigir` — 21/12/2026 (pedido do Diogo via coordenadora; migrações só em `20261220025000`–`20261220025900`; mexe na página da conta, `web/src/legal/*`)
 - 2.8 Voltas abertas para estudar (abrir/fechar na sessão, lista e comparação curva a curva na biblioteca; tira as políticas largas de leitura das voltas partilhadas; função nova `volta-aberta`) — ramo `passo/2.8-voltas-abertas` — 21/12/2026 (sessão A5; migração `20261220022100`; mexe em `web/src/app/[lang]/biblioteca/`, `conta/sessoes/[id]/`, `web/src/legal/`, `supabase/functions/volta-aberta`)
+- 6.6 linha do rádio e observações da equipa no ecrã ao vivo na língua da voz (texto do catálogo pelos ids; sem textos novos) — ramo `passo/6.6-radio-equipa-linguas` — 21/12/2026 (pedido da coordenadora; sem migrações; mínimo em `agent/crates/engineer`)
 
 ## Conta B (línguas, vozes, marketing)
 
