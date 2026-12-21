@@ -165,9 +165,20 @@ export function formulario(dados: Record<string, string | number | boolean | nul
   return u.toString();
 }
 
-/** Língua do Checkout a partir da do site. */
-export function localeCheckout(lang: string): string {
-  return ({ pt: "pt", br: "pt-BR", es: "es", en: "en-GB" } as Record<string, string>)[lang] ?? "auto";
+/** Línguas do Stripe Checkout e do portal (documentação do Stripe, `locale`): com país, só estas;
+ *  as outras vão só com a língua. */
+const STRIPE_COM_PAIS = new Set(["pt-BR", "en-GB", "es-419", "fr-CA", "zh-HK", "zh-TW"]);
+const STRIPE_LINGUAS = new Set([
+  "bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fil", "fr", "hr", "hu", "id", "it", "ja", "ko", "lt",
+  "lv", "ms", "mt", "nb", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "th", "tr", "vi", "zh",
+]);
+
+/** Língua do Checkout a partir do código da língua do site (registo `public.linguas`, ex.:
+ *  pt-PT → "pt", pt-BR → "pt-BR", es-ES → "es", en-GB → "en-GB"); desconhecida → "auto". */
+export function localeCheckout(codigo: string): string {
+  if (STRIPE_COM_PAIS.has(codigo)) return codigo;
+  const lingua = /^([a-z]{2,3})-[A-Z]{2}$/.exec(codigo)?.[1];
+  return lingua && STRIPE_LINGUAS.has(lingua) ? lingua : "auto";
 }
 
 /** Só se aceita um endereço do Stripe para onde mandar o piloto. */

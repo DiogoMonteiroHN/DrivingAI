@@ -54,6 +54,7 @@ function deps(over: Partial<Deps> = {}, ia: RespostaIa = { ok: true, dados: { re
       visto.guardado = r;
       return true;
     },
+    nomeLingua: async (c) => (c === "it-IT" ? "Italiano" : null),
     ...over,
   };
   return { d, n, visto };
@@ -247,4 +248,19 @@ test("IA por configurar: não gasta o limite do dia", async () => {
   const x = deps({ iaPronta: async () => false });
   assert.equal((await handle({ session_id: S, para: "treino" }, x.d)).status, 503);
   assert.deepEqual([x.n.gastar, x.n.ia], [0, 0]);
+});
+
+test("6.7: uma língua nova do registo (beta ou ativa) serve, com o nome que lá tem; outra não", async () => {
+  const x = deps();
+  const r = await handle({ session_id: S, para: "treino", lingua: "it-IT" }, x.d);
+  assert.equal(r.status, 201);
+  assert.match(x.visto.sistema!, /em Italiano \(código it-IT\)\./);
+  const y = deps();
+  assert.equal((await handle({ session_id: S, para: "treino", lingua: "de-DE" }, y.d)).status, 400);
+  assert.equal(y.n.pedir, 0);
+  // As 4 de sempre não perguntam à base de dados.
+  let perguntas = 0;
+  const z = deps({ nomeLingua: async () => { perguntas++; return null; } });
+  assert.equal((await handle({ session_id: S, para: "treino", lingua: "pt-BR" }, z.d)).status, 201);
+  assert.equal(perguntas, 0);
 });

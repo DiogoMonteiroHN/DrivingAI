@@ -19,13 +19,16 @@ export interface Deps {
   /** GET à API do Stripe. */
   stripeGet(caminho: string): Promise<{ status: number; json: unknown }>;
   agora: () => number;
+  /** Código da língua (pt-PT…) de um caminho do site (pt, br…) de uma língua beta ou ativa do
+   *  registo `public.linguas`, ou null (6.7). */
+  linguaDoCaminho(caminho: string): Promise<string | null>;
 }
 
 /** Estados do Stripe que contam como "já tem uma subscrição" (não deixar pagar outra). */
 const EM_CURSO = new Set(["active", "trialing", "past_due", "unpaid", "incomplete", "paused"]);
 
 export type Resposta = { status: number; corpo: Record<string, unknown> };
-const LINGUAS = new Set(["pt", "br", "es", "en"]);
+const CAMINHO = /^[a-z]{2}$/;
 const r = (status: number, corpo: Record<string, unknown>): Resposta => ({ status, corpo });
 
 export async function handle(user: { id: string; email: string | null } | null, body: unknown, deps: Deps): Promise<Resposta> {
@@ -42,8 +45,11 @@ export async function handle(user: { id: string; email: string | null } | null, 
     });
   }
   if (acao !== "checkout" && acao !== "portal") return r(400, { ok: false, erro: "pedido" });
-  const lang = typeof b.lang === "string" && LINGUAS.has(b.lang) ? b.lang : null;
+  const lang = typeof b.lang === "string" && CAMINHO.test(b.lang) ? b.lang : null;
   if (!lang) return r(400, { ok: false, erro: "pedido" });
+  // Só as línguas abertas do registo: o caminho vai para os endereços de volta ao site.
+  const codigoLingua = await deps.linguaDoCaminho(lang);
+  if (!codigoLingua) return r(400, { ok: false, erro: "pedido" });
   if (!deps.configurado || !deps.site) return r(503, { ok: false, erro: "em_preparacao" });
   if (!(await deps.allow(user.id))) return r(429, { ok: false, erro: "muitas" });
   const voltar = `${deps.site}/${lang}/conta/plano`;
@@ -51,7 +57,7 @@ export async function handle(user: { id: string; email: string | null } | null, 
   if (acao === "portal") {
     const cliente = await deps.cliente(user.id);
     if (!cliente) return r(404, { ok: false, erro: "sem_cliente" });
-    const res = await deps.stripe("/v1/billing_portal/sessions", formulario({ customer: cliente, return_url: voltar, locale: localeCheckout(lang) }));
+    const res = await deps.stripe("/v1/billing_portal/sessions", formulario({ customer: cliente, return_url: voltar, locale: localeCheckout(codigoLingua) }));
     const url = urlStripe((res.json as Record<string, unknown> | null)?.url);
     return res.status === 200 && url ? r(200, { ok: true, url }) : r(502, { ok: false, erro: "stripe" });
   }
@@ -76,7 +82,7 @@ export async function handle(user: { id: string; email: string | null } | null, 
       email: user.email ?? undefined,
       "metadata[user_id]": user.id,
       "address[country]": pode.pais ?? undefined,
-      "preferred_locales[0]": localeCheckout(lang),
+      "preferred_locales[0]": localeCheckout(codigoLingua),
     }), `lapsmate-cliente-${user.id}`);
     const id = (res.json as Record<string, unknown> | null)?.id;
     if (res.status !== 200 || typeof id !== "string" || !/^cus_[A-Za-z0-9]{1,250}$/.test(id)) {
@@ -117,7 +123,7 @@ export async function handle(user: { id: string; email: string | null } | null, 
     "customer_update[name]": "auto",
     billing_address_collection: "required",
     "tax_id_collection[enabled]": true,
-    locale: localeCheckout(lang),
+    locale: localeCheckout(codigoLingua),
     success_url: `${voltar}?pagamento=ok`,
     cancel_url: `${voltar}?pagamento=cancelado`,
   }));

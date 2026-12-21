@@ -106,6 +106,13 @@ Deno.serve(async (req) => {
       return { status: res.status, json: await res.json().catch(() => null) };
     },
     agora: () => Date.now(),
+    async linguaDoCaminho(caminho) {
+      const { data, error } = await admin.from("linguas").select("codigo").eq("caminho", caminho)
+        .in("estado", ["beta", "ativa"]).maybeSingle();
+      if (error) throw new Error(error.code ?? "linguas");
+      const c = (data as { codigo?: unknown } | null)?.codigo;
+      return typeof c === "string" && /^[a-z]{2}-[A-Z]{2}$/.test(c) ? c : null;
+    },
   }).catch((e) => {
     console.error("pagamentos: falhou", e instanceof Error ? e.message.slice(0, 200) : "erro");
     return { status: 500, corpo: { ok: false, erro: "falhou" } };
