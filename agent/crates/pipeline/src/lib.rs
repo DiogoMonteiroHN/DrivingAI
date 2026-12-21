@@ -448,6 +448,29 @@ impl Pipeline {
         true
     }
 
+    /// Botão do volante lido diretamente (crate `drivingai-wheel`), para os jogos sem UDP
+    /// Action (iRacing, ACC): o mesmo "segurar = falar, toque = repete" do F1. No F1 25 não
+    /// se usa (o botão chega pelo evento `BUTN`; duas fontes no mesmo botão baralhavam-se).
+    pub fn on_wheel_button(&mut self, down: bool, now_ms: u64) {
+        if self.source.game == Game::F1_25 {
+            return;
+        }
+        if let Some(ev) = self.ptt.on_button(down, now_ms) {
+            self.on_talk(ev, now_ms);
+        }
+    }
+
+    /// Passagem do tempo para o botão do volante sem pacotes do jogo (menu, pausa): o
+    /// "segurar = falar" não pode esperar pelo próximo pacote. Chamar umas vezes por segundo.
+    pub fn tick_wheel_button(&mut self, now_ms: u64) {
+        if self.source.game == Game::F1_25 {
+            return;
+        }
+        if let Some(ev) = self.ptt.tick(now_ms) {
+            self.on_talk(ev, now_ms);
+        }
+    }
+
     /// Modo escolhido pelo piloto (`Some`) ou automático pela sessão do jogo (`None`).
     pub fn set_driving_mode(&mut self, mode: Option<DrivingMode>) {
         match mode {
@@ -1837,11 +1860,8 @@ impl Pipeline {
                 }
             }
         }
-        // A licença só se conta no F1 25: nos outros jogos ainda não há os eventos de
-        // contacto, saída de pista e penalização, e zeros diriam "sessão limpa" sem o ser.
-        if self.source.game != Game::F1_25 {
-            return;
-        }
+        // Os três jogos contam a licença: o iRacing e o ACC traduzem os incidentes, as
+        // penalizações e as voltas apagadas para os eventos do F1 (ver os tradutores).
         let r = self.licenca.resumo();
         match self.licenca_fim.last_mut() {
             Some((g, antigo)) if *g == self.generation => *antigo = r,

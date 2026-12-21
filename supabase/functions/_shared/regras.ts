@@ -92,7 +92,10 @@ export interface TextoConfirmado {
 }
 export interface LimitePista {
   curva: number;
+  /** Vazia: a fonte não diz onde na curva (vale a curva toda). */
   onde: ("entrada" | "saida" | "apice")[];
+  /** Sem ela vale em todas as sessões; com ela, só nestes tipos de sessão. */
+  sessoes?: TipoSessao[];
   consequencia: "aviso" | "apaga_volta" | "apaga_volta_e_seguinte";
   texto: string;
   confirmado: boolean;
@@ -104,6 +107,8 @@ export interface Pista {
   nome: string;
   jogos: Record<string, { track_id: number }>;
   fontes: { titulo: string; url: string; versao?: string; data?: string }[];
+  /** Sem ele: fim de semana normal (Secção B). Sprint: há Sprint Qualifying e Sprint. */
+  fim_de_semana?: { formato: "normal" | "sprint"; confirmado: boolean };
   velocidade_boxes_kmh?: { valor: number; confirmado: boolean };
   limites_pista?: LimitePista[];
   regresso_pista?: TextoConfirmado[];

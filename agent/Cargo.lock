@@ -419,6 +419,7 @@ dependencies = [
 name = "drivingai-telemetry-acc"
 version = "0.1.0"
 dependencies = [
+ "drivingai-pipeline",
  "drivingai-session",
  "drivingai-shm",
  "drivingai-telemetry-f1",
@@ -432,6 +433,7 @@ version = "0.1.0"
 name = "drivingai-telemetry-iracing"
 version = "0.1.0"
 dependencies = [
+ "drivingai-pipeline",
  "drivingai-session",
  "drivingai-shm",
  "drivingai-telemetry-f1",
@@ -455,6 +457,13 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "drivingai-wheel"
+version = "0.1.0"
+dependencies = [
+ "windows",
 ]
 
 [[package]]

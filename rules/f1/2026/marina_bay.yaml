@@ -1,0 +1,43 @@
+# GP de Singapura 2026 (Marina Bay). Só factos resumidos por nós + link para a FIA.
+categoria: f1
+ano: 2026
+pista: marina_bay
+nome: "Marina Bay (Singapura)"
+jogos:
+  f1-25: { track_id: 12 }
+fontes:
+  - titulo: "Race Director's Competition Notes (GP de Singapura 2026)"
+    versao: "V2"
+    data: "2026-10-09"
+    url: "https://www.fia.com/system/files/decision-document/2026_singapore_grand_prix_-_race_directors_competition_notes_v2.pdf"
+fim_de_semana:
+  formato: sprint
+  confirmado: true
+# "During any LTCS" = treinos e qualificações (Secção B, Apêndice B1, definições).
+limites_pista:
+  - curva: 18
+    onde: []
+    sessoes: [treino, qualificacao_sprint, qualificacao]
+    consequencia: apaga_volta_e_seguinte
+    texto: "Nos treinos e qualificações, sair dos limites na T18 ou na T19 pode apagar essa volta e a seguinte."
+    confirmado: true
+  - curva: 19
+    onde: []
+    sessoes: [treino, qualificacao_sprint, qualificacao]
+    consequencia: apaga_volta_e_seguinte
+    texto: "Nos treinos e qualificações, sair dos limites na T18 ou na T19 pode apagar essa volta e a seguinte."
+    confirmado: true
+regresso_pista:
+  - texto: "Quem falhar a T2 e passar todo à direita da zebra laranja fica à direita do bloco de esferovite e volta por fora da T3."
+    curvas: [2, 3]
+    confirmado: true
+alteracoes_circuito:
+  - texto: "Tiradas as zebras laranja dos ápices da T1, T3, T16, T17 e T18."
+    curvas: [1, 3, 16, 17, 18]
+    confirmado: true
+  - texto: "Linha branca realinhada na T13 (direita) e na T14 (esquerda)."
+    curvas: [13, 14]
+    confirmado: true
+  - texto: "Bloco de esferovite maior na escapatória da T3, lado direito."
+    curvas: [3]
+    confirmado: true

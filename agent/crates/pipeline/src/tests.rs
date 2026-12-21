@@ -1523,10 +1523,11 @@ fn other_games_use_the_ids_of_the_source() {
         assert_eq!(c.car_key.as_deref(), Some("carro:132"));
     }
     assert_eq!(p.track_now(), None, "desafios por pista: só no F1 25");
-    assert!(
-        p.take_licence_summaries().is_empty(),
-        "licença só no F1 25: sem contagens inventadas"
-    );
+    // A licença conta também no iRacing (os incidentes chegam como eventos do F1, traduzidos
+    // pelo crate do iRacing; aqui não houve nenhum).
+    let fim = p.take_licence_summaries();
+    let (_, r) = fim.last().expect("resumo da licença também no iRacing");
+    assert_eq!((r.contactos, r.saidas_pista, r.penalizacoes), (0, 0, 0));
     assert_eq!(Game::IRacing.id(), "iracing");
     assert_eq!(
         Game::Acc.id(),
@@ -2367,4 +2368,62 @@ fn beating_the_target_is_said_once() {
         1,
         "{s:?}"
     );
+}
+
+/// Botão do volante lido diretamente (iRacing, ACC): segurar = falar, toque = repete; no
+/// F1 25 só conta o evento `BUTN` (passo 5.1/5.2).
+#[test]
+fn the_wheel_button_read_directly_works_outside_f1_only() {
+    let tick = |p: &mut Pipeline, t: u64| {
+        let packet = drivingai_telemetry_f1::parse(&lap_data(1, 100.0, 1_000, 0)).unwrap();
+        p.on_packet(&packet, t);
+    };
+    // F1 25: ignorado.
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_wheel_button(true, 0);
+    for t in (100..3_000).step_by(100) {
+        tick(&mut p, t);
+    }
+    p.on_wheel_button(false, 3_000);
+    assert!(p.take_talk_events().is_empty());
+
+    for game in [Game::IRacing, Game::Acc] {
+        let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        p.set_source(Source {
+            game,
+            track: Some("pista:1".into()),
+            car: Some("carro:1".into()),
+        });
+        tick(&mut p, 0);
+        p.on_wheel_button(true, 100);
+        for t in (200..3_000).step_by(100) {
+            tick(&mut p, t);
+        }
+        p.on_wheel_button(false, 3_000);
+        let evs = p.take_talk_events();
+        assert_eq!(evs.first(), Some(&PttEvent::TalkStart), "{game:?}");
+        assert!(
+            matches!(evs.last(), Some(PttEvent::TalkEnd { held_ms }) if *held_ms >= 2_800),
+            "{game:?}: {evs:?}"
+        );
+        // Sem pacotes do jogo (pausa): o tique do volante basta para começar a ouvir.
+        p.on_wheel_button(true, 5_000);
+        p.tick_wheel_button(5_200);
+        assert!(
+            p.take_talk_events().is_empty(),
+            "{game:?}: ainda pode ser um toque"
+        );
+        p.tick_wheel_button(5_500);
+        assert_eq!(p.take_talk_events(), vec![PttEvent::TalkStart], "{game:?}");
+        p.on_wheel_button(false, 6_000);
+        assert!(matches!(
+            p.take_talk_events().as_slice(),
+            [PttEvent::TalkEnd { .. }]
+        ));
+        // Toque curto: é um "repete", não uma pergunta (sem nada dito, não há o que repetir;
+        // o "repete" é o mesmo caminho do F1, testado em `a_short_tap_repeats_the_last_message`).
+        p.on_wheel_button(true, 10_000);
+        p.on_wheel_button(false, 10_150);
+        assert!(p.take_talk_events().is_empty(), "{game:?}");
+    }
 }
