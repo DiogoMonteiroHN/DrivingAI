@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  erroDoServidor, ficheiroDoSetup, FORMATO, ladoALado, nomeDoFicheiro, TAMANHO_MAX, textoDoFicheiro, triarFicheiro, triarTexto, VERSAO,
+  erroDoServidor, ficheiroDoSetup, FORMATO, importavel, ladoALado, nomeDoFicheiro, TAMANHO_MAX, textoDoFicheiro, triarFicheiro, triarTexto, VERSAO,
 } from "./setup-ficheiro.ts";
 
 const base = {
@@ -87,6 +87,15 @@ test("códigos do servidor", () => {
   assert.equal(erroDoServidor("SF002"), "jogo");
   assert.equal(erroDoServidor("SR001"), "regras");
   assert.equal(erroDoServidor("SL001"), "limite");
+  assert.equal(erroDoServidor("22P05"), "formato");
+  assert.equal(erroDoServidor("22P02"), "formato");
   assert.equal(erroDoServidor("42501"), "erro");
   assert.equal(erroDoServidor(undefined), "erro");
+});
+
+test("só se exporta o que se pode voltar a importar", () => {
+  assert.equal(importavel({ jogo: "f1-25", carro: "f1", pista: "pista:9" }), true);
+  assert.equal(importavel({ jogo: "f1-25", carro: "carro:?", pista: "pista:9" }), false);
+  assert.equal(importavel({ jogo: "f1-25", carro: "f1", pista: "pista:-1" }), false);
+  assert.equal(importavel({ jogo: "iracing", carro: "f1", pista: "pista:9" }), false);
 });

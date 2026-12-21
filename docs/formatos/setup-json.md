@@ -38,7 +38,7 @@ Só estes. Uma chave que não está aqui faz o ficheiro ser **recusado** (não �
 | `formato` | sim | sempre `"lapsmate-setup"` |
 | `versao` | sim | `1` (número) |
 | `jogo` | sim | `"f1-25"`, `"iracing"` ou `"acc"`; só se importam jogos com regras no LapsMate (hoje só `f1-25`) |
-| `carro` | sim | texto de 1 a 60 carateres: letras, números, espaço e `. ' ( ) -` |
+| `carro` | sim | texto de 1 a 60 carateres: letras, números, espaço e `. ' ( ) -`; no F1 25 é sempre `"f1"` (o que a app envia) |
 | `pista` | sim | como nas sessões; no F1 25 é o id do jogo, `"pista:N"` (N de 0 a 999, sem zeros à esquerda) |
 | `condicao` | sim | `"seco"`, `"chuva-fraca"` ou `"chuva-forte"` |
 | `tipo` | não | `"qualificacao"`, `"corrida"` ou `null` (ao partilhar sem tipo, o piloto escolhe) |

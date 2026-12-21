@@ -77,9 +77,13 @@ begin
     raise exception 'pista inválida' using errcode = 'SF001';
   end if;
   pista := p ->> 'pista';
-  -- No F1 25 a pista é o id do jogo, como nas sessões ("pista:5").
+  -- No F1 25 a pista é o id do jogo, como nas sessões ("pista:5"), e o carro é sempre "f1"
+  -- (o que a app envia): nada de texto livre a aparecer na biblioteca.
   if jogo = 'f1-25' and pista !~ '^pista:(0|[1-9][0-9]{0,2})$' then
     raise exception 'pista do F1 25 inválida' using errcode = 'SF001';
+  end if;
+  if jogo = 'f1-25' and carro <> 'f1' then
+    raise exception 'carro do F1 25 inválido' using errcode = 'SF001';
   end if;
   if jsonb_typeof(p -> 'condicao') <> 'string'
      or (p ->> 'condicao') not in ('seco', 'chuva-fraca', 'chuva-forte') then

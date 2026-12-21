@@ -109,7 +109,9 @@ begin
   assert pg_temp.ler((bom || jsonb_build_object('carro', repeat('a', 61)))::text) = 'SF001', 'carro longo';
   assert pg_temp.ler((bom || '{"carro": 1}')::text) = 'SF001', 'carro número';
   assert pg_temp.ler((bom || '{"carro": "a\nb"}')::text) = 'SF001', 'carro com nova linha';
-  assert pg_temp.ler((bom || jsonb_build_object('carro', repeat('a', 60)))::text) = 'ok', 'carro com 60';
+  assert pg_temp.ler((bom || jsonb_build_object('carro', repeat('a', 60)))::text) = 'SF001', 'F1 25: carro só f1';
+  assert pg_temp.ler((bom || '{"carro": "x.com"}')::text) = 'SF001', 'F1 25: carro com texto livre';
+  assert pg_temp.ler((bom || '{"carro": "F1"}')::text) = 'SF001', 'F1 25: carro em maiúsculas';
   -- Pista.
   assert pg_temp.ler((bom || '{"pista": "Spa"}')::text) = 'SF001', 'pista F1 25 sem id';
   assert pg_temp.ler((bom || '{"pista": "pista:09"}')::text) = 'SF001', 'pista com zero à esquerda';

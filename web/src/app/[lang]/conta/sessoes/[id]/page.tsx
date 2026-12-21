@@ -21,6 +21,7 @@ import { MapaPista } from "./mapa";
 import { GrelhaMicrosetores } from "./microsetores";
 import { PartilharSetup, type VoltaComSetup } from "./partilhar";
 import { ExportarSetup } from "./exportar";
+import { importavel } from "@/lib/setup-ficheiro";
 import { Debrief } from "./debrief";
 import { lerDebrief } from "@/lib/debrief-dados";
 import { lerResultado } from "@/lib/setup-ia";
@@ -169,7 +170,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
         <PartilharSetup
           lang={lang}
           sessao={s.id}
-          voltas={comSetup}
+          voltas={comSetup.map((v) => ({ numero: v.numero, tempo_ms: v.tempo_ms, partilhado: v.partilhado }))}
           melhor={nMelhor}
           condicao={condicaoDaSessao(s.condicoes)}
           tipo={tipoDaSessao(s.tipo_sessao)}
@@ -181,7 +182,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
           sep={sep}
         />
         {/* O setup de uma volta num ficheiro .json (2.8): só no browser, com o que já está na página. */}
-        <ExportarSetup
+        {importavel(s) && <ExportarSetup
           sessao={{ jogo: s.jogo, carro: s.carro, pista: s.pista }}
           voltas={comSetup.map((v) => ({ numero: v.numero, tempo_ms: v.tempo_ms, setup: v.setup }))}
           melhor={nMelhor}
@@ -194,7 +195,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
           condicoes={d.conta.progresso.condicoes as Record<string, string>}
           tipos={d.biblioteca.tipos as Record<string, string>}
           sep={sep}
-        />
+        />}
         {debrief && (
           <Cartao titulo={t.debrief.titulo} idTitulo="debrief-titulo">
             <Debrief lang={lang} sessao={id} inicial={debrief} semPlano={comPlano === false} t={t.debrief} />

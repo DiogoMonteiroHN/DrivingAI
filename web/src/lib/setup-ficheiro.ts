@@ -54,6 +54,11 @@ export function textoDoFicheiro(f: FicheiroSetup): string {
   return `${JSON.stringify(f, null, 2)}\n`;
 }
 
+/** Se um ficheiro de uma volta se pode voltar a importar (só F1 25, com o carro e a pista da app). */
+export function importavel(s: { jogo: string; carro: string; pista: string }): boolean {
+  return s.jogo === "f1-25" && s.carro === "f1" && /^pista:(0|[1-9][0-9]{0,2})$/.test(s.pista);
+}
+
 /** Nome do ficheiro: só letras, números e hífenes (ex.: lapsmate-setup-f1-25-pista-9-seco.json). */
 export function nomeDoFicheiro(f: Pick<FicheiroSetup, "jogo" | "pista" | "condicao">, extra?: string): string {
   const limpo = (x: string) =>
@@ -121,7 +126,8 @@ export function ladoALado(a: unknown, b: unknown): Linha[] {
 
 /** Códigos de erro do servidor para a mensagem a mostrar. */
 export function erroDoServidor(code: string | undefined): "formato" | "jogo" | "regras" | "limite" | "erro" {
-  if (code === "SF001") return "formato";
+  // SF001 e os erros do Postgres a ler um JSON que ele não aceita (\u0000, metade de um par UTF-16).
+  if (code === "SF001" || code === "22P05" || code === "22P02" || code === "22023") return "formato";
   if (code === "SF002") return "jogo";
   if (code === "SR001") return "regras";
   if (code === "SL001") return "limite";

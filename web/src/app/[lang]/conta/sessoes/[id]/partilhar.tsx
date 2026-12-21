@@ -15,8 +15,8 @@ type Textos = {
 
 export type VoltaComSetup = {
   numero: number; tempo_ms: number; partilhado: string | null;
-  /** Os valores do setup (só o dono os lê), para o ficheiro .json. */
-  setup: unknown;
+  /** Os valores do setup (só o dono os lê), para o ficheiro .json; não vai para este cartão. */
+  setup?: unknown;
 };
 
 const botao = "min-h-11 w-fit bg-botao px-6 font-titulo font-bold uppercase tracking-wider text-white disabled:opacity-60";
