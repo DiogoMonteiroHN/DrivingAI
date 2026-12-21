@@ -1014,7 +1014,7 @@
       "jogos": "¿En qué juegos corres?",
       "motivo": "¿Por qué quieres entrar? (opcional)",
       "motivoAjuda": "Hasta 500 caracteres. No escribas datos personales.",
-      "consentimento": "Acepto que LapsMate guarde esta inscripción (juegos y el texto de arriba) para elegir a los pilotos de la beta, y las opiniones que envíe para mejorar el producto. Puedo salir y borrar la inscripción en cualquier momento.",
+      "consentimento": "Acepto que LapsMate guarde esta inscripción (juegos y el texto de arriba) para elegir a los pilotos de la beta, y las opiniones que envíe para mejorar el producto. Puedo salir en cualquier momento: la inscripción y las opiniones se borran.",
       "enviarInscricao": "Enviar inscripción",
       "aMinha": "Mi inscripción",
       "estados": {
@@ -1024,14 +1024,14 @@
         "terminado": "Beta terminada"
       },
       "explica": {
-        "pendente": "Hemos recibido tu inscripción. Te avisaremos cuando decidamos.",
+        "pendente": "Hemos recibido tu inscripción. Cuando decidamos, te avisaremos en la campana del panel y aquí.",
         "ativo": "Tienes las funciones de Pro sin pagar. Cuéntanos qué funciona y qué no.",
         "recusado": "Esta vez no has entrado. Gracias por tu interés.",
         "terminado": "Tu participación en la beta ha terminado. Gracias por la ayuda."
       },
       "ate": "hasta el {data}",
       "inscritoEm": "Inscripción del {data}",
-      "sairConfirmo": "Quiero salir de la beta y borrar mi inscripción.",
+      "sairConfirmo": "Quiero salir de la beta y borrar mi inscripción y mis opiniones.",
       "sair": "Salir de la beta",
       "feedback": "Opiniones",
       "feedbackIntro": "Qué te ayudó, qué falló, qué falta. Lo leemos todo. No escribas datos personales.",
@@ -1134,7 +1134,10 @@
     "avisosTipos": {
       "licenca_nivel": "Has subido al nivel {nivel}.",
       "pc_ligado": "Se ha vinculado un PC nuevo a tu cuenta.",
-      "equipa_entrou": "{nome} se ha unido a tu equipo."
+      "equipa_entrou": "{nome} se ha unido a tu equipo.",
+      "beta_decisao": "Has entrado en la beta cerrada: tienes las funciones de Pro sin pagar. Mira hasta cuándo en Mi plan.",
+      "beta_recusado": "Esta vez no has entrado en la beta cerrada. Gracias por tu interés.",
+      "beta_terminado": "Tu participación en la beta cerrada ha terminado. Gracias por la ayuda."
     },
     "novo": "Nuevo"
   },

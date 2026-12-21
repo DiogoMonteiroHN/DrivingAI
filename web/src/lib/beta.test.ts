@@ -29,6 +29,7 @@ test("decisão do Super Admin", () => {
   assert.equal(lerDecisao(fd([["nome", "a b"], ["estado", "recusado"]])), null);
   assert.equal(lerDecisao(fd([["nome", "ana_1"], ["estado", "pendente"]])), null);
   assert.equal(lerDecisao(fd([["nome", "ana_1"], ["estado", "ativo"], ["ate", "amanhã"]])), null);
+  assert.equal(lerDecisao(fd([["nome", "ana_1"], ["estado", "ativo"], ["ate", "2027-02-31"]])), null);
   assert.deepEqual(lerDecisao(fd([["nome", "ana_1"], ["estado", "ativo"], ["ate", "2027-03-31"]])), { nome: "ana_1", estado: "ativo", ate: "2027-03-31" });
   assert.deepEqual(lerDecisao(fd([["nome", "ana_1"], ["estado", "terminado"], ["ate", "x"]])), { nome: "ana_1", estado: "terminado", ate: null });
 });

@@ -6,6 +6,9 @@ const modelos = {
   licenca_nivel: "Subiste para o nível {nivel}.",
   pc_ligado: "Um PC novo ficou ligado à tua conta.",
   equipa_entrou: "{nome} entrou na tua equipa.",
+  beta_decisao: "Entraste na beta fechada.",
+  beta_recusado: "Não entraste na beta.",
+  beta_terminado: "A beta terminou.",
 };
 
 test("lê a resposta de minhas_novidades()", () => {
@@ -36,4 +39,13 @@ test("nível da licença com o nome da língua", () => {
   }).avisos;
   assert.equal(textoAviso(a, modelos, { iniciacao: "Iniciação" }), "Subiste para o nível Iniciação.");
   assert.equal(a.lido, true);
+});
+
+test("aviso da beta: um texto por decisão, no módulo O meu plano", () => {
+  const n = lerNovidades({ avisos: [
+    { id: 8, tipo: "beta_decisao", modulo: "plano", dados: { estado: "ativo" }, criado_em: "2026-12-21T10:00:00Z", lido: false },
+    { id: 9, tipo: "beta_decisao", modulo: "plano", dados: { estado: "recusado" }, criado_em: "2026-12-21T10:00:00Z", lido: false },
+    { id: 10, tipo: "beta_decisao", modulo: "plano", dados: { estado: "terminado" }, criado_em: "2026-12-21T10:00:00Z", lido: false },
+  ] }).avisos;
+  assert.deepEqual(n.map((a) => textoAviso(a, modelos, {})), ["Entraste na beta fechada.", "Não entraste na beta.", "A beta terminou."]);
 });

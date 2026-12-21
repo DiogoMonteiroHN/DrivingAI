@@ -43,6 +43,8 @@ export function lerDecisao(dados: FormData): { nome: string; estado: "ativo" | "
   if (e !== "ativo" && e !== "recusado" && e !== "terminado") return null;
   if (e !== "ativo") return { nome, estado: e, ate: null };
   const ate = String(dados.get("ate") ?? "");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(ate) || Number.isNaN(Date.parse(`${ate}T00:00:00Z`))) return null;
+  // A data tem de existir (2027-02-31 não): ida e volta pelo calendário.
+  const d = new Date(`${ate}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ate) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== ate) return null;
   return { nome, estado: e, ate };
 }

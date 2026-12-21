@@ -88,16 +88,16 @@ export default async function BetaAdmin({ params, searchParams }: PageProps<"/[l
                         <input type="hidden" name="lang" value={lang} />
                         <input type="hidden" name="nome" value={i.nome_publico} />
                         <label className="flex flex-col text-xs">Ação
-                          <select name="estado" className={campo} defaultValue={i.estado === "ativo" ? "ativo" : i.estado === "pendente" ? "ativo" : "recusado"}>
+                          <select name="estado" aria-label={`Ação para ${i.nome_publico}`} className={campo} defaultValue={i.estado === "ativo" ? "ativo" : i.estado === "pendente" ? "ativo" : "recusado"}>
                             <option value="ativo">{i.estado === "ativo" ? "Prolongar" : "Aceitar"}</option>
                             <option value="recusado">Recusar</option>
                             <option value="terminado">Terminar</option>
                           </select>
                         </label>
                         <label className="flex flex-col text-xs">Até (só aceitar)
-                          <input type="date" name="ate" className={campo} />
+                          <input type="date" name="ate" aria-label={`Até quando (${i.nome_publico})`} className={campo} />
                         </label>
-                        <button type="submit" className="min-h-11 cursor-pointer rounded-lg border border-linha-forte px-3">Guardar</button>
+                        <button type="submit" aria-label={`Guardar a decisão de ${i.nome_publico}`} className="min-h-11 cursor-pointer rounded-lg border border-linha-forte px-3">Guardar</button>
                       </form>
                     </td>
                   </tr>

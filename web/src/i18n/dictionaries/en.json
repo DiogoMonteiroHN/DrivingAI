@@ -1014,7 +1014,7 @@
       "jogos": "Which games do you race in?",
       "motivo": "Why do you want to join? (optional)",
       "motivoAjuda": "Up to 500 characters. Don't include personal data.",
-      "consentimento": "I agree that LapsMate keeps this sign-up (games and the text above) to choose the beta drivers, and the feedback I send to improve the product. I can leave and delete my sign-up at any time.",
+      "consentimento": "I agree that LapsMate keeps this sign-up (games and the text above) to choose the beta drivers, and the feedback I send to improve the product. I can leave at any time: my sign-up and feedback are deleted.",
       "enviarInscricao": "Send sign-up",
       "aMinha": "My sign-up",
       "estados": {
@@ -1024,14 +1024,14 @@
         "terminado": "Beta ended"
       },
       "explica": {
-        "pendente": "We've received your sign-up. We'll let you know when we decide.",
+        "pendente": "We've received your sign-up. When we decide, we'll let you know in the dashboard bell and here.",
         "ativo": "You have the Pro features without paying. Tell us what works and what doesn't.",
         "recusado": "You weren't selected this time. Thanks for your interest.",
         "terminado": "Your beta participation has ended. Thanks for your help."
       },
       "ate": "until {data}",
       "inscritoEm": "Signed up on {data}",
-      "sairConfirmo": "I want to leave the beta and delete my sign-up.",
+      "sairConfirmo": "I want to leave the beta and delete my sign-up and feedback.",
       "sair": "Leave the beta",
       "feedback": "Feedback",
       "feedbackIntro": "What helped, what broke, what's missing. We read everything. Don't include personal data.",
@@ -1134,7 +1134,10 @@
     "avisosTipos": {
       "licenca_nivel": "You moved up to {nivel}.",
       "pc_ligado": "A new PC was linked to your account.",
-      "equipa_entrou": "{nome} joined your team."
+      "equipa_entrou": "{nome} joined your team.",
+      "beta_decisao": "You're in the closed beta: you have the Pro features without paying. See until when in My plan.",
+      "beta_recusado": "You weren't selected for the closed beta this time. Thanks for your interest.",
+      "beta_terminado": "Your closed beta participation has ended. Thanks for your help."
     },
     "novo": "New"
   },

@@ -1014,7 +1014,7 @@
       "jogos": "Em quais jogos você corre?",
       "motivo": "Por que você quer entrar? (opcional)",
       "motivoAjuda": "Até 500 caracteres. Não escreva dados pessoais.",
-      "consentimento": "Aceito que o LapsMate guarde esta inscrição (jogos e o texto acima) para escolher os pilotos do beta, e o feedback que eu enviar para melhorar o produto. Posso sair e apagar a inscrição a qualquer momento.",
+      "consentimento": "Aceito que o LapsMate guarde esta inscrição (jogos e o texto acima) para escolher os pilotos do beta, e o feedback que eu enviar para melhorar o produto. Posso sair a qualquer momento: a inscrição e o feedback são apagados.",
       "enviarInscricao": "Enviar inscrição",
       "aMinha": "Minha inscrição",
       "estados": {
@@ -1024,14 +1024,14 @@
         "terminado": "Beta encerrado"
       },
       "explica": {
-        "pendente": "Recebemos sua inscrição. Avisaremos quando decidirmos.",
+        "pendente": "Recebemos sua inscrição. Quando decidirmos, avisaremos no sino do painel e aqui.",
         "ativo": "Você tem as funções do Pro sem pagar. Conte para a gente o que funciona e o que não funciona.",
         "recusado": "Desta vez você não entrou. Obrigado pelo interesse.",
         "terminado": "Sua participação no beta terminou. Obrigado pela ajuda."
       },
       "ate": "até {data}",
       "inscritoEm": "Inscrição de {data}",
-      "sairConfirmo": "Quero sair do beta e apagar minha inscrição.",
+      "sairConfirmo": "Quero sair do beta e apagar minha inscrição e meu feedback.",
       "sair": "Sair do beta",
       "feedback": "Feedback",
       "feedbackIntro": "O que ajudou, o que falhou, o que falta. Lemos tudo. Não escreva dados pessoais.",
@@ -1134,7 +1134,10 @@
     "avisosTipos": {
       "licenca_nivel": "Você subiu para o nível {nivel}.",
       "pc_ligado": "Um PC novo foi conectado à sua conta.",
-      "equipa_entrou": "{nome} entrou na sua equipe."
+      "equipa_entrou": "{nome} entrou na sua equipe.",
+      "beta_decisao": "Você entrou no beta fechado: tem as funções do Pro sem pagar. Veja até quando em Meu plano.",
+      "beta_recusado": "Desta vez você não entrou no beta fechado. Obrigado pelo interesse.",
+      "beta_terminado": "Sua participação no beta fechado terminou. Obrigado pela ajuda."
     },
     "novo": "Novo"
   },

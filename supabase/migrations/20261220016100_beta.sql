@@ -40,6 +40,12 @@ create table public.beta_feedback (
 );
 create index beta_feedback_user_em on public.beta_feedback (user_id, em);
 
+-- Aviso no sino do painel quando o Super Admin decide (módulo O meu plano).
+alter table public.avisos drop constraint avisos_tipo_check,
+  add constraint avisos_tipo_check check (tipo in ('licenca_nivel', 'pc_ligado', 'equipa_entrou', 'beta_decisao'));
+alter table public.avisos drop constraint avisos_modulo_check,
+  add constraint avisos_modulo_check check (modulo in ('sessoes', 'licenca', 'equipa', 'plano', 'pcs', 'admin'));
+
 alter table public.beta_inscricoes enable row level security;
 alter table public.beta_registo enable row level security;
 alter table public.beta_feedback enable row level security;
@@ -110,12 +116,16 @@ language sql stable security definer set search_path = '' as $$
   from public.beta_inscricoes b where b.user_id = auth.uid()
 $$;
 
--- Sair: a inscrição apaga-se (o feedback já enviado fica, até a conta ser apagada).
+-- Sair: a inscrição e o feedback apagam-se (a base é o consentimento, que se retira ao sair).
+-- O registo das decisões fica até a conta ser apagada.
 create function public.sair_beta() returns boolean
 language plpgsql volatile security definer set search_path = '' as $$
+declare apagou boolean;
 begin
   delete from public.beta_inscricoes where user_id = auth.uid();
-  return found;
+  apagou := found;
+  delete from public.beta_feedback where user_id = auth.uid();
+  return apagou;
 end $$;
 
 -- Feedback: só quem está na beta, até 10 por dia.
@@ -157,7 +167,7 @@ end $$;
 -- Aceitar (até uma data), recusar, terminar ou prolongar. Fica no registo.
 create function public.beta_decidir(p_nome text, p_estado text, p_ate date) returns boolean
 language plpgsql volatile security definer set search_path = '' as $$
-declare alvo uuid; atual text; ate timestamptz;
+declare alvo uuid; atual text; ate timestamptz; hoje date := (now() at time zone 'UTC')::date;
 begin
   if not public.is_super_admin() then raise exception 'sem permissão' using errcode = '42501'; end if;
   if p_estado not in ('ativo', 'recusado', 'terminado') then raise exception 'estado' using errcode = 'P0001'; end if;
@@ -166,16 +176,18 @@ begin
   where lower(p.nome_publico) = lower(p_nome) for update of b;
   if alvo is null then return false; end if;
   if p_estado = 'ativo' then
-    if p_ate is null or p_ate <= current_date or p_ate > current_date + 366 then
+    if p_ate is null or p_ate <= hoje or p_ate > hoje + 366 then
       raise exception 'data' using errcode = 'P0001';
     end if;
-    ate := (p_ate + 1)::timestamptz;
+    -- O acesso acaba às 00:00 UTC do dia a seguir ao escolhido (não depende do fuso da sessão).
+    ate := (p_ate + 1)::timestamp at time zone 'UTC';
   end if;
   update public.beta_inscricoes set estado = p_estado, acesso_ate = ate, decidido_em = now()
   where user_id = alvo;
   insert into public.beta_registo (admin, piloto_id, piloto, acao, acesso_ate)
   values (auth.uid(), alvo, (select nome_publico from public.profiles where id = alvo),
     case when p_estado = 'ativo' and atual = 'ativo' then 'prolongado' else p_estado end, ate);
+  perform public.criar_aviso(alvo, 'beta_decisao', 'plano', jsonb_build_object('estado', p_estado));
   return true;
 end $$;
 

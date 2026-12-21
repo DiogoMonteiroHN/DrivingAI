@@ -88,6 +88,12 @@ do $$ begin
   assert (select count(*) from public.beta_registo where admin = '00000000-0000-0000-0000-0000000289ad') = 3, 'quem decidiu';
   assert public.tem_plano_pago('00000000-0000-0000-0000-0000000289a1'), 'ana tem as funções pagas';
   assert not public.tem_plano_pago('00000000-0000-0000-0000-0000000289a2'), 'bruno não';
+  assert (select count(*) from public.avisos where user_id = '00000000-0000-0000-0000-0000000289a1'
+    and tipo = 'beta_decisao' and modulo = 'plano' and dados ->> 'estado' = 'ativo') = 2, 'aviso à ana (aceite e prolongada)';
+  assert (select dados ->> 'estado' from public.avisos where user_id = '00000000-0000-0000-0000-0000000289a2'
+    and tipo = 'beta_decisao') = 'recusado', 'aviso ao bruno';
+  assert (select acesso_ate from public.beta_inscricoes where user_id = '00000000-0000-0000-0000-0000000289a1')
+    = (((now() at time zone 'UTC')::date + 61)::timestamp at time zone 'UTC'), 'fim às 00:00 UTC do dia seguinte';
   -- Não toca nas subscrições.
   assert (select count(*) from public.subscriptions where user_id in
     ('00000000-0000-0000-0000-0000000289a1', '00000000-0000-0000-0000-0000000289a2')) = 0, 'sem subscrição';
@@ -98,6 +104,10 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000289a2');
 do $$ begin
   assert public.inscrever_beta(array['f1-25'], '', true) = 'recusado', 'fica recusado';
   assert pg_temp.erro($q$select public.enviar_feedback_beta('app', 'olá')$q$) like '%fora%', 'recusado sem feedback';
+  -- Decisão documentada: quem foi recusado pode sair e voltar a inscrever-se (fica por decidir).
+  assert public.sair_beta(), 'bruno sai';
+  assert public.inscrever_beta(array['f1-25'], '', true) = 'pendente', 'volta a pendente';
+  assert public.sair_beta(), 'bruno sai outra vez';
 end $$;
 reset role;
 
@@ -153,6 +163,7 @@ end $$;
 reset role;
 do $$ begin
   assert (select count(*) from public.beta_registo) = 4, 'registo fica';
+  assert (select count(*) from public.beta_feedback where user_id = '00000000-0000-0000-0000-0000000289a1') = 0, 'feedback apagado ao sair';
 end $$;
 -- Apagar a conta apaga o registo dessa pessoa.
 delete from public.profiles where id = '00000000-0000-0000-0000-0000000289a2';
