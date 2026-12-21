@@ -27,7 +27,7 @@ pub fn weekly_briefing(s: WeeklyStanding, l: Lingua) -> Option<String> {
         return Some(match l {
             PtPt => "Esta pista é a do desafio da semana. Entra no desafio no painel para as tuas voltas contarem.".into(),
             PtBr => "Esta pista é a do desafio da semana. Entre no desafio no painel para suas voltas contarem.".into(),
-            EsEs => "Este circuito es el del reto de la semana. Únete al reto en el panel para que tus vueltas cuenten.".into(),
+            EsEs => "Este circuito es el del desafío de la semana. Únete al desafío en el panel para que tus vueltas cuenten.".into(),
             EnGb => "This is the weekly challenge track. Join the challenge in the dashboard so your laps count.".into(),
         });
     }
@@ -43,7 +43,7 @@ pub fn weekly_briefing(s: WeeklyStanding, l: Lingua) -> Option<String> {
                     "Desafio da semana: você está em primeiro, com {tempo}. Defenda a posição."
                 ),
                 EsEs => {
-                    format!("Reto de la semana: vas primero, con {tempo}. Defiende la posición.")
+                    format!("Desafío de la semana: vas primero, con {tempo}. Defiende la posición.")
                 }
                 EnGb => format!("Weekly challenge: you're first, with {tempo}. Defend it."),
             }
@@ -58,7 +58,7 @@ pub fn weekly_briefing(s: WeeklyStanding, l: Lingua) -> Option<String> {
                     "Desafio da semana: você está no lugar {p} de {total}, com {tempo}. O primeiro tem {lider}."
                 ),
                 EsEs => format!(
-                    "Reto de la semana: vas en el puesto {p} de {total}, con {tempo}. El primero tiene {lider}."
+                    "Desafío de la semana: vas en el puesto {p} de {total}, con {tempo}. El primero tiene {lider}."
                 ),
                 EnGb => format!(
                     "Weekly challenge: you're in position {p} of {total}, with {tempo}. The leader has {lider}."
@@ -73,7 +73,7 @@ pub fn weekly_briefing(s: WeeklyStanding, l: Lingua) -> Option<String> {
                     format!("Desafio da semana: você ainda não tem volta. O primeiro tem {lider}.")
                 }
                 EsEs => {
-                    format!("Reto de la semana: aún no tienes vuelta. El primero tiene {lider}.")
+                    format!("Desafío de la semana: aún no tienes vuelta. El primero tiene {lider}.")
                 }
                 EnGb => {
                     format!("Weekly challenge: you don't have a lap yet. The leader has {lider}.")
@@ -83,7 +83,9 @@ pub fn weekly_briefing(s: WeeklyStanding, l: Lingua) -> Option<String> {
         (None, None) => match l {
             PtPt => "Desafio da semana: ainda ninguém tem volta. Podes ser o primeiro.".into(),
             PtBr => "Desafio da semana: ninguém tem volta ainda. Você pode ser o primeiro.".into(),
-            EsEs => "Reto de la semana: todavía nadie tiene vuelta. Puedes ser el primero.".into(),
+            EsEs => {
+                "Desafío de la semana: todavía nadie tiene vuelta. Puedes ser el primero.".into()
+            }
             EnGb => "Weekly challenge: nobody has a lap yet. You could be the first.".into(),
         },
         // Dados incoerentes (lugar sem primeiro, lugar 0, total menor): não se diz nada.
