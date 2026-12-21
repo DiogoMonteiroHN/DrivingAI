@@ -140,6 +140,8 @@ pub struct Pipeline {
     /// medidos nos treinos e na qualificação (3.13): fica
     /// enquanto a app está aberta (um fim de semana inteiro), não muda com a sessão.
     desgaste: drivingai_engineer::WearLearner,
+    /// O estado do carro no início da volta atual (para o consumo da volta, 3.4).
+    inicio_volta: Option<InicioVolta>,
     /// Estado e danos do carro do piloto (pacotes 7 e 10 do F1 25), os mais recentes, com o
     /// id da sessão do jogo de onde vieram.
     car_status: Option<(u64, drivingai_telemetry_f1::CarStatus)>,
@@ -236,6 +238,34 @@ pub struct ClosedLap {
     pub licenca: ResumoLicenca,
     /// O setup do carro quando a volta fechou (pacote Car Setups do jogo), se o jogo o enviou.
     pub setup: Option<drivingai_telemetry_f1::CarSetup>,
+    /// Consumo da volta (3.4, programa de pneus e combustível): combustível gasto (kg) e
+    /// subida do desgaste do pneu mais gasto (pontos %), medidos com os pacotes 7 e 10 entre
+    /// o fim da volta anterior e o fim desta. Só em voltas sem boxes nem flashbacks.
+    pub consumo: Consumo,
+}
+
+/// Consumo de uma volta; `None` = não medido.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Consumo {
+    pub combustivel_kg: Option<f32>,
+    pub desgaste_pct: Option<f32>,
+    /// Composto visual dos pneus no fim da volta (só com combustível ou desgaste medidos),
+    /// para o site só comparar voltas com os mesmos pneus.
+    pub composto: Option<u8>,
+}
+
+/// Limites plausíveis do consumo de uma volta (os mesmos da tabela `lap_consumo`).
+const MAX_COMBUSTIVEL_KG: f32 = 10.0;
+const MAX_DESGASTE_PCT: f32 = 25.0;
+
+/// O estado do carro no início de uma volta (fim da anterior), para medir o consumo dela.
+#[derive(Debug, Clone, Copy)]
+struct InicioVolta {
+    volta: u8,
+    combustivel_kg: f32,
+    composto: u8,
+    idade: u8,
+    desgaste: Option<f32>,
 }
 
 /// Voltas fechadas guardadas por ler (as mais antigas saem primeiro).
@@ -343,6 +373,7 @@ impl Pipeline {
             cortar_conversa: false,
             setup: None,
             desgaste: drivingai_engineer::WearLearner::new(),
+            inicio_volta: None,
             car_status: None,
             car_damage: None,
             uid_voltas: None,
@@ -777,6 +808,7 @@ impl Pipeline {
         }
         if let Some(lap) = closed {
             self.learn_wear(&lap);
+            let consumo = self.lap_consumption(&lap);
             // A anterior à espera (se for outra volta) já é definitiva.
             if let Some(h) = self.held_lap.take()
                 && h.lap.number != lap.number
@@ -811,6 +843,7 @@ impl Pipeline {
                 map: None,
                 licenca: ResumoLicenca::default(),
                 setup: self.setup,
+                consumo,
             });
             self.lap_condition.retain(|&(n, _)| n != lap.number);
             self.lap_condition
@@ -991,6 +1024,50 @@ impl Pipeline {
             clean_lap: !lap.pit && lap.flashbacks == 0,
         };
         self.desgaste.on_lap(sample);
+    }
+
+    /// Consumo da volta que fechou (combustível e desgaste desde o fim da anterior) e guarda o
+    /// estado atual como início da seguinte. Só com o estado do carro desta sessão, uma volta
+    /// sem boxes nem flashbacks, o início medido para esta mesma volta e valores plausíveis;
+    /// o desgaste só se for o mesmo jogo de pneus (composto igual, idade +1).
+    fn lap_consumption(&mut self, lap: &drivingai_core::Lap) -> Consumo {
+        let agora = if self.source.game == Game::F1_25 {
+            self.car_status().map(|st| InicioVolta {
+                volta: lap.number.wrapping_add(1),
+                combustivel_kg: st.fuel_in_tank,
+                composto: st.visual_tyre_compound,
+                idade: st.tyres_age_laps,
+                desgaste: self.car_damage().and_then(|d| {
+                    d.tyres_wear
+                        .iter()
+                        .all(|x| x.is_finite() && (0.0..=100.0).contains(x))
+                        .then(|| d.tyres_wear.iter().copied().fold(0.0_f32, f32::max))
+                }),
+            })
+        } else {
+            None
+        };
+        let inicio = std::mem::replace(&mut self.inicio_volta, agora);
+        let (Some(i), Some(a)) = (inicio, agora) else {
+            return Consumo::default();
+        };
+        if i.volta != lap.number || lap.pit || lap.flashbacks > 0 {
+            return Consumo::default();
+        }
+        let kg = i.combustivel_kg - a.combustivel_kg;
+        let mesmo_jogo = a.composto == i.composto && a.idade == i.idade.saturating_add(1);
+        let pct = match (i.desgaste, a.desgaste) {
+            (Some(w0), Some(w1)) if mesmo_jogo => Some(w1 - w0),
+            _ => None,
+        };
+        let combustivel_kg =
+            Some(kg).filter(|k| k.is_finite() && (0.0..=MAX_COMBUSTIVEL_KG).contains(k));
+        let desgaste_pct = pct.filter(|w| w.is_finite() && (0.0..=MAX_DESGASTE_PCT).contains(w));
+        Consumo {
+            combustivel_kg,
+            desgaste_pct,
+            composto: (combustivel_kg.is_some() || desgaste_pct.is_some()).then_some(a.composto),
+        }
     }
 
     /// Completa o plano com os pneus da grelha, o desgaste medido nos treinos com esse
@@ -1403,6 +1480,7 @@ impl Pipeline {
         self.flush_closed_laps();
         // O desgaste aprendido fica; a volta seguinte não se compara com a da outra sessão.
         self.desgaste.break_stint();
+        self.inicio_volta = None;
         self.licenca = ContagemLicenca::new();
         self.plano_feito = false;
         self.plano_espera_desde = None;
@@ -1483,6 +1561,8 @@ impl Pipeline {
         }
         // Nada do que estava para ser dito se diz.
         self.arbiter.clear();
+        // O combustível e os pneus voltaram atrás: o consumo desta volta já não se mede.
+        self.inicio_volta = None;
         self.spotter.on_flashback();
         self.steward.reset();
         self.speaking_until_ms = 0;

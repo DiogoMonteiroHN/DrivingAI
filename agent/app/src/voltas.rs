@@ -270,6 +270,9 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
                 curvas: m.corners.clone(),
             }),
             setup: v.setup.as_ref().and_then(setup_json),
+            combustivel_kg: v.consumo.combustivel_kg,
+            desgaste_pct: v.consumo.desgaste_pct,
+            composto: v.consumo.composto,
         };
         if let Err(e) = voltas::guardar_volta(&pasta, &meta, &ficheiro) {
             log.warn(

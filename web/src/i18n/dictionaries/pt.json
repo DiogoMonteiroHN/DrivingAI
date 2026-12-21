@@ -584,7 +584,10 @@
         "ideal": "Volta {volta}: a {s} s da volta ideal.",
         "ritmo": "Voltas {de} a {ate}.",
         "ritmoQueda": "Voltas {de} a {ate}: no fim, {s} s por volta mais lento do que no início.",
-        "ritmoGanho": "Voltas {de} a {ate}: no fim, {s} s por volta mais rápido do que no início."
+        "ritmoGanho": "Voltas {de} a {ate}: no fim, {s} s por volta mais rápido do que no início.",
+        "poupancaCombustivel": "Voltas {de} a {ate}: {c} % menos combustível por volta do que nas outras.",
+        "poupancaDesgaste": "Voltas {de} a {ate}: {g} % menos desgaste dos pneus por volta do que nas outras.",
+        "poupancaAmbos": "Voltas {de} a {ate}: {c} % menos combustível e {g} % menos desgaste dos pneus por volta do que nas outras."
       },
       "programas": {
         "reconhecimento": {
@@ -619,8 +622,8 @@
         },
         "pneus": {
           "nome": "Gestão de pneus e combustível",
-          "objetivo": "Um stint a poupar pneus ou combustível.",
-          "aprende": "Quanto controlas a temperatura e o consumo."
+          "objetivo": "5 voltas válidas seguidas a gastar pelo menos 5 % menos combustível ou 10 % menos desgaste dos pneus por volta do que as tuas outras voltas válidas da sessão com o mesmo tipo de pneus (são precisas pelo menos 3), sem perder mais de 1 s por volta.",
+          "aprende": "Quanto consegues poupar combustível e pneus sem perder ritmo."
         },
         "setupAB": {
           "nome": "Teste de setup A/B",
@@ -975,7 +978,7 @@
       "consistenciaValor": "As voltas variam {s} s (desvio padrão)",
       "consistenciaNum": "{n} voltas da sessão mais recente com 3 ou mais",
       "pneus": "Gestão de pneus",
-      "emPreparacao": "Em preparação: a app ainda não envia os dados dos pneus.",
+      "emPreparacao": "Em preparação: o estilo ainda não usa os dados dos pneus.",
       "poucasMedidas": "Ainda há poucas medidas (são precisas pelo menos 5 curvas com travagem medidas).",
       "notaPerfil": "Só com a telemetria do jogo. Limites provisórios, ainda por afinar: travagem agressiva até 0,15 s do início a 80 % do pico e progressiva a partir de 0,4 s; travar a virar a partir de 20 m; curva em V até 40 m perto da velocidade mínima (a menos de 5 km/h) e em U a partir de 80 m; acelerador rápido até 0,4 s e suave a partir de 1 s.",
       "alvoTitulo": "Volta-alvo",
