@@ -1023,8 +1023,11 @@ impl Pipeline {
                 topic: learn_topic,
             });
             // O ecrã mostra o que se disse na língua da voz (o texto dos pedaços gravados
-            // nessa língua). Sem texto nessa língua a voz ES/EN não a diz: o ecrã também não.
-            self.radio = (self.traduzir)(&text).unwrap_or_default();
+            // nessa língua). Sem texto nessa língua a voz ES/EN não a diz: o ecrã também não
+            // (fica a anterior, como na janela da app).
+            if let Some(t) = (self.traduzir)(&text) {
+                self.radio = t;
+            }
             out.push(dec);
         }
         if self

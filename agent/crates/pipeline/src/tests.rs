@@ -1071,6 +1071,8 @@ fn the_live_screen_shows_the_radio_and_the_team_in_the_voice_language() {
     assert_eq!(linha("spotter").text, "Coche de seguridad.");
     // A chuva não tem texto em ES: não vai em português (nem no JSON).
     assert_eq!(linha("meteorologia").text, "");
+    // O rádio continua com a última frase dita (a chuva não foi dita em ES).
+    assert_eq!(p.snapshot().radio, "Coche de seguridad.");
     let j = p.snapshot().to_json();
     assert!(
         j.contains("[\"spotter\",\"a\",\"Coche de seguridad.\",1]"),
