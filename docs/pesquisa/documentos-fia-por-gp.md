@@ -31,7 +31,7 @@ Exemplos (Abu Dhabi 2026), prefixo `https://www.fia.com/system/files/decision-do
 
 **Regras por curva (texto real):**
 - Abu Dhabi: "Each time a driver fails to respect track limits at the entry or exit Turn 16, will result in that lap time and the immediately following lap time being invalidated."
-- Áustria: o mesmo na **T10**; zebras altas retiradas no ápice das T3/T10; linhas de velocidade das boxes deslocadas (~18 m entrada, ~23 m saída).
+- Áustria: "at turn 10" (sem dizer entrada ou saída) apaga essa volta e a seguinte; zebras altas retiradas no ápice das T3/T10; linhas de velocidade das boxes deslocadas (~18 m entrada, ~23 m saída).
 - Mónaco: **pit lane a 60 km/h**; escapatória T10‑11 só com luz verde; quem cortar a chicane e ganhar posição devolve **antes da T12**; zebras "salsicha" mais baixas nas T10/T16.
 
 **Asa móvel 2026 (mapa do circuito):** zonas **Straight Mode** A1–A4 com início em metros após uma curva (ex.: "ZONE A1 – 90m after T16"); ativação normal e "Low Grip"; **Overtake Detection** e **Activation** (ex.: 75 m após T16, 90 m após T5). Regulamento: B7.1.1, B7.2.2, B7.2.3.
@@ -62,3 +62,46 @@ Fonte: https://api.fia.com/system/files/documents/fia_2026_f1_regulations_-_sect
 - **Três camadas:** regra real (FIA), regra do jogo (o que pune de facto), histórico (curvas com mais voltas apagadas, via OpenF1 e PDFs) → "zonas de risco" no painel.
 - **Atualização:** job semanal que deteta PDFs novos no índice da FIA, extrai texto e abre um PR com o YAML para revisão humana; job sobre OpenF1 com filtro "TRACK LIMITS".
 - **Licenças:** PDFs e mapas da FIA têm direitos de autor — **não redistribuir**; guardar só factos resumidos por nós + link para a fonte; desenhar os nossos traçados; sem marcas F1/FIA. OpenF1: citar, cache, plano pago se usado em tempo real na versão paga. [NÃO CONFIRMADO] termos comerciais da FIA e do OpenF1.
+
+## 7. Pistas de 2026 em `rules/f1/2026/` (passo 3.1, lido a 21/12/2026)
+Calendário: o índice da FIA (filtro "Event") tem 23 GP em 2026. Não há GP da Arábia Saudita nem
+da Emília-Romanha; o **GP do Barém de 2026 foi na Malásia** ("2026 Bahrain Grand Prix in Malaysia"),
+pista que não está no F1 25. Ficam 22 GP com pista no jogo. Fonte de cada um: a última versão das
+Race Director's Competition Notes no índice, consultada a 21/12/2026. Os fins de semana Sprint são
+os que têm Sprint Qualifying nessas notas e documentos "Sprint" no índice.
+
+| Pista | `track_id` F1 25 | Notas da FIA | O que entrou |
+|---|---|---|---|
+| Albert Park (Austrália) | 0 | [V2, 2026-03-07](https://www.fia.com/system/files/decision-document/2026_australian_grand_prix_-_race_directors_competition_notes_v2.pdf) | limites: só os gerais; 3 alteração(ões) |
+| Xangai (China) | 2 | [V3, 2026-03-13](https://www.fia.com/system/files/decision-document/2026_chinese_grand_prix_-_race_directors_competition_notes_v3.pdf) | Sprint; limites: só os gerais; 1 alteração(ões) |
+| Suzuka (Japão) | 13 | [V2, 2026-03-27](https://www.fia.com/system/files/decision-document/2026_japanese_grand_prix_-_race_directors_competition_notes_v2.pdf) | limites T17 |
+| Miami (EUA) | 30 | [V3, 2026-05-02](https://www.fia.com/system/files/decision-document/2026_miami_grand_prix_-_race_directors_competition_notes_v3.pdf) | Sprint; limites T19 |
+| Gilles Villeneuve (Canadá) | 6 | [2026-05-21](https://www.fia.com/system/files/decision-document/2026_canadian_grand_prix_-_race_directors_competition_notes_.pdf) | Sprint; limites T13/T14 (só LTCS); 3 regresso(s) à pista; 2 alteração(ões) |
+| Mónaco | 5 | [V3, 2026-06-06](https://www.fia.com/system/files/decision-document/2026_monaco_grand_prix_-_race_directors_competition_notes_v3.pdf) | boxes 60 km/h; limites: só os gerais; 2 regresso(s) à pista; 1 alteração(ões) |
+| Barcelona-Catalunha | 4 | [V3, 2026-06-14](https://www.fia.com/system/files/decision-document/2026_barcelona-catalunya_grand_prix_-_race_directors_competition_notes_v3.pdf) | limites T14; 3 alteração(ões) |
+| Red Bull Ring (Áustria) | 17 | [2026-06-25](https://www.fia.com/system/files/decision-document/2026_austrian_grand_prix_-_race_directors_competition_notes.pdf) | limites T10; 2 alteração(ões) |
+| Silverstone (Grã-Bretanha) | 7 | [2026-07-02](https://www.fia.com/system/files/decision-document/2026_british_grand_prix_-_race_directors_competition_notes.pdf) | Sprint; limites T18; 3 alteração(ões) |
+| Spa-Francorchamps (Bélgica) | 10 | [2026-07-16](https://www.fia.com/system/files/decision-document/2026_belgian_grand_prix_-_race_directors_competition_notes.pdf) | limites T19; 2 alteração(ões) |
+| Hungaroring (Hungria) | 9 | [V2, 2026-07-25](https://www.fia.com/system/files/decision-document/2026_hungarian_grand_prix_-_race_directors_competition_notes_v2.pdf) | limites T14 (só LTCS) |
+| Zandvoort (Países Baixos) | 26 | [2026-08-20](https://www.fia.com/system/files/decision-document/2026_dutch_grand_prix_-_race_directors_competition_notes.pdf) | Sprint; limites: só os gerais; 3 regresso(s) à pista; 1 alteração(ões) |
+| Monza (Itália) | 11 | [V2, 2026-09-05](https://www.fia.com/system/files/decision-document/2026_italian_grand_prix_-_race_directors_competition_notes_v2.pdf) | limites T11 (só LTCS); 2 regresso(s) à pista; 3 alteração(ões) |
+| Madring (Madrid) | 42 | [V3, 2026-09-13](https://www.fia.com/system/files/decision-document/2026_spanish_grand_prix_-_race_directors_competition_notes_v3.pdf) | limites T22 (só LTCS); 3 regresso(s) à pista; 1 alteração(ões) |
+| Baku (Azerbaijão) | 20 | [V3, 2026-09-26](https://www.fia.com/system/files/decision-document/2026_azerbaijan_grand_prix_-_race_directors_competition_notes_v3.pdf) | limites: só os gerais; 3 alteração(ões) |
+| Marina Bay (Singapura) | 12 | [V2, 2026-10-09](https://www.fia.com/system/files/decision-document/2026_singapore_grand_prix_-_race_directors_competition_notes_v2.pdf) | Sprint; limites T18/T19 (só LTCS); 1 regresso(s) à pista; 2 alteração(ões) |
+| Circuit of the Americas (EUA) | 15 | [V3, 2026-10-24](https://www.fia.com/system/files/decision-document/2026_united_states_grand_prix_-_race_directors_competition_notes_v3.pdf) | limites T20 (só LTCS); 3 alteração(ões) |
+| Hermanos Rodríguez (México) | 19 | [V2, 2026-11-01](https://www.fia.com/system/files/decision-document/2026_mexico_city_grand_prix_-_race_directors_competition_notes_v2.pdf) | limites T17 (só LTCS); 2 regresso(s) à pista; 2 alteração(ões) |
+| Interlagos (São Paulo) | 16 | [V2, 2026-11-07](https://www.fia.com/system/files/decision-document/2026_sao_paulo_grand_prix_-_race_directors_competition_notes_v2.pdf) | limites: só os gerais; 2 alteração(ões) |
+| Las Vegas (EUA) | 31 | [V2, 2026-11-19](https://www.fia.com/system/files/decision-document/2026_las_vegas_grand_prix_-_race_directors_competition_notes_v2.pdf) | limites T17 (só LTCS); 1 alteração(ões) |
+| Lusail (Catar) | 32 | [V3, 2026-11-29](https://www.fia.com/system/files/decision-document/2026_qatar_grand_prix_-_race_directors_competition_notes_v3.pdf) | limites T16 |
+| Yas Marina (Abu Dhabi) | 14 | [V2, 2026-12-05](https://www.fia.com/system/files/decision-document/2026_abu_dhabi_grand_prix_-_race_directors_competition_notes_v2.pdf) | limites T16 |
+
+**Não entrou (o formato só tem regras por curva; fica para quando houver quem o use):**
+- Austrália (nota 19): na qualificação e na corrida, cada volta fora dos limites é apagada.
+- Linha branca (contínua/tracejada) na saída das boxes como limite da pista: China, Japão,
+  Hungria, Itália, Catar.
+- China (15.8): a saída da curva à esquerda na entrada das boxes é vigiada como limite.
+- Canadá (nota 1): na qualificação, quem deixa passar entre a T12 e a T13 encosta à direita.
+- Zonas de "Straight Mode", linhas SC1/SC2, ensaios de baixa aderência e regras das boxes
+  (pinos, linhas): não servem ao engenheiro de setup por agora.
+- Alterações ao circuito: só as que mexem em zebras, linhas brancas e escapatórias (não barreiras,
+  redes, painéis, tampas ou repavimentações).

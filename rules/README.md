@@ -30,6 +30,26 @@ rules/
 - Pistas: ligadas ao jogo pelo id oficial (`jogos.f1-25.track_id` = `m_trackId` da EA). Os
   nomes seguem a tabela oficial (PLANO §4.36).
 
+## Pistas (F1 2026)
+- Um ficheiro por GP de 2026 que exista no F1 25 (22), com a fonte: as **Race Director's
+  Competition Notes** da FIA desse GP (a última versão). Só o que é próprio do evento; o que é
+  igual para todos fica em `f1/2026.yaml` (parc fermé, 80 km/h nas boxes, B1.8.6).
+- `fim_de_semana: {formato: sprint}` nos fins de semana Sprint (China, Miami, Canadá,
+  Grã-Bretanha, Países Baixos, Singapura). Sem ele: fim de semana normal.
+- `limites_pista[].onde: []` — a nota não diz se é na entrada, no ápice ou na saída (vale a
+  curva toda). `sessoes` — só nesses tipos de sessão; "During any LTCS" (Lap Time Classified
+  Sessions, Secção B artigo B4) = `[treino, qualificacao_sprint, qualificacao]`. Sem `sessoes`:
+  vale em todas. "May be invalidated" fica dito no texto ("pode apagar").
+- Só regras gerais (sem ficheiro de pista, porque não houve GP lá em 2026): **Sakhir** (o GP do
+  Barém de 2026 foi na Malásia, que não está no jogo), **Jeddah**, **Imola** e os traçados
+  invertidos (Silverstone, Áustria, Zandvoort). Sem regra de limites por curva nas notas (só as
+  regras gerais de limites): Austrália, China, Países Baixos, Mónaco, Azerbaijão e São Paulo.
+- Números das curvas: os da FIA. A distância de cada curva no jogo (`game_mapping`) ainda está
+  por medir.
+- Não modelado (o formato só tem regras por curva): a linha branca na saída das boxes como
+  limite da pista (várias pistas) e, na Austrália, "cada volta fora dos limites é apagada" na
+  qualificação e na corrida. Lista e fontes: `docs/pesquisa/documentos-fia-por-gp.md` §7.
+
 ## Tipos de sessão
 `treino`, `qualificacao_sprint` (Sprint Qualifying), `sprint`, `qualificacao`, `corrida`,
 `contra_relogio`. A base de dados guarda `qualificacao` para as duas qualificações: quem chama o

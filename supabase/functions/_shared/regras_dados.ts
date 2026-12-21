@@ -1257,6 +1257,7 @@ export const REGRAS: DadosRegras = {
       "categoria": "f1",
       "fontes": [
         {
+          "data": "2026-12-05",
           "titulo": "Race Director's Competition Notes",
           "url": "https://www.fia.com/system/files/decision-document/2026_abu_dhabi_grand_prix_-_race_directors_competition_notes_v2.pdf",
           "versao": "V2"
