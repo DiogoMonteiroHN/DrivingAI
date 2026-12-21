@@ -20,17 +20,15 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
-- 3.4 programas de treinos livres, parte que falta: travagem, setup A/B e chuva (objetivo medido pela telemetria que já guardamos) — ramo `passo/3.4-travagem-ab-chuva` — 21/12/2026 (sessão A2 "3.3 debrief, 3.4 programas"; migrações `20261220031000`–`20261220031900`; frases novas só gravadas, pela Conta B)
-
-- 3.6 parte 2: volta-alvo adaptável em pista (o engenheiro diz a volta-alvo ao sair das boxes e avisa quando a bates; só pedaços gravados, `target.today`/`target.beaten` + `time.*`) — ramo `passo/3.6-estilo-em-pista` — 21/12/2026 (sessão A5; migração `20261220033000`; mexe em `agent/crates/engineer`, `pipeline`, `cloud`, `agent/app/src`)
-
-- 6.7 Registo de línguas, fecho: verificação automática de que uma língua está pronta (textos do site e da app, páginas legais, biblioteca de voz, voz da conversa) e "ativar" no Super Admin só com tudo completo; tirar as línguas escritas à mão que faltam nas funções `pagamentos`/`setup-engenheiro`/`_shared/stripe.ts` e chave estrangeira em `countries.lingua`. Sem línguas novas — ramo `passo/6.7-registo-linguas` (e ramos `passo/6.7-*` por PR) — 21/12/2026 (sessão A9, pedido da coordenadora; migrações `20261220032000`–`032900`; mexe em `web/src/app/[lang]/admin/linguas/`, `web/src/i18n/`, `scripts/`, `supabase/functions/{pagamentos,setup-engenheiro,_shared}`)
+(nada marcado)
 
 ## Conta B (línguas, vozes, marketing)
 
 - Vídeo de lançamento — ramo `marketing/video-lancamento` (parado: o Diogo disse que não é para agora, 20/12)
 
 ## Pedidos à outra conta
+
+- **Da Conta A para a Conta B (21/12) — frase `programa.travagem`:** o programa só conta depois de 3 voltas normais nessa curva (é a base de comparação), e o site já o diz; a frase gravada não. Rever o texto nas 4 línguas e, se mudar, regravar e verificar com o Whisper (ids no `main` desde o #394; usada pelo #398).
 
 - **Da Conta A para a Conta B (20/12, 20:45) — frases de tempo real para seguir o plano de corrida (3.13).** O plano já se diz antes da partida (#151, voz da conversa). Para o engenheiro o seguir em pista são precisas frases **gravadas** nas 4 línguas (regra da voz), no catálogo como as outras:
   - `plan.pit_window_open` — "Janela de paragem aberta." / BR "Janela de parada aberta." / ES "Ventana de parada abierta." / EN "Pit window open."

@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**20 de 63 passos feitos** · 42 em curso · 1 por fazer · progresso médio **86%** (média simples: todos os passos pesam o mesmo).
+**20 de 63 passos feitos** · 42 em curso · 1 por fazer · progresso médio **87%** (média simples: todos os passos pesam o mesmo).
 
-`█████████████████░░░` 86%
+`█████████████████░░░` 87%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -17,10 +17,10 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 0 · Planeamento | 6/6 | `██████████` 100% |
 | 1 · Agente F1 25 (Windows) | 8/14 | `█████████░` 89% |
 | 2 · Cloud e painel | 5/8 | `█████████░` 95% |
-| 3 · Engenheiro com IA | 0/14 | `████████░░` 84% |
+| 3 · Engenheiro com IA | 0/14 | `█████████░` 86% |
 | 4 · Venda | 0/10 | `████████░░` 75% |
-| 5 · Mais jogos | 0/4 | `██████░░░░` 60% |
-| 6 · Línguas e vozes | 1/7 | `█████████░` 88% |
+| 5 · Mais jogos | 0/4 | `██████░░░░` 62% |
+| 6 · Línguas e vozes | 1/7 | `█████████░` 93% |
 
 ## Em curso
 
@@ -36,9 +36,9 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Regras por categoria e pista (F1 2026)** (70%) — Regras F1 2026 (parc fermé B3.5 e Apêndice B2, exceções, boxes, limites de pista) e do F1 25 em rules/, com o que está por confirmar marcado; 3 pistas (Abu Dhabi, Áustria, Mónaco); validação no servidor por onde a IA de setup tem de passar (#210). Falta: limites dos parâmetros medidos no jogo; mais pistas; confirmar no jogo o que o F1 25 deixa mudar em parc fermé
 - 🔄 **Engenheiro de setup** (85%) — Função setup-engenheiro (#226) e ecrã na página da sessão (#230): a IA só sugere parâmetros livres (parc fermé pelo destino do setup) com valores que pelo menos 5 contas usaram; tudo passa por validarAlteracoes. Migração 7600 aplicada (20/12). Falta: publicar a função (pelo Diogo
 - 🔄 **Debrief por voz e texto** (85%) — Debrief com o engenheiro na página de cada sessão, por texto (#176) e por voz (#181): ouvir as respostas na voz da ElevenLabs e falar pelo microfone do browser. Chave e modelo da IA no Super Admin (#182). Falta: o Diogo configurar a chave da Anthropic e o código do servidor na Vercel; testar com uma conta real
-- 🔄 **Programas de treinos livres** (85%) — Página Treino com 6 programas medidos nas voltas e o próximo sugerido; o engenheiro do debrief sugere-os (#179). Briefing do programa do dia em pista (#286), com Gestão de pneus e combustível medida com o consumo enviado pela app (#321) e sugerida em pista a quem tem consumo medido (#335; migrações 20261220019000 e 20261220019100 aplicadas). Falta: travagem, setup A/B e chuva; pontos e licença.
+- 🔄 **Programas de treinos livres** (95%) — Página Treino com programas medidos nas voltas (#179, #286, #321, #335); travagem, setup A/B e chuva no main (#398, frases gravadas #394). Falta: aplicar a migração 20261220031000 em produção; pontos e licença; rever a frase programa.travagem (não diz as 3 voltas normais antes).
 - 🔄 **Equipa virtual completa e spotter** (85%) — Painel "Ver equipa" no ecrã ao vivo, spotter (carros ao lado, parado/lento, bandeiras) e diretor desportivo (limites de pista, penalizações), só com frases gravadas (#254, #266, #268); leitor dos pacotes de estado do carro e de danos (#299); "A tua equipa" na página da sessão do site (#308). Falta: especialistas de pneus, dano e energia; testar no PC com o F1 25
-- 🔄 **Perfil de estilo e volta-alvo adaptável** (85%) — No site (#240). Pneus e combustível por pista e composto, comparados com o próprio (#340). Comparação anónima com pilotos do mesmo nível, mín. 20, só quem já é público (#342, migração 20261220024000 aplicada). Falta: uso no engenheiro em pista (frases gravadas); limites a afinar com voltas reais
+- 🔄 **Perfil de estilo e volta-alvo adaptável** (95%) — No site (#240, #340, #342). Volta-alvo adaptável em pista com frases gravadas (#389, #390). Falta: aplicar a migração 20261220033000 em produção; limites a afinar com voltas reais.
 - 🔄 **Preferências do piloto com memória (quando falar; detalhe; temas; voz)** (85%) — Base no agente; preferências guardadas no PC (#70) e na conta, de PC para PC (#76); as respostas aos pedidos por voz usam as gravações nas 4 línguas (#105). Falta: aprender com o uso
 - 🔄 **Desafios: pistas e curvas com mais margem para melhorar** (95%) — Página "Desafios" (#85) e briefing por voz na garagem ou parado nas boxes com o desafio da pista (#134). Programas de treino na página Treino (#179)
 - 🔄 **Condições: chuva forte/fraca; pista a secar; calor; frio** (75%) — Avisos de chuva, Safety Car e bandeiras (#115); conselhos com chuva (#131); calor e frio da pista no plano de corrida (#151). Por confirmar no PC: a contagem dos minutos da previsão
@@ -62,10 +62,10 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Vozes ES-ES (engenheiro de Espanha)** (95%) — 1200/1200 frases ES-ES (inclui o resumo do fim da sessão como reserva sem internet (#149), a frase do cansaço e 8 respostas aos pedidos por voz, #89) (+3 do plano de corrida em pista, #183) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo de Espanha. A app já usa esta voz em pista, só com frases gravadas (#206); falta pôr a biblioteca no instalador (sem ela a app usa PT-PT)
 - 🔄 **Vozes EN-GB (engenheiro britânico)** (95%) — 1200/1200 frases EN-GB (inclui o resumo do fim da sessão como reserva sem internet (#149), a frase do cansaço e 8 respostas aos pedidos por voz, #89) (+3 do plano de corrida em pista, #183) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Reino Unido. A app já usa esta voz em pista, só com frases gravadas (#206); falta pôr a biblioteca no instalador (sem ela a app usa PT-PT)
 - 🔄 **Textos da app e do site por língua** (90%) — Site nas 4 línguas, todos os textos revistos pela Conta B (#68, #106, #110, #122, #146, #147, #161). App do Windows nas 4 línguas (#90, #95), com a verificação do PC traduzida na janela (#153). Ecrã ao vivo na língua da voz, servido pelo próprio PC sem rede (#316), com a linha do rádio e as observações da equipa no texto das frases gravadas dessa língua (#362). Falta: ver o ecrã no PC com a voz em ES/EN/BR, o engenheiro a falar ES/EN, revisão por nativos (no beta)
-- 🔄 **Sistema para adicionar línguas novas (registo de línguas; pedidos dos pilotos; Super Admin)** (60%) — Feito: registo de línguas (agent/voice/locales.yaml), scripts de geração, verificação e cobertura; "Pedir uma língua" no painel e Super Admin → Línguas pedidas (#162); guia para juntar uma língua (docs/localizacao/NOVA-LINGUA.md, #199). Falta: as línguas estão escritas à mão em 20 sítios do site, da app e da base de dados (lista no guia); um só registo e "ativar no Super Admin" (Conta A)
+- 🔄 **Sistema para adicionar línguas novas (registo de línguas; pedidos dos pilotos; Super Admin)** (95%) — Registo de línguas, pedidos dos pilotos e guia (#162, #199). Prontidão de cada língua no Super Admin (#391); countries.lingua ligada ao registo (#392); funções pagamentos e setup-engenheiro leem o registo (#393). Falta: aplicar a migração 20261220032000 e republicar stripe-webhook, pagamentos, apagar-conta e setup-engenheiro.
 - 🔄 **iRacing (2.º jogo)** (80%) — No main (#229): telemetria pela memória partilhada do SDK, deteção automática na app, verificação do PC, voltas na cloud com jogo/pista/carro. Feito só com dados de teste da documentação: falta confirmar no jogo (voltas de reconhecimento). Falta: botão para falar (ler o volante), licença, mapa (o iRacing ao vivo não dá a posição)
 - 🔄 **Assetto Corsa Competizione** (80%) — No main (#243, #270): telemetria pela memória partilhada da Kunos, com mapa da pista; deteção automática na app; verificação do PC; voltas na cloud (jogo=acc). Feito só com dados de teste da documentação: falta confirmar no jogo. Falta: aplicar a migração 20261220017100 em produção; botão para falar; licença; Broadcasting API
-- 🔄 **Mapa real (OpenStreetMap)** (80%) — No main (#256, #330, #377, #379): traçados do OSM de Montreal, Silverstone, Hungaroring, Spa, Monza e Singapura (ODbL, atribuição visível); no mapa da sessão, no Duelo, nas voltas abertas e no ecrã ao vivo da app, alinhados por mínimos quadrados com o contorno que o jogo desenha (sem offsets à mão; se não encaixar, não aparece). Falta: calibrar com voltas reais no F1 25 (testes só sintéticos), Mónaco, ecrã Sobre/avisos de terceiros na app antes da release, confirmar a ODbL com o jurista
+- 🔄 **Mapa real (OpenStreetMap)** (90%) — Traçados do OSM de 24 pistas do F1 25 a ±1 % do comprimento oficial, mais as 3 inversas (#256, #330, #377, #379, #396). Falta: Madrid (sem traçado no OSM; em preparação), calibrar com voltas reais no F1 25, ecrã Sobre/avisos de terceiros na app antes da release, confirmar a ODbL com o jurista.
 
 ## 0 · Planeamento
 
@@ -117,9 +117,9 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 1 | Regras por categoria e pista (F1 2026) | 70 | Regras F1 2026 (parc fermé B3.5 e Apêndice B2, exceções, boxes, limites de pista) e do F1 25 em rules/, com o que está por confirmar marcado; 3 pistas (Abu Dhabi, Áustria, Mónaco); validação no servidor por onde a IA de setup tem de passar (#210). Falta: limites dos parâmetros medidos no jogo; mais pistas; confirmar no jogo o que o F1 25 deixa mudar em parc fermé |
 | 🔄 | 2 | Engenheiro de setup | 85 | Função setup-engenheiro (#226) e ecrã na página da sessão (#230): a IA só sugere parâmetros livres (parc fermé pelo destino do setup) com valores que pelo menos 5 contas usaram; tudo passa por validarAlteracoes. Migração 7600 aplicada (20/12). Falta: publicar a função (pelo Diogo |
 | 🔄 | 3 | Debrief por voz e texto | 85 | Debrief com o engenheiro na página de cada sessão, por texto (#176) e por voz (#181): ouvir as respostas na voz da ElevenLabs e falar pelo microfone do browser. Chave e modelo da IA no Super Admin (#182). Falta: o Diogo configurar a chave da Anthropic e o código do servidor na Vercel; testar com uma conta real |
-| 🔄 | 4 | Programas de treinos livres | 85 | Página Treino com 6 programas medidos nas voltas e o próximo sugerido; o engenheiro do debrief sugere-os (#179). Briefing do programa do dia em pista (#286), com Gestão de pneus e combustível medida com o consumo enviado pela app (#321) e sugerida em pista a quem tem consumo medido (#335; migrações 20261220019000 e 20261220019100 aplicadas). Falta: travagem, setup A/B e chuva; pontos e licença. |
+| 🔄 | 4 | Programas de treinos livres | 95 | Página Treino com programas medidos nas voltas (#179, #286, #321, #335); travagem, setup A/B e chuva no main (#398, frases gravadas #394). Falta: aplicar a migração 20261220031000 em produção; pontos e licença; rever a frase programa.travagem (não diz as 3 voltas normais antes). |
 | 🔄 | 5 | Equipa virtual completa e spotter | 85 | Painel "Ver equipa" no ecrã ao vivo, spotter (carros ao lado, parado/lento, bandeiras) e diretor desportivo (limites de pista, penalizações), só com frases gravadas (#254, #266, #268); leitor dos pacotes de estado do carro e de danos (#299); "A tua equipa" na página da sessão do site (#308). Falta: especialistas de pneus, dano e energia; testar no PC com o F1 25 |
-| 🔄 | 6 | Perfil de estilo e volta-alvo adaptável | 85 | No site (#240). Pneus e combustível por pista e composto, comparados com o próprio (#340). Comparação anónima com pilotos do mesmo nível, mín. 20, só quem já é público (#342, migração 20261220024000 aplicada). Falta: uso no engenheiro em pista (frases gravadas); limites a afinar com voltas reais |
+| 🔄 | 6 | Perfil de estilo e volta-alvo adaptável | 95 | No site (#240, #340, #342). Volta-alvo adaptável em pista com frases gravadas (#389, #390). Falta: aplicar a migração 20261220033000 em produção; limites a afinar com voltas reais. |
 | 🔄 | 7 | Preferências do piloto com memória (quando falar; detalhe; temas; voz) | 85 | Base no agente; preferências guardadas no PC (#70) e na conta, de PC para PC (#76); as respostas aos pedidos por voz usam as gravações nas 4 línguas (#105). Falta: aprender com o uso |
 | 🔄 | 8 | Desafios: pistas e curvas com mais margem para melhorar | 95 | Página "Desafios" (#85) e briefing por voz na garagem ou parado nas boxes com o desafio da pista (#134). Programas de treino na página Treino (#179) |
 | 🔄 | 9 | Condições: chuva forte/fraca; pista a secar; calor; frio | 75 | Avisos de chuva, Safety Car e bandeiras (#115); conselhos com chuva (#131); calor e frio da pista no plano de corrida (#151). Por confirmar no PC: a contagem dos minutos da previsão |
@@ -151,7 +151,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 1 | iRacing (2.º jogo) | 80 | No main (#229): telemetria pela memória partilhada do SDK, deteção automática na app, verificação do PC, voltas na cloud com jogo/pista/carro. Feito só com dados de teste da documentação: falta confirmar no jogo (voltas de reconhecimento). Falta: botão para falar (ler o volante), licença, mapa (o iRacing ao vivo não dá a posição) |
 | 🔄 | 2 | Assetto Corsa Competizione | 80 | No main (#243, #270): telemetria pela memória partilhada da Kunos, com mapa da pista; deteção automática na app; verificação do PC; voltas na cloud (jogo=acc). Feito só com dados de teste da documentação: falta confirmar no jogo. Falta: aplicar a migração 20261220017100 em produção; botão para falar; licença; Broadcasting API |
 | ⬜ | 3 | Le Mans Ultimate e outros | 0 |  |
-| 🔄 | 4 | Mapa real (OpenStreetMap) | 80 | No main (#256, #330, #377, #379): traçados do OSM de Montreal, Silverstone, Hungaroring, Spa, Monza e Singapura (ODbL, atribuição visível); no mapa da sessão, no Duelo, nas voltas abertas e no ecrã ao vivo da app, alinhados por mínimos quadrados com o contorno que o jogo desenha (sem offsets à mão; se não encaixar, não aparece). Falta: calibrar com voltas reais no F1 25 (testes só sintéticos), Mónaco, ecrã Sobre/avisos de terceiros na app antes da release, confirmar a ODbL com o jurista |
+| 🔄 | 4 | Mapa real (OpenStreetMap) | 90 | Traçados do OSM de 24 pistas do F1 25 a ±1 % do comprimento oficial, mais as 3 inversas (#256, #330, #377, #379, #396). Falta: Madrid (sem traçado no OSM; em preparação), calibrar com voltas reais no F1 25, ecrã Sobre/avisos de terceiros na app antes da release, confirmar a ODbL com o jurista. |
 
 ## 6 · Línguas e vozes
 
@@ -163,10 +163,26 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 4 | Vozes ES-ES (engenheiro de Espanha) | 95 | 1200/1200 frases ES-ES (inclui o resumo do fim da sessão como reserva sem internet (#149), a frase do cansaço e 8 respostas aos pedidos por voz, #89) (+3 do plano de corrida em pista, #183) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo de Espanha. A app já usa esta voz em pista, só com frases gravadas (#206); falta pôr a biblioteca no instalador (sem ela a app usa PT-PT) |
 | 🔄 | 5 | Vozes EN-GB (engenheiro britânico) | 95 | 1200/1200 frases EN-GB (inclui o resumo do fim da sessão como reserva sem internet (#149), a frase do cansaço e 8 respostas aos pedidos por voz, #89) (+3 do plano de corrida em pista, #183) gravadas (Ogg/Opus) e verificadas com Whisper e números; ativa; amostra ouvida e aprovada pelo Diogo (20/12, #62). Originais guardados no repositório privado drivingai-voz-originais. Falta: revisão por um nativo do Reino Unido. A app já usa esta voz em pista, só com frases gravadas (#206); falta pôr a biblioteca no instalador (sem ela a app usa PT-PT) |
 | 🔄 | 6 | Textos da app e do site por língua | 90 | Site nas 4 línguas, todos os textos revistos pela Conta B (#68, #106, #110, #122, #146, #147, #161). App do Windows nas 4 línguas (#90, #95), com a verificação do PC traduzida na janela (#153). Ecrã ao vivo na língua da voz, servido pelo próprio PC sem rede (#316), com a linha do rádio e as observações da equipa no texto das frases gravadas dessa língua (#362). Falta: ver o ecrã no PC com a voz em ES/EN/BR, o engenheiro a falar ES/EN, revisão por nativos (no beta) |
-| 🔄 | 7 | Sistema para adicionar línguas novas (registo de línguas; pedidos dos pilotos; Super Admin) | 60 | Feito: registo de línguas (agent/voice/locales.yaml), scripts de geração, verificação e cobertura; "Pedir uma língua" no painel e Super Admin → Línguas pedidas (#162); guia para juntar uma língua (docs/localizacao/NOVA-LINGUA.md, #199). Falta: as línguas estão escritas à mão em 20 sítios do site, da app e da base de dados (lista no guia); um só registo e "ativar no Super Admin" (Conta A) |
+| 🔄 | 7 | Sistema para adicionar línguas novas (registo de línguas; pedidos dos pilotos; Super Admin) | 95 | Registo de línguas, pedidos dos pilotos e guia (#162, #199). Prontidão de cada língua no Super Admin (#391); countries.lingua ligada ao registo (#392); funções pagamentos e setup-engenheiro leem o registo (#393). Falta: aplicar a migração 20261220032000 e republicar stripe-webhook, pagamentos, apagar-conta e setup-engenheiro. |
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-21 · [#398](https://github.com/DiogoMonteiroHN/DrivingAI/pull/398) — 3.4: programas de travagem, setup A/B e chuva
+- 2026-12-21 · [#397](https://github.com/DiogoMonteiroHN/DrivingAI/pull/397) — ESTADO: 5.4 com os traçados reais de 24 pistas (+3 inversas), Madrid em preparação (#396)
+- 2026-12-21 · [#396](https://github.com/DiogoMonteiroHN/DrivingAI/pull/396) — 5.4: traçados reais de todas as pistas do F1 25 (24 + 3 inversas; Madrid em preparação)
+- 2026-12-21 · [#394](https://github.com/DiogoMonteiroHN/DrivingAI/pull/394) — Voz: programas de travagem, setup A/B e chuva (4 línguas)
+- 2026-12-21 · [#390](https://github.com/DiogoMonteiroHN/DrivingAI/pull/390) — 3.6 parte 2: volta-alvo adaptável em pista (só pedaços gravados)
+- 2026-12-21 · [#395](https://github.com/DiogoMonteiroHN/DrivingAI/pull/395) — ESTADO: o que fica por aplicar em produção (conector sem acesso)
+- 2026-12-21 · [#393](https://github.com/DiogoMonteiroHN/DrivingAI/pull/393) — 6.7: funções pagamentos e setup-engenheiro leem o registo de línguas
+- 2026-12-21 · [#389](https://github.com/DiogoMonteiroHN/DrivingAI/pull/389) — Voz: volta-alvo em pista (target.today, target.beaten) nas 4 línguas
+- 2026-12-21 · [#392](https://github.com/DiogoMonteiroHN/DrivingAI/pull/392) — 6.7: countries.lingua passa a ser uma língua do registo (20261220032000)
+- 2026-12-21 · [#391](https://github.com/DiogoMonteiroHN/DrivingAI/pull/391) — 6.7: prontidão de cada língua; subir de estado só com a língua pronta
+- 2026-12-21 · [#385](https://github.com/DiogoMonteiroHN/DrivingAI/pull/385) — EM-CURSO: tira os passos da Conta A já no main (4.9 #353, 3.7 #325, 3.5 p4 #317, 2.8 #273, auditoria #381/#382)
+- 2026-12-21 · [#388](https://github.com/DiogoMonteiroHN/DrivingAI/pull/388) — EM-CURSO: 3.6 parte 2, volta-alvo em pista (A5)
+- 2026-12-21 · [#387](https://github.com/DiogoMonteiroHN/DrivingAI/pull/387) — EM-CURSO: 6.7 registo de línguas, fecho (sessão A9)
+- 2026-12-21 · [#384](https://github.com/DiogoMonteiroHN/DrivingAI/pull/384) — EM-CURSO: 3.4 travagem, setup A/B e chuva
+- 2026-12-21 · [#383](https://github.com/DiogoMonteiroHN/DrivingAI/pull/383) — ESTADO: SITE_SERVIDOR_TOKEN em Preview já (a Vercel está em Pro); palavras-passe expostas espera pelo Supabase Pro
+- 2026-12-21 · [#380](https://github.com/DiogoMonteiroHN/DrivingAI/pull/380) — Docs: progresso 5.4 (mapa real no Duelo, voltas abertas e ecrã ao vivo)
 - 2026-12-21 · [#382](https://github.com/DiogoMonteiroHN/DrivingAI/pull/382) — Site: tirar o caminho antigo (RPC com anon) do debrief e do link
 - 2026-12-21 · [#381](https://github.com/DiogoMonteiroHN/DrivingAI/pull/381) — Tirar ao anon config_debrief_servidor e limite_link (20261220024300, já aplicada)
 - 2026-12-21 · [#378](https://github.com/DiogoMonteiroHN/DrivingAI/pull/378) — ESTADO/EM-CURSO/progresso: voltas abertas (#360) no main, migrações 29000 e 30000 aplicadas
@@ -191,19 +207,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-21 · [#356](https://github.com/DiogoMonteiroHN/DrivingAI/pull/356) — 4.10: pedido da avaliação na janela da app
 - 2026-12-21 · [#353](https://github.com/DiogoMonteiroHN/DrivingAI/pull/353) — 4.9: briefing por voz do desafio semanal (parado, voz da conversa)
 - 2026-12-21 · [#359](https://github.com/DiogoMonteiroHN/DrivingAI/pull/359) — EM-CURSO: Conta A marca 6.6 rádio e equipa na língua da voz
-- 2026-12-21 · [#361](https://github.com/DiogoMonteiroHN/DrivingAI/pull/361) — ESTADO/progresso/EM-CURSO: 3.11 saídas de pista no cansaço (#351)
-- 2026-12-21 · [#351](https://github.com/DiogoMonteiroHN/DrivingAI/pull/351) — 3.11: saídas de pista no sinal de cansaço (frase gravada fatigue.off_track)
-- 2026-12-21 · [#357](https://github.com/DiogoMonteiroHN/DrivingAI/pull/357) — Docs 4.8 região: progresso 90 %, ESTADO com a migração aplicada
-- 2026-12-21 · [#355](https://github.com/DiogoMonteiroHN/DrivingAI/pull/355) — 4.8: campeonatos por região/distrito
-- 2026-12-21 · [#354](https://github.com/DiogoMonteiroHN/DrivingAI/pull/354) — 4.10: avaliações no site (revisão do Super Admin, página pública, Política de Privacidade)
-- 2026-12-21 · [#346](https://github.com/DiogoMonteiroHN/DrivingAI/pull/346) — Docs: 1.14 clips no ESTADO (no main e em produção, por verificar), progresso e EM-CURSO
-- 2026-12-21 · [#352](https://github.com/DiogoMonteiroHN/DrivingAI/pull/352) — EM-CURSO: 2.8 voltas abertas para estudar (A5)
-- 2026-12-21 · [#331](https://github.com/DiogoMonteiroHN/DrivingAI/pull/331) — Progresso: 2.1 feito; biblioteca (#333) no 2.8 e no ESTADO
-- 2026-12-21 · [#347](https://github.com/DiogoMonteiroHN/DrivingAI/pull/347) — EM-CURSO: Conta A marca o 4.9 briefing por voz do desafio semanal
-- 2026-12-21 · [#333](https://github.com/DiogoMonteiroHN/DrivingAI/pull/333) — 2.8: biblioteca — temperatura da pista, licença do autor (se pública), limite de setups
-- 2026-12-21 · [#350](https://github.com/DiogoMonteiroHN/DrivingAI/pull/350) — EM-CURSO: marcar Exportar e corrigir o perfil — passo/exportar-corrigir
-- 2026-12-21 · [#348](https://github.com/DiogoMonteiroHN/DrivingAI/pull/348) — EM-CURSO: 6.7 no main (#322); Conta A marca 4.10 resto
-- 2026-12-21 · [#345](https://github.com/DiogoMonteiroHN/DrivingAI/pull/345) — Voz: fatigue.off_track nas 4 línguas (saídas de pista no cansaço, 3.11)
-- 2026-12-21 · [#334](https://github.com/DiogoMonteiroHN/DrivingAI/pull/334) — 1.14 clips (parte 3): cloud do piloto pela função clips, quotas no servidor e página no site
-- 2026-12-21 · [#325](https://github.com/DiogoMonteiroHN/DrivingAI/pull/325) — 3.7: aprender com o uso (propostas na janela, nunca segurança)
-- 2026-12-21 · [#344](https://github.com/DiogoMonteiroHN/DrivingAI/pull/344) — EM-CURSO: Conta A marca 3.11 saídas de pista no cansaço
