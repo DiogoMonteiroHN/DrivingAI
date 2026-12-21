@@ -911,6 +911,54 @@ window.LM_PC = [
   "no F1 25 data: you're in iRacing"
  ],
  [
+  "ACC (telemetria)",
+  "ACC (telemetria)",
+  "ACC (telemetría)",
+  "ACC (telemetry)"
+ ],
+ [
+  "a receber dados do ACC",
+  "recebendo dados do ACC",
+  "recibiendo datos de ACC",
+  "receiving data from ACC"
+ ],
+ [
+  "o ACC está aberto, sem carro em pista",
+  "o ACC está aberto, sem carro na pista",
+  "ACC está abierto, sin coche en pista",
+  "ACC is open, with no car on track"
+ ],
+ [
+  "o ACC está fechado (só conta se jogas ACC)",
+  "o ACC está fechado (só importa se você joga ACC)",
+  "ACC está cerrado (solo importa si juegas a ACC)",
+  "ACC is closed (only matters if you play ACC)"
+ ],
+ [
+  "Nada a fazer. Se jogas ACC, abre-o: o LapsMate liga-se sozinho, sem configurar nada.",
+  "Nada a fazer. Se você joga ACC, abra o jogo: o LapsMate se conecta sozinho, sem configurar nada.",
+  "Nada que hacer. Si juegas a ACC, ábrelo: LapsMate se conecta solo, sin configurar nada.",
+  "Nothing to do. If you play ACC, open it: LapsMate connects on its own, with no setup."
+ ],
+ [
+  "versão do ACC que o LapsMate ainda não conhece",
+  "versão do ACC que o LapsMate ainda não conhece",
+  "versión de ACC que LapsMate todavía no conoce",
+  "a version of ACC LapsMate doesn't know yet"
+ ],
+ [
+  "engenheiro ao vivo no ACC",
+  "engenheiro ao vivo no ACC",
+  "ingeniero en directo en ACC",
+  "live engineer in ACC"
+ ],
+ [
+  "sem dados do F1 25: estás no ACC",
+  "sem dados do F1 25: você está no ACC",
+  "sin datos de F1 25: estás en ACC",
+  "no F1 25 data: you're in ACC"
+ ],
+ [
   "CPU {cpu} % · {ram} MB",
   "CPU {cpu}% · {ram} MB",
   "CPU {cpu} % · {ram} MB",
