@@ -32,6 +32,7 @@ mod off {
     pub const P_RPMS: usize = 20;
     pub const P_STEER: usize = 24;
     pub const P_SPEED_KMH: usize = 28;
+    pub const P_CAR_DAMAGE: usize = 224;
     pub const P_AIR_TEMP: usize = 288;
     pub const P_ROAD_TEMP: usize = 292;
     // SPageFileGraphic
@@ -51,6 +52,7 @@ mod off {
     pub const G_CAR_ID: usize = 976;
     pub const G_PLAYER_CAR_ID: usize = 1216;
     pub const G_FLAG: usize = 1224;
+    pub const G_PENALTY: usize = 1228;
     pub const G_IS_IN_PIT_LANE: usize = 1236;
     pub const G_SESSION_INDEX: usize = 1320;
     pub const G_IS_VALID_LAP: usize = 1408;
@@ -73,6 +75,31 @@ pub const STATUS_PAUSE: i32 = 3;
 
 /// `ACC_FLAG_TYPE`: bandeira de xadrez.
 pub const FLAG_CHECKERED: i32 = 5;
+
+/// O que uma penalização do ACC é, para a licença.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PenaltyKind {
+    DriveThrough,
+    StopAndGo,
+    /// Tirar a melhor volta ou tempo depois da corrida.
+    Time,
+    Disqualified,
+}
+
+/// `ACC_PENALTY_TYPE` (documentação v1.8.12; conferido com a transcrição do crate `simetry`):
+/// 1–6 cortar caminho, 7–12 velocidade nas boxes, 13 paragem obrigatória ignorada, 14 tempo
+/// depois da corrida, 15–18 desclassificações (trolling, entrada e saída das boxes,
+/// contramão), 19–21 turnos de condução. 0 ou desconhecido: `None`.
+pub fn penalty_kind(p: i32) -> Option<PenaltyKind> {
+    use PenaltyKind::*;
+    match p {
+        1 | 7 | 19 => Some(DriveThrough),
+        2..=4 | 8..=10 => Some(StopAndGo),
+        6 | 12 | 14 => Some(Time),
+        5 | 11 | 13 | 15..=18 | 20 | 21 => Some(Disqualified),
+        _ => None,
+    }
+}
 
 fn i32_at(b: &[u8], at: usize) -> Option<i32> {
     let s = b.get(at..at.checked_add(4)?)?;
@@ -114,6 +141,9 @@ pub struct Physics {
     pub speed_kmh: f32,
     pub air_temp: f32,
     pub road_temp: f32,
+    /// `carDamage[5]`: dano à frente, atrás, à esquerda, à direita e ao centro (sem unidade
+    /// documentada; só interessa quando sobe).
+    pub car_damage: [f32; 5],
 }
 
 impl Physics {
@@ -131,6 +161,9 @@ impl Physics {
             speed_kmh: f32_at(b, off::P_SPEED_KMH).unwrap_or(0.0),
             air_temp: f32_at(b, off::P_AIR_TEMP).unwrap_or(0.0),
             road_temp: f32_at(b, off::P_ROAD_TEMP).unwrap_or(0.0),
+            car_damage: std::array::from_fn(|i| {
+                f32_at(b, off::P_CAR_DAMAGE + i * 4).unwrap_or(0.0)
+            }),
         })
     }
 }
@@ -154,6 +187,10 @@ pub struct Graphics {
     /// Posição do carro do piloto no mundo (x, y, z, metros), se se encontrou.
     pub player_coordinates: Option<[f32; 3]>,
     pub flag: i32,
+    /// `ACC_PENALTY_TYPE` do piloto: 0 nenhuma; ver [`penalty_kind`].
+    pub penalty: i32,
+    /// Carros na sessão (`activeCars`, com o do piloto).
+    pub active_cars: i32,
     pub in_pit_lane: bool,
     pub session_index: i32,
     pub valid_lap: bool,
@@ -181,9 +218,8 @@ impl Graphics {
         if b.len() < GRAPHICS_SIZE {
             return None;
         }
-        let active = usize::try_from(i32_at(b, off::G_ACTIVE_CARS)?)
-            .unwrap_or(0)
-            .min(MAX_CARS);
+        let active_cars = i32_at(b, off::G_ACTIVE_CARS)?;
+        let active = usize::try_from(active_cars).unwrap_or(0).min(MAX_CARS);
         let player = i32_at(b, off::G_PLAYER_CAR_ID)?;
         let player_coordinates = (0..active)
             .find(|&i| i32_at(b, off::G_CAR_ID + i * 4) == Some(player))
@@ -205,6 +241,8 @@ impl Graphics {
             normalized_pos: f32_at(b, off::G_NORMALIZED_POS).unwrap_or(-1.0),
             player_coordinates,
             flag: i32_at(b, off::G_FLAG)?,
+            penalty: i32_at(b, off::G_PENALTY)?,
+            active_cars,
             in_pit_lane: i32_at(b, off::G_IS_IN_PIT_LANE)? != 0,
             session_index: i32_at(b, off::G_SESSION_INDEX)?,
             valid_lap: i32_at(b, off::G_IS_VALID_LAP)? != 0,

@@ -300,6 +300,43 @@
   sel.addEventListener("change", button);
   button();
 
+  // Botão do volante no iRacing e no ACC (lido diretamente do volante). Fica guardado
+  // nesta janela, como a UDP Action, e volta a ser dado à app a cada arranque.
+  // Textos de `volante.*` por traduzir (pedido à Conta B): até lá, PT-PT.
+  function volanteGuardado() {
+    try { return JSON.parse(localStorage.getItem("lm-volante") || "null"); } catch (e) { return null; }
+  }
+  function volanteMostrar(b, msg) {
+    var p = $("volante-escolhido");
+    if (msg) p.textContent = msg;
+    else if (b) p.textContent = (tOuNada("volante.escolhido") || "Botão {botao} de {nome}")
+      .split("{botao}").join(String(b.botao)).split("{nome}").join(b.nome);
+    else p.textContent = tOuNada("volante.nenhum") || "Nenhum botão escolhido.";
+    $("volante-esquecer").hidden = !b;
+  }
+  function volanteUsar(b) {
+    return invoke("definir_botao_volante", { botao: b })
+      .then(function () {
+        try {
+          if (b) localStorage.setItem("lm-volante", JSON.stringify(b));
+          else localStorage.removeItem("lm-volante");
+        } catch (e) {}
+        volanteMostrar(b);
+      })
+      .catch(function (e) { volanteMostrar(volanteGuardado(), String(e)); });
+  }
+  $("volante-escolher").addEventListener("click", function () {
+    var b = $("volante-escolher");
+    b.disabled = true;
+    volanteMostrar(null, tOuNada("volante.agora") || "Carrega agora no botão do volante…");
+    invoke("escolher_botao_volante")
+      .then(volanteUsar)
+      .catch(function (e) { volanteMostrar(volanteGuardado(), String(e)); })
+      .then(function () { b.disabled = false; });
+  });
+  $("volante-esquecer").addEventListener("click", function () { volanteUsar(null); });
+  volanteUsar(volanteGuardado());
+
   $("reportar").addEventListener("click", function () {
     var b = $("reportar");
     b.disabled = true;
