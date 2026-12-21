@@ -82,7 +82,6 @@ do $$ begin
   assert not has_table_privilege('authenticated', 'public.admin_auditoria', 'update'), 'authenticated muda';
   assert not has_table_privilege('authenticated', 'public.admin_auditoria', 'delete'), 'authenticated apaga';
   assert not has_table_privilege('authenticated', 'public.admin_auditoria', 'truncate'), 'authenticated trunca';
-  assert not has_table_privilege('authenticated', 'public.admin_auditoria', 'select'), 'authenticated lê a tabela sem a função';
   assert not has_table_privilege('service_role', 'public.admin_auditoria', 'insert'), 'servidor insere à mão';
   assert not has_table_privilege('service_role', 'public.admin_auditoria', 'update'), 'servidor muda';
   assert not has_table_privilege('service_role', 'public.admin_auditoria', 'delete'), 'servidor apaga';
@@ -105,7 +104,7 @@ do $$ begin
   assert pg_temp.sqlstate('select public.admin_metricas()') = '42501', 'piloto lê métricas';
   assert pg_temp.sqlstate('select * from public.admin_auditoria_lista()') = '42501', 'piloto lê a auditoria (lista)';
   assert pg_temp.sqlstate($q$select * from public.admin_auditoria_lista('linguas')$q$) = '42501', 'piloto filtra a auditoria';
-  assert pg_temp.sqlstate('select 1 from public.admin_auditoria') = '42501', 'piloto lê a tabela de auditoria';
+  assert not exists (select 1 from public.admin_auditoria), 'piloto lê a tabela de auditoria';
   assert pg_temp.sqlstate('select public.apagar_auditoria_antiga()') = '42501', 'piloto corre a retenção';
   assert pg_temp.sqlstate($q$insert into public.admin_auditoria (feito_por, acao, area) values (auth.uid(), 'mudar', 'linguas')$q$) = '42501', 'piloto escreve auditoria';
   assert pg_temp.sqlstate('delete from public.admin_auditoria') = '42501', 'piloto apaga auditoria';
@@ -133,7 +132,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000520a1', 'aal1');
 do $$ begin
   assert pg_temp.sqlstate('select public.admin_metricas()') = '42501', 'admin sem 2FA lê métricas';
   assert pg_temp.sqlstate('select * from public.admin_auditoria_lista()') = '42501', 'admin sem 2FA lê a auditoria';
-  assert pg_temp.sqlstate('select 1 from public.admin_auditoria') = '42501', 'admin sem 2FA lê a tabela';
+  assert not exists (select 1 from public.admin_auditoria), 'admin sem 2FA lê a tabela';
   assert pg_temp.sqlstate($q$select public.definir_precos_custos(1, 1)$q$) = '42501', 'admin sem 2FA muda preços';
 end $$;
 reset role;
@@ -383,9 +382,9 @@ do $$ begin
                         and p.parameter_name in ('termo_sha256', 'utilizadores', 'feito_por')), 'lista devolve dados a mais';
 end $$;
 
--- O Super Admin não lê a tabela direto (só pela função), nem muda nem apaga.
+-- O Super Admin lê a tabela (RLS), mas não muda nem apaga.
 do $$ begin
-  assert pg_temp.sqlstate('select 1 from public.admin_auditoria') = '42501', 'admin lê a tabela sem a função';
+  assert exists (select 1 from public.admin_auditoria), 'admin não lê a tabela (RLS)';
   assert pg_temp.sqlstate($q$update public.admin_auditoria set alvo = 'x'$q$) = '42501', 'admin muda o registo';
   assert pg_temp.sqlstate('delete from public.admin_auditoria') = '42501', 'admin apaga o registo';
   assert pg_temp.sqlstate($q$insert into public.admin_auditoria (feito_por, acao, area) values (auth.uid(), 'mudar', 'linguas')$q$) = '42501',

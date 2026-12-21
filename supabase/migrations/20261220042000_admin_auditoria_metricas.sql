@@ -54,10 +54,10 @@ begin
 end $$;
 
 -- Ninguém escreve à mão, nem o servidor (service_role): só os triggers e as funções security
--- definer. Ler: só pela admin_auditoria_lista (que esconde os ids das contas); a leitura
--- direta da tabela (da 20261220039000) deixa de existir.
+-- definer. Ler: o Super Admin com 2FA (RLS, como na 20261220039000); a página usa a
+-- admin_auditoria_lista, que só devolve o número de contas.
 revoke all on public.admin_auditoria from service_role;
-revoke select on public.admin_auditoria from authenticated;
+grant select on public.admin_auditoria to authenticated;
 
 -- A hora é sempre a do momento (ninguém escreve linhas com data antiga).
 create function public.admin_auditoria_agora() returns trigger
