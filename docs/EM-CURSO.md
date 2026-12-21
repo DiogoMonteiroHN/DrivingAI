@@ -20,7 +20,13 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
-- 5.1/5.2 — botão do volante e licença no iRacing e no ACC — ramo `passo/5.x-botao-licenca` (21/12)
+- 3.1/5.3 — regras WEC para o Le Mans Ultimate — ramo `passo/5.3-regras-wec` (22/12; migrações 044000–044900)
+- 2.8 — setups .sto do iRacing — ramo `passo/2.8-sto-iracing` (22/12; 045000–045900)
+- 4.8 — corrigir o perfil (mudar a morada) — ramo `passo/4.8-corrigir-perfil` (22/12; 046000–046900)
+- 4.3/4.8/4.9 — recompensas e prémios, desligados por defeito — ramo `passo/4.x-recompensas-premios` (22/12; 047000–047900)
+- Correções pequenas (deno check, pressões no setup, avaliação na app, exportar atrás de proxy) — ramo `passo/correcoes-2212` (22/12; 048000–048900)
+- 5.4 — traçado de Madrid, só se houver fonte aberta — ramo `passo/5.4-madrid` (22/12)
+- Vozes: frases do microfone e as 8 suspeitas — sessão filha (21/12)
 
 ## Conta B (línguas, vozes, marketing)
 
