@@ -20,6 +20,8 @@ import { type Medida, TabelaCurvas } from "./curvas";
 import { MapaPista } from "./mapa";
 import { GrelhaMicrosetores } from "./microsetores";
 import { PartilharSetup, type VoltaComSetup } from "./partilhar";
+import { ExportarSetup } from "./exportar";
+import { importavel } from "@/lib/setup-ficheiro";
 import { Debrief } from "./debrief";
 import { lerDebrief } from "@/lib/debrief-dados";
 import { lerResultado } from "@/lib/setup-ia";
@@ -38,7 +40,7 @@ type Volta = {
   corner_metrics: Medida[];
 };
 type Sessao = {
-  id: string; created_at: string; jogo: string; pista: string; tipo_sessao: string; condicoes: unknown; laps: Volta[];
+  id: string; created_at: string; jogo: string; pista: string; carro: string; tipo_sessao: string; condicoes: unknown; laps: Volta[];
 };
 
 const JOGOS: Record<string, string> = { "f1-25": "F1 25", iracing: "iRacing", acc: "ACC" };
@@ -60,7 +62,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   if (!conta) notFound();
   const { data, error } = await conta.supabase
     .from("sessions")
-    .select("id, created_at, jogo, pista, tipo_sessao, condicoes, laps(id, numero, tempo_ms, valida, microsetores_ms, mapa, ficheiro_storage, partilhada, corner_metrics(curva, delta_ms, travagem_m))")
+    .select("id, created_at, jogo, pista, carro, tipo_sessao, condicoes, laps(id, numero, tempo_ms, valida, microsetores_ms, mapa, ficheiro_storage, partilhada, corner_metrics(curva, delta_ms, travagem_m))")
     .eq("id", id)
     .eq("user_id", conta.user.id)
     .maybeSingle();
@@ -168,7 +170,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
         <PartilharSetup
           lang={lang}
           sessao={s.id}
-          voltas={comSetup}
+          voltas={comSetup.map((v) => ({ numero: v.numero, tempo_ms: v.tempo_ms, partilhado: v.partilhado }))}
           melhor={nMelhor}
           condicao={condicaoDaSessao(s.condicoes)}
           tipo={tipoDaSessao(s.tipo_sessao)}
@@ -179,6 +181,21 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
           tipos={d.biblioteca.tipos as Record<string, string>}
           sep={sep}
         />
+        {/* O setup de uma volta num ficheiro .json (2.8): só no browser, com o que já está na página. */}
+        {importavel(s) && <ExportarSetup
+          sessao={{ jogo: s.jogo, carro: s.carro, pista: s.pista }}
+          voltas={comSetup.map((v) => ({ numero: v.numero, tempo_ms: v.tempo_ms, setup: v.setup }))}
+          melhor={nMelhor}
+          condicao={condicaoDaSessao(s.condicoes)}
+          tipo={tipoDaSessao(s.tipo_sessao)}
+          temperatura={temperaturaDaSessao(s.condicoes)}
+          lang={lang}
+          t={d.biblioteca.ficheiro}
+          tPartilhar={d.biblioteca.partilhar}
+          condicoes={d.conta.progresso.condicoes as Record<string, string>}
+          tipos={d.biblioteca.tipos as Record<string, string>}
+          sep={sep}
+        />}
         {debrief && (
           <Cartao titulo={t.debrief.titulo} idTitulo="debrief-titulo">
             <Debrief lang={lang} sessao={id} inicial={debrief} semPlano={comPlano === false} t={t.debrief} />
@@ -221,16 +238,16 @@ async function voltasComSetup(supabase: Supabase, voltas: Volta[]): Promise<Volt
   if (boas.length === 0) return [];
   const ids = boas.map((v) => v.id);
   const [{ data: setups, error }, { data: publicos }] = await Promise.all([
-    supabase.from("lap_setups").select("lap_id").in("lap_id", ids),
+    supabase.from("lap_setups").select("lap_id, setup").in("lap_id", ids),
     supabase.rpc("meus_setups_partilhados", { p_laps: ids }),
   ]);
   if (error || !setups) return [];
-  const temSetup = new Set(setups.map((x) => x.lap_id as string));
+  const temSetup = new Map(setups.map((x) => [x.lap_id as string, x.setup as unknown]));
   const meus = (publicos ?? []) as { lap_id: string; id: string }[];
   const partilhado = new Map(meus.map((x) => [x.lap_id, x.id]));
   return boas
     .filter((v) => temSetup.has(v.id))
-    .map((v) => ({ numero: v.numero, tempo_ms: v.tempo_ms as number, partilhado: partilhado.get(v.id) ?? null }));
+    .map((v) => ({ numero: v.numero, tempo_ms: v.tempo_ms as number, partilhado: partilhado.get(v.id) ?? null, setup: temSetup.get(v.id) }));
 }
 
 /** A condição da sessão em texto (para saber se choveu), ou "". */
