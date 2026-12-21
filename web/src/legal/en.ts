@@ -156,6 +156,7 @@ export const en: TextosLegais = {
           [
             "You.",
             "Team mates: while you're in the same team, they see your public name and the sessions, laps, telemetry, corners and progress you've done since you've been together. Never your real name.",
+            "Signed-in users: the laps you open for study (the track, the car, the conditions, the time and that lap's telemetry: speed, pedals, steering and gears), with your public name; never the setup, the fuel, flashbacks or your other laps. You can close them at any time.",
             "Anyone, even without an account: the setups you share in the library (the setup values, game, car, track, conditions, temperature, type, lap time, ratings and copies, with your public name) and, if you make your licence public, your public name, level, points and indicators. On your public page and in the leaderboards, only what you switch on under \"Public page\" (everything is off by default): your best and/or latest lap at each track, with the conditions, the dates, your licence and your country.",
             "Our admin team, only as needed to run the service, with mandatory two-step verification.",
           ],

@@ -350,6 +350,18 @@
           "setup": "Setup",
           "sistemas": "Systems"
         }
+      },
+      "abrir": {
+        "titulo": "Open laps for study",
+        "texto": "Open a lap so other signed-in drivers can compare it corner by corner with theirs. It goes with your public name, the track, the car, the conditions, the time and that lap's telemetry (speed, pedals, steering and gears); never the setup, the fuel, flashbacks or your other laps. You can close it whenever you like.",
+        "abrir": "Open for study",
+        "fechar": "Close",
+        "aberta": "Open",
+        "erro": "Couldn't change it. Only valid laps with a time and telemetry sent can be opened.",
+        "abriu": "Lap opened for study.",
+        "fechou": "Lap closed.",
+        "ver": "See in the library",
+        "volta": "Lap {n}"
       }
     },
     "nav": {
@@ -1413,7 +1425,26 @@
     "temperaturaPiloto": "Track at {t} °C (entered by the driver)",
     "licenca": "Licence",
     "licencaAutor": "Author's licence: {nivel}",
-    "notaTemperatura": "* Temperature entered by the driver. The others were sent by the app with the session; like the lap times, they aren't verified yet."
+    "notaTemperatura": "* Temperature entered by the driver. The others were sent by the app with the session; like the lap times, they aren't verified yet.",
+    "voltas": {
+      "titulo": "Laps open to study",
+      "intro": "Laps other drivers have opened for study. Compare them corner by corner with your best lap on the same track and car: where they brake, the mid-corner speed, where they get on the throttle and the time in each corner.",
+      "voltarBiblioteca": "Back to the library",
+      "vazio": "No open laps with these filters yet.",
+      "comparar": "Compare with mine",
+      "tua": "{autor} (yours)",
+      "nota": "Only signed-in users see open laps, with the public name of whoever opened them. Whoever opens a lap can close it at any time.",
+      "voltar": "Back to open laps",
+      "naoExiste": "This lap doesn't exist or has been closed.",
+      "tituloVolta": "{autor}'s lap",
+      "semMinha": "You don't have a valid lap on this track and car yet, with telemetry sent by the app, to compare with.",
+      "tuMelhor": "Your best lap",
+      "numeracao": "Corner numbers are from your session (the same as the map). In each cell, your measurement on top and the open lap's below.",
+      "numeracaoPropria": "Your lap has no per-corner measurements: the corners were found in the lap itself and the map isn't shown. In each cell, your measurement on top and the open lap's below.",
+      "jogo": "Game",
+      "carro": "Car"
+    },
+    "verVoltas": "Laps open to study"
   },
   "publico": {
     "naoVerificado": "Times sent by each driver's app; they aren't verified yet.",

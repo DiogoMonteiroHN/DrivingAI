@@ -14,6 +14,7 @@ import { grelhaMicrosetores } from "@/lib/microsetores";
 import { rotuloPista } from "@/lib/pistas";
 import { diferenca, idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
 import { PedaisVolante } from "./pedais";
+import { AbrirVoltas } from "./abrir-voltas";
 import { EquipaSessao } from "./equipa";
 import { type Medida, TabelaCurvas } from "./curvas";
 import { MapaPista } from "./mapa";
@@ -32,6 +33,7 @@ type Volta = {
   microsetores_ms: number[] | null;
   mapa: unknown;
   ficheiro_storage: string | null;
+  partilhada?: boolean;
   corner_metrics: Medida[];
 };
 type Sessao = {
@@ -57,7 +59,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   if (!conta) notFound();
   const { data, error } = await conta.supabase
     .from("sessions")
-    .select("id, created_at, jogo, pista, tipo_sessao, condicoes, laps(id, numero, tempo_ms, valida, microsetores_ms, mapa, ficheiro_storage, corner_metrics(curva, delta_ms, travagem_m))")
+    .select("id, created_at, jogo, pista, tipo_sessao, condicoes, laps(id, numero, tempo_ms, valida, microsetores_ms, mapa, ficheiro_storage, partilhada, corner_metrics(curva, delta_ms, travagem_m))")
     .eq("id", id)
     .eq("user_id", conta.user.id)
     .maybeSingle();
@@ -157,6 +159,11 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
         <Suspense fallback={null}>
           <EquipaSessao supabase={conta.supabase} sessao={id} codigo={HTML_LANG[lang]} t={t.equipa} />
         </Suspense>
+        {/* Voltas abertas para estudar (2.8): só válidas, com tempo e com a telemetria enviada. */}
+        <AbrirVoltas lang={lang} sessao={s.id} sep={sep} t={t.abrir}
+          voltas={voltas.filter((v) => v.valida && v.tempo_ms && v.ficheiro_storage)
+            .map((v) => ({ id: v.id, numero: v.numero, tempo_ms: v.tempo_ms as number, partilhada: v.partilhada === true }))}
+          erro={q.erro === "abrir"} estado={q.aberta === "1" || q.aberta === "0" ? q.aberta : null} />
         <PartilharSetup
           lang={lang}
           sessao={s.id}

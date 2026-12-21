@@ -156,6 +156,7 @@ export const br: TextosLegais = {
           [
             "Você.",
             "Colegas de equipe: enquanto estiverem na mesma equipe, veem o seu nome público, as suas sessões, voltas, telemetria, curvas e progresso feitos desde que estão juntos. O nome real nunca.",
+            "Quem está conectado: as voltas que você abrir para estudo (a pista, o carro, a condição, o tempo e a telemetria dessa volta: velocidade, pedais, volante e marchas), com o seu nome público; nunca o setup, o combustível, os flashbacks nem as suas outras voltas. Você pode fechá-las a qualquer momento.",
             "Qualquer pessoa, mesmo sem conta: os setups que você compartilhar na biblioteca (os valores do setup, o jogo, o carro, a pista, a condição, a temperatura, o tipo, o tempo da volta, as avaliações e as cópias, com o seu nome público) e, se você tornar a licença pública, o seu nome público, o nível, os pontos e os indicadores. Na sua página pública e nos rankings, só o que você ligar em \"Página pública\" (tudo desligado por padrão): a melhor e/ou a última volta em cada pista, com a condição, as datas, a licença e o país.",
             "A nossa equipe de administração, só no que for necessário para o serviço, com verificação em duas etapas obrigatória.",
           ],
