@@ -24,6 +24,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 3.10 "O que correu bem" no resumo — ramo `passo/3.10-correu-bem` (PR #77) — 20/12/2026
 - 2.8 Validar setups pelas regras (só os novos; os antigos ficam "por verificar") — ramo `passo/2.8-setups-regras` — 21/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; migração `20261220017000`; mexe em `public_setups`, `web/src/app/[lang]/biblioteca/`)
 - 4.5 resto (filtro por nível nas classificações; evolução do mês na página do piloto) — ramo `passo/4.5-filtros-evolucao`; depois 4.3 resto (QR no cartão de convite; cartões de feitos) — ramo `passo/4.3-qr-feitos` — 21/12/2026 (sessão "3.3 debrief, 3.4 programas"; migrações `20261220018100`–`20261220018900`)
+- 1.14 Clips dos melhores momentos (720p) — parte 1, captura e anel: ramo `passo/1.14-clips-captura`; depois `passo/1.14-clips-momentos` e `passo/1.14-clips-cloud` — 21/12/2026 (sessão do 1.14; migrações `20261220020000`–`20261220020900`)
 
 ## Conta B (línguas, vozes, marketing)
 
