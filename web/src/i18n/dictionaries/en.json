@@ -1253,7 +1253,7 @@
       "erros": {
         "reentrar": "You signed in more than 15 minutes ago. Sign in again to export your data.",
         "dois_passos": "Please complete two-step verification first.",
-        "muitas": "You've already downloaded 5 times in the last hour. Please try again later.",
+        "muitas": "You've reached the limit of 60 files an hour. Please try again later.",
         "perfil": "Please finish signing up first.",
         "falhou": "We couldn't prepare your data. Please try again; if it keeps failing, contact us."
       },

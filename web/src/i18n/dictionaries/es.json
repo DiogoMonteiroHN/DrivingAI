@@ -1253,7 +1253,7 @@
       "erros": {
         "reentrar": "Entraste hace más de 15 minutos. Vuelve a entrar para exportar los datos.",
         "dois_passos": "Confirma primero la verificación en dos pasos.",
-        "muitas": "Ya has descargado 5 veces en la última hora. Inténtalo más tarde.",
+        "muitas": "Has llegado al límite de 60 archivos por hora. Inténtalo más tarde.",
         "perfil": "Termina primero el registro.",
         "falhou": "No se han podido preparar los datos. Vuelve a intentarlo; si sigue fallando, escríbenos."
       },
