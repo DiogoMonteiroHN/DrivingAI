@@ -24,11 +24,17 @@ export type IdPrograma = (typeof PROGRAMAS)[number];
 /** Os que se sugerem como próximo programa, por esta ordem. Têm de ser os mesmos da função
  *  `meu_programa_do_dia` da base de dados (o briefing em pista, com frase gravada por
  *  programa): mudar esta lista obriga a mudar a função e a gravar a frase. O de pneus e
- *  combustível precisa do consumo de cada volta, que a app envia desde o 3.4. */
-export const SUGERIDOS: readonly IdPrograma[] = ["reconhecimento", "limites", "consistencia", "qualificacao", "simulacao", "pneus"];
+ *  combustível precisa do consumo de cada volta, que a app envia desde o 3.4. Travagem,
+ *  setup A/B e chuva (21/12) medem-se só na base de dados (`meus_programas_extra`). */
+export const SUGERIDOS: readonly IdPrograma[] = [
+  "reconhecimento", "limites", "consistencia", "qualificacao", "simulacao", "pneus", "travagem", "setupAB", "chuva",
+];
 
 /** Os que já se conseguem verificar (hoje, os mesmos que se sugerem). */
 export const AVALIADOS: readonly IdPrograma[] = SUGERIDOS;
+
+/** Os que a base de dados mede (os critérios estão na migração 20261220031000). */
+export const DA_BASE: readonly IdPrograma[] = ["travagem", "setupAB", "chuva"];
 
 /** Critérios (os mesmos que se mostram ao piloto). */
 export const CRITERIOS = {
@@ -67,7 +73,12 @@ export type Detalhe =
   | { tipo: "ritmo"; de: number; ate: number; quedaMs: number }
   /** Poupança face à base, em % arredondada (null = essa medida não chegou ao critério ou
    *  não havia dados); perdaMs = média do stint menos a da base (+ = mais lento). */
-  | { tipo: "poupanca"; de: number; ate: number; combustivelPct: number | null; desgastePct: number | null; perdaMs: number };
+  | { tipo: "poupanca"; de: number; ate: number; combustivelPct: number | null; desgastePct: number | null; perdaMs: number }
+  /** Medidos pela base de dados: a curva e quantos metros mais tarde travou no fim; o item
+   *  do setup que mudou e as voltas com cada setup; voltas seguidas em molhado. */
+  | { tipo: "travagem"; curva: number; ganhoM: number }
+  | { tipo: "setupAB"; item: string; voltasA: number; voltasB: number }
+  | { tipo: "chuva"; n: number };
 
 export type Feito = { sessao: string; pista: string; jogo: string; quando: string; detalhe: Detalhe };
 export type Estado = { id: IdPrograma; avaliado: boolean; feito: Feito | null };
@@ -209,14 +220,17 @@ export function avaliar(id: IdPrograma, s: SessaoPrograma, grelha: FazGrelha): D
   }
 }
 
-/** O estado de cada programa: feito na primeira sessão (por data) que o cumpriu. O de pneus
+/** O estado de cada programa: feito na primeira sessão (por data) que o cumpriu. Os de
+ *  DA_BASE vêm de `daBase` (lerProgramasDaBase). O de pneus
  *  e combustível só se avalia se alguma volta destas sessões tem consumo medido (a app só o
  *  mede no F1 25): sem isso fica "em preparação" e não se sugere (quem joga ACC ouvia todos
  *  os dias um programa que não consegue fazer). */
-export function estadoProgramas(sessoes: SessaoPrograma[], grelha: FazGrelha): Estado[] {
+export function estadoProgramas(sessoes: SessaoPrograma[], grelha: FazGrelha, daBase: Estado[] = []): Estado[] {
   const porData = [...sessoes].sort((a, b) => a.created_at.localeCompare(b.created_at));
   const comConsumo = sessoes.some((s) => s.laps.some((v) => combustivel(v) !== null || desgaste(v) !== null));
   return PROGRAMAS.map((id) => {
+    // Travagem, setup A/B e chuva: o estado vem da base de dados (sem ele, em preparação).
+    if (DA_BASE.includes(id)) return daBase.find((e) => e.id === id) ?? { id, avaliado: false, feito: null };
     const avaliado = AVALIADOS.includes(id) && (id !== "pneus" || comConsumo);
     let feito: Feito | null = null;
     if (avaliado) {
@@ -259,4 +273,33 @@ export function programasParaEngenheiro(
       return `- "${p?.nome ?? e.id}" (goal: ${p?.objetivo ?? "—"}): ${estado}`;
     })
     .join("\n");
+}
+
+const ITEM = /^[a-z0-9_]{1,40}$/;
+
+/** A resposta de `meus_programas_extra()`, validada: um Estado por programa da base (linhas
+ *  estranhas ficam "em preparação"; nunca se dá um programa como feito sem o detalhe). */
+export function lerProgramasDaBase(v: unknown): Estado[] {
+  if (!Array.isArray(v)) return [];
+  const inteiro = (x: unknown, min: number, max: number) => Number.isInteger(x) && (x as number) >= min && (x as number) <= max;
+  return v.flatMap((x): Estado[] => {
+    if (!x || typeof x !== "object") return [];
+    const o = x as Record<string, unknown>;
+    const id = o.programa;
+    if (typeof id !== "string" || !(DA_BASE as readonly string[]).includes(id) || typeof o.disponivel !== "boolean") return [];
+    const d = (o.detalhe && typeof o.detalhe === "object" ? o.detalhe : null) as Record<string, unknown> | null;
+    let detalhe: Detalhe | null = null;
+    if (d && id === "travagem" && inteiro(d.curva, 1, 60) && typeof d.ganho_m === "number" && d.ganho_m >= 10 && d.ganho_m < 30000) {
+      detalhe = { tipo: "travagem", curva: d.curva as number, ganhoM: d.ganho_m };
+    } else if (d && id === "setupAB" && typeof d.item === "string" && ITEM.test(d.item) && inteiro(d.voltas_a, 3, 1000) && inteiro(d.voltas_b, 3, 1000)) {
+      detalhe = { tipo: "setupAB", item: d.item, voltasA: d.voltas_a as number, voltasB: d.voltas_b as number };
+    } else if (d && id === "chuva" && inteiro(d.voltas, 5, 1000)) {
+      detalhe = { tipo: "chuva", n: d.voltas as number };
+    }
+    const feito = o.disponivel && detalhe && typeof o.sessao === "string" && typeof o.quando === "string"
+      && typeof o.pista === "string" && typeof o.jogo === "string"
+      ? { sessao: o.sessao, pista: o.pista, jogo: o.jogo, quando: o.quando, detalhe }
+      : null;
+    return [{ id: id as IdPrograma, avaliado: o.disponivel, feito }];
+  });
 }

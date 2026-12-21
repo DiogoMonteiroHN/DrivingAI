@@ -1,5 +1,5 @@
 import "server-only";
-import type { SessaoPrograma } from "./programas";
+import { type Estado, lerProgramasDaBase, type SessaoPrograma } from "./programas";
 import type { supabaseServidor } from "./supabase";
 
 type Cliente = NonNullable<Awaited<ReturnType<typeof supabaseServidor>>>;
@@ -33,4 +33,11 @@ export async function sessoesParaProgramas(supabase: Cliente, userId: string): P
       return { ...v, combustivel_kg: c?.combustivel_kg ?? null, desgaste_pct: c?.desgaste_pct ?? null, composto: c?.composto ?? null };
     }),
   }));
+}
+
+/** Travagem, setup A/B e chuva: medidos pela base de dados (meus_programas_extra). Se a
+ *  função ainda não existir ou falhar, ficam "em preparação" (lista vazia). */
+export async function programasDaBase(supabase: Cliente): Promise<Estado[]> {
+  const { data, error } = await supabase.rpc("meus_programas_extra");
+  return error ? [] : lerProgramasDaBase(data);
 }
