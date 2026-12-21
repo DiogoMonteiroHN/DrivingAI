@@ -89,6 +89,14 @@ begin
   s := pg_temp.sessao(u, '{}', '{1,2,3,4,5}');
   perform pg_temp.travagem(s, 7, '{51,53,55,57,61}');
   assert public.programa_extra_na_sessao('travagem', s) is null, 'sem base';
+  -- Base antes e depois continua a travar no ponto novo (as voltas de depois não contam).
+  s := pg_temp.sessao(u, '{}', '{1,2,3,4,5,6,7,8,9,10,11}');
+  perform pg_temp.travagem(s, 3, '{100,100,100,101,103,106,109,112,112,112,112}');
+  assert public.programa_extra_na_sessao('travagem', s) = '{"curva": 3, "ganho_m": 11.0}', 'continua no ponto novo';
+  -- Base só depois do bloco: não chega.
+  s := pg_temp.sessao(u, '{}', '{1,2,3,4,5,6,7,8}');
+  perform pg_temp.travagem(s, 3, '{100,103,106,109,112,100,100,100}');
+  assert public.programa_extra_na_sessao('travagem', s) is null, 'base só depois';
   -- Base com muito ruído (desvio ~7,7 m): 12 m de ganho não sai do ruído.
   s := pg_temp.sessao(u, '{}', '{1,2,3,4,5,6,7,8,9}');
   perform pg_temp.travagem(s, 7, '{100,112,94,106,100,103,106,109,112}');

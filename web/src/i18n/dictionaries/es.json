@@ -633,7 +633,7 @@
         },
         "travagem": {
           "nome": "Calibración de la frenada",
-          "objetivo": "En una curva, frenar al menos 1 m más tarde en cada vuelta: 5 vueltas válidas seguidas, 10 m más tarde al final.",
+          "objetivo": "En una curva, después de al menos 3 vueltas válidas normales, frenar al menos 1 m más tarde en cada vuelta: 5 vueltas válidas seguidas, 10 m más tarde al final.",
           "aprende": "Cuánto más tarde puedes frenar en esa curva sin perder la vuelta."
         },
         "pneus": {

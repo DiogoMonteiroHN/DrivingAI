@@ -633,7 +633,7 @@
         },
         "travagem": {
           "nome": "Braking calibration",
-          "objetivo": "In one corner, brake at least 1 m later every lap: 5 valid laps in a row, 10 m later by the end.",
+          "objetivo": "In one corner, after at least 3 normal valid laps, brake at least 1 m later every lap: 5 valid laps in a row, 10 m later by the end.",
           "aprende": "How late you can brake into that corner without losing the lap."
         },
         "pneus": {

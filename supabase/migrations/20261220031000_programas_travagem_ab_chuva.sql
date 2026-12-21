@@ -8,7 +8,8 @@
 --   travar pelo menos 1 m mais tarde do que a anterior e pelo menos 10 m mais tarde no total
 --   (corner_metrics.travagem_m: metros desde a meta onde começa a travagem; a numeração das
 --   curvas é fixa dentro da sessão). E acima do ruído dessa curva na sessão: a base são as
---   outras voltas que contam com essa curva (pelo menos 3); a média das 5 tem de ficar
+--   voltas que contam com essa curva ANTES do bloco (pelo menos 3; as de depois não contam,
+--   para quem continua a travar no ponto novo não falhar); a média das 5 tem de ficar
 --   max(5 m, 2 desvios-padrão da base) depois da média da base, e a última max(10 m, 3 desvios).
 --   Sem isto, a variação normal entre voltas (3–5 m) dava o programa como feito por acaso
 --   (medido pela revisão com pontos ao acaso). Mede o ponto de travagem a avançar com as
@@ -74,10 +75,11 @@ begin
             end if;
           end loop;
           if t[i + 4] - t[i] >= 10 then
-            -- A base: as outras voltas que contam com esta curva.
+            -- A base: as voltas que contam com esta curva antes do bloco (as de depois não,
+            -- porque quem continua a travar no ponto novo subia a base e falhava).
             select count(*) as n, avg(x.v) as media, coalesce(stddev_samp(x.v), 0) as dp into base
               from unnest(t, boas) with ordinality as x (v, boa, o)
-             where x.boa and x.v is not null and (x.o < i or x.o > i + 4);
+             where x.boa and x.v is not null and x.o < i;
             if base.n >= 3
                and (t[i] + t[i + 1] + t[i + 2] + t[i + 3] + t[i + 4]) / 5 >= base.media + greatest(5, 2 * base.dp)
                and t[i + 4] >= base.media + greatest(10, 3 * base.dp) then

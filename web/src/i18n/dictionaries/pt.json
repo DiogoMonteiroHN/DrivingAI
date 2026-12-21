@@ -633,7 +633,7 @@
         },
         "travagem": {
           "nome": "Calibração da travagem",
-          "objetivo": "Numa curva, travar pelo menos 1 m mais tarde em cada volta: 5 voltas válidas seguidas, 10 m mais tarde no fim.",
+          "objetivo": "Numa curva, depois de pelo menos 3 voltas válidas normais, travar pelo menos 1 m mais tarde em cada volta: 5 voltas válidas seguidas, 10 m mais tarde no fim.",
           "aprende": "Quanto mais tarde consegues travar nessa curva sem perder a volta."
         },
         "pneus": {
