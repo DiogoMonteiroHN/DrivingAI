@@ -1173,7 +1173,8 @@
     "verificacao": {
       "regras": "Valores comprobados con los límites del juego.",
       "sem_limites": "Parámetros comprobados con las reglas del juego; los límites de los valores aún no están medidos.",
-      "por_verificar": "Aún no comprobado con las reglas del juego."
+      "por_verificar": "Aún no comprobado con las reglas del juego.",
+      "fora_das_regras": "Los valores ya no cuadran con las reglas actuales del juego (cambiaron después de compartirlo)."
     },
     "semTempo": "sin vuelta vinculada",
     "ver": "Ver el reglaje",
@@ -1245,7 +1246,7 @@
       "escolher": "Elegir…",
       "botao": "Compartir",
       "erro": "No se ha podido compartir el reglaje. Comprueba que la vuelta es válida e inténtalo de nuevo.",
-      "erroRegras": "Este reglaje no se ha compartido: tiene valores que no cuadran con las reglas del juego (un parámetro que el juego no tiene o un valor fuera de los límites).",
+      "erroRegras": "Este reglaje no se ha compartido: tiene valores que no cuadran con las reglas del juego (por ejemplo, un parámetro que el juego no tiene).",
       "jaPartilhado": "Vuelta {n}: ya está en la biblioteca.",
       "ver": "Ver el reglaje",
       "privacidade": "Aparece con tu nombre público, sin la fecha ni otros datos de tu cuenta. Puedes quitarlo cuando quieras."

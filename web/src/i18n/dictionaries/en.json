@@ -1173,7 +1173,8 @@
     "verificacao": {
       "regras": "Values checked against the game's limits.",
       "sem_limites": "Parameters checked against the game's rules; the value limits haven't been measured yet.",
-      "por_verificar": "Not yet checked against the game's rules."
+      "por_verificar": "Not yet checked against the game's rules.",
+      "fora_das_regras": "The values no longer match the game's current rules (they changed after it was shared)."
     },
     "semTempo": "no linked lap",
     "ver": "View the setup",
@@ -1245,7 +1246,7 @@
       "escolher": "Choose…",
       "botao": "Share",
       "erro": "Couldn't share the setup. Check that the lap is valid and try again.",
-      "erroRegras": "This setup wasn't shared: it has values that don't match the game's rules (a parameter the game doesn't have or a value outside the limits).",
+      "erroRegras": "This setup wasn't shared: it has values that don't match the game's rules (for example, a parameter the game doesn't have).",
       "jaPartilhado": "Lap {n}: already in the library.",
       "ver": "View the setup",
       "privacidade": "It shows your public name, without the date or any other details from your account. You can remove it at any time."
