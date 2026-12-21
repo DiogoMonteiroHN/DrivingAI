@@ -158,87 +158,119 @@ impl Alinhamento {
     }
 }
 
-/// Pontos reamostrados para alinhar: 1024 (um a cada ~5 m numa pista de 5 km). O site usa
-/// 256 (só desenha); aqui o carro anda por cima, e o começo do traçado real só se pode
-/// acertar de ponto em ponto. Custa ~8 milhões de multiplicações, uma vez por volta de
-/// referência nova.
-const N_ALINHAR: usize = 1024;
+/// Pontos reamostrados para escolher o espelho, o sentido e o começo (como o site).
+const N_GROSSO: usize = 256;
+/// Pontos para acertar o começo à volta do melhor (um a cada ~5 m numa pista de 5 km): o
+/// carro anda por cima, e o começo do traçado real só se acerta de ponto em ponto.
+const N_FINO: usize = 1024;
+/// Começos experimentados no passo fino, de cada lado do melhor do passo grosso.
+const JANELA_FINA: usize = 6;
+
+type Pts = Vec<P>;
+
+fn media(v: &[P]) -> P {
+    let n = v.len() as f64;
+    (
+        v.iter().map(|p| p.0).sum::<f64>() / n,
+        v.iter().map(|p| p.1).sum::<f64>() / n,
+    )
+}
+
+fn centrar(v: &[P]) -> (P, Pts) {
+    let m = media(v);
+    (m, v.iter().map(|p| (p.0 - m.0, p.1 - m.1)).collect())
+}
+
+/// O real reamostrado, espelhado e/ou invertido (as 4 formas de o ler).
+fn forma(r: &[P], espelho: bool, inverso: bool) -> Pts {
+    let mut v: Pts = if espelho {
+        r.iter().map(|p| (p.0, -p.1)).collect()
+    } else {
+        r.to_vec()
+    };
+    if inverso {
+        v.reverse();
+    }
+    v
+}
+
+/// Para o começo `k`: a = Σ jogo·conj(real) / Σ |real|² (mínimos quadrados em complexos) e
+/// o erro médio (raiz da média dos quadrados).
+fn ajuste(jc: &[P], rc: &[P], sr: f64, k: usize) -> (P, f64) {
+    let n = jc.len();
+    let (mut re, mut im) = (0.0, 0.0);
+    for (i, j) in jc.iter().enumerate() {
+        let q = rc[(i + k) % n];
+        re += j.0 * q.0 + j.1 * q.1;
+        im += j.1 * q.0 - j.0 * q.1;
+    }
+    let a = (re / sr, im / sr);
+    let mut e = 0.0;
+    for (i, j) in jc.iter().enumerate() {
+        let q = rc[(i + k) % n];
+        let dx = a.0 * q.0 - a.1 * q.1 - j.0;
+        let dy = a.0 * q.1 + a.1 * q.0 - j.1;
+        e += dx * dx + dy * dy;
+    }
+    (a, (e / n as f64).sqrt())
+}
 
 /// Alinha o traçado real com o desenhado pelo jogo, sem saber onde é a partida nem o
-/// sentido no traçado real: experimenta todos os começos, os dois sentidos e o espelho e
-/// fica com o menor erro. `None` se nem o melhor encaixar: erro acima de 4 % do tamanho da
-/// pista ou escala longe de 1 (o jogo e o mapa estão os dois em metros). As mesmas regras do
-/// site (`alinhar`).
+/// sentido no traçado real: experimenta todos os começos, os dois sentidos e o espelho (com
+/// 256 pontos, como o site) e depois acerta o começo com 1024 pontos à volta do melhor.
+/// `None` se nem o melhor encaixar: erro acima de 4 % do tamanho da pista ou escala longe
+/// de 1 (o jogo e o mapa estão os dois em metros). As mesmas regras do site (`alinhar`).
 pub fn alinhar(jogo: &[P], real_m: &[P]) -> Option<Alinhamento> {
     if jogo.len() < 10 || real_m.len() < 10 {
         return None;
     }
-    let jj = reamostrar(jogo, N_ALINHAR);
-    let r0 = reamostrar(real_m, N_ALINHAR);
-    let media = |v: &[P]| -> P {
-        let n = v.len() as f64;
-        (
-            v.iter().map(|p| p.0).sum::<f64>() / n,
-            v.iter().map(|p| p.1).sum::<f64>() / n,
-        )
-    };
-    let mj = media(&jj);
-    let jc: Vec<P> = jj.iter().map(|p| (p.0 - mj.0, p.1 - mj.1)).collect();
-    let tamanho = (jc.iter().map(|p| p.0 * p.0 + p.1 * p.1).sum::<f64>() / N_ALINHAR as f64).sqrt();
-    let mut melhor: Option<Alinhamento> = None;
+    // Passo grosso: espelho, sentido e começo.
+    let (_, jc) = centrar(&reamostrar(jogo, N_GROSSO));
+    let r0 = reamostrar(real_m, N_GROSSO);
+    let mut melhor: Option<(f64, bool, bool, usize)> = None;
     for espelho in [false, true] {
-        let r1: Vec<P> = if espelho {
-            r0.iter().map(|p| (p.0, -p.1)).collect()
-        } else {
-            r0.clone()
-        };
         for inverso in [false, true] {
-            let mut r = r1.clone();
-            if inverso {
-                r.reverse();
-            }
-            let mr = media(&r);
-            let rc: Vec<P> = r.iter().map(|p| (p.0 - mr.0, p.1 - mr.1)).collect();
+            let (_, rc) = centrar(&forma(&r0, espelho, inverso));
             let sr: f64 = rc.iter().map(|p| p.0 * p.0 + p.1 * p.1).sum();
             if sr <= 0.0 {
                 continue;
             }
-            for k in 0..N_ALINHAR {
-                // a = Σ jogo·conj(real) / Σ |real|² (mínimos quadrados em complexos).
-                let (mut re, mut im) = (0.0, 0.0);
-                for (i, j) in jc.iter().enumerate() {
-                    let q = rc[(i + k) % N_ALINHAR];
-                    re += j.0 * q.0 + j.1 * q.1;
-                    im += j.1 * q.0 - j.0 * q.1;
-                }
-                let a = (re / sr, im / sr);
-                let mut e = 0.0;
-                for (i, j) in jc.iter().enumerate() {
-                    let q = rc[(i + k) % N_ALINHAR];
-                    let dx = a.0 * q.0 - a.1 * q.1 - j.0;
-                    let dy = a.0 * q.1 + a.1 * q.0 - j.1;
-                    e += dx * dx + dy * dy;
-                }
-                let erro = (e / N_ALINHAR as f64).sqrt();
-                if melhor.is_none_or(|m| erro < m.erro_m) {
-                    // b leva o centro do real (já espelhado) ao centro do jogo.
-                    let b = (
-                        mj.0 - (a.0 * mr.0 - a.1 * mr.1),
-                        mj.1 - (a.0 * mr.1 + a.1 * mr.0),
-                    );
-                    melhor = Some(Alinhamento {
-                        a,
-                        b,
-                        espelho,
-                        erro_m: erro,
-                    });
+            for k in 0..N_GROSSO {
+                let (_, erro) = ajuste(&jc, &rc, sr, k);
+                if melhor.is_none_or(|m| erro < m.0) {
+                    melhor = Some((erro, espelho, inverso, k));
                 }
             }
         }
     }
-    let m = melhor?;
-    let escala = m.a.0.hypot(m.a.1);
-    (m.erro_m <= 0.04 * tamanho && (0.8..=1.25).contains(&escala)).then_some(m)
+    let (_, espelho, inverso, k0) = melhor?;
+    // Passo fino: o ponto k do grosso é o 4k do fino (ou o 4k+3, lido ao contrário).
+    let (mj, jc) = centrar(&reamostrar(jogo, N_FINO));
+    let tamanho = (jc.iter().map(|p| p.0 * p.0 + p.1 * p.1).sum::<f64>() / N_FINO as f64).sqrt();
+    let (mr, rc) = centrar(&forma(&reamostrar(real_m, N_FINO), espelho, inverso));
+    let sr: f64 = rc.iter().map(|p| p.0 * p.0 + p.1 * p.1).sum();
+    let passo = N_FINO / N_GROSSO;
+    let centro = k0 * passo + N_FINO;
+    let mut fino: Option<(P, f64)> = None;
+    for k in centro - JANELA_FINA..=centro + JANELA_FINA {
+        let (a, erro) = ajuste(&jc, &rc, sr, k % N_FINO);
+        if fino.is_none_or(|f| erro < f.1) {
+            fino = Some((a, erro));
+        }
+    }
+    let (a, erro_m) = fino?;
+    // b leva o centro do real (já espelhado) ao centro do jogo.
+    let b = (
+        mj.0 - (a.0 * mr.0 - a.1 * mr.1),
+        mj.1 - (a.0 * mr.1 + a.1 * mr.0),
+    );
+    let escala = a.0.hypot(a.1);
+    (erro_m <= 0.04 * tamanho && (0.8..=1.25).contains(&escala)).then_some(Alinhamento {
+        a,
+        b,
+        espelho,
+        erro_m,
+    })
 }
 
 /// O contorno real nas coordenadas do jogo (para o ecrã o desenhar por baixo do contorno
@@ -309,7 +341,11 @@ mod tests {
         let ts = ler(DADOS);
         assert!(ts.len() >= 6, "{}", ts.len());
         assert!(tracado("f1-25", 10).is_some(), "Spa");
-        assert!(tracado("f1-25", 5).is_none(), "Mónaco em preparação");
+        // As pistas "em preparação" no ficheiro não têm traçado.
+        let v: serde_json::Value = serde_json::from_str(DADOS).unwrap();
+        for p in v["em_preparacao"].as_array().unwrap() {
+            assert!(tracado("f1-25", p["pista"].as_i64().unwrap()).is_none());
+        }
         assert!(tracado("iracing", 10).is_none());
         assert!(ler("{}").is_empty() && ler("lixo").is_empty());
         // Pontos espalhados pelo mundo: fora.
@@ -338,6 +374,21 @@ mod tests {
     }
 
     #[test]
+    fn alinhar_e_rapido() {
+        // Corre na thread dos pacotes, uma vez por volta de referência nova: em release fica
+        // perto de 1 ms; aqui (debug, CI) só se garante que não passa de meio segundo.
+        let real = projetar(&tracado("f1-25", 7).unwrap().lonlat);
+        let jogo = como_o_jogo(&real, 2.0, false, (10.0, -40.0), 5);
+        let t = std::time::Instant::now();
+        assert!(real_no_jogo("f1-25", 7, &jogo).is_some());
+        assert!(
+            t.elapsed() < std::time::Duration::from_millis(500),
+            "{:?}",
+            t.elapsed()
+        );
+    }
+
+    #[test]
     fn nao_mostra_o_real_quando_nao_encaixa() {
         // Outra pista (Monza desenhada pelo jogo, traçado de Spa): não encaixa.
         let monza = projetar(&tracado("f1-25", 11).unwrap().lonlat);
@@ -348,6 +399,6 @@ mod tests {
         assert!(real_no_jogo("f1-25", 11, &grande).is_none());
         // Poucos pontos ou pista sem traçado: não.
         assert!(real_no_jogo("f1-25", 11, &jogo[..5]).is_none());
-        assert!(real_no_jogo("f1-25", 5, &jogo).is_none());
+        assert!(real_no_jogo("f1-25", 99, &jogo).is_none());
     }
 }
