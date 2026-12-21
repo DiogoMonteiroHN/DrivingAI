@@ -37,7 +37,6 @@ create table if not exists public.admin_auditoria (
   feito_por uuid not null,
   acao text not null check (acao in ('pesquisar_utilizadores', 'ver_utilizador', 'notas_pais')),
   alvo text check (length(alvo) <= 40),
-  termo_sha256 text check (termo_sha256 ~ '^[0-9a-f]{64}$'),
   utilizadores uuid[] not null default '{}' check (cardinality(utilizadores) <= 50),
   feito_em timestamptz not null default now()
 );
@@ -55,8 +54,8 @@ begin
 end $$;
 
 -- Ninguém escreve à mão, nem o servidor (service_role): só os triggers e as funções security
--- definer. Ler: só pela admin_auditoria_lista (que esconde os ids das contas e o resumo das
--- pesquisas); a leitura direta da tabela (da 20261220039000) deixa de existir.
+-- definer. Ler: só pela admin_auditoria_lista (que esconde os ids das contas); a leitura
+-- direta da tabela (da 20261220039000) deixa de existir.
 revoke all on public.admin_auditoria from service_role;
 revoke select on public.admin_auditoria from authenticated;
 
@@ -85,9 +84,10 @@ alter table public.admin_auditoria add constraint admin_auditoria_feito_por_chec
   check (feito_por is not null or coalesce(area, '') = 'super_admins');
 create index if not exists admin_auditoria_area on public.admin_auditoria (area, feito_em desc);
 
--- Proteção: nunca se muda; só se apaga pela retenção (linhas com mais de 24 meses, dentro de
--- apagar_auditoria_antiga()). Substitui o trigger registo_imutavel da 20261220039000.
-create function public.admin_auditoria_protegida() returns trigger
+-- Proteção: nunca se muda; só se apaga pela retenção (linhas com mais de 24 meses, e só dentro
+-- de apagar_auditoria_antiga()). Substitui a da 20261220039000 (que deixava apagar qualquer
+-- linha com mais de 2 anos a quem tivesse permissão de apagar).
+create or replace function public.admin_auditoria_protegida() returns trigger
 language plpgsql set search_path = '' as $$
 begin
   if tg_op = 'DELETE' and current_setting('lapsmate.retencao_auditoria', true) = 'sim'
@@ -239,7 +239,7 @@ revoke truncate on public.linguas, public.countries, public.desafios_semanais, p
 
 -- ---------------------------------------------------------------------------------------------
 -- Página Auditoria: as linhas mais recentes primeiro, com filtros; páginas pelo id (p_antes_de).
--- Devolve o número de contas afetadas, não os ids; nunca o resumo da pesquisa (termo_sha256).
+-- Devolve o número de contas afetadas, não os ids.
 create function public.admin_auditoria_lista(
   p_area text default null,
   p_acao text default null,
