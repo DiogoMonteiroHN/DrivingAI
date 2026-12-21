@@ -111,7 +111,7 @@ select public.entrar_campeonato((select ib from ids));
 reset role;
 
 -- Voltas da ronda 1: A 90 000; B 91 000 e uma suspeita de 20 000; C 89 000 (desqualificado);
--- F 95 000; D (não entrou) 80 000.
+-- F 95 000; D (não entrou) 85 000.
 insert into public.sessions (id, user_id, jogo, ano_regras, pista, carro, tipo_sessao, condicoes, created_at)
 select ('00000000-0000-0000-0000-0000000310e' || n)::uuid, ('00000000-0000-0000-0000-0000000310a' || n)::uuid,
        'f1-25', 2026, 'pista:10', 'f1', 'treino', '{"inicio":"seco"}', now() - interval '1 hour'
@@ -120,7 +120,12 @@ insert into public.laps (session_id, user_id, numero, tempo_ms, valida, ficheiro
 select ('00000000-0000-0000-0000-0000000310e' || n)::uuid, ('00000000-0000-0000-0000-0000000310a' || n)::uuid, k, t, true,
        'laps/00000000-0000-0000-0000-0000000310a' || n || '/00000000-0000-0000-0000-0000000310e' || n || '/' || k || '.zst',
        now() - interval '30 minutes' + k * interval '1 second'
-from (values ('1', 1, 90000), ('2', 1, 91000), ('2', 2, 20000), ('3', 1, 89000), ('6', 1, 95000), ('4', 1, 80000)) as x (n, k, t);
+from (values ('1', 1, 90000), ('2', 1, 91000), ('2', 2, 20000), ('3', 1, 89000), ('6', 1, 95000), ('4', 1, 85000)) as x (n, k, t);
+-- 4.5: o ficheiro da telemetria de cada volta está no Storage (sem ele a volta é suspeita).
+insert into storage.objects (bucket_id, name, metadata, created_at)
+select 'laps', substr(l.ficheiro_storage, 6), '{"size": 100000}', now() - interval '30 days' from public.laps l
+where l.ficheiro_storage is not null
+on conflict (bucket_id, name) do nothing;
 
 select pg_temp.as_user('00000000-0000-0000-0000-0000000310a2');
 create temp table c as select * from public.classificacao_campeonato((select ib from ids));

@@ -790,7 +790,7 @@
       "descarregar": "Baixar o cartão",
       "alt": "Cartão com seu resultado no desafio da semana passada",
       "cartaoLugar": "{pos}º de {total}",
-      "nota": "Contam só voltas válidas para o jogo, com o tempo oficial, enviadas pelo app com o arquivo da telemetria, de sessões iniciadas na semana (ou na véspera) nesta pista, com este carro e nestas condições, e que chegaram dentro da semana (de segunda a segunda, no horário UTC; uma volta enviada depois, por exemplo sem internet, já não conta). Tempos abaixo do mínimo do desafio ficam de fora. Desempate: quem enviou o tempo primeiro.",
+      "nota": "Contam só voltas válidas para o jogo, com o tempo oficial, enviadas pelo app com o arquivo da telemetria, de sessões iniciadas na semana (ou na véspera) nesta pista, com este carro e nestas condições, e que chegaram dentro da semana (de segunda a segunda, no horário UTC; uma volta enviada depois, por exemplo sem internet, já não conta). Tempos abaixo do mínimo do desafio ficam de fora. Também ficam de fora voltas que não passam em uma verificação simples de plausibilidade (setores que não somam o tempo, velocidade média impossível para a pista, arquivo da telemetria ausente ou pequeno demais); não é uma verificação completa. Desempate: quem enviou o tempo primeiro.",
       "premios": "Prêmios: em preparação."
     },
     "campeonatos": {
@@ -853,7 +853,7 @@
       "pontosN": "{n} pts",
       "pilotosN": "{n} pilotos",
       "pilotosUm": "1 piloto",
-      "nota": "Em cada rodada conta a melhor volta de cada piloto: válida para o jogo, com o tempo oficial, enviada pelo app com o arquivo da telemetria, de sessões iniciadas durante a rodada (ou na véspera) nesta pista, com este carro e nestas condições, e recebida dentro da rodada (horários em UTC). Tempos abaixo do mínimo da rodada ficam de fora. Cada rodada é encerrada pouco depois de acabar e o resultado deixa de mudar. Desempate em uma rodada: quem enviou o tempo primeiro; na geral: mais vitórias, depois quem entrou primeiro. Seleções com os mesmos pontos ficam na mesma posição.",
+      "nota": "Em cada rodada conta a melhor volta de cada piloto: válida para o jogo, com o tempo oficial, enviada pelo app com o arquivo da telemetria, de sessões iniciadas durante a rodada (ou na véspera) nesta pista, com este carro e nestas condições, e recebida dentro da rodada (horários em UTC). Tempos abaixo do mínimo da rodada ficam de fora. Também ficam de fora voltas que não passam em uma verificação simples de plausibilidade (setores que não somam o tempo, velocidade média impossível para a pista, arquivo da telemetria ausente ou pequeno demais); não é uma verificação completa. Cada rodada é encerrada pouco depois de acabar e o resultado deixa de mudar. Desempate em uma rodada: quem enviou o tempo primeiro; na geral: mais vitórias, depois quem entrou primeiro. Seleções com os mesmos pontos ficam na mesma posição.",
       "emPreparacao": "Prêmios: em preparação. Campeonatos por região: por enquanto, só com a lista de regiões de Portugal, Espanha e Brasil.",
       "tentarOutraVez": "Tentar de novo",
       "foraMorada": "Você não está pontuando: seu endereço não é mais do país com que você entrou neste campeonato. Os pontos das rodadas já encerradas ficam.",
@@ -1432,6 +1432,7 @@
       "desafiosSemanais": "Desafios semanais",
       "campeonatos": "Campeonatos",
       "campeonatosAdmin": "Campeonatos",
+      "voltasSuspeitas": "Voltas suspeitas",
       "avaliacao": "Avaliar o LapsMate",
       "avaliacoes": "Avaliações",
       "plano": "Meu plano",
@@ -1662,7 +1663,7 @@
     }
   },
   "publico": {
-    "naoVerificado": "Tempos enviados pelo app de cada piloto; ainda não são verificados.",
+    "verificacaoSimples": "Tempos enviados pelo app de cada piloto. Há só uma verificação simples: ficam de fora voltas com setores que não somam o tempo, com velocidade média impossível para a pista ou sem o arquivo da telemetria (ou com um arquivo de tamanho impossível). Um tempo falso plausível ainda pode passar.",
     "piloto": {
       "pagina": "Página do piloto",
       "privada": "Esta página é privada ou não existe.",

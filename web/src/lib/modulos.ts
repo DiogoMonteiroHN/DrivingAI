@@ -5,7 +5,7 @@
 export type IdModulo = "sessoes" | "licenca" | "equipa" | "plano" | "pcs" | "admin";
 export type IdPagina =
   | "sessoes" | "clips" | "progresso" | "desafios" | "desafioSemanal" | "campeonatos" | "treino" | "estilo" | "licenca" | "convites" | "avaliacao" | "paginaPublica" | "equipa" | "duelo" | "minhaEquipa" | "plano" | "beta" | "perfil" | "exportar" | "apagarConta" | "pcs" | "ligar" | "linguas"
-  | "voz" | "ia" | "empresa" | "relatorios" | "custos" | "linguasPedidas" | "desafiosSemanais" | "campeonatosAdmin" | "avaliacoes" | "paises" | "utilizadores" | "pagamentos" | "betaAdmin" | "auditoria" | "metricas";
+  | "voz" | "ia" | "empresa" | "relatorios" | "custos" | "linguasPedidas" | "desafiosSemanais" | "campeonatosAdmin" | "voltasSuspeitas" | "avaliacoes" | "paises" | "utilizadores" | "pagamentos" | "betaAdmin" | "auditoria" | "metricas";
 /** Cor do módulo: um dos tokens de globals.css. */
 export type CorModulo = "cobre" | "roxo" | "vermelho-dado" | "verde" | "texto-2";
 
@@ -74,6 +74,7 @@ export const MODULOS: readonly Modulo[] = [
       { id: "avaliacoes", caminho: "/admin/avaliacoes" },
       { id: "desafiosSemanais", caminho: "/admin/desafios" },
       { id: "campeonatosAdmin", caminho: "/admin/campeonatos" },
+      { id: "voltasSuspeitas", caminho: "/admin/voltas-suspeitas" },
       { id: "paises", caminho: "/admin/paises" },
       { id: "utilizadores", caminho: "/admin/utilizadores" },
       { id: "pagamentos", caminho: "/admin/pagamentos" },

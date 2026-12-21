@@ -36,6 +36,14 @@ insert into public.laps (session_id, user_id, numero, tempo_ms, valida) values
   ('00000000-0000-0000-0000-00000296b004', '00000000-0000-0000-0000-0000000296a2', 1, 91000, true),
   ('00000000-0000-0000-0000-00000296b005', '00000000-0000-0000-0000-0000000296a2', 1, 90500, true),
   ('00000000-0000-0000-0000-00000296b006', '00000000-0000-0000-0000-0000000296a3', 1, 95000, true);
+-- 4.5: as voltas enviadas pela app levam o ficheiro da telemetria.
+update public.laps set ficheiro_storage = 'laps/' || user_id || '/' || session_id || '/' || numero || '.zst'
+where ficheiro_storage is null;
+-- 4.5: o ficheiro da telemetria de cada volta está no Storage (sem ele a volta é suspeita).
+insert into storage.objects (bucket_id, name, metadata, created_at)
+select 'laps', substr(l.ficheiro_storage, 6), '{"size": 100000}', now() - interval '30 days' from public.laps l
+where l.ficheiro_storage is not null
+on conflict (bucket_id, name) do nothing;
 
 set local role anon;
 do $$ begin
@@ -67,6 +75,14 @@ insert into public.sessions (id, user_id, jogo, ano_regras, pista, carro, tipo_s
 insert into public.laps (session_id, user_id, numero, tempo_ms, valida) values
   ('00000000-0000-0000-0000-00000296b007', '00000000-0000-0000-0000-0000000296a2', 1, 99000, true),
   ('00000000-0000-0000-0000-00000296b008', '00000000-0000-0000-0000-0000000296a2', 1, 98000, true);
+-- 4.5: as voltas enviadas pela app levam o ficheiro da telemetria.
+update public.laps set ficheiro_storage = 'laps/' || user_id || '/' || session_id || '/' || numero || '.zst'
+where ficheiro_storage is null;
+-- 4.5: o ficheiro da telemetria de cada volta está no Storage (sem ele a volta é suspeita).
+insert into storage.objects (bucket_id, name, metadata, created_at)
+select 'laps', substr(l.ficheiro_storage, 6), '{"size": 100000}', now() - interval '30 days' from public.laps l
+where l.ficheiro_storage is not null
+on conflict (bucket_id, name) do nothing;
 update public.public_profile_settings set mostrar_datas = true where user_id = '00000000-0000-0000-0000-0000000296a2';
 set local role anon;
 do $$ begin
