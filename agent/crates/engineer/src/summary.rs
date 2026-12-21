@@ -599,9 +599,10 @@ pub struct RaceInfo {
     /// Previsão desta sessão: (minutos, tempo 0–5, % de chuva).
     pub forecast: Vec<(u8, u8, u8)>,
     pub track_temp_c: i8,
-    /// Combustível a mais (+) ou a menos (−) no fim da corrida, em voltas: o valor do MFD
-    /// (`m_fuelRemainingLaps`). ⚠️ Por confirmar no jogo que é a margem e não as voltas
-    /// totais. `None` se o jogo não o deu.
+    /// Combustível a mais (+) ou a menos (−) no fim da corrida, em voltas: o combustível no
+    /// depósito na grelha a dividir pelo consumo por volta medido nos treinos nesta pista,
+    /// menos as voltas da corrida. `None` sem essa medida. (Não se usa o valor do MFD,
+    /// `m_fuelRemainingLaps`: não está confirmado se é a margem ou as voltas totais.)
     pub fuel_margin_laps: Option<f32>,
     /// Pneus com que se parte: composto visual do jogo, idade (voltas) e desgaste do pneu
     /// mais gasto (%).
@@ -621,9 +622,14 @@ pub struct StartTyre {
 /// Margem de combustível (voltas) abaixo da qual se diz "à justa". Escolha nossa.
 pub const FUEL_TIGHT_LAPS: f32 = 0.5;
 
-/// Margem maior do que esta não é plausível como margem: provavelmente o valor é outra coisa
-/// (ex.: voltas totais) e não se diz nada.
-const FUEL_MAX_MARGIN_LAPS: f32 = 5.0;
+/// Margem negativa a partir da qual se diz que falta (menos do que isto arredonda a 0,0).
+const FUEL_SHORT_LAPS: f32 = 0.05;
+
+/// Margem maior do que esta não é plausível (medida estragada): não se diz nada.
+const FUEL_MAX_MARGIN_LAPS: f32 = 10.0;
+
+/// Idade dos pneus na grelha acima da qual o valor não é plausível: não se diz.
+const MAX_START_TYRE_AGE: u8 = 60;
 
 /// Pista fria (°C): os pneus demoram a aquecer. Escolha nossa, não do jogo.
 pub const COLD_TRACK_C: i8 = 18;
@@ -637,6 +643,7 @@ pub fn race_plan(info: &RaceInfo, l: Lingua) -> Option<String> {
     }
     let mut out = vec![t::plano(l, info.total_laps)];
     if let Some(p) = info.start_tyre
+        && p.age_laps <= MAX_START_TYRE_AGE
         && let Some(f) = t::pneus_partida(l, p.compound, p.age_laps)
     {
         out.push(f);
@@ -692,15 +699,17 @@ fn wear_line(info: &RaceInfo, ideal: Option<u8>, l: Lingua) -> Option<String> {
         return None;
     }
     let ate = ideal.unwrap_or(info.total_laps);
+    // As contas com o ritmo dito (arredondado às décimas), para quem as faz de cabeça.
     let rate = (w.pct_per_lap * 10.0).round() / 10.0;
     let d = format!("{:.1}", rate).replace('.', &l.decimal().to_string());
     // Volta em que o pneu mais gasto chega aos 100 % (fim dessa volta).
-    let cem = ((100.0 - p.wear_pct) / w.pct_per_lap).ceil();
-    if cem <= f32::from(ate) {
-        let n = cem.max(1.0) as u8;
+    let cem = ((100.0 - p.wear_pct) / rate).ceil();
+    let pct = (p.wear_pct + rate * f32::from(ate)).round();
+    if cem <= f32::from(ate) || pct >= 100.0 {
+        let n = cem.clamp(1.0, f32::from(ate)) as u8;
         return t::desgaste_cem(l, p.compound, &d, n);
     }
-    let pct = (p.wear_pct + w.pct_per_lap * f32::from(ate)).round() as u8;
+    let pct = pct as u8;
     t::desgaste_ate(l, p.compound, &d, ideal, pct)
 }
 
@@ -713,7 +722,7 @@ fn fuel_line(margem: Option<f32>, l: Lingua) -> Option<String> {
     let d = |x: f32| format!("{:.1}", x.abs()).replace('.', &l.decimal().to_string());
     Some(if m >= FUEL_TIGHT_LAPS {
         t::combustivel_mais(l, &d(m))
-    } else if m <= -FUEL_TIGHT_LAPS {
+    } else if m <= -FUEL_SHORT_LAPS {
         t::combustivel_menos(l, &d(m))
     } else {
         t::combustivel_justo(l).to_string()
@@ -763,7 +772,7 @@ mod race_plan_tests {
         i.fuel_margin_laps = Some(0.2);
         let t = race_plan(&i, Lingua::PtPt).unwrap();
         assert!(
-            t.contains("no fim da corrida devem estar perto de 52 por cento.")
+            t.contains("no fim da corrida devem estar perto de 51 por cento.")
                 && t.contains("Combustível: à justa para a corrida."),
             "{t}"
         );
@@ -806,13 +815,35 @@ mod race_plan_tests {
             "Plano de corrida: 28 voltas."
         );
         // Margens de combustível estranhas ou não números: nada.
-        for m in [f32::NAN, f32::INFINITY, 12.0, -6.0] {
+        for m in [f32::NAN, f32::INFINITY, 12.0, -11.0] {
             i.fuel_margin_laps = Some(m);
             assert_eq!(
                 race_plan(&i, Lingua::PtPt).unwrap(),
                 "Plano de corrida: 28 voltas."
             );
         }
+        // Idade impossível: não se diz.
+        i.start_tyre = Some(StartTyre {
+            compound: 17,
+            age_laps: 255,
+            wear_pct: 1.0,
+        });
+        i.fuel_margin_laps = None;
+        assert_eq!(
+            race_plan(&i, Lingua::PtPt).unwrap(),
+            "Plano de corrida: 28 voltas."
+        );
+        // Margem negativa pequena: falta (não "à justa").
+        i.fuel_margin_laps = Some(-0.3);
+        assert!(race_plan(&i, Lingua::PtPt).unwrap().ends_with(
+            "faltam 0,3 voltas para chegar ao fim: vamos ter de poupar ao longo da corrida."
+        ));
+        i.fuel_margin_laps = Some(-0.04);
+        assert!(
+            race_plan(&i, Lingua::PtPt)
+                .unwrap()
+                .ends_with("Combustível: à justa para a corrida.")
+        );
         // Desgaste inválido na grelha: nada de desgaste.
         com_pneus(&mut i, f32::NAN, 2.0);
         i.fuel_margin_laps = None;
@@ -820,6 +851,11 @@ mod race_plan_tests {
             race_plan(&i, Lingua::PtPt).unwrap(),
             "Plano de corrida: 28 voltas. Partimos com médios novos."
         );
+        // Ritmo dito 3,6 (de 3,55): as contas com 3,6 dão 101 % no fim → a frase dos 100 %.
+        com_pneus(&mut i, 0.4, 3.55);
+        assert!(race_plan(&i, Lingua::PtPt).unwrap().contains(
+            "gastaram 3,6 por cento por volta: a esse ritmo chegam aos 100 por cento na volta 28."
+        ));
         com_pneus(&mut i, 1.0, 0.05);
         assert_eq!(
             race_plan(&i, Lingua::PtPt).unwrap(),
