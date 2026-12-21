@@ -637,7 +637,19 @@
       "alt": "Cartão da licença no formato {formato}",
       "semLicenca": "O cartão aparece quando você tiver licença (depois da primeira sessão enviada pelo app).",
       "erro": "Não foi possível criar o seu link de convite. Tente mais tarde.",
-      "cartaoConvite": "Treine comigo no LapsMate"
+      "cartaoConvite": "Treine comigo no LapsMate",
+      "feitos": {
+        "titulo": "Suas conquistas",
+        "texto": "Cartões para compartilhar quando quiser, com seu link de convite e o QR. Só você vê aqui; nada fica público.",
+        "nenhum": "Ainda não há conquistas. Suba de nível na licença, complete um programa de treino ou vença uma rodada de um campeonato.",
+        "erro": "Não foi possível ler suas conquistas.",
+        "licenca": "Você chegou ao nível {nivel}",
+        "programa": "Você completou o programa \"{programa}\" em {pista}",
+        "ronda": "1º lugar na rodada {numero} de {campeonato} ({pista})",
+        "cartaoLicenca": "Cheguei ao nível",
+        "cartaoPrograma": "Completei o programa",
+        "cartaoRonda": "1º lugar na rodada {numero}"
+      }
     },
     "paginaPublica": {
       "titulo": "Página pública",

@@ -637,7 +637,19 @@
       "alt": "Tarjeta de la licencia en formato {formato}",
       "semLicenca": "La tarjeta aparece cuando tengas licencia (después de la primera sesión enviada por la app).",
       "erro": "No se ha podido crear tu enlace de invitación. Inténtalo más tarde.",
-      "cartaoConvite": "Entrena conmigo en LapsMate"
+      "cartaoConvite": "Entrena conmigo en LapsMate",
+      "feitos": {
+        "titulo": "Tus logros",
+        "texto": "Tarjetas para compartir cuando quieras, con tu enlace de invitación y el QR. Solo tú las ves aquí; nada se hace público.",
+        "nenhum": "Todavía no hay logros. Sube de nivel en la licencia, completa un programa de entrenamiento o gana una ronda de un campeonato.",
+        "erro": "No se han podido leer tus logros.",
+        "licenca": "Has llegado al nivel {nivel}",
+        "programa": "Has completado el programa «{programa}» en {pista}",
+        "ronda": "1.º en la ronda {numero} de {campeonato} ({pista})",
+        "cartaoLicenca": "He llegado al nivel",
+        "cartaoPrograma": "He completado el programa",
+        "cartaoRonda": "1.º en la ronda {numero}"
+      }
     },
     "paginaPublica": {
       "titulo": "Página pública",
