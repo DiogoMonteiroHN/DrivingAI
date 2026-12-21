@@ -39,8 +39,6 @@ begin
     values ('f1-25', 'F1', 'X', 'neve', 'corrida', '{}')$q$), 'condição inválida';
   assert pg_temp.fails($q$insert into public.public_setups (jogo, carro, pista, condicao, tipo, valores)
     values ('f1-25', 'F1', 'X', 'seco', 'corrida', '[1,2]')$q$), 'valores que não são objeto';
-  -- Partilha a volta para estudar.
-  update public.laps set partilhada = true where id = lap;
 end $$;
 reset role;
 
@@ -60,11 +58,10 @@ begin
   assert pg_temp.fails($q$insert into public.setup_ratings (setup_id, nota) values (gen_random_uuid(), 9)$q$), 'nota 9';
   assert pg_temp.fails(format($q$update public.public_setups set valores = '{}' where id = %L$q$, sid))
     or (select valores from public.public_setups where id = sid) = '{"asa_frente": 30}', 'mudou o setup de outro';
-  -- A volta partilhada da Carla lê-se (não é colega de equipa dela).
-  assert exists (select 1 from public.laps where user_id = '00000000-0000-0000-0000-00000000000c' and partilhada),
-    'volta partilhada invisível';
-  assert not exists (select 1 from public.laps where user_id = '00000000-0000-0000-0000-00000000000c' and not partilhada),
-    'voltas não partilhadas visíveis';
+  -- As voltas da Carla não se leem (não é colega de equipa dela; as voltas abertas só pelas
+  -- funções de 20261220029000, ver 425).
+  assert not exists (select 1 from public.laps where user_id = '00000000-0000-0000-0000-00000000000c'),
+    'voltas de outra conta visíveis';
 end $$;
 reset role;
 

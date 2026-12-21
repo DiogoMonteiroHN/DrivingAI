@@ -49,6 +49,7 @@ export default async function Biblioteca({ params, searchParams }: PageProps<"/[
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-6">
       <h1 id="titulo" className="font-titulo text-4xl font-bold">{t.titulo}</h1>
       <p className="text-texto-2">{t.intro}</p>
+      <Link href={`/${lang}/biblioteca/voltas`} className="w-fit underline">{t.verVoltas}</Link>
       {q.retirado === "1" && <p role="status" className="text-verde">{t.retirado}</p>}
       <form method="get" className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1">

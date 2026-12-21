@@ -159,6 +159,7 @@ export const pt: TextosLegais = {
           [
             "Tu.",
             "Colegas de equipa: enquanto estiverem na mesma equipa, veem o teu nome público, as tuas sessões, voltas, telemetria, curvas e progresso feitos desde que estão juntos. O nome real nunca.",
+            "Quem tem sessão iniciada: as voltas que abrires para estudo (a pista, o carro, a condição, o tempo e a telemetria dessa volta: velocidade, pedais, volante e mudanças), com o teu nome público; nunca o setup, o combustível, os flashbacks nem as tuas outras voltas. Podes fechá-las a qualquer momento.",
             "Qualquer pessoa, mesmo sem conta: os setups que partilhares na biblioteca (os valores do setup, o jogo, o carro, a pista, a condição, a temperatura, o tipo, o tempo da volta, as avaliações e as cópias, com o teu nome público) e, se tornares a licença pública, o teu nome público, o nível, os pontos e os indicadores. Na tua página pública e nas classificações, só o que ligares em \"Página pública\" (tudo desligado por defeito): a melhor e/ou a última volta em cada pista, com a condição, as datas, a licença e o país. Na página de avaliações, só se o autorizares à parte e depois de a nossa equipa a ler: o teu nome público, as estrelas, a frase, os números da tua melhoria (pista, condição e os dois tempos) e o mês da autorização. Os motores de busca podem guardar cópias durante algum tempo depois de a avaliação sair do site.",
             "A nossa equipa de administração, só no que for preciso para o serviço, com verificação em dois passos obrigatória.",
           ],

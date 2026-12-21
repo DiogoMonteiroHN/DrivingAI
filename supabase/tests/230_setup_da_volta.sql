@@ -35,17 +35,16 @@ do $$ begin
   assert pg_temp.fails($q$insert into public.laps (session_id, numero, valida, setup) values
     ('00000000-0000-0000-0000-0000000000d7', 3, true, '{"a": {"b": {"c": 1}}}')$q$), 'três níveis não';
 end $$;
-update public.laps set partilhada = true where numero = 1;
 reset role;
 
--- Outro piloto vê a volta partilhada, mas não o setup.
+-- Outro piloto não lê a volta (as voltas abertas só se veem pelas funções, sem o setup; 425).
 do $$ begin
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a8', true);
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a8"}', true);
 end $$;
 set local role authenticated;
 do $$ begin
-  assert (select count(*) from public.laps) = 1, 'vê a volta partilhada';
+  assert (select count(*) from public.laps) = 0, 'a linha da volta não se lê';
   assert (select setup from public.laps) is null;
   assert (select count(*) from public.lap_setups) = 0, 'não vê o setup';
 end $$;

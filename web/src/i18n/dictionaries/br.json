@@ -351,6 +351,18 @@
           "setup": "Setup",
           "sistemas": "Sistemas"
         }
+      },
+      "abrir": {
+        "titulo": "Abrir voltas para estudo",
+        "texto": "Abra uma volta para que outros pilotos conectados possam compará-la curva a curva com a deles. Vai com o seu nome público, a pista, o carro, a condição, o tempo e a telemetria dessa volta (velocidade, pedais, volante e marchas); nunca o setup, o combustível, os flashbacks nem as outras voltas. Você pode fechá-la quando quiser.",
+        "abrir": "Abrir para estudo",
+        "fechar": "Fechar",
+        "aberta": "Aberta",
+        "erro": "Não foi possível alterar. Só se abrem voltas válidas, com tempo e com a telemetria enviada.",
+        "abriu": "Volta aberta para estudo.",
+        "fechou": "Volta fechada.",
+        "ver": "Ver na biblioteca",
+        "volta": "Volta {n}"
       }
     },
     "nav": {
@@ -1507,7 +1519,26 @@
     "temperaturaPiloto": "Pista a {t} °C (informada pelo piloto)",
     "licenca": "Licença",
     "licencaAutor": "Licença do autor: {nivel}",
-    "notaTemperatura": "* Temperatura informada pelo piloto. As outras foram enviadas pelo app com a sessão; como os tempos, ainda não são verificadas."
+    "notaTemperatura": "* Temperatura informada pelo piloto. As outras foram enviadas pelo app com a sessão; como os tempos, ainda não são verificadas.",
+    "voltas": {
+      "titulo": "Voltas abertas para estudar",
+      "intro": "Voltas que outros pilotos abriram para estudo. Compare-as curva a curva com a sua melhor volta na mesma pista e carro: onde freiam, a velocidade no meio da curva, onde aceleram e o tempo em cada curva.",
+      "voltarBiblioteca": "Voltar à biblioteca",
+      "vazio": "Ainda não há voltas abertas com estes filtros.",
+      "comparar": "Comparar com a minha",
+      "tua": "{autor} (a sua)",
+      "nota": "Só quem está conectado vê as voltas abertas, com o nome público de quem as abriu. Quem abriu uma volta pode fechá-la a qualquer momento.",
+      "voltar": "Voltar às voltas abertas",
+      "naoExiste": "Esta volta não existe ou já foi fechada.",
+      "tituloVolta": "Volta de {autor}",
+      "semMinha": "Você ainda não tem uma volta válida nesta pista e carro, com a telemetria enviada pelo app, para comparar.",
+      "tuMelhor": "Sua melhor volta",
+      "numeracao": "A numeração das curvas é a da sua sessão (a mesma do mapa). Em cada célula, em cima a sua medida e embaixo a da volta aberta.",
+      "numeracaoPropria": "Sua volta não tem medidas por curva: as curvas foram encontradas na própria volta e o mapa não aparece. Em cada célula, em cima a sua medida e embaixo a da volta aberta.",
+      "jogo": "Jogo",
+      "carro": "Carro"
+    },
+    "verVoltas": "Voltas abertas para estudar"
   },
   "publico": {
     "naoVerificado": "Tempos enviados pelo app de cada piloto; ainda não são verificados.",
