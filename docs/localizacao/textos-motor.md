@@ -101,13 +101,22 @@ indicadas.
 | `{os_pneus}` intermédios | os intermédios | os intermediários | los intermedios | the inters |
 | `{os_pneus}` chuva | os pneus de chuva | os pneus de chuva | los neumáticos de lluvia | the full wets |
 
-Pneus e combustível no plano (3.13, pedido pelo A9 a 21/12): `{pneus}` é o composto no plural
-sem artigo e `{os_pneus}` o mesmo com artigo (tabelas acima); `{n}` voltas; `{d}` com uma casa
-decimal ("1,8" em pt/es, "1.8" em en); `{p}` percentagem inteira. As frases de pneus só se dizem
-se o jogo der o composto (F1 moderno, visual 16/17/18/7/8); as de desgaste só com ≥3 voltas
-seguidas medidas nesta pista com esse composto; as de combustível pelo valor do MFD
-(≥ +0,5 / entre −0,5 e +0,5 / ≤ −0,5 voltas). Em es/en junta-se "de desgaste"/"worn" a {p} para
-não soar a percentagem solta; em pt fica como o A9 escreveu (o contexto "gastaram" já o diz).
+Pneus e combustível no plano (3.13, pedido pelo A9 a 21/12; regras de quando se dizem
+actualizadas pelo A9 depois da revisão do código): `{pneus}` é o composto no plural sem artigo
+e `{os_pneus}` o mesmo com artigo (tabelas acima); `{n}` voltas; `{d}` com uma casa decimal
+("1,8" em pt/es, "1.8" em en); `{p}` percentagem inteira.
+- **Pneus novos/usados:** só se o jogo der o composto (F1 moderno, visual 16/17/18/7/8); com
+  mais de 60 voltas de idade não se diz.
+- **Desgaste:** só com ≥3 voltas medidas (não precisam de ser seguidas) em treinos ou
+  qualificação nesta pista com esse composto; nunca aprendido em corrida.
+- **Combustível:** não usa o valor do MFD (`m_fuelRemainingLaps`: não está confirmado se é a
+  margem ou as voltas totais). Margem = combustível no depósito na grelha ÷ consumo por volta
+  medido nos treinos/qualificação nesta pista − voltas da corrida. Sem ≥3 voltas medidas, não
+  se diz nada de combustível. "A mais" com margem ≥ +0,5; "à justa" entre −0,05 e +0,5; "a
+  menos" com ≤ −0,05 (uma margem negativa já não se diz "à justa").
+
+Em es/en junta-se "de desgaste"/"worn" a {p} para não soar a percentagem solta; em pt fica como
+o A9 escreveu (o contexto "gastaram" já o diz).
 
 ## Tempo de volta dito (`{tempo}`)
 

@@ -8,7 +8,7 @@ type Textos = { texto: string; aceitar: string; recusar: string; politica: strin
 
 /** Banner de consentimento: só aparece quando há pixels configurados e o visitante ainda não
  *  escolheu. Aceitar e recusar têm o mesmo peso; nada carrega antes de aceitar. */
-export function BannerCookies({ lang, t }: { lang: string; t: Textos }) {
+export function BannerCookies({ lang, t, mostrados }: { lang: string; t: Textos; mostrados: string }) {
   const caminho = usePathname();
   const botao = "min-h-11 flex-1 cursor-pointer rounded-lg border border-linha-forte bg-fundo px-4 font-semibold sm:flex-none";
   return (
@@ -20,6 +20,7 @@ export function BannerCookies({ lang, t }: { lang: string; t: Textos }) {
         <form action={escolherCookies} className="flex gap-2">
           <input type="hidden" name="lang" value={lang} />
           <input type="hidden" name="voltar" value={caminho} />
+          <input type="hidden" name="mostrados" value={mostrados} />
           <button type="submit" name="escolha" value="recusado" className={botao}>{t.recusar}</button>
           <button type="submit" name="escolha" value="aceito" className={botao}>{t.aceitar}</button>
         </form>
