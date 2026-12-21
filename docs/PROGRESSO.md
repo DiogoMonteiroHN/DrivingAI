@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**19 de 63 passos feitos** · 41 em curso · 3 por fazer · progresso médio **81%** (média simples: todos os passos pesam o mesmo).
+**19 de 63 passos feitos** · 42 em curso · 2 por fazer · progresso médio **82%** (média simples: todos os passos pesam o mesmo).
 
-`████████████████░░░░` 81%
+`████████████████░░░░` 82%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -18,7 +18,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 83% |
 | 2 · Cloud e painel | 4/8 | `█████████░` 94% |
 | 3 · Engenheiro com IA | 0/14 | `████████░░` 81% |
-| 4 · Venda | 0/10 | `██████░░░░` 64% |
+| 4 · Venda | 0/10 | `███████░░░` 70% |
 | 5 · Mais jogos | 0/4 | `█████░░░░░` 52% |
 | 6 · Línguas e vozes | 1/7 | `█████████░` 87% |
 
@@ -53,6 +53,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Plano Equipa** (80%) — Criar a equipa (3 lugares), convidar com links de uso único, entrar, sair, remover e apagar; comprar o Equipa no Stripe (modo de teste); só os lugares pagos têm as funções pagas. Falta: lugares extra; o Diogo configurar os preços do Equipa no Stripe
 - 🔄 **Página pública: classificações e setups** (60%) — Página do piloto com o que ele escolhe (melhor/última volta, datas, licença, país, pistas), classificações por jogo, pista e condição; biblioteca de setups já existia (#169, #178). Falta: verificar os tempos; filtros por nível e carro; evolução do mês
 - 🔄 **Páginas legais automáticas** (80%) — Termos, Privacidade e Cookies nas 4 línguas, escritos a partir do que o produto faz hoje, com aceitação no registo (#193); dados da empresa no Super Admin preenchem as páginas (#195). Falta: o Diogo preencher os dados da empresa; revisão por um jurista; contratos com os prestadores
+- 🔄 **Beta fechada com pilotos** (60%) — Inscrição em O meu plano e página pública /beta (sem números), decisão e acesso até uma data pelo Super Admin (2FA) com aviso no sino, funções do Pro sem pagar durante a beta, feedback dos pilotos (#264, #287; migrações 16100 e 18000 aplicadas). Falta: escolher os pilotos e abrir a beta; convites a quem não se inscreveu; ver as páginas no browser com contas reais
 - 🔄 **Campeonatos por país e entre países** (85%) — No main (#235) e migração 20261220009100 aplicada e conferida (pg_cron das rondas agendado): campeonatos por país e entre países no painel, seleções, rondas que fecham, Super Admin. Falta: campeonatos por região; prémios (com 4.1); ver no browser com dados
 - 🔄 **Desafio semanal da comunidade** (85%) — No main (#221) e migração 20261220009000 aplicada e conferida: desafio da semana no painel, classificação por país e licença (só quem entra), resumo e cartão da semana passada, Super Admin. Falta: briefing por voz do engenheiro; prémios (com 4.1); ver no browser com dados
 - 🔄 **Avaliação após 30 dias (testemunhos verdadeiros)** (85%) — No main (#236) e migração 20261220009200 aplicada e conferida (md5 das funções, RLS, grants): pedido a todos aos 30 dias no painel, negativas contam, números calculados pela base de dados, consentimento à parte, Super Admin. Falta: ecrã na app do Windows; publicar no site (com a política de privacidade); ver no browser com dados
@@ -138,7 +139,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 4 | Plano Equipa | 80 | Criar a equipa (3 lugares), convidar com links de uso único, entrar, sair, remover e apagar; comprar o Equipa no Stripe (modo de teste); só os lugares pagos têm as funções pagas. Falta: lugares extra; o Diogo configurar os preços do Equipa no Stripe |
 | 🔄 | 5 | Página pública: classificações e setups | 60 | Página do piloto com o que ele escolhe (melhor/última volta, datas, licença, país, pistas), classificações por jogo, pista e condição; biblioteca de setups já existia (#169, #178). Falta: verificar os tempos; filtros por nível e carro; evolução do mês |
 | 🔄 | 6 | Páginas legais automáticas | 80 | Termos, Privacidade e Cookies nas 4 línguas, escritos a partir do que o produto faz hoje, com aceitação no registo (#193); dados da empresa no Super Admin preenchem as páginas (#195). Falta: o Diogo preencher os dados da empresa; revisão por um jurista; contratos com os prestadores |
-| ⬜ | 7 | Beta fechada com pilotos | 0 |  |
+| 🔄 | 7 | Beta fechada com pilotos | 60 | Inscrição em O meu plano e página pública /beta (sem números), decisão e acesso até uma data pelo Super Admin (2FA) com aviso no sino, funções do Pro sem pagar durante a beta, feedback dos pilotos (#264, #287; migrações 16100 e 18000 aplicadas). Falta: escolher os pilotos e abrir a beta; convites a quem não se inscreveu; ver as páginas no browser com contas reais |
 | 🔄 | 8 | Campeonatos por país e entre países | 85 | No main (#235) e migração 20261220009100 aplicada e conferida (pg_cron das rondas agendado): campeonatos por país e entre países no painel, seleções, rondas que fecham, Super Admin. Falta: campeonatos por região; prémios (com 4.1); ver no browser com dados |
 | 🔄 | 9 | Desafio semanal da comunidade | 85 | No main (#221) e migração 20261220009000 aplicada e conferida: desafio da semana no painel, classificação por país e licença (só quem entra), resumo e cartão da semana passada, Super Admin. Falta: briefing por voz do engenheiro; prémios (com 4.1); ver no browser com dados |
 | 🔄 | 10 | Avaliação após 30 dias (testemunhos verdadeiros) | 85 | No main (#236) e migração 20261220009200 aplicada e conferida (md5 das funções, RLS, grants): pedido a todos aos 30 dias no painel, negativas contam, números calculados pela base de dados, consentimento à parte, Super Admin. Falta: ecrã na app do Windows; publicar no site (com a política de privacidade); ver no browser com dados |
@@ -166,6 +167,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-21 · [#294](https://github.com/DiogoMonteiroHN/DrivingAI/pull/294) — Progresso: 2.8 (setups pelas regras, #273) e 3.4 (programa do dia em pista, #286); tira o 3.4 do EM-CURSO
 - 2026-12-21 · [#286](https://github.com/DiogoMonteiroHN/DrivingAI/pull/286) — 3.4: o engenheiro diz o programa de treino do dia, parado nas boxes
 - 2026-12-21 · [#293](https://github.com/DiogoMonteiroHN/DrivingAI/pull/293) — ESTADO e progresso: 3.12 em pista no main (#265, #284)
 - 2026-12-21 · [#284](https://github.com/DiogoMonteiroHN/DrivingAI/pull/284) — 3.12 em pista, parte 2: a app usa a volta do colega no duelo
@@ -205,4 +207,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#251](https://github.com/DiogoMonteiroHN/DrivingAI/pull/251) — Voz: frases do duelo com colega (3.12) nas 4 línguas
 - 2026-12-20 · [#258](https://github.com/DiogoMonteiroHN/DrivingAI/pull/258) — Correções: lugar pago pela equipa em O meu plano; campeonato sem calendário
 - 2026-12-20 · [#259](https://github.com/DiogoMonteiroHN/DrivingAI/pull/259) — EM-CURSO: Conta A marca correções e 4.7
-- 2026-12-20 · [#257](https://github.com/DiogoMonteiroHN/DrivingAI/pull/257) — ESTADO/progresso: 5.4 no main (#256), traçados em preparação
