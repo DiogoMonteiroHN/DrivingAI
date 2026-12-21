@@ -1042,6 +1042,34 @@ fn safety_car_and_rain_are_announced_once() {
 }
 
 #[test]
+fn the_team_panel_says_who_observed_what() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    assert!(p.snapshot().team.iter().all(|t| t.status == "i"));
+    p.on_datagram(&session_with(1, 0, &[(5, 1)]), 0);
+    p.on_datagram(&session_with(1, 1, &[(10, 3)]), 1_000);
+    let team = p.snapshot().team;
+    assert_eq!(team.len(), 9);
+    let linha = |id: &str| team.iter().find(|t| t.id == id).cloned().unwrap();
+    // O Safety Car é do spotter (dito já, crítico); a chuva é da meteorologia (à espera).
+    let spot = linha("spotter");
+    assert_eq!(
+        (spot.status, spot.text.as_str(), spot.said),
+        ("a", "Safety Car.", true)
+    );
+    let met = linha("meteorologia");
+    assert_eq!(met.text, "Chuva dentro de 10 minutos.");
+    assert_eq!(met.status, "a");
+    assert!(!met.said);
+    assert_eq!(linha("pneus").status, "i");
+    // O mesmo painel no JSON do ecrã ao vivo.
+    assert!(
+        p.snapshot()
+            .to_json()
+            .contains("[\"spotter\",\"a\",\"Safety Car.\",1]")
+    );
+}
+
+#[test]
 fn licence_counts_after_the_last_closed_lap_still_reach_the_final_summary() {
     let (mut p, _) = run(&[TRACK, TRACK, TRACK]);
     let laps = p.take_closed_laps();

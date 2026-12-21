@@ -13,9 +13,9 @@ use drivingai_core::{Lap, Sample};
 use drivingai_engineer::conditions::{Aviso, Condicoes, Previsao};
 use drivingai_engineer::{
     Arbiter, Condition, Decision, DriverPrefs, DrivingMode, DrivingState, LiveCoach, Message,
-    Priority, PttEvent, PushToTalk, Topic, in_corner,
+    Priority, PttEvent, PushToTalk, Specialist, Topic, in_corner,
 };
-use drivingai_live::{LiveHub, LiveSnapshot, SectorColor, TrackMap};
+use drivingai_live::{LiveHub, LiveSnapshot, SectorColor, TeamEntry, TrackMap};
 use drivingai_session::F1SessionTracker;
 use drivingai_telemetry_f1::{Event, Packet, SessionKind, buttons, parse};
 
@@ -42,6 +42,8 @@ pub struct Pipeline {
     speaking_until_ms: u64,
     publish_every_ms: u64,
     last_publish_ms: Option<u64>,
+    /// Relógio do último pacote (ms de sessão), para o painel da equipa.
+    clock_ms: u64,
     /// Transcrição da sessão: o que o engenheiro disse, onde e sobre que curva.
     said: Vec<Said>,
     /// Sessão do tracker que este estado segue (muda: outra pista ou reinício).
@@ -256,6 +258,7 @@ impl Pipeline {
             speaking_until_ms: 0,
             publish_every_ms: 1000 / u64::from(hz.clamp(5, 60)),
             last_publish_ms: None,
+            clock_ms: 0,
             said: Vec::new(),
             generation: 0,
             lap_condition: Vec::new(),
@@ -452,6 +455,7 @@ impl Pipeline {
     /// Processa um pacote já lido: do F1 25 (por [`Self::on_datagram`]) ou traduzido de outro
     /// jogo para os mesmos tipos (iRacing, ACC). Devolve o que o rádio deve dizer agora.
     pub fn on_packet(&mut self, packet: &Packet, now_ms: u64) -> Vec<Decision> {
+        self.clock_ms = now_ms;
         match packet {
             Packet::Motion(m) => {
                 if let Some(i) = m.header.player_index() {
@@ -531,7 +535,8 @@ impl Pipeline {
                         t,
                         now_ms,
                         RAIN_TTL_MS,
-                    ),
+                    )
+                    .by(Specialist::Weather),
                     Aviso::Conselho(t) => Message::new(
                         "condicoes-conselho",
                         Topic::Safety,
@@ -541,7 +546,8 @@ impl Pipeline {
                         // Mesmo prazo do aviso: um conselho de chuva dito sozinho minutos
                         // depois (ou depois de "a pista está a secar") já não serve.
                         RAIN_TTL_MS,
-                    ),
+                    )
+                    .by(Specialist::Weather),
                 };
                 self.arbiter.push(msg, &self.prefs);
             }
@@ -824,7 +830,8 @@ impl Pipeline {
                         last.text.clone(),
                         now_ms,
                         REPEAT_TTL_MS,
-                    );
+                    )
+                    .by(Specialist::Engineer);
                     self.arbiter.push(msg, &self.prefs);
                 }
             }
@@ -1005,7 +1012,8 @@ impl Pipeline {
                 _ => ("plano-janela", Priority::Normal),
             };
             self.arbiter.push(
-                Message::new(id, Topic::Tyres, priority, text, now_ms, PLAN_TTL_MS),
+                Message::new(id, Topic::Tyres, priority, text, now_ms, PLAN_TTL_MS)
+                    .by(Specialist::Strategist),
                 &self.prefs,
             );
         }
@@ -1067,6 +1075,7 @@ impl Pipeline {
         self.coach = LiveCoach::new();
         self.coach.set_condition(condition);
         self.arbiter.clear();
+        self.arbiter.clear_team();
         self.radio.clear();
         self.speaking_until_ms = 0;
         self.said.clear();
@@ -1269,6 +1278,17 @@ impl Pipeline {
             map_version: self.map_version,
             listening: self.ptt.talking(),
             mode: self.prefs.mode.label().to_string(),
+            team: self
+                .arbiter
+                .team(self.clock_ms)
+                .into_iter()
+                .map(|l| TeamEntry {
+                    id: l.who.id(),
+                    status: l.status.code(),
+                    text: l.text,
+                    said: l.said,
+                })
+                .collect(),
         }
     }
 

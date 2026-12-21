@@ -6,7 +6,7 @@ pub mod server;
 pub mod snapshot;
 
 pub use server::{LiveConfig, LiveHub, LiveServer};
-pub use snapshot::{LiveSnapshot, SectorColor, TrackMap};
+pub use snapshot::{LiveSnapshot, SectorColor, TeamEntry, TrackMap};
 
 /// Atualizações por segundo enviadas ao ecrã ao vivo por defeito (20–30 Hz, sem GPU).
 pub const DEFAULT_LIVE_HZ: u32 = 25;

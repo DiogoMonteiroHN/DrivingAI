@@ -24,3 +24,12 @@ footer{border-bottom:0;border-top:1px solid var(--ln);background:var(--sf);paddi
 .side{flex:2 1 360px;display:flex;flex-wrap:wrap;align-content:flex-start;border-left:1px solid var(--ln)}
 .side .cell{border-bottom:1px solid var(--ln)}
 .side .wide{flex:1 1 100%}
+.team{border-top:1px solid var(--ln);padding:8px 20px}
+.team summary{cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--t2)}
+.team ul{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr));gap:4px 24px}
+.team li{display:flex;gap:8px;align-items:baseline;font-size:14px;min-width:0}
+.team .dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--off)}
+.team .o .dot{background:var(--gr)}.team .a .dot{background:var(--ye)}
+.team .who{flex:none;color:var(--t3);min-width:9em}
+.team .obs{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.team .i .obs{color:var(--t3)}

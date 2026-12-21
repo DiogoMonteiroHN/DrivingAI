@@ -9,7 +9,7 @@ import { BotaoEnviar } from "./botao-enviar";
 
 type Textos = {
   titulo: string; intro: string; volta: string; condicao: string; tipo: string; escolher: string;
-  botao: string; erro: string; jaPartilhado: string; ver: string; privacidade: string;
+  botao: string; erro: string; erroRegras: string; jaPartilhado: string; ver: string; privacidade: string;
 };
 
 export type VoltaComSetup = { numero: number; tempo_ms: number; partilhado: string | null };
@@ -21,7 +21,7 @@ export function PartilharSetup({
   lang, sessao, voltas, melhor, condicao, tipo, erro, t, condicoes, tipos, sep,
 }: {
   lang: string; sessao: string; voltas: VoltaComSetup[]; melhor: number | null;
-  condicao: string | null; tipo: string | null; erro: boolean; t: Textos;
+  condicao: string | null; tipo: string | null; erro: null | "partilhar" | "regras"; t: Textos;
   condicoes: Record<string, string>; tipos: Record<string, string>; sep: Sep;
 }) {
   if (voltas.length === 0) return null;
@@ -32,7 +32,7 @@ export function PartilharSetup({
     <section id="partilhar" aria-labelledby="partilhar-titulo" className="flex flex-col gap-3 rounded-cartao border border-linha bg-superficie p-5 shadow-cartao">
       <h2 id="partilhar-titulo" className="font-titulo text-2xl font-bold">{t.titulo}</h2>
       <p className="text-texto-2">{t.intro}</p>
-      {erro && <p role="alert" className="text-vermelho-dado">{t.erro}</p>}
+      {erro && <p role="alert" className="text-vermelho-dado">{erro === "regras" ? t.erroRegras : t.erro}</p>}
       {escolhida && (
         <form action={partilharSetup} className="flex flex-col gap-3">
           <input type="hidden" name="lang" value={lang} />

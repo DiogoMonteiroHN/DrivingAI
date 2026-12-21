@@ -113,6 +113,50 @@
     if (el.textContent !== t) el.textContent = t;
   }
 
+  // ---- Equipa virtual (painel "Ver equipa", fechado por defeito) ------------
+  // Os nomes estão aqui; o agente manda só o id, o estado e a última observação.
+  var TEAM = [
+    ["performance", "Performance"], ["spotter", "Spotter"], ["diretor", "Diretor desportivo"],
+    ["pneus", "Pneus"], ["energia", "Energia"], ["estratega", "Estratega"],
+    ["meteorologia", "Meteorologia"], ["setup", "Setup"], ["sistemas", "Sistemas"]
+  ];
+  var teamEl = $("team"), teamRows = {};
+  (function () {
+    var ul = $("teamlist");
+    TEAM.forEach(function (t) {
+      var li = document.createElement("li"), dot = document.createElement("span"),
+        who = document.createElement("span"), obs = document.createElement("span");
+      dot.className = "dot"; who.className = "who"; obs.className = "obs";
+      who.textContent = t[1]; obs.textContent = "Sem observações";
+      li.className = "i"; li.appendChild(dot); li.appendChild(who); li.appendChild(obs);
+      ul.appendChild(li);
+      teamRows[t[0]] = { li: li, obs: obs };
+    });
+  })();
+  teamEl.addEventListener("toggle", schedule);
+  function drawTeam(list) {
+    // Fechado, não se mexe em nada.
+    if (!teamEl.open) return;
+    var seen = {};
+    (Array.isArray(list) ? list : []).forEach(function (t) {
+      var r = Array.isArray(t) && teamRows[t[0]];
+      if (!r) return;
+      seen[t[0]] = true;
+      var st = t[1] === "a" ? "a" : "o";
+      if (r.li.className !== st) r.li.className = st;
+      var txt = String(t[2] || "") + (t[3] ? "" : " · não dito");
+      if (r.obs.textContent !== txt) r.obs.textContent = txt;
+      if (r.obs.title !== txt) r.obs.title = txt;
+    });
+    TEAM.forEach(function (t) {
+      if (seen[t[0]]) return;
+      var r = teamRows[t[0]];
+      if (r.li.className !== "i") r.li.className = "i";
+      if (r.obs.textContent !== "Sem observações") r.obs.textContent = "Sem observações";
+      if (r.obs.title) r.obs.title = "";
+    });
+  }
+
   var trace = [];
   function draw(s) {
     text("lap", s.lap || "—");
@@ -127,6 +171,7 @@
     text("v", s.v == null ? "—" : Math.round(s.v));
     text("g", s.g === 0 ? "N" : s.g < 0 ? "R" : s.g);
     text("radio", s.ptt ? "🎙 A ouvir-te…" : (s.radio || ""));
+    drawTeam(s.team);
 
     var ms = $("ms"), g1 = fit(ms), n = (s.ms || "").length;
     var col = { p: C["--pu"], g: C["--gr"], y: C["--ye"], n: C["--off"] };
