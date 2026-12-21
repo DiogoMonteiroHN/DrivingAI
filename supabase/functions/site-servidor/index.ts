@@ -5,11 +5,13 @@
 // Segredos só do ambiente: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY e SITE_SERVIDOR_TOKEN.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { handle, MAX_BYTES } from "./handler.ts";
+import { handle, MAX_BYTES, verificar } from "./handler.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL");
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-const SEGREDO = Deno.env.get("SITE_SERVIDOR_TOKEN") ?? null;
+// Sem espaços nem mudanças de linha à volta (como no site): um valor colado com um "\n" no
+// fim não pode dar 401 para sempre.
+const SEGREDO = Deno.env.get("SITE_SERVIDOR_TOKEN")?.trim() || null;
 const admin = URL_ && SERVICE
   ? createClient(URL_, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } })
   : null;
@@ -24,11 +26,33 @@ Deno.serve(async (req) => {
     console.error("site-servidor: faltam SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY");
     return json(503, { ok: false, erro: "serviço por configurar" });
   }
+  // O segredo antes de ler o corpo: sem ele não se lê nada.
+  const recusa = await verificar(req.method, req.headers.get("Authorization"), SEGREDO);
+  if (recusa) return json(recusa.status, recusa.body);
   if (Number(req.headers.get("Content-Length") ?? "0") > MAX_BYTES) return json(413, { ok: false, erro: "pedido grande demais" });
+  // Lê no máximo MAX_BYTES bytes, mesmo sem Content-Length (corpo em pedaços).
   let corpo: unknown = null;
   try {
-    const texto = await req.text();
-    if (texto.length > MAX_BYTES) return json(413, { ok: false, erro: "pedido grande demais" });
+    const partes: Uint8Array[] = [];
+    let n = 0;
+    const leitor = req.body?.getReader();
+    while (leitor) {
+      const { value, done } = await leitor.read();
+      if (done) break;
+      n += value.byteLength;
+      if (n > MAX_BYTES) {
+        await leitor.cancel();
+        return json(413, { ok: false, erro: "pedido grande demais" });
+      }
+      partes.push(value);
+    }
+    const tudo = new Uint8Array(n);
+    let i = 0;
+    for (const p of partes) {
+      tudo.set(p, i);
+      i += p.byteLength;
+    }
+    const texto = new TextDecoder().decode(tudo);
     corpo = texto ? JSON.parse(texto) : null;
   } catch {
     corpo = null;

@@ -14,6 +14,7 @@ type Fetch = typeof fetch;
 export type Resultado<T> = { valor: T } | null;
 
 const SEGREDO_MINIMO = 32;
+let emUsoAvisado = false;
 
 /** O endereço e o segredo, se a função estiver configurada no site. */
 export function configSiteServidor(env: Ambiente = process.env): { url: string; segredo: string; anon: string } | null {
@@ -48,6 +49,11 @@ async function pedir(acao: string, dados: Record<string, string>, env: Ambiente,
     if (!r.ok || corpo?.ok !== true) {
       console.error("site-servidor: pedido recusado", acao, r.status);
       return null;
+    }
+    if (!emUsoAvisado) {
+      // Sinal positivo para conferir antes da migração 20261220024300 (sem dados).
+      emUsoAvisado = true;
+      console.info("site-servidor: em uso");
     }
     return corpo;
   } catch {

@@ -44,15 +44,23 @@ export async function iguais(a: string, b: string): Promise<boolean> {
   return dif === 0;
 }
 
-/** Trata um pedido já lido: `autorizacao` é o cabeçalho Authorization ("Bearer <segredo>"). */
-export async function handle(metodo: string, autorizacao: string | null, corpo: unknown, d: Deps): Promise<Resposta> {
+/** Método e segredo, antes de ler o corpo: null = pode seguir; senão a resposta de recusa.
+ *  `autorizacao` é o cabeçalho Authorization ("Bearer <segredo>"). */
+export async function verificar(metodo: string, autorizacao: string | null, segredo: string | null): Promise<Resposta | null> {
   if (metodo !== "POST") return { status: 405, body: { ok: false, erro: "método não permitido" } };
-  if (!d.segredo || d.segredo.length < SEGREDO_MINIMO) {
+  if (!segredo || segredo.length < SEGREDO_MINIMO) {
     console.error("site-servidor: falta SITE_SERVIDOR_TOKEN (ou é curto demais)");
     return { status: 503, body: { ok: false, erro: "serviço por configurar" } };
   }
   const m = /^Bearer (.+)$/.exec(autorizacao ?? "");
-  if (!m || !(await iguais(m[1], d.segredo))) return { status: 401, body: { ok: false, erro: "não autorizado" } };
+  if (!m || !(await iguais(m[1], segredo))) return { status: 401, body: { ok: false, erro: "não autorizado" } };
+  return null;
+}
+
+/** Trata um pedido já lido (volta a verificar o método e o segredo). */
+export async function handle(metodo: string, autorizacao: string | null, corpo: unknown, d: Deps): Promise<Resposta> {
+  const recusa = await verificar(metodo, autorizacao, d.segredo);
+  if (recusa) return recusa;
 
   if (typeof corpo !== "object" || corpo === null || Array.isArray(corpo)) {
     return { status: 400, body: { ok: false, erro: "pedido inválido" } };

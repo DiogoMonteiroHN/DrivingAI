@@ -1,7 +1,7 @@
 // node --experimental-strip-types --test supabase/functions/site-servidor/handler.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { type Deps, handle, iguais } from "./handler.ts";
+import { type Deps, handle, iguais, verificar } from "./handler.ts";
 
 const SEGREDO = "s".repeat(43);
 const H = (c: string) => c.repeat(64);
@@ -87,4 +87,11 @@ test("iguais compara textos de qualquer tamanho", async () => {
   assert.equal(await iguais("abc", "abd"), false);
   assert.equal(await iguais("abc", "abcd"), false);
   assert.equal(await iguais("", ""), true);
+});
+
+test("verificar: recusa antes de ler o corpo; null quando pode seguir", async () => {
+  assert.equal(await verificar("POST", auth, SEGREDO), null);
+  assert.equal((await verificar("POST", null, SEGREDO))?.status, 401);
+  assert.equal((await verificar("GET", auth, SEGREDO))?.status, 405);
+  assert.equal((await verificar("POST", auth, null))?.status, 503);
 });
