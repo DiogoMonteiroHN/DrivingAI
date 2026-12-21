@@ -1293,7 +1293,7 @@
       "temperatura": "Temperatura de la pista (°C, opcional)",
       "temperaturaAjuda": "Si la sabes, de -10 a 70. Aparece como indicada por ti.",
       "temperaturaSessao": "Temperatura de la pista: {t} °C (de la sesión).",
-      "erroLimite": "Ya has compartido 10 setups en las últimas 24 horas. Vuelve a intentarlo más tarde."
+      "erroLimite": "Ya has compartido 10 reglajes en las últimas 24 horas. Vuelve a intentarlo más tarde."
     },
     "avaliacao1": "{media} (1 valoración)",
     "erroRetirarAvaliacao": "No se ha podido quitar la valoración. Inténtalo de nuevo.",
