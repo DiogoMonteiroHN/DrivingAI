@@ -2,30 +2,43 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { trocosDasMedidas, trocosDetetados } from "./duelo";
 import { lerFicheiro } from "./duelo-dados";
-import { alvos, consistencia, medirEstilo, perfilEstilo, type Alvo, type Estilo, type MedidaEstilo, type SessaoAlvo } from "./estilo";
+import {
+  alvos, consistencia, medirEstilo, perfilEstilo, pneusEstilo, type Alvo, type ConsumoVolta, type Estilo, type LinhaPneus,
+  type MedidaEstilo, type SessaoAlvo,
+} from "./estilo";
 
 /** Sessões lidas (as mais recentes) e voltas descarregadas no máximo (uma por sessão). */
 export const MAX_SESSOES_ESTILO = 50;
 export const MAX_VOLTAS_ESTILO = 6;
 
-type VoltaE = SessaoAlvo["laps"][number] & { id: string; ficheiro_storage: string | null };
+type VoltaE = SessaoAlvo["laps"][number] & {
+  id: string; ficheiro_storage: string | null; lap_consumo?: ConsumoVolta | ConsumoVolta[] | null;
+};
 type Sessao = Omit<SessaoAlvo, "laps"> & { id: string; created_at: string; laps: VoltaE[] };
 
 export type DadosEstilo = {
   estilo: Estilo; voltasEscolhidas: number; voltasLidas: number; jogo: string | null; alvos: Alvo[]; nivel: string | null;
+  /** Pneus e combustível por pista e composto (null: não foi possível ler o consumo). */
+  pneus: LinhaPneus[] | null;
 };
 
 /** O meu estilo (só as minhas voltas: a RLS e o filtro por user_id) e a volta-alvo. */
 export async function carregarEstilo(supabase: SupabaseClient, userId: string): Promise<DadosEstilo | null> {
-  const [{ data, error }, lic] = await Promise.all([
+  const ler = (extra: string) =>
     supabase
       .from("sessions")
-      .select("id, created_at, jogo, pista, carro, condicoes, laps(id, tempo_ms, valida, microsetores_ms, ficheiro_storage)")
+      .select(`id, created_at, jogo, pista, carro, condicoes, laps(id, tempo_ms, valida, microsetores_ms, ficheiro_storage${extra})`)
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
-      .limit(MAX_SESSOES_ESTILO),
+      .limit(MAX_SESSOES_ESTILO);
+  const [primeira, lic] = await Promise.all([
+    ler(", lap_consumo(combustivel_kg, desgaste_pct, composto)"),
     supabase.from("licenses").select("nivel").eq("user_id", userId).maybeSingle(),
   ]);
+  let { data, error } = primeira;
+  // Sem a tabela do consumo (ou sem acesso): o resto do estilo continua, os pneus não.
+  const comConsumo = !error;
+  if (error) ({ data, error } = await ler(""));
   if (error || !data) return null;
   const sessoes = data as unknown as Sessao[];
   // Sem licença lida: null (o alvo usa a parte do primeiro nível, mas a página não diz um nível).
@@ -62,8 +75,17 @@ export async function carregarEstilo(supabase: SupabaseClient, userId: string): 
     .map((s) => s.laps.filter((l) => l.valida && l.tempo_ms && l.tempo_ms > 0).map((l) => l.tempo_ms as number))
     .find((t) => consistencia(t).desvioMs !== null) ?? [];
   if (escolhidas.length > 0 && voltasLidas === 0) console.error("estilo: não foi possível ler nenhuma volta");
+  const pneus = comConsumo
+    ? pneusEstilo(sessoes.map((s) => ({
+      created_at: s.created_at, jogo: s.jogo, pista: s.pista,
+      laps: s.laps.flatMap((l) => {
+        const c = Array.isArray(l.lap_consumo) ? l.lap_consumo[0] : l.lap_consumo;
+        return c ? [c] : [];
+      }),
+    })))
+    : null;
   return {
     estilo: perfilEstilo(medidas, comVoltas), voltasEscolhidas: escolhidas.length, voltasLidas, jogo,
-    alvos: alvos(sessoes, nivel), nivel,
+    alvos: alvos(sessoes, nivel), nivel, pneus,
   };
 }

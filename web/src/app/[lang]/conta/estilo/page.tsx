@@ -41,8 +41,11 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
       numero: e.acelerador.numero === null ? null : troca(t.aceleradorNum, { s: s(e.acelerador.numero) }), n: e.acelerador.medidas },
     { titulo: t.consistencia, valor: e.consistencia.desvioMs === null ? null : troca(t.consistenciaValor, { s: s(e.consistencia.desvioMs) }),
       numero: e.consistencia.desvioMs === null ? null : troca(t.consistenciaNum, { n: e.consistencia.voltas }), n: e.consistencia.voltas },
-    { titulo: t.pneus, valor: null, numero: null, n: -1 },
   ] : [];
+  const compostos = (d.conta.estilo as unknown as { compostos: Record<string, string> }).compostos;
+  const dec = (x: number) => x.toFixed(1).replace(".", sep);
+  const comAntes = (agora: number | null, antes: number | null, un: string) =>
+    agora === null ? "—" : antes === null ? `${dec(agora)} ${un}` : troca(t.pneusAntes, { v: `${dec(agora)} ${un}`, a: `${dec(antes)} ${un}` });
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
       <h1 className="font-titulo text-4xl font-bold">{t.titulo}</h1>
@@ -69,6 +72,35 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
               ))}
             </ul>
             <p className="text-sm text-texto-3">{t.notaPerfil}</p>
+          </Cartao>
+          <Cartao titulo={t.pneus} idTitulo="estilo-pneus">
+            {dados.pneus === null ? <p role="alert">{t.pneusErro}</p>
+              : dados.pneus.length === 0 ? <p className="text-texto-2">{t.emPreparacao}</p> : (
+                <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="estilo-pneus">
+                  <table className="w-full text-left tabular-nums">
+                    <caption className="sr-only">{t.pneus}</caption>
+                    <thead>
+                      <tr className="border-b border-linha-forte text-sm text-texto-3">
+                        <th scope="col" className="p-2">{t.pista}</th>
+                        <th scope="col" className="p-2 text-right">{t.pneusDesgaste}</th>
+                        <th scope="col" className="p-2 text-right">{t.pneusCombustivel}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dados.pneus.map((p) => (
+                        <tr key={`${p.jogo}|${p.pista}|${p.composto}`} className="border-b border-linha">
+                          <th scope="row" className="p-2 font-normal">
+                            {[rotuloPista(p.pista, d.conta.sessoes.pistaId, lang, p.jogo), compostos[String(p.composto)] ?? troca(t.compostoOutro, { n: p.composto })].join(" · ")}
+                          </th>
+                          <td className="p-2 text-right">{comAntes(p.desgaste, p.desgasteAntes, "%")}</td>
+                          <td className="p-2 text-right">{comAntes(p.combustivel, p.combustivelAntes, "kg")}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            <p className="text-sm text-texto-3">{t.notaPneus}</p>
           </Cartao>
           <Cartao titulo={t.alvoTitulo} idTitulo="estilo-alvo">
             <p className="text-texto-2">{dados.nivel && niveis[dados.nivel]
