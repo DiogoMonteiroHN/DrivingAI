@@ -26,7 +26,6 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 1.14 Clips dos melhores momentos (720p) — parte 1, captura e anel: ramo `passo/1.14-clips-captura`; depois `passo/1.14-clips-momentos` e `passo/1.14-clips-cloud` — 21/12/2026 (sessão do 1.14; migrações `20261220020000`–`20261220020900`)
 - 6.7 línguas da app a partir do `agent/voice/locales.yaml` (main.rs, ui/app.js, cloud/voz.rs) — ramo `passo/6.7-linguas-app` — 21/12/2026 (sessão "3.3 debrief, 3.4 programas"; sem tocar em `agent/crates/engineer` nem `pipeline`; o 6.6 está no PR #316)
 
-- Apagar a conta (RGPD): botão na página da conta + Edge Function `apagar-conta` (equipa, Stripe, Storage, Auth) — ramo `passo/apagar-conta` — 21/12/2026 (pedido do Diogo via coordenadora; migrações só em `20261220023000`–`20261220023900`; mexe em `web/src/legal/*`, página da conta)
 
 ## Conta B (línguas, vozes, marketing)
 
