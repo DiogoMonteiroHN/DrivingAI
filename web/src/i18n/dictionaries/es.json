@@ -1102,6 +1102,55 @@
         "fora": "Solo quien está en la beta puede enviar opiniones.",
         "muitos": "Ya has enviado 10 en las últimas 24 horas. Inténtalo más tarde."
       }
+    },
+    "apagar": {
+      "titulo": "Eliminar la cuenta",
+      "link": "Eliminar la cuenta",
+      "intro": "Eliminar la cuenta es definitivo: no hay forma de recuperarla. Si solo quieres dejar de pagar, cancela la suscripción en Mi plan y sigue con el plan Gratis.",
+      "apagaTitulo": "Qué eliminamos",
+      "apaga": [
+        "El perfil: nombre, apellidos, fecha de nacimiento, nombre público, dirección, idioma y preferencias.",
+        "Las sesiones y las vueltas, con la telemetría de cada vuelta, los clips, el trazado y los reglajes.",
+        "El debrief, las transcripciones de la radio, la licencia, el progreso, los desafíos, los campeonatos y la valoración.",
+        "Los reglajes que compartiste en la biblioteca, tus valoraciones de reglajes, las invitaciones y las peticiones de idioma.",
+        "Los PC conectados (la app deja de enviar) y el acceso: tu correo deja de poder entrar."
+      ],
+      "ficaTitulo": "Qué se queda, y por qué",
+      "fica": [
+        "Las facturas de las suscripciones y los datos que figuran en ellas (nombre, dirección de facturación, NIF) se quedan en Stripe, nuestro proveedor de pagos, porque la ley nos obliga a conservar las facturas. Las tarjetas guardadas se retiran de Stripe. [PLAZO POR CONFIRMAR con el contable]",
+        "Los informes de error que haya enviado la app se quedan sin relación con tu cuenta y se eliminan a los 90 días.",
+        "El audio de las respuestas del ingeniero, que no lleva ninguna identificación tuya."
+      ],
+      "subscricaoTitulo": "Tu suscripción",
+      "subscricao": "La suscripción {plano} se cancela ya, sin más cobros. El tiempo ya pagado no se reembolsa automáticamente: si crees que tienes derecho a un reembolso, escríbenos antes de eliminar la cuenta (el contacto está en la Política de Privacidad).",
+      "equipasTitulo": "Tus equipos",
+      "equipaPassa": "El equipo «{equipa}» pasa a ser de {nome}. Las plazas pagadas del equipo dependen del plan Equipo de quien es dueño: sin él, se acaban.",
+      "equipaApagada": "El equipo «{equipa}» se elimina, porque no tiene a nadie más.",
+      "reentrarTitulo": "Vuelve a entrar",
+      "reentrar": "Por seguridad, solo puedes eliminar la cuenta hasta 15 minutos después de entrar. Vuelve a entrar con el enlace de tu correo y regresa a esta página.",
+      "reentrarBotao": "Volver a entrar",
+      "confirmarTitulo": "Confirmar",
+      "confirmarNome": "Para confirmar, escribe tu nombre público: {nome}",
+      "confirmarPalavra": "Para confirmar, escribe BORRAR.",
+      "campo": "Confirmación",
+      "botao": "Eliminar la cuenta para siempre",
+      "demora": "Puede tardar hasta un minuto. No cierres la página.",
+      "erros": {
+        "confirmacao": "Lo que has escrito no coincide. Escribe el nombre público exactamente como aparece arriba.",
+        "reentrar": "Entraste hace más de 15 minutos. Vuelve a entrar para eliminar la cuenta.",
+        "dois_passos": "Confirma primero la verificación en dos pasos.",
+        "pagamentos": "Ahora mismo no podemos cancelar la suscripción, así que no hemos eliminado nada. Inténtalo más tarde.",
+        "stripe": "Ahora mismo no podemos cancelar la suscripción, así que no hemos eliminado nada. Inténtalo más tarde.",
+        "ficheiros": "Se ha quedado a medias: la cuenta aún existe y la suscripción, si la tenías, ya está cancelada. Vuelve a intentarlo dentro de un rato; sigue donde se quedó.",
+        "muitas": "Demasiados intentos. Vuelve a intentarlo dentro de una hora.",
+        "sessao": "Tu sesión ha terminado. Vuelve a entrar.",
+        "falhou": "No se ha podido eliminar la cuenta. Vuelve a intentarlo; si sigue fallando, escríbenos."
+      }
+    },
+    "apagada": {
+      "titulo": "Cuenta eliminada",
+      "texto": "Tu cuenta y tus datos se han eliminado. Las facturas se conservan en el proveedor de pagos durante el plazo que exige la ley.",
+      "inicio": "Volver al inicio"
     }
   },
   "painel": {
@@ -1163,7 +1212,8 @@
       "estilo": "Mi estilo",
       "minhaEquipa": "Gestionar el equipo",
       "beta": "Beta cerrada",
-      "betaAdmin": "Beta"
+      "betaAdmin": "Beta",
+      "apagarConta": "Eliminar la cuenta"
     },
     "planos": {
       "gratis": "Plan gratuito",

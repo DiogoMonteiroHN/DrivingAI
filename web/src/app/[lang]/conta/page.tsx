@@ -45,6 +45,9 @@ export default async function Hub({ params }: PageProps<"/[lang]/conta">) {
       {/* Sem Supabase configurado (só em desenvolvimento) a grelha aparece na mesma; cada
           página diz que a conta não está disponível. */}
       <GrelhaHub lang={lang} superAdmin={superAdmin} novidades={novidades} t={d.painel} />
+      <p className="text-center text-sm">
+        <Link href={`/${lang}/conta/apagar`} className="text-texto-3 underline hover:text-texto">{d.conta.apagar.link}</Link>
+      </p>
     </div>
   );
 }
