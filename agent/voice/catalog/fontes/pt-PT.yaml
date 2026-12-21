@@ -79,6 +79,22 @@ modelos:
   duel.gain.s1d: "um segundo e {df} décimas."
   duel.gain.sd1: "{sn} segundos e uma décima."
   duel.gain.sd: "{sn} segundos e {df} décimas."
+  # Pedidos por voz (1.8): combustível e diferença para o carro da frente/de trás.
+  # fuel.laps.N (N = 1 a 60); gap.start + gap.ahead.N / gap.behind.N (N em décimas, 1 a 99;
+  # gap.ahead.many / gap.behind.many a partir de 10 s). {x} = gap.num.* (a diferença dita).
+  fuel.laps: "Tens combustível para mais {f} voltas."
+  fuel.laps.one: "Tens combustível para mais uma volta."
+  gap.ahead: "{x} do carro da frente."
+  gap.behind: "{x} do carro de trás."
+  gap.num.d1: "uma décima"
+  gap.num.d: "{df} décimas"
+  gap.num.s1: "um segundo"
+  gap.num.s: "{sn} segundos"
+  gap.num.s1d1: "um segundo e uma décima"
+  gap.num.s1d: "um segundo e {df} décimas"
+  gap.num.sd1: "{sn} segundos e uma décima"
+  gap.num.sd: "{sn} segundos e {df} décimas"
+  gap.num.many: "mais de dez segundos"
 fixas:
   duel.mate_gains: "o teu colega ganha-te"
   corner.lose_time: perdes tempo aqui, segue a linha da referência.
@@ -233,3 +249,8 @@ fixas:
   programa.setup_ab: "Programa de hoje: teste de setup. Três voltas válidas com o teu setup; depois muda só uma coisa, por exemplo um ponto de asa da frente, e faz mais três."
   programa.chuva: "Programa de hoje: treino à chuva. Escolhe uma sessão com chuva e faz cinco voltas válidas seguidas com pneus intermédios ou de chuva."
   programa.feitos: "Já fizeste todos os programas de treino. Hoje é treino livre."
+  # Pedidos por voz (1.8): melhor volta sem nenhuma válida, última volta (+ tempo time.*),
+  # início da diferença para os outros carros (+ gap.ahead.N / gap.behind.N).
+  voice.no_valid_lap: "Ainda não tens nenhuma volta válida."
+  voice.last_lap: "A tua última volta foi"
+  gap.start: "Estás a"

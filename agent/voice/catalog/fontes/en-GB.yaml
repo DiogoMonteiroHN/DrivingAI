@@ -73,6 +73,20 @@ modelos:
   duel.gain.s1d: "one point {dn} seconds on you."
   duel.gain.sd1: "{sn} point one seconds on you."
   duel.gain.sd: "{sn} point {dn} seconds on you."
+  # Voice requests (1.8): fuel and gap to the car ahead/behind.
+  fuel.laps: "You've got fuel for {n} more laps."
+  fuel.laps.one: "You've got fuel for one more lap."
+  gap.ahead: "{x} behind the car ahead."
+  gap.behind: "{x} ahead of the car behind."
+  gap.num.d1: "one tenth"
+  gap.num.d: "{dn} tenths"
+  gap.num.s1: "one second"
+  gap.num.s: "{sn} seconds"
+  gap.num.s1d1: "one point one seconds"
+  gap.num.s1d: "one point {dn} seconds"
+  gap.num.sd1: "{sn} point one seconds"
+  gap.num.sd: "{sn} point {dn} seconds"
+  gap.num.many: "more than ten seconds"
 fixas:
   duel.mate_gains: "your teammate gains"
   corner.lose_time: you're losing time here, follow the reference line.
@@ -227,3 +241,7 @@ fixas:
   programa.setup_ab: "Today's programme: setup test. Three valid laps on your setup; then change just one thing, for example one click of front wing, and do three more."
   programa.chuva: "Today's programme: wet-weather practice. Pick a wet session and do five valid laps in a row on inters or full wets."
   programa.feitos: "You've done every training programme. Today is free practice."
+  # Voice requests (1.8).
+  voice.no_valid_lap: "You haven't got a valid lap yet."
+  voice.last_lap: "Your last lap was"
+  gap.start: "You're"

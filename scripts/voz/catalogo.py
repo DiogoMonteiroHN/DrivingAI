@@ -47,6 +47,8 @@ FALTA_SEGUNDOS = range(1, 11)  # "tens dois segundos para encontrar" (mais: summ
 VOLTAS_RESUMO = range(1, 121)  # sessões longas podem passar das 60 voltas
 VARIACAO = range(3, 31)  # cansaço (passo 3.11): 0,3 a 3,0 s, em décimas
 DUELO = range(1, 31)  # duelo com colega (3.12): 0,1 a 3,0 s, em décimas
+COMBUSTIVEL = range(1, 61)  # pedido por voz (1.8): "tens combustível para mais N voltas"
+DIFERENCA = range(1, 100)  # pedido por voz (1.8): 0,1 a 9,9 s para o carro da frente/de trás
 
 PASTA_FONTES = PASTA_CATALOGO / "fontes"
 LOCALES = RAIZ / "agent" / "voice" / "locales.yaml"
@@ -67,6 +69,9 @@ MODELOS_OBRIGATORIOS = (
     "fatigue.var.sd", "fatigue.var.sd1",
     "duel.gain.d1", "duel.gain.d", "duel.gain.s1", "duel.gain.s", "duel.gain.s1d1", "duel.gain.s1d",
     "duel.gain.sd1", "duel.gain.sd",
+    "fuel.laps", "fuel.laps.one", "gap.ahead", "gap.behind", "gap.num.d1", "gap.num.d",
+    "gap.num.s1", "gap.num.s", "gap.num.s1d1", "gap.num.s1d", "gap.num.sd1", "gap.num.sd",
+    "gap.num.many",
 )
 
 
@@ -210,6 +215,25 @@ def frases(lingua: str) -> list[tuple[str, str]]:
         sn, dn = lg.extenso(s_), lg.extenso(d_)
         out.append((f"duel.gain.{n}", t[chave].format(
             sn=sn, sm=antes_de_nome(sn, lg.codigo), dn=dn, df=feminino(dn, lg.codigo))))
+    # Pedidos por voz (1.8): fuel.laps.N; gap.start + gap.ahead.N / gap.behind.N (N em
+    # décimas) ou gap.ahead.many / gap.behind.many (10 s ou mais).
+    for v in COMBUSTIVEL:
+        plural("fuel.laps", v, "fuel.laps.one")
+    for lado in ("ahead", "behind"):
+        cauda = t[f"gap.{lado}"]
+        for n in DIFERENCA:
+            s_, d_ = divmod(n, 10)
+            if s_ == 0:
+                chave = "gap.num.d1" if d_ == 1 else "gap.num.d"
+            elif d_ == 0:
+                chave = "gap.num.s1" if s_ == 1 else "gap.num.s"
+            else:
+                chave = "gap.num." + ("s1" if s_ == 1 else "s") + ("d1" if d_ == 1 else "d")
+            sn, dn = lg.extenso(s_), lg.extenso(d_)
+            x = t[chave].format(sn=sn, sm=antes_de_nome(sn, lg.codigo), dn=dn,
+                                df=feminino(dn, lg.codigo))
+            out.append((f"gap.{lado}.{n}", cauda.format(x=x)))
+        out.append((f"gap.{lado}.many", cauda.format(x=t["gap.num.many"])))
     out.extend(lg.fixas.items())
 
     ids = [i for i, _ in out]

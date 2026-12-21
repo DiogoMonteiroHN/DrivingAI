@@ -1103,6 +1103,266 @@ frases:
   - {id: duel.gain.28, tipo: fim, texto: "dois segundos e oito décimas."}
   - {id: duel.gain.29, tipo: fim, texto: "dois segundos e nove décimas."}
   - {id: duel.gain.30, tipo: fim, texto: "três segundos."}
+  - {id: fuel.laps.1, tipo: fim, texto: "Tens combustível para mais uma volta."}
+  - {id: fuel.laps.2, tipo: fim, texto: "Tens combustível para mais duas voltas."}
+  - {id: fuel.laps.3, tipo: fim, texto: "Tens combustível para mais três voltas."}
+  - {id: fuel.laps.4, tipo: fim, texto: "Tens combustível para mais quatro voltas."}
+  - {id: fuel.laps.5, tipo: fim, texto: "Tens combustível para mais cinco voltas."}
+  - {id: fuel.laps.6, tipo: fim, texto: "Tens combustível para mais seis voltas."}
+  - {id: fuel.laps.7, tipo: fim, texto: "Tens combustível para mais sete voltas."}
+  - {id: fuel.laps.8, tipo: fim, texto: "Tens combustível para mais oito voltas."}
+  - {id: fuel.laps.9, tipo: fim, texto: "Tens combustível para mais nove voltas."}
+  - {id: fuel.laps.10, tipo: fim, texto: "Tens combustível para mais dez voltas."}
+  - {id: fuel.laps.11, tipo: fim, texto: "Tens combustível para mais onze voltas."}
+  - {id: fuel.laps.12, tipo: fim, texto: "Tens combustível para mais doze voltas."}
+  - {id: fuel.laps.13, tipo: fim, texto: "Tens combustível para mais treze voltas."}
+  - {id: fuel.laps.14, tipo: fim, texto: "Tens combustível para mais catorze voltas."}
+  - {id: fuel.laps.15, tipo: fim, texto: "Tens combustível para mais quinze voltas."}
+  - {id: fuel.laps.16, tipo: fim, texto: "Tens combustível para mais dezasseis voltas."}
+  - {id: fuel.laps.17, tipo: fim, texto: "Tens combustível para mais dezassete voltas."}
+  - {id: fuel.laps.18, tipo: fim, texto: "Tens combustível para mais dezoito voltas."}
+  - {id: fuel.laps.19, tipo: fim, texto: "Tens combustível para mais dezanove voltas."}
+  - {id: fuel.laps.20, tipo: fim, texto: "Tens combustível para mais vinte voltas."}
+  - {id: fuel.laps.21, tipo: fim, texto: "Tens combustível para mais vinte e uma voltas."}
+  - {id: fuel.laps.22, tipo: fim, texto: "Tens combustível para mais vinte e duas voltas."}
+  - {id: fuel.laps.23, tipo: fim, texto: "Tens combustível para mais vinte e três voltas."}
+  - {id: fuel.laps.24, tipo: fim, texto: "Tens combustível para mais vinte e quatro voltas."}
+  - {id: fuel.laps.25, tipo: fim, texto: "Tens combustível para mais vinte e cinco voltas."}
+  - {id: fuel.laps.26, tipo: fim, texto: "Tens combustível para mais vinte e seis voltas."}
+  - {id: fuel.laps.27, tipo: fim, texto: "Tens combustível para mais vinte e sete voltas."}
+  - {id: fuel.laps.28, tipo: fim, texto: "Tens combustível para mais vinte e oito voltas."}
+  - {id: fuel.laps.29, tipo: fim, texto: "Tens combustível para mais vinte e nove voltas."}
+  - {id: fuel.laps.30, tipo: fim, texto: "Tens combustível para mais trinta voltas."}
+  - {id: fuel.laps.31, tipo: fim, texto: "Tens combustível para mais trinta e uma voltas."}
+  - {id: fuel.laps.32, tipo: fim, texto: "Tens combustível para mais trinta e duas voltas."}
+  - {id: fuel.laps.33, tipo: fim, texto: "Tens combustível para mais trinta e três voltas."}
+  - {id: fuel.laps.34, tipo: fim, texto: "Tens combustível para mais trinta e quatro voltas."}
+  - {id: fuel.laps.35, tipo: fim, texto: "Tens combustível para mais trinta e cinco voltas."}
+  - {id: fuel.laps.36, tipo: fim, texto: "Tens combustível para mais trinta e seis voltas."}
+  - {id: fuel.laps.37, tipo: fim, texto: "Tens combustível para mais trinta e sete voltas."}
+  - {id: fuel.laps.38, tipo: fim, texto: "Tens combustível para mais trinta e oito voltas."}
+  - {id: fuel.laps.39, tipo: fim, texto: "Tens combustível para mais trinta e nove voltas."}
+  - {id: fuel.laps.40, tipo: fim, texto: "Tens combustível para mais quarenta voltas."}
+  - {id: fuel.laps.41, tipo: fim, texto: "Tens combustível para mais quarenta e uma voltas."}
+  - {id: fuel.laps.42, tipo: fim, texto: "Tens combustível para mais quarenta e duas voltas."}
+  - {id: fuel.laps.43, tipo: fim, texto: "Tens combustível para mais quarenta e três voltas."}
+  - {id: fuel.laps.44, tipo: fim, texto: "Tens combustível para mais quarenta e quatro voltas."}
+  - {id: fuel.laps.45, tipo: fim, texto: "Tens combustível para mais quarenta e cinco voltas."}
+  - {id: fuel.laps.46, tipo: fim, texto: "Tens combustível para mais quarenta e seis voltas."}
+  - {id: fuel.laps.47, tipo: fim, texto: "Tens combustível para mais quarenta e sete voltas."}
+  - {id: fuel.laps.48, tipo: fim, texto: "Tens combustível para mais quarenta e oito voltas."}
+  - {id: fuel.laps.49, tipo: fim, texto: "Tens combustível para mais quarenta e nove voltas."}
+  - {id: fuel.laps.50, tipo: fim, texto: "Tens combustível para mais cinquenta voltas."}
+  - {id: fuel.laps.51, tipo: fim, texto: "Tens combustível para mais cinquenta e uma voltas."}
+  - {id: fuel.laps.52, tipo: fim, texto: "Tens combustível para mais cinquenta e duas voltas."}
+  - {id: fuel.laps.53, tipo: fim, texto: "Tens combustível para mais cinquenta e três voltas."}
+  - {id: fuel.laps.54, tipo: fim, texto: "Tens combustível para mais cinquenta e quatro voltas."}
+  - {id: fuel.laps.55, tipo: fim, texto: "Tens combustível para mais cinquenta e cinco voltas."}
+  - {id: fuel.laps.56, tipo: fim, texto: "Tens combustível para mais cinquenta e seis voltas."}
+  - {id: fuel.laps.57, tipo: fim, texto: "Tens combustível para mais cinquenta e sete voltas."}
+  - {id: fuel.laps.58, tipo: fim, texto: "Tens combustível para mais cinquenta e oito voltas."}
+  - {id: fuel.laps.59, tipo: fim, texto: "Tens combustível para mais cinquenta e nove voltas."}
+  - {id: fuel.laps.60, tipo: fim, texto: "Tens combustível para mais sessenta voltas."}
+  - {id: gap.ahead.1, tipo: fim, texto: "uma décima do carro da frente."}
+  - {id: gap.ahead.2, tipo: fim, texto: "duas décimas do carro da frente."}
+  - {id: gap.ahead.3, tipo: fim, texto: "três décimas do carro da frente."}
+  - {id: gap.ahead.4, tipo: fim, texto: "quatro décimas do carro da frente."}
+  - {id: gap.ahead.5, tipo: fim, texto: "cinco décimas do carro da frente."}
+  - {id: gap.ahead.6, tipo: fim, texto: "seis décimas do carro da frente."}
+  - {id: gap.ahead.7, tipo: fim, texto: "sete décimas do carro da frente."}
+  - {id: gap.ahead.8, tipo: fim, texto: "oito décimas do carro da frente."}
+  - {id: gap.ahead.9, tipo: fim, texto: "nove décimas do carro da frente."}
+  - {id: gap.ahead.10, tipo: fim, texto: "um segundo do carro da frente."}
+  - {id: gap.ahead.11, tipo: fim, texto: "um segundo e uma décima do carro da frente."}
+  - {id: gap.ahead.12, tipo: fim, texto: "um segundo e duas décimas do carro da frente."}
+  - {id: gap.ahead.13, tipo: fim, texto: "um segundo e três décimas do carro da frente."}
+  - {id: gap.ahead.14, tipo: fim, texto: "um segundo e quatro décimas do carro da frente."}
+  - {id: gap.ahead.15, tipo: fim, texto: "um segundo e cinco décimas do carro da frente."}
+  - {id: gap.ahead.16, tipo: fim, texto: "um segundo e seis décimas do carro da frente."}
+  - {id: gap.ahead.17, tipo: fim, texto: "um segundo e sete décimas do carro da frente."}
+  - {id: gap.ahead.18, tipo: fim, texto: "um segundo e oito décimas do carro da frente."}
+  - {id: gap.ahead.19, tipo: fim, texto: "um segundo e nove décimas do carro da frente."}
+  - {id: gap.ahead.20, tipo: fim, texto: "dois segundos do carro da frente."}
+  - {id: gap.ahead.21, tipo: fim, texto: "dois segundos e uma décima do carro da frente."}
+  - {id: gap.ahead.22, tipo: fim, texto: "dois segundos e duas décimas do carro da frente."}
+  - {id: gap.ahead.23, tipo: fim, texto: "dois segundos e três décimas do carro da frente."}
+  - {id: gap.ahead.24, tipo: fim, texto: "dois segundos e quatro décimas do carro da frente."}
+  - {id: gap.ahead.25, tipo: fim, texto: "dois segundos e cinco décimas do carro da frente."}
+  - {id: gap.ahead.26, tipo: fim, texto: "dois segundos e seis décimas do carro da frente."}
+  - {id: gap.ahead.27, tipo: fim, texto: "dois segundos e sete décimas do carro da frente."}
+  - {id: gap.ahead.28, tipo: fim, texto: "dois segundos e oito décimas do carro da frente."}
+  - {id: gap.ahead.29, tipo: fim, texto: "dois segundos e nove décimas do carro da frente."}
+  - {id: gap.ahead.30, tipo: fim, texto: "três segundos do carro da frente."}
+  - {id: gap.ahead.31, tipo: fim, texto: "três segundos e uma décima do carro da frente."}
+  - {id: gap.ahead.32, tipo: fim, texto: "três segundos e duas décimas do carro da frente."}
+  - {id: gap.ahead.33, tipo: fim, texto: "três segundos e três décimas do carro da frente."}
+  - {id: gap.ahead.34, tipo: fim, texto: "três segundos e quatro décimas do carro da frente."}
+  - {id: gap.ahead.35, tipo: fim, texto: "três segundos e cinco décimas do carro da frente."}
+  - {id: gap.ahead.36, tipo: fim, texto: "três segundos e seis décimas do carro da frente."}
+  - {id: gap.ahead.37, tipo: fim, texto: "três segundos e sete décimas do carro da frente."}
+  - {id: gap.ahead.38, tipo: fim, texto: "três segundos e oito décimas do carro da frente."}
+  - {id: gap.ahead.39, tipo: fim, texto: "três segundos e nove décimas do carro da frente."}
+  - {id: gap.ahead.40, tipo: fim, texto: "quatro segundos do carro da frente."}
+  - {id: gap.ahead.41, tipo: fim, texto: "quatro segundos e uma décima do carro da frente."}
+  - {id: gap.ahead.42, tipo: fim, texto: "quatro segundos e duas décimas do carro da frente."}
+  - {id: gap.ahead.43, tipo: fim, texto: "quatro segundos e três décimas do carro da frente."}
+  - {id: gap.ahead.44, tipo: fim, texto: "quatro segundos e quatro décimas do carro da frente."}
+  - {id: gap.ahead.45, tipo: fim, texto: "quatro segundos e cinco décimas do carro da frente."}
+  - {id: gap.ahead.46, tipo: fim, texto: "quatro segundos e seis décimas do carro da frente."}
+  - {id: gap.ahead.47, tipo: fim, texto: "quatro segundos e sete décimas do carro da frente."}
+  - {id: gap.ahead.48, tipo: fim, texto: "quatro segundos e oito décimas do carro da frente."}
+  - {id: gap.ahead.49, tipo: fim, texto: "quatro segundos e nove décimas do carro da frente."}
+  - {id: gap.ahead.50, tipo: fim, texto: "cinco segundos do carro da frente."}
+  - {id: gap.ahead.51, tipo: fim, texto: "cinco segundos e uma décima do carro da frente."}
+  - {id: gap.ahead.52, tipo: fim, texto: "cinco segundos e duas décimas do carro da frente."}
+  - {id: gap.ahead.53, tipo: fim, texto: "cinco segundos e três décimas do carro da frente."}
+  - {id: gap.ahead.54, tipo: fim, texto: "cinco segundos e quatro décimas do carro da frente."}
+  - {id: gap.ahead.55, tipo: fim, texto: "cinco segundos e cinco décimas do carro da frente."}
+  - {id: gap.ahead.56, tipo: fim, texto: "cinco segundos e seis décimas do carro da frente."}
+  - {id: gap.ahead.57, tipo: fim, texto: "cinco segundos e sete décimas do carro da frente."}
+  - {id: gap.ahead.58, tipo: fim, texto: "cinco segundos e oito décimas do carro da frente."}
+  - {id: gap.ahead.59, tipo: fim, texto: "cinco segundos e nove décimas do carro da frente."}
+  - {id: gap.ahead.60, tipo: fim, texto: "seis segundos do carro da frente."}
+  - {id: gap.ahead.61, tipo: fim, texto: "seis segundos e uma décima do carro da frente."}
+  - {id: gap.ahead.62, tipo: fim, texto: "seis segundos e duas décimas do carro da frente."}
+  - {id: gap.ahead.63, tipo: fim, texto: "seis segundos e três décimas do carro da frente."}
+  - {id: gap.ahead.64, tipo: fim, texto: "seis segundos e quatro décimas do carro da frente."}
+  - {id: gap.ahead.65, tipo: fim, texto: "seis segundos e cinco décimas do carro da frente."}
+  - {id: gap.ahead.66, tipo: fim, texto: "seis segundos e seis décimas do carro da frente."}
+  - {id: gap.ahead.67, tipo: fim, texto: "seis segundos e sete décimas do carro da frente."}
+  - {id: gap.ahead.68, tipo: fim, texto: "seis segundos e oito décimas do carro da frente."}
+  - {id: gap.ahead.69, tipo: fim, texto: "seis segundos e nove décimas do carro da frente."}
+  - {id: gap.ahead.70, tipo: fim, texto: "sete segundos do carro da frente."}
+  - {id: gap.ahead.71, tipo: fim, texto: "sete segundos e uma décima do carro da frente."}
+  - {id: gap.ahead.72, tipo: fim, texto: "sete segundos e duas décimas do carro da frente."}
+  - {id: gap.ahead.73, tipo: fim, texto: "sete segundos e três décimas do carro da frente."}
+  - {id: gap.ahead.74, tipo: fim, texto: "sete segundos e quatro décimas do carro da frente."}
+  - {id: gap.ahead.75, tipo: fim, texto: "sete segundos e cinco décimas do carro da frente."}
+  - {id: gap.ahead.76, tipo: fim, texto: "sete segundos e seis décimas do carro da frente."}
+  - {id: gap.ahead.77, tipo: fim, texto: "sete segundos e sete décimas do carro da frente."}
+  - {id: gap.ahead.78, tipo: fim, texto: "sete segundos e oito décimas do carro da frente."}
+  - {id: gap.ahead.79, tipo: fim, texto: "sete segundos e nove décimas do carro da frente."}
+  - {id: gap.ahead.80, tipo: fim, texto: "oito segundos do carro da frente."}
+  - {id: gap.ahead.81, tipo: fim, texto: "oito segundos e uma décima do carro da frente."}
+  - {id: gap.ahead.82, tipo: fim, texto: "oito segundos e duas décimas do carro da frente."}
+  - {id: gap.ahead.83, tipo: fim, texto: "oito segundos e três décimas do carro da frente."}
+  - {id: gap.ahead.84, tipo: fim, texto: "oito segundos e quatro décimas do carro da frente."}
+  - {id: gap.ahead.85, tipo: fim, texto: "oito segundos e cinco décimas do carro da frente."}
+  - {id: gap.ahead.86, tipo: fim, texto: "oito segundos e seis décimas do carro da frente."}
+  - {id: gap.ahead.87, tipo: fim, texto: "oito segundos e sete décimas do carro da frente."}
+  - {id: gap.ahead.88, tipo: fim, texto: "oito segundos e oito décimas do carro da frente."}
+  - {id: gap.ahead.89, tipo: fim, texto: "oito segundos e nove décimas do carro da frente."}
+  - {id: gap.ahead.90, tipo: fim, texto: "nove segundos do carro da frente."}
+  - {id: gap.ahead.91, tipo: fim, texto: "nove segundos e uma décima do carro da frente."}
+  - {id: gap.ahead.92, tipo: fim, texto: "nove segundos e duas décimas do carro da frente."}
+  - {id: gap.ahead.93, tipo: fim, texto: "nove segundos e três décimas do carro da frente."}
+  - {id: gap.ahead.94, tipo: fim, texto: "nove segundos e quatro décimas do carro da frente."}
+  - {id: gap.ahead.95, tipo: fim, texto: "nove segundos e cinco décimas do carro da frente."}
+  - {id: gap.ahead.96, tipo: fim, texto: "nove segundos e seis décimas do carro da frente."}
+  - {id: gap.ahead.97, tipo: fim, texto: "nove segundos e sete décimas do carro da frente."}
+  - {id: gap.ahead.98, tipo: fim, texto: "nove segundos e oito décimas do carro da frente."}
+  - {id: gap.ahead.99, tipo: fim, texto: "nove segundos e nove décimas do carro da frente."}
+  - {id: gap.ahead.many, tipo: fim, texto: "mais de dez segundos do carro da frente."}
+  - {id: gap.behind.1, tipo: fim, texto: "uma décima do carro de trás."}
+  - {id: gap.behind.2, tipo: fim, texto: "duas décimas do carro de trás."}
+  - {id: gap.behind.3, tipo: fim, texto: "três décimas do carro de trás."}
+  - {id: gap.behind.4, tipo: fim, texto: "quatro décimas do carro de trás."}
+  - {id: gap.behind.5, tipo: fim, texto: "cinco décimas do carro de trás."}
+  - {id: gap.behind.6, tipo: fim, texto: "seis décimas do carro de trás."}
+  - {id: gap.behind.7, tipo: fim, texto: "sete décimas do carro de trás."}
+  - {id: gap.behind.8, tipo: fim, texto: "oito décimas do carro de trás."}
+  - {id: gap.behind.9, tipo: fim, texto: "nove décimas do carro de trás."}
+  - {id: gap.behind.10, tipo: fim, texto: "um segundo do carro de trás."}
+  - {id: gap.behind.11, tipo: fim, texto: "um segundo e uma décima do carro de trás."}
+  - {id: gap.behind.12, tipo: fim, texto: "um segundo e duas décimas do carro de trás."}
+  - {id: gap.behind.13, tipo: fim, texto: "um segundo e três décimas do carro de trás."}
+  - {id: gap.behind.14, tipo: fim, texto: "um segundo e quatro décimas do carro de trás."}
+  - {id: gap.behind.15, tipo: fim, texto: "um segundo e cinco décimas do carro de trás."}
+  - {id: gap.behind.16, tipo: fim, texto: "um segundo e seis décimas do carro de trás."}
+  - {id: gap.behind.17, tipo: fim, texto: "um segundo e sete décimas do carro de trás."}
+  - {id: gap.behind.18, tipo: fim, texto: "um segundo e oito décimas do carro de trás."}
+  - {id: gap.behind.19, tipo: fim, texto: "um segundo e nove décimas do carro de trás."}
+  - {id: gap.behind.20, tipo: fim, texto: "dois segundos do carro de trás."}
+  - {id: gap.behind.21, tipo: fim, texto: "dois segundos e uma décima do carro de trás."}
+  - {id: gap.behind.22, tipo: fim, texto: "dois segundos e duas décimas do carro de trás."}
+  - {id: gap.behind.23, tipo: fim, texto: "dois segundos e três décimas do carro de trás."}
+  - {id: gap.behind.24, tipo: fim, texto: "dois segundos e quatro décimas do carro de trás."}
+  - {id: gap.behind.25, tipo: fim, texto: "dois segundos e cinco décimas do carro de trás."}
+  - {id: gap.behind.26, tipo: fim, texto: "dois segundos e seis décimas do carro de trás."}
+  - {id: gap.behind.27, tipo: fim, texto: "dois segundos e sete décimas do carro de trás."}
+  - {id: gap.behind.28, tipo: fim, texto: "dois segundos e oito décimas do carro de trás."}
+  - {id: gap.behind.29, tipo: fim, texto: "dois segundos e nove décimas do carro de trás."}
+  - {id: gap.behind.30, tipo: fim, texto: "três segundos do carro de trás."}
+  - {id: gap.behind.31, tipo: fim, texto: "três segundos e uma décima do carro de trás."}
+  - {id: gap.behind.32, tipo: fim, texto: "três segundos e duas décimas do carro de trás."}
+  - {id: gap.behind.33, tipo: fim, texto: "três segundos e três décimas do carro de trás."}
+  - {id: gap.behind.34, tipo: fim, texto: "três segundos e quatro décimas do carro de trás."}
+  - {id: gap.behind.35, tipo: fim, texto: "três segundos e cinco décimas do carro de trás."}
+  - {id: gap.behind.36, tipo: fim, texto: "três segundos e seis décimas do carro de trás."}
+  - {id: gap.behind.37, tipo: fim, texto: "três segundos e sete décimas do carro de trás."}
+  - {id: gap.behind.38, tipo: fim, texto: "três segundos e oito décimas do carro de trás."}
+  - {id: gap.behind.39, tipo: fim, texto: "três segundos e nove décimas do carro de trás."}
+  - {id: gap.behind.40, tipo: fim, texto: "quatro segundos do carro de trás."}
+  - {id: gap.behind.41, tipo: fim, texto: "quatro segundos e uma décima do carro de trás."}
+  - {id: gap.behind.42, tipo: fim, texto: "quatro segundos e duas décimas do carro de trás."}
+  - {id: gap.behind.43, tipo: fim, texto: "quatro segundos e três décimas do carro de trás."}
+  - {id: gap.behind.44, tipo: fim, texto: "quatro segundos e quatro décimas do carro de trás."}
+  - {id: gap.behind.45, tipo: fim, texto: "quatro segundos e cinco décimas do carro de trás."}
+  - {id: gap.behind.46, tipo: fim, texto: "quatro segundos e seis décimas do carro de trás."}
+  - {id: gap.behind.47, tipo: fim, texto: "quatro segundos e sete décimas do carro de trás."}
+  - {id: gap.behind.48, tipo: fim, texto: "quatro segundos e oito décimas do carro de trás."}
+  - {id: gap.behind.49, tipo: fim, texto: "quatro segundos e nove décimas do carro de trás."}
+  - {id: gap.behind.50, tipo: fim, texto: "cinco segundos do carro de trás."}
+  - {id: gap.behind.51, tipo: fim, texto: "cinco segundos e uma décima do carro de trás."}
+  - {id: gap.behind.52, tipo: fim, texto: "cinco segundos e duas décimas do carro de trás."}
+  - {id: gap.behind.53, tipo: fim, texto: "cinco segundos e três décimas do carro de trás."}
+  - {id: gap.behind.54, tipo: fim, texto: "cinco segundos e quatro décimas do carro de trás."}
+  - {id: gap.behind.55, tipo: fim, texto: "cinco segundos e cinco décimas do carro de trás."}
+  - {id: gap.behind.56, tipo: fim, texto: "cinco segundos e seis décimas do carro de trás."}
+  - {id: gap.behind.57, tipo: fim, texto: "cinco segundos e sete décimas do carro de trás."}
+  - {id: gap.behind.58, tipo: fim, texto: "cinco segundos e oito décimas do carro de trás."}
+  - {id: gap.behind.59, tipo: fim, texto: "cinco segundos e nove décimas do carro de trás."}
+  - {id: gap.behind.60, tipo: fim, texto: "seis segundos do carro de trás."}
+  - {id: gap.behind.61, tipo: fim, texto: "seis segundos e uma décima do carro de trás."}
+  - {id: gap.behind.62, tipo: fim, texto: "seis segundos e duas décimas do carro de trás."}
+  - {id: gap.behind.63, tipo: fim, texto: "seis segundos e três décimas do carro de trás."}
+  - {id: gap.behind.64, tipo: fim, texto: "seis segundos e quatro décimas do carro de trás."}
+  - {id: gap.behind.65, tipo: fim, texto: "seis segundos e cinco décimas do carro de trás."}
+  - {id: gap.behind.66, tipo: fim, texto: "seis segundos e seis décimas do carro de trás."}
+  - {id: gap.behind.67, tipo: fim, texto: "seis segundos e sete décimas do carro de trás."}
+  - {id: gap.behind.68, tipo: fim, texto: "seis segundos e oito décimas do carro de trás."}
+  - {id: gap.behind.69, tipo: fim, texto: "seis segundos e nove décimas do carro de trás."}
+  - {id: gap.behind.70, tipo: fim, texto: "sete segundos do carro de trás."}
+  - {id: gap.behind.71, tipo: fim, texto: "sete segundos e uma décima do carro de trás."}
+  - {id: gap.behind.72, tipo: fim, texto: "sete segundos e duas décimas do carro de trás."}
+  - {id: gap.behind.73, tipo: fim, texto: "sete segundos e três décimas do carro de trás."}
+  - {id: gap.behind.74, tipo: fim, texto: "sete segundos e quatro décimas do carro de trás."}
+  - {id: gap.behind.75, tipo: fim, texto: "sete segundos e cinco décimas do carro de trás."}
+  - {id: gap.behind.76, tipo: fim, texto: "sete segundos e seis décimas do carro de trás."}
+  - {id: gap.behind.77, tipo: fim, texto: "sete segundos e sete décimas do carro de trás."}
+  - {id: gap.behind.78, tipo: fim, texto: "sete segundos e oito décimas do carro de trás."}
+  - {id: gap.behind.79, tipo: fim, texto: "sete segundos e nove décimas do carro de trás."}
+  - {id: gap.behind.80, tipo: fim, texto: "oito segundos do carro de trás."}
+  - {id: gap.behind.81, tipo: fim, texto: "oito segundos e uma décima do carro de trás."}
+  - {id: gap.behind.82, tipo: fim, texto: "oito segundos e duas décimas do carro de trás."}
+  - {id: gap.behind.83, tipo: fim, texto: "oito segundos e três décimas do carro de trás."}
+  - {id: gap.behind.84, tipo: fim, texto: "oito segundos e quatro décimas do carro de trás."}
+  - {id: gap.behind.85, tipo: fim, texto: "oito segundos e cinco décimas do carro de trás."}
+  - {id: gap.behind.86, tipo: fim, texto: "oito segundos e seis décimas do carro de trás."}
+  - {id: gap.behind.87, tipo: fim, texto: "oito segundos e sete décimas do carro de trás."}
+  - {id: gap.behind.88, tipo: fim, texto: "oito segundos e oito décimas do carro de trás."}
+  - {id: gap.behind.89, tipo: fim, texto: "oito segundos e nove décimas do carro de trás."}
+  - {id: gap.behind.90, tipo: fim, texto: "nove segundos do carro de trás."}
+  - {id: gap.behind.91, tipo: fim, texto: "nove segundos e uma décima do carro de trás."}
+  - {id: gap.behind.92, tipo: fim, texto: "nove segundos e duas décimas do carro de trás."}
+  - {id: gap.behind.93, tipo: fim, texto: "nove segundos e três décimas do carro de trás."}
+  - {id: gap.behind.94, tipo: fim, texto: "nove segundos e quatro décimas do carro de trás."}
+  - {id: gap.behind.95, tipo: fim, texto: "nove segundos e cinco décimas do carro de trás."}
+  - {id: gap.behind.96, tipo: fim, texto: "nove segundos e seis décimas do carro de trás."}
+  - {id: gap.behind.97, tipo: fim, texto: "nove segundos e sete décimas do carro de trás."}
+  - {id: gap.behind.98, tipo: fim, texto: "nove segundos e oito décimas do carro de trás."}
+  - {id: gap.behind.99, tipo: fim, texto: "nove segundos e nove décimas do carro de trás."}
+  - {id: gap.behind.many, tipo: fim, texto: "mais de dez segundos do carro de trás."}
   - {id: duel.mate_gains, tipo: meio, texto: "o teu colega ganha-te"}
   - {id: corner.lose_time, tipo: fim, texto: "perdes tempo aqui, segue a linha da referência."}
   - {id: corner.good, tipo: fim, texto: "muito bem, igual à referência."}
@@ -1255,3 +1515,6 @@ frases:
   - {id: programa.setup_ab, tipo: fim, texto: "Programa de hoje: teste de setup. Três voltas válidas com o teu setup; depois muda só uma coisa, por exemplo um ponto de asa da frente, e faz mais três."}
   - {id: programa.chuva, tipo: fim, texto: "Programa de hoje: treino à chuva. Escolhe uma sessão com chuva e faz cinco voltas válidas seguidas com pneus intermédios ou de chuva."}
   - {id: programa.feitos, tipo: fim, texto: "Já fizeste todos os programas de treino. Hoje é treino livre."}
+  - {id: voice.no_valid_lap, tipo: fim, texto: "Ainda não tens nenhuma volta válida."}
+  - {id: voice.last_lap, tipo: meio, texto: "A tua última volta foi"}
+  - {id: gap.start, tipo: meio, texto: "Estás a"}
