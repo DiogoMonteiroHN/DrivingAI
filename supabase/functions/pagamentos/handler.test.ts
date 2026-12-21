@@ -13,6 +13,7 @@ function falso(o: Partial<Deps> = {}) {
     site: "https://lapsmate.com",
     allow: async () => true,
     podeComprar: async () => ({ estado: "ok", pais: "PT" }),
+    lugarPagoEquipa: async () => false,
     cliente: async () => cliente,
     ligarCliente: async (_u, c) => { cliente ??= c; return cliente; },
     async stripe(caminho, corpo, chave) {
@@ -91,6 +92,11 @@ test("checkout recusado: já tem, país, plano errado, língua, limite", async (
   assert.equal((await handle(USER, { ...base, lang: "fr" }, falso().deps)).status, 400);
   assert.equal((await handle(USER, base, falso({ allow: async () => false }).deps)).status, 429);
   assert.equal((await handle(USER, { acao: "outra" }, falso().deps)).status, 400);
+  // Lugar pago numa equipa: o Pro é recusado antes de ir ao Stripe; o Equipa continua possível.
+  const lug = falso({ lugarPagoEquipa: async (id) => id === USER.id });
+  assert.deepEqual((await handle(USER, base, lug.deps)), { status: 409, corpo: { ok: false, erro: "lugar_equipa" } });
+  assert.deepEqual(lug.pedidos, []);
+  assert.equal((await handle(USER, { ...base, plano: "equipa", periodo: "anual" }, lug.deps)).status, 200);
   assert.equal((await handle(USER, null, falso().deps)).status, 400);
 });
 

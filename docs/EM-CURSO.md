@@ -25,8 +25,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 5.2 Assetto Corsa Competizione — ramo `passo/5.2-acc` — 20/12/2026 (mesma sessão do 5.1; crate novo `agent/crates/telemetry-acc`; migração reservada `20261220012000` só para aceitar `acc` na coluna `jogo`)
 - 3.12 Duelo, parte em pista — à espera das frases `duel.*` no `main` (site, 3.14 e 3.6 já no `main`: #232, #239, #240) — 20/12/2026
 - 3.5 Equipa virtual completa e spotter — ramos `passo/3.5-equipa-virtual` (parte 1), `passo/3.5-spotter` (parte 2), `passo/3.5-resto` (parte 3) — 20/12/2026 (sessão aberta pela "Tarefas para a Conta B"; plano em `docs/ESTADO.md`; migrações reservadas 20261220015000–20261220015900, só se forem precisas)
-- Correções (membro com lugar pago em O meu plano; campeonato sem calendário) — ramo `passo/correcoes-plano-campeonato` (PR #258) — 20/12/2026 (sessão "3.3 debrief, 3.4 programas"; migração `20261220016000`)
-- 4.7 Beta fechada — ramo `passo/4.7-beta` — 20/12/2026 (mesma sessão; migrações `20261220016100`–`20261220016900`; depois 4.2 cookies e pixels)
+- 4.2 Cookies e pixels (consentimento antes de qualquer pixel, ids em variáveis de ambiente, Política de Cookies nas 4 línguas) — ramo `passo/4.2-cookies-pixels` — 21/12/2026 (sessão "3.3 debrief, 3.4 programas"; sem migração prevista; se precisar, `20261220017000`)
 
 ## Conta B (línguas, vozes, marketing)
 

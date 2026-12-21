@@ -9,10 +9,10 @@ type Textos = {
 };
 
 const OSM_COPYRIGHT = "https://www.openstreetmap.org/copyright";
-/** Os traçados derivados, públicos (ODbL §4.6): o mesmo ficheiro que o site usa. */
+/** Os traçados derivados, públicos (ver docs/legal/marcas-e-licencas.md): o mesmo ficheiro que o site usa. */
 const DADOS = "/dados/pistas-osm.json";
 
-/** Atribuição do OpenStreetMap, visível sempre que o traçado real aparece (ODbL §4.3). */
+/** Atribuição do OpenStreetMap, visível sempre que o traçado real aparece (ver docs/legal/marcas-e-licencas.md). */
 function Atribuicao({ t }: { t: Textos["real"] }) {
   return (
     <p className="text-sm text-texto-3">

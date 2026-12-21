@@ -581,3 +581,19 @@ fn iracing_check_by_state() {
             .all(|c| c.id == "iracing" && !c.fix.is_empty())
     );
 }
+
+#[test]
+fn acc_check_like_iracing() {
+    use drivingai_telemetry_iracing::SourceState;
+    assert_eq!(acc_check(Some(SourceState::Live)).status, Status::Ok);
+    let f = acc_check(Some(SourceState::Closed));
+    assert_eq!((f.id, f.status), ("acc", Status::Unknown));
+    assert!(f.detail.contains("ACC") && f.fix.contains("sem configurar"));
+    let v = acc_check(Some(SourceState::Unsupported));
+    assert_eq!(v.disables, Some("engenheiro ao vivo no ACC"));
+    // Os textos do iRacing ficam iguais aos do 5.1.
+    assert_eq!(
+        iracing_check(Some(SourceState::Closed)).detail,
+        "o iRacing está fechado (só conta se jogas iRacing)"
+    );
+}

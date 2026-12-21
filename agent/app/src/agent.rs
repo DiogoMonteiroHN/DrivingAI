@@ -14,6 +14,7 @@ use drivingai_diag::Log;
 use drivingai_engineer::{Decision, DriverPrefs, DrivingMode, PttEvent, speech};
 use drivingai_live::{LiveConfig, LiveHub, LiveServer};
 use drivingai_pipeline::{Game, Pipeline, Source};
+use drivingai_telemetry_acc::AccSource;
 use drivingai_telemetry_f1::DEFAULT_UDP_PORT;
 use drivingai_telemetry_iracing::{IracingSource, SourceState};
 use drivingai_voice::{Library, Speech};
@@ -23,11 +24,69 @@ const GENERATED_MARGIN: Duration = Duration::from_millis(1_500);
 
 /// Espera por um datagrama do F1 quando nenhum jogo de memória partilhada está aberto.
 const UDP_WAIT: Duration = Duration::from_millis(250);
-/// Com o iRacing aberto, o ciclo acorda a cada 10 ms para ler a memória (o SDK escreve a
-/// 60 Hz; cada leitura sem amostra nova é barata).
+/// Com o iRacing ou o ACC aberto, o ciclo acorda a cada 10 ms para ler a memória (os jogos
+/// escrevem a ~60 Hz; cada leitura sem amostra nova é barata).
 const SHM_TICK: Duration = Duration::from_millis(10);
-/// Com o iRacing fechado, procura-se de 2 em 2 s se abriu.
-const IRACING_LOOK_EVERY: Duration = Duration::from_secs(2);
+/// Um jogo de memória partilhada fechado procura-se de 2 em 2 s.
+const SHM_LOOK_EVERY: Duration = Duration::from_secs(2);
+
+/// Os jogos lidos pela memória partilhada e quando procurar cada um, se estiver fechado.
+struct ShmGames {
+    iracing: IracingSource,
+    acc: AccSource,
+    next_iracing: Instant,
+    next_acc: Instant,
+    /// O jogo que está a alimentar o engenheiro (se os dois estiverem abertos, o primeiro).
+    active: Option<Game>,
+}
+
+impl ShmGames {
+    fn new() -> Self {
+        let now = Instant::now();
+        Self {
+            iracing: IracingSource::new(),
+            acc: AccSource::new(),
+            next_iracing: now,
+            next_acc: now,
+            active: None,
+        }
+    }
+
+    fn state(&self, game: Game) -> SourceState {
+        match game {
+            Game::Acc => self.acc.state(),
+            _ => self.iracing.state(),
+        }
+    }
+
+    /// Estes pacotes seguem para o engenheiro? Só os do jogo ativo; o primeiro jogo com
+    /// pacotes passa a ativo e deixa de o ser quando fecha ou deixa de estar ao vivo.
+    fn take(&mut self, game: Game, packets: &[drivingai_telemetry_f1::Packet]) -> bool {
+        if let Some(a) = self.active
+            && !matches!(self.state(a), SourceState::Live | SourceState::Waiting)
+        {
+            self.active = None;
+        }
+        if packets.is_empty() {
+            return false;
+        }
+        match self.active {
+            Some(a) => a == game,
+            None => {
+                self.active = Some(game);
+                true
+            }
+        }
+    }
+
+    fn open(&self) -> bool {
+        self.iracing.state() != SourceState::Closed || self.acc.state() != SourceState::Closed
+    }
+
+    fn live(&self) -> bool {
+        self.iracing.state() == SourceState::Live || self.acc.state() == SourceState::Live
+    }
+}
 
 /// Sem pacotes há mais do que isto: o jogo não está a enviar.
 const GAME_TIMEOUT: Duration = Duration::from_secs(2);
@@ -38,6 +97,8 @@ pub struct Agent {
     inner: Mutex<Inner>,
     log: Arc<Log>,
     speaker: Speaker,
+    /// A língua da voz.
+    lingua: drivingai_engineer::Lingua,
     /// Quanto o próprio LapsMate gasta (CPU e RAM), atualizado a cada 5 s.
     perf: Mutex<Option<drivingai_syscheck::perf::PerfStats>>,
     /// Para onde vão as voltas fechadas (guardar e enviar para a cloud), se houver.
@@ -182,6 +243,8 @@ impl Agent {
     ) -> Arc<Self> {
         let (library, library_note) = load_library(voice_dir, lang, &log);
         let voz_le_pt = drivingai_voice::reads_portuguese_text(lang);
+        let lingua = drivingai_engineer::Lingua::from_code(lang);
+        let traduzir = tradutor(lingua, voz_le_pt, library.as_ref());
         // As preferências do piloto ficam de uma vez para a outra (estragadas: o padrão).
         // Lê só o princípio (um ficheiro enorme ou estragado não enche a memória).
         let prefs_saved = prefs_file
@@ -224,7 +287,11 @@ impl Agent {
             .ok();
         let agent = Arc::new(Self {
             inner: Mutex::new(Inner {
-                pipe: Pipeline::new(hub, prefs, drivingai_live::DEFAULT_LIVE_HZ),
+                pipe: {
+                    let mut p = Pipeline::new(hub, prefs, drivingai_live::DEFAULT_LIVE_HZ);
+                    p.set_language(lingua, traduzir);
+                    p
+                },
                 last_packet: None,
                 started: Instant::now(),
                 udp_error: None,
@@ -242,6 +309,7 @@ impl Agent {
             }),
             log,
             speaker,
+            lingua,
             perf: Mutex::new(None),
             voltas: Mutex::new(None),
         });
@@ -344,12 +412,11 @@ impl Agent {
         // Buffer grande: no Windows um datagrama maior do que o buffer dá erro.
         let mut buf = vec![0u8; 64 * 1024];
         let mut connected = false;
-        let mut iracing = IracingSource::new();
-        let mut iracing_next = Instant::now();
+        let mut shm = ShmGames::new();
         // Último pacote para o qual já se fez o "jogo parado há 1 min".
         let mut flushed_for: Option<Instant> = None;
         loop {
-            self.poll_iracing(&mut iracing, &mut iracing_next, &socket);
+            self.poll_shm(&mut shm, &socket);
             let got = socket.recv_from(&mut buf);
             // Preferências (também com o jogo a enviar 60 pacotes/s): compara com o lock,
             // escreve sem ele.
@@ -372,8 +439,9 @@ impl Agent {
                     }
                     s.last_packet = Some(Instant::now());
                     let n = n.min(drivingai_recording::MAX_DATAGRAM);
-                    if iracing.state() == SourceState::Live {
-                        // O iRacing está a enviar: um datagrama na porta do F1 é de outra app.
+                    if shm.live() {
+                        // O iRacing ou o ACC estão a enviar: um datagrama na porta do F1 é de
+                        // outra app.
                         continue;
                     }
                     if s.pipe.source().game != Game::F1_25 {
@@ -411,8 +479,8 @@ impl Agent {
                         // agora", uma vez (numa só mensagem). Se o jogo voltar a meio, a
                         // primeira mensagem nova corta-o: é o que se quer.
                         let resumo = s.pipe.session_summary(false);
-                        // Escrito em português: só com voz PT até haver tradução.
-                        if !resumo.is_empty() && s.voz_le_pt {
+                        // Escrito na língua da voz (ver `tradutor`).
+                        if !resumo.is_empty() {
                             let texto = resumo.join(" ");
                             let said = self.plan_conversation(&mut s, &texto);
                             self.speaker.say(said);
@@ -464,9 +532,8 @@ impl Agent {
         // Fim da sessão dito pelo jogo: o resumo (uma só mensagem, porque cada
         // frase nova cortaria a anterior).
         let resumo = s.pipe.take_end_summary();
-        // O resumo e o plano de corrida são escritos em português: só com voz PT
-        // até haver tradução.
-        if !resumo.is_empty() && s.voz_le_pt {
+        // O resumo e o plano de corrida são escritos na língua da voz.
+        if !resumo.is_empty() {
             let texto = resumo.join(" ");
             let said = self.plan_conversation(s, &texto);
             s.pipe.set_speech_duration(now_ms, said.duration());
@@ -474,11 +541,19 @@ impl Agent {
             self.log.info("engenheiro", "resumo do fim da sessão");
             s.last_radio = texto;
         }
+        // "Repete" do resumo: pela voz da conversa (a de pista só tem frases gravadas).
+        if let Some(texto) = s.pipe.take_repeat_conversation() {
+            let said = self.plan_conversation(s, &texto);
+            s.pipe
+                .set_conversation_duration(now_ms, said.duration() + GENERATED_MARGIN);
+            self.speaker.say(said);
+            s.last_radio = texto;
+        }
         // Plano de corrida antes da partida (não é tempo real: voz da conversa).
         // (Com o detalhe mínimo não se diz, como os outros briefings.)
         let minimo = s.pipe.prefs_mut().detail == drivingai_engineer::Detail::Minimal;
         for texto in s.pipe.take_briefing() {
-            if minimo || !s.voz_le_pt {
+            if minimo {
                 continue;
             }
             let said = self.plan_conversation(s, &texto);
@@ -527,48 +602,73 @@ impl Agent {
         }
     }
 
-    /// iRacing (memória partilhada do SDK): com o simulador fechado só se procura de 2 em
-    /// 2 s; aberto, lê-se a cada volta do ciclo (o ciclo passa a acordar a cada 10 ms).
-    fn poll_iracing(&self, src: &mut IracingSource, next: &mut Instant, socket: &UdpSocket) {
-        let before = src.state();
-        if before == SourceState::Closed && Instant::now() < *next {
-            return;
-        }
-        let poll = src.poll();
-        let after = src.state();
-        if after != before {
-            let open = after != SourceState::Closed;
-            if open != (before != SourceState::Closed) {
-                let _ = socket.set_read_timeout(Some(if open { SHM_TICK } else { UDP_WAIT }));
+    /// Jogos de memória partilhada (iRacing, ACC): um jogo fechado só se procura de 2 em 2 s;
+    /// aberto, lê-se a cada volta do ciclo (o ciclo passa a acordar a cada 10 ms).
+    fn poll_shm(&self, g: &mut ShmGames, socket: &UdpSocket) {
+        let was_open = g.open();
+        let now = Instant::now();
+        if g.iracing.state() != SourceState::Closed || now >= g.next_iracing {
+            let before = g.iracing.state();
+            let p = g.iracing.poll();
+            if self.shm_state(Game::IRacing, before, g.iracing.state()) {
+                g.next_iracing = now + SHM_LOOK_EVERY;
             }
+            if g.take(Game::IRacing, &p.packets) {
+                self.feed(Game::IRacing, &p.packets, p.identity.track, p.identity.car);
+            }
+        }
+        if g.acc.state() != SourceState::Closed || now >= g.next_acc {
+            let before = g.acc.state();
+            let p = g.acc.poll();
+            if self.shm_state(Game::Acc, before, g.acc.state()) {
+                g.next_acc = now + SHM_LOOK_EVERY;
+            }
+            if g.take(Game::Acc, &p.packets) {
+                self.feed(Game::Acc, &p.packets, p.identity.track, p.identity.car);
+            }
+        }
+        let open = g.open();
+        if open != was_open {
+            let _ = socket.set_read_timeout(Some(if open { SHM_TICK } else { UDP_WAIT }));
+        }
+    }
+
+    /// Regista as mudanças de estado de um jogo. Devolve `true` se o jogo está fechado.
+    fn shm_state(&self, game: Game, before: SourceState, after: SourceState) -> bool {
+        if after != before {
+            let nome = game.label();
             match after {
-                SourceState::Live => self.log.info("telemetria", "jogo: iRacing"),
+                SourceState::Live => self.log.info("telemetria", format!("jogo: {nome}")),
                 SourceState::Unsupported => self.log.warn(
                     "telemetria",
-                    "o iRacing está aberto mas a versão do SDK não é a que conhecemos",
+                    format!("o {nome} está aberto mas a versão não é a que conhecemos"),
                 ),
-                SourceState::Closed => self.log.info("telemetria", "o iRacing fechou"),
-                _ => {}
+                SourceState::Closed => self.log.info("telemetria", format!("o {nome} fechou")),
+                SourceState::Waiting => {}
             }
         }
-        if after == SourceState::Closed {
-            *next = Instant::now() + IRACING_LOOK_EVERY;
-        }
-        if poll.packets.is_empty() {
+        after == SourceState::Closed
+    }
+
+    /// Passa ao pipeline os pacotes traduzidos de um jogo de memória partilhada.
+    fn feed(
+        &self,
+        game: Game,
+        packets: &[drivingai_telemetry_f1::Packet],
+        track: Option<String>,
+        car: Option<String>,
+    ) {
+        if packets.is_empty() {
             return;
         }
         let mut s = self.lock();
-        let source = Source {
-            game: Game::IRacing,
-            track: poll.identity.track,
-            car: poll.identity.car,
-        };
+        let source = Source { game, track, car };
         if *s.pipe.source() != source {
             s.pipe.set_source(source);
         }
         s.last_packet = Some(Instant::now());
         let now_ms = s.started.elapsed().as_millis() as u64;
-        for p in &poll.packets {
+        for p in packets {
             let decs = s.pipe.on_packet(p, now_ms);
             self.after_packet(&mut s, decs, now_ms);
         }
@@ -593,7 +693,7 @@ impl Agent {
             voz_velocidade: prefs.voice_rate_pct,
             voz_volume: prefs.voice_volume_pct,
             voz_estado: {
-                let mut nota = self.voice_note(&s.library_note, s.voz_le_pt);
+                let mut nota = self.voice_note(&s.library_note);
                 if s.caladas > 0 {
                     nota.push_str(&format!(
                         " · {} mensagens por dizer (não gravadas nesta língua)",
@@ -661,12 +761,17 @@ impl Agent {
         Some((g, t, s.pipe.condition()))
     }
 
-    /// Diz uma frase que não é tempo real (briefing antes de sair): voz da conversa. Com o
-    /// detalhe no mínimo não diz nada.
+    /// A língua da voz (para escrever as frases que não são de tempo real).
+    pub fn lingua(&self) -> drivingai_engineer::Lingua {
+        self.lingua
+    }
+
+    /// Diz uma frase que não é tempo real (briefing antes de sair): voz da conversa. O texto
+    /// tem de vir já na língua da voz ([`Self::lingua`]). Com o detalhe no mínimo não diz nada.
     pub fn say_conversation(&self, text: &str) -> bool {
         let mut s = self.lock();
         let now_ms = s.started.elapsed().as_millis() as u64;
-        if s.pipe.prefs_mut().detail == drivingai_engineer::Detail::Minimal || !s.voz_le_pt {
+        if s.pipe.prefs_mut().detail == drivingai_engineer::Detail::Minimal {
             return false;
         }
         let said = self.plan_conversation(&mut s, text);
@@ -690,16 +795,13 @@ impl Agent {
         }
     }
 
-    /// `voz_le_pt`: com voz ES/EN a voz gerada não se usa (o erro dela não interessa).
-    fn voice_note(&self, library_note: &str, voz_le_pt: bool) -> String {
+    fn voice_note(&self, library_note: &str) -> String {
         let v = self.speaker.state();
         if let Some(e) = v.device_error {
             return format!("Sem saída de som: {e}");
         }
         let mut note = library_note.to_string();
-        if let Some(e) = v.synth_error
-            && voz_le_pt
-        {
+        if let Some(e) = v.synth_error {
             note.push_str(&format!(" · frases novas sem voz: {e}"));
         }
         if v.silent > 0 {
@@ -876,11 +978,12 @@ impl Agent {
         });
         let voz_le_pt = self.lock().voz_le_pt;
         out.push(match &v.synth_error {
-            // ES/EN: o texto do engenheiro é português; só se dizem frases gravadas.
-            _ if !voz_le_pt => (
+            // ES/EN: em pista só frases gravadas; a voz gerada diz o resumo, o desafio e o
+            // plano de corrida (escritos nesta língua).
+            None if !voz_le_pt => (
                 "Voz gerada na hora",
                 "verde",
-                "não se usa nesta língua: o engenheiro só diz frases gravadas".into(),
+                "diz o resumo, o desafio e o plano de corrida; em pista, só frases gravadas".into(),
                 String::new(),
             ),
             None => (
@@ -888,6 +991,12 @@ impl Agent {
                 "verde",
                 "frases sem pedaços gravados ditas pela voz do sistema".into(),
                 String::new(),
+            ),
+            Some(e) if !voz_le_pt => (
+                "Voz gerada na hora",
+                "amarelo",
+                e.clone(),
+                "O resumo, o desafio e o plano de corrida ficam por dizer até haver a voz da cloud ou uma voz do Windows nesta língua.".into(),
             ),
             Some(e) => (
                 "Voz gerada na hora",
@@ -924,6 +1033,25 @@ impl Agent {
     pub fn live_url(&self) -> Option<String> {
         self.lock().live_url.clone()
     }
+}
+
+/// Como dizer na língua da voz um conselho de curva (o motor escreve-os em PT-PT): ver
+/// `speech::advice_in`, com os textos dos pedaços desta biblioteca (só os que têm `.ogg`).
+fn tradutor(
+    lingua: drivingai_engineer::Lingua,
+    voz_le_pt: bool,
+    library: Option<&Library>,
+) -> drivingai_pipeline::Traduzir {
+    let textos: std::collections::HashMap<String, String> = library
+        .map(|l| {
+            l.texts()
+                .map(|(id, t)| (id.to_string(), t.to_string()))
+                .collect()
+        })
+        .unwrap_or_default();
+    Arc::new(move |m: &str| {
+        drivingai_engineer::speech::advice_in(m, lingua, voz_le_pt, &|id| textos.get(id).cloned())
+    })
 }
 
 /// Lê a biblioteca de voz (manifesto + `.ogg`). Sem ela, tudo vai para a voz gerada na hora.

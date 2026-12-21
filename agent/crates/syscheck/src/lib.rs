@@ -16,6 +16,7 @@ use std::net::{SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use drivingai_telemetry_acc::AccSource;
 use drivingai_telemetry_f1::{PACKET_FORMAT_2026, parse_header};
 use drivingai_telemetry_iracing::{IracingSource, SourceState};
 
@@ -147,9 +148,14 @@ pub fn run(o: &Options<'_>) -> Vec<Check> {
         disk_check(o.data_dir),
         udp_port_check(o.telemetry_port),
     ];
-    // iRacing: a memória partilhada do SDK (só no Windows; uma leitura, barata).
+    // iRacing e ACC: a memória partilhada (só no Windows; uma leitura, barata).
     let iracing = cfg!(windows).then(|| {
         let mut src = IracingSource::new();
+        let _ = src.poll();
+        src.state()
+    });
+    let acc = cfg!(windows).then(|| {
+        let mut src = AccSource::new();
         let _ = src.poll();
         src.state()
     });
@@ -159,13 +165,20 @@ pub fn run(o: &Options<'_>) -> Vec<Check> {
         // Chegou alguma coisa (mesmo no formato errado): passou a firewall.
         ouviu = Some(h.datagrams > 0);
         let nada = h.datagrams == 0;
-        out.push(if nada && iracing == Some(SourceState::Live) {
-            // Sem F1 porque se está a jogar iRacing: não é um aviso.
+        let outro = if iracing == Some(SourceState::Live) {
+            Some("iRacing")
+        } else if acc == Some(SourceState::Live) {
+            Some("ACC")
+        } else {
+            None
+        };
+        out.push(if let Some(jogo) = outro.filter(|_| nada) {
+            // Sem F1 porque se está a jogar outro jogo: não é um aviso.
             Check::new(
                 "game",
                 "Dados do jogo (telemetria)",
                 Status::Unknown,
-                "sem dados do F1 25: estás no iRacing",
+                format!("sem dados do F1 25: estás no {jogo}"),
             )
             .fix("Nada a fazer.")
         } else {
@@ -173,6 +186,7 @@ pub fn run(o: &Options<'_>) -> Vec<Check> {
         });
     }
     out.push(iracing_check(iracing));
+    out.push(acc_check(acc));
     out.push(tcp_port_check(o.live_port));
     out.push(voice_check(o.voice_dir));
     out.push(cloud_check(o.cloud));
@@ -464,38 +478,58 @@ pub fn game_check(h: Heard, port: u16) -> Check {
 /// iRacing: a memória partilhada do iRacing SDK (`None` fora do Windows). O iRacing não
 /// precisa de configurar nada: o SDK está sempre ligado.
 pub fn iracing_check(state: Option<SourceState>) -> Check {
-    let title = "iRacing (telemetria)";
+    shm_game_check("iracing", "iRacing (telemetria)", "iRacing", state)
+}
+
+/// ACC: a memória partilhada da Kunos (`None` fora do Windows). Também sem configurar nada.
+pub fn acc_check(state: Option<SourceState>) -> Check {
+    shm_game_check("acc", "ACC (telemetria)", "ACC", state)
+}
+
+/// Um jogo lido pela memória partilhada: verde a receber; fechado ou à espera não é aviso
+/// (o piloto pode estar a jogar outro jogo).
+fn shm_game_check(
+    id: &'static str,
+    title: &'static str,
+    nome: &str,
+    state: Option<SourceState>,
+) -> Check {
     match state {
-        None => Check::new("iracing", title, Status::Unknown, "só existe no Windows")
-            .fix("Nada a fazer."),
+        None => Check::new(id, title, Status::Unknown, "só existe no Windows").fix("Nada a fazer."),
         Some(SourceState::Live) => Check::new(
-            "iracing",
+            id,
             title,
             Status::Ok,
-            "a receber dados do iRacing",
+            format!("a receber dados do {nome}"),
         ),
         Some(SourceState::Waiting) => Check::new(
-            "iracing",
+            id,
             title,
             Status::Unknown,
-            "o iRacing está aberto, sem carro em pista",
+            format!("o {nome} está aberto, sem carro em pista"),
         )
         .fix("Entra num carro: o engenheiro começa quando saíres para a pista."),
         Some(SourceState::Closed) => Check::new(
-            "iracing",
+            id,
             title,
             Status::Unknown,
-            "o iRacing está fechado (só conta se jogas iRacing)",
+            format!("o {nome} está fechado (só conta se jogas {nome})"),
         )
-        .fix("Nada a fazer. Se jogas iRacing, abre-o: o LapsMate liga-se sozinho, sem configurar nada."),
+        .fix(format!(
+            "Nada a fazer. Se jogas {nome}, abre-o: o LapsMate liga-se sozinho, sem configurar nada."
+        )),
         Some(SourceState::Unsupported) => Check::new(
-            "iracing",
+            id,
             title,
             Status::Fail,
-            "versão do iRacing que o LapsMate ainda não conhece",
+            format!("versão do {nome} que o LapsMate ainda não conhece"),
         )
         .fix("Atualiza o LapsMate. Se já está atualizado, diz-nos em Reportar problema.")
-        .disables("engenheiro ao vivo no iRacing"),
+        .disables(if id == "acc" {
+            "engenheiro ao vivo no ACC"
+        } else {
+            "engenheiro ao vivo no iRacing"
+        }),
     }
 }
 

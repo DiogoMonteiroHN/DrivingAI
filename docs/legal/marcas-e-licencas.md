@@ -40,10 +40,10 @@
 
 ### Dados do OpenStreetMap (mapa real das pistas, passo 5.4)
 - **Fonte e licença:** traçados das pistas tirados do OpenStreetMap, © contribuidores do OpenStreetMap, sob a **Open Database License (ODbL) 1.0** — https://www.openstreetmap.org/copyright e https://opendatacommons.org/licenses/odbl/1-0/.
-- **O que fazemos por causa da licença** (resumo nosso; o texto da licença é o que vale — **não foi lido nesta sessão**, porque a rede do ambiente não chega a esses sites; confirmar as secções antes de vender):
-  - **Atribuição visível (ODbL §4.3, aviso em trabalhos produzidos):** sempre que o traçado real aparece no site, o cartão do mapa mostra "© contribuidores do OpenStreetMap" com ligação para openstreetmap.org/copyright.
-  - **Base de dados derivada sob a mesma licença (ODbL §4.4):** o ficheiro `web/public/dados/pistas-osm.json` (traçados simplificados pelo `scripts/pistas_osm.py`) fica sob a ODbL 1.0, não sob a FSL do resto do repositório. O ficheiro diz isso no campo `licenca`.
-  - **Acesso à base derivada (ODbL §4.6):** o mesmo ficheiro é público em `/dados/pistas-osm.json` e o mapa tem uma ligação para ele ("dados do traçado (ODbL)").
+- **O que fazemos por causa da licença** (resumo nosso, sem citar secções: o texto da licença não foi lido nesta sessão, porque a rede do ambiente não chega a esse site; o que vale é o texto em https://opendatacommons.org/licenses/odbl/1-0/ e as regras de atribuição em https://www.openstreetmap.org/copyright — confirmar antes de vender):
+  - **Atribuição visível:** sempre que o traçado real aparece no site, o cartão do mapa mostra "© contribuidores do OpenStreetMap" com ligação para openstreetmap.org/copyright.
+  - **Base de dados derivada sob a mesma licença:** o ficheiro `web/public/dados/pistas-osm.json` (traçados simplificados pelo `scripts/pistas_osm.py`) fica sob a ODbL 1.0, não sob a FSL do resto do repositório. O ficheiro diz isso no campo `licenca`, e o README também.
+  - **Acesso à base derivada:** o mesmo ficheiro é público em `/dados/pistas-osm.json` e o mapa tem uma ligação para ele ("dados do traçado (ODbL)").
   - Nos Termos (§10, nas 4 línguas) há um parágrafo a dizer isto. Não se mudou a versão dos textos legais (`VERSAO_LEGAL`): é informação sobre dados de terceiros, não muda direitos nem obrigações de quem usa o LapsMate, por isso não obriga a aceitar de novo. Decisão tomada pelo Claude (20/12), a rever pelo jurista.
 - **O que não fazemos:** nunca pedimos dados ao OpenStreetMap/Overpass a cada visita do site (o script corre à mão); nunca juntamos ao traçado desenhos oficiais da F1/FIA ou dos jogos.
 

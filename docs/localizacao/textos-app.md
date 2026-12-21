@@ -317,4 +317,14 @@ Cada verificação tem título, detalhe (o que se encontrou), "o que fazer" e, q
 - As mensagens `{erro}` que vêm de outros crates (`conta`, `voice`) ficam em PT dentro da frase traduzida.
 
 ## Ainda por traduzir
+- **Verificação do PC do ACC (passo 5.2, Conta A, 20/12):** textos novos só em PT-PT, para a Conta B traduzir e pôr na tabela "Verificação do PC" (o `scripts/textos-app.py` só aceita linhas com as 4 línguas, por isso ficam aqui até lá; até lá a janela mostra-os em PT-PT). Seguem o modelo das linhas do `iracing_check`.
+  - `lib.rs acc_check` · título: ACC (telemetria)
+  - `lib.rs acc_check` · detalhe (a chegar dados): a receber dados do ACC
+  - `lib.rs acc_check` · detalhe (aberto, sem carro): o ACC está aberto, sem carro em pista
+  - `lib.rs acc_check` · detalhe (fechado): o ACC está fechado (só conta se jogas ACC)
+  - `lib.rs acc_check` · o que fazer (fechado): Nada a fazer. Se jogas ACC, abre-o: o LapsMate liga-se sozinho, sem configurar nada.
+  - `lib.rs acc_check` · detalhe (versão desconhecida): versão do ACC que o LapsMate ainda não conhece
+  - `lib.rs acc_check` · fica desligado: engenheiro ao vivo no ACC
+  - `lib.rs run` (`game`, a jogar ACC) · detalhe: sem dados do F1 25: estás no ACC
+  - `lib.rs acc_check` · o que fazer (aberto, sem carro; versão desconhecida) e "só existe no Windows": iguais aos do iRacing (`shm_game_check` com o nome "ACC").
 - As frases do engenheiro em pista vêm do catálogo de voz (`agent/voice/catalog/`), que já está nas 4 línguas.

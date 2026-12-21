@@ -18,9 +18,13 @@ description: Ler telemetria do iRacing (memória partilhada / irsdk) e do Assett
 - **A confirmar com o jogo real (voltas de reconhecimento):** quanto tempo depois de cruzar a meta o `LapLastLapTime` muda (o tracker espera 60 pacotes; depois estima e marca `time_estimated`); o sinal do `SteeringWheelAngle` (assumido positivo = esquerda); que `PlayerTrackSurface = OffTrack` e um incidente do piloto (`PlayerCarMyIncidentCount`) servem para "volta que não conta"; `TrackWetness` → chuva fraca/forte; o que acontece com "reset" para as boxes em treinos (parece um flashback ao tracker); se `SessionState` passa por `CoolDown` no fim de cada sessão (é aí que sai o resumo).
 - **Não há no iRacing ao vivo:** posição no mundo (sem mapa da pista: `Lat`/`Lon` só no ficheiro `.ibt`), pacotes de setup, botões "UDP Action" (o botão para falar precisa de ler o volante diretamente — por fazer).
 
-## Assetto Corsa Competizione
-- Memória partilhada: páginas `physics`, `graphics` e `static`. Respeitar as structs da documentação oficial da Kunos (incluída no SDK/fórum oficial). Versão da struct muda entre atualizações: validar `smVersion`/`acVersion`.
-- Informação de sessão e de outros carros também pode vir da Broadcasting API (UDP).
+## Assetto Corsa Competizione (feito em código, passo 5.2; por confirmar no jogo)
+- Memória partilhada: páginas `Local\acpmf_physics` (800 bytes), `Local\acpmf_graphics` (1588) e `Local\acpmf_static` (820), structs da documentação oficial da Kunos ("ACC Shared Memory Documentation" v1.8.12) com `#pragma pack(4)` e textos `wchar_t` (UTF-16, 2 bytes). Os deslocamentos estão em `agent/crates/telemetry-acc/src/layout.rs`; um teste recalcula-os a partir da lista completa de campos e compara. Conferidos com duas transcrições independentes da mesma documentação (crates `simetry` e `acc_shared_memory_rs`, só lidas).
+- `smVersion` vazio = o jogo ainda está a arrancar. Cada página tem `packetId` no início: copiar e confirmar que não mudou durante a cópia; o mesmo `packetId` da página `graphics` = nenhuma amostra nova.
+- Daqui: pedais, mudança (0 = R, 1 = N, 2 = 1.ª), velocidade, volta (`completedLaps + 1`), `normalizedCarPosition × trackSPlineLength` (distância), `iCurrentTime`/`iLastTime` (ms; `INT_MAX` sem volta), `isValidLap`, boxes, bandeira de xadrez, chuva (`rainIntensity`), coordenadas do carro do piloto (**há mapa da pista**), pista e carro (ids de texto do jogo, ex.: `monza`).
+- **A confirmar com o jogo real:** a unidade de `sessionTimeLeft` (assumida ms); o sinal de `steerAngle`; a ordem entre a posição voltar a 0 e `completedLaps` subir (o tradutor aguenta as duas); o atraso do `iLastTime`; se `status` passa a `OFF` ao sair para o menu (é aí que sai o resumo).
+- **Não há na memória partilhada:** Safety Car/semáforos da partida, setups, botões "UDP Action". Informação dos outros carros também pode vir da Broadcasting API (UDP): ainda não usada.
+- A memória do ACC não tem um evento para saber se o jogo está aberto: abre-se a página `static` (se não existia, o `shm` larga-a logo; é criada leitura/escrita com o tamanho do jogo, para lhe servir se o jogo arrancar nesse instante).
 
 ## Botões do volante (todos os jogos)
 - Ler o volante diretamente (DirectInput/Raw Input, ou SDL2 via crate) em modo partilhado — o jogo continua a receber os botões.

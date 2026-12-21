@@ -3,7 +3,7 @@
 // e valida a resposta: o que não encaixa é ignorado (nunca rebenta a página).
 import type { IdModulo } from "./modulos.ts";
 
-export type TipoAviso = "licenca_nivel" | "pc_ligado" | "equipa_entrou";
+export type TipoAviso = "licenca_nivel" | "pc_ligado" | "equipa_entrou" | "beta_decisao";
 export type Aviso = {
   id: number;
   tipo: TipoAviso;
@@ -14,8 +14,8 @@ export type Aviso = {
 };
 export type Novidades = { modulos: Partial<Record<IdModulo, number>>; porLer: number; avisos: Aviso[] };
 
-const MODULOS: readonly IdModulo[] = ["sessoes", "licenca", "equipa", "pcs", "admin"];
-const TIPOS: readonly TipoAviso[] = ["licenca_nivel", "pc_ligado", "equipa_entrou"];
+const MODULOS: readonly IdModulo[] = ["sessoes", "licenca", "equipa", "plano", "pcs", "admin"];
+const TIPOS: readonly TipoAviso[] = ["licenca_nivel", "pc_ligado", "equipa_entrou", "beta_decisao"];
 
 const contagem = (v: unknown) =>
   typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
@@ -61,5 +61,11 @@ export function textoAviso(
     return modelos.licenca_nivel.replace("{nivel}", () => niveis[n] ?? n);
   }
   if (a.tipo === "equipa_entrou") return modelos.equipa_entrou.replace("{nome}", () => texto(a.dados.nome));
+  if (a.tipo === "beta_decisao") {
+    // Um modelo por decisão: beta_decisao (aceite), beta_recusado, beta_terminado.
+    const e = texto(a.dados.estado);
+    const m = modelos as Record<string, string>;
+    return (e === "recusado" ? m.beta_recusado : e === "terminado" ? m.beta_terminado : undefined) ?? modelos.beta_decisao;
+  }
   return modelos.pc_ligado;
 }
