@@ -35,3 +35,49 @@ export function lerMinhaAvaliacao(v: unknown): MinhaAvaliacao | null {
     : null;
   return { pode: o.pode, pedir: o.pedir, melhoria, avaliacao };
 }
+
+// --- No site (4.10): só as publicadas (com autorização e revistas pelo Super Admin). ---
+
+export type AvaliacaoPublica = { nome_publico: string; estrelas: number; frase: string | null; melhoria: Melhoria | null; mes: string };
+export type ResumoAvaliacoes = { total: number; media: number | null; publicadas: number };
+export type EstadoSite = "nao" | "por_rever" | "publicada" | "recusada";
+
+function lerMelhoria(v: unknown): Melhoria | null {
+  if (!v || typeof v !== "object") return null;
+  const m = v as Record<string, unknown>;
+  return typeof m.pista === "string" && typeof m.carro === "string" && typeof m.condicao === "string"
+    && Number.isInteger(m.antes_ms) && Number.isInteger(m.agora_ms) && (m.agora_ms as number) > 0
+    && (m.agora_ms as number) < (m.antes_ms as number)
+    ? { jogo: typeof m.jogo === "string" ? m.jogo : undefined, pista: m.pista, carro: m.carro, condicao: m.condicao,
+        antes_ms: m.antes_ms as number, agora_ms: m.agora_ms as number }
+    : null;
+}
+
+/** A resposta de avaliacoes_publicas(), validada: linhas com outra forma ficam de fora. */
+export function lerAvaliacoesPublicas(v: unknown): AvaliacaoPublica[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((x) => {
+    if (!x || typeof x !== "object") return [];
+    const o = x as Record<string, unknown>;
+    if (typeof o.nome_publico !== "string" || !Number.isInteger(o.estrelas) || (o.estrelas as number) < 1
+      || (o.estrelas as number) > 5 || typeof o.mes !== "string" || !/^\d{4}-\d{2}-01$/.test(o.mes)) return [];
+    return [{ nome_publico: o.nome_publico, estrelas: o.estrelas as number, frase: typeof o.frase === "string" ? o.frase : null,
+      melhoria: lerMelhoria(o.melhoria), mes: o.mes }];
+  });
+}
+
+/** A resposta de avaliacoes_resumo() (uma linha), validada. */
+export function lerResumoAvaliacoes(v: unknown): ResumoAvaliacoes | null {
+  const o = (Array.isArray(v) ? v[0] : null) as Record<string, unknown> | null;
+  if (!o || typeof o !== "object") return null;
+  const total = Number(o.total);
+  const publicadas = Number(o.publicadas);
+  const media = o.media === null ? null : Number(o.media);
+  if (!Number.isSafeInteger(total) || total < 0 || !Number.isSafeInteger(publicadas) || publicadas < 0) return null;
+  if (media !== null && !(media >= 1 && media <= 5)) return null;
+  return { total, media, publicadas };
+}
+
+export function lerEstadoSite(v: unknown): EstadoSite | null {
+  return v === "nao" || v === "por_rever" || v === "publicada" || v === "recusada" ? v : null;
+}

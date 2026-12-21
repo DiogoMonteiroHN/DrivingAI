@@ -44,7 +44,8 @@
     "novoSeparador": "(abre em uma nova aba)",
     "classificacoes": "Rankings",
     "biblioteca": "Biblioteca de setups",
-    "beta": "Beta fechado"
+    "beta": "Beta fechado",
+    "avaliacoes": "Avaliações"
   },
   "notFound": {
     "title": "Essa página não existe",
@@ -830,12 +831,19 @@
       "estrelasAjuda": "1 = muito ruim, 5 = muito bom.",
       "frase": "Uma frase (opcional)",
       "mostrar": "Aceito que esta avaliação apareça no site do LapsMate, com meu nome público, as estrelas, a frase e meus números. Posso retirar esta autorização quando quiser.",
-      "regras": "Se você não marcar esta caixa, sua avaliação só conta para a média. Publicar avaliações no site está em preparação.",
+      "regras": "Se você não marcar esta caixa, sua avaliação só conta para a média. Se marcar, nossa equipe a lê antes de ela aparecer no site: só não publicamos se tiver dados pessoais, conteúdo ilegal ou ofensivo, ou números pouco plausíveis, nunca por ter poucas estrelas. Se você mudar a avaliação, nós a lemos de novo.",
       "enviar": "Enviar avaliação",
       "agoraNao": "Agora não",
       "pedidoTitulo": "Como está indo?",
       "pedidoTexto": "Você já usa o LapsMate há mais de 30 dias. Pode nos dar sua avaliação? Leva um minuto, e pode ser negativa.",
-      "pedidoBotao": "Avaliar"
+      "pedidoBotao": "Avaliar",
+      "site": {
+        "nao": "No site: não aparece (só conta para a média).",
+        "por_rever": "No site: aguardando a leitura da nossa equipe.",
+        "publicada": "No site: publicada.",
+        "recusada": "No site: não publicada (dados pessoais, conteúdo ilegal ou ofensivo, ou números pouco plausíveis). Se você mudar a avaliação, nós a lemos de novo."
+      },
+      "verPublicadas": "Ver as avaliações publicadas"
     },
     "plano": {
       "titulo": "Meu plano",
@@ -1464,6 +1472,27 @@
       "inscrever": "Pedir para entrar",
       "criarConta": "Criar conta",
       "nota": "Você pode sair do beta quando quiser; a inscrição e o feedback são apagados."
+    },
+    "avaliacoes": {
+      "titulo": "Avaliações dos pilotos",
+      "intro": "Pedimos a todos os pilotos uma avaliação 30 dias depois da primeira sessão enviada, seja boa ou ruim. Ninguém ganha nada por avaliar, nem por avaliar bem.",
+      "media": "Média de {media} em 5, em {total} {palavra}. Todas contam, inclusive as que não aparecem aqui.",
+      "uma": "avaliação",
+      "varias": "avaliações",
+      "semAvaliacoes": "Ainda não há avaliações.",
+      "semPublicadas": "Ainda não há avaliações publicadas.",
+      "estrelas": "{n} de 5 estrelas",
+      "melhoria": "{pista}: melhor volta na primeira semana {antes}, melhor de todas {agora}.",
+      "erro": "Não foi possível mostrar as avaliações. Tente de novo.",
+      "comoTitulo": "Como escolhemos o que aparece",
+      "como": [
+        "Só avalia quem tem conta e enviou a primeira sessão há mais de 30 dias.",
+        "Só aparecem avaliações de pilotos que autorizaram isso à parte, com o nome público que escolheram.",
+        "Mostramos as estrelas e a frase exatamente como foram escritas, sem editar nem traduzir.",
+        "Antes de aparecer, nossa equipe lê cada avaliação. Só não publicamos se tiver dados pessoais, conteúdo ilegal ou ofensivo, ou números pouco plausíveis; nunca por ter poucas estrelas.",
+        "Os números são calculados pelo LapsMate a partir das voltas válidas que o app do piloto enviou. Não confirmamos que foi o próprio piloto quem as fez no jogo.",
+        "O piloto pode mudar a avaliação ou retirar a autorização quando quiser. Se mudar, nós a lemos de novo antes de aparecer."
+      ]
     }
   },
   "cookies": {
