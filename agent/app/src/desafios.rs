@@ -192,3 +192,18 @@ fn programa_do_dia(
         estado.programa = Some(sessao);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    /// Cada programa que a cloud pode devolver tem uma frase gravada para o briefing (sem
+    /// frase, o engenheiro calava-se e o programa nunca se dizia).
+    #[test]
+    fn todos_os_programas_da_cloud_tem_frase() {
+        for id in drivingai_cloud::programa::PROGRAMAS {
+            assert!(
+                drivingai_engineer::speech::program_briefing(id).is_some(),
+                "{id} sem frase"
+            );
+        }
+    }
+}
