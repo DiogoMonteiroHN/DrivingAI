@@ -96,7 +96,7 @@ export const es: TextosLegais = {
       {
         t: "13. Fin de la cuenta",
         p: [
-          "Puedes pedirnos que borremos tu cuenta en cualquier momento, escribiendo a {EMAIL_PRIVACIDADE} (el botón para hacerlo tú mismo todavía no existe).",
+          "Puedes eliminar tu cuenta en cualquier momento en la web, en Mi plan → Eliminar la cuenta, o pedírnoslo por correo a {EMAIL_PRIVACIDADE}. Si tienes una suscripción, se cancela en ese momento, sin más cobros y sin reembolso automático del tiempo ya pagado.",
           "Podemos suspender o cerrar cuentas que incumplan estas Condiciones, avisándote cuando sea posible.",
         ],
       },
@@ -183,14 +183,14 @@ export const es: TextosLegais = {
             "Códigos de protección contra abusos (IP y correo en hash): hasta 3 días.",
             "El audio de las respuestas del ingeniero se guarda sin ninguna identificación tuya, para no generarlo dos veces; no se borra cuando borras la cuenta. [PLAZO POR CONFIRMAR]",
           ],
-          "Cuando pidas borrar la cuenta, borraremos tus datos en el plazo de un mes, salvo lo que la ley nos obligue a conservar.",
+          "Cuando eliminas la cuenta en la web, borramos en ese momento la cuenta, el perfil, las sesiones, los archivos de las vueltas, los clips y el resto de tus datos; los equipos de los que eres dueño pasan a otro miembro (o se eliminan, si no queda nadie más). Si lo pides por correo, lo hacemos en el plazo de un mes. Solo se conserva lo que la ley nos obliga a guardar: las facturas de las suscripciones, en Stripe, durante el plazo legal [PLAZO POR CONFIRMAR con el contable]. Las copias de seguridad de nuestro proveedor pueden contener aún los datos durante [PLAZO POR CONFIRMAR], sin usarse.",
         ],
       },
       {
         t: "6. Tus derechos",
         p: [
           "Tienes derecho de acceso, rectificación, supresión, portabilidad (recibir tus datos en un formato común), limitación y oposición. Para cualquiera de ellos, escribe a {EMAIL_PRIVACIDADE}; respondemos en el plazo de un mes.",
-          "En la web ya puedes: hacer pública o privada la licencia, retirar reglajes compartidos, retirar peticiones de idioma y desvincular PC. Exportar los datos, corregir el perfil y borrar la cuenta todavía se hacen por correo.",
+          "En la web ya puedes: hacer pública o privada la licencia, retirar reglajes compartidos, retirar peticiones de idioma, desvincular PC y eliminar la cuenta. Exportar los datos y corregir el perfil todavía se hacen por correo.",
           "Puedes reclamar ante la autoridad de protección de datos: en España, la AEPD (www.aepd.es); en Portugal, la CNPD (www.cnpd.pt); en otro país de la Unión Europea, la de tu país; en Brasil, la ANPD (www.gov.br/anpd).",
         ],
       },

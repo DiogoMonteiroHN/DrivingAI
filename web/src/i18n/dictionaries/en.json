@@ -977,8 +977,15 @@
       "consistencia": "Consistency",
       "consistenciaValor": "Your laps vary by {s} s (standard deviation)",
       "consistenciaNum": "{n} laps from the latest session with 3 or more",
-      "pneus": "Tyre management",
-      "emPreparacao": "Coming soon: your style doesn't use tyre data yet.",
+      "pneus": "Tyres and fuel",
+      "emPreparacao": "Not enough measured laps yet: you need at least 3 in the same session, track and compound. The app measures consumption in F1 25, on laps without a pit stop or flashback (not in time trial).",
+      "pneusErro": "We couldn't read your laps' consumption. Please try again later.",
+      "pneusDesgaste": "Wear per lap",
+      "pneusCombustivel": "Fuel per lap",
+      "pneusAntes": "{v} (before: {a})",
+      "pneusSessao": "{n} laps · {data}",
+      "notaPneus": "Median per lap in your most recent session with at least 3 measured laps on that compound at that track; in brackets, the median of the laps from your older sessions (out of the 50 most recent). Wear is for the most worn tyre. Sessions with different wear settings or session types aren't told apart.",
+      "compostos": {"16": "Softs", "17": "Mediums", "18": "Hards", "7": "Inters", "8": "Wets"},
       "poucasMedidas": "Not enough measurements yet (at least 5 measured corners with braking are needed).",
       "notaPerfil": "Game telemetry only. Provisional limits, still being tuned: aggressive braking up to 0.15 s from start to 80% of peak and progressive from 0.4 s; trail braking from 20 m; V-shaped corner up to 40 m near minimum speed (within 5 km/h) and U-shaped from 80 m; quick throttle up to 0.4 s and smooth from 1 s.",
       "alvoTitulo": "Target lap",
@@ -1102,6 +1109,55 @@
         "fora": "Only beta drivers can send feedback.",
         "muitos": "You've already sent 10 in the last 24 hours. Try again later."
       }
+    },
+    "apagar": {
+      "titulo": "Delete your account",
+      "link": "Delete account",
+      "intro": "Deleting your account is permanent: there is no way to get it back. If you only want to stop paying, cancel your subscription in My plan and carry on with the Free plan.",
+      "apagaTitulo": "What we delete",
+      "apaga": [
+        "Your profile: first name, surname, date of birth, public name, address, language and preferences.",
+        "Your sessions and laps, with each lap's telemetry, clips, track outline and setups.",
+        "The debrief, radio transcripts, licence, progress, challenges, championships and your review.",
+        "Setups you shared in the library, your setup ratings, invitations and language requests.",
+        "Linked PCs (the app stops uploading) and your access: your email can no longer sign in."
+      ],
+      "ficaTitulo": "What we keep, and why",
+      "fica": [
+        "Subscription invoices and the details on them (name, billing address, tax number) stay with Stripe, our payment provider, because the law requires us to keep invoices. Saved cards are removed from Stripe. [PERIOD TO BE CONFIRMED with the accountant]",
+        "Error reports sent by the app are unlinked from your account and deleted after 90 days.",
+        "The audio of the engineer's replies, which carries no identification of you."
+      ],
+      "subscricaoTitulo": "Your subscription",
+      "subscricao": "Your {plano} subscription is cancelled straight away, with no further charges. Time already paid for is not refunded automatically: if you think you are entitled to a refund, contact us before deleting your account (contact details are in the Privacy Policy).",
+      "equipasTitulo": "Your teams",
+      "equipaPassa": "The team “{equipa}” passes to {nome}. The team's paid seats depend on the owner's Team plan: without it, they end.",
+      "equipaApagada": "The team “{equipa}” is deleted, because nobody else is in it.",
+      "reentrarTitulo": "Sign in again",
+      "reentrar": "For your security, you can only delete your account within 15 minutes of signing in. Sign in again with the link in your email and come back to this page.",
+      "reentrarBotao": "Sign in again",
+      "confirmarTitulo": "Confirm",
+      "confirmarNome": "To confirm, type your public name: {nome}",
+      "confirmarPalavra": "To confirm, type DELETE.",
+      "campo": "Confirmation",
+      "botao": "Delete my account for good",
+      "demora": "This can take up to a minute. Please don't close the page.",
+      "erros": {
+        "confirmacao": "That doesn't match. Type your public name exactly as shown above.",
+        "reentrar": "You signed in more than 15 minutes ago. Sign in again to delete your account.",
+        "dois_passos": "Please complete two-step verification first.",
+        "pagamentos": "We can't cancel your subscription right now, so nothing has been deleted. Please try again later.",
+        "stripe": "We can't cancel your subscription right now, so nothing has been deleted. Please try again later.",
+        "ficheiros": "This stopped halfway: your account still exists and your subscription, if you had one, has already been cancelled. Try again shortly; it carries on where it stopped.",
+        "muitas": "Too many attempts. Try again in an hour.",
+        "sessao": "Your session has ended. Please sign in again.",
+        "falhou": "We couldn't delete your account. Please try again; if it keeps failing, contact us."
+      }
+    },
+    "apagada": {
+      "titulo": "Account deleted",
+      "texto": "Your account and your data have been deleted. Invoices are kept with our payment provider for as long as the law requires.",
+      "inicio": "Back to the home page"
     }
   },
   "painel": {
@@ -1163,7 +1219,8 @@
       "estilo": "My style",
       "minhaEquipa": "Manage team",
       "beta": "Closed beta",
-      "betaAdmin": "Beta"
+      "betaAdmin": "Beta",
+      "apagarConta": "Delete account"
     },
     "planos": {
       "gratis": "Free plan",

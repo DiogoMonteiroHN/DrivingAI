@@ -977,8 +977,15 @@
       "consistencia": "Consistência",
       "consistenciaValor": "As voltas variam {s} s (desvio padrão)",
       "consistenciaNum": "{n} voltas da sessão mais recente com 3 ou mais",
-      "pneus": "Gestão de pneus",
-      "emPreparacao": "Em preparação: o estilo ainda não usa os dados dos pneus.",
+      "pneus": "Pneus e combustível",
+      "emPreparacao": "Ainda não há voltas medidas suficientes: são necessárias pelo menos 3 na mesma sessão, pista e composto. O app mede o consumo no F1 25, nas voltas sem boxes nem flashbacks (fora do contrarrelógio).",
+      "pneusErro": "Não foi possível ler o consumo das suas voltas. Tente de novo mais tarde.",
+      "pneusDesgaste": "Desgaste por volta",
+      "pneusCombustivel": "Combustível por volta",
+      "pneusAntes": "{v} (antes: {a})",
+      "pneusSessao": "{n} voltas · {data}",
+      "notaPneus": "Mediana por volta na sua sessão mais recente com pelo menos 3 voltas medidas com esse composto nessa pista; entre parênteses, a mediana das voltas das suas sessões mais antigas (das 50 mais recentes). O desgaste é o do pneu mais gasto. Sessões com configurações de desgaste ou tipos de sessão diferentes não são separadas.",
+      "compostos": {"16": "Macios", "17": "Médios", "18": "Duros", "7": "Intermediários", "8": "Chuva"},
       "poucasMedidas": "Ainda há poucas medidas (são necessárias pelo menos 5 curvas com frenagem medidas).",
       "notaPerfil": "Só com a telemetria do jogo. Limites provisórios, ainda a ajustar: frenagem agressiva até 0,15 s do início a 80% do pico e progressiva a partir de 0,4 s; frear virando a partir de 20 m; curva em V até 40 m perto da velocidade mínima (a menos de 5 km/h) e em U a partir de 80 m; acelerador rápido até 0,4 s e suave a partir de 1 s.",
       "alvoTitulo": "Volta-alvo",
@@ -1102,6 +1109,55 @@
         "fora": "Só quem está no beta pode enviar feedback.",
         "muitos": "Você já enviou 10 nas últimas 24 horas. Tente mais tarde."
       }
+    },
+    "apagar": {
+      "titulo": "Excluir a conta",
+      "link": "Excluir a conta",
+      "intro": "Excluir a conta é definitivo: não tem como recuperá-la. Se você só quer parar de pagar, cancele a assinatura em Meu plano e continue no plano Grátis.",
+      "apagaTitulo": "O que excluímos",
+      "apaga": [
+        "O perfil: nome, sobrenome, data de nascimento, nome público, endereço, idioma e preferências.",
+        "As sessões e as voltas, com a telemetria de cada volta, os clipes, o traçado e os setups.",
+        "O debrief, as transcrições do rádio, a licença, o progresso, os desafios, os campeonatos e a avaliação.",
+        "Os setups que você compartilhou na biblioteca, suas notas de setups, os convites e os pedidos de idioma.",
+        "Os PCs conectados (o app para de enviar) e o acesso: seu e-mail deixa de entrar."
+      ],
+      "ficaTitulo": "O que fica, e por quê",
+      "fica": [
+        "As faturas das assinaturas e os dados que constam nelas (nome, endereço de cobrança, CPF/CNPJ ou número fiscal) ficam no Stripe, nosso provedor de pagamentos, porque a lei nos obriga a guardar as faturas. Os cartões salvos são removidos do Stripe. [PRAZO A CONFIRMAR com o contador]",
+        "Os relatórios de erro que o app tenha enviado ficam sem vínculo com a sua conta e são excluídos após 90 dias.",
+        "O áudio das respostas do engenheiro, que não tem nenhuma identificação sua."
+      ],
+      "subscricaoTitulo": "Sua assinatura",
+      "subscricao": "A assinatura {plano} é cancelada na hora, sem novas cobranças. O tempo já pago não é reembolsado automaticamente: se você acha que tem direito a reembolso, fale com a gente antes de excluir a conta (o contato está na Política de Privacidade).",
+      "equipasTitulo": "Suas equipes",
+      "equipaPassa": "A equipe \"{equipa}\" passa a ser de {nome}. As vagas pagas da equipe dependem do plano Equipe de quem é dono: sem ele, acabam.",
+      "equipaApagada": "A equipe \"{equipa}\" é excluída, porque não tem mais ninguém.",
+      "reentrarTitulo": "Entre de novo",
+      "reentrar": "Por segurança, você só pode excluir a conta até 15 minutos depois de entrar. Entre de novo com o link do seu e-mail e volte para esta página.",
+      "reentrarBotao": "Entrar de novo",
+      "confirmarTitulo": "Confirmar",
+      "confirmarNome": "Para confirmar, digite seu nome público: {nome}",
+      "confirmarPalavra": "Para confirmar, digite APAGAR.",
+      "campo": "Confirmação",
+      "botao": "Excluir a conta para sempre",
+      "demora": "Pode levar até um minuto. Não feche a página.",
+      "erros": {
+        "confirmacao": "O que você digitou não confere. Digite o nome público exatamente como aparece acima.",
+        "reentrar": "Você entrou há mais de 15 minutos. Entre de novo para excluir a conta.",
+        "dois_passos": "Confirme primeiro a verificação em duas etapas.",
+        "pagamentos": "No momento não conseguimos cancelar a assinatura, então não excluímos nada. Tente mais tarde.",
+        "stripe": "No momento não conseguimos cancelar a assinatura, então não excluímos nada. Tente mais tarde.",
+        "ficheiros": "Ficou pela metade: a conta ainda existe e a assinatura, se você tinha, já foi cancelada. Tente de novo daqui a pouco; continua de onde parou.",
+        "muitas": "Tentativas demais. Tente de novo daqui a uma hora.",
+        "sessao": "Sua sessão terminou. Entre de novo.",
+        "falhou": "Não foi possível excluir a conta. Tente de novo; se continuar falhando, fale com a gente."
+      }
+    },
+    "apagada": {
+      "titulo": "Conta excluída",
+      "texto": "Sua conta e seus dados foram excluídos. As faturas ficam guardadas no provedor de pagamentos pelo prazo que a lei exige.",
+      "inicio": "Voltar ao início"
     }
   },
   "painel": {
@@ -1163,7 +1219,8 @@
       "estilo": "Meu estilo",
       "minhaEquipa": "Gerenciar a equipe",
       "beta": "Beta fechado",
-      "betaAdmin": "Beta"
+      "betaAdmin": "Beta",
+      "apagarConta": "Excluir a conta"
     },
     "planos": {
       "gratis": "Plano grátis",

@@ -3,6 +3,7 @@
 //! Ver `.claude/skills/engenheiro-de-corrida/SKILL.md` e `.claude/skills/equipa-virtual/SKILL.md`.
 
 pub mod arbiter;
+pub mod car_health;
 pub mod conditions;
 pub mod corners;
 pub mod duel;
@@ -20,6 +21,7 @@ pub mod summary;
 pub mod team;
 #[cfg(test)]
 mod testlaps;
+pub mod tyres;
 pub mod wear;
 
 pub use arbiter::{Arbiter, Decision, DrivingState, Message, Priority, in_corner};

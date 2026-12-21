@@ -96,7 +96,7 @@ export const en: TextosLegais = {
       {
         t: "13. Closing your account",
         p: [
-          "You can ask us to delete your account at any time by writing to {EMAIL_PRIVACIDADE} (there isn't a button to do it yourself yet).",
+          "You can delete your account at any time on the website, in My plan → Delete account, or ask us by email at {EMAIL_PRIVACIDADE}. If you have a subscription, it is cancelled straight away, with no further charges and no automatic refund of time already paid for.",
           "We may suspend or close accounts that break these Terms, telling you first where possible.",
         ],
       },
@@ -183,14 +183,14 @@ export const en: TextosLegais = {
             "Abuse protection codes (hashed IP and email): up to 3 days.",
             "The audio of your engineer's replies is kept without anything that identifies you, so it isn't generated twice; it isn't deleted when you delete your account. [PERIOD TO BE CONFIRMED]",
           ],
-          "When you ask us to delete your account, we delete your data within one month, except what the law requires us to keep.",
+          "When you delete your account on the website, we immediately delete the account, your profile, sessions, lap files, clips and the rest of your data; teams you own pass to another member (or are deleted if nobody else is in them). If you ask by email, we do it within one month. We keep only what the law requires: subscription invoices, with Stripe, for the legal period [PERIOD TO BE CONFIRMED with the accountant]. Our provider's backups may still hold the data for [PERIOD TO BE CONFIRMED], without being used.",
         ],
       },
       {
         t: "6. Your rights",
         p: [
           "You have the right of access, rectification, erasure, portability (receiving your data in a common format), restriction and objection. For any of them, write to {EMAIL_PRIVACIDADE}; we reply within one month.",
-          "On the website you can already: make your licence public or private, remove shared setups, remove language requests and unlink PCs. Exporting your data, correcting your profile and deleting your account are still done by email.",
+          "On the website you can already: make your licence public or private, remove shared setups, remove language requests, unlink PCs and delete your account. Exporting your data and correcting your profile are still done by email.",
           "You can complain to a data protection authority: in Portugal, the CNPD (www.cnpd.pt); in Spain, the AEPD (www.aepd.es); in another European Union country, your national authority; in Brazil, the ANPD (www.gov.br/anpd).",
         ],
       },
