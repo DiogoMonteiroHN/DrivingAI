@@ -15,9 +15,9 @@ use drivingai_engineer::{Decision, DriverPrefs, DrivingMode, PttEvent, speech};
 use drivingai_live::{LiveConfig, LiveHub, LiveServer};
 use drivingai_pipeline::{Game, Pipeline, Source};
 use drivingai_telemetry_acc::AccSource;
-use drivingai_telemetry_lmu::LmuSource;
 use drivingai_telemetry_f1::DEFAULT_UDP_PORT;
 use drivingai_telemetry_iracing::{IracingSource, SourceState};
+use drivingai_telemetry_lmu::LmuSource;
 use drivingai_voice::{Library, Speech};
 
 /// Margem para a voz gerada na hora (arranque e ritmo estimado).
