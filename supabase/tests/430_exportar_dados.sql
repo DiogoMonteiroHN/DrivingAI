@@ -126,7 +126,8 @@ begin
       and c.connamespace = 'public'::regnamespace
   ) x
   where not (r ? x.t)
-    and x.t not in ('debrief_config', 'empresa', 'voz_config', 'voz_modelo', 'linguas');
+    -- lugares_pedidos (4.4): trinco de 2 minutos de um pedido de lugares ao Stripe, sem dados.
+    and x.t not in ('debrief_config', 'empresa', 'voz_config', 'voz_modelo', 'linguas', 'lugares_pedidos');
   assert falta is null, 'tabelas ligadas ao piloto fora da exportação (decidir): ' || falta;
 end $$;
 reset role;
