@@ -1,7 +1,8 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hasLocale, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
-import { lerMinhaAvaliacao, type MinhaAvaliacao } from "@/lib/avaliacao";
+import { lerEstadoSite, lerMinhaAvaliacao, type EstadoSite, type MinhaAvaliacao } from "@/lib/avaliacao";
 import { exigirConta } from "@/lib/conta";
 import { rotuloPista } from "@/lib/pistas";
 import { segundosSemSinal, tempoVolta } from "@/lib/tempos";
@@ -13,7 +14,8 @@ const botao2 = "min-h-11 w-fit border border-linha-forte px-6 font-titulo font-b
 
 // Avaliação após 30 dias (passo 4.10, PLANO §4.26): pede-se a todos; a resposta pode ser
 // negativa e conta sempre; "agora não" só adia. Os números são os reais (calculados pela base
-// de dados). Mostrar no site é uma escolha à parte, desligada por defeito. Sem vantagens.
+// de dados). Mostrar no site é uma escolha à parte, desligada por defeito; antes de aparecer,
+// o Super Admin revê (o piloto vê o estado). Sem vantagens.
 export default async function Avaliacao({ params, searchParams }: PageProps<"/[lang]/conta/avaliacao">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
@@ -24,10 +26,12 @@ export default async function Avaliacao({ params, searchParams }: PageProps<"/[l
   const conta = await exigirConta(lang, `/${lang}/conta/avaliacao`);
   let estado: MinhaAvaliacao | null = null;
   let falhou = false;
+  let noSite: EstadoSite | null = null;
   if (conta) {
-    const { data, error } = await conta.supabase.rpc("minha_avaliacao");
-    estado = lerMinhaAvaliacao(data);
-    falhou = !!error || !estado;
+    const [r, s] = await Promise.all([conta.supabase.rpc("minha_avaliacao"), conta.supabase.rpc("minha_avaliacao_site")]);
+    estado = lerMinhaAvaliacao(r.data);
+    falhou = !!r.error || !estado;
+    noSite = lerEstadoSite(s.data);
   }
   const condicoes = d.conta.progresso.condicoes as Record<string, string>;
   const m = estado?.melhoria ?? null;
@@ -60,6 +64,12 @@ export default async function Avaliacao({ params, searchParams }: PageProps<"/[l
               </p>
               <p className="text-sm text-texto-3">{t.melhoriaNota}</p>
             </Cartao>
+          )}
+          {a && noSite && (
+            <p className="flex flex-wrap gap-x-3">
+              <span>{(t.site as Record<EstadoSite, string>)[noSite]}</span>
+              <Link href={`/${lang}/avaliacoes`} className="underline underline-offset-4">{t.verPublicadas}</Link>
+            </p>
           )}
           <Cartao titulo={a ? t.mudar : t.avaliar} idTitulo="avaliar">
             <form action={guardarAvaliacao} className="flex flex-col gap-4">
