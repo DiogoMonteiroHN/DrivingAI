@@ -197,6 +197,7 @@ impl Https {
         let mut pedido = match p.metodo {
             "POST" => self.agent.post(p.url),
             "PATCH" => self.agent.patch(p.url),
+            "PUT" => self.agent.put(p.url),
             _ => return Err("método não suportado".into()),
         }
         .config()
@@ -409,6 +410,7 @@ pub fn enviar_pendentes(
     r
 }
 
+pub mod clips;
 pub mod conta;
 pub mod desafios;
 pub mod duelo;

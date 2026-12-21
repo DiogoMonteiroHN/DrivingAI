@@ -449,7 +449,7 @@ fn main() {
     preferencias::iniciar(log.clone(), conta.clone(), agent.clone());
     desafios::iniciar(log.clone(), conta.clone(), agent.clone());
     duelo::iniciar(log.clone(), conta.clone(), agent.clone());
-    let clips = clips::iniciar(log.clone(), data_dir(), agent.clone());
+    let clips = clips::iniciar(log.clone(), data_dir(), agent.clone(), conta.clone());
     agent.set_clips(clips.clone());
 
     let atualizacoes = atualizacoes::Atualizacoes::new(log.clone(), agent.clone());

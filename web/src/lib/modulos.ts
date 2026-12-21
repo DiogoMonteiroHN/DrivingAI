@@ -4,7 +4,7 @@
 
 export type IdModulo = "sessoes" | "licenca" | "equipa" | "plano" | "pcs" | "admin";
 export type IdPagina =
-  | "sessoes" | "progresso" | "desafios" | "desafioSemanal" | "campeonatos" | "treino" | "estilo" | "licenca" | "convites" | "avaliacao" | "paginaPublica" | "equipa" | "duelo" | "minhaEquipa" | "plano" | "beta" | "apagarConta" | "pcs" | "ligar" | "linguas"
+  | "sessoes" | "clips" | "progresso" | "desafios" | "desafioSemanal" | "campeonatos" | "treino" | "estilo" | "licenca" | "convites" | "avaliacao" | "paginaPublica" | "equipa" | "duelo" | "minhaEquipa" | "plano" | "beta" | "apagarConta" | "pcs" | "ligar" | "linguas"
   | "voz" | "ia" | "empresa" | "relatorios" | "custos" | "linguasPedidas" | "desafiosSemanais" | "campeonatosAdmin" | "avaliacoes" | "paises" | "utilizadores" | "pagamentos" | "betaAdmin";
 /** Cor do módulo: um dos tokens de globals.css. */
 export type CorModulo = "cobre" | "roxo" | "vermelho-dado" | "verde" | "texto-2";
@@ -22,6 +22,7 @@ export const MODULOS: readonly Modulo[] = [
     cor: "cobre",
     paginas: [
       { id: "sessoes", caminho: "/conta/sessoes" },
+      { id: "clips", caminho: "/conta/clips" },
       { id: "progresso", caminho: "/conta/progresso" },
       { id: "desafios", caminho: "/conta/desafios" },
       { id: "desafioSemanal", caminho: "/conta/desafio-semanal" },

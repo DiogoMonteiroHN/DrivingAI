@@ -985,7 +985,13 @@
       "pneusAntes": "{v} (before: {a})",
       "pneusSessao": "{n} laps · {data}",
       "notaPneus": "Median per lap in your most recent session with at least 3 measured laps on that compound at that track; in brackets, the median of the laps from your older sessions (out of the 50 most recent). Wear is for the most worn tyre. Sessions with different wear settings or session types aren't told apart.",
-      "compostos": {"16": "Softs", "17": "Mediums", "18": "Hards", "7": "Inters", "8": "Wets"},
+      "compostos": {
+        "16": "Softs",
+        "17": "Mediums",
+        "18": "Hards",
+        "7": "Inters",
+        "8": "Wets"
+      },
       "poucasMedidas": "Not enough measurements yet (at least 5 measured corners with braking are needed).",
       "notaPerfil": "Game telemetry only. Provisional limits, still being tuned: aggressive braking up to 0.15 s from start to 80% of peak and progressive from 0.4 s; trail braking from 20 m; V-shaped corner up to 40 m near minimum speed (within 5 km/h) and U-shaped from 80 m; quick throttle up to 0.4 s and smooth from 1 s.",
       "alvoTitulo": "Target lap",
@@ -1170,6 +1176,39 @@
       "titulo": "Account deleted",
       "texto": "Your account and your data have been deleted. Invoices are kept with our payment provider for as long as the law requires.",
       "inicio": "Back to the home page"
+    },
+    "clips": {
+      "titulo": "My clips",
+      "texto": "The short clips the app records at your best moments (personal-best lap, best corner). Only you can see them.",
+      "espaco": "Storage",
+      "usado": "You've used {usado} of {limite}.",
+      "usadoEquipa": "Your team has used {usado} of {limite}.",
+      "quaseCheio": "You're almost out of space: download or delete the clips you don't want to keep.",
+      "cheioGratis": "Your 1 GB of storage is full: delete clips to save new ones, or upgrade to Pro for 40 GB. Nothing is deleted automatically.",
+      "cheio": "Your storage is full: new clips stay on your PC until you delete some. Nothing is deleted automatically.",
+      "nenhum": "You don't have any clips yet. Turn them on in the LapsMate app, under \"Highlight clips\": they stay off until you turn them on.",
+      "erroLista": "We couldn't show your clips. Please try again.",
+      "erro": "That didn't work. Please try again.",
+      "apagado": "Clip deleted.",
+      "semVideo": "Video unavailable right now.",
+      "descarregar": "Download",
+      "favorito": "Favourite",
+      "marcarFavorito": "Mark as favourite",
+      "apagar": "Delete",
+      "apagarEste": "Delete the clip {clip}",
+      "nota": "The links to watch and download last 10 minutes: if a video stops opening, reload the page. A deleted clip keeps counting towards your storage for 3 hours.",
+      "momentos": {
+        "volta-recorde": "Personal-best lap",
+        "melhor-curva": "Best corner",
+        "desafio-semanal": "Weekly challenge"
+      },
+      "aCaminho": "{n} clips on their way (reserved by the app; each counts as 10 MB until it arrives).",
+      "paginas": "Clip pages",
+      "anteriores": "Newer",
+      "seguintes": "Older",
+      "pagina": "Page {n} of {total}",
+      "porResolver": "Files to sort out",
+      "porResolverTexto": "Files that arrived but didn't become clips (the upload didn't finish properly). They count towards your storage: delete them to free it up."
     }
   },
   "painel": {
@@ -1232,7 +1271,8 @@
       "minhaEquipa": "Manage team",
       "beta": "Closed beta",
       "betaAdmin": "Beta",
-      "apagarConta": "Delete account"
+      "apagarConta": "Delete account",
+      "clips": "Clips"
     },
     "planos": {
       "gratis": "Free plan",
