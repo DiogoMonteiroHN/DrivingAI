@@ -4,7 +4,7 @@
 // Respostas: 400 assinatura/forma inválida; 500 falha nossa ou do Stripe; 200 tratado ou
 // ignorado. O Stripe volta a tentar tudo o que não é 2xx (o 400 também, até desistir).
 
-import { assinaturaValida, estadoDoStripe, lerSubscricao, planoDoPreco, type Precos } from "../_shared/stripe.ts";
+import { assinaturaValida, estadoDoStripe, lerSubscricao, planoDosItens, type Precos } from "../_shared/stripe.ts";
 
 export type Resultado = "aplicado" | "repetido" | "antigo" | "anomalia";
 
@@ -19,6 +19,8 @@ export interface Deps {
   aplicar(a: {
     evento: string; tipo: string; userId: string | null; cliente: string; subscricao: string;
     estado: string; plano: string | null; periodo: string | null; renovaEm: string | null; cancelarNoFim: boolean; lidoEm: string;
+    /** Lugares do Equipa (3 incluídos + extra); null no Pro e quando o preço não é nosso. */
+    lugares: number | null;
   }): Promise<Resultado>;
   /** Regista um evento sem efeito no plano; true se é novo. */
   registarEvento(id: string, tipo: string, resultado: "ignorado" | "anomalia"): Promise<boolean>;
@@ -125,11 +127,14 @@ export async function handle(corpo: string, assinatura: string | null, deps: Dep
       await deps.registarEvento(id, tipo, "ignorado");
       return ok("ignorado");
     }
-    const pp = planoDoPreco(s.preco, deps.precos);
+    // Plano pelos itens: o do plano (quantidade 1) e, no Equipa, os lugares extra (4.4).
+    const pp = planoDosItens(s.itens, deps.precos);
     const desce = estado === "cancelada" || estado === "pagamento_falhou";
-    if (!pp || s.quantidade !== 1) {
+    if (!pp) {
       // A anomalia regista-se sempre (o índice da base de dados não a repete).
-      await deps.anomalia(id, s.userId, "preco_desconhecido", { subscricao: s.id, preco: s.preco, quantidade: s.quantidade });
+      await deps.anomalia(id, s.userId, "preco_desconhecido", {
+        subscricao: s.id, itens: s.itens.slice(0, 5).map((i) => ({ preco: i.preco, quantidade: i.quantidade })),
+      });
       if (!desce) {
         // Subir exige um preço nosso; descer nunca fica preso por causa do preço.
         await deps.registarEvento(id, tipo, "anomalia");
@@ -138,8 +143,8 @@ export async function handle(corpo: string, assinatura: string | null, deps: Dep
     }
     const r = await deps.aplicar({
       evento: id, tipo, userId: s.userId, cliente: s.cliente, subscricao: s.id, estado,
-      plano: pp && s.quantidade === 1 ? pp.plano : null, periodo: pp && s.quantidade === 1 ? pp.periodo : null, renovaEm: s.renovaEm, cancelarNoFim: s.cancelarNoFim,
-      lidoEm,
+      plano: pp ? pp.plano : null, periodo: pp ? pp.periodo : null, renovaEm: s.renovaEm, cancelarNoFim: s.cancelarNoFim,
+      lidoEm, lugares: pp ? pp.lugares : null,
     });
     return ok(r);
   } catch (e) {

@@ -80,20 +80,26 @@ Deno.serve(async (req) => {
         if (error) throw new Error(error.code ?? "bd");
         return typeof data === "string" ? data : "erro";
       },
+      async programas(user, pontos) {
+        const { error } = await admin.rpc("atribuir_pontos_programas", { p_user: user, p_pontos: pontos });
+        if (error) throw new Error(error.code ?? "bd");
+      },
       async resumos(user) {
         const { data, error } = await admin.rpc("resumos_para_licenca", { p_user: user });
         if (error) throw new Error(error.code ?? "bd");
-        const d = (data ?? {}) as { lista?: unknown; ate?: unknown };
+        const d = (data ?? {}) as { lista?: unknown; ate?: unknown; programas?: unknown };
         return {
           lista: (Array.isArray(d.lista) ? d.lista : []) as Guardado[],
           ate: typeof d.ate === "number" ? d.ate : 0,
+          programas: typeof d.programas === "number" ? d.programas : 0,
         };
       },
       hoje: () => new Date().toISOString().slice(0, 10),
-      async gravarLicenca(user, ate, l) {
+      async gravarLicenca(user, ate, programas, l) {
         const { error } = await admin.rpc("gravar_licenca", {
           p_user: user,
           p_ate: ate,
+          p_programas: programas,
           p_nivel: l.nivel,
           p_pontos: l.pontos,
           p_seguranca: l.seguranca,

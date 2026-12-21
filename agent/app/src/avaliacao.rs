@@ -14,7 +14,7 @@ use tauri_plugin_opener::OpenerExt;
 use crate::conta::Conta;
 
 /// A língua do site para cada língua da app (o site tem pt, br, es e en).
-fn lingua_site(l: &str) -> Option<&'static str> {
+pub(crate) fn lingua_site(l: &str) -> Option<&'static str> {
     match l {
         "pt-PT" => Some("pt"),
         "pt-BR" => Some("br"),
