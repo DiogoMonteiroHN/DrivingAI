@@ -153,11 +153,11 @@ test("pneus e combustível: só compara voltas com o mesmo composto", () => {
   });
 });
 
-test("pneus e combustível: medido, mas não se sugere em pista (só na página)", () => {
+test("pneus e combustível: sugere-se depois dos outros 5, em pista e na página", () => {
   assert.ok(AVALIADOS.includes("pneus"));
   const feitos = (["reconhecimento", "limites", "consistencia", "qualificacao", "simulacao"] as IdPrograma[]);
   const estados = estadoProgramas([], grelhaMicrosetores).map((e) =>
     feitos.includes(e.id) ? { ...e, feito: { sessao: "s", pista: "p", jogo: "f1-25", quando: "2026-12-20", detalhe: { tipo: "voltas", n: 3 } as const } } : e);
-  assert.equal(proximoPrograma(estados), null, "o briefing em pista (e a função SQL) diz 'feitos'");
-  assert.equal(proximoPrograma(estados, AVALIADOS), "pneus", "a página não diz 'fizeste todos'");
+  assert.equal(proximoPrograma(estados), "pneus", "o briefing em pista (e a função SQL)");
+  assert.equal(proximoPrograma(estados, AVALIADOS), "pneus", "a página");
 });
