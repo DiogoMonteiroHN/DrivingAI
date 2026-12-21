@@ -29,6 +29,22 @@ impl SectorColor {
     }
 }
 
+/// Uma linha do painel "Ver equipa" (passo 3.5): um especialista da equipa virtual.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct TeamEntry {
+    /// Identificador estável do especialista ("spotter", "pneus"…); a página põe o nome.
+    pub id: &'static str,
+    /// "i" sem observações, "o" a trabalhar (verde), "a" atenção (amarelo).
+    pub status: &'static str,
+    /// Última observação.
+    pub text: String,
+    /// O engenheiro já a disse ao piloto.
+    pub said: bool,
+}
+
+/// Máximo de linhas do painel da equipa enviadas.
+pub const MAX_TEAM: usize = 12;
+
 /// Um instante do ecrã ao vivo.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct LiveSnapshot {
@@ -55,6 +71,8 @@ pub struct LiveSnapshot {
     pub listening: bool,
     /// Modo de condução ("Corrida", "Poupar pneus"…); vazio se não houver.
     pub mode: String,
+    /// Painel da equipa: só os especialistas que já observaram alguma coisa vão no JSON.
+    pub team: Vec<TeamEntry>,
 }
 
 /// Máximo de caracteres do texto do rádio enviado ao ecrã.
@@ -146,6 +164,25 @@ impl LiveSnapshot {
             o.push_str(",\"mode\":");
             text(&mut o, &self.mode);
         }
+        let mut first = true;
+        for t in self
+            .team
+            .iter()
+            .filter(|t| t.status != "i" && !t.text.is_empty())
+            .take(MAX_TEAM)
+        {
+            o.push_str(if first { ",\"team\":[[" } else { ",[" });
+            first = false;
+            text(&mut o, t.id);
+            o.push(',');
+            text(&mut o, t.status);
+            o.push(',');
+            text(&mut o, &t.text);
+            o.push_str(if t.said { ",1]" } else { ",0]" });
+        }
+        if !first {
+            o.push(']');
+        }
         o.push('}');
         o
     }
@@ -180,6 +217,38 @@ mod tests {
     }
 
     #[test]
+    fn team_panel_lists_only_specialists_with_observations() {
+        let s = LiveSnapshot {
+            team: vec![
+                TeamEntry {
+                    id: "performance",
+                    status: "o",
+                    text: "Curva 1: trava nos 50.".into(),
+                    said: true,
+                },
+                TeamEntry {
+                    id: "spotter",
+                    status: "a",
+                    text: "Safety Car<script>".into(),
+                    said: false,
+                },
+                TeamEntry {
+                    id: "pneus",
+                    status: "i",
+                    text: String::new(),
+                    said: false,
+                },
+            ],
+            ..Default::default()
+        };
+        let j = s.to_json();
+        assert!(j.ends_with(
+            ",\"team\":[[\"performance\",\"o\",\"Curva 1: trava nos 50.\",1],[\"spotter\",\"a\",\"Safety Car\\u003cscript\\u003e\",0]]}"
+        ), "{j}");
+        assert!(!j.contains("pneus"));
+    }
+
+    #[test]
     fn hostile_text_and_numbers_are_safe() {
         let s = LiveSnapshot {
             speed_kmh: f32::NAN,
@@ -193,6 +262,7 @@ mod tests {
         assert!(j.contains("\"thr\":1"));
         assert!(j.contains("\\\"\\\\\\u000a\\u2028"));
         assert!(!j.contains("\"mode\""), "sem modo, sem campo");
+        assert!(!j.contains("\"team\""), "sem observações, sem campo");
         let m = LiveSnapshot {
             mode: "Poupar pneus<b>".into(),
             ..Default::default()
