@@ -1608,10 +1608,14 @@ fn keeps_the_player_car_status_and_damage() {
 /// Car Status (7) com o carro do piloto (0): composto visual, voltas dos pneus, capacidade
 /// do depósito e combustível em voltas do MFD.
 fn car_status(visual: u8, age: u8, capacity: f32, margin_laps: f32) -> Vec<u8> {
+    car_status_fuel(visual, age, capacity, margin_laps, capacity * 0.8)
+}
+
+fn car_status_fuel(visual: u8, age: u8, capacity: f32, margin_laps: f32, fuel: f32) -> Vec<u8> {
     let mut s = header(7);
     for _ in 0..24 {
         let mut c = vec![0u8; 59];
-        c[5..9].copy_from_slice(&(capacity * 0.8).to_le_bytes());
+        c[5..9].copy_from_slice(&fuel.to_le_bytes());
         c[9..13].copy_from_slice(&capacity.to_le_bytes());
         c[13..17].copy_from_slice(&margin_laps.to_le_bytes());
         c[25] = 18;
@@ -1705,4 +1709,57 @@ fn the_race_plan_waits_up_to_two_seconds_for_the_car_state() {
                 .to_string()
         ]
     );
+}
+
+#[test]
+fn closed_laps_carry_fuel_used_and_tyre_wear() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut now = 0u64;
+    let mut last = 0u32;
+    p.on_datagram(&session_of_type(1), now);
+    for n in 1..=5u8 {
+        // No início de cada volta (= fim da anterior): 1,5 kg e 2 % gastos por volta; no
+        // início da volta 4 (fim da 3) pneus novos, que gastam 0,5 % por volta.
+        let k = f32::from(n - 1);
+        let (idade, desgaste) = if n >= 4 {
+            (n - 4, 0.5 * f32::from(n - 4))
+        } else {
+            (n - 1, 2.0 * k)
+        };
+        p.on_datagram(
+            &car_status_fuel(17, idade, 110.0, 0.0, 100.0 - 1.5 * k),
+            now,
+        );
+        p.on_datagram(&car_damage(desgaste), now);
+        let (packets, t) = lap(n, &TRACK, last, now);
+        for (ts, b) in packets {
+            p.on_datagram(&b, ts);
+            now = ts;
+        }
+        last = t + u32::from(n);
+    }
+    p.flush_closed_laps();
+    let c: Vec<(u8, Option<f32>, Option<f32>)> = p
+        .take_closed_laps()
+        .iter()
+        .map(|c| {
+            (
+                c.lap.number,
+                c.consumo.combustivel_kg,
+                c.consumo.desgaste_pct,
+            )
+        })
+        .collect();
+    // A volta 5 não fechou (o jogo não passou a meta). Volta 1: sem início medido. Volta 3:
+    // acaba com pneus novos, por isso combustível sim e desgaste não.
+    let perto = |x: Option<f32>, y: f32| x.is_some_and(|x| (x - y).abs() < 1e-4);
+    assert_eq!(
+        c.iter().map(|x| x.0).collect::<Vec<_>>(),
+        vec![1, 2, 3, 4],
+        "{c:?}"
+    );
+    assert_eq!((c[0].1, c[0].2), (None, None));
+    assert!(perto(c[1].1, 1.5) && perto(c[1].2, 2.0), "{c:?}");
+    assert!(perto(c[2].1, 1.5) && c[2].2.is_none(), "{c:?}");
+    assert!(perto(c[3].1, 1.5) && perto(c[3].2, 0.5), "{c:?}");
 }

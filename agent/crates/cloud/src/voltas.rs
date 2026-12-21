@@ -48,6 +48,21 @@ pub struct MetaVolta {
     pub mapa: Option<Mapa>,
     /// O setup do carro nesta volta (do jogo), já em `{"nome": número}`; ver [`setup_ok`].
     pub setup: Option<Value>,
+    /// Combustível gasto na volta (kg) e subida do desgaste do pneu mais gasto (pontos %),
+    /// medidos pela app; ver [`combustivel_ok`] e [`desgaste_ok`]. Privados na cloud
+    /// (`lap_consumo`, só o dono lê).
+    pub combustivel_kg: Option<f32>,
+    pub desgaste_pct: Option<f32>,
+}
+
+/// As mesmas regras da tabela (`lap_consumo`): número entre 0 e 10 kg.
+pub fn combustivel_ok(kg: f32) -> bool {
+    kg.is_finite() && (0.0..=10.0).contains(&kg)
+}
+
+/// As mesmas regras da tabela (`lap_consumo`): número entre 0 e 25 pontos percentuais.
+pub fn desgaste_ok(pct: f32) -> bool {
+    pct.is_finite() && (0.0..=25.0).contains(&pct)
 }
 
 /// A mesma regra da base de dados (`setup_valores_ok`): objeto com nomes curtos
@@ -81,7 +96,13 @@ pub struct Mapa {
 }
 
 /// Colunas de `laps` que são extras (mais recentes que a tabela): sem elas a volta entra.
-const EXTRAS_DA_VOLTA: &[&str] = &["microsetores_ms", "mapa", "setup"];
+const EXTRAS_DA_VOLTA: &[&str] = &[
+    "microsetores_ms",
+    "mapa",
+    "setup",
+    "combustivel_kg",
+    "desgaste_pct",
+];
 
 /// Pontos do contorno (um a cada 10 m: 2000 dão 20 km de pista).
 pub const MAPA_PONTOS: std::ops::RangeInclusive<usize> = 10..=2_000;
@@ -284,6 +305,12 @@ impl MetaVolta {
         if let Some(st) = self.setup.as_ref().filter(|s| setup_ok(s)) {
             v["setup"] = st.clone();
         }
+        if let Some(kg) = self.combustivel_kg.filter(|&k| combustivel_ok(k)) {
+            v["combustivel_kg"] = json!(kg);
+        }
+        if let Some(pct) = self.desgaste_pct.filter(|&w| desgaste_ok(w)) {
+            v["desgaste_pct"] = json!(pct);
+        }
         v
     }
 
@@ -314,6 +341,17 @@ impl MetaVolta {
             mapa: v.get("mapa").and_then(Mapa::de_json),
             // Um setup estranho sai; a volta fica (é um extra).
             setup: v.get("setup").filter(|s| setup_ok(s)).cloned(),
+            // Consumo estranho sai; a volta fica (é um extra).
+            combustivel_kg: v
+                .get("combustivel_kg")
+                .and_then(Value::as_f64)
+                .map(|x| x as f32)
+                .filter(|&k| combustivel_ok(k)),
+            desgaste_pct: v
+                .get("desgaste_pct")
+                .and_then(Value::as_f64)
+                .map(|x| x as f32)
+                .filter(|&w| desgaste_ok(w)),
             // Medidas estranhas saem; a volta fica (as medidas são um extra).
             curvas: v
                 .get("curvas")
@@ -524,6 +562,8 @@ pub fn guardar_volta(pasta_sessao: &Path, m: &MetaVolta, ficheiro: &[u8]) -> io:
             .filter(|ms| microsetores_ok(ms, m.tempo_ms)),
         mapa: m.mapa.clone().filter(Mapa::valido),
         setup: m.setup.clone().filter(setup_ok),
+        combustivel_kg: m.combustivel_kg.filter(|&k| combustivel_ok(k)),
+        desgaste_pct: m.desgaste_pct.filter(|&w| desgaste_ok(w)),
         ..m.clone()
     };
     if !pasta_sessao.join("sessao.json").is_file() {
@@ -1155,6 +1195,8 @@ mod tests {
             curvas: Vec::new(),
             mapa: None,
             setup: None,
+            combustivel_kg: None,
+            desgaste_pct: None,
         }
     }
 
@@ -1190,6 +1232,41 @@ mod tests {
             .collect();
         assert_eq!(voltas[0]["setup"]["asa_frente"], 30);
         assert!(voltas[1].get("setup").is_none(), "setup estranho não vai");
+    }
+
+    #[test]
+    fn consumo_vai_com_a_volta_e_o_estranho_fica_de_fora() {
+        let d = fila("consumo");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        let mut m = meta(1);
+        m.combustivel_kg = Some(1.5);
+        m.desgaste_pct = Some(2.25);
+        guardar_volta(&p, &m, b"a").unwrap();
+        let mut m2 = meta(2);
+        m2.combustivel_kg = Some(f32::NAN);
+        m2.desgaste_pct = Some(30.0);
+        guardar_volta(&p, &m2, b"b").unwrap();
+        let mut m3 = meta(3);
+        m3.combustivel_kg = Some(-0.1);
+        m3.desgaste_pct = Some(f32::INFINITY);
+        guardar_volta(&p, &m3, b"c").unwrap();
+        fechar_sessao(&p).unwrap();
+        let t = Falso::new();
+        enviar_fila(&d, &cfg(), &t, &token(), 10);
+        let corpos = t.corpos_laps.borrow();
+        let voltas: Vec<&Value> = corpos
+            .iter()
+            .filter(|c| c.get("numero").is_some())
+            .collect();
+        assert_eq!(voltas.len(), 3, "o consumo estranho não estraga a volta");
+        assert_eq!(voltas[0]["combustivel_kg"], 1.5);
+        assert_eq!(voltas[0]["desgaste_pct"], 2.25);
+        for v in &voltas[1..] {
+            assert!(
+                v.get("combustivel_kg").is_none() && v.get("desgaste_pct").is_none(),
+                "{v}"
+            );
+        }
     }
 
     fn fila(nome: &str) -> PathBuf {
