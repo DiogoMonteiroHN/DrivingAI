@@ -339,8 +339,15 @@ mod tests {
     #[test]
     fn le_as_pistas_do_ficheiro() {
         let ts = ler(DADOS);
-        assert!(ts.len() >= 6, "{}", ts.len());
+        assert!(ts.len() >= 27, "{}", ts.len());
         assert!(tracado("f1-25", 10).is_some(), "Spa");
+        // As inversas usam o traçado da normal (o alinhamento acerta o sentido).
+        for (inv, base) in [(39, 7), (40, 17), (41, 26)] {
+            assert_eq!(
+                tracado("f1-25", inv).unwrap().lonlat,
+                tracado("f1-25", base).unwrap().lonlat
+            );
+        }
         // As pistas "em preparação" no ficheiro não têm traçado.
         let v: serde_json::Value = serde_json::from_str(DADOS).unwrap();
         for p in v["em_preparacao"].as_array().unwrap() {
@@ -355,7 +362,10 @@ mod tests {
 
     #[test]
     fn alinha_o_real_com_o_desenho_do_jogo_sem_offsets_a_mao() {
-        for pista in [6, 7, 9, 10, 11, 12] {
+        for pista in [
+            0, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 26, 27, 29, 30, 31, 32,
+            39,
+        ] {
             let t = tracado("f1-25", pista).unwrap();
             let real = projetar(&t.lonlat);
             let jogo = como_o_jogo(&real, 1.1, true, (-350.0, 820.0), 17);
