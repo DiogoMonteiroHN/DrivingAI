@@ -57,6 +57,24 @@ pub fn tipo_do_ficheiro(nome: &str) -> Option<TipoMomento> {
     .find(|t| t.slug() == slug)
 }
 
+/// Quando foi gravado um clip nosso, em RFC 3339 UTC (`2026-12-21T14:05:09Z`), lido do
+/// nome do ficheiro.
+pub fn gravado_em(nome: &str) -> Option<String> {
+    if !e_ficheiro_valido(nome) {
+        return None;
+    }
+    let b = &nome[..15];
+    Some(format!(
+        "{}-{}-{}T{}:{}:{}Z",
+        &b[0..4],
+        &b[4..6],
+        &b[6..8],
+        &b[9..11],
+        &b[11..13],
+        &b[13..15]
+    ))
+}
+
 /// Um UUID em texto (minúsculas, com hífenes), como o Supabase os dá.
 pub fn e_uuid(s: &str) -> bool {
     let b = s.as_bytes();

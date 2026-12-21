@@ -128,6 +128,7 @@ export const es: TextosLegais = {
             "Invitaciones: tu código de invitación y, si creaste la cuenta con el enlace de otro piloto, quién te invitó. La invitación queda registrada al crear la cuenta con ese enlace. Quien invita solo ve cuántos pilotos han creado una cuenta con su enlace, nunca quiénes (aunque, si solo se lo envió a una persona, puede deducirlo).",
             "Beta cerrada (solo si te apuntas): los juegos que elegiste, el texto opcional de la inscripción, la fecha del consentimiento, la decisión (y hasta cuándo) y las opiniones que envíes. Sirve para elegir a los pilotos de la beta y mejorar el producto; la base jurídica es tu consentimiento. Solo lo ve el Super Admin. Si no eres aceptado o la beta termina, la inscripción se guarda hasta que salgas o borres la cuenta. Al salir de la beta se borran la inscripción y las opiniones. También guardamos un registro de cada decisión (tu nombre público, la decisión y la fecha), para saber quién dio el acceso a las funciones de pago; se borra con la cuenta. Nunca usamos tus opiniones públicamente sin pedirte otra autorización. [POR CONFIRMAR con el abogado: base jurídica y plazos de la beta y de las opiniones.]",
             "Sesiones enviadas por la app, si vinculas la cuenta: juego, circuito, coche, tipo de sesión y condiciones; por vuelta, los tiempos, los sectores, si es válida, los microsectores y la trazada; un archivo por vuelta con la distancia, el tiempo, la velocidad, el acelerador, el freno, el volante y la marcha; medidas por curva; el reglaje del coche; y un resumen de la sesión (kilómetros, incidentes, contactos, salidas de pista, accidentes, sanciones, vueltas anuladas y número de rivales).",
+            "Clips de los mejores momentos (solo si los activas en la app; están desactivados por defecto): vídeos cortos (unos 15 a 20 segundos, 720p, sin sonido) solo de la ventana del juego, grabados cuando la telemetría detecta un buen momento (vuelta récord, mejor curva), con el tipo de momento, la duración, el tamaño, la fecha y si es favorito. Nunca la pantalla entera, otras ventanas ni el sonido. Se quedan primero en tu PC; con la app vinculada a la cuenta, después de la sesión pasan a tu espacio privado en la nube y salen del PC. Solo tú los ves (ni los compañeros de equipo); compartir todavía no existe. [A CONFIRMAR con el jurista: base legal e información sobre imágenes de otros pilotos que aparezcan en el juego.]",
             "Preferencias del ingeniero (cuándo y cómo habla) y los PC vinculados a la cuenta (país aproximado, versión de la app y fecha).",
             "Debrief: los mensajes que escribes al ingeniero, sus respuestas y las decisiones acordadas.",
             "Peticiones de un idioma nuevo: el idioma, el país y el comentario que dejes.",
@@ -179,6 +180,7 @@ export const es: TextosLegais = {
         p: [
           [
             "Cuenta, sesiones y debrief: mientras exista la cuenta.",
+            "Clips: hasta que los borres o borres la cuenta. Cuando el espacio de tu plan se llena, dejamos de guardar clips nuevos y no borramos ninguno automáticamente. [A CONFIRMAR con el jurista: plazo máximo de conservación de los clips.]",
             "Informes de errores de la app: 90 días.",
             "Códigos de protección contra abusos (IP y correo en hash): hasta 3 días.",
             "El audio de las respuestas del ingeniero se guarda sin ninguna identificación tuya, para no generarlo dos veces; no se borra cuando borras la cuenta. [PLAZO POR CONFIRMAR]",
@@ -190,7 +192,7 @@ export const es: TextosLegais = {
         t: "6. Tus derechos",
         p: [
           "Tienes derecho de acceso, rectificación, supresión, portabilidad (recibir tus datos en un formato común), limitación y oposición. Para cualquiera de ellos, escribe a {EMAIL_PRIVACIDADE}; respondemos en el plazo de un mes.",
-          "En la web ya puedes: hacer pública o privada la licencia, retirar reglajes compartidos, retirar peticiones de idioma y desvincular PC. Exportar los datos, corregir el perfil y borrar la cuenta todavía se hacen por correo.",
+          "En la web ya puedes: hacer pública o privada la licencia, retirar reglajes compartidos, retirar peticiones de idioma, desvincular PC y ver, descargar y borrar tus clips. Exportar los datos, corregir el perfil y borrar la cuenta todavía se hacen por correo.",
           "Puedes reclamar ante la autoridad de protección de datos: en España, la AEPD (www.aepd.es); en Portugal, la CNPD (www.cnpd.pt); en otro país de la Unión Europea, la de tu país; en Brasil, la ANPD (www.gov.br/anpd).",
         ],
       },

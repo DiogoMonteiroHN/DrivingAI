@@ -129,6 +129,7 @@ export const pt: TextosLegais = {
             "Convites: o teu código de convite e, se criaste conta pelo link de outro piloto, quem te convidou. O convite fica registado ao criares conta por esse link. Quem convida só vê quantos pilotos criaram conta pelo link dele, nunca quem (mas, se só o enviou a uma pessoa, pode deduzi-lo).",
             "Beta fechada (só se te inscreveres): os jogos que escolheste, o texto opcional da inscrição, a data do consentimento, a decisão (e até quando) e o feedback que enviares. Serve para escolher os pilotos da beta e melhorar o produto; a base legal é o teu consentimento. Só o Super Admin vê. Se fores recusado ou a beta terminar, a inscrição fica até saíres ou apagares a conta. Ao saíres da beta, a inscrição e o feedback são apagados. Guardamos também um registo de cada decisão (o teu nome público, a decisão e a data), para sabermos quem deu o acesso às funções pagas; apaga-se com a conta. Nunca usamos o teu feedback publicamente sem te pedirmos outra autorização. [A CONFIRMAR com o jurista: base legal e prazos da beta e do feedback.]",
             "Sessões enviadas pela app, se ligares a conta: jogo, pista, carro, tipo de sessão e condições; por volta, os tempos, os setores, se é válida, os microssetores e o traçado; um ficheiro por volta com a distância, o tempo, a velocidade, o acelerador, o travão, o volante e a mudança; medidas por curva; o setup do carro; e um resumo da sessão (quilómetros, incidentes, contactos, saídas de pista, acidentes, penalizações, voltas apagadas e número de adversários).",
+            "Clips dos melhores momentos (só se os ligares na app; estão desligados por omissão): vídeos curtos (cerca de 15 a 20 segundos, 720p, sem som) só da janela do jogo, gravados quando a telemetria deteta um bom momento (volta recorde, melhor curva), com o tipo de momento, a duração, o tamanho, a data e se é favorito. Nunca o ecrã inteiro, outras janelas nem o som. Ficam primeiro no teu PC; com a app ligada à conta, seguem depois da sessão para o teu espaço privado na cloud e saem do PC. Só tu os vês (nem os colegas de equipa); partilhar ainda não existe. [A CONFIRMAR com o jurista: base legal e informação sobre imagens de outros pilotos que apareçam no jogo.]",
             "Preferências do engenheiro (quando e como fala) e os PCs ligados à conta (país aproximado, versão da app e data).",
             "Debrief: as mensagens que escreves ao engenheiro, as respostas dele e as decisões combinadas.",
             "Pedidos de uma língua nova: a língua, o país e o comentário que deixares.",
@@ -180,6 +181,7 @@ export const pt: TextosLegais = {
         p: [
           [
             "Conta, sessões e debrief: enquanto a conta existir.",
+            "Clips: até os apagares ou apagares a conta. Quando o espaço do teu plano enche, deixamos de guardar clips novos e não apagamos nenhum sozinho. [A CONFIRMAR com o jurista: prazo máximo de conservação dos clips.]",
             "Relatórios de erro da app: 90 dias.",
             "Códigos de proteção contra abusos (IP e e-mail em hash): até 3 dias.",
             "O som das respostas do engenheiro fica guardado sem qualquer identificação tua, para não ser gerado duas vezes; não é apagado quando apagas a conta. [PRAZO A CONFIRMAR]",
@@ -191,7 +193,7 @@ export const pt: TextosLegais = {
         t: "6. Os teus direitos",
         p: [
           "Tens direito de acesso, retificação, apagamento, portabilidade (receber os teus dados num formato comum), limitação e oposição. Para qualquer um, escreve para {EMAIL_PRIVACIDADE}; respondemos no prazo de um mês.",
-          "No site já podes: tornar a licença pública ou privada, retirar setups partilhados, retirar pedidos de língua e desligar PCs. Exportar os dados, corrigir o perfil e apagar a conta ainda se fazem por e-mail.",
+          "No site já podes: tornar a licença pública ou privada, retirar setups partilhados, retirar pedidos de língua, desligar PCs e ver, descarregar e apagar os teus clips. Exportar os dados, corrigir o perfil e apagar a conta ainda se fazem por e-mail.",
           "Podes apresentar queixa à autoridade de proteção de dados: em Portugal, a CNPD (www.cnpd.pt); em Espanha, a AEPD (www.aepd.es); noutro país da União Europeia, a do teu país; no Brasil, a ANPD (www.gov.br/anpd), ao abrigo da LGPD.",
         ],
       },

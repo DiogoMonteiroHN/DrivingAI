@@ -305,6 +305,7 @@
     CLIPS_MOTIVOS.forEach(function (m) { $("clips-" + m).hidden = v.bloqueio !== m; });
     $("clips-so_leve").hidden = bloqueado || !v.so_leve;
     $("clips-cheia").hidden = !v.cheia;
+    $("clips-cloud_cheia").hidden = !v.cloud_cheia;
     $("clips-a_gravar").hidden = !v.a_gravar;
     var modelo = tOuNada("clips.guardados") || "Clips guardados neste PC: {n}";
     $("clips-guardados").textContent = modelo.split("{n}").join(String(v.guardados));

@@ -61,13 +61,14 @@
 | `clips.modo` | Qualidade | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
 | `clips.modo.normal` | Normal (720p) | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
 | `clips.modo.leve` | Leve (para PCs mais fracos) | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `clips.ajuda` | Grava só a janela do jogo (nunca o ecrã inteiro nem o som), em 720p, uns 15 segundos à volta de cada momento. Ficam neste PC e só tu os vês. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `clips.ajuda` | Grava só a janela do jogo (nunca o ecrã inteiro nem o som), em 720p, uns 15 segundos à volta de cada momento. Com a app ligada à tua conta, depois da sessão seguem para o teu espaço na cloud e saem do PC. Só tu os vês. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
 | `clips.nao.soWindows` | Os clips só existem no Windows. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
 | `clips.nao.semCodificador` | Esta placa gráfica não tem codificador de vídeo: os clips ficam desligados para não pesarem no jogo. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
 | `clips.nao.placa` | Ainda não sei se a placa gráfica tem codificador de vídeo: os clips ficam desligados até se confirmar. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
 | `clips.nao.disco` | Pouco espaço no disco (menos de 5 GB livres): os clips ficam desligados. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
 | `clips.soLeve` | Este PC é mais fraco: os clips gravam em modo leve (menos qualidade, só a volta recorde). | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
 | `clips.cheia` | A pasta dos clips está cheia (2 GB): apaga clips para guardar novos. Nada é apagado sozinho. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `clips.cloudCheia` | O teu espaço de clips na cloud está cheio: os clips novos ficam neste PC. Apaga clips no site para enviar mais. Nada é apagado sozinho. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
 | `clips.aGravar` | A gravar a janela do jogo. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
 | `clips.guardados` | Clips guardados neste PC: {n} | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
 | `clips.pasta` | Abrir a pasta dos clips | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
