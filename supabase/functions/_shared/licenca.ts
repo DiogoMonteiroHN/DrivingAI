@@ -100,7 +100,9 @@ export type Evento =
   | "incidente_causado"
   | "contacto"
   | "volta_apagada"
-  | "penalizacao";
+  | "penalizacao"
+  /** Um programa de treino (PLANO §6D) feito pela primeira vez: uma só vez por programa. */
+  | "programa_cumprido";
 
 /** Pontos por evento (proposta). Corridas limpas e treinos sobem; o resto desce.
  *  ⚠️ Antes de os usar: mínimos por corrida (distância, adversários) e limite diário, para
@@ -112,6 +114,10 @@ export const PONTOS: Record<Evento, number> = {
   contacto: -4,
   volta_apagada: -1,
   penalizacao: -6,
+  // Decisão do Claude (21/12/2026, o Diogo pode mudar): o mesmo que um treino cumprido, uma só
+  // vez por programa (9 programas = 27 no máximo). A base de dados guarda este valor quando dá
+  // os pontos (atribuir_pontos_programas, migração 20261220035000).
+  programa_cumprido: 3,
 };
 
 /** Soma dos pontos de uma lista de eventos (pode ser negativa: soma sessão a sessão dá o

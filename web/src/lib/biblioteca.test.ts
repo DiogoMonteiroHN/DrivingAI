@@ -1,18 +1,27 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { condicaoDaSessao, lerFiltros, lerIdSetup, lerNota, lerPartilha, lerTemperatura, linhasDoSetup, temperaturaDaSessao, textoDoSetup, tipoDaSessao } from "./biblioteca.ts";
+import { condicaoDaSessao, lerFiltros, lerNivel, lerIdSetup, lerNota, lerPartilha, lerTemperatura, linhasDoSetup, temperaturaDaSessao, textoDoSetup, tipoDaSessao } from "./biblioteca.ts";
 
 test("filtros do endereço", () => {
   assert.deepEqual(lerFiltros({ pista: "5", condicao: "seco", tipo: "corrida", ordem: "copias" }),
-    { pista: "pista:5", condicao: "seco", tipo: "corrida", ordem: "copias", tmin: null, tmax: null });
+    { pista: "pista:5", condicao: "seco", tipo: "corrida", ordem: "copias", tmin: null, tmax: null, meuNivel: false });
   assert.deepEqual(lerFiltros({ pista: "x", condicao: "neve", tipo: ["a"], ordem: "nada" }),
-    { pista: null, condicao: null, tipo: null, ordem: "tempo", tmin: null, tmax: null });
+    { pista: null, condicao: null, tipo: null, ordem: "tempo", tmin: null, tmax: null, meuNivel: false });
   assert.equal(lerFiltros({ pista: "1234" }).pista, null);
   const t = (q: Record<string, string>) => { const f = lerFiltros(q); return [f.tmin, f.tmax]; };
   assert.deepEqual(t({ tmin: "35", tmax: "45" }), [35, 45]);
   assert.deepEqual(t({ tmin: "45", tmax: "35" }), [35, 45], "trocado");
   assert.deepEqual(t({ tmin: "-5" }), [-5, null]);
   assert.deepEqual(t({ tmin: "71", tmax: "3.5" }), [null, null]);
+  assert.equal(lerFiltros({ nivel: "meu" }).meuNivel, true);
+  assert.equal(lerFiltros({ nivel: "elite" }).meuNivel, false, "só o próprio nível");
+  assert.equal(lerFiltros({ nivel: ["meu"] }).meuNivel, false);
+});
+
+test("nível da licença", () => {
+  assert.equal(lerNivel("internacional-c"), "internacional-c");
+  assert.equal(lerNivel("Elite"), null);
+  assert.equal(lerNivel(null), null);
 });
 
 test("linhas do setup", () => {
@@ -27,6 +36,9 @@ test("condição e tipo sugeridos pela sessão", () => {
   assert.equal(condicaoDaSessao({ inicio: "chuva-forte" }), "chuva-forte");
   assert.equal(condicaoDaSessao({ condicao: "chuva-fraca", inicio: "seco" }), "chuva-fraca");
   assert.equal(condicaoDaSessao({ inicio: "desconhecida" }), null);
+  // Igual a condicao_publica (SQL): vazia cai para o início, sem maiúsculas.
+  assert.equal(condicaoDaSessao({ condicao: "", inicio: "seco" }), "seco");
+  assert.equal(condicaoDaSessao({ condicao: "Chuva-Fraca" }), "chuva-fraca");
   assert.equal(condicaoDaSessao(null), null);
   assert.equal(condicaoDaSessao([1]), null);
   assert.equal(tipoDaSessao("qualificacao"), "qualificacao");

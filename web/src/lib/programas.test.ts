@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { grelhaMicrosetores } from "./microsetores.ts";
+import { PONTOS } from "../../../supabase/functions/_shared/licenca.ts";
+import { readFileSync } from "node:fs";
 import {
-  AVALIADOS, avaliar as avaliarCom, DA_BASE, estadoProgramas, type IdPrograma, lerProgramasDaBase, programasParaEngenheiro, proximoPrograma, type SessaoPrograma,
+  AVALIADOS, avaliar as avaliarCom, DA_BASE, PONTOS_PROGRAMA, PROGRAMAS, estadoProgramas, type IdPrograma, lerProgramasDaBase, programasParaEngenheiro, proximoPrograma, type SessaoPrograma,
   type VoltaPrograma,
 } from "./programas.ts";
 
@@ -193,4 +195,10 @@ test("programas medidos pela base de dados (travagem, setup A/B, chuva)", () => 
   // Com os 6 primeiros feitos, o próximo seria o setup A/B (travagem feita, chuva sem dados).
   const feitos = comBase.map((e) => (DA_BASE.includes(e.id) ? e : { ...e, avaliado: true, feito: { sessao: "x", pista: "p", jogo: "j", quando: "q", detalhe: { tipo: "voltas" as const, n: 3 } } }));
   assert.equal(proximoPrograma(feitos), "setupAB");
+});
+
+test("pontos dos programas: o texto do site diz o que o servidor dá, e a base de dados conhece os 9", () => {
+  assert.equal(PONTOS_PROGRAMA, PONTOS.programa_cumprido);
+  const sql = readFileSync(new URL("../../../supabase/migrations/20261220035000_pontos_programas.sql", import.meta.url), "utf8");
+  for (const p of PROGRAMAS) assert.ok(sql.includes(`'${p}'`), p);
 });

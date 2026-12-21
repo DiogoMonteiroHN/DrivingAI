@@ -36,6 +36,11 @@ export const AVALIADOS: readonly IdPrograma[] = SUGERIDOS;
 /** Os que a base de dados mede (os critérios estão na migração 20261220031000). */
 export const DA_BASE: readonly IdPrograma[] = ["travagem", "setupAB", "chuva"];
 
+/** Pontos que cada programa dá à licença, uma só vez por piloto. Quem os dá é o servidor
+ *  (PONTOS.programa_cumprido em supabase/functions/_shared/licenca.ts; o teste confere que
+ *  são iguais). Aqui só serve para o texto da página. */
+export const PONTOS_PROGRAMA = 3;
+
 /** Critérios (os mesmos que se mostram ao piloto). */
 export const CRITERIOS = {
   reconhecimento: { voltas: 3 },
