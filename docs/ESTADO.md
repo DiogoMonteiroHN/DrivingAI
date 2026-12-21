@@ -131,7 +131,7 @@ Plano em três partes, cada uma no seu PR (só frases já gravadas nas 4 língua
   - EN-GB 662/670 gravadas (8 por repetir); ES-ES 250/670; PT-BR com catálogo pronto, por gravar.
   - Glossário de corrida por país em `docs/localizacao/glossario-corrida.md`.
   - Textos da app (Windows) por língua: com a outra conta. O site já está nas 4 línguas (esta conta).
-  - Falta pôr a biblioteca no instalador (quando as línguas estiverem prontas).
+  - As 4 bibliotecas (só `manifest.json` e `.ogg`) vão no instalador desde o #276 (21/12), em `voice/<língua>/` ao lado do `LapsMate.exe`. O job `app` do CI falha se faltar uma língua ou um som (`scripts/verificar-voz-instalador.py`). O instalador passa de ~4 MB para ~31 MB. O `manifest.json` leva também os custos e os ids dos pedidos ao fornecedor de voz (já públicos no repositório). Falta confirmar no PC que a pasta fica ao lado do exe e que a voz ES/EN fala em pista.
 - **Voz gerada na hora:** ElevenLabs através do nosso servidor (chave só no servidor; PLANO §4.32); a voz do Windows fica de reserva sem internet.
 - **Notas para depois:** biblioteca da comunidade — limite de setups por utilizador e links de download curtos; licença parte 2 — resumos validados no servidor; e-mail "novo PC ligado" quando houver serviço de e-mail; TLS da app com ring (rever quando tiver algoritmos pós-quânticos).
 - Sessões noutras frentes: vídeo e teaser de lançamento (`marketing/…`, `diogomonteiro/friendly-fermi-x2m4ka`) e línguas/vozes (`passo/voz-biblioteca`). Não mexer nesses branches.
@@ -169,7 +169,7 @@ Plano em três partes, cada uma no seu PR (só frases já gravadas nas 4 língua
   - Textos novos da verificação do PC em `docs/localizacao/textos-app.md`, em PT-PT, "por traduzir" (Conta B).
 - **5.2 ACC — no `main` (#243; número da migração corrigido no #270).** Crate `agent/crates/telemetry-acc`: lê as três páginas da memória partilhada oficial da Kunos e traduz para os mesmos pacotes do F1, como o iRacing.
   - **Há mapa da pista**, porque o ACC dá a posição do carro.
-  - **Migração por aplicar em produção:** `supabase/migrations/20261220017100_jogo_acc.sql`. Só junta `acc` à lista de jogos aceites em `sessions`, `public_setups` e `desafios_semanais`.
+  - **Migrações:** `20261220017100_jogo_acc.sql` aplicada em produção pela sessão coordenadora (21/12). **Por aplicar:** `20261220017300_campeonatos_acc.sql` (#280), que junta `acc` também aos campeonatos. Mesmo assim o Super Admin só cria campeonatos de F1 25 (`web/src/lib/campeonatos.ts:90`): abrir a outros jogos é decisão de produto. Só junta `acc` à lista de jogos aceites em `sessions`, `public_setups` e `desafios_semanais`.
     - Sem ela, as voltas do ACC são recusadas pela base de dados ao chegar à cloud.
     - Não a apliquei: mexe em produção e não foi pedido explicitamente.
   - **Decisões conservadoras registadas aqui:**

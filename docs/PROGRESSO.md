@@ -24,7 +24,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Em curso
 
-- 🔄 **Voz masculina PT-PT (velocidade e volume)** (85%) — Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; toca o som na app; lê Ogg/Opus. Biblioteca PT-PT completa e ativa no main (670/670, #32). PT-BR, ES-ES e EN-GB também completas (670/670 cada, passos 6.3–6.5). Falta: pôr a biblioteca no instalador; testar no teu PC Voz ES-ES e EN-GB em pista só com frases gravadas (#206).
+- 🔄 **Voz masculina PT-PT (velocidade e volume)** (85%) — Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; toca o som na app; lê Ogg/Opus. Biblioteca PT-PT completa e ativa no main (670/670, #32). PT-BR, ES-ES e EN-GB também completas (670/670 cada, passos 6.3–6.5). As 4 bibliotecas vão no instalador (#276; o CI falha se faltar uma: 1231 frases por língua, instalador de 31 MB). Falta: testar no teu PC (voz ES-ES e EN-GB em pista só com frases gravadas, #206).
 - 🔄 **Botão do volante para falar** (60%) — Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC
 - 🔄 **App Tauri mínima** (80%) — Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo; Reportar problema; CPU/RAM do LapsMate, média de 5 min) + bandeja; fechar esconde; uma só cópia aberta; conta LapsMate (ligar com um código); instalador NSIS no GitHub Actions já ligado à cloud de produção (#109). Falta: atualizações a sério (servidor e chave de assinatura); instalar e testar no teu PC
 - 🔄 **Medição de CPU; GPU e FPS** (50%) — Orçamento no CI do Windows: sessão simulada pelo agente inteiro ≈ 0,07 % de CPU a 600 pacotes/s (orçamento 1 %), custo do ecrã ao vivo não cresce com as voltas; medidor do próprio processo (CPU e RAM; orçamento 100 MB). a app mostra "LapsMate agora: CPU · MB" e avisa se passar do orçamento. Falta: medir FPS e placa gráfica com o jogo no teu PC
@@ -86,7 +86,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | ✅ | 4 | Voltas; microsetores; volta ideal | 100 |  |
 | ✅ | 5 | Motor de regras (travagem; velocidade mínima; aceleração) | 100 | Inclui treinador ao vivo e referência por condição (seco/chuva) |
 | ✅ | 6 | Árbitro de mensagens (uma só voz) | 100 |  |
-| 🔄 | 7 | Voz masculina PT-PT (velocidade e volume) | 85 | Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; toca o som na app; lê Ogg/Opus. Biblioteca PT-PT completa e ativa no main (670/670, #32). PT-BR, ES-ES e EN-GB também completas (670/670 cada, passos 6.3–6.5). Falta: pôr a biblioteca no instalador; testar no teu PC Voz ES-ES e EN-GB em pista só com frases gravadas (#206). |
+| 🔄 | 7 | Voz masculina PT-PT (velocidade e volume) | 85 | Frases do engenheiro → pedaços gravados; junta com pausas; velocidade 0,8–1,5× e volume; toca o som na app; lê Ogg/Opus. Biblioteca PT-PT completa e ativa no main (670/670, #32). PT-BR, ES-ES e EN-GB também completas (670/670 cada, passos 6.3–6.5). As 4 bibliotecas vão no instalador (#276; o CI falha se faltar uma: 1231 frases por língua, instalador de 31 MB). Falta: testar no teu PC (voz ES-ES e EN-GB em pista só com frases gravadas, #206). |
 | 🔄 | 8 | Botão do volante para falar | 60 | Botão lido (UDP Action); engenheiro cala-se e repete (testado com sessões simuladas); falta gravar a pergunta no microfone e responder (com o passo 7) e testar no teu PC |
 | ✅ | 9 | Ecrã ao vivo no localhost (sem GPU) | 100 | No main (#13); falta só o teste no PC com o jogo real (decidido para o fim) |
 | 🔄 | 10 | App Tauri mínima | 80 | Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo; Reportar problema; CPU/RAM do LapsMate, média de 5 min) + bandeja; fechar esconde; uma só cópia aberta; conta LapsMate (ligar com um código); instalador NSIS no GitHub Actions já ligado à cloud de produção (#109). Falta: atualizações a sério (servidor e chave de assinatura); instalar e testar no teu PC |
@@ -165,6 +165,17 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-21 · [#276](https://github.com/DiogoMonteiroHN/DrivingAI/pull/276) — 1.7: as 4 bibliotecas de voz vão no instalador
+- 2026-12-21 · [#281](https://github.com/DiogoMonteiroHN/DrivingAI/pull/281) — Rever textos novos: plano, equipa, beta e mapa (30 acertos; faturação a bater com o código)
+- 2026-12-21 · [#280](https://github.com/DiogoMonteiroHN/DrivingAI/pull/280) — 5.2 (seguimento): campeonatos também aceitam 'acc' (migração 20261220017300)
+- 2026-12-21 · [#266](https://github.com/DiogoMonteiroHN/DrivingAI/pull/266) — 3.5 parte 2: spotter (carros ao lado, parado/lento, bandeiras)
+- 2026-12-21 · [#279](https://github.com/DiogoMonteiroHN/DrivingAI/pull/279) — Textos da app: ecrã ao vivo da equipa virtual (3.5) e verificação do ACC (5.2) nas 4 línguas
+- 2026-12-21 · [#265](https://github.com/DiogoMonteiroHN/DrivingAI/pull/265) — 3.12 em pista, parte 1: frase do duelo com pedaços gravados
+- 2026-12-21 · [#274](https://github.com/DiogoMonteiroHN/DrivingAI/pull/274) — ESTADO 6.7: funções voz e registo publicadas
+- 2026-12-21 · [#275](https://github.com/DiogoMonteiroHN/DrivingAI/pull/275) — EM-CURSO: Conta A marca 1.7 (voz no instalador)
+- 2026-12-21 · [#254](https://github.com/DiogoMonteiroHN/DrivingAI/pull/254) — 3.5 parte 1: equipa virtual — quem observa o quê, painel "Ver equipa"
+- 2026-12-21 · [#272](https://github.com/DiogoMonteiroHN/DrivingAI/pull/272) — Fim do 5.2: ESTADO, EM-CURSO e progresso
+- 2026-12-21 · [#273](https://github.com/DiogoMonteiroHN/DrivingAI/pull/273) — 2.8: setups partilhados conferidos pelas regras do jogo
 - 2026-12-21 · [#270](https://github.com/DiogoMonteiroHN/DrivingAI/pull/270) — Migração do ACC passa a 20261220017100 (o 17000 já está no ramo passo/2.8-setups-regras)
 - 2026-12-21 · [#271](https://github.com/DiogoMonteiroHN/DrivingAI/pull/271) — ESTADO/EM-CURSO: 4.7 e lugar pago no main e em produção; Conta A marca 4.2
 - 2026-12-21 · [#264](https://github.com/DiogoMonteiroHN/DrivingAI/pull/264) — 4.7: beta fechada
@@ -194,14 +205,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#245](https://github.com/DiogoMonteiroHN/DrivingAI/pull/245) — Textos da app: verificação do iRacing (5.1) em pt-BR, es-ES e en-GB
 - 2026-12-20 · [#244](https://github.com/DiogoMonteiroHN/DrivingAI/pull/244) — ESTADO/EM-CURSO: 4.1 no main, migração e funções dos pagamentos no ar
 - 2026-12-20 · [#232](https://github.com/DiogoMonteiroHN/DrivingAI/pull/232) — 3.12: duelo com um colega de equipa, curva a curva (site)
-- 2026-12-20 · [#242](https://github.com/DiogoMonteiroHN/DrivingAI/pull/242) — Fim do 5.1: ESTADO, EM-CURSO e progresso
-- 2026-12-20 · [#229](https://github.com/DiogoMonteiroHN/DrivingAI/pull/229) — 5.1 iRacing: telemetria pela memória partilhada do SDK
-- 2026-12-20 · [#237](https://github.com/DiogoMonteiroHN/DrivingAI/pull/237) — ESTADO, EM-CURSO e progresso: 4.9 no main, 4.8 e 4.10 em PR
-- 2026-12-20 · [#241](https://github.com/DiogoMonteiroHN/DrivingAI/pull/241) — ESTADO: duelo, pedais e estilo (decisões e o que falta)
-- 2026-12-20 · [#224](https://github.com/DiogoMonteiroHN/DrivingAI/pull/224) — EM-CURSO: Conta A marca 3.12 (a seguir 3.14 e 3.6)
-- 2026-12-20 · [#227](https://github.com/DiogoMonteiroHN/DrivingAI/pull/227) — 4.1: pagamentos com o Stripe (só modo de teste)
-- 2026-12-20 · [#236](https://github.com/DiogoMonteiroHN/DrivingAI/pull/236) — 4.10: avaliação após 30 dias (testemunhos verdadeiros)
-- 2026-12-20 · [#235](https://github.com/DiogoMonteiroHN/DrivingAI/pull/235) — 4.8: campeonatos por país e entre países
-- 2026-12-20 · [#234](https://github.com/DiogoMonteiroHN/DrivingAI/pull/234) — EM-CURSO: Conta A marca 5.2 ACC
-- 2026-12-20 · [#233](https://github.com/DiogoMonteiroHN/DrivingAI/pull/233) — ESTADO: publicar a função setup-engenheiro (3.2) quando os pagamentos estiverem ativos
-- 2026-12-20 · [#231](https://github.com/DiogoMonteiroHN/DrivingAI/pull/231) — Progresso: 3.2 engenheiro de setup (#226, #230); tira o 3.2 do EM-CURSO
