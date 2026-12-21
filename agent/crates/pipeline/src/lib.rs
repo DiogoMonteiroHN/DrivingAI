@@ -134,7 +134,8 @@ pub struct Pipeline {
     cortar_conversa: bool,
     /// Último setup do carro do piloto (pacote Car Setups).
     setup: Option<drivingai_telemetry_f1::CarSetup>,
-    /// Desgaste por volta de cada composto em cada pista, medido nos treinos (3.13): fica
+    /// Desgaste por volta de cada composto em cada pista e consumo de combustível por volta,
+    /// medidos nos treinos e na qualificação (3.13): fica
     /// enquanto a app está aberta (um fim de semana inteiro), não muda com a sessão.
     desgaste: drivingai_engineer::WearLearner,
     /// Estado e danos do carro do piloto (pacotes 7 e 10 do F1 25), os mais recentes, com o
@@ -159,9 +160,10 @@ pub struct Pipeline {
 /// Abaixo disto (km/h) o carro está parado (briefings, plano de corrida).
 const PARADO_KMH: u16 = 5;
 
-/// Quanto o plano de corrida espera pelo estado e pelos danos do carro (pacotes 7 e 10; os
-/// danos chegam só 2 vezes por segundo). Sem eles, diz-se sem pneus nem combustível.
-const CAR_STATE_WAIT_MS: u64 = 2_000;
+/// Quanto o plano de corrida espera pelo estado e pelos danos do carro (pacotes 7 e 10; a
+/// especificação dá aos danos 10 por segundo num sítio e 2 por segundo noutro). Sem eles,
+/// diz-se sem pneus nem combustível. Curto, para os semáforos não chegarem a meio da espera.
+const CAR_STATE_WAIT_MS: u64 = 1_000;
 
 /// Distância (m) na volta seguinte a partir da qual a volta fechada já não volta atrás
 /// (os flashbacks do jogo só recuam alguns segundos).
@@ -933,6 +935,8 @@ impl Pipeline {
             || !self.volta_jogo.is_some_and(|l| l <= 1)
             || now_ms < self.speaking_until_ms
         {
+            // A espera recomeça quando voltar a estar parado na grelha com a voz calada.
+            self.plano_espera_desde = None;
             return;
         }
         if self.plano_info.is_none() {
@@ -957,11 +961,17 @@ impl Pipeline {
         }
     }
 
-    /// Fim de uma volta do F1 25: o desgaste dos pneus nessa volta ensina o ritmo de desgaste
-    /// do composto nesta pista (para o plano de corrida). Só voltas sem boxes e sem
-    /// flashbacks; sem estado ou danos do carro desta sessão, nada.
+    /// Fim de uma volta do F1 25 em treinos ou qualificação: o desgaste dos pneus e o
+    /// combustível gasto nessa volta ensinam o ritmo de desgaste do composto e o consumo
+    /// nesta pista (para o plano de corrida, que diz "nos treinos"). Só voltas sem boxes e
+    /// sem flashbacks; sem estado ou danos do carro desta sessão, nada.
     fn learn_wear(&mut self, lap: &drivingai_core::Lap) {
-        if self.source.game != Game::F1_25 {
+        if self.source.game != Game::F1_25
+            || !matches!(
+                self.session_kind,
+                SessionKind::Practice | SessionKind::Qualifying
+            )
+        {
             return;
         }
         let (Some(track), Some(st), Some(dmg)) =
@@ -974,20 +984,25 @@ impl Pipeline {
             compound: st.visual_tyre_compound,
             age_laps: st.tyres_age_laps,
             wear: dmg.tyres_wear,
+            fuel_kg: st.fuel_in_tank,
             clean_lap: !lap.pit && lap.flashbacks == 0,
         };
         self.desgaste.on_lap(sample);
     }
 
     /// Completa o plano com os pneus da grelha, o desgaste medido nos treinos com esse
-    /// composto nesta pista e a margem de combustível do MFD (pacotes 7 e 10 desta sessão).
+    /// composto nesta pista e a margem de combustível: o depósito na grelha a dividir pelo
+    /// consumo por volta dos treinos nesta pista, menos as voltas da corrida (pacotes 7 e 10
+    /// desta sessão). O valor do MFD não se usa: não está confirmado o que é.
     fn fill_tyres_and_fuel(&self, info: &mut drivingai_engineer::RaceInfo) {
         let Some(st) = self.car_status() else {
             return;
         };
-        // Depósito e capacidade a 0: o jogo não deu o combustível (telemetria restrita).
-        if st.fuel_capacity > 0.0 {
-            info.fuel_margin_laps = Some(st.fuel_remaining_laps);
+        if let Some(kg) = self.track_id.and_then(|t| self.desgaste.fuel_rate(t))
+            && st.fuel_in_tank.is_finite()
+            && st.fuel_in_tank > 0.0
+        {
+            info.fuel_margin_laps = Some(st.fuel_in_tank / kg - f32::from(info.total_laps));
         }
         // Um valor que não é número entre 0 e 100 estraga a medida: sem desgaste na grelha.
         let wear_pct = self

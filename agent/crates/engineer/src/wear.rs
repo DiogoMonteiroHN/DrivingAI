@@ -1,8 +1,10 @@
-//! Desgaste dos pneus medido nos treinos (passo 3.13, PLANO §4.24): quanto gasta cada
-//! composto por volta nesta pista, para o plano de corrida dizer até onde chegam os pneus.
+//! Desgaste dos pneus e consumo de combustível medidos nos treinos (passo 3.13, PLANO §4.24):
+//! quanto gasta cada composto por volta nesta pista, e quanto combustível se gasta por volta,
+//! para o plano de corrida dizer até onde chegam os pneus e se o combustível chega.
 //!
 //! Só com o que o jogo publica: o desgaste de cada pneu (pacote de danos, % de 0 a 100), o
-//! composto visual e a idade do jogo de pneus (pacote de estado do carro). Guarda-se só em
+//! composto visual, a idade do jogo de pneus e o combustível no depósito (pacote de estado do
+//! carro). Quem chama só passa voltas de treinos e qualificação. Guarda-se só em
 //! memória, enquanto a app está aberta: um fim de semana (treinos → qualificação → corrida)
 //! feito na mesma execução da app. Nada de valores inventados: sem voltas medidas, nada se diz.
 
@@ -14,6 +16,12 @@ pub const MIN_WEAR_LAPS: usize = 3;
 /// Desgaste por volta abaixo do qual não vale a pena falar (pneus quase não gastam, ou o
 /// desgaste está desligado nas definições da sessão).
 pub const MIN_WEAR_PER_LAP: f32 = 0.1;
+
+/// Consumo por volta (kg) abaixo do qual não se fala (o combustível não está a gastar-se).
+pub const MIN_FUEL_PER_LAP: f32 = 0.1;
+
+/// Consumo por volta (kg) acima do qual a medida é de certeza estragada.
+const MAX_FUEL_PER_LAP: f32 = 10.0;
 
 /// Desgaste por volta acima do qual a medida é de certeza estragada (um furo, um despiste,
 /// um flashback a meio): não entra na conta.
@@ -40,6 +48,8 @@ pub struct TyreSample {
     pub age_laps: u8,
     /// Desgaste dos 4 pneus (%, ordem do jogo: TE, TD, FE, FD).
     pub wear: [f32; 4],
+    /// Combustível no depósito (kg, `m_fuelInTank`).
+    pub fuel_kg: f32,
     /// A volta que acabou foi feita toda em pista (nem entrada nem saída das boxes).
     pub clean_lap: bool,
 }
@@ -63,6 +73,7 @@ impl TyreSample {
 pub struct WearLearner {
     last: Option<TyreSample>,
     deltas: HashMap<(i8, u8), Vec<f32>>,
+    fuel: HashMap<i8, Vec<f32>>,
 }
 
 impl WearLearner {
@@ -73,19 +84,27 @@ impl WearLearner {
     /// Fim de uma volta. Conta a diferença face à volta anterior só se é o mesmo jogo de
     /// pneus (mesma pista e composto, idade +1), a volta foi toda em pista e o desgaste subiu
     /// um valor plausível. Pneus novos, flashbacks e voltas das boxes recomeçam a medida.
+    /// O combustível conta nas mesmas condições (a idade +1 garante que é a volta seguinte,
+    /// e não a mesma volta refeita depois de um flashback) e se baixou um valor plausível.
     pub fn on_lap(&mut self, s: TyreSample) {
-        let prev = self.last.replace(s);
-        let (Some(p), Some(agora)) = (prev, s.worst()) else {
-            return;
-        };
-        let Some(antes) = p.worst() else {
+        let Some(p) = self.last.replace(s) else {
             return;
         };
         let mesmo_jogo = p.track == s.track
             && p.compound == s.compound
             && s.age_laps == p.age_laps.saturating_add(1);
+        if !mesmo_jogo || !s.clean_lap {
+            return;
+        }
+        let gasto = p.fuel_kg - s.fuel_kg;
+        if gasto.is_finite() && gasto > 0.0 && gasto <= MAX_FUEL_PER_LAP {
+            self.fuel.entry(s.track).or_default().push(gasto);
+        }
+        let (Some(antes), Some(agora)) = (p.worst(), s.worst()) else {
+            return;
+        };
         let delta = agora - antes;
-        if mesmo_jogo && s.clean_lap && (0.0..=MAX_WEAR_PER_LAP).contains(&delta) {
+        if (0.0..=MAX_WEAR_PER_LAP).contains(&delta) {
             self.deltas
                 .entry((s.track, s.compound))
                 .or_default()
@@ -102,23 +121,33 @@ impl WearLearner {
     /// voltas suficientes e o pneu gastar de facto.
     pub fn rate(&self, track: i8, compound: u8) -> Option<WearRate> {
         let d = self.deltas.get(&(track, compound))?;
-        if d.len() < MIN_WEAR_LAPS {
-            return None;
-        }
-        let mut v = d.clone();
-        v.sort_unstable_by(f32::total_cmp);
-        let m = v.len() / 2;
-        let med = if v.len() % 2 == 0 {
-            (v[m - 1] + v[m]) / 2.0
-        } else {
-            v[m]
-        };
+        let med = median(d)?;
         (med >= MIN_WEAR_PER_LAP).then_some(WearRate {
             compound,
             pct_per_lap: med,
-            laps: v.len(),
+            laps: d.len(),
         })
     }
+
+    /// Combustível gasto por volta nesta pista (kg, mediana), com voltas suficientes.
+    pub fn fuel_rate(&self, track: i8) -> Option<f32> {
+        median(self.fuel.get(&track)?).filter(|&m| m >= MIN_FUEL_PER_LAP)
+    }
+}
+
+/// Mediana, com pelo menos [`MIN_WEAR_LAPS`] valores.
+fn median(d: &[f32]) -> Option<f32> {
+    if d.len() < MIN_WEAR_LAPS {
+        return None;
+    }
+    let mut v = d.to_vec();
+    v.sort_unstable_by(f32::total_cmp);
+    let m = v.len() / 2;
+    Some(if v.len().is_multiple_of(2) {
+        (v[m - 1] + v[m]) / 2.0
+    } else {
+        v[m]
+    })
 }
 
 #[cfg(test)]
@@ -131,8 +160,36 @@ mod tests {
             compound: 17,
             age_laps: age,
             wear: [w, w - 0.5, w - 1.0, w - 0.2],
+            // 1,6 kg por volta.
+            fuel_kg: 100.0 - 1.6 * f32::from(age),
             clean_lap: true,
         }
+    }
+
+    #[test]
+    fn fuel_per_lap_on_the_same_track() {
+        let mut l = WearLearner::new();
+        for age in 1..=3 {
+            l.on_lap(s(age, 2.0 * f32::from(age)));
+        }
+        assert_eq!(l.fuel_rate(10), None, "só 2 voltas");
+        l.on_lap(s(4, 8.0));
+        assert!((l.fuel_rate(10).unwrap() - 1.6).abs() < 1e-4);
+        assert_eq!(l.fuel_rate(11), None);
+        // Flashback (a mesma volta refeita): não conta, nem com o combustível a subir.
+        let mut l = WearLearner::new();
+        for age in [1, 1, 2, 2, 3, 3] {
+            l.on_lap(s(age, 1.0));
+        }
+        assert!(l.fuel.get(&10).is_none_or(|v| v.len() == 2), "{:?}", l.fuel);
+        // Sem consumo (contrarrelógio): nada.
+        let mut l = WearLearner::new();
+        for age in 1..=6 {
+            let mut x = s(age, 1.0);
+            x.fuel_kg = 50.0;
+            l.on_lap(x);
+        }
+        assert_eq!(l.fuel_rate(10), None);
     }
 
     #[test]
