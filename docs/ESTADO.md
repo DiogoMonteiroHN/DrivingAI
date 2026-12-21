@@ -83,6 +83,25 @@ Plano em três partes, cada uma no seu PR (só frases já gravadas nas 4 língua
 2. **Spotter** (`passo/3.5-spotter`): carros ao lado / três lado a lado / livre pelas posições dos carros no pacote de movimento do jogo; carro parado ou lento à frente; bandeiras amarelas por setor (zonas de comissários do pacote de sessão), vermelha e xadrez (eventos). Só frases `spot.*` e `flag.*` já gravadas.
 3. **O resto** (`passo/3.5-resto`): diretor desportivo (avisos de limites de pista e penalizações do jogo) e o que couber dos outros especialistas com frases já gravadas; secção "A tua equipa" na página da sessão, se houver dados para isso.
 
+## Registo de línguas (6.7, Conta A, 20/12; decisões do Claude, o Diogo pode mudar)
+- **PR #260** (a juntar pela coordenadora; migração `20261220013000_linguas.sql` a aplicar depois do merge e, a seguir, republicar as funções `registo` e `voz`). Tabela `public.linguas` (código, caminho do site, nome, estado `em-preparacao`/`beta`/`ativa`), com pt-PT, pt-BR, es-ES e en-GB ativas. Super Admin → Línguas (`/pt/admin/linguas`): juntar uma língua (começa em preparação) e mudar o estado.
+- **Regras da base de dados:** `profiles.lingua` e `voz_config.lingua` deixam a lista fixa e passam a chave estrangeira para `linguas`; um trigger impede escolher uma língua em preparação no registo e ao mudar o perfil, e impede pedir uma em beta/ativa. Os dados existentes não mudaram (testes em `supabase/tests/500_linguas.sql`).
+- **Site:** a lista técnica está só em `web/src/i18n/linguas.ts` (caminho, código, nome, estado, fuso, separador decimal); `config.ts`, `debrief.ts`, `voz-admin.ts`, `linguas-pedidas.ts` e os dicionários leem daí. O estilo do engenheiro do debrief e a frase da amostra da voz ficam em `debrief.ts` e `voz-admin.ts` (o ficheiro do registo vai para o browser); sem eles uma língua nova não compila. O teste `web/src/lib/linguas.test.ts` confirma que é igual às linhas da migração e que cada língua tem dicionário com as mesmas chaves e páginas legais. O seletor, o hreflang, o registo e os pedidos seguem o estado da base de dados (lido no máximo a cada 60 s; sem resposta, vale o do ficheiro).
+- **Funções:** `registo` valida a língua na base de dados (`lingua_disponivel`; sem língua no pedido, a do país em `countries`, ou en-GB); `voz` aceita as línguas em beta/ativas que `config_voz_servidor()` devolve e lê as vozes de reserva de `ELEVENLABS_VOZ_<XX>_<YY>`. **Têm de ser publicadas de novo** depois da migração.
+- **Decisões:**
+  - sem língua no pedido, o registo usa a língua do país em `countries` (hoje igual ao de antes em todos os países abertos; Angola e Moçambique passariam a pt-PT e a Argentina a es-ES quando abrirem, em vez de en-GB);
+  - uma língua em preparação ainda se pode pedir (conta como voto) e já pode ter voz configurada;
+  - quem já tem uma língua que volta a "em preparação" fica com ela (nada se muda nos dados); só não a pode escolher de novo;
+  - o endereço `/<caminho>` de uma língua em preparação continua a abrir (para a preparar), mas não aparece no seletor nem no hreflang, e o browser só a escolhe automaticamente pelo estado do ficheiro: a escolha pelo Accept-Language (`src/proxy.ts`) não lê a tabela, por isso mudar o estado só na tabela não a muda;
+  - as páginas legais continuam importadas uma a uma em `web/src/legal/index.ts`: uma língua sem termos não compila.
+- **Língua nova no site, o que ainda é preciso:** a entrada em `linguas.ts`, o dicionário, as páginas legais com uma linha em `legal/index.ts`, o estilo em `debrief.ts` e a frase em `voz-admin.ts`.
+- **Ainda com as 4 línguas escritas à mão (fora deste passo):**
+  - `agent/` (área do 5.1/5.2 e do instalador): `agent/app/src/main.rs` (`LINGUAS`, `lingua_da_voz`), `agent/app/ui/app.js`, `agent/crates/cloud/src/voz.rs` — a app devia ler a lista de `agent/voice/locales.yaml`;
+  - `supabase/functions/pagamentos/handler.ts` (aceita só `pt/br/es/en`: uma 5.ª língua em beta dá 400 no checkout e no portal; zona de faturação, por isso fica para um passo próprio), `supabase/functions/setup-engenheiro/handler.ts` (uma 5.ª dá 400 no setup com IA) e `supabase/functions/_shared/stripe.ts` (língua do checkout; outra cai em "auto", não parte);
+  - `countries.lingua` (`20261220000200_paises.sql`): a língua de cada país é um dado, não uma regra; não tem chave estrangeira para `linguas`;
+  - `scripts/textos-app.py` e `scripts/voz/numeros.py` (Conta B).
+- **Por verificar:** a página Super Admin → Línguas no browser (precisa de Super Admin com 2FA); as funções `registo` e `voz` publicadas (sem `deno check` nesta sessão).
+
 ## Feito (no `main`)
 1. Passo 1 — esqueleto e verificações em Windows (#1)
 2. Passo 2 — leitura da telemetria UDP do F1 25 / 2026 Season Pack (#2)
