@@ -1251,4 +1251,7 @@ frases:
   - {id: programa.qualificacao, tipo: fim, texto: "Today's programme: qualifying lap. Your best lap within three tenths of your ideal lap."}
   - {id: programa.simulacao, tipo: fim, texto: "Today's programme: race simulation. Ten laps in a row, at least eight valid."}
   - {id: programa.pneus, tipo: fim, texto: "Today's programme: tyre and fuel management. Five valid laps in a row using less than the others, without losing more than a second a lap."}
+  - {id: programa.travagem, tipo: fim, texto: "Today's programme: braking calibration. Pick a corner and brake a little later each lap: five valid laps in a row, at least ten metres later by the end."}
+  - {id: programa.setup_ab, tipo: fim, texto: "Today's programme: setup test. Three valid laps on your setup; then change just one thing, for example one click of front wing, and do three more."}
+  - {id: programa.chuva, tipo: fim, texto: "Today's programme: wet-weather practice. Pick a wet session and do five valid laps in a row on inters or full wets."}
   - {id: programa.feitos, tipo: fim, texto: "You've done every training programme. Today is free practice."}

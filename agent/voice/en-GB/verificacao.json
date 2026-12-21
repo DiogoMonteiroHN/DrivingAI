@@ -9,8 +9,8 @@
   }
  },
  "ultima_parcial": {
-  "ids": "target.today,target.beaten",
-  "verificados": 2,
+  "ids": "programa.travagem,programa.setup_ab,programa.chuva",
+  "verificados": 3,
   "modelo_whisper": "large-v3"
  }
 }
