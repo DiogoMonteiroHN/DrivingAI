@@ -753,7 +753,7 @@
     },
     "campeonatos": {
       "titulo": "Championships",
-      "texto": "National and international championships: several rounds, each at one track, with points for your best lap. Join a championship for your country and drive with the app linked to your account.",
+      "texto": "National, international and regional championships: several rounds, each at one track, with points for your best lap. Join a championship for your country or your region and drive with the app linked to your account.",
       "erro": "We couldn't show the championships. Please try again.",
       "nenhum": "There are no championships yet. When there are, they'll appear here.",
       "naoExiste": "That championship doesn't exist.",
@@ -767,6 +767,7 @@
       "estasDentro": "You're in this championship.",
       "regras": "Rules",
       "paises": "Countries",
+      "regiao": "Region",
       "carro": "Car",
       "nivel": "Licence",
       "todosNiveis": "All levels",
@@ -776,6 +777,9 @@
       "selecaoTexto": "In each round, the {n} best drivers from each country count.",
       "entrar": "Join the championship",
       "entrarTexto": "When you join, your public name, your country, your points and your times in each round appear in the standings, which only people with an account can see. Your country is the one in your current address and stays the same until the championship ends: if you change your address to another country, you stop scoring. You can leave whenever you like; if you come back, you come back with the same country.",
+      "entrarTextoRegiao": "When you join, your public name, your country, your points and your times in each round appear in the standings, which only people with an account can see. As this is a regional championship, anyone who sees it will know your address is in this region (never the address itself). Your region is the one in your address now and stays until the end of the championship: if you change your address to another region, you stop scoring points. You can leave whenever you like; if you come back, you come back with the same region.",
+      "tuaRegiao": "The region in your address: {regiao}.",
+      "regiaoNaoReconhecida": "The region in your address is empty or doesn't match the list of districts, provinces and states, so you can't join regional championships. For now there's only a list for Portugal, Spain and Brazil.",
       "sair": "Leave the championship",
       "sairTexto": "If you leave, you no longer appear in the standings. Your laps stay in your account.",
       "erroEntrar": "We couldn't add you to the championship. Please try again.",
@@ -784,6 +788,7 @@
         "ok": "",
         "fechado": "This championship is no longer accepting drivers.",
         "pais": "Only drivers with an address in one of this championship's countries can join. If you joined and left, you can only come back with your address in the same country.",
+        "regiao": "Only drivers with an address in this region can join (the district, province or state in the address must match the list). Anyone who joined and left can only come back with an address in the same region.",
         "nivel": "This championship is for a different licence level.",
         "perfil": "Please finish signing up first.",
         "semRondas": "Entries open once the calendar is announced."
@@ -807,9 +812,12 @@
       "pilotosN": "{n} drivers",
       "pilotosUm": "1 driver",
       "nota": "In each round, each driver's best lap counts: valid in the game, with the official time, sent by the app with the telemetry file, from sessions started during the round (or the day before) at this track, with this car and in these conditions, and received within the round (times in UTC). Times below the round minimum are left out. Each round closes shortly after it ends and its result no longer changes. Tie-break in a round: whoever sent the time first; overall: most wins, then whoever joined first. National teams on the same points share the position.",
-      "emPreparacao": "Prizes and regional championships: in the works.",
+      "emPreparacao": "Prizes: coming soon. Regional championships: for now, only with the list of regions for Portugal, Spain and Brazil.",
       "tentarOutraVez": "Try again",
       "foraMorada": "You're not scoring: your address is no longer in the country you joined this championship with. Points from rounds already closed stay.",
+      "foraRegiao": "You're not scoring points: your address is no longer in the region you joined this championship with. Points from rounds already closed are kept.",
+      "poucosPilotos": "Other drivers' names only appear once there are at least {n} in this regional championship. For now you only see your own line.",
+      "poucosPilotosFora": "The standings for this regional championship only appear once there are at least {n} drivers with an address in the region.",
       "rondaLugares": "Once the round has closed, positions don't change: if a number is missing, it belonged to a driver who left the championship."
     },
     "avaliacao": {
