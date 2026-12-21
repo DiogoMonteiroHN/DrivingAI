@@ -329,6 +329,27 @@
         "travaoFundoInfo": "Frenagens fortes no fundo: {a} de {n}. Em carros sem ABS, ficar abaixo de 100% pode ser de propósito, para não travar as rodas.",
         "curvaSegundos": "curva {n} ({s} s)",
         "acelMeioChuva": "Não se avalia na chuva: aí, acelerar pela metade na reta é normal."
+      },
+      "equipa": {
+        "titulo": "Sua equipe",
+        "texto": "O que cada especialista viu nesta sessão. Durante a pilotagem, só o engenheiro de corrida fala com você: o resto da equipe passa para ele o que vê.",
+        "contagem": "Viu {o} · disse {d}",
+        "ultima": "Último",
+        "importante": "Mais importante",
+        "semFrase": "Sem frase para mostrar.",
+        "semNada": "Nada a relatar nesta sessão.",
+        "nota": "Salvo pelo app no fim da sessão. Só você vê.",
+        "nomes": {
+          "performance": "Performance",
+          "spotter": "Spotter",
+          "diretor": "Diretor esportivo",
+          "pneus": "Pneus",
+          "energia": "Energia e combustível",
+          "estratega": "Estrategista",
+          "meteorologia": "Meteorologia",
+          "setup": "Setup",
+          "sistemas": "Sistemas"
+        }
       }
     },
     "nav": {

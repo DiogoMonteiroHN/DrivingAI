@@ -211,10 +211,14 @@ impl Agent {
     /// A volta fechada que está à espera segue já para a fila (jogo parado, app a fechar).
     /// Nunca espera: se a fila estiver cheia, perde-se.
     pub fn flush_laps(&self) {
-        let (fechadas, resumos) = {
+        let (fechadas, resumos, equipas) = {
             let mut s = self.lock();
             s.pipe.flush_closed_laps();
-            (s.pipe.take_closed_laps(), s.pipe.take_licence_summaries())
+            (
+                s.pipe.take_closed_laps(),
+                s.pipe.take_licence_summaries(),
+                s.pipe.take_team_summaries(),
+            )
         };
         if let Some(tx) = self
             .voltas
@@ -222,7 +226,7 @@ impl Agent {
             .unwrap_or_else(PoisonError::into_inner)
             .as_ref()
         {
-            for e in entregas(fechadas, resumos) {
+            for e in entregas(fechadas, resumos, equipas) {
                 crate::voltas::entregar(tx, e);
             }
         }
@@ -567,14 +571,15 @@ impl Agent {
         // atrasa a telemetria nem a voz). Fila cheia: perde-se essa volta.
         let fechadas = s.pipe.take_closed_laps();
         let resumos = s.pipe.take_licence_summaries();
-        if !(fechadas.is_empty() && resumos.is_empty())
+        let equipas = s.pipe.take_team_summaries();
+        if !(fechadas.is_empty() && resumos.is_empty() && equipas.is_empty())
             && let Some(tx) = self
                 .voltas
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .as_ref()
         {
-            for e in entregas(fechadas, resumos) {
+            for e in entregas(fechadas, resumos, equipas) {
                 if !crate::voltas::entregar(tx, e) {
                     self.log
                         .warn("voltas", "a fila de voltas parou: as voltas não se guardam");
@@ -1144,10 +1149,12 @@ fn load_library(dir: Option<PathBuf>, lang: &str, log: &Log) -> (Option<Library>
     }
 }
 
-/// Voltas primeiro, depois os resumos finais da licença (a ordem em que a fila as guarda).
+/// Voltas primeiro, depois os resumos finais da licença e os da equipa virtual (a ordem em
+/// que a fila as guarda).
 fn entregas(
     fechadas: Vec<drivingai_pipeline::ClosedLap>,
     resumos: Vec<(u32, drivingai_pipeline::ResumoLicenca)>,
+    equipas: Vec<(u32, Vec<drivingai_engineer::TeamSummary>)>,
 ) -> impl Iterator<Item = crate::voltas::Entrega> {
     use crate::voltas::Entrega;
     fechadas
@@ -1157,5 +1164,10 @@ fn entregas(
             resumos
                 .into_iter()
                 .map(|(geracao, resumo)| Entrega::Resumo { geracao, resumo }),
+        )
+        .chain(
+            equipas
+                .into_iter()
+                .map(|(geracao, linhas)| Entrega::Equipa { geracao, linhas }),
         )
 }
