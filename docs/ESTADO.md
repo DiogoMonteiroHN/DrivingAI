@@ -167,7 +167,30 @@ Plano em três partes, cada uma no seu PR (só frases já gravadas nas 4 língua
     - o resumo no fim da sessão (`CoolDown`).
   - **Não há no iRacing ao vivo:** mapa da pista (sem posição no mundo), setups, botão para falar (precisa de ler o volante: por fazer).
   - Textos novos da verificação do PC em `docs/localizacao/textos-app.md`, em PT-PT, "por traduzir" (Conta B).
-- **5.2 ACC:** em curso, ramo `passo/5.2-acc`.
+- **5.2 ACC — no `main` (#243; número da migração corrigido no #270).** Crate `agent/crates/telemetry-acc`: lê as três páginas da memória partilhada oficial da Kunos e traduz para os mesmos pacotes do F1, como o iRacing.
+  - **Há mapa da pista**, porque o ACC dá a posição do carro.
+  - **Migração por aplicar em produção:** `supabase/migrations/20261220017100_jogo_acc.sql`. Só junta `acc` à lista de jogos aceites em `sessions`, `public_setups` e `desafios_semanais`.
+    - Sem ela, as voltas do ACC são recusadas pela base de dados ao chegar à cloud.
+    - Não a apliquei: mexe em produção e não foi pedido explicitamente.
+  - **Decisões conservadoras registadas aqui:**
+    - a licença não se conta;
+    - `sessionTimeLeft` não se usa (a unidade não está confirmada);
+    - um Assetto Corsa original (mesmos nomes de memória, outra estrutura) é tratado como "ACC fechado" ou "versão desconhecida", nunca lido como ACC;
+    - com o iRacing e o ACC abertos ao mesmo tempo, só o primeiro alimenta o engenheiro;
+    - cada saída do menu para a pista é uma sessão nova.
+  - **Só com dados de teste:** os deslocamentos foram conferidos com duas transcrições independentes da documentação v1.8.12 e com `offset_of!` pelo revisor.
+  - **A confirmar no jogo:**
+    - o sinal do volante;
+    - a mudança 0 = marcha atrás;
+    - os eixos do mapa;
+    - a ordem entre a posição na volta e o contador de voltas na meta;
+    - o atraso do `iLastTime` e do `isValidLap`;
+    - o `status` ao sair para o menu;
+    - o `packetId` em pausa;
+    - o tamanho com que o ACC cria as páginas.
+  - **Não há na memória do ACC:** Safety Car, semáforos, setups, botão para falar. A Broadcasting API (UDP, outros carros) ainda não é usada.
+  - **Risco conhecido:** sem o ACC aberto, a página `static` é criada e largada de 2 em 2 s. Se o ACC arrancar nesse microssegundo, fica com a nossa (criada como ele a cria, com o mesmo tamanho).
+  - Textos novos da verificação do PC: em `docs/localizacao/textos-app.md`, "Ainda por traduzir" (o gerador só aceita linhas com as 4 línguas).
 - **5.4 Mapa real das pistas — no `main` (#256).** Decisões tomadas pelo Claude (o PLANO não as cobria; a mais conservadora; o Diogo pode mudar):
   - **Nenhuma pista tem ainda traçado real.** A rede deste ambiente recusa o OpenStreetMap e o Overpass (`overpass-api.de`, `overpass.kumi.systems`, `www.openstreetmap.org`, `nominatim.openstreetmap.org`: 403 do proxy, 20/12). Não se inventou nenhuma coordenada.
   - **`overpass-api.de` foi juntado ao ambiente (Diogo, 20/12, ~23:55)**, mas às 21/12 ~00:00–00:10 as 6 tentativas desta sessão foram cortadas no túnel de saída (`ws_closed_mid_exchange`, sem 403). Por isso as 7 pistas continuam em preparação.
