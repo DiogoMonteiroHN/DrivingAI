@@ -640,7 +640,19 @@
       "alt": "Cartão da licença no formato {formato}",
       "semLicenca": "O cartão aparece quando tiveres licença (depois da primeira sessão enviada pela app).",
       "erro": "Não foi possível criar o teu link de convite. Tenta mais tarde.",
-      "cartaoConvite": "Treina comigo no LapsMate"
+      "cartaoConvite": "Treina comigo no LapsMate",
+      "feitos": {
+        "titulo": "Os teus feitos",
+        "texto": "Cartões para partilhar quando quiseres, com o teu link de convite e o QR. Só tu os vês aqui; nada fica público.",
+        "nenhum": "Ainda não há feitos. Sobe de nível na licença, completa um programa de treino ou ganha uma ronda de um campeonato.",
+        "erro": "Não foi possível ler os teus feitos.",
+        "licenca": "Chegaste ao nível {nivel}",
+        "programa": "Completaste o programa «{programa}» em {pista}",
+        "ronda": "1.º lugar na ronda {numero} de {campeonato} ({pista})",
+        "cartaoLicenca": "Cheguei ao nível",
+        "cartaoPrograma": "Completei o programa",
+        "cartaoRonda": "1.º lugar na ronda {numero}"
+      }
     },
     "paginaPublica": {
       "titulo": "Página pública",
@@ -1276,7 +1288,12 @@
       "melhor": "Melhor volta",
       "ultima": "Última volta",
       "semVoltas": "Ainda não há voltas para mostrar.",
-      "setups": "Setups partilhados"
+      "setups": "Setups partilhados",
+      "evolucao": "Evolução do mês",
+      "evolucaoTexto": "A melhor volta dos últimos 30 dias, comparada com a melhor de antes. Só nas pistas onde há voltas nos dois períodos.",
+      "antes": "Antes",
+      "noMes": "Últimos 30 dias",
+      "diferenca": "Diferença"
     },
     "classificacoes": {
       "titulo": "Classificações",
@@ -1296,7 +1313,9 @@
       "tempo": "Tempo",
       "nivel": "Licença",
       "data": "Data",
-      "biblioteca": "Biblioteca de setups"
+      "biblioteca": "Biblioteca de setups",
+      "todosNiveis": "Todos os níveis",
+      "soQuemMostra": "Com um nível escolhido, só aparecem os pilotos que mostram a licença."
     },
     "beta": {
       "titulo": "Beta fechada",
@@ -1319,7 +1338,7 @@
   },
   "cookies": {
     "rotulo": "Cookies",
-    "texto": "Usamos pixels da Meta e do Google para medir os nossos anúncios, só se aceitares. Os cookies necessários ao site funcionam sempre.",
+    "texto": "Usamos pixels de publicidade ({fornecedores}) para medir os nossos anúncios, só se aceitares. Os cookies necessários ao site funcionam sempre.",
     "aceitar": "Aceitar",
     "recusar": "Recusar",
     "politica": "Política de Cookies",

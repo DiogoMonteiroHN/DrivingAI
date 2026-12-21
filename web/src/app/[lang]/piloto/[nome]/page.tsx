@@ -8,7 +8,7 @@ import { caminhoCartao, nomeDoEndereco } from "@/lib/cartao";
 import { NOME_JOGO, type Jogo } from "@/lib/pagina-publica";
 import { rotuloPista } from "@/lib/pistas";
 import { supabaseServidor } from "@/lib/supabase";
-import { tempoVolta } from "@/lib/tempos";
+import { deltaMs, tempoVolta } from "@/lib/tempos";
 
 // Página pública do piloto (passo 4.5, PLANO §4.12): privada por defeito; mostra só o que o
 // piloto ligou nas definições. Nunca a idade, a morada (só o país, se quiser) ou o e-mail.
@@ -16,6 +16,7 @@ type Piloto = { nome_publico: string; pais: string | null; licenca: boolean; mel
   ultima_volta: boolean; datas: boolean; setups: number };
 type Volta = { jogo: string; pista: string; condicao: string | null; melhor_ms: number | null;
   melhor_em: string | null; ultima_ms: number | null; ultima_em: string | null };
+type Evolucao = { jogo: string; pista: string; condicao: string | null; antes_ms: number; mes_ms: number };
 type Setup = { id: string; jogo: string; carro: string; pista: string; condicao: string; tipo: string; tempo_ms: number | null };
 
 const lerPiloto = cache(async (doEndereco: string) => {
@@ -54,10 +55,13 @@ export default async function PaginaPiloto({ params }: PageProps<"/[lang]/piloto
     );
   }
   const { p, supabase } = r;
-  const [voltas, setups] = await Promise.all([
+  const [voltas, setups, evolucao] = await Promise.all([
     p.melhor_volta || p.ultima_volta ? supabase.rpc("voltas_piloto", { p_nome: r.nome }) : Promise.resolve({ data: [], error: null }),
     p.setups > 0 ? supabase.rpc("setups_piloto", { p_nome: r.nome }) : Promise.resolve({ data: [], error: null }),
+    // Evolução do mês: só a quem mostra a melhor volta e as datas (a base de dados volta a ver).
+    p.melhor_volta && p.datas ? supabase.rpc("evolucao_piloto", { p_nome: r.nome }) : Promise.resolve({ data: [], error: null }),
   ]);
+  const ev = (evolucao.data ?? []) as Evolucao[];
   const vs = (voltas.data ?? []) as Volta[];
   const ss = (setups.data ?? []) as Setup[];
   const sep = SEP_DECIMAL[lang];
@@ -121,6 +125,36 @@ export default async function PaginaPiloto({ params }: PageProps<"/[lang]/piloto
               </table>
             </div>
           )}
+        </section>
+      )}
+      {ev.length > 0 && (
+        <section aria-labelledby="evolucao" className={caixa}>
+          <h2 id="evolucao" className="font-titulo text-2xl font-bold">{t.evolucao}</h2>
+          <p className="text-sm text-texto-3">{t.evolucaoTexto}</p>
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="evolucao">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-linha-forte">
+                  <th scope="col" className="p-2">{t.pista}</th>
+                  <th scope="col" className="p-2">{t.condicao}</th>
+                  <th scope="col" className="p-2 text-right">{t.antes}</th>
+                  <th scope="col" className="p-2 text-right">{t.noMes}</th>
+                  <th scope="col" className="p-2 text-right">{t.diferenca}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ev.map((e) => (
+                  <tr key={`${e.jogo}|${e.pista}|${e.condicao}`} className="border-b border-linha">
+                    <th scope="row" className="p-2 font-normal">{pista(e.pista, e.jogo)} <span className="text-texto-3">· {jogo(e.jogo)}</span></th>
+                    <td className="p-2">{e.condicao ? condicoes[e.condicao] ?? e.condicao : "—"}</td>
+                    <td className="p-2 text-right tabular-nums">{tempoVolta(e.antes_ms, sep)}</td>
+                    <td className="p-2 text-right tabular-nums">{tempoVolta(e.mes_ms, sep)}</td>
+                    <td className={`p-2 text-right tabular-nums ${e.mes_ms < e.antes_ms ? "text-verde" : ""}`}>{deltaMs(e.mes_ms - e.antes_ms, sep)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
       {ss.length > 0 && (

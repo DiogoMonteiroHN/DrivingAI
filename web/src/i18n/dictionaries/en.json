@@ -640,7 +640,19 @@
       "alt": "Licence card in {formato} format",
       "semLicenca": "The card appears once you have a licence (after the first session sent by the app).",
       "erro": "We couldn't create your invite link. Try again later.",
-      "cartaoConvite": "Train with me on LapsMate"
+      "cartaoConvite": "Train with me on LapsMate",
+      "feitos": {
+        "titulo": "Your achievements",
+        "texto": "Cards to share whenever you like, with your invite link and QR code. Only you see them here; nothing is made public.",
+        "nenhum": "No achievements yet. Move up a licence level, complete a training programme or win a championship round.",
+        "erro": "Couldn't load your achievements.",
+        "licenca": "You reached {nivel} level",
+        "programa": "You completed the \"{programa}\" programme at {pista}",
+        "ronda": "1st in round {numero} of {campeonato} ({pista})",
+        "cartaoLicenca": "I reached level",
+        "cartaoPrograma": "I completed the programme",
+        "cartaoRonda": "1st in round {numero}"
+      }
     },
     "paginaPublica": {
       "titulo": "Public page",
@@ -1276,7 +1288,12 @@
       "melhor": "Best lap",
       "ultima": "Latest lap",
       "semVoltas": "No laps to show yet.",
-      "setups": "Shared setups"
+      "setups": "Shared setups",
+      "evolucao": "This month's progress",
+      "evolucaoTexto": "The best lap of the last 30 days, compared with the best before that. Only for tracks with laps in both periods.",
+      "antes": "Before",
+      "noMes": "Last 30 days",
+      "diferenca": "Difference"
     },
     "classificacoes": {
       "titulo": "Leaderboards",
@@ -1296,7 +1313,9 @@
       "tempo": "Time",
       "nivel": "Licence",
       "data": "Date",
-      "biblioteca": "Setup library"
+      "biblioteca": "Setup library",
+      "todosNiveis": "All levels",
+      "soQuemMostra": "With a level selected, only drivers who show their licence appear."
     },
     "beta": {
       "titulo": "Closed beta",
@@ -1319,7 +1338,7 @@
   },
   "cookies": {
     "rotulo": "Cookies",
-    "texto": "We use Meta and Google pixels to measure our ads, only if you accept. The cookies the website needs always work.",
+    "texto": "We use advertising pixels ({fornecedores}) to measure our ads, only if you accept. The cookies the website needs always work.",
     "aceitar": "Accept",
     "recusar": "Decline",
     "politica": "Cookie Policy",
