@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Amostra } from "./volta-ficheiro.ts";
-import { alvos, consistencia, idealDeVoltas, medirEstilo, perfilEstilo, pneusEstilo, voltaAlvo } from "./estilo.ts";
+import { alvos, consistencia, idealDeVoltas, lerParecidos, medirEstilo, perfilEstilo, pneusEstilo, voltaAlvo } from "./estilo.ts";
 
 /** 1000 m, uma curva com ápice em 450 m. `meio` = metros à velocidade mínima; `ataque` =
  *  metros até ao travão a fundo; `virar` = metros a travar com o volante virado. */
@@ -166,4 +166,21 @@ test("pneus e combustível: uma sessão curta não esconde as anteriores; zeros 
   // Zeros (desgaste desligado, depósito parado) e contrarrelógio: nada.
   assert.deepEqual(pneusEstilo([s("2026-12-20T10:00:00Z", [vc(0, 0), vc(0, 0), vc(0, 0)])]), []);
   assert.deepEqual(pneusEstilo([s("2026-12-20T10:00:00Z", dez, "contra-relogio")]), []);
+});
+
+test("pilotos parecidos: só agregados completos de 20 ou mais; linhas estranhas saem", () => {
+  const base = { jogo: "f1-25", pista: "pista:10", condicao: "seco", nivel: "nacional", minha_melhor_ms: 90010 };
+  const l = lerParecidos([
+    { ...base, pilotos: 20, mediana_ms: 90011, p25_ms: 90006, p75_ms: 90015, mais_lentos_pct: 50 },
+    { ...base, pista: "pista:3", pilotos: null, mediana_ms: null, p25_ms: null, p75_ms: null, mais_lentos_pct: null },
+    // 19 pilotos (não devia vir) ou um agregado em falta: sem agregados.
+    { ...base, pista: "pista:4", pilotos: 19, mediana_ms: 90011, p25_ms: 90006, p75_ms: 90015, mais_lentos_pct: 50 },
+    { ...base, pista: "pista:5", pilotos: 25, mediana_ms: null, p25_ms: 90006, p75_ms: 90015, mais_lentos_pct: 50 },
+    { ...base, minha_melhor_ms: -1 }, null, "x", { ...base, nivel: "" },
+  ]);
+  assert.equal(l.length, 4);
+  assert.deepEqual(l[0], { jogo: "f1-25", pista: "pista:10", condicao: "seco", nivel: "nacional", minhaMelhorMs: 90010,
+    pilotos: 20, medianaMs: 90011, p25Ms: 90006, p75Ms: 90015, maisLentosPct: 50 });
+  for (const x of l.slice(1)) assert.ok(x.pilotos === null && x.medianaMs === null && x.maisLentosPct === null, JSON.stringify(x));
+  assert.deepEqual(lerParecidos(null), []);
 });

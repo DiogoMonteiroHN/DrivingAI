@@ -287,3 +287,40 @@ export function pneusEstilo(sessoes: SessaoPneus[]): LinhaPneus[] {
   }
   return out.sort((a, b) => b.quando.localeCompare(a.quando)).slice(0, MAX_LINHAS_PNEUS);
 }
+
+/** Uma linha de `comparar_pilotos_parecidos()` (só agregados; os do grupo a null com menos de
+ *  20 pilotos). */
+export type LinhaParecidos = {
+  jogo: string; pista: string; condicao: string; nivel: string; minhaMelhorMs: number;
+  pilotos: number | null; medianaMs: number | null; p25Ms: number | null; p75Ms: number | null; maisLentosPct: number | null;
+};
+
+/** Mínimo de pilotos no grupo (o mesmo da função da base de dados). */
+export const MIN_PILOTOS_PARECIDOS = 20;
+
+/** Lê o que a função devolve, sem confiar: uma linha estranha sai; um grupo com menos de 20
+ *  ou com algum agregado em falta fica sem agregados (nunca meio grupo). */
+export function lerParecidos(data: unknown): LinhaParecidos[] {
+  if (!Array.isArray(data)) return [];
+  const tempo = (x: unknown) => (typeof x === "number" && Number.isInteger(x) && x > 0 && x <= 3_600_000 ? x : null);
+  const texto = (x: unknown) => (typeof x === "string" && x.length > 0 && x.length <= 60 ? x : null);
+  const out: LinhaParecidos[] = [];
+  for (const r of data) {
+    if (!r || typeof r !== "object") continue;
+    const o = r as Record<string, unknown>;
+    const jogo = texto(o.jogo), pista = texto(o.pista), condicao = texto(o.condicao), nivel = texto(o.nivel);
+    const minha = tempo(o.minha_melhor_ms);
+    if (!jogo || !pista || !condicao || !nivel || minha === null) continue;
+    const n = typeof o.pilotos === "number" && Number.isInteger(o.pilotos) && o.pilotos >= MIN_PILOTOS_PARECIDOS ? o.pilotos : null;
+    const pct = typeof o.mais_lentos_pct === "number" && Number.isInteger(o.mais_lentos_pct) && o.mais_lentos_pct >= 0 && o.mais_lentos_pct <= 100
+      ? o.mais_lentos_pct : null;
+    const med = tempo(o.mediana_ms), q1 = tempo(o.p25_ms), q3 = tempo(o.p75_ms);
+    const completo = n !== null && pct !== null && med !== null && q1 !== null && q3 !== null;
+    out.push({
+      jogo, pista, condicao, nivel, minhaMelhorMs: minha,
+      pilotos: completo ? n : null, medianaMs: completo ? med : null, p25Ms: completo ? q1 : null,
+      p75Ms: completo ? q3 : null, maisLentosPct: completo ? pct : null,
+    });
+  }
+  return out;
+}

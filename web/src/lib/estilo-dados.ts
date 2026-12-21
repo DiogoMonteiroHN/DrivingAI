@@ -3,7 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { trocosDasMedidas, trocosDetetados } from "./duelo";
 import { lerFicheiro } from "./duelo-dados";
 import {
-  alvos, consistencia, medirEstilo, perfilEstilo, pneusEstilo, type Alvo, type ConsumoVolta, type Estilo, type LinhaPneus,
+  alvos, consistencia, lerParecidos, medirEstilo, perfilEstilo, pneusEstilo, type Alvo, type ConsumoVolta, type Estilo,
+  type LinhaParecidos, type LinhaPneus,
   type MedidaEstilo, type SessaoAlvo,
 } from "./estilo";
 
@@ -20,6 +21,8 @@ export type DadosEstilo = {
   estilo: Estilo; voltasEscolhidas: number; voltasLidas: number; jogo: string | null; alvos: Alvo[]; nivel: string | null;
   /** Pneus e combustível por pista e composto (null: não foi possível ler o consumo). */
   pneus: LinhaPneus[] | null;
+  /** Comparação anónima com pilotos parecidos (null: não foi possível ler). */
+  parecidos: LinhaParecidos[] | null;
 };
 
 /** O meu estilo (só as minhas voltas: a RLS e o filtro por user_id) e a volta-alvo. */
@@ -31,10 +34,14 @@ export async function carregarEstilo(supabase: SupabaseClient, userId: string): 
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(MAX_SESSOES_ESTILO);
-  const [primeira, lic] = await Promise.all([
+  const [primeira, lic, comp] = await Promise.all([
     ler(", lap_consumo(combustivel_kg, desgaste_pct, composto)"),
     supabase.from("licenses").select("nivel").eq("user_id", userId).maybeSingle(),
+    // Só agregados anónimos, calculados na base de dados (nunca dados de outro piloto aqui).
+    supabase.rpc("comparar_pilotos_parecidos"),
   ]);
+  if (comp.error) console.error("estilo: comparação com pilotos parecidos não lida", comp.error.message);
+  const parecidos = comp.error ? null : lerParecidos(comp.data);
   let { data, error } = primeira;
   // Sem a tabela do consumo (ou sem acesso): o resto do estilo continua, os pneus não.
   const comConsumo = !error;
@@ -89,6 +96,6 @@ export async function carregarEstilo(supabase: SupabaseClient, userId: string): 
     : null;
   return {
     estilo: perfilEstilo(medidas, comVoltas), voltasEscolhidas: escolhidas.length, voltasLidas, jogo,
-    alvos: alvos(sessoes, nivel), nivel, pneus,
+    alvos: alvos(sessoes, nivel), nivel, pneus, parecidos,
   };
 }
