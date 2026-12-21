@@ -37,6 +37,8 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 FICHEIRO = RAIZ / "web" / "public" / "dados" / "pistas-osm.json"
+# Cópia que vai dentro da app (ecrã ao vivo sem rede); um teste do agente confirma que é igual.
+COPIA_APP = RAIZ / "agent" / "crates" / "live" / "assets" / "pistas-osm.json"
 OVERPASS = "https://overpass-api.de/api/interpreter"
 AGENTE = "LapsMate-pistas/1.0 (script manual, uma pista de cada vez)"
 
@@ -257,8 +259,16 @@ def gravar(entrada: dict, ficheiro: Path = FICHEIRO) -> None:
     )
     feitas = {p["pista"] for p in dados["pistas"] if p["jogo"] == "f1-25"}
     dados["em_preparacao"] = [x for x in dados["em_preparacao"] if x["pista"] not in feitas]
-    ficheiro.parent.mkdir(parents=True, exist_ok=True)
-    ficheiro.write_text(json.dumps(dados, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    escrever(dados, ficheiro)
+
+
+def escrever(dados: dict, ficheiro: Path = FICHEIRO) -> None:
+    """Grava o ficheiro do site e, se for esse, a cópia da app (iguais byte a byte)."""
+    texto = json.dumps(dados, ensure_ascii=False, separators=(",", ":")) + "\n"
+    destinos = [ficheiro] + ([COPIA_APP] if ficheiro == FICHEIRO else [])
+    for f in destinos:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(texto.encode("utf-8"))  # sem \r\n no Windows: as cópias ficam iguais
 
 
 def ler_ficheiro(ficheiro: Path = FICHEIRO) -> dict:
@@ -320,7 +330,7 @@ def main(argv: list[str] | None = None) -> int:
         d = ler_ficheiro()
         for e in d["pistas"]:
             validar(e)
-        FICHEIRO.write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+        escrever(d)
         return 0
     if a.cmd == "procurar":
         r = pedir(consulta_procurar(a.nome))

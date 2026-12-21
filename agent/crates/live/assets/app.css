@@ -21,6 +21,7 @@ footer{border-bottom:0;border-top:1px solid var(--ln);background:var(--sf);paddi
 .state{font-size:12px;color:var(--t3)}
 .map{flex:3 1 520px;min-width:0}
 .map canvas{height:420px}
+#osm:not([hidden]){display:block;margin-top:2px}
 .side{flex:2 1 360px;display:flex;flex-wrap:wrap;align-content:flex-start;border-left:1px solid var(--ln)}
 .side .cell{border-bottom:1px solid var(--ln)}
 .side .wide{flex:1 1 100%}

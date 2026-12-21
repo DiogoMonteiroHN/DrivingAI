@@ -298,8 +298,17 @@ mod tests {
         let map = TrackMap {
             points: vec![(f32::MAX, 1.0)],
             corners: vec![(1, f32::MAX, 0.0)],
+            real: vec![(f32::NAN, 0.0)],
         };
         assert_eq!(map.to_json(), "{\"pts\":[],\"corners\":[]}");
+        let com_real = TrackMap {
+            real: vec![(1.5, -2.0), (3.0, 4.0)],
+            ..TrackMap::default()
+        };
+        assert_eq!(
+            com_real.to_json(),
+            "{\"pts\":[],\"corners\":[],\"real\":[[1.5,-2],[3,4]]}"
+        );
     }
 }
 
@@ -308,6 +317,9 @@ mod tests {
 pub struct TrackMap {
     pub points: Vec<(f32, f32)>,
     pub corners: Vec<(u8, f32, f32)>,
+    /// Traçado real (OpenStreetMap) já nas coordenadas do jogo (ver [`crate::osm`]); vazio
+    /// se não houver ou não encaixar.
+    pub real: Vec<(f32, f32)>,
 }
 
 /// Coordenada aceitável no mapa (nenhuma pista mede mais de 1000 km).
@@ -353,7 +365,24 @@ impl TrackMap {
             num(&mut o, z);
             o.push(']');
         }
-        o.push_str("]}");
+        o.push(']');
+        let mut first = true;
+        for &(x, z) in self.real.iter().take(MAX_MAP_POINTS) {
+            if !(coord_ok(x) && coord_ok(z)) {
+                continue;
+            }
+            o.push_str(if first { ",\"real\":[" } else { "," });
+            first = false;
+            o.push('[');
+            num(&mut o, x);
+            o.push(',');
+            num(&mut o, z);
+            o.push(']');
+        }
+        if !first {
+            o.push(']');
+        }
+        o.push('}');
         o
     }
 }

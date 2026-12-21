@@ -1901,10 +1901,20 @@ impl Pipeline {
                 })
                 .collect()
         };
+        // Traçado real (OpenStreetMap) alinhado com este contorno do jogo, por mínimos
+        // quadrados (sem offsets à mão); só no F1 25, onde o id da pista é o do ficheiro.
+        let real = match (self.source.game, self.track_id) {
+            (Game::F1_25, Some(t)) => {
+                drivingai_live::osm::real_no_jogo("f1-25", i64::from(t), &points)
+                    .unwrap_or_default()
+            }
+            _ => Vec::new(),
+        };
         // Ao vivo: a numeração da referência atual (a mesma que a voz diz).
         self.hub.publish_map(&TrackMap {
             points: points.clone(),
             corners: place(self.coach.corners()),
+            real,
         });
         // Guardado com a volta: a numeração fixa da sessão (a das medidas por curva).
         if self.session_corners.is_empty() {
@@ -1914,6 +1924,7 @@ impl Pipeline {
         let saved = TrackMap {
             points,
             corners: place(&fixas),
+            real: Vec::new(),
         };
         if let Some(h) = self.held_lap.as_mut()
             && h.lap.number == lap.number

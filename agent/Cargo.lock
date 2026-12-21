@@ -306,6 +306,7 @@ name = "drivingai-live"
 version = "0.1.0"
 dependencies = [
  "drivingai-core",
+ "serde_json",
 ]
 
 [[package]]

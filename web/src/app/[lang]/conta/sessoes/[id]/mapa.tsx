@@ -1,5 +1,6 @@
 import { desenho, type Mapa } from "@/lib/mapa";
 import { alinhar, numeracaoReal, projetar, realNoJogo, zonasTravagem, type TracadoReal } from "@/lib/pista-real";
+import { AtribuicaoOsm } from "../../../_painel/atribuicao-osm";
 import { Cartao } from "../../../_painel/blocos";
 
 type Textos = {
@@ -7,21 +8,6 @@ type Textos = {
   travagem: string; curvaReal: string; descricaoReal: string;
   real: { sobreposto: string; naoAlinha: string; emPreparacao: string; semVoltas: string; numeracaoOsm: string; contribuidores: string; dados: string };
 };
-
-const OSM_COPYRIGHT = "https://www.openstreetmap.org/copyright";
-/** Os traçados derivados, públicos (ver docs/legal/marcas-e-licencas.md): o mesmo ficheiro que o site usa. */
-const DADOS = "/dados/pistas-osm.json";
-
-/** Atribuição do OpenStreetMap, visível sempre que o traçado real aparece (ver docs/legal/marcas-e-licencas.md). */
-function Atribuicao({ t }: { t: Textos["real"] }) {
-  return (
-    <p className="text-sm text-texto-3">
-      © <a href={OSM_COPYRIGHT} className="underline" target="_blank" rel="noopener noreferrer">{t.contribuidores}</a>
-      {" · "}
-      <a href={DADOS} className="underline">{t.dados}</a>
-    </p>
-  );
-}
 
 /** Mapa da pista com as curvas numeradas (a mesma numeração da tabela curva a curva), as
  *  zonas de travagem da volta e, quando há, o traçado real do OpenStreetMap por baixo. */
@@ -91,7 +77,7 @@ export function MapaPista({ escolhido, real, preparar, travagens, t }: {
           </li>
         )}
       </ul>
-      {ptsReal && <Atribuicao t={t.real} />}
+      {ptsReal && <AtribuicaoOsm t={t.real} />}
     </Cartao>
   );
 }
@@ -129,7 +115,7 @@ function MapaSoReal({ real, t }: { real: TracadoReal; t: Textos }) {
           </g>
         ))}
       </svg>
-      <Atribuicao t={t.real} />
+      <AtribuicaoOsm t={t.real} />
     </Cartao>
   );
 }
