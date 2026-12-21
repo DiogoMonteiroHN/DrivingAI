@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import itertools
 import json
 import math
 import re
@@ -50,9 +51,13 @@ FONTE = "https://www.openstreetmap.org/copyright"
 # testes (supabase/tests). `osm`: None até alguém escolher os ids no mapa ("em preparação").
 # Nomes e ids do jogo: web/src/lib/pistas.ts.
 PISTAS: dict[int, dict] = {
-    # 5: em preparação — a relação "Circuit de Monaco" (148194) no OSM tem 11 vias que não ligam
-    # ao resto do traçado (verificado a 21/12 com a recolha do PC do Diogo).
-    5: {"nome": "Monaco", "procurar": "Circuit de Monaco", "osm": None},
+    # 5: a relação "Circuit de Monaco" (148194) tem 11 vias que não ligam pelas pontas ao resto
+    # do traçado (verificado a 21/12 com a recolha do PC do Diogo).
+    # Circuito de rua: as ruas da relação continuam para lá do traçado e cruzam-se a meio das
+    # vias, por isso junta-se por grafo (`juntar_grafo`) e confere-se o comprimento com o
+    # oficial do GP (3337 m, ±1 %). ⚠️ Por confirmar com a recolha (sem Overpass na cloud).
+    5: {"nome": "Monaco", "procurar": "Circuit de Monaco", "osm": {"tipo": "relation", "ids": [148194]},
+        "juntar": "grafo", "comprimento_m": 3337},
     # 10: relação "Circuit de Spa Francorchamps" (type=circuit), 21/12 (recolha no PC do Diogo).
     10: {"nome": "Spa", "procurar": "Spa-Francorchamps", "osm": {"tipo": "relation", "ids": [284560]}},
     # 7: as vias da relação "Silverstone Grand Prix" (51160), sem repetidas (a relação lista cada
@@ -153,6 +158,82 @@ def juntar_vias(vias: list[list[int]]) -> list[int]:
     return contorno[:-1]
 
 
+PONTE_MAX_M = 30.0
+COMPRIMENTO_TOL = 0.01
+
+
+def _dist_m(a: tuple[float, float], b: tuple[float, float]) -> float:
+    """Distância em metros entre dois pontos (lon, lat), no plano local à volta de `a`."""
+    (x, z), = projetar([b], a)
+    return math.hypot(x, z)
+
+
+def juntar_grafo(vias: list[list[int]], lonlat: dict[int, tuple[float, float]], ponte_max_m: float = PONTE_MAX_M) -> list[int]:
+    """Junta vias que não ligam pelas pontas (circuitos de rua): as ruas cruzam-se a meio das
+    vias e continuam para lá do traçado. Faz um grafo com todos os troços das vias (os
+    cruzamentos são os nós partilhados), liga as pontas soltas que estejam a menos de
+    `ponte_max_m` uma da outra (falhas no desenho do OSM, das mais curtas para as mais
+    compridas, cada ponta uma vez), tira as pontas soltas que sobram (ruas que continuam para
+    fora do circuito) e exige que fique um só contorno fechado, sem ramos. Nunca escolhe entre
+    dois caminhos possíveis: se sobrar um ramo, é erro (escolhem-se as vias à mão)."""
+    if not vias:
+        raise ErroPista("sem vias")
+    viz: dict[int, set[int]] = {}
+    for v in vias:
+        if len(v) < 2:
+            raise ErroPista("via com menos de 2 nós")
+        for a, b in itertools.pairwise(v):
+            if a != b:
+                viz.setdefault(a, set()).add(b)
+                viz.setdefault(b, set()).add(a)
+    if any(n not in lonlat for n in viz):
+        raise ErroPista("nós em falta na resposta")
+    # Falhas pequenas entre pontas soltas.
+    soltas = [n for n, s in viz.items() if len(s) == 1]
+    pares = sorted(
+        (d, a, b)
+        for i, a in enumerate(soltas)
+        for b in soltas[i + 1 :]
+        if b not in viz[a] and (d := _dist_m(lonlat[a], lonlat[b])) <= ponte_max_m
+    )
+    usadas: set[int] = set()
+    for _, a, b in pares:
+        if a not in usadas and b not in usadas:
+            viz[a].add(b)
+            viz[b].add(a)
+            usadas |= {a, b}
+    # Tira as pontas soltas até não haver nenhuma.
+    folhas = [n for n, s in viz.items() if len(s) <= 1]
+    while folhas:
+        n = folhas.pop()
+        if n not in viz:
+            continue
+        for m in viz.pop(n):
+            viz[m].discard(n)
+            if len(viz[m]) <= 1:
+                folhas.append(m)
+    if not viz:
+        raise ErroPista("as vias não formam nenhum contorno fechado")
+    if any(len(s) != 2 for s in viz.values()):
+        raise ErroPista("o traçado tem ramos (há mais de um caminho possível): escolher as vias à mão")
+    inicio = min(viz)
+    contorno = [inicio]
+    ant, atual = inicio, min(viz[inicio])
+    while atual != inicio:
+        contorno.append(atual)
+        ant, atual = atual, next(m for m in viz[atual] if m != ant)
+    if len(contorno) != len(viz):
+        raise ErroPista("as vias formam mais de um contorno fechado")
+    return contorno
+
+
+def perimetro_m(ll: list[tuple[float, float]]) -> float:
+    """Comprimento do contorno fechado, em metros."""
+    centro = (sum(p[0] for p in ll) / len(ll), sum(p[1] for p in ll) / len(ll))
+    m = projetar(ll, centro)
+    return sum(math.hypot(m[i][0] - m[i - 1][0], m[i][1] - m[i - 1][1]) for i in range(len(m)))
+
+
 def ler_resposta(resposta: dict, pista: int) -> dict:
     """Resposta do Overpass (`out body; >; out skel qt;` com os nós numerados por tags) →
     uma entrada do ficheiro, com o contorno simplificado."""
@@ -175,10 +256,19 @@ def ler_resposta(resposta: dict, pista: int) -> dict:
     falta = [i for i in ids_vias if i not in vias]
     if falta:
         raise ErroPista(f"vias em falta na resposta: {falta[:5]}")
-    contorno = juntar_vias([vias[i]["nodes"] for i in ids_vias])
+    listas = [vias[i]["nodes"] for i in ids_vias]
+    if cfg.get("juntar") == "grafo":
+        contorno = juntar_grafo(listas, {k: (v["lon"], v["lat"]) for k, v in nos.items() if "lon" in v and "lat" in v})
+    else:
+        contorno = juntar_vias(listas)
     if any(n not in nos for n in contorno):
         raise ErroPista("nós em falta na resposta")
     ll = [(nos[n]["lon"], nos[n]["lat"]) for n in contorno]
+    oficial = cfg.get("comprimento_m")
+    if oficial:
+        comp = perimetro_m(ll)
+        if abs(comp - oficial) > COMPRIMENTO_TOL * oficial:
+            raise ErroPista(f"o contorno mede {comp:.0f} m e o oficial é {oficial} m (mais de 1 % de diferença)")
     centro = (sum(p[0] for p in ll) / len(ll), sum(p[1] for p in ll) / len(ll))
     m = projetar(ll, centro)
     # Fecha para simplificar (o primeiro ponto fica sempre) e tira o repetido no fim.

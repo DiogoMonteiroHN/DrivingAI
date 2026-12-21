@@ -32,6 +32,45 @@ def resposta_sintetica(n=60, raio_m=500.0, vias=3, curvas=None):
     return {"osm3s": {"timestamp_osm_base": "2026-12-01T10:00:00Z"}, "elements": nos + ways}
 
 
+def circuito_de_rua(lado_m=800.0, sobra_m=120.0, falha_m=0.0, passo_m=40.0):
+    """Um quadrado feito de 4 ruas que se cruzam nos cantos a MEIO das vias (cada rua
+    continua `sobra_m` para lá do canto, como num circuito de rua) e, se `falha_m` > 0, com
+    um buraco no meio da rua de baixo (o desenho do OSM não liga). Nós em graus à volta de 0°, 0°."""
+    k = math.pi / 180 * po.R_TERRA
+    nos, ids = [], {}
+
+    def no(x, z):
+        chave = (round(x, 3), round(z, 3))
+        if chave not in ids:
+            ids[chave] = 5000 + len(ids)
+            nos.append({"type": "node", "id": ids[chave], "lon": x / k, "lat": -z / k})
+        return ids[chave]
+
+    def rua(a, b):
+        n = max(2, int(math.hypot(b[0] - a[0], b[1] - a[1]) // passo_m) + 1)
+        return [no(a[0] + (b[0] - a[0]) * i / (n - 1), a[1] + (b[1] - a[1]) * i / (n - 1)) for i in range(n)]
+
+    L, S = lado_m, sobra_m
+    # Os cantos (0,0), (L,0), (L,L), (0,L) são nós a meio de duas ruas.
+    def rua_com_cantos(a, c1, c2, b):
+        return rua(a, c1) + rua(c1, c2)[1:] + rua(c2, b)[1:]
+
+    ways = [
+        rua_com_cantos((0, -S), (0, 0), (0, L), (0, L + S)),
+        rua_com_cantos((L, -S), (L, 0), (L, L), (L, L + S)),
+        rua_com_cantos((L + S, L), (L, L), (0, L), (-S, L)),
+    ]
+    baixo = rua_com_cantos((-S, 0), (0, 0), (L, 0), (L + S, 0))
+    if falha_m:
+        # Parte a rua de baixo em duas, com um buraco de `falha_m` metros no meio.
+        meio = L / 2
+        ways.append(rua_com_cantos((-S, 0), (0, 0), (meio - falha_m / 2, 0), (meio - falha_m / 2, 0))[:-1])
+        ways.append(rua((meio + falha_m / 2, 0), (L, 0)) + rua((L, 0), (L + S, 0))[1:])
+    else:
+        ways.append(baixo)
+    return nos, [w for w in ways]
+
+
 class Testes(unittest.TestCase):
     def setUp(self):
         self.antes = dict(po.PISTAS)
@@ -131,6 +170,50 @@ class Testes(unittest.TestCase):
         bruto = json.loads(po.FICHEIRO.read_text(encoding="utf-8"))
         del po.PISTAS[99]  # a pista sintética do setUp não conta
         self.assertEqual(bruto, po.ler_ficheiro(), "correr: python3 scripts/pistas_osm.py atualizar")
+
+    def test_circuito_de_rua_junta_por_grafo(self):
+        nos, vias = circuito_de_rua()
+        ll = {n["id"]: (n["lon"], n["lat"]) for n in nos}
+        with self.assertRaises(po.ErroPista):
+            po.juntar_vias(vias)  # pelas pontas não liga
+        c = po.juntar_grafo(vias, ll)
+        self.assertEqual(len(set(c)), len(c))
+        self.assertAlmostEqual(po.perimetro_m([ll[n] for n in c]), 3200.0, delta=1.0)  # sem as ruas de fora
+
+    def test_circuito_de_rua_com_falha_pequena(self):
+        nos, vias = circuito_de_rua(falha_m=12.0)
+        ll = {n["id"]: (n["lon"], n["lat"]) for n in nos}
+        c = po.juntar_grafo(vias, ll)
+        self.assertAlmostEqual(po.perimetro_m([ll[n] for n in c]), 3200.0, delta=1.0)
+        # Uma falha maior do que a ponte: não inventa a ligação.
+        nos, vias = circuito_de_rua(falha_m=80.0)
+        ll = {n["id"]: (n["lon"], n["lat"]) for n in nos}
+        with self.assertRaisesRegex(po.ErroPista, "nenhum contorno"):
+            po.juntar_grafo(vias, ll)
+
+    def test_grafo_com_ramo_nao_escolhe(self):
+        nos, vias = circuito_de_rua()
+        ll = {n["id"]: (n["lon"], n["lat"]) for n in nos}
+        # Uma rua em diagonal entre os cantos (0, 0) e (800, 800): dois caminhos possíveis.
+        k = math.pi / 180 * po.R_TERRA
+        perto = lambda x, z: min(ll, key=lambda n: math.hypot(ll[n][0] * k - x, -ll[n][1] * k - z))
+        vias.append([perto(0, 0), perto(800, 800)])
+        with self.assertRaisesRegex(po.ErroPista, "ramos"):
+            po.juntar_grafo(vias, ll)
+
+    def test_comprimento_oficial(self):
+        nos, vias = circuito_de_rua()
+        el = nos + [{"type": "way", "id": 70 + i, "nodes": v} for i, v in enumerate(vias)]
+        el.append({"type": "relation", "id": 7, "members": [{"type": "way", "ref": 70 + i, "role": ""} for i in range(len(vias))]})
+        r = {"osm3s": {"timestamp_osm_base": "2026-12-01T10:00:00Z"}, "elements": el}
+        po.PISTAS[99] = {"nome": "Rua", "procurar": "x", "osm": {"tipo": "relation", "ids": [7]}, "juntar": "grafo", "comprimento_m": 3200}
+        # Passa o comprimento (3200 m) e só pára depois, na validação: um quadrado simplificado
+        # fica com 4 pontos, menos do que os 10 que o site exige.
+        with self.assertRaisesRegex(po.ErroPista, "4 pontos"):
+            po.ler_resposta(r, 99)
+        po.PISTAS[99]["comprimento_m"] = 3337  # mais de 1 % de diferença
+        with self.assertRaisesRegex(po.ErroPista, "1 %"):
+            po.ler_resposta(r, 99)
 
     def test_consultas(self):
         self.assertIn("way(id:1,2)", po.consulta_gerar({"tipo": "way", "ids": [1, 2]}))
