@@ -25,6 +25,9 @@ pub use licenca::{ContagemLicenca, ResumoLicenca};
 /// Tempo estimado de fala por carácter (ms), até haver a voz verdadeira (passo 7).
 const MS_PER_CHAR: u64 = 65;
 
+/// Tradutor dos conselhos de curva para a língua da voz (ver [`Pipeline::set_language`]).
+pub type Traduzir = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
+
 pub struct Pipeline {
     /// O jogo de onde vêm os pacotes (F1 25 por defeito).
     source: Source,
@@ -77,6 +80,10 @@ pub struct Pipeline {
     summary_key: Option<(usize, Option<(u8, u32)>)>,
     /// Resumo pronto quando o jogo diz que a sessão acabou (antes de as voltas se perderem).
     end_summary: Vec<String>,
+    /// Língua da voz das frases que não são de tempo real (resumo, plano de corrida).
+    lingua: drivingai_engineer::Lingua,
+    /// Conselho de curva (escrito em PT-PT) na língua da voz; `None`: não se diz.
+    traduzir: Traduzir,
     /// Voltas que contavam quando se sugeriu a última pausa (para não insistir).
     fatigue_at: Option<usize>,
     /// Curvas da primeira referência da sessão: a numeração fica fixa (as referências
@@ -109,6 +116,9 @@ pub struct Pipeline {
     em_ritmo: bool,
     /// Plano de corrida pronto para a voz da conversa.
     briefing: Vec<String>,
+    /// "Repete" de uma frase da voz da conversa (o resumo, na língua da voz): a app diz-a
+    /// pela voz da conversa (a de pista só tem as frases gravadas).
+    repetir_conversa: Option<String>,
     /// Seguir o plano de corrida em pista (passo 3.13): o que o jogo diz agora da corrida.
     corrida: drivingai_engineer::RaceNow,
     seguir_plano: drivingai_engineer::RaceFollow,
@@ -211,6 +221,8 @@ struct Said {
     distance_m: f32,
     corner: Option<u8>,
     text: String,
+    /// Dito pela voz da conversa (o resumo), não pela de pista: o "repete" diz-se igual.
+    conversa: bool,
 }
 
 /// Máximo de frases guardadas na transcrição de uma sessão.
@@ -247,6 +259,8 @@ impl Pipeline {
             path_lap: None,
             summary_key: None,
             end_summary: Vec::new(),
+            lingua: drivingai_engineer::Lingua::PtPt,
+            traduzir: Arc::new(|m: &str| Some(m.to_string())),
             fatigue_at: None,
             prev_path: None,
             pos: None,
@@ -273,6 +287,7 @@ impl Pipeline {
             setup: None,
             em_ritmo: false,
             briefing: Vec::new(),
+            repetir_conversa: None,
             corrida: drivingai_engineer::RaceNow::default(),
             seguir_plano: drivingai_engineer::RaceFollow::new(),
             talk_events: std::collections::VecDeque::new(),
@@ -560,6 +575,7 @@ impl Pipeline {
             self.plano_feito = true;
             self.plano_info = None;
             self.briefing.clear();
+            self.repetir_conversa = None;
             self.cut_plan_if_speaking(now_ms);
         }
         // Botão do volante (evento BUTN). Os botões antes da corrida podem vir com o ano e
@@ -704,6 +720,7 @@ impl Pipeline {
                 distance_m: if d.is_finite() { d } else { 0.0 },
                 corner,
                 text: text.clone(),
+                conversa: false,
             });
             self.radio = text;
             out.push(dec);
@@ -739,7 +756,7 @@ impl Pipeline {
             return;
         };
         self.plano_feito = true;
-        if let Some(t) = drivingai_engineer::race_plan(&info) {
+        if let Some(t) = drivingai_engineer::race_plan(&info, self.lingua) {
             self.briefing.push(t);
         }
     }
@@ -751,6 +768,11 @@ impl Pipeline {
             self.speaking_until_ms = now_ms;
         }
         self.plano_a_falar = false;
+    }
+
+    /// O "repete" pedido de uma frase da voz da conversa (o resumo), se houver.
+    pub fn take_repeat_conversation(&mut self) -> Option<String> {
+        self.repetir_conversa.take()
     }
 
     /// Briefing que não é tempo real (plano de corrida), para a voz da conversa.
@@ -787,16 +809,20 @@ impl Pipeline {
                     // Nada para repetir (sessão nova ou tudo desfeito por um flashback).
                     return;
                 };
-                // Pedido do piloto: não se silencia por tema, mas espera por uma reta.
-                let msg = Message::new(
-                    "repeat",
-                    Topic::Safety,
-                    Priority::High,
-                    last.text.clone(),
-                    now_ms,
-                    REPEAT_TTL_MS,
-                );
-                self.arbiter.push(msg, &self.prefs);
+                if last.conversa {
+                    self.repetir_conversa = Some(last.text.clone());
+                } else {
+                    // Pedido do piloto: não se silencia por tema, mas espera por uma reta.
+                    let msg = Message::new(
+                        "repeat",
+                        Topic::Safety,
+                        Priority::High,
+                        last.text.clone(),
+                        now_ms,
+                        REPEAT_TTL_MS,
+                    );
+                    self.arbiter.push(msg, &self.prefs);
+                }
             }
             PttEvent::Stuck => {}
         }
@@ -816,6 +842,13 @@ impl Pipeline {
         self.closed_laps.push_back(c);
     }
 
+    /// A língua da voz do resumo e do plano de corrida, e como dizer nela os conselhos de
+    /// curva (escritos em PT-PT). Por defeito: PT-PT, conselhos tal como estão.
+    pub fn set_language(&mut self, lingua: drivingai_engineer::Lingua, traduzir: Traduzir) {
+        self.lingua = lingua;
+        self.traduzir = traduzir;
+    }
+
     /// Resumo por voz (PLANO §4.18). `ended`: o jogo disse que a sessão acabou ("Sessão
     /// terminada"); senão é um "Resumo até agora" (o jogo parou de enviar, pode ser pausa).
     /// Só se repete se, entretanto, se fecharem mais voltas. Fica na transcrição.
@@ -832,6 +865,8 @@ impl Pipeline {
             &self.session_corners,
             ended,
             matches!(self.session_kind, SessionKind::Race),
+            self.lingua,
+            &*self.traduzir,
         );
         if !r.is_empty() {
             if self.said.len() >= MAX_SAID {
@@ -842,6 +877,7 @@ impl Pipeline {
                 distance_m: 0.0,
                 corner: None,
                 text: r.join(" "),
+                conversa: true,
             });
         }
         r
@@ -1016,6 +1052,7 @@ impl Pipeline {
         self.volta_jogo = None;
         self.plano_a_falar = false;
         self.briefing.clear();
+        self.repetir_conversa = None;
         self.session_corners.clear();
         self.summary_key = None;
         self.fatigue_at = None;
