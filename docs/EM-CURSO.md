@@ -27,7 +27,6 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 3.5 Equipa virtual completa e spotter — ramos `passo/3.5-equipa-virtual` (parte 1), `passo/3.5-spotter` (parte 2), `passo/3.5-resto` (parte 3) — 20/12/2026 (sessão aberta pela "Tarefas para a Conta B"; plano em `docs/ESTADO.md`; migrações reservadas 20261220015000–20261220015900, só se forem precisas)
 - Correções (membro com lugar pago em O meu plano; campeonato sem calendário) — ramo `passo/correcoes-plano-campeonato` (PR #258) — 20/12/2026 (sessão "3.3 debrief, 3.4 programas"; migração `20261220016000`)
 - 4.7 Beta fechada — ramo `passo/4.7-beta` — 20/12/2026 (mesma sessão; migrações `20261220016100`–`20261220016900`; depois 4.2 cookies e pixels)
-- Voz ES/EN: textos fora da pista (resumo, desafio, plano de corrida) nas 4 línguas — ramo `passo/voz-textos-es-en` — 20/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; pedido da Conta B, textos de `docs/localizacao/textos-motor.md`; mexe em `agent/crates/engineer/src/summary.rs`, `pipeline` e `agent/app/src/agent.rs`)
 
 ## Conta B (línguas, vozes, marketing)
 
