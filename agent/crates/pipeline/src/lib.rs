@@ -115,6 +115,8 @@ pub struct Pipeline {
     /// sessão nova e ao fechar a app, mesmo sem volta à espera (o que acontece depois da
     /// última volta fechada — uma batida e abandono — também conta).
     licenca_fim: Vec<(u32, ResumoLicenca)>,
+    /// Resumos da equipa virtual por ler (geração, o que cada especialista fez), um por sessão.
+    equipa_fim: Vec<(u32, Vec<drivingai_engineer::TeamSummary>)>,
     /// Plano de corrida (3.13): já dito nesta sessão, ou a partida já começou (semáforos).
     plano_feito: bool,
     /// Os semáforos apagaram-se nesta sessão (a corrida começou).
@@ -312,6 +314,7 @@ impl Pipeline {
             session_corners: Vec::new(),
             licenca: ContagemLicenca::new(),
             licenca_fim: Vec::new(),
+            equipa_fim: Vec::new(),
             plano_feito: false,
             arrancou: false,
             plano_info: None,
@@ -1238,6 +1241,19 @@ impl Pipeline {
         if let Some(h) = self.held_lap.take() {
             self.emit_closed(h);
         }
+        // O que a equipa virtual fez nesta sessão (todos os jogos), se alguém observou algo.
+        let equipa = self.arbiter.team_summary();
+        if !equipa.is_empty() {
+            match self.equipa_fim.last_mut() {
+                Some((g, antigo)) if *g == self.generation => *antigo = equipa,
+                _ => {
+                    if self.equipa_fim.len() >= 16 {
+                        self.equipa_fim.remove(0);
+                    }
+                    self.equipa_fim.push((self.generation, equipa));
+                }
+            }
+        }
         // A licença só se conta no F1 25: nos outros jogos ainda não há os eventos de
         // contacto, saída de pista e penalização, e zeros diriam "sessão limpa" sem o ser.
         if self.source.game != Game::F1_25 {
@@ -1259,6 +1275,12 @@ impl Pipeline {
     /// mais nova. Ler depois de [`Self::take_closed_laps`]: as voltas da sessão vão primeiro.
     pub fn take_licence_summaries(&mut self) -> Vec<(u32, ResumoLicenca)> {
         std::mem::take(&mut self.licenca_fim)
+    }
+
+    /// Resumos da equipa virtual por ler (geração, especialistas), como
+    /// [`Self::take_licence_summaries`].
+    pub fn take_team_summaries(&mut self) -> Vec<(u32, Vec<drivingai_engineer::TeamSummary>)> {
+        std::mem::take(&mut self.equipa_fim)
     }
 
     fn new_session(&mut self) {

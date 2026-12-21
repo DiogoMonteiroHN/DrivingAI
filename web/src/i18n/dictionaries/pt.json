@@ -329,6 +329,27 @@
         "travaoFundoInfo": "Travagens fortes a fundo: {a} de {n}. Em carros sem ABS, ficar abaixo dos 100 % pode ser de propósito, para não bloquear as rodas.",
         "curvaSegundos": "curva {n} ({s} s)",
         "acelMeioChuva": "Não se avalia à chuva: aí, acelerar a meio na reta é normal."
+      },
+      "equipa": {
+        "titulo": "A tua equipa",
+        "texto": "O que cada especialista viu nesta sessão. Durante a condução, só o engenheiro de corrida fala contigo: o resto da equipa passa-lhe o que vê.",
+        "contagem": "Viu {o} · disse {d}",
+        "ultima": "Último",
+        "importante": "Mais importante",
+        "semFrase": "Sem frase para mostrar.",
+        "semNada": "Não viu nada a dizer nesta sessão.",
+        "nota": "Guardado pela app no fim da sessão. Só tu vês.",
+        "nomes": {
+          "performance": "Performance",
+          "spotter": "Spotter",
+          "diretor": "Diretor desportivo",
+          "pneus": "Pneus",
+          "energia": "Energia e combustível",
+          "estratega": "Estratega",
+          "meteorologia": "Meteorologia",
+          "setup": "Setup",
+          "sistemas": "Sistemas"
+        }
       }
     },
     "nav": {

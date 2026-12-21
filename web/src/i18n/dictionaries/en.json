@@ -329,6 +329,27 @@
         "travaoFundoInfo": "Big braking zones at full brake: {a} of {n}. In cars without ABS, staying below 100% can be deliberate, to avoid locking the wheels.",
         "curvaSegundos": "Turn {n} ({s} s)",
         "acelMeioChuva": "Not checked in the wet: there, part throttle on the straight is normal."
+      },
+      "equipa": {
+        "titulo": "Your team",
+        "texto": "What each specialist saw in this session. While you drive, only the race engineer talks to you: the rest of the team passes on what they see.",
+        "contagem": "Saw {o} · said {d}",
+        "ultima": "Latest",
+        "importante": "Most important",
+        "semFrase": "No phrase to show.",
+        "semNada": "Nothing to say in this session.",
+        "nota": "Saved by the app at the end of the session. Only you can see it.",
+        "nomes": {
+          "performance": "Performance",
+          "spotter": "Spotter",
+          "diretor": "Sporting director",
+          "pneus": "Tyres",
+          "energia": "Energy and fuel",
+          "estratega": "Strategist",
+          "meteorologia": "Weather",
+          "setup": "Setup",
+          "sistemas": "Systems"
+        }
       }
     },
     "nav": {
