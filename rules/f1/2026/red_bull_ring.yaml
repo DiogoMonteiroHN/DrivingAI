@@ -7,18 +7,19 @@ jogos:
   f1-25: { track_id: 17 }
 fontes:
   - titulo: "Race Director's Competition Notes (GP da Áustria 2026)"
-    url: "https://www.fia.com/documents/championships/fia-formula-one-world-championship-14/season/season-2026-2072"
+    data: "2026-06-25"
+    url: "https://www.fia.com/system/files/decision-document/2026_austrian_grand_prix_-_race_directors_competition_notes.pdf"
 limites_pista:
   - curva: 10
-    onde: [entrada, saida]
+    # A nota diz só "at turn 10" (não diz entrada nem saída).
+    onde: []
     consequencia: apaga_volta_e_seguinte
-    # A pesquisa diz "o mesmo na T10" que em Abu Dhabi (T16): a entrada e a saída são por analogia.
-    texto: "Na T10, entrar ou sair fora dos limites apaga essa volta e a seguinte."
-    confirmado: false
+    texto: "Na T10, sair dos limites apaga essa volta e a seguinte."
+    confirmado: true
 alteracoes_circuito:
   - texto: "Zebras altas retiradas no ápice da T3 e da T10."
     curvas: [3, 10]
-    confirmado: false
-  - texto: "Linhas da velocidade das boxes mudadas (cerca de 18 m na entrada e 23 m na saída)."
+    confirmado: true
+  - texto: "Linhas da velocidade das boxes antecipadas (cerca de 18 m na entrada e 23 m na saída)."
     curvas: []
-    confirmado: false
+    confirmado: true

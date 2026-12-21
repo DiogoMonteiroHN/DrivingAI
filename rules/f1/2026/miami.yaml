@@ -1,0 +1,21 @@
+# GP de Miami 2026. Só factos resumidos por nós + link para a FIA.
+categoria: f1
+ano: 2026
+pista: miami
+nome: "Miami (EUA)"
+jogos:
+  f1-25: { track_id: 30 }
+fontes:
+  - titulo: "Race Director's Competition Notes (GP de Miami 2026)"
+    versao: "V3"
+    data: "2026-05-02"
+    url: "https://www.fia.com/system/files/decision-document/2026_miami_grand_prix_-_race_directors_competition_notes_v3.pdf"
+fim_de_semana:
+  formato: sprint
+  confirmado: true
+limites_pista:
+  - curva: 19
+    onde: []
+    consequencia: apaga_volta_e_seguinte
+    texto: "Na T19, sair dos limites apaga essa volta e a seguinte."
+    confirmado: true
