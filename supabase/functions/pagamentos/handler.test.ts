@@ -14,6 +14,9 @@ function falso(o: Partial<Deps> = {}) {
     allow: async () => true,
     podeComprar: async () => ({ estado: "ok", pais: "PT" }),
     lugarPagoEquipa: async () => false,
+    pedirLugares: async () => ({ estado: "ok", subscricao: "sub_1", periodo: "mensal", membros: 1 }),
+    cancelarPedidoLugares: async () => {},
+    fimPedidoLugares: async () => {},
     cliente: async () => cliente,
     ligarCliente: async (_u, c) => { cliente ??= c; return cliente; },
     async stripe(caminho, corpo, chave) {
@@ -38,7 +41,9 @@ test("sem sessão: 401; estado diz se está configurado e em modo de teste", asy
   const f = falso();
   assert.equal((await handle(null, { acao: "estado" }, f.deps)).status, 401);
   assert.deepEqual((await handle(USER, { acao: "estado" }, f.deps)).corpo,
-    { ok: true, configurado: true, modo: "teste", planos: { pro_mensal: true, pro_anual: true, equipa_mensal: false, equipa_anual: true } });
+    { ok: true, configurado: true, modo: "teste",
+      planos: { pro_mensal: true, pro_anual: true, equipa_mensal: false, equipa_anual: true, lugar_mensal: false, lugar_anual: false },
+      lugares: { incluidos: 3, max: 20 } });
   const g = falso({ configurado: false });
   assert.equal((await handle(USER, { acao: "estado" }, g.deps)).corpo.configurado, false);
 });
@@ -180,4 +185,171 @@ test("6.7: ordem — língua inválida dá 400 antes de 'em preparação'; váli
   const f = falso({ configurado: false });
   assert.equal((await handle(USER, { acao: "checkout", plano: "pro", periodo: "mensal", lang: "xx" }, f.deps)).status, 400);
   assert.equal((await handle(USER, { acao: "checkout", plano: "pro", periodo: "mensal", lang: "pt" }, f.deps)).status, 503);
+});
+
+// ---------------------------------------------------------------------------------------
+// Lugares do Equipa (4.4).
+const PRECOS_L = { equipa_mensal: "price_EM", lugar_mensal: "price_LM", lugar_anual: "price_LA" };
+const SUB_EQUIPA = (extra: number | null, o: Record<string, unknown> = {}) => ({
+  object: "subscription", id: "sub_1", customer: "cus_1", status: "active", metadata: { user_id: USER.id },
+  items: { data: [
+    { id: "si_plano", price: { id: "price_EM" }, quantity: 1, current_period_end: 1800100000 },
+    ...(extra ? [{ id: "si_extra", price: { id: "price_LM" }, quantity: extra, current_period_end: 1800100000 }] : []),
+  ] },
+  ...o,
+});
+
+const VISTO = { valor: 500, moeda: "EUR", impostos: "nd" };
+const PRECO_LM = { id: "price_LM", active: true, unit_amount: 500, currency: "eur", recurring: { interval: "month", interval_count: 1 } };
+
+function falsoLugares(sub: unknown, o: Partial<Deps> = {}, resposta = { status: 200, json: {} as unknown }, precoLM: unknown = PRECO_LM) {
+  const reg: string[] = [];
+  const f = falso({
+    precos: PRECOS_L,
+    precoStripe: async () => ({ status: 500, json: null }),
+    pedirLugares: async (_u, n) => { reg.push(`pedir ${n}`); return { estado: "ok", subscricao: "sub_1", periodo: "mensal", membros: 2 }; },
+    cancelarPedidoLugares: async () => { reg.push("cancelar"); },
+    fimPedidoLugares: async () => { reg.push("fim"); },
+    async stripeGet(caminho) {
+      if (caminho === "/v1/prices/price_LM") return { status: 200, json: precoLM };
+      reg.push(`GET ${caminho}`);
+      return { status: 200, json: sub };
+    },
+    async stripe(caminho, corpo) { reg.push(`POST ${caminho} ${decodeURIComponent(corpo)}`); return resposta; },
+    ...o,
+  });
+  return { ...f, reg };
+}
+
+test("lugares: aumentar cobra já e só conta depois de pago; o plano não muda aqui", async () => {
+  // Sem lugares extra ainda: acrescenta o item do lugar.
+  const f = falsoLugares(SUB_EQUIPA(null));
+  const r = await handle(USER, { acao: "lugares", lugares: 5, ...VISTO }, f.deps);
+  assert.deepEqual(r, { status: 200, corpo: { ok: true, mudou: true, pendente: false, lugares: 5 } });
+  assert.deepEqual(f.reg, [
+    "pedir 5", "GET /v1/subscriptions/sub_1",
+    "POST /v1/subscriptions/sub_1 items[0][price]=price_LM&items[0][quantity]=2&proration_behavior=always_invoice&payment_behavior=pending_if_incomplete",
+    "cancelar",
+  ]);
+  // Já com 2 extra: muda a quantidade do item que existe. Pagamento por confirmar: pendente.
+  const g = falsoLugares(SUB_EQUIPA(2), {}, { status: 200, json: { pending_update: { expires_at: 1 } } });
+  const r2 = await handle(USER, { acao: "lugares", lugares: 8, ...VISTO }, g.deps);
+  assert.equal(r2.corpo.pendente, true);
+  assert.ok(g.reg.includes("POST /v1/subscriptions/sub_1 items[0][id]=si_extra&items[0][quantity]=5&proration_behavior=always_invoice&payment_behavior=pending_if_incomplete"));
+});
+
+test("lugares: aumentar só com o preço que o dono viu e um preço válido no Stripe", async () => {
+  for (const visto of [{}, { ...VISTO, valor: 400 }, { ...VISTO, valor: "500" }, { ...VISTO, moeda: "BRL" }, { ...VISTO, impostos: "inclusive" }]) {
+    const f = falsoLugares(SUB_EQUIPA(null));
+    assert.equal((await handle(USER, { acao: "lugares", lugares: 5, ...visto }, f.deps)).corpo.erro, "preco_mudou");
+    assert.ok(!f.reg.some((x) => x.startsWith("POST")));
+    assert.equal(f.reg.at(-1), "cancelar");
+  }
+  // Para cobrar, o preço lê-se ao Stripe (não o guardado para mostrar): desativado, não cobra.
+  const g = falsoLugares(SUB_EQUIPA(null), {}, undefined, { ...PRECO_LM, active: false });
+  assert.equal((await handle(USER, { acao: "lugares", lugares: 5, ...VISTO }, g.deps)).corpo.erro, "em_preparacao");
+  assert.ok(!g.reg.some((x) => x.startsWith("POST")));
+  // Reduzir não precisa do preço.
+  const h = falsoLugares(SUB_EQUIPA(2), {}, undefined, null);
+  assert.equal((await handle(USER, { acao: "lugares", lugares: 4 }, h.deps)).status, 200);
+  // No período de teste não se aumenta (reduzir sim).
+  const k = falsoLugares(SUB_EQUIPA(2, { status: "trialing" }));
+  assert.equal((await handle(USER, { acao: "lugares", lugares: 6, ...VISTO }, k.deps)).corpo.erro, "em_teste");
+  assert.ok(!k.reg.some((x) => x.startsWith("POST")));
+  const m = falsoLugares(SUB_EQUIPA(2, { status: "trialing" }));
+  assert.equal((await handle(USER, { acao: "lugares", lugares: 4 }, m.deps)).status, 200);
+});
+
+test("lugares: reduzir sem crédito; para 3 tira o item; o trinco das entradas fica até ao webhook", async () => {
+  const f = falsoLugares(SUB_EQUIPA(4));
+  assert.equal((await handle(USER, { acao: "lugares", lugares: 4 }, f.deps)).status, 200);
+  assert.deepEqual(f.reg.slice(2), ["POST /v1/subscriptions/sub_1 items[0][id]=si_extra&items[0][quantity]=1&proration_behavior=none", "fim"]);
+  const g = falsoLugares(SUB_EQUIPA(4));
+  await handle(USER, { acao: "lugares", lugares: 3 }, g.deps);
+  assert.deepEqual(g.reg.slice(2), ["POST /v1/subscriptions/sub_1 items[0][id]=si_extra&items[0][deleted]=true&proration_behavior=none", "fim"]);
+});
+
+test("lugares: abaixo dos membros atuais, sem plano ou com pagamento em falta, nada vai ao Stripe", async () => {
+  for (const [estado, membros] of [["membros", 4], ["sem_plano", 0], ["pagamento", 0], ["em_curso", 0]] as const) {
+    const f = falsoLugares(SUB_EQUIPA(2), {
+      pedirLugares: async () => ({ estado, subscricao: null, periodo: null, membros }),
+    });
+    const r = await handle(USER, { acao: "lugares", lugares: 3 }, f.deps);
+    assert.equal(r.status, 409);
+    assert.equal(r.corpo.erro, estado);
+    if (estado === "membros") assert.equal(r.corpo.membros, 4);
+    assert.ok(!f.reg.some((x) => x.startsWith("GET") || x.startsWith("POST")));
+  }
+});
+
+test("lugares: pedido fora dos limites ou sem preço do lugar: recusado sem tocar em nada", async () => {
+  for (const n of [2, 21, 4.5, "5", null]) {
+    const f = falsoLugares(SUB_EQUIPA(null));
+    assert.equal((await handle(USER, { acao: "lugares", lugares: n }, f.deps)).corpo.erro, "lugares");
+    assert.deepEqual(f.reg, []);
+  }
+  const g = falsoLugares(SUB_EQUIPA(null), { precos: { equipa_mensal: "price_EM" } });
+  assert.equal((await handle(USER, { acao: "lugares", lugares: 5 }, g.deps)).corpo.erro, "em_preparacao");
+  assert.deepEqual(g.reg, []);
+  const h = falsoLugares(SUB_EQUIPA(null), { configurado: false });
+  assert.equal((await handle(USER, { acao: "lugares", lugares: 5 }, h.deps)).corpo.erro, "em_preparacao");
+  assert.deepEqual(h.reg, []);
+  // Só o preço do outro período: o pedido passa a base de dados mas não vai ao Stripe.
+  const k = falsoLugares(SUB_EQUIPA(null), { precos: { equipa_mensal: "price_EM", lugar_anual: "price_LA" } });
+  assert.equal((await handle(USER, { acao: "lugares", lugares: 5 }, k.deps)).corpo.erro, "em_preparacao");
+  assert.deepEqual(k.reg, ["pedir 5", "cancelar"]);
+  assert.equal((await handle(null, { acao: "lugares", lugares: 5 }, falsoLugares(null).deps)).status, 401);
+});
+
+test("lugares: a subscrição no Stripe tem de ser a do piloto, ativa, do Equipa e sem mudança por pagar", async () => {
+  const casos: unknown[] = [
+    SUB_EQUIPA(null, { metadata: { user_id: "00000000-0000-0000-0000-0000000000b2" } }),
+    SUB_EQUIPA(null, { status: "past_due" }),
+    SUB_EQUIPA(null, { id: "sub_outra" }),
+    { ...SUB_EQUIPA(null), items: { data: [{ id: "si_p", price: { id: "price_PM" }, quantity: 1 }] } },
+    { ...SUB_EQUIPA(null), items: { data: [{ id: "si_p", price: { id: "price_EM" }, quantity: 1 }, { id: "si_x", price: { id: "price_LA" }, quantity: 1 }] } },
+    null,
+  ];
+  for (const sub of casos) {
+    const f = falsoLugares(sub);
+    const r = await handle(USER, { acao: "lugares", lugares: 5 }, f.deps);
+    assert.equal(r.corpo.erro, "subscricao");
+    assert.ok(!f.reg.some((x) => x.startsWith("POST")));
+    assert.equal(f.reg.at(-1), "cancelar");
+  }
+  const p = falsoLugares(SUB_EQUIPA(2, { pending_update: { expires_at: 1 } }));
+  assert.equal((await handle(USER, { acao: "lugares", lugares: 6 }, p.deps)).corpo.erro, "pendente");
+  assert.ok(!p.reg.some((x) => x.startsWith("POST")));
+});
+
+test("lugares: o mesmo número não muda nada; falha ou cartão recusado no Stripe desfaz o trinco", async () => {
+  const f = falsoLugares(SUB_EQUIPA(2));
+  assert.deepEqual((await handle(USER, { acao: "lugares", lugares: 5 }, f.deps)).corpo, { ok: true, mudou: false, lugares: 5 });
+  assert.deepEqual(f.reg, ["pedir 5", "GET /v1/subscriptions/sub_1", "cancelar"]);
+  // Recusa certa do Stripe (402, 4xx): desfaz o limite de entrada. 5xx: não se sabe se aplicou,
+  // o limite fica e larga-se só o pedido.
+  for (const [status, erro, fim] of [[402, "cartao", "cancelar"], [400, "stripe", "cancelar"], [500, "stripe", "fim"]] as const) {
+    const g = falsoLugares(SUB_EQUIPA(2), {}, { status, json: {} });
+    assert.equal((await handle(USER, { acao: "lugares", lugares: 3 }, g.deps)).corpo.erro, erro);
+    assert.equal(g.reg.at(-1), fim);
+  }
+  // Exceção a meio (ex.: tempo esgotado no POST): larga só o pedido; a exceção segue (500).
+  const h = falsoLugares(SUB_EQUIPA(2), { async stripe() { throw new Error("rede"); } });
+  await assert.rejects(handle(USER, { acao: "lugares", lugares: 3 }, h.deps));
+  assert.equal(h.reg.at(-1), "fim");
+});
+
+test("preço do lugar: só o que está ativo no Stripe, com o intervalo certo; sem chave, em preparação", async () => {
+  const precos: Record<string, unknown> = {
+    price_LM: { id: "price_LM", active: true, unit_amount: 500, currency: "eur", tax_behavior: "inclusive", recurring: { interval: "month", interval_count: 1 } },
+    // Intervalo trocado: não se mostra (o Stripe nem o juntaria à subscrição).
+    price_LA: { id: "price_LA", active: true, unit_amount: 5000, currency: "eur", recurring: { interval: "month", interval_count: 1 } },
+  };
+  const f = falso({ precos: PRECOS_L, async stripeGet(c) { return { status: 200, json: precos[c.split("/").at(-1)!] }; } });
+  assert.deepEqual((await handle(USER, { acao: "precoLugar" }, f.deps)).corpo,
+    { ok: true, precos: { mensal: { valor: 500, moeda: "EUR", impostos: "inclusive" } } });
+  precos.price_LM = { ...precos.price_LM as object, active: false };
+  assert.deepEqual((await handle(USER, { acao: "precoLugar" }, f.deps)).corpo, { ok: true, precos: {} });
+  assert.equal((await handle(USER, { acao: "precoLugar" }, falso({ configurado: false }).deps)).status, 503);
+  assert.equal((await handle(null, { acao: "precoLugar" }, f.deps)).status, 401);
 });

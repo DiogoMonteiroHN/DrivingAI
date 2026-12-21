@@ -117,9 +117,14 @@ export function eventosDoResumo(r: Resumo, s: Sessao): Evento[] {
 /** Pontos positivos que contam por dia (UTC): mais do que isto no mesmo dia não sobe. */
 export const MAX_POSITIVOS_DIA = 30;
 
+/** Eventos fora do limite diário: os programas de treino dão pontos uma só vez cada (9 no
+ *  total), por isso não se perdem por terem sido feitos num dia cheio. */
+const FORA_DO_LIMITE: ReadonlySet<string> = new Set(["programa_cumprido"]);
+
 /** Um resumo guardado, como a base de dados o devolve para recalcular. */
 export interface Guardado {
   dia: string; // AAAA-MM-DD (UTC)
+  /** Tipo da sessão, ou "programa" para os pontos de um programa de treino (sem km). */
   tipo: string;
   km: number;
   incidentes: number;
@@ -149,7 +154,7 @@ export function positivosDoDia(resumos: readonly Guardado[], dia: string): numbe
   for (const r of resumos) {
     if (r.dia !== dia) continue;
     for (const e of r.eventos) {
-      if (!Object.hasOwn(PONTOS, e)) continue;
+      if (!Object.hasOwn(PONTOS, e) || FORA_DO_LIMITE.has(e)) continue;
       const p = PONTOS[e as Evento];
       if (p > 0 && n + p <= MAX_POSITIVOS_DIA) n += p;
     }
@@ -158,7 +163,8 @@ export function positivosDoDia(resumos: readonly Guardado[], dia: string): numbe
 }
 
 /** A licença a partir de todos os resumos (por ordem). Os negativos contam sempre; os
- *  positivos até ao limite diário (e as corridas limpas só se os seus pontos contaram). */
+ *  positivos até ao limite diário (e as corridas limpas só se os seus pontos contaram). Os
+ *  programas de treino (tipo "programa") contam fora do limite, na sua altura. */
 export function licencaDe(resumos: readonly Guardado[]): Estado & { nivel: Nivel } {
   let total = 0;
   let corridasLimpas = 0;
@@ -169,7 +175,7 @@ export function licencaDe(resumos: readonly Guardado[]): Estado & { nivel: Nivel
     for (const e of r.eventos) {
       if (!Object.hasOwn(PONTOS, e)) continue;
       const p = PONTOS[e as Evento];
-      if (p > 0) {
+      if (p > 0 && !FORA_DO_LIMITE.has(e)) {
         const ja = positivosDia.get(r.dia) ?? 0;
         if (ja + p > MAX_POSITIVOS_DIA) continue;
         positivosDia.set(r.dia, ja + p);

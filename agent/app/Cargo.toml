@@ -19,6 +19,8 @@ all = { level = "warn", priority = -1 }
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+# Lista das licenças para o ecrã "Sobre" (lê o `cargo metadata` no build.rs).
+serde_json = "1"
 
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
