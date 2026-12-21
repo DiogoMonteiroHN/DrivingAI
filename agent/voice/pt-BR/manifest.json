@@ -1,6 +1,6 @@
 {
  "lingua": "pt-BR",
- "custo_total_usd": 2.27961,
+ "custo_total_usd": 2.29626,
  "frases": {
   "brake.current.100": {
    "texto": "você está freando na placa de cem.",
@@ -5682,6 +5682,84 @@
    "data": "2026-12-20",
    "custo_usd": 0.00145,
    "request_id": "fab498cf-1642-4338-9344-7e3346af5919"
+  },
+  "programa.consistencia": {
+   "texto": "Programa de hoje: consistência. Cinco voltas válidas seguidas, todas a menos de três décimos da média.",
+   "tipo": "fim",
+   "hash": "d673f68fdb0a3177",
+   "ficheiro": "programa.consistencia.ogg",
+   "duracao_s": 7.506,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00357,
+   "request_id": "aba1b5c4-dacb-4c5a-8b83-bc054bdfb2c5"
+  },
+  "programa.feitos": {
+   "texto": "Você já fez todos os programas de treino. Hoje é treino livre.",
+   "tipo": "fim",
+   "hash": "a4139d33b011c251",
+   "ficheiro": "programa.feitos.ogg",
+   "duracao_s": 3.907,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00217,
+   "request_id": "6c578eea-69ce-4d3a-a1c1-ad803b6680c6"
+  },
+  "programa.limites": {
+   "texto": "Programa de hoje: limites de pista. Cinco voltas válidas seguidas.",
+   "tipo": "fim",
+   "hash": "c6f2ed779561e8bc",
+   "ficheiro": "programa.limites.ogg",
+   "duracao_s": 5.507,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00231,
+   "request_id": "8883a37c-07bf-4a7f-9183-f1d5a0670a6d"
+  },
+  "programa.qualificacao": {
+   "texto": "Programa de hoje: volta de classificação. Sua melhor volta a menos de três décimos da volta ideal.",
+   "tipo": "fim",
+   "hash": "a7c30c18fea5b0fd",
+   "ficheiro": "programa.qualificacao.ogg",
+   "duracao_s": 7.207,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00343,
+   "request_id": "55df84b8-e958-4edf-963f-ad7ef11282c3"
+  },
+  "programa.reconhecimento": {
+   "texto": "Programa de hoje: reconhecimento da pista. Três voltas válidas.",
+   "tipo": "fim",
+   "hash": "e377487d4d1dca3d",
+   "ficheiro": "programa.reconhecimento.ogg",
+   "duracao_s": 5.007,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.0022,
+   "request_id": "c1866867-09dd-450f-8bf9-981776430399"
+  },
+  "programa.simulacao": {
+   "texto": "Programa de hoje: simulação de corrida. Dez voltas seguidas, pelo menos oito válidas.",
+   "tipo": "fim",
+   "hash": "d814efb571462474",
+   "ficheiro": "programa.simulacao.ogg",
+   "duracao_s": 6.707,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00298,
+   "request_id": "5dfcdd22-a9a5-42df-a55d-f656b5c9b3ff"
   },
   "radio.check": {
    "texto": "Rádio funcionando, boa sessão.",
