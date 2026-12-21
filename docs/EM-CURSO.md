@@ -20,6 +20,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
+- 3.5 parte 4: pneus, dano e energia — ramo `passo/3.5-pneus-dano-energia` — 21/12/2026 (pedido do Diogo; lê os pacotes 7 e 10 do F1 25 no `telemetry-f1`; só frases já gravadas; sem migrações)
 - 2.6 Média de cada piloto na equipa — ramo `passo/2.6-media` — 20/12/2026
 - 3.10 "O que correu bem" no resumo — ramo `passo/3.10-correu-bem` (PR #77) — 20/12/2026
 - 2.8 Validar setups pelas regras (só os novos; os antigos ficam "por verificar") — ramo `passo/2.8-setups-regras` — 21/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; migração `20261220017000`; mexe em `public_setups`, `web/src/app/[lang]/biblioteca/`)
