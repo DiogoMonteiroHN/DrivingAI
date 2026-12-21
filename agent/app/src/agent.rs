@@ -761,6 +761,18 @@ impl Agent {
         Some((g, t, s.pipe.condition()))
     }
 
+    /// Duelo em pista (passo 3.12): a volta do colega para esta sessão e condição.
+    pub fn set_duel_reference(
+        &self,
+        generation: u32,
+        condition: drivingai_engineer::Condition,
+        lap: Option<drivingai_core::Lap>,
+    ) {
+        self.lock()
+            .pipe
+            .set_duel_reference(generation, condition, lap);
+    }
+
     /// A língua da voz (para escrever as frases que não são de tempo real).
     pub fn lingua(&self) -> drivingai_engineer::Lingua {
         self.lingua

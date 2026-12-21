@@ -101,6 +101,11 @@ pub struct Pipeline {
     traduzir: Traduzir,
     /// Voltas que contavam quando se sugeriu a última pausa (para não insistir).
     fatigue_at: Option<usize>,
+    /// Duelo em pista (passo 3.12): a volta do colega de equipa que serve de referência, para
+    /// que sessão e condição (a app vai buscá-la à cloud), e a volta em que se disse a última
+    /// frase do duelo.
+    duel_ref: Option<(u32, Condition, drivingai_core::Lap)>,
+    duel_said_at: Option<u8>,
     /// Curvas da primeira referência da sessão: a numeração fica fixa (as referências
     /// seguintes numeram-se por elas, pelo ápice mais próximo).
     session_corners: Vec<drivingai_engineer::Corner>,
@@ -229,6 +234,10 @@ const FLAG_TTL_MS: u64 = 10_000;
 const RAIN_TTL_MS: u64 = 45_000;
 /// Uma chamada do plano em pista ("para nesta volta") só serve nesta volta (cerca de 1 min).
 const PLAN_TTL_MS: u64 = 30_000;
+/// A frase do duelo vale pouco tempo (é sobre a volta que acabou).
+const DUEL_TTL_MS: u64 = 30_000;
+/// No máximo uma frase do duelo a cada tantas voltas (não é para repetir sempre).
+const DUEL_EVERY_LAPS: u8 = 3;
 
 /// Ponto da trajetória: (distância na volta, x, z).
 type PathPoint = (f32, f32, f32);
@@ -286,6 +295,8 @@ impl Pipeline {
             lingua: drivingai_engineer::Lingua::PtPt,
             traduzir: Arc::new(|m: &str| Some(m.to_string())),
             fatigue_at: None,
+            duel_ref: None,
+            duel_said_at: None,
             prev_path: None,
             pos: None,
             map_lap: None,
@@ -775,6 +786,7 @@ impl Pipeline {
             }
             self.maybe_update_map(&lap);
             self.check_fatigue(now_ms);
+            self.check_duel(&lap, now_ms);
         }
         if matches!(packet, Packet::LapData(_))
             && let Some(h) = &self.held_lap
@@ -1106,6 +1118,79 @@ impl Pipeline {
         }
     }
 
+    /// A volta do colega para o duelo em pista (a app vai buscá-la à cloud no início da
+    /// sessão). Só vale para esta sessão e condição; `None` desliga o duelo.
+    pub fn set_duel_reference(
+        &mut self,
+        generation: u32,
+        condition: Condition,
+        lap: Option<drivingai_core::Lap>,
+    ) {
+        if generation != self.generation {
+            return;
+        }
+        self.duel_ref = lap.map(|l| (generation, condition, l));
+    }
+
+    /// Há volta do colega para esta sessão e condição.
+    pub fn has_duel_reference(&self, generation: u32, condition: Condition) -> bool {
+        self.duel_ref
+            .as_ref()
+            .is_some_and(|(g, c, _)| *g == generation && *c == condition)
+    }
+
+    /// Duelo em pista (passo 3.12, PLANO §4.20): no fim de uma volta que conta, a curva onde
+    /// o colega ganha mais ("Curva 6: o teu colega ganha-te 0,2 segundos."), só com pedaços
+    /// gravados. Prioridade baixa (o árbitro diz fora das curvas), tema "diferenças", nunca
+    /// em corrida nem com o piloto em ritmo, só na condição da volta do colega e no máximo
+    /// uma vez a cada [`DUEL_EVERY_LAPS`] voltas.
+    fn check_duel(&mut self, lap: &drivingai_core::Lap, now_ms: u64) {
+        if matches!(self.session_kind, SessionKind::Race) || self.em_ritmo {
+            return;
+        }
+        let Some((g, cond, mate)) = &self.duel_ref else {
+            return;
+        };
+        if *g != self.generation || *cond != self.coach.condition() {
+            return;
+        }
+        if !lap.usable() || lap.time_estimated {
+            return;
+        }
+        if self
+            .duel_said_at
+            .is_some_and(|n| lap.number < n.saturating_add(DUEL_EVERY_LAPS))
+        {
+            return;
+        }
+        // A numeração das curvas da sessão (a mesma dos conselhos); sem referência ainda,
+        // as curvas desta volta.
+        let corners = if self.session_corners.is_empty() {
+            drivingai_engineer::detect_corners(lap)
+        } else {
+            drivingai_engineer::renumber_like(
+                &self.session_corners,
+                &drivingai_engineer::detect_corners(lap),
+            )
+        };
+        if let Some(text) = drivingai_engineer::duel_call(lap, mate, &corners) {
+            self.duel_said_at = Some(lap.number);
+            self.arbiter.push(
+                Message::new(
+                    "duelo",
+                    Topic::Gaps,
+                    Priority::Low,
+                    text,
+                    now_ms,
+                    DUEL_TTL_MS,
+                )
+                // O treinador (performance): conselho de ritmo, com o colega como referência.
+                .by(drivingai_engineer::Specialist::Performance),
+                &self.prefs,
+            );
+        }
+    }
+
     /// Plano de corrida em pista (passo 3.13): janela de paragem, Safety Car e chuva, só
     /// em corrida e depois da partida (semáforos apagados; ou com a app aberta a meio da
     /// corrida, da volta 2 em diante). Nunca na volta de formação.
@@ -1186,6 +1271,8 @@ impl Pipeline {
         self.session_corners.clear();
         self.summary_key = None;
         self.fatigue_at = None;
+        self.duel_ref = None;
+        self.duel_said_at = None;
         self.end_summary.clear();
         self.generation = self.tracker.session_generation();
         let condition = self.coach.condition();
