@@ -1,0 +1,93 @@
+{
+  "_": "Gerado por scripts/prontidao-linguas.py (não editar à mão). Ver o guia docs/localizacao/NOVA-LINGUA.md.",
+  "linguas": {
+    "en-GB": {
+      "app": {
+        "faltam": 0
+      },
+      "caminho": "en",
+      "legal": {
+        "existe": true
+      },
+      "motor": {
+        "faltam": 0
+      },
+      "pronta": true,
+      "site": {
+        "faltam": 0
+      },
+      "suspeitos": 1,
+      "voz": {
+        "faltam": 0,
+        "gravadas": 1239,
+        "total": 1239
+      }
+    },
+    "es-ES": {
+      "app": {
+        "faltam": 0
+      },
+      "caminho": "es",
+      "legal": {
+        "existe": true
+      },
+      "motor": {
+        "faltam": 0
+      },
+      "pronta": true,
+      "site": {
+        "faltam": 0
+      },
+      "suspeitos": 0,
+      "voz": {
+        "faltam": 0,
+        "gravadas": 1239,
+        "total": 1239
+      }
+    },
+    "pt-BR": {
+      "app": {
+        "faltam": 0
+      },
+      "caminho": "br",
+      "legal": {
+        "existe": true
+      },
+      "motor": {
+        "faltam": 0
+      },
+      "pronta": true,
+      "site": {
+        "faltam": 0
+      },
+      "suspeitos": 3,
+      "voz": {
+        "faltam": 0,
+        "gravadas": 1239,
+        "total": 1239
+      }
+    },
+    "pt-PT": {
+      "app": {
+        "faltam": 0
+      },
+      "caminho": "pt",
+      "legal": {
+        "existe": true
+      },
+      "motor": {
+        "faltam": 0
+      },
+      "pronta": true,
+      "site": {
+        "faltam": 0
+      },
+      "suspeitos": 4,
+      "voz": {
+        "faltam": 0,
+        "gravadas": 1239,
+        "total": 1239
+      }
+    }
+  }
+}
