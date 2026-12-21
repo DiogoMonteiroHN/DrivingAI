@@ -295,4 +295,40 @@
       });
     }).catch(function () {}).then(function () { b.disabled = false; delete b.dataset.ocupado; b.textContent = t("pc.verificar"); });
   });
+
+  // ---- Clips dos melhores momentos (desligados por defeito) ----
+  var CLIPS_MOTIVOS = ["so_windows", "sem_codificador", "placa_por_verificar", "disco"];
+  function clips(v) {
+    $("clips-ligado").checked = v.ligado;
+    // Num PC fraco grava sempre em leve: mostra o modo que vale.
+    $("clips-modo").value = v.so_leve ? "leve" : v.modo;
+    var bloqueado = !!v.bloqueio;
+    // Bloqueado: não se pode ligar, mas pode-se sempre desligar.
+    $("clips-ligado").disabled = bloqueado && !v.ligado;
+    $("clips-modo").disabled = bloqueado || v.so_leve;
+    CLIPS_MOTIVOS.forEach(function (m) { $("clips-" + m).hidden = v.bloqueio !== m; });
+    $("clips-so_leve").hidden = bloqueado || !v.so_leve;
+    $("clips-cheia").hidden = !v.cheia;
+    $("clips-a_gravar").hidden = !v.a_gravar;
+    var modelo = tOuNada("clips.guardados") || "Clips guardados neste PC: {n}";
+    $("clips-guardados").textContent = modelo.split("{n}").join(String(v.guardados));
+  }
+  var clipsMudouEm = 0;
+  function clipsDefinir() {
+    clipsMudouEm = Date.now();
+    invoke("definir_clips", { ligado: $("clips-ligado").checked, modo: $("clips-modo").value })
+      .then(clips).catch(function () {});
+  }
+  $("clips-ligado").addEventListener("change", clipsDefinir);
+  $("clips-modo").addEventListener("change", clipsDefinir);
+  $("clips-pasta").addEventListener("click", function () {
+    invoke("abrir_pasta_clips").catch(function () {});
+  });
+  function clipsRefresh() {
+    // Logo a seguir a uma mudança, a resposta dela é que manda (não desfaz o clique).
+    if (Date.now() - clipsMudouEm < 3000) return;
+    invoke("clips_estado").then(clips).catch(function () {});
+  }
+  clipsRefresh();
+  setInterval(clipsRefresh, 5000);
 })();

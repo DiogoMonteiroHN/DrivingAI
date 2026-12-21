@@ -8,6 +8,7 @@
 
 mod agent;
 mod atualizacoes;
+mod clips;
 mod conta;
 mod desafios;
 mod duelo;
@@ -359,6 +360,38 @@ fn show_window(app: &tauri::AppHandle) {
     }
 }
 
+#[tauri::command]
+fn clips_estado(clips: State<'_, Arc<clips::Clips>>) -> clips::Vista {
+    clips.vista()
+}
+
+#[tauri::command]
+fn definir_clips(
+    clips: State<'_, Arc<clips::Clips>>,
+    ligado: bool,
+    modo: String,
+) -> Result<clips::Vista, String> {
+    let modo = match modo.as_str() {
+        "normal" => drivingai_clips::Modo::Normal,
+        "leve" => drivingai_clips::Modo::Leve,
+        _ => return Err("modo desconhecido".into()),
+    };
+    clips.definir(ligado, modo)
+}
+
+/// Abre a pasta dos clips no Explorador (só essa pasta, decidida do lado do Rust).
+#[tauri::command]
+fn abrir_pasta_clips(
+    app: tauri::AppHandle,
+    clips: State<'_, Arc<clips::Clips>>,
+) -> Result<(), String> {
+    let dir = clips.pasta();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    app.opener()
+        .open_path(dir.to_string_lossy(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
 fn main() {
     let dir = data_dir();
     let log = Arc::new(drivingai_diag::Log::new());
@@ -389,6 +422,8 @@ fn main() {
     preferencias::iniciar(log.clone(), conta.clone(), agent.clone());
     desafios::iniciar(log.clone(), conta.clone(), agent.clone());
     duelo::iniciar(log.clone(), conta.clone(), agent.clone());
+    let clips = clips::iniciar(log.clone(), data_dir(), agent.clone());
+    agent.set_clips(clips.clone());
 
     let atualizacoes = atualizacoes::Atualizacoes::new(log.clone(), agent.clone());
 
@@ -402,6 +437,7 @@ fn main() {
         .manage(agent)
         .manage(reporter)
         .manage(conta)
+        .manage(clips)
         .manage(atualizacoes)
         .invoke_handler(tauri::generate_handler![
             estado,
@@ -416,6 +452,9 @@ fn main() {
             abrir_ecra,
             lingua,
             definir_lingua,
+            clips_estado,
+            definir_clips,
+            abrir_pasta_clips,
             atualizacoes::atualizacao_estado,
             atualizacoes::atualizacao_mais_tarde,
             atualizacoes::atualizar_agora

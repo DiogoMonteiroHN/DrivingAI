@@ -103,6 +103,8 @@ pub struct Agent {
     perf: Mutex<Option<drivingai_syscheck::perf::PerfStats>>,
     /// Para onde vão as voltas fechadas (guardar e enviar para a cloud), se houver.
     voltas: Mutex<Option<std::sync::mpsc::SyncSender<crate::voltas::Entrega>>>,
+    /// Clips dos melhores momentos (recebem as voltas fechadas), se houver.
+    clips: Mutex<Option<Arc<crate::clips::Clips>>>,
 }
 
 /// Intervalo entre leituras do próprio processo.
@@ -232,6 +234,24 @@ impl Agent {
         }
     }
 
+    /// Liga os clips dos melhores momentos (recebem cada volta fechada).
+    pub fn set_clips(&self, clips: Arc<crate::clips::Clips>) {
+        *self.clips.lock().unwrap_or_else(PoisonError::into_inner) = Some(clips);
+    }
+
+    /// O número da volta em curso, se há jogo (os clips veem quando o piloto passa a linha
+    /// com o relógio real: o da volta do jogo pára nas pausas).
+    pub fn volta_atual(&self) -> Option<u8> {
+        let s = self.lock();
+        let jogo = s.last_packet.is_some_and(|t| t.elapsed() <= GAME_TIMEOUT);
+        jogo.then(|| s.pipe.snapshot().lap)
+    }
+
+    /// Há quanto tempo chegou o último pacote do jogo (`None`: nenhum desde que a app abriu).
+    pub fn telemetry_age(&self) -> Option<Duration> {
+        self.lock().last_packet.map(|t| t.elapsed())
+    }
+
     /// Liga a saída das voltas fechadas (guardar e enviar para a cloud).
     pub fn set_lap_sink(&self, tx: std::sync::mpsc::SyncSender<crate::voltas::Entrega>) {
         *self.voltas.lock().unwrap_or_else(PoisonError::into_inner) = Some(tx);
@@ -315,6 +335,7 @@ impl Agent {
             lingua,
             perf: Mutex::new(None),
             voltas: Mutex::new(None),
+            clips: Mutex::new(None),
         });
         // Medidor do próprio processo, numa thread à parte (barato: só este processo).
         let m = agent.clone();
@@ -570,6 +591,18 @@ impl Agent {
         // atrasa a telemetria nem a voz). Fila cheia: perde-se essa volta.
         let fechadas = s.pipe.take_closed_laps();
         let resumos = s.pipe.take_licence_summaries();
+        // Os clips só leem um resumo de cada volta (a volta segue inteira para a fila).
+        if !fechadas.is_empty()
+            && let Some(c) = self
+                .clips
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .as_ref()
+        {
+            for v in &fechadas {
+                c.volta(crate::clips::resumo(v), v.lap.number);
+            }
+        }
         let equipas = s.pipe.take_team_summaries();
         if !(fechadas.is_empty() && resumos.is_empty() && equipas.is_empty())
             && let Some(tx) = self

@@ -325,6 +325,34 @@ pub fn disk_check(dir: &Path) -> Check {
     disk_status(d.available_space())
 }
 
+/// O básico do PC para as regras dos clips (PLANO §4.27): núcleos físicos, memória total
+/// (GB) e espaço livre no disco de `dir` (GB). `None` no que não se conseguiu ler.
+pub fn pc_basico(dir: &Path) -> (Option<usize>, Option<f64>, Option<f64>) {
+    const GB: f64 = 1024.0 * 1024.0 * 1024.0;
+    let (nucleos, ram) = match sysinfo::System::new() {
+        Ok(mut sys) => {
+            sys.refresh_memory();
+            (
+                sysinfo::System::physical_core_count().ok(),
+                Some(sys.total_memory() as f64 / GB).filter(|g| *g > 0.0),
+            )
+        }
+        Err(_) => (None, None),
+    };
+    let kind = sysinfo::DiskRefreshKind::nothing().with_storage();
+    let disco = sysinfo::Disks::new_with_refreshed_list_specifics(kind)
+        .ok()
+        .and_then(|disks| {
+            let dir = absolute_plain(dir);
+            disks
+                .iter()
+                .filter(|d| dir.starts_with(d.mount_point()))
+                .max_by_key(|d| d.mount_point().as_os_str().len())
+                .map(|d| d.available_space() as f64 / GB)
+        });
+    (nucleos, ram, disco)
+}
+
 /// Caminho absoluto sem o prefixo `\\?\` do Windows (que o `canonicalize` põe e que os
 /// pontos de montagem `C:\` não têm).
 pub fn absolute_plain(dir: &Path) -> std::path::PathBuf {

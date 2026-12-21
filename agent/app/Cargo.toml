@@ -41,6 +41,7 @@ drivingai-voice = { path = "../crates/voice" }
 drivingai-audio = { path = "../crates/audio" }
 drivingai-tts = { path = "../crates/tts" }
 drivingai-cloud = { path = "../crates/cloud" }
+drivingai-clips = { path = "../crates/clips" }
 drivingai-update = { path = "../crates/update" }
 # 2.12 ou mais recente: `requireSignedVersion` (versões mais antigas ignoram-no em silêncio).
 tauri-plugin-updater = "2.12"
