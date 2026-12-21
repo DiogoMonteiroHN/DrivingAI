@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { exigirConta } from "@/lib/conta";
-import { erroEquipa } from "@/lib/equipa-gestao";
+import { erroEquipa, lugaresDoFormulario, resultadoLugares, valorDoFormulario } from "@/lib/equipa-gestao";
+import { chamarPagamentos } from "@/lib/pagamentos";
 
 const UUID = /^[0-9a-f-]{36}$/;
 
@@ -81,4 +82,17 @@ export async function entrarEquipa(dados: FormData): Promise<void> {
   const duplo = sub.data?.plano === "pro" && ["ativa", "teste", "pagamento_falhou"].includes(String(sub.data?.estado))
     && Array.isArray(lugar.data) && lugar.data.length === 1;
   redirect(duplo ? `/${lang}/conta/plano` : `/${lang}/conta/equipa`);
+}
+
+/** Muda o número de lugares do Equipa (4.4). Só pede ao Stripe (função `pagamentos`); os lugares
+ *  mudam quando o webhook ler a subscrição. Para aumentar vai o preço por lugar que o dono viu. */
+export async function mudarLugares(dados: FormData): Promise<void> {
+  const { aqui } = await contexto(dados);
+  if (dados.get("confirmo") !== "1") redirect(`${aqui}?erro=lugaresConfirmar#lugares`);
+  const lugares = lugaresDoFormulario(dados.get("lugares"));
+  if (lugares === null) redirect(`${aqui}?erro=falhou#lugares`);
+  const valor = valorDoFormulario(dados.get("valor"));
+  const r = await chamarPagamentos({ acao: "lugares", lugares, ...(valor !== null ? { valor } : {}) });
+  const x = resultadoLugares(r);
+  redirect("ok" in x ? `${aqui}?ok=${x.ok}#lugares` : `${aqui}?erro=${x.erro}#lugares`);
 }

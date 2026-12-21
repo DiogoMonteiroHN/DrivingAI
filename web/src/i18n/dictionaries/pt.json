@@ -1057,7 +1057,10 @@
         "convite": "Convite criado: copia o link e envia-o a um colega.",
         "removido": "Membro removido.",
         "apagada": "Equipa apagada.",
-        "saiu": "Saíste da equipa."
+        "saiu": "Saíste da equipa.",
+        "lugares": "Pedido feito no Stripe. Os lugares atualizam-se aqui assim que o Stripe confirmar (normalmente em segundos): recarrega a página.",
+        "lugaresPendente": "O pagamento dos lugares novos está por confirmar (por exemplo, o banco pediu autorização). Conclui-o nas faturas, em «Gerir subscrição», em O meu plano. Os lugares só contam depois de pagos; se não pagares em 23 horas, nada muda.",
+        "lugaresIgual": "Já tens esse número de lugares: nada mudou."
       },
       "erros": {
         "plano": "Para criar uma equipa e convidar colegas precisas do plano Equipa ativo.",
@@ -1070,10 +1073,19 @@
         "nome": "O nome tem de ter entre 1 e 60 caracteres.",
         "confirmar": "Marca a confirmação para apagar a equipa.",
         "falhou": "Não foi possível fazer isso. Tenta mais tarde.",
-        "planoDono": "O plano Equipa do dono não está ativo: por agora não se pode entrar nesta equipa."
+        "planoDono": "O plano Equipa do dono não está ativo: por agora não se pode entrar nesta equipa.",
+        "lugaresMembros": "Não podes ficar com menos lugares do que os membros que a equipa tem agora (tu incluído). Remove membros primeiro.",
+        "lugaresPagamento": "O último pagamento do plano falhou: atualiza o cartão em «Gerir subscrição», em O meu plano, antes de mudar os lugares.",
+        "lugaresPendente": "Há um pagamento de lugares por concluir. Conclui-o (ou espera que expire) antes de pedir outra mudança.",
+        "lugaresCartao": "O cartão foi recusado: nada mudou. Atualiza-o em «Gerir subscrição», em O meu plano.",
+        "lugaresPreparacao": "Os lugares extra ainda estão em preparação. Tenta mais tarde.",
+        "lugaresPreco": "O preço dos lugares mudou entretanto: nada foi cobrado. Confirma o preço novo e tenta outra vez.",
+        "lugaresSubscricao": "Não conseguimos mudar os lugares desta subscrição. Escreve-nos pelo contacto do site.",
+        "lugaresMuitos": "Demasiados pedidos. Tenta daqui a uma hora.",
+        "lugaresConfirmar": "Marca a confirmação para mudar os lugares."
       },
       "criar": "Criar uma equipa",
-      "criarTexto": "Com o plano Equipa crias uma equipa com 3 lugares: tu e mais dois pilotos. Enquanto o teu plano estiver ativo, os colegas nos lugares da equipa têm o mesmo que o Pro.",
+      "criarTexto": "Com o plano Equipa crias uma equipa com 3 lugares: tu e mais dois pilotos. Enquanto o teu plano estiver ativo, os colegas nos lugares da equipa têm o mesmo que o Pro. Depois podes comprar lugares extra.",
       "nome": "Nome da equipa",
       "criarBotao": "Criar equipa",
       "planoInativo": "O plano Equipa não está ativo: os colegas não têm as funções pagas e não podes criar convites.",
@@ -1103,7 +1115,28 @@
         "voltar": "Ir para o painel",
         "planoInativo": "O plano Equipa do dono não está ativo: por agora não se pode entrar nesta equipa."
       },
-      "semPlano": "Para criar uma equipa precisas do plano Equipa: assina-o em O meu plano."
+      "semPlano": "Para criar uma equipa precisas do plano Equipa: assina-o em O meu plano.",
+      "lugaresExtra": {
+        "titulo": "Lugares",
+        "total": "Tens {total} lugares: {incluidos} incluídos no plano e {extra} extra.",
+        "emPreparacao": "Os lugares extra ainda estão em preparação.",
+        "preco": "Cada lugar extra: {preco} por {periodo}",
+        "periodos": {
+          "mensal": "mês",
+          "anual": "ano"
+        },
+        "impostos": {
+          "inclusive": " (IVA incluído).",
+          "exclusive": " (mais IVA, se aplicável).",
+          "nd": "."
+        },
+        "aumentar": "Aumentar: pagas já, no cartão do plano, a parte proporcional até à próxima renovação. Os lugares novos contam assim que o pagamento passar.",
+        "reduzir": "Reduzir: tem efeito já, sem crédito nem reembolso do que já pagaste.",
+        "minimo": "Mínimo: os membros que a equipa tem agora (tu incluído); para reduzir mais, remove membros primeiro. Máximo: {max} lugares.",
+        "campo": "Lugares no total ({min} a {max})",
+        "confirmo": "Confirmo: cada lugar a mais custa {preco} por período, cobrado já de forma proporcional; reduzir não dá reembolso.",
+        "botao": "Mudar lugares"
+      }
     },
     "beta": {
       "titulo": "Beta fechada",

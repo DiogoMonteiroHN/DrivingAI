@@ -1,7 +1,8 @@
 // Função do Supabase (Deno): POST /functions/v1/pagamentos, chamada pelo SERVIDOR do site
 // com o JWT do piloto (nunca pelo browser diretamente). Corpo: {acao: "estado"} ou
 // {acao: "checkout", plano: "pro"|"equipa", periodo: "mensal"|"anual", lang} ou {acao: "portal", lang}
-// ou {acao: "lugares", lugares: 3..20} (lugares do Equipa, 4.4; STRIPE_PRECO_LUGAR_MENSAL/_ANUAL).
+// ou {acao: "lugares", lugares: 3..20} ou {acao: "precoLugar"} (lugares do Equipa, 4.4;
+// STRIPE_PRECO_LUGAR_MENSAL/_ANUAL).
 // Ambiente (segredos da função): STRIPE_SECRET_KEY (só sk_test_/rk_test_), STRIPE_WEBHOOK_SECRET, STRIPE_PRECO_*
 // (price_...), SITE_URL (https://...). O Supabase põe SUPABASE_URL, SUPABASE_ANON_KEY e
 // SUPABASE_SERVICE_ROLE_KEY.
@@ -38,6 +39,9 @@ function permitir(id: string): boolean {
   pedidos.set(id, t);
   return t.length <= 20;
 }
+
+// Preços dos lugares extra lidos ao Stripe (10 min por instância): a página da equipa mostra-os.
+const precosLidos = new Map<string, { em: number; r: { status: number; json: unknown } }>();
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -113,6 +117,17 @@ Deno.serve(async (req) => {
         signal: AbortSignal.timeout(15_000),
       });
       return { status: res.status, json: await res.json().catch(() => null) };
+    },
+    async precoStripe(id) {
+      const guardado = precosLidos.get(id);
+      if (guardado && Date.now() - guardado.em < 10 * 60_000) return guardado.r;
+      const res = await fetch(`https://api.stripe.com/v1/prices/${encodeURIComponent(id)}`, {
+        headers: { Authorization: `Bearer ${CHAVE}` },
+        signal: AbortSignal.timeout(15_000),
+      });
+      const lido = { status: res.status, json: await res.json().catch(() => null) };
+      if (lido.status === 200) precosLidos.set(id, { em: Date.now(), r: lido });
+      return lido;
     },
     async stripeGet(caminho) {
       const res = await fetch(`https://api.stripe.com${caminho}`, {

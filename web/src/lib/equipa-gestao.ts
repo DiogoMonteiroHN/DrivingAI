@@ -1,7 +1,8 @@
 // Gestão da equipa (passo 4.4): erros das funções da base de dados → chave de mensagem.
 
 export const ERROS_EQUIPA = ["plano", "ja_tem", "sem_equipa", "muitos", "convite", "ja_membro", "cheia", "nome",
-  "confirmar", "planoDono", "falhou"] as const;
+  "confirmar", "planoDono", "falhou", "lugaresMembros", "lugaresPagamento", "lugaresPendente", "lugaresCartao",
+  "lugaresPreparacao", "lugaresPreco", "lugaresSubscricao", "lugaresMuitos", "lugaresConfirmar"] as const;
 export type ErroEquipa = (typeof ERROS_EQUIPA)[number];
 
 /** A função levanta exceções com o nome do erro na mensagem (P0001) ou 22023 (nome). */
@@ -25,4 +26,37 @@ export function linkConviteEquipa(site: string | undefined, lang: string, codigo
     /* fica o de omissão */
   }
   return `${base}/${lang}/equipa/${codigo}`;
+}
+
+/** Lugares do Equipa (4.4): incluídos no plano e máximo (iguais a supabase/functions/_shared/stripe.ts). */
+export const LUGARES_INCLUIDOS = 3;
+export const LUGARES_MAX = 20;
+
+const ERROS_LUGARES: Record<string, ErroEquipa> = {
+  membros: "lugaresMembros", sem_plano: "plano", pagamento: "lugaresPagamento", pendente: "lugaresPendente",
+  cartao: "lugaresCartao", em_preparacao: "lugaresPreparacao", preco_mudou: "lugaresPreco",
+  subscricao: "lugaresSubscricao", muitas: "lugaresMuitos",
+};
+
+/** Resposta da função `pagamentos` a {acao: "lugares"} → mensagem da página (ok ou erro). */
+export function resultadoLugares(r: { status: number; corpo: Record<string, unknown> | null }):
+  { ok: "lugares" | "lugaresPendente" | "lugaresIgual" } | { erro: ErroEquipa } {
+  if (r.status === 200 && r.corpo?.ok === true) {
+    if (r.corpo.mudou === false) return { ok: "lugaresIgual" };
+    return { ok: r.corpo.pendente === true ? "lugaresPendente" : "lugares" };
+  }
+  const e = typeof r.corpo?.erro === "string" ? r.corpo.erro : "";
+  return { erro: Object.hasOwn(ERROS_LUGARES, e) ? ERROS_LUGARES[e] : "falhou" };
+}
+
+/** Lê o número de lugares pedido no formulário (inteiro entre os incluídos e o máximo). */
+export function lugaresDoFormulario(v: unknown): number | null {
+  if (typeof v !== "string" || !/^\d{1,2}$/.test(v)) return null;
+  const n = Number(v);
+  return n >= LUGARES_INCLUIDOS && n <= LUGARES_MAX ? n : null;
+}
+
+/** Preço de um lugar extra em cêntimos (como veio da função), ou null. */
+export function valorDoFormulario(v: unknown): number | null {
+  return typeof v === "string" && /^\d{1,9}$/.test(v) ? Number(v) : null;
 }

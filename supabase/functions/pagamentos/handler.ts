@@ -24,6 +24,8 @@ export interface Deps {
   cancelarPedidoLugares(userId: string): Promise<void>;
   /** POST à API do Stripe; devolve o estado HTTP e o JSON. */
   stripe(caminho: string, corpo: string, chaveIdempotencia?: string): Promise<{ status: number; json: unknown }>;
+  /** GET de um preço à API do Stripe (a função guarda-o uns minutos). */
+  precoStripe?(id: string): Promise<{ status: number; json: unknown }>;
   /** GET à API do Stripe. */
   stripeGet(caminho: string): Promise<{ status: number; json: unknown }>;
   agora: () => number;
@@ -54,7 +56,8 @@ export async function handle(user: { id: string; email: string | null } | null, 
       lugares: { incluidos: LUGARES_INCLUIDOS, max: LUGARES_MAX },
     });
   }
-  if (acao === "lugares") return await lugares(user.id, b.lugares, deps);
+  if (acao === "lugares") return await lugares(user.id, b.lugares, b.valor, deps);
+  if (acao === "precoLugar") return await precoLugar(deps);
   if (acao !== "checkout" && acao !== "portal") return r(400, { ok: false, erro: "pedido" });
   const lang = typeof b.lang === "string" && CAMINHO.test(b.lang) ? b.lang : null;
   if (!lang) return r(400, { ok: false, erro: "pedido" });
@@ -155,8 +158,9 @@ const ESTADOS_LUGARES: Record<string, number> = { sem_plano: 409, pagamento: 409
 /** Lugares do Equipa (4.4): o dono pede um total (3 a LUGARES_MAX). A mudança vai à
  *  subscrição no Stripe; os lugares só mudam aqui quando o webhook a ler. Aumentar cobra já a
  *  parte proporcional e só conta depois de pago (pending_if_incomplete); reduzir tem efeito já,
- *  sem crédito nem reembolso, e nunca abaixo dos membros atuais. */
-async function lugares(userId: string, pedido: unknown, deps: Deps): Promise<Resposta> {
+ *  sem crédito nem reembolso, e nunca abaixo dos membros atuais. Para aumentar, o site manda o
+ *  preço por lugar que o dono viu (cêntimos): se o do Stripe for outro, não se cobra nada. */
+async function lugares(userId: string, pedido: unknown, valorVisto: unknown, deps: Deps): Promise<Resposta> {
   if (typeof pedido !== "number" || !Number.isInteger(pedido) || pedido < LUGARES_INCLUIDOS || pedido > LUGARES_MAX) {
     return r(400, { ok: false, erro: "lugares" });
   }
@@ -164,7 +168,7 @@ async function lugares(userId: string, pedido: unknown, deps: Deps): Promise<Res
   if (!deps.precos.lugar_mensal && !deps.precos.lugar_anual) return r(503, { ok: false, erro: "em_preparacao" });
   if (!(await deps.allow(userId))) return r(429, { ok: false, erro: "muitas" });
   const p = await deps.pedirLugares(userId, pedido);
-  if (p.estado in ESTADOS_LUGARES) {
+  if (Object.hasOwn(ESTADOS_LUGARES, p.estado)) {
     return r(ESTADOS_LUGARES[p.estado], { ok: false, erro: p.estado, ...(p.estado === "membros" ? { membros: p.membros } : {}) });
   }
   const periodo = p.periodo === "mensal" || p.periodo === "anual" ? p.periodo : null;
@@ -196,6 +200,11 @@ async function lugares(userId: string, pedido: unknown, deps: Deps): Promise<Res
     const extra = s.itens.find((i) => i.preco === precoLugar) ?? null;
     if (extra && !extra.id) return await desfazer(r(409, { ok: false, erro: "subscricao" }));
     const aumenta = pedido > pp.lugares;
+    if (aumenta) {
+      const preco = await lerPrecoLugar(deps, periodo);
+      if (!preco) return await desfazer(r(503, { ok: false, erro: "em_preparacao" }));
+      if (valorVisto !== preco.valor) return await desfazer(r(409, { ok: false, erro: "preco_mudou" }));
+    }
     const corpo = aumenta
       ? formulario({
         ...(extra ? { "items[0][id]": extra.id } : { "items[0][price]": precoLugar }),
@@ -221,4 +230,33 @@ async function lugares(userId: string, pedido: unknown, deps: Deps): Promise<Res
     await deps.cancelarPedidoLugares(userId).catch(() => {});
     throw e;
   }
+}
+
+type PrecoLugar = { valor: number; moeda: string; impostos: string };
+
+/** Preço de um lugar extra, tal como está no Stripe: só preços ativos, em cêntimos inteiros e
+ *  com o intervalo do período (1 mês ou 1 ano). null se não serve. */
+async function lerPrecoLugar(deps: Deps, periodo: Periodo): Promise<PrecoLugar | null> {
+  const id = deps.precos[`lugar_${periodo}`];
+  if (!id) return null;
+  const res = await (deps.precoStripe ? deps.precoStripe(id) : deps.stripeGet(`/v1/prices/${encodeURIComponent(id)}`));
+  const p = res.status === 200 && res.json && typeof res.json === "object" ? res.json as Record<string, unknown> : null;
+  const rec = p?.recurring && typeof p.recurring === "object" ? p.recurring as Record<string, unknown> : null;
+  const intervalo = periodo === "mensal" ? "month" : "year";
+  if (!p || p.id !== id || p.active !== true || !Number.isInteger(p.unit_amount) || (p.unit_amount as number) < 0
+    || typeof p.currency !== "string" || !/^[a-z]{3}$/.test(p.currency)
+    || rec?.interval !== intervalo || (rec.interval_count ?? 1) !== 1) return null;
+  const impostos = p.tax_behavior === "inclusive" || p.tax_behavior === "exclusive" ? p.tax_behavior : "nd";
+  return { valor: p.unit_amount as number, moeda: p.currency.toUpperCase(), impostos };
+}
+
+/** Os preços dos lugares extra, para o dono os ver antes de confirmar. */
+async function precoLugar(deps: Deps): Promise<Resposta> {
+  if (!deps.configurado) return r(503, { ok: false, erro: "em_preparacao" });
+  const out: Record<string, PrecoLugar> = {};
+  for (const periodo of ["mensal", "anual"] as const) {
+    const p = await lerPrecoLugar(deps, periodo);
+    if (p) out[periodo] = p;
+  }
+  return r(200, { ok: true, precos: out });
 }

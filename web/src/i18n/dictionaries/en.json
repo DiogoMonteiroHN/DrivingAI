@@ -1057,7 +1057,10 @@
         "convite": "Invite created: copy the link and send it to a teammate.",
         "removido": "Member removed.",
         "apagada": "Team deleted.",
-        "saiu": "You've left the team."
+        "saiu": "You've left the team.",
+        "lugares": "Request sent to Stripe. Your seats update here as soon as Stripe confirms (usually within seconds): reload the page.",
+        "lugaresPendente": "Payment for the new seats is awaiting confirmation (for example, your bank asked for authorisation). Complete it in the invoices, under “Manage subscription” in My plan. The seats only count once paid; if you don't pay within 23 hours, nothing changes.",
+        "lugaresIgual": "You already have that number of seats: nothing changed."
       },
       "erros": {
         "plano": "To create a team and invite teammates you need an active Team plan.",
@@ -1070,10 +1073,19 @@
         "nome": "The name must be between 1 and 60 characters.",
         "confirmar": "Tick the confirmation to delete the team.",
         "falhou": "We couldn't do that. Try again later.",
-        "planoDono": "The owner's Team plan isn't active: you can't join this team for now."
+        "planoDono": "The owner's Team plan isn't active: you can't join this team for now.",
+        "lugaresMembros": "You can't have fewer seats than the team's current members (including you). Remove members first.",
+        "lugaresPagamento": "The plan's last payment failed: update your card under “Manage subscription” in My plan before changing seats.",
+        "lugaresPendente": "There's a seat payment still to complete. Complete it (or wait for it to expire) before asking for another change.",
+        "lugaresCartao": "The card was declined: nothing changed. Update it under “Manage subscription” in My plan.",
+        "lugaresPreparacao": "Extra seats aren't available yet. Try again later.",
+        "lugaresPreco": "The seat price changed in the meantime: nothing was charged. Check the new price and try again.",
+        "lugaresSubscricao": "We couldn't change the seats on this subscription. Contact us through the site.",
+        "lugaresMuitos": "Too many requests. Try again in an hour.",
+        "lugaresConfirmar": "Tick the confirmation to change the seats."
       },
       "criar": "Create a team",
-      "criarTexto": "With the Team plan you create a team with 3 seats: you and two more drivers. While your plan is active, teammates in the team's seats get the same as Pro.",
+      "criarTexto": "With the Team plan you create a team with 3 seats: you and two more drivers. While your plan is active, teammates in the team's seats get the same as Pro. You can buy extra seats later.",
       "nome": "Team name",
       "criarBotao": "Create team",
       "planoInativo": "The Team plan isn't active: teammates don't get the paid features and you can't create invites.",
@@ -1103,7 +1115,28 @@
         "voltar": "Go to the dashboard",
         "planoInativo": "The owner's Team plan isn't active: you can't join this team for now."
       },
-      "semPlano": "To create a team you need the Team plan: subscribe under My plan."
+      "semPlano": "To create a team you need the Team plan: subscribe under My plan.",
+      "lugaresExtra": {
+        "titulo": "Seats",
+        "total": "You have {total} seats: {incluidos} included in the plan and {extra} extra.",
+        "emPreparacao": "Extra seats aren't available yet.",
+        "preco": "Each extra seat: {preco} per {periodo}",
+        "periodos": {
+          "mensal": "month",
+          "anual": "year"
+        },
+        "impostos": {
+          "inclusive": " (VAT included).",
+          "exclusive": " (plus VAT, where applicable).",
+          "nd": "."
+        },
+        "aumentar": "Adding seats: you pay now, on the plan's card, the prorated amount until the next renewal. The new seats count as soon as the payment goes through.",
+        "reduzir": "Removing seats: takes effect now, with no credit or refund for what you've already paid.",
+        "minimo": "Minimum: the team's current members (including you); to go lower, remove members first. Maximum: {max} seats.",
+        "campo": "Total seats ({min} to {max})",
+        "confirmo": "I confirm: each additional seat costs {preco} per period, charged now on a prorated basis; removing seats gives no refund.",
+        "botao": "Change seats"
+      }
     },
     "beta": {
       "titulo": "Closed beta",
