@@ -25,6 +25,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 1.14 Clips dos melhores momentos (720p) — parte 1, captura e anel: ramo `passo/1.14-clips-captura`; depois `passo/1.14-clips-momentos` e `passo/1.14-clips-cloud` — 21/12/2026 (sessão do 1.14; migrações `20261220020000`–`20261220020900`)
 - 3.13 combustível e desgaste no plano de corrida — ramo `passo/3.13-combustivel-desgaste`; depois 3.4 programa "Gestão de pneus e combustível" — ramo `passo/3.4-programa-pneus` — 21/12/2026 (sessão A9; usa o leitor dos pacotes 7/10 da sessão A5, não escreve outro; migrações, se precisar, `20261220019000`–`20261220019900`)
 - 6.7 línguas da app a partir do `agent/voice/locales.yaml` (main.rs, ui/app.js, cloud/voz.rs) — ramo `passo/6.7-linguas-app` — 21/12/2026 (sessão "3.3 debrief, 3.4 programas"; sem tocar em `agent/crates/engineer` nem `pipeline`; o 6.6 está no PR #316)
+- 1.10 Atualizações a sério (atualizador da app ligado aos Releases do GitHub, assinatura verificada; chave privada só nos segredos do GitHub) — ramo `passo/1.10-atualizacoes` — 21/12/2026 (sessão A5; sem migrações; mexe em `agent/app/`, `agent/crates/update`, `.github/workflows/`)
 
 ## Conta B (línguas, vozes, marketing)
 
