@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**19 de 63 passos feitos** · 42 em curso · 2 por fazer · progresso médio **82%** (média simples: todos os passos pesam o mesmo).
+**19 de 63 passos feitos** · 42 em curso · 2 por fazer · progresso médio **83%** (média simples: todos os passos pesam o mesmo).
 
-`████████████████░░░░` 82%
+`█████████████████░░░` 83%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -18,7 +18,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 83% |
 | 2 · Cloud e painel | 4/8 | `█████████░` 94% |
 | 3 · Engenheiro com IA | 0/14 | `████████░░` 81% |
-| 4 · Venda | 0/10 | `███████░░░` 70% |
+| 4 · Venda | 0/10 | `███████░░░` 74% |
 | 5 · Mais jogos | 0/4 | `█████░░░░░` 52% |
 | 6 · Línguas e vozes | 1/7 | `█████████░` 87% |
 
@@ -49,9 +49,9 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Pedais e volante (todas as marcas)** (60%) — Análise pela telemetria no site (#239). Falta: calibração por marca (valores a recolher e confirmar), limites a afinar com voltas reais
 - 🔄 **Stripe; faturação; Super Admin** (40%) — Super Admin criado (#96). Pagamentos com o Stripe em modo de teste: página O meu plano, Checkout e portal, webhook assinado e idempotente como única fonte do plano (4.1). Falta: o Diogo configurar o Stripe; preços; faturação certificada; validação fiscal; página das anomalias no Super Admin
 - 🔄 **Site de vendas (4 línguas; claro/escuro; cookies; pixels)** (70%) — Publicado na Vercel ligado ao Supabase; entrar, 2FA, registo, ligar o PC; design novo em todas as páginas da conta e do Super Admin pela sessão de design: Hub, Sessões, Progresso, Equipa, Licença, Desafios, PCs, Voz, Relatórios e detalhe da sessão (#113, #116, #137, #141–#144); sino e novidades; cartão público da licença (#158); biblioteca de setups com partilhar, copiar e avaliar (#169, #178). Falta: domínio; preços; páginas legais; cookies e pixels
-- 🔄 **Convites e cartões para partilhar** (50%) — Link de convite por piloto, registo de quem convidou (só a contagem é visível) e cartão da licença em 4:5 e 9:16 com o link. Falta: recompensas (com os pagamentos), QR, cartões de feitos
+- 🔄 **Convites e cartões para partilhar** (75%) — Link de convite por piloto, registo de quem convidou (só a contagem é visível), cartão da licença em 4:5 e 9:16 com o link e o QR (gerado no servidor) e cartões de feitos do próprio (nível da licença, programa de treino completo, 1.º lugar numa ronda), só quando ele os pede (#301). Falta: recompensas (com os pagamentos)
 - 🔄 **Plano Equipa** (80%) — Criar a equipa (3 lugares), convidar com links de uso único, entrar, sair, remover e apagar; comprar o Equipa no Stripe (modo de teste); só os lugares pagos têm as funções pagas. Falta: lugares extra; o Diogo configurar os preços do Equipa no Stripe
-- 🔄 **Página pública: classificações e setups** (60%) — Página do piloto com o que ele escolhe (melhor/última volta, datas, licença, país, pistas), classificações por jogo, pista e condição; biblioteca de setups já existia (#169, #178). Falta: verificar os tempos; filtros por nível e carro; evolução do mês
+- 🔄 **Página pública: classificações e setups** (75%) — Página do piloto com o que ele escolhe (melhor/última volta, datas, licença, país, pistas), classificações por jogo, pista, condição e nível (só quem mostra a licença) e evolução do mês na página do piloto (só com datas visíveis) (#291); biblioteca de setups já existia (#169, #178). O filtro por carro fica de fora: nas classificações públicas só há o F1 25, com o carro sempre igual. Falta: verificar os tempos
 - 🔄 **Páginas legais automáticas** (80%) — Termos, Privacidade e Cookies nas 4 línguas, escritos a partir do que o produto faz hoje, com aceitação no registo (#193); dados da empresa no Super Admin preenchem as páginas (#195). Falta: o Diogo preencher os dados da empresa; revisão por um jurista; contratos com os prestadores
 - 🔄 **Beta fechada com pilotos** (60%) — Inscrição em O meu plano e página pública /beta (sem números), decisão e acesso até uma data pelo Super Admin (2FA) com aviso no sino, funções do Pro sem pagar durante a beta, feedback dos pilotos (#264, #287; migrações 16100 e 18000 aplicadas). Falta: escolher os pilotos e abrir a beta; convites a quem não se inscreveu; ver as páginas no browser com contas reais
 - 🔄 **Campeonatos por país e entre países** (85%) — No main (#235) e migração 20261220009100 aplicada e conferida (pg_cron das rondas agendado): campeonatos por país e entre países no painel, seleções, rondas que fecham, Super Admin. Falta: campeonatos por região; prémios (com 4.1); ver no browser com dados
@@ -135,9 +135,9 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 |---|---|---|---|---|
 | 🔄 | 1 | Stripe; faturação; Super Admin | 40 | Super Admin criado (#96). Pagamentos com o Stripe em modo de teste: página O meu plano, Checkout e portal, webhook assinado e idempotente como única fonte do plano (4.1). Falta: o Diogo configurar o Stripe; preços; faturação certificada; validação fiscal; página das anomalias no Super Admin |
 | 🔄 | 2 | Site de vendas (4 línguas; claro/escuro; cookies; pixels) | 70 | Publicado na Vercel ligado ao Supabase; entrar, 2FA, registo, ligar o PC; design novo em todas as páginas da conta e do Super Admin pela sessão de design: Hub, Sessões, Progresso, Equipa, Licença, Desafios, PCs, Voz, Relatórios e detalhe da sessão (#113, #116, #137, #141–#144); sino e novidades; cartão público da licença (#158); biblioteca de setups com partilhar, copiar e avaliar (#169, #178). Falta: domínio; preços; páginas legais; cookies e pixels |
-| 🔄 | 3 | Convites e cartões para partilhar | 50 | Link de convite por piloto, registo de quem convidou (só a contagem é visível) e cartão da licença em 4:5 e 9:16 com o link. Falta: recompensas (com os pagamentos), QR, cartões de feitos |
+| 🔄 | 3 | Convites e cartões para partilhar | 75 | Link de convite por piloto, registo de quem convidou (só a contagem é visível), cartão da licença em 4:5 e 9:16 com o link e o QR (gerado no servidor) e cartões de feitos do próprio (nível da licença, programa de treino completo, 1.º lugar numa ronda), só quando ele os pede (#301). Falta: recompensas (com os pagamentos) |
 | 🔄 | 4 | Plano Equipa | 80 | Criar a equipa (3 lugares), convidar com links de uso único, entrar, sair, remover e apagar; comprar o Equipa no Stripe (modo de teste); só os lugares pagos têm as funções pagas. Falta: lugares extra; o Diogo configurar os preços do Equipa no Stripe |
-| 🔄 | 5 | Página pública: classificações e setups | 60 | Página do piloto com o que ele escolhe (melhor/última volta, datas, licença, país, pistas), classificações por jogo, pista e condição; biblioteca de setups já existia (#169, #178). Falta: verificar os tempos; filtros por nível e carro; evolução do mês |
+| 🔄 | 5 | Página pública: classificações e setups | 75 | Página do piloto com o que ele escolhe (melhor/última volta, datas, licença, país, pistas), classificações por jogo, pista, condição e nível (só quem mostra a licença) e evolução do mês na página do piloto (só com datas visíveis) (#291); biblioteca de setups já existia (#169, #178). O filtro por carro fica de fora: nas classificações públicas só há o F1 25, com o carro sempre igual. Falta: verificar os tempos |
 | 🔄 | 6 | Páginas legais automáticas | 80 | Termos, Privacidade e Cookies nas 4 línguas, escritos a partir do que o produto faz hoje, com aceitação no registo (#193); dados da empresa no Super Admin preenchem as páginas (#195). Falta: o Diogo preencher os dados da empresa; revisão por um jurista; contratos com os prestadores |
 | 🔄 | 7 | Beta fechada com pilotos | 60 | Inscrição em O meu plano e página pública /beta (sem números), decisão e acesso até uma data pelo Super Admin (2FA) com aviso no sino, funções do Pro sem pagar durante a beta, feedback dos pilotos (#264, #287; migrações 16100 e 18000 aplicadas). Falta: escolher os pilotos e abrir a beta; convites a quem não se inscreveu; ver as páginas no browser com contas reais |
 | 🔄 | 8 | Campeonatos por país e entre países | 85 | No main (#235) e migração 20261220009100 aplicada e conferida (pg_cron das rondas agendado): campeonatos por país e entre países no painel, seleções, rondas que fecham, Super Admin. Falta: campeonatos por região; prémios (com 4.1); ver no browser com dados |
@@ -167,6 +167,14 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-21 · [#303](https://github.com/DiogoMonteiroHN/DrivingAI/pull/303) — EM-CURSO: 4.5 e 4.3 (resto) no main (#291, #301)
+- 2026-12-21 · [#301](https://github.com/DiogoMonteiroHN/DrivingAI/pull/301) — 4.3: QR no cartão de convite e cartões de feitos
+- 2026-12-21 · [#291](https://github.com/DiogoMonteiroHN/DrivingAI/pull/291) — 4.5: filtro por nível e evolução do mês
+- 2026-12-21 · [#300](https://github.com/DiogoMonteiroHN/DrivingAI/pull/300) — Textos do motor: pneus e combustível no plano de corrida (3.13) em pt-BR, es-ES e en-GB
+- 2026-12-21 · [#298](https://github.com/DiogoMonteiroHN/DrivingAI/pull/298) — EM-CURSO: Conta A marca 3.13 combustível/desgaste e 3.4 programa de pneus e combustível
+- 2026-12-21 · [#296](https://github.com/DiogoMonteiroHN/DrivingAI/pull/296) — EM-CURSO: Conta A marca o 3.5 parte 4 (pneus, dano e energia)
+- 2026-12-21 · [#297](https://github.com/DiogoMonteiroHN/DrivingAI/pull/297) — 1.14 clips: plano no ESTADO e marca no EM-CURSO
+- 2026-12-21 · [#295](https://github.com/DiogoMonteiroHN/DrivingAI/pull/295) — Novidades de 21/12; ESTADO das migrações 17000/17200/17300; progresso da beta
 - 2026-12-21 · [#294](https://github.com/DiogoMonteiroHN/DrivingAI/pull/294) — Progresso: 2.8 (setups pelas regras, #273) e 3.4 (programa do dia em pista, #286); tira o 3.4 do EM-CURSO
 - 2026-12-21 · [#286](https://github.com/DiogoMonteiroHN/DrivingAI/pull/286) — 3.4: o engenheiro diz o programa de treino do dia, parado nas boxes
 - 2026-12-21 · [#293](https://github.com/DiogoMonteiroHN/DrivingAI/pull/293) — ESTADO e progresso: 3.12 em pista no main (#265, #284)
@@ -199,11 +207,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-21 · [#243](https://github.com/DiogoMonteiroHN/DrivingAI/pull/243) — 5.2 ACC: telemetria pela memória partilhada da Kunos
 - 2026-12-21 · [#267](https://github.com/DiogoMonteiroHN/DrivingAI/pull/267) — Pagamentos: recusar o Pro a quem tem lugar pago numa equipa
 - 2026-12-21 · [#269](https://github.com/DiogoMonteiroHN/DrivingAI/pull/269) — EM-CURSO: voz ES/EN fora da pista no main (#246)
-- 2026-12-21 · [#246](https://github.com/DiogoMonteiroHN/DrivingAI/pull/246) — Voz ES/EN: resumo, desafio e plano de corrida na língua da voz
-- 2026-12-21 · [#263](https://github.com/DiogoMonteiroHN/DrivingAI/pull/263) — ESTADO 6.7: migração aplicada; funções voz e registo por publicar
-- 2026-12-21 · [#262](https://github.com/DiogoMonteiroHN/DrivingAI/pull/262) — 5.4: ODbL citada por ligação; Overpass ainda sem resposta
-- 2026-12-21 · [#261](https://github.com/DiogoMonteiroHN/DrivingAI/pull/261) — ESTADO: registo de línguas (6.7); tirar o 6.7 do EM-CURSO
-- 2026-12-21 · [#260](https://github.com/DiogoMonteiroHN/DrivingAI/pull/260) — 6.7: registo de línguas (tabela linguas; site e base de dados leem a lista dela)
-- 2026-12-20 · [#251](https://github.com/DiogoMonteiroHN/DrivingAI/pull/251) — Voz: frases do duelo com colega (3.12) nas 4 línguas
-- 2026-12-20 · [#258](https://github.com/DiogoMonteiroHN/DrivingAI/pull/258) — Correções: lugar pago pela equipa em O meu plano; campeonato sem calendário
-- 2026-12-20 · [#259](https://github.com/DiogoMonteiroHN/DrivingAI/pull/259) — EM-CURSO: Conta A marca correções e 4.7

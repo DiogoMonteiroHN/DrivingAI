@@ -13,12 +13,13 @@ test("pista: só texto curto, sem caracteres de controlo", () => {
 });
 
 test("filtros das classificações com valores de omissão", () => {
-  assert.deepEqual(lerClassificacao({}), { jogo: "f1-25", pista: null, condicao: null });
-  assert.deepEqual(lerClassificacao({ jogo: "f1-25", pista: "pista:3", condicao: "chuva-forte" }),
-    { jogo: "f1-25", pista: "pista:3", condicao: "chuva-forte" });
+  assert.deepEqual(lerClassificacao({}), { jogo: "f1-25", pista: null, condicao: null, nivel: null });
+  assert.deepEqual(lerClassificacao({ jogo: "f1-25", pista: "pista:3", condicao: "chuva-forte", nivel: "nacional" }),
+    { jogo: "f1-25", pista: "pista:3", condicao: "chuva-forte", nivel: "nacional" });
+  assert.equal(lerClassificacao({ nivel: "campeao" }).nivel, null, "nível inventado");
   assert.equal(lerClassificacao({ jogo: "iracing" }).jogo, "f1-25", "iRacing ainda sem página pública");
   assert.deepEqual(lerClassificacao({ jogo: "outro", pista: ["a", "b"], condicao: "neve" }),
-    { jogo: "f1-25", pista: null, condicao: null });
+    { jogo: "f1-25", pista: null, condicao: null, nivel: null });
 });
 
 test("definições: caixas marcadas e só pistas por onde o piloto andou", () => {
