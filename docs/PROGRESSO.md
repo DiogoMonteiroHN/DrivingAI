@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**20 de 63 passos feitos** · 41 em curso · 2 por fazer · progresso médio **84%** (média simples: todos os passos pesam o mesmo).
+**20 de 63 passos feitos** · 42 em curso · 1 por fazer · progresso médio **85%** (média simples: todos os passos pesam o mesmo).
 
-`█████████████████░░░` 84%
+`█████████████████░░░` 85%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -15,7 +15,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | Fase | Feitos | Progresso |
 |---|---|---|
 | 0 · Planeamento | 6/6 | `██████████` 100% |
-| 1 · Agente F1 25 (Windows) | 8/14 | `████████░░` 84% |
+| 1 · Agente F1 25 (Windows) | 8/14 | `█████████░` 89% |
 | 2 · Cloud e painel | 5/8 | `█████████░` 95% |
 | 3 · Engenheiro com IA | 0/14 | `████████░░` 84% |
 | 4 · Venda | 0/10 | `███████░░░` 74% |
@@ -29,6 +29,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **App Tauri mínima** (85%) — Janela (estado; modo de condução automático pela sessão ou à escolha; voz; botão; verificação; ecrã ao vivo; Reportar problema; CPU/RAM do LapsMate, média de 5 min) + bandeja; fechar esconde; uma só cópia aberta; conta LapsMate (ligar com um código); instalador NSIS no GitHub Actions já ligado à cloud de produção (#109); atualizações pelos Releases do GitHub com assinatura verificada, só com aviso e nunca durante o jogo, e workflow para publicar versões (#324). Falta: gerar as chaves das atualizações (passos no ESTADO); instalar e testar no teu PC
 - 🔄 **Medição de CPU; GPU e FPS** (50%) — Orçamento no CI do Windows: sessão simulada pelo agente inteiro ≈ 0,07 % de CPU a 600 pacotes/s (orçamento 1 %), custo do ecrã ao vivo não cresce com as voltas; medidor do próprio processo (CPU e RAM; orçamento 100 MB). a app mostra "LapsMate agora: CPU · MB" e avisa se passar do orçamento. Falta: medir FPS e placa gráfica com o jogo no teu PC
 - 🔄 **Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria)** (90%) — Feito: Windows 11; processador; memória; disco; porta UDP; formato 2026 do jogo; ecrã ao vivo; voz; placa gráfica e codificador (#21); WebView2 (#46); saída de som, microfone, volantes que o Windows conhece e firewall (#65). Falta: testar no teu PC
+- 🔄 **Clips dos melhores momentos em 720p** (80%) — Feito e em produção (#305, #323, #334; migração 20000; função clips): captura da janela do jogo, anel, momentos, opção desligada por defeito, envio pela função com quotas no servidor (Pro 40 GB; Equipa 100 GB + 10 GB/lugar; Grátis 1 GB sem apagar sozinho), página no site. Falta: testar no teu PC com o jogo (captura, FPS, qualidade) e confirmar a validade dos links de envio no Supabase
 - 🔄 **Medir custos por utilizador** (70%) — Super Admin → Custos (#157): por piloto, sessões, voltas, espaço no armazenamento e caracteres de voz ElevenLabs por dia; custo estimado com os preços que o Super Admin escreve (sem preços inventados). Falta: preencher os preços reais e medir no beta
 - 🔄 **Dados no registo: morada validada sem custos (Photon; ViaCEP no Brasil)** (99%) — Registo no site nas 4 línguas (#100), morada validada pelo servidor, número e região opcionais (#117, #123); CAPTCHA (Turnstile) e limites por IP e por e-mail no envio do link (#138); idade mínima de 16 anos (#159). Falta: SPF/DKIM do domínio (quando houver domínio)
 - 🔄 **Biblioteca da comunidade: setups e voltas por carro; pista; chuva; temperatura** (90%) — Tabelas da biblioteca (setups, avaliações 1–5 privadas com média pública, cópias contadas uma vez, voltas abertas para estudar); a app lê o setup do jogo e envia-o com cada volta, privado (#168); biblioteca no site com filtros (#169); partilhar o setup de uma volta na página da sessão, copiar, avaliar e retirar (#178). Setups públicos sem o id da conta nem o da volta (#200). Setups novos conferidos pelas regras do jogo (#273), os antigos ficam "por verificar". Temperatura da pista (da sessão ou indicada pelo piloto) com filtro por intervalo, licença do autor quando é pública e no máximo 10 setups novos por piloto em 24 h (#333). Falta: voltas abertas para estudar no site (marcar a volta como partilhada e comparar curva a curva; só existe a base de dados); filtros "do meu nível" e "fáceis de conduzir"; o engenheiro recomendar um setup da biblioteca; ficheiros .sto/.json; limites medidos no jogo
@@ -94,7 +95,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 11 | Medição de CPU; GPU e FPS | 50 | Orçamento no CI do Windows: sessão simulada pelo agente inteiro ≈ 0,07 % de CPU a 600 pacotes/s (orçamento 1 %), custo do ecrã ao vivo não cresce com as voltas; medidor do próprio processo (CPU e RAM; orçamento 100 MB). a app mostra "LapsMate agora: CPU · MB" e avisa se passar do orçamento. Falta: medir FPS e placa gráfica com o jogo no teu PC |
 | 🔄 | 12 | Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria) | 90 | Feito: Windows 11; processador; memória; disco; porta UDP; formato 2026 do jogo; ecrã ao vivo; voz; placa gráfica e codificador (#21); WebView2 (#46); saída de som, microfone, volantes que o Windows conhece e firewall (#65). Falta: testar no teu PC |
 | ✅ | 13 | Relatórios de erros e registos leves para o Super Admin | 100 | Registo em memória circular; disco só com erro; relatório sem dados pessoais; Reportar problema na app; a app envia para a cloud (#36); a cloud recebe com limites (#34); o Super Admin lê os relatórios com 2FA (#44); o instalador já sai ligado à cloud de produção (#109) |
-| ⬜ | 14 | Clips dos melhores momentos em 720p | 0 | Pro 40 GB; Equipa 100 GB + 10 GB/lugar; Grátis 1 GB sem apagar sozinho (§4.27) |
+| 🔄 | 14 | Clips dos melhores momentos em 720p | 80 | Feito e em produção (#305, #323, #334; migração 20000; função clips): captura da janela do jogo, anel, momentos, opção desligada por defeito, envio pela função com quotas no servidor (Pro 40 GB; Equipa 100 GB + 10 GB/lugar; Grátis 1 GB sem apagar sozinho), página no site. Falta: testar no teu PC com o jogo (captura, FPS, qualidade) e confirmar a validade dos links de envio no Supabase |
 
 ## 2 · Cloud e painel
 
@@ -166,6 +167,9 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-21 · [#352](https://github.com/DiogoMonteiroHN/DrivingAI/pull/352) — EM-CURSO: 2.8 voltas abertas para estudar (A5)
+- 2026-12-21 · [#331](https://github.com/DiogoMonteiroHN/DrivingAI/pull/331) — Progresso: 2.1 feito; biblioteca (#333) no 2.8 e no ESTADO
+- 2026-12-21 · [#347](https://github.com/DiogoMonteiroHN/DrivingAI/pull/347) — EM-CURSO: Conta A marca o 4.9 briefing por voz do desafio semanal
 - 2026-12-21 · [#333](https://github.com/DiogoMonteiroHN/DrivingAI/pull/333) — 2.8: biblioteca — temperatura da pista, licença do autor (se pública), limite de setups
 - 2026-12-21 · [#350](https://github.com/DiogoMonteiroHN/DrivingAI/pull/350) — EM-CURSO: marcar Exportar e corrigir o perfil — passo/exportar-corrigir
 - 2026-12-21 · [#348](https://github.com/DiogoMonteiroHN/DrivingAI/pull/348) — EM-CURSO: 6.7 no main (#322); Conta A marca 4.10 resto
@@ -203,6 +207,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-21 · [#315](https://github.com/DiogoMonteiroHN/DrivingAI/pull/315) — 5.4: script para o Diogo recolher no PC os dados do OSM das 7 pistas e juntar num zip
 - 2026-12-21 · [#313](https://github.com/DiogoMonteiroHN/DrivingAI/pull/313) — Consentimento por fornecedor (voltar a perguntar com pixel novo)
 - 2026-12-21 · [#314](https://github.com/DiogoMonteiroHN/DrivingAI/pull/314) — 5.4: ids do OSM do Hungaroring (pista 9), escolhidos pelo Diogo
-- 2026-12-21 · [#312](https://github.com/DiogoMonteiroHN/DrivingAI/pull/312) — EM-CURSO: Conta A marca consentimento por fornecedor e 6.6 ecrã ao vivo
-- 2026-12-21 · [#310](https://github.com/DiogoMonteiroHN/DrivingAI/pull/310) — EM-CURSO: pixel do TikTok no main (#307)
-- 2026-12-21 · [#307](https://github.com/DiogoMonteiroHN/DrivingAI/pull/307) — 4.2: pixel do TikTok com consentimento

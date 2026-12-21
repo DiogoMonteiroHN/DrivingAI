@@ -44,7 +44,8 @@
     "novoSeparador": "(opens in a new tab)",
     "classificacoes": "Leaderboards",
     "biblioteca": "Setup library",
-    "beta": "Closed beta"
+    "beta": "Closed beta",
+    "avaliacoes": "Reviews"
   },
   "notFound": {
     "title": "This page doesn't exist",
@@ -830,12 +831,19 @@
       "estrelasAjuda": "1 = very bad, 5 = very good.",
       "frase": "A comment (optional)",
       "mostrar": "I agree that this review may appear on the LapsMate website, with my public name, the stars, the comment and my numbers. I can withdraw this permission whenever I like.",
-      "regras": "If you leave this box unticked, your review only counts towards the average. Publishing reviews on the website is in the works.",
+      "regras": "If you leave this box unticked, your review only counts towards the average. If you tick it, our team reads it before it appears on the website: we only leave it out if it contains personal data, illegal or offensive content, or implausible numbers, never for having few stars. If you change it, we read it again.",
       "enviar": "Send review",
       "agoraNao": "Not now",
       "pedidoTitulo": "How's it going?",
       "pedidoTexto": "You've been using LapsMate for more than 30 days. Would you give us your review? It takes a minute, and it can be negative.",
-      "pedidoBotao": "Leave a review"
+      "pedidoBotao": "Leave a review",
+      "site": {
+        "nao": "On the website: not shown (only counts towards the average).",
+        "por_rever": "On the website: waiting to be read by our team.",
+        "publicada": "On the website: published.",
+        "recusada": "On the website: not published (personal data, illegal or offensive content, or implausible numbers). If you change it, we will read it again."
+      },
+      "verPublicadas": "See the published reviews"
     },
     "plano": {
       "titulo": "My plan",
@@ -1476,6 +1484,29 @@
       "inscrever": "Ask to join",
       "criarConta": "Create account",
       "nota": "You can leave the beta whenever you like; your sign-up and feedback are deleted."
+    },
+    "avaliacoes": {
+      "titulo": "Driver reviews",
+      "intro": "We ask every driver for a review 30 days after their first uploaded session, good or bad. Nobody gets anything for reviewing, or for reviewing well.",
+      "media": "Average {media} out of 5, from {total} {palavra}. They all count, including the ones not shown here.",
+      "uma": "review",
+      "varias": "reviews",
+      "semAvaliacoes": "There are no reviews yet.",
+      "semPublicadas": "There are no published reviews yet.",
+      "estrelas": "{n} out of 5 stars",
+      "melhoria": "{pista}: best lap in the first week {antes}, best ever {agora}.",
+      "erro": "The reviews could not be shown. Please try again.",
+      "comoTitulo": "How we choose what appears",
+      "como": [
+        "Only drivers with an account whose first session was uploaded more than 30 days ago can review.",
+        "Only reviews from drivers who agreed to it separately appear, with the public name they chose.",
+        "We show the stars and the comment exactly as written, without editing or translating them.",
+        "Before a review appears, our team reads it. We only leave it out if it contains personal data, illegal or offensive content, or implausible numbers; never for having few stars.",
+        "The numbers are calculated by LapsMate from the valid laps the driver's app uploaded. We do not confirm that the driver drove them in the game themselves.",
+        "Drivers can change their review or withdraw their permission whenever they like. If they change it, we read it again before it appears."
+      ],
+      "publicadas": "Published: {n}.",
+      "publicadasMais": "Published: {n}. Showing the {mostradas} most recent."
     }
   },
   "cookies": {
