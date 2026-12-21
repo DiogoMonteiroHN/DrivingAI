@@ -127,6 +127,8 @@ def main():
         "window.LM_TEXTOS = "
         + json.dumps(textos, ensure_ascii=False, indent=1, sort_keys=True)
         + ";\n"
+        + "// Colunas do documento (a ordem das línguas em LM_PC).\n"
+        + "window.LM_PC_LINGUAS = " + json.dumps(LINGUAS) + ";\n"
         + "// Verificação do PC: [PT-PT, PT-BR, ES-ES, EN-GB], com {x} no lugar dos valores.\n"
         + "window.LM_PC = "
         + json.dumps(pc, ensure_ascii=False, indent=1)
