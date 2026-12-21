@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { TEXTOS_LEGAIS } from "@/legal";
-import { COOKIE_CONSENTIMENTO, idsDoAmbiente, lerConsentimento, temPixeis } from "@/lib/consentimento";
+import { chavesAtivas, COOKIE_CONSENTIMENTO, idsDoAmbiente, lerConsentimento, temPixeis } from "@/lib/consentimento";
 import { PaginaLegal } from "../_legal/pagina-legal";
 import { escolherCookies } from "../cookies-acoes";
 
@@ -21,7 +21,7 @@ export default async function Pagina({ params }: PageProps<"/[lang]/cookies">) {
   const d = await getDictionary(lang);
   // Mudar a escolha a qualquer momento (só quando há pixels configurados).
   const ids = idsDoAmbiente();
-  const escolha = temPixeis(ids) ? lerConsentimento((await cookies()).get(COOKIE_CONSENTIMENTO)?.value) : null;
+  const escolha = temPixeis(ids) ? lerConsentimento((await cookies()).get(COOKIE_CONSENTIMENTO)?.value, ids) : null;
   const t = d.cookies;
   const botao = "min-h-11 cursor-pointer rounded-lg border border-linha-forte bg-fundo px-4 font-semibold";
   const extra = temPixeis(ids) && (
@@ -31,6 +31,7 @@ export default async function Pagina({ params }: PageProps<"/[lang]/cookies">) {
       <form action={escolherCookies} className="flex gap-2">
         <input type="hidden" name="lang" value={lang} />
         <input type="hidden" name="voltar" value={`/${lang}/cookies`} />
+        <input type="hidden" name="mostrados" value={chavesAtivas(ids).join(",")} />
         <button type="submit" name="escolha" value="recusado" className={botao}>{t.recusar}</button>
         <button type="submit" name="escolha" value="aceito" className={botao}>{t.aceitar}</button>
       </form>
