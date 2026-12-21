@@ -36,6 +36,14 @@ insert into public.sessions (id, user_id, jogo, ano_regras, pista, carro, tipo_s
 insert into public.laps (session_id, user_id, numero, tempo_ms, valida) values
   ('00000000-0000-0000-0000-000000000299', '00000000-0000-0000-0000-000000000100', 1, 100000, true);
 
+-- A vista das melhores voltas atualiza-se de hora a hora (aqui, à mão).
+select public.atualizar_melhores_voltas_pista();
+-- Ninguém a lê diretamente.
+do $$ begin
+  assert not has_table_privilege('authenticated', 'public.melhores_voltas_pista', 'select');
+  assert not has_table_privilege('anon', 'public.melhores_voltas_pista', 'select');
+  assert not has_function_privilege('authenticated', 'public.atualizar_melhores_voltas_pista()', 'execute');
+end $$;
 do $$ begin
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000100', true);
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000100"}', true);
@@ -51,11 +59,11 @@ begin
   assert r.pilotos = 20, 'só os 20 que mostram tudo, do mesmo nível: ' || coalesce(r.pilotos::text, 'null');
   assert r.mediana_ms = 90011 and r.p25_ms = 90006 and r.p75_ms = 90015,
     format('%s %s %s', r.mediana_ms, r.p25_ms, r.p75_ms);
-  assert r.mais_lentos_pct = 50, 'os 90 011 … 90 020: 10 de 20';
 end $$;
 reset role;
 
--- Com 19 no grupo: nada de agregados (nem o número).
+-- Com 19 no grupo (um desliga a partilha: conta logo, sem esperar pela vista): nada de
+-- agregados (nem o número).
 update public.public_profile_settings set mostrar_melhor_volta = false
   where user_id = '00000000-0000-0000-0000-000000000120';
 set local role authenticated;
@@ -64,7 +72,7 @@ declare r record;
 begin
   select * into strict r from public.comparar_pilotos_parecidos();
   assert r.minha_melhor_ms = 90010;
-  assert r.pilotos is null and r.mediana_ms is null and r.p25_ms is null and r.p75_ms is null and r.mais_lentos_pct is null;
+  assert r.pilotos is null and r.mediana_ms is null and r.p25_ms is null and r.p75_ms is null;
 end $$;
 reset role;
 

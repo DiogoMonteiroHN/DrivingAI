@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { FUSO, hasLocale, HTML_LANG, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
+import { quarto } from "@/lib/estilo";
 import { carregarEstilo, type DadosEstilo, MAX_VOLTAS_ESTILO } from "@/lib/estilo-dados";
 import { rotuloPista } from "@/lib/pistas";
 import { segundosSemSinal, tempoVolta } from "@/lib/tempos";
@@ -159,20 +160,20 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
                         </tr>
                       </thead>
                       <tbody>
-                        {dados.parecidos.slice(0, 30).map((p) => (
+                        {dados.parecidos.map((p) => (
                           <tr key={`${p.jogo}|${p.pista}|${p.condicao}`} className="border-b border-linha">
                             <th scope="row" className="p-2 font-normal">
                               {[rotuloPista(p.pista, d.conta.sessoes.pistaId, lang, p.jogo), condicoes[p.condicao] ?? p.condicao].join(" · ")}
                             </th>
                             <td className="p-2 text-right font-titulo">{tempoVolta(p.minhaMelhorMs, sep)}</td>
                             <td className="p-2">
-                              {p.medianaMs === null || p.p25Ms === null || p.p75Ms === null || p.pilotos === null || p.maisLentosPct === null
+                              {p.medianaMs === null || p.p25Ms === null || p.p75Ms === null || p.pilotos === null
                                 ? <span className="text-texto-3">{t.parecidosPoucos}</span>
                                 : <>
                                   {troca(t.parecidosValor, {
                                     mediana: tempoVolta(p.medianaMs, sep), q1: tempoVolta(p.p25Ms, sep), q3: tempoVolta(p.p75Ms, sep), n: p.pilotos,
                                   })}
-                                  <span className="block text-sm text-texto-3">{troca(t.parecidosPosicao, { p: p.maisLentosPct })}</span>
+                                  <span className="block text-sm text-texto-3">{t[`parecidosQuarto${quarto(p)}`]}</span>
                                 </>}
                             </td>
                           </tr>

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Amostra } from "./volta-ficheiro.ts";
-import { alvos, consistencia, idealDeVoltas, lerParecidos, medirEstilo, perfilEstilo, pneusEstilo, voltaAlvo } from "./estilo.ts";
+import { alvos, consistencia, idealDeVoltas, lerParecidos, medirEstilo, perfilEstilo, pneusEstilo, quarto, voltaAlvo } from "./estilo.ts";
 
 /** 1000 m, uma curva com ápice em 450 m. `meio` = metros à velocidade mínima; `ataque` =
  *  metros até ao travão a fundo; `virar` = metros a travar com o volante virado. */
@@ -171,16 +171,24 @@ test("pneus e combustível: uma sessão curta não esconde as anteriores; zeros 
 test("pilotos parecidos: só agregados completos de 20 ou mais; linhas estranhas saem", () => {
   const base = { jogo: "f1-25", pista: "pista:10", condicao: "seco", nivel: "nacional", minha_melhor_ms: 90010 };
   const l = lerParecidos([
-    { ...base, pilotos: 20, mediana_ms: 90011, p25_ms: 90006, p75_ms: 90015, mais_lentos_pct: 50 },
-    { ...base, pista: "pista:3", pilotos: null, mediana_ms: null, p25_ms: null, p75_ms: null, mais_lentos_pct: null },
+    { ...base, pilotos: 20, mediana_ms: 90011, p25_ms: 90006, p75_ms: 90015 },
+    { ...base, pista: "pista:3", pilotos: null, mediana_ms: null, p25_ms: null, p75_ms: null },
     // 19 pilotos (não devia vir) ou um agregado em falta: sem agregados.
-    { ...base, pista: "pista:4", pilotos: 19, mediana_ms: 90011, p25_ms: 90006, p75_ms: 90015, mais_lentos_pct: 50 },
-    { ...base, pista: "pista:5", pilotos: 25, mediana_ms: null, p25_ms: 90006, p75_ms: 90015, mais_lentos_pct: 50 },
+    { ...base, pista: "pista:4", pilotos: 19, mediana_ms: 90011, p25_ms: 90006, p75_ms: 90015 },
+    { ...base, pista: "pista:5", pilotos: 25, mediana_ms: null, p25_ms: 90006, p75_ms: 90015 },
     { ...base, minha_melhor_ms: -1 }, null, "x", { ...base, nivel: "" },
   ]);
   assert.equal(l.length, 4);
   assert.deepEqual(l[0], { jogo: "f1-25", pista: "pista:10", condicao: "seco", nivel: "nacional", minhaMelhorMs: 90010,
-    pilotos: 20, medianaMs: 90011, p25Ms: 90006, p75Ms: 90015, maisLentosPct: 50 });
-  for (const x of l.slice(1)) assert.ok(x.pilotos === null && x.medianaMs === null && x.maisLentosPct === null, JSON.stringify(x));
+    pilotos: 20, medianaMs: 90011, p25Ms: 90006, p75Ms: 90015 });
+  for (const x of l.slice(1)) assert.ok(x.pilotos === null && x.medianaMs === null && x.p25Ms === null, JSON.stringify(x));
+  // Quartis fora de ordem: sem grupo.
+  assert.equal(lerParecidos([{ ...base, pilotos: 30, mediana_ms: 90000, p25_ms: 90010, p75_ms: 90020 }])[0].medianaMs, null);
+  // O quarto: 90 010 entre q1 90 006 e a mediana 90 011 → 2.º quarto.
+  assert.equal(quarto(l[0]), 2);
+  assert.equal(quarto({ ...l[0], minhaMelhorMs: 90006 }), 1);
+  assert.equal(quarto({ ...l[0], minhaMelhorMs: 90015 }), 3);
+  assert.equal(quarto({ ...l[0], minhaMelhorMs: 90016 }), 4);
+  assert.equal(quarto(l[1]), null);
   assert.deepEqual(lerParecidos(null), []);
 });
