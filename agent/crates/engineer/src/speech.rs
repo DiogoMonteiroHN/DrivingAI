@@ -51,6 +51,8 @@ pub fn pieces(text: &str) -> Option<Vec<String>> {
         .find(|(t, _)| *t == text)
     {
         vec![id.to_string()]
+    } else if let Some(&(_, id)) = PROGRAMA.iter().find(|(t, _)| *t == text) {
+        vec![id.to_string()]
     } else if let Some(f) = fatigue(text) {
         f
     } else if let Some(r) = rain_in(text) {
@@ -109,6 +111,44 @@ const FIXED: [(&str, &str); 31] = [
     ("Com esta chuva, trava mais cedo.", "rain.brake_earlier"),
     ("Evita as zebras e a linha pintada.", "rain.avoid_kerbs"),
 ];
+
+/// Briefing do programa de treino do dia (passo 3.4), dito parado nas boxes no início de um
+/// treino: uma frase gravada por programa (os ids de `meu_programa_do_dia` na cloud, mais
+/// "feitos"). Gravadas nas 4 línguas pela Conta B (#278).
+pub const PROGRAMA: [(&str, &str); 6] = [
+    (
+        "Programa de hoje: reconhecimento da pista. Três voltas válidas.",
+        "programa.reconhecimento",
+    ),
+    (
+        "Programa de hoje: limites de pista. Cinco voltas válidas seguidas.",
+        "programa.limites",
+    ),
+    (
+        "Programa de hoje: consistência. Cinco voltas válidas seguidas, todas a menos de três décimas da média.",
+        "programa.consistencia",
+    ),
+    (
+        "Programa de hoje: volta de qualificação. A tua melhor volta a menos de três décimas da volta ideal.",
+        "programa.qualificacao",
+    ),
+    (
+        "Programa de hoje: simulação de corrida. Dez voltas seguidas, pelo menos oito válidas.",
+        "programa.simulacao",
+    ),
+    (
+        "Já fizeste todos os programas de treino. Hoje é treino livre.",
+        "programa.feitos",
+    ),
+];
+
+/// A frase do programa do dia pelo id que a cloud devolve ("consistencia", "feitos"…).
+pub fn program_briefing(id: &str) -> Option<&'static str> {
+    PROGRAMA
+        .iter()
+        .find(|(_, p)| p.strip_prefix("programa.") == Some(id))
+        .map(|(t, _)| *t)
+}
 
 fn fixed(text: &str) -> Option<&'static str> {
     FIXED.iter().find(|(t, _)| *t == text).map(|(_, id)| *id)
@@ -175,6 +215,7 @@ pub fn in_catalog(id: &str) -> bool {
         || PLAN.iter().any(|(_, f)| *f == id)
         || crate::spotter::PHRASES.iter().any(|(_, f)| *f == id)
         || crate::steward::PHRASES.iter().any(|(_, f)| *f == id)
+        || PROGRAMA.iter().any(|(_, f)| *f == id)
     {
         return true;
     }
@@ -581,7 +622,8 @@ mod tests {
             let m = std::fs::read_to_string(voz.join(lingua).join("manifest.json"))
                 .unwrap_or_else(|e| panic!("{lingua}: {e}"));
             let plan = PLAN.iter().map(|(_, id)| *id);
-            for id in FIXED.iter().map(|(_, id)| *id).chain(plan) {
+            let programa = PROGRAMA.iter().map(|(_, id)| *id);
+            for id in FIXED.iter().map(|(_, id)| *id).chain(plan).chain(programa) {
                 assert!(
                     m.contains(&format!("\"{id}\": {{")),
                     "{id} falta em {lingua}"
@@ -619,6 +661,23 @@ mod tests {
             advice_in("Frase solta.", Lingua::PtBr, true, &todos).as_deref(),
             Some("Frase solta.")
         );
+    }
+
+    #[test]
+    fn program_briefings_map_to_their_pieces() {
+        for id in [
+            "reconhecimento",
+            "limites",
+            "consistencia",
+            "qualificacao",
+            "simulacao",
+            "feitos",
+        ] {
+            let t = program_briefing(id).unwrap_or_else(|| panic!("{id}"));
+            assert_eq!(pieces(t).unwrap(), [format!("programa.{id}")]);
+        }
+        assert_eq!(program_briefing("inventado"), None);
+        assert_eq!(program_briefing("programa.limites"), None);
     }
 
     #[test]

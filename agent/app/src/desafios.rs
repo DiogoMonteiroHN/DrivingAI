@@ -43,6 +43,10 @@ pub fn iniciar(log: Arc<drivingai_diag::Log>, conta: Arc<Conta>, agent: Arc<Agen
 
 #[derive(Default)]
 struct Estado {
+    /// A sessão do jogo que já teve o briefing do programa do dia.
+    programa: Option<u32>,
+    /// O programa dito hoje (dia UTC): recomeçar o treino não o repete no mesmo dia.
+    dito_hoje: Option<(u64, &'static str)>,
     /// A sessão do jogo que já teve briefing.
     feita: Option<u32>,
     /// Os desafios lidos, de que conta e quando.
@@ -60,6 +64,8 @@ fn passo(
         return;
     };
     if estado.feita == Some(sessao) {
+        // Depois do desafio (dito ou não), o programa do dia (3.4), também com a voz calada.
+        programa_do_dia(cfg, conta, agent, log, estado, sessao);
         return;
     }
     // Só na garagem ou parado nas boxes, com a voz calada: em pista nunca (regra da voz).
@@ -103,8 +109,73 @@ fn passo(
         d.curva,
         d.curva_perda_ms,
         agent.lingua(),
-    ) && agent.say_conversation(&texto)
+    ) && agent.say_conversation(sessao, &texto)
     {
         log.info("desafios", "briefing do desafio desta pista");
+    }
+}
+
+/// Briefing do programa de treino do dia (passo 3.4): só num treino livre, parado nas boxes
+/// com a voz calada, uma vez por sessão; só com o áudio gravado (sem ele, não se diz nada).
+fn programa_do_dia(
+    cfg: &Config,
+    conta: &Conta,
+    agent: &Agent,
+    log: &drivingai_diag::Log,
+    estado: &mut Estado,
+    sessao: u32,
+) {
+    if estado.programa == Some(sessao) {
+        return;
+    }
+    if !agent.is_practice() {
+        estado.programa = Some(sessao);
+        return;
+    }
+    if !agent.quiet_for_briefing() {
+        return;
+    }
+    let Some(token) = conta.access_token() else {
+        return;
+    };
+    let id = match drivingai_cloud::programa::do_dia(cfg, &Https::default(), &token) {
+        Ok(id) => id,
+        Err(Falha::Expirada) => {
+            conta.renovar();
+            return;
+        }
+        Err(Falha::Recusada(c)) => {
+            log.warn(
+                "programa",
+                format!("a conta recusou o programa do dia ({c})"),
+            );
+            None
+        }
+        // Rede: tenta outra vez daqui a pouco.
+        Err(Falha::Passageira(_)) => return,
+    };
+    let Some(id) = id else {
+        estado.programa = Some(sessao);
+        return;
+    };
+    let hoje = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() / 86_400);
+    if estado.dito_hoje == Some((hoje, id)) {
+        estado.programa = Some(sessao);
+        return;
+    }
+    let Some(texto) = drivingai_engineer::speech::program_briefing(id) else {
+        estado.programa = Some(sessao);
+        return;
+    };
+    // Confirmado outra vez ao falar (o pedido pode ter demorado). Se já não for o momento,
+    // tenta-se na próxima paragem desta sessão.
+    if agent.say_recorded(sessao, texto) {
+        estado.programa = Some(sessao);
+        estado.dito_hoje = Some((hoje, id));
+        log.info("programa", "briefing do programa do dia");
+    } else if !agent.is_practice() || !agent.has_recording(texto) {
+        estado.programa = Some(sessao);
     }
 }

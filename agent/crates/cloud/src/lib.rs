@@ -413,6 +413,7 @@ pub mod conta;
 pub mod desafios;
 pub mod duelo;
 pub mod preferencias;
+pub mod programa;
 pub mod voltas;
 pub mod voz;
 

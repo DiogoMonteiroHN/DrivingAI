@@ -24,6 +24,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 3.10 "O que correu bem" no resumo — ramo `passo/3.10-correu-bem` (PR #77) — 20/12/2026
 - 2.8 Validar setups pelas regras (só os novos; os antigos ficam "por verificar") — ramo `passo/2.8-setups-regras` — 21/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; migração `20261220017000`; mexe em `public_setups`, `web/src/app/[lang]/biblioteca/`)
 - 4.5 resto (filtro por nível nas classificações; evolução do mês na página do piloto) — ramo `passo/4.5-filtros-evolucao`; depois 4.3 resto (QR no cartão de convite; cartões de feitos) — ramo `passo/4.3-qr-feitos` — 21/12/2026 (sessão "3.3 debrief, 3.4 programas"; migrações `20261220018100`–`20261220018900`)
+- 3.4 Briefing do programa do dia em pista — ramo `passo/3.4-briefing-programa` — 21/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; aprovado pelo Diogo; migração `20261220017200`; frases `programa.*` gravadas pela Conta B no #278; mexe em `engineer/speech.rs`, `pipeline` (is_practice), `cloud/programa.rs`, `app/desafios.rs` e `app/agent.rs`)
 
 ## Conta B (línguas, vozes, marketing)
 

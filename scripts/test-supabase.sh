@@ -34,6 +34,14 @@ for f in supabase/tests/[1-9b]*.sql; do
   "${PSQL[@]}" -t < "$f"
 done
 
+# Programa do dia (3.4): a função da base de dados dá o mesmo que o site (sessões ao acaso).
+# Sem node falha (não salta sem aviso: a função podia divergir do site sem se dar por isso).
+command -v node >/dev/null || { echo "Falta o node (para o teste do programa do dia)."; exit 1; }
+echo "teste: programa do dia igual ao do site"
+node --experimental-strip-types --no-warnings scripts/programas_equivalencia.ts > "$DIR/programas.sql"
+chmod a+r "$DIR/programas.sql"
+"${PSQL[@]}" -t < "$DIR/programas.sql"
+
 # Regras (rules/*.yaml): válidas e iguais ao que as funções usam (regras_dados.ts).
 # Sem python3 falha (antes saltava sem aviso e o gerado podia ficar desatualizado).
 command -v python3 >/dev/null || { echo "Falta o python3 (para verificar rules/*.yaml)."; exit 1; }
