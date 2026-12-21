@@ -25,8 +25,6 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 3.5 parte 4: pneus, dano e energia — ramo `passo/3.5-pneus-dano-energia` — 21/12/2026 (pedido do Diogo; lê os pacotes 7 e 10 do F1 25 no `telemetry-f1`; só frases já gravadas; sem migrações)
 - 2.8 Validar setups pelas regras (só os novos; os antigos ficam "por verificar") — ramo `passo/2.8-setups-regras` — 21/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; migração `20261220017000`; mexe em `public_setups`, `web/src/app/[lang]/biblioteca/`)
 
-- Auditoria 21/12, seguimento: índices `lap_consumo`/`lap_setups` (migração `20261220024100`) e tirar ao `anon` `config_debrief_servidor`/`limite_link` (site chama-as pelo servidor; migrações `20261220024200` e `20261220024300`) — ramos `passo/indices-apagar-conta` (no `main`), `passo/debrief-config-sem-authenticated` (#373), `passo/site-servidor` e `passo/servidor-sem-anon` (sem PR até ao segredo) — 21/12/2026 (sessão A9, pedido da coordenadora; mexe em `web/src/lib/debrief-ia.ts`, `web/src/lib/link-entrada.ts`)
-
 ## Conta B (línguas, vozes, marketing)
 
 - Vídeo de lançamento — ramo `marketing/video-lancamento` (parado: o Diogo disse que não é para agora, 20/12)

@@ -1,6 +1,5 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
-import { createClient } from "@supabase/supabase-js";
 import { ESQUEMA_RESPOSTA, type RespostaEngenheiro, validarResposta } from "./debrief";
 import { configDebriefServidor } from "./site-servidor";
 import { supabaseConfigurado } from "./supabase-cliente";
@@ -39,18 +38,11 @@ export async function configuracaoIa(opcoes?: { fresca?: boolean }): Promise<Con
   const token = process.env.DEBRIEF_SERVIDOR_TOKEN;
   const sb = supabaseConfigurado();
   if (sb && token && /^[0-9a-f]{64}$/.test(token)) {
-    // Pela função site-servidor quando SITE_SERVIDOR_TOKEN existe; senão (ou se falhar),
-    // pelo caminho antigo, com a chave anon (fecha-se na migração 20261220024300).
+    // Só pela função site-servidor (service role; o anon já não executa a função da base de
+    // dados desde a migração 20261220024300). null = função por configurar ou sem resposta.
     const pelaFuncao = await configDebriefServidor(token);
-    let data: unknown = pelaFuncao?.valor ?? null;
-    let error: unknown = null;
-    if (!pelaFuncao) {
-      const anon = createClient(sb.url, sb.chave, {
-        auth: { persistSession: false, autoRefreshToken: false },
-        global: { fetch: (u, i) => fetch(u, { ...i, signal: AbortSignal.timeout(5_000) }) },
-      });
-      ({ data, error } = await anon.rpc("config_debrief_servidor", { p_token: token }));
-    }
+    const data: unknown = pelaFuncao?.valor ?? null;
+    const error = pelaFuncao === null;
     if (error) {
       falhou = true;
       console.error("debrief: configuração do painel indisponível");

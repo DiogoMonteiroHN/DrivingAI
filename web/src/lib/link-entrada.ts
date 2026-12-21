@@ -16,30 +16,18 @@ const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[A-Za-z]{2,24}$/;
 /** Sobe os contadores (IP e e-mail) na base de dados. true = dentro do limite; null = a base
  *  de dados não respondeu. */
 async function dentroDoLimite(email: string, segredo: string): Promise<boolean | null> {
-  const supabase = criarCliente({ getAll: () => [], setAll: () => {} });
-  if (!supabase) return null;
   const ip = ipDoPedido(await headers());
   const e = emailParaLimite(email);
   // O par e-mail+IP: quem pede o link de outra pessoa só gasta o seu próprio par.
-  const h = {
+  // Só pela função site-servidor (service role; o anon já não executa limite_link desde a
+  // migração 20261220024300). null = função por configurar ou sem resposta.
+  const r = await limiteLinkServidor({
     ip_hash: chaveLimite("ip", ip, segredo),
     par_hash: chaveLimite("par", `${e}|${ip}`, segredo),
     email_hash: chaveLimite("email", e, segredo),
-  };
-  // Pela função site-servidor quando SITE_SERVIDOR_TOKEN existe; senão (ou se falhar), pelo
-  // caminho antigo, com a chave anon (fecha-se na migração 20261220024300).
-  const pelaFuncao = await limiteLinkServidor(h);
-  if (pelaFuncao) return pelaFuncao.valor;
-  const { data, error } = await supabase.rpc("limite_link", {
-    p_ip_hash: h.ip_hash,
-    p_par_hash: h.par_hash,
-    p_email_hash: h.email_hash,
   });
-  if (error || typeof data !== "boolean") {
-    console.error("link: limites indisponíveis", error?.code ?? "resposta inválida");
-    return null;
-  }
-  return data;
+  if (!r) console.error("link: limites indisponíveis");
+  return r ? r.valor : null;
 }
 
 /** Envia o link do e-mail (entrar ou criar conta). Responde logo "enviado", exista a conta
