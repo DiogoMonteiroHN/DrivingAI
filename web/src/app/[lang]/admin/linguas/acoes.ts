@@ -7,8 +7,8 @@ import { exigirSuperAdmin } from "@/lib/admin";
 import { exigeProntidao, faltas, type Prontidao } from "@/lib/prontidao-linguas";
 
 // Super Admin → Línguas (passo 6.7): juntar uma língua (começa em preparação) e mudar o estado.
-// A base de dados volta a confirmar o Super Admin com 2FA e os formatos. Abrir (beta ou ativa)
-// só com a língua pronta: textos, páginas legais e voz do repositório (i18n/prontidao.json) e a
+// A base de dados volta a confirmar o Super Admin com 2FA e os formatos. Subir de estado
+// (em preparação → beta → ativa) só com a língua pronta; descer, sempre: textos, páginas legais e voz do repositório (i18n/prontidao.json) e a
 // voz da conversa (voz_config). ⚠️ A base de dados não vê o repositório: um Super Admin que chame
 // definir_estado_lingua diretamente pela API salta esta verificação.
 
@@ -38,14 +38,12 @@ export async function definirEstado(dados: FormData): Promise<void> {
   const codigo = String(dados.get("codigo") ?? "");
   const estado = String(dados.get("estado") ?? "");
   if (!CODIGO.test(codigo) || !(ESTADOS as readonly string[]).includes(estado)) voltar(lang, "erro=estado");
-  if (exigeProntidao(estado)) {
-    const [{ data: atual, error: e1 }, { data: voz, error: e2 }] = await Promise.all([
-      supabase.from("linguas").select("estado").eq("codigo", codigo).maybeSingle(),
-      supabase.from("voz_config").select("lingua").eq("lingua", codigo).maybeSingle(),
-    ]);
-    if (e1 || e2) voltar(lang, "erro=estado");
-    // Guardar o estado que já tem não muda nada (uma língua já aberta antes desta regra).
-    if ((atual as { estado?: string } | null)?.estado === estado) voltar(lang, "ok=estado");
+  // Subir (em preparação → beta → ativa) exige a língua pronta; descer ou ficar, nunca.
+  const { data: atual, error: e1 } = await supabase.from("linguas").select("estado").eq("codigo", codigo).maybeSingle();
+  if (e1) voltar(lang, "erro=estado");
+  if (exigeProntidao(estado, (atual as { estado?: string } | null)?.estado)) {
+    const { data: voz, error: e2 } = await supabase.from("voz_config").select("lingua").eq("lingua", codigo).maybeSingle();
+    if (e2) voltar(lang, "erro=estado");
     if (faltas(prontidao as Prontidao, codigo, voz !== null).length > 0) voltar(lang, "erro=incompleta");
   }
   const { error } = await supabase.rpc("definir_estado_lingua", { p_codigo: codigo, p_estado: estado });

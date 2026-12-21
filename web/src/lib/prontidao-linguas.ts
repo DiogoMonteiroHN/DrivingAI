@@ -29,12 +29,23 @@ export function faltas(p: Prontidao, codigo: string, vozConversa: boolean): stri
   if (l.motor.faltam > 0) f.push(`Textos do motor: ${n(l.motor.faltam, "texto em falta", "textos em falta")} (docs/localizacao/textos-motor.md).`);
   if (l.voz.faltam > 0) f.push(`Biblioteca de voz: ${l.voz.gravadas} de ${l.voz.total} pedaços gravados.`);
   if (l.suspeitos === null) f.push("Biblioteca de voz ainda não verificada com o Whisper.");
-  else if (l.suspeitos > 0) f.push(`Biblioteca de voz: ${n(l.suspeitos, "pedaço suspeito", "pedaços suspeitos")} por regravar ou aprovar ao ouvido.`);
   if (!vozConversa) f.push("Sem voz da conversa (Super Admin → Voz).");
   return f;
 }
 
-/** Passar a este estado exige a língua pronta? Voltar a "em preparação" nunca exige. */
-export function exigeProntidao(estado: string): boolean {
-  return estado === "beta" || estado === "ativa";
+/** Avisos que não impedem abrir (qualidade): pedaços que o Whisper marcou e ninguém resolveu. */
+export function avisos(p: Prontidao, codigo: string): string[] {
+  const l = Object.hasOwn(p.linguas, codigo) ? p.linguas[codigo] : undefined;
+  if (!l || !l.suspeitos) return [];
+  return [`Biblioteca de voz: ${n(l.suspeitos, "pedaço suspeito", "pedaços suspeitos")} do Whisper por regravar ou aprovar ao ouvido.`];
 }
+
+const ORDEM: Record<string, number> = { "em-preparacao": 0, beta: 1, ativa: 2 };
+
+/** Mudar de `atual` para `novo` exige a língua pronta? Só subir (em preparação → beta → ativa);
+ *  descer ou ficar nunca exige (para se poder fechar uma língua que não está pronta). */
+export function exigeProntidao(novo: string, atual?: string | null): boolean {
+  const de = atual != null && Object.hasOwn(ORDEM, atual) ? ORDEM[atual] : 0;
+  return Object.hasOwn(ORDEM, novo) && ORDEM[novo] > de;
+}
+

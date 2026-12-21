@@ -12,7 +12,7 @@
       "motor": {
         "faltam": 0
       },
-      "pronta": false,
+      "pronta": true,
       "site": {
         "faltam": 0
       },
@@ -56,7 +56,7 @@
       "motor": {
         "faltam": 0
       },
-      "pronta": false,
+      "pronta": true,
       "site": {
         "faltam": 0
       },
@@ -78,7 +78,7 @@
       "motor": {
         "faltam": 0
       },
-      "pronta": false,
+      "pronta": true,
       "site": {
         "faltam": 0
       },

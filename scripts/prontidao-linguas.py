@@ -15,7 +15,8 @@ Para cada língua do registo da voz (agent/voice/locales.yaml) e do site (web/sr
     scripts/voz/verificar_cobertura.py: no manifest com o mesmo hash e o ficheiro em Opus), e o
     catálogo com tantos pedaços como o de pt-PT;
   - suspeitos: pedaços que o Whisper marcou e ainda ninguém regravou nem aprovou ao ouvido
-    (agent/voice/<código>/verificacao.json).
+    (agent/voice/<código>/verificacao.json). São só aviso; bloqueia só não haver verificação.
+    Limite: o ficheiro não diz que pedaços foram ouvidos, por isso não prova que todos foram.
 A voz da conversa (ElevenLabs, tabela voz_config) não está no repositório: a página lê-a da base
 de dados.
 
@@ -54,10 +55,16 @@ def caminhos_do_site() -> dict[str, str]:
 
 
 def chaves(o: object, prefixo: str = "") -> dict[str, object]:
+    """Chaves planas (a.b.c), também dentro das listas (a.0.b): cada texto conta."""
     if isinstance(o, dict):
         r: dict[str, object] = {}
         for k, v in o.items():
             r.update(chaves(v, f"{prefixo}{k}."))
+        return r
+    if isinstance(o, list):
+        r = {}
+        for i, v in enumerate(o):
+            r.update(chaves(v, f"{prefixo}{i}."))
         return r
     return {prefixo[:-1]: o}
 
@@ -75,8 +82,9 @@ def site(caminho: str | None, ref: dict[str, object]) -> int:
 
 
 def tabela(md: Path, codigo: str) -> int:
-    """Células vazias (ou coluna em falta) da língua nas tabelas do ficheiro."""
-    faltam, col = 0, None
+    """Células vazias (ou coluna em falta) da língua nas tabelas do ficheiro. Sem nenhuma tabela
+    com códigos de língua no cabeçalho, falha (senão todas as línguas pareceriam completas)."""
+    faltam, col, tabelas = 0, None, 0
     for linha in md.read_text(encoding="utf-8").splitlines():
         if not linha.startswith("|"):
             col = None
@@ -87,11 +95,14 @@ def tabela(md: Path, codigo: str) -> int:
         cab = [c.lower() for c in celulas]
         if col is None and any(re.fullmatch(r"[a-z]{2}-[a-z]{2}", c) for c in cab):
             col = cab.index(codigo.lower()) if codigo.lower() in cab else -1
+            tabelas += 1
             continue
         if col is None:
             continue
         if col < 0 or col >= len(celulas) or not celulas[col]:
             faltam += 1
+    if tabelas == 0:
+        raise SystemExit(f"{md.relative_to(RAIZ)}: nenhuma tabela com códigos de língua (pt-PT…) no cabeçalho")
     return faltam
 
 
@@ -146,9 +157,11 @@ def prontidao() -> dict:
             "voz": voz(c, total_ref),
             "suspeitos": suspeitos(c),
         }
+        # Os suspeitos do Whisper são um aviso (qualidade), não bloqueiam: o pedido é textos e
+        # biblioteca completos. Sem verificação nenhuma (ficheiro em falta), bloqueia.
         r["pronta"] = (
             r["site"]["faltam"] == 0 and r["legal"]["existe"] and r["app"]["faltam"] == 0
-            and r["motor"]["faltam"] == 0 and r["voz"]["faltam"] == 0 and r["suspeitos"] == 0
+            and r["motor"]["faltam"] == 0 and r["voz"]["faltam"] == 0 and r["suspeitos"] is not None
         )
         linguas[c] = r
     return {

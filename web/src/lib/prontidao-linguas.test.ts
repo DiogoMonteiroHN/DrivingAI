@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { REGISTO_LINGUAS } from "../i18n/linguas.ts";
-import { exigeProntidao, faltas, type Prontidao, type ProntidaoLingua } from "./prontidao-linguas.ts";
+import { avisos, exigeProntidao, faltas, type Prontidao, type ProntidaoLingua } from "./prontidao-linguas.ts";
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 const ficheiro = JSON.parse(readFileSync(path.join(aqui, "..", "i18n", "prontidao.json"), "utf8")) as Prontidao;
@@ -40,7 +40,9 @@ test("cada falta aparece", () => {
   assert.match(faltas(com({ app: { faltam: 2 } }), "fr-FR", true)[0], /textos-app/);
   assert.match(faltas(com({ motor: { faltam: 2 } }), "fr-FR", true)[0], /textos-motor/);
   assert.match(faltas(com({ voz: { gravadas: 8, total: 10, faltam: 2 } }), "fr-FR", true)[0], /8 de 10/);
-  assert.match(faltas(com({ suspeitos: 2 }), "fr-FR", true)[0], /2 pedaços suspeitos/);
+  assert.deepEqual(faltas(com({ suspeitos: 2 }), "fr-FR", true), [], "suspeitos não bloqueiam");
+  assert.match(avisos(com({ suspeitos: 2 }), "fr-FR")[0], /2 pedaços suspeitos/);
+  assert.deepEqual(avisos(com({ suspeitos: 0 }), "fr-FR"), []);
   assert.match(faltas(com({ suspeitos: null }), "fr-FR", true)[0], /não verificada/);
   assert.match(faltas(com({ caminho: null }), "fr-FR", true)[0], /registo do site/);
 });
@@ -50,8 +52,15 @@ test("língua desconhecida nunca está pronta (nem com nomes do protótipo)", ()
   assert.equal(faltas(com({}), "constructor", true).length, 1);
 });
 
-test("só beta e ativa exigem a língua pronta", () => {
-  assert.equal(exigeProntidao("beta"), true);
-  assert.equal(exigeProntidao("ativa"), true);
-  assert.equal(exigeProntidao("em-preparacao"), false);
+test("só subir exige a língua pronta; descer ou ficar nunca", () => {
+  assert.equal(exigeProntidao("beta", "em-preparacao"), true);
+  assert.equal(exigeProntidao("ativa", "em-preparacao"), true);
+  assert.equal(exigeProntidao("ativa", "beta"), true);
+  assert.equal(exigeProntidao("beta", "ativa"), false);
+  assert.equal(exigeProntidao("em-preparacao", "ativa"), false);
+  assert.equal(exigeProntidao("ativa", "ativa"), false);
+  // Estado atual desconhecido conta como em preparação (subir exige).
+  assert.equal(exigeProntidao("beta", null), true);
+  assert.equal(exigeProntidao("beta", "outro"), true);
+  assert.equal(exigeProntidao("toString", "em-preparacao"), false);
 });

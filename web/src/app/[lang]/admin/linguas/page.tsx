@@ -4,7 +4,7 @@ import { hasLocale } from "@/i18n/config";
 import { exigirSuperAdmin } from "@/lib/admin";
 import { REGISTO_LINGUAS } from "@/i18n/linguas";
 import prontidao from "@/i18n/prontidao.json";
-import { exigeProntidao, faltas, type Prontidao } from "@/lib/prontidao-linguas";
+import { avisos, exigeProntidao, faltas, type Prontidao } from "@/lib/prontidao-linguas";
 import { nomes } from "@/lib/linguas-pedidas";
 import { Cartao } from "../../_painel/blocos";
 import { criarLingua, definirEstado } from "./acoes";
@@ -61,7 +61,7 @@ export default async function LinguasPedidas({ params, searchParams }: PageProps
         <h2 id="registo" className="font-titulo text-2xl font-bold">Registo</h2>
         <p className="text-texto-2">
           Em preparação: não aparece no site e não se escolhe no registo (já pode ter voz). Beta e ativa: aparece
-          no seletor, escolhe-se no registo e deixa de se poder pedir. Só se abre (beta ou ativa) uma língua pronta:
+          no seletor, escolhe-se no registo e deixa de se poder pedir. Só se sobe de estado com a língua pronta (descer passa sempre):
           a lista de cada uma vem do repositório (scripts/prontidao-linguas.py, no último deploy) e da voz da
           conversa. A revisão por um nativo não se verifica sozinha: confirma o guia docs/localizacao/NOVA-LINGUA.md.
         </p>
@@ -87,6 +87,9 @@ export default async function LinguasPedidas({ params, searchParams }: PageProps
                         {falta[l.codigo].map((f) => <li key={f}>{f}</li>)}
                       </ul>
                     )}
+                    {avisos(prontidao as Prontidao, l.codigo).map((a) => (
+                      <span key={a} className="text-sm text-texto-3">Aviso (não impede abrir): {a}</span>
+                    ))}
                   </div>
                   <form action={definirEstado} className="flex items-end gap-2">
                     <input type="hidden" name="lang" value={lang} />
@@ -95,7 +98,7 @@ export default async function LinguasPedidas({ params, searchParams }: PageProps
                       <span className="text-sm text-texto-3">Estado de {l.nome}</span>
                       <select name="estado" defaultValue={l.estado} className={campo}>
                         {Object.entries(ESTADOS).map(([v, t]) => (
-                          <option key={v} value={v} disabled={v !== l.estado && exigeProntidao(v) && (ev !== null || falta[l.codigo].length > 0)}>
+                          <option key={v} value={v} disabled={exigeProntidao(v, l.estado) && (ev !== null || falta[l.codigo].length > 0)}>
                             {t}
                           </option>
                         ))}
