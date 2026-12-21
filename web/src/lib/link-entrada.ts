@@ -4,6 +4,7 @@ import { after } from "next/server";
 import type { Locale } from "@/i18n/config";
 import { chaveLimite, emailParaLimite, ipDoPedido, protecao, tokenCaptcha } from "@/lib/protecao-link";
 import { caminhoSeguinte } from "@/lib/seguinte";
+import { limiteLinkServidor } from "@/lib/site-servidor";
 import { criarCliente, supabaseConfigurado } from "@/lib/supabase-cliente";
 
 export type EstadoLink = {
@@ -20,10 +21,19 @@ async function dentroDoLimite(email: string, segredo: string): Promise<boolean |
   const ip = ipDoPedido(await headers());
   const e = emailParaLimite(email);
   // O par e-mail+IP: quem pede o link de outra pessoa só gasta o seu próprio par.
+  const h = {
+    ip_hash: chaveLimite("ip", ip, segredo),
+    par_hash: chaveLimite("par", `${e}|${ip}`, segredo),
+    email_hash: chaveLimite("email", e, segredo),
+  };
+  // Pela função site-servidor quando SITE_SERVIDOR_TOKEN existe; senão (ou se falhar), pelo
+  // caminho antigo, com a chave anon (fecha-se na migração 20261220024300).
+  const pelaFuncao = await limiteLinkServidor(h);
+  if (pelaFuncao) return pelaFuncao.valor;
   const { data, error } = await supabase.rpc("limite_link", {
-    p_ip_hash: chaveLimite("ip", ip, segredo),
-    p_par_hash: chaveLimite("par", `${e}|${ip}`, segredo),
-    p_email_hash: chaveLimite("email", e, segredo),
+    p_ip_hash: h.ip_hash,
+    p_par_hash: h.par_hash,
+    p_email_hash: h.email_hash,
   });
   if (error || typeof data !== "boolean") {
     console.error("link: limites indisponíveis", error?.code ?? "resposta inválida");

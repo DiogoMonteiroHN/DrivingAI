@@ -292,6 +292,14 @@
 - **Teste final com o jogo real no PC do Diogo**, no fim (decidido).
 
 ## Pendente do Diogo
+- **Ligar a função `site-servidor` (tira ao `anon` a chave do debrief e os limites do link; auditoria de 21/12).** Depois de o PR da função estar no `main`, o código só se usa com o segredo: sem ele o site continua pelo caminho antigo e nada pára. Ordem exata (não saltar passos: a migração antes do resto parava o link de entrada e o debrief):
+  1. **Gerar o segredo** (no PC, uma vez): `openssl rand -hex 32` (64 caracteres). Não reutilizar o `DEBRIEF_SERVIDOR_TOKEN` nem o `IP_HASH_SECRET`. Nunca no repositório nem no chat.
+  2. **Pô-lo no Supabase** → Edge Functions → Secrets, com o nome `SITE_SERVIDOR_TOKEN`.
+  3. **A coordenadora publica a função `site-servidor`** (`supabase/functions/site-servidor`) **com `verify_jwt = false`** (a prova é o segredo; não há `config.toml` que o fixe) e confere com um pedido com o segredo e o corpo `{}`: tem de responder **400 "pedido inválido"** (vem da função; um 401 pode ser do gateway, com `verify_jwt` ligado por engano).
+  4. **Pô-lo na Vercel** → projeto → Settings → Environment Variables, com o mesmo valor e o mesmo nome (`SITE_SERVIDOR_TOKEN`: sem o prefixo `NEXT_PUBLIC_`, marcado como Sensitive), em Production. Os deploys de pré-visualização não o têm: se usarem o mesmo Supabase, depois do passo 6 ficam sem link de entrada (decidir se também lá se põe).
+  5. **Deploy do site** e **sinal positivo** antes de seguir: pedir um link de entrada e abrir um debrief; nos registos da Vercel tem de aparecer `site-servidor: em uso` e, nas invocações da função `site-servidor` no Supabase, pedidos com 200. A falta de erros não chega (sem a variável, o site segue calado pelo caminho antigo; o debrief pode estar a usar o `ANTHROPIC_API_KEY` do ambiente).
+  6. **A coordenadora aplica a migração `20261220024300`** (ramo `passo/servidor-sem-anon`, por cima da `024200`: tira o `execute` ao `anon` em `config_debrief_servidor` e `limite_link`, dá-o à `service_role`) e repete o passo 5. Reverter: `grant execute … to anon` nas duas.
+  7. **Depois:** tirar do site o caminho antigo (RPC com anon) em `debrief-ia.ts` e `link-entrada.ts` (passa a código morto e esconde a causa das falhas).
 - **Chaves das atualizações da app (1.10):** gerar o par de chaves e pôr a privada nos segredos do GitHub (passos na secção "1.10 Atualizações da app").
 - Registar os domínios (lapsmate.com, .app, .pt, .com.br).
 - Confirmar termos de uso comercial do áudio (Google/MuAPI) e da voz Piper.
