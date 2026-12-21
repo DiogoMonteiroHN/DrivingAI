@@ -1,6 +1,6 @@
 {
  "lingua": "pt-BR",
- "custo_total_usd": 2.30512,
+ "custo_total_usd": 2.32137,
  "frases": {
   "brake.current.100": {
    "texto": "você está freando na placa de cem.",
@@ -5696,6 +5696,19 @@
    "custo_usd": 0.00145,
    "request_id": "fab498cf-1642-4338-9344-7e3346af5919"
   },
+  "programa.chuva": {
+   "texto": "Programa de hoje: treino na chuva. Escolha uma sessão com chuva e faça cinco voltas válidas seguidas com pneus intermediários ou de chuva.",
+   "tipo": "fim",
+   "hash": "57f243c0badedadd",
+   "ficheiro": "programa.chuva.ogg",
+   "duracao_s": 9.707,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00483,
+   "request_id": "7927bdc0-a4f2-454a-895d-8e8c25621b77"
+  },
   "programa.consistencia": {
    "texto": "Programa de hoje: consistência. Cinco voltas válidas seguidas, todas a menos de três décimos da média.",
    "tipo": "fim",
@@ -5774,6 +5787,19 @@
    "custo_usd": 0.0022,
    "request_id": "c1866867-09dd-450f-8bf9-981776430399"
   },
+  "programa.setup_ab": {
+   "texto": "Programa de hoje: teste de setup. Três voltas válidas com o seu setup; depois mude só uma coisa, por exemplo um ponto da asa dianteira, e faça mais três.",
+   "tipo": "fim",
+   "hash": "236db0f499a7b537",
+   "ficheiro": "programa.setup_ab.ogg",
+   "duracao_s": 10.607,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00536,
+   "request_id": "b32627a5-a4bb-4d68-a765-8f78bf16d1c3"
+  },
   "programa.simulacao": {
    "texto": "Programa de hoje: simulação de corrida. Dez voltas seguidas, pelo menos oito válidas.",
    "tipo": "fim",
@@ -5786,6 +5812,19 @@
    "data": "2026-12-21",
    "custo_usd": 0.00298,
    "request_id": "5dfcdd22-a9a5-42df-a55d-f656b5c9b3ff"
+  },
+  "programa.travagem": {
+   "texto": "Programa de hoje: calibração da frenagem. Escolha uma curva e freie um pouco mais tarde a cada volta: cinco voltas válidas seguidas, pelo menos dez metros mais tarde no fim.",
+   "tipo": "fim",
+   "hash": "51bdba2c8e7d4f1f",
+   "ficheiro": "programa.travagem.ogg",
+   "duracao_s": 12.307,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00605,
+   "request_id": "1d069ddf-6263-4e4d-bb62-6a4792cb182f"
   },
   "radio.check": {
    "texto": "Rádio funcionando, boa sessão.",

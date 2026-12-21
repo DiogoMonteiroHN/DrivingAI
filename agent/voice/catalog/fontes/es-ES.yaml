@@ -221,4 +221,7 @@ fixas:
   programa.qualificacao: "Programa de hoy: vuelta de clasificación. Tu mejor vuelta a menos de tres décimas de la vuelta ideal."
   programa.simulacao: "Programa de hoy: simulación de carrera. Diez vueltas seguidas, al menos ocho válidas."
   programa.pneus: "Programa de hoy: gestión de neumáticos y combustible. Cinco vueltas válidas seguidas gastando menos que las demás, sin perder más de un segundo por vuelta."
+  programa.travagem: "Programa de hoy: calibración de la frenada. Elige una curva y frena un poco más tarde en cada vuelta: cinco vueltas válidas seguidas, al menos diez metros más tarde al final."
+  programa.setup_ab: "Programa de hoy: prueba de reglaje. Tres vueltas válidas con tu reglaje; después cambia solo una cosa, por ejemplo un punto de alerón delantero, y haz otras tres."
+  programa.chuva: "Programa de hoy: entrenamiento con lluvia. Elige una sesión con lluvia y haz cinco vueltas válidas seguidas con neumáticos intermedios o de lluvia."
   programa.feitos: "Ya has hecho todos los programas de entrenamiento. Hoy es entrenamiento libre."

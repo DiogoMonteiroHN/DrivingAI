@@ -223,4 +223,7 @@ fixas:
   programa.qualificacao: "Today's programme: qualifying lap. Your best lap within three tenths of your ideal lap."
   programa.simulacao: "Today's programme: race simulation. Ten laps in a row, at least eight valid."
   programa.pneus: "Today's programme: tyre and fuel management. Five valid laps in a row using less than the others, without losing more than a second a lap."
+  programa.travagem: "Today's programme: braking calibration. Pick a corner and brake a little later each lap: five valid laps in a row, at least ten metres later by the end."
+  programa.setup_ab: "Today's programme: setup test. Three valid laps on your setup; then change just one thing, for example one click of front wing, and do three more."
+  programa.chuva: "Today's programme: wet-weather practice. Pick a wet session and do five valid laps in a row on inters or full wets."
   programa.feitos: "You've done every training programme. Today is free practice."
