@@ -159,7 +159,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
           melhor={nMelhor}
           condicao={condicaoDaSessao(s.condicoes)}
           tipo={tipoDaSessao(s.tipo_sessao)}
-          erro={q.erro === "partilhar"}
+          erro={q.erro === "partilhar" || q.erro === "regras" ? q.erro : null}
           t={d.biblioteca.partilhar}
           condicoes={d.conta.progresso.condicoes as Record<string, string>}
           tipos={d.biblioteca.tipos as Record<string, string>}

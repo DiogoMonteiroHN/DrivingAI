@@ -12,6 +12,7 @@
 use crate::corners::Corner;
 use crate::live::Call;
 use crate::prefs::{DriverPrefs, Topic};
+use crate::team::{Specialist, TeamBoard, TeamLine};
 
 /// Importância de uma mensagem (menor = mais importante).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -38,6 +39,8 @@ pub struct Message {
     pub created_ms: u64,
     /// Deixa de valer depois deste momento (ms de sessão).
     pub expires_ms: u64,
+    /// Especialista que a entregou (por defeito, o do tema: [`Specialist::for_topic`]).
+    pub from: Specialist,
 }
 
 impl Message {
@@ -56,7 +59,15 @@ impl Message {
             text: text.into(),
             created_ms: now_ms,
             expires_ms: now_ms.saturating_add(ttl_ms),
+            from: Specialist::for_topic(topic),
         }
+    }
+
+    /// Diz que especialista a entregou, quando não é o do tema (ex.: a chuva tem o tema
+    /// segurança, mas vem da meteorologia).
+    pub fn by(mut self, from: Specialist) -> Self {
+        self.from = from;
+        self
     }
 }
 
@@ -113,6 +124,8 @@ pub struct Arbiter {
     /// Importância do que está a ser dito agora (até `finished_speaking`).
     current: Option<Priority>,
     dropped: u64,
+    /// Última observação de cada especialista (painel "Ver equipa").
+    team: TeamBoard,
 }
 
 impl Arbiter {
@@ -134,8 +147,22 @@ impl Arbiter {
         self.dropped
     }
 
+    /// O painel da equipa: estado e última observação de cada especialista.
+    pub fn team(&self, now_ms: u64) -> Vec<TeamLine> {
+        self.team.lines(now_ms)
+    }
+
+    /// Esquece o painel da equipa (sessão nova). [`Arbiter::clear`] não o apaga: um
+    /// flashback não muda o que a equipa observou.
+    pub fn clear_team(&mut self) {
+        self.team.clear();
+    }
+
     /// Entrega uma mensagem. Uma mensagem com o mesmo `key` substitui a anterior.
+    /// Fica sempre no painel da equipa, mesmo que o tema esteja silenciado.
     pub fn push(&mut self, msg: Message, prefs: &DriverPrefs) {
+        self.team
+            .observe(msg.from, msg.priority, &msg.text, msg.created_ms);
         if prefs.is_muted(msg.topic) || msg.text.trim().is_empty() {
             self.dropped += 1;
             return;
@@ -226,6 +253,7 @@ impl Arbiter {
                 return None;
             }
             let msg = self.queue.remove(i);
+            self.team.said(msg.from, &msg.text);
             self.last_said_ms = Some(s.now_ms);
             self.current = Some(Priority::Critical);
             return Some(if s.speaking {
@@ -246,6 +274,7 @@ impl Arbiter {
             return None;
         }
         let msg = self.queue.remove(i);
+        self.team.said(msg.from, &msg.text);
         self.last_said_ms = Some(s.now_ms);
         self.current = Some(priority);
         Some(Decision::Say(msg))

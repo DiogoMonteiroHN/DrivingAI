@@ -1170,6 +1170,12 @@
     "tempo": "Tempo",
     "avaliacao": "Avaliação",
     "copias": "Cópias",
+    "verificacao": {
+      "regras": "Valores conferidos com os limites do jogo.",
+      "sem_limites": "Parâmetros conferidos com as regras do jogo; os limites dos valores ainda não estão medidos.",
+      "por_verificar": "Ainda não conferido com as regras do jogo.",
+      "fora_das_regras": "Os valores já não batem com as regras do jogo atuais (mudaram depois de ser partilhado)."
+    },
     "semTempo": "sem volta ligada",
     "ver": "Ver o setup",
     "tipos": {
@@ -1240,6 +1246,7 @@
       "escolher": "Escolher…",
       "botao": "Partilhar",
       "erro": "Não foi possível partilhar o setup. Confirma que a volta é válida e tenta outra vez.",
+      "erroRegras": "Este setup não foi partilhado: tem valores que não batem com as regras do jogo (por exemplo, um parâmetro que o jogo não tem).",
       "jaPartilhado": "Volta {n}: já está na biblioteca.",
       "ver": "Ver o setup",
       "privacidade": "Aparece com o teu nome público, sem a data nem outros dados da tua conta. Podes retirá-lo quando quiseres."

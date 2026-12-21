@@ -179,6 +179,18 @@ Ainda só os testes as usam; aparecem quando o rádio estiver ligado. São ditas
 | `aoVivo.ligado` | ligado ao agente | conectado ao agente | conectado al agente | connected to the agent |
 | `aoVivo.semLigacao` | sem ligação ao agente — nova tentativa em {s} s | sem conexão com o agente — nova tentativa em {s} s | sin conexión con el agente — nuevo intento en {s} s | no connection to the agent — retrying in {s} s |
 | `aoVivo.aTentar` | sem ligação — a tentar de novo… | sem conexão — tentando de novo… | sin conexión — reintentando… | no connection — retrying… |
+| `aoVivo.equipa` | Ver equipa | Ver equipe | Ver equipo | Show team |
+| `aoVivo.equipa.semObs` | Sem observações | Sem observações | Sin observaciones | No notes |
+| `aoVivo.equipa.naoDito` | não dito | não dito | no dicho | not said |
+| `aoVivo.equipa.performance` | Performance | Performance | Rendimiento | Performance |
+| `aoVivo.equipa.spotter` | Spotter | Spotter | Spotter | Spotter |
+| `aoVivo.equipa.diretor` | Diretor desportivo | Diretor esportivo | Director deportivo | Sporting director |
+| `aoVivo.equipa.pneus` | Pneus | Pneus | Neumáticos | Tyres |
+| `aoVivo.equipa.energia` | Energia | Energia | Energía | Energy |
+| `aoVivo.equipa.estratega` | Estratega | Estrategista | Estratega | Strategist |
+| `aoVivo.equipa.meteorologia` | Meteorologia | Meteorologia | Meteorología | Weather |
+| `aoVivo.equipa.setup` | Setup | Setup | Reglaje | Setup |
+| `aoVivo.equipa.sistemas` | Sistemas | Sistemas | Sistemas | Systems |
 
 ## Verificação do PC (`agent/crates/syscheck/src/`)
 
@@ -300,6 +312,14 @@ Cada verificação tem título, detalhe (o que se encontrou), "o que fazer" e, q
 | `lib.rs iracing_check` · o que fazer (versão desconhecida) | Atualiza o LapsMate. Se já está atualizado, diz-nos em Reportar problema. | Atualize o LapsMate. Se já estiver atualizado, avise a gente em Relatar problema. | Actualiza LapsMate. Si ya está actualizado, avísanos en Informar de un problema. | Update LapsMate. If it's already up to date, let us know via Report a problem. |
 | `lib.rs iracing_check` · fica desligado | engenheiro ao vivo no iRacing | engenheiro ao vivo no iRacing | ingeniero en directo en iRacing | live engineer in iRacing |
 | `lib.rs run` (`game`, a jogar iRacing) · detalhe | sem dados do F1 25: estás no iRacing | sem dados do F1 25: você está no iRacing | sin datos de F1 25: estás en iRacing | no F1 25 data: you're in iRacing |
+| `lib.rs acc_check` · título | ACC (telemetria) | ACC (telemetria) | ACC (telemetría) | ACC (telemetry) |
+| `lib.rs acc_check` · detalhe (a chegar dados) | a receber dados do ACC | recebendo dados do ACC | recibiendo datos de ACC | receiving data from ACC |
+| `lib.rs acc_check` · detalhe (aberto, sem carro) | o ACC está aberto, sem carro em pista | o ACC está aberto, sem carro na pista | ACC está abierto, sin coche en pista | ACC is open, with no car on track |
+| `lib.rs acc_check` · detalhe (fechado) | o ACC está fechado (só conta se jogas ACC) | o ACC está fechado (só importa se você joga ACC) | ACC está cerrado (solo importa si juegas a ACC) | ACC is closed (only matters if you play ACC) |
+| `lib.rs acc_check` · o que fazer (fechado) | Nada a fazer. Se jogas ACC, abre-o: o LapsMate liga-se sozinho, sem configurar nada. | Nada a fazer. Se você joga ACC, abra o jogo: o LapsMate se conecta sozinho, sem configurar nada. | Nada que hacer. Si juegas a ACC, ábrelo: LapsMate se conecta solo, sin configurar nada. | Nothing to do. If you play ACC, open it: LapsMate connects on its own, with no setup. |
+| `lib.rs acc_check` · detalhe (versão desconhecida) | versão do ACC que o LapsMate ainda não conhece | versão do ACC que o LapsMate ainda não conhece | versión de ACC que LapsMate todavía no conoce | a version of ACC LapsMate doesn't know yet |
+| `lib.rs acc_check` · fica desligado | engenheiro ao vivo no ACC | engenheiro ao vivo no ACC | ingeniero en directo en ACC | live engineer in ACC |
+| `lib.rs run` (`game`, a jogar ACC) · detalhe | sem dados do F1 25: estás no ACC | sem dados do F1 25: você está no ACC | sin datos de F1 25: estás en ACC | no F1 25 data: you're in ACC |
 | `perf.rs PerfStats::label` · `{valor}` de `pc.desempenho` | CPU {cpu} % · {ram} MB | CPU {cpu}% · {ram} MB | CPU {cpu} % · {ram} MB | CPU {cpu}% · {ram} MB |
 
 ⚠️ Para a Conta A (verificação do PC):
@@ -317,14 +337,4 @@ Cada verificação tem título, detalhe (o que se encontrou), "o que fazer" e, q
 - As mensagens `{erro}` que vêm de outros crates (`conta`, `voice`) ficam em PT dentro da frase traduzida.
 
 ## Ainda por traduzir
-- **Verificação do PC do ACC (passo 5.2, Conta A, 20/12):** textos novos só em PT-PT, para a Conta B traduzir e pôr na tabela "Verificação do PC" (o `scripts/textos-app.py` só aceita linhas com as 4 línguas, por isso ficam aqui até lá; até lá a janela mostra-os em PT-PT). Seguem o modelo das linhas do `iracing_check`.
-  - `lib.rs acc_check` · título: ACC (telemetria)
-  - `lib.rs acc_check` · detalhe (a chegar dados): a receber dados do ACC
-  - `lib.rs acc_check` · detalhe (aberto, sem carro): o ACC está aberto, sem carro em pista
-  - `lib.rs acc_check` · detalhe (fechado): o ACC está fechado (só conta se jogas ACC)
-  - `lib.rs acc_check` · o que fazer (fechado): Nada a fazer. Se jogas ACC, abre-o: o LapsMate liga-se sozinho, sem configurar nada.
-  - `lib.rs acc_check` · detalhe (versão desconhecida): versão do ACC que o LapsMate ainda não conhece
-  - `lib.rs acc_check` · fica desligado: engenheiro ao vivo no ACC
-  - `lib.rs run` (`game`, a jogar ACC) · detalhe: sem dados do F1 25: estás no ACC
-  - `lib.rs acc_check` · o que fazer (aberto, sem carro; versão desconhecida) e "só existe no Windows": iguais aos do iRacing (`shm_game_check` com o nome "ACC").
 - As frases do engenheiro em pista vêm do catálogo de voz (`agent/voice/catalog/`), que já está nas 4 línguas.
