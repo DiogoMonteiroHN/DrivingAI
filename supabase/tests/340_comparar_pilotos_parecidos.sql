@@ -36,6 +36,14 @@ insert into public.sessions (id, user_id, jogo, ano_regras, pista, carro, tipo_s
 insert into public.laps (session_id, user_id, numero, tempo_ms, valida) values
   ('00000000-0000-0000-0000-000000000299', '00000000-0000-0000-0000-000000000100', 1, 100000, true);
 
+-- 4.5: as voltas enviadas pela app levam o ficheiro da telemetria, já no Storage.
+update public.laps set ficheiro_storage = 'laps/' || user_id || '/' || session_id || '/' || numero || '.zst'
+where ficheiro_storage is null;
+insert into storage.objects (bucket_id, name, metadata, created_at)
+select 'laps', substr(l.ficheiro_storage, 6), '{"size": 100000}', now() - interval '30 days' from public.laps l
+where l.ficheiro_storage is not null
+on conflict (bucket_id, name) do nothing;
+
 -- A vista das melhores voltas atualiza-se de hora a hora (aqui, à mão).
 select public.atualizar_melhores_voltas_pista();
 -- Ninguém a lê diretamente.

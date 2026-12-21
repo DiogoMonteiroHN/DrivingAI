@@ -119,6 +119,8 @@ pub struct Agent {
     usage_io: Mutex<bool>,
     /// Clips dos melhores momentos (recebem as voltas fechadas), se houver.
     clips: Mutex<Option<Arc<crate::clips::Clips>>>,
+    /// Botão do volante lido diretamente (iRacing, ACC).
+    volante: std::sync::OnceLock<crate::volante::Volante>,
 }
 
 /// Intervalo entre leituras do próprio processo.
@@ -149,6 +151,9 @@ struct Inner {
     prefs_error: Option<String>,
     /// O que o engenheiro aprendeu com o uso (passo 3.7) e o que está no disco.
     usage_saved: String,
+    /// Microfone e reconhecimento de fala local (passo 8, parte 2), quando o modelo estiver
+    /// pronto. O microfone só abre com o botão carregado.
+    ouvido: Option<drivingai_stt::Listener>,
 }
 
 /// De quanto em quanto tempo se vê se as preferências mudaram (pedidos por voz incluídos).
@@ -182,6 +187,8 @@ pub struct Status {
     pub ideal_ms: Option<u32>,
     pub radio: String,
     pub a_ouvir: bool,
+    /// O reconhecimento de voz está pronto (a janela mostra os exemplos de pedidos).
+    pub microfone: bool,
     pub ecra_url: Option<String>,
     pub voz_velocidade: u8,
     pub voz_volume: u8,
@@ -366,6 +373,7 @@ impl Agent {
                 prefs_checked: Instant::now(),
                 prefs_error: None,
                 usage_saved,
+                ouvido: None,
             }),
             usage_io: Mutex::new(false),
             log,
@@ -374,7 +382,17 @@ impl Agent {
             perf: Mutex::new(None),
             voltas: Mutex::new(None),
             clips: Mutex::new(None),
+            volante: std::sync::OnceLock::new(),
         });
+        // Botão do volante (iRacing, ACC): a thread só guarda uma referência fraca ao agente.
+        let fraco = Arc::downgrade(&agent);
+        let _ = agent
+            .volante
+            .set(crate::volante::Volante::arrancar(move |carregado| {
+                if let Some(a) = fraco.upgrade() {
+                    a.on_wheel_button(carregado);
+                }
+            }));
         // Medidor do próprio processo, numa thread à parte (barato: só este processo).
         let m = agent.clone();
         if let Err(e) = thread::Builder::new()
@@ -393,6 +411,25 @@ impl Agent {
                 .log
                 .warn("desempenho", format!("a medição não arrancou: {e}"));
         }
+        // O modelo do reconhecimento de voz: conferido (ou descarregado uma vez) numa thread
+        // à parte; até estar pronto, o botão só serve para calar o engenheiro e repetir.
+        let models = agent
+            .lock()
+            .prefs_file
+            .as_ref()
+            .and_then(|f| f.parent().map(|d| d.join("modelos")));
+        if let Some(dir) = models {
+            let a = agent.clone();
+            let spawned = thread::Builder::new()
+                .name("modelo de voz".into())
+                .spawn(move || a.prepare_listener(&dir));
+            if let Err(e) = spawned {
+                agent.log.warn(
+                    "microfone",
+                    format!("o reconhecimento de voz não arrancou: {e}"),
+                );
+            }
+        }
         let a = agent.clone();
         let spawned = thread::Builder::new().name("agente".into()).spawn(move || {
             // O servidor do ecrã vive enquanto a thread do agente viver.
@@ -408,6 +445,72 @@ impl Agent {
             ));
         }
         agent
+    }
+
+    /// Confere (ou descarrega) o modelo do Whisper e liga o ouvinte.
+    fn prepare_listener(&self, dir: &std::path::Path) {
+        let m = drivingai_stt::MODEL;
+        match drivingai_stt::model::ensure(dir, &m) {
+            Ok(path) => {
+                let l = drivingai_stt::Listener::new(path, m, self.lingua.code());
+                self.lock().ouvido = Some(l);
+                self.log.info(
+                    "microfone",
+                    "reconhecimento de voz pronto (no PC, sem cloud)",
+                );
+            }
+            Err(e) => self.log.warn(
+                "microfone",
+                format!("{e}; os pedidos por voz ficam desligados até a app voltar a abrir"),
+            ),
+        }
+    }
+
+    /// O microfone segue o botão: abre logo ao carregar, fecha ao largar (e manda
+    /// reconhecer) ou quando o botão fica preso. O que se ouviu vai para o engenheiro.
+    /// Nada aqui espera pelo microfone nem pelo reconhecimento (corre na thread da
+    /// telemetria).
+    fn sync_listener(&self, s: &mut Inner, events: &[PttEvent], now_ms: u64) {
+        let Some(l) = s.ouvido.as_mut() else {
+            return;
+        };
+        for ev in events {
+            match ev {
+                PttEvent::TalkEnd { .. } => {
+                    if let Err(e) = l.release() {
+                        self.log.warn("microfone", e);
+                    }
+                }
+                PttEvent::Repeat | PttEvent::Stuck => l.cancel(),
+                // Já não é um toque: o modelo carrega enquanto o piloto fala.
+                PttEvent::TalkStart => l.prepare(),
+            }
+        }
+        if s.pipe.talk_pressed() {
+            l.press();
+        } else if l.recording() {
+            // O botão deixou de contar sem evento (sessão nova, botão trocado): fecha.
+            l.cancel();
+        }
+        let mut heard = Vec::new();
+        while let Some(h) = l.try_heard() {
+            heard.push(h);
+        }
+        for h in heard {
+            match h {
+                drivingai_stt::Heard::Text(t) => {
+                    // O que o piloto disse não vai para o registo (só a resposta).
+                    match s.pipe.on_driver_said(&t, now_ms) {
+                        Some(r) => self.log.info("microfone", format!("pedido por voz → {r}")),
+                        None => self
+                            .log
+                            .info("microfone", "pedido por voz sem resposta gravada"),
+                    }
+                }
+                drivingai_stt::Heard::Nothing => {}
+                drivingai_stt::Heard::Failed(e) => self.log.warn("microfone", e),
+            }
+        }
     }
 
     /// Regista um erro que pára o agente e mostra-o na janela.
@@ -660,7 +763,9 @@ impl Agent {
                 }
             }
         }
-        for ev in s.pipe.take_talk_events() {
+        let talk = s.pipe.take_talk_events();
+        self.sync_listener(s, &talk, now_ms);
+        for ev in talk {
             match ev {
                 PttEvent::TalkStart => {
                     s.listening = true;
@@ -777,6 +882,7 @@ impl Agent {
             ideal_ms: snap.ideal_ms,
             radio: s.last_radio.clone(),
             a_ouvir: s.listening,
+            microfone: s.ouvido.is_some(),
             ecra_url: s.live_url.clone(),
             voz_velocidade: prefs.voice_rate_pct,
             voz_volume: prefs.voice_volume_pct,
@@ -1259,6 +1365,44 @@ impl Agent {
     /// UDP Action do botão para falar (1 a 12).
     pub fn set_talk_action(&self, action: u8) -> bool {
         self.lock().pipe.set_talk_action(action)
+    }
+
+    /// O botão do volante lido diretamente mudou (`Some`) ou o tempo passou com ele
+    /// carregado (`None`). iRacing e ACC; no F1 25 o pipeline ignora.
+    pub fn on_wheel_button(&self, carregado: Option<bool>) {
+        let mut s = self.lock();
+        let now_ms = s.started.elapsed().as_millis() as u64;
+        match carregado {
+            Some(c) => s.pipe.on_wheel_button(c, now_ms),
+            None => s.pipe.tick_wheel_button(now_ms),
+        }
+        self.after_packet(&mut s, Vec::new(), now_ms);
+    }
+
+    /// Botão do volante a seguir (`None`: nenhum).
+    pub fn set_wheel_button(&self, b: Option<&crate::volante::BotaoVolante>) -> Result<(), String> {
+        match self.volante.get() {
+            Some(v) => {
+                v.usar(b)?;
+                match b {
+                    Some(b) => self.log.info(
+                        "botão",
+                        format!("volante {} ({}), botão {}", b.nome, b.dispositivo, b.botao),
+                    ),
+                    None => self.log.info("botão", "sem botão do volante"),
+                }
+                Ok(())
+            }
+            None => Err("A leitura do volante não arrancou.".into()),
+        }
+    }
+
+    /// Espera que o piloto carregue num botão do volante (bloqueia até 10 s).
+    pub fn choose_wheel_button(&self) -> Result<crate::volante::BotaoVolante, String> {
+        self.volante
+            .get()
+            .ok_or_else(|| "A leitura do volante não arrancou.".to_string())?
+            .escolher()
     }
 
     pub fn live_url(&self) -> Option<String> {

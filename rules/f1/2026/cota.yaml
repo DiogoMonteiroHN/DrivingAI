@@ -1,0 +1,30 @@
+# GP dos Estados Unidos 2026 (Circuit of the Americas, Austin). Só factos resumidos por nós + link.
+categoria: f1
+ano: 2026
+pista: cota
+nome: "Circuit of the Americas (EUA)"
+jogos:
+  f1-25: { track_id: 15 }
+fontes:
+  - titulo: "Race Director's Competition Notes (GP dos Estados Unidos 2026)"
+    versao: "V3"
+    data: "2026-10-24"
+    url: "https://www.fia.com/system/files/decision-document/2026_united_states_grand_prix_-_race_directors_competition_notes_v3.pdf"
+# "During any LTCS" = treinos e qualificações (Secção B, Apêndice B1, definições).
+limites_pista:
+  - curva: 20
+    onde: []
+    sessoes: [treino, qualificacao_sprint, qualificacao]
+    consequencia: apaga_volta_e_seguinte
+    texto: "Nos treinos e qualificações, sair dos limites na T20 pode apagar essa volta e a seguinte."
+    confirmado: true
+alteracoes_circuito:
+  - texto: "Zebras amarelas dos ápices da T1 e da T11 mais baixas."
+    curvas: [1, 11]
+    confirmado: true
+  - texto: "Tirada a pintura branca que imitava uma zebra na saída da T11."
+    curvas: [11]
+    confirmado: true
+  - texto: "Linha branca mais larga na saída da T12, T15 e T20."
+    curvas: [12, 15, 20]
+    confirmado: true

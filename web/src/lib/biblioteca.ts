@@ -128,6 +128,11 @@ export function lerIdSetup(v: unknown): string | null {
   return UUID.test(id) ? id : null;
 }
 
+/** Tipo de setup do formulário (qualificação ou corrida), ou null. */
+export function lerTipo(v: unknown): (typeof TIPOS)[number] | null {
+  return um(v, TIPOS);
+}
+
 /** Nota de 1 a 5 do formulário, ou null. */
 export function lerNota(v: unknown): number | null {
   const n = Number(v);

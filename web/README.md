@@ -30,4 +30,7 @@ npx eslint src
 npm run dev
 ```
 
+Testes ponta a ponta (browser + Supabase local em Docker, contas e dados sintéticos, capturas a 2x
+em `.e2e/resultados/relatorio.html`): `./scripts/e2e.sh` na raiz — ver [`e2e/README.md`](e2e/README.md).
+
 Antes de cada PR: os comandos acima, mais ver as páginas no Playwright (pt e en, claro e escuro, 390 px e 1280 px).

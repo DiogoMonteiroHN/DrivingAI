@@ -1,0 +1,34 @@
+# GP de Espanha 2026 (Madring, Madrid). Só factos resumidos por nós + link para a FIA.
+categoria: f1
+ano: 2026
+pista: madring
+nome: "Madring (Madrid)"
+jogos:
+  f1-25: { track_id: 42 }
+fontes:
+  - titulo: "Race Director's Competition Notes (GP de Espanha 2026)"
+    versao: "V3"
+    data: "2026-09-13"
+    url: "https://www.fia.com/system/files/decision-document/2026_spanish_grand_prix_-_race_directors_competition_notes_v3.pdf"
+# "During any LTCS" = treinos e qualificações (Secção B, Apêndice B1, definições).
+limites_pista:
+  - curva: 22
+    onde: []
+    sessoes: [treino, qualificacao_sprint, qualificacao]
+    consequencia: apaga_volta_e_seguinte
+    texto: "Nos treinos e qualificações, sair dos limites na T22 pode apagar essa volta e a seguinte."
+    confirmado: true
+regresso_pista:
+  - texto: "Quem falhar a T2 e passar à direita da linha amarela fica à direita do pino amarelo e volta no fim da escapatória, depois da T2."
+    curvas: [1, 2]
+    confirmado: true
+  - texto: "Quem falhar a T5A e passar à direita da linha amarela fica à direita do pino amarelo e volta no fim da escapatória, na T6."
+    curvas: [5, 6]
+    confirmado: true
+  - texto: "Quem usar a escapatória por dentro da T11 volta à pista pela esquerda do bloco de esferovite."
+    curvas: [11]
+    confirmado: true
+alteracoes_circuito:
+  - texto: "Linhas brancas realinhadas na saída da T17 e no ápice da T18 e da T19."
+    curvas: [17, 18, 19]
+    confirmado: true

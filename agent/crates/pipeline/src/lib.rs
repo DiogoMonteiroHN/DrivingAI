@@ -18,7 +18,7 @@ use drivingai_engineer::steward::{Counters, Steward, StewardCall};
 use drivingai_engineer::tyres::TyreWatch;
 use drivingai_engineer::{
     Arbiter, Condition, Decision, DriverPrefs, DrivingMode, DrivingState, LiveCoach, Message,
-    Priority, PttEvent, PushToTalk, Specialist, Topic, in_corner,
+    PrefChange, Priority, PttEvent, PushToTalk, Specialist, Topic, in_corner,
 };
 use drivingai_live::{LiveHub, LiveSnapshot, SectorColor, TeamEntry, TrackMap};
 use drivingai_session::F1SessionTracker;
@@ -450,6 +450,29 @@ impl Pipeline {
         self.talk_action = action;
         self.ptt.reset();
         true
+    }
+
+    /// Botão do volante lido diretamente (crate `drivingai-wheel`), para os jogos sem UDP
+    /// Action (iRacing, ACC): o mesmo "segurar = falar, toque = repete" do F1. No F1 25 não
+    /// se usa (o botão chega pelo evento `BUTN`; duas fontes no mesmo botão baralhavam-se).
+    pub fn on_wheel_button(&mut self, down: bool, now_ms: u64) {
+        if self.source.game == Game::F1_25 {
+            return;
+        }
+        if let Some(ev) = self.ptt.on_button(down, now_ms) {
+            self.on_talk(ev, now_ms);
+        }
+    }
+
+    /// Passagem do tempo para o botão do volante sem pacotes do jogo (menu, pausa): o
+    /// "segurar = falar" não pode esperar pelo próximo pacote. Chamar umas vezes por segundo.
+    pub fn tick_wheel_button(&mut self, now_ms: u64) {
+        if self.source.game == Game::F1_25 {
+            return;
+        }
+        if let Some(ev) = self.ptt.tick(now_ms) {
+            self.on_talk(ev, now_ms);
+        }
     }
 
     /// Modo escolhido pelo piloto (`Some`) ou automático pela sessão do jogo (`None`).
@@ -1350,6 +1373,90 @@ impl Pipeline {
         std::mem::take(&mut self.cortar_conversa)
     }
 
+    /// "Repete" (toque no botão ou pedido por voz): a última mensagem outra vez.
+    fn repeat_last(&mut self, now_ms: u64) {
+        let Some(last) = self.said.last() else {
+            // Nada para repetir (sessão nova ou tudo desfeito por um flashback).
+            return;
+        };
+        if let Some(t) = last.topic {
+            self.usage.repeated(t);
+        }
+        if last.conversa {
+            self.repetir_conversa = Some(last.text.clone());
+        } else {
+            // Pedido do piloto: não se silencia por tema, mas espera por uma reta.
+            let msg = Message::new(
+                "repeat",
+                Topic::Safety,
+                Priority::High,
+                last.text.clone(),
+                now_ms,
+                REPEAT_TTL_MS,
+            )
+            .by(Specialist::Engineer);
+            self.arbiter.push(msg, &self.prefs);
+        }
+    }
+
+    /// O botão para falar está carregado neste momento (mesmo que ainda possa ser só um
+    /// toque): a app abre o microfone já, para não perder o início da pergunta.
+    pub fn talk_pressed(&self) -> bool {
+        self.ptt.blocks_engineer()
+    }
+
+    /// O piloto disse isto ao rádio (texto reconhecido no PC, na língua da voz). Aplica o
+    /// pedido e põe a resposta na fila do engenheiro (só frases gravadas; espera por uma
+    /// reta como o "repete"). Devolve a resposta escrita (PT-PT), se houver, para o registo.
+    pub fn on_driver_said(&mut self, heard: &str, now_ms: u64) -> Option<String> {
+        use drivingai_engineer::voice_request::{self, NOT_UNDERSTOOD, VoiceRequest};
+        let reply = match voice_request::interpret(heard, self.lingua) {
+            VoiceRequest::Repeat => {
+                self.repeat_last(now_ms);
+                return None;
+            }
+            VoiceRequest::BestLap => {
+                // Sem volta válida ainda não há frase gravada para o dizer: fica calado.
+                let best = self
+                    .tracker
+                    .laps()
+                    .best_lap()
+                    .map(|l| (l.number, l.time_ms));
+                best.and_then(|(n, t)| drivingai_engineer::best_lap_call(n, t))?
+            }
+            VoiceRequest::Command(c) => self.apply_spoken(c),
+            VoiceRequest::Free(t) => self.apply_spoken(&t),
+            VoiceRequest::Unknown => NOT_UNDERSTOOD.to_string(),
+        };
+        let msg = Message::new(
+            "voice_reply",
+            Topic::Safety,
+            Priority::High,
+            reply.clone(),
+            now_ms,
+            REPEAT_TTL_MS,
+        )
+        .by(Specialist::Engineer);
+        self.arbiter.push(msg, &self.prefs);
+        Some(reply)
+    }
+
+    /// Um pedido de preferência dito ao rádio; devolve a resposta. Um modo pedido por voz
+    /// passa a ser escolha do piloto (deixa de seguir a sessão).
+    fn apply_spoken(&mut self, text: &str) -> String {
+        use drivingai_engineer::voice_request::NOT_UNDERSTOOD;
+        let before = self.prefs.mode;
+        let r = self.prefs.apply_command(text);
+        let reply = match r {
+            PrefChange::Applied(t) | PrefChange::Refused(t) => t,
+            PrefChange::NotUnderstood => return NOT_UNDERSTOOD.to_string(),
+        };
+        if self.prefs.mode != before || reply.starts_with("Modo ") {
+            self.mode_auto = false;
+        }
+        reply
+    }
+
     fn on_talk(&mut self, ev: PttEvent, now_ms: u64) {
         match ev {
             PttEvent::TalkStart => {
@@ -1371,28 +1478,11 @@ impl Pipeline {
                 self.arbiter.finished_speaking(now_ms);
             }
             PttEvent::Repeat => {
-                let Some(last) = self.said.last() else {
-                    // Nada para repetir (sessão nova ou tudo desfeito por um flashback).
+                if self.said.is_empty() {
+                    // Nada para repetir: o toque nem se anuncia.
                     return;
-                };
-                if let Some(t) = last.topic {
-                    self.usage.repeated(t);
                 }
-                if last.conversa {
-                    self.repetir_conversa = Some(last.text.clone());
-                } else {
-                    // Pedido do piloto: não se silencia por tema, mas espera por uma reta.
-                    let msg = Message::new(
-                        "repeat",
-                        Topic::Safety,
-                        Priority::High,
-                        last.text.clone(),
-                        now_ms,
-                        REPEAT_TTL_MS,
-                    )
-                    .by(Specialist::Engineer);
-                    self.arbiter.push(msg, &self.prefs);
-                }
+                self.repeat_last(now_ms);
             }
             PttEvent::Stuck => {}
         }
@@ -1774,11 +1864,8 @@ impl Pipeline {
                 }
             }
         }
-        // A licença só se conta no F1 25: nos outros jogos ainda não há os eventos de
-        // contacto, saída de pista e penalização, e zeros diriam "sessão limpa" sem o ser.
-        if self.source.game != Game::F1_25 {
-            return;
-        }
+        // Os três jogos contam a licença: o iRacing e o ACC traduzem os incidentes, as
+        // penalizações e as voltas apagadas para os eventos do F1 (ver os tradutores).
         let r = self.licenca.resumo();
         match self.licenca_fim.last_mut() {
             Some((g, antigo)) if *g == self.generation => *antigo = r,
