@@ -26,6 +26,8 @@ insert into auth.users (id) values ('00000000-0000-0000-0000-0000000047a1'), ('0
 insert into public.profiles (id, nome, apelido, data_nascimento, nome_publico) values
   ('00000000-0000-0000-0000-0000000047a1', 'Rita', 'R', '1990-01-01', 'rita_47'),
   ('00000000-0000-0000-0000-0000000047a2', 'Tiago', 'T', '1990-01-01', 'tiago_47');
+insert into public.addresses (user_id, rua, numero, codigo_postal, localidade, regiao, pais)
+select id, 'Rua', '1', '8500-000', 'Portimão', 'Faro', 'PT' from public.profiles where nome_publico like '%\_47';
 commit;
 
 -- Sem sessão: nem ler nem partilhar.
@@ -208,18 +210,20 @@ begin
     bom || '{"tempo_ms": 1}', 'corrida')) = 'SF001', 'tempo no ficheiro';
   assert pg_temp.codigo(format('select public.partilhar_setup_ficheiro(%L, %L)',
     bom || '{"jogo": "iracing"}', 'corrida')) = 'SF002', 'jogo sem regras';
-  assert (select count(*) from public.public_setups where user_id = '00000000-0000-0000-0000-0000000047a1') = 2, 'só 2';
+  assert (select count(*) from public.public_setups where pista = 'pista:9' and condicao = 'chuva-fraca') = 2, 'só 2';
   -- Limite de 10 setups novos em 24 h (SL001), como nas partilhas de voltas.
   for i in 1 .. 8 loop
     perform public.partilhar_setup_ficheiro(bom, 'corrida');
   end loop;
   assert pg_temp.codigo(format('select public.partilhar_setup_ficheiro(%L, %L)', bom, 'corrida')) = 'SL001', 'limite';
-  assert (select count(*) from public.public_setups where user_id = '00000000-0000-0000-0000-0000000047a1') = 10;
+  assert (select count(*) from public.public_setups where pista = 'pista:9' and condicao = 'chuva-fraca') = 10;
 end $$;
--- O autor fica sempre quem chama (a RLS), e a Rita não pode apagar o de outro.
+-- O autor fica sempre quem chama (a RLS): os 10 são da Rita.
+reset role;
 do $$ begin
-  assert (select count(*) from public.public_setups where user_id <> '00000000-0000-0000-0000-0000000047a1'
-          and carro = 'f1' and pista = 'pista:9' and condicao = 'chuva-fraca') = 0;
+  assert (select count(*) from public.public_setups where user_id = '00000000-0000-0000-0000-0000000047a1') = 10;
+  assert (select count(*) from public.public_setups where user_id <> '00000000-0000-0000-0000-0000000047a1') = 0;
+  assert (select count(*) from public.public_setups where lap_id is not null or tempo_ms is not null) = 0;
 end $$;
 rollback;
 

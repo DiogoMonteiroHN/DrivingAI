@@ -13,7 +13,11 @@ type Textos = {
   temperatura: string; temperaturaAjuda: string; temperaturaSessao: string; erroLimite: string;
 };
 
-export type VoltaComSetup = { numero: number; tempo_ms: number; partilhado: string | null };
+export type VoltaComSetup = {
+  numero: number; tempo_ms: number; partilhado: string | null;
+  /** Os valores do setup (só o dono os lê), para o ficheiro .json. */
+  setup: unknown;
+};
 
 const botao = "min-h-11 w-fit bg-botao px-6 font-titulo font-bold uppercase tracking-wider text-white disabled:opacity-60";
 const campo = "min-h-11 border border-linha-forte bg-superficie px-3";
