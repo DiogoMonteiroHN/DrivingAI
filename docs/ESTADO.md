@@ -37,7 +37,7 @@
       - a região fica guardada ao entrar, como o país: quem muda a morada para outra região não pontua nas rondas abertas e não volta com outra região;
       - com menos de 5 participantes num regional (contam só os que têm a morada ainda na região), cada um só vê a sua linha (e o total), e a classificação das seleções vem vazia;
       - ⚠️ a morada é só declarada: quem mantiver uma região falsa, ou tiver várias contas, conta para os 5 (o mesmo limite que já existe no país);
-      - ⚠️ o site não tem onde mudar a morada depois do registo: quem escreveu a região de forma que não bate (ou a deixou vazia) não consegue entrar em regionais até haver esse ecrã;
+      - ⚠️ o site ainda não tem onde mudar a morada depois do registo: quem escreveu a região de forma que não bate (ou a deixou vazia) não entra em regionais. Depende do "Corrigir o perfil" (sessão A11, ramo `passo/exportar-corrigir`), que inclui a morada com a mesma validação do registo;
       - mudou 5 funções da `009100` com a mesma assinatura e as mesmas permissões (`entrar_campeonato`, `campeonato_elegiveis`, `classificacao_campeonato`, `resultado_ronda_campeonato`, `classificacao_campeonato_paises`); a coordenadora guardou as 4 primeiras antes (21/12; a reposição é o próprio ficheiro `009100`); a quinta veio da revisão independente;
     - avaliação: pedida a todos 30 dias depois da primeira sessão; "agora não" adia 3 dias; negativas contam na média; sem vantagens;
       - os números de melhoria são calculados pela base de dados, mas não estão verificados (vêm das voltas da app; apagar voltas antigas pode aumentar a melhoria até 10 %; acima de 10 % não se mostram);
