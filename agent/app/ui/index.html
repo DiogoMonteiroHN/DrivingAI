@@ -24,6 +24,15 @@
   <button type="button" id="abrir-ecra" data-t="estado.abrirEcra">Abrir o ecrã ao vivo</button>
 </section>
 
+<section class="card" id="atualizacao" aria-live="polite">
+  <h2 id="atualizacao-titulo" data-t="atualizacao.titulo">Atualizações</h2>
+  <p id="atualizacao-texto">—</p>
+  <p class="muted" id="atualizacao-aviso" hidden></p>
+  <p class="muted" id="atualizacao-notas" hidden></p>
+  <button type="button" id="atualizacao-agora" hidden data-t="atualizacao.agora">Atualizar agora</button>
+  <button type="button" id="atualizacao-depois" hidden data-t="atualizacao.maisTarde">Mais tarde</button>
+</section>
+
 <section class="card" id="conta">
   <h2 data-t="conta.titulo">Conta LapsMate</h2>
   <p class="muted" id="conta-texto">—</p>
@@ -100,7 +109,9 @@
   <p class="muted" id="reportar-r" data-t="problema.aviso">Vai com os registos dos últimos minutos. Os e-mails e os nomes nas pastas do PC são apagados; não escrevas dados pessoais (nome, telefone, morada).</p>
 </section>
 
+<script src="linguas.js"></script>
 <script src="textos.js"></script>
 <script src="app.js"></script>
+<script src="atualizacoes.js"></script>
 </body>
 </html>

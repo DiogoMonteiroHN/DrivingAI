@@ -71,6 +71,17 @@
 | `clips.aGravar` | A gravar a janela do jogo. | Gravando a janela do jogo. | Grabando la ventana del juego. | Recording the game window. |
 | `clips.guardados` | Clips guardados neste PC: {n} | Clipes salvos neste PC: {n} | Clips guardados en este PC: {n} | Clips saved on this PC: {n} |
 | `clips.pasta` | Abrir a pasta dos clips | Abrir a pasta dos clipes | Abrir la carpeta de clips | Open the clips folder |
+| `atualizacao.titulo` | Atualizações | Atualizações | Actualizaciones | Updates |
+| `atualizacao.porConfigurar` | Atualizações automáticas por configurar. | Atualizações automáticas ainda não configuradas. | Actualizaciones automáticas pendientes de configurar. | Automatic updates not set up yet. |
+| `atualizacao.emDia` | Tens a versão mais recente ({versao}). | Você tem a versão mais recente ({versao}). | Tienes la versión más reciente ({versao}). | You have the latest version ({versao}). |
+| `atualizacao.nova` | Há uma versão nova do LapsMate: {versao}. | Há uma versão nova do LapsMate: {versao}. | Hay una versión nueva de LapsMate: {versao}. | There's a new version of LapsMate: {versao}. |
+| `atualizacao.seguranca` | Correção de segurança: atualiza assim que puderes. | Correção de segurança: atualize assim que puder. | Corrección de seguridad: actualiza en cuanto puedas. | Security fix: update as soon as you can. |
+| `atualizacao.adiada` | Versão {versao} disponível: volto a avisar-te mais tarde. | Versão {versao} disponível: vou te avisar de novo mais tarde. | Versión {versao} disponible: te vuelvo a avisar más tarde. | Version {versao} available: I'll remind you later. |
+| `atualizacao.agora` | Atualizar agora | Atualizar agora | Actualizar ahora | Update now |
+| `atualizacao.maisTarde` | Mais tarde | Mais tarde | Más tarde | Later |
+| `atualizacao.jogo` | Há uma versão nova: aviso-te quando parares de jogar. | Há uma versão nova: vou te avisar quando você parar de jogar. | Hay una versión nueva: te aviso cuando dejes de jugar. | There's a new version: I'll let you know when you stop playing. |
+| `atualizacao.aInstalar` | A descarregar e instalar… a app reinicia sozinha em segundos. As tuas definições e voltas ficam. | Baixando e instalando… o app reinicia sozinho em segundos. Suas configurações e voltas são mantidas. | Descargando e instalando… la app se reinicia sola en unos segundos. Tus ajustes y vueltas se mantienen. | Downloading and installing… the app restarts by itself in a few seconds. Your settings and laps are kept. |
+| `atualizacao.falhou` | A atualização falhou; continuas na versão que tinhas. Tenta outra vez mais tarde. | A atualização falhou; você continua na versão que tinha. Tente de novo mais tarde. | La actualización ha fallado; sigues con la versión que tenías. Vuelve a intentarlo más tarde. | The update failed; you're still on the version you had. Try again later. |
 
 ## Modos de condução (`agent/crates/engineer/src/prefs.rs` → `label`; `agent/app/src/agent.rs` → `mode_help`)
 

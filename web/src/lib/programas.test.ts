@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { grelhaMicrosetores } from "./microsetores.ts";
 import {
-  avaliar as avaliarCom, estadoProgramas, type IdPrograma, programasParaEngenheiro, proximoPrograma, type SessaoPrograma,
+  AVALIADOS, avaliar as avaliarCom, estadoProgramas, type IdPrograma, programasParaEngenheiro, proximoPrograma, type SessaoPrograma,
   type VoltaPrograma,
 } from "./programas.ts";
 
@@ -79,4 +79,85 @@ test("estado: feito na primeira sessão que cumpriu; os não medidos ficam por a
   const texto = programasParaEngenheiro(estados, nomes, () => "19/12/2026");
   assert.match(texto, /"Reconhecimento da pista" \(goal: 3 voltas válidas\.\): done on 19\/12\/2026/);
   assert.match(texto, /"travagem" \(goal: —\): not measurable yet/);
+});
+
+/** Volta que conta com consumo medido. */
+const c = (numero: number, tempo_ms: number, kg: number | null, pct: number | null, composto: number | null = 17): VoltaPrograma => ({
+  ...v(numero, tempo_ms), combustivel_kg: kg, desgaste_pct: pct, composto,
+});
+
+test("pneus e combustível: 5 seguidas a poupar face às outras da sessão, sem perder mais de 1 s", () => {
+  // Base (voltas 1–3): 2,0 kg e 2,0 % por volta. Stint 4–8: 1,8 kg (−10 %) e 2,0 %.
+  const base = [1, 2, 3].map((n) => c(n, 90_000, 2.0, 2.0));
+  const stint = [4, 5, 6, 7, 8].map((n) => c(n, 90_400, 1.8, 2.0));
+  assert.deepEqual(avaliar("pneus", sessao([...base, ...stint])), {
+    tipo: "poupanca", de: 4, ate: 8, combustivelPct: 10, desgastePct: null, perdaMs: 400,
+  });
+  // Os pneus: 1,6 % (−20 %), combustível igual.
+  const pneus = [4, 5, 6, 7, 8].map((n) => c(n, 90_200, 2.0, 1.6));
+  assert.deepEqual(avaliar("pneus", sessao([...base, ...pneus])), {
+    tipo: "poupanca", de: 4, ate: 8, combustivelPct: null, desgastePct: 20, perdaMs: 200,
+  });
+  // Os dois.
+  const ambos = [4, 5, 6, 7, 8].map((n) => c(n, 90_000, 1.8, 1.6));
+  assert.deepEqual(avaliar("pneus", sessao([...base, ...ambos])), {
+    tipo: "poupanca", de: 4, ate: 8, combustivelPct: 10, desgastePct: 20, perdaMs: 0,
+  });
+});
+
+test("pneus e combustível: o que não conta", () => {
+  // Base depois de uma volta de boxes (não seguida ao stint), para as janelas não a misturarem.
+  const base = [10, 11, 12].map((n) => c(n, 90_000, 2.0, 2.0));
+  const stint = (t: number, kg: number) => [4, 5, 6, 7, 8].map((n) => c(n, t, kg, 2.0));
+  // Poupa pouco (−4 %) ou perde mais de 1 s por volta.
+  assert.equal(avaliar("pneus", sessao([...base, ...stint(90_000, 1.92)])), null);
+  assert.equal(avaliar("pneus", sessao([...base, ...stint(91_001, 1.5)])), null);
+  // Exatamente 1 s e 5 %: conta.
+  assert.equal(avaliar("pneus", sessao([...base, ...stint(91_000, 1.9)]))?.tipo, "poupanca");
+  // Base com só 2 voltas.
+  assert.equal(avaliar("pneus", sessao([...base.slice(0, 2), ...stint(90_000, 1.5)])), null);
+  // Voltas antigas (sem consumo): nada.
+  assert.equal(avaliar("pneus", sessao([1, 2, 3, 4, 5, 6, 7, 8].map((n) => v(n, 90_000)))), null);
+  // Uma volta do stint sem medida, inválida ou de boxes: o stint não conta.
+  const furado = stint(90_000, 1.5);
+  furado[2] = { ...furado[2], combustivel_kg: null };
+  assert.equal(avaliar("pneus", sessao([...base, ...furado])), null);
+  const invalida = stint(90_000, 1.5);
+  invalida[2] = { ...invalida[2], valida: false };
+  assert.equal(avaliar("pneus", sessao([...base, ...invalida])), null);
+  // Valores impossíveis (fora dos limites da tabela) contam como sem medida.
+  const absurdo = stint(90_000, 1.5);
+  absurdo[0] = { ...absurdo[0], combustivel_kg: 50 };
+  assert.equal(avaliar("pneus", sessao([...base, ...absurdo])), null);
+  // Base a gastar 0: sem percentagem.
+  assert.equal(avaliar("pneus", sessao([...[10, 11, 12].map((n) => c(n, 90_000, 0, 0)), ...stint(90_000, 0)])), null);
+});
+
+test("pneus e combustível: só compara voltas com o mesmo composto", () => {
+  // Corrida a duas fases: macios (3 %) e depois duros (1,5 %), mais leves e mais rápidos.
+  const macios = [1, 2, 3, 4, 5].map((n) => c(n, 91_500, 1.6, 3.0, 16));
+  const duros = [8, 9, 10, 11, 12].map((n) => c(n, 91_000, 1.6, 1.5, 18));
+  assert.equal(avaliar("pneus", sessao([...macios, ...duros])), null);
+  // Sem composto (app antiga) também não conta.
+  const sem = [1, 2, 3].map((n) => c(n, 90_000, 2.0, 2.0, null));
+  const stint = [5, 6, 7, 8, 9].map((n) => c(n, 90_000, 1.5, 2.0, null));
+  assert.equal(avaliar("pneus", sessao([...sem, ...stint])), null);
+  // Stint com composto misturado: não conta; base com outros compostos não entra.
+  const base = [10, 11, 12].map((n) => c(n, 90_000, 2.0, 2.0, 17));
+  const misto = [4, 5, 6, 7, 8].map((n) => c(n, 90_000, 1.5, 2.0, n === 6 ? 16 : 17));
+  assert.equal(avaliar("pneus", sessao([...base, ...misto])), null);
+  const outros = [20, 21, 22].map((n) => c(n, 90_000, 3.0, 2.0, 16));
+  const bom = [4, 5, 6, 7, 8].map((n) => c(n, 90_000, 1.9, 2.0, 17));
+  assert.deepEqual(avaliar("pneus", sessao([...base, ...outros, ...bom])), {
+    tipo: "poupanca", de: 4, ate: 8, combustivelPct: 5, desgastePct: null, perdaMs: 0,
+  });
+});
+
+test("pneus e combustível: medido, mas não se sugere em pista (só na página)", () => {
+  assert.ok(AVALIADOS.includes("pneus"));
+  const feitos = (["reconhecimento", "limites", "consistencia", "qualificacao", "simulacao"] as IdPrograma[]);
+  const estados = estadoProgramas([], grelhaMicrosetores).map((e) =>
+    feitos.includes(e.id) ? { ...e, feito: { sessao: "s", pista: "p", jogo: "f1-25", quando: "2026-12-20", detalhe: { tipo: "voltas", n: 3 } as const } } : e);
+  assert.equal(proximoPrograma(estados), null, "o briefing em pista (e a função SQL) diz 'feitos'");
+  assert.equal(proximoPrograma(estados, AVALIADOS), "pneus", "a página não diz 'fizeste todos'");
 });

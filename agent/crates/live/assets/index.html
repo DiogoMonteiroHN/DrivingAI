@@ -3,32 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LapsMate — ao vivo</title>
+<title data-t="titulo">LapsMate — ao vivo</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <header>
-  <div class="cell"><span class="lbl">Volta</span><span id="lap" class="n big">—</span></div>
-  <div class="cell"><span class="lbl">Tempo</span><span id="t" class="n big">—</span></div>
-  <div class="cell"><span class="lbl">Delta para o alvo</span><span id="d" class="n big">—</span></div>
-  <div class="cell"><span class="lbl">Alvo</span><span id="target" class="n mid">—</span></div>
-  <div class="cell"><span class="lbl">Volta ideal</span><span id="ideal" class="n mid purple">—</span></div>
-  <div class="cell"><span class="lbl">Modo</span><span id="mode" class="n mid">—</span></div>
-  <button id="theme" type="button" aria-label="Mudar para modo claro ou escuro">Claro / escuro</button>
+  <div class="cell"><span class="lbl" data-t="volta">Volta</span><span id="lap" class="n big">—</span></div>
+  <div class="cell"><span class="lbl" data-t="tempo">Tempo</span><span id="t" class="n big">—</span></div>
+  <div class="cell"><span class="lbl" data-t="delta">Delta para o alvo</span><span id="d" class="n big">—</span></div>
+  <div class="cell"><span class="lbl" data-t="alvo">Alvo</span><span id="target" class="n mid">—</span></div>
+  <div class="cell"><span class="lbl" data-t="ideal">Volta ideal</span><span id="ideal" class="n mid purple">—</span></div>
+  <div class="cell"><span class="lbl" data-t="modo">Modo</span><span id="mode" class="n mid">—</span></div>
+  <button id="theme" type="button" aria-label="Mudar para modo claro ou escuro" data-t="tema" data-ta="temaAria">Claro / escuro</button>
 </header>
-<section class="ms"><span class="lbl">Microsetores</span><canvas id="ms" height="14" aria-label="Microsetores da volta"></canvas></section>
+<section class="ms"><span class="lbl" data-t="micro">Microssetores</span><canvas id="ms" height="14" aria-label="Microssetores da volta" data-ta="microAria"></canvas></section>
 <main>
-  <div class="cell map"><span class="lbl">Pista · posição em tempo real</span><canvas id="map" height="420" aria-label="Mapa da pista com a posição do carro"></canvas><span class="unit">Traçado desenhado a partir da tua melhor volta</span></div>
+  <div class="cell map"><span class="lbl" data-t="pista">Pista · posição em tempo real</span><canvas id="map" height="420" aria-label="Mapa da pista com a posição do carro" data-ta="mapaAria"></canvas><span class="unit" data-t="pistaNota">Traçado desenhado a partir da tua melhor volta</span></div>
   <div class="side">
-  <div class="cell"><span class="lbl">Velocidade</span><span id="v" class="n huge">—</span><span class="unit">km/h</span></div>
-  <div class="cell"><span class="lbl">Mudança</span><span id="g" class="n huge">—</span></div>
-  <div class="cell wide"><span class="lbl">Velocidade · últimos 6 s</span><canvas id="trace" height="120" aria-label="Velocidade nos últimos 6 segundos"></canvas>
-    <div class="pedals"><span class="lbl">Acelerador</span><canvas id="thr" height="10"></canvas><span class="lbl">Travão</span><canvas id="brk" height="10"></canvas></div>
+  <div class="cell"><span class="lbl" data-t="velocidade">Velocidade</span><span id="v" class="n huge">—</span><span class="unit">km/h</span></div>
+  <div class="cell"><span class="lbl" data-t="mudanca">Mudança</span><span id="g" class="n huge">—</span></div>
+  <div class="cell wide"><span class="lbl" data-t="traco">Velocidade · últimos 6 s</span><canvas id="trace" height="120" aria-label="Velocidade nos últimos 6 segundos" data-ta="tracoAria"></canvas>
+    <div class="pedals"><span class="lbl" data-t="acelerador">Acelerador</span><canvas id="thr" height="10"></canvas><span class="lbl" data-t="travao">Travão</span><canvas id="brk" height="10"></canvas></div>
   </div>
   </div>
 </main>
-<details id="team" class="team"><summary>Ver equipa</summary><ul id="teamlist" aria-live="off"></ul></details>
-<footer><span class="lbl">Rádio</span><span id="radio">À espera do jogo…</span><span id="state" class="state">a ligar…</span></footer>
+<details id="team" class="team"><summary data-t="equipa">Ver equipa</summary><ul id="teamlist" aria-live="off"></ul></details>
+<footer><span class="lbl" data-t="radio">Rádio</span><span id="radio" data-t="espera">À espera do jogo…</span><span id="state" class="state" data-t="aLigar">a ligar…</span></footer>
+<script src="textos.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

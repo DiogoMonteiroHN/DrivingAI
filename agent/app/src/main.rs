@@ -7,6 +7,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod agent;
+mod atualizacoes;
 mod clips;
 mod conta;
 mod desafios;
@@ -37,8 +38,9 @@ fn data_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("lapsmate-dados"))
 }
 
-/// Línguas da app e da voz (as 4 do LapsMate).
-const LINGUAS: [&str; 4] = ["pt-PT", "pt-BR", "es-ES", "en-GB"];
+// Línguas da app e da voz: as ativas do registo (`agent/voice/locales.yaml`), geradas por
+// `scripts/linguas-app.py`.
+use drivingai_cloud::linguas::LINGUAS;
 
 /// A língua guardada (`lingua.txt`: "pt-BR", ou "auto pt-BR" quando veio do Windows).
 /// Sem ficheiro: PT-PT, automática. Um ficheiro estranho nunca impede a app de arrancar.
@@ -57,8 +59,7 @@ fn lingua_guardada() -> (&'static str, bool) {
 /// EN dizem só os pedaços gravados na sua língua (o resto fica por dizer; ver `agent.rs`,
 /// `voz_le_pt`). O resumo, o desafio e o plano de corrida escrevem-se na língua da voz.
 fn lingua_da_voz(escolhida: &'static str) -> &'static str {
-    const FALADAS: [&str; 4] = ["pt-PT", "pt-BR", "es-ES", "en-GB"];
-    let Some(dir) = voice_dir(escolhida).filter(|_| FALADAS.contains(&escolhida)) else {
+    let Some(dir) = voice_dir(escolhida).filter(|_| LINGUAS.contains(&escolhida)) else {
         return "pt-PT";
     };
     // ES e EN dependem da biblioteca gravada (sem ela ficariam mudos): tem de carregar e ser
@@ -424,16 +425,20 @@ fn main() {
     let clips = clips::iniciar(log.clone(), data_dir(), agent.clone());
     agent.set_clips(clips.clone());
 
+    let atualizacoes = atualizacoes::Atualizacoes::new(log.clone(), agent.clone());
+
     let result = tauri::Builder::default()
         // Uma só cópia: abrir de novo mostra a janela que já existe (uma porta UDP, um ícone).
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_window(app);
         }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(agent)
         .manage(reporter)
         .manage(conta)
         .manage(clips)
+        .manage(atualizacoes)
         .invoke_handler(tauri::generate_handler![
             estado,
             definir_voz,
@@ -449,7 +454,10 @@ fn main() {
             definir_lingua,
             clips_estado,
             definir_clips,
-            abrir_pasta_clips
+            abrir_pasta_clips,
+            atualizacoes::atualizacao_estado,
+            atualizacoes::atualizacao_mais_tarde,
+            atualizacoes::atualizar_agora
         ])
         .setup(|app| {
             let abrir = MenuItem::with_id(app, "abrir", "Abrir o LapsMate", true, None::<&str>)?;
@@ -472,6 +480,11 @@ fn main() {
                 tray = tray.icon(icon.clone());
             }
             tray.build(app)?;
+            let a = app
+                .state::<Arc<atualizacoes::Atualizacoes>>()
+                .inner()
+                .clone();
+            atualizacoes::iniciar(app.handle(), a);
             Ok(())
         })
         .on_window_event(|window, event| {

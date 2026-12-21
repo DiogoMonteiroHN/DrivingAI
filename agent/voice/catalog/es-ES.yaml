@@ -1247,4 +1247,5 @@ frases:
   - {id: programa.consistencia, tipo: fim, texto: "Programa de hoy: regularidad. Cinco vueltas válidas seguidas, todas a menos de tres décimas de la media."}
   - {id: programa.qualificacao, tipo: fim, texto: "Programa de hoy: vuelta de clasificación. Tu mejor vuelta a menos de tres décimas de la vuelta ideal."}
   - {id: programa.simulacao, tipo: fim, texto: "Programa de hoy: simulación de carrera. Diez vueltas seguidas, al menos ocho válidas."}
+  - {id: programa.pneus, tipo: fim, texto: "Programa de hoy: gestión de neumáticos y combustible. Cinco vueltas válidas seguidas gastando menos que las demás, sin perder más de un segundo por vuelta."}
   - {id: programa.feitos, tipo: fim, texto: "Ya has hecho todos los programas de entrenamiento. Hoy es entrenamiento libre."}
