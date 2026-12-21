@@ -131,6 +131,14 @@ pub struct Pipeline {
     /// frase do duelo.
     duel_ref: Option<(u32, Condition, drivingai_core::Lap)>,
     duel_said_at: Option<u8>,
+    /// Volta-alvo adaptável (3.6 parte 2), vinda da cloud: (geração, condição, alvo ms).
+    alvo: Option<(u32, Condition, u32)>,
+    /// Já se disse a volta-alvo / já se avisou que foi batida nesta sessão e condição.
+    alvo_dito: bool,
+    alvo_batido: bool,
+    /// O carro estava nas boxes ou na garagem no último pacote das voltas (para saber quando
+    /// sai para a pista).
+    estava_nas_boxes: bool,
     /// Curvas da primeira referência da sessão: a numeração fica fixa (as referências
     /// seguintes numeram-se por elas, pelo ápice mais próximo).
     session_corners: Vec<drivingai_engineer::Corner>,
@@ -313,6 +321,8 @@ const RAIN_TTL_MS: u64 = 45_000;
 const PLAN_TTL_MS: u64 = 30_000;
 /// A frase do duelo vale pouco tempo (é sobre a volta que acabou).
 const DUEL_TTL_MS: u64 = 30_000;
+/// A volta-alvo e o "bateste-a" esperam até 20 s por uma reta (depois já não fazem sentido).
+const TARGET_TTL_MS: u64 = 20_000;
 /// No máximo uma frase do duelo a cada tantas voltas (não é para repetir sempre).
 const DUEL_EVERY_LAPS: u8 = 3;
 
@@ -383,6 +393,10 @@ impl Pipeline {
             avisos_no_fecho: None,
             duel_ref: None,
             duel_said_at: None,
+            alvo: None,
+            alvo_dito: false,
+            alvo_batido: false,
+            estava_nas_boxes: false,
             prev_path: None,
             pos: None,
             map_lap: None,
@@ -672,6 +686,12 @@ impl Pipeline {
                     self.track_path(l.cars[i].current_lap_num, l.cars[i].lap_distance_m);
                     self.garagem.0 = Some(l.cars[i].driver_status);
                     self.garagem.1 = l.cars[i].pit_status;
+                    // Saiu das boxes (ou da garagem) para a pista: a volta-alvo, uma vez.
+                    let nas_boxes = l.cars[i].pit_status != 0 || l.cars[i].driver_status == 0;
+                    if self.estava_nas_boxes && !nas_boxes {
+                        self.say_target(now_ms);
+                    }
+                    self.estava_nas_boxes = nas_boxes;
                     self.volta_jogo = Some(l.cars[i].current_lap_num);
                     self.corrida.lap = l.cars[i].current_lap_num;
                     self.corrida.pit_stops = l.cars[i].num_pit_stops;
@@ -962,6 +982,7 @@ impl Pipeline {
             self.maybe_update_map(&lap);
             self.check_fatigue(now_ms);
             self.check_duel(&lap, now_ms);
+            self.check_target_beaten(&lap, now_ms);
         }
         if matches!(packet, Packet::LapData(_))
             && let Some(h) = &self.held_lap
@@ -1557,6 +1578,80 @@ impl Pipeline {
         self.duel_ref = lap.map(|l| (generation, condition, l));
     }
 
+    /// A volta-alvo adaptável desta sessão e condição (a app vai buscá-la à cloud). `None`:
+    /// ainda não há voltas nesta pista, carro e condição. Outra condição volta a dizê-la.
+    pub fn set_target(&mut self, generation: u32, condition: Condition, alvo_ms: Option<u32>) {
+        if generation != self.generation {
+            return;
+        }
+        let novo = alvo_ms.map(|a| (generation, condition, a));
+        if self.alvo.map(|(_, c, _)| c) != novo.map(|(_, c, _)| c) {
+            self.alvo_dito = false;
+            self.alvo_batido = false;
+        }
+        self.alvo = novo;
+    }
+
+    /// A volta-alvo para a sessão e a condição de agora (a janela mostra-a como "Alvo").
+    pub fn target_ms(&self) -> Option<u32> {
+        self.alvo
+            .filter(|(g, c, _)| *g == self.generation && *c == self.coach.condition())
+            .map(|(_, _, a)| a)
+    }
+
+    /// Ao sair das boxes: "Volta-alvo para hoje: 1:23,456." (pedaços gravados), uma vez por
+    /// sessão e condição, nunca em corrida.
+    fn say_target(&mut self, now_ms: u64) {
+        if self.alvo_dito || matches!(self.session_kind, SessionKind::Race) {
+            return;
+        }
+        let Some(text) = self
+            .target_ms()
+            .and_then(drivingai_engineer::target::target_call)
+        else {
+            return;
+        };
+        self.alvo_dito = true;
+        self.arbiter.push(
+            Message::new(
+                "alvo",
+                Topic::Gaps,
+                Priority::Low,
+                text,
+                now_ms,
+                TARGET_TTL_MS,
+            )
+            .by(drivingai_engineer::Specialist::Performance),
+            &self.prefs,
+        );
+    }
+
+    /// "Bateste a volta-alvo." na primeira volta que conta mais rápida do que o alvo.
+    fn check_target_beaten(&mut self, lap: &drivingai_core::Lap, now_ms: u64) {
+        if self.alvo_batido || !lap.usable() || lap.time_estimated {
+            return;
+        }
+        let Some(alvo) = self.target_ms() else {
+            return;
+        };
+        if lap.time_ms == 0 || lap.time_ms >= alvo {
+            return;
+        }
+        self.alvo_batido = true;
+        self.arbiter.push(
+            Message::new(
+                "alvo.batido",
+                Topic::Gaps,
+                Priority::Normal,
+                drivingai_engineer::target::BEATEN.to_string(),
+                now_ms,
+                TARGET_TTL_MS,
+            )
+            .by(drivingai_engineer::Specialist::Performance),
+            &self.prefs,
+        );
+    }
+
     /// Há volta do colega para esta sessão e condição.
     pub fn has_duel_reference(&self, generation: u32, condition: Condition) -> bool {
         self.duel_ref
@@ -1724,6 +1819,9 @@ impl Pipeline {
         self.avisos_no_fecho = None;
         self.duel_ref = None;
         self.duel_said_at = None;
+        self.alvo = None;
+        self.alvo_dito = false;
+        self.alvo_batido = false;
         self.end_summary.clear();
         self.generation = self.tracker.session_generation();
         let condition = self.coach.condition();
@@ -1972,7 +2070,8 @@ impl Pipeline {
                 .unwrap_or(1),
             lap_time_ms: last.time_ms,
             delta_ms,
-            target_ms: reference.map(|r| r.time_ms),
+            // A volta-alvo adaptável quando há; senão, como antes, a volta de referência.
+            target_ms: self.target_ms().or(reference.map(|r| r.time_ms)),
             ideal_ms: laps.ideal_lap_ms().map(|t| t.round() as u32),
             distance_m: last.distance_m,
             track_length_m: self.tracker.track_length_m().unwrap_or(0.0),

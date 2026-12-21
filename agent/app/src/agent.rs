@@ -840,6 +840,16 @@ impl Agent {
             .set_duel_reference(generation, condition, lap);
     }
 
+    /// Volta-alvo adaptável (passo 3.6 parte 2) para esta sessão e condição.
+    pub fn set_target(
+        &self,
+        generation: u32,
+        condition: drivingai_engineer::Condition,
+        alvo_ms: Option<u32>,
+    ) {
+        self.lock().pipe.set_target(generation, condition, alvo_ms);
+    }
+
     /// A sessão é um treino livre (para o briefing do programa do dia).
     pub fn is_practice(&self) -> bool {
         self.lock().pipe.is_practice()
