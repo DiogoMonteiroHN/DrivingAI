@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { hasLocale, type Locale } from "@/i18n/config";
-import { lerIdSetup, lerNota, lerPartilha } from "@/lib/biblioteca";
+import { lerIdSetup, lerNota, lerPartilha, temperaturaDaSessao } from "@/lib/biblioteca";
 import { exigirConta } from "@/lib/conta";
 
 // Biblioteca de setups (passo 2.8): partilhar o setup de uma volta, copiar, avaliar e retirar.
@@ -27,7 +27,7 @@ export async function partilharSetup(dados: FormData): Promise<void> {
   const { supabase, user } = conta;
   const { data: s } = await supabase
     .from("sessions")
-    .select("jogo, pista, carro, laps(id, numero, valida, tempo_ms)")
+    .select("jogo, pista, carro, condicoes, laps(id, numero, valida, tempo_ms)")
     .eq("id", p.sessao)
     .eq("user_id", user.id)
     .maybeSingle();
@@ -50,6 +50,8 @@ export async function partilharSetup(dados: FormData): Promise<void> {
     .from("public_setups")
     .insert({
       jogo: s.jogo, carro: s.carro, pista: s.pista, condicao: p.condicao, tipo: p.tipo,
+      // A da sessão, se a tiver (a base de dados usa sempre essa); senão a indicada.
+      temperatura_pista: temperaturaDaSessao(s.condicoes) ?? p.temperatura,
       valores: ls.setup, lap_id: lap.id,
     })
     .select("id")
@@ -61,6 +63,8 @@ export async function partilharSetup(dados: FormData): Promise<void> {
   }
   // Recusado pelas regras do jogo (código próprio SR001: parâmetro que o jogo não tem, …).
   if (error?.code === "SR001") redirect(`${volta}?erro=regras#partilhar`);
+  // Limite de setups novos por piloto (código próprio SL001: 10 em 24 h).
+  if (error?.code === "SL001") redirect(`${volta}?erro=limite#partilhar`);
   if (error || !novo) redirect(`${volta}?erro=partilhar#partilhar`);
   redirect(`/${lang}/biblioteca/${novo.id}?partilhado=1`);
 }
