@@ -27,6 +27,8 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 2.8 Voltas abertas para estudar (abrir/fechar na sessão, lista e comparação curva a curva na biblioteca; tira as políticas largas de leitura das voltas partilhadas; função nova `volta-aberta`) — ramo `passo/2.8-voltas-abertas` — 21/12/2026 (sessão A5; migração `20261220022100`; mexe em `web/src/app/[lang]/biblioteca/`, `conta/sessoes/[id]/`, `web/src/legal/`, `supabase/functions/volta-aberta`)
 - 6.6 linha do rádio e observações da equipa no ecrã ao vivo na língua da voz (texto do catálogo pelos ids; sem textos novos) — ramo `passo/6.6-radio-equipa-linguas` — 21/12/2026 (pedido da coordenadora; sem migrações; mínimo em `agent/crates/engineer`)
 
+- Auditoria 21/12, seguimento: índices `lap_consumo`/`lap_setups` (migração `20261220024100`) e tirar ao `anon` `config_debrief_servidor`/`limite_link` (site chama-as pelo servidor; migração no intervalo `20261220024200`–`024900` se a coordenadora confirmar) — ramos `passo/indices-apagar-conta` e `passo/servidor-sem-anon` — 21/12/2026 (sessão A9, pedido da coordenadora; mexe em `web/src/lib/debrief-ia.ts`, `web/src/lib/link-entrada.ts`)
+
 ## Conta B (línguas, vozes, marketing)
 
 - Vídeo de lançamento — ramo `marketing/video-lancamento` (parado: o Diogo disse que não é para agora, 20/12)
