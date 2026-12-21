@@ -267,7 +267,7 @@ export const REGRAS: DadosRegras = {
           "curvas": [
             10
           ],
-          "texto": "Saída da T10, lado esquerdo: linha branca realinhada e o betão atrás da zebra trocado por relva."
+          "texto": "Saída da T10, lado esquerdo: linha branca realinhada; o betão atrás da zebra ia ser trocado por relva (a nota diz \"to be removed\")."
         }
       ],
       "ano": 2026,
@@ -293,6 +293,10 @@ export const REGRAS: DadosRegras = {
         {
           "confirmado": true,
           "texto": "Tiradas as zebras pintadas nos ápices."
+        },
+        {
+          "confirmado": true,
+          "texto": "Tiradas zebras pintadas (a nota não diz em que curvas)."
         },
         {
           "confirmado": true,
@@ -827,6 +831,13 @@ export const REGRAS: DadosRegras = {
             14
           ],
           "texto": "Linha branca realinhada na T13 (direita) e na T14 (esquerda)."
+        },
+        {
+          "confirmado": true,
+          "curvas": [
+            3
+          ],
+          "texto": "Bloco de esferovite maior na escapatória da T3, lado direito."
         }
       ],
       "ano": 2026,
@@ -928,6 +939,15 @@ export const REGRAS: DadosRegras = {
             16
           ],
           "texto": "Zebras \"salsicha\" mais baixas nas T10 e T16."
+        },
+        {
+          "confirmado": true,
+          "curvas": [
+            6,
+            7,
+            19
+          ],
+          "texto": "Zebras mais suaves: início da zebra da T6 (esquerda), zebra da entrada da T7 e fim da zebra da saída da T19 (direita)."
         }
       ],
       "ano": 2026,
@@ -956,6 +976,14 @@ export const REGRAS: DadosRegras = {
             12
           ],
           "texto": "Na corrida, quem cortar a chicane das T10–T11 e ganhar posição devolve-a antes da T12."
+        },
+        {
+          "confirmado": true,
+          "curvas": [
+            10,
+            11
+          ],
+          "texto": "Quem cortar a chicane das T10–T11 na volta de entrada nas boxes e ganhar posição com a paragem é reportado aos comissários."
         },
         {
           "confirmado": true,
@@ -995,6 +1023,11 @@ export const REGRAS: DadosRegras = {
             9
           ],
           "texto": "Relva natural nova no ápice da T9, lado direito."
+        },
+        {
+          "confirmado": true,
+          "curvas": [],
+          "texto": "Linha branca da saída das boxes mais curta (acaba na linha do Safety Car 2)."
         }
       ],
       "ano": 2026,
@@ -1243,22 +1276,47 @@ export const REGRAS: DadosRegras = {
           "consequencia": "apaga_volta_e_seguinte",
           "curva": 17,
           "onde": [
-            "entrada",
+            "apice",
             "saida"
           ],
-          "texto": "Na T17, sair dos limites na entrada (ápice) ou na saída apaga essa volta e a seguinte."
+          "texto": "Na T17, sair dos limites no ápice (a entrada) ou na saída apaga essa volta e a seguinte."
         }
       ],
       "nome": "Suzuka (Japão)",
       "pista": "suzuka"
     },
     "f1/2026/yas_marina": {
+      "alteracoes_circuito": [
+        {
+          "confirmado": true,
+          "curvas": [
+            9
+          ],
+          "texto": "Zebra da saída da T9 prolongada."
+        },
+        {
+          "confirmado": true,
+          "curvas": [
+            6
+          ],
+          "texto": "Linha branca mais larga no ápice da T6."
+        },
+        {
+          "confirmado": true,
+          "curvas": [
+            9,
+            12,
+            13
+          ],
+          "texto": "Pinos nos ápices das T9, T12 e T13 reduzidos a um por curva."
+        }
+      ],
       "ano": 2026,
       "categoria": "f1",
       "fontes": [
         {
           "data": "2026-12-05",
-          "titulo": "Race Director's Competition Notes",
+          "titulo": "Race Director's Competition Notes (GP de Abu Dhabi 2026)",
           "url": "https://www.fia.com/system/files/decision-document/2026_abu_dhabi_grand_prix_-_race_directors_competition_notes_v2.pdf",
           "versao": "V2"
         },

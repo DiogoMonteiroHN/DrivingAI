@@ -14,6 +14,8 @@ fontes:
 alteracoes_circuito:
   - texto: "Tiradas as zebras pintadas nos ápices."
     confirmado: true
+  - texto: "Tiradas zebras pintadas (a nota não diz em que curvas)."
+    confirmado: true
   - texto: "Linha branca realinhada na saída da T1, lado direito."
     curvas: [1]
     confirmado: true

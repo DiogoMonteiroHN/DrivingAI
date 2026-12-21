@@ -13,7 +13,7 @@ fontes:
 fim_de_semana:
   formato: sprint
   confirmado: true
-# "During any LTCS" = treinos e qualificações (Secção B, artigo B4).
+# "During any LTCS" = treinos e qualificações (Secção B, Apêndice B1, definições).
 limites_pista:
   - curva: 18
     onde: []
@@ -37,4 +37,7 @@ alteracoes_circuito:
     confirmado: true
   - texto: "Linha branca realinhada na T13 (direita) e na T14 (esquerda)."
     curvas: [13, 14]
+    confirmado: true
+  - texto: "Bloco de esferovite maior na escapatória da T3, lado direito."
+    curvas: [3]
     confirmado: true

@@ -29,6 +29,7 @@ CONSEQUENCIAS = {"aviso", "apaga_volta", "apaga_volta_e_seguinte"}
 FORMATOS = {"normal", "sprint"}
 ID = re.compile(r"^[a-z0-9_]{1,40}$")
 JOGO = re.compile(r"^[a-z0-9-]{1,20}$")
+DATA = re.compile(r"^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$")
 
 
 class Erro(Exception):
@@ -204,9 +205,10 @@ def validar_pista(p: Path, track_ids: dict[str, dict[int, str]]) -> dict:
         chaves(f, f"{o}.fontes[{i}]", {"titulo", "url"}, {"versao", "data"})
         texto(f["titulo"], f"{o}.fontes[{i}].titulo")
         url(f["url"], f"{o}.fontes[{i}].url")
-        for k in ("versao", "data"):
-            if k in f:
-                texto(f[k], f"{o}.fontes[{i}].{k}", 40)
+        if "versao" in f:
+            texto(f["versao"], f"{o}.fontes[{i}].versao", 40)
+        if "data" in f:
+            exigir(isinstance(f["data"], str) and DATA.match(f["data"]) is not None, f"{o}.fontes[{i}].data", "data AAAA-MM-DD (entre aspas)")
     if "fim_de_semana" in d:
         fs = chaves(d["fim_de_semana"], o + ".fim_de_semana", {"formato", "confirmado"})
         exigir(fs["formato"] in FORMATOS, o + ".fim_de_semana", f"formato não é {sorted(FORMATOS)}")
@@ -225,10 +227,11 @@ def validar_pista(p: Path, track_ids: dict[str, dict[int, str]]) -> dict:
             exigir(s in ONDE, w + ".onde", f"'{s}' não é {sorted(ONDE)}")
         exigir(len(set(onde)) == len(onde), w + ".onde", "repetido")
         # Sem `sessoes`: vale em todas. Com elas: só nesses tipos de sessão (ex.: "During any
-        # LTCS" = treinos e qualificações, Secção B, artigo B4).
+        # LTCS" = treinos e qualificações, Secção B, Apêndice B1).
         if "sessoes" in x:
             ss = lista(x["sessoes"], w + ".sessoes")
             exigir(len(ss) > 0, w + ".sessoes", "pelo menos uma (ou tirar a chave)")
+            exigir(len(set(map(str, ss))) == len(ss), w + ".sessoes", "repetido")
             for s in ss:
                 exigir(s in TIPOS_SESSAO, w + ".sessoes", f"tipo de sessão desconhecido '{s}'")
         exigir(x["consequencia"] in CONSEQUENCIAS, w, f"consequência não é {sorted(CONSEQUENCIAS)}")

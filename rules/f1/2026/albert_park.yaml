@@ -20,6 +20,6 @@ alteracoes_circuito:
   - texto: "Faixa de gravilha na saída da T6 trocada por relva."
     curvas: [6]
     confirmado: true
-  - texto: "Saída da T10, lado esquerdo: linha branca realinhada e o betão atrás da zebra trocado por relva."
+  - texto: "Saída da T10, lado esquerdo: linha branca realinhada; o betão atrás da zebra ia ser trocado por relva (a nota diz \"to be removed\")."
     curvas: [10]
     confirmado: true

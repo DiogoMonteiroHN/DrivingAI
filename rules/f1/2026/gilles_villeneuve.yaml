@@ -12,7 +12,7 @@ fontes:
 fim_de_semana:
   formato: sprint
   confirmado: true
-# "During any LTCS" = treinos e qualificações (Secção B, artigo B4); não vale na Sprint nem na corrida.
+# "During any LTCS" = treinos e qualificações (Secção B, Apêndice B1, definições); não vale na Sprint nem na corrida.
 limites_pista:
   - curva: 13
     onde: []

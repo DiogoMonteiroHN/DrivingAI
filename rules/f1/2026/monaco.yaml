@@ -19,10 +19,16 @@ regresso_pista:
   - texto: "Na corrida, quem cortar a chicane das T10–T11 e ganhar posição devolve-a antes da T12."
     curvas: [10, 11, 12]
     confirmado: true
+  - texto: "Quem cortar a chicane das T10–T11 na volta de entrada nas boxes e ganhar posição com a paragem é reportado aos comissários."
+    curvas: [10, 11]
+    confirmado: true
   - texto: "Escapatória das T10–T11: só se volta à pista com luz verde."
     curvas: [10, 11]
     confirmado: true
 alteracoes_circuito:
   - texto: "Zebras \"salsicha\" mais baixas nas T10 e T16."
     curvas: [10, 16]
+    confirmado: true
+  - texto: "Zebras mais suaves: início da zebra da T6 (esquerda), zebra da entrada da T7 e fim da zebra da saída da T19 (direita)."
+    curvas: [6, 7, 19]
     confirmado: true

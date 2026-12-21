@@ -7,7 +7,7 @@ nome: "Yas Marina (Abu Dhabi)"
 jogos:
   f1-25: { track_id: 14 }
 fontes:
-  - titulo: "Race Director's Competition Notes"
+  - titulo: "Race Director's Competition Notes (GP de Abu Dhabi 2026)"
     versao: "V2"
     data: "2026-12-05"
     url: "https://www.fia.com/system/files/decision-document/2026_abu_dhabi_grand_prix_-_race_directors_competition_notes_v2.pdf"
@@ -18,4 +18,14 @@ limites_pista:
     onde: [entrada, saida]
     consequencia: apaga_volta_e_seguinte
     texto: "Na T16, entrar ou sair fora dos limites apaga essa volta e a seguinte."
+    confirmado: true
+alteracoes_circuito:
+  - texto: "Zebra da saída da T9 prolongada."
+    curvas: [9]
+    confirmado: true
+  - texto: "Linha branca mais larga no ápice da T6."
+    curvas: [6]
+    confirmado: true
+  - texto: "Pinos nos ápices das T9, T12 e T13 reduzidos a um por curva."
+    curvas: [9, 12, 13]
     confirmado: true

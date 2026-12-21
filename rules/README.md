@@ -38,7 +38,7 @@ rules/
   Grã-Bretanha, Países Baixos, Singapura). Sem ele: fim de semana normal.
 - `limites_pista[].onde: []` — a nota não diz se é na entrada, no ápice ou na saída (vale a
   curva toda). `sessoes` — só nesses tipos de sessão; "During any LTCS" (Lap Time Classified
-  Sessions, Secção B artigo B4) = `[treino, qualificacao_sprint, qualificacao]`. Sem `sessoes`:
+  Sessions, Secção B, Apêndice B1) = `[treino, qualificacao_sprint, qualificacao]`. Sem `sessoes`:
   vale em todas. "May be invalidated" fica dito no texto ("pode apagar").
 - Só regras gerais (sem ficheiro de pista, porque não houve GP lá em 2026): **Sakhir** (o GP do
   Barém de 2026 foi na Malásia, que não está no jogo), **Jeddah**, **Imola** e os traçados

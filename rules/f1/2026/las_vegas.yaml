@@ -10,7 +10,7 @@ fontes:
     versao: "V2"
     data: "2026-11-19"
     url: "https://www.fia.com/system/files/decision-document/2026_las_vegas_grand_prix_-_race_directors_competition_notes_v2.pdf"
-# "During any LTCS" = treinos e qualificações (Secção B, artigo B4).
+# "During any LTCS" = treinos e qualificações (Secção B, Apêndice B1, definições).
 limites_pista:
   - curva: 17
     onde: [apice]
