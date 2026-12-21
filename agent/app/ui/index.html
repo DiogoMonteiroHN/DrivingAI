@@ -33,6 +33,15 @@
   <button type="button" id="atualizacao-depois" hidden data-t="atualizacao.maisTarde">Mais tarde</button>
 </section>
 
+<!-- Avaliação após 30 dias (4.10): o mesmo pedido do painel do site; avalia-se no site. -->
+<section class="card" id="avaliacao" hidden aria-labelledby="avaliacao-titulo">
+  <h2 id="avaliacao-titulo" data-t="avaliacao.titulo">Como está a correr?</h2>
+  <p class="muted" data-t="avaliacao.texto">Já usas o LapsMate há mais de 30 dias. Dás-nos a tua avaliação? Demora um minuto, e pode ser negativa.</p>
+  <button type="button" id="avaliacao-avaliar" data-t="avaliacao.avaliar">Avaliar no site</button>
+  <button type="button" id="avaliacao-depois" data-t="avaliacao.agoraNao">Agora não</button>
+  <p class="muted" id="avaliacao-erro" role="alert" hidden></p>
+</section>
+
 <section class="card" id="conta">
   <h2 data-t="conta.titulo">Conta LapsMate</h2>
   <p class="muted" id="conta-texto">—</p>
@@ -122,5 +131,6 @@
 <script src="textos.js"></script>
 <script src="app.js"></script>
 <script src="atualizacoes.js"></script>
+<script src="avaliacao.js"></script>
 </body>
 </html>

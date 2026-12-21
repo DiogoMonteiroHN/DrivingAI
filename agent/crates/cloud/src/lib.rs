@@ -410,6 +410,7 @@ pub fn enviar_pendentes(
     r
 }
 
+pub mod avaliacao;
 pub mod clips;
 pub mod conta;
 pub mod desafios;
