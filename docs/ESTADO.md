@@ -292,6 +292,12 @@
 - **Teste final com o jogo real no PC do Diogo**, no fim (decidido).
 
 ## Pendente do Diogo
+- **Ligar a função `site-servidor` (tira ao `anon` a chave do debrief e os limites do link; auditoria de 21/12).** O código já está no `main` mas só se usa com o segredo: sem ele o site continua pelo caminho antigo e nada pára. Ordem exata (não saltar passos: a migração antes do resto parava o link de entrada e o debrief):
+  1. **Gerar o segredo** (no PC, uma vez): `openssl rand -hex 32` (64 caracteres). Não reutilizar o `DEBRIEF_SERVIDOR_TOKEN` nem o `IP_HASH_SECRET`.
+  2. **Pô-lo em dois sítios, com o mesmo valor**, com o nome `SITE_SERVIDOR_TOKEN`: Supabase → Edge Functions → Secrets; e Vercel → projeto → Settings → Environment Variables (Production; sem "Expose to browser"). Nunca no repositório nem no chat.
+  3. **A coordenadora publica a função `site-servidor`** (`supabase/functions/site-servidor`, com `verify_jwt = false`: a prova é o segredo) e confere que responde 401 sem o segredo.
+  4. **Deploy do site** na Vercel (para ler a variável nova). Conferir: entrar com o link do e-mail funciona e o debrief responde; nos registos da Vercel não aparece "site-servidor: pedido recusado" nem "sem resposta".
+  5. **A coordenadora aplica a migração `20261220024300`** (ramo `passo/servidor-sem-anon`: tira o `execute` ao `anon` em `config_debrief_servidor` e `limite_link`) e volta a conferir o passo 4. A partir daqui, sem o segredo o link de entrada responde "indisponível" e o debrief fica sem a chave do painel.
 - **Chaves das atualizações da app (1.10):** gerar o par de chaves e pôr a privada nos segredos do GitHub (passos na secção "1.10 Atualizações da app").
 - Registar os domínios (lapsmate.com, .app, .pt, .com.br).
 - Confirmar termos de uso comercial do áudio (Google/MuAPI) e da voz Piper.

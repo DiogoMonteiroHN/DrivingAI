@@ -1,0 +1,75 @@
+// Pedidos que só o servidor do site (Vercel) faz e que não podem ficar abertos à chave anon
+// (auditoria de 21/12, docs/auditoria/2026-12-21-producao.md):
+//
+// - "config-debrief": a chave da Anthropic e o modelo do debrief (config_debrief_servidor,
+//   que também exige o código do servidor do debrief, DEBRIEF_SERVIDOR_TOKEN);
+// - "limite-link": os contadores do envio do link de entrada (limite_link).
+//
+// O site prova que é o servidor com o segredo partilhado SITE_SERVIDOR_TOKEN (na Vercel e
+// nos segredos das funções; nunca no browser). A função chama a base de dados com a service
+// role; depois da migração 20261220024300 o anon deixa de as poder chamar diretamente.
+// Toda a lógica está aqui (testada sem Supabase); index.ts só liga ao Deno e à base de dados.
+
+export interface Deps {
+  /** O segredo partilhado configurado na função (null se não estiver posto). */
+  segredo: string | null;
+  /** config_debrief_servidor(p_token): objeto ou null (código errado). */
+  configDebrief(token: string): Promise<unknown>;
+  /** limite_link(...): true = dentro do limite. */
+  limiteLink(ipHash: string, parHash: string, emailHash: string): Promise<boolean>;
+}
+
+export interface Resposta {
+  status: number;
+  body: Record<string, unknown>;
+}
+
+const HEX64 = /^[0-9a-f]{64}$/;
+/** O segredo partilhado tem de ter pelo menos 32 caracteres (gerado com openssl rand). */
+export const SEGREDO_MINIMO = 32;
+/** Corpo maior do que isto não se lê (os pedidos legítimos têm ~250 bytes). */
+export const MAX_BYTES = 2_000;
+
+/** Compara dois textos sem que o tempo diga onde diferem (compara os SHA-256). */
+export async function iguais(a: string, b: string): Promise<boolean> {
+  const enc = new TextEncoder();
+  const [ha, hb] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(a)),
+    crypto.subtle.digest("SHA-256", enc.encode(b)),
+  ]);
+  const x = new Uint8Array(ha);
+  const y = new Uint8Array(hb);
+  let dif = 0;
+  for (let i = 0; i < x.length; i++) dif |= x[i] ^ y[i];
+  return dif === 0;
+}
+
+/** Trata um pedido já lido: `autorizacao` é o cabeçalho Authorization ("Bearer <segredo>"). */
+export async function handle(metodo: string, autorizacao: string | null, corpo: unknown, d: Deps): Promise<Resposta> {
+  if (metodo !== "POST") return { status: 405, body: { ok: false, erro: "método não permitido" } };
+  if (!d.segredo || d.segredo.length < SEGREDO_MINIMO) {
+    console.error("site-servidor: falta SITE_SERVIDOR_TOKEN (ou é curto demais)");
+    return { status: 503, body: { ok: false, erro: "serviço por configurar" } };
+  }
+  const m = /^Bearer (.+)$/.exec(autorizacao ?? "");
+  if (!m || !(await iguais(m[1], d.segredo))) return { status: 401, body: { ok: false, erro: "não autorizado" } };
+
+  if (typeof corpo !== "object" || corpo === null || Array.isArray(corpo)) {
+    return { status: 400, body: { ok: false, erro: "pedido inválido" } };
+  }
+  const c = corpo as Record<string, unknown>;
+  if (c.acao === "config-debrief") {
+    if (typeof c.token !== "string" || !HEX64.test(c.token)) return { status: 400, body: { ok: false, erro: "pedido inválido" } };
+    const dados = await d.configDebrief(c.token);
+    return { status: 200, body: { ok: true, dados: dados ?? null } };
+  }
+  if (c.acao === "limite-link") {
+    const { ip_hash, par_hash, email_hash } = c;
+    if (![ip_hash, par_hash, email_hash].every((h) => typeof h === "string" && HEX64.test(h))) {
+      return { status: 400, body: { ok: false, erro: "pedido inválido" } };
+    }
+    const dentro = await d.limiteLink(ip_hash as string, par_hash as string, email_hash as string);
+    return { status: 200, body: { ok: true, dentro } };
+  }
+  return { status: 400, body: { ok: false, erro: "ação desconhecida" } };
+}
