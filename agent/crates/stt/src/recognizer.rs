@@ -33,6 +33,9 @@ pub const THREADS: i32 = 2;
 /// pedidos no ruído do motor).
 const MAX_NO_SPEECH: f32 = 0.6;
 
+/// Palavras no máximo numa resposta do Whisper (um pedido ao rádio tem poucas).
+const MAX_TOKENS: i32 = 40;
+
 /// Som demasiado baixo (RMS) para ser fala: nem se chama o Whisper.
 const MIN_RMS: f32 = 0.003;
 
@@ -46,6 +49,32 @@ pub fn whisper_language(code: &str) -> &'static str {
         "en"
     } else {
         "pt"
+    }
+}
+
+/// Pedidos que o engenheiro sabe responder, ditos como o piloto os diria (dá contexto ao
+/// Whisper: não é o que o piloto disse).
+pub fn vocabulary(code: &str) -> &'static str {
+    match code.to_ascii_lowercase().as_str() {
+        "pt-br" => {
+            "Rádio da equipe. Modo corrida, modo classificação, modo atacar, modo defender, \
+             economizar pneus, economizar combustível, só o essencial, fala mais devagar, \
+             fala mais alto, repete, qual é a minha melhor volta?"
+        }
+        c if c.starts_with("es") => {
+            "Radio del equipo. Modo carrera, modo clasificación, modo atacar, modo defender, \
+             cuidar los neumáticos, ahorrar combustible, solo lo esencial, habla más despacio, \
+             habla más alto, repite, ¿cuál es mi mejor vuelta?"
+        }
+        c if c.starts_with("en") => {
+            "Team radio. Race mode, qualifying mode, attack mode, defend mode, save the tyres, \
+             save fuel, essentials only, speak slower, speak louder, repeat, what's my best lap?"
+        }
+        _ => {
+            "Rádio da equipa. Modo corrida, modo qualificação, modo atacar, modo defender, \
+             poupar pneus, poupar combustível, só o essencial, fala mais devagar, \
+             fala mais alto, repete, qual é a minha melhor volta?"
+        }
     }
 }
 
@@ -121,6 +150,16 @@ impl Recognizer {
         // Sem novas tentativas a temperaturas mais altas: mais rápido e não inventa.
         p.set_temperature(0.0);
         p.set_temperature_inc(0.0);
+        // O codificador do Whisper trabalha sempre sobre 30 s de som; uma pergunta ao rádio
+        // tem 1 a 3 s. Encurtar a janela ao tamanho da fala (50 posições por segundo, mais
+        // folga) corta o tempo de CPU para menos de metade.
+        let ctx = ((audio.len() as f32 / SAMPLE_RATE as f32) * 50.0).ceil() as i32 + 64;
+        p.set_audio_ctx(ctx.min(1500));
+        // Um pedido ao rádio é curto: sem isto, a janela curta faz o Whisper repetir a frase.
+        p.set_max_tokens(MAX_TOKENS);
+        // O vocabulário dos pedidos (os que o engenheiro sabe responder) ajuda o modelo
+        // pequeno a acertar nas palavras.
+        p.set_initial_prompt(vocabulary(code));
         state
             .full(p, audio)
             .map_err(|e| SttError::Whisper(e.to_string()))?;
@@ -161,7 +200,38 @@ fn clean(t: &str) -> String {
         }
     }
     let joined = out.split_whitespace().collect::<Vec<_>>().join(" ");
-    joined.chars().take(300).collect()
+    let short: String = joined.chars().take(300).collect();
+    without_repeats(&short)
+}
+
+/// O Whisper às vezes repete a frase ("modo corrida, modo corrida, modo corrida"): fica cada
+/// parte (separada por pontuação) só uma vez, pela ordem.
+fn without_repeats(t: &str) -> String {
+    let mut seen: Vec<String> = Vec::new();
+    let mut out = String::new();
+    let mut start = 0;
+    for (i, c) in t.char_indices() {
+        if matches!(c, '.' | ',' | '?' | '!' | ';') || i + c.len_utf8() == t.len() {
+            let end = i + c.len_utf8();
+            let part = &t[start..end];
+            let key: String = part
+                .chars()
+                .filter(|c| c.is_alphanumeric())
+                .flat_map(char::to_lowercase)
+                .collect();
+            // Um último bocado cortado a meio que é o início de uma parte já dita
+            // ("modo corrida, modo") também é repetição.
+            let cut_repeat = end == t.len()
+                && !part.ends_with(['.', ',', '?', '!', ';'])
+                && seen.iter().any(|k| k.starts_with(&key));
+            if !key.is_empty() && !seen.contains(&key) && !cut_repeat {
+                seen.push(key);
+                out.push_str(part);
+            }
+            start = end;
+        }
+    }
+    out.trim().to_string()
 }
 
 #[cfg(test)]
@@ -182,6 +252,30 @@ mod tests {
         assert_eq!(clean("  [Música] Modo corrida. (ruído) "), "Modo corrida.");
         assert_eq!(clean("a\u{7}b"), "ab");
         assert_eq!(clean(&"x".repeat(1000)).len(), 300);
+    }
+
+    #[test]
+    fn repeated_parts_are_said_once() {
+        assert_eq!(
+            clean("Mado corrida, modo corrida, modo corrida, modo corrida, modo c"),
+            "Mado corrida, modo corrida,"
+        );
+        assert_eq!(
+            clean("Só o essencial a partir de agora. Só o essencial a"),
+            "Só o essencial a partir de agora."
+        );
+        assert_eq!(clean("modo corrida, pneus"), "modo corrida, pneus");
+        assert_eq!(clean("Race mode. Race mode. Race mode."), "Race mode.");
+        assert_eq!(clean("Qual é a minha melhor volta?"), "Qual é a minha melhor volta?");
+        assert_eq!(clean(""), "");
+    }
+
+    #[test]
+    fn every_language_has_a_vocabulary() {
+        for c in ["pt-PT", "pt-BR", "es-ES", "en-GB"] {
+            assert!(vocabulary(c).len() > 50);
+        }
+        assert_ne!(vocabulary("pt-PT"), vocabulary("pt-BR"));
     }
 
     #[test]

@@ -23,6 +23,7 @@ pub mod team;
 #[cfg(test)]
 mod testlaps;
 pub mod tyres;
+pub mod voice_request;
 pub mod wear;
 pub mod weekly;
 
@@ -42,5 +43,6 @@ pub use summary::{
     RaceInfo, StartTyre, challenge_briefing, race_plan, session_summary, spoken_time,
     spoken_time_in,
 };
+pub use voice_request::{VoiceRequest, best_lap_call};
 pub use team::{Specialist, TeamBoard, TeamLine, TeamStatus, TeamSummary};
 pub use wear::{TyreSample, WearLearner, WearRate};
