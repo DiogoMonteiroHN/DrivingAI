@@ -1,0 +1,31 @@
+[package]
+name = "drivingai-clips"
+description = "Clips dos melhores momentos (PLANO §4.27): anel em memória de pedaços H.264 720p/30 já codificados, junção num MP4 e, no Windows, captura da janela do jogo pela API oficial de captura de ecrã."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+# Ler e escrever MP4 em Rust puro (juntar os pedaços do anel num clip).
+mp4 = "0.14"
+
+# Captura da janela do jogo (Windows.Graphics.Capture) e codificação pelo Windows (Media
+# Foundation, através das APIs WinRT de transcodificação). APIs seguras: sem `unsafe` no
+# nosso código. Nunca se lê a memória do jogo.
+[target.'cfg(windows)'.dependencies]
+windows-capture = "2.0.1"
+windows = { version = "0.62.2", features = [
+    "Foundation",
+    "Graphics_DirectX_Direct3D11",
+    "Media_Core",
+    "Media_MediaProperties",
+    "Media_Transcoding",
+    "Storage_Streams",
+    "System_Threading",
+] }
