@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
       },
     });
     if ("bytes" in r) {
-      return new Response(r.bytes, {
+      return new Response(new Uint8Array(r.bytes), {
         status: 200,
         headers: { "Content-Type": "application/octet-stream", "Cache-Control": "private, no-store" },
       });

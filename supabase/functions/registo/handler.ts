@@ -121,7 +121,7 @@ export async function handle(userId: string | null, body: unknown, deps: Deps): 
     return erro(400, "idade mínima");
   }
   // Uma língua em preparação (ou que não existe) não se escolhe.
-  if (perfil.lingua !== undefined) {
+  if (typeof perfil.lingua === "string") {
     const disponivel = await deps.linguaDisponivel(perfil.lingua).catch(() => null);
     if (disponivel === null) return erro(503, "não foi possível registar; tenta outra vez");
     if (!disponivel) return erro(400, "campo inválido: lingua");
