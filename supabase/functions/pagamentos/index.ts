@@ -1,6 +1,7 @@
 // Função do Supabase (Deno): POST /functions/v1/pagamentos, chamada pelo SERVIDOR do site
 // com o JWT do piloto (nunca pelo browser diretamente). Corpo: {acao: "estado"} ou
-// {acao: "checkout", plano: "pro"|"equipa", periodo: "mensal"|"anual", lang} ou {acao: "portal", lang}.
+// {acao: "checkout", plano: "pro"|"equipa", periodo: "mensal"|"anual", lang} ou {acao: "portal", lang}
+// ou {acao: "lugares", lugares: 3..20} (lugares do Equipa, 4.4; STRIPE_PRECO_LUGAR_MENSAL/_ANUAL).
 // Ambiente (segredos da função): STRIPE_SECRET_KEY (só sk_test_/rk_test_), STRIPE_WEBHOOK_SECRET, STRIPE_PRECO_*
 // (price_...), SITE_URL (https://...). O Supabase põe SUPABASE_URL, SUPABASE_ANON_KEY e
 // SUPABASE_SERVICE_ROLE_KEY.
@@ -74,6 +75,21 @@ Deno.serve(async (req) => {
       const { data, error } = await admin.rpc("tem_lugar_pago_equipa", { p_user: id });
       if (error || typeof data !== "boolean") throw new Error(error?.code ?? "rpc");
       return data;
+    },
+    async pedirLugares(id, lugares) {
+      const { data, error } = await admin.rpc("pedir_lugares_equipa", { p_user: id, p_lugares: lugares });
+      if (error) throw new Error(error.code ?? "rpc");
+      const l = Array.isArray(data) ? data[0] : data;
+      return {
+        estado: String(l?.estado ?? "erro"),
+        subscricao: typeof l?.subscricao === "string" ? l.subscricao : null,
+        periodo: typeof l?.periodo === "string" ? l.periodo : null,
+        membros: Number.isInteger(l?.membros) ? l.membros : 0,
+      };
+    },
+    async cancelarPedidoLugares(id) {
+      const { error } = await admin.rpc("cancelar_pedido_lugares", { p_user: id });
+      if (error) throw new Error(error.code ?? "rpc");
     },
     async cliente(id) {
       const { data, error } = await admin.rpc("cliente_stripe", { p_user: id });

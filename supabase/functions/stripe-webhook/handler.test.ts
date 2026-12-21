@@ -65,7 +65,7 @@ test("subscrição: volta a ler ao Stripe e aplica o estado lido (não o do even
   assert.deepEqual(f.aplicadas[0], {
     evento: "evt_1", tipo: "customer.subscription.updated", userId: USER, cliente: "cus_1", subscricao: "sub_1",
     estado: "ativa", plano: "pro", periodo: "mensal", renovaEm: new Date(1800100000 * 1000).toISOString(),
-    cancelarNoFim: false, lidoEm: new Date(AGORA).toISOString(),
+    cancelarNoFim: false, lidoEm: new Date(AGORA).toISOString(), lugares: null,
   });
 });
 
@@ -195,4 +195,44 @@ test("hora de leitura: a de antes de perguntar ao Stripe", async () => {
   const p = await pedido(EV("customer.subscription.updated", SUB()), 1_800_000_000);
   await handle(p.corpo, p.assinatura, f.deps);
   assert.equal(f.aplicadas[0].lidoEm, new Date(1_800_000_000_000).toISOString());
+});
+
+test("Equipa com lugares extra (4.4): aplica os lugares lidos ao Stripe; item estranho fica anomalia", async () => {
+  const precos = { equipa_mensal: "price_EM", lugar_mensal: "price_LM", lugar_anual: "price_LA" };
+  const comItens = (status: string, itens: unknown[]) => ({ ...SUB(status), items: { data: itens } });
+  const plano = { id: "si_1", price: { id: "price_EM" }, quantity: 1, current_period_end: 1800100000 };
+  const extra = (q: number, preco = "price_LM") => ({ id: "si_2", price: { id: preco }, quantity: q, current_period_end: 1800100000 });
+
+  const f = falso(comItens("active", [plano, extra(2)]));
+  f.deps.precos = precos;
+  let p = await pedido(EV("customer.subscription.updated", SUB()));
+  assert.equal((await handle(p.corpo, p.assinatura, f.deps)).corpo.resultado, "aplicado");
+  assert.equal(f.aplicadas[0].plano, "equipa");
+  assert.equal(f.aplicadas[0].lugares, 5);
+
+  // Só o plano: 3 lugares.
+  const g = falso(comItens("active", [plano]));
+  g.deps.precos = precos;
+  p = await pedido(EV("customer.subscription.updated", SUB()));
+  await handle(p.corpo, p.assinatura, g.deps);
+  assert.equal(g.aplicadas[0].lugares, 3);
+
+  // Lugar de outro período, ou acima do máximo: não sobe, regista a anomalia.
+  for (const e of [extra(2, "price_LA"), extra(18)]) {
+    const h = falso(comItens("active", [plano, e]));
+    h.deps.precos = precos;
+    p = await pedido(EV("customer.subscription.updated", SUB()));
+    assert.equal((await handle(p.corpo, p.assinatura, h.deps)).corpo.resultado, "anomalia");
+    assert.ok(h.chamadas.includes("anomalia preco_desconhecido"));
+    assert.equal(h.aplicadas.length, 0);
+  }
+
+  // A descer com itens estranhos: aplica sem plano nem lugares (ficam os que estavam).
+  const k = falso(comItens("canceled", [plano, extra(18)]));
+  k.deps.precos = precos;
+  p = await pedido(EV("customer.subscription.deleted", SUB()));
+  await handle(p.corpo, p.assinatura, k.deps);
+  assert.equal(k.aplicadas[0].estado, "cancelada");
+  assert.equal(k.aplicadas[0].plano, null);
+  assert.equal(k.aplicadas[0].lugares, null);
 });

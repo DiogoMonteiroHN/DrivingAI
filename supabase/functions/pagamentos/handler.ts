@@ -2,7 +2,10 @@
 // pagamento no Stripe Checkout ou o portal do cliente. O plano NÃO muda aqui: só o webhook
 // o muda. Sem configuração (chave de teste, preços, endereço do site): "em preparação".
 
-import { formulario, localeCheckout, type Periodo, type Plano, type Precos, urlStripe } from "../_shared/stripe.ts";
+import {
+  formulario, lerSubscricao, localeCheckout, LUGARES_INCLUIDOS, LUGARES_MAX, type Periodo, type Plano, planoDosItens,
+  type Precos, urlStripe,
+} from "../_shared/stripe.ts";
 
 export interface Deps {
   configurado: boolean;
@@ -14,6 +17,11 @@ export interface Deps {
   lugarPagoEquipa(userId: string): Promise<boolean>;
   cliente(userId: string): Promise<string | null>;
   ligarCliente(userId: string, cliente: string): Promise<string>;
+  /** Antes de mudar os lugares do Equipa (4.4): estado, subscrição e período, membros atuais.
+   *  Numa redução que passa, a base de dados deixa de aceitar entradas acima do pedido. */
+  pedirLugares(userId: string, lugares: number): Promise<{ estado: string; subscricao: string | null; periodo: string | null; membros: number }>;
+  /** O pedido ao Stripe falhou ou não mudou nada: volta a deixar entrar até aos lugares. */
+  cancelarPedidoLugares(userId: string): Promise<void>;
   /** POST à API do Stripe; devolve o estado HTTP e o JSON. */
   stripe(caminho: string, corpo: string, chaveIdempotencia?: string): Promise<{ status: number; json: unknown }>;
   /** GET à API do Stripe. */
@@ -41,9 +49,12 @@ export async function handle(user: { id: string; email: string | null } | null, 
       planos: {
         pro_mensal: !!deps.precos.pro_mensal, pro_anual: !!deps.precos.pro_anual,
         equipa_mensal: !!deps.precos.equipa_mensal, equipa_anual: !!deps.precos.equipa_anual,
+        lugar_mensal: !!deps.precos.lugar_mensal, lugar_anual: !!deps.precos.lugar_anual,
       },
+      lugares: { incluidos: LUGARES_INCLUIDOS, max: LUGARES_MAX },
     });
   }
+  if (acao === "lugares") return await lugares(user.id, b.lugares, deps);
   if (acao !== "checkout" && acao !== "portal") return r(400, { ok: false, erro: "pedido" });
   const lang = typeof b.lang === "string" && CAMINHO.test(b.lang) ? b.lang : null;
   if (!lang) return r(400, { ok: false, erro: "pedido" });
@@ -137,4 +148,77 @@ export async function handle(user: { id: string; email: string | null } | null, 
   }));
   const url = urlStripe((res.json as Record<string, unknown> | null)?.url);
   return res.status === 200 && url ? r(200, { ok: true, url }) : r(502, { ok: false, erro: "stripe" });
+}
+
+const ESTADOS_LUGARES: Record<string, number> = { sem_plano: 409, pagamento: 409, membros: 409 };
+
+/** Lugares do Equipa (4.4): o dono pede um total (3 a LUGARES_MAX). A mudança vai à
+ *  subscrição no Stripe; os lugares só mudam aqui quando o webhook a ler. Aumentar cobra já a
+ *  parte proporcional e só conta depois de pago (pending_if_incomplete); reduzir tem efeito já,
+ *  sem crédito nem reembolso, e nunca abaixo dos membros atuais. */
+async function lugares(userId: string, pedido: unknown, deps: Deps): Promise<Resposta> {
+  if (typeof pedido !== "number" || !Number.isInteger(pedido) || pedido < LUGARES_INCLUIDOS || pedido > LUGARES_MAX) {
+    return r(400, { ok: false, erro: "lugares" });
+  }
+  if (!deps.configurado) return r(503, { ok: false, erro: "em_preparacao" });
+  if (!deps.precos.lugar_mensal && !deps.precos.lugar_anual) return r(503, { ok: false, erro: "em_preparacao" });
+  if (!(await deps.allow(userId))) return r(429, { ok: false, erro: "muitas" });
+  const p = await deps.pedirLugares(userId, pedido);
+  if (p.estado in ESTADOS_LUGARES) {
+    return r(ESTADOS_LUGARES[p.estado], { ok: false, erro: p.estado, ...(p.estado === "membros" ? { membros: p.membros } : {}) });
+  }
+  const periodo = p.periodo === "mensal" || p.periodo === "anual" ? p.periodo : null;
+  const sub = typeof p.subscricao === "string" && /^sub_[A-Za-z0-9]{1,250}$/.test(p.subscricao) ? p.subscricao : null;
+  if (p.estado !== "ok" || !periodo || !sub) {
+    await deps.cancelarPedidoLugares(userId);
+    return r(500, { ok: false, erro: "falhou" });
+  }
+  // A partir daqui, qualquer saída sem mudança no Stripe volta a deixar entrar até aos lugares.
+  const desfazer = async (res: Resposta): Promise<Resposta> => {
+    await deps.cancelarPedidoLugares(userId);
+    return res;
+  };
+  try {
+    const precoLugar = deps.precos[`lugar_${periodo}`];
+    if (!precoLugar) return await desfazer(r(503, { ok: false, erro: "em_preparacao" }));
+    // O Stripe é quem sabe: lê-se a subscrição agora, não o que a base de dados guardou.
+    const lida = await deps.stripeGet(`/v1/subscriptions/${encodeURIComponent(sub)}`);
+    if (lida.status !== 200) return await desfazer(r(502, { ok: false, erro: "stripe" }));
+    const s = lerSubscricao(lida.json);
+    const pp = s ? planoDosItens(s.itens, deps.precos) : null;
+    if (!s || s.id !== sub || s.userId !== userId || !pp || pp.plano !== "equipa" || pp.periodo !== periodo
+      || pp.lugares === null || (s.estadoStripe !== "active" && s.estadoStripe !== "trialing")) {
+      return await desfazer(r(409, { ok: false, erro: "subscricao" }));
+    }
+    // Um aumento anterior ainda por pagar: primeiro paga-se (ou expira) esse.
+    if (s.pendente) return await desfazer(r(409, { ok: false, erro: "pendente" }));
+    if (pedido === pp.lugares) return await desfazer(r(200, { ok: true, mudou: false, lugares: pedido }));
+    const extra = s.itens.find((i) => i.preco === precoLugar) ?? null;
+    if (extra && !extra.id) return await desfazer(r(409, { ok: false, erro: "subscricao" }));
+    const aumenta = pedido > pp.lugares;
+    const corpo = aumenta
+      ? formulario({
+        ...(extra ? { "items[0][id]": extra.id } : { "items[0][price]": precoLugar }),
+        "items[0][quantity]": pedido - LUGARES_INCLUIDOS,
+        // Cobra já a diferença até ao fim do período; se o pagamento falhar, nada muda.
+        proration_behavior: "always_invoice",
+        payment_behavior: "pending_if_incomplete",
+      })
+      : formulario({
+        "items[0][id]": extra!.id,
+        ...(pedido === LUGARES_INCLUIDOS ? { "items[0][deleted]": true } : { "items[0][quantity]": pedido - LUGARES_INCLUIDOS }),
+        // Sem crédito nem reembolso do que já foi pago (como no cancelamento).
+        proration_behavior: "none",
+      });
+    const res = await deps.stripe(`/v1/subscriptions/${encodeURIComponent(sub)}`, corpo);
+    if (res.status === 402) return await desfazer(r(402, { ok: false, erro: "cartao" }));
+    if (res.status !== 200) return await desfazer(r(502, { ok: false, erro: "stripe" }));
+    const pendente = !!(res.json as Record<string, unknown> | null)?.pending_update;
+    // Numa redução, o trinco das entradas fica até o webhook aplicar (ou 1 hora).
+    if (aumenta) await deps.cancelarPedidoLugares(userId);
+    return r(200, { ok: true, mudou: true, pendente, lugares: pedido });
+  } catch (e) {
+    await deps.cancelarPedidoLugares(userId).catch(() => {});
+    throw e;
+  }
 }
