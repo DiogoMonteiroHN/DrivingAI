@@ -355,8 +355,9 @@ mod tests {
 
     #[test]
     fn alinha_o_real_com_o_desenho_do_jogo_sem_offsets_a_mao() {
-        for pista in [6, 7, 9, 10, 11, 12] {
-            let t = tracado("f1-25", pista).unwrap();
+        // Todas as pistas do ficheiro (as normais e as invertidas).
+        for t in ler(DADOS) {
+            let pista = t.pista;
             let real = projetar(&t.lonlat);
             let jogo = como_o_jogo(&real, 1.1, true, (-350.0, 820.0), 17);
             let r = real_no_jogo("f1-25", pista, &jogo).expect("encaixa");

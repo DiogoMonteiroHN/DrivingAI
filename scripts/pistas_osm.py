@@ -74,6 +74,27 @@ PISTAS: dict[int, dict] = {
     # 9: as duas vias "Hungaroring" (highway=raceway, 2 faixas, wikidata Q171356), escolhidas a 21/12
     # pelo Diogo a partir de `procurar` (o pit lane "Bokszutca" e as pistas de karting ficam de fora).
     9: {"nome": "Hungaroring", "procurar": "Hungaroring", "osm": {"tipo": "way", "ids": [231328650, 1333262244]}},
+    # Restantes pistas do F1 25 (21/12). comprimento_m: o oficial do GP, em metros, como o publica a
+    # F1 (formula1.com, dito de memória: ⚠️ por confirmar numa fonte; esta rede não chega lá).
+    # Sem osm: a recolher; `motivo` diz porque é que ainda não há traçado.
+    0: {"nome": "Melbourne", "procurar": "Albert Park", "osm": None, "comprimento_m": 5278, "motivo": "a recolher do OpenStreetMap"},
+    2: {"nome": "Shanghai", "procurar": "Shanghai International Circuit", "osm": {"tipo": "relation", "ids": [2094941]}, "comprimento_m": 5451},
+    3: {"nome": "Sakhir (Bahrain)", "procurar": "Bahrain International Circuit", "osm": None, "comprimento_m": 5412, "motivo": "a recolher do OpenStreetMap"},
+    4: {"nome": "Catalunya", "procurar": "Barcelona-Catalunya", "osm": None, "comprimento_m": 4657, "motivo": "a recolher do OpenStreetMap"},
+    13: {"nome": "Suzuka", "procurar": "Suzuka", "osm": None, "comprimento_m": 5807, "motivo": "a recolher do OpenStreetMap"},
+    14: {"nome": "Abu Dhabi", "procurar": "Yas Marina", "osm": None, "comprimento_m": 5281, "motivo": "a recolher do OpenStreetMap"},
+    15: {"nome": "Texas", "procurar": "Circuit of the Americas", "osm": None, "comprimento_m": 5513, "motivo": "a recolher do OpenStreetMap"},
+    16: {"nome": "Brazil", "procurar": "Interlagos", "osm": None, "comprimento_m": 4309, "motivo": "a recolher do OpenStreetMap"},
+    17: {"nome": "Austria", "procurar": "Red Bull Ring", "osm": None, "comprimento_m": 4318, "motivo": "a recolher do OpenStreetMap"},
+    19: {"nome": "Mexico", "procurar": "Hermanos Rodríguez", "osm": {"tipo": "relation", "ids": [16251935]}, "comprimento_m": 4304},
+    20: {"nome": "Baku (Azerbaijan)", "procurar": "Baku City Circuit", "osm": None, "comprimento_m": 6003, "motivo": "a recolher do OpenStreetMap"},
+    26: {"nome": "Zandvoort", "procurar": "Zandvoort", "osm": None, "comprimento_m": 4259, "motivo": "a recolher do OpenStreetMap"},
+    27: {"nome": "Imola", "procurar": "Imola", "osm": None, "comprimento_m": 4909, "motivo": "a recolher do OpenStreetMap"},
+    29: {"nome": "Jeddah", "procurar": "Jeddah Corniche", "osm": None, "comprimento_m": 6174, "motivo": "a recolher do OpenStreetMap"},
+    30: {"nome": "Miami", "procurar": "Miami International Autodrome", "osm": None, "comprimento_m": 5412, "motivo": "a recolher do OpenStreetMap"},
+    31: {"nome": "Las Vegas", "procurar": "Las Vegas Strip", "osm": None, "comprimento_m": 6201, "motivo": "a recolher do OpenStreetMap"},
+    32: {"nome": "Losail", "procurar": "Lusail", "osm": None, "comprimento_m": 5419, "motivo": "a recolher do OpenStreetMap"},
+    42: {"nome": "Madrid", "procurar": "Madring", "osm": None, "comprimento_m": 5474, "motivo": "a recolher do OpenStreetMap"},
     # Invertidas: o traçado da normal no sentido contrário (`com_inversas`), sem recolha.
     39: {"nome": "Silverstone (Reverse)", "inversa_de": 7, "osm": None},
     40: {"nome": "Austria (Reverse)", "inversa_de": 17, "osm": None},
