@@ -56,6 +56,17 @@
 | `problema.pergunta` | O que aconteceu? | O que aconteceu? | ¿Qué ha pasado? | What happened? |
 | `problema.enviar` | Enviar relatório | Enviar relatório | Enviar informe | Send report |
 | `problema.aviso` | Vai com os registos dos últimos minutos. Os e-mails e os nomes nas pastas do PC são apagados; não escrevas dados pessoais (nome, telefone, morada). | Vai com os registros dos últimos minutos. Os e-mails e os nomes nas pastas do PC são apagados; não escreva dados pessoais (nome, telefone, endereço). | Se envía con los registros de los últimos minutos. Los correos y los nombres que aparecen en las rutas de las carpetas del PC se borran; no escribas datos personales (nombre, teléfono, dirección). | It includes the logs from the last few minutes. Emails and names in the PC's folders are removed; don't write personal details (name, phone, address). |
+| `atualizacao.titulo` | Atualizações | Atualizações | Actualizaciones | Updates |
+| `atualizacao.porConfigurar` | Atualizações automáticas por configurar. | Atualizações automáticas ainda não configuradas. | Actualizaciones automáticas pendientes de configurar. | Automatic updates not set up yet. |
+| `atualizacao.emDia` | Tens a versão mais recente ({versao}). | Você tem a versão mais recente ({versao}). | Tienes la versión más reciente ({versao}). | You have the latest version ({versao}). |
+| `atualizacao.nova` | Há uma versão nova do LapsMate: {versao}. | Há uma versão nova do LapsMate: {versao}. | Hay una versión nueva de LapsMate: {versao}. | There's a new version of LapsMate: {versao}. |
+| `atualizacao.seguranca` | Correção de segurança: atualiza assim que puderes. | Correção de segurança: atualize assim que puder. | Corrección de seguridad: actualiza en cuanto puedas. | Security fix: update as soon as you can. |
+| `atualizacao.adiada` | Versão {versao} disponível: volto a avisar-te mais tarde. | Versão {versao} disponível: vou te avisar de novo mais tarde. | Versión {versao} disponible: te vuelvo a avisar más tarde. | Version {versao} available: I'll remind you later. |
+| `atualizacao.agora` | Atualizar agora | Atualizar agora | Actualizar ahora | Update now |
+| `atualizacao.maisTarde` | Mais tarde | Mais tarde | Más tarde | Later |
+| `atualizacao.jogo` | Há uma versão nova: aviso-te quando parares de jogar. | Há uma versão nova: vou te avisar quando você parar de jogar. | Hay una versión nueva: te aviso cuando dejes de jugar. | There's a new version: I'll let you know when you stop playing. |
+| `atualizacao.aInstalar` | A descarregar e instalar… a app reinicia sozinha em segundos. As tuas definições e voltas ficam. | Baixando e instalando… o app reinicia sozinho em segundos. Suas configurações e voltas são mantidas. | Descargando e instalando… la app se reinicia sola en unos segundos. Tus ajustes y vueltas se mantienen. | Downloading and installing… the app restarts by itself in a few seconds. Your settings and laps are kept. |
+| `atualizacao.falhou` | A atualização falhou; continuas na versão que tinhas. Tenta outra vez mais tarde. | A atualização falhou; você continua na versão que tinha. Tente de novo mais tarde. | La actualización ha fallado; sigues con la versión que tenías. Vuelve a intentarlo más tarde. | The update failed; you're still on the version you had. Try again later. |
 
 ## Modos de condução (`agent/crates/engineer/src/prefs.rs` → `label`; `agent/app/src/agent.rs` → `mode_help`)
 
