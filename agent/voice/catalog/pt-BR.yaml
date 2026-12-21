@@ -1251,7 +1251,7 @@ frases:
   - {id: programa.qualificacao, tipo: fim, texto: "Programa de hoje: volta de classificação. Sua melhor volta a menos de três décimos da volta ideal."}
   - {id: programa.simulacao, tipo: fim, texto: "Programa de hoje: simulação de corrida. Dez voltas seguidas, pelo menos oito válidas."}
   - {id: programa.pneus, tipo: fim, texto: "Programa de hoje: gestão de pneus e combustível. Cinco voltas válidas seguidas gastando menos do que as outras, sem perder mais de um segundo por volta."}
-  - {id: programa.travagem, tipo: fim, texto: "Programa de hoje: calibração da frenagem. Escolha uma curva e freie um pouco mais tarde a cada volta: cinco voltas válidas seguidas, pelo menos dez metros mais tarde no fim."}
+  - {id: programa.travagem, tipo: fim, texto: "Programa de hoje: calibração da freada. Escolha uma curva e faça primeiro três voltas válidas normais; depois freie um pouco mais tarde a cada volta: cinco voltas válidas seguidas, pelo menos dez metros mais tarde no fim."}
   - {id: programa.setup_ab, tipo: fim, texto: "Programa de hoje: teste de setup. Três voltas válidas com o seu setup; depois mude só uma coisa, por exemplo um ponto da asa dianteira, e faça mais três."}
   - {id: programa.chuva, tipo: fim, texto: "Programa de hoje: treino na chuva. Escolha uma sessão com chuva e faça cinco voltas válidas seguidas com pneus intermediários ou de chuva."}
   - {id: programa.feitos, tipo: fim, texto: "Você já fez todos os programas de treino. Hoje é treino livre."}

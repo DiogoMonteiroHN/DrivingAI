@@ -446,7 +446,7 @@
 "programa.reconhecimento": "Today's programme: track familiarisation. Three valid laps.",
 "programa.setup_ab": "Today's programme: setup test. Three valid laps on your setup; then change just one thing, for example one click of front wing, and do three more.",
 "programa.simulacao": "Today's programme: race simulation. Ten laps in a row, at least eight valid.",
-"programa.travagem": "Today's programme: braking calibration. Pick a corner and brake a little later each lap: five valid laps in a row, at least ten metres later by the end.",
+"programa.travagem": "Today's programme: braking calibration. Pick a corner and do three normal valid laps first; then brake a little later each lap: five valid laps in a row, at least ten metres later by the end.",
 "radio.check": "Radio check, have a good session.",
 "rain.avoid_kerbs": "Stay off the kerbs and the white lines.",
 "rain.brake_earlier": "In this rain, brake earlier.",

@@ -9,8 +9,8 @@
   }
  },
  "ultima_parcial": {
-  "ids": "programa.travagem,programa.setup_ab,programa.chuva",
-  "verificados": 3,
+  "ids": "programa.travagem",
+  "verificados": 1,
   "modelo_whisper": "large-v3"
  }
 }

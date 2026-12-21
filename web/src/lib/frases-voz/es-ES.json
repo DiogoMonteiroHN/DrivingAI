@@ -446,7 +446,7 @@
 "programa.reconhecimento": "Programa de hoy: reconocimiento del circuito. Tres vueltas válidas.",
 "programa.setup_ab": "Programa de hoy: prueba de reglaje. Tres vueltas válidas con tu reglaje; después cambia solo una cosa, por ejemplo un punto de alerón delantero, y haz otras tres.",
 "programa.simulacao": "Programa de hoy: simulación de carrera. Diez vueltas seguidas, al menos ocho válidas.",
-"programa.travagem": "Programa de hoy: calibración de la frenada. Elige una curva y frena un poco más tarde en cada vuelta: cinco vueltas válidas seguidas, al menos diez metros más tarde al final.",
+"programa.travagem": "Programa de hoy: calibración de la frenada. Elige una curva y haz primero tres vueltas válidas normales; después frena un poco más tarde en cada vuelta: cinco vueltas válidas seguidas, al menos diez metros más tarde al final.",
 "radio.check": "Radio funcionando, buena sesión.",
 "rain.avoid_kerbs": "Evita los pianos y las líneas pintadas.",
 "rain.brake_earlier": "Con esta lluvia, frena antes.",

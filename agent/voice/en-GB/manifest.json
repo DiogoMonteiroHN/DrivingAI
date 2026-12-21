@@ -1,6 +1,6 @@
 {
  "lingua": "en-GB",
- "custo_total_usd": 2.26591,
+ "custo_total_usd": 2.27907,
  "frases": {
   "brake.current.100": {
    "texto": "you're braking at the hundred board.",
@@ -5814,17 +5814,17 @@
    "request_id": "92e60da8-a265-49ab-87a6-8b658baf2b6f"
   },
   "programa.travagem": {
-   "texto": "Today's programme: braking calibration. Pick a corner and brake a little later each lap: five valid laps in a row, at least ten metres later by the end.",
+   "texto": "Today's programme: braking calibration. Pick a corner and do three normal valid laps first; then brake a little later each lap: five valid laps in a row, at least ten metres later by the end.",
    "tipo": "fim",
-   "hash": "1010b8fa55c233f4",
+   "hash": "a80aba99c4866ccd",
    "ficheiro": "programa.travagem.ogg",
-   "duracao_s": 10.406,
+   "duracao_s": 14.806,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
    "modo": "individual",
    "data": "2026-12-21",
-   "custo_usd": 0.00532,
-   "request_id": "5a43f7fc-de86-470a-87d2-76dd8f2ef613"
+   "custo_usd": 0.00668,
+   "request_id": "51b41519-7651-4e78-849d-1a3a265634eb"
   },
   "radio.check": {
    "texto": "Radio check, have a good session.",
