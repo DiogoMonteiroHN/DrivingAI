@@ -2303,6 +2303,20 @@ fn the_wheel_button_read_directly_works_outside_f1_only() {
             matches!(evs.last(), Some(PttEvent::TalkEnd { held_ms }) if *held_ms >= 2_800),
             "{game:?}: {evs:?}"
         );
+        // Sem pacotes do jogo (pausa): o tique do volante basta para começar a ouvir.
+        p.on_wheel_button(true, 5_000);
+        p.tick_wheel_button(5_200);
+        assert!(
+            p.take_talk_events().is_empty(),
+            "{game:?}: ainda pode ser um toque"
+        );
+        p.tick_wheel_button(5_500);
+        assert_eq!(p.take_talk_events(), vec![PttEvent::TalkStart], "{game:?}");
+        p.on_wheel_button(false, 6_000);
+        assert!(matches!(
+            p.take_talk_events().as_slice(),
+            [PttEvent::TalkEnd { .. }]
+        ));
         // Toque curto: é um "repete", não uma pergunta (sem nada dito, não há o que repetir;
         // o "repete" é o mesmo caminho do F1, testado em `a_short_tap_repeats_the_last_message`).
         p.on_wheel_button(true, 10_000);

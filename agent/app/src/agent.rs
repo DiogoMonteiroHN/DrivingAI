@@ -1252,11 +1252,15 @@ impl Agent {
         self.lock().pipe.set_talk_action(action)
     }
 
-    /// O botão do volante lido diretamente mudou (iRacing, ACC; no F1 25 o pipeline ignora).
-    pub fn on_wheel_button(&self, carregado: bool) {
+    /// O botão do volante lido diretamente mudou (`Some`) ou o tempo passou com ele
+    /// carregado (`None`). iRacing e ACC; no F1 25 o pipeline ignora.
+    pub fn on_wheel_button(&self, carregado: Option<bool>) {
         let mut s = self.lock();
         let now_ms = s.started.elapsed().as_millis() as u64;
-        s.pipe.on_wheel_button(carregado, now_ms);
+        match carregado {
+            Some(c) => s.pipe.on_wheel_button(c, now_ms),
+            None => s.pipe.tick_wheel_button(now_ms),
+        }
         self.after_packet(&mut s, Vec::new(), now_ms);
     }
 

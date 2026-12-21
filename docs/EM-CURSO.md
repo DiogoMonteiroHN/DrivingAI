@@ -30,7 +30,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 - **Da Conta A para a Conta B (21/12) — textos novos da janela da app (botão do volante no iRacing e no ACC):** em `agent/app/ui/index.html` e `app.js`, hoje só em PT-PT (o HTML é o texto por defeito). Juntar a `docs/localizacao/textos-app.md` ("Janela da app") nas 4 línguas e gerar o `textos.js`:
   - `volante.titulo` — "iRacing e ACC"
-  - `volante.ajuda` — "Nestes jogos a app lê o botão diretamente do volante (o jogo continua a recebê-lo). Carrega em "Escolher botão" e depois, em 10 segundos, num botão que não uses no jogo."
+  - `volante.ajuda` — "Nestes jogos a app lê o botão diretamente do volante (o jogo continua a recebê-lo). Carrega em "Escolher botão" e depois, em 10 segundos, carrega e larga um botão que não uses no jogo."
   - `volante.escolher` — "Escolher botão" · `volante.esquecer` — "Não usar"
   - `volante.agora` — "Carrega agora no botão do volante…"
   - `volante.escolhido` — "Botão {botao} de {nome}" · `volante.nenhum` — "Nenhum botão escolhido."

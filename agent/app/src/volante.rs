@@ -17,8 +17,10 @@ pub const ESPERA_ESCOLHA: Duration = Duration::from_secs(10);
 /// De quanto em quanto tempo se procura o volante (ligado depois de a app abrir, ou
 /// desligado e ligado outra vez).
 const PROCURAR: Duration = Duration::from_secs(5);
-/// Enquanto se escolhe, procura-se mais vezes (o piloto pode ligar o volante agora).
-const PROCURAR_A_ESCOLHER: Duration = Duration::from_secs(2);
+/// Enquanto se escolhe, procura-se mais vezes (o piloto pode ligar o volante agora); e com
+/// o botão carregado também (um volante desligado assim deixa o engenheiro calado até se
+/// dar por isso).
+const PROCURAR_DEPRESSA: Duration = Duration::from_secs(1);
 /// Espera máxima por um relatório antes de olhar outra vez para as ordens e o relógio.
 const ESPERA: Duration = Duration::from_millis(200);
 
@@ -62,8 +64,10 @@ pub struct Volante {
 }
 
 impl Volante {
-    /// `ao_mudar(carregado)` é chamado quando o botão escolhido muda.
-    pub fn arrancar(ao_mudar: impl Fn(bool) + Send + 'static) -> Self {
+    /// `ao_mudar(Some(carregado))` é chamado quando o botão escolhido muda e
+    /// `ao_mudar(None)` umas vezes por segundo enquanto está carregado (a passagem do tempo
+    /// do "segurar = falar", quando o jogo não manda pacotes).
+    pub fn arrancar(ao_mudar: impl Fn(Option<bool>) + Send + 'static) -> Self {
         let (ordens, rx) = mpsc::channel();
         thread::Builder::new()
             .name("volante".into())
@@ -102,7 +106,7 @@ struct AEscolher {
     resposta: Sender<Result<BotaoVolante, String>>,
 }
 
-fn correr(rx: &Receiver<Ordem>, ao_mudar: &dyn Fn(bool)) {
+fn correr(rx: &Receiver<Ordem>, ao_mudar: &dyn Fn(Option<bool>)) {
     let mut hid = HidButtons::new();
     let mut watcher: Option<Watcher> = None;
     let mut escolher: Option<AEscolher> = None;
@@ -126,12 +130,21 @@ fn correr(rx: &Receiver<Ordem>, ao_mudar: &dyn Fn(bool)) {
         match ordem {
             Some(Ordem::Usar(c)) => {
                 if watcher.as_ref().is_some_and(Watcher::is_down) {
-                    ao_mudar(false);
+                    ao_mudar(Some(false));
                 }
                 watcher = c.map(Watcher::new);
                 procurado = None;
             }
             Some(Ordem::Escolher(resposta)) => {
+                // Enquanto se escolhe, o botão em uso não fala com o engenheiro.
+                if let Some(w) = watcher.as_mut()
+                    && w.is_down()
+                {
+                    let k = w.choice().device.clone();
+                    if w.on_lost(&k) == Some(false) {
+                        ao_mudar(Some(false));
+                    }
+                }
                 if let Some(antiga) = escolher.take() {
                     let _ = antiga
                         .resposta
@@ -147,8 +160,9 @@ fn correr(rx: &Receiver<Ordem>, ao_mudar: &dyn Fn(bool)) {
             None => {}
         }
         // Procurar volantes: todos enquanto se escolhe; só o escolhido no resto do tempo.
-        let cada = if escolher.is_some() {
-            PROCURAR_A_ESCOLHER
+        let carregado = watcher.as_ref().is_some_and(Watcher::is_down);
+        let cada = if escolher.is_some() || carregado {
+            PROCURAR_DEPRESSA
         } else {
             PROCURAR
         };
@@ -160,7 +174,9 @@ fn correr(rx: &Receiver<Ordem>, ao_mudar: &dyn Fn(bool)) {
                 watcher.as_ref().map(|w| &w.choice().device)
             };
             for i in hid.rescan(so) {
-                tratar(&i, &mut watcher, &mut escolher, ao_mudar);
+                if tratar(&i, &mut watcher, &mut escolher, ao_mudar) {
+                    procurado = None;
+                }
             }
         }
         if let Some(e) = escolher.as_ref()
@@ -175,33 +191,50 @@ fn correr(rx: &Receiver<Ordem>, ao_mudar: &dyn Fn(bool)) {
             escolher = None;
             procurado = None;
         }
-        if let Some(i) = hid.next(ESPERA) {
-            tratar(&i, &mut watcher, &mut escolher, ao_mudar);
+        if watcher.as_ref().is_some_and(Watcher::is_down) {
+            ao_mudar(None);
+        }
+        if let Some(i) = hid.next(ESPERA)
+            && tratar(&i, &mut watcher, &mut escolher, ao_mudar)
+        {
+            // Escolha feita: volta a abrir só o volante escolhido já.
+            procurado = None;
         }
     }
 }
 
+/// Trata um relatório; `true` se acabou uma escolha.
 fn tratar(
     i: &Input,
     watcher: &mut Option<Watcher>,
     escolher: &mut Option<AEscolher>,
-    ao_mudar: &dyn Fn(bool),
-) {
+    ao_mudar: &dyn Fn(Option<bool>),
+) -> bool {
+    let mut escolhido = false;
     let mudou = match i {
         Input::Report(r) => {
-            if let Some(e) = escolher.as_mut()
-                && let Some(c) = e.learner.on_report(r)
-            {
-                let _ = e.resposta.send(Ok(c.into()));
-                *escolher = None;
+            if let Some(e) = escolher.as_mut() {
+                if let Some(c) = e.learner.on_report(r) {
+                    let _ = e.resposta.send(Ok(c.into()));
+                    *escolher = None;
+                    escolhido = true;
+                }
+                // A escolher, os botões não falam com o engenheiro (um toque no botão em uso
+                // seria um "repete"); só se larga o que estava carregado.
+                watcher
+                    .as_mut()
+                    .and_then(|w| w.on_lost(&r.device))
+                    .filter(|d| !d)
+            } else {
+                watcher.as_mut().and_then(|w| w.on_report(r))
             }
-            watcher.as_mut().and_then(|w| w.on_report(r))
         }
         Input::Lost(k) => watcher.as_mut().and_then(|w| w.on_lost(k)),
     };
     if let Some(down) = mudou {
-        ao_mudar(down);
+        ao_mudar(Some(down));
     }
+    escolhido
 }
 
 #[cfg(test)]
@@ -227,7 +260,7 @@ mod tests {
 
     #[test]
     fn without_a_wheel_choosing_says_so() {
-        let v = Volante::arrancar(|_| {});
+        let v = Volante::arrancar(|_: Option<bool>| {});
         assert!(v.usar(None).is_ok());
         let t = Instant::now();
         let r = v.escolher();

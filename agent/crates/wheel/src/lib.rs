@@ -8,9 +8,9 @@
 //! relatório: aqui só chega a lista de botões carregados (página HID 0x09, "Button", com o
 //! número do botão).
 //!
-//! O piloto escolhe o botão carregando-o (ver [`Learner`]): fica guardado o volante
-//! (fabricante e modelo, [`DeviceKey`]) e o número do botão. Um botão que já estava carregado
-//! quando se começou a escolher não conta (ex.: uma patilha presa).
+//! O piloto escolhe o botão carregando-o e largando-o (ver [`Learner`]): fica guardado o
+//! volante (fabricante e modelo, [`DeviceKey`]) e o número do botão. Um botão preso (que
+//! nunca larga) não conta.
 //!
 //! ⚠️ Escrito sem um volante: a confirmar no PC do Diogo que o Windows deixa abrir o volante a
 //! uma app sem pacote (desktop) e que os relatórios chegam com o jogo em primeiro plano.
@@ -79,8 +79,10 @@ pub struct Choice {
     pub button: u16,
 }
 
-/// Escolher o botão: o primeiro botão que passa a carregado num volante. O primeiro
-/// relatório de cada volante só marca o que já estava carregado (não conta).
+/// Escolher o botão: o primeiro botão que o piloto carrega **e larga** num volante. Não
+/// depende de um relatório "antes" (um volante já aberto só volta a mandar relatório quando
+/// um botão muda): um botão preso (ex.: uma patilha encravada) nunca larga, por isso nunca
+/// é escolhido.
 #[derive(Debug, Default)]
 pub struct Learner {
     seen: HashMap<DeviceKey, BTreeSet<u16>>,
@@ -92,14 +94,10 @@ impl Learner {
     }
 
     pub fn on_report(&mut self, r: &Report) -> Option<Choice> {
-        let Some(before) = self.seen.get_mut(&r.device) else {
-            self.seen.insert(r.device.clone(), r.pressed.clone());
-            return None;
-        };
-        let new = r.pressed.difference(before).next().copied();
-        // Um botão largado volta a poder ser escolhido.
+        let before = self.seen.entry(r.device.clone()).or_default();
+        let released = before.difference(&r.pressed).next().copied();
         *before = r.pressed.clone();
-        new.map(|button| Choice {
+        released.map(|button| Choice {
             device: r.device.clone(),
             name: r.name.clone(),
             button,
@@ -230,23 +228,23 @@ mod tests {
     }
 
     #[test]
-    fn learns_the_first_newly_pressed_button() {
+    fn learns_the_first_button_pressed_and_released() {
         let mut l = Learner::new();
-        // Primeiro relatório: o botão 7 já estava carregado (ex.: patilha presa) não conta.
-        assert_eq!(l.on_report(&rep(1, &[7])), None);
-        assert_eq!(l.on_report(&rep(1, &[7])), None);
-        // Outro volante: o seu primeiro relatório também só marca.
+        // Um volante já aberto: o primeiro relatório que chega é a própria carga.
+        assert_eq!(l.on_report(&rep(1, &[12])), None);
+        // Outro volante com um botão preso: nunca larga, nunca conta.
         assert_eq!(l.on_report(&rep(2, &[3])), None);
-        let c = l.on_report(&rep(1, &[7, 12])).expect("botão 12 novo");
+        assert_eq!(l.on_report(&rep(2, &[3])), None);
+        let c = l.on_report(&rep(1, &[])).expect("botão 12 largado");
         assert_eq!((c.device, c.button), (key(1), 12));
     }
 
     #[test]
-    fn a_held_button_counts_after_being_released() {
+    fn a_stuck_button_does_not_hide_the_one_pressed() {
         let mut l = Learner::new();
-        l.on_report(&rep(1, &[4]));
-        assert_eq!(l.on_report(&rep(1, &[])), None);
-        assert_eq!(l.on_report(&rep(1, &[4])).map(|c| c.button), Some(4));
+        l.on_report(&rep(1, &[7]));
+        assert_eq!(l.on_report(&rep(1, &[4, 7])), None);
+        assert_eq!(l.on_report(&rep(1, &[7])).map(|c| c.button), Some(4));
     }
 
     #[test]

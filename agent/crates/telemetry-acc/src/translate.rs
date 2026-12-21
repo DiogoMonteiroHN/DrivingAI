@@ -141,8 +141,12 @@ pub struct Translator {
     /// volta passou pelas boxes (uma volta de saída inválida não é uma volta apagada).
     damage: Option<f32>,
     damage_frame: Option<u32>,
-    penalty: i32,
+    /// Penalização vista na última amostra (`None`: ainda nenhuma amostra nesta sessão).
+    penalty: Option<i32>,
     pit_this_lap: bool,
+    /// O jogo apagou a volta em curso: conta só quando a volta fecha sem ter passado pelas
+    /// boxes (a volta de entrada pode ficar inválida antes de o carro entrar no pit lane).
+    deleted_pending: bool,
 }
 
 impl Translator {
@@ -221,8 +225,9 @@ impl Translator {
         }
         // O dano também desce (reparação nas boxes): passa a ser o novo ponto de partida.
         self.damage = Some(damage);
-        if g.penalty != self.penalty {
-            self.penalty = g.penalty;
+        // A penalização que já existia na primeira amostra da sessão não conta.
+        let before = self.penalty.replace(g.penalty);
+        if before.is_some_and(|b| b != g.penalty) {
             let tipo = penalty_kind(g.penalty).map(|k| match k {
                 PenaltyKind::DriveThrough => F1_DRIVE_THROUGH,
                 PenaltyKind::StopAndGo => F1_STOP_GO,
@@ -380,6 +385,10 @@ impl Translator {
             self.lap_out = self.lap_number(lap);
             self.lap = Some(lap);
             self.lap_changed_frame = self.frames;
+            // A volta anterior apagada pelo jogo conta agora, se não passou pelas boxes.
+            if std::mem::take(&mut self.deleted_pending) && !self.pit_this_lap && !back {
+                self.penalty(&mut out, F1_LAP_INVALIDATED, F1_INFR_CORNER_CUTTING);
+            }
             self.lap_wrap_pending = true;
             self.lap_invalid = back;
             self.pit_this_lap = g.in_pit_lane;
@@ -408,9 +417,10 @@ impl Translator {
         // (a confirmar no jogo): só conta meio segundo depois da meta.
         if !g.valid_lap && self.frames.wrapping_sub(self.lap_changed_frame) > 30 {
             // O jogo apagou a volta (limites da pista): para a licença é uma volta apagada e
-            // uma saída de pista, como no F1. Uma volta que passou pelas boxes não conta.
-            if !self.lap_invalid && !self.pit_this_lap {
-                self.penalty(&mut out, F1_LAP_INVALIDATED, F1_INFR_CORNER_CUTTING);
+            // uma saída de pista, como no F1, contada quando a volta fecha (uma volta que
+            // passou pelas boxes não conta).
+            if !self.lap_invalid {
+                self.deleted_pending = true;
             }
             self.lap_invalid = true;
         }

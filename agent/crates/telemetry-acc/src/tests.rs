@@ -847,3 +847,31 @@ fn an_out_lap_and_old_damage_do_not_count() {
     let r = c.resumo();
     assert_eq!((r.contactos, r.voltas_apagadas, r.saidas_pista), (0, 0, 0));
 }
+
+/// A volta de entrada nas boxes que o jogo apaga antes de o carro entrar no pit lane não é
+/// uma volta apagada; nem uma penalização que já existia quando a app abriu.
+#[test]
+fn an_in_lap_and_an_old_penalty_do_not_count() {
+    use drivingai_pipeline::ContagemLicenca;
+
+    let mut pg = Pages::new();
+    pg.g_i32(G_PENALTY, 1);
+    let mut src = AccSource::new();
+    let mut c = ContagemLicenca::new();
+    for lap in 0..2 {
+        for i in 0..3000 {
+            pg.g_i32(G_COMPLETED_LAPS, lap);
+            pg.g_f32(G_NORMALIZED_POS, i as f32 / 3000.0);
+            pg.g_i32(G_IS_VALID_LAP, i32::from(!(lap == 0 && i > 2500)));
+            pg.g_i32(G_IS_IN_PIT_LANE, i32::from(lap == 0 && i > 2700));
+            for p in pg.poll(&mut src) {
+                c.on_packet(&p);
+            }
+        }
+    }
+    let r = c.resumo();
+    assert_eq!(
+        (r.voltas_apagadas, r.saidas_pista, r.penalizacoes),
+        (0, 0, 0)
+    );
+}

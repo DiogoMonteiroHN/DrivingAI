@@ -119,6 +119,7 @@ pub struct Translator {
     finished: bool,
     /// Licença: incidentes do piloto vistos nesta sessão e as bandeiras dele já contadas.
     incidents_seen: Option<i32>,
+    flags_seen: bool,
     black: bool,
     disqualified: bool,
 }
@@ -199,7 +200,8 @@ impl Translator {
     }
 
     /// Licença: incidentes novos do piloto e as bandeiras preta e de desclassificação dele.
-    /// Os incidentes de antes da app abrir (primeira leitura da sessão) não contam.
+    /// Os incidentes e as bandeiras de antes da app abrir (primeira leitura da sessão) não
+    /// contam.
     fn licence(&mut self, out: &mut Vec<Packet>, time_s: f32, incidents: Option<i32>, flags: u32) {
         if let Some(n) = incidents {
             if let Some(before) = self.incidents_seen
@@ -221,15 +223,19 @@ impl Translator {
             }
             self.incidents_seen = Some(n);
         }
+        // As bandeiras que já estavam na primeira leitura da sessão também não contam.
         let black = flags & FLAG_BLACK != 0;
-        if black && !self.black {
-            self.penalty(out, time_s, F1_DRIVE_THROUGH, F1_INFR_NONE);
-        }
-        self.black = black;
         let dq = flags & FLAG_DISQUALIFY != 0;
-        if dq && !self.disqualified {
-            self.penalty(out, time_s, F1_DISQUALIFIED, F1_INFR_NONE);
+        if self.flags_seen {
+            if black && !self.black {
+                self.penalty(out, time_s, F1_DRIVE_THROUGH, F1_INFR_NONE);
+            }
+            if dq && !self.disqualified {
+                self.penalty(out, time_s, F1_DISQUALIFIED, F1_INFR_NONE);
+            }
         }
+        self.flags_seen = true;
+        self.black = black;
         self.disqualified = dq;
     }
 

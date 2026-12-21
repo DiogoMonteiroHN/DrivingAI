@@ -460,6 +460,17 @@ impl Pipeline {
         }
     }
 
+    /// Passagem do tempo para o botão do volante sem pacotes do jogo (menu, pausa): o
+    /// "segurar = falar" não pode esperar pelo próximo pacote. Chamar umas vezes por segundo.
+    pub fn tick_wheel_button(&mut self, now_ms: u64) {
+        if self.source.game == Game::F1_25 {
+            return;
+        }
+        if let Some(ev) = self.ptt.tick(now_ms) {
+            self.on_talk(ev, now_ms);
+        }
+    }
+
     /// Modo escolhido pelo piloto (`Some`) ou automático pela sessão do jogo (`None`).
     pub fn set_driving_mode(&mut self, mode: Option<DrivingMode>) {
         match mode {

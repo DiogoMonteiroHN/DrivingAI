@@ -21,6 +21,9 @@ use crate::{
     DEVICE_USAGES, DeviceKey, Input, Report, USAGE_PAGE_BUTTON, USAGE_PAGE_GENERIC_DESKTOP,
 };
 
+/// O que o Windows manda de cada coleção aberta: (id do aparelho, botões carregados).
+type Raw = (HSTRING, BTreeSet<u16>);
+
 struct Open {
     id: HSTRING,
     key: DeviceKey,
@@ -36,11 +39,15 @@ impl Open {
     }
 }
 
-/// Os volantes abertos e o canal dos relatórios.
+/// Os volantes abertos e o canal dos relatórios. Um volante (o mesmo fabricante e modelo)
+/// pode ter várias coleções abertas (ex.: caixas de botões com vários "joysticks"): o
+/// relatório que sai junta os botões carregados em todas.
 pub struct HidButtons {
     open: Vec<Open>,
-    tx: Sender<Input>,
-    rx: Receiver<Input>,
+    /// Botões carregados em cada coleção aberta (pelo id do aparelho).
+    pressed: Vec<(HSTRING, BTreeSet<u16>)>,
+    tx: Sender<Raw>,
+    rx: Receiver<Raw>,
 }
 
 impl Default for HidButtons {
@@ -62,6 +69,7 @@ impl HidButtons {
         let (tx, rx) = mpsc::channel();
         Self {
             open: Vec::new(),
+            pressed: Vec::new(),
             tx,
             rx,
         }
@@ -87,9 +95,18 @@ impl HidButtons {
         self.open = keep;
         for o in gone {
             let key = o.key.clone();
+            self.pressed.retain(|(id, _)| *id != o.id);
             o.close();
-            if !self.open.iter().any(|x| x.key == key) && !out.contains(&Input::Lost(key.clone())) {
-                out.push(Input::Lost(key));
+            let input = if self.open.iter().any(|x| x.key == key) {
+                // Ainda há outra coleção deste volante: os botões que ficam.
+                self.report(&key)
+            } else {
+                Some(Input::Lost(key))
+            };
+            if let Some(i) = input
+                && !out.contains(&i)
+            {
+                out.push(i);
             }
         }
         for (id, name) in found {
@@ -109,7 +126,31 @@ impl HidButtons {
 
     /// Espera até `timeout` pelo próximo relatório.
     pub fn next(&mut self, timeout: Duration) -> Option<Input> {
-        self.rx.recv_timeout(timeout).ok()
+        let (id, botoes) = self.rx.recv_timeout(timeout).ok()?;
+        // De uma coleção que já se fechou: não conta.
+        let key = self.open.iter().find(|o| o.id == id)?.key.clone();
+        match self.pressed.iter_mut().find(|(i, _)| *i == id) {
+            Some((_, b)) => *b = botoes,
+            None => self.pressed.push((id, botoes)),
+        }
+        self.report(&key)
+    }
+
+    /// Os botões carregados em todas as coleções abertas deste volante.
+    fn report(&self, key: &DeviceKey) -> Option<Input> {
+        let first = self.open.iter().find(|o| o.key == *key)?;
+        let pressed = self
+            .open
+            .iter()
+            .filter(|o| o.key == *key)
+            .filter_map(|o| self.pressed.iter().find(|(id, _)| *id == o.id))
+            .flat_map(|(_, b)| b.iter().copied())
+            .collect();
+        Some(Input::Report(Report {
+            device: key.clone(),
+            name: first.name.clone(),
+            pressed,
+        }))
     }
 
     /// Fecha todos os volantes (deixa de os ler) e esquece os relatórios por ler.
@@ -117,6 +158,7 @@ impl HidButtons {
         for o in self.open.drain(..) {
             o.close();
         }
+        self.pressed.clear();
         while self.rx.try_recv().is_ok() {}
     }
 }
@@ -159,7 +201,7 @@ fn find(only: Option<&DeviceKey>) -> Vec<(HSTRING, String)> {
 
 /// Abre um volante só para leitura e liga os relatórios ao canal. `None` se o Windows não o
 /// deixar abrir.
-fn open(id: &HSTRING, name: String, tx: &Sender<Input>) -> Option<Open> {
+fn open(id: &HSTRING, name: String, tx: &Sender<Raw>) -> Option<Open> {
     let dev = HidDevice::FromIdAsync(id, FileAccessMode::Read)
         .and_then(|a| a.join())
         .ok()?;
@@ -168,9 +210,11 @@ fn open(id: &HSTRING, name: String, tx: &Sender<Input>) -> Option<Open> {
         return None;
     };
     let key = DeviceKey::from_ids(v, p);
-    let (k, n, tx) = (key.clone(), name.clone(), tx.clone());
+    let (id2, tx) = (id.clone(), tx.clone());
     // Os volantes mandam relatórios centenas de vezes por segundo (eixos): só se manda
-    // quando os botões mudam.
+    // quando os botões mudam. Envia-se com o lock na mão: se o Windows chamar em duas
+    // threads, a ordem do canal é a mesma da comparação (um "largado" nunca passa à frente
+    // do "carregado" que o precedeu).
     let last: Arc<Mutex<Option<BTreeSet<u16>>>> = Arc::new(Mutex::new(None));
     let handler =
         TypedEventHandler::<HidDevice, HidInputReportReceivedEventArgs>::new(move |_, args| {
@@ -189,11 +233,7 @@ fn open(id: &HSTRING, name: String, tx: &Sender<Input>) -> Option<Open> {
             };
             if last.as_ref() != Some(&pressed) {
                 *last = Some(pressed.clone());
-                let _ = tx.send(Input::Report(Report {
-                    device: k.clone(),
-                    name: n.clone(),
-                    pressed,
-                }));
+                let _ = tx.send((id2.clone(), pressed));
             }
             Ok(())
         });

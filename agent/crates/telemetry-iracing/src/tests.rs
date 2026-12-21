@@ -555,7 +555,8 @@ fn licence_counts_incidents_and_the_drivers_flags() {
     let mut evs = Vec::new();
     // (tempo da sessão em s, incidentes, bandeiras do piloto)
     let passos: &[(f32, i32, i32)] = &[
-        (10.0, 3, 0),
+        (10.0, 3, 0x0001_0000), // bandeira preta de antes de a app abrir: não conta
+        (15.0, 3, 0),
         (20.0, 4, 0),            // 1x fora de pista: saída
         (20.5, 6, 0),            // 2x logo a seguir (o mesmo despiste): a mesma saída
         (60.0, 10, 0),           // 4x: contacto
