@@ -653,8 +653,8 @@
         }
       },
       "nota": "Cuentan tus últimas 100 sesiones con vueltas enviadas por la app (un programa hecho en una sesión más antigua vuelve a quedar pendiente). Solo cuentan las vueltas válidas, con el tiempo oficial del juego y medidas enteras: las vueltas de entrada y salida de boxes no cuentan. La vuelta ideal es la de la tabla de microsectores de la sesión. Los programas \"en preparación\" todavía no se pueden comprobar con los datos de las sesiones. La frenada, el reglaje A/B y la lluvia solo se pueden verificar cuando la app envía los puntos de frenada, el reglaje o el consumo de cada vuelta (el consumo, hoy, solo en F1 25).",
-      "pontosDados": "Te ha dado {n} puntos de licencia.",
-      "notaPontos": "Cada programa da {n} puntos de licencia una sola vez: repetirlo no da más. Los puntos se suman cuando la app envía el final de una sesión (normalmente, la misma en la que lo hiciste) y se quedan, aunque el programa vuelva a quedar pendiente."
+      "pontosDados": "Has ganado {n} puntos de licencia con este programa.",
+      "notaPontos": "Cada programa da {n} puntos de licencia una sola vez: repetirlo no da más. Los puntos se suman cuando la app envía el final de una sesión (normalmente, la misma en la que lo hiciste) y se quedan en el historial de la licencia, aunque el programa vuelva a quedar pendiente."
     },
     "aceitarTermos": {
       "titulo": "Condiciones y privacidad",

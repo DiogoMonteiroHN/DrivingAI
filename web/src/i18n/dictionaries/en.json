@@ -653,8 +653,8 @@
         }
       },
       "nota": "Based on your last 100 sessions with laps sent by the app (a programme done in an older session goes back to not done). Only valid, fully measured laps with the game's official time count; in and out laps don't. The ideal lap comes from the session's mini-sector grid. \"In the works\" programmes can't be checked from session data yet. Braking, the setup A/B test and the wet track can only be checked when the app sends the braking points, setup or consumption of each lap (consumption, for now, only in F1 25).",
-      "pontosDados": "Gave you {n} licence points.",
-      "notaPontos": "Each programme gives {n} licence points, once only: doing it again gives no more. The points are added when the app sends the end of a session (usually the one where you did it) and stay, even if the programme goes back to not done."
+      "pontosDados": "You earned {n} licence points with this programme.",
+      "notaPontos": "Each programme gives {n} licence points, once only: doing it again gives no more. The points are added when the app sends the end of a session (usually the one where you did it) and stay in your licence history, even if the programme goes back to not done."
     },
     "aceitarTermos": {
       "titulo": "Terms and Privacy",

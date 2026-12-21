@@ -124,7 +124,11 @@ begin
   assert (select pontos from public.licenses where user_id = u) = 9, 'menos resumos';
   perform public.gravar_licenca(u, 6, 'kart', 12, null, 0, 4);
   assert (select (pontos, programas_ate) = (12, 4) from public.licenses where user_id = u), 'mais recente';
-  -- A chamada de 6 argumentos (função ainda por atualizar) continua a funcionar.
+  -- A chamada de 6 argumentos (função antiga) continua a atualizar e não mexe em programas_ate.
+  perform public.gravar_licenca(u, 7, 'kart', 15, null, 0);
+  assert (select (pontos, programas_ate) = (15, 4) from public.licenses where user_id = u), 'antiga não congela';
+  perform public.gravar_licenca(u, 6, 'kart', 1, null, 0);
+  assert (select pontos from public.licenses where user_id = u) = 15, 'antiga mais velha';
   perform public.gravar_licenca(q, 1, 'kart', 3, null, 0);
   assert (select programas_ate from public.licenses where user_id = q) = 0, 'seis argumentos';
 end $$;

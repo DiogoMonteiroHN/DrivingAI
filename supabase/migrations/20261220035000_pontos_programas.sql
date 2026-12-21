@@ -128,12 +128,14 @@ $$;
 
 -- 4. A licença guardada lembra-se de quantos programas já contou: um cálculo com menos resumos
 -- OU menos programas do que o guardado não o substitui (dois pedidos cruzados nunca tiram
--- pontos que já lá estão; o seguinte recálculo junta tudo).
+-- pontos que já lá estão; o seguinte recálculo junta tudo). Sem p_programas (a função
+-- resumo-sessao antiga, com 6 argumentos) só se compara os resumos e programas_ate fica: a
+-- licença nunca fica parada se a função voltar à versão anterior.
 alter table public.licenses add column programas_ate int not null default 0;
 
 drop function public.gravar_licenca(uuid, bigint, text, int, int, int);
 create function public.gravar_licenca(
-  p_user uuid, p_ate bigint, p_nivel text, p_pontos int, p_seguranca int, p_corridas int, p_programas int default 0
+  p_user uuid, p_ate bigint, p_nivel text, p_pontos int, p_seguranca int, p_corridas int, p_programas int default null
 )
 returns void
 language sql security definer set search_path = '' as $$
@@ -142,9 +144,10 @@ language sql security definer set search_path = '' as $$
           greatest(coalesce(p_programas, 0), 0), now())
   on conflict (user_id) do update set nivel = excluded.nivel, pontos = excluded.pontos,
     seguranca = excluded.seguranca, corridas_limpas = excluded.corridas_limpas,
-    resumo_ate = excluded.resumo_ate, programas_ate = excluded.programas_ate, atualizado_em = now()
+    resumo_ate = excluded.resumo_ate,
+    programas_ate = coalesce(p_programas, public.licenses.programas_ate), atualizado_em = now()
   where public.licenses.resumo_ate <= excluded.resumo_ate
-    and public.licenses.programas_ate <= excluded.programas_ate
+    and (p_programas is null or public.licenses.programas_ate <= p_programas)
 $$;
 revoke execute on function public.gravar_licenca(uuid, bigint, text, int, int, int, int) from public, anon, authenticated;
 grant execute on function public.gravar_licenca(uuid, bigint, text, int, int, int, int) to service_role;
