@@ -5,8 +5,8 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
 import { grelhaMicrosetores } from "@/lib/microsetores";
 import { rotuloPista } from "@/lib/pistas";
-import { AVALIADOS, type Detalhe, type Estado, estadoProgramas, proximoPrograma } from "@/lib/programas";
-import { programasDaBase, sessoesParaProgramas } from "@/lib/programas-dados";
+import { AVALIADOS, type Detalhe, type Estado, estadoProgramas, PONTOS_PROGRAMA, proximoPrograma } from "@/lib/programas";
+import { programasDaBase, pontosDosProgramas, sessoesParaProgramas } from "@/lib/programas-dados";
 import { segundosSemSinal } from "@/lib/tempos";
 import { Cartao } from "../../_painel/blocos";
 
@@ -21,9 +21,13 @@ export default async function Treino({ params }: PageProps<"/[lang]/conta/treino
   const t = d.conta.treino;
   const sep = SEP_DECIMAL[lang];
   const conta = await exigirConta(lang, `/${lang}/conta/treino`);
-  const [sessoes, daBase] = conta
-    ? await Promise.all([sessoesParaProgramas(conta.supabase, conta.user.id), programasDaBase(conta.supabase)])
-    : [null, []];
+  const [sessoes, daBase, pontos] = conta
+    ? await Promise.all([
+      sessoesParaProgramas(conta.supabase, conta.user.id),
+      programasDaBase(conta.supabase),
+      pontosDosProgramas(conta.supabase),
+    ])
+    : [null, [], new Map<string, number>()];
   const estados: Estado[] | null = sessoes ? estadoProgramas(sessoes, grelhaMicrosetores, daBase) : null;
   const itens = d.biblioteca.nomesValores as Record<string, string>;
   const proximo = estados ? proximoPrograma(estados, AVALIADOS) : null;
@@ -99,6 +103,9 @@ export default async function Treino({ params }: PageProps<"/[lang]/conta/treino
                         )}
                       </p>
                     )}
+                    {pontos.has(e.id) && (
+                      <p className="font-semibold text-verde">{t.pontosDados.replace("{n}", String(pontos.get(e.id)))}</p>
+                    )}
                   </Cartao>
                 </li>
               );
@@ -106,6 +113,7 @@ export default async function Treino({ params }: PageProps<"/[lang]/conta/treino
           </ul>
         </>
       )}
+      <p className="text-sm text-texto-3">{t.notaPontos.replace("{n}", String(PONTOS_PROGRAMA))}</p>
       <p className="text-sm text-texto-3">{t.nota}</p>
     </div>
   );

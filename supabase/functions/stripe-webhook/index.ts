@@ -2,7 +2,8 @@
 // Sem JWT (verify_jwt desligado): a autenticação é a assinatura do Stripe.
 // Ambiente (segredos da função, nunca no código): STRIPE_SECRET_KEY (só sk_test_/rk_test_),
 // STRIPE_WEBHOOK_SECRET (whsec_...), STRIPE_PRECO_PRO_MENSAL / _PRO_ANUAL / _EQUIPA_MENSAL /
-// _EQUIPA_ANUAL (price_...). O Supabase põe SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY.
+// _EQUIPA_ANUAL e STRIPE_PRECO_LUGAR_MENSAL / _LUGAR_ANUAL (lugar extra do Equipa, 4.4)
+// (price_...). O Supabase põe SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { chaveTeste, formulario, lerPrecos, segredoWebhook } from "../_shared/stripe.ts";
@@ -56,7 +57,7 @@ Deno.serve(async (req) => {
       const { data, error } = await admin.rpc("aplicar_subscricao_stripe", {
         p_evento: a.evento, p_tipo: a.tipo, p_user: a.userId, p_customer: a.cliente, p_sub: a.subscricao,
         p_estado: a.estado, p_plano: a.plano, p_periodo: a.periodo, p_renova_em: a.renovaEm,
-        p_cancelar_no_fim: a.cancelarNoFim, p_lido_em: a.lidoEm,
+        p_cancelar_no_fim: a.cancelarNoFim, p_lido_em: a.lidoEm, p_lugares: a.lugares,
       });
       if (error) throw new Error(error.code ?? "rpc");
       return data;

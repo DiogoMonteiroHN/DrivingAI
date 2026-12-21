@@ -108,7 +108,14 @@
       "nota": "Un PC desvinculado deja de poder enviar datos en, como mucho, una hora.",
       "verPcs": "Ver mis PC",
       "desligarEste": "Desvincular el PC vinculado el {data}",
-      "erroLista": "No se han podido mostrar tus PC. Inténtalo de nuevo."
+      "erroLista": "No se han podido mostrar tus PC. Inténtalo de nuevo.",
+      "app": {
+        "titulo": "La app LapsMate para Windows",
+        "descarregar": "Descargar",
+        "versao": "Versión {versao}, para Windows 11.",
+        "emPreparacao": "En preparación: la primera versión aún no se ha publicado.",
+        "nota": "Después de instalarla, abre la app y vincúlala a tu cuenta con el código que muestra."
+      }
     },
     "sessoes": {
       "titulo": "Mis sesiones",
@@ -363,6 +370,24 @@
         "fechou": "Vuelta cerrada.",
         "ver": "Ver en la biblioteca",
         "volta": "Vuelta {n}"
+      },
+      "recomendado": {
+        "titulo": "Reglaje de la biblioteca recomendado",
+        "texto": "El ingeniero busca en la biblioteca reglajes de otros pilotos para este circuito, coche y condición (y para clasificación o carrera, si la sesión lo indica). Pone primero los de pilotos de tu nivel y los hechos con la pista a una temperatura parecida.",
+        "recomendado": "Recomendado",
+        "alternativa": "Alternativa",
+        "porque": "Por qué:",
+        "motivoBase": "mismo circuito, coche y condición",
+        "motivoNivel": "piloto de tu nivel ({nivel})",
+        "motivoTemperatura": "pista a {t} °C, cerca de la tuya",
+        "motivoAvaliacao": "nota media {media} de {n} pilotos",
+        "motivoAvaliacao1": "nota {media} de 1 piloto",
+        "vazio": "Todavía no hay reglajes de otros pilotos en la biblioteca para este circuito, coche y condición.",
+        "semCondicao": "Esta sesión no tiene la condición de la pista (seco o lluvia), así que el ingeniero no recomienda ningún reglaje de la biblioteca.",
+        "verBiblioteca": "Ver la biblioteca de reglajes",
+        "nota": "Los tiempos y las temperaturas vienen de la app de cada piloto y todavía no están verificados. Prueba el reglaje en unos libres antes de usarlo en carrera.",
+        "motivoTemperaturaPiloto": "pista a {t} °C (indicada por el piloto), cerca de la tuya",
+        "porVerificar": "Todavía no comprobado con las reglas del juego."
       }
     },
     "nav": {
@@ -652,7 +677,9 @@
           "aprende": "Cómo te adaptas a poco agarre."
         }
       },
-      "nota": "Cuentan tus últimas 100 sesiones con vueltas enviadas por la app (un programa hecho en una sesión más antigua vuelve a quedar pendiente). Solo cuentan las vueltas válidas, con el tiempo oficial del juego y medidas enteras: las vueltas de entrada y salida de boxes no cuentan. La vuelta ideal es la de la tabla de microsectores de la sesión. Los programas \"en preparación\" todavía no se pueden comprobar con los datos de las sesiones. La frenada, el reglaje A/B y la lluvia solo se pueden verificar cuando la app envía los puntos de frenada, el reglaje o el consumo de cada vuelta (el consumo, hoy, solo en F1 25)."
+      "nota": "Cuentan tus últimas 100 sesiones con vueltas enviadas por la app (un programa hecho en una sesión más antigua vuelve a quedar pendiente). Solo cuentan las vueltas válidas, con el tiempo oficial del juego y medidas enteras: las vueltas de entrada y salida de boxes no cuentan. La vuelta ideal es la de la tabla de microsectores de la sesión. Los programas \"en preparación\" todavía no se pueden comprobar con los datos de las sesiones. La frenada, el reglaje A/B y la lluvia solo se pueden verificar cuando la app envía los puntos de frenada, el reglaje o el consumo de cada vuelta (el consumo, hoy, solo en F1 25).",
+      "pontosDados": "Has ganado {n} puntos de licencia con este programa.",
+      "notaPontos": "Cada programa da {n} puntos de licencia una sola vez: repetirlo no da más. Los puntos se suman cuando la app envía el final de una sesión (normalmente, la misma en la que lo hiciste) y se quedan en el historial de la licencia, aunque el programa vuelva a quedar pendiente."
     },
     "aceitarTermos": {
       "titulo": "Condiciones y privacidad",
@@ -1057,7 +1084,10 @@
         "convite": "Invitación creada: copia el enlace y envíaselo a un compañero.",
         "removido": "Miembro eliminado.",
         "apagada": "Equipo eliminado.",
-        "saiu": "Has salido del equipo."
+        "saiu": "Has salido del equipo.",
+        "lugares": "Solicitud hecha en Stripe. Las plazas se actualizan aquí en cuanto Stripe lo confirme (normalmente en segundos): recarga la página.",
+        "lugaresPendente": "El pago de las plazas nuevas está pendiente de confirmación (por ejemplo, el banco pidió autorización). Complétalo en las facturas, en «Gestionar suscripción», en Mi plan. Las plazas solo cuentan una vez pagadas; si no pagas en 23 horas, las plazas no cambian.",
+        "lugaresIgual": "Ya tienes ese número de plazas: no ha cambiado nada."
       },
       "erros": {
         "plano": "Para crear un equipo e invitar a compañeros necesitas el plan Equipo activo.",
@@ -1070,10 +1100,21 @@
         "nome": "El nombre debe tener entre 1 y 60 caracteres.",
         "confirmar": "Marca la confirmación para eliminar el equipo.",
         "falhou": "No se ha podido hacer. Inténtalo más tarde.",
-        "planoDono": "El plan Equipo del propietario no está activo: de momento no se puede entrar en este equipo."
+        "planoDono": "El plan Equipo del propietario no está activo: de momento no se puede entrar en este equipo.",
+        "lugaresMembros": "No puedes quedarte con menos plazas que los miembros que tiene ahora el equipo (tú incluido). Quita miembros primero.",
+        "lugaresPagamento": "El último pago del plan falló: actualiza la tarjeta en «Gestionar suscripción», en Mi plan, antes de cambiar las plazas.",
+        "lugaresPendente": "Hay un pago de plazas pendiente. Complétalo (o espera a que caduque) antes de pedir otro cambio.",
+        "lugaresCartao": "La tarjeta fue rechazada: no ha cambiado nada. Actualízala en «Gestionar suscripción», en Mi plan.",
+        "lugaresPreparacao": "Las plazas extra aún están en preparación. Inténtalo más tarde.",
+        "lugaresPreco": "El precio de las plazas ha cambiado mientras tanto: no se ha cobrado nada. Confirma el nuevo precio y vuelve a intentarlo.",
+        "lugaresSubscricao": "No hemos podido cambiar las plazas de esta suscripción. Escríbenos por el contacto del sitio.",
+        "lugaresMuitos": "Demasiadas solicitudes. Inténtalo dentro de una hora.",
+        "lugaresConfirmar": "Marca la confirmación para cambiar las plazas.",
+        "lugaresEmCurso": "Ya hay una solicitud de plazas en curso. Espera un minuto y recarga la página.",
+        "lugaresEmTeste": "Durante el periodo de prueba no puedes añadir plazas. Podrás hacerlo cuando el plan empiece a pagarse."
       },
       "criar": "Crear un equipo",
-      "criarTexto": "Con el plan Equipo creas un equipo con 3 plazas: tú y dos pilotos más. Mientras tu plan esté activo, los compañeros en las plazas del equipo tienen lo mismo que el Pro.",
+      "criarTexto": "Con el plan Equipo creas un equipo con 3 plazas: tú y dos pilotos más. Mientras tu plan esté activo, los compañeros en las plazas del equipo tienen lo mismo que el Pro. Después puedes comprar plazas extra.",
       "nome": "Nombre del equipo",
       "criarBotao": "Crear equipo",
       "planoInativo": "El plan Equipo no está activo: los compañeros no tienen las funciones de pago y no puedes crear invitaciones.",
@@ -1103,7 +1144,28 @@
         "voltar": "Ir al panel",
         "planoInativo": "El plan Equipo del propietario no está activo: de momento no se puede entrar en este equipo."
       },
-      "semPlano": "Para crear un equipo necesitas el plan Equipo: suscríbete en Mi plan."
+      "semPlano": "Para crear un equipo necesitas el plan Equipo: suscríbete en Mi plan.",
+      "lugaresExtra": {
+        "titulo": "Plazas",
+        "total": "Tienes {total} plazas: {incluidos} incluidas en el plan y {extra} extra.",
+        "emPreparacao": "Las plazas extra aún están en preparación.",
+        "preco": "Cada plaza extra: {preco} al {periodo}",
+        "periodos": {
+          "mensal": "mes",
+          "anual": "año"
+        },
+        "impostos": {
+          "inclusive": " (IVA incluido).",
+          "exclusive": " (más IVA, si corresponde).",
+          "nd": "."
+        },
+        "aumentar": "Aumentar: pagas ya, con la tarjeta del plan, la parte proporcional hasta la próxima renovación. Las plazas nuevas cuentan en cuanto se apruebe el pago.",
+        "reduzir": "Reducir: tiene efecto inmediato, sin crédito ni reembolso de lo que ya pagaste.",
+        "minimo": "Mínimo: los miembros que tiene ahora el equipo (tú incluido); para reducir más, quita miembros primero. Máximo: {max} plazas.",
+        "campo": "Plazas en total ({min} a {max})",
+        "confirmo": "Confirmo: cada plaza de más cuesta {preco} por periodo; se cobran ya, con la tarjeta del plan, solo los días que faltan hasta la renovación (nunca más de {preco} por plaza). Reducir no da reembolso.",
+        "botao": "Cambiar plazas"
+      }
     },
     "beta": {
       "titulo": "Beta cerrada",
@@ -1541,7 +1603,12 @@
       "jogo": "Juego",
       "carro": "Coche"
     },
-    "verVoltas": "Vueltas abiertas para estudiar"
+    "verVoltas": "Vueltas abiertas para estudiar",
+    "meuNivel": "Solo de pilotos de mi nivel",
+    "meuNivelNota": "Mostrando reglajes de pilotos con la licencia {nivel}, como la tuya. Solo aparecen autores que muestran la licencia en su página pública.",
+    "meuNivelSemConta": "Para ver reglajes de pilotos de tu nivel, inicia sesión.",
+    "meuNivelEntrar": "Iniciar sesión",
+    "meuNivelSemLicenca": "Todavía no tienes licencia, así que este filtro no se aplica. La licencia aparece después de las primeras sesiones."
   },
   "publico": {
     "naoVerificado": "Tiempos enviados por la app de cada piloto; todavía no se verifican.",

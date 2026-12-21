@@ -108,3 +108,23 @@ test("pontos que contam: o histórico bate com o total (limite diário)", () => 
   assert.equal(l.pontos, 23 + 0, "3 + 10 + 10 = 23; a terceira corrida passava os 30");
   assert.equal(l.corridas_limpas, 2);
 });
+
+test("programas de treino: contam fora do limite diário e não tiram lugar a outros pontos", () => {
+  const vazio = { km: 0, incidentes: 0, contactos: 0, saidas_pista: 0, acidentes_causados: 0, penalizacoes: 0 };
+  const corrida = (dia: string): Guardado => ({ ...vazio, dia, tipo: "corrida", km: 50, eventos: ["corrida_limpa"] });
+  const programa = (dia: string): Guardado => ({ ...vazio, dia, tipo: "programa", eventos: ["programa_cumprido"] });
+  // 3 corridas limpas enchem o dia (30); os 9 programas no mesmo dia contam todos (27).
+  const lista = [corrida("2026-12-20"), corrida("2026-12-20"), corrida("2026-12-20"),
+    ...Array.from({ length: 9 }, () => programa("2026-12-20"))];
+  const l = licencaDe(lista);
+  assert.equal(l.pontos, 57);
+  assert.equal(l.corridas_limpas, 3);
+  // Os programas não gastam o limite do dia para o resumo seguinte.
+  assert.equal(positivosDoDia([programa("2026-12-20"), programa("2026-12-20")], "2026-12-20"), 0);
+  // Por ordem: um programa antes de muitos negativos não fica "guardado" abaixo de zero.
+  const neg: Guardado = { ...vazio, dia: "2026-12-21", tipo: "corrida", eventos: Array(5).fill("contacto") };
+  assert.equal(licencaDe([programa("2026-12-20"), neg]).pontos, 0);
+  assert.equal(licencaDe([neg, programa("2026-12-21")]).pontos, 3);
+  // Um programa não é km de corrida (não mexe na segurança).
+  assert.equal(licencaDe(Array.from({ length: 9 }, () => programa("2026-12-20"))).seguranca, null);
+});

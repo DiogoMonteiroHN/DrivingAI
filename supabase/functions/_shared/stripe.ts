@@ -6,7 +6,13 @@ export type Plano = "pro" | "equipa";
 export type Periodo = "mensal" | "anual";
 export type Estado = "ativa" | "teste" | "pagamento_falhou" | "cancelada";
 
-export type Precos = Partial<Record<`${Plano}_${Periodo}`, string>>;
+/** Preços do Stripe: os planos e o lugar extra do Equipa (4.4), cada um mensal e anual. */
+export type Precos = Partial<Record<`${Plano | "lugar"}_${Periodo}`, string>>;
+
+/** Plano Equipa: lugares incluídos (quantidade 1 do preço do Equipa) e o máximo total, com os
+ *  lugares extra (decidido pelo Claude, 21/12/2026; o Diogo pode mudar). */
+export const LUGARES_INCLUIDOS = 3;
+export const LUGARES_MAX = 20;
 
 export type ConfigStripe = {
   chave: string;
@@ -25,10 +31,10 @@ export function segredoWebhook(v: string | undefined | null): string | null {
   return typeof v === "string" && /^whsec_[A-Za-z0-9+/=]{10,250}$/.test(v) ? v : null;
 }
 
-/** Preços configurados (Pro e Equipa, mensal e anual). */
+/** Preços configurados (Pro, Equipa e lugar extra do Equipa, mensal e anual). */
 export function lerPrecos(env: (k: string) => string | undefined): Precos {
   const p: Precos = {};
-  for (const plano of ["pro", "equipa"] as const) {
+  for (const plano of ["pro", "equipa", "lugar"] as const) {
     for (const periodo of ["mensal", "anual"] as const) {
       const v = env(`STRIPE_PRECO_${plano.toUpperCase()}_${periodo.toUpperCase()}`);
       if (v && PRECO.test(v)) p[`${plano}_${periodo}`] = v;
@@ -46,12 +52,33 @@ export function lerPrecos(env: (k: string) => string | undefined): Precos {
 export function planoDoPreco(preco: unknown, precos: Precos): { plano: Plano; periodo: Periodo } | null {
   if (typeof preco !== "string") return null;
   for (const [k, v] of Object.entries(precos)) {
-    if (v === preco) {
+    if (v === preco && !k.startsWith("lugar_")) {
       const [plano, periodo] = k.split("_") as [Plano, Periodo];
       return { plano, periodo };
     }
   }
   return null;
+}
+
+export type Item = { id: string | null; preco: string | null; quantidade: number };
+
+/** Plano, período e lugares de uma subscrição pelos seus itens (null se não é nossa):
+ *  um item de um plano (quantidade 1) e, só no Equipa, no máximo um item "lugar extra" do
+ *  mesmo período (quantidade 1 a LUGARES_MAX − LUGARES_INCLUIDOS). Qualquer outra coisa (outro
+ *  preço, quantidades fora, dois itens do plano, lugar extra no Pro ou de outro período) não se
+ *  aceita: fica como preço desconhecido. Lugares: null no Pro. */
+export function planoDosItens(itens: Item[], precos: Precos):
+  { plano: Plano; periodo: Periodo; lugares: number | null } | null {
+  if (itens.length < 1 || itens.length > 2) return null;
+  const planos = itens.map((i) => planoDoPreco(i.preco, precos));
+  const iPlano = planos.findIndex((x) => x !== null);
+  if (iPlano < 0 || planos.filter((x) => x !== null).length !== 1 || itens[iPlano].quantidade !== 1) return null;
+  const pp = planos[iPlano]!;
+  if (itens.length === 1) return { ...pp, lugares: pp.plano === "equipa" ? LUGARES_INCLUIDOS : null };
+  const extra = itens[1 - iPlano];
+  if (pp.plano !== "equipa" || !extra.preco || extra.preco !== precos[`lugar_${pp.periodo}`]) return null;
+  if (!Number.isInteger(extra.quantidade) || extra.quantidade < 1 || extra.quantidade > LUGARES_MAX - LUGARES_INCLUIDOS) return null;
+  return { ...pp, lugares: LUGARES_INCLUIDOS + extra.quantidade };
 }
 
 /** Estado do Stripe → o nosso. `incomplete` (primeiro pagamento por acabar) não conta. */
@@ -77,6 +104,10 @@ export type Subscricao = {
   estadoStripe: string;
   preco: string | null;
   quantidade: number;
+  /** Todos os itens (até 20), para o plano Equipa com lugares extra. */
+  itens: Item[];
+  /** Há uma mudança à espera de pagamento (payment_behavior=pending_if_incomplete). */
+  pendente: boolean;
   renovaEm: string | null;
   cancelarNoFim: boolean;
   userId: string | null;
@@ -98,8 +129,23 @@ export function lerSubscricao(o: unknown): Subscricao | null {
   const preco = item && item.price && typeof item.price === "object"
     ? (item.price as Record<string, unknown>).id : null;
   const quantidade = item && Number.isInteger(item.quantity) ? item.quantity as number : 1;
-  // Fim do período: na API nova está em cada item; nas antigas, na subscrição.
+  if (Array.isArray(itens) && itens.length > 20) return null;
+  const lista: Item[] = (Array.isArray(itens) ? itens : []).map((x) => {
+    const i = x && typeof x === "object" ? x as Record<string, unknown> : {};
+    const p = i.price && typeof i.price === "object" ? (i.price as Record<string, unknown>).id : null;
+    return {
+      id: typeof i.id === "string" && ID("si").test(i.id) ? i.id : null,
+      preco: typeof p === "string" ? p : null,
+      // Sem quantidade válida: 0 (nunca se aceita), em vez de supor 1.
+      quantidade: Number.isInteger(i.quantity) ? i.quantity as number : 0,
+    };
+  });
+  // Fim do período: na API nova está em cada item (o do plano; são todos iguais numa
+  // subscrição); nas antigas, na subscrição.
+  const fins = (Array.isArray(itens) ? itens : []).map((x) => (x as Record<string, unknown> | null)?.current_period_end)
+    .filter((x): x is number => typeof x === "number");
   const fim = typeof item?.current_period_end === "number" ? item.current_period_end
+    : fins.length > 0 ? Math.min(...fins)
     : typeof s.current_period_end === "number" ? s.current_period_end : null;
   const meta = s.metadata && typeof s.metadata === "object" ? s.metadata as Record<string, unknown> : {};
   const userId = typeof meta.user_id === "string" && UUID.test(meta.user_id) ? meta.user_id : null;
@@ -113,6 +159,8 @@ export function lerSubscricao(o: unknown): Subscricao | null {
     estadoStripe: s.status,
     preco: typeof preco === "string" ? preco : null,
     quantidade,
+    itens: lista,
+    pendente: s.pending_update !== null && s.pending_update !== undefined,
     renovaEm: fim ? new Date(fim * 1000).toISOString() : null,
     cancelarNoFim: s.cancel_at_period_end === true,
     userId,

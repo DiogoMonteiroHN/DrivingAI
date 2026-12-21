@@ -10,12 +10,21 @@ const resumo = {
   voltas_apagadas: 0, adversarios: 19, terminou: true,
 };
 
-function deps(o: { user?: string | null; estado?: string; tipo?: string; guardar?: string; voltas?: number } = {}) {
+function deps(
+  o: { user?: string | null; estado?: string; tipo?: string; guardar?: string; voltas?: number; programasFeitos?: number } = {},
+) {
   const gravados: Guardado[] = [];
   const licencas: unknown[] = [];
+  // Programas que a base de dados daria como cumpridos (cada um dá pontos uma só vez).
+  const programas: Guardado[] = [];
+  const pedidosProgramas: number[] = [];
+  const versoes: [number, number][] = [];
   return {
     licencas,
     gravados,
+    programas,
+    pedidosProgramas,
+    versoes,
     d: {
       piloto: async () => (o.user === undefined ? "u1" : o.user),
       sessao: async () => ({
@@ -30,9 +39,19 @@ function deps(o: { user?: string | null; estado?: string; tipo?: string; guardar
         gravados.push({ ...(r as typeof resumo), dia: "2026-12-20", tipo, eventos });
         return "ok";
       },
-      resumos: async () => ({ lista: gravados, ate: gravados.length }),
+      programas: async (_u: string, pontos: number) => {
+        pedidosProgramas.push(pontos);
+        while (programas.length < (o.programasFeitos ?? 0)) {
+          programas.push({
+            dia: "2026-12-20", tipo: "programa", km: 0, incidentes: 0, contactos: 0, saidas_pista: 0,
+            acidentes_causados: 0, penalizacoes: 0, eventos: ["programa_cumprido"],
+          });
+        }
+      },
+      resumos: async () => ({ lista: [...gravados, ...programas], ate: gravados.length, programas: programas.length }),
       hoje: () => "2026-12-20",
-      gravarLicenca: async (_u: string, _ate: number, l: unknown) => {
+      gravarLicenca: async (_u: string, ate: number, prog: number, l: unknown) => {
+        versoes.push([ate, prog]);
         licencas.push(l);
       },
     },
@@ -84,4 +103,30 @@ test("corrida limpa exige voltas gravadas no servidor", async () => {
   const x = deps({ voltas: 2 });
   await handle({ session_id: SID, resumo: { ...resumo, km: 40 } }, x.d);
   assert.deepEqual(x.gravados[0].eventos, []);
+});
+
+test("programas de treino: o servidor dá os pontos antes de recalcular, também nos repetidos", async () => {
+  const x = deps({ tipo: "treino", programasFeitos: 2 });
+  const r = await handle({ session_id: SID, resumo: { ...resumo, km: 0, adversarios: 0 } }, x.d);
+  assert.equal(r.status, 201);
+  // 12 voltas de treino = treino cumprido (3) + 2 programas (3 cada).
+  assert.equal(r.body.pontos, 9);
+  assert.deepEqual(x.pedidosProgramas, [3]);
+  assert.deepEqual(x.versoes, [[1, 2]]);
+  // Repetido: volta a pedir (idempotente do lado da base de dados) e não soma outra vez.
+  const y = deps({ estado: "repetido", programasFeitos: 2 });
+  const r2 = await handle({ session_id: SID, resumo }, y.d);
+  assert.equal(r2.status, 200);
+  assert.equal(r2.body.pontos, 6);
+  await handle({ session_id: SID, resumo }, y.d);
+  assert.equal(y.programas.length, 2);
+  assert.deepEqual(y.pedidosProgramas, [3, 3]);
+});
+
+test("programas de treino: nada se dá antes de o pedido ser válido", async () => {
+  for (const o of [{ user: null }, { estado: "sessao" }, { estado: "antiga" }, { guardar: "limite" }]) {
+    const x = deps({ ...o, programasFeitos: 9 });
+    await handle({ session_id: SID, resumo }, x.d);
+    assert.equal(x.pedidosProgramas.length, 0, JSON.stringify(o));
+  }
 });
