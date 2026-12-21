@@ -56,25 +56,25 @@
 | `problema.pergunta` | O que aconteceu? | O que aconteceu? | ¿Qué ha pasado? | What happened? |
 | `problema.enviar` | Enviar relatório | Enviar relatório | Enviar informe | Send report |
 | `problema.aviso` | Vai com os registos dos últimos minutos. Os e-mails e os nomes nas pastas do PC são apagados; não escrevas dados pessoais (nome, telefone, morada). | Vai com os registros dos últimos minutos. Os e-mails e os nomes nas pastas do PC são apagados; não escreva dados pessoais (nome, telefone, endereço). | Se envía con los registros de los últimos minutos. Los correos y los nombres que aparecen en las rutas de las carpetas del PC se borran; no escribas datos personales (nombre, teléfono, dirección). | It includes the logs from the last few minutes. Emails and names in the PC's folders are removed; don't write personal details (name, phone, address). |
-| `aprender.titulo` | O que o engenheiro aprendeu | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `aprender.vazio` | Ainda nada para propor. O engenheiro repara no que cortas com o botão do volante e no que pedes para repetir, e propõe mudanças aqui; nunca muda nada sozinho. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `aprender.calar` | Cortaste muitas vezes as mensagens sobre {tema}. Queres que deixe de falar disso? | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `aprender.devagar` | Pedes muitas vezes para repetir. Queres que fale mais devagar? | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `aprender.sim` | Sim | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `aprender.nao` | Não, obrigado | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `aprender.esquecer` | Esquecer o que aprendeu | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `aprender.esquecido` | Esquecido. O engenheiro começa a aprender de novo. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `aprender.jaNaoVale` | Essa proposta já não vale. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `aprender.nota` | Bandeiras, segurança e limites de pista nunca se desligam. Fica guardado só neste PC. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `tema.travagem` | travagem | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `tema.velocidadeCurva` | velocidade em curva | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `tema.acelerador` | acelerador | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `tema.mudancas` | mudanças | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `tema.energia` | energia | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `tema.pneus` | pneus | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `tema.combustivel` | combustível | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `tema.diferencas` | diferenças para os outros | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
-| `tema.cansaco` | cansaço | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `aprender.titulo` | O que o engenheiro aprendeu | O que o engenheiro aprendeu | Lo que ha aprendido el ingeniero | What the engineer has learnt |
+| `aprender.vazio` | Ainda nada para propor. O engenheiro repara no que cortas com o botão do volante e no que pedes para repetir, e propõe mudanças aqui; nunca muda nada sozinho. | Ainda nada para propor. O engenheiro repara no que você corta com o botão do volante e no que pede para repetir, e propõe mudanças aqui; nunca muda nada sozinho. | Todavía nada que proponer. El ingeniero se fija en lo que cortas con el botón del volante y en lo que pides que repita, y propone cambios aquí; nunca cambia nada por su cuenta. | Nothing to suggest yet. The engineer notices what you cut off with the wheel button and what you ask to hear again, and suggests changes here; it never changes anything on its own. |
+| `aprender.calar` | Cortaste muitas vezes as mensagens sobre {tema}. Queres que deixe de falar disso? | Você cortou muitas vezes as mensagens sobre {tema}. Quer que eu pare de falar disso? | Has cortado muchas veces los mensajes sobre {tema}. ¿Quieres que deje de hablar de eso? | You've often cut off messages about {tema}. Do you want me to stop mentioning it? |
+| `aprender.devagar` | Pedes muitas vezes para repetir. Queres que fale mais devagar? | Você pede muitas vezes para repetir. Quer que eu fale mais devagar? | Pides muchas veces que repita. ¿Quieres que hable más despacio? | You often ask me to repeat. Do you want me to speak more slowly? |
+| `aprender.sim` | Sim | Sim | Sí | Yes |
+| `aprender.nao` | Não, obrigado | Não, obrigado | No, gracias | No, thanks |
+| `aprender.esquecer` | Esquecer o que aprendeu | Esquecer o que aprendeu | Olvidar lo aprendido | Forget what it has learnt |
+| `aprender.esquecido` | Esquecido. O engenheiro começa a aprender de novo. | Esquecido. O engenheiro começa a aprender de novo. | Olvidado. El ingeniero empieza a aprender de nuevo. | Forgotten. The engineer starts learning again. |
+| `aprender.jaNaoVale` | Essa proposta já não vale. | Essa proposta não vale mais. | Esa propuesta ya no es válida. | That suggestion no longer applies. |
+| `aprender.nota` | Bandeiras, segurança e limites de pista nunca se desligam. Fica guardado só neste PC. | Bandeiras, segurança e limites de pista nunca são desligados. Fica salvo só neste PC. | Las banderas, la seguridad y los límites de pista nunca se desactivan. Se guarda solo en este PC. | Flags, safety and track limits are never switched off. This is stored only on this PC. |
+| `tema.travagem` | travagem | frenagem | frenada | braking |
+| `tema.velocidadeCurva` | velocidade em curva | velocidade em curva | velocidad en curva | cornering speed |
+| `tema.acelerador` | acelerador | acelerador | acelerador | throttle |
+| `tema.mudancas` | mudanças | marchas | marchas | gear changes |
+| `tema.energia` | energia | energia | energía | energy |
+| `tema.pneus` | pneus | pneus | neumáticos | tyres |
+| `tema.combustivel` | combustível | combustível | combustible | fuel |
+| `tema.diferencas` | diferenças para os outros | diferenças para os outros | diferencias con los demás | gaps to other drivers |
+| `tema.cansaco` | cansaço | cansaço | cansancio | fatigue |
 
 ## Modos de condução (`agent/crates/engineer/src/prefs.rs` → `label`; `agent/app/src/agent.rs` → `mode_help`)
 
