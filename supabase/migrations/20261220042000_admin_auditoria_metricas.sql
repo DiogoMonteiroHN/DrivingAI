@@ -45,7 +45,6 @@ create index if not exists admin_auditoria_feito_em on public.admin_auditoria (f
 create index if not exists admin_auditoria_utilizadores on public.admin_auditoria using gin (utilizadores);
 alter table public.admin_auditoria enable row level security;
 revoke all on public.admin_auditoria from public, anon, authenticated;
-grant select on public.admin_auditoria to authenticated;
 do $$
 begin
   if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'admin_auditoria'
@@ -54,6 +53,23 @@ begin
       using ((select public.is_super_admin()));
   end if;
 end $$;
+
+-- Ninguém escreve à mão, nem o servidor (service_role): só os triggers e as funções security
+-- definer. Ler: só pela admin_auditoria_lista (que esconde os ids das contas e o resumo das
+-- pesquisas); a leitura direta da tabela (da 20261220039000) deixa de existir.
+revoke all on public.admin_auditoria from service_role;
+revoke select on public.admin_auditoria from authenticated;
+
+-- A hora é sempre a do momento (ninguém escreve linhas com data antiga).
+create function public.admin_auditoria_agora() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  new.feito_em := now();
+  return new;
+end $$;
+revoke execute on function public.admin_auditoria_agora() from public, anon, authenticated, service_role;
+create trigger admin_auditoria_agora before insert on public.admin_auditoria
+  for each row execute function public.admin_auditoria_agora();
 
 -- Alargar: mais ações, área, antes/depois. feito_por vazio = o servidor (só em super_admins).
 alter table public.admin_auditoria alter column feito_por drop not null;
@@ -214,6 +230,13 @@ create trigger auditoria_avaliacoes after insert or update or delete on public.a
 create trigger auditoria_super_admins after insert or update or delete on public.super_admins
   for each row execute function public.auditar_alteracao_admin('super_admins', '', 'user_id', '', 'criado_em');
 
+-- truncate salta os triggers de linha: ninguém trunca as tabelas auditadas.
+revoke truncate on public.linguas, public.countries, public.desafios_semanais, public.campeonatos,
+  public.campeonato_rondas, public.beta_inscricoes, public.beta_feedback, public.empresa, public.voz_config,
+  public.voz_modelo, public.debrief_config, public.custos_precos, public.pagamentos_anomalias,
+  public.avaliacoes_revistas, public.super_admins
+  from public, anon, authenticated, service_role;
+
 -- ---------------------------------------------------------------------------------------------
 -- Página Auditoria: as linhas mais recentes primeiro, com filtros; páginas pelo id (p_antes_de).
 -- Devolve o número de contas afetadas, não os ids; nunca o resumo da pesquisa (termo_sha256).
@@ -309,9 +332,10 @@ begin
                        'sessoes', (select count(*) from public.sessions x
                                    where x.created_at >= s::timestamp at time zone 'utc'
                                      and x.created_at < (s + 7)::timestamp at time zone 'utc'),
-                       'voltas', (select count(*) from public.laps l
-                                   where l.criado_em >= s::timestamp at time zone 'utc'
-                                     and l.criado_em < (s + 7)::timestamp at time zone 'utc')) order by s)
+                       -- Pela data da sessão (laps.criado_em das voltas antigas é a da migração 009000).
+                       'voltas', (select count(*) from public.laps l join public.sessions x on x.id = l.session_id
+                                   where x.created_at >= s::timestamp at time zone 'utc'
+                                     and x.created_at < (s + 7)::timestamp at time zone 'utc')) order by s)
                      from generate_series(sem0, hoje, interval '7 days') g(x), lateral (select g.x::date as s) z)
     ),
     'subscricoes', jsonb_build_object(
@@ -322,6 +346,8 @@ begin
       'a_cancelar_no_fim', (select count(*) from public.subscriptions s
                               where s.cancelar_no_fim and s.estado in ('ativa', 'teste')),
       'canceladas', (select count(*) from public.subscriptions s where s.estado = 'cancelada'),
+      -- O stripe-webhook só aplica eventos de teste (recusa livemode): tudo o que há aqui é de
+      -- teste. Mudar quando os pagamentos reais forem ligados.
       'modo_teste', true
     ),
     'beta', jsonb_build_object(
@@ -337,6 +363,7 @@ begin
     ),
     -- O webhook do Stripe não guarda valores pagos: sem receita (nunca estimada).
     'receita', null,
+    -- Espaço: o que está guardado agora (custo de um mês); voz: os últimos 30 dias.
     'custos_30_dias', jsonb_build_object(
       'bytes_voltas', v_bytes,
       'caracteres_voz', v_chars,

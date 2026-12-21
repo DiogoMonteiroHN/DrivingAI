@@ -48,12 +48,12 @@ export function porEstado(grupos: readonly SubscricaoGrupo[]): Record<string, nu
   return r;
 }
 
-/** Soma dos custos estimados; null quando nenhum preço está definido. */
+/** Soma dos custos estimados; null quando falta algum preço (nunca um total só com parte). */
 export function custoTotal(c: Metricas["custos_30_dias"]): number | null {
   const a = c.eur_armazenamento_mes;
   const v = c.eur_voz;
-  if ((a === null || a === undefined) && (v === null || v === undefined)) return null;
-  return Math.round((Number(a ?? 0) + Number(v ?? 0)) * 100) / 100;
+  if (a === null || a === undefined || v === null || v === undefined) return null;
+  return Math.round((Number(a) + Number(v)) * 100) / 100;
 }
 
 /** Dia AAAA-MM-DD → "21/12" (curto, para as barras). */

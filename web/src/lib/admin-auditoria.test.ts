@@ -64,6 +64,7 @@ test("métricas: sem dados, taxas e barras", () => {
   ]), { ativa: 3, cancelada: 3 });
   assert.equal(custoTotal({ bytes_voltas: 0, caracteres_voz: 0, eur_armazenamento_mes: null, eur_voz: null }), null);
   assert.equal(custoTotal({ bytes_voltas: 0, caracteres_voz: 0, eur_armazenamento_mes: "0.10", eur_voz: 0.3 }), 0.4);
-  assert.equal(custoTotal({ bytes_voltas: 0, caracteres_voz: 0, eur_armazenamento_mes: null, eur_voz: 0 }), 0);
+  assert.equal(custoTotal({ bytes_voltas: 0, caracteres_voz: 0, eur_armazenamento_mes: null, eur_voz: 0.3 }), null);
+  assert.equal(custoTotal({ bytes_voltas: 0, caracteres_voz: 0, eur_armazenamento_mes: 0, eur_voz: 0 }), 0);
   assert.equal(diaCurto("2026-12-21"), "21/12");
 });

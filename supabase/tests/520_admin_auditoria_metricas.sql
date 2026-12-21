@@ -24,14 +24,18 @@ exception when others then
   return sqlstate;
 end $$;
 -- Últimas linhas de uma área (lidas como postgres).
-create function pg_temp.n(p_area text) returns int language sql as $$
+-- security definer: o Super Admin já não lê a tabela direto (só pela função da página).
+create function pg_temp.n(p_area text) returns int language sql security definer as $$
   select count(*)::int from public.admin_auditoria where area = p_area
 $$;
-create function pg_temp.ultima(p_area text) returns public.admin_auditoria language sql as $$
+create function pg_temp.aud() returns setof public.admin_auditoria language sql security definer as $$
+  select * from public.admin_auditoria
+$$;
+create function pg_temp.ultima(p_area text) returns public.admin_auditoria language sql security definer as $$
   select * from public.admin_auditoria where area = p_area order by id desc limit 1
 $$;
 grant execute on function pg_temp.as_user(uuid, text), pg_temp.sqlstate(text), pg_temp.claims(uuid, text),
-  pg_temp.n(text), pg_temp.ultima(text) to public;
+  pg_temp.n(text), pg_temp.ultima(text), pg_temp.aud() to public;
 
 begin;
 insert into auth.users (id, email) values
@@ -78,6 +82,14 @@ do $$ begin
   assert not has_table_privilege('authenticated', 'public.admin_auditoria', 'update'), 'authenticated muda';
   assert not has_table_privilege('authenticated', 'public.admin_auditoria', 'delete'), 'authenticated apaga';
   assert not has_table_privilege('authenticated', 'public.admin_auditoria', 'truncate'), 'authenticated trunca';
+  assert not has_table_privilege('authenticated', 'public.admin_auditoria', 'select'), 'authenticated lê a tabela sem a função';
+  assert not has_table_privilege('service_role', 'public.admin_auditoria', 'insert'), 'servidor insere à mão';
+  assert not has_table_privilege('service_role', 'public.admin_auditoria', 'update'), 'servidor muda';
+  assert not has_table_privilege('service_role', 'public.admin_auditoria', 'delete'), 'servidor apaga';
+  assert not has_table_privilege('service_role', 'public.admin_auditoria', 'truncate'), 'servidor trunca';
+  assert not has_table_privilege('service_role', 'public.super_admins', 'truncate'), 'servidor trunca super_admins';
+  assert not has_table_privilege('service_role', 'public.debrief_config', 'truncate'), 'servidor trunca debrief_config';
+  assert not has_table_privilege('authenticated', 'public.linguas', 'truncate'), 'authenticated trunca línguas';
   assert (select relrowsecurity from pg_class where oid = 'public.admin_auditoria'::regclass), 'sem RLS';
   -- Funções security definer com search_path vazio.
   assert (select bool_and(p.prosecdef and p.proconfig = array['search_path=""'])
@@ -93,7 +105,7 @@ do $$ begin
   assert pg_temp.sqlstate('select public.admin_metricas()') = '42501', 'piloto lê métricas';
   assert pg_temp.sqlstate('select * from public.admin_auditoria_lista()') = '42501', 'piloto lê a auditoria (lista)';
   assert pg_temp.sqlstate($q$select * from public.admin_auditoria_lista('linguas')$q$) = '42501', 'piloto filtra a auditoria';
-  assert not exists (select 1 from public.admin_auditoria), 'piloto lê a tabela de auditoria';
+  assert pg_temp.sqlstate('select 1 from public.admin_auditoria') = '42501', 'piloto lê a tabela de auditoria';
   assert pg_temp.sqlstate('select public.apagar_auditoria_antiga()') = '42501', 'piloto corre a retenção';
   assert pg_temp.sqlstate($q$insert into public.admin_auditoria (feito_por, acao, area) values (auth.uid(), 'mudar', 'linguas')$q$) = '42501', 'piloto escreve auditoria';
   assert pg_temp.sqlstate('delete from public.admin_auditoria') = '42501', 'piloto apaga auditoria';
@@ -121,7 +133,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000520a1', 'aal1');
 do $$ begin
   assert pg_temp.sqlstate('select public.admin_metricas()') = '42501', 'admin sem 2FA lê métricas';
   assert pg_temp.sqlstate('select * from public.admin_auditoria_lista()') = '42501', 'admin sem 2FA lê a auditoria';
-  assert not exists (select 1 from public.admin_auditoria), 'admin sem 2FA lê a tabela';
+  assert pg_temp.sqlstate('select 1 from public.admin_auditoria') = '42501', 'admin sem 2FA lê a tabela';
   assert pg_temp.sqlstate($q$select public.definir_precos_custos(1, 1)$q$) = '42501', 'admin sem 2FA muda preços';
 end $$;
 reset role;
@@ -176,9 +188,9 @@ begin
   assert a.acao = 'mudar' and a.alvo = 'it-IT', 'línguas: ação/alvo';
   assert a.antes = '{"estado": "em-preparacao"}'::jsonb, 'línguas: antes ' || a.antes::text;
   assert a.depois = '{"estado": "beta"}'::jsonb, 'línguas: depois';
-  assert exists (select 1 from public.admin_auditoria where area = 'linguas' and acao = 'criar'
+  assert exists (select 1 from pg_temp.aud() where area = 'linguas' and acao = 'criar'
                    and depois ->> 'nome' = 'Italiano' and antes is null), 'línguas: criar';
-  assert not exists (select 1 from public.admin_auditoria where area = 'linguas' and (depois ? 'atualizado_por' or depois ? 'atualizado_em')),
+  assert not exists (select 1 from pg_temp.aud() where area = 'linguas' and (depois ? 'atualizado_por' or depois ? 'atualizado_em')),
     'línguas: autor/hora no depois';
 end $$;
 
@@ -218,7 +230,7 @@ begin
   assert pg_temp.n('voz_modelo') = 2, 'voz_modelo: modelo e chave';
   a := pg_temp.ultima('voz_modelo');
   assert a.depois ? 'chave_em' and not (a.depois ? 'modelo'), 'chave: só a hora muda';
-  assert not exists (select 1 from public.admin_auditoria
+  assert not exists (select 1 from pg_temp.aud()
                       where coalesce(antes::text, '') || coalesce(depois::text, '') like '%ChaveSecreta520%'),
     'a chave da ElevenLabs foi para o registo';
 end $$;
@@ -231,13 +243,13 @@ do $$
 declare a public.admin_auditoria;
 begin
   assert pg_temp.n('ia') = 3, 'ia: três linhas, deu ' || pg_temp.n('ia');
-  assert not exists (select 1 from public.admin_auditoria where area = 'ia' and (antes ? 'token_sha256' or depois ? 'token_sha256')),
+  assert not exists (select 1 from pg_temp.aud() where area = 'ia' and (antes ? 'token_sha256' or depois ? 'token_sha256')),
     'ia: sha256 do código no registo';
-  assert not exists (select 1 from public.admin_auditoria
+  assert not exists (select 1 from pg_temp.aud()
                       where coalesce(antes::text, '') || coalesce(depois::text, '') like '%sk-ant-%'), 'ia: chave no registo';
-  assert not exists (select 1 from public.admin_auditoria, token520
+  assert not exists (select 1 from pg_temp.aud(), token520
                       where coalesce(antes::text, '') || coalesce(depois::text, '') like '%' || t || '%'), 'ia: código no registo';
-  assert exists (select 1 from public.admin_auditoria where area = 'ia' and depois ? 'token_em'), 'ia: código gerado sem registo';
+  assert exists (select 1 from pg_temp.aud() where area = 'ia' and depois ? 'token_em'), 'ia: código gerado sem registo';
   a := pg_temp.ultima('ia');
   assert a.depois = '{"modelo": "claude-opus-5-6"}'::jsonb, 'ia: modelo ' || a.depois::text;
 end $$;
@@ -253,9 +265,9 @@ begin
   a := pg_temp.ultima('desafios');
   assert a.acao = 'apagar' and a.depois is null and a.antes ->> 'pista' = 'Spa', 'desafios: apagar';
   assert a.alvo = (date_trunc('week', now() at time zone 'utc')::date + 14)::text, 'desafios: alvo = semana';
-  assert exists (select 1 from public.admin_auditoria where area = 'desafios' and acao = 'mudar'
+  assert exists (select 1 from pg_temp.aud() where area = 'desafios' and acao = 'mudar'
                    and antes = '{"pista": "Monza"}'::jsonb and depois = '{"pista": "Spa"}'::jsonb), 'desafios: mudar só a pista';
-  assert not exists (select 1 from public.admin_auditoria where area = 'desafios' and (depois ? 'criado_por' or antes ? 'criado_por')),
+  assert not exists (select 1 from pg_temp.aud() where area = 'desafios' and (depois ? 'criado_por' or antes ? 'criado_por')),
     'desafios: criado_por no registo';
 end $$;
 
@@ -267,13 +279,13 @@ select public.apagar_campeonato((select id from camp520));
 do $$
 declare cid text := (select id::text from camp520);
 begin
-  assert exists (select 1 from public.admin_auditoria where area = 'campeonatos' and acao = 'criar' and alvo = cid
+  assert exists (select 1 from pg_temp.aud() where area = 'campeonatos' and acao = 'criar' and alvo = cid
                    and depois ->> 'nome' = 'Taça 520'), 'campeonatos: criar';
-  assert exists (select 1 from public.admin_auditoria where area = 'campeonatos' and acao = 'apagar' and alvo = cid),
+  assert exists (select 1 from pg_temp.aud() where area = 'campeonatos' and acao = 'apagar' and alvo = cid),
     'campeonatos: apagar';
-  assert exists (select 1 from public.admin_auditoria where area = 'campeonato_rondas' and acao = 'criar' and alvo = cid || '/1'),
+  assert exists (select 1 from pg_temp.aud() where area = 'campeonato_rondas' and acao = 'criar' and alvo = cid || '/1'),
     'rondas: criar';
-  assert exists (select 1 from public.admin_auditoria where area = 'campeonato_rondas' and acao = 'apagar' and alvo = cid || '/1'),
+  assert exists (select 1 from pg_temp.aud() where area = 'campeonato_rondas' and acao = 'apagar' and alvo = cid || '/1'),
     'rondas: apagar em cascata';
 end $$;
 
@@ -335,7 +347,7 @@ declare
   r record;
 begin
   select count(*) into n from public.admin_auditoria_lista(p_limite => 200);
-  assert n = (select count(*) from public.admin_auditoria), 'lista: tudo ' || n;
+  assert n = (select count(*) from pg_temp.aud()), 'lista: tudo ' || n;
   assert (select count(*) from public.admin_auditoria_lista(p_area => 'linguas')) = 2, 'lista: filtro área';
   assert (select count(*) from public.admin_auditoria_lista(p_acao => 'apagar')) >= 3, 'lista: filtro ação';
   assert (select bool_and(acao = 'apagar') from public.admin_auditoria_lista(p_acao => 'apagar')), 'lista: filtro ação mistura';
@@ -348,7 +360,7 @@ begin
   assert (select count(*) from public.admin_auditoria_lista(p_limite => 100000)) <= 200, 'lista: limite máximo';
   assert (select count(*) from public.admin_auditoria_lista(p_limite => -5)) = 1, 'lista: limite mínimo';
   select max(id) into primeiro from public.admin_auditoria_lista(p_limite => 1);
-  assert primeiro = (select max(id) from public.admin_auditoria), 'lista: mais recente primeiro';
+  assert primeiro = (select max(id) from pg_temp.aud()), 'lista: mais recente primeiro';
   assert (select count(*) from public.admin_auditoria_lista(p_antes_de => primeiro, p_limite => 200)) = n - 1, 'lista: página seguinte';
   assert (select bool_and(id < primeiro) from public.admin_auditoria_lista(p_antes_de => primeiro)), 'lista: página sem repetir';
   -- Só as minhas: tudo menos o super admin criado pelo servidor.
@@ -371,9 +383,9 @@ do $$ begin
                         and p.parameter_name in ('termo_sha256', 'utilizadores', 'feito_por')), 'lista devolve dados a mais';
 end $$;
 
--- O Super Admin lê a tabela (RLS), mas não muda nem apaga.
+-- O Super Admin não lê a tabela direto (só pela função), nem muda nem apaga.
 do $$ begin
-  assert exists (select 1 from public.admin_auditoria), 'admin não lê a tabela';
+  assert pg_temp.sqlstate('select 1 from public.admin_auditoria') = '42501', 'admin lê a tabela sem a função';
   assert pg_temp.sqlstate($q$update public.admin_auditoria set alvo = 'x'$q$) = '42501', 'admin muda o registo';
   assert pg_temp.sqlstate('delete from public.admin_auditoria') = '42501', 'admin apaga o registo';
   assert pg_temp.sqlstate($q$insert into public.admin_auditoria (feito_por, acao, area) values (auth.uid(), 'mudar', 'linguas')$q$) = '42501',
@@ -384,9 +396,18 @@ reset role;
 
 -- ---------------------------------------------------------------------------------------------
 -- Imutável também para o servidor; só a retenção de 24 meses apaga.
+-- Ninguém escreve uma linha com data antiga: a hora é sempre a de agora.
+insert into public.admin_auditoria (feito_por, acao, area, alvo, feito_em) values
+  ('00000000-0000-0000-0000-0000000520a1', 'mudar', 'linguas', 'antiga?', now() - interval '25 months');
+do $$ begin
+  assert (select feito_em from public.admin_auditoria where alvo = 'antiga?') = now(), 'linha com data antiga';
+end $$;
+-- Para testar a retenção, linhas antigas a sério (só neste teste, desligando a hora forçada).
+alter table public.admin_auditoria disable trigger admin_auditoria_agora;
 insert into public.admin_auditoria (feito_por, acao, area, alvo, feito_em) values
   ('00000000-0000-0000-0000-0000000520a1', 'mudar', 'linguas', 'velha', now() - interval '25 months'),
   ('00000000-0000-0000-0000-0000000520a1', 'mudar', 'linguas', 'quase', now() - interval '23 months');
+alter table public.admin_auditoria enable trigger admin_auditoria_agora;
 do $$ begin
   assert pg_temp.sqlstate($q$update public.admin_auditoria set alvo = 'y' where alvo = 'velha'$q$) = '42501', 'servidor muda o registo';
   assert pg_temp.sqlstate($q$delete from public.admin_auditoria where alvo = 'quase'$q$) = '42501', 'servidor apaga o registo';
@@ -399,7 +420,14 @@ do $$ begin
 end $$;
 set local role service_role;
 do $$ begin
-  assert pg_temp.sqlstate($q$delete from public.admin_auditoria where alvo = 'velha'$q$) is not null, 'service_role apaga direto';
+  assert pg_temp.sqlstate($q$delete from public.admin_auditoria where alvo = 'velha'$q$) = '42501', 'service_role apaga direto';
+  assert pg_temp.sqlstate($q$insert into public.admin_auditoria (feito_por, acao, area) values ('00000000-0000-0000-0000-0000000520b1', 'apagar', 'ia')$q$) = '42501',
+    'service_role forja uma linha';
+  assert pg_temp.sqlstate($q$update public.admin_auditoria set alvo = 'x'$q$) = '42501', 'service_role muda';
+  assert pg_temp.sqlstate('truncate public.admin_auditoria') = '42501', 'service_role trunca';
+  perform set_config('lapsmate.retencao_auditoria', 'sim', true);
+  assert pg_temp.sqlstate($q$delete from public.admin_auditoria where alvo = 'velha'$q$) = '42501', 'service_role apaga com a marca';
+  perform set_config('lapsmate.retencao_auditoria', '', true);
   assert public.apagar_auditoria_antiga() = 1, 'retenção: devia apagar 1';
 end $$;
 reset role;
