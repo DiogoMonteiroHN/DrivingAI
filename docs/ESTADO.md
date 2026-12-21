@@ -30,7 +30,7 @@
       - cada ronda fecha e guarda o resultado e os pontos das seleções;
       - mais apertado do que o §4.21: quem muda de país a meio da época deixa de pontuar;
       - a morada continua a ser só declarada;
-    - campeonatos por região (4.8, ramo `passo/4.8-regiao`, migração `20261220028000_campeonatos_regiao`; decisões da Conta A, as mais conservadoras):
+    - campeonatos por região (4.8, no `main` (#355); migração `20261220028000_campeonatos_regiao` aplicada pela coordenadora em 21/12 e conferida: 11 funções com md5 iguais ao ficheiro, 99 regiões, grants como desenhados; decisões da Conta A, as mais conservadoras):
       - a região da morada é texto livre: só conta se bater com a lista oficial `regioes` (18 distritos e 2 regiões autónomas de PT, 50 províncias de ES com Ceuta e Melilla, 26 estados e o DF do BR), sem maiúsculas, acentos nem "distrito de"; outros países em preparação;
       - o Super Admin cria o regional como os outros (um país e uma região da lista) e vê quantos pilotos há por região (só contagens; "menos de 5" não mostra o número);
       - entrar num regional é o consentimento explícito para aparecer com o nome público, o país e, pelo campeonato, a região; nos campeonatos nacionais ninguém aparece por região;
