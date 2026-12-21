@@ -503,6 +503,7 @@
           "morada": "Não conseguimos aceitar esta morada. Confirma o código postal e a localidade.",
           "nome": "Esse nome público já está a ser usado. Escolhe outro.",
           "jaRegistado": "Esta conta já está registada.",
+          "lingua": "Ainda não é possível criar conta nesta língua. Escolhe outra no topo da página.",
           "muitas": "Demasiadas tentativas. Tenta daqui a pouco.",
           "pais": "Ainda não estamos disponíveis nesse país.",
           "sessao": "A sessão terminou. Entra outra vez.",
@@ -841,7 +842,8 @@
         "sessao": "A sessão terminou. Entra outra vez.",
         "falhou": "Não foi possível abrir o pagamento. Tenta mais tarde.",
         "perfil": "Para pagar precisas de acabar o registo (perfil e morada).",
-        "falhouPortal": "Não foi possível abrir a gestão da subscrição. Tenta mais tarde."
+        "falhouPortal": "Não foi possível abrir a gestão da subscrição. Tenta mais tarde.",
+        "lugar_equipa": "Já tens as funções do Pro pelo teu lugar na equipa. Não precisas de assinar o Pro."
       },
       "equipaTexto": "Para equipas de liga ou online: tudo o que o Pro tem, para cada piloto da equipa.",
       "equipaLugares": "3 lugares: tu e mais dois pilotos, que convidas em Gerir a equipa;",
@@ -852,7 +854,10 @@
       },
       "mudarParaEquipa": "Para passar ao plano Equipa, cancela primeiro o Pro (fica ativo até ao fim do período) e depois assina o Equipa.",
       "semPrecos": "Este plano ainda não tem preço definido.",
-      "pelaEquipa": "Tens as funções do Pro pela equipa {equipa}, enquanto o plano Equipa de {dono} estiver ativo. Não precisas de assinar."
+      "pelaEquipa": "Tens as funções do Pro pela equipa {equipa}, enquanto o plano Equipa de {dono} estiver ativo. Não precisas de assinar.",
+      "avisoDuplo": "Já pagas o Pro. Com o teu lugar na equipa não precisas dele: podes cancelá-lo em «Gerir subscrição», sem perder nada até ao fim do período.",
+      "beta": "Beta",
+      "pelaBeta": "Estás na beta fechada: tens as funções do Pro sem pagar até {data}. Não precisas de assinar."
     },
     "duelo": {
       "titulo": "Duelo curva a curva",
@@ -1004,6 +1009,60 @@
         "planoInativo": "O plano Equipa do dono não está ativo: por agora não se pode entrar nesta equipa."
       },
       "semPlano": "Para criar uma equipa precisas do plano Equipa: assina-o em O meu plano."
+    },
+    "beta": {
+      "titulo": "Beta fechada",
+      "intro": "Estamos a escolher um grupo pequeno de pilotos para experimentar o LapsMate antes do lançamento. Quem for aceite tem as funções do Pro sem pagar durante a beta e pode deixar-nos feedback aqui.",
+      "inscrever": "Inscrever-me",
+      "jogos": "Em que jogos corres?",
+      "motivo": "Porque queres entrar? (opcional)",
+      "motivoAjuda": "Até 500 caracteres. Não escrevas dados pessoais.",
+      "consentimento": "Aceito que o LapsMate guarde esta inscrição (jogos e o texto acima) para escolher os pilotos da beta, e o feedback que eu enviar para melhorar o produto. Posso sair a qualquer momento: a inscrição e o feedback são apagados.",
+      "enviarInscricao": "Enviar inscrição",
+      "aMinha": "A minha inscrição",
+      "estados": {
+        "pendente": "Por decidir",
+        "ativo": "Na beta",
+        "recusado": "Não foi desta",
+        "terminado": "Beta terminada"
+      },
+      "explica": {
+        "pendente": "Recebemos a tua inscrição. Quando decidirmos, avisamos no sino do painel e aqui.",
+        "ativo": "Tens as funções do Pro sem pagar. Diz-nos o que corre bem e o que corre mal.",
+        "recusado": "Desta vez não entraste. Obrigado pelo interesse.",
+        "terminado": "A tua participação na beta terminou. Obrigado pela ajuda."
+      },
+      "ate": "até {data}",
+      "inscritoEm": "Inscrição de {data}",
+      "sairConfirmo": "Quero sair da beta e apagar a minha inscrição e o meu feedback.",
+      "sair": "Sair da beta",
+      "feedback": "Feedback",
+      "feedbackIntro": "O que te ajudou, o que falhou, o que falta. Lemos tudo. Não escrevas dados pessoais.",
+      "area": "Sobre o quê?",
+      "escolher": "Escolher…",
+      "areas": {
+        "app": "App no PC",
+        "engenheiro": "Engenheiro de corrida",
+        "site": "Site",
+        "voz": "Voz",
+        "outro": "Outro"
+      },
+      "texto": "O teu feedback",
+      "textoAjuda": "Até 2000 caracteres. Até 10 por dia.",
+      "enviarFeedback": "Enviar feedback",
+      "oks": {
+        "inscrito": "Inscrição guardada.",
+        "saiu": "Saíste da beta e a inscrição foi apagada.",
+        "feedback": "Obrigado! Recebemos o teu feedback."
+      },
+      "erros": {
+        "geral": "Não foi possível concluir. Tenta outra vez.",
+        "inscricao": "Escolhe pelo menos um jogo e aceita a condição para te inscreveres.",
+        "confirmar": "Confirma que queres sair.",
+        "feedback": "Escolhe o tema e escreve o feedback (até 2000 caracteres).",
+        "fora": "Só quem está na beta pode enviar feedback.",
+        "muitos": "Já enviaste 10 hoje. Volta amanhã."
+      }
     }
   },
   "painel": {
@@ -1063,7 +1122,9 @@
       "plano": "O meu plano",
       "duelo": "Duelo",
       "estilo": "O meu estilo",
-      "minhaEquipa": "Gerir a equipa"
+      "minhaEquipa": "Gerir a equipa",
+      "beta": "Beta fechada",
+      "betaAdmin": "Beta"
     },
     "planos": {
       "gratis": "Plano grátis",
@@ -1076,7 +1137,10 @@
     "avisosTipos": {
       "licenca_nivel": "Subiste para o nível {nivel}.",
       "pc_ligado": "Um PC novo ficou ligado à tua conta.",
-      "equipa_entrou": "{nome} entrou na tua equipa."
+      "equipa_entrou": "{nome} entrou na tua equipa.",
+      "beta_decisao": "Entraste na beta fechada: tens as funções do Pro sem pagar. Vê até quando em O meu plano.",
+      "beta_recusado": "Desta vez não entraste na beta fechada. Obrigado pelo interesse.",
+      "beta_terminado": "A tua participação na beta fechada terminou. Obrigado pela ajuda."
     },
     "novo": "Novo"
   },

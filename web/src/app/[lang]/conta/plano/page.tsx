@@ -9,7 +9,7 @@ import { abrirPagamento, abrirPortal } from "./acoes";
 // O meu plano (passo 4.1): o plano atual (escrito só pelo webhook do Stripe) e os botões
 // para assinar o Pro ou gerir a subscrição. Sem configuração: "em preparação", nada se cobra.
 type Sub = { plano: string; estado: string; periodo: string | null; renova_em: string | null; cancelar_no_fim: boolean };
-const ERROS = new Set(["em_preparacao", "ja_tem", "pais", "sem_cliente", "muitas", "sessao", "falhou", "perfil", "falhouPortal"]);
+const ERROS = new Set(["em_preparacao", "ja_tem", "lugar_equipa", "pais", "sem_cliente", "muitas", "sessao", "falhou", "perfil", "falhouPortal"]);
 
 export default async function Plano({ params, searchParams }: PageProps<"/[lang]/conta/plano">) {
   const { lang } = await params;
@@ -23,15 +23,20 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
   let planos: Record<string, boolean> = { pro_mensal: false, pro_anual: false, equipa_mensal: false, equipa_anual: false };
   let falhou = false;
   let pelaEquipa: { equipa: string; dono: string } | null = null;
+  let betaAte: string | null = null;
   if (conta) {
-    const [a, e, eq] = await Promise.all([
+    const [a, e, eq, bt] = await Promise.all([
       conta.supabase.from("subscriptions").select("plano, estado, periodo, renova_em, cancelar_no_fim")
         .eq("user_id", conta.user.id).maybeSingle(),
       chamarPagamentos({ acao: "estado" }),
       conta.supabase.rpc("meu_lugar_pago_equipa"),
+      conta.supabase.rpc("minha_beta"),
     ]);
+    // Beta fechada (4.7): funções pagas até à data decidida pelo Super Admin, sem Stripe.
+    const b = Array.isArray(bt.data) && bt.data.length === 1 ? bt.data[0] as { estado: string; acesso_ate: string | null } : null;
+    betaAte = b?.estado === "ativo" && b.acesso_ate && new Date(b.acesso_ate) > new Date() ? b.acesso_ate : null;
     pelaEquipa = Array.isArray(eq.data) && eq.data.length === 1 ? eq.data[0] as { equipa: string; dono: string } : null;
-    falhou = !!a.error || !!eq.error;
+    falhou = !!a.error || !!eq.error || !!bt.error;
     sub = (a.data as Sub | null) ?? null;
     configurado = e.status === 200 && e.corpo?.configurado === true;
     const p = e.corpo?.planos as Record<string, unknown> | undefined;
@@ -64,7 +69,10 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
                     {(sub.cancelar_no_fim ? t.acabaEm : t.renovaEm).replace("{data}", data(sub.renova_em) ?? "")}
                   </p>
                 )}
-                {sub.plano === "pro" && <p className="text-sm text-texto-3">{t.mudarParaEquipa}</p>}
+                {/* Só quando o Pro está mesmo a ser pago e vai renovar (não em teste nem já cancelado). */}
+                {sub.plano === "pro" && pelaEquipa && sub.estado === "ativa" && !sub.cancelar_no_fim ? (
+                  <p role="status" className="border-l-4 border-cobre p-3">{t.avisoDuplo}</p>
+                ) : sub.plano === "pro" && <p className="text-sm text-texto-3">{t.mudarParaEquipa}</p>}
                 <form action={abrirPortal}>
                   <input type="hidden" name="lang" value={lang} />
                   <button type="submit" className={botao} disabled={!configurado}>{t.gerir}</button>
@@ -75,11 +83,17 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
                 <p className="font-titulo text-3xl font-bold">{nomes.equipa}</p>
                 <p>{t.pelaEquipa.replace("{equipa}", pelaEquipa.equipa).replace("{dono}", pelaEquipa.dono)}</p>
               </>
+            ) : betaAte ? (
+              <>
+                <p className="font-titulo text-3xl font-bold">{t.beta}</p>
+                <p>{t.pelaBeta.replace("{data}", new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: "UTC" })
+                  .format(new Date(new Date(betaAte).getTime() - 1)))}</p>
+              </>
             ) : (
               <p className="font-titulo text-3xl font-bold">{nomes.gratis}</p>
             )}
           </Cartao>
-          {!emCurso && !pelaEquipa && (["pro", "equipa"] as const).map((plano) => (
+          {!emCurso && !pelaEquipa && !betaAte && (["pro", "equipa"] as const).map((plano) => (
             <Cartao key={plano} titulo={nomes[plano]} idTitulo={plano}>
               <p className="text-texto-2">{plano === "pro" ? t.proTexto : t.equipaTexto}</p>
               <ul className="list-disc pl-6 text-texto-2">

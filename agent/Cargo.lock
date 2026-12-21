@@ -242,6 +242,7 @@ name = "drivingai-engineer"
 version = "0.1.0"
 dependencies = [
  "drivingai-core",
+ "serde_json",
 ]
 
 [[package]]
@@ -309,11 +310,21 @@ dependencies = [
 name = "drivingai-syscheck"
 version = "0.1.0"
 dependencies = [
+ "drivingai-telemetry-acc",
  "drivingai-telemetry-f1",
  "drivingai-telemetry-iracing",
  "serde_json",
  "sysinfo",
  "winreg",
+]
+
+[[package]]
+name = "drivingai-telemetry-acc"
+version = "0.1.0"
+dependencies = [
+ "drivingai-session",
+ "drivingai-shm",
+ "drivingai-telemetry-f1",
 ]
 
 [[package]]

@@ -851,6 +851,66 @@ window.LM_PC = [
   "With the game on this PC, nothing to do. If the game is on another PC or a console, allow the app on private networks when Windows asks; if you've already said no, change it in Windows Security > Firewall & network protection > Allow an app through firewall (UDP port {porta})."
  ],
  [
+  "iRacing (telemetria)",
+  "iRacing (telemetria)",
+  "iRacing (telemetría)",
+  "iRacing (telemetry)"
+ ],
+ [
+  "a receber dados do iRacing",
+  "recebendo dados do iRacing",
+  "recibiendo datos de iRacing",
+  "receiving data from iRacing"
+ ],
+ [
+  "o iRacing está aberto, sem carro em pista",
+  "o iRacing está aberto, sem carro na pista",
+  "iRacing está abierto, sin coche en pista",
+  "iRacing is open, with no car on track"
+ ],
+ [
+  "Entra num carro: o engenheiro começa quando saíres para a pista.",
+  "Entre em um carro: o engenheiro começa quando você sair para a pista.",
+  "Sube a un coche: el ingeniero empieza cuando salgas a pista.",
+  "Get in a car: your engineer starts when you go out on track."
+ ],
+ [
+  "o iRacing está fechado (só conta se jogas iRacing)",
+  "o iRacing está fechado (só importa se você joga iRacing)",
+  "iRacing está cerrado (solo importa si juegas a iRacing)",
+  "iRacing is closed (only matters if you play iRacing)"
+ ],
+ [
+  "Nada a fazer. Se jogas iRacing, abre-o: o LapsMate liga-se sozinho, sem configurar nada.",
+  "Nada a fazer. Se você joga iRacing, abra o jogo: o LapsMate se conecta sozinho, sem configurar nada.",
+  "Nada que hacer. Si juegas a iRacing, ábrelo: LapsMate se conecta solo, sin configurar nada.",
+  "Nothing to do. If you play iRacing, open it: LapsMate connects on its own, with no setup."
+ ],
+ [
+  "versão do iRacing que o LapsMate ainda não conhece",
+  "versão do iRacing que o LapsMate ainda não conhece",
+  "versión de iRacing que LapsMate todavía no conoce",
+  "a version of iRacing LapsMate doesn't know yet"
+ ],
+ [
+  "Atualiza o LapsMate. Se já está atualizado, diz-nos em Reportar problema.",
+  "Atualize o LapsMate. Se já estiver atualizado, avise a gente em Relatar problema.",
+  "Actualiza LapsMate. Si ya está actualizado, avísanos en Informar de un problema.",
+  "Update LapsMate. If it's already up to date, let us know via Report a problem."
+ ],
+ [
+  "engenheiro ao vivo no iRacing",
+  "engenheiro ao vivo no iRacing",
+  "ingeniero en directo en iRacing",
+  "live engineer in iRacing"
+ ],
+ [
+  "sem dados do F1 25: estás no iRacing",
+  "sem dados do F1 25: você está no iRacing",
+  "sin datos de F1 25: estás en iRacing",
+  "no F1 25 data: you're in iRacing"
+ ],
+ [
   "CPU {cpu} % · {ram} MB",
   "CPU {cpu}% · {ram} MB",
   "CPU {cpu} % · {ram} MB",

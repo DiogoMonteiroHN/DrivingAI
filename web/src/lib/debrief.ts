@@ -1,9 +1,13 @@
 /** Debrief com o engenheiro (passo 3.3, PLANO §4.8): o que se manda ao modelo de IA e a
  *  validação do que ele devolve. Sem rede e sem Supabase (testado com node --test). */
+import { type CodigoLingua, REGISTO_LINGUAS } from "../i18n/linguas.ts";
 import type { Grelha } from "./microsetores.ts";
 
-export type Lingua = "pt-PT" | "pt-BR" | "es-ES" | "en-GB";
-export const LINGUA_DO_SITE: Record<string, Lingua> = { pt: "pt-PT", br: "pt-BR", es: "es-ES", en: "en-GB" };
+/** As línguas do debrief são as do site (registo em `i18n/linguas.ts`). */
+export type Lingua = CodigoLingua;
+export const LINGUA_DO_SITE: Record<string, Lingua> = Object.fromEntries(
+  REGISTO_LINGUAS.map((l) => [l.caminho, l.codigo]),
+);
 
 export const TIPOS_DECISAO = ["setup", "treino", "alvo", "nota"] as const;
 export type TipoDecisao = (typeof TIPOS_DECISAO)[number];
@@ -150,6 +154,7 @@ export function contextoSessao(
   return linhas.join("\n");
 }
 
+/** Como o engenheiro escreve em cada língua do registo (uma por língua: sem ela não compila). */
 const ESTILO: Record<Lingua, string> = {
   "pt-PT":
     "European Portuguese (Portugal). Address the driver as \"tu\" (\"estás a travar\"), never gerund, never Brazilian words. Vocabulary: travar/travagem, ponto de travagem, curva, reta, corretor, subviragem/sobreviragem, volta lançada, décimas. Decimal comma (1,4 s).",

@@ -48,11 +48,27 @@ do $$ begin
   assert (select count(*) from public.meu_lugar_pago_equipa()) = 0, 'o dono não conta (tem a sua subscrição)';
 end $$;
 reset role;
+-- A mesma regra, do lado do servidor (função pagamentos).
+do $$ begin
+  assert public.tem_lugar_pago_equipa('00000000-0000-0000-0000-0000000288a2'), 'servidor: B tem lugar';
+  assert not public.tem_lugar_pago_equipa('00000000-0000-0000-0000-0000000288a3'), 'servidor: C fora';
+  assert not public.tem_lugar_pago_equipa('00000000-0000-0000-0000-0000000288a1'), 'servidor: dono não';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000288a2');
+do $$ begin
+  assert pg_temp.erro('select public.tem_lugar_pago_equipa(auth.uid())') = '42501', 'só o servidor';
+end $$;
+reset role;
 update public.subscriptions set estado = 'cancelada' where user_id = '00000000-0000-0000-0000-0000000288a1';
 select pg_temp.as_user('00000000-0000-0000-0000-0000000288a2');
 do $$ begin
   assert (select count(*) from public.meu_lugar_pago_equipa()) = 0, 'dono sem plano: nada';
 end $$;
+reset role;
+do $$ begin
+  assert not public.tem_lugar_pago_equipa('00000000-0000-0000-0000-0000000288a2'), 'servidor: dono sem plano';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000288a2');
 reset role;
 select pg_temp.as_user(null);
 do $$ begin
