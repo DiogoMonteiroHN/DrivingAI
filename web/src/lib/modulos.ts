@@ -5,7 +5,7 @@
 export type IdModulo = "sessoes" | "licenca" | "equipa" | "plano" | "pcs" | "admin";
 export type IdPagina =
   | "sessoes" | "clips" | "progresso" | "desafios" | "desafioSemanal" | "campeonatos" | "treino" | "estilo" | "licenca" | "convites" | "avaliacao" | "paginaPublica" | "equipa" | "duelo" | "minhaEquipa" | "plano" | "beta" | "perfil" | "exportar" | "apagarConta" | "pcs" | "ligar" | "linguas"
-  | "voz" | "ia" | "empresa" | "relatorios" | "custos" | "linguasPedidas" | "desafiosSemanais" | "campeonatosAdmin" | "avaliacoes" | "paises" | "utilizadores" | "pagamentos" | "betaAdmin";
+  | "voz" | "ia" | "empresa" | "relatorios" | "custos" | "linguasPedidas" | "desafiosSemanais" | "campeonatosAdmin" | "avaliacoes" | "paises" | "utilizadores" | "pagamentos" | "betaAdmin" | "auditoria" | "metricas";
 /** Cor do módulo: um dos tokens de globals.css. */
 export type CorModulo = "cobre" | "roxo" | "vermelho-dado" | "verde" | "texto-2";
 
@@ -78,6 +78,8 @@ export const MODULOS: readonly Modulo[] = [
       { id: "utilizadores", caminho: null },
       { id: "pagamentos", caminho: "/admin/pagamentos" },
       { id: "betaAdmin", caminho: "/admin/beta" },
+      { id: "metricas", caminho: "/admin/metricas" },
+      { id: "auditoria", caminho: "/admin/auditoria" },
     ],
   },
 ];
