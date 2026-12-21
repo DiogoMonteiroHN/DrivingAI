@@ -71,5 +71,14 @@ export async function entrarEquipa(dados: FormData): Promise<void> {
   const { error } = await conta.supabase.rpc("entrar_equipa", { p_codigo: codigo });
   const e = error ? erroEquipa(error) : null;
   // Quem entra não é o dono: a mensagem do plano é outra.
-  redirect(e ? `${volta}?erro=${e === "plano" ? "planoDono" : e}` : `/${lang}/conta/equipa`);
+  if (e) redirect(`${volta}?erro=${e === "plano" ? "planoDono" : e}`);
+  // Já paga o Pro e ficou com um lugar pago: vai para O meu plano, que mostra o aviso (nunca
+  // se cancela nem reembolsa sozinho; decide o piloto).
+  const [sub, lugar] = await Promise.all([
+    conta.supabase.from("subscriptions").select("plano, estado").eq("user_id", conta.user.id).maybeSingle(),
+    conta.supabase.rpc("meu_lugar_pago_equipa"),
+  ]);
+  const duplo = sub.data?.plano === "pro" && ["ativa", "teste", "pagamento_falhou"].includes(String(sub.data?.estado))
+    && Array.isArray(lugar.data) && lugar.data.length === 1;
+  redirect(duplo ? `/${lang}/conta/plano` : `/${lang}/conta/equipa`);
 }

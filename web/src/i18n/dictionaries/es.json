@@ -842,7 +842,8 @@
         "sessao": "La sesión ha terminado. Vuelve a entrar.",
         "falhou": "No se ha podido abrir el pago. Inténtalo más tarde.",
         "perfil": "Para pagar tienes que terminar el registro (perfil y dirección).",
-        "falhouPortal": "No se ha podido abrir la gestión de la suscripción. Inténtalo más tarde."
+        "falhouPortal": "No se ha podido abrir la gestión de la suscripción. Inténtalo más tarde.",
+        "lugar_equipa": "Ya tienes las funciones de Pro por tu plaza en el equipo. No necesitas suscribirte a Pro."
       },
       "equipaTexto": "Para equipos de liga u online: todo lo que tiene el Pro, para cada piloto del equipo.",
       "equipaLugares": "3 plazas: tú y dos pilotos más, que invitas en Gestionar el equipo;",
@@ -853,7 +854,8 @@
       },
       "mudarParaEquipa": "Para pasar al plan Equipo, cancela primero el Pro (sigue activo hasta el final del periodo) y después suscríbete al Equipo.",
       "semPrecos": "Este plan todavía no tiene precio definido.",
-      "pelaEquipa": "Tienes las funciones del Pro por el equipo {equipa}, mientras el plan Equipo de {dono} esté activo. No necesitas suscribirte."
+      "pelaEquipa": "Tienes las funciones del Pro por el equipo {equipa}, mientras el plan Equipo de {dono} esté activo. No necesitas suscribirte.",
+      "avisoDuplo": "Ya pagas Pro. Con tu plaza en el equipo no lo necesitas: puedes cancelarlo en «Gestionar suscripción», sin perder nada hasta el final del periodo."
     },
     "duelo": {
       "titulo": "Duelo curva a curva",

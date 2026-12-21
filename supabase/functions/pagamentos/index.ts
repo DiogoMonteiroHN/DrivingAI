@@ -70,6 +70,11 @@ Deno.serve(async (req) => {
       const linha = Array.isArray(data) ? data[0] : data;
       return { estado: String(linha?.estado ?? "erro"), pais: typeof linha?.pais === "string" ? linha.pais : null };
     },
+    async lugarPagoEquipa(id) {
+      const { data, error } = await admin.rpc("tem_lugar_pago_equipa", { p_user: id });
+      if (error || typeof data !== "boolean") throw new Error(error?.code ?? "rpc");
+      return data;
+    },
     async cliente(id) {
       const { data, error } = await admin.rpc("cliente_stripe", { p_user: id });
       if (error) throw new Error(error.code ?? "rpc");
