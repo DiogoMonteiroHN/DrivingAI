@@ -843,7 +843,7 @@
         "falhou": "No se ha podido abrir el pago. Inténtalo más tarde.",
         "perfil": "Para pagar tienes que terminar el registro (perfil y dirección).",
         "falhouPortal": "No se ha podido abrir la gestión de la suscripción. Inténtalo más tarde.",
-        "lugar_equipa": "Ya tienes las funciones de Pro por tu plaza en el equipo. No necesitas suscribirte a Pro."
+        "lugar_equipa": "Ya tienes las funciones del Pro por tu plaza en el equipo. No necesitas suscribirte al Pro."
       },
       "equipaTexto": "Para equipos de liga u online: todo lo que tiene el Pro, para cada piloto del equipo.",
       "equipaLugares": "3 plazas: tú y dos pilotos más, que invitas en Gestionar el equipo;",
@@ -852,12 +852,12 @@
         "mensal": "Suscribirse al plan Equipo (mensual)",
         "anual": "Suscribirse al plan Equipo (anual)"
       },
-      "mudarParaEquipa": "Para pasar al plan Equipo, cancela primero el Pro (sigue activo hasta el final del periodo) y después suscríbete al Equipo.",
+      "mudarParaEquipa": "Para pasar al plan Equipo, el Pro tiene que terminar primero: cancélalo en «Gestionar suscripción» (sigue activo hasta el final del periodo) y, cuando acabe el periodo, suscríbete aquí al Equipo.",
       "semPrecos": "Este plan todavía no tiene precio definido.",
       "pelaEquipa": "Tienes las funciones del Pro por el equipo {equipa}, mientras el plan Equipo de {dono} esté activo. No necesitas suscribirte.",
-      "avisoDuplo": "Ya pagas Pro. Con tu plaza en el equipo no lo necesitas: puedes cancelarlo en «Gestionar suscripción», sin perder nada hasta el final del periodo.",
+      "avisoDuplo": "Ya pagas el Pro. Con tu plaza en el equipo no lo necesitas: puedes cancelarlo en «Gestionar suscripción», sin perder nada hasta el final del periodo.",
       "beta": "Beta",
-      "pelaBeta": "Estás en la beta cerrada: tienes las funciones de Pro sin pagar hasta el {data}. No necesitas suscribirte."
+      "pelaBeta": "Estás en la beta cerrada: tienes las funciones del Pro sin pagar hasta el {data}. No necesitas suscribirte."
     },
     "duelo": {
       "titulo": "Duelo curva a curva",
@@ -994,7 +994,7 @@
       "cancelar": "Cancelar invitación",
       "novoConvite": "Crear invitación",
       "apagar": "Eliminar el equipo",
-      "apagarTexto": "Los compañeros salen del equipo y dejan de tener las funciones de pago que les daba. Las sesiones de cada uno no se borran.",
+      "apagarTexto": "Los compañeros salen del equipo y dejan de tener las funciones de pago que les daba. Las sesiones de cada uno no se borran. Eliminar el equipo no cancela tu plan Equipo: para dejar de pagar, cancélalo en «Gestionar suscripción», en Mi plan.",
       "confirmo": "Quiero eliminar el equipo",
       "apagarBotao": "Eliminar equipo",
       "outras": "Equipos de los que eres miembro",
@@ -1012,7 +1012,7 @@
     },
     "beta": {
       "titulo": "Beta cerrada",
-      "intro": "Estamos eligiendo un grupo pequeño de pilotos para probar LapsMate antes del lanzamiento. Quien sea aceptado tiene las funciones de Pro sin pagar durante la beta y puede dejarnos su opinión aquí.",
+      "intro": "Estamos eligiendo un grupo pequeño de pilotos para probar LapsMate antes del lanzamiento. Quien sea aceptado tiene las funciones del Pro sin pagar durante la beta y puede dejarnos su opinión aquí.",
       "inscrever": "Apuntarme",
       "jogos": "¿En qué juegos corres?",
       "motivo": "¿Por qué quieres entrar? (opcional)",
@@ -1028,7 +1028,7 @@
       },
       "explica": {
         "pendente": "Hemos recibido tu inscripción. Cuando decidamos, te avisaremos en la campana del panel y aquí.",
-        "ativo": "Tienes las funciones de Pro sin pagar. Cuéntanos qué funciona y qué no.",
+        "ativo": "Tienes las funciones del Pro sin pagar. Cuéntanos qué funciona y qué no.",
         "recusado": "Esta vez no has entrado. Gracias por tu interés.",
         "terminado": "Tu participación en la beta ha terminado. Gracias por la ayuda."
       },
@@ -1052,7 +1052,7 @@
       "enviarFeedback": "Enviar opinión",
       "oks": {
         "inscrito": "Inscripción guardada.",
-        "saiu": "Has salido de la beta y la inscripción se ha borrado.",
+        "saiu": "Has salido de la beta y se han borrado la inscripción y tus opiniones.",
         "feedback": "¡Gracias! Hemos recibido tu opinión."
       },
       "erros": {
@@ -1061,7 +1061,7 @@
         "confirmar": "Confirma que quieres salir.",
         "feedback": "Elige el tema y escribe tu opinión (hasta 2000 caracteres).",
         "fora": "Solo quien está en la beta puede enviar opiniones.",
-        "muitos": "Ya has enviado 10 hoy. Vuelve mañana."
+        "muitos": "Ya has enviado 10 en las últimas 24 horas. Inténtalo más tarde."
       }
     }
   },
@@ -1138,7 +1138,7 @@
       "licenca_nivel": "Has subido al nivel {nivel}.",
       "pc_ligado": "Se ha vinculado un PC nuevo a tu cuenta.",
       "equipa_entrou": "{nome} se ha unido a tu equipo.",
-      "beta_decisao": "Has entrado en la beta cerrada: tienes las funciones de Pro sin pagar. Mira hasta cuándo en Mi plan.",
+      "beta_decisao": "Estás en la beta cerrada: tienes las funciones del Pro sin pagar. Mira hasta cuándo en Mi plan.",
       "beta_recusado": "Esta vez no has entrado en la beta cerrada. Gracias por tu interés.",
       "beta_terminado": "Tu participación en la beta cerrada ha terminado. Gracias por la ayuda."
     },
