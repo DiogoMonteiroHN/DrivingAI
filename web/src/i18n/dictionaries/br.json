@@ -753,7 +753,7 @@
     },
     "campeonatos": {
       "titulo": "Campeonatos",
-      "texto": "Campeonatos por país e entre países: várias rodadas, cada uma em uma pista, com pontos pela sua melhor volta. Entre em um campeonato do seu país e corra com o app conectado à conta.",
+      "texto": "Campeonatos por país, entre países e por região: várias rodadas, cada uma em uma pista, com pontos pela sua melhor volta. Entre em um campeonato do seu país ou da sua região e corra com o app conectado à conta.",
       "erro": "Não foi possível mostrar os campeonatos. Tente de novo.",
       "nenhum": "Ainda não há campeonatos. Quando houver, aparecem aqui.",
       "naoExiste": "Esse campeonato não existe.",
@@ -767,6 +767,7 @@
       "estasDentro": "Você está neste campeonato.",
       "regras": "Regras",
       "paises": "Países",
+      "regiao": "Região",
       "carro": "Carro",
       "nivel": "Licença",
       "todosNiveis": "Todos os níveis",
@@ -776,6 +777,9 @@
       "selecaoTexto": "Em cada rodada, somam os {n} melhores pilotos de cada país.",
       "entrar": "Entrar no campeonato",
       "entrarTexto": "Ao entrar, seu nome público, seu país, seus pontos e seus tempos em cada rodada aparecem nas classificações, que só quem tem conta vê. O país é o do seu endereço agora e fica até o fim do campeonato: se você mudar o endereço para outro país, deixa de pontuar. Você pode sair quando quiser; se voltar, volta com o mesmo país.",
+      "entrarTextoRegiao": "Ao entrar, seu nome público, seu país, seus pontos e seus tempos em cada rodada aparecem nas classificações, que só quem tem conta vê. Como este campeonato é de uma região, quem o vê fica sabendo que seu endereço é desta região (nunca o endereço em si). A região é a do seu endereço agora e fica até o fim do campeonato: se você mudar o endereço para outra região, deixa de pontuar. Você pode sair quando quiser; se voltar, volta com a mesma região.",
+      "tuaRegiao": "A região do seu endereço: {regiao}.",
+      "regiaoNaoReconhecida": "A região escrita no seu endereço está vazia ou não bate com a lista de distritos, províncias e estados, por isso você não pode entrar em campeonatos regionais. Por enquanto, só há lista para Portugal, Espanha e Brasil.",
       "sair": "Sair do campeonato",
       "sairTexto": "Ao sair, você deixa de aparecer nas classificações. Suas voltas continuam na sua conta.",
       "erroEntrar": "Não foi possível entrar no campeonato. Tente de novo.",
@@ -784,6 +788,7 @@
         "ok": "",
         "fechado": "Este campeonato não aceita mais pilotos.",
         "pais": "Só podem entrar pilotos com endereço em um dos países deste campeonato. Quem já entrou e saiu só pode voltar com o endereço no mesmo país.",
+        "regiao": "Só podem entrar pilotos com endereço nesta região (o distrito, a província ou o estado escrito no endereço tem que bater com a lista). Quem já entrou e saiu só pode voltar com o endereço na mesma região.",
         "nivel": "Este campeonato é só para outro nível de licença.",
         "perfil": "Termine primeiro o cadastro.",
         "semRondas": "As inscrições abrem quando o calendário for anunciado."
@@ -807,9 +812,12 @@
       "pilotosN": "{n} pilotos",
       "pilotosUm": "1 piloto",
       "nota": "Em cada rodada conta a melhor volta de cada piloto: válida para o jogo, com o tempo oficial, enviada pelo app com o arquivo da telemetria, de sessões iniciadas durante a rodada (ou na véspera) nesta pista, com este carro e nestas condições, e recebida dentro da rodada (horários em UTC). Tempos abaixo do mínimo da rodada ficam de fora. Cada rodada é encerrada pouco depois de acabar e o resultado deixa de mudar. Desempate em uma rodada: quem enviou o tempo primeiro; na geral: mais vitórias, depois quem entrou primeiro. Seleções com os mesmos pontos ficam na mesma posição.",
-      "emPreparacao": "Prêmios e campeonatos por região: em preparação.",
+      "emPreparacao": "Prêmios: em preparação. Campeonatos por região: por enquanto, só com a lista de regiões de Portugal, Espanha e Brasil.",
       "tentarOutraVez": "Tentar de novo",
       "foraMorada": "Você não está pontuando: seu endereço não é mais do país com que você entrou neste campeonato. Os pontos das rodadas já encerradas ficam.",
+      "foraRegiao": "Você não está pontuando: seu endereço não é mais da região com que você entrou neste campeonato. Os pontos das rodadas já encerradas continuam.",
+      "poucosPilotos": "Os nomes dos outros pilotos só aparecem quando houver pelo menos {n} neste campeonato regional. Por enquanto, você vê só a sua linha.",
+      "poucosPilotosFora": "A classificação deste campeonato regional só aparece quando houver pelo menos {n} pilotos com endereço na região.",
       "rondaLugares": "Depois que a rodada é encerrada, as posições não mudam: se faltar um número, é de um piloto que saiu do campeonato."
     },
     "avaliacao": {

@@ -13,7 +13,15 @@ export type Campeonato = {
   seguranca_minima: number | null;
   pontos: number[];
   pilotos_por_pais: number;
+  /** Código da região (lista oficial, `regioes`) num campeonato regional; null nos outros. */
+  regiao: string | null;
 };
+
+/** Uma região da lista oficial (distritos de PT, províncias de ES, estados do BR). */
+export type Regiao = { pais: string; codigo: string; nome: string };
+
+/** Menos participantes do que isto num campeonato regional: cada um só se vê a si. */
+export const MINIMO_REGIONAL = 5;
 
 export type Ronda = {
   campeonato_id: number;
@@ -54,7 +62,7 @@ export function estadoCampeonato(rondas: readonly Ronda[], agora: Date): EstadoC
 }
 
 /** Motivos que `entrar_campeonato` devolve. */
-export const MOTIVOS_ENTRAR = ["ok", "fechado", "pais", "nivel", "perfil"] as const;
+export const MOTIVOS_ENTRAR = ["ok", "fechado", "pais", "regiao", "nivel", "perfil"] as const;
 export type MotivoEntrar = (typeof MOTIVOS_ENTRAR)[number];
 export function lerMotivo(v: unknown): MotivoEntrar | null {
   return typeof v === "string" && (MOTIVOS_ENTRAR as readonly string[]).includes(v) ? (v as MotivoEntrar) : null;
@@ -108,6 +116,16 @@ export function validarCampeonato(v: Record<string, unknown>, niveis: readonly N
   const n = Number(typeof v.pilotos_por_pais === "string" ? v.pilotos_por_pais.trim() : NaN);
   if (!Number.isInteger(n) || n < 1 || n > 20) return { ok: false, campo: "pilotos_por_pais" };
   return { ok: true, valores: { nome, jogo: "f1-25", carro, paises, nivel, seguranca_minima, pontos, pilotos_por_pais: n } };
+}
+
+/** Região escolhida no formulário do Super Admin ("PT:03"), que tem de ser do único país do
+ *  campeonato. Vazio = campeonato sem região (devolve null); errado = "erro". */
+export function lerRegiao(v: unknown, paises: readonly string[]): { pais: string; codigo: string } | null | "erro" {
+  if (v === null || v === undefined || v === "") return null;
+  if (typeof v !== "string") return "erro";
+  const m = /^([A-Z]{2}):([A-Z0-9]{1,3})$/.exec(v);
+  if (!m || paises.length !== 1 || paises[0] !== m[1]) return "erro";
+  return { pais: m[1], codigo: m[2] };
 }
 
 /** Data e hora do formulário (input datetime-local), lida como UTC. */
