@@ -37,6 +37,14 @@ jobs:
         run: rustup show active-toolchain || rustup toolchain install
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
+      # Modelo do Whisper (31 MB, fora do git) para o teste do reconhecimento de voz com os
+      # pedaços gravados (`crates/stt/tests/reconhecer.rs`); o teste confere o SHA-256.
+      - name: Modelo do reconhecimento de voz
+        run: |
+          New-Item -ItemType Directory -Force target/stt-modelo | Out-Null
+          if (-not (Test-Path target/stt-modelo/ggml-tiny-q5_1.bin)) {
+            Invoke-WebRequest -Uri https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q5_1.bin -OutFile target/stt-modelo/ggml-tiny-q5_1.bin
+          }
       - run: cargo test --workspace
       # Orçamento do agente (PLANO: CPU médio < 1 %; bloqueia releases): uma sessão
       # simulada passa pelo agente inteiro e o custo é projetado para o ritmo do jogo.

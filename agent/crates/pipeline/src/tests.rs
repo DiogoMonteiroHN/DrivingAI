@@ -538,6 +538,109 @@ fn a_short_tap_repeats_the_last_message() {
     assert_eq!(p.take_talk_events(), vec![PttEvent::Repeat]);
 }
 
+/// Pacotes na reta (sem curvas por perto), para o árbitro poder falar; devolve o que disse.
+fn straight_after(p: &mut Pipeline, t: u64) -> Vec<String> {
+    let mut out = Vec::new();
+    for k in 0..10u64 {
+        for dec in p.on_datagram(&lap_data(3, 0.0, 0, 1), t + k * 100) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+            out.push(m.text);
+        }
+    }
+    out
+}
+
+#[test]
+fn the_button_is_pressed_before_it_counts_as_talking() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    assert!(!p.talk_pressed());
+    // Logo ao carregar (ainda pode ser um toque): o microfone já pode abrir.
+    p.on_datagram(&buttons_event(ACTION1), 10);
+    assert!(p.talk_pressed());
+    p.on_datagram(&buttons_event(0), 100);
+    assert!(!p.talk_pressed());
+    // Preso mais de 20 s: deixa de contar (o microfone fecha).
+    p.on_datagram(&buttons_event(ACTION1), 1_000);
+    p.on_datagram(&lap_data(1, 0.0, 0, 1), 22_000);
+    assert!(!p.talk_pressed());
+}
+
+#[test]
+fn a_spoken_mode_request_is_applied_and_answered_with_a_recorded_phrase() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    // O que o Whisper tiny ouviu num pedaço gravado "Modo corrida." (com o erro dele).
+    let r = p.on_driver_said("Mado corrida, modo corrida,", 1_000);
+    assert_eq!(r.as_deref(), Some("Modo corrida."));
+    assert_eq!(p.prefs().mode, DrivingMode::Race);
+    assert!(
+        !p.mode_is_auto(),
+        "pedido por voz: o modo deixa de seguir a sessão"
+    );
+    let said = straight_after(&mut p, 1_100);
+    assert_eq!(said, vec!["Modo corrida.".to_string()]);
+    assert!(drivingai_engineer::speech::pieces(&said[0]).is_some());
+}
+
+#[test]
+fn a_spoken_request_in_spanish_and_one_not_understood() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.set_language(
+        drivingai_engineer::Lingua::EsEs,
+        Arc::new(|t: &str| Some(t.to_string())),
+    );
+    p.on_datagram(&session(0, 30), 0);
+    assert_eq!(
+        p.on_driver_said("A partir de ahora, solo lo esencial.", 1_000)
+            .as_deref(),
+        Some("Só o essencial a partir de agora.")
+    );
+    assert_eq!(p.prefs().detail, drivingai_engineer::Detail::Minimal);
+    assert_eq!(
+        straight_after(&mut p, 1_100),
+        vec!["Só o essencial a partir de agora.".to_string()]
+    );
+    assert_eq!(
+        p.on_driver_said("Música,", 20_000).as_deref(),
+        Some("Não percebi, podes repetir?")
+    );
+    let said = straight_after(&mut p, 25_000);
+    assert_eq!(said, vec!["Não percebi, podes repetir?".to_string()]);
+}
+
+#[test]
+fn spoken_repeat_and_best_lap() {
+    let (mut p, said) = run(&[TRACK, TRACK]);
+    let last = said.last().map(|s| s.1.clone());
+    let t = said.last().map_or(0, |s| s.0) + 20_000;
+    assert_eq!(p.on_driver_said("Repete!", t), None);
+    let again = straight_after(&mut p, t + 100);
+    assert_eq!(again.first().cloned(), last);
+    // A melhor volta, com o número e o tempo dela, em pedaços gravados.
+    let best = p.tracker.laps().best_lap().map(|l| (l.number, l.time_ms));
+    let r = p.on_driver_said("Qual é a minha melhor volta?", t + 30_000);
+    match best {
+        Some((n, ms)) => {
+            let text = r.expect("há melhor volta");
+            assert_eq!(Some(text.clone()), drivingai_engineer::best_lap_call(n, ms));
+            assert!(
+                drivingai_engineer::speech::pieces(&text).is_some(),
+                "{text}"
+            );
+        }
+        None => assert_eq!(r, None),
+    }
+}
+
+#[test]
+fn no_best_lap_yet_says_nothing() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    assert_eq!(p.on_driver_said("qual é a minha melhor volta", 1_000), None);
+    assert!(straight_after(&mut p, 1_100).is_empty());
+}
+
 #[test]
 fn other_buttons_and_another_action_do_nothing() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);

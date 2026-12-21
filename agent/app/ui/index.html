@@ -55,8 +55,8 @@
   <label for="modo" data-t="modo.pede">O que o engenheiro te pede</label>
   <select id="modo"></select>
   <p class="muted" id="modo-ajuda"></p>
-  <!-- Escondido até haver microfone (passo 8, parte 2). -->
-  <p class="muted" data-t="modo.radio" hidden>Também podes pedir ao rádio: "modo corrida", "vamos poupar pneus".</p>
+  <!-- Só aparece com o reconhecimento de voz pronto (passo 8, parte 2). -->
+  <p class="muted" data-t="modo.radio" data-microfone hidden>Também podes pedir ao rádio: "modo corrida", "vamos poupar pneus".</p>
 </section>
 
 <section class="card">
@@ -72,8 +72,8 @@
   <label for="volume"><span data-t="voz.volume">Volume</span> <output id="volume-v">80 %</output></label>
   <input type="range" id="volume" min="0" max="100" step="10" value="80">
   <p class="muted" id="voz-estado"></p>
-  <!-- Escondido até haver microfone (passo 8, parte 2). -->
-  <p class="muted" data-t="voz.pedir" hidden>Também podes pedir por voz: "fala mais depressa", "mais baixo".</p>
+  <!-- Só aparece com o reconhecimento de voz pronto (passo 8, parte 2). -->
+  <p class="muted" data-t="voz.pedir" data-microfone hidden>Também podes pedir por voz: "fala mais depressa", "mais baixo".</p>
 </section>
 
 <section class="card" id="aprender">

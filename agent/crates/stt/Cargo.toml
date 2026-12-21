@@ -1,0 +1,25 @@
+[package]
+name = "drivingai-stt"
+description = "Ouvir o piloto (passo 8, parte 2): microfone só com o botão carregado e reconhecimento de fala local (Whisper), sem áudio para a cloud nem para o disco."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+# Só CPU (sem GPU: o orçamento do agente é 0 % de GPU).
+whisper-rs = { version = "0.16", default-features = false }
+# A mesma versão que o rodio já traz (saída de som): não compila outra.
+cpal = "0.18"
+ring = "0.17"
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "platform-verifier", "win-system-proxy"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+
+[dev-dependencies]
+drivingai-audio = { path = "../audio" }
+drivingai-engineer = { path = "../engineer" }
