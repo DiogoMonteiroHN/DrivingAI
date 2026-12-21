@@ -5,9 +5,11 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { condicaoDaSessao } from "@/lib/biblioteca";
 import { exigirConta } from "@/lib/conta";
 import { ondeMaisPerco } from "@/lib/duelo";
+import { tracadoDaPista } from "@/lib/pista-real";
 import { rotuloPista } from "@/lib/pistas";
-import { tempoVolta } from "@/lib/tempos";
+import { idPista, tempoVolta } from "@/lib/tempos";
 import { carregarComparacao, type VoltaAberta } from "@/lib/voltas-abertas-dados";
+import pistasOsm from "../../../../../../public/dados/pistas-osm.json";
 import { Cartao } from "../../../_painel/blocos";
 import { fraseResumo, GraficoTracos, MapaDuelo, TabelaDuelo } from "../../../conta/equipa/duelo/vistas";
 
@@ -72,7 +74,8 @@ export default async function VoltaAbertaPage({ params }: PageProps<"/[lang]/bib
             </Cartao>
             {r.mapa && (
               <Cartao titulo={td.mapaTitulo} idTitulo="aberta-mapa">
-                <MapaDuelo mapa={r.mapa.mapa} curvas={r.curvas} colega={autor} sep={sep} t={td} curvaLonga={curvaLonga} />
+                <MapaDuelo mapa={r.mapa.mapa} curvas={r.curvas} colega={autor} sep={sep} t={td} curvaLonga={curvaLonga}
+                  real={tracadoDaPista(pistasOsm, aberta.jogo, idPista(aberta.pista))} osm={d.conta.sessoes.mapa.real} />
               </Cartao>
             )}
             <Cartao titulo={td.tabelaTitulo} idTitulo="aberta-tabela">
