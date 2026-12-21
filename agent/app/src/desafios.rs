@@ -98,9 +98,12 @@ fn passo(
     let Some(d) = desafios::desta_pista(lista, &pista, crate::voltas::condicao(condicao)) else {
         return;
     };
-    if let Some(texto) =
-        drivingai_engineer::challenge_briefing(d.margem_ms, d.curva, d.curva_perda_ms)
-        && agent.say_conversation(&texto)
+    if let Some(texto) = drivingai_engineer::challenge_briefing(
+        d.margem_ms,
+        d.curva,
+        d.curva_perda_ms,
+        agent.lingua(),
+    ) && agent.say_conversation(&texto)
     {
         log.info("desafios", "briefing do desafio desta pista");
     }

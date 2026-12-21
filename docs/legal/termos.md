@@ -46,6 +46,7 @@ A licença, os indicadores (segurança, ritmo, consistência, estilo) e as class
 ## 10. Software e propriedade intelectual
 - O código da aplicação está disponível sob a licença FSL-1.1-ALv2 (ver `LICENSE.md`). O nome, logótipo e identidade DrivingAI são nossos.
 - O serviço na cloud, os modelos e os dados agregados são nossos.
+- O traçado real das pistas no mapa vem do OpenStreetMap (© contribuidores do OpenStreetMap), sob a Open Database License (ODbL) 1.0. Os traçados derivados não são nossos: ficam sob a mesma licença e públicos em `/dados/pistas-osm.json` (ver `docs/legal/marcas-e-licencas.md`).
 
 ## 11. Disponibilidade
 Fazemos o possível para o serviço estar sempre disponível, mas pode haver interrupções (manutenção, falhas, atualizações dos jogos que alterem a telemetria). Os jogos podem mudar ou deixar de publicar dados; não controlamos isso.

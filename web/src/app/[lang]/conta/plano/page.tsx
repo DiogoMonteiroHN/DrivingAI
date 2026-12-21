@@ -9,7 +9,7 @@ import { abrirPagamento, abrirPortal } from "./acoes";
 // O meu plano (passo 4.1): o plano atual (escrito só pelo webhook do Stripe) e os botões
 // para assinar o Pro ou gerir a subscrição. Sem configuração: "em preparação", nada se cobra.
 type Sub = { plano: string; estado: string; periodo: string | null; renova_em: string | null; cancelar_no_fim: boolean };
-const ERROS = new Set(["em_preparacao", "ja_tem", "pais", "sem_cliente", "muitas", "sessao", "falhou", "perfil", "falhouPortal"]);
+const ERROS = new Set(["em_preparacao", "ja_tem", "lugar_equipa", "pais", "sem_cliente", "muitas", "sessao", "falhou", "perfil", "falhouPortal"]);
 
 export default async function Plano({ params, searchParams }: PageProps<"/[lang]/conta/plano">) {
   const { lang } = await params;
@@ -20,19 +20,22 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
   const conta = await exigirConta(lang, `/${lang}/conta/plano`);
   let sub: Sub | null = null;
   let configurado = false;
-  let planos = { pro_mensal: false, pro_anual: false };
+  let planos: Record<string, boolean> = { pro_mensal: false, pro_anual: false, equipa_mensal: false, equipa_anual: false };
   let falhou = false;
+  let pelaEquipa: { equipa: string; dono: string } | null = null;
   if (conta) {
-    const [a, e] = await Promise.all([
+    const [a, e, eq] = await Promise.all([
       conta.supabase.from("subscriptions").select("plano, estado, periodo, renova_em, cancelar_no_fim")
         .eq("user_id", conta.user.id).maybeSingle(),
       chamarPagamentos({ acao: "estado" }),
+      conta.supabase.rpc("meu_lugar_pago_equipa"),
     ]);
-    falhou = !!a.error;
+    pelaEquipa = Array.isArray(eq.data) && eq.data.length === 1 ? eq.data[0] as { equipa: string; dono: string } : null;
+    falhou = !!a.error || !!eq.error;
     sub = (a.data as Sub | null) ?? null;
     configurado = e.status === 200 && e.corpo?.configurado === true;
     const p = e.corpo?.planos as Record<string, unknown> | undefined;
-    planos = { pro_mensal: p?.pro_mensal === true, pro_anual: p?.pro_anual === true };
+    planos = Object.fromEntries(["pro_mensal", "pro_anual", "equipa_mensal", "equipa_anual"].map((k) => [k, p?.[k] === true]));
   }
   const emCurso = sub && ["ativa", "teste", "pagamento_falhou"].includes(sub.estado);
   const data = (v: string | null) => (v ? new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: FUSO[lang] }).format(new Date(v)) : null);
@@ -61,43 +64,62 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
                     {(sub.cancelar_no_fim ? t.acabaEm : t.renovaEm).replace("{data}", data(sub.renova_em) ?? "")}
                   </p>
                 )}
+                {/* Só quando o Pro está mesmo a ser pago e vai renovar (não em teste nem já cancelado). */}
+                {sub.plano === "pro" && pelaEquipa && sub.estado === "ativa" && !sub.cancelar_no_fim ? (
+                  <p role="status" className="border-l-4 border-cobre p-3">{t.avisoDuplo}</p>
+                ) : sub.plano === "pro" && <p className="text-sm text-texto-3">{t.mudarParaEquipa}</p>}
                 <form action={abrirPortal}>
                   <input type="hidden" name="lang" value={lang} />
                   <button type="submit" className={botao} disabled={!configurado}>{t.gerir}</button>
                 </form>
               </>
+            ) : pelaEquipa ? (
+              <>
+                <p className="font-titulo text-3xl font-bold">{nomes.equipa}</p>
+                <p>{t.pelaEquipa.replace("{equipa}", pelaEquipa.equipa).replace("{dono}", pelaEquipa.dono)}</p>
+              </>
             ) : (
               <p className="font-titulo text-3xl font-bold">{nomes.gratis}</p>
             )}
           </Cartao>
-          {!emCurso && (
-            <Cartao titulo={nomes.pro} idTitulo="pro">
-              <p className="text-texto-2">{t.proTexto}</p>
+          {!emCurso && !pelaEquipa && (["pro", "equipa"] as const).map((plano) => (
+            <Cartao key={plano} titulo={nomes[plano]} idTitulo={plano}>
+              <p className="text-texto-2">{plano === "pro" ? t.proTexto : t.equipaTexto}</p>
               <ul className="list-disc pl-6 text-texto-2">
-                <li>{t.proVoz}</li>
-                <li>{t.proDebrief}</li>
+                {plano === "pro" ? (
+                  <>
+                    <li>{t.proVoz}</li>
+                    <li>{t.proDebrief}</li>
+                  </>
+                ) : (
+                  <>
+                    <li>{t.equipaLugares}</li>
+                    <li>{t.equipaColegas}</li>
+                  </>
+                )}
               </ul>
               {!configurado ? (
                 <p>{t.emPreparacao}</p>
               ) : (
                 <>
                   <p className="text-sm text-texto-3">{t.precoNoPagamento}</p>
+                  {!planos[`${plano}_mensal`] && !planos[`${plano}_anual`] && <p className="text-sm">{t.semPrecos}</p>}
                   <div className="flex flex-wrap gap-3">
                     {(["mensal", "anual"] as const).map((periodo) => (
                       <form key={periodo} action={abrirPagamento}>
                         <input type="hidden" name="lang" value={lang} />
+                        <input type="hidden" name="plano" value={plano} />
                         <input type="hidden" name="periodo" value={periodo} />
-                        <button type="submit" className={botao} disabled={!planos[`pro_${periodo}`]}>
-                          {(t.assinar as Record<string, string>)[periodo]}
+                        <button type="submit" className={botao} disabled={!planos[`${plano}_${periodo}`]}>
+                          {(plano === "pro" ? t.assinar : t.assinarEquipa as Record<string, string>)[periodo]}
                         </button>
                       </form>
                     ))}
                   </div>
                 </>
               )}
-              <p className="text-sm text-texto-3">{t.equipaEmBreve}</p>
             </Cartao>
-          )}
+          ))}
         </>
       )}
     </div>

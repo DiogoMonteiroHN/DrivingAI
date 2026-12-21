@@ -166,7 +166,19 @@
         "texto": "Desenhado com as posições do carro que o jogo envia, na volta {volta}. As curvas têm a mesma numeração da tabela curva a curva.",
         "partida": "Linha de meta",
         "curvaLonga": "Curva {n}",
-        "descricao": "Mapa da pista desenhado na volta {volta}, com {n} curvas numeradas."
+        "descricao": "Mapa da pista desenhado na volta {volta}, com {n} curvas numeradas.",
+        "travagem": "Travagem (ou levantar o pé) até à curva, na volta {volta}",
+        "curvaReal": "Curva {n} (no traçado real: curva {real})",
+        "descricaoReal": "Traçado real da pista, do OpenStreetMap, com {n} curvas numeradas.",
+        "real": {
+          "sobreposto": "A faixa larga por baixo é o traçado real da pista (OpenStreetMap), alinhado com o do jogo.",
+          "naoAlinha": "O traçado real desta pista não coincide com o do jogo (pode ser outra configuração da pista): mostramos só o do jogo.",
+          "emPreparacao": "Traçado real desta pista (OpenStreetMap): em preparação.",
+          "semVoltas": "Traçado real da pista (OpenStreetMap). Ainda não há nenhuma volta com mapa nesta sessão: a meta, as curvas do jogo e as zonas de travagem aparecem quando houver.",
+          "numeracaoOsm": "Os números das curvas são os do OpenStreetMap e podem não coincidir com os da tabela curva a curva.",
+          "contribuidores": "contribuidores do OpenStreetMap",
+          "dados": "dados do traçado (ODbL)"
+        }
       },
       "todas": "Todas",
       "resumo": {
@@ -491,6 +503,7 @@
           "morada": "Não conseguimos aceitar esta morada. Confirma o código postal e a localidade.",
           "nome": "Esse nome público já está a ser usado. Escolhe outro.",
           "jaRegistado": "Esta conta já está registada.",
+          "lingua": "Ainda não é possível criar conta nesta língua. Escolhe outra no topo da página.",
           "muitas": "Demasiadas tentativas. Tenta daqui a pouco.",
           "pais": "Ainda não estamos disponíveis nesse país.",
           "sessao": "A sessão terminou. Entra outra vez.",
@@ -732,9 +745,10 @@
       "motivos": {
         "ok": "",
         "fechado": "Este campeonato já não aceita pilotos.",
-        "pais": "Só podem entrar pilotos com a morada num dos países deste campeonato.",
+        "pais": "Só podem entrar pilotos com a morada num dos países deste campeonato. Quem já entrou e saiu só pode voltar com a morada no mesmo país.",
         "nivel": "Este campeonato é só para outro nível de licença.",
-        "perfil": "Acaba primeiro o registo."
+        "perfil": "Acaba primeiro o registo.",
+        "semRondas": "As inscrições abrem quando o calendário for anunciado."
       },
       "calendario": "Calendário",
       "semCalendario": "O calendário ainda não foi anunciado.",
@@ -779,7 +793,7 @@
       "estrelasAjuda": "1 = muito mau, 5 = muito bom.",
       "frase": "Uma frase (opcional)",
       "mostrar": "Aceito que esta avaliação apareça no site do LapsMate, com o meu nome público, as estrelas, a frase e os meus números. Posso tirar esta autorização quando quiser.",
-      "regras": "Sem esta caixa, a tua avaliação só conta para a média. Publicar avaliações no site está em preparação.",
+      "regras": "Se não marcares esta caixa, a tua avaliação só conta para a média. Publicar avaliações no site está em preparação.",
       "enviar": "Enviar avaliação",
       "agoraNao": "Agora não",
       "pedidoTitulo": "Como está a correr?",
@@ -819,7 +833,6 @@
         "mensal": "Assinar o Pro (mensal)",
         "anual": "Assinar o Pro (anual)"
       },
-      "equipaEmBreve": "O plano Equipa chega em breve.",
       "erros": {
         "em_preparacao": "Os pagamentos ainda estão em preparação.",
         "ja_tem": "Já tens uma subscrição em curso.",
@@ -829,8 +842,20 @@
         "sessao": "A sessão terminou. Entra outra vez.",
         "falhou": "Não foi possível abrir o pagamento. Tenta mais tarde.",
         "perfil": "Para pagar precisas de acabar o registo (perfil e morada).",
-        "falhouPortal": "Não foi possível abrir a gestão da subscrição. Tenta mais tarde."
-      }
+        "falhouPortal": "Não foi possível abrir a gestão da subscrição. Tenta mais tarde.",
+        "lugar_equipa": "Já tens as funções do Pro pelo teu lugar na equipa. Não precisas de assinar o Pro."
+      },
+      "equipaTexto": "Para equipas de liga ou online: tudo o que o Pro tem, para cada piloto da equipa.",
+      "equipaLugares": "3 lugares: tu e mais dois pilotos, que convidas em Gerir a equipa;",
+      "equipaColegas": "cada colega nos lugares da equipa tem as funções do Pro enquanto o teu plano estiver ativo.",
+      "assinarEquipa": {
+        "mensal": "Assinar o plano Equipa (mensal)",
+        "anual": "Assinar o plano Equipa (anual)"
+      },
+      "mudarParaEquipa": "Para passar ao plano Equipa, cancela primeiro o Pro (fica ativo até ao fim do período) e depois assina o Equipa.",
+      "semPrecos": "Este plano ainda não tem preço definido.",
+      "pelaEquipa": "Tens as funções do Pro pela equipa {equipa}, enquanto o plano Equipa de {dono} estiver ativo. Não precisas de assinar.",
+      "avisoDuplo": "Já pagas o Pro. Com o teu lugar na equipa não precisas dele: podes cancelá-lo em «Gerir subscrição», sem perder nada até ao fim do período."
     },
     "duelo": {
       "titulo": "Duelo curva a curva",
@@ -893,7 +918,7 @@
       "travagem_agressiva": "Agressiva: carregas forte logo no início",
       "travagem_progressiva": "Progressiva: vais carregando aos poucos",
       "travagem_entre": "Entre agressiva e progressiva",
-      "travagemNum": "{s} s até ao pico, na mediana das curvas",
+      "travagemNum": "{s} s até 80 % do pico, na mediana das curvas",
       "travarAVirar": "Travar a virar",
       "travarAVirar_muito": "Sim: ainda travas quando já estás a virar (trail braking)",
       "travarAVirar_pouco": "Pouco: largas o travão antes de virar",
@@ -914,7 +939,7 @@
       "pneus": "Gestão de pneus",
       "emPreparacao": "Em preparação: a app ainda não envia os dados dos pneus.",
       "poucasMedidas": "Ainda há poucas medidas (são precisas pelo menos 5 curvas com travagem medidas).",
-      "notaPerfil": "Só com a telemetria do jogo. Limites provisórios, ainda por afinar: travagem agressiva até 0,15 s do início ao pico e progressiva a partir de 0,4 s; travar a virar a partir de 20 m; curva em V até 40 m perto da velocidade mínima (a menos de 5 km/h) e em U a partir de 80 m; acelerador rápido até 0,4 s e suave a partir de 1 s.",
+      "notaPerfil": "Só com a telemetria do jogo. Limites provisórios, ainda por afinar: travagem agressiva até 0,15 s do início a 80 % do pico e progressiva a partir de 0,4 s; travar a virar a partir de 20 m; curva em V até 40 m perto da velocidade mínima (a menos de 5 km/h) e em U a partir de 80 m; acelerador rápido até 0,4 s e suave a partir de 1 s.",
       "alvoTitulo": "Volta-alvo",
       "alvoTexto": "Em cada pista, carro e condição: a tua melhor volta menos uma parte do que falta para a tua volta ideal (a soma dos teus melhores microssetores). A parte depende do teu nível ({nivel}): quem começa sobe devagar; no topo, o alvo é a própria volta ideal. Quando bates o alvo, ele sobe.",
       "alvoNenhum": "Ainda não há voltas válidas com condição conhecida.",
@@ -981,7 +1006,7 @@
         "voltar": "Ir para o painel",
         "planoInativo": "O plano Equipa do dono não está ativo: por agora não se pode entrar nesta equipa."
       },
-      "semPlano": "Para criar uma equipa precisas do plano Equipa, que ainda não está à venda."
+      "semPlano": "Para criar uma equipa precisas do plano Equipa: assina-o em O meu plano."
     }
   },
   "painel": {
