@@ -15,7 +15,7 @@
 --   Só voltam a ser conferidos se o autor lhes mudar os valores.
 
 create table public.regras_parametros (
-  jogo text not null check (jogo in ('f1-25', 'iracing')),
+  jogo text not null check (jogo ~ '^[a-z0-9-]{1,20}$'),
   parametro text not null check (parametro ~ '^[a-z0-9_]{1,40}$'),
   minimo numeric,
   maximo numeric,
