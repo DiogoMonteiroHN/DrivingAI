@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { celula, erroExportar, ficheirosDoPiloto, nomeFicheiro, pedidoExportar, tempo, voltasCsv } from "./exportar.ts";
+import { celula, erroExportar, ficheirosDoPiloto, nomeFicheiro, origemDoSite, pedidoExportar, tempo, voltasCsv } from "./exportar.ts";
 
 const EU = "00000000-0000-0000-0000-0000000000a1";
 const OUTRO = "00000000-0000-0000-0000-0000000000b2";
@@ -60,4 +60,20 @@ test("erros e nome do ficheiro", () => {
   assert.equal(nomeFicheiro("csv", "voltas", 0, new Date("2026-12-21T15:00:00Z")), "lapsmate-2026-12-21-voltas-1.csv");
   assert.equal(nomeFicheiro("json", "conta", 0, new Date("2026-12-21T15:00:00Z")), "lapsmate-2026-12-21-conta.json");
   assert.equal(nomeFicheiro("links", "ficheiros", 2, new Date("2026-12-21T15:00:00Z")), "lapsmate-2026-12-21-ficheiros-3.txt");
+});
+
+test("origem do POST: a do pedido ou a pública configurada, nunca outra", () => {
+  const interno = "http://127.0.0.1:3000/pt/conta/exportar/ficheiro";
+  const site = "https://lapsmate.vercel.app";
+  assert.equal(origemDoSite(null, interno, site), true, "sem Origin: fica o SameSite");
+  assert.equal(origemDoSite("http://127.0.0.1:3000", interno, site), true);
+  assert.equal(origemDoSite(site, interno, site), true, "atrás de um proxy");
+  assert.equal(origemDoSite("https://lapsmate.vercel.app", interno, "https://lapsmate.vercel.app/qualquer/caminho"), true);
+  assert.equal(origemDoSite("https://mau.example", interno, site), false);
+  assert.equal(origemDoSite("null", interno, site), false);
+  assert.equal(origemDoSite("https://lapsmate.vercel.app.mau.example", interno, site), false);
+  assert.equal(origemDoSite(site, interno, undefined), false, "sem SITE_URL só vale a do pedido");
+  assert.equal(origemDoSite(site, interno, "nada"), false);
+  assert.equal(origemDoSite("http://lapsmate.vercel.app", interno, "http://lapsmate.vercel.app"), false, "SITE_URL sem https não conta");
+  assert.equal(origemDoSite("http://localhost:3443", interno, "http://localhost:3443"), true);
 });
