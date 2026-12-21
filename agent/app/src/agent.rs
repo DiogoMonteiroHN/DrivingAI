@@ -845,6 +845,16 @@ impl Agent {
         self.lock().pipe.is_practice()
     }
 
+    /// A sessão é uma corrida.
+    pub fn is_race(&self) -> bool {
+        self.lock().pipe.is_race()
+    }
+
+    /// O piloto pediu só o essencial: os briefings parados não se dizem.
+    pub fn detail_minimal(&self) -> bool {
+        self.lock().pipe.prefs_mut().detail == drivingai_engineer::Detail::Minimal
+    }
+
     /// Pode-se dizer um briefing já, nesta sessão (confirmado no mesmo lock em que se fala:
     /// o pedido à cloud pode ter demorado e o piloto ter saído das boxes ou mudado de sessão).
     fn briefing_ok(s: &mut Inner, sessao: u32, so_treino: bool) -> bool {

@@ -111,7 +111,8 @@ pub fn buscar(cfg: &Config, t: &dyn Transport, token: &str) -> Result<Option<Sem
         t,
         token,
         "POST",
-        "rpc/classificacao_desafio_semanal",
+        // Só o primeiro e o próprio, e só as colunas precisas: nunca os nomes dos outros.
+        "rpc/classificacao_desafio_semanal?select=posicao,melhor_ms,eu,total&or=(posicao.eq.1,eu.is.true)",
         &json!({ "p_desafio": id }).to_string(),
     )?;
     let linhas = class.as_array().map(Vec::as_slice).unwrap_or_default();
@@ -204,6 +205,13 @@ mod tests {
                 .ends_with("desafios_semanais?select=jogo,pista,carro,condicao&id=eq.7")
         );
         assert_eq!(p[1].0, "GET");
+        assert!(
+            p[2].1
+                .ends_with("desafio_participantes?select=desafio_id&desafio_id=eq.7")
+        );
+        assert!(p[3].1.ends_with(
+            "rpc/classificacao_desafio_semanal?select=posicao,melhor_ms,eu,total&or=(posicao.eq.1,eu.is.true)"
+        ));
     }
 
     #[test]

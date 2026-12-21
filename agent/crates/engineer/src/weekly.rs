@@ -52,13 +52,13 @@ pub fn weekly_briefing(s: WeeklyStanding, l: Lingua) -> Option<String> {
             let (tempo, lider) = (t(ms), t(lider));
             match l {
                 PtPt => format!(
-                    "Desafio da semana: estás em {p}.º lugar de {total}, com {tempo}. O primeiro tem {lider}."
+                    "Desafio da semana: estás no lugar {p} de {total}, com {tempo}. O primeiro tem {lider}."
                 ),
                 PtBr => format!(
-                    "Desafio da semana: você está em {p}º lugar de {total}, com {tempo}. O primeiro tem {lider}."
+                    "Desafio da semana: você está no lugar {p} de {total}, com {tempo}. O primeiro tem {lider}."
                 ),
                 EsEs => format!(
-                    "Reto de la semana: vas {p}.º de {total}, con {tempo}. El primero tiene {lider}."
+                    "Reto de la semana: vas en el puesto {p} de {total}, con {tempo}. El primero tiene {lider}."
                 ),
                 EnGb => format!(
                     "Weekly challenge: you're in position {p} of {total}, with {tempo}. The leader has {lider}."
@@ -112,7 +112,7 @@ mod tests {
         assert_eq!(
             weekly_briefing(st(true, Some((3, 12, 83_456)), Some(82_100)), Lingua::PtPt).unwrap(),
             format!(
-                "Desafio da semana: estás em 3.º lugar de 12, com {}. O primeiro tem {}.",
+                "Desafio da semana: estás no lugar 3 de 12, com {}. O primeiro tem {}.",
                 spoken_time_in(83_456, Lingua::PtPt),
                 spoken_time_in(82_100, Lingua::PtPt)
             )

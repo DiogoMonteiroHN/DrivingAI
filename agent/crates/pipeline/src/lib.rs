@@ -488,6 +488,11 @@ impl Pipeline {
         matches!(self.session_kind, SessionKind::Practice)
     }
 
+    /// A sessão é uma corrida (os briefings parados não se dizem nas paragens nas boxes).
+    pub fn is_race(&self) -> bool {
+        matches!(self.session_kind, SessionKind::Race)
+    }
+
     /// A voz está a dizer um aviso crítico: um `TalkStart` não o corta.
     pub fn saying_critical(&self) -> bool {
         self.speaking_until_ms != 0 && self.arbiter.current_priority() == Some(Priority::Critical)
