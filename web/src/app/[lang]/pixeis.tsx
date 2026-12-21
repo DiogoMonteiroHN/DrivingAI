@@ -8,7 +8,8 @@ import { paginaComPixeis } from "@/lib/consentimento";
 // (decidido no servidor, pelo cookie). Regras:
 // - só contam visitas nas páginas públicas de apresentação (paginaComPixeis); nas outras
 //   (conta, Super Admin, convites, pilotos) ficam parados;
-// - endereço enviado sem parâmetros; sem eventos automáticos da Meta (texto de botões, etc.);
+// - o Google recebe o endereço sem parâmetros (a Meta e o TikTok leem o endereço completo); sem
+//   eventos automáticos da Meta (texto de botões, etc.);
 // - ao recusar (o componente sai do ecrã), revoga-se o consentimento nos três fornecedores,
 //   mesmo sem recarregar a página;
 // - scripts pelo src, sem código inline (CSP com 'strict-dynamic' e origens em src/proxy.ts).
