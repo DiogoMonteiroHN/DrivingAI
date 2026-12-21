@@ -1398,10 +1398,22 @@
       "erroRegras": "This setup wasn't shared: it has values that don't match the game's rules (for example, a parameter the game doesn't have).",
       "jaPartilhado": "Lap {n}: already in the library.",
       "ver": "View the setup",
-      "privacidade": "It shows your public name, without the date or any other details from your account. You can remove it at any time."
+      "privacidade": "It shows your public name, without the date or any other details from your account. You can remove it at any time.",
+      "temperatura": "Track temperature (°C, optional)",
+      "temperaturaAjuda": "If you know it, from -10 to 70. It shows as entered by you.",
+      "temperaturaSessao": "Track temperature: {t} °C (from the session).",
+      "erroLimite": "You've already shared 10 setups in the last 24 hours. Try again later."
     },
     "avaliacao1": "{media} (1 rating)",
-    "erroRetirarAvaliacao": "Couldn't remove your rating. Please try again."
+    "erroRetirarAvaliacao": "Couldn't remove your rating. Please try again.",
+    "temperaturaFiltro": "Track temperature (°C)",
+    "de": "from",
+    "ate": "to",
+    "temperaturaCurta": "{t} °C",
+    "temperaturaPiloto": "Track at {t} °C (entered by the driver)",
+    "licenca": "Licence",
+    "licencaAutor": "Author's licence: {nivel}",
+    "notaTemperatura": "* Temperature entered by the driver. The others were sent by the app with the session; like the lap times, they aren't verified yet."
   },
   "publico": {
     "naoVerificado": "Times sent by each driver's app; they aren't verified yet.",
