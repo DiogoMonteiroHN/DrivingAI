@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { exigirSuperAdmin } from "@/lib/admin";
 import { REGISTO_LINGUAS } from "@/i18n/linguas";
+import prontidao from "@/i18n/prontidao.json";
+import { exigeProntidao, faltas, type Prontidao } from "@/lib/prontidao-linguas";
 import { nomes } from "@/lib/linguas-pedidas";
 import { Cartao } from "../../_painel/blocos";
 import { criarLingua, definirEstado } from "./acoes";
@@ -22,6 +24,7 @@ const MENSAGENS: Record<string, { texto: string; erro: boolean }> = {
   "erro=criar": { texto: "A língua não foi criada (código pt-PT, caminho de 2 letras, nome).", erro: true },
   "erro=repetida": { texto: "Já existe uma língua com esse código ou caminho.", erro: true },
   "erro=estado": { texto: "O estado não foi guardado.", erro: true },
+  "erro=incompleta": { texto: "A língua ainda não está pronta para abrir: vê o que falta na lista.", erro: true },
 };
 
 type Linha = { lingua: string; pais: string; pedidos: number; pagos: number; ultimo: string; comentarios: string[] | null };
@@ -31,13 +34,16 @@ export default async function LinguasPedidas({ params, searchParams }: PageProps
   if (!hasLocale(lang)) notFound();
   const supabase = await exigirSuperAdmin();
   const q = await searchParams;
-  const [{ data, error }, { data: dl, error: el }] = await Promise.all([
+  const [{ data, error }, { data: dl, error: el }, { data: dv, error: ev }] = await Promise.all([
     supabase.rpc("linguas_pedidas"),
     supabase.from("linguas").select("codigo, caminho, nome, estado").order("codigo"),
+    supabase.from("voz_config").select("lingua"),
   ]);
+  const comVoz = new Set(((dv ?? []) as { lingua: string }[]).map((v) => v.lingua));
   const linhas = (data ?? []) as Linha[];
   const linguas = (dl ?? []) as Lingua[];
   const noSite = new Set<string>(REGISTO_LINGUAS.map((l) => l.codigo));
+  const falta = Object.fromEntries(linguas.map((l) => [l.codigo, faltas(prontidao as Prontidao, l.codigo, comVoz.has(l.codigo))]));
   const msg = Object.entries(MENSAGENS).find(([k]) => {
     const [a, b] = k.split("=");
     return q[a] === b;
@@ -55,8 +61,9 @@ export default async function LinguasPedidas({ params, searchParams }: PageProps
         <h2 id="registo" className="font-titulo text-2xl font-bold">Registo</h2>
         <p className="text-texto-2">
           Em preparação: não aparece no site e não se escolhe no registo (já pode ter voz). Beta e ativa: aparece
-          no seletor, escolhe-se no registo e deixa de se poder pedir. Antes de abrir, confirma o guia
-          docs/localizacao/NOVA-LINGUA.md (textos do site e da app, páginas legais, vozes, revisão por um nativo).
+          no seletor, escolhe-se no registo e deixa de se poder pedir. Só se abre (beta ou ativa) uma língua pronta:
+          a lista de cada uma vem do repositório (scripts/prontidao-linguas.py, no último deploy) e da voz da
+          conversa. A revisão por um nativo não se verifica sozinha: confirma o guia docs/localizacao/NOVA-LINGUA.md.
         </p>
         {el ? (
           <p role="alert" className="text-vermelho-dado">Não foi possível ler as línguas.</p>
@@ -71,6 +78,15 @@ export default async function LinguasPedidas({ params, searchParams }: PageProps
                       {l.codigo} · /{l.caminho} · {ESTADOS[l.estado] ?? l.estado}
                       {!noSite.has(l.codigo) && " · sem textos no site (não aparece, mesmo ativa)"}
                     </span>
+                    {ev ? (
+                      <span className="text-sm text-vermelho-dado">Não foi possível ler a voz da conversa: sem ela não se pode abrir.</span>
+                    ) : falta[l.codigo].length === 0 ? (
+                      <span className="text-sm text-texto-2">Pronta para abrir.</span>
+                    ) : (
+                      <ul className="list-disc pl-5 text-sm text-texto-2" aria-label={`O que falta em ${l.nome}`}>
+                        {falta[l.codigo].map((f) => <li key={f}>{f}</li>)}
+                      </ul>
+                    )}
                   </div>
                   <form action={definirEstado} className="flex items-end gap-2">
                     <input type="hidden" name="lang" value={lang} />
@@ -78,7 +94,11 @@ export default async function LinguasPedidas({ params, searchParams }: PageProps
                     <label className="flex flex-col gap-1">
                       <span className="text-sm text-texto-3">Estado de {l.nome}</span>
                       <select name="estado" defaultValue={l.estado} className={campo}>
-                        {Object.entries(ESTADOS).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                        {Object.entries(ESTADOS).map(([v, t]) => (
+                          <option key={v} value={v} disabled={v !== l.estado && exigeProntidao(v) && (ev !== null || falta[l.codigo].length > 0)}>
+                            {t}
+                          </option>
+                        ))}
                       </select>
                     </label>
                     <button type="submit" className={botao}>Guardar</button>
