@@ -1,6 +1,6 @@
 {
  "lingua": "en-GB",
- "custo_total_usd": 2.22761,
+ "custo_total_usd": 2.24294,
  "frases": {
   "brake.current.100": {
    "texto": "you're braking at the hundred board.",
@@ -5682,6 +5682,84 @@
    "data": "2026-12-20",
    "custo_usd": 0.00193,
    "request_id": "8db9c1f7-efe7-4959-a845-fa2dc27979be"
+  },
+  "programa.consistencia": {
+   "texto": "Today's programme: consistency. Five valid laps in a row, all within three tenths of the average.",
+   "tipo": "fim",
+   "hash": "fffa2f0f46d36433",
+   "ficheiro": "programa.consistencia.ogg",
+   "duracao_s": 8.407,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.0034,
+   "request_id": "784521ce-c5fe-4a79-8eff-8f892be59ad0"
+  },
+  "programa.feitos": {
+   "texto": "You've done every training programme. Today is free practice.",
+   "tipo": "fim",
+   "hash": "a52850d161c1fdf7",
+   "ficheiro": "programa.feitos.ogg",
+   "duracao_s": 4.407,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00214,
+   "request_id": "8a213647-cab6-4c73-83ef-60d09ff27ed1"
+  },
+  "programa.limites": {
+   "texto": "Today's programme: track limits. Five valid laps in a row.",
+   "tipo": "fim",
+   "hash": "bc1b4350c4586d85",
+   "ficheiro": "programa.limites.ogg",
+   "duracao_s": 4.807,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00203,
+   "request_id": "c1b783af-7e7c-4eb2-8c18-1b020cc88214"
+  },
+  "programa.qualificacao": {
+   "texto": "Today's programme: qualifying lap. Your best lap within three tenths of your ideal lap.",
+   "tipo": "fim",
+   "hash": "f0f326b5bc8ef1b3",
+   "ficheiro": "programa.qualificacao.ogg",
+   "duracao_s": 6.307,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00304,
+   "request_id": "7ed56830-4336-4c17-8bd1-9c3c53a019e9"
+  },
+  "programa.reconhecimento": {
+   "texto": "Today's programme: track familiarisation. Three valid laps.",
+   "tipo": "fim",
+   "hash": "7d209fa52640362d",
+   "ficheiro": "programa.reconhecimento.ogg",
+   "duracao_s": 4.506,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00206,
+   "request_id": "6f4fc32c-3f81-44ff-a425-3f6a071b93d8"
+  },
+  "programa.simulacao": {
+   "texto": "Today's programme: race simulation. Ten laps in a row, at least eight valid.",
+   "tipo": "fim",
+   "hash": "a10d065e1f63f9f8",
+   "ficheiro": "programa.simulacao.ogg",
+   "duracao_s": 5.407,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00266,
+   "request_id": "92e60da8-a265-49ab-87a6-8b658baf2b6f"
   },
   "radio.check": {
    "texto": "Radio check, have a good session.",
