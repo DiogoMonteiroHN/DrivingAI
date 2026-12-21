@@ -43,7 +43,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Desafios: pistas e curvas com mais margem para melhorar** (95%) — Página "Desafios" (#85) e briefing por voz na garagem ou parado nas boxes com o desafio da pista (#134). Programas de treino na página Treino (#179)
 - 🔄 **Condições: chuva forte/fraca; pista a secar; calor; frio** (75%) — Avisos de chuva, Safety Car e bandeiras (#115); conselhos com chuva (#131); calor e frio da pista no plano de corrida (#151). Por confirmar no PC: a contagem dos minutos da previsão
 - 🔄 **Resumo por voz no fim da sessão** (95%) — Resumo por voz no fim da sessão (#71, #77) dito com a ElevenLabs nos planos pagos (#88; voz do Windows no grátis ou sem rede). Falta: o Diogo escolher as vozes da ElevenLabs e configurar a chave no servidor
-- 🔄 **Cansaço e concentração** (92%) — Sugestão de pausa (#82); variação dita entre 0,3 e 3,0 s (#102), com as gravações nas 4 línguas (#103). "Em ritmo": não interrompe com conselhos pequenos (#163). Microsetores e pontos de travagem mais irregulares, com a frase gravada sem número (#185). Falta: saídas de pista; afinar os limites com sessões reais
+- 🔄 **Cansaço e concentração** (96%) — Sugestão de pausa (#82); variação dita entre 0,3 e 3,0 s (#102), com as gravações nas 4 línguas (#103). "Em ritmo": não interrompe com conselhos pequenos (#163). Microsetores e pontos de travagem mais irregulares, com a frase gravada sem número (#185). Saídas de pista e voltas invalidadas no sinal de cansaço, com a frase gravada (#345, #351). Falta: afinar os limites com sessões reais
 - 🔄 **Duelo com colega curva a curva** (90%) — Site (#232) e em pista (#265, #284: 'Curva N: o teu colega ganha-te D,d segundos', só voz gravada). Falta: testar com voltas reais e o jogo no PC
 - 🔄 **Plano de corrida antes de começar** (90%) — Plano de corrida antes da partida (#151) e seguido em pista (#189, frases gravadas #183). Pneus da partida, desgaste dos treinos e margem de combustível medida nos treinos (#311). Falta: confirmar no jogo (janela depois de uma paragem, idade dos pneus, consumo em corrida)
 - 🔄 **Pedais e volante (todas as marcas)** (60%) — Análise pela telemetria no site (#239). Falta: calibração por marca (valores a recolher e confirmar), limites a afinar com voltas reais
@@ -124,7 +124,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 8 | Desafios: pistas e curvas com mais margem para melhorar | 95 | Página "Desafios" (#85) e briefing por voz na garagem ou parado nas boxes com o desafio da pista (#134). Programas de treino na página Treino (#179) |
 | 🔄 | 9 | Condições: chuva forte/fraca; pista a secar; calor; frio | 75 | Avisos de chuva, Safety Car e bandeiras (#115); conselhos com chuva (#131); calor e frio da pista no plano de corrida (#151). Por confirmar no PC: a contagem dos minutos da previsão |
 | 🔄 | 10 | Resumo por voz no fim da sessão | 95 | Resumo por voz no fim da sessão (#71, #77) dito com a ElevenLabs nos planos pagos (#88; voz do Windows no grátis ou sem rede). Falta: o Diogo escolher as vozes da ElevenLabs e configurar a chave no servidor |
-| 🔄 | 11 | Cansaço e concentração | 92 | Sugestão de pausa (#82); variação dita entre 0,3 e 3,0 s (#102), com as gravações nas 4 línguas (#103). "Em ritmo": não interrompe com conselhos pequenos (#163). Microsetores e pontos de travagem mais irregulares, com a frase gravada sem número (#185). Falta: saídas de pista; afinar os limites com sessões reais |
+| 🔄 | 11 | Cansaço e concentração | 96 | Sugestão de pausa (#82); variação dita entre 0,3 e 3,0 s (#102), com as gravações nas 4 línguas (#103). "Em ritmo": não interrompe com conselhos pequenos (#163). Microsetores e pontos de travagem mais irregulares, com a frase gravada sem número (#185). Saídas de pista e voltas invalidadas no sinal de cansaço, com a frase gravada (#345, #351). Falta: afinar os limites com sessões reais |
 | 🔄 | 12 | Duelo com colega curva a curva | 90 | Site (#232) e em pista (#265, #284: 'Curva N: o teu colega ganha-te D,d segundos', só voz gravada). Falta: testar com voltas reais e o jogo no PC |
 | 🔄 | 13 | Plano de corrida antes de começar | 90 | Plano de corrida antes da partida (#151) e seguido em pista (#189, frases gravadas #183). Pneus da partida, desgaste dos treinos e margem de combustível medida nos treinos (#311). Falta: confirmar no jogo (janela depois de uma paragem, idade dos pneus, consumo em corrida) |
 | 🔄 | 14 | Pedais e volante (todas as marcas) | 60 | Análise pela telemetria no site (#239). Falta: calibração por marca (valores a recolher e confirmar), limites a afinar com voltas reais |
@@ -167,6 +167,8 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-21 · [#351](https://github.com/DiogoMonteiroHN/DrivingAI/pull/351) — 3.11: saídas de pista no sinal de cansaço (frase gravada fatigue.off_track)
+- 2026-12-21 · [#357](https://github.com/DiogoMonteiroHN/DrivingAI/pull/357) — Docs 4.8 região: progresso 90 %, ESTADO com a migração aplicada
 - 2026-12-21 · [#355](https://github.com/DiogoMonteiroHN/DrivingAI/pull/355) — 4.8: campeonatos por região/distrito
 - 2026-12-21 · [#354](https://github.com/DiogoMonteiroHN/DrivingAI/pull/354) — 4.10: avaliações no site (revisão do Super Admin, página pública, Política de Privacidade)
 - 2026-12-21 · [#346](https://github.com/DiogoMonteiroHN/DrivingAI/pull/346) — Docs: 1.14 clips no ESTADO (no main e em produção, por verificar), progresso e EM-CURSO
@@ -205,5 +207,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-21 · [#308](https://github.com/DiogoMonteiroHN/DrivingAI/pull/308) — 3.5: "A tua equipa" — o que cada especialista viu na sessão
 - 2026-12-21 · [#320](https://github.com/DiogoMonteiroHN/DrivingAI/pull/320) — EM-CURSO: 1.10 atualizações (Conta A, sessão A5)
 - 2026-12-21 · [#305](https://github.com/DiogoMonteiroHN/DrivingAI/pull/305) — 1.14 clips (parte 1): anel de pedaços H.264 720p, junção MP4 e captura da janela do jogo no Windows
-- 2026-12-21 · [#319](https://github.com/DiogoMonteiroHN/DrivingAI/pull/319) — EM-CURSO: consentimento no main (#313); Conta A marca 6.7 línguas da app
-- 2026-12-21 · [#311](https://github.com/DiogoMonteiroHN/DrivingAI/pull/311) — 3.13: combustível e desgaste no plano de corrida (pneus, desgaste dos treinos, margem de combustível)
