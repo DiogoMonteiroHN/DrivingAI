@@ -3,6 +3,9 @@ import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
 import { codigoConvite, linkConvite } from "@/lib/convites";
+import { type FeitoDados, meusFeitos } from "@/lib/feitos";
+import { nivelValido } from "@/lib/licenca";
+import { rotuloPista } from "@/lib/pistas";
 import { Cartao } from "../../_painel/blocos";
 
 // Convites (passo 4.3, PLANO §7D): o link próprio, quantos pilotos criaram conta com ele e
@@ -16,6 +19,7 @@ export default async function Convites({ params }: PageProps<"/[lang]/conta/conv
   let codigo: string | null = null;
   let n: number | null = null;
   let temLicenca = false;
+  let feitos: FeitoDados[] | null = null;
   if (conta) {
     const [c, q, l] = await Promise.all([
       conta.supabase.rpc("meu_convite"),
@@ -25,7 +29,15 @@ export default async function Convites({ params }: PageProps<"/[lang]/conta/conv
     codigo = codigoConvite(c.data);
     n = typeof q.data === "number" ? q.data : null;
     temLicenca = !!l.data;
+    feitos = await meusFeitos(conta.supabase, conta.user.id);
   }
+  const tf = t.feitos;
+  const pista = (p: string, jogo: string) => rotuloPista(p, d.conta.sessoes.pistaId, lang, jogo);
+  const programas = d.conta.treino.programas as Record<string, { nome: string }>;
+  const descricao = (f: FeitoDados) =>
+    f.tipo === "licenca" ? tf.licenca.replace("{nivel}", (d.conta.licenca.niveis as Record<string, string>)[nivelValido(f.nivel)])
+    : f.tipo === "programa" ? tf.programa.replace("{programa}", programas[f.id]?.nome ?? f.id).replace("{pista}", pista(f.pista, f.jogo))
+    : tf.ronda.replace("{numero}", String(f.numero)).replace("{campeonato}", f.campeonato).replace("{pista}", pista(f.pista, f.jogo));
   const formatos = [
     { id: "4x5", rotulo: t.formato4x5 },
     { id: "9x16", rotulo: t.formato9x16 },
@@ -76,6 +88,31 @@ export default async function Convites({ params }: PageProps<"/[lang]/conta/conv
               </>
             ) : (
               <p className="text-texto-2">{t.semLicenca}</p>
+            )}
+          </Cartao>
+          <Cartao titulo={tf.titulo} idTitulo="feitos">
+            <p className="text-texto-2">{tf.texto}</p>
+            {feitos === null ? (
+              <p role="alert">{tf.erro}</p>
+            ) : feitos.length === 0 ? (
+              <p className="text-texto-2">{tf.nenhum}</p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {feitos.map((f) => (
+                  <li key={`${f.tipo}-${f.id}`} className="flex flex-col gap-2 border-b border-linha pb-3 sm:flex-row sm:items-center sm:justify-between">
+                    <span>{descricao(f)}</span>
+                    <span className="flex flex-wrap gap-2">
+                      {formatos.map((fo) => (
+                        <a key={fo.id} href={`/${lang}/conta/convites/feito/${fo.id}?tipo=${f.tipo}&id=${encodeURIComponent(f.id)}`}
+                          download={`lapsmate-feito-${fo.id}.png`}
+                          className="inline-flex min-h-11 items-center rounded-lg border border-linha-forte px-3">
+                          {t.descarregar.replace("{formato}", fo.rotulo)}
+                        </a>
+                      ))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             )}
           </Cartao>
         </>

@@ -1,12 +1,13 @@
 import { ImageResponse } from "next/og";
 import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
-import { linkConviteCurto } from "@/lib/convites";
+import { linkConvite, linkConviteCurto } from "@/lib/convites";
 import { type Licenca, nivelValido } from "@/lib/licenca";
+import { qrSvgDataUri } from "@/lib/qr";
 import { supabaseServidor } from "@/lib/supabase";
 
 // Cartão da licença para partilhar nas redes (passo 4.3, PLANO §6C.4): imagem PNG do próprio,
-// com o link de convite. Só com sessão; mostra o que a licença pública mostra (nome público,
+// com o link de convite e o QR (gerado no servidor). Só com sessão; mostra o que a licença pública mostra (nome público,
 // nível, pontos e indicadores), nunca tempos, sessões ou morada. No 9:16 há margem grande em
 // cima e em baixo, onde as stories põem os botões.
 const FORMATOS = {
@@ -38,6 +39,7 @@ export async function GET(_pedido: Request, ctx: RouteContext<"/[lang]/conta/con
   const nivel = (t.niveis as Record<string, string>)[nivelValido(l.nivel)];
   const ind = (v: number | null) => (v === null ? "—" : `${v}`);
   const alto = formato === "9x16";
+  const qr = qrSvgDataUri(linkConvite(process.env.SITE_URL, lang, codigo), "#2a2724", "#f4efe6");
   const linhas: [string, string][] = [
     [t.pontos, String(l.pontos)],
     [t.seguranca, ind(l.seguranca)],
@@ -62,9 +64,13 @@ export async function GET(_pedido: Request, ctx: RouteContext<"/[lang]/conta/con
             ))}
           </div>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ display: "flex", fontSize: 44, fontWeight: 700 }}>{d.conta.convites.cartaoConvite}</div>
-          <div style={{ display: "flex", fontSize: 34, color: "#e0915a" }}>{linkConviteCurto(process.env.SITE_URL, lang, codigo)}</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 40 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- imagem dentro do cartão gerado */}
+          <img src={qr} width={220} height={220} alt="" />
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ display: "flex", fontSize: 44, fontWeight: 700 }}>{d.conta.convites.cartaoConvite}</div>
+            <div style={{ display: "flex", fontSize: 30, color: "#e0915a" }}>{linkConviteCurto(process.env.SITE_URL, lang, codigo)}</div>
+          </div>
         </div>
       </div>
     ),

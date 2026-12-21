@@ -637,7 +637,19 @@
       "alt": "Licence card in {formato} format",
       "semLicenca": "The card appears once you have a licence (after the first session sent by the app).",
       "erro": "We couldn't create your invite link. Try again later.",
-      "cartaoConvite": "Train with me on LapsMate"
+      "cartaoConvite": "Train with me on LapsMate",
+      "feitos": {
+        "titulo": "Your achievements",
+        "texto": "Cards to share whenever you like, with your invite link and QR code. Only you see them here; nothing is made public.",
+        "nenhum": "No achievements yet. Move up a licence level, complete a training programme or win a championship round.",
+        "erro": "Couldn't load your achievements.",
+        "licenca": "You reached the {nivel} level",
+        "programa": "You completed the \"{programa}\" programme at {pista}",
+        "ronda": "1st in round {numero} of {campeonato} ({pista})",
+        "cartaoLicenca": "I reached the level",
+        "cartaoPrograma": "I completed the programme",
+        "cartaoRonda": "1st in round {numero}"
+      }
     },
     "paginaPublica": {
       "titulo": "Public page",
