@@ -11,7 +11,7 @@ import { idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
 type Volta = { numero: number; tempo_ms: number | null; valida: boolean };
 type Sessao = { id: string; created_at: string; jogo: string; pista: string; tipo_sessao: string; laps: Volta[] };
 
-const JOGOS: Record<string, string> = { "f1-25": "F1 25", iracing: "iRacing" };
+const JOGOS: Record<string, string> = { "f1-25": "F1 25", iracing: "iRacing", acc: "ACC" };
 
 // As sessões do piloto que já chegaram à cloud (passo 2.3, parte 1), com as voltas.
 export default async function Sessoes({ params, searchParams }: PageProps<"/[lang]/conta/sessoes">) {
