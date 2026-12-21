@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Amostra } from "./volta-ficheiro.ts";
-import { alvos, consistencia, idealDeVoltas, medirEstilo, perfilEstilo, voltaAlvo } from "./estilo.ts";
+import { alvos, consistencia, idealDeVoltas, lerParecidos, medirEstilo, perfilEstilo, pneusEstilo, quarto, voltaAlvo } from "./estilo.ts";
 
 /** 1000 m, uma curva com ápice em 450 m. `meio` = metros à velocidade mínima; `ataque` =
  *  metros até ao travão a fundo; `virar` = metros a travar com o volante virado. */
@@ -115,4 +115,80 @@ test("ideal mais lenta do que a melhor não se mostra", () => {
     laps: [{ tempo_ms: 89000, valida: true, microsetores_ms: null }, { tempo_ms: 90400, valida: true, microsetores_ms: [45000, 45400] }] }], "elite");
   assert.equal(a[0].idealMs, null);
   assert.equal(a[0].alvoMs, 89000);
+});
+
+test("pneus e combustível: última sessão contra as anteriores, por pista e composto", () => {
+  const vc = (kg: number | null, pct: number | null, composto: number | null = 17) => ({ combustivel_kg: kg, desgaste_pct: pct, composto });
+  const s = (created_at: string, laps: ReturnType<typeof vc>[], pista = "pista:10", jogo = "f1-25") => ({ created_at, jogo, pista, laps });
+  const linhas = pneusEstilo([
+    s("2026-12-18T10:00:00Z", [vc(1.7, 2.2), vc(1.6, 2.0), vc(1.8, 2.4)]),
+    s("2026-12-20T10:00:00Z", [vc(1.5, 1.8), vc(1.6, 1.6), vc(1.4, 1.7), vc(null, 1.9), vc(1.5, null, 16)]),
+    s("2026-12-19T10:00:00Z", [vc(1.9, 2.6)]),
+    // Outra pista com 2 voltas só: não chega.
+    s("2026-12-21T10:00:00Z", [vc(1.5, 1.5), vc(1.5, 1.5)], "pista:3"),
+  ]);
+  assert.equal(linhas.length, 1);
+  const l = linhas[0];
+  assert.equal(l.quando, "2026-12-20T10:00:00Z");
+  assert.equal(l.voltas, 4);
+  // Última: desgaste 1,6 1,7 1,8 1,9 → 1,75; combustível 1,4 1,5 1,6 → 1,5.
+  assert.ok(Math.abs(l.desgaste! - 1.75) < 1e-9 && Math.abs(l.combustivel! - 1.5) < 1e-9, JSON.stringify(l));
+  // Antes (18 e 19/12): desgaste 2,0 2,2 2,4 2,6 → 2,3; combustível 1,6 1,7 1,8 1,9 → 1,75.
+  assert.ok(Math.abs(l.desgasteAntes! - 2.3) < 1e-9 && Math.abs(l.combustivelAntes! - 1.75) < 1e-9, JSON.stringify(l));
+});
+
+test("pneus e combustível: valores estranhos e composto desconhecido não contam", () => {
+  const s = (laps: { combustivel_kg: number | null; desgaste_pct: number | null; composto: number | null }[]) =>
+    ({ created_at: "2026-12-20T10:00:00Z", jogo: "f1-25", pista: "pista:10", laps });
+  assert.deepEqual(pneusEstilo([s([
+    { combustivel_kg: 50, desgaste_pct: 1, composto: null },
+    { combustivel_kg: Number.NaN, desgaste_pct: -1, composto: 17 },
+    { combustivel_kg: 1, desgaste_pct: 1, composto: 1.5 },
+  ])]), []);
+  // Sem nada de antes: só a última.
+  const l = pneusEstilo([s([1, 2, 3].map(() => ({ combustivel_kg: 1.5, desgaste_pct: null, composto: 18 })))]);
+  assert.equal(l[0].combustivel, 1.5);
+  assert.equal(l[0].desgaste, null);
+  assert.equal(l[0].combustivelAntes, null);
+});
+
+test("pneus e combustível: uma sessão curta não esconde as anteriores; zeros e contrarrelógio não contam", () => {
+  const vc = (kg: number | null, pct: number | null) => ({ combustivel_kg: kg, desgaste_pct: pct, composto: 17 });
+  const s = (created_at: string, laps: ReturnType<typeof vc>[], tipo_sessao = "treino") =>
+    ({ created_at, jogo: "f1-25", pista: "pista:10", tipo_sessao, laps });
+  const dez = Array.from({ length: 10 }, () => vc(1.6, 2.0));
+  // 20/12 com 2 voltas; 18/12 com 10: a "última" é a de 18/12.
+  const l = pneusEstilo([s("2026-12-20T10:00:00Z", [vc(1.5, 1.5), vc(1.5, 1.5)]), s("2026-12-18T10:00:00Z", dez)]);
+  assert.equal(l.length, 1);
+  assert.equal(l[0].quando, "2026-12-18T10:00:00Z");
+  assert.equal(l[0].voltas, 10);
+  assert.equal(l[0].desgasteAntes, null);
+  // Zeros (desgaste desligado, depósito parado) e contrarrelógio: nada.
+  assert.deepEqual(pneusEstilo([s("2026-12-20T10:00:00Z", [vc(0, 0), vc(0, 0), vc(0, 0)])]), []);
+  assert.deepEqual(pneusEstilo([s("2026-12-20T10:00:00Z", dez, "contra-relogio")]), []);
+});
+
+test("pilotos parecidos: só agregados completos de 20 ou mais; linhas estranhas saem", () => {
+  const base = { jogo: "f1-25", pista: "pista:10", condicao: "seco", nivel: "nacional", minha_melhor_ms: 90010 };
+  const l = lerParecidos([
+    { ...base, pilotos: 20, mediana_ms: 90011, p25_ms: 90006, p75_ms: 90015 },
+    { ...base, pista: "pista:3", pilotos: null, mediana_ms: null, p25_ms: null, p75_ms: null },
+    // 19 pilotos (não devia vir) ou um agregado em falta: sem agregados.
+    { ...base, pista: "pista:4", pilotos: 19, mediana_ms: 90011, p25_ms: 90006, p75_ms: 90015 },
+    { ...base, pista: "pista:5", pilotos: 25, mediana_ms: null, p25_ms: 90006, p75_ms: 90015 },
+    { ...base, minha_melhor_ms: -1 }, null, "x", { ...base, nivel: "" },
+  ]);
+  assert.equal(l.length, 4);
+  assert.deepEqual(l[0], { jogo: "f1-25", pista: "pista:10", condicao: "seco", nivel: "nacional", minhaMelhorMs: 90010,
+    pilotos: 20, medianaMs: 90011, p25Ms: 90006, p75Ms: 90015 });
+  for (const x of l.slice(1)) assert.ok(x.pilotos === null && x.medianaMs === null && x.p25Ms === null, JSON.stringify(x));
+  // Quartis fora de ordem: sem grupo.
+  assert.equal(lerParecidos([{ ...base, pilotos: 30, mediana_ms: 90000, p25_ms: 90010, p75_ms: 90020 }])[0].medianaMs, null);
+  // O quarto: 90 010 entre q1 90 006 e a mediana 90 011 → 2.º quarto.
+  assert.equal(quarto(l[0]), 2);
+  assert.equal(quarto({ ...l[0], minhaMelhorMs: 90006 }), 1);
+  assert.equal(quarto({ ...l[0], minhaMelhorMs: 90015 }), 3);
+  assert.equal(quarto({ ...l[0], minhaMelhorMs: 90016 }), 4);
+  assert.equal(quarto(l[1]), null);
+  assert.deepEqual(lerParecidos(null), []);
 });

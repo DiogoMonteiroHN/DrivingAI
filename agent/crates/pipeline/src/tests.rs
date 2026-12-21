@@ -553,6 +553,7 @@ fn other_buttons_and_another_action_do_nothing() {
         corner: None,
         text: "olá".into(),
         conversa: false,
+        topic: None,
     });
     assert!(p.set_talk_action(2));
     assert!(!p.set_talk_action(13));
@@ -710,6 +711,7 @@ fn the_newest_button_events_are_kept() {
         corner: None,
         text: "olá".into(),
         conversa: false,
+        topic: None,
     });
     let mut t = 0;
     for _ in 0..70 {
@@ -1821,4 +1823,157 @@ fn closed_laps_carry_fuel_used_and_tyre_wear() {
     assert!(perto(c[1].1, 1.5) && perto(c[1].2, 2.0), "{c:?}");
     assert!(perto(c[2].1, 1.5) && c[2].2.is_none(), "{c:?}");
     assert!(perto(c[3].1, 1.5) && perto(c[3].2, 0.5), "{c:?}");
+}
+
+#[test]
+fn cold_tyres_after_leaving_the_pits_through_the_whole_agent() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut said = Vec::new();
+    for (t, pit) in [(0u64, 1u8), (500, 0), (1_000, 0), (4_000, 0), (5_000, 0)] {
+        let Ok(Packet::LapData(mut l)) = parse(&lap_data(1, 100.0, 1_000, 0)) else {
+            panic!("voltas");
+        };
+        l.cars[0].pit_status = pit;
+        let Ok(Packet::CarTelemetry(mut c)) = parse(&telemetry(120.0, 1.0, 0.0, 3, 0.0)) else {
+            panic!("telemetria");
+        };
+        c.cars[0].tyres_inner_temperature = [50; 4];
+        for pk in [Packet::LapData(l), Packet::CarTelemetry(c)] {
+            for dec in p.on_packet(&pk, t) {
+                let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+                said.push(m.text);
+                p.set_speech_duration(t, Duration::from_millis(500));
+            }
+        }
+    }
+    assert_eq!(said, ["Pneus frios, primeira volta com cuidado."]);
+    let team = p.snapshot().team;
+    assert_eq!(team.iter().find(|l| l.id == "pneus").unwrap().text, said[0]);
+    // Silenciado pelo piloto ("não me fales dos pneus"): não se diz.
+    let mut prefs = DriverPrefs::default();
+    prefs.mute(Topic::Tyres);
+    let mut p = Pipeline::new(LiveHub::new(), prefs, 25);
+    let mut n = 0;
+    for (t, pit) in [(0u64, 1u8), (500, 0), (4_000, 0), (5_000, 0)] {
+        let Ok(Packet::LapData(mut l)) = parse(&lap_data(1, 100.0, 1_000, 0)) else {
+            panic!("voltas");
+        };
+        l.cars[0].pit_status = pit;
+        let Ok(Packet::CarTelemetry(mut c)) = parse(&telemetry(120.0, 1.0, 0.0, 3, 0.0)) else {
+            panic!("telemetria");
+        };
+        c.cars[0].tyres_inner_temperature = [50; 4];
+        for pk in [Packet::LapData(l), Packet::CarTelemetry(c)] {
+            n += p.on_packet(&pk, t).len();
+        }
+    }
+    assert_eq!(n, 0);
+}
+
+/// Pacote de danos (10) com a asa da frente esquerda a `asa` % e os pneus a `desgaste` %.
+fn damage(asa: u8, desgaste: f32) -> Vec<u8> {
+    let mut d = header(10);
+    for _ in 0..24 {
+        for _ in 0..4 {
+            d.extend(desgaste.to_le_bytes());
+        }
+        d.extend([0u8; 12]);
+        d.push(asa);
+        d.extend([0u8; 17]);
+    }
+    assert_eq!(d.len(), 1133);
+    d
+}
+
+#[test]
+fn front_wing_damage_and_worn_tyres_through_the_whole_agent() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut said = Vec::new();
+    for (t, asa, desgaste) in [
+        (0u64, 0u8, 20.0f32),
+        (1_000, 30, 20.0),
+        (2_000, 30, 20.0),
+        (10_000, 30, 65.0),
+    ] {
+        for dec in p.on_datagram(&damage(asa, desgaste), t) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+            said.push(m.text);
+            p.set_speech_duration(t, Duration::from_millis(500));
+        }
+    }
+    assert_eq!(
+        said,
+        [
+            "Dano na asa da frente.",
+            "Pneus gastos, estamos a perder aderência."
+        ]
+    );
+    let team = p.snapshot().team;
+    assert_eq!(
+        team.iter().find(|l| l.id == "sistemas").unwrap().text,
+        "Dano na asa da frente."
+    );
+    assert_eq!(
+        team.iter().find(|l| l.id == "pneus").unwrap().text,
+        "Pneus gastos, estamos a perder aderência."
+    );
+}
+
+#[test]
+fn cuts_and_repeats_are_learned_by_topic() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    // "Começa a chover." (tema segurança): dito, e o piloto corta-o a meio.
+    p.on_datagram(&session_with(1, 0, &[]), 0);
+    let said = p.on_datagram(&session_with(3, 0, &[]), 1_000);
+    assert!(!said.is_empty());
+    p.set_speech_duration(1_000, Duration::from_secs(5));
+    p.on_datagram(&buttons_event(ACTION1), 1_100);
+    p.on_datagram(&buttons_event(ACTION1), 1_600);
+    p.on_datagram(&buttons_event(0), 1_700);
+    assert!(
+        p.usage().to_text().contains("seguranca 1 1 0"),
+        "{}",
+        p.usage().to_text()
+    );
+    // Segurança nunca se propõe calar.
+    assert!(p.suggestions().is_empty());
+    // Toque curto: repete a última; conta como repetição do mesmo tema.
+    p.on_datagram(&buttons_event(ACTION1), 10_000);
+    p.on_datagram(&buttons_event(0), 10_100);
+    p.on_datagram(&session_with(3, 0, &[]), 10_200);
+    assert!(
+        p.usage().to_text().contains("seguranca 1 1 1"),
+        "{}",
+        p.usage().to_text()
+    );
+    // Uma frase que já acabou não se corta: segurar o botão durante a voz da conversa
+    // (resposta, plano) não conta.
+    let cortes = |p: &Pipeline| {
+        let t = p.usage().to_text();
+        let l = t
+            .lines()
+            .find(|l| l.starts_with("seguranca "))
+            .unwrap_or("")
+            .to_string();
+        l.split(' ')
+            .nth(2)
+            .and_then(|n| n.parse::<u32>().ok())
+            .unwrap_or(0)
+    };
+    p.on_datagram(&session_with(1, 0, &[]), 100_000);
+    assert!(
+        !p.on_datagram(&session_with(1, 1, &[]), 101_000).is_empty(),
+        "Safety Car."
+    );
+    p.set_speech_duration(101_000, Duration::from_secs(1));
+    p.on_datagram(&session_with(1, 1, &[]), 104_000);
+    let antes = cortes(&p);
+    p.set_conversation_duration(105_000, Duration::from_secs(5));
+    p.on_datagram(&buttons_event(ACTION1), 105_100);
+    p.on_datagram(&buttons_event(ACTION1), 105_700);
+    p.on_datagram(&buttons_event(0), 105_800);
+    assert_eq!(cortes(&p), antes, "{}", p.usage().to_text());
+    // Esquecer.
+    p.forget_usage();
+    assert_eq!(p.usage().to_text(), "v1\n");
 }

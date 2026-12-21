@@ -213,3 +213,121 @@ export function alvos(sessoes: SessaoAlvo[], nivel: string | null): Alvo[] {
   }
   return out.sort((a, b) => b.voltas - a.voltas || a.pista.localeCompare(b.pista));
 }
+
+/** Consumo de cada volta (tabela lap_consumo, só o dono lê): combustível (kg), subida do
+ *  desgaste do pneu mais gasto (pontos %) e composto visual do jogo. */
+export type ConsumoVolta = { combustivel_kg: number | null; desgaste_pct: number | null; composto: number | null };
+export type SessaoPneus = { created_at: string; jogo: string; pista: string; tipo_sessao?: string; laps: ConsumoVolta[] };
+
+/** Pneus e combustível de uma pista e composto: mediana por volta na sessão mais recente com
+ *  esse composto e, para comparar com o próprio piloto, nas sessões anteriores. */
+export type LinhaPneus = {
+  jogo: string; pista: string; composto: number; quando: string; voltas: number;
+  desgaste: number | null; desgasteAntes: number | null; combustivel: number | null; combustivelAntes: number | null;
+};
+
+/** Voltas com medida precisas para uma mediana (menos do que isto não se mostra). */
+export const MIN_VOLTAS_PNEUS = 3;
+/** Linhas mostradas no máximo (as mais recentes). */
+export const MAX_LINHAS_PNEUS = 10;
+
+/** Medida que conta: número acima de 0 e dentro dos limites da tabela. O 0 fica de fora (desgaste
+ *  desligado nas definições, depósito que não desce): não é uma medida da condução. */
+const valor = (x: unknown, max: number): number | null =>
+  typeof x === "number" && Number.isFinite(x) && x > 0 && x <= max ? x : null;
+const medianaReal = (xs: number[]): number | null => {
+  if (xs.length < MIN_VOLTAS_PNEUS) return null;
+  const o = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(o.length / 2);
+  return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2;
+};
+
+/** As linhas de pneus e combustível, com as sessões por qualquer ordem. Só voltas com medida
+ *  plausível (os limites da tabela) e composto conhecido, fora do contrarrelógio. A "última" é
+ *  a sessão mais recente com pelo menos MIN_VOLTAS_PNEUS voltas medidas (numa das duas
+ *  medidas); o "antes" junta as voltas das sessões mais antigas do que ela. A mais recente
+ *  primeiro. */
+export function pneusEstilo(sessoes: SessaoPneus[]): LinhaPneus[] {
+  const porData = [...sessoes].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  type G = { jogo: string; pista: string; composto: number; sessoes: { quando: string; kg: number[]; pct: number[] }[] };
+  const g = new Map<string, G>();
+  for (const s of porData) {
+    if (s.tipo_sessao === "contra-relogio") continue;
+    const doComposto = new Map<number, { kg: number[]; pct: number[] }>();
+    for (const l of s.laps) {
+      const c = typeof l.composto === "number" && Number.isInteger(l.composto) && l.composto >= 0 && l.composto <= 255 ? l.composto : null;
+      const kg = valor(l.combustivel_kg, 10);
+      const pct = valor(l.desgaste_pct, 25);
+      if (c === null || (kg === null && pct === null)) continue;
+      const e = doComposto.get(c) ?? { kg: [], pct: [] };
+      if (kg !== null) e.kg.push(kg);
+      if (pct !== null) e.pct.push(pct);
+      doComposto.set(c, e);
+    }
+    for (const [c, e] of doComposto) {
+      const k = JSON.stringify([s.jogo, s.pista, c]);
+      const x = g.get(k) ?? { jogo: s.jogo, pista: s.pista, composto: c, sessoes: [] };
+      x.sessoes.push({ quando: s.created_at, ...e });
+      g.set(k, x);
+    }
+  }
+  const out: LinhaPneus[] = [];
+  for (const x of g.values()) {
+    const i = x.sessoes.findIndex((s) => s.kg.length >= MIN_VOLTAS_PNEUS || s.pct.length >= MIN_VOLTAS_PNEUS);
+    if (i < 0) continue;
+    const ultima = x.sessoes[i];
+    const antes = x.sessoes.slice(i + 1);
+    const linha: LinhaPneus = {
+      jogo: x.jogo, pista: x.pista, composto: x.composto, quando: ultima.quando,
+      voltas: Math.max(ultima.kg.length, ultima.pct.length),
+      desgaste: medianaReal(ultima.pct), desgasteAntes: medianaReal(antes.flatMap((a) => a.pct)),
+      combustivel: medianaReal(ultima.kg), combustivelAntes: medianaReal(antes.flatMap((a) => a.kg)),
+    };
+    if (linha.desgaste !== null || linha.combustivel !== null) out.push(linha);
+  }
+  return out.sort((a, b) => b.quando.localeCompare(a.quando)).slice(0, MAX_LINHAS_PNEUS);
+}
+
+/** Uma linha de `comparar_pilotos_parecidos()` (só agregados; os do grupo a null com menos de
+ *  20 pilotos). */
+export type LinhaParecidos = {
+  jogo: string; pista: string; condicao: string; nivel: string; minhaMelhorMs: number;
+  pilotos: number | null; medianaMs: number | null; p25Ms: number | null; p75Ms: number | null;
+};
+
+/** Em que quarto do grupo fica a melhor volta do piloto (1 = o quarto mais rápido), pelos
+ *  quartis do grupo; null sem grupo. A função da base de dados não dá a posição exata (deixava
+ *  reconstruir os tempos dos outros mudando a própria volta). */
+export function quarto(l: LinhaParecidos): 1 | 2 | 3 | 4 | null {
+  if (l.p25Ms === null || l.medianaMs === null || l.p75Ms === null) return null;
+  return l.minhaMelhorMs <= l.p25Ms ? 1 : l.minhaMelhorMs <= l.medianaMs ? 2 : l.minhaMelhorMs <= l.p75Ms ? 3 : 4;
+}
+
+/** Mínimo de pilotos no grupo (o mesmo da função da base de dados). */
+export const MIN_PILOTOS_PARECIDOS = 20;
+
+/** Lê o que a função devolve, sem confiar: uma linha estranha sai; um grupo com menos de 20
+ *  ou com algum agregado em falta fica sem agregados (nunca meio grupo). */
+export function lerParecidos(data: unknown): LinhaParecidos[] {
+  if (!Array.isArray(data)) return [];
+  const tempo = (x: unknown) => (typeof x === "number" && Number.isInteger(x) && x > 0 && x <= 3_600_000 ? x : null);
+  const texto = (x: unknown) => (typeof x === "string" && x.length > 0 && x.length <= 60 ? x : null);
+  const out: LinhaParecidos[] = [];
+  for (const r of data) {
+    if (!r || typeof r !== "object") continue;
+    const o = r as Record<string, unknown>;
+    const jogo = texto(o.jogo), pista = texto(o.pista), condicao = texto(o.condicao), nivel = texto(o.nivel);
+    const minha = tempo(o.minha_melhor_ms);
+    if (!jogo || !pista || !condicao || !nivel || minha === null) continue;
+    const n = typeof o.pilotos === "number" && Number.isInteger(o.pilotos) && o.pilotos >= MIN_PILOTOS_PARECIDOS ? o.pilotos : null;
+    const med = tempo(o.mediana_ms), q1 = tempo(o.p25_ms), q3 = tempo(o.p75_ms);
+    // Quartis por ordem (q1 ≤ mediana ≤ q3); senão o grupo não se mostra.
+    const completo = n !== null && med !== null && q1 !== null && q3 !== null && q1 <= med && med <= q3;
+    out.push({
+      jogo, pista, condicao, nivel, minhaMelhorMs: minha,
+      pilotos: completo ? n : null, medianaMs: completo ? med : null, p25Ms: completo ? q1 : null,
+      p75Ms: completo ? q3 : null,
+    });
+  }
+  return out;
+}

@@ -8,12 +8,13 @@ use crate::preferencias::Falha;
 use crate::{Config, Pedido, Transport};
 
 /// Os ids que a função pode devolver (o resto não se diz: nunca se inventa).
-pub const PROGRAMAS: [&str; 6] = [
+pub const PROGRAMAS: [&str; 7] = [
     "reconhecimento",
     "limites",
     "consistencia",
     "qualificacao",
     "simulacao",
+    "pneus",
     "feitos",
 ];
 

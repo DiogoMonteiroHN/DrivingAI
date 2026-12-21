@@ -8,6 +8,7 @@
 
 mod agent;
 mod atualizacoes;
+mod clips;
 mod conta;
 mod desafios;
 mod duelo;
@@ -37,8 +38,9 @@ fn data_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("lapsmate-dados"))
 }
 
-/// Línguas da app e da voz (as 4 do LapsMate).
-const LINGUAS: [&str; 4] = ["pt-PT", "pt-BR", "es-ES", "en-GB"];
+// Línguas da app e da voz: as ativas do registo (`agent/voice/locales.yaml`), geradas por
+// `scripts/linguas-app.py`.
+use drivingai_cloud::linguas::LINGUAS;
 
 /// A língua guardada (`lingua.txt`: "pt-BR", ou "auto pt-BR" quando veio do Windows).
 /// Sem ficheiro: PT-PT, automática. Um ficheiro estranho nunca impede a app de arrancar.
@@ -57,8 +59,7 @@ fn lingua_guardada() -> (&'static str, bool) {
 /// EN dizem só os pedaços gravados na sua língua (o resto fica por dizer; ver `agent.rs`,
 /// `voz_le_pt`). O resumo, o desafio e o plano de corrida escrevem-se na língua da voz.
 fn lingua_da_voz(escolhida: &'static str) -> &'static str {
-    const FALADAS: [&str; 4] = ["pt-PT", "pt-BR", "es-ES", "en-GB"];
-    let Some(dir) = voice_dir(escolhida).filter(|_| FALADAS.contains(&escolhida)) else {
+    let Some(dir) = voice_dir(escolhida).filter(|_| LINGUAS.contains(&escolhida)) else {
         return "pt-PT";
     };
     // ES e EN dependem da biblioteca gravada (sem ela ficariam mudos): tem de carregar e ser
@@ -122,6 +123,33 @@ fn definir_lingua(lingua: String, auto: bool) -> Result<LinguaView, String> {
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     std::fs::write(dir.join("lingua.txt"), texto).map_err(|e| e.to_string())?;
     Ok(self::lingua())
+}
+
+/// Propostas do engenheiro, aprendidas com o uso (ids: `calar:<tema>`, `devagar`).
+#[tauri::command]
+fn aprendizagem(agent: State<'_, Arc<Agent>>) -> Vec<String> {
+    agent.suggestions()
+}
+
+/// Aceitar ou recusar uma proposta.
+#[tauri::command]
+fn responder_proposta(
+    agent: State<'_, Arc<Agent>>,
+    id: String,
+    aceitar: bool,
+) -> Result<Status, String> {
+    if agent.answer_suggestion(&id, aceitar) {
+        Ok(agent.status())
+    } else {
+        // A janela mostra o texto na língua dela (`aprender.jaNaoVale`).
+        Err("proposta".into())
+    }
+}
+
+/// Esquecer tudo o que o engenheiro aprendeu com o uso.
+#[tauri::command]
+fn esquecer_aprendizagem(agent: State<'_, Arc<Agent>>) {
+    agent.forget_usage();
 }
 
 #[tauri::command]
@@ -359,6 +387,38 @@ fn show_window(app: &tauri::AppHandle) {
     }
 }
 
+#[tauri::command]
+fn clips_estado(clips: State<'_, Arc<clips::Clips>>) -> clips::Vista {
+    clips.vista()
+}
+
+#[tauri::command]
+fn definir_clips(
+    clips: State<'_, Arc<clips::Clips>>,
+    ligado: bool,
+    modo: String,
+) -> Result<clips::Vista, String> {
+    let modo = match modo.as_str() {
+        "normal" => drivingai_clips::Modo::Normal,
+        "leve" => drivingai_clips::Modo::Leve,
+        _ => return Err("modo desconhecido".into()),
+    };
+    clips.definir(ligado, modo)
+}
+
+/// Abre a pasta dos clips no Explorador (só essa pasta, decidida do lado do Rust).
+#[tauri::command]
+fn abrir_pasta_clips(
+    app: tauri::AppHandle,
+    clips: State<'_, Arc<clips::Clips>>,
+) -> Result<(), String> {
+    let dir = clips.pasta();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    app.opener()
+        .open_path(dir.to_string_lossy(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
 fn main() {
     let dir = data_dir();
     let log = Arc::new(drivingai_diag::Log::new());
@@ -389,6 +449,8 @@ fn main() {
     preferencias::iniciar(log.clone(), conta.clone(), agent.clone());
     desafios::iniciar(log.clone(), conta.clone(), agent.clone());
     duelo::iniciar(log.clone(), conta.clone(), agent.clone());
+    let clips = clips::iniciar(log.clone(), data_dir(), agent.clone(), conta.clone());
+    agent.set_clips(clips.clone());
 
     let atualizacoes = atualizacoes::Atualizacoes::new(log.clone(), agent.clone());
 
@@ -402,6 +464,7 @@ fn main() {
         .manage(agent)
         .manage(reporter)
         .manage(conta)
+        .manage(clips)
         .manage(atualizacoes)
         .invoke_handler(tauri::generate_handler![
             estado,
@@ -416,6 +479,12 @@ fn main() {
             abrir_ecra,
             lingua,
             definir_lingua,
+            aprendizagem,
+            responder_proposta,
+            esquecer_aprendizagem,
+            clips_estado,
+            definir_clips,
+            abrir_pasta_clips,
             atualizacoes::atualizacao_estado,
             atualizacoes::atualizacao_mais_tarde,
             atualizacoes::atualizar_agora

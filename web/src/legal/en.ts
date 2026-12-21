@@ -96,7 +96,7 @@ export const en: TextosLegais = {
       {
         t: "13. Closing your account",
         p: [
-          "You can ask us to delete your account at any time by writing to {EMAIL_PRIVACIDADE} (there isn't a button to do it yourself yet).",
+          "You can delete your account at any time on the website, in My plan → Delete account, or ask us by email at {EMAIL_PRIVACIDADE}. If you have a subscription, it is cancelled straight away, with no further charges and no automatic refund of time already paid for.",
           "We may suspend or close accounts that break these Terms, telling you first where possible.",
         ],
       },
@@ -128,6 +128,7 @@ export const en: TextosLegais = {
             "Invites: your invite code and, if you created your account from another driver's link, who invited you. The invite is recorded when you create your account from that link. The person who invites only sees how many drivers created an account with their link, never who (though if they only sent it to one person, they can work it out).",
             "Closed beta (only if you sign up): the games you chose, the optional sign-up text, the date of your consent, the decision (and until when) and the feedback you send. It's used to choose the beta drivers and improve the product; the legal basis is your consent. Only the Super Admin sees it. If you're not selected or the beta ends, your sign-up is kept until you leave or delete your account. When you leave the beta, your sign-up and feedback are deleted. We also keep a record of each decision (your public name, the decision and the date), so we know who gave access to the paid features; it's deleted with your account. We never use your feedback publicly without asking for a separate permission. [TO BE CONFIRMED with the lawyer: legal basis and retention for the beta and feedback.]",
             "Sessions sent by the app, if you link your account: game, track, car, session type and conditions; for each lap, the times, sectors, whether it's valid, mini-sectors and racing line; one file per lap with distance, time, speed, throttle, brake, steering and gear; per-corner measurements; the car setup; and a session summary (kilometres, incidents, contacts, off-tracks, crashes, penalties, deleted laps and number of opponents).",
+            "Highlight clips (only if you turn them on in the app; they are off by default): short videos (about 15 to 20 seconds, 720p, no sound) of the game window only, recorded when the telemetry detects a good moment (personal-best lap, best corner), with the type of moment, the length, the size, the date and whether it is a favourite. Never your whole screen, other windows or sound. They stay on your PC first; with the app linked to your account, after the session they go to your private cloud storage and are removed from the PC. Only you can see them (not even your teammates); sharing does not exist yet. [A CONFIRMAR com o jurista: legal basis and information about images of other drivers shown in the game.]",
             "Engineer preferences (when and how it talks) and the PCs linked to your account (approximate country, app version and date).",
             "Debrief: the messages you write to your engineer, its replies and the decisions agreed.",
             "Requests for a new language: the language, country and any comment you leave.",
@@ -179,18 +180,19 @@ export const en: TextosLegais = {
         p: [
           [
             "Account, sessions and debrief: for as long as your account exists.",
+            "Clips: until you delete them or delete your account. When your plan's storage is full, we stop saving new clips and never delete any automatically. [A CONFIRMAR com o jurista: maximum retention period for clips.]",
             "App error reports: 90 days.",
             "Abuse protection codes (hashed IP and email): up to 3 days.",
             "The audio of your engineer's replies is kept without anything that identifies you, so it isn't generated twice; it isn't deleted when you delete your account. [PERIOD TO BE CONFIRMED]",
           ],
-          "When you ask us to delete your account, we delete your data within one month, except what the law requires us to keep.",
+          "When you delete your account on the website, we immediately delete the account, your profile, sessions, lap files, clips and the rest of your data; teams you own pass to another member (or are deleted if nobody else is in them). If you ask by email, we do it within one month. We keep only what the law requires: subscription invoices, with Stripe, for the legal period [PERIOD TO BE CONFIRMED with the accountant]. Our provider's backups may still hold the data for [PERIOD TO BE CONFIRMED], without being used.",
         ],
       },
       {
         t: "6. Your rights",
         p: [
           "You have the right of access, rectification, erasure, portability (receiving your data in a common format), restriction and objection. For any of them, write to {EMAIL_PRIVACIDADE}; we reply within one month.",
-          "On the website you can already: make your licence public or private, remove shared setups, remove language requests and unlink PCs. Exporting your data, correcting your profile and deleting your account are still done by email.",
+          "On the website you can already: make your licence public or private, remove shared setups, remove language requests, unlink PCs, watch, download and delete your clips and delete your account. Exporting your data and correcting your profile are still done by email.",
           "You can complain to a data protection authority: in Portugal, the CNPD (www.cnpd.pt); in Spain, the AEPD (www.aepd.es); in another European Union country, your national authority; in Brazil, the ANPD (www.gov.br/anpd).",
         ],
       },

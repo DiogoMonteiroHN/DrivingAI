@@ -166,6 +166,7 @@ fixas:
   prefs.one_moment: Só um momento.
   prefs.ok: Entendido.
   fatigue.irregular: As últimas voltas estão mais irregulares.
+  fatigue.off_track: Nas últimas voltas você está saindo mais vezes da pista.
   fatigue.break: Que tal uma pausa de cinco minutos e uma água?
   fatigue.in_rhythm: Você está no ritmo, continua assim.
   praise.good_lap: Boa volta!
@@ -217,4 +218,5 @@ fixas:
   programa.consistencia: "Programa de hoje: consistência. Cinco voltas válidas seguidas, todas a menos de três décimos da média."
   programa.qualificacao: "Programa de hoje: volta de classificação. Sua melhor volta a menos de três décimos da volta ideal."
   programa.simulacao: "Programa de hoje: simulação de corrida. Dez voltas seguidas, pelo menos oito válidas."
+  programa.pneus: "Programa de hoje: gestão de pneus e combustível. Cinco voltas válidas seguidas gastando menos do que as outras, sem perder mais de um segundo por volta."
   programa.feitos: "Você já fez todos os programas de treino. Hoje é treino livre."

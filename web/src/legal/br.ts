@@ -96,7 +96,7 @@ export const br: TextosLegais = {
       {
         t: "13. Fim da conta",
         p: [
-          "Você pode pedir que excluamos a sua conta a qualquer momento, escrevendo para {EMAIL_PRIVACIDADE} (o botão para fazer isso sozinho ainda não existe).",
+          "Você pode excluir a sua conta a qualquer momento no site, em Meu plano → Excluir a conta, ou pedir por e-mail para {EMAIL_PRIVACIDADE}. Se você tiver uma assinatura, ela é cancelada na hora, sem novas cobranças e sem reembolso automático do tempo já pago.",
           "Podemos suspender ou encerrar contas que violem estes Termos, avisando você quando for possível.",
         ],
       },
@@ -128,6 +128,7 @@ export const br: TextosLegais = {
             "Convites: o seu código de convite e, se você criou conta pelo link de outro piloto, quem convidou você. O convite fica registrado quando você cria a conta por esse link. Quem convida só vê quantos pilotos criaram conta pelo link dele, nunca quem (mas, se enviou só para uma pessoa, pode deduzir).",
             "Beta fechado (só se você se inscrever): os jogos escolhidos, o texto opcional da inscrição, a data do consentimento, a decisão (e até quando) e o feedback que você enviar. Serve para escolher os pilotos do beta e melhorar o produto; a base legal é o seu consentimento. Só o Super Admin vê. Se você for recusado ou o beta terminar, a inscrição fica até você sair ou apagar a conta. Ao sair do beta, a inscrição e o feedback são apagados. Guardamos também um registro de cada decisão (seu nome público, a decisão e a data), para sabermos quem deu o acesso às funções pagas; ele é apagado com a conta. Nunca usamos seu feedback publicamente sem pedir outra autorização. [A CONFIRMAR com o advogado: base legal e prazos do beta e do feedback.]",
             "Sessões enviadas pelo app, se você conectar a conta: jogo, pista, carro, tipo de sessão e condições; por volta, os tempos, os setores, se é válida, os microssetores e o traçado; um arquivo por volta com a distância, o tempo, a velocidade, o acelerador, o freio, o volante e a marcha; medidas por curva; o setup do carro; e um resumo da sessão (quilômetros, incidentes, contatos, saídas de pista, acidentes, punições, voltas anuladas e número de adversários).",
+            "Clipes dos melhores momentos (só se você os ativar no app; ficam desativados por padrão): vídeos curtos (cerca de 15 a 20 segundos, 720p, sem som) só da janela do jogo, gravados quando a telemetria detecta um bom momento (volta recorde, melhor curva), com o tipo de momento, a duração, o tamanho, a data e se é favorito. Nunca a tela inteira, outras janelas nem o som. Ficam primeiro no seu PC; com o app conectado à conta, seguem depois da sessão para o seu espaço privado na nuvem e saem do PC. Só você os vê (nem os colegas de equipe); compartilhar ainda não existe. [A CONFIRMAR com o jurista: base legal e informação sobre imagens de outros pilotos que apareçam no jogo.]",
             "Preferências do engenheiro (quando e como ele fala) e os PCs conectados à conta (país aproximado, versão do app e data).",
             "Debrief: as mensagens que você escreve ao engenheiro, as respostas dele e as decisões combinadas.",
             "Pedidos de um idioma novo: o idioma, o país e o comentário que você deixar.",
@@ -179,18 +180,19 @@ export const br: TextosLegais = {
         p: [
           [
             "Conta, sessões e debrief: enquanto a conta existir.",
+            "Clipes: até você os apagar ou excluir a conta. Quando o espaço do seu plano enche, deixamos de guardar clipes novos e não apagamos nenhum automaticamente. [A CONFIRMAR com o jurista: prazo máximo de conservação dos clipes.]",
             "Relatórios de erro do app: 90 dias.",
             "Códigos de proteção contra abusos (IP e e-mail em hash): até 3 dias.",
             "O áudio das respostas do engenheiro fica guardado sem nenhuma identificação sua, para não ser gerado duas vezes; não é apagado quando você exclui a conta. [PRAZO A CONFIRMAR]",
           ],
-          "Quando você pedir a exclusão da conta, excluímos os seus dados em até um mês, exceto o que a lei nos obrigue a guardar.",
+          "Quando você exclui a conta no site, excluímos na hora a conta, o perfil, as sessões, os arquivos das voltas, os clipes e o resto dos seus dados; as equipes de que você é dono passam para outro membro (ou são excluídas, se não houver mais ninguém). Se você pedir por e-mail, fazemos isso em até um mês. Fica só o que a lei nos obriga a guardar: as faturas das assinaturas, no Stripe, pelo prazo legal [PRAZO A CONFIRMAR com o contador]. As cópias de segurança do nosso provedor ainda podem conter os dados por [PRAZO A CONFIRMAR], sem serem usadas.",
         ],
       },
       {
         t: "6. Os seus direitos",
         p: [
           "Você tem direito de acesso, correção, exclusão, portabilidade (receber os seus dados num formato comum), limitação e oposição, além dos demais direitos do art. 18 da LGPD. Para qualquer um deles, escreva para {EMAIL_PRIVACIDADE}; respondemos em até um mês.",
-          "No site você já pode: tornar a licença pública ou privada, retirar setups compartilhados, retirar pedidos de idioma e desconectar PCs. Exportar os dados, corrigir o perfil e excluir a conta ainda são feitos por e-mail.",
+          "No site você já pode: tornar a licença pública ou privada, retirar setups compartilhados, retirar pedidos de idioma, desconectar PCs, ver, baixar e apagar seus clipes e excluir a conta. Exportar os dados e corrigir o perfil ainda são feitos por e-mail.",
           "Você pode apresentar reclamação à autoridade de proteção de dados: no Brasil, a ANPD (www.gov.br/anpd); em Portugal, a CNPD (www.cnpd.pt); na Espanha, a AEPD (www.aepd.es); em outro país da União Europeia, a do seu país.",
         ],
       },

@@ -1,6 +1,6 @@
 {
  "lingua": "pt-BR",
- "custo_total_usd": 2.29626,
+ "custo_total_usd": 2.30354,
  "frases": {
   "brake.current.100": {
    "texto": "você está freando na placa de cem.",
@@ -3265,6 +3265,19 @@
    "custo_usd": 0.00243,
    "request_id": "9ea29071-4601-4799-8fe8-55c9350107f0"
   },
+  "fatigue.off_track": {
+   "texto": "Nas últimas voltas você está saindo mais vezes da pista.",
+   "tipo": "fim",
+   "hash": "b74e774595e0e442",
+   "ficheiro": "fatigue.off_track.ogg",
+   "duracao_s": 3.207,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00196,
+   "request_id": "6c1d644d-3f8b-47c7-b610-89cfe2c91d09"
+  },
   "fatigue.var.10": {
    "texto": "um segundo do que antes.",
    "tipo": "fim",
@@ -5721,6 +5734,19 @@
    "data": "2026-12-21",
    "custo_usd": 0.00231,
    "request_id": "8883a37c-07bf-4a7f-9183-f1d5a0670a6d"
+  },
+  "programa.pneus": {
+   "texto": "Programa de hoje: gestão de pneus e combustível. Cinco voltas válidas seguidas gastando menos do que as outras, sem perder mais de um segundo por volta.",
+   "tipo": "fim",
+   "hash": "d3b207cc7dbc9eb4",
+   "ficheiro": "programa.pneus.ogg",
+   "duracao_s": 10.007,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00532,
+   "request_id": "b08c6e0f-1df9-41a1-a536-40deaa2e5518"
   },
   "programa.qualificacao": {
    "texto": "Programa de hoje: volta de classificação. Sua melhor volta a menos de três décimos da volta ideal.",

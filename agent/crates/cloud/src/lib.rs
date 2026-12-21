@@ -197,6 +197,7 @@ impl Https {
         let mut pedido = match p.metodo {
             "POST" => self.agent.post(p.url),
             "PATCH" => self.agent.patch(p.url),
+            "PUT" => self.agent.put(p.url),
             _ => return Err("método não suportado".into()),
         }
         .config()
@@ -409,9 +410,12 @@ pub fn enviar_pendentes(
     r
 }
 
+pub mod clips;
 pub mod conta;
 pub mod desafios;
 pub mod duelo;
+/// Línguas ativas (geradas de `agent/voice/locales.yaml` por `scripts/linguas-app.py`).
+pub mod linguas;
 pub mod preferencias;
 pub mod programa;
 pub mod voltas;

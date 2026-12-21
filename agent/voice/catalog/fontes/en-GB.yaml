@@ -168,6 +168,7 @@ fixas:
   prefs.one_moment: Stand by.
   prefs.ok: Copy.
   fatigue.irregular: The last few laps are getting inconsistent.
+  fatigue.off_track: You're going off track more often in the last few laps.
   fatigue.break: How about a five-minute break and some water?
   fatigue.in_rhythm: You're in a good rhythm, keep it going.
   praise.good_lap: Good lap!
@@ -219,4 +220,5 @@ fixas:
   programa.consistencia: "Today's programme: consistency. Five valid laps in a row, all within three tenths of the average."
   programa.qualificacao: "Today's programme: qualifying lap. Your best lap within three tenths of your ideal lap."
   programa.simulacao: "Today's programme: race simulation. Ten laps in a row, at least eight valid."
+  programa.pneus: "Today's programme: tyre and fuel management. Five valid laps in a row using less than the others, without losing more than a second a lap."
   programa.feitos: "You've done every training programme. Today is free practice."

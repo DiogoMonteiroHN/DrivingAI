@@ -24,9 +24,9 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 3.5 parte 4: pneus, dano e energia — ramo `passo/3.5-pneus-dano-energia` — 21/12/2026 (pedido do Diogo; lê os pacotes 7 e 10 do F1 25 no `telemetry-f1`; só frases já gravadas; sem migrações)
 - 2.8 Validar setups pelas regras (só os novos; os antigos ficam "por verificar") — ramo `passo/2.8-setups-regras` — 21/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; migração `20261220017000`; mexe em `public_setups`, `web/src/app/[lang]/biblioteca/`)
 - 1.14 Clips dos melhores momentos (720p) — parte 1, captura e anel: ramo `passo/1.14-clips-captura`; depois `passo/1.14-clips-momentos` e `passo/1.14-clips-cloud` — 21/12/2026 (sessão do 1.14; migrações `20261220020000`–`20261220020900`)
-- 3.4 o engenheiro sugere em pista o programa de pneus e combustível — ramo `passo/3.4-programa-pneus-pista` (migração `20261220019100`; PR depois do #326) — 21/12/2026 (sessão A9; 3.13 #311 e 3.4 #321 já no `main`)
 - 6.7 línguas da app a partir do `agent/voice/locales.yaml` (main.rs, ui/app.js, cloud/voz.rs) — ramo `passo/6.7-linguas-app` — 21/12/2026 (sessão "3.3 debrief, 3.4 programas"; sem tocar em `agent/crates/engineer` nem `pipeline`; o 6.6 está no PR #316)
 - 2.8 Biblioteca: temperatura da pista, licença do autor (só se pública) e limite de setups novos por piloto — ramo `passo/2.1-biblioteca` — 21/12/2026 (sessão A5; migrações `20261220022000`–`20261220022900`; mexe em `web/src/app/[lang]/biblioteca/`, `conta/sessoes/[id]/partilhar.tsx`, `lib/biblioteca.ts`)
+- 3.11 cansaço e concentração: saídas de pista e voltas invalidadas por bloco de voltas no sinal de cansaço — ramo `passo/3.11-saidas-pista` — 21/12/2026 (sessão A9; só frases gravadas; sem migrações; mexe em `engineer/src/fatigue.rs` e `pipeline`)
 
 ## Conta B (línguas, vozes, marketing)
 

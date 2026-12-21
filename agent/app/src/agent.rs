@@ -103,6 +103,11 @@ pub struct Agent {
     perf: Mutex<Option<drivingai_syscheck::perf::PerfStats>>,
     /// Para onde vão as voltas fechadas (guardar e enviar para a cloud), se houver.
     voltas: Mutex<Option<std::sync::mpsc::SyncSender<crate::voltas::Entrega>>>,
+    /// Uma escrita do que aprendeu de cada vez (uma escrita velha nunca tapa um "esquecer");
+    /// guarda se a última falhou, para o aviso não se repetir a cada 2 s.
+    usage_io: Mutex<bool>,
+    /// Clips dos melhores momentos (recebem as voltas fechadas), se houver.
+    clips: Mutex<Option<Arc<crate::clips::Clips>>>,
 }
 
 /// Intervalo entre leituras do próprio processo.
@@ -131,10 +136,17 @@ struct Inner {
     prefs_checked: Instant,
     /// Último erro ao guardar (para não o repetir no registo a cada 2 s).
     prefs_error: Option<String>,
+    /// O que o engenheiro aprendeu com o uso (passo 3.7) e o que está no disco.
+    usage_saved: String,
 }
 
 /// De quanto em quanto tempo se vê se as preferências mudaram (pedidos por voz incluídos).
 const PREFS_CHECK: Duration = Duration::from_secs(2);
+
+/// Ficheiro do que o engenheiro aprendeu com o uso, na pasta das preferências.
+fn usage_file(prefs_file: &std::path::Path) -> PathBuf {
+    prefs_file.with_file_name("aprendizagem.txt")
+}
 
 /// Escreve num `.tmp` e troca (um corte de luz nunca deixa o ficheiro a meio).
 fn write_atomic(path: &std::path::Path, text: &str) -> std::io::Result<()> {
@@ -232,6 +244,24 @@ impl Agent {
         }
     }
 
+    /// Liga os clips dos melhores momentos (recebem cada volta fechada).
+    pub fn set_clips(&self, clips: Arc<crate::clips::Clips>) {
+        *self.clips.lock().unwrap_or_else(PoisonError::into_inner) = Some(clips);
+    }
+
+    /// O número da volta em curso, se há jogo (os clips veem quando o piloto passa a linha
+    /// com o relógio real: o da volta do jogo pára nas pausas).
+    pub fn volta_atual(&self) -> Option<u8> {
+        let s = self.lock();
+        let jogo = s.last_packet.is_some_and(|t| t.elapsed() <= GAME_TIMEOUT);
+        jogo.then(|| s.pipe.snapshot().lap)
+    }
+
+    /// Há quanto tempo chegou o último pacote do jogo (`None`: nenhum desde que a app abriu).
+    pub fn telemetry_age(&self) -> Option<Duration> {
+        self.lock().last_packet.map(|t| t.elapsed())
+    }
+
     /// Liga a saída das voltas fechadas (guardar e enviar para a cloud).
     pub fn set_lap_sink(&self, tx: std::sync::mpsc::SyncSender<crate::voltas::Entrega>) {
         *self.voltas.lock().unwrap_or_else(PoisonError::into_inner) = Some(tx);
@@ -265,6 +295,20 @@ impl Agent {
             })
             .unwrap_or_default();
         let prefs = DriverPrefs::from_text(&prefs_saved);
+        // O que o engenheiro aprendeu com o uso (ao lado das preferências; estragado: zero).
+        let usage_saved = prefs_file
+            .as_ref()
+            .and_then(|f| {
+                use std::io::Read;
+                let mut b = Vec::new();
+                std::fs::File::open(usage_file(f))
+                    .ok()?
+                    .take(32_768)
+                    .read_to_end(&mut b)
+                    .ok()?;
+                Some(String::from_utf8_lossy(&b).into_owned())
+            })
+            .unwrap_or_default();
         // O que conta como "guardado" é a forma normalizada: sem ficheiro (PC novo) ou com
         // um antigo, nada se escreve nem se envia para a conta até o piloto mudar algo
         // (senão o padrão deste PC apagava as preferências da conta).
@@ -293,6 +337,7 @@ impl Agent {
                 pipe: {
                     let mut p = Pipeline::new(hub, prefs, drivingai_live::DEFAULT_LIVE_HZ);
                     p.set_language(lingua, traduzir);
+                    p.set_usage(drivingai_engineer::learn::UsageLog::from_text(&usage_saved));
                     p
                 },
                 last_packet: None,
@@ -309,12 +354,15 @@ impl Agent {
                 prefs_saved,
                 prefs_checked: Instant::now(),
                 prefs_error: None,
+                usage_saved,
             }),
+            usage_io: Mutex::new(false),
             log,
             speaker,
             lingua,
             perf: Mutex::new(None),
             voltas: Mutex::new(None),
+            clips: Mutex::new(None),
         });
         // Medidor do próprio processo, numa thread à parte (barato: só este processo).
         let m = agent.clone();
@@ -423,15 +471,18 @@ impl Agent {
             let got = socket.recv_from(&mut buf);
             // Preferências (também com o jogo a enviar 60 pacotes/s): compara com o lock,
             // escreve sem ele.
-            let pending = {
+            let (pending, check) = {
                 let mut s = self.lock();
                 if s.prefs_checked.elapsed() >= PREFS_CHECK {
-                    Self::prefs_to_save(&mut s)
+                    (Self::prefs_to_save(&mut s), true)
                 } else {
-                    None
+                    (None, false)
                 }
             };
             self.write_prefs(pending);
+            if check {
+                self.save_usage();
+            }
             let mut s = self.lock();
             let now_ms = s.started.elapsed().as_millis() as u64;
             match got {
@@ -570,6 +621,18 @@ impl Agent {
         // atrasa a telemetria nem a voz). Fila cheia: perde-se essa volta.
         let fechadas = s.pipe.take_closed_laps();
         let resumos = s.pipe.take_licence_summaries();
+        // Os clips só leem um resumo de cada volta (a volta segue inteira para a fila).
+        if !fechadas.is_empty()
+            && let Some(c) = self
+                .clips
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .as_ref()
+        {
+            for v in &fechadas {
+                c.volta(crate::clips::resumo(v), v.lap.number);
+            }
+        }
         let equipas = s.pipe.take_team_summaries();
         if !(fechadas.is_empty() && resumos.is_empty() && equipas.is_empty())
             && let Some(tx) = self
@@ -886,6 +949,72 @@ impl Agent {
 
     /// O que há para escrever, se as preferências mudaram desde a última vez (janela ou
     /// pedido por voz). Só compara: a escrita no disco faz-se fora do lock.
+    /// Guarda o que o engenheiro aprendeu, se mudou desde a última escrita. Uma escrita de
+    /// cada vez, com o texto tirado já dentro dela: nunca se grava por cima uma fotografia
+    /// mais velha. Nunca chamar com o `inner` trancado.
+    fn save_usage(&self) {
+        let mut falhou = self.usage_io.lock().unwrap_or_else(|e| e.into_inner());
+        let pending = {
+            let s = self.lock();
+            let text = s.pipe.usage().to_text();
+            if text == s.usage_saved {
+                return;
+            }
+            s.prefs_file.as_ref().map(|f| (usage_file(f), text))
+        };
+        let Some((f, text)) = pending else {
+            return;
+        };
+        match write_atomic(&f, &text) {
+            Ok(()) => {
+                self.lock().usage_saved = text;
+                *falhou = false;
+            }
+            Err(e) => {
+                if !*falhou {
+                    self.log.warn("aprendizagem", format!("não guardada: {e}"));
+                }
+                *falhou = true;
+            }
+        }
+    }
+
+    /// Propostas do que o engenheiro aprendeu com o uso (ids estáveis, para a janela).
+    pub fn suggestions(&self) -> Vec<String> {
+        self.lock()
+            .pipe
+            .suggestions()
+            .into_iter()
+            .map(|s| s.id())
+            .collect()
+    }
+
+    /// O piloto aceitou (`true`) ou recusou uma proposta. Guarda já.
+    pub fn answer_suggestion(&self, id: &str, accept: bool) -> bool {
+        let Some(sug) = drivingai_engineer::learn::Suggestion::from_id(id) else {
+            return false;
+        };
+        let (prefs, ok) = {
+            let mut s = self.lock();
+            let ok = if accept {
+                s.pipe.accept_suggestion(sug)
+            } else {
+                s.pipe.decline_suggestion(sug);
+                true
+            };
+            (Self::prefs_to_save(&mut s), ok)
+        };
+        self.write_prefs(prefs);
+        self.save_usage();
+        ok
+    }
+
+    /// Esquecer tudo o que aprendeu. Guarda já.
+    pub fn forget_usage(&self) {
+        self.lock().pipe.forget_usage();
+        self.save_usage();
+    }
+
     fn prefs_to_save(s: &mut Inner) -> Option<(PathBuf, String)> {
         s.prefs_checked = Instant::now();
         let text = s.pipe.prefs_mut().to_text();
@@ -995,6 +1124,7 @@ impl Agent {
     pub fn save_prefs_now(&self) {
         let pending = Self::prefs_to_save(&mut self.lock());
         self.write_prefs(pending);
+        self.save_usage();
     }
 
     /// Pontos da verificação do PC sobre a voz: (título, estado, detalhe, o que fazer).

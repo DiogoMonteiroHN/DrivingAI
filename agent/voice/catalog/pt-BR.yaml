@@ -1197,6 +1197,7 @@ frases:
   - {id: prefs.one_moment, tipo: fim, texto: "Só um momento."}
   - {id: prefs.ok, tipo: fim, texto: "Entendido."}
   - {id: fatigue.irregular, tipo: fim, texto: "As últimas voltas estão mais irregulares."}
+  - {id: fatigue.off_track, tipo: fim, texto: "Nas últimas voltas você está saindo mais vezes da pista."}
   - {id: fatigue.break, tipo: fim, texto: "Que tal uma pausa de cinco minutos e uma água?"}
   - {id: fatigue.in_rhythm, tipo: fim, texto: "Você está no ritmo, continua assim."}
   - {id: praise.good_lap, tipo: fim, texto: "Boa volta!"}
@@ -1247,4 +1248,5 @@ frases:
   - {id: programa.consistencia, tipo: fim, texto: "Programa de hoje: consistência. Cinco voltas válidas seguidas, todas a menos de três décimos da média."}
   - {id: programa.qualificacao, tipo: fim, texto: "Programa de hoje: volta de classificação. Sua melhor volta a menos de três décimos da volta ideal."}
   - {id: programa.simulacao, tipo: fim, texto: "Programa de hoje: simulação de corrida. Dez voltas seguidas, pelo menos oito válidas."}
+  - {id: programa.pneus, tipo: fim, texto: "Programa de hoje: gestão de pneus e combustível. Cinco voltas válidas seguidas gastando menos do que as outras, sem perder mais de um segundo por volta."}
   - {id: programa.feitos, tipo: fim, texto: "Você já fez todos os programas de treino. Hoje é treino livre."}

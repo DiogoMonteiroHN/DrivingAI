@@ -1,6 +1,6 @@
 {
  "lingua": "en-GB",
- "custo_total_usd": 2.24294,
+ "custo_total_usd": 2.2497,
  "frases": {
   "brake.current.100": {
    "texto": "you're braking at the hundred board.",
@@ -3265,6 +3265,19 @@
    "custo_usd": 0.00223,
    "request_id": "ae8bb673-c63e-4cbf-875e-6174959ee0d7"
   },
+  "fatigue.off_track": {
+   "texto": "You're going off track more often in the last few laps.",
+   "tipo": "fim",
+   "hash": "c6af2de1c93e4571",
+   "ficheiro": "fatigue.off_track.ogg",
+   "duracao_s": 3.607,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00193,
+   "request_id": "8358e3c7-ea53-4439-b582-81b01c004354"
+  },
   "fatigue.var.10": {
    "texto": "one second more than before.",
    "tipo": "fim",
@@ -5721,6 +5734,19 @@
    "data": "2026-12-21",
    "custo_usd": 0.00203,
    "request_id": "c1b783af-7e7c-4eb2-8c18-1b020cc88214"
+  },
+  "programa.pneus": {
+   "texto": "Today's programme: tyre and fuel management. Five valid laps in a row using less than the others, without losing more than a second a lap.",
+   "tipo": "fim",
+   "hash": "b2222ad4aa74c7f6",
+   "ficheiro": "programa.pneus.ogg",
+   "duracao_s": 9.906,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "individual",
+   "data": "2026-12-21",
+   "custo_usd": 0.00483,
+   "request_id": "6356ff7c-5029-4c8b-80bb-7976c1e3ed0f"
   },
   "programa.qualificacao": {
    "texto": "Today's programme: qualifying lap. Your best lap within three tenths of your ideal lap.",

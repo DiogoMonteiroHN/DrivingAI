@@ -3,8 +3,8 @@
  "verificados": 646,
  "suspeitos": {},
  "ultima_parcial": {
-  "ids": "programa.*",
-  "verificados": 6,
+  "ids": "fatigue.off_track",
+  "verificados": 1,
   "modelo_whisper": "large-v3"
  }
 }
