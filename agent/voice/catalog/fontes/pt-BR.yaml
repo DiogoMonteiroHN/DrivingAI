@@ -211,3 +211,10 @@ fixas:
   plan.pit_window_open: "Janela de parada aberta."
   plan.pit_window_last: "Última volta da janela: pare nesta volta."
   plan.rain_inters: "Está chovendo: vamos parar para intermediários."
+  # Programa de treino do dia (3.4), dito parado nas boxes no início de um treino.
+  programa.reconhecimento: "Programa de hoje: reconhecimento da pista. Três voltas válidas."
+  programa.limites: "Programa de hoje: limites de pista. Cinco voltas válidas seguidas."
+  programa.consistencia: "Programa de hoje: consistência. Cinco voltas válidas seguidas, todas a menos de três décimos da média."
+  programa.qualificacao: "Programa de hoje: volta de classificação. Sua melhor volta a menos de três décimos da volta ideal."
+  programa.simulacao: "Programa de hoje: simulação de corrida. Dez voltas seguidas, pelo menos oito válidas."
+  programa.feitos: "Você já fez todos os programas de treino. Hoje é treino livre."

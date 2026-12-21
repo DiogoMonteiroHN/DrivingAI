@@ -213,3 +213,10 @@ fixas:
   plan.pit_window_open: "Pit window open."
   plan.pit_window_last: "Last lap of the window: box this lap."
   plan.rain_inters: "It's raining: box for inters."
+  # Programa de treino do dia (3.4), dito parado nas boxes no início de um treino.
+  programa.reconhecimento: "Today's programme: track familiarisation. Three valid laps."
+  programa.limites: "Today's programme: track limits. Five valid laps in a row."
+  programa.consistencia: "Today's programme: consistency. Five valid laps in a row, all within three tenths of the average."
+  programa.qualificacao: "Today's programme: qualifying lap. Your best lap within three tenths of your ideal lap."
+  programa.simulacao: "Today's programme: race simulation. Ten laps in a row, at least eight valid."
+  programa.feitos: "You've done every training programme. Today is free practice."

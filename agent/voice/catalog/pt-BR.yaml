@@ -1242,3 +1242,9 @@ frases:
   - {id: plan.pit_window_open, tipo: fim, texto: "Janela de parada aberta."}
   - {id: plan.pit_window_last, tipo: fim, texto: "Última volta da janela: pare nesta volta."}
   - {id: plan.rain_inters, tipo: fim, texto: "Está chovendo: vamos parar para intermediários."}
+  - {id: programa.reconhecimento, tipo: fim, texto: "Programa de hoje: reconhecimento da pista. Três voltas válidas."}
+  - {id: programa.limites, tipo: fim, texto: "Programa de hoje: limites de pista. Cinco voltas válidas seguidas."}
+  - {id: programa.consistencia, tipo: fim, texto: "Programa de hoje: consistência. Cinco voltas válidas seguidas, todas a menos de três décimos da média."}
+  - {id: programa.qualificacao, tipo: fim, texto: "Programa de hoje: volta de classificação. Sua melhor volta a menos de três décimos da volta ideal."}
+  - {id: programa.simulacao, tipo: fim, texto: "Programa de hoje: simulação de corrida. Dez voltas seguidas, pelo menos oito válidas."}
+  - {id: programa.feitos, tipo: fim, texto: "Você já fez todos os programas de treino. Hoje é treino livre."}
