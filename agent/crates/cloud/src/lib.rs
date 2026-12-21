@@ -194,32 +194,47 @@ impl Https {
         // 20 s, mais 1 s por cada 50 KB (uma volta grande numa ligação lenta também passa).
         let normal = Duration::from_secs(20 + (p.corpo.len() as u64) / 50_000);
         let prazo = self.max.map_or(normal, |m| m.min(normal));
-        let mut pedido = match p.metodo {
+        // Só o tipo de erro: a mensagem pode trazer o endereço completo.
+        let erro = |e: ureq::Error| match e {
+            ureq::Error::Timeout(_) => "tempo esgotado".to_string(),
+            ureq::Error::Io(_) | ureq::Error::ConnectionFailed => "sem ligação".into(),
+            ureq::Error::HostNotFound => "servidor não encontrado".into(),
+            _ => "erro de rede".into(),
+        };
+        if p.metodo == "GET" {
+            // Leituras (voltas dos colegas no duelo): sem corpo.
+            let pedido = self
+                .agent
+                .get(p.url)
+                .config()
+                .timeout_global(Some(prazo))
+                .build();
+            return cabecalhos(pedido, p).call().map_err(erro);
+        }
+        let pedido = match p.metodo {
             "POST" => self.agent.post(p.url),
             "PATCH" => self.agent.patch(p.url),
             _ => return Err("método não suportado".into()),
         }
         .config()
         .timeout_global(Some(prazo))
-        .build()
+        .build();
+        cabecalhos(pedido, p).send(p.corpo).map_err(erro)
+    }
+}
+
+/// Os cabeçalhos de um pedido: a chave pública, o tipo, o token e os extra.
+fn cabecalhos<B>(mut pedido: ureq::RequestBuilder<B>, p: &Pedido<'_>) -> ureq::RequestBuilder<B> {
+    pedido = pedido
         .header("apikey", p.apikey)
         .header("Content-Type", p.tipo);
-        if let Some(b) = p.bearer {
-            pedido = pedido.header("Authorization", &format!("Bearer {b}"));
-        }
-        for (k, v) in p.cabecalhos {
-            pedido = pedido.header(*k, *v);
-        }
-        pedido
-            .send(p.corpo)
-            // Só o tipo de erro: a mensagem pode trazer o endereço completo.
-            .map_err(|e| match e {
-                ureq::Error::Timeout(_) => "tempo esgotado".to_string(),
-                ureq::Error::Io(_) | ureq::Error::ConnectionFailed => "sem ligação".into(),
-                ureq::Error::HostNotFound => "servidor não encontrado".into(),
-                _ => "erro de rede".into(),
-            })
+    if let Some(b) = p.bearer {
+        pedido = pedido.header("Authorization", &format!("Bearer {b}"));
     }
+    for (k, v) in p.cabecalhos {
+        pedido = pedido.header(*k, *v);
+    }
+    pedido
 }
 
 impl Transport for Https {
@@ -382,6 +397,7 @@ pub fn enviar_pendentes(
 
 pub mod conta;
 pub mod desafios;
+pub mod duelo;
 pub mod preferencias;
 pub mod voltas;
 pub mod voz;
