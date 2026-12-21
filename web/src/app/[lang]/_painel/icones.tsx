@@ -1,5 +1,5 @@
 import {
-  Award, Bot, Download, FlaskConical, Building2, CalendarDays, CreditCard, MessageSquare, Star, Dumbbell, Euro, FileText, Globe, Languages, IdCard, Link, type LucideIcon, Mic, Monitor, ShieldCheck,
+  Award, Bot, ChartColumn, ScrollText, Download, FlaskConical, Building2, CalendarDays, CreditCard, MessageSquare, Star, Dumbbell, Euro, FileText, Globe, Languages, IdCard, Link, type LucideIcon, Mic, Monitor, ShieldCheck,
   Film, Fingerprint, Swords, Timer,
   TrendingUp, Trophy, UserCog, User, UserPlus, UserX, Users, Eye, Settings,
 } from "lucide-react";
@@ -54,6 +54,8 @@ export const ICONE_PAGINA: Record<IdPagina, LucideIcon> = {
   exportar: Download,
   apagarConta: UserX,
   betaAdmin: FlaskConical,
+  auditoria: ScrollText,
+  metricas: ChartColumn,
 };
 
 /** Classes de cor de cada módulo (texto e fundo suave). Escritas por extenso para o

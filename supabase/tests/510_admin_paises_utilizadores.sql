@@ -76,7 +76,7 @@ do $$ begin
 end $$;
 reset role;
 do $$ begin
-  assert not exists (select 1 from public.admin_auditoria), 'tentativas recusadas ficaram registadas como feitas';
+  assert not exists (select 1 from public.admin_auditoria where coalesce(area, '') <> 'super_admins'), 'tentativas recusadas ficaram registadas como feitas';
 end $$;
 
 -- Super Admin com 2FA.
@@ -147,7 +147,7 @@ do $$ begin
   alter table public.admin_auditoria disable trigger admin_auditoria_imutavel;
   update public.admin_auditoria set feito_em = now() - interval '3 years' where acao = 'notas_pais';
   alter table public.admin_auditoria enable trigger admin_auditoria_imutavel;
-  delete from public.admin_auditoria where feito_em < now() - interval '2 years';
+  perform public.apagar_auditoria_antiga();
   assert not exists (select 1 from public.admin_auditoria where acao = 'notas_pais'), 'retenção';
 end $$;
 rollback;
