@@ -121,7 +121,7 @@ pub struct Pipeline {
     /// Saídas de pista por volta (3.11): (volta, teve saída), só voltas sem boxes nem
     /// flashbacks; e os avisos de limites do jogo (total da sessão) agora e no fim da última
     /// volta, para saber se houve aviso numa volta.
-    saidas: Vec<(u8, bool)>,
+    saidas: Vec<(u8, bool, Condition)>,
     avisos_limites: Option<u8>,
     avisos_no_fecho: Option<u8>,
     /// Duelo em pista (passo 3.12): a volta do colega de equipa que serve de referência, para
@@ -1158,15 +1158,15 @@ impl Pipeline {
     /// contam (um flashback desfaz a saída). Os avisos são o total da sessão no jogo: se
     /// descerem (o jogo reiniciou a contagem), nessa volta não se conta aviso.
     fn note_off_track(&mut self, lap: &drivingai_core::Lap) {
-        let antes = self
-            .avisos_no_fecho
-            .replace(self.avisos_limites.unwrap_or(0));
+        // Sem o total do jogo ainda (sessão nova): não se inventa um 0 para comparar.
+        let antes = std::mem::replace(&mut self.avisos_no_fecho, self.avisos_limites);
         if lap.pit || lap.flashbacks > 0 {
             return;
         }
         let aviso = matches!((antes, self.avisos_limites), (Some(a), Some(b)) if b > a);
-        self.saidas.retain(|&(n, _)| n != lap.number);
-        self.saidas.push((lap.number, !lap.valid || aviso));
+        self.saidas.retain(|&(n, _, _)| n != lap.number);
+        self.saidas
+            .push((lap.number, !lap.valid || aviso, self.coach.condition()));
         // Só interessam as últimas voltas (as 5 recentes e até 10 antes).
         let max = drivingai_engineer::fatigue::RECENT * 3;
         if self.saidas.len() > max {
@@ -1489,8 +1489,17 @@ impl Pipeline {
             })
             .collect();
         // Os tempos a variar mais (com número) primeiro; depois as saídas de pista; por fim a
-        // irregularidade sem número (microssetores, travagens).
-        let saidas: Vec<bool> = self.saidas.iter().map(|&(_, s)| s).collect();
+        // irregularidade sem número (microssetores, travagens). Decisão (3.11): a pausa de
+        // COOLDOWN_LAPS conta só voltas que contam (válidas); a sair da pista, o silêncio pode
+        // durar mais de 10 voltas no total — mais vale calar do que repetir.
+        // Só as voltas na condição de agora (como o resto do cansaço): começar a chover e
+        // escorregar não é cansaço.
+        let saidas: Vec<bool> = self
+            .saidas
+            .iter()
+            .filter(|&&(_, _, c)| c == agora)
+            .map(|&(_, s, _)| s)
+            .collect();
         let text = drivingai_engineer::fatigue::lap_time_call(&laps)
             .or_else(|| drivingai_engineer::off_track_call(&saidas).map(str::to_string))
             .or_else(|| drivingai_engineer::fatigue_call(&laps));
@@ -1734,7 +1743,7 @@ impl Pipeline {
     fn undo_until(&mut self, lap: u8, distance_m: f32) {
         let after = |l: u8, d: f32| lap_before(lap, l) || (l == lap && d > distance_m);
         // As voltas que o flashback apagou já não contam como saídas de pista.
-        self.saidas.retain(|&(n, _)| lap_before(n, lap));
+        self.saidas.retain(|&(n, _, _)| lap_before(n, lap));
         // Uma sugestão de pausa feita numa volta que o flashback apagou nunca chegou a ser
         // dita: não bloqueia a próxima (as voltas do tracker já foram cortadas).
         let contam = self
@@ -1744,7 +1753,10 @@ impl Pipeline {
             .iter()
             .filter(|l| l.usable() && !l.time_estimated)
             .count();
-        self.fatigue_at = self.fatigue_at.filter(|&n| n < contam);
+        // Só se o flashback apagou voltas que contavam desde a sugestão (contam desceu abaixo
+        // do que era quando se disse). Com `<`, um flashback que não apagava nada também
+        // apagava a pausa, e a sugestão repetia-se na volta seguinte (revisão do 3.11).
+        self.fatigue_at = self.fatigue_at.filter(|&n| n <= contam);
         // Flashback para trás da meta da volta à espera: essa volta não aconteceu.
         if self
             .held_lap
