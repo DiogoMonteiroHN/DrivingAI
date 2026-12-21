@@ -38,5 +38,5 @@ pub use summary::{
     RaceInfo, StartTyre, challenge_briefing, race_plan, session_summary, spoken_time,
     spoken_time_in,
 };
-pub use team::{Specialist, TeamBoard, TeamLine, TeamStatus};
+pub use team::{Specialist, TeamBoard, TeamLine, TeamStatus, TeamSummary};
 pub use wear::{TyreSample, WearLearner, WearRate};

@@ -152,6 +152,11 @@ impl Arbiter {
         self.team.lines(now_ms)
     }
 
+    /// O resumo de cada especialista na sessão (ver [`crate::team::TeamBoard::summary`]).
+    pub fn team_summary(&self) -> Vec<crate::team::TeamSummary> {
+        self.team.summary()
+    }
+
     /// Esquece o painel da equipa (sessão nova). [`Arbiter::clear`] não o apaga: um
     /// flashback não muda o que a equipa observou.
     pub fn clear_team(&mut self) {

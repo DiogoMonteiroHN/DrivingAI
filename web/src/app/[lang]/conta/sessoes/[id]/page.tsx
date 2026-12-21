@@ -14,6 +14,7 @@ import { grelhaMicrosetores } from "@/lib/microsetores";
 import { rotuloPista } from "@/lib/pistas";
 import { diferenca, idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
 import { PedaisVolante } from "./pedais";
+import { EquipaSessao } from "./equipa";
 import { type Medida, TabelaCurvas } from "./curvas";
 import { MapaPista } from "./mapa";
 import { GrelhaMicrosetores } from "./microsetores";
@@ -151,6 +152,10 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
         <Suspense fallback={<p className="text-texto-3" role="status">{t.pedais.aCarregar}</p>}>
           <PedaisVolante supabase={conta.supabase} voltas={voltas} t={t.pedais as unknown as Record<string, string>}
             chuva={/chuva/.test(condicaoTexto(s.condicoes))} lang={HTML_LANG[lang]} sep={sep} />
+        </Suspense>
+        {/* A tua equipa (3.5): o que cada especialista viu; à parte, como os pedais. */}
+        <Suspense fallback={null}>
+          <EquipaSessao supabase={conta.supabase} sessao={id} codigo={HTML_LANG[lang]} t={t.equipa} />
         </Suspense>
         <PartilharSetup
           lang={lang}

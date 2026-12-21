@@ -1568,6 +1568,24 @@ fn the_steward_calls_track_limits_and_penalties() {
 }
 
 #[test]
+fn the_team_summary_is_ready_when_the_session_closes() {
+    let mut slow = TRACK;
+    slow[0].3 = 22.0; // trava cedo na curva 1 na volta 2: o treinador vê-o
+    let (mut p, said) = run(&[TRACK, slow]);
+    assert!(!said.is_empty());
+    p.flush_closed_laps();
+    let r = p.take_team_summaries();
+    assert_eq!(r.len(), 1, "{r:?}");
+    let perf = r[0]
+        .1
+        .iter()
+        .find(|t| t.who == drivingai_engineer::Specialist::Performance)
+        .expect("treinador");
+    assert!(perf.observed >= 1 && perf.said >= 1, "{perf:?}");
+    assert!(p.take_team_summaries().is_empty(), "lido uma vez");
+}
+
+#[test]
 fn keeps_the_player_car_status_and_damage() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
     assert!(p.car_status().is_none() && p.car_damage().is_none());
@@ -1744,6 +1762,67 @@ fn wear_and_fuel_are_learned_only_in_practice_and_qualifying() {
     let t = p.track_id.expect("pista");
     assert_eq!(p.desgaste.rate(t, 17), None);
     assert_eq!(p.desgaste.fuel_rate(t), None);
+}
+
+#[test]
+fn closed_laps_carry_fuel_used_and_tyre_wear() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut now = 0u64;
+    let mut last = 0u32;
+    p.on_datagram(&session_of_type(1), now);
+    for n in 1..=5u8 {
+        // No início de cada volta (= fim da anterior): 1,5 kg e 2 % gastos por volta; no
+        // início da volta 4 (fim da 3) pneus novos, que gastam 0,5 % por volta.
+        let k = f32::from(n - 1);
+        let (idade, desgaste) = if n >= 4 {
+            (n - 4, 0.5 * f32::from(n - 4))
+        } else {
+            (n - 1, 2.0 * k)
+        };
+        p.on_datagram(
+            &car_status_fuel(17, idade, 110.0, 0.0, 100.0 - 1.5 * k),
+            now,
+        );
+        p.on_datagram(&car_damage(desgaste), now);
+        let (packets, t) = lap(n, &TRACK, last, now);
+        for (ts, b) in packets {
+            p.on_datagram(&b, ts);
+            now = ts;
+        }
+        last = t + u32::from(n);
+    }
+    p.flush_closed_laps();
+    let fechadas = p.take_closed_laps();
+    // O composto vai com o consumo (volta 1, sem medida: sem composto).
+    assert_eq!(
+        fechadas
+            .iter()
+            .map(|c| c.consumo.composto)
+            .collect::<Vec<_>>(),
+        vec![None, Some(17), Some(17), Some(17)]
+    );
+    let c: Vec<(u8, Option<f32>, Option<f32>)> = fechadas
+        .iter()
+        .map(|c| {
+            (
+                c.lap.number,
+                c.consumo.combustivel_kg,
+                c.consumo.desgaste_pct,
+            )
+        })
+        .collect();
+    // A volta 5 não fechou (o jogo não passou a meta). Volta 1: sem início medido. Volta 3:
+    // acaba com pneus novos, por isso combustível sim e desgaste não.
+    let perto = |x: Option<f32>, y: f32| x.is_some_and(|x| (x - y).abs() < 1e-4);
+    assert_eq!(
+        c.iter().map(|x| x.0).collect::<Vec<_>>(),
+        vec![1, 2, 3, 4],
+        "{c:?}"
+    );
+    assert_eq!((c[0].1, c[0].2), (None, None));
+    assert!(perto(c[1].1, 1.5) && perto(c[1].2, 2.0), "{c:?}");
+    assert!(perto(c[2].1, 1.5) && c[2].2.is_none(), "{c:?}");
+    assert!(perto(c[3].1, 1.5) && perto(c[3].2, 0.5), "{c:?}");
 }
 
 #[test]

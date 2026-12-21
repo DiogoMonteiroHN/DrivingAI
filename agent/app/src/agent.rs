@@ -106,6 +106,8 @@ pub struct Agent {
     /// Uma escrita do que aprendeu de cada vez (uma escrita velha nunca tapa um "esquecer");
     /// guarda se a última falhou, para o aviso não se repetir a cada 2 s.
     usage_io: Mutex<bool>,
+    /// Clips dos melhores momentos (recebem as voltas fechadas), se houver.
+    clips: Mutex<Option<Arc<crate::clips::Clips>>>,
 }
 
 /// Intervalo entre leituras do próprio processo.
@@ -221,10 +223,14 @@ impl Agent {
     /// A volta fechada que está à espera segue já para a fila (jogo parado, app a fechar).
     /// Nunca espera: se a fila estiver cheia, perde-se.
     pub fn flush_laps(&self) {
-        let (fechadas, resumos) = {
+        let (fechadas, resumos, equipas) = {
             let mut s = self.lock();
             s.pipe.flush_closed_laps();
-            (s.pipe.take_closed_laps(), s.pipe.take_licence_summaries())
+            (
+                s.pipe.take_closed_laps(),
+                s.pipe.take_licence_summaries(),
+                s.pipe.take_team_summaries(),
+            )
         };
         if let Some(tx) = self
             .voltas
@@ -232,10 +238,28 @@ impl Agent {
             .unwrap_or_else(PoisonError::into_inner)
             .as_ref()
         {
-            for e in entregas(fechadas, resumos) {
+            for e in entregas(fechadas, resumos, equipas) {
                 crate::voltas::entregar(tx, e);
             }
         }
+    }
+
+    /// Liga os clips dos melhores momentos (recebem cada volta fechada).
+    pub fn set_clips(&self, clips: Arc<crate::clips::Clips>) {
+        *self.clips.lock().unwrap_or_else(PoisonError::into_inner) = Some(clips);
+    }
+
+    /// O número da volta em curso, se há jogo (os clips veem quando o piloto passa a linha
+    /// com o relógio real: o da volta do jogo pára nas pausas).
+    pub fn volta_atual(&self) -> Option<u8> {
+        let s = self.lock();
+        let jogo = s.last_packet.is_some_and(|t| t.elapsed() <= GAME_TIMEOUT);
+        jogo.then(|| s.pipe.snapshot().lap)
+    }
+
+    /// Há quanto tempo chegou o último pacote do jogo (`None`: nenhum desde que a app abriu).
+    pub fn telemetry_age(&self) -> Option<Duration> {
+        self.lock().last_packet.map(|t| t.elapsed())
     }
 
     /// Liga a saída das voltas fechadas (guardar e enviar para a cloud).
@@ -296,16 +320,15 @@ impl Agent {
             crate::voz_cloud::sintetizador(conta, &lang)
         });
         let hub = LiveHub::new();
-        let live = LiveServer::start(LiveConfig::default(), hub.clone())
+        // O ecrã ao vivo fala a língua da voz.
+        let ecra = LiveConfig {
+            lingua: lingua.code().to_string(),
+            ..Default::default()
+        };
+        let live = LiveServer::start(ecra.clone(), hub.clone())
             .or_else(|_| {
                 // Porta habitual ocupada: o sistema escolhe outra.
-                LiveServer::start(
-                    LiveConfig {
-                        port: 0,
-                        ..Default::default()
-                    },
-                    hub.clone(),
-                )
+                LiveServer::start(LiveConfig { port: 0, ..ecra }, hub.clone())
             })
             .map_err(|e| log.error("ecrã", format!("não arrancou: {e}")))
             .ok();
@@ -339,6 +362,7 @@ impl Agent {
             lingua,
             perf: Mutex::new(None),
             voltas: Mutex::new(None),
+            clips: Mutex::new(None),
         });
         // Medidor do próprio processo, numa thread à parte (barato: só este processo).
         let m = agent.clone();
@@ -597,14 +621,27 @@ impl Agent {
         // atrasa a telemetria nem a voz). Fila cheia: perde-se essa volta.
         let fechadas = s.pipe.take_closed_laps();
         let resumos = s.pipe.take_licence_summaries();
-        if !(fechadas.is_empty() && resumos.is_empty())
+        // Os clips só leem um resumo de cada volta (a volta segue inteira para a fila).
+        if !fechadas.is_empty()
+            && let Some(c) = self
+                .clips
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .as_ref()
+        {
+            for v in &fechadas {
+                c.volta(crate::clips::resumo(v), v.lap.number);
+            }
+        }
+        let equipas = s.pipe.take_team_summaries();
+        if !(fechadas.is_empty() && resumos.is_empty() && equipas.is_empty())
             && let Some(tx) = self
                 .voltas
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .as_ref()
         {
-            for e in entregas(fechadas, resumos) {
+            for e in entregas(fechadas, resumos, equipas) {
                 if !crate::voltas::entregar(tx, e) {
                     self.log
                         .warn("voltas", "a fila de voltas parou: as voltas não se guardam");
@@ -1241,10 +1278,12 @@ fn load_library(dir: Option<PathBuf>, lang: &str, log: &Log) -> (Option<Library>
     }
 }
 
-/// Voltas primeiro, depois os resumos finais da licença (a ordem em que a fila as guarda).
+/// Voltas primeiro, depois os resumos finais da licença e os da equipa virtual (a ordem em
+/// que a fila as guarda).
 fn entregas(
     fechadas: Vec<drivingai_pipeline::ClosedLap>,
     resumos: Vec<(u32, drivingai_pipeline::ResumoLicenca)>,
+    equipas: Vec<(u32, Vec<drivingai_engineer::TeamSummary>)>,
 ) -> impl Iterator<Item = crate::voltas::Entrega> {
     use crate::voltas::Entrega;
     fechadas
@@ -1254,5 +1293,10 @@ fn entregas(
             resumos
                 .into_iter()
                 .map(|(geracao, resumo)| Entrega::Resumo { geracao, resumo }),
+        )
+        .chain(
+            equipas
+                .into_iter()
+                .map(|(geracao, linhas)| Entrega::Equipa { geracao, linhas }),
         )
 }
