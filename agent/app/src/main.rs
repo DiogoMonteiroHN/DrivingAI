@@ -51,9 +51,9 @@ fn lingua_guardada() -> (&'static str, bool) {
 }
 
 /// A língua da voz: a escolhida, se a biblioteca gravada dela está instalada; senão PT-PT.
-/// O motor escreve as frases em português: PT-BR lê o mesmo texto com a voz do Brasil; ES e
-/// EN dizem só os pedaços gravados na sua língua (o que não estiver gravado, e o que não é
-/// tempo real, fica por dizer até haver tradução; ver `agent.rs`, `voz_le_pt`).
+/// Em pista, o motor escreve em português: PT-BR lê o mesmo texto com a voz do Brasil; ES e
+/// EN dizem só os pedaços gravados na sua língua (o resto fica por dizer; ver `agent.rs`,
+/// `voz_le_pt`). O resumo, o desafio e o plano de corrida escrevem-se na língua da voz.
 fn lingua_da_voz(escolhida: &'static str) -> &'static str {
     const FALADAS: [&str; 4] = ["pt-PT", "pt-BR", "es-ES", "en-GB"];
     let Some(dir) = voice_dir(escolhida).filter(|_| FALADAS.contains(&escolhida)) else {

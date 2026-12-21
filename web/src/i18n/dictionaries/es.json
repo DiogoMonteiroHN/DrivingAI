@@ -503,6 +503,7 @@
           "morada": "No hemos podido aceptar esta dirección. Comprueba el código postal y la localidad.",
           "nome": "Ese nombre público ya está en uso. Elige otro.",
           "jaRegistado": "Esta cuenta ya está registrada.",
+          "lingua": "Todavía no se puede crear una cuenta en este idioma. Elige otro en la parte superior de la página.",
           "muitas": "Demasiados intentos. Prueba dentro de un rato.",
           "pais": "Todavía no estamos disponibles en ese país.",
           "sessao": "La sesión ha caducado. Vuelve a entrar.",
@@ -841,7 +842,8 @@
         "sessao": "La sesión ha terminado. Vuelve a entrar.",
         "falhou": "No se ha podido abrir el pago. Inténtalo más tarde.",
         "perfil": "Para pagar tienes que terminar el registro (perfil y dirección).",
-        "falhouPortal": "No se ha podido abrir la gestión de la suscripción. Inténtalo más tarde."
+        "falhouPortal": "No se ha podido abrir la gestión de la suscripción. Inténtalo más tarde.",
+        "lugar_equipa": "Ya tienes las funciones de Pro por tu plaza en el equipo. No necesitas suscribirte a Pro."
       },
       "equipaTexto": "Para equipos de liga u online: todo lo que tiene el Pro, para cada piloto del equipo.",
       "equipaLugares": "3 plazas: tú y dos pilotos más, que invitas en Gestionar el equipo;",
@@ -853,6 +855,7 @@
       "mudarParaEquipa": "Para pasar al plan Equipo, cancela primero el Pro (sigue activo hasta el final del periodo) y después suscríbete al Equipo.",
       "semPrecos": "Este plan todavía no tiene precio definido.",
       "pelaEquipa": "Tienes las funciones del Pro por el equipo {equipa}, mientras el plan Equipo de {dono} esté activo. No necesitas suscribirte.",
+      "avisoDuplo": "Ya pagas Pro. Con tu plaza en el equipo no lo necesitas: puedes cancelarlo en «Gestionar suscripción», sin perder nada hasta el final del periodo.",
       "beta": "Beta",
       "pelaBeta": "Estás en la beta cerrada: tienes las funciones de Pro sin pagar hasta el {data}. No necesitas suscribirte."
     },

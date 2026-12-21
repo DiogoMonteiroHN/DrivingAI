@@ -41,6 +41,7 @@ function mensagem(e: { code?: string; message?: string }): { erro: string; statu
   const m = e.message ?? "";
   if (m.includes("pais_fechado")) return { erro: "ainda não estamos disponíveis nesse país", status: 400 };
   if (m.includes("morada_obrigatoria")) return { erro: "falta a morada", status: 400 };
+  if (m.includes("lingua_indisponivel")) return { erro: "campo inválido: lingua", status: 400 };
   if (e.code === "23505" && m.includes("nome_publico")) return { erro: "esse nome público já está a ser usado", status: 409 };
   if (e.code === "23505") return { erro: "esta conta já está registada", status: 409 };
   if (e.code?.startsWith("22") || e.code === "23514") return { erro: "há um campo com um valor impossível", status: 400 };
@@ -124,6 +125,12 @@ Deno.serve(async (req) => {
     body = null;
   }
 
+  // A língua está no registo (public.linguas) em beta ou ativa (passo 6.7).
+  async function linguaDisponivel(codigo: string): Promise<boolean> {
+    const { data, error } = await admin!.rpc("lingua_disponivel", { p_codigo: codigo });
+    if (error) throw error;
+    return data === true;
+  }
   const deps: Deps = {
     fetcher: (url, init) => fetch(url, init),
     allow: (id) => Promise.resolve(permitir(id)),
@@ -138,6 +145,14 @@ Deno.serve(async (req) => {
       const { data, error } = await admin.rpc("marcar_morada_validada", { uid: id, morada, fonte_: fonte });
       if (error) throw error;
       return data === true;
+    },
+    linguaDisponivel,
+    async linguaDoPais(pais) {
+      const { data, error } = await admin.from("countries").select("lingua").eq("code", pais).maybeSingle();
+      if (error) throw error;
+      const lingua = (data as { lingua?: unknown } | null)?.lingua;
+      if (typeof lingua !== "string") return null;
+      return (await linguaDisponivel(lingua)) ? lingua : null;
     },
   };
 

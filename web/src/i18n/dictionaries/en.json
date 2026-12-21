@@ -503,6 +503,7 @@
           "morada": "We couldn't accept this address. Check the postcode and town.",
           "nome": "That public name is already taken. Choose another.",
           "jaRegistado": "This account is already registered.",
+          "lingua": "You can't create an account in this language yet. Choose another one at the top of the page.",
           "muitas": "Too many attempts. Try again in a little while.",
           "pais": "We're not available in that country yet.",
           "sessao": "Your session has ended. Sign in again.",
@@ -841,7 +842,8 @@
         "sessao": "Your session has ended. Sign in again.",
         "falhou": "We couldn't open the payment. Try again later.",
         "perfil": "To pay you need to finish signing up (profile and address).",
-        "falhouPortal": "We couldn't open subscription management. Try again later."
+        "falhouPortal": "We couldn't open subscription management. Try again later.",
+        "lugar_equipa": "You already have the Pro features through your team seat. You don't need to subscribe to Pro."
       },
       "equipaTexto": "For league or online teams: everything Pro has, for every driver on the team.",
       "equipaLugares": "3 seats: you and two more drivers, whom you invite under Manage team;",
@@ -853,6 +855,7 @@
       "mudarParaEquipa": "To move to the Team plan, cancel Pro first (it stays active until the end of the period) and then subscribe to Team.",
       "semPrecos": "This plan doesn't have a price yet.",
       "pelaEquipa": "You get the Pro features through the team {equipa}, while {dono}'s Team plan is active. You don't need to subscribe.",
+      "avisoDuplo": "You already pay for Pro. With your team seat you don't need it: you can cancel it in \"Manage subscription\" and keep everything until the end of the period.",
       "beta": "Beta",
       "pelaBeta": "You're in the closed beta: you have the Pro features without paying until {data}. No need to subscribe."
     },

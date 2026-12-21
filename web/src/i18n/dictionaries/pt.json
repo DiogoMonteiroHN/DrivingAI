@@ -503,6 +503,7 @@
           "morada": "Não conseguimos aceitar esta morada. Confirma o código postal e a localidade.",
           "nome": "Esse nome público já está a ser usado. Escolhe outro.",
           "jaRegistado": "Esta conta já está registada.",
+          "lingua": "Ainda não é possível criar conta nesta língua. Escolhe outra no topo da página.",
           "muitas": "Demasiadas tentativas. Tenta daqui a pouco.",
           "pais": "Ainda não estamos disponíveis nesse país.",
           "sessao": "A sessão terminou. Entra outra vez.",
@@ -841,7 +842,8 @@
         "sessao": "A sessão terminou. Entra outra vez.",
         "falhou": "Não foi possível abrir o pagamento. Tenta mais tarde.",
         "perfil": "Para pagar precisas de acabar o registo (perfil e morada).",
-        "falhouPortal": "Não foi possível abrir a gestão da subscrição. Tenta mais tarde."
+        "falhouPortal": "Não foi possível abrir a gestão da subscrição. Tenta mais tarde.",
+        "lugar_equipa": "Já tens as funções do Pro pelo teu lugar na equipa. Não precisas de assinar o Pro."
       },
       "equipaTexto": "Para equipas de liga ou online: tudo o que o Pro tem, para cada piloto da equipa.",
       "equipaLugares": "3 lugares: tu e mais dois pilotos, que convidas em Gerir a equipa;",
@@ -853,6 +855,7 @@
       "mudarParaEquipa": "Para passar ao plano Equipa, cancela primeiro o Pro (fica ativo até ao fim do período) e depois assina o Equipa.",
       "semPrecos": "Este plano ainda não tem preço definido.",
       "pelaEquipa": "Tens as funções do Pro pela equipa {equipa}, enquanto o plano Equipa de {dono} estiver ativo. Não precisas de assinar.",
+      "avisoDuplo": "Já pagas o Pro. Com o teu lugar na equipa não precisas dele: podes cancelá-lo em «Gerir subscrição», sem perder nada até ao fim do período.",
       "beta": "Beta",
       "pelaBeta": "Estás na beta fechada: tens as funções do Pro sem pagar até {data}. Não precisas de assinar."
     },

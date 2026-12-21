@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { type Deps, handle, limparTexto } from "./handler.ts";
 
-const cfg = { modelo: "m", vozes: { "pt-PT": "voz-pt" } };
+const cfg = { modelo: "m", vozes: { "pt-PT": "voz-pt" }, linguas: ["pt-PT", "pt-BR", "es-ES", "en-GB"] };
 
 function deps(over: Partial<Deps> = {}) {
   const cache = new Map<string, Uint8Array>();
@@ -68,4 +68,18 @@ test("texto: controlo e caracteres invisíveis recusados; espaços juntos", () =
   assert.equal(limparTexto("a\u0000b"), null);
   assert.equal(limparTexto("a\u202eb"), null);
   assert.equal(limparTexto(" a \n b "), "a b");
+});
+
+// Passo 6.7: as línguas vêm do registo (public.linguas), não de uma lista no código.
+test("línguas do registo: em preparação recusada, nova ativa aceite, sem registo vale a voz", async () => {
+  const comFr = { modelo: "m", vozes: { "pt-PT": "voz-pt", "fr-FR": "voz-fr" }, linguas: ["pt-PT"] };
+  assert.equal((await handle({ texto: "a", lingua: "fr-FR" }, comFr, deps().d)).status, 400, "fr-FR em preparação");
+  const frAtiva = { ...comFr, linguas: ["pt-PT", "fr-FR"] };
+  assert.equal((await handle({ texto: "a", lingua: "fr-FR" }, frAtiva, deps().d)).status, 200);
+  const semRegisto = { ...comFr, linguas: null };
+  assert.equal((await handle({ texto: "a", lingua: "fr-FR" }, semRegisto, deps().d)).status, 200);
+  assert.equal((await handle({ texto: "a", lingua: "it-IT" }, semRegisto, deps().d)).status, 503);
+  for (const l of ["pt", "__proto__", "constructor", "PT-PT", 3]) {
+    assert.equal((await handle({ texto: "a", lingua: l }, semRegisto, deps().d)).status, 400, String(l));
+  }
 });

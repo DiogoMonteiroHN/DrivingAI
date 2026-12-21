@@ -9,7 +9,7 @@ import { abrirPagamento, abrirPortal } from "./acoes";
 // O meu plano (passo 4.1): o plano atual (escrito só pelo webhook do Stripe) e os botões
 // para assinar o Pro ou gerir a subscrição. Sem configuração: "em preparação", nada se cobra.
 type Sub = { plano: string; estado: string; periodo: string | null; renova_em: string | null; cancelar_no_fim: boolean };
-const ERROS = new Set(["em_preparacao", "ja_tem", "pais", "sem_cliente", "muitas", "sessao", "falhou", "perfil", "falhouPortal"]);
+const ERROS = new Set(["em_preparacao", "ja_tem", "lugar_equipa", "pais", "sem_cliente", "muitas", "sessao", "falhou", "perfil", "falhouPortal"]);
 
 export default async function Plano({ params, searchParams }: PageProps<"/[lang]/conta/plano">) {
   const { lang } = await params;
@@ -69,7 +69,10 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
                     {(sub.cancelar_no_fim ? t.acabaEm : t.renovaEm).replace("{data}", data(sub.renova_em) ?? "")}
                   </p>
                 )}
-                {sub.plano === "pro" && <p className="text-sm text-texto-3">{t.mudarParaEquipa}</p>}
+                {/* Só quando o Pro está mesmo a ser pago e vai renovar (não em teste nem já cancelado). */}
+                {sub.plano === "pro" && pelaEquipa && sub.estado === "ativa" && !sub.cancelar_no_fim ? (
+                  <p role="status" className="border-l-4 border-cobre p-3">{t.avisoDuplo}</p>
+                ) : sub.plano === "pro" && <p className="text-sm text-texto-3">{t.mudarParaEquipa}</p>}
                 <form action={abrirPortal}>
                   <input type="hidden" name="lang" value={lang} />
                   <button type="submit" className={botao} disabled={!configurado}>{t.gerir}</button>

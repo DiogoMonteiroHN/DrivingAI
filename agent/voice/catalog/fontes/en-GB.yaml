@@ -64,7 +64,17 @@ modelos:
   fatigue.var.s1d1: "one point one seconds more than before."
   fatigue.var.sd: "{sn} point {dn} seconds more than before."
   fatigue.var.sd1: "{sn} point one seconds more than before."
+  # Duelo com colega (3.12): corner.N + duel.mate_gains + duel.gain.N (N em décimas, 1 a 30).
+  duel.gain.d1: "one tenth on you."
+  duel.gain.d: "{dn} tenths on you."
+  duel.gain.s1: "one second on you."
+  duel.gain.s: "{sn} seconds on you."
+  duel.gain.s1d1: "one point one seconds on you."
+  duel.gain.s1d: "one point {dn} seconds on you."
+  duel.gain.sd1: "{sn} point one seconds on you."
+  duel.gain.sd: "{sn} point {dn} seconds on you."
 fixas:
+  duel.mate_gains: "your teammate gains"
   corner.lose_time: you're losing time here, follow the reference line.
   corner.good: good, matching the reference.
   delta.same: same as your best lap.
