@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useRef } from "react";
+import { HTML_LANG, hasLocale } from "@/i18n/config";
 import { type EstadoLigar, ligar } from "./acoes";
 
 type Textos = {
@@ -13,9 +14,12 @@ type Textos = {
 
 const botao = "min-h-11 w-fit px-6 font-titulo font-bold uppercase tracking-wider disabled:opacity-60";
 
+/** Código BCP 47 da língua da página (pt-PT, pt-BR…). */
+const bcp47 = (lang: string) => (hasLocale(lang) ? HTML_LANG[lang] : lang);
+
 /** "há 9 minutos" na língua da página. */
 function haQuanto(lang: string, segundos: number): string {
-  const rtf = new Intl.RelativeTimeFormat(lang === "br" ? "pt-BR" : lang, { numeric: "auto" });
+  const rtf = new Intl.RelativeTimeFormat(bcp47(lang), { numeric: "auto" });
   return segundos < 60 ? rtf.format(-segundos, "second") : rtf.format(-Math.round(segundos / 60), "minute");
 }
 
@@ -40,7 +44,7 @@ export function FormularioLigar({ lang, t }: { lang: string; t: Textos }) {
 
   if (estado.passo === "confirmar") {
     const nomePais = estado.pais
-      ? new Intl.DisplayNames([lang === "br" ? "pt-BR" : lang], { type: "region" }).of(estado.pais)
+      ? new Intl.DisplayNames([bcp47(lang)], { type: "region" }).of(estado.pais)
       : null;
     return (
       <form action={acao} className="flex max-w-xl flex-col gap-4">

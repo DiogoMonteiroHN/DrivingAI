@@ -33,8 +33,8 @@
   }
  },
  "ultima_parcial": {
-  "ids": "plan.pit_window_open,plan.pit_window_last,plan.rain_inters",
-  "verificados": 3,
+  "ids": "duel.*",
+  "verificados": 31,
   "modelo_whisper": "large-v3"
  },
  "aprovados_ao_ouvido": {

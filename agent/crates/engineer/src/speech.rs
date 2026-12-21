@@ -7,6 +7,36 @@
 //! frase nesses ids. Se alguma parte não tiver pedaço conhecido, devolve `None` e a voz
 //! diz a frase inteira com a voz gerada na hora (nunca meia frase gravada e meia gerada).
 
+/// O texto de uma frase noutra língua, a partir dos seus pedaços gravados: os textos de cada
+/// pedaço nessa língua (`texto` de cada id, ex.: `Library::get(id).text`), juntos e com a 1.ª
+/// letra maiúscula. `None` se a frase não tiver pedaços ou se faltar o texto de algum.
+pub fn translated(text: &str, texto_de: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    let partes = pieces(text)?
+        .iter()
+        .map(|id| texto_de(id).map(|t| t.trim().to_string()))
+        .collect::<Option<Vec<_>>>()?;
+    let junto = partes.join(" ");
+    let mut c = junto.chars();
+    let primeira = c.next()?;
+    Some(primeira.to_uppercase().chain(c).collect())
+}
+
+/// Um conselho (escrito em PT-PT) na língua da voz: em PT-PT tal como está; nas outras, os
+/// textos dos pedaços gravados nessa língua ([`translated`]). Sem pedaços (ou sem o texto de
+/// algum): uma voz que lê português (`voz_le_pt`, PT-BR) diz o texto original; ES e EN não
+/// dizem nada (nunca uma voz estrangeira a ler português).
+pub fn advice_in(
+    text: &str,
+    lingua: crate::Lingua,
+    voz_le_pt: bool,
+    texto_de: &dyn Fn(&str) -> Option<String>,
+) -> Option<String> {
+    if lingua == crate::Lingua::PtPt {
+        return Some(text.to_string());
+    }
+    translated(text, texto_de).or_else(|| voz_le_pt.then(|| text.to_string()))
+}
+
 /// Ids dos pedaços de voz que dizem esta frase, ou `None` se não for uma frase conhecida
 /// ou se algum número estiver fora do que o catálogo grava (ver [`in_catalog`]).
 pub fn pieces(text: &str) -> Option<Vec<String>> {
@@ -533,6 +563,37 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn advice_in_each_language() {
+        use crate::Lingua;
+        let m = "Curva 2: trava 20 metros mais tarde.";
+        let ids = pieces(m).expect("conselho com pedaços");
+        let todos = |id: &str| Some(format!("<{id}>"));
+        let nenhum = |_: &str| None;
+        // PT-PT: tal como está, mesmo sem biblioteca.
+        assert_eq!(
+            advice_in(m, Lingua::PtPt, true, &nenhum).as_deref(),
+            Some(m)
+        );
+        // ES/EN: os textos gravados, juntos; sem eles, nada.
+        let es = advice_in(m, Lingua::EsEs, false, &todos).unwrap();
+        assert_eq!(es, format!("<{}>", ids.join("> <")));
+        assert_eq!(advice_in(m, Lingua::EnGb, false, &nenhum), None);
+        // Falta o texto de um pedaço: nada em EN; o original em PT-BR.
+        let falta_um = |id: &str| (id != ids[0]).then(|| "x".to_string());
+        assert_eq!(advice_in(m, Lingua::EnGb, false, &falta_um), None);
+        assert_eq!(
+            advice_in(m, Lingua::PtBr, true, &falta_um).as_deref(),
+            Some(m)
+        );
+        // Frase sem pedaços: idem.
+        assert_eq!(advice_in("Frase solta.", Lingua::EsEs, false, &todos), None);
+        assert_eq!(
+            advice_in("Frase solta.", Lingua::PtBr, true, &todos).as_deref(),
+            Some("Frase solta.")
+        );
     }
 
     #[test]

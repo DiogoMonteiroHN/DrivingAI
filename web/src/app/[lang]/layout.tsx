@@ -3,8 +3,9 @@ import { Barlow_Condensed, Barlow_Semi_Condensed, Inter } from "next/font/google
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
-import { COOKIE_TEMA, HTML_LANG, LOCALES, hasLocale, temaValido } from "@/i18n/config";
+import { COOKIE_TEMA, HTML_LANG, hasLocale, temaValido } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import { linguasDisponiveis } from "@/lib/linguas";
 import "../globals.css";
 
 // Tipos de letra servidos pelo próprio site (next/font): nenhum pedido ao Google no browser.
@@ -24,7 +25,7 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin", "latin-ext"] 
 export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Promise<Metadata> {
   const { lang } = await params;
   if (!hasLocale(lang)) return {};
-  const d = await getDictionary(lang);
+  const [d, { visiveis }] = await Promise.all([getDictionary(lang), linguasDisponiveis()]);
   return {
     // Endereço público do site (domínio por decidir: PLANO §12).
     metadataBase: new URL(process.env.SITE_URL ?? "https://lapsmate.com"),
@@ -33,7 +34,7 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
     alternates: {
       canonical: `/${lang}`,
       languages: {
-        ...Object.fromEntries(LOCALES.map((l) => [HTML_LANG[l], `/${l}`])),
+        ...Object.fromEntries(visiveis.map((l) => [HTML_LANG[l], `/${l}`])),
         "x-default": "/",
       },
     },

@@ -5,20 +5,25 @@
 // - Só pilotos com sessão (JWT) e com plano pago (o grátis fica com as frases gravadas);
 //   a chave da ElevenLabs nunca sai do servidor.
 // - Texto validado e limpo (tamanho, caracteres de controlo); línguas e vozes só as
-//   configuradas no servidor (nada vem do cliente).
+//   configuradas no servidor (nada vem do cliente): as línguas em beta ou ativas do registo
+//   (`public.linguas`, passo 6.7) com uma voz escolhida no Super Admin.
 // - Cache partilhada (a mesma frase na mesma voz não se paga duas vezes).
 // - Limites que o cliente não escolhe: pedidos por minuto (todos) e caracteres por dia e
 //   por hora (só os que custam).
 
-export const LINGUAS = ["pt-PT", "pt-BR", "es-ES", "en-GB"] as const;
-export type Lingua = (typeof LINGUAS)[number];
+/** Código de língua com país (pt-PT). */
+export const CODIGO_LINGUA = /^[a-z]{2}-[A-Z]{2}$/;
 export const MAX_CHARS = 600;
 /** O som que a ElevenLabs devolve e a app toca: PCM 16 bits, mono, 24 kHz. */
 export const FORMATO = "pcm_24000";
 
 export interface Config {
   modelo: string;
-  vozes: Partial<Record<Lingua, string>>;
+  /** Voz de cada língua (código → id da voz). */
+  vozes: Record<string, string | undefined>;
+  /** Línguas em beta ou ativas, ou null se não se souber (base de dados sem resposta ou sem
+   *  a migração do 6.7): aí vale só ter voz configurada. */
+  linguas: readonly string[] | null;
 }
 
 export interface Deps {
@@ -54,8 +59,9 @@ export async function handle(body: unknown, cfg: Config, deps: Deps): Promise<Re
   if (!user) return { status: 401, erro: "sem sessão" };
   if (typeof body !== "object" || body === null) return { status: 400, erro: "pedido inválido" };
   const { texto, lingua } = body as { texto?: unknown; lingua?: unknown };
-  if (!LINGUAS.includes(lingua as Lingua)) return { status: 400, erro: "língua desconhecida" };
-  const voz = cfg.vozes[lingua as Lingua];
+  if (typeof lingua !== "string" || !CODIGO_LINGUA.test(lingua)) return { status: 400, erro: "língua desconhecida" };
+  if (cfg.linguas !== null && !cfg.linguas.includes(lingua)) return { status: 400, erro: "língua desconhecida" };
+  const voz = Object.hasOwn(cfg.vozes, lingua) ? cfg.vozes[lingua] : undefined;
   if (!voz) return { status: 503, erro: "voz por configurar" };
   const t = limparTexto(texto);
   if (!t) return { status: 400, erro: "texto inválido" };

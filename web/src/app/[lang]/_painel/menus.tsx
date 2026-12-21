@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Bell, ChevronDown, House, LogOut } from "lucide-react";
-import { HTML_LANG, LOCALES, NOME_LINGUA, type Locale, type Tema } from "@/i18n/config";
+import { HTML_LANG, NOME_LINGUA, type Locale, type Tema } from "@/i18n/config";
 import { BotaoTema } from "../tema";
 import { marcarTodosAvisosLidos, sair } from "./acoes";
 import { TRACO } from "./icones";
@@ -127,8 +127,9 @@ export function MenuAvisos({ t, itens, porLer }: {
 type TextosPerfil = { ola: string; olaSemNome: string; menuConta: string; hub: string; sair: string; idioma: string; toLight: string; toDark: string };
 
 /** Perfil: saudação, Hub, língua, tema e sair. */
-export function MenuPerfil({ lang, nome, plano, tema, t }: {
-  lang: Locale; nome: string | null; plano: string | null; tema: Tema; t: TextosPerfil;
+export function MenuPerfil({ lang, linguas, nome, plano, tema, t }: {
+  /** As línguas a oferecer (em beta ou ativas, lidas no servidor). */
+  lang: Locale; linguas: readonly Locale[]; nome: string | null; plano: string | null; tema: Tema; t: TextosPerfil;
 }) {
   const caminho = usePathname();
   const pesquisa = useSearchParams().toString();
@@ -153,7 +154,7 @@ export function MenuPerfil({ lang, nome, plano, tema, t }: {
         </Link>
         <div className="flex items-center justify-between gap-2 border-t border-linha px-3 pt-2">
           <nav aria-label={t.idioma} className="flex flex-wrap">
-            {LOCALES.map((l) => (
+            {linguas.map((l) => (
               <Link key={l} href={caminho.replace(/^\/[a-z]{2}(?=\/|$)/, `/${l}`) + (pesquisa ? `?${pesquisa}` : "")} hrefLang={HTML_LANG[l]} lang={HTML_LANG[l]}
                 aria-label={NOME_LINGUA[l]} aria-current={l === lang ? "page" : undefined}
                 className={`grid min-h-11 min-w-10 place-items-center text-sm uppercase tracking-wider ${l === lang ? "font-semibold text-texto" : "text-texto-3 hover:text-texto"}`}>

@@ -6,6 +6,7 @@ pub mod arbiter;
 pub mod conditions;
 pub mod corners;
 pub mod fatigue;
+pub mod lingua;
 pub mod live;
 pub mod prefs;
 pub mod ptt;
@@ -23,9 +24,12 @@ pub use corners::{
     detect_corners, lap_metrics, renumber_like,
 };
 pub use fatigue::{fatigue_call, in_rhythm};
+pub use lingua::Lingua;
 pub use live::{Call, Condition, LiveCoach};
 pub use prefs::{CallTiming, Detail, DriverPrefs, DrivingMode, PrefChange, Topic};
 pub use ptt::{PttEvent, PushToTalk};
 pub use race_follow::{RaceFollow, RaceNow};
-pub use summary::{RaceInfo, challenge_briefing, race_plan, session_summary, spoken_time};
+pub use summary::{
+    RaceInfo, challenge_briefing, race_plan, session_summary, spoken_time, spoken_time_in,
+};
 pub use team::{Specialist, TeamBoard, TeamLine, TeamStatus};
