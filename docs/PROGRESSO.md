@@ -2,7 +2,7 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**19 de 63 passos feitos** · 43 em curso · 1 por fazer · progresso médio **85%** (média simples: todos os passos pesam o mesmo).
+**20 de 63 passos feitos** · 42 em curso · 1 por fazer · progresso médio **85%** (média simples: todos os passos pesam o mesmo).
 
 `█████████████████░░░` 85%
 
@@ -16,7 +16,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 |---|---|---|
 | 0 · Planeamento | 6/6 | `██████████` 100% |
 | 1 · Agente F1 25 (Windows) | 8/14 | `█████████░` 89% |
-| 2 · Cloud e painel | 4/8 | `█████████░` 94% |
+| 2 · Cloud e painel | 5/8 | `█████████░` 95% |
 | 3 · Engenheiro com IA | 0/14 | `████████░░` 84% |
 | 4 · Venda | 0/10 | `███████░░░` 74% |
 | 5 · Mais jogos | 0/4 | `█████░░░░░` 52% |
@@ -30,10 +30,9 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Medição de CPU; GPU e FPS** (50%) — Orçamento no CI do Windows: sessão simulada pelo agente inteiro ≈ 0,07 % de CPU a 600 pacotes/s (orçamento 1 %), custo do ecrã ao vivo não cresce com as voltas; medidor do próprio processo (CPU e RAM; orçamento 100 MB). a app mostra "LapsMate agora: CPU · MB" e avisa se passar do orçamento. Falta: medir FPS e placa gráfica com o jogo no teu PC
 - 🔄 **Verificação do sistema antes de jogar (gráfica; áudio; volante; telemetria)** (90%) — Feito: Windows 11; processador; memória; disco; porta UDP; formato 2026 do jogo; ecrã ao vivo; voz; placa gráfica e codificador (#21); WebView2 (#46); saída de som, microfone, volantes que o Windows conhece e firewall (#65). Falta: testar no teu PC
 - 🔄 **Clips dos melhores momentos em 720p** (80%) — Feito e em produção (#305, #323, #334; migração 20000; função clips): captura da janela do jogo, anel, momentos, opção desligada por defeito, envio pela função com quotas no servidor (Pro 40 GB; Equipa 100 GB + 10 GB/lugar; Grátis 1 GB sem apagar sozinho), página no site. Falta: testar no teu PC com o jogo (captura, FPS, qualidade) e confirmar a validade dos links de envio no Supabase
-- 🔄 **Supabase: contas; tabelas; RLS** (95%) — Contas, tabelas e RLS em produção (Supabase, testes locais de RLS); idade mínima de 16 anos no registo, na função e na base de dados (#159). Falta: setups da comunidade
 - 🔄 **Medir custos por utilizador** (70%) — Super Admin → Custos (#157): por piloto, sessões, voltas, espaço no armazenamento e caracteres de voz ElevenLabs por dia; custo estimado com os preços que o Super Admin escreve (sem preços inventados). Falta: preencher os preços reais e medir no beta
 - 🔄 **Dados no registo: morada validada sem custos (Photon; ViaCEP no Brasil)** (99%) — Registo no site nas 4 línguas (#100), morada validada pelo servidor, número e região opcionais (#117, #123); CAPTCHA (Turnstile) e limites por IP e por e-mail no envio do link (#138); idade mínima de 16 anos (#159). Falta: SPF/DKIM do domínio (quando houver domínio)
-- 🔄 **Biblioteca da comunidade: setups e voltas por carro; pista; chuva; temperatura** (90%) — Tabelas da biblioteca (setups, avaliações 1–5 privadas com média pública, cópias contadas uma vez, voltas abertas para estudar); a app lê o setup do jogo e envia-o com cada volta, privado (#168); biblioteca no site com filtros (#169); partilhar o setup de uma volta na página da sessão, copiar, avaliar e retirar (#178). Setups públicos sem o id da conta nem o da volta (#200). Setups novos conferidos pelas regras do jogo (#273), os antigos ficam "por verificar". Falta: ficheiros .sto/.json; limites medidos no jogo
+- 🔄 **Biblioteca da comunidade: setups e voltas por carro; pista; chuva; temperatura** (90%) — Tabelas da biblioteca (setups, avaliações 1–5 privadas com média pública, cópias contadas uma vez, voltas abertas para estudar); a app lê o setup do jogo e envia-o com cada volta, privado (#168); biblioteca no site com filtros (#169); partilhar o setup de uma volta na página da sessão, copiar, avaliar e retirar (#178). Setups públicos sem o id da conta nem o da volta (#200). Setups novos conferidos pelas regras do jogo (#273), os antigos ficam "por verificar". Temperatura da pista (da sessão ou indicada pelo piloto) com filtro por intervalo, licença do autor quando é pública e no máximo 10 setups novos por piloto em 24 h (#333). Falta: voltas abertas para estudar no site (marcar a volta como partilhada e comparar curva a curva; só existe a base de dados); filtros "do meu nível" e "fáceis de conduzir"; o engenheiro recomendar um setup da biblioteca; ficheiros .sto/.json; limites medidos no jogo
 - 🔄 **Regras por categoria e pista (F1 2026)** (70%) — Regras F1 2026 (parc fermé B3.5 e Apêndice B2, exceções, boxes, limites de pista) e do F1 25 em rules/, com o que está por confirmar marcado; 3 pistas (Abu Dhabi, Áustria, Mónaco); validação no servidor por onde a IA de setup tem de passar (#210). Falta: limites dos parâmetros medidos no jogo; mais pistas; confirmar no jogo o que o F1 25 deixa mudar em parc fermé
 - 🔄 **Engenheiro de setup** (85%) — Função setup-engenheiro (#226) e ecrã na página da sessão (#230): a IA só sugere parâmetros livres (parc fermé pelo destino do setup) com valores que pelo menos 5 contas usaram; tudo passa por validarAlteracoes. Falta: aplicar a migração 7600 e publicar a função; testar com a IA real e no F1 25; medir os limites do jogo (hoje nenhum)
 - 🔄 **Debrief por voz e texto** (85%) — Debrief com o engenheiro na página de cada sessão, por texto (#176) e por voz (#181): ouvir as respostas na voz da ElevenLabs e falar pelo microfone do browser. Chave e modelo da IA no Super Admin (#182). Falta: o Diogo configurar a chave da Anthropic e o código do servidor na Vercel; testar com uma conta real
@@ -102,14 +101,14 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 | | Passo | O quê | % | Notas / o que falta |
 |---|---|---|---|---|
-| 🔄 | 1 | Supabase: contas; tabelas; RLS | 95 | Contas, tabelas e RLS em produção (Supabase, testes locais de RLS); idade mínima de 16 anos no registo, na função e na base de dados (#159). Falta: setups da comunidade |
+| ✅ | 1 | Supabase: contas; tabelas; RLS | 100 | Contas, tabelas e RLS em produção (Supabase, testes locais de RLS); idade mínima de 16 anos no registo, na função e na base de dados (#159); tabelas da biblioteca de setups (ver 2.8) |
 | ✅ | 2 | Envio de voltas para a cloud | 100 | Formato de cada volta (lapfile); ligar o PC à conta com um código (#37, #39, #40, #41, #43); envio das voltas depois de fechadas, com fila no PC sem duplicados e só medidas reais (#48). Por confirmar no primeiro deploy: IP do cliente, criação da sessão da app e 2FA com contas de teste |
 | ✅ | 3 | Painel: mapa do jogo; curvas; microsetores | 100 | Site: As minhas sessões (#47), página de cada sessão (#49), tabela curva a curva (#51) com medidas enviadas pela app (#52), microsetores e volta ideal (#55), mapa da pista com as curvas numeradas (#58), nomes das pistas pela tabela oficial da EA nas 4 línguas (#136) |
 | ✅ | 4 | Licença do piloto | 100 | Motor e página (#67); resumo de cada sessão validado no servidor (#112); a app conta e envia o resumo com os códigos oficiais da EA (#139); cartão público para partilhar, só se o piloto quiser, com imagem para as redes (#158). Por confirmar no PC do Diogo numa corrida real |
 | 🔄 | 5 | Medir custos por utilizador | 70 | Super Admin → Custos (#157): por piloto, sessões, voltas, espaço no armazenamento e caracteres de voz ElevenLabs por dia; custo estimado com os preços que o Super Admin escreve (sem preços inventados). Falta: preencher os preços reais e medir no beta |
 | ✅ | 6 | Histórico por piloto e equipa (há 1 semana / 1 mês / 1 ano) | 100 | Resumos por piloto e da equipa; "O meu progresso" (#59); "A minha equipa" (#66) com a melhor volta, a diferença para o 1.º e a média de cada piloto (#80) |
 | 🔄 | 7 | Dados no registo: morada validada sem custos (Photon; ViaCEP no Brasil) | 99 | Registo no site nas 4 línguas (#100), morada validada pelo servidor, número e região opcionais (#117, #123); CAPTCHA (Turnstile) e limites por IP e por e-mail no envio do link (#138); idade mínima de 16 anos (#159). Falta: SPF/DKIM do domínio (quando houver domínio) |
-| 🔄 | 8 | Biblioteca da comunidade: setups e voltas por carro; pista; chuva; temperatura | 90 | Tabelas da biblioteca (setups, avaliações 1–5 privadas com média pública, cópias contadas uma vez, voltas abertas para estudar); a app lê o setup do jogo e envia-o com cada volta, privado (#168); biblioteca no site com filtros (#169); partilhar o setup de uma volta na página da sessão, copiar, avaliar e retirar (#178). Setups públicos sem o id da conta nem o da volta (#200). Setups novos conferidos pelas regras do jogo (#273), os antigos ficam "por verificar". Falta: ficheiros .sto/.json; limites medidos no jogo |
+| 🔄 | 8 | Biblioteca da comunidade: setups e voltas por carro; pista; chuva; temperatura | 90 | Tabelas da biblioteca (setups, avaliações 1–5 privadas com média pública, cópias contadas uma vez, voltas abertas para estudar); a app lê o setup do jogo e envia-o com cada volta, privado (#168); biblioteca no site com filtros (#169); partilhar o setup de uma volta na página da sessão, copiar, avaliar e retirar (#178). Setups públicos sem o id da conta nem o da volta (#200). Setups novos conferidos pelas regras do jogo (#273), os antigos ficam "por verificar". Temperatura da pista (da sessão ou indicada pelo piloto) com filtro por intervalo, licença do autor quando é pública e no máximo 10 setups novos por piloto em 24 h (#333). Falta: voltas abertas para estudar no site (marcar a volta como partilhada e comparar curva a curva; só existe a base de dados); filtros "do meu nível" e "fáceis de conduzir"; o engenheiro recomendar um setup da biblioteca; ficheiros .sto/.json; limites medidos no jogo |
 
 ## 3 · Engenheiro com IA
 
@@ -168,6 +167,12 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-21 · [#352](https://github.com/DiogoMonteiroHN/DrivingAI/pull/352) — EM-CURSO: 2.8 voltas abertas para estudar (A5)
+- 2026-12-21 · [#331](https://github.com/DiogoMonteiroHN/DrivingAI/pull/331) — Progresso: 2.1 feito; biblioteca (#333) no 2.8 e no ESTADO
+- 2026-12-21 · [#347](https://github.com/DiogoMonteiroHN/DrivingAI/pull/347) — EM-CURSO: Conta A marca o 4.9 briefing por voz do desafio semanal
+- 2026-12-21 · [#333](https://github.com/DiogoMonteiroHN/DrivingAI/pull/333) — 2.8: biblioteca — temperatura da pista, licença do autor (se pública), limite de setups
+- 2026-12-21 · [#350](https://github.com/DiogoMonteiroHN/DrivingAI/pull/350) — EM-CURSO: marcar Exportar e corrigir o perfil — passo/exportar-corrigir
+- 2026-12-21 · [#348](https://github.com/DiogoMonteiroHN/DrivingAI/pull/348) — EM-CURSO: 6.7 no main (#322); Conta A marca 4.10 resto
 - 2026-12-21 · [#345](https://github.com/DiogoMonteiroHN/DrivingAI/pull/345) — Voz: fatigue.off_track nas 4 línguas (saídas de pista no cansaço, 3.11)
 - 2026-12-21 · [#334](https://github.com/DiogoMonteiroHN/DrivingAI/pull/334) — 1.14 clips (parte 3): cloud do piloto pela função clips, quotas no servidor e página no site
 - 2026-12-21 · [#325](https://github.com/DiogoMonteiroHN/DrivingAI/pull/325) — 3.7: aprender com o uso (propostas na janela, nunca segurança)
@@ -202,9 +207,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-21 · [#315](https://github.com/DiogoMonteiroHN/DrivingAI/pull/315) — 5.4: script para o Diogo recolher no PC os dados do OSM das 7 pistas e juntar num zip
 - 2026-12-21 · [#313](https://github.com/DiogoMonteiroHN/DrivingAI/pull/313) — Consentimento por fornecedor (voltar a perguntar com pixel novo)
 - 2026-12-21 · [#314](https://github.com/DiogoMonteiroHN/DrivingAI/pull/314) — 5.4: ids do OSM do Hungaroring (pista 9), escolhidos pelo Diogo
-- 2026-12-21 · [#312](https://github.com/DiogoMonteiroHN/DrivingAI/pull/312) — EM-CURSO: Conta A marca consentimento por fornecedor e 6.6 ecrã ao vivo
-- 2026-12-21 · [#310](https://github.com/DiogoMonteiroHN/DrivingAI/pull/310) — EM-CURSO: pixel do TikTok no main (#307)
-- 2026-12-21 · [#307](https://github.com/DiogoMonteiroHN/DrivingAI/pull/307) — 4.2: pixel do TikTok com consentimento
-- 2026-12-21 · [#299](https://github.com/DiogoMonteiroHN/DrivingAI/pull/299) — 3.5: leitor dos pacotes Car Status (7) e Car Damage (10) do F1 25
-- 2026-12-21 · [#309](https://github.com/DiogoMonteiroHN/DrivingAI/pull/309) — Textos do motor: nota do plano de corrida com as regras de quando se dizem as frases de pneus e combustível (A9, depois da revisão)
-- 2026-12-21 · [#306](https://github.com/DiogoMonteiroHN/DrivingAI/pull/306) — EM-CURSO: Conta A marca pixel do TikTok (4.2)

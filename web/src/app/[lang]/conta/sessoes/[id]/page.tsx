@@ -6,7 +6,7 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
 import { CircleCheck, Flag, Trophy } from "lucide-react";
 import { Cartao, CartaoResumo, Resumo } from "../../../_painel/blocos";
-import { condicaoDaSessao, tipoDaSessao } from "@/lib/biblioteca";
+import { condicaoDaSessao, temperaturaDaSessao, tipoDaSessao } from "@/lib/biblioteca";
 import { escolherMapa } from "@/lib/mapa";
 import { emPreparacao, tracadoDaPista } from "@/lib/pista-real";
 import pistasOsm from "../../../../../../public/dados/pistas-osm.json";
@@ -164,7 +164,8 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
           melhor={nMelhor}
           condicao={condicaoDaSessao(s.condicoes)}
           tipo={tipoDaSessao(s.tipo_sessao)}
-          erro={q.erro === "partilhar" || q.erro === "regras" ? q.erro : null}
+          temperatura={temperaturaDaSessao(s.condicoes)}
+          erro={q.erro === "partilhar" || q.erro === "regras" || q.erro === "limite" ? q.erro : null}
           t={d.biblioteca.partilhar}
           condicoes={d.conta.progresso.condicoes as Record<string, string>}
           tipos={d.biblioteca.tipos as Record<string, string>}
