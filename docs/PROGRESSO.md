@@ -2,9 +2,9 @@
 
 > Página gerada por `scripts/progresso.py` a partir de [`docs/artefactos/progresso/progresso.csv`](artefactos/progresso/progresso.csv) e dos PRs juntados ao `main`. Não editar à mão: mudar o CSV e correr o script. As percentagens de cada passo são estimativas de quem o fez.
 
-**19 de 63 passos feitos** · 39 em curso · 5 por fazer · progresso médio **78%** (média simples: todos os passos pesam o mesmo).
+**19 de 63 passos feitos** · 40 em curso · 4 por fazer · progresso médio **79%** (média simples: todos os passos pesam o mesmo).
 
-`████████████████░░░░` 78%
+`████████████████░░░░` 79%
 
 **A seguir na fase 1:** passo 7 — Voz masculina PT-PT (velocidade e volume).
 
@@ -19,7 +19,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 2 · Cloud e painel | 4/8 | `█████████░` 93% |
 | 3 · Engenheiro com IA | 0/14 | `███████░░░` 73% |
 | 4 · Venda | 0/10 | `██████░░░░` 64% |
-| 5 · Mais jogos | 0/4 | `███░░░░░░░` 32% |
+| 5 · Mais jogos | 0/4 | `█████░░░░░` 52% |
 | 6 · Línguas e vozes | 1/7 | `█████████░` 87% |
 
 ## Em curso
@@ -62,6 +62,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 🔄 **Textos da app e do site por língua** (85%) — Site nas 4 línguas, todos os textos revistos pela Conta B (#68, #106, #110, #122, #146, #147, #161). App do Windows nas 4 línguas (#90, #95), com a verificação do PC traduzida na janela (#153). Falta: o ecrã ao vivo, o engenheiro a falar ES/EN, revisão por nativos (no beta)
 - 🔄 **Sistema para adicionar línguas novas (registo de línguas; pedidos dos pilotos; Super Admin)** (60%) — Feito: registo de línguas (agent/voice/locales.yaml), scripts de geração, verificação e cobertura; "Pedir uma língua" no painel e Super Admin → Línguas pedidas (#162); guia para juntar uma língua (docs/localizacao/NOVA-LINGUA.md, #199). Falta: as línguas estão escritas à mão em 20 sítios do site, da app e da base de dados (lista no guia); um só registo e "ativar no Super Admin" (Conta A)
 - 🔄 **iRacing (2.º jogo)** (80%) — No main (#229): telemetria pela memória partilhada do SDK, deteção automática na app, verificação do PC, voltas na cloud com jogo/pista/carro. Feito só com dados de teste da documentação: falta confirmar no jogo (voltas de reconhecimento). Falta: botão para falar (ler o volante), licença, mapa (o iRacing ao vivo não dá a posição)
+- 🔄 **Assetto Corsa Competizione** (80%) — No main (#243, #270): telemetria pela memória partilhada da Kunos, com mapa da pista; deteção automática na app; verificação do PC; voltas na cloud (jogo=acc). Feito só com dados de teste da documentação: falta confirmar no jogo. Falta: aplicar a migração 20261220017100 em produção; botão para falar; licença; Broadcasting API
 - 🔄 **Mapa real (OpenStreetMap)** (50%) — No main (#256): script que prepara os traçados do OSM, alinhamento com o traçado do jogo, zonas de travagem no mapa da sessão, atribuição e licença ODbL. Falta: os traçados (sem acesso ao Overpass nesta sessão; 7 pistas do F1 25 em preparação), o ecrã ao vivo e o mapa do Duelo, confirmar a ODbL
 
 ## 0 · Planeamento
@@ -136,7 +137,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | 🔄 | 4 | Plano Equipa | 80 | Criar a equipa (3 lugares), convidar com links de uso único, entrar, sair, remover e apagar; comprar o Equipa no Stripe (modo de teste); só os lugares pagos têm as funções pagas. Falta: lugares extra; o Diogo configurar os preços do Equipa no Stripe |
 | 🔄 | 5 | Página pública: classificações e setups | 60 | Página do piloto com o que ele escolhe (melhor/última volta, datas, licença, país, pistas), classificações por jogo, pista e condição; biblioteca de setups já existia (#169, #178). Falta: verificar os tempos; filtros por nível e carro; evolução do mês |
 | 🔄 | 6 | Páginas legais automáticas | 80 | Termos, Privacidade e Cookies nas 4 línguas, escritos a partir do que o produto faz hoje, com aceitação no registo (#193); dados da empresa no Super Admin preenchem as páginas (#195). Falta: o Diogo preencher os dados da empresa; revisão por um jurista; contratos com os prestadores |
-| 🔄 | 7 | Beta fechada com pilotos | 60 | Inscrição no site com consentimento, decisão e registo pelo Super Admin, funções pagas sem Stripe durante a beta, feedback (4.7). Falta: escolher os pilotos e a data; convites por email; medir ganhos reais |
+| ⬜ | 7 | Beta fechada com pilotos | 0 |  |
 | 🔄 | 8 | Campeonatos por país e entre países | 85 | No main (#235) e migração 20261220009100 aplicada e conferida (pg_cron das rondas agendado): campeonatos por país e entre países no painel, seleções, rondas que fecham, Super Admin. Falta: campeonatos por região; prémios (com 4.1); ver no browser com dados |
 | 🔄 | 9 | Desafio semanal da comunidade | 85 | No main (#221) e migração 20261220009000 aplicada e conferida: desafio da semana no painel, classificação por país e licença (só quem entra), resumo e cartão da semana passada, Super Admin. Falta: briefing por voz do engenheiro; prémios (com 4.1); ver no browser com dados |
 | 🔄 | 10 | Avaliação após 30 dias (testemunhos verdadeiros) | 85 | No main (#236) e migração 20261220009200 aplicada e conferida (md5 das funções, RLS, grants): pedido a todos aos 30 dias no painel, negativas contam, números calculados pela base de dados, consentimento à parte, Super Admin. Falta: ecrã na app do Windows; publicar no site (com a política de privacidade); ver no browser com dados |
@@ -146,7 +147,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 | | Passo | O quê | % | Notas / o que falta |
 |---|---|---|---|---|
 | 🔄 | 1 | iRacing (2.º jogo) | 80 | No main (#229): telemetria pela memória partilhada do SDK, deteção automática na app, verificação do PC, voltas na cloud com jogo/pista/carro. Feito só com dados de teste da documentação: falta confirmar no jogo (voltas de reconhecimento). Falta: botão para falar (ler o volante), licença, mapa (o iRacing ao vivo não dá a posição) |
-| ⬜ | 2 | Assetto Corsa Competizione | 0 |  |
+| 🔄 | 2 | Assetto Corsa Competizione | 80 | No main (#243, #270): telemetria pela memória partilhada da Kunos, com mapa da pista; deteção automática na app; verificação do PC; voltas na cloud (jogo=acc). Feito só com dados de teste da documentação: falta confirmar no jogo. Falta: aplicar a migração 20261220017100 em produção; botão para falar; licença; Broadcasting API |
 | ⬜ | 3 | Le Mans Ultimate e outros | 0 |  |
 | 🔄 | 4 | Mapa real (OpenStreetMap) | 50 | No main (#256): script que prepara os traçados do OSM, alinhamento com o traçado do jogo, zonas de travagem no mapa da sessão, atribuição e licença ODbL. Falta: os traçados (sem acesso ao Overpass nesta sessão; 7 pistas do F1 25 em preparação), o ecrã ao vivo e o mapa do Duelo, confirmar a ODbL |
 
@@ -164,6 +165,21 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-21 · [#270](https://github.com/DiogoMonteiroHN/DrivingAI/pull/270) — Migração do ACC passa a 20261220017100 (o 17000 já está no ramo passo/2.8-setups-regras)
+- 2026-12-21 · [#271](https://github.com/DiogoMonteiroHN/DrivingAI/pull/271) — ESTADO/EM-CURSO: 4.7 e lugar pago no main e em produção; Conta A marca 4.2
+- 2026-12-21 · [#264](https://github.com/DiogoMonteiroHN/DrivingAI/pull/264) — 4.7: beta fechada
+- 2026-12-21 · [#243](https://github.com/DiogoMonteiroHN/DrivingAI/pull/243) — 5.2 ACC: telemetria pela memória partilhada da Kunos
+- 2026-12-21 · [#267](https://github.com/DiogoMonteiroHN/DrivingAI/pull/267) — Pagamentos: recusar o Pro a quem tem lugar pago numa equipa
+- 2026-12-21 · [#269](https://github.com/DiogoMonteiroHN/DrivingAI/pull/269) — EM-CURSO: voz ES/EN fora da pista no main (#246)
+- 2026-12-21 · [#246](https://github.com/DiogoMonteiroHN/DrivingAI/pull/246) — Voz ES/EN: resumo, desafio e plano de corrida na língua da voz
+- 2026-12-21 · [#263](https://github.com/DiogoMonteiroHN/DrivingAI/pull/263) — ESTADO 6.7: migração aplicada; funções voz e registo por publicar
+- 2026-12-21 · [#262](https://github.com/DiogoMonteiroHN/DrivingAI/pull/262) — 5.4: ODbL citada por ligação; Overpass ainda sem resposta
+- 2026-12-21 · [#261](https://github.com/DiogoMonteiroHN/DrivingAI/pull/261) — ESTADO: registo de línguas (6.7); tirar o 6.7 do EM-CURSO
+- 2026-12-21 · [#260](https://github.com/DiogoMonteiroHN/DrivingAI/pull/260) — 6.7: registo de línguas (tabela linguas; site e base de dados leem a lista dela)
+- 2026-12-20 · [#251](https://github.com/DiogoMonteiroHN/DrivingAI/pull/251) — Voz: frases do duelo com colega (3.12) nas 4 línguas
+- 2026-12-20 · [#258](https://github.com/DiogoMonteiroHN/DrivingAI/pull/258) — Correções: lugar pago pela equipa em O meu plano; campeonato sem calendário
+- 2026-12-20 · [#259](https://github.com/DiogoMonteiroHN/DrivingAI/pull/259) — EM-CURSO: Conta A marca correções e 4.7
+- 2026-12-20 · [#257](https://github.com/DiogoMonteiroHN/DrivingAI/pull/257) — ESTADO/progresso: 5.4 no main (#256), traçados em preparação
 - 2026-12-20 · [#256](https://github.com/DiogoMonteiroHN/DrivingAI/pull/256) — 5.4: mapa real das pistas (OpenStreetMap) — preparação, zonas de travagem e licença
 - 2026-12-20 · [#255](https://github.com/DiogoMonteiroHN/DrivingAI/pull/255) — ESTADO/EM-CURSO: 4.4 no main; funções dos pagamentos republicadas
 - 2026-12-20 · [#248](https://github.com/DiogoMonteiroHN/DrivingAI/pull/248) — EM-CURSO: marcar 6.7 registo de línguas (Conta A)
@@ -189,18 +205,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-20 · [#234](https://github.com/DiogoMonteiroHN/DrivingAI/pull/234) — EM-CURSO: Conta A marca 5.2 ACC
 - 2026-12-20 · [#233](https://github.com/DiogoMonteiroHN/DrivingAI/pull/233) — ESTADO: publicar a função setup-engenheiro (3.2) quando os pagamentos estiverem ativos
 - 2026-12-20 · [#231](https://github.com/DiogoMonteiroHN/DrivingAI/pull/231) — Progresso: 3.2 engenheiro de setup (#226, #230); tira o 3.2 do EM-CURSO
-- 2026-12-20 · [#230](https://github.com/DiogoMonteiroHN/DrivingAI/pull/230) — Engenheiro de setup no site: sugestões na página da sessão (3.2)
-- 2026-12-20 · [#228](https://github.com/DiogoMonteiroHN/DrivingAI/pull/228) — Rever textos do 4.9: en 'Turn {n}' e 'in the works', pt-BR ordem das palavras
-- 2026-12-20 · [#226](https://github.com/DiogoMonteiroHN/DrivingAI/pull/226) — Engenheiro de setup, parte 2: função setup-engenheiro (3.2)
-- 2026-12-20 · [#221](https://github.com/DiogoMonteiroHN/DrivingAI/pull/221) — 4.9: desafio semanal da comunidade
-- 2026-12-20 · [#214](https://github.com/DiogoMonteiroHN/DrivingAI/pull/214) — EM-CURSO: Conta A marca 4.9 (e a seguir 4.8 e 4.10)
-- 2026-12-20 · [#225](https://github.com/DiogoMonteiroHN/DrivingAI/pull/225) — EM-CURSO: Conta A marca 4.1
-- 2026-12-20 · [#223](https://github.com/DiogoMonteiroHN/DrivingAI/pull/223) — Rever textos do 4.5: pt-BR 'rankings' em todo o lado, en 'ones you drive at'; licença pública volta a 'Mais nada' (licenças fechadas no #217)
-- 2026-12-20 · [#222](https://github.com/DiogoMonteiroHN/DrivingAI/pull/222) — 4.5: acertos de texto da Conta B (PT-BR rankings, EN)
-- 2026-12-20 · [#217](https://github.com/DiogoMonteiroHN/DrivingAI/pull/217) — 4.5: página pública do piloto e classificações
-- 2026-12-20 · [#220](https://github.com/DiogoMonteiroHN/DrivingAI/pull/220) — Biblioteca: texto de privacidade volta a 'sem outros dados da tua conta' (#200 aplicado e conferido em produção)
-- 2026-12-20 · [#219](https://github.com/DiogoMonteiroHN/DrivingAI/pull/219) — Engenheiro de setup, parte 1: valores observados nos setups reais (3.2)
-- 2026-12-20 · [#218](https://github.com/DiogoMonteiroHN/DrivingAI/pull/218) — Textos do motor fora da pista nas 4 línguas (resumo, desafio, plano de corrida)
-- 2026-12-20 · [#216](https://github.com/DiogoMonteiroHN/DrivingAI/pull/216) — Novidades de 20/12 (noite) e progresso 6.4/6.5
-- 2026-12-20 · [#215](https://github.com/DiogoMonteiroHN/DrivingAI/pull/215) — EM-CURSO: Conta A marca 5.1 iRacing
-- 2026-12-20 · [#213](https://github.com/DiogoMonteiroHN/DrivingAI/pull/213) — EM-CURSO: 3.2 começa pelos limites observados
