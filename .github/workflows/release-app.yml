@@ -1,0 +1,109 @@
+# Publicar uma versão da app LapsMate (passo 1.10): instalador assinado + latest.json num
+# release `app-v<versão>` deste repositório. A app instalada lê
+# https://github.com/<repo>/releases/latest/download/latest.json, verifica a assinatura com a
+# chave pública do tauri.conf.json e só instala quando o piloto carrega em "Atualizar agora".
+#
+# Só corre à mão (Actions → "release-app" → Run workflow), no `main`, por quem tem escrita.
+# Antes: subir a versão em agent/app/tauri.conf.json e agent/app/Cargo.toml (PR normal).
+# Precisa dos segredos TAURI_SIGNING_PRIVATE_KEY e TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+# (passos em docs/ESTADO.md). Sem eles, ou sem chave pública, pára antes de compilar.
+name: release-app
+
+on:
+  workflow_dispatch:
+    inputs:
+      notas:
+        description: "O que mudou (linguagem simples; aparece no aviso da app)"
+        required: true
+        type: string
+      seguranca:
+        description: "Correção de segurança (o aviso só se adia 1 h)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-app
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      LAPSMATE_SUPABASE_URL: https://qudkjkowzydkkswdezxt.supabase.co
+      LAPSMATE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF1ZGtqa293enlka2tzd2Rlenh0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3NzY0MjIsImV4cCI6MjExMzM1MjQyMn0.hh0fHjLHIZcSG58V02c2VWa_hTaXUrIkduUh0dU8-t8
+      LAPSMATE_SITE_URL: https://lapsmate.vercel.app
+    defaults:
+      run:
+        working-directory: agent/app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Chaves e versão
+        id: versao
+        env:
+          TEM_CHAVE: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:TEM_CHAVE -ne 'true') { throw "Falta o segredo TAURI_SIGNING_PRIVATE_KEY (passos em docs/ESTADO.md)." }
+          $conf = Get-Content tauri.conf.json -Raw | ConvertFrom-Json
+          if (-not $conf.plugins.updater.pubkey) { throw "Falta a chave pública em tauri.conf.json (plugins.updater.pubkey)." }
+          $v = $conf.version
+          if ($v -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') { throw "Versão estranha: $v" }
+          $cargo = Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1
+          if ($cargo.Matches[0].Groups[1].Value -ne $v) { throw "A versão do Cargo.toml não é igual à do tauri.conf.json ($v)." }
+          gh release view "app-v$v" --repo "$env:GITHUB_REPOSITORY" 2>$null
+          if ($LASTEXITCODE -eq 0) { throw "Já existe o release app-v$v: sobe a versão primeiro." }
+          $global:LASTEXITCODE = 0
+          "v=$v" >> $env:GITHUB_OUTPUT
+      - name: Toolchain (de rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@v4
+        id: tauri-cli
+        with:
+          path: ~/.cargo/bin/cargo-tauri.exe
+          key: tauri-cli-2.13.1-${{ runner.os }}
+      - name: Tauri CLI
+        if: steps.tauri-cli.outputs.cache-hit != 'true'
+        run: cargo install tauri-cli --version "=2.13.1" --locked
+      - name: Instalador assinado (NSIS + .sig)
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue target/release/bundle, target/release/voice
+          # Os artefactos do atualizador (.sig) só aqui: o CI dos PRs não tem a chave.
+          Set-Content -Path atualizador.conf.json -Value '{"bundle":{"createUpdaterArtifacts":true}}' -Encoding utf8NoBOM
+          cargo tauri build --bundles nsis --config atualizador.conf.json
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Bibliotecas de voz no instalador
+        run: |
+          $exe = @(Get-ChildItem target/release/bundle/nsis/*-setup.exe)
+          if ($exe.Count -ne 1) { throw "esperava 1 instalador em bundle/nsis, há $($exe.Count)" }
+          python ../../scripts/verificar-voz-instalador.py target/release $exe[0].FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: latest.json e release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.versao.outputs.v }}
+          NOTAS: ${{ inputs.notas }}
+          SEGURANCA: ${{ inputs.seguranca }}
+        run: |
+          $exe = @(Get-ChildItem target/release/bundle/nsis/*-setup.exe)[0]
+          $sig = "$($exe.FullName).sig"
+          if (-not (Test-Path $sig)) { throw "Falta a assinatura $sig" }
+          Set-Content -Path notas.txt -Value $env:NOTAS -Encoding utf8NoBOM
+          $extra = @()
+          if ($env:SEGURANCA -eq 'true') { $extra += '--seguranca' }
+          python ../../scripts/latest_json.py --versao $env:V --instalador $exe.Name --assinatura $sig --notas notas.txt --repo $env:GITHUB_REPOSITORY --conf tauri.conf.json --saida latest.json @extra
+          if ($LASTEXITCODE) { exit 1 }
+          gh release create "app-v$env:V" $exe.FullName $sig latest.json --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --title "LapsMate $env:V" --notes-file notas.txt --latest
+          if ($LASTEXITCODE) { exit 1 }

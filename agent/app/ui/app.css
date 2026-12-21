@@ -28,3 +28,4 @@ li.verde .st{color:var(--gr)}li.amarelo .st{color:var(--ye)}li.vermelho .st{colo
 li .fix{display:block;color:var(--t3);font-size:12px}
 
 .codigo { font-size: 2rem; font-weight: 700; letter-spacing: 0.2em; margin: 0.5rem 0; }
+#atualizacao-notas{white-space:pre-line}
