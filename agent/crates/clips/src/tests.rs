@@ -459,3 +459,229 @@ fn clip_diz_os_pedacos_que_usou_mesmo_com_o_ultimo_estragado() {
     };
     assert_eq!((clip.de_ms, clip.ate_ms), (0, 10_000));
 }
+
+// ---------- momentos ----------
+
+use crate::momentos::{CurvaResumo, Detetor, MAX_POR_SESSAO, VoltaResumo};
+
+fn volta(sessao: u32, tempo_ms: u32) -> VoltaResumo {
+    VoltaResumo {
+        sessao,
+        condicao: "seco".into(),
+        conta: true,
+        tempo_ms,
+        curvas: Vec::new(),
+        desafio: false,
+    }
+}
+
+fn tipos(m: &[Momento]) -> Vec<TipoMomento> {
+    m.iter().map(|m| m.tipo).collect()
+}
+
+#[test]
+fn volta_recorde_so_quando_bate_a_melhor_da_sessao() {
+    let mut d = Detetor::new();
+    // A primeira volta válida não é recorde.
+    assert!(d.volta(&volta(1, 90_000), 100_000, 13_000).is_empty());
+    assert!(d.volta(&volta(1, 91_000), 191_000, 13_000).is_empty());
+    let m = d.volta(&volta(1, 89_500), 281_000, 13_000);
+    assert_eq!(
+        m,
+        vec![Momento {
+            tipo: TipoMomento::VoltaRecorde,
+            quando_ms: 281_000
+        }]
+    );
+    // Voltas que não contam (inválidas, boxes, flashback) nunca são recorde.
+    let mut v = volta(1, 80_000);
+    v.conta = false;
+    assert!(d.volta(&v, 361_000, 13_000).is_empty());
+    // Outra condição tem o seu recorde; sessão nova recomeça.
+    let mut molhado = volta(1, 95_000);
+    molhado.condicao = "molhado".into();
+    assert!(d.volta(&molhado, 456_000, 13_000).is_empty());
+    assert!(d.volta(&volta(2, 99_000), 600_000, 13_000).is_empty());
+}
+
+#[test]
+fn melhor_curva_so_se_ainda_esta_no_anel() {
+    let mut d = Detetor::new();
+    let mut v = volta(1, 90_000);
+    v.curvas = vec![
+        CurvaResumo {
+            curva: 3,
+            delta_ms: Some(-400),
+            saida_antes_do_fim_ms: Some(40_000),
+        },
+        CurvaResumo {
+            curva: 9,
+            delta_ms: Some(-200),
+            saida_antes_do_fim_ms: Some(8_000),
+        },
+        CurvaResumo {
+            curva: 10,
+            delta_ms: Some(-100),
+            saida_antes_do_fim_ms: Some(4_000),
+        },
+    ];
+    let m = d.volta(&v, 100_000, 13_000);
+    // A curva 3 ganhou mais mas já saiu do anel; a 10 ganhou pouco: fica a 9.
+    assert_eq!(
+        m,
+        vec![Momento {
+            tipo: TipoMomento::MelhorCurva,
+            quando_ms: 92_000
+        }]
+    );
+    // Na volta seguinte, não (no máximo uma a cada 3 voltas).
+    assert!(
+        d.volta(&v, 190_000, 13_000)
+            .iter()
+            .all(|m| m.tipo != TipoMomento::MelhorCurva)
+    );
+}
+
+#[test]
+fn desafio_e_teto_por_sessao() {
+    let mut d = Detetor::new();
+    let mut v = volta(1, 90_000);
+    v.desafio = true;
+    assert_eq!(
+        tipos(&d.volta(&v, 100_000, 13_000)),
+        vec![TipoMomento::DesafioSemanal]
+    );
+    v.tempo_ms = 89_000;
+    // Recorde e desafio na mesma volta: o desafio primeiro (o clipper junta-os num só).
+    assert_eq!(
+        tipos(&d.volta(&v, 190_000, 13_000)),
+        vec![TipoMomento::DesafioSemanal, TipoMomento::VoltaRecorde]
+    );
+    let mut total = 3;
+    for i in 0..30 {
+        v.tempo_ms -= 10;
+        total += d.volta(&v, 300_000 + i * 90_000, 13_000).len() as u32;
+    }
+    assert_eq!(total, MAX_POR_SESSAO);
+}
+
+// ---------- regras ----------
+
+use crate::regras::{Elegibilidade, Motivo, Pc, elegibilidade, modo_efetivo};
+
+#[test]
+fn regras_para_pcs_fracos() {
+    let forte = Pc {
+        windows: true,
+        codificador: Some(true),
+        vram_gb: Some(8.0),
+        nucleos: Some(8),
+        ram_gb: Some(16.0),
+        disco_livre_gb: Some(200.0),
+    };
+    assert_eq!(elegibilidade(&forte), Elegibilidade::Todos);
+    assert_eq!(
+        elegibilidade(&Pc {
+            windows: false,
+            ..forte
+        }),
+        Elegibilidade::Nao(Motivo::SoWindows)
+    );
+    assert_eq!(
+        elegibilidade(&Pc {
+            codificador: Some(false),
+            ..forte
+        }),
+        Elegibilidade::Nao(Motivo::SemCodificador)
+    );
+    assert_eq!(
+        elegibilidade(&Pc {
+            codificador: None,
+            ..forte
+        }),
+        Elegibilidade::Nao(Motivo::PlacaPorVerificar)
+    );
+    assert_eq!(
+        elegibilidade(&Pc {
+            disco_livre_gb: Some(3.0),
+            ..forte
+        }),
+        Elegibilidade::Nao(Motivo::Disco)
+    );
+    assert_eq!(
+        elegibilidade(&Pc {
+            vram_gb: Some(2.0),
+            ..forte
+        }),
+        Elegibilidade::SoLeve
+    );
+    assert_eq!(
+        elegibilidade(&Pc {
+            nucleos: Some(2),
+            ..forte
+        }),
+        Elegibilidade::SoLeve
+    );
+    assert_eq!(
+        elegibilidade(&Pc {
+            ram_gb: None,
+            ..forte
+        }),
+        Elegibilidade::SoLeve
+    );
+    // Desligados por defeito: só gravam se o piloto ligou.
+    assert_eq!(
+        modo_efetivo(false, Modo::Normal, Elegibilidade::Todos),
+        None
+    );
+    assert_eq!(
+        modo_efetivo(true, Modo::Normal, Elegibilidade::SoLeve),
+        Some(Modo::Leve)
+    );
+    assert_eq!(
+        modo_efetivo(true, Modo::Normal, Elegibilidade::Todos),
+        Some(Modo::Normal)
+    );
+    assert_eq!(
+        modo_efetivo(true, Modo::Leve, Elegibilidade::Nao(Motivo::Disco)),
+        None
+    );
+}
+
+// ---------- pasta ----------
+
+use crate::pasta::{ErroPasta, apagar, guardar, listar};
+
+fn pasta_temp(nome: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("lapsmate-clips-{nome}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    d
+}
+
+#[test]
+fn pasta_guarda_com_nome_unico_e_tem_teto() {
+    let d = pasta_temp("teto");
+    let t = 1_797_861_909;
+    let a = guardar(&d, &[1; 100], t, TipoMomento::VoltaRecorde, 250).unwrap();
+    let b = guardar(&d, &[2; 100], t, TipoMomento::VoltaRecorde, 250).unwrap();
+    assert_ne!(a, b);
+    assert!(b.ends_with("20261221-140510-volta-recorde.mp4"));
+    // Cheia: não guarda, e não apaga nada.
+    assert!(matches!(
+        guardar(&d, &[3; 100], t, TipoMomento::MelhorCurva, 250),
+        Err(ErroPasta::Cheia { usados: 200 })
+    ));
+    assert_eq!(listar(&d).len(), 2);
+    // Outros ficheiros na pasta: nem se listam nem se apagam.
+    std::fs::write(d.join("notas.txt"), b"x").unwrap();
+    assert_eq!(listar(&d).len(), 2);
+    assert!(apagar(&d, "notas.txt").is_err());
+    assert!(apagar(&d, "../x.mp4").is_err());
+    apagar(&d, "20261221-140509-volta-recorde.mp4").unwrap();
+    assert_eq!(listar(&d).len(), 1);
+    assert!(matches!(
+        guardar(&d, &[], t, TipoMomento::MelhorCurva, 250),
+        Err(ErroPasta::ClipInvalido)
+    ));
+    let _ = std::fs::remove_dir_all(&d);
+}

@@ -291,4 +291,32 @@
       });
     }).catch(function () {}).then(function () { b.disabled = false; delete b.dataset.ocupado; b.textContent = t("pc.verificar"); });
   });
+
+  // ---- Clips dos melhores momentos (desligados por defeito) ----
+  var CLIPS_MOTIVOS = ["so_windows", "sem_codificador", "placa_por_verificar", "disco"];
+  function clips(v) {
+    $("clips-ligado").checked = v.ligado;
+    $("clips-modo").value = v.modo;
+    var bloqueado = !!v.bloqueio;
+    $("clips-ligado").disabled = bloqueado;
+    $("clips-modo").disabled = bloqueado || v.so_leve;
+    CLIPS_MOTIVOS.forEach(function (m) { $("clips-" + m).hidden = v.bloqueio !== m; });
+    $("clips-so_leve").hidden = bloqueado || !v.so_leve;
+    $("clips-cheia").hidden = !v.cheia;
+    $("clips-a_gravar").hidden = !v.a_gravar;
+    var modelo = tOuNada("clips.guardados") || "Clips guardados neste PC: {n}";
+    $("clips-guardados").textContent = modelo.split("{n}").join(String(v.guardados));
+  }
+  function clipsDefinir() {
+    invoke("definir_clips", { ligado: $("clips-ligado").checked, modo: $("clips-modo").value })
+      .then(clips).catch(function () {});
+  }
+  $("clips-ligado").addEventListener("change", clipsDefinir);
+  $("clips-modo").addEventListener("change", clipsDefinir);
+  $("clips-pasta").addEventListener("click", function () {
+    invoke("abrir_pasta_clips").catch(function () {});
+  });
+  function clipsRefresh() { invoke("clips_estado").then(clips).catch(function () {}); }
+  clipsRefresh();
+  setInterval(clipsRefresh, 5000);
 })();

@@ -56,6 +56,21 @@
 | `problema.pergunta` | O que aconteceu? | O que aconteceu? | ¿Qué ha pasado? | What happened? |
 | `problema.enviar` | Enviar relatório | Enviar relatório | Enviar informe | Send report |
 | `problema.aviso` | Vai com os registos dos últimos minutos. Os e-mails e os nomes nas pastas do PC são apagados; não escrevas dados pessoais (nome, telefone, morada). | Vai com os registros dos últimos minutos. Os e-mails e os nomes nas pastas do PC são apagados; não escreva dados pessoais (nome, telefone, endereço). | Se envía con los registros de los últimos minutos. Los correos y los nombres que aparecen en las rutas de las carpetas del PC se borran; no escribas datos personales (nombre, teléfono, dirección). | It includes the logs from the last few minutes. Emails and names in the PC's folders are removed; don't write personal details (name, phone, address). |
+| `clips.titulo` | Clips dos melhores momentos | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `clips.ligar` | Gravar clips curtos dos melhores momentos (volta recorde, melhor curva) | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `clips.modo` | Qualidade | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `clips.modo.normal` | Normal (720p) | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `clips.modo.leve` | Leve (para PCs mais fracos) | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `clips.ajuda` | Grava só a janela do jogo (nunca o ecrã inteiro nem o som), em 720p, uns 15 segundos à volta de cada momento. Ficam neste PC e só tu os vês. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `clips.nao.soWindows` | Os clips só existem no Windows. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `clips.nao.semCodificador` | Esta placa gráfica não tem codificador de vídeo: os clips ficam desligados para não pesarem no jogo. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `clips.nao.placa` | Ainda não sei se a placa gráfica tem codificador de vídeo: os clips ficam desligados até se confirmar. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `clips.nao.disco` | Pouco espaço no disco (menos de 5 GB livres): os clips ficam desligados. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `clips.soLeve` | Este PC é mais fraco: os clips gravam em modo leve (menos qualidade, só a volta recorde). | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `clips.cheia` | A pasta dos clips está cheia (2 GB): apaga clips para guardar novos. Nada é apagado sozinho. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `clips.aGravar` | A gravar a janela do jogo. | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `clips.guardados` | Clips guardados neste PC: {n} | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
+| `clips.pasta` | Abrir a pasta dos clips | ⚠️ por traduzir | ⚠️ por traduzir | ⚠️ por traduzir |
 
 ## Modos de condução (`agent/crates/engineer/src/prefs.rs` → `label`; `agent/app/src/agent.rs` → `mode_help`)
 

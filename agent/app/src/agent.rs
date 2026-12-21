@@ -103,6 +103,8 @@ pub struct Agent {
     perf: Mutex<Option<drivingai_syscheck::perf::PerfStats>>,
     /// Para onde vão as voltas fechadas (guardar e enviar para a cloud), se houver.
     voltas: Mutex<Option<std::sync::mpsc::SyncSender<crate::voltas::Entrega>>>,
+    /// Clips dos melhores momentos (recebem as voltas fechadas), se houver.
+    clips: Mutex<Option<Arc<crate::clips::Clips>>>,
 }
 
 /// Intervalo entre leituras do próprio processo.
@@ -228,6 +230,16 @@ impl Agent {
         }
     }
 
+    /// Liga os clips dos melhores momentos (recebem cada volta fechada).
+    pub fn set_clips(&self, clips: Arc<crate::clips::Clips>) {
+        *self.clips.lock().unwrap_or_else(PoisonError::into_inner) = Some(clips);
+    }
+
+    /// Há quanto tempo chegou o último pacote do jogo (`None`: nenhum desde que a app abriu).
+    pub fn telemetry_age(&self) -> Option<Duration> {
+        self.lock().last_packet.map(|t| t.elapsed())
+    }
+
     /// Liga a saída das voltas fechadas (guardar e enviar para a cloud).
     pub fn set_lap_sink(&self, tx: std::sync::mpsc::SyncSender<crate::voltas::Entrega>) {
         *self.voltas.lock().unwrap_or_else(PoisonError::into_inner) = Some(tx);
@@ -312,6 +324,7 @@ impl Agent {
             lingua,
             perf: Mutex::new(None),
             voltas: Mutex::new(None),
+            clips: Mutex::new(None),
         });
         // Medidor do próprio processo, numa thread à parte (barato: só este processo).
         let m = agent.clone();
@@ -567,6 +580,25 @@ impl Agent {
         // atrasa a telemetria nem a voz). Fila cheia: perde-se essa volta.
         let fechadas = s.pipe.take_closed_laps();
         let resumos = s.pipe.take_licence_summaries();
+        // Os clips só leem um resumo de cada volta (a volta segue inteira para a fila).
+        if !fechadas.is_empty()
+            && let Some(c) = self
+                .clips
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .as_ref()
+        {
+            let snap = s.pipe.snapshot();
+            for v in &fechadas {
+                // A volta sai ~800 m depois da linha: há quanto tempo a passou.
+                let ha = if snap.lap == v.lap.number.wrapping_add(1) {
+                    u64::from(snap.lap_time_ms)
+                } else {
+                    0
+                };
+                c.volta(crate::clips::resumo(v), ha);
+            }
+        }
         if !(fechadas.is_empty() && resumos.is_empty())
             && let Some(tx) = self
                 .voltas

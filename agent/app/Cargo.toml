@@ -41,6 +41,7 @@ drivingai-voice = { path = "../crates/voice" }
 drivingai-audio = { path = "../crates/audio" }
 drivingai-tts = { path = "../crates/tts" }
 drivingai-cloud = { path = "../crates/cloud" }
+drivingai-clips = { path = "../crates/clips" }
 
 [profile.release]
 codegen-units = 1

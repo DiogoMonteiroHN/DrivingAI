@@ -65,6 +65,26 @@
   <p class="muted" data-t="botao.ajuda">No jogo, em Controlos, associa esta UDP Action a um botão livre do volante. Segurar = falar; toque curto = repete a última mensagem.</p>
 </section>
 
+<section class="card" id="clips">
+  <h2 data-t="clips.titulo">Clips dos melhores momentos</h2>
+  <label><input type="checkbox" id="clips-ligado"> <span data-t="clips.ligar">Gravar clips curtos dos melhores momentos (volta recorde, melhor curva)</span></label>
+  <label for="clips-modo" data-t="clips.modo">Qualidade</label>
+  <select id="clips-modo">
+    <option value="normal" data-t="clips.modo.normal">Normal (720p)</option>
+    <option value="leve" data-t="clips.modo.leve">Leve (para PCs mais fracos)</option>
+  </select>
+  <p class="muted" data-t="clips.ajuda">Grava só a janela do jogo (nunca o ecrã inteiro nem o som), em 720p, uns 15 segundos à volta de cada momento. Ficam neste PC e só tu os vês.</p>
+  <p class="muted" id="clips-so_windows" data-t="clips.nao.soWindows" hidden>Os clips só existem no Windows.</p>
+  <p class="muted" id="clips-sem_codificador" data-t="clips.nao.semCodificador" hidden>Esta placa gráfica não tem codificador de vídeo: os clips ficam desligados para não pesarem no jogo.</p>
+  <p class="muted" id="clips-placa_por_verificar" data-t="clips.nao.placa" hidden>Ainda não sei se a placa gráfica tem codificador de vídeo: os clips ficam desligados até se confirmar.</p>
+  <p class="muted" id="clips-disco" data-t="clips.nao.disco" hidden>Pouco espaço no disco (menos de 5 GB livres): os clips ficam desligados.</p>
+  <p class="muted" id="clips-so_leve" data-t="clips.soLeve" hidden>Este PC é mais fraco: os clips gravam em modo leve (menos qualidade, só a volta recorde).</p>
+  <p class="muted" id="clips-cheia" data-t="clips.cheia" hidden>A pasta dos clips está cheia (2 GB): apaga clips para guardar novos. Nada é apagado sozinho.</p>
+  <p class="muted" id="clips-a_gravar" data-t="clips.aGravar" hidden>A gravar a janela do jogo.</p>
+  <p class="muted" id="clips-guardados"></p>
+  <button type="button" id="clips-pasta" data-t="clips.pasta">Abrir a pasta dos clips</button>
+</section>
+
 <section class="card">
   <h2 data-t="pc.titulo">Verificação do PC</h2>
   <p class="muted" id="desempenho"></p>

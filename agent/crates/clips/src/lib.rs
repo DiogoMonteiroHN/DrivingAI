@@ -18,7 +18,10 @@
 pub mod clipper;
 pub mod janela;
 pub mod join;
+pub mod momentos;
 pub mod nome;
+pub mod pasta;
+pub mod regras;
 pub mod ring;
 
 #[cfg(windows)]
@@ -70,7 +73,7 @@ pub fn tamanho_saida(w: u32, h: u32) -> (u32, u32) {
 pub enum Modo {
     /// PC normal ou forte: ≈ 3,5 Mbit/s, anel de 30 s, todos os momentos.
     Normal,
-    /// PC fraco (o piloto ligou-os à mão): ≈ 2,5 Mbit/s, anel de 20 s, só os momentos
+    /// PC fraco (o piloto ligou-os à mão): ≈ 2,5 Mbit/s, anel de 25 s, só os momentos
     /// principais (volta recorde e desafio semanal).
     Leve,
 }
@@ -115,13 +118,20 @@ impl Perfil {
             modo: Modo::Leve,
             bitrate: 2_500_000,
             segmento_ms: 5_000,
-            // 20 s: o pedido só se resolve quando fecha o pedaço que passa o "depois" (até
-            // 5 s mais tarde), e o "antes" (10 s) tem de continuar no anel.
-            anel_ms: 20_000,
+            // 25 s: a volta fechada chega à app ~10 s depois de passar a linha (o jogo pode
+            // voltar atrás com um flashback), e o "antes" (10 s) ainda tem de estar no anel.
+            anel_ms: 25_000,
             anel_max_bytes: 10 * 1024 * 1024,
             antes_ms: 10_000,
             depois_ms: 3_000,
         }
+    }
+
+    /// Quanto para trás (ms, a contar de agora) um momento ainda tem o "antes" no anel,
+    /// com folga para o pedaço que ainda está a ser gravado.
+    pub const fn max_atras_ms(&self) -> u64 {
+        self.anel_ms
+            .saturating_sub(self.antes_ms + self.segmento_ms)
     }
 
     pub const fn de(modo: Modo) -> Self {
