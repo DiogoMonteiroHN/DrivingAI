@@ -503,6 +503,7 @@
           "morada": "No hemos podido aceptar esta dirección. Comprueba el código postal y la localidad.",
           "nome": "Ese nombre público ya está en uso. Elige otro.",
           "jaRegistado": "Esta cuenta ya está registrada.",
+          "lingua": "Todavía no se puede crear una cuenta en este idioma. Elige otro en la parte superior de la página.",
           "muitas": "Demasiados intentos. Prueba dentro de un rato.",
           "pais": "Todavía no estamos disponibles en ese país.",
           "sessao": "La sesión ha caducado. Vuelve a entrar.",
@@ -746,7 +747,8 @@
         "fechado": "Este campeonato ya no admite pilotos.",
         "pais": "Solo pueden entrar pilotos con dirección en uno de los países de este campeonato. Quien ya entró y salió solo puede volver con la dirección en el mismo país.",
         "nivel": "Este campeonato es solo para otro nivel de licencia.",
-        "perfil": "Termina primero el registro."
+        "perfil": "Termina primero el registro.",
+        "semRondas": "Las inscripciones se abren cuando se anuncie el calendario."
       },
       "calendario": "Calendario",
       "semCalendario": "El calendario todavía no se ha anunciado.",
@@ -850,7 +852,8 @@
         "anual": "Suscribirse al plan Equipo (anual)"
       },
       "mudarParaEquipa": "Para pasar al plan Equipo, cancela primero el Pro (sigue activo hasta el final del periodo) y después suscríbete al Equipo.",
-      "semPrecos": "Este plan todavía no tiene precio definido."
+      "semPrecos": "Este plan todavía no tiene precio definido.",
+      "pelaEquipa": "Tienes las funciones del Pro por el equipo {equipa}, mientras el plan Equipo de {dono} esté activo. No necesitas suscribirte."
     },
     "duelo": {
       "titulo": "Duelo curva a curva",

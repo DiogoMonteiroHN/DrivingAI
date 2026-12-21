@@ -1,14 +1,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import { cookies, headers } from "next/headers";
-import { COOKIE_TEMA, HTML_LANG, LOCALES, NOME_LINGUA, type Locale, temaValido } from "@/i18n/config";
+import { COOKIE_TEMA, HTML_LANG, NOME_LINGUA, type Locale, temaValido } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
+import { linguasDisponiveis } from "@/lib/linguas";
 import { supabaseConfigurado } from "@/lib/supabase";
 import { BotaoTema } from "./tema";
 
 /** Cabeçalho de todas as páginas: logótipo, línguas e tema. */
 export async function Cabecalho({ lang, d, atual }: { lang: Locale; d: Dictionary; atual?: "conta" | "entrar" }) {
   const tema = temaValido((await cookies()).get(COOKIE_TEMA)?.value);
+  // Só as línguas em beta ou ativas (estado da base de dados, que o Super Admin muda).
+  const { visiveis } = await linguasDisponiveis();
   // Sessão já validada pelo proxy (x-lapsmate-sessao; o cliente não o consegue pôr).
   const conta = !supabaseConfigurado()
     ? "sem-contas"
@@ -28,7 +31,7 @@ export async function Cabecalho({ lang, d, atual }: { lang: Locale; d: Dictionar
       {/* Em ecrãs estreitos, línguas, conta e tema passam para a linha de baixo. */}
       <div className="flex flex-wrap items-center gap-1 text-sm">
       <nav aria-label={d.nav.language} className="flex items-center gap-1">
-        {LOCALES.map((l) => (
+        {visiveis.map((l) => (
           <Link
             key={l}
             href={`/${l}`}

@@ -22,6 +22,11 @@ export interface Deps {
   /** Marca como validada (papel do servidor) SÓ se a morada guardada ainda for esta
    *  (public.marcar_morada_validada). `false` se mudou entretanto. */
   marcarValidada(userId: string, fonte: "photon" | "viacep", morada: Morada): Promise<boolean>;
+  /** A língua está no registo (`public.linguas`) em beta ou ativa? */
+  linguaDisponivel(codigo: string): Promise<boolean>;
+  /** A língua por defeito do país (`public.countries.lingua`), se estiver disponível; senão
+   *  null. */
+  linguaDoPais(pais: string): Promise<string | null>;
 }
 
 export interface Perfil {
@@ -61,10 +66,11 @@ function text(v: unknown, max: number, opcional = false): string | undefined | n
 
 const erro = (status: number, e: string): Resposta => ({ status, body: { ok: false, erro: e } });
 
-const LINGUAS = ["pt-PT", "pt-BR", "es-ES", "en-GB"];
-/** Língua por defeito pelo país da morada. */
-const linguaDoPais = (pais: string) =>
-  pais === "PT" ? "pt-PT" : pais === "BR" ? "pt-BR" : pais === "ES" ? "es-ES" : "en-GB";
+/** Código de língua com país (pt-PT). Quais existem e estão abertas diz a base de dados
+ *  (`public.linguas`, passo 6.7), que volta a confirmar ao gravar. */
+const CODIGO_LINGUA = /^[a-z]{2}-[A-Z]{2}$/;
+/** Sem língua no pedido e sem língua disponível para o país: inglês (como antes do 6.7). */
+const LINGUA_RESERVA = "en-GB";
 
 /** Idade mínima para criar conta: 16 anos, o máximo da idade do consentimento digital na UE
  *  (RGPD art. 8.º; os países vão de 13 a 16), por isso serve em todos sem pedir a
@@ -101,10 +107,11 @@ export async function handle(userId: string | null, body: unknown, deps: Deps): 
     nome_publico: typeof p.nome_publico === "string" && /^[A-Za-z0-9_.-]{3,24}$/.test(p.nome_publico)
       ? p.nome_publico
       : null,
+    // Sem língua no pedido: a do país, escolhida depois de a morada ser confirmada.
     lingua: p.lingua === undefined
-      ? linguaDoPais(String(m.pais ?? "").toUpperCase())
-      : LINGUAS.includes(p.lingua as string)
-      ? (p.lingua as string)
+      ? undefined
+      : typeof p.lingua === "string" && CODIGO_LINGUA.test(p.lingua)
+      ? p.lingua
       : null,
   };
   for (const [k, v] of Object.entries(perfil)) {
@@ -112,6 +119,12 @@ export async function handle(userId: string | null, body: unknown, deps: Deps): 
   }
   if (!temIdade(perfil.data_nascimento as string, new Date().toISOString().slice(0, 10))) {
     return erro(400, "idade mínima");
+  }
+  // Uma língua em preparação (ou que não existe) não se escolhe.
+  if (perfil.lingua !== undefined) {
+    const disponivel = await deps.linguaDisponivel(perfil.lingua).catch(() => null);
+    if (disponivel === null) return erro(503, "não foi possível registar; tenta outra vez");
+    if (!disponivel) return erro(400, "campo inválido: lingua");
   }
   const morada = {
     rua: text(m.rua, MAX.rua),
@@ -135,6 +148,12 @@ export async function handle(userId: string | null, body: unknown, deps: Deps): 
     regiao: morada.regiao,
   });
   if (!check.ok || !check.codigo_postal) return erro(400, check.motivo ?? "morada inválida");
+
+  if (perfil.lingua === undefined) {
+    const doPais = await deps.linguaDoPais(String(m.pais).toUpperCase()).catch(() => undefined);
+    if (doPais === undefined) return erro(503, "não foi possível registar; tenta outra vez");
+    perfil.lingua = doPais ?? LINGUA_RESERVA;
+  }
 
   const final: Morada = {
     ...(morada as Omit<Morada, "codigo_postal" | "pais">),

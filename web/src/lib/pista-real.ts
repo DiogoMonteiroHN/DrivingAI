@@ -1,7 +1,7 @@
 /** Traçado real das pistas (OpenStreetMap, ODbL) e o que se desenha por cima dele.
  *
  *  Os traçados são preparados uma vez por `scripts/pistas_osm.py` e guardados em
- *  `web/public/dados/pistas-osm.json` (público, por causa da ODbL §4.6). O site nunca pede
+ *  `web/public/dados/pistas-osm.json` (público, por causa da ODbL: ver docs/legal/marcas-e-licencas.md). O site nunca pede
  *  nada ao OpenStreetMap em direto. Funções puras: os testes correm no Node sem o Next. */
 
 import type { Mapa } from "./mapa";

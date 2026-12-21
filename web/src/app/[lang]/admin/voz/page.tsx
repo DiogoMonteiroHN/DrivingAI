@@ -14,13 +14,13 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 type Config = { lingua: string; voz_id: string; nome: string; atualizado_em: string };
 type Modelo = { modelo: string; chave_em: string | null; atualizado_em: string };
 
-const NOMES: Record<string, string> = {
-  "pt-PT": "Português (Portugal)",
-  "pt-BR": "Português (Brasil)",
-  "es-ES": "Espanhol (Espanha)",
-  "en-GB": "Inglês (Reino Unido)",
+// Nome de cada língua em português (Intl): "Espanhol (Espanha)".
+const nomeLingua = new Intl.DisplayNames(["pt-PT"], { type: "language", languageDisplay: "standard" });
+const NOME = (l: string) => {
+  const n = nomeLingua.of(l) ?? l;
+  return n.charAt(0).toLocaleUpperCase("pt-PT") + n.slice(1);
 };
-// Modelos da ElevenLabs que fazem as 4 línguas (confirmar no plano da tua conta).
+// Modelos da ElevenLabs multilingues (confirmar no plano da tua conta).
 const MODELOS = ["eleven_multilingual_v2", "eleven_flash_v2_5", "eleven_turbo_v2_5"];
 
 const MENSAGENS: Record<string, string> = {
@@ -61,7 +61,7 @@ export default async function VozAdmin({ params, searchParams }: PageProps<"/[la
         dessa língua: cria-a na ElevenLabs a partir das amostras da biblioteca e compara aqui.
       </p>
       {chaveMsg && <p role="status" className="rounded-cartao border border-linha bg-superficie p-3">{MENSAGENS[chaveMsg]}</p>}
-      {vozOk && <p role="status" className="rounded-cartao border border-linha bg-superficie p-3">Voz de {NOMES[vozOk] ?? vozOk} guardada.</p>}
+      {vozOk && <p role="status" className="rounded-cartao border border-linha bg-superficie p-3">Voz de {NOME(vozOk)} guardada.</p>}
 
       <section aria-labelledby="chave" className="flex flex-col gap-3 rounded-cartao border border-linha bg-superficie p-4 shadow-cartao sm:p-5">
         <h2 id="chave" className="font-titulo text-2xl font-bold">Chave da API</h2>
@@ -109,7 +109,7 @@ export default async function VozAdmin({ params, searchParams }: PageProps<"/[la
             const atual = config.get(l);
             return (
               <article key={l} aria-labelledby={`l-${l}`} className="flex flex-col gap-3 rounded-cartao border border-linha bg-superficie p-4 shadow-cartao sm:p-5">
-                <h3 id={`l-${l}`} className="font-titulo text-xl font-bold">{NOMES[l]}</h3>
+                <h3 id={`l-${l}`} className="font-titulo text-xl font-bold">{NOME(l)}</h3>
                 <p className="text-sm text-texto-3">
                   {atual ? `Agora: ${atual.nome || atual.voz_id} (desde ${quando.format(new Date(atual.atualizado_em))})` : "Ainda sem voz."}
                 </p>
