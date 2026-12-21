@@ -14,7 +14,8 @@ pub const MAX_BYTES: u64 = 4 * 1024 * 1024;
 /// O mesmo limite de texto do servidor.
 pub const MAX_CHARS: usize = 600;
 
-pub const LINGUAS: [&str; 4] = ["pt-PT", "pt-BR", "es-ES", "en-GB"];
+/// As línguas da voz: as ativas do registo (`agent/voice/locales.yaml`).
+pub use crate::linguas::LINGUAS;
 
 /// Pede o som do `texto` na voz da `lingua`. Devolve as amostras (−1 a 1, 24 kHz, mono).
 pub fn pedir(

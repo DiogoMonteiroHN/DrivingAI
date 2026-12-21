@@ -87,12 +87,14 @@ aparecem escritas à mão nestes sítios (fora os testes: `debrief.test.ts`,
 | `supabase/functions/voz/handler.ts` | línguas aceites pela voz ElevenLabs | A |
 | `supabase/functions/voz/index.ts` | um segredo por língua (`ELEVENLABS_VOZ_PT_PT`…) e a escolha da voz | A |
 | `supabase/migrations/…0200_paises.sql` | a língua de cada país (a França, por exemplo, fica en-GB) | A |
-| `agent/app/src/main.rs` | `LINGUAS` e `lingua_da_voz` (ver em baixo) | A |
-| `agent/app/ui/app.js` | `LINGUAS`, `NOMES`, os textos da escolha de língua e o formato dos números | A |
-| `agent/crates/cloud/src/voz.rs` | `LINGUAS` (bibliotecas descarregadas) | A |
+| `agent/app/src/main.rs` | ~~`LINGUAS`~~ lê do registo (`drivingai_cloud::linguas`); `lingua_da_voz` continua a decidir se a voz da língua pode ser usada (ver em baixo) | A |
+| `agent/app/ui/app.js` | ~~`LINGUAS`, `NOMES`, separador decimal~~ leem do registo (`linguas.js`); ficam à mão os textos da escolha de língua (`EXTRA`, por passar para o `textos-app.md`), `FALADAS` e o espaço antes de "%" | A |
+| `agent/crates/cloud/src/voz.rs` | ~~`LINGUAS`~~ lê do registo (`cloud/src/linguas.rs`) | A |
 | `agent/crates/engineer/src/speech.rs` | teste de que as frases fixas estão nas 4 bibliotecas | A |
 | `scripts/textos-app.py` | colunas lidas do `textos-app.md` | B |
 | `scripts/voz/numeros.py` | números por extenso (ver acima) | B |
+
+Na app (6.7, Conta A, 21/12/2026): as línguas ativas de `agent/voice/locales.yaml` são escritas por `python3 scripts/linguas-app.py` em `agent/crates/cloud/src/linguas.rs` (Rust) e `agent/app/ui/linguas.js` (janela). O teste `linguas_iguais_ao_registo` (`agent/crates/cloud/src/tests.rs`) falha se divergirem do registo. Para uma língua nova na app: pôr `estado: ativa` no registo, correr o script e acrescentar a coluna da língua no `textos-app.md` (os textos da janela e do ecrã ao vivo).
 
 Proposta para "sem mexer no código": a lista das línguas ativas passa a vir de **um só sítio**.
 No site e na base de dados, uma tabela `linguas` (código, caminho curto, nome, estado) que o

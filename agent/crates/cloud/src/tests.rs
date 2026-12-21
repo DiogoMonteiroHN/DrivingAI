@@ -251,3 +251,39 @@ fn production_values_from_the_installer_are_accepted() {
     assert!(cfg.is_some(), "endereço ou chave de produção recusados");
     assert!(valor("LAPSMATE_SITE_URL").starts_with("https://"));
 }
+
+#[test]
+fn linguas_iguais_ao_registo() {
+    // As listas geradas (Rust e janela da app) têm de ser as línguas ativas do registo, pela
+    // mesma ordem. Se falhar: correr `python3 scripts/linguas-app.py`.
+    let registo = include_str!("../../../voice/locales.yaml");
+    let mut ativas = Vec::new();
+    let mut codigo: Option<String> = None;
+    for linha in registo.lines() {
+        let l = linha.trim();
+        if let Some(c) = l.strip_prefix("- codigo:") {
+            codigo = Some(c.trim().to_string());
+        } else if let Some(e) = l.strip_prefix("estado:")
+            && e.trim() == "ativa"
+            && let Some(c) = codigo.take()
+        {
+            ativas.push(c);
+        }
+    }
+    assert_eq!(
+        crate::linguas::LINGUAS.to_vec(),
+        ativas,
+        "linguas.rs desatualizado"
+    );
+    assert_eq!(crate::linguas::NOMES.len(), ativas.len());
+    let js = include_str!("../../../app/ui/linguas.js");
+    let no_js: Vec<&str> = js
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("\"codigo\": \""))
+        .map(|l| l.trim_end_matches(['"', ',']))
+        .collect();
+    assert_eq!(no_js, ativas, "app/ui/linguas.js desatualizado");
+    for nome in crate::linguas::NOMES {
+        assert!(js.contains(nome), "nome em falta no linguas.js: {nome}");
+    }
+}
