@@ -19,6 +19,10 @@ use std::sync::mpsc;
 
 use crate::{Audio, ModelFile, Recognizer, Recording};
 
+/// Um modelo preparado sem pergunta a seguir (botão preso, microfone que não abriu) sai da
+/// memória ao fim disto.
+pub const IDLE_UNLOAD: std::time::Duration = std::time::Duration::from_secs(30);
+
 /// Pedidos à espera na thread do reconhecimento (mais do que isto: o novo perde-se).
 const QUEUE: usize = 4;
 
@@ -97,7 +101,15 @@ impl Transcriber for Whisper {
 }
 
 fn work(mut t: Box<dyn Transcriber + Send>, jobs: mpsc::Receiver<Job>, out: mpsc::Sender<Heard>) {
-    while let Ok(job) = jobs.recv() {
+    loop {
+        let job = match jobs.recv_timeout(IDLE_UNLOAD) {
+            Ok(j) => j,
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                t.unload();
+                continue;
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => return,
+        };
         match job {
             Job::Prepare => {
                 // Um erro aqui volta a aparecer (e a ser registado) na transcrição.

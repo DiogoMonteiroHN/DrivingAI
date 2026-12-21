@@ -141,8 +141,9 @@ const BLOCK_PT: &[&str] = &[
     "deixa", "larga", "devo", "deveria", "devia", "sera", "nunca", "cancela",
 ];
 const BLOCK_ES: &[&str] = &[
-    "no", "deja", "dejar", "sal", "salir", "para", "parar", "basta", "debo", "deberia", "nunca",
-    "sin", "quita", "cancela",
+    // ("para" sozinho não: em espanhol também é "para a última volta".)
+    "no", "deja", "dejar", "sal", "salir", "parar", "basta", "debo", "deberia", "nunca", "sin",
+    "quita", "cancela",
 ];
 const BLOCK_EN: &[&str] = &[
     "no", "not", "dont", "stop", "quit", "cancel", "exit", "leave", "end", "never", "should",
@@ -441,6 +442,10 @@ mod tests {
         ] {
             assert_eq!(interpret(t, Lingua::EnGb), VoiceRequest::Unknown, "{t}");
         }
+        assert_eq!(
+            interpret("modo carrera para la última vuelta", Lingua::EsEs),
+            VoiceRequest::Command("modo corrida")
+        );
         for t in ["deja de ahorrar combustible", "sal del modo ataque"] {
             assert_eq!(interpret(t, Lingua::EsEs), VoiceRequest::Unknown, "{t}");
         }
