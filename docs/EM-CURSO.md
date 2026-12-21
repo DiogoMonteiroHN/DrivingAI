@@ -25,6 +25,8 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 3.5 parte 4: pneus, dano e energia — ramo `passo/3.5-pneus-dano-energia` — 21/12/2026 (pedido do Diogo; lê os pacotes 7 e 10 do F1 25 no `telemetry-f1`; só frases já gravadas; sem migrações)
 - 2.8 Validar setups pelas regras (só os novos; os antigos ficam "por verificar") — ramo `passo/2.8-setups-regras` — 21/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; migração `20261220017000`; mexe em `public_setups`, `web/src/app/[lang]/biblioteca/`)
 
+- Auditoria 21/12, fecho: migração `20261220024300` (já aplicada; ramo `passo/servidor-sem-anon`, #381) e tirar do site o caminho antigo com anon (ramo `passo/site-sem-caminho-antigo`) — 21/12/2026 (sessão A9; mexe em `web/src/lib/debrief-ia.ts`, `web/src/lib/link-entrada.ts`, `web/src/lib/site-servidor.ts`); apagar esta linha quando os dois entrarem
+
 ## Conta B (línguas, vozes, marketing)
 
 - Vídeo de lançamento — ramo `marketing/video-lancamento` (parado: o Diogo disse que não é para agora, 20/12)
