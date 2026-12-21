@@ -116,8 +116,8 @@ const FIXED: [(&str, &str); 31] = [
 
 /// Briefing do programa de treino do dia (passo 3.4), dito parado nas boxes no início de um
 /// treino: uma frase gravada por programa (os ids de `meu_programa_do_dia` na cloud, mais
-/// "feitos"). Gravadas nas 4 línguas pela Conta B (#278).
-pub const PROGRAMA: [(&str, &str); 6] = [
+/// "feitos"). Gravadas nas 4 línguas pela Conta B (#278; pneus e combustível no #326).
+pub const PROGRAMA: [(&str, &str); 7] = [
     (
         "Programa de hoje: reconhecimento da pista. Três voltas válidas.",
         "programa.reconhecimento",
@@ -137,6 +137,10 @@ pub const PROGRAMA: [(&str, &str); 6] = [
     (
         "Programa de hoje: simulação de corrida. Dez voltas seguidas, pelo menos oito válidas.",
         "programa.simulacao",
+    ),
+    (
+        "Programa de hoje: gestão de pneus e combustível. Cinco voltas válidas seguidas a gastar menos do que as outras, sem perder mais de um segundo por volta.",
+        "programa.pneus",
     ),
     (
         "Já fizeste todos os programas de treino. Hoje é treino livre.",
@@ -675,6 +679,7 @@ mod tests {
             "consistencia",
             "qualificacao",
             "simulacao",
+            "pneus",
             "feitos",
         ] {
             let t = program_briefing(id).unwrap_or_else(|| panic!("{id}"));
