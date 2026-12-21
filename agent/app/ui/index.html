@@ -132,10 +132,28 @@
   <p class="muted" id="reportar-r" data-t="problema.aviso">Vai com os registos dos últimos minutos. Os e-mails e os nomes nas pastas do PC são apagados; não escrevas dados pessoais (nome, telefone, morada).</p>
 </section>
 
+<!-- Sobre (antes da 1.ª versão pública): versão, site e avisos de terceiros (sobre.js). -->
+<section class="card" id="sobre" aria-labelledby="sobre-titulo">
+  <h2 id="sobre-titulo" data-t="sobre.titulo">Sobre</h2>
+  <p class="sobre-nome"><strong id="sobre-nome">LapsMate</strong> <span id="sobre-versao"></span></p>
+  <button type="button" id="sobre-site" data-t="sobre.site">Abrir o site</button>
+  <span class="muted" id="sobre-endereco"></span>
+  <p class="muted" data-t="sobre.voz">A voz do engenheiro é sintetizada (gravada com inteligência artificial).</p>
+  <p class="muted" data-t="sobre.compat">Compatível com o EA SPORTS F1® 25 (2026 Season Pack). Mais jogos em breve.</p>
+  <p class="muted" data-t="sobre.marcas">O LapsMate não está associado à Electronic Arts, à Codemasters, ao Formula One group, à FIA, à iRacing.com Motorsport Simulations nem à KUNOS Simulazioni, nem é patrocinado ou aprovado por eles. As marcas pertencem aos seus donos.</p>
+  <p class="muted" id="sobre-osm"></p>
+  <details id="sobre-licencas">
+    <summary data-t="sobre.licencas">Licenças do software incluído</summary>
+    <p class="muted" id="sobre-licencas-nota" aria-live="polite"></p>
+    <ul id="sobre-lista"></ul>
+  </details>
+</section>
+
 <script src="linguas.js"></script>
 <script src="textos.js"></script>
 <script src="app.js"></script>
 <script src="atualizacoes.js"></script>
 <script src="avaliacao.js"></script>
+<script src="sobre.js"></script>
 </body>
 </html>
