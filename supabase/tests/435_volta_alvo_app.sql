@@ -53,6 +53,16 @@ do $$ declare r record; begin
   select * into strict r from public.minha_volta_alvo('f1-25', 'pista:5', 'f1', 'SECO');
   assert (r.melhor_ms, r.ideal_ms, r.alvo_ms) = (89000, 88500, 88500), format('elite: %s', r);
 end $$;
+-- Como o site, só as 50 sessões mais recentes: com 50 sessões novas noutra pista, as de
+-- Portimão saem e já não há alvo.
+reset role;
+insert into public.sessions (user_id, jogo, ano_regras, pista, carro, tipo_sessao, condicoes, created_at)
+select '00000000-0000-0000-0000-0000000435a1', 'f1-25', 2026, 'pista:9', 'f1', 'treino', '{"inicio": "seco"}', now() + n * interval '1 minute'
+  from generate_series(1, 50) n;
+set local role authenticated;
+do $$ begin
+  assert (select count(*) from public.minha_volta_alvo('f1-25', 'pista:5', 'f1', 'seco')) = 0, 'só as 50 mais recentes';
+end $$;
 rollback;
 
 -- Sem ideal mais rápida: o alvo é a melhor; o Tó só vê as dele.

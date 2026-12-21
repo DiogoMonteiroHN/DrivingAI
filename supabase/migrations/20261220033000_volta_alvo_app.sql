@@ -7,22 +7,30 @@
 --            com mais pedaços); só conta se for mais rápida do que a melhor;
 --   alvo   = melhor − fração × (melhor − ideal), com a fração pelo nível da licença
 --            (kart 0,4 … elite 1); sem ideal, o alvo é a melhor.
--- A condição é a da sessão como o site a lê (`condicoes.condicao`, senão `inicio`, em
--- minúsculas). O teste supabase/tests/435_volta_alvo_app.sql confere com os mesmos casos do
+-- As voltas são as das 50 sessões mais recentes do piloto (o que o site lê:
+-- MAX_SESSOES_ESTILO em web/src/lib/estilo-dados.ts). A condição é a da sessão como o site a
+-- lê (`condicoes.condicao`, senão `inicio`, se tiver algo além de espaços; em minúsculas, até
+-- 30 caracteres; sem tirar espaços, como o site). O teste supabase/tests/435_volta_alvo_app.sql confere com os mesmos casos do
 -- teste do site (web/src/lib/estilo.test.ts).
 
 create function public.minha_volta_alvo(p_jogo text, p_pista text, p_carro text, p_condicao text)
 returns table (melhor_ms int, ideal_ms int, alvo_ms int)
 language sql stable security definer set search_path = '' as $$
-  with v as (
+  with recentes as (
+    select s.* from public.sessions s
+     where s.user_id = (select auth.uid())
+     order by s.created_at desc
+     limit 50
+  ),
+  v as (
     select l.tempo_ms as t, l.microsetores_ms as m
       from public.laps l
-      join public.sessions s on s.id = l.session_id
-     where s.user_id = (select auth.uid()) and l.user_id = (select auth.uid())
+      join recentes s on s.id = l.session_id
+     where l.user_id = (select auth.uid())
        and s.jogo = p_jogo and s.pista = p_pista and s.carro = p_carro
        and left(lower(coalesce(
-             nullif(btrim(case when jsonb_typeof(s.condicoes -> 'condicao') = 'string' then s.condicoes ->> 'condicao' end), ''),
-             nullif(btrim(case when jsonb_typeof(s.condicoes -> 'inicio') = 'string' then s.condicoes ->> 'inicio' end), ''))), 30)
+             case when jsonb_typeof(s.condicoes -> 'condicao') = 'string' and s.condicoes ->> 'condicao' ~ '\S' then s.condicoes ->> 'condicao' end,
+             case when jsonb_typeof(s.condicoes -> 'inicio') = 'string' and s.condicoes ->> 'inicio' ~ '\S' then s.condicoes ->> 'inicio' end)), 30)
            = lower(p_condicao)
        and l.valida and l.tempo_ms > 0
   ),

@@ -133,9 +133,10 @@ pub struct Pipeline {
     duel_said_at: Option<u8>,
     /// Volta-alvo adaptável (3.6 parte 2), vinda da cloud: (geração, condição, alvo ms).
     alvo: Option<(u32, Condition, u32)>,
-    /// Já se disse a volta-alvo / já se avisou que foi batida nesta sessão e condição.
-    alvo_dito: bool,
-    alvo_batido: bool,
+    /// As condições desta sessão em que já se disse a volta-alvo / já se avisou que foi batida
+    /// (uma vez por sessão e condição, mesmo que o alvo chegue outra vez).
+    alvo_dito: Vec<Condition>,
+    alvo_batido: Vec<Condition>,
     /// O carro estava nas boxes ou na garagem no último pacote das voltas (para saber quando
     /// sai para a pista).
     estava_nas_boxes: bool,
@@ -394,8 +395,8 @@ impl Pipeline {
             duel_ref: None,
             duel_said_at: None,
             alvo: None,
-            alvo_dito: false,
-            alvo_batido: false,
+            alvo_dito: Vec::new(),
+            alvo_batido: Vec::new(),
             estava_nas_boxes: false,
             prev_path: None,
             pos: None,
@@ -1584,12 +1585,7 @@ impl Pipeline {
         if generation != self.generation {
             return;
         }
-        let novo = alvo_ms.map(|a| (generation, condition, a));
-        if self.alvo.map(|(_, c, _)| c) != novo.map(|(_, c, _)| c) {
-            self.alvo_dito = false;
-            self.alvo_batido = false;
-        }
-        self.alvo = novo;
+        self.alvo = alvo_ms.map(|a| (generation, condition, a));
     }
 
     /// A volta-alvo para a sessão e a condição de agora (a janela mostra-a como "Alvo").
@@ -1599,10 +1595,12 @@ impl Pipeline {
             .map(|(_, _, a)| a)
     }
 
-    /// Ao sair das boxes: "Volta-alvo para hoje: 1:23,456." (pedaços gravados), uma vez por
+    /// Ao sair das boxes (ou, se o alvo chegou com o carro já em pista, na passagem pela
+    /// meta seguinte): "Volta-alvo para hoje: 1:23,456." (pedaços gravados), uma vez por
     /// sessão e condição, nunca em corrida.
     fn say_target(&mut self, now_ms: u64) {
-        if self.alvo_dito || matches!(self.session_kind, SessionKind::Race) {
+        let cond = self.coach.condition();
+        if self.alvo_dito.contains(&cond) || matches!(self.session_kind, SessionKind::Race) {
             return;
         }
         let Some(text) = self
@@ -1611,7 +1609,7 @@ impl Pipeline {
         else {
             return;
         };
-        self.alvo_dito = true;
+        self.alvo_dito.push(cond);
         self.arbiter.push(
             Message::new(
                 "alvo",
@@ -1626,18 +1624,24 @@ impl Pipeline {
         );
     }
 
-    /// "Bateste a volta-alvo." na primeira volta que conta mais rápida do que o alvo.
+    /// "Bateste a volta-alvo." na primeira volta que conta mais rápida do que o alvo (uma vez
+    /// por sessão e condição, nunca em corrida). Se o alvo ainda não foi dito (chegou com o
+    /// carro já em pista), diz-se agora, na passagem pela meta.
     fn check_target_beaten(&mut self, lap: &drivingai_core::Lap, now_ms: u64) {
-        if self.alvo_batido || !lap.usable() || lap.time_estimated {
+        let cond = self.coach.condition();
+        if matches!(self.session_kind, SessionKind::Race) || self.alvo_batido.contains(&cond) {
             return;
         }
         let Some(alvo) = self.target_ms() else {
             return;
         };
-        if lap.time_ms == 0 || lap.time_ms >= alvo {
+        if !lap.usable() || lap.time_estimated || lap.time_ms == 0 || lap.time_ms >= alvo {
+            self.say_target(now_ms);
             return;
         }
-        self.alvo_batido = true;
+        // Bateu-o: já não se diz o alvo; avisa-se.
+        self.alvo_dito.push(cond);
+        self.alvo_batido.push(cond);
         self.arbiter.push(
             Message::new(
                 "alvo.batido",
@@ -1820,8 +1824,8 @@ impl Pipeline {
         self.duel_ref = None;
         self.duel_said_at = None;
         self.alvo = None;
-        self.alvo_dito = false;
-        self.alvo_batido = false;
+        self.alvo_dito.clear();
+        self.alvo_batido.clear();
         self.end_summary.clear();
         self.generation = self.tracker.session_generation();
         let condition = self.coach.condition();
@@ -2070,8 +2074,9 @@ impl Pipeline {
                 .unwrap_or(1),
             lap_time_ms: last.time_ms,
             delta_ms,
-            // A volta-alvo adaptável quando há; senão, como antes, a volta de referência.
-            target_ms: self.target_ms().or(reference.map(|r| r.time_ms)),
+            // A volta de referência (o delta mede-se contra ela); a volta-alvo adaptável só se
+            // diz, não substitui este "Alvo".
+            target_ms: reference.map(|r| r.time_ms),
             ideal_ms: laps.ideal_lap_ms().map(|t| t.round() as u32),
             distance_m: last.distance_m,
             track_length_m: self.tracker.track_length_m().unwrap_or(0.0),
