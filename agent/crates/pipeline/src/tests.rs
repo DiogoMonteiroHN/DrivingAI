@@ -1111,9 +1111,16 @@ fn race_session(laps: u8, ideal: u8, latest: u8) -> Vec<u8> {
     b
 }
 
-/// Na grelha: volta 1, antes da linha, parado (ou a `kmh`).
+/// Na grelha: volta 1, antes da linha, parado (ou a `kmh`), com o estado e os danos do
+/// carro sem composto conhecido nem combustível (o plano não fala de pneus nem combustível).
 fn on_grid(p: &mut Pipeline, kmh: f32, now: u64) {
+    on_grid_with(p, kmh, now, &car_status(0, 0, 0.0, 0.0), 0.0);
+}
+
+fn on_grid_with(p: &mut Pipeline, kmh: f32, now: u64, status: &[u8], wear: f32) {
     p.on_datagram(&lap_data(1, -50.0, 0, 0), now);
+    p.on_datagram(status, now);
+    p.on_datagram(&car_damage(wear), now);
     p.on_datagram(&telemetry(kmh, 0.0, 0.0, 1, 0.0), now);
 }
 
@@ -1596,4 +1603,143 @@ fn keeps_the_player_car_status_and_damage() {
     e[27] = 255;
     p.on_datagram(&e, 20);
     assert!(p.car_damage().is_none());
+}
+
+/// Car Status (7) com o carro do piloto (0): composto visual, voltas dos pneus, capacidade
+/// do depósito e combustível em voltas do MFD.
+fn car_status(visual: u8, age: u8, capacity: f32, margin_laps: f32) -> Vec<u8> {
+    car_status_fuel(visual, age, capacity, margin_laps, capacity * 0.8)
+}
+
+/// O mesmo, com o combustível no depósito (kg).
+fn car_status_fuel(visual: u8, age: u8, capacity: f32, margin_laps: f32, fuel: f32) -> Vec<u8> {
+    let mut s = header(7);
+    for _ in 0..24 {
+        let mut c = vec![0u8; 59];
+        c[5..9].copy_from_slice(&fuel.to_le_bytes());
+        c[9..13].copy_from_slice(&capacity.to_le_bytes());
+        c[13..17].copy_from_slice(&margin_laps.to_le_bytes());
+        c[25] = 18;
+        c[26] = visual;
+        c[27] = age;
+        s.extend(c);
+    }
+    assert_eq!(s.len(), 1445);
+    s
+}
+
+/// Car Damage (10) com o mesmo desgaste nos 4 pneus de todos os carros.
+fn car_damage(wear: f32) -> Vec<u8> {
+    let mut d = header(10);
+    for _ in 0..24 {
+        for _ in 0..4 {
+            d.extend(wear.to_le_bytes());
+        }
+        d.extend([0u8; 30]);
+    }
+    assert_eq!(d.len(), 1133);
+    d
+}
+
+#[test]
+fn race_plan_says_tyres_fuel_and_the_wear_measured_in_practice() {
+    // Sem treinos: pneus e combustível da grelha, sem desgaste.
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&race_session(28, 12, 16), 0);
+    on_grid_with(&mut p, 0.0, 100, &car_status(17, 0, 110.0, 1.26), 0.4);
+    p.on_datagram(&race_session(28, 12, 16), 200);
+    let plano = p.take_briefing();
+    assert_eq!(
+        plano,
+        vec![
+            // Sem treinos medidos: nada de combustível (o valor do MFD não se usa).
+            "Plano de corrida: 28 voltas. Partimos com médios novos. Janela de paragem: o ideal é na volta 12, o mais tardar na volta 16."
+                .to_string()
+        ]
+    );
+
+    // Treino com médios: 2 % e 1,6 kg por volta em 4 voltas medidas; depois a corrida na
+    // mesma pista com 44 kg: 27,5 voltas de combustível para 28.
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut now = 0u64;
+    let mut last = 0u32;
+    p.on_datagram(&session_of_type(1), now);
+    for n in 1..=5u8 {
+        // No início de cada volta: o jogo de pneus tem n − 1 voltas e 2 % por volta gasto.
+        let k = f32::from(n - 1);
+        p.on_datagram(
+            &car_status_fuel(17, n - 1, 110.0, 0.0, 100.0 - 1.6 * k),
+            now,
+        );
+        p.on_datagram(&car_damage(2.0 * f32::from(n - 1)), now);
+        let (packets, t) = lap(n, &TRACK, last, now);
+        for (ts, b) in packets {
+            p.on_datagram(&b, ts);
+            now = ts;
+        }
+        last = t + u32::from(n);
+    }
+    p.on_datagram(&race_session(28, 12, 16), now + 100);
+    on_grid_with(
+        &mut p,
+        0.0,
+        now + 200,
+        &car_status_fuel(17, 0, 110.0, 9.0, 44.0),
+        0.0,
+    );
+    p.on_datagram(&race_session(28, 12, 16), now + 300);
+    let plano = p.take_briefing();
+    assert_eq!(plano.len(), 1, "{plano:?}");
+    assert!(
+        plano[0].contains("Nos treinos, os médios gastaram 2,0 por cento por volta: na volta 12, a ideal da janela, devem estar perto de 24 por cento.")
+            && plano[0].contains("Combustível: faltam 0,5 voltas para chegar ao fim"),
+        "{plano:?}"
+    );
+}
+
+#[test]
+fn the_race_plan_waits_up_to_one_second_for_the_car_state() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&race_session(28, 12, 16), 0);
+    p.on_datagram(&lap_data(1, -50.0, 0, 0), 100);
+    p.on_datagram(&telemetry(0.0, 0.0, 0.0, 1, 0.0), 100);
+    assert!(p.take_briefing().is_empty(), "à espera do estado do carro");
+    // Chega o estado mas ainda não os danos: espera.
+    p.on_datagram(&car_status(16, 2, 110.0, 0.1), 600);
+    assert!(p.take_briefing().is_empty(), "à espera dos danos");
+    // 1 s sem danos: diz-se com o que há (os pneus, sem desgaste).
+    p.on_datagram(&telemetry(0.0, 0.0, 0.0, 1, 0.0), 1_100);
+    assert_eq!(
+        p.take_briefing(),
+        vec![
+            "Plano de corrida: 28 voltas. Partimos com macios com 2 voltas. Janela de paragem: o ideal é na volta 12, o mais tardar na volta 16."
+                .to_string()
+        ]
+    );
+}
+
+#[test]
+fn wear_and_fuel_are_learned_only_in_practice_and_qualifying() {
+    // As mesmas voltas medidas, mas numa corrida: nada se aprende (o plano diz "nos treinos").
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut now = 0u64;
+    let mut last = 0u32;
+    p.on_datagram(&race_session(28, 12, 16), now);
+    for n in 1..=5u8 {
+        let k = f32::from(n - 1);
+        p.on_datagram(
+            &car_status_fuel(17, n - 1, 110.0, 0.0, 100.0 - 1.6 * k),
+            now,
+        );
+        p.on_datagram(&car_damage(2.0 * k), now);
+        let (packets, t) = lap(n, &TRACK, last, now);
+        for (ts, b) in packets {
+            p.on_datagram(&b, ts);
+            now = ts;
+        }
+        last = t + u32::from(n);
+    }
+    let t = p.track_id.expect("pista");
+    assert_eq!(p.desgaste.rate(t, 17), None);
+    assert_eq!(p.desgaste.fuel_rate(t), None);
 }
