@@ -24,9 +24,8 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - 3.7 Aprender com o uso (o engenheiro repara no que o piloto corta, repete ou silencia e propõe mudanças; nunca segurança) — ramo `passo/3.7-aprender` — 21/12/2026 (pedido da coordenadora; guardado no PC; sem migrações; não mexe em `agent/crates/live`)
 - 3.5 parte 4: pneus, dano e energia — ramo `passo/3.5-pneus-dano-energia` — 21/12/2026 (pedido do Diogo; lê os pacotes 7 e 10 do F1 25 no `telemetry-f1`; só frases já gravadas; sem migrações)
 - 2.8 Validar setups pelas regras (só os novos; os antigos ficam "por verificar") — ramo `passo/2.8-setups-regras` — 21/12/2026 (sessão "PRs abertos, 2.8, 3.13, 3.11"; migração `20261220017000`; mexe em `public_setups`, `web/src/app/[lang]/biblioteca/`)
-- 2.8 Voltas abertas para estudar (abrir/fechar na sessão, lista e comparação curva a curva na biblioteca; tira as políticas largas de leitura das voltas partilhadas; função nova `volta-aberta`) — ramo `passo/2.8-voltas-abertas` — 21/12/2026 (sessão A5; migração `20261220022100`; mexe em `web/src/app/[lang]/biblioteca/`, `conta/sessoes/[id]/`, `web/src/legal/`, `supabase/functions/volta-aberta`)
 
-- Auditoria 21/12, seguimento: índices `lap_consumo`/`lap_setups` (migração `20261220024100`) e tirar ao `anon` `config_debrief_servidor`/`limite_link` (site chama-as pelo servidor; migrações `20261220024200` e `20261220024300`) — ramos `passo/indices-apagar-conta` (no `main`), `passo/debrief-config-sem-authenticated` (#373), `passo/site-servidor` e `passo/servidor-sem-anon` (sem PR até ao segredo) — 21/12/2026 (sessão A9, pedido da coordenadora; mexe em `web/src/lib/debrief-ia.ts`, `web/src/lib/link-entrada.ts`)
+- Auditoria 21/12, fecho: migração `20261220024300` (já aplicada; ramo `passo/servidor-sem-anon`, #381) e tirar do site o caminho antigo com anon (ramo `passo/site-sem-caminho-antigo`) — 21/12/2026 (sessão A9; mexe em `web/src/lib/debrief-ia.ts`, `web/src/lib/link-entrada.ts`, `web/src/lib/site-servidor.ts`); apagar esta linha quando os dois entrarem
 
 ## Conta B (línguas, vozes, marketing)
 

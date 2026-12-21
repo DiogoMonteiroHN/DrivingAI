@@ -15,7 +15,13 @@ begin
 exception when others then
   return sqlstate;
 end $$;
-grant execute on function pg_temp.as_user(uuid, text), pg_temp.sqlstate(text) to public;
+create function pg_temp.as_servidor() returns void language plpgsql as $$
+begin
+  -- O servidor do site, pela função site-servidor (service role; 20261220024300).
+  perform set_config('request.jwt.claim.sub', '', true);
+  execute 'set local role service_role';
+end $$;
+grant execute on function pg_temp.as_user(uuid, text), pg_temp.as_servidor(), pg_temp.sqlstate(text) to public;
 create table pg_temp.guardado (t text);
 grant all on pg_temp.guardado to public;
 
@@ -33,7 +39,7 @@ do $$ begin
   assert pg_temp.sqlstate($q$select public.config_debrief_servidor((select t from pg_temp.guardado))$q$) = '42501', 'com sessão';
 end $$;
 reset role;
-select pg_temp.as_user(null);
+select pg_temp.as_servidor();
 do $$ declare t text := (select t from pg_temp.guardado); begin
   assert public.config_debrief_servidor(t) ->> 'chave' is null, 'sem chave';
   assert public.config_debrief_servidor(t) ->> 'modelo' = 'claude-opus-5-5', 'modelo por omissão';
@@ -89,8 +95,17 @@ do $$ begin
 end $$;
 reset role;
 
--- Com o código certo (anon, como o servidor da Vercel): chave e modelo. Com outro: nada.
+-- Sem sessão (anon) já não se chama, nem com o código certo (20261220024300).
 select pg_temp.as_user(null);
+do $$ begin
+  assert pg_temp.sqlstate($q$select public.config_debrief_servidor((select t from pg_temp.guardado))$q$) = '42501', 'anon chama';
+  assert pg_temp.sqlstate($q$select * from public.debrief_config$q$) is not null, 'anon não lê a tabela';
+end $$;
+reset role;
+
+-- O servidor (service role, pela função site-servidor) com o código certo: chave e modelo.
+-- Com outro: nada.
+select pg_temp.as_servidor();
 do $$ begin
   assert public.config_debrief_servidor((select t from pg_temp.guardado)) ->> 'chave' = 'sk-ant-abcdefghijklmnopqrstuvwxyz', 'código certo';
   assert public.config_debrief_servidor((select t from pg_temp.guardado)) ->> 'modelo' = 'claude-sonnet-5-5', 'modelo';
@@ -100,7 +115,6 @@ do $$ begin
   assert public.config_debrief_servidor(left((select t from pg_temp.guardado), 63)) is null, '63 caracteres';
   assert public.config_debrief_servidor((select t from pg_temp.guardado) || '0') is null, '65 caracteres';
   assert public.config_debrief_servidor(upper((select t from pg_temp.guardado))) is null, 'maiúsculas';
-  assert pg_temp.sqlstate($q$select * from public.debrief_config$q$) is not null, 'anon não lê a tabela';
 end $$;
 reset role;
 
@@ -108,7 +122,7 @@ reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000028b1');
 do $$ begin perform public.gerar_token_debrief(); end $$;
 reset role;
-select pg_temp.as_user(null);
+select pg_temp.as_servidor();
 do $$ begin
   assert public.config_debrief_servidor((select t from pg_temp.guardado)) is null, 'código antigo';
 end $$;

@@ -82,10 +82,16 @@ begin
   assert ok = 30, format('por dia o IP passou %s (esperado 30)', ok);
 end $$;
 
--- Permissões: anon chama (o site não tem sessão neste passo); authenticated não; ninguém lê a tabela.
+-- Permissões: só o servidor (service role, pela função site-servidor; 20261220024300) chama;
+-- anon e authenticated não; ninguém lê a tabela.
+set local role service_role;
+do $$ begin
+  assert public.limite_link(repeat('5', 64), repeat('6', 64), repeat('7', 64)), 'o servidor não conseguiu chamar';
+end $$;
+reset role;
 set local role anon;
 do $$ begin
-  assert public.limite_link(repeat('5', 64), repeat('6', 64), repeat('7', 64)), 'anon não conseguiu chamar';
+  assert pg_temp.fails($q$select public.limite_link(repeat('5', 64), repeat('6', 64), repeat('7', 64))$q$), 'anon chamou';
   assert pg_temp.fails($q$select * from public.limites_pedidos$q$), 'anon leu os contadores';
   assert pg_temp.fails($q$select public.subir_limite('x', interval '1 hour', 1000)$q$), 'anon subiu contador à mão';
 end $$;

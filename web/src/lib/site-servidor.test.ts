@@ -15,7 +15,7 @@ function falso(status: number, corpo: unknown) {
   return { f, pedidos };
 }
 
-test("sem SITE_SERVIDOR_TOKEN não se usa a função (caminho antigo) e não há pedido", async () => {
+test("sem SITE_SERVIDOR_TOKEN (ou curto) dá null e não há pedido", async () => {
   for (const env of [{ ...ENV, SITE_SERVIDOR_TOKEN: undefined }, { ...ENV, SITE_SERVIDOR_TOKEN: "  " }, { ...ENV, SITE_SERVIDOR_TOKEN: "curto" }]) {
     const { f, pedidos } = falso(200, { ok: true, dentro: true });
     assert.equal(await limiteLinkServidor(H, env, f), null);
@@ -39,7 +39,7 @@ test("config-debrief: dados ou null (código errado)", async () => {
   assert.deepEqual(await configDebriefServidor("a".repeat(64), ENV, falso(200, { ok: true, dados: null }).f), { valor: null });
 });
 
-test("função recusa ou falha: null (quem chama segue pelo caminho antigo)", async () => {
+test("função recusa ou falha: null (quem chama trata como indisponível)", async () => {
   for (const [s, c] of [[401, { ok: false }], [503, { ok: false }], [502, null], [200, { ok: false }], [200, { ok: true }]] as const) {
     assert.equal(await limiteLinkServidor(H, ENV, falso(s, c).f), null, `${s}`);
   }
