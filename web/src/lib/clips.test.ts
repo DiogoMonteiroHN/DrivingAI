@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { caminhoClip, eMomento, eUuid, espacoQueManda, origemMedia, percentagem, tamanho } from "./clips.ts";
+import { inicioJanelaReservas, caminhoClip, eMomento, eUuid, espacoQueManda, origemMedia, percentagem, tamanho } from "./clips.ts";
 
 test("origem do Supabase para a CSP: só https e só a origem", () => {
   assert.equal(origemMedia("https://abc.supabase.co"), "https://abc.supabase.co");
@@ -41,4 +41,8 @@ test("na equipa manda o espaço mais apertado", () => {
     espacoQueManda({ limite_bytes: 1 * GB, usado_bytes: 0, equipa_limite_bytes: null, equipa_usado_bytes: null }),
     { usado: 0, limite: 1 * GB, daEquipa: false },
   );
+});
+
+test("janela das reservas: 3 h", () => {
+  assert.equal(inicioJanelaReservas(Date.parse("2026-12-21T14:00:00Z")), "2026-12-21T11:00:00.000Z");
 });

@@ -62,3 +62,9 @@ export function espacoQueManda(e: {
   const livreE = equipa.limite - equipa.usado;
   return livreE < livreP ? equipa : proprio;
 }
+
+/** Reservas sem ficheiro só contam durante 3 h (a mesma janela da base de dados,
+ *  `clips_janela_reserva`). Devolve o início dessa janela, para a lista do site. */
+export function inicioJanelaReservas(agora: number = Date.now()): string {
+  return new Date(agora - 3 * 60 * 60 * 1000).toISOString();
+}

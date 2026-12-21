@@ -457,11 +457,10 @@ fn enviar_um(clips: &Clips, conta: &Conta, log: &drivingai_diag::Log, envio: &mu
         .ok()
         .and_then(|t| Reserva::ler(&t, &piloto));
     let mut guardar = |r: Option<&Reserva>| match r {
-        Some(r) => {
-            let _ = std::fs::write(&ficheiro_reserva, r.texto());
-        }
+        Some(r) => std::fs::write(&ficheiro_reserva, r.texto()).is_ok(),
         None => {
             let _ = std::fs::remove_file(&ficheiro_reserva);
+            true
         }
     };
     let https = drivingai_cloud::Https::default();
@@ -475,12 +474,16 @@ fn enviar_um(clips: &Clips, conta: &Conta, log: &drivingai_diag::Log, envio: &mu
         &mut guardar,
     ) {
         Ok(()) => {
-            // Já está na cloud: sai do PC.
-            let _ = pasta::apagar(&clips.dir, &nome);
-            let _ = std::fs::remove_file(&ficheiro_reserva);
+            // Já está na cloud: sai do PC (com a reserva ao lado). Se o Windows não deixar
+            // apagar (ex.: aberto num leitor), a reserva fica: a próxima tentativa só confirma
+            // e volta a tentar apagar, nunca envia outra vez.
+            if pasta::apagar(&clips.dir, &nome).is_err() {
+                envio.pausa_ate = pausa(60);
+            } else {
+                envio.pausa_ate = pausa(2);
+            }
             clips.lock().cloud_cheia = false;
             log.info("clips", "clip enviado para a cloud");
-            envio.pausa_ate = pausa(2);
         }
         Err(FalhaClip::Cheio) => {
             clips.lock().cloud_cheia = true;

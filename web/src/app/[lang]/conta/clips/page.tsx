@@ -3,7 +3,7 @@ import { Download, Film, Star, Trash2 } from "lucide-react";
 import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
-import { caminhoClip, eMomento, espacoQueManda, percentagem, tamanho } from "@/lib/clips";
+import { caminhoClip, eMomento, espacoQueManda, inicioJanelaReservas, percentagem, tamanho } from "@/lib/clips";
 import { COR_MODULO, TRACO } from "../../_painel/icones";
 import { apagarClip, favoritoClip } from "./acoes";
 
@@ -57,7 +57,12 @@ export default async function MeusClips({ params, searchParams }: PageProps<"/[l
         .order("id")
         .range(pagina * POR_PAGINA, pagina * POR_PAGINA + POR_PAGINA - 1),
       conta.supabase.rpc("meu_espaco_clips"),
-      conta.supabase.from("clips").select("id", { count: "exact", head: true }).eq("estado", "reservado"),
+      // Reservas que ainda contam (as com mais de 3 h sem ficheiro já não contam: ver a migração).
+      conta.supabase
+        .from("clips")
+        .select("id", { count: "exact", head: true })
+        .eq("estado", "reservado")
+        .gt("created_at", inicioJanelaReservas()),
     ]);
     falhou = !!lista.error;
     clips = (lista.data ?? []) as Clip[];

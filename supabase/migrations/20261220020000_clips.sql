@@ -1,30 +1,32 @@
 -- Passo 1.14 (parte 3): clips dos melhores momentos na cloud do piloto (PLANO §4.27).
 --
--- - Tabela `clips`: um clip por linha, do próprio. Só o próprio vê, marca como favorito e
---   apaga (partilhar fica para depois).
--- - Espaço por plano, verificado aqui no servidor:
+-- Desenho (decidido depois de três revisões de segurança; ver ESTADO):
+-- - **Ninguém envia diretamente para o bucket `clips`.** Não há política de insert nem de
+--   update para `authenticated` no bucket: um link de envio assinado, uma cópia ou um
+--   movimento feitos pelo piloto são recusados. O envio passa pela função `clips` (Edge
+--   Function, service role), que verifica a quota com as funções `*_servidor` abaixo
+--   (só o service_role as executa) e só então cria um link de envio curto para um caminho
+--   reservado. Na confirmação, a função verifica o tamanho (≤ 10 MB) e o tipo
+--   (video/mp4) do ficheiro e apaga-o se não cumprir.
+-- - O piloto vê e apaga os seus ficheiros (políticas do bucket já existentes) e lê, marca
+--   como favorito e apaga as suas linhas.
+-- - Espaço por plano:
 --   * Grátis: 1 GB; clips até 10 MB (o mesmo máximo de todos os planos e do bucket).
 --   * Pro (e a beta, como o resto das funções pagas: tem_plano_pago): 40 GB.
---   * Equipa: 100 GB no total para a equipa + 10 GB por cada lugar além dos 3 incluídos
---     (5 lugares = 120 GB), e cada piloto da equipa até 40 GB. Contam o dono com o plano
---     Equipa ativo e os membros com lugar pago (a mesma regra de tem_lugar_pago_equipa).
--- - **O espaço usado conta os ficheiros que existem de facto** em `clips/<piloto>/` (o
---   tamanho que o Storage guardou; sem tamanho, 10 MB) mais 10 MB por cada reserva ainda
---   sem ficheiro. Assim, apagar ou perder a linha nunca liberta espaço sem apagar o ficheiro.
+--   * Equipa: 100 GB por equipa + 10 GB por cada lugar além dos 3 incluídos (5 lugares =
+--     120 GB), e cada piloto até 40 GB. Contam o dono com o plano Equipa ativo e os membros
+--     com lugar pago (a regra de tem_lugar_pago_equipa). Quem tem lugar em mais de uma
+--     equipa conta em todas e só envia se houver espaço em todas (decisão do Claude, a
+--     mais conservadora; o Diogo pode mudar).
+-- - **O espaço usado conta os ficheiros que existem** em `clips/<piloto>/` (o tamanho que o
+--   Storage guardou; sem tamanho, 10 MB) mais 10 MB por reserva sem ficheiro com menos de
+--   3 h (os links de envio só se dão na primeira hora e valem 2 h). Apagar ou perder uma
+--   linha nunca liberta espaço sem apagar o ficheiro.
 -- - Quando enche, **recusa-se** o clip novo em todos os planos. Nunca se apaga nada
 --   sozinho (no Grátis é a regra do PLANO; nos pagos o PLANO pede apagar o mais antigo
 --   não favorito com aviso — fica para depois, decisão registada no ESTADO).
--- - Envio em dois passos:
---   1. `reservar_clip` verifica a quota e cria a linha `reservado` com o caminho
---      `<piloto>/<clip>.mp4` (a app guarda o id para repetir sem reservar outra vez).
---   2. A app envia o ficheiro para esse caminho (a política do Storage só aceita um caminho
---      reservado há menos de 1 h, sem ficheiro ainda) e chama `confirmar_clip`, que lê o
---      tamanho real e marca como enviado. Uma reserva com ficheiro que não chegou a ser
---      confirmada é confirmada na reserva seguinte (para aparecer no site).
---   Reservas sem ficheiro com mais de 24 h são esquecidas na reserva seguinte do piloto.
--- - Apagar: primeiro o ficheiro no Storage (política do próprio), depois a linha
---   (`apagar_clip` recusa enquanto o ficheiro existir).
---   O fluxo de apagar a conta (RGPD) tem de apagar `clips/<uid>/`; as linhas vão com o perfil.
+-- - Limites por piloto: 20 reservas sem ficheiro ao mesmo tempo e 300 reservas por dia.
+-- - O fluxo de apagar a conta (RGPD) tem de apagar `clips/<uid>/` (ainda não existe; ESTADO).
 
 -- O bucket passa a aceitar só até 10 MB por ficheiro (era 25 MB): é o máximo de um clip.
 update storage.buckets set file_size_limit = 10 * 1024 * 1024 where id = 'clips';
@@ -33,8 +35,8 @@ create table public.clips (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
   momento text not null check (momento in ('volta-recorde', 'melhor-curva', 'desafio-semanal')),
-  -- Para mostrar: o declarado pela app e, depois de confirmado, o do ficheiro (até 10 MB).
-  -- A quota não usa isto: usa os ficheiros (ver clips_usado).
+  -- Para mostrar: o declarado pela app e, depois de confirmado, o do ficheiro. A quota não
+  -- usa isto: usa os ficheiros (clips_usado).
   tamanho_bytes bigint not null check (tamanho_bytes between 1 and 10 * 1024 * 1024),
   duracao_ms int not null check (duracao_ms between 1 and 30000),
   -- Quando foi gravado (relógio do PC, só para mostrar).
@@ -47,7 +49,7 @@ create table public.clips (
 create index clips_user on public.clips (user_id, gravado_em desc);
 alter table public.clips enable row level security;
 
--- O próprio lê os seus; escreve só por funções (reservar, confirmar, favorito, apagar).
+-- O próprio lê os seus; escreve só por funções.
 create policy "clips: o próprio lê" on public.clips for select to authenticated
   using (user_id = (select auth.uid()));
 revoke all on public.clips from anon, authenticated;
@@ -58,29 +60,37 @@ create function public.clip_caminho(c public.clips) returns text
 language sql immutable set search_path = '' as $$
   select c.user_id::text || '/' || c.id::text || '.mp4'
 $$;
-grant execute on function public.clip_caminho(public.clips) to authenticated;
+grant execute on function public.clip_caminho(public.clips) to authenticated, service_role;
 
--- Espaço usado por um piloto: os ficheiros que tem no bucket (o tamanho real; sem tamanho
--- conta 10 MB) + 10 MB por reserva ainda sem ficheiro.
+-- Reservas sem ficheiro contam durante este tempo (links só na 1.ª hora, válidos 2 h).
+create function public.clips_janela_reserva() returns interval
+language sql immutable set search_path = '' as $$ select interval '3 hours' $$;
+revoke execute on function public.clips_janela_reserva() from public, anon, authenticated;
+
+-- Espaço usado por um piloto: os ficheiros que tem no bucket (tamanho real; sem tamanho,
+-- 10 MB) + 10 MB por reserva recente sem ficheiro. Procura por intervalo do nome
+-- (`<uid>/` … `<uid>0`, '0' vem logo a seguir a '/'), que usa o índice do Storage.
 create function public.clips_usado(p_user uuid) returns bigint
 language sql stable security definer set search_path = '' as $$
   select
     coalesce((
       select sum(coalesce((o.metadata ->> 'size')::bigint, 10 * 1024 * 1024))
       from storage.objects o
-      where o.bucket_id = 'clips' and o.name like p_user::text || '/%'
+      where o.bucket_id = 'clips'
+        and o.name >= p_user::text || '/' and o.name < p_user::text || '0'
     ), 0)
     + 10 * 1024 * 1024 * (
       select count(*) from public.clips c
       where c.user_id = p_user and c.estado = 'reservado'
+        and c.created_at > now() - public.clips_janela_reserva()
         and not exists (select 1 from storage.objects o
                         where o.bucket_id = 'clips' and o.name = public.clip_caminho(c))
     )
 $$;
 revoke execute on function public.clips_usado(uuid) from public, anon, authenticated;
 
--- A equipa cujo espaço o piloto usa (dono com o plano Equipa ativo, ou lugar pago).
-create function public.clips_equipa(p_user uuid) returns uuid
+-- As equipas cujo espaço o piloto usa (dono com o plano Equipa ativo, ou lugar pago).
+create function public.clips_equipas(p_user uuid) returns setof uuid
 language sql stable security definer set search_path = '' as $$
   select t.id
   from public.teams t
@@ -94,10 +104,8 @@ language sql stable security definer set search_path = '' as $$
          order by m.joined_at, m.user_id
          limit t.lugares
        ) pagos where pagos.user_id = p_user)
-  order by (t.owner_id = p_user) desc, t.created_at
-  limit 1
 $$;
-revoke execute on function public.clips_equipa(uuid) from public, anon, authenticated;
+revoke execute on function public.clips_equipas(uuid) from public, anon, authenticated;
 
 -- Pilotos que partilham o espaço de uma equipa (dono + lugares pagos).
 create function public.clips_pilotos_equipa(p_team uuid) returns setof uuid
@@ -115,25 +123,39 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke execute on function public.clips_pilotos_equipa(uuid) from public, anon, authenticated;
 
--- O espaço do piloto: plano, limite do próprio, usado pelo próprio e, na Equipa, o limite e
--- o usado da equipa (só o total: nunca os clips dos colegas).
+-- Limite e usado de uma equipa.
+create function public.clips_equipa_espaco(p_team uuid, out limite bigint, out usado bigint)
+language sql stable security definer set search_path = '' as $$
+  select
+    (100 + 10 * greatest(t.lugares - 3, 0))::bigint * 1024 * 1024 * 1024,
+    (select coalesce(sum(public.clips_usado(p)), 0) from public.clips_pilotos_equipa(p_team) p)::bigint
+  from public.teams t where t.id = p_team
+$$;
+revoke execute on function public.clips_equipa_espaco(uuid) from public, anon, authenticated;
+
+-- O espaço do piloto: plano, limite do próprio, usado pelo próprio e, na Equipa, o espaço
+-- da equipa mais apertada (só totais: nunca os clips dos colegas).
 create function public.clips_espaco_de(p_user uuid)
 returns table (plano text, limite_bytes bigint, usado_bytes bigint,
                equipa_limite_bytes bigint, equipa_usado_bytes bigint)
 language plpgsql stable security definer set search_path = '' as $$
 declare
   gb constant bigint := 1024 * 1024 * 1024;
-  v_team uuid := public.clips_equipa(p_user);
-  v_lugares int;
+  t uuid;
+  e record;
 begin
   usado_bytes := public.clips_usado(p_user);
-  if v_team is not null then
-    select t.lugares into v_lugares from public.teams t where t.id = v_team;
+  for t in select public.clips_equipas(p_user) loop
+    select * into e from public.clips_equipa_espaco(t);
+    if equipa_limite_bytes is null
+       or e.limite - e.usado < equipa_limite_bytes - equipa_usado_bytes then
+      equipa_limite_bytes := e.limite;
+      equipa_usado_bytes := e.usado;
+    end if;
+  end loop;
+  if equipa_limite_bytes is not null then
     plano := 'equipa';
     limite_bytes := 40 * gb;
-    equipa_limite_bytes := 100 * gb + 10 * gb * greatest(v_lugares - 3, 0);
-    select coalesce(sum(public.clips_usado(p)), 0) into equipa_usado_bytes
-      from public.clips_pilotos_equipa(v_team) p;
   elsif public.tem_plano_pago(p_user) then
     plano := 'pro';
     limite_bytes := 40 * gb;
@@ -154,47 +176,20 @@ $$;
 revoke execute on function public.meu_espaco_clips() from public, anon;
 grant execute on function public.meu_espaco_clips() to authenticated;
 
--- Marca como enviado um clip cujo ficheiro já está no Storage (tamanho para mostrar).
-create function public.clip_marcar_enviado(p_id uuid) returns boolean
-language plpgsql security definer set search_path = '' as $$
-declare
-  c public.clips;
-  v_tamanho bigint;
-begin
-  select * into c from public.clips where clips.id = p_id;
-  if not found then
-    return false;
-  end if;
-  select coalesce((o.metadata ->> 'size')::bigint, 10 * 1024 * 1024) into v_tamanho
-  from storage.objects o where o.bucket_id = 'clips' and o.name = public.clip_caminho(c);
-  if not found then
-    return false;
-  end if;
-  update public.clips set
-    estado = 'enviado',
-    enviado_em = coalesce(enviado_em, now()),
-    tamanho_bytes = least(greatest(v_tamanho, 1), 10 * 1024 * 1024)
-  where clips.id = c.id;
-  return true;
-end $$;
-revoke execute on function public.clip_marcar_enviado(uuid) from public, anon, authenticated;
-
--- Reserva o lugar de um clip. Erros (SQLSTATE P0001, mensagem): 'cheio' (sem espaço),
--- 'grande' (mais de 10 MB), 'dados' (valores fora do esperado), 'muitos' (reservas a mais).
--- Devolve o id e o caminho no bucket `clips`.
-create function public.reservar_clip(p_momento text, p_tamanho bigint, p_duracao_ms int,
-                                     p_gravado_em timestamptz)
+-- Reserva o lugar de um clip (pela função `clips`). Erros (SQLSTATE P0001, mensagem):
+-- 'cheio', 'grande' (> 10 MB), 'dados', 'muitos' (reservas sem ficheiro a mais),
+-- 'limite' (reservas a mais hoje). Devolve o id e o caminho no bucket.
+create function public.reservar_clip_servidor(p_user uuid, p_momento text, p_tamanho bigint,
+                                              p_duracao_ms int, p_gravado_em timestamptz)
 returns table (id uuid, caminho text)
 language plpgsql security definer set search_path = '' as $$
 declare
-  eu uuid := auth.uid();
   e record;
   novo public.clips;
-  v_team uuid;
-  r record;
+  t uuid;
 begin
-  if eu is null then
-    raise exception 'sem sessão' using errcode = '42501';
+  if p_user is null or not exists (select 1 from public.profiles where profiles.id = p_user) then
+    raise exception 'dados';
   end if;
   if p_tamanho is null or p_tamanho < 1 then
     raise exception 'dados';
@@ -208,86 +203,129 @@ begin
      or p_gravado_em < now() - interval '1 year' then
     raise exception 'dados';
   end if;
-  -- Um de cada vez por piloto e por equipa (duas reservas ao mesmo tempo não passam as
-  -- duas a quota).
-  v_team := public.clips_equipa(eu);
-  if v_team is not null then
-    perform pg_advisory_xact_lock(hashtextextended('clips:equipa:' || v_team::text, 0));
-  end if;
-  perform pg_advisory_xact_lock(hashtextextended('clips:' || eu::text, 0));
-  -- Reservas com ficheiro mas por confirmar (a confirmação perdeu-se): ficam enviadas.
-  for r in
-    select c.id from public.clips c
-    where c.user_id = eu and c.estado = 'reservado'
-      and exists (select 1 from storage.objects o
-                  where o.bucket_id = 'clips' and o.name = public.clip_caminho(c))
-  loop
-    perform public.clip_marcar_enviado(r.id);
+  -- Um de cada vez por equipa (por ordem, sem impasses) e por piloto.
+  for t in select x from public.clips_equipas(p_user) x order by x loop
+    perform pg_advisory_xact_lock(hashtextextended('clips:equipa:' || t::text, 0));
   end loop;
-  -- Reservas velhas sem ficheiro: esquecidas (24 h: nenhum envio dura tanto).
+  perform pg_advisory_xact_lock(hashtextextended('clips:' || p_user::text, 0));
+  -- Reservas com ficheiro por confirmar (a confirmação perdeu-se): ficam enviadas.
+  update public.clips c set estado = 'enviado', enviado_em = now()
+  where c.user_id = p_user and c.estado = 'reservado'
+    and exists (select 1 from storage.objects o
+                where o.bucket_id = 'clips' and o.name = public.clip_caminho(c));
+  -- Reservas velhas sem ficheiro: esquecidas (já não podem ganhar ficheiro).
   delete from public.clips c
-  where c.user_id = eu and c.estado = 'reservado' and c.created_at < now() - interval '24 hours'
+  where c.user_id = p_user and c.estado = 'reservado'
+    and c.created_at <= now() - public.clips_janela_reserva()
     and not exists (select 1 from storage.objects o
                     where o.bucket_id = 'clips' and o.name = public.clip_caminho(c));
-  if (select count(*) from public.clips c where c.user_id = eu and c.estado = 'reservado') >= 20 then
+  if (select count(*) from public.clips c where c.user_id = p_user and c.estado = 'reservado') >= 20 then
     raise exception 'muitos';
   end if;
-  select * into e from public.clips_espaco_de(eu);
-  -- O clip novo conta como 10 MB (o máximo) até ter ficheiro.
-  if e.usado_bytes + 10 * 1024 * 1024 > e.limite_bytes
-     or (e.equipa_limite_bytes is not null
-         and e.equipa_usado_bytes + 10 * 1024 * 1024 > e.equipa_limite_bytes) then
+  if (select count(*) from public.clips c
+      where c.user_id = p_user and c.created_at > now() - interval '1 day') >= 300 then
+    raise exception 'limite';
+  end if;
+  -- O clip novo conta 10 MB (o máximo) até ter ficheiro: no próprio e em cada equipa.
+  select * into e from public.clips_espaco_de(p_user);
+  if e.usado_bytes + 10 * 1024 * 1024 > e.limite_bytes then
     raise exception 'cheio';
   end if;
+  for t in select public.clips_equipas(p_user) loop
+    if exists (select 1 from public.clips_equipa_espaco(t) q
+               where q.usado + 10 * 1024 * 1024 > q.limite) then
+      raise exception 'cheio';
+    end if;
+  end loop;
   insert into public.clips (user_id, momento, tamanho_bytes, duracao_ms, gravado_em)
-  values (eu, p_momento, p_tamanho, p_duracao_ms, p_gravado_em)
+  values (p_user, p_momento, p_tamanho, p_duracao_ms, p_gravado_em)
   returning * into novo;
   id := novo.id;
   caminho := public.clip_caminho(novo);
   return next;
 end $$;
-revoke execute on function public.reservar_clip(text, bigint, int, timestamptz) from public, anon;
-grant execute on function public.reservar_clip(text, bigint, int, timestamptz) to authenticated;
+revoke execute on function public.reservar_clip_servidor(uuid, text, bigint, int, timestamptz)
+  from public, anon, authenticated;
+grant execute on function public.reservar_clip_servidor(uuid, text, bigint, int, timestamptz)
+  to service_role;
 
--- Depois de enviado o ficheiro: marca como enviado. Erros: 'clip' (não é do próprio ou não
--- existe), 'sem_ficheiro' (o ficheiro ainda não está no Storage). Repetir não faz mal.
-create function public.confirmar_clip(p_id uuid) returns boolean
+-- Uma reserva do piloto que ainda pode receber um link de envio (sem ficheiro, com menos de
+-- 1 h). Devolve o caminho, ou null.
+create function public.clip_reservado_servidor(p_user uuid, p_id uuid) returns text
+language sql stable security definer set search_path = '' as $$
+  select public.clip_caminho(c) from public.clips c
+  where c.id = p_id and c.user_id = p_user and c.estado = 'reservado'
+    and c.created_at > now() - interval '1 hour'
+    and not exists (select 1 from storage.objects o
+                    where o.bucket_id = 'clips' and o.name = public.clip_caminho(c))
+$$;
+revoke execute on function public.clip_reservado_servidor(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.clip_reservado_servidor(uuid, uuid) to service_role;
+
+-- Confirma um clip enviado. Devolve 'ok' (também se já estava), 'clip' (não é do piloto
+-- ou não existe), 'sem_ficheiro', ou 'invalido' (mais de 10 MB, sem tamanho ou não é
+-- video/mp4: a função `clips` apaga o ficheiro e a linha).
+create function public.confirmar_clip_servidor(p_user uuid, p_id uuid) returns text
 language plpgsql security definer set search_path = '' as $$
 declare
   c public.clips;
+  m jsonb;
+  v_tamanho bigint;
 begin
-  select * into c from public.clips where clips.id = p_id and user_id = auth.uid() for update;
+  select * into c from public.clips where clips.id = p_id and user_id = p_user for update;
   if not found then
-    raise exception 'clip';
+    return 'clip';
   end if;
-  if c.estado = 'enviado' then
-    return true;
+  select o.metadata into m
+  from storage.objects o where o.bucket_id = 'clips' and o.name = public.clip_caminho(c);
+  if not found then
+    return case when c.estado = 'enviado' then 'ok' else 'sem_ficheiro' end;
   end if;
-  if not public.clip_marcar_enviado(c.id) then
-    raise exception 'sem_ficheiro';
+  v_tamanho := (m ->> 'size')::bigint;
+  if v_tamanho is null or v_tamanho < 1 or v_tamanho > 10 * 1024 * 1024
+     or coalesce(m ->> 'mimetype', '') <> 'video/mp4' then
+    return 'invalido';
   end if;
-  return true;
+  update public.clips set
+    estado = 'enviado',
+    enviado_em = coalesce(enviado_em, now()),
+    tamanho_bytes = v_tamanho
+  where clips.id = c.id;
+  return 'ok';
 end $$;
-revoke execute on function public.confirmar_clip(uuid) from public, anon;
-grant execute on function public.confirmar_clip(uuid) to authenticated;
+revoke execute on function public.confirmar_clip_servidor(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.confirmar_clip_servidor(uuid, uuid) to service_role;
+
+-- A linha de um clip inválido, depois de a função apagar o ficheiro.
+create function public.esquecer_clip_servidor(p_user uuid, p_id uuid) returns boolean
+language sql security definer set search_path = '' as $$
+  delete from public.clips c
+  where c.id = p_id and c.user_id = p_user
+    and not exists (select 1 from storage.objects o
+                    where o.bucket_id = 'clips' and o.name = public.clip_caminho(c))
+  returning true
+$$;
+revoke execute on function public.esquecer_clip_servidor(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.esquecer_clip_servidor(uuid, uuid) to service_role;
 
 create function public.marcar_clip_favorito(p_id uuid, p_favorito boolean) returns boolean
 language sql security definer set search_path = '' as $$
   update public.clips set favorito = coalesce(p_favorito, false)
-  where id = p_id and user_id = auth.uid()
+  where id = p_id and user_id = auth.uid() and estado = 'enviado'
   returning true
 $$;
 revoke execute on function public.marcar_clip_favorito(uuid, boolean) from public, anon;
 grant execute on function public.marcar_clip_favorito(uuid, boolean) to authenticated;
 
--- Apagar a linha, só do próprio e só depois de o ficheiro ter saído do Storage (erro
--- 'ficheiro': apaga primeiro o ficheiro).
+-- O site apaga um clip: primeiro o ficheiro no Storage (política do próprio), depois a linha.
+-- Erro 'ficheiro' enquanto o ficheiro existir. Só clips enviados (as reservas expiram).
 create function public.apagar_clip(p_id uuid) returns boolean
 language plpgsql security definer set search_path = '' as $$
 declare
   c public.clips;
 begin
-  select * into c from public.clips where clips.id = p_id and user_id = auth.uid() for update;
+  select * into c from public.clips
+  where clips.id = p_id and user_id = auth.uid() and estado = 'enviado' for update;
   if not found then
     return null;
   end if;
@@ -300,19 +338,3 @@ begin
 end $$;
 revoke execute on function public.apagar_clip(uuid) from public, anon;
 grant execute on function public.apagar_clip(uuid) to authenticated;
-
--- Storage: o próprio envia só para um caminho reservado por ele há menos de 1 h e ainda sem
--- ficheiro (a quota já passou em reservar_clip; nada se reescreve por cima).
-create policy "clips: o próprio envia o reservado" on storage.objects for insert to authenticated
-  with check (
-    bucket_id = 'clips'
-    and (storage.foldername(name))[1] = (select auth.uid())::text
-    and name ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}\.mp4$'
-    and exists (
-      select 1 from public.clips c
-      where c.user_id = (select auth.uid())
-        and c.estado = 'reservado'
-        and c.created_at > now() - interval '1 hour'
-        and public.clip_caminho(c) = name
-    )
-  );
