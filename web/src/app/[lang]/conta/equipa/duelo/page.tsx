@@ -6,8 +6,10 @@ import { exigirConta } from "@/lib/conta";
 import { ondeMaisPerco } from "@/lib/duelo";
 import { carregarDuelo, type Duelo, type OpcaoDuelo } from "@/lib/duelo-dados";
 import { idValido } from "@/lib/equipa";
+import { tracadoDaPista } from "@/lib/pista-real";
 import { rotuloPista } from "@/lib/pistas";
-import { tempoVolta } from "@/lib/tempos";
+import { idPista, tempoVolta } from "@/lib/tempos";
+import pistasOsm from "../../../../../../public/dados/pistas-osm.json";
 import { Cartao, Separadores } from "../../../_painel/blocos";
 import { mudarPartilhaDuelo } from "./acoes";
 import { fraseResumo, GraficoTracos, MapaDuelo, TabelaDuelo } from "./vistas";
@@ -150,7 +152,8 @@ export default async function DueloPage({ params, searchParams }: PageProps<"/[l
               </Cartao>
               {duelo.mapa && (
                 <Cartao titulo={t.mapaTitulo} idTitulo="duelo-mapa">
-                  <MapaDuelo mapa={duelo.mapa.mapa} curvas={duelo.curvas} colega={escolhida.colega} sep={sep} t={t} curvaLonga={curvaLonga} />
+                  <MapaDuelo mapa={duelo.mapa.mapa} curvas={duelo.curvas} colega={escolhida.colega} sep={sep} t={t} curvaLonga={curvaLonga}
+                    real={tracadoDaPista(pistasOsm, escolhida.jogo, idPista(escolhida.pista))} osm={d.conta.sessoes.mapa.real} />
                 </Cartao>
               )}
               <Cartao titulo={t.tabelaTitulo} idTitulo="duelo-tabela">

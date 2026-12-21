@@ -1,5 +1,7 @@
 import { caminho, IGUAL_MS, maisVelocidade, travaMaisTarde, type CurvaDuelo } from "@/lib/duelo";
 import { desenho, type Mapa } from "@/lib/mapa";
+import { alinhar, projetar, realNoJogo, type TracadoReal } from "@/lib/pista-real";
+import { AtribuicaoOsm } from "../../../_painel/atribuicao-osm";
 import { deltaMs, segundosSemSinal, type Sep } from "@/lib/tempos";
 
 type T = Record<string, string>;
@@ -58,16 +60,23 @@ export function GraficoTracos({ pontos, curvas, comprimentoM, colega, t, curvaCu
 
 /** Mapa com as curvas pintadas: verde onde sou mais rápido, vermelho onde perco. A cor vem
  *  sempre com o texto (sinal e rótulo no título de cada curva) para quem não a vê. */
-export function MapaDuelo({ mapa, curvas, colega, sep, t, curvaLonga }: {
+export function MapaDuelo({ mapa, curvas, colega, sep, t, curvaLonga, real, osm }: {
   mapa: Mapa; curvas: CurvaDuelo[]; colega: string; sep: Sep; t: T; curvaLonga: string;
+  /** Traçado real (OpenStreetMap), se houver para esta pista: alinhado com o contorno do
+   *  jogo por mínimos quadrados (como no mapa da sessão); se não encaixar, não aparece. */
+  real: TracadoReal | null;
+  osm: { contribuidores: string; dados: string };
 }) {
-  const d = desenho(mapa);
+  const al = real ? alinhar(mapa.pts, projetar(real.lonlat)) : null;
+  const ptsReal = real && al ? realNoJogo(real, al) : null;
+  const d = desenho(mapa, 1000, 60, ptsReal ? [ptsReal] : []);
   const porCurva = new Map(curvas.map((c) => [c.curva, c]));
   return (
     <div className="flex flex-col gap-2">
       <svg viewBox={`0 0 ${d.largura} ${d.altura}`} className="h-auto w-full max-w-2xl rounded-lg border border-linha bg-superficie"
         role="img" aria-label={troca(t.mapaDescricao, { colega, n: d.curvas.length })}>
-        <polygon points={d.contorno} fill="none" stroke="var(--superficie-2)" strokeWidth={26} strokeLinejoin="round" />
+        {/* Sem o real, a faixa larga é o próprio traçado do jogo (como no mapa da sessão). */}
+        <polygon points={ptsReal ? d.linha(ptsReal) : d.contorno} fill="none" stroke="var(--superficie-2)" strokeWidth={26} strokeLinejoin="round" />
         <polygon points={d.contorno} fill="none" stroke="var(--linha-forte)" strokeWidth={5} strokeLinejoin="round" />
         {d.curvas.map((c) => {
           const cd = porCurva.get(c.n);
@@ -90,6 +99,7 @@ export function MapaDuelo({ mapa, curvas, colega, sep, t, curvaLonga }: {
         })}
       </svg>
       <p className="text-sm text-texto-3">{t.mapaTexto}</p>
+      {ptsReal && <AtribuicaoOsm t={osm} />}
     </div>
   );
 }

@@ -215,6 +215,7 @@ Ainda só os testes as usam; aparecem quando o rádio estiver ligado. São ditas
 | `aoVivo.microAria` | Microssetores da volta | Microssetores da volta | Microsectores de la vuelta | Lap mini-sectors |
 | `aoVivo.pista` | Pista · posição em tempo real | Pista · posição em tempo real | Circuito · posición en tiempo real | Track · live position |
 | `aoVivo.pistaNota` | Traçado desenhado a partir da tua melhor volta | Traçado desenhado a partir da sua melhor volta | Trazado dibujado a partir de tu mejor vuelta | Layout drawn from your best lap |
+| `aoVivo.osm` | © contribuidores do OpenStreetMap | © colaboradores do OpenStreetMap | © colaboradores de OpenStreetMap | © OpenStreetMap contributors |
 | `aoVivo.mapaAria` | Mapa da pista com a posição do carro | Mapa da pista com a posição do carro | Mapa del circuito con la posición del coche | Track map with the car's position |
 | `aoVivo.mapaVazio` | O mapa aparece depois da primeira volta completa. | O mapa aparece depois da primeira volta completa. | El mapa aparece después de la primera vuelta completa. | The map appears after the first full lap. |
 | `aoVivo.velocidade` | Velocidade | Velocidade | Velocidad | Speed |

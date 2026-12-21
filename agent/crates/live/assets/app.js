@@ -69,7 +69,10 @@
     off.width = w; off.height = h;
     var g = off.getContext("2d", { willReadFrequently: true });
     var minx = Infinity, maxx = -Infinity, minz = Infinity, maxz = -Infinity;
-    map.pts.forEach(function (p) {
+    // Traçado real (OpenStreetMap), já nas coordenadas do jogo: o agente alinhou-o com o
+    // contorno da volta de referência. Entra nas contas do tamanho, como o do jogo.
+    var real = Array.isArray(map.real) && map.real.length >= 10 ? map.real : null;
+    (real ? map.pts.concat(real) : map.pts).forEach(function (p) {
       if (p[0] < minx) minx = p[0]; if (p[0] > maxx) maxx = p[0];
       if (p[1] < minz) minz = p[1]; if (p[1] > maxz) maxz = p[1];
     });
@@ -78,9 +81,14 @@
     var X = function (x) { return ox + (x - minx) * sc; };
     var Z = function (z) { return oz + (z - minz) * sc; };
     g.lineJoin = "round"; g.lineCap = "round";
-    g.strokeStyle = C["--off"]; g.lineWidth = 12; g.beginPath();
-    map.pts.forEach(function (p, i) { if (i) g.lineTo(X(p[0]), Z(p[1])); else g.moveTo(X(p[0]), Z(p[1])); });
-    g.closePath(); g.stroke();
+    var path = function (pts) {
+      g.beginPath();
+      pts.forEach(function (p, i) { if (i) g.lineTo(X(p[0]), Z(p[1])); else g.moveTo(X(p[0]), Z(p[1])); });
+      g.closePath();
+    };
+    // Faixa larga: o traçado real, se houver; senão o do jogo (como antes). Linha fina: o jogo.
+    g.strokeStyle = C["--off"]; g.lineWidth = 12; path(real || map.pts); g.stroke();
+    if (real) path(map.pts);
     g.strokeStyle = C["--t3"]; g.lineWidth = 2; g.stroke();
     g.font = "600 13px Inter, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
     (map.corners || []).forEach(function (k) {
@@ -94,6 +102,9 @@
 
   function drawMap(s) {
     var c = $("map"), g = fit(c);
+    // Atribuição do OpenStreetMap (ODbL) sempre que o traçado real aparece.
+    var osm = $("osm"), comReal = !!(map && Array.isArray(map.real) && map.real.length >= 10);
+    if (osm.hidden === comReal) osm.hidden = !comReal;
     g.clearRect(0, 0, c.width, c.height);
     if (!map || !map.pts || map.pts.length < 2) {
       g.fillStyle = C["--t3"]; g.font = "14px Inter, sans-serif"; g.textAlign = "left"; g.textBaseline = "alphabetic";

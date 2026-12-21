@@ -2,6 +2,7 @@
 //! Canvas 2D (sem GPU), 20–30 atualizações por segundo. Modo tablet/telemóvel na rede
 //! local só se ligado à mão, com código de emparelhamento.
 
+pub mod osm;
 pub mod server;
 pub mod snapshot;
 

@@ -182,6 +182,7 @@ fn serves_the_track_map() {
     hub.publish_map(&crate::snapshot::TrackMap {
         points: vec![(0.0, 0.0), (10.0, 5.5)],
         corners: vec![(1, 10.0, 5.5)],
+        real: Vec::new(),
     });
     let r = get(s.addr(), "/map");
     assert!(r.contains("application/json"));
