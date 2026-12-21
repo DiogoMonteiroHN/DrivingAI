@@ -96,7 +96,7 @@ export const br: TextosLegais = {
       {
         t: "13. Fim da conta",
         p: [
-          "Você pode pedir que excluamos a sua conta a qualquer momento, escrevendo para {EMAIL_PRIVACIDADE} (o botão para fazer isso sozinho ainda não existe).",
+          "Você pode excluir a sua conta a qualquer momento no site, em Meu plano → Excluir a conta, ou pedir por e-mail para {EMAIL_PRIVACIDADE}. Se você tiver uma assinatura, ela é cancelada na hora, sem novas cobranças e sem reembolso automático do tempo já pago.",
           "Podemos suspender ou encerrar contas que violem estes Termos, avisando você quando for possível.",
         ],
       },
@@ -183,14 +183,14 @@ export const br: TextosLegais = {
             "Códigos de proteção contra abusos (IP e e-mail em hash): até 3 dias.",
             "O áudio das respostas do engenheiro fica guardado sem nenhuma identificação sua, para não ser gerado duas vezes; não é apagado quando você exclui a conta. [PRAZO A CONFIRMAR]",
           ],
-          "Quando você pedir a exclusão da conta, excluímos os seus dados em até um mês, exceto o que a lei nos obrigue a guardar.",
+          "Quando você exclui a conta no site, excluímos na hora a conta, o perfil, as sessões, os arquivos das voltas, os clipes e o resto dos seus dados; as equipes de que você é dono passam para outro membro (ou são excluídas, se não houver mais ninguém). Se você pedir por e-mail, fazemos isso em até um mês. Fica só o que a lei nos obriga a guardar: as faturas das assinaturas, no Stripe, pelo prazo legal [PRAZO A CONFIRMAR com o contador]. As cópias de segurança do nosso provedor ainda podem conter os dados por [PRAZO A CONFIRMAR], sem serem usadas.",
         ],
       },
       {
         t: "6. Os seus direitos",
         p: [
           "Você tem direito de acesso, correção, exclusão, portabilidade (receber os seus dados num formato comum), limitação e oposição, além dos demais direitos do art. 18 da LGPD. Para qualquer um deles, escreva para {EMAIL_PRIVACIDADE}; respondemos em até um mês.",
-          "No site você já pode: tornar a licença pública ou privada, retirar setups compartilhados, retirar pedidos de idioma e desconectar PCs. Exportar os dados, corrigir o perfil e excluir a conta ainda são feitos por e-mail.",
+          "No site você já pode: tornar a licença pública ou privada, retirar setups compartilhados, retirar pedidos de idioma, desconectar PCs e excluir a conta. Exportar os dados e corrigir o perfil ainda são feitos por e-mail.",
           "Você pode apresentar reclamação à autoridade de proteção de dados: no Brasil, a ANPD (www.gov.br/anpd); em Portugal, a CNPD (www.cnpd.pt); na Espanha, a AEPD (www.aepd.es); em outro país da União Europeia, a do seu país.",
         ],
       },

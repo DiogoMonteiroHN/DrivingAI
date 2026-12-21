@@ -97,7 +97,7 @@ export const pt: TextosLegais = {
       {
         t: "13. Fim da conta",
         p: [
-          "Podes pedir que apaguemos a tua conta a qualquer momento, escrevendo para {EMAIL_PRIVACIDADE} (o botão para o fazeres sozinho ainda não existe).",
+          "Podes apagar a tua conta a qualquer momento no site, em O meu plano → Apagar a conta, ou pedir-nos por e-mail para {EMAIL_PRIVACIDADE}. Se tiveres uma subscrição, é cancelada logo, sem mais cobranças e sem reembolso automático do tempo já pago.",
           "Podemos suspender ou fechar contas que violem estes Termos, avisando-te quando for possível.",
         ],
       },
@@ -184,14 +184,14 @@ export const pt: TextosLegais = {
             "Códigos de proteção contra abusos (IP e e-mail em hash): até 3 dias.",
             "O som das respostas do engenheiro fica guardado sem qualquer identificação tua, para não ser gerado duas vezes; não é apagado quando apagas a conta. [PRAZO A CONFIRMAR]",
           ],
-          "Quando pedires para apagar a conta, apagamos os teus dados no prazo de um mês, exceto o que a lei nos obrigue a guardar.",
+          "Quando apagas a conta no site, apagamos logo a conta, o perfil, as sessões, os ficheiros das voltas, os clips e o resto dos teus dados; as equipas de que és dono passam a outro membro (ou são apagadas, se não houver mais ninguém). Se o pedires por e-mail, fazemo-lo no prazo de um mês. Fica só o que a lei nos obriga a guardar: as faturas das subscrições, no Stripe, durante o prazo legal [PRAZO A CONFIRMAR com o contabilista]. As cópias de segurança do nosso prestador podem ainda conter os dados durante [PRAZO A CONFIRMAR], sem serem usadas.",
         ],
       },
       {
         t: "6. Os teus direitos",
         p: [
           "Tens direito de acesso, retificação, apagamento, portabilidade (receber os teus dados num formato comum), limitação e oposição. Para qualquer um, escreve para {EMAIL_PRIVACIDADE}; respondemos no prazo de um mês.",
-          "No site já podes: tornar a licença pública ou privada, retirar setups partilhados, retirar pedidos de língua e desligar PCs. Exportar os dados, corrigir o perfil e apagar a conta ainda se fazem por e-mail.",
+          "No site já podes: tornar a licença pública ou privada, retirar setups partilhados, retirar pedidos de língua, desligar PCs e apagar a conta. Exportar os dados e corrigir o perfil ainda se fazem por e-mail.",
           "Podes apresentar queixa à autoridade de proteção de dados: em Portugal, a CNPD (www.cnpd.pt); em Espanha, a AEPD (www.aepd.es); noutro país da União Europeia, a do teu país; no Brasil, a ANPD (www.gov.br/anpd), ao abrigo da LGPD.",
         ],
       },

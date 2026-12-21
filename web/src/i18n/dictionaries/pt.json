@@ -1102,6 +1102,55 @@
         "fora": "Só quem está na beta pode enviar feedback.",
         "muitos": "Já enviaste 10 nas últimas 24 horas. Tenta mais tarde."
       }
+    },
+    "apagar": {
+      "titulo": "Apagar a conta",
+      "link": "Apagar a conta",
+      "intro": "Apagar a conta é definitivo: não há forma de a recuperar. Se só queres deixar de pagar, cancela a subscrição em O meu plano e continua com o plano Grátis.",
+      "apagaTitulo": "O que apagamos",
+      "apaga": [
+        "O perfil: nome, apelido, data de nascimento, nome público, morada, língua e preferências.",
+        "As sessões e as voltas, com a telemetria de cada volta, os clips, o traçado e os setups.",
+        "O debrief, as transcrições do rádio, a licença, o progresso, os desafios, os campeonatos e a avaliação.",
+        "Os setups que partilhaste na biblioteca, as tuas classificações de setups, os convites e os pedidos de língua.",
+        "Os PCs ligados (a app deixa de enviar) e o acesso: o teu e-mail deixa de entrar."
+      ],
+      "ficaTitulo": "O que fica, e porquê",
+      "fica": [
+        "As faturas das subscrições e os dados que nelas constam (nome, morada de faturação, número de contribuinte) ficam no Stripe, o nosso prestador de pagamentos, porque a lei nos obriga a guardar as faturas. [PRAZO A CONFIRMAR com o contabilista]",
+        "Os relatórios de erro que a app tenha enviado ficam sem ligação à tua conta e apagam-se aos 90 dias.",
+        "O som das respostas do engenheiro, que não tem qualquer identificação tua."
+      ],
+      "subscricaoTitulo": "A tua subscrição",
+      "subscricao": "A subscrição {plano} é cancelada já, sem mais cobranças. O tempo já pago não é reembolsado automaticamente: se achas que tens direito a reembolso, contacta-nos antes de apagar a conta (o contacto está na Política de Privacidade).",
+      "equipasTitulo": "As tuas equipas",
+      "equipaPassa": "A equipa «{equipa}» passa a ser de {nome}. Os lugares pagos da equipa dependem do plano Equipa de quem é dono: sem ele, acabam.",
+      "equipaApagada": "A equipa «{equipa}» é apagada, porque não tem mais ninguém.",
+      "reentrarTitulo": "Entra outra vez",
+      "reentrar": "Por segurança, só podes apagar a conta até 15 minutos depois de entrares. Entra outra vez com o link do teu e-mail e volta a esta página.",
+      "reentrarBotao": "Entrar outra vez",
+      "confirmarTitulo": "Confirmar",
+      "confirmarNome": "Para confirmar, escreve o teu nome público: {nome}",
+      "confirmarPalavra": "Para confirmar, escreve APAGAR.",
+      "campo": "Confirmação",
+      "botao": "Apagar a conta para sempre",
+      "demora": "Pode demorar até um minuto. Não feches a página.",
+      "erros": {
+        "confirmacao": "O que escreveste não confere. Escreve o nome público exatamente como aparece acima.",
+        "reentrar": "Entraste há mais de 15 minutos. Entra outra vez para apagar a conta.",
+        "dois_passos": "Confirma primeiro a verificação em dois passos.",
+        "pagamentos": "Neste momento não conseguimos cancelar a subscrição, por isso não apagámos nada. Tenta mais tarde.",
+        "stripe": "Neste momento não conseguimos cancelar a subscrição, por isso não apagámos nada. Tenta mais tarde.",
+        "ficheiros": "Ficou a meio: a conta ainda existe e a subscrição, se tinhas, já foi cancelada. Tenta outra vez daqui a pouco; continua de onde parou.",
+        "muitas": "Demasiadas tentativas. Tenta outra vez daqui a uma hora.",
+        "sessao": "A tua sessão terminou. Entra outra vez.",
+        "falhou": "Não foi possível apagar a conta. Tenta outra vez; se continuar a falhar, contacta-nos."
+      }
+    },
+    "apagada": {
+      "titulo": "Conta apagada",
+      "texto": "A tua conta e os teus dados foram apagados. As faturas ficam guardadas no prestador de pagamentos durante o prazo que a lei exige.",
+      "inicio": "Voltar ao início"
     }
   },
   "painel": {
@@ -1163,7 +1212,8 @@
       "estilo": "O meu estilo",
       "minhaEquipa": "Gerir a equipa",
       "beta": "Beta fechada",
-      "betaAdmin": "Beta"
+      "betaAdmin": "Beta",
+      "apagarConta": "Apagar a conta"
     },
     "planos": {
       "gratis": "Plano grátis",
