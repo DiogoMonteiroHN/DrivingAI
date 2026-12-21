@@ -1979,3 +1979,133 @@ fn cuts_and_repeats_are_learned_by_topic() {
     p.forget_usage();
     assert_eq!(p.usage().to_text(), "v1\n");
 }
+
+/// Treino de `n` voltas iguais; `avisos(volta)` dá o total de avisos de limites do jogo nessa
+/// volta (byte 69 do pacote das voltas, carro 0). Devolve tudo o que o engenheiro disse.
+fn practice_with_warnings(n: u8, avisos: impl Fn(u8) -> u8) -> Vec<String> {
+    session_with_warnings(1, n, avisos)
+}
+
+/// O mesmo numa sessão do tipo `tipo` do jogo (1 = treino, 15 = corrida).
+fn session_with_warnings(tipo: u8, n: u8, avisos: impl Fn(u8) -> u8) -> Vec<String> {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut said = Vec::new();
+    let mut now = 0u64;
+    let mut last = 0u32;
+    p.on_datagram(&session_of_type(tipo), now);
+    for k in 1..=n {
+        let (packets, t) = lap(k, &TRACK, last, now);
+        for (ts, mut b) in packets {
+            if b[6] == 2 {
+                b[69] = avisos(k);
+            }
+            for d in p.on_datagram(&b, ts) {
+                let (Decision::Say(m) | Decision::Interrupt(m)) = d;
+                said.push(m.text);
+            }
+            now = ts;
+        }
+        last = t + u32::from(k);
+    }
+    said
+}
+
+#[test]
+fn more_track_limit_warnings_late_in_the_session_suggest_a_break() {
+    // A volta N fecha no primeiro pacote da volta N+1: um total novo nos pacotes da volta 12
+    // conta como aviso na volta 11. Voltas 1–10 limpas; avisos nas voltas 11, 13 e 15; a
+    // frase sai a fechar a 15 (nos pacotes da 16).
+    let said = practice_with_warnings(17, |k| match k {
+        ..=11 => 0,
+        12..=13 => 1,
+        14..=15 => 2,
+        _ => 3,
+    });
+    assert!(
+        said.iter()
+            .any(|t| t == drivingai_engineer::fatigue::OFF_TRACK),
+        "{said:?}"
+    );
+    // Sem avisos: nada disso.
+    let said = practice_with_warnings(17, |_| 0);
+    assert!(
+        !said
+            .iter()
+            .any(|t| t == drivingai_engineer::fatigue::OFF_TRACK),
+        "{said:?}"
+    );
+}
+
+#[test]
+fn track_limit_fatigue_is_never_said_in_a_race() {
+    let said = session_with_warnings(15, 17, |k| match k {
+        ..=11 => 0,
+        12..=13 => 1,
+        14..=15 => 2,
+        _ => 3,
+    });
+    assert!(
+        !said
+            .iter()
+            .any(|t| t == drivingai_engineer::fatigue::OFF_TRACK),
+        "{said:?}"
+    );
+}
+
+#[test]
+fn a_flashback_after_the_suggestion_does_not_repeat_it() {
+    // Avisos nas voltas 11, 13 e 15 (a frase sai a fechar a 15); flashback na volta 16 dos
+    // 2000 m para os 1000 m, sem apagar voltas: a pausa de 10 voltas continua.
+    let avisos = |k: u8| match k {
+        ..=11 => 0,
+        12..=13 => 1,
+        14..=15 => 2,
+        _ => 3,
+    };
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut said = Vec::new();
+    let mut now = 0u64;
+    let mut last = 0u32;
+    let passa = |p: &mut Pipeline, ts: u64, mut b: Vec<u8>, k: u8, said: &mut Vec<String>| {
+        if b[6] == 2 {
+            b[69] = avisos(k);
+        }
+        for d in p.on_datagram(&b, ts) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = d;
+            said.push(m.text);
+        }
+    };
+    p.on_datagram(&session_of_type(1), now);
+    for k in 1..=17u8 {
+        let (packets, t) = lap(k, &TRACK, last, now);
+        if k == 16 {
+            for (ts, b) in packets.iter().cloned() {
+                if dist_of(&b).is_some_and(|d| d > 2000.0) {
+                    break;
+                }
+                passa(&mut p, ts, b, k, &mut said);
+                now = ts;
+            }
+            // Flashback: os mesmos pacotes outra vez a partir dos 1000 m.
+            for (ts, b) in packets {
+                if dist_of(&b).is_some_and(|d| d < 1000.0) {
+                    continue;
+                }
+                now += 17;
+                passa(&mut p, now, b, k, &mut said);
+                let _ = ts;
+            }
+        } else {
+            for (ts, b) in packets {
+                passa(&mut p, ts, b, k, &mut said);
+                now = ts;
+            }
+        }
+        last = t + u32::from(k);
+    }
+    let n = said
+        .iter()
+        .filter(|t| *t == drivingai_engineer::fatigue::OFF_TRACK)
+        .count();
+    assert_eq!(n, 1, "{said:?}");
+}
