@@ -1390,7 +1390,11 @@ impl Pipeline {
             }
             VoiceRequest::BestLap => {
                 // Sem volta válida ainda não há frase gravada para o dizer: fica calado.
-                let best = self.tracker.laps().best_lap().map(|l| (l.number, l.time_ms));
+                let best = self
+                    .tracker
+                    .laps()
+                    .best_lap()
+                    .map(|l| (l.number, l.time_ms));
                 best.and_then(|(n, t)| drivingai_engineer::best_lap_call(n, t))?
             }
             VoiceRequest::Command(c) => self.apply_spoken(c),

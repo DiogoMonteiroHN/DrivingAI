@@ -202,7 +202,11 @@ mod tests {
     #[test]
     fn the_model_is_pinned() {
         assert_eq!(MODEL.sha256.len(), 64);
-        assert!(MODEL.url.starts_with("https://huggingface.co/ggerganov/whisper.cpp/"));
+        assert!(
+            MODEL
+                .url
+                .starts_with("https://huggingface.co/ggerganov/whisper.cpp/")
+        );
         assert!(MODEL.url.ends_with(MODEL.file_name));
     }
 }

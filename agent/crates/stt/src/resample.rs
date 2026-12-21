@@ -23,13 +23,23 @@ pub fn to_16k(mono: &[f32], rate: u32) -> Vec<f32> {
     if rate == 0 || mono.is_empty() {
         return Vec::new();
     }
-    let clean = |x: f32| if x.is_finite() { x.clamp(-1.0, 1.0) } else { 0.0 };
+    let clean = |x: f32| {
+        if x.is_finite() {
+            x.clamp(-1.0, 1.0)
+        } else {
+            0.0
+        }
+    };
     if rate == SAMPLE_RATE {
         return mono.iter().copied().map(clean).collect();
     }
     let ratio = f64::from(rate) / f64::from(SAMPLE_RATE);
     // Média móvel com a largura da razão (só ao descer).
-    let width = if ratio > 1.0 { ratio.round() as usize } else { 1 };
+    let width = if ratio > 1.0 {
+        ratio.round() as usize
+    } else {
+        1
+    };
     let smooth: Vec<f32> = if width > 1 {
         let mut out = Vec::with_capacity(mono.len());
         let mut sum = 0.0f64;

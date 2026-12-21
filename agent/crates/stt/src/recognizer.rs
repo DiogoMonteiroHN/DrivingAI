@@ -266,7 +266,10 @@ mod tests {
         );
         assert_eq!(clean("modo corrida, pneus"), "modo corrida, pneus");
         assert_eq!(clean("Race mode. Race mode. Race mode."), "Race mode.");
-        assert_eq!(clean("Qual é a minha melhor volta?"), "Qual é a minha melhor volta?");
+        assert_eq!(
+            clean("Qual é a minha melhor volta?"),
+            "Qual é a minha melhor volta?"
+        );
         assert_eq!(clean(""), "");
     }
 

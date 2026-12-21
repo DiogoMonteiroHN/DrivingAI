@@ -574,7 +574,10 @@ fn a_spoken_mode_request_is_applied_and_answered_with_a_recorded_phrase() {
     let r = p.on_driver_said("Mado corrida, modo corrida,", 1_000);
     assert_eq!(r.as_deref(), Some("Modo corrida."));
     assert_eq!(p.prefs().mode, DrivingMode::Race);
-    assert!(!p.mode_is_auto(), "pedido por voz: o modo deixa de seguir a sessão");
+    assert!(
+        !p.mode_is_auto(),
+        "pedido por voz: o modo deixa de seguir a sessão"
+    );
     let said = straight_after(&mut p, 1_100);
     assert_eq!(said, vec!["Modo corrida.".to_string()]);
     assert!(drivingai_engineer::speech::pieces(&said[0]).is_some());
@@ -583,10 +586,14 @@ fn a_spoken_mode_request_is_applied_and_answered_with_a_recorded_phrase() {
 #[test]
 fn a_spoken_request_in_spanish_and_one_not_understood() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
-    p.set_language(drivingai_engineer::Lingua::EsEs, Arc::new(|t: &str| Some(t.to_string())));
+    p.set_language(
+        drivingai_engineer::Lingua::EsEs,
+        Arc::new(|t: &str| Some(t.to_string())),
+    );
     p.on_datagram(&session(0, 30), 0);
     assert_eq!(
-        p.on_driver_said("A partir de ahora, solo lo esencial.", 1_000).as_deref(),
+        p.on_driver_said("A partir de ahora, solo lo esencial.", 1_000)
+            .as_deref(),
         Some("Só o essencial a partir de agora.")
     );
     assert_eq!(p.prefs().detail, drivingai_engineer::Detail::Minimal);
@@ -617,7 +624,10 @@ fn spoken_repeat_and_best_lap() {
         Some((n, ms)) => {
             let text = r.expect("há melhor volta");
             assert_eq!(Some(text.clone()), drivingai_engineer::best_lap_call(n, ms));
-            assert!(drivingai_engineer::speech::pieces(&text).is_some(), "{text}");
+            assert!(
+                drivingai_engineer::speech::pieces(&text).is_some(),
+                "{text}"
+            );
         }
         None => assert_eq!(r, None),
     }

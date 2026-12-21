@@ -70,7 +70,10 @@ const BR: &[(&str, Act)] = &[
     ("modo classificacao", Act::Cmd("modo qualificação")),
     ("economizar pneus", Act::Cmd("modo poupar pneus")),
     ("economiza os pneus", Act::Cmd("modo poupar pneus")),
-    ("economizar combustivel", Act::Cmd("modo poupar combustível")),
+    (
+        "economizar combustivel",
+        Act::Cmd("modo poupar combustível"),
+    ),
     ("economiza combustivel", Act::Cmd("modo poupar combustível")),
     ("mais rapido", Act::Cmd("fala mais depressa")),
 ];
@@ -272,11 +275,20 @@ mod tests {
     fn what_whisper_tiny_heard_in_the_tests() {
         // Textos que o Whisper tiny devolveu ao ouvir os pedaços gravados (ver o teste do
         // crate `drivingai-stt`), com os erros dele.
-        assert_eq!(pt("Mado corrida, modo corrida,"), VoiceRequest::Command("modo corrida"));
+        assert_eq!(
+            pt("Mado corrida, modo corrida,"),
+            VoiceRequest::Command("modo corrida")
+        );
         assert_eq!(pt("Mado-currida."), VoiceRequest::Command("modo corrida"));
-        assert_eq!(pt("modo poupar pneu,"), VoiceRequest::Command("modo poupar pneus"));
+        assert_eq!(
+            pt("modo poupar pneu,"),
+            VoiceRequest::Command("modo poupar pneus")
+        );
         assert_eq!(pt("modo aticar."), VoiceRequest::Command("modo atacar"));
-        assert_eq!(pt("Vamo mais alto, v"), VoiceRequest::Command("fala mais alto"));
+        assert_eq!(
+            pt("Vamo mais alto, v"),
+            VoiceRequest::Command("fala mais alto")
+        );
         assert_eq!(
             interpret("Vou lume mais alto.", Lingua::PtBr),
             VoiceRequest::Command("fala mais alto")
@@ -354,7 +366,10 @@ mod tests {
                 "{t} não devia ser um pedido curto"
             );
         }
-        assert_eq!(interpret("hello there", Lingua::EnGb), VoiceRequest::Unknown);
+        assert_eq!(
+            interpret("hello there", Lingua::EnGb),
+            VoiceRequest::Unknown
+        );
     }
 
     #[test]
@@ -387,8 +402,14 @@ mod tests {
         assert_eq!(best_lap_call(121, 83_456), None);
         assert_eq!(best_lap_call(3, 0), None);
         assert_eq!(best_lap_call(3, 600_000), None);
-        assert_eq!(best_lap_pieces("A tua melhor volta foi a volta 03: 1:23,456."), None);
-        assert_eq!(best_lap_pieces("A tua melhor volta foi a volta 200: 1:23,456."), None);
+        assert_eq!(
+            best_lap_pieces("A tua melhor volta foi a volta 03: 1:23,456."),
+            None
+        );
+        assert_eq!(
+            best_lap_pieces("A tua melhor volta foi a volta 200: 1:23,456."),
+            None
+        );
     }
 
     #[test]

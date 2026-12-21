@@ -17,6 +17,8 @@
   var FALADAS = ["pt-PT", "pt-BR"];
   var TEXTOS = window.LM_TEXTOS || {};
   var lang = "pt-PT";
+  /** O reconhecimento de voz está pronto (do último estado do agente). */
+  var microfoneOk = false;
   /** A língua do Windows (a do WebView), entre as do LapsMate: a mesma língua e país; senão
    *  a primeira do registo com a mesma língua (ex.: "pt" → pt-PT, "en-US" → en-GB); senão
    *  a primeira do registo. */
@@ -92,7 +94,11 @@
       // Texto de propósito vazio nesta língua (ex.: exemplos de pedidos por voz, que só se
       // percebem em português): não se mostra. Só mexe no que ele próprio escondeu.
       if (v === "") { el.hidden = true; el.dataset.tVazio = "1"; }
-      else if (el.dataset.tVazio) { el.hidden = false; delete el.dataset.tVazio; }
+      else if (el.dataset.tVazio) {
+        delete el.dataset.tVazio;
+        // Os exemplos de pedidos por voz só aparecem com o microfone pronto (ver `mostrar`).
+        el.hidden = el.hasAttribute("data-microfone") ? !microfoneOk : false;
+      }
     });
     // Textos da escolha de língua: do documento (textos-app.md, "Janela da app").
     $("lingua-titulo").textContent = t("lingua.titulo");
@@ -166,6 +172,12 @@
     $("alvo").textContent = fmt(s.alvo_ms);
     $("ideal").textContent = fmt(s.ideal_ms);
     $("radio").textContent = s.a_ouvir ? t("estado.aOuvir") : (s.radio || "—");
+    // Exemplos de pedidos por voz: só com o reconhecimento de voz pronto e com texto nesta
+    // língua (vazio = ainda por rever pela Conta B).
+    Array.prototype.forEach.call(document.querySelectorAll("[data-microfone]"), function (el) {
+      el.hidden = !s.microfone || !!el.dataset.tVazio || !el.textContent;
+    });
+    microfoneOk = !!s.microfone;
     $("abrir-ecra").disabled = !s.ecra_url;
     if (!touched) {
       $("velocidade").value = s.voz_velocidade;

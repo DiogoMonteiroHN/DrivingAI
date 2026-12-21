@@ -109,8 +109,6 @@ pub struct Listener {
     heard: mpsc::Receiver<Heard>,
     /// Gravação em curso (o botão está carregado).
     rec: Option<Recording>,
-    /// Abre o microfone (trocado nos testes).
-    open_mic: fn() -> Recording,
     code: String,
 }
 
@@ -133,13 +131,12 @@ impl Listener {
                 model,
                 rec: None,
             }),
-            Recording::start,
             code,
         )
     }
 
-    /// Com outro reconhecedor e outro microfone (testes).
-    pub fn with(t: Box<dyn Transcriber + Send>, open_mic: fn() -> Recording, code: &str) -> Self {
+    /// Com outro reconhecedor (testes).
+    pub fn with(t: Box<dyn Transcriber + Send>, code: &str) -> Self {
         let (jobs, jobs_rx) = mpsc::sync_channel(QUEUE);
         let (out, heard) = mpsc::channel();
         // Sem thread não há reconhecimento: as perguntas dão "falhou" (ver `release`).
@@ -150,7 +147,6 @@ impl Listener {
             jobs,
             heard,
             rec: None,
-            open_mic,
             code: code.to_string(),
         }
     }
@@ -168,7 +164,7 @@ impl Listener {
     /// Botão carregado: abre o microfone (se ainda não estiver) e prepara o modelo.
     pub fn press(&mut self) {
         if self.rec.is_none() {
-            self.rec = Some((self.open_mic)());
+            self.rec = Some(Recording::start());
             let _ = self.jobs.try_send(Job::Prepare);
         }
     }
@@ -180,6 +176,11 @@ impl Listener {
             return Ok(());
         };
         let samples = rec.finish()?;
+        self.submit(samples)
+    }
+
+    /// Manda reconhecer um som já gravado (mono, 16 kHz). Com a fila cheia, perde-se.
+    pub fn submit(&self, samples: Vec<f32>) -> Result<(), MicError> {
         let job = Job::Transcribe {
             samples,
             code: self.code.clone(),
@@ -198,5 +199,77 @@ impl Listener {
     /// O que se ouviu na última pergunta, se já estiver pronto.
     pub fn try_heard(&self) -> Option<Heard> {
         self.heard.try_recv().ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+
+    #[derive(Default)]
+    struct Log {
+        prepared: u32,
+        unloaded: u32,
+        langs: Vec<String>,
+    }
+
+    struct Fake(Arc<Mutex<Log>>);
+
+    impl Transcriber for Fake {
+        fn prepare(&mut self) -> Result<(), String> {
+            self.0.lock().unwrap().prepared += 1;
+            Ok(())
+        }
+        fn transcribe(&mut self, samples: &[f32], code: &str) -> Result<String, String> {
+            self.0.lock().unwrap().langs.push(code.to_string());
+            match samples.len() {
+                0 => Ok(String::new()),
+                1 => Err("falhou".into()),
+                _ => Ok("modo corrida".into()),
+            }
+        }
+        fn unload(&mut self) {
+            self.0.lock().unwrap().unloaded += 1;
+        }
+    }
+
+    fn wait(l: &Listener) -> Heard {
+        for _ in 0..200 {
+            if let Some(h) = l.try_heard() {
+                return h;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("sem resposta");
+    }
+
+    #[test]
+    fn results_come_back_without_blocking() {
+        let log = Arc::new(Mutex::new(Log::default()));
+        let mut l = Listener::with(Box::new(Fake(Arc::clone(&log))), "pt-PT");
+        assert_eq!(l.try_heard(), None);
+        l.submit(vec![0.1; 16_000]).unwrap();
+        assert_eq!(wait(&l), Heard::Text("modo corrida".into()));
+        l.submit(Vec::new()).unwrap();
+        assert_eq!(wait(&l), Heard::Nothing);
+        l.set_language("es-ES");
+        l.submit(vec![0.1]).unwrap();
+        assert_eq!(wait(&l), Heard::Failed("falhou".into()));
+        assert_eq!(log.lock().unwrap().langs, ["pt-PT", "pt-PT", "es-ES"]);
+    }
+
+    #[test]
+    fn release_without_press_does_nothing_and_cancel_closes() {
+        let log = Arc::new(Mutex::new(Log::default()));
+        let mut l = Listener::with(Box::new(Fake(Arc::clone(&log))), "pt-PT");
+        assert!(l.release().is_ok());
+        assert!(!l.recording());
+        // Aqui (sem placa de som) o microfone não abre; o botão nunca bloqueia por isso.
+        l.press();
+        assert!(l.recording());
+        l.cancel();
+        assert!(!l.recording());
+        assert_eq!(l.try_heard(), None);
     }
 }
