@@ -6,7 +6,7 @@ import { type Deps, handle, type Morada } from "./handler.ts";
 
 const morada = { rua: "Rua Nova", numero: "2", codigo_postal: "1100148", localidade: "Lisboa", regiao: "Lisboa" };
 
-function deps(o: { pais?: string | null; cidade?: string | null; allow?: boolean; guardar?: "ok" | "nome" } = {}) {
+function deps(o: { pais?: string | null; cidade?: string | null; allow?: boolean; jaConfirmada?: boolean } = {}) {
   const feito: string[] = [];
   const gravadas: Morada[] = [];
   const d: Deps = {
@@ -23,7 +23,7 @@ function deps(o: { pais?: string | null; cidade?: string | null; allow?: boolean
     guardar: async (m) => {
       feito.push("guardar");
       gravadas.push(m);
-      return { ok: true };
+      return { ok: true, validada: o.jaConfirmada ?? false };
     },
     marcarValidada: async (_id, fonte) => {
       feito.push(`validada ${fonte}`);
@@ -80,4 +80,10 @@ test("localidade que não confere no Photon: por confirmar, como no registo", as
 test("o país no pedido igual ao guardado passa (sem maiúsculas)", async () => {
   const { d } = deps();
   assert.equal((await handle("u1", { morada: { ...morada, pais: "pt" } }, d)).status, 200);
+});
+
+test("guardar sem mudanças uma morada já confirmada: continua confirmada", async () => {
+  const { d, feito } = deps({ jaConfirmada: true });
+  assert.deepEqual(await handle("u1", { morada }, d), { status: 200, body: { ok: true, morada_validada: true } });
+  assert.deepEqual(feito, ["guardar"], "não volta a marcar");
 });

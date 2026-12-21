@@ -24,8 +24,9 @@ export interface Deps {
   allow(userId: string): Promise<boolean>;
   /** O país da morada guardada (sessão do piloto); null se não tem morada. */
   paisAtual(): Promise<string | null>;
-  /** Grava com a sessão do piloto. Erro → chave curta. */
-  guardar(morada: Morada): Promise<{ ok: true } | { ok: false; erro: string; status: number }>;
+  /** Grava com a sessão do piloto. `validada`: continua confirmada depois de gravar (a base
+   *  de dados só tira a confirmação quando a morada muda). Erro → chave curta. */
+  guardar(morada: Morada): Promise<{ ok: true; validada: boolean } | { ok: false; erro: string; status: number }>;
   marcarValidada(userId: string, fonte: "photon" | "viacep", morada: Morada): Promise<boolean>;
 }
 
@@ -74,6 +75,8 @@ export async function handle(userId: string | null, body: unknown, deps: Deps): 
   const final: Morada = { ...(campos as Omit<Morada, "codigo_postal" | "pais">), codigo_postal: check.codigo_postal, pais };
   const g = await deps.guardar(final);
   if (!g.ok) return erro(g.status, g.erro);
+  // Sem mudanças numa morada já confirmada: continua confirmada.
+  if (g.validada) return { status: 200, body: { ok: true, morada_validada: true } };
   if (check.fonte === "photon" || check.fonte === "viacep") {
     try {
       return { status: 200, body: { ok: true, morada_validada: await deps.marcarValidada(userId, check.fonte, final) } };

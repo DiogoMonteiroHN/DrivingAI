@@ -1215,7 +1215,7 @@
       "intro": "Download a copy of everything we hold about you, in a format you can open or take to another service.",
       "entraTitulo": "What's included",
       "entra": [
-        "Your account and profile: email, first name, surname, date of birth, public name, language, address and billing details.",
+        "Your account and profile: email, when you created the account, last sign-in, whether you use two-step verification, first name, surname, date of birth, public name, language, address and billing details.",
         "Your sessions and laps (times, sectors, mini-sectors, track outline, setup and consumption), per-corner measurements and session summaries.",
         "The debrief, radio transcripts, licence and points history, progress, challenges, championships, your review and the beta.",
         "Setups you shared (with the average rating and number of ratings), ratings and copies you made, engineer preferences, linked PCs, notifications and language requests.",
@@ -1226,30 +1226,34 @@
       "fora": [
         "Other drivers' data: for teams, only your membership and the team name; for your setups, only rating totals, not who rated; for invitations, only how many were accepted; notifications without the name of who joined the team.",
         "Security codes used to link PCs: they give access to the account and aren't data about you.",
-        "Invoices and your card: they're held by Stripe and shown in the payment portal."
+        "Invoices and your card: they're held by Stripe and shown in the payment portal.",
+        "From the accounts service, nothing beyond the above (no sign-in codes or keys)."
       ],
       "reentrarTitulo": "Sign in again",
       "reentrar": "For your security, you can only export your data within 15 minutes of signing in. Sign in again with the link in your email and come back to this page.",
       "reentrarBotao": "Sign in again",
       "descarregarTitulo": "Download",
-      "formatos": {
-        "json": "Everything (JSON)",
-        "csv": "Laps (CSV)",
-        "links": "Links to files (text)"
-      },
-      "formatosAjuda": {
-        "json": "One file with all your data, organised by type.",
-        "csv": "One lap per row, to open in a spreadsheet.",
-        "links": "One link per telemetry file or clip; valid for 15 minutes."
-      },
-      "limite": "You can download up to 5 times an hour.",
+      "limite": "Every file you download counts: up to 60 an hour.",
       "erros": {
         "reentrar": "You signed in more than 15 minutes ago. Sign in again to export your data.",
         "dois_passos": "Please complete two-step verification first.",
         "muitas": "You've already downloaded 5 times in the last hour. Please try again later.",
         "perfil": "Please finish signing up first.",
         "falhou": "We couldn't prepare your data. Please try again; if it keeps failing, contact us."
-      }
+      },
+      "partes": {
+        "conta": "Account and everything else",
+        "voltas": "Laps",
+        "conversas": "Radio and debrief",
+        "ficheiros": "Links to files"
+      },
+      "partesAjuda": {
+        "conta": "Profile, address, licence, progress, challenges, teams, subscription and the rest, in one JSON file.",
+        "voltas": "200 laps per part, with per-corner measurements, setup and consumption; as JSON or CSV (one lap per row, for a spreadsheet).",
+        "conversas": "Radio transcripts and debrief conversations, 20 sessions per part (JSON).",
+        "ficheiros": "One link per telemetry file or clip, 1000 per part; valid for 15 minutes."
+      },
+      "parte": "Part {n}"
     },
     "perfil": {
       "titulo": "My profile",

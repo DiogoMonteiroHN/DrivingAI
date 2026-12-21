@@ -49,21 +49,38 @@ export function voltasCsv(dados: Linha): string {
   return "\uFEFF" + [COLUNAS.join(","), ...linhas].join("\r\n") + "\r\n";
 }
 
-/** Ficheiros do próprio no Storage: telemetria das voltas e clips. Só os da pasta dele. */
+/** Ficheiros do próprio no Storage (parte 'ficheiros': caminhos das voltas e ids dos clips
+ *  enviados). Só os da pasta dele. */
 export function ficheirosDoPiloto(dados: Linha, uid: string): { bucket: "laps" | "clips"; caminho: string }[] {
   const pasta = `${uid}/`;
   const ok = (c: string) => c.startsWith(pasta) && !c.includes("..") && c.length <= 300;
-  const voltas = lista(dados.laps)
-    .map((l) => (typeof l.ficheiro_storage === "string" && l.ficheiro_storage.startsWith("laps/") ? l.ficheiro_storage.slice(5) : ""))
+  const textos = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  const voltas = textos(dados.laps)
+    .map((c) => (c.startsWith("laps/") ? c.slice(5) : ""))
     .filter(ok).map((caminho) => ({ bucket: "laps" as const, caminho }));
-  const clips = lista(dados.clips)
-    .map((c) => (typeof c.id === "string" && /^[0-9a-f-]{36}$/.test(c.id) ? `${uid}/${c.id}.mp4` : ""))
+  const clips = textos(dados.clips)
+    .map((id) => (/^[0-9a-f-]{36}$/.test(id) ? `${uid}/${id}.mp4` : ""))
     .filter(ok).map((caminho) => ({ bucket: "clips" as const, caminho }));
   return [...voltas, ...clips];
 }
 
+/** Partes da exportação (função `exportar_meus_dados`) e o que cada formato pede. */
+export const PARTES = ["conta", "voltas", "conversas", "ficheiros"] as const;
+export type Parte = (typeof PARTES)[number];
+
+/** Formato + parte pedidos pelo formulário → pedido válido, ou null. */
+export function pedidoExportar(formato: unknown, parte: unknown, pagina: unknown):
+  { formato: Formato; parte: Parte; pagina: number } | null {
+  const p = typeof pagina === "string" && /^\d{1,6}$/.test(pagina) ? Number(pagina) : 0;
+  if (formato === "json" && (parte === "conta" || parte === "voltas" || parte === "conversas")) return { formato, parte, pagina: parte === "conta" ? 0 : p };
+  if (formato === "csv" && parte === "voltas") return { formato, parte, pagina: p };
+  if (formato === "links" && parte === "ficheiros") return { formato, parte, pagina: p };
+  return null;
+}
+
 /** Nome do ficheiro descarregado. */
-export function nomeFicheiro(formato: Formato, agora: Date): string {
+export function nomeFicheiro(formato: Formato, parte: Parte, pagina: number, agora: Date): string {
   const d = agora.toISOString().slice(0, 10);
-  return `lapsmate-dados-${d}.${formato === "json" ? "json" : formato === "csv" ? "csv" : "txt"}`;
+  const ext = formato === "json" ? "json" : formato === "csv" ? "csv" : "txt";
+  return parte === "conta" ? `lapsmate-${d}-conta.${ext}` : `lapsmate-${d}-${parte}-${pagina + 1}.${ext}`;
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { celula, erroExportar, ficheirosDoPiloto, nomeFicheiro, tempo, voltasCsv } from "./exportar.ts";
+import { celula, erroExportar, ficheirosDoPiloto, nomeFicheiro, pedidoExportar, tempo, voltasCsv } from "./exportar.ts";
 
 const EU = "00000000-0000-0000-0000-0000000000a1";
 const OUTRO = "00000000-0000-0000-0000-0000000000b2";
@@ -34,13 +34,8 @@ test("CSV das voltas com a sessão de cada uma", () => {
 
 test("ficheiros: só os da pasta do próprio", () => {
   const f = ficheirosDoPiloto({
-    laps: [
-      { ficheiro_storage: `laps/${EU}/s1/1.zst` },
-      { ficheiro_storage: `laps/${OUTRO}/s9/1.zst` },
-      { ficheiro_storage: `laps/${EU}/../${OUTRO}/1.zst` },
-      { ficheiro_storage: null },
-    ],
-    clips: [{ id: "11111111-2222-3333-4444-555555555555" }, { id: "../x" }],
+    laps: [`laps/${EU}/s1/1.zst`, `laps/${OUTRO}/s9/1.zst`, `laps/${EU}/../${OUTRO}/1.zst`, null, `clips/${EU}/x.mp4`],
+    clips: ["11111111-2222-3333-4444-555555555555", "../x", 5],
   }, EU);
   assert.deepEqual(f, [
     { bucket: "laps", caminho: `${EU}/s1/1.zst` },
@@ -48,10 +43,21 @@ test("ficheiros: só os da pasta do próprio", () => {
   ]);
 });
 
+test("pedidos válidos: formato e parte que combinam", () => {
+  assert.deepEqual(pedidoExportar("json", "conta", "7"), { formato: "json", parte: "conta", pagina: 0 });
+  assert.deepEqual(pedidoExportar("csv", "voltas", "3"), { formato: "csv", parte: "voltas", pagina: 3 });
+  assert.deepEqual(pedidoExportar("links", "ficheiros", "x"), { formato: "links", parte: "ficheiros", pagina: 0 });
+  assert.equal(pedidoExportar("csv", "conta", "0"), null);
+  assert.equal(pedidoExportar("links", "voltas", "0"), null);
+  assert.equal(pedidoExportar("json", "tudo", "0"), null);
+  assert.deepEqual(pedidoExportar("json", "voltas", "-1"), { formato: "json", parte: "voltas", pagina: 0 });
+});
+
 test("erros e nome do ficheiro", () => {
   assert.equal(erroExportar("reentrar"), "reentrar");
   assert.equal(erroExportar("permission denied for function"), "falhou");
   assert.equal(erroExportar(undefined), "falhou");
-  assert.equal(nomeFicheiro("csv", new Date("2026-12-21T15:00:00Z")), "lapsmate-dados-2026-12-21.csv");
-  assert.equal(nomeFicheiro("links", new Date("2026-12-21T15:00:00Z")), "lapsmate-dados-2026-12-21.txt");
+  assert.equal(nomeFicheiro("csv", "voltas", 0, new Date("2026-12-21T15:00:00Z")), "lapsmate-2026-12-21-voltas-1.csv");
+  assert.equal(nomeFicheiro("json", "conta", 0, new Date("2026-12-21T15:00:00Z")), "lapsmate-2026-12-21-conta.json");
+  assert.equal(nomeFicheiro("links", "ficheiros", 2, new Date("2026-12-21T15:00:00Z")), "lapsmate-2026-12-21-ficheiros-3.txt");
 });

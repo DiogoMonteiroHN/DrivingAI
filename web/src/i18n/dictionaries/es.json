@@ -1215,7 +1215,7 @@
       "intro": "Descarga una copia de todo lo que guardamos sobre ti, en un formato que puedes abrir o llevar a otro servicio.",
       "entraTitulo": "Qué incluye",
       "entra": [
-        "La cuenta y el perfil: correo, nombre, apellidos, fecha de nacimiento, nombre público, idioma, dirección y datos de facturación.",
+        "La cuenta y el perfil: correo, fecha de creación de la cuenta, último acceso, si tienes verificación en dos pasos, nombre, apellidos, fecha de nacimiento, nombre público, idioma, dirección y datos de facturación.",
         "Las sesiones y las vueltas (tiempos, sectores, microsectores, trazada, reglaje y consumo), las medidas por curva y los resúmenes de las sesiones.",
         "El debrief, las transcripciones de la radio, la licencia y el historial de puntos, el progreso, los desafíos, los campeonatos, la valoración y la beta.",
         "Los reglajes que compartiste (con la media y el número de valoraciones), las valoraciones y copias que hiciste, las preferencias del ingeniero, los PC vinculados, los avisos y las peticiones de idioma.",
@@ -1226,30 +1226,34 @@
       "fora": [
         "Datos de otros pilotos: de los equipos solo va tu pertenencia y el nombre del equipo; de tus reglajes, solo los totales de las valoraciones, no quién valoró; de las invitaciones, solo cuántas se aceptaron; en los avisos, sin el nombre de quien entró en el equipo.",
         "Los códigos de seguridad usados para vincular los PC: sirven para entrar en la cuenta, no son datos sobre ti.",
-        "Las facturas y la tarjeta: están en Stripe y se ven en el portal de pagos."
+        "Las facturas y la tarjeta: están en Stripe y se ven en el portal de pagos.",
+        "Del servicio de cuentas, nada más de lo indicado arriba (ni códigos de acceso ni claves)."
       ],
       "reentrarTitulo": "Vuelve a entrar",
       "reentrar": "Por seguridad, solo puedes exportar los datos hasta 15 minutos después de entrar. Vuelve a entrar con el enlace de tu correo y regresa a esta página.",
       "reentrarBotao": "Volver a entrar",
       "descarregarTitulo": "Descargar",
-      "formatos": {
-        "json": "Todo (JSON)",
-        "csv": "Las vueltas (CSV)",
-        "links": "Enlaces a los archivos (texto)"
-      },
-      "formatosAjuda": {
-        "json": "Un archivo con todos los datos, organizados por tipo.",
-        "csv": "Una vuelta por línea, para abrir en una hoja de cálculo.",
-        "links": "Un enlace por archivo de telemetría o clip; válidos durante 15 minutos."
-      },
-      "limite": "Puedes descargar hasta 5 veces por hora.",
+      "limite": "Cada archivo descargado cuenta: hasta 60 por hora.",
       "erros": {
         "reentrar": "Entraste hace más de 15 minutos. Vuelve a entrar para exportar los datos.",
         "dois_passos": "Confirma primero la verificación en dos pasos.",
         "muitas": "Ya has descargado 5 veces en la última hora. Inténtalo más tarde.",
         "perfil": "Termina primero el registro.",
         "falhou": "No se han podido preparar los datos. Vuelve a intentarlo; si sigue fallando, escríbenos."
-      }
+      },
+      "partes": {
+        "conta": "La cuenta y el resto",
+        "voltas": "Vueltas",
+        "conversas": "Radio y debrief",
+        "ficheiros": "Enlaces a los archivos"
+      },
+      "partesAjuda": {
+        "conta": "Perfil, dirección, licencia, progreso, desafíos, equipos, suscripción y el resto, en un archivo JSON.",
+        "voltas": "200 vueltas por parte, con las medidas por curva, el reglaje y el consumo; en JSON o en CSV (una vuelta por línea, para una hoja de cálculo).",
+        "conversas": "Las transcripciones de la radio y las conversaciones del debrief, 20 sesiones por parte (JSON).",
+        "ficheiros": "Un enlace por archivo de telemetría o clip, 1000 por parte; válidos durante 15 minutos."
+      },
+      "parte": "Parte {n}"
     },
     "perfil": {
       "titulo": "Mi perfil",

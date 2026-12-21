@@ -59,8 +59,10 @@ Deno.serve(async (req) => {
       const { data, error } = await asUser.from("addresses").update({
         rua: m.rua, numero: m.numero ?? null, complemento: m.complemento ?? null,
         codigo_postal: m.codigo_postal, localidade: m.localidade, regiao: m.regiao ?? null,
-      }).eq("user_id", user!.id).select("user_id");
-      if (!error && Array.isArray(data) && data.length === 1) return { ok: true };
+      }).eq("user_id", user!.id).select("user_id, validada_em");
+      if (!error && Array.isArray(data) && data.length === 1) {
+        return { ok: true, validada: (data[0] as { validada_em?: unknown }).validada_em != null };
+      }
       if (!error) return { ok: false, erro: "sem_morada", status: 409 };
       if (error.code?.startsWith("22") || error.code === "23514") return { ok: false, erro: "campo", status: 400 };
       return { ok: false, erro: "falhou", status: 500 };
