@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { COOKIE_LINGUA, hasLocale, pickLocale } from "./i18n/config";
 import { type CookieNovo, criarCliente } from "./lib/supabase-cliente";
 import { cspPixeis, idsDoAmbiente } from "./lib/consentimento";
+import { origemMedia } from "./lib/clips";
 
 /** CSP estrita com um nonce novo em cada pedido: só correm os scripts do próprio Next.js
  *  (com o nonce) e os que eles carregam ('strict-dynamic'); nada de scripts injetados.
@@ -17,14 +18,16 @@ function csp(nonce: string): string {
   // depois de o visitante aceitar (decidido no layout).
   const px = cspPixeis(idsDoAmbiente());
   const mais = (l: string[]) => (l.length ? ` ${l.join(" ")}` : "");
+  const supabaseMedia = origemMedia(process.env.SUPABASE_URL);
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${TURNSTILE}${mais(px.script)}${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' blob: data:${mais(px.img)}`,
     "font-src 'self'",
-    // A voz do debrief toca-se a partir de um blob: (o WAV vem da própria rota do site).
-    "media-src 'self' blob:",
+    // A voz do debrief toca-se a partir de um blob: (o WAV vem da própria rota do site). Os
+    // clips (1.14) tocam-se de links assinados do Storage do Supabase (só essa origem).
+    `media-src 'self' blob:${supabaseMedia ? ` ${supabaseMedia}` : ""}`,
     `connect-src 'self'${mais(px.connect)}`,
     `frame-src ${TURNSTILE}${mais(px.frame)}`,
     "object-src 'none'",

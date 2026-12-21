@@ -1078,6 +1078,32 @@
         "fora": "Só quem está no beta pode enviar feedback.",
         "muitos": "Você já enviou 10 nas últimas 24 horas. Tente mais tarde."
       }
+    },
+    "clips": {
+      "titulo": "Meus clipes",
+      "texto": "Os clipes curtos que o app grava nos seus melhores momentos (volta recorde, melhor curva). Só você os vê.",
+      "espaco": "Espaço",
+      "usado": "Você usou {usado} de {limite}.",
+      "usadoEquipa": "A equipe usou {usado} de {limite}.",
+      "quaseCheio": "Você está quase sem espaço: baixe ou apague os clipes que não quer guardar.",
+      "cheioGratis": "Seu espaço de 1 GB está cheio: apague clipes para guardar novos, ou passe para o Pro para ter 40 GB. Nada é apagado automaticamente.",
+      "cheio": "O espaço está cheio: os clipes novos ficam no PC até você apagar alguns. Nada é apagado automaticamente.",
+      "nenhum": "Você ainda não tem clipes. Ative-os no app do LapsMate, em \"Clipes dos melhores momentos\": ficam desativados até você ativar.",
+      "erroLista": "Não foi possível mostrar seus clipes. Tente de novo.",
+      "erro": "Não foi possível fazer isso. Tente de novo.",
+      "apagado": "Clipe apagado.",
+      "semVideo": "Vídeo indisponível no momento.",
+      "descarregar": "Baixar",
+      "favorito": "Favorito",
+      "marcarFavorito": "Marcar como favorito",
+      "apagar": "Apagar",
+      "apagarEste": "Apagar o clipe {clip}",
+      "nota": "Os links para ver e baixar valem 10 minutos: se um vídeo parar de abrir, recarregue a página.",
+      "momentos": {
+        "volta-recorde": "Volta recorde",
+        "melhor-curva": "Melhor curva",
+        "desafio-semanal": "Desafio semanal"
+      }
     }
   },
   "painel": {
@@ -1139,7 +1165,8 @@
       "estilo": "Meu estilo",
       "minhaEquipa": "Gerenciar a equipe",
       "beta": "Beta fechado",
-      "betaAdmin": "Beta"
+      "betaAdmin": "Beta",
+      "clips": "Clipes"
     },
     "planos": {
       "gratis": "Plano grátis",

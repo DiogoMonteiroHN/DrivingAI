@@ -1078,6 +1078,32 @@
         "fora": "Only beta drivers can send feedback.",
         "muitos": "You've already sent 10 in the last 24 hours. Try again later."
       }
+    },
+    "clips": {
+      "titulo": "My clips",
+      "texto": "The short clips the app records at your best moments (record lap, best corner). Only you can see them.",
+      "espaco": "Storage",
+      "usado": "You've used {usado} of {limite}.",
+      "usadoEquipa": "Your team has used {usado} of {limite}.",
+      "quaseCheio": "You're almost out of space: download or delete the clips you don't want to keep.",
+      "cheioGratis": "Your 1 GB of storage is full: delete clips to save new ones, or upgrade to Pro for 40 GB. Nothing is deleted automatically.",
+      "cheio": "Your storage is full: new clips stay on your PC until you delete some. Nothing is deleted automatically.",
+      "nenhum": "You don't have any clips yet. Turn them on in the LapsMate app, under \"Best-moment clips\": they stay off until you turn them on.",
+      "erroLista": "We couldn't show your clips. Please try again.",
+      "erro": "That didn't work. Please try again.",
+      "apagado": "Clip deleted.",
+      "semVideo": "Video unavailable right now.",
+      "descarregar": "Download",
+      "favorito": "Favourite",
+      "marcarFavorito": "Mark as favourite",
+      "apagar": "Delete",
+      "apagarEste": "Delete the clip {clip}",
+      "nota": "The links to watch and download last 10 minutes: if a video stops opening, reload the page.",
+      "momentos": {
+        "volta-recorde": "Record lap",
+        "melhor-curva": "Best corner",
+        "desafio-semanal": "Weekly challenge"
+      }
     }
   },
   "painel": {
@@ -1139,7 +1165,8 @@
       "estilo": "My style",
       "minhaEquipa": "Manage team",
       "beta": "Closed beta",
-      "betaAdmin": "Beta"
+      "betaAdmin": "Beta",
+      "clips": "Clips"
     },
     "planos": {
       "gratis": "Free plan",
