@@ -183,6 +183,16 @@ Deno.serve(async (req) => {
         return data ?? [];
       },
       ia: perguntar,
+      async nomeLingua(codigo) {
+        // Só línguas abertas (beta ou ativa) do registo; o nome vai para as instruções à IA:
+        // sem caracteres de controlo e curto (escrito pelo Super Admin, já limpo ao criar).
+        const { data, error } = await admin.from("linguas").select("nome").eq("codigo", codigo)
+          .in("estado", ["beta", "ativa"]).maybeSingle();
+        bd(error);
+        const nome = (data as { nome?: unknown } | null)?.nome;
+        // deno-lint-ignore no-control-regex
+        return typeof nome === "string" && nome.trim() ? nome.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 60) : null;
+      },
       async guardar(user, session, resposta, modelo) {
         const { data, error } = await admin.rpc("guardar_sugestao_setup", {
           p_user: user,
