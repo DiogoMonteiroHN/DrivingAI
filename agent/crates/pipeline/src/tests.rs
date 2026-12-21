@@ -1822,3 +1822,97 @@ fn closed_laps_carry_fuel_used_and_tyre_wear() {
     assert!(perto(c[2].1, 1.5) && c[2].2.is_none(), "{c:?}");
     assert!(perto(c[3].1, 1.5) && perto(c[3].2, 0.5), "{c:?}");
 }
+
+#[test]
+fn cold_tyres_after_leaving_the_pits_through_the_whole_agent() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut said = Vec::new();
+    for (t, pit) in [(0u64, 1u8), (500, 0), (1_000, 0), (4_000, 0), (5_000, 0)] {
+        let Ok(Packet::LapData(mut l)) = parse(&lap_data(1, 100.0, 1_000, 0)) else {
+            panic!("voltas");
+        };
+        l.cars[0].pit_status = pit;
+        let Ok(Packet::CarTelemetry(mut c)) = parse(&telemetry(120.0, 1.0, 0.0, 3, 0.0)) else {
+            panic!("telemetria");
+        };
+        c.cars[0].tyres_inner_temperature = [50; 4];
+        for pk in [Packet::LapData(l), Packet::CarTelemetry(c)] {
+            for dec in p.on_packet(&pk, t) {
+                let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+                said.push(m.text);
+                p.set_speech_duration(t, Duration::from_millis(500));
+            }
+        }
+    }
+    assert_eq!(said, ["Pneus frios, primeira volta com cuidado."]);
+    let team = p.snapshot().team;
+    assert_eq!(team.iter().find(|l| l.id == "pneus").unwrap().text, said[0]);
+    // Silenciado pelo piloto ("não me fales dos pneus"): não se diz.
+    let mut prefs = DriverPrefs::default();
+    prefs.mute(Topic::Tyres);
+    let mut p = Pipeline::new(LiveHub::new(), prefs, 25);
+    let mut n = 0;
+    for (t, pit) in [(0u64, 1u8), (500, 0), (4_000, 0), (5_000, 0)] {
+        let Ok(Packet::LapData(mut l)) = parse(&lap_data(1, 100.0, 1_000, 0)) else {
+            panic!("voltas");
+        };
+        l.cars[0].pit_status = pit;
+        let Ok(Packet::CarTelemetry(mut c)) = parse(&telemetry(120.0, 1.0, 0.0, 3, 0.0)) else {
+            panic!("telemetria");
+        };
+        c.cars[0].tyres_inner_temperature = [50; 4];
+        for pk in [Packet::LapData(l), Packet::CarTelemetry(c)] {
+            n += p.on_packet(&pk, t).len();
+        }
+    }
+    assert_eq!(n, 0);
+}
+
+/// Pacote de danos (10) com a asa da frente esquerda a `asa` % e os pneus a `desgaste` %.
+fn damage(asa: u8, desgaste: f32) -> Vec<u8> {
+    let mut d = header(10);
+    for _ in 0..24 {
+        for _ in 0..4 {
+            d.extend(desgaste.to_le_bytes());
+        }
+        d.extend([0u8; 12]);
+        d.push(asa);
+        d.extend([0u8; 17]);
+    }
+    assert_eq!(d.len(), 1133);
+    d
+}
+
+#[test]
+fn front_wing_damage_and_worn_tyres_through_the_whole_agent() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut said = Vec::new();
+    for (t, asa, desgaste) in [
+        (0u64, 0u8, 20.0f32),
+        (1_000, 30, 20.0),
+        (2_000, 30, 20.0),
+        (10_000, 30, 65.0),
+    ] {
+        for dec in p.on_datagram(&damage(asa, desgaste), t) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+            said.push(m.text);
+            p.set_speech_duration(t, Duration::from_millis(500));
+        }
+    }
+    assert_eq!(
+        said,
+        [
+            "Dano na asa da frente.",
+            "Pneus gastos, estamos a perder aderência."
+        ]
+    );
+    let team = p.snapshot().team;
+    assert_eq!(
+        team.iter().find(|l| l.id == "sistemas").unwrap().text,
+        "Dano na asa da frente."
+    );
+    assert_eq!(
+        team.iter().find(|l| l.id == "pneus").unwrap().text,
+        "Pneus gastos, estamos a perder aderência."
+    );
+}

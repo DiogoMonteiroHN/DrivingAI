@@ -10,9 +10,11 @@
 use std::sync::Arc;
 
 use drivingai_core::{Lap, Sample};
+use drivingai_engineer::car_health::{CarHealth, HealthCall};
 use drivingai_engineer::conditions::{Aviso, Condicoes, Previsao};
 use drivingai_engineer::spotter::{CarLap, CarPose, SpotCall, Spotter};
 use drivingai_engineer::steward::{Counters, Steward, StewardCall};
+use drivingai_engineer::tyres::TyreWatch;
 use drivingai_engineer::{
     Arbiter, Condition, Decision, DriverPrefs, DrivingMode, DrivingState, LiveCoach, Message,
     Priority, PttEvent, PushToTalk, Specialist, Topic, in_corner,
@@ -23,6 +25,12 @@ use drivingai_telemetry_f1::{Event, Packet, SessionKind, buttons, parse};
 
 pub mod licenca;
 pub use licenca::{ContagemLicenca, ResumoLicenca};
+
+/// Validade dos avisos de desgaste, dano e combustível (ms).
+const HEALTH_TTL_MS: u64 = 30_000;
+
+/// Validade dos avisos dos pneus (ms): uma reta a seguir, ou já não servem.
+const TYRES_TTL_MS: u64 = 20_000;
 
 /// Validade dos avisos do diretor desportivo (ms): ditos na reta seguinte, ou nunca.
 const STEWARD_TTL_MS: u64 = 20_000;
@@ -48,6 +56,10 @@ pub struct Pipeline {
     corrida_formacao: bool,
     /// Limites de pista e penalizações do jogo (passo 3.5).
     steward: Steward,
+    /// Pneus frios à saída das boxes e quentes em pista (passo 3.5).
+    tyres: TyreWatch,
+    /// Desgaste dos pneus, dano na asa da frente e combustível (passo 3.5).
+    car_health: CarHealth,
     arbiter: Arbiter,
     prefs: DriverPrefs,
     hub: Arc<LiveHub>,
@@ -327,6 +339,8 @@ impl Pipeline {
             spot_laps: Vec::new(),
             corrida_formacao: false,
             steward: Steward::new(),
+            tyres: TyreWatch::new(),
+            car_health: CarHealth::new(),
             arbiter: Arbiter::new(),
             prefs,
             hub,
@@ -646,17 +660,62 @@ impl Pipeline {
                     .header
                     .player_index()
                     .map(|i| (c.header.session_uid, c.cars[i]));
+                if let Some(i) = c.header.player_index() {
+                    let nas_boxes = self.garagem.1 != 0 || self.garagem.0 == Some(0);
+                    let call = self.car_health.on_status(
+                        c.cars[i].fuel_in_tank,
+                        self.corrida.lap,
+                        self.corrida.total_laps,
+                        self.session_kind == SessionKind::Race,
+                        nas_boxes,
+                    );
+                    self.push_health(call.into_iter().collect(), now_ms);
+                }
             }
             Packet::CarDamage(c) => {
                 self.car_damage = c
                     .header
                     .player_index()
                     .map(|i| (c.header.session_uid, c.cars[i]));
+                if let Some(i) = c.header.player_index() {
+                    let d = &c.cars[i];
+                    let calls = self.car_health.on_damage(
+                        d.tyres_wear,
+                        d.front_left_wing_damage,
+                        d.front_right_wing_damage,
+                    );
+                    self.push_health(calls, now_ms);
+                }
             }
             Packet::CarTelemetry(t) => {
                 if let Some(i) = t.header.player_index() {
                     self.garagem.2 = t.cars[i].speed_kmh;
                     self.velocidade_lida = true;
+                    let nas_boxes = self.garagem.1 != 0 || self.garagem.0 == Some(0);
+                    // Chuva a cair, ou intermédios/pneus de chuva montados (composto visual 7 e
+                    // 8 na especificação): os limites dos pneus secos não servem.
+                    let chuva = matches!(
+                        self.coach.condition(),
+                        Condition::LightRain | Condition::HeavyRain
+                    ) || self
+                        .car_status()
+                        .is_some_and(|c| matches!(c.visual_tyre_compound, 7 | 8));
+                    if let Some(text) = self.tyres.on_telemetry(
+                        t.cars[i].tyres_inner_temperature,
+                        nas_boxes,
+                        chuva,
+                        now_ms,
+                    ) {
+                        let msg = Message::new(
+                            "pneus.temperatura",
+                            Topic::Tyres,
+                            Priority::Normal,
+                            text,
+                            now_ms,
+                            TYRES_TTL_MS,
+                        );
+                        self.arbiter.push(msg, &self.prefs);
+                    }
                     if t.cars[i].speed_kmh >= PARADO_KMH {
                         self.cut_plan_if_speaking(now_ms);
                     }
@@ -950,6 +1009,41 @@ impl Pipeline {
             self.plano_a_falar = false;
         }
         out
+    }
+
+    /// Entrega ao árbitro o desgaste, o dano e o combustível.
+    fn push_health(&mut self, calls: Vec<HealthCall>, now_ms: u64) {
+        for c in calls {
+            let msg = match c {
+                HealthCall::TyresWorn => Message::new(
+                    "pneus.desgaste",
+                    Topic::Tyres,
+                    Priority::Normal,
+                    c.text(),
+                    now_ms,
+                    HEALTH_TTL_MS,
+                ),
+                // Dano: importante e não se silencia (segurança); é dos sistemas do carro.
+                HealthCall::FrontWing => Message::new(
+                    "dano.asa",
+                    Topic::Safety,
+                    Priority::High,
+                    c.text(),
+                    now_ms,
+                    HEALTH_TTL_MS,
+                )
+                .by(Specialist::Systems),
+                HealthCall::SaveFuel => Message::new(
+                    "energia.combustivel",
+                    Topic::Fuel,
+                    Priority::Normal,
+                    c.text(),
+                    now_ms,
+                    HEALTH_TTL_MS,
+                ),
+            };
+            self.arbiter.push(msg, &self.prefs);
+        }
     }
 
     /// Entrega ao árbitro o que o spotter tem a dizer (segurança: não se silencia).
@@ -1502,6 +1596,8 @@ impl Pipeline {
         self.conditions = Condicoes::new();
         self.spotter.reset();
         self.steward.reset();
+        self.tyres.reset();
+        self.car_health.reset();
         self.spot_laps.clear();
         self.corrida_formacao = false;
         self.coach = LiveCoach::new();
@@ -1565,6 +1661,8 @@ impl Pipeline {
         self.inicio_volta = None;
         self.spotter.on_flashback();
         self.steward.reset();
+        self.tyres.on_flashback();
+        self.car_health.on_flashback();
         self.speaking_until_ms = 0;
         // Se a referência era uma volta apagada, passa para a melhor que sobra (na mesma
         // condição); sem nenhuma, fica sem referência até haver outra.
