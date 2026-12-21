@@ -10,6 +10,8 @@ export interface Deps {
   site: string | null;
   allow(id: string): Promise<boolean>;
   podeComprar(userId: string): Promise<{ estado: string; pais: string | null }>;
+  /** Tem um lugar pago na equipa de outro piloto (já tem as funções do Pro por aí). */
+  lugarPagoEquipa(userId: string): Promise<boolean>;
   cliente(userId: string): Promise<string | null>;
   ligarCliente(userId: string, cliente: string): Promise<string>;
   /** POST à API do Stripe; devolve o estado HTTP e o JSON. */
@@ -64,6 +66,9 @@ export async function handle(user: { id: string; email: string | null } | null, 
   if (pode.estado === "ja_tem") return r(409, { ok: false, erro: "ja_tem" });
   if (pode.estado === "pais") return r(403, { ok: false, erro: "pais" });
   if (pode.estado !== "ok") return r(403, { ok: false, erro: "perfil" });
+  // Quem já tem um lugar pago numa equipa não paga o Pro outra vez (o Equipa, para ter a sua
+  // própria equipa, continua possível).
+  if (plano === "pro" && await deps.lugarPagoEquipa(user.id)) return r(409, { ok: false, erro: "lugar_equipa" });
 
   let cliente = await deps.cliente(user.id);
   if (!cliente) {

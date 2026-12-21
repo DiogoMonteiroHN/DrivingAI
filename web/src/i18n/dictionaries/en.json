@@ -842,7 +842,8 @@
         "sessao": "Your session has ended. Sign in again.",
         "falhou": "We couldn't open the payment. Try again later.",
         "perfil": "To pay you need to finish signing up (profile and address).",
-        "falhouPortal": "We couldn't open subscription management. Try again later."
+        "falhouPortal": "We couldn't open subscription management. Try again later.",
+        "lugar_equipa": "You already have the Pro features through your team seat. You don't need to subscribe to Pro."
       },
       "equipaTexto": "For league or online teams: everything Pro has, for every driver on the team.",
       "equipaLugares": "3 seats: you and two more drivers, whom you invite under Manage team;",

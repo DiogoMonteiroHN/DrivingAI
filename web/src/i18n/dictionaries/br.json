@@ -842,7 +842,8 @@
         "sessao": "A sessão terminou. Entre de novo.",
         "falhou": "Não foi possível abrir o pagamento. Tente mais tarde.",
         "perfil": "Para pagar você precisa terminar o cadastro (perfil e endereço).",
-        "falhouPortal": "Não foi possível abrir o gerenciamento da assinatura. Tente mais tarde."
+        "falhouPortal": "Não foi possível abrir o gerenciamento da assinatura. Tente mais tarde.",
+        "lugar_equipa": "Você já tem as funções do Pro pela sua vaga na equipe. Não precisa assinar o Pro."
       },
       "equipaTexto": "Para equipes de liga ou online: tudo o que o Pro tem, para cada piloto da equipe.",
       "equipaLugares": "3 vagas: você e mais dois pilotos, que você convida em Gerenciar a equipe;",

@@ -842,7 +842,8 @@
         "sessao": "A sessão terminou. Entra outra vez.",
         "falhou": "Não foi possível abrir o pagamento. Tenta mais tarde.",
         "perfil": "Para pagar precisas de acabar o registo (perfil e morada).",
-        "falhouPortal": "Não foi possível abrir a gestão da subscrição. Tenta mais tarde."
+        "falhouPortal": "Não foi possível abrir a gestão da subscrição. Tenta mais tarde.",
+        "lugar_equipa": "Já tens as funções do Pro pelo teu lugar na equipa. Não precisas de assinar o Pro."
       },
       "equipaTexto": "Para equipas de liga ou online: tudo o que o Pro tem, para cada piloto da equipa.",
       "equipaLugares": "3 lugares: tu e mais dois pilotos, que convidas em Gerir a equipa;",
