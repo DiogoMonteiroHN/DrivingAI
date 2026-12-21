@@ -14,7 +14,7 @@ export const MAX_VOLTAS_ESTILO = 6;
 type VoltaE = SessaoAlvo["laps"][number] & {
   id: string; ficheiro_storage: string | null; lap_consumo?: ConsumoVolta | ConsumoVolta[] | null;
 };
-type Sessao = Omit<SessaoAlvo, "laps"> & { id: string; created_at: string; laps: VoltaE[] };
+type Sessao = Omit<SessaoAlvo, "laps"> & { id: string; created_at: string; tipo_sessao?: string; laps: VoltaE[] };
 
 export type DadosEstilo = {
   estilo: Estilo; voltasEscolhidas: number; voltasLidas: number; jogo: string | null; alvos: Alvo[]; nivel: string | null;
@@ -27,7 +27,7 @@ export async function carregarEstilo(supabase: SupabaseClient, userId: string): 
   const ler = (extra: string) =>
     supabase
       .from("sessions")
-      .select(`id, created_at, jogo, pista, carro, condicoes, laps(id, tempo_ms, valida, microsetores_ms, ficheiro_storage${extra})`)
+      .select(`id, created_at, jogo, pista, carro, condicoes, tipo_sessao, laps(id, tempo_ms, valida, microsetores_ms, ficheiro_storage${extra})`)
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(MAX_SESSOES_ESTILO);
@@ -38,7 +38,10 @@ export async function carregarEstilo(supabase: SupabaseClient, userId: string): 
   let { data, error } = primeira;
   // Sem a tabela do consumo (ou sem acesso): o resto do estilo continua, os pneus não.
   const comConsumo = !error;
-  if (error) ({ data, error } = await ler(""));
+  if (error) {
+    console.error("estilo: consumo das voltas não lido", error.message);
+    ({ data, error } = await ler(""));
+  }
   if (error || !data) return null;
   const sessoes = data as unknown as Sessao[];
   // Sem licença lida: null (o alvo usa a parte do primeiro nível, mas a página não diz um nível).
@@ -77,7 +80,7 @@ export async function carregarEstilo(supabase: SupabaseClient, userId: string): 
   if (escolhidas.length > 0 && voltasLidas === 0) console.error("estilo: não foi possível ler nenhuma volta");
   const pneus = comConsumo
     ? pneusEstilo(sessoes.map((s) => ({
-      created_at: s.created_at, jogo: s.jogo, pista: s.pista,
+      created_at: s.created_at, jogo: s.jogo, pista: s.pista, tipo_sessao: s.tipo_sessao,
       laps: s.laps.flatMap((l) => {
         const c = Array.isArray(l.lap_consumo) ? l.lap_consumo[0] : l.lap_consumo;
         return c ? [c] : [];

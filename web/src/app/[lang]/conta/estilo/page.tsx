@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { hasLocale, SEP_DECIMAL } from "@/i18n/config";
+import { FUSO, hasLocale, HTML_LANG, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
 import { carregarEstilo, type DadosEstilo, MAX_VOLTAS_ESTILO } from "@/lib/estilo-dados";
@@ -43,9 +43,14 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
       numero: e.consistencia.desvioMs === null ? null : troca(t.consistenciaNum, { n: e.consistencia.voltas }), n: e.consistencia.voltas },
   ] : [];
   const compostos = (d.conta.estilo as unknown as { compostos: Record<string, string> }).compostos;
-  const dec = (x: number) => x.toFixed(1).replace(".", sep);
-  const comAntes = (agora: number | null, antes: number | null, un: string) =>
-    agora === null ? "—" : antes === null ? `${dec(agora)} ${un}` : troca(t.pneusAntes, { v: `${dec(agora)} ${un}`, a: `${dec(antes)} ${un}` });
+  // Combustível com 2 casas (as diferenças típicas são de centésimas), desgaste com 1.
+  const dec = (x: number, casas: number) => x.toFixed(casas).replace(".", sep);
+  const comAntes = (agora: number | null, antes: number | null, un: string, casas: number) =>
+    agora === null ? "—" : antes === null ? `${dec(agora, casas)} ${un}`
+      : troca(t.pneusAntes, { v: `${dec(agora, casas)} ${un}`, a: `${dec(antes, casas)} ${un}` });
+  const fmtDia = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "medium", timeZone: FUSO[lang] });
+  // Só os compostos com nome (F1 25); um código desconhecido do jogo não diz nada ao piloto.
+  const linhasPneus = (dados?.pneus ?? []).filter((p) => compostos[String(p.composto)]);
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
       <h1 className="font-titulo text-4xl font-bold">{t.titulo}</h1>
@@ -64,8 +69,7 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
                 <li key={x.titulo} className="grid gap-1 border-b border-linha py-3 sm:grid-cols-[14rem_1fr] sm:gap-4">
                   <span className="font-semibold">{x.titulo}</span>
                   <span>
-                    {x.n === -1 ? <span className="text-texto-3">{t.emPreparacao}</span>
-                      : x.valor ? <>{x.valor}{x.numero && <span className="text-texto-3"> · {x.numero}</span>}</>
+                    {x.valor ? <>{x.valor}{x.numero && <span className="text-texto-3"> · {x.numero}</span>}</>
                       : <span className="text-texto-3">{t.poucasMedidas}</span>}
                   </span>
                 </li>
@@ -75,7 +79,7 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
           </Cartao>
           <Cartao titulo={t.pneus} idTitulo="estilo-pneus">
             {dados.pneus === null ? <p role="alert">{t.pneusErro}</p>
-              : dados.pneus.length === 0 ? <p className="text-texto-2">{t.emPreparacao}</p> : (
+              : linhasPneus.length === 0 ? <p className="text-texto-2">{t.emPreparacao}</p> : (
                 <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="estilo-pneus">
                   <table className="w-full text-left tabular-nums">
                     <caption className="sr-only">{t.pneus}</caption>
@@ -87,13 +91,16 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
                       </tr>
                     </thead>
                     <tbody>
-                      {dados.pneus.map((p) => (
+                      {linhasPneus.map((p) => (
                         <tr key={`${p.jogo}|${p.pista}|${p.composto}`} className="border-b border-linha">
                           <th scope="row" className="p-2 font-normal">
-                            {[rotuloPista(p.pista, d.conta.sessoes.pistaId, lang, p.jogo), compostos[String(p.composto)] ?? troca(t.compostoOutro, { n: p.composto })].join(" · ")}
+                            {[rotuloPista(p.pista, d.conta.sessoes.pistaId, lang, p.jogo), compostos[String(p.composto)]].join(" · ")}
+                            <span className="block text-sm text-texto-3">
+                              {troca(t.pneusSessao, { n: p.voltas, data: fmtDia.format(new Date(p.quando)) })}
+                            </span>
                           </th>
-                          <td className="p-2 text-right">{comAntes(p.desgaste, p.desgasteAntes, "%")}</td>
-                          <td className="p-2 text-right">{comAntes(p.combustivel, p.combustivelAntes, "kg")}</td>
+                          <td className="p-2 text-right">{comAntes(p.desgaste, p.desgasteAntes, "%", 1)}</td>
+                          <td className="p-2 text-right">{comAntes(p.combustivel, p.combustivelAntes, "kg", 2)}</td>
                         </tr>
                       ))}
                     </tbody>

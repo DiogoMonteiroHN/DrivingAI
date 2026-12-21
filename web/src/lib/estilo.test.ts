@@ -151,3 +151,19 @@ test("pneus e combustível: valores estranhos e composto desconhecido não conta
   assert.equal(l[0].desgaste, null);
   assert.equal(l[0].combustivelAntes, null);
 });
+
+test("pneus e combustível: uma sessão curta não esconde as anteriores; zeros e contrarrelógio não contam", () => {
+  const vc = (kg: number | null, pct: number | null) => ({ combustivel_kg: kg, desgaste_pct: pct, composto: 17 });
+  const s = (created_at: string, laps: ReturnType<typeof vc>[], tipo_sessao = "treino") =>
+    ({ created_at, jogo: "f1-25", pista: "pista:10", tipo_sessao, laps });
+  const dez = Array.from({ length: 10 }, () => vc(1.6, 2.0));
+  // 20/12 com 2 voltas; 18/12 com 10: a "última" é a de 18/12.
+  const l = pneusEstilo([s("2026-12-20T10:00:00Z", [vc(1.5, 1.5), vc(1.5, 1.5)]), s("2026-12-18T10:00:00Z", dez)]);
+  assert.equal(l.length, 1);
+  assert.equal(l[0].quando, "2026-12-18T10:00:00Z");
+  assert.equal(l[0].voltas, 10);
+  assert.equal(l[0].desgasteAntes, null);
+  // Zeros (desgaste desligado, depósito parado) e contrarrelógio: nada.
+  assert.deepEqual(pneusEstilo([s("2026-12-20T10:00:00Z", [vc(0, 0), vc(0, 0), vc(0, 0)])]), []);
+  assert.deepEqual(pneusEstilo([s("2026-12-20T10:00:00Z", dez, "contra-relogio")]), []);
+});
