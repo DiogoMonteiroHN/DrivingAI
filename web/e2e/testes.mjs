@@ -1,0 +1,564 @@
+// Testes ponta a ponta do site (Playwright + Chromium), contra o ambiente local montado por
+// scripts/e2e.sh. Contas de teste criadas na hora (e-mails @e2e.lapsmate.test, apanhados
+// pelo Mailpit); sessões e voltas SINTÉTICAS (carro "E2E sintético", condicoes.sintetico).
+// Nunca correr contra produção: recusa-se se o Supabase não for localhost.
+//
+// Resultado: capturas a 2x em $E2E_RESULTADOS e relatorio.html com cada passo.
+
+import { createRequire } from "node:module";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { createHmac } from "node:crypto";
+import path from "node:path";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+
+const SITE = process.env.E2E_SITE;
+const SB = process.env.E2E_SUPABASE;
+const MAIL = process.env.E2E_MAILPIT;
+const ANON = process.env.E2E_ANON_KEY;
+const RES = process.env.E2E_RESULTADOS;
+const CODIGO_ADMIN = process.env.E2E_PRIMEIRO_ADMIN_CODIGO;
+for (const [k, v] of Object.entries({ SITE, SB, MAIL, ANON, RES })) {
+  if (!v) throw new Error(`falta E2E_${k}`);
+}
+for (const u of [SITE, SB, MAIL]) {
+  if (!["localhost", "127.0.0.1"].includes(new URL(u).hostname)) throw new Error(`só local: ${u}`);
+}
+mkdirSync(RES, { recursive: true });
+
+// ---------------------------------------------------------------------------------------
+// Mini-executor: cada passo regista ok/falhou, a duração e as capturas. Um passo que falha
+// não pára os outros; os que dependem dele saltam.
+// ---------------------------------------------------------------------------------------
+const passos = [];
+let atual = null;
+const falhados = new Set();
+
+async function passo(id, titulo, fn, { depende = [] } = {}) {
+  const p = { id, titulo, estado: "ok", erro: "", capturas: [], notas: [], ms: 0 };
+  passos.push(p);
+  const falta = depende.filter((d) => falhados.has(d));
+  if (falta.length) {
+    p.estado = "saltado";
+    p.erro = `depende de: ${falta.join(", ")}`;
+    falhados.add(id);
+    console.log(`- ${id}: saltado (${p.erro})`);
+    return;
+  }
+  atual = p;
+  const t0 = Date.now();
+  try {
+    await fn(p);
+  } catch (e) {
+    p.estado = "falhou";
+    p.erro = semToken(String(e?.stack ?? e).split("\n").slice(0, 6).join("\n"));
+    falhados.add(id);
+  }
+  p.ms = Date.now() - t0;
+  atual = null;
+  console.log(`${p.estado === "ok" ? "✔" : "✘"} ${id}: ${titulo}${p.erro ? `\n    ${p.erro.split("\n")[0]}` : ""}`);
+}
+
+function nota(t) {
+  atual?.notas.push(t);
+}
+
+function verifica(cond, msg) {
+  if (!cond) throw new Error(msg);
+}
+
+/** O token do link do e-mail nunca fica no relatório nem no resultado.json. */
+const semToken = (t) => String(t).replace(/token_hash=[^&\s"']+/g, "token_hash=…");
+
+let nCaptura = 0;
+async function captura(page, nome) {
+  nCaptura += 1;
+  const f = `${String(nCaptura).padStart(3, "0")}-${nome}.png`;
+  await page.screenshot({ path: path.join(RES, f), fullPage: true });
+  atual?.capturas.push({ f, nome, url: semToken(page.url().replace(SITE, "")) });
+}
+
+/** Abre e confere que não é uma página de erro (500 ou "não encontrado"). */
+async function abrir(page, caminho, { estado = 200 } = {}) {
+  const r = await page.goto(`${SITE}${caminho}`, { waitUntil: "networkidle" });
+  verifica(r, `sem resposta: ${caminho}`);
+  verifica(r.status() === estado, `${caminho}: HTTP ${r.status()} (esperado ${estado})`);
+  return r;
+}
+
+// Erros no browser (consola e pedidos falhados) ficam no relatório do passo.
+function vigiar(page) {
+  page.on("pageerror", (e) => nota(`erro JS: ${e.message.slice(0, 200)}`));
+  page.on("console", (m) => {
+    if (m.type() === "error") nota(semToken(`consola: ${m.text().slice(0, 200)}`));
+  });
+}
+
+// ---------------------------------------------------------------------------------------
+// E-mail (Mailpit) e contas
+// ---------------------------------------------------------------------------------------
+async function linkDoEmail(email, depoisDe = 0) {
+  for (let i = 0; i < 60; i++) {
+    const r = await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`);
+    const j = await r.json();
+    const m = (j.messages ?? []).find((x) => Date.parse(x.Created) > depoisDe);
+    if (m) {
+      const msg = await (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json();
+      const href = /href="([^"]+)"/.exec(msg.HTML ?? "")?.[1];
+      verifica(href, "e-mail sem link");
+      return href.replaceAll("&amp;", "&");
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`nenhum e-mail para ${email}`);
+}
+
+/** Pede o link (em /entrar ou /registo), abre-o e carrega em Continuar. */
+async function entrarComLink(page, lang, email, onde = "entrar", nomeCaptura = null) {
+  const antes = Date.now() - 1000;
+  await abrir(page, `/${lang}/${onde}`);
+  await page.fill("input[name=email]", email);
+  await page.click("button[type=submit]");
+  await page.waitForSelector("[role=status], .text-verde, p:has-text('@')", { timeout: 10_000 }).catch(() => {});
+  if (nomeCaptura) await captura(page, `${nomeCaptura}-link-enviado`);
+  const link = await linkDoEmail(email, antes);
+  verifica(link.startsWith(`${SITE}/${lang}/auth/confirmar`), `link inesperado: ${link.slice(0, 80)}`);
+  await page.goto(link, { waitUntil: "networkidle" });
+  if (nomeCaptura) await captura(page, `${nomeCaptura}-continuar`);
+  await Promise.all([page.waitForURL((u) => !u.pathname.includes("/auth/confirmar")), page.click("button[type=submit]")]);
+  await page.waitForLoadState("networkidle");
+  verifica(!page.url().includes("erro=link"), `o link foi recusado: ${page.url()}`);
+}
+
+/** O token da sessão (como o da app) a partir dos cookies do Supabase. */
+async function tokenDaSessao(context) {
+  const cookies = (await context.cookies()).filter((c) => c.name.startsWith("sb-") && c.name.includes("auth-token"));
+  cookies.sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
+  let v = cookies.map((c) => c.value).join("");
+  if (v.startsWith("base64-")) v = Buffer.from(v.slice(7), "base64url").toString("utf8");
+  const j = JSON.parse(decodeURIComponent(v));
+  verifica(j.access_token, "sessão sem access_token");
+  return { token: j.access_token, user: j.user };
+}
+
+async function rest(token, metodo, caminho, corpo, extra = {}) {
+  const r = await fetch(`${SB}/rest/v1/${caminho}`, {
+    method: metodo,
+    headers: {
+      apikey: ANON,
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+      ...extra,
+    },
+    body: corpo === undefined ? undefined : JSON.stringify(corpo),
+  });
+  const texto = await r.text();
+  verifica(r.ok, `${metodo} ${caminho}: HTTP ${r.status} ${texto.slice(0, 300)}`);
+  return texto ? JSON.parse(texto) : null;
+}
+
+// TOTP (RFC 6238, SHA-1, 30 s, 6 algarismos), para o 2FA do Super Admin.
+function totp(segredoBase32, desvio = 0) {
+  const alfa = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const c of segredoBase32.replace(/=+$/, "").toUpperCase()) bits += alfa.indexOf(c).toString(2).padStart(5, "0");
+  const chave = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const contador = Buffer.alloc(8);
+  contador.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + desvio));
+  const h = createHmac("sha1", chave).update(contador).digest();
+  const o = h[h.length - 1] & 0xf;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+// ---------------------------------------------------------------------------------------
+// Dados de teste
+// ---------------------------------------------------------------------------------------
+const corrida = Date.now().toString(36);
+const PILOTO_A = { email: `piloto-a-${corrida}@e2e.lapsmate.test`, nome_publico: `e2e_a_${corrida}`.slice(0, 24) };
+const PILOTO_B = { email: `piloto-b-${corrida}@e2e.lapsmate.test`, nome_publico: `e2e_b_${corrida}`.slice(0, 24) };
+
+async function preencherRegisto(page, p, pais = "PT") {
+  await page.fill("input[name=nome]", "Teste");
+  await page.fill("input[name=apelido]", "Sintético");
+  await page.fill("input[name=data_nascimento]", "1990-05-17");
+  await page.fill("input[name=nome_publico]", p.nome_publico);
+  await page.selectOption("select[name=pais]", pais);
+  await page.fill("input[name=rua]", "Rua de Teste");
+  await page.fill("input[name=numero]", "1");
+  await page.fill("input[name=codigo_postal]", pais === "PT" ? "1000-001" : "28001");
+  await page.fill("input[name=localidade]", pais === "PT" ? "Lisboa" : "Madrid");
+  const regiao = page.locator("input[name=regiao]");
+  if (await regiao.count()) await regiao.fill(pais === "PT" ? "Lisboa" : "Madrid");
+  await page.check("input[name=aceito]");
+}
+
+// =======================================================================================
+const browser = await chromium.launch();
+const novoContexto = () =>
+  browser.newContext({ ignoreHTTPSErrors: true, deviceScaleFactor: 2, viewport: { width: 1280, height: 800 }, locale: "pt-PT" });
+
+const ctxA = await novoContexto();
+const pa = await ctxA.newPage();
+vigiar(pa);
+
+await passo("registo", "Criar conta (piloto A, pt): link por e-mail, perfil e morada", async () => {
+  await entrarComLink(pa, "pt", PILOTO_A.email, "registo", "registo");
+  verifica(pa.url().includes("/pt/registo"), `depois do link: ${pa.url()}`);
+  await captura(pa, "registo-perfil-vazio");
+  await preencherRegisto(pa, PILOTO_A);
+  await captura(pa, "registo-perfil-preenchido");
+  await Promise.all([pa.waitForURL(/\/conta\//, { timeout: 30_000 }), pa.click("form button[type=submit]")]);
+  await pa.waitForLoadState("networkidle");
+  await captura(pa, "registo-feito");
+});
+
+
+await passo("hub", "Painel (Hub) e perfil", async () => {
+  await abrir(pa, "/pt/conta");
+  await captura(pa, "hub");
+  await abrir(pa, "/pt/conta/perfil");
+  await captura(pa, "perfil");
+  // Mudar o apelido e guardar (a base de dados confere e grava).
+  const f = pa.locator("form:has(input[name=apelido])");
+  await f.locator("input[name=apelido]").fill("Sintético Dois");
+  await Promise.all([pa.waitForURL(/ok=perfil/), f.locator("button[type=submit]").click()]);
+  await captura(pa, "perfil-guardado");
+  verifica(await f.locator("input[name=apelido]").inputValue() === "Sintético Dois", "o apelido não ficou guardado");
+}, { depende: ["registo"] });
+
+await passo("entrar", "Sair e voltar a entrar com o link (piloto A)", async () => {
+  await ctxA.clearCookies();
+  await abrir(pa, "/pt/conta");
+  verifica(pa.url().includes("/entrar"), `sem sessão devia ir para /entrar: ${pa.url()}`);
+  await entrarComLink(pa, "pt", PILOTO_A.email, "entrar", "entrar");
+  await abrir(pa, "/pt/conta");
+  verifica(!pa.url().includes("/entrar"), "depois de entrar ainda pede para entrar");
+  await captura(pa, "entrar-hub");
+}, { depende: ["registo"] });
+
+// Sessões sintéticas, enviadas como a app as envia (REST do Supabase com o token do piloto).
+const SETUP = {
+  asa_frente: 25, asa_tras: 22, diferencial_acelerar: 60, diferencial_sem_acelerar: 50,
+  camber_frente: -3.2, camber_tras: -1.7, convergencia_frente: 0.05, convergencia_tras: 0.2,
+  suspensao_frente: 21, suspensao_tras: 9, barra_frente: 12, barra_tras: 8, altura_frente: 22, altura_tras: 60,
+  pressao_travoes: 100, reparticao_travoes: 56, travao_motor: 60,
+  // As pressões como a app as envia (pneus_psi por roda).
+  pneus_psi: { fe: 23.5, fd: 23.5, te: 21.5, td: 21.5 },
+  lastro: 6, combustivel: 10,
+};
+
+/** Uma sessão sintética com voltas e curvas, enviada como a app (token do piloto). */
+async function criarSessao(token, tempos, comSetup = false) {
+  const [s] = await rest(token, "POST", "sessions", {
+    jogo: "f1-25", ano_regras: 2025, pista: "pista:11", carro: "E2E sintético", tipo_sessao: "treino",
+    condicoes: { sintetico: true, origem: "testes-e2e" },
+  });
+  const voltas = await rest(token, "POST", "laps", tempos.map((t, i) => ({
+    session_id: s.id, numero: i + 1, tempo_ms: t, s1_ms: Math.round(t * 0.31), s2_ms: Math.round(t * 0.36),
+    s3_ms: t - Math.round(t * 0.31) - Math.round(t * 0.36), valida: i !== 4,
+    // PostgREST pede as mesmas chaves em todas as linhas: setup só na volta 3.
+    setup: comSetup && i === 2 ? SETUP : null,
+  })));
+  const curvas = [];
+  for (const v of voltas) {
+    for (let c = 1; c <= 11; c++) {
+      curvas.push({ lap_id: v.id, curva: c, travagem_m: 80 + c * 3 + (v.numero % 3), vmin_kmh: 90 + c * 7, aceleracao_m: 40 + c, delta_ms: (v.numero - 3) * 15 });
+    }
+  }
+  await rest(token, "POST", "corner_metrics", curvas, { Prefer: "return=minimal" });
+  return s.id;
+}
+let sessaoA = null;
+await passo("sessao", "Sessão com voltas (dados SINTÉTICOS) e páginas da sessão", async () => {
+  const { token } = await tokenDaSessao(ctxA);
+  const s = { id: await criarSessao(token, [84_512, 83_207, 82_455, 82_901, 85_330, 82_610], true) };
+  sessaoA = s.id;
+  nota(`sessão ${s.id}: 6 voltas sintéticas (1 inválida), 11 curvas por volta, setup na volta 3`);
+  await abrir(pa, "/pt/conta/sessoes");
+  await captura(pa, "sessoes-lista");
+  verifica(await pa.locator(`a[href*="${s.id}"]`).count() > 0, "a sessão não aparece na lista");
+  await abrir(pa, `/pt/conta/sessoes/${s.id}`);
+  await captura(pa, "sessao-detalhe");
+  verifica(await pa.getByText("1:22,455").count() > 0, "a melhor volta (1:22,455) não aparece");
+  verifica(await pa.getByText("1:22,455").count() > 0 && (await pa.locator("main").innerText()).includes("Inválida"),
+    "a volta 5 (inválida) não aparece marcada");
+  await abrir(pa, "/pt/conta/progresso");
+  await captura(pa, "progresso");
+}, { depende: ["registo"] });
+
+let setupId = null;
+await passo("partilhar", "Biblioteca: partilhar o setup da volta", async () => {
+  await abrir(pa, `/pt/conta/sessoes/${sessaoA}#partilhar`);
+  const f = pa.locator("#partilhar form");
+  await f.locator("select[name=condicao]").selectOption("seco");
+  const tipo = f.locator("select[name=tipo]");
+  if (await tipo.count()) await tipo.selectOption("qualificacao");
+  const temp = f.locator("input[name=temperatura]");
+  if (await temp.count()) await temp.fill("32");
+  await captura(pa, "partilhar-formulario");
+  await Promise.all([pa.waitForURL(/\/biblioteca\/[0-9a-f-]{36}/, { timeout: 20_000 }), f.locator("button[type=submit]").click()]);
+  setupId = /biblioteca\/([0-9a-f-]{36})/.exec(pa.url())[1];
+  await pa.waitForLoadState("networkidle");
+  await captura(pa, "biblioteca-partilhado");
+}, { depende: ["sessao"] });
+
+const ctxB = await novoContexto();
+await ctxB.grantPermissions(["clipboard-read", "clipboard-write"], { origin: SITE });
+const pb = await ctxB.newPage();
+vigiar(pb);
+await passo("registo-b", "Criar conta (piloto B)", async () => {
+  await entrarComLink(pb, "pt", PILOTO_B.email, "registo");
+  await preencherRegisto(pb, PILOTO_B);
+  await Promise.all([pb.waitForURL(/\/conta\//, { timeout: 30_000 }), pb.click("form button[type=submit]")]);
+});
+
+/** A lista da biblioteca com estes filtros mostra (ou não) o setup? Recusa a página de erro. */
+async function bibliotecaMostra(page, query, deveMostrar) {
+  await abrir(page, `/pt/biblioteca${query}`);
+  verifica(await page.locator("main [role=alert]").count() === 0, `/biblioteca${query}: a lista deu erro`);
+  const tem = await page.locator(`a[href*="${setupId}"]`).count() > 0;
+  verifica(tem === deveMostrar, `/biblioteca${query}: o setup ${deveMostrar ? "não aparece" : "aparece e não devia"}`);
+  if (!deveMostrar) verifica(await page.getByText("Ainda não há setups com estes filtros.").count() > 0, `/biblioteca${query}: falta o aviso de lista vazia`);
+}
+
+await passo("biblioteca", "Biblioteca: filtros, copiar e avaliar (piloto B)", async () => {
+  await abrir(pb, "/pt/biblioteca");
+  await captura(pb, "biblioteca-lista");
+  verifica(await pb.locator(`a[href*="${setupId}"]`).count() > 0, "o setup partilhado não aparece na lista");
+  await bibliotecaMostra(pb, "?pista=11&condicao=seco&tipo=qualificacao&ordem=tempo", true);
+  await captura(pb, "biblioteca-filtro-certo");
+  // Cada filtro, sozinho, esconde o setup quando não bate (assim sabe-se que é aplicado).
+  await bibliotecaMostra(pb, "?condicao=chuva-forte", false);
+  await captura(pb, "biblioteca-filtro-vazio");
+  await bibliotecaMostra(pb, "?pista=5", false);
+  await bibliotecaMostra(pb, "?tipo=corrida", false);
+  await bibliotecaMostra(pb, "?tmin=40&tmax=50", false);
+  await bibliotecaMostra(pb, "?tmin=30&tmax=35", true);
+  await abrir(pb, "/pt/biblioteca?nivel=meu");
+  // Sem licença o filtro "do meu nível" não se aplica e a página diz porquê (a lista fica).
+  verifica(await pb.locator(`a[href*="${setupId}"]`).count() > 0, "sem licença, o filtro do meu nível escondeu a lista");
+  await captura(pb, "biblioteca-meu-nivel");
+  await abrir(pb, `/pt/biblioteca/${setupId}`);
+  await captura(pb, "biblioteca-setup");
+  const copiar = pb.locator("form:has(input[name=id]) button[type=submit]").first();
+  await copiar.click();
+  await pb.getByText("Copiado.").first().waitFor({ timeout: 10_000 });
+  const copiado = await pb.evaluate(() => navigator.clipboard.readText());
+  verifica(copiado.includes("22") && copiado.length > 50, "o texto do setup não foi para a área de transferência");
+  await captura(pb, "biblioteca-copiado");
+  await abrir(pb, `/pt/biblioteca/${setupId}`);
+  const av = pb.locator("form:has(input[name=nota])");
+  verifica(await av.count() > 0, "depois de copiar não aparece o formulário de avaliar");
+  await av.locator("input[name=nota][value='4']").check();
+  await Promise.all([pb.waitForURL(/avaliado=1/), av.locator("button[type=submit]").first().click()]);
+  await captura(pb, "biblioteca-avaliado");
+}, { depende: ["partilhar", "registo-b"] });
+
+await passo("biblioteca-autor", "Biblioteca: o autor não pode avaliar o próprio setup", async () => {
+  await abrir(pa, `/pt/biblioteca/${setupId}`);
+  await captura(pa, "biblioteca-vista-do-autor");
+  verifica(await pa.getByText("Este setup é teu").count() > 0, "a página não reconhece o autor");
+  verifica(await pa.locator("form:has(input[name=nota])").count() === 0, "o autor vê o formulário para avaliar o próprio setup");
+  // Mesmo depois de copiar o próprio setup, continua sem poder avaliá-lo.
+  await pa.locator("form:has(input[name=id]) button[type=submit]").first().click();
+  await pa.waitForTimeout(1000);
+  await abrir(pa, `/pt/biblioteca/${setupId}`);
+  verifica(await pa.locator("form:has(input[name=nota])").count() === 0, "depois de copiar, o autor pode avaliar o próprio setup");
+}, { depende: ["partilhar"] });
+
+await passo("plano", "O meu plano (sem Stripe: em preparação)", async () => {
+  await abrir(pa, "/pt/conta/plano");
+  await captura(pa, "plano");
+  const texto = await pa.locator("main").innerText();
+  verifica(/em preparação/i.test(texto), "não diz que os pagamentos estão em preparação");
+}, { depende: ["registo"] });
+
+const SR = process.env.E2E_SERVICE_ROLE_KEY;
+await passo("equipa", "Equipa: sem plano, com plano Equipa (simulado na base de dados), convite e entrada do piloto B", async () => {
+  await abrir(pa, "/pt/conta/minha-equipa");
+  await captura(pa, "minha-equipa-sem-plano");
+  verifica(SR, "falta E2E_SERVICE_ROLE_KEY");
+  // Plano Equipa simulado (só nos testes): o que o webhook do Stripe escreveria.
+  const { user } = await tokenDaSessao(ctxA);
+  await rest(SR, "POST", "subscriptions", {
+    user_id: user.id, fornecedor: "stripe", estado: "ativa", plano: "equipa", periodo: "mensal", lugares: 3,
+    renova_em: new Date(Date.now() + 30 * 864e5).toISOString(),
+  }, { Prefer: "return=minimal" });
+  nota("plano Equipa escrito diretamente na tabela subscriptions (sem Stripe)");
+  await abrir(pa, "/pt/conta/minha-equipa");
+  await captura(pa, "minha-equipa-com-plano");
+  const criar = pa.locator("form:has(input[name=nome])").first();
+  await criar.locator("input[name=nome]").fill("Equipa E2E");
+  await Promise.all([pa.waitForURL(/ok=criada/), criar.locator("button[type=submit]").click()]);
+  await captura(pa, "minha-equipa-criada");
+  const conv = pa.locator("#convites form button[type=submit], form:has-text('convite') button[type=submit]").first();
+  await Promise.all([pa.waitForURL(/ok=convite/), conv.click()]);
+  await captura(pa, "minha-equipa-convite");
+  const href = await pa.locator("input[value*='/equipa/']").first().inputValue();
+  const codigo = /\/equipa\/([0-9a-f]{12})$/.exec(href)?.[1];
+  verifica(codigo, `código do convite não encontrado (${href})`);
+  await abrir(pb, `/pt/equipa/${codigo}`);
+  await captura(pb, "equipa-convite-recebido");
+  await Promise.all([pb.waitForLoadState("networkidle"), pb.locator("form button[type=submit]").first().click()]);
+  await pb.waitForTimeout(1000);
+  await captura(pb, "equipa-entrou");
+  // Só contam as sessões depois de entrar na equipa: uma sessão sintética nova de cada um.
+  await criarSessao((await tokenDaSessao(ctxA)).token, [82_300, 82_150, 82_480, 82_900, 84_000, 82_200]);
+  await criarSessao((await tokenDaSessao(ctxB)).token, [83_100, 82_950, 83_400, 83_000, 85_000, 82_990]);
+  nota("uma sessão sintética nova do piloto A e outra do B, depois de B entrar");
+  await abrir(pa, "/pt/conta/equipa");
+  await captura(pa, "equipa-painel");
+  const painel = await pa.locator("main").innerText();
+  verifica(painel.includes(PILOTO_A.nome_publico) && painel.includes(PILOTO_B.nome_publico), "a comparação da equipa não mostra os dois pilotos");
+  verifica(painel.includes("1:22,150"), "a melhor volta do piloto A (1:22,150) não aparece na equipa");
+  await abrir(pa, "/pt/conta/minha-equipa");
+  verifica((await pa.locator("main").innerText()).includes(PILOTO_B.nome_publico), "o piloto B não aparece na equipa");
+  await captura(pa, "minha-equipa-com-b");
+}, { depende: ["registo", "registo-b"] });
+
+await passo("pcs", "Os meus PCs", async () => {
+  await abrir(pa, "/pt/conta/pcs");
+  await captura(pa, "pcs");
+  await abrir(pa, "/pt/ligar");
+  await captura(pa, "ligar-app");
+}, { depende: ["registo"] });
+
+await passo("exportar", "Exportar os meus dados (JSON e CSV)", async () => {
+  await abrir(pa, "/pt/conta/exportar");
+  await captura(pa, "exportar");
+  const botoes = pa.locator("form[action$='/conta/exportar/ficheiro'] button[type=submit]");
+  verifica(await botoes.count() > 0, "sem botões de exportar");
+  const [d] = await Promise.all([pa.waitForEvent("download"), botoes.first().click()]);
+  const f = path.join(RES, `exportar-${d.suggestedFilename()}`);
+  await d.saveAs(f);
+  const txt = (await import("node:fs")).readFileSync(f, "utf8");
+  verifica(txt.includes(PILOTO_A.email) && txt.includes(PILOTO_A.nome_publico), "o ficheiro exportado não tem os dados do piloto A");
+  verifica(!txt.includes(PILOTO_B.email), "o ficheiro exportado do piloto A tem o e-mail do piloto B");
+  nota(`descarregado: ${d.suggestedFilename()} (${txt.length} bytes)`);
+  // As voltas em CSV: as 6 voltas sintéticas da sessão.
+  const csv = pa.locator("form[action$='/conta/exportar/ficheiro']:has(input[name=formato][value=csv]) button[type=submit]").first();
+  const [d2] = await Promise.all([pa.waitForEvent("download"), csv.click()]);
+  const f2 = path.join(RES, `exportar-${d2.suggestedFilename()}`);
+  await d2.saveAs(f2);
+  const linhas = (await import("node:fs")).readFileSync(f2, "utf8").trim().split("\n");
+  // O piloto A tem 12 voltas (2 sessões sintéticas); as 6 do piloto B não podem aparecer.
+  verifica(linhas.length === 13, `o CSV das voltas tem ${linhas.length} linhas (esperado cabeçalho + 12 voltas do piloto A)`);
+  verifica(!linhas.some((l) => l.includes("83100") || l.includes("1:23,100")), "o CSV tem voltas do piloto B");
+  nota(`descarregado: ${d2.suggestedFilename()} (${linhas.length} linhas)`);
+}, { depende: ["registo"] });
+
+await passo("legais", "Páginas públicas e legais nas 4 línguas", async () => {
+  const ctx = await novoContexto();
+  const p = await ctx.newPage();
+  vigiar(p);
+  for (const l of ["pt", "br", "es", "en"]) {
+    for (const pg of ["", "/termos", "/privacidade", "/cookies"]) {
+      await abrir(p, `/${l}${pg}`);
+      const h1 = await p.locator("h1").first().innerText().catch(() => "");
+      verifica(h1.trim().length > 0, `/${l}${pg}: sem título`);
+      const html = await p.content();
+      verifica(!/undefined|\[object Object\]|\{\{|\bTODO\b/.test(await p.locator("body").innerText()), `/${l}${pg}: texto por preencher`);
+      verifica(html.includes(`lang="${{ pt: "pt-PT", br: "pt-BR", es: "es-ES", en: "en-GB" }[l]}"`), `/${l}${pg}: lang do HTML errado`);
+      await captura(p, `legal-${l}${pg.replace("/", "-") || "-inicio"}`);
+    }
+  }
+  await ctx.close();
+});
+
+await passo("admin", "Super Admin: 2FA (TOTP), código de arranque e páginas do Super Admin", async () => {
+  verifica(CODIGO_ADMIN, "falta E2E_PRIMEIRO_ADMIN_CODIGO");
+  await abrir(pa, "/pt/admin/primeiro");
+  await captura(pa, "admin-primeiro");
+  await pa.getByRole("button", { name: "Ativar o 2FA" }).click();
+  const segredo = (await pa.locator("code").first().innerText({ timeout: 10_000 })).trim();
+  await captura(pa, "admin-2fa-qr");
+  await pa.fill("input[name=codigo][inputmode=numeric]", totp(segredo));
+  await pa.getByRole("button", { name: "Confirmar" }).click();
+  await pa.locator("input[name=codigo][type=password]").waitFor({ timeout: 10_000 });
+  await pa.fill("input[name=codigo][type=password]", CODIGO_ADMIN);
+  await pa.getByRole("button", { name: "Tornar-me Super Admin" }).click();
+  await pa.getByText("Já és Super Admin").waitFor({ timeout: 15_000 });
+  await captura(pa, "admin-feito");
+  // Entrar de novo: o Super Admin pede o código do 2FA.
+  await ctxA.clearCookies();
+  await entrarComLink(pa, "pt", PILOTO_A.email, "entrar");
+  // Sem o 2FA nesta sessão, o Super Admin não existe (404) e o painel pede o código.
+  await abrir(pa, "/pt/admin/relatorios", { estado: 404 });
+  await abrir(pa, "/pt/conta");
+  verifica(pa.url().includes("/entrar/2fa"), `sem 2FA devia pedir o código: ${pa.url()}`);
+  await captura(pa, "admin-pede-2fa");
+  await pa.fill("input[name=codigo]", "000000");
+  await pa.click("form button[type=submit]");
+  await pa.waitForLoadState("networkidle");
+  verifica(pa.url().includes("/entrar/2fa"), "um código errado deixou entrar");
+  verifica(await pa.locator("#erro-2fa").count() > 0, "o código errado não deu mensagem de erro");
+  await captura(pa, "admin-2fa-errado");
+  await pa.fill("input[name=codigo]", totp(segredo));
+  await Promise.all([pa.waitForURL((u) => !u.pathname.includes("/2fa"), { timeout: 15_000 }), pa.click("form button[type=submit]")]);
+  for (const pg of ["relatorios", "pagamentos", "empresa", "custos", "linguas", "desafios", "campeonatos", "avaliacoes", "beta", "voz", "ia"]) {
+    await abrir(pa, `/pt/admin/${pg}`);
+    verifica(pa.url().includes(`/admin/${pg}`), `/admin/${pg}: foi para ${pa.url()}`);
+    await captura(pa, `admin-${pg}`);
+  }
+  // Um piloto normal não entra no Super Admin.
+  await abrir(pb, "/pt/admin/relatorios", { estado: 404 });
+  await captura(pb, "admin-recusado-piloto-b");
+}, { depende: ["registo"] });
+
+await passo("telemovel", "Algumas páginas em telemóvel (390 px)", async () => {
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, deviceScaleFactor: 2, viewport: { width: 390, height: 844 }, locale: "pt-PT" });
+  await ctx.addCookies(await ctxB.cookies());
+  const p = await ctx.newPage();
+  vigiar(p);
+  for (const c of ["/pt", "/pt/conta", "/pt/biblioteca", "/pt/conta/plano"]) {
+    await abrir(p, c);
+    const largura = await p.evaluate(() => document.documentElement.scrollWidth);
+    verifica(largura <= 391, `${c}: a página é mais larga que o ecrã (${largura} px)`);
+    await captura(p, `telemovel${c.replaceAll("/", "-")}`);
+  }
+  await ctx.close();
+}, { depende: ["registo-b"] });
+
+const resultado = { quando: new Date().toISOString(), passos };
+writeFileSync(path.join(RES, "resultado.json"), JSON.stringify(resultado, null, 2));
+writeFileSync(path.join(RES, "relatorio.html"), relatorio(resultado));
+await browser.close();
+const maus = passos.filter((p) => p.estado !== "ok");
+console.log(`\n${passos.length - maus.length}/${passos.length} passos ok`);
+process.exit(maus.length ? 1 : 0);
+
+function relatorio({ quando, passos }) {
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  // O token do link do e-mail não fica no relatório.
+  const url = semToken;
+  const ok = passos.filter((p) => p.estado === "ok").length;
+  const cor = { ok: "#1f7a3a", falhou: "#b3261e", saltado: "#8a6d00" };
+  const linhas = passos.map((p) => `
+  <section id="${esc(p.id)}">
+    <h2><span class="estado" style="background:${cor[p.estado]}">${esc(p.estado)}</span> ${esc(p.titulo)}</h2>
+    <p class="meta">${esc(p.id)} · ${(p.ms / 1000).toFixed(1)} s</p>
+    ${p.erro ? `<pre>${esc(p.erro)}</pre>` : ""}
+    ${p.notas.length ? `<ul>${p.notas.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
+    <div class="grelha">${p.capturas.map((c) => `
+      <figure><a href="${esc(c.f)}"><img loading="lazy" src="${esc(c.f)}" alt="${esc(c.nome)}"></a>
+      <figcaption>${esc(c.nome)}<br><code>${esc(url(c.url))}</code></figcaption></figure>`).join("")}
+    </div>
+  </section>`).join("");
+  return `<!doctype html><html lang="pt-PT"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Testes ponta a ponta</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0 auto;max-width:1200px;padding:16px;background:#faf7f2;color:#1d1b18}
+h1{margin:.2em 0}.estado{color:#fff;padding:2px 8px;border-radius:4px;font-size:.8em;text-transform:uppercase}
+section{border-top:1px solid #ccc;padding:8px 0}.meta{color:#666;margin:0}pre{background:#fff1f0;padding:8px;overflow:auto}
+.grelha{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+figure{margin:0}img{width:100%;border:1px solid #ddd;background:#fff}figcaption{font-size:.8em;color:#444}
+code{word-break:break-all}
+</style></head><body>
+<h1>Testes ponta a ponta do site</h1>
+<p>${ok}/${passos.length} passos ok · ${esc(quando)} · ambiente local (Supabase em Docker), contas de teste e dados <strong>sintéticos</strong>.</p>
+<ul>${passos.map((p) => `<li><a href="#${esc(p.id)}">${esc(p.titulo)}</a> — ${esc(p.estado)}</li>`).join("")}</ul>
+${linhas}
+</body></html>`;
+}
