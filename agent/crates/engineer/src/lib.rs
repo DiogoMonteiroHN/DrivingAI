@@ -19,6 +19,7 @@ pub mod summary;
 pub mod team;
 #[cfg(test)]
 mod testlaps;
+pub mod tyres;
 
 pub use arbiter::{Arbiter, Decision, DrivingState, Message, Priority, in_corner};
 pub use corners::{

@@ -13,6 +13,7 @@ use drivingai_core::{Lap, Sample};
 use drivingai_engineer::conditions::{Aviso, Condicoes, Previsao};
 use drivingai_engineer::spotter::{CarLap, CarPose, SpotCall, Spotter};
 use drivingai_engineer::steward::{Counters, Steward, StewardCall};
+use drivingai_engineer::tyres::TyreWatch;
 use drivingai_engineer::{
     Arbiter, Condition, Decision, DriverPrefs, DrivingMode, DrivingState, LiveCoach, Message,
     Priority, PttEvent, PushToTalk, Specialist, Topic, in_corner,
@@ -23,6 +24,9 @@ use drivingai_telemetry_f1::{Event, Packet, SessionKind, buttons, parse};
 
 pub mod licenca;
 pub use licenca::{ContagemLicenca, ResumoLicenca};
+
+/// Validade dos avisos dos pneus (ms): uma reta a seguir, ou já não servem.
+const TYRES_TTL_MS: u64 = 20_000;
 
 /// Validade dos avisos do diretor desportivo (ms): ditos na reta seguinte, ou nunca.
 const STEWARD_TTL_MS: u64 = 20_000;
@@ -48,6 +52,8 @@ pub struct Pipeline {
     corrida_formacao: bool,
     /// Limites de pista e penalizações do jogo (passo 3.5).
     steward: Steward,
+    /// Pneus frios à saída das boxes e quentes em pista (passo 3.5).
+    tyres: TyreWatch,
     arbiter: Arbiter,
     prefs: DriverPrefs,
     hub: Arc<LiveHub>,
@@ -277,6 +283,7 @@ impl Pipeline {
             spot_laps: Vec::new(),
             corrida_formacao: false,
             steward: Steward::new(),
+            tyres: TyreWatch::new(),
             arbiter: Arbiter::new(),
             prefs,
             hub,
@@ -585,6 +592,27 @@ impl Pipeline {
                 if let Some(i) = t.header.player_index() {
                     self.garagem.2 = t.cars[i].speed_kmh;
                     self.velocidade_lida = true;
+                    let nas_boxes = self.garagem.1 != 0 || self.garagem.0 == Some(0);
+                    let chuva = matches!(
+                        self.coach.condition(),
+                        Condition::LightRain | Condition::HeavyRain
+                    );
+                    if let Some(text) = self.tyres.on_telemetry(
+                        t.cars[i].tyres_inner_temperature,
+                        nas_boxes,
+                        chuva,
+                        now_ms,
+                    ) {
+                        let msg = Message::new(
+                            "pneus.temperatura",
+                            Topic::Tyres,
+                            Priority::Normal,
+                            text,
+                            now_ms,
+                            TYRES_TTL_MS,
+                        );
+                        self.arbiter.push(msg, &self.prefs);
+                    }
                     if t.cars[i].speed_kmh >= PARADO_KMH {
                         self.cut_plan_if_speaking(now_ms);
                     }
@@ -1284,6 +1312,7 @@ impl Pipeline {
         self.conditions = Condicoes::new();
         self.spotter.reset();
         self.steward.reset();
+        self.tyres.reset();
         self.spot_laps.clear();
         self.corrida_formacao = false;
         self.coach = LiveCoach::new();
