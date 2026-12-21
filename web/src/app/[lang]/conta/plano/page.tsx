@@ -64,7 +64,9 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
                     {(sub.cancelar_no_fim ? t.acabaEm : t.renovaEm).replace("{data}", data(sub.renova_em) ?? "")}
                   </p>
                 )}
-                {sub.plano === "pro" && <p className="text-sm text-texto-3">{t.mudarParaEquipa}</p>}
+                {sub.plano === "pro" && pelaEquipa ? (
+                  <p role="status" className="border-l-4 border-cobre p-3">{t.avisoDuplo}</p>
+                ) : sub.plano === "pro" && <p className="text-sm text-texto-3">{t.mudarParaEquipa}</p>}
                 <form action={abrirPortal}>
                   <input type="hidden" name="lang" value={lang} />
                   <button type="submit" className={botao} disabled={!configurado}>{t.gerir}</button>
