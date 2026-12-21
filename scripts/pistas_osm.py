@@ -64,7 +64,7 @@ PISTAS: dict[int, dict] = {
     2: {"nome": "Shanghai", "procurar": "Shanghai International Circuit", "osm": {"tipo": "relation", "ids": [2094941]}, "oficial_m": 5451, "fonte": F1 + "2026/china"},
     # 3: relação "Bahrain Grand Prix Circuit" (name:en; type=circuit), 21/12. As outras do OSM são o
     # circuito exterior, o "oval" e a de resistência. A página de 2026 do Bahrain na F1 é de outra
-    # pista (Sepang); fica a de 2025 (Sakhir).
+    # pista (o título é "Bahrain Grand Prix in Malaysia 2026", 5,543 km); fica a de 2025 (Sakhir).
     3: {"nome": "Sakhir (Bahrain)", "procurar": "Bahrain International Circuit", "osm": {"tipo": "relation", "ids": [284538]}, "oficial_m": 5412, "fonte": F1 + "2025/bahrain"},
     # 4: relação "Grand Prix Circuit Without Chicane" (name:en; type=circuit), 21/12 (a da F1 desde 2023).
     4: {"nome": "Catalunya", "procurar": "Barcelona-Catalunya", "osm": {"tipo": "relation", "ids": [284540]}, "oficial_m": 4657, "fonte": F1 + "2026/barcelona-catalunya"},
@@ -298,12 +298,23 @@ def ler_resposta(resposta: dict, pista: int) -> dict:
         v = nos_via.get(int(via))
         if v is None or n1 not in v or n2 not in v:
             raise ErroPista(f"trecho da via {via}: a via ou os nós {n1}, {n2} não vieram na resposta")
+        if n1 == n2 or v[0] == v[-1]:
+            raise ErroPista(f"trecho da via {via}: precisa de dois nós diferentes numa via aberta")
         i, j = sorted((v.index(n1), v.index(n2)))
         nos_via[int(via)] = v[i : j + 1]
     try:
         contorno = juntar_vias([nos_via[i] for i in ids_vias])
-    except ErroPista:
+    except ErroPista as err:
+        print(f"aviso: {err}; a juntar pelos nós (circuito de rua)", file=sys.stderr)
         contorno = juntar_por_nos([nos_via[i] for i in ids_vias])
+        # Vias que ficaram todas de fora: numa lista escolhida por uma pessoa é um erro de escolha;
+        # numa relação do OSM é só aviso (p. ex. o pit lane de Yas Marina vem sem papel na relação).
+        troços = {frozenset(t) for t in zip(contorno, contorno[1:] + contorno[:1])}
+        fora = [i for i in ids_vias if not any(frozenset(t) in troços for t in zip(nos_via[i], nos_via[i][1:]))]
+        if fora and osm["tipo"] == "way":
+            raise ErroPista(f"vias que não ficam no traçado: {fora[:5]}") from err
+        if fora:
+            print(f"aviso: vias da relação que ficam de fora: {fora[:5]}", file=sys.stderr)
     if any(n not in nos for n in contorno):
         raise ErroPista("nós em falta na resposta")
     ll = [(nos[n]["lon"], nos[n]["lat"]) for n in contorno]
@@ -469,10 +480,11 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     if a.cmd == "estado":
         feitas = {p["pista"] for p in ler_ficheiro()["pistas"] if p.get("jogo") == "f1-25"}
+        por_id = {p["pista"]: p for p in ler_ficheiro()["pistas"] if p.get("jogo") == "f1-25"}
         for pid, cfg in PISTAS.items():
             estado = "em preparação"
             if pid in feitas:
-                ll = next(p["lonlat"] for p in ler_ficheiro()["pistas"] if p.get("jogo") == "f1-25" and p["pista"] == pid)
+                ll = por_id[pid]["lonlat"]
                 estado = f"traçado real, {comprimento_m(ll):.0f} m ({desvio_oficial(ll, pid):+.2%} do oficial)"
             print(f"{pid:>3} {cfg['nome']:<18} {estado}")
         for inv, (base, nome) in INVERSAS.items():
@@ -482,6 +494,10 @@ def main(argv: list[str] | None = None) -> int:
         d = ler_ficheiro()
         for e in d["pistas"]:
             validar(e)
+            pid = e["pista"]
+            if e.get("jogo") == "f1-25" and pid in PISTAS and abs(desvio_oficial(e["lonlat"], pid)) > TOLERANCIA_COMPRIMENTO:
+                print(f"erro: pista {pid} fora de ±{TOLERANCIA_COMPRIMENTO:.0%} do oficial: tirar do ficheiro (fica em preparação)", file=sys.stderr)
+                return 1
         escrever(d)
         return 0
     if a.cmd == "procurar":

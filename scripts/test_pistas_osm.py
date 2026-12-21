@@ -83,6 +83,38 @@ class Testes(unittest.TestCase):
         with self.assertRaisesRegex(po.ErroPista, "trecho"):
             po.ler_resposta(r, 99)
 
+    def test_juntar_por_nos_poda_em_cascata_e_cruzamento(self):
+        # Uma cadeia comprida pendurada no ciclo desaparece toda.
+        self.assertEqual(sorted(po.juntar_por_nos([[1, 2, 3, 1], [3, 10, 11, 12, 13]])), [1, 2, 3])
+        # Dois ciclos que se cruzam num nó (grau 4): ramos.
+        with self.assertRaisesRegex(po.ErroPista, "ramos"):
+            po.juntar_por_nos([[1, 2, 3, 1], [3, 4, 5, 3]])
+
+    def test_via_escolhida_que_fica_de_fora_e_erro(self):
+        r = resposta_sintetica(vias=3)
+        k = math.pi / 180 * po.R_TERRA
+        r["elements"] += [{"type": "node", "id": 1, "lon": 2000 / k, "lat": 0.0},
+                          {"type": "way", "id": 13, "nodes": [1000, 1]}]  # escapatória sem saída
+        po.PISTAS[99]["osm"] = {"tipo": "way", "ids": [10, 11, 12, 13]}
+        with self.assertRaisesRegex(po.ErroPista, r"não ficam no traçado: \[13\]"):
+            po.ler_resposta(r, 99)
+
+    def test_trecho_invalido(self):
+        r = resposta_sintetica(vias=3)
+        n = next(e for e in r["elements"] if e.get("id") == 11)["nodes"][1]
+        po.PISTAS[99]["osm"] = {"tipo": "way", "ids": [10, 11, 12], "trechos": {"11": [n, n]}}
+        with self.assertRaisesRegex(po.ErroPista, "dois nós diferentes"):
+            po.ler_resposta(r, 99)
+
+    def test_ler_dados_tira_inversa_sem_a_normal(self):
+        e = po.ler_resposta(resposta_sintetica(), 99)
+        velha = {**e, "pista": 39, "nome": "x", "inversa_de": 7}
+        d = po.ler_dados({"pistas": [velha]})
+        self.assertEqual([p["pista"] for p in d["pistas"]], [])
+        self.assertIn({"jogo": "f1-25", "pista": 39}, d["em_preparacao"])
+        d = po.ler_dados({"pistas": [{**e, "pista": 7}]})
+        self.assertEqual([p["pista"] for p in d["pistas"]], [7, 39])
+
     def test_comprimento_tem_de_bater_com_o_oficial(self):
         e = po.ler_resposta(resposta_sintetica(), 99)
         self.assertLess(abs(po.desvio_oficial(e["lonlat"], 99)), po.TOLERANCIA_COMPRIMENTO)
