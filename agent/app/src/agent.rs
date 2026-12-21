@@ -15,6 +15,7 @@ use drivingai_engineer::{Decision, DriverPrefs, DrivingMode, PttEvent, speech};
 use drivingai_live::{LiveConfig, LiveHub, LiveServer};
 use drivingai_pipeline::{Game, Pipeline, Source};
 use drivingai_telemetry_acc::AccSource;
+use drivingai_telemetry_lmu::LmuSource;
 use drivingai_telemetry_f1::DEFAULT_UDP_PORT;
 use drivingai_telemetry_iracing::{IracingSource, SourceState};
 use drivingai_voice::{Library, Speech};
@@ -24,7 +25,7 @@ const GENERATED_MARGIN: Duration = Duration::from_millis(1_500);
 
 /// Espera por um datagrama do F1 quando nenhum jogo de memória partilhada está aberto.
 const UDP_WAIT: Duration = Duration::from_millis(250);
-/// Com o iRacing ou o ACC aberto, o ciclo acorda a cada 10 ms para ler a memória (os jogos
+/// Com o iRacing, o ACC ou o Le Mans Ultimate aberto, o ciclo acorda a cada 10 ms para ler a memória (os jogos
 /// escrevem a ~60 Hz; cada leitura sem amostra nova é barata).
 const SHM_TICK: Duration = Duration::from_millis(10);
 /// Um jogo de memória partilhada fechado procura-se de 2 em 2 s.
@@ -34,9 +35,11 @@ const SHM_LOOK_EVERY: Duration = Duration::from_secs(2);
 struct ShmGames {
     iracing: IracingSource,
     acc: AccSource,
+    lmu: LmuSource,
     next_iracing: Instant,
     next_acc: Instant,
-    /// O jogo que está a alimentar o engenheiro (se os dois estiverem abertos, o primeiro).
+    next_lmu: Instant,
+    /// O jogo que está a alimentar o engenheiro (se vários estiverem abertos, o primeiro).
     active: Option<Game>,
 }
 
@@ -46,8 +49,10 @@ impl ShmGames {
         Self {
             iracing: IracingSource::new(),
             acc: AccSource::new(),
+            lmu: LmuSource::new(),
             next_iracing: now,
             next_acc: now,
+            next_lmu: now,
             active: None,
         }
     }
@@ -55,6 +60,7 @@ impl ShmGames {
     fn state(&self, game: Game) -> SourceState {
         match game {
             Game::Acc => self.acc.state(),
+            Game::Lmu => self.lmu.state(),
             _ => self.iracing.state(),
         }
     }
@@ -80,11 +86,15 @@ impl ShmGames {
     }
 
     fn open(&self) -> bool {
-        self.iracing.state() != SourceState::Closed || self.acc.state() != SourceState::Closed
+        self.iracing.state() != SourceState::Closed
+            || self.acc.state() != SourceState::Closed
+            || self.lmu.state() != SourceState::Closed
     }
 
     fn live(&self) -> bool {
-        self.iracing.state() == SourceState::Live || self.acc.state() == SourceState::Live
+        self.iracing.state() == SourceState::Live
+            || self.acc.state() == SourceState::Live
+            || self.lmu.state() == SourceState::Live
     }
 }
 
@@ -692,6 +702,16 @@ impl Agent {
             }
             if g.take(Game::Acc, &p.packets) {
                 self.feed(Game::Acc, &p.packets, p.identity.track, p.identity.car);
+            }
+        }
+        if g.lmu.state() != SourceState::Closed || now >= g.next_lmu {
+            let before = g.lmu.state();
+            let p = g.lmu.poll();
+            if self.shm_state(Game::Lmu, before, g.lmu.state()) {
+                g.next_lmu = now + SHM_LOOK_EVERY;
+            }
+            if g.take(Game::Lmu, &p.packets) {
+                self.feed(Game::Lmu, &p.packets, p.identity.track, p.identity.car);
             }
         }
         let open = g.open();

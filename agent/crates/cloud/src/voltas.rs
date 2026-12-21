@@ -230,7 +230,7 @@ impl MetricaCurva {
     }
 }
 
-const JOGOS: [&str; 3] = ["f1-25", "iracing", "acc"];
+const JOGOS: [&str; 4] = ["f1-25", "iracing", "acc", "lmu"];
 const TIPOS: [&str; 5] = [
     "treino",
     "qualificacao",

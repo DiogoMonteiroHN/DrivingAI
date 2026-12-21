@@ -348,6 +348,7 @@ dependencies = [
  "drivingai-telemetry-acc",
  "drivingai-telemetry-f1",
  "drivingai-telemetry-iracing",
+ "drivingai-telemetry-lmu",
  "serde_json",
  "sysinfo",
  "winreg",
