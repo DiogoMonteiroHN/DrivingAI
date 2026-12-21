@@ -1492,7 +1492,9 @@
         "Antes de aparecer, nossa equipe lê cada avaliação. Só não publicamos se tiver dados pessoais, conteúdo ilegal ou ofensivo, ou números pouco plausíveis; nunca por ter poucas estrelas.",
         "Os números são calculados pelo LapsMate a partir das voltas válidas que o app do piloto enviou. Não confirmamos que foi o próprio piloto quem as fez no jogo.",
         "O piloto pode mudar a avaliação ou retirar a autorização quando quiser. Se mudar, nós a lemos de novo antes de aparecer."
-      ]
+      ],
+      "publicadas": "Publicadas: {n}.",
+      "publicadasMais": "Publicadas: {n}. Mostrando as {mostradas} mais recentes."
     }
   },
   "cookies": {

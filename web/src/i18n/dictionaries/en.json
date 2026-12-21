@@ -1492,7 +1492,9 @@
         "Before a review appears, our team reads it. We only leave it out if it contains personal data, illegal or offensive content, or implausible numbers; never for having few stars.",
         "The numbers are calculated by LapsMate from the valid laps the driver's app uploaded. We do not confirm that the driver drove them in the game themselves.",
         "Drivers can change their review or withdraw their permission whenever they like. If they change it, we read it again before it appears."
-      ]
+      ],
+      "publicadas": "Published: {n}.",
+      "publicadasMais": "Published: {n}. Showing the {mostradas} most recent."
     }
   },
   "cookies": {

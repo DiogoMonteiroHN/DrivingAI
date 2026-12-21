@@ -55,6 +55,11 @@ export default async function AvaliacoesPublicas({ params }: PageProps<"/[lang]/
             {lista.length === 0 ? (
               <p>{t.semPublicadas}</p>
             ) : (
+              <>
+              <p className="text-sm text-texto-3">
+                {(resumo.publicadas > lista.length ? t.publicadasMais : t.publicadas)
+                  .replace("{n}", String(resumo.publicadas)).replace("{mostradas}", String(lista.length))}
+              </p>
               <ul className="flex flex-col gap-4">
                 {lista.map((a, i) => (
                   <li key={i} className="flex flex-col gap-2 border border-linha p-5">
@@ -76,6 +81,7 @@ export default async function AvaliacoesPublicas({ params }: PageProps<"/[lang]/
                   </li>
                 ))}
               </ul>
+              </>
             )}
           </>
         )}

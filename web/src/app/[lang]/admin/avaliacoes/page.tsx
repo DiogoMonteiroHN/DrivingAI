@@ -87,14 +87,14 @@ export default async function AvaliacoesAdmin({ params, searchParams }: PageProp
       <section aria-labelledby="site" className="flex flex-col gap-3">
         <h2 id="site" className="font-titulo text-2xl font-bold">Para o site</h2>
         <p className="text-texto-2">
-          Só as que o piloto autorizou. Aparecem no site exatamente como estão aqui, com o nome público. Não publicar só por
+          Só as que o piloto autorizou. Aparecem no site exatamente como estão aqui, com o nome público (os números só com a pista, a condição e os dois tempos; o site mostra as 60 mais recentes). Não publicar só por
           dados pessoais, conteúdo ilegal ou ofensivo, ou números pouco plausíveis; nunca por ter poucas estrelas (está
-          escrito assim no site). Se o piloto mudar a avaliação ou voltar a autorizar, volta a &quot;Por rever&quot; e sai do site
+          escrito assim no site). Se o piloto mudar a avaliação ou o nome público, ou voltar a autorizar, volta a &quot;Por rever&quot; e sai do site
           até ser revista; se tirar a autorização, sai na hora.
         </p>
         <div aria-live="polite">
           {sp.ok === "1" && <p role="status" className="rounded-cartao border border-linha p-3">Guardado.</p>}
-          {sp.erro === "mudou" && <p role="alert" className="rounded-cartao border border-vermelho-dado p-3">O piloto mudou a avaliação ou tirou a autorização entretanto. Lê a versão nova.</p>}
+          {sp.erro === "mudou" && <p role="alert" className="rounded-cartao border border-vermelho-dado p-3">O piloto mudou a avaliação ou o nome, ou tirou a autorização entretanto. Lê a versão nova.</p>}
           {(sp.erro === "dados" || sp.erro === "geral") && <p role="alert" className="rounded-cartao border border-vermelho-dado p-3">Não foi possível guardar.</p>}
         </div>
         {s.error ? (
@@ -119,6 +119,7 @@ export default async function AvaliacoesAdmin({ params, searchParams }: PageProp
                         <input type="hidden" name="lang" value={lang} />
                         <input type="hidden" name="user" value={x.user_id} />
                         <input type="hidden" name="versao" value={x.consentimento_em} />
+                        <input type="hidden" name="nome" value={x.nome_publico} />
                         <input type="hidden" name="publicar" value={v} />
                         <button type="submit" disabled={x.estado === (v === "1" ? "publicada" : "recusada")}
                           className="min-h-11 border border-linha-forte px-4 font-semibold disabled:opacity-50">

@@ -28,7 +28,7 @@ test("resposta do servidor", () => {
 test("avaliações no site", () => {
   const l = lerAvaliacoesPublicas([
     { nome_publico: "site_a", estrelas: 5, frase: "Ótimo", mes: "2026-12-01",
-      melhoria: { jogo: "f1-25", pista: "pista:10", carro: "f1", condicao: "seco", antes_ms: 108000, agora_ms: 106800 } },
+      melhoria: { pista: "pista:10", condicao: "seco", antes_ms: 108000, agora_ms: 106800 } },
     { nome_publico: "site_b", estrelas: 2, frase: null, mes: "2026-11-01", melhoria: null },
     { nome_publico: "x", estrelas: 6, frase: null, mes: "2026-11-01", melhoria: null },
     { nome_publico: "y", estrelas: 3, frase: null, mes: "ontem", melhoria: null },

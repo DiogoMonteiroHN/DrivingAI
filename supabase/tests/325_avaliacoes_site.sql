@@ -45,9 +45,9 @@ select pg_temp.as_user(null);
 do $$ begin
   assert pg_temp.sqlstate($q$select * from public.avaliacoes_revistas$q$) = '42501', 'anon tabela';
   assert pg_temp.sqlstate($q$select * from public.avaliacoes_site_admin()$q$) = '42501', 'anon lista';
-  assert pg_temp.sqlstate($q$select public.rever_avaliacao('00000000-0000-0000-0000-0000000325a1', now(), true)$q$) = '42501', 'anon revê';
+  assert pg_temp.sqlstate($q$select public.rever_avaliacao('00000000-0000-0000-0000-0000000325a1', now(), 'site_a', true)$q$) = '42501', 'anon revê';
   assert pg_temp.sqlstate($q$select public.minha_avaliacao_site()$q$) = '42501', 'anon estado';
-  assert pg_temp.sqlstate($q$select public.avaliacao_estado_site(null::public.avaliacoes, null::public.avaliacoes_revistas)$q$) = '42501', 'anon interna';
+  assert pg_temp.sqlstate($q$select public.avaliacao_estado_site(null::public.avaliacoes, null::public.avaliacoes_revistas, null::text)$q$) = '42501', 'anon interna';
   -- Antes de rever: nada público, mas a média conta as duas.
   assert (select count(*) from public.avaliacoes_publicas()) = 0, 'nada publicado';
   assert (select (total, media, publicadas) = (2::bigint, 3.0::numeric, 0::bigint) from public.avaliacoes_resumo()), 'média de todas';
@@ -57,13 +57,14 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000325a3');
 do $$ begin
   assert pg_temp.sqlstate($q$select * from public.avaliacoes_revistas$q$) = '42501', 'piloto tabela';
   assert pg_temp.sqlstate($q$select * from public.avaliacoes_site_admin()$q$) = '42501', 'piloto lista';
-  assert pg_temp.sqlstate($q$select public.rever_avaliacao('00000000-0000-0000-0000-0000000325a1', now(), true)$q$) = '42501', 'piloto revê';
+  assert pg_temp.sqlstate($q$select public.rever_avaliacao('00000000-0000-0000-0000-0000000325a1', now(), 'site_a', true)$q$) = '42501', 'piloto revê';
   assert public.minha_avaliacao_site() is null, 'N sem avaliação';
 end $$;
 reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000325a9', 'aal1');
 do $$ begin
   assert pg_temp.sqlstate($q$select * from public.avaliacoes_site_admin()$q$) = '42501', 'admin sem 2FA';
+  assert pg_temp.sqlstate($q$select public.rever_avaliacao('00000000-0000-0000-0000-0000000325a1', now(), 'site_a', true)$q$) = '42501', 'admin sem 2FA revê';
 end $$;
 reset role;
 
@@ -75,10 +76,11 @@ begin
   assert (select count(*) from public.avaliacoes_site_admin()) = 1, 'só a autorizada';
   select consentimento_em into c from public.avaliacoes_site_admin() where nome_publico = 'site_a' and estado = 'por_rever';
   assert c is not null, 'A por rever na lista';
-  assert pg_temp.sqlstate($q$select public.rever_avaliacao('00000000-0000-0000-0000-0000000325a1', null, true)$q$) = '23514', 'sem versão';
-  assert not public.rever_avaliacao('00000000-0000-0000-0000-0000000325a1', c - interval '1 second', true), 'outra versão';
-  assert not public.rever_avaliacao('00000000-0000-0000-0000-0000000325a2', now(), true), 'B sem autorização';
-  assert public.rever_avaliacao('00000000-0000-0000-0000-0000000325a1', c, true), 'publica';
+  assert pg_temp.sqlstate($q$select public.rever_avaliacao('00000000-0000-0000-0000-0000000325a1', null, 'site_a', true)$q$) = '23514', 'sem versão';
+  assert not public.rever_avaliacao('00000000-0000-0000-0000-0000000325a1', c - interval '1 second', 'site_a', true), 'outra versão';
+  assert not public.rever_avaliacao('00000000-0000-0000-0000-0000000325a2', now(), 'site_b', true), 'B sem autorização';
+  assert not public.rever_avaliacao('00000000-0000-0000-0000-0000000325a1', c, 'outro_nome', true), 'nome que não viu';
+  assert public.rever_avaliacao('00000000-0000-0000-0000-0000000325a1', c, 'site_a', true), 'publica';
   assert (select estado = 'publicada' and revista_em is not null from public.avaliacoes_site_admin()), 'publicada';
 end $$;
 reset role;
@@ -91,8 +93,8 @@ select pg_temp.as_user(null);
 do $$ begin
   assert (select count(*) from public.avaliacoes_publicas()) = 1, 'uma publicada';
   assert (select (nome_publico, estrelas, frase) = ('site_a', 5::smallint, 'Ótimo') from public.avaliacoes_publicas()), 'como guardada';
-  assert (select melhoria = '{"jogo":"f1-25","pista":"pista:10","carro":"f1","condicao":"seco","antes_ms":108000,"agora_ms":106800}'::jsonb
-          from public.avaliacoes_publicas()), 'só as chaves conhecidas';
+  assert (select melhoria = '{"pista":"pista:10","condicao":"seco","antes_ms":108000,"agora_ms":106800}'::jsonb
+          from public.avaliacoes_publicas()), 'só pista, condição e os tempos';
   assert (select mes = date_trunc('month', now() at time zone 'UTC')::date from public.avaliacoes_publicas()), 'o mês';
   assert (select publicadas = 1 from public.avaliacoes_resumo()), 'uma publicada no resumo';
 end $$;
@@ -102,6 +104,20 @@ do $$ begin
   assert public.minha_avaliacao_site() = 'publicada', 'A vê publicada';
 end $$;
 reset role;
+
+-- A muda o nome público: volta a "por rever" (o nome novo não aparece sem revisão).
+update public.profiles set nome_publico = 'site_a2' where id = '00000000-0000-0000-0000-0000000325a1';
+select pg_temp.as_user(null);
+do $$ begin
+  assert (select count(*) from public.avaliacoes_publicas()) = 0, 'nome novo não aparece';
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000325a9', 'aal2');
+do $$ begin
+  assert (select estado = 'por_rever' and nome_publico = 'site_a2' from public.avaliacoes_site_admin()), 'nome novo por rever';
+end $$;
+reset role;
+update public.profiles set nome_publico = 'site_a' where id = '00000000-0000-0000-0000-0000000325a1';
 
 -- A muda a frase: a data do consentimento renova-se e volta a "por rever" (sai do site).
 -- (now() é o mesmo dentro da transação: recua-se a data guardada para se ver a diferença.
@@ -130,7 +146,7 @@ do $$
 declare c timestamptz;
 begin
   select consentimento_em into c from public.avaliacoes_site_admin();
-  assert public.rever_avaliacao('00000000-0000-0000-0000-0000000325a1', c, false), 'recusa';
+  assert public.rever_avaliacao('00000000-0000-0000-0000-0000000325a1', c, 'site_a', false), 'recusa';
   assert (select estado = 'recusada' from public.avaliacoes_site_admin()), 'recusada';
 end $$;
 reset role;
@@ -143,7 +159,7 @@ reset role;
 
 -- Publicada e depois tirada a autorização: sai na hora; voltar a autorizar volta a "por rever".
 select pg_temp.as_user('00000000-0000-0000-0000-0000000325a9', 'aal2');
-select public.rever_avaliacao('00000000-0000-0000-0000-0000000325a1', (select consentimento_em from public.avaliacoes_site_admin()), true);
+select public.rever_avaliacao('00000000-0000-0000-0000-0000000325a1', (select consentimento_em from public.avaliacoes_site_admin()), 'site_a', true);
 reset role;
 update public.avaliacoes set consentimento_em = consentimento_em - interval '1 day' where user_id = '00000000-0000-0000-0000-0000000325a1';
 update public.avaliacoes_revistas set consentimento_em = consentimento_em - interval '1 day' where user_id = '00000000-0000-0000-0000-0000000325a1';

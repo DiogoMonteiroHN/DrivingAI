@@ -38,18 +38,19 @@ export function lerMinhaAvaliacao(v: unknown): MinhaAvaliacao | null {
 
 // --- No site (4.10): só as publicadas (com autorização e revistas pelo Super Admin). ---
 
-export type AvaliacaoPublica = { nome_publico: string; estrelas: number; frase: string | null; melhoria: Melhoria | null; mes: string };
+/** No site, os números só com a pista, a condição e os dois tempos (o que a Política diz). */
+export type MelhoriaPublica = { pista: string; condicao: string; antes_ms: number; agora_ms: number };
+export type AvaliacaoPublica = { nome_publico: string; estrelas: number; frase: string | null; melhoria: MelhoriaPublica | null; mes: string };
 export type ResumoAvaliacoes = { total: number; media: number | null; publicadas: number };
 export type EstadoSite = "nao" | "por_rever" | "publicada" | "recusada";
 
-function lerMelhoria(v: unknown): Melhoria | null {
+function lerMelhoria(v: unknown): MelhoriaPublica | null {
   if (!v || typeof v !== "object") return null;
   const m = v as Record<string, unknown>;
-  return typeof m.pista === "string" && typeof m.carro === "string" && typeof m.condicao === "string"
+  return typeof m.pista === "string" && typeof m.condicao === "string"
     && Number.isInteger(m.antes_ms) && Number.isInteger(m.agora_ms) && (m.agora_ms as number) > 0
     && (m.agora_ms as number) < (m.antes_ms as number)
-    ? { jogo: typeof m.jogo === "string" ? m.jogo : undefined, pista: m.pista, carro: m.carro, condicao: m.condicao,
-        antes_ms: m.antes_ms as number, agora_ms: m.agora_ms as number }
+    ? { pista: m.pista, condicao: m.condicao, antes_ms: m.antes_ms as number, agora_ms: m.agora_ms as number }
     : null;
 }
 
