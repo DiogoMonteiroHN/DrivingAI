@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { caminhoSeguro, cookiesDosPixeis, cspPixeis, idsPixeis, lerConsentimento, temPixeis, valorConsentimento } from "./consentimento.ts";
+import { caminhoSeguro, paginaComPixeis, cookiesDosPixeis, cspPixeis, idsPixeis, lerConsentimento, temPixeis, valorConsentimento } from "./consentimento.ts";
 
 test("sem ids não há pixels (desligados por omissão); ids com forma errada ficam desligados", () => {
   assert.equal(temPixeis(idsPixeis(() => undefined)), false);
@@ -27,7 +27,8 @@ test("a CSP só se abre para os pixels configurados", () => {
 });
 
 test("cookies dos pixels a apagar e caminho de volta seguro", () => {
-  assert.deepEqual(cookiesDosPixeis(["sb-x", "_ga", "_ga_ABC", "_fbp", "lapsmate-tema", "_gcl_au"]), ["_ga", "_ga_ABC", "_fbp", "_gcl_au"]);
+  assert.deepEqual(cookiesDosPixeis(["sb-x", "_ga", "_ga_ABC", "_fbp", "lapsmate-tema", "_gcl_au", "_gcl_aw", "_gat_x", "_gac_1"]),
+    ["_ga", "_ga_ABC", "_fbp", "_gcl_au", "_gcl_aw", "_gat_x", "_gac_1"]);
   assert.equal(caminhoSeguro("pt", "/pt/conta/plano"), "/pt/conta/plano");
   assert.equal(caminhoSeguro("pt", "/pt"), "/pt");
   assert.equal(caminhoSeguro("pt", "https://mau.example"), "/pt");
@@ -35,4 +36,10 @@ test("cookies dos pixels a apagar e caminho de volta seguro", () => {
   assert.equal(caminhoSeguro("pt", "/pt/../x"), "/pt");
   assert.equal(caminhoSeguro("pt", "/en/conta"), "/pt");
   assert.equal(caminhoSeguro("pt", "/pt/a?b=1"), "/pt");
+});
+
+test("pixels só nas páginas públicas de apresentação", () => {
+  for (const c of ["/pt", "/pt/registo", "/pt/termos", "/pt/privacidade", "/pt/cookies"]) assert.ok(paginaComPixeis("pt", c), c);
+  for (const c of ["/pt/conta", "/pt/conta/plano", "/pt/admin/beta", "/pt/registo/abc123", "/pt/piloto/ana", "/pt/equipa/0123456789ab", "/pt/classificacoes", "/en", "/pt/registo/"])
+    assert.ok(!paginaComPixeis("pt", c), c);
 });

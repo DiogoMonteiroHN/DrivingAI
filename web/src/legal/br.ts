@@ -168,7 +168,7 @@ export const br: TextosLegais = {
             "Anthropic: gera as respostas do debrief; recebe os dados da sessão, as decisões de debriefs anteriores na mesma pista, o estado dos seus programas de treino (com datas) e a conversa, sem o seu nome nem o seu e-mail.",
             "ElevenLabs: gera a voz do engenheiro (nos planos pagos); recebe só o texto a ser dito.",
             "Stripe: cuida dos pagamentos das assinaturas (por enquanto só em modo de teste, sem cobranças); recebe o seu e-mail, o país e o que você escrever no pagamento (nome, endereço de cobrança, cartão e o número de contribuinte, se você informar). Nós não vemos o número do cartão: guardamos só o plano, o status, as datas e os identificadores do Stripe.",
-            "Meta Platforms Ireland e Google Ireland: só se você aceitar os pixels no banner de cookies, recebem a página visitada, dados técnicos do navegador e o IP, para medirmos nossos anúncios (veja a Política de Cookies). Desligados por padrão. [A CONFIRMAR com o jurista: responsabilidade conjunta e transferências para fora da UE.]",
+            "Meta Platforms Ireland e Google Ireland: só se você aceitar os pixels no banner de cookies, recebem o endereço da página pública visitada, dados técnicos do navegador e o IP, para medirmos nossos anúncios (veja a Política de Cookies). Desligados por padrão. [A CONFIRMAR com o jurista: responsabilidade conjunta e transferências para fora da UE.]",
             "O fornecedor do seu navegador (por exemplo, o Google no Chrome), se você usar o microfone no debrief: é o navegador que converte a sua voz em texto, e pode enviá-la ao seu fornecedor. Nós recebemos só o texto que você decidir enviar.",
           ],
           "Alguns destes prestadores podem tratar dados fora do Brasil e do Espaço Econômico Europeu; nesses casos aplicam-se as garantias previstas no RGPD e na LGPD (decisões de adequação ou cláusulas contratuais-padrão). [A CONFIRMAR: contrato de tratamento de dados e garantias de cada prestador.]",
@@ -224,11 +224,11 @@ export const br: TextosLegais = {
       {
         t: "2. Pixels de publicidade e medição (só com consentimento)",
         p: [
-          "Ficam desligados por padrão. Quando os ligarmos, mostraremos um banner com \"Aceitar\" e \"Recusar\", com o mesmo destaque, e nada carrega antes de você aceitar. Você pode mudar a escolha a qualquer momento nesta página; se recusar, apagamos os cookies deles neste site.",
+          "Ficam desligados por padrão e só carregam se você aceitar no banner, que tem \"Aceitar\" e \"Recusar\" com o mesmo destaque. Mesmo aceitos, só contam visitas nas páginas públicas (página inicial, cadastro e textos legais), nunca nas páginas da sua conta. Você pode mudar a escolha a qualquer momento nesta página; se recusar, eles param na hora e apagamos os cookies deles neste site. [A CONFIRMAR com o jurista: escolha única para publicidade e medição, em vez de uma por finalidade.]",
           [
             "Pixel da Meta (Meta Platforms Ireland): mede as visitas que chegam dos nossos anúncios no Facebook e no Instagram. Cookies \"_fbp\" e \"_fbc\" (até 90 dias).",
-            "Tag do Google (Google Ireland): mede as visitas que chegam dos nossos anúncios no Google e conta as visitas às páginas. Cookies \"_ga\" e \"_ga_…\" (até 2 anos) e \"_gcl_au\" (até 90 dias).",
-            "O que recebem: a página visitada, dados técnicos do navegador e o IP, que tratam também segundo as próprias políticas. Não enviamos seu e-mail nem dados da conta. [A CONFIRMAR com o jurista: prazos dos cookies e transferências para fora da UE.]",
+            "Tag do Google (Google Ireland): mede as visitas que chegam dos nossos anúncios no Google e conta as visitas às páginas. Cookies \"_ga\" e \"_ga_…\" (até 2 anos) e \"_gcl_…\" (até 90 dias).",
+            "O que recebem: o endereço da página pública visitada (sem parâmetros), dados técnicos do navegador e o IP, que tratam também segundo as próprias políticas. Não enviamos seu e-mail nem dados da conta. [A CONFIRMAR com o jurista: prazos dos cookies e transferências para fora da UE.]",
           ],
         ],
       },

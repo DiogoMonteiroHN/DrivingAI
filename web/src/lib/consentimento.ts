@@ -34,8 +34,8 @@ export function idsPixeis(env: (k: string) => string | undefined): IdsPixeis {
   };
 }
 
-/** Lê as duas variáveis pelo nome (o Next substitui `process.env.X` ao compilar o proxy; uma
- *  chave dinâmica ficaria vazia). Mudar os ids pede um novo deploy. */
+/** Lê as duas variáveis pelo nome, com o servidor a correr (no proxy e no layout). Na Vercel,
+ *  mudar uma variável só vale depois de um novo deploy. */
 export function idsDoAmbiente(): IdsPixeis {
   const v: Record<string, string | undefined> = {
     META_PIXEL_ID: process.env.META_PIXEL_ID,
@@ -65,7 +65,8 @@ export function cspPixeis(ids: IdsPixeis): { script: string[]; img: string[]; co
 
 /** Cookies que os pixels deixam no nosso domínio: apagam-se quando o visitante recusa. */
 export function cookiesDosPixeis(nomes: string[]): string[] {
-  return nomes.filter((n) => n === "_fbp" || n === "_fbc" || n === "_ga" || n.startsWith("_ga_") || n === "_gcl_au" || n === "_gid");
+  return nomes.filter((n) => n === "_fbp" || n === "_fbc" || n === "_ga" || n.startsWith("_ga_") || n.startsWith("_gcl_")
+    || n === "_gid" || n.startsWith("_gat") || n.startsWith("_gac_"));
 }
 
 /** Para onde voltar depois de escolher: só caminhos do próprio site, na língua certa. */
@@ -74,4 +75,12 @@ export function caminhoSeguro(lang: string, p: unknown): string {
   if (typeof p !== "string" || p.length > 300) return base;
   if (p !== base && !p.startsWith(`${base}/`)) return base;
   return /^[A-Za-z0-9/_.-]+$/.test(p) && !p.includes("//") && !p.includes("..") ? p : base;
+}
+
+/** Páginas onde os pixels podem contar visitas: só as públicas de apresentação (página inicial,
+ *  registo sem convite e textos legais). Nunca a conta, o Super Admin, convites, pilotos ou
+ *  qualquer endereço com dados de alguém. */
+export function paginaComPixeis(lang: string, caminho: string): boolean {
+  const resto = caminho === `/${lang}` ? "" : caminho.startsWith(`/${lang}/`) ? caminho.slice(lang.length + 1) : null;
+  return resto !== null && ["", "/registo", "/termos", "/privacidade", "/cookies"].includes(resto);
 }

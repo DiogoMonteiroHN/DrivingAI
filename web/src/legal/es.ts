@@ -168,7 +168,7 @@ export const es: TextosLegais = {
             "Anthropic: genera las respuestas del debrief; recibe los datos de la sesión, las decisiones de debriefs anteriores en el mismo circuito, el estado de tus programas de entrenamiento (con fechas) y la conversación, sin tu nombre ni tu correo.",
             "ElevenLabs: genera la voz del ingeniero (en los planes de pago); recibe solo el texto que hay que decir.",
             "Stripe: gestiona los pagos de las suscripciones (de momento solo en modo de prueba, sin cobros); recibe tu correo, el país y lo que escribas en el pago (nombre, dirección de facturación, tarjeta y el número de identificación fiscal, si lo indicas). Nosotros no vemos el número de la tarjeta: solo guardamos el plan, el estado, las fechas y los identificadores de Stripe.",
-            "Meta Platforms Ireland y Google Ireland: solo si aceptas los píxeles en el banner de cookies, reciben la página visitada, datos técnicos del navegador y la IP, para medir nuestros anuncios (ver la Política de cookies). Desactivados por defecto. [POR CONFIRMAR con el abogado: corresponsabilidad y transferencias fuera de la UE.]",
+            "Meta Platforms Ireland y Google Ireland: solo si aceptas los píxeles en el banner de cookies, reciben la dirección de la página pública visitada, datos técnicos del navegador y la IP, para medir nuestros anuncios (ver la Política de cookies). Desactivados por defecto. [POR CONFIRMAR con el abogado: corresponsabilidad y transferencias fuera de la UE.]",
             "El proveedor de tu navegador (por ejemplo, Google en Chrome), si usas el micrófono en el debrief: es el navegador quien convierte tu voz en texto, y puede enviarla a su proveedor. Nosotros solo recibimos el texto que decidas enviar.",
           ],
           "Algunos de estos proveedores pueden tratar datos fuera del Espacio Económico Europeo; en esos casos se aplican las garantías previstas en el RGPD (decisiones de adecuación o cláusulas contractuales tipo). [POR CONFIRMAR: contrato de encargo de tratamiento y garantías de cada proveedor.]",
@@ -224,11 +224,11 @@ export const es: TextosLegais = {
       {
         t: "2. Píxeles de publicidad y medición (solo con consentimiento)",
         p: [
-          "Están desactivados por defecto. Cuando los activemos, mostraremos un banner con «Aceptar» y «Rechazar», con el mismo peso, y nada se carga antes de que aceptes. Puedes cambiar tu elección en cualquier momento en esta página; si rechazas, borramos sus cookies en esta web.",
+          "Están desactivados por defecto y solo se cargan si aceptas en el banner, que tiene «Aceptar» y «Rechazar» con el mismo peso. Aunque los aceptes, solo cuentan visitas en las páginas públicas (inicio, registro y textos legales), nunca en las páginas de tu cuenta. Puedes cambiar tu elección en cualquier momento en esta página; si rechazas, dejan de funcionar al momento y borramos sus cookies en esta web. [POR CONFIRMAR con el abogado: una sola elección para publicidad y medición, en lugar de una por finalidad.]",
           [
             "Píxel de Meta (Meta Platforms Ireland): mide las visitas que llegan desde nuestros anuncios en Facebook e Instagram. Cookies \"_fbp\" y \"_fbc\" (hasta 90 días).",
-            "Etiqueta de Google (Google Ireland): mide las visitas que llegan desde nuestros anuncios en Google y cuenta las visitas a las páginas. Cookies \"_ga\" y \"_ga_…\" (hasta 2 años) y \"_gcl_au\" (hasta 90 días).",
-            "Qué reciben: la página visitada, datos técnicos del navegador y la IP, que tratan también según sus propias políticas. No les enviamos tu correo ni datos de la cuenta. [POR CONFIRMAR con el abogado: plazos de las cookies y transferencias fuera de la UE.]",
+            "Etiqueta de Google (Google Ireland): mide las visitas que llegan desde nuestros anuncios en Google y cuenta las visitas a las páginas. Cookies \"_ga\" y \"_ga_…\" (hasta 2 años) y \"_gcl_…\" (hasta 90 días).",
+            "Qué reciben: la dirección de la página pública visitada (sin parámetros), datos técnicos del navegador y la IP, que tratan también según sus propias políticas. No les enviamos tu correo ni datos de la cuenta. [POR CONFIRMAR con el abogado: plazos de las cookies y transferencias fuera de la UE.]",
           ],
         ],
       },

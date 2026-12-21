@@ -67,7 +67,7 @@ export default async function LangLayout({ children, params }: LayoutProps<"/[la
       <body className="flex min-h-full flex-col">
         {children}
         {tc && <BannerCookies lang={lang} t={tc} />}
-        {escolha === "aceito" && <Pixeis meta={ids.meta} google={ids.google} nonce={nonce} />}
+        {escolha === "aceito" && <Pixeis lang={lang} meta={ids.meta} google={ids.google} nonce={nonce} />}
       </body>
     </html>
   );
