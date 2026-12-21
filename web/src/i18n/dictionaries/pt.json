@@ -602,7 +602,7 @@
         "poupancaDesgaste": "Voltas {de} a {ate}: {g} % menos desgaste dos pneus por volta do que nas outras.",
         "poupancaAmbos": "Voltas {de} a {ate}: {c} % menos combustível e {g} % menos desgaste dos pneus por volta do que nas outras.",
         "travagem": "Curva {curva}: em cada volta travaste mais tarde, {m} m mais tarde no fim.",
-        "setupAB": "Mudaste só {item}: {a} voltas com um setup e {b} com o outro.",
+        "setupAB": "Item mudado: {item} ({a} voltas com um setup e {b} com o outro).",
         "chuva": "{n} voltas válidas seguidas em molhado."
       },
       "programas": {
@@ -652,7 +652,7 @@
           "aprende": "Como te adaptas a pouca aderência."
         }
       },
-      "nota": "Contam as tuas últimas 100 sessões com voltas enviadas pela app (um programa feito numa sessão mais antiga volta a ficar por fazer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída das boxes não contam. A volta ideal é a da grelha de microssetores da sessão. Os programas \"em preparação\" ainda não podem ser verificados com os dados das sessões. A travagem, o setup A/B e a chuva só se podem verificar com os pontos de travagem, o setup ou a condição que a app envia no F1 25."
+      "nota": "Contam as tuas últimas 100 sessões com voltas enviadas pela app (um programa feito numa sessão mais antiga volta a ficar por fazer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída das boxes não contam. A volta ideal é a da grelha de microssetores da sessão. Os programas \"em preparação\" ainda não podem ser verificados com os dados das sessões. A travagem, o setup A/B e a chuva só se podem verificar quando a app envia os pontos de travagem, o setup ou o consumo de cada volta (o consumo, hoje, só no F1 25)."
     },
     "aceitarTermos": {
       "titulo": "Termos e Privacidade",

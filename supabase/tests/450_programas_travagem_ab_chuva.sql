@@ -81,10 +81,18 @@ begin
   s := pg_temp.sessao(u, '{}', '{1,2,3,4,5}');
   perform pg_temp.travagem(s, 2, '{300,303,null,309,312}');
   assert public.programa_extra_na_sessao('travagem', s) is null, 'volta sem a curva';
-  -- Cumpre na janela 2–6 da curva 7 (10 m exatos), não na 1–5.
-  s := pg_temp.sessao(u, '{}', '{1,2,3,4,5,6}');
-  perform pg_temp.travagem(s, 7, '{50,51,53,55,57,61}');
+  -- Cumpre na janela 4–8 da curva 7 (10 m exatos), com 3 voltas de base a 50 m.
+  s := pg_temp.sessao(u, '{}', '{1,2,3,4,5,6,7,8}');
+  perform pg_temp.travagem(s, 7, '{50,50,50,51,53,55,57,61}');
   assert public.programa_extra_na_sessao('travagem', s) = '{"curva": 7, "ganho_m": 10.0}', 'cumpre';
+  -- O mesmo bloco sem base (só as 5 voltas): não chega.
+  s := pg_temp.sessao(u, '{}', '{1,2,3,4,5}');
+  perform pg_temp.travagem(s, 7, '{51,53,55,57,61}');
+  assert public.programa_extra_na_sessao('travagem', s) is null, 'sem base';
+  -- Base com muito ruído (desvio ~7,7 m): 12 m de ganho não sai do ruído.
+  s := pg_temp.sessao(u, '{}', '{1,2,3,4,5,6,7,8,9}');
+  perform pg_temp.travagem(s, 7, '{100,112,94,106,100,103,106,109,112}');
+  assert public.programa_extra_na_sessao('travagem', s) is null, 'dentro do ruído';
 end $$;
 
 -- Setup A/B.
@@ -157,14 +165,15 @@ do $$ begin
   assert (select disponivel and sessao is null from public.meus_programas_extra() where programa = 'travagem'), 'travagem por fazer';
 end $$;
 reset role;
--- Cumpre a travagem; tem setups e a condição guardada: setupAB, depois chuva, depois feitos.
+-- Cumpre a travagem e tem setups: setupAB. A condição "seco" guardada não torna a chuva
+-- disponível (os outros jogos mandam sempre "seco"); só o consumo medido.
 do $$
 declare
   p uuid := '00000000-0000-0000-0000-0000000450a1';
-  s uuid := pg_temp.sessao(p, '{"inicio": "seco"}', '{1,2,3,4,5,6}');
+  s uuid := pg_temp.sessao(p, '{"inicio": "seco"}', '{1,2,3,4,5,6,7,8,9}');
 begin
-  perform pg_temp.travagem(s, 2, '{300,303,306,309,312,315}');
-  perform pg_temp.setups(s, array_fill('{"asa_frente": 5}'::jsonb, array[6]));
+  perform pg_temp.travagem(s, 2, '{300,300,300,300,303,306,309,312,315}');
+  perform pg_temp.setups(s, array_fill('{"asa_frente": 5}'::jsonb, array[9]));
 end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000450a1');
 do $$ begin
@@ -181,14 +190,9 @@ begin
 end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000450a1');
 do $$ begin
-  assert public.meu_programa_do_dia() = 'chuva', 'chuva';
-end $$;
-reset role;
-select pg_temp.sessao('00000000-0000-0000-0000-0000000450a1', '{"inicio": "chuva-fraca"}', '{1,2,3,4,5}');
-select pg_temp.as_user('00000000-0000-0000-0000-0000000450a1');
-do $$ begin
-  assert public.meu_programa_do_dia() = 'feitos', 'todos feitos';
-  assert (select count(*) from public.meus_programas_extra() where sessao is not null) = 3, 'os 3 feitos';
+  assert public.meu_programa_do_dia() = 'feitos', 'sem consumo: a chuva não se sugere';
+  assert (select not disponivel from public.meus_programas_extra() where programa = 'chuva'), 'chuva sem dados';
+  assert (select count(*) from public.meus_programas_extra() where sessao is not null) = 2, 'travagem e setupAB feitos';
   -- As funções internas não se chamam de fora.
   assert pg_temp.sqlstate($q$select public.programa_extra_na_sessao('chuva', gen_random_uuid())$q$) = '42501', 'interna';
   assert pg_temp.sqlstate($q$select public.programa_extra_disponivel(auth.uid(), 'chuva')$q$) = '42501', 'interna 2';
@@ -198,6 +202,7 @@ reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000450a2');
 do $$ begin
   assert (select count(*) from public.meus_programas_extra() where sessao is not null) = 3, 'os de Q (dele)';
+  assert (select disponivel from public.meus_programas_extra() where programa = 'chuva'), 'Q tem consumo: chuva disponível';
 end $$;
 reset role;
 select pg_temp.as_user(null);

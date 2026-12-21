@@ -602,7 +602,7 @@
         "poupancaDesgaste": "Voltas {de} a {ate}: {g}% menos desgaste dos pneus por volta do que nas outras.",
         "poupancaAmbos": "Voltas {de} a {ate}: {c}% menos combustível e {g}% menos desgaste dos pneus por volta do que nas outras.",
         "travagem": "Curva {curva}: a cada volta você freou mais tarde, {m} m mais tarde no fim.",
-        "setupAB": "Você mudou só {item}: {a} voltas com um setup e {b} com o outro.",
+        "setupAB": "Item mudado: {item} ({a} voltas com um setup e {b} com o outro).",
         "chuva": "{n} voltas válidas seguidas no molhado."
       },
       "programas": {
@@ -652,7 +652,7 @@
           "aprende": "Como você se adapta a pouca aderência."
         }
       },
-      "nota": "Contam suas últimas 100 sessões com voltas enviadas pelo app (um programa feito numa sessão mais antiga volta a ficar por fazer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída dos boxes não contam. A volta ideal é a da grade de microssetores da sessão. Os programas \"em preparação\" ainda não podem ser verificados com os dados das sessões. A freada, o setup A/B e a chuva só podem ser verificados com os pontos de freada, o setup ou a condição que o app envia no F1 25."
+      "nota": "Contam suas últimas 100 sessões com voltas enviadas pelo app (um programa feito numa sessão mais antiga volta a ficar por fazer). Só contam voltas válidas, com o tempo oficial do jogo e medidas por inteiro: as voltas de entrada e saída dos boxes não contam. A volta ideal é a da grade de microssetores da sessão. Os programas \"em preparação\" ainda não podem ser verificados com os dados das sessões. A freada, o setup A/B e a chuva só podem ser verificados quando o app envia os pontos de freada, o setup ou o consumo de cada volta (o consumo, hoje, só no F1 25)."
     },
     "aceitarTermos": {
       "titulo": "Termos e Privacidade",

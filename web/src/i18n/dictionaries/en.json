@@ -602,7 +602,7 @@
         "poupancaDesgaste": "Laps {de} to {ate}: {g}% less tyre wear per lap than the others.",
         "poupancaAmbos": "Laps {de} to {ate}: {c}% less fuel and {g}% less tyre wear per lap than the others.",
         "travagem": "Corner {curva}: you braked later every lap, {m} m later by the end.",
-        "setupAB": "You changed only {item}: {a} laps on one setup and {b} on the other.",
+        "setupAB": "Item changed: {item} ({a} laps on one setup and {b} on the other).",
         "chuva": "{n} valid laps in a row in the wet."
       },
       "programas": {
@@ -652,7 +652,7 @@
           "aprende": "How you adapt to low grip."
         }
       },
-      "nota": "Based on your last 100 sessions with laps sent by the app (a programme done in an older session goes back to not done). Only valid, fully measured laps with the game's official time count; in and out laps don't. The ideal lap comes from the session's mini-sector grid. \"In the works\" programmes can't be checked from session data yet. Braking, the setup A/B test and the wet track can only be checked with the braking points, setup or conditions the app sends in F1 25."
+      "nota": "Based on your last 100 sessions with laps sent by the app (a programme done in an older session goes back to not done). Only valid, fully measured laps with the game's official time count; in and out laps don't. The ideal lap comes from the session's mini-sector grid. \"In the works\" programmes can't be checked from session data yet. Braking, the setup A/B test and the wet track can only be checked when the app sends the braking points, setup or consumption of each lap (consumption, for now, only in F1 25)."
     },
     "aceitarTermos": {
       "titulo": "Terms and Privacy",

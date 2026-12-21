@@ -7,20 +7,27 @@
 -- - travagem: numa curva, 5 voltas que contam com números seguidos, cada uma a começar a
 --   travar pelo menos 1 m mais tarde do que a anterior e pelo menos 10 m mais tarde no total
 --   (corner_metrics.travagem_m: metros desde a meta onde começa a travagem; a numeração das
---   curvas é fixa dentro da sessão). Mede o ponto de travagem a avançar com as voltas a contar
---   (sem sair dos limites). NÃO mede a pressão no pedal ao longo da travagem nem "até onde o
+--   curvas é fixa dentro da sessão). E acima do ruído dessa curva na sessão: a base são as
+--   outras voltas que contam com essa curva (pelo menos 3); a média das 5 tem de ficar
+--   max(5 m, 2 desvios-padrão da base) depois da média da base, e a última max(10 m, 3 desvios).
+--   Sem isto, a variação normal entre voltas (3–5 m) dava o programa como feito por acaso
+--   (medido pela revisão com pontos ao acaso). Mede o ponto de travagem a avançar com as
+--   voltas a contar (sem sair dos limites). NÃO mede a pressão no pedal ao longo da travagem nem "até onde o
 --   piloto trava com confiança": isso fica para quando se analisar o ficheiro da volta.
 -- - setupAB: dois setups na mesma sessão, cada um em pelo menos 3 voltas que contam, que
 --   diferem num só item (lap_setups.setup; os 4 pneus_psi contam como um item; o combustível
 --   não conta, porque pode ser o do carro e não o do setup: ⚠️ por confirmar no código da app).
 --   Mede que se fez o teste; NÃO diz qual dos setups foi melhor (isso é o 3.10).
+--   A repartição dos travões e os diferenciais mudam-se em pista: 3 voltas para cada lado
+--   dessa mudança também contam como teste A/B.
 -- - chuva: 5 voltas que contam com números seguidos em molhado: com pneu intermédio ou de chuva
 --   (lap_consumo.composto 7 ou 8) ou, sem composto medido, numa sessão que começou com chuva
 --   (sessions.condicoes->>'inicio' chuva-fraca/chuva-forte). A condição da sessão é só a do
 --   início (a app não manda a condição de cada volta).
 --
 -- Só se sugerem a quem tem os dados (como os pneus): travagem com corner_metrics, setupAB com
--- lap_setups, chuva com a condição da sessão guardada (a app manda-a no F1 25). Ordem do
+-- lap_setups, chuva com consumo medido por volta (lap_consumo: só o F1 25 o envia; a condição
+-- da sessão não serve, porque nos outros jogos a app manda sempre "seco"). Ordem do
 -- programa do dia: os 6 de antes, depois travagem, setupAB e chuva. Pontos e licença: não
 -- (ver ESTADO).
 --
@@ -41,6 +48,7 @@ declare
   c int;
   t real[];
   r record;
+  base record;
   chuva_inicio boolean;
   molhada boolean[];
 begin
@@ -66,7 +74,15 @@ begin
             end if;
           end loop;
           if t[i + 4] - t[i] >= 10 then
-            return jsonb_build_object('curva', c, 'ganho_m', round((t[i + 4] - t[i])::numeric, 1));
+            -- A base: as outras voltas que contam com esta curva.
+            select count(*) as n, avg(x.v) as media, coalesce(stddev_samp(x.v), 0) as dp into base
+              from unnest(t, boas) with ordinality as x (v, boa, o)
+             where x.boa and x.v is not null and (x.o < i or x.o > i + 4);
+            if base.n >= 3
+               and (t[i] + t[i + 1] + t[i + 2] + t[i + 3] + t[i + 4]) / 5 >= base.media + greatest(5, 2 * base.dp)
+               and t[i + 4] >= base.media + greatest(10, 3 * base.dp) then
+              return jsonb_build_object('curva', c, 'ganho_m', round((t[i + 4] - t[i])::numeric, 1));
+            end if;
           end if;
         end ok_bloco;
       end loop;
@@ -129,7 +145,7 @@ revoke execute on function public.programa_extra_na_sessao(text, uuid) from publ
 create function public.programa_extra_disponivel(p_user uuid, p_programa text) returns boolean
 language sql stable security definer set search_path = '' as $$
   with ultimas as (
-    select s.id, s.condicoes from public.sessions s
+    select s.id from public.sessions s
      where s.user_id = p_user and exists (select 1 from public.laps l where l.session_id = s.id)
      order by s.created_at desc limit 100
   )
@@ -138,7 +154,8 @@ language sql stable security definer set search_path = '' as $$
                                   join public.corner_metrics m on m.lap_id = l.id)
     when 'setupAB' then exists (select 1 from ultimas u join public.laps l on l.session_id = u.id
                                  join public.lap_setups x on x.lap_id = l.id)
-    when 'chuva' then exists (select 1 from ultimas u where nullif(u.condicoes ->> 'inicio', '') is not null)
+    when 'chuva' then exists (select 1 from ultimas u join public.laps l on l.session_id = u.id
+                               join public.lap_consumo c on c.lap_id = l.id)
     else false
   end
 $$;

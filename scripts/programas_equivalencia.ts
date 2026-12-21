@@ -5,7 +5,7 @@
 // para a saída; scripts/test-supabase.sh corre-o no Postgres local.
 // Uso: node --experimental-strip-types scripts/programas_equivalencia.ts [pilotos] [semente]
 import { grelhaMicrosetores } from "../web/src/lib/microsetores.ts";
-import { estadoProgramas, proximoPrograma, type SessaoPrograma, type VoltaPrograma } from "../web/src/lib/programas.ts";
+import { type Estado, estadoProgramas, proximoPrograma, type SessaoPrograma, type VoltaPrograma } from "../web/src/lib/programas.ts";
 
 const PILOTOS = Number(process.argv[2] ?? 150);
 let semente = Number(process.argv[3] ?? 20261221) >>> 0;
@@ -181,7 +181,16 @@ function piloto(nome: string, sessoes: SessaoPrograma[]) {
     .filter((x) => x.laps.length > 0)
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .slice(0, 100);
-  const prog = proximoPrograma(estadoProgramas(doSite, grelhaMicrosetores)) ?? "feitos";
+  // Travagem, setup A/B e chuva (medidos só na base de dados, migração 20261220031000): estes
+  // pilotos não têm pontos de travagem nem setups; a chuva fica disponível a quem tem consumo
+  // medido e nunca feita (só compostos secos e sem condição de chuva).
+  const comConsumo = doSite.some((x) => x.laps.some((v) => v.combustivel_kg != null || v.desgaste_pct != null));
+  const daBase: Estado[] = [
+    { id: "travagem", avaliado: false, feito: null },
+    { id: "setupAB", avaliado: false, feito: null },
+    { id: "chuva", avaliado: comConsumo, feito: null },
+  ];
+  const prog = proximoPrograma(estadoProgramas(doSite, grelhaMicrosetores, daBase)) ?? "feitos";
   esperado.push([nome, user, prog]);
   contagens.set(prog, (contagens.get(prog) ?? 0) + 1);
 }
