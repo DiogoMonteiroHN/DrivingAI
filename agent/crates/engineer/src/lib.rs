@@ -21,6 +21,7 @@ pub mod team;
 #[cfg(test)]
 mod testlaps;
 pub mod tyres;
+pub mod wear;
 
 pub use arbiter::{Arbiter, Decision, DrivingState, Message, Priority, in_corner};
 pub use corners::{
@@ -35,6 +36,8 @@ pub use prefs::{CallTiming, Detail, DriverPrefs, DrivingMode, PrefChange, Topic}
 pub use ptt::{PttEvent, PushToTalk};
 pub use race_follow::{RaceFollow, RaceNow};
 pub use summary::{
-    RaceInfo, challenge_briefing, race_plan, session_summary, spoken_time, spoken_time_in,
+    RaceInfo, StartTyre, challenge_briefing, race_plan, session_summary, spoken_time,
+    spoken_time_in,
 };
 pub use team::{Specialist, TeamBoard, TeamLine, TeamStatus};
+pub use wear::{TyreSample, WearLearner, WearRate};
