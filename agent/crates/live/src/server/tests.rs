@@ -9,6 +9,7 @@ fn start(lan: bool) -> (LiveServer, Arc<LiveHub>) {
             lan,
             hz: 50,
             max_clients: 2,
+            ..Default::default()
         },
         hub.clone(),
     )
@@ -299,4 +300,17 @@ fn limits_open_connections() {
     drop(idle);
     std::thread::sleep(Duration::from_millis(300));
     assert!(get(a, "/").starts_with("HTTP/1.1 200"));
+}
+
+#[test]
+fn ecra_na_lingua_da_voz() {
+    // A página leva o `lang` pedido; uma língua desconhecida fica em PT-PT.
+    assert!(super::index_html("en-GB").contains("<html lang=\"en-GB\">"));
+    assert!(super::index_html("es-ES").contains("<html lang=\"es-ES\">"));
+    assert!(super::index_html("fr-FR").contains("<html lang=\"pt-PT\">"));
+    assert!(super::index_html("en-GB\"><script>").contains("<html lang=\"pt-PT\">"));
+    // Os textos das 4 línguas vêm com o agente (sem rede).
+    for l in super::LINGUAS {
+        assert!(super::TEXTOS_JS.contains(&format!("\"{l}\"")), "{l}");
+    }
 }

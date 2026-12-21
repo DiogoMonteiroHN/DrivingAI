@@ -276,16 +276,15 @@ impl Agent {
             crate::voz_cloud::sintetizador(conta, &lang)
         });
         let hub = LiveHub::new();
-        let live = LiveServer::start(LiveConfig::default(), hub.clone())
+        // O ecrã ao vivo fala a língua da voz.
+        let ecra = LiveConfig {
+            lingua: lingua.code().to_string(),
+            ..Default::default()
+        };
+        let live = LiveServer::start(ecra.clone(), hub.clone())
             .or_else(|_| {
                 // Porta habitual ocupada: o sistema escolhe outra.
-                LiveServer::start(
-                    LiveConfig {
-                        port: 0,
-                        ..Default::default()
-                    },
-                    hub.clone(),
-                )
+                LiveServer::start(LiveConfig { port: 0, ..ecra }, hub.clone())
             })
             .map_err(|e| log.error("ecrã", format!("não arrancou: {e}")))
             .ok();
