@@ -222,6 +222,31 @@ impl Https {
     }
 }
 
+impl Https {
+    /// GET (sem corpo): só para descarregar ficheiros (ex.: a volta do colega no duelo).
+    fn pedir_get(&self, p: &Pedido<'_>) -> Result<ureq::http::Response<ureq::Body>, String> {
+        let prazo = self
+            .max
+            .map_or(Duration::from_secs(20), |m| m.min(Duration::from_secs(20)));
+        let mut pedido = self
+            .agent
+            .get(p.url)
+            .config()
+            .timeout_global(Some(prazo))
+            .build()
+            .header("apikey", p.apikey);
+        if let Some(b) = p.bearer {
+            pedido = pedido.header("Authorization", &format!("Bearer {b}"));
+        }
+        pedido.call().map_err(|e| match e {
+            ureq::Error::Timeout(_) => "tempo esgotado".to_string(),
+            ureq::Error::Io(_) | ureq::Error::ConnectionFailed => "sem ligação".into(),
+            ureq::Error::HostNotFound => "servidor não encontrado".into(),
+            _ => "erro de rede".into(),
+        })
+    }
+}
+
 impl Transport for Https {
     fn enviar(&self, p: &Pedido<'_>) -> Result<(u16, String), String> {
         let mut r = self.pedir(p)?;
@@ -237,7 +262,11 @@ impl Transport for Https {
     }
 
     fn enviar_bytes(&self, p: &Pedido<'_>, max: u64) -> Result<(u16, Vec<u8>), String> {
-        let mut r = self.pedir(p)?;
+        let mut r = if p.metodo == "GET" {
+            self.pedir_get(p)?
+        } else {
+            self.pedir(p)?
+        };
         let status = r.status().as_u16();
         let bytes = r
             .body_mut()
@@ -382,6 +411,7 @@ pub fn enviar_pendentes(
 
 pub mod conta;
 pub mod desafios;
+pub mod duelo;
 pub mod preferencias;
 pub mod voltas;
 pub mod voz;

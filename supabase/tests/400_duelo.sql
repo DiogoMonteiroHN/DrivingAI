@@ -203,4 +203,28 @@ do $$ begin
 end $$;
 commit;
 
+-- A app (em pista): a volta do colega mais rápido, só o ficheiro e o tempo.
+begin;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000004a1');
+do $$ begin
+  assert (select ficheiro from public.duelo_volta_app('f1-25', 'pista:5', 'f1', 'seco'))
+    = 'laps/00000000-0000-0000-0000-0000000004a2/00000000-0000-0000-0000-0000000042c4/1.zst';
+  assert (select tempo_ms from public.duelo_volta_app('f1-25', 'pista:5', 'f1', 'seco')) = 91000;
+  assert (select count(*) from public.duelo_volta_app('f1-25', 'pista:5', 'f1', 'chuva-forte')) = 0;
+  assert (select count(*) from public.duelo_volta_app('f1-25', 'pista:7', 'f1', 'seco')) = 0;
+end $$;
+commit;
+begin;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000004a4');
+do $$ begin
+  assert (select count(*) from public.duelo_volta_app('f1-25', 'pista:5', 'f1', 'seco')) = 0, 'fora da equipa vê';
+end $$;
+rollback;
+begin;
+select pg_temp.as_user(null);
+do $$ begin
+  assert pg_temp.fails($q$select * from public.duelo_volta_app('f1-25', 'pista:5', 'f1', 'seco')$q$);
+end $$;
+rollback;
+
 select 'ok 400_duelo';

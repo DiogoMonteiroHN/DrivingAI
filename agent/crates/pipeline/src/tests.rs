@@ -1356,3 +1356,69 @@ fn other_games_use_the_ids_of_the_source() {
         "o mesmo id que a base de dados aceita"
     );
 }
+
+/// Como [`run`], com a volta de um colega como referência do duelo (passo 3.12).
+fn run_with_mate(laps: &[Corners], mate: Option<drivingai_core::Lap>) -> Vec<String> {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut said = Vec::new();
+    let mut now = 0u64;
+    let mut last = 0u32;
+    p.on_datagram(&session(0, 30), now);
+    let mut set = false;
+    for (i, c) in laps.iter().enumerate() {
+        let (packets, t) = lap(i as u8 + 1, c, last, now);
+        for (ts, b) in packets {
+            for dec in p.on_datagram(&b, ts) {
+                let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+                said.push(m.text);
+            }
+            if !set && let Some((g, _)) = p.track_now() {
+                p.set_duel_reference(g, p.condition(), mate.clone());
+                assert!(mate.is_none() || p.has_duel_reference(g, p.condition()));
+                set = true;
+            }
+            now = ts;
+        }
+        last = t + i as u32;
+    }
+    p.on_datagram(&lap_data(laps.len() as u8 + 1, 0.0, 0, last), now + 20);
+    said
+}
+
+/// A volta (fechada) de um piloto que faz estas curvas.
+fn closed_lap(c: Corners) -> drivingai_core::Lap {
+    let (mut p, _) = run(&[c, c]);
+    p.flush_closed_laps();
+    p.take_closed_laps()
+        .into_iter()
+        .map(|l| l.lap)
+        .find(|l| l.usable())
+        .expect("volta do colega")
+}
+
+#[test]
+fn the_duel_says_where_the_teammate_gains() {
+    let mut quicker = TRACK;
+    quicker[1].1 = 175.0; // o colega leva mais velocidade na curva 2
+    let mate = closed_lap(quicker);
+    let said = run_with_mate(&[TRACK, TRACK], Some(mate));
+    let duel: Vec<_> = said
+        .iter()
+        .filter(|t| t.contains("o teu colega ganha-te"))
+        .collect();
+    assert_eq!(duel.len(), 1, "uma vez, não a cada volta: {said:?}");
+    assert!(
+        duel[0].starts_with("Curva 2: o teu colega ganha-te "),
+        "{duel:?}"
+    );
+    assert!(
+        drivingai_engineer::speech::pieces(duel[0]).is_some(),
+        "só pedaços gravados"
+    );
+}
+
+#[test]
+fn no_duel_without_the_teammate_lap() {
+    let said = run_with_mate(&[TRACK, TRACK], None);
+    assert!(!said.iter().any(|t| t.contains("colega")), "{said:?}");
+}

@@ -9,6 +9,7 @@
 mod agent;
 mod conta;
 mod desafios;
+mod duelo;
 mod preferencias;
 mod voltas;
 mod voz_cloud;
@@ -386,6 +387,7 @@ fn main() {
     }
     preferencias::iniciar(log.clone(), conta.clone(), agent.clone());
     desafios::iniciar(log.clone(), conta.clone(), agent.clone());
+    duelo::iniciar(log.clone(), conta.clone(), agent.clone());
 
     let result = tauri::Builder::default()
         // Uma só cópia: abrir de novo mostra a janela que já existe (uma porta UDP, um ícone).
