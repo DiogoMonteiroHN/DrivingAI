@@ -6,7 +6,8 @@ Uso: python3 scripts/verificar-voz-instalador.py <pasta do executável> [instala
 Para cada língua, `<pasta>/voice/<língua>/manifest.json` tem de existir, ser dessa língua e
 ter cada ficheiro das suas frases na mesma pasta. Ficheiros que não são para o piloto
 (`verificacao.json`, a pasta `.bruto/`) não podem ir. Com o instalador, confere também que
-o tamanho chega para levar as bibliotecas (≈ 9 MB cada; o Ogg/Opus quase não comprime).
+o tamanho chega para levar as bibliotecas (medido no CI a 21/12: sem vozes ≈ 4 MB, com as 4
+línguas 30,9 MB, ≈ 6,7 MB por língua depois de comprimido).
 Sai com erro (código 1) e diz o que falta.
 """
 import json
@@ -14,8 +15,9 @@ import pathlib
 import sys
 
 LINGUAS = ["pt-PT", "pt-BR", "es-ES", "en-GB"]
-# 4 bibliotecas de ≈ 9 MB: um instalador mais pequeno do que isto não as leva.
-MIN_INSTALADOR_MB = 30
+# Abaixo disto o instalador não leva as vozes (sem elas tem ≈ 4 MB). A falta de uma só
+# língua apanha-se acima, ficheiro a ficheiro; este limite só apanha o instalador sem vozes.
+MIN_INSTALADOR_MB = 20
 
 
 def main() -> int:
