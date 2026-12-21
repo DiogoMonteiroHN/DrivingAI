@@ -246,6 +246,14 @@ impl Library {
         self.clips.get(id)
     }
 
+    /// O texto de cada pedaço carregado (id, texto), na língua desta biblioteca. Os pedaços
+    /// cujo `.ogg` falta não estão aqui (o `load` deixa-os de fora).
+    pub fn texts(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.clips
+            .iter()
+            .map(|(id, c)| (id.as_str(), c.text.as_str()))
+    }
+
     /// O que tocar para uma mensagem: os `pieces` (de
     /// `drivingai_engineer::speech::pieces`) se houver todos, senão o `text` em voz gerada.
     /// `speed_pct` e `volume_pct` vêm das preferências do piloto.
