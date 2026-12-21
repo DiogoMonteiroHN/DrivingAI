@@ -14,7 +14,7 @@ export async function escolherCookies(dados: FormData): Promise<void> {
   const voltar = caminhoSeguro(lang, dados.get("voltar"));
   if (e !== "aceito" && e !== "recusado") redirect(voltar);
   const jar = await cookies();
-  jar.set(COOKIE_CONSENTIMENTO, valorConsentimento(e, idsDoAmbiente()), {
+  jar.set(COOKIE_CONSENTIMENTO, valorConsentimento(e, idsDoAmbiente(), String(dados.get("mostrados") ?? "")), {
     path: "/", maxAge: VALIDADE_CONSENTIMENTO_S, sameSite: "lax", secure: process.env.NODE_ENV === "production", httpOnly: true,
   });
   if (e === "recusado") {

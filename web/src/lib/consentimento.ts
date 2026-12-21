@@ -18,9 +18,14 @@ export function chavesAtivas(ids: IdsPixeis): string[] {
   return (["meta", "google", "tiktok"] as const).filter((k) => ids[k] !== null);
 }
 
-/** Valor do cookie: "2:recusado" ou "2:aceito:google,meta" (os fornecedores ativos quando aceitou). */
-export function valorConsentimento(e: Escolha, ids: IdsPixeis): string {
-  return e === "aceito" ? `${VERSAO_CONSENTIMENTO}:aceito:${chavesAtivas(ids).sort().join(",")}` : `${VERSAO_CONSENTIMENTO}:recusado`;
+/** Valor do cookie: "2:recusado" ou "2:aceito:google,meta". Ao aceitar, guardam-se só os
+ *  fornecedores que estavam ativos E que o banner mostrou (`mostrados`, do formulário): um
+ *  deploy entre ver e clicar não junta um pixel que a pessoa não viu. */
+export function valorConsentimento(e: Escolha, ids: IdsPixeis, mostrados?: string): string {
+  if (e !== "aceito") return `${VERSAO_CONSENTIMENTO}:recusado`;
+  const vistos = mostrados === undefined ? null : new Set(mostrados.split(","));
+  const chaves = chavesAtivas(ids).filter((k) => vistos === null || vistos.has(k));
+  return `${VERSAO_CONSENTIMENTO}:aceito:${chaves.sort().join(",")}`;
 }
 
 /** Escolha guardada. "aceito" só vale se todos os pixels ativos agora estavam aceites; um

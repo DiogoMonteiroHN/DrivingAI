@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { TEXTOS_LEGAIS } from "@/legal";
-import { COOKIE_CONSENTIMENTO, idsDoAmbiente, lerConsentimento, temPixeis } from "@/lib/consentimento";
+import { chavesAtivas, COOKIE_CONSENTIMENTO, idsDoAmbiente, lerConsentimento, temPixeis } from "@/lib/consentimento";
 import { PaginaLegal } from "../_legal/pagina-legal";
 import { escolherCookies } from "../cookies-acoes";
 
@@ -31,6 +31,7 @@ export default async function Pagina({ params }: PageProps<"/[lang]/cookies">) {
       <form action={escolherCookies} className="flex gap-2">
         <input type="hidden" name="lang" value={lang} />
         <input type="hidden" name="voltar" value={`/${lang}/cookies`} />
+        <input type="hidden" name="mostrados" value={chavesAtivas(ids).join(",")} />
         <button type="submit" name="escolha" value="recusado" className={botao}>{t.recusar}</button>
         <button type="submit" name="escolha" value="aceito" className={botao}>{t.aceitar}</button>
       </form>

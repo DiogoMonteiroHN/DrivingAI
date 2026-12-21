@@ -25,6 +25,11 @@ test("só vale a escolha da versão atual e com os fornecedores ativos aceites",
   assert.equal(lerConsentimento("1:recusado", mg), null);
   assert.equal(lerConsentimento("2:aceito:meta;x", mg), null);
   assert.equal(lerConsentimento(undefined, mg), null);
+  assert.equal(lerConsentimento("2:aceito:tiktok,meta,google,meta", mgt), "aceito", "duplicados e ordem");
+  assert.equal(lerConsentimento("2:aceito:", mg), null, "lista vazia");
+  // O banner mostrou Meta e Google; entretanto ligou-se o TikTok: só se guardam os mostrados.
+  assert.equal(valorConsentimento("aceito", mgt, "meta,google"), "2:aceito:google,meta");
+  assert.equal(lerConsentimento(valorConsentimento("aceito", mgt, "meta,google"), mgt), null);
 });
 
 test("a CSP só se abre para os pixels configurados", () => {
