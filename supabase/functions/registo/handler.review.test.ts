@@ -28,6 +28,8 @@ function deps(over: Partial<Deps> = {}, fetchBody?: unknown) {
     marcarValidada: async (...args: unknown[]) => {
       calls.push(["validada", ...args]);
     },
+    linguaDisponivel: async (c: string) => ["pt-PT", "pt-BR", "es-ES", "en-GB"].includes(c),
+    linguaDoPais: async (p: string) => ({ PT: "pt-PT", BR: "pt-BR", ES: "es-ES" } as Record<string, string>)[p] ?? null,
     ...over,
   } as Deps;
   return { d, calls };

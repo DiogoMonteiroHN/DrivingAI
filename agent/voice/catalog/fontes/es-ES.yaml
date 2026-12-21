@@ -62,7 +62,17 @@ modelos:
   fatigue.var.s1d1: "un segundo y una décima más que antes."
   fatigue.var.sd: "{sm} segundos y {df} décimas más que antes."
   fatigue.var.sd1: "{sm} segundos y una décima más que antes."
+  # Duelo com colega (3.12): corner.N + duel.mate_gains + duel.gain.N (N em décimas, 1 a 30).
+  duel.gain.d1: "una décima."
+  duel.gain.d: "{df} décimas."
+  duel.gain.s1: "un segundo."
+  duel.gain.s: "{sm} segundos."
+  duel.gain.s1d1: "un segundo y una décima."
+  duel.gain.s1d: "un segundo y {df} décimas."
+  duel.gain.sd1: "{sm} segundos y una décima."
+  duel.gain.sd: "{sm} segundos y {df} décimas."
 fixas:
+  duel.mate_gains: "tu compañero te saca"
   corner.lose_time: aquí pierdes tiempo, sigue la línea de referencia.
   corner.good: muy bien, igual que la referencia.
   delta.same: igual que tu mejor vuelta.

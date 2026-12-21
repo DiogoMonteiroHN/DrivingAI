@@ -22,10 +22,11 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 - 2.6 Média de cada piloto na equipa — ramo `passo/2.6-media` — 20/12/2026
 - 3.10 "O que correu bem" no resumo — ramo `passo/3.10-correu-bem` (PR #77) — 20/12/2026
-- 4.4 Plano Equipa — ramo `passo/4.4-equipa` (PR #238) — 20/12/2026 (sessão "3.3 debrief, 3.4 programas"; migração `20261220011500`; a seguir ligar a compra do Equipa ao Stripe)
 - 5.2 Assetto Corsa Competizione — ramo `passo/5.2-acc` — 20/12/2026 (mesma sessão do 5.1; crate novo `agent/crates/telemetry-acc`; migração reservada `20261220012000` só para aceitar `acc` na coluna `jogo`)
-- 3.12 Duelo com um colega de equipa, curva a curva — ramo `passo/3.12-duelo` — 20/12/2026 (sessão aberta pela "Tarefas para a Conta B"; a seguir 3.14 `passo/3.14-pedais` e 3.6 `passo/3.6-estilo`; migrações 20261220010000–20261220010900, testes SQL 400+)
-- 5.4 Mapa real das pistas (OpenStreetMap) — ramo `passo/5.4-mapa-real` — 20/12/2026 (sessão aberta pela "Tarefas para a Conta B"; sem migração prevista; se for precisa, 20261220014000–20261220014900)
+- 3.12 Duelo, parte em pista — à espera das frases `duel.*` no `main` (site, 3.14 e 3.6 já no `main`: #232, #239, #240) — 20/12/2026
+- 3.5 Equipa virtual completa e spotter — ramos `passo/3.5-equipa-virtual` (parte 1), `passo/3.5-spotter` (parte 2), `passo/3.5-resto` (parte 3) — 20/12/2026 (sessão aberta pela "Tarefas para a Conta B"; plano em `docs/ESTADO.md`; migrações reservadas 20261220015000–20261220015900, só se forem precisas)
+- Correções (membro com lugar pago em O meu plano; campeonato sem calendário) — ramo `passo/correcoes-plano-campeonato` (PR #258) — 20/12/2026 (sessão "3.3 debrief, 3.4 programas"; migração `20261220016000`)
+- 4.7 Beta fechada — ramo `passo/4.7-beta` — 20/12/2026 (mesma sessão; migrações `20261220016100`–`20261220016900`; depois 4.2 cookies e pixels)
 
 ## Conta B (línguas, vozes, marketing)
 

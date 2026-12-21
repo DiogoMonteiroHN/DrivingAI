@@ -84,7 +84,7 @@ export const pt: TextosLegais = {
       },
       {
         t: "10. Software e marca",
-        p: ["O código da app está publicado sob a licença FSL-1.1-ALv2. O nome LapsMate, o logótipo e a identidade visual são nossos. O serviço na cloud é nosso. [A CONFIRMAR com o jurista: titular dos direitos de autor do código.]"],
+        p: ["O código da app está publicado sob a licença FSL-1.1-ALv2. O nome LapsMate, o logótipo e a identidade visual são nossos. O serviço na cloud é nosso. [A CONFIRMAR com o jurista: titular dos direitos de autor do código.]", "O traçado real das pistas no mapa vem do OpenStreetMap (© contribuidores do OpenStreetMap) e está disponível sob a Open Database License (ODbL) 1.0. Os traçados que preparámos a partir dele não são nossos: estão sob a mesma licença e qualquer pessoa os pode descarregar em /dados/pistas-osm.json. Mais informação em openstreetmap.org/copyright."],
       },
       {
         t: "11. Disponibilidade",

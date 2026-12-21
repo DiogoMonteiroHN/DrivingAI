@@ -5,14 +5,15 @@ import { hasLocale } from "@/i18n/config";
 import { exigirConta } from "@/lib/conta";
 import { chamarPagamentos, erroPagamento } from "@/lib/pagamentos";
 
-/** Abre o pagamento no Stripe (só o Pro, mensal ou anual). O plano só muda pelo webhook. */
+/** Abre o pagamento no Stripe (Pro ou Equipa, mensal ou anual). O plano só muda pelo webhook. */
 export async function abrirPagamento(dados: FormData): Promise<void> {
   const l = String(dados.get("lang") ?? "");
   const lang = hasLocale(l) ? l : "pt";
   const aqui = `/${lang}/conta/plano`;
   await exigirConta(lang, aqui);
   const periodo = dados.get("periodo") === "anual" ? "anual" : "mensal";
-  const r = await chamarPagamentos({ acao: "checkout", plano: "pro", periodo, lang });
+  const plano = dados.get("plano") === "equipa" ? "equipa" : "pro";
+  const r = await chamarPagamentos({ acao: "checkout", plano, periodo, lang });
   const url = typeof r.corpo?.url === "string" ? r.corpo.url : null;
   if (r.status === 200 && url && /^https:\/\/checkout\.stripe\.com\//.test(url)) redirect(url);
   redirect(`${aqui}?erro=${erroPagamento(r)}`);

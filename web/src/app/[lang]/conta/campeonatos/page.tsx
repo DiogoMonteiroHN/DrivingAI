@@ -144,7 +144,9 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
                   <p className="text-sm text-texto-3">{t.sairTexto}</p>
                   <button type="submit" className={botao2}>{t.sair}</button>
                 </form>
-              ) : estadoCampeonato(rondasDe(atual.id), agora) === "acabado" || rondasDe(atual.id).length === 0 ? (
+              ) : rondasDe(atual.id).length === 0 ? (
+                <p className="text-texto-2">{motivos.semRondas}</p>
+              ) : estadoCampeonato(rondasDe(atual.id), agora) === "acabado" ? (
                 <p className="text-texto-2">{motivos.fechado}</p>
               ) : (
                 <form action={entrarCampeonato} className="flex flex-col gap-3">

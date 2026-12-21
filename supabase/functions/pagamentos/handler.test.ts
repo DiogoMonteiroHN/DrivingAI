@@ -9,10 +9,11 @@ function falso(o: Partial<Deps> = {}) {
   let cliente: string | null = null;
   const deps: Deps = {
     configurado: true,
-    precos: { pro_mensal: "price_PM", pro_anual: "price_PA" },
+    precos: { pro_mensal: "price_PM", pro_anual: "price_PA", equipa_anual: "price_EA" },
     site: "https://lapsmate.com",
     allow: async () => true,
     podeComprar: async () => ({ estado: "ok", pais: "PT" }),
+    lugarPagoEquipa: async () => false,
     cliente: async () => cliente,
     ligarCliente: async (_u, c) => { cliente ??= c; return cliente; },
     async stripe(caminho, corpo, chave) {
@@ -36,7 +37,7 @@ test("sem sessão: 401; estado diz se está configurado e em modo de teste", asy
   const f = falso();
   assert.equal((await handle(null, { acao: "estado" }, f.deps)).status, 401);
   assert.deepEqual((await handle(USER, { acao: "estado" }, f.deps)).corpo,
-    { ok: true, configurado: true, modo: "teste", planos: { pro_mensal: true, pro_anual: true } });
+    { ok: true, configurado: true, modo: "teste", planos: { pro_mensal: true, pro_anual: true, equipa_mensal: false, equipa_anual: true } });
   const g = falso({ configurado: false });
   assert.equal((await handle(USER, { acao: "estado" }, g.deps)).corpo.configurado, false);
 });
@@ -81,11 +82,21 @@ test("checkout recusado: já tem, país, plano errado, língua, limite", async (
   const base = { acao: "checkout", plano: "pro", periodo: "mensal", lang: "pt" };
   assert.equal((await handle(USER, base, falso({ podeComprar: async () => ({ estado: "ja_tem", pais: "PT" }) }).deps)).status, 409);
   assert.equal((await handle(USER, base, falso({ podeComprar: async () => ({ estado: "pais", pais: "US" }) }).deps)).status, 403);
-  assert.equal((await handle(USER, { ...base, plano: "equipa" }, falso().deps)).corpo.erro, "plano");
+  assert.equal((await handle(USER, { ...base, plano: "outro" }, falso().deps)).corpo.erro, "plano");
+  // Equipa mensal sem preço configurado: em preparação; anual: abre.
+  assert.equal((await handle(USER, { ...base, plano: "equipa" }, falso().deps)).corpo.erro, "em_preparacao");
+  const eq = falso();
+  assert.equal((await handle(USER, { ...base, plano: "equipa", periodo: "anual" }, eq.deps)).status, 200);
+  assert.equal(eq.pedidos.find((p) => p.caminho === "/v1/checkout/sessions")?.corpo.get("line_items[0][price]"), "price_EA");
   assert.equal((await handle(USER, { ...base, periodo: "semanal" }, falso().deps)).corpo.erro, "plano");
   assert.equal((await handle(USER, { ...base, lang: "fr" }, falso().deps)).status, 400);
   assert.equal((await handle(USER, base, falso({ allow: async () => false }).deps)).status, 429);
   assert.equal((await handle(USER, { acao: "outra" }, falso().deps)).status, 400);
+  // Lugar pago numa equipa: o Pro é recusado antes de ir ao Stripe; o Equipa continua possível.
+  const lug = falso({ lugarPagoEquipa: async (id) => id === USER.id });
+  assert.deepEqual((await handle(USER, base, lug.deps)), { status: 409, corpo: { ok: false, erro: "lugar_equipa" } });
+  assert.deepEqual(lug.pedidos, []);
+  assert.equal((await handle(USER, { ...base, plano: "equipa", periodo: "anual" }, lug.deps)).status, 200);
   assert.equal((await handle(USER, null, falso().deps)).status, 400);
 });
 
