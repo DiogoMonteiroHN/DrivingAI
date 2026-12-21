@@ -370,6 +370,24 @@
         "fechou": "Vuelta cerrada.",
         "ver": "Ver en la biblioteca",
         "volta": "Vuelta {n}"
+      },
+      "recomendado": {
+        "titulo": "Reglaje de la biblioteca recomendado",
+        "texto": "El ingeniero busca en la biblioteca reglajes de otros pilotos para este circuito, coche y condición (y para clasificación o carrera, si la sesión lo indica). Pone primero los de pilotos de tu nivel y los hechos con la pista a una temperatura parecida.",
+        "recomendado": "Recomendado",
+        "alternativa": "Alternativa",
+        "porque": "Por qué:",
+        "motivoBase": "mismo circuito, coche y condición",
+        "motivoNivel": "piloto de tu nivel ({nivel})",
+        "motivoTemperatura": "pista a {t} °C, cerca de la tuya",
+        "motivoAvaliacao": "nota media {media} de {n} pilotos",
+        "motivoAvaliacao1": "nota {media} de 1 piloto",
+        "vazio": "Todavía no hay reglajes de otros pilotos en la biblioteca para este circuito, coche y condición.",
+        "semCondicao": "Esta sesión no tiene la condición de la pista (seco o lluvia), así que el ingeniero no recomienda ningún reglaje de la biblioteca.",
+        "verBiblioteca": "Ver la biblioteca de reglajes",
+        "nota": "Los tiempos y las temperaturas vienen de la app de cada piloto y todavía no están verificados. Prueba el reglaje en unos libres antes de usarlo en carrera.",
+        "motivoTemperaturaPiloto": "pista a {t} °C (indicada por el piloto), cerca de la tuya",
+        "porVerificar": "Todavía no comprobado con las reglas del juego."
       }
     },
     "nav": {
@@ -1548,7 +1566,12 @@
       "jogo": "Juego",
       "carro": "Coche"
     },
-    "verVoltas": "Vueltas abiertas para estudiar"
+    "verVoltas": "Vueltas abiertas para estudiar",
+    "meuNivel": "Solo de pilotos de mi nivel",
+    "meuNivelNota": "Mostrando reglajes de pilotos con la licencia {nivel}, como la tuya. Solo aparecen autores que muestran la licencia en su página pública.",
+    "meuNivelSemConta": "Para ver reglajes de pilotos de tu nivel, inicia sesión.",
+    "meuNivelEntrar": "Iniciar sesión",
+    "meuNivelSemLicenca": "Todavía no tienes licencia, así que este filtro no se aplica. La licencia aparece después de las primeras sesiones."
   },
   "publico": {
     "naoVerificado": "Tiempos enviados por la app de cada piloto; todavía no se verifican.",
