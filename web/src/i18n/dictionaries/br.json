@@ -77,7 +77,7 @@
           "itens": [
             "Tudo o que o Grátis tem",
             "Debrief com o engenheiro (IA) depois da sessão",
-            "Setup sugerido por IA, dentro das regras",
+            "Setup sugerido por IA, dentro das regras (em breve)",
             "Voz natural, até 10.000 caracteres por dia",
             "40 GB para clipes"
           ]
@@ -356,7 +356,7 @@
         },
         "erros": {
           "para": "Escolha para qual sessão é o setup: com parc fermé, mudam as alterações permitidas.",
-          "plano": "As sugestões de setup do engenheiro são dos planos Pro e Equipe.",
+          "plano": "As sugestões de setup do engenheiro ainda estão em preparação. Vão fazer parte dos planos Pro e Equipe.",
           "limite": "Limite de pedidos atingido por agora. Tente mais tarde.",
           "configurar": "As sugestões de setup ainda não estão disponíveis. Tente mais tarde.",
           "semRegras": "Ainda não há regras para este jogo ou esta temporada, por isso o engenheiro não sugere nada.",
