@@ -1,0 +1,38 @@
+import "server-only";
+import type { supabaseServidor } from "./supabase";
+import { marcar2faServidor, sessaoDoToken } from "./site-servidor";
+
+export type Resultado2fa = "ok" | "codigo" | "limite" | "sessao" | "erro";
+
+/** Verifica o código da app de autenticação e marca a sessão como feita PELO SITE. Sem essa marca
+ *  (que só o servidor do site põe) a base de dados não dá acesso de Super Admin, mesmo com aal2:
+ *  assim as tentativas feitas diretamente na API do Auth, fora do limite de 10 por hora, não
+ *  servem (migração 20261220049000). */
+export async function verificarCodigo2fa(
+  supabase: NonNullable<Awaited<ReturnType<typeof supabaseServidor>>>,
+  piloto: string,
+  fator: string,
+  codigo: string,
+): Promise<Resultado2fa> {
+  const { data: pode, error: e1 } = await supabase.rpc("tentar_2fa");
+  if (e1) return "erro";
+  if (pode !== true) return "limite";
+  const { data: desafio, error: e2 } = await supabase.auth.mfa.challenge({ factorId: fator });
+  const { data: feito, error: e3 } = desafio
+    ? await supabase.auth.mfa.verify({ factorId: fator, challengeId: desafio.id, code: codigo })
+    : { data: null, error: e2 };
+  if (e3 || !feito || !desafio) {
+    const c = e3?.code ?? "";
+    if (c === "mfa_verification_failed" || c === "mfa_challenge_expired" || c === "mfa_verification_rejected") return "codigo";
+    if (c.startsWith("over_") || e3?.status === 429) return "limite";
+    if (c === "session_not_found" || c === "bad_jwt" || e3?.status === 401 || e3?.status === 403) return "sessao";
+    return e3?.status === 422 || e3?.status === 400 ? "codigo" : "erro";
+  }
+  const sessao = sessaoDoToken(feito.access_token);
+  if (sessao && await marcar2faServidor({ user: piloto, session: sessao, desafio: desafio.id })) return "ok";
+  // Sem a marca, a sessão ficava a meio (segundo passo feito, mas sem servir): sai, para o piloto
+  // poder entrar outra vez.
+  console.error("2fa: a sessão não ficou marcada");
+  await supabase.auth.signOut({ scope: "local" });
+  return "sessao";
+}

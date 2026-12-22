@@ -21,6 +21,10 @@ function deps(over: Partial<Deps> = {}) {
     linkEnviado: async (e) => {
       chamadas.push(`enviado:${e[0]}`);
     },
+    marcar2fa: async (u, s, x) => {
+      chamadas.push(`2fa:${u[0]}${s[0]}${x[0]}`);
+      return true;
+    },
     ...over,
   };
   return { d, chamadas };
@@ -39,6 +43,17 @@ test("config-debrief com código errado na base de dados devolve dados null", as
   const { d } = deps({ configDebrief: async () => null });
   const r = await handle("POST", auth, { acao: "config-debrief", token: H("b") }, d);
   assert.deepEqual(r.body, { ok: true, dados: null });
+});
+
+test("marcar-2fa valida os ids e devolve se ficou marcada", async () => {
+  const { d, chamadas } = deps();
+  const id = (c: string) => `${c.repeat(8)}-0000-4000-8000-000000000000`;
+  const p = { acao: "marcar-2fa", user: id("1"), session: id("2"), desafio: id("3") };
+  assert.deepEqual((await handle("POST", auth, p, d)).body, { ok: true, marcada: true });
+  assert.equal((await handle("POST", auth, { ...p, session: "x" }, d)).status, 400);
+  assert.equal((await handle("POST", "Bearer errado", p, d)).status, 401);
+  assert.deepEqual(chamadas, ["2fa:123"]);
+  assert.deepEqual((await handle("POST", auth, p, deps({ marcar2fa: async () => false }).d)).body, { ok: true, marcada: false });
 });
 
 test("link-enviado conta para o e-mail e valida o hash", async () => {
