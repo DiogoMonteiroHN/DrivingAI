@@ -282,6 +282,7 @@
         "codigos": {
           "parc_ferme": "Parc fermé: after qualifying only some parameters can be changed.",
           "parc_ferme_a_seguir": "Parc fermé comes next: pick a setup now that works for both qualifying and the race.",
+          "parc_ferme_temporario": "Parc fermé (WEC): after qualifying the setup can't be touched until Race Control lifts parc fermé; before the race it's free again.",
           "jogo_por_confirmar": "The game's rules haven't been confirmed by an official source yet.",
           "regra_por_confirmar": "Some regulations still need to be confirmed by an official source.",
           "excecao_por_confirmar": "An exception to the rules still needs to be confirmed by an official source.",

@@ -115,6 +115,8 @@ export interface Categoria {
     consequencia?: { texto: string; confirmado: boolean; artigo?: string };
     /** O texto do aviso de parc fermé desta categoria (sem ele: o da F1). */
     texto?: string;
+    /** Termina antes da corrida (WEC: quando o Race Control o levanta): aviso `parc_ferme_temporario`. */
+    temporario?: boolean;
   };
   pneus?: {
     artigo: string;
@@ -184,6 +186,7 @@ export interface Contexto {
 
 export type CodigoAviso =
   | "parc_ferme"
+  | "parc_ferme_temporario"
   | "parc_ferme_a_seguir"
   | "jogo_por_confirmar"
   | "regra_por_confirmar"
@@ -318,7 +321,7 @@ export function momento(ctx: Contexto, dados: DadosRegras = REGRAS): Momento | E
     : [...daCategoria].filter((id) => doJogo.has(id));
 
   avisos.unshift({
-    codigo: "parc_ferme",
+    codigo: pf.temporario ? "parc_ferme_temporario" : "parc_ferme",
     texto: pf.texto ??
       "Parc fermé: o setup está fechado desde a saída das boxes na qualificação até à partida. Só se pode mexer no que o regulamento deixa.",
     parametros: ordem(livres, jogo),
@@ -592,15 +595,18 @@ export function pneusDaClasse(categoria: string, ano: number, classe: string, da
   const por_confirmar = (cat.pneus?.por_confirmar ?? []).filter((x) => x.classe === classe).map((x) => x.texto);
   const provas = (cat.pressao_camber?.provas ?? []).filter((x) => x.classe === classe);
   if (!alocacao && por_confirmar.length === 0 && provas.length === 0) return null;
+  // As regras gerais de pneus só valem para uma classe que o regulamento cobre (com alocação
+  // confirmada): uma classe fora dele (LMP2 no WEC) não recebe regras como se fossem dela.
+  const coberta = alocacao !== null;
   const fontes = new Set<string>();
-  if (alocacao && cat.pneus) fontes.add(cat.pneus.fonte);
+  if (cat.pneus && (coberta || por_confirmar.length)) fontes.add(cat.pneus.fonte);
   for (const p of provas) fontes.add(p.documento);
   if (cat.pressao_camber && provas.length) fontes.add(cat.fonte);
   return {
     alocacao,
     por_confirmar,
     provas,
-    regras: [...(cat.pneus?.regras ?? []), ...(cat.pressao_camber?.regras ?? [])],
+    regras: coberta ? [...(cat.pneus?.regras ?? []), ...(cat.pressao_camber?.regras ?? [])] : [],
     fontes: [...fontes],
   };
 }

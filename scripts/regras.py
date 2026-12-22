@@ -153,8 +153,10 @@ def validar_categoria(p: Path, nomes: set[str]) -> dict:
     pf = chaves(
         d["parc_ferme"], o + ".parc_ferme",
         {"artigo", "confirmado", "sessoes", "avisar_antes_de", "permitido", "ajustavel_pelo_piloto"},
-        {"outros_permitidos", "excecoes", "consequencia", "texto"},
+        {"outros_permitidos", "excecoes", "consequencia", "texto", "temporario"},
     )
+    if "temporario" in pf:
+        booleano(pf["temporario"], o + ".parc_ferme.temporario")
     if "texto" in pf:
         texto(pf["texto"], o + ".parc_ferme.texto", 400)
     for k in ("sessoes", "avisar_antes_de"):

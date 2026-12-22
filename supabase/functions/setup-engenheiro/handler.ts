@@ -126,7 +126,10 @@ export const MAX_SUGERIDAS = 4;
 export type Para = TipoSessao | "qualificacao_iniciada";
 const PARAS: readonly string[] = [...TIPOS_SESSAO, "qualificacao_iniciada"];
 /** Sessões para as quais o setup já está fechado (parc fermé desde a qualificação). Falha
- *  fechada: na sprint também (a regra da sprint não está modelada). */
+ *  fechada: na sprint também (a regra da sprint não está modelada). Pensado para a F1: no WEC
+ *  (parc fermé temporário, a corrida não está em `sessoes`) o setup para a corrida a partir de um
+ *  treino fica livre; a partir de uma qualificação fica fechado (não se sabe se o Race Control
+ *  já o levantou). Hoje o LMU não tem parâmetros; com parâmetros, rever por categoria. */
 const FECHA_PARA: readonly TipoSessao[] = ["sprint", "corrida"];
 const MAX_RESUMO = 600;
 

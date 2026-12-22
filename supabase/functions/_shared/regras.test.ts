@@ -412,8 +412,10 @@ test("WEC/LMU: treino livre (mas nada a sugerir); qualificação em parc fermé 
   const q = ok({ ...wec, tipo: "qualificacao" });
   assert.equal(q.parc_ferme, true);
   assert.deepEqual(q.livres, []);
-  const pf = q.avisos.find((a) => a.codigo === "parc_ferme")!;
+  // Aviso próprio (o site não mostra o texto da F1); nenhum "parc_ferme" da F1.
+  const pf = q.avisos.find((a) => a.codigo === "parc_ferme_temporario")!;
   assert.match(pf.texto, /Race Control/);
+  assert.ok(!q.avisos.some((a) => a.codigo === "parc_ferme"));
   assert.ok(q.avisos.some((a) => a.codigo === "jogo_por_confirmar"));
   assert.ok(q.avisos.some((a) => a.codigo === "outros_permitidos"));
   // O parc fermé do WEC é temporário: a corrida não está fechada pelo regulamento.
@@ -449,6 +451,10 @@ test("WEC: pneus por classe (Art. 6.5.4 corrigido pelo D10)", () => {
   const p = pneusDaClasse("wec", 2026, "lmp2")!;
   assert.equal(p.alocacao, null);
   assert.ok(p.por_confirmar.length > 0);
+  // As regras do campeonato não passam por regras do LMP2; a fonte diz de onde vem o porquê.
+  assert.deepEqual(p.regras, []);
+  assert.ok(p.fontes.some((f) => f.includes("d10")));
+  assert.ok(h.regras.length > 0);
   // Classe ou categoria sem regras de pneus: null (nada inventado).
   assert.equal(pneusDaClasse("wec", 2026, "gt4"), null);
   assert.equal(pneusDaClasse("f1", 2026, "hypercar"), null);
@@ -472,4 +478,13 @@ test("WEC: pressões e camber de Le Mans (D15); por confirmar sem números", () 
   }
   // Todas as entradas confirmadas com números têm fonte https.
   for (const p of regras().categoria("wec", 2026)!.pressao_camber!.provas) assert.ok(p.documento.startsWith("https://"));
+});
+
+test("guarda: um jogo de categoria com mínimos de pressão/camber não tem parâmetros de pressão nem geometria", () => {
+  // Os mínimos do WEC (D15) ainda não entram em validarAlteracoes (o de slick é a quente, não
+  // serve para o setup a frio). Se se juntarem parâmetros ao LMU, isto obriga a validar primeiro.
+  const lmu = regras().jogo("lmu")!;
+  assert.ok(regras().categoria("wec", 2026)!.pressao_camber);
+  const proibidos = lmu.parametros.filter((p) => p.grupo === "pressao_pneus" || p.grupo === "geometria" || /pressao|camber/.test(p.id));
+  assert.deepEqual(proibidos, []);
 });

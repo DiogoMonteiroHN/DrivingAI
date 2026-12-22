@@ -28,7 +28,9 @@ parc_ferme:
   sessoes: [qualificacao]
   # Sem aviso "o setup vai fechar até à partida": no WEC o parc fermé é temporário.
   avisar_antes_de: []
-  texto: "Parc fermé (WEC): depois da qualificação e da Hyperpole o carro fica em parc fermé até o Race Control o levantar. Até lá não se mexe no setup; depois disso, antes da corrida, volta a ser livre."
+  # Temporário: o site mostra o aviso próprio (código `parc_ferme_temporario`), não o da F1.
+  temporario: true
+  texto: "Parc fermé (WEC): no fim da qualificação (carros não apurados para a Hyperpole) e no fim da Hyperpole o carro fica em parc fermé até o Race Control o levantar. Até lá não se mexe no setup; depois, antes da corrida, volta a ser livre."
   # Em parc fermé nenhum parâmetro de setup se pode mudar (só verificar pressões e
   # temperaturas dos pneus, que não é mudar).
   permitido: []
@@ -41,8 +43,6 @@ parc_ferme:
     - texto: "Ligar uma alimentação externa para o arrefecimento interno, ou pôr arrefecimento externo à volta do carro (um mecânico)."
       artigo: "10.2.3"
     - texto: "Qualquer operação de segurança dos sistemas híbridos."
-      artigo: "10.2.3"
-    - texto: "Entre a qualificação e a Hyperpole, os carros apurados podem ser trabalhados (incluindo combustível e troca de pneus)."
       artigo: "10.2.3"
 
 # Pneus de piso seco por carro (Art. 6.5.4, tabela corrigida pela decisão D10 de 28/04/2026).

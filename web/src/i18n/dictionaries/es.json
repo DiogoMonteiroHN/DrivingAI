@@ -282,6 +282,7 @@
         "codigos": {
           "parc_ferme": "Parc fermé: después de la clasificación solo se pueden cambiar algunos parámetros.",
           "parc_ferme_a_seguir": "Después viene el parc fermé: elige ya un reglaje que sirva para la clasificación y para la carrera.",
+          "parc_ferme_temporario": "Parc fermé (WEC): después de la clasificación no se toca el reglaje hasta que Race Control levante el parc fermé; antes de la carrera vuelve a ser libre.",
           "jogo_por_confirmar": "Las reglas del juego aún no están confirmadas en una fuente oficial.",
           "regra_por_confirmar": "Hay reglas del reglamento aún por confirmar en una fuente oficial.",
           "excecao_por_confirmar": "Hay una excepción a las reglas aún por confirmar en una fuente oficial.",

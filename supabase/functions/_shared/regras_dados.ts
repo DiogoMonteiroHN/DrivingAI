@@ -133,17 +133,14 @@ export const REGRAS: DadosRegras = {
           {
             "artigo": "10.2.3",
             "texto": "Qualquer operação de segurança dos sistemas híbridos."
-          },
-          {
-            "artigo": "10.2.3",
-            "texto": "Entre a qualificação e a Hyperpole, os carros apurados podem ser trabalhados (incluindo combustível e troca de pneus)."
           }
         ],
         "permitido": [],
         "sessoes": [
           "qualificacao"
         ],
-        "texto": "Parc fermé (WEC): depois da qualificação e da Hyperpole o carro fica em parc fermé até o Race Control o levantar. Até lá não se mexe no setup; depois disso, antes da corrida, volta a ser livre."
+        "temporario": true,
+        "texto": "Parc fermé (WEC): no fim da qualificação (carros não apurados para a Hyperpole) e no fim da Hyperpole o carro fica em parc fermé até o Race Control o levantar. Até lá não se mexe no setup; depois, antes da corrida, volta a ser livre."
       },
       "pneus": {
         "artigo": "6.5.4",
