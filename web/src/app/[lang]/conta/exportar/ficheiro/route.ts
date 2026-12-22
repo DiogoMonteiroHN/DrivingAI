@@ -1,5 +1,5 @@
 import { hasLocale } from "@/i18n/config";
-import { erroExportar, ficheirosDoPiloto, nomeFicheiro, pedidoExportar, VALIDADE_LINKS_S, voltasCsv } from "@/lib/exportar";
+import { erroExportar, ficheirosDoPiloto, nomeFicheiro, origemDoSite, pedidoExportar, VALIDADE_LINKS_S, voltasCsv } from "@/lib/exportar";
 import { supabaseServidor } from "@/lib/supabase";
 
 // Exportar os meus dados: POST de um formulário da página, uma parte de cada vez (uma
@@ -7,24 +7,27 @@ import { supabaseServidor } from "@/lib/supabase";
 // que verifica a sessão recente, o 2FA e o limite de pedidos e filtra pelo id do próprio.
 export const dynamic = "force-dynamic";
 
-const voltar = (pedido: Request, lang: string, erro: string) =>
-  Response.redirect(new URL(`/${lang}/conta/exportar?erro=${erro}`, pedido.url), 303);
+// Redirecionamentos relativos: o browser resolve-os no endereço que usou (atrás de um proxy,
+// o `request.url` pode ser a porta interna do Next).
+const para = (caminho: string) => new Response(null, { status: 303, headers: { Location: caminho } });
+const voltar = (lang: string, erro: string) => para(`/${lang}/conta/exportar?erro=${erro}`);
 
 export async function POST(pedido: Request, ctx: RouteContext<"/[lang]/conta/exportar/ficheiro">) {
   const { lang } = await ctx.params;
   if (!hasLocale(lang)) return new Response(null, { status: 404 });
   // Só formulários deste site (além do SameSite dos cookies): outro site não gasta o limite.
-  const origem = pedido.headers.get("Origin");
-  if (origem && origem !== new URL(pedido.url).origin) return new Response(null, { status: 403 });
+  if (!origemDoSite(pedido.headers.get("Origin"), pedido.url, process.env.SITE_URL)) {
+    return new Response(null, { status: 403 });
+  }
   const dados = await pedido.formData().catch(() => null);
   const p = pedidoExportar(dados?.get("formato"), dados?.get("parte"), dados?.get("pagina"));
   if (!p) return new Response(null, { status: 400 });
   const supabase = await supabaseServidor();
-  if (!supabase) return voltar(pedido, lang, "falhou");
+  if (!supabase) return voltar(lang, "falhou");
   const { data: u } = await supabase.auth.getUser();
-  if (!u.user) return Response.redirect(new URL(`/${lang}/entrar?seguinte=/${lang}/conta/exportar`, pedido.url), 303);
+  if (!u.user) return para(`/${lang}/entrar?seguinte=/${lang}/conta/exportar`);
   const { data, error } = await supabase.rpc("exportar_meus_dados", { p_parte: p.parte, p_pagina: p.pagina });
-  if (error || !data || typeof data !== "object") return voltar(pedido, lang, erroExportar(error?.message));
+  if (error || !data || typeof data !== "object") return voltar(lang, erroExportar(error?.message));
   const tudo = data as Record<string, unknown>;
 
   let corpo: string;
@@ -45,7 +48,7 @@ export async function POST(pedido: Request, ctx: RouteContext<"/[lang]/conta/exp
       for (let i = 0; i < caminhos.length; i += 500) {
         const { data: links, error: e } = await supabase.storage.from(bucket)
           .createSignedUrls(caminhos.slice(i, i + 500), VALIDADE_LINKS_S, { download: true });
-        if (e || !links) return voltar(pedido, lang, "falhou");
+        if (e || !links) return voltar(lang, "falhou");
         for (const l of links) if (l.signedUrl) linhas.push(l.signedUrl);
       }
     }

@@ -84,3 +84,18 @@ export function nomeFicheiro(formato: Formato, parte: Parte, pagina: number, ago
   const ext = formato === "json" ? "json" : formato === "csv" ? "csv" : "txt";
   return parte === "conta" ? `lapsmate-${d}-conta.${ext}` : `lapsmate-${d}-${parte}-${pagina + 1}.${ext}`;
 }
+
+/** O `Origin` de um POST é deste site? Sem `Origin` (browsers antigos) fica o SameSite dos
+ *  cookies. Vale a origem do pedido e a origem pública configurada (`SITE_URL`, só do servidor,
+ * `https`, ou `http` em localhost): atrás de um proxy fora da Vercel, o `request.url` é a porta interna do
+ *  Next e o próprio site seria recusado. Outro site não consegue mandar nenhuma das duas. */
+export function origemDoSite(origem: string | null, urlPedido: string, siteUrl: string | undefined): boolean {
+  if (origem === null) return true;
+  if (origem === new URL(urlPedido).origin) return true;
+  try {
+    const s = new URL(siteUrl ?? "");
+    return (s.protocol === "https:" || (s.protocol === "http:" && s.hostname === "localhost")) && origem === s.origin;
+  } catch {
+    return false;
+  }
+}

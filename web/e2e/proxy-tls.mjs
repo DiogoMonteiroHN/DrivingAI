@@ -37,12 +37,8 @@ const servidor = https.createServer({ cert: readFileSync(cert), key: readFileSyn
   cabecalhos["x-forwarded-for"] = req.socket.remoteAddress ?? "127.0.0.1";
   cabecalhos["x-forwarded-proto"] = "https";
   // O `next start` atrás deste proxy dá às rotas um request.url com a sua própria origem
-  // (https://localhost:<porta do next>, com o x-forwarded-proto), não a do browser (na Vercel é o https:// público). As
-  // rotas que comparam o Origin com essa origem (ex.: exportar) recusariam o próprio site: só
-  // o Origin igual a este proxy passa a ser o do next; outras origens ficam como vêm.
-  // As server actions (cabeçalho next-action) comparam só o anfitrião, com o x-forwarded-host:
-  // ficam como vêm.
-  if (!m && !req.headers["next-action"] && req.headers.origin === `https://${req.headers.host}`) cabecalhos.origin = `https://localhost:${alvo.port}`;
+  // (https://localhost:<porta do next>), não a do browser. O Origin fica como vem: a rota de
+  // exportar aceita também a origem pública (SITE_URL, que aqui é este proxy).
   const p = http.request({ host, port, path: caminho, method: req.method, headers: cabecalhos }, (r) => {
     const h = { ...r.headers };
     // Pela mesma razão, os redirecionamentos absolutos que as rotas fazem a partir do
