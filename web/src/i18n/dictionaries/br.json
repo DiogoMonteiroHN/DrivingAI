@@ -1094,7 +1094,7 @@
           "botao": "Desistir da compra aqui (até {data})",
           "titulo": "Desistir da compra",
           "texto": "Você tem 14 dias para desistir da compra sem dizer o motivo. Devolvemos tudo o que você pagou, em até 14 dias a partir deste pedido, e o plano termina.",
-          "textoLugares": "Você tem 14 dias para desistir da compra destas vagas extras ({n}) sem dizer o motivo. Devolvemos o que você pagou por elas, em até 14 dias a partir deste pedido, e as vagas saem da equipe. O seu plano Equipe continua. Os últimos membros a entrar podem ficar sem vaga paga.",
+          "textoLugares": "Você tem 14 dias para desistir da compra destas vagas extras ({n}) sem dizer o motivo. Devolvemos o que você pagou por elas, em até 14 dias a partir deste pedido, e as vagas saem da equipe. Isso não muda o resto do seu plano Equipe. Os últimos membros a entrar podem ficar sem vaga paga.",
           "nLugares": "vagas extras: {n}",
           "lugares": "Vagas extras ({n}), compradas em {data}.",
           "nome": "Nome",
@@ -1107,7 +1107,8 @@
           "ok": "Recebemos o seu pedido de desistência. A data e a hora ficam nesta página, e enviaremos a confirmação por e-mail.",
           "naoPode": "Já não é possível desistir desta compra por aqui. Se você acha que é um engano, escreva para {email}.",
           "erroEmail": "Esse e-mail não parece correto. Confira.",
-          "falhou": "Não foi possível registrar o pedido. Tente de novo ou escreva para {email}."
+          "falhou": "Não foi possível registrar o pedido. Tente de novo ou escreva para {email}.",
+          "lugaresErro": "Não foi possível ler as suas compras de vagas extras. Para desistir de uma, tente mais tarde ou escreva para a gente."
         },
         "fatura": {
           "titulo": "Dados para a fatura",
@@ -1328,7 +1329,7 @@
           "nd": "."
         },
         "aumentar": "Aumentar: você paga já, no cartão do plano, a parte proporcional até a próxima renovação. As novas vagas contam assim que o pagamento for aprovado. Você tem 14 dias para desistir da compra das vagas e receber o dinheiro de volta.",
-        "reduzir": "Reduzir: vale na hora, sem crédito nem reembolso do que você já pagou. Se você comprou as vagas há menos de 14 dias e quer o dinheiro de volta, use «Desistir da compra aqui» em vez de reduzir.",
+        "reduzir": "Reduzir: vale na hora, sem crédito nem reembolso do que você já pagou. Se você comprou as vagas há menos de 14 dias e quer o dinheiro de volta, use «Desistir da compra aqui» em vez de reduzir. As vagas que você acrescentar ficam no preço das que já tem; se ficar só com as 3 incluídas, uma nova compra é pelo preço que estiver à venda.",
         "minimo": "Mínimo: os membros que a equipe tem agora (incluindo você); para reduzir mais, remova membros primeiro. Máximo: {max} vagas.",
         "campo": "Vagas no total ({min} a {max})",
         "confirmo": "Confirmo: cada vaga a mais custa {preco} por período; cobram-se já, no cartão do plano, só os dias que faltam até a renovação (nunca mais do que {preco} por vaga). Reduzir não dá reembolso, mas você tem 14 dias para desistir desta compra.",

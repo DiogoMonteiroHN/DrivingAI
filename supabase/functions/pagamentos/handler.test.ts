@@ -463,8 +463,12 @@ test("admin_preco: sem preço atual usa (ou cria uma vez) o produto LapsMate do 
   assert.equal(r.status, 200);
   assert.deepEqual(f.registados, [[USER.id, "equipa", "anual", 37900, "price_CRIADO", null]]);
   // O lugar extra tem o seu próprio produto.
+  let nome: string | null = null;
   const l = falsoAdmin();
+  const criar = l.deps.stripe;
+  l.deps.stripe = async (c, corpo, chave) => { if (c === "/v1/products") nome = new URLSearchParams(corpo).get("name"); return await criar(c, corpo, chave); };
   assert.equal((await handle(USER, { acao: "admin_preco", plano: "lugar", periodo: "mensal", valor: 1190 }, l.deps)).status, 200);
+  assert.equal(nome, "LapsMate Equipa: lugar extra");
   assert.deepEqual(l.registados, [[USER.id, "lugar", "mensal", 1190, "price_CRIADO", null]]);
   // O Stripe devolve outro valor: nada se grava.
   const g = falsoAdmin({ async stripe(c) { return c === "/v1/prices" ? { status: 200, json: { id: "price_X", unit_amount: 1 } } : { status: 200, json: { id: "prod_NOVO" } }; } });

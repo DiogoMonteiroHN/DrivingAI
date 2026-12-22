@@ -1094,7 +1094,7 @@
           "botao": "Desistir del contrato aquí (hasta el {data})",
           "titulo": "Desistir del contrato",
           "texto": "Tienes 14 días para desistir de la compra sin dar motivos. Te devolvemos todo lo que pagaste, en un plazo de 14 días desde esta solicitud, y el plan termina.",
-          "textoLugares": "Tienes 14 días para desistir de la compra de estas plazas extra ({n}) sin dar motivos. Te devolvemos lo que pagaste por ellas, en un plazo de 14 días desde esta solicitud, y las plazas salen del equipo. Tu plan Equipo continúa. Los últimos miembros en entrar pueden quedarse sin plaza de pago.",
+          "textoLugares": "Tienes 14 días para desistir de la compra de estas plazas extra ({n}) sin dar motivos. Te devolvemos lo que pagaste por ellas, en un plazo de 14 días desde esta solicitud, y las plazas salen del equipo. Esto no cambia el resto de tu plan Equipo. Los últimos miembros en entrar pueden quedarse sin plaza de pago.",
           "nLugares": "plazas extra: {n}",
           "lugares": "Plazas extra ({n}), compradas el {data}.",
           "nome": "Nombre",
@@ -1107,7 +1107,8 @@
           "ok": "Hemos recibido tu solicitud de desistimiento. La fecha y la hora quedan en esta página, y te enviaremos la confirmación por correo.",
           "naoPode": "Ya no se puede desistir de esta compra desde aquí. Si crees que es un error, escríbenos a {email}.",
           "erroEmail": "Ese correo no parece correcto. Revísalo.",
-          "falhou": "No se ha podido registrar la solicitud. Inténtalo de nuevo o escríbenos a {email}."
+          "falhou": "No se ha podido registrar la solicitud. Inténtalo de nuevo o escríbenos a {email}.",
+          "lugaresErro": "No se han podido leer tus compras de plazas extra. Para desistir de una, inténtalo más tarde o escríbenos."
         },
         "fatura": {
           "titulo": "Datos para la factura",
@@ -1328,7 +1329,7 @@
           "nd": "."
         },
         "aumentar": "Aumentar: pagas ya, con la tarjeta del plan, la parte proporcional hasta la próxima renovación. Las plazas nuevas cuentan en cuanto se apruebe el pago. Tienes 14 días para desistir de la compra de las plazas y recuperar el dinero.",
-        "reduzir": "Reducir: tiene efecto inmediato, sin crédito ni reembolso de lo que ya pagaste. Si compraste las plazas hace menos de 14 días y quieres recuperar el dinero, usa «Desistir del contrato aquí» en lugar de reducir.",
+        "reduzir": "Reducir: tiene efecto inmediato, sin crédito ni reembolso de lo que ya pagaste. Si compraste las plazas hace menos de 14 días y quieres recuperar el dinero, usa «Desistir del contrato aquí» en lugar de reducir. Las plazas que añadas tienen el precio de las que ya tienes; si te quedas solo con las 3 incluidas, una nueva compra se hace al precio que esté a la venta.",
         "minimo": "Mínimo: los miembros que tiene ahora el equipo (tú incluido); para reducir más, quita miembros primero. Máximo: {max} plazas.",
         "campo": "Plazas en total ({min} a {max})",
         "confirmo": "Confirmo: cada plaza de más cuesta {preco} por periodo; se cobran ya, con la tarjeta del plan, solo los días que faltan hasta la renovación (nunca más de {preco} por plaza). Reducir no da reembolso, pero tienes 14 días para desistir de esta compra.",

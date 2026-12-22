@@ -87,6 +87,11 @@ function CasoLivreResolucao({ l, lang, quando, empresa, agora }: { l: Linha; lan
   const limite = Date.parse(l.em) + HORAS_CONFIRMAR * 3_600_000;
   const ate = String(x.devolver_ate).split("-").reverse().join("/");
   const lugares = typeof x.lugares === "number" ? x.lugares : null;
+  const n = (v: unknown) => (typeof v === "number" ? v : null);
+  const antes = lugares !== null && n(x.total) !== null ? n(x.total)! - lugares : null;
+  const atuais = n(x.atuais);
+  const outras = (Array.isArray(x.outras) ? x.outras : []) as { lugares: number; total: number; em: string; resolvida: boolean }[];
+  const jaPedidos = n(x.lugares_ja_pedidos);
   const valor = lugares !== null ? `o que pagaste por ${lugares === 1 ? "esse lugar extra" : `esses ${lugares} lugares extra`}` : typeof x.valor_cents === "number" ? `${(x.valor_cents / 100).toFixed(2).replace(".", ",")} €` : "tudo o que pagaste";
   if (l.resolvida_em) return null;
   return (
@@ -97,15 +102,26 @@ function CasoLivreResolucao({ l, lang, quando, empresa, agora }: { l: Linha; lan
       {typeof x.email === "string" && (
         <a className="underline" href={correio(x.email, `LapsMate: recebemos o teu pedido de livre resolução (${id})`, [
           "Olá,", "", `Confirmamos que recebemos, a ${quando.format(new Date(l.em))} (hora de Lisboa), o teu pedido para resolver o contrato da compra ${id}${lugares === null ? "" : " (lugares extra do Equipa)"}.`,
-          `Devolvemos ${valor} até ${ate}, pelo mesmo meio de pagamento sempre que for possível.${lugares === null ? "" : " O teu plano Equipa continua, sem esses lugares."}`, "", ...assinatura(empresa),
+          `Devolvemos ${valor} até ${ate}, pelo mesmo meio de pagamento sempre que for possível.${lugares === null ? "" : " Isto não muda o resto do teu plano Equipa."}`, "", ...assinatura(empresa),
         ])}>Preparar o e-mail de confirmação</a>
       )}
       {lugares !== null && (
         <ol className="list-decimal pl-5">
-          <li>No Stripe, abre a subscrição e tira {lugares} {lugares === 1 ? "lugar" : "lugares"} do item «lugar extra», sem acertos (sem crédito automático). Se já os tiraram, passa à frente. Não canceles a subscrição.</li>
+          {atuais === null || antes === null ? <li>À data do pedido, a subscrição já tinha acabado: não há lugares a tirar.</li> : (
+            <li>
+              A compra passou a equipa de {antes} para {antes + lugares} lugares; à data do pedido tinha {atuais}.{" "}
+              {outras.length > 0 ? <>Há mais compras de lugares nesta subscrição ({outras.map((o) => `${quando.format(new Date(o.em))}: ${o.total - o.lugares} para ${o.total}${o.resolvida ? ", resolvida" : ""}`).join("; ")}): confere quantos lugares devem ficar antes de mudar.</>
+                : atuais <= antes ? "Já não tem lugares desta compra: não tires nenhum."
+                : <>No Stripe, deixa a subscrição com {antes} lugares: {antes === 3 ? "tira o item «lugar extra»" : `o item «lugar extra» fica com quantidade ${antes - 3}`}, sem acertos (sem crédito automático).</>}{" "}
+              Não canceles a subscrição.
+            </li>
+          )}
           <li>Devolve o que foi pago por esses lugares: a fatura do dia da compra e, se entretanto houve renovação, a parte deles nessa fatura.</li>
           <li>Emite a nota de crédito, se já houver fatura.</li>
         </ol>
+      )}
+      {jaPedidos !== null && (
+        <p className="border-l-4 border-cobre p-2">Este piloto já tinha pedido à parte a devolução de {jaPedidos} {jaPedidos === 1 ? "lugar extra" : "lugares extra"} desta subscrição. Vê esses casos e não devolvas esse valor outra vez.</p>
       )}
       {/^LM[0-9A-F]{12}$/.test(id) && (
         <form action={terminarPlanoCaso} className="flex flex-wrap items-center gap-2">

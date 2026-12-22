@@ -31,6 +31,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
   let modoTeste = false;
   let cartao = null as ResolucaoCartao | null;
   let lugares: CompraLugares[] = [];
+  let semLugares = false;
   let planos: Record<string, boolean> = { pro_mensal: false, pro_anual: false, equipa_mensal: false, equipa_anual: false };
   let falhou = false;
   let pelaEquipa: { equipa: string; dono: string } | null = null;
@@ -75,6 +76,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
     modoTeste = configurado && e.corpo?.modo !== "real";
     cartao = ((rcc.data ?? []) as ResolucaoCartao[])[0] ?? null;
     lugares = (cl.data ?? []) as CompraLugares[];
+    semLugares = !!cl.error;
     const p = e.corpo?.planos as Record<string, unknown> | undefined;
     planos = Object.fromEntries(["pro_mensal", "pro_anual", "equipa_mensal", "equipa_anual"].map((k) => [k, p?.[k] === true]));
   }
@@ -182,6 +184,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
                 {rf.resolver.botao.replace("{data}", diaLisboa(lang, cartao.resolucao_ate))}
               </Link>
             ))}
+            {semLugares && sub?.plano === "equipa" && <p role="alert">{rf.resolver.lugaresErro}</p>}
             <ComprasLugares lang={lang} lista={lugares} dataHora={dataHora} t={rf.resolver} />
             {/* A data da beta vê-se sempre, também a quem tem subscrição ou lugar de equipa. */}
             {fimBeta && (emCurso || pelaEquipa) && !(proAPagar && !pelaEquipa) && <p className="text-texto-2">{t.betaTambem.replace("{data}", fimBeta)}</p>}

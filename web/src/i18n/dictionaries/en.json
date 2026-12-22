@@ -1094,7 +1094,7 @@
           "botao": "Withdraw from contract here (until {data})",
           "titulo": "Withdraw from contract",
           "texto": "You have 14 days to withdraw from your purchase without giving a reason. We refund everything you paid within 14 days of this request, and the plan ends.",
-          "textoLugares": "You have 14 days to withdraw from the purchase of these extra seats ({n}) without giving a reason. We refund what you paid for them within 14 days of this request, and the seats leave the team. Your Team plan continues. The last members to join may be left without a paid seat.",
+          "textoLugares": "You have 14 days to withdraw from the purchase of these extra seats ({n}) without giving a reason. We refund what you paid for them within 14 days of this request, and the seats leave the team. This doesn't change the rest of your Team plan. The last members to join may be left without a paid seat.",
           "nLugares": "extra seats: {n}",
           "lugares": "Extra seats ({n}), bought on {data}.",
           "nome": "Name",
@@ -1107,7 +1107,8 @@
           "ok": "We've received your withdrawal request. The date and time are on this page, and we'll send you the confirmation by email.",
           "naoPode": "You can no longer withdraw from this purchase here. If you think that's a mistake, write to us at {email}.",
           "erroEmail": "That email doesn't look right. Please check it.",
-          "falhou": "We couldn't record your request. Try again or write to us at {email}."
+          "falhou": "We couldn't record your request. Try again or write to us at {email}.",
+          "lugaresErro": "We couldn't load your extra seat purchases. To withdraw from one, try again later or write to us."
         },
         "fatura": {
           "titulo": "Invoice details",
@@ -1328,7 +1329,7 @@
           "nd": "."
         },
         "aumentar": "Adding seats: you pay now, on the plan's card, the prorated amount until the next renewal. The new seats count as soon as the payment goes through. You have 14 days to withdraw from the seat purchase and get your money back.",
-        "reduzir": "Removing seats: takes effect now, with no credit or refund for what you've already paid. If you bought the seats less than 14 days ago and want your money back, use “Withdraw from contract here” instead of removing them.",
+        "reduzir": "Removing seats: takes effect now, with no credit or refund for what you've already paid. If you bought the seats less than 14 days ago and want your money back, use “Withdraw from contract here” instead of removing them. Seats you add cost the same as the ones you already have; if you go back to just the 3 included seats, a new purchase is at the price on sale then.",
         "minimo": "Minimum: the team's current members (including you); to go lower, remove members first. Maximum: {max} seats.",
         "campo": "Total seats ({min} to {max})",
         "confirmo": "I confirm: each additional seat costs {preco} per period; only the days left until renewal are charged now, on the plan's card (never more than {preco} per seat). Removing seats gives no refund, but you have 14 days to withdraw from this purchase.",

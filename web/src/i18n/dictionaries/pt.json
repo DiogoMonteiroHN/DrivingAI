@@ -1094,7 +1094,7 @@
           "botao": "Resolver o contrato aqui (até {data})",
           "titulo": "Resolver o contrato",
           "texto": "Tens 14 dias para desistir da compra sem dizer porquê. Devolvemos tudo o que pagaste, no prazo de 14 dias a contar deste pedido, e o plano termina.",
-          "textoLugares": "Tens 14 dias para desistir da compra destes lugares extra ({n}) sem dizer porquê. Devolvemos o que pagaste por eles, no prazo de 14 dias a contar deste pedido, e os lugares saem da equipa. O teu plano Equipa continua. Os últimos membros a entrar podem ficar sem lugar pago.",
+          "textoLugares": "Tens 14 dias para desistir da compra destes lugares extra ({n}) sem dizer porquê. Devolvemos o que pagaste por eles, no prazo de 14 dias a contar deste pedido, e os lugares saem da equipa. Isto não muda o resto do teu plano Equipa. Os últimos membros a entrar podem ficar sem lugar pago.",
           "nLugares": "lugares extra: {n}",
           "lugares": "Lugares extra ({n}), comprados a {data}.",
           "nome": "Nome",
@@ -1107,7 +1107,8 @@
           "ok": "Recebemos o teu pedido para resolver o contrato. A data e a hora ficam nesta página, e mandamos-te a confirmação por e-mail.",
           "naoPode": "Esta compra já não se pode resolver por aqui. Se achas que é engano, escreve-nos para {email}.",
           "erroEmail": "Esse e-mail não parece certo. Confirma-o.",
-          "falhou": "Não foi possível registar o pedido. Tenta outra vez ou escreve-nos para {email}."
+          "falhou": "Não foi possível registar o pedido. Tenta outra vez ou escreve-nos para {email}.",
+          "lugaresErro": "Não foi possível ler as tuas compras de lugares extra. Para desistir de uma, tenta mais tarde ou escreve-nos."
         },
         "fatura": {
           "titulo": "Dados para a fatura",
@@ -1328,7 +1329,7 @@
           "nd": "."
         },
         "aumentar": "Aumentar: pagas já, no cartão do plano, a parte proporcional até à próxima renovação. Os lugares novos contam assim que o pagamento passar. Tens 14 dias para desistir da compra dos lugares e receber o dinheiro de volta.",
-        "reduzir": "Reduzir: tem efeito já, sem crédito nem reembolso do que já pagaste. Se compraste os lugares há menos de 14 dias e queres o dinheiro de volta, usa «Resolver o contrato aqui» em vez de reduzir.",
+        "reduzir": "Reduzir: tem efeito já, sem crédito nem reembolso do que já pagaste. Se compraste os lugares há menos de 14 dias e queres o dinheiro de volta, usa «Resolver o contrato aqui» em vez de reduzir. Os lugares que acrescentares ficam ao preço dos que já tens; se ficares só com os 3 incluídos, uma nova compra é ao preço que estiver à venda.",
         "minimo": "Mínimo: os membros que a equipa tem agora (tu incluído); para reduzir mais, remove membros primeiro. Máximo: {max} lugares.",
         "campo": "Lugares no total ({min} a {max})",
         "confirmo": "Confirmo: cada lugar a mais custa {preco} por período; cobram-se já, no cartão do plano, só os dias que faltam até à renovação (nunca mais do que {preco} por lugar). Reduzir não dá reembolso, mas tens 14 dias para desistir desta compra.",

@@ -30,6 +30,7 @@ export default async function MinhaEquipa({ params, searchParams }: PageProps<"/
   let periodo: "mensal" | "anual" | null = null;
   let precoLugar: PrecoLugar | null = null;
   let compras: CompraLugares[] = [];
+  let semCompras = false;
   if (conta) {
     const [a, b, s] = await Promise.all([
       conta.supabase.rpc("minha_equipa"),
@@ -44,6 +45,7 @@ export default async function MinhaEquipa({ params, searchParams }: PageProps<"/
     if (periodo && a.data) {
       const [pr, cl] = await Promise.all([chamarPagamentos({ acao: "precoLugar" }), conta.supabase.rpc("minhas_compras_lugares")]);
       compras = (cl.data ?? []) as CompraLugares[];
+      semCompras = !!cl.error;
       const v = (pr.corpo?.precos as Record<string, unknown> | undefined)?.[periodo] as Partial<PrecoLugar> | undefined;
       precoLugar = pr.status === 200 && v && Number.isInteger(v.valor) && typeof v.moeda === "string" && /^[A-Z]{3}$/.test(v.moeda)
         ? { valor: v.valor as number, moeda: v.moeda, impostos: String(v.impostos) } : null;
@@ -123,6 +125,7 @@ export default async function MinhaEquipa({ params, searchParams }: PageProps<"/
                       {tl.total.replace("{total}", String(minha.lugares)).replace("{incluidos}", String(LUGARES_INCLUIDOS))
                         .replace("{extra}", String(Math.max(0, minha.lugares - LUGARES_INCLUIDOS)))}
                     </p>
+                    {semCompras && <p role="alert">{d.conta.plano.referencia.resolver.lugaresErro}</p>}
                     <ComprasLugares lang={lang} lista={compras} dataHora={dataHora} t={d.conta.plano.referencia.resolver} />
                     {!preco ? <p className="border-l-4 border-cobre p-3">{tl.emPreparacao}</p> : (
                       <>

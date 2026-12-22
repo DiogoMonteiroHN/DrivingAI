@@ -48,6 +48,10 @@ do $$ begin
   assert pg_temp.aplicar('evt_6107', 'pagamento_falhou', 'equipa', 8) = 'aplicado';
   assert pg_temp.aplicar('evt_6108', 'pagamento_falhou', null, null) = 'aplicado';
   assert (select count(*) from public.lugares_compras) = 2;
+  -- Quando o pagamento fica em dia, o lugar a mais (7 → 8) é uma compra, uma só vez.
+  assert pg_temp.aplicar('evt_6109', 'ativa', 'equipa', 8) = 'aplicado';
+  assert pg_temp.aplicar('evt_61010', 'ativa', 'equipa', 8) = 'aplicado';
+  assert (select array_agg(lugares order by id) from public.lugares_compras) = array[2, 3, 1];
   -- A primeira já passou do prazo.
   update public.lugares_compras set comprado_em = now() - interval '25 days' where lugares = 2;
 end $$;
@@ -86,20 +90,42 @@ end $$;
 reset role;
 do $$ begin
   -- Um caso para o Super Admin; o plano e os lugares não mudam sozinhos.
-  assert (select count(*) = 1 and min(detalhe ->> 'lugares') = '3' and min(detalhe ->> 'subscricao') = 'sub_610a' and min(detalhe ->> 'email') = 'a@x.pt'
+  assert (select count(*) = 1 and min(detalhe ->> 'lugares') = '3' and min(detalhe ->> 'total') = '7' and min(detalhe ->> 'atuais') = '8' and min(jsonb_array_length(detalhe -> 'outras')) = 2 and min(detalhe ->> 'subscricao') = 'sub_610a' and min(detalhe ->> 'email') = 'a@x.pt'
     from public.pagamentos_anomalias where user_id = '00000000-0000-0000-0000-0000000610a1' and motivo = 'livre_resolucao');
   assert (select plano = 'equipa' and lugares = 8 and resolucao_em is null from public.subscriptions where user_id = '00000000-0000-0000-0000-0000000610a1');
-  -- Resolver o plano todo já inclui os lugares: não se pedem à parte.
-  update public.lugares_compras set resolucao_em = null;
-  update public.subscriptions set resolucao_em = now() where user_id = '00000000-0000-0000-0000-0000000610a1';
+end $$;
+-- Resolver o plano todo inclui os lugares, e avisa do que já se pediu à parte (3).
+select pg_temp.as_user('00000000-0000-0000-0000-0000000610a1');
+do $$ begin assert public.pedir_livre_resolucao_cartao('sub_610a', 'a@x.pt') = 'ok'; end $$;
+reset role;
+do $$ begin
+  assert (select detalhe ->> 'lugares_ja_pedidos' = '3' from public.pagamentos_anomalias where detalhe ->> 'pedido' = 'sub_610a');
+  -- Lugares comprados depois de pedir a resolução do plano entram nesse pedido.
+  assert pg_temp.aplicar('evt_61011', 'ativa', 'equipa', 9) = 'aplicado';
+  assert (select count(*) filter (where resolucao_em is null) = 0 and count(*) = 4 from public.lugares_compras);
+  -- Acaba essa subscrição e começa outra: as compras antigas não voltam a poder pedir-se.
+  assert pg_temp.aplicar('evt_61012', 'cancelada', 'equipa', 9) = 'aplicado';
+  assert pg_temp.aplicar('evt_61013', 'ativa', 'equipa', 3, now(), 'sub_610b') = 'aplicado';
+  assert (select count(*) from public.lugares_compras) = 4;
 end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000610a1');
 do $$ begin
-  assert (select count(*) from public.minhas_compras_lugares()) = 0;
-  assert public.pedir_livre_resolucao_lugares((select 'lug_' || id from ids where lugares = 3), 'a@x.pt') = 'repetido';
+  assert (select count(*) from public.minhas_compras_lugares() where resolucao_ate is not null) = 0;
+  assert public.pedir_livre_resolucao_lugares((select 'lug_' || id from ids where lugares = 1), 'a@x.pt') = 'repetido';
 end $$;
 reset role;
 do $$ begin
+  -- Subscrição nova: conta a partir dos 3. Depois de acabar, o pedido vai sem lugares atuais.
+  assert pg_temp.aplicar('evt_61014', 'ativa', 'equipa', 5, now(), 'sub_610b') = 'aplicado';
+  assert (select lugares = 2 and total = 5 and resolucao_em is null from public.lugares_compras where stripe_subscription_id = 'sub_610b');
+  assert pg_temp.aplicar('evt_61015', 'cancelada', 'equipa', 5, now(), 'sub_610b') = 'aplicado';
+  insert into ids select id, 99 from public.lugares_compras where stripe_subscription_id = 'sub_610b';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000610a1');
+do $$ begin assert public.pedir_livre_resolucao_lugares((select 'lug_' || id from ids where lugares = 99), 'a@x.pt') = 'ok'; end $$;
+reset role;
+do $$ begin
+  assert (select detalhe ->> 'atuais' is null and detalhe ->> 'lugares' = '2' from public.pagamentos_anomalias where detalhe ->> 'subscricao' = 'sub_610b');
   -- Está na exportação dos dados e sai com a conta.
   assert position('''lugares_compras''' in pg_get_functiondef('public.exportar_meus_dados(text, int)'::regprocedure)) > 0;
   assert position('''pagamentos_referencia''' in pg_get_functiondef('public.exportar_meus_dados(text, int)'::regprocedure)) > 0;
