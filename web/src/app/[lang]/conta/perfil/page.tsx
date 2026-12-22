@@ -11,7 +11,7 @@ import { guardarMorada, guardarPerfil } from "./acoes";
 // dados das faturas ficam no Stripe. A região (campeonatos regionais) só muda uma vez a cada
 // 30 dias; a base de dados é que recusa (20261220046000), aqui só se explica.
 type Perfil = { nome: string; apelido: string; nome_publico: string; data_nascimento: string };
-type Morada = { rua: string; numero: string | null; complemento: string | null; codigo_postal: string; localidade: string; regiao: string | null; pais: string; validada_em: string | null; regiao_mudada_em: string | null };
+type Morada = { rua: string; numero: string | null; complemento: string | null; codigo_postal: string; localidade: string; regiao: string | null; pais: string; validada_em: string | null };
 
 export default async function MeuPerfil({ params, searchParams }: PageProps<"/[lang]/conta/perfil">) {
   const { lang } = await params;
@@ -25,11 +25,12 @@ export default async function MeuPerfil({ params, searchParams }: PageProps<"/[l
   let morada: Morada | null = null;
   let regioes: string[] = [];
   let minhaRegiao: string | null = null;
+  let regiaoMudadaEm: unknown = null;
   let regionais: { campeonato: string; regiao: string }[] = [];
   if (conta) {
     const [p, m, mr, ra] = await Promise.all([
       conta.supabase.from("profiles").select("nome, apelido, nome_publico, data_nascimento").eq("id", conta.user.id).maybeSingle(),
-      conta.supabase.from("addresses").select("rua, numero, complemento, codigo_postal, localidade, regiao, pais, validada_em, regiao_mudada_em").eq("user_id", conta.user.id).maybeSingle(),
+      conta.supabase.from("addresses").select("rua, numero, complemento, codigo_postal, localidade, regiao, pais, validada_em").eq("user_id", conta.user.id).maybeSingle(),
       conta.supabase.rpc("minha_regiao"),
       conta.supabase.rpc("meus_regionais_ativos"),
     ]);
@@ -41,6 +42,9 @@ export default async function MeuPerfil({ params, searchParams }: PageProps<"/[l
     if (morada) {
       const { data } = await conta.supabase.from("regioes").select("nome").eq("pais", morada.pais).order("nome");
       regioes = Array.isArray(data) ? data.map((x) => String((x as { nome: unknown }).nome)) : [];
+      // À parte: sem a migração 20261220046000 a coluna não existe e só falha esta leitura.
+      const rm = await conta.supabase.from("addresses").select("regiao_mudada_em").eq("user_id", conta.user.id).maybeSingle();
+      regiaoMudadaEm = (rm.data as { regiao_mudada_em?: unknown } | null)?.regiao_mudada_em ?? null;
     }
   }
   const erros = t.erros as Record<string, string>;
@@ -50,7 +54,7 @@ export default async function MeuPerfil({ params, searchParams }: PageProps<"/[l
   const nascimento = perfil
     ? new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${perfil.data_nascimento}T00:00:00Z`))
     : "";
-  const proxima = morada ? proximaMudancaRegiao(morada.regiao_mudada_em, new Date()) : null;
+  const proxima = morada ? proximaMudancaRegiao(regiaoMudadaEm, new Date()) : null;
   const proximaTexto = proxima ? new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeStyle: "short", timeZone: "UTC", timeZoneName: "short" } as Intl.DateTimeFormatOptions).format(proxima) : "";
   const pais = morada ? new Intl.DisplayNames([HTML_LANG[lang]], { type: "region" }).of(morada.pais) ?? morada.pais : "";
   const caixa = "min-h-11 rounded-lg border border-linha-forte bg-fundo px-3";
