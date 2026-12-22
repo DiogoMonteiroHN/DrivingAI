@@ -62,7 +62,7 @@ export function estadoCampeonato(rondas: readonly Ronda[], agora: Date): EstadoC
 }
 
 /** Motivos que `entrar_campeonato` devolve. */
-export const MOTIVOS_ENTRAR = ["ok", "fechado", "pais", "regiao", "nivel", "perfil"] as const;
+export const MOTIVOS_ENTRAR = ["ok", "fechado", "pais", "regiao", "regiao_recente", "nivel", "perfil"] as const;
 export type MotivoEntrar = (typeof MOTIVOS_ENTRAR)[number];
 export function lerMotivo(v: unknown): MotivoEntrar | null {
   return typeof v === "string" && (MOTIVOS_ENTRAR as readonly string[]).includes(v) ? (v as MotivoEntrar) : null;

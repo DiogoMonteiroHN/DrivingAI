@@ -5,7 +5,7 @@
 // Ambiente: SUPABASE_URL, SUPABASE_ANON_KEY e SUPABASE_SERVICE_ROLE_KEY (o Supabase põe-nos).
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { handle, type Morada } from "./handler.ts";
+import { erroGuardar, handle, type Morada } from "./handler.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL");
 const ANON = Deno.env.get("SUPABASE_ANON_KEY");
@@ -64,8 +64,7 @@ Deno.serve(async (req) => {
         return { ok: true, validada: (data[0] as { validada_em?: unknown }).validada_em != null };
       }
       if (!error) return { ok: false, erro: "sem_morada", status: 409 };
-      if (error.code?.startsWith("22") || error.code === "23514") return { ok: false, erro: "campo", status: 400 };
-      return { ok: false, erro: "falhou", status: 500 };
+      return { ok: false, ...erroGuardar(error) };
     },
     async marcarValidada(id, fonte, morada) {
       const { data, error } = await admin.rpc("marcar_morada_validada", { uid: id, morada, fonte_: fonte });

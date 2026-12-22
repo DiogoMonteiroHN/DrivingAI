@@ -26,6 +26,7 @@ test("pontos, países e motivos", () => {
   assert.equal(lerMotivo("pais"), "pais");
   assert.equal(lerMotivo("x"), null);
   assert.equal(lerMotivo("regiao"), "regiao");
+  assert.equal(lerMotivo("regiao_recente"), "regiao_recente");
 });
 
 test("datas do formulário em UTC", () => {

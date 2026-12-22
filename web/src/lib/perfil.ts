@@ -27,14 +27,28 @@ export function validarPerfil(f: { nome: unknown; apelido: unknown; nome_publico
   return { ok: true, campos: { nome, apelido, nome_publico: np } };
 }
 
-export const ERROS_PERFIL = ["campo", "nome", "muitas", "sessao", "erro", "morada", "pais", "sem_morada"] as const;
+export const ERROS_PERFIL = ["campo", "nome", "muitas", "sessao", "erro", "morada", "pais", "sem_morada", "regiao_recente"] as const;
 
 /** Resposta da função `corrigir-morada` → chave de erro da página. */
 export function erroMorada(status: number, erro: unknown): (typeof ERROS_PERFIL)[number] {
   const e = typeof erro === "string" ? erro : "";
   if (e.startsWith("campo")) return "campo";
   if (e.startsWith("morada:")) return "morada";
-  if (e === "pais" || e === "sem_morada" || e === "muitas" || e === "sessao") return e;
+  if (e === "pais" || e === "sem_morada" || e === "muitas" || e === "sessao" || e === "regiao_recente") return e;
   if (status === 401) return "sessao";
   return "erro";
+}
+
+/** A região da morada (código da lista oficial) só muda uma vez a cada 30 dias com a sessão
+ *  do piloto (a base de dados recusa: migração 20261220046000). */
+export const DIAS_ENTRE_MUDANCAS_REGIAO = 30;
+
+/** Quando o piloto pode voltar a mudar a região, se ainda não pode; null se já pode (ou se
+ *  nunca mudou desde o registo, ou a data não se lê). */
+export function proximaMudancaRegiao(mudadaEm: unknown, agora: Date): Date | null {
+  if (typeof mudadaEm !== "string") return null;
+  const t = Date.parse(mudadaEm);
+  if (!Number.isFinite(t)) return null;
+  const proxima = new Date(t + DIAS_ENTRE_MUDANCAS_REGIAO * 86_400_000);
+  return proxima.getTime() > agora.getTime() ? proxima : null;
 }

@@ -831,6 +831,7 @@
         "fechado": "Este campeonato já não aceita pilotos.",
         "pais": "Só podem entrar pilotos com a morada num dos países deste campeonato. Quem já entrou e saiu só pode voltar com a morada no mesmo país.",
         "regiao": "Só podem entrar pilotos com a morada nesta região (o distrito, a província ou o estado escrito na morada tem de bater com a lista). Quem já entrou e saiu só pode voltar com a morada na mesma região.",
+        "regiao_recente": "Mudaste a região da morada depois de este campeonato começar, por isso não podes entrar nele. Podes entrar nos próximos campeonatos da tua região.",
         "nivel": "Este campeonato é só para outro nível de licença.",
         "perfil": "Acaba primeiro o registo.",
         "semRondas": "As inscrições abrem quando o calendário for anunciado."
@@ -1374,11 +1375,14 @@
         "erro": "Não foi possível guardar. Tenta outra vez.",
         "morada": "Não conseguimos aceitar esta morada. Confirma o código postal e a localidade.",
         "pais": "O país não se muda aqui.",
-        "sem_morada": "Não encontrámos a tua morada. Escreve-nos para a corrigirmos."
+        "sem_morada": "Não encontrámos a tua morada. Escreve-nos para a corrigirmos.",
+        "regiao_recente": "A região só se pode mudar uma vez a cada 30 dias. Se te enganaste, escreve-nos (o contacto está na Política de Privacidade)."
       },
       "regiaoConta": "A tua região conta para os campeonatos regionais: {regiao}.",
       "regiaoNaoConta": "Esta região não bate com a lista oficial, por isso não entras em campeonatos regionais. Escolhe uma das sugestões.",
-      "regionalAviso": "Estás no campeonato regional «{campeonato}» ({regiao}). Se mudares a região da morada, deixas de pontuar nas rondas abertas e não podes voltar a entrar com outra região."
+      "regionalAviso": "Estás no campeonato regional «{campeonato}» ({regiao}). Se mudares a região da morada, deixas de pontuar nas rondas abertas e não podes voltar a entrar com outra região.",
+      "regiaoLimite": "Para os campeonatos regionais serem justos, a região só se pode mudar uma vez a cada 30 dias, e quem a muda depois de um campeonato regional começar não entra nesse campeonato. Mudar só a forma de escrever (por exemplo, «Distrito de Braga») não conta.",
+      "regiaoProxima": "Mudaste a região há pouco: só a podes voltar a mudar a partir de {data}."
     }
   },
   "painel": {

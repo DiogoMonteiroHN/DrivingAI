@@ -2,7 +2,7 @@
 // O Photon, o ViaCEP e a base de dados são simulados: nada sai daqui.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { type Deps, handle, type Morada } from "./handler.ts";
+import { type Deps, erroGuardar, handle, type Morada } from "./handler.ts";
 
 const morada = { rua: "Rua Nova", numero: "2", codigo_postal: "1100148", localidade: "Lisboa", regiao: "Lisboa" };
 
@@ -86,4 +86,23 @@ test("guardar sem mudanças uma morada já confirmada: continua confirmada", asy
   const { d, feito } = deps({ jaConfirmada: true });
   assert.deepEqual(await handle("u1", { morada }, d), { status: 200, body: { ok: true, morada_validada: true } });
   assert.deepEqual(feito, ["guardar"], "não volta a marcar");
+});
+
+test("erros da base de dados ao gravar: região mudada há menos de 30 dias, campo, outro", () => {
+  // Mensagem do trigger addresses_limitar_regiao (20261220046000), vem com o código 23514.
+  assert.deepEqual(erroGuardar({ code: "23514", message: "regiao_recente: a região só muda uma vez a cada 30 dias" }), { erro: "regiao_recente", status: 409 });
+  assert.deepEqual(erroGuardar({ code: "23514", message: "new row violates check constraint" }), { erro: "campo", status: 400 });
+  assert.deepEqual(erroGuardar({ code: "22001", message: "value too long" }), { erro: "campo", status: 400 });
+  assert.deepEqual(erroGuardar({ code: "42501" }), { erro: "falhou", status: 500 });
+  assert.deepEqual(erroGuardar({}), { erro: "falhou", status: 500 });
+});
+
+test("a recusa da região passa à página sem marcar a morada validada", async () => {
+  const { d, feito } = deps();
+  d.guardar = async () => {
+    feito.push("guardar");
+    return { ok: false, ...erroGuardar({ code: "23514", message: "regiao_recente: x" }) };
+  };
+  assert.deepEqual(await handle("u1", { morada }, d), { status: 409, body: { ok: false, erro: "regiao_recente" } });
+  assert.deepEqual(feito, ["guardar"]);
 });

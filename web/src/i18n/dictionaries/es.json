@@ -831,6 +831,7 @@
         "fechado": "Este campeonato ya no admite pilotos.",
         "pais": "Solo pueden entrar pilotos con dirección en uno de los países de este campeonato. Quien ya entró y salió solo puede volver con la dirección en el mismo país.",
         "regiao": "Solo pueden entrar pilotos con la dirección en esta región (el distrito, la provincia o el estado escrito en la dirección tiene que coincidir con la lista). Quien ya entró y salió solo puede volver con la dirección en la misma región.",
+        "regiao_recente": "Cambiaste la región de tu dirección después de que empezara este campeonato, así que no puedes entrar en él. Puedes entrar en los próximos campeonatos de tu región.",
         "nivel": "Este campeonato es solo para otro nivel de licencia.",
         "perfil": "Termina primero el registro.",
         "semRondas": "Las inscripciones se abren cuando se anuncie el calendario."
@@ -1374,11 +1375,14 @@
         "erro": "No se ha podido guardar. Vuelve a intentarlo.",
         "morada": "No podemos aceptar esta dirección. Comprueba el código postal y la localidad.",
         "pais": "El país no se cambia aquí.",
-        "sem_morada": "No hemos encontrado tu dirección. Escríbenos para corregirla."
+        "sem_morada": "No hemos encontrado tu dirección. Escríbenos para corregirla.",
+        "regiao_recente": "La región solo se puede cambiar una vez cada 30 días. Si te equivocaste, escríbenos (el contacto está en la Política de Privacidad)."
       },
       "regiaoConta": "Tu región cuenta para los campeonatos regionales: {regiao}.",
       "regiaoNaoConta": "Esta región no coincide con la lista oficial, así que no entras en campeonatos regionales. Elige una de las sugerencias.",
-      "regionalAviso": "Estás en el campeonato regional «{campeonato}» ({regiao}). Si cambias la región de la dirección, dejas de puntuar en las rondas abiertas y no puedes volver a entrar con otra región."
+      "regionalAviso": "Estás en el campeonato regional «{campeonato}» ({regiao}). Si cambias la región de la dirección, dejas de puntuar en las rondas abiertas y no puedes volver a entrar con otra región.",
+      "regiaoLimite": "Para que los campeonatos regionales sean justos, la región solo se puede cambiar una vez cada 30 días, y quien la cambia después de que empiece un campeonato regional no entra en ese campeonato. Cambiar solo la forma de escribirla (por ejemplo, «Provincia de León») no cuenta.",
+      "regiaoProxima": "Cambiaste la región hace poco: solo puedes volver a cambiarla a partir del {data}."
     }
   },
   "painel": {

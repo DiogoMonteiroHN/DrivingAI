@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { erroMorada, validarPerfil } from "./perfil.ts";
+import { erroMorada, proximaMudancaRegiao, validarPerfil } from "./perfil.ts";
 
 test("perfil: as regras do registo", () => {
   assert.deepEqual(validarPerfil({ nome: " Ana\u0007 ", apelido: "Silva", nome_publico: " ana_s " }),
@@ -19,4 +19,15 @@ test("erros da função da morada", () => {
   assert.equal(erroMorada(429, "muitas"), "muitas");
   assert.equal(erroMorada(401, null), "sessao");
   assert.equal(erroMorada(500, "<x>"), "erro");
+  assert.equal(erroMorada(409, "regiao_recente"), "regiao_recente");
+});
+
+test("região: só volta a mudar 30 dias depois da última mudança", () => {
+  const agora = new Date("2026-12-21T12:00:00Z");
+  assert.equal(proximaMudancaRegiao(null, agora), null, "nunca mudou");
+  assert.equal(proximaMudancaRegiao("lixo", agora), null);
+  assert.equal(proximaMudancaRegiao(5, agora), null);
+  assert.equal(proximaMudancaRegiao("2026-12-01T12:00:00+00:00", agora)?.toISOString(), "2026-12-31T12:00:00.000Z");
+  assert.equal(proximaMudancaRegiao("2026-11-21T12:00:00Z", agora), null, "30 dias certos: já pode");
+  assert.equal(proximaMudancaRegiao("2026-10-01T00:00:00Z", agora), null);
 });

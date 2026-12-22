@@ -831,6 +831,7 @@
         "fechado": "This championship is no longer accepting drivers.",
         "pais": "Only drivers with an address in one of this championship's countries can join. If you joined and left, you can only come back with your address in the same country.",
         "regiao": "Only drivers with an address in this region can join (the district, province or state in the address must match the list). Anyone who joined and left can only come back with an address in the same region.",
+        "regiao_recente": "You changed the region in your address after this championship started, so you can't join it. You can join the next championships in your region.",
         "nivel": "This championship is for a different licence level.",
         "perfil": "Please finish signing up first.",
         "semRondas": "Entries open once the calendar is announced."
@@ -1374,11 +1375,14 @@
         "erro": "We couldn't save. Please try again.",
         "morada": "We can't accept this address. Please check the postcode and town.",
         "pais": "Your country can't be changed here.",
-        "sem_morada": "We couldn't find your address. Write to us so we can correct it."
+        "sem_morada": "We couldn't find your address. Write to us so we can correct it.",
+        "regiao_recente": "The region can only be changed once every 30 days. If you made a mistake, write to us (the contact is in the Privacy Policy)."
       },
       "regiaoConta": "Your region counts for regional championships: {regiao}.",
       "regiaoNaoConta": "This region doesn't match the official list, so you can't enter regional championships. Pick one of the suggestions.",
-      "regionalAviso": "You're in the regional championship “{campeonato}” ({regiao}). If you change the region in your address, you stop scoring in open rounds and can't rejoin with another region."
+      "regionalAviso": "You're in the regional championship “{campeonato}” ({regiao}). If you change the region in your address, you stop scoring in open rounds and can't rejoin with another region.",
+      "regiaoLimite": "To keep regional championships fair, the region can only be changed once every 30 days, and anyone who changes it after a regional championship has started can't join that championship. Only changing how it's written (for example, “Distrito de Braga”) doesn't count.",
+      "regiaoProxima": "You changed your region recently: you can only change it again from {data}."
     }
   },
   "painel": {
