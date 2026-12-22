@@ -1868,7 +1868,9 @@
       "avaliacoes": "Avaliações no site",
       "super_admins": "Super Admins",
       "utilizadores": "Usuários",
-      "recompensas": "Recompensas e prêmios"
+      "recompensas": "Recompensas e prêmios",
+      "precos": "Preços dos planos",
+      "metodos_pagamento": "Métodos de pagamento"
     },
     "acoes": {
       "criar": "Criou",

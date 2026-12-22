@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { exigirSuperAdmin } from "@/lib/admin";
 import { chamarPagamentos } from "@/lib/pagamentos";
-import { FORNECEDORES, METODOS } from "@/lib/precos";
+import { DECIDIDOS, FORNECEDORES, METODOS, mudancaGrande } from "@/lib/precos";
 import { Cartao } from "../../_painel/blocos";
 import { metodosPais, novoPreco } from "./acoes";
 
@@ -16,10 +16,10 @@ type Linha = { id: number; plano: string; periodo: string; valor_cents: number; 
 type Pais = { pais: string; nome: string; metodos: string[]; fornecedor_multibanco: string | null; fornecedor_mbway: string | null; atualizado_em: string | null };
 
 const CHAVES = [
-  { plano: "pro", periodo: "mensal", nome: "Pro · mensal", decidido: "14,99" },
-  { plano: "pro", periodo: "anual", nome: "Pro · anual", decidido: "149,90" },
-  { plano: "equipa", periodo: "mensal", nome: "Equipa · mensal", decidido: "37,90" },
-  { plano: "equipa", periodo: "anual", nome: "Equipa · anual", decidido: "379,00" },
+  { plano: "pro", periodo: "mensal", nome: "Pro · mensal" },
+  { plano: "pro", periodo: "anual", nome: "Pro · anual" },
+  { plano: "equipa", periodo: "mensal", nome: "Equipa · mensal" },
+  { plano: "equipa", periodo: "anual", nome: "Equipa · anual" },
 ] as const;
 const NOME_METODO: Record<string, string> = { cartao: "Cartão (Stripe)", multibanco: "Multibanco", mbway: "MB WAY" };
 const NOME_FORNECEDOR: Record<string, string> = { ifthenpay: "ifthenpay", eupago: "Eupago" };
@@ -32,6 +32,10 @@ const ERROS: Record<string, string> = {
   metodos: "Escolhe pelo menos um método.",
   fornecedor: "Escolhe o fornecedor de cada método (Multibanco e MB WAY).",
   falhou: "Não foi possível gravar. Nada mudou.",
+  grande: "Esse valor é muito diferente do atual. Confirma-o no cartão do plano, em baixo.",
+  recusou: "O Stripe recusou o pedido e nada mudou. Se a chave for restrita (rk_test_), precisa de permissão para produtos e preços; o motivo está nos registos da função pagamentos.",
+  segredo: "O preço atual (nos segredos) não está em euros ou tem um valor fora dos limites: não se substitui por aqui.",
+  incerto: "Sem resposta a tempo: não se sabe se gravou. Confirma o valor na lista antes de tentar outra vez.",
 };
 const OK: Record<string, string> = {
   preco: "Preço criado no Stripe e em uso nas compras novas.",
@@ -58,6 +62,8 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
   const quando = new Intl.DateTimeFormat("pt-PT", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Lisbon" });
   const erro = typeof q.erro === "string" ? ERROS[q.erro] : undefined;
   const ok = typeof q.ok === "string" ? OK[q.ok] : undefined;
+  const grande = q.erro === "grande" && typeof q.chave === "string" && typeof q.valor === "string" && /^\d{3,8}$/.test(q.valor)
+    ? { chave: q.chave, valor: Number(q.valor) } : null;
   const campo = "min-h-11 rounded-lg border border-linha-forte bg-fundo px-3";
   const botao = "min-h-11 cursor-pointer rounded-lg border border-linha-forte px-4 font-semibold";
 
@@ -84,8 +90,10 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
           {CHAVES.map((c) => {
             const ativo = linhas.find((l) => l.ativo && l.plano === c.plano && l.periodo === c.periodo);
             const chave = `${c.plano}_${c.periodo}`;
+            const emUso = ativo?.valor_cents ?? DECIDIDOS[chave];
+            const confirmar = grande?.chave === chave && mudancaGrande(emUso, grande.valor) ? grande.valor : null;
             return (
-              <li key={chave}>
+              <li key={chave} id={chave} className="scroll-mt-8">
                 <Cartao>
                   <div className="flex flex-col gap-3">
                     <h3 className="font-titulo text-xl font-bold">{c.nome}</h3>
@@ -96,7 +104,7 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
                       {ativo
                         ? ativo.stripe_preco ? `No Stripe: ${ativo.stripe_preco}` : "Sem preço no Stripe: não se vende."
                         : planosStripe[chave]
-                          ? "Hoje vende-se o preço dos segredos (STRIPE_PRECO_*); a página pública não o mostra até o definires aqui."
+                          ? "Não apagues o segredo antes de criares aqui o preço. Hoje vende-se o preço dos segredos (STRIPE_PRECO_*); a página pública não o mostra até o definires aqui."
                           : "Não se vende."}
                     </p>
                     <form action={novoPreco} className="flex flex-col gap-2">
@@ -105,13 +113,24 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
                       <input type="hidden" name="periodo" value={c.periodo} />
                       <label className="flex flex-col gap-1">
                         <span>Novo valor (€)</span>
-                        <input name="valor" inputMode="decimal" required pattern="\d{1,6}([,.]\d{1,2})?" placeholder={c.decidido} className={campo} />
+                        <input name="valor" inputMode="decimal" required pattern="\d{1,6}([,.]\d{1,2})?" 
+                          defaultValue={confirmar === null ? undefined : (confirmar / 100).toFixed(2).replace(".", ",")}
+                          placeholder={(DECIDIDOS[chave] / 100).toFixed(2).replace(".", ",")} className={campo} />
                       </label>
-                      <span className="text-sm text-texto-3">Decidido a 20/12/2026: {c.decidido} €</span>
+                      <span className="text-sm text-texto-3">Decidido a 20/12/2026: {euros(DECIDIDOS[chave])}</span>
                       <label className="flex items-start gap-2 text-sm">
                         <input type="checkbox" name="confirmo" value="sim" required className="mt-1 size-4" />
                         <span>Confirmo: as compras novas passam a este valor; quem já paga mantém o seu.</span>
                       </label>
+                      {confirmar !== null && (
+                        <label className="flex items-start gap-2 border border-linha-forte p-2 text-sm">
+                          <input type="checkbox" name="grande" value={confirmar} required className="mt-1 size-4" />
+                          <span>
+                            {ativo ? <>Sim, é mesmo para passar de {euros(emUso)} para <strong>{euros(confirmar)}</strong>.</>
+                              : <>Sim, é mesmo <strong>{euros(confirmar)}</strong> (o decidido era {euros(emUso)}).</>}
+                          </span>
+                        </label>
+                      )}
                       <button type="submit" disabled={!stripeConfigurado} className={`${botao} w-fit disabled:cursor-not-allowed disabled:opacity-50`}>
                         Criar preço
                       </button>

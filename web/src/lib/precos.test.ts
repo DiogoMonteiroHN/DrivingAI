@@ -1,7 +1,7 @@
 // node --experimental-strip-types --test web/src/lib/precos.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { centimos, lerPrecosPublicos } from "./precos.ts";
+import { centimos, lerPrecosPublicos, mudancaGrande } from "./precos.ts";
 
 test("centimos: vírgula ou ponto, com ou sem €; fora dos limites é null", () => {
   assert.equal(centimos("14,99"), 1499);
@@ -19,4 +19,11 @@ test("lerPrecosPublicos: só linhas válidas", () => {
     { plano: "pro", periodo: "anual", valor_cents: 14.99, moeda: "EUR" },
     { plano: "equipa", periodo: "anual", valor_cents: 37900, moeda: "USD" },
   ]), [{ plano: "pro", periodo: "mensal", valor_cents: 1499, moeda: "EUR" }]);
+});
+
+test("mudancaGrande: apanha a vírgula esquecida", () => {
+  assert.equal(mudancaGrande(1499, 149900), true);
+  assert.equal(mudancaGrande(1499, 700), true);
+  assert.equal(mudancaGrande(1499, 1399), false);
+  assert.equal(mudancaGrande(1499, 2998), false);
 });

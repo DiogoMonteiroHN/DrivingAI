@@ -28,7 +28,7 @@ create table public.precos_planos (
   moeda char(3) not null default 'EUR' check (moeda = 'EUR'),
   ativo boolean not null default true,
   stripe_preco text unique check (stripe_preco ~ '^price_[A-Za-z0-9]{1,250}$'),
-  -- Sem chave estrangeira: apagar a conta do admin não apaga o histórico.
+  -- Sem chave estrangeira: apagar a conta do admin não apaga nem trava o histórico.
   criado_por uuid not null,
   criado_em timestamptz not null default now(),
   desativado_em timestamptz,
@@ -61,12 +61,23 @@ end $$;
 create trigger precos_planos_protegidos before update or delete on public.precos_planos
   for each row execute function public.precos_planos_protegidos();
 
+-- truncate não dispara o trigger de linha: fechado à parte.
+create function public.precos_planos_sem_truncate() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  raise exception 'os preços não se apagam' using errcode = 'insufficient_privilege';
+end $$;
+create trigger precos_planos_sem_truncate before truncate on public.precos_planos
+  for each statement execute function public.precos_planos_sem_truncate();
+revoke execute on function public.precos_planos_protegidos(), public.precos_planos_sem_truncate() from public, anon, authenticated, service_role;
+
 create table public.metodos_pagamento_pais (
   pais char(2) primary key references public.countries (code),
   metodos text[] not null check (cardinality(metodos) between 1 and 3
     and metodos <@ array['cartao', 'multibanco', 'mbway']::text[]),
   fornecedor_multibanco text check (fornecedor_multibanco in ('ifthenpay', 'eupago')),
   fornecedor_mbway text check (fornecedor_mbway in ('ifthenpay', 'eupago')),
+  -- Sem chave estrangeira: a escolha do país continua a valer se a conta do admin for apagada.
   atualizado_por uuid not null,
   atualizado_em timestamptz not null default now(),
   check (('multibanco' = any (metodos)) = (fornecedor_multibanco is not null)),
@@ -77,6 +88,9 @@ revoke all on public.metodos_pagamento_pais from public, anon, authenticated;
 grant select on public.metodos_pagamento_pais to authenticated;
 create policy "metodos: super admin lê" on public.metodos_pagamento_pais for select to authenticated
   using ((select public.is_super_admin()));
+
+create trigger auditoria_metodos_pagamento after insert or update or delete on public.metodos_pagamento_pais
+  for each row execute function public.auditar_alteracao_admin('metodos_pagamento', 'pais', '', '', '');
 
 -- Página pública: os preços ativos (sem códigos do Stripe nem quem os criou).
 create function public.precos_publicos()
@@ -102,24 +116,46 @@ grant execute on function public.precos_stripe() to service_role;
 
 -- Função `pagamentos` (service role), depois de confirmar com o JWT do admin que é Super Admin
 -- com 2FA (is_super_admin) e de criar o preço no Stripe: desativa o ativo e cria o novo.
-create function public.registar_preco_plano(p_admin uuid, p_plano text, p_periodo text, p_valor integer, p_stripe text)
-returns bigint
+-- `p_anterior`: o preço que vinha dos segredos e que este substitui. Fica no histórico (já
+-- desativado) para o webhook continuar a reconhecer quem o paga, mesmo sem o segredo.
+-- Devolve false se esse preço já é o ativo (nada muda). Fica na auditoria.
+create function public.registar_preco_plano(p_admin uuid, p_plano text, p_periodo text, p_valor integer, p_stripe text,
+  p_anterior text default null, p_anterior_valor integer default null)
+returns boolean
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_id bigint;
+  v_ativo public.precos_planos;
 begin
   if not exists (select 1 from public.super_admins a where a.user_id = p_admin) then
     raise exception 'só o Super Admin' using errcode = 'insufficient_privilege';
   end if;
-  update public.precos_planos set ativo = false, desativado_em = now()
-    where plano = p_plano and periodo = p_periodo and ativo;
+  if p_stripe is null then
+    raise exception 'falta o preço do Stripe' using errcode = 'check_violation';
+  end if;
+  -- Um pedido de cada vez por plano e período.
+  perform pg_advisory_xact_lock(hashtextextended('precos_planos:' || p_plano || ':' || p_periodo, 0));
+  select * into v_ativo from public.precos_planos p where p.plano = p_plano and p.periodo = p_periodo and p.ativo;
+  if v_ativo.stripe_preco = p_stripe then
+    return false;
+  end if;
+  if p_anterior is not null and p_anterior <> p_stripe
+     and not exists (select 1 from public.precos_planos p where p.stripe_preco = p_anterior) then
+    insert into public.precos_planos (plano, periodo, valor_cents, stripe_preco, criado_por, ativo, desativado_em)
+      values (p_plano, p_periodo, p_anterior_valor, p_anterior, p_admin, false, now());
+  end if;
+  update public.precos_planos p set ativo = false, desativado_em = now() where p.id = v_ativo.id;
   insert into public.precos_planos (plano, periodo, valor_cents, stripe_preco, criado_por)
-    values (p_plano, p_periodo, p_valor, p_stripe, p_admin)
-    returning id into v_id;
-  return v_id;
+    values (p_plano, p_periodo, p_valor, p_stripe, p_admin);
+  insert into public.admin_auditoria (feito_por, acao, area, alvo, antes, depois)
+    values (p_admin, case when v_ativo.id is null and p_anterior is null then 'criar' else 'mudar' end, 'precos',
+      p_plano || '_' || p_periodo,
+      case when coalesce(v_ativo.valor_cents, p_anterior_valor) is not null
+        then jsonb_build_object('valor_cents', coalesce(v_ativo.valor_cents, p_anterior_valor), 'stripe_preco', coalesce(v_ativo.stripe_preco, p_anterior)) end,
+      jsonb_build_object('valor_cents', p_valor, 'stripe_preco', p_stripe));
+  return true;
 end $$;
-revoke execute on function public.registar_preco_plano(uuid, text, text, integer, text) from public, anon, authenticated;
-grant execute on function public.registar_preco_plano(uuid, text, text, integer, text) to service_role;
+revoke execute on function public.registar_preco_plano(uuid, text, text, integer, text, text, integer) from public, anon, authenticated;
+grant execute on function public.registar_preco_plano(uuid, text, text, integer, text, text, integer) to service_role;
 
 -- Super Admin: histórico dos preços (o mais recente primeiro).
 create function public.admin_precos()
@@ -151,17 +187,24 @@ grant execute on function public.admin_metodos_pais() to authenticated;
 create function public.definir_metodos_pais(p_pais text, p_metodos text[], p_fornecedor_multibanco text, p_fornecedor_mbway text)
 returns void
 language plpgsql security definer set search_path = '' as $$
+declare
+  v_metodos text[];
 begin
   if not public.is_super_admin() then
     raise exception 'só o Super Admin' using errcode = 'insufficient_privilege';
   end if;
-  if p_metodos is null or cardinality(p_metodos) < 1 then
+  -- Sem repetidos; a ordem não conta.
+  select array_agg(distinct x order by x) into v_metodos from unnest(p_metodos) x;
+  if v_metodos is null then
     raise exception 'pelo menos um método' using errcode = 'check_violation';
   end if;
+  if not exists (select 1 from public.countries c where c.code = upper(p_pais) and c.estado = 'aberto') then
+    raise exception 'só países abertos' using errcode = 'check_violation';
+  end if;
   insert into public.metodos_pagamento_pais (pais, metodos, fornecedor_multibanco, fornecedor_mbway, atualizado_por)
-  values (upper(p_pais), p_metodos,
-          case when 'multibanco' = any (p_metodos) then p_fornecedor_multibanco end,
-          case when 'mbway' = any (p_metodos) then p_fornecedor_mbway end,
+  values (upper(p_pais), v_metodos,
+          case when 'multibanco' = any (v_metodos) then p_fornecedor_multibanco end,
+          case when 'mbway' = any (v_metodos) then p_fornecedor_mbway end,
           (select auth.uid()))
   on conflict (pais) do update set
     metodos = excluded.metodos,

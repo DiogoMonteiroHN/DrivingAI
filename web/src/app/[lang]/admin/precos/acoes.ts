@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { exigirSuperAdmin } from "@/lib/admin";
 import { chamarPagamentos } from "@/lib/pagamentos";
-import { centimos, METODOS, FORNECEDORES } from "@/lib/precos";
+import { centimos, DECIDIDOS, FORNECEDORES, METODOS, mudancaGrande } from "@/lib/precos";
 
 const voltar = (lang: string, q = "") => redirect(`/${lang}/admin/precos${q}`);
 const lingua = (d: FormData) => {
@@ -15,16 +15,29 @@ const lingua = (d: FormData) => {
 /** Novo preço de um plano e período: a função `pagamentos` cria-o no Stripe e grava-o. */
 export async function novoPreco(dados: FormData): Promise<void> {
   const lang = lingua(dados);
-  await exigirSuperAdmin();
+  const supabase = await exigirSuperAdmin();
   const plano = String(dados.get("plano") ?? "");
   const periodo = String(dados.get("periodo") ?? "");
   const valor = centimos(String(dados.get("valor") ?? ""));
-  if (!["pro", "equipa"].includes(plano) || !["mensal", "anual"].includes(periodo) || valor === null) voltar(lang, "?erro=valor");
+  if (!["pro", "equipa"].includes(plano) || !["mensal", "anual"].includes(periodo) || valor === null) return voltar(lang, "?erro=valor");
   if (dados.get("confirmo") !== "sim") voltar(lang, "?erro=confirmar");
+  // Um valor muito diferente do atual pede uma segunda confirmação (com o valor à vista).
+  const { data, error } = await supabase.rpc("admin_precos");
+  if (error) voltar(lang, "?erro=falhou");
+  const ativo = ((data ?? []) as { plano: string; periodo: string; ativo: boolean; valor_cents: number }[])
+    .find((l) => l.ativo && l.plano === plano && l.periodo === periodo);
+  const chave = `${plano}_${periodo}`;
+  if (mudancaGrande(ativo?.valor_cents ?? DECIDIDOS[chave], valor) && dados.get("grande") !== String(valor)) {
+    voltar(lang, `?erro=grande&chave=${chave}&valor=${valor}#${chave}`);
+  }
   const r = await chamarPagamentos({ acao: "admin_preco", plano, periodo, valor });
-  const erro = typeof r.corpo?.erro === "string" ? r.corpo.erro : null;
   if (r.status === 200) voltar(lang, r.corpo?.mudou === false ? "?ok=igual" : "?ok=preco");
-  voltar(lang, `?erro=${erro === "em_preparacao" ? "stripe" : erro === "admin" ? "admin" : erro === "muitas" ? "muitas" : "falhou"}`);
+  const erro = typeof r.corpo?.erro === "string" ? r.corpo.erro : null;
+  const CODIGOS: Record<string, string> = {
+    em_preparacao: "stripe", admin: "admin", muitas: "muitas", stripe: "recusou", preco_segredo: "segredo",
+  };
+  // Sem resposta (tempo esgotado) ou falha a meio: não se sabe se gravou.
+  voltar(lang, `?erro=${(erro && CODIGOS[erro]) ?? "incerto"}`);
 }
 
 /** Métodos de pagamento de um país (a base de dados volta a validar tudo). */

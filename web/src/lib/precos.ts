@@ -14,6 +14,15 @@ export function centimos(texto: string): number | null {
   return v >= 100 && v <= 10_000_000 ? v : null;
 }
 
+/** Valores decididos a 20/12/2026 (cêntimos): sugestão no formulário e base para apanhar enganos
+ *  enquanto não há preço definido. */
+export const DECIDIDOS: Record<string, number> = { pro_mensal: 1499, pro_anual: 14990, equipa_mensal: 3790, equipa_anual: 37900 };
+
+/** Mudança para mais do dobro ou menos de metade: quase sempre um engano (ex.: 1499 por 14,99). */
+export function mudancaGrande(antes: number, depois: number): boolean {
+  return depois > antes * 2 || depois * 2 < antes;
+}
+
 export type PrecoPublico = { plano: "pro" | "equipa"; periodo: "mensal" | "anual"; valor_cents: number; moeda: string };
 
 /** Linhas de `precos_publicos()` que servem (o resto ignora-se). */
