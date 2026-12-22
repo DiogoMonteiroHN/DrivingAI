@@ -16,11 +16,11 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 /** O nível da sessão no JWT (já verificado pelo Auth em getUser). */
-function aalDe(token: string): string {
+function claimDe(token: string, nome: "aal" | "session_id"): string {
   try {
     const p = token.split(".")[1] ?? "";
     const j = JSON.parse(atob(p.replace(/-/g, "+").replace(/_/g, "/")));
-    return typeof j?.aal === "string" ? j.aal : "";
+    return typeof j?.[nome] === "string" ? j[nome] : "";
   } catch {
     return "";
   }
@@ -63,15 +63,15 @@ Deno.serve(async (req) => {
         if (!token || token === ANON) return null;
         const { data } = await createClient(URL_, ANON, SEM_SESSAO).auth.getUser(token);
         if (!data?.user || data.user.is_anonymous) return null;
-        return { id: data.user.id, aal: aalDe(token) };
+        return { id: data.user.id, aal: claimDe(token, "aal"), sessao: claimDe(token, "session_id") || null };
       },
       async tentativa(user) {
         const { data, error } = await admin.rpc("tentativa_primeiro_admin", { p_user: user });
         if (error) throw new Error(error.code ?? "bd");
         return data === true;
       },
-      async criar(user) {
-        const { data, error } = await admin.rpc("criar_primeiro_super_admin", { p_user: user });
+      async criar(user, sessao) {
+        const { data, error } = await admin.rpc("criar_primeiro_super_admin", { p_user: user, p_session: sessao });
         if (error) throw new Error(error.code ?? "bd");
         return data === "ok" || data === "perfil" ? data : "existe";
       },

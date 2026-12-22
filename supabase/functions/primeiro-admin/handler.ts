@@ -9,10 +9,10 @@
 
 export interface Deps {
   /** O piloto (id) e o nível da sessão, ou null. */
-  utilizador(): Promise<{ id: string; aal: string } | null>;
+  utilizador(): Promise<{ id: string; aal: string; sessao: string | null } | null>;
   tentativa(user: string): Promise<boolean>;
   /** 'ok' criou; 'existe' já há um Super Admin; 'perfil' a conta ainda não tem perfil. */
-  criar(user: string): Promise<"ok" | "existe" | "perfil">;
+  criar(user: string, sessao: string | null): Promise<"ok" | "existe" | "perfil">;
 }
 
 export const MIN_CODIGO = 24;
@@ -40,7 +40,7 @@ export async function handle(
   if (typeof codigo !== "string" || !iguais(codigo.trim(), segredo)) {
     return { status: 403, json: { ok: false, erro: "código errado" } };
   }
-  const r = await deps.criar(u.id);
+  const r = await deps.criar(u.id, u.sessao);
   if (r === "perfil") return { status: 409, json: { ok: false, erro: "a conta ainda não tem perfil; acaba o registo primeiro" } };
   if (r !== "ok") return { status: 409, json: { ok: false, erro: "já existe um Super Admin" } };
   return { status: 200, json: { ok: true } };

@@ -16,18 +16,18 @@
 --
 -- Só muda alguma coisa para o Super Admin; as outras contas continuam com o limite do site.
 --
--- ⚠️ Se o Super Admin perder a app de autenticação, no SQL do painel do Supabase:
+-- ⚠️ Se o Super Admin (há só um) perder a app de autenticação, no SQL do painel do Supabase:
 --   delete from auth.mfa_factors where user_id = '<id>';
---   (entrar no site, inscrever a app nova em /admin/primeiro e, logo a seguir, no painel)
---   update public.super_admins set fator = (select id from auth.mfa_factors
---     where user_id = '<id>' and status = 'verified') where user_id = '<id>';
---   (confirmar que só há um fator, e que é o acabado de inscrever; sair e voltar a entrar no site)
+--   delete from public.sessoes_2fa where user_id = '<id>';
+--   delete from public.super_admins where user_id = '<id>';
+-- Depois repor o segredo PRIMEIRO_ADMIN_CODIGO (um novo) na função primeiro-admin, sair e entrar no
+-- site e repetir /admin/primeiro; no fim, apagar o segredo.
 --
 -- Funções mudadas (reposição: a definição anterior está no ficheiro indicado; e
 -- drop trigger registar_desafio_2fa on auth.mfa_challenges):
 --   is_super_admin()                   → 20261220000700
 --   tentar_2fa()                       → 20261220001100
---   criar_primeiro_super_admin(uuid)   → 20261220002500
+--   criar_primeiro_super_admin(uuid)   → 20261220002500 (passa a receber também a sessão)
 
 create table public.sessoes_2fa (
   session_id uuid primary key,
@@ -158,7 +158,10 @@ grant execute on function public.marcar_2fa(uuid, uuid, uuid) to service_role;
 
 -- Como a de 20261220002500, e fixa a app de autenticação (a única verificada da conta; com nenhuma
 -- ou várias fica por fixar, e o Super Admin não entra até se decidir no painel).
-create or replace function public.criar_primeiro_super_admin(p_user uuid) returns text
+-- Só a sessão que cria fica marcada: uma marca de antes, quando a conta era normal e um desafio por
+-- fora não a fechava, não passa a valer como Super Admin.
+drop function public.criar_primeiro_super_admin(uuid);
+create function public.criar_primeiro_super_admin(p_user uuid, p_session uuid) returns text
 language plpgsql security definer set search_path = '' as $$
 begin
   if p_user is null then
@@ -172,8 +175,11 @@ begin
   if not exists (select 1 from public.profiles where id = p_user) then
     return 'perfil';
   end if;
+  delete from public.sessoes_2fa where user_id = p_user and session_id is distinct from p_session;
   insert into public.super_admins (user_id, fator) values (p_user, (
     select (array_agg(f.id))[1] from auth.mfa_factors f
     where f.user_id = p_user and f.status::text = 'verified' having count(*) = 1));
   return 'ok';
 end $$;
+revoke execute on function public.criar_primeiro_super_admin(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.criar_primeiro_super_admin(uuid, uuid) to service_role;

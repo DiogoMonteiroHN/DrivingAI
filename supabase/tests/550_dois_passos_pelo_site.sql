@@ -97,5 +97,17 @@ do $$ begin perform pg_temp.desafio(7, 'f3', true); end $$;
 select pg_temp.como('00000000-0000-4000-8000-0000000055b0', '00000000-0000-4000-8000-0000000055b1');
 do $$ begin assert public.tentar_2fa(), 'fechou uma conta normal'; end $$;
 reset role;
+
+-- 4. Ao criar o Super Admin: só fica marcada a sessão que cria, e a app dele fica fixa.
+do $$
+declare b uuid := '00000000-0000-4000-8000-0000000055b0'; s uuid := '00000000-0000-4000-8000-0000000055b1';
+begin
+  delete from public.super_admins;
+  insert into public.sessoes_2fa (session_id, user_id) values (s, b), ('00000000-0000-4000-8000-0000000055b2', b);
+  assert public.criar_primeiro_super_admin(b, s) = 'ok';
+  assert exists (select 1 from public.sessoes_2fa where session_id = s);
+  assert not exists (select 1 from public.sessoes_2fa where session_id = '00000000-0000-4000-8000-0000000055b2'), 'uma marca antiga passou a Super Admin';
+  assert (select fator from public.super_admins where user_id = b) = '00000000-0000-4000-8000-0000000055f3', 'app por fixar';
+end $$;
 rollback;
 select 'ok 550_dois_passos_pelo_site';
