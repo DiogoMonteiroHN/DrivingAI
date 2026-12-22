@@ -3,7 +3,7 @@ import { ativarAviso, chaveFornecedor, ligarFornecedor, referenciaAdmin, termina
 
 // ifthenpay e Eupago: chaves (vão para o Vault e nunca voltam a mostrar-se), modo, ligar/desligar
 // e períodos. Em baixo, os pagamentos por referência mais recentes.
-export type Fornecedor = { fornecedor: "ifthenpay" | "eupago"; modo: "teste" | "real"; ligado: boolean; periodos: string[]; aviso_em: string | null; chaves: string[] };
+export type Fornecedor = { fornecedor: "ifthenpay" | "eupago"; modo: "teste" | "real"; ligado: boolean; periodos: string[]; aviso_em: string | null; chaves: string[]; ronda_em: string | null };
 export type PagamentoRef = {
   id: string; nome_publico: string | null; plano: string; periodo: string; valor_cents: number; metodo: string; fornecedor: string;
   modo: string; estado: string; criado_em: string; pago_em: string | null; fim: string | null;
@@ -37,6 +37,9 @@ export function Fornecedores({ lang, lista, enderecoAviso, trocar }: { lang: str
       <p className="text-texto-2">
         Multibanco e MB WAY. Cada pagamento dá um período (1 mês ou 1 ano) e não renova sozinho: o piloto é avisado 5 dias antes
         e o plano acaba na data. As chaves ficam cifradas e não voltam a aparecer. Depois de ligar, escolhe em baixo os países de cada um.
+      </p>
+      <p className="text-sm text-texto-3">
+        Verificação automática dos pagamentos por fechar: {lista[0]?.ronda_em ? `última às ${quando.format(new Date(lista[0].ronda_em))}` : "começa uns minutos depois de ligares um fornecedor"}.
       </p>
       <ul className="grid gap-4 lg:grid-cols-2">
         {lista.map((f) => {

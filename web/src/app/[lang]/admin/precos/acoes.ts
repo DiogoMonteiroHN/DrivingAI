@@ -101,7 +101,7 @@ export async function ligarFornecedor(dados: FormData): Promise<void> {
   const { error } = await supabase.rpc("definir_fornecedor_pagamento", {
     p_fornecedor: fornecedor, p_modo: modo, p_ligado: ligado, p_periodos: periodos,
   });
-  const erro = error?.message?.includes("faltam chaves") ? "faltam" : error?.message?.includes("falta aviso") ? "aviso" : "falhou";
+  const erro = error?.message?.includes("faltam chaves") ? "faltam" : error?.message?.includes("falta aviso") ? "aviso" : error?.message?.includes("falta ronda") ? "semRonda" : "falhou";
   voltar(lang, error ? `?erro=${erro}#fornecedores` : "?ok=fornecedor#fornecedores");
 }
 

@@ -50,8 +50,8 @@ test("ifthenpay Multibanco: pedido, resposta e lista de pagos", () => {
   assert.equal(est([linha]), "pago");
   assert.equal(est([{ ...linha, status: "NOT_PAID" }]), "pendente");
   assert.equal(est([{ ...linha, amount: "0.01" }]), "erro");
-  assert.equal(est([{ ...linha, requestId: "outro" }]), "pendente");
-  assert.equal(est([]), "pendente");
+  assert.equal(est([{ ...linha, requestId: "outro" }]), "erro");
+  assert.equal(est([]), "erro", "a nossa referência tem de estar na lista");
   assert.equal(est({ Message: "An error" }), "erro");
   assert.equal(est([linha], 500), "erro");
   assert.equal(pedidoConsulta({ ...emitida, modo: "teste" }, { multibanco: "AAA-000001" }), null);

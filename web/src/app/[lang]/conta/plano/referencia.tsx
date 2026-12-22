@@ -64,7 +64,9 @@ export function PagarSemCartao({ lang, plano, opcoes, precos, euros, t }: {
 export function PagamentosFeitos({ lang, lista, nomes, euros, data, dataHora, agora, t }: {
   lang: string; lista: Pagamento[]; nomes: Record<string, string>; euros: (c: number) => string; data: (v: string) => string; dataHora: (v: string) => string; agora: number; t: T;
 }) {
-  const aberto = lista.find((p) => p.estado === "pendente");
+  const aberto = lista.find((p) => p.estado === "pendente"
+    // Um MB WAY já fora do tempo de aceitar não diz "aceita na app": passa para baixo.
+    && (p.metodo === "multibanco" || !p.expira_em || Date.parse(p.expira_em) + 60_000 > agora));
   const outros = lista.filter((p) => p !== aberto && p.estado !== "criar");
   const estados = t.estados as Record<string, string>;
   const periodo = (p: Pagamento) => (p.periodo === "mensal" ? t.mensal : t.anual).replace("{valor}", euros(p.valor_cents));
@@ -99,7 +101,7 @@ export function PagamentosFeitos({ lang, lista, nomes, euros, data, dataHora, ag
               <li key={p.id} className="border-b border-linha pb-2">
                 <p>{nomes[p.plano]} · {periodo(p)} · {p.metodo === "mbway" ? t.mbway : t.multibanco}</p>
                 {/* Ainda pode aparecer pago (a referência antiga continua a poder ser paga). */}
-                {["substituido", "expirado", "incerto"].includes(p.estado) && agora - Date.parse(p.criado_em) < 10 * 86_400_000 && (
+                {["substituido", "expirado", "incerto", "pendente"].includes(p.estado) && agora - Date.parse(p.criado_em) < 10 * 86_400_000 && (
                   <form action={verificarReferencia} className="float-right">
                     <input type="hidden" name="lang" value={lang} />
                     <input type="hidden" name="id" value={p.id} />

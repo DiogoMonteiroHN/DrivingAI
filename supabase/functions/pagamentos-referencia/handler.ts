@@ -95,11 +95,12 @@ async function criar(user: string, b: Record<string, unknown>, deps: Deps): Prom
     const p = pedidoCriar(o, await deps.chaves(c.fornecedor, c.modo), tel, agora);
     if (!p) throw new Error("sem chave");
     seguiu = true;
-    const lido = lerCriado(o, await deps.pedir(p), agora);
+    const res = await deps.pedir(p);
+    const lido = lerCriado(o, res, agora);
     if (!lido.ok) {
       console.error(`pagamentos-referencia: ${c.fornecedor} ${metodo} recusou: ${lido.codigo}`);
-      // Uma resposta 5xx não diz se o pedido MB WAY seguiu para o telemóvel.
-      if (metodo === "mbway" && lido.codigo.startsWith("5")) throw new Error(lido.codigo);
+      // Uma resposta 5xx, ou que não se percebe, não diz se o pedido MB WAY seguiu para o telemóvel.
+      if (metodo === "mbway" && (res.status >= 500 || !res.json || typeof res.json !== "object")) throw new Error(lido.codigo);
       await deps.semPagamento(c.id, "erro");
       return r(502, { ok: false, erro: "fornecedor" });
     }
@@ -120,7 +121,7 @@ async function criar(user: string, b: Record<string, unknown>, deps: Deps): Prom
 async function verificar(id: string, user: string | null, deps: Deps, pista?: Aviso): Promise<string | null> {
   const lida = await deps.aVerificar(id, user);
   if (!lida) return null;
-  if (!lida.verificar) return lida.espera ? "espera" : lida.estado;
+  if (!lida.verificar) return lida.espera && lida.estado !== "pago" && lida.estado !== "pago_sem_efeito" ? "espera" : lida.estado;
   // Só o MB WAY pode ficar sem resposta. A pista vale porque: no Eupago a consulta devolve o
   // nosso número; no ifthenpay o aviso vem com a chave secreta.
   const semDados = lida.metodo === "mbway" && !lida.referencia && !lida.pedido_id;
@@ -190,11 +191,13 @@ async function avisoReembolso(id: string, deps: Deps): Promise<number> {
   const o = await deps.aVerificar(id, null);
   if (!o) return 404;
   if (o.estado !== "pago" && o.estado !== "pago_sem_efeito") return 200;
+  if (o.espera) return 503;
   const p = pedidoConsulta(o, await deps.chaves(o.fornecedor, o.modo));
   const x = p ? await deps.pedir(p).catch(() => null) : null;
   if (!x) return 503;
-  if (estadoDaConsulta(o, x) === "recusado") await deps.reembolso(id);
-  return 200;
+  const v = estadoDaConsulta(o, x);
+  if (v === "recusado") await deps.reembolso(id);
+  return v === "erro" ? 503 : 200;
 }
 
 /** A ronda (pg_cron, de 5 em 5 min): pergunta pelos pedidos que estão na hora. Devolve quantos. */

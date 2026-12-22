@@ -38,6 +38,7 @@ const ERROS: Record<string, string> = {
   chave: "Essa chave não foi guardada: confirma que a copiaste inteira, sem espaços (só letras, números e hífenes).",
   abertos: "Há pagamentos por fechar feitos com essa chave. Desliga o fornecedor e espera que fechem (até 4 dias), ou marca a caixa para trocar já.",
   ronda: "Não foi possível falar com a função dos pagamentos, por isso nada foi ligado. Tenta outra vez.",
+  semRonda: "Para cobrar a sério, a verificação automática tem de estar a correr. Espera 5 minutos e tenta outra vez; se continuar, avisa quem trata da base de dados.",
   naoVigor: "Esse pagamento já não é o que está em vigor. Nada mudou.",
   periodos: "Escolhe pelo menos um período.",
   real: "Para o modo real, marca a confirmação.",

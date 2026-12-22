@@ -92,6 +92,19 @@ select public.definir_chave_pagamento('eupago', 'api', 'real', 'real-aaaa-bbbb-c
 do $$ begin assert pg_temp.fails($q$select public.definir_fornecedor_pagamento('eupago', 'real', true, array['mensal'])$q$), 'real sem a ronda'; end $$;
 reset role;
 select public.guardar_endereco_referencias('https://x.supabase.co/functions/v1/pagamentos-referencia');
+-- Com o endereço mas sem a ronda a correr, também não. Um pg_net a fingir: a ronda marca a passagem
+-- e só chama a função quando há pedidos na hora.
+select pg_temp.as_user('00000000-0000-0000-0000-0000000570a1');
+do $$ begin assert pg_temp.fails($q$select public.definir_fornecedor_pagamento('eupago', 'real', true, array['mensal'])$q$), 'real sem a ronda a correr'; end $$;
+reset role;
+create schema if not exists net;
+create temp table chamadas (url text);
+create function net.http_post(url text, body jsonb, timeout_milliseconds integer) returns bigint language sql as $$
+  insert into pg_temp.chamadas values (url); select 1::bigint $$;
+do $$ begin
+  assert not public.rever_referencias();
+  assert (select passou_em = now() from public.referencias_ronda) and not exists (select 1 from chamadas);
+end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000570a1');
 select public.definir_fornecedor_pagamento('eupago', 'real', true, array['mensal','anual']);
 reset role;
@@ -200,17 +213,21 @@ begin
     ('LM0000000000B3', b, 'pro', 'mensal', 1499, 'multibanco', 'eupago', 'real', 'substituido', '13', now() - interval '15 days', now() - interval '11 days', now(), null),
     ('LM0000000000B4', b, 'pro', 'mensal', 1499, 'mbway', 'eupago', 'real', 'criar', null, now() - interval '2 hours', null, null, null),
     ('LM0000000000B5', b, 'pro', 'mensal', 1499, 'multibanco', 'eupago', 'real', 'criar', null, now() - interval '2 hours', null, null, null),
+    ('LM0000000000B7', b, 'pro', 'mensal', 1499, 'mbway', 'eupago', 'real', 'incerto', null, now() - interval '4 days', null, null, null),
     ('LM0000000000B6', b, 'pro', 'mensal', 1499, 'mbway', 'eupago', 'real', 'pendente', '16', now() - interval '3 minutes', now() + interval '2 minutes', null, null);
   assert (select array_agg(x order by x) from public.referencias_a_rever() x) = array['LM0000000000B1', 'LM0000000000B6'];
   perform public.fechar_planos_referencia();
   select string_agg(estado, ',' order by id) into est from public.pagamentos_referencia where id like 'LM0000000000B%';
-  assert est = 'pendente,expirado,expirado,incerto,erro,pendente', est;
+  assert est = 'pendente,expirado,expirado,incerto,erro,pendente,expirado', est;
   assert (select count(*) from public.pagamentos_anomalias where motivo = 'referencia_por_verificar' and detalhe ->> 'pedido' = 'LM0000000000B3') = 1;
+  assert (select count(*) from public.pagamentos_anomalias where motivo = 'referencia_por_verificar' and detalhe ->> 'pedido' = 'LM0000000000B7') = 1;
   -- Um incerto ainda se confirma (o aviso traz a referência).
   assert (public.referencia_a_verificar('LM0000000000B4') ->> 'verificar') = 'true';
   assert public.referencia_emitida('LM0000000000B4', null, '14', null, now());
   assert public.confirmar_pagamento_referencia('LM0000000000B4') = 'pago';
-  assert not public.rever_referencias(), 'sem pg_net não chama nada';
+  assert public.confirmar_pagamento_referencia('LM0000000000B1') = 'pago';
+  assert public.rever_referencias();
+  assert (select url from chamadas) = 'https://x.supabase.co/functions/v1/pagamentos-referencia/ronda';
 end $$;
 -- Trocar a chave com pedidos por fechar pede confirmação; terminar um plano por referência.
 select pg_temp.as_user('00000000-0000-0000-0000-0000000570a1');
@@ -219,6 +236,11 @@ do $$ begin
   perform public.definir_chave_pagamento('eupago', 'api', 'real', 'nova-aaaa-bbbb', true);
   assert not (select ligado from public.admin_fornecedores_pagamento() where fornecedor = 'eupago'), 'trocar a chave desliga';
   assert public.terminar_plano_referencia('LM0000000000AA') = 'nao_existe';
+  -- B1 renovou B4: terminar a renovação deixa os dias já pagos; só depois se termina o primeiro.
+  assert public.terminar_plano_referencia('LM0000000000B4') = 'sem_efeito';
+  assert public.terminar_plano_referencia('LM0000000000B1') = 'ok';
+  assert (select fim from public.admin_pagamentos_referencia() where id = 'LM0000000000B4') > now() + interval '27 days';
+  assert public.terminar_plano_referencia('LM0000000000B1') = 'sem_efeito';
   assert public.terminar_plano_referencia('LM0000000000B4') = 'ok';
   assert public.terminar_plano_referencia('LM0000000000B4') = 'sem_efeito';
 end $$;

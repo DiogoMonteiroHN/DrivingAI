@@ -171,7 +171,8 @@ export function estadoDaConsulta(o: Ordem, r: Resposta): EstadoConsulta {
   if (o.fornecedor === "ifthenpay" && o.metodo === "multibanco") {
     if (!Array.isArray(r.json)) return "erro";
     const x = r.json.map(obj).find((l) => txt(l.requestId) === o.pedido_id && txt(l.orderId) === o.id);
-    if (!x) return "pendente";
+    // Uma referência nossa tem de lá estar: sem ela, a resposta não serve (ex.: outra MB KEY).
+    if (!x) return "erro";
     if (cents(x.amount) !== o.valor_cents || txt(x.reference)?.replace(/\s/g, "") !== o.referencia) return "erro";
     return txt(x.status) === "PAID" ? "pago" : "pendente";
   }

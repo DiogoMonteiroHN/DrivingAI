@@ -59,7 +59,7 @@ test("criar: recusas da base de dados e do fornecedor", async () => {
 
 test("MB WAY sem resposta a tempo: fica incerto, e o aviso ainda o confirma", async () => {
   const mb = { acao: "criar", plano: "pro", periodo: "mensal", metodo: "mbway", telemovel: "912345678" };
-  for (const pedir of [async () => { throw new Error("timeout"); }, async () => ({ status: 502, json: "Bad gateway" })]) {
+  for (const pedir of [async () => { throw new Error("timeout"); }, async () => ({ status: 502, json: "Bad gateway" }), async () => ({ status: 200, json: "<html>" })]) {
     const f = falso({ pedir });
     assert.deepEqual((await handle(U, mb, f.deps)).corpo, { ok: true, id: ID, incerto: true });
     assert.deepEqual(f.log, ["checkouts", "sem incerto"]);
@@ -110,6 +110,12 @@ test("reembolso no Eupago: só com a confirmação deles, e só fica registado",
   const g = falso({ ...pago, pedir: async () => info("paga") });
   assert.equal(await aviso("eupago", Q({}), corpo, g.deps), 200);
   assert.deepEqual(g.log, []);
+  // Eupago em baixo, ou perguntado há segundos: voltam a avisar mais tarde.
+  assert.equal(await aviso("eupago", Q({}), corpo, falso({ ...pago, pedir: async () => ({ status: 500, json: null }) }).deps), 503);
+  const e = falso({ aVerificar: async () => ({ ...EMITIDA, estado: "pago", verificar: false, espera: true }) });
+  assert.equal(await aviso("eupago", Q({}), corpo, e.deps), 503);
+  assert.equal(e.pedidos.length, 0);
+  assert.equal(await aviso("eupago", Q({ identificador: ID }), null, e.deps), 200);
 });
 
 test("verificar: só confirma quando o fornecedor diz que está paga, e só o dono", async () => {

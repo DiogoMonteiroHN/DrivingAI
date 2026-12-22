@@ -75,7 +75,9 @@ insert into public.fornecedores_pagamento (fornecedor) values ('ifthenpay'), ('e
 create table public.referencias_ronda (
   id boolean primary key default true check (id),
   endereco text not null check (endereco ~ '^https://[a-z0-9.-]+(:[0-9]+)?/functions/v1/pagamentos-referencia$'),
-  atualizado_em timestamptz not null default now()
+  atualizado_em timestamptz not null default now(),
+  -- Última vez que o pg_cron passou por aqui (prova de que a ronda corre).
+  passou_em timestamptz
 );
 alter table public.referencias_ronda enable row level security;
 revoke all on public.referencias_ronda from public, anon, authenticated;
@@ -157,7 +159,7 @@ begin
       else not public.tem_segredo_pagamento('eupago', 'api', p_modo) end) then
     raise exception 'faltam chaves' using errcode = 'P0001';
   end if;
-  if p_ligado and p_modo = 'real' and not exists (select 1 from public.referencias_ronda) then
+  if p_ligado and p_modo = 'real' and not exists (select 1 from public.referencias_ronda x where x.passou_em > now() - interval '15 minutes') then
     raise exception 'falta ronda' using errcode = 'P0001';
   end if;
   if p_ligado and p_fornecedor = 'ifthenpay' and p_modo = 'real' and f.aviso_em is null then
@@ -171,13 +173,14 @@ grant execute on function public.definir_fornecedor_pagamento(text, text, boolea
 
 -- Super Admin: estado dos fornecedores. Das chaves só se diz se existem.
 create function public.admin_fornecedores_pagamento()
-returns table (fornecedor text, modo text, ligado boolean, periodos text[], aviso_em timestamptz, chaves text[])
+returns table (fornecedor text, modo text, ligado boolean, periodos text[], aviso_em timestamptz, chaves text[], ronda_em timestamptz)
 language sql stable security definer set search_path = '' as $$
   select f.fornecedor, f.modo, f.ligado, f.periodos, f.aviso_em,
     array(select c.campo || case when f.fornecedor = 'eupago' then '_' || c.modo else '' end
       from (values ('ifthenpay', 'backoffice', 'real'), ('ifthenpay', 'multibanco', 'real'), ('ifthenpay', 'mbway', 'real'),
                    ('eupago', 'api', 'teste'), ('eupago', 'api', 'real')) c (forn, campo, modo)
-      where c.forn = f.fornecedor and public.tem_segredo_pagamento(c.forn, c.campo, c.modo))
+      where c.forn = f.fornecedor and public.tem_segredo_pagamento(c.forn, c.campo, c.modo)),
+    (select x.passou_em from public.referencias_ronda x)
   from public.fornecedores_pagamento f
   where public.is_super_admin()
   order by f.fornecedor desc
@@ -395,6 +398,11 @@ begin
     'metodo', p.metodo, 'valor_cents', p.valor_cents, 'entidade', p.entidade, 'referencia', p.referencia,
     'pedido_id', p.pedido_id, 'criado_em', p.criado_em);
   if p.estado in ('pago', 'pago_sem_efeito', 'erro') then
+    -- Só um aviso de reembolso ainda pergunta por estes; `espera` trava-o.
+    if p.verificado_em > now() - interval '10 seconds' then
+      return r || '{"verificar": false, "espera": true}';
+    end if;
+    update public.pagamentos_referencia x set verificado_em = now() where x.id = p_id;
     return r || '{"verificar": false}';
   end if;
   if p.verificado_em > now() - interval '10 seconds' then
@@ -547,7 +555,11 @@ begin
       update public.pagamentos_referencia p set estado = case r.metodo when 'mbway' then 'incerto' else 'erro' end where p.id = r.id;
     elsif r.estado = 'incerto' then
       -- Os fornecedores repetem o aviso até 24 h: passados 3 dias já não vem.
-      update public.pagamentos_referencia p set estado = 'expirado' where p.id = r.id and r.criado_em < now() - interval '3 days';
+      if r.criado_em < now() - interval '3 days' then
+        update public.pagamentos_referencia p set estado = 'expirado' where p.id = r.id;
+        insert into public.pagamentos_anomalias (user_id, motivo, detalhe) values (r.user_id, 'referencia_por_verificar',
+          jsonb_build_object('pedido', r.id, 'fornecedor', r.fornecedor, 'modo', r.modo, 'valor_cents', r.valor_cents));
+      end if;
     elsif r.expira_em < now() - interval '1 day'
       -- Só depois de o fornecedor dizer, já fora do prazo, que não está pago (a sandbox do
       -- ifthenpay não tem a quem perguntar).
@@ -582,7 +594,11 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare v_url text;
 begin
   select r.endereco into v_url from public.referencias_ronda r;
-  if v_url is null or not exists (select 1 from public.referencias_a_rever(1)) or to_regproc('net.http_post') is null then
+  if v_url is null or to_regproc('net.http_post') is null then
+    return false;
+  end if;
+  update public.referencias_ronda set passou_em = now();
+  if not exists (select 1 from public.referencias_a_rever(1)) then
     return false;
   end if;
   execute 'select net.http_post(url := $1, body := ''{}''::jsonb, timeout_milliseconds := 30000)' using v_url || '/ronda';
@@ -603,7 +619,7 @@ end $$;
 -- Super Admin: acaba já o plano que um piloto tem por referência (reembolso, engano, teste).
 create function public.terminar_plano_referencia(p_id text) returns text
 language plpgsql volatile security definer set search_path = '' as $$
-declare v_user uuid;
+declare v_user uuid; pg public.pagamentos_referencia;
 begin
   if not public.is_super_admin() then
     raise exception 'só o Super Admin' using errcode = '42501';
@@ -611,12 +627,18 @@ begin
   select p.user_id into v_user from public.pagamentos_referencia p where p.id = p_id and p.estado = 'pago';
   if v_user is null then return 'nao_existe'; end if;
   perform pg_advisory_xact_lock(hashtextextended('subscricao:' || v_user::text, 0));
-  update public.subscriptions s set estado = 'cancelada', renova_em = now()
+  select * into pg from public.pagamentos_referencia p where p.id = p_id for update;
+  -- Uma renovação que ainda não começou: volta ao fim do período anterior, que já estava pago.
+  update public.subscriptions s set estado = case when pg.inicio > now() then 'ativa' else 'cancelada' end,
+      renova_em = greatest(now(), pg.inicio), fim_avisado = null
     where s.user_id = v_user and s.stripe_subscription_id is null and s.fornecedor in ('ifthenpay', 'eupago') and s.estado = 'ativa'
       -- Só pelo pagamento que está em vigor (o último).
-      and s.renova_em = (select p.fim from public.pagamentos_referencia p where p.id = p_id);
+      and s.renova_em = pg.fim;
   if not found then return 'sem_efeito'; end if;
-  update public.profiles p set plano = 'gratis' where p.id = v_user;
+  update public.pagamentos_referencia p set fim = now() where p.id = p_id;
+  if pg.inicio <= now() then
+    update public.profiles p set plano = 'gratis' where p.id = v_user;
+  end if;
   insert into public.admin_auditoria (feito_por, acao, area, alvo, antes, depois)
     values ((select auth.uid()), 'mudar', 'pagamentos', p_id, jsonb_build_object('estado', 'ativa'), jsonb_build_object('estado', 'cancelada'));
   return 'ok';

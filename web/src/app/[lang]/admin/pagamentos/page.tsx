@@ -22,7 +22,7 @@ const MOTIVOS: Record<string, string> = {
   pais_nao_vendavel: "Morada de faturação de um país onde não vendemos (subscrição cancelada; ver reembolso)",
   pais_cartao: "Cartão de um país onde não vendemos (não bloqueado)",
   preco_desconhecido: "Preço que não está configurado",
-  reembolso: "Reembolso feito no Stripe (o plano não muda sozinho)",
+  reembolso: "Reembolso feito no Stripe ou no Eupago (o plano não muda sozinho)",
   referencia_sem_efeito: "Multibanco/MB WAY pago mas sem efeito (já tinha plano por cartão, outro plano, ou conta apagada): devolver o dinheiro no fornecedor",
   referencia_por_verificar: "Multibanco/MB WAY fora do prazo sem o fornecedor responder: confirmar no backoffice dele se foi pago",
   disputa: "Disputa/chargeback aberta no Stripe (o plano não muda sozinho)",
