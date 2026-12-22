@@ -17,7 +17,8 @@
 -- - Para cada país, os métodos aceites (cartão pelo Stripe; Multibanco e MB WAY pelo
 --   fornecedor escolhido: ifthenpay ou Eupago). País sem linha: só cartão.
 -- - Por agora só se guarda a escolha; o pagamento por Multibanco/MB WAY entra quando os
---   fornecedores estiverem ligados (passo próprio).
+--   fornecedores estiverem ligados (passo próprio). Nesse passo: decidir se um país pode ficar
+--   sem cartão (hoje a tabela aceita-o, porque ainda não tem efeito).
 
 create table public.precos_planos (
   id bigint generated always as identity primary key,
@@ -89,6 +90,8 @@ grant select on public.metodos_pagamento_pais to authenticated;
 create policy "metodos: super admin lê" on public.metodos_pagamento_pais for select to authenticated
   using ((select public.is_super_admin()));
 
+-- O truncate não passa pela auditoria.
+revoke truncate on public.metodos_pagamento_pais from service_role;
 create trigger auditoria_metodos_pagamento after insert or update or delete on public.metodos_pagamento_pais
   for each row execute function public.auditar_alteracao_admin('metodos_pagamento', 'pais', '', '', '');
 
