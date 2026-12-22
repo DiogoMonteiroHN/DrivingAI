@@ -58,6 +58,7 @@ begin
   assert pg_temp.fails($q$update public.precos_planos set stripe_preco = 'price_Z' where stripe_preco = 'price_B'$q$);
   assert pg_temp.fails($q$delete from public.precos_planos where stripe_preco = 'price_A'$q$);
   assert pg_temp.fails('truncate public.precos_planos');
+  assert pg_temp.fails('truncate public.metodos_pagamento_pais');
 end $$;
 reset role;
 

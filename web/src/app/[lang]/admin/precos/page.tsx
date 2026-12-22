@@ -34,7 +34,7 @@ const ERROS: Record<string, string> = {
   falhou: "Não foi possível gravar. Nada mudou.",
   grande: "Esse valor é muito diferente do atual. Confirma-o no cartão do plano, em baixo.",
   recusou: "O Stripe recusou o pedido e nada mudou. Se a chave for restrita (rk_test_), precisa de permissão para produtos e preços; o motivo está nos registos da função pagamentos.",
-  segredo: "O preço atual (nos segredos) não está em euros ou tem um valor fora dos limites: não se substitui por aqui.",
+  segredo: "O preço atual (nos segredos) não está em euros ou tem um valor fora dos limites: não se substitui por aqui. Se ninguém o paga, tira o segredo STRIPE_PRECO_* e tenta outra vez; se alguém o paga, não o tires (deixava de ser reconhecido).",
   incerto: "Sem resposta a tempo: não se sabe se gravou. Confirma o valor na lista antes de tentar outra vez.",
 };
 const OK: Record<string, string> = {
@@ -79,6 +79,7 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
         <p className="text-texto-2">
           Valores com IVA incluído, em euros. Mudar um valor cria um preço novo no Stripe e passa a ser esse o das compras
           novas e o da página pública. Quem já paga fica no preço que tinha (é assim no Stripe). O histórico não se apaga.
+          Se trocares a chave do Stripe para outra conta, recria aqui os 4 preços: até lá o pagamento falha.
         </p>
         {!stripeConfigurado && (
           <p className="rounded-lg border border-linha-forte bg-superficie p-3">
