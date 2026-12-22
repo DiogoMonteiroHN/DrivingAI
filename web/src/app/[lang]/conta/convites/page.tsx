@@ -70,7 +70,7 @@ export default async function Convites({ params }: PageProps<"/[lang]/conta/conv
             </p>
             <p className="text-texto-2">
               {regra ? textoRegra(regra, { convite: t.regraRecompensa, campeonato: "", desafio: "" },
-                new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: FUSO[lang] }).format(new Date(regra.ligadoDesde)))
+                new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeStyle: "long", timeZone: FUSO[lang] }).format(new Date(regra.ligadoDesde)))
                 : t.semRecompensas}
             </p>
           </Cartao>

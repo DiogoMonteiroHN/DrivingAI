@@ -82,10 +82,12 @@ export function lerRegras(raw: unknown): Partial<Record<TipoRecompensa, Regra>> 
   return out;
 }
 
-/** Até quando o piloto tem Pro pelas recompensas (null = nada a correr). */
+/** Até quando o piloto tem Pro pelas recompensas (null = nada a correr agora). */
 export function proAte(lista: Recompensa[], agora = Date.now()): string | null {
+  // Só se houver uma a correr agora (uma que começa depois do período já pago ainda não conta).
+  if (!lista.some((r) => Date.parse(r.inicio) <= agora && Date.parse(r.ate) > agora)) return null;
   let fim: string | null = null;
-  for (const r of lista) if (Date.parse(r.ate) > agora && (!fim || Date.parse(r.ate) > Date.parse(fim))) fim = r.ate;
+  for (const r of lista) if (!fim || Date.parse(r.ate) > Date.parse(fim)) fim = r.ate;
   return fim;
 }
 

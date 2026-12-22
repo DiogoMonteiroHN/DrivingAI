@@ -25,6 +25,8 @@ test("Pro até ao fim do último período que ainda não acabou", () => {
   assert.equal(proAte(l, Date.parse("2026-12-22T00:00:00Z")), "2027-01-07T00:00:00Z");
   assert.equal(proAte(l, Date.parse("2027-02-01T00:00:00Z")), null);
   assert.equal(proAte([], Date.now()), null);
+  // Ainda não começou (depois do período já pago): não conta.
+  assert.equal(proAte(l, Date.parse("2026-11-01T00:00:00Z")), null);
 });
 
 test("regras públicas: só as completas", () => {

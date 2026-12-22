@@ -16,23 +16,24 @@
 --   prazo de livre resolução na UE, PLANO §7D). Só contam convites registados depois de a
 --   recompensa ser ligada (as subscrições de hoje são todas de teste, e as regras não mudam
 --   para trás). Até `limite_30_dias` recompensas por pessoa em 30 dias (as que passam do
---   limite ficam à espera, não se perdem). Não conta se o e-mail do convidado for o mesmo do
+--   limite ficam à espera enquanto o convidado continuar a pagar; se ele deixar de pagar, ou
+--   se a recompensa for desligada e voltar a ligar, perdem-se). Não conta se o e-mail do convidado for o mesmo do
 --   de quem convidou depois de normalizado (maiúsculas, "+etiqueta" e, no Gmail, os pontos).
 -- - campeonato: os `top_n` primeiros de cada ronda FECHADA (campeonato_resultados_fechados,
 --   que vem de campeonato_voltas: já sem voltas suspeitas, 20261220040000) de um campeonato
---   cuja ronda começou depois de o prémio ser ligado. Antes de dar, volta a confirmar que a
+--   cuja ronda começou depois de o prémio ser ligado (ou de as regras mudarem: regras_desde). Antes de dar, volta a confirmar que a
 --   volta do resultado continua verificada (campeonato_voltas, não suspeita) e que o piloto
 --   não saiu do campeonato; se não, esse lugar fica sem prémio (ninguém sobe: o resultado
 --   fechado não muda). Desempate: o da ronda (quem enviou o tempo primeiro).
 -- - desafio: os `top_n` primeiros de um desafio semanal já terminado (há mais de 1 hora) e
---   começado depois de o prémio ser ligado, só com voltas verificadas (desafio_voltas, não
+--   começado depois de o prémio ser ligado (ou de as regras mudarem), só com voltas verificadas (desafio_voltas, não
 --   suspeitas) de quem entrou no desafio. Desempate como na classificação: quem enviou a
 --   melhor volta primeiro (depois o id, para nunca haver dois no mesmo lugar).
 -- - Uma ronda ou semana com menos de `min_participantes` pilotos classificados não dá prémios
 --   (sempre mais do que top_n). Cada ronda/semana é decidida UMA vez (recompensas_eventos):
 --   depois disso, nada muda (nem se alguém apagar uma volta e os outros subirem).
--- - Uma vez por pessoa e por evento (índices únicos). Cada recompensa soma dias a seguir ao
---   fim da anterior (ou a partir de agora). Fica registada (recompensas, com os dias, o início
+-- - Uma vez por pessoa e por evento (índices únicos). Cada recompensa começa quando acaba o
+--   que o piloto já tem (dias ganhos, beta, período já pago da subscrição) ou agora. Fica registada (recompensas, com os dias, o início
 --   e o fim) e avisa no sino (avisos, tipo 'recompensa', módulo 'plano').
 -- - O piloto vê o que ganhou em minhas_recompensas() (sem nunca saber quem foi o convidado).
 --
@@ -77,6 +78,9 @@ create table public.recompensas_config (
   tipo text primary key check (tipo in ('convite', 'campeonato', 'desafio')),
   ligado boolean not null default false,
   ligado_desde timestamptz,
+  -- Desde quando valem as regras atuais (ligar ou mudar dias/top/mínimo). Campeonatos e desafio:
+  -- só eventos começados depois disto (as regras nunca mudam a meio nem para trás).
+  regras_desde timestamptz,
   dias smallint check (dias between 1 and 365),
   top_n smallint check (top_n between 1 and 10),
   min_participantes smallint check (min_participantes between 2 and 10000),
@@ -85,6 +89,7 @@ create table public.recompensas_config (
   -- Quem mudou fica em admin_auditoria (não aqui).
   atualizado_em timestamptz not null default now(),
   check (ligado = (ligado_desde is not null)),
+  check (ligado = (regras_desde is not null)),
   check (case when tipo = 'convite' then top_n is null and min_participantes is null
               else limite_30_dias is null and dias_pagos_min is null end),
   check (min_participantes is null or top_n is null or min_participantes > top_n),
@@ -98,6 +103,7 @@ revoke all on public.recompensas_config from public, anon, authenticated;
 insert into public.recompensas_config (tipo, dias_pagos_min) values ('convite', 14), ('campeonato', null), ('desafio', null);
 
 -- ligado_desde: a hora em que foi ligado (desligar apaga-a; voltar a ligar recomeça).
+-- regras_desde: também recomeça quando, ligado, mudam os dias, o top ou o mínimo.
 create function public.recompensas_config_antes() returns trigger
 language plpgsql set search_path = '' as $$
 begin
@@ -107,6 +113,14 @@ begin
     new.ligado_desde := null;
   else
     new.ligado_desde := old.ligado_desde;
+  end if;
+  if not new.ligado then
+    new.regras_desde := null;
+  elsif not coalesce(old.ligado, false)
+        or (new.dias, new.top_n, new.min_participantes) is distinct from (old.dias, old.top_n, old.min_participantes) then
+    new.regras_desde := now();
+  else
+    new.regras_desde := old.regras_desde;
   end if;
   new.atualizado_em := now();
   return new;
@@ -186,10 +200,12 @@ language sql immutable set search_path = '' as $$
 $$;
 revoke execute on function public.email_normalizado(text) from public, anon, authenticated;
 
--- Até quando o piloto tem Pro por recompensas (null = nunca teve ou já acabou).
+-- Até quando o piloto tem Pro por recompensas (null = nenhuma a correr agora; uma que só
+-- começa depois do período já pago ainda não conta).
 create function public.recompensa_pro_ate(p_user uuid) returns timestamptz
 language sql stable security definer set search_path = '' as $$
-  select max(r.ate) from public.recompensas r where r.user_id = p_user having max(r.ate) > now()
+  select max(r.ate) from public.recompensas r where r.user_id = p_user
+  having bool_or(r.inicio <= now() and r.ate > now())
 $$;
 revoke execute on function public.recompensa_pro_ate(uuid) from public, anon, authenticated;
 
@@ -209,7 +225,15 @@ begin
   if not exists (select 1 from public.profiles p where p.id = p_user) then
     return false;
   end if;
-  ini := greatest(now(), coalesce((select max(r.ate) from public.recompensas r where r.user_id = p_user), now()));
+  -- Começa quando acabar o que já tem: dias ganhos antes, a beta e o período já pago da
+  -- subscrição (renova_em). Se a subscrição renovar, os dias correm em paralelo com o novo
+  -- período (dar crédito no Stripe fica para quando houver pagamentos reais).
+  ini := greatest(now(),
+    coalesce((select max(r.ate) from public.recompensas r where r.user_id = p_user), now()),
+    coalesce((select b.acesso_ate from public.beta_inscricoes b
+              where b.user_id = p_user and b.estado = 'ativo' and b.acesso_ate > now()), now()),
+    coalesce((select s.renova_em from public.subscriptions s
+              where s.user_id = p_user and s.estado in ('ativa', 'teste') and s.renova_em < now() + interval '2 years'), now()));
   insert into public.recompensas (user_id, tipo, convidado, campeonato_id, ronda, desafio_id, posicao, descricao, dias, inicio, ate)
   values (p_user, p_tipo, p_convidado, p_campeonato, p_ronda, p_desafio, p_posicao, left(p_descricao, 80),
           p_dias, ini, ini + make_interval(days => p_dias))
@@ -255,7 +279,9 @@ begin
       where c.em >= cfg.ligado_desde
         and s.estado = 'ativa' and s.paga_desde is not null
         and s.paga_desde <= now() - make_interval(days => cfg.dias_pagos_min)
-        and public.email_normalizado(ui.email) is distinct from public.email_normalizado(uo.email)
+        -- Sem e-mail num dos lados não se pode comparar: não conta (o mais conservador).
+        and public.email_normalizado(ui.email) is not null and public.email_normalizado(uo.email) is not null
+        and public.email_normalizado(ui.email) <> public.email_normalizado(uo.email)
         and not exists (select 1 from public.recompensas x where x.tipo = 'convite' and x.convidado = c.convidado)
       order by s.paga_desde, c.convidado
       limit 1000
@@ -278,7 +304,7 @@ begin
       select rr.campeonato_id, rr.numero, c.nome
       from public.campeonato_rondas rr
       join public.campeonatos c on c.id = rr.campeonato_id
-      where rr.fechada_em is not null and rr.inicio >= cfg.ligado_desde and rr.fim <= now() - interval '1 hour'
+      where rr.fechada_em is not null and rr.inicio >= cfg.regras_desde and rr.fim <= now() - interval '1 hour'
         and not exists (select 1 from public.recompensas_eventos e
                         where e.tipo = 'campeonato' and e.ref = rr.campeonato_id || ':' || rr.numero)
       order by rr.fim
@@ -289,14 +315,17 @@ begin
       nprem := 0;
       if nparts >= cfg.min_participantes then
         for r in
+          -- As voltas do campeonato leem-se uma vez por ronda (não uma por premiado).
+          with v as materialized (
+            select x.user_id, x.tempo_ms from public.campeonato_voltas(w.campeonato_id) x
+            where x.numero = w.numero and not x.suspeita
+          )
           select f.user_id, f.posicao
           from public.campeonato_resultados_fechados f
           join public.campeonato_participantes p
             on p.campeonato_id = f.campeonato_id and p.user_id = f.user_id and p.saiu_em is null
           where f.campeonato_id = w.campeonato_id and f.numero = w.numero and f.posicao <= cfg.top_n
-            and exists (select 1 from public.campeonato_voltas(w.campeonato_id) v
-                        where v.numero = f.numero and v.user_id = f.user_id
-                          and v.tempo_ms = f.melhor_ms and not v.suspeita)
+            and exists (select 1 from v where v.user_id = f.user_id and v.tempo_ms = f.melhor_ms)
           order by f.posicao
         loop
           if public.recompensa_dar(r.user_id, 'campeonato', cfg.dias, null, w.campeonato_id, w.numero, null,
@@ -318,7 +347,7 @@ begin
     for w in
       select d.id, d.semana
       from public.desafios_semanais d
-      where public.desafio_inicio(d.semana) >= cfg.ligado_desde
+      where public.desafio_inicio(d.semana) >= cfg.regras_desde
         and public.desafio_fim(d.semana) <= now() - interval '1 hour'
         and not exists (select 1 from public.recompensas_eventos e where e.tipo = 'desafio' and e.ref = d.id::text)
       order by d.semana
@@ -335,7 +364,9 @@ begin
         from melhor m join v on v.user_id = m.user_id and v.tempo_ms = m.melhor
         group by m.user_id, m.melhor
       )
-      select coalesce(array_agg(q.user_id order by q.melhor, q.quando, q.user_id), '{}') into ids from quando q;
+      -- A mesma ordem da classificação (classificacao_desafio_semanal), depois o id.
+      select coalesce(array_agg(q.user_id order by q.melhor, q.quando, pr.nome_publico, q.user_id), '{}') into ids
+      from quando q join public.profiles pr on pr.id = q.user_id;
       nparts := cardinality(ids);
       nprem := 0;
       if nparts >= cfg.min_participantes then
@@ -415,7 +446,9 @@ begin
   if auth.uid() is null then raise exception 'sem sessão' using errcode = '42501'; end if;
   return query
     select c.tipo, c.dias::int, c.top_n::int, c.min_participantes::int, c.limite_30_dias::int,
-           c.dias_pagos_min::int, c.ligado_desde
+           c.dias_pagos_min::int,
+           -- Convites: desde que ligou; campeonatos e desafio: desde as regras atuais.
+           case when c.tipo = 'convite' then c.ligado_desde else c.regras_desde end
     from public.recompensas_config c where c.ligado;
 end $$;
 revoke execute on function public.recompensas_publicas() from public, anon;
@@ -425,13 +458,13 @@ grant execute on function public.recompensas_publicas() to authenticated;
 -- Super Admin (com 2FA: is_super_admin)
 
 create function public.recompensas_admin_config()
-returns table (tipo text, ligado boolean, ligado_desde timestamptz, dias int, top_n int,
+returns table (tipo text, ligado boolean, ligado_desde timestamptz, regras_desde timestamptz, dias int, top_n int,
   min_participantes int, limite_30_dias int, dias_pagos_min int, atualizado_em timestamptz)
 language plpgsql stable security definer set search_path = '' as $$
 begin
   if not public.is_super_admin() then raise exception 'sem permissão' using errcode = '42501'; end if;
   return query
-    select c.tipo, c.ligado, c.ligado_desde, c.dias::int, c.top_n::int, c.min_participantes::int,
+    select c.tipo, c.ligado, c.ligado_desde, c.regras_desde, c.dias::int, c.top_n::int, c.min_participantes::int,
            c.limite_30_dias::int, c.dias_pagos_min::int, c.atualizado_em
     from public.recompensas_config c order by array_position(array['convite', 'campeonato', 'desafio'], c.tipo);
 end $$;

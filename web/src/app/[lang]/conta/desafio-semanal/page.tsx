@@ -38,7 +38,7 @@ export default async function DesafioSemanalPagina({ params, searchParams }: Pag
   // Prémio (dias de Pro grátis), só se o Super Admin o ligou (20261220047000).
   const regras = conta ? await conta.supabase.rpc("recompensas_publicas") : null;
   const premio = regras && !regras.error ? lerRegras(regras.data).desafio : undefined;
-  const dataPremio = (v: string) => new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: "UTC" }).format(new Date(v));
+  const dataPremio = (v: string) => new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeStyle: "long", timeZone: "UTC" }).format(new Date(v));
 
   let falhou = false;
   let atual: DesafioSemanal | null = null;

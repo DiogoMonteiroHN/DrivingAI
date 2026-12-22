@@ -34,7 +34,7 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
   // Prémio (dias de Pro grátis), só se o Super Admin o ligou (20261220047000).
   const regras = conta ? await conta.supabase.rpc("recompensas_publicas") : null;
   const premio = regras && !regras.error ? lerRegras(regras.data).campeonato : undefined;
-  const dataPremio = (v: string) => new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: "UTC" }).format(new Date(v));
+  const dataPremio = (v: string) => new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeStyle: "long", timeZone: "UTC" }).format(new Date(v));
   const agora = new Date();
 
   let falhou = false;

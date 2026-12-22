@@ -112,7 +112,7 @@ end $$;
 
 -- Ligado há 30 dias (para os eventos de teste começarem depois).
 alter table public.recompensas_config disable trigger recompensas_config_antes;
-update public.recompensas_config set ligado_desde = now() - interval '30 days';
+update public.recompensas_config set ligado_desde = now() - interval '30 days', regras_desde = now() - interval '30 days';
 alter table public.recompensas_config enable trigger recompensas_config_antes;
 
 -- 3. Convites.
@@ -305,6 +305,44 @@ do $$ begin
   assert public.recompensas_atribuir_agora() = 0, 'correr agora';
 end $$;
 reset role;
+
+-- 8b. Mudar as regras de um prémio ligado recomeça regras_desde (os eventos já começados
+-- deixam de ter prémio); mudar só para o mesmo não.
+do $$
+declare antes timestamptz := (select regras_desde from public.recompensas_config where tipo = 'desafio');
+begin
+  update public.recompensas_config set dias = 7 where tipo = 'desafio';
+  assert (select regras_desde from public.recompensas_config where tipo = 'desafio') = antes, 'igual: não muda';
+  update public.recompensas_config set top_n = 1, min_participantes = 3 where tipo = 'desafio';
+  assert (select regras_desde from public.recompensas_config where tipo = 'desafio') = now(), 'mudou: recomeça';
+  update public.recompensas_config set ligado = false where tipo = 'desafio';
+  assert (select regras_desde is null and ligado_desde is null from public.recompensas_config where tipo = 'desafio'), 'desligar apaga';
+end $$;
+
+-- 8c. A recompensa começa depois da beta e do período já pago; um convidado sem e-mail não conta.
+do $$
+declare ini timestamptz;
+begin
+  insert into public.beta_inscricoes (user_id, jogos, consentimento_em, estado, acesso_ate)
+  values ('00000000-0000-0000-0000-0000000530c1', '{f1-25}', now(), 'ativo', now() + interval '10 days');
+  assert public.recompensa_dar('00000000-0000-0000-0000-0000000530c1', 'desafio', 5, null, null, null, 999999, 1, 'x');
+  select inicio into ini from public.recompensas where desafio_id = 999999;
+  assert ini = now() + interval '10 days', 'depois da beta';
+  -- O índice único trava a repetição mesmo chamando direto.
+  assert not public.recompensa_dar('00000000-0000-0000-0000-0000000530c1', 'desafio', 5, null, null, null, 999999, 1, 'x'), 'repetida';
+  -- Ainda não começou: não dá Pro agora (a beta é que dá).
+  assert public.recompensa_pro_ate('00000000-0000-0000-0000-0000000530c1') is null, 'ainda não corre';
+  insert into public.subscriptions (user_id, fornecedor, estado, plano, renova_em)
+  values ('00000000-0000-0000-0000-0000000530c4', 'stripe', 'ativa', 'pro', now() + interval '25 days');
+  assert public.recompensa_dar('00000000-0000-0000-0000-0000000530c4', 'desafio', 5, null, null, null, 999998, 1, 'x');
+  assert (select inicio from public.recompensas where desafio_id = 999998) = now() + interval '25 days', 'depois do período pago';
+  -- Sem e-mail: não conta.
+  update auth.users set email = null where id = '00000000-0000-0000-0000-0000000530b2';
+  update public.recompensas set criado_em = now() - interval '31 days' where tipo = 'convite';
+  update public.recompensas_config set ligado = true where tipo = 'convite';
+  update public.convidados set em = now() where convidado = '00000000-0000-0000-0000-0000000530b2';
+  assert public.atribuir_recompensas() = 0, 'sem e-mail não conta';
+end $$;
 
 -- 9. Apagar a conta: as recompensas de quem recebeu saem; as de quem convidou ficam sem o
 -- convidado.

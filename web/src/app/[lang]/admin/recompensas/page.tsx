@@ -14,6 +14,7 @@ type Config = {
   tipo: "convite" | "campeonato" | "desafio";
   ligado: boolean;
   ligado_desde: string | null;
+  regras_desde: string | null;
   dias: number | null;
   top_n: number | null;
   min_participantes: number | null;
@@ -26,15 +27,15 @@ type Evento = { tipo: string; ref: string; decidido_em: string; participantes: n
 const NOMES: Record<Config["tipo"], { titulo: string; texto: string }> = {
   convite: {
     titulo: "Convites",
-    texto: "Quem convidou recebe os dias uma vez por convidado, quando o convidado tem uma subscrição paga ativa (não conta o período de teste nem o lugar numa equipa paga por outro) há pelo menos os dias escolhidos seguidos (mínimo 14, o prazo de livre resolução). Só contam convites feitos depois de ligar. Não conta se o e-mail do convidado for o mesmo de quem convidou (maiúsculas, «+etiqueta» e pontos do Gmail ignorados). As que passam do limite de 30 dias ficam à espera.",
+    texto: "Quem convidou recebe os dias uma vez por convidado, quando o convidado tem uma subscrição paga ativa (não conta o período de teste nem o lugar numa equipa paga por outro) há pelo menos os dias escolhidos seguidos (mínimo 14, o prazo de livre resolução). Só contam convites feitos depois de ligar. Não conta se o e-mail do convidado for o mesmo de quem convidou (maiúsculas, «+etiqueta» e pontos do Gmail ignorados). As que passam do limite de 30 dias ficam à espera enquanto o convidado continuar a pagar (perdem-se se ele deixar de pagar ou se desligar e voltar a ligar). Um reembolso sem cancelar a subscrição não é detetado.",
   },
   campeonato: {
     titulo: "Campeonatos (por ronda)",
-    texto: "Os primeiros de cada ronda já fechada, só com voltas verificadas, de rondas que começam depois de ligar. Uma ronda com menos pilotos classificados do que o mínimo não dá prémios. Se um premiado saiu do campeonato ou a volta deixou de estar verificada, esse lugar fica sem prémio (ninguém sobe). Desempate: quem enviou o tempo primeiro.",
+    texto: "Os primeiros de cada ronda já fechada, só com voltas verificadas, de rondas que começam depois de ligar ou de mudar os dias, o top ou o mínimo (mudar estes valores tira o prémio às rondas que já começaram). Uma ronda com menos pilotos classificados do que o mínimo não dá prémios. Se um premiado saiu do campeonato ou a volta deixou de estar verificada, esse lugar fica sem prémio (ninguém sobe). Desempate: quem enviou o tempo primeiro.",
   },
   desafio: {
     titulo: "Desafio semanal",
-    texto: "Os primeiros de cada semana já terminada (há mais de 1 hora), só com voltas verificadas de quem entrou no desafio, de semanas que começam depois de ligar. Uma semana com menos pilotos classificados do que o mínimo não dá prémios. Desempate: quem enviou a melhor volta primeiro.",
+    texto: "Os primeiros de cada semana já terminada (há mais de 1 hora), só com voltas verificadas de quem entrou no desafio, de semanas que começam depois de ligar ou de mudar os dias, o top ou o mínimo (mudar estes valores tira o prémio às semanas que já começaram). Uma semana com menos pilotos classificados do que o mínimo não dá prémios. Desempate: quem enviou a melhor volta primeiro.",
   },
 };
 
@@ -80,8 +81,9 @@ export default async function Recompensas({ params, searchParams }: PageProps<"/
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
       <h1 className="font-titulo text-4xl font-bold">Recompensas e prémios</h1>
       <p className="text-texto-2">
-        O que cada recompensa dá: só dias de acesso Pro grátis (como a beta), somados a seguir aos que o piloto já
-        tenha. Nada de dinheiro nem Stripe. Tudo vem desligado e sem valores: escolha os dias e os limites e ligue
+        O que cada recompensa dá: só dias de acesso Pro grátis (como a beta), a começar quando acabar o que o piloto
+        já tem (dias ganhos, beta ou o período já pago da subscrição). Se a subscrição renovar, os dias correm ao
+        mesmo tempo que o novo período pago (crédito no Stripe fica para depois). Nada de dinheiro nem Stripe. Tudo vem desligado e sem valores: escolha os dias e os limites e ligue
         quando houver pagamentos reais. O servidor atribui de hora a hora (uma vez por pessoa e por evento), avisa o
         piloto no sino e mostra-lhe em «O meu plano». Cada mudança aqui fica na Auditoria.
       </p>
@@ -96,7 +98,12 @@ export default async function Recompensas({ params, searchParams }: PageProps<"/
       ) : configs.map((c) => (
         <Cartao key={c.tipo} titulo={`${NOMES[c.tipo].titulo} — ${c.ligado ? "ligado" : "desligado"}`} idTitulo={`r-${c.tipo}`}>
           <p className="text-texto-2">{NOMES[c.tipo].texto}</p>
-          {c.ligado && c.ligado_desde && <p className="text-sm text-texto-3">Ligado desde {dataHora.format(new Date(c.ligado_desde))}.</p>}
+          {c.ligado && c.ligado_desde && (
+            <p className="text-sm text-texto-3">
+              Ligado desde {dataHora.format(new Date(c.ligado_desde))}
+              {c.tipo !== "convite" && c.regras_desde ? `; regras atuais desde ${dataHora.format(new Date(c.regras_desde))}` : ""}.
+            </p>
+          )}
           <form action={definirRecompensa} className="flex flex-wrap items-end gap-3">
             <input type="hidden" name="lang" value={lang} />
             <input type="hidden" name="tipo" value={c.tipo} />
