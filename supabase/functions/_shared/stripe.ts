@@ -48,9 +48,52 @@ export function lerPrecos(env: (k: string) => string | undefined): Precos {
   return p;
 }
 
+/** Preços que já não se vendem mas que quem já paga ainda tem (código → plano_período).
+ *  Vêm da tabela `precos_planos` (Super Admin). Só planos (Pro e Equipa), nunca lugares. */
+export type Antigos = Record<string, `${Plano}_${Periodo}`>;
+
+/** Junta os segredos (STRIPE_PRECO_*) com os preços do Super Admin (`precos_stripe()`).
+ *  Plano/período com linha ativa na base de dados: vende-se só esse preço (sem código do
+ *  Stripe: não se vende). Sem linha ativa: o do segredo, como antes. Todos os outros códigos
+ *  conhecidos (linhas desativadas e segredos substituídos) ficam em `antigos`. Um código em
+ *  dois planos é um erro de configuração: não se usa. */
+export function juntarPrecos(env: Precos, linhas: unknown): { precos: Precos; antigos: Antigos } {
+  const precos: Precos = { ...env };
+  const antigos: Antigos = {};
+  const lidas = (Array.isArray(linhas) ? linhas : []).flatMap((l) => {
+    const x = l && typeof l === "object" ? l as Record<string, unknown> : {};
+    const ok = (x.plano === "pro" || x.plano === "equipa") && (x.periodo === "mensal" || x.periodo === "anual")
+      && typeof x.ativo === "boolean" && (x.stripe_preco === null || (typeof x.stripe_preco === "string" && PRECO.test(x.stripe_preco)));
+    return ok ? [{ chave: `${x.plano}_${x.periodo}` as `${Plano}_${Periodo}`, preco: x.stripe_preco as string | null, ativo: x.ativo as boolean }] : [];
+  });
+  for (const l of lidas.filter((l) => l.ativo)) {
+    const doSegredo = env[l.chave];
+    if (doSegredo && doSegredo !== l.preco) antigos[doSegredo] = l.chave;
+    if (l.preco) precos[l.chave] = l.preco;
+    else delete precos[l.chave];
+  }
+  for (const l of lidas.filter((l) => !l.ativo && l.preco)) antigos[l.preco!] = l.chave;
+  // Um código não pode ser de dois planos (nem ativo e antigo noutro plano).
+  const usos = new Map<string, Set<string>>();
+  const usar = (preco: string, chave: string) => usos.set(preco, (usos.get(preco) ?? new Set()).add(chave));
+  for (const [k, v] of Object.entries(precos)) if (v) usar(v, k);
+  for (const [v, k] of Object.entries(antigos)) usar(v, k);
+  for (const [preco, chaves] of usos) {
+    if (chaves.size < 2) continue;
+    for (const k of Object.keys(precos) as (keyof Precos)[]) if (precos[k] === preco) delete precos[k];
+    delete antigos[preco];
+  }
+  for (const [v, k] of Object.entries(antigos)) if (precos[k] === v) delete antigos[v];
+  return { precos, antigos };
+}
+
 /** Plano e período de um preço configurado (null se o preço não é nosso). */
-export function planoDoPreco(preco: unknown, precos: Precos): { plano: Plano; periodo: Periodo } | null {
+export function planoDoPreco(preco: unknown, precos: Precos, antigos: Antigos = {}): { plano: Plano; periodo: Periodo } | null {
   if (typeof preco !== "string") return null;
+  if (Object.hasOwn(antigos, preco)) {
+    const [plano, periodo] = antigos[preco].split("_") as [Plano, Periodo];
+    return { plano, periodo };
+  }
   for (const [k, v] of Object.entries(precos)) {
     if (v === preco && !k.startsWith("lugar_")) {
       const [plano, periodo] = k.split("_") as [Plano, Periodo];
@@ -67,10 +110,10 @@ export type Item = { id: string | null; preco: string | null; quantidade: number
  *  mesmo período (quantidade 1 a LUGARES_MAX − LUGARES_INCLUIDOS). Qualquer outra coisa (outro
  *  preço, quantidades fora, dois itens do plano, lugar extra no Pro ou de outro período) não se
  *  aceita: fica como preço desconhecido. Lugares: null no Pro. */
-export function planoDosItens(itens: Item[], precos: Precos):
+export function planoDosItens(itens: Item[], precos: Precos, antigos: Antigos = {}):
   { plano: Plano; periodo: Periodo; lugares: number | null } | null {
   if (itens.length < 1 || itens.length > 2) return null;
-  const planos = itens.map((i) => planoDoPreco(i.preco, precos));
+  const planos = itens.map((i) => planoDoPreco(i.preco, precos, antigos));
   const iPlano = planos.findIndex((x) => x !== null);
   if (iPlano < 0 || planos.filter((x) => x !== null).length !== 1 || itens[iPlano].quantidade !== 1) return null;
   const pp = planos[iPlano]!;

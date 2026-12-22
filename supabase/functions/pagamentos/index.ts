@@ -1,5 +1,6 @@
 // Função do Supabase (Deno): POST /functions/v1/pagamentos, chamada pelo SERVIDOR do site
 // com o JWT do piloto (nunca pelo browser diretamente). Corpo: {acao: "estado"} ou
+// {acao: "admin_preco", plano, periodo, valor (cêntimos)} (Super Admin com 2FA) ou
 // {acao: "checkout", plano: "pro"|"equipa", periodo: "mensal"|"anual", lang} ou {acao: "portal", lang}
 // ou {acao: "lugares", lugares: 3..20} ou {acao: "precoLugar"} (lugares do Equipa, 4.4;
 // STRIPE_PRECO_LUGAR_MENSAL/_ANUAL).
@@ -8,7 +9,7 @@
 // SUPABASE_SERVICE_ROLE_KEY.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { chaveTeste, lerPrecos, segredoWebhook } from "../_shared/stripe.ts";
+import { chaveTeste, juntarPrecos, lerPrecos, segredoWebhook } from "../_shared/stripe.ts";
 import { handle } from "./handler.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL");
@@ -67,6 +68,25 @@ Deno.serve(async (req) => {
   const r = await handle(user, body, {
     configurado: !!CHAVE && !!WEBHOOK,
     precos: PRECOS,
+    // Preços do Super Admin (tabela precos_planos), lidos em cada pedido que os usa.
+    async lerPrecos() {
+      const { data, error } = await admin.rpc("precos_stripe");
+      if (error) throw new Error(error.code ?? "rpc");
+      return juntarPrecos(PRECOS, data);
+    },
+    async eSuperAdmin() {
+      // Com o JWT de quem pede: só é true para um Super Admin com o 2FA feito (aal2).
+      const { data, error } = await asUser.rpc("is_super_admin");
+      return !error && data === true;
+    },
+    async registarPreco(adminId, plano, periodo, valor, stripePreco, anterior) {
+      const { data, error } = await admin.rpc("registar_preco_plano", {
+        p_admin: adminId, p_plano: plano, p_periodo: periodo, p_valor: valor, p_stripe: stripePreco,
+        p_anterior: anterior?.id ?? null, p_anterior_valor: anterior?.valor ?? null,
+      });
+      if (error) throw new Error(error.code ?? "rpc");
+      return data === true;
+    },
     site: SITE,
     allow: (id) => Promise.resolve(permitir(id)),
     async podeComprar(id) {

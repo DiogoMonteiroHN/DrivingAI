@@ -50,6 +50,7 @@ export const ICONE_PAGINA: Record<IdPagina, LucideIcon> = {
   paises: Globe,
   utilizadores: UserCog,
   pagamentos: CreditCard,
+  precosAdmin: Euro,
   beta: FlaskConical,
   perfil: User,
   exportar: Download,

@@ -6,6 +6,7 @@
 export const AREAS = [
   "linguas", "paises", "desafios", "campeonatos", "campeonato_rondas", "beta", "beta_feedback", "empresa",
   "voz", "voz_modelo", "ia", "custos", "pagamentos", "avaliacoes", "super_admins", "utilizadores", "recompensas",
+  "precos", "metodos_pagamento",
 ] as const;
 export type Area = (typeof AREAS)[number];
 

@@ -1451,6 +1451,7 @@
       "paises": "Países",
       "utilizadores": "Utilizadores",
       "pagamentos": "Pagamentos",
+      "precosAdmin": "Preços e métodos",
       "convites": "Convites",
       "paginaPublica": "Página pública",
       "desafioSemanal": "Desafio semanal",
@@ -1867,7 +1868,9 @@
       "avaliacoes": "Avaliações no site",
       "super_admins": "Super Admins",
       "utilizadores": "Utilizadores",
-      "recompensas": "Recompensas e prémios"
+      "recompensas": "Recompensas e prémios",
+      "precos": "Preços dos planos",
+      "metodos_pagamento": "Métodos de pagamento"
     },
     "acoes": {
       "criar": "Criou",

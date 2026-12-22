@@ -3,13 +3,21 @@
 // o muda. Sem configuração (chave de teste, preços, endereço do site): "em preparação".
 
 import {
-  formulario, lerSubscricao, localeCheckout, LUGARES_INCLUIDOS, LUGARES_MAX, type Periodo, type Plano, planoDosItens,
+  type Antigos, formulario, lerSubscricao, localeCheckout, LUGARES_INCLUIDOS, LUGARES_MAX, type Periodo, type Plano, planoDosItens,
   type Precos, urlStripe,
 } from "../_shared/stripe.ts";
 
 export interface Deps {
   configurado: boolean;
   precos: Precos;
+  /** Preços do Super Admin juntos com os segredos (ver juntarPrecos). Sem isto, só `precos`. */
+  lerPrecos?(): Promise<{ precos: Precos; antigos: Antigos }>;
+  /** Quem pede é Super Admin com 2FA (is_super_admin com o JWT dele). */
+  eSuperAdmin?(): Promise<boolean>;
+  /** Grava um preço novo (desativa o anterior do mesmo plano e período). `anterior`: o preço dos
+   *  segredos que este substitui, para ficar no histórico. false se esse preço já era o ativo. */
+  registarPreco?(adminId: string, plano: Plano, periodo: Periodo, valor: number, stripePreco: string,
+    anterior: { id: string; valor: number } | null): Promise<boolean>;
   site: string | null;
   allow(id: string): Promise<boolean>;
   podeComprar(userId: string): Promise<{ estado: string; pais: string | null }>;
@@ -50,6 +58,7 @@ export async function handle(user: { id: string; email: string | null } | null, 
   const b = body && typeof body === "object" ? body as Record<string, unknown> : {};
   const acao = b.acao;
   if (acao === "estado") {
+    deps = await comPrecos(deps);
     return r(200, {
       ok: true, configurado: deps.configurado && !!deps.site, modo: "teste",
       planos: {
@@ -60,7 +69,8 @@ export async function handle(user: { id: string; email: string | null } | null, 
       lugares: { incluidos: LUGARES_INCLUIDOS, max: LUGARES_MAX },
     });
   }
-  if (acao === "lugares") return await lugares(user.id, b.lugares, { valor: b.valor, moeda: b.moeda, impostos: b.impostos }, deps);
+  if (acao === "admin_preco") return await adminPreco(user.id, b, deps);
+  if (acao === "lugares") return await lugares(user.id, b.lugares, { valor: b.valor, moeda: b.moeda, impostos: b.impostos }, await comPrecos(deps));
   if (acao === "precoLugar") return await precoLugar(deps);
   if (acao !== "checkout" && acao !== "portal") return r(400, { ok: false, erro: "pedido" });
   const lang = typeof b.lang === "string" && CAMINHO.test(b.lang) ? b.lang : null;
@@ -88,6 +98,7 @@ export async function handle(user: { id: string; email: string | null } | null, 
   }
 
   // Checkout: Pro ou Equipa (3 lugares, quantidade 1), mensal ou anual.
+  deps = await comPrecos(deps);
   const plano = b.plano as Plano;
   const periodo = b.periodo as Periodo;
   if ((plano !== "pro" && plano !== "equipa") || (periodo !== "mensal" && periodo !== "anual")) return r(400, { ok: false, erro: "plano" });
@@ -157,6 +168,106 @@ export async function handle(user: { id: string; email: string | null } | null, 
   return res.status === 200 && url ? r(200, { ok: true, url }) : r(502, { ok: false, erro: "stripe" });
 }
 
+type DepsComAntigos = Deps & { antigos?: Antigos };
+
+/** Os preços a usar neste pedido: os do Super Admin (se a função os sabe ler) com os segredos. */
+async function comPrecos(deps: Deps): Promise<DepsComAntigos> {
+  if (!deps.lerPrecos) return deps;
+  const { precos, antigos } = await deps.lerPrecos();
+  return { ...deps, precos, antigos };
+}
+
+const PLANO_STRIPE: Record<Plano, string> = { pro: "LapsMate Pro", equipa: "LapsMate Equipa" };
+
+/** O Stripe recusou: fica nos registos o motivo (códigos do Stripe, nunca chaves). */
+function recusa(onde: string, res: { status: number; json: unknown }): Resposta {
+  const e = (res.json as { error?: Record<string, unknown> } | null)?.error;
+  const texto = (v: unknown) => (typeof v === "string" ? v.slice(0, 60) : "-");
+  console.error(`pagamentos: admin_preco ${onde}: stripe ${res.status} ${texto(e?.type)} ${texto(e?.code)} ${texto(e?.param)}`);
+  return r(502, { ok: false, erro: "stripe" });
+}
+
+const PRODUTO = /^prod_[A-Za-z0-9]{1,250}$/;
+
+/** Super Admin (com 2FA): novo preço para um plano e período. Cria um preço igual no Stripe
+ *  (no produto do preço atual, ou no produto LapsMate do plano) e grava-o como o ativo; o
+ *  anterior fica desativado (quem já paga continua no seu, no Stripe). Pedir o valor que já
+ *  está em uso não cria nada no Stripe. */
+async function adminPreco(userId: string, b: Record<string, unknown>, deps: Deps): Promise<Resposta> {
+  if (!deps.eSuperAdmin || !deps.registarPreco || !(await deps.eSuperAdmin())) return r(403, { ok: false, erro: "admin" });
+  const plano = b.plano;
+  const periodo = b.periodo;
+  const valor = b.valor;
+  if ((plano !== "pro" && plano !== "equipa") || (periodo !== "mensal" && periodo !== "anual")
+    || typeof valor !== "number" || !Number.isInteger(valor) || valor < 100 || valor > 10_000_000) {
+    return r(400, { ok: false, erro: "pedido" });
+  }
+  if (!deps.configurado) return r(503, { ok: false, erro: "em_preparacao" });
+  if (!(await deps.allow(userId))) return r(429, { ok: false, erro: "muitas" });
+  const chave = `${plano}_${periodo}` as const;
+  const intervalo = periodo === "mensal" ? "month" : "year";
+  const atual = (await comPrecos(deps)).precos[chave] ?? null;
+  let produto: string | null = null;
+  let anterior: { id: string; valor: number } | null = null;
+  if (atual) {
+    const lido = await deps.stripeGet(`/v1/prices/${encodeURIComponent(atual)}?${formulario({ "expand[]": "product" })}`);
+    // 404: o preço é de outra conta do Stripe (ex.: outra sandbox). Segue-se como sem preço.
+    if (lido.status !== 200 && lido.status !== 404) return recusa("ler preço", lido);
+    const p = lido.status === 200 ? lido.json as Record<string, unknown> | null : null;
+    if (p) {
+      const rec = p.recurring as Record<string, unknown> | null | undefined;
+      const dentro = Number.isInteger(p.unit_amount) && (p.unit_amount as number) >= 100 && (p.unit_amount as number) <= 10_000_000;
+      // Veio dos segredos: tem de ficar no histórico, senão quem o paga deixava de ser
+      // reconhecido no dia em que o segredo saísse.
+      if (atual === deps.precos[chave]) {
+        if (!dentro || p.currency !== "eur") return r(409, { ok: false, erro: "preco_segredo" });
+        anterior = { id: atual, valor: p.unit_amount as number };
+      }
+      const pr = p.product as Record<string, unknown> | null;
+      const produtoAtivo = typeof pr?.id === "string" && pr.active === true;
+      if (p.active === true && produtoAtivo && p.unit_amount === valor && p.currency === "eur" && p.tax_behavior === "inclusive"
+        && rec?.interval === intervalo && (rec.interval_count ?? 1) === 1) {
+        return r(200, { ok: true, mudou: await deps.registarPreco(userId, plano, periodo, valor, atual, null) });
+      }
+      if (produtoAtivo) produto = pr!.id as string;
+    }
+  }
+  if (!produto) {
+    // O produto LapsMate deste plano: procura-se pela marca nos metadados; se não existe, cria-se.
+    const procura = await deps.stripeGet(`/v1/products/search?${formulario({ query: `metadata['lapsmate_plano']:'${plano}' AND active:'true'`, limit: 1 })}`);
+    const lista = (procura.json as { data?: unknown[] } | null)?.data;
+    if (procura.status !== 200 || !Array.isArray(lista)) return recusa("procurar produto", procura);
+    const achado = (lista[0] as Record<string, unknown> | undefined)?.id;
+    if (typeof achado === "string") {
+      produto = achado;
+    } else {
+      const novo = await deps.stripe("/v1/products", formulario({ name: PLANO_STRIPE[plano], "metadata[lapsmate_plano]": plano }), `lapsmate-produto-${plano}`);
+      const id = (novo.json as Record<string, unknown> | null)?.id;
+      if (novo.status !== 200 || typeof id !== "string") return recusa("criar produto", novo);
+      produto = id;
+    }
+  }
+  if (!PRODUTO.test(produto)) return r(502, { ok: false, erro: "stripe" });
+  // O mesmo pedido repetido (com o mesmo preço ativo) devolve o mesmo preço do Stripe.
+  const res = await deps.stripe("/v1/prices", formulario({
+    product: produto,
+    currency: "eur",
+    unit_amount: valor,
+    "recurring[interval]": intervalo,
+    "recurring[interval_count]": 1,
+    tax_behavior: "inclusive",
+    nickname: `${PLANO_STRIPE[plano]} ${periodo}`,
+    "metadata[lapsmate_plano]": plano,
+    "metadata[lapsmate_periodo]": periodo,
+  }), `lapsmate-preco-${plano}-${periodo}-${valor}-${produto}-${atual ?? "nenhum"}`);
+  const j = res.json as Record<string, unknown> | null;
+  const id = j?.id;
+  if (res.status !== 200 || typeof id !== "string" || !/^price_[A-Za-z0-9]{1,250}$/.test(id) || j?.unit_amount !== valor) {
+    return recusa("criar preço", res);
+  }
+  return r(200, { ok: true, mudou: await deps.registarPreco(userId, plano, periodo, valor, id, anterior) });
+}
+
 const ESTADOS_LUGARES: Record<string, number> = { sem_plano: 409, pagamento: 409, membros: 409, em_curso: 409 };
 
 /** Lugares do Equipa (4.4): o dono pede um total (3 a LUGARES_MAX). A mudança vai à
@@ -195,7 +306,7 @@ async function lugares(userId: string, pedido: unknown, visto: Record<string, un
     const lida = await deps.stripeGet(`/v1/subscriptions/${encodeURIComponent(sub)}`);
     if (lida.status !== 200) return await desfazer(r(502, { ok: false, erro: "stripe" }));
     const s = lerSubscricao(lida.json);
-    const pp = s ? planoDosItens(s.itens, deps.precos) : null;
+    const pp = s ? planoDosItens(s.itens, deps.precos, (deps as DepsComAntigos).antigos ?? {}) : null;
     if (!s || s.id !== sub || s.userId !== userId || !pp || pp.plano !== "equipa" || pp.periodo !== periodo
       || pp.lugares === null || (s.estadoStripe !== "active" && s.estadoStripe !== "trialing")) {
       return await desfazer(r(409, { ok: false, erro: "subscricao" }));
