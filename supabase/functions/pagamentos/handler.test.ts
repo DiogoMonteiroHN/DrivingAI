@@ -367,6 +367,32 @@ test("preço do lugar: só o que está ativo no Stripe, com o intervalo certo; s
   assert.equal((await handle(null, { acao: "precoLugar" }, f.deps)).status, 401);
 });
 
+test("lugares: quem comprou a um preço antigo vê e paga esse preço, também nos que acrescenta", async () => {
+  const novos = { equipa_mensal: "price_EM", lugar_mensal: "price_L2" };
+  const lerPrecos = async () => ({ precos: novos, antigos: { price_LM: "lugar_mensal" as const } });
+  const L2 = { ...PRECO_LM, id: "price_L2", unit_amount: 900 };
+  const base = (sub: unknown) => {
+    const f = falsoLugares(sub, { lerPrecos, precoStripe: undefined, subscricaoEquipa: async () => "sub_1" });
+    const get = f.deps.stripeGet;
+    f.deps.stripeGet = async (c) => (c === "/v1/prices/price_L2" ? { status: 200, json: L2 } : await get(c));
+    return f;
+  };
+  // Tem lugares a 5 €: vê 5 € e paga 5 €, no mesmo item.
+  const f = base(SUB_EQUIPA(2));
+  assert.deepEqual((await handle(USER, { acao: "precoLugar" }, f.deps)).corpo.precos, { mensal: { valor: 500, moeda: "EUR", impostos: "nd" } });
+  assert.equal((await handle(USER, { acao: "lugares", lugares: 6, ...VISTO, valor: 900 }, f.deps)).corpo.erro, "preco_mudou");
+  assert.equal((await handle(USER, { acao: "lugares", lugares: 6, ...VISTO }, f.deps)).status, 200);
+  assert.ok(f.reg.some((x) => x.startsWith("POST /v1/subscriptions/sub_1 items[0][id]=si_extra&items[0][quantity]=3&")));
+  // Sem lugares: vê e paga o preço novo.
+  const g = base(SUB_EQUIPA(null));
+  assert.deepEqual((await handle(USER, { acao: "precoLugar" }, g.deps)).corpo.precos, { mensal: { valor: 900, moeda: "EUR", impostos: "nd" } });
+  assert.equal((await handle(USER, { acao: "lugares", lugares: 4, ...VISTO, valor: 900 }, g.deps)).status, 200);
+  assert.ok(g.reg.some((x) => x.startsWith("POST /v1/subscriptions/sub_1 items[0][price]=price_L2&items[0][quantity]=1&")));
+  // A subscrição é de outra conta: não se usa o preço dela.
+  const h = base(SUB_EQUIPA(2, { metadata: { user_id: "00000000-0000-0000-0000-0000000000b2" } }));
+  assert.deepEqual((await handle(USER, { acao: "precoLugar" }, h.deps)).corpo.precos, { mensal: { valor: 900, moeda: "EUR", impostos: "nd" } });
+});
+
 const PRECO_ATUAL = {
   id: "price_PM", active: true, unit_amount: 1399, currency: "eur", tax_behavior: "inclusive",
   recurring: { interval: "month", interval_count: 1 }, product: { id: "prod_PRO", active: true },
@@ -436,6 +462,14 @@ test("admin_preco: sem preço atual usa (ou cria uma vez) o produto LapsMate do 
   const r = await handle(USER, { acao: "admin_preco", plano: "equipa", periodo: "anual", valor: 37900 }, f.deps);
   assert.equal(r.status, 200);
   assert.deepEqual(f.registados, [[USER.id, "equipa", "anual", 37900, "price_CRIADO", null]]);
+  // O lugar extra tem o seu próprio produto.
+  let nome: string | null = null;
+  const l = falsoAdmin();
+  const criar = l.deps.stripe;
+  l.deps.stripe = async (c, corpo, chave) => { if (c === "/v1/products") nome = new URLSearchParams(corpo).get("name"); return await criar(c, corpo, chave); };
+  assert.equal((await handle(USER, { acao: "admin_preco", plano: "lugar", periodo: "mensal", valor: 1190 }, l.deps)).status, 200);
+  assert.equal(nome, "LapsMate Equipa: lugar extra");
+  assert.deepEqual(l.registados, [[USER.id, "lugar", "mensal", 1190, "price_CRIADO", null]]);
   // O Stripe devolve outro valor: nada se grava.
   const g = falsoAdmin({ async stripe(c) { return c === "/v1/prices" ? { status: 200, json: { id: "price_X", unit_amount: 1 } } : { status: 200, json: { id: "prod_NOVO" } }; } });
   assert.equal((await handle(USER, { acao: "admin_preco", plano: "pro", periodo: "mensal", valor: 1499 }, g.deps)).status, 502);

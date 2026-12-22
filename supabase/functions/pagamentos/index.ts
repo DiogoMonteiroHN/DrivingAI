@@ -2,8 +2,8 @@
 // com o JWT do piloto (nunca pelo browser diretamente). Corpo: {acao: "estado"} ou
 // {acao: "admin_preco", plano, periodo, valor (cêntimos)} (Super Admin com 2FA) ou
 // {acao: "checkout", plano: "pro"|"equipa", periodo: "mensal"|"anual", lang} ou {acao: "portal", lang}
-// ou {acao: "lugares", lugares: 3..20} ou {acao: "precoLugar"} (lugares do Equipa, 4.4;
-// STRIPE_PRECO_LUGAR_MENSAL/_ANUAL).
+// ou {acao: "lugares", lugares: 3..20} ou {acao: "precoLugar"} (lugares do Equipa, 4.4; o preço
+// vem do Super Admin, plano "lugar"; STRIPE_PRECO_LUGAR_* só enquanto lá não houver nenhum).
 // Ambiente (segredos da função): STRIPE_SECRET_KEY (sk_/rk_, de teste ou real), STRIPE_WEBHOOK_SECRET, STRIPE_PRECO_*
 // (price_...), SITE_URL (https://...). O Supabase põe SUPABASE_URL, SUPABASE_ANON_KEY e
 // SUPABASE_SERVICE_ROLE_KEY.
@@ -100,6 +100,12 @@ Deno.serve(async (req) => {
       const { data, error } = await admin.rpc("tem_lugar_pago_equipa", { p_user: id });
       if (error || typeof data !== "boolean") throw new Error(error?.code ?? "rpc");
       return data;
+    },
+    async subscricaoEquipa(id) {
+      const { data, error } = await admin.from("subscriptions").select("stripe_subscription_id").eq("user_id", id).eq("plano", "equipa").maybeSingle();
+      if (error) throw new Error(error.code ?? "subscriptions");
+      const s = (data as { stripe_subscription_id?: unknown } | null)?.stripe_subscription_id;
+      return typeof s === "string" ? s : null;
     },
     async pedirLugares(id, lugares) {
       const { data, error } = await admin.rpc("pedir_lugares_equipa", { p_user: id, p_lugares: lugares });

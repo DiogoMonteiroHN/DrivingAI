@@ -5,7 +5,7 @@
 // Ambiente: o que o Supabase põe, SITE_URL (volta do Moloni), STRIPE_SECRET_KEY e STRIPE_PRECO_*.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import type { Pedido, Resposta } from "../_shared/faturacao.ts";
-import { chaveReal, chaveStripe, juntarPrecos, lerPrecos, planoDoPreco } from "../_shared/stripe.ts";
+import { chaveReal, chaveStripe, juntarPrecos, lerPrecos, periodoDoLugar, planoDoPreco } from "../_shared/stripe.ts";
 import { type CompraRef, type Config, type Deps, handle } from "./handler.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL");
@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
         return (preco) => {
           const p = planoDoPreco(preco, precos, antigos);
           if (p) return { tipo: "plano", ...p };
-          const periodo = typeof preco === "string" ? (["mensal", "anual"] as const).find((x) => precos[`lugar_${x}`] === preco) : undefined;
+          const periodo = periodoDoLugar(preco, precos, antigos);
           return periodo ? { tipo: "lugar", plano: "equipa", periodo } : null;
         };
       },

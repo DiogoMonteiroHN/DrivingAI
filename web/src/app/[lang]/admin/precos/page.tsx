@@ -6,7 +6,7 @@ import { exigirSuperAdmin } from "@/lib/admin";
 import { camposEmFalta } from "@/legal/tipos";
 import { dadosEmpresaFrescos } from "@/lib/empresa";
 import { chamarPagamentos } from "@/lib/pagamentos";
-import { DECIDIDOS, FORNECEDORES, METODOS, mudancaGrande } from "@/lib/precos";
+import { DECIDIDOS, FORNECEDORES, METODOS, mudancaGrande, valorDeReferencia } from "@/lib/precos";
 import { Cartao } from "../../_painel/blocos";
 import { metodosPais, novoPreco } from "./acoes";
 import { type Fornecedor, Fornecedores, type PagamentoRef, PagamentosReferencia } from "./fornecedores";
@@ -24,7 +24,10 @@ const CHAVES = [
   { plano: "pro", periodo: "anual", nome: "Pro · anual" },
   { plano: "equipa", periodo: "mensal", nome: "Equipa · mensal" },
   { plano: "equipa", periodo: "anual", nome: "Equipa · anual" },
+  { plano: "lugar", periodo: "mensal", nome: "Lugar extra do Equipa · mensal" },
+  { plano: "lugar", periodo: "anual", nome: "Lugar extra do Equipa · anual" },
 ] as const;
+const NOME_PLANO: Record<string, string> = { pro: "Pro", equipa: "Equipa", lugar: "Lugar extra" };
 const NOME_METODO: Record<string, string> = { cartao: "Cartão (Stripe)", multibanco: "Multibanco", mbway: "MB WAY" };
 const NOME_FORNECEDOR: Record<string, string> = { ifthenpay: "ifthenpay", eupago: "Eupago" };
 const ERROS: Record<string, string> = {
@@ -113,7 +116,7 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
         <p className="text-texto-2">
           Valores com IVA incluído, em euros. Mudar um valor cria um preço novo no Stripe e passa a ser esse o das compras
           novas e o da página pública. Quem já paga fica no preço que tinha (é assim no Stripe). O histórico não se apaga.
-          Se trocares a chave do Stripe para outra conta, recria aqui os 4 preços: até lá o pagamento falha.
+          Se trocares a chave do Stripe para outra conta, recria aqui todos os preços: até lá o pagamento falha.
         </p>
         {stripeConfigurado && (e.corpo?.modo === "real" ? (
           <p className="rounded-lg border border-linha-forte bg-superficie p-3">
@@ -132,7 +135,8 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
           {CHAVES.map((c) => {
             const ativo = linhas.find((l) => l.ativo && l.plano === c.plano && l.periodo === c.periodo);
             const chave = `${c.plano}_${c.periodo}`;
-            const emUso = ativo?.valor_cents ?? DECIDIDOS[chave];
+            const emUso = valorDeReferencia(chave, linhas);
+            const decidido = DECIDIDOS[chave] as number | undefined;
             const confirmar = grande?.chave === chave && mudancaGrande(emUso, grande.valor) ? grande.valor : null;
             return (
               <li key={chave} id={chave} className="scroll-mt-8">
@@ -157,9 +161,12 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
                         <span>Novo valor (€)</span>
                         <input name="valor" inputMode="decimal" required pattern="\d{1,6}([,.]\d{1,2})?" 
                           defaultValue={confirmar === null ? undefined : (confirmar / 100).toFixed(2).replace(".", ",")}
-                          placeholder={(DECIDIDOS[chave] / 100).toFixed(2).replace(".", ",")} className={campo} />
+                          placeholder={decidido === undefined ? undefined : (decidido / 100).toFixed(2).replace(".", ",")} className={campo} />
                       </label>
-                      <span className="text-sm text-texto-3">Decidido a 20/12/2026: {euros(DECIDIDOS[chave])}</span>
+                      <span className="text-sm text-texto-3">
+                        {decidido === undefined ? `Por cada lugar além dos 3. No Equipa, cada lugar incluído sai a ${euros(valorDeReferencia(chave, linhas.filter((l) => l.plano === "equipa")))}.`
+                          : `Decidido a 20/12/2026: ${euros(decidido)}`}
+                      </span>
                       <label className="flex items-start gap-2 text-sm">
                         <input type="checkbox" name="confirmo" value="sim" required className="mt-1 size-4" />
                         <span>Confirmo: as compras novas passam a este valor; quem já paga mantém o seu.</span>
@@ -169,7 +176,7 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
                           <input type="checkbox" name="grande" value={confirmar} required className="mt-1 size-4" />
                           <span>
                             {ativo ? <>Sim, é mesmo para passar de {euros(emUso)} para <strong>{euros(confirmar)}</strong>.</>
-                              : <>Sim, é mesmo <strong>{euros(confirmar)}</strong> (o decidido era {euros(emUso)}).</>}
+                              : <>Sim, é mesmo <strong>{euros(confirmar)}</strong> ({decidido === undefined ? "cada lugar incluído no Equipa sai a" : "o decidido era"} {euros(emUso)}).</>}
                           </span>
                         </label>
                       )}
@@ -184,8 +191,8 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
           })}
         </ul>
         <p className="text-sm text-texto-3">
-          Os lugares extra do Equipa continuam nos segredos STRIPE_PRECO_LUGAR_MENSAL e _ANUAL (mudar o preço de quem já tem
-          lugares é outro passo). O Max e os preços de Fundador ainda não existem no pagamento.
+          Os lugares extra só se vendem a quem paga o Equipa com cartão, e no mesmo período do plano. Quem já tem lugares
+          fica no preço que comprou, também nos que acrescentar. O Max e os preços de Fundador ainda não existem no pagamento.
         </p>
       </section>
 
@@ -207,7 +214,7 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
                 <tbody>
                   {linhas.map((l) => (
                     <tr key={l.id} className="border-b border-linha align-top">
-                      <td className="p-2">{l.plano === "pro" ? "Pro" : "Equipa"} · {l.periodo}</td>
+                      <td className="p-2">{NOME_PLANO[l.plano] ?? l.plano} · {l.periodo}</td>
                       <td className="p-2 tabular-nums">{euros(l.valor_cents)}</td>
                       <td className="p-2 font-mono text-xs break-all">{l.stripe_preco ?? "—"}</td>
                       <td className="p-2 whitespace-nowrap">{quando.format(new Date(l.criado_em))}</td>

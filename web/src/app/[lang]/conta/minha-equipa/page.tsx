@@ -5,6 +5,7 @@ import { exigirConta } from "@/lib/conta";
 import { erroValido, linkConviteEquipa, LUGARES_INCLUIDOS, LUGARES_MAX } from "@/lib/equipa-gestao";
 import { chamarPagamentos } from "@/lib/pagamentos";
 import { Cartao } from "../../_painel/blocos";
+import { type CompraLugares, ComprasLugares } from "../plano/referencia";
 import { apagarEquipa, cancelarConvite, criarConvite, criarEquipa, mudarLugares, removerMembro, sairEquipa } from "./acoes";
 
 // Gerir a equipa (passo 4.4): criar (com o plano Equipa), convidar com links de uso único,
@@ -28,6 +29,8 @@ export default async function MinhaEquipa({ params, searchParams }: PageProps<"/
   let temPlanoEquipa = false;
   let periodo: "mensal" | "anual" | null = null;
   let precoLugar: PrecoLugar | null = null;
+  let compras: CompraLugares[] = [];
+  let semCompras = false;
   if (conta) {
     const [a, b, s] = await Promise.all([
       conta.supabase.rpc("minha_equipa"),
@@ -40,7 +43,9 @@ export default async function MinhaEquipa({ params, searchParams }: PageProps<"/
     // Lugares extra só no Stripe: quem pagou por Multibanco ou MB WAY fica nos 3 incluídos.
     periodo = temPlanoEquipa && s.data?.fornecedor === "stripe" && (s.data?.periodo === "mensal" || s.data?.periodo === "anual") ? s.data.periodo : null;
     if (periodo && a.data) {
-      const pr = await chamarPagamentos({ acao: "precoLugar" });
+      const [pr, cl] = await Promise.all([chamarPagamentos({ acao: "precoLugar" }), conta.supabase.rpc("minhas_compras_lugares")]);
+      compras = (cl.data ?? []) as CompraLugares[];
+      semCompras = !!cl.error;
       const v = (pr.corpo?.precos as Record<string, unknown> | undefined)?.[periodo] as Partial<PrecoLugar> | undefined;
       precoLugar = pr.status === 200 && v && Number.isInteger(v.valor) && typeof v.moeda === "string" && /^[A-Z]{3}$/.test(v.moeda)
         ? { valor: v.valor as number, moeda: v.moeda, impostos: String(v.impostos) } : null;
@@ -53,6 +58,7 @@ export default async function MinhaEquipa({ params, searchParams }: PageProps<"/
   const oks = t.oks as Record<string, string>;
   const ok = typeof q.ok === "string" && q.ok in oks ? oks[q.ok] : null;
   const data = (v: string) => new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "medium", timeZone: FUSO[lang] }).format(new Date(v));
+  const dataHora = (v: string) => new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeStyle: "short", timeZone: FUSO[lang] }).format(new Date(v));
   const botao = "min-h-11 cursor-pointer rounded-lg bg-botao px-4 text-white";
   const secundario = "min-h-11 cursor-pointer rounded-lg border border-linha-forte px-4";
   const campo = "min-h-11 w-full rounded-lg border border-linha-forte bg-fundo px-3";
@@ -119,6 +125,8 @@ export default async function MinhaEquipa({ params, searchParams }: PageProps<"/
                       {tl.total.replace("{total}", String(minha.lugares)).replace("{incluidos}", String(LUGARES_INCLUIDOS))
                         .replace("{extra}", String(Math.max(0, minha.lugares - LUGARES_INCLUIDOS)))}
                     </p>
+                    {semCompras && <p role="alert">{d.conta.plano.referencia.resolver.lugaresErro}</p>}
+                    <ComprasLugares lang={lang} lista={compras} dataHora={dataHora} t={d.conta.plano.referencia.resolver} />
                     {!preco ? <p className="border-l-4 border-cobre p-3">{tl.emPreparacao}</p> : (
                       <>
                         <p>

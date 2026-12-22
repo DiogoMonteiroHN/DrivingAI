@@ -53,9 +53,9 @@ export function lerPrecos(env: (k: string) => string | undefined): Precos {
   return p;
 }
 
-/** Preços que já não se vendem mas que quem já paga ainda tem (código → plano_período).
- *  Vêm da tabela `precos_planos` (Super Admin). Só planos (Pro e Equipa), nunca lugares. */
-export type Antigos = Record<string, `${Plano}_${Periodo}`>;
+/** Preços que já não se vendem mas que quem já paga ainda tem (código → plano_período, ou
+ *  lugar_período no lugar extra). Vêm da tabela `precos_planos` (Super Admin). */
+export type Antigos = Record<string, keyof Precos>;
 
 /** Junta os segredos (STRIPE_PRECO_*) com os preços do Super Admin (`precos_stripe()`).
  *  Plano/período com linha ativa na base de dados: vende-se só esse preço (sem código do
@@ -67,9 +67,9 @@ export function juntarPrecos(env: Precos, linhas: unknown): { precos: Precos; an
   const antigos: Antigos = {};
   const lidas = (Array.isArray(linhas) ? linhas : []).flatMap((l) => {
     const x = l && typeof l === "object" ? l as Record<string, unknown> : {};
-    const ok = (x.plano === "pro" || x.plano === "equipa") && (x.periodo === "mensal" || x.periodo === "anual")
+    const ok = (x.plano === "pro" || x.plano === "equipa" || x.plano === "lugar") && (x.periodo === "mensal" || x.periodo === "anual")
       && typeof x.ativo === "boolean" && (x.stripe_preco === null || (typeof x.stripe_preco === "string" && PRECO.test(x.stripe_preco)));
-    return ok ? [{ chave: `${x.plano}_${x.periodo}` as `${Plano}_${Periodo}`, preco: x.stripe_preco as string | null, ativo: x.ativo as boolean }] : [];
+    return ok ? [{ chave: `${x.plano}_${x.periodo}` as keyof Precos, preco: x.stripe_preco as string | null, ativo: x.ativo as boolean }] : [];
   });
   for (const l of lidas.filter((l) => l.ativo)) {
     const doSegredo = env[l.chave];
@@ -96,6 +96,7 @@ export function juntarPrecos(env: Precos, linhas: unknown): { precos: Precos; an
 export function planoDoPreco(preco: unknown, precos: Precos, antigos: Antigos = {}): { plano: Plano; periodo: Periodo } | null {
   if (typeof preco !== "string") return null;
   if (Object.hasOwn(antigos, preco)) {
+    if (antigos[preco].startsWith("lugar_")) return null;
     const [plano, periodo] = antigos[preco].split("_") as [Plano, Periodo];
     return { plano, periodo };
   }
@@ -106,6 +107,13 @@ export function planoDoPreco(preco: unknown, precos: Precos, antigos: Antigos = 
     }
   }
   return null;
+}
+
+/** Período de um preço do lugar extra, o que se vende ou um antigo (null se não é de um lugar). */
+export function periodoDoLugar(preco: unknown, precos: Precos, antigos: Antigos = {}): Periodo | null {
+  if (typeof preco !== "string") return null;
+  return (["mensal", "anual"] as const).find((p) =>
+    precos[`lugar_${p}`] === preco || (Object.hasOwn(antigos, preco) && antigos[preco] === `lugar_${p}`)) ?? null;
 }
 
 export type Item = { id: string | null; preco: string | null; quantidade: number };
@@ -124,7 +132,7 @@ export function planoDosItens(itens: Item[], precos: Precos, antigos: Antigos = 
   const pp = planos[iPlano]!;
   if (itens.length === 1) return { ...pp, lugares: pp.plano === "equipa" ? LUGARES_INCLUIDOS : null };
   const extra = itens[1 - iPlano];
-  if (pp.plano !== "equipa" || !extra.preco || extra.preco !== precos[`lugar_${pp.periodo}`]) return null;
+  if (pp.plano !== "equipa" || periodoDoLugar(extra.preco, precos, antigos) !== pp.periodo) return null;
   if (!Number.isInteger(extra.quantidade) || extra.quantidade < 1 || extra.quantidade > LUGARES_MAX - LUGARES_INCLUIDOS) return null;
   return { ...pp, lugares: LUGARES_INCLUIDOS + extra.quantidade };
 }

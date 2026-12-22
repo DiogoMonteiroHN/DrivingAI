@@ -82,8 +82,9 @@ export async function resolverContrato(dados: FormData): Promise<void> {
   const pagina = `${aqui}/livre-resolucao?id=${encodeURIComponent(id)}`;
   const conta = await exigirConta(lang, aqui);
   if (!conta) redirect(`${pagina}&erro=falhou`);
-  // sub_…: subscrição com cartão; LM…: Multibanco ou MB WAY.
-  const { data, error } = await conta.supabase.rpc(id.startsWith("sub_") ? "pedir_livre_resolucao_cartao" : "pedir_livre_resolucao", { p_id: id.slice(0, 260), p_email: String(dados.get("email") ?? "").slice(0, 254) });
+  // sub_…: subscrição com cartão; lug_…: lugares extra do Equipa; LM…: Multibanco ou MB WAY.
+  const funcao = id.startsWith("sub_") ? "pedir_livre_resolucao_cartao" : id.startsWith("lug_") ? "pedir_livre_resolucao_lugares" : "pedir_livre_resolucao";
+  const { data, error } = await conta.supabase.rpc(funcao, { p_id: id.slice(0, 260), p_email: String(dados.get("email") ?? "").slice(0, 254) });
   // "repetido": o primeiro pedido já conta.
   if (!error && (data === "ok" || data === "repetido")) redirect(`${aqui}?resolver=ok`);
   // Prazo acabado: a própria página já o diz.

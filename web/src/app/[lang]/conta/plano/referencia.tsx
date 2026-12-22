@@ -18,6 +18,28 @@ export type Pagamento = {
 };
 /** O mesmo para a subscrição com cartão (`minha_resolucao_cartao`). */
 export type ResolucaoCartao = { id: string; plano: string; periodo: string | null; contrato_em: string; resolucao_ate: string | null; resolucao_em: string | null };
+/** Compra de lugares extra do Equipa: cada uma com o seu prazo de livre resolução. */
+export type CompraLugares = { id: string; periodo: string; lugares: number; comprado_em: string; resolucao_ate: string | null; resolucao_em: string | null };
+
+/** As compras de lugares que ainda se podem resolver, ou já resolvidas. */
+export function ComprasLugares({ lang, lista, dataHora, t }: { lang: Locale; lista: CompraLugares[]; dataHora: (v: string) => string; t: Dictionary["conta"]["plano"]["referencia"]["resolver"] }) {
+  const vivas = lista.filter((c) => c.resolucao_ate || c.resolucao_em);
+  if (vivas.length === 0) return null;
+  return (
+    <ul className="flex flex-col gap-2">
+      {vivas.map((c) => (
+        <li key={c.id} className="text-sm">
+          {t.lugares.replace("{n}", String(c.lugares)).replace("{data}", dataHora(c.comprado_em))}
+          {c.resolucao_em ? <span className="block">{t.pedida.replace("{data}", dataHora(c.resolucao_em))}</span> : (
+            <Link className="flex min-h-11 w-fit items-center underline" href={`/${lang}/conta/plano/livre-resolucao?id=${c.id}`}>
+              {t.botao.replace("{data}", diaLisboa(lang, c.resolucao_ate!))}
+            </Link>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /** Dia em Lisboa: os prazos (e o fim dos planos pagos assim) acabam às 23:59:59 de lá; noutro fuso
  *  aparecia o dia seguinte. */
