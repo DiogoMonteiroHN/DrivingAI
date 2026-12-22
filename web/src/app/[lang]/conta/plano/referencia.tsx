@@ -4,6 +4,7 @@ import type { Dictionary } from "@/i18n/dictionaries";
 import type { PrecoPublico } from "@/lib/precos";
 import { Cartao } from "../../_painel/blocos";
 import { criarReferencia, verificarReferencia } from "./acoes";
+import { AtualizarSozinha } from "./atualizar";
 
 // Multibanco e MB WAY na página do plano: escolher, dados para pagar e pagamentos anteriores.
 // Um período de cada vez, sem renovação automática.
@@ -93,6 +94,7 @@ export function PagamentosFeitos({ lang, lista, nomes, euros, data, dia, dataHor
     <>
       {aberto && (
         <Cartao titulo={t.pendente} idTitulo="pagamento-pendente">
+          <AtualizarSozinha />
           <p>{nomes[aberto.plano]} · {periodo(aberto)}</p>
           {aberto.metodo === "multibanco" && aberto.referencia ? (
             <>

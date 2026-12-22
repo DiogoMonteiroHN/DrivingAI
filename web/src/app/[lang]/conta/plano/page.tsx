@@ -84,7 +84,10 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
   const erro = typeof q.erro === "string" && ERROS.has(q.erro) ? (t.erros as Record<string, string>)[q.erro]
     : typeof q.erro === "string" && ERROS_REF.has(q.erro) ? (t.referencia.erros as Record<string, string>)[q.erro] : null;
   const rf = t.referencia;
-  const avisoRef = q.referencia === "criado" ? rf.avisos.criado : q.referencia === "pago" ? rf.avisos.pago : q.referencia === "pendente" ? rf.avisos.pendente
+  // O endereço ainda diz "à espera", mas entretanto esse pagamento (ou o acabado de criar) foi confirmado.
+  const deste = typeof q.ref === "string" ? pagamentos.find((p) => p.id === q.ref) : pagamentos[0];
+  const jaPago = ["criado", "pendente", "incerto"].includes(String(q.referencia)) && deste?.estado === "pago";
+  const avisoRef = jaPago ? rf.avisos.pago : q.referencia === "criado" ? rf.avisos.criado : q.referencia === "pago" ? rf.avisos.pago : q.referencia === "pendente" ? rf.avisos.pendente
     : q.referencia === "sem_efeito" ? rf.avisos.sem_efeito : q.referencia === "incerto" ? rf.avisos.incerto : q.referencia === "expirado" ? rf.estados.expirado : q.referencia === "recusado" ? rf.estados.recusado : null;
   const ff = rf.fatura;
   const avisoFatura = q.fatura === "ok" ? ff.ok : q.fatura === "apagado" ? ff.apagado : null;
