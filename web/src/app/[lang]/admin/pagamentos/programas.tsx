@@ -64,7 +64,7 @@ export function Programas({ lang, lista, abertas, volta }: { lang: string; lista
                           placeholder={p.credenciais.includes(c.campo) ? "Escrever outra para trocar (desliga)" : ""} className={`${campo} flex-1`} />
                         <button type="submit" className={botao} aria-label={`Guardar ${c.nome} (${n})`}>Guardar</button>
                       </div>
-                      <span className="text-sm text-texto-3">{c.onde}</span>
+                      <span className="text-sm text-texto-3">{c.onde}{p.credenciais.includes(c.campo) ? " Antes de trocar, resolve as faturas por esclarecer: depois só se tratam à mão." : ""}</span>
                     </form>
                   ))}
                   {p.programa === "moloni" && (

@@ -26,6 +26,7 @@ do $$ begin
   assert pg_temp.erro($q$select public.definir_credencial_faturacao('vendus', 'api', 'chave-600')$q$) is not null;
   assert pg_temp.erro($q$select public.definir_programa_faturacao('vendus', false, null, '{}')$q$) is not null;
   assert pg_temp.erro($q$select public.marcar_fatura_cartao('in_600', 'FT 1')$q$) is not null;
+  assert pg_temp.erro($q$select public.substituir_fatura_anulada('in_600', 'FT 1')$q$) is not null;
   assert (select count(*) from public.admin_programas_faturacao()) = 0;
   assert pg_temp.erro('select * from public.programas_faturacao') is not null;
   assert pg_temp.erro('select * from public.faturas_emitidas') is not null;
@@ -153,12 +154,19 @@ select pg_temp.como('00000000-0000-0000-0000-0000000600a1', 'aal2');
 do $$ begin
   assert not public.marcar_fatura_referencia('LM000000000601', '') and not public.marcar_fatura_referencia('LM000000000601', 'FT 7');
   assert (select (emissao ->> 'valor_difere')::boolean from public.admin_faturas() where id = 'LM000000000601');
+  -- Anulada no programa: só por ação própria, com número novo, e o antigo fica na auditoria.
+  assert not public.substituir_fatura_anulada('LM000000000601', 'fr a/1') and not public.substituir_fatura_anulada('in_600a', 'FT 6');
+  assert pg_temp.erro($q$select public.substituir_fatura_anulada('LM000000000601', ' ')$q$) is not null;
+  assert public.substituir_fatura_anulada('LM000000000601', 'FR A/2');
+  assert (select fatura_numero = 'FR A/2' and (emissao ->> 'manual')::boolean from public.admin_faturas() where id = 'LM000000000601');
   assert not public.marcar_fatura_cartao('in_600a', 'FT 9'), 'pedido a meio';
   assert public.marcar_fatura_cartao('in_600b', 'FT 10') and public.marcar_fatura_cartao('in_600b', 'FT 11');
   assert pg_temp.erro($q$select public.marcar_fatura_cartao('in_600c', 'ft 11')$q$) is not null, 'número repetido';
 end $$;
 reset role;
 do $$ begin
+  assert (select antes ->> 'fatura' = 'FR A/1' and depois ->> 'fatura' = 'FR A/2' from public.admin_auditoria where alvo = 'LM000000000601' and depois ? 'anulada');
+  assert pg_temp.res('LM000000000601', 'moloni') = 'emitida';
   assert pg_temp.res('in_600b', 'moloni') = 'emitida';
   assert public.estado_faturas(array['in_600b', 'in_x']) -> 'in_600b' ->> 'numero' = 'FT 11';
 end $$;

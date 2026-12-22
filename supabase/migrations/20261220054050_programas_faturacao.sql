@@ -332,6 +332,31 @@ begin
   return true;
 end $$;
 
+-- Emitida daqui e depois anulada no programa: escreve-se o número da nova, emitida lá. O antigo fica
+-- na auditoria. Não volta a poder emitir-se daqui: a procura encontra a anulada e pára.
+create function public.substituir_fatura_anulada(p_id text, p_numero text) returns boolean
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_numero text := btrim(coalesce(p_numero, '')); v_antes text;
+begin
+  if not public.is_super_admin() then
+    raise exception 'só o Super Admin' using errcode = '42501';
+  end if;
+  if v_numero = '' then
+    raise exception 'valores inválidos' using errcode = '22023';
+  end if;
+  if p_id like 'LM%' then perform 1 from public.pagamentos_referencia p where p.id = p_id for update; end if;
+  select f.numero into v_antes from public.faturas_emitidas f where f.id = p_id and f.estado = 'emitida' and not f.manual for update;
+  if not found or upper(v_antes) = upper(v_numero) then return false; end if;
+  update public.faturas_emitidas f set manual = true, estado_antes = 'incerta', numero = v_numero, valor_difere = false, erro = left('anulada no programa: ' || v_antes, 300), emitida_em = now()
+    where f.id = p_id;
+  update public.pagamentos_referencia p set fatura_numero = v_numero, fatura_em = now() where p.id = p_id;
+  insert into public.admin_auditoria (feito_por, acao, area, alvo, antes, depois)
+    values ((select auth.uid()), 'mudar', 'pagamentos', left(p_id, 40), jsonb_build_object('fatura', v_antes), jsonb_build_object('fatura', v_numero, 'anulada', v_antes));
+  return true;
+end $$;
+revoke execute on function public.substituir_fatura_anulada(text, text) from public, anon;
+grant execute on function public.substituir_fatura_anulada(text, text) to authenticated;
+
 -- A lista passa a dizer o que se passou com cada emissão (reposição: a de 20261220052050).
 drop function public.admin_faturas();
 create function public.admin_faturas()

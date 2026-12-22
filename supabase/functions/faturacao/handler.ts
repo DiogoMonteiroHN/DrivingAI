@@ -316,7 +316,7 @@ async function emitirMoloni(compra: Compra, c: Config, iva: Iva, deps: Deps, seg
   // Cliente: a ficha com o NIF e os dados que o Super Admin confirmou; na dúvida, não se escolhe.
   const vat = compra.cliente?.nif ?? "999999990";
   const nome = compra.cliente?.nome ?? moloni.FINAL.nome;
-  const ficha = moloni.ficha((await lista("customers/getByVat", { vat })).filter((x) => String(x.vat ?? "").replace(/^PT/i, "") === vat), compra);
+  const ficha = moloni.ficha((compra.cliente ? await lista("customers/getByVat", { vat }) : await lista("customers/getByNumber", { number: moloni.FINAL.numero })).filter((x) => String(x.vat ?? "").replace(/^PT/i, "") === vat), compra);
   if (ficha === "outra") throw new Falha("programa", FICHA("Moloni"));
   let cliente = ficha === "nova" ? null : ficha.id;
   if (!cliente) {
@@ -360,8 +360,11 @@ async function emitirMoloni(compra: Compra, c: Config, iva: Iva, deps: Deps, seg
     }
     return apagado ? { estado: "emitida", documento: doc, numero: "ENSAIO", valor_cents: total } : { estado: "erro", motivo: "o rascunho do ensaio ficou por apagar no Moloni" };
   }
-  // Se outra tentativa tomou conta desta compra, o rascunho não se fecha (a outra apaga-o).
-  await segue();
+  // Se outra tentativa tomou conta desta compra, este rascunho não se fecha: apaga-se.
+  try { await segue(); } catch (x) {
+    await apagar(doc).catch(() => false);
+    throw x;
+  }
   try {
     const fecho = await m("invoiceReceipts/update", { ...dados, document_id: doc, status: 1 });
     const d = await ler(doc);

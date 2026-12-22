@@ -42,8 +42,9 @@ const ERROS: Record<string, string> = {
   "1": "Não foi possível ler ou atualizar.",
   numero: "Esse número de fatura já está noutro pagamento. Nada mudou.",
   confirmar: "Marca a confirmação antes de terminar o plano.",
-  confirmar_fatura: "Marca a confirmação antes de emitir.",
+  confirmar_fatura: "Falta marcar a confirmação. Nada mudou.",
   numero_preso: "Esse número não se pode mudar: a fatura foi emitida pelo programa, ou há um pedido com menos de 2 minutos.",
+  numero_igual: "Nada mudou: escreve um número diferente do da fatura anulada.",
   reserva: "A nossa base de dados não respondeu. Não foi pedida nenhuma fatura: tenta outra vez.",
   falhou: "Algo falhou do nosso lado. Vê o estado do pagamento em baixo antes de repetir.",
   desligado: "Nenhum programa de faturação está ligado.",
@@ -70,12 +71,12 @@ const ERROS: Record<string, string> = {
 /** Porque é que uma fatura tem de ser feita à mão no programa. */
 const A_MAO: Record<string, string> = {
   pais: "o cliente não é de Portugal (o IVA pode ser outro)", ilhas: "a morada é da Madeira ou dos Açores (o IVA é outro)", nif: "o número fiscal não é um NIF português válido",
-  dados: "falta nome, morada ou código postal", conta: "a conta foi apagada", moeda: "o pagamento não foi em euros", valor: "o valor pago não é o total, houve uma devolução ou disputa, ou não se encontrou o pagamento no Stripe",
+  dados: "falta nome, morada ou código postal", conta: "a conta foi apagada", moeda: "o pagamento não foi em euros", valor: "o valor pago não é o total, não se encontrou o pagamento no Stripe, ou o cliente tem uma devolução ou disputa do mesmo valor nesses dias",
   misto: "a fatura do Stripe junta lugares extra, acertos ou mais do que um plano", iva: "o IVA cobrado no Stripe não bate certo com o regime de IVA escolhido em baixo",
 };
 const OK: Record<string, string> = {
   terminado: "Plano terminado. Devolve o dinheiro no backoffice do fornecedor.", credencial: "Chave guardada. Agora verifica a conta.",
-  programa: "Guardado.", empresa: "Mudaste de empresa: escolhe outra vez as listas e liga.", ensaio: "Ensaio feito: o programa criou o documento de teste com o total certo.",
+  trocada: "Número trocado. O antigo ficou na auditoria.", programa: "Guardado.", empresa: "Mudaste de empresa: escolhe outra vez as listas e liga.", ensaio: "Ensaio feito: o programa criou o documento de teste com o total certo.",
 };
 const HORAS_CONFIRMAR = 24;
 

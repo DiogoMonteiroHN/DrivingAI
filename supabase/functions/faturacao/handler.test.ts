@@ -131,6 +131,7 @@ function moloniFalso(x: { total?: number; falhaFecho?: boolean; existentes?: Rec
     switch (caminho) {
       case "invoiceReceipts/getAll": return ok(x.existentes ?? []);
       case "customers/getByVat": vat = c.get("vat")!; return ok(x.clientes ?? []);
+      case "customers/getByNumber": vat = "999999990"; return ok((x.clientes ?? []).filter((f) => f.number === c.get("number")));
       case "customers/getNextNumber": return ok({ number: "12" });
       case "customers/insert": nome = c.get("name")!; return ok({ valid: 1, customer_id: 31 });
       case "products/getByReference": case "productCategories/getAll": return ok([]);
@@ -204,6 +205,7 @@ test("uma tentativa que ficou para trás não pede o documento nem fecha o rascu
   const m = moloniFalso();
   assert.equal((await emitir(falso(MOLONI, m.pedir, { confirmar: async () => false }).deps)).corpo.erro, "espera");
   assert.equal(m.caminhos.includes("invoiceReceipts/insert"), true); assert.equal(m.caminhos.includes("invoiceReceipts/update"), false);
+  assert.equal(m.apagados(), 1, "não deixa o rascunho para trás");
 });
 
 test("base de dados em baixo: antes de reservar nada se pede; depois de pedir nunca se diz que não saiu", async () => {

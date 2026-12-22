@@ -59,6 +59,16 @@ export async function numeroFaturaCartao(dados: FormData): Promise<void> {
   redirect(`${base}${error?.code === "23505" ? "?erro=numero" : error ? "?erro=1" : data !== true ? "?erro=numero_preso" : ""}#faturas-cartao`);
 }
 
+/** A fatura emitida daqui foi anulada no programa: fica o número da nova. */
+export async function substituirFatura(dados: FormData): Promise<void> {
+  const { base, supabase } = await inicio(dados);
+  const id = String(dados.get("id") ?? "").slice(0, 260);
+  const ancora = id.startsWith("in_") ? "faturas-cartao" : "faturas";
+  if (dados.get("confirmo") !== "sim") redirect(`${base}?erro=confirmar_fatura#${ancora}`);
+  const { data, error } = await supabase.rpc("substituir_fatura_anulada", { p_id: id, p_numero: String(dados.get("numero") ?? "").slice(0, 80) });
+  redirect(`${base}?${error?.code === "23505" ? "erro=numero" : error ? "erro=1" : data !== true ? "erro=numero_igual" : "ok=trocada"}#${ancora}`);
+}
+
 /** Emite a fatura-recibo de um pagamento no programa ligado. */
 export async function emitirFatura(dados: FormData): Promise<void> {
   const { base } = await inicio(dados);
