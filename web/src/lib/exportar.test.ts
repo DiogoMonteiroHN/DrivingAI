@@ -76,4 +76,5 @@ test("origem do POST: a do pedido ou a pública configurada, nunca outra", () =>
   assert.equal(origemDoSite(site, interno, "nada"), false);
   assert.equal(origemDoSite("http://lapsmate.vercel.app", interno, "http://lapsmate.vercel.app"), false, "SITE_URL sem https não conta");
   assert.equal(origemDoSite("http://localhost:3443", interno, "http://localhost:3443"), true);
+  assert.equal(origemDoSite("null", interno, "file://localhost/x"), false, "origem opaca nunca");
 });
