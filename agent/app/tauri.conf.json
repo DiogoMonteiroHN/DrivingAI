@@ -50,7 +50,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDdGNkE1Qjc3QTVCNzIxRDIKUldUU0liZWxkMXRxZjU1REVsQXByMW50Wi9ZdTdIZzZLSG1ZSG9iNWl4aFdsbytMTStEdHdEalgK",
       "endpoints": ["https://github.com/DiogoMonteiroHN/DrivingAI/releases/latest/download/latest.json"],
       "requireSignedVersion": true,
       "windows": { "installMode": "passive" }
