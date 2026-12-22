@@ -8,7 +8,10 @@ export type RespostaPagamentos = { status: number; corpo: Record<string, unknown
 export const chamarReferencia = (corpo: Record<string, unknown>) => chamar("pagamentos-referencia", corpo);
 export const chamarPagamentos = (corpo: Record<string, unknown>) => chamar("pagamentos", corpo);
 
-async function chamar(funcao: "pagamentos" | "pagamentos-referencia", corpo: Record<string, unknown>): Promise<RespostaPagamentos> {
+/** Faturas no Vendus ou no Moloni (só Super Admin). Demora mais: são vários pedidos ao programa. */
+export const chamarFaturacao = (corpo: Record<string, unknown>) => chamar("faturacao", corpo, 55_000);
+
+async function chamar(funcao: "pagamentos" | "pagamentos-referencia" | "faturacao", corpo: Record<string, unknown>, limite = 20_000): Promise<RespostaPagamentos> {
   const url = process.env.SUPABASE_URL;
   const anon = process.env.SUPABASE_ANON_KEY;
   const supabase = await supabaseServidor();
@@ -21,7 +24,7 @@ async function chamar(funcao: "pagamentos" | "pagamentos-referencia", corpo: Rec
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, apikey: anon, "Content-Type": "application/json" },
       body: JSON.stringify(corpo),
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(limite),
       cache: "no-store",
     });
     return { status: r.status, corpo: (await r.json().catch(() => null)) as Record<string, unknown> | null };

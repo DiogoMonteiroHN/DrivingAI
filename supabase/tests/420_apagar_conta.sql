@@ -51,7 +51,8 @@ begin
     and not exists (
       select 1 from pg_constraint k join pg_attribute a on a.attrelid = k.conrelid and a.attnum = any (k.conkey)
       where k.contype in ('f', 'p') and k.conrelid = format('public.%I', c.table_name)::regclass and a.attname = c.column_name);
-  assert v = 'admin_auditoria.feito_por,app_dispositivos.session_id,campeonatos.criado_por,countries.aberto_por,country_changes.feito_por,desafios_semanais.criado_por,metodos_pagamento_pais.atualizado_por,pais_notas.atualizado_por,precos_planos.criado_por,super_admins.fator',
+  -- faturas_emitidas.* e programas_faturacao.conta são códigos nossos (tentativa e conta do programa), não de pessoas.
+  assert v = 'admin_auditoria.feito_por,app_dispositivos.session_id,campeonatos.criado_por,countries.aberto_por,country_changes.feito_por,desafios_semanais.criado_por,faturas_emitidas.conta,faturas_emitidas.tentativa,metodos_pagamento_pais.atualizado_por,pais_notas.atualizado_por,precos_planos.criado_por,programas_faturacao.conta,super_admins.fator',
     'coluna uuid nova sem chave estrangeira (decidir o que acontece ao apagar a conta): ' || v;
 end $$;
 

@@ -35,7 +35,7 @@ PORTA_SITE=3443
 PORTA_SB=55443
 PORTA_SB_HTTP=55421
 PORTA_MAIL=55424
-FUNCOES=(registo site-servidor primeiro-admin apagar-conta corrigir-morada pagamentos pagamentos-referencia setup-engenheiro volta-aberta voz voz-admin ligar-app relatorio resumo-sessao clips)
+FUNCOES=(registo site-servidor primeiro-admin apagar-conta corrigir-morada pagamentos pagamentos-referencia faturacao setup-engenheiro volta-aberta voz voz-admin ligar-app relatorio resumo-sessao clips)
 PORTA_FN=56000
 
 mkdir -p "$E2E" "$LOGS" "$RES"
