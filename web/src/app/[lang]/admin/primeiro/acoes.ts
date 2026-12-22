@@ -1,5 +1,6 @@
 "use server";
 
+import { verificarCodigo2fa } from "@/lib/dois-passos";
 import { supabaseServidor } from "@/lib/supabase";
 
 export type Estado = { erro?: string; qr?: string; segredo?: string; fator?: string; feito?: boolean };
@@ -27,8 +28,12 @@ export async function confirmar2fa(antes: Estado, dados: FormData): Promise<Esta
   const fator = String(dados.get("fator") ?? "");
   const codigo = String(dados.get("codigo") ?? "").replace(/\s/g, "");
   if (!/^[0-9a-f-]{36}$/.test(fator) || !/^\d{6}$/.test(codigo)) return { ...antes, erro: "Escreve os 6 algarismos da app." };
-  const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: fator, code: codigo });
-  if (error) return { ...antes, erro: "Código errado ou expirado. Tenta com o código novo da app." };
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) return { erro: "Entra primeiro." };
+  const r = await verificarCodigo2fa(supabase, u.user.id, fator, codigo);
+  if (r === "limite") return { ...antes, erro: "Demasiadas tentativas. Tenta daqui a uma hora." };
+  if (r === "sessao") return { erro: "A sessão terminou. Entra outra vez." };
+  if (r !== "ok") return { ...antes, erro: "Código errado ou expirado. Tenta com o código novo da app." };
   return { feito: true };
 }
 

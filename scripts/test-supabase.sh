@@ -29,6 +29,7 @@ for f in supabase/migrations/*.sql; do
   echo "migração: $f"
   "${PSQL[@]}" < "$f"
 done
+"${PSQL[@]}" < supabase/tests/01_sessoes_2fa.sql
 for f in supabase/tests/[1-9b]*.sql; do
   echo "teste: $f"
   "${PSQL[@]}" -t < "$f"

@@ -80,3 +80,35 @@ export async function limiteLinkServidor(
 export async function linkEnviadoServidor(email_hash: string, env: Ambiente = process.env, f: Fetch = fetch): Promise<boolean> {
   return (await pedir("link-enviado", { email_hash }, env, f)) !== null;
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** O id da sessão num token que o Auth acabou de devolver (não valida a assinatura). */
+export function sessaoDoToken(token: string): string | null {
+  try {
+    const c = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8")) as { session_id?: unknown };
+    return typeof c.session_id === "string" && UUID.test(c.session_id) ? c.session_id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** registar_2fa pela função: este desafio foi criado pelo site (antes de verificar o código). */
+export async function registar2faServidor(
+  d: { user: string; desafio: string },
+  env: Ambiente = process.env,
+  f: Fetch = fetch,
+): Promise<boolean> {
+  const c = await pedir("registar-2fa", d, env, f);
+  return c?.registado === true;
+}
+
+/** marcar_2fa pela função: o segundo passo desta sessão foi feito pelo site. */
+export async function marcar2faServidor(
+  d: { user: string; session: string; desafio: string },
+  env: Ambiente = process.env,
+  f: Fetch = fetch,
+): Promise<boolean> {
+  const c = await pedir("marcar-2fa", d, env, f);
+  return c?.marcada === true;
+}

@@ -18,7 +18,7 @@ insert into public.profiles (id, nome, apelido, data_nascimento, nome_publico) v
 
 set local role authenticated;
 do $$ begin
-  assert pg_temp.fails($q$select public.criar_primeiro_super_admin('00000000-0000-0000-0000-0000000000c8')$q$);
+  assert pg_temp.fails($q$select public.criar_primeiro_super_admin('00000000-0000-0000-0000-0000000000c8', null)$q$);
   assert pg_temp.fails($q$select public.tentativa_primeiro_admin('00000000-0000-0000-0000-0000000000c8')$q$);
   assert not public.ha_super_admin();
 end $$;
@@ -34,10 +34,10 @@ begin
   assert not public.tentativa_primeiro_admin('00000000-0000-0000-0000-0000000000c7');
   -- O primeiro cria; o segundo já não.
   -- Sem perfil (registo por acabar): não cria e diz porquê.
-  assert public.criar_primeiro_super_admin('00000000-0000-0000-0000-0000000000c9') = 'perfil';
+  assert public.criar_primeiro_super_admin('00000000-0000-0000-0000-0000000000c9', null) = 'perfil';
   assert not public.ha_super_admin();
-  assert public.criar_primeiro_super_admin('00000000-0000-0000-0000-0000000000c7') = 'ok';
-  assert public.criar_primeiro_super_admin('00000000-0000-0000-0000-0000000000c8') = 'existe';
+  assert public.criar_primeiro_super_admin('00000000-0000-0000-0000-0000000000c7', null) = 'ok';
+  assert public.criar_primeiro_super_admin('00000000-0000-0000-0000-0000000000c8', null) = 'existe';
   assert public.ha_super_admin();
   assert (select count(*) from public.super_admins) = 1;
 end $$;

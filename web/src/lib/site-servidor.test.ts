@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { configDebriefServidor, configSiteServidor, limiteLinkServidor, linkEnviadoServidor } from "./site-servidor.ts";
+import { configDebriefServidor, configSiteServidor, limiteLinkServidor, linkEnviadoServidor, marcar2faServidor, registar2faServidor, sessaoDoToken } from "./site-servidor.ts";
 
 const SEGREDO = "x".repeat(43);
 const ENV = { SUPABASE_URL: "https://abc.supabase.co/", SUPABASE_ANON_KEY: "anon", SITE_SERVIDOR_TOKEN: SEGREDO };
@@ -52,4 +52,23 @@ test("link-enviado: manda só o hash do e-mail; false se falhar", async () => {
   assert.equal(await linkEnviadoServidor("c".repeat(64), ENV, f), true);
   assert.deepEqual(JSON.parse(String(pedidos[0].init.body)), { acao: "link-enviado", email_hash: "c".repeat(64) });
   assert.equal(await linkEnviadoServidor("c".repeat(64), ENV, falso(502, { ok: false }).f), false);
+});
+
+test("marcar-2fa: só true quando a função diz que marcou", async () => {
+  const d = { user: "u", session: "s", desafio: "d" };
+  assert.equal(await marcar2faServidor(d, ENV, falso(200, { ok: true, marcada: true }).f), true);
+  assert.equal(await marcar2faServidor(d, ENV, falso(200, { ok: true, marcada: false }).f), false);
+  assert.equal(await marcar2faServidor(d, ENV, falso(502, { ok: false }).f), false);
+});
+
+test("registar-2fa: só true quando a função diz que registou", async () => {
+  assert.equal(await registar2faServidor({ user: "u", desafio: "d" }, ENV, falso(200, { ok: true, registado: true }).f), true);
+  assert.equal(await registar2faServidor({ user: "u", desafio: "d" }, ENV, falso(400, { ok: false }).f), false);
+});
+
+test("id da sessão lido do token; lixo dá null", () => {
+  const t = (o: unknown) => `a.${Buffer.from(JSON.stringify(o)).toString("base64url")}.b`;
+  const id = "11111111-0000-4000-8000-000000000000";
+  assert.equal(sessaoDoToken(t({ session_id: id })), id);
+  for (const x of ["", "a.b.c", t({}), t({ session_id: "x" })]) assert.equal(sessaoDoToken(x), null);
 });

@@ -172,6 +172,14 @@ function totp(segredoBase32, desvio = 0) {
   return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 }
 
+/** A sessão do Supabase guardada nos cookies do site (em pedaços, "base64-…"). */
+async function sessaoDosCookies(ctx) {
+  const c = (await ctx.cookies()).filter((x) => /^sb-.*-auth-token(\.\d+)?$/.test(x.name))
+    .sort((x, y) => Number(x.name.split(".")[1] ?? 0) - Number(y.name.split(".")[1] ?? 0));
+  const t = decodeURIComponent(c.map((x) => x.value).join(""));
+  return JSON.parse(t.startsWith("base64-") ? Buffer.from(t.slice(7), "base64url").toString("utf8") : t);
+}
+
 // ---------------------------------------------------------------------------------------
 // Dados de teste
 // ---------------------------------------------------------------------------------------
@@ -505,6 +513,38 @@ await passo("admin", "Super Admin: 2FA (TOTP), código de arranque e páginas do
   // Um piloto normal não entra no Super Admin.
   await abrir(pb, "/pt/admin/relatorios", { estado: 404 });
   await captura(pb, "admin-recusado-piloto-b");
+
+  // Com o e-mail do Super Admin (sessão só com o 1.º passo), o 2FA feito diretamente na API do Auth,
+  // mesmo com um código certo, não dá acesso; e fecha o segundo passo no site.
+  await ctxA.clearCookies();
+  await entrarComLink(pa, "pt", PILOTO_A.email, "entrar");
+  const sessao = await sessaoDosCookies(ctxA);
+  const auth = async (caminho, corpo, token = sessao.access_token) => {
+    const r = await fetch(`${SB}/${caminho}`, {
+      method: "POST",
+      headers: { apikey: ANON, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(corpo),
+    });
+    return { status: r.status, corpo: await r.json().catch(() => null) };
+  };
+  const fator = sessao.user.factors.find((f) => f.status === "verified").id;
+  const desafio = await auth(`auth/v1/factors/${fator}/challenge`, {});
+  verifica(desafio.status === 200, `desafio direto: ${desafio.status}`);
+  const feito = await auth(`auth/v1/factors/${fator}/verify`, { challenge_id: desafio.corpo.id, code: totp(segredo) });
+  verifica(feito.status === 200, `o Auth devia aceitar o código certo: ${feito.status}`);
+  const nivel = JSON.parse(Buffer.from(feito.corpo.access_token.split(".")[1], "base64url").toString("utf8")).aal;
+  verifica(nivel === "aal2", `esperava aal2 por fora: ${nivel}`);
+  const admin = await auth("rest/v1/rpc/is_super_admin", {}, feito.corpo.access_token);
+  verifica(admin.status === 200 && admin.corpo === false, `2FA por fora deu Super Admin: ${JSON.stringify(admin)}`);
+  // Outra sessão, agora pelo site, com um código certo: recusado enquanto o de fora puder servir.
+  await ctxA.clearCookies();
+  await entrarComLink(pa, "pt", PILOTO_A.email, "entrar");
+  await abrir(pa, "/pt/conta");
+  await pa.fill("input[name=codigo]", totp(segredo));
+  await pa.click("form button[type=submit]");
+  await pa.locator("#erro-2fa").waitFor({ timeout: 10_000 });
+  verifica(pa.url().includes("/entrar/2fa"), "o código descoberto por fora serviu no site");
+  await captura(pa, "admin-2fa-fechado");
 }, { depende: ["registo"] });
 
 await passo("telemovel", "Algumas páginas em telemóvel (390 px)", async () => {

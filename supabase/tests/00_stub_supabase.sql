@@ -9,13 +9,16 @@ grant anon, authenticated, service_role to current_user;
 
 create schema auth;
 create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz, created_at timestamptz default now(), last_sign_in_at timestamptz);
-create table auth.sessions (id uuid primary key, user_id uuid references auth.users (id) on delete cascade);
+create table auth.sessions (id uuid primary key, user_id uuid references auth.users (id) on delete cascade, aal text, factor_id uuid);
 create table auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid, status text);
+create table auth.mfa_challenges (id uuid primary key default gen_random_uuid(), factor_id uuid references auth.mfa_factors (id) on delete cascade, verified_at timestamptz);
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
 $$;
 create function auth.jwt() returns jsonb language sql stable as $$
-  select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb
+  -- Um JWT a sério tem sempre session_id: nos testes que não o dizem, é o id do próprio piloto.
+  select jsonb_build_object('session_id', nullif(current_setting('request.jwt.claim.sub', true), ''))
+    || coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb
 $$;
 grant usage on schema auth to anon, authenticated, service_role;
 grant execute on function auth.jwt() to anon, authenticated, service_role;
