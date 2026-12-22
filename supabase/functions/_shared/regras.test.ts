@@ -10,6 +10,7 @@ import {
   MAX_ALTERACOES,
   type Momento,
   momento,
+  pneusDaClasse,
   regras,
   regrasDaPista,
   setupDaApp,
@@ -107,7 +108,8 @@ test("exceções: Rain Hazard por confirmar não abre nada; ids desconhecidos ig
 
 test("falha fechada: sem regras para a categoria, o ano ou o jogo", () => {
   assert.deepEqual(momento({ ...base, ano: 2031 }), { ok: false, erro: "sem_regras_categoria" });
-  assert.deepEqual(momento({ ...base, categoria: "wec" }), { ok: false, erro: "sem_regras_categoria" });
+  assert.deepEqual(momento({ ...base, categoria: "gt3" }), { ok: false, erro: "sem_regras_categoria" });
+  assert.deepEqual(momento({ ...base, categoria: "wec", ano: 2027, jogo: "lmu" }), { ok: false, erro: "sem_regras_categoria" });
   assert.deepEqual(momento({ ...base, jogo: "iracing" }), { ok: false, erro: "sem_regras_jogo" });
   assert.deepEqual(momento({ ...base, tipo: "qualy" as never }), { ok: false, erro: "contexto_invalido" });
   assert.deepEqual(momento(null as never), { ok: false, erro: "contexto_invalido" });
@@ -383,4 +385,91 @@ test("valores observados: só onde não há limites medidos, e só esses valores
   const jm = valoresObservados(medido, linhas).parametros.find((x) => x.id === "asa_frente")!;
   assert.deepEqual([jm.min, jm.max, jm.valores, jm.limites], [0, 50, undefined, "medidos"]);
   assert.deepEqual(valoresObservados(f1, "nada").parametros.filter((x) => x.valores), []);
+});
+
+// ---------------------------------------------------------------------------------------
+// WEC 2026 e Le Mans Ultimate (passo 5.3)
+
+const wec: Contexto = { categoria: "wec", ano: 2026, jogo: "lmu", tipo: "treino" };
+
+test("WEC/LMU: regras existem; o LMU não tem parâmetros (o jogo não publica o setup)", () => {
+  const c = regras().categoria("wec", 2026)!;
+  assert.ok(c && c.confirmado);
+  assert.equal(c.parc_ferme.artigo, "10.2.3");
+  const lmu = regras().jogo("lmu")!;
+  assert.deepEqual(lmu.parametros, []);
+  assert.equal(lmu.parc_ferme.confirmado, false);
+  // Diferenças do jogo: as confirmadas têm fonte; há pelo menos uma por confirmar.
+  for (const d of lmu.diferencas ?? []) assert.ok(!d.confirmado || d.fonte?.startsWith("https://"), d.texto);
+  assert.ok((lmu.diferencas ?? []).some((d) => !d.confirmado));
+});
+
+test("WEC/LMU: treino livre (mas nada a sugerir); qualificação em parc fermé com o texto do WEC", () => {
+  const t = ok(wec);
+  assert.equal(t.parc_ferme, false);
+  assert.deepEqual(t.livres, []);
+  assert.ok(!t.avisos.some((a) => a.codigo === "parc_ferme_a_seguir"), "sem aviso de fechar até à partida");
+  const q = ok({ ...wec, tipo: "qualificacao" });
+  assert.equal(q.parc_ferme, true);
+  assert.deepEqual(q.livres, []);
+  const pf = q.avisos.find((a) => a.codigo === "parc_ferme")!;
+  assert.match(pf.texto, /Race Control/);
+  assert.ok(q.avisos.some((a) => a.codigo === "jogo_por_confirmar"));
+  assert.ok(q.avisos.some((a) => a.codigo === "outros_permitidos"));
+  // O parc fermé do WEC é temporário: a corrida não está fechada pelo regulamento.
+  assert.equal(ok({ ...wec, tipo: "corrida" }).parc_ferme, false);
+  // Só as regras do jogo: o jogo não deixa nada (editavel vazio) — continua tudo fechado.
+  assert.deepEqual(ok({ ...wec, tipo: "qualificacao", so_regras_do_jogo: true }).livres, []);
+  // F1 continua com o texto de sempre.
+  const f = ok({ ...base, tipo: "corrida" }).avisos.find((a) => a.codigo === "parc_ferme")!;
+  assert.match(f.texto, /até à partida/);
+});
+
+test("WEC/LMU: nenhuma alteração passa (sem parâmetros no jogo)", () => {
+  const lmu = regras().jogo("lmu")!;
+  const v = validarAlteracoes([{ parametro: "asa_tras", para: 3, motivo: "x" }], ok(wec), lmu);
+  assert.deepEqual(v, { aceites: [], rejeitadas: [{ parametro: "asa_tras", motivo: "desconhecido" }] });
+  // O momento do LMU não valida alterações de outro jogo.
+  const f = validarAlteracoes([{ parametro: "asa_frente", para: 3, motivo: "x" }], ok(wec), f1);
+  assert.equal(f.rejeitadas[0].motivo, "momento_invalido");
+});
+
+test("WEC: pneus por classe (Art. 6.5.4 corrigido pelo D10)", () => {
+  const h = pneusDaClasse("wec", 2026, "hypercar")!;
+  assert.deepEqual(
+    [h.alocacao!.treinos_livres, h.alocacao!.hyperpole, h.alocacao!.qualificacao_e_corrida.map((x) => [x.horas, x.pneus])],
+    [12, 4, [[6, 18], [8, 26], [10, 32]]],
+  );
+  const g = pneusDaClasse("wec", 2026, "lmgt3")!;
+  assert.deepEqual(
+    [g.alocacao!.treinos_livres, g.alocacao!.hyperpole, g.alocacao!.qualificacao_e_corrida.map((x) => [x.horas, x.pneus])],
+    [16, 4, [[6, 24], [8, 32], [10, 40]]],
+  );
+  // LMP2: fora do regulamento do WEC — sem números, só o porquê.
+  const p = pneusDaClasse("wec", 2026, "lmp2")!;
+  assert.equal(p.alocacao, null);
+  assert.ok(p.por_confirmar.length > 0);
+  // Classe ou categoria sem regras de pneus: null (nada inventado).
+  assert.equal(pneusDaClasse("wec", 2026, "gt4"), null);
+  assert.equal(pneusDaClasse("f1", 2026, "hypercar"), null);
+  assert.equal(pneusDaClasse("wec", 2027, "hypercar"), null);
+});
+
+test("WEC: pressões e camber de Le Mans (D15); por confirmar sem números", () => {
+  const h = pneusDaClasse("wec", 2026, "hypercar")!;
+  const lm = h.provas.find((x) => x.prova === "le_mans")!;
+  assert.equal(lm.confirmado, true);
+  assert.equal(lm.slick_min_bar, 2.1);
+  assert.equal(lm.chuva_min_bar_frio, 1.2);
+  assert.deepEqual(lm.camber_frente_graus, { min: -2.7, max: -1.0 });
+  assert.deepEqual(lm.camber_tras_graus, { min: -2.0, max: -1.0 });
+  assert.ok(h.fontes.some((f) => f.includes("d15")));
+  for (const classe of ["lmgt3", "lmp2"]) {
+    const x = pneusDaClasse("wec", 2026, classe)!.provas.find((p) => p.prova === "le_mans")!;
+    assert.equal(x.confirmado, false);
+    assert.equal(x.slick_min_bar, undefined);
+    assert.equal(x.camber_frente_graus, undefined);
+  }
+  // Todas as entradas confirmadas com números têm fonte https.
+  for (const p of regras().categoria("wec", 2026)!.pressao_camber!.provas) assert.ok(p.documento.startsWith("https://"));
 });

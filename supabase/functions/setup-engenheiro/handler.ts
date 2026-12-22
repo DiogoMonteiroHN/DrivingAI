@@ -106,8 +106,10 @@ const NOME_LINGUA: Record<string, string> = {
   "es-ES": "espanhol de Espanha",
   "en-GB": "inglês britânico",
 };
-/** Jogo → categoria das regras (o jogo só tem os carros desta categoria). */
-const CATEGORIA_DO_JOGO: Record<string, string> = { "f1-25": "f1" };
+/** Jogo → categoria das regras (o jogo só tem os carros desta categoria). LMU: o WEC (5.3); o
+ *  jogo não publica o setup (rules/games/lmu.yaml sem parâmetros), por isso dá as regras do
+ *  momento mas nunca sugere alterações. */
+const CATEGORIA_DO_JOGO: Record<string, string> = { "f1-25": "f1", lmu: "wec" };
 /** tipo_sessao da base de dados → TipoSessao das regras. */
 const TIPO: Record<string, TipoSessao> = {
   treino: "treino",

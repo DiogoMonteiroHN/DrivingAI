@@ -27,6 +27,7 @@ TIPOS_SESSAO = {"treino", "qualificacao_sprint", "sprint", "qualificacao", "corr
 ONDE = {"entrada", "saida", "apice"}
 CONSEQUENCIAS = {"aviso", "apaga_volta", "apaga_volta_e_seguinte"}
 FORMATOS = {"normal", "sprint"}
+CLASSES = {"hypercar", "lmp2", "lmgt3"}
 ID = re.compile(r"^[a-z0-9_]{1,40}$")
 JOGO = re.compile(r"^[a-z0-9-]{1,20}$")
 DATA = re.compile(r"^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$")
@@ -84,7 +85,7 @@ def ler(p: Path) -> object:
 # ---------------------------------------------------------------------------------------
 def validar_jogo(p: Path) -> dict:
     o = str(p.relative_to(RAIZ))
-    d = chaves(ler(p), o, {"jogo", "nome", "fonte", "confirmado", "parametros", "parc_ferme"}, {"setup_fixo"})
+    d = chaves(ler(p), o, {"jogo", "nome", "fonte", "confirmado", "parametros", "parc_ferme"}, {"setup_fixo", "diferencas"})
     exigir(JOGO.match(str(d["jogo"])) is not None and p.stem == d["jogo"], o, "jogo = nome do ficheiro")
     texto(d["nome"], o + ".nome")
     url(d["fonte"], o + ".fonte")
@@ -115,6 +116,15 @@ def validar_jogo(p: Path) -> dict:
         texto(sf["texto"], o + ".setup_fixo.texto")
         url(sf["fonte"], o + ".setup_fixo.fonte")
         booleano(sf["confirmado"], o + ".setup_fixo.confirmado")
+    # O que o jogo faz diferente do regulamento real. Confirmado só com fonte oficial.
+    for i, x in enumerate(lista(d.get("diferencas", []), o + ".diferencas")):
+        w = f"{o}.diferencas[{i}]"
+        chaves(x, w, {"texto", "confirmado"}, {"fonte"})
+        texto(x["texto"], w + ".texto")
+        booleano(x["confirmado"], w + ".confirmado")
+        if "fonte" in x:
+            url(x["fonte"], w + ".fonte")
+        exigir("fonte" in x or not x["confirmado"], w, "confirmado sem fonte")
     return d
 
 
@@ -132,7 +142,7 @@ def validar_categoria(p: Path, nomes: set[str]) -> dict:
     o = str(p.relative_to(RAIZ))
     d = chaves(
         ler(p), o, {"categoria", "ano", "nome", "versao", "data", "fonte", "confirmado", "parc_ferme"},
-        {"velocidade_boxes_kmh", "limites_pista"},
+        {"velocidade_boxes_kmh", "limites_pista", "pneus", "pressao_camber"},
     )
     exigir(d["categoria"] == p.parent.name and str(d["ano"]) == p.stem, o, "categoria/ano = pasta/ficheiro")
     inteiro(d["ano"], o + ".ano", 2020, 2100)
@@ -143,8 +153,10 @@ def validar_categoria(p: Path, nomes: set[str]) -> dict:
     pf = chaves(
         d["parc_ferme"], o + ".parc_ferme",
         {"artigo", "confirmado", "sessoes", "avisar_antes_de", "permitido", "ajustavel_pelo_piloto"},
-        {"outros_permitidos", "excecoes", "consequencia"},
+        {"outros_permitidos", "excecoes", "consequencia", "texto"},
     )
+    if "texto" in pf:
+        texto(pf["texto"], o + ".parc_ferme.texto", 400)
     for k in ("sessoes", "avisar_antes_de"):
         for s in lista(pf[k], f"{o}.parc_ferme.{k}"):
             exigir(s in TIPOS_SESSAO, f"{o}.parc_ferme.{k}", f"tipo de sessão desconhecido '{s}'")
@@ -179,7 +191,101 @@ def validar_categoria(p: Path, nomes: set[str]) -> dict:
         lp = chaves(d["limites_pista"], o + ".limites_pista", {"texto", "confirmado"}, {"artigo"})
         texto(lp["texto"], o + ".limites_pista.texto")
         booleano(lp["confirmado"], o + ".limites_pista.confirmado")
+    if "pneus" in d:
+        validar_pneus(d["pneus"], o + ".pneus")
+    if "pressao_camber" in d:
+        validar_pressao_camber(d["pressao_camber"], o + ".pressao_camber")
     return d
+
+
+def regras_texto(v: object, w: str) -> None:
+    for i, x in enumerate(lista(v, w)):
+        chaves(x, f"{w}[{i}]", {"texto", "confirmado"}, {"artigo"})
+        texto(x["texto"], f"{w}[{i}].texto", 400)
+        booleano(x["confirmado"], f"{w}[{i}].confirmado")
+        if "artigo" in x:
+            texto(x["artigo"], f"{w}[{i}].artigo")
+
+
+def data(v: object, w: str) -> None:
+    exigir(isinstance(v, str) and DATA.match(v) is not None, w, "data AAAA-MM-DD (entre aspas)")
+
+
+def validar_pneus(v: object, o: str) -> None:
+    """Pneus de piso seco por classe (ex.: WEC Art. 6.5.4). Só números com fonte confirmada;
+    o que não se sabe vai para `por_confirmar` (só texto, nunca números)."""
+    d = chaves(v, o, {"artigo", "fonte", "data", "confirmado", "classes"}, {"por_confirmar", "regras"})
+    texto(d["artigo"], o + ".artigo")
+    url(d["fonte"], o + ".fonte")
+    data(d["data"], o + ".data")
+    booleano(d["confirmado"], o + ".confirmado")
+    vistas: set[str] = set()
+    for i, c in enumerate(lista(d["classes"], o + ".classes")):
+        w = f"{o}.classes[{i}]"
+        chaves(c, w, {"classe", "treinos_livres", "hyperpole", "qualificacao_e_corrida", "confirmado"})
+        exigir(c["classe"] in CLASSES and c["classe"] not in vistas, w, f"classe única em {sorted(CLASSES)}")
+        vistas.add(c["classe"])
+        inteiro(c["treinos_livres"], w + ".treinos_livres", 0, 200)
+        inteiro(c["hyperpole"], w + ".hyperpole", 0, 200)
+        horas: set[int] = set()
+        qc = lista(c["qualificacao_e_corrida"], w + ".qualificacao_e_corrida")
+        exigir(len(qc) > 0, w + ".qualificacao_e_corrida", "pelo menos uma duração")
+        for j, x in enumerate(qc):
+            ww = f"{w}.qualificacao_e_corrida[{j}]"
+            chaves(x, ww, {"horas", "pneus"})
+            h = inteiro(x["horas"], ww + ".horas", 1, 24)
+            exigir(h not in horas, ww, "duração repetida")
+            horas.add(h)
+            inteiro(x["pneus"], ww + ".pneus", 1, 200)
+        booleano(c["confirmado"], w + ".confirmado")
+        exigir(c["confirmado"] and d["confirmado"], w, "números só com fonte confirmada (o resto vai para por_confirmar)")
+    for i, x in enumerate(lista(d.get("por_confirmar", []), o + ".por_confirmar")):
+        w = f"{o}.por_confirmar[{i}]"
+        chaves(x, w, {"classe", "texto"})
+        exigir(x["classe"] in CLASSES, w, f"classe em {sorted(CLASSES)}")
+        texto(x["texto"], w + ".texto")
+    regras_texto(d.get("regras", []), o + ".regras")
+
+
+def graus(v: object, w: str) -> None:
+    g = chaves(v, w, {"min", "max"})
+    for k in ("min", "max"):
+        exigir(isinstance(g[k], (int, float)) and not isinstance(g[k], bool) and math.isfinite(g[k])
+               and -10 <= g[k] <= 10, f"{w}.{k}", "graus entre -10 e 10")
+    exigir(g["min"] < g["max"], w, "min < max")
+
+
+def validar_pressao_camber(v: object, o: str) -> None:
+    """Mínimos de pressão e camber por prova e classe (ex.: WEC Art. 6.5.7, decisões do Comité).
+    Uma entrada por confirmar não leva números (só a nota de porquê)."""
+    d = chaves(v, o, {"artigo", "confirmado", "provas"}, {"regras"})
+    texto(d["artigo"], o + ".artigo")
+    booleano(d["confirmado"], o + ".confirmado")
+    regras_texto(d.get("regras", []), o + ".regras")
+    numeros = {"slick_min_bar", "chuva_min_bar_frio", "camber_frente_graus", "camber_tras_graus"}
+    vistas: set[tuple[str, str]] = set()
+    for i, x in enumerate(lista(d["provas"], o + ".provas")):
+        w = f"{o}.provas[{i}]"
+        chaves(x, w, {"prova", "classe", "documento", "data", "confirmado"}, numeros | {"nota"})
+        exigir(ID.match(str(x["prova"])) is not None, w + ".prova", "id em minúsculas_com_traço")
+        exigir(x["classe"] in CLASSES, w + ".classe", f"classe em {sorted(CLASSES)}")
+        exigir((x["prova"], x["classe"]) not in vistas, w, "prova e classe repetidas")
+        vistas.add((x["prova"], x["classe"]))
+        url(x["documento"], w + ".documento")
+        data(x["data"], w + ".data")
+        booleano(x["confirmado"], w + ".confirmado")
+        if "nota" in x:
+            texto(x["nota"], w + ".nota")
+        tem = numeros & x.keys()
+        exigir(not tem or (x["confirmado"] and d["confirmado"]), w, "números só com fonte confirmada")
+        exigir(bool(tem) or "nota" in x, w, "sem números: diga porquê em nota")
+        for k in ("slick_min_bar", "chuva_min_bar_frio"):
+            if k in x:
+                exigir(isinstance(x[k], (int, float)) and not isinstance(x[k], bool) and math.isfinite(x[k])
+                       and 0.5 <= x[k] <= 5, f"{w}.{k}", "bar entre 0,5 e 5")
+        for k in ("camber_frente_graus", "camber_tras_graus"):
+            if k in x:
+                graus(x[k], f"{w}.{k}")
 
 
 def validar_pista(p: Path, track_ids: dict[str, dict[int, str]]) -> dict:

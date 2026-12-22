@@ -211,6 +211,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
               return typeof c === "string" && !Number.isNaN(Date.parse(c)) ? fmtData.format(new Date(c)) : null;
             })()}
             semPlano={comPlano === false}
+            semSetupNoJogo={s.jogo === "lmu"}
             t={t.setupIa}
             nomes={d.biblioteca.nomesValores as Record<string, string>}
             sep={sep}

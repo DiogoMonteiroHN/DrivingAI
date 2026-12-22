@@ -278,3 +278,22 @@ test("6.7: registo sem resposta ao perguntar uma língua nova: erro, nada vai à
   await assert.rejects(handle({ session_id: S, para: "treino", lingua: "it-IT" }, x.d));
   assert.equal(x.n.ia, 0);
 });
+
+test("5.3: LMU (WEC) dá as regras do momento sem chamar a IA; noutro ano continua a falhar fechado", async () => {
+  const lmu = sessao({ jogo: "lmu", carro: "carro:x", setup: null, volta_do_setup: null });
+  const x = deps({ dados: async () => lmu });
+  const r = await handle({ session_id: S, para: "treino" }, x.d);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.resultado?.sugeriveis, []);
+  assert.deepEqual(r.body.resultado?.livres, []);
+  assert.deepEqual([x.n.gastar, x.n.ia, x.n.guardar], [0, 0, 0]);
+  const q = deps({ dados: async () => ({ ...lmu, tipo_sessao: "qualificacao" }) });
+  const rq = await handle({ session_id: S, para: "corrida" }, q.d);
+  assert.equal(rq.status, 200);
+  assert.equal(rq.body.resultado?.parc_ferme, true);
+  assert.ok(rq.body.resultado?.avisos_regras.some((a) => a.codigo === "jogo_por_confirmar"));
+  assert.equal(q.n.ia, 0);
+  const y = deps({ dados: async () => ({ ...lmu, ano_regras: 2027 }) });
+  assert.equal((await handle({ session_id: S, para: "treino" }, y.d)).status, 422);
+  assert.equal(y.n.ia, 0);
+});

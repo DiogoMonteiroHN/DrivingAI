@@ -6,7 +6,7 @@ import { type EstadoSetupIa, pedirSetupIa } from "./setup-ia-acoes";
 
 type Textos = {
   texto: string; pedir: string; pedirOutra: string; aPensar: string; resumo: string; alteracoes: string;
-  semAlteracoes: string; semValores: string; rejeitadas: string; rejeitada1: string; pedidaEm: string; pronto: string; avisos: string; regras: string; doSetup: string;
+  semAlteracoes: string; semValores: string; semSetupNoJogo: string; rejeitadas: string; rejeitada1: string; pedidaEm: string; pronto: string; avisos: string; regras: string; doSetup: string;
   aviso: string; provisorio: string; para: string; escolher: string; pedidoPara: string;
   sessoes: Record<string, string>;
   codigos: Record<string, string>;
@@ -16,8 +16,10 @@ type Textos = {
 const botao = "min-h-11 w-fit cursor-pointer rounded-lg bg-botao px-4 text-white disabled:cursor-wait disabled:opacity-60";
 
 /** Sugestões de setup do engenheiro (IA) para esta sessão; a última fica guardada. */
-export function SetupIa({ lang, sessao, inicial, criada, semPlano, t, nomes, sep }: {
+export function SetupIa({ lang, sessao, inicial, criada, semPlano, semSetupNoJogo = false, t, nomes, sep }: {
   lang: string; sessao: string; inicial: ResultadoSetupIa | null; semPlano: boolean; t: Textos;
+  /** O jogo não publica o setup (LMU, 5.3): nunca há valores; diz-se isso em vez de "ainda". */
+  semSetupNoJogo?: boolean;
   /** Quando foi pedida a sugestão guardada (já formatado), ou null. */
   criada: string | null;
   nomes: Record<string, string>; sep: string;
@@ -38,7 +40,7 @@ export function SetupIa({ lang, sessao, inicial, criada, semPlano, t, nomes, sep
     <div className="flex flex-col gap-4">
       {!r && <p className="text-texto-2">{t.texto}</p>}
       {r && estado.resultado === inicial && criada && <p className="text-sm text-texto-3">{t.pedidaEm.replace("{d}", criada)}</p>}
-      {r && <Resultado r={r} t={t} nomes={nomes} sep={sep} />}
+      {r && <Resultado r={r} t={t} nomes={nomes} sep={sep} semSetupNoJogo={semSetupNoJogo} />}
       <form action={acao} className="flex flex-col gap-3">
         <input type="hidden" name="lang" value={lang} />
         <input type="hidden" name="sessao" value={sessao} />
@@ -67,11 +69,13 @@ export function SetupIa({ lang, sessao, inicial, criada, semPlano, t, nomes, sep
   );
 }
 
-function Resultado({ r, t, nomes, sep }: { r: ResultadoSetupIa; t: Textos; nomes: Record<string, string>; sep: string }) {
+function Resultado({ r, t, nomes, sep, semSetupNoJogo }: {
+  r: ResultadoSetupIa; t: Textos; nomes: Record<string, string>; sep: string; semSetupNoJogo: boolean;
+}) {
   if (r.sugeriveis === 0) {
     return (
       <div className="flex flex-col gap-3">
-        <p className="border-l-4 border-cobre p-3">{t.semValores}</p>
+        <p className="border-l-4 border-cobre p-3">{semSetupNoJogo ? t.semSetupNoJogo : t.semValores}</p>
         <Regras r={r} t={t} />
       </div>
     );

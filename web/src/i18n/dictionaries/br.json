@@ -258,6 +258,7 @@
         "alteracoes": "Alterações sugeridas",
         "semAlteracoes": "O engenheiro não sugere alterações para esta sessão.",
         "semValores": "Ainda não há valores conhecidos no jogo para os parâmetros que podem ser mudados agora, por isso o engenheiro não sugere nada. Os valores vêm dos setups que os pilotos enviam e vão aparecendo com o tempo.",
+        "semSetupNoJogo": "O Le Mans Ultimate não envia o setup do carro, por isso o engenheiro não sugere mudanças neste jogo. Ele mostra só as regras do momento.",
         "rejeitadas": "{n} sugestões da IA ficaram de fora porque as regras não permitem ou o valor não existe no jogo.",
         "rejeitada1": "1 sugestão da IA ficou de fora porque as regras não permitem ou o valor não existe no jogo.",
         "pedidaEm": "Sugestão pedida em {d}.",

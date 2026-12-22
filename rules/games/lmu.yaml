@@ -1,0 +1,33 @@
+# Regras do jogo Le Mans Ultimate (categoria real: FIA WEC, rules/wec/<ano>.yaml). Validado e
+# convertido por scripts/regras.py. Vale sempre a regra mais restritiva entre o jogo e a
+# categoria.
+jogo: lmu
+nome: "Le Mans Ultimate"
+fonte: "https://guide.lemansultimate.com/hc/en-gb/articles/13210950566927-Configuring-Race-Weekend"
+confirmado: false
+
+# A memória partilhada oficial do LMU (LMU_Data) não publica o setup do carro: a app não sabe
+# os valores nem os nomes dos parâmetros. Por isso nenhum parâmetro: o engenheiro de setup dá
+# as regras do momento (parc fermé, avisos), mas não sugere alterações (falha fechada). Sem
+# parâmetros também não há linhas em `regras_parametros` (os setups partilhados do LMU ficam
+# "por verificar", como antes).
+parametros: []
+
+parc_ferme:
+  # Sem documentação oficial sobre o que o jogo fecha em parc fermé: testar no jogo.
+  editavel: []
+  confirmado: false
+
+# O que o jogo faz diferente do regulamento real (guia oficial do LMU).
+diferencas:
+  - texto: "O número de pneus limitados ('Available tyres') configura-se no evento: pode não ser o do Art. 6.5.4."
+    fonte: "https://guide.lemansultimate.com/hc/en-gb/articles/13210950566927-Configuring-Race-Weekend"
+    confirmado: true
+  - texto: "Há uma opção de aquecedores de pneus; o WEC não os usa (Art. 6.5.6)."
+    fonte: "https://guide.lemansultimate.com/hc/en-gb/articles/13210950566927-Configuring-Race-Weekend"
+    confirmado: true
+  - texto: "Escolhe-se a época no jogo; a app aplica as regras do ano em curso (pode não ser a época escolhida)."
+    fonte: "https://guide.lemansultimate.com/hc/en-gb/articles/13210950566927-Configuring-Race-Weekend"
+    confirmado: true
+  - texto: "Parc fermé, pressões mínimas, camber e BoP: sem documentação oficial do que o jogo aplica. Testar no jogo."
+    confirmado: false

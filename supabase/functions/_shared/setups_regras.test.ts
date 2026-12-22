@@ -18,8 +18,12 @@ test("os parâmetros da base de dados são os do YAML de cada jogo", () => {
     vistos.set(jogo, [...(vistos.get(jogo) ?? []), parametro]);
   }
   assert.ok(vistos.size > 0, "a migração tem parâmetros");
-  // Todos os jogos com regras no YAML têm os parâmetros na base de dados.
-  for (const jogo of Object.keys(REGRAS.jogos)) assert.ok(vistos.has(jogo), `${jogo} falta em regras_parametros`);
+  // Todos os jogos com parâmetros no YAML têm-nos na base de dados. Um jogo sem parâmetros (o LMU
+  // não publica o setup) não tem linhas: os setups dele ficam "por verificar".
+  for (const [jogo, j] of Object.entries(REGRAS.jogos)) {
+    if (j.parametros.length > 0) assert.ok(vistos.has(jogo), `${jogo} falta em regras_parametros`);
+    else assert.ok(!vistos.has(jogo), `${jogo} sem parâmetros no YAML mas com linhas na base de dados`);
+  }
   for (const [jogo, ids] of vistos) {
     const yaml = REGRAS.jogos[jogo]?.parametros.map((p) => p.id);
     assert.ok(yaml, `${jogo} tem regras`);

@@ -258,6 +258,7 @@
         "alteracoes": "Suggested changes",
         "semAlteracoes": "Your engineer doesn't suggest any changes for this session.",
         "semValores": "There are no known in-game values yet for the parameters you can change now, so your engineer can't suggest anything. The values come from the setups drivers send and will build up over time.",
+        "semSetupNoJogo": "Le Mans Ultimate doesn't send the car's setup, so your engineer doesn't suggest changes in this game. It only shows you the rules for right now.",
         "rejeitadas": "{n} AI suggestions were left out because the rules don't allow them or the value doesn't exist in the game.",
         "rejeitada1": "1 AI suggestion was left out because the rules don't allow it or the value doesn't exist in the game.",
         "pedidaEm": "Suggestion requested on {d}.",
