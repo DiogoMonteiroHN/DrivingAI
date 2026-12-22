@@ -236,3 +236,19 @@ test("Equipa com lugares extra (4.4): aplica os lugares lidos ao Stripe; item es
   assert.equal(k.aplicadas[0].plano, null);
   assert.equal(k.aplicadas[0].lugares, null);
 });
+
+test("preço antigo do Super Admin: quem ainda o paga continua com o plano; sem base de dados, o Stripe volta a tentar", async () => {
+  const f = falso(SUB("active", "price_VELHO"));
+  f.deps.lerPrecos = async () => ({ precos: { pro_mensal: "price_NOVO" }, antigos: { price_VELHO: "pro_mensal" } });
+  const p = await pedido(EV("customer.subscription.updated", SUB("active", "price_VELHO")));
+  const r = await handle(p.corpo, p.assinatura, f.deps);
+  assert.equal(r.status, 200);
+  assert.equal(f.aplicadas[0]?.plano, "pro");
+  assert.equal(f.aplicadas[0]?.periodo, "mensal");
+
+  const g = falso(SUB("active"));
+  g.deps.lerPrecos = async () => { throw new Error("bd"); };
+  const q = await pedido(EV("customer.subscription.updated", SUB("active"), "evt_2"));
+  assert.equal((await handle(q.corpo, q.assinatura, g.deps)).status, 500);
+  assert.deepEqual(g.aplicadas, []);
+});

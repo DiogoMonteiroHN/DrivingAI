@@ -353,3 +353,83 @@ test("preço do lugar: só o que está ativo no Stripe, com o intervalo certo; s
   assert.equal((await handle(USER, { acao: "precoLugar" }, falso({ configurado: false }).deps)).status, 503);
   assert.equal((await handle(null, { acao: "precoLugar" }, f.deps)).status, 401);
 });
+
+function falsoAdmin(o: Partial<Deps> = {}, admin = true) {
+  const registados: unknown[][] = [];
+  const f = falso({
+    eSuperAdmin: async () => admin,
+    registarPreco: async (...a) => { registados.push(a); },
+    lerPrecos: async () => ({ precos: { pro_mensal: "price_PM" }, antigos: {} }),
+    async stripeGet(caminho) {
+      if (caminho.startsWith("/v1/prices/price_PM")) return { status: 200, json: { id: "price_PM", product: "prod_PRO" } };
+      if (caminho.startsWith("/v1/products/search")) return { status: 200, json: { data: [] } };
+      return { status: 404, json: null };
+    },
+    async stripe(caminho, corpo) {
+      const c = new URLSearchParams(corpo);
+      if (caminho === "/v1/products") return { status: 200, json: { id: "prod_NOVO" } };
+      if (caminho === "/v1/prices") return { status: 200, json: { id: "price_CRIADO", unit_amount: Number(c.get("unit_amount")) } };
+      return { status: 500, json: null };
+    },
+    ...o,
+  });
+  return { ...f, registados };
+}
+
+test("admin_preco: só o Super Admin com 2FA; valida plano, período e valor", async () => {
+  const nao = falsoAdmin({}, false);
+  assert.equal((await handle(USER, { acao: "admin_preco", plano: "pro", periodo: "mensal", valor: 1499 }, nao.deps)).status, 403);
+  assert.deepEqual(nao.registados, []);
+  const f = falsoAdmin();
+  for (const mau of [
+    { plano: "max", periodo: "mensal", valor: 1499 }, { plano: "pro", periodo: "semanal", valor: 1499 },
+    { plano: "pro", periodo: "mensal", valor: 14.99 }, { plano: "pro", periodo: "mensal", valor: 50 },
+    { plano: "pro", periodo: "mensal", valor: "1499" },
+  ]) {
+    assert.equal((await handle(USER, { acao: "admin_preco", ...mau }, f.deps)).status, 400, JSON.stringify(mau));
+  }
+  assert.deepEqual(f.registados, []);
+  const semStripe = falsoAdmin({ configurado: false });
+  assert.equal((await handle(USER, { acao: "admin_preco", plano: "pro", periodo: "mensal", valor: 1499 }, semStripe.deps)).status, 503);
+});
+
+test("admin_preco: cria o preço no produto do preço atual (IVA incluído) e grava-o", async () => {
+  const pedidos: { caminho: string; corpo: URLSearchParams; chave?: string }[] = [];
+  const f = falsoAdmin();
+  const stripe = f.deps.stripe;
+  f.deps.stripe = async (c, corpo, chave) => { pedidos.push({ caminho: c, corpo: new URLSearchParams(corpo), chave }); return await stripe(c, corpo, chave); };
+  const r = await handle(USER, { acao: "admin_preco", plano: "pro", periodo: "mensal", valor: 1499 }, f.deps);
+  assert.deepEqual(r, { status: 200, corpo: { ok: true, mudou: true } });
+  assert.equal(pedidos.length, 1);
+  const p = pedidos[0];
+  assert.equal(p.caminho, "/v1/prices");
+  assert.equal(p.corpo.get("product"), "prod_PRO");
+  assert.equal(p.corpo.get("unit_amount"), "1499");
+  assert.equal(p.corpo.get("currency"), "eur");
+  assert.equal(p.corpo.get("recurring[interval]"), "month");
+  assert.equal(p.corpo.get("tax_behavior"), "inclusive");
+  assert.equal(p.chave, "lapsmate-preco-pro-mensal-1499-price_PM");
+  assert.deepEqual(f.registados, [[USER.id, "pro", "mensal", 1499, "price_CRIADO"]]);
+});
+
+test("admin_preco: sem preço atual usa (ou cria uma vez) o produto LapsMate do plano; resposta estranha não grava", async () => {
+  const f = falsoAdmin();
+  const r = await handle(USER, { acao: "admin_preco", plano: "equipa", periodo: "anual", valor: 37900 }, f.deps);
+  assert.equal(r.status, 200);
+  assert.deepEqual(f.registados, [[USER.id, "equipa", "anual", 37900, "price_CRIADO"]]);
+  // O Stripe devolve outro valor: nada se grava.
+  const g = falsoAdmin({ async stripe(c) { return c === "/v1/prices" ? { status: 200, json: { id: "price_X", unit_amount: 1 } } : { status: 200, json: { id: "prod_NOVO" } }; } });
+  assert.equal((await handle(USER, { acao: "admin_preco", plano: "pro", periodo: "mensal", valor: 1499 }, g.deps)).status, 502);
+  assert.deepEqual(g.registados, []);
+});
+
+test("checkout usa o preço ativo do Super Admin", async () => {
+  const f = falso({ lerPrecos: async () => ({ precos: { pro_mensal: "price_SA" }, antigos: { price_PM: "pro_mensal" } }) });
+  const r = await handle(USER, { acao: "checkout", plano: "pro", periodo: "mensal", lang: "pt" }, f.deps);
+  assert.equal(r.status, 200);
+  const sessao = f.pedidos.find((p) => p.caminho === "/v1/checkout/sessions");
+  assert.equal(sessao?.corpo.get("line_items[0][price]"), "price_SA");
+  // Sem preço ativo para o anual (o Super Admin não tem e o segredo não conta): em preparação.
+  const g = falso({ lerPrecos: async () => ({ precos: {}, antigos: {} }) });
+  assert.equal((await handle(USER, { acao: "checkout", plano: "pro", periodo: "anual", lang: "pt" }, g.deps)).status, 503);
+});
