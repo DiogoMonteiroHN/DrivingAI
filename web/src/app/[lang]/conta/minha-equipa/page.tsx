@@ -33,11 +33,12 @@ export default async function MinhaEquipa({ params, searchParams }: PageProps<"/
       conta.supabase.rpc("minha_equipa"),
       conta.supabase.from("team_members").select("team_id, papel, teams(id, nome)").eq("user_id", conta.user.id)
         .is("left_at", null).eq("papel", "membro"),
-      conta.supabase.from("subscriptions").select("plano, estado, periodo").eq("user_id", conta.user.id).maybeSingle(),
+      conta.supabase.from("subscriptions").select("plano, estado, periodo, fornecedor").eq("user_id", conta.user.id).maybeSingle(),
     ]);
     temPlanoEquipa = s.data?.plano === "equipa" && (s.data?.estado === "ativa" || s.data?.estado === "teste");
     // Lugares extra (4.4): o preço por lugar vem do Stripe (pela função), para o dono o ver antes.
-    periodo = temPlanoEquipa && (s.data?.periodo === "mensal" || s.data?.periodo === "anual") ? s.data.periodo : null;
+    // Lugares extra só no Stripe: quem pagou por Multibanco ou MB WAY fica nos 3 incluídos.
+    periodo = temPlanoEquipa && s.data?.fornecedor === "stripe" && (s.data?.periodo === "mensal" || s.data?.periodo === "anual") ? s.data.periodo : null;
     if (periodo && a.data) {
       const pr = await chamarPagamentos({ acao: "precoLugar" });
       const v = (pr.corpo?.precos as Record<string, unknown> | undefined)?.[periodo] as Partial<PrecoLugar> | undefined;

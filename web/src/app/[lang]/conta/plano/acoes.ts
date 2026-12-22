@@ -45,7 +45,7 @@ export async function criarReferencia(dados: FormData): Promise<void> {
     metodo: dados.get("metodo") === "mbway" ? "mbway" : "multibanco",
     telemovel: String(dados.get("telemovel") ?? "").slice(0, 30),
   });
-  redirect(r.status === 200 ? `${aqui}?referencia=criado` : `${aqui}?erro=${erroPagamento(r)}`);
+  redirect(r.status === 200 ? `${aqui}?referencia=${r.corpo?.incerto === true ? "incerto" : "criado"}` : `${aqui}?erro=${erroPagamento(r)}`);
 }
 
 /** "Já paguei": o servidor pergunta ao fornecedor se está pago. */
@@ -57,5 +57,5 @@ export async function verificarReferencia(dados: FormData): Promise<void> {
   const r = await chamarReferencia({ acao: "verificar", id: String(dados.get("id") ?? "") });
   if (r.status !== 200) redirect(`${aqui}?erro=${erroPagamento(r)}`);
   const e = r.corpo?.estado;
-  redirect(`${aqui}?referencia=${e === "pago" ? "pago" : e === "pago_sem_efeito" ? "sem_efeito" : e === "expirado" || e === "recusado" ? e : "pendente"}`);
+  redirect(`${aqui}?referencia=${e === "pago" ? "pago" : e === "pago_sem_efeito" ? "sem_efeito" : e === "expirado" || e === "recusado" || e === "incerto" ? e : "pendente"}`);
 }

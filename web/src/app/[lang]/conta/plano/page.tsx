@@ -33,9 +33,10 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
   let recompensas: Recompensa[] = [];
   let opcoes: Opcao[] = [];
   let pagamentos: Pagamento[] = [];
+  let clienteStripe = false;
   let precos: ReturnType<typeof lerPrecosPublicos> = [];
   if (conta) {
-    const [a, e, eq, bt, rc, op, pr, pp] = await Promise.all([
+    const [a, e, eq, bt, rc, op, pr, pp, cs] = await Promise.all([
       conta.supabase.from("subscriptions").select("fornecedor, plano, estado, periodo, renova_em, cancelar_no_fim")
         .eq("user_id", conta.user.id).maybeSingle(),
       chamarPagamentos({ acao: "estado" }),
@@ -47,7 +48,9 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
       conta.supabase.rpc("minhas_opcoes_referencia"),
       conta.supabase.rpc("meus_pagamentos_referencia"),
       conta.supabase.rpc("precos_publicos"),
+      conta.supabase.rpc("tenho_cliente_stripe"),
     ]);
+    clienteStripe = cs.data === true;
     opcoes = (op.data ?? []) as Opcao[];
     pagamentos = (pr.data ?? []) as Pagamento[];
     precos = lerPrecosPublicos(pp.data);
@@ -72,7 +75,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
     : typeof q.erro === "string" && ERROS_REF.has(q.erro) ? (t.referencia.erros as Record<string, string>)[q.erro] : null;
   const rf = t.referencia;
   const avisoRef = q.referencia === "criado" ? rf.avisos.criado : q.referencia === "pago" ? rf.avisos.pago : q.referencia === "pendente" ? rf.avisos.pendente
-    : q.referencia === "sem_efeito" ? rf.avisos.sem_efeito : q.referencia === "expirado" ? rf.estados.expirado : q.referencia === "recusado" ? rf.estados.recusado : null;
+    : q.referencia === "sem_efeito" ? rf.avisos.sem_efeito : q.referencia === "incerto" ? rf.avisos.incerto : q.referencia === "expirado" ? rf.estados.expirado : q.referencia === "recusado" ? rf.estados.recusado : null;
   // Pago por referência: não há portal nem renovação automática; renova-se aqui nos últimos 15 dias.
   const porReferencia = !!sub && sub.fornecedor !== "stripe";
   const euros = (c: number) => new Intl.NumberFormat(HTML_LANG[lang], { style: "currency", currency: "EUR" }).format(c / 100);
@@ -125,7 +128,9 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
                   // Na beta e a pagar o Pro: avisa, nunca cancela sozinho.
                   <p role="status" className="border-l-4 border-cobre p-3">{t.avisoBetaPro.replace("{data}", fimBeta)}</p>
                 ) : sub.plano === "pro" && !porReferencia && <p className="text-sm text-texto-3">{t.mudarParaEquipa}</p>}
-                {porReferencia ? <p className="text-texto-2">{rf.semRenovacao}</p> : (
+                {porReferencia && <p className="text-texto-2">{rf.semRenovacao}</p>}
+                {/* Quem também tem (ou teve) um cartão nunca fica sem o portal para o cancelar. */}
+                {(!porReferencia || clienteStripe) && (
                   <form action={abrirPortal}>
                     <input type="hidden" name="lang" value={lang} />
                     <button type="submit" className={botao} disabled={!configurado}>{t.gerir}</button>
@@ -154,7 +159,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
             {fimBeta && (emCurso || pelaEquipa) && !(proAPagar && !pelaEquipa) && <p className="text-texto-2">{t.betaTambem.replace("{data}", fimBeta)}</p>}
             {ofertaAte && (emCurso || pelaEquipa || fimBeta) && <p className="text-texto-2">{t.ofertaTambem.replace("{data}", () => dataLonga(ofertaAte))}</p>}
           </Cartao>
-          <PagamentosFeitos lang={lang} lista={pagamentos} nomes={nomes} euros={euros} data={dataLonga} dataHora={dataHora} t={rf} />
+          <PagamentosFeitos lang={lang} lista={pagamentos} nomes={nomes} euros={euros} data={dataLonga} dataHora={dataHora} agora={agora} t={rf} />
           {renovar && sub && (
             <Cartao titulo={rf.renovarTitulo} idTitulo="renovar">
               <p className="text-texto-2">{rf.renovarTexto}</p>

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  cents, diaLisboa, estadoDaConsulta, euros, fimDoDiaLisboa, lerCriado, type Ordem, ordemDoAvisoEupago, pedidoConsulta, pedidoCriar,
+  cents, diaLisboa, estadoDaConsulta, euros, fimDoDiaLisboa, lerCriado, type Ordem, avisoEupago, avisoIfthenpay, pedidoConsulta, pedidoCriar,
   pedidosAtivarAviso, telemovel,
 } from "./referencias.ts";
 
@@ -72,6 +72,9 @@ test("ifthenpay MB WAY: nunca em teste; estados documentados", () => {
   for (const [Status, esperado] of [["000", "pago"], ["020", "recusado"], ["122", "recusado"], ["101", "expirado"], ["123", "pendente"]]) {
     assert.equal(estadoDaConsulta(e, { status: 200, json: { RequestId: e.pedido_id, Status } }), esperado);
   }
+  assert.equal(estadoDaConsulta(e, { status: 200, json: { RequestId: e.pedido_id, Status: "000", Message: "Success" } }), "pago");
+  // "000" também quer dizer "pedido criado, à espera": com essa mensagem nunca conta como pago.
+  assert.equal(estadoDaConsulta(e, { status: 200, json: { RequestId: e.pedido_id, Status: "000", Message: "Pending" } }), "pendente");
   assert.equal(estadoDaConsulta(e, { status: 200, json: { RequestId: "outro", Status: "000" } }), "erro");
 });
 
@@ -116,8 +119,11 @@ test("avisos: endereço do ifthenpay dentro do limite; número da encomenda do E
   assert.deepEqual(ps.map((p) => p.corpo?.paymentMethod), ["MB", "MBWAY"]);
   assert.ok(String(ps[0].corpo?.urlCb).length <= 300 && String(ps[0].corpo?.apKey).length <= 50);
   assert.deepEqual(pedidosAtivarAviso({ multibanco: "AAA-1", aviso: "x" }, base), []);
-  assert.equal(ordemDoAvisoEupago(new URLSearchParams({ identificador: ID, chave_api: "x" }), null), ID);
-  assert.equal(ordemDoAvisoEupago(new URLSearchParams(), { transactions: { identifier: ID, status: "Paid" }, channel: { name: "x" } }), ID);
-  assert.equal(ordemDoAvisoEupago(new URLSearchParams(), { transactions: [{ identifier: ID }] }), ID);
-  assert.equal(ordemDoAvisoEupago(new URLSearchParams({ identificador: "' or 1=1" }), { data: "cifrado" }), null);
+  const pago = { id: ID, referencia: "102087857", pedido_id: null, reembolso: false };
+  assert.deepEqual(avisoEupago(new URLSearchParams({ identificador: ID, referencia: "102087857", chave_api: "x" }), null), pago);
+  assert.deepEqual(avisoEupago(new URLSearchParams(), { transactions: { identifier: ID, reference: 102087857, status: "Paid" }, channel: { name: "x" } }), pago);
+  assert.equal(avisoEupago(new URLSearchParams(), { transactions: [{ identifier: ID, status: "Refund" }] })?.reembolso, true);
+  assert.equal(avisoEupago(new URLSearchParams({ identificador: "' or 1=1" }), { data: "cifrado" }), null);
+  assert.deepEqual(avisoIfthenpay(new URLSearchParams({ orderId: ID, requestId: "5Qd8gtWLAEUJ6n0lkS5g" })), { id: ID, referencia: null, pedido_id: "5Qd8gtWLAEUJ6n0lkS5g", reembolso: false });
+  assert.equal(avisoIfthenpay(new URLSearchParams({ orderId: "1887" })), null);
 });

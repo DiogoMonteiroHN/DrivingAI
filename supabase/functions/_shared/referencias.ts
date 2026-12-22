@@ -158,6 +158,13 @@ export function pedidoConsulta(o: Ordem, k: Chaves): Pedido | null {
   };
 }
 
+/** Aviso do ifthenpay (já com a chave confirmada). */
+export function avisoIfthenpay(query: URLSearchParams): Aviso | null {
+  const id = query.get("orderId");
+  const ped = query.get("requestId");
+  return id && ID_ORDEM.test(id) ? { id, referencia: null, pedido_id: ped && PED.test(ped) ? ped : null, reembolso: false } : null;
+}
+
 /** Só é "pago" se a resposta for deste pedido (número, referência e, quando vem, valor). */
 export function estadoDaConsulta(o: Ordem, r: Resposta): EstadoConsulta {
   if (r.status !== 200) return "erro";
@@ -172,13 +179,17 @@ export function estadoDaConsulta(o: Ordem, r: Resposta): EstadoConsulta {
   if (o.fornecedor === "ifthenpay") {
     if (txt(j.RequestId) !== o.pedido_id) return "erro";
     const s = txt(j.Status);
+    // Ao criar, "000" quer dizer "à espera"; na consulta, "pago". A documentação não diz o que a
+    // consulta devolve enquanto o piloto não aceita: uma mensagem de espera nunca conta como pago.
+    if (s === "000" && /pend|wait|aguard|espera|initiali/i.test(txt(j.Message) ?? "")) return "pendente";
     return s === "000" ? "pago" : s === "101" ? "expirado" : s === "020" || s === "122" ? "recusado" : "pendente";
   }
   if (j.sucesso !== true) return "erro";
   const semZeros = (v: string | null | undefined) => (v ?? "").replace(/\s/g, "").replace(/^0+/, "");
   if (semZeros(txt(j.referencia)) !== semZeros(o.referencia) || txt(j.identificador) !== o.id) return "erro";
   switch (txt(j.estado)?.toLowerCase()) {
-    case "paga": return "pago";
+    // "transferida": contas antigas, já pago e transferido para nós.
+    case "paga": case "transferida": return "pago";
     case "expirada": return "expirado";
     case "cancelada": case "erro": case "devolvida": case "reembolsada": return "recusado";
     default: return "pendente";
@@ -188,16 +199,21 @@ export function estadoDaConsulta(o: Ordem, r: Resposta): EstadoConsulta {
 /** Ativar o aviso de pagamento do ifthenpay, um pedido por chave. */
 export function pedidosAtivarAviso(k: Chaves, base: string): Pedido[] {
   if (!k.backoffice || !k.aviso) return [];
-  const urlCb = `${base}/aviso/ifthenpay?key=[ANTI_PHISHING_KEY]&orderId=[ORDER_ID]`;
+  const urlCb = `${base}/aviso/ifthenpay?key=[ANTI_PHISHING_KEY]&orderId=[ORDER_ID]&requestId=[REQUEST_ID]`;
   return ([["MB", k.multibanco], ["MBWAY", k.mbway]] as const).flatMap(([paymentMethod, paymentKey]) => paymentKey
     ? [{ url: `${IF}/v2/callback/activation`, metodo: "POST" as const, corpo: { boKey: k.backoffice, paymentMethod, paymentKey, apKey: k.aviso, urlCb } }]
     : []);
 }
 
-/** Número da encomenda num aviso do Eupago: GET (webhook 1.0) ou POST sem cifra (2.0). */
-export function ordemDoAvisoEupago(query: URLSearchParams, corpo: unknown): string | null {
+export type Aviso = { id: string; referencia: string | null; pedido_id: string | null; reembolso: boolean };
+/** O que diz um aviso do Eupago: GET (webhook 1.0) ou POST sem cifra (2.0). Nada disto é prova:
+ *  a referência só serve para perguntar por ela, e a resposta tem de trazer o nosso número. */
+export function avisoEupago(query: URLSearchParams, corpo: unknown): Aviso | null {
   const c = obj(corpo);
   const lista = Array.isArray(c.transactions) ? c.transactions : [c.transactions ?? c.transaction];
-  const id = query.get("identificador") ?? txt(obj(lista[0]).identifier);
-  return id && ID_ORDEM.test(id) ? id : null;
+  const t = obj(lista[0]);
+  const id = query.get("identificador") ?? txt(t.identifier);
+  const ref = query.get("referencia") ?? txt(t.reference);
+  if (!id || !ID_ORDEM.test(id)) return null;
+  return { id, referencia: ref && REF.test(ref) ? ref : null, pedido_id: null, reembolso: /^refund/i.test(txt(t.status) ?? "") };
 }

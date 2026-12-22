@@ -969,7 +969,7 @@
     "plano": {
       "titulo": "O meu plano",
       "atual": "Plano atual",
-      "modoTeste": "Pagamentos em modo de teste: nenhum cartão é cobrado.",
+      "modoTeste": "Pagamentos com cartão em modo de teste: nenhum cartão é cobrado.",
       "pagamentoOk": "Se concluíste o pagamento, o plano muda assim que o Stripe o confirmar (normalmente em segundos).",
       "pagamentoCancelado": "Pagamento cancelado. Nada foi cobrado.",
       "nomes": {
@@ -994,7 +994,7 @@
       "proTexto": "O que o Pro acrescenta ao plano grátis:",
       "proVoz": "a voz do engenheiro gerada na hora (ElevenLabs), além das frases gravadas;",
       "proDebrief": "o debrief por conversa com o engenheiro depois de cada sessão.",
-      "emPreparacao": "Os pagamentos ainda estão em preparação.",
+      "emPreparacao": "Os pagamentos com cartão ainda estão em preparação.",
       "precoNoPagamento": "O preço, os impostos e a renovação aparecem no passo seguinte, antes de pagares.",
       "assinar": {
         "mensal": "Assinar o Pro (mensal)",
@@ -1045,14 +1045,14 @@
         "texto": "Pagas um período de cada vez e nada renova sozinho. Avisamos-te no sino 5 dias antes de acabar.",
         "renovarTitulo": "Renovar",
         "renovarTexto": "O novo período começa quando acabar o atual.",
-        "semRenovacao": "Pagaste por Multibanco ou MB WAY: não renova sozinho. Podes renovar aqui nos últimos 15 dias.",
+        "semRenovacao": "Pagaste por Multibanco ou MB WAY: não renova sozinho. Podes renovar aqui nos últimos 15 dias. Para mudares de plano, espera que este acabe.",
         "multibanco": "Multibanco",
         "mbway": "MB WAY",
         "periodo": "Período",
         "mensal": "1 mês: {valor}",
         "anual": "1 ano: {valor}",
         "telemovel": "Telemóvel do MB WAY",
-        "telemovelAjuda": "Só números portugueses. Não o guardamos.",
+        "telemovelAjuda": "Só números portugueses. Usamo-lo só para este pedido e não fica guardado na tua conta.",
         "pagarMultibanco": "Gerar referência",
         "pagarMbway": "Pagar com MB WAY",
         "pendente": "Pagamento à espera",
@@ -1073,13 +1073,15 @@
           "erro": "Não ficou feito",
           "substituido": "Trocado por outro",
           "criar": "A preparar",
-          "pendente": "À espera"
+          "pendente": "À espera",
+          "incerto": "Sem confirmação"
         },
         "avisos": {
           "criado": "Pedido criado. Os dados para pagar estão em baixo.",
           "pago": "Pagamento confirmado. O teu plano já está ativo.",
           "pendente": "Ainda não recebemos a confirmação do pagamento. Tenta outra vez daqui a pouco.",
-          "sem_efeito": "Recebemos o pagamento, mas já tinhas outro plano ativo. Vamos tratar do reembolso."
+          "sem_efeito": "Recebemos o pagamento, mas já tinhas outro plano ativo. Vamos tratar do reembolso.",
+          "incerto": "Não sabemos se o pedido chegou ao teu telemóvel. Se chegar e o aceitares, o plano fica ativo sozinho. Espera uns minutos antes de pedires outro."
         },
         "erros": {
           "telemovel": "Esse número não serve: escreve um telemóvel português, com 9 algarismos.",
@@ -1446,7 +1448,7 @@
         "As sessões e as voltas (tempos, setores, microssetores, traçado, setup e consumo), as medidas por curva e os resumos das sessões.",
         "O debrief, as transcrições do rádio, a licença e o histórico de pontos, o progresso, os desafios, os campeonatos, a avaliação e a beta.",
         "Os setups que partilhaste (com a média e o número de avaliações), as avaliações e cópias que fizeste, as preferências do engenheiro, os PCs ligados, os avisos e os pedidos de língua.",
-        "A subscrição e o teu identificador de cliente no Stripe. As faturas descarregam-se no portal de pagamentos, em O meu plano.",
+        "A subscrição, o teu identificador de cliente no Stripe e os pagamentos por Multibanco e MB WAY. As faturas dos pagamentos com cartão descarregam-se no portal de pagamentos, em O meu plano.",
         "Os ficheiros da telemetria de cada volta e os clips, como links que valem 15 minutos."
       ],
       "foraTitulo": "O que não entra, e porquê",

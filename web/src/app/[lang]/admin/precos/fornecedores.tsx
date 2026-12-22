@@ -1,5 +1,5 @@
 import { Cartao } from "../../_painel/blocos";
-import { ativarAviso, chaveFornecedor, ligarFornecedor, referenciaAdmin } from "./acoes";
+import { ativarAviso, chaveFornecedor, ligarFornecedor, referenciaAdmin, terminarPlano } from "./acoes";
 
 // ifthenpay e Eupago: chaves (vão para o Vault e nunca voltam a mostrar-se), modo, ligar/desligar
 // e períodos. Em baixo, os pagamentos por referência mais recentes.
@@ -23,14 +23,14 @@ const CHAVES: Record<Fornecedor["fornecedor"], { campo: string; modo: "teste" | 
 const NOME = { ifthenpay: "ifthenpay", eupago: "Eupago" };
 const ESTADO: Record<string, string> = {
   criar: "A criar", pendente: "À espera", pago: "Pago", pago_sem_efeito: "Pago sem efeito (ver Pagamentos)", expirado: "Expirou",
-  recusado: "Recusado", erro: "Não ficou feito", substituido: "Trocado por outro",
+  recusado: "Recusado", erro: "Não ficou feito", substituido: "Trocado por outro", incerto: "Sem resposta (pode ter seguido para o telemóvel)",
 };
 const euros = (c: number) => new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" }).format(c / 100);
 const quando = new Intl.DateTimeFormat("pt-PT", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Lisbon" });
 const campo = "min-h-11 rounded-lg border border-linha-forte bg-fundo px-3";
 const botao = "min-h-11 w-fit cursor-pointer rounded-lg border border-linha-forte px-4 font-semibold";
 
-export function Fornecedores({ lang, lista, enderecoAviso }: { lang: string; lista: Fornecedor[]; enderecoAviso: string | null }) {
+export function Fornecedores({ lang, lista, enderecoAviso, trocar }: { lang: string; lista: Fornecedor[]; enderecoAviso: string | null; trocar: string | null }) {
   return (
     <section id="fornecedores" aria-labelledby="fornecedores-titulo" className="flex scroll-mt-8 flex-col gap-3">
       <h2 id="fornecedores-titulo" className="font-titulo text-2xl font-bold">ifthenpay e Eupago</h2>
@@ -66,6 +66,12 @@ export function Fornecedores({ lang, lista, enderecoAviso }: { lang: string; lis
                         <button type="submit" className={botao} aria-label={`Guardar ${c.nome} (${n})`}>Guardar</button>
                       </div>
                       <span className="text-sm text-texto-3">{c.onde}</span>
+                      {trocar === `${f.fornecedor}-${c.id}` && (
+                        <label className="flex items-start gap-2 text-sm">
+                          <input type="checkbox" name="forcar" value="sim" className="mt-1 size-4" />
+                          <span>Trocar mesmo com pedidos por fechar: esses deixam de se poder confirmar sozinhos.</span>
+                        </label>
+                      )}
                     </form>
                   ))}
                   {f.fornecedor === "ifthenpay" ? (
@@ -79,8 +85,8 @@ export function Fornecedores({ lang, lista, enderecoAviso }: { lang: string; lis
                     <div className="flex flex-col gap-1 border-t border-linha pt-4">
                       <p className="font-semibold">Aviso de pagamento</p>
                       <p className="text-sm text-texto-3">
-                        No backoffice do Eupago: Canais → Listagem de canais → editar o canal → «Receber notificação para um URL», e cola este
-                        endereço (sem cifra). Faz o mesmo na sandbox para testar.
+                        No backoffice do Eupago, em Canais → Listagem de canais → editar o canal, cria um webhook 2.0 com este endereço, sem cifra
+                        (encrypt desligado), para os estados pago e reembolsado. Faz o mesmo na sandbox para testar.
                       </p>
                       {enderecoAviso && <code className="rounded-lg border border-linha bg-fundo p-2 text-xs break-all select-all">{enderecoAviso}</code>}
                     </div>
@@ -109,7 +115,7 @@ export function Fornecedores({ lang, lista, enderecoAviso }: { lang: string; lis
                     </label>
                     <label className="flex items-start gap-2 text-sm">
                       <input type="checkbox" name="confirmo" value="sim" className="mt-1 size-4" />
-                      <span>Só para o modo real: confirmo que passa a cobrar dinheiro a sério e que a faturação certificada (AT) está tratada. O {n} não emite as nossas faturas.</span>
+                      <span>Só para o modo real: confirmo que passa a cobrar dinheiro a sério e que estão tratados a faturação certificada (AT) e os dados para a fatura, e os Termos e a Privacidade (planos pagos, 14 dias de livre resolução, {n}). O {n} não emite as nossas faturas.</span>
                     </label>
                     <button type="submit" className={botao}>Guardar {n}</button>
                   </form>
@@ -126,7 +132,7 @@ export function Fornecedores({ lang, lista, enderecoAviso }: { lang: string; lis
   );
 }
 
-export function PagamentosReferencia({ lang, lista }: { lang: string; lista: PagamentoRef[] }) {
+export function PagamentosReferencia({ lang, lista, agora }: { lang: string; lista: PagamentoRef[]; agora: number }) {
   if (lista.length === 0) return null;
   return (
     <section id="referencias" aria-labelledby="referencias-titulo" className="flex scroll-mt-8 flex-col gap-3">
@@ -141,7 +147,7 @@ export function PagamentosReferencia({ lang, lista }: { lang: string; lista: Pag
             </thead>
             <tbody>
               {lista.map((p) => {
-                const aberto = !["pago", "pago_sem_efeito", "erro", "criar"].includes(p.estado);
+                const aberto = !["pago", "pago_sem_efeito", "erro", "criar", "incerto"].includes(p.estado);
                 return (
                   <tr key={p.id} className="border-b border-linha align-top">
                     <td className="p-2 whitespace-nowrap"><span className="font-mono text-xs">{p.id}</span><br />{quando.format(new Date(p.criado_em))}</td>
@@ -157,6 +163,14 @@ export function PagamentosReferencia({ lang, lista }: { lang: string; lista: Pag
                           <input type="hidden" name="id" value={p.id} />
                           <button type="submit" name="acao" value="admin_verificar" className="min-h-11 cursor-pointer rounded-lg border border-linha-forte px-3">Verificar</button>
                           {p.modo === "teste" && <button type="submit" name="acao" value="admin_simular" className="min-h-11 cursor-pointer rounded-lg border border-linha-forte px-3">Simular pago</button>}
+                        </form>
+                      )}
+                      {p.estado === "pago" && p.fim && new Date(p.fim).getTime() > agora && (
+                        <form action={terminarPlano} className="flex flex-col gap-1">
+                          <input type="hidden" name="lang" value={lang} />
+                          <input type="hidden" name="id" value={p.id} />
+                          <label className="flex items-center gap-2"><input type="checkbox" name="confirmo" value="sim" required className="size-4" /> Acabar já este plano</label>
+                          <button type="submit" className="min-h-11 w-fit cursor-pointer rounded-lg border border-linha-forte px-3">Terminar</button>
                         </form>
                       )}
                     </td>

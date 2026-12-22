@@ -969,7 +969,7 @@
     "plano": {
       "titulo": "My plan",
       "atual": "Current plan",
-      "modoTeste": "Payments in test mode: no card is charged.",
+      "modoTeste": "Card payments in test mode: no card is charged.",
       "pagamentoOk": "If you completed the payment, your plan changes as soon as Stripe confirms it (usually within seconds).",
       "pagamentoCancelado": "Payment cancelled. Nothing was charged.",
       "nomes": {
@@ -994,7 +994,7 @@
       "proTexto": "What Pro adds to the free plan:",
       "proVoz": "your engineer's voice generated on the fly (ElevenLabs), on top of the recorded phrases;",
       "proDebrief": "the debrief as a conversation with your engineer after each session.",
-      "emPreparacao": "Payments are still in the works.",
+      "emPreparacao": "Card payments are still in the works.",
       "precoNoPagamento": "The price, taxes and renewal are shown on the next step, before you pay.",
       "assinar": {
         "mensal": "Subscribe to Pro (monthly)",
@@ -1045,14 +1045,14 @@
         "texto": "You pay for one period at a time and nothing renews by itself. We'll let you know in the bell 5 days before it ends.",
         "renovarTitulo": "Renew",
         "renovarTexto": "The new period starts when the current one ends.",
-        "semRenovacao": "You paid with Multibanco or MB WAY: it doesn't renew by itself. You can renew here in the last 15 days.",
+        "semRenovacao": "You paid with Multibanco or MB WAY: it doesn't renew by itself. You can renew here in the last 15 days. To change plan, wait until this one ends.",
         "multibanco": "Multibanco",
         "mbway": "MB WAY",
         "periodo": "Period",
         "mensal": "1 month: {valor}",
         "anual": "1 year: {valor}",
         "telemovel": "MB WAY mobile number",
-        "telemovelAjuda": "Portuguese numbers only. We don't store it.",
+        "telemovelAjuda": "Portuguese numbers only. We use it for this request only and don't save it to your account.",
         "pagarMultibanco": "Get a reference",
         "pagarMbway": "Pay with MB WAY",
         "pendente": "Payment pending",
@@ -1073,13 +1073,15 @@
           "erro": "Not completed",
           "substituido": "Replaced by another",
           "criar": "Preparing",
-          "pendente": "Pending"
+          "pendente": "Pending",
+          "incerto": "Not confirmed"
         },
         "avisos": {
           "criado": "Payment created. The details are below.",
           "pago": "Payment confirmed. Your plan is now active.",
           "pendente": "We haven't received confirmation of the payment yet. Try again shortly.",
-          "sem_efeito": "We received the payment, but you already had another active plan. We'll sort out the refund."
+          "sem_efeito": "We received the payment, but you already had another active plan. We'll sort out the refund.",
+          "incerto": "We don't know whether the request reached your phone. If it does and you accept it, your plan becomes active by itself. Wait a few minutes before asking for another."
         },
         "erros": {
           "telemovel": "That number won't work: enter a 9-digit Portuguese mobile number.",
@@ -1446,7 +1448,7 @@
         "Your sessions and laps (times, sectors, mini-sectors, track outline, setup and consumption), per-corner measurements and session summaries.",
         "The debrief, radio transcripts, licence and points history, progress, challenges, championships, your review and the beta.",
         "Setups you shared (with the average rating and number of ratings), ratings and copies you made, engineer preferences, linked PCs, notifications and language requests.",
-        "Your subscription and your Stripe customer ID. Invoices can be downloaded from the payment portal, in My plan.",
+        "Your subscription, your Stripe customer ID and your Multibanco and MB WAY payments. Invoices for card payments can be downloaded from the payment portal, in My plan.",
         "Each lap's telemetry files and your clips, as links valid for 15 minutes."
       ],
       "foraTitulo": "What's not included, and why",

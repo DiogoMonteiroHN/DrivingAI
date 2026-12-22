@@ -36,6 +36,9 @@ const ERROS: Record<string, string> = {
   recusou: "O Stripe recusou o pedido e nada mudou. Se a chave for restrita (rk_test_), precisa de permissão para produtos e preços; o motivo está nos registos da função pagamentos.",
   segredo: "O preço atual (nos segredos) não está em euros ou tem um valor fora dos limites: não se substitui por aqui. Se ninguém o paga, tira o segredo STRIPE_PRECO_* e tenta outra vez; se alguém o paga, não o tires (deixava de ser reconhecido).",
   chave: "Essa chave não foi guardada: confirma que a copiaste inteira, sem espaços (só letras, números e hífenes).",
+  abertos: "Há pagamentos por fechar feitos com essa chave. Desliga o fornecedor e espera que fechem (até 4 dias), ou marca a caixa para trocar já.",
+  ronda: "Não foi possível falar com a função dos pagamentos, por isso nada foi ligado. Tenta outra vez.",
+  naoVigor: "Esse pagamento já não é o que está em vigor. Nada mudou.",
   periodos: "Escolhe pelo menos um período.",
   real: "Para o modo real, marca a confirmação.",
   faltam: "Faltam chaves para isto. Guarda-as primeiro.",
@@ -53,6 +56,7 @@ const OK: Record<string, string> = {
   chave: "Chave guardada. O fornecedor ficou desligado até o voltares a ligar.",
   fornecedor: "Fornecedor guardado.",
   aviso: "Aviso de pagamento ativado no ifthenpay.",
+  terminado: "Plano terminado. O dinheiro devolve-se no backoffice do fornecedor.",
   refPago: "Pagamento confirmado: o plano está ativo.",
   refPorPagar: "Verificado: ainda não está pago.",
 };
@@ -199,7 +203,8 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
       )}
 
       <Fornecedores lang={lang} lista={fornecedores}
-        enderecoAviso={urlSupabase ? `${urlSupabase}/functions/v1/pagamentos-referencia/aviso/eupago` : null} />
+        enderecoAviso={urlSupabase ? `${urlSupabase}/functions/v1/pagamentos-referencia/aviso/eupago` : null}
+        trocar={q.erro === "abertos" && typeof q.trocar === "string" ? q.trocar : null} />
 
       <section id="metodos" aria-labelledby="metodos-titulo" className="flex scroll-mt-8 flex-col gap-3">
         <h2 id="metodos-titulo" className="font-titulo text-2xl font-bold">Métodos de pagamento por país</h2>
@@ -247,7 +252,7 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
         </ul>
       </section>
 
-      <PagamentosReferencia lang={lang} lista={(rf.data ?? []) as PagamentoRef[]} />
+      <PagamentosReferencia lang={lang} lista={(rf.data ?? []) as PagamentoRef[]} agora={new Date().getTime()} />
     </div>
   );
 }

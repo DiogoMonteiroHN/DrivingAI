@@ -61,8 +61,8 @@ export function PagarSemCartao({ lang, plano, opcoes, precos, euros, t }: {
 }
 
 /** O pagamento à espera (dados para pagar e "Já paguei") e os anteriores. */
-export function PagamentosFeitos({ lang, lista, nomes, euros, data, dataHora, t }: {
-  lang: string; lista: Pagamento[]; nomes: Record<string, string>; euros: (c: number) => string; data: (v: string) => string; dataHora: (v: string) => string; t: T;
+export function PagamentosFeitos({ lang, lista, nomes, euros, data, dataHora, agora, t }: {
+  lang: string; lista: Pagamento[]; nomes: Record<string, string>; euros: (c: number) => string; data: (v: string) => string; dataHora: (v: string) => string; agora: number; t: T;
 }) {
   const aberto = lista.find((p) => p.estado === "pendente");
   const outros = lista.filter((p) => p !== aberto && p.estado !== "criar");
@@ -98,6 +98,14 @@ export function PagamentosFeitos({ lang, lista, nomes, euros, data, dataHora, t 
             {outros.map((p) => (
               <li key={p.id} className="border-b border-linha pb-2">
                 <p>{nomes[p.plano]} · {periodo(p)} · {p.metodo === "mbway" ? t.mbway : t.multibanco}</p>
+                {/* Ainda pode aparecer pago (a referência antiga continua a poder ser paga). */}
+                {["substituido", "expirado", "incerto"].includes(p.estado) && agora - Date.parse(p.criado_em) < 10 * 86_400_000 && (
+                  <form action={verificarReferencia} className="float-right">
+                    <input type="hidden" name="lang" value={lang} />
+                    <input type="hidden" name="id" value={p.id} />
+                    <button type="submit" className={botao}>{t.verificar}</button>
+                  </form>
+                )}
                 <p className="text-sm text-texto-2">{data(p.criado_em)} · {(estados[p.estado] ?? p.estado).replace("{data}", p.fim ? data(p.fim) : "")}</p>
               </li>
             ))}

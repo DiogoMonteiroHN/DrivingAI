@@ -75,7 +75,12 @@ export async function chaveFornecedor(dados: FormData): Promise<void> {
   if (!fornecedor || !/^[A-Za-z0-9-]{6,60}$/.test(chave)) return voltar(lang, "?erro=chave#fornecedores");
   const { error } = await supabase.rpc("definir_chave_pagamento", {
     p_fornecedor: fornecedor, p_campo: String(dados.get("campo") ?? ""), p_modo: String(dados.get("modo") ?? ""), p_chave: chave,
+    p_forcar: dados.get("forcar") === "sim",
   });
+  if (error?.message?.includes("pedidos abertos")) {
+    const id = `${fornecedor}-${dados.get("campo")}${fornecedor === "eupago" ? `_${dados.get("modo")}` : ""}`;
+    return voltar(lang, `?erro=abertos&trocar=${encodeURIComponent(id)}#fornecedores`);
+  }
   voltar(lang, error ? "?erro=chave#fornecedores" : "?ok=chave#fornecedores");
 }
 
@@ -88,6 +93,11 @@ export async function ligarFornecedor(dados: FormData): Promise<void> {
   const periodos = ["mensal", "anual"].filter((p) => dados.get(`p_${p}`) === "sim");
   if (!fornecedor || periodos.length === 0) return voltar(lang, "?erro=periodos#fornecedores");
   if (ligado && modo === "real" && dados.get("confirmo") !== "sim") return voltar(lang, "?erro=real#fornecedores");
+  // Prepara a ronda (pergunta pelos pagamentos cujo aviso se perdeu); em modo real é obrigatória.
+  if (ligado) {
+    const r = await chamarReferencia({ acao: "admin_ronda" });
+    if (r.status !== 200) return voltar(lang, "?erro=ronda#fornecedores");
+  }
   const { error } = await supabase.rpc("definir_fornecedor_pagamento", {
     p_fornecedor: fornecedor, p_modo: modo, p_ligado: ligado, p_periodos: periodos,
   });
@@ -113,4 +123,14 @@ export async function referenciaAdmin(dados: FormData): Promise<void> {
   if (r.status !== 200) return voltar(lang, `?erro=${r.corpo?.erro === "espera" ? "espera" : "refFalhou"}#referencias`);
   voltar(lang, estado === "pago" ? "?ok=refPago#referencias" : estado === "pago_sem_efeito" ? "?erro=semEfeito#referencias"
     : estado === "espera" ? "?erro=espera#referencias" : estado === "erro_consulta" ? "?erro=refFalhou#referencias" : "?ok=refPorPagar#referencias");
+}
+
+/** Acaba já o plano dado por um pagamento por referência (reembolso, engano ou teste). */
+export async function terminarPlano(dados: FormData): Promise<void> {
+  const lang = lingua(dados);
+  const supabase = await exigirSuperAdmin();
+  const id = String(dados.get("id") ?? "");
+  if (dados.get("confirmo") !== "sim" || !/^LM[0-9A-F]{12}$/.test(id)) return voltar(lang, "?erro=falhou#referencias");
+  const { data, error } = await supabase.rpc("terminar_plano_referencia", { p_id: id });
+  voltar(lang, error ? "?erro=falhou#referencias" : data === "ok" ? "?ok=terminado#referencias" : "?erro=naoVigor#referencias");
 }
