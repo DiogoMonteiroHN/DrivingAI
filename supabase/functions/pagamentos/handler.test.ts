@@ -9,6 +9,7 @@ function falso(o: Partial<Deps> = {}) {
   let cliente: string | null = null;
   const deps: Deps = {
     configurado: true,
+    real: true,
     precos: { pro_mensal: "price_PM", pro_anual: "price_PA", equipa_anual: "price_EA" },
     site: "https://lapsmate.com",
     allow: async () => true,
@@ -37,15 +38,27 @@ function falso(o: Partial<Deps> = {}) {
   return { deps, pedidos };
 }
 
-test("sem sessão: 401; estado diz se está configurado e em modo de teste", async () => {
+test("sem sessão: 401; estado diz se está configurado e em que modo", async () => {
   const f = falso();
   assert.equal((await handle(null, { acao: "estado" }, f.deps)).status, 401);
   assert.deepEqual((await handle(USER, { acao: "estado" }, f.deps)).corpo,
-    { ok: true, configurado: true, modo: "teste",
+    { ok: true, configurado: true, modo: "real",
       planos: { pro_mensal: true, pro_anual: true, equipa_mensal: false, equipa_anual: true, lugar_mensal: false, lugar_anual: false },
       lugares: { incluidos: 3, max: 20 } });
   const g = falso({ configurado: false });
   assert.equal((await handle(USER, { acao: "estado" }, g.deps)).corpo.configurado, false);
+});
+
+test("modo de teste: só um Super Admin com 2FA compra", async () => {
+  const pedido = { acao: "checkout", plano: "pro", periodo: "mensal", lang: "pt" };
+  const f = falso({ real: false, eSuperAdmin: async () => false });
+  assert.equal((await handle(USER, { acao: "estado" }, f.deps)).corpo.configurado, false);
+  assert.deepEqual(await handle(USER, pedido, f.deps), { status: 503, corpo: { ok: false, erro: "em_preparacao" } });
+  assert.deepEqual(f.pedidos, []);
+  const g = falso({ real: false, eSuperAdmin: async () => true });
+  const e = (await handle(USER, { acao: "estado" }, g.deps)).corpo;
+  assert.deepEqual([e.configurado, e.modo], [true, "teste"]);
+  assert.equal((await handle(USER, pedido, g.deps)).status, 200);
 });
 
 test("sem chave ou sem preço: em preparação, nada vai ao Stripe", async () => {

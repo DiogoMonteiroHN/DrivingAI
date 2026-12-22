@@ -1053,7 +1053,7 @@
         "anual": "1 ano: {valor}",
         "telemovel": "Telemóvel do MB WAY",
         "telemovelAjuda": "Só números portugueses. Usamo-lo só para este pedido e não fica guardado na tua conta.",
-        "pagarMultibanco": "Gerar referência",
+        "pagarMultibanco": "Pagar por Multibanco",
         "pagarMbway": "Pagar com MB WAY",
         "pendente": "Pagamento à espera",
         "entidade": "Entidade",
@@ -1088,6 +1088,36 @@
           "fornecedor": "Não foi possível criar o pagamento e nada foi cobrado. Tenta outra vez ou usa outro método.",
           "metodo": "Este método não está disponível para ti neste momento.",
           "preco": "Este plano ainda não tem preço definido."
+        },
+        "direitos": "O valor é final e já inclui o IVA, quando é devido. Tens 14 dias depois de pagar para desistir, sem dizer porquê, e recebes o dinheiro de volta. Ao pagares, aceitas os {termos}.",
+        "resolver": {
+          "botao": "Resolver o contrato aqui (até {data})",
+          "titulo": "Resolver o contrato",
+          "texto": "Tens 14 dias para desistir da compra sem dizer porquê. Devolvemos tudo o que pagaste, no prazo de 14 dias a contar deste pedido, e o plano termina.",
+          "nome": "Nome",
+          "pedido": "Compra",
+          "email": "E-mail para a confirmação",
+          "emailAjuda": "Mandamos para aqui a confirmação do teu pedido. Se for preciso o teu IBAN para devolver o dinheiro, pedimos-to por este e-mail.",
+          "confirmar": "Confirmar a resolução",
+          "voltar": "Voltar sem pedir",
+          "pedida": "Pediste para resolver o contrato a {data}. Devolvemos o dinheiro no prazo de 14 dias a contar dessa data.",
+          "ok": "Recebemos o teu pedido para resolver o contrato. A data e a hora ficam nesta página, e mandamos-te a confirmação por e-mail.",
+          "naoPode": "Esta compra já não se pode resolver por aqui. Se achas que é engano, escreve-nos para {email}.",
+          "erroEmail": "Esse e-mail não parece certo. Confirma-o.",
+          "falhou": "Não foi possível registar o pedido. Tenta outra vez ou escreve-nos para {email}."
+        },
+        "fatura": {
+          "titulo": "Dados para a fatura",
+          "texto": "Emitimos uma fatura por cada pagamento por Multibanco ou MB WAY, com o teu nome e a morada da conta. Se quiseres contribuinte na fatura, indica-o antes de pagares.",
+          "nif": "NIF português",
+          "nifAjuda": "Opcional. Deixa vazio para o tirar.",
+          "nome": "Nome na fatura",
+          "nomeAjuda": "Só se for diferente do teu, por exemplo o de uma empresa.",
+          "guardar": "Guardar dados",
+          "ok": "Dados para a fatura guardados.",
+          "apagado": "Tirámos o contribuinte e o nome da fatura.",
+          "erroNif": "Esse NIF não está certo: confirma os 9 algarismos.",
+          "erroNome": "O nome na fatura tem de ter entre 2 e 160 letras."
         }
       }
     },
@@ -1371,12 +1401,12 @@
       ],
       "ficaTitulo": "O que fica, e porquê",
       "fica": [
-        "As faturas das subscrições e os dados que nelas constam (nome, morada de faturação, número de contribuinte) ficam no Stripe, o nosso prestador de pagamentos, porque a lei nos obriga a guardar as faturas. Os cartões guardados são retirados do Stripe. [PRAZO A CONFIRMAR com o contabilista]",
+        "As faturas e os dados que nelas constam (nome, morada, número de contribuinte), durante 10 anos, no nosso programa de faturação e no Stripe, porque a lei nos obriga a guardá-las. Se ainda faltar emitir uma fatura tua, guardamos esses dados até a emitirmos. Os cartões guardados são retirados do Stripe.",
         "Os relatórios de erro que a app tenha enviado ficam sem ligação à tua conta e apagam-se aos 90 dias.",
         "O som das respostas do engenheiro, que não tem qualquer identificação tua."
       ],
       "subscricaoTitulo": "A tua subscrição",
-      "subscricao": "A subscrição {plano} é cancelada já, sem mais cobranças. O tempo já pago não é reembolsado automaticamente: se achas que tens direito a reembolso, contacta-nos antes de apagar a conta (o contacto está na Política de Privacidade).",
+      "subscricao": "A subscrição {plano} é cancelada já, sem mais cobranças. O tempo já pago não é reembolsado automaticamente: se ainda estiveres nos 14 dias para desistir da compra, pede primeiro a resolução do contrato em O meu plano; se achas que tens direito a reembolso por outro motivo, contacta-nos antes de apagar a conta (o contacto está na Política de Privacidade).",
       "equipasTitulo": "As tuas equipas",
       "equipaPassa": "A equipa «{equipa}» passa a ser de {nome}. Os lugares pagos da equipa dependem do plano Equipa de quem é dono: sem ele, acabam.",
       "equipaApagada": "A equipa «{equipa}» é apagada, porque não tem mais ninguém.",
@@ -1403,7 +1433,7 @@
     },
     "apagada": {
       "titulo": "Conta apagada",
-      "texto": "A tua conta e os teus dados foram apagados. As faturas ficam guardadas no prestador de pagamentos durante o prazo que a lei exige.",
+      "texto": "A tua conta e os teus dados foram apagados. As faturas ficam guardadas durante os 10 anos que a lei exige.",
       "inicio": "Voltar ao início"
     },
     "clips": {
@@ -1495,7 +1525,7 @@
       "pais": "O país não se muda aqui, porque decide se o serviço está disponível para ti e o IVA. Se mudaste de país, escreve-nos.",
       "moradaConfirmada": "Morada confirmada.",
       "moradaPorConfirmar": "Morada por confirmar: não conseguimos confirmá-la quando a guardaste.",
-      "faturacao": "Os dados das faturas (nome, morada de faturação e número de contribuinte) são os que indicaste no pagamento, no Stripe; não mudam aqui.",
+      "faturacao": "No cartão, os dados das faturas (nome, morada de faturação e número de contribuinte) são os que indicaste no pagamento, no Stripe. Por Multibanco ou MB WAY, usamos o teu nome e esta morada; o contribuinte indica-se em O meu plano.",
       "ok": {
         "perfil": "Perfil guardado.",
         "morada": "Morada guardada e confirmada.",
@@ -1612,6 +1642,7 @@
       "recompensa_desafio": "Ficaste em {posicao}.º no desafio semanal: ganhaste {dias} dias de Pro grátis.",
       "plano_pago": "Recebemos o teu pagamento. Tens o {plano} até {data}.",
       "plano_acaba": "O teu {plano} acaba a {data}. Para continuares, renova em O meu plano.",
+      "livre_resolucao": "Um piloto pediu para resolver um contrato: confirma-lhe por e-mail em 24 horas. Vê em Super Admin, Pagamentos.",
       "plano_equipa": "plano Equipa"
     },
     "novo": "Novo"

@@ -1,17 +1,17 @@
 // Função do Supabase (Deno): POST /functions/v1/stripe-webhook, chamada pelo Stripe.
 // Sem JWT (verify_jwt desligado): a autenticação é a assinatura do Stripe.
-// Ambiente (segredos da função, nunca no código): STRIPE_SECRET_KEY (só sk_test_/rk_test_),
-// STRIPE_WEBHOOK_SECRET (whsec_...), STRIPE_PRECO_PRO_MENSAL / _PRO_ANUAL / _EQUIPA_MENSAL /
+// Ambiente (segredos da função, nunca no código): STRIPE_SECRET_KEY (sk_/rk_, de teste ou real),
+// STRIPE_WEBHOOK_SECRET (whsec_..., do webhook do MESMO modo da chave), STRIPE_PRECO_PRO_MENSAL / _PRO_ANUAL / _EQUIPA_MENSAL /
 // _EQUIPA_ANUAL e STRIPE_PRECO_LUGAR_MENSAL / _LUGAR_ANUAL (lugar extra do Equipa, 4.4)
 // (price_...). O Supabase põe SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { chaveTeste, formulario, juntarPrecos, lerPrecos, segredoWebhook } from "../_shared/stripe.ts";
+import { chaveReal, chaveStripe, formulario, juntarPrecos, lerPrecos, segredoWebhook } from "../_shared/stripe.ts";
 import { handle } from "./handler.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL");
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-const CHAVE = chaveTeste(Deno.env.get("STRIPE_SECRET_KEY"));
+const CHAVE = chaveStripe(Deno.env.get("STRIPE_SECRET_KEY"));
 const SEGREDO = segredoWebhook(Deno.env.get("STRIPE_WEBHOOK_SECRET"));
 const PRECOS = lerPrecos((k) => Deno.env.get(k));
 const admin = URL_ && SERVICE ? createClient(URL_, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
@@ -28,7 +28,7 @@ async function stripe(metodo: "GET" | "DELETE", caminho: string): Promise<Respon
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response(null, { status: 405 });
   if (!admin || !CHAVE || !SEGREDO) {
-    console.error("stripe-webhook: faltam segredos (STRIPE_SECRET_KEY de teste, STRIPE_WEBHOOK_SECRET ou service role)");
+    console.error("stripe-webhook: faltam segredos (STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET ou service role)");
     return new Response(JSON.stringify({ ok: false, erro: "em preparação" }), { status: 503 });
   }
   if (Number(req.headers.get("Content-Length") ?? "0") > MAX_CORPO) return new Response(null, { status: 413 });
@@ -36,6 +36,7 @@ Deno.serve(async (req) => {
   if (corpo.length > MAX_CORPO) return new Response(null, { status: 413 });
   const r = await handle(corpo, req.headers.get("Stripe-Signature"), {
     segredo: SEGREDO,
+    real: chaveReal(CHAVE),
     precos: PRECOS,
     // Preços do Super Admin (tabela precos_planos), lidos em cada evento.
     async lerPrecos() {

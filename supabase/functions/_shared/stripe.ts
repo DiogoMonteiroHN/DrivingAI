@@ -22,9 +22,14 @@ export type ConfigStripe = {
 
 const PRECO = /^price_[A-Za-z0-9]{1,250}$/;
 
-/** Só chaves de TESTE por agora (decisão: nada se cobra até o Diogo ligar o modo real). */
-export function chaveTeste(v: string | undefined | null): string | null {
-  return typeof v === "string" && /^(sk|rk)_test_[A-Za-z0-9]{10,250}$/.test(v) ? v : null;
+/** Chave do Stripe, de teste ou real (modo real ligado pelo Diogo a 22/12/2026). */
+export function chaveStripe(v: string | undefined | null): string | null {
+  return typeof v === "string" && /^(sk|rk)_(test|live)_[A-Za-z0-9]{10,250}$/.test(v) ? v : null;
+}
+
+/** true se a chave cobra a sério. */
+export function chaveReal(chave: string | null): boolean {
+  return chave !== null && /^(sk|rk)_live_/.test(chave);
 }
 
 export function segredoWebhook(v: string | undefined | null): string | null {

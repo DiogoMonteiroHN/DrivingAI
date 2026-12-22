@@ -1053,7 +1053,7 @@
         "anual": "1 year: {valor}",
         "telemovel": "MB WAY mobile number",
         "telemovelAjuda": "Portuguese numbers only. We use it for this request only and don't save it to your account.",
-        "pagarMultibanco": "Get a reference",
+        "pagarMultibanco": "Pay by Multibanco",
         "pagarMbway": "Pay with MB WAY",
         "pendente": "Payment pending",
         "entidade": "Entity",
@@ -1088,6 +1088,36 @@
           "fornecedor": "We couldn't create the payment and nothing was charged. Try again or use another method.",
           "metodo": "This method isn't available to you right now.",
           "preco": "This plan doesn't have a price yet."
+        },
+        "direitos": "The price is final and already includes VAT where it's due. You have 14 days after paying to change your mind, without giving a reason, and get your money back. By paying, you accept the {termos}.",
+        "resolver": {
+          "botao": "Withdraw from contract here (until {data})",
+          "titulo": "Withdraw from contract",
+          "texto": "You have 14 days to withdraw from your purchase without giving a reason. We refund everything you paid within 14 days of this request, and the plan ends.",
+          "nome": "Name",
+          "pedido": "Purchase",
+          "email": "Email for the confirmation",
+          "emailAjuda": "We'll send the confirmation of your request here. If we need your IBAN to refund you, we'll ask for it by this email.",
+          "confirmar": "Confirm withdrawal",
+          "voltar": "Go back without withdrawing",
+          "pedida": "You asked to withdraw from the contract on {data}. We refund you within 14 days of that date.",
+          "ok": "We've received your withdrawal request. The date and time are on this page, and we'll send you the confirmation by email.",
+          "naoPode": "You can no longer withdraw from this purchase here. If you think that's a mistake, write to us at {email}.",
+          "erroEmail": "That email doesn't look right. Please check it.",
+          "falhou": "We couldn't record your request. Try again or write to us at {email}."
+        },
+        "fatura": {
+          "titulo": "Invoice details",
+          "texto": "We issue an invoice for each Multibanco or MB WAY payment, with your name and account address. If you want a tax number on it, add it before you pay.",
+          "nif": "Portuguese tax number (NIF)",
+          "nifAjuda": "Optional. Leave it empty to remove it.",
+          "nome": "Name on the invoice",
+          "nomeAjuda": "Only if it's different from yours, for example a company's.",
+          "guardar": "Save details",
+          "ok": "Invoice details saved.",
+          "apagado": "We've removed the tax number and the invoice name.",
+          "erroNif": "That tax number isn't right: check the 9 digits.",
+          "erroNome": "The name on the invoice must have between 2 and 160 letters."
         }
       }
     },
@@ -1371,12 +1401,12 @@
       ],
       "ficaTitulo": "What we keep, and why",
       "fica": [
-        "Subscription invoices and the details on them (name, billing address, tax number) stay with Stripe, our payment provider, because the law requires us to keep invoices. Saved cards are removed from Stripe. [PERIOD TO BE CONFIRMED with the accountant]",
+        "Invoices and the details on them (name, address, tax number), for 10 years, in our invoicing software and with Stripe, because the law requires us to keep them. If an invoice of yours hasn't been issued yet, we keep those details until we issue it. Saved cards are removed from Stripe.",
         "Error reports sent by the app are unlinked from your account and deleted after 90 days.",
         "The audio of the engineer's replies, which carries no identification of you."
       ],
       "subscricaoTitulo": "Your subscription",
-      "subscricao": "Your {plano} subscription is cancelled straight away, with no further charges. Time already paid for is not refunded automatically: if you think you are entitled to a refund, contact us before deleting your account (contact details are in the Privacy Policy).",
+      "subscricao": "Your {plano} subscription is cancelled straight away, with no further charges. Time already paid for is not refunded automatically: if you're still within the 14 days to withdraw from your purchase, ask to withdraw first in My plan; if you think you are entitled to a refund for another reason, contact us before deleting your account (contact details are in the Privacy Policy).",
       "equipasTitulo": "Your teams",
       "equipaPassa": "The team “{equipa}” passes to {nome}. The team's paid seats depend on the owner's Team plan: without it, they end.",
       "equipaApagada": "The team “{equipa}” is deleted, because nobody else is in it.",
@@ -1403,7 +1433,7 @@
     },
     "apagada": {
       "titulo": "Account deleted",
-      "texto": "Your account and your data have been deleted. Invoices are kept with our payment provider for as long as the law requires.",
+      "texto": "Your account and your data have been deleted. Invoices are kept for the 10 years the law requires.",
       "inicio": "Back to the home page"
     },
     "clips": {
@@ -1495,7 +1525,7 @@
       "pais": "Your country can't be changed here, because it decides whether the service is available to you and the VAT. If you've moved country, write to us.",
       "moradaConfirmada": "Address confirmed.",
       "moradaPorConfirmar": "Address not yet confirmed: we couldn't confirm it when you saved it.",
-      "faturacao": "Invoice details (name, billing address and tax number) are the ones you gave when paying, held by Stripe; they don't change here.",
+      "faturacao": "For card payments, invoice details (name, billing address and tax number) are the ones you gave when paying, held by Stripe. For Multibanco or MB WAY we use your name and this address; you can add a tax number in My plan.",
       "ok": {
         "perfil": "Profile saved.",
         "morada": "Address saved and confirmed.",
@@ -1612,6 +1642,7 @@
       "recompensa_desafio": "You finished #{posicao} in the weekly challenge: you earned {dias} days of free Pro.",
       "plano_pago": "We received your payment. You have {plano} until {data}.",
       "plano_acaba": "Your {plano} ends on {data}. To keep it, renew in My plan.",
+      "livre_resolucao": "A driver asked to withdraw from a contract: confirm by email within 24 hours. See Super Admin, Pagamentos.",
       "plano_equipa": "the Team plan"
     },
     "novo": "New"

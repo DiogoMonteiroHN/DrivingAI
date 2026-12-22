@@ -43,7 +43,11 @@ do $$ begin
   assert pg_temp.sqlstate($q$select public.definir_empresa('X', '', '', 'a@..pt', '', '')$q$) = '23514', 'domínio vazio';
   assert pg_temp.sqlstate($q$select public.definir_empresa('X', '', '', 'a@b.xn--p1ai', '', '')$q$) is null, 'punycode';
   perform public.definir_empresa('  LapsMate, Lda. ', '123', 'Rua A, Lisboa', 'Ola@LapsMate.com', '', 'CNIACC');
+  perform public.definir_empresa('LapsMate, Lda.', '123', 'Rua A, Lisboa', 'ola@lapsmate.com', 'privacidade@lapsmate.com', 'CNIACC', ' +351 912 345 678 ');
+  assert pg_temp.sqlstate($q$select public.definir_empresa('X', '', '', '', '', '', 'telefone')$q$) = '23514', 'telefone inválido';
+  -- O site antigo grava sem telefone: o que lá está fica.
   perform public.definir_empresa('LapsMate, Lda.', '123', 'Rua A, Lisboa', 'ola@lapsmate.com', 'privacidade@lapsmate.com', 'CNIACC');
+  assert (select telefone = '+351 912 345 678' from public.empresa), 'telefone mantido';
   assert (select count(*) from public.empresa) = 1, 'uma linha';
 end $$;
 reset role;

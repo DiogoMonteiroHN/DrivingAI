@@ -1053,7 +1053,7 @@
         "anual": "1 ano: {valor}",
         "telemovel": "Celular do MB WAY",
         "telemovelAjuda": "Só números portugueses. Usamos o número só para este pedido e ele não fica salvo na sua conta.",
-        "pagarMultibanco": "Gerar referência",
+        "pagarMultibanco": "Pagar por Multibanco",
         "pagarMbway": "Pagar com MB WAY",
         "pendente": "Pagamento em espera",
         "entidade": "Entidade",
@@ -1088,6 +1088,36 @@
           "fornecedor": "Não foi possível criar o pagamento e nada foi cobrado. Tente de novo ou use outro método.",
           "metodo": "Este método não está disponível para você neste momento.",
           "preco": "Este plano ainda não tem preço definido."
+        },
+        "direitos": "O valor é final e já inclui o IVA (imposto português), quando devido. Você tem 14 dias depois de pagar para desistir, sem dizer o motivo, e recebe o dinheiro de volta. Ao pagar, você aceita os {termos}.",
+        "resolver": {
+          "botao": "Desistir da compra aqui (até {data})",
+          "titulo": "Desistir da compra",
+          "texto": "Você tem 14 dias para desistir da compra sem dizer o motivo. Devolvemos tudo o que você pagou, em até 14 dias a partir deste pedido, e o plano termina.",
+          "nome": "Nome",
+          "pedido": "Compra",
+          "email": "E-mail para a confirmação",
+          "emailAjuda": "Enviamos a confirmação do seu pedido para este e-mail. Se precisarmos dos seus dados bancários para devolver o dinheiro, pedimos por este e-mail.",
+          "confirmar": "Confirmar a desistência",
+          "voltar": "Voltar sem pedir",
+          "pedida": "Você pediu para desistir da compra em {data}. Devolvemos o dinheiro em até 14 dias a partir dessa data.",
+          "ok": "Recebemos o seu pedido de desistência. A data e a hora ficam nesta página, e enviaremos a confirmação por e-mail.",
+          "naoPode": "Já não é possível desistir desta compra por aqui. Se você acha que é um engano, escreva para {email}.",
+          "erroEmail": "Esse e-mail não parece correto. Confira.",
+          "falhou": "Não foi possível registrar o pedido. Tente de novo ou escreva para {email}."
+        },
+        "fatura": {
+          "titulo": "Dados para a fatura",
+          "texto": "Emitimos uma fatura para cada pagamento por Multibanco ou MB WAY, com o seu nome e o endereço da conta. Se você quiser o número de contribuinte na fatura, informe antes de pagar.",
+          "nif": "NIF português",
+          "nifAjuda": "Opcional. Deixe vazio para remover.",
+          "nome": "Nome na fatura",
+          "nomeAjuda": "Só se for diferente do seu, por exemplo o de uma empresa.",
+          "guardar": "Salvar dados",
+          "ok": "Dados para a fatura salvos.",
+          "apagado": "Removemos o contribuinte e o nome da fatura.",
+          "erroNif": "Esse NIF não está certo: confira os 9 dígitos.",
+          "erroNome": "O nome na fatura precisa ter entre 2 e 160 letras."
         }
       }
     },
@@ -1371,12 +1401,12 @@
       ],
       "ficaTitulo": "O que fica, e por quê",
       "fica": [
-        "As faturas das assinaturas e os dados que constam nelas (nome, endereço de cobrança, CPF/CNPJ ou número fiscal) ficam no Stripe, nosso provedor de pagamentos, porque a lei nos obriga a guardar as faturas. Os cartões salvos são removidos do Stripe. [PRAZO A CONFIRMAR com o contador]",
+        "As faturas e os dados que constam nelas (nome, endereço, CPF/CNPJ ou número fiscal), por 10 anos, no nosso programa de faturamento e no Stripe, porque a lei nos obriga a guardá-las. Se ainda faltar emitir uma fatura sua, guardamos esses dados até emiti-la. Os cartões salvos são removidos do Stripe.",
         "Os relatórios de erro que o app tenha enviado ficam sem vínculo com a sua conta e são excluídos após 90 dias.",
         "O áudio das respostas do engenheiro, que não tem nenhuma identificação sua."
       ],
       "subscricaoTitulo": "Sua assinatura",
-      "subscricao": "A assinatura {plano} é cancelada na hora, sem novas cobranças. O tempo já pago não é reembolsado automaticamente: se você acha que tem direito a reembolso, fale com a gente antes de excluir a conta (o contato está na Política de Privacidade).",
+      "subscricao": "A assinatura {plano} é cancelada na hora, sem novas cobranças. O tempo já pago não é reembolsado automaticamente: se você ainda estiver nos 14 dias para desistir da compra, peça primeiro a desistência em Meu plano; se acha que tem direito a reembolso por outro motivo, fale com a gente antes de excluir a conta (o contato está na Política de Privacidade).",
       "equipasTitulo": "Suas equipes",
       "equipaPassa": "A equipe \"{equipa}\" passa a ser de {nome}. As vagas pagas da equipe dependem do plano Equipe de quem é dono: sem ele, acabam.",
       "equipaApagada": "A equipe \"{equipa}\" é excluída, porque não tem mais ninguém.",
@@ -1403,7 +1433,7 @@
     },
     "apagada": {
       "titulo": "Conta excluída",
-      "texto": "Sua conta e seus dados foram excluídos. As faturas ficam guardadas no provedor de pagamentos pelo prazo que a lei exige.",
+      "texto": "Sua conta e seus dados foram excluídos. As faturas ficam guardadas pelos 10 anos que a lei exige.",
       "inicio": "Voltar ao início"
     },
     "clips": {
@@ -1495,7 +1525,7 @@
       "pais": "O país não muda aqui, porque define se o serviço está disponível para você e os impostos. Se você mudou de país, escreva para a gente.",
       "moradaConfirmada": "Endereço confirmado.",
       "moradaPorConfirmar": "Endereço a confirmar: não conseguimos confirmá-lo quando você salvou.",
-      "faturacao": "Os dados das faturas (nome, endereço de cobrança e CPF/CNPJ ou número fiscal) são os que você informou no pagamento, no Stripe; não mudam aqui.",
+      "faturacao": "No cartão, os dados das faturas (nome, endereço de cobrança e CPF/CNPJ ou número fiscal) são os que você informou no pagamento, no Stripe. Por Multibanco ou MB WAY, usamos o seu nome e este endereço; o número de contribuinte é informado em Meu plano.",
       "ok": {
         "perfil": "Perfil salvo.",
         "morada": "Endereço salvo e confirmado.",
@@ -1612,6 +1642,7 @@
       "recompensa_desafio": "Você ficou em {posicao}º no desafio semanal: ganhou {dias} dias de Pro grátis.",
       "plano_pago": "Recebemos seu pagamento. Você tem o {plano} até {data}.",
       "plano_acaba": "Seu {plano} acaba em {data}. Para continuar, renove em Meu plano.",
+      "livre_resolucao": "Um piloto pediu para desistir de uma compra: confirme por e-mail em 24 horas. Veja em Super Admin, Pagamentos.",
       "plano_equipa": "plano Equipe"
     },
     "novo": "Novo"

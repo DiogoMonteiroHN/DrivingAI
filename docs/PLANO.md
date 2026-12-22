@@ -589,7 +589,7 @@ Cada utilizador tem um **código/link próprio** (aparece nos cartões de partil
 
 ## 7D-bis. Pagamentos — primeira versão (passo 4.1, decidido pelo Claude a 20/12/2026 — o Diogo pode mudar)
 - **Stripe Checkout + portal do cliente**, chamados por duas funções do Supabase (`pagamentos` e `stripe-webhook`). As chaves ficam só nos segredos das funções; a Vercel não tem nenhuma.
-- **Só modo de teste:** a chave tem de ser `sk_test_`/`rk_test_`; uma chave real é recusada até se decidir abrir.
+- **Modo da chave:** aceita chave de teste ou real (desde 22/12/2026). Só se aplicam eventos do mesmo modo da chave; com chave de teste só um Super Admin compra.
 - **O plano só muda pelo webhook** (assinatura verificada; a subscrição volta a ler-se ao Stripe em cada evento; o evento e a mudança gravam-se na mesma transação, por isso repetir o evento não muda nada; uma leitura mais antiga não sobrepõe uma mais nova).
 - **Só se vende onde a loja está aberta** (países abertos no Super Admin): o pagamento só abre com a morada num desses países; se a morada de faturação no Stripe for de fora, a subscrição é cancelada de imediato e fica uma anomalia para o reembolso manual.
 - **Casos estranhos não se resolvem sozinhos:** duas subscrições, cliente de outra conta e preço desconhecido ficam em `pagamentos_anomalias`.

@@ -225,7 +225,7 @@ export default async function Inicio({ params }: PageProps<"/[lang]">) {
         <div className="mx-auto max-w-6xl px-5">
           <p>{d.footer.compat}</p>
           <p className="mt-2">{d.footer.disclaimer}</p>
-          <LigacoesLegais lang={lang} />
+          <LigacoesLegais lang={lang} d={d} />
           <p className="mt-2 flex flex-wrap gap-x-4">
             <Link className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-texto-2" href={`/${lang}/classificacoes`}>{d.footer.classificacoes}</Link>
             <Link className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-texto-2" href={`/${lang}/biblioteca`}>{d.footer.biblioteca}</Link>

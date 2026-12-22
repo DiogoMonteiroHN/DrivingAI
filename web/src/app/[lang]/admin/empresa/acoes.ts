@@ -15,7 +15,7 @@ export async function definirEmpresa(_antes: EstadoEmpresa, dados: FormData): Pr
   if (erro) return { erro, valores };
   const { error } = await supabase.rpc("definir_empresa", {
     p_nome: valores.nome, p_nif: valores.nif, p_morada: valores.morada,
-    p_email: valores.email, p_email_privacidade: valores.email_privacidade, p_ral: valores.ral,
+    p_email: valores.email, p_email_privacidade: valores.email_privacidade, p_ral: valores.ral, p_telefone: valores.telefone,
   });
   if (error) return { erro: "guardar", valores };
   // As páginas legais leem de uma cache: renovar já.

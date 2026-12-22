@@ -14,7 +14,7 @@ export type Metricas = {
     ativos_7_dias: number; ativos_30_dias: number; sessoes_total: number; voltas_total: number;
     por_semana: AtividadeSemana[];
   };
-  subscricoes: { por_estado: SubscricaoGrupo[]; a_cancelar_no_fim: number; canceladas: number; modo_teste: boolean };
+  subscricoes: { por_estado: SubscricaoGrupo[]; a_cancelar_no_fim: number; canceladas: number };
   beta: { por_estado: Record<string, number>; passaram: number; convertidos: number };
   receita: null;
   custos_30_dias: {

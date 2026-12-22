@@ -4,6 +4,7 @@ import { Activity, UserCheck, Users } from "lucide-react";
 import { HTML_LANG, hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirSuperAdmin } from "@/lib/admin";
+import { chamarPagamentos } from "@/lib/pagamentos";
 import { alturas, custoTotal, diaCurto, porEstado, taxa, temDados, type Metricas } from "@/lib/admin-metricas";
 import { euros, tamanho } from "@/lib/custos";
 import { Cartao, CartaoResumo, Resumo } from "../../_painel/blocos";
@@ -45,7 +46,9 @@ export default async function MetricasPagina({ params }: PageProps<"/[lang]/admi
   const supabase = await exigirSuperAdmin();
   const d = await getDictionary(lang);
   const t = d.adminMetricas;
-  const { data, error } = await supabase.rpc("admin_metricas");
+  const [{ data, error }, e] = await Promise.all([supabase.rpc("admin_metricas"), chamarPagamentos({ acao: "estado" })]);
+  // O modo é o da chave do Stripe (a base de dados não o sabe).
+  const modoTeste = e.corpo?.configurado === true && e.corpo.modo !== "real";
   const m = (error ? null : data) as Metricas | null;
   const nf = new Intl.NumberFormat(HTML_LANG[lang]);
   const hora = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "short", timeStyle: "short", timeZone: "UTC" });
@@ -124,7 +127,7 @@ export default async function MetricasPagina({ params }: PageProps<"/[lang]/admi
       </Cartao>
 
       <Cartao titulo={t.subscricoes} idTitulo="subscricoes">
-        {m.subscricoes.modo_teste && <p className="rounded-lg border-l-4 border-cobre bg-superficie-2 p-3">{t.modoTeste}</p>}
+        {modoTeste && <p className="rounded-lg border-l-4 border-cobre bg-superficie-2 p-3">{t.modoTeste}</p>}
         {subs.length === 0 ? semDados : (
           <>
             <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="subscricoes">

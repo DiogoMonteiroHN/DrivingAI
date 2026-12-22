@@ -10,5 +10,7 @@ test("limpa e valida os dados da empresa", () => {
   assert.equal(validarEmpresa({ email: "geral@empresa" }).erro, "email");
   assert.equal(validarEmpresa({ email_privacidade: "a@..pt" }).erro, "email_privacidade");
   assert.equal(validarEmpresa({ email: "a@b.xn--p1ai" }).erro, null, "punycode");
+  assert.equal(validarEmpresa({ telefone: " +351 912 345 678 " }).valores.telefone, "+351 912 345 678");
+  assert.equal(validarEmpresa({ telefone: "liga-me" }).erro, "telefone");
   assert.equal(validarEmpresa({ nome: "x".repeat(161) }).erro, "nome");
 });
