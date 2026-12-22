@@ -1039,6 +1039,54 @@
         },
         "dias": "{dias} días de Pro",
         "periodo": "del {inicio} al {fim}"
+      },
+      "referencia": {
+        "titulo": "Pagar sin tarjeta",
+        "texto": "Pagas un período cada vez y nada se renueva solo. Te avisamos en la campana 5 días antes de que termine.",
+        "renovarTitulo": "Renovar",
+        "renovarTexto": "El nuevo período empieza cuando termine el actual.",
+        "semRenovacao": "Pagaste con Multibanco o MB WAY: no se renueva solo. Puedes renovar aquí en los últimos 15 días.",
+        "multibanco": "Multibanco",
+        "mbway": "MB WAY",
+        "periodo": "Período",
+        "mensal": "1 mes: {valor}",
+        "anual": "1 año: {valor}",
+        "telemovel": "Móvil de MB WAY",
+        "telemovelAjuda": "Solo números portugueses. No lo guardamos.",
+        "pagarMultibanco": "Generar referencia",
+        "pagarMbway": "Pagar con MB WAY",
+        "pendente": "Pago en espera",
+        "entidade": "Entidad",
+        "referencia": "Referencia",
+        "valor": "Importe",
+        "paga": "Paga antes del final del {data}.",
+        "aceita": "Abre la app MB WAY y acepta el pago en los próximos minutos.",
+        "verificar": "Ya he pagado",
+        "depois": "El plan cambia en cuanto se confirme el pago. Con Multibanco puede tardar unos minutos.",
+        "teste": "Modo de prueba: solo los Super Admins ven esto.",
+        "historico": "Pagos anteriores",
+        "estados": {
+          "pago": "Pagado, hasta el {data}",
+          "pago_sem_efeito": "Pagado, pero no se aplicó al plan. Gestionaremos el reembolso.",
+          "expirado": "Caducado",
+          "recusado": "Rechazado",
+          "erro": "No se completó",
+          "substituido": "Cambiado por otro",
+          "criar": "Preparando",
+          "pendente": "En espera"
+        },
+        "avisos": {
+          "criado": "Pago creado. Los datos para pagar están abajo.",
+          "pago": "Pago confirmado. Tu plan ya está activo.",
+          "pendente": "Aún no hemos recibido la confirmación del pago. Inténtalo de nuevo dentro de un rato.",
+          "sem_efeito": "Hemos recibido el pago, pero ya tenías otro plan activo. Gestionaremos el reembolso."
+        },
+        "erros": {
+          "telemovel": "Ese número no sirve: escribe un móvil portugués, de 9 cifras.",
+          "fornecedor": "No se ha podido crear el pago y no se ha cobrado nada. Inténtalo de nuevo o usa otro método.",
+          "metodo": "Este método no está disponible para ti en este momento.",
+          "preco": "Este plan aún no tiene precio definido."
+        }
       }
     },
     "duelo": {
@@ -1559,7 +1607,10 @@
       "recompensa": "Has ganado {dias} días de Pro gratis. Míralo en Mi plan.",
       "recompensa_convite": "Un piloto al que invitaste se ha suscrito al Pro: has ganado {dias} días de Pro gratis.",
       "recompensa_campeonato": "Quedaste {posicao}.º en una ronda del campeonato: has ganado {dias} días de Pro gratis.",
-      "recompensa_desafio": "Quedaste {posicao}.º en el desafío semanal: has ganado {dias} días de Pro gratis."
+      "recompensa_desafio": "Quedaste {posicao}.º en el desafío semanal: has ganado {dias} días de Pro gratis.",
+      "plano_pago": "Hemos recibido tu pago. Tienes el {plano} hasta el {data}.",
+      "plano_acaba": "Tu {plano} termina el {data}. Para continuar, renueva en Mi plan.",
+      "plano_equipa": "plan Equipo"
     },
     "novo": "Nuevo"
   },
@@ -1934,7 +1985,8 @@
       "utilizadores": "Usuarios",
       "recompensas": "Recompensas y premios",
       "precos": "Precios de los planes",
-      "metodos_pagamento": "Métodos de pago"
+      "metodos_pagamento": "Métodos de pago",
+      "fornecedores_pagamento": "Proveedores de pago"
     },
     "acoes": {
       "criar": "Creó",

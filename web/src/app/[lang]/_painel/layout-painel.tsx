@@ -20,6 +20,7 @@ export async function LayoutPainel({ lang: l, children }: { lang: string; childr
   const t = d.painel;
   const planos = t.planos as Record<string, string>;
   const quando = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "medium", timeStyle: "short", timeZone: FUSO[lang] });
+  const dia = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: FUSO[lang] });
   const niveis = d.conta.licenca.niveis as Record<string, string>;
   const avisos = (pessoa?.novidades.avisos ?? []).map((a) => {
     const modulo = MODULOS.find((m) => m.id === a.modulo);
@@ -27,7 +28,7 @@ export async function LayoutPainel({ lang: l, children }: { lang: string; childr
     const data = new Date(a.criadoEm);
     return {
       id: a.id,
-      texto: textoAviso(a, t.avisosTipos as Record<TipoAviso, string>, niveis),
+      texto: textoAviso(a, t.avisosTipos as Record<TipoAviso, string>, niveis, (iso) => dia.format(new Date(iso))),
       href: entrada ? `/${lang}${entrada}` : null,
       quando: Number.isNaN(data.getTime()) ? "" : quando.format(data),
       lido: a.lido,

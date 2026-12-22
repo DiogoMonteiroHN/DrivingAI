@@ -3,7 +3,7 @@
 // e valida a resposta: o que não encaixa é ignorado (nunca rebenta a página).
 import type { IdModulo } from "./modulos.ts";
 
-export type TipoAviso = "licenca_nivel" | "pc_ligado" | "equipa_entrou" | "beta_decisao" | "recompensa";
+export type TipoAviso = "licenca_nivel" | "pc_ligado" | "equipa_entrou" | "beta_decisao" | "recompensa" | "plano_pago" | "plano_acaba";
 export type Aviso = {
   id: number;
   tipo: TipoAviso;
@@ -15,7 +15,7 @@ export type Aviso = {
 export type Novidades = { modulos: Partial<Record<IdModulo, number>>; porLer: number; avisos: Aviso[] };
 
 const MODULOS: readonly IdModulo[] = ["sessoes", "licenca", "equipa", "plano", "pcs", "admin"];
-const TIPOS: readonly TipoAviso[] = ["licenca_nivel", "pc_ligado", "equipa_entrou", "beta_decisao", "recompensa"];
+const TIPOS: readonly TipoAviso[] = ["licenca_nivel", "pc_ligado", "equipa_entrou", "beta_decisao", "recompensa", "plano_pago", "plano_acaba"];
 
 const contagem = (v: unknown) =>
   typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
@@ -52,8 +52,9 @@ export function lerNovidades(raw: unknown): Novidades {
 /** Texto de um aviso na língua do site, a partir dos modelos do dicionário. */
 export function textoAviso(
   a: Aviso,
-  modelos: Record<TipoAviso, string>,
+  modelos: Record<TipoAviso, string> & { plano_equipa?: string },
   niveis: Record<string, string>,
+  data: (iso: string) => string = (iso) => iso.slice(0, 10),
 ): string {
   const texto = (v: unknown) => (typeof v === "string" ? v : "");
   if (a.tipo === "licenca_nivel") {
@@ -76,6 +77,11 @@ export function textoAviso(
     const modelo = (["convite", "campeonato", "desafio"].includes(t) && (t === "convite" || pos) ? m[`recompensa_${t}`] : undefined)
       ?? modelos.recompensa;
     return modelo.replace("{dias}", () => dias).replace("{posicao}", () => pos);
+  }
+  if (a.tipo === "plano_pago" || a.tipo === "plano_acaba") {
+    const ate = texto(a.dados.ate);
+    return modelos[a.tipo].replace("{plano}", () => (a.dados.plano === "equipa" ? modelos.plano_equipa ?? "Equipa" : "Pro"))
+      .replace("{data}", () => (Number.isNaN(Date.parse(ate)) ? "" : data(ate)));
   }
   return modelos.pc_ligado;
 }

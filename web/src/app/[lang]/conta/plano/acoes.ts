@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { exigirConta } from "@/lib/conta";
-import { chamarPagamentos, erroPagamento } from "@/lib/pagamentos";
+import { chamarPagamentos, chamarReferencia, erroPagamento } from "@/lib/pagamentos";
 
 /** Abre o pagamento no Stripe (Pro ou Equipa, mensal ou anual). O plano só muda pelo webhook. */
 export async function abrirPagamento(dados: FormData): Promise<void> {
@@ -30,4 +30,32 @@ export async function abrirPortal(dados: FormData): Promise<void> {
   if (r.status === 200 && url && /^https:\/\/billing\.stripe\.com\//.test(url)) redirect(url);
   const e = erroPagamento(r);
   redirect(`${aqui}?erro=${e === "falhou" ? "falhouPortal" : e}`);
+}
+
+/** Pede uma referência Multibanco ou um pagamento MB WAY. O valor é sempre o do servidor. */
+export async function criarReferencia(dados: FormData): Promise<void> {
+  const l = String(dados.get("lang") ?? "");
+  const lang = hasLocale(l) ? l : "pt";
+  const aqui = `/${lang}/conta/plano`;
+  await exigirConta(lang, aqui);
+  const r = await chamarReferencia({
+    acao: "criar",
+    plano: dados.get("plano") === "equipa" ? "equipa" : "pro",
+    periodo: dados.get("periodo") === "anual" ? "anual" : "mensal",
+    metodo: dados.get("metodo") === "mbway" ? "mbway" : "multibanco",
+    telemovel: String(dados.get("telemovel") ?? "").slice(0, 30),
+  });
+  redirect(r.status === 200 ? `${aqui}?referencia=criado` : `${aqui}?erro=${erroPagamento(r)}`);
+}
+
+/** "Já paguei": o servidor pergunta ao fornecedor se está pago. */
+export async function verificarReferencia(dados: FormData): Promise<void> {
+  const l = String(dados.get("lang") ?? "");
+  const lang = hasLocale(l) ? l : "pt";
+  const aqui = `/${lang}/conta/plano`;
+  await exigirConta(lang, aqui);
+  const r = await chamarReferencia({ acao: "verificar", id: String(dados.get("id") ?? "") });
+  if (r.status !== 200) redirect(`${aqui}?erro=${erroPagamento(r)}`);
+  const e = r.corpo?.estado;
+  redirect(`${aqui}?referencia=${e === "pago" ? "pago" : e === "pago_sem_efeito" ? "sem_efeito" : e === "expirado" || e === "recusado" ? e : "pendente"}`);
 }

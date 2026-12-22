@@ -4,7 +4,11 @@ import { supabaseServidor } from "./supabase";
 
 export type RespostaPagamentos = { status: number; corpo: Record<string, unknown> | null };
 
-export async function chamarPagamentos(corpo: Record<string, unknown>): Promise<RespostaPagamentos> {
+/** Multibanco e MB WAY (função `pagamentos-referencia`; as chaves estão no Vault). */
+export const chamarReferencia = (corpo: Record<string, unknown>) => chamar("pagamentos-referencia", corpo);
+export const chamarPagamentos = (corpo: Record<string, unknown>) => chamar("pagamentos", corpo);
+
+async function chamar(funcao: "pagamentos" | "pagamentos-referencia", corpo: Record<string, unknown>): Promise<RespostaPagamentos> {
   const url = process.env.SUPABASE_URL;
   const anon = process.env.SUPABASE_ANON_KEY;
   const supabase = await supabaseServidor();
@@ -13,7 +17,7 @@ export async function chamarPagamentos(corpo: Record<string, unknown>): Promise<
   const token = data.session?.access_token;
   if (!token) return { status: 401, corpo: null };
   try {
-    const r = await fetch(`${url}/functions/v1/pagamentos`, {
+    const r = await fetch(`${url}/functions/v1/${funcao}`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, apikey: anon, "Content-Type": "application/json" },
       body: JSON.stringify(corpo),
@@ -29,7 +33,8 @@ export async function chamarPagamentos(corpo: Record<string, unknown>): Promise<
 /** Erro da função → chave de mensagem na página. */
 export function erroPagamento(r: RespostaPagamentos): string {
   const e = typeof r.corpo?.erro === "string" ? r.corpo.erro : "";
-  if (["em_preparacao", "ja_tem", "lugar_equipa", "pais", "sem_cliente", "muitas", "perfil"].includes(e)) return e;
+  if (["em_preparacao", "ja_tem", "lugar_equipa", "pais", "sem_cliente", "muitas", "perfil", "telemovel", "fornecedor", "metodo", "preco"].includes(e)) return e;
+  if (e === "sem_perfil") return "perfil";
   if (r.status === 401) return "sessao";
   return "falhou";
 }

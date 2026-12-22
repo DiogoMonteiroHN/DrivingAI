@@ -13,6 +13,9 @@ const modelos = {
   recompensa_convite: "Convite: {dias} dias.",
   recompensa_campeonato: "{posicao}.º no campeonato: {dias} dias.",
   recompensa_desafio: "{posicao}.º no desafio: {dias} dias.",
+  plano_pago: "Tens o {plano} até {data}.",
+  plano_acaba: "O teu {plano} acaba a {data}.",
+  plano_equipa: "plano Equipa",
 };
 
 test("lê a resposta de minhas_novidades()", () => {
@@ -68,4 +71,11 @@ test("recompensas: um texto por tipo, com os dias e o lugar", () => {
   assert.deepEqual(av.map((a) => textoAviso(a, m, {})), [
     "Convite: 30 dias.", "2.º no campeonato: 14 dias.", "1.º no desafio: 7 dias.", "Ganhaste 7 dias.", "Ganhaste  dias.",
   ]);
+});
+
+test("plano pago por referência e plano a acabar", () => {
+  const aviso = (tipo: string, dados: unknown) => lerNovidades({ avisos: [{ id: 1, tipo, modulo: "plano", dados, criado_em: "2026-12-22T10:00:00Z", lido: false }] }).avisos[0];
+  assert.equal(textoAviso(aviso("plano_pago", { plano: "pro", ate: "2027-01-22T10:00:00+00:00" }), modelos, {}), "Tens o Pro até 2027-01-22.");
+  assert.equal(textoAviso(aviso("plano_acaba", { plano: "equipa", ate: "2027-01-22T10:00:00Z" }), modelos, {}, () => "22 de janeiro"), "O teu plano Equipa acaba a 22 de janeiro.");
+  assert.equal(textoAviso(aviso("plano_acaba", { plano: "pro" }), modelos, {}), "O teu Pro acaba a .");
 });

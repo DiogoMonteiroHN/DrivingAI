@@ -1039,6 +1039,54 @@
         },
         "dias": "{dias} days of Pro",
         "periodo": "from {inicio} to {fim}"
+      },
+      "referencia": {
+        "titulo": "Pay without a card",
+        "texto": "You pay for one period at a time and nothing renews by itself. We'll let you know in the bell 5 days before it ends.",
+        "renovarTitulo": "Renew",
+        "renovarTexto": "The new period starts when the current one ends.",
+        "semRenovacao": "You paid with Multibanco or MB WAY: it doesn't renew by itself. You can renew here in the last 15 days.",
+        "multibanco": "Multibanco",
+        "mbway": "MB WAY",
+        "periodo": "Period",
+        "mensal": "1 month: {valor}",
+        "anual": "1 year: {valor}",
+        "telemovel": "MB WAY mobile number",
+        "telemovelAjuda": "Portuguese numbers only. We don't store it.",
+        "pagarMultibanco": "Get a reference",
+        "pagarMbway": "Pay with MB WAY",
+        "pendente": "Payment pending",
+        "entidade": "Entity",
+        "referencia": "Reference",
+        "valor": "Amount",
+        "paga": "Pay by {data}.",
+        "aceita": "Open the MB WAY app and accept the payment in the next few minutes.",
+        "verificar": "I've paid",
+        "depois": "Your plan changes as soon as the payment is confirmed. Multibanco can take a few minutes.",
+        "teste": "Test mode: only Super Admins see this.",
+        "historico": "Previous payments",
+        "estados": {
+          "pago": "Paid, until {data}",
+          "pago_sem_efeito": "Paid, but not applied to your plan. We'll sort out the refund.",
+          "expirado": "Expired",
+          "recusado": "Declined",
+          "erro": "Not completed",
+          "substituido": "Replaced by another",
+          "criar": "Preparing",
+          "pendente": "Pending"
+        },
+        "avisos": {
+          "criado": "Payment created. The details are below.",
+          "pago": "Payment confirmed. Your plan is now active.",
+          "pendente": "We haven't received confirmation of the payment yet. Try again shortly.",
+          "sem_efeito": "We received the payment, but you already had another active plan. We'll sort out the refund."
+        },
+        "erros": {
+          "telemovel": "That number won't work: enter a 9-digit Portuguese mobile number.",
+          "fornecedor": "We couldn't create the payment and nothing was charged. Try again or use another method.",
+          "metodo": "This method isn't available to you right now.",
+          "preco": "This plan doesn't have a price yet."
+        }
       }
     },
     "duelo": {
@@ -1559,7 +1607,10 @@
       "recompensa": "You earned {dias} days of free Pro. See My plan.",
       "recompensa_convite": "A driver you invited subscribed to Pro: you earned {dias} days of free Pro.",
       "recompensa_campeonato": "You finished #{posicao} in a championship round: you earned {dias} days of free Pro.",
-      "recompensa_desafio": "You finished #{posicao} in the weekly challenge: you earned {dias} days of free Pro."
+      "recompensa_desafio": "You finished #{posicao} in the weekly challenge: you earned {dias} days of free Pro.",
+      "plano_pago": "We received your payment. You have {plano} until {data}.",
+      "plano_acaba": "Your {plano} ends on {data}. To keep it, renew in My plan.",
+      "plano_equipa": "the Team plan"
     },
     "novo": "New"
   },
@@ -1934,7 +1985,8 @@
       "utilizadores": "Users",
       "recompensas": "Rewards and prizes",
       "precos": "Plan prices",
-      "metodos_pagamento": "Payment methods"
+      "metodos_pagamento": "Payment methods",
+      "fornecedores_pagamento": "Payment providers"
     },
     "acoes": {
       "criar": "Created",
