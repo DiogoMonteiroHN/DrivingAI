@@ -121,8 +121,9 @@ PISTAS: dict[int, dict] = {
     # 32: as duas vias de pista da relação "Lusail Grand Prix Circuit" (21297662), sem o pit lane, a
     # entrada das boxes e o "MotoGP Long Lap Penalty", 21/12.
     32: {"nome": "Losail", "procurar": "Lusail", "osm": {"tipo": "way", "ids": [152483595, 1553605580]}, "oficial_m": 5419, "fonte": F1 + "2026/qatar"},
-    # 42: as 22 vias de pista da relação "MadRing" (18813472, route=raceway, versão 8 de 16/09/2026),
-    # sem o "Madring pit lane" (1552567031). Algumas vias ainda têm a etiqueta `construction=raceway`
+    # 42: as 22 vias da relação "MadRing" (18813472, route=raceway, versão 8 de 16/09/2026),
+    # sem o "Madring pit lane" (1552567031): 7 são highway=raceway, as outras ruas e vias de serviço
+    # do circuito de rua. Algumas vias ainda têm a etiqueta `construction=raceway`
     # no OSM, mas o traçado fecha e bate com o oficial. 21/12.
     42: {"nome": "Madrid", "procurar": "Madring", "osm": {"tipo": "way", "ids": [1366550168, 23289136, 1378267450, 335668169, 1378267451, 1378267452, 34049751, 1366550166, 87096580, 1366550177, 827423914, 1366550176, 1552313288, 1366550173, 140749280, 517956353, 517956351, 140749278, 517956352, 518393514, 1366550171, 1366550169]}, "oficial_m": 5414, "fonte": F1 + "2026/spain"},
 }
