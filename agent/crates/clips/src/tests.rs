@@ -732,3 +732,24 @@ fn momentos_sem_clip_nao_gastam_o_teto_e_o_recorde_e_da_sessao_toda() {
         vec![TipoMomento::VoltaRecorde]
     );
 }
+
+/// Num PC partilhado, o clip só é de quem tinha a conta ligada quando foi gravado.
+#[test]
+fn clip_so_e_do_piloto_que_o_gravou() {
+    use crate::pasta::{e_do_piloto, marcar_dono};
+    const ANA: &str = "0b7c6a1e-1d2f-4c3b-9a8e-112233445566";
+    const RUI: &str = "a1b2c3d4-0000-4000-8000-abcdefabcdef";
+    let d = pasta_temp("dono");
+    let t = 1_797_861_909;
+    let da_ana = guardar(&d, &[1; 100], t, TipoMomento::VoltaRecorde, 1000).unwrap();
+    marcar_dono(&da_ana, ANA).unwrap();
+    guardar(&d, &[2; 100], t + 60, TipoMomento::VoltaRecorde, 1000).unwrap();
+    let nomes: Vec<String> = listar(&d).into_iter().map(|(n, _)| n).collect();
+    assert_eq!(nomes.len(), 2, "o ficheiro do dono não conta como clip");
+    let de = |p: &str| nomes.iter().filter(|n| e_do_piloto(&d, n, p)).count();
+    assert_eq!((de(ANA), de(RUI)), (1, 0), "sem dono não é de ninguém");
+    assert!(marcar_dono(&da_ana, "../x").is_err());
+    apagar(&d, &nomes[0]).unwrap();
+    assert!(!d.join(format!("{}.dono", nomes[0])).exists());
+    let _ = std::fs::remove_dir_all(&d);
+}

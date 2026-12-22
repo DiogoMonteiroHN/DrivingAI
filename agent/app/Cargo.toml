@@ -49,7 +49,8 @@ drivingai-stt = { path = "../crates/stt" }
 drivingai-update = { path = "../crates/update" }
 drivingai-wheel = { path = "../crates/wheel" }
 # 2.12 ou mais recente: `requireSignedVersion` (versões mais antigas ignoram-no em silêncio).
-tauri-plugin-updater = "2.12"
+# Sem a feature "zip": o instalador é um .exe, e o crate zip 4 tem falhas conhecidas.
+tauri-plugin-updater = { version = "2.12", default-features = false, features = ["rustls-tls", "system-proxy"] }
 
 [profile.release]
 codegen-units = 1

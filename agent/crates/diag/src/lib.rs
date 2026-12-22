@@ -506,7 +506,8 @@ fn home_dir_at(lower: &[char], i: usize) -> Option<usize> {
 }
 
 /// Fim do nome que começa em `start`: o separador seguinte, ou uma pontuação de fim. Se
-/// não houver separador perto (só palavras soltas), o nome é só a primeira palavra.
+/// não houver separador (só palavras soltas), o nome é só a primeira palavra; com separador, é
+/// tudo até ele, tenha as palavras que tiver (antes apagar a mais do que deixar parte do nome).
 fn name_end(chars: &[char], start: usize) -> usize {
     let mut k = start;
     while k < chars.len() && !is_sep(chars[k]) && !is_stop(chars[k]) {
@@ -515,7 +516,7 @@ fn name_end(chars: &[char], start: usize) -> usize {
     let candidate = &chars[start..k];
     let words = candidate.iter().filter(|c| c.is_whitespace()).count() + 1;
     let ends_in_path = k < chars.len() && is_sep(chars[k]);
-    if words > 1 && (!ends_in_path || words > 3) {
+    if words > 1 && !ends_in_path {
         // "C:\Users\Diogo e voz em D:\…" → só "Diogo".
         start
             + candidate
