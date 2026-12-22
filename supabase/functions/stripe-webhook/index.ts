@@ -6,7 +6,7 @@
 // (price_...). O Supabase põe SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { chaveTeste, formulario, lerPrecos, segredoWebhook } from "../_shared/stripe.ts";
+import { chaveTeste, formulario, juntarPrecos, lerPrecos, segredoWebhook } from "../_shared/stripe.ts";
 import { handle } from "./handler.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL");
@@ -37,6 +37,12 @@ Deno.serve(async (req) => {
   const r = await handle(corpo, req.headers.get("Stripe-Signature"), {
     segredo: SEGREDO,
     precos: PRECOS,
+    // Preços do Super Admin (tabela precos_planos), lidos em cada evento.
+    async lerPrecos() {
+      const { data, error } = await admin.rpc("precos_stripe");
+      if (error) throw new Error(error.code ?? "rpc");
+      return juntarPrecos(PRECOS, data);
+    },
     agora: () => Date.now(),
     async buscarSubscricao(id) {
       const res = await stripe("GET", `/v1/subscriptions/${encodeURIComponent(id)}?${formulario({ "expand[]": "default_payment_method" })}`);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  assinar, assinaturaValida, chaveTeste, estadoDoStripe, formulario, lerPrecos, lerSubscricao, planoDoPreco, planoDosItens,
+  assinar, assinaturaValida, chaveTeste, estadoDoStripe, formulario, juntarPrecos, lerPrecos, lerSubscricao, planoDoPreco, planoDosItens,
   segredoWebhook, urlStripe, localeCheckout,
 } from "./stripe.ts";
 
@@ -138,4 +138,39 @@ test("língua do Checkout: as 4 de sempre como antes, as outras pela língua, de
   assert.equal(localeCheckout("xx-YY"), "auto");
   assert.equal(localeCheckout("pt"), "auto");
   assert.equal(localeCheckout("constructor"), "auto");
+});
+
+test("juntarPrecos: o preço ativo do Super Admin substitui o segredo; antigos continuam reconhecidos", () => {
+  const env = { pro_mensal: "price_ENV_PM", pro_anual: "price_ENV_PA", lugar_mensal: "price_LM" };
+  const { precos, antigos } = juntarPrecos(env, [
+    { plano: "pro", periodo: "mensal", stripe_preco: "price_NOVO", ativo: true },
+    { plano: "pro", periodo: "mensal", stripe_preco: "price_VELHO", ativo: false },
+    { plano: "equipa", periodo: "anual", stripe_preco: null, ativo: true },
+    { plano: "lugar", periodo: "mensal", stripe_preco: "price_X", ativo: true }, // não é plano: ignorado
+    { plano: "pro", periodo: "anual", stripe_preco: "não é código", ativo: false }, // inválido: ignorado
+  ]);
+  // Equipa anual com linha ativa sem código do Stripe: não se vende.
+  assert.equal(precos.equipa_anual, undefined);
+  assert.deepEqual(precos, { pro_mensal: "price_NOVO", pro_anual: "price_ENV_PA", lugar_mensal: "price_LM" });
+  assert.deepEqual(antigos, { price_ENV_PM: "pro_mensal", price_VELHO: "pro_mensal" });
+  // Quem paga um preço antigo continua com o seu plano.
+  assert.deepEqual(planoDoPreco("price_VELHO", precos, antigos), { plano: "pro", periodo: "mensal" });
+  assert.deepEqual(planoDoPreco("price_ENV_PM", precos, antigos), { plano: "pro", periodo: "mensal" });
+  assert.deepEqual(planoDosItens([{ id: "si_1", preco: "price_VELHO", quantidade: 1 }], precos, antigos),
+    { plano: "pro", periodo: "mensal", lugares: null });
+});
+
+test("juntarPrecos: sem linhas fica tudo como nos segredos; um código em dois planos não se usa", () => {
+  const env = { pro_mensal: "price_A", equipa_mensal: "price_B" };
+  assert.deepEqual(juntarPrecos(env, null), { precos: env, antigos: {} });
+  assert.deepEqual(juntarPrecos(env, []), { precos: env, antigos: {} });
+  const { precos, antigos } = juntarPrecos(env, [{ plano: "pro", periodo: "anual", stripe_preco: "price_B", ativo: true }]);
+  assert.deepEqual(precos, { pro_mensal: "price_A" });
+  assert.deepEqual(antigos, {});
+  // O mesmo código ativo e também antigo noutro plano: não se usa.
+  const x = juntarPrecos({}, [
+    { plano: "pro", periodo: "mensal", stripe_preco: "price_C", ativo: true },
+    { plano: "equipa", periodo: "mensal", stripe_preco: "price_C", ativo: false },
+  ]);
+  assert.deepEqual(x, { precos: {}, antigos: {} });
 });

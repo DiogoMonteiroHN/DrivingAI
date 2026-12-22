@@ -4,13 +4,16 @@
 // Respostas: 400 assinatura/forma inválida; 500 falha nossa ou do Stripe; 200 tratado ou
 // ignorado. O Stripe volta a tentar tudo o que não é 2xx (o 400 também, até desistir).
 
-import { assinaturaValida, estadoDoStripe, lerSubscricao, planoDosItens, type Precos } from "../_shared/stripe.ts";
+import { type Antigos, assinaturaValida, estadoDoStripe, lerSubscricao, planoDosItens, type Precos } from "../_shared/stripe.ts";
 
 export type Resultado = "aplicado" | "repetido" | "antigo" | "anomalia";
 
 export interface Deps {
   segredo: string;
   precos: Precos;
+  /** Preços do Super Admin juntos com os segredos (ver juntarPrecos). Lança se a base de
+   *  dados não responder: o evento falha e o Stripe volta a tentar. Sem isto, só `precos`. */
+  lerPrecos?(): Promise<{ precos: Precos; antigos: Antigos }>;
   agora: () => number;
   /** A subscrição tal como está agora no Stripe (null se não existe). Lança se falhar. */
   buscarSubscricao(id: string): Promise<unknown | null>;
@@ -128,7 +131,8 @@ export async function handle(corpo: string, assinatura: string | null, deps: Dep
       return ok("ignorado");
     }
     // Plano pelos itens: o do plano (quantidade 1) e, no Equipa, os lugares extra (4.4).
-    const pp = planoDosItens(s.itens, deps.precos);
+    const conhecidos = deps.lerPrecos ? await deps.lerPrecos() : { precos: deps.precos, antigos: {} };
+    const pp = planoDosItens(s.itens, conhecidos.precos, conhecidos.antigos);
     const desce = estado === "cancelada" || estado === "pagamento_falhou";
     if (!pp) {
       // A anomalia regista-se sempre (o índice da base de dados não a repete).
