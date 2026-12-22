@@ -969,7 +969,7 @@
     "plano": {
       "titulo": "Mi plan",
       "atual": "Plan actual",
-      "modoTeste": "Pagos en modo de prueba: no se cobra ninguna tarjeta.",
+      "modoTeste": "Pagos con tarjeta en modo de prueba: no se cobra ninguna tarjeta.",
       "pagamentoOk": "Si has completado el pago, el plan cambia en cuanto Stripe lo confirme (normalmente en segundos).",
       "pagamentoCancelado": "Pago cancelado. No se ha cobrado nada.",
       "nomes": {
@@ -994,7 +994,7 @@
       "proTexto": "Lo que el Pro añade al plan gratis:",
       "proVoz": "la voz del ingeniero generada al momento (ElevenLabs), además de las frases grabadas;",
       "proDebrief": "el debrief conversando con el ingeniero después de cada sesión.",
-      "emPreparacao": "Los pagos todavía están en preparación.",
+      "emPreparacao": "Los pagos con tarjeta todavía están en preparación.",
       "precoNoPagamento": "El precio, los impuestos y la renovación aparecen en el paso siguiente, antes de pagar.",
       "assinar": {
         "mensal": "Suscribirse al Pro (mensual)",
@@ -1039,6 +1039,56 @@
         },
         "dias": "{dias} días de Pro",
         "periodo": "del {inicio} al {fim}"
+      },
+      "referencia": {
+        "titulo": "Pagar sin tarjeta",
+        "texto": "Pagas un período cada vez y nada se renueva solo. Te avisamos en la campana 5 días antes de que termine.",
+        "renovarTitulo": "Renovar",
+        "renovarTexto": "El nuevo período empieza cuando termine el actual.",
+        "semRenovacao": "Pagaste con Multibanco o MB WAY: no se renueva solo. Puedes renovar aquí en los últimos 15 días. Para cambiar de plan, espera a que termine este.",
+        "multibanco": "Multibanco",
+        "mbway": "MB WAY",
+        "periodo": "Período",
+        "mensal": "1 mes: {valor}",
+        "anual": "1 año: {valor}",
+        "telemovel": "Móvil de MB WAY",
+        "telemovelAjuda": "Solo números portugueses. Lo usamos solo para este pago y no se guarda en tu cuenta.",
+        "pagarMultibanco": "Generar referencia",
+        "pagarMbway": "Pagar con MB WAY",
+        "pendente": "Pago en espera",
+        "entidade": "Entidad",
+        "referencia": "Referencia",
+        "valor": "Importe",
+        "paga": "Paga antes del final del {data}.",
+        "aceita": "Abre la app MB WAY y acepta el pago en los próximos minutos.",
+        "verificar": "Ya he pagado",
+        "depois": "El plan cambia en cuanto se confirme el pago. Con Multibanco puede tardar unos minutos.",
+        "teste": "Modo de prueba: solo los Super Admins ven esto.",
+        "historico": "Pagos anteriores",
+        "estados": {
+          "pago": "Pagado, hasta el {data}",
+          "pago_sem_efeito": "Pagado, pero no se aplicó al plan. Gestionaremos el reembolso.",
+          "expirado": "Caducado",
+          "recusado": "Rechazado",
+          "erro": "No se completó",
+          "substituido": "Cambiado por otro",
+          "criar": "Preparando",
+          "pendente": "En espera",
+          "incerto": "Sin confirmación"
+        },
+        "avisos": {
+          "criado": "Pago creado. Los datos para pagar están abajo.",
+          "pago": "Pago confirmado. Tu plan ya está activo.",
+          "pendente": "Aún no hemos recibido la confirmación del pago. Inténtalo de nuevo dentro de un rato.",
+          "sem_efeito": "Hemos recibido el pago, pero ya tenías otro plan activo. Gestionaremos el reembolso.",
+          "incerto": "No sabemos si la solicitud llegó a tu móvil. Si llega y la aceptas, el plan se activa solo. Espera unos minutos antes de pedir otra."
+        },
+        "erros": {
+          "telemovel": "Ese número no sirve: escribe un móvil portugués, de 9 cifras.",
+          "fornecedor": "No se ha podido crear el pago y no se ha cobrado nada. Inténtalo de nuevo o usa otro método.",
+          "metodo": "Este método no está disponible para ti en este momento.",
+          "preco": "Este plan aún no tiene precio definido."
+        }
       }
     },
     "duelo": {
@@ -1398,7 +1448,7 @@
         "Las sesiones y las vueltas (tiempos, sectores, microsectores, trazada, reglaje y consumo), las medidas por curva y los resúmenes de las sesiones.",
         "El debrief, las transcripciones de la radio, la licencia y el historial de puntos, el progreso, los desafíos, los campeonatos, la valoración y la beta.",
         "Los reglajes que compartiste (con la media y el número de valoraciones), las valoraciones y copias que hiciste, las preferencias del ingeniero, los PC vinculados, los avisos y las peticiones de idioma.",
-        "La suscripción y tu identificador de cliente en Stripe. Las facturas se descargan en el portal de pagos, en Mi plan.",
+        "La suscripción, tu identificador de cliente en Stripe y los pagos con Multibanco y MB WAY. Las facturas de los pagos con tarjeta se descargan en el portal de pagos, en Mi plan.",
         "Los archivos de telemetría de cada vuelta y los clips, como enlaces válidos durante 15 minutos."
       ],
       "foraTitulo": "Qué no incluye, y por qué",
@@ -1559,7 +1609,10 @@
       "recompensa": "Has ganado {dias} días de Pro gratis. Míralo en Mi plan.",
       "recompensa_convite": "Un piloto al que invitaste se ha suscrito al Pro: has ganado {dias} días de Pro gratis.",
       "recompensa_campeonato": "Quedaste {posicao}.º en una ronda del campeonato: has ganado {dias} días de Pro gratis.",
-      "recompensa_desafio": "Quedaste {posicao}.º en el desafío semanal: has ganado {dias} días de Pro gratis."
+      "recompensa_desafio": "Quedaste {posicao}.º en el desafío semanal: has ganado {dias} días de Pro gratis.",
+      "plano_pago": "Hemos recibido tu pago. Tienes el {plano} hasta el {data}.",
+      "plano_acaba": "Tu {plano} termina el {data}. Para continuar, renueva en Mi plan.",
+      "plano_equipa": "plan Equipo"
     },
     "novo": "Nuevo"
   },
@@ -1934,7 +1987,8 @@
       "utilizadores": "Usuarios",
       "recompensas": "Recompensas y premios",
       "precos": "Precios de los planes",
-      "metodos_pagamento": "Métodos de pago"
+      "metodos_pagamento": "Métodos de pago",
+      "fornecedores_pagamento": "Proveedores de pago"
     },
     "acoes": {
       "criar": "Creó",

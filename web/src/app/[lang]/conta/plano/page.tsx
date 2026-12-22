@@ -5,13 +5,17 @@ import { exigirConta } from "@/lib/conta";
 import { chamarPagamentos } from "@/lib/pagamentos";
 import { lerRecompensas, preencher, proAte, type Recompensa } from "@/lib/recompensas";
 import { Cartao } from "../../_painel/blocos";
+import { lerPrecosPublicos } from "@/lib/precos";
 import { abrirPagamento, abrirPortal } from "./acoes";
+import { type Opcao, type Pagamento, PagamentosFeitos, PagarSemCartao } from "./referencia";
 
 // O meu plano (passo 4.1): o plano atual (escrito só pelo webhook do Stripe) e os botões
 // para assinar o Pro ou gerir a subscrição. Sem configuração: "em preparação", nada se cobra.
 // Também o Pro ganho com recompensas e prémios (20261220047000) e a lista do que se ganhou.
-type Sub = { plano: string; estado: string; periodo: string | null; renova_em: string | null; cancelar_no_fim: boolean };
+type Sub = { fornecedor: string; plano: string; estado: string; periodo: string | null; renova_em: string | null; cancelar_no_fim: boolean };
 const ERROS = new Set(["em_preparacao", "ja_tem", "lugar_equipa", "pais", "sem_cliente", "muitas", "sessao", "falhou", "perfil", "falhouPortal"]);
+// Multibanco e MB WAY (textos em `referencia.erros`).
+const ERROS_REF = new Set(["telemovel", "fornecedor", "metodo", "preco"]);
 
 export default async function Plano({ params, searchParams }: PageProps<"/[lang]/conta/plano">) {
   const { lang } = await params;
@@ -27,16 +31,29 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
   let pelaEquipa: { equipa: string; dono: string } | null = null;
   let betaAte: string | null = null;
   let recompensas: Recompensa[] = [];
+  let opcoes: Opcao[] = [];
+  let pagamentos: Pagamento[] = [];
+  let clienteStripe = false;
+  let precos: ReturnType<typeof lerPrecosPublicos> = [];
   if (conta) {
-    const [a, e, eq, bt, rc] = await Promise.all([
-      conta.supabase.from("subscriptions").select("plano, estado, periodo, renova_em, cancelar_no_fim")
+    const [a, e, eq, bt, rc, op, pr, pp, cs] = await Promise.all([
+      conta.supabase.from("subscriptions").select("fornecedor, plano, estado, periodo, renova_em, cancelar_no_fim")
         .eq("user_id", conta.user.id).maybeSingle(),
       chamarPagamentos({ acao: "estado" }),
       conta.supabase.rpc("meu_lugar_pago_equipa"),
       conta.supabase.rpc("minha_beta"),
       // Recompensas e prémios (dias de Pro grátis), dados pelo servidor.
       conta.supabase.rpc("minhas_recompensas"),
+      // Multibanco e MB WAY: o que este piloto pode usar, os pagamentos dele e os preços.
+      conta.supabase.rpc("minhas_opcoes_referencia"),
+      conta.supabase.rpc("meus_pagamentos_referencia"),
+      conta.supabase.rpc("precos_publicos"),
+      conta.supabase.rpc("tenho_cliente_stripe"),
     ]);
+    clienteStripe = cs.data === true;
+    opcoes = (op.data ?? []) as Opcao[];
+    pagamentos = (pr.data ?? []) as Pagamento[];
+    precos = lerPrecosPublicos(pp.data);
     recompensas = rc.error ? [] : lerRecompensas(rc.data);
     // Beta fechada (4.7): funções pagas até à data decidida pelo Super Admin, sem Stripe.
     const b = Array.isArray(bt.data) && bt.data.length === 1 ? bt.data[0] as { estado: string; acesso_ate: string | null } : null;
@@ -48,17 +65,29 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
     const p = e.corpo?.planos as Record<string, unknown> | undefined;
     planos = Object.fromEntries(["pro_mensal", "pro_anual", "equipa_mensal", "equipa_anual"].map((k) => [k, p?.[k] === true]));
   }
+  // A hora do pedido (a página é sempre feita no servidor, a cada visita).
+  const agora = new Date().getTime();
   const emCurso = sub && ["ativa", "teste", "pagamento_falhou"].includes(sub.estado);
   const data = (v: string | null) => (v ? new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: FUSO[lang] }).format(new Date(v)) : null);
   const estados = t.estados as Record<string, string>;
   const nomes = t.nomes as Record<string, string>;
-  const erro = typeof q.erro === "string" && ERROS.has(q.erro) ? (t.erros as Record<string, string>)[q.erro] : null;
+  const erro = typeof q.erro === "string" && ERROS.has(q.erro) ? (t.erros as Record<string, string>)[q.erro]
+    : typeof q.erro === "string" && ERROS_REF.has(q.erro) ? (t.referencia.erros as Record<string, string>)[q.erro] : null;
+  const rf = t.referencia;
+  const avisoRef = q.referencia === "criado" ? rf.avisos.criado : q.referencia === "pago" ? rf.avisos.pago : q.referencia === "pendente" ? rf.avisos.pendente
+    : q.referencia === "sem_efeito" ? rf.avisos.sem_efeito : q.referencia === "incerto" ? rf.avisos.incerto : q.referencia === "expirado" ? rf.estados.expirado : q.referencia === "recusado" ? rf.estados.recusado : null;
+  // Pago por referência: não há portal nem renovação automática; renova-se aqui nos últimos 15 dias.
+  const porReferencia = !!sub && sub.fornecedor !== "stripe";
+  const euros = (c: number) => new Intl.NumberFormat(HTML_LANG[lang], { style: "currency", currency: "EUR" }).format(c / 100);
+  const dataHora = (v: string) => new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeStyle: "short", timeZone: FUSO[lang] }).format(new Date(v));
   // O acesso da beta acaba às 00:00 UTC do dia a seguir ao escolhido: mostra-se esse dia.
   const fimBeta = betaAte ? new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: "UTC" })
     .format(new Date(new Date(betaAte).getTime() - 1)) : null;
   // Pro ganho com recompensas: até ao fim do último período (somam-se uns a seguir aos outros).
   const ofertaAte = proAte(recompensas);
   const dataLonga = (v: string) => new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: FUSO[lang] }).format(new Date(v));
+  const renovar = !!emCurso && porReferencia && opcoes.length > 0 && !!sub?.renova_em
+    && new Date(sub.renova_em).getTime() <= agora + 15 * 86_400_000;
   const tr = t.recompensas;
   const textoRecompensa = (r: Recompensa) => preencher((tr.tipos as Record<string, string>)[r.tipo], {
     nome: r.descricao ?? "",
@@ -77,6 +106,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
       {q.pagamento === "ok" && <p role="status" className="text-verde">{t.pagamentoOk}</p>}
       {q.pagamento === "cancelado" && <p role="status">{t.pagamentoCancelado}</p>}
       {erro && <p role="alert" className="text-vermelho-dado">{erro}</p>}
+      {avisoRef && <p role="status">{avisoRef}</p>}
       {!conta || falhou ? (
         <p role="alert">{d.conta.indisponivel}</p>
       ) : (
@@ -97,11 +127,15 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
                 ) : proAPagar && fimBeta ? (
                   // Na beta e a pagar o Pro: avisa, nunca cancela sozinho.
                   <p role="status" className="border-l-4 border-cobre p-3">{t.avisoBetaPro.replace("{data}", fimBeta)}</p>
-                ) : sub.plano === "pro" && <p className="text-sm text-texto-3">{t.mudarParaEquipa}</p>}
-                <form action={abrirPortal}>
-                  <input type="hidden" name="lang" value={lang} />
-                  <button type="submit" className={botao} disabled={!configurado}>{t.gerir}</button>
-                </form>
+                ) : sub.plano === "pro" && !porReferencia && <p className="text-sm text-texto-3">{t.mudarParaEquipa}</p>}
+                {porReferencia && <p className="text-texto-2">{rf.semRenovacao}</p>}
+                {/* Quem também tem (ou teve) um cartão nunca fica sem o portal para o cancelar. */}
+                {(!porReferencia || clienteStripe) && (
+                  <form action={abrirPortal}>
+                    <input type="hidden" name="lang" value={lang} />
+                    <button type="submit" className={botao} disabled={!configurado}>{t.gerir}</button>
+                  </form>
+                )}
               </>
             ) : pelaEquipa ? (
               <>
@@ -125,6 +159,13 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
             {fimBeta && (emCurso || pelaEquipa) && !(proAPagar && !pelaEquipa) && <p className="text-texto-2">{t.betaTambem.replace("{data}", fimBeta)}</p>}
             {ofertaAte && (emCurso || pelaEquipa || fimBeta) && <p className="text-texto-2">{t.ofertaTambem.replace("{data}", () => dataLonga(ofertaAte))}</p>}
           </Cartao>
+          <PagamentosFeitos lang={lang} lista={pagamentos} nomes={nomes} euros={euros} data={dataLonga} dataHora={dataHora} agora={agora} t={rf} />
+          {renovar && sub && (
+            <Cartao titulo={rf.renovarTitulo} idTitulo="renovar">
+              <p className="text-texto-2">{rf.renovarTexto}</p>
+              <PagarSemCartao lang={lang} plano={sub.plano as "pro" | "equipa"} opcoes={opcoes} precos={precos} euros={euros} t={rf} />
+            </Cartao>
+          )}
           {recompensas.length > 0 && (
             <Cartao titulo={tr.titulo} idTitulo="recompensas">
               <p className="text-texto-2">{tr.texto}</p>
@@ -176,6 +217,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
                   </div>
                 </>
               )}
+              <PagarSemCartao lang={lang} plano={plano} opcoes={opcoes} precos={precos} euros={euros} t={rf} />
             </Cartao>
           ))}
         </>

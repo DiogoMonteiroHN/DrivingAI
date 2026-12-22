@@ -124,6 +124,11 @@ body {
 [data-theme="escuro"] .logo-claro { display: none; }
 [data-theme="escuro"] .logo-escuro { display: block; }
 
+/* Caixas e opções na cor do botão (o azul do browser não é da marca). */
+input[type="checkbox"], input[type="radio"] {
+  accent-color: var(--botao);
+}
+
 /* Sem o "×" azul do Chrome nos campos de pesquisa (nenhum azul na marca). */
 input[type="search"]::-webkit-search-cancel-button {
   appearance: none;

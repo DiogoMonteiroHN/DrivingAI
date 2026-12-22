@@ -6,6 +6,7 @@ import { chamarPagamentos } from "@/lib/pagamentos";
 import { DECIDIDOS, FORNECEDORES, METODOS, mudancaGrande } from "@/lib/precos";
 import { Cartao } from "../../_painel/blocos";
 import { metodosPais, novoPreco } from "./acoes";
+import { type Fornecedor, Fornecedores, type PagamentoRef, PagamentosReferencia } from "./fornecedores";
 
 // Super Admin → Preços e métodos: o valor de cada plano (a base de dados é a fonte; cada valor
 // novo cria um preço igual no Stripe, e quem já paga fica no seu) e os métodos de pagamento de
@@ -29,18 +30,36 @@ const ERROS: Record<string, string> = {
   stripe: "O Stripe ainda não está configurado (chave de teste e segredo do webhook nos segredos das funções): o preço não foi criado.",
   admin: "Sem permissão: entra outra vez com o 2FA.",
   muitas: "Muitos pedidos seguidos: espera um pouco.",
-  metodos: "Escolhe pelo menos um método.",
   fornecedor: "Escolhe o fornecedor de cada método (Multibanco e MB WAY).",
   falhou: "Não foi possível gravar. Nada mudou.",
   grande: "Esse valor é muito diferente do atual. Confirma-o no cartão do plano, em baixo.",
   recusou: "O Stripe recusou o pedido e nada mudou. Se a chave for restrita (rk_test_), precisa de permissão para produtos e preços; o motivo está nos registos da função pagamentos.",
   segredo: "O preço atual (nos segredos) não está em euros ou tem um valor fora dos limites: não se substitui por aqui. Se ninguém o paga, tira o segredo STRIPE_PRECO_* e tenta outra vez; se alguém o paga, não o tires (deixava de ser reconhecido).",
+  chave: "Essa chave não foi guardada: confirma que a copiaste inteira, sem espaços (só letras, números e hífenes).",
+  abertos: "Há pagamentos por fechar feitos com essa chave. Desliga o fornecedor e espera que fechem (até 4 dias), ou marca a caixa para trocar já.",
+  ronda: "Não foi possível falar com a função dos pagamentos, por isso nada foi ligado. Tenta outra vez.",
+  semRonda: "Para cobrar a sério, a verificação automática tem de estar a correr. Espera 5 minutos e tenta outra vez; se continuar, avisa quem trata da base de dados.",
+  naoVigor: "Esse pagamento já não é o que está em vigor. Nada mudou.",
+  periodos: "Escolhe pelo menos um período.",
+  real: "Para o modo real, marca a confirmação.",
+  faltam: "Faltam chaves para isto. Guarda-as primeiro.",
+  aviso: "Antes de cobrar a sério pelo ifthenpay, ativa o aviso de pagamento.",
+  avisoFalhou: "O ifthenpay não ativou o aviso. Confirma as três chaves; se continuar, pede-lhes que ativem o callback por API.",
+  espera: "Foi verificado há poucos segundos. Tenta outra vez daqui a pouco.",
+  refFalhou: "Não foi possível verificar esse pagamento no fornecedor. Nada mudou.",
+  semEfeito: "Pago, mas não se aplicou ao plano: vê o caso em Pagamentos.",
   incerto: "Sem resposta a tempo: não se sabe se gravou. Confirma o valor na lista antes de tentar outra vez.",
 };
 const OK: Record<string, string> = {
   preco: "Preço criado no Stripe e em uso nas compras novas.",
   igual: "Esse já é o preço em uso: nada mudou.",
   metodos: "Métodos do país guardados.",
+  chave: "Chave guardada. O fornecedor ficou desligado até o voltares a ligar.",
+  fornecedor: "Fornecedor guardado.",
+  aviso: "Aviso de pagamento ativado no ifthenpay.",
+  terminado: "Plano terminado. O dinheiro devolve-se no backoffice do fornecedor.",
+  refPago: "Pagamento confirmado: o plano está ativo.",
+  refPorPagar: "Verificado: ainda não está pago.",
 };
 
 const euros = (c: number) => new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" }).format(c / 100);
@@ -50,11 +69,15 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
   if (!hasLocale(lang)) notFound();
   const q = await searchParams;
   const supabase = await exigirSuperAdmin();
-  const [h, m, e] = await Promise.all([
+  const [h, m, e, fr, rf] = await Promise.all([
     supabase.rpc("admin_precos"),
     supabase.rpc("admin_metodos_pais"),
     chamarPagamentos({ acao: "estado" }),
+    supabase.rpc("admin_fornecedores_pagamento"),
+    supabase.rpc("admin_pagamentos_referencia"),
   ]);
+  const fornecedores = (fr.data ?? []) as Fornecedor[];
+  const urlSupabase = process.env.SUPABASE_URL;
   const linhas = (h.data ?? []) as Linha[];
   const paises = (m.data ?? []) as Pais[];
   const stripeConfigurado = e.status === 200 && e.corpo?.configurado === true;
@@ -72,7 +95,7 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
       <h1 className="font-titulo text-4xl font-bold">Preços e métodos de pagamento</h1>
       {erro && <p role="alert" className="text-vermelho-dado">{erro}</p>}
       {ok && <p role="status" className="text-verde">{ok}</p>}
-      {(h.error || m.error) && <p role="alert" className="text-vermelho-dado">Não foi possível ler os preços ou os métodos.</p>}
+      {(h.error || m.error || fr.error || rf.error) && <p role="alert" className="text-vermelho-dado">Não foi possível ler os preços ou os métodos.</p>}
 
       <section aria-labelledby="precos" className="flex flex-col gap-3">
         <h2 id="precos" className="font-titulo text-2xl font-bold">Preços dos planos</h2>
@@ -180,11 +203,15 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
         </section>
       )}
 
+      <Fornecedores lang={lang} lista={fornecedores}
+        enderecoAviso={urlSupabase ? `${urlSupabase}/functions/v1/pagamentos-referencia/aviso/eupago` : null}
+        trocar={q.erro === "abertos" && typeof q.trocar === "string" ? q.trocar : null} />
+
       <section id="metodos" aria-labelledby="metodos-titulo" className="flex scroll-mt-8 flex-col gap-3">
         <h2 id="metodos-titulo" className="font-titulo text-2xl font-bold">Métodos de pagamento por país</h2>
         <p className="text-texto-2">
-          Só os países abertos. Sem escolha, o país paga só com cartão. Multibanco e MB WAY ainda não estão ligados (falta
-          ligar o ifthenpay e o Eupago): por agora fica só a escolha guardada e o pagamento continua a ser por cartão.
+          Só os países abertos. O cartão é sempre aceite. Multibanco e MB WAY só aparecem ao piloto quando o fornecedor escolhido
+          estiver ligado em cima; o MB WAY pede um telemóvel português.
         </p>
         {paises.length === 0 && !m.error && <p>Não há países abertos.</p>}
         <ul className="flex flex-col gap-3">
@@ -203,7 +230,7 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
                     {METODOS.map((mt) => (
                       <div key={mt} className="flex flex-wrap items-center gap-2">
                         <label className="flex min-h-11 items-center gap-2">
-                          <input type="checkbox" name={`m_${mt}`} value="sim" defaultChecked={p.metodos.includes(mt)} className="size-4" />
+                          <input type="checkbox" name={`m_${mt}`} value="sim" defaultChecked={mt === "cartao" || p.metodos.includes(mt)} disabled={mt === "cartao"} className="size-4" />
                           {NOME_METODO[mt]}
                         </label>
                         {mt !== "cartao" && (
@@ -225,6 +252,8 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
           ))}
         </ul>
       </section>
+
+      <PagamentosReferencia lang={lang} lista={(rf.data ?? []) as PagamentoRef[]} agora={new Date().getTime()} />
     </div>
   );
 }
