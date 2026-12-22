@@ -62,6 +62,8 @@ export default async function Inicio({ params }: PageProps<"/[lang]">) {
     <>
       <Cabecalho lang={lang} d={d} />
 
+      {/* À largura toda do ecrã: a pista em 3D pode sair do contentor sem alargar a página. */}
+      <div className="flex flex-1 flex-col overflow-x-clip">
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-20 px-5 py-12 sm:gap-28 sm:py-20">
         <section className="grid items-center gap-10 lg:grid-cols-[1.05fr_1fr]">
           <div className="flex flex-col gap-6">
@@ -212,6 +214,7 @@ export default async function Inicio({ params }: PageProps<"/[lang]">) {
           </section>
         </Revelar>
       </main>
+      </div>
 
       {/* Telemóvel: o botão principal fica sempre à mão, em baixo. Com a app publicada, no
           telemóvel não serve descarregar um instalador de Windows: leva à beta/conta. */}
