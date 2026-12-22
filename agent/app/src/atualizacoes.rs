@@ -20,6 +20,10 @@ use crate::agent::Agent;
 /// Primeira verificação depois de arrancar (o jogo e a voz primeiro) e depois a cada 6 h.
 const PRIMEIRA: Duration = Duration::from_secs(2 * 60);
 const INTERVALO: Duration = Duration::from_secs(6 * 3600);
+/// Se a procura falhar (PC a arrancar sem rede, por exemplo), tenta mais cedo.
+const REPETIR: Duration = Duration::from_secs(30 * 60);
+/// De quanto em quanto tempo a thread vê se já é hora de procurar.
+const PASSO: Duration = Duration::from_secs(60);
 /// Limites de tempo: a pergunta ao servidor e a descarga do instalador (ligações penduradas
 /// não deixam o cartão preso em "a instalar" nem param as verificações).
 const TEMPO_VERIFICAR: Duration = Duration::from_secs(30);
@@ -28,8 +32,36 @@ const TEMPO_DESCARREGAR: Duration = Duration::from_secs(15 * 60);
 /// A versão desta app.
 const VERSAO: &str = env!("CARGO_PKG_VERSION");
 
+/// Como está a procura de versões novas: a janela só diz "tens a versão mais recente"
+/// depois de o servidor responder.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+enum Procura {
+    /// Ainda não procurou desde que a app abriu.
+    #[default]
+    PorFazer,
+    AProcurar,
+    /// O servidor respondeu.
+    Feita,
+    /// A última procura falhou (sem rede, servidor em baixo).
+    Falhou,
+}
+
+impl Procura {
+    fn nome(self) -> &'static str {
+        match self {
+            Procura::PorFazer => "por_fazer",
+            Procura::AProcurar => "a_procurar",
+            Procura::Feita => "feita",
+            Procura::Falhou => "falhou",
+        }
+    }
+}
+
 #[derive(Default)]
 struct Interno {
+    procura: Procura,
+    /// Quando acabou a última procura (a da thread ou a do botão).
+    procurou_em: Option<Instant>,
     /// A versão nova encontrada (o que o servidor diz e o pacote para instalar).
     nova: Option<(Available, Update)>,
     /// Quando o piloto carregou em "Mais tarde".
@@ -37,6 +69,32 @@ struct Interno {
     a_instalar: bool,
     /// A última instalação desta versão falhou (a app continua na versão que tem).
     falhou: bool,
+}
+
+impl Interno {
+    /// Marca o início de uma procura. Falso se já há uma a decorrer ou uma instalação.
+    fn comecar_procura(&mut self) -> bool {
+        if self.a_instalar || self.procura == Procura::AProcurar {
+            return false;
+        }
+        self.procura = Procura::AProcurar;
+        true
+    }
+
+    fn acabar_procura(&mut self, como: Procura) {
+        self.procura = como;
+        self.procurou_em = Some(Instant::now());
+    }
+
+    /// Já passou o tempo até à próxima procura automática?
+    fn e_hora(&self, desde_a_ultima: Option<Duration>) -> bool {
+        let espera = if self.procura == Procura::Falhou {
+            REPETIR
+        } else {
+            INTERVALO
+        };
+        desde_a_ultima.is_none_or(|t| t >= espera)
+    }
 }
 
 pub struct Atualizacoes {
@@ -60,6 +118,8 @@ pub struct Vista {
     /// O que mudou (só em "perguntar").
     notas: String,
     seguranca: bool,
+    /// "por_fazer", "a_procurar", "feita" ou "falhou".
+    procura: &'static str,
     /// A última tentativa de instalar esta versão falhou.
     falhou: bool,
 }
@@ -123,6 +183,7 @@ impl Atualizacoes {
             versao,
             notas,
             seguranca,
+            procura: i.procura.nome(),
         }
     }
 }
@@ -163,6 +224,7 @@ fn atualizador(
 }
 
 /// Pergunta aos Releases se há versão nova e guarda-a (sem mostrar nada: a janela decide).
+/// Quem chama já marcou o início com `comecar_procura`.
 async fn verificar(app: &AppHandle, a: &Arc<Atualizacoes>) {
     let r = match atualizador(app, a) {
         Ok(u) => u.check().await.map_err(|e| e.to_string()),
@@ -180,6 +242,7 @@ async fn verificar(app: &AppHandle, a: &Arc<Atualizacoes>) {
                     .unwrap_or(false),
             };
             let mut i = a.interno();
+            i.acabar_procura(Procura::Feita);
             if i.a_instalar {
                 return;
             }
@@ -200,15 +263,18 @@ async fn verificar(app: &AppHandle, a: &Arc<Atualizacoes>) {
         }
         Ok(None) => {
             let mut i = a.interno();
+            i.acabar_procura(Procura::Feita);
             if !i.a_instalar {
                 i.nova = None;
                 i.falhou = false;
             }
         }
-        // Sem rede, servidor em baixo, ou resposta estranha: tenta na próxima.
-        Err(e) => a
-            .log
-            .info("atualizacoes", format!("não consegui verificar: {e}")),
+        // Sem rede, servidor em baixo, ou resposta estranha: tenta outra vez passados 30 min.
+        Err(e) => {
+            a.interno().acabar_procura(Procura::Falhou);
+            a.log
+                .info("atualizacoes", format!("não consegui verificar: {e}"));
+        }
     }
 }
 
@@ -225,11 +291,17 @@ pub fn iniciar(app: &AppHandle, a: Arc<Atualizacoes>) {
     let spawned = thread::Builder::new()
         .name("atualizacoes".into())
         .spawn(move || {
-            let mut espera = PRIMEIRA;
+            thread::sleep(PRIMEIRA);
             loop {
-                thread::sleep(espera);
-                espera = INTERVALO;
-                tauri::async_runtime::block_on(verificar(&app, &a));
+                let comecou = {
+                    let mut i = a.interno();
+                    let ha = i.procurou_em.map(|t| t.elapsed());
+                    i.e_hora(ha) && i.comecar_procura()
+                };
+                if comecou {
+                    tauri::async_runtime::block_on(verificar(&app, &a));
+                }
+                thread::sleep(PASSO);
             }
         });
     if let Err(e) = spawned {
@@ -240,6 +312,28 @@ pub fn iniciar(app: &AppHandle, a: Arc<Atualizacoes>) {
 #[tauri::command]
 pub fn atualizacao_estado(app: AppHandle, a: State<'_, Arc<Atualizacoes>>) -> Vista {
     a.vista(configurada(&app))
+}
+
+/// "Procurar atualizações": procura já, sem esperar pela próxima verificação. Quem pede
+/// quer saber: um "Mais tarde" anterior deixa de contar. Não instala nada.
+#[tauri::command]
+pub fn procurar_atualizacoes(app: AppHandle, a: State<'_, Arc<Atualizacoes>>) -> Vista {
+    let ligada = configurada(&app);
+    if ligada {
+        let comecou = {
+            let mut i = a.interno();
+            let c = i.comecar_procura();
+            if c {
+                i.adiada_em = None;
+            }
+            c
+        };
+        if comecou {
+            let a2 = a.inner().clone();
+            tauri::async_runtime::spawn(async move { verificar(&app, &a2).await });
+        }
+    }
+    a.vista(ligada)
 }
 
 /// "Mais tarde": o aviso volta daqui a 24 h (1 h numa correção de segurança).
@@ -303,4 +397,44 @@ pub fn atualizar_agora(app: AppHandle, a: State<'_, Arc<Atualizacoes>>) -> Resul
         }
     });
     Ok(a.vista(configurada(&app)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn so_ha_uma_procura_de_cada_vez() {
+        let mut i = Interno::default();
+        assert_eq!(i.procura.nome(), "por_fazer");
+        assert!(i.comecar_procura());
+        assert!(!i.comecar_procura());
+        // Depois de falhar ou de responder, pode voltar a procurar.
+        i.procura = Procura::Falhou;
+        assert!(i.comecar_procura());
+        i.procura = Procura::Feita;
+        assert!(i.comecar_procura());
+    }
+
+    #[test]
+    fn depois_de_falhar_volta_a_tentar_mais_cedo() {
+        let mut i = Interno::default();
+        assert!(i.e_hora(None));
+        i.acabar_procura(Procura::Feita);
+        assert!(!i.e_hora(Some(REPETIR)));
+        assert!(i.e_hora(Some(INTERVALO)));
+        i.acabar_procura(Procura::Falhou);
+        assert!(!i.e_hora(Some(PASSO)));
+        assert!(i.e_hora(Some(REPETIR)));
+    }
+
+    #[test]
+    fn nao_procura_durante_a_instalacao() {
+        let mut i = Interno {
+            a_instalar: true,
+            ..Default::default()
+        };
+        assert!(!i.comecar_procura());
+        assert_eq!(i.procura, Procura::PorFazer);
+    }
 }

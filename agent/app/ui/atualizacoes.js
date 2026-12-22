@@ -14,7 +14,8 @@
   }
   if (!invoke || !$("atualizacao")) return;
   var texto = $("atualizacao-texto"), notas = $("atualizacao-notas"), aviso = $("atualizacao-aviso");
-  var agora = $("atualizacao-agora"), depois = $("atualizacao-depois");
+  var agora = $("atualizacao-agora"), depois = $("atualizacao-depois"), procurar = $("atualizacao-procurar");
+  var espera = null;
 
   function mostrar(v) {
     $("atualizacao-titulo").textContent = t("atualizacao.titulo");
@@ -23,6 +24,10 @@
     var perguntar = v.estado === "perguntar";
     agora.hidden = depois.hidden = !perguntar;
     agora.disabled = false;
+    var aProcurar = v.procura === "a_procurar";
+    procurar.textContent = t("atualizacao.procurar");
+    procurar.hidden = !v.configurada || !(v.estado === "nada" || v.estado === "adiada");
+    procurar.disabled = aProcurar;
     notas.hidden = !perguntar || !v.notas;
     notas.textContent = perguntar ? v.notas : "";
     aviso.hidden = !(perguntar && v.seguranca);
@@ -33,9 +38,16 @@
     else if (v.estado === "jogo") s = t("atualizacao.jogo");
     else if (v.estado === "adiada") s = t("atualizacao.adiada", { versao: v.versao });
     else if (perguntar) s = t("atualizacao.nova", { versao: v.versao });
+    else if (aProcurar) s = t("atualizacao.aProcurar");
+    else if (v.procura === "falhou") s = t("atualizacao.semResposta");
+    else if (v.procura !== "feita") s = t("atualizacao.porProcurar", { versao: v.atual });
     else s = t("atualizacao.emDia", { versao: v.atual });
     if (v.falhou) s = t("atualizacao.falhou") + " " + s;
-    texto.textContent = s;
+    // O cartão é lido em voz alta (aria-live) quando muda: só se escreve o que mudou.
+    if (texto.textContent !== s) texto.textContent = s;
+    // A procura acaba em segundos: não esperar pelos 5 s do costume.
+    clearTimeout(espera);
+    if (aProcurar) espera = setTimeout(refresh, 700);
   }
   function refresh() { invoke("atualizacao_estado").then(mostrar).catch(function () {}); }
   agora.addEventListener("click", function () {
@@ -44,6 +56,10 @@
   });
   depois.addEventListener("click", function () {
     invoke("atualizacao_mais_tarde").then(mostrar).catch(function () {});
+  });
+  procurar.addEventListener("click", function () {
+    procurar.disabled = true;
+    invoke("procurar_atualizacoes").then(mostrar).catch(refresh);
   });
   refresh();
   setInterval(refresh, 5000);

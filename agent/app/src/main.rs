@@ -517,6 +517,7 @@ fn main() {
             atualizacoes::atualizacao_estado,
             atualizacoes::atualizacao_mais_tarde,
             atualizacoes::atualizar_agora,
+            atualizacoes::procurar_atualizacoes,
             avaliacao::avaliacao_pedir,
             avaliacao::avaliacao_adiar,
             avaliacao::avaliacao_abrir,
