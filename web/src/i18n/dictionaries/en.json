@@ -696,6 +696,7 @@
       "contagemUm": "1 driver has created an account with your link.",
       "contagemErro": "We couldn't count your invitees.",
       "semRecompensas": "There are no invite rewards yet.",
+      "regraRecompensa": "For each invited driver who has paid for Pro for at least {pagos} days in a row, you earn {dias} days of free Pro (at most {limite} in 30 days; invites count from {desde}).",
       "cartoes": "Cards to share",
       "cartoesTexto": "An image of your licence with your invite link. It shows your public name, level, points and indicators; it only becomes public if you share it.",
       "formato4x5": "4:5 (Instagram, Facebook)",
@@ -791,7 +792,8 @@
       "alt": "Card with your result in last week's challenge",
       "cartaoLugar": "P{pos} of {total}",
       "nota": "Only laps that are valid in the game count, with the official time, sent by the app with the telemetry file, from sessions started during the week (or the day before) at this track, with this car and in these conditions, and received within the week (Monday to Monday, UTC; a lap sent later, for example without internet, no longer counts). Times below the challenge minimum are left out. Laps that fail a simple plausibility check (sectors that don't add up to the time, an average speed impossible for the track, a missing or too-small telemetry file) are also left out; it isn't a full verification. Tie-break: whoever sent the time first.",
-      "premios": "Prizes: in the works."
+      "premios": "Prizes: in the works.",
+      "premiosRegra": "Prizes: the top {top} each week earn {dias} days of free Pro, if at least {min} drivers are classified (verified laps only; weeks starting from {desde})."
     },
     "campeonatos": {
       "titulo": "Championships",
@@ -855,6 +857,8 @@
       "pilotosUm": "1 driver",
       "nota": "In each round, each driver's best lap counts: valid in the game, with the official time, sent by the app with the telemetry file, from sessions started during the round (or the day before) at this track, with this car and in these conditions, and received within the round (times in UTC). Times below the round minimum are left out. Laps that fail a simple plausibility check (sectors that don't add up to the time, an average speed impossible for the track, a missing or too-small telemetry file) are also left out; it isn't a full verification. Each round closes shortly after it ends and its result no longer changes. Tie-break in a round: whoever sent the time first; overall: most wins, then whoever joined first. National teams on the same points share the position.",
       "emPreparacao": "Prizes: coming soon. Regional championships: for now, only with the list of regions for Portugal, Spain and Brazil.",
+      "premiosRegra": "Prizes: the top {top} in each round earn {dias} days of free Pro, if at least {min} drivers are classified (verified laps only; rounds starting from {desde}).",
+      "regioes": "Regional championships: for now, only with the list of regions for Portugal, Spain and Brazil.",
       "tentarOutraVez": "Try again",
       "foraMorada": "You're not scoring: your address is no longer in the country you joined this championship with. Points from rounds already closed stay.",
       "foraRegiao": "You're not scoring points: your address is no longer in the region you joined this championship with. Points from rounds already closed are kept.",
@@ -904,7 +908,8 @@
       "nomes": {
         "gratis": "Free",
         "pro": "Pro",
-        "equipa": "Team"
+        "equipa": "Team",
+        "oferta": "Earned Pro"
       },
       "estados": {
         "ativa": "Active",
@@ -953,8 +958,21 @@
       "avisoDuplo": "You already pay for Pro. With your team seat you don't need it: you can cancel it in \"Manage subscription\" and keep everything until the end of the period.",
       "beta": "Beta",
       "pelaBeta": "You're in the closed beta: you have the Pro features without paying until {data}. No need to subscribe.",
+      "pelaOferta": "You earned free Pro days: you have the Pro features without paying until {data}.",
+      "ofertaTambem": "You also have earned free Pro until {data}.",
       "betaTambem": "You're also in the closed beta, until {data}.",
-      "avisoBetaPro": "You're in the closed beta until {data}: until then you have the Pro features without paying. If you like, you can cancel Pro in \"Manage subscription\"; the paid features continue until whichever comes later, the end of your Pro period or the end of the beta."
+      "avisoBetaPro": "You're in the closed beta until {data}: until then you have the Pro features without paying. If you like, you can cancel Pro in \"Manage subscription\"; the paid features continue until whichever comes later, the end of your Pro period or the end of the beta.",
+      "recompensas": {
+        "titulo": "What you've earned",
+        "texto": "Free Pro days you earned from invites and prizes. Each one starts when the previous one ends.",
+        "tipos": {
+          "convite": "Invite: a driver you invited subscribed to Pro",
+          "campeonato": "{nome}, round {ronda}: #{posicao}",
+          "desafio": "Weekly challenge of {semana}: #{posicao}"
+        },
+        "dias": "{dias} days of Pro",
+        "periodo": "from {inicio} to {fim}"
+      }
     },
     "duelo": {
       "titulo": "Corner-by-corner duel",
@@ -1442,6 +1460,7 @@
       "minhaEquipa": "Manage team",
       "beta": "Closed beta",
       "betaAdmin": "Beta",
+      "recompensasAdmin": "Rewards",
       "apagarConta": "Delete account",
       "clips": "Clips",
       "exportar": "Export my data",
@@ -1453,7 +1472,8 @@
       "gratis": "Free plan",
       "pro": "Pro plan",
       "equipa": "Team plan",
-      "beta": "Closed beta"
+      "beta": "Closed beta",
+      "oferta": "Earned Pro"
     },
     "olaSemNome": "Hi!",
     "resultadosUm": "1 page found.",
@@ -1464,7 +1484,11 @@
       "equipa_entrou": "{nome} joined your team.",
       "beta_decisao": "You're in the closed beta: you have the Pro features without paying. See until when in My plan.",
       "beta_recusado": "You weren't selected for the closed beta this time. Thanks for your interest.",
-      "beta_terminado": "Your closed beta participation has ended. Thanks for your help."
+      "beta_terminado": "Your closed beta participation has ended. Thanks for your help.",
+      "recompensa": "You earned {dias} days of free Pro. See My plan.",
+      "recompensa_convite": "A driver you invited subscribed to Pro: you earned {dias} days of free Pro.",
+      "recompensa_campeonato": "You finished #{posicao} in a championship round: you earned {dias} days of free Pro.",
+      "recompensa_desafio": "You finished #{posicao} in the weekly challenge: you earned {dias} days of free Pro."
     },
     "novo": "New"
   },
@@ -1834,7 +1858,8 @@
       "pagamentos": "Payment anomalies",
       "avaliacoes": "Reviews on the site",
       "super_admins": "Super Admins",
-      "utilizadores": "Users"
+      "utilizadores": "Users",
+      "recompensas": "Rewards and prizes"
     },
     "acoes": {
       "criar": "Created",

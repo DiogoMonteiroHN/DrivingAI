@@ -36,7 +36,7 @@ begin
   where c.contype = 'f' and c.confrelid in ('public.profiles'::regclass, 'auth.users'::regclass)
     and c.confdeltype = 'n';
   assert nulas = 'beta_convites.criado_por,beta_registo.admin,convites_equipa.usado_por,crash_reports.user_id,debrief_config.atualizado_por,'
-    || 'empresa.atualizado_por,linguas.atualizado_por,pagamentos_anomalias.user_id,voz_config.atualizado_por,voz_modelo.atualizado_por',
+    || 'empresa.atualizado_por,linguas.atualizado_por,pagamentos_anomalias.user_id,recompensas.convidado,voz_config.atualizado_por,voz_modelo.atualizado_por',
     'colunas set null mudaram (rever o que fica depois de apagar a conta): ' || nulas;
 end $$;
 

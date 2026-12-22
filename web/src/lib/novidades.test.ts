@@ -9,6 +9,10 @@ const modelos = {
   beta_decisao: "Entraste na beta fechada.",
   beta_recusado: "Não entraste na beta.",
   beta_terminado: "A beta terminou.",
+  recompensa: "Ganhaste {dias} dias.",
+  recompensa_convite: "Convite: {dias} dias.",
+  recompensa_campeonato: "{posicao}.º no campeonato: {dias} dias.",
+  recompensa_desafio: "{posicao}.º no desafio: {dias} dias.",
 };
 
 test("lê a resposta de minhas_novidades()", () => {
@@ -48,4 +52,20 @@ test("aviso da beta: um texto por decisão, no módulo O meu plano", () => {
     { id: 10, tipo: "beta_decisao", modulo: "plano", dados: { estado: "terminado" }, criado_em: "2026-12-21T10:00:00Z", lido: false },
   ] }).avisos;
   assert.deepEqual(n.map((a) => textoAviso(a, modelos, {})), ["Entraste na beta fechada.", "Não entraste na beta.", "A beta terminou."]);
+});
+
+test("recompensas: um texto por tipo, com os dias e o lugar", () => {
+  const av = lerNovidades({
+    avisos: [
+      { id: 1, tipo: "recompensa", modulo: "plano", dados: { tipo: "convite", dias: 30 }, criado_em: "2026-12-21T10:00:00Z", lido: false },
+      { id: 2, tipo: "recompensa", modulo: "plano", dados: { tipo: "campeonato", dias: 14, posicao: 2 }, criado_em: "2026-12-21T10:00:00Z", lido: false },
+      { id: 3, tipo: "recompensa", modulo: "plano", dados: { tipo: "desafio", dias: 7, posicao: 1 }, criado_em: "2026-12-21T10:00:00Z", lido: false },
+      { id: 4, tipo: "recompensa", modulo: "plano", dados: { tipo: "desafio", dias: 7 }, criado_em: "2026-12-21T10:00:00Z", lido: false },
+      { id: 5, tipo: "recompensa", modulo: "plano", dados: { tipo: "outro", dias: "$&" }, criado_em: "2026-12-21T10:00:00Z", lido: false },
+    ],
+  }).avisos;
+  const m = modelos as unknown as Parameters<typeof textoAviso>[1];
+  assert.deepEqual(av.map((a) => textoAviso(a, m, {})), [
+    "Convite: 30 dias.", "2.º no campeonato: 14 dias.", "1.º no desafio: 7 dias.", "Ganhaste 7 dias.", "Ganhaste  dias.",
+  ]);
 });

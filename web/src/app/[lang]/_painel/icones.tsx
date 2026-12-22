@@ -1,6 +1,6 @@
 import {
   Award, Bot, ChartColumn, ScrollText, Download, FlaskConical, Building2, CalendarDays, CreditCard, MessageSquare, Star, Dumbbell, Euro, FileText, Globe, Languages, IdCard, Link, type LucideIcon, Mic, Monitor, ShieldCheck,
-  Film, Fingerprint, Swords, Timer,
+  Film, Fingerprint, Gift, Swords, Timer,
   TrendingUp, Trophy, UserCog, User, UserPlus, UserX, Users, Eye, Settings, ShieldAlert,
 } from "lucide-react";
 import type { IdModulo, IdPagina } from "@/lib/modulos";
@@ -55,6 +55,7 @@ export const ICONE_PAGINA: Record<IdPagina, LucideIcon> = {
   exportar: Download,
   apagarConta: UserX,
   betaAdmin: FlaskConical,
+  recompensasAdmin: Gift,
   auditoria: ScrollText,
   metricas: ChartColumn,
 };
