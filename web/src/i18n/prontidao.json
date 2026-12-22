@@ -16,11 +16,11 @@
       "site": {
         "faltam": 0
       },
-      "suspeitos": 1,
+      "suspeitos": 2,
       "voz": {
         "faltam": 0,
-        "gravadas": 1244,
-        "total": 1244
+        "gravadas": 1509,
+        "total": 1509
       }
     },
     "es-ES": {
@@ -38,11 +38,11 @@
       "site": {
         "faltam": 0
       },
-      "suspeitos": 0,
+      "suspeitos": 1,
       "voz": {
         "faltam": 0,
-        "gravadas": 1244,
-        "total": 1244
+        "gravadas": 1509,
+        "total": 1509
       }
     },
     "pt-BR": {
@@ -63,8 +63,8 @@
       "suspeitos": 3,
       "voz": {
         "faltam": 0,
-        "gravadas": 1244,
-        "total": 1244
+        "gravadas": 1509,
+        "total": 1509
       }
     },
     "pt-PT": {
@@ -82,11 +82,11 @@
       "site": {
         "faltam": 0
       },
-      "suspeitos": 4,
+      "suspeitos": 5,
       "voz": {
         "faltam": 0,
-        "gravadas": 1244,
-        "total": 1244
+        "gravadas": 1509,
+        "total": 1509
       }
     }
   }

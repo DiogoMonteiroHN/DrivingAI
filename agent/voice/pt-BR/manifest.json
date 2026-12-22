@@ -1,6 +1,6 @@
 {
  "lingua": "pt-BR",
- "custo_total_usd": 3.02289,
+ "custo_total_usd": 3.02481,
  "frases": {
   "brake.current.100": {
    "texto": "você está freando na placa de cem.",
@@ -4518,13 +4518,13 @@
    "tipo": "fim",
    "hash": "2872748921f35ec6",
    "ficheiro": "fuel.laps.56.ogg",
-   "duracao_s": 1.638,
+   "duracao_s": 2.758,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
+   "modo": "individual",
    "data": "2026-12-21",
-   "custo_usd": 0.00235,
-   "request_id": "8f2b68f2-297f-49de-9b7d-a18026e1ecec"
+   "custo_usd": 0.00193,
+   "request_id": "1ada5874-819f-4ba3-bb5c-d25bdfbc593e"
   },
   "fuel.laps.57": {
    "texto": "Você tem combustível para mais cinquenta e sete voltas.",

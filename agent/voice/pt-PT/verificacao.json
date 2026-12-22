@@ -33,13 +33,13 @@
   },
   "time.sec.30": {
    "texto": "trinta vírgula",
-   "ouvido": "30,0.",
+   "ouvido": "30,8.",
    "semelhanca": 0.71
   }
  },
  "ultima_parcial": {
-  "ids": "voice.*,fuel.*,gap.*",
-  "verificados": 265,
+  "ids": "time.sec.30",
+  "verificados": 1,
   "modelo_whisper": "large-v3"
  },
  "aprovados_ao_ouvido": {

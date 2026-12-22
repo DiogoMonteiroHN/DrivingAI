@@ -2,15 +2,20 @@
  "modelo_whisper": "large-v3",
  "verificados": 662,
  "suspeitos": {
+  "gap.start": {
+   "texto": "You're",
+   "ouvido": "You",
+   "semelhanca": 0.67
+  },
   "time.sec.4": {
    "texto": "four point",
    "ouvido": "4.5",
-   "semelhanca": 0.63
+   "semelhanca": 0.62
   }
  },
  "ultima_parcial": {
-  "ids": "programa.travagem",
-  "verificados": 1,
+  "ids": "voice.*,fuel.*,gap.*,time.sec.4",
+  "verificados": 266,
   "modelo_whisper": "large-v3"
  }
 }

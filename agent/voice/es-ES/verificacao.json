@@ -1,10 +1,16 @@
 {
  "modelo_whisper": "large-v3",
  "verificados": 646,
- "suspeitos": {},
+ "suspeitos": {
+  "gap.start": {
+   "texto": "Estás",
+   "ouvido": "Estas son las que más me gustan.",
+   "semelhanca": 0.28
+  }
+ },
  "ultima_parcial": {
-  "ids": "programa.travagem",
-  "verificados": 1,
+  "ids": "voice.*,fuel.*,gap.*",
+  "verificados": 265,
   "modelo_whisper": "large-v3"
  }
 }
