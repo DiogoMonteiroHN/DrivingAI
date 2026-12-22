@@ -71,6 +71,20 @@ modelos:
   duel.gain.s1d: "un segundo y {df} décimas."
   duel.gain.sd1: "{sm} segundos y una décima."
   duel.gain.sd: "{sm} segundos y {df} décimas."
+  # Pedidos por voz (1.8): combustible y diferencia con el coche de delante/detrás.
+  fuel.laps: "Tienes combustible para {f} vueltas más."
+  fuel.laps.one: "Tienes combustible para una vuelta más."
+  gap.ahead: "a {x} del coche de delante."
+  gap.behind: "a {x} del coche de detrás."
+  gap.num.d1: "una décima"
+  gap.num.d: "{df} décimas"
+  gap.num.s1: "un segundo"
+  gap.num.s: "{sm} segundos"
+  gap.num.s1d1: "un segundo y una décima"
+  gap.num.s1d: "un segundo y {df} décimas"
+  gap.num.sd1: "{sm} segundos y una décima"
+  gap.num.sd: "{sm} segundos y {df} décimas"
+  gap.num.many: "más de diez segundos"
 fixas:
   duel.mate_gains: "tu compañero te saca"
   corner.lose_time: aquí pierdes tiempo, sigue la línea de referencia.
@@ -225,3 +239,7 @@ fixas:
   programa.setup_ab: "Programa de hoy: prueba de reglaje. Tres vueltas válidas con tu reglaje; después cambia solo una cosa, por ejemplo un punto de alerón delantero, y haz otras tres."
   programa.chuva: "Programa de hoy: entrenamiento con lluvia. Elige una sesión con lluvia y haz cinco vueltas válidas seguidas con neumáticos intermedios o de lluvia."
   programa.feitos: "Ya has hecho todos los programas de entrenamiento. Hoy es entrenamiento libre."
+  # Pedidos por voz (1.8).
+  voice.no_valid_lap: "Todavía no tienes ninguna vuelta válida."
+  voice.last_lap: "Tu última vuelta ha sido de"
+  gap.start: "Estás"

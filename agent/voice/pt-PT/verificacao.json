@@ -2,6 +2,11 @@
  "modelo_whisper": "large-v3",
  "verificados": 670,
  "suspeitos": {
+  "gap.start": {
+   "texto": "Estás",
+   "ouvido": "O que é isso?",
+   "semelhanca": 0.35
+  },
   "summary.laps.100": {
    "texto": "cem voltas,",
    "ouvido": "Sem voltas.",
@@ -28,12 +33,12 @@
   },
   "time.sec.30": {
    "texto": "trinta vírgula",
-   "ouvido": "30,0.",
+   "ouvido": "30,8.",
    "semelhanca": 0.71
   }
  },
  "ultima_parcial": {
-  "ids": "programa.travagem",
+  "ids": "time.sec.30",
   "verificados": 1,
   "modelo_whisper": "large-v3"
  },
