@@ -37,6 +37,68 @@
       "text": "Funciona junto al juego y solo lee la telemetría oficial que publica el juego."
     }
   ],
+  "inicio": {
+    "descarregar": "Descargar para Windows",
+    "versao": "Versión {versao} · instalador para Windows",
+    "pedirBeta": "Pedir acceso a la beta",
+    "emPreparacao": "La app para Windows está en preparación. Entra en la beta cerrada para probarla antes del lanzamiento.",
+    "soNoPc": "La app es para PC con Windows: abre esta página en el ordenador para descargarla.",
+    "verPrecos": "Ver precios",
+    "pista": {
+      "rotulo": "Trazado real de Spa-Francorchamps en 3D, con un coche dando la vuelta",
+      "legenda": "Spa-Francorchamps · trazado real",
+      "contribuidores": "colaboradores de OpenStreetMap",
+      "dados": "datos (ODbL)"
+    },
+    "precos": {
+      "titulo": "Precios",
+      "intro": "Empieza gratis. Pasa a Pro cuando quieras el ingeniero completo.",
+      "zero": "0 €",
+      "porDefinir": "Precio por anunciar",
+      "mensalAnual": "Mensual o anual",
+      "destaque": "Ingeniero completo",
+      "nota": "Precios en euros. El importe final, los impuestos y la renovación aparecen siempre antes de pagar.",
+      "criarConta": "Crear cuenta gratis",
+      "planos": [
+        {
+          "nome": "Gratis",
+          "para": "Para probar",
+          "itens": [
+            "Avisos de voz con frases grabadas, en 4 idiomas",
+            "Pantalla en directo en el navegador del PC",
+            "Mapa del circuito con dónde pierdes tiempo y la vuelta ideal",
+            "1 GB para clips"
+          ]
+        },
+        {
+          "nome": "Pro",
+          "para": "Para un piloto",
+          "itens": [
+            "Todo lo que tiene Gratis",
+            "Ingeniero completo, con preguntas por voz",
+            "Voz natural en las respuestas (hasta 10 000 caracteres al día)",
+            "Microsectores y vuelta objetivo que se adapta a ti",
+            "Setup sugerido por IA, dentro del reglamento",
+            "40 GB para clips"
+          ]
+        },
+        {
+          "nome": "Equipo",
+          "para": "Para equipos de liga y pilotos con entrenador",
+          "itens": [
+            "Todo lo que tiene Pro, para 3 pilotos",
+            "Duelo curva a curva con los compañeros",
+            "Setups compartidos en el equipo",
+            "100 GB para clips, compartidos por el equipo"
+          ]
+        }
+      ]
+    },
+    "final": {
+      "titulo": "Haz la próxima vuelta con ingeniero.",
+      "texto": "Instálalo en el PC, abre el juego y conduce. LapsMate te habla por la radio."
+    }
+  },
   "footer": {
     "compat": "Compatible con EA SPORTS F1® 25 (2026 Season Pack). Más juegos próximamente.",
     "disclaimer": "LapsMate no está afiliado a Electronic Arts, Codemasters, el grupo Formula One ni la FIA, ni cuenta con su patrocinio o aprobación. Las marcas pertenecen a sus propietarios.",

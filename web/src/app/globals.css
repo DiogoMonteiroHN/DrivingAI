@@ -87,6 +87,38 @@ body {
   }
 }
 
+/* Página inicial: pista em 3D (_inicio/pista-3d.tsx), entrada das secções e colunas de preço.
+   Tudo parado com "reduzir movimento" (regra acima e os componentes não animam). */
+.pista-cena { perspective: 1400px; }
+.pista-plano {
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 52deg)) rotateZ(var(--rz, -24deg));
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.pista-balanco { transform-style: preserve-3d; }
+.pista-balanco-mexe { animation: pista-balanco 12s ease-in-out infinite alternate; }
+@keyframes pista-balanco {
+  from { transform: rotateZ(-4deg) translateZ(0); }
+  to { transform: rotateZ(4deg) translateZ(12px); }
+}
+.pista-desenha {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: pista-desenha 1.6s cubic-bezier(0.6, 0, 0.2, 1) 0.2s forwards;
+}
+@keyframes pista-desenha { to { stroke-dashoffset: 0; } }
+.pista-carro { opacity: 0; animation: aparecer 0.4s ease-out 1.7s forwards; }
+@keyframes aparecer { to { opacity: 1; } }
+
+[data-revelar] { transition: opacity 0.7s ease-out, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
+[data-revelar="escondido"] { opacity: 0; transform: translateY(24px); }
+
+/* A mensagem de rádio "flutua" à frente da pista (sobe e desce devagar). */
+.radio-flutua { animation: radio-flutua 6s ease-in-out infinite alternate; }
+@keyframes radio-flutua { from { transform: translateY(0); } to { transform: translateY(-8px); } }
+
+.inclinar { transition: transform 0.25s ease-out; transform-style: preserve-3d; will-change: transform; }
+
 /* Ícone do logótipo conforme o tema escolhido. */
 .logo-escuro { display: none; }
 [data-theme="escuro"] .logo-claro { display: none; }
