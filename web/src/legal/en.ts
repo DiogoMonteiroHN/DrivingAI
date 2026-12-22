@@ -55,10 +55,10 @@ export const en: TextosLegais = {
           "The free plan costs nothing. The paid plans are Pro and Team, for one month or one year. What each one includes and its price are on the home page and in My plan. The price you see before paying is the total in euros, including VAT where it's due.",
           [
             "Multibanco and MB WAY (in the countries where they appear in My plan): each payment covers one month or one year and doesn't renew by itself. If you pay again before it ends, the new time starts when your current time runs out.",
-            "Card, through Stripe (when it appears in My plan): it's a subscription and renews by itself at the end of each month or year, until you cancel it in My plan. After you cancel, the plan stays active until the end of what you've paid for.",
+            "Card, through Stripe: it's a subscription and renews by itself at the end of each month or year, until you cancel it in My plan. After you cancel, the plan stays active until the end of what you've paid for.",
           ],
           "The contract starts when the payment is confirmed, and the plan becomes active right after that. An unpaid reference or MB WAY request doesn't bind you to anything: it expires.",
-          "You have 14 days from the day of payment to withdraw from the contract without giving a reason. This applies to all members, including in Brazil, and even if you've already used the plan. To do it, use \"Withdraw from contract here\" in My plan (Multibanco and MB WAY) or write to {EMAIL} before the period ends, in your own words or with the form below.",
+          "You have 14 days from the day of the first payment of each purchase or subscription to withdraw from the contract without giving a reason. This applies to all members, including in Brazil, and even if you've already used the plan. To do it, use \"Withdraw from contract here\" in My plan or write to {EMAIL} before the period ends, in your own words or with the form below.",
           "We confirm by email, within 24 hours, that we've received your request, and we refund everything you paid within 14 days, at no cost to you, using the same payment method. If that method can't be used, we agree a bank transfer to your IBAN with you. The plan ends with the refund.",
           "Withdrawal form (only if you want to use it): \"To {EMPRESA}, {MORADA}, {EMAIL}: I give notice that I withdraw from my contract for the LapsMate plan [Pro or Team], purchase no. …, paid on …. Name: …. Address: …. Date: ….\"",
           "We issue an invoice for each payment and send it by email. If you want a tax number on it, add it before you pay.",
@@ -203,7 +203,7 @@ export const en: TextosLegais = {
             "Abuse protection codes (hashed IP and email): up to 3 days.",
             "The audio of your engineer's replies is kept without anything that identifies you, so it isn't generated twice; it isn't deleted when you delete your account. There is no set period.",
           ],
-          "When you delete your account on the website, we immediately delete the account, your profile, sessions, lap files, clips and the rest of your data; teams you own pass to another member (or are deleted if nobody else is in them). If you ask by email, we do it within one month. We keep only what the law requires: invoices, for 10 years, in our invoicing software and with Stripe. The payment record is no longer linked to you. Our provider's backups may still hold the data until they are replaced by newer ones, without being used.",
+          "When you delete your account on the website, we immediately delete the account, your profile, sessions, lap files, clips and the rest of your data; teams you own pass to another member (or are deleted if nobody else is in them). If you ask by email, we do it within one month. We keep only what the law requires: invoices, for 10 years, in our invoicing software and with Stripe. If an invoice of yours hasn't been issued yet, we keep your name, tax number, address and email until we issue it. The payment record is no longer linked to you. Our provider's backups may still hold the data until they are replaced by newer ones, without being used.",
         ],
       },
       {

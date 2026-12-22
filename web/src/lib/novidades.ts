@@ -3,7 +3,7 @@
 // e valida a resposta: o que não encaixa é ignorado (nunca rebenta a página).
 import type { IdModulo } from "./modulos.ts";
 
-export type TipoAviso = "licenca_nivel" | "pc_ligado" | "equipa_entrou" | "beta_decisao" | "recompensa" | "plano_pago" | "plano_acaba";
+export type TipoAviso = "licenca_nivel" | "pc_ligado" | "equipa_entrou" | "beta_decisao" | "recompensa" | "plano_pago" | "plano_acaba" | "livre_resolucao";
 export type Aviso = {
   id: number;
   tipo: TipoAviso;
@@ -15,7 +15,7 @@ export type Aviso = {
 export type Novidades = { modulos: Partial<Record<IdModulo, number>>; porLer: number; avisos: Aviso[] };
 
 const MODULOS: readonly IdModulo[] = ["sessoes", "licenca", "equipa", "plano", "pcs", "admin"];
-const TIPOS: readonly TipoAviso[] = ["licenca_nivel", "pc_ligado", "equipa_entrou", "beta_decisao", "recompensa", "plano_pago", "plano_acaba"];
+const TIPOS: readonly TipoAviso[] = ["licenca_nivel", "pc_ligado", "equipa_entrou", "beta_decisao", "recompensa", "plano_pago", "plano_acaba", "livre_resolucao"];
 
 const contagem = (v: unknown) =>
   typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
@@ -83,5 +83,6 @@ export function textoAviso(
     return modelos[a.tipo].replace("{plano}", () => (a.dados.plano === "equipa" ? modelos.plano_equipa ?? "Equipa" : "Pro"))
       .replace("{data}", () => (Number.isNaN(Date.parse(ate)) ? "" : data(ate)));
   }
+  if (a.tipo === "livre_resolucao") return modelos.livre_resolucao;
   return modelos.pc_ligado;
 }

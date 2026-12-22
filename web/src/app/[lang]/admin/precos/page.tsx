@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { exigirSuperAdmin } from "@/lib/admin";
+import { camposEmFalta } from "@/legal/tipos";
+import { dadosEmpresaFrescos } from "@/lib/empresa";
 import { chamarPagamentos } from "@/lib/pagamentos";
 import { DECIDIDOS, FORNECEDORES, METODOS, mudancaGrande } from "@/lib/precos";
 import { Cartao } from "../../_painel/blocos";
@@ -27,13 +30,13 @@ const NOME_FORNECEDOR: Record<string, string> = { ifthenpay: "ifthenpay", eupago
 const ERROS: Record<string, string> = {
   valor: "Valor inválido: escreve em euros, entre 1 € e 100 000 € (ex.: 14,99).",
   confirmar: "Marca a confirmação antes de mudar o preço.",
-  stripe: "O Stripe ainda não está configurado (chave de teste e segredo do webhook nos segredos das funções): o preço não foi criado.",
+  stripe: "O Stripe ainda não está configurado (chave e segredo do webhook nos segredos das funções): o preço não foi criado.",
   admin: "Sem permissão: entra outra vez com o 2FA.",
   muitas: "Muitos pedidos seguidos: espera um pouco.",
   fornecedor: "Escolhe o fornecedor de cada método (Multibanco e MB WAY).",
   falhou: "Não foi possível gravar. Nada mudou.",
   grande: "Esse valor é muito diferente do atual. Confirma-o no cartão do plano, em baixo.",
-  recusou: "O Stripe recusou o pedido e nada mudou. Se a chave for restrita (rk_test_), precisa de permissão para produtos e preços; o motivo está nos registos da função pagamentos.",
+  recusou: "O Stripe recusou o pedido e nada mudou. Se a chave for restrita (rk_…), precisa de permissão para produtos e preços; o motivo está nos registos da função pagamentos.",
   segredo: "O preço atual (nos segredos) não está em euros ou tem um valor fora dos limites: não se substitui por aqui. Se ninguém o paga, tira o segredo STRIPE_PRECO_* e tenta outra vez; se alguém o paga, não o tires (deixava de ser reconhecido).",
   chave: "Essa chave não foi guardada: confirma que a copiaste inteira, sem espaços (só letras, números e hífenes).",
   abertos: "Há pagamentos por fechar feitos com essa chave. Desliga o fornecedor e espera que fechem (até 4 dias), ou marca a caixa para trocar já.",
@@ -69,13 +72,15 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
   if (!hasLocale(lang)) notFound();
   const q = await searchParams;
   const supabase = await exigirSuperAdmin();
-  const [h, m, e, fr, rf] = await Promise.all([
+  const [h, m, e, fr, rf, empresa] = await Promise.all([
     supabase.rpc("admin_precos"),
     supabase.rpc("admin_metodos_pais"),
     chamarPagamentos({ acao: "estado" }),
     supabase.rpc("admin_fornecedores_pagamento"),
     supabase.rpc("admin_pagamentos_referencia"),
+    dadosEmpresaFrescos(),
   ]);
+  const faltam = camposEmFalta(empresa);
   const fornecedores = (fr.data ?? []) as Fornecedor[];
   const urlSupabase = process.env.SUPABASE_URL;
   const linhas = (h.data ?? []) as Linha[];
@@ -95,6 +100,12 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
       <h1 className="font-titulo text-4xl font-bold">Preços e métodos de pagamento</h1>
       {erro && <p role="alert" className="text-vermelho-dado">{erro}</p>}
       {ok && <p role="status" className="text-verde">{ok}</p>}
+      {faltam.length > 0 && (
+        <p role="alert" className="border-l-4 border-cobre bg-superficie p-3">
+          Faltam dados da empresa ({faltam.length}) que a lei manda mostrar antes de vender: aparecem por preencher nos Termos.{" "}
+          <Link className="underline" href={`/${lang}/admin/empresa`}>Preencher</Link>
+        </p>
+      )}
       {(h.error || m.error || fr.error || rf.error) && <p role="alert" className="text-vermelho-dado">Não foi possível ler os preços ou os métodos.</p>}
 
       <section aria-labelledby="precos" className="flex flex-col gap-3">
@@ -104,9 +115,16 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
           novas e o da página pública. Quem já paga fica no preço que tinha (é assim no Stripe). O histórico não se apaga.
           Se trocares a chave do Stripe para outra conta, recria aqui os 4 preços: até lá o pagamento falha.
         </p>
+        {stripeConfigurado && (e.corpo?.modo === "real" ? (
+          <p className="rounded-lg border border-linha-forte bg-superficie p-3">
+            Cartão em modo <strong>real</strong>: cobra a sério. Um preço criado com a chave de teste não serve: guarda outra vez cada um, mesmo com o mesmo valor.
+          </p>
+        ) : (
+          <p className="rounded-lg border border-linha-forte bg-superficie p-3">Cartão em modo <strong>de teste</strong>: não cobra, e só os Super Admins o veem.</p>
+        ))}
         {!stripeConfigurado && (
           <p className="rounded-lg border border-linha-forte bg-superficie p-3">
-            O Stripe ainda não está configurado: só se podem criar preços depois de pôr a chave de teste e o segredo do webhook
+            O Stripe ainda não está configurado: só se podem criar preços depois de pôr a chave e o segredo do webhook
             nos segredos das funções do Supabase.
           </p>
         )}

@@ -1101,7 +1101,7 @@
           "confirmar": "Confirmar el desistimiento",
           "voltar": "Volver sin solicitarlo",
           "pedida": "Solicitaste desistir del contrato el {data}. Te devolvemos el dinero en un plazo de 14 días desde esa fecha.",
-          "ok": "Hemos recibido tu solicitud de desistimiento. La fecha y la hora quedan en «Pagos anteriores», y te enviaremos la confirmación por correo.",
+          "ok": "Hemos recibido tu solicitud de desistimiento. La fecha y la hora quedan en esta página, y te enviaremos la confirmación por correo.",
           "naoPode": "Ya no se puede desistir de esta compra desde aquí. Si crees que es un error, escríbenos a {email}.",
           "erroEmail": "Ese correo no parece correcto. Revísalo.",
           "falhou": "No se ha podido registrar la solicitud. Inténtalo de nuevo o escríbenos a {email}."
@@ -1401,12 +1401,12 @@
       ],
       "ficaTitulo": "Qué se queda, y por qué",
       "fica": [
-        "Las facturas de las suscripciones y los datos que figuran en ellas (nombre, dirección de facturación, NIF) se quedan en Stripe, nuestro proveedor de pagos, porque la ley nos obliga a conservar las facturas. Las tarjetas guardadas se retiran de Stripe. [PLAZO POR CONFIRMAR con el contable]",
+        "Las facturas y los datos que figuran en ellas (nombre, dirección, NIF), durante 10 años, en nuestro programa de facturación y en Stripe, porque la ley nos obliga a conservarlas. Si todavía falta emitir una factura tuya, guardamos esos datos hasta emitirla. Las tarjetas guardadas se retiran de Stripe.",
         "Los informes de error que haya enviado la app se quedan sin relación con tu cuenta y se eliminan a los 90 días.",
         "El audio de las respuestas del ingeniero, que no lleva ninguna identificación tuya."
       ],
       "subscricaoTitulo": "Tu suscripción",
-      "subscricao": "La suscripción {plano} se cancela ya, sin más cobros. El tiempo ya pagado no se reembolsa automáticamente: si crees que tienes derecho a un reembolso, escríbenos antes de eliminar la cuenta (el contacto está en la Política de Privacidad).",
+      "subscricao": "La suscripción {plano} se cancela ya, sin más cobros. El tiempo ya pagado no se reembolsa automáticamente: si todavía estás en los 14 días para desistir de la compra, solicita primero el desistimiento en Mi plan; si crees que tienes derecho a un reembolso por otro motivo, escríbenos antes de eliminar la cuenta (el contacto está en la Política de Privacidad).",
       "equipasTitulo": "Tus equipos",
       "equipaPassa": "El equipo «{equipa}» pasa a ser de {nome}. Las plazas pagadas del equipo dependen del plan Equipo de quien es dueño: sin él, se acaban.",
       "equipaApagada": "El equipo «{equipa}» se elimina, porque no tiene a nadie más.",
@@ -1433,7 +1433,7 @@
     },
     "apagada": {
       "titulo": "Cuenta eliminada",
-      "texto": "Tu cuenta y tus datos se han eliminado. Las facturas se conservan en el proveedor de pagos durante el plazo que exige la ley.",
+      "texto": "Tu cuenta y tus datos se han eliminado. Las facturas se conservan durante los 10 años que exige la ley.",
       "inicio": "Volver al inicio"
     },
     "clips": {
@@ -1642,6 +1642,7 @@
       "recompensa_desafio": "Quedaste {posicao}.º en el desafío semanal: has ganado {dias} días de Pro gratis.",
       "plano_pago": "Hemos recibido tu pago. Tienes el {plano} hasta el {data}.",
       "plano_acaba": "Tu {plano} termina el {data}. Para continuar, renueva en Mi plan.",
+      "livre_resolucao": "Un piloto ha pedido desistir de un contrato: confírmaselo por correo en 24 horas. Míralo en Super Admin, Pagamentos.",
       "plano_equipa": "plan Equipo"
     },
     "novo": "Nuevo"

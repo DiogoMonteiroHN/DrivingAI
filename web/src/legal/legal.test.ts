@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { br } from "./br.ts";
 import { en } from "./en.ts";
@@ -13,6 +14,13 @@ test("preencher: dados da empresa ou marcador visível", () => {
     "X, Lda., NIF [NIF]. a@b.pt / [E-MAIL DE PRIVACIDADE]");
   assert.equal(preencher("{EMPRESA}", { EMPRESA: "   " }, pt.marcadores), "[NOME DA EMPRESA]");
   assert.deepEqual(camposEmFalta({ EMPRESA: "X", NIF: "" }), ["NIF", "MORADA", "TELEFONE", "EMAIL", "EMAIL_PRIVACIDADE", "RAL"]);
+});
+
+test("dicionários sem notas por resolver", () => {
+  for (const l of Object.keys(TODAS)) {
+    const tudo = readFileSync(new URL(`../i18n/dictionaries/${l}.json`, import.meta.url), "utf8");
+    assert.doesNotMatch(tudo, /A CONFIRMAR|POR CONFIRMAR|TO BE CONFIRMED|\bTODO\b/, `por resolver em ${l}`);
+  }
 });
 
 test("as 4 línguas têm as mesmas secções, sem campos desconhecidos", () => {

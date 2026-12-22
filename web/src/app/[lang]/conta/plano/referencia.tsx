@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HTML_LANG, type Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
 import type { PrecoPublico } from "@/lib/precos";
 import { Cartao } from "../../_painel/blocos";
@@ -14,6 +15,20 @@ export type Pagamento = {
   /** Livre resolução: até quando a pode pedir, e quando a pediu. */
   resolucao_ate?: string | null; resolucao_em?: string | null;
 };
+/** O mesmo para a subscrição com cartão (`minha_resolucao_cartao`). */
+export type ResolucaoCartao = { id: string; plano: string; periodo: string | null; contrato_em: string; resolucao_ate: string | null; resolucao_em: string | null };
+
+/** Dia em Lisboa: os prazos (e o fim dos planos pagos assim) acabam às 23:59:59 de lá; noutro fuso
+ *  aparecia o dia seguinte. */
+export const diaLisboa = (lang: Locale, v: string) =>
+  new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: "Europe/Lisbon" }).format(new Date(v));
+
+/** Preço final, 14 dias para desistir e Termos: junto de qualquer botão de pagar. */
+export function Direitos({ lang, termos, t }: { lang: string; termos: string; t: T }) {
+  const [antes, depois = ""] = t.direitos.split("{termos}");
+  return <p className="text-sm text-texto-2">{antes}<Link className="underline" href={`/${lang}/termos`}>{termos}</Link>{depois}</p>;
+}
+
 const campo = "min-h-11 rounded-lg border border-linha-forte bg-fundo px-3";
 const botao = "min-h-11 w-fit cursor-pointer rounded-lg border border-linha-forte px-4 font-semibold";
 
@@ -23,7 +38,6 @@ export function PagarSemCartao({ lang, plano, opcoes, precos, euros, termos, t }
 }) {
   const formas = opcoes.map((o) => ({ ...o, precos: precos.filter((p) => p.plano === plano && o.periodos.includes(p.periodo)) })).filter((o) => o.precos.length > 0);
   if (formas.length === 0) return null;
-  const [antes, depois = ""] = t.direitos.split("{termos}");
   return (
     <div className="flex flex-col gap-3 border-t border-linha pt-4">
       <h3 className="font-titulo text-xl font-bold">{t.titulo}</h3>
@@ -60,14 +74,14 @@ export function PagarSemCartao({ lang, plano, opcoes, precos, euros, termos, t }
           );
         })}
       </div>
-      <p className="text-sm text-texto-2">{antes}<Link className="underline" href={`/${lang}/termos`}>{termos}</Link>{depois}</p>
+      <Direitos lang={lang} termos={termos} t={t} />
     </div>
   );
 }
 
 /** O pagamento à espera (dados para pagar e "Já paguei") e os anteriores. */
-export function PagamentosFeitos({ lang, lista, nomes, euros, data, dataHora, agora, t }: {
-  lang: string; lista: Pagamento[]; nomes: Record<string, string>; euros: (c: number) => string; data: (v: string) => string; dataHora: (v: string) => string; agora: number; t: T;
+export function PagamentosFeitos({ lang, lista, nomes, euros, data, dia, dataHora, agora, t }: {
+  lang: string; lista: Pagamento[]; nomes: Record<string, string>; euros: (c: number) => string; data: (v: string) => string; dia: (v: string) => string; dataHora: (v: string) => string; agora: number; t: T;
 }) {
   const aberto = lista.find((p) => p.estado === "pendente"
     // Um MB WAY já fora do tempo de aceitar não diz "aceita na app": passa para baixo.
@@ -113,10 +127,10 @@ export function PagamentosFeitos({ lang, lista, nomes, euros, data, dataHora, ag
                     <button type="submit" className={botao}>{t.verificar}</button>
                   </form>
                 )}
-                <p className="text-sm text-texto-2">{data(p.criado_em)} · {(estados[p.estado] ?? p.estado).replace("{data}", p.fim ? data(p.fim) : "")}</p>
+                <p className="text-sm text-texto-2">{data(p.criado_em)} · {(estados[p.estado] ?? p.estado).replace("{data}", p.fim ? dia(p.fim) : "")}</p>
                 {p.resolucao_em ? <p className="text-sm">{t.resolver.pedida.replace("{data}", dataHora(p.resolucao_em))}</p> : p.resolucao_ate && (
                   <Link className="inline-flex min-h-11 items-center underline" href={`/${lang}/conta/plano/livre-resolucao?id=${p.id}`}>
-                    {t.resolver.botao.replace("{data}", data(p.resolucao_ate))}
+                    {t.resolver.botao.replace("{data}", dia(p.resolucao_ate))}
                   </Link>
                 )}
               </li>

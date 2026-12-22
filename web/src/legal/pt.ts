@@ -56,10 +56,10 @@ export const pt: TextosLegais = {
           "O plano grátis não custa nada. Os planos pagos são o Pro e o Equipa, por um mês ou por um ano. O que cada um inclui e o preço estão na página inicial e em O meu plano. O preço que vês antes de pagar é o total em euros, já com o IVA, quando é devido.",
           [
             "Multibanco e MB WAY (nos países em que aparecem em O meu plano): cada pagamento vale um mês ou um ano e não renova sozinho. Se pagares outra vez antes de acabar, o tempo novo começa quando acaba o que já tens.",
-            "Cartão, pelo Stripe (quando aparecer em O meu plano): é uma subscrição e renova sozinha no fim de cada mês ou ano, até a cancelares em O meu plano. Depois de cancelares, o plano fica ativo até ao fim do que já pagaste.",
+            "Cartão, pelo Stripe: é uma subscrição e renova sozinha no fim de cada mês ou ano, até a cancelares em O meu plano. Depois de cancelares, o plano fica ativo até ao fim do que já pagaste.",
           ],
           "O contrato começa quando o pagamento é confirmado, e o plano fica ativo logo a seguir. Uma referência ou um pedido MB WAY por pagar não te obriga a nada: expira.",
-          "Tens 14 dias, a contar do dia do pagamento, para resolver o contrato sem dizer porquê (livre resolução). Vale para todos os membros, também no Brasil, e mesmo que já tenhas usado o plano. Para o fazeres, usa \"Resolver o contrato aqui\" em O meu plano (Multibanco e MB WAY) ou escreve-nos para {EMAIL} antes de o prazo acabar, por palavras tuas ou com o modelo abaixo.",
+          "Tens 14 dias, a contar do dia do primeiro pagamento de cada compra ou subscrição, para resolver o contrato sem dizer porquê (livre resolução). Vale para todos os membros, também no Brasil, e mesmo que já tenhas usado o plano. Para o fazeres, usa \"Resolver o contrato aqui\" em O meu plano ou escreve-nos para {EMAIL} antes de o prazo acabar, por palavras tuas ou com o modelo abaixo.",
           "Confirmamos por e-mail, em 24 horas, que recebemos o pedido e devolvemos tudo o que pagaste no prazo de 14 dias, sem custos para ti, pelo mesmo meio de pagamento. Se não for possível por esse meio, combinamos contigo uma transferência para o teu IBAN. O plano termina com a devolução.",
           "Modelo de livre resolução (só se quiseres usá-lo): \"Para {EMPRESA}, {MORADA}, {EMAIL}: comunico que resolvo o meu contrato relativo ao plano LapsMate [Pro ou Equipa], compra n.º …, paga em …. Nome: …. Morada: …. Data: ….\"",
           "Emitimos uma fatura por cada pagamento e mandamo-la por e-mail. Se quiseres contribuinte na fatura, indica-o antes de pagares.",
@@ -204,7 +204,7 @@ export const pt: TextosLegais = {
             "Códigos de proteção contra abusos (IP e e-mail em hash): até 3 dias.",
             "O som das respostas do engenheiro fica guardado sem qualquer identificação tua, para não ser gerado duas vezes; não é apagado quando apagas a conta. Não tem prazo definido.",
           ],
-          "Quando apagas a conta no site, apagamos logo a conta, o perfil, as sessões, os ficheiros das voltas, os clips e o resto dos teus dados; as equipas de que és dono passam a outro membro (ou são apagadas, se não houver mais ninguém). Se o pedires por e-mail, fazemo-lo no prazo de um mês. Fica só o que a lei nos obriga a guardar: as faturas, durante 10 anos, no nosso programa de faturação e no Stripe. O registo do pagamento fica sem ligação a ti. As cópias de segurança do nosso prestador podem ainda conter os dados até serem substituídas por outras mais recentes, sem serem usadas.",
+          "Quando apagas a conta no site, apagamos logo a conta, o perfil, as sessões, os ficheiros das voltas, os clips e o resto dos teus dados; as equipas de que és dono passam a outro membro (ou são apagadas, se não houver mais ninguém). Se o pedires por e-mail, fazemo-lo no prazo de um mês. Fica só o que a lei nos obriga a guardar: as faturas, durante 10 anos, no nosso programa de faturação e no Stripe. Se ainda faltar emitir uma fatura tua, guardamos o nome, o contribuinte, a morada e o e-mail até a emitirmos. O registo do pagamento fica sem ligação a ti. As cópias de segurança do nosso prestador podem ainda conter os dados até serem substituídas por outras mais recentes, sem serem usadas.",
         ],
       },
       {

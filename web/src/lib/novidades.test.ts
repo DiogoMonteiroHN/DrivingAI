@@ -16,6 +16,7 @@ const modelos = {
   plano_pago: "Tens o {plano} até {data}.",
   plano_acaba: "O teu {plano} acaba a {data}.",
   plano_equipa: "plano Equipa",
+  livre_resolucao: "Pedido de livre resolução.",
 };
 
 test("lê a resposta de minhas_novidades()", () => {

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -8,7 +9,7 @@ import { Cartao } from "../../_painel/blocos";
 import { lerPrecosPublicos } from "@/lib/precos";
 import { TEXTOS_LEGAIS } from "@/legal";
 import { abrirPagamento, abrirPortal, guardarFatura } from "./acoes";
-import { type Opcao, type Pagamento, PagamentosFeitos, PagarSemCartao } from "./referencia";
+import { diaLisboa, Direitos, type Opcao, type Pagamento, PagamentosFeitos, PagarSemCartao, type ResolucaoCartao } from "./referencia";
 
 // O meu plano (passo 4.1): o plano atual (escrito só pelo webhook do Stripe) e os botões
 // para assinar o Pro ou gerir a subscrição. Sem configuração: "em preparação", nada se cobra.
@@ -27,6 +28,8 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
   const conta = await exigirConta(lang, `/${lang}/conta/plano`);
   let sub: Sub | null = null;
   let configurado = false;
+  let modoTeste = false;
+  let cartao = null as ResolucaoCartao | null;
   let planos: Record<string, boolean> = { pro_mensal: false, pro_anual: false, equipa_mensal: false, equipa_anual: false };
   let falhou = false;
   let pelaEquipa: { equipa: string; dono: string } | null = null;
@@ -38,7 +41,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
   let fatura = null as { numero: string; nome: string | null } | null;
   let precos: ReturnType<typeof lerPrecosPublicos> = [];
   if (conta) {
-    const [a, e, eq, bt, rc, op, pr, pp, cs, fa] = await Promise.all([
+    const [a, e, eq, bt, rc, op, pr, pp, cs, fa, rcc] = await Promise.all([
       conta.supabase.from("subscriptions").select("fornecedor, plano, estado, periodo, renova_em, cancelar_no_fim")
         .eq("user_id", conta.user.id).maybeSingle(),
       chamarPagamentos({ acao: "estado" }),
@@ -52,6 +55,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
       conta.supabase.rpc("precos_publicos"),
       conta.supabase.rpc("tenho_cliente_stripe"),
       conta.supabase.from("billing_details").select("numero, nome").eq("user_id", conta.user.id).maybeSingle(),
+      conta.supabase.rpc("minha_resolucao_cartao"),
     ]);
     clienteStripe = cs.data === true;
     fatura = (fa.data as typeof fatura) ?? null;
@@ -66,6 +70,8 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
     falhou = !!a.error || !!eq.error || !!bt.error;
     sub = (a.data as Sub | null) ?? null;
     configurado = e.status === 200 && e.corpo?.configurado === true;
+    modoTeste = configurado && e.corpo?.modo !== "real";
+    cartao = ((rcc.data ?? []) as ResolucaoCartao[])[0] ?? null;
     const p = e.corpo?.planos as Record<string, unknown> | undefined;
     planos = Object.fromEntries(["pro_mensal", "pro_anual", "equipa_mensal", "equipa_anual"].map((k) => [k, p?.[k] === true]));
   }
@@ -109,7 +115,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
       <h1 className="font-titulo text-4xl font-bold">{t.titulo}</h1>
-      {configurado && <p className="rounded-lg border-l-4 border-cobre bg-superficie p-3">{t.modoTeste}</p>}
+      {modoTeste && <p className="rounded-lg border-l-4 border-cobre bg-superficie p-3">{t.modoTeste}</p>}
       {q.pagamento === "ok" && <p role="status" className="text-verde">{t.pagamentoOk}</p>}
       {q.pagamento === "cancelado" && <p role="status">{t.pagamentoCancelado}</p>}
       {erro && <p role="alert" className="text-vermelho-dado">{erro}</p>}
@@ -165,11 +171,16 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
             ) : (
               <p className="font-titulo text-3xl font-bold">{nomes.gratis}</p>
             )}
+            {cartao && (cartao.resolucao_em ? <p className="text-sm">{rf.resolver.pedida.replace("{data}", dataHora(cartao.resolucao_em))}</p> : cartao.resolucao_ate && (
+              <Link className="inline-flex min-h-11 w-fit items-center underline" href={`/${lang}/conta/plano/livre-resolucao?id=${cartao.id}`}>
+                {rf.resolver.botao.replace("{data}", diaLisboa(lang, cartao.resolucao_ate))}
+              </Link>
+            ))}
             {/* A data da beta vê-se sempre, também a quem tem subscrição ou lugar de equipa. */}
             {fimBeta && (emCurso || pelaEquipa) && !(proAPagar && !pelaEquipa) && <p className="text-texto-2">{t.betaTambem.replace("{data}", fimBeta)}</p>}
             {ofertaAte && (emCurso || pelaEquipa || fimBeta) && <p className="text-texto-2">{t.ofertaTambem.replace("{data}", () => dataLonga(ofertaAte))}</p>}
           </Cartao>
-          <PagamentosFeitos lang={lang} lista={pagamentos} nomes={nomes} euros={euros} data={dataLonga} dataHora={dataHora} agora={agora} t={rf} />
+          <PagamentosFeitos lang={lang} lista={pagamentos} nomes={nomes} euros={euros} data={dataLonga} dia={(v) => diaLisboa(lang, v)} dataHora={dataHora} agora={agora} t={rf} />
           {renovar && sub && (
             <Cartao titulo={rf.renovarTitulo} idTitulo="renovar">
               <p className="text-texto-2">{rf.renovarTexto}</p>
@@ -232,17 +243,21 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
                   <p className="text-sm text-texto-3">{t.precoNoPagamento}</p>
                   {!planos[`${plano}_mensal`] && !planos[`${plano}_anual`] && <p className="text-sm">{t.semPrecos}</p>}
                   <div className="flex flex-wrap gap-3">
-                    {(["mensal", "anual"] as const).map((periodo) => (
+                    {(["mensal", "anual"] as const).map((periodo) => {
+                      const valor = precos.find((p) => p.plano === plano && p.periodo === periodo)?.valor_cents;
+                      return (
                       <form key={periodo} action={abrirPagamento}>
                         <input type="hidden" name="lang" value={lang} />
                         <input type="hidden" name="plano" value={plano} />
                         <input type="hidden" name="periodo" value={periodo} />
                         <button type="submit" className={botao} disabled={!planos[`${plano}_${periodo}`]}>
-                          {(plano === "pro" ? t.assinar : t.assinarEquipa as Record<string, string>)[periodo]}
+                          {(plano === "pro" ? t.assinar : t.assinarEquipa as Record<string, string>)[periodo]}{valor ? `: ${euros(valor)}` : ""}
                         </button>
                       </form>
-                    ))}
+                      );
+                    })}
                   </div>
+                  <Direitos lang={lang} termos={TEXTOS_LEGAIS[lang].nav.termos} t={rf} />
                 </>
               )}
               <PagarSemCartao lang={lang} plano={plano} opcoes={opcoes} precos={precos} euros={euros} termos={TEXTOS_LEGAIS[lang].nav.termos} t={rf} />

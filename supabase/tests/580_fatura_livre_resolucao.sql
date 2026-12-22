@@ -19,6 +19,9 @@ do $$ begin
   assert public.fim_livre_resolucao('2026-12-22 13:00+00') = '2027-01-05 23:59:59+00';
   assert public.fim_livre_resolucao('2026-12-19 13:00+00') = '2027-01-04 23:59:59+00';
   assert public.fim_livre_resolucao('2026-12-20 13:00+00') = '2027-01-04 23:59:59+00';
+  -- 18/12: o 14.º dia é 1/1 (feriado, sexta), passa para segunda 4/1. 11/12: 25/12, passa para segunda 28/12.
+  assert public.fim_livre_resolucao('2026-12-18 13:00+00') = '2027-01-04 23:59:59+00';
+  assert public.fim_livre_resolucao('2026-12-11 13:00+00') = '2026-12-28 23:59:59+00';
   assert public.fim_livre_resolucao('2026-07-01 23:30+00') = '2026-07-16 22:59:59+00', 'dia de Lisboa no verão';
 end $$;
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000580a1', 'admin@x.pt'), ('00000000-0000-0000-0000-0000000580b2', 'b@x.pt'),
@@ -39,6 +42,7 @@ insert into public.pagamentos_referencia (id, user_id, plano, periodo, valor_cen
 select pg_temp.as_user('00000000-0000-0000-0000-0000000580b2', 'aal1');
 do $$ begin
   assert public.guardar_dados_fatura('123456780') = 'nif' and public.guardar_dados_fatura('PT 123 456 789', 'X') = 'nome';
+  assert public.guardar_dados_fatura('', 'Costa Lda') = 'nif', 'nome sem NIF não se perde em silêncio';
   assert public.guardar_dados_fatura('PT 123 456 789', '  Costa   Lda. ') = 'ok';
   assert (select (numero, nome, tipo) = ('123456789', 'Costa Lda.', 'NIF') from public.billing_details);
   assert public.guardar_dados_fatura('508025338', '') = 'ok';
@@ -77,6 +81,8 @@ do $$ declare a record; begin
   select * into a from public.anomalias_pagamento() where motivo = 'livre_resolucao';
   assert a.detalhe ->> 'email' = 'b@x.pt' and a.detalhe ->> 'pedido' = 'LM000000058001' and a.detalhe ? 'devolver_ate';
   assert public.resolver_anomalia_pagamento(a.id);
+  assert (select count(*) from public.avisos where tipo = 'livre_resolucao' and modulo = 'admin') = 1, 'aviso no sino';
+  assert pg_temp.fails($q$select public.marcar_fatura_referencia('LM000000058002', 'ft 2026/12')$q$), 'número repetido';
   assert (select not detalhe ? 'email' from public.anomalias_pagamento(true) where motivo = 'livre_resolucao');
 end $$;
 reset role;
@@ -87,6 +93,21 @@ end $$;
 reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000580b2', 'aal1');
 do $$ begin assert public.guardar_dados_fatura('') = 'apagado'; assert not exists (select 1 from public.billing_details); end $$;
+do $$ begin assert public.guardar_dados_fatura('508025338', 'Costa Lda') = 'ok'; end $$;
+reset role;
+-- Apagar a conta: a compra por faturar fica com os dados; a já faturada e as de teste não.
+do $$ begin
+  perform public.preparar_apagar_conta('00000000-0000-0000-0000-0000000580b2');
+  delete from auth.users where id = '00000000-0000-0000-0000-0000000580b2';
+  assert (select array_agg(id) from public.pagamentos_referencia where fatura_dados is not null) = array['LM000000058002'];
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000580a1');
+do $$ begin
+  assert (select (nome, nif, email) = ('Costa Lda', '508025338', 'b@x.pt') and morada like 'Rua A 1%' from public.admin_faturas() where id = 'LM000000058002');
+  assert (select nome is null from public.admin_faturas() where id = 'LM000000058001');
+  assert public.marcar_fatura_referencia('LM000000058002', 'FT 2026/13');
+  assert (select nome is null and nif is null from public.admin_faturas() where id = 'LM000000058002'), 'faturada: dados apagados';
+end $$;
 reset role;
 rollback;
 select 'Fatura e livre resolução: todos os testes passaram' as resultado;
