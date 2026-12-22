@@ -47,6 +47,15 @@ function text(v: unknown, max: number, opcional = false): string | undefined | n
 
 const erro = (status: number, e: string): Resposta => ({ status, body: { ok: false, erro: e } });
 
+/** Erro da base de dados ao gravar → chave curta e estado HTTP. A região (código da lista
+ *  oficial) só muda uma vez a cada 30 dias com a sessão do piloto (migração
+ *  20261220046000: o trigger recusa com "regiao_recente"). */
+export function erroGuardar(e: { code?: string; message?: string }): { erro: string; status: number } {
+  if (typeof e.message === "string" && e.message.startsWith("regiao_recente")) return { erro: "regiao_recente", status: 409 };
+  if (e.code?.startsWith("22") || e.code === "23514") return { erro: "campo", status: 400 };
+  return { erro: "falhou", status: 500 };
+}
+
 export async function handle(userId: string | null, body: unknown, deps: Deps): Promise<Resposta> {
   if (!userId) return erro(401, "sessao");
   if (!body || typeof body !== "object") return erro(400, "pedido");

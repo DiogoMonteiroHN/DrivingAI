@@ -2,13 +2,14 @@ import { notFound } from "next/navigation";
 import { HTML_LANG, hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
-import { ERROS_PERFIL } from "@/lib/perfil";
+import { ERROS_PERFIL, proximaMudancaRegiao } from "@/lib/perfil";
 import { Cartao } from "../../_painel/blocos";
 import { guardarMorada, guardarPerfil } from "./acoes";
 
 // O meu perfil (RGPD art. 16): corrigir o nome, o apelido, o nome público e a morada, com as
 // regras do registo. A data de nascimento e o país só se veem (corrigem-se por e-mail); os
-// dados das faturas ficam no Stripe.
+// dados das faturas ficam no Stripe. A região (campeonatos regionais) só muda uma vez a cada
+// 30 dias; a base de dados é que recusa (20261220046000), aqui só se explica.
 type Perfil = { nome: string; apelido: string; nome_publico: string; data_nascimento: string };
 type Morada = { rua: string; numero: string | null; complemento: string | null; codigo_postal: string; localidade: string; regiao: string | null; pais: string; validada_em: string | null };
 
@@ -24,6 +25,7 @@ export default async function MeuPerfil({ params, searchParams }: PageProps<"/[l
   let morada: Morada | null = null;
   let regioes: string[] = [];
   let minhaRegiao: string | null = null;
+  let regiaoMudadaEm: unknown = null;
   let regionais: { campeonato: string; regiao: string }[] = [];
   if (conta) {
     const [p, m, mr, ra] = await Promise.all([
@@ -40,6 +42,9 @@ export default async function MeuPerfil({ params, searchParams }: PageProps<"/[l
     if (morada) {
       const { data } = await conta.supabase.from("regioes").select("nome").eq("pais", morada.pais).order("nome");
       regioes = Array.isArray(data) ? data.map((x) => String((x as { nome: unknown }).nome)) : [];
+      // À parte: sem a migração 20261220046000 a coluna não existe e só falha esta leitura.
+      const rm = await conta.supabase.from("addresses").select("regiao_mudada_em").eq("user_id", conta.user.id).maybeSingle();
+      regiaoMudadaEm = (rm.data as { regiao_mudada_em?: unknown } | null)?.regiao_mudada_em ?? null;
     }
   }
   const erros = t.erros as Record<string, string>;
@@ -49,6 +54,8 @@ export default async function MeuPerfil({ params, searchParams }: PageProps<"/[l
   const nascimento = perfil
     ? new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${perfil.data_nascimento}T00:00:00Z`))
     : "";
+  const proxima = morada ? proximaMudancaRegiao(regiaoMudadaEm, new Date()) : null;
+  const proximaTexto = proxima ? new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeStyle: "short", timeZone: "UTC", timeZoneName: "short" } as Intl.DateTimeFormatOptions).format(proxima) : "";
   const pais = morada ? new Intl.DisplayNames([HTML_LANG[lang]], { type: "region" }).of(morada.pais) ?? morada.pais : "";
   const caixa = "min-h-11 rounded-lg border border-linha-forte bg-fundo px-3";
   const botao = "min-h-11 w-fit cursor-pointer rounded-lg bg-botao px-4 text-white";
@@ -100,6 +107,8 @@ export default async function MeuPerfil({ params, searchParams }: PageProps<"/[l
                   <>
                     <datalist id="regioes">{regioes.map((r) => <option key={r} value={r} />)}</datalist>
                     <p className="text-sm text-texto-3">{minhaRegiao ? t.regiaoConta.replace("{regiao}", minhaRegiao) : t.regiaoNaoConta}</p>
+                    <p className="text-sm text-texto-3">{t.regiaoLimite}</p>
+                    {proxima && <p role="note" className="border-l-4 border-cobre p-3 text-sm">{t.regiaoProxima.replace("{data}", proximaTexto)}</p>}
                   </>
                 )}
                 {regionais.map((c) => (

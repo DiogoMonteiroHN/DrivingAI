@@ -833,6 +833,7 @@
         "fechado": "Este campeonato não aceita mais pilotos.",
         "pais": "Só podem entrar pilotos com endereço em um dos países deste campeonato. Quem já entrou e saiu só pode voltar com o endereço no mesmo país.",
         "regiao": "Só podem entrar pilotos com endereço nesta região (o distrito, a província ou o estado escrito no endereço tem que bater com a lista). Quem já entrou e saiu só pode voltar com o endereço na mesma região.",
+        "regiao_recente": "Você mudou a região do endereço depois que este campeonato começou, por isso não pode entrar nele. Você pode entrar nos próximos campeonatos da sua região.",
         "nivel": "Este campeonato é só para outro nível de licença.",
         "perfil": "Termine primeiro o cadastro.",
         "semRondas": "As inscrições abrem quando o calendário for anunciado."
@@ -1376,11 +1377,14 @@
         "erro": "Não foi possível salvar. Tente de novo.",
         "morada": "Não conseguimos aceitar este endereço. Confirme o CEP e a cidade.",
         "pais": "O país não muda aqui.",
-        "sem_morada": "Não encontramos seu endereço. Escreva para a gente para corrigir."
+        "sem_morada": "Não encontramos seu endereço. Escreva para a gente para corrigir.",
+        "regiao_recente": "A região só pode ser mudada uma vez a cada 30 dias. Se você se enganou, escreva para a gente (o contato está na Política de Privacidade)."
       },
       "regiaoConta": "Sua região conta para os campeonatos regionais: {regiao}.",
       "regiaoNaoConta": "Esta região não bate com a lista oficial, por isso você não entra em campeonatos regionais. Escolha uma das sugestões.",
-      "regionalAviso": "Você está no campeonato regional \"{campeonato}\" ({regiao}). Se mudar a região do endereço, deixa de pontuar nas rodadas abertas e não pode voltar a entrar com outra região."
+      "regionalAviso": "Você está no campeonato regional \"{campeonato}\" ({regiao}). Se mudar a região do endereço, deixa de pontuar nas rodadas abertas e não pode voltar a entrar com outra região.",
+      "regiaoLimite": "Para os campeonatos regionais serem justos, a região só pode ser mudada uma vez a cada 30 dias, e quem muda depois que um campeonato regional começou não entra nesse campeonato. Mudar só a forma de escrever (por exemplo, \"Estado de São Paulo\" ou \"SP\") não conta.",
+      "regiaoProxima": "Você mudou a região há pouco: só pode mudar de novo a partir de {data}."
     }
   },
   "painel": {
