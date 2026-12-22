@@ -3,12 +3,12 @@
 -- 1. Entrada recente (exportar os dados, apagar a conta): só conta a sessão de quem entrou no
 --    site. A sessão de um PC ligado (app_dispositivos) nasce sem o piloto voltar a provar que é
 --    ele, por isso não serve; uma sessão já terminada também não. 'password' deixa de contar: o
---    produto não tem palavras-passe. A sessão da app também não confirma a ligação de outro PC.
+--    produto não tem palavras-passe. Uma sessão dessas também não confirma a ligação de outro PC.
 -- 2. Escritas diretas pela API com teto por piloto e por dia (sessões, voltas, rádio), e
 --    telemetria no Storage com teto por piloto. Muito acima do uso normal (uma volta tem
 --    dezenas de KB; 24 h seguidas de voltas de 90 s são 960).
 -- 3. Link de entrada: o contador por e-mail sobe só depois de o Auth aceitar o pedido (CAPTCHA
---    incluído). Antes só se lê. Os contadores por IP e por par continuam a subir antes.
+--    incluído), exista a conta ou não. Antes só se lê. Os contadores por IP e por par continuam a subir antes.
 -- 4. Relatórios de erro: teto de bytes por IP, e uma parte do total reservada a quem tem sessão.
 --
 -- Funções mudadas (reposição: a definição anterior está no ficheiro indicado):
@@ -53,7 +53,9 @@ declare
 begin
   if u is null or coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false)
      or not exists (select 1 from public.profiles p where p.id = u)
-     or exists (select 1 from public.app_dispositivos d where d.session_id = public.sessao_do_jwt()) then
+     -- Só uma sessão viva do site: a de um PC (mesmo já desligado, cujo token ainda dura até
+     -- 1 h) não liga outro PC.
+     or not public.sessao_de_entrada(u, public.sessao_do_jwt()) then
     raise exception 'sem_conta' using errcode = '42501';
   end if;
   if coalesce(auth.jwt() ->> 'aal', 'aal1') <> 'aal2'
@@ -87,7 +89,8 @@ create trigger radio_limite_diario before insert on public.radio_messages
   for each row execute function public.limite_diario('radio', '20000');
 
 -- Pode enviar mais telemetria? Até 3000 ficheiros e 500 MB em 24 h, e 10 GB ao todo. Passar o
--- teto levanta um erro em vez de false: um false é uma recusa definitiva para a app.
+-- teto levanta um erro em vez de false: um false é uma recusa definitiva para a app;
+-- com 'limite_envio' (ou um erro 5xx) ela guarda a volta no PC e tenta mais tarde.
 create function public.pode_enviar_volta() returns boolean
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -124,6 +127,9 @@ create policy "laps: o próprio envia" on storage.objects for insert to authenti
       select 1 from public.sessions s
       where s.id::text = (storage.foldername(name))[2] and s.user_id = (select auth.uid())
     )
+    -- Só o envio direto (o que a app usa): um link de envio assinado, o S3 ou uma cópia passavam
+    -- ao lado do teto, porque este confere-se quando o ficheiro entra.
+    and storage.operation() in ('storage.object.upload', 'object.upload')
     and public.pode_enviar_volta()
   );
 -- 8 MB: o máximo que a app escreve e que o site e a volta-aberta leem (era 20 MB).

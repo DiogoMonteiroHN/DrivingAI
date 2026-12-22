@@ -50,7 +50,10 @@ reset role;
 delete from public.app_dispositivos where session_id = '00000000-0000-4000-8000-0000000054a2';
 delete from auth.sessions where id = '00000000-0000-4000-8000-0000000054a2';
 select pg_temp.como('00000000-0000-4000-8000-0000000054a0', '00000000-0000-4000-8000-0000000054a2');
-do $$ begin assert not public.entrada_recente(900), 'sessão terminada contou'; end $$;
+do $$ begin
+  assert not public.entrada_recente(900), 'sessão terminada contou';
+  assert pg_temp.codigo($q$select public.confirmar_ligacao('LMTSABCD')$q$) = '42501 sem_conta', 'um PC desligado ligou outro';
+end $$;
 reset role;
 select pg_temp.como('00000000-0000-4000-8000-0000000054a0', '00000000-0000-4000-8000-0000000054b1');
 do $$ begin assert not public.entrada_recente(900), 'sessão de outra conta contou'; end $$;
@@ -91,7 +94,12 @@ $$;
 grant execute on function pg_temp.envia(int) to public;
 insert into storage.objects (bucket_id, name, metadata) values ('laps', '00000000-0000-4000-8000-0000000054a0/x/1.zst', '{"size": 99999999999}');
 select pg_temp.como('00000000-0000-4000-8000-0000000054b0', '00000000-0000-4000-8000-0000000054b1');
-do $$ begin assert pg_temp.envia(1) = 'ok', pg_temp.envia(2); end $$;
+do $$ begin
+  assert pg_temp.envia(1) = 'ok', pg_temp.envia(2);
+  perform set_config('storage.operation', 'storage.object.sign_upload_url', true);
+  assert pg_temp.envia(2) like '42501%', 'criou um link de envio assinado';
+  perform set_config('storage.operation', 'storage.object.upload', true);
+end $$;
 reset role;
 insert into storage.objects (bucket_id, name, metadata) values ('laps', '00000000-0000-4000-8000-0000000054b0/x/1.zst', jsonb_build_object('size', 500 * 1024 * 1024));
 select pg_temp.como('00000000-0000-4000-8000-0000000054b0', '00000000-0000-4000-8000-0000000054b1');

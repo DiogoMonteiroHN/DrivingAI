@@ -11,6 +11,10 @@ export type EstadoLink = {
   estado: "novo" | "enviado" | "erroEmail" | "erroCaptcha" | "muitas" | "indisponivel" | "erro";
 };
 
+/** Recusas do Auth que só acontecem depois do CAPTCHA conferido. Contam como um envio: se "sem
+ *  conta" não contasse, o limite revelava que e-mails têm conta. */
+const CONTA_NA_MESMA = new Set(["otp_disabled", "signup_disabled", "user_not_found", "over_email_send_rate_limit"]);
+
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[A-Za-z]{2,24}$/;
 
 /** Sobe os contadores do IP e do par, e lê o do e-mail, na base de dados. true = dentro do limite; null = a base
@@ -81,7 +85,7 @@ export async function enviarLink(lang: Locale, emailBruto: string, seguinte: str
     if (error?.code === "captcha_failed") console.warn("link: CAPTCHA recusado pelo Auth");
     // Só um pedido aceite (com o CAPTCHA conferido) gasta o limite do e-mail: assim ninguém o
     // esgota por outra pessoa com tokens inventados.
-    if (supabase && !error && p.segredoLimites) {
+    if (supabase && (!error || CONTA_NA_MESMA.has(error.code ?? "")) && p.segredoLimites) {
       await linkEnviadoServidor(chaveLimite("email", emailParaLimite(email), p.segredoLimites));
     }
   });
