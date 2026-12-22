@@ -47,5 +47,19 @@ do $$ begin
   update public.subscriptions set stripe_subscription_id = 'sub_590c' where stripe_subscription_id = 'sub_590a';
   assert (select contrato_em is not null and resolucao_em is null from public.subscriptions where stripe_subscription_id = 'sub_590c');
 end $$;
+-- Nunca chegou a estar paga: sem prazo. Só conta quando ficar ativa.
+do $$ begin
+  update public.subscriptions set stripe_subscription_id = 'sub_590d', estado = 'cancelada' where stripe_subscription_id = 'sub_590c';
+  assert (select contrato_em is null from public.subscriptions where stripe_subscription_id = 'sub_590d');
+  -- De Multibanco/MB WAY para cartão, pelo caminho do webhook: tem prazo logo no primeiro evento.
+  update public.subscriptions set fornecedor = 'ifthenpay', stripe_subscription_id = null, lido_stripe_em = null, renova_em = now() - interval '1 day'
+    where user_id = '00000000-0000-0000-0000-0000000590a1';
+  assert (select contrato_em is null and fornecedor = 'ifthenpay' from public.subscriptions where user_id = '00000000-0000-0000-0000-0000000590a1');
+  insert into public.addresses (user_id, pais, rua, numero, localidade, regiao, codigo_postal)
+    values ('00000000-0000-0000-0000-0000000590a1', 'PT', 'Rua A', '1', 'Lisboa', 'Lisboa', '1000-001');
+  assert public.aplicar_subscricao_stripe('evt_590', 'customer.subscription.created', '00000000-0000-0000-0000-0000000590a1', 'cus_590a', 'sub_590e',
+    'ativa', 'pro', 'mensal', now() + interval '30 days', false, now(), null) = 'aplicado';
+  assert (select fornecedor = 'stripe' and contrato_em is not null from public.subscriptions where stripe_subscription_id = 'sub_590e');
+end $$;
 rollback;
 select 'Livre resolução do cartão: todos os testes passaram' as resultado;

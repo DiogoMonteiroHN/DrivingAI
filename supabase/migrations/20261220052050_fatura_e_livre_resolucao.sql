@@ -78,10 +78,10 @@ revoke execute on function public.dados_fatura(uuid) from public, anon, authenti
 -- Super Admin: pagamentos a sério, para emitir a fatura. Sem número primeiro.
 create function public.admin_faturas()
 returns table (id text, pago_em timestamptz, valor_cents integer, plano text, periodo text, metodo text, fornecedor text, estado text,
-  nome text, nif text, morada text, email text, fatura_numero text, fatura_em timestamptz, resolucao_em timestamptz, inicio timestamptz, fim timestamptz)
+  nome text, nif text, morada text, email text, fatura_numero text, fatura_em timestamptz, resolucao_em timestamptz, inicio timestamptz, fim timestamptz, conta_apagada boolean)
 language sql stable security definer set search_path = '' as $$
   select p.id, p.pago_em, p.valor_cents, p.plano, p.periodo, p.metodo, p.fornecedor, p.estado,
-    d.x ->> 'nome', d.x ->> 'nif', d.x ->> 'morada', d.x ->> 'email', p.fatura_numero, p.fatura_em, p.resolucao_em, p.inicio, p.fim
+    d.x ->> 'nome', d.x ->> 'nif', d.x ->> 'morada', d.x ->> 'email', p.fatura_numero, p.fatura_em, p.resolucao_em, p.inicio, p.fim, p.user_id is null
   from public.pagamentos_referencia p
   cross join lateral (select coalesce(public.dados_fatura(p.user_id), p.fatura_dados) as x) d
   where public.is_super_admin() and p.modo = 'real' and p.estado in ('pago', 'pago_sem_efeito')

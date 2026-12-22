@@ -7,7 +7,7 @@ import { guardarNumeroFatura } from "./acoes";
 export type Fatura = {
   id: string; pago_em: string; valor_cents: number; plano: string; periodo: string; metodo: string; fornecedor: string; estado: string;
   nome: string | null; nif: string | null; morada: string | null; email: string | null; fatura_numero: string | null; fatura_em: string | null;
-  resolucao_em: string | null; inicio: string | null; fim: string | null;
+  resolucao_em: string | null; inicio: string | null; fim: string | null; conta_apagada: boolean;
 };
 const euros = (c: number) => new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" }).format(c / 100);
 const dia = new Intl.DateTimeFormat("pt-PT", { dateStyle: "short", timeZone: "Europe/Lisbon" });
@@ -63,6 +63,7 @@ export function Faturas({ lang, lista, site, empresa }: { lang: string; lista: F
                   <p className="text-sm text-texto-3">Compra {f.id}</p>
                   {f.estado === "pago_sem_efeito" && <p className="border-l-4 border-cobre p-3">Pago mas sem efeito no plano: é para devolver.</p>}
                   {f.resolucao_em && <p className="border-l-4 border-cobre p-3">Resolveu o contrato a {dia.format(new Date(f.resolucao_em))}: é para devolver.</p>}
+                  {f.conta_apagada && f.nome && <p className="border-l-4 border-cobre p-3">A conta foi apagada: ao guardares o número da fatura, estes dados apagam-se de vez.</p>}
                   <form action={guardarNumeroFatura} className="flex flex-wrap items-end gap-3">
                     <input type="hidden" name="lang" value={lang} />
                     <input type="hidden" name="id" value={f.id} />

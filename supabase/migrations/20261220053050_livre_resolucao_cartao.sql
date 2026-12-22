@@ -5,21 +5,23 @@
 
 alter table public.subscriptions add column contrato_em timestamptz, add column resolucao_em timestamptz;
 
--- contrato_em: quando esta subscrição do Stripe apareceu (paga). Outra subscrição: outro contrato.
+-- contrato_em: quando esta subscrição do Stripe ficou ativa pela primeira vez. Outra subscrição:
+-- outro contrato. Não olha para o fornecedor: quem vem do Multibanco/MB WAY ainda traz o antigo
+-- aqui (o trigger que o acerta corre depois deste).
 create function public.marcar_contrato_stripe() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  if new.fornecedor <> 'stripe' or new.stripe_subscription_id is null then
+  if tg_op = 'INSERT' or new.stripe_subscription_id is distinct from old.stripe_subscription_id then
     new.contrato_em := null;
     new.resolucao_em := null;
-  elsif tg_op = 'INSERT' or old.contrato_em is null or old.stripe_subscription_id is distinct from new.stripe_subscription_id then
+  end if;
+  if new.contrato_em is null and new.stripe_subscription_id is not null and new.estado in ('ativa', 'teste') then
     new.contrato_em := now();
-    new.resolucao_em := null;
   end if;
   return new;
 end $$;
 revoke execute on function public.marcar_contrato_stripe() from public, anon, authenticated, service_role;
-create trigger subscriptions_contrato before insert or update of fornecedor, stripe_subscription_id on public.subscriptions
+create trigger subscriptions_contrato before insert or update of estado, stripe_subscription_id on public.subscriptions
   for each row execute function public.marcar_contrato_stripe();
 
 -- A subscrição com cartão do piloto: até quando a pode resolver e quando o pediu (sem linha: nada).
