@@ -2019,7 +2019,8 @@
       "recompensas": "Rewards and prizes",
       "precos": "Plan prices",
       "metodos_pagamento": "Payment methods",
-      "fornecedores_pagamento": "Payment providers"
+      "fornecedores_pagamento": "Payment providers",
+      "programas_faturacao": "Invoicing software"
     },
     "acoes": {
       "criar": "Created",

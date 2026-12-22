@@ -1,18 +1,24 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { hasLocale } from "@/i18n/config";
 import { exigirSuperAdmin } from "@/lib/admin";
 import { Cartao } from "../../_painel/blocos";
 import type { DadosEmpresa } from "@/legal/tipos";
 import { dadosEmpresaFrescos } from "@/lib/empresa";
 import { resolverAnomalia, terminarPlanoCaso } from "./acoes";
+import { FaturasCartao } from "./cartao";
 import { assinatura, correio, type Fatura, Faturas } from "./faturas";
+import { type Listas, NOME_PROGRAMA, type NomePrograma, type Programa, Programas } from "./programas";
+import { chamarFaturacao } from "@/lib/pagamentos";
 
 // Super Admin → Pagamentos (passo 4.1): casos que o sistema não resolve sozinho (duas
 // subscrições, cliente de outra conta, país de fora, preço desconhecido, reembolsos e
 // disputas). Ver no Stripe, tratar lá (reembolsar, cancelar) e marcar aqui como resolvido.
 // Ferramenta interna: só em português.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
+// Emitir são vários pedidos seguidos ao programa de faturação.
+export const maxDuration = 60;
 
 type Linha = { id: number; em: string; motivo: string; nome_publico: string | null; detalhe: Record<string, unknown>; resolvida_em: string | null };
 
@@ -36,7 +42,36 @@ const ERROS: Record<string, string> = {
   "1": "Não foi possível ler ou atualizar.",
   numero: "Esse número de fatura já está noutro pagamento. Nada mudou.",
   confirmar: "Marca a confirmação antes de terminar o plano.",
+  confirmar_fatura: "Marca a confirmação antes de emitir.",
+  desligado: "Nenhum programa de faturação está ligado.",
+  credencial: "Essa chave não tem um formato válido. Nada mudou.",
+  credenciais: "Faltam as chaves desse programa.",
+  nif_empresa: "Falta o NIF nos Dados da empresa.",
+  outro_nif: "Essa conta é de outro NIF, diferente do que está nos Dados da empresa. O programa ficou desligado.",
+  ligar_moloni: "A ligação ao Moloni não ficou feita ou já acabou: entra outra vez.",
+  site: "Falta o endereço do site (SITE_URL) nos segredos das funções.",
+  escolhas: "Para ligar, escolhe o regime de IVA e todas as listas.",
+  por_verificar: "Verifica primeiro a conta.",
+  programa: "O programa de faturação não respondeu como devia.",
+  ensaio: "O ensaio não correu bem.",
+  compra: "Esse pagamento não existe ou não é para faturar.",
+  stripe: "Não foi possível ler o pagamento no Stripe.",
+  ja_emitida: "Esse pagamento já tem fatura emitida. Nada foi pedido.",
+  espera: "Há um pedido a decorrer para esse pagamento: espera 2 minutos.",
+  outro_programa: "Houve uma tentativa no outro programa que ficou sem resposta. Confirma lá e escreve o número à mão.",
+  recusada: "O programa recusou e a fatura não foi emitida.",
+  incerta: "Não se sabe se a fatura foi emitida: confirma no programa. Daqui a 2 minutos podes tentar outra vez; se já lá estiver, fica com essa.",
+  sem_resposta: "Sem resposta a tempo. Vê o estado do pagamento em baixo antes de repetir.",
   vigor: "Esse pagamento já não é o que está em vigor: nada mudou.",
+};
+/** Porque é que uma fatura tem de ser feita à mão no programa. */
+const A_MAO: Record<string, string> = {
+  pais: "o cliente não é de Portugal (o IVA pode ser outro)", ilhas: "a morada é da Madeira ou dos Açores (o IVA é outro)", nif: "o número fiscal não é um NIF português válido",
+  dados: "falta nome, morada ou código postal", conta: "a conta foi apagada", moeda: "o pagamento não foi em euros", valor: "o valor pago não é o total, ou houve uma devolução",
+};
+const OK: Record<string, string> = {
+  terminado: "Plano terminado. Devolve o dinheiro no backoffice do fornecedor.", credencial: "Chave guardada. Agora verifica a conta.",
+  programa: "Guardado.", ensaio: "Ensaio feito: o programa criou o documento de teste com o total certo.",
 };
 const HORAS_CONFIRMAR = 24;
 
@@ -77,7 +112,19 @@ export default async function Pagamentos({ params, searchParams }: PageProps<"/[
   const q = await searchParams;
   const todas = q.todas === "1";
   const supabase = await exigirSuperAdmin();
-  const [{ data, error }, ft, empresa] = await Promise.all([supabase.rpc("anomalias_pagamento", { p_todas: todas }), supabase.rpc("admin_faturas"), dadosEmpresaFrescos()]);
+  const pedido: NomePrograma | null = q.programa === "vendus" || q.programa === "moloni" ? q.programa : null;
+  const [{ data, error }, ft, empresa, conta] = await Promise.all([
+    supabase.rpc("anomalias_pagamento", { p_todas: todas }), supabase.rpc("admin_faturas"), dadosEmpresaFrescos(),
+    pedido ? chamarFaturacao({ acao: "verificar", programa: pedido }) : null,
+  ]);
+  // Depois de verificar a conta (que pode desligar o programa).
+  const pf = await supabase.rpc("admin_programas_faturacao");
+  const programas = (pf.data ?? []) as Programa[];
+  const ligado = programas.find((p) => p.ligado)?.programa ?? null;
+  const abertas = pedido && conta?.status === 200 ? { programa: pedido, listas: (conta.corpo?.listas ?? {}) as Listas } : null;
+  const erro = typeof q.erro === "string" ? q.erro : conta && conta.status !== 200 ? String(conta.corpo?.erro ?? "programa") : null;
+  const motivo = (typeof q.erro === "string" ? typeof q.motivo === "string" ? q.motivo : "" : String(conta?.corpo?.motivo ?? "")).slice(0, 200);
+  const site = (process.env.SITE_URL ?? "https://lapsmate.vercel.app").replace(/\/+$/, "");
   // A hora do pedido (a página é sempre feita no servidor, a cada visita).
   const agora = new Date().getTime();
   const linhas = (data ?? []) as Linha[];
@@ -87,8 +134,18 @@ export default async function Pagamentos({ params, searchParams }: PageProps<"/[
       <h1 id="titulo" className="font-titulo text-4xl font-bold">Pagamentos: casos por resolver</h1>
       <p className="text-texto-2">Estes casos não se resolvem sozinhos: trata-os no Stripe, no ifthenpay ou no Eupago e marca-os aqui.</p>
       <p><a className="inline-flex min-h-11 items-center underline" href={`/${lang}/admin/pagamentos${todas ? "" : "?todas=1"}`}>{todas ? "Ver só os abertos" : "Ver também os resolvidos"}</a></p>
-      {(error || ft.error || typeof q.erro === "string") && <p role="alert" className="text-vermelho-dado">{(!error && !ft.error && ERROS[String(q.erro)]) || ERROS["1"]}</p>}
-      {q.ok === "terminado" && <p role="status" className="text-verde">Plano terminado. Devolve o dinheiro no backoffice do fornecedor.</p>}
+      {(error || ft.error || pf.error || erro) && (
+        <p role="alert" className="text-vermelho-dado">
+          {error || ft.error || pf.error || !erro ? ERROS["1"] : erro === "a_mao" ? `Emite esta à mão no programa: ${A_MAO[motivo] ?? "os dados não chegam para a emitir daqui"}. Depois escreve o número.` : `${ERROS[erro] ?? ERROS["1"]}${motivo ? ` Resposta: ${motivo}` : ""}`}
+        </p>
+      )}
+      {typeof q.ok === "string" && (q.ok === "emitida" ? (
+        <p role="status" className="text-verde">
+          Fatura {typeof q.numero === "string" ? q.numero.slice(0, 60) : ""} emitida.
+          {q.aviso === "por_gravar" && <strong className="text-vermelho-dado"> Não ficou gravada aqui: escreve esse número à mão.</strong>}
+          {q.aviso === "valor" && <strong className="text-vermelho-dado"> O total no programa não é igual ao que foi pago: confirma-a lá.</strong>}
+        </p>
+      ) : OK[q.ok] && <p role="status" className="text-verde">{OK[q.ok]}</p>)}
       {linhas.length === 0 && !error ? (
         <p>Nada por resolver.</p>
       ) : (
@@ -130,7 +187,13 @@ export default async function Pagamentos({ params, searchParams }: PageProps<"/[
           </div>
         </Cartao>
       )}
-      <Faturas lang={lang} lista={(ft.data ?? []) as Fatura[]} empresa={empresa} site={(process.env.SITE_URL ?? "https://lapsmate.vercel.app").replace(/\/+$/, "")} />
+      <Faturas lang={lang} lista={(ft.data ?? []) as Fatura[]} empresa={empresa} site={site} programa={ligado} />
+      <section id="faturas-cartao" aria-labelledby="faturas-cartao-titulo" className="flex scroll-mt-8 flex-col gap-3">
+        <h2 id="faturas-cartao-titulo" className="font-titulo text-2xl font-bold">Faturas (cartão)</h2>
+        <p className="text-texto-2">Pagamentos do Stripe dos planos do LapsMate, com os dados que o cliente lá deu. {ligado ? `Emitem-se no ${NOME_PROGRAMA[ligado]}.` : "Liga um programa em baixo para emitires daqui."}</p>
+        <Suspense fallback={<p>A ler o Stripe…</p>}><FaturasCartao lang={lang} programa={ligado} /></Suspense>
+      </section>
+      <Programas lang={lang} lista={programas} abertas={abertas} volta={`${site}/pt/admin/pagamentos/moloni`} />
     </div>
   );
 }

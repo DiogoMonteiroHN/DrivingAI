@@ -1,9 +1,10 @@
 import type { DadosEmpresa } from "@/legal/tipos";
 import { Cartao } from "../../_painel/blocos";
 import { guardarNumeroFatura } from "./acoes";
+import { Emitir } from "./emitir";
 
-// Pagamentos por Multibanco e MB WAY (a sério) para faturar: os dados para o programa certificado
-// e o número da fatura emitida. Aqui não se emite nada. Ferramenta interna: só em português.
+// Pagamentos por Multibanco e MB WAY (a sério) para faturar: emitir no programa ligado, ou os dados
+// para o fazer à mão e o número da fatura. Ferramenta interna: só em português.
 export type Fatura = {
   id: string; pago_em: string; valor_cents: number; plano: string; periodo: string; metodo: string; fornecedor: string; estado: string;
   nome: string | null; nif: string | null; morada: string | null; email: string | null; fatura_numero: string | null; fatura_em: string | null;
@@ -33,14 +34,14 @@ function correioFatura(f: Fatura, site: string, empresa: DadosEmpresa): string {
   ]);
 }
 
-export function Faturas({ lang, lista, site, empresa }: { lang: string; lista: Fatura[]; site: string; empresa: DadosEmpresa }) {
+export function Faturas({ lang, lista, site, empresa, programa }: { lang: string; lista: Fatura[]; site: string; empresa: DadosEmpresa; programa: string | null }) {
   const falta = lista.filter((f) => !f.fatura_numero).length;
   return (
     <section id="faturas" aria-labelledby="faturas-titulo" className="flex scroll-mt-8 flex-col gap-3">
       <h2 id="faturas-titulo" className="font-titulo text-2xl font-bold">Faturas (Multibanco e MB WAY)</h2>
       <p className="text-texto-2">
-        O LapsMate não emite faturas: emite cada uma no teu programa de faturação com estes dados, manda-a por e-mail e escreve aqui o
-        número. Se depois devolveres o dinheiro, emite a nota de crédito. Os pagamentos com cartão não estão nesta lista: vê-os no Stripe e fatura-os também.
+        Com o Vendus ou o Moloni ligado (em baixo), emites daqui. Sem isso, ou quando o cliente não é de Portugal continental, emite a fatura
+        no teu programa com estes dados e escreve aqui o número. O e-mail com a fatura mandas tu. Se depois devolveres o dinheiro, emite a nota de crédito no programa.
       </p>
       {lista.length === 0 ? <p>Ainda não há pagamentos a sério.</p> : (
         <>
@@ -64,6 +65,7 @@ export function Faturas({ lang, lista, site, empresa }: { lang: string; lista: F
                   {f.estado === "pago_sem_efeito" && <p className="border-l-4 border-cobre p-3">Pago mas sem efeito no plano: é para devolver.</p>}
                   {f.resolucao_em && <p className="border-l-4 border-cobre p-3">Resolveu o contrato a {dia.format(new Date(f.resolucao_em))}: é para devolver.</p>}
                   {f.conta_apagada && f.nome && <p className="border-l-4 border-cobre p-3">A conta foi apagada: ao guardares o número da fatura, estes dados apagam-se de vez.</p>}
+                  {!f.fatura_numero && f.estado === "pago" && !f.conta_apagada && <Emitir lang={lang} id={f.id} programa={programa} tentativa={null} />}
                   <form action={guardarNumeroFatura} className="flex flex-wrap items-end gap-3">
                     <input type="hidden" name="lang" value={lang} />
                     <input type="hidden" name="id" value={f.id} />

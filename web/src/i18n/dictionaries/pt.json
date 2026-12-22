@@ -2019,7 +2019,8 @@
       "recompensas": "Recompensas e prémios",
       "precos": "Preços dos planos",
       "metodos_pagamento": "Métodos de pagamento",
-      "fornecedores_pagamento": "Fornecedores de pagamento"
+      "fornecedores_pagamento": "Fornecedores de pagamento",
+      "programas_faturacao": "Programa de faturação"
     },
     "acoes": {
       "criar": "Criou",
