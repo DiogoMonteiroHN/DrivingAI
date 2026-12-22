@@ -4,18 +4,18 @@
 // {acao: "checkout", plano: "pro"|"equipa", periodo: "mensal"|"anual", lang} ou {acao: "portal", lang}
 // ou {acao: "lugares", lugares: 3..20} ou {acao: "precoLugar"} (lugares do Equipa, 4.4;
 // STRIPE_PRECO_LUGAR_MENSAL/_ANUAL).
-// Ambiente (segredos da função): STRIPE_SECRET_KEY (só sk_test_/rk_test_), STRIPE_WEBHOOK_SECRET, STRIPE_PRECO_*
+// Ambiente (segredos da função): STRIPE_SECRET_KEY (sk_/rk_, de teste ou real), STRIPE_WEBHOOK_SECRET, STRIPE_PRECO_*
 // (price_...), SITE_URL (https://...). O Supabase põe SUPABASE_URL, SUPABASE_ANON_KEY e
 // SUPABASE_SERVICE_ROLE_KEY.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { chaveTeste, juntarPrecos, lerPrecos, segredoWebhook } from "../_shared/stripe.ts";
+import { chaveReal, chaveStripe, juntarPrecos, lerPrecos, segredoWebhook } from "../_shared/stripe.ts";
 import { handle } from "./handler.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL");
 const ANON = Deno.env.get("SUPABASE_ANON_KEY");
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-const CHAVE = chaveTeste(Deno.env.get("STRIPE_SECRET_KEY"));
+const CHAVE = chaveStripe(Deno.env.get("STRIPE_SECRET_KEY"));
 // Sem o segredo do webhook o plano nunca chegaria: não se abre o pagamento.
 const WEBHOOK = segredoWebhook(Deno.env.get("STRIPE_WEBHOOK_SECRET"));
 const PRECOS = lerPrecos((k) => Deno.env.get(k));
@@ -67,6 +67,7 @@ Deno.serve(async (req) => {
   }
   const r = await handle(user, body, {
     configurado: !!CHAVE && !!WEBHOOK,
+    real: chaveReal(CHAVE),
     precos: PRECOS,
     // Preços do Super Admin (tabela precos_planos), lidos em cada pedido que os usa.
     async lerPrecos() {

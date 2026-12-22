@@ -17,6 +17,7 @@ function falso(sub: unknown = SUB(), vendavel = true) {
   const eventos = new Set<string>();
   const deps: Deps = {
     segredo: SEG,
+    real: false,
     precos: { pro_mensal: "price_PM" },
     agora: () => AGORA,
     async buscarSubscricao(id) { chamadas.push(`buscar ${id}`); return sub; },
@@ -148,11 +149,18 @@ test("preço que não é nosso: subir não aplica; descer aplica sempre (mantém
   assert.ok(g.chamadas.includes("anomalia preco_desconhecido"));
 });
 
-test("evento em modo real: ignorado, nada lido nem aplicado", async () => {
+test("evento de outro modo: ignorado, nada lido nem aplicado", async () => {
   const f = falso();
   const p = await pedido({ ...EV("customer.subscription.updated", SUB()), livemode: true });
   assert.equal((await handle(p.corpo, p.assinatura, f.deps)).corpo.resultado, "ignorado");
   assert.deepEqual(f.chamadas, []);
+  // Com a chave real, o de teste não vale e o real aplica-se.
+  const g = falso();
+  g.deps.real = true;
+  const t = await pedido(EV("customer.subscription.updated", SUB()));
+  assert.equal((await handle(t.corpo, t.assinatura, g.deps)).corpo.resultado, "ignorado");
+  assert.deepEqual(g.chamadas, []);
+  assert.equal((await handle(p.corpo, p.assinatura, g.deps)).corpo.resultado, "aplicado");
 });
 
 test("evento mal formado: 400; falha da base de dados: 500 (o Stripe volta a tentar)", async () => {

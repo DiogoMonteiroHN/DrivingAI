@@ -1,6 +1,6 @@
 // Pagamentos (passo 4.1): o site (servidor, com o JWT do piloto) pede o estado, um
 // pagamento no Stripe Checkout ou o portal do cliente. O plano NÃO muda aqui: só o webhook
-// o muda. Sem configuração (chave de teste, preços, endereço do site): "em preparação".
+// o muda. Sem configuração (chave, preços, endereço do site): "em preparação".
 
 import {
   type Antigos, formulario, lerSubscricao, localeCheckout, LUGARES_INCLUIDOS, LUGARES_MAX, type Periodo, type Plano, planoDosItens,
@@ -9,6 +9,9 @@ import {
 
 export interface Deps {
   configurado: boolean;
+  /** A chave do Stripe é real. Em modo de teste só um Super Admin compra: com um cartão de teste
+   *  qualquer piloto ficava com um plano pago sem pagar. */
+  real: boolean;
   precos: Precos;
   /** Preços do Super Admin juntos com os segredos (ver juntarPrecos). Sem isto, só `precos`. */
   lerPrecos?(): Promise<{ precos: Precos; antigos: Antigos }>;
@@ -60,7 +63,7 @@ export async function handle(user: { id: string; email: string | null } | null, 
   if (acao === "estado") {
     deps = await comPrecos(deps);
     return r(200, {
-      ok: true, configurado: deps.configurado && !!deps.site, modo: "teste",
+      ok: true, configurado: deps.configurado && !!deps.site && await podeUsar(deps), modo: deps.real ? "real" : "teste",
       planos: {
         pro_mensal: !!deps.precos.pro_mensal, pro_anual: !!deps.precos.pro_anual,
         equipa_mensal: !!deps.precos.equipa_mensal, equipa_anual: !!deps.precos.equipa_anual,
@@ -98,6 +101,7 @@ export async function handle(user: { id: string; email: string | null } | null, 
   }
 
   // Checkout: Pro ou Equipa (3 lugares, quantidade 1), mensal ou anual.
+  if (!(await podeUsar(deps))) return r(503, { ok: false, erro: "em_preparacao" });
   deps = await comPrecos(deps);
   const plano = b.plano as Plano;
   const periodo = b.periodo as Periodo;
@@ -165,7 +169,12 @@ export async function handle(user: { id: string; email: string | null } | null, 
     cancel_url: `${voltar}?pagamento=cancelado`,
   }));
   const url = urlStripe((res.json as Record<string, unknown> | null)?.url);
-  return res.status === 200 && url ? r(200, { ok: true, url }) : r(502, { ok: false, erro: "stripe" });
+  return res.status === 200 && url ? r(200, { ok: true, url }) : recusa("checkout", res);
+}
+
+/** Modo real: todos. Modo de teste: só Super Admins com 2FA. */
+async function podeUsar(deps: Deps): Promise<boolean> {
+  return deps.real || (!!deps.eSuperAdmin && await deps.eSuperAdmin());
 }
 
 type DepsComAntigos = Deps & { antigos?: Antigos };
@@ -183,7 +192,7 @@ const PLANO_STRIPE: Record<Plano, string> = { pro: "LapsMate Pro", equipa: "Laps
 function recusa(onde: string, res: { status: number; json: unknown }): Resposta {
   const e = (res.json as { error?: Record<string, unknown> } | null)?.error;
   const texto = (v: unknown) => (typeof v === "string" ? v.slice(0, 60) : "-");
-  console.error(`pagamentos: admin_preco ${onde}: stripe ${res.status} ${texto(e?.type)} ${texto(e?.code)} ${texto(e?.param)}`);
+  console.error(`pagamentos: ${onde}: stripe ${res.status} ${texto(e?.type)} ${texto(e?.code)} ${texto(e?.param)}`);
   return r(502, { ok: false, erro: "stripe" });
 }
 

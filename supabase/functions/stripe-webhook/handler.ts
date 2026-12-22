@@ -10,6 +10,8 @@ export type Resultado = "aplicado" | "repetido" | "antigo" | "anomalia";
 
 export interface Deps {
   segredo: string;
+  /** A chave do Stripe é real (cobra a sério). */
+  real: boolean;
   precos: Precos;
   /** Preços do Super Admin juntos com os segredos (ver juntarPrecos). Lança se a base de
    *  dados não responder: o evento falha e o Stripe volta a tentar. Sem isto, só `precos`. */
@@ -79,9 +81,9 @@ export async function handle(corpo: string, assinatura: string | null, deps: Dep
   if (typeof id !== "string" || !EVT.test(id) || typeof tipo !== "string" || tipo.length > 100 || !o) {
     return falha(400, "evento inválido");
   }
-  // Só modo de teste: um evento real não se aplica (a chave de teste nem o leria).
-  if (ev?.livemode === true) {
-    console.error("stripe-webhook: evento em modo real ignorado");
+  // Só eventos do modo da chave: um de teste nunca dá um plano com a chave real (nem ao contrário).
+  if ((ev?.livemode === true) !== deps.real) {
+    console.error(`stripe-webhook: evento de outro modo ignorado (chave ${deps.real ? "real" : "de teste"})`);
     return ok("ignorado");
   }
   try {

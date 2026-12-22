@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  assinar, assinaturaValida, chaveTeste, estadoDoStripe, formulario, juntarPrecos, lerPrecos, lerSubscricao, planoDoPreco, planoDosItens,
+  assinar, assinaturaValida, chaveStripe, estadoDoStripe, formulario, juntarPrecos, lerPrecos, lerSubscricao, planoDoPreco, planoDosItens,
   segredoWebhook, urlStripe, localeCheckout,
 } from "./stripe.ts";
 
 test("só chaves de teste", () => {
-  assert.equal(chaveTeste("sk_test_abcdefghijkl"), "sk_test_abcdefghijkl");
-  assert.equal(chaveTeste("rk_test_abcdefghijkl"), "rk_test_abcdefghijkl");
-  assert.equal(chaveTeste("sk_live_abcdefghijkl"), null);
-  assert.equal(chaveTeste(""), null);
-  assert.equal(chaveTeste(undefined), null);
+  assert.equal(chaveStripe("sk_test_abcdefghijkl"), "sk_test_abcdefghijkl");
+  assert.equal(chaveStripe("rk_test_abcdefghijkl"), "rk_test_abcdefghijkl");
+  assert.equal(chaveStripe("sk_live_abcdefghijkl"), "sk_live_abcdefghijkl");
+  assert.equal(chaveStripe(""), null);
+  assert.equal(chaveStripe(undefined), null);
   assert.equal(segredoWebhook("whsec_abcdefghijkl"), "whsec_abcdefghijkl");
   assert.equal(segredoWebhook("abc"), null);
 });
