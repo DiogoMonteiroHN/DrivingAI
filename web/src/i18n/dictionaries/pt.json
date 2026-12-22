@@ -1094,6 +1094,9 @@
           "botao": "Resolver o contrato aqui (até {data})",
           "titulo": "Resolver o contrato",
           "texto": "Tens 14 dias para desistir da compra sem dizer porquê. Devolvemos tudo o que pagaste, no prazo de 14 dias a contar deste pedido, e o plano termina.",
+          "textoLugares": "Tens 14 dias para desistir da compra destes lugares extra ({n}) sem dizer porquê. Devolvemos o que pagaste por eles, no prazo de 14 dias a contar deste pedido, e os lugares saem da equipa. O teu plano Equipa continua. Os últimos membros a entrar podem ficar sem lugar pago.",
+          "nLugares": "lugares extra: {n}",
+          "lugares": "Lugares extra ({n}), comprados a {data}.",
           "nome": "Nome",
           "pedido": "Compra",
           "email": "E-mail para a confirmação",
@@ -1324,11 +1327,11 @@
           "exclusive": " (mais IVA, se aplicável).",
           "nd": "."
         },
-        "aumentar": "Aumentar: pagas já, no cartão do plano, a parte proporcional até à próxima renovação. Os lugares novos contam assim que o pagamento passar.",
-        "reduzir": "Reduzir: tem efeito já, sem crédito nem reembolso do que já pagaste.",
+        "aumentar": "Aumentar: pagas já, no cartão do plano, a parte proporcional até à próxima renovação. Os lugares novos contam assim que o pagamento passar. Tens 14 dias para desistir da compra dos lugares e receber o dinheiro de volta.",
+        "reduzir": "Reduzir: tem efeito já, sem crédito nem reembolso do que já pagaste. Se compraste os lugares há menos de 14 dias e queres o dinheiro de volta, usa «Resolver o contrato aqui» em vez de reduzir.",
         "minimo": "Mínimo: os membros que a equipa tem agora (tu incluído); para reduzir mais, remove membros primeiro. Máximo: {max} lugares.",
         "campo": "Lugares no total ({min} a {max})",
-        "confirmo": "Confirmo: cada lugar a mais custa {preco} por período; cobram-se já, no cartão do plano, só os dias que faltam até à renovação (nunca mais do que {preco} por lugar). Reduzir não dá reembolso.",
+        "confirmo": "Confirmo: cada lugar a mais custa {preco} por período; cobram-se já, no cartão do plano, só os dias que faltam até à renovação (nunca mais do que {preco} por lugar). Reduzir não dá reembolso, mas tens 14 dias para desistir desta compra.",
         "botao": "Mudar lugares"
       }
     },

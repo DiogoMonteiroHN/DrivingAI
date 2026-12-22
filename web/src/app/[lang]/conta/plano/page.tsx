@@ -9,7 +9,7 @@ import { Cartao } from "../../_painel/blocos";
 import { lerPrecosPublicos } from "@/lib/precos";
 import { TEXTOS_LEGAIS } from "@/legal";
 import { abrirPagamento, abrirPortal, guardarFatura } from "./acoes";
-import { diaLisboa, Direitos, type Opcao, type Pagamento, PagamentosFeitos, PagarSemCartao, type ResolucaoCartao } from "./referencia";
+import { type CompraLugares, ComprasLugares, diaLisboa, Direitos, type Opcao, type Pagamento, PagamentosFeitos, PagarSemCartao, type ResolucaoCartao } from "./referencia";
 
 // O meu plano (passo 4.1): o plano atual (escrito só pelo webhook do Stripe) e os botões
 // para assinar o Pro ou gerir a subscrição. Sem configuração: "em preparação", nada se cobra.
@@ -30,6 +30,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
   let configurado = false;
   let modoTeste = false;
   let cartao = null as ResolucaoCartao | null;
+  let lugares: CompraLugares[] = [];
   let planos: Record<string, boolean> = { pro_mensal: false, pro_anual: false, equipa_mensal: false, equipa_anual: false };
   let falhou = false;
   let pelaEquipa: { equipa: string; dono: string } | null = null;
@@ -41,7 +42,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
   let fatura = null as { numero: string; nome: string | null } | null;
   let precos: ReturnType<typeof lerPrecosPublicos> = [];
   if (conta) {
-    const [a, e, eq, bt, rc, op, pr, pp, cs, fa, rcc] = await Promise.all([
+    const [a, e, eq, bt, rc, op, pr, pp, cs, fa, rcc, cl] = await Promise.all([
       conta.supabase.from("subscriptions").select("fornecedor, plano, estado, periodo, renova_em, cancelar_no_fim")
         .eq("user_id", conta.user.id).maybeSingle(),
       chamarPagamentos({ acao: "estado" }),
@@ -56,6 +57,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
       conta.supabase.rpc("tenho_cliente_stripe"),
       conta.supabase.from("billing_details").select("numero, nome").eq("user_id", conta.user.id).maybeSingle(),
       conta.supabase.rpc("minha_resolucao_cartao"),
+      conta.supabase.rpc("minhas_compras_lugares"),
     ]);
     clienteStripe = cs.data === true;
     fatura = (fa.data as typeof fatura) ?? null;
@@ -72,6 +74,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
     configurado = e.status === 200 && e.corpo?.configurado === true;
     modoTeste = configurado && e.corpo?.modo !== "real";
     cartao = ((rcc.data ?? []) as ResolucaoCartao[])[0] ?? null;
+    lugares = (cl.data ?? []) as CompraLugares[];
     const p = e.corpo?.planos as Record<string, unknown> | undefined;
     planos = Object.fromEntries(["pro_mensal", "pro_anual", "equipa_mensal", "equipa_anual"].map((k) => [k, p?.[k] === true]));
   }
@@ -179,6 +182,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
                 {rf.resolver.botao.replace("{data}", diaLisboa(lang, cartao.resolucao_ate))}
               </Link>
             ))}
+            <ComprasLugares lang={lang} lista={lugares} dataHora={dataHora} t={rf.resolver} />
             {/* A data da beta vê-se sempre, também a quem tem subscrição ou lugar de equipa. */}
             {fimBeta && (emCurso || pelaEquipa) && !(proAPagar && !pelaEquipa) && <p className="text-texto-2">{t.betaTambem.replace("{data}", fimBeta)}</p>}
             {ofertaAte && (emCurso || pelaEquipa || fimBeta) && <p className="text-texto-2">{t.ofertaTambem.replace("{data}", () => dataLonga(ofertaAte))}</p>}

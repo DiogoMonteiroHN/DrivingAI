@@ -18,6 +18,14 @@ export function centimos(texto: string): number | null {
  *  enquanto não há preço definido. */
 export const DECIDIDOS: Record<string, number> = { pro_mensal: 1499, pro_anual: 14990, equipa_mensal: 3790, equipa_anual: 37900 };
 
+/** Valor para apanhar enganos: o que está em uso, o decidido ou, no lugar extra (que não tem valor
+ *  decidido), um terço do Equipa do mesmo período, que inclui 3 lugares. */
+export function valorDeReferencia(chave: string, ativos: { plano: string; periodo: string; ativo: boolean; valor_cents: number }[]): number {
+  const [plano, periodo] = chave.split("_");
+  const ativo = (p: string) => ativos.find((l) => l.ativo && l.plano === p && l.periodo === periodo)?.valor_cents;
+  return ativo(plano) ?? DECIDIDOS[chave] ?? Math.round((ativo("equipa") ?? DECIDIDOS[`equipa_${periodo}`]) / 3);
+}
+
 /** Mudança para mais do dobro ou menos de metade: quase sempre um engano (ex.: 1499 por 14,99). */
 export function mudancaGrande(antes: number, depois: number): boolean {
   return depois > antes * 2 || depois * 2 < antes;

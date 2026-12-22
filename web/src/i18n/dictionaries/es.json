@@ -1094,6 +1094,9 @@
           "botao": "Desistir del contrato aquí (hasta el {data})",
           "titulo": "Desistir del contrato",
           "texto": "Tienes 14 días para desistir de la compra sin dar motivos. Te devolvemos todo lo que pagaste, en un plazo de 14 días desde esta solicitud, y el plan termina.",
+          "textoLugares": "Tienes 14 días para desistir de la compra de estas plazas extra ({n}) sin dar motivos. Te devolvemos lo que pagaste por ellas, en un plazo de 14 días desde esta solicitud, y las plazas salen del equipo. Tu plan Equipo continúa. Los últimos miembros en entrar pueden quedarse sin plaza de pago.",
+          "nLugares": "plazas extra: {n}",
+          "lugares": "Plazas extra ({n}), compradas el {data}.",
           "nome": "Nombre",
           "pedido": "Compra",
           "email": "Correo para la confirmación",
@@ -1324,11 +1327,11 @@
           "exclusive": " (más IVA, si corresponde).",
           "nd": "."
         },
-        "aumentar": "Aumentar: pagas ya, con la tarjeta del plan, la parte proporcional hasta la próxima renovación. Las plazas nuevas cuentan en cuanto se apruebe el pago.",
-        "reduzir": "Reducir: tiene efecto inmediato, sin crédito ni reembolso de lo que ya pagaste.",
+        "aumentar": "Aumentar: pagas ya, con la tarjeta del plan, la parte proporcional hasta la próxima renovación. Las plazas nuevas cuentan en cuanto se apruebe el pago. Tienes 14 días para desistir de la compra de las plazas y recuperar el dinero.",
+        "reduzir": "Reducir: tiene efecto inmediato, sin crédito ni reembolso de lo que ya pagaste. Si compraste las plazas hace menos de 14 días y quieres recuperar el dinero, usa «Desistir del contrato aquí» en lugar de reducir.",
         "minimo": "Mínimo: los miembros que tiene ahora el equipo (tú incluido); para reducir más, quita miembros primero. Máximo: {max} plazas.",
         "campo": "Plazas en total ({min} a {max})",
-        "confirmo": "Confirmo: cada plaza de más cuesta {preco} por periodo; se cobran ya, con la tarjeta del plan, solo los días que faltan hasta la renovación (nunca más de {preco} por plaza). Reducir no da reembolso.",
+        "confirmo": "Confirmo: cada plaza de más cuesta {preco} por periodo; se cobran ya, con la tarjeta del plan, solo los días que faltan hasta la renovación (nunca más de {preco} por plaza). Reducir no da reembolso, pero tienes 14 días para desistir de esta compra.",
         "botao": "Cambiar plazas"
       }
     },

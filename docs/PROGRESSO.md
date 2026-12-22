@@ -168,6 +168,14 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-22 · [#456](https://github.com/DiogoMonteiroHN/DrivingAI/pull/456) — Página do plano pergunta sozinha pelo pagamento; página inicial sem transbordar
+- 2026-12-22 · [#455](https://github.com/DiogoMonteiroHN/DrivingAI/pull/455) — branch passo/estado-referencia-v6
+- 2026-12-22 · [#454](https://github.com/DiogoMonteiroHN/DrivingAI/pull/454) — Multibanco e MB WAY: o plano fica ativo sozinho depois de pagar
+- 2026-12-22 · [#453](https://github.com/DiogoMonteiroHN/DrivingAI/pull/453) — Multibanco: confirma também pela lista de pagamentos do ifthenpay
+- 2026-12-22 · [#452](https://github.com/DiogoMonteiroHN/DrivingAI/pull/452) — branch pagamentos/faturacao-vendus-moloni
+- 2026-12-22 · [#451](https://github.com/DiogoMonteiroHN/DrivingAI/pull/451) — ESTADO: pagamentos em modo real publicados
+- 2026-12-22 · [#450](https://github.com/DiogoMonteiroHN/DrivingAI/pull/450) — Termos dos planos pagos, devolução em 14 dias, faturas e cartão em modo real
+- 2026-12-22 · [#449](https://github.com/DiogoMonteiroHN/DrivingAI/pull/449) — Progresso: app publicada e atualizada, pagamentos e página pública
 - 2026-12-22 · [#448](https://github.com/DiogoMonteiroHN/DrivingAI/pull/448) — App: botão "Procurar atualizações" e estado honesto da procura
 - 2026-12-22 · [#447](https://github.com/DiogoMonteiroHN/DrivingAI/pull/447) — Multibanco e MB WAY pelo ifthenpay e Eupago, configurados no Super Admin
 - 2026-12-22 · [#446](https://github.com/DiogoMonteiroHN/DrivingAI/pull/446) — Página pública: preços, descarregar a app e pista em 3D
@@ -200,11 +208,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-21 · [#421](https://github.com/DiogoMonteiroHN/DrivingAI/pull/421) — ESTADO: migrações 039000, 040000, 041000 e 042000 aplicadas
 - 2026-12-21 · [#413](https://github.com/DiogoMonteiroHN/DrivingAI/pull/413) — Passo 1.8 parte 2: falar com o engenheiro (microfone com o botão, Whisper local, respostas gravadas)
 - 2026-12-21 · [#420](https://github.com/DiogoMonteiroHN/DrivingAI/pull/420) — Testes ponta a ponta do site (local, Supabase em Docker, Playwright)
-- 2026-12-21 · [#418](https://github.com/DiogoMonteiroHN/DrivingAI/pull/418) — 4.5 Verificar os tempos: plausibilidade das voltas no servidor
-- 2026-12-21 · [#419](https://github.com/DiogoMonteiroHN/DrivingAI/pull/419) — Super Admin: registo de auditoria e métricas
-- 2026-12-21 · [#414](https://github.com/DiogoMonteiroHN/DrivingAI/pull/414) — Super Admin: Países e Utilizadores (pesquisa mínima, auditoria, limites)
-- 2026-12-21 · [#416](https://github.com/DiogoMonteiroHN/DrivingAI/pull/416) — 2.8: setups em ficheiro .json (exportar, importar para comparar ou partilhar)
-- 2026-12-21 · [#411](https://github.com/DiogoMonteiroHN/DrivingAI/pull/411) — 5.1/5.2: botão do volante para falar e licença no iRacing e no ACC
-- 2026-12-21 · [#415](https://github.com/DiogoMonteiroHN/DrivingAI/pull/415) — 3.1: regras das 22 pistas do calendário F1 2026 no F1 25
-- 2026-12-21 · [#409](https://github.com/DiogoMonteiroHN/DrivingAI/pull/409) — App: ecrã Sobre (versão, site, avisos de terceiros e licenças geradas no build)
-- 2026-12-21 · [#412](https://github.com/DiogoMonteiroHN/DrivingAI/pull/412) — ESTADO: migrações 034000, 035000 e 036000 aplicadas; funções publicadas

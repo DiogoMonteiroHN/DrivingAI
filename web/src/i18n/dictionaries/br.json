@@ -1094,6 +1094,9 @@
           "botao": "Desistir da compra aqui (até {data})",
           "titulo": "Desistir da compra",
           "texto": "Você tem 14 dias para desistir da compra sem dizer o motivo. Devolvemos tudo o que você pagou, em até 14 dias a partir deste pedido, e o plano termina.",
+          "textoLugares": "Você tem 14 dias para desistir da compra destas vagas extras ({n}) sem dizer o motivo. Devolvemos o que você pagou por elas, em até 14 dias a partir deste pedido, e as vagas saem da equipe. O seu plano Equipe continua. Os últimos membros a entrar podem ficar sem vaga paga.",
+          "nLugares": "vagas extras: {n}",
+          "lugares": "Vagas extras ({n}), compradas em {data}.",
           "nome": "Nome",
           "pedido": "Compra",
           "email": "E-mail para a confirmação",
@@ -1324,11 +1327,11 @@
           "exclusive": " (mais impostos, se aplicável).",
           "nd": "."
         },
-        "aumentar": "Aumentar: você paga já, no cartão do plano, a parte proporcional até a próxima renovação. As novas vagas contam assim que o pagamento for aprovado.",
-        "reduzir": "Reduzir: vale na hora, sem crédito nem reembolso do que você já pagou.",
+        "aumentar": "Aumentar: você paga já, no cartão do plano, a parte proporcional até a próxima renovação. As novas vagas contam assim que o pagamento for aprovado. Você tem 14 dias para desistir da compra das vagas e receber o dinheiro de volta.",
+        "reduzir": "Reduzir: vale na hora, sem crédito nem reembolso do que você já pagou. Se você comprou as vagas há menos de 14 dias e quer o dinheiro de volta, use «Desistir da compra aqui» em vez de reduzir.",
         "minimo": "Mínimo: os membros que a equipe tem agora (incluindo você); para reduzir mais, remova membros primeiro. Máximo: {max} vagas.",
         "campo": "Vagas no total ({min} a {max})",
-        "confirmo": "Confirmo: cada vaga a mais custa {preco} por período; cobram-se já, no cartão do plano, só os dias que faltam até a renovação (nunca mais do que {preco} por vaga). Reduzir não dá reembolso.",
+        "confirmo": "Confirmo: cada vaga a mais custa {preco} por período; cobram-se já, no cartão do plano, só os dias que faltam até a renovação (nunca mais do que {preco} por vaga). Reduzir não dá reembolso, mas você tem 14 dias para desistir desta compra.",
         "botao": "Mudar vagas"
       }
     },

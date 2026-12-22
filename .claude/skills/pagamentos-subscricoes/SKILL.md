@@ -16,7 +16,7 @@ description: Subscrições mensais/anuais (Stripe Billing, ou Merchant of Record
 ## Regras
 - O estado da subscrição vem SEMPRE do webhook assinado do fornecedor, nunca do browser.
 - Verificar a assinatura do webhook; guardar o id do evento para ser idempotente.
-- Os valores do Pro e do Equipa definem-se no Super Admin → Preços e métodos (tabela `precos_planos`; cada valor novo cria um preço no Stripe e o antigo fica reconhecido). Nunca no código. Os segredos `STRIPE_PRECO_*` só valem para os lugares extra e para planos sem linha na tabela.
+- Os valores do Pro, do Equipa e do lugar extra do Equipa definem-se no Super Admin → Preços e métodos (tabela `precos_planos`; cada valor novo cria um preço no Stripe e o antigo fica reconhecido). Nunca no código. Os segredos `STRIPE_PRECO_*` só valem para o que não tem linha na tabela. Cada aumento de lugares é uma compra (`lugares_compras`), com os seus 14 dias de livre resolução.
 - Chaves secretas só em variáveis de ambiente da Vercel; nunca no repositório.
 - Plano Grátis tem de funcionar sem conta (agente local); o Pro desbloqueia cloud e IA.
 

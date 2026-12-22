@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { exigirSuperAdmin } from "@/lib/admin";
 import { chamarPagamentos, chamarReferencia } from "@/lib/pagamentos";
-import { centimos, DECIDIDOS, FORNECEDORES, METODOS, mudancaGrande } from "@/lib/precos";
+import { centimos, FORNECEDORES, METODOS, mudancaGrande, valorDeReferencia } from "@/lib/precos";
 
 const voltar = (lang: string, q = "") => redirect(`/${lang}/admin/precos${q}`);
 const lingua = (d: FormData) => {
@@ -12,22 +12,21 @@ const lingua = (d: FormData) => {
   return hasLocale(l) ? l : "pt";
 };
 
-/** Novo preço de um plano e período: a função `pagamentos` cria-o no Stripe e grava-o. */
+/** Novo preço de um plano (ou do lugar extra do Equipa) e período: a função `pagamentos` cria-o no Stripe e grava-o. */
 export async function novoPreco(dados: FormData): Promise<void> {
   const lang = lingua(dados);
   const supabase = await exigirSuperAdmin();
   const plano = String(dados.get("plano") ?? "");
   const periodo = String(dados.get("periodo") ?? "");
   const valor = centimos(String(dados.get("valor") ?? ""));
-  if (!["pro", "equipa"].includes(plano) || !["mensal", "anual"].includes(periodo) || valor === null) return voltar(lang, "?erro=valor");
+  if (!["pro", "equipa", "lugar"].includes(plano) || !["mensal", "anual"].includes(periodo) || valor === null) return voltar(lang, "?erro=valor");
   if (dados.get("confirmo") !== "sim") voltar(lang, "?erro=confirmar");
   // Um valor muito diferente do atual pede uma segunda confirmação (com o valor à vista).
   const { data, error } = await supabase.rpc("admin_precos");
   if (error) voltar(lang, "?erro=falhou");
-  const ativo = ((data ?? []) as { plano: string; periodo: string; ativo: boolean; valor_cents: number }[])
-    .find((l) => l.ativo && l.plano === plano && l.periodo === periodo);
+  const linhas = (data ?? []) as { plano: string; periodo: string; ativo: boolean; valor_cents: number }[];
   const chave = `${plano}_${periodo}`;
-  if (mudancaGrande(ativo?.valor_cents ?? DECIDIDOS[chave], valor) && dados.get("grande") !== String(valor)) {
+  if (mudancaGrande(valorDeReferencia(chave, linhas), valor) && dados.get("grande") !== String(valor)) {
     voltar(lang, `?erro=grande&chave=${chave}&valor=${valor}#${chave}`);
   }
   const r = await chamarPagamentos({ acao: "admin_preco", plano, periodo, valor });

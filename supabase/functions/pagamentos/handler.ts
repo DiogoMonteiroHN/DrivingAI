@@ -3,7 +3,7 @@
 // o muda. Sem configuração (chave, preços, endereço do site): "em preparação".
 
 import {
-  type Antigos, formulario, lerSubscricao, localeCheckout, LUGARES_INCLUIDOS, LUGARES_MAX, type Periodo, type Plano, planoDosItens,
+  type Antigos, formulario, lerSubscricao, localeCheckout, LUGARES_INCLUIDOS, LUGARES_MAX, type Periodo, periodoDoLugar, type Plano, planoDosItens,
   type Precos, urlStripe,
 } from "../_shared/stripe.ts";
 
@@ -19,7 +19,7 @@ export interface Deps {
   eSuperAdmin?(): Promise<boolean>;
   /** Grava um preço novo (desativa o anterior do mesmo plano e período). `anterior`: o preço dos
    *  segredos que este substitui, para ficar no histórico. false se esse preço já era o ativo. */
-  registarPreco?(adminId: string, plano: Plano, periodo: Periodo, valor: number, stripePreco: string,
+  registarPreco?(adminId: string, plano: PlanoPreco, periodo: Periodo, valor: number, stripePreco: string,
     anterior: { id: string; valor: number } | null): Promise<boolean>;
   site: string | null;
   allow(id: string): Promise<boolean>;
@@ -28,6 +28,8 @@ export interface Deps {
   lugarPagoEquipa(userId: string): Promise<boolean>;
   cliente(userId: string): Promise<string | null>;
   ligarCliente(userId: string, cliente: string): Promise<string>;
+  /** A subscrição do Stripe do plano Equipa deste piloto, ou null. Só lê. */
+  subscricaoEquipa?(userId: string): Promise<string | null>;
   /** Antes de mudar os lugares do Equipa (4.4): estado, subscrição e período, membros atuais.
    *  Numa redução que passa, a base de dados deixa de aceitar entradas acima do pedido. */
   pedirLugares(userId: string, lugares: number): Promise<{ estado: string; subscricao: string | null; periodo: string | null; membros: number }>;
@@ -48,6 +50,9 @@ export interface Deps {
    *  registo `public.linguas`, ou null (6.7). */
   linguaDoCaminho(caminho: string): Promise<string | null>;
 }
+
+/** O que tem preço no Super Admin: os planos e o lugar extra do Equipa. */
+export type PlanoPreco = Plano | "lugar";
 
 /** Estados do Stripe que contam como "já tem uma subscrição" (não deixar pagar outra). */
 const EM_CURSO = new Set(["active", "trialing", "past_due", "unpaid", "incomplete", "paused"]);
@@ -74,7 +79,7 @@ export async function handle(user: { id: string; email: string | null } | null, 
   }
   if (acao === "admin_preco") return await adminPreco(user.id, b, deps);
   if (acao === "lugares") return await lugares(user.id, b.lugares, { valor: b.valor, moeda: b.moeda, impostos: b.impostos }, await comPrecos(deps));
-  if (acao === "precoLugar") return await precoLugar(deps);
+  if (acao === "precoLugar") return await precoLugar(user.id, await comPrecos(deps));
   if (acao !== "checkout" && acao !== "portal") return r(400, { ok: false, erro: "pedido" });
   const lang = typeof b.lang === "string" && CAMINHO.test(b.lang) ? b.lang : null;
   if (!lang) return r(400, { ok: false, erro: "pedido" });
@@ -186,7 +191,7 @@ async function comPrecos(deps: Deps): Promise<DepsComAntigos> {
   return { ...deps, precos, antigos };
 }
 
-const PLANO_STRIPE: Record<Plano, string> = { pro: "LapsMate Pro", equipa: "LapsMate Equipa" };
+const PLANO_STRIPE: Record<PlanoPreco, string> = { pro: "LapsMate Pro", equipa: "LapsMate Equipa", lugar: "LapsMate Equipa: lugar extra" };
 
 /** O Stripe recusou: fica nos registos o motivo (códigos do Stripe, nunca chaves). */
 function recusa(onde: string, res: { status: number; json: unknown }): Resposta {
@@ -198,7 +203,7 @@ function recusa(onde: string, res: { status: number; json: unknown }): Resposta 
 
 const PRODUTO = /^prod_[A-Za-z0-9]{1,250}$/;
 
-/** Super Admin (com 2FA): novo preço para um plano e período. Cria um preço igual no Stripe
+/** Super Admin (com 2FA): novo preço para um plano (ou o lugar extra do Equipa) e período. Cria um preço igual no Stripe
  *  (no produto do preço atual, ou no produto LapsMate do plano) e grava-o como o ativo; o
  *  anterior fica desativado (quem já paga continua no seu, no Stripe). Pedir o valor que já
  *  está em uso não cria nada no Stripe. */
@@ -207,7 +212,7 @@ async function adminPreco(userId: string, b: Record<string, unknown>, deps: Deps
   const plano = b.plano;
   const periodo = b.periodo;
   const valor = b.valor;
-  if ((plano !== "pro" && plano !== "equipa") || (periodo !== "mensal" && periodo !== "anual")
+  if ((plano !== "pro" && plano !== "equipa" && plano !== "lugar") || (periodo !== "mensal" && periodo !== "anual")
     || typeof valor !== "number" || !Number.isInteger(valor) || valor < 100 || valor > 10_000_000) {
     return r(400, { ok: false, erro: "pedido" });
   }
@@ -309,13 +314,14 @@ async function lugares(userId: string, pedido: unknown, visto: Record<string, un
     return res;
   };
   try {
-    const precoLugar = deps.precos[`lugar_${periodo}`];
-    if (!precoLugar) return await desfazer(r(503, { ok: false, erro: "em_preparacao" }));
+    const aVenda = deps.precos[`lugar_${periodo}`];
+    if (!aVenda) return await desfazer(r(503, { ok: false, erro: "em_preparacao" }));
+    const antigos = (deps as DepsComAntigos).antigos ?? {};
     // O Stripe é quem sabe: lê-se a subscrição agora, não o que a base de dados guardou.
     const lida = await deps.stripeGet(`/v1/subscriptions/${encodeURIComponent(sub)}`);
     if (lida.status !== 200) return await desfazer(r(502, { ok: false, erro: "stripe" }));
     const s = lerSubscricao(lida.json);
-    const pp = s ? planoDosItens(s.itens, deps.precos, (deps as DepsComAntigos).antigos ?? {}) : null;
+    const pp = s ? planoDosItens(s.itens, deps.precos, antigos) : null;
     if (!s || s.id !== sub || s.userId !== userId || !pp || pp.plano !== "equipa" || pp.periodo !== periodo
       || pp.lugares === null || (s.estadoStripe !== "active" && s.estadoStripe !== "trialing")) {
       return await desfazer(r(409, { ok: false, erro: "subscricao" }));
@@ -323,11 +329,13 @@ async function lugares(userId: string, pedido: unknown, visto: Record<string, un
     // Um aumento anterior ainda por pagar: primeiro paga-se (ou expira) esse.
     if (s.pendente) return await desfazer(r(409, { ok: false, erro: "pendente" }));
     if (pedido === pp.lugares) return await desfazer(r(200, { ok: true, mudou: false, lugares: pedido }));
-    const extra = s.itens.find((i) => i.preco === precoLugar) ?? null;
+    // Quem já tem lugares fica no preço que comprou, também nos que acrescenta (é o mesmo item).
+    const extra = s.itens.find((i) => periodoDoLugar(i.preco, deps.precos, antigos) === periodo) ?? null;
+    const doLugar = extra?.preco ?? aVenda;
     if (extra && !extra.id) return await desfazer(r(409, { ok: false, erro: "subscricao" }));
     const aumenta = pedido > pp.lugares;
     if (aumenta) {
-      const preco = await lerPrecoLugar(deps, periodo, true);
+      const preco = await lerPrecoLugar(deps, doLugar, periodo, true);
       if (!preco) return await desfazer(r(503, { ok: false, erro: "em_preparacao" }));
       if (visto.valor !== preco.valor || visto.moeda !== preco.moeda || visto.impostos !== preco.impostos) {
         return await desfazer(r(409, { ok: false, erro: "preco_mudou" }));
@@ -336,7 +344,7 @@ async function lugares(userId: string, pedido: unknown, visto: Record<string, un
     }
     const corpo = aumenta
       ? formulario({
-        ...(extra ? { "items[0][id]": extra.id } : { "items[0][price]": precoLugar }),
+        ...(extra ? { "items[0][id]": extra.id } : { "items[0][price]": doLugar }),
         "items[0][quantity]": pedido - LUGARES_INCLUIDOS,
         // Cobra já a diferença até ao fim do período; se o pagamento falhar, nada muda.
         proration_behavior: "always_invoice",
@@ -373,8 +381,7 @@ type PrecoLugar = { valor: number; moeda: string; impostos: string };
 
 /** Preço de um lugar extra, tal como está no Stripe: só preços ativos, em cêntimos inteiros e
  *  com o intervalo do período (1 mês ou 1 ano). null se não serve. */
-async function lerPrecoLugar(deps: Deps, periodo: Periodo, fresco = false): Promise<PrecoLugar | null> {
-  const id = deps.precos[`lugar_${periodo}`];
+async function lerPrecoLugar(deps: Deps, id: string | undefined, periodo: Periodo, fresco = false): Promise<PrecoLugar | null> {
   if (!id) return null;
   // Para cobrar lê-se sempre ao Stripe (nunca o guardado); para mostrar pode vir guardado.
   const res = await (deps.precoStripe && !fresco ? deps.precoStripe(id) : deps.stripeGet(`/v1/prices/${encodeURIComponent(id)}`));
@@ -388,12 +395,25 @@ async function lerPrecoLugar(deps: Deps, periodo: Periodo, fresco = false): Prom
   return { valor: p.unit_amount as number, moeda: p.currency.toUpperCase(), impostos };
 }
 
-/** Os preços dos lugares extra, para o dono os ver antes de confirmar. */
-async function precoLugar(deps: Deps): Promise<Resposta> {
+/** Os preços dos lugares extra, para o dono os ver antes de confirmar. Se já tem lugares a um preço
+ *  antigo, mostra esse: é o que paga pelos que acrescentar. (Se a leitura falhar mostra-se o de
+ *  venda; ao confirmar, `lugares` recusa um preço diferente do que vai cobrar.) */
+async function precoLugar(userId: string, deps: DepsComAntigos): Promise<Resposta> {
   if (!deps.configurado) return r(503, { ok: false, erro: "em_preparacao" });
+  const antigos = deps.antigos ?? {};
+  let meu: { preco: string; periodo: Periodo } | null = null;
+  if (deps.subscricaoEquipa && Object.values(antigos).some((x) => x.startsWith("lugar_"))) {
+    const sub = await deps.subscricaoEquipa(userId);
+    const lida = sub && /^sub_[A-Za-z0-9]{1,250}$/.test(sub) ? await deps.stripeGet(`/v1/subscriptions/${encodeURIComponent(sub)}`) : null;
+    const s = lida?.status === 200 ? lerSubscricao(lida.json) : null;
+    for (const i of s && s.userId === userId ? s.itens : []) {
+      const periodo = periodoDoLugar(i.preco, deps.precos, antigos);
+      if (periodo) meu = { preco: i.preco!, periodo };
+    }
+  }
   const out: Record<string, PrecoLugar> = {};
   for (const periodo of ["mensal", "anual"] as const) {
-    const p = await lerPrecoLugar(deps, periodo);
+    const p = await lerPrecoLugar(deps, meu?.periodo === periodo ? meu.preco : deps.precos[`lugar_${periodo}`], periodo);
     if (p) out[periodo] = p;
   }
   return r(200, { ok: true, precos: out });
