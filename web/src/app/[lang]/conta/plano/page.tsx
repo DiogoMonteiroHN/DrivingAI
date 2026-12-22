@@ -6,7 +6,8 @@ import { chamarPagamentos } from "@/lib/pagamentos";
 import { lerRecompensas, preencher, proAte, type Recompensa } from "@/lib/recompensas";
 import { Cartao } from "../../_painel/blocos";
 import { lerPrecosPublicos } from "@/lib/precos";
-import { abrirPagamento, abrirPortal } from "./acoes";
+import { TEXTOS_LEGAIS } from "@/legal";
+import { abrirPagamento, abrirPortal, guardarFatura } from "./acoes";
 import { type Opcao, type Pagamento, PagamentosFeitos, PagarSemCartao } from "./referencia";
 
 // O meu plano (passo 4.1): o plano atual (escrito só pelo webhook do Stripe) e os botões
@@ -34,9 +35,10 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
   let opcoes: Opcao[] = [];
   let pagamentos: Pagamento[] = [];
   let clienteStripe = false;
+  let fatura = null as { numero: string; nome: string | null } | null;
   let precos: ReturnType<typeof lerPrecosPublicos> = [];
   if (conta) {
-    const [a, e, eq, bt, rc, op, pr, pp, cs] = await Promise.all([
+    const [a, e, eq, bt, rc, op, pr, pp, cs, fa] = await Promise.all([
       conta.supabase.from("subscriptions").select("fornecedor, plano, estado, periodo, renova_em, cancelar_no_fim")
         .eq("user_id", conta.user.id).maybeSingle(),
       chamarPagamentos({ acao: "estado" }),
@@ -49,8 +51,10 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
       conta.supabase.rpc("meus_pagamentos_referencia"),
       conta.supabase.rpc("precos_publicos"),
       conta.supabase.rpc("tenho_cliente_stripe"),
+      conta.supabase.from("billing_details").select("numero, nome").eq("user_id", conta.user.id).maybeSingle(),
     ]);
     clienteStripe = cs.data === true;
+    fatura = (fa.data as typeof fatura) ?? null;
     opcoes = (op.data ?? []) as Opcao[];
     pagamentos = (pr.data ?? []) as Pagamento[];
     precos = lerPrecosPublicos(pp.data);
@@ -76,6 +80,9 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
   const rf = t.referencia;
   const avisoRef = q.referencia === "criado" ? rf.avisos.criado : q.referencia === "pago" ? rf.avisos.pago : q.referencia === "pendente" ? rf.avisos.pendente
     : q.referencia === "sem_efeito" ? rf.avisos.sem_efeito : q.referencia === "incerto" ? rf.avisos.incerto : q.referencia === "expirado" ? rf.estados.expirado : q.referencia === "recusado" ? rf.estados.recusado : null;
+  const ff = rf.fatura;
+  const avisoFatura = q.fatura === "ok" ? ff.ok : q.fatura === "apagado" ? ff.apagado : null;
+  const erroFatura = q.fatura === "nif" ? ff.erroNif : q.fatura === "nome" ? ff.erroNome : q.fatura === "falhou" ? d.conta.indisponivel : null;
   // Pago por referência: não há portal nem renovação automática; renova-se aqui nos últimos 15 dias.
   const porReferencia = !!sub && sub.fornecedor !== "stripe";
   const euros = (c: number) => new Intl.NumberFormat(HTML_LANG[lang], { style: "currency", currency: "EUR" }).format(c / 100);
@@ -107,6 +114,9 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
       {q.pagamento === "cancelado" && <p role="status">{t.pagamentoCancelado}</p>}
       {erro && <p role="alert" className="text-vermelho-dado">{erro}</p>}
       {avisoRef && <p role="status">{avisoRef}</p>}
+      {q.resolver === "ok" && <p role="status" className="border-l-4 border-verde p-3">{rf.resolver.ok}</p>}
+      {avisoFatura && <p role="status" className="text-verde">{avisoFatura}</p>}
+      {erroFatura && <p role="alert" className="text-vermelho-dado">{erroFatura}</p>}
       {!conta || falhou ? (
         <p role="alert">{d.conta.indisponivel}</p>
       ) : (
@@ -163,7 +173,25 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
           {renovar && sub && (
             <Cartao titulo={rf.renovarTitulo} idTitulo="renovar">
               <p className="text-texto-2">{rf.renovarTexto}</p>
-              <PagarSemCartao lang={lang} plano={sub.plano as "pro" | "equipa"} opcoes={opcoes} precos={precos} euros={euros} t={rf} />
+              <PagarSemCartao lang={lang} plano={sub.plano as "pro" | "equipa"} opcoes={opcoes} precos={precos} euros={euros} termos={TEXTOS_LEGAIS[lang].nav.termos} t={rf} />
+            </Cartao>
+          )}
+          {(opcoes.length > 0 || fatura) && (
+            <Cartao titulo={ff.titulo} idTitulo="fatura">
+              <p className="text-texto-2">{ff.texto}</p>
+              <form action={guardarFatura} className="flex flex-col gap-3">
+                <input type="hidden" name="lang" value={lang} />
+                {([["nif", ff.nif, ff.nifAjuda, fatura?.numero, 20], ["nome", ff.nome, ff.nomeAjuda, fatura?.nome, 160]] as const).map(([k, rotulo, ajuda, valor, max]) => (
+                  <div key={k} className="flex flex-col gap-1">
+                    <label htmlFor={`fatura-${k}`}>{rotulo}</label>
+                    <input id={`fatura-${k}`} name={k} defaultValue={valor ?? ""} maxLength={max} inputMode={k === "nif" ? "numeric" : undefined}
+                      autoComplete={k === "nif" ? "off" : "organization"} aria-describedby={`fatura-${k}-ajuda`}
+                      className="min-h-11 rounded-lg border border-linha-forte bg-fundo px-3" />
+                    <span id={`fatura-${k}-ajuda`} className="text-sm text-texto-3">{ajuda}</span>
+                  </div>
+                ))}
+                <button type="submit" className="min-h-11 w-fit cursor-pointer rounded-lg border border-linha-forte px-4 font-semibold">{ff.guardar}</button>
+              </form>
             </Cartao>
           )}
           {recompensas.length > 0 && (
@@ -217,7 +245,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
                   </div>
                 </>
               )}
-              <PagarSemCartao lang={lang} plano={plano} opcoes={opcoes} precos={precos} euros={euros} t={rf} />
+              <PagarSemCartao lang={lang} plano={plano} opcoes={opcoes} precos={precos} euros={euros} termos={TEXTOS_LEGAIS[lang].nav.termos} t={rf} />
             </Cartao>
           ))}
         </>

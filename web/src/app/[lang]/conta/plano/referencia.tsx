@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Dictionary } from "@/i18n/dictionaries";
 import type { PrecoPublico } from "@/lib/precos";
 import { Cartao } from "../../_painel/blocos";
@@ -10,16 +11,19 @@ export type Opcao = { metodo: "multibanco" | "mbway"; modo: "teste" | "real"; pe
 export type Pagamento = {
   id: string; plano: "pro" | "equipa"; periodo: "mensal" | "anual"; valor_cents: number; metodo: "multibanco" | "mbway"; modo: string; estado: string;
   entidade: string | null; referencia: string | null; expira_em: string | null; criado_em: string; pago_em: string | null; fim: string | null;
+  /** Livre resolução: até quando a pode pedir, e quando a pediu. */
+  resolucao_ate?: string | null; resolucao_em?: string | null;
 };
 const campo = "min-h-11 rounded-lg border border-linha-forte bg-fundo px-3";
 const botao = "min-h-11 w-fit cursor-pointer rounded-lg border border-linha-forte px-4 font-semibold";
 
 /** Formulários para pagar um plano sem cartão (um por método). Nada, se não houver métodos ou preço. */
-export function PagarSemCartao({ lang, plano, opcoes, precos, euros, t }: {
-  lang: string; plano: "pro" | "equipa"; opcoes: Opcao[]; precos: PrecoPublico[]; euros: (c: number) => string; t: T;
+export function PagarSemCartao({ lang, plano, opcoes, precos, euros, termos, t }: {
+  lang: string; plano: "pro" | "equipa"; opcoes: Opcao[]; precos: PrecoPublico[]; euros: (c: number) => string; termos: string; t: T;
 }) {
   const formas = opcoes.map((o) => ({ ...o, precos: precos.filter((p) => p.plano === plano && o.periodos.includes(p.periodo)) })).filter((o) => o.precos.length > 0);
   if (formas.length === 0) return null;
+  const [antes, depois = ""] = t.direitos.split("{termos}");
   return (
     <div className="flex flex-col gap-3 border-t border-linha pt-4">
       <h3 className="font-titulo text-xl font-bold">{t.titulo}</h3>
@@ -56,6 +60,7 @@ export function PagarSemCartao({ lang, plano, opcoes, precos, euros, t }: {
           );
         })}
       </div>
+      <p className="text-sm text-texto-2">{antes}<Link className="underline" href={`/${lang}/termos`}>{termos}</Link>{depois}</p>
     </div>
   );
 }
@@ -109,6 +114,11 @@ export function PagamentosFeitos({ lang, lista, nomes, euros, data, dataHora, ag
                   </form>
                 )}
                 <p className="text-sm text-texto-2">{data(p.criado_em)} · {(estados[p.estado] ?? p.estado).replace("{data}", p.fim ? data(p.fim) : "")}</p>
+                {p.resolucao_em ? <p className="text-sm">{t.resolver.pedida.replace("{data}", dataHora(p.resolucao_em))}</p> : p.resolucao_ate && (
+                  <Link className="inline-flex min-h-11 items-center underline" href={`/${lang}/conta/plano/livre-resolucao?id=${p.id}`}>
+                    {t.resolver.botao.replace("{data}", data(p.resolucao_ate))}
+                  </Link>
+                )}
               </li>
             ))}
           </ul>

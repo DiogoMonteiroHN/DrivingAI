@@ -1053,7 +1053,7 @@
         "anual": "1 año: {valor}",
         "telemovel": "Móvil de MB WAY",
         "telemovelAjuda": "Solo números portugueses. Lo usamos solo para este pago y no se guarda en tu cuenta.",
-        "pagarMultibanco": "Generar referencia",
+        "pagarMultibanco": "Pagar por Multibanco",
         "pagarMbway": "Pagar con MB WAY",
         "pendente": "Pago en espera",
         "entidade": "Entidad",
@@ -1088,6 +1088,36 @@
           "fornecedor": "No se ha podido crear el pago y no se ha cobrado nada. Inténtalo de nuevo o usa otro método.",
           "metodo": "Este método no está disponible para ti en este momento.",
           "preco": "Este plan aún no tiene precio definido."
+        },
+        "direitos": "El importe es final y ya incluye el IVA, cuando corresponde. Tienes 14 días después de pagar para desistir, sin dar motivos, y te devolvemos el dinero. Al pagar, aceptas las {termos}.",
+        "resolver": {
+          "botao": "Desistir del contrato aquí (hasta el {data})",
+          "titulo": "Desistir del contrato",
+          "texto": "Tienes 14 días para desistir de la compra sin dar motivos. Te devolvemos todo lo que pagaste, en un plazo de 14 días desde esta solicitud, y el plan termina.",
+          "nome": "Nombre",
+          "pedido": "Compra",
+          "email": "Correo para la confirmación",
+          "emailAjuda": "Te enviaremos aquí la confirmación de tu solicitud. Si necesitamos tu IBAN para devolverte el dinero, te lo pediremos por este correo.",
+          "confirmar": "Confirmar el desistimiento",
+          "voltar": "Volver sin solicitarlo",
+          "pedida": "Solicitaste desistir del contrato el {data}. Te devolvemos el dinero en un plazo de 14 días desde esa fecha.",
+          "ok": "Hemos recibido tu solicitud de desistimiento. La fecha y la hora quedan en «Pagos anteriores», y te enviaremos la confirmación por correo.",
+          "naoPode": "Ya no se puede desistir de esta compra desde aquí. Si crees que es un error, escríbenos a {email}.",
+          "erroEmail": "Ese correo no parece correcto. Revísalo.",
+          "falhou": "No se ha podido registrar la solicitud. Inténtalo de nuevo o escríbenos a {email}."
+        },
+        "fatura": {
+          "titulo": "Datos para la factura",
+          "texto": "Emitimos una factura por cada pago por Multibanco o MB WAY, con tu nombre y la dirección de la cuenta. Si quieres que figure un número fiscal, indícalo antes de pagar.",
+          "nif": "NIF portugués",
+          "nifAjuda": "Opcional. Déjalo vacío para quitarlo.",
+          "nome": "Nombre en la factura",
+          "nomeAjuda": "Solo si es distinto del tuyo, por ejemplo el de una empresa.",
+          "guardar": "Guardar datos",
+          "ok": "Datos para la factura guardados.",
+          "apagado": "Hemos quitado el número fiscal y el nombre de la factura.",
+          "erroNif": "Ese NIF no es correcto: revisa las 9 cifras.",
+          "erroNome": "El nombre en la factura debe tener entre 2 y 160 letras."
         }
       }
     },
@@ -1495,7 +1525,7 @@
       "pais": "El país no se cambia aquí, porque decide si el servicio está disponible para ti y el IVA. Si te has mudado de país, escríbenos.",
       "moradaConfirmada": "Dirección confirmada.",
       "moradaPorConfirmar": "Dirección por confirmar: no pudimos confirmarla cuando la guardaste.",
-      "faturacao": "Los datos de las facturas (nombre, dirección de facturación y NIF) son los que indicaste en el pago, en Stripe; no se cambian aquí.",
+      "faturacao": "Con tarjeta, los datos de las facturas (nombre, dirección de facturación y NIF) son los que indicaste en el pago, en Stripe. Por Multibanco o MB WAY usamos tu nombre y esta dirección; el número fiscal se indica en Mi plan.",
       "ok": {
         "perfil": "Perfil guardado.",
         "morada": "Dirección guardada y confirmada.",

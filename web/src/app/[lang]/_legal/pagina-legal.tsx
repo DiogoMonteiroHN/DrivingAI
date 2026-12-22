@@ -9,8 +9,7 @@ import { Cabecalho } from "../cabecalho";
 
 const ORDEM: DocLegal[] = ["termos", "privacidade", "cookies"];
 
-/** Uma página legal (Termos, Privacidade ou Cookies), com o aviso de rascunho em destaque e
- *  os dados da empresa preenchidos (ou marcadores visíveis enquanto faltarem). */
+/** Uma página legal (Termos, Privacidade ou Cookies), com os dados da empresa preenchidos (ou marcadores visíveis enquanto faltarem). */
 export async function PaginaLegal({ lang, d, doc, extra }: { lang: Locale; d: Dictionary; doc: DocLegal; extra?: ReactNode }) {
   const t = TEXTOS_LEGAIS[lang];
   const dados = await dadosEmpresa();
@@ -20,9 +19,6 @@ export async function PaginaLegal({ lang, d, doc, extra }: { lang: Locale; d: Di
     <>
       <Cabecalho lang={lang} d={d} />
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 py-10">
-        <p role="note" className="rounded-cartao border-2 border-amarelo bg-superficie p-4 font-semibold">
-          {t.rascunho}
-        </p>
         <header className="flex flex-col gap-2">
           <h1 className="font-titulo text-4xl font-bold">{documento.titulo}</h1>
           <p className="text-lg text-texto-2">{documento.resumo}</p>
@@ -47,20 +43,31 @@ export async function PaginaLegal({ lang, d, doc, extra }: { lang: Locale; d: Di
           {ORDEM.filter((x) => x !== doc).map((x) => (
             <Link key={x} href={`/${lang}/${x}`} className="min-h-11 py-3 underline">{t.nav[x]}</Link>
           ))}
+          <LivroReclamacoes d={d} />
         </nav>
       </main>
     </>
   );
 }
 
+/** Livro de Reclamações Eletrónico (obrigatório para quem vende em Portugal; o nome não se traduz). */
+function LivroReclamacoes({ d }: { d: Dictionary }) {
+  return (
+    <a href="https://www.livroreclamacoes.pt" target="_blank" rel="noopener noreferrer" lang="pt" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-texto-2">
+      Livro de Reclamações<span className="sr-only"> {d.footer.novoSeparador}</span>
+    </a>
+  );
+}
+
 /** Ligações para os documentos legais (rodapé). */
-export function LigacoesLegais({ lang }: { lang: Locale }) {
+export function LigacoesLegais({ lang, d }: { lang: Locale; d: Dictionary }) {
   const t = TEXTOS_LEGAIS[lang];
   return (
     <nav aria-label={t.nav.rotulo} className="mt-2 flex flex-wrap gap-x-4">
       {ORDEM.map((x) => (
         <Link key={x} href={`/${lang}/${x}`} className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-texto-2">{t.nav[x]}</Link>
       ))}
+      <LivroReclamacoes d={d} />
     </nav>
   );
 }

@@ -59,3 +59,31 @@ export async function verificarReferencia(dados: FormData): Promise<void> {
   const e = r.corpo?.estado;
   redirect(`${aqui}?referencia=${e === "pago" ? "pago" : e === "pago_sem_efeito" ? "sem_efeito" : e === "expirado" || e === "recusado" || e === "incerto" ? e : "pendente"}`);
 }
+
+/** NIF e nome para a fatura dos pagamentos por Multibanco/MB WAY (a base de dados valida). */
+export async function guardarFatura(dados: FormData): Promise<void> {
+  const l = String(dados.get("lang") ?? "");
+  const lang = hasLocale(l) ? l : "pt";
+  const aqui = `/${lang}/conta/plano`;
+  const conta = await exigirConta(lang, aqui);
+  if (!conta) redirect(`${aqui}?fatura=falhou`);
+  const { data, error } = await conta.supabase.rpc("guardar_dados_fatura", {
+    p_nif: String(dados.get("nif") ?? "").slice(0, 40), p_nome: String(dados.get("nome") ?? "").slice(0, 200),
+  });
+  redirect(`${aqui}?fatura=${!error && ["ok", "apagado", "nif", "nome"].includes(data) ? data : "falhou"}`);
+}
+
+/** Livre resolução (14 dias): regista o pedido, já confirmado pelo piloto na página própria. */
+export async function resolverContrato(dados: FormData): Promise<void> {
+  const l = String(dados.get("lang") ?? "");
+  const lang = hasLocale(l) ? l : "pt";
+  const id = String(dados.get("id") ?? "");
+  const aqui = `/${lang}/conta/plano`;
+  const pagina = `${aqui}/livre-resolucao?id=${encodeURIComponent(id)}`;
+  const conta = await exigirConta(lang, aqui);
+  if (!conta) redirect(`${pagina}&erro=falhou`);
+  const { data, error } = await conta.supabase.rpc("pedir_livre_resolucao", { p_id: id, p_email: String(dados.get("email") ?? "").slice(0, 254) });
+  // "repetido": o primeiro pedido já conta.
+  if (!error && (data === "ok" || data === "repetido")) redirect(`${aqui}?resolver=ok`);
+  redirect(`${pagina}&erro=${!error && data === "email" ? "email" : "falhou"}`);
+}

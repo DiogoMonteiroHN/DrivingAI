@@ -14,3 +14,14 @@ export async function resolverAnomalia(dados: FormData): Promise<void> {
   const { error } = await supabase.rpc("resolver_anomalia_pagamento", { p_id: id });
   redirect(`/${lang}/admin/pagamentos${error ? "?erro=1" : ""}`);
 }
+
+/** Regista o número da fatura emitida no programa de faturação (vazio: tira, se foi engano). */
+export async function guardarNumeroFatura(dados: FormData): Promise<void> {
+  const l = String(dados.get("lang") ?? "");
+  const lang = hasLocale(l) ? l : "pt";
+  const supabase = await exigirSuperAdmin();
+  const { data, error } = await supabase.rpc("marcar_fatura_referencia", {
+    p_id: String(dados.get("id") ?? "").slice(0, 20), p_numero: String(dados.get("numero") ?? "").slice(0, 80),
+  });
+  redirect(`/${lang}/admin/pagamentos${error || data !== true ? "?erro=1" : ""}#faturas`);
+}

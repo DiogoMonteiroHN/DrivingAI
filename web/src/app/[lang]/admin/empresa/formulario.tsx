@@ -4,8 +4,8 @@ import { useActionState } from "react";
 import { definirEmpresa, type EstadoEmpresa } from "./acoes";
 
 export type CampoEmpresaForm = {
-  nome: "nome" | "nif" | "morada" | "email" | "email_privacidade" | "ral";
-  rotulo: string; ajuda: string; max: number; tipo?: "email"; auto?: string;
+  nome: "nome" | "nif" | "morada" | "email" | "email_privacidade" | "ral" | "telefone";
+  rotulo: string; ajuda: string; max: number; tipo?: "email" | "tel"; auto?: string;
 };
 
 /** Formulário dos dados da empresa: o que se escreveu fica num erro, e o erro diz o campo. */
@@ -17,7 +17,7 @@ export function FormularioEmpresa({ campos, inicial }: { campos: readonly CampoE
     <form action={acao} className="flex flex-col gap-4 rounded-cartao border border-linha bg-superficie p-4 shadow-cartao sm:p-5">
       <div aria-live="polite">
         {estado.ok && <p role="status" className="rounded-cartao border border-linha p-3">Dados guardados. As páginas legais já os mostram.</p>}
-        {campoMau && <p role="alert" className="rounded-cartao border border-vermelho-dado p-3">Verifica o campo «{campoMau.rotulo}» (e-mail inválido ou texto longo demais).</p>}
+        {campoMau && <p role="alert" className="rounded-cartao border border-vermelho-dado p-3">Verifica o campo «{campoMau.rotulo}» (e-mail ou telefone inválido, ou texto longo demais).</p>}
         {estado.erro === "guardar" && <p role="alert" className="rounded-cartao border border-vermelho-dado p-3">Não foi possível guardar (sem permissão ou serviço indisponível). Tenta outra vez.</p>}
       </div>
       {campos.map((c) => {
