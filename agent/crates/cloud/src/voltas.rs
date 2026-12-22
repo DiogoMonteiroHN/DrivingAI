@@ -238,8 +238,8 @@ const TIPOS: [&str; 5] = [
     "corrida",
     "contra-relogio",
 ];
-/// O bucket aceita até 20 MB por volta.
-const MAX_VOLTA: u64 = 20 * 1024 * 1024;
+/// O bucket aceita até 8 MB por volta (o máximo que o lapfile escreve e o site lê).
+const MAX_VOLTA: u64 = 8 * 1024 * 1024;
 /// Uma sessão que não saiu em tantos dias já não sai: deita-se fora.
 pub const MAX_IDADE_DIAS: u64 = 14;
 
@@ -820,8 +820,15 @@ fn classificar_storage(r: Result<(u16, String), String>) -> Passo {
                 // Token expirado ou estragado: renovar e tentar outra vez. (Uma recusa da RLS
                 // também vem como "Unauthorized", mas sem "jwt": essa é definitiva.)
                 Passo::Expirada
-            } else if code == 404 || code == 429 {
-                // Bucket em falta (configuração) ou limite: nunca deita nada fora.
+            } else if code == 404
+                || code == 429
+                || codigo == "404"
+                || codigo == "429"
+                || codigo.starts_with('5')
+                || c.contains("limite_envio")
+            {
+                // Bucket em falta (configuração), limite de envio ou falha do servidor (que o
+                // Storage pode mandar com HTTP 400): nunca deita nada fora.
                 Passo::Parar(format!("o Storage respondeu {code}"))
             } else {
                 Passo::Recusado
@@ -1906,6 +1913,29 @@ mod tests {
         assert_eq!(podar_fila(&d, 3_000), 1, "a mais antiga sai");
         assert!(!d.join("s0").exists() && d.join("s2").exists());
         assert_eq!(podar_fila(&d, 1_000_000), 0);
+    }
+
+    #[test]
+    fn storage_limite_ou_falha_do_servidor_nao_deita_nada_fora() {
+        for (code, corpo) in [
+            (400, r#"{"statusCode":"404","error":"Bucket not found"}"#),
+            (400, r#"{"statusCode":"429","error":"x"}"#),
+            (400, r#"{"statusCode":"500","error":"Internal"}"#),
+            (400, r#"{"statusCode":"400","message":"limite_envio"}"#),
+            (500, "limite_envio"),
+        ] {
+            assert!(
+                matches!(
+                    classificar_storage(Ok((code, corpo.into()))),
+                    Passo::Parar(_)
+                ),
+                "{code} {corpo}"
+            );
+        }
+        assert!(matches!(
+            classificar_storage(Ok((400, r#"{"statusCode":"403"}"#.into()))),
+            Passo::Recusado
+        ));
     }
 
     #[test]

@@ -245,8 +245,8 @@ impl Translator {
     /// apagaria voltas já feitas. A volta a seguir conta como inválida até cruzar a meta.
     fn lap_number(&mut self, lap: i32) -> i32 {
         match self.lap {
-            Some(prev) if lap < prev => self.lap_out + 2,
-            Some(prev) => self.lap_out + (lap - prev),
+            Some(prev) if lap < prev => self.lap_out.saturating_add(2),
+            Some(prev) => self.lap_out.saturating_add(lap.saturating_sub(prev)),
             None => lap,
         }
     }

@@ -1,0 +1,6 @@
+{
+  "name": "assinar-instalador",
+  "private": true,
+  "description": "Só para o release-app.yml: assina o instalador sem compilar nada. As versões e os hashes estão no package-lock.json.",
+  "dependencies": { "@tauri-apps/cli": "2.13.1" }
+}

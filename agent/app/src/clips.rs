@@ -209,12 +209,12 @@ pub fn iniciar(
         voltas: tx,
     });
     let c = clips.clone();
-    let (a, l) = (agent.clone(), log.clone());
+    let (a, l, dona) = (agent.clone(), log.clone(), conta.clone());
     let _ = thread::Builder::new()
         .name("clips-app".into())
         .spawn(move || {
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                correr(&c, &a, &l, rx, &dados)
+                correr(&c, &a, &dona, &l, rx, &dados)
             }));
             if r.is_err() {
                 l.warn("clips", "os clips pararam por um erro interno");
@@ -284,6 +284,7 @@ const MAX_LINHAS: usize = 8;
 fn correr(
     clips: &Clips,
     agent: &Agent,
+    conta: &Conta,
     log: &drivingai_diag::Log,
     rx: Receiver<Msg>,
     dados: &std::path::Path,
@@ -340,7 +341,7 @@ fn correr(
             .is_some_and(|g| !jogo || modo != Some(g.perfil().modo));
         if parar && let Some(g) = gravador.take() {
             for ev in g.parar() {
-                tratar(clips, log, ev);
+                tratar(clips, conta, log, ev);
             }
         }
         // Arrancar: ligados, jogo a enviar, e não se tentou há pouco.
@@ -394,13 +395,13 @@ fn correr(
         }
         if let Some(g) = &gravador {
             for ev in g.eventos() {
-                tratar(clips, log, ev);
+                tratar(clips, conta, log, ev);
             }
         }
     }
     if let Some(g) = gravador.take() {
         for ev in g.parar() {
-            tratar(clips, log, ev);
+            tratar(clips, conta, log, ev);
         }
     }
 }
@@ -414,7 +415,7 @@ struct Envio {
     recusados: std::collections::HashSet<String>,
 }
 
-/// Envia o clip mais antigo da pasta (um de cada vez; depois de enviado sai do PC).
+/// Envia o clip mais antigo do piloto ligado (um de cada vez; depois de enviado sai do PC).
 fn enviar_um(clips: &Clips, conta: &Conta, log: &drivingai_diag::Log, envio: &mut Envio) {
     if envio.pausa_ate.is_some_and(|t| Instant::now() < t) {
         return;
@@ -425,10 +426,10 @@ fn enviar_um(clips: &Clips, conta: &Conta, log: &drivingai_diag::Log, envio: &mu
     let (Some(piloto), Some(token)) = (conta.piloto(), conta.access_token()) else {
         return;
     };
-    let Some((nome, _)) = pasta::listar(&clips.dir)
-        .into_iter()
-        .find(|(n, _)| !envio.recusados.contains(n))
-    else {
+    let Some((nome, _)) = pasta::listar(&clips.dir).into_iter().find(|(n, _)| {
+        // Só os dele: num PC partilhado, os de outra conta (ou de nenhuma) ficam no PC.
+        !envio.recusados.contains(n) && pasta::e_do_piloto(&clips.dir, n, &piloto)
+    }) else {
         return;
     };
     let pausa = |d: u64| Some(Instant::now() + Duration::from_secs(d));
@@ -512,7 +513,7 @@ fn enviar_um(clips: &Clips, conta: &Conta, log: &drivingai_diag::Log, envio: &mu
     }
 }
 
-fn tratar(clips: &Clips, log: &drivingai_diag::Log, ev: Evento) {
+fn tratar(clips: &Clips, conta: &Conta, log: &drivingai_diag::Log, ev: Evento) {
     match ev {
         Evento::Clip(Resultado::Pronto(c)) => {
             match pasta::guardar(
@@ -522,7 +523,12 @@ fn tratar(clips: &Clips, log: &drivingai_diag::Log, ev: Evento) {
                 c.momento.tipo,
                 MAX_PASTA_BYTES,
             ) {
-                Ok(_) => {
+                Ok(caminho) => {
+                    if let Some(p) = conta.piloto()
+                        && pasta::marcar_dono(&caminho, &p).is_err()
+                    {
+                        log.warn("clips", "clip sem dono guardado: fica só no PC");
+                    }
                     log.info(
                         "clips",
                         format!(

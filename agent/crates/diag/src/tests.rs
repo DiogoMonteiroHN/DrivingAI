@@ -102,7 +102,8 @@ fn removes_personal_data() {
             r"perfil em C:\Users\Diogo e voz em D:\voz\a.ogg",
             r"perfil em C:\Users\… e voz em D:\voz\a.ogg",
         ),
-        ("abri /home/diogo e depois x/y", "abri /home/… e depois x/y"),
+        // Com um separador mais à frente apaga-se até ele: antes texto a menos do que um nome.
+        ("abri /home/diogo e depois x/y", "abri /home/…/y"),
         (
             "https://drivingai.app/home/painel ok",
             "https://drivingai.app/home/painel ok",
@@ -118,6 +119,10 @@ fn removes_personal_data() {
         (r"\\?\UNC\SERVIDOR\share\x", r"\\?\UNC\…\share\x"),
         (r"path=\\SERVIDOR\share", r"path=\\…\share"),
         (r"C:\Users\Diogo Silva\AppData\x", r"C:\Users\…\AppData\x"),
+        (
+            r"C:\Users\Ana Maria Sousa Lima\AppData\x",
+            r"C:\Users\…\AppData\x",
+        ),
         ("/mnt/c/users/diogo/x", "/mnt/c/users/…/x"),
         ("ligado a 85.240.1.2:20777", "ligado a <ip>:20777"),
         ("ouvir 192.168.1.20:20777", "ouvir 192.168.1.20:20777"),

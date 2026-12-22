@@ -127,7 +127,27 @@ pub fn apagar(dir: &Path, nome: &str) -> Result<(), ErroPasta> {
         return Err(ErroPasta::ClipInvalido);
     }
     fs::remove_file(dir.join(nome))?;
-    // A reserva na cloud guardada ao lado (se houver) já não serve.
+    // A reserva na cloud e o dono guardados ao lado (se houver) já não servem.
     let _ = fs::remove_file(dir.join(format!("{nome}.reserva")));
+    let _ = fs::remove_file(dir.join(format!("{nome}.dono")));
     Ok(())
+}
+
+/// Guarda de quem é o clip (o id da conta ligada quando foi gravado). Num PC partilhado, um
+/// clip só se envia para a conta de quem o gravou.
+pub fn marcar_dono(clip: &Path, piloto: &str) -> Result<(), ErroPasta> {
+    if !crate::nome::e_uuid(piloto) {
+        return Err(ErroPasta::ClipInvalido);
+    }
+    let mut destino = clip.as_os_str().to_owned();
+    destino.push(".dono");
+    fs::write(PathBuf::from(destino), piloto)?;
+    Ok(())
+}
+
+/// O clip é deste piloto? Sem dono guardado (gravado sem conta ligada) não é de ninguém: fica
+/// no PC.
+pub fn e_do_piloto(dir: &Path, nome: &str, piloto: &str) -> bool {
+    e_ficheiro_valido(nome)
+        && fs::read_to_string(dir.join(format!("{nome}.dono"))).is_ok_and(|d| d.trim() == piloto)
 }
