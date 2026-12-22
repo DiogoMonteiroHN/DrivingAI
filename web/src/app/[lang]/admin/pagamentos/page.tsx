@@ -113,7 +113,7 @@ function CasoLivreResolucao({ l, lang, quando, empresa, agora }: { l: Linha; lan
               {outras.length > 0 ? <>Há mais compras de lugares nesta subscrição ({outras.map((o) => `${quando.format(new Date(o.em))}: ${o.total - o.lugares} para ${o.total}${o.resolvida ? ", resolvida" : ""}`).join("; ")}): confere quantos lugares devem ficar antes de mudar.</>
                 : atuais <= antes ? "Já não tem lugares desta compra: não tires nenhum."
                 : <>No Stripe, deixa a subscrição com {antes} lugares: {antes === 3 ? "tira o item «lugar extra»" : `o item «lugar extra» fica com quantidade ${antes - 3}`}, sem acertos (sem crédito automático).</>}{" "}
-              Não canceles a subscrição.
+              Se o Stripe já não mostrar {atuais} lugares no total, houve mudanças depois do pedido: confere as compras e as faturas antes de mudar. Não canceles a subscrição.
             </li>
           )}
           <li>Devolve o que foi pago por esses lugares: a fatura do dia da compra e, se entretanto houve renovação, a parte deles nessa fatura.</li>
@@ -197,7 +197,7 @@ export default async function Pagamentos({ params, searchParams }: PageProps<"/[
                     <td className="p-2">{MOTIVOS[l.motivo] ?? l.motivo}</td>
                     <td className="p-2">{l.nome_publico ?? "—"}</td>
                     <td className="p-2 font-mono text-xs break-all">
-                      {Object.entries(l.detalhe ?? {}).map(([k, v]) => `${k}: ${String(v)}`).join(" · ") || "—"}
+                      {Object.entries(l.detalhe ?? {}).filter(([k, v]) => v !== null && k !== "outras").map(([k, v]) => `${k}: ${String(v)}`).join(" · ") || "—"}
                       {l.motivo === "livre_resolucao" && <CasoLivreResolucao l={l} lang={lang} quando={quando} empresa={empresa} agora={agora} />}
                     </td>
                     <td className="p-2">
