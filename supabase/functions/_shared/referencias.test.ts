@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  cents, diaLisboa, estadoDaConsulta, euros, fimDoDiaLisboa, lerCriado, type Ordem, avisoEupago, avisoIfthenpay, pedidoConsulta, pedidoCriar,
+  cents, diaLisboa, estadoDaConsulta, estadoDosPagamentos, euros, fimDoDiaLisboa, lerCriado, type Ordem, avisoEupago, avisoIfthenpay, pedidoConsulta, pedidoCriar, pedidoPagamentos,
   pedidosAtivarAviso, telemovel,
 } from "./referencias.ts";
 
@@ -126,4 +126,28 @@ test("avisos: endereço do ifthenpay dentro do limite; número da encomenda do E
   assert.equal(avisoEupago(new URLSearchParams({ identificador: "' or 1=1" }), { data: "cifrado" }), null);
   assert.deepEqual(avisoIfthenpay(new URLSearchParams({ orderId: ID, requestId: "5Qd8gtWLAEUJ6n0lkS5g" })), { id: ID, referencia: null, pedido_id: "5Qd8gtWLAEUJ6n0lkS5g", reembolso: false });
   assert.equal(avisoIfthenpay(new URLSearchParams({ orderId: "1887" })), null);
+});
+
+test("ifthenpay Multibanco: a lista dos pagamentos concluídos", () => {
+  const e = o({ valor_cents: 1490, referencia: "000000291", entidade: "11990", pedido_id: "5Qd8gtWLAEUJ6n0lkS5g" });
+  const k = { backoffice: "0000-0000-0000-0000", multibanco: "AAA-000001" };
+  assert.deepEqual(pedidoPagamentos(e, k), { url: "https://api.ifthenpay.com/v2/payments/read", metodo: "POST", corpo: { boKey: k.backoffice, orderId: ID } });
+  assert.equal(pedidoPagamentos(e, { multibanco: "AAA-000001" }), null);
+  assert.equal(pedidoPagamentos({ ...e, modo: "teste" }, k), null);
+  assert.equal(pedidoPagamentos({ ...e, metodo: "mbway" }, k), null);
+  assert.equal(pedidoPagamentos({ ...e, fornecedor: "eupago" }, k), null);
+  assert.equal(pedidoPagamentos({ ...e, referencia: null }, k), null);
+  // O exemplo da documentação, com os nossos dados (o valor vem como número).
+  const pago = { amount: 14.90, entity: "MB", fee: 0.52, netAmount: 14.38, orderId: ID, paymentDate: "22-12-2026 14:34:00", procDate: "20261222", reference: "000000291", requestId: "5Qd8gtWLAEUJ6n0lkS5g", subEntity: "AAA-000001" };
+  const est = (payments: unknown, x: Record<string, unknown> = {}, http = 200) => estadoDosPagamentos(e, { status: http, json: { message: "OK", status: 200, payments, ...x } });
+  assert.equal(est([pago]), "pago");
+  assert.equal(est([{ ...pago, orderId: "LM000000000000" }, pago]), "pago");
+  assert.equal(est([]), "pendente");
+  assert.equal(est([{ ...pago, orderId: "LM000000000000" }]), "pendente", "o filtro deles não é prova");
+  assert.equal(est([{ ...pago, amount: 0.01 }]), "erro");
+  assert.equal(est([{ ...pago, reference: "999999999" }]), "erro");
+  assert.equal(est([{ ...pago, reference: null }]), "erro");
+  assert.equal(est([], { status: 403, message: "Invalid boKey" }), "erro");
+  assert.equal(est(null), "erro");
+  assert.equal(est([pago], {}, 500), "erro");
 });

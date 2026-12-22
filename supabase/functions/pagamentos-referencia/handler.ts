@@ -4,8 +4,8 @@
 // - o aviso de pagamento dos fornecedores, sem sessão: só toca à campainha. O plano só muda
 //   depois de o fornecedor responder que aquele pedido foi pago.
 import {
-  type Aviso, avisoEupago, avisoIfthenpay, type Chaves, type Emitida, estadoDaConsulta, type EstadoConsulta, type Fornecedor, ID_ORDEM, lerCriado, type Metodo, type Modo, type Ordem,
-  type Pedido, pedidoConsulta, pedidoCriar, pedidosAtivarAviso, type Resposta, telemovel,
+  type Aviso, avisoEupago, avisoIfthenpay, type Chaves, type Emitida, estadoDaConsulta, estadoDosPagamentos, type EstadoConsulta, type Fornecedor, ID_ORDEM, lerCriado, type Metodo, type Modo, type Ordem,
+  type Pedido, pedidoConsulta, pedidoCriar, pedidoPagamentos, pedidosAtivarAviso, type Resposta, telemovel,
 } from "../_shared/referencias.ts";
 
 export type AVerificar = Ordem & { estado: string; verificar: boolean; espera?: boolean };
@@ -126,14 +126,19 @@ async function verificar(id: string, user: string | null, deps: Deps, pista?: Av
   // nosso número; no ifthenpay o aviso vem com a chave secreta.
   const semDados = lida.metodo === "mbway" && !lida.referencia && !lida.pedido_id;
   const o = semDados && pista ? { ...lida, referencia: pista.referencia, pedido_id: pista.pedido_id } : lida;
-  const p = pedidoConsulta(o, await deps.chaves(o.fornecedor, o.modo));
+  const chaves = await deps.chaves(o.fornecedor, o.modo);
+  const p = pedidoConsulta(o, chaves);
   if (!p) return o.estado;
-  let v: EstadoConsulta;
-  try {
-    v = estadoDaConsulta(o, await deps.pedir(p));
-  } catch {
-    v = "erro";
-  }
+  // Multibanco do ifthenpay: pergunta-se também pela lista dos pagamentos concluídos, ao mesmo
+  // tempo (cada pergunta pode demorar até 12 s). Basta uma das duas dizer que este foi pago.
+  const p2 = pedidoPagamentos(o, chaves);
+  const [v1, v2] = await Promise.all([
+    perguntar(deps, p, (x) => estadoDaConsulta(o, x)),
+    p2 ? perguntar(deps, p2, (x) => estadoDosPagamentos(o, x)) : Promise.resolve(null),
+  ]);
+  if (p2 && v1 !== v2) console.warn(`pagamentos-referencia: ${id}: referências ${v1}, pagamentos ${v2}`);
+  // Sem um "pago", manda a primeira: é ela que diz se a referência existe e está por pagar.
+  const v: EstadoConsulta = v2 === "pago" ? "pago" : v1;
   if (v === "erro") console.error(`pagamentos-referencia: consulta ${o.fornecedor} ${o.metodo} ${id} sem resposta que sirva`);
   if (v === "pago") {
     if (o !== lida) await deps.emitida(id, { entidade: null, referencia: o.referencia ?? null, pedido_id: o.pedido_id ?? null, expira_em: new Date(deps.agora()).toISOString() });
@@ -147,6 +152,14 @@ async function verificar(id: string, user: string | null, deps: Deps, pista?: Av
   if (v === "erro") return "erro_consulta";
   await deps.consultada(id);
   return o.estado;
+}
+
+async function perguntar(deps: Deps, p: Pedido, ler: (x: Resposta) => EstadoConsulta): Promise<EstadoConsulta> {
+  try {
+    return ler(await deps.pedir(p));
+  } catch {
+    return "erro";
+  }
 }
 
 async function ativarAviso(deps: Deps): Promise<Saida> {

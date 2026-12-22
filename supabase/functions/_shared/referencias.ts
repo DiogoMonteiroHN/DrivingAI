@@ -197,6 +197,26 @@ export function estadoDaConsulta(o: Ordem, r: Resposta): EstadoConsulta {
   }
 }
 
+/** Segunda pergunta do Multibanco do ifthenpay: a lista dos pagamentos concluídos (a que o
+ *  backoffice deles mostra; "List of Payments" v1.0). A lista de referências pode ainda não dizer
+ *  PAID quando o pagamento já lá está. null se não se aplica ou falta a chave de backoffice. */
+export function pedidoPagamentos(o: Ordem, k: Chaves): Pedido | null {
+  if (o.fornecedor !== "ifthenpay" || o.metodo !== "multibanco" || o.modo !== "real" || !o.referencia || !k.backoffice) return null;
+  return { url: `${IF}/v2/payments/read`, metodo: "POST", corpo: { boKey: k.backoffice, orderId: o.id } };
+}
+
+/** Só é "pago" com o nosso número, a nossa referência e o valor certo no mesmo pagamento.
+ *  Sem isso é "pendente" (a lista só tem pagamentos concluídos); "erro" se não se percebe. */
+export function estadoDosPagamentos(o: Ordem, r: Resposta): EstadoConsulta {
+  const j = obj(r.json);
+  if (r.status !== 200 || txt(j.status) !== "200" || !Array.isArray(j.payments)) return "erro";
+  const meus = j.payments.map(obj).filter((l) => txt(l.orderId) === o.id);
+  if (meus.length === 0) return "pendente";
+  const semZeros = (v: string | null | undefined) => (v ?? "").replace(/\s/g, "").replace(/^0+/, "");
+  return meus.some((l) => cents(l.amount) === o.valor_cents && semZeros(txt(l.reference)) !== "" && semZeros(txt(l.reference)) === semZeros(o.referencia))
+    ? "pago" : "erro";
+}
+
 /** Ativar o aviso de pagamento do ifthenpay, um pedido por chave. */
 export function pedidosAtivarAviso(k: Chaves, base: string): Pedido[] {
   if (!k.backoffice || !k.aviso) return [];

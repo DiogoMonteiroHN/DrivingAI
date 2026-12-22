@@ -174,3 +174,28 @@ test("Super Admin: simular só em teste; ativar o aviso só com o OK de todos", 
   assert.deepEqual(meio.log, ["aviso false"]);
   assert.equal((await handle(U, { acao: "admin_aviso" }, falso({ ...adm, chaves: async () => ({ multibanco: "2" }) }).deps)).corpo.erro, "chaves");
 });
+
+test("ifthenpay Multibanco: basta uma das duas perguntas dizer que foi pago", async () => {
+  const mb: AVerificar = { ...EMITIDA, fornecedor: "ifthenpay", pedido_id: "req1" };
+  const ref = (status: string) => ({ status: 200, json: [{ requestId: "req1", orderId: ID, reference: "123456789", amount: "14.99", status }] });
+  const pag = (...payments: unknown[]) => ({ status: 200, json: { message: "OK", status: 200, payments } });
+  const meu = { orderId: ID, reference: "123456789", amount: 14.99, requestId: "req1" };
+  const correr = async (a: unknown, b: unknown) => {
+    const f = falso({
+      aVerificar: async () => mb,
+      pedir: async (p) => {
+        const x = p.url.endsWith("/v2/payments/read") ? b : a;
+        if (x === "falha") throw new Error("timeout");
+        return x as { status: number; json: unknown };
+      },
+    });
+    return [(await handle(U, { acao: "verificar", id: ID }, f.deps)).corpo.estado, f.log];
+  };
+  assert.deepEqual(await correr(ref("NOT_PAID"), pag(meu)), ["pago", ["confirmar"]]);
+  assert.deepEqual(await correr("falha", pag(meu)), ["pago", ["confirmar"]]);
+  assert.deepEqual(await correr(ref("PAID"), "falha"), ["pago", ["confirmar"]]);
+  assert.deepEqual(await correr(ref("NOT_PAID"), pag()), ["pendente", ["consultada"]]);
+  assert.deepEqual(await correr(ref("NOT_PAID"), pag({ ...meu, amount: 0.01 })), ["pendente", ["consultada"]]);
+  assert.deepEqual(await correr("falha", pag()), ["erro_consulta", []]);
+  assert.deepEqual(await correr("falha", "falha"), ["erro_consulta", []]);
+});
