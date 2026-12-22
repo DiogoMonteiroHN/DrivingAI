@@ -37,6 +37,70 @@
       "text": "It runs alongside the game and reads only the official telemetry the game publishes."
     }
   ],
+  "inicio": {
+    "descarregar": "Download for Windows",
+    "versao": "Version {versao} · Windows installer",
+    "pedirBeta": "Request beta access",
+    "emPreparacao": "The Windows app is being prepared. Join the closed beta to try it before launch.",
+    "soNoPc": "The app is for Windows PCs: open this page on your computer to download it.",
+    "verPrecos": "See pricing",
+    "pista": {
+      "rotulo": "Real Spa-Francorchamps layout in 3D, with a car lapping it",
+      "legenda": "Spa-Francorchamps · real layout",
+      "contribuidores": "OpenStreetMap contributors",
+      "dados": "data (ODbL)"
+    },
+    "precos": {
+      "titulo": "Pricing",
+      "intro": "Start for free. Move to Pro to talk to the engineer after the session.",
+      "zero": "€0",
+      "porDefinir": "Price to be announced",
+      "mensalAnual": "Monthly or yearly",
+      "destaque": "With debrief",
+      "nota": "Prices include VAT, in euros. The final amount, taxes and renewal are always shown before you pay.",
+      "criarConta": "Create a free account",
+      "planos": [
+        {
+          "nome": "Free",
+          "para": "To try it out",
+          "itens": [
+            "Voice calls with recorded phrases, in 4 languages",
+            "Live screen in your PC's browser",
+            "Track map showing where you lose time, plus your ideal lap",
+            "Target lap and training programmes",
+            "1 GB for clips"
+          ]
+        },
+        {
+          "nome": "Pro",
+          "para": "For one driver",
+          "itens": [
+            "Everything in Free",
+            "Debrief with the engineer (AI) after the session",
+            "AI-suggested setup, within the rules",
+            "Natural voice, up to 10,000 characters a day",
+            "40 GB for clips"
+          ]
+        },
+        {
+          "nome": "Team",
+          "para": "For league teams and drivers with a coach",
+          "itens": [
+            "Everything in Pro, for 3 drivers",
+            "Corner-by-corner duel with teammates",
+            "100 GB for clips, shared by the team"
+          ]
+        }
+      ],
+      "mes": "/month",
+      "ano": "/year",
+      "ouAnual": "or {valor} a year"
+    },
+    "final": {
+      "titulo": "Do your next lap with an engineer.",
+      "texto": "Install it on your PC, open the game and drive. LapsMate talks to you over the radio."
+    }
+  },
   "footer": {
     "compat": "Compatible with EA SPORTS F1® 25 (2026 Season Pack). More games coming soon.",
     "disclaimer": "LapsMate is not affiliated with, sponsored by or endorsed by Electronic Arts, Codemasters, the Formula One group or the FIA. Trademarks belong to their owners.",
