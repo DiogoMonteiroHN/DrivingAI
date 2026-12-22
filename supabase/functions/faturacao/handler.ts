@@ -2,8 +2,8 @@
 // Um documento fiscal não se apaga: antes de pedir reserva-se a compra na base de dados, e se já
 // houve uma tentativa sem resposta procura-se primeiro no programa pela nossa referência.
 import {
-  clienteDaCompra, type Compra, type Emissao, type FaturaStripe, ID_COMPRA, type Item, type Iva, lerFaturaStripe, type Metodo, moloni, motivoErro, type Opcoes,
-  type Pedido, type Programa, type Resposta, type Tokens, vendus,
+  clienteDaCompra, type Compra, type Emissao, type FaturaStripe, ID_COMPRA, type Item, type Iva, ivaContradiz, lerFaturaStripe, mesmoNome, type Metodo, moloni, motivoErro,
+  type Opcoes, pagamentoInteiro, pagaStripe, type Pedido, type PrecoNosso, type Programa, type Resposta, type Tokens, vendus,
 } from "../_shared/faturacao.ts";
 
 export type Config = {
@@ -22,14 +22,17 @@ export interface Deps {
   /** O programa pedido ou, sem nome, o que está ligado. */
   config(p?: Programa): Promise<Config | null>;
   guardarTokens(t: Tokens): Promise<void>;
-  marcar(p: Programa, nosso: boolean): Promise<void>;
+  /** A conta do programa é do NIF dado (o da empresa)? */
+  marcar(p: Programa, nosso: boolean, nif: string): Promise<void>;
   compra(id: string): Promise<CompraRef | null>;
-  reservar(id: string, p: Programa, valor: number): Promise<string>;
-  fechar(id: string, admin: string, e: { estado: "emitida" | "incerta" | "erro"; documento?: string; numero?: string; motivo?: string }): Promise<boolean>;
-  estados(ids: string[]): Promise<Record<string, { estado: string; numero: string | null; erro: string | null; programa: string }>>;
+  reservar(id: string, p: Programa, valor: number): Promise<{ resultado: string; tentativa?: string }>;
+  /** Mesmo antes do pedido sem volta: a reserva ainda é desta tentativa? */
+  confirmar(id: string, tentativa: string): Promise<boolean>;
+  fechar(id: string, tentativa: string, admin: string, e: { estado: "emitida" | "incerta" | "erro"; documento?: string; numero?: string; motivo?: string; valorDifere?: boolean }): Promise<boolean>;
+  estados(ids: string[]): Promise<Record<string, Record<string, unknown>>>;
   /** GET ao Stripe (null: sem chave real). */
   stripe: ((caminho: string) => Promise<Resposta>) | null;
-  planoDe(): Promise<(preco: unknown) => { plano: "pro" | "equipa"; periodo: "mensal" | "anual" } | null>;
+  precoDe(): Promise<(preco: unknown) => PrecoNosso | null>;
   pedir(p: Pedido): Promise<Resposta>;
 }
 export type Saida = { status: number; corpo: Record<string, unknown> };
@@ -142,7 +145,7 @@ async function verificar(p: Programa, deps: Deps): Promise<Saida> {
       }
     }
   }
-  await deps.marcar(p, nosso);
+  await deps.marcar(p, nosso, c.nif!);
   if (!nosso) throw new Falha("outro_nif");
   return r(200, { ok: true, listas: listas! });
 }
@@ -150,7 +153,8 @@ async function verificar(p: Programa, deps: Deps): Promise<Saida> {
 const PRECISA: Record<Programa, string[]> = { vendus: ["caixa"], moloni: ["empresa", "serie", "unidade", "prazo"] };
 function completo(c: Config): Iva {
   const precisa = [...PRECISA[c.programa], "pag_multibanco", "pag_mbway", "pag_cartao", ...(c.programa === "moloni" && c.iva === "normal" ? ["imposto"] : [])];
-  if (!c.iva || !c.verificado || precisa.some((k) => !/^[0-9]{1,18}$/.test(c.opcoes[k] ?? ""))) throw new Falha("escolhas");
+  if (!c.verificado) throw new Falha("por_verificar");
+  if (!c.iva || precisa.some((k) => !/^[0-9]{1,18}$/.test(c.opcoes[k] ?? ""))) throw new Falha("escolhas");
   return c.iva;
 }
 
@@ -161,7 +165,7 @@ async function ensaiar(p: Programa, deps: Deps): Promise<Saida> {
   const compra: Compra = {
     id: `ENSAIO${deps.agora()}`, valor_cents: 1490, plano: "pro", periodo: "mensal", metodo: "cartao", pago_em: new Date(deps.agora()).toISOString(), cliente: null,
   };
-  const e = p === "vendus" ? vendus.lerCriado(await deps.pedir(vendus.criar(c.credenciais.api!, compra, c.opcoes, iva, true))) : await emitirMoloni(compra, c, iva, deps, true);
+  const e = p === "vendus" ? vendus.lerCriado(await deps.pedir(vendus.criar(c.credenciais.api!, compra, c.opcoes, iva, true))) : await emitirMoloni(compra, c, iva, deps, null);
   if (e.estado !== "emitida") throw new Falha("ensaio", e.motivo);
   if (e.valor_cents !== compra.valor_cents) throw new Falha("ensaio", `o total deu ${e.valor_cents === null ? "sem valor" : (e.valor_cents / 100).toFixed(2)} em vez de 14.90`);
   return r(200, { ok: true });
@@ -170,20 +174,22 @@ async function ensaiar(p: Programa, deps: Deps): Promise<Saida> {
 // ---------------------------------------------------------------------------------------
 // Emitir
 
-async function faturasStripe(deps: Deps): Promise<{ lista: FaturaStripe[]; mais: boolean }> {
-  if (!deps.stripe) return { lista: [], mais: false };
+async function faturasStripe(deps: Deps): Promise<{ lista: FaturaStripe[]; mais: boolean; outras: number }> {
+  if (!deps.stripe) return { lista: [], mais: false, outras: 0 };
   const res = await deps.stripe("/v1/invoices?status=paid&limit=100");
   const dados = (res.json as { data?: unknown; has_more?: unknown } | null) ?? {};
   if (res.status !== 200 || !Array.isArray(dados.data)) throw new Falha("stripe", motivoErro(res));
-  const planoDe = await deps.planoDe();
-  return { lista: dados.data.map((x) => lerFaturaStripe(x, planoDe)).filter((x) => x !== null), mais: dados.has_more === true };
+  const precoDe = await deps.precoDe();
+  const lista = dados.data.map((x) => lerFaturaStripe(x, precoDe)).filter((x) => x !== null);
+  // Pagas, mas com um preço que não conhecemos: diz-se quantas, para não passarem por faturadas.
+  return { lista, mais: dados.has_more === true, outras: dados.data.filter(pagaStripe).length - lista.length };
 }
 
 /** Os últimos pagamentos com cartão, com os dados que o cliente deu no Stripe (nada se guarda). */
 async function listaCartao(deps: Deps): Promise<Saida> {
-  const { lista, mais } = await faturasStripe(deps);
+  const { lista, mais, outras } = await faturasStripe(deps);
   const estados = lista.length ? await deps.estados(lista.map((f) => f.id)) : {};
-  return r(200, { ok: true, mais, lista: lista.map((f) => ({ ...f, fatura: estados[f.id] ?? null })) });
+  return r(200, { ok: true, mais, outras, lista: lista.map((f) => ({ ...f, fatura: estados[f.id] ?? null })) });
 }
 
 async function lerCompra(id: string, iva: Iva, deps: Deps): Promise<Compra> {
@@ -199,9 +205,16 @@ async function lerCompra(id: string, iva: Iva, deps: Deps): Promise<Compra> {
     if (!deps.stripe) throw new Falha("stripe");
     const res = await deps.stripe(`/v1/invoices/${encodeURIComponent(id)}`);
     if (res.status !== 200) throw new Falha(res.status === 404 ? "compra" : "stripe", motivoErro(res));
-    const f = lerFaturaStripe(res.json, await deps.planoDe());
+    const f = lerFaturaStripe(res.json, await deps.precoDe());
     if (!f || f.id !== id) throw new Falha("compra");
     if (f.motivo) throw new Falha("a_mao", f.motivo);
+    if (ivaContradiz(iva, f.valor_cents, f.iva_cents)) throw new Falha("a_mao", "iva");
+    const quem = (res.json as { customer?: unknown }).customer;
+    if (typeof quem !== "string" || !/^cus_[A-Za-z0-9]{1,250}$/.test(quem)) throw new Falha("a_mao", "valor");
+    const pagos = await deps.stripe(`/v1/charges?customer=${quem}&limit=100`);
+    const inteiro = pagamentoInteiro(pagos, f.valor_cents, f.pago_em);
+    if (inteiro === null) throw new Falha("stripe", motivoErro(pagos));
+    if (!inteiro) throw new Falha("a_mao", "valor");
     base = { id, valor_cents: f.valor_cents, plano: f.plano, periodo: f.periodo, metodo: "cartao", pago_em: f.pago_em };
     dados = f.cliente;
   }
@@ -216,28 +229,39 @@ async function emitir(id: string, admin: string, deps: Deps): Promise<Saida> {
   const c = await lerConfig(ligado.programa, deps);
   const iva = completo(c);
   const compra = await lerCompra(id, iva, deps);
-  const reserva = await deps.reservar(id, c.programa, compra.valor_cents);
-  if (reserva !== "ok" && reserva !== "procurar") throw new Falha(reserva === "emitida" ? "ja_emitida" : reserva);
+  let reserva: Awaited<ReturnType<Deps["reservar"]>>;
+  try { reserva = await deps.reservar(id, c.programa, compra.valor_cents); } catch { throw new Falha("reserva"); }
+  const { resultado, tentativa } = reserva;
+  if (resultado !== "ok" && resultado !== "procurar" || !tentativa) throw new Falha(resultado === "emitida" ? "ja_emitida" : resultado);
+  const segue = async () => {
+    if (!(await deps.confirmar(id, tentativa))) throw new Falha("espera");
+  };
   let e: Emissao;
+  let codigo: string | null = null;
   try {
-    e = c.programa === "vendus" ? await emitirVendus(compra, c, iva, deps) : await emitirMoloni(compra, c, iva, deps, false);
+    e = c.programa === "vendus" ? await emitirVendus(compra, c, iva, deps, segue) : await emitirMoloni(compra, c, iva, deps, segue);
   } catch (x) {
     // Só chega aqui o que falha ANTES de pedir o documento (quem o pede trata as suas falhas).
-    e = { estado: reserva === "procurar" ? "incerta" : "erro", motivo: x instanceof Falha ? `${x.codigo} ${x.motivo}`.trim() : "sem resposta do programa" };
+    // Se já havia uma tentativa por esclarecer, por esclarecer fica.
+    e = { estado: resultado === "procurar" ? "incerta" : "erro", motivo: x instanceof Falha ? x.motivo || x.codigo : "sem resposta do programa" };
+    if (x instanceof Falha && (x.codigo === "espera" || x.codigo === "ligar_moloni")) codigo = x.codigo;
   }
   if (e.estado !== "emitida") {
-    await deps.fechar(id, admin, { estado: e.estado, motivo: e.motivo });
-    throw new Falha(e.estado === "erro" ? "recusada" : "incerta", e.motivo);
-  }
-  let gravada = false;
-  try { gravada = await deps.fechar(id, admin, { estado: "emitida", documento: e.documento, numero: e.numero }); } catch (x) {
-    console.error("faturacao: emitida mas por gravar", id, x instanceof Error ? x.message.slice(0, 80) : "");
+    try { await deps.fechar(id, tentativa, admin, { estado: e.estado, motivo: e.motivo }); } catch {
+      // Fica 'a_emitir' na base de dados: daqui a 2 minutos trata-se como por esclarecer.
+      throw new Falha("incerta", e.motivo);
+    }
+    throw new Falha(codigo ?? (e.estado === "erro" ? "recusada" : "incerta"), codigo ? "" : e.motivo);
   }
   const outroValor = e.valor_cents !== compra.valor_cents;
+  let gravada = false;
+  try { gravada = await deps.fechar(id, tentativa, admin, { estado: "emitida", documento: e.documento, numero: e.numero, valorDifere: outroValor }); } catch (x) {
+    console.error("faturacao: emitida mas por gravar", id, x instanceof Error ? x.message.slice(0, 80) : "");
+  }
   return r(200, { ok: true, numero: e.numero, ...(!gravada ? { aviso: "por_gravar" } : outroValor ? { aviso: "valor" } : {}) });
 }
 
-async function emitirVendus(compra: Compra, c: Config, iva: Iva, deps: Deps): Promise<Emissao> {
+async function emitirVendus(compra: Compra, c: Config, iva: Iva, deps: Deps, segue: () => Promise<void>): Promise<Emissao> {
   const chave = c.credenciais.api!;
   const la = vendus.lerProcura(await deps.pedir(vendus.procurar(chave, compra.id, false)), compra.id);
   if (la === null) throw new Falha("programa", "a procura não respondeu");
@@ -245,6 +269,12 @@ async function emitirVendus(compra: Compra, c: Config, iva: Iva, deps: Deps): Pr
     return { estado: "incerta", motivo: `no Vendus já há documentos desta compra, anulados ou repetidos: ${la.map((x) => x.doc.numero).join(", ")}` };
   }
   if (la.length === 1) return la[0].doc;
+  if (compra.cliente) {
+    const ficha = vendus.lerClientes(await deps.pedir(vendus.clientes(chave, compra.cliente.nif)), compra.cliente);
+    if (ficha === null) throw new Falha("programa", "a procura do cliente não respondeu");
+    if (ficha === "outra") throw new Falha("programa", FICHA("Vendus"));
+  }
+  await segue();
   try {
     return vendus.lerCriado(await deps.pedir(vendus.criar(chave, compra, c.opcoes, iva, false)));
   } catch {
@@ -252,8 +282,11 @@ async function emitirVendus(compra: Compra, c: Config, iva: Iva, deps: Deps): Pr
   }
 }
 
-/** Cria em rascunho, confere o total e o cliente, e só depois fecha. `ensaio`: apaga o rascunho no fim. */
-async function emitirMoloni(compra: Compra, c: Config, iva: Iva, deps: Deps, ensaio: boolean): Promise<Emissao> {
+const FICHA = (onde: string) => `a ficha deste cliente no ${onde} tem outro nome ou morada, ou há mais do que uma: acerta-a lá e tenta outra vez`;
+
+/** Cria em rascunho, confere o total e o cliente, e só depois fecha. `segue` null: é um ensaio, apaga o rascunho no fim. */
+async function emitirMoloni(compra: Compra, c: Config, iva: Iva, deps: Deps, segue: (() => Promise<void>) | null): Promise<Emissao> {
+  const ensaio = segue === null;
   const token = await tokenMoloni(c, deps);
   const o = c.opcoes;
   const company_id = o.empresa;
@@ -280,15 +313,19 @@ async function emitirMoloni(compra: Compra, c: Config, iva: Iva, deps: Deps, ens
     for (const x of docs) if (!(await apagar(x.id))) throw new Falha("programa", "há um rascunho desta compra no Moloni que não se deixa apagar");
   }
 
-  // Cliente: pelo NIF exato; se houver mais do que uma ficha, não se escolhe por ninguém.
+  // Cliente: a ficha com o NIF e os dados que o Super Admin confirmou; na dúvida, não se escolhe.
   const vat = compra.cliente?.nif ?? "999999990";
-  const fichas = (await lista("customers/getByVat", { vat })).filter((x) => String(x.vat ?? "").replace(/^PT/i, "") === vat);
-  if (fichas.length > 1) throw new Falha("programa", `há ${fichas.length} fichas de cliente com o NIF ${vat} no Moloni: junta-as lá`);
-  let cliente = fichas.length === 1 ? String(fichas[0].customer_id) : null;
+  const nome = compra.cliente?.nome ?? moloni.FINAL.nome;
+  const ficha = moloni.ficha((await lista("customers/getByVat", { vat })).filter((x) => String(x.vat ?? "").replace(/^PT/i, "") === vat), compra);
+  if (ficha === "outra") throw new Falha("programa", FICHA("Moloni"));
+  let cliente = ficha === "nova" ? null : ficha.id;
   if (!cliente) {
-    const prox = await m("customers/getNextNumber", {});
-    const numero = String((prox.json as Record<string, unknown> | null)?.number ?? "");
-    if (!/^[A-Za-z0-9 ./_-]{1,20}$/.test(numero)) throw new Falha("programa", `número de cliente ${motivoErro(prox)}`);
+    let numero = moloni.FINAL.numero;
+    if (compra.cliente) {
+      const prox = await m("customers/getNextNumber", {});
+      numero = String((prox.json as Record<string, unknown> | null)?.number ?? "");
+      if (!/^[A-Za-z0-9 ./_-]{1,20}$/.test(numero)) throw new Falha("programa", `número de cliente ${motivoErro(prox)}`);
+    }
     const res = await m("customers/insert", moloni.cliente(compra, o, numero));
     cliente = moloni.criado(res, "customer_id");
     if (!cliente) throw new Falha("programa", `cliente ${motivoErro(res)}`);
@@ -315,13 +352,16 @@ async function emitirMoloni(compra: Compra, c: Config, iva: Iva, deps: Deps, ens
   if (!doc) return { estado: "erro", motivo: motivoErro(criado) };
   const rasc = await ler(doc);
   const total = rasc?.valor_cents ?? null;
-  if (!rasc?.rascunho || total !== compra.valor_cents || rasc.nif !== vat || ensaio) {
+  const certo = !!rasc?.rascunho && total === compra.valor_cents && rasc.nif === vat && mesmoNome(rasc.nome, nome);
+  if (!certo || ensaio) {
     const apagado = await apagar(doc);
-    if (!ensaio || !rasc?.rascunho || total !== compra.valor_cents || rasc.nif !== vat) {
-      return { estado: "erro", motivo: `o rascunho não bate certo (total ${total === null ? "?" : (total / 100).toFixed(2)}, NIF ${rasc?.nif || "?"})${apagado ? "" : "; ficou um rascunho no Moloni por apagar"}` };
+    if (!certo) {
+      return { estado: "erro", motivo: `o rascunho não bate certo no total (${total === null ? "?" : (total / 100).toFixed(2)}) ou no cliente${apagado ? "" : "; ficou um rascunho no Moloni por apagar"}` };
     }
     return apagado ? { estado: "emitida", documento: doc, numero: "ENSAIO", valor_cents: total } : { estado: "erro", motivo: "o rascunho do ensaio ficou por apagar no Moloni" };
   }
+  // Se outra tentativa tomou conta desta compra, o rascunho não se fecha (a outra apaga-o).
+  await segue();
   try {
     const fecho = await m("invoiceReceipts/update", { ...dados, document_id: doc, status: 1 });
     const d = await ler(doc);

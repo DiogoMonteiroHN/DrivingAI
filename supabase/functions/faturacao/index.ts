@@ -67,20 +67,27 @@ Deno.serve(async (req) => {
       },
       config: async (p) => (await rpc("programa_faturacao", { p_programa: p ?? null })) as Config | null,
       async guardarTokens(t) { await rpc("guardar_tokens_moloni", { p_tokens: JSON.stringify(t) }); },
-      async marcar(p, nosso) { await rpc("marcar_programa_faturacao", { p_programa: p, p_nosso: nosso }); },
+      async marcar(p, nosso, nif) { await rpc("marcar_programa_faturacao", { p_programa: p, p_nosso: nosso, p_nif: nif }); },
       compra: async (id) => (await rpc("compra_a_faturar", { p_id: id })) as CompraRef | null,
-      reservar: async (id, p, valor) => String(await rpc("reservar_fatura", { p_id: id, p_programa: p, p_valor: valor })),
-      fechar: async (id, quem, e) => (await rpc("fechar_fatura", {
-        p_id: id, p_admin: quem, p_estado: e.estado, p_documento: e.documento ?? null, p_numero: e.numero ?? null, p_erro: e.motivo ?? null,
+      reservar: async (id, p, valor) => (await rpc("reservar_fatura", { p_id: id, p_programa: p, p_valor: valor })) as { resultado: string; tentativa?: string },
+      confirmar: async (id, tentativa) => (await rpc("confirmar_reserva_fatura", { p_id: id, p_tentativa: tentativa })) === true,
+      fechar: async (id, tentativa, quem, e) => (await rpc("fechar_fatura", {
+        p_id: id, p_tentativa: tentativa, p_admin: quem, p_estado: e.estado, p_documento: e.documento ?? null, p_numero: e.numero ?? null, p_erro: e.motivo ?? null,
+        p_valor_difere: e.valorDifere ?? false,
       })) === true,
       estados: async (ids) => (await rpc("estado_faturas", { p_ids: ids })) as Awaited<ReturnType<Deps["estados"]>>,
       // Só pagamentos a sério: com a chave de teste não há nada para faturar.
       stripe: STRIPE && chaveReal(STRIPE)
         ? (caminho) => pedir({ metodo: "GET", url: `https://api.stripe.com${caminho}`, cabecalhos: { Authorization: `Bearer ${STRIPE}` } })
         : null,
-      async planoDe() {
+      async precoDe() {
         const { precos, antigos } = juntarPrecos(PRECOS, await rpc("precos_stripe", {}));
-        return (preco) => planoDoPreco(preco, precos, antigos);
+        return (preco) => {
+          const p = planoDoPreco(preco, precos, antigos);
+          if (p) return { tipo: "plano", ...p };
+          const periodo = typeof preco === "string" ? (["mensal", "anual"] as const).find((x) => precos[`lugar_${x}`] === preco) : undefined;
+          return periodo ? { tipo: "lugar", plano: "equipa", periodo } : null;
+        };
       },
       pedir,
     };

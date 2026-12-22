@@ -37,7 +37,7 @@ export async function guardarNumeroFatura(dados: FormData): Promise<void> {
   const { data, error } = await supabase.rpc("marcar_fatura_referencia", {
     p_id: String(dados.get("id") ?? "").slice(0, 20), p_numero: String(dados.get("numero") ?? "").slice(0, 80),
   });
-  redirect(`/${lang}/admin/pagamentos${error?.code === "23505" ? "?erro=numero" : error || data !== true ? "?erro=1" : ""}#faturas`);
+  redirect(`/${lang}/admin/pagamentos${error?.code === "23505" ? "?erro=numero" : error ? "?erro=1" : data !== true ? "?erro=numero_preso" : ""}#faturas`);
 }
 
 const inicio = async (dados: FormData) => {
@@ -45,7 +45,7 @@ const inicio = async (dados: FormData) => {
   return { base: `/${hasLocale(l) ? l : "pt"}/admin/pagamentos`, supabase: await exigirSuperAdmin() };
 };
 const programaDe = (dados: FormData) => (dados.get("programa") === "vendus" || dados.get("programa") === "moloni" ? String(dados.get("programa")) : null);
-/** Endereço com o erro da função e o motivo que o programa deu (curto; nunca traz chaves nem dados do cliente). */
+/** Endereço com o erro da função e o motivo que o programa deu (curto; a função tira-lhe e-mails e números compridos). */
 function comErro(base: string, r: RespostaPagamentos, ancora: string): string {
   const q = new URLSearchParams({ erro: typeof r.corpo?.erro === "string" ? r.corpo.erro : r.status === 503 ? "sem_resposta" : "1" });
   if (typeof r.corpo?.motivo === "string") q.set("motivo", r.corpo.motivo.slice(0, 200));
@@ -56,7 +56,7 @@ function comErro(base: string, r: RespostaPagamentos, ancora: string): string {
 export async function numeroFaturaCartao(dados: FormData): Promise<void> {
   const { base, supabase } = await inicio(dados);
   const { data, error } = await supabase.rpc("marcar_fatura_cartao", { p_id: String(dados.get("id") ?? "").slice(0, 260), p_numero: String(dados.get("numero") ?? "").slice(0, 80) });
-  redirect(`${base}${error?.code === "23505" ? "?erro=numero" : error || data !== true ? "?erro=1" : ""}#faturas-cartao`);
+  redirect(`${base}${error?.code === "23505" ? "?erro=numero" : error ? "?erro=1" : data !== true ? "?erro=numero_preso" : ""}#faturas-cartao`);
 }
 
 /** Emite a fatura-recibo de um pagamento no programa ligado. */
@@ -101,9 +101,10 @@ export async function guardarPrograma(dados: FormData): Promise<void> {
     if (/^[0-9]{1,18}$/.test(v)) opcoes[k] = v;
   }
   const ligado = dados.get("ligado") === "sim";
-  const { error } = await supabase.rpc("definir_programa_faturacao", { p_programa: programa, p_ligado: ligado, p_iva: iva === "normal" || iva === "isento" ? iva : null, p_opcoes: opcoes });
+  const { data, error } = await supabase.rpc("definir_programa_faturacao", { p_programa: programa, p_ligado: ligado, p_iva: iva === "normal" || iva === "isento" ? iva : null, p_opcoes: opcoes });
   if (error) redirect(`${base}?erro=${error.message.includes("faltam escolhas") ? "escolhas" : error.message.includes("por verificar") ? "por_verificar" : "1"}&programa=${programa ?? ""}#programas`);
   // Moloni com mais do que uma empresa: as outras listas só se leem depois de escolher a empresa.
+  if (data === "escolher") redirect(`${base}?ok=empresa&programa=moloni#programas`);
   redirect(`${base}?ok=programa${programa === "moloni" && !opcoes.serie ? "&programa=moloni" : ""}#programas`);
 }
 

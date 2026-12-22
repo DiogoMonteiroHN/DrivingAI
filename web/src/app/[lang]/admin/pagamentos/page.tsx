@@ -43,6 +43,9 @@ const ERROS: Record<string, string> = {
   numero: "Esse número de fatura já está noutro pagamento. Nada mudou.",
   confirmar: "Marca a confirmação antes de terminar o plano.",
   confirmar_fatura: "Marca a confirmação antes de emitir.",
+  numero_preso: "Esse número não se pode mudar: a fatura foi emitida pelo programa, ou há um pedido com menos de 2 minutos.",
+  reserva: "A nossa base de dados não respondeu. Não foi pedida nenhuma fatura: tenta outra vez.",
+  falhou: "Algo falhou do nosso lado. Vê o estado do pagamento em baixo antes de repetir.",
   desligado: "Nenhum programa de faturação está ligado.",
   credencial: "Essa chave não tem um formato válido. Nada mudou.",
   credenciais: "Faltam as chaves desse programa.",
@@ -51,14 +54,14 @@ const ERROS: Record<string, string> = {
   ligar_moloni: "A ligação ao Moloni não ficou feita ou já acabou: entra outra vez.",
   site: "Falta o endereço do site (SITE_URL) nos segredos das funções.",
   escolhas: "Para ligar, escolhe o regime de IVA e todas as listas.",
-  por_verificar: "Verifica primeiro a conta.",
+  por_verificar: "Verifica primeiro a conta do programa (é preciso outra vez se mudaste o NIF nos Dados da empresa).",
   programa: "O programa de faturação não respondeu como devia.",
   ensaio: "O ensaio não correu bem.",
   compra: "Esse pagamento não existe ou não é para faturar.",
   stripe: "Não foi possível ler o pagamento no Stripe.",
   ja_emitida: "Esse pagamento já tem fatura emitida. Nada foi pedido.",
   espera: "Há um pedido a decorrer para esse pagamento: espera 2 minutos.",
-  outro_programa: "Houve uma tentativa no outro programa que ficou sem resposta. Confirma lá e escreve o número à mão.",
+  outro_programa: "Houve uma tentativa no outro programa, ou noutra conta, que ficou sem resposta. Confirma lá e escreve o número à mão.",
   recusada: "O programa recusou e a fatura não foi emitida.",
   incerta: "Não se sabe se a fatura foi emitida: confirma no programa. Daqui a 2 minutos podes tentar outra vez; se já lá estiver, fica com essa.",
   sem_resposta: "Sem resposta a tempo. Vê o estado do pagamento em baixo antes de repetir.",
@@ -67,11 +70,12 @@ const ERROS: Record<string, string> = {
 /** Porque é que uma fatura tem de ser feita à mão no programa. */
 const A_MAO: Record<string, string> = {
   pais: "o cliente não é de Portugal (o IVA pode ser outro)", ilhas: "a morada é da Madeira ou dos Açores (o IVA é outro)", nif: "o número fiscal não é um NIF português válido",
-  dados: "falta nome, morada ou código postal", conta: "a conta foi apagada", moeda: "o pagamento não foi em euros", valor: "o valor pago não é o total, ou houve uma devolução",
+  dados: "falta nome, morada ou código postal", conta: "a conta foi apagada", moeda: "o pagamento não foi em euros", valor: "o valor pago não é o total, houve uma devolução ou disputa, ou não se encontrou o pagamento no Stripe",
+  misto: "a fatura do Stripe junta lugares extra, acertos ou mais do que um plano", iva: "o IVA cobrado no Stripe não bate certo com o regime de IVA escolhido em baixo",
 };
 const OK: Record<string, string> = {
   terminado: "Plano terminado. Devolve o dinheiro no backoffice do fornecedor.", credencial: "Chave guardada. Agora verifica a conta.",
-  programa: "Guardado.", ensaio: "Ensaio feito: o programa criou o documento de teste com o total certo.",
+  programa: "Guardado.", empresa: "Mudaste de empresa: escolhe outra vez as listas e liga.", ensaio: "Ensaio feito: o programa criou o documento de teste com o total certo.",
 };
 const HORAS_CONFIRMAR = 24;
 

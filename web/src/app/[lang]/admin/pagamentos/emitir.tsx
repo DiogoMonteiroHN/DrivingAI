@@ -1,13 +1,23 @@
 import { emitirFatura } from "./acoes";
 import { NOME_PROGRAMA } from "./programas";
 
-/** Botão para emitir a fatura-recibo de um pagamento, com confirmação (um documento fiscal não se apaga). */
-export function Emitir({ lang, id, programa, tentativa }: { lang: string; id: string; programa: string | null; tentativa: { estado: string; erro: string | null } | null }) {
+/** O que se passou com a emissão de um pagamento (null: nunca se tentou nem se escreveu número). */
+export type EstadoFatura = { estado: "a_emitir" | "incerta" | "erro" | "emitida"; numero: string | null; erro: string | null; programa: string | null; manual: boolean; valor_difere: boolean } | null;
+/** Emitida pelo programa: o número já não se muda à mão. */
+export const pelaApp = (f: EstadoFatura) => f?.estado === "emitida" && !f.manual;
+
+/** Estado da emissão e, se `programa`, o botão para emitir, com confirmação (um documento fiscal não se apaga). */
+export function Emitir({ lang, id, programa, fatura }: { lang: string; id: string; programa: string | null; fatura: EstadoFatura }) {
+  const onde = fatura?.programa ? NOME_PROGRAMA[fatura.programa] : "programa";
+  if (fatura?.estado === "emitida") {
+    return fatura.valor_difere && !fatura.manual ? <p role="note" className="border-l-4 border-cobre p-3">O total desta fatura no {onde} não é igual ao que foi pago: confirma-a lá.</p> : null;
+  }
   return (
     <>
-      {tentativa && tentativa.estado !== "emitida" && (
+      {fatura && (
         <p className="border-l-4 border-cobre p-3">
-          {tentativa.estado === "erro" ? "Não foi emitida" : "Uma tentativa ficou sem resposta: confirma no programa se a fatura lá está"}{tentativa.erro ? ` (${tentativa.erro})` : ""}.
+          {fatura.estado === "erro" ? `Não foi emitida no ${onde}` : `Houve uma tentativa no ${onde} que ficou por esclarecer. Vê lá se a fatura existe antes de a emitires de outra forma`}
+          {fatura.erro ? `. Motivo: ${fatura.erro}` : ""}.
         </p>
       )}
       {programa && (

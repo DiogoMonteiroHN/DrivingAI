@@ -47,7 +47,7 @@ export type DadosCliente = { pais: unknown; codigo_postal: unknown; localidade: 
 
 /** Verifica o cliente. `motivo`: porque é que a fatura tem de ser feita à mão. */
 export function clienteDaCompra(d: DadosCliente, iva: Iva): { ok: true; cliente: Compra["cliente"] } | { ok: false; motivo: "pais" | "ilhas" | "nif" | "dados" } {
-  if (d.pais !== "PT") return { ok: false, motivo: "pais" };
+  if (d.pais !== "PT") return { ok: false, motivo: d.pais ? "pais" : "dados" };
   const cp = String(d.codigo_postal ?? "").trim();
   if (iva === "normal" && !/^[1-8][0-9]{3}(-?[0-9]{3})?$/.test(cp)) return { ok: false, motivo: /^9/.test(cp) ? "ilhas" : "dados" };
   if (d.nif === null || d.nif === undefined || d.nif === "") return { ok: true, cliente: null };
@@ -57,16 +57,34 @@ export function clienteDaCompra(d: DadosCliente, iva: Iva): { ok: true; cliente:
   return c.nome && c.rua && c.localidade && /^[0-9]{4}-[0-9]{3}$/.test(c.codigo_postal) ? { ok: true, cliente: c } : { ok: false, motivo: "dados" };
 }
 
+/** A mesma pessoa e morada, sem ligar a maiúsculas, acentos, pontuação e espaços. */
+const chave = (v: unknown) => String(v ?? "").normalize("NFD").replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase();
+const igual = (c: NonNullable<Compra["cliente"]>, f: { nome: unknown; rua: unknown; codigo_postal: unknown; localidade: unknown }) =>
+  chave(f.nome) === chave(c.nome) && chave(f.rua) === chave(c.rua) && chave(f.codigo_postal) === chave(c.codigo_postal) && chave(f.localidade) === chave(c.localidade);
+
+/** O que é um preço do Stripe: um plano nosso, um lugar extra do Equipa, ou nada nosso (null). */
+export type PrecoNosso = { tipo: "plano" | "lugar"; plano: Compra["plano"]; periodo: Compra["periodo"] };
 export type FaturaStripe = {
   id: string; valor_cents: number; pago_em: string; plano: Compra["plano"]; periodo: Compra["periodo"]; iva_cents: number | null;
-  numero_stripe: string; cliente: DadosCliente & { email: string }; motivo: null | "moeda" | "valor" | "nif";
+  numero_stripe: string; cliente: DadosCliente & { email: string }; motivo: null | "moeda" | "valor" | "nif" | "misto";
 };
-/** Fatura paga do Stripe de um plano nosso; null se não é nossa (a conta pode vender outras coisas). */
-export function lerFaturaStripe(v: unknown, planoDe: (preco: unknown) => { plano: Compra["plano"]; periodo: Compra["periodo"] } | null): FaturaStripe | null {
+/** Fatura do Stripe paga, com valor (nossa ou não). */
+export const pagaStripe = (v: unknown): boolean => {
   const f = obj(v);
-  if (!f || typeof f.id !== "string" || !/^in_[A-Za-z0-9]{1,250}$/.test(f.id) || f.status !== "paid" || !Number.isInteger(f.amount_paid) || (f.amount_paid as number) <= 0) return null;
-  const plano = lista(obj(f.lines)?.data).map((l) => planoDe(obj(obj(l.pricing)?.price_details)?.price ?? obj(l.price)?.id)).find((x) => x !== null);
+  return !!f && typeof f.id === "string" && /^in_[A-Za-z0-9]{1,250}$/.test(f.id) && f.status === "paid" && Number.isInteger(f.amount_paid) && (f.amount_paid as number) > 0;
+};
+/** Fatura paga do Stripe de um plano nosso; null se não é nossa (a conta pode vender outras coisas).
+ *  Só se emite daqui a de um plano inteiro: com lugares extra, acertos ou dois planos, é à mão. */
+export function lerFaturaStripe(v: unknown, precoDe: (preco: unknown) => PrecoNosso | null): FaturaStripe | null {
+  const f = obj(v);
+  if (!f || !pagaStripe(f)) return null;
+  const linhas = lista(obj(f.lines)?.data);
+  const nossos = linhas.map((l) => precoDe(obj(obj(l.pricing)?.price_details)?.price ?? obj(l.price)?.id));
+  const plano = nossos.find((x) => x?.tipo === "plano") ?? nossos.find((x) => x);
   if (!plano) return null;
+  const l = linhas[0];
+  const acerto = l.proration === true || obj(obj(l.parent)?.subscription_item_details)?.proration === true;
+  const simples = linhas.length === 1 && plano.tipo === "plano" && !acerto && obj(f.lines)?.has_more !== true && (l.quantity === undefined || l.quantity === null || l.quantity === 1);
   const m = obj(f.customer_address);
   const ids = lista(f.customer_tax_ids);
   const pago = obj(f.status_transitions)?.paid_at ?? f.created;
@@ -74,11 +92,24 @@ export function lerFaturaStripe(v: unknown, planoDe: (preco: unknown) => { plano
   // Um número fiscal que não seja um NIF português (ex.: VAT de outro país) trata-se à mão.
   const nif = ids.length === 0 ? null : ids.length === 1 && ids[0].type === "eu_vat" && /^PT[0-9]{9}$/.test(String(ids[0].value)) ? String(ids[0].value).slice(2) : "?";
   return {
-    id: f.id, valor_cents: f.amount_paid as number, pago_em: new Date((typeof pago === "number" ? pago : 0) * 1000).toISOString(), ...plano,
+    id: f.id as string, valor_cents: f.amount_paid as number, pago_em: new Date((typeof pago === "number" ? pago : 0) * 1000).toISOString(), plano: plano.plano, periodo: plano.periodo,
     iva_cents: impostos, numero_stripe: texto(f.number, 60),
     cliente: { pais: m?.country ?? null, codigo_postal: m?.postal_code ?? null, localidade: m?.city ?? null, rua: [texto(m?.line1, 120), texto(m?.line2, 80)].filter(Boolean).join(", "), nome: texto(f.customer_name, 160), nif, email: texto(f.customer_email, 254) },
-    motivo: f.currency !== "eur" ? "moeda" : f.amount_paid !== f.total || (Number(f.post_payment_credit_notes_amount) || 0) > 0 ? "valor" : nif === "?" ? "nif" : null,
+    motivo: f.currency !== "eur" ? "moeda" : !simples ? "misto" : f.amount_paid !== f.total || (Number(f.post_payment_credit_notes_amount) || 0) > 0 ? "valor" : nif === "?" ? "nif" : null,
   };
+}
+/** O IVA que o Stripe cobrou contradiz o regime escolhido? Sem IVA no Stripe (o Stripe Tax pode
+ *  estar desligado) não há contradição: o preço já o inclui e quem o separa é o programa. */
+export function ivaContradiz(iva: Iva, valor_cents: number, iva_cents: number | null): boolean {
+  if (!iva_cents) return false;
+  return iva === "isento" || Math.abs(iva_cents - (valor_cents * TAXA_NORMAL) / (100 + TAXA_NORMAL)) > 1;
+}
+/** O pagamento desta fatura nos pagamentos do cliente no Stripe (mesmo valor, até 3 dias): inteiro e
+ *  sem devolução nem disputa? Um reembolso simples não muda a fatura do Stripe. */
+export function pagamentoInteiro(r: Resposta, valor_cents: number, pago_em: string): boolean | null {
+  if (r.status !== 200 || !Array.isArray(obj(r.json)?.data)) return null;
+  const meus = lista(obj(r.json)!.data).filter((c) => c.amount === valor_cents && c.paid === true && Math.abs(Number(c.created) * 1000 - Date.parse(pago_em)) < 3 * 86_400_000);
+  return meus.length > 0 && meus.every((c) => c.amount_refunded === 0 && c.refunded !== true && c.disputed !== true);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -88,7 +119,8 @@ export function lerFaturaStripe(v: unknown, planoDe: (preco: unknown) => { plano
 export type Emitida = { estado: "emitida"; documento: string; numero: string; valor_cents: number | null };
 export type Emissao = Emitida | { estado: "incerta" | "erro"; motivo: string };
 
-/** Mensagem de erro do programa, curta e sem dados estranhos, para o Super Admin ler. */
+/** Mensagem de erro do programa, curta, para o Super Admin ler. Vai no endereço da página: sem
+ *  e-mails nem números compridos (contribuintes, telefones). */
 export function motivoErro(r: Resposta): string {
   const partes: string[] = [];
   const andar = (v: unknown, n: number) => {
@@ -102,7 +134,8 @@ export function motivoErro(r: Resposta): string {
     Object.values(o).slice(0, 5).forEach((x) => andar(x, n + 1));
   };
   if (typeof r.json !== "string") andar(r.json, 0);
-  return `${r.status}${partes.length ? `: ${partes.join("; ")}` : ""}`.slice(0, 280);
+  const limpo = partes.join("; ").replace(/\S+@\S+/g, "…").replace(/\d(?:[\s.-]?\d){8,}/g, "…");
+  return `${r.status}${limpo ? `: ${limpo}` : ""}`.slice(0, 280);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -120,6 +153,15 @@ export const vendus = {
   listas(caixas: Resposta, pagamentos: Resposta): Record<string, Item[]> {
     const p = itens(pagamentos.json, "id", "title");
     return { caixa: itens(caixas.json, "id", "title"), pag_multibanco: p, pag_mbway: p, pag_cartao: p };
+  },
+  clientes: (chave: string, nif: string) => vendus.pedido(chave, `/clients/?${new URLSearchParams({ fiscal_id: nif, per_page: "10" })}`),
+  /** Fichas com este NIF: "nova" (não há), "igual" (uma, com os mesmos dados), "outra" (dados diferentes ou várias); null sem resposta. */
+  lerClientes(r: Resposta, c: NonNullable<Compra["cliente"]>): "nova" | "igual" | "outra" | null {
+    if (r.status === 404) return "nova";
+    if (r.status !== 200 || !Array.isArray(r.json)) return null;
+    const x = lista(r.json).filter((f) => soDigitos(f.fiscal_id) === c.nif);
+    if (x.length === 0) return r.json.length ? null : "nova";
+    return x.length === 1 && igual(c, { nome: x[0].name, rua: x[0].address, codigo_postal: x[0].postalcode, localidade: x[0].city }) ? "igual" : "outra";
   },
   procurar: (chave: string, id: string, testes: boolean) =>
     vendus.pedido(chave, `/documents/?${new URLSearchParams({ external_reference: id, type: "FR", mode: testes ? "tests" : "normal", per_page: "10" })}`),
@@ -179,6 +221,7 @@ export function formularioAninhado(dados: Record<string, unknown>): string {
   return u.toString();
 }
 const TOKEN = /^[A-Za-z0-9_.-]{10,200}$/;
+export const mesmoNome = (a: string, b: string) => chave(a) === chave(b);
 export const moloni = {
   enderecoLigar: (id: string, volta: string) =>
     `https://www.moloni.pt/ac/root/oauth/?${new URLSearchParams({ response_type: "code", client_id: id, redirect_uri: volta })}`,
@@ -199,7 +242,8 @@ export const moloni = {
   listas(r: { series: Resposta; impostos: Resposta; unidades: Resposta; prazos: Resposta; pagamentos: Resposta }): Record<string, Item[]> {
     const p = itens(r.pagamentos.json, "payment_method_id", "name");
     return {
-      serie: itens(r.series.json, "document_set_id", "name"),
+      // O nome da série faz parte do número da fatura: só as que se conseguem gravar.
+      serie: itens(lista(r.series.json).filter((x) => /^[A-Za-z0-9 ./_-]{1,30}$/.test(texto(x.name, 80))), "document_set_id", "name"),
       // Só o IVA a 23 %: os outros não servem para o que se vende aqui.
       imposto: itens(lista(r.impostos.json).filter((x) => moloni.eIvaNormal(x)), "tax_id", "name"),
       unidade: itens(r.unidades.json, "unit_id", "name"), prazo: itens(r.prazos.json, "maturity_date_id", "name"),
@@ -220,10 +264,21 @@ export const moloni = {
       payments: [{ payment_method_id: o[`pag_${c.metodo}`], date: `${diaLisboa(Date.parse(c.pago_em))} 00:00:00`, value: (c.valor_cents / 100).toFixed(2) }],
     };
   },
+  /** A nossa ficha de consumidor final (há quem use o 999999990 em fichas com nome de pessoas). */
+  FINAL: { numero: "LAPSMATE-CF", nome: "Consumidor final" },
+  /** Fichas com o NIF certo: a que serve, "nova" (criar) ou "outra" (não se escolhe por ninguém). */
+  ficha(fichas: Record<string, unknown>[], c: Compra): { id: string } | "nova" | "outra" {
+    const cl = c.cliente;
+    const x = cl ? fichas : fichas.filter((f) => f.number === moloni.FINAL.numero);
+    if (x.length === 0) return "nova";
+    const serve = x.length === 1 && (cl ? igual(cl, { nome: x[0].name, rua: x[0].address, codigo_postal: x[0].zip_code, localidade: x[0].city }) : x[0].name === moloni.FINAL.nome);
+    const id = inteiro(x[0].customer_id);
+    return serve && id ? { id } : "outra";
+  },
   cliente(c: Compra, o: Opcoes, numero: string): Record<string, unknown> {
     const x = c.cliente;
     return {
-      company_id: o.empresa, vat: x?.nif ?? "999999990", number: numero, name: x?.nome ?? "Consumidor final", language_id: 1, country_id: 1,
+      company_id: o.empresa, vat: x?.nif ?? "999999990", number: numero, name: x?.nome ?? moloni.FINAL.nome, language_id: 1, country_id: 1,
       address: x?.rua ?? "Desconhecida", zip_code: x?.codigo_postal, city: x?.localidade ?? "Desconhecida", maturity_date_id: o.prazo, payment_method_id: o[`pag_${c.metodo}`],
     };
   },
@@ -236,7 +291,7 @@ export const moloni = {
   /** Id de uma criação que correu bem ({valid: 1, <campo>: id}); null se recusou. */
   criado: (r: Resposta, campo: string): string | null => (moloni.valido(r) ? inteiro(obj(r.json)?.[campo]) : null),
   valido: (r: Resposta): boolean => r.status === 200 && Number(obj(r.json)?.valid) === 1,
-  lerDocumento(r: Resposta, id: string): { fechado: boolean; rascunho: boolean; valor_cents: number | null; numero: string | null; referencia: string; nif: string } | null {
+  lerDocumento(r: Resposta, id: string): { fechado: boolean; rascunho: boolean; valor_cents: number | null; numero: string | null; referencia: string; nif: string; nome: string } | null {
     const d = r.status === 200 ? obj(r.json) : null;
     if (!d || inteiro(d.document_id) !== id) return null;
     const serie = texto(obj(d.document_set)?.name, 30);
@@ -244,7 +299,7 @@ export const moloni = {
     const temNumero = !!serie && !!inteiro(d.number) && Number(d.number) > 0 && NUMERO.test(numero);
     return {
       fechado: Number(d.status) === 1, rascunho: d.status !== undefined && d.status !== null && Number(d.status) === 0,
-      valor_cents: centimos(d.net_value), numero: temNumero ? numero : null, referencia: texto(d.our_reference, 60), nif: soDigitos(d.entity_vat),
+      valor_cents: centimos(d.net_value), numero: temNumero ? numero : null, referencia: texto(d.our_reference, 60), nif: soDigitos(d.entity_vat), nome: texto(d.entity_name, 200),
     };
   },
 };

@@ -19,7 +19,7 @@ const CREDENCIAIS: Record<NomePrograma, { campo: string; nome: string; onde: str
 const ESCOLHAS: Record<NomePrograma, { campo: string; nome: string; so?: "normal" }[]> = {
   vendus: [{ campo: "caixa", nome: "Caixa (POS) onde se emite" }],
   moloni: [
-    { campo: "empresa", nome: "Empresa" }, { campo: "serie", nome: "Série" }, { campo: "imposto", nome: "IVA a 23 % (só no regime normal)", so: "normal" },
+    { campo: "empresa", nome: "Empresa" }, { campo: "serie", nome: "Série (só aparecem as que não têm acentos nem símbolos)" }, { campo: "imposto", nome: "IVA a 23 % (só no regime normal)", so: "normal" },
     { campo: "unidade", nome: "Unidade do artigo" }, { campo: "prazo", nome: "Prazo de vencimento dos clientes novos" },
   ],
 };
