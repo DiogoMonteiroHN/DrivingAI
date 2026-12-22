@@ -57,7 +57,7 @@
       "porDefinir": "Price to be announced",
       "mensalAnual": "Monthly or yearly",
       "destaque": "Full engineer",
-      "nota": "Prices in euros. The final amount, taxes and renewal are always shown before you pay.",
+      "nota": "Prices include VAT, in euros. The final amount, taxes and renewal are always shown before you pay.",
       "criarConta": "Create a free account",
       "planos": [
         {
@@ -92,7 +92,10 @@
             "100 GB for clips, shared by the team"
           ]
         }
-      ]
+      ],
+      "mes": "/month",
+      "ano": "/year",
+      "ouAnual": "or {valor} a year"
     },
     "final": {
       "titulo": "Do your next lap with an engineer.",

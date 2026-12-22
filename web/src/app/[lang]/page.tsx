@@ -7,6 +7,9 @@ import { Cabecalho } from "./cabecalho";
 import { LigacoesLegais } from "./_legal/pagina-legal";
 import { versaoPublicadaApp } from "@/lib/app-download";
 import { caminhoSvg } from "@/lib/inicio-pista";
+import { lerPrecosPublicos } from "@/lib/precos";
+import { supabaseServidor } from "@/lib/supabase";
+import { HTML_LANG } from "@/i18n/config";
 import pistasOsm from "../../../public/dados/pistas-osm.json";
 import { Pista3d } from "./_inicio/pista-3d";
 import { Revelar } from "./_inicio/revelar";
@@ -34,7 +37,17 @@ export default async function Inicio({ params }: PageProps<"/[lang]">) {
 
   const t = d.inicio;
   // Instalador da última versão publicada no GitHub Releases; sem versão, o botão leva à beta.
-  const app = await versaoPublicadaApp();
+  // Preços do Super Admin (precos_publicos(): só os ativos). Sem resposta: "Preço a anunciar".
+  const supabase = await supabaseServidor();
+  const [app, lidos] = await Promise.all([
+    versaoPublicadaApp(),
+    supabase ? supabase.rpc("precos_publicos").then((r) => lerPrecosPublicos(r.error ? null : r.data), () => []) : Promise.resolve([]),
+  ]);
+  const moeda = new Intl.NumberFormat(HTML_LANG[lang], { style: "currency", currency: "EUR" });
+  const valor = (plano: string, periodo: string) => {
+    const p = lidos.find((x) => x.plano === plano && x.periodo === periodo);
+    return p ? moeda.format(p.valor_cents / 100) : null;
+  };
   const botao = "inline-flex min-h-12 items-center justify-center gap-2 bg-botao px-6 font-semibold text-white transition-transform hover:-translate-y-0.5 active:translate-y-0";
   const principal = (extra = "") => app ? (
     <a href={app.url} rel="noopener noreferrer" className={`${botao} ${extra}`}>
@@ -141,12 +154,30 @@ export default async function Inicio({ params }: PageProps<"/[lang]">) {
                         <div className="border-y border-linha py-4">
                           {i === 0 ? (
                             <p className="font-titulo text-4xl font-bold tabular-nums">{t.precos.zero}</p>
-                          ) : (
-                            <>
-                              <p className="font-titulo text-2xl font-bold">{t.precos.porDefinir}</p>
-                              <p className="text-sm text-texto-3">{t.precos.mensalAnual}</p>
-                            </>
-                          )}
+                          ) : (() => {
+                            const id = i === 1 ? "pro" : "equipa";
+                            const mensal = valor(id, "mensal");
+                            const anual = valor(id, "anual");
+                            if (mensal) return (
+                              <>
+                                <p className="font-titulo text-4xl font-bold tabular-nums">
+                                  {mensal}<span className="text-lg font-semibold text-texto-3">{t.precos.mes}</span>
+                                </p>
+                                {anual && <p className="text-sm text-texto-3">{t.precos.ouAnual.replace("{valor}", anual)}</p>}
+                              </>
+                            );
+                            if (anual) return (
+                              <p className="font-titulo text-4xl font-bold tabular-nums">
+                                {anual}<span className="text-lg font-semibold text-texto-3">{t.precos.ano}</span>
+                              </p>
+                            );
+                            return (
+                              <>
+                                <p className="font-titulo text-2xl font-bold">{t.precos.porDefinir}</p>
+                                <p className="text-sm text-texto-3">{t.precos.mensalAnual}</p>
+                              </>
+                            );
+                          })()}
                         </div>
                         <ul className="flex flex-1 flex-col gap-3">
                           {p.itens.map((item) => (

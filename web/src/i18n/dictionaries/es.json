@@ -57,7 +57,7 @@
       "porDefinir": "Precio por anunciar",
       "mensalAnual": "Mensual o anual",
       "destaque": "Ingeniero completo",
-      "nota": "Precios en euros. El importe final, los impuestos y la renovación aparecen siempre antes de pagar.",
+      "nota": "Precios con IVA incluido, en euros. El importe final, los impuestos y la renovación aparecen siempre antes de pagar.",
       "criarConta": "Crear cuenta gratis",
       "planos": [
         {
@@ -92,7 +92,10 @@
             "100 GB para clips, compartidos por el equipo"
           ]
         }
-      ]
+      ],
+      "mes": "/mes",
+      "ano": "/año",
+      "ouAnual": "o {valor} al año"
     },
     "final": {
       "titulo": "Haz la próxima vuelta con ingeniero.",
