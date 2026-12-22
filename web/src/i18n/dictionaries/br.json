@@ -52,11 +52,11 @@
     },
     "precos": {
       "titulo": "Preços",
-      "intro": "Comece grátis. Passe para o Pro quando quiser o engenheiro completo.",
+      "intro": "Comece grátis. Passe para o Pro para falar com o engenheiro depois da sessão.",
       "zero": "0 €",
       "porDefinir": "Preço a anunciar",
       "mensalAnual": "Mensal ou anual",
-      "destaque": "Engenheiro completo",
+      "destaque": "Com debrief",
       "nota": "Preços com IVA incluído, em euros. O valor final, os impostos e a renovação aparecem sempre antes de você pagar.",
       "criarConta": "Criar conta grátis",
       "planos": [
@@ -67,6 +67,7 @@
             "Avisos de voz com frases gravadas, em 4 idiomas",
             "Tela ao vivo no navegador do PC",
             "Mapa da pista com onde você perde tempo e a volta ideal",
+            "Volta-alvo e programas de treino",
             "1 GB para clipes"
           ]
         },
@@ -75,10 +76,9 @@
           "para": "Para um piloto",
           "itens": [
             "Tudo o que o Grátis tem",
-            "Engenheiro completo, com perguntas por voz",
-            "Voz natural nas respostas (até 10.000 caracteres por dia)",
-            "Microssetores e volta-alvo que se adapta a você",
+            "Debrief com o engenheiro (IA) depois da sessão",
             "Setup sugerido por IA, dentro das regras",
+            "Voz natural, até 10.000 caracteres por dia",
             "40 GB para clipes"
           ]
         },
@@ -88,7 +88,6 @@
           "itens": [
             "Tudo o que o Pro tem, para 3 pilotos",
             "Duelo curva a curva com os colegas",
-            "Setups compartilhados na equipe",
             "100 GB para clipes, compartilhados pela equipe"
           ]
         }
