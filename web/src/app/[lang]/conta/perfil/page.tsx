@@ -51,7 +51,7 @@ export default async function MeuPerfil({ params, searchParams }: PageProps<"/[l
     ? new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${perfil.data_nascimento}T00:00:00Z`))
     : "";
   const proxima = morada ? proximaMudancaRegiao(morada.regiao_mudada_em, new Date()) : null;
-  const proximaTexto = proxima ? new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: "UTC" }).format(proxima) : "";
+  const proximaTexto = proxima ? new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeStyle: "short", timeZone: "UTC", timeZoneName: "short" } as Intl.DateTimeFormatOptions).format(proxima) : "";
   const pais = morada ? new Intl.DisplayNames([HTML_LANG[lang]], { type: "region" }).of(morada.pais) ?? morada.pais : "";
   const caixa = "min-h-11 rounded-lg border border-linha-forte bg-fundo px-3";
   const botao = "min-h-11 w-fit cursor-pointer rounded-lg bg-botao px-4 text-white";

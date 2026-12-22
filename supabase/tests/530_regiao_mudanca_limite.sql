@@ -144,12 +144,10 @@ do $$ begin
 end $$;
 reset role;
 
--- O trigger não se chama de fora.
-select pg_temp.as_user('00000000-0000-0000-0000-0000000530a4');
+-- A função do trigger está fechada aos pilotos (revoke).
 do $$ begin
-  assert pg_temp.sqlstate($q$select public.limitar_mudanca_regiao()$q$) like '42501%' or
-         pg_temp.sqlstate($q$select public.limitar_mudanca_regiao()$q$) like '0A000%', 'interna';
+  assert not has_function_privilege('authenticated', 'public.limitar_mudanca_regiao()', 'execute'), 'authenticated';
+  assert not has_function_privilege('anon', 'public.limitar_mudanca_regiao()', 'execute'), 'anon';
 end $$;
-reset role;
 
 rollback;
