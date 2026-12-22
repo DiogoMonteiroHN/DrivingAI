@@ -3,17 +3,17 @@
 // conta não tem perfil). Apaga a conta de QUEM FAZ O PEDIDO e só dessa (ver handler.ts).
 // Publicar com verify_jwt LIGADO (o gateway recusa pedidos sem JWT válido); por dentro
 // verifica-se outra vez a sessão no Auth.
-// Ambiente: STRIPE_SECRET_KEY (só sk_test_/rk_test_, como a `pagamentos`). O Supabase põe
+// Ambiente: STRIPE_SECRET_KEY (a mesma da `pagamentos`). O Supabase põe
 // SUPABASE_URL, SUPABASE_ANON_KEY e SUPABASE_SERVICE_ROLE_KEY. Nenhum segredo no código.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { chaveTeste } from "../_shared/stripe.ts";
+import { chaveStripe } from "../_shared/stripe.ts";
 import { handle, type Utilizador } from "./handler.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL");
 const ANON = Deno.env.get("SUPABASE_ANON_KEY");
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-const CHAVE = chaveTeste(Deno.env.get("STRIPE_SECRET_KEY"));
+const CHAVE = chaveStripe(Deno.env.get("STRIPE_SECRET_KEY"));
 const SEM_SESSAO = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = URL_ && SERVICE ? createClient(URL_, SERVICE, SEM_SESSAO) : null;
 
