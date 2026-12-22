@@ -73,6 +73,7 @@ test("segunda barreira de privacidade", () => {
   assert.equal(limpar("\\\\?\\C:\\jogo"), "\\\\?\\C:\\jogo", "caminho longo do Windows fica");
   // Casos encontrados na revisão.
   assert.equal(limpar("C:\\Users\\Diogo Silva\\AppData\\x"), "C:\\Users\\…\\AppData\\x");
+  assert.equal(limpar("C:\\Users\\Ana Maria Sousa Lima\\AppData\\x"), "C:\\Users\\…\\AppData\\x", "4 palavras");
   assert.equal(limpar("C:\\Users\\Diogo e voz em D:\\x"), "C:\\Users\\… e voz em D:\\x", "frase solta: só a 1.ª palavra");
   assert.equal(limpar("/mnt/c/users/diogo/x"), "/mnt/c/users/…/x");
   assert.equal(limpar("\\\\SRV\\c$\\Users\\diogo\\x").includes("diogo"), false);

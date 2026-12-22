@@ -4,8 +4,10 @@
 
 create function pg_temp.as_user(u uuid, anonimo boolean default false, aal text default 'aal1') returns void language plpgsql as $$
 begin
+  -- Sessão do site (neste teste, com o id do próprio piloto).
+  insert into auth.sessions (id, user_id) select x.id, x.id from auth.users x where x.id = u on conflict do nothing;
   perform set_config('request.jwt.claim.sub', coalesce(u::text, ''), true);
-  perform set_config('request.jwt.claims', json_build_object('sub', u, 'is_anonymous', anonimo, 'aal', aal)::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', u, 'session_id', u, 'is_anonymous', anonimo, 'aal', aal)::text, true);
   execute 'set local role ' || case when u is null then 'anon' else 'authenticated' end;
 end $$;
 create function pg_temp.fails(q text) returns boolean language plpgsql as $$

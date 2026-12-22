@@ -70,6 +70,10 @@ Deno.serve(async (req) => {
         if (error || typeof data !== "boolean") throw new ErroBd(error?.code ?? "resposta inválida");
         return data;
       },
+      async linkEnviado(email) {
+        const { error } = await admin.rpc("limite_link_enviado", { p_email_hash: email });
+        if (error) throw new ErroBd(error.code);
+      },
     });
     return json(r.status, r.body);
   } catch (e) {

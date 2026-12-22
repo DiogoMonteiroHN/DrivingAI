@@ -32,7 +32,7 @@ function permitir(id: string): boolean {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-/** Corpo do JWT (já validado pelo Auth em getUser); só se leem `amr` e `aal`. */
+/** Corpo do JWT (já validado pelo Auth em getUser); só se leem `amr`, `aal` e `session_id`. */
 function claims(token: string): Record<string, unknown> {
   try {
     const p = token.split(".")[1] ?? "";
@@ -59,6 +59,7 @@ Deno.serve(async (req) => {
     ? {
       id: u.user.id,
       amr: c.amr,
+      sessao: c.session_id,
       aal: c.aal,
       tem2fa: (u.user.factors ?? []).some((f) => f.status === "verified"),
     }
@@ -79,6 +80,11 @@ Deno.serve(async (req) => {
       const d = data as Record<string, unknown>;
       const s = (k: string) => (typeof d[k] === "string" ? d[k] as string : null);
       return { nomePublico: s("nome_publico"), cliente: s("cliente"), subscricao: s("subscricao"), estadoSub: s("estado") };
+    },
+    async sessaoDeEntrada(id, sessao) {
+      const { data, error } = await admin.rpc("sessao_de_entrada", { p_user: id, p_session: sessao });
+      if (error) throw new Error(error.code ?? "rpc");
+      return data === true;
     },
     stripeConfigurado: !!CHAVE,
     async stripe(metodo, caminho, corpo) {

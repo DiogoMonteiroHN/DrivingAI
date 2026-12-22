@@ -75,3 +75,8 @@ export async function limiteLinkServidor(
   const c = await pedir("limite-link", h, env, f);
   return c && typeof c.dentro === "boolean" ? { valor: c.dentro } : null;
 }
+
+/** limite_link_enviado pela função: o Auth aceitou o envio. false se falhou (já registado). */
+export async function linkEnviadoServidor(email_hash: string, env: Ambiente = process.env, f: Fetch = fetch): Promise<boolean> {
+  return (await pedir("link-enviado", { email_hash }, env, f)) !== null;
+}

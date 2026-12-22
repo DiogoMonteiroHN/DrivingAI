@@ -52,7 +52,11 @@ end $$;
 grant usage on schema storage to anon, authenticated, service_role;
 grant select, insert, update, delete on storage.objects to anon, authenticated;
 grant select on storage.buckets to anon, authenticated;
-grant execute on function storage.foldername(text) to anon, authenticated;
+-- A operação do pedido (o Storage escreve-a; sem ela, nos testes, é um envio normal).
+create function storage.operation() returns text language sql stable as $$
+  select coalesce(nullif(current_setting('storage.operation', true), ''), 'storage.object.upload')
+$$;
+grant execute on function storage.foldername(text), storage.operation() to anon, authenticated;
 
 -- Vault (o essencial: no Supabase a sério os segredos ficam cifrados). Só o dono e o
 -- servidor mexem.

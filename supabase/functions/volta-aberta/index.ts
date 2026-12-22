@@ -60,8 +60,9 @@ Deno.serve(async (req) => {
       },
       descomprimir(bytes, max) {
         try {
-          const out = decompress(bytes);
-          return out.byteLength <= max ? out : null;
+          // Destino de tamanho fixo: a biblioteca não escreve para lá dele, digam os quadros do
+          // ficheiro o que disserem (o tamanho declarado é só o do primeiro).
+          return decompress(bytes, new Uint8Array(max));
         } catch {
           return null;
         }
