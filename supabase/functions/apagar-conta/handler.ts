@@ -16,6 +16,8 @@ export interface Deps {
   allow(id: string): Promise<boolean>;
   /** Nome público, cliente do Stripe e subscrição guardada (apagar_conta_estado). */
   estado(id: string): Promise<{ nomePublico: string | null; cliente: string | null; subscricao: string | null; estadoSub: string | null }>;
+  /** A sessão existe, é dele e nasceu de uma entrada no site (não de um PC ligado). */
+  sessaoDeEntrada(id: string, sessao: string): Promise<boolean>;
   /** Há uma chave do Stripe configurada. */
   stripeConfigurado: boolean;
   stripe(metodo: "GET" | "POST" | "DELETE", caminho: string, corpo?: string): Promise<{ status: number; json: unknown }>;
@@ -34,6 +36,8 @@ export type Utilizador = {
   id: string;
   /** Do JWT: quando entrou (cada método). */
   amr: unknown;
+  /** Do JWT: o id da sessão. */
+  sessao: unknown;
   /** Do JWT: aal1/aal2. */
   aal: unknown;
   /** Tem 2FA ativo (fator verificado). */
@@ -59,7 +63,7 @@ const MAX_VOLTAS = 200;
 
 /** Métodos do `amr` que são uma ENTRADA (o primeiro passo). O `totp` não conta: quem roubou
  *  uma sessão antiga podia inscrever um 2FA seu e parecer que acabou de entrar. */
-export const METODOS_ENTRADA = new Set(["otp", "magiclink", "password", "oauth", "email/signup", "sso/saml", "invite", "recovery"]);
+export const METODOS_ENTRADA = new Set(["otp", "magiclink", "oauth", "email/signup", "sso/saml", "invite", "recovery"]);
 
 /** A última vez que entrou (o método de entrada mais recente do `amr`), em ms; null se não se sabe. */
 export function entrouEm(amr: unknown): number | null {
@@ -195,6 +199,10 @@ export async function handle(user: Utilizador | null, body: unknown, deps: Deps)
   if (!(await deps.allow(user.id))) return r(429, { ok: false, erro: "muitas" });
   if (user.tem2fa && user.aal !== "aal2") return r(403, { ok: false, erro: "dois_passos" });
   if (!sessaoRecente(user.amr, deps.agora())) return r(403, { ok: false, erro: "reentrar" });
+  // A sessão de um PC ligado parece uma entrada de agora, mas o piloto não voltou a entrar.
+  if (typeof user.sessao !== "string" || !UUID.test(user.sessao) || !(await deps.sessaoDeEntrada(user.id, user.sessao))) {
+    return r(403, { ok: false, erro: "reentrar" });
+  }
 
   const est = await deps.estado(user.id);
   if (!confirmacaoCerta(escrito, est.nomePublico)) return r(400, { ok: false, erro: "confirmacao" });

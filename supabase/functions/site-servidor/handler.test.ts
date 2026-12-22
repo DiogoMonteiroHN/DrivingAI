@@ -18,6 +18,9 @@ function deps(over: Partial<Deps> = {}) {
       chamadas.push(`limite:${a[0]}${b[0]}${c[0]}`);
       return true;
     },
+    linkEnviado: async (e) => {
+      chamadas.push(`enviado:${e[0]}`);
+    },
     ...over,
   };
   return { d, chamadas };
@@ -36,6 +39,14 @@ test("config-debrief com código errado na base de dados devolve dados null", as
   const { d } = deps({ configDebrief: async () => null });
   const r = await handle("POST", auth, { acao: "config-debrief", token: H("b") }, d);
   assert.deepEqual(r.body, { ok: true, dados: null });
+});
+
+test("link-enviado conta para o e-mail e valida o hash", async () => {
+  const { d, chamadas } = deps();
+  assert.equal((await handle("POST", auth, { acao: "link-enviado", email_hash: H("3") }, d)).status, 200);
+  assert.equal((await handle("POST", auth, { acao: "link-enviado", email_hash: "rui@exemplo.pt" }, d)).status, 400);
+  assert.equal((await handle("POST", "Bearer errado", { acao: "link-enviado", email_hash: H("3") }, d)).status, 401);
+  assert.deepEqual(chamadas, ["enviado:3"]);
 });
 
 test("limite-link valida os três hashes e devolve o resultado", async () => {

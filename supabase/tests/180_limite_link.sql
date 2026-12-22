@@ -39,6 +39,7 @@ declare i int;
 begin
   for i in 1..10 loop
     assert public.limite_link(pg_temp.h('ipm' || i), pg_temp.h('parm' || i), pg_temp.h('mail2')), format('pedido %s do e-mail', i);
+    perform public.limite_link_enviado(pg_temp.h('mail2'));
   end loop;
   assert not public.limite_link(pg_temp.h('ipm99'), pg_temp.h('parm99'), pg_temp.h('mail2')), '11.º pedido do e-mail passou';
   -- Sem limite diário do e-mail: passada a hora, volta a passar.

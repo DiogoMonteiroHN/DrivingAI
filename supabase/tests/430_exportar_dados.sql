@@ -5,8 +5,10 @@
 -- Sessão do piloto com o `amr` do JWT (entrou há `seg` segundos, por `metodo`) e o `aal`.
 create function pg_temp.como(u uuid, seg int default 60, metodo text default 'otp', aal text default 'aal1') returns void language plpgsql as $$
 begin
+  -- A sessão existe no Auth (neste teste, com o id do próprio piloto).
+  insert into auth.sessions (id, user_id) select x.id, x.id from auth.users x where x.id = u on conflict do nothing;
   perform set_config('request.jwt.claim.sub', coalesce(u::text, ''), true);
-  perform set_config('request.jwt.claims', json_build_object('sub', u, 'aal', aal,
+  perform set_config('request.jwt.claims', json_build_object('sub', u, 'aal', aal, 'session_id', u,
     'amr', json_build_array(json_build_object('method', metodo, 'timestamp', extract(epoch from now())::bigint - seg)))::text, true);
   execute 'set local role ' || case when u is null then 'anon' else 'authenticated' end;
 end $$;

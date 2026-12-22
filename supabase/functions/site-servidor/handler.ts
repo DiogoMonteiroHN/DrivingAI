@@ -3,7 +3,8 @@
 //
 // - "config-debrief": a chave da Anthropic e o modelo do debrief (config_debrief_servidor,
 //   que também exige o código do servidor do debrief, DEBRIEF_SERVIDOR_TOKEN);
-// - "limite-link": os contadores do envio do link de entrada (limite_link).
+// - "limite-link": os contadores do envio do link de entrada (limite_link);
+// - "link-enviado": o Auth aceitou o envio, conta para o e-mail (limite_link_enviado).
 //
 // O site prova que é o servidor com o segredo partilhado SITE_SERVIDOR_TOKEN (na Vercel e
 // nos segredos das funções; nunca no browser). A função chama a base de dados com a service
@@ -17,6 +18,8 @@ export interface Deps {
   configDebrief(token: string): Promise<unknown>;
   /** limite_link(...): true = dentro do limite. */
   limiteLink(ipHash: string, parHash: string, emailHash: string): Promise<boolean>;
+  /** limite_link_enviado(...): o Auth aceitou o pedido; conta para o e-mail. */
+  linkEnviado(emailHash: string): Promise<void>;
 }
 
 export interface Resposta {
@@ -78,6 +81,11 @@ export async function handle(metodo: string, autorizacao: string | null, corpo: 
     }
     const dentro = await d.limiteLink(ip_hash as string, par_hash as string, email_hash as string);
     return { status: 200, body: { ok: true, dentro } };
+  }
+  if (c.acao === "link-enviado") {
+    if (typeof c.email_hash !== "string" || !HEX64.test(c.email_hash)) return { status: 400, body: { ok: false, erro: "pedido inválido" } };
+    await d.linkEnviado(c.email_hash);
+    return { status: 200, body: { ok: true } };
   }
   return { status: 400, body: { ok: false, erro: "ação desconhecida" } };
 }

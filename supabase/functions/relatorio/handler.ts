@@ -81,8 +81,8 @@ export function limpar(t: string): string {
     .replace(
       /([\\/](?:users|home|documents and settings)[\\/]+)([^\\/"';:,|<>\r\n\t]+)(?=([\\/])?)/gi,
       (_m, pre: string, n: string, sep: string | undefined) => {
-        const palavras = n.trim().split(/\s+/).length;
-        const fica = palavras > 1 && (!sep || palavras > 3) ? n.slice(nome(n).length) : "";
+        // Com separador a seguir, tudo até ele é o nome da pasta (tenha as palavras que tiver).
+        const fica = sep ? "" : n.slice(nome(n).length);
         return `${pre}…${fica}`;
       },
     )

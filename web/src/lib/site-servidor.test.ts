@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { configDebriefServidor, configSiteServidor, limiteLinkServidor } from "./site-servidor.ts";
+import { configDebriefServidor, configSiteServidor, limiteLinkServidor, linkEnviadoServidor } from "./site-servidor.ts";
 
 const SEGREDO = "x".repeat(43);
 const ENV = { SUPABASE_URL: "https://abc.supabase.co/", SUPABASE_ANON_KEY: "anon", SITE_SERVIDOR_TOKEN: SEGREDO };
@@ -45,4 +45,11 @@ test("função recusa ou falha: null (quem chama trata como indisponível)", asy
   }
   const rebenta = (async () => { throw new Error("rede"); }) as unknown as typeof fetch;
   assert.equal(await configDebriefServidor("a".repeat(64), ENV, rebenta), null);
+});
+
+test("link-enviado: manda só o hash do e-mail; false se falhar", async () => {
+  const { f, pedidos } = falso(200, { ok: true });
+  assert.equal(await linkEnviadoServidor("c".repeat(64), ENV, f), true);
+  assert.deepEqual(JSON.parse(String(pedidos[0].init.body)), { acao: "link-enviado", email_hash: "c".repeat(64) });
+  assert.equal(await linkEnviadoServidor("c".repeat(64), ENV, falso(502, { ok: false }).f), false);
 });

@@ -8,7 +8,8 @@ const ID = "00000000-0000-0000-0000-0000000000a1";
 const OUTRO = "00000000-0000-0000-0000-0000000000b2";
 const AGORA = 1_800_000_000_000;
 const recente = [{ method: "otp", timestamp: Math.floor(AGORA / 1000) - 60 }];
-const eu = (o: Partial<Utilizador> = {}): Utilizador => ({ id: ID, amr: recente, aal: "aal1", tem2fa: false, ...o });
+const SESSAO = "5e550000-0000-4000-8000-000000000001";
+const eu = (o: Partial<Utilizador> = {}): Utilizador => ({ id: ID, amr: recente, sessao: SESSAO, aal: "aal1", tem2fa: false, ...o });
 
 type Sub = { id: string; customer: string; status: string };
 type Opcoes = {
@@ -54,6 +55,7 @@ function simulado(o: Partial<Opcoes> = {}) {
       estado.idsUsados.add(id);
       return { nomePublico: op.nome, cliente: op.cliente, subscricao: op.guardada, estadoSub: op.guardada ? "ativa" : null };
     },
+    sessaoDeEntrada: async (id, s) => id === ID && s === SESSAO,
     stripeConfigurado: op.configurado,
     stripe: async (metodo, caminho) => {
       estado.pedidosStripe.push(`${metodo} ${caminho}`);
@@ -165,6 +167,10 @@ test("recusas antes de mexer em seja o que for", async () => {
     [eu({ tem2fa: true, aal: "aal1" }), { confirmacao: "ana_apaga" }, {}, 403, "dois_passos"],
     [eu({ amr: [{ method: "otp", timestamp: Math.floor(AGORA / 1000) - 3600 }] }), { confirmacao: "ana_apaga" }, {}, 403, "reentrar"],
     [eu({ amr: undefined }), { confirmacao: "ana_apaga" }, {}, 403, "reentrar"],
+    // Sessão de um PC ligado (ou já terminada), sem id, e palavra-passe (não existe no produto).
+    [eu({ sessao: "5e550000-0000-4000-8000-00000000000a" }), { confirmacao: "ana_apaga" }, {}, 403, "reentrar"],
+    [eu({ sessao: undefined }), { confirmacao: "ana_apaga" }, {}, 403, "reentrar"],
+    [eu({ amr: [{ method: "password", timestamp: Math.floor(AGORA / 1000) - 5 }] }), { confirmacao: "ana_apaga" }, {}, 403, "reentrar"],
     // Sessão antiga + 2FA inscrito agora (sessão roubada): o totp não é uma entrada.
     [eu({ tem2fa: true, aal: "aal2", amr: [{ method: "otp", timestamp: Math.floor(AGORA / 1000) - 3 * 86400 }, { method: "totp", timestamp: Math.floor(AGORA / 1000) - 10 }] }),
       { confirmacao: "ana_apaga" }, {}, 403, "reentrar"],
