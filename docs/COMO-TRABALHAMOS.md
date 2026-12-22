@@ -35,7 +35,7 @@ Os dados dos clientes têm de estar bem protegidos. Cada passo é revisto també
 - **Segredos:** nunca no repositório nem no browser. Só em variáveis de ambiente do servidor (Vercel/Supabase) e no Super Admin cifrados. `.env` está no `.gitignore`.
 - **Base de dados:** RLS ligado em todas as tabelas; cada utilizador só vê os seus dados; operações de admin só no servidor com a service role; nada de SQL montado com texto do utilizador.
 - **Autenticação:** Supabase Auth; 2FA obrigatório no Super Admin; sessões com expiração; limite de tentativas.
-- **Pagamentos:** estado da subscrição só a partir de webhooks assinados do Stripe; nunca confiar no browser.
+- **Pagamentos:** estado da subscrição só a partir de webhooks assinados do Stripe ou, no Multibanco e MB WAY, depois de perguntar ao fornecedor (ifthenpay/Eupago) se o pedido foi pago; nunca confiar no browser nem num aviso por si só.
 - **Agente no PC:** sem `unsafe` (proibido no workspace); nunca ler a memória dos jogos; o servidor do ecrã ao vivo escuta **só em `127.0.0.1`** por defeito; o modo tablet/telemóvel (rede local) exige ativação explícita e um código de emparelhamento (QR) por sessão; validar o tamanho e o formato de cada pacote UDP antes de o ler (pacotes malformados não podem fazer a app falhar).
 - **Envio para a cloud:** HTTPS sempre; token do utilizador com âmbito mínimo; voltas comprimidas com tamanho máximo.
 - **Dependências:** poucas e conhecidas; verificar vulnerabilidades (`cargo audit`/`cargo deny`, `npm audit`) antes de cada PR que as altere.
