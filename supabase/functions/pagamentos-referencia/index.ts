@@ -11,13 +11,13 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import type { Chaves, Pedido, Resposta } from "../_shared/referencias.ts";
-import { chaveTeste, formulario } from "../_shared/stripe.ts";
+import { chaveStripe, formulario } from "../_shared/stripe.ts";
 import { type AVerificar, aviso, type Deps, handle, ronda } from "./handler.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL");
 const ANON = Deno.env.get("SUPABASE_ANON_KEY");
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-const STRIPE = chaveTeste(Deno.env.get("STRIPE_SECRET_KEY"));
+const STRIPE = chaveStripe(Deno.env.get("STRIPE_SECRET_KEY"));
 const SEM_SESSAO = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = URL_ && SERVICE ? createClient(URL_, SERVICE, SEM_SESSAO) : null;
 

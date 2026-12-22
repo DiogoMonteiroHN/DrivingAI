@@ -45,7 +45,7 @@ export function Fornecedores({ lang, lista, enderecoAviso, trocar }: { lang: str
         {lista.map((f) => {
           const n = NOME[f.fornecedor];
           return (
-            <li key={f.fornecedor}>
+            <li key={f.fornecedor} className="min-w-0">
               <Cartao>
                 <div className="flex flex-col gap-4">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
