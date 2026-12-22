@@ -1933,7 +1933,9 @@
       "avaliacoes": "Reviews on the site",
       "super_admins": "Super Admins",
       "utilizadores": "Users",
-      "recompensas": "Rewards and prizes"
+      "recompensas": "Rewards and prizes",
+      "precos": "Plan prices",
+      "metodos_pagamento": "Payment methods"
     },
     "acoes": {
       "criar": "Created",

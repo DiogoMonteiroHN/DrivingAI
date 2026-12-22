@@ -79,11 +79,13 @@ Deno.serve(async (req) => {
       const { data, error } = await asUser.rpc("is_super_admin");
       return !error && data === true;
     },
-    async registarPreco(adminId, plano, periodo, valor, stripePreco) {
-      const { error } = await admin.rpc("registar_preco_plano", {
+    async registarPreco(adminId, plano, periodo, valor, stripePreco, anterior) {
+      const { data, error } = await admin.rpc("registar_preco_plano", {
         p_admin: adminId, p_plano: plano, p_periodo: periodo, p_valor: valor, p_stripe: stripePreco,
+        p_anterior: anterior?.id ?? null, p_anterior_valor: anterior?.valor ?? null,
       });
       if (error) throw new Error(error.code ?? "rpc");
+      return data === true;
     },
     site: SITE,
     allow: (id) => Promise.resolve(permitir(id)),

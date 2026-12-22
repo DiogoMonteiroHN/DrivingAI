@@ -1933,7 +1933,9 @@
       "avaliacoes": "Valoraciones en la web",
       "super_admins": "Super Admins",
       "utilizadores": "Usuarios",
-      "recompensas": "Recompensas y premios"
+      "recompensas": "Recompensas y premios",
+      "precos": "Precios de los planes",
+      "metodos_pagamento": "Métodos de pago"
     },
     "acoes": {
       "criar": "Creó",
