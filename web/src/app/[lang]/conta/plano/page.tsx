@@ -3,11 +3,13 @@ import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
 import { chamarPagamentos } from "@/lib/pagamentos";
+import { lerRecompensas, preencher, proAte, type Recompensa } from "@/lib/recompensas";
 import { Cartao } from "../../_painel/blocos";
 import { abrirPagamento, abrirPortal } from "./acoes";
 
 // O meu plano (passo 4.1): o plano atual (escrito só pelo webhook do Stripe) e os botões
 // para assinar o Pro ou gerir a subscrição. Sem configuração: "em preparação", nada se cobra.
+// Também o Pro ganho com recompensas e prémios (20261220047000) e a lista do que se ganhou.
 type Sub = { plano: string; estado: string; periodo: string | null; renova_em: string | null; cancelar_no_fim: boolean };
 const ERROS = new Set(["em_preparacao", "ja_tem", "lugar_equipa", "pais", "sem_cliente", "muitas", "sessao", "falhou", "perfil", "falhouPortal"]);
 
@@ -24,14 +26,18 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
   let falhou = false;
   let pelaEquipa: { equipa: string; dono: string } | null = null;
   let betaAte: string | null = null;
+  let recompensas: Recompensa[] = [];
   if (conta) {
-    const [a, e, eq, bt] = await Promise.all([
+    const [a, e, eq, bt, rc] = await Promise.all([
       conta.supabase.from("subscriptions").select("plano, estado, periodo, renova_em, cancelar_no_fim")
         .eq("user_id", conta.user.id).maybeSingle(),
       chamarPagamentos({ acao: "estado" }),
       conta.supabase.rpc("meu_lugar_pago_equipa"),
       conta.supabase.rpc("minha_beta"),
+      // Recompensas e prémios (dias de Pro grátis), dados pelo servidor.
+      conta.supabase.rpc("minhas_recompensas"),
     ]);
+    recompensas = rc.error ? [] : lerRecompensas(rc.data);
     // Beta fechada (4.7): funções pagas até à data decidida pelo Super Admin, sem Stripe.
     const b = Array.isArray(bt.data) && bt.data.length === 1 ? bt.data[0] as { estado: string; acesso_ate: string | null } : null;
     betaAte = b?.estado === "ativo" && b.acesso_ate && new Date(b.acesso_ate) > new Date() ? b.acesso_ate : null;
@@ -50,6 +56,18 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
   // O acesso da beta acaba às 00:00 UTC do dia a seguir ao escolhido: mostra-se esse dia.
   const fimBeta = betaAte ? new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: "UTC" })
     .format(new Date(new Date(betaAte).getTime() - 1)) : null;
+  // Pro ganho com recompensas: até ao fim do último período (somam-se uns a seguir aos outros).
+  const ofertaAte = proAte(recompensas);
+  const dataLonga = (v: string) => new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: FUSO[lang] }).format(new Date(v));
+  const tr = t.recompensas;
+  const textoRecompensa = (r: Recompensa) => preencher((tr.tipos as Record<string, string>)[r.tipo], {
+    nome: r.descricao ?? "",
+    ronda: r.ronda ?? "",
+    posicao: r.posicao ?? "",
+    semana: r.descricao && /^\d{4}-\d{2}-\d{2}$/.test(r.descricao)
+      ? new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${r.descricao}T00:00:00Z`))
+      : "",
+  });
   const proAPagar = !!sub && sub.plano === "pro" && sub.estado === "ativa" && !sub.cancelar_no_fim;
   const botao = "min-h-11 cursor-pointer rounded-lg bg-botao px-4 text-white disabled:cursor-not-allowed disabled:opacity-50";
   return (
@@ -95,12 +113,33 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
                 <p className="font-titulo text-3xl font-bold">{t.beta}</p>
                 <p>{t.pelaBeta.replace("{data}", fimBeta)}</p>
               </>
+            ) : ofertaAte ? (
+              <>
+                <p className="font-titulo text-3xl font-bold">{nomes.oferta}</p>
+                <p>{t.pelaOferta.replace("{data}", () => dataLonga(ofertaAte))}</p>
+              </>
             ) : (
               <p className="font-titulo text-3xl font-bold">{nomes.gratis}</p>
             )}
             {/* A data da beta vê-se sempre, também a quem tem subscrição ou lugar de equipa. */}
             {fimBeta && (emCurso || pelaEquipa) && !(proAPagar && !pelaEquipa) && <p className="text-texto-2">{t.betaTambem.replace("{data}", fimBeta)}</p>}
+            {ofertaAte && (emCurso || pelaEquipa || fimBeta) && <p className="text-texto-2">{t.ofertaTambem.replace("{data}", () => dataLonga(ofertaAte))}</p>}
           </Cartao>
+          {recompensas.length > 0 && (
+            <Cartao titulo={tr.titulo} idTitulo="recompensas">
+              <p className="text-texto-2">{tr.texto}</p>
+              <ul className="flex flex-col gap-2">
+                {recompensas.map((r, i) => (
+                  <li key={`${r.tipo}-${r.inicio}-${i}`} className="border-b border-linha pb-2">
+                    <p>{textoRecompensa(r)}</p>
+                    <p className="text-sm text-texto-2">
+                      {tr.dias.replace("{dias}", String(r.dias))} · {preencher(tr.periodo, { inicio: dataLonga(r.inicio), fim: dataLonga(r.ate) })}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </Cartao>
+          )}
           {!emCurso && !pelaEquipa && !betaAte && (["pro", "equipa"] as const).map((plano) => (
             <Cartao key={plano} titulo={nomes[plano]} idTitulo={plano}>
               <p className="text-texto-2">{plano === "pro" ? t.proTexto : t.equipaTexto}</p>

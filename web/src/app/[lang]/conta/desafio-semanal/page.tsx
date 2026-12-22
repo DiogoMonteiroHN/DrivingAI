@@ -7,6 +7,7 @@ import {
 } from "@/lib/desafio-semanal";
 import { NIVEIS } from "@/lib/licenca";
 import { rotuloPista } from "@/lib/pistas";
+import { lerRegras, textoRegra } from "@/lib/recompensas";
 import { segundosSemSinal, tempoVolta } from "@/lib/tempos";
 import { Cartao } from "../../_painel/blocos";
 import { entrarDesafio, sairDesafio } from "./acoes";
@@ -34,6 +35,10 @@ export default async function DesafioSemanalPagina({ params, searchParams }: Pag
   const t = d.conta.desafioSemanal;
   const sep = SEP_DECIMAL[lang];
   const conta = await exigirConta(lang, `/${lang}/conta/desafio-semanal`);
+  // Prémio (dias de Pro grátis), só se o Super Admin o ligou (20261220047000).
+  const regras = conta ? await conta.supabase.rpc("recompensas_publicas") : null;
+  const premio = regras && !regras.error ? lerRegras(regras.data).desafio : undefined;
+  const dataPremio = (v: string) => new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeStyle: "long", timeZone: "UTC" }).format(new Date(v));
 
   let falhou = false;
   let atual: DesafioSemanal | null = null;
@@ -281,7 +286,9 @@ export default async function DesafioSemanalPagina({ params, searchParams }: Pag
         </>
       )}
       <p className="text-sm text-texto-3">{t.nota}</p>
-      <p className="text-sm text-texto-3">{t.premios}</p>
+      <p className="text-sm text-texto-3">
+        {premio ? textoRegra(premio, { convite: "", campeonato: "", desafio: t.premiosRegra }, dataPremio(premio.ligadoDesde)) : t.premios}
+      </p>
     </div>
   );
 }

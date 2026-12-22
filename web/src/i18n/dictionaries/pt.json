@@ -698,6 +698,7 @@
       "contagemUm": "1 piloto criou conta com o teu link.",
       "contagemErro": "Não foi possível contar os teus convidados.",
       "semRecompensas": "Ainda não há recompensas por convite.",
+      "regraRecompensa": "Por cada piloto convidado que pague o Pro há pelo menos {pagos} dias seguidos, ganhas {dias} dias de Pro grátis (no máximo {limite} em 30 dias; contam os convites desde {desde}).",
       "cartoes": "Cartões para partilhar",
       "cartoesTexto": "Imagem da tua licença com o teu link de convite. Mostra o teu nome público, o nível, os pontos e os indicadores; só fica pública se a partilhares.",
       "formato4x5": "4:5 (Instagram, Facebook)",
@@ -793,7 +794,8 @@
       "alt": "Cartão com o teu resultado no desafio da semana passada",
       "cartaoLugar": "{pos}.º de {total}",
       "nota": "Contam só voltas válidas para o jogo, com o tempo oficial, enviadas pela app com o ficheiro da telemetria, de sessões começadas na semana (ou na véspera) nesta pista, com este carro e nestas condições, e que chegaram dentro da semana (de segunda a segunda, em hora UTC; uma volta enviada depois, por exemplo sem internet, já não conta). Tempos abaixo do mínimo do desafio ficam de fora. Também ficam de fora voltas que falham uma verificação simples de plausibilidade (setores que não somam o tempo, velocidade média impossível para a pista, ficheiro da telemetria em falta ou pequeno demais); não é uma verificação completa. Desempate: quem enviou o tempo primeiro.",
-      "premios": "Prémios: em preparação."
+      "premios": "Prémios: em preparação.",
+      "premiosRegra": "Prémios: os {top} primeiros de cada semana ganham {dias} dias de Pro grátis, se houver pelo menos {min} pilotos classificados (só voltas verificadas; semanas começadas desde {desde})."
     },
     "campeonatos": {
       "titulo": "Campeonatos",
@@ -858,6 +860,8 @@
       "pilotosUm": "1 piloto",
       "nota": "Em cada ronda conta a melhor volta de cada piloto: válida para o jogo, com o tempo oficial, enviada pela app com o ficheiro da telemetria, de sessões começadas durante a ronda (ou na véspera) nesta pista, com este carro e nestas condições, e chegada dentro da ronda (horas em UTC). Tempos abaixo do mínimo da ronda ficam de fora. Também ficam de fora voltas que falham uma verificação simples de plausibilidade (setores que não somam o tempo, velocidade média impossível para a pista, ficheiro da telemetria em falta ou pequeno demais); não é uma verificação completa. Cada ronda fecha pouco depois de acabar e o resultado deixa de mudar. Desempate numa ronda: quem enviou o tempo primeiro; na geral: mais vitórias, depois quem entrou primeiro. Seleções com os mesmos pontos ficam no mesmo lugar.",
       "emPreparacao": "Prémios: em preparação. Campeonatos por região: para já, só com a lista de regiões de Portugal, Espanha e Brasil.",
+      "premiosRegra": "Prémios: os {top} primeiros de cada ronda ganham {dias} dias de Pro grátis, se houver pelo menos {min} pilotos classificados (só voltas verificadas; rondas começadas desde {desde}).",
+      "regioes": "Campeonatos por região: para já, só com a lista de regiões de Portugal, Espanha e Brasil.",
       "tentarOutraVez": "Tentar outra vez",
       "foraMorada": "Não estás a pontuar: a tua morada já não é do país com que entraste neste campeonato. Os pontos das rondas já fechadas ficam.",
       "foraRegiao": "Não estás a pontuar: a tua morada já não é da região com que entraste neste campeonato. Os pontos das rondas já fechadas ficam.",
@@ -907,7 +911,8 @@
       "nomes": {
         "gratis": "Grátis",
         "pro": "Pro",
-        "equipa": "Equipa"
+        "equipa": "Equipa",
+        "oferta": "Pro ganho"
       },
       "estados": {
         "ativa": "Ativo",
@@ -956,8 +961,21 @@
       "avisoDuplo": "Já pagas o Pro. Com o teu lugar na equipa não precisas dele: podes cancelá-lo em «Gerir subscrição», sem perder nada até ao fim do período.",
       "beta": "Beta",
       "pelaBeta": "Estás na beta fechada: tens as funções do Pro sem pagar até {data}. Não precisas de assinar.",
+      "pelaOferta": "Ganhaste dias de Pro grátis: tens as funções do Pro sem pagar até {data}.",
+      "ofertaTambem": "Também tens Pro grátis ganho até {data}.",
       "betaTambem": "Também estás na beta fechada, até {data}.",
-      "avisoBetaPro": "Estás na beta fechada até {data}: até lá tens as funções do Pro sem pagar. Se quiseres, podes cancelar o Pro em «Gerir subscrição»; as funções pagas continuam até à data que chegar mais tarde, o fim do período do Pro ou o fim da beta."
+      "avisoBetaPro": "Estás na beta fechada até {data}: até lá tens as funções do Pro sem pagar. Se quiseres, podes cancelar o Pro em «Gerir subscrição»; as funções pagas continuam até à data que chegar mais tarde, o fim do período do Pro ou o fim da beta.",
+      "recompensas": {
+        "titulo": "O que ganhaste",
+        "texto": "Dias de Pro grátis que ganhaste com convites e prémios. Cada um começa quando acaba o anterior.",
+        "tipos": {
+          "convite": "Convite: um piloto que convidaste assinou o Pro",
+          "campeonato": "{nome}, ronda {ronda}: {posicao}.º lugar",
+          "desafio": "Desafio semanal de {semana}: {posicao}.º lugar"
+        },
+        "dias": "{dias} dias de Pro",
+        "periodo": "de {inicio} a {fim}"
+      }
     },
     "duelo": {
       "titulo": "Duelo curva a curva",
@@ -1448,6 +1466,7 @@
       "minhaEquipa": "Gerir a equipa",
       "beta": "Beta fechada",
       "betaAdmin": "Beta",
+      "recompensasAdmin": "Recompensas",
       "apagarConta": "Apagar a conta",
       "clips": "Clips",
       "exportar": "Exportar os meus dados",
@@ -1459,7 +1478,8 @@
       "gratis": "Plano grátis",
       "pro": "Plano Pro",
       "equipa": "Plano Equipa",
-      "beta": "Beta fechada"
+      "beta": "Beta fechada",
+      "oferta": "Pro ganho"
     },
     "olaSemNome": "Olá!",
     "resultadosUm": "1 página encontrada.",
@@ -1470,7 +1490,11 @@
       "equipa_entrou": "{nome} entrou na tua equipa.",
       "beta_decisao": "Estás na beta fechada: tens as funções do Pro sem pagar. Vê até quando em O meu plano.",
       "beta_recusado": "Desta vez não entraste na beta fechada. Obrigado pelo interesse.",
-      "beta_terminado": "A tua participação na beta fechada terminou. Obrigado pela ajuda."
+      "beta_terminado": "A tua participação na beta fechada terminou. Obrigado pela ajuda.",
+      "recompensa": "Ganhaste {dias} dias de Pro grátis. Vê em O meu plano.",
+      "recompensa_convite": "Um piloto que convidaste assinou o Pro: ganhaste {dias} dias de Pro grátis.",
+      "recompensa_campeonato": "Ficaste em {posicao}.º numa ronda do campeonato: ganhaste {dias} dias de Pro grátis.",
+      "recompensa_desafio": "Ficaste em {posicao}.º no desafio semanal: ganhaste {dias} dias de Pro grátis."
     },
     "novo": "Novo"
   },
@@ -1842,7 +1866,8 @@
       "pagamentos": "Anomalias de pagamento",
       "avaliacoes": "Avaliações no site",
       "super_admins": "Super Admins",
-      "utilizadores": "Utilizadores"
+      "utilizadores": "Utilizadores",
+      "recompensas": "Recompensas e prémios"
     },
     "acoes": {
       "criar": "Criou",

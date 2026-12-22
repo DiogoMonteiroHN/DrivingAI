@@ -3,7 +3,7 @@
 // e valida a resposta: o que não encaixa é ignorado (nunca rebenta a página).
 import type { IdModulo } from "./modulos.ts";
 
-export type TipoAviso = "licenca_nivel" | "pc_ligado" | "equipa_entrou" | "beta_decisao";
+export type TipoAviso = "licenca_nivel" | "pc_ligado" | "equipa_entrou" | "beta_decisao" | "recompensa";
 export type Aviso = {
   id: number;
   tipo: TipoAviso;
@@ -15,7 +15,7 @@ export type Aviso = {
 export type Novidades = { modulos: Partial<Record<IdModulo, number>>; porLer: number; avisos: Aviso[] };
 
 const MODULOS: readonly IdModulo[] = ["sessoes", "licenca", "equipa", "plano", "pcs", "admin"];
-const TIPOS: readonly TipoAviso[] = ["licenca_nivel", "pc_ligado", "equipa_entrou", "beta_decisao"];
+const TIPOS: readonly TipoAviso[] = ["licenca_nivel", "pc_ligado", "equipa_entrou", "beta_decisao", "recompensa"];
 
 const contagem = (v: unknown) =>
   typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
@@ -66,6 +66,16 @@ export function textoAviso(
     const e = texto(a.dados.estado);
     const m = modelos as Record<string, string>;
     return (e === "recusado" ? m.beta_recusado : e === "terminado" ? m.beta_terminado : undefined) ?? modelos.beta_decisao;
+  }
+  if (a.tipo === "recompensa") {
+    // Um modelo por tipo (recompensa_convite, _campeonato, _desafio); recompensa é o geral.
+    const m = modelos as Record<string, string>;
+    const t = texto(a.dados.tipo);
+    const dias = typeof a.dados.dias === "number" && Number.isInteger(a.dados.dias) ? String(a.dados.dias) : "";
+    const pos = typeof a.dados.posicao === "number" && Number.isInteger(a.dados.posicao) ? String(a.dados.posicao) : "";
+    const modelo = (["convite", "campeonato", "desafio"].includes(t) && (t === "convite" || pos) ? m[`recompensa_${t}`] : undefined)
+      ?? modelos.recompensa;
+    return modelo.replace("{dias}", () => dias).replace("{posicao}", () => pos);
   }
   return modelos.pc_ligado;
 }

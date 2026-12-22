@@ -8,6 +8,7 @@ import {
 } from "@/lib/campeonatos";
 import { exigirConta } from "@/lib/conta";
 import { rotuloPista } from "@/lib/pistas";
+import { lerRegras, textoRegra } from "@/lib/recompensas";
 import { tempoVolta } from "@/lib/tempos";
 import { Cartao } from "../../_painel/blocos";
 import { entrarCampeonato, sairCampeonato } from "./acoes";
@@ -30,6 +31,10 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
   const t = d.conta.campeonatos;
   const sep = SEP_DECIMAL[lang];
   const conta = await exigirConta(lang, id ? `/${lang}/conta/campeonatos?id=${id}` : `/${lang}/conta/campeonatos`);
+  // Prémio (dias de Pro grátis), só se o Super Admin o ligou (20261220047000).
+  const regras = conta ? await conta.supabase.rpc("recompensas_publicas") : null;
+  const premio = regras && !regras.error ? lerRegras(regras.data).campeonato : undefined;
+  const dataPremio = (v: string) => new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeStyle: "long", timeZone: "UTC" }).format(new Date(v));
   const agora = new Date();
 
   let falhou = false;
@@ -281,7 +286,12 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
         </>
       )}
       <p className="text-sm text-texto-3">{t.nota}</p>
-      <p className="text-sm text-texto-3">{t.emPreparacao}</p>
+      {premio ? (
+        <>
+          <p className="text-sm text-texto-3">{textoRegra(premio, { convite: "", campeonato: t.premiosRegra, desafio: "" }, dataPremio(premio.ligadoDesde))}</p>
+          <p className="text-sm text-texto-3">{t.regioes}</p>
+        </>
+      ) : <p className="text-sm text-texto-3">{t.emPreparacao}</p>}
     </div>
   );
 }

@@ -1,15 +1,17 @@
 import { notFound } from "next/navigation";
-import { hasLocale } from "@/i18n/config";
+import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
 import { codigoConvite, linkConvite } from "@/lib/convites";
 import { type FeitoDados, meusFeitos } from "@/lib/feitos";
 import { nivelValido } from "@/lib/licenca";
+import { lerRegras, type Regra, textoRegra } from "@/lib/recompensas";
 import { rotuloPista } from "@/lib/pistas";
 import { Cartao } from "../../_painel/blocos";
 
 // Convites (passo 4.3, PLANO §7D): o link próprio, quantos pilotos criaram conta com ele e
-// os cartões da licença para partilhar. Sem recompensas por agora (chegam com os pagamentos).
+// os cartões da licença para partilhar. A recompensa por convite (dias de Pro) só aparece
+// quando o Super Admin a liga (20261220047000).
 export default async function Convites({ params }: PageProps<"/[lang]/conta/convites">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
@@ -20,12 +22,16 @@ export default async function Convites({ params }: PageProps<"/[lang]/conta/conv
   let n: number | null = null;
   let temLicenca = false;
   let feitos: FeitoDados[] | null = null;
+  let regra: Regra | undefined;
   if (conta) {
-    const [c, q, l] = await Promise.all([
+    const [c, q, l, rg] = await Promise.all([
       conta.supabase.rpc("meu_convite"),
       conta.supabase.rpc("meus_convidados"),
       conta.supabase.from("licenses").select("user_id").eq("user_id", conta.user.id).maybeSingle(),
+      // Recompensa por convite, se o Super Admin a ligou (dias de Pro grátis).
+      conta.supabase.rpc("recompensas_publicas"),
     ]);
+    regra = rg.error ? undefined : lerRegras(rg.data).convite;
     codigo = codigoConvite(c.data);
     n = typeof q.data === "number" ? q.data : null;
     temLicenca = !!l.data;
@@ -62,7 +68,11 @@ export default async function Convites({ params }: PageProps<"/[lang]/conta/conv
             <p className="text-lg">
               {n === null ? t.contagemErro : n === 1 ? t.contagemUm : t.contagem.replace("{n}", String(n))}
             </p>
-            <p className="text-texto-2">{t.semRecompensas}</p>
+            <p className="text-texto-2">
+              {regra ? textoRegra(regra, { convite: t.regraRecompensa, campeonato: "", desafio: "" },
+                new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeStyle: "long", timeZone: FUSO[lang] }).format(new Date(regra.ligadoDesde)))
+                : t.semRecompensas}
+            </p>
           </Cartao>
           <Cartao titulo={t.cartoes} idTitulo="cartoes">
             {temLicenca ? (
