@@ -104,6 +104,190 @@ export const REGRAS: DadosRegras = {
         "valor": 80
       },
       "versao": "Secção B, Issue 07"
+    },
+    "wec/2026": {
+      "ano": 2026,
+      "categoria": "wec",
+      "confirmado": true,
+      "data": "2025-10-16",
+      "fonte": "https://www.fia.com/system/files/documents/2026_fia_world_endurance_championship_sporting_regulations_mu_v1.2wmsc.pdf",
+      "nome": "FIA World Endurance Championship — Regulamento Desportivo 2026",
+      "parc_ferme": {
+        "ajustavel_pelo_piloto": [],
+        "artigo": "10.2.3",
+        "avisar_antes_de": [],
+        "confirmado": true,
+        "outros_permitidos": [
+          {
+            "artigo": "10.2.3",
+            "texto": "Levantar o carro e usar skates para o arrumar na garagem."
+          },
+          {
+            "artigo": "10.2.3",
+            "texto": "Verificar a pressão e a temperatura dos pneus e retirar a USB do data logger."
+          },
+          {
+            "artigo": "10.2.3",
+            "texto": "Ligar uma alimentação externa para o arrefecimento interno, ou pôr arrefecimento externo à volta do carro (um mecânico)."
+          },
+          {
+            "artigo": "10.2.3",
+            "texto": "Qualquer operação de segurança dos sistemas híbridos."
+          }
+        ],
+        "permitido": [],
+        "sessoes": [
+          "qualificacao"
+        ],
+        "temporario": true,
+        "texto": "Parc fermé (WEC): no fim da qualificação (carros não apurados para a Hyperpole) e no fim da Hyperpole o carro fica em parc fermé até o Race Control o levantar. Até lá não se mexe no setup; depois, antes da corrida, volta a ser livre."
+      },
+      "pneus": {
+        "artigo": "6.5.4",
+        "classes": [
+          {
+            "classe": "hypercar",
+            "confirmado": true,
+            "hyperpole": 4,
+            "qualificacao_e_corrida": [
+              {
+                "horas": 6,
+                "pneus": 18
+              },
+              {
+                "horas": 8,
+                "pneus": 26
+              },
+              {
+                "horas": 10,
+                "pneus": 32
+              }
+            ],
+            "treinos_livres": 12
+          },
+          {
+            "classe": "lmgt3",
+            "confirmado": true,
+            "hyperpole": 4,
+            "qualificacao_e_corrida": [
+              {
+                "horas": 6,
+                "pneus": 24
+              },
+              {
+                "horas": 8,
+                "pneus": 32
+              },
+              {
+                "horas": 10,
+                "pneus": 40
+              }
+            ],
+            "treinos_livres": 16
+          }
+        ],
+        "confirmado": true,
+        "data": "2026-04-28",
+        "fonte": "https://www.fia.com/sites/default/files/wec_2026_d10_all_sporting_clarifications_28042026.pdf",
+        "por_confirmar": [
+          {
+            "classe": "lmp2",
+            "texto": "O LMP2 não está no regulamento do WEC 2026 (só nas 24 Horas de Le Mans, com regulamento próprio): sem números."
+          },
+          {
+            "classe": "hypercar",
+            "texto": "24 Horas de Le Mans: fora da tabela do Art. 6.5.4 (regulamento particular da prova): sem números."
+          },
+          {
+            "classe": "lmgt3",
+            "texto": "24 Horas de Le Mans: fora da tabela do Art. 6.5.4 (regulamento particular da prova): sem números."
+          }
+        ],
+        "regras": [
+          {
+            "artigo": "6.5.4",
+            "confirmado": true,
+            "texto": "Os pneus da Hyperpole só se podem usar na Hyperpole."
+          },
+          {
+            "artigo": "6.5.4",
+            "confirmado": true,
+            "texto": "Pneus de chuva sem limite, mas só em treinos e corrida com a pista declarada molhada pelo Diretor de Corrida."
+          },
+          {
+            "artigo": "6.5.4 (D10)",
+            "confirmado": true,
+            "texto": "Na(s) volta(s) de reconhecimento os pneus usados (secos, da Hyperpole ou de chuva) não contam."
+          },
+          {
+            "artigo": "6.5.4 (D10)",
+            "confirmado": true,
+            "texto": "Todo o pneu seco que entra pela primeira vez na alocação tem de ser novo."
+          },
+          {
+            "artigo": "6.5.6",
+            "confirmado": true,
+            "texto": "Proibido aquecer os pneus (mantas ou outros meios) para ganhar desempenho."
+          }
+        ]
+      },
+      "pressao_camber": {
+        "artigo": "6.5.7",
+        "confirmado": true,
+        "provas": [
+          {
+            "camber_frente_graus": {
+              "max": -1.0,
+              "min": -2.7
+            },
+            "camber_tras_graus": {
+              "max": -1.0,
+              "min": -2.0
+            },
+            "chuva_min_bar_frio": 1.2,
+            "classe": "hypercar",
+            "confirmado": true,
+            "data": "2026-06-10",
+            "documento": "https://api.fia.com/sites/default/files/wec_2026_d15_all_tyre_pressure_and_camber_lemans_amended_10062026.pdf",
+            "prova": "le_mans",
+            "slick_min_bar": 2.1
+          },
+          {
+            "classe": "lmgt3",
+            "confirmado": false,
+            "data": "2026-06-10",
+            "documento": "https://api.fia.com/sites/default/files/wec_2026_d15_all_tyre_pressure_and_camber_lemans_amended_10062026.pdf",
+            "nota": "Os valores estão numa imagem do D15: por ler (sem números até lá).",
+            "prova": "le_mans"
+          },
+          {
+            "classe": "lmp2",
+            "confirmado": false,
+            "data": "2026-06-10",
+            "documento": "https://api.fia.com/sites/default/files/wec_2026_d15_all_tyre_pressure_and_camber_lemans_amended_10062026.pdf",
+            "nota": "Os valores estão numa imagem do D15: por ler (sem números até lá).",
+            "prova": "le_mans"
+          }
+        ],
+        "regras": [
+          {
+            "artigo": "6.5.7",
+            "confirmado": true,
+            "texto": "A pressão mínima conta com o pneu quente e estabilizado: a média de uma volta inteira, com variação de volta para volta até 1 %, em bandeira verde. Não é a pressão a frio do setup."
+          },
+          {
+            "artigo": "6.5.7",
+            "confirmado": true,
+            "texto": "Pressões vigiadas por sensores (TPMS) e manómetro; TPMS acima do manómetro em mais de 0,03 bar vai aos comissários."
+          },
+          {
+            "artigo": "6.5.7",
+            "confirmado": true,
+            "texto": "O camber verifica-se à saída do parc fermé, sem piloto e com as pressões no mínimo do fabricante; tolerância de 0,1°."
+          }
+        ]
+      },
+      "versao": "v1.2 (WMSC)"
     }
   },
   "jogos": {
@@ -242,6 +426,38 @@ export const REGRAS: DadosRegras = {
         "confirmado": true,
         "fonte": "https://help.ea.com/en/articles/f1/f1-25/car-setups-guide/",
         "texto": "Ranked e alguns eventos do F1 World usam setups fixos."
+      }
+    },
+    "lmu": {
+      "confirmado": false,
+      "diferencas": [
+        {
+          "confirmado": true,
+          "fonte": "https://guide.lemansultimate.com/hc/en-gb/articles/13210950566927-Configuring-Race-Weekend",
+          "texto": "O número de pneus limitados ('Available tyres') configura-se no evento: pode não ser o do Art. 6.5.4."
+        },
+        {
+          "confirmado": true,
+          "fonte": "https://guide.lemansultimate.com/hc/en-gb/articles/13210950566927-Configuring-Race-Weekend",
+          "texto": "Há uma opção de aquecedores de pneus; o WEC não os usa (Art. 6.5.6)."
+        },
+        {
+          "confirmado": true,
+          "fonte": "https://guide.lemansultimate.com/hc/en-gb/articles/13210950566927-Configuring-Race-Weekend",
+          "texto": "Escolhe-se a época no jogo; a app aplica as regras do ano em curso (pode não ser a época escolhida)."
+        },
+        {
+          "confirmado": false,
+          "texto": "Parc fermé, pressões mínimas, camber e BoP: sem documentação oficial do que o jogo aplica. Testar no jogo."
+        }
+      ],
+      "fonte": "https://guide.lemansultimate.com/hc/en-gb/articles/13210950566927-Configuring-Race-Weekend",
+      "jogo": "lmu",
+      "nome": "Le Mans Ultimate",
+      "parametros": [],
+      "parc_ferme": {
+        "confirmado": false,
+        "editavel": []
       }
     }
   },

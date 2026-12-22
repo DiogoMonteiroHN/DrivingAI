@@ -25,16 +25,21 @@ Fonte: https://api.fia.com/system/files/documents/fia_2026_f1_regulations_-_sect
 ## 2. WEC — FIA 2026, Regulamento Desportivo v1.2
 Fonte: https://www.fia.com/system/files/documents/2026_fia_world_endurance_championship_sporting_regulations_mu_v1.2wmsc.pdf
 
-- **Parc fermé (Art. 10.2.3):** após a qualificação (carros não apurados para a Hyperpole) e após a Hyperpole. **Termina quando o Race Control anuncia** — não dura até à corrida, e depois não há congelamento de setup.
+- Classes do campeonato 2026: Hypercar e LMGT3 (o LMP2 só corre em Le Mans, com o regulamento particular dessa prova — não está neste regulamento).
+- **Parc fermé (Art. 10.2.3, lido no PDF em 21/12/2026):** após a qualificação (carros não apurados para a Hyperpole) e após a Hyperpole. **Termina quando o Race Control anuncia** — não dura até à corrida, e depois não há congelamento de setup. Durante a qualificação os carros em pista não podem entrar na garagem (anula os tempos anteriores). Entre a qualificação e a Hyperpole os apurados podem ser trabalhados (incluindo combustível e pneus).
 - Em parc fermé só: levantar o carro/skates, verificar pressão e temperatura dos pneus, retirar a USB do data logger, arrefecimento externo, segurança dos híbridos. Proibido reabastecer durante as sessões.
 - Parc fermé no fim da corrida: Art. 15.1.3.
 - **Pneus (Art. 6.5.4, corrigido por D10 de 28/04/2026):**
-  - Hypercar: 12 slicks nos treinos livres, 4 na Hyperpole, qualificação + corrida 18 (6 h) / 26 (8 h) / 32 (10 h).
+  - São **pneus** (não jogos) de piso seco, por carro.
+  - Hypercar: 12 nos treinos livres, 4 na Hyperpole, qualificação + corrida 18 (6 h) / 26 (8 h) / 32 (10 h ou 1812 km).
   - LMGT3: 16 nos treinos livres, 4 na Hyperpole, qualificação + corrida 24 / 32 / 40.
+  - As 24 Horas de Le Mans não estão nesta tabela (regulamento particular da prova). **[NÃO CONFIRMADO]** números de Le Mans.
+  - Volta(s) de reconhecimento não contam; todo o pneu seco que entra pela primeira vez na alocação é novo (D10). Proibido aquecer os pneus (Art. 6.5.6).
   - Pneus da Hyperpole só na Hyperpole. Chuva ilimitados, só com pista declarada molhada. Parc fermé de pneus possível (Art. 6.5.5).
   - D10: https://www.fia.com/sites/default/files/wec_2026_d10_all_sporting_clarifications_28042026.pdf
 - **Pressão e camber (Art. 6.5.7):** valores por prova em decisão do Comité; controlo por TPMS ("pressão estabilizada" = média a quente numa volta com variação ≤ 1% em bandeira verde; diferença > 0,03 bar TPMS vs manómetro reportada).
   - Exemplo Le Mans 2026, Hypercar (D15, 10/06/2026): slick mín. 2,1 bar (30,5 psi) estabilizado; chuva mín. 1,2 bar (17,4 psi) a frio; camber estático frente −2,7° a −1,0°, trás −2,0° a −1,0°. **[NÃO CONFIRMADO]** valores de LMGT3/LMP2 (estão em imagem).
+  - O mínimo de slick é da pressão **quente estabilizada**, não da pressão a frio do setup: não serve para validar o setup na garagem. O camber verifica-se à saída do parc fermé, sem piloto, com as pressões no mínimo do fabricante (tolerância 0,1°).
   - D15: https://api.fia.com/sites/default/files/wec_2026_d15_all_tyre_pressure_and_camber_lemans_amended_10062026.pdf
 - **BoP (Art. 6.2.1):** definido pelo Comité WEC antes de cada prova; lastro de sucesso (Art. 6.2.2).
 - **[NÃO CONFIRMADO]** detalhe do anexo de reabastecimento / energia por stint.
@@ -73,9 +78,10 @@ Fonte: https://europeregs.sporting.gt-world-challenge.com/assets/2026GTWCSportin
 - **[NÃO CONFIRMADO]** bloqueio de setup entre qualificação e corrida (na prática parece livre).
 
 ### Le Mans Ultimate
-- Categoria real: FIA WEC (§2: parc fermé temporário, pneus por classe Hypercar/LMGT3, pressões e camber mínimos por prova). As regras WEC **não** entram ainda em `rules/` (passo 5.3): o esquema não tem pneus por classe nem mínimos de pressão/camber, e uma categoria sem parc fermé abriria todo o setup ao servidor sem esses mínimos — vale a falha fechada.
-- A memória partilhada oficial do LMU (`LMU_Data`) **não publica o setup** do carro: o engenheiro não sugere setups no LMU (nem há `rules/games/lmu.yaml`).
-- **[NÃO CONFIRMADO]** sem fonte oficial sobre o que o jogo aplica: parc fermé, número de pneus por sessão, pressões mínimas, BoP. Testar no jogo.
+- Categoria real: FIA WEC (§2). Desde o passo 5.3 em `rules/wec/2026.yaml` (parc fermé, pneus por classe, pressões e camber de Le Mans) e `rules/games/lmu.yaml`.
+- A memória partilhada oficial do LMU (`LMU_Data`) **não publica o setup** do carro: `rules/games/lmu.yaml` não tem parâmetros. O engenheiro de setup dá as regras do momento (parc fermé, avisos) mas não sugere alterações.
+- Guia oficial (https://guide.lemansultimate.com/hc/en-gb/articles/13210950566927-Configuring-Race-Weekend): escolhe-se a época; o número de pneus limitados ("Available tyres") e os aquecedores de pneus são opções do evento — podem não seguir o regulamento (o WEC não usa aquecedores).
+- **[NÃO CONFIRMADO]** sem fonte oficial sobre o que o jogo aplica: parc fermé, pressões mínimas, camber, BoP. Testar no jogo.
 
 ## 5. Implicações para o engenheiro
 - **F1:** depois da Q, só sugerir asa dianteira, pressões, troca de pneus, combustível, travões (manutenção) e arrefecimento (só com mudança climática / Rain Hazard). Fim de semana Sprint: setup livre entre a Sprint e a Q.

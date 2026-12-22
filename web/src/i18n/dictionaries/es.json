@@ -258,6 +258,7 @@
         "alteracoes": "Cambios sugeridos",
         "semAlteracoes": "El ingeniero no sugiere cambios para esta sesión.",
         "semValores": "Todavía no hay valores conocidos en el juego para los parámetros que se pueden cambiar ahora, así que el ingeniero no sugiere nada. Los valores salen de los reglajes que envían los pilotos y van apareciendo con el tiempo.",
+        "semSetupNoJogo": "Le Mans Ultimate no envía el reglaje del coche, así que el ingeniero no sugiere cambios en este juego. Solo te muestra las reglas del momento.",
         "rejeitadas": "{n} sugerencias de la IA se han quedado fuera porque las reglas no las permiten o el valor no existe en el juego.",
         "rejeitada1": "1 sugerencia de la IA se ha quedado fuera porque las reglas no la permiten o el valor no existe en el juego.",
         "pedidaEm": "Sugerencia pedida el {d}.",
@@ -281,6 +282,7 @@
         "codigos": {
           "parc_ferme": "Parc fermé: después de la clasificación solo se pueden cambiar algunos parámetros.",
           "parc_ferme_a_seguir": "Después viene el parc fermé: elige ya un reglaje que sirva para la clasificación y para la carrera.",
+          "parc_ferme_temporario": "Parc fermé (WEC): después de la clasificación no se toca el reglaje hasta que Race Control levante el parc fermé; antes de la carrera vuelve a ser libre.",
           "jogo_por_confirmar": "Las reglas del juego aún no están confirmadas en una fuente oficial.",
           "regra_por_confirmar": "Hay reglas del reglamento aún por confirmar en una fuente oficial.",
           "excecao_por_confirmar": "Hay una excepción a las reglas aún por confirmar en una fuente oficial.",

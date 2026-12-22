@@ -1,0 +1,136 @@
+# Regulamento real do FIA WEC 2026 (Regulamento Desportivo v1.2, WMSC; publicado a 16/10/2025,
+# aplicável desde 01/01/2026) e decisões do Comité WEC. Só factos resumidos por nós + link
+# (nunca copiar o PDF). Resumo e fontes em docs/pesquisa/regulamentos.md §2. Validado e
+# convertido por scripts/regras.py.
+#
+# Classes do WEC 2026: Hypercar e LMGT3. O LMP2 não está no regulamento do campeonato (corre
+# só nas 24 Horas de Le Mans, com o regulamento particular dessa prova): fica por confirmar.
+categoria: wec
+ano: 2026
+nome: "FIA World Endurance Championship — Regulamento Desportivo 2026"
+versao: "v1.2 (WMSC)"
+data: "2025-10-16"
+fonte: "https://www.fia.com/system/files/documents/2026_fia_world_endurance_championship_sporting_regulations_mu_v1.2wmsc.pdf"
+confirmado: true
+
+parc_ferme:
+  # Art. 10.2.3: no fim de cada sessão de qualificação, os carros não apurados para a
+  # Hyperpole ficam em parc fermé; no fim da Hyperpole, os apurados também. O fim do parc
+  # fermé é anunciado pelo Race Control (não dura até à partida; depois o setup é livre).
+  # Durante a qualificação os carros em pista não podem entrar na garagem (anula os tempos
+  # anteriores): o regulamento não diz que trabalho se pode fazer na zona de trabalho, por isso
+  # tratamos a qualificação como fechada (a opção mais restritiva).
+  # A app junta qualificação e Hyperpole no tipo `qualificacao` e não sabe quando o Race
+  # Control levanta o parc fermé: a sessão analisada sendo uma qualificação, o setup fica
+  # fechado (se o pedido for para a corrida também: o servidor não sabe se já foi levantado).
+  artigo: "10.2.3"
+  confirmado: true
+  sessoes: [qualificacao]
+  # Sem aviso "o setup vai fechar até à partida": no WEC o parc fermé é temporário.
+  avisar_antes_de: []
+  # Temporário: o site mostra o aviso próprio (código `parc_ferme_temporario`), não o da F1.
+  temporario: true
+  texto: "Parc fermé (WEC): no fim da qualificação (carros não apurados para a Hyperpole) e no fim da Hyperpole o carro fica em parc fermé até o Race Control o levantar. Até lá não se mexe no setup; depois, antes da corrida, volta a ser livre."
+  # Em parc fermé nenhum parâmetro de setup se pode mudar (só verificar pressões e
+  # temperaturas dos pneus, que não é mudar).
+  permitido: []
+  ajustavel_pelo_piloto: []
+  outros_permitidos:
+    - texto: "Levantar o carro e usar skates para o arrumar na garagem."
+      artigo: "10.2.3"
+    - texto: "Verificar a pressão e a temperatura dos pneus e retirar a USB do data logger."
+      artigo: "10.2.3"
+    - texto: "Ligar uma alimentação externa para o arrefecimento interno, ou pôr arrefecimento externo à volta do carro (um mecânico)."
+      artigo: "10.2.3"
+    - texto: "Qualquer operação de segurança dos sistemas híbridos."
+      artigo: "10.2.3"
+
+# Pneus de piso seco por carro (Art. 6.5.4, tabela corrigida pela decisão D10 de 28/04/2026).
+# São PNEUS, não jogos. Treinos livres: contam desde o início dos treinos; qualificação +
+# corrida: desde o início da qualificação; Hyperpole: só para a Hyperpole.
+pneus:
+  artigo: "6.5.4"
+  fonte: "https://www.fia.com/sites/default/files/wec_2026_d10_all_sporting_clarifications_28042026.pdf"
+  data: "2026-04-28"
+  confirmado: true
+  classes:
+    - classe: hypercar
+      treinos_livres: 12
+      hyperpole: 4
+      qualificacao_e_corrida:
+        - { horas: 6, pneus: 18 }
+        - { horas: 8, pneus: 26 }
+        # 10 horas ou 1812 km.
+        - { horas: 10, pneus: 32 }
+      confirmado: true
+    - classe: lmgt3
+      treinos_livres: 16
+      hyperpole: 4
+      qualificacao_e_corrida:
+        - { horas: 6, pneus: 24 }
+        - { horas: 8, pneus: 32 }
+        - { horas: 10, pneus: 40 }
+      confirmado: true
+  por_confirmar:
+    - classe: lmp2
+      texto: "O LMP2 não está no regulamento do WEC 2026 (só nas 24 Horas de Le Mans, com regulamento próprio): sem números."
+    - classe: hypercar
+      texto: "24 Horas de Le Mans: fora da tabela do Art. 6.5.4 (regulamento particular da prova): sem números."
+    - classe: lmgt3
+      texto: "24 Horas de Le Mans: fora da tabela do Art. 6.5.4 (regulamento particular da prova): sem números."
+  regras:
+    - texto: "Os pneus da Hyperpole só se podem usar na Hyperpole."
+      artigo: "6.5.4"
+      confirmado: true
+    - texto: "Pneus de chuva sem limite, mas só em treinos e corrida com a pista declarada molhada pelo Diretor de Corrida."
+      artigo: "6.5.4"
+      confirmado: true
+    - texto: "Na(s) volta(s) de reconhecimento os pneus usados (secos, da Hyperpole ou de chuva) não contam."
+      artigo: "6.5.4 (D10)"
+      confirmado: true
+    - texto: "Todo o pneu seco que entra pela primeira vez na alocação tem de ser novo."
+      artigo: "6.5.4 (D10)"
+      confirmado: true
+    - texto: "Proibido aquecer os pneus (mantas ou outros meios) para ganhar desempenho."
+      artigo: "6.5.6"
+      confirmado: true
+
+# Pressões e camber (Art. 6.5.7): valores de referência por prova, numa decisão do Comité.
+pressao_camber:
+  artigo: "6.5.7"
+  confirmado: true
+  regras:
+    - texto: "A pressão mínima conta com o pneu quente e estabilizado: a média de uma volta inteira, com variação de volta para volta até 1 %, em bandeira verde. Não é a pressão a frio do setup."
+      artigo: "6.5.7"
+      confirmado: true
+    - texto: "Pressões vigiadas por sensores (TPMS) e manómetro; TPMS acima do manómetro em mais de 0,03 bar vai aos comissários."
+      artigo: "6.5.7"
+      confirmado: true
+    - texto: "O camber verifica-se à saída do parc fermé, sem piloto e com as pressões no mínimo do fabricante; tolerância de 0,1°."
+      artigo: "6.5.7"
+      confirmado: true
+  provas:
+    - prova: le_mans
+      classe: hypercar
+      documento: "https://api.fia.com/sites/default/files/wec_2026_d15_all_tyre_pressure_and_camber_lemans_amended_10062026.pdf"
+      data: "2026-06-10"
+      # Slick: mínimo de pressão estabilizada (quente), frente e trás.
+      slick_min_bar: 2.1
+      # Chuva: mínimo a frio, medido pelo TPMS sempre que o carro está em pista.
+      chuva_min_bar_frio: 1.2
+      # Camber estático: entre min (o mais negativo permitido) e max.
+      camber_frente_graus: { min: -2.7, max: -1.0 }
+      camber_tras_graus: { min: -2.0, max: -1.0 }
+      confirmado: true
+    - prova: le_mans
+      classe: lmgt3
+      documento: "https://api.fia.com/sites/default/files/wec_2026_d15_all_tyre_pressure_and_camber_lemans_amended_10062026.pdf"
+      data: "2026-06-10"
+      nota: "Os valores estão numa imagem do D15: por ler (sem números até lá)."
+      confirmado: false
+    - prova: le_mans
+      classe: lmp2
+      documento: "https://api.fia.com/sites/default/files/wec_2026_d15_all_tyre_pressure_and_camber_lemans_amended_10062026.pdf"
+      data: "2026-06-10"
+      nota: "Os valores estão numa imagem do D15: por ler (sem números até lá)."
+      confirmado: false

@@ -49,6 +49,8 @@ export interface Jogo {
   parametros: Parametro[];
   parc_ferme: { editavel: string[]; confirmado: boolean; campo_udp?: string; infracao_udp?: number };
   setup_fixo?: { texto: string; fonte: string; confirmado: boolean };
+  /** O que o jogo faz diferente do regulamento real (confirmado só com fonte oficial). */
+  diferencas?: { texto: string; confirmado: boolean; fonte?: string }[];
 }
 export interface ItemParametro {
   parametro: string;
@@ -62,6 +64,36 @@ export interface Excecao {
   parametros: string[];
   confirmado: boolean;
   artigo?: string;
+}
+export type Classe = "hypercar" | "lmp2" | "lmgt3";
+export interface RegraTexto {
+  texto: string;
+  confirmado: boolean;
+  artigo?: string;
+}
+/** Pneus de piso seco por carro e classe (ex.: WEC Art. 6.5.4). São pneus, não jogos. */
+export interface PneusClasse {
+  classe: Classe;
+  treinos_livres: number;
+  hyperpole: number;
+  /** Qualificação + corrida, pela duração da corrida (horas). */
+  qualificacao_e_corrida: { horas: number; pneus: number }[];
+  confirmado: boolean;
+}
+export interface PressaoCamberProva {
+  prova: string;
+  classe: Classe;
+  documento: string;
+  data: string;
+  /** Mínimo de pressão estabilizada (pneu quente), slick, frente e trás. */
+  slick_min_bar?: number;
+  /** Mínimo de pressão a frio, pneu de chuva. */
+  chuva_min_bar_frio?: number;
+  /** Camber estático: `min` é o mais negativo permitido. */
+  camber_frente_graus?: { min: number; max: number };
+  camber_tras_graus?: { min: number; max: number };
+  nota?: string;
+  confirmado: boolean;
 }
 export interface Categoria {
   categoria: string;
@@ -81,7 +113,21 @@ export interface Categoria {
     outros_permitidos?: { texto: string; artigo?: string; confirmado?: boolean }[];
     excecoes?: Excecao[];
     consequencia?: { texto: string; confirmado: boolean; artigo?: string };
+    /** O texto do aviso de parc fermé desta categoria (sem ele: o da F1). */
+    texto?: string;
+    /** Termina antes da corrida (WEC: quando o Race Control o levanta): aviso `parc_ferme_temporario`. */
+    temporario?: boolean;
   };
+  pneus?: {
+    artigo: string;
+    fonte: string;
+    data: string;
+    confirmado: boolean;
+    classes: PneusClasse[];
+    por_confirmar?: { classe: Classe; texto: string }[];
+    regras?: RegraTexto[];
+  };
+  pressao_camber?: { artigo: string; confirmado: boolean; provas: PressaoCamberProva[]; regras?: RegraTexto[] };
   velocidade_boxes_kmh?: { valor: number; confirmado: boolean; artigo?: string };
   limites_pista?: { texto: string; confirmado: boolean; artigo?: string };
 }
@@ -140,6 +186,7 @@ export interface Contexto {
 
 export type CodigoAviso =
   | "parc_ferme"
+  | "parc_ferme_temporario"
   | "parc_ferme_a_seguir"
   | "jogo_por_confirmar"
   | "regra_por_confirmar"
@@ -274,8 +321,9 @@ export function momento(ctx: Contexto, dados: DadosRegras = REGRAS): Momento | E
     : [...daCategoria].filter((id) => doJogo.has(id));
 
   avisos.unshift({
-    codigo: "parc_ferme",
-    texto: "Parc fermé: o setup está fechado desde a saída das boxes na qualificação até à partida. Só se pode mexer no que o regulamento deixa.",
+    codigo: pf.temporario ? "parc_ferme_temporario" : "parc_ferme",
+    texto: pf.texto ??
+      "Parc fermé: o setup está fechado desde a saída das boxes na qualificação até à partida. Só se pode mexer no que o regulamento deixa.",
     parametros: ordem(livres, jogo),
     artigo: pf.artigo,
     confirmado: pf.confirmado,
@@ -526,7 +574,45 @@ export function validarAlteracoes(
 }
 
 // ---------------------------------------------------------------------------------------
-// 3. Regras da pista (limites de pista, boxes, regresso à pista…)
+// 3. Pneus por classe (alocação, pressões e camber mínimos por prova)
+
+export interface PneusDaClasse {
+  /** A alocação de pneus secos da classe, ou null se não está confirmada. */
+  alocacao: PneusClasse | null;
+  /** Porque não há números (ex.: LMP2 fora do regulamento do campeonato). */
+  por_confirmar: string[];
+  /** Mínimos de pressão e camber por prova (só os confirmados têm números). */
+  provas: PressaoCamberProva[];
+  regras: RegraTexto[];
+  fontes: string[];
+}
+
+/** O que o regulamento diz dos pneus de uma classe, ou null sem regras de pneus para ela. */
+export function pneusDaClasse(categoria: string, ano: number, classe: string, dados: DadosRegras = REGRAS): PneusDaClasse | null {
+  const cat = regras(dados).categoria(categoria, ano);
+  if (!cat || (!cat.pneus && !cat.pressao_camber)) return null;
+  const alocacao = cat.pneus?.classes.find((c) => c.classe === classe && c.confirmado) ?? null;
+  const por_confirmar = (cat.pneus?.por_confirmar ?? []).filter((x) => x.classe === classe).map((x) => x.texto);
+  const provas = (cat.pressao_camber?.provas ?? []).filter((x) => x.classe === classe);
+  if (!alocacao && por_confirmar.length === 0 && provas.length === 0) return null;
+  // As regras gerais de pneus só valem para uma classe que o regulamento cobre (com alocação
+  // confirmada): uma classe fora dele (LMP2 no WEC) não recebe regras como se fossem dela.
+  const coberta = alocacao !== null;
+  const fontes = new Set<string>();
+  if (cat.pneus && (coberta || por_confirmar.length)) fontes.add(cat.pneus.fonte);
+  for (const p of provas) fontes.add(p.documento);
+  if (cat.pressao_camber && provas.length) fontes.add(cat.fonte);
+  return {
+    alocacao,
+    por_confirmar,
+    provas,
+    regras: coberta ? [...(cat.pneus?.regras ?? []), ...(cat.pressao_camber?.regras ?? [])] : [],
+    fontes: [...fontes],
+  };
+}
+
+// ---------------------------------------------------------------------------------------
+// 4. Regras da pista (limites de pista, boxes, regresso à pista…)
 
 export interface RegrasPista extends Pista {
   /** Velocidade nas boxes: a da pista, ou a da categoria por defeito. */

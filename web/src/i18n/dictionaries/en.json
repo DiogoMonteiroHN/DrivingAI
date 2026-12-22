@@ -258,6 +258,7 @@
         "alteracoes": "Suggested changes",
         "semAlteracoes": "Your engineer doesn't suggest any changes for this session.",
         "semValores": "There are no known in-game values yet for the parameters you can change now, so your engineer can't suggest anything. The values come from the setups drivers send and will build up over time.",
+        "semSetupNoJogo": "Le Mans Ultimate doesn't send the car's setup, so your engineer doesn't suggest changes in this game. It only shows you the rules for right now.",
         "rejeitadas": "{n} AI suggestions were left out because the rules don't allow them or the value doesn't exist in the game.",
         "rejeitada1": "1 AI suggestion was left out because the rules don't allow it or the value doesn't exist in the game.",
         "pedidaEm": "Suggestion requested on {d}.",
@@ -281,6 +282,7 @@
         "codigos": {
           "parc_ferme": "Parc fermé: after qualifying only some parameters can be changed.",
           "parc_ferme_a_seguir": "Parc fermé comes next: pick a setup now that works for both qualifying and the race.",
+          "parc_ferme_temporario": "Parc fermé (WEC): after qualifying the setup can't be touched until Race Control lifts parc fermé; before the race it's free again.",
           "jogo_por_confirmar": "The game's rules haven't been confirmed by an official source yet.",
           "regra_por_confirmar": "Some regulations still need to be confirmed by an official source.",
           "excecao_por_confirmar": "An exception to the rules still needs to be confirmed by an official source.",

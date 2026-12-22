@@ -5,7 +5,8 @@ As regras vivem aqui como **dados**, nunca no código. Vale sempre a mais restri
 
 ```
 rules/
-  <categoria>/<ano>.yaml          regulamento real (ex.: f1/2026.yaml — parc fermé, boxes)
+  <categoria>/<ano>.yaml          regulamento real (ex.: f1/2026.yaml — parc fermé, boxes;
+                                  wec/2026.yaml — parc fermé, pneus por classe, pressão/camber)
   <categoria>/<ano>/<pista>.yaml  cada fim de semana (limites de pista por curva, boxes…)
   games/<jogo>.yaml               o jogo (parâmetros do setup, o que deixa mudar em parc fermé)
 ```
@@ -29,6 +30,22 @@ rules/
   rejeita a alteração (`sem_limites`, falha fechada): nunca se sugere um valor que pode não existir.
 - Pistas: ligadas ao jogo pelo id oficial (`jogos.f1-25.track_id` = `m_trackId` da EA). Os
   nomes seguem a tabela oficial (PLANO §4.36).
+
+## WEC 2026 e Le Mans Ultimate (passo 5.3)
+- `wec/2026.yaml`: parc fermé do Art. 10.2.3 (só na qualificação/Hyperpole, até o Race Control o
+  levantar; nenhum parâmetro de setup aberto; `temporario: true` → aviso `parc_ferme_temporario`), `pneus` (Art. 6.5.4 com a tabela do D10, por
+  classe: `hypercar`, `lmgt3`; o `lmp2` não está no regulamento do campeonato → `por_confirmar`)
+  e `pressao_camber` (Art. 6.5.7 e uma entrada por prova e classe; só Le Mans Hypercar tem
+  números — LMGT3/LMP2 estão numa imagem do D15). Uma entrada por confirmar nunca leva números.
+- O mínimo de pressão slick é a quente (estabilizada): não valida o setup a frio. Os dados de
+  pneus servem os avisos/IA (`pneusDaClasse`), não o `validarAlteracoes`.
+- `games/lmu.yaml`: sem parâmetros (o `LMU_Data` não publica o setup) e `diferencas` (o que o
+  jogo faz diferente, com fonte quando confirmado). O servidor do engenheiro liga `lmu → wec`:
+  dá as regras do momento sem chamar a IA. Noutro ano sem `wec/<ano>.yaml`: falha fechada.
+- A sessão não diz a classe do carro: `pneusDaClasse` ainda não tem quem a chame. Uma classe fora
+  do regulamento (LMP2) não recebe as regras gerais de pneus como se fossem dela.
+- Guarda (teste): enquanto os mínimos de pressão/camber não entram em `validarAlteracoes`, o LMU
+  não pode ter parâmetros de pressão nem de geometria.
 
 ## Pistas (F1 2026)
 - Um ficheiro por GP de 2026 que exista no F1 25 (22), com a fonte: as **Race Director's
