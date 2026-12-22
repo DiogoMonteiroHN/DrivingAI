@@ -53,6 +53,8 @@ export async function pedirSetupIa(anterior: EstadoSetupIa, dados: FormData): Pr
   if (r.status === 429) return falha("limite");
   if (r.status === 422) return falha("semRegras");
   if (r.status === 503 && corpo.erro === "ia por configurar") return falha("configurar");
+  // Função por publicar: o 404 é do Supabase, não da nossa função (essa responde ok: false).
+  if (r.status === 404 && corpo.ok !== false) return falha("configurar");
   if (!r.ok || corpo.ok !== true) return falha("falhou");
   const resultado = lerResultado(corpo.resultado);
   return resultado ? { resultado } : falha("falhou");

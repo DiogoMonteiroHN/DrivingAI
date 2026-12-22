@@ -77,7 +77,7 @@
           "itens": [
             "Todo lo que tiene Gratis",
             "Debrief con el ingeniero (IA) después de la sesión",
-            "Setup sugerido por IA, dentro del reglamento",
+            "Setup sugerido por IA, dentro del reglamento (próximamente)",
             "Voz natural, hasta 10 000 caracteres al día",
             "40 GB para clips"
           ]
@@ -356,7 +356,7 @@
         },
         "erros": {
           "para": "Elige para qué sesión es el reglaje: con parc fermé cambian los cambios permitidos.",
-          "plano": "Las sugerencias de reglaje del ingeniero son de los planes Pro y Equipo.",
+          "plano": "Las sugerencias de reglaje del ingeniero aún están en preparación. Formarán parte de los planes Pro y Equipo.",
           "limite": "Límite de peticiones alcanzado por ahora. Inténtalo más tarde.",
           "configurar": "Las sugerencias de reglaje aún no están disponibles. Inténtalo más tarde.",
           "semRegras": "Todavía no hay reglas para este juego o esta temporada, así que el ingeniero no sugiere nada.",
