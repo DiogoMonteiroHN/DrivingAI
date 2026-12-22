@@ -90,3 +90,10 @@ export async function resolverContrato(dados: FormData): Promise<void> {
   if (!error && data === "prazo") redirect(pagina);
   redirect(`${pagina}&erro=${!error && data === "email" ? "email" : "falhou"}`);
 }
+
+/** O mesmo, pedido pela própria página enquanto espera: sem mudar de endereço nem de mensagem.
+ *  A função confirma a sessão e só pergunta pelos pedidos do próprio piloto. */
+export async function perguntarPeloPagamento(id: string): Promise<void> {
+  if (typeof id !== "string" || !/^LM[0-9A-F]{12}$/.test(id)) return;
+  await chamarReferencia({ acao: "verificar", id });
+}

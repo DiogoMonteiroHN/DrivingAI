@@ -94,7 +94,7 @@ export function PagamentosFeitos({ lang, lista, nomes, euros, data, dia, dataHor
     <>
       {aberto && (
         <Cartao titulo={t.pendente} idTitulo="pagamento-pendente">
-          <AtualizarSozinha />
+          <AtualizarSozinha id={aberto.id} />
           <p>{nomes[aberto.plano]} · {periodo(aberto)}</p>
           {aberto.metodo === "multibanco" && aberto.referencia ? (
             <>
