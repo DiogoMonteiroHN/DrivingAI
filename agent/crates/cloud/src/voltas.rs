@@ -822,6 +822,7 @@ fn classificar_storage(r: Result<(u16, String), String>) -> Passo {
                 Passo::Expirada
             } else if code == 404
                 || code == 429
+                || codigo == "404"
                 || codigo == "429"
                 || codigo.starts_with('5')
                 || c.contains("limite_envio")
@@ -1917,6 +1918,7 @@ mod tests {
     #[test]
     fn storage_limite_ou_falha_do_servidor_nao_deita_nada_fora() {
         for (code, corpo) in [
+            (400, r#"{"statusCode":"404","error":"Bucket not found"}"#),
             (400, r#"{"statusCode":"429","error":"x"}"#),
             (400, r#"{"statusCode":"500","error":"Internal"}"#),
             (400, r#"{"statusCode":"400","message":"limite_envio"}"#),

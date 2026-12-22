@@ -157,7 +157,7 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           exe=(pronto/*-setup.exe)
-          [ "${#exe[@]}" = 1 ] && [ -f "${exe[0]}.sig" ]
+          [ "${#exe[@]}" = 1 ] && [ -f "${exe[0]}.sig" ] || { echo "::error::falta o instalador ou a assinatura"; exit 1; }
           printf '%s\n' "$NOTAS" > notas.txt
           extra=()
           if [ "$SEGURANCA" = true ]; then extra+=(--seguranca); fi
