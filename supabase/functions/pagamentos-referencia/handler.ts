@@ -1,8 +1,9 @@
 // Multibanco e MB WAY (ifthenpay/Eupago). Duas entradas:
 // - o servidor do site, com o JWT do piloto: criar um pagamento e "já paguei" (verificar);
 //   com o JWT de um Super Admin (2FA): ativar o aviso do ifthenpay, verificar e simular (teste);
-// - o aviso de pagamento dos fornecedores, sem sessão: só toca à campainha. O plano só muda
-//   depois de o fornecedor responder que aquele pedido foi pago.
+// - o aviso de pagamento dos fornecedores, sem sessão: toca à campainha, e o plano muda depois de
+//   o fornecedor responder que aquele pedido foi pago. O do ifthenpay traz uma chave secreta: com
+//   ela e o RequestId do pedido, vale como confirmação se a consulta ainda não o souber.
 import {
   type Aviso, avisoEupago, avisoIfthenpay, type Chaves, type Emitida, estadoDaConsulta, estadoDosPagamentos, type EstadoConsulta, type Fornecedor, ID_ORDEM, lerCriado, type Metodo, type Modo, type Ordem,
   type Pedido, pedidoConsulta, pedidoCriar, pedidoPagamentos, pedidosAtivarAviso, type Resposta, telemovel,
@@ -195,8 +196,22 @@ export async function aviso(fornecedor: Fornecedor, query: URLSearchParams, corp
   const v = await verificar(a.id, null, deps, a);
   if (v === null) return 404;
   if (v === "pago" || v === "pago_sem_efeito" || v === "recusado" || v === "expirado") return 200;
+  // O aviso do ifthenpay com a chave secreta certa e o RequestId deste pedido chega para
+  // confirmar: só avisam quando está pago, e a lista deles pode atrasar-se. O que protege é a
+  // chave (só no Vault e no ifthenpay); o RequestId liga o aviso ao pedido, não é segredo.
+  // Se a consulta disse que foi recusado ou expirou, já saiu em cima.
+  if (fornecedor === "ifthenpay" && a.pedido_id && await confirmarPeloAviso(a.id, a.pedido_id, deps)) return 200;
   // Ainda não aparece pago do lado deles (ou sem resposta): 503 para voltarem a avisar.
   return 503;
+}
+
+const POR_PAGAR = new Set(["pendente", "substituido", "expirado"]);
+async function confirmarPeloAviso(id: string, pedidoId: string, deps: Deps): Promise<boolean> {
+  const o = await deps.aVerificar(id, null);
+  if (!o || o.fornecedor !== "ifthenpay" || o.modo !== "real" || !POR_PAGAR.has(o.estado) || !o.pedido_id || !iguais(o.pedido_id, pedidoId)) return false;
+  console.warn(`pagamentos-referencia: ${id}: confirmado pelo aviso; a consulta ainda não o dá como pago`);
+  const c = await deps.confirmar(id);
+  return c === "pago" || c === "repetido" || c === "pago_sem_efeito";
 }
 
 /** Reembolso feito no Eupago: confirma-se com eles e fica uma anomalia (o plano não muda sozinho). */

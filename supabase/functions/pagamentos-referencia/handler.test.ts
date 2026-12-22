@@ -199,3 +199,32 @@ test("ifthenpay Multibanco: basta uma das duas perguntas dizer que foi pago", as
   assert.deepEqual(await correr("falha", pag()), ["erro_consulta", []]);
   assert.deepEqual(await correr("falha", "falha"), ["erro_consulta", []]);
 });
+
+test("aviso do ifthenpay: com a chave e o RequestId do pedido, confirma mesmo com a consulta atrasada", async () => {
+  const mb: AVerificar = { ...EMITIDA, fornecedor: "ifthenpay", pedido_id: "req1" };
+  const porPagar = async (p: Pedido) => (p.url.endsWith("/v2/payments/read")
+    ? { status: 200, json: { message: "OK", status: 200, payments: [] } }
+    : { status: 200, json: [{ requestId: "req1", orderId: ID, reference: "123456789", amount: "14.99", status: "NOT_PAID" }] });
+  const tocar = async (q: Record<string, string>, x: Partial<AVerificar> = {}, d: Partial<Deps> = {}) => {
+    const f = falso({ aVerificar: async () => ({ ...mb, ...x }), pedir: porPagar, ...d });
+    return [await aviso("ifthenpay", Q({ orderId: ID, ...q }), null, f.deps), f.log.includes("confirmar")];
+  };
+  const certo = { key: "segredo-do-aviso", requestId: "req1" };
+  assert.deepEqual(await tocar(certo), [200, true]);
+  assert.deepEqual(await tocar(certo, {}, { pedir: async () => { throw new Error("timeout"); } }), [200, true]);
+  // Verificado há menos de 10 s (o piloto carregou em "Já paguei"): o aviso não se perde.
+  assert.deepEqual(await tocar(certo, { verificar: false, espera: true }), [200, true]);
+  assert.deepEqual(await tocar({ ...certo, key: "errada" }), [403, false]);
+  assert.deepEqual(await tocar({ ...certo, requestId: "outro" }), [503, false]);
+  assert.deepEqual(await tocar({ key: certo.key }), [503, false]);
+  assert.deepEqual(await tocar(certo, { pedido_id: null }), [503, false]);
+  assert.deepEqual(await tocar(certo, { modo: "teste" }), [503, false]);
+  assert.deepEqual(await tocar(certo, { verificar: false, estado: "erro" }), [503, false]);
+  assert.deepEqual(await tocar(certo, { verificar: false, estado: "pago" }), [200, false]);
+  // MB WAY que o ifthenpay diz recusado: não se confirma.
+  assert.deepEqual(await tocar(certo, { metodo: "mbway" }, { pedir: async () => ({ status: 200, json: { RequestId: "req1", Status: "020" } }) }), [200, false]);
+  // O aviso do Eupago não traz segredo: continua a ser só campainha.
+  const e = falso({ pedir: async () => info("pendente") });
+  assert.equal(await aviso("eupago", Q({ identificador: ID, referencia: "123456789" }), null, e.deps), 503);
+  assert.ok(!e.log.includes("confirmar"));
+});

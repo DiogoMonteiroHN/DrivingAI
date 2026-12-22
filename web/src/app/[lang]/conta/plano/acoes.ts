@@ -57,7 +57,7 @@ export async function verificarReferencia(dados: FormData): Promise<void> {
   const r = await chamarReferencia({ acao: "verificar", id: String(dados.get("id") ?? "") });
   if (r.status !== 200) redirect(`${aqui}?erro=${erroPagamento(r)}`);
   const e = r.corpo?.estado;
-  redirect(`${aqui}?referencia=${e === "pago" ? "pago" : e === "pago_sem_efeito" ? "sem_efeito" : e === "expirado" || e === "recusado" || e === "incerto" ? e : "pendente"}`);
+  redirect(`${aqui}?referencia=${e === "pago" ? "pago" : e === "pago_sem_efeito" ? "sem_efeito" : e === "expirado" || e === "recusado" || e === "incerto" ? e : "pendente"}&ref=${encodeURIComponent(String(dados.get("id") ?? ""))}`);
 }
 
 /** NIF e nome para a fatura dos pagamentos por Multibanco/MB WAY (a base de dados valida). */
