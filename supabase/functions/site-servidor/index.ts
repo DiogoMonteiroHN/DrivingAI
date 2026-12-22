@@ -74,6 +74,11 @@ Deno.serve(async (req) => {
         const { error } = await admin.rpc("limite_link_enviado", { p_email_hash: email });
         if (error) throw new ErroBd(error.code);
       },
+      async registar2fa(user, desafio) {
+        const { data, error } = await admin.rpc("registar_2fa", { p_user: user, p_desafio: desafio });
+        if (error) throw new ErroBd(error.code);
+        return data === true;
+      },
       async marcar2fa(user, session, desafio) {
         const { data, error } = await admin.rpc("marcar_2fa", { p_user: user, p_session: session, p_desafio: desafio });
         if (error) throw new ErroBd(error.code);

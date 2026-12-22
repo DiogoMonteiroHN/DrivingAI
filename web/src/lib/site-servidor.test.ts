@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { configDebriefServidor, configSiteServidor, limiteLinkServidor, linkEnviadoServidor, marcar2faServidor, sessaoDoToken } from "./site-servidor.ts";
+import { configDebriefServidor, configSiteServidor, limiteLinkServidor, linkEnviadoServidor, marcar2faServidor, registar2faServidor, sessaoDoToken } from "./site-servidor.ts";
 
 const SEGREDO = "x".repeat(43);
 const ENV = { SUPABASE_URL: "https://abc.supabase.co/", SUPABASE_ANON_KEY: "anon", SITE_SERVIDOR_TOKEN: SEGREDO };
@@ -59,6 +59,11 @@ test("marcar-2fa: só true quando a função diz que marcou", async () => {
   assert.equal(await marcar2faServidor(d, ENV, falso(200, { ok: true, marcada: true }).f), true);
   assert.equal(await marcar2faServidor(d, ENV, falso(200, { ok: true, marcada: false }).f), false);
   assert.equal(await marcar2faServidor(d, ENV, falso(502, { ok: false }).f), false);
+});
+
+test("registar-2fa: só true quando a função diz que registou", async () => {
+  assert.equal(await registar2faServidor({ user: "u", desafio: "d" }, ENV, falso(200, { ok: true, registado: true }).f), true);
+  assert.equal(await registar2faServidor({ user: "u", desafio: "d" }, ENV, falso(400, { ok: false }).f), false);
 });
 
 test("id da sessão lido do token; lixo dá null", () => {

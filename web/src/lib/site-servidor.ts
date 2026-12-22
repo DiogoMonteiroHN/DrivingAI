@@ -93,6 +93,16 @@ export function sessaoDoToken(token: string): string | null {
   }
 }
 
+/** registar_2fa pela função: este desafio foi criado pelo site (antes de verificar o código). */
+export async function registar2faServidor(
+  d: { user: string; desafio: string },
+  env: Ambiente = process.env,
+  f: Fetch = fetch,
+): Promise<boolean> {
+  const c = await pedir("registar-2fa", d, env, f);
+  return c?.registado === true;
+}
+
 /** marcar_2fa pela função: o segundo passo desta sessão foi feito pelo site. */
 export async function marcar2faServidor(
   d: { user: string; session: string; desafio: string },

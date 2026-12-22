@@ -1,13 +1,14 @@
 import "server-only";
 import type { supabaseServidor } from "./supabase";
-import { marcar2faServidor, sessaoDoToken } from "./site-servidor";
+import { marcar2faServidor, registar2faServidor, sessaoDoToken } from "./site-servidor";
 
 export type Resultado2fa = "ok" | "codigo" | "limite" | "sessao" | "erro";
 
 /** Verifica o código da app de autenticação e marca a sessão como feita PELO SITE. Sem essa marca
  *  (que só o servidor do site põe) a base de dados não dá acesso de Super Admin, mesmo com aal2:
  *  assim as tentativas feitas diretamente na API do Auth, fora do limite de 10 por hora, não
- *  servem (migração 20261220049000). */
+ *  servem (migração 20261220049000). O desafio regista-se ANTES de verificar: um desafio por
+ *  registar conta como feito por fora e fecha o segundo passo do Super Admin durante 15 minutos. */
 export async function verificarCodigo2fa(
   supabase: NonNullable<Awaited<ReturnType<typeof supabaseServidor>>>,
   piloto: string,
@@ -18,6 +19,10 @@ export async function verificarCodigo2fa(
   if (e1) return "erro";
   if (pode !== true) return "limite";
   const { data: desafio, error: e2 } = await supabase.auth.mfa.challenge({ factorId: fator });
+  if (desafio) {
+    const d = { user: piloto, desafio: desafio.id };
+    if (!(await registar2faServidor(d)) && !(await registar2faServidor(d))) return "erro";
+  }
   const { data: feito, error: e3 } = desafio
     ? await supabase.auth.mfa.verify({ factorId: fator, challengeId: desafio.id, code: codigo })
     : { data: null, error: e2 };

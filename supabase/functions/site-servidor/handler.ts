@@ -5,6 +5,7 @@
 //   que também exige o código do servidor do debrief, DEBRIEF_SERVIDOR_TOKEN);
 // - "limite-link": os contadores do envio do link de entrada (limite_link);
 // - "link-enviado": o Auth aceitou o envio, conta para o e-mail (limite_link_enviado);
+// - "registar-2fa": o site criou este desafio do segundo passo (registar_2fa);
 // - "marcar-2fa": o site verificou o segundo passo desta sessão (marcar_2fa).
 //
 // O site prova que é o servidor com o segredo partilhado SITE_SERVIDOR_TOKEN (na Vercel e
@@ -21,6 +22,8 @@ export interface Deps {
   limiteLink(ipHash: string, parHash: string, emailHash: string): Promise<boolean>;
   /** limite_link_enviado(...): o Auth aceitou o pedido; conta para o e-mail. */
   linkEnviado(emailHash: string): Promise<void>;
+  /** registar_2fa(...): true = o desafio ficou registado como do site. */
+  registar2fa(user: string, desafio: string): Promise<boolean>;
   /** marcar_2fa(...): true = a sessão ficou marcada. */
   marcar2fa(user: string, session: string, desafio: string): Promise<boolean>;
 }
@@ -90,6 +93,13 @@ export async function handle(metodo: string, autorizacao: string | null, corpo: 
     if (typeof c.email_hash !== "string" || !HEX64.test(c.email_hash)) return { status: 400, body: { ok: false, erro: "pedido inválido" } };
     await d.linkEnviado(c.email_hash);
     return { status: 200, body: { ok: true } };
+  }
+  if (c.acao === "registar-2fa") {
+    const { user, desafio } = c;
+    if (![user, desafio].every((x) => typeof x === "string" && UUID.test(x))) {
+      return { status: 400, body: { ok: false, erro: "pedido inválido" } };
+    }
+    return { status: 200, body: { ok: true, registado: await d.registar2fa(user as string, desafio as string) } };
   }
   if (c.acao === "marcar-2fa") {
     const { user, session, desafio } = c;
