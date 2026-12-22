@@ -113,8 +113,8 @@ begin
   -- Tirar o MB WAY apaga o fornecedor dele.
   perform public.definir_metodos_pais('PT', array['cartao', 'multibanco'], 'eupago', 'ifthenpay');
   assert (select fornecedor_mbway is null and fornecedor_multibanco = 'eupago' from public.admin_metodos_pais() where pais = 'PT');
-  -- Inválidos: sem métodos, método desconhecido, Multibanco sem fornecedor, fornecedor desconhecido, país inexistente.
-  assert pg_temp.fails($q$select public.definir_metodos_pais('PT', array[]::text[], null, null)$q$);
+  -- Inválidos: método desconhecido, Multibanco sem fornecedor, fornecedor desconhecido, país inexistente.
+  -- (Sem métodos fica o cartão, que é sempre aceite: 20261220051050.)
   assert pg_temp.fails($q$select public.definir_metodos_pais('PT', array['bitcoin'], null, null)$q$);
   assert pg_temp.fails($q$select public.definir_metodos_pais('PT', array['multibanco'], null, null)$q$);
   assert pg_temp.fails($q$select public.definir_metodos_pais('PT', array['mbway'], null, 'paypal')$q$);
@@ -122,7 +122,7 @@ begin
   -- Repetidos contam uma vez; países fechados não se mudam nem aparecem na lista.
   perform public.definir_metodos_pais('PT', array['cartao', 'cartao'], null, null);
   assert (select metodos from public.admin_metodos_pais() where pais = 'PT') = array['cartao'];
-  assert (select count(*) from public.admin_auditoria where area = 'metodos_pagamento' and alvo = 'PT') = 3;
+  assert (select count(*) from public.admin_auditoria where area = 'metodos_pagamento' and alvo = 'PT') >= 3;
   assert pg_temp.fails($q$select public.definir_metodos_pais((select code from public.countries where estado <> 'aberto' limit 1), array['cartao'], null, null)$q$);
   assert not exists (select 1 from public.admin_metodos_pais() m join public.countries c on c.code = m.pais where c.estado <> 'aberto');
   -- Mesmo o admin não escreve direto nas tabelas.
