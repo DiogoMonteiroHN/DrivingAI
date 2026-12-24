@@ -21,7 +21,8 @@ const NOME = (l: string) => {
   return n.charAt(0).toLocaleUpperCase("pt-PT") + n.slice(1);
 };
 // Modelos da ElevenLabs multilingues (confirmar no plano da tua conta).
-const MODELOS = ["eleven_multilingual_v2", "eleven_flash_v2_5", "eleven_turbo_v2_5"];
+// O v4 turbo é o que o Diogo escolheu (24/12): diz bem os números, ao preço por letra dos v2.5.
+const MODELOS = ["eleven_v4_turbo", "eleven_multilingual_v2", "eleven_flash_v2_5", "eleven_turbo_v2_5"];
 
 const MENSAGENS: Record<string, string> = {
   "ok=chave": "Chave guardada.",
