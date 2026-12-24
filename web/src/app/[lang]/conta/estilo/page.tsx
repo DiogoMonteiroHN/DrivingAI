@@ -51,6 +51,8 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
     agora === null ? "—" : antes === null ? `${dec(agora, casas)} ${un}`
       : troca(t.pneusAntes, { v: `${dec(agora, casas)} ${un}`, a: `${dec(antes, casas)} ${un}` });
   const fmtDia = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "medium", timeZone: FUSO[lang] });
+  // De que carro é o perfil (só no F1 25: nos outros jogos junta todos os carros).
+  const carroPerfil = dados?.carro && dados.jogo ? nomeCarro(dados.carro, lang, dados.jogo) : null;
   // Só os compostos com nome (F1 25); um código desconhecido do jogo não diz nada ao piloto.
   const linhasPneus = (dados?.pneus ?? []).filter((p) => compostos[String(p.composto)]);
   return (
@@ -66,6 +68,7 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
           <Cartao titulo={t.perfilTitulo} idTitulo="estilo-perfil">
             {dados.voltasEscolhidas === 0 && <p className="text-texto-2">{t.semVoltas}</p>}
             {dados.voltasEscolhidas > 0 && dados.voltasLidas === 0 && <p role="alert">{t.falhouLeitura}</p>}
+            {carroPerfil && <p className="font-semibold">{carroPerfil}</p>}
             <ul className="flex flex-col">
               {tracos.map((x) => (
                 <li key={x.titulo} className="grid gap-1 border-b border-linha py-3 sm:grid-cols-[14rem_1fr] sm:gap-4">

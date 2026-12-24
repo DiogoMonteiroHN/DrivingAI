@@ -1178,7 +1178,7 @@
     },
     "estilo": {
       "titulo": "O meu estilo",
-      "texto": "Como conduzes, medido nas tuas próprias voltas: a melhor volta com telemetria de cada uma das tuas sessões mais recentes no jogo da última sessão ({n} de no máximo {max}). Só contam curvas com travagem. Muda à medida que conduzes.",
+      "texto": "Como conduzes, medido nas tuas próprias voltas: a melhor volta com telemetria de cada uma das tuas sessões mais recentes no jogo da última sessão e, no F1 25, com o mesmo carro ({n} de no máximo {max}). Só contam curvas com travagem. Muda à medida que conduzes.",
       "erro": "Não foi possível mostrar o teu estilo. Tenta outra vez.",
       "perfilTitulo": "Perfil de estilo",
       "semVoltas": "Ainda não há voltas com telemetria na cloud: liga a app à tua conta e corre.",
@@ -1217,7 +1217,12 @@
         "17": "Médios",
         "18": "Duros",
         "7": "Intermédios",
-        "8": "Chuva"
+        "8": "Chuva",
+        "15": "Chuva",
+        "19": "Supermacios",
+        "20": "Macios",
+        "21": "Médios",
+        "22": "Duros"
       },
       "poucasMedidas": "Ainda há poucas medidas (são precisas pelo menos 5 curvas com travagem medidas).",
       "notaPerfil": "Só com a telemetria do jogo. Limites provisórios, ainda por afinar: travagem agressiva até 0,15 s do início a 80 % do pico e progressiva a partir de 0,4 s; travar a virar a partir de 20 m; curva em V até 40 m perto da velocidade mínima (a menos de 5 km/h) e em U a partir de 80 m; acelerador rápido até 0,4 s e suave a partir de 1 s.",

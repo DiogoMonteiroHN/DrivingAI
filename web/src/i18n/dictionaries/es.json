@@ -1178,7 +1178,7 @@
     },
     "estilo": {
       "titulo": "Mi estilo",
-      "texto": "Cómo conduces, medido en tus propias vueltas: la mejor vuelta con telemetría de cada una de tus sesiones más recientes en el juego de la última sesión ({n} de un máximo de {max}). Solo cuentan curvas con frenada. Cambia a medida que conduces.",
+      "texto": "Cómo conduces, medido en tus propias vueltas: la mejor vuelta con telemetría de cada una de tus sesiones más recientes en el juego de la última sesión y, en F1 25, con el mismo coche ({n} de un máximo de {max}). Solo cuentan curvas con frenada. Cambia a medida que conduces.",
       "erro": "No se ha podido mostrar tu estilo. Inténtalo de nuevo.",
       "perfilTitulo": "Perfil de estilo",
       "semVoltas": "Todavía no hay vueltas con telemetría en la nube: vincula la app a tu cuenta y conduce.",
@@ -1217,7 +1217,12 @@
         "17": "Medios",
         "18": "Duros",
         "7": "Intermedios",
-        "8": "Lluvia"
+        "8": "Lluvia",
+        "15": "Lluvia",
+        "19": "Superblandos",
+        "20": "Blandos",
+        "21": "Medios",
+        "22": "Duros"
       },
       "poucasMedidas": "Todavía hay pocas medidas (hacen falta al menos 5 curvas con frenada medidas).",
       "notaPerfil": "Solo con la telemetría del juego. Límites provisionales, aún por ajustar: frenada agresiva hasta 0,15 s del inicio al 80 % del pico y progresiva desde 0,4 s; frenar girando desde 20 m; curva en V hasta 40 m cerca de la velocidad mínima (a menos de 5 km/h) y en U desde 80 m; acelerador rápido hasta 0,4 s y suave desde 1 s.",

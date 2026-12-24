@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import type { Amostra } from "./volta-ficheiro.ts";
-import { alvos, consistencia, idealDeVoltas, lerParecidos, medirEstilo, perfilEstilo, pneusEstilo, quarto, voltaAlvo } from "./estilo.ts";
+import { alvos, consistencia, idealDeVoltas, lerParecidos, medirEstilo, perfilEstilo, pneusEstilo, quarto, sessoesDoPerfil, voltaAlvo } from "./estilo.ts";
 
 /** 1000 m, uma curva com ápice em 450 m. `meio` = metros à velocidade mínima; `ataque` =
  *  metros até ao travão a fundo; `virar` = metros a travar com o volante virado. */
@@ -197,4 +198,21 @@ test("pilotos parecidos: só agregados completos de 20 ou mais; linhas estranhas
   assert.equal(quarto({ ...l[0], minhaMelhorMs: 90016 }), 4);
   assert.equal(quarto(l[1]), null);
   assert.deepEqual(lerParecidos(null), []);
+});
+
+test("o perfil do F1 25 não junta a F2 com o F1", () => {
+  const s = [{ carro: "f2", n: 1 }, { carro: "f1", n: 2 }, { carro: "f2", n: 3 }];
+  assert.deepEqual(sessoesDoPerfil("f1-25", s).map((x) => x.n), [1, 3], "só o carro da mais recente");
+  assert.deepEqual(sessoesDoPerfil("iracing", s).map((x) => x.n), [1, 2, 3], "os outros jogos como antes");
+  assert.deepEqual(sessoesDoPerfil("f1-25", []), []);
+});
+
+test("os pneus da F2 têm nome nas 4 línguas (senão o consumo medido não aparecia)", () => {
+  for (const l of ["pt", "br", "es", "en"]) {
+    const d = JSON.parse(readFileSync(new URL(`../i18n/dictionaries/${l}.json`, import.meta.url), "utf8"));
+    // Compostos visuais da F2 na especificação da EA: 15 chuva, 19 supermacio, 20 a 22.
+    for (const c of ["7", "8", "15", "16", "17", "18", "19", "20", "21", "22"]) {
+      assert.ok(d.conta.estilo.compostos[c], `${l}: composto ${c}`);
+    }
+  }
 });

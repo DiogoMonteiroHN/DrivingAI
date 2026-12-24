@@ -9,7 +9,7 @@ import { rotuloPista } from "@/lib/pistas";
 import { supabaseServidor } from "@/lib/supabase";
 import { tempoVolta } from "@/lib/tempos";
 import { avaliarSetup, retirarAvaliacao, retirarSetup } from "../acoes";
-import { ficheiroDoSetup } from "@/lib/setup-ficheiro";
+import { descarregavel, ficheiroDoSetup } from "@/lib/setup-ficheiro";
 import { BotaoDescarregar } from "../descarregar";
 import { BotaoCopiar } from "./copiar";
 
@@ -83,8 +83,10 @@ export default async function SetupBiblioteca({ params, searchParams }: PageProp
   }
   const condicoes = d.conta.progresso.condicoes as Record<string, string>;
   const nomes = t.nomesValores as Record<string, string>;
-  // O ficheiro .json (2.8): só com o jogo e o carro (vêm de `setup_publico`).
-  const ficheiro = s.jogo && s.carro
+  // O ficheiro .json (2.8): só com o jogo e o carro (vêm de `setup_publico`), e no F1 25 só o
+  // F1 de 2026: o servidor recusa os ficheiros das outras categorias.
+  const emFicheiro = !s.jogo || !s.carro || descarregavel({ jogo: s.jogo, carro: s.carro, pista: s.pista });
+  const ficheiro = emFicheiro && s.jogo && s.carro
     ? ficheiroDoSetup({ jogo: s.jogo, carro: s.carro, pista: s.pista, condicao: s.condicao, tipo: s.tipo,
         temperatura_pista: s.temperatura_pista, valores: s.valores })
     : null;
@@ -139,12 +141,12 @@ export default async function SetupBiblioteca({ params, searchParams }: PageProp
           </tbody>
         </table>
       </section>
-      <section aria-labelledby="em-ficheiro" className="flex flex-col gap-3 rounded-cartao border border-linha bg-superficie p-5 shadow-cartao">
+      {emFicheiro && <section aria-labelledby="em-ficheiro" className="flex flex-col gap-3 rounded-cartao border border-linha bg-superficie p-5 shadow-cartao">
         <h2 id="em-ficheiro" className="font-titulo text-2xl font-bold">{tf.setupTitulo}</h2>
         <p className="text-texto-2">{tf.avisoJogo}</p>
         {ficheiro && <BotaoDescarregar ficheiro={ficheiro} extra={autor} t={tf} />}
         <Link href={`/${lang}/biblioteca/ficheiro?com=${s.id}`} className="w-fit underline">{tf.compararComFicheiro}</Link>
-      </section>
+      </section>}
       <section id="avaliar" aria-labelledby="usar" className="flex flex-col gap-3 rounded-cartao border border-linha bg-superficie p-5 shadow-cartao">
         <h2 id="usar" className="font-titulo text-2xl font-bold">{t.usar}</h2>
         {q.partilhado === "1" && <p role="status" className="text-verde">{t.partilhado}</p>}

@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { trocosDasMedidas, trocosDetetados } from "./duelo";
 import { lerFicheiro } from "./duelo-dados";
 import {
-  alvos, consistencia, lerParecidos, medirEstilo, perfilEstilo, pneusEstilo, type Alvo, type ConsumoVolta, type Estilo,
+  alvos, consistencia, lerParecidos, medirEstilo, perfilEstilo, pneusEstilo, sessoesDoPerfil, type Alvo, type ConsumoVolta, type Estilo,
   type LinhaParecidos, type LinhaPneus,
   type MedidaEstilo, type SessaoAlvo,
 } from "./estilo";
@@ -18,7 +18,9 @@ type VoltaE = SessaoAlvo["laps"][number] & {
 type Sessao = Omit<SessaoAlvo, "laps"> & { id: string; created_at: string; tipo_sessao?: string; laps: VoltaE[] };
 
 export type DadosEstilo = {
-  estilo: Estilo; voltasEscolhidas: number; voltasLidas: number; jogo: string | null; alvos: Alvo[]; nivel: string | null;
+  estilo: Estilo; voltasEscolhidas: number; voltasLidas: number; jogo: string | null;
+  /** O carro das voltas do perfil (null: nenhuma volta). */
+  carro: string | null; alvos: Alvo[]; nivel: string | null;
   /** Pneus e combustível por pista, carro e composto (null: não foi possível ler o consumo). */
   pneus: LinhaPneus[] | null;
   /** Comparação anónima com pilotos parecidos (null: não foi possível ler). */
@@ -54,15 +56,16 @@ export async function carregarEstilo(supabase: SupabaseClient, userId: string): 
   // Sem licença lida: null (o alvo usa a parte do primeiro nível, mas a página não diz um nível).
   const nivel = lic.error ? null : ((lic.data?.nivel as string | undefined) ?? null);
   // A melhor volta com telemetria de cada uma das sessões mais recentes.
-  // Só o jogo da sessão mais recente: o volante e as curvas não se comparam entre jogos.
+  // Só o jogo da sessão mais recente (o volante e as curvas não se comparam entre jogos) e, no
+  // F1 25, só a mesma categoria (F1, F2…).
   const jogo = sessoes[0]?.jogo ?? null;
-  const escolhidas = sessoes
+  const comVolta = sessoes
     .filter((s) => s.jogo === jogo)
-    .map((s) => s.laps
+    .map((s) => ({ carro: s.carro, volta: s.laps
       .filter((l) => l.valida && l.tempo_ms && l.tempo_ms > 0 && l.ficheiro_storage)
-      .sort((a, b) => (a.tempo_ms as number) - (b.tempo_ms as number))[0])
-    .filter((l): l is VoltaE => !!l)
-    .slice(0, MAX_VOLTAS_ESTILO);
+      .sort((a, b) => (a.tempo_ms as number) - (b.tempo_ms as number))[0] as VoltaE | undefined }))
+    .filter((s): s is { carro: string; volta: VoltaE } => !!s.volta);
+  const escolhidas = sessoesDoPerfil(jogo, comVolta).map((s) => s.volta).slice(0, MAX_VOLTAS_ESTILO);
   const medidas: MedidaEstilo[] = [];
   let voltasLidas = 0;
   await Promise.all(escolhidas.map(async (l) => {
@@ -96,6 +99,7 @@ export async function carregarEstilo(supabase: SupabaseClient, userId: string): 
     : null;
   return {
     estilo: perfilEstilo(medidas, comVoltas), voltasEscolhidas: escolhidas.length, voltasLidas, jogo,
+    carro: comVolta[0]?.carro ?? null,
     alvos: alvos(sessoes, nivel), nivel, pneus, parecidos,
   };
 }

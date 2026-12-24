@@ -95,6 +95,13 @@ export type Estilo = {
   consistencia: { desvioMs: number | null; voltas: number };
 };
 
+/** As sessões que entram no mesmo perfil (da mais recente para a mais antiga, já só de um jogo).
+ *  No F1 25, só as do carro da mais recente: um F2 e um F1 travam e saem das curvas de maneira
+ *  diferente, e juntos davam um estilo que não é de nenhum. Nos outros jogos ficam todas. */
+export function sessoesDoPerfil<S extends { carro: string }>(jogo: string | null, sessoes: S[]): S[] {
+  return jogo === "f1-25" ? sessoes.filter((s) => s.carro === sessoes[0].carro) : sessoes;
+}
+
 /** Junta as medidas de várias voltas (todas as curvas) num perfil. Com menos de 5 medidas,
  *  um traço fica sem valor (não se tira conclusões de 1 ou 2 curvas). */
 export function perfilEstilo(medidas: MedidaEstilo[], temposVoltasMs: number[]): Estilo {

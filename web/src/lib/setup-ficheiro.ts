@@ -60,6 +60,12 @@ export function importavel(s: { jogo: string; carro: string; pista: string }): b
   return s.jogo === "f1-25" && s.carro === "f1" && /^pista:(0|[1-9][0-9]{0,2})$/.test(s.pista);
 }
 
+/** Se a biblioteca oferece o ficheiro deste setup: no F1 25, só o que o servidor volta a aceitar
+ *  (um ficheiro da F2 não se podia importar nem comparar); nos outros jogos, como sempre. */
+export function descarregavel(s: { jogo: string; carro: string; pista: string }): boolean {
+  return s.jogo !== "f1-25" || importavel(s);
+}
+
 /** Nome do ficheiro: só letras, números e hífenes (ex.: lapsmate-setup-f1-25-pista-9-seco.json). */
 export function nomeDoFicheiro(f: Pick<FicheiroSetup, "jogo" | "pista" | "condicao">, extra?: string): string {
   const limpo = (x: string) =>
