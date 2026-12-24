@@ -208,7 +208,7 @@ export default async function DesafioSemanalPagina({ params, searchParams }: Pag
                 ) : (
                   <>
                     <p className="text-texto-2">{total === 1 ? t.participantesUm : t.participantes.replace("{n}", String(total))}</p>
-                    <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="classificacao">
+                    <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-labelledby="classificacao">
                       <table className="w-full text-left">
                         <caption className="sr-only">{t.classificacao}</caption>
                         <thead>

@@ -108,10 +108,4 @@ impl Ring {
             .filter(|s| s.end_ms > de_ms && s.start_ms < ate_ms)
             .collect()
     }
-
-    /// Esvazia o anel (ex.: os clips foram desligados, ou a sessão acabou).
-    pub fn clear(&mut self) {
-        self.segs.clear();
-        self.bytes = 0;
-    }
 }

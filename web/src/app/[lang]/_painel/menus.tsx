@@ -95,7 +95,7 @@ export function MenuAvisos({ t, itens, porLer }: {
       {itens.length === 0 ? (
         <p className="px-3 py-3 text-sm text-texto-2">{t.semAvisos}</p>
       ) : (
-        <ul className="flex max-h-96 flex-col overflow-y-auto">
+        <ul className="relative flex max-h-96 flex-col overflow-y-auto">
           {itens.map((a) => {
             const conteudo = (
               <>

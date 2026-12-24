@@ -141,7 +141,7 @@ export function PagamentosReferencia({ lang, lista, agora }: { lang: string; lis
     <section id="referencias" aria-labelledby="referencias-titulo" className="flex scroll-mt-8 flex-col gap-3">
       <h2 id="referencias-titulo" className="font-titulo text-2xl font-bold">Últimos pagamentos por Multibanco e MB WAY</h2>
       <Cartao>
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="referencias-titulo">
+        <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-labelledby="referencias-titulo">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-linha-forte">
