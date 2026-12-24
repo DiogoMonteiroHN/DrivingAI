@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import * as zlib from "node:zlib";
 import { lerExtras, lerExtrasDescomprimidos, MAX_EXTRAS_DESCOMPRIMIDO, MAX_FICHEIRO_EXTRAS, saoDaVolta } from "./extras-ficheiro.ts";
@@ -66,6 +67,41 @@ test("o exemplo do contrato, comprimido e não", () => {
   assert.deepEqual(lerExtras(EXEMPLO_ZSTD), ESPERADO);
   // Uma vista a meio de um buffer (como vem da rede) lê-se igual.
   assert.deepEqual(lerExtras(Buffer.concat([Buffer.from([1, 2, 3]), EXEMPLO_ZSTD]).subarray(3)), ESPERADO);
+});
+
+test("um ficheiro escrito pela app lê-se com os valores que ela lá pôs", () => {
+  // Uma volta sintética (ver o LEIA-ME de lá): o `.zst` é o que a app envia, o `.json` diz o que lá
+  // está, nas unidades do ficheiro e com `null` onde não se sabe.
+  const dados = (nome: string) => readFileSync(new URL(`../../../agent/crates/extras/tests/dados/${nome}`, import.meta.url));
+  type Bruta = (number | null)[];
+  const e = JSON.parse(dados("extras-sintetico.json").toString("utf8")) as {
+    volta: number; tempo_ms: number | null; comprimento_m: number; passo_rapido_m: number; passo_lento_m: number;
+    canais: Record<string, Bruta | Bruta[]>;
+    rivais: { carro: number; volta: number; papeis: number; estado: number; tempo_ms: number | null; t: Bruta; v: Bruta; a: Bruta; b: Bruta; m: Bruta }[];
+  };
+  const lido = lerExtras(dados("extras-sintetico.zst"));
+  assert.ok(lido);
+  assert.deepEqual([lido.volta, lido.tempoMs, lido.comprimentoM, lido.passoRapidoM, lido.passoLentoM],
+    [e.volta, e.tempo_ms, e.comprimento_m, e.passo_rapido_m, e.passo_lento_m]);
+
+  // Quantas unidades do ficheiro fazem 1 (secção 1 do contrato); os outros canais vão tal e qual.
+  const porUm: Record<string, number> = { g_lat: 100, g_long: 100, ice_kw: 10, mguk_kw: 10, pressao_psi: 100 };
+  const dividir = (c: Bruta, por: number) => c.map((x) => (x === null ? null : x / por));
+  const canais = Object.fromEntries(Object.entries(e.canais).map(([nome, c]) => {
+    const por = porUm[nome] ?? 1;
+    return [nome, Array.isArray(c[0]) ? (c as Bruta[]).map((r) => dividir(r, por)) : dividir(c as Bruta, por)];
+  }));
+  assert.deepEqual(lido.canais, canais);
+  assert.ok(Object.keys(canais).length >= 14 && lido.canais.rpm?.includes(null), "tem todos os canais e um buraco");
+
+  assert.deepEqual(lido.rivais, e.rivais.map((r) => ({
+    carro: r.carro, volta: r.volta, tempoMs: r.tempo_ms,
+    daFrente: (r.papeis & 1) !== 0, deTras: (r.papeis & 2) !== 0, lider: (r.papeis & 4) !== 0, maisRapida: (r.papeis & 8) !== 0,
+    anulada: (r.estado & 1) !== 0, boxes: (r.estado & 2) !== 0,
+    t: r.t, kmh: r.v, acel: dividir(r.a, 200), trav: dividir(r.b, 200), mudanca: r.m,
+  })));
+  assert.ok(lido.rivais.length >= 3);
+  assert.equal(saoDaVolta(lido, { numero: e.volta, tempo_ms: e.tempo_ms }), true);
 });
 
 test("recusa cortes, bytes a mais e o que sai do formato", () => {
