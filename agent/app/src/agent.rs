@@ -103,6 +103,9 @@ impl ShmGames {
 
 /// Sem pacotes há mais do que isto: o jogo não está a enviar.
 const GAME_TIMEOUT: Duration = Duration::from_secs(2);
+/// Quem fecha a app e a abre logo a seguir: a anterior ainda tem a porta do jogo durante o
+/// último envio (até 3,3 s, ver `voltas::ultimo_envio`). Só depois disto se diz que é outra app.
+const PORTA_OCUPADA: Duration = Duration::from_secs(6);
 
 pub struct Agent {
     inner: Mutex<Inner>,
@@ -624,7 +627,7 @@ impl Agent {
     }
 
     fn run(&self) {
-        let socket = match UdpSocket::bind(("127.0.0.1", DEFAULT_UDP_PORT)) {
+        let socket = match abrir_porta(DEFAULT_UDP_PORT, PORTA_OCUPADA) {
             Ok(s) => s,
             Err(e) => {
                 let msg = format!(
@@ -1497,5 +1500,35 @@ fn load_library(dir: Option<PathBuf>, lang: &str, log: &Log) -> (Option<Library>
             log.warn("voz", format!("biblioteca de voz ilegível: {e}"));
             (None, format!("Voz gravada ilegível: {e}"))
         }
+    }
+}
+
+/// Abre a porta do jogo no próprio PC; ocupada, insiste até `prazo`.
+fn abrir_porta(porta: u16, prazo: Duration) -> std::io::Result<UdpSocket> {
+    let inicio = Instant::now();
+    loop {
+        match UdpSocket::bind(("127.0.0.1", porta)) {
+            Err(_) if inicio.elapsed() < prazo => thread::sleep(Duration::from_millis(100)),
+            r => return r,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn abrir_a_app_logo_depois_de_a_fechar_espera_pela_porta_do_jogo() {
+        // A app anterior ainda está no último envio, com a porta aberta.
+        let anterior = UdpSocket::bind(("127.0.0.1", 0)).unwrap();
+        let porta = anterior.local_addr().unwrap().port();
+        assert!(abrir_porta(porta, Duration::ZERO).is_err(), "ocupada");
+        let fecha = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(300));
+            drop(anterior);
+        });
+        assert!(abrir_porta(porta, Duration::from_secs(30)).is_ok());
+        fecha.join().unwrap();
     }
 }
