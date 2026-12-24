@@ -557,6 +557,8 @@ await passo("especialistas", "A tua equipa: uma frase medida por especialista, j
   });
   await abrir(pa, `/pt/conta/sessoes/${vazia.id}`);
   verifica(await cartao.count() === 0, "sessão sem voltas: não devia haver cartão da equipa");
+  // Sem as sessões deste passo: os seguintes contam as sessões e as voltas de F1 do piloto A.
+  await rest((await tokenDaSessao(ctxA)).token, "DELETE", `sessions?id=in.(${id},${vazia.id})`);
 }, { depende: ["sessao"] });
 
 await passo("avancado", "Modo avançado da sessão: gráficos, engenheiro, comparar com uma volta aberta", async () => {
