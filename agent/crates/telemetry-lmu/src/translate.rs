@@ -274,6 +274,10 @@ impl Translator {
                 anti_lock_brakes_assist: false,
                 traction_control_assist: 0,
             })));
+            out.push(Packet::Ambiente(crate::ambiente::ambiente(
+                self.session_uid,
+                sc,
+            )));
         }
 
         // Posição no mundo (o mapa da pista).

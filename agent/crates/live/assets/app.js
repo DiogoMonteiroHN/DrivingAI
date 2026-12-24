@@ -39,8 +39,10 @@
   // Contextos 2D criados uma vez; `willReadFrequently` obriga o Chrome/Edge a desenhar no CPU.
   var ctxs = {};
   function fit(c) {
-    var w = c.clientWidth;
+    var w = c.clientWidth, h = c.clientHeight;
     if (w > 0 && c.width !== w) c.width = w;
+    // A altura é a da página (o mapa encolhe numa janela baixa): sem isto ficava esticado.
+    if (h > 0 && c.height !== h) c.height = h;
     if (!ctxs[c.id]) ctxs[c.id] = c.getContext("2d", { willReadFrequently: true });
     return ctxs[c.id];
   }
@@ -261,7 +263,11 @@
   function connect() {
     es = new EventSource("events" + location.search);
     es.onopen = function () { waitMs = 2000; text("state", T("ligado", "ligado ao agente")); };
+    // Pneus e condições (painel.js): vêm à parte, só quando mudam.
+    var painel = window.LM_PAINEL || function () {};
+    es.addEventListener("painel", function (e) { painel(e.data); });
     es.onerror = function () {
+      painel("{}"); // sem agente, nada de valores velhos
       if (es.readyState === EventSource.CLOSED) {
         // O browser desiste sozinho quando o agente recusa (ecrãs a mais, código, agente
         // fechado): tenta de novo, cada vez mais devagar.

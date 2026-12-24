@@ -15,6 +15,7 @@
 //! qualquer sistema com memórias de exemplo **sintéticas**, construídas a partir do formato
 //! publicado (nada aqui é uma gravação do jogo real).
 
+pub mod ambiente;
 pub mod layout;
 mod source;
 pub mod translate;

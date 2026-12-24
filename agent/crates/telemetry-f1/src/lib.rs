@@ -14,6 +14,7 @@ pub mod packets;
 mod reader;
 
 pub use packets::{
+    ambiente::{Ambiente, Piso},
     car_damage::{CarDamage, PacketCarDamage},
     car_setups::{CarSetup, PacketCarSetups},
     car_status::{CarStatus, PacketCarStatus},
@@ -194,7 +195,12 @@ pub enum Packet {
     CarSetups(Box<PacketCarSetups>),
     CarStatus(Box<PacketCarStatus>),
     CarDamage(Box<PacketCarDamage>),
-    Other { header: Header, id: PacketId },
+    /// Condições da pista de outro jogo (nunca vem do F1 25: ver [`Ambiente`]).
+    Ambiente(Ambiente),
+    Other {
+        header: Header,
+        id: PacketId,
+    },
 }
 
 /// Lê o cabeçalho de um datagrama sem ler o resto.

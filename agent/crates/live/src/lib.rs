@@ -3,9 +3,11 @@
 //! local só se ligado à mão, com código de emparelhamento.
 
 pub mod osm;
+pub mod painel;
 pub mod server;
 pub mod snapshot;
 
+pub use painel::Painel;
 pub use server::{LiveConfig, LiveHub, LiveServer};
 pub use snapshot::{LiveSnapshot, SectorColor, TeamEntry, TrackMap};
 

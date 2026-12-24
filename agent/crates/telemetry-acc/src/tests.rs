@@ -295,6 +295,7 @@ fn offsets_follow_the_documented_struct_order() {
         ("flag", G_FLAG),
         ("penalty", G_PENALTY),
         ("isInPitLane", G_IS_IN_PIT_LANE),
+        ("windSpeed", G_WIND_SPEED),
         ("sessionIndex", G_SESSION_INDEX),
         ("isValidLap", G_IS_VALID_LAP),
         ("rainIntensity", G_RAIN_INTENSITY),
@@ -881,4 +882,40 @@ fn an_in_lap_and_an_old_penalty_do_not_count() {
         (r.voltas_apagadas, r.saidas_pista, r.penalizacoes),
         (0, 0, 0)
     );
+}
+
+#[test]
+fn track_conditions_and_wind() {
+    use drivingai_telemetry_f1::{Ambiente, Piso};
+    let ler = |pg: &mut Pages| -> Ambiente {
+        let p = pg.poll(&mut AccSource::new());
+        p.iter()
+            .find_map(|p| match p {
+                Packet::Ambiente(a) => Some(*a),
+                _ => None,
+            })
+            .expect("vai com a sessão")
+    };
+    let mut pg = Pages::new();
+    // Páginas ainda a zeros: temperaturas e vento desconhecidos, não "0".
+    let a = ler(&mut pg);
+    assert_ne!(a.session_uid, 0);
+    assert_eq!((a.pista_c, a.ar_c, a.vento_ms), (None, None, None));
+    assert_eq!((a.chuva, a.piso), (Some(false), Some(Piso::Seco)));
+    pg.p_f32(P_ROAD_TEMP, 34.4);
+    pg.p_f32(P_AIR_TEMP, 25.0);
+    pg.g_f32(G_WIND_SPEED, 3.5);
+    pg.g_i32(G_RAIN_INTENSITY, 1);
+    pg.g_i32(G_TRACK_GRIP_STATUS, 5);
+    let a = ler(&mut pg);
+    assert_eq!(
+        (a.pista_c, a.ar_c, a.vento_ms),
+        (Some(34.4), Some(25.0), Some(3.5))
+    );
+    assert_eq!((a.chuva, a.piso), (Some(true), Some(Piso::Molhado)));
+    // "Greasy" não é seco nem molhado; um vento estragado não passa.
+    pg.g_i32(G_TRACK_GRIP_STATUS, 3);
+    pg.g_f32(G_WIND_SPEED, f32::NAN);
+    let a = ler(&mut pg);
+    assert_eq!((a.piso, a.vento_ms), (None, None));
 }
