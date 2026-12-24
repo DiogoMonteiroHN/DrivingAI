@@ -24,9 +24,9 @@ use crate::conta::Conta;
 const A_CADA: Duration = Duration::from_secs(10);
 /// Espera máxima entre tentativas depois de falhas de rede.
 const ESPERA_MAX: Duration = Duration::from_secs(600);
-/// Só o F1 25 (a pista vem do id do jogo, como no resto da cloud) e o seu carro.
+/// Só o F1 25 (a pista vem do id do jogo, como no resto da cloud). O carro é a categoria da
+/// sessão (F1, F2…): enquanto o jogo não a disser, não se pede nada.
 const JOGO: &str = "f1-25";
-const CARRO: &str = "f1";
 
 pub fn iniciar(log: Arc<drivingai_diag::Log>, conta: Arc<Conta>, agent: Arc<Agent>) {
     let Some(cfg) = Config::from_build() else {
@@ -82,7 +82,7 @@ fn passo(
     log: &drivingai_diag::Log,
     estado: &mut Estado,
 ) {
-    let Some((sessao, pista, condicao)) = agent.track_now() else {
+    let Some((sessao, pista, carro, condicao)) = agent.track_now() else {
         return;
     };
     // Uma vez por sessão e condição (tenta outra vez só se a rede falhar).
@@ -95,7 +95,7 @@ fn passo(
     let pista = format!("pista:{pista}");
     let cond = crate::voltas::condicao(condicao);
     let https = Https::default();
-    let volta = match duelo::volta_do_colega(cfg, &https, &token, JOGO, &pista, CARRO, cond) {
+    let volta = match duelo::volta_do_colega(cfg, &https, &token, JOGO, &pista, &carro, cond) {
         Ok(v) => v,
         Err(Falha::Expirada) => {
             conta.renovar();

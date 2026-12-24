@@ -557,3 +557,42 @@ fn packets_with_session_uid_zero_do_not_reset_the_session() {
     assert_eq!(tr.session_generation(), g);
     assert_eq!(tr.current_lap(), Some(1));
 }
+
+/// O pacote de sessão com outra categoria de carro (`m_formula`).
+fn session_formula(uid: u64, formula: u8) -> Packet {
+    let Packet::Session(mut s) = session(1000, uid) else {
+        unreachable!()
+    };
+    s.formula = formula;
+    Packet::Session(s)
+}
+
+#[test]
+fn another_formula_is_another_session_even_with_the_same_uid() {
+    let mut tr = F1SessionTracker::new();
+    assert_eq!(tr.formula(), None, "ainda não se sabe");
+    tr.push(&session_formula(UID, 2));
+    let g = tr.session_generation();
+    full_lap(&mut tr, 1, 300.0, 16.0, 0, None);
+    full_lap(&mut tr, 2, 300.0, 16.0, 16_000, None);
+    assert!(!tr.laps().laps().is_empty());
+    // A mesma categoria outra vez: a sessão continua.
+    tr.push(&session_formula(UID, 2));
+    assert_eq!((tr.formula(), tr.session_generation()), (Some(2), g));
+    // Id 0 (campos do cabeçalho a 0, bug do F1 25): não muda a categoria.
+    tr.push(&session_formula(0, 0));
+    assert_eq!((tr.formula(), tr.session_generation()), (Some(2), g));
+    // Da F2 para o F1: sessão nova, sem as voltas da F2.
+    tr.push(&session_formula(UID, 13));
+    assert_eq!(tr.formula(), Some(13));
+    assert_ne!(tr.session_generation(), g);
+    assert!(tr.laps().laps().is_empty());
+    assert_eq!(tr.track_length_m(), Some(1000.0), "a pista continua lida");
+    // Sessão nova pelo id: a categoria volta a ser desconhecida até o jogo a dizer.
+    let mut other = lap_data(1, 10.0, 100, false, 0);
+    if let Packet::LapData(l) = &mut other {
+        l.header.session_uid = UID + 1;
+    }
+    tr.push(&other);
+    assert_eq!(tr.formula(), None);
+}

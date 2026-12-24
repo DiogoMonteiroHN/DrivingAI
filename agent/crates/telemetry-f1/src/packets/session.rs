@@ -30,6 +30,66 @@ impl SessionKind {
     }
 }
 
+/// Categoria do carro, a partir de `formula` (`m_formula`) do pacote Session.
+///
+/// Números confirmados na especificação oficial da EA (*Data Output from F1 25: 2026 Season
+/// Pack* v1.2): 0 F1 Modern, 1 F1 Classic, 2 F2, 3 F1 Generic, 4 Beta, 6 Esports, 8 F1 World,
+/// 9 F1 Elimination, 13 F1 26.
+///
+/// ⚠️ POR CONFIRMAR no jogo: que o 0 seja sempre o carro de 2025 (com o Season Pack, o de 2026
+/// é o 13) e que carros usam as categorias 3, 4, 6, 8 e 9. Por isso cada uma tem a sua chave.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Formula(pub u8);
+
+impl Formula {
+    pub const F1_2025: Formula = Formula(0);
+    pub const F2: Formula = Formula(2);
+    pub const F1_2026: Formula = Formula(13);
+
+    /// Chave do carro na cloud: carros com ritmos diferentes nunca têm a mesma. Uma categoria
+    /// sem nome nosso fica com o número do jogo (`formula-8`), nunca com `f1`. Com hífen e não
+    /// com dois pontos: a biblioteca de setups só aceita letras, números e `.'()-`.
+    pub fn car_key(self) -> String {
+        match self {
+            Formula::F1_2026 => "f1".into(),
+            Formula::F1_2025 => "f1-2025".into(),
+            Formula::F2 => "f2".into(),
+            Formula(n) => format!("formula-{n}"),
+        }
+    }
+
+    /// Ano das regras do carro: 2025 só no F1 de 2025; o resto é o do jogo (Season Pack 2026).
+    pub fn rules_year(self) -> u16 {
+        match self {
+            Formula::F1_2025 => 2025,
+            _ => 2026,
+        }
+    }
+
+    /// Os pneus são os do F1 atual (a especificação separa-os dos do F1 Classic e dos da F2):
+    /// é para esses que há intermédios e limites de temperatura no engenheiro. Beta e números
+    /// desconhecidos não contam.
+    pub fn f1_tyres(self) -> bool {
+        matches!(self.0, 0 | 3 | 6 | 8 | 9 | 13)
+    }
+
+    /// Nome na especificação, para o registo da app.
+    pub fn spec_name(self) -> &'static str {
+        match self.0 {
+            0 => "F1 Modern",
+            1 => "F1 Classic",
+            2 => "F2",
+            3 => "F1 Generic",
+            4 => "Beta",
+            6 => "Esports",
+            8 => "F1 World",
+            9 => "F1 Elimination",
+            13 => "F1 26",
+            _ => "fora da especificação",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MarshalZone {
     /// Fração da volta (0..1) onde a zona começa.
@@ -70,7 +130,7 @@ pub struct PacketSession {
     pub session_type: u8,
     /// -1 = desconhecida
     pub track_id: i8,
-    /// 0 F1 Modern … 13 = F1 26
+    /// Categoria do carro: ver [`Formula`].
     pub formula: u8,
     pub session_time_left_s: u16,
     pub session_duration_s: u16,
@@ -251,7 +311,7 @@ pub(crate) fn read(header: Header, r: &mut Reader<'_>) -> Result<PacketSession, 
 
 #[cfg(test)]
 mod tests {
-    use crate::{Packet, PacketId, parse, testutil::Writer};
+    use crate::{Formula, Packet, PacketId, parse, testutil::Writer};
 
     /// Escreve um pacote Session completo, campo a campo, na ordem da especificação.
     fn session_packet() -> Vec<u8> {
@@ -302,6 +362,27 @@ mod tests {
         }
         w.f32(0.0).u8(1).u8(2).u8(0).u8(0).u8(0);
         w.into_bytes()
+    }
+
+    #[test]
+    fn each_formula_has_its_own_car_key() {
+        assert_eq!(Formula::F1_2026.car_key(), "f1");
+        assert_eq!(Formula::F1_2025.car_key(), "f1-2025");
+        assert_eq!(Formula::F2.car_key(), "f2");
+        assert_eq!(Formula(8).car_key(), "formula-8");
+        // Todos os valores possíveis: chaves diferentes e aceites pela base de dados
+        // (`sessions.carro` até 60 caracteres; `public_setups.carro` sem dois pontos).
+        let chaves: std::collections::HashSet<String> =
+            (0..=u8::MAX).map(|n| Formula(n).car_key()).collect();
+        assert_eq!(chaves.len(), 256);
+        assert!(chaves.iter().all(|k| {
+            (1..=60).contains(&k.len()) && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        }));
+        assert_eq!(Formula::F1_2025.rules_year(), 2025);
+        assert_eq!(Formula::F2.rules_year(), 2026);
+        assert_eq!(Formula::F1_2026.rules_year(), 2026);
+        assert!(Formula::F1_2026.f1_tyres() && Formula::F1_2025.f1_tyres());
+        assert!(!Formula::F2.f1_tyres() && !Formula(1).f1_tyres() && !Formula(99).f1_tyres());
     }
 
     #[test]

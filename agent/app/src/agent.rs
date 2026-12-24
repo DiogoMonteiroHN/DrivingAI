@@ -667,6 +667,10 @@ impl Agent {
     /// Depois de cada pacote (de qualquer jogo): diz o que o engenheiro decidiu, o resumo e o
     /// plano de corrida, e manda as voltas fechadas para a fila.
     fn after_packet(&self, s: &mut Inner, decs: Vec<Decision>, now_ms: u64) {
+        // O carro de cada sessão fica no registo, para se conferir com o que o jogo mostra.
+        if let Some((f, pista)) = s.pipe.take_category() {
+            self.log.info("telemetria", nota_categoria(f, pista));
+        }
         // A partida começou com o plano de corrida ainda a falar: cala-o antes
         // de dizer o que vem a seguir (um aviso da partida não se corta).
         if s.pipe.take_cut_conversation() {
@@ -948,11 +952,13 @@ impl Agent {
         s.pipe.quiet_for_briefing(now_ms)
     }
 
-    /// A sessão em curso, a pista e a condição (para o briefing do desafio).
-    pub fn track_now(&self) -> Option<(u32, i8, drivingai_engineer::Condition)> {
+    /// A sessão em curso, a pista, o carro (a categoria: `f1`, `f2`…) e a condição, para o que
+    /// vem da cloud (desafios, duelo, volta-alvo). `None` enquanto o jogo não disser a pista e
+    /// a categoria: nunca se pede a volta de outro carro.
+    pub fn track_now(&self) -> Option<(u32, i8, String, drivingai_engineer::Condition)> {
         let s = self.lock();
         let (g, t) = s.pipe.track_now()?;
-        Some((g, t, s.pipe.condition()))
+        Some((g, t, s.pipe.car_key()?, s.pipe.condition()))
     }
 
     /// Duelo em pista (passo 3.12): a volta do colega para esta sessão e condição.
@@ -1463,6 +1469,17 @@ fn load_library(dir: Option<PathBuf>, lang: &str, log: &Log) -> (Option<Library>
     }
 }
 
+/// O que fica no registo de cada sessão do F1 25: o valor de `m_formula` tal como o jogo o
+/// mandou, o nome dele na especificação e o carro com que as voltas se guardam.
+fn nota_categoria(f: drivingai_telemetry_f1::Formula, pista: i8) -> String {
+    format!(
+        "sessão: m_formula {} ({}), carro {}, pista:{pista}",
+        f.0,
+        f.spec_name(),
+        f.car_key()
+    )
+}
+
 /// Voltas primeiro, depois os resumos finais da licença e os da equipa virtual (a ordem em
 /// que a fila as guarda).
 fn entregas(
@@ -1484,4 +1501,22 @@ fn entregas(
                 .into_iter()
                 .map(|(geracao, linhas)| Entrega::Equipa { geracao, linhas }),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::nota_categoria;
+    use drivingai_telemetry_f1::Formula;
+
+    #[test]
+    fn o_registo_diz_a_categoria_de_cada_sessao() {
+        assert_eq!(
+            nota_categoria(Formula::F2, 3),
+            "sessão: m_formula 2 (F2), carro f2, pista:3"
+        );
+        assert_eq!(
+            nota_categoria(Formula(8), 3),
+            "sessão: m_formula 8 (F1 World), carro formula-8, pista:3"
+        );
+    }
 }

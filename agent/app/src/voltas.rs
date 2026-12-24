@@ -11,8 +11,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use drivingai_cloud::voltas::{self, MetaVolta, NovaSessao};
 use drivingai_cloud::{Config, Https};
 use drivingai_engineer::Condition;
-use drivingai_pipeline::{ClosedLap, ResumoLicenca};
-use drivingai_telemetry_f1::SessionKind;
+use drivingai_pipeline::{ClosedLap, Game, ResumoLicenca};
+use drivingai_telemetry_f1::{Formula, SessionKind};
 use serde_json::json;
 
 use crate::conta::Conta;
@@ -52,16 +52,21 @@ pub(crate) fn condicao(c: Condition) -> &'static str {
 fn nova_sessao(v: &ClosedLap) -> NovaSessao {
     NovaSessao {
         jogo: v.game.id().into(),
-        // F1 25: a app lê o formato de telemetria 2026 (2026 Season Pack). Nos outros jogos
-        // não há "ano das regras" no jogo: fica o ano em curso (UTC).
-        ano_regras: match v.game {
-            drivingai_pipeline::Game::F1_25 => 2026,
-            _ => ano_atual(),
-        },
+        ano_regras: ano_regras(v.game, v.formula),
         pista: v.track_key.clone().unwrap_or_else(|| "pista:?".into()),
         carro: v.car_key.clone().unwrap_or_else(|| "carro:?".into()),
         tipo_sessao: tipo_sessao(v.session_kind).into(),
         condicoes: condicoes(v),
+    }
+}
+
+/// Ano das regras da sessão. F1 25: a app lê o formato de telemetria 2026 (2026 Season Pack);
+/// só o carro de 2025 tem as regras de 2025. Nos outros jogos não há "ano das regras" no
+/// jogo: fica o ano em curso (UTC).
+fn ano_regras(jogo: Game, categoria: Option<Formula>) -> u16 {
+    match jogo {
+        Game::F1_25 => categoria.map_or(2026, Formula::rules_year),
+        _ => ano_atual(),
     }
 }
 
@@ -407,4 +412,18 @@ fn linhas_equipa(linhas: &[drivingai_engineer::TeamSummary]) -> Vec<voltas::Linh
             importante: l.important.as_deref().map(pedacos).unwrap_or_default(),
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ano_das_regras_segue_o_carro() {
+        assert_eq!(ano_regras(Game::F1_25, Some(Formula::F1_2026)), 2026);
+        assert_eq!(ano_regras(Game::F1_25, Some(Formula::F1_2025)), 2025);
+        assert_eq!(ano_regras(Game::F1_25, Some(Formula::F2)), 2026);
+        assert_eq!(ano_regras(Game::F1_25, None), 2026);
+        assert_eq!(ano_regras(Game::Acc, None), ano_atual());
+    }
 }

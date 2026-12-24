@@ -25,6 +25,16 @@ fn session(weather: u8, track_temp: i8) -> Vec<u8> {
     b[29] = weather;
     b[30] = track_temp as u8;
     b[33..35].copy_from_slice(&(LEN as u16).to_le_bytes());
+    b[FORMULA] = 13;
+    b
+}
+
+/// `m_formula` no pacote de sessão: depois da pista (36).
+const FORMULA: usize = 37;
+
+/// O mesmo pacote com outra categoria de carro (2 = F2, 13 = F1 2026).
+fn with_formula(mut b: Vec<u8>, formula: u8) -> Vec<u8> {
+    b[FORMULA] = formula;
     b
 }
 
@@ -1572,6 +1582,101 @@ fn closed_laps_say_which_game_and_track() {
     }
 }
 
+/// Uma sessão de `n` voltas com uma categoria de carro e um id de sessão.
+fn drive_formula(p: &mut Pipeline, uid: u64, formula: u8, n: u8, t0: u64) -> u64 {
+    let mut now = t0;
+    let mut last = 0u32;
+    p.on_datagram(&with_uid(with_formula(session(0, 30), formula), uid), now);
+    for number in 1..=n {
+        let (packets, t) = lap(number, &TRACK, last, now);
+        for (ts, b) in packets {
+            p.on_datagram(&with_uid(b, uid), ts);
+            now = ts;
+        }
+        last = t + u32::from(number);
+    }
+    p.on_datagram(&with_uid(lap_data(n + 1, 0.0, 0, last), uid), now + 20);
+    now + 40
+}
+
+#[test]
+fn f2_and_f1_laps_never_share_the_car() {
+    // O teste real de 24/12: uma sessão com F2 e a seguir uma com F1, na mesma pista.
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let t = drive_formula(&mut p, 42, 2, 3, 0);
+    assert_eq!(p.car_key().as_deref(), Some("f2"));
+    let t = drive_formula(&mut p, 43, 13, 3, t);
+    // O carro de 2025 e uma categoria sem nome nosso: cada um com a sua chave.
+    let t = drive_formula(&mut p, 44, 0, 2, t);
+    drive_formula(&mut p, 45, 8, 2, t);
+    p.flush_closed_laps();
+    let mut por_carro: Vec<(u32, String, u16)> = p
+        .take_closed_laps()
+        .iter()
+        .map(|c| {
+            let f = c.formula.expect("categoria");
+            (c.generation, c.car_key.clone().unwrap(), f.rules_year())
+        })
+        .collect();
+    por_carro.dedup();
+    assert_eq!(
+        por_carro
+            .iter()
+            .map(|(_, c, a)| (c.as_str(), *a))
+            .collect::<Vec<_>>(),
+        [
+            ("f2", 2026),
+            ("f1", 2026),
+            ("f1-2025", 2025),
+            ("formula-8", 2026)
+        ]
+    );
+    let geracoes: std::collections::HashSet<u32> = por_carro.iter().map(|x| x.0).collect();
+    assert_eq!(geracoes.len(), 4, "uma sessão por carro");
+}
+
+#[test]
+fn another_category_starts_a_new_session_without_the_old_reference() {
+    // A categoria muda sem mudar o id da sessão: a volta da F2 sai com "f2" e a referência
+    // das curvas, a melhor volta e a volta-alvo recomeçam.
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let t = drive_formula(&mut p, 42, 2, 3, 0);
+    let (g, _) = p.track_now().expect("pista");
+    assert!(p.coach.reference().is_some());
+    p.on_datagram(&with_formula(session(0, 30), 13), t);
+    assert_ne!(p.generation, g);
+    assert!(
+        p.coach.reference().is_none(),
+        "a volta da F2 não serve ao F1"
+    );
+    assert!(p.tracker.laps().best_lap().is_none());
+    p.set_target(g, p.condition(), Some(100_000));
+    assert!(p.alvo.is_none(), "a volta-alvo pedida para a F2 não entra");
+    let fechadas = p.take_closed_laps();
+    assert_eq!(fechadas.len(), 3);
+    assert!(fechadas.iter().all(|c| c.car_key.as_deref() == Some("f2")));
+}
+
+#[test]
+fn the_car_is_unknown_until_the_game_says_it() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&lap_data(1, 100.0, 1_000, 0), 0);
+    assert_eq!(p.car_key(), None, "nunca «f1» à sorte");
+    assert_eq!(p.take_category(), None);
+    p.on_datagram(&with_formula(session(0, 30), 2), 10);
+    assert_eq!(p.car_key().as_deref(), Some("f2"));
+    // Para o registo da app: uma vez por sessão.
+    assert_eq!(p.take_category(), Some((Formula::F2, 0)));
+    p.on_datagram(&with_formula(session(0, 30), 2), 20);
+    assert_eq!(p.take_category(), None);
+    // Outra sessão: o carro volta a ser desconhecido até ao pacote de sessão dela.
+    p.on_datagram(&with_uid(lap_data(1, 100.0, 1_000, 0), 43), 30);
+    assert_eq!(p.car_key(), None);
+    p.on_datagram(&with_uid(session(0, 30), 43), 40);
+    p.on_datagram(&with_uid(session(0, 30), 43), 50);
+    assert_eq!(p.take_category(), Some((Formula::F1_2026, 0)));
+}
+
 #[test]
 fn other_games_use_the_ids_of_the_source() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
@@ -1953,6 +2058,92 @@ fn race_plan_says_tyres_fuel_and_the_wear_measured_in_practice() {
 }
 
 #[test]
+fn wear_and_fuel_measured_with_an_f2_do_not_go_into_the_f1_race_plan() {
+    // Treino com um carro (4 voltas medidas) e corrida, na mesma pista e composto.
+    let plano = |treino: u8, corrida: u8| {
+        let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        let (mut now, mut last) = (0u64, 0u32);
+        p.on_datagram(&with_formula(session_of_type(1), treino), now);
+        for n in 1..=5u8 {
+            let k = f32::from(n - 1);
+            let fuel = 100.0 - 1.6 * k;
+            p.on_datagram(&car_status_fuel(17, n - 1, 110.0, 0.0, fuel), now);
+            p.on_datagram(&car_damage(2.0 * k), now);
+            let (packets, t) = lap(n, &TRACK, last, now);
+            for (ts, b) in packets {
+                p.on_datagram(&b, ts);
+                now = ts;
+            }
+            last = t + u32::from(n);
+        }
+        let corrida = with_formula(race_session(28, 12, 16), corrida);
+        p.on_datagram(&corrida, now + 100);
+        p.on_datagram(&corrida, now + 150);
+        let grelha = car_status_fuel(17, 0, 110.0, 9.0, 44.0);
+        on_grid_with(&mut p, 0.0, now + 200, &grelha, 0.0);
+        p.on_datagram(&corrida, now + 300);
+        p.take_briefing().join(" ")
+    };
+    let mesmo = plano(13, 13);
+    assert!(
+        mesmo.contains("Nos treinos") && mesmo.contains("Combustível"),
+        "{mesmo}"
+    );
+    let outro = plano(2, 13);
+    assert!(outro.starts_with("Plano de corrida: 28 voltas."), "{outro}");
+    assert!(
+        !outro.contains("Nos treinos") && !outro.contains("Combustível"),
+        "{outro}"
+    );
+}
+
+#[test]
+fn an_f2_never_hears_about_intermediates_or_f1_tyre_limits() {
+    let said = |formula: u8| {
+        let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        let corrida = with_formula(race_session(28, 12, 16), formula);
+        let mut chuva = corrida.clone();
+        chuva[29] = 3;
+        // Volta 3, numa reta: seco e depois 20 s de chuva fraca.
+        let mut pacotes = vec![lap_data(3, 100.0, 0, 0), corrida.clone(), corrida];
+        for _ in 0..40 {
+            pacotes.push(chuva.clone());
+            pacotes.push(lap_data(3, 100.0, 0, 0));
+        }
+        let mut out = said_with(&mut p, &pacotes, 1_000);
+        // Saída das boxes com pneus a 50 °C, em seco.
+        let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        p.on_datagram(&with_formula(session(0, 30), formula), 0);
+        for (t, pit) in [(0u64, 1u8), (500, 0), (4_000, 0), (5_000, 0)] {
+            let Ok(Packet::LapData(mut l)) = parse(&lap_data(1, 100.0, 1_000, 0)) else {
+                panic!("voltas");
+            };
+            l.cars[0].pit_status = pit;
+            let Ok(Packet::CarTelemetry(mut c)) = parse(&telemetry(120.0, 1.0, 0.0, 3, 0.0)) else {
+                panic!("telemetria");
+            };
+            c.cars[0].tyres_inner_temperature = [50; 4];
+            for pk in [Packet::LapData(l), Packet::CarTelemetry(c)] {
+                for dec in p.on_packet(&pk, t) {
+                    let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+                    out.push(m.text);
+                }
+            }
+        }
+        out
+    };
+    let diz = |v: &[String], t: &str| v.iter().any(|x| x.contains(t));
+    let f1 = said(13);
+    assert!(diz(&f1, "intermédios") && diz(&f1, "Pneus frios"), "{f1:?}");
+    let f2 = said(2);
+    assert!(diz(&f2, "Começa a chover."), "{f2:?}");
+    assert!(
+        !diz(&f2, "intermédios") && !diz(&f2, "Pneus frios"),
+        "{f2:?}"
+    );
+}
+
+#[test]
 fn the_race_plan_waits_up_to_one_second_for_the_car_state() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
     p.on_datagram(&race_session(28, 12, 16), 0);
@@ -1995,8 +2186,8 @@ fn wear_and_fuel_are_learned_only_in_practice_and_qualifying() {
         last = t + u32::from(n);
     }
     let t = p.track_id.expect("pista");
-    assert_eq!(p.desgaste.rate(t, 17), None);
-    assert_eq!(p.desgaste.fuel_rate(t), None);
+    assert_eq!(p.desgaste.rate(13, t, 17), None);
+    assert_eq!(p.desgaste.fuel_rate(13, t), None);
 }
 
 #[test]
@@ -2063,6 +2254,7 @@ fn closed_laps_carry_fuel_used_and_tyre_wear() {
 #[test]
 fn cold_tyres_after_leaving_the_pits_through_the_whole_agent() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
     let mut said = Vec::new();
     for (t, pit) in [(0u64, 1u8), (500, 0), (1_000, 0), (4_000, 0), (5_000, 0)] {
         let Ok(Packet::LapData(mut l)) = parse(&lap_data(1, 100.0, 1_000, 0)) else {

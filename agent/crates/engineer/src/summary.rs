@@ -609,6 +609,8 @@ pub struct RaceInfo {
     pub start_tyre: Option<StartTyre>,
     /// Desgaste medido nos treinos nesta pista com o composto da partida.
     pub practice_wear: Option<crate::wear::WearRate>,
+    /// O carro não tem pneus intermédios (F2, F1 clássico): com chuva só há os de chuva.
+    pub no_inters: bool,
 }
 
 /// Os pneus na grelha (pacotes de estado do carro e de danos).
@@ -670,9 +672,16 @@ pub fn race_plan(info: &RaceInfo, l: Lingua) -> Option<String> {
     let max_pct = previsao.iter().map(|&(_, _, p)| p).max().unwrap_or(0);
     match primeira_chuva {
         Some(_) if chuva_agora => out.push(t::comeca_chuva(l).into()),
-        // Chuva forte ou tempestade (4, 5): pneus de chuva; chuva fraca: intermédios.
-        Some((m, tempo, p)) => out.push(t::chuva_prevista(l, m, p, tempo >= 4)),
-        None if max_pct >= 30 => out.push(t::probabilidade(l, max_pct)),
+        // Chuva forte ou tempestade (4, 5): pneus de chuva; chuva fraca: intermédios (se os há).
+        Some((m, tempo, p)) => {
+            out.push(t::chuva_prevista(l, m, p, tempo >= 4 || info.no_inters));
+        }
+        // Esta frase manda pôr intermédios: sem eles, não se diz nada sobre a chuva.
+        None if max_pct >= 30 => {
+            if !info.no_inters {
+                out.push(t::probabilidade(l, max_pct));
+            }
+        }
         None if !previsao.is_empty() => out.push(t::sem_chuva(l).into()),
         None => {}
     }
@@ -931,6 +940,19 @@ mod race_plan_tests {
                 .unwrap()
                 .contains("40 por cento de probabilidade")
         );
+    }
+
+    #[test]
+    fn a_car_without_intermediates_never_hears_about_them() {
+        let mut i = info();
+        i.no_inters = true;
+        i.forecast = vec![(15, 3, 70)];
+        let t = race_plan(&i, Lingua::PtPt).unwrap();
+        assert!(t.contains("paramos para pneus de chuva."), "{t}");
+        // Só a probabilidade: nem intermédios, nem "sem chuva prevista".
+        i.forecast = vec![(0, 2, 10), (10, 2, 40)];
+        let t = race_plan(&i, Lingua::PtPt).unwrap();
+        assert!(!t.contains("intermédios") && !t.contains("chuva"), "{t}");
     }
 
     #[test]

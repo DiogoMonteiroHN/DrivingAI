@@ -21,9 +21,9 @@ use crate::conta::Conta;
 
 const A_CADA: Duration = Duration::from_secs(10);
 const ESPERA_MAX: Duration = Duration::from_secs(600);
-/// Só o F1 25 (a pista vem do id do jogo, como no resto da cloud) e o seu carro.
+/// Só o F1 25 (a pista vem do id do jogo, como no resto da cloud). O carro é a categoria da
+/// sessão (F1, F2…): enquanto o jogo não a disser, não se pede nada.
 const JOGO: &str = "f1-25";
-const CARRO: &str = "f1";
 
 pub fn iniciar(log: Arc<drivingai_diag::Log>, conta: Arc<Conta>, agent: Arc<Agent>) {
     let Some(cfg) = Config::from_build() else {
@@ -75,7 +75,7 @@ fn passo(
     log: &drivingai_diag::Log,
     estado: &mut Estado,
 ) {
-    let Some((sessao, pista, condicao)) = agent.track_now() else {
+    let Some((sessao, pista, carro, condicao)) = agent.track_now() else {
         return;
     };
     if estado.feito == Some((sessao, condicao)) {
@@ -86,7 +86,7 @@ fn passo(
     };
     let pista = format!("pista:{pista}");
     let cond = crate::voltas::condicao(condicao);
-    match alvo::volta_alvo(cfg, &Https::default(), &token, JOGO, &pista, CARRO, cond) {
+    match alvo::volta_alvo(cfg, &Https::default(), &token, JOGO, &pista, &carro, cond) {
         Ok(v) => {
             estado.feito((sessao, condicao));
             agent.set_target(sessao, condicao, v.map(|a| a.alvo_ms));

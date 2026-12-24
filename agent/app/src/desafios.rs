@@ -1,5 +1,5 @@
 //! Briefing do desafio (passo 3.8): no início de cada sessão, se a conta tem desafios para
-//! esta pista (`meus_desafios`), o engenheiro diz a margem para a volta ideal e a curva onde
+//! esta pista e este carro (`meus_desafios`), o engenheiro diz a margem para a volta ideal e a curva onde
 //! mais se perde. Não é tempo real: vai pela voz da conversa (ElevenLabs nos planos pagos,
 //! voz do Windows no grátis). Uma vez por sessão. Numa thread própria: nunca atrasa a
 //! telemetria nem a voz em pista.
@@ -62,7 +62,7 @@ fn passo(
     log: &drivingai_diag::Log,
     estado: &mut Estado,
 ) {
-    let Some((sessao, pista, condicao)) = agent.track_now() else {
+    let Some((sessao, pista, carro, condicao)) = agent.track_now() else {
         return;
     };
     if estado.feita == Some(sessao) {
@@ -74,7 +74,7 @@ fn passo(
             agent,
             log,
             &mut estado.semanal,
-            (sessao, pista, condicao),
+            (sessao, pista, &carro, condicao),
         ) {
             return;
         }
@@ -114,7 +114,8 @@ fn passo(
         return;
     };
     let pista = format!("pista:{pista}");
-    let Some(d) = desafios::desta_pista(lista, &pista, crate::voltas::condicao(condicao)) else {
+    let cond = crate::voltas::condicao(condicao);
+    let Some(d) = desafios::desta_pista(lista, &pista, &carro, cond) else {
         return;
     };
     if let Some(texto) = drivingai_engineer::challenge_briefing(
