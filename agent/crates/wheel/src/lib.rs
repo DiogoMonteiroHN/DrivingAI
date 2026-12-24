@@ -1,5 +1,5 @@
-//! Botão do volante para falar nos jogos que não têm "UDP Action" (iRacing, ACC; passo 5.1 e
-//! 5.2, PLANO §2: "nos outros jogos lendo o volante diretamente").
+//! Botão do volante para falar, igual em todos os jogos (F1 25, iRacing, ACC…; PLANO §2). No
+//! F1 25 há também a "UDP Action" do jogo, para quem a app não consiga ler o volante.
 //!
 //! Lê-se o volante (e caixas de botões) pela API oficial de HID do Windows
 //! (`Windows.Devices.HumanInterfaceDevice`), **só para leitura**: o Windows dá os relatórios

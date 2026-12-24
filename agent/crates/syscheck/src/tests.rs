@@ -561,6 +561,33 @@ fn every_check_message_has_a_translation() {
     }
 }
 
+/// Os textos da janela (`data-t` do HTML) existem nas 4 línguas; o PT-PT do HTML do cartão do
+/// botão do volante (o que se vê antes de o `app.js` correr) é o do documento.
+#[test]
+fn every_window_text_exists_in_every_language() {
+    let js = include_str!("../../../app/ui/textos.js");
+    let i = js.find("window.LM_TEXTOS = ").expect("LM_TEXTOS") + "window.LM_TEXTOS = ".len();
+    let fim = js[i..].find("};").expect("fim do LM_TEXTOS") + i + 1;
+    let textos: std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>> =
+        serde_json::from_str(&js[i..fim]).expect("JSON do LM_TEXTOS");
+    assert_eq!(textos.len(), 4);
+    let html = include_str!("../../../app/ui/index.html");
+    let mut do_volante = 0;
+    for p in html.split("data-t=\"").skip(1) {
+        let (chave, resto) = p.split_once('"').expect("data-t fechado");
+        for (lingua, t) in &textos {
+            assert!(t.contains_key(chave), "{chave} sem texto em {lingua}");
+        }
+        if chave.starts_with("volante.") || chave.starts_with("udp.") {
+            do_volante += 1;
+            let (_, texto) = resto.split_once('>').expect("elemento");
+            let (texto, _) = texto.split_once('<').expect("fim do texto");
+            assert_eq!(texto, textos["pt-PT"][chave], "{chave}");
+        }
+    }
+    assert!(do_volante >= 10, "{do_volante}");
+}
+
 #[test]
 fn iracing_check_by_state() {
     use drivingai_telemetry_iracing::SourceState;

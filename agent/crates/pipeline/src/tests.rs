@@ -2463,25 +2463,17 @@ fn beating_the_target_is_said_once() {
     );
 }
 
-/// Botão do volante lido diretamente (iRacing, ACC): segurar = falar, toque = repete; no
-/// F1 25 só conta o evento `BUTN` (passo 5.1/5.2).
+/// Botão do volante lido diretamente: segurar = falar, toque = repete, igual em todos os
+/// jogos (F1 25 incluído).
 #[test]
-fn the_wheel_button_read_directly_works_outside_f1_only() {
+fn the_wheel_button_read_directly_works_in_every_game() {
     let tick = |p: &mut Pipeline, t: u64| {
         let packet = drivingai_telemetry_f1::parse(&lap_data(1, 100.0, 1_000, 0)).unwrap();
         p.on_packet(&packet, t);
     };
-    // F1 25: ignorado.
-    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
-    p.on_wheel_button(true, 0);
-    for t in (100..3_000).step_by(100) {
-        tick(&mut p, t);
-    }
-    p.on_wheel_button(false, 3_000);
-    assert!(p.take_talk_events().is_empty());
-
-    for game in [Game::IRacing, Game::Acc] {
+    for game in [Game::F1_25, Game::IRacing, Game::Acc] {
         let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        p.set_talk_source(TalkSource::Wheel);
         p.set_source(Source {
             game,
             track: Some("pista:1".into()),
@@ -2514,9 +2506,96 @@ fn the_wheel_button_read_directly_works_outside_f1_only() {
             [PttEvent::TalkEnd { .. }]
         ));
         // Toque curto: é um "repete", não uma pergunta (sem nada dito, não há o que repetir;
-        // o "repete" é o mesmo caminho do F1, testado em `a_short_tap_repeats_the_last_message`).
+        // o "repete" é o mesmo caminho da UDP Action, testado em
+        // `a_short_tap_repeats_the_last_message`).
         p.on_wheel_button(true, 10_000);
         p.on_wheel_button(false, 10_150);
         assert!(p.take_talk_events().is_empty(), "{game:?}");
     }
+}
+
+/// F1 25 com o mesmo botão nas duas fontes (lido do volante e UDP Action 1 no jogo): uma
+/// pressão conta uma vez.
+#[test]
+fn the_same_button_on_both_sources_counts_once() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    p.said.push(Said {
+        lap: 1,
+        distance_m: 0.0,
+        corner: None,
+        text: "olá".into(),
+        conversa: false,
+        topic: None,
+    });
+    p.set_talk_source(TalkSource::Wheel);
+    // Toque: o evento do jogo chega um pouco depois do volante.
+    p.on_wheel_button(true, 1_000);
+    p.on_datagram(&buttons_event(ACTION1), 1_020);
+    p.on_wheel_button(false, 1_100);
+    p.on_datagram(&buttons_event(0), 1_120);
+    assert_eq!(p.take_talk_events(), vec![PttEvent::Repeat]);
+    // Pergunta: o "largar" do jogo não a acaba a meio nem a abre outra vez.
+    p.on_datagram(&buttons_event(ACTION1), 5_000);
+    p.on_wheel_button(true, 5_010);
+    p.tick_wheel_button(5_500);
+    p.on_datagram(&buttons_event(0), 6_000);
+    assert!(p.talk_pressed());
+    p.on_wheel_button(false, 7_010);
+    assert_eq!(
+        p.take_talk_events(),
+        vec![PttEvent::TalkStart, PttEvent::TalkEnd { held_ms: 2_000 }]
+    );
+    // Só a UDP Action (outro botão no jogo): não conta com o volante escolhido.
+    p.on_datagram(&buttons_event(ACTION1), 9_000);
+    assert!(!p.talk_pressed());
+}
+
+/// Sem botão do volante (ou com ele desligado) volta a contar a UDP Action, e nada fica
+/// preso ao trocar de fonte; enquanto se escolhe o botão, nenhuma conta.
+#[test]
+fn changing_the_talk_source_never_leaves_the_driver_talking() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    // Sem botão escolhido: a UDP Action como sempre; o volante não conta.
+    p.on_wheel_button(true, 100);
+    assert!(!p.talk_pressed());
+    p.on_datagram(&buttons_event(ACTION1), 200);
+    assert!(p.talk_pressed());
+    // O piloto vai escolher o botão com a UDP Action carregada.
+    p.set_talk_source(TalkSource::Choosing);
+    assert!(!p.talk_pressed() && !p.snapshot().listening);
+    p.on_datagram(&buttons_event(ACTION1), 300);
+    p.on_wheel_button(true, 300);
+    p.on_datagram(&lap_data(1, 10.0, 100, 0), 1_000);
+    assert!(!p.talk_pressed());
+    // Escolhido; a falar, o volante desliga-se: larga-se e passa a contar a UDP Action.
+    p.set_talk_source(TalkSource::Wheel);
+    p.take_talk_events();
+    p.on_wheel_button(true, 2_000);
+    p.tick_wheel_button(2_500);
+    assert!(p.snapshot().listening);
+    p.on_wheel_button(false, 3_000);
+    p.set_talk_source(TalkSource::UdpAction);
+    assert!(!p.talk_pressed() && !p.snapshot().listening);
+    assert_eq!(
+        p.take_talk_events(),
+        vec![PttEvent::TalkStart, PttEvent::TalkEnd { held_ms: 1_000 }]
+    );
+    p.on_datagram(&buttons_event(ACTION1), 4_000);
+    assert!(p.talk_pressed());
+    // Outro jogo com a UDP Action carregada: o "largar" já não chega.
+    p.set_source(Source {
+        game: Game::IRacing,
+        track: None,
+        car: None,
+    });
+    assert!(!p.talk_pressed());
+    // Com o volante, mudar de jogo não corta a pergunta: o "largar" chega na mesma.
+    p.set_talk_source(TalkSource::Wheel);
+    p.on_wheel_button(true, 5_000);
+    p.set_source(Source::default());
+    assert!(p.talk_pressed());
+    p.on_wheel_button(false, 7_000);
+    assert!(!p.talk_pressed());
 }

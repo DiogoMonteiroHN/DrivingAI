@@ -93,6 +93,8 @@ pub struct Pipeline {
     ptt: PushToTalk,
     /// UDP Action (1 a 12) associada a esse botão no jogo.
     talk_action: u8,
+    /// De onde vem o botão: da UDP Action ou lido diretamente do volante.
+    talk_source: TalkSource,
     /// O modo de condução segue o tipo de sessão do jogo até o piloto escolher um.
     mode_auto: bool,
     session_kind: SessionKind,
@@ -329,6 +331,20 @@ const MAX_CLOSED_LAPS: usize = 64;
 /// Eventos do botão guardados por ler (os mais antigos saem primeiro).
 const MAX_TALK_EVENTS: usize = 64;
 
+/// De onde vem o botão para falar. Uma só fonte de cada vez: no F1 25 o mesmo botão pode
+/// chegar pelas duas (lido do volante e como UDP Action) e contava duas vezes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TalkSource {
+    /// A UDP Action do F1 25 (evento `BUTN`): sem botão do volante escolhido, ou com esse
+    /// volante desligado.
+    #[default]
+    UdpAction,
+    /// O botão escolhido na app, lido diretamente do volante (todos os jogos).
+    Wheel,
+    /// Nenhuma: o piloto está agora a escolher o botão (carregar nele não é falar).
+    Choosing,
+}
+
 /// UDP Action usada por defeito para falar.
 pub const DEFAULT_TALK_ACTION: u8 = 1;
 /// Quanto tempo uma repetição pedida pelo piloto espera por uma reta (ms).
@@ -423,6 +439,7 @@ impl Pipeline {
             map_version: 0,
             ptt: PushToTalk::new(),
             talk_action: DEFAULT_TALK_ACTION,
+            talk_source: TalkSource::default(),
             mode_auto: true,
             session_kind: SessionKind::Unknown,
             track_id: None,
@@ -468,11 +485,19 @@ impl Pipeline {
         true
     }
 
-    /// Botão do volante lido diretamente (crate `drivingai-wheel`), para os jogos sem UDP
-    /// Action (iRacing, ACC): o mesmo "segurar = falar, toque = repete" do F1. No F1 25 não
-    /// se usa (o botão chega pelo evento `BUTN`; duas fontes no mesmo botão baralhavam-se).
+    /// Muda a fonte do botão para falar. O que estava carregado na fonte antiga esquece-se
+    /// (o "largar" dela já não conta e o piloto ficava "a falar").
+    pub fn set_talk_source(&mut self, source: TalkSource) {
+        if source != self.talk_source {
+            self.talk_source = source;
+            self.ptt.reset();
+        }
+    }
+
+    /// Botão do volante lido diretamente (crate `drivingai-wheel`): segurar = falar, toque =
+    /// repete, em qualquer jogo. Só conta com [`TalkSource::Wheel`].
     pub fn on_wheel_button(&mut self, down: bool, now_ms: u64) {
-        if self.source.game == Game::F1_25 {
+        if self.talk_source != TalkSource::Wheel {
             return;
         }
         if let Some(ev) = self.ptt.on_button(down, now_ms) {
@@ -483,7 +508,7 @@ impl Pipeline {
     /// Passagem do tempo para o botão do volante sem pacotes do jogo (menu, pausa): o
     /// "segurar = falar" não pode esperar pelo próximo pacote. Chamar umas vezes por segundo.
     pub fn tick_wheel_button(&mut self, now_ms: u64) {
-        if self.source.game == Game::F1_25 {
+        if self.talk_source != TalkSource::Wheel {
             return;
         }
         if let Some(ev) = self.ptt.tick(now_ms) {
@@ -637,6 +662,11 @@ impl Pipeline {
         if source.game != self.source.game {
             self.track_id = None;
             self.track_temp_c = None;
+            // O "largar" da UDP Action vinha do jogo que ficou para trás; o do volante chega
+            // na mesma.
+            if self.talk_source == TalkSource::UdpAction {
+                self.ptt.reset();
+            }
         }
         self.source = source;
     }
@@ -942,9 +972,11 @@ impl Pipeline {
             };
             self.push_spot(call.into_iter().collect(), now_ms);
         }
-        // Botão do volante (evento BUTN). Os botões antes da corrida podem vir com o ano e
-        // os números de imagem a 0 (bug do F1 25): não se usam esses campos aqui.
-        if let Packet::Event(e) = packet
+        // UDP Action (evento BUTN), se for ela a fonte do botão. Os botões antes da corrida
+        // podem vir com o ano e os números de imagem a 0 (bug do F1 25): não se usam esses
+        // campos aqui.
+        if self.talk_source == TalkSource::UdpAction
+            && let Packet::Event(e) = packet
             && let Event::Buttons { status } = e.event
         {
             let down = buttons::is_udp_action_pressed(status, self.talk_action);

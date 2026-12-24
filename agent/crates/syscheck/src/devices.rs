@@ -150,7 +150,7 @@ pub fn wheel_check(found: Option<&[String]>) -> Check {
             Status::Warn,
             "nenhum volante nem comando instalado",
         )
-        .fix("Liga o volante (ou comando) antes de abrir o jogo. O botão para falar com o engenheiro escolhe-se no jogo."),
+        .fix("Liga o volante (ou comando) antes de abrir o jogo. O botão para falar com o engenheiro escolhe-se nesta janela, em \"Botão do volante para falar\"."),
         Some(list) => {
             let n = list.len();
             let mostra: Vec<&str> = list.iter().take(4).map(String::as_str).collect();

@@ -13,12 +13,14 @@ use drivingai_audio::{Speaker, Voice};
 use drivingai_diag::Log;
 use drivingai_engineer::{Decision, DriverPrefs, DrivingMode, PttEvent, speech};
 use drivingai_live::{LiveConfig, LiveHub, LiveServer};
-use drivingai_pipeline::{Game, Pipeline, Source};
+use drivingai_pipeline::{Game, Pipeline, Source, TalkSource};
 use drivingai_telemetry_acc::AccSource;
 use drivingai_telemetry_f1::DEFAULT_UDP_PORT;
 use drivingai_telemetry_iracing::{IracingSource, SourceState};
 use drivingai_telemetry_lmu::LmuSource;
 use drivingai_voice::{Library, Speech};
+
+use crate::volante::{Aviso, BotaoVolante, Estado, Falha, Volante};
 
 /// Margem para a voz gerada na hora (arranque e ritmo estimado).
 const GENERATED_MARGIN: Duration = Duration::from_millis(1_500);
@@ -119,8 +121,8 @@ pub struct Agent {
     usage_io: Mutex<bool>,
     /// Clips dos melhores momentos (recebem as voltas fechadas), se houver.
     clips: Mutex<Option<Arc<crate::clips::Clips>>>,
-    /// Botão do volante lido diretamente (iRacing, ACC).
-    volante: std::sync::OnceLock<crate::volante::Volante>,
+    /// Botão do volante lido diretamente (todos os jogos).
+    volante: std::sync::OnceLock<Volante>,
 }
 
 /// Intervalo entre leituras do próprio processo.
@@ -133,7 +135,8 @@ struct Inner {
     udp_error: Option<String>,
     live_url: Option<String>,
     last_radio: String,
-    listening: bool,
+    /// Como está o botão do volante (a janela avisa quando o volante se desliga).
+    volante: Estado,
     /// Pedaços de voz gravados da língua do piloto (`None`: só a voz gerada na hora).
     library: Option<Library>,
     /// O que a janela diz sobre a biblioteca de voz.
@@ -187,6 +190,8 @@ pub struct Status {
     pub ideal_ms: Option<u32>,
     pub radio: String,
     pub a_ouvir: bool,
+    /// Como está o botão do volante (ver `volante::Estado::id`).
+    pub volante: &'static str,
     /// O reconhecimento de voz está pronto (a janela mostra os exemplos de pedidos).
     pub microfone: bool,
     pub ecra_url: Option<String>,
@@ -363,7 +368,7 @@ impl Agent {
                 udp_error: None,
                 live_url: live.as_ref().map(|s| s.url("127.0.0.1")),
                 last_radio: String::new(),
-                listening: false,
+                volante: Estado::default(),
                 library,
                 library_note,
                 voz_le_pt,
@@ -384,15 +389,13 @@ impl Agent {
             clips: Mutex::new(None),
             volante: std::sync::OnceLock::new(),
         });
-        // Botão do volante (iRacing, ACC): a thread só guarda uma referência fraca ao agente.
+        // Botão do volante: a thread só guarda uma referência fraca ao agente.
         let fraco = Arc::downgrade(&agent);
-        let _ = agent
-            .volante
-            .set(crate::volante::Volante::arrancar(move |carregado| {
-                if let Some(a) = fraco.upgrade() {
-                    a.on_wheel_button(carregado);
-                }
-            }));
+        let _ = agent.volante.set(Volante::arrancar(move |aviso| {
+            if let Some(a) = fraco.upgrade() {
+                a.on_wheel(aviso);
+            }
+        }));
         // Medidor do próprio processo, numa thread à parte (barato: só este processo).
         let m = agent.clone();
         if let Err(e) = thread::Builder::new()
@@ -768,19 +771,16 @@ impl Agent {
         for ev in talk {
             match ev {
                 PttEvent::TalkStart => {
-                    s.listening = true;
                     // O piloto vai falar: a voz cala-se, exceto um aviso crítico.
                     if !s.pipe.saying_critical() {
                         self.speaker.stop();
                     }
                 }
-                PttEvent::TalkEnd { .. } => s.listening = false,
                 PttEvent::Stuck => {
-                    s.listening = false;
                     self.log
                         .warn("botão", "botão para falar preso mais de 20 s");
                 }
-                PttEvent::Repeat => {}
+                PttEvent::TalkEnd { .. } | PttEvent::Repeat => {}
             }
         }
     }
@@ -881,7 +881,10 @@ impl Agent {
             alvo_ms: snap.target_ms,
             ideal_ms: snap.ideal_ms,
             radio: s.last_radio.clone(),
-            a_ouvir: s.listening,
+            // O estado do botão agora (não o último evento: uma sessão nova ou a troca da
+            // fonte do botão esquecem-no sem evento, e a janela ficava "a ouvir").
+            a_ouvir: snap.listening,
+            volante: s.volante.id(),
             microfone: s.ouvido.is_some(),
             ecra_url: s.live_url.clone(),
             voz_velocidade: prefs.voice_rate_pct,
@@ -1367,42 +1370,62 @@ impl Agent {
         self.lock().pipe.set_talk_action(action)
     }
 
-    /// O botão do volante lido diretamente mudou (`Some`) ou o tempo passou com ele
-    /// carregado (`None`). iRacing e ACC; no F1 25 o pipeline ignora.
-    pub fn on_wheel_button(&self, carregado: Option<bool>) {
+    /// O que a thread do volante diz: o botão mudou, o tempo passou com ele carregado, ou o
+    /// volante ligou-se, desligou-se ou está a ser escolhido.
+    pub fn on_wheel(&self, aviso: Aviso) {
         let mut s = self.lock();
         let now_ms = s.started.elapsed().as_millis() as u64;
-        match carregado {
-            Some(c) => s.pipe.on_wheel_button(c, now_ms),
-            None => s.pipe.tick_wheel_button(now_ms),
+        match aviso {
+            Aviso::Botao(down) => s.pipe.on_wheel_button(down, now_ms),
+            Aviso::Tique => s.pipe.tick_wheel_button(now_ms),
+            Aviso::Estado(e) => {
+                s.volante = e;
+                s.pipe.set_talk_source(match e {
+                    Estado::Ligado => TalkSource::Wheel,
+                    Estado::AEscolher => TalkSource::Choosing,
+                    Estado::SemBotao | Estado::Desligado => TalkSource::UdpAction,
+                });
+                match e {
+                    Estado::Ligado => self.log.info("botão", "volante ligado"),
+                    Estado::Desligado => self.log.warn(
+                        "botão",
+                        "volante escolhido não encontrado; no F1 25 conta a UDP Action",
+                    ),
+                    Estado::SemBotao | Estado::AEscolher => {}
+                }
+            }
         }
         self.after_packet(&mut s, Vec::new(), now_ms);
     }
 
     /// Botão do volante a seguir (`None`: nenhum).
-    pub fn set_wheel_button(&self, b: Option<&crate::volante::BotaoVolante>) -> Result<(), String> {
-        match self.volante.get() {
-            Some(v) => {
-                v.usar(b)?;
-                match b {
-                    Some(b) => self.log.info(
-                        "botão",
-                        format!("volante {} ({}), botão {}", b.nome, b.dispositivo, b.botao),
-                    ),
-                    None => self.log.info("botão", "sem botão do volante"),
-                }
-                Ok(())
-            }
-            None => Err("A leitura do volante não arrancou.".into()),
+    pub fn set_wheel_button(&self, b: Option<&BotaoVolante>) -> Result<(), Falha> {
+        self.volante.get().ok_or(Falha::parou())?.usar(b)?;
+        match b {
+            Some(b) => self.log.info(
+                "botão",
+                format!("volante {} ({}), botão {}", b.nome, b.dispositivo, b.botao),
+            ),
+            None => self.log.info("botão", "sem botão do volante"),
         }
+        Ok(())
     }
 
     /// Espera que o piloto carregue num botão do volante (bloqueia até 10 s).
-    pub fn choose_wheel_button(&self) -> Result<crate::volante::BotaoVolante, String> {
-        self.volante
-            .get()
-            .ok_or_else(|| "A leitura do volante não arrancou.".to_string())?
-            .escolher()
+    pub fn choose_wheel_button(&self) -> Result<BotaoVolante, Falha> {
+        let r = self.volante.get().ok_or(Falha::parou())?.escolher();
+        if let Err(f) = &r {
+            // Vai com o "Reportar problema": diz que volantes o Windows deixou abrir.
+            self.log.warn(
+                "botão",
+                format!(
+                    "nenhum botão escolhido ({}); volantes abertos: [{}]",
+                    f.erro,
+                    f.volantes.join(", ")
+                ),
+            );
+        }
+        r
     }
 
     pub fn live_url(&self) -> Option<String> {
