@@ -78,6 +78,6 @@ export async function GET(req: Request, ctx: RouteContext<"/[lang]/conta/sessoes
   });
 }
 
-// Os pedaços (até 7 numa resposta de 2 000 caracteres) pedem-se ao mesmo tempo, cada um com
+// Os pedaços (até ≈ 10 numa resposta de 2 000 caracteres) pedem-se ao mesmo tempo, cada um com
 // 30 s no máximo: 60 s chegam.
 export const maxDuration = 60;
