@@ -1,5 +1,5 @@
 import { hasLocale } from "@/i18n/config";
-import { erroExportar, ficheirosDoPiloto, nomeFicheiro, origemDoSite, pedidoExportar, VALIDADE_LINKS_S, voltasCsv } from "@/lib/exportar";
+import { BUCKETS, corpoJson, erroExportar, ficheirosDoPiloto, nomeFicheiro, origemDoSite, pedidoExportar, VALIDADE_LINKS_S, voltasCsv } from "@/lib/exportar";
 import { supabaseServidor } from "@/lib/supabase";
 
 // Exportar os meus dados: POST de um formulário da página, uma parte de cada vez (uma
@@ -33,7 +33,7 @@ export async function POST(pedido: Request, ctx: RouteContext<"/[lang]/conta/exp
   let corpo: string;
   let tipo: string;
   if (p.formato === "json") {
-    corpo = JSON.stringify(tudo, null, 1);
+    corpo = corpoJson(tudo);
     tipo = "application/json; charset=utf-8";
   } else if (p.formato === "csv") {
     corpo = voltasCsv(tudo);
@@ -43,7 +43,7 @@ export async function POST(pedido: Request, ctx: RouteContext<"/[lang]/conta/exp
     // Se um lote falhar, não se entrega uma lista a meio sem aviso.
     const linhas: string[] = [];
     const ficheiros = ficheirosDoPiloto(tudo, u.user.id);
-    for (const bucket of ["laps", "clips"] as const) {
+    for (const bucket of BUCKETS) {
       const caminhos = ficheiros.filter((x) => x.bucket === bucket).map((x) => x.caminho);
       for (let i = 0; i < caminhos.length; i += 500) {
         const { data: links, error: e } = await supabase.storage.from(bucket)

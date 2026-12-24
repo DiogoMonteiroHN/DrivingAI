@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { celula, erroExportar, ficheirosDoPiloto, nomeFicheiro, origemDoSite, pedidoExportar, tempo, voltasCsv } from "./exportar.ts";
+import { celula, corpoJson, erroExportar, ficheirosDoPiloto, nomeFicheiro, origemDoSite, pedidoExportar, tempo, voltasCsv } from "./exportar.ts";
 
 const EU = "00000000-0000-0000-0000-0000000000a1";
 const OUTRO = "00000000-0000-0000-0000-0000000000b2";
@@ -37,12 +37,34 @@ test("CSV das voltas com a sessão de cada uma", () => {
 test("ficheiros: só os da pasta do próprio", () => {
   const f = ficheirosDoPiloto({
     laps: [`laps/${EU}/s1/1.zst`, `laps/${OUTRO}/s9/1.zst`, `laps/${EU}/../${OUTRO}/1.zst`, null, `clips/${EU}/x.mp4`],
+    telemetria: [`telemetria/${EU}/s1/1.zst`, `telemetria/${OUTRO}/s9/1.zst`, `telemetria/${EU}/../${OUTRO}/1.zst`, `laps/${EU}/s1/1.zst`, 7],
     clips: ["11111111-2222-3333-4444-555555555555", "../x", 5],
   }, EU);
   assert.deepEqual(f, [
     { bucket: "laps", caminho: `${EU}/s1/1.zst` },
+    { bucket: "telemetria", caminho: `${EU}/s1/1.zst` },
     { bucket: "clips", caminho: `${EU}/11111111-2222-3333-4444-555555555555.mp4` },
   ]);
+});
+
+test("base de dados ainda sem a telemetria completa: só as voltas e os clips", () => {
+  assert.deepEqual(ficheirosDoPiloto({ laps: [`laps/${EU}/s1/1.zst`], clips: [] }, EU), [{ bucket: "laps", caminho: `${EU}/s1/1.zst` }]);
+  assert.deepEqual(ficheirosDoPiloto({}, EU), []);
+});
+
+test("JSON legível enquanto couber; depois sem espaços, com os mesmos dados", () => {
+  assert.equal(corpoJson({ a: [1, 2] }), '{\n "a": [\n  1,\n  2\n ]\n}');
+  // Os bytes contam, não os caracteres: "é" são dois.
+  assert.equal(corpoJson({ a: "é" }, 14), '{\n "a": "é"\n}');
+  assert.equal(corpoJson({ a: "é" }, 13), '{"a":"é"}');
+  // Uma página com 20 corridas de 22 carros e 78 voltas cabe nos 4,5 MB de uma resposta da Vercel.
+  const lista = (v: number) => Array(78).fill(v);
+  const voltas = { t: lista(93120), s1: lista(31200), s2: lista(34020), s3: lista(27900), ok: lista(1), meta: lista(5307840), pos: lista(12), comp: lista(17), idade: lista(23), box: lista(1), pen: lista(10) };
+  const pagina = { sessao_concorrentes: Array(20).fill({ session_id: EU, dados: { v: 1, final: true, carros: Array(22).fill({ carro: 11, ia: true, voltas }) } }) };
+  assert.ok(JSON.stringify(pagina, null, 1).length > 4_500_000, "com um número por linha não cabia");
+  const corpo = corpoJson(pagina);
+  assert.ok(corpo.length < 2_000_000, String(corpo.length));
+  assert.deepEqual(JSON.parse(corpo), pagina);
 });
 
 test("pedidos válidos: formato e parte que combinam", () => {
