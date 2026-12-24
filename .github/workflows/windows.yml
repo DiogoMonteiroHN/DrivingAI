@@ -56,6 +56,50 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           # O custo do ecrã ao vivo não pode crescer com o número de voltas.
           cargo test --release -p drivingai-pipeline -- --ignored
+      # Clips: grava a sério uma janela nossa e confirma o MP4 (só há captura no Windows).
+      # Os Windows Server podem não trazer o codificador H.264: instala-se o Media Foundation.
+      # Se o runner não puder mesmo gravar, o passo do teste fica "skipped" e este avisa no
+      # resumo que os clips NÃO foram testados. Se puder, qualquer falha do teste é vermelha.
+      # (Mensagens sem acentos: o PowerShell 5.1, o único que vê as APIs do Windows, troca-os.)
+      - name: Clips, ver se o runner consegue gravar
+        id: clips
+        shell: powershell
+        timeout-minutes: 5
+        run: |
+          $h264 = "$env:SystemRoot\System32\mfh264enc.dll"
+          if (-not (Test-Path $h264)) {
+            try { Install-WindowsFeature Server-Media-Foundation | Format-List Success, RestartNeeded, ExitCode }
+            catch { Write-Host "Server-Media-Foundation nao se instalou: $_" }
+          }
+          $falta = @()
+          if (-not (Test-Path $h264)) { $falta += 'codificador H.264 do Windows' }
+          $captura = $false
+          try { $captura = [Windows.Graphics.Capture.GraphicsCaptureSession,Windows.Graphics.Capture,ContentType=WindowsRuntime]::IsSupported() }
+          catch { Write-Host "Windows.Graphics.Capture: $_" }
+          if (-not $captura) { $falta += 'captura de janelas (Windows.Graphics.Capture)' }
+          if ($falta.Count -eq 0) {
+            Add-Content -Path $env:GITHUB_OUTPUT -Value 'pode=true' -Encoding ascii
+          } else {
+            $aviso = "Os clips NAO foram testados: este runner nao tem " + ($falta -join ' nem ') + ". Testar num PC com Windows 11."
+            Write-Host "::warning title=Clips NAO testados::$aviso"
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "## Clips NAO testados`n`n$aviso" -Encoding ascii
+          }
+      - name: Clips, gravar uma janela a sério
+        if: steps.clips.outputs.pode == 'true'
+        timeout-minutes: 5
+        run: |
+          cargo test --workspace --lib -- --ignored --nocapture clip_a_serio_no_windows | Tee-Object -Variable saida
+          if ($LASTEXITCODE) { exit 1 }
+          # Um nome trocado corria 0 testes e "passava".
+          if (-not ($saida -match 'CLIP-A-SERIO: OK')) { throw 'o teste dos clips não correu' }
+      # O clip da nossa janela de teste, para se poder ver a qualidade.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.clips.outputs.pode == 'true' }}
+        with:
+          name: clip-de-teste
+          path: agent/target/clip-a-serio/*.mp4
+          if-no-files-found: ignore
+          retention-days: 7
 
   # App Tauri (janela + bandeja): projeto à parte; confirma que compila no Windows e que o
   # instalador (NSIS) se gera. O instalador fica como artefacto do workflow para testar no PC.

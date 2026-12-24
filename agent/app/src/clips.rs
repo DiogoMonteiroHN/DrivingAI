@@ -394,7 +394,9 @@ fn correr(
         if opcao != Some(config) {
             opcao = Some(config);
             // O piloto mexeu: tenta-se já, sem esperar pelo fim de uma pausa.
-            vigia = Vigia::default();
+            if gravador.is_none() {
+                vigia = Vigia::default();
+            }
             log.info("clips", format!("opção dos clips: {}", config.resumo()));
         }
         let modo = regras::modo_efetivo(config.ligado, config.modo, eleg);

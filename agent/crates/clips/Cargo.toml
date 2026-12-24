@@ -33,3 +33,7 @@ windows = { version = "0.62.2", features = [
     "Storage_Streams",
     "System_Threading",
 ] }
+
+# Só para o teste no Windows (`src/teste_windows.rs`): abrir o clip com as APIs do Windows.
+[target.'cfg(windows)'.dev-dependencies]
+windows = { version = "0.62.2", features = ["Foundation_Collections", "Graphics_Imaging", "Media_Editing", "Storage"] }
