@@ -579,11 +579,7 @@ fn main() {
             app.run(move |app, event| {
                 // Ao sair, guardar os registos desta sessão.
                 if let RunEvent::Exit = event {
-                    // A última volta fechada segue para a fila (sem esperar).
-                    agent_exit.flush_laps(true);
-                    agent_exit.save_prefs_now();
-                    voltas::esperar_fila(Duration::from_millis(800));
-                    voltas::ultimo_envio();
+                    voltas::ao_sair(&agent_exit);
                     log_exit.info("app", "saída");
                     let _ = log_exit.flush_to_disk(&data_dir());
                     // Sai já: o que o Windows ainda mandasse à janela depois deste evento

@@ -111,7 +111,6 @@ fn ano_atual() -> u16 {
 /// Voltas entregues à thread da fila e ainda por guardar (para esperar por elas ao sair).
 static EM_TRANSITO: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-/// Entrega uma volta à thread da fila, sem esperar. `false` se a fila parou.
 /// O que segue para a thread da fila, por ordem: as voltas de uma sessão e, no fim dela, o
 /// resumo final da licença (pode haver contagens depois da última volta fechada).
 pub enum Entrega {
@@ -142,6 +141,7 @@ pub enum Entrega {
     },
 }
 
+/// Entrega algo à thread da fila, sem esperar. `false` se a fila parou.
 pub fn entregar(tx: &SyncSender<Entrega>, v: Entrega) -> bool {
     use std::sync::atomic::Ordering;
     EM_TRANSITO.fetch_add(1, Ordering::SeqCst);
@@ -154,8 +154,17 @@ pub fn entregar(tx: &SyncSender<Entrega>, v: Entrega) -> bool {
     }
 }
 
+/// A app vai fechar, a sair ou para instalar uma versão nova: a última volta segue para a fila,
+/// as preferências guardam-se e faz-se o último envio. Demora no máximo 3,3 s.
+pub fn ao_sair(agent: &crate::agent::Agent) {
+    agent.flush_laps(true);
+    agent.save_prefs_now();
+    esperar_fila(Duration::from_millis(800));
+    ultimo_envio();
+}
+
 /// Ao fechar a app: espera (no máximo `prazo`) que as voltas entregues fiquem guardadas.
-pub fn esperar_fila(prazo: Duration) {
+fn esperar_fila(prazo: Duration) {
     let fim = std::time::Instant::now() + prazo;
     while EM_TRANSITO.load(std::sync::atomic::Ordering::SeqCst) > 0
         && std::time::Instant::now() < fim
@@ -176,7 +185,7 @@ fn acordar_envio() {
 
 /// Ao fechar a app, depois de [`esperar_fila`]: as sessões acabaram; um último envio, com o
 /// prazo rígido [`PRAZO_AO_SAIR`] (se a rede falhou da última vez, nem tenta).
-pub fn ultimo_envio() {
+fn ultimo_envio() {
     let Some(tx) = ENVIO.get() else { return };
     voltas::fechar_todas(&pasta_fila());
     let (pronto, acabou) = mpsc::channel();

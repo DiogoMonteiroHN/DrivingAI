@@ -105,7 +105,7 @@ impl ShmGames {
 /// Sem pacotes há mais do que isto: o jogo não está a enviar.
 const GAME_TIMEOUT: Duration = Duration::from_secs(2);
 /// Quem fecha a app e a abre logo a seguir: a anterior ainda tem a porta do jogo durante o
-/// último envio (até 3,3 s, ver `voltas::ultimo_envio`). Só depois disto se diz que é outra app.
+/// último envio (até 3,3 s, ver `voltas::ao_sair`). Só depois disto se diz que é outra app.
 const PORTA_OCUPADA: Duration = Duration::from_secs(6);
 
 pub struct Agent {

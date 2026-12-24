@@ -46,7 +46,7 @@ use drivingai_live::painel::{
     SEM_SINAL,
 };
 use drivingai_telemetry_f1::{
-    Ambiente, CarDamage, CarStatus, Header, Packet, PacketSession, SessionKind,
+    Ambiente, CarDamage, CarStatus, Formula, Header, Packet, PacketSession, SessionKind,
 };
 
 use crate::Game;
@@ -289,7 +289,7 @@ impl Recolha {
         // Antes do pacote de sessão não se sabe se é contrarrelógio nem a categoria.
         let conta = s.is_some_and(|s| s.tipo != SessionKind::TimeTrial);
         let estado = self.estado.as_ref().map(|l| &l.v);
-        let f1 = formula.is_some_and(formula_1);
+        let f1 = formula.is_some_and(|f| Formula(f).f1_tyres());
         Painel {
             pneus: self.pneus(conta, formula),
             contrarrelogio: s.is_some_and(|s| s.tipo == SessionKind::TimeTrial),
@@ -324,7 +324,7 @@ impl Recolha {
         };
         // Os limites de temperatura são de pneus secos da F1, sem chuva.
         let seco = matches!(composto, Some("macio" | "medio" | "duro"))
-            && formula.is_some_and(formula_1)
+            && formula.is_some_and(|f| Formula(f).f1_tyres())
             && self
                 .sessao
                 .and_then(|s| s.v.ceu)
@@ -373,16 +373,10 @@ fn graus(v: Option<f32>) -> Option<i8> {
         .map(|t| t.round() as i8)
 }
 
-/// Categorias da F1 com os compostos C0 a C6 (`m_formula` da especificação).
-fn formula_1(formula: u8) -> bool {
-    // 0 F1 Modern, 3 F1 Generic, 6 Esports, 8 F1 World, 9 F1 Elimination, 13 F1 26.
-    matches!(formula, 0 | 3 | 6 | 8 | 9 | 13)
-}
-
 /// Nome do composto e número C, pelas tabelas da especificação para cada categoria.
 fn composto(formula: u8, real: u8, visual: u8) -> (Option<&'static str>, Option<u8>) {
     match formula {
-        f if formula_1(f) => {
+        f if Formula(f).f1_tyres() => {
             let nome = match visual {
                 16 => "macio",
                 17 => "medio",

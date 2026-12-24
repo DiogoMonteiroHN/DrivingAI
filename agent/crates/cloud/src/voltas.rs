@@ -1,5 +1,6 @@
-//! Envio das voltas para a cloud (passo 2.2, parte 4): depois da sessão, as voltas que a
-//! app guardou numa fila local seguem para o Supabase, com a sessão do piloto.
+//! Envio das voltas para a cloud (passo 2.2, parte 4): as voltas que a app guarda numa fila
+//! local seguem para o Supabase pouco depois de cada uma (ver [`crate::envio`]), com a sessão
+//! do piloto.
 //!
 //! Fila no PC: `<pasta>/<id local>/sessao.json` (a sessão e, depois de criada, o id dela na
 //! cloud) e, por volta, `volta-<n>.zst` (o ficheiro do `lapfile`) + `volta-<n>.json` (tempos);
