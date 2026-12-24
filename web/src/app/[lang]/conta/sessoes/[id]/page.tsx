@@ -28,7 +28,7 @@ import { ExportarSetup } from "./exportar";
 import { importavel } from "@/lib/setup-ficheiro";
 import { Debrief } from "./debrief";
 import { lerDebrief } from "@/lib/debrief-dados";
-import { lerResultado } from "@/lib/setup-ia";
+import { lerResultado, SETUP_IA_ABERTO } from "@/lib/setup-ia";
 import { SetupIa } from "./setup-ia";
 import { SetupRecomendado } from "./recomendado";
 import { AreaAnalise, Interruptor, PainelAvancado, SoNoSimples } from "./modo";
@@ -227,7 +227,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
             <Debrief lang={lang} sessao={id} inicial={debrief} semPlano={comPlano === false} t={t.debrief} />
           </Cartao>
         )}
-        <Cartao titulo={t.setupIa.titulo} idTitulo="setup-ia-titulo">
+        <Cartao titulo={SETUP_IA_ABERTO ? t.setupIa.titulo : `${t.setupIa.titulo} (${d.painel.emBreve})`} idTitulo="setup-ia-titulo">
           <SetupIa
             lang={lang}
             sessao={id}
@@ -237,6 +237,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
               return typeof c === "string" && !Number.isNaN(Date.parse(c)) ? fmtData.format(new Date(c)) : null;
             })()}
             semPlano={comPlano === false}
+            aberto={SETUP_IA_ABERTO}
             semSetupNoJogo={s.jogo === "lmu"}
             t={t.setupIa}
             nomes={d.biblioteca.nomesValores as Record<string, string>}

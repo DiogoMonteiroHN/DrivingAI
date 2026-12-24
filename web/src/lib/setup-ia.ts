@@ -2,6 +2,12 @@
  *  `setup-engenheiro`, que já só deixa passar o que as regras permitem; aqui só se lê o
  *  resultado (da função ou da tabela `setup_sugestoes`) sem confiar no formato. */
 
+/** As sugestões com IA ficam "em breve" por decisão do Diogo (24/12): a função
+ *  `setup-engenheiro` não está publicada. Enquanto for `false`, a página diz que está em
+ *  preparação, não mostra o botão e o servidor não faz o pedido. Passar a `true` só no PR
+ *  que publica a função. */
+export const SETUP_IA_ABERTO: boolean = false;
+
 export type AlteracaoIa = { parametro: string; de: number | null; para: number; motivo: string };
 export type ResultadoSetupIa = {
   resumo: string;

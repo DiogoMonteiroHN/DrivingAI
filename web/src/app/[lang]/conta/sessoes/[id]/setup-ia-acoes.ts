@@ -2,7 +2,7 @@
 
 import { hasLocale, HTML_LANG } from "@/i18n/config";
 import { exigirConta } from "@/lib/conta";
-import { lerResultado, PARA, type ResultadoSetupIa } from "@/lib/setup-ia";
+import { lerResultado, PARA, type ResultadoSetupIa, SETUP_IA_ABERTO } from "@/lib/setup-ia";
 import { supabaseConfigurado } from "@/lib/supabase-cliente";
 
 export type EstadoSetupIa = {
@@ -19,6 +19,7 @@ export async function pedirSetupIa(anterior: EstadoSetupIa, dados: FormData): Pr
   const lang = String(dados.get("lang") ?? "");
   const sessao = String(dados.get("sessao") ?? "").toLowerCase();
   const falha = (erro: EstadoSetupIa["erro"]): EstadoSetupIa => ({ ...anterior, erro });
+  if (!SETUP_IA_ABERTO) return falha("configurar");
   const para = String(dados.get("para") ?? "");
   if (!hasLocale(lang) || !UUID.test(sessao)) return falha("falhou");
   // Sem saber para que sessão é o setup não se sabe se já há parc fermé: tem de se escolher.

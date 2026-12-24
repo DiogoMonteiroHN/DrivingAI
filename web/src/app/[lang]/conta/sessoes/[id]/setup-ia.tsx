@@ -16,8 +16,10 @@ type Textos = {
 const botao = "min-h-11 w-fit cursor-pointer rounded-lg bg-botao px-4 text-white disabled:cursor-wait disabled:opacity-60";
 
 /** Sugestões de setup do engenheiro (IA) para esta sessão; a última fica guardada. */
-export function SetupIa({ lang, sessao, inicial, criada, semPlano, semSetupNoJogo = false, t, nomes, sep }: {
+export function SetupIa({ lang, sessao, inicial, criada, semPlano, aberto, semSetupNoJogo = false, t, nomes, sep }: {
   lang: string; sessao: string; inicial: ResultadoSetupIa | null; semPlano: boolean; t: Textos;
+  /** `false` = "em breve" (`SETUP_IA_ABERTO`): diz que está em preparação, sem botão. */
+  aberto: boolean;
   /** O jogo não publica o setup (LMU, 5.3): nunca há valores; diz-se isso em vez de "ainda". */
   semSetupNoJogo?: boolean;
   /** Quando foi pedida a sugestão guardada (já formatado), ou null. */
@@ -27,7 +29,7 @@ export function SetupIa({ lang, sessao, inicial, criada, semPlano, semSetupNoJog
   const [estado, acao, aEnviar] = useActionState<EstadoSetupIa, FormData>(pedirSetupIa, { resultado: inicial });
   const r = estado.resultado;
 
-  if (!r && semPlano) {
+  if (!r && (semPlano || !aberto)) {
     return (
       <div className="flex flex-col gap-3">
         <p className="text-texto-2">{t.texto}</p>
@@ -41,7 +43,7 @@ export function SetupIa({ lang, sessao, inicial, criada, semPlano, semSetupNoJog
       {!r && <p className="text-texto-2">{t.texto}</p>}
       {r && estado.resultado === inicial && criada && <p className="text-sm text-texto-3">{t.pedidaEm.replace("{d}", criada)}</p>}
       {r && <Resultado r={r} t={t} nomes={nomes} sep={sep} semSetupNoJogo={semSetupNoJogo} />}
-      <form action={acao} className="flex flex-col gap-3">
+      {aberto && <form action={acao} className="flex flex-col gap-3">
         <input type="hidden" name="lang" value={lang} />
         <input type="hidden" name="sessao" value={sessao} />
         <label htmlFor="setup-ia-para" className="font-semibold">{t.para}</label>
@@ -63,7 +65,7 @@ export function SetupIa({ lang, sessao, inicial, criada, semPlano, semSetupNoJog
         <p role="status" className="text-texto-2">
           {aEnviar ? t.aPensar : estado.resultado && estado.resultado !== inicial && !estado.erro ? t.pronto : ""}
         </p>
-      </form>
+      </form>}
       <p className="text-sm text-texto-3">{t.aviso}</p>
     </div>
   );
