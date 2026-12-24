@@ -125,6 +125,7 @@
     if (ultimaConta) conta(ultimaConta);
     if (ultimoEstado) show(ultimoEstado);
     if (ultimasPropostas) propostas(ultimasPropostas);
+    volanteMostrar();
   }
   var ultimaConta = null, ultimoEstado = null;
   invoke("lingua").then(function (v) {
@@ -205,6 +206,7 @@
     var atual = s.modo_atual_id ? (t("modo." + s.modo_atual_id) || s.modo_atual) : s.modo_atual;
     $("modo-ajuda").textContent = ajuda +
       (s.modo === "auto" && atual ? " " + t("modo.agora", { modo: atual }) : "");
+    volanteMostrar();
   }
   var modes = [];
 
@@ -301,50 +303,91 @@
       .catch(function (e) { $("modo-ajuda").textContent = String(e); });
   });
 
+  // ---- Botão do volante para falar (igual em todos os jogos) -----------------------
+  // Fica guardado nesta janela (localStorage) e volta a ser dado à app a cada arranque.
+  // UDP Action (só F1 25): a alternativa, para quando a app não consegue ler o volante. A
+  // app usa-a sozinha sem botão escolhido ou com o volante desligado.
   var sel = $("botao");
   for (var i = 1; i <= 12; i++) sel.appendChild(new Option("UDP Action " + i, String(i)));
-  sel.value = localStorage.getItem("lm-botao") || "1";
-  function button() {
+  try { sel.value = localStorage.getItem("lm-botao") || "1"; } catch (e) {}
+  if (!sel.value) sel.value = "1";
+  invoke("definir_botao", { acao: Number(sel.value) }).catch(function () {});
+  sel.addEventListener("change", function () {
     invoke("definir_botao", { acao: Number(sel.value) })
-      .then(function () { localStorage.setItem("lm-botao", sel.value); })
+      .then(function () { try { localStorage.setItem("lm-botao", sel.value); } catch (e) {} volanteMostrar(); })
       .catch(function () {});
-  }
-  sel.addEventListener("change", button);
-  button();
+  });
 
-  // Botão do volante no iRacing e no ACC (lido diretamente do volante). Fica guardado
-  // nesta janela, como a UDP Action, e volta a ser dado à app a cada arranque.
-  // Textos de `volante.*` por traduzir (pedido à Conta B): até lá, PT-PT.
   function volanteGuardado() {
-    try { return JSON.parse(localStorage.getItem("lm-volante") || "null"); } catch (e) { return null; }
+    try {
+      var b = JSON.parse(localStorage.getItem("lm-volante") || "null");
+      var ok = b && typeof b.dispositivo === "string" && typeof b.nome === "string" &&
+        b.botao === (b.botao & 0xffff);
+      return ok ? b : null;
+    } catch (e) { return null; }
   }
-  function volanteMostrar(b, msg) {
-    var p = $("volante-escolhido");
-    if (msg) p.textContent = msg;
-    else if (b) p.textContent = (tOuNada("volante.escolhido") || "Botão {botao} de {nome}")
-      .split("{botao}").join(String(b.botao)).split("{nome}").join(b.nome);
-    else p.textContent = tOuNada("volante.nenhum") || "Nenhum botão escolhido.";
-    $("volante-esquecer").hidden = !b;
+  /** Segundos que faltam para carregar no botão (null: não está a escolher). */
+  var volanteFalta = null;
+  /** A última escolha falhada: {erro, volantes}, até se escolher outra vez. */
+  var volanteFalha = null;
+  /** Quando se deu o botão à app: só depois de ela procurar o volante é que se avisa. */
+  var volanteDesde = 0;
+  function volantePor(id, texto) {
+    // Só mexe no que mudou: os leitores de ecrã leem estas linhas quando mudam.
+    if ($(id).textContent !== texto) $(id).textContent = texto;
+  }
+  function volanteMostrar() {
+    var b = volanteGuardado(), s = ultimoEstado || {}, txt, aviso = false;
+    var nome = b && (b.nome || b.dispositivo);
+    if (volanteFalta !== null) txt = t("volante.agora");
+    else if (b && s.volante === "desligado" && Date.now() - volanteDesde > 3000) {
+      txt = t("volante.desligado", { nome: nome });
+      aviso = true;
+    } else if (b) {
+      // Com o botão carregado, diz que está a ouvir: serve para experimentar sem o jogo.
+      txt = t("volante.escolhido", { botao: b.botao, nome: nome }) + (s.a_ouvir ? " " + t("estado.aOuvir") : "");
+    } else if (sel.value !== "1") {
+      // A 1 é a de origem: só se fala das outras, que foram mesmo escolhidas.
+      txt = t("volante.nenhumUdp", { n: sel.value });
+    } else txt = t("volante.nenhum");
+    volantePor("volante-escolhido", txt);
+    $("volante-escolhido").className = aviso ? "aviso" : "";
+    volantePor("volante-erro", volanteFalha
+      ? (t("volante.erro." + volanteFalha.erro, { nomes: (volanteFalha.volantes || []).join(", ") }) || t("volante.erro.parou"))
+      : "");
+    volantePor("volante-escolher", volanteFalta !== null
+      ? t("volante.aEspera", { s: volanteFalta }) : t("volante.escolher"));
+    $("volante-escolher").disabled = volanteFalta !== null;
+    $("volante-esquecer").hidden = !b || volanteFalta !== null;
   }
   function volanteUsar(b) {
-    return invoke("definir_botao_volante", { botao: b })
-      .then(function () {
-        try {
-          if (b) localStorage.setItem("lm-volante", JSON.stringify(b));
-          else localStorage.removeItem("lm-volante");
-        } catch (e) {}
-        volanteMostrar(b);
-      })
-      .catch(function (e) { volanteMostrar(volanteGuardado(), String(e)); });
+    return invoke("definir_botao_volante", { botao: b }).then(function () {
+      try {
+        if (b) localStorage.setItem("lm-volante", JSON.stringify(b));
+        else localStorage.removeItem("lm-volante");
+      } catch (e) {}
+      volanteFalha = null;
+      volanteDesde = Date.now();
+    }).catch(function (e) {
+      // Um botão guardado que a app não percebe é como não ter nenhum.
+      if (e && e.erro === "invalido") { try { localStorage.removeItem("lm-volante"); } catch (x) {} }
+      else volanteFalha = { erro: "parou" };
+    }).then(volanteMostrar);
   }
   $("volante-escolher").addEventListener("click", function () {
-    var b = $("volante-escolher");
-    b.disabled = true;
-    volanteMostrar(null, tOuNada("volante.agora") || "Carrega agora no botão do volante…");
-    invoke("escolher_botao_volante")
-      .then(volanteUsar)
-      .catch(function (e) { volanteMostrar(volanteGuardado(), String(e)); })
-      .then(function () { b.disabled = false; });
+    volanteFalha = null;
+    volanteFalta = 10;
+    var relogio = setInterval(function () {
+      volanteFalta = Math.max(0, volanteFalta - 1);
+      volanteMostrar();
+    }, 1000);
+    volanteMostrar();
+    function acabou() { clearInterval(relogio); volanteFalta = null; volanteDesde = Date.now(); }
+    invoke("escolher_botao_volante").then(function (b) { acabou(); return volanteUsar(b); }, function (e) {
+      acabou();
+      volanteFalha = e && e.erro ? e : { erro: "parou" };
+      volanteMostrar();
+    });
   });
   $("volante-esquecer").addEventListener("click", function () { volanteUsar(null); });
   volanteUsar(volanteGuardado());

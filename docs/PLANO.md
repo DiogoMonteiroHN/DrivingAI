@@ -24,7 +24,7 @@ O código é **open source**; a versão alojada (cloud + IA) é **paga por subsc
 | Agente | **Rust** (captura, regras, voz). UI pequena com **Tauri 2** + ícone na bandeja. |
 | Tempo real | Regras locais, sem LLM. Voz local (Piper/Kokoro) ou frases em cache. |
 | IA | **Duas camadas (decidido):** ao vivo = regras locais instantâneas + modelo muito rápido só para perguntas por voz (curto e assertivo); cloud = modelo mais inteligente para debrief, setup e estratégia (calmo, explica, assertivo). Fornecedores a testar por latência/custo/qualidade; configuráveis no Super Admin. |
-| Falar com o engenheiro | Push-to-talk num botão do volante: no F1 via **"UDP Action"** (evento `BUTN`); nos outros jogos lendo o volante diretamente. Nunca o botão de rádio do próprio jogo. |
+| Falar com o engenheiro | Push-to-talk num botão do volante, escolhido na app da mesma maneira em todos os jogos (lê-se o volante diretamente). No F1 a **"UDP Action"** (evento `BUTN`) fica como alternativa, para quem a app não consiga ler o volante. Nunca o botão de rádio do próprio jogo. |
 | Web | **Next.js** na **Vercel**; **Supabase** (Auth, Postgres, Storage). |
 | Dados | Telemetria bruta comprimida por volta no Storage; só resumos no Postgres. |
 | Pagamentos | Subscrição mensal/anual. Stripe ou Merchant of Record (ver §8). |

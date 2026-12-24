@@ -25,6 +25,10 @@ ul{list-style:none;padding:0;margin:8px 0 0}
 li{padding:6px 0;border-top:1px solid var(--ln)}
 li .st{font-weight:600}
 li.verde .st{color:var(--gr)}li.amarelo .st{color:var(--ye)}li.vermelho .st{color:var(--re)}
+ol{margin:0;padding-left:20px}
+ol li{border-top:0;padding:3px 0}
+.aviso{color:var(--ye);margin:8px 0}
+.aviso:empty{margin:0}
 li .fix{display:block;color:var(--t3);font-size:12px}
 
 .codigo { font-size: 2rem; font-weight: 700; letter-spacing: 0.2em; margin: 0.5rem 0; }

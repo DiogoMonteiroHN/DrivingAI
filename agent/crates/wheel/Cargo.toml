@@ -1,6 +1,6 @@
 [package]
 name = "drivingai-wheel"
-description = "Botão do volante para falar nos jogos sem UDP Action (iRacing, ACC): lê os botões do volante pela API oficial de HID do Windows, só leitura e partilhada (o jogo continua a recebê-los). Nunca lê a memória do jogo."
+description = "Botão do volante para falar (todos os jogos): lê os botões do volante pela API oficial de HID do Windows, só leitura e partilhada (o jogo continua a recebê-los). Nunca lê a memória do jogo."
 version.workspace = true
 edition.workspace = true
 license-file.workspace = true

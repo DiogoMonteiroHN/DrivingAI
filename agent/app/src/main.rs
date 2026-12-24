@@ -187,12 +187,12 @@ fn definir_botao(agent: State<'_, Arc<Agent>>, acao: u8) -> Result<(), String> {
     }
 }
 
-/// Botão do volante para o iRacing e o ACC (`None`: nenhum).
+/// Botão do volante para falar, em todos os jogos (`None`: nenhum).
 #[tauri::command]
 fn definir_botao_volante(
     agent: State<'_, Arc<Agent>>,
     botao: Option<volante::BotaoVolante>,
-) -> Result<(), String> {
+) -> Result<(), volante::Falha> {
     agent.set_wheel_button(botao.as_ref())
 }
 
@@ -201,11 +201,11 @@ fn definir_botao_volante(
 #[tauri::command]
 async fn escolher_botao_volante(
     agent: State<'_, Arc<Agent>>,
-) -> Result<volante::BotaoVolante, String> {
+) -> Result<volante::BotaoVolante, volante::Falha> {
     let a = agent.inner().clone();
     tauri::async_runtime::spawn_blocking(move || a.choose_wheel_button())
         .await
-        .map_err(|_| "A escolha do botão parou.".to_string())?
+        .map_err(|_| volante::Falha::parou())?
 }
 
 #[derive(serde::Serialize)]

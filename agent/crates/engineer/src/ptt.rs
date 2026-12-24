@@ -1,8 +1,8 @@
 //! Botão do volante para falar com o engenheiro (push-to-talk).
 //!
-//! Independente do jogo: recebe só "carregado / largado" e o relógio. No F1 25 isso vem do
-//! bit da "UDP Action" escolhida no evento `BUTN` (ver o pipeline); nos outros jogos virá
-//! da leitura do volante. Decide:
+//! Independente do jogo: recebe só "carregado / largado" e o relógio. Isso vem da leitura do
+//! volante (crate `drivingai-wheel`) ou, no F1 25 sem ela, do bit da "UDP Action" escolhida
+//! no evento `BUTN` (ver `TalkSource` no pipeline). Decide:
 //! - **carregar e segurar** = falar (o engenheiro cala-se e ouve);
 //! - **toque curto** = "repete" (o engenheiro repete a última mensagem);
 //! - **preso demasiado tempo** = deixa de ouvir (botão encravado ou associado por engano).
