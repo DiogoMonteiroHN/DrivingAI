@@ -28,7 +28,8 @@ pub const MAX_CORNERS: usize = 40;
 /// Uma curva, medida numa volta.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Corner {
-    /// Número da curva (1, 2, 3…) pela ordem na volta.
+    /// Número da curva: o oficial da pista (ver [`crate::official`]) ou, sem ele, 1, 2, 3…
+    /// pela ordem na volta.
     pub number: u8,
     /// Onde a velocidade é mínima (m).
     pub apex_m: f32,

@@ -61,15 +61,20 @@ fn nova_sessao(v: &ClosedLap) -> NovaSessao {
         pista: v.track_key.clone().unwrap_or_else(|| "pista:?".into()),
         carro: v.car_key.clone().unwrap_or_else(|| "carro:?".into()),
         tipo_sessao: tipo_sessao(v.session_kind).into(),
-        condicoes: condicoes(v),
+        condicoes: condicoes(v.condition, v.track_temp_c, v.official_corners),
     }
 }
 
 /// As condições da sessão: a do início e, se o jogo a diz (F1 25), a temperatura da pista
-/// em °C (a biblioteca de setups usa-a ao partilhar; fora de -10..70 não vai).
-fn condicoes(v: &ClosedLap) -> serde_json::Value {
-    let mut c = json!({ "inicio": condicao(v.condition) });
-    if let Some(t) = v.track_temp_c.filter(|t| (-10..=70).contains(t)) {
+/// em °C (a biblioteca de setups usa-a ao partilhar; fora de -10..70 não vai). `curvas:
+/// "oficiais"` diz que os números das curvas (medidas e mapa) são os oficiais da pista; sem
+/// ele são os da app, pela ordem das travagens (todas as sessões até à 0.2.1).
+fn condicoes(c0: Condition, pista_c: Option<i8>, curvas_oficiais: bool) -> serde_json::Value {
+    let mut c = json!({ "inicio": condicao(c0) });
+    if curvas_oficiais {
+        c["curvas"] = json!("oficiais");
+    }
+    if let Some(t) = pista_c.filter(|t| (-10..=70).contains(t)) {
         c["temperatura_pista"] = json!(t);
     }
     c
@@ -407,4 +412,22 @@ fn linhas_equipa(linhas: &[drivingai_engineer::TeamSummary]) -> Vec<voltas::Linh
             importante: l.important.as_deref().map(pedacos).unwrap_or_default(),
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sessao_diz_se_os_numeros_das_curvas_sao_os_oficiais() {
+        assert_eq!(
+            condicoes(Condition::Dry, Some(30), true),
+            json!({ "inicio": "seco", "curvas": "oficiais", "temperatura_pista": 30 })
+        );
+        // Sem tabela da pista (ou noutro jogo): nada, como nas sessões antigas.
+        assert_eq!(
+            condicoes(Condition::LightRain, None, false),
+            json!({ "inicio": "chuva-fraca" })
+        );
+    }
 }
