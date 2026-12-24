@@ -20,6 +20,11 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
+- App 0.2.2 (voltas ao vivo, F1 e F2 separados, clips, voltas sem tempo, modo avançado afinado) — ramo `passo/app-0.2.2-final`, PR #461 (24/12)
+- A equipa virtual nota-se na página da sessão e no debrief — ramo `passo/equipa-que-se-nota` (24/12)
+- Motor, caixa, pneus e concorrentes (0.2.3) — ramo `passo/extras-final`, migração `20261220058000` (24/12)
+- Debrief como chamada de voz com o engenheiro, desligado até o Diogo o abrir — ramo `passo/chamada`, migração `20261220059000` (24/12)
+
 
 ## Conta B (línguas, vozes, marketing)
 
