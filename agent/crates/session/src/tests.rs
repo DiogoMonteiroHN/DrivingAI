@@ -611,7 +611,7 @@ fn a_lap_that_starts_invalid_is_told_apart_from_a_fault_in_the_first_corner() {
     assert_eq!(laps[1].invalidated_m, Some(0.0));
     assert!(!laps[1].valid);
     // Alguns jogos só o dizem até 1 s depois da meta.
-    let tarde = close_first(&stretch(1, 0, 1000, 0, |d| d >= 85.0));
+    let tarde = close_first(&stretch(1, 0, 1000, 0, |d| d >= 110.0));
     assert_eq!(tarde.invalidated_m, Some(0.0));
 }
 
@@ -641,6 +641,27 @@ fn the_place_is_unknown_when_the_app_did_not_see_it() {
     let lap = close_first(&perdidos);
     assert!(!lap.valid);
     assert_eq!(lap.invalidated_m, None);
+}
+
+#[test]
+fn a_lap_that_was_not_seen_starting_has_no_place() {
+    // O contador do jogo voltou atrás (iRacing, ACC e LMU: o número salta e a volta não conta);
+    // a posição só chega a meio da volta. Não é uma falta no fim da volta anterior.
+    let volta = |invalid: bool| {
+        let mut tr = F1SessionTracker::new();
+        tr.push(&session(1000, UID));
+        for p in stretch(1, 0, 500, 0, |_| false) {
+            tr.push(&p);
+        }
+        tr.push(&lap_data(3, -1.0, 0, invalid, 0));
+        for p in stretch(3, 400, 1000, 0, |_| invalid) {
+            tr.push(&p);
+        }
+        let lap = tr.push(&lap_data(4, 0.0, 0, false, 16_001)).unwrap();
+        (lap.number, lap.valid, lap.invalidated_m)
+    };
+    assert_eq!(volta(true), (3, false, None));
+    assert_eq!(volta(false), (3, true, None));
 }
 
 #[test]

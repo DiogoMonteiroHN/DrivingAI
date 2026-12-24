@@ -15,8 +15,9 @@ pub const MAX_SAMPLES_PER_LAP: usize = 20_000;
 pub const MIN_STEP_M: f32 = 0.1;
 /// Até esta distância (m) da meta, uma volta anulada conta como "já começou anulada": a falta
 /// foi no fim da volta anterior ou à saída da última curva, e alguns jogos só o dizem até 1 s
-/// depois da meta.
-pub const INVALID_START_M: f32 = 100.0;
+/// depois da meta (no LMU, contado desde a pontuação, que chega até 0,2 s depois: 107 m a
+/// 320 km/h).
+pub const INVALID_START_M: f32 = 120.0;
 /// Distância máxima (m) entre dois pacotes para se saber onde a volta foi anulada: com mais do
 /// que isto (pacotes perdidos) não se diz um sítio.
 pub const INVALID_MAX_GAP_M: f32 = 50.0;
@@ -262,7 +263,9 @@ impl F1SessionTracker {
                 // Flashback para uma volta anterior: o jogo deitou fora as voltas seguintes.
                 self.samples.clear();
                 self.current_pit = false;
-                self.invalidation = Invalidation::No;
+                // Um salto (pacotes perdidos, ou o contador do jogo voltou atrás): não se viu
+                // esta volta começar. Se já vier anulada, não se sabe onde foi.
+                self.invalidation = Invalidation::Unknown;
                 self.seen_m = None;
                 if lap_num.wrapping_sub(cur) > 128 {
                     let to = car.lap_distance_m.max(0.0);

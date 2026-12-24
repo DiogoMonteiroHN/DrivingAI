@@ -1021,8 +1021,12 @@ fn a_session_without_a_valid_lap_is_measured_only_when_it_ends() {
     p.flush_closed_laps();
     assert_eq!(p.take_closed_laps().len(), 2);
     assert!(p.take_late_corners().is_empty());
-    let resumo = p.session_summary(true);
-    p.finish_corner_metrics();
+    // O jogo diz que a sessão acabou.
+    let mut send = header(3);
+    send.extend(b"SEND");
+    send.resize(45, 0);
+    p.on_datagram(&send, 999_000);
+    let resumo = p.take_end_summary();
     let tarde = p.take_late_corners();
     assert_eq!(tarde.len(), 1);
     let medidas = &tarde[0].1;
@@ -1072,7 +1076,7 @@ fn laps_in_the_rain_wait_for_a_reference_in_the_rain() {
     assert_eq!(p.condition(), Condition::HeavyRain);
     let mut molhada = TRACK;
     molhada[0].1 = 70.0;
-    conduz(
+    let (now, last) = conduz(
         &mut p,
         3,
         &[(molhada, Some(700.0)), (TRACK, Some(700.0))],
@@ -1081,6 +1085,12 @@ fn laps_in_the_rain_wait_for_a_reference_in_the_rain() {
     );
     p.flush_closed_laps();
     // Há uma referência, mas com a pista seca: não serve para comparar.
+    assert!(p.take_late_corners().is_empty());
+    // Nem quando a pista volta a secar e a referência do seco é outra vez a de agora.
+    p.on_datagram(&session(0, 30), now + 10);
+    assert_eq!(p.condition(), Condition::Dry);
+    conduz(&mut p, 5, &[(TRACK, None)], now + 20, last);
+    p.flush_closed_laps();
     assert!(p.take_late_corners().is_empty());
     p.finish_corner_metrics();
     let tarde = p.take_late_corners();
@@ -1104,6 +1114,30 @@ fn a_lap_erased_by_a_flashback_is_never_measured() {
     p.finish_corner_metrics();
     assert!(p.take_closed_laps().is_empty());
     assert!(p.take_late_corners().is_empty());
+}
+
+#[test]
+fn a_lap_saved_by_a_flashback_is_not_measured_against_itself() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    // Anulada perto do fim; o piloto volta atrás e acaba-a limpa: passa a ser a referência.
+    let (now, t1) = conduz(&mut p, 1, &[(TRACK, Some(3950.0))], 0, 0);
+    let (redo, _) = lap(1, &TRACK, 0, now);
+    for (ts, b) in redo {
+        if dist_of(&b).is_some_and(|d| d >= 3900.0) {
+            p.on_datagram(&b, ts);
+        }
+    }
+    p.on_datagram(&lap_data(2, 0.0, 0, t1 + 5), now + 200_000);
+    p.flush_closed_laps();
+    p.finish_corner_metrics();
+    let voltas = p.take_closed_laps();
+    assert_eq!(voltas.len(), 1);
+    assert!(voltas[0].lap.valid);
+    assert_eq!(voltas[0].lap.invalidated_m, None);
+    assert_eq!(numeros(&voltas[0].corners), vec![1, 2, 3]);
+    assert!(voltas[0].corners.iter().all(|m| m.delta_ms.is_none()));
+    assert!(p.take_late_corners().is_empty(), "já saiu medida");
 }
 
 /// Põe o setor e os tempos dos setores 1 e 2 num pacote das voltas, como o jogo os manda.

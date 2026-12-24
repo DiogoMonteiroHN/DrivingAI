@@ -214,7 +214,7 @@
         "curva": "Deleted at turn\u00a0{n}",
         "km": "Deleted at {km}\u00a0km",
         "inicio": "Deleted from the start",
-        "notaCurva": "The turn is the closest one to where the game deleted the lap.",
+        "notaCurva": "The turn is approximate: where the car was, or the one it had just passed, when the game deleted the lap.",
         "notaInicio": "“Deleted from the start”: the mistake came at the end of the previous lap or just after the start/finish line."
       },
       "semTempo": "No official time",
@@ -227,7 +227,7 @@
         "ganhou": "gained time",
         "perdeu": "lost time",
         "igual": "level",
-        "semReferencia": "First reference lap: there was nothing to compare it with yet.",
+        "semReferencia": "Nothing to compare: there was no reference lap in these conditions yet.",
         "curvaLonga": "Turn {n}"
       },
       "microsetores": {

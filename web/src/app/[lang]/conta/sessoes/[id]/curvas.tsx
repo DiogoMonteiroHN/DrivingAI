@@ -10,8 +10,9 @@ type Textos = {
 };
 
 /** Tabela curva a curva: cada volta (linha) e cada curva (coluna), com o tempo ganho ou
- *  perdido face à volta de referência. Só voltas válidas com medidas; nada estimado. A
- *  primeira referência não tem com que se comparar: diz-se isso em vez de uma linha vazia. */
+ *  perdido face à volta de referência. Só voltas válidas com medidas; nada estimado. Uma
+ *  volta sem referência (a que foi a primeira, ou sem nenhuma nas mesmas condições) di-lo em
+ *  vez de uma linha vazia. */
 export function TabelaCurvas({ voltas, t, sep }: { voltas: VoltaCurvas[]; t: Textos; sep: Sep }) {
   const comMedidas = voltas.filter((v) => v.valida && v.corner_metrics.length > 0);
   const comparada = (v: VoltaCurvas) => v.corner_metrics.some((m) => m.delta_ms !== null);

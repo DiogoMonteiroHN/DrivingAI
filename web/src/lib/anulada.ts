@@ -76,7 +76,7 @@ export function ondeAnulada(m: number | null | undefined, zonas: ZonaCurva[]): O
   return perto ? { tipo: "curva", n: perto.n } : { tipo: "km", m };
 }
 
-/** Quilómetros com uma casa: 2310 → "2,3" (nunca "0,0": até 100 m a volta já começou anulada). */
+/** Quilómetros com uma casa: 2310 → "2,3" (nunca "0,0": perto da meta a volta já começou anulada). */
 export function quilometros(m: number, sep: "," | "."): string {
   return (Math.max(m, 100) / 1000).toFixed(1).replace(".", sep);
 }
