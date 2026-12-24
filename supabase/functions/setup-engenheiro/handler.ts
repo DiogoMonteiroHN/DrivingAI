@@ -106,10 +106,14 @@ const NOME_LINGUA: Record<string, string> = {
   "es-ES": "espanhol de Espanha",
   "en-GB": "inglês britânico",
 };
-/** Jogo → categoria das regras (o jogo só tem os carros desta categoria). LMU: o WEC (5.3); o
- *  jogo não publica o setup (rules/games/lmu.yaml sem parâmetros), por isso dá as regras do
- *  momento mas nunca sugere alterações. */
-const CATEGORIA_DO_JOGO: Record<string, string> = { "f1-25": "f1", lmu: "wec" };
+/** Categoria das regras deste carro; `null` = não há regras. O F1 25 também tem F2 e outros
+ *  carros (a app envia a categoria em `carro`): só os de F1 têm as regras da F1, e o ano decide
+ *  se existem. LMU: o WEC (5.3); o jogo não publica o setup (rules/games/lmu.yaml sem
+ *  parâmetros), por isso dá as regras do momento mas nunca sugere alterações. */
+function categoriaDasRegras(jogo: string, carro: string): string | null {
+  if (jogo === "f1-25") return carro === "f1" || carro === "f1-2025" ? "f1" : null;
+  return jogo === "lmu" ? "wec" : null;
+}
 /** tipo_sessao da base de dados → TipoSessao das regras. */
 const TIPO: Record<string, TipoSessao> = {
   treino: "treino",
@@ -171,7 +175,7 @@ export async function handle(body: unknown, deps: Deps): Promise<Resposta> {
   // As regras do momento. Vale a mais restritiva: a sessão analisada (depois de uma
   // qualificação já há parc fermé) ou a sessão para a qual é o setup (para a corrida, o setup
   // já está fechado, mesmo que a sessão analisada tenha sido um treino).
-  const categoria = Object.hasOwn(CATEGORIA_DO_JOGO, d.jogo) ? CATEGORIA_DO_JOGO[d.jogo] : null;
+  const categoria = categoriaDasRegras(d.jogo, d.carro);
   const tipo = Object.hasOwn(TIPO, d.tipo_sessao) ? TIPO[d.tipo_sessao] : null;
   const jogoBase = Object.hasOwn(REGRAS.jogos, d.jogo) ? REGRAS.jogos[d.jogo] : null;
   if (!categoria || !tipo || !jogoBase) return erro(422, "sem regras");
