@@ -6,7 +6,7 @@
 // Resultado: capturas a 2x em $E2E_RESULTADOS e relatorio.html com cada passo.
 
 import { createRequire } from "node:module";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHmac } from "node:crypto";
 import path from "node:path";
 import { ficheiro, mapa, simular } from "./volta-sintetica.mjs";
@@ -496,6 +496,68 @@ async function sessaoComTelemetria(ctx, simulacoes, { carro = "E2E sintético", 
   }
   return { id: s.id, token, voltas };
 }
+
+// Depois de exportar, que conta as voltas do piloto A.
+/** A corrida SINTÉTICA de Monza dos testes unitários (`src/lib/equipa-exemplo.json`), enviada como a app. */
+async function criarMonza({ token, user }) {
+  const x = JSON.parse(readFileSync(new URL("../src/lib/equipa-exemplo.json", import.meta.url), "utf8"));
+  const [s] = await rest(token, "POST", "sessions", { ano_regras: 2025, ...x.sessao });
+  let setup = x.setup;
+  const voltas = await rest(token, "POST", "laps", x.voltas.map(([numero, tempo_ms, s1_ms, s2_ms, s3_ms, combustivel_kg, desgaste_pct, composto]) => {
+    setup = { ...setup, ...x.mexidas[numero] };
+    return { session_id: s.id, numero, tempo_ms, s1_ms, s2_ms, s3_ms, valida: true, combustivel_kg, desgaste_pct, composto, setup };
+  }));
+  await rest(token, "POST", "corner_metrics", voltas.flatMap((v) => x.curvas[v.numero].map(([curva, travagem_m, vmin_kmh, aceleracao_m, delta_ms]) =>
+    ({ lap_id: v.id, curva, travagem_m, vmin_kmh, aceleracao_m, delta_ms }))), { Prefer: "return=minimal" });
+  await rest(token, "POST", "sessao_equipa", { session_id: s.id, resumo: x.equipa }, { Prefer: "return=minimal" });
+  // O que a função resumo-sessao escreveria (o piloto só lê esta tabela).
+  await rest(process.env.E2E_SERVICE_ROLE_KEY, "POST", "session_summaries", {
+    session_id: s.id, user_id: user.id, tipo: "corrida", km: 104.3, incidentes: 4, acidentes_causados: 0, adversarios: 19, terminou: true, eventos: [], ...x.resumo,
+  }, { Prefer: "return=minimal" });
+  return s.id;
+}
+await passo("especialistas", "A tua equipa: uma frase medida por especialista, junto do debrief", async () => {
+  const id = await criarMonza(await tokenDaSessao(ctxA));
+  const cartao = pa.locator("section[aria-labelledby=equipa-titulo]");
+  await abrir(pa, `/pt/conta/sessoes/${id}`);
+  const texto = (await cartao.innerText()).replace(/\s+/g, " ");
+  for (const f of [
+    "Melhor volta: a 13, em 1:24,000 (entre 11 voltas válidas com tempo).", "A curva 8 é onde costumas perder mais tempo", "4 contactos.", "2 penalizações; o motivo não ficou gravado. 1 saída de pista.",
+    "Médios: 3,25% de desgaste por volta no pneu mais gasto (só 2 voltas medidas).", "Macios: 5,50%", "1,345 kg de combustível por volta (8 voltas medidas).",
+    "Paragem entre as voltas 10 e 11: de médios para macios.", "Chuva prevista a 10 min; não ficou gravado se chegou.",
+    "Repartição da travagem: de 55 para 56 na volta 2.", "Dano na asa da frente.",
+  ]) verifica(texto.includes(f), `falta no cartão da equipa: ${f}`);
+  verifica(!/Sem frase|Viu \d|Livre|960/.test(texto), "o cartão ainda mostra contagens, frases vazias ou a travagem errada");
+  verifica(await pa.locator("section[aria-labelledby=equipa-titulo] + section[aria-labelledby=debrief-titulo]").count() === 1, "a equipa não está colada ao debrief");
+  verifica(await pa.evaluate(() => {
+    const [equipa, voltas] = ["section[aria-labelledby=equipa-titulo]", "[role=region][aria-labelledby=titulo]"].map((s) => document.querySelector(s));
+    return Boolean(equipa && voltas && equipa.compareDocumentPosition(voltas) & Node.DOCUMENT_POSITION_FOLLOWING);
+  }), "a equipa devia vir logo no topo, antes da tabela das voltas");
+  for (const [largura, altura] of [[390, 844], [1280, 900]]) {
+    await pa.setViewportSize({ width: largura, height: altura });
+    verifica(await pa.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `a página alarga a ${largura} px`);
+    await captura(pa, `especialistas-${largura}`);
+    await cartao.screenshot({ path: path.join(RES, `especialistas-cartao-${largura}.png`) });
+  }
+  for (const [l, f] of [["br", "2 punições; o motivo não ficou gravado."], ["es", "Parada entre las vueltas 10 y 11: de medios a blandos."], ["en", "Pit stop between laps 10 and 11: from mediums to softs."]]) {
+    await abrir(pa, `/${l}/conta/sessoes/${id}`);
+    verifica((await cartao.innerText()).replace(/\s+/g, " ").includes(f), `falta em ${l}: ${f}`);
+    await cartao.screenshot({ path: path.join(RES, `especialistas-cartao-${l}.png`) });
+  }
+  // Sessão sem resumo nem consumo, com setup numa volta: quem não tem dados fica numa só linha.
+  await abrir(pa, `/pt/conta/sessoes/${sessaoA}`);
+  const antiga = (await cartao.innerText()).replace(/\s+/g, " ");
+  verifica(/Melhor volta: a 3, em 1:22,455/.test(antiga), "sessão antiga: falta a melhor volta");
+  verifica(!/Sem nada a assinalar/.test(antiga), "sessão antiga: com o setup de uma só volta não se sabe se mudou");
+  verifica(/Sem dados guardados desta sessão: Spotter, Pneus, .* Setup e Sistemas\./.test(antiga), `sessão antiga: falta a linha sem dados: ${antiga}`);
+  await cartao.screenshot({ path: path.join(RES, "especialistas-cartao-antiga.png") });
+  // Sessão sem voltas: abre na mesma, sem o cartão.
+  const [vazia] = await rest((await tokenDaSessao(ctxA)).token, "POST", "sessions", {
+    jogo: "acc", ano_regras: 2025, pista: "pista:1", carro: "E2E sintético", tipo_sessao: "treino", condicoes: { sintetico: true },
+  });
+  await abrir(pa, `/pt/conta/sessoes/${vazia.id}`);
+  verifica(await cartao.count() === 0, "sessão sem voltas: não devia haver cartão da equipa");
+}, { depende: ["sessao"] });
 
 await passo("avancado", "Modo avançado da sessão: gráficos, engenheiro, comparar com uma volta aberta", async () => {
   // Volta 1: a melhor. Volta 2: trava 14 m mais cedo na curva 8 e sai mais devagar.
