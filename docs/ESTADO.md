@@ -35,6 +35,44 @@
   - a numeração das curvas nas outras pistas (só Sakhir foi conferida com voltas reais) e a orientação do mapa nelas;
   - as línguas por rever: textos novos em pt-BR, es-ES e en-GB (botão, painel, categorias, voltas anuladas) e as frases das vozes com os tempos por extenso.
 
+## Extras da volta e concorrentes, app 0.2.3 (24/12/2026, ramo `passo/extras-final`): por publicar
+
+Contrato: [`formatos/EXTRAS-DA-VOLTA.md`](formatos/EXTRAS-DA-VOLTA.md). Parte da 0.2.2 (`passo/app-0.2.2-final`), que sai primeiro.
+
+- **O que entra** (tudo só do dono; nem os colegas de equipa veem):
+  - por volta, um ficheiro à parte com motor, forças G, bateria, pneus, travões e pressões ao longo da pista e, no F1 25, o traçado de até 4 rivais (o da frente, o de trás, o líder e o da volta mais rápida);
+  - por volta, os pneus, o desgaste, os danos, o motor, a caixa e o combustível no início e no fim;
+  - por sessão, o quadro de todos os carros: tempos, setores, posição, pneus, paragens e penalizações. De pessoas só fica "Carro N" e a equipa: nunca o nome, o número nem a conta de jogo;
+  - dos outros jogos só a rotação do motor (o resto não se sabe).
+- **A volta normal não muda:** nem o ficheiro, nem as tabelas, nem o envio. A app nova funciona com o servidor de hoje (os extras esperam no PC) e a 0.2.2 com o servidor novo.
+- **Corrigido na revisão independente:**
+  - um flashback na volta 1, com a app aberta desde a grelha, deixava no traçado dos rivais o que eles tinham desfeito;
+  - com o lugar das boxes antes da meta, a volta ficava com a idade dos pneus novos;
+  - com o espaço cheio no servidor, um ficheiro que não entra já não prende os números das outras voltas nem os quadros;
+  - um resumo, a equipa ou medidas que chegam a meio passam à frente dos extras; um pedido dos extras a meio não gasta os 2,5 s do fecho da app; sessões de outra conta só com extras não atrasam as voltas;
+  - cada piloto fica no máximo com um décimo do espaço de todos (30 MB de 300): ninguém o enche sozinho. 400 quadros por dia em vez de 3000.
+- **Antes de publicar, por esta ordem:**
+  1. a função `apagar-conta` deste ramo (a de hoje recusa o bucket novo e a conta ficava por apagar);
+  2. a migração `20261220058000_telemetria_extras`, depois das `…056000` e `…057000` da 0.2.2;
+  3. o site: o texto de privacidade nas quatro línguas com `VERSAO_LEGAL` novo (a proposta e o que lhe falta estão no contrato, «Texto para a política de privacidade»; revisão jurídica) e o ecrã;
+  4. no fim, a app 0.2.3: é ela que começa a gravar. A versão ainda diz 0.2.2: sobe-se ao preparar o release.
+- **Falta:**
+  - **o ecrã no site** que mostra isto (hoje só há o leitor do ficheiro, `web/src/lib/extras-ficheiro.ts`, e a exportação dos dados), com a lista de "Exportar os meus dados" a dizer que os extras também vão;
+  - **decisões do Diogo:** guardar os outros carros (o `PLANO.md` 4.11 dizia que não), gravar ou não o traçado de humanos com a telemetria "Restricted", e quando passar para um plano pago do Supabase: com 300 MB cabem perto de 15 000 voltas de todos os pilotos juntos;
+  - um aviso no Super Admin quando o espaço dos extras passar dos 70 % (210 MB). Hoje as Métricas só mostram a soma com as voltas; quando enche, os ficheiros novos esperam no PC (14 dias ou 100 MB) e as voltas e os números seguem na mesma;
+  - alinhar um pacote na volta normal: a velocidade e os pedais do `LMLAP` andam 1 a 4 m atrás dos dos extras. Até lá, o ecrã não deve mostrar como real uma diferença de travagem abaixo de 5 m.
+- **⚠️ Por confirmar no jogo, em passos simples (Diogo).** Nada disto foi visto com o F1 25 ligado. Precisa da app 0.2.3, da conta ligada e do servidor com a migração. No fim de cada teste, exporta os teus dados (no site: Exportar os meus dados) e entrega o ficheiro à sessão do Claude; não o ponhas no repositório.
+  1. **Corrida curta contra a IA** (5 voltas), sem flashbacks. Tira uma fotografia ao ecrã de resultados. Confirmar: tempos, posições e paragens de 3 carros iguais aos do jogo; o jogo sem quebras de imagem; 10 a 25 KB por volta.
+  2. **Flashback na volta 1** e outro logo a seguir à meta. Confirmar: nada do que desfizeste aparece, nem teu nem dos outros.
+  3. **Uma paragem nas boxes** numa pista com o lugar antes da meta e noutra com ele depois. Confirmar: a volta em que entras acaba com os pneus velhos e a seguinte começa com os novos.
+  4. **Corrida online com um amigo**, primeiro com a telemetria dele em "Restricted" e depois em "Public". Confirmar: não aparece o nome nem o número dele em lado nenhum; e se a velocidade e os pedais dele vêm nos dois casos.
+  5. **O amigo sai a meio** e a IA fica com o carro. Confirmar: o carro continua sem número.
+  6. **Um carro de 2026, um de 2025 e um de F2**, duas voltas cada. Confirmar: asa ativa e ultrapassagem só no de 2026, DRS só nos outros, bateria só nos de F1.
+  7. **Contrarrelógio**, duas voltas. Confirmar: sem desgaste, danos, combustível nem rivais.
+  8. **iRacing, ACC ou LMU**, duas voltas. Confirmar: as voltas chegam ao site como sempre; dos extras só a rotação.
+
+  A lista técnica completa (15 pontos) está no contrato, «Por confirmar no jogo».
+
 ## Produção (20/12/2026)
 
 - **Supabase:** projeto `lapsmate` (ref `qudkjkowzydkkswdezxt`, Paris, plano grátis) na organização pessoal DMCAD. As 25 migrações estão aplicadas e conferidas contra a base de testes local (funções, tabelas, políticas, permissões, triggers e buckets iguais). Vault e `config_voz_servidor()` fechados a `anon`/`authenticated`, todas as tabelas com RLS, pg_cron com `apagar-relatorios`.

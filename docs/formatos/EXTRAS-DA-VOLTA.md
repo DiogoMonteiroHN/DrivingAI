@@ -99,7 +99,8 @@ rápido): `8 + 9 × NR` bytes.
 | 9 | u8 × NR | `b` travão, em 0,5 % | 0 a 200 |
 | 10 | i8 × NR | `m` mudança | −1 marcha-atrás, 0 ponto-morto, 1 a 8 |
 
-A diferença para o rival em cada ponto da pista é `t do piloto (LMLAP) − t do rival`.
+A diferença para o rival em cada ponto da pista é `t do piloto (LMLAP) − t do rival`. (Para os
+pedais e a velocidade há um pequeno desvio entre os dois: secção 2.)
 
 ### Como se escreve uma coluna
 
@@ -182,6 +183,11 @@ primeira temperatura do motor ausente: byte 43 = `fb`.
 - **Estados** (`ers_modo`, `drs`, `aero`, `ultrapassagem`, mudança): o valor da amostra mais
   próxima dessas duas (empate: a de trás).
 - Antes da primeira amostra ou depois da última: o valor dela, se estiver a 5 m ou menos.
+- **O `LMLAP` anda um pacote atrás.** Na volta normal, a velocidade, os pedais e a mudança são os
+  do pacote **anterior** ao da distância (o `LapData` chega antes do `CarTelemetry` do mesmo
+  instante); aqui e nos rivais são do mesmo instante. A 300 km/h são perto de 1,4 m a 60 Hz e 4 m a
+  20 Hz. O tempo (`t`) não tem este desvio. Alinhar a volta normal é outro passo: muda o que a voz
+  e as referências já usam.
 - Um canal **sem um único valor** na volta não vai (bit a 0). Sem nenhum canal nem rival, não
   há ficheiro.
 - Sem o comprimento da pista, não há ficheiro.
@@ -321,7 +327,7 @@ Quem lê trata o que falta no fim como `null`.
 | `meta` | ms, 0 a 86 400 000: instante da sessão em que **acabou** a volta | na primeira LapData da volta seguinte, `m_sessionTime` × 1000 − `m_currentLapTimeInMS` |
 | `pos` | 1 a 24 | LapData nessa altura; se faltar, pacote 15 (0 = `null`) |
 | `comp` | id visual, 1 a 255 (16 macio, 17 médio, 18 duro, 7 intermédio, 8 chuva) | pacote 11, `m_tyreStintsHistoryData` (`m_endLap` 255 = até agora) |
-| `idade` | voltas do jogo de pneus, 0 a 200 | CarStatus `m_tyresAgeLaps` na última amostra antes da meta |
+| `idade` | voltas do jogo de pneus, 0 a 200 | CarStatus `m_tyresAgeLaps` na última amostra dessa volta com o carro fora das boxes: se o lugar dele for antes da meta, contam os pneus velhos, que fizeram a volta |
 | `box` | paragens **até aí**, 0 a 99 | LapData na meta |
 | `pen` | segundos de penalização **até aí**, 0 a 255 | LapData na meta |
 
@@ -404,7 +410,7 @@ desconhecida faz recusar. Com só `v` e `boxes`, a app não envia a linha.
 | **Última volta** | sai como a volta normal: ao fim de 20 s ou no fim da sessão. O de trás leva a última completa que tiver |
 | **Fim da sessão** | o quadro continua a atualizar-se com os pacotes 11 e 8 até mudar o `m_sessionUID`. O pacote 8 pode vir repetido ou antes do último 11: aplicam-se todos, e o resultado é o mesmo |
 | **Sessão reiniciada ou outro UID** | é outra sessão: tudo começa do zero e nada passa de uma para a outra |
-| **App fechada a meio** | o que está em disco segue no arranque seguinte. **Ao fechar não se enviam extras** (há 2,5 s, que são para as voltas) |
+| **App fechada a meio** | o que está em disco segue no arranque seguinte. **Ao fechar não se enviam extras** (há 2,5 s, que são para as voltas): um pedido deles que vá a meio larga-se logo, sem esperar pela resposta. Se chegou ao servidor, repeti-lo depois não duplica nada |
 | **Mudou o índice do piloto, ou passou a assistir** | deita-se fora a volta em curso dos extras. A assistir, o quadro continua a atualizar-se; canais e traçado não |
 | **Contrarrelógio ou tipo de sessão desconhecido** | sem rivais e sem quadro |
 
@@ -422,7 +428,8 @@ pacote depois dele (`T`).
    `extras-<n>.*` do disco e cria-se a marca `extras-desfeita-<n>` (secção 6). O caso em que a
    volta normal **não** é desfeita também não desfaz os extras.
 4. **Rivais, traçado:** na volta em curso de cada carro, apagam-se os pontos com
-   `início da volta + t > T`. Se `T` for antes do início dessa volta, deitam-se fora as voltas em
+   `início da volta + t > T`. O início (`m_sessionTime` − `m_currentLapTimeInMS`) refaz-se a cada
+   pacote: na grelha o relógio da sessão já anda e o da volta 1 ainda está a zero. Se `T` for antes do início dessa volta, deitam-se fora as voltas em
    memória que acabaram depois de `T`, e a que ele retoma fica sem traçado (incompleta). Se a
    volta mais rápida acabou depois de `T`, deita-se fora também.
 5. **Quadro:** em todos os carros apagam-se as voltas com `meta > T`; o pacote 11 volta a escrever o
@@ -451,8 +458,10 @@ e ignora-os. Se a volta *n* for recusada ou apagada, os `extras-<n>.*` saem com 
 Só depois de **toda** a fila normal (voltas, medidas, resumos, equipa de todas as sessões) ter
 corrido sem ficar parada nem com a sessão expirada, numa segunda passagem pelas sessões, da mais
 antiga para a mais nova. Por ronda, até **10 voltas** de extras; se houver mais, a ronda seguinte
-vem logo que o envio o permite (10 s). A ronda acaba antes do pedido seguinte se chegar uma volta
-normal à fila ou se a app for fechar, e cada pedido tem um prazo de **10 s**: é o máximo que uma
+vem logo que o envio o permite (10 s). A ronda acaba antes do pedido seguinte se a app for fechar ou
+se durante ela chegar algo à fila normal: uma volta, uma desfeita, medidas por curva, o resumo de
+uma sessão acabada ou o da equipa. O que a fila normal já tinha deixado para depois (um resumo acima
+do limite do dia, por exemplo) não a prende. Cada pedido tem um prazo de **10 s**: é o máximo que uma
 volta normal pode esperar por um pedido dos extras já a caminho, mais os 10 s mínimos entre dois
 envios, que já existiam. Em cada sessão que já tenha o id do servidor (`remota`), por esta ordem:
 
@@ -497,7 +506,9 @@ A pasta da sessão só se apaga quando, além do que já se exige hoje, não hou
 ### Respostas e o que a app faz
 
 **Feito** = sai do disco. **Fora** = sai do disco, com uma linha no registo. **Guardar** = fica, e
-param os extras **desta ronda**. **Renovar** = o mesmo caminho de sessão expirada de hoje. Vale a
+param os extras **desta ronda**; se foi um pedido ao Storage (enviar ou apagar um ficheiro), param
+só os **ficheiros** dela, e as linhas das outras voltas e os quadros seguem: com o bucket cheio, os
+números não esperam por ele. Sem rede pára tudo. **Renovar** = o mesmo caminho de sessão expirada de hoje. Vale a
 primeira linha que servir:
 
 | Resposta | Tabelas | Storage: enviar | Storage: apagar |
@@ -539,8 +550,8 @@ primeira linha que servir:
 
 ### Servidor antigo, app antiga
 
-- **App nova, servidor antigo:** a tabela responde 404, a app guarda e tenta uma vez por ronda, a
-  começar pela linha (pequena) e não pelo ficheiro. Ao fim de 14 dias expira com a sessão. As
+- **App nova, servidor antigo:** a tabela responde 404 e a app guarda e acaba a ronda, que começa
+  pela linha (pequena) e não pelo ficheiro. Ao fim de 14 dias expira com a sessão. As
   voltas normais seguem como sempre.
 - **App 0.2.2, servidor novo:** não envia nada disto e nada do que envia mudou.
 
@@ -573,11 +584,12 @@ Políticas em `storage.objects`, só para `authenticated`:
 |---|---|
 | ficheiros por piloto em 24 h | 3000 |
 | bytes por piloto em 24 h | 60 MB (perto de 3000 voltas de 20 KB) |
-| bytes por piloto, no total | 2 GB |
+| bytes por piloto, no total | o menor de 2 GB e **um décimo** do teto de todos: hoje 30 MB, perto de 1500 voltas de 20 KB (3000 a 4500 com os tamanhos medidos na corrida sintética, secção 8) |
 | bytes de todos os pilotos | `telemetria_teto_global()` = **300 MB** enquanto o projeto estiver no plano grátis (1 GB para tudo) |
 
 O teto de todos está numa função à parte para se mudar com uma migração de uma linha. Ele protege
-as voltas normais: quando enche, são os extras que esperam. Com ele alto (plano pago), a soma por
+as voltas normais: quando enche, são os extras que esperam. O décimo por piloto é para que ninguém
+o encha sozinho: quem chega ao seu máximo espera, os outros continuam. Com ele alto (plano pago), a soma por
 envio deixa de servir e passa a contador.
 
 ### Tabelas
@@ -607,7 +619,7 @@ create table public.sessao_concorrentes (
 | `anon` | nada | nada |
 | RLS para ler e apagar | `user_id = auth.uid()` | `user_id = auth.uid()` |
 | RLS para escrever | o mesmo, e a volta existe e é dele | o mesmo, e a sessão existe e é dele |
-| Teto por dia (`limite_diario`) | `'extras', '3000'` | `'concorrentes', '3000'`; mudar conta à parte: `'concorrentes-mudar', '3000'` |
+| Teto por dia (`limite_diario`) | `'extras', '3000'` | `'concorrentes', '400'`; mudar conta à parte: `'concorrentes-mudar', '400'` (um quadro por sessão, há no máximo 200 sessões por dia, e o dobro para os que voltam a ir) |
 | Tamanho máximo do JSON como texto | 4096 | 262 144 |
 
 As funções `extras_carro_ok` e `sessao_concorrentes_ok` conferem as secções 3 e 4 à letra: lista
@@ -634,14 +646,15 @@ as listas de dentro e aceita `[1,[2]]`. Medido no Postgres local com 22 carros e
 | `exportar_resumo`, `web/src/lib/exportar.ts` e a rota de exportar | o bucket novo; as páginas de `ficheiros` são as da lista maior. Com um número por linha, 20 corridas de 78 voltas davam 5,2 MB e a Vercel só responde até 4,5 MB: acima de 4 MB o JSON vai sem espaços (1,7 MB) |
 | `custos_por_piloto`, `admin_metricas` | somar os bytes de `telemetria` aos de `laps` |
 
-Ordem de lançamento: função `apagar-conta` → migração → app 0.2.3 → site.
+Ordem de lançamento: função `apagar-conta` → migração → site (texto de privacidade com `VERSAO_LEGAL`
+novo, e o ecrã) → app 0.2.3. A app é a última: é ela que começa a gravar.
 
 ## 8. Limites e o que se corta primeiro
 
 | O quê | Limite | Ao passar |
 |---|---|---|
 | Ficheiro por volta | 349 627 bytes descomprimido, por construção (4 rivais, 6001 pontos) | não acontece: sempre abaixo dos 512 KB |
-| Memória da app para os extras | 5 MB no pior caso (pista de 30 km); perto de 1 MB numa pista normal | reservada **uma vez** por sessão, quando se sabe o comprimento da pista |
+| Memória da app para os extras | 5 MB no pior caso (pista de 30 km); perto de 1 MB numa pista normal | reservada quando se sabe o comprimento da pista: numa sessão normal, **uma vez**. Se o tipo de sessão ou o comprimento mudarem, larga-se e reserva-se outra vez, até 8 vezes por sessão; daí em diante a sessão fica sem extras |
 | Por carro em pista | 2 voltas de traçado (a que vai a meio e a última completa), mais uma cópia da mais rápida | a mais velha é substituída |
 | Voltas fechadas à espera com extras | 4 | a mais antiga perde os extras; a volta fica |
 | Voltas com extras a caminho do disco (fila em memória da app) | 4 | a nova segue sem extras; com essa fila a meio, o quadro espera pela vez seguinte |
@@ -674,6 +687,8 @@ ficheiros de 24 a 32 KB e 3,2 MB de memória.
   é o `saoDaVolta`.
   Assim, um ficheiro que ficou de uma volta desfeita nunca aparece na que a substituiu.
 - Ausente mostra-se como falta de dado (linha interrompida, «—»), nunca como 0.
+- Ao comparar com um rival onde se trava ou se acelera, menos de **5 m** de diferença não é
+  diferença: pode ser só o desvio de um pacote do `LMLAP` (secção 2).
 - A tabela de nomes das equipas (id → nome) é do site; um id desconhecido mostra só «Carro 7».
 - Sem extras (voltas antigas, outra app, fila por enviar), a página fica como é hoje.
 
@@ -707,12 +722,40 @@ ficheiros de 24 a 32 KB e 3,2 MB de memória.
 2. **Humanos com «Restricted».** O jogo não esconde velocidade, pedais nem tempos deles, e aqui
    gravam-se. Se preferires respeitar a intenção, não se grava o **traçado** desses humanos (o quadro
    fica): perde-se quase todo o traçado em corridas online, porque «Restricted» é o valor de fábrica.
-3. **Textos legais.** A política de privacidade tem de falar destes dados antes do lançamento
-   (subir `VERSAO_LEGAL`), com revisão jurídica.
+3. **Textos legais.** A política de privacidade tem de falar destes dados antes de sair a app 0.2.3,
+   com revisão jurídica. A proposta está escrita em baixo; nada disto está no site.
 4. **Plano do Supabase.** Com o travão de 300 MB cabem perto de 15 000 voltas de 20 KB, de **todos**
    os pilotos juntos.
 5. **Nomes dos pilotos da IA no site.** São pessoas reais e marcas: guardar o id não obriga a
    mostrar o nome.
+
+## Texto para a política de privacidade (proposta, por aplicar)
+
+**Condição para publicar a app 0.2.3.** A frase de hoje só fala do carro do piloto e do «número de
+adversários». Ao aplicar:
+
+- um ponto novo na secção 2, a seguir a «Sessões enviadas pela app», nas quatro línguas
+  (`web/src/legal/pt.ts`, `br.ts`, `es.ts` e `en.ts`), e `VERSAO_LEGAL` novo (pede nova aceitação);
+- publicar com a função, nem antes nem depois, e listar só o que a versão final gravar mesmo;
+- **falta na proposta** o que também se grava do carro do piloto: a potência do motor e do motor
+  elétrico (MGU-K) e o uso da asa móvel e do modo de ultrapassagem. Juntar à lista antes de aplicar;
+- acertar o `docs/PLANO.md` (4.11) com a decisão do Diogo («Por decidir», 1).
+
+**Português (PT):**
+
+> Telemetria avançada, se ligares a conta: por volta, as rotações, as temperaturas do motor, dos pneus e dos travões, as pressões, as forças G, a bateria, o desgaste, os danos, o combustível e os pneus do teu carro. No F1 25, também o que o jogo publica sobre os outros carros da mesma sessão: a equipa, a posição, os tempos, as diferenças, os pneus, as paragens, as penalizações e, de alguns, a velocidade, o acelerador, o travão e a mudança. De pilotos humanos nunca guardamos o nome, o número nem a conta de jogo: ficam só como "Carro 1", "Carro 2" e a equipa. Nenhum outro piloto vê estes dados, nem os colegas de equipa. Se correste com alguém que usa a app e tens dúvidas, escreve-nos para {EMAIL_PRIVACIDADE}.
+
+**Português (BR):**
+
+> Telemetria avançada, se você conectar a conta: por volta, as rotações, as temperaturas do motor, dos pneus e dos freios, as pressões, as forças G, a bateria, o desgaste, os danos, o combustível e os pneus do seu carro. No F1 25, também o que o jogo publica sobre os outros carros da mesma sessão: a equipe, a posição, os tempos, as diferenças, os pneus, as paradas, as punições e, de alguns, a velocidade, o acelerador, o freio e a marcha. De pilotos humanos nunca guardamos o nome, o número nem a conta de jogo: ficam só como "Carro 1", "Carro 2" e a equipe. Nenhum outro piloto vê esses dados, nem os colegas de equipe. Se você correu com alguém que usa o app e tem dúvidas, escreva para {EMAIL_PRIVACIDADE}.
+
+**Espanhol (ES):**
+
+> Telemetría avanzada, si vinculas la cuenta: por vuelta, las revoluciones, las temperaturas del motor, de los neumáticos y de los frenos, las presiones, las fuerzas G, la batería, el desgaste, los daños, el combustible y los neumáticos de tu coche. En F1 25, también lo que el juego publica sobre los demás coches de la misma sesión: el equipo, la posición, los tiempos, las diferencias, los neumáticos, las paradas, las sanciones y, de algunos, la velocidad, el acelerador, el freno y la marcha. De los pilotos humanos nunca guardamos el nombre, el número ni la cuenta de juego: quedan solo como "Coche 1", "Coche 2" y el equipo. Ningún otro piloto ve estos datos, ni tus compañeros de equipo. Si has corrido con alguien que usa la app y tienes dudas, escríbenos a {EMAIL_PRIVACIDADE}.
+
+**Inglês (EN):**
+
+> Advanced telemetry, if you link your account: for each lap, your car's engine speed, engine, tyre and brake temperatures, pressures, G-forces, battery, wear, damage, fuel and tyres. In F1 25, also what the game publishes about the other cars in the same session: team, position, times, gaps, tyres, pit stops, penalties and, for some of them, speed, throttle, brake and gear. For human drivers we never store the name, the number or the gaming account: they appear only as "Car 1", "Car 2" and the team. No other driver sees this data, not even your team mates. If you raced with someone who uses the app and have questions, write to {EMAIL_PRIVACIDADE}.
 
 ## Por confirmar no jogo
 
