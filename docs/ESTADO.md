@@ -8,7 +8,7 @@
 - **Artefactos (maquetes, apresentação, painel de progresso):** fontes em `docs/artefactos/` (ver o README de lá para os recriar noutra conta).
 - **Skills do projeto:** `.claude/skills/`.
 
-## App 0.2.2 (24/12/2026, ramo `passo/app-0.2.2-final`): por publicar
+## App 0.2.2 (24/12/2026, ramo `passo/app-0.2.2-final`, junto com o modo avançado em `passo/app-0.2.2-junta`): por publicar
 
 - **Antes de publicar a app, por esta ordem:** aplicar em produção as migrações `20261220056000_categoria_carro` (classificações, página do piloto e comparação por carro) e `20261220057000_onde_foi_anulada` (`laps.anulada_m`); só depois o `main` (sem elas o site abre na mesma, mas as classificações juntam F1 e F2 e não diz onde a volta foi anulada) e, no fim, o release da app. Falta também **voltar a publicar a função `volta-aberta`** (precisa da autorização do Diogo; pode ir a qualquer momento): a que está no ar conta com 18 bytes por amostra, a app escreve 14, e por isso recusa os ficheiros a sério e as voltas abertas não se comparam. A função `voz` não muda: a que está no ar (versão 11, publicada a 24/12, com os números por palavras) já é a do `main`. Um tempo por palavras gasta cerca do dobro dos caracteres; os tetos ficaram como estavam (1000 por pedido e 10 000 por dia e piloto). O Diogo ouviu quatro vozes para o português de Portugal e escolheu manter a atual (Chris). A `setup-engenheiro` muda (só dá as regras da F1 a carros de F1), mas não está publicada em produção.
 - **O que entra:**
