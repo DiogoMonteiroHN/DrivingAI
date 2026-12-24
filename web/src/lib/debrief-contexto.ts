@@ -1,0 +1,72 @@
+/** A montagem do que o engenheiro sabe de uma sessão, num só sítio: hoje usa-a o debrief escrito,
+ *  depois também a chamada por voz. Todas as leituras são com a sessão do piloto (RLS). O que
+ *  vem de módulos só do servidor (programas, dicionário, frases) entra por `dep`: assim este
+ *  ficheiro corre nos testes (node --test). */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { lerAnuladas } from "./anulada-dados.ts";
+import { contextoSessao, type DecisaoAnterior, type SessaoDebrief } from "./debrief.ts";
+import { type FactosEquipa, factosEquipa, factosParaModelo } from "./equipa-factos.ts";
+import { lerLeiturasEquipa } from "./equipa-factos-dados.ts";
+import { grelhaMicrosetores } from "./microsetores.ts";
+import { rotuloPista } from "./pistas.ts";
+
+/** A sessão para o debrief, se for deste piloto; null se não existir, for de outro ou falhar. */
+export async function lerSessaoDebrief(supabase: SupabaseClient, userId: string, sessao: string): Promise<SessaoDebrief | null> {
+  const { data, error } = await supabase
+    .from("sessions")
+    .select("jogo, pista, carro, tipo_sessao, condicoes, created_at, laps(numero, tempo_ms, valida, s1_ms, s2_ms, s3_ms, microsetores_ms, mapa, corner_metrics(curva, travagem_m, vmin_kmh, aceleracao_m, delta_ms))")
+    .eq("id", sessao)
+    .eq("user_id", userId)
+    .maybeSingle();
+  return error || !data ? null : (data as unknown as SessaoDebrief);
+}
+
+export type DependenciasContexto = {
+  /** Os programas de treino em texto, com os nomes na língua do piloto; "" se não se leram. */
+  programas: () => Promise<string>;
+  /** As frases do engenheiro (lib/frases-voz) e os nomes dos valores do setup. */
+  frases: () => Promise<Record<string, string>>;
+  campos: Record<string, string>;
+};
+export type ContextoDebrief = { contexto: string; equipa: FactosEquipa; pista: string };
+
+/** O contexto completo: a sessão, os factos da equipa, as decisões anteriores e os programas. */
+export async function montarContexto(
+  supabase: SupabaseClient, userId: string, sessao: string, s: SessaoDebrief, dep: DependenciasContexto,
+): Promise<ContextoDebrief> {
+  // Memória: decisões de debriefs anteriores na mesma pista e carro (outras sessões), e os
+  // programas de treino (3.4: o engenheiro sugere-os pelo nome e sabe quais estão feitos).
+  // Tudo ao mesmo tempo.
+  const [anuladas, { data: anteriores }, programas, leituras, frases] = await Promise.all([
+    lerAnuladas(supabase, sessao),
+    supabase
+      .from("debrief_decisoes")
+      .select("tipo, texto, created_at, sessions!inner(jogo, pista, carro, condicoes)")
+      .eq("sessions.jogo", s.jogo)
+      .eq("sessions.pista", s.pista)
+      .eq("sessions.carro", s.carro)
+      .neq("session_id", sessao)
+      .order("created_at", { ascending: false })
+      .limit(10),
+    dep.programas(),
+    lerLeiturasEquipa(supabase, userId, sessao),
+    dep.frases(),
+  ]);
+  const laps = s.laps.map((v) => ({ ...v, anulada_m: anuladas.get(v.numero) ?? null }));
+  const pista = rotuloPista(s.pista, "track id {id} (name unknown)", "en", s.jogo);
+  const equipa = factosEquipa({
+    jogo: s.jogo, tipo_sessao: s.tipo_sessao, condicoes: s.condicoes, voltas: laps, frases, ...leituras,
+  });
+  const partes = [
+    contextoSessao(
+      { ...s, laps },
+      pista,
+      ((anteriores ?? []) as unknown as (DecisaoAnterior & { sessions: { condicoes: unknown } })[])
+        .map((d) => ({ tipo: d.tipo, texto: d.texto, created_at: d.created_at, condicoes: d.sessions.condicoes })),
+      grelhaMicrosetores(laps),
+    ),
+    factosParaModelo(equipa, dep.campos),
+    programas,
+  ];
+  return { contexto: partes.filter((p) => p !== "").join("\n\n"), equipa, pista };
+}

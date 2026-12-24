@@ -20,6 +20,8 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
+- Equipa que se nota (cartão da equipa junto do debrief e factos dos especialistas no debrief) — ramo `passo/equipa-que-se-nota`
+
 ## Conta B (línguas, vozes, marketing)
 
 - Vídeo de lançamento — ramo `marketing/video-lancamento` (parado: o Diogo disse que não é para agora, 20/12)
