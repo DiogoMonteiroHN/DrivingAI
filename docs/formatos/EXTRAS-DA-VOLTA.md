@@ -453,8 +453,8 @@ corrido sem ficar parada nem com a sessão expirada, numa segunda passagem pelas
 antiga para a mais nova. Por ronda, até **10 voltas** de extras; se houver mais, a ronda seguinte
 vem logo que o envio o permite (10 s). A ronda acaba antes do pedido seguinte se chegar uma volta
 normal à fila ou se a app for fechar, e cada pedido tem um prazo de **10 s**: é o máximo que uma
-volta normal pode esperar por um pedido dos extras já a caminho. Em cada sessão que já tenha o id
-do servidor (`remota`), por esta ordem:
+volta normal pode esperar por um pedido dos extras já a caminho, mais os 10 s mínimos entre dois
+envios, que já existiam. Em cada sessão que já tenha o id do servidor (`remota`), por esta ordem:
 
 1. **Desfeitas.** `DELETE {url}/storage/v1/object/telemetria/{piloto}/{sessao}/{n}.zst`. A linha
    de `lap_extras` já saiu com a de `laps`.
