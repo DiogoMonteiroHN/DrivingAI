@@ -1,0 +1,376 @@
+// Ensaio completo da conversa por voz (docs/CHAMADA.md): as três funções verdadeiras (no Deno), a
+// base de dados verdadeira (Postgres local com todas as migrações) e a ElevenLabs e a IA a fingir,
+// em 127.0.0.1. Nada sai da máquina nem gasta créditos. Tempos, frases, ids e segredos INVENTADOS.
+//
+// Corre em scripts/test-supabase.sh. À mão, com PGHOST, PGPORT, PGUSER e PGDATABASE a apontar para
+// uma base de dados só para isto, com o stub, as migrações e o 01_sessoes_2fa.sql:
+//   node --experimental-strip-types --no-warnings --test supabase/tests/ensaio_chamada/ensaio.ts
+
+import assert from "node:assert/strict";
+import { type ChildProcess, spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { after, before, test } from "node:test";
+import { ADMIN, ANON, CHAVE_ELEVENLABS, type Conversa, jwtDe, ler, Nuvem, PROJETO, rpc, SAIDA, SERVICO, sql, USO } from "./nuvem.ts";
+
+const TOKEN_SITE = "segredo-sintetico-do-site-000000000000";
+const VOZES = { engenheiro: "vozSintetica00", voz1: "vozSintetica01", voz2: "vozSintetica02", voz3: "vozSintetica03" };
+const piloto = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+const sessao = (n: number) => `00000000-0000-4000-8000-00000000010${n}`;
+
+const nuvem = new Nuvem();
+let deno: ChildProcess;
+let registos = "";
+
+before(async () => {
+  await sql(readFileSync(new URL("preparar.sql", import.meta.url), "utf8"));
+  const endereco = await nuvem.abrir();
+  // Só estas variáveis: nada do ambiente de quem corre chega às funções.
+  const { PATH, HOME, DENO_DIR } = process.env;
+  deno = spawn("deno", ["run", "--quiet", "--no-check", "--allow-env", "--allow-read", "--allow-net=127.0.0.1", new URL("funcoes.ts", import.meta.url).pathname], {
+    env: { PATH, HOME, ...(DENO_DIR ? { DENO_DIR } : {}), ENSAIO_NUVEM: endereco, SUPABASE_URL: PROJETO, SUPABASE_ANON_KEY: ANON, SUPABASE_SERVICE_ROLE_KEY: SERVICO, SITE_SERVIDOR_TOKEN: TOKEN_SITE },
+  });
+  nuvem.funcoes = await new Promise<string>((pronto, falhou) => {
+    const juntar = (b: Buffer) => {
+      registos += b;
+      const onde = /pronto em (\S+)/.exec(registos);
+      if (onde) pronto(onde[1]);
+    };
+    deno.stdout!.on("data", juntar);
+    deno.stderr!.on("data", juntar);
+    deno.on("exit", () => falhou(new Error(`as funções não arrancaram: ${registos}`)));
+  });
+});
+after(() => {
+  deno?.kill();
+  nuvem.fechar();
+});
+
+// ---- Atalhos ---------------------------------------------------------------------------
+
+type Ligada = { ok: true; chamada: string; token: string; conversa: string; max_s: number; participantes: unknown[] };
+
+async function chamada(cabecalhos: Record<string, string>, corpo: unknown): Promise<{ status: number; corpo: Record<string, unknown> }> {
+  const r = await nuvem.pedir(`${PROJETO}/functions/v1/chamada`, { method: "POST", headers: cabecalhos, body: JSON.stringify(corpo) });
+  return { status: r.status, corpo: await r.json() };
+}
+const site = (n: number, corpo: unknown) => chamada({ Authorization: `Bearer ${TOKEN_SITE}`, "X-Piloto": jwtDe(piloto(n)) }, corpo);
+const admin = (corpo: unknown) => chamada({ Authorization: `Bearer ${jwtDe(ADMIN)}` }, corpo);
+
+const pedido = (n: number) => ({
+  acao: "ligar", sessao: sessao(n), lingua: "pt-PT", notas: "Pista seca. A temperatura dos travões não ficou gravada.",
+  valores: [
+    { ref: "volta_7", texto: "volta 7: 1:31,400", especialista: null },
+    { ref: "desgaste_medios", texto: "2,1% por volta", especialista: "pneus" },
+    { ref: "paragem", texto: "entre as voltas 6 e 7", especialista: "estratega" },
+  ],
+  participantes: ["pneus", "estratega"], abertura: "Olá. A tua melhor foi a [[volta_7]]. Começamos pelos pneus?", aviso: "2026-12-24",
+});
+async function ligar(n: number, corpo: unknown = pedido(n)): Promise<{ r: Ligada; c: Conversa }> {
+  const { status, corpo: r } = await site(n, corpo);
+  assert.equal(status, 200, JSON.stringify(r));
+  return { r: r as Ligada, c: nuvem.conversas.get(r.conversa as string)! };
+}
+
+/** O relógio anda: tudo o que as conversas têm marcado fica mais antigo. */
+const passar = (tempo: string) => sql(`
+  update public.debrief_chamadas set criada_em = criada_em - i, prazo = prazo - i, aberta_em = aberta_em - i, fim = fim - i from (select interval '${tempo}') t (i);
+  update public.chamada_conversas set criada_em = criada_em - i, primeira_em = primeira_em - i, ultima_em = ultima_em - i, lida_em = lida_em - i from (select interval '${tempo}') t (i);
+  update public.chamada_turnos set pedido_em = pedido_em - i, feito_em = feito_em - i from (select interval '${tempo}') t (i)`);
+/** O pg_cron: a base de dados vê se há trabalho e, só se houver, chama a função. */
+async function ronda(): Promise<boolean> {
+  if (!(await ler("select public.rever_chamadas()"))) return false;
+  const url = await ler("select url from net.pedidos order by id desc limit 1");
+  assert.equal(url, `${PROJETO}/functions/v1/chamada/ronda`);
+  assert.equal((await nuvem.pedir(url, { method: "POST", body: "{}" })).status, 204);
+  return true;
+}
+const ficha = (id: string) => ler(`select to_jsonb(c) from public.debrief_chamadas c where id = '${id}'`);
+const mensagens = (id: string) =>
+  ler(`select jsonb_agg(jsonb_build_array(papel, especialista, texto) order by id) from public.debrief_mensagens where chamada_id = '${id}'`);
+const uso = (n: number) =>
+  ler(`select coalesce((select jsonb_build_array(segundos, eur, tentativas) from public.uso_chamada where user_id = '${piloto(n)}'), '[0, 0, 0]')`);
+const total = () => ler("select coalesce((select jsonb_build_array(segundos, eur) from public.uso_chamada_total), '[0, 0]')");
+
+const ABERTURA = ["Olá. ", "A tua melhor foi a volta sete: um minuto e trinta e um vírgula quatrocentos. ", "Começamos pelos pneus? "];
+/** O custo em euros: a voz (USD) e `n` respostas da IA (mais `cortadas`, paradas a meio), como a migração as conta. */
+const custo = (usd: number, n: number, cortadas = 0) => {
+  const entrada = (USO.input_tokens * 2 + USO.cache_creation_input_tokens * 2.5 + USO.cache_read_input_tokens * 0.1) / 1e6;
+  return Math.round((usd + (n + cortadas) * entrada + (n * SAIDA + cortadas) * 10 / 1e6) / 1.0695 * 1e4) / 1e4;
+};
+/** Nada por acertar nem por apagar: nem cá, nem na ElevenLabs, nem na ronda seguinte. */
+async function nadaPorFazer(): Promise<void> {
+  await passar("3 minutes");
+  await ronda();
+  assert.equal(nuvem.conversas.size, 0, "conversas por apagar na ElevenLabs");
+  assert.equal(await ler("select count(*) from public.chamada_conversas where estado <> 'liquidada' or apagada_em is null"), 0);
+  assert.equal(await ler("select count(*) from public.chamada_turnos"), 0);
+  assert.equal(await ler("select count(*) from public.debrief_chamadas where estado not in ('liquidada', 'sem_efeito') or coalesce(valores::text, notas, abertura) is not null"), 0);
+  await passar("3 minutes");
+  assert.equal(await ronda(), false, "a ronda ainda tem trabalho");
+  assert.equal(nuvem.guiao.length, 0, "respostas da IA por usar");
+}
+
+// ---- Os ensaios (por ordem: cada um deixa tudo acertado) ----------------------------------
+
+test("Super Admin: configurar tudo, aplicar o agente e só depois se consegue ligar", async () => {
+  const definir = async (p: Record<string, unknown>) => (await rpc(ADMIN, "definir_chamada_config", { p })).erro;
+  assert.equal((await site(1, pedido(1))).corpo.erro, "desligada");
+  assert.equal((await chamada({ Authorization: `Bearer ${jwtDe(piloto(1))}` }, { acao: "estado" })).status, 403);
+  assert.equal((await rpc(piloto(1), "definir_chamada_config", { p: { ligada: true } })).erro, "42501");
+
+  assert.equal((await admin({ acao: "aplicar_agente", lingua: "pt-PT" })).status, 503, "sem chave");
+  assert.equal((await rpc(ADMIN, "guardar_segredo_chamada", { p_nome: "elevenlabs", p_valor: CHAVE_ELEVENLABS })).erro, undefined);
+  assert.equal(await definir({ treino_excluido_em: "2026-12-24T00:00:00Z", vozes: { "pt-PT": VOZES }, teto_minutos_mes: 600, teto_eur_mes: 100 }), undefined);
+  assert.equal(await definir({ ligada: true }), "P0001", "ainda falta o agente");
+  const { status, corpo } = await admin({ acao: "aplicar_agente", lingua: "pt-PT" });
+  assert.deepEqual([status, corpo.ok, corpo.criado], [200, true, true]);
+  assert.deepEqual((await admin({ acao: "aplicar_agente", lingua: "pt-PT" })).corpo, { ok: true, agente: corpo.agente, criado: false });
+  assert.deepEqual([nuvem.agentes.size, nuvem.segredos.size, nuvem.webhooks.size], [1, 1, 1], "repetir não cria segundos");
+  assert.ok([...nuvem.webhooks.values()][0].repete);
+
+  assert.deepEqual((await admin({ acao: "estado" })).corpo.falta, ["ronda"]);
+  assert.equal(await ronda(), false);
+  assert.equal(await definir({ ligada: true }), undefined);
+  assert.deepEqual((await admin({ acao: "saldo" })).corpo, { ok: true, creditos: 100_000, reserva: 6000 });
+  assert.equal((await site(1, pedido(1))).corpo.erro, "desligada", "ligada, mas só para o Super Admin");
+  assert.equal(await definir({ so_admin: false }), undefined);
+
+  nuvem.guiao.push({ texto: "Os pneus aguentaram. <Pneus>Gastaste [[desgaste_medios]].</Pneus>" });
+  const e = (await admin({ acao: "ensaio_texto", lingua: "pt-PT", texto: "Como foram os pneus?" })).corpo;
+  assert.equal(e.resposta, "Os pneus aguentaram. <Pneus>Gastaste dois vírgula um por cento por volta.</Pneus>");
+  assert.equal(await ler("select count(*) from public.chamada_turnos"), 0, "o ensaio de texto não escreve");
+});
+
+test("uma conversa inteira: abertura, seis respostas, um especialista, uma decisão, despedida, aviso final e acerto", async () => {
+  const { r, c } = await ligar(1);
+  assert.deepEqual([r.max_s, r.participantes], [600, [{ especialista: "pneus", voz_id: VOZES.voz2 }, { especialista: "estratega", voz_id: VOZES.voz3 }]]);
+  assert.deepEqual(await uso(1), [600, 1.1, 1], "fica reservada");
+  const ia = nuvem.pedidosIA.length;
+
+  assert.deepEqual(await c.falar(), { pedacos: ABERTURA, fim: null });
+  assert.equal(nuvem.pedidosIA.length, ia, "a abertura não gasta IA");
+
+  // 1. Passa a palavra ao especialista.
+  nuvem.guiao.push({ texto: "Passo aos pneus. <Pneus>Os médios gastaram [[desgaste_medios]].</Pneus> Notaste isso no fim?" });
+  assert.deepEqual((await c.falar("Sim, vamos aos pneus.")).pedacos,
+    ["Passo aos pneus. ", "<Pneus>Os médios gastaram dois vírgula um por cento por volta.</Pneus> ", "Notaste isso no fim? "]);
+
+  // 2. O piloto ainda não tinha acabado: a ElevenLabs larga a primeira resposta e pede outra.
+  nuvem.guiao.push({ texto: "Percebo. Diz-me ", presa: true });
+  const largar = new AbortController();
+  const primeira = (await c.perguntar("Sim, perdi aderência", largar.signal)).body!.getReader();
+  for (let ouvido = ""; !ouvido.includes("Percebo. ");) ouvido += new TextDecoder().decode((await primeira.read()).value);
+  largar.abort();
+  nuvem.guiao.push({ texto: "Isso bate certo com o que vimos. Foi mais à frente ou atrás?" });
+  assert.equal((await c.falar("Sim, perdi aderência nas últimas voltas.")).pedacos.length, 2);
+
+  // 3. Interrompido a meio da segunda frase; e a IA inventa um número, que cai.
+  c.interromper("Isso bate certo com o que vimos. Foi mais à");
+  nuvem.guiao.push({ texto: "Não, a tua melhor foi a [[volta_7]]. São três segundos de diferença." });
+  assert.deepEqual((await c.falar("À frente. A minha melhor foi 1:28, não foi?")).pedacos,
+    ["Não, a tua melhor foi a volta sete: um minuto e trinta e um vírgula quatrocentos. "]);
+  const pedida = nuvem.pedidosIA.at(-1);
+  assert.deepEqual([pedida.model, pedida.thinking, pedida.stream, "temperature" in pedida], ["claude-sonnet-5-5", { type: "between_tools" }, true, false]);
+  assert.deepEqual(pedida.messages.slice(0, -1).map((m: { content: string }) => m.content), [
+    "(A conversa começou.)", "Olá. A tua melhor foi a [[volta_7]]. Começamos pelos pneus?", "Sim, vamos aos pneus.",
+    "Passo aos pneus. <Pneus>Os médios gastaram [[desgaste_medios]].</Pneus> Notaste isso no fim?",
+    "Sim, perdi aderência nas últimas voltas.", "Isso bate certo com o que vimos.",
+  ], "à IA vai só o que o piloto ouviu");
+  assert.ok(!/Sintético|ensaio_|@exemplo|00000000-|conv_/.test(JSON.stringify(pedida)), "sem nome, e-mail nem ids");
+
+  // 4. Uma decisão. 5. O outro especialista. 6. A ElevenLabs repete o mesmo pedido.
+  nuvem.guiao.push({ texto: "Combinado, fica para o próximo treino.", ferramentas: [["registar_decisao", { tipo: "treino", texto: "Poupar os médios no início da corrida." }]] });
+  await c.falar("Para a próxima poupo os médios no início.");
+  nuvem.guiao.push({ texto: "<Estratega>A janela era [[paragem]].</Estratega> Queres simular isso?" });
+  assert.equal((await c.falar("E a paragem?")).pedacos[0], "<Estratega>A janela era entre as voltas seis e sete.</Estratega> ");
+  nuvem.guiao.push({ texto: "Então fica para a próxima sessão." });
+  const antes = structuredClone(c.mensagens);
+  const sexta = await c.falar("Sim, boa ideia.");
+  c.mensagens = antes;
+  assert.deepEqual(await c.falar("Sim, boa ideia."), sexta, "o mesmo pedido dá a mesma resposta");
+  assert.equal(nuvem.pedidosIA.length, ia + 7, "e não volta à IA");
+  assert.equal(new Set(nuvem.pedidosIA.slice(ia).map((p) => JSON.stringify([p.system, p.tools]))).size, 1, "o começo do pedido não muda (cache)");
+
+  // O que o piloto vê no ecrã a meio.
+  const meio = (await rpc(piloto(1), "estado_chamada", { p_chamada: r.chamada })).dados as { estado: string; falas: unknown[]; decisoes: unknown[] };
+  assert.deepEqual([meio.estado, meio.falas.length, meio.decisoes], ["aberta", 16, [{ tipo: "treino", texto: "Poupar os médios no início da corrida." }]]);
+
+  // Despede-se: o servidor é que acaba.
+  nuvem.guiao.push({ texto: "Bom trabalho, até à próxima.", ferramentas: [["terminar_conversa", {}]] });
+  assert.deepEqual(await c.falar("Obrigado, até amanhã."), { pedacos: ["Bom trabalho, até à próxima. "], fim: { reason: "despedida" } });
+  assert.deepEqual((await c.falar("Olá?")).fim, { reason: "fim" }, "depois do fim não se diz mais nada");
+  c.mensagens.pop();
+  assert.equal((await ficha(r.chamada)).estado, "terminada");
+  const conversa = [
+    ["engenheiro", null, "Olá. A tua melhor foi a volta 7: 1:31,400. Começamos pelos pneus?"],
+    ["piloto", null, "Sim, vamos aos pneus."],
+    ["engenheiro", null, "Passo aos pneus."],
+    ["engenheiro", "pneus", "Os médios gastaram 2,1% por volta."],
+    ["engenheiro", null, "Notaste isso no fim?"],
+    ["piloto", null, "Sim, perdi aderência nas últimas voltas."],
+    ["engenheiro", null, "Isso bate certo com o que vimos."],
+    ["piloto", null, "À frente. A minha melhor foi 1:28, não foi?"],
+    ["engenheiro", null, "Não, a tua melhor foi a volta 7: 1:31,400."],
+    ["piloto", null, "Para a próxima poupo os médios no início."],
+    ["engenheiro", null, "Combinado, fica para o próximo treino."],
+    ["piloto", null, "E a paragem?"],
+    ["engenheiro", "estratega", "A janela era entre as voltas 6 e 7."],
+    ["engenheiro", null, "Queres simular isso?"],
+    ["piloto", null, "Sim, boa ideia."],
+    ["engenheiro", null, "Então fica para a próxima sessão."],
+    ["piloto", null, "Obrigado, até amanhã."],
+    ["engenheiro", null, "Bom trabalho, até à próxima."],
+  ];
+  assert.deepEqual(await mensagens(r.chamada), conversa, "a conversa já está no debrief, sem esperar pelo aviso");
+  assert.deepEqual(await ler(`select jsonb_agg(jsonb_build_array(tipo, texto)) from public.debrief_decisoes where session_id = '${sessao(1)}'`),
+    [["treino", "Poupar os médios no início da corrida."]]);
+  assert.deepEqual(await uso(1), [600, 1.1, 1], "a reserva fica até ao acerto");
+
+  // O aviso final, duas vezes.
+  c.acabar(187, 0.2493);
+  assert.deepEqual([await c.avisar(), await c.avisar()], [200, 200]);
+  const f = await ficha(r.chamada);
+  assert.deepEqual([f.estado, f.motivo_fim, f.segundos, f.custo_eur, f.estimado, f.respostas], ["liquidada", "despedida", 187, custo(0.2493, 7, 1), false, 8]);
+  assert.deepEqual(await uso(1), [187, f.custo_eur, 1]);
+  assert.deepEqual(await total(), [187, f.custo_eur]);
+  assert.deepEqual(await mensagens(r.chamada), conversa);
+  await nadaPorFazer();
+});
+
+test("cancelar antes de o engenheiro falar: a reserva volta quando a ElevenLabs confirma, e nunca antes", async () => {
+  const antes = await total();
+  const { r } = await ligar(2);
+  assert.deepEqual((await site(2, { acao: "fechar", chamada: r.chamada })).corpo, { ok: true });
+  assert.deepEqual((await site(2, { acao: "fechar", chamada: r.chamada })).corpo, { ok: true }, "repetível");
+  assert.equal((await ficha(r.chamada)).estado, "terminada");
+  await passar("5 minutes");
+  await ronda();
+  assert.deepEqual(await uso(2), [600, 1.1, 1], "o bilhete ainda podia ser usado");
+  await passar("26 minutes");
+  await ronda();
+  assert.deepEqual([(await ficha(r.chamada)).estado, await uso(2), await total()], ["sem_efeito", [0, 0, 1], antes], "conta só como tentativa");
+  assert.equal(await mensagens(r.chamada), null);
+  await nadaPorFazer();
+});
+
+test("falha antes do bilhete: não há conversa nem reserva", async () => {
+  const antes = await total();
+  nuvem.avariada = true;
+  const avariada = await site(3, pedido(3));
+  nuvem.avariada = false;
+  nuvem.creditos = 6000;
+  const semCreditos = await site(3, pedido(3));
+  nuvem.creditos = 100_000;
+  assert.deepEqual([avariada, semCreditos], [{ status: 502, corpo: { ok: false, erro: "falhou" } }, { status: 503, corpo: { ok: false, erro: "sem_creditos" } }]);
+  assert.deepEqual([await uso(3), await total()], [[0, 0, 2], antes]);
+  await nadaPorFazer();
+});
+
+test("IA em baixo: pede para repetir; à segunda despede-se, termina e acerta", async () => {
+  const { r, c } = await ligar(4);
+  await c.falar();
+  nuvem.guiao.push({ erro: 529 }, { erro: 529 });
+  assert.deepEqual(await c.falar("E os pneus?"), { pedacos: ["Perdi a ligação aos dados, repete. "], fim: null });
+  assert.deepEqual(await c.falar("E os pneus?"),
+    { pedacos: [], fim: { reason: "falhas", message: "Fiquei sem ligação aos dados. Ficamos por aqui, e podes continuar por escrito no debrief." } });
+  c.acabar(41, 0.0547);
+  assert.equal(await c.avisar(), 200);
+  const f = await ficha(r.chamada);
+  assert.deepEqual([f.estado, f.motivo_fim, f.segundos, f.custo_eur], ["liquidada", "falhas", 41, custo(0.0547, 0)]);
+  assert.equal((await mensagens(r.chamada)).length, 5);
+  await nadaPorFazer();
+});
+
+test("o aviso final nunca chega: a ronda pergunta à ElevenLabs e acerta, com o que o piloto ouviu", async () => {
+  const { r, c } = await ligar(5);
+  await c.falar();
+  nuvem.guiao.push({ texto: "Fica combinado. Até à próxima.", ferramentas: [["terminar_conversa", {}]] });
+  await c.falar("Por hoje chega.");
+  assert.equal(await ronda(), true);
+  assert.equal((await ficha(r.chamada)).estado, "terminada", "a ElevenLabs ainda não a deu por acabada");
+  c.interromper("Fica combinado. Até");
+  c.acabar(33, 0.044);
+  await passar("3 minutes");
+  await ronda();
+  const f = await ficha(r.chamada);
+  assert.deepEqual([f.estado, f.segundos, f.custo_eur, f.estimado], ["liquidada", 33, custo(0.044, 1), false]);
+  assert.deepEqual((await mensagens(r.chamada)).at(-1), ["engenheiro", null, "Fica combinado."]);
+  await nadaPorFazer();
+});
+
+test("nem o aviso nem a ronda têm resposta em 24 h: ao piloto conta o tempo falado, ao total a reserva", async () => {
+  const antes = await total();
+  const { r, c } = await ligar(6);
+  await c.falar();
+  await passar("20 seconds");
+  nuvem.guiao.push({ texto: "Até à próxima.", ferramentas: [["terminar_conversa", {}]] });
+  await c.falar("Até amanhã.");
+  nuvem.avariada = true;
+  await passar("23 hours");
+  await ronda();
+  assert.equal((await ficha(r.chamada)).estado, "terminada");
+  await passar("61 minutes");
+  await ronda();
+  const f = await ficha(r.chamada);
+  assert.deepEqual([f.estado, f.estimado], ["liquidada", true]);
+  assert.ok(f.segundos >= 20 && f.segundos <= 30, `${f.segundos} s`);
+  assert.deepEqual([await uso(6), (await total())[0]], [[f.segundos, f.custo_eur, 1], antes[0] + 600]);
+  nuvem.avariada = false;
+  await nadaPorFazer();
+});
+
+test("caiu e o piloto volta: a mesma conversa, com o tempo que resta, e a conta é uma só", async () => {
+  const { r, c } = await ligar(7);
+  await c.falar();
+  nuvem.guiao.push({ texto: "Os médios sofreram mais. Sentiste isso?" });
+  await c.falar("Vamos aos pneus.");
+  await passar("100 seconds");
+  const outra = await site(7, pedido(7));
+  assert.deepEqual([outra.status, outra.corpo], [409, { ok: false, erro: "em_curso", chamada: r.chamada }]);
+
+  const { r: r2, c: c2 } = await ligar(7, { acao: "religar", chamada: r.chamada });
+  assert.equal(r2.chamada, r.chamada);
+  assert.ok(r2.max_s > 480 && r2.max_s <= 500, `${r2.max_s} s`);
+  assert.deepEqual((await c.falar("Estás aí?")).fim, { reason: "fim" }, "a conversa antiga já não responde");
+  c.mensagens.pop();
+  assert.deepEqual((await c2.falar()).pedacos, ["Estou de volta. Continuamos onde ficámos? "]);
+  nuvem.guiao.push({ texto: "Então pouparias os médios?" });
+  await c2.falar("Sim, senti.");
+  assert.deepEqual(nuvem.pedidosIA.at(-1).messages.slice(2, 6).map((m: { content: string }) => m.content),
+    ["Vamos aos pneus.", "Os médios sofreram mais. Sentiste isso?", "(A conversa foi retomada.)", "Estou de volta. Continuamos onde ficámos?"], "lembra-se da conversa");
+
+  // O aviso da primeira chega a meio da segunda; o piloto carrega em "Terminar conversa".
+  c.acabar(95, 0.127);
+  assert.equal(await c.avisar(), 200);
+  assert.equal((await ficha(r.chamada)).estado, "aberta");
+  assert.deepEqual((await site(7, { acao: "fechar", chamada: r.chamada })).corpo, { ok: true });
+  c2.acabar(40, 0.0533);
+  assert.equal(await c2.avisar(), 200);
+  const f = await ficha(r.chamada);
+  assert.deepEqual([f.estado, f.motivo_fim, f.segundos, f.custo_eur], ["liquidada", "piloto", 135, custo(0.1803, 2)]);
+  assert.equal((await mensagens(r.chamada)).length, 6);
+  assert.deepEqual(await uso(7), [135, f.custo_eur, 1]);
+  assert.equal((await site(7, { acao: "religar", chamada: r.chamada })).status, 409);
+  await nadaPorFazer();
+});
+
+test("último minuto e fim do prazo: avisa uma vez, despede-se e desliga", async () => {
+  const { r, c } = await ligar(8);
+  await c.falar();
+  await passar("545 seconds");
+  nuvem.guiao.push({ texto: "Diz-me como foi." }, { texto: "Percebido." });
+  assert.deepEqual((await c.falar("Posso falar da largada?")).pedacos, ["Diz-me como foi. ", "Falta cerca de um minuto para acabarmos. "]);
+  assert.deepEqual((await c.falar("Correu bem.")).pedacos, ["Percebido. "]);
+  await passar("60 seconds");
+  assert.deepEqual((await c.falar("E mais uma coisa.")).fim, { reason: "prazo", message: "O nosso tempo acabou. As decisões ficam no debrief." });
+  c.acabar(603, 0.804);
+  assert.equal(await c.avisar(), 200);
+  assert.deepEqual([(await ficha(r.chamada)).estado, (await uso(8))[0]], ["liquidada", 603]);
+  await nadaPorFazer();
+});
+
+test("os registos das funções não levam falas, valores, ids nem segredos", () => {
+  assert.match(registos, /chamada-modelo: \d+ ms até à primeira frase/);
+  const segredos = [...nuvem.segredos.values(), ...[...nuvem.webhooks.values()].map((w) => w.segredo), CHAVE_ELEVENLABS, SERVICO, TOKEN_SITE];
+  for (const s of [...segredos, "conv_", "agent_", "00000000-", "jwt.", "bilhete", "pneus", "vimos", "1:31"]) assert.ok(!registos.includes(s), `nos registos: ${s}`);
+});

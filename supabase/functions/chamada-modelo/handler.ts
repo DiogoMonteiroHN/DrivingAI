@@ -10,6 +10,7 @@
 // Nos registos só entram códigos de erro e tempos, nunca falas, valores, ids ou segredos.
 
 import type Anthropic from "npm:@anthropic-ai/sdk@1.23.0";
+import { lerAte } from "../_shared/chamada-elevenlabs.ts";
 import { FRASES } from "../_shared/chamada-frases.ts";
 import {
   type Bruta,
@@ -76,25 +77,6 @@ const erro = (status: number) =>
 const fixa = (texto: string): Frase => ({ fonte: texto, texto, falado: texto, especialista: null });
 
 const codigo = (e: unknown) => (e as { status?: unknown } | null)?.status ?? (e instanceof Error ? e.name : "erro");
-
-/** O corpo em texto, ou null se passar de `max` bytes (também sem Content-Length). */
-async function lerAte(req: Request, max: number): Promise<string | null> {
-  const leitor = req.body?.getReader();
-  const texto = new TextDecoder();
-  let saida = "";
-  let n = 0;
-  while (leitor) {
-    const { done, value } = await leitor.read();
-    if (done) break;
-    n += value.byteLength;
-    if (n > max) {
-      await leitor.cancel();
-      return null;
-    }
-    saida += texto.decode(value, { stream: true });
-  }
-  return saida + texto.decode();
-}
 
 export async function handle(req: Request, d: Deps): Promise<Response> {
   const inicio = d.agora();

@@ -30,6 +30,8 @@ for f in supabase/migrations/*.sql; do
   "${PSQL[@]}" < "$f"
 done
 "${PSQL[@]}" < supabase/tests/01_sessoes_2fa.sql
+# Uma cópia limpa, só com as migrações, para o ensaio da conversa por voz (ao fundo).
+"${RUN[@]}" createdb -h "$DIR" -p "$PORT" -U postgres -T postgres ensaio
 for f in supabase/tests/[1-9b]*.sql; do
   echo "teste: $f"
   "${PSQL[@]}" -t < "$f"
@@ -63,5 +65,11 @@ fi
 # Com o Deno (o das funções do Supabase): tipos de tudo, incluindo os index.ts.
 if command -v deno >/dev/null; then
   echo "deno check: supabase/functions"
-  deno check supabase/functions/*/index.ts supabase/functions/_shared/*.ts >/dev/null
+  deno check supabase/functions/*/index.ts supabase/functions/_shared/*.ts supabase/tests/ensaio_chamada/*.ts >/dev/null
+  # Uma conversa por voz do princípio ao fim: funções, base de dados e fornecedores a fingir.
+  echo "ensaio: conversa por voz (docs/CHAMADA.md)"
+  PGHOST="$DIR" PGPORT=$PORT PGUSER=postgres PGDATABASE=ensaio \
+    node --experimental-strip-types --no-warnings --test supabase/tests/ensaio_chamada/ensaio.ts
+else
+  echo "SALTADO (falta o Deno): deno check e ensaio da conversa por voz"
 fi
