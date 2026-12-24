@@ -215,7 +215,7 @@ Ainda só os testes as usam; aparecem quando o rádio estiver ligado. São ditas
 | `prefs.essential` | Só o essencial a partir de agora. | Só o essencial a partir de agora. | A partir de ahora, solo lo esencial. | Essentials only from now on. |
 | `prefs.more_detail` | Dou-te mais detalhe. | Vou te dar mais detalhe. | Te doy más detalle. | I'll give you more detail. |
 
-## Ecrã ao vivo (`agent/crates/live/assets/index.html`, `app.js`)
+## Ecrã ao vivo (`agent/crates/live/assets/index.html`, `app.js`, `painel.js`)
 
 | Chave sugerida | PT-PT | PT-BR | ES-ES | EN-GB |
 |---|---|---|---|---|
@@ -261,6 +261,73 @@ Ainda só os testes as usam; aparecem quando o rádio estiver ligado. São ditas
 | `aoVivo.equipa.meteorologia` | Meteorologia | Meteorologia | Meteorología | Weather |
 | `aoVivo.equipa.setup` | Setup | Setup | Reglaje | Setup |
 | `aoVivo.equipa.sistemas` | Sistemas | Sistemas | Sistemas | Systems |
+| `aoVivo.painel.titulo` | Pneus e condições | Pneus e condições | Neumáticos y condiciones | Tyres and conditions |
+| `aoVivo.painel.vazio` | Aparece quando o jogo mandar dados. | Aparece quando o jogo enviar dados. | Aparece cuando el juego envíe datos. | Shows up once the game sends data. |
+| `aoVivo.painel.contrarrelogio` | No contrarrelógio o jogo não conta desgaste nem combustível. | No contrarrelógio o jogo não conta desgaste nem combustível. | En contrarreloj el juego no cuenta desgaste ni combustible. | In time trial the game doesn't count wear or fuel. |
+| `aoVivo.painel.pneus` | Pneus | Pneus | Neumáticos | Tyres |
+| `aoVivo.painel.frenteEsq` | Frente esq. | Diant. esq. | Del. izq. | Front left |
+| `aoVivo.painel.frenteDir` | Frente dir. | Diant. dir. | Del. der. | Front right |
+| `aoVivo.painel.trasEsq` | Trás esq. | Tras. esq. | Tras. izq. | Rear left |
+| `aoVivo.painel.trasDir` | Trás dir. | Tras. dir. | Tras. der. | Rear right |
+| `aoVivo.painel.desgaste` | desgaste | desgaste | desgaste | wear |
+| `aoVivo.painel.interior` | interior | interno | interior | inner |
+| `aoVivo.painel.superficie` | superfície | superfície | superficie | surface |
+| `aoVivo.painel.quente` | quente | quente | caliente | hot |
+| `aoVivo.painel.gasto` | gasto | gasto | gastado | worn |
+| `aoVivo.painel.frios` | frios | frios | fríos | cold |
+| `aoVivo.painel.voltas` | {n} voltas | {n} voltas | {n} vueltas | {n} laps |
+| `aoVivo.painel.volta` | 1 volta | 1 volta | 1 vuelta | 1 lap |
+| `aoVivo.painel.composto.superMacio` | Supermacio | Supermacio | Superblando | Super soft |
+| `aoVivo.painel.composto.macio` | Macio | Macio | Blando | Soft |
+| `aoVivo.painel.composto.medio` | Médio | Médio | Medio | Medium |
+| `aoVivo.painel.composto.duro` | Duro | Duro | Duro | Hard |
+| `aoVivo.painel.composto.seco` | Seco | Seco | Seco | Dry |
+| `aoVivo.painel.composto.intermedio` | Intermédio | Intermediário | Intermedio | Intermediate |
+| `aoVivo.painel.composto.chuva` | Chuva | Chuva | Lluvia | Wet |
+| `aoVivo.painel.meteorologia` | Meteorologia | Meteorologia | Meteorología | Weather |
+| `aoVivo.painel.ceu.limpo` | Céu limpo | Céu limpo | Despejado | Clear |
+| `aoVivo.painel.ceu.poucasNuvens` | Poucas nuvens | Poucas nuvens | Pocas nubes | Light cloud |
+| `aoVivo.painel.ceu.nublado` | Nublado | Nublado | Nublado | Overcast |
+| `aoVivo.painel.ceu.chuvaFraca` | Chuva fraca | Chuva fraca | Lluvia débil | Light rain |
+| `aoVivo.painel.ceu.chuvaForte` | Chuva forte | Chuva forte | Lluvia fuerte | Heavy rain |
+| `aoVivo.painel.ceu.tempestade` | Tempestade | Tempestade | Tormenta | Storm |
+| `aoVivo.painel.chover` | A chover | Chovendo | Lloviendo | Raining |
+| `aoVivo.painel.semChuva` | Sem chuva | Sem chuva | Sin lluvia | No rain |
+| `aoVivo.painel.piso.seca` | pista seca | pista seca | pista seca | dry track |
+| `aoVivo.painel.piso.humida` | pista húmida | pista úmida | pista húmeda | damp track |
+| `aoVivo.painel.piso.molhada` | pista molhada | pista molhada | pista mojada | wet track |
+| `aoVivo.painel.piso.muitoMolhada` | pista muito molhada | pista muito molhada | pista muy mojada | very wet track |
+| `aoVivo.painel.pista` | pista | pista | pista | track |
+| `aoVivo.painel.ar` | ar | ar | aire | air |
+| `aoVivo.painel.vento` | vento | vento | viento | wind |
+| `aoVivo.painel.aSeguir` | A seguir | Em seguida | Después | Up next |
+| `aoVivo.painel.semMudancas` | Sem mudanças nos próximos {n} min | Sem mudanças nos próximos {n} min | Sin cambios en los próximos {n} min | No change in the next {n} min |
+| `aoVivo.painel.probChuva` | {n} % de chuva | {n}% de chuva | {n} % de lluvia | {n}% rain |
+| `aoVivo.painel.ateChuva` | chuva: {n} % no máximo | chuva: {n}% no máximo | lluvia: {n} % como máximo | rain: {n}% at most |
+| `aoVivo.painel.combustivel` | Combustível | Combustível | Combustible | Fuel |
+| `aoVivo.painel.emVoltas` | voltas | voltas | vueltas | laps |
+| `aoVivo.painel.doJogo` | como o jogo mostra | como o jogo mostra | como lo muestra el juego | as shown in the game |
+| `aoVivo.painel.bateria` | Bateria | Bateria | Batería | Battery |
+| `aoVivo.painel.deMj` | {n} de 4 MJ | {n} de 4 MJ | {n} de 4 MJ | {n} of 4 MJ |
+| `aoVivo.painel.ers.nenhum` | modo: nenhum | modo: nenhum | modo: ninguno | mode: none |
+| `aoVivo.painel.ers.medio` | modo: médio | modo: médio | modo: medio | mode: medium |
+| `aoVivo.painel.ers.voltaRapida` | modo: volta rápida | modo: volta rápida | modo: vuelta rápida | mode: hotlap |
+| `aoVivo.painel.ers.boost` | modo: boost | modo: boost | modo: boost | mode: boost |
+| `aoVivo.painel.danos` | Danos | Danos | Daños | Damage |
+| `aoVivo.painel.avaria` | avaria | falha | avería | fault |
+| `aoVivo.painel.dano.asaEsq` | Asa da frente esq. | Asa dianteira esq. | Alerón delantero izq. | Front wing, left |
+| `aoVivo.painel.dano.asaDir` | Asa da frente dir. | Asa dianteira dir. | Alerón delantero der. | Front wing, right |
+| `aoVivo.painel.dano.asaTras` | Asa de trás | Asa traseira | Alerón trasero | Rear wing |
+| `aoVivo.painel.dano.fundo` | Fundo do carro | Assoalho | Fondo plano | Floor |
+| `aoVivo.painel.dano.difusor` | Difusor | Difusor | Difusor | Diffuser |
+| `aoVivo.painel.dano.lateral` | Lateral do carro | Lateral do carro | Pontón lateral | Sidepod |
+| `aoVivo.painel.dano.caixa` | Caixa de velocidades | Câmbio | Caja de cambios | Gearbox |
+| `aoVivo.painel.dano.motor` | Motor | Motor | Motor | Engine |
+| `aoVivo.painel.dano.motorAvaria` | Motor | Motor | Motor | Engine |
+| `aoVivo.painel.dano.travoes` | Travões | Freios | Frenos | Brakes |
+| `aoVivo.painel.dano.bolhas` | Bolhas nos pneus | Bolhas nos pneus | Ampollas en los neumáticos | Tyre blisters |
+| `aoVivo.painel.dano.drs` | DRS | DRS | DRS | DRS |
+| `aoVivo.painel.dano.ers` | ERS | ERS | ERS | ERS |
 
 ## Verificação do PC (`agent/crates/syscheck/src/`)
 

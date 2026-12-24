@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-t="titulo">LapsMate — ao vivo</title>
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="painel.css">
 </head>
 <body>
 <header>
@@ -28,8 +29,54 @@
   </div>
 </main>
 <details id="team" class="team"><summary data-t="equipa">Ver equipa</summary><ul id="teamlist" aria-live="off"></ul></details>
+<section id="painel" class="painel" aria-labelledby="pnl-titulo">
+  <div class="pnl-topo"><h2 id="pnl-titulo" class="lbl" data-t="painel.titulo">Pneus e condições</h2><span id="pnl-vazio" class="unit" data-t="painel.vazio">Aparece quando o jogo mandar dados.</span><span id="pnl-cr" class="unit" data-t="painel.contrarrelogio" hidden>No contrarrelógio o jogo não conta desgaste nem combustível.</span></div>
+  <div id="pnl-corpo" class="pnl-corpo" hidden>
+    <div id="pnl-pneus" class="cell pnl-pneus" hidden>
+      <div class="linha"><span class="lbl" data-t="painel.pneus">Pneus</span><span id="pnl-comp" class="n mid">—</span><span id="pnl-voltas" class="unit" hidden></span><span id="pnl-frios" class="aviso frio" data-t="painel.frios" hidden>frios</span></div>
+      <ul class="rodas">
+        <li id="pnl-r0" class="roda"><span class="lbl" data-t="painel.frenteEsq">Frente esq.</span>
+          <span class="par desg"><span id="pnl-d0" class="n">—</span><span class="unit" data-t="painel.desgaste">desgaste</span></span>
+          <span class="par"><span id="pnl-i0" class="n">—</span><span class="unit" data-t="painel.interior">interior</span></span>
+          <span class="extra unit"><span id="pnl-s0" hidden></span><span id="pnl-p0" hidden></span></span>
+          <span id="pnl-a0" class="aviso" hidden></span></li>
+        <li id="pnl-r1" class="roda"><span class="lbl" data-t="painel.frenteDir">Frente dir.</span>
+          <span class="par desg"><span id="pnl-d1" class="n">—</span><span class="unit" data-t="painel.desgaste">desgaste</span></span>
+          <span class="par"><span id="pnl-i1" class="n">—</span><span class="unit" data-t="painel.interior">interior</span></span>
+          <span class="extra unit"><span id="pnl-s1" hidden></span><span id="pnl-p1" hidden></span></span>
+          <span id="pnl-a1" class="aviso" hidden></span></li>
+        <li id="pnl-r2" class="roda"><span class="lbl" data-t="painel.trasEsq">Trás esq.</span>
+          <span class="par desg"><span id="pnl-d2" class="n">—</span><span class="unit" data-t="painel.desgaste">desgaste</span></span>
+          <span class="par"><span id="pnl-i2" class="n">—</span><span class="unit" data-t="painel.interior">interior</span></span>
+          <span class="extra unit"><span id="pnl-s2" hidden></span><span id="pnl-p2" hidden></span></span>
+          <span id="pnl-a2" class="aviso" hidden></span></li>
+        <li id="pnl-r3" class="roda"><span class="lbl" data-t="painel.trasDir">Trás dir.</span>
+          <span class="par desg"><span id="pnl-d3" class="n">—</span><span class="unit" data-t="painel.desgaste">desgaste</span></span>
+          <span class="par"><span id="pnl-i3" class="n">—</span><span class="unit" data-t="painel.interior">interior</span></span>
+          <span class="extra unit"><span id="pnl-s3" hidden></span><span id="pnl-p3" hidden></span></span>
+          <span id="pnl-a3" class="aviso" hidden></span></li>
+      </ul>
+    </div>
+    <div class="pnl-lado">
+      <div id="pnl-tempo" class="cell larga" hidden>
+        <span class="lbl" data-t="painel.meteorologia">Meteorologia</span>
+        <span id="pnl-ceu" class="n mid ceu" hidden></span>
+        <div class="linha">
+          <span id="pnl-pista" class="par" hidden><span class="n"></span><span class="unit" data-t="painel.pista">pista</span></span>
+          <span id="pnl-ar" class="par" hidden><span class="n"></span><span class="unit" data-t="painel.ar">ar</span></span>
+          <span id="pnl-vento" class="par" hidden><span class="n"></span><span class="unit" data-t="painel.vento">vento</span></span>
+        </div>
+        <div id="pnl-prev" class="prev" hidden><span class="lbl" data-t="painel.aSeguir">A seguir</span><ul id="pnl-muda"></ul></div>
+      </div>
+      <div id="pnl-comb" class="cell" hidden><span class="lbl" data-t="painel.combustivel">Combustível</span><span class="par"><span id="pnl-cv" class="n mid">—</span><span class="unit" data-t="painel.emVoltas">voltas</span></span><span id="pnl-kg" class="unit bloco"></span></div>
+      <div id="pnl-bat" class="cell" hidden><span class="lbl" data-t="painel.bateria">Bateria</span><span id="pnl-bp" class="n mid"></span><span id="pnl-bm" class="unit bloco"></span></div>
+      <div id="pnl-danos" class="cell larga" hidden><span class="lbl" data-t="painel.danos">Danos</span><ul id="pnl-dl"></ul></div>
+    </div>
+  </div>
+</section>
 <footer><span class="lbl" data-t="radio">Rádio</span><span id="radio" data-t="espera">À espera do jogo…</span><span id="state" class="state" data-t="aLigar">a ligar…</span></footer>
 <script src="textos.js"></script>
+<script src="painel.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

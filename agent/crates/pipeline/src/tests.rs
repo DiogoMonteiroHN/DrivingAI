@@ -19,7 +19,7 @@ fn header(id: u8) -> Vec<u8> {
     b
 }
 
-fn session(weather: u8, track_temp: i8) -> Vec<u8> {
+pub(crate) fn session(weather: u8, track_temp: i8) -> Vec<u8> {
     let mut b = header(1);
     b.resize(926, 0);
     b[29] = weather;
@@ -56,7 +56,7 @@ fn telemetry(v_kmh: f32, thr: f32, brk: f32, gear: i8, steer: f32) -> Vec<u8> {
     b
 }
 
-fn lap_data(lap: u8, d: f32, t: u32, last: u32) -> Vec<u8> {
+pub(crate) fn lap_data(lap: u8, d: f32, t: u32, last: u32) -> Vec<u8> {
     let mut b = header(2);
     b.extend(last.to_le_bytes());
     b.extend(t.to_le_bytes());
@@ -1862,7 +1862,7 @@ fn keeps_the_player_car_status_and_damage() {
 
 /// Car Status (7) com o carro do piloto (0): composto visual, voltas dos pneus, capacidade
 /// do depósito e combustível em voltas do MFD.
-fn car_status(visual: u8, age: u8, capacity: f32, margin_laps: f32) -> Vec<u8> {
+pub(crate) fn car_status(visual: u8, age: u8, capacity: f32, margin_laps: f32) -> Vec<u8> {
     car_status_fuel(visual, age, capacity, margin_laps, capacity * 0.8)
 }
 
@@ -1884,7 +1884,7 @@ fn car_status_fuel(visual: u8, age: u8, capacity: f32, margin_laps: f32, fuel: f
 }
 
 /// Car Damage (10) com o mesmo desgaste nos 4 pneus de todos os carros.
-fn car_damage(wear: f32) -> Vec<u8> {
+pub(crate) fn car_damage(wear: f32) -> Vec<u8> {
     let mut d = header(10);
     for _ in 0..24 {
         for _ in 0..4 {

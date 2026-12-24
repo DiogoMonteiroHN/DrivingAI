@@ -12,6 +12,7 @@
 //! Só a abertura da memória é do Windows (crate `drivingai-shm`); o resto corre e testa-se em
 //! qualquer sistema com páginas de exemplo construídas a partir da documentação oficial.
 
+pub mod ambiente;
 pub mod layout;
 mod source;
 pub mod translate;

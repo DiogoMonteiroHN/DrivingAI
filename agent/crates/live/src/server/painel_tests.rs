@@ -1,0 +1,178 @@
+//! Painel "Pneus e condições" no servidor: ficheiros da página, evento à parte e textos.
+use super::*;
+use crate::painel::{Combustivel, Painel};
+use std::io::{BufRead, BufReader};
+
+fn start(lan: bool) -> (LiveServer, Arc<LiveHub>) {
+    let hub = LiveHub::new();
+    let s = LiveServer::start(
+        LiveConfig {
+            port: 0,
+            lan,
+            hz: 50,
+            ..Default::default()
+        },
+        hub.clone(),
+    )
+    .expect("arranca");
+    (s, hub)
+}
+
+/// Os eventos seguintes do fluxo: (é do painel?, JSON).
+struct Fluxo(BufReader<TcpStream>);
+
+impl Fluxo {
+    fn abrir(s: &LiveServer) -> Self {
+        let mut c = TcpStream::connect(("127.0.0.1", s.addr().port())).unwrap();
+        c.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+        write!(
+            c,
+            "GET /events HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n\r\n",
+            s.addr().port()
+        )
+        .unwrap();
+        Self(BufReader::new(c))
+    }
+
+    fn seguinte(&mut self) -> (bool, String) {
+        let mut painel = false;
+        loop {
+            let mut l = String::new();
+            assert!(self.0.read_line(&mut l).unwrap() > 0, "fluxo fechado");
+            match l.trim_end() {
+                "event: painel" => painel = true,
+                l => {
+                    if let Some(d) = l.strip_prefix("data: ") {
+                        return (painel, d.to_owned());
+                    }
+                }
+            }
+        }
+    }
+
+    fn painel(&mut self) -> String {
+        for _ in 0..200 {
+            if let (true, j) = self.seguinte() {
+                return j;
+            }
+        }
+        panic!("o painel não veio");
+    }
+}
+
+fn com_combustivel(decimos: i16) -> Painel {
+    Painel {
+        combustivel: Some(Combustivel {
+            voltas_d: Some(decimos),
+            kg_d: None,
+        }),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn painel_vai_a_parte_e_so_quando_muda() {
+    let (s, hub) = start(false);
+    let mut f = Fluxo::abrir(&s);
+    // Quem se liga recebe logo o estado de agora: sem dados do jogo, vazio.
+    assert_eq!(f.painel(), "{}");
+    hub.publish_painel(&com_combustivel(13));
+    assert_eq!(f.painel(), r#"{"comb":{"voltas":1.3}}"#);
+    // Sem mudanças, só passam os dados do costume, sem o painel lá dentro.
+    for i in 0..10 {
+        hub.publish(&LiveSnapshot {
+            lap: i,
+            ..Default::default()
+        });
+        hub.painel_vivo();
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    let mut normais = 0;
+    while normais < 5 {
+        let (painel, json) = f.seguinte();
+        assert!(!painel, "painel repetido: {json}");
+        assert!(!json.contains("\"comb\""), "{json}");
+        normais += 1;
+    }
+    // Mudou: vai outra vez. Um segundo ecrã recebe logo o último.
+    hub.publish_painel(&com_combustivel(-4));
+    assert_eq!(f.painel(), r#"{"comb":{"voltas":-0.4}}"#);
+    assert_eq!(Fluxo::abrir(&s).painel(), r#"{"comb":{"voltas":-0.4}}"#);
+}
+
+#[test]
+fn ficheiros_do_painel_vem_com_a_pagina() {
+    // Pela rede local, os ficheiros da página não pedem código (não têm dados).
+    let (s, _) = start(true);
+    for (path, tipo) in [("/painel.js", "javascript"), ("/painel.css", "text/css")] {
+        let mut c = TcpStream::connect(("127.0.0.1", s.addr().port())).unwrap();
+        c.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+        write!(c, "GET {path} HTTP/1.1\r\nHost: 192.168.1.10\r\n\r\n").unwrap();
+        let mut r = String::new();
+        let _ = c.read_to_string(&mut r);
+        assert!(r.starts_with("HTTP/1.1 200"), "{path}: {r}");
+        assert!(r.contains(tipo), "{path}");
+    }
+    let onde = |t: &str| INDEX_HTML.find(t).unwrap_or_else(|| panic!("falta {t}"));
+    // painel.js precisa dos textos e tem de existir quando app.js se liga.
+    assert!(onde("src=\"textos.js\"") < onde("src=\"painel.js\""));
+    assert!(onde("src=\"painel.js\"") < onde("src=\"app.js\""));
+    assert!(onde("href=\"app.css\"") < onde("href=\"painel.css\""));
+    // A política de segurança não deixa passar estilos nem código dentro da página, e o que
+    // vem do agente só entra como texto.
+    assert!(!INDEX_HTML.contains(" style=") && !INDEX_HTML.contains("<style"));
+    assert!(!PAINEL_JS.contains("innerHTML") && !PAINEL_JS.contains("insertAdjacentHTML"));
+    // Sem efeitos que gastem a placa gráfica de quem está a jogar.
+    for efeito in ["animation", "transition", "box-shadow", "filter:"] {
+        assert!(!PAINEL_CSS.contains(efeito), "{efeito}");
+    }
+}
+
+#[test]
+fn todos_os_textos_do_painel_existem_nas_4_linguas() {
+    let mut chaves: Vec<String> = INDEX_HTML
+        .split("data-t=\"painel.")
+        .skip(1)
+        .map(|r| r[..r.find('"').unwrap()].to_owned())
+        .collect();
+    assert!(chaves.len() > 20, "{chaves:?}");
+    // Os que o painel.js pede pelo nome: T("…"). Os que acabam em "." levam o código do jogo.
+    let pedidos: Vec<&str> = PAINEL_JS
+        .split("T(\"")
+        .skip(1)
+        .map(|r| &r[..r.find('"').unwrap()])
+        .collect();
+    assert!(pedidos.contains(&"dano.") && pedidos.contains(&"composto."));
+    chaves.extend(
+        pedidos
+            .iter()
+            .filter(|k| !k.ends_with('.'))
+            .map(|k| k.to_string()),
+    );
+    for (prefixo, codigos) in [
+        (
+            "composto",
+            "superMacio macio medio duro seco intermedio chuva",
+        ),
+        (
+            "ceu",
+            "limpo poucasNuvens nublado chuvaFraca chuvaForte tempestade",
+        ),
+        ("piso", "seca humida molhada muitoMolhada"),
+        ("ers", "nenhum medio voltaRapida boost"),
+        (
+            "dano",
+            "motorAvaria drs ers asaEsq asaDir asaTras fundo difusor lateral caixa motor travoes bolhas",
+        ),
+    ] {
+        chaves.extend(codigos.split(' ').map(|c| format!("{prefixo}.{c}")));
+    }
+    for k in chaves {
+        let n = TEXTOS_JS.matches(&format!("\"painel.{k}\": \"")).count();
+        assert_eq!(n, LINGUAS.len(), "painel.{k}");
+        assert!(
+            !TEXTOS_JS.contains(&format!("\"painel.{k}\": \"\"")),
+            "{k} vazio"
+        );
+    }
+}

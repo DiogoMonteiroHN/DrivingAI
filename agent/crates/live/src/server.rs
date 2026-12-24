@@ -2,11 +2,12 @@
 //!
 //! - Por defeito escuta **só em 127.0.0.1** (o próprio PC). O modo "tablet/telemóvel"
 //!   (rede local) tem de ser ligado à mão e exige um código de emparelhamento.
-//! - Só `GET` de 5 caminhos: `/`, `/app.js`, `/app.css`, `/map` (mapa da pista) e
-//!   `/events` (fluxo de dados).
+//! - Só `GET` dos ficheiros da página (`/`, `/app.js`, `/painel.js`, `/textos.js`,
+//!   `/app.css`, `/painel.css`), de `/map` (mapa da pista) e de `/events` (fluxo de dados).
 //! - Pedidos grandes, lentos ou estranhos são recusados; número de ecrãs e de ligações
 //!   limitado; pedidos vindos de outros sites recusados; tentativas de código limitadas.
-//! - Os dados vão por Server-Sent Events a 20–30 atualizações por segundo.
+//! - Os dados vão por Server-Sent Events a 20–30 atualizações por segundo; os pneus e as
+//!   condições vão no evento `painel`, só quando mudam (ver [`crate::painel`]).
 
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
@@ -16,11 +17,15 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use crate::painel::{Painel, Publicado};
 use crate::snapshot::LiveSnapshot;
 
 const INDEX_HTML: &str = include_str!("../assets/index.html");
 const APP_JS: &str = include_str!("../assets/app.js");
 const APP_CSS: &str = include_str!("../assets/app.css");
+/// Painel "Pneus e condições".
+const PAINEL_JS: &str = include_str!("../assets/painel.js");
+const PAINEL_CSS: &str = include_str!("../assets/painel.css");
 /// Textos do ecrã nas 4 línguas (gerado por `scripts/textos-app.py`).
 const TEXTOS_JS: &str = include_str!("../assets/textos.js");
 /// Línguas do ecrã (as da voz); outra qualquer fica em PT-PT.
@@ -90,6 +95,7 @@ impl Default for LiveConfig {
 pub struct LiveHub {
     latest: Mutex<(u64, Arc<str>)>,
     map: Mutex<Arc<str>>,
+    painel: Mutex<Publicado>,
 }
 
 impl LiveHub {
@@ -97,6 +103,7 @@ impl LiveHub {
         Arc::new(Self {
             latest: Mutex::new((0, Arc::from("{}"))),
             map: Mutex::new(Arc::from("{\"pts\":[],\"corners\":[]}")),
+            painel: Mutex::new(Publicado::default()),
         })
     }
 
@@ -114,6 +121,29 @@ impl LiveHub {
         if let Ok(mut m) = self.map.lock() {
             *m = Arc::from(map.to_json());
         }
+    }
+
+    /// Publica os pneus e as condições (só quando mudam).
+    pub fn publish_painel(&self, p: &Painel) {
+        if let Ok(mut m) = self.painel.lock() {
+            m.publicar(p, Instant::now());
+        }
+    }
+
+    /// Nada mudou no painel, mas o jogo continua a mandar dados (senão fica vazio passado
+    /// [`crate::painel::SEM_SINAL`]).
+    pub fn painel_vivo(&self) {
+        if let Ok(mut m) = self.painel.lock() {
+            m.vivo(Instant::now());
+        }
+    }
+
+    /// (versão, JSON) do painel que os ecrãs recebem agora.
+    pub fn painel_json(&self) -> (u64, Arc<str>) {
+        self.painel
+            .lock()
+            .map(|m| m.ler(Instant::now()))
+            .unwrap_or((0, Arc::from("{}")))
     }
 
     /// O mapa publicado, em JSON (o que o ecrã recebe em `/map`).
@@ -336,13 +366,22 @@ fn handle(mut s: TcpStream, peer: IpAddr, ctx: &Ctx) -> io::Result<()> {
     }
     if !matches!(
         path,
-        "/" | "/app.js" | "/app.css" | "/textos.js" | "/map" | "/events"
+        "/" | "/app.js"
+            | "/app.css"
+            | "/painel.js"
+            | "/painel.css"
+            | "/textos.js"
+            | "/map"
+            | "/events"
     ) {
         // Antes do código: um pedido do browser como `/favicon.ico` não conta como tentativa.
         return respond(&mut s, 404, "text/plain", "");
     }
     // Os ficheiros estáticos não têm dados: o browser pede-os sem o `?k=` da página.
-    let is_static = matches!(path, "/app.js" | "/app.css" | "/textos.js");
+    let is_static = matches!(
+        path,
+        "/app.js" | "/app.css" | "/painel.js" | "/painel.css" | "/textos.js"
+    );
     if let Some(code) = &ctx.code
         && !is_static
     {
@@ -372,6 +411,8 @@ fn handle(mut s: TcpStream, peer: IpAddr, ctx: &Ctx) -> io::Result<()> {
         "/textos.js" => respond(&mut s, 200, "text/javascript; charset=utf-8", TEXTOS_JS),
         "/app.js" => respond(&mut s, 200, "text/javascript; charset=utf-8", APP_JS),
         "/app.css" => respond(&mut s, 200, "text/css; charset=utf-8", APP_CSS),
+        "/painel.js" => respond(&mut s, 200, "text/javascript; charset=utf-8", PAINEL_JS),
+        "/painel.css" => respond(&mut s, 200, "text/css; charset=utf-8", PAINEL_CSS),
         "/map" => {
             let map = ctx.hub.map_json();
             respond(&mut s, 200, "application/json", &map)
@@ -538,6 +579,7 @@ fn stream_events(s: &mut TcpStream, ctx: &Ctx) -> io::Result<()> {
     );
     s.write_all(head.as_bytes())?;
     let mut last_version = u64::MAX;
+    let mut last_painel = u64::MAX;
     let mut last_beat = Instant::now();
     let mut msg = Vec::with_capacity(4096);
     while !ctx.stop.load(Ordering::SeqCst) {
@@ -557,6 +599,18 @@ fn stream_events(s: &mut TcpStream, ctx: &Ctx) -> io::Result<()> {
             s.flush()?;
             last_beat = Instant::now();
         }
+        // Pneus e condições: uma vez ao ligar e depois só quando mudam.
+        let (v, json) = ctx.hub.painel_json();
+        if v != last_painel {
+            last_painel = v;
+            msg.clear();
+            msg.extend_from_slice(b"event: painel\ndata: ");
+            msg.extend_from_slice(json.as_bytes());
+            msg.extend_from_slice(b"\n\n");
+            s.write_all(&msg)?;
+            s.flush()?;
+            last_beat = Instant::now();
+        }
         thread::sleep(ctx.interval);
     }
     Ok(())
@@ -564,3 +618,6 @@ fn stream_events(s: &mut TcpStream, ctx: &Ctx) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod painel_tests;

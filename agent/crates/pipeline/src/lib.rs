@@ -25,6 +25,7 @@ use drivingai_session::F1SessionTracker;
 use drivingai_telemetry_f1::{Event, Packet, SessionKind, buttons, parse};
 
 pub mod licenca;
+mod painel;
 pub use licenca::{ContagemLicenca, ResumoLicenca};
 
 /// Validade dos avisos de desgaste, dano e combustível (ms).
@@ -195,6 +196,8 @@ pub struct Pipeline {
     /// Seguir o plano de corrida em pista (passo 3.13): o que o jogo diz agora da corrida.
     corrida: drivingai_engineer::RaceNow,
     seguir_plano: drivingai_engineer::RaceFollow,
+    /// Pneus, tempo, combustível, bateria e danos para o ecrã ao vivo.
+    painel: painel::Recolha,
 }
 
 /// Abaixo disto (km/h) o carro está parado (briefings, plano de corrida).
@@ -454,6 +457,7 @@ impl Pipeline {
             repetir_conversa: None,
             corrida: drivingai_engineer::RaceNow::default(),
             seguir_plano: drivingai_engineer::RaceFollow::new(),
+            painel: painel::Recolha::default(),
             talk_events: std::collections::VecDeque::new(),
         }
     }
@@ -634,6 +638,10 @@ impl Pipeline {
     /// Diz de que jogo vêm os pacotes e os ids da pista e do carro (para a cloud). Um jogo
     /// diferente do anterior começa uma sessão nova.
     pub fn set_source(&mut self, source: Source) {
+        if source != self.source {
+            // Outro jogo, pista ou carro: nada do anterior fica no ecrã.
+            self.painel.limpar();
+        }
         if source.game != self.source.game {
             self.track_id = None;
             self.track_temp_c = None;
@@ -1128,6 +1136,8 @@ impl Pipeline {
             self.last_publish_ms = Some(now_ms);
             self.hub.publish(&self.snapshot());
         }
+        self.painel.ler(self.source.game, packet);
+        self.painel.publicar(&self.hub, now_ms);
         if out.is_empty() {
             self.maybe_race_plan(now_ms);
         } else {
@@ -1968,6 +1978,7 @@ impl Pipeline {
         self.setup = None;
         self.car_status = None;
         self.car_damage = None;
+        self.painel.limpar();
         self.em_ritmo = false;
         self.path.clear();
         // A pista e o estado do carro voltam a ler-se da sessão nova.

@@ -979,3 +979,26 @@ fn game_ids() {
         Some("porsche_963_6lm")
     );
 }
+
+#[test]
+fn track_conditions_without_wind() {
+    use drivingai_telemetry_f1::Piso;
+    let mut m = Mem::new();
+    m.si_f64(SI_RAINING, 0.3);
+    m.si_f64(SI_AVG_PATH_WETNESS, 0.2);
+    let p = m.poll(&mut LmuSource::new());
+    let a = p
+        .iter()
+        .find_map(|p| match p {
+            Packet::Ambiente(a) => Some(*a),
+            _ => None,
+        })
+        .expect("vai com a sessão");
+    assert_eq!(a.session_uid, uid(&p));
+    assert_eq!((a.pista_c, a.ar_c), (Some(31.0), Some(22.0)));
+    assert_eq!((a.chuva, a.piso), (Some(true), Some(Piso::Molhado)));
+    // O LMU publica `mWind` sem dizer a unidade: não se mostra.
+    assert_eq!(a.vento_ms, None);
+    assert_eq!(crate::ambiente::piso(0.0), Piso::Seco);
+    assert_eq!(crate::ambiente::piso(0.7), Piso::MuitoMolhado);
+}

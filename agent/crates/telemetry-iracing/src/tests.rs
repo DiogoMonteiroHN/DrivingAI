@@ -587,3 +587,44 @@ fn licence_counts_incidents_and_the_drivers_flags() {
     );
     assert_eq!((r.voltas_apagadas, r.acidentes_causados), (0, 0));
 }
+
+#[test]
+fn track_conditions_and_wind() {
+    use drivingai_telemetry_f1::{Ambiente, Piso};
+    let ler = |m: &Mem| -> Ambiente {
+        let p = IracingSource::new().poll_bytes(&m.bytes(1)).packets;
+        p.iter()
+            .find_map(|p| match p {
+                Packet::Ambiente(a) => Some(*a),
+                _ => None,
+            })
+            .expect("vai com a sessão")
+    };
+    // Uma versão do simulador sem o vento nem a chuva: não se inventam.
+    let mut m = Mem::standard();
+    m.set_i32("SessionNum", 1);
+    m.set_f32("TrackTempCrew", 31.6);
+    m.set_f32("AirTemp", 19.0);
+    m.set_i32("TrackWetness", 0);
+    let a = ler(&m);
+    assert_ne!(a.session_uid, 0);
+    assert_eq!((a.pista_c, a.ar_c), (Some(31.6), Some(19.0)));
+    assert_eq!((a.vento_ms, a.chuva, a.piso), (None, None, None));
+
+    let mut vars = standard_vars();
+    vars.extend([("WindVel", FLOAT, 1), ("Precipitation", FLOAT, 1)]);
+    let mut m = Mem::new(&vars);
+    m.session_info = SAMPLE_YAML.to_string();
+    m.set_bool("IsOnTrack", true);
+    m.set_i32("SessionNum", 1);
+    m.set_f32("WindVel", 2.5);
+    m.set_f32("Precipitation", 40.0);
+    m.set_i32("TrackWetness", 4);
+    let a = ler(&m);
+    assert_eq!(
+        (a.vento_ms, a.chuva, a.piso),
+        (Some(2.5), Some(true), Some(Piso::Humido))
+    );
+    m.set_f32("WindVel", f32::NAN);
+    assert_eq!(ler(&m).vento_ms, None);
+}
