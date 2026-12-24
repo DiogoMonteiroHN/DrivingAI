@@ -4,7 +4,7 @@ import { compararCurvas, tracos, trocosDaSessao, trocosDetetados, type CurvaDuel
 import { lerFicheiro, medidasDaSessao, oficiaisDaSessao } from "./duelo-dados";
 import { escolherMapa, type Mapa } from "./mapa";
 import { supabaseConfigurado } from "./supabase";
-import { lerVoltaDescomprimida } from "./volta-ficheiro";
+import { lerVoltaDescomprimida, MAX_DESCOMPRIMIDO } from "./volta-ficheiro";
 
 /** Uma volta aberta para estudar, como a dão `voltas_abertas` / `volta_aberta` (sem ids de
  *  conta nem de sessão: só o nome público do autor). */
@@ -27,9 +27,6 @@ export type Comparacao = {
 };
 
 const PRAZO_MS = 10_000;
-
-/** O maior ficheiro descomprimido válido (o mesmo da função `volta-aberta`). */
-const MAX_DESCOMPRIMIDO = 22 + 100_000 * 18;
 
 /** A telemetria de uma volta aberta, pela função `volta-aberta` do Supabase (o caminho do
  *  ficheiro nunca sai do servidor; vem descomprimida e sem o número de flashbacks). null se

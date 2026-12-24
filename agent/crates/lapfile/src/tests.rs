@@ -191,3 +191,27 @@ fn impossible_track_length_is_rejected() {
         );
     }
 }
+
+/// Uma volta escrita por [`encode`], guardada no repositório: a função `volta-aberta` do
+/// Supabase e o site leem o mesmo ficheiro nos testes deles. Se o formato mudar sem eles
+/// mudarem, algum destes testes falha.
+const EXEMPLO: &[u8] = include_bytes!("../exemplo.zst");
+
+#[test]
+fn the_example_file_is_what_encode_writes() {
+    // Compara-se descomprimido: outra versão do zstd pode comprimir de outra maneira.
+    let raw = |f: &[u8]| zstd::bulk::decompress(f, 10_000).unwrap();
+    assert_eq!(
+        raw(EXEMPLO),
+        raw(&encode(&lap(40)).unwrap()),
+        "o formato mudou: cargo test -p drivingai-lapfile -- --ignored grava-o de novo"
+    );
+    assert_eq!(raw(EXEMPLO).len(), HEADER_BYTES + 40 * SAMPLE_BYTES);
+}
+
+#[test]
+#[ignore = "grava o exemplo.zst de novo (só quando o formato muda)"]
+fn write_the_example_file() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/exemplo.zst");
+    std::fs::write(path, encode(&lap(40)).unwrap()).unwrap();
+}

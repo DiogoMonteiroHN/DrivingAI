@@ -8,8 +8,12 @@
 // formato LMLAP descomprimido de agent/crates/lapfile; o site lê-o com lerVoltaDescomprimida).
 
 export const MAX_FICHEIRO = 8 * 1024 * 1024; // o mesmo do site (web/src/lib/volta-ficheiro.ts)
-/** O maior ficheiro descomprimido válido: cabeçalho + 100 000 amostras de 18 bytes. */
-export const MAX_DESCOMPRIMIDO = 22 + 100_000 * 18;
+/** Bytes do cabeçalho e de cada amostra (SAMPLE_BYTES em agent/crates/lapfile): distância e
+ *  tempo de 4 bytes, velocidade de 2, acelerador, travão, volante e mudança de 1. */
+const CABECALHO = 5 + 1 + 1 + 4 + 1 + 2 + 4 + 4;
+const AMOSTRA = 4 + 4 + 2 + 1 + 1 + 1 + 1;
+/** O maior ficheiro descomprimido válido: cabeçalho + 100 000 amostras. */
+export const MAX_DESCOMPRIMIDO = CABECALHO + 100_000 * AMOSTRA;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const CAMINHO = /^laps\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9]{1,3}\.zst$/;
 
@@ -50,10 +54,10 @@ export function tamanhoDeclarado(z: Uint8Array): number | null {
 /** O ficheiro descomprimido sem o número de flashbacks (bytes 12–13 a zero). null se não
  *  for um ficheiro de volta (LMLAP, versão 1, tamanho certo). */
 export function semFlashbacks(raw: Uint8Array): Uint8Array | null {
-  if (raw.byteLength < 22 || raw.byteLength > MAX_DESCOMPRIMIDO) return null;
+  if (raw.byteLength < CABECALHO || raw.byteLength > MAX_DESCOMPRIMIDO) return null;
   if (String.fromCharCode(...raw.subarray(0, 5)) !== "LMLAP" || raw[5] !== 1) return null;
   const n = new DataView(raw.buffer, raw.byteOffset, raw.byteLength).getUint32(18, true);
-  if (raw.byteLength !== 22 + n * 18) return null;
+  if (raw.byteLength !== CABECALHO + n * AMOSTRA) return null;
   const out = raw.slice();
   out[12] = 0;
   out[13] = 0;

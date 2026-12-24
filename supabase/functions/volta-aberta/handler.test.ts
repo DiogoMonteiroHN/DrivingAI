@@ -2,9 +2,13 @@
 // (Quais voltas estão abertas é da base de dados: ver supabase/tests/425_voltas_abertas.sql.)
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import * as zlib from "node:zlib";
 import { type Deps, handle, MAX_DESCOMPRIMIDO, MAX_FICHEIRO, semFlashbacks, tamanhoDeclarado } from "./handler.ts";
 
+/** Uma volta escrita pela app: o teste de agent/crates/lapfile confirma que é o que ela escreve. */
+const DA_APP = new Uint8Array(readFileSync(new URL("../../../agent/crates/lapfile/exemplo.zst", import.meta.url)));
+const unzstd = (b: Uint8Array) => new Uint8Array((zlib as unknown as { zstdDecompressSync(b: Uint8Array): Buffer }).zstdDecompressSync(b));
 const zstd = (b: Uint8Array) => new Uint8Array((zlib as unknown as { zstdCompressSync(b: Uint8Array): Buffer }).zstdCompressSync(b));
 
 const U = "0b7c6a1e-1d2f-4c3b-9a8e-112233445566";
@@ -13,7 +17,7 @@ const CAM = `laps/${U}/${V}/3.zst`;
 
 /** Um ficheiro LMLAP descomprimido com `n` amostras e 3 flashbacks. */
 function lmlap(n = 2): Uint8Array {
-  const b = new Uint8Array(22 + n * 18);
+  const b = new Uint8Array(22 + n * 14);
   b.set([..."LMLAP"].map((c) => c.charCodeAt(0)), 0);
   b[5] = 1;
   b[6] = 7;
@@ -49,13 +53,23 @@ test("devolve a telemetria de uma volta aberta, sem o caminho nem os flashbacks"
   const { d, pedidos } = deps();
   const r = await handle({ volta: V.toUpperCase() }, d);
   assert.equal(r.status, 200);
-  assert.ok("bytes" in r && r.bytes.length === 22 + 2 * 18);
+  assert.ok("bytes" in r && r.bytes.length === 22 + 2 * 14);
   if ("bytes" in r) {
     assert.equal(new DataView(r.bytes.buffer, r.bytes.byteOffset).getUint16(12, true), 0, "sem flashbacks");
     assert.equal(r.bytes[6], 7, "o resto fica igual");
   }
   assert.deepEqual(pedidos, [`conta:${U}`, `volta:${V}`, `ficheiro:${U}/${V}/3.zst:${MAX_FICHEIRO}`]);
   assert.ok(!("body" in r));
+});
+
+test("lê um ficheiro escrito pela app, e só lhe tira o número de flashbacks", async () => {
+  const { d } = deps({ bytes: DA_APP });
+  const r = await handle({ volta: V }, { ...d, descomprimir: unzstd });
+  assert.ok(r.status === 200 && "bytes" in r, JSON.stringify(r));
+  const esperado = unzstd(DA_APP);
+  assert.equal(new DataView(esperado.buffer, esperado.byteOffset).getUint16(12, true), 2, "o exemplo tem flashbacks");
+  esperado[12] = 0;
+  assert.deepEqual(r.bytes, esperado);
 });
 
 test("recusa sem sessão, pedido estranho, volta fechada ou caminho estranho", async () => {

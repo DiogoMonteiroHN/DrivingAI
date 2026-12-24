@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { zstdCompressSync } from "node:zlib";
 import { lerVolta, lerVoltaDescomprimida, tempoEm, type Amostra } from "./volta-ficheiro.ts";
 import {
@@ -73,6 +74,16 @@ test("lê o ficheiro da app (zstd) e recusa ficheiros estragados", () => {
   const c = codificar(s);
   assert.equal(lerVoltaDescomprimida(c.slice(0, c.length - 1)), null);
   assert.equal(lerVoltaDescomprimida(new Uint8Array([...c, 0])), null);
+});
+
+test("lê um ficheiro escrito pela app (o mesmo que o teste da função volta-aberta lê)", () => {
+  const f = new Uint8Array(readFileSync(new URL("../../../agent/crates/lapfile/exemplo.zst", import.meta.url)));
+  const v = lerVolta(f);
+  assert.ok(v);
+  assert.deepEqual([v.numero, v.tempoMs, v.valida, v.boxes, v.flashbacks, v.comprimentoM], [7, 92_345, true, true, 2, 4000]);
+  assert.equal(v.amostras.length, 40);
+  assert.deepEqual([v.amostras[0].d, v.amostras[39].d, v.amostras[39].t], [0, 3900, 624]);
+  assert.ok(Math.abs(v.amostras[0].trav - 0.8) < 0.01 && Math.abs(v.amostras[0].kmh - 160) < 0.01);
 });
 
 test("deita fora amostras fora da pista ou a andar para trás", () => {

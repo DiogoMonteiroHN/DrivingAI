@@ -42,6 +42,8 @@ const VERSAO = 1;
 export const MAX_AMOSTRAS = 100_000;
 const BYTES_AMOSTRA = 4 + 4 + 2 + 1 + 1 + 1 + 1;
 const BYTES_CABECALHO = 5 + 1 + 1 + 4 + 1 + 2 + 4 + 4;
+/** O maior ficheiro descomprimido válido (o mesmo da função `volta-aberta`). */
+export const MAX_DESCOMPRIMIDO = BYTES_CABECALHO + MAX_AMOSTRAS * BYTES_AMOSTRA;
 export const MAX_FICHEIRO = 8 * 1024 * 1024;
 const MAX_PISTA_M = 30_000;
 
@@ -55,7 +57,7 @@ export function lerVolta(ficheiro: Uint8Array): VoltaFicheiro | null {
   let raw: Buffer;
   try {
     // Nunca descomprimir mais do que o maior ficheiro válido possível.
-    raw = zstdDecompressSync(ficheiro, { maxOutputLength: BYTES_CABECALHO + MAX_AMOSTRAS * BYTES_AMOSTRA });
+    raw = zstdDecompressSync(ficheiro, { maxOutputLength: MAX_DESCOMPRIMIDO });
   } catch {
     return null;
   }
