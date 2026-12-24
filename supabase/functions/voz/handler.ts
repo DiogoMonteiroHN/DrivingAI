@@ -4,6 +4,7 @@
 //
 // - Só pilotos com sessão (JWT) e com plano pago (o grátis fica com as frases gravadas);
 //   a chave da ElevenLabs nunca sai do servidor.
+// - Os tempos dizem-se por extenso e às décimas (`para_voz.ts`): em algarismos saíam gaguejados.
 // - Texto validado e limpo (tamanho, caracteres de controlo); línguas e vozes só as
 //   configuradas no servidor (nada vem do cliente): as línguas em beta ou ativas do registo
 //   (`public.linguas`, passo 6.7) com uma voz escolhida no Super Admin.
@@ -11,9 +12,13 @@
 // - Limites que o cliente não escolhe: pedidos por minuto (todos) e caracteres por dia e
 //   por hora (só os que custam).
 
+import { paraVoz } from "./para_voz.ts";
+
 /** Código de língua com país (pt-PT). */
 export const CODIGO_LINGUA = /^[a-z]{2}-[A-Z]{2}$/;
 export const MAX_CHARS = 600;
+/** O que `gastar_voz` aceita de cada vez (por extenso, um texto cheio de tempos passa disto). */
+export const MAX_GASTO = 1000;
 /** O som que a ElevenLabs devolve e a app toca: PCM 16 bits, mono, 24 kHz. */
 export const FORMATO = "pcm_24000";
 
@@ -63,15 +68,19 @@ export async function handle(body: unknown, cfg: Config, deps: Deps): Promise<Re
   if (cfg.linguas !== null && !cfg.linguas.includes(lingua)) return { status: 400, erro: "língua desconhecida" };
   const voz = Object.hasOwn(cfg.vozes, lingua) ? cfg.vozes[lingua] : undefined;
   if (!voz) return { status: 503, erro: "voz por configurar" };
-  const t = limparTexto(texto);
-  if (!t) return { status: 400, erro: "texto inválido" };
+  const limpo = limparTexto(texto);
+  if (!limpo) return { status: 400, erro: "texto inválido" };
+  // Daqui para a frente (cache, caracteres pagos e som) conta o que se diz, não o que se escreve.
+  const t = paraVoz(limpo, lingua);
   const pedido = await deps.pedir(user);
   if (pedido === "plano") return { status: 403, erro: "só nos planos pagos" };
   if (pedido === "limite") return { status: 429, erro: "limite" };
   const chave = `${lingua}/${await deps.sha256(`${voz}|${cfg.modelo}|${FORMATO}|${t}`)}.pcm`;
   const guardado = await deps.cacheLer(chave);
   if (guardado && guardado.byteLength > 0) return { status: 200, som: guardado, cache: true };
-  if ((await deps.gastar(user, t.length)) === "limite") return { status: 429, erro: "limite" };
+  for (let falta = t.length; falta > 0; falta -= MAX_GASTO) {
+    if ((await deps.gastar(user, Math.min(falta, MAX_GASTO))) === "limite") return { status: 429, erro: "limite" };
+  }
   const som = await deps.sintetizar(voz, cfg.modelo, t);
   if (som.byteLength === 0 || som.byteLength % 2 !== 0) return { status: 502, erro: "som inválido" };
   // Guardar na cache não pode estragar a resposta (fica para a próxima).

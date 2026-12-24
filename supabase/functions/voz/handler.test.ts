@@ -40,6 +40,35 @@ test("gera, guarda na cache e da segunda vez não paga", async () => {
   assert.equal(chamadas.gastos, 1);
 });
 
+test("os tempos vão por extenso para a ElevenLabs, e é isso que se paga e se guarda", async () => {
+  const ditos: string[] = [];
+  const pagos: number[] = [];
+  const { d } = deps({
+    sintetizar: async (_v, _m, texto) => {
+      ditos.push(texto);
+      return new Uint8Array([1, 0]);
+    },
+    gastar: async (_u, n) => {
+      pagos.push(n);
+      return "ok";
+    },
+  });
+  const pedir = (texto: string) => handle({ texto, lingua: "pt-PT" }, cfg, d);
+  assert.equal((await pedir("Fizeste 1:44,420, a 0,3 s da melhor.")).status, 200);
+  assert.deepEqual(ditos, ["Fizeste um minuto e quarenta e quatro vírgula quatro, a três décimas da melhor."]);
+  assert.deepEqual(pagos, [ditos[0].length]);
+  // O mesmo tempo às décimas é o mesmo som: vem da cache.
+  const r = await pedir("Fizeste 1:44,398, a 0,31 s da melhor.");
+  assert.ok("som" in r && r.cache);
+  // Um texto no limite passa, mesmo que por extenso fique maior: paga-se tudo, aos poucos de
+  // cada vez que a base de dados aceita (1000).
+  pagos.length = 0;
+  assert.equal((await pedir("1:44,420 ".repeat(66).trim())).status, 200);
+  assert.ok(ditos[1].length > 1000);
+  assert.ok(pagos.every((n) => n > 0 && n <= 1000));
+  assert.equal(pagos.reduce((a, b) => a + b, 0), ditos[1].length);
+});
+
 test("recusa sem sessão, língua ou voz por configurar, texto mau e limites", async () => {
   assert.equal((await handle({ texto: "a", lingua: "pt-PT" }, cfg, deps({ piloto: async () => null }).d)).status, 401);
   assert.equal((await handle({ texto: "a", lingua: "fr-FR" }, cfg, deps().d)).status, 400);
