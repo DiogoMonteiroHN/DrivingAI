@@ -141,8 +141,12 @@ pub struct Pipeline {
     /// sai para a pista).
     estava_nas_boxes: bool,
     /// Curvas da primeira referência da sessão: a numeração fica fixa (as referências
-    /// seguintes numeram-se por elas, pelo ápice mais próximo).
+    /// seguintes numeram-se por elas, pelo ápice mais próximo). Com numeração oficial, todas
+    /// as zonas já vistas na sessão.
     session_corners: Vec<drivingai_engineer::Corner>,
+    /// Já fechou uma volta nesta sessão: a numeração das curvas (oficial ou da app) está
+    /// decidida e guardada com a sessão, já não muda.
+    curvas_decididas: bool,
     /// Contagens para a licença do piloto nesta sessão.
     licenca: ContagemLicenca,
     /// Resumos finais da licença por ler: (geração, contagens). Saem no fim da sessão, na
@@ -272,6 +276,9 @@ pub struct ClosedLap {
     pub condition: Condition,
     /// Cada curva da referência medida nesta volta (vazio sem referência).
     pub corners: Vec<drivingai_engineer::CornerMetric>,
+    /// As curvas desta sessão têm os números oficiais da pista (nas medidas e no mapa). Igual
+    /// em todas as voltas da sessão. `false`: numeração da app, pela ordem das travagens.
+    pub official_corners: bool,
     /// O mapa da pista, se esta volta o desenhou (passou a ser a referência e as posições
     /// do jogo cobrem a volta toda). Curvas com a mesma numeração das medidas.
     pub map: Option<TrackMap>,
@@ -297,6 +304,27 @@ pub struct Consumo {
     /// Composto visual dos pneus no fim da volta (só com combustível ou desgaste medidos),
     /// para o site só comparar voltas com os mesmos pneus.
     pub composto: Option<u8>,
+}
+
+/// As curvas da referência atual com a numeração fixa da sessão (`sessao`, que se preenche
+/// aqui). Com números oficiais o treinador já os mantém: só se juntam as zonas novas.
+fn curvas_da_sessao(
+    coach: &LiveCoach,
+    sessao: &mut Vec<drivingai_engineer::Corner>,
+) -> Vec<drivingai_engineer::Corner> {
+    let atuais = coach.corners();
+    if coach.official().is_empty() {
+        if sessao.is_empty() {
+            *sessao = atuais.to_vec();
+        }
+        return drivingai_engineer::renumber_like(sessao, atuais);
+    }
+    for c in atuais {
+        if !sessao.iter().any(|s| s.number == c.number) {
+            sessao.push(*c);
+        }
+    }
+    atuais.to_vec()
 }
 
 /// Os três setores de uma volta fechada: só com o tempo oficial e os setores dessa volta.
@@ -431,6 +459,7 @@ impl Pipeline {
             closed_laps: std::collections::VecDeque::new(),
             held_lap: None,
             session_corners: Vec::new(),
+            curvas_decididas: false,
             licenca: ContagemLicenca::new(),
             licenca_fim: Vec::new(),
             equipa_fim: Vec::new(),
@@ -839,6 +868,14 @@ impl Pipeline {
             if self.source.game == Game::F1_25 {
                 self.track_id = Some(s.track_id);
                 self.track_temp_c = Some(s.track_temperature);
+                // As curvas levam o número oficial da pista, se houver tabela confirmada.
+                if !self.curvas_decididas {
+                    self.coach
+                        .set_official(drivingai_engineer::official_corners(
+                            s.track_id,
+                            f32::from(s.track_length_m),
+                        ));
+                }
             }
             let previsao: Vec<Previsao> = s
                 .weather_forecast
@@ -985,23 +1022,19 @@ impl Pipeline {
             // ser a referência nova).
             let corners = match self.coach.reference() {
                 Some(r) => {
-                    if self.session_corners.is_empty() {
-                        self.session_corners = self.coach.corners().to_vec();
-                    }
-                    let fixas = drivingai_engineer::renumber_like(
-                        &self.session_corners,
-                        self.coach.corners(),
-                    );
+                    let fixas = curvas_da_sessao(&self.coach, &mut self.session_corners);
                     drivingai_engineer::lap_metrics(&lap, r, &fixas)
                 }
                 None => Vec::new(),
             };
+            self.curvas_decididas = true;
             self.held_lap = Some(ClosedLap {
                 game: self.source.game,
                 track_key: self.track_key(),
                 car_key: self.car_key(),
                 generation: self.generation,
                 corners,
+                official_corners: !self.coach.official().is_empty(),
                 lap: lap.clone(),
                 track_id: self.track_id,
                 track_temp_c: self.track_temp_c,
@@ -1083,7 +1116,7 @@ impl Pipeline {
         if let Some(dec) = self.arbiter.poll(
             DrivingState {
                 now_ms,
-                in_corner: in_corner(self.coach.corners(), d),
+                in_corner: in_corner(self.coach.braking_zones(), d),
                 speaking,
                 // Botão carregado (mesmo que ainda possa ser um toque): não começa a falar.
                 driver_talking: self.ptt.blocks_engineer(),
@@ -1551,6 +1584,10 @@ impl Pipeline {
             return Vec::new();
         }
         self.summary_key = Some(key);
+        if !self.coach.official().is_empty() {
+            // Números oficiais também nas zonas que só a referência mais recente tem.
+            curvas_da_sessao(&self.coach, &mut self.session_corners);
+        }
         let r = drivingai_engineer::session_summary(
             laps,
             &self.lap_condition,
@@ -1809,14 +1846,11 @@ impl Pipeline {
         }
         // A numeração das curvas da sessão (a mesma dos conselhos); sem referência ainda,
         // as curvas desta volta.
-        let corners = if self.session_corners.is_empty() {
-            drivingai_engineer::detect_corners(lap)
-        } else {
-            drivingai_engineer::renumber_like(
-                &self.session_corners,
-                &drivingai_engineer::detect_corners(lap),
-            )
-        };
+        let corners = drivingai_engineer::number_corners(
+            self.coach.official(),
+            &self.session_corners,
+            &drivingai_engineer::detect_corners(lap),
+        );
         if let Some(text) = drivingai_engineer::duel_call(lap, mate, &corners) {
             self.duel_said_at = Some(lap.number);
             self.arbiter.push(
@@ -1934,6 +1968,7 @@ impl Pipeline {
         self.briefing.clear();
         self.repetir_conversa = None;
         self.session_corners.clear();
+        self.curvas_decididas = false;
         self.summary_key = None;
         self.fatigue_at = None;
         self.saidas.clear();
@@ -2112,12 +2147,21 @@ impl Pipeline {
                 next = d + 10.0;
             }
         }
+        // Com numeração oficial vão todas as curvas da pista (também as quase a fundo, sem
+        // travagem): as medidas no ponto mais lento, as outras no sítio da tabela.
         let place = |cs: &[drivingai_engineer::Corner]| -> Vec<(u8, f32, f32)> {
-            cs.iter()
-                .filter_map(|c| {
+            let mut onde: Vec<(u8, f32)> = cs.iter().map(|c| (c.number, c.apex_m)).collect();
+            for o in self.coach.official() {
+                if !onde.iter().any(|(n, _)| *n == o.number) {
+                    onde.push((o.number, o.at_m));
+                }
+            }
+            onde.sort_by_key(|(n, _)| *n);
+            onde.iter()
+                .filter_map(|&(n, m)| {
                     path.iter()
-                        .min_by(|a, b| (a.0 - c.apex_m).abs().total_cmp(&(b.0 - c.apex_m).abs()))
-                        .map(|p| (c.number, p.1, p.2))
+                        .min_by(|a, b| (a.0 - m).abs().total_cmp(&(b.0 - m).abs()))
+                        .map(|p| (n, p.1, p.2))
                 })
                 .collect()
         };
@@ -2137,10 +2181,7 @@ impl Pipeline {
             real,
         });
         // Guardado com a volta: a numeração fixa da sessão (a das medidas por curva).
-        if self.session_corners.is_empty() {
-            self.session_corners = self.coach.corners().to_vec();
-        }
-        let fixas = drivingai_engineer::renumber_like(&self.session_corners, self.coach.corners());
+        let fixas = curvas_da_sessao(&self.coach, &mut self.session_corners);
         let saved = TrackMap {
             points,
             corners: place(&fixas),

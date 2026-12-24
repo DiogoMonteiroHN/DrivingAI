@@ -39,8 +39,12 @@ fn motion(x: f32, z: f32) -> Vec<u8> {
 
 /// Posição numa pista circular (só para o mapa nos testes).
 fn circle(d: f32) -> (f32, f32) {
-    let a = d / LEN * std::f32::consts::TAU;
-    let r = LEN / std::f32::consts::TAU;
+    circle_of(LEN, d)
+}
+
+fn circle_of(len: f32, d: f32) -> (f32, f32) {
+    let a = d / len * std::f32::consts::TAU;
+    let r = len / std::f32::consts::TAU;
     (r * a.cos(), r * a.sin())
 }
 
@@ -81,7 +85,7 @@ const TRACK: Corners = [
     (3000.0, 120.0, 3, 40.0),
 ];
 
-fn speed(c: &Corners, d: f32) -> (f32, bool) {
+fn speed(c: &[(f32, f32, i8, f32)], d: f32) -> (f32, bool) {
     let mut v = VMAX;
     let mut braking = false;
     for &(apex, vmin, _, decel) in c {
@@ -102,9 +106,19 @@ fn speed(c: &Corners, d: f32) -> (f32, bool) {
 /// Gera os datagramas de uma volta a 60 Hz; devolve-os com o tempo (ms) de cada um e o
 /// tempo da volta.
 fn lap(number: u8, c: &Corners, last_ms: u32, t0_ms: u64) -> (Vec<(u64, Vec<u8>)>, u32) {
+    lap_of(LEN, number, c, last_ms, t0_ms)
+}
+
+fn lap_of(
+    len: f32,
+    number: u8,
+    c: &[(f32, f32, i8, f32)],
+    last_ms: u32,
+    t0_ms: u64,
+) -> (Vec<(u64, Vec<u8>)>, u32) {
     let mut out = Vec::new();
     let (mut d, mut t) = (0.0f32, 0.0f32);
-    while d < LEN {
+    while d < len {
         let (v, braking) = speed(c, d);
         let near = c.iter().find(|x| (d - x.0).abs() < 40.0);
         let gear = near.map_or(8, |x| x.2);
@@ -121,7 +135,7 @@ fn lap(number: u8, c: &Corners, last_ms: u32, t0_ms: u64) -> (Vec<(u64, Vec<u8>)
             now,
             telemetry(v * 3.6, thr, if braking { 1.0 } else { 0.0 }, gear, steer),
         ));
-        let (x, z) = circle(d);
+        let (x, z) = circle_of(len, d);
         out.push((now, motion(x, z)));
         out.push((now, lap_data(number, d, (t * 1000.0) as u32, last_ms)));
         d += v / 60.0;
@@ -2518,5 +2532,187 @@ fn the_wheel_button_read_directly_works_outside_f1_only() {
         p.on_wheel_button(true, 10_000);
         p.on_wheel_button(false, 10_150);
         assert!(p.take_talk_events().is_empty(), "{game:?}");
+    }
+}
+
+/// Sakhir como o jogo o mede: comprimento e id da pista.
+const SAKHIR_LEN: f32 = 5412.0;
+/// As oito travagens de uma volta de F1 25 em Sakhir, simuladas: ponto mais lento de cada
+/// uma, com a travagem a começar onde o piloto travou mesmo (584, 1403, 1826, 2161, 2678,
+/// 3346, 4001 e 4793 m, a menos de 40 m).
+const SAKHIR: [(f32, f32, i8, f32); 8] = [
+    (715.0, 80.0, 2, 24.0),
+    (1510.0, 110.0, 3, 26.0),
+    (1920.0, 190.0, 5, 24.0),
+    (2262.0, 75.0, 2, 22.0),
+    (2735.0, 70.0, 2, 42.0),
+    (3450.0, 140.0, 4, 26.0),
+    (4120.0, 125.0, 3, 24.0),
+    (4915.0, 110.0, 3, 24.0),
+];
+
+fn session_at(track: i8, len: f32) -> Vec<u8> {
+    let mut b = session(0, 30);
+    b[33..35].copy_from_slice(&(len as u16).to_le_bytes());
+    b[36] = track as u8;
+    b
+}
+
+/// Corre voltas em Sakhir (ou noutra pista com o mesmo comprimento) e devolve-as fechadas.
+fn run_sakhir(
+    track: i8,
+    laps: &[[(f32, f32, i8, f32); 8]],
+) -> (Pipeline, std::sync::Arc<LiveHub>, Vec<ClosedLap>) {
+    let hub = LiveHub::new();
+    let mut p = Pipeline::new(hub.clone(), DriverPrefs::default(), 25);
+    let (mut now, mut last) = (0u64, 0u32);
+    p.on_datagram(&session_at(track, SAKHIR_LEN), now);
+    for (i, c) in laps.iter().enumerate() {
+        let (packets, t) = lap_of(SAKHIR_LEN, i as u8 + 1, c, last, now);
+        for (ts, b) in packets {
+            p.on_datagram(&b, ts);
+            now = ts;
+        }
+        last = t + i as u32;
+    }
+    p.on_datagram(&lap_data(laps.len() as u8 + 1, 0.0, 0, last), now + 20);
+    p.flush_closed_laps();
+    let closed = p.take_closed_laps();
+    (p, hub, closed)
+}
+
+#[test]
+fn sakhir_has_the_official_numbers_in_the_table_the_map_and_the_voice() {
+    // Na volta 2 trava muito cedo na terceira travagem da app (a curva 6) e, na 3, numa curva
+    // que a app chamava 4 (a curva 8).
+    let mut slow = SAKHIR;
+    slow[2].3 = 10.0;
+    let mut slow8 = SAKHIR;
+    slow8[3].3 = 11.0;
+    let (p, hub, closed) = run_sakhir(3, &[SAKHIR, slow, slow8, SAKHIR]);
+    assert_eq!(closed.len(), 4);
+    assert!(closed.iter().all(|l| l.official_corners));
+    let oficiais = [1, 4, 6, 8, 10, 11, 13, 14];
+    for l in &closed[1..] {
+        let n: Vec<u8> = l.corners.iter().map(|m| m.corner).collect();
+        assert_eq!(n, oficiais, "volta {}", l.lap.number);
+    }
+    // As travagens medidas são as da volta real.
+    let reais = [
+        584.0, 1403.0, 1826.0, 2161.0, 2678.0, 3346.0, 4001.0, 4793.0,
+    ];
+    for (m, r) in closed[3].corners.iter().zip(reais) {
+        assert!((m.brake_m - r).abs() < 40.0, "{m:?} vs {r}");
+    }
+    // O mapa leva as 15 curvas, por ordem; as sem travagem no sítio da tabela.
+    let mapa = closed[0].map.as_ref().expect("mapa");
+    let n: Vec<u8> = mapa.corners.iter().map(|c| c.0).collect();
+    assert_eq!(n, (1..=15).collect::<Vec<u8>>());
+    for (n, m) in [(2, 829.0), (3, 940.0), (6, 1920.0), (15, 5006.0)] {
+        let (x, z) = circle_of(SAKHIR_LEN, m);
+        let c = mapa.corners[n - 1];
+        assert!(
+            (c.1 - x).hypot(c.2 - z) < 15.0,
+            "curva {n}: {c:?} vs ({x}, {z})"
+        );
+    }
+    assert!(hub.map_json().contains("[15,"), "também no ecrã ao vivo");
+    // A voz diz os mesmos números, e nunca os da app (a 3 é quase a fundo).
+    let dito = p.transcript();
+    assert!(dito.iter().any(|t| t.contains("urva 6: ")), "{dito:?}");
+    assert!(dito.iter().any(|t| t.contains("urva 8: ")), "{dito:?}");
+    assert!(!dito.iter().any(|t| t.contains("urva 3: ")), "{dito:?}");
+}
+
+#[test]
+fn a_track_without_a_table_keeps_the_app_numbers() {
+    // Áustria invertida: sem numeração oficial, fica 1 a 8 como antes.
+    let (_, _, closed) = run_sakhir(40, &[SAKHIR, SAKHIR]);
+    assert!(closed.iter().all(|l| !l.official_corners));
+    let n: Vec<u8> = closed[1].corners.iter().map(|m| m.corner).collect();
+    assert_eq!(n, (1..=8).collect::<Vec<u8>>());
+    let mapa = closed[0].map.as_ref().expect("mapa");
+    assert_eq!(mapa.corners.len(), 8);
+}
+
+#[test]
+fn a_faster_lap_does_not_change_the_numbers_of_the_session() {
+    // A volta 2 é mais rápida (passa a referência), com o ponto mais lento da travagem 5-6-7
+    // 40 m mais à frente: já mais perto da curva 7, mas na sessão continua a ser a 6.
+    let mut mais = SAKHIR;
+    mais[2].0 = 1960.0;
+    mais[0].1 = 95.0;
+    mais[1].1 = 125.0;
+    let (_, _, closed) = run_sakhir(3, &[SAKHIR, mais, mais]);
+    assert!(closed[1].lap.time_ms < closed[0].lap.time_ms);
+    for l in &closed[1..] {
+        let n: Vec<u8> = l.corners.iter().map(|m| m.corner).collect();
+        assert_eq!(n, [1, 4, 6, 8, 10, 11, 13, 14], "volta {}", l.lap.number);
+    }
+}
+
+#[test]
+fn the_numbering_is_decided_before_the_first_lap_and_never_changes() {
+    // O pacote da sessão (com a pista) só chega depois de a primeira volta fechar: a sessão
+    // já foi guardada com a numeração da app e fica assim até ao fim.
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let (mut now, mut last) = (0u64, 0u32);
+    p.on_datagram(&session_at(40, SAKHIR_LEN), now);
+    for n in 1..=3u8 {
+        let (packets, t) = lap_of(SAKHIR_LEN, n, &SAKHIR, last, now);
+        for (ts, b) in packets {
+            p.on_datagram(&b, ts);
+            now = ts;
+        }
+        last = t + u32::from(n);
+        if n == 1 {
+            p.on_datagram(&lap_data(2, 0.0, 0, last), now + 5);
+            p.on_datagram(&session_at(3, SAKHIR_LEN), now + 10);
+        }
+    }
+    p.on_datagram(&lap_data(4, 0.0, 0, last), now + 20);
+    p.flush_closed_laps();
+    let closed = p.take_closed_laps();
+    assert!(!closed.is_empty());
+    assert!(closed.iter().all(|l| !l.official_corners));
+}
+
+#[test]
+fn a_new_session_on_another_track_decides_its_own_numbering() {
+    // Duas sessões seguidas com a app aberta: a numeração de uma não fica presa na outra, nem
+    // de uma pista sem tabela (40) para Sakhir (3), nem ao contrário.
+    let oficiais = vec![1u8, 4, 6, 8, 10, 11, 13, 14];
+    let da_app: Vec<u8> = (1..=8).collect();
+    for pistas in [[40i8, 3], [3, 40]] {
+        let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        let mut now = 0u64;
+        for (uid, pista) in (42u64..).zip(pistas) {
+            // O jogo repete o pacote da sessão várias vezes por segundo.
+            for _ in 0..2 {
+                p.on_datagram(&with_uid(session_at(pista, SAKHIR_LEN), uid), now);
+                now += 20;
+            }
+            let mut last = 0u32;
+            for n in 1..=2u8 {
+                let (packets, t) = lap_of(SAKHIR_LEN, n, &SAKHIR, last, now);
+                for (ts, b) in packets {
+                    p.on_datagram(&with_uid(b, uid), ts);
+                    now = ts;
+                }
+                last = t + u32::from(n);
+            }
+            p.on_datagram(&with_uid(lap_data(3, 0.0, 0, last), uid), now + 20);
+            now += 40;
+            p.flush_closed_laps();
+            let closed = p.take_closed_laps();
+            assert_eq!(closed.len(), 2, "pista {pista}");
+            let tabela = pista == 3;
+            assert!(
+                closed.iter().all(|l| l.official_corners == tabela),
+                "pista {pista}, em {pistas:?}"
+            );
+            let n: Vec<u8> = closed[1].corners.iter().map(|m| m.corner).collect();
+            assert_eq!(&n, if tabela { &oficiais } else { &da_app }, "{pistas:?}");
+        }
     }
 }

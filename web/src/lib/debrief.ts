@@ -1,6 +1,7 @@
 /** Debrief com o engenheiro (passo 3.3, PLANO §4.8): o que se manda ao modelo de IA e a
  *  validação do que ele devolve. Sem rede e sem Supabase (testado com node --test). */
 import { type CodigoLingua, REGISTO_LINGUAS } from "../i18n/linguas.ts";
+import { numerosOficiais } from "./mapa.ts";
 import type { Grelha } from "./microsetores.ts";
 
 /** As línguas do debrief são as do site (registo em `i18n/linguas.ts`). */
@@ -48,7 +49,11 @@ export type SessaoDebrief = {
   created_at: string;
   laps: VoltaDebrief[];
 };
-export type DecisaoAnterior = { tipo: string; texto: string; created_at: string };
+export type DecisaoAnterior = {
+  tipo: string; texto: string; created_at: string;
+  /** As condições da sessão dessa decisão (dizem de que números de curva se falava). */
+  condicoes?: unknown;
+};
 
 // deno-lint-ignore no-control-regex
 const CONTROLO = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g;
@@ -93,7 +98,8 @@ function condicoesTexto(c: unknown): string {
       }
     }
   };
-  andar(c as Record<string, unknown>, "", 0);
+  // `curvas` não é uma condição: diz que números têm as curvas (ver `numerosOficiais`).
+  andar(Object.fromEntries(Object.entries(c).filter(([k]) => k !== "curvas")), "", 0);
   return partes.length ? partes.slice(0, 20).join(", ") : "—";
 }
 
@@ -149,7 +155,10 @@ export function contextoSessao(
   }
 
   // Os pontos são metros desde a meta (corner_metrics), não a distância até à curva.
-  const nota = "Turn numbers count the corners the app found on this track, in order: they may differ from the circuit's official numbers.";
+  const oficiais = numerosOficiais(s.jogo, s.condicoes);
+  const nota = oficiais
+    ? "Turn numbers are the circuit's official numbers. Turns of the circuit that are not listed were not measured in these laps: say nothing about them."
+    : "Turn numbers count the corners the app found on this track, in order: they may differ from the circuit's official numbers.";
   if (curvas.length > 0) {
     linhas.push(`${nota} The metres are track positions from the start line, not distances to the corner: never tell the driver to brake at that distance.`);
   }
@@ -169,7 +178,16 @@ export function contextoSessao(
 
   if (anteriores.length > 0) {
     linhas.push("", "Decisions from previous debriefs at this track (newest first):");
-    for (const d of anteriores.slice(0, 10)) linhas.push(`- ${d.created_at.slice(0, 10)} [${d.tipo}] ${d.texto}`);
+    // Sessões de antes dos números oficiais contam as curvas de outra maneira: a curva 2 de
+    // uma não é a 2 da outra.
+    const outra = (d: DecisaoAnterior) => numerosOficiais(s.jogo, d.condicoes) !== oficiais;
+    const lista = anteriores.slice(0, 10);
+    for (const d of lista) {
+      linhas.push(`- ${d.created_at.slice(0, 10)} [${d.tipo}]${outra(d) ? " [other turn numbers]" : ""} ${d.texto}`);
+    }
+    if (lista.some(outra)) {
+      linhas.push("[other turn numbers] = that session numbered the turns differently: a turn number in that line is NOT the same turn as in this session. Never match it with the turns above nor repeat it as a turn of this session.");
+    }
   }
   return linhas.join("\n");
 }

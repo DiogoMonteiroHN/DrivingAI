@@ -1,7 +1,7 @@
 import { deltaMs, segundosSemSinal, type Sep } from "@/lib/tempos";
 import { Cartao } from "../../../_painel/blocos";
 
-export type Medida = { curva: number; delta_ms: number | null; travagem_m?: number | null };
+export type Medida = { curva: number; delta_ms: number | null; travagem_m?: number | null; aceleracao_m?: number | null };
 export type VoltaCurvas = { numero: number; valida: boolean; corner_metrics: Medida[] };
 
 type Textos = {
@@ -18,7 +18,7 @@ export function TabelaCurvas({ voltas, t, sep }: { voltas: VoltaCurvas[]; t: Tex
   return (
     <Cartao titulo={t.titulo} idTitulo="curvas-titulo">
       <p className="text-texto-2">{t.texto}</p>
-      <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="curvas-titulo">
+      <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-labelledby="curvas-titulo">
         <table className="text-sm tabular-nums">
           <caption className="sr-only">{t.titulo}</caption>
           <thead>

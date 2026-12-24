@@ -212,6 +212,7 @@
       "invalida": "Invalid (deleted by the game)",
       "semTempo": "No official time",
       "notaDetalhe": "Only valid laps with the game's official time count. Corners are numbered in lap order.",
+      "notaDetalheOficial": "Only valid laps with the game's official time count. Turn numbers are the circuit's official ones; the table only has the turns that were measured.",
       "curvas": {
         "titulo": "Corner by corner",
         "texto": "Time gained (−) or lost (+) through each corner (from braking to exit), against the same corner on the reference lap the engineer was using at the time (the best valid lap in the same conditions).",
@@ -237,9 +238,13 @@
       "mapa": {
         "titulo": "Track map",
         "texto": "Drawn from the car positions the game sends, on lap {volta}. Turns use the same numbering as the corner-by-corner table.",
+        "textoOficial": "Drawn from the car positions the game sends, on lap {volta}. Turns use the circuit's official numbers, the same as in the corner-by-corner table. The ones measured in this session stand out.",
         "partida": "Start/finish line",
         "curvaLonga": "Turn {n}",
         "descricao": "Track map drawn on lap {volta}, with {n} numbered turns.",
+        "descricaoOficial": "Track map drawn on lap {volta}, with the circuit's {n} turns and their official numbers. Measured in this session: {medidas}.",
+        "comMedidas": "Turn measured in this session",
+        "semMedidas": "Other turn of the circuit, not measured",
         "travagem": "Braking (or lifting) into the turn, on lap {volta}",
         "curvaReal": "Turn {n} (real layout: Turn {real})",
         "descricaoReal": "Real track layout from OpenStreetMap, with {n} numbered turns.",
@@ -250,7 +255,8 @@
           "semVoltas": "Real track layout (OpenStreetMap). There's no lap with a map in this session yet: the start/finish line, the game's turns and the braking zones will appear once there is.",
           "numeracaoOsm": "Turn numbers come from OpenStreetMap and may not match the corner-by-corner table.",
           "contribuidores": "OpenStreetMap contributors",
-          "dados": "layout data (ODbL)"
+          "dados": "layout data (ODbL)",
+          "dadosCurvas": "turn positions (ODbL)"
         }
       },
       "todas": "All",
@@ -589,7 +595,7 @@
       "curva": "Where you lose the most",
       "curvaPerda": "Turn {n} ({s})",
       "voltas": "Laps",
-      "nota": "Last 90 days. Ideal lap: the sum of your best measured mini-sectors (never above your best lap). The turn where you lose the most comes from your most recent session with at least 3 measured laps there: the median against your best lap in that session up to that point (turn numbering changes from session to session; click to see the session and the map). Only valid laps with the game's official time.",
+      "nota": "Last 90 days. Ideal lap: the sum of your best measured mini-sectors (never above your best lap). The turn where you lose the most comes from your most recent session with at least 3 measured laps there: the median against your best lap in that session up to that point (turn numbering can change from session to session; click to see the session and the map). Only valid laps with the game's official time.",
       "carro": "Car"
     },
     "registo": {
@@ -1171,7 +1177,7 @@
       "semMedida": "not measured",
       "semCurvas": "Couldn't find any corners on this lap.",
       "numeracao": "The corner numbers are your session's (the same as the map). In each cell, your figure on top and your teammate's below.",
-      "numeracaoPropria": "This lap has no corner measurements: the corners were found on the lap itself and the map isn't shown. In each cell, your figure on top and your teammate's below.",
+      "numeracaoPropria": "This lap has no corner measurements: the corners were found on the lap itself and counted in order (they may not have the official number), and the map isn't shown. In each cell, your figure on top and your teammate's below.",
       "nota": "Each corner is measured over the same stretch for both of you: from 50 m before your braking point to 100 m after you're back on full throttle. Braking and throttle in metres from the start/finish line. Only measurements from the game's telemetry: anything not measured shows as —.",
       "escala": "Top of chart: {v} km/h",
       "resumoSemMedidas": "Couldn't measure any corner on the two laps: see the traces below."
@@ -1786,7 +1792,7 @@
       "semMinha": "You don't have a valid lap on this track and car yet, with telemetry sent by the app, to compare with.",
       "tuMelhor": "Your best lap",
       "numeracao": "Corner numbers are from your session (the same as the map). In each cell, your measurement on top and the open lap's below.",
-      "numeracaoPropria": "Your lap has no per-corner measurements: the corners were found in the lap itself and the map isn't shown. In each cell, your measurement on top and the open lap's below.",
+      "numeracaoPropria": "Your lap has no per-corner measurements: the corners were found in the lap itself and counted in order (they may not have the official number), and the map isn't shown. In each cell, your measurement on top and the open lap's below.",
       "jogo": "Game",
       "carro": "Car"
     },

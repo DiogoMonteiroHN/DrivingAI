@@ -4,8 +4,8 @@ import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
 import {
-  contextoSessao, conversaParaModelo, type Decisao, instrucoes, LINGUA_DO_SITE, limparTexto, MAX_PILOTO,
-  type Mensagem, type SessaoDebrief,
+  contextoSessao, conversaParaModelo, type Decisao, type DecisaoAnterior, instrucoes, LINGUA_DO_SITE, limparTexto,
+  MAX_PILOTO, type Mensagem, type SessaoDebrief,
 } from "@/lib/debrief";
 import { lerDebrief } from "@/lib/debrief-dados";
 import { iaConfigurada, perguntarEngenheiro } from "@/lib/debrief-ia";
@@ -63,7 +63,7 @@ export async function falarComEngenheiro(anterior: EstadoDebrief, dados: FormDat
   const [{ data: anteriores }, sessoesProg, daBase, dic] = await Promise.all([
     supabase
       .from("debrief_decisoes")
-      .select("tipo, texto, created_at, sessions!inner(jogo, pista)")
+      .select("tipo, texto, created_at, sessions!inner(jogo, pista, condicoes)")
       .eq("sessions.jogo", sd.jogo)
       .eq("sessions.pista", sd.pista)
       .neq("session_id", sessao)
@@ -86,7 +86,8 @@ export async function falarComEngenheiro(anterior: EstadoDebrief, dados: FormDat
   const sistema = `${instrucoes(lingua)}\n\nSession data:\n${contextoSessao(
     sd,
     rotuloPista(sd.pista, "track id {id} (name unknown)", "en", sd.jogo),
-    (anteriores ?? []) as { tipo: string; texto: string; created_at: string }[],
+    ((anteriores ?? []) as unknown as (DecisaoAnterior & { sessions: { condicoes: unknown } })[])
+      .map((d) => ({ tipo: d.tipo, texto: d.texto, created_at: d.created_at, condicoes: d.sessions.condicoes })),
     grelhaMicrosetores(sd.laps),
   )}${programas}`;
   const ia = await perguntarEngenheiro(sistema, conversaParaModelo(atual.mensagens, piloto, ABERTURA));

@@ -52,6 +52,7 @@ description: Esquema da base de dados Supabase (Postgres), Storage e Auth do Dri
 ## laps.mapa (contrato com a app)
 
 - `{"pts": [[x, z], ...], "curvas": [[n, x, z], ...]}`: x e z em metros, as posições que o jogo publica (pacote Motion), um ponto a cada 10 m, ao décimo de metro. 10 a 2000 pontos; até 60 curvas, números 1–60 sem repetir, com a numeração de `corner_metrics`.
+- **De quem são os números das curvas:** `sessions.condicoes.curvas = "oficiais"` (só no F1 25, em pistas com tabela em `scripts/curvas_oficiais.py`) diz que `corner_metrics.curva` e `mapa.curvas` têm os números oficiais do circuito; o mapa traz então todas as curvas, também as sem medidas. Sem esse campo (sessões até à app 0.2.1, outros jogos) são os da app, 1, 2, 3… pela ordem das travagens. Ler sempre com `numerosOficiais()` (`web/src/lib/mapa.ts`) e nunca juntar as duas numerações por número.
 - Só a volta que desenhou o mapa o leva (passou a ser a referência e as posições cobrem a volta toda). Só se insere; não se muda.
 - Sem mapa a app não manda a chave. Se a base de dados responder PGRST204 (coluna ainda não existe), a app reenvia a volta sem os extras (`microsetores_ms`, `mapa`) em vez de a perder. Mesmo assim: a migração `20261220001700` entra antes da app.
 - O site mostra o da melhor volta válida com mapa (senão o mais recente), com x para a direita e z para baixo, como no ecrã ao vivo.

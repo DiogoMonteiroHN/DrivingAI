@@ -6,6 +6,7 @@ use drivingai_core::{Lap, Sample};
 use crate::corners::{
     Corner, CornerAdvice, Finding, advise, compare, corner_brief, detect_corners,
 };
+use crate::official::{OfficialCorner, number_corners};
 use crate::prefs::{CallTiming, DriverPrefs, Topic};
 use std::collections::BTreeMap;
 
@@ -61,6 +62,13 @@ pub struct LiveCoach {
     condition: Condition,
     reference: Option<Lap>,
     corners: Vec<Corner>,
+    /// Todas as travagens da referência, também as que ficaram sem número oficial: em nenhuma
+    /// delas se fala.
+    zones: Vec<Corner>,
+    /// Curvas oficiais da pista (vazio: numeração da app, pela ordem das travagens).
+    official: Vec<OfficialCorner>,
+    /// Zonas já numeradas nesta sessão com números oficiais: uma zona não muda de número.
+    numbered: Vec<Corner>,
     /// Referências das outras condições, guardadas para quando o tempo voltar.
     others: BTreeMap<Condition, (Lap, Vec<Corner>)>,
     /// Próxima curva a avaliar na volta em curso.
@@ -97,6 +105,7 @@ impl LiveCoach {
             .others
             .remove(&c)
             .map_or((None, Vec::new()), |(r, k)| (Some(r), k));
+        self.zones = r.as_ref().map(detect_corners).unwrap_or_default();
         self.reference = r;
         self.corners = corners;
         self.next = 0;
@@ -113,6 +122,25 @@ impl LiveCoach {
         &self.corners
     }
 
+    /// Todas as travagens da referência, com ou sem número (para saber se o carro está numa
+    /// curva; os números são os de [`Self::corners`]).
+    pub fn braking_zones(&self) -> &[Corner] {
+        &self.zones
+    }
+
+    /// A pista tem numeração oficial: daqui em diante as curvas levam esses números. Só
+    /// antes de haver referência: a meio da sessão uma curva nunca muda de número.
+    pub fn set_official(&mut self, official: Vec<OfficialCorner>) {
+        if self.reference.is_none() && self.others.is_empty() && self.numbered.is_empty() {
+            self.official = official;
+        }
+    }
+
+    /// As curvas oficiais da pista, todas (vazio se a numeração for a da app).
+    pub fn official(&self) -> &[OfficialCorner] {
+        &self.official
+    }
+
     /// Um flashback apagou as voltas com número `>= n`: esquece as referências que eram
     /// dessas voltas (nesta condição e nas outras). Devolve `true` se a referência atual
     /// foi esquecida (fica sem conselhos de curva até haver outra).
@@ -124,6 +152,7 @@ impl LiveCoach {
         }
         self.reference = None;
         self.corners.clear();
+        self.zones.clear();
         self.said_before.clear();
         self.pending_before.clear();
         self.next = 0;
@@ -159,14 +188,25 @@ impl LiveCoach {
         if !lap.usable() {
             return false;
         }
-        self.corners = detect_corners(&lap);
+        self.zones = detect_corners(&lap);
+        if self.official.is_empty() {
+            self.corners = self.zones.clone();
+        } else {
+            self.corners = number_corners(&self.official, &self.numbered, &self.zones);
+            for c in &self.corners {
+                if !self.numbered.iter().any(|n| n.number == c.number) {
+                    self.numbered.push(*c);
+                }
+            }
+        }
         self.reference = Some(lap);
         self.said_before = vec![false; self.corners.len()];
         self.next = 0;
         self.calls_this_lap = 0;
         if keep_pending {
-            let n = self.corners.len();
-            self.pending_before.retain(|a| usize::from(a.corner) <= n);
+            let corners = &self.corners;
+            self.pending_before
+                .retain(|a| corners.iter().any(|c| c.number == a.corner));
         } else {
             self.pending_before.clear();
         }

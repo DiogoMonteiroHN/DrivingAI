@@ -212,6 +212,7 @@
       "invalida": "No válida (el juego la anuló)",
       "semTempo": "Sin tiempo oficial",
       "notaDetalhe": "Solo cuentan las vueltas válidas con el tiempo oficial del juego. Las curvas se numeran por orden en la vuelta.",
+      "notaDetalheOficial": "Solo cuentan las vueltas válidas con el tiempo oficial del juego. Los números de las curvas son los oficiales del circuito; en la tabla solo entran las que tienen medidas.",
       "curvas": {
         "titulo": "Curva a curva",
         "texto": "Tiempo ganado (−) o perdido (+) en el tramo de cada curva (de la frenada a la salida), frente a la misma curva en la vuelta de referencia que usaba el ingeniero en ese momento (la mejor vuelta válida en las mismas condiciones).",
@@ -237,9 +238,13 @@
       "mapa": {
         "titulo": "Mapa del circuito",
         "texto": "Dibujado con las posiciones del coche que envía el juego, en la vuelta {volta}. Las curvas siguen la misma numeración que la tabla curva a curva.",
+        "textoOficial": "Dibujado con las posiciones del coche que envía el juego, en la vuelta {volta}. Las curvas llevan los números oficiales del circuito, los mismos de la tabla curva a curva. Destacadas, las que tienen medidas en esta sesión.",
         "partida": "Línea de meta",
         "curvaLonga": "Curva {n}",
         "descricao": "Mapa del circuito dibujado en la vuelta {volta}, con {n} curvas numeradas.",
+        "descricaoOficial": "Mapa del circuito dibujado en la vuelta {volta}, con las {n} curvas del circuito y los números oficiales. Con medidas en esta sesión: {medidas}.",
+        "comMedidas": "Curva con medidas en esta sesión",
+        "semMedidas": "Otra curva del circuito, sin medidas",
         "travagem": "Frenada (o levantar el pie) hasta la curva, en la vuelta {volta}",
         "curvaReal": "Curva {n} (en el trazado real: curva {real})",
         "descricaoReal": "Trazado real del circuito, de OpenStreetMap, con {n} curvas numeradas.",
@@ -250,7 +255,8 @@
           "semVoltas": "Trazado real del circuito (OpenStreetMap). Aún no hay ninguna vuelta con mapa en esta sesión: la meta, las curvas del juego y las zonas de frenada aparecerán cuando la haya.",
           "numeracaoOsm": "Los números de las curvas son los de OpenStreetMap y pueden no coincidir con los de la tabla curva a curva.",
           "contribuidores": "colaboradores de OpenStreetMap",
-          "dados": "datos del trazado (ODbL)"
+          "dados": "datos del trazado (ODbL)",
+          "dadosCurvas": "posiciones de las curvas (ODbL)"
         }
       },
       "todas": "Todas",
@@ -589,7 +595,7 @@
       "curva": "Dónde más pierdes",
       "curvaPerda": "Curva {n} ({s})",
       "voltas": "Vueltas",
-      "nota": "Últimos 90 días. Vuelta ideal: la suma de tus mejores microsectores medidos (nunca por encima de la mejor vuelta). La curva donde más pierdes es de la sesión más reciente con al menos 3 vueltas medidas en ella: la mediana frente a tu mejor vuelta de esa sesión hasta ese momento (la numeración de las curvas cambia de una sesión a otra; haz clic para ver la sesión y el mapa). Solo vueltas válidas con el tiempo oficial del juego.",
+      "nota": "Últimos 90 días. Vuelta ideal: la suma de tus mejores microsectores medidos (nunca por encima de la mejor vuelta). La curva donde más pierdes es de la sesión más reciente con al menos 3 vueltas medidas en ella: la mediana frente a tu mejor vuelta de esa sesión hasta ese momento (la numeración de las curvas puede cambiar de una sesión a otra; haz clic para ver la sesión y el mapa). Solo vueltas válidas con el tiempo oficial del juego.",
       "carro": "Coche"
     },
     "registo": {
@@ -1171,7 +1177,7 @@
       "semMedida": "sin medida",
       "semCurvas": "No se han podido encontrar curvas en esta vuelta.",
       "numeracao": "La numeración de las curvas es la de tu sesión (la misma del mapa). En cada celda, arriba tu medida y abajo la de tu compañero.",
-      "numeracaoPropria": "Esta vuelta no tiene medidas por curva: las curvas se han encontrado en la propia vuelta y el mapa no aparece. En cada celda, arriba tu medida y abajo la de tu compañero.",
+      "numeracaoPropria": "Esta vuelta no tiene medidas por curva: las curvas se han encontrado en la propia vuelta y se cuentan por orden (pueden no tener el número oficial), y el mapa no aparece. En cada celda, arriba tu medida y abajo la de tu compañero.",
       "nota": "Cada curva se mide en el mismo tramo para los dos: desde 50 m antes de tu frenada hasta 100 m después de que aceleres a fondo. Frenada y aceleración en metros desde la línea de meta. Solo medidas de la telemetría del juego: lo que no se ha medido aparece como —.",
       "escala": "Parte superior del gráfico: {v} km/h",
       "resumoSemMedidas": "No se ha podido medir ninguna curva en las dos vueltas: mira las trazas de abajo."
@@ -1786,7 +1792,7 @@
       "semMinha": "Todavía no tienes una vuelta válida en este circuito y coche, con la telemetría enviada por la app, para comparar.",
       "tuMelhor": "Tu mejor vuelta",
       "numeracao": "La numeración de las curvas es la de tu sesión (la misma del mapa). En cada celda, arriba tu medida y abajo la de la vuelta abierta.",
-      "numeracaoPropria": "Tu vuelta no tiene medidas por curva: las curvas se han encontrado en la propia vuelta y el mapa no aparece. En cada celda, arriba tu medida y abajo la de la vuelta abierta.",
+      "numeracaoPropria": "Tu vuelta no tiene medidas por curva: las curvas se han encontrado en la propia vuelta y se cuentan por orden (pueden no tener el número oficial), y el mapa no aparece. En cada celda, arriba tu medida y abajo la de la vuelta abierta.",
       "jogo": "Juego",
       "carro": "Coche"
     },

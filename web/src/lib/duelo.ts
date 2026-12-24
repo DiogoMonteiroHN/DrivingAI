@@ -17,6 +17,9 @@ export const IGUAL_MS = 20;
 /** Uma curva a comparar: o número e o troço onde se mede o tempo (m desde a meta). */
 export type Troco = { curva: number; w0: number; w1: number };
 
+/** As medidas de uma curva numa volta (`corner_metrics`) de que se tira o troço. */
+export type MedidaTroco = { curva: number; travagem_m?: number | null; aceleracao_m?: number | null };
+
 /** O que se mede de um piloto numa curva. */
 export type MedidaCurva = { travagemM: number; vminKmh: number; aceleracaoM: number; trocoMs: number };
 
@@ -33,10 +36,7 @@ export type CurvaDuelo = {
  *  aceleração, sem passar do fim da pista nem do meio do caminho até à curva vizinha (a app
  *  corta no meio entre ápices; aqui, sem o ápice, no meio entre os centros das curvas). Assim
  *  uma chicane não mistura as duas curvas nem conta o mesmo tempo duas vezes. */
-export function trocosDasMedidas(
-  medidas: { curva: number; travagem_m: number | null; aceleracao_m: number | null }[],
-  comprimentoM: number,
-): Troco[] {
+export function trocosDasMedidas(medidas: MedidaTroco[], comprimentoM: number): Troco[] {
   const ok = medidas
     .filter((m) => Number.isInteger(m.curva) && m.curva >= 1 && m.curva <= 60)
     .filter((m) => m.travagem_m != null && m.aceleracao_m != null)
@@ -55,6 +55,16 @@ export function trocosDasMedidas(
     .filter((t) => t.w1 > t.w0)
     .sort((a, b) => a.curva - b.curva)
     .slice(0, MAX_CURVAS);
+}
+
+/** Troços de uma volta com a numeração da sessão dela. A volta que foi a referência do engenheiro
+ *  (muitas vezes a melhor: a primeira boa da sessão) não tem medidas, porque não havia com que a
+ *  comparar. A numeração é fixa na sessão: servem as da volta da mesma sessão com mais curvas
+ *  medidas (`outras`, por ordem de preferência). Vazio: nenhuma volta da sessão tem medidas. */
+export function trocosDaSessao(proprias: MedidaTroco[], outras: MedidaTroco[][], comprimentoM: number): Troco[] {
+  const meus = trocosDasMedidas(proprias, comprimentoM);
+  if (meus.length > 0) return meus;
+  return outras.map((m) => trocosDasMedidas(m, comprimentoM)).reduce<Troco[]>((a, b) => (b.length > a.length ? b : a), []);
 }
 
 /** Troços encontrados na própria volta (quando não há medidas por curva): o mesmo método da

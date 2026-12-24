@@ -42,6 +42,33 @@ test("contexto: só o medido, melhor volta, ideal e curvas", () => {
   assert.match(c, /2026-12-19 \[setup\] Menos asa/);
 });
 
+test("números das curvas: oficiais só nas sessões que o dizem", () => {
+  const g = grelhaMicrosetores(sessao.laps);
+  const daApp = contextoSessao(sessao, "Spa", [], g);
+  assert.match(daApp, /count the corners the app found on this track, in order: they may differ/);
+  assert.doesNotMatch(daApp, /are the circuit's official numbers/);
+  const oficial = contextoSessao({ ...sessao, condicoes: { inicio: "seco", curvas: "oficiais" } }, "Spa", [], g);
+  assert.match(oficial, /Turn numbers are the circuit's official numbers\./);
+  assert.doesNotMatch(oficial, /the app found on this track/);
+  // O sinal não é uma condição da pista.
+  assert.match(oficial, /Conditions: inicio=seco\./);
+});
+
+test("decisões de sessões com outra numeração vão marcadas, nos dois sentidos", () => {
+  const g = grelhaMicrosetores(sessao.laps);
+  const antiga = { tipo: "treino", texto: "Travar mais tarde na curva 2", created_at: "2026-12-20T09:00:00Z", condicoes: { inicio: "seco" } };
+  const nova = { tipo: "treino", texto: "Travar mais tarde na curva 4", created_at: "2026-12-23T09:00:00Z", condicoes: { inicio: "seco", curvas: "oficiais" } };
+  const oficial = contextoSessao({ ...sessao, condicoes: { curvas: "oficiais" } }, "Spa", [nova, antiga], g);
+  assert.match(oficial, /2026-12-23 \[treino\] Travar mais tarde na curva 4/);
+  assert.match(oficial, /2026-12-20 \[treino\] \[other turn numbers\] Travar mais tarde na curva 2/);
+  assert.match(oficial, /NOT the same turn as in this session/);
+  const daApp = contextoSessao(sessao, "Spa", [nova, antiga], g);
+  assert.match(daApp, /2026-12-23 \[treino\] \[other turn numbers\]/);
+  assert.match(daApp, /2026-12-20 \[treino\] Travar/);
+  // Tudo com a mesma numeração: sem aviso.
+  assert.doesNotMatch(contextoSessao(sessao, "Spa", [antiga], g), /other turn numbers/);
+});
+
 test("ideal: a contagem de microssetores mais comum, como a grelha da página", () => {
   const laps = [
     volta(1, 100_000, true, [100_000]),
