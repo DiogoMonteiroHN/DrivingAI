@@ -103,7 +103,11 @@
     - a chave da Anthropic e o código do servidor estão no Super Admin;
     - `DEBRIEF_SERVIDOR_TOKEN` está na Vercel, com novo deploy.
   - **"Estado no site" confirmado pelo Diogo** (a IA do debrief está ligada em produção).
-  - **Por testar em produção (decisão do Diogo, 21:50: fica para o fim, com as voltas de reconhecimento; não bloqueia):** um primeiro debrief com resposta do engenheiro.
+  - **Por testar em produção (decisão do Diogo, 21:50: fica para o fim, com as voltas de reconhecimento; não bloqueia):** um primeiro debrief com resposta do engenheiro. **Feito a 24/12 (linha seguinte).**
+  - **24/12, primeiro teste real no F1 25 (0.2.1, contrarrelógio em Sakhir, 4 voltas):** as voltas, os microsetores (a soma dá o tempo da volta), o setup e as curvas chegaram à cloud, sem erros da app nem do servidor; o debrief respondeu.
+    - **Corrigido no site:** o debrief não via as curvas das voltas inválidas, dava uma "volta ideal" com uma só volta e lia os metros desde a meta como distância à curva.
+    - **Por fazer na app (0.2.2):** enviar os setores (`s1_ms`, `s2_ms` e `s3_ms` vão sempre vazios); erro do `tao` ao fechar ("cannot move state from Destroyed", 3 relatórios de 22/12); os relatórios e o `User-Agent` dizem 0.1.0 (versão do workspace) em vez da versão da app.
+    - **Por decidir:** a numeração das curvas. A app encontrou 8 em Sakhir, que tem 15 oficiais; diz "curva 4" onde o piloto conhece outro número.
   - Se der erro, os registos da Vercel têm uma linha começada por `debrief:`.
   - A voz do debrief precisa também da chave e das vozes da ElevenLabs no Super Admin → Voz.
   - **Para experimentar:** o debrief é só dos planos pagos e ainda não há Stripe; dá para pôr uma subscrição `teste` à mão em `public.subscriptions`.

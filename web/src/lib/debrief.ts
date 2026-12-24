@@ -117,7 +117,8 @@ export function contextoSessao(
   if (melhor) linhas.push(`Best valid lap: lap ${melhor.numero}, ${volta(melhor.tempo_ms)}.`);
 
   // Volta ideal: a mesma conta da grelha de microssetores da página (o mesmo número).
-  if (g) linhas.push(`Ideal lap (sum of best ${g.n} microsectors over ${g.voltas.length} valid laps): ${volta(g.ideal)}.`);
+  // Com uma só volta, a ideal é essa volta: diria ao piloto que não tem tempo a ganhar.
+  if (g && g.voltas.length >= 2) linhas.push(`Ideal lap (sum of best ${g.n} microsectors over ${g.voltas.length} valid laps): ${volta(g.ideal)}.`);
 
   linhas.push("", "Lap list (number | time | valid | S1 s | S2 s | S3 s):");
   for (const v of voltas) {
@@ -137,14 +138,33 @@ export function contextoSessao(
   if (curvas.length > 0) {
     linhas.push(
       "",
-      "Corners (turn | median delta ms over valid laps vs the reference lap, + = time lost | best lap: braking point m from corner start | min speed km/h | throttle point m):",
+      "Corners (turn | median delta ms over valid laps vs the reference lap, + = time lost | best lap: braking (or lift) starts at m | min speed km/h | full throttle at m):",
     );
     for (const c of curvas) {
       const m = daMelhor.get(c);
       linhas.push(`T${c} | ${num(mediana(porCurva.get(c) ?? []))} | ${num(m?.travagem_m)} | ${num(m?.vmin_kmh)} | ${num(m?.aceleracao_m)}`);
     }
   } else {
-    linhas.push("", "Corners: no per-corner measurements in this session.");
+    linhas.push("", "Corners: no per-corner measurements in the valid laps yet.");
+  }
+
+  // Os pontos são metros desde a meta (corner_metrics), não a distância até à curva.
+  const nota = "Turn numbers count the corners the app found on this track, in order: they may differ from the circuit's official numbers.";
+  if (curvas.length > 0) {
+    linhas.push(`${nota} The metres are track positions from the start line, not distances to the corner: never tell the driver to brake at that distance.`);
+  }
+
+  // Voltas inválidas: não entram nas medianas, mas dizem onde a volta se estragou.
+  const estragadas = voltas.filter((v) => !v.valida).flatMap((v) => {
+    const piores = (v.corner_metrics ?? [])
+      .filter((m) => typeof m.delta_ms === "number" && Number.isFinite(m.delta_ms) && m.delta_ms >= 100)
+      .sort((a, b) => b.delta_ms! - a.delta_ms!)
+      .slice(0, 3);
+    return piores.length ? [`${v.numero} | ${piores.map((m) => `T${m.curva} +${num(m.delta_ms)} ms, min ${num(m.vmin_kmh)} km/h`).join("; ")}`] : [];
+  }).slice(-10);
+  if (estragadas.length > 0) {
+    linhas.push("", "Last invalid laps, measured corners with most time lost vs the reference lap (lap | up to 3 turns, 100 ms or more). A corner may be missing if it was not measured, and why the lap was invalidated is not known:", ...estragadas);
+    if (curvas.length === 0) linhas.push(nota);
   }
 
   if (anteriores.length > 0) {
@@ -171,7 +191,7 @@ export function instrucoes(lingua: Lingua): string {
   return [
     "You are the race engineer of LapsMate, debriefing a sim racing driver after a session, like a real team debrief.",
     `Always reply in ${ESTILO[lingua]}`,
-    "Format of the debrief: in your first message, give a short summary (pace, best lap vs ideal lap, the one or two corners where most time was lost, track limits if laps were invalid), then ask how the car felt. Then listen to the driver, connect what they felt to the data, and steer towards concrete decisions: a setup change to try, a training task for next session, or a target lap time.",
+    "Format of the debrief: in your first message, give a short summary (pace, best lap vs ideal lap if the ideal lap is given, the one or two corners where most time was lost, track limits if laps were invalid), then ask how the car felt. Then listen to the driver, connect what they felt to the data, and steer towards concrete decisions: a setup change to try, a training task for next session, or a target lap time.",
     "Rules:",
     "- Use ONLY the numbers in the session data below. Never invent or estimate data that is not there (no tyre temperatures, fuel, telemetry traces or other drivers' data unless given). If something is not measured, say so plainly.",
     "- Speak like on the radio: calm, assertive, at most 4 short sentences (under 600 characters), one corner at a time. Say turns as the word for 'turn' plus the number. No markdown, no lists, no emojis.",
