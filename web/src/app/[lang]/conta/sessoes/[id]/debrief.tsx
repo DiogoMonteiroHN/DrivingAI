@@ -3,9 +3,9 @@
 import { Mic } from "lucide-react";
 import { useActionState, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { HTML_LANG, type Locale } from "@/i18n/config";
+import { juntarFio, ultimoId } from "@/lib/conversa-fio";
 import { PARAMETRO_FALAR } from "@/lib/conversa-pagina";
 import type { MotivoIndisponivel } from "@/lib/conversa-tipos";
-import type { Mensagem } from "@/lib/debrief";
 import { TRACO } from "../../../_painel/icones";
 import type { TextosConversa } from "./debrief/conversa";
 import { useConversa } from "./debrief/usar-conversa";
@@ -30,8 +30,6 @@ export type TextosBotao = {
   motivos: Partial<Record<MotivoIndisponivel, string>>;
   aberta: TextosConversa | null;
 };
-/** Uma mensagem do fio. As da conversa por voz podem ser de um especialista. */
-type NoFio = Mensagem & { especialista?: string | null };
 
 /** O mínimo do reconhecimento de voz do browser (Web Speech API; não está em todos). */
 type Reconhecimento = {
@@ -147,19 +145,12 @@ export function Debrief({ lang, sessao, inicial, semPlano, t, conversa, nomes }:
   const podeFalar = disponivel?.disponivel || disponivel?.motivo === "em_curso";
   const emVoz = porVoz.estado !== null && porVoz.estado.fase !== "acabada";
   // Depois de uma conversa por voz a página volta a ler o debrief: vale a leitura mais recente.
-  const daPagina = inicial.mensagens.length > estado.mensagens.length;
+  const daPagina = ultimoId(inicial.mensagens) > ultimoId(estado.mensagens);
   const { mensagens, decisoes } = daPagina ? inicial : estado;
-  // As falas da conversa ficam depois do que já lá estava, até virem no debrief lido.
-  const [antes] = useState(inicial.mensagens.length);
-  const faladas = porVoz.estado?.falas ?? [];
-  const novas = mensagens.slice(antes);
-  const guardadas = faladas.length > 0 && novas.some((m) => m.texto === faladas[0].texto);
-  const quem = (m: NoFio) => m.especialista ?? faladas.find((f) => f.papel === m.papel && f.texto === m.texto)?.especialista;
-  const fio: NoFio[] = guardadas
-    ? mensagens.map((m, i) => (i < antes ? m : { ...m, especialista: quem(m) }))
-    : [...mensagens.slice(0, antes), ...faladas, ...novas];
+  const [antes] = useState(() => ultimoId(inicial.mensagens));
+  const { fio, guardadas } = juntarFio(mensagens, porVoz.estado?.falas ?? [], antes);
   const combinado = guardadas ? decisoes : [...decisoes, ...(porVoz.estado?.decisoes ?? [])];
-  const n = estado.mensagens.length;
+  const n = ultimoId(estado.mensagens);
   const nAntes = useRef(n);
   // "Prefiro escrever": o foco passa para onde se escreve.
   const comecar = useRef<HTMLButtonElement>(null);
@@ -178,10 +169,10 @@ export function Debrief({ lang, sessao, inicial, semPlano, t, conversa, nomes }:
   const [erroMic, setErroMic] = useState<string | null>(null);
   const rec = useRef<Reconhecimento | null>(null);
   useEffect(() => () => rec.current?.stop(), []);
-  // Resposta nova (mais mensagens do que antes) sem erro: limpa a caixa e volta a pôr lá o
+  // Resposta nova (uma mensagem mais recente) sem erro: limpa a caixa e volta a pôr lá o
   // foco, para continuar a falar; com "ler em voz alta", diz a resposta. Ao abrir a página
   // não mexe no foco, não salta para o fim e não fala.
-  const ultima = estado.mensagens[n - 1];
+  const ultima = estado.mensagens.at(-1);
   useEffect(() => {
     const cresceu = n > nAntes.current;
     nAntes.current = n;
