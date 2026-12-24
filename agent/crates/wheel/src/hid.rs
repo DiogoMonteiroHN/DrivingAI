@@ -11,7 +11,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use windows::Devices::Enumeration::DeviceInformation;
+use windows::Devices::Enumeration::{DeviceInformation, DeviceInformationUpdate, DeviceWatcher};
 use windows::Devices::HumanInterfaceDevice::{HidDevice, HidInputReportReceivedEventArgs};
 use windows::Foundation::TypedEventHandler;
 use windows::Storage::FileAccessMode;
@@ -21,8 +21,13 @@ use crate::{
     DEVICE_USAGES, DeviceKey, Input, Report, USAGE_PAGE_BUTTON, USAGE_PAGE_GENERIC_DESKTOP,
 };
 
-/// O que o Windows manda de cada coleção aberta: (id do aparelho, botões carregados).
-type Raw = (HSTRING, BTreeSet<u16>);
+/// O que o Windows manda (nas threads dele), sempre com o id do aparelho.
+enum Raw {
+    /// Os botões carregados numa coleção aberta.
+    Buttons(HSTRING, BTreeSet<u16>),
+    /// O aparelho saiu (cabo puxado, base desligada).
+    Gone(HSTRING),
+}
 
 struct Open {
     id: HSTRING,
@@ -46,6 +51,8 @@ pub struct HidButtons {
     open: Vec<Open>,
     /// Botões carregados em cada coleção aberta (pelo id do aparelho).
     pressed: Vec<(HSTRING, BTreeSet<u16>)>,
+    /// Quem avisa que um aparelho saiu (só enquanto se leem volantes).
+    watchers: Vec<DeviceWatcher>,
     tx: Sender<Raw>,
     rx: Receiver<Raw>,
 }
@@ -70,6 +77,7 @@ impl HidButtons {
         Self {
             open: Vec::new(),
             pressed: Vec::new(),
+            watchers: Vec::new(),
             tx,
             rx,
         }
@@ -86,6 +94,9 @@ impl HidButtons {
     /// Procura volantes ligados ou desligados desde a última vez. Com `only`, abre só esse
     /// volante (e fecha os outros).
     pub fn rescan(&mut self, only: Option<&DeviceKey>) -> Vec<Input> {
+        if self.watchers.is_empty() {
+            self.watchers = watch(&self.tx);
+        }
         let found = find(only);
         let mut out = Vec::new();
         let (keep, gone): (Vec<Open>, Vec<Open>) =
@@ -94,18 +105,8 @@ impl HidButtons {
             });
         self.open = keep;
         for o in gone {
-            let key = o.key.clone();
-            self.pressed.retain(|(id, _)| *id != o.id);
-            o.close();
-            let input = if self.open.iter().any(|x| x.key == key) {
-                // Ainda há outra coleção deste volante: os botões que ficam.
-                self.report(&key)
-            } else {
-                Some(Input::Lost(key))
-            };
-            if let Some(i) = input
-                && !out.contains(&i)
-            {
+            let i = self.closed(o);
+            if !out.contains(&i) {
                 out.push(i);
             }
         }
@@ -124,9 +125,16 @@ impl HidButtons {
         out
     }
 
-    /// Espera até `timeout` pelo próximo relatório.
+    /// Espera até `timeout` pelo próximo relatório, ou por um volante aberto que saiu.
     pub fn next(&mut self, timeout: Duration) -> Option<Input> {
-        let (id, botoes) = self.rx.recv_timeout(timeout).ok()?;
+        let (id, botoes) = match self.rx.recv_timeout(timeout).ok()? {
+            Raw::Buttons(id, botoes) => (id, botoes),
+            Raw::Gone(id) => {
+                let i = self.open.iter().position(|o| o.id == id)?;
+                let o = self.open.remove(i);
+                return Some(self.closed(o));
+            }
+        };
         // De uma coleção que já se fechou: não conta.
         let key = self.open.iter().find(|o| o.id == id)?.key.clone();
         match self.pressed.iter_mut().find(|(i, _)| *i == id) {
@@ -134,6 +142,15 @@ impl HidButtons {
             None => self.pressed.push((id, botoes)),
         }
         self.report(&key)
+    }
+
+    /// Fecha uma coleção já tirada de `open`: os botões que ficam nas outras do mesmo
+    /// volante, ou `Lost` se era a última.
+    fn closed(&mut self, o: Open) -> Input {
+        let key = o.key.clone();
+        self.pressed.retain(|(id, _)| *id != o.id);
+        o.close();
+        self.report(&key).unwrap_or(Input::Lost(key))
     }
 
     /// Os botões carregados em todas as coleções abertas deste volante.
@@ -155,6 +172,9 @@ impl HidButtons {
 
     /// Fecha todos os volantes (deixa de os ler) e esquece os relatórios por ler.
     pub fn close(&mut self) {
+        for w in self.watchers.drain(..) {
+            let _ = w.Stop();
+        }
         for o in self.open.drain(..) {
             o.close();
         }
@@ -167,6 +187,40 @@ impl Drop for HidButtons {
     fn drop(&mut self) {
         self.close();
     }
+}
+
+/// Pede ao Windows que avise quando um volante sai. Um volante que sai e volta entre duas
+/// procuras (cabo com mau contacto, base que se reinicia) volta com o mesmo id, mas o que
+/// estava aberto já não manda relatórios: sem este aviso, ficava "ligado" e com o botão mudo
+/// até se reabrir a app. Se o Windows não deixar, ficam só as procuras de tempos a tempos.
+fn watch(tx: &Sender<Raw>) -> Vec<DeviceWatcher> {
+    let start = |usage: u16| -> windows::core::Result<DeviceWatcher> {
+        let selector = HidDevice::GetDeviceSelector(USAGE_PAGE_GENERIC_DESKTOP, usage)?;
+        let w = DeviceInformation::CreateWatcherAqsFilter(&selector)?;
+        // O Windows só avisa do que muda depois da primeira lista a quem ouve os três
+        // eventos; os outros dois não interessam aqui (quem procura é o `rescan`).
+        w.Added(&TypedEventHandler::<DeviceWatcher, DeviceInformation>::new(
+            |_, _| Ok(()),
+        ))?;
+        w.Updated(
+            &TypedEventHandler::<DeviceWatcher, DeviceInformationUpdate>::new(|_, _| Ok(())),
+        )?;
+        let tx = tx.clone();
+        w.Removed(
+            &TypedEventHandler::<DeviceWatcher, DeviceInformationUpdate>::new(move |_, d| {
+                if let Some(d) = d.as_ref() {
+                    let _ = tx.send(Raw::Gone(d.Id()?));
+                }
+                Ok(())
+            }),
+        )?;
+        w.Start()?;
+        Ok(w)
+    };
+    DEVICE_USAGES
+        .iter()
+        .filter_map(|&u| start(u).ok())
+        .collect()
 }
 
 /// Os volantes ligados: (id do aparelho no Windows, nome).
@@ -233,7 +287,7 @@ fn open(id: &HSTRING, name: String, tx: &Sender<Raw>) -> Option<Open> {
             };
             if last.as_ref() != Some(&pressed) {
                 *last = Some(pressed.clone());
-                let _ = tx.send((id2.clone(), pressed));
+                let _ = tx.send(Raw::Buttons(id2.clone(), pressed));
             }
             Ok(())
         });

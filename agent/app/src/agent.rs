@@ -13,7 +13,7 @@ use drivingai_audio::{Speaker, Voice};
 use drivingai_diag::Log;
 use drivingai_engineer::{Decision, DriverPrefs, DrivingMode, PttEvent, speech};
 use drivingai_live::{LiveConfig, LiveHub, LiveServer};
-use drivingai_pipeline::{Game, Pipeline, Source, TalkSource};
+use drivingai_pipeline::{Game, Pipeline, Source};
 use drivingai_telemetry_acc::AccSource;
 use drivingai_telemetry_f1::DEFAULT_UDP_PORT;
 use drivingai_telemetry_iracing::{IracingSource, SourceState};
@@ -1375,24 +1375,16 @@ impl Agent {
     pub fn on_wheel(&self, aviso: Aviso) {
         let mut s = self.lock();
         let now_ms = s.started.elapsed().as_millis() as u64;
-        match aviso {
-            Aviso::Botao(down) => s.pipe.on_wheel_button(down, now_ms),
-            Aviso::Tique => s.pipe.tick_wheel_button(now_ms),
-            Aviso::Estado(e) => {
-                s.volante = e;
-                s.pipe.set_talk_source(match e {
-                    Estado::Ligado => TalkSource::Wheel,
-                    Estado::AEscolher => TalkSource::Choosing,
-                    Estado::SemBotao | Estado::Desligado => TalkSource::UdpAction,
-                });
-                match e {
-                    Estado::Ligado => self.log.info("botão", "volante ligado"),
-                    Estado::Desligado => self.log.warn(
-                        "botão",
-                        "volante escolhido não encontrado; no F1 25 conta a UDP Action",
-                    ),
-                    Estado::SemBotao | Estado::AEscolher => {}
-                }
+        aviso.aplicar(&mut s.pipe, now_ms);
+        if let Aviso::Estado(e) = aviso {
+            s.volante = e;
+            match e {
+                Estado::Ligado => self.log.info("botão", "volante ligado"),
+                Estado::Desligado => self.log.warn(
+                    "botão",
+                    "volante escolhido não encontrado; no F1 25 conta a UDP Action",
+                ),
+                Estado::SemBotao | Estado::AEscolher => {}
             }
         }
         self.after_packet(&mut s, Vec::new(), now_ms);

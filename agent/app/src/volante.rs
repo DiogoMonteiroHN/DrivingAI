@@ -10,6 +10,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use drivingai_pipeline::{Pipeline, TalkSource};
 use drivingai_wheel::{Choice, DeviceKey, HidButtons, Input, Learner, Watcher};
 
 /// Tempo para o piloto carregar no botão depois de "Escolher".
@@ -33,6 +34,22 @@ pub enum Aviso {
     /// falar", quando o jogo não manda pacotes.
     Tique,
     Estado(Estado),
+}
+
+impl Aviso {
+    /// Passa-o ao pipeline. É aqui que o estado do volante decide de onde vem o botão para
+    /// falar: do volante enquanto se lê; sem ele, da UDP Action (F1 25).
+    pub fn aplicar(self, pipe: &mut Pipeline, now_ms: u64) {
+        match self {
+            Self::Botao(down) => pipe.on_wheel_button(down, now_ms),
+            Self::Tique => pipe.tick_wheel_button(now_ms),
+            Self::Estado(e) => pipe.set_talk_source(match e {
+                Estado::Ligado => TalkSource::Wheel,
+                Estado::AEscolher => TalkSource::Choosing,
+                Estado::SemBotao | Estado::Desligado => TalkSource::UdpAction,
+            }),
+        }
+    }
 }
 
 /// Como está o botão do volante: decide de onde vem o botão para falar e o que a janela diz.
@@ -332,9 +349,10 @@ fn correr(rx: &Receiver<Ordem>, hid: &mut impl Leitor, tempos: &Tempos, ao_mudar
             ao_mudar(Aviso::Tique);
         }
         if let Some(i) = hid.next(tempos.espera)
-            && tratar(&i, &mut watcher, &mut escolher, ao_mudar)
+            && (tratar(&i, &mut watcher, &mut escolher, ao_mudar) || matches!(i, Input::Lost(_)))
         {
-            // Escolha feita: volta a abrir só o volante escolhido já.
+            // Já: a escolha está feita (abre-se só o volante escolhido), ou um volante saiu
+            // (se já voltou, abre-se outra vez; se não, avisa-se).
             procurado = None;
         }
     }
@@ -412,7 +430,8 @@ mod tests {
     #[derive(Default)]
     struct Mundo {
         ligados: Vec<(DeviceKey, String)>,
-        relatorios: VecDeque<Report>,
+        /// O que chega a quem está a ler (nada, se o volante não estiver aberto).
+        chega: VecDeque<Input>,
     }
 
     struct Falso {
@@ -443,11 +462,16 @@ mod tests {
         }
         fn next(&mut self, _: Duration) -> Option<Input> {
             thread::sleep(Duration::from_millis(1));
-            let r = self.mundo.lock().unwrap().relatorios.pop_front()?;
-            self.abertos
-                .iter()
-                .any(|(k, _)| *k == r.device)
-                .then_some(Input::Report(r))
+            let i = self.mundo.lock().unwrap().chega.pop_front()?;
+            let k = match &i {
+                Input::Report(r) => &r.device,
+                Input::Lost(k) => k,
+            };
+            let n = self.abertos.iter().position(|(a, _)| a == k)?;
+            if matches!(i, Input::Lost(_)) {
+                self.abertos.remove(n);
+            }
+            Some(i)
         }
         fn close(&mut self) {
             self.abertos.clear();
@@ -470,6 +494,10 @@ mod tests {
     impl Banco {
         /// `escolha`: quanto espera por um botão (curto só onde não chega nenhum).
         fn novo(ligado: bool, escolha: Duration) -> Self {
+            Self::a_procurar(ligado, escolha, Duration::from_millis(20))
+        }
+
+        fn a_procurar(ligado: bool, escolha: Duration, procurar: Duration) -> Self {
             let mundo = Arc::new(Mutex::new(Mundo::default()));
             if ligado {
                 mundo.lock().unwrap().ligados.push(aparelho());
@@ -483,7 +511,7 @@ mod tests {
                 },
                 Tempos {
                     escolha,
-                    procurar: Duration::from_millis(20),
+                    procurar,
                     depressa: Duration::from_millis(10),
                     espera: Duration::from_millis(1),
                 },
@@ -499,11 +527,22 @@ mod tests {
 
         fn carregar(&self, botoes: &[u16]) {
             let (device, name) = aparelho();
-            self.mundo.lock().unwrap().relatorios.push_back(Report {
-                device,
-                name,
-                pressed: botoes.iter().copied().collect(),
-            });
+            let pressed = botoes.iter().copied().collect();
+            self.mundo
+                .lock()
+                .unwrap()
+                .chega
+                .push_back(Input::Report(Report {
+                    device,
+                    name,
+                    pressed,
+                }));
+        }
+
+        /// O Windows avisa que o volante saiu (já pode ter voltado: ver `ligados`).
+        fn saiu(&self) {
+            let i = Input::Lost(aparelho().0);
+            self.mundo.lock().unwrap().chega.push_back(i);
         }
 
         /// Espera que o último aviso seja este; devolve (e esquece) tudo o que se disse.
@@ -555,6 +594,73 @@ mod tests {
             b.ate(E(Estado::SemBotao)),
             [Botao(false), E(Estado::SemBotao)]
         );
+    }
+
+    /// Um mau contacto no cabo: o volante sai e volta entre duas procuras. O que estava
+    /// aberto já não manda nada; abre-se outra vez logo, sem esperar pela próxima procura.
+    #[test]
+    fn a_wheel_that_drops_and_returns_between_scans_works_again() {
+        use Aviso::{Botao, Estado as E};
+        let b = Banco::a_procurar(true, ESPERA_ESCOLHA, Duration::from_secs(3_600));
+        b.v.usar(Some(&botao(5))).unwrap();
+        b.ate(E(Estado::Ligado));
+        b.carregar(&[5]);
+        b.ate(Botao(true));
+        b.saiu();
+        assert_eq!(b.ate(Botao(false)), [Botao(false)]);
+        // Espera-se que volte a ser aberto: o primeiro relatório que chega já conta.
+        let t = Instant::now();
+        while b.ditos.lock().unwrap().is_empty() {
+            assert!(t.elapsed() < Duration::from_secs(10), "o botão ficou mudo");
+            b.carregar(&[5]);
+            thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(b.ate(Botao(true)), [Botao(true)]);
+        // Saiu e não voltou: avisa já.
+        b.mundo.lock().unwrap().ligados.clear();
+        b.saiu();
+        assert_eq!(
+            b.ate(E(Estado::Desligado)),
+            [Botao(false), E(Estado::Desligado)]
+        );
+    }
+
+    /// Do volante ao engenheiro, no F1 25: com o volante a ser lido conta só ele; sem ele
+    /// (nenhum escolhido, ou desligado) conta a UDP Action; a escolher, nenhum.
+    #[test]
+    fn the_wheel_state_decides_which_button_talks_in_f1() {
+        let mut p = Pipeline::new(
+            drivingai_live::LiveHub::new(),
+            drivingai_engineer::DriverPrefs::default(),
+            25,
+        );
+        assert_eq!(p.source().game, drivingai_pipeline::Game::F1_25);
+        // Evento BUTN do jogo, com a UDP Action 1 carregada ou largada.
+        let udp = |carregada: bool| {
+            let mut b = vec![0_u8; 45];
+            b[..2].copy_from_slice(&2026_u16.to_le_bytes());
+            b[2..7].copy_from_slice(&[25, 1, 20, 1, 3]);
+            b[28] = 255;
+            b[29..33].copy_from_slice(b"BUTN");
+            let acao = if carregada { 0x0010_0000_u32 } else { 0 };
+            b[33..37].copy_from_slice(&acao.to_le_bytes());
+            b
+        };
+        for (estado, fala_volante, fala_udp) in [
+            (Estado::SemBotao, false, true),
+            (Estado::Ligado, true, false),
+            (Estado::Desligado, false, true),
+            (Estado::AEscolher, false, false),
+        ] {
+            Aviso::Estado(estado).aplicar(&mut p, 0);
+            Aviso::Botao(true).aplicar(&mut p, 0);
+            assert_eq!(p.talk_pressed(), fala_volante, "volante, {estado:?}");
+            Aviso::Botao(false).aplicar(&mut p, 0);
+            p.on_datagram(&udp(true), 0);
+            assert_eq!(p.talk_pressed(), fala_udp, "UDP Action, {estado:?}");
+            p.on_datagram(&udp(false), 0);
+            assert!(!p.talk_pressed(), "{estado:?}");
+        }
     }
 
     #[test]
