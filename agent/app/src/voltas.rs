@@ -107,6 +107,12 @@ pub enum Entrega {
         geracao: u32,
         resumo: ResumoLicenca,
     },
+    /// Medidas por curva de voltas da sessão que já seguiram (só agora houve com que as medir).
+    /// Uma só entrega para todas: a fila em memória é curta.
+    Curvas {
+        geracao: u32,
+        voltas: drivingai_pipeline::MedidasTardias,
+    },
     /// O que cada especialista da equipa virtual fez na sessão (3.5).
     Equipa {
         geracao: u32,
@@ -191,6 +197,23 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
         let _feita = Feita;
         let v = match e {
             Entrega::Volta(v) => v,
+            Entrega::Curvas {
+                geracao,
+                voltas: medidas,
+            } => {
+                if let Some((g, p_id, p)) = &atual
+                    && *g == geracao
+                    && conta.piloto().as_deref() == Some(p_id.as_str())
+                {
+                    for (n, curvas) in &medidas {
+                        if let Err(e) = voltas::guardar_curvas(p, u16::from(*n), &metricas(curvas))
+                        {
+                            log.warn("voltas", format!("medidas da volta {n} não guardadas: {e}"));
+                        }
+                    }
+                }
+                continue;
+            }
             Entrega::Equipa { geracao, linhas } => {
                 if let Some((g, p_id, p)) = &atual
                     && *g == geracao
@@ -264,17 +287,7 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
             s2_ms: v.setores_ms.map(|s| s[1]),
             s3_ms: v.setores_ms.map(|s| s[2]),
             valida: v.lap.valid,
-            curvas: v
-                .corners
-                .iter()
-                .map(|c| voltas::MetricaCurva {
-                    curva: c.corner,
-                    travagem_m: c.brake_m,
-                    vmin_kmh: c.min_speed_kmh,
-                    aceleracao_m: c.throttle_m,
-                    delta_ms: c.delta_ms,
-                })
-                .collect(),
+            curvas: metricas(&v.corners),
             mapa: v.map.as_ref().map(|m| voltas::Mapa {
                 pontos: m.points.clone(),
                 curvas: m.corners.clone(),
@@ -283,6 +296,7 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
             combustivel_kg: v.consumo.combustivel_kg,
             desgaste_pct: v.consumo.desgaste_pct,
             composto: v.consumo.composto,
+            anulada_m: v.lap.invalidated_m,
         };
         if let Err(e) = voltas::guardar_volta(&pasta, &meta, &ficheiro) {
             log.warn(
@@ -296,6 +310,20 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
             log.warn("voltas", format!("resumo da sessão não guardado: {e}"));
         }
     }
+}
+
+/// As medidas por curva do motor, com os nomes das colunas da cloud.
+fn metricas(curvas: &[drivingai_engineer::CornerMetric]) -> Vec<voltas::MetricaCurva> {
+    curvas
+        .iter()
+        .map(|c| voltas::MetricaCurva {
+            curva: c.corner,
+            travagem_m: c.brake_m,
+            vmin_kmh: c.min_speed_kmh,
+            aceleracao_m: c.throttle_m,
+            delta_ms: c.delta_ms,
+        })
+        .collect()
 }
 
 /// O setup do jogo para a cloud: nomes curtos e números (a mesma regra da base de dados).
@@ -365,16 +393,23 @@ fn enviar(cfg: &Config, conta: &Conta, log: &drivingai_diag::Log) {
             continue;
         };
         let r = voltas::enviar_fila(&fila, cfg, &https, &token, POR_VEZ);
-        if r.enviadas + r.recusadas + r.curvas_falhadas + r.resumos + r.resumos_recusados > 0
+        if r.enviadas
+            + r.recusadas
+            + r.curvas_tarde
+            + r.curvas_falhadas
+            + r.resumos
+            + r.resumos_recusados
+            > 0
             || r.adiado.is_some()
         {
             log.info(
                 "voltas",
                 format!(
-                    "voltas: {} enviadas, {} recusadas, {} sem as medidas por curva; \
-                     resumos da licença: {} aceites, {} recusados{}",
+                    "voltas: {} enviadas, {} recusadas, {} com as medidas por curva enviadas \
+                     depois, {} sem elas; resumos da licença: {} aceites, {} recusados{}",
                     r.enviadas,
                     r.recusadas,
+                    r.curvas_tarde,
                     r.curvas_falhadas,
                     r.resumos,
                     r.resumos_recusados,

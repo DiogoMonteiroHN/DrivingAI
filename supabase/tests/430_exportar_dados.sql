@@ -47,6 +47,8 @@ insert into public.laps (session_id, user_id, numero, tempo_ms, valida) values
   ('00000000-0000-0000-0000-0000000043a1', '00000000-0000-0000-0000-0000000043a0', 1, 90000, true),
   ('00000000-0000-0000-0000-0000000043a1', '00000000-0000-0000-0000-0000000043a0', 2, 90500, true),
   ('00000000-0000-0000-0000-0000000043b1', '00000000-0000-0000-0000-0000000043b0', 1, 91000, true);
+update public.laps set valida = false, anulada_m = 2310.5
+where session_id = '00000000-0000-0000-0000-0000000043a1' and numero = 2;
 insert into public.radio_messages (session_id, user_id, origem, texto) values
   ('00000000-0000-0000-0000-0000000043a1', '00000000-0000-0000-0000-0000000043a0', 'piloto', 'rádio da Ana'),
   ('00000000-0000-0000-0000-0000000043b1', '00000000-0000-0000-0000-0000000043b0', 'piloto', 'rádio do Bruno');
@@ -94,6 +96,8 @@ begin
   assert r -> 'addresses' ->> 'rua' = 'Rua Ana';
   assert not (r ? 'laps') and not (r ? 'radio_messages'), 'voltas e conversas vão nas suas partes';
   assert jsonb_array_length(r -> 'sessions') = 1;
+  assert exists (select 1 from jsonb_array_elements(v -> 'laps') l where (l ->> 'anulada_m')::numeric = 2310.5),
+    'onde a volta foi anulada vai na exportação';
   assert jsonb_array_length(v -> 'laps') = 2 and jsonb_array_length(v -> 'sessions') = 1, 'só as voltas dela: ' || (v -> 'laps')::text;
   assert jsonb_array_length(c -> 'radio_messages') = 1;
   assert f -> 'laps' = '["laps/00000000-0000-0000-0000-0000000043a0/00000000-0000-0000-0000-0000000043a1/1.zst"]'::jsonb, f::text;

@@ -926,6 +926,186 @@ fn closed_laps_come_out_once_with_the_session_context() {
     assert!(medidas.is_subset(&no_mapa), "{medidas:?} vs {no_mapa:?}");
 }
 
+/// O jogo dá a volta por anulada neste pacote das voltas.
+fn anulada(mut b: Vec<u8>) -> Vec<u8> {
+    let i = header(2).len() + 37;
+    b[i] = 1;
+    b
+}
+
+/// Conduz voltas seguidas a partir da `primeira`: cada uma com as curvas e, se for o caso, o
+/// sítio (m) onde o jogo a anula. Devolve a hora do último pacote e o tempo da última volta.
+fn conduz(
+    p: &mut Pipeline,
+    primeira: u8,
+    laps: &[(Corners, Option<f32>)],
+    mut now: u64,
+    mut last: u32,
+) -> (u64, u32) {
+    for (i, (c, onde)) in laps.iter().enumerate() {
+        let (packets, t) = lap(primeira + i as u8, c, last, now);
+        for (ts, b) in packets {
+            let falta = onde.is_some_and(|m| dist_of(&b).is_some_and(|d| d >= m));
+            p.on_datagram(&if falta { anulada(b) } else { b }, ts);
+            now = ts;
+        }
+        last = t + i as u32;
+    }
+    let seguinte = primeira + laps.len() as u8;
+    p.on_datagram(&lap_data(seguinte, 0.0, 0, last), now + 20);
+    (now + 20, last)
+}
+
+fn numeros(c: &[drivingai_engineer::CornerMetric]) -> Vec<u8> {
+    c.iter().map(|m| m.corner).collect()
+}
+
+#[test]
+fn every_lap_of_the_session_gets_its_corners_measured() {
+    // Como no teste real: duas voltas anuladas, a 3 é a primeira que conta e a 4 é anulada.
+    let mut lenta = TRACK;
+    lenta[0].1 = 75.0;
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    let falta = Some(1700.0);
+    conduz(
+        &mut p,
+        1,
+        &[
+            (lenta, falta),
+            (TRACK, falta),
+            (TRACK, None),
+            (TRACK, falta),
+        ],
+        0,
+        0,
+    );
+    let mut voltas = p.take_closed_laps();
+    // A volta 3 já saiu (a 4 fechou): as anteriores medem-se com ela.
+    let tarde = p.take_late_corners();
+    p.flush_closed_laps();
+    voltas.extend(p.take_closed_laps());
+    assert_eq!(
+        voltas.iter().map(|v| v.lap.number).collect::<Vec<_>>(),
+        vec![1, 2, 3, 4]
+    );
+    // Onde foram anuladas (com a folga de um pacote).
+    let onde = |i: usize| voltas[i].lap.invalidated_m;
+    assert!(onde(0).is_some_and(|m| (1700.0..1702.0).contains(&m)));
+    assert_eq!(onde(2), None);
+    // A própria referência: medida, sem uma diferença de zeros inventada.
+    assert_eq!(numeros(&voltas[2].corners), vec![1, 2, 3]);
+    assert!(voltas[2].corners.iter().all(|m| m.delta_ms.is_none()));
+    assert!(voltas[3].corners.iter().all(|m| m.delta_ms.is_some()));
+    // As duas primeiras saíram sem medidas; chegam depois, com a mesma numeração.
+    assert!(voltas[0].corners.is_empty() && voltas[1].corners.is_empty());
+    assert_eq!(tarde.len(), 1);
+    let (geracao, medidas) = &tarde[0];
+    assert_eq!(*geracao, voltas[2].generation);
+    assert_eq!(medidas.iter().map(|m| m.0).collect::<Vec<_>>(), vec![1, 2]);
+    assert!(medidas.iter().all(|m| numeros(&m.1) == vec![1, 2, 3]));
+    let c1 = &medidas[0].1[0];
+    assert!(c1.delta_ms.is_some_and(|d| d > 50), "{c1:?}");
+    assert!((c1.min_speed_kmh - 75.0).abs() < 3.0, "{c1:?}");
+    assert!(p.take_late_corners().is_empty(), "saem uma só vez");
+}
+
+#[test]
+fn a_session_without_a_valid_lap_is_measured_only_when_it_ends() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    let mut lenta = TRACK;
+    lenta[1].1 = 120.0;
+    conduz(&mut p, 1, &[(TRACK, Some(700.0)), (lenta, Some(0.0))], 0, 0);
+    // Uma pausa (o jogo calado) não decide nada: ainda pode vir uma volta que conte.
+    p.flush_closed_laps();
+    assert_eq!(p.take_closed_laps().len(), 2);
+    assert!(p.take_late_corners().is_empty());
+    let resumo = p.session_summary(true);
+    p.finish_corner_metrics();
+    let tarde = p.take_late_corners();
+    assert_eq!(tarde.len(), 1);
+    let medidas = &tarde[0].1;
+    assert_eq!(medidas.iter().map(|m| m.0).collect::<Vec<_>>(), vec![1, 2]);
+    for (_, c) in medidas {
+        assert_eq!(numeros(c), vec![1, 2, 3]);
+        assert!(c.iter().all(|m| m.delta_ms.is_none()));
+    }
+    // A volta anulada só disse onde são as curvas: não há referência nem melhor volta.
+    assert!(p.coach.reference().is_none());
+    assert_eq!(p.snapshot().target_ms, None);
+    assert_eq!(resumo.len(), 1, "{resumo:?}");
+    p.finish_corner_metrics();
+    assert!(p.take_late_corners().is_empty());
+}
+
+#[test]
+fn a_new_session_measures_what_the_old_one_left_behind() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    let (now, _) = conduz(
+        &mut p,
+        1,
+        &[(TRACK, Some(700.0)), (TRACK, Some(700.0))],
+        0,
+        0,
+    );
+    p.on_datagram(&with_uid(session(0, 30), 77), now + 100);
+    let voltas = p.take_closed_laps();
+    assert_eq!(voltas.len(), 2);
+    let tarde = p.take_late_corners();
+    assert_eq!(tarde.len(), 1);
+    assert_eq!(tarde[0].0, voltas[0].generation, "da sessão que acabou");
+    assert_eq!(tarde[0].1.len(), 2);
+    // A sessão nova não herda a numeração nem voltas por medir.
+    assert!(p.session_corners.is_empty());
+    p.finish_corner_metrics();
+    assert!(p.take_late_corners().is_empty());
+}
+
+#[test]
+fn laps_in_the_rain_wait_for_a_reference_in_the_rain() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    let (now, last) = conduz(&mut p, 1, &[(TRACK, None), (TRACK, None)], 0, 0);
+    p.on_datagram(&session(4, 22), now + 10);
+    assert_eq!(p.condition(), Condition::HeavyRain);
+    let mut molhada = TRACK;
+    molhada[0].1 = 70.0;
+    conduz(
+        &mut p,
+        3,
+        &[(molhada, Some(700.0)), (TRACK, Some(700.0))],
+        now + 20,
+        last,
+    );
+    p.flush_closed_laps();
+    // Há uma referência, mas com a pista seca: não serve para comparar.
+    assert!(p.take_late_corners().is_empty());
+    p.finish_corner_metrics();
+    let tarde = p.take_late_corners();
+    let medidas = &tarde[0].1;
+    assert_eq!(medidas.iter().map(|m| m.0).collect::<Vec<_>>(), vec![3, 4]);
+    assert!(
+        medidas
+            .iter()
+            .all(|m| numeros(&m.1) == vec![1, 2, 3] && m.1.iter().all(|c| c.delta_ms.is_none()))
+    );
+}
+
+#[test]
+fn a_lap_erased_by_a_flashback_is_never_measured() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    let (now, _) = conduz(&mut p, 1, &[(TRACK, Some(700.0))], 0, 0);
+    // Volta atrás da meta e o piloto sai antes de a fechar outra vez.
+    p.on_datagram(&lap_data(1, 3900.0, 60_000, 0), now + 50);
+    p.flush_closed_laps();
+    p.finish_corner_metrics();
+    assert!(p.take_closed_laps().is_empty());
+    assert!(p.take_late_corners().is_empty());
+}
+
 /// Põe o setor e os tempos dos setores 1 e 2 num pacote das voltas, como o jogo os manda.
 fn com_setores(mut b: Vec<u8>, s1: u32, s2: u32) -> Vec<u8> {
     let Some(d) = dist_of(&b) else { return b };

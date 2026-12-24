@@ -239,13 +239,18 @@ fn mode_help(m: DrivingMode) -> &'static str {
 
 impl Agent {
     /// A volta fechada que está à espera segue já para a fila (jogo parado, app a fechar).
-    /// Nunca espera: se a fila estiver cheia, perde-se.
-    pub fn flush_laps(&self) {
-        let (fechadas, resumos, equipas) = {
+    /// Nunca espera: se a fila estiver cheia, perde-se. `fim`: a app vai mesmo fechar, e as
+    /// voltas ainda sem medidas por curva medem-se já (numa pausa, não).
+    pub fn flush_laps(&self, fim: bool) {
+        let (fechadas, curvas, resumos, equipas) = {
             let mut s = self.lock();
             s.pipe.flush_closed_laps();
+            if fim {
+                s.pipe.finish_corner_metrics();
+            }
             (
                 s.pipe.take_closed_laps(),
+                s.pipe.take_late_corners(),
                 s.pipe.take_licence_summaries(),
                 s.pipe.take_team_summaries(),
             )
@@ -256,7 +261,7 @@ impl Agent {
             .unwrap_or_else(PoisonError::into_inner)
             .as_ref()
         {
-            for e in entregas(fechadas, resumos, equipas) {
+            for e in entregas(fechadas, curvas, resumos, equipas) {
                 crate::voltas::entregar(tx, e);
             }
         }
@@ -656,7 +661,7 @@ impl Agent {
                             s.last_radio = texto;
                         }
                         drop(s);
-                        self.flush_laps();
+                        self.flush_laps(false);
                         continue;
                     }
                 }
@@ -748,14 +753,15 @@ impl Agent {
             }
         }
         let equipas = s.pipe.take_team_summaries();
-        if !(fechadas.is_empty() && resumos.is_empty() && equipas.is_empty())
+        let curvas = s.pipe.take_late_corners();
+        if !(fechadas.is_empty() && curvas.is_empty() && resumos.is_empty() && equipas.is_empty())
             && let Some(tx) = self
                 .voltas
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .as_ref()
         {
-            for e in entregas(fechadas, resumos, equipas) {
+            for e in entregas(fechadas, curvas, resumos, equipas) {
                 if !crate::voltas::entregar(tx, e) {
                     self.log
                         .warn("voltas", "a fila de voltas parou: as voltas não se guardam");
@@ -1463,10 +1469,11 @@ fn load_library(dir: Option<PathBuf>, lang: &str, log: &Log) -> (Option<Library>
     }
 }
 
-/// Voltas primeiro, depois os resumos finais da licença e os da equipa virtual (a ordem em
-/// que a fila as guarda).
+/// Voltas primeiro, depois as medidas que chegaram tarde, os resumos finais da licença e os da
+/// equipa virtual (a ordem em que a fila as guarda).
 fn entregas(
     fechadas: Vec<drivingai_pipeline::ClosedLap>,
+    curvas: Vec<(u32, drivingai_pipeline::MedidasTardias)>,
     resumos: Vec<(u32, drivingai_pipeline::ResumoLicenca)>,
     equipas: Vec<(u32, Vec<drivingai_engineer::TeamSummary>)>,
 ) -> impl Iterator<Item = crate::voltas::Entrega> {
@@ -1474,6 +1481,11 @@ fn entregas(
     fechadas
         .into_iter()
         .map(|v| Entrega::Volta(Box::new(v)))
+        .chain(
+            curvas
+                .into_iter()
+                .map(|(geracao, voltas)| Entrega::Curvas { geracao, voltas }),
+        )
         .chain(
             resumos
                 .into_iter()

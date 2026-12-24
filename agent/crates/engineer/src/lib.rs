@@ -30,7 +30,7 @@ pub mod weekly;
 pub use arbiter::{Arbiter, Decision, DrivingState, Message, Priority, in_corner};
 pub use corners::{
     Corner, CornerAdvice, CornerMetric, Finding, board_phrase, compare, corner_brief,
-    detect_corners, lap_metrics, renumber_like,
+    detect_corners, lap_measures, lap_metrics, renumber_like,
 };
 pub use duel::{duel_call, mate_gains};
 pub use fatigue::{fatigue_call, in_rhythm, off_track_call};

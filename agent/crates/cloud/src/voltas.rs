@@ -2,7 +2,8 @@
 //! app guardou numa fila local seguem para o Supabase, com a sessão do piloto.
 //!
 //! Fila no PC: `<pasta>/<id local>/sessao.json` (a sessão e, depois de criada, o id dela na
-//! cloud) e, por volta, `volta-<n>.zst` (o ficheiro do `lapfile`) + `volta-<n>.json` (tempos).
+//! cloud) e, por volta, `volta-<n>.zst` (o ficheiro do `lapfile`) + `volta-<n>.json` (tempos);
+//! `curvas-<n>.json` são medidas por curva feitas só depois de a volta sair.
 //! Escreve-se sempre num `.tmp` e troca-se: uma queda a meio nunca deixa um ficheiro a meio.
 //!
 //! Envio (pode repetir-se sem duplicar nada): cria a sessão (guarda o id), envia cada volta
@@ -55,6 +56,14 @@ pub struct MetaVolta {
     pub desgaste_pct: Option<f32>,
     /// Composto visual dos pneus nessa volta; só vai com combustível ou desgaste.
     pub composto: Option<u8>,
+    /// Onde o jogo anulou a volta (m desde a meta; 0 = já começou anulada), se se sabe; ver
+    /// [`anulada_ok`]. Só vai numa volta anulada.
+    pub anulada_m: Option<f32>,
+}
+
+/// As mesmas regras da tabela (`laps.anulada_m`): metros, entre 0 e 30 km.
+pub fn anulada_ok(m: f32) -> bool {
+    m.is_finite() && (0.0..=30_000.0).contains(&m)
 }
 
 /// As mesmas regras da tabela (`lap_consumo`): número entre 0 e 10 kg.
@@ -105,6 +114,7 @@ const EXTRAS_DA_VOLTA: &[&str] = &[
     "combustivel_kg",
     "desgaste_pct",
     "composto",
+    "anulada_m",
 ];
 
 /// A coluna extra que o PostgREST diz que não existe ("Could not find the 'x' column…").
@@ -327,6 +337,10 @@ impl MetaVolta {
         {
             v["composto"] = json!(c);
         }
+        if let Some(m) = self.anulada_m.filter(|&m| !self.valida && anulada_ok(m)) {
+            // Ao décimo de metro (chega: há um pacote a cada metro ou mais).
+            v["anulada_m"] = json!((f64::from(m) * 10.0).round() / 10.0);
+        }
         v
     }
 
@@ -372,17 +386,14 @@ impl MetaVolta {
                 .get("composto")
                 .and_then(Value::as_u64)
                 .and_then(|c| u8::try_from(c).ok()),
+            // Um sítio estranho sai; a volta fica (é um extra).
+            anulada_m: v
+                .get("anulada_m")
+                .and_then(Value::as_f64)
+                .map(|x| x as f32)
+                .filter(|&m| anulada_ok(m)),
             // Medidas estranhas saem; a volta fica (as medidas são um extra).
-            curvas: v
-                .get("curvas")
-                .and_then(Value::as_array)
-                .map(|a| {
-                    a.iter()
-                        .filter_map(MetricaCurva::de_json)
-                        .take(60)
-                        .collect()
-                })
-                .unwrap_or_default(),
+            curvas: v.get("curvas").map(curvas_de_json).unwrap_or_default(),
         };
         // Microsetores estranhos saem; a volta fica (são um extra).
         let micro = v
@@ -400,6 +411,18 @@ impl MetaVolta {
         };
         m.valida().then_some(m)
     }
+}
+
+/// As medidas por curva de uma lista em JSON, sem as estranhas.
+fn curvas_de_json(v: &Value) -> Vec<MetricaCurva> {
+    v.as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(MetricaCurva::de_json)
+                .take(60)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Escreve num `.tmp` e troca (nunca fica um ficheiro a meio).
@@ -671,6 +694,7 @@ pub fn guardar_volta(pasta_sessao: &Path, m: &MetaVolta, ficheiro: &[u8]) -> io:
         setup: m.setup.clone().filter(setup_ok),
         combustivel_kg: m.combustivel_kg.filter(|&k| combustivel_ok(k)),
         desgaste_pct: m.desgaste_pct.filter(|&w| desgaste_ok(w)),
+        anulada_m: m.anulada_m.filter(|&a| anulada_ok(a)),
         ..m.clone()
     };
     if !pasta_sessao.join("sessao.json").is_file() {
@@ -692,6 +716,34 @@ pub fn guardar_volta(pasta_sessao: &Path, m: &MetaVolta, ficheiro: &[u8]) -> io:
     escrever(
         &pasta_sessao.join(format!("volta-{}.json", m.numero)),
         m.json_fila().to_string().as_bytes(),
+    )
+}
+
+/// Põe na fila as medidas por curva de uma volta que já lá passou (feitas depois de ela sair:
+/// ainda não havia com que as medir). Vão num ficheiro à parte (`curvas-<n>.json`): a volta
+/// pode já estar na cloud, ou a ser enviada agora.
+pub fn guardar_curvas(pasta_sessao: &Path, numero: u16, curvas: &[MetricaCurva]) -> io::Result<()> {
+    let linhas: Vec<Value> = curvas
+        .iter()
+        .filter(|c| c.valida())
+        .take(60)
+        .map(MetricaCurva::json)
+        .collect();
+    if numero > 500 || linhas.is_empty() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "medidas inválidas",
+        ));
+    }
+    if !pasta_sessao.join("sessao.json").is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            "sessão já não está na fila",
+        ));
+    }
+    escrever(
+        &pasta_sessao.join(format!("curvas-{numero}.json")),
+        Value::Array(linhas).to_string().as_bytes(),
     )
 }
 
@@ -761,6 +813,8 @@ pub struct ResumoVoltas {
     pub adiado: Option<String>,
     /// Voltas enviadas cujas medidas por curva não chegaram (são um extra: não travam nada).
     pub curvas_falhadas: usize,
+    /// Voltas cujas medidas por curva seguiram depois delas ([`guardar_curvas`]).
+    pub curvas_tarde: usize,
     /// Resumos de sessão (licença) aceites pelo servidor.
     pub resumos: usize,
     /// Resumos recusados de vez (sessão antiga, não bate com as voltas…): deitados fora.
@@ -854,17 +908,22 @@ fn sessoes(fila: &Path) -> Vec<PathBuf> {
 
 /// Voltas prontas de uma sessão (as que têm o `.json`), por número.
 fn voltas(pasta: &Path) -> Vec<u16> {
+    numerados(pasta, "volta-")
+}
+
+/// Voltas com medidas por curva que chegaram depois delas (ver [`guardar_curvas`]).
+fn voltas_com_curvas(pasta: &Path) -> Vec<u16> {
+    numerados(pasta, "curvas-")
+}
+
+/// Os `<prefixo><número>.json` de uma pasta, por número.
+fn numerados(pasta: &Path, prefixo: &str) -> Vec<u16> {
     let Ok(rd) = fs::read_dir(pasta) else {
         return Vec::new();
     };
     let mut v: Vec<u16> = rd
         .filter_map(|e| e.ok()?.file_name().into_string().ok())
-        .filter_map(|n| {
-            n.strip_prefix("volta-")?
-                .strip_suffix(".json")?
-                .parse()
-                .ok()
-        })
+        .filter_map(|n| n.strip_prefix(prefixo)?.strip_suffix(".json")?.parse().ok())
         .collect();
     v.sort_unstable();
     v
@@ -873,6 +932,66 @@ fn voltas(pasta: &Path) -> Vec<u16> {
 fn apagar_volta(pasta: &Path, n: u16) {
     let _ = fs::remove_file(pasta.join(format!("volta-{n}.json")));
     let _ = fs::remove_file(pasta.join(format!("volta-{n}.zst")));
+}
+
+/// Envia as medidas por curva de uma volta que já está na cloud (`volta`: id da sessão na
+/// cloud e número). Sem o id da volta (`id`: a volta já lá estava), pergunta-o; a resposta
+/// passa pela mesma classificação: só "não existe" é definitivo. Repetir não duplica nada.
+fn enviar_curvas(
+    cfg: &Config,
+    t: &dyn Transport,
+    access_token: &str,
+    volta: (&str, u16),
+    id: Option<String>,
+    curvas: &[MetricaCurva],
+) -> Passo {
+    let pedir = |url: &str, cabecalhos: &[(&str, &str)], corpo: Value, duplicado_ok: bool| {
+        classificar(
+            t.enviar(&Pedido {
+                metodo: "POST",
+                url: &format!("{}/rest/v1/{url}", cfg.url()),
+                bearer: Some(access_token),
+                apikey: cfg.anon_key(),
+                tipo: "application/json",
+                cabecalhos,
+                corpo: corpo.to_string().as_bytes(),
+            }),
+            duplicado_ok,
+        )
+    };
+    let id = match id {
+        Some(id) => id,
+        None => {
+            let pergunta = json!({ "p_session": volta.0, "p_numero": volta.1 });
+            match pedir("rpc/id_da_volta", &[], pergunta, false) {
+                (Passo::Feito, corpo) => {
+                    let id = serde_json::from_str::<Value>(&corpo)
+                        .ok()
+                        .and_then(|v| v.as_str().filter(|s| uuid_ok(s)).map(str::to_string));
+                    let Some(id) = id else {
+                        return Passo::Recusado;
+                    };
+                    id
+                }
+                (outro, _) => return outro,
+            }
+        }
+    };
+    let linhas: Vec<Value> = curvas
+        .iter()
+        .map(|c| {
+            let mut v = c.json();
+            v["lap_id"] = Value::String(id.clone());
+            v
+        })
+        .collect();
+    pedir(
+        "corner_metrics?on_conflict=lap_id,curva",
+        &[("Prefer", "resolution=ignore-duplicates,return=minimal")],
+        Value::Array(linhas),
+        true,
+    )
+    .0
 }
 
 /// Envia até `max` voltas da fila com a sessão do piloto (`access_token`).
@@ -1050,78 +1169,23 @@ pub fn enviar_fila(
                             .ok()
                             .and_then(|v| v.get(0)?.get("id")?.as_str().map(str::to_string))
                             .filter(|s| uuid_ok(s));
-                        // Sem id na resposta (a volta já estava na cloud): pergunta-o. A
-                        // resposta passa pela mesma classificação: passageiro ou sessão
-                        // expirada deixam a volta na fila; só "não existe" é definitivo.
-                        let id: Result<String, Passo> = match direto {
-                            Some(id) => Ok(id),
-                            None => {
-                                let pergunta = json!({ "p_session": sessao_id, "p_numero": n });
-                                match classificar(
-                                    t.enviar(&Pedido {
-                                        metodo: "POST",
-                                        url: &format!("{}/rest/v1/rpc/id_da_volta", cfg.url()),
-                                        bearer: Some(access_token),
-                                        apikey: cfg.anon_key(),
-                                        tipo: "application/json",
-                                        cabecalhos: &[],
-                                        corpo: pergunta.to_string().as_bytes(),
-                                    }),
-                                    false,
-                                ) {
-                                    (Passo::Feito, corpo) => serde_json::from_str::<Value>(&corpo)
-                                        .ok()
-                                        .and_then(|v| {
-                                            v.as_str().filter(|s| uuid_ok(s)).map(str::to_string)
-                                        })
-                                        .ok_or(Passo::Recusado),
-                                    (outro, _) => Err(outro),
-                                }
-                            }
-                        };
-                        let resultado = match id {
-                            Err(p) => p,
-                            Ok(id) => {
-                                let linhas: Vec<Value> = meta
-                                    .curvas
-                                    .iter()
-                                    .map(|c| {
-                                        let mut v = c.json();
-                                        v["lap_id"] = Value::String(id.clone());
-                                        v
-                                    })
-                                    .collect();
-                                classificar(
-                                    t.enviar(&Pedido {
-                                        metodo: "POST",
-                                        url: &format!(
-                                            "{}?on_conflict=lap_id,curva",
-                                            rest("corner_metrics")
-                                        ),
-                                        bearer: Some(access_token),
-                                        apikey: cfg.anon_key(),
-                                        tipo: "application/json",
-                                        cabecalhos: &[(
-                                            "Prefer",
-                                            "resolution=ignore-duplicates,return=minimal",
-                                        )],
-                                        corpo: Value::Array(linhas).to_string().as_bytes(),
-                                    }),
-                                    true,
-                                )
-                                .0
-                            }
-                        };
-                        match resultado {
+                        match enviar_curvas(
+                            cfg,
+                            t,
+                            access_token,
+                            (&sessao_id, n),
+                            direto,
+                            &meta.curvas,
+                        ) {
                             Passo::Feito => {}
                             Passo::Recusado => r.curvas_falhadas += 1,
                             // Sessão expirada ou passageiro: a volta fica na fila.
-                            outro => {
-                                match outro {
-                                    Passo::Expirada => r.sessao_expirada = true,
-                                    Passo::Parar(m) => r.adiado = Some(m),
-                                    _ => {}
-                                }
+                            Passo::Expirada => {
+                                r.sessao_expirada = true;
+                                return r;
+                            }
+                            Passo::Parar(m) => {
+                                r.adiado = Some(m);
                                 return r;
                             }
                         }
@@ -1149,9 +1213,45 @@ pub fn enviar_fila(
                 }
             }
         }
-        // 3. Sessão acabada, criada e sem voltas por enviar: o resumo para a licença (se
+        // Antes de olhar para o que falta: o que é da sessão escreve-se antes de a fechar.
+        let fechada = pasta.join("fechada").is_file();
+        // 2b. Medidas por curva que só se fizeram depois de a volta sair (as voltas antes da
+        //     primeira referência). São um extra: uma recusa definitiva não trava nada.
+        for n in voltas_com_curvas(&pasta) {
+            if pasta.join(format!("volta-{n}.json")).is_file() {
+                continue;
+            }
+            if r.enviadas + r.recusadas + r.curvas_tarde >= max {
+                return r;
+            }
+            let ficheiro = pasta.join(format!("curvas-{n}.json"));
+            let curvas = fs::read(&ficheiro)
+                .ok()
+                .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+                .map(|v| curvas_de_json(&v))
+                .unwrap_or_default();
+            let passo = if curvas.is_empty() {
+                Passo::Recusado
+            } else {
+                enviar_curvas(cfg, t, access_token, (&sessao_id, n), None, &curvas)
+            };
+            match passo {
+                Passo::Feito => r.curvas_tarde += 1,
+                Passo::Recusado => r.curvas_falhadas += 1,
+                Passo::Expirada => {
+                    r.sessao_expirada = true;
+                    return r;
+                }
+                Passo::Parar(m) => {
+                    r.adiado = Some(m);
+                    return r;
+                }
+            }
+            let _ = fs::remove_file(&ficheiro);
+        }
+        // 3. Sessão acabada, criada e sem nada por enviar: o resumo para a licença (se
         //    houver) e depois sai da fila.
-        if voltas(&pasta).is_empty() && pasta.join("fechada").is_file() {
+        if fechada && voltas(&pasta).is_empty() && voltas_com_curvas(&pasta).is_empty() {
             let resumo = pasta.join("resumo.json");
             if resumo.exists() {
                 let corpo = fs::read(&resumo)
@@ -1377,6 +1477,7 @@ mod tests {
             combustivel_kg: None,
             desgaste_pct: None,
             composto: None,
+            anulada_m: None,
         }
     }
 
@@ -2294,5 +2395,132 @@ mod tests {
         t2.rpc.borrow_mut().push(Ok((200, "null".into())));
         let r2 = enviar_fila(&d, &cfg(), &t2, &token(), 10);
         assert_eq!((r2.enviadas, r2.curvas_falhadas), (1, 1));
+    }
+
+    #[test]
+    fn medidas_tardias_seguem_depois_da_volta_e_antes_de_a_sessao_sair() {
+        let d = fila("curvastarde");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        let t = Falso::new();
+        assert_eq!(enviar_fila(&d, &cfg(), &t, &token(), 10).enviadas, 1);
+        // A volta 1 já está na cloud; a 2 ainda está na fila. Chegam as medidas das duas.
+        guardar_volta(&p, &meta(2), b"b").unwrap();
+        guardar_curvas(&p, 1, &[metrica()]).unwrap();
+        let mut sem_delta = metrica();
+        sem_delta.delta_ms = None;
+        guardar_curvas(&p, 2, &[sem_delta]).unwrap();
+        fechar_sessao(&p).unwrap();
+        let t = Falso::new();
+        let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
+        assert_eq!(
+            (r.enviadas, r.curvas_tarde, r.curvas_falhadas),
+            (1, 2, 0),
+            "{r:?}"
+        );
+        let ped: Vec<String> = t.pedidos.borrow().iter().map(|p| p.0.clone()).collect();
+        let curvas = ped.iter().filter(|u| u.contains("/corner_metrics"));
+        assert_eq!(curvas.count(), 2);
+        let volta2 = ped.iter().position(|u| u.contains("/rest/v1/laps"));
+        let id = ped.iter().position(|u| u.ends_with("/rpc/id_da_volta"));
+        assert!(volta2 < id, "a volta vai primeiro: {ped:?}");
+        assert!(!p.exists(), "a sessão saiu da fila");
+    }
+
+    #[test]
+    fn medidas_tardias_com_falha_passageira_seguram_a_sessao_na_fila() {
+        let d = fila("curvastarde503");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        guardar_curvas(&p, 1, &[metrica()]).unwrap();
+        fechar_sessao(&p).unwrap();
+        let t = Falso::new();
+        t.curvas.borrow_mut().push(Ok((503, String::new())));
+        let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
+        assert_eq!((r.enviadas, r.curvas_tarde), (1, 0));
+        assert!(r.adiado.is_some());
+        assert_eq!(voltas_com_curvas(&p), vec![1], "fica para tentar outra vez");
+        let t = Falso::new();
+        t.rpc.borrow_mut().push(Ok((401, String::new())));
+        assert!(enviar_fila(&d, &cfg(), &t, &token(), 10).sessao_expirada);
+        assert!(p.exists());
+        // A volta não chegou à cloud (recusada): definitivo, as medidas saem.
+        let t = Falso::new();
+        t.rpc.borrow_mut().push(Ok((200, "null".into())));
+        let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
+        assert_eq!((r.curvas_tarde, r.curvas_falhadas), (0, 1));
+        assert!(!p.exists());
+    }
+
+    #[test]
+    fn medidas_tardias_estranhas_nao_entram_na_fila() {
+        let d = fila("curvasmas");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        let mut ma = metrica();
+        ma.vmin_kmh = f32::NAN;
+        assert!(guardar_curvas(&p, 1, &[ma]).is_err());
+        assert!(guardar_curvas(&p, 1, &[]).is_err());
+        assert!(guardar_curvas(&p, 501, &[metrica()]).is_err());
+        assert!(guardar_curvas(&d.join("nao-existe"), 1, &[metrica()]).is_err());
+        assert!(voltas_com_curvas(&p).is_empty());
+        // Ficheiro estragado no PC: sai sem pedir nada ao servidor.
+        fs::write(p.join("curvas-3.json"), b"{").unwrap();
+        fechar_sessao(&p).unwrap();
+        let t = Falso::new();
+        assert_eq!(enviar_fila(&d, &cfg(), &t, &token(), 10).curvas_falhadas, 1);
+        assert!(!p.exists());
+    }
+
+    #[test]
+    fn onde_foi_anulada_vai_so_com_uma_volta_anulada_e_com_metros_plausiveis() {
+        let d = fila("anulada");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        let casos = [
+            (false, Some(2_310.27)),
+            (false, Some(0.0)),
+            (true, Some(500.0)),
+            (false, Some(f32::NAN)),
+            (false, Some(-1.0)),
+            (false, Some(30_001.0)),
+            (false, None),
+        ];
+        for (i, (valida, anulada_m)) in casos.into_iter().enumerate() {
+            let mut m = meta(i as u16 + 1);
+            m.valida = valida;
+            m.anulada_m = anulada_m;
+            guardar_volta(&p, &m, b"a").unwrap();
+        }
+        let t = Falso::new();
+        assert_eq!(enviar_fila(&d, &cfg(), &t, &token(), 10).enviadas, 7);
+        let corpos = t.corpos_laps.borrow();
+        assert_eq!(corpos[0]["anulada_m"], 2310.3);
+        assert_eq!(corpos[1]["anulada_m"], 0.0);
+        for c in &corpos[2..] {
+            assert!(c.get("anulada_m").is_none(), "{c}");
+        }
+    }
+
+    #[test]
+    fn base_de_dados_sem_a_coluna_anulada_recebe_a_volta_sem_ela() {
+        let d = fila("anuladaantiga");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        let mut m = meta(1);
+        m.valida = false;
+        m.anulada_m = Some(700.0);
+        m.combustivel_kg = Some(1.5);
+        guardar_volta(&p, &m, b"a").unwrap();
+        let t = Falso::new();
+        t.laps.borrow_mut().push(Ok((
+            400,
+            r#"{"code":"PGRST204","message":"Could not find the 'anulada_m' column of 'laps' in the schema cache"}"#
+                .into(),
+        )));
+        let r = enviar_fila(&d, &cfg(), &t, &token(), 10);
+        assert_eq!((r.enviadas, r.recusadas), (1, 0));
+        let corpos = t.corpos_laps.borrow();
+        assert_eq!(corpos.len(), 2);
+        assert!(corpos[1].get("anulada_m").is_none());
+        assert_eq!(corpos[1]["combustivel_kg"], 1.5, "os outros extras ficam");
+        assert_eq!(corpos[1]["valida"], false);
     }
 }

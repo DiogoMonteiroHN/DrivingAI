@@ -113,6 +113,14 @@ impl LiveCoach {
         &self.corners
     }
 
+    /// A referência de uma condição (a de agora ou outra guardada) e as curvas dela.
+    pub fn reference_for(&self, c: Condition) -> Option<(&Lap, &[Corner])> {
+        if c == self.condition {
+            return self.reference.as_ref().map(|r| (r, &self.corners[..]));
+        }
+        self.others.get(&c).map(|(r, k)| (r, &k[..]))
+    }
+
     /// Um flashback apagou as voltas com número `>= n`: esquece as referências que eram
     /// dessas voltas (nesta condição e nas outras). Devolve `true` se a referência atual
     /// foi esquecida (fica sem conselhos de curva até haver outra).

@@ -212,7 +212,7 @@ fn atualizador(
     app.updater_builder()
         .timeout(TEMPO_VERIFICAR)
         .on_before_exit(move || {
-            agent.flush_laps();
+            agent.flush_laps(true);
             agent.save_prefs_now();
             crate::voltas::esperar_fila(Duration::from_millis(800));
             log.info("app", "saída para instalar a versão nova");
