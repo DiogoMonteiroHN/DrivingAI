@@ -9,9 +9,56 @@ mod simulador;
 use std::time::Instant;
 
 use drivingai_engineer::DriverPrefs;
+use drivingai_extras::formato::comprimir;
 use drivingai_live::LiveHub;
-use drivingai_pipeline::Pipeline;
+use drivingai_pipeline::{ClosedLap, Pipeline};
 use simulador::{Corrida, Opcoes};
+
+/// O máximo de memória que o processo já ocupou (KB). Só em Linux.
+fn memoria_maxima_kb() -> Option<u64> {
+    let s = std::fs::read_to_string("/proc/self/status").ok()?;
+    let linha = s.lines().find(|l| l.starts_with("VmHWM:"))?;
+    linha.split_whitespace().nth(1)?.parse().ok()
+}
+
+/// O que cada volta custa fora do caminho da telemetria: bytes e tempo de compressão.
+#[derive(Default)]
+struct Tamanhos {
+    ficheiros: Vec<usize>,
+    linhas: Vec<usize>,
+    rivais: usize,
+    comprimir_ms: f64,
+}
+
+impl Tamanhos {
+    fn juntar(&mut self, voltas: Vec<ClosedLap>) -> usize {
+        for v in &voltas {
+            let Some(x) = &v.extras else { continue };
+            if let Some(f) = &x.ficheiro {
+                let t = Instant::now();
+                let z = comprimir(f).expect("cabe no formato");
+                self.comprimir_ms = self.comprimir_ms.max(t.elapsed().as_secs_f64() * 1_000.0);
+                self.ficheiros.push(z.len());
+                self.rivais += f.rivais.len();
+            }
+            if let Some(c) = x.carro.json() {
+                self.linhas.push(c.to_string().len());
+            }
+        }
+        voltas.len()
+    }
+}
+
+fn intervalo(v: &[usize]) -> String {
+    let (min, max) = (v.iter().min(), v.iter().max());
+    match (min, max) {
+        (Some(min), Some(max)) => format!(
+            "{} por volta em média (de {min} a {max})",
+            v.iter().sum::<usize>() / v.len()
+        ),
+        _ => "nenhum".into(),
+    }
+}
 
 fn main() {
     let arg = |i: usize| std::env::args().nth(i).and_then(|a| a.parse().ok());
@@ -27,6 +74,7 @@ fn main() {
     let mut frame = Vec::new();
     let (mut pacotes, mut gasto, mut fechadas) = (0u64, 0u128, 0usize);
     let mut pior = 0u128;
+    let (mut t, mut reservada) = (Tamanhos::default(), 0);
     while !sim.acabou() {
         frame.clear();
         sim.passo(&mut frame);
@@ -39,10 +87,11 @@ fn main() {
             pior = pior.max(ns);
             pacotes += 1;
         }
-        fechadas += p.take_closed_laps().len();
+        fechadas += t.juntar(p.take_closed_laps());
+        reservada = reservada.max(p.extras_bytes());
     }
     p.flush_closed_laps();
-    fechadas += p.take_closed_laps().len();
+    fechadas += t.juntar(p.take_closed_laps());
     println!(
         "{pacotes} pacotes em {:.1} s de jogo ({:.0}/s), {fechadas} voltas",
         sim.t,
@@ -54,4 +103,19 @@ fn main() {
         pior as f64 / 1000.0,
         gasto as f64 / 1e9 / sim.t * 100.0
     );
+    println!("extras: {reservada} bytes reservados na memória, no máximo");
+    if let Some(kb) = memoria_maxima_kb() {
+        println!("processo inteiro (com o simulador): {kb} KB no máximo");
+    }
+    println!(
+        "ficheiro: {} bytes, com {} rivais ao todo; comprimir: {:.1} ms no máximo",
+        intervalo(&t.ficheiros),
+        t.rivais,
+        t.comprimir_ms
+    );
+    println!("linha do carro: {} bytes", intervalo(&t.linhas));
+    let quadro = p.take_rivals().pop().and_then(|(_, q)| q.json());
+    if let Some(q) = quadro {
+        println!("quadro no fim: {} bytes de JSON", q.to_string().len());
+    }
 }
