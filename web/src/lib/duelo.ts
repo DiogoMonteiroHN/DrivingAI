@@ -6,8 +6,9 @@
  *  travão a partir de 10 %, acelerador a fundo a partir de 90 %, curva = queda de 20 km/h. */
 import { primeiroIndice, tempoEm, velocidadeEm, type Amostra } from "./volta-ficheiro.ts";
 
-const TRAVAO = 0.1;
-const ACEL_FUNDO = 0.9;
+/** Conta como travar e como acelerador a fundo (também no modo avançado da sessão). */
+export const TRAVAO = 0.1;
+export const ACEL_FUNDO = 0.9;
 const QUEDA_KMH = 20;
 const MAX_CURVAS = 40;
 const MARGEM_FIM_M = 30;
@@ -92,7 +93,7 @@ export function trocosDetetados(s: Amostra[], comprimentoM: number): Troco[] {
 }
 
 /** Mede uma curva a partir do índice do ponto mais lento (como `measure` na app). */
-function medir(seg: Amostra[], apice: number): { travagemM: number; vminKmh: number; aceleracaoM: number } {
+export function medir(seg: Amostra[], apice: number): { travagemM: number; vminKmh: number; aceleracaoM: number } {
   let trav = apice;
   const travou = seg.slice(0, apice + 1).some((x) => x.trav >= TRAVAO);
   while (trav > 0) {

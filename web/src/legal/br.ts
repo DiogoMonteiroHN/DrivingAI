@@ -235,6 +235,7 @@ export const br: TextosLegais = {
             "Sessão (cookies \"sb-…\"): mantêm você conectado depois de entrar. Duram até você sair ou, no máximo, 400 dias.",
             "Idioma (\"lapsmate-lingua\"): lembra o idioma da última página que você abriu. Dura 1 ano.",
             "Tema (\"lapsmate-tema\"): lembra se você escolheu o tema claro ou escuro. Dura 1 ano.",
+            "Modo da página da sessão (\"lapsmate-analise\"): lembra se você escolheu o modo simples ou o avançado. Dura 1 ano.",
             "Armazenamento local do navegador: lembra se você recolheu a barra lateral do painel e se ativou \"ler em voz alta\" no debrief. Fica no seu navegador até você limpá-lo.",
             "Cloudflare Turnstile: nas páginas de entrar e de cadastro, a verificação antirrobô da Cloudflare pode usar cookies ou dados técnicos do navegador para distinguir pessoas de programas automáticos.",
             "Escolha sobre os pixels (\"lapsmate-consentimento\"): lembra se você aceitou ou recusou os pixels da seção 2. Guarda também quais pixels estavam ativos quando você aceitou. Dura 6 meses; depois, ou se ligarmos um pixel novo, perguntamos de novo.",

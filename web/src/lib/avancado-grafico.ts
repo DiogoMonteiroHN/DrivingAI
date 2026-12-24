@@ -1,0 +1,302 @@
+/** Modo avançado da sessão: o que a rota devolve e as contas do desenho que correm no browser.
+ *  À parte de `avancado.ts` porque esse lê ficheiros de voltas (usa o zlib do Node).
+ *  Funções puras: os testes correm no Node sem o Next. */
+import type { Sep } from "./tempos.ts";
+
+export type Serie = (number | null)[];
+
+/** Os canais de uma volta na grelha de distância fixa (inteiros; `null` onde não há dados). */
+export type Canais = {
+  /** Velocidade (km/h). */
+  v: Serie;
+  /** Acelerador e travão (0 a 100). */
+  ac: Serie;
+  tr: Serie;
+  /** Mudança (a do ponto anterior, nunca um valor entre duas). */
+  mu: Serie;
+  /** Volante (−100 a 100 % do máximo do jogo). `null`: o jogo não o enviou. */
+  vo: Serie | null;
+};
+
+/** O que se mede de uma volta no troço de uma curva; `null` = sem medida. */
+export type LadoCurva = {
+  travagemM: number | null;
+  /** Velocidade no início e no fim do troço: o mesmo metro de pista para as duas voltas. */
+  entradaKmh: number | null;
+  vminKmh: number | null;
+  saidaKmh: number | null;
+  aceleracaoM: number | null;
+  /** Mudança mais baixa (sem ponto morto nem marcha-atrás). */
+  mudanca: number | null;
+  ms: number | null;
+};
+
+export type CurvaAvancada = {
+  curva: number;
+  /** O troço (m desde a meta) e o ponto mais lento (para o número e para o cursor). */
+  w0: number;
+  w1: number;
+  apice: number;
+  a: LadoCurva;
+  b: LadoCurva | null;
+  /** Tempo da volta escolhida menos o da comparação (ms). Positivo = perde. */
+  difMs: number | null;
+};
+
+export type NumerosVolta = {
+  vmaxKmh: number;
+  aFundoPct: number;
+  aTravarPct: number;
+  semPedaisPct: number;
+  passagens: number;
+};
+
+/** De que lado vem a volta de comparação: s = esta sessão, m = outra sessão minha, e = colega de
+ *  equipa, o = volta aberta para estudo de outro piloto. */
+export type Origem = "s" | "m" | "e" | "o";
+export type Referencia = { origem: Origem; id: string };
+
+export type LadoVolta = {
+  /** Curto, para legendas e tabelas ("Volta 4", o nome público, a data). */
+  nome: string;
+  tempoMs: number | null;
+  setores: (number | null)[] | null;
+  numeros: NumerosVolta | null;
+};
+
+export type Frase = { texto: string; de: number; ate: number; curva: number | null; ms: number };
+
+export type Par = {
+  a: LadoVolta & { id: string };
+  b: (LadoVolta & { ref: Referencia }) | null;
+  /** Metros entre dois pontos da grelha e comprimento da pista. */
+  passo: number;
+  comprimentoM: number;
+  canaisA: Canais;
+  canaisB: Canais | null;
+  /** Diferença acumulada (ms) em cada ponto da grelha: positivo = a escolhida vai atrás. */
+  dif: Serie | null;
+  /** Diferença entre os tempos oficiais das duas voltas (ms). */
+  totalMs: number | null;
+  curvas: CurvaAvancada[];
+  /** Os números das curvas são os da sessão (os do mapa)? Senão, contados nesta volta. */
+  numeracaoDaSessao: boolean;
+  resumo: string | null;
+  frases: Frase[];
+  /** O que convém saber antes de comparar (volta anulada, falhas, pneus…), já em texto. */
+  avisos: string[];
+};
+
+export type MapaAvancado = {
+  largura: number;
+  altura: number;
+  /** Pontos do contorno no desenho e o metro da pista de cada um (a crescer). */
+  pts: [number, number][];
+  d: number[];
+};
+
+/** Uma volta desta sessão, para escolher. `tele`: tem a telemetria guardada. */
+export type VoltaOpcao = { id: string; n: number; ms: number | null; valida: boolean; tele: boolean };
+/** Uma volta de fora desta sessão: a data (minha) ou o nome público (de outro piloto). */
+export type OpcaoFora = { id: string; nome: string; ms: number };
+export type LinhaConsumo = { n: number; composto: number | null; kg: number | null; pct: number | null };
+
+/** O que falhou ao comparar (a chave do texto em `comparar`). */
+export type ErroPar = "semFicheiro" | "outraPista" | "naoEncontrada";
+
+/** Primeira resposta da rota: tudo menos os pares seguintes. */
+export type Arranque = {
+  textos: TextosAvancado;
+  compostos: Record<string, string>;
+  voltas: VoltaOpcao[];
+  fora: Record<"m" | "e" | "o", OpcaoFora[]>;
+  /** Com que condição se compara, ou porque é que só há esta sessão (frase pronta). */
+  contexto: string;
+  condicaoConhecida: boolean;
+  falhaOutros: boolean;
+  consumo: { linhas: LinhaConsumo[]; medias: { composto: number | null; voltas: number; kg: number | null; pct: number | null }[] };
+} & RespostaPar;
+export type RespostaPar = { par: Par | null; erro: ErroPar | null; mapa: MapaAvancado | null };
+
+type Dicionario = typeof import("../i18n/dictionaries/pt.json")["conta"]["avancado"];
+/** Os textos que o ecrã usa (as frases e os avisos já vêm escritos do servidor). */
+export type TextosAvancado = Pick<Dicionario, "comparar" | "engenheiro" | "graficos" | "curvas" | "numeros" | "consumo" | "falta">;
+
+/** 290 ms → "0,29": chega para dizer quanto custa (as milésimas estão na tabela). */
+export const centesimas = (ms: number, sep: Sep) => (Math.abs(ms) / 1000).toFixed(2).replace(".", sep);
+/** Com sinal, para os botões das curvas: "+0,29", "−0,08"; menos de 0,02 s é igual: "±0,01". */
+export const difCurta = (ms: number, sep: Sep) => `${Math.abs(ms) < IGUAL_MS ? "±" : ms > 0 ? "+" : "−"}${centesimas(ms, sep)}`;
+/** Abaixo disto (ms, para um lado ou outro) conta como igual: o mesmo do Duelo e da tabela simples. */
+export const IGUAL_MS = 20;
+
+/** Diferenças entre valores seguidos: números pequenos e repetidos, que comprimem melhor. */
+export function comprimir(s: Serie): Serie {
+  let antes = 0;
+  return s.map((v) => {
+    if (v === null) return null;
+    const d = v - antes;
+    antes = v;
+    return d;
+  });
+}
+export function expandir(s: Serie): Serie {
+  let acc = 0;
+  return s.map((d) => (d === null ? null : (acc += d)));
+}
+const emTodas = (c: Canais, f: (s: Serie) => Serie): Canais =>
+  ({ v: f(c.v), ac: f(c.ac), tr: f(c.tr), mu: f(c.mu), vo: c.vo && f(c.vo) });
+export const comprimirPar = (p: Par): Par => ({
+  ...p, canaisA: emTodas(p.canaisA, comprimir), canaisB: p.canaisB && emTodas(p.canaisB, comprimir), dif: p.dif && comprimir(p.dif),
+});
+export const expandirPar = (p: Par): Par => ({
+  ...p, canaisA: emTodas(p.canaisA, expandir), canaisB: p.canaisB && emTodas(p.canaisB, expandir), dif: p.dif && expandir(p.dif),
+});
+
+export type Janela = { de: number; ate: number };
+
+const JANELA_MIN_M = 40;
+/** Margem à volta de uma curva ampliada e meia largura ao ampliar no cursor. */
+export const MARGEM_CURVA_M = 50;
+export const MEIA_JANELA_M = 250;
+
+/** Uma janela dentro da pista, com pelo menos 40 m. */
+export function janela(de: number, ate: number, comprimentoM: number): Janela {
+  let [a, b] = de <= ate ? [de, ate] : [ate, de];
+  if (b - a < JANELA_MIN_M) {
+    const meio = (a + b) / 2;
+    [a, b] = [meio - JANELA_MIN_M / 2, meio + JANELA_MIN_M / 2];
+  }
+  const largura = Math.min(b - a, comprimentoM);
+  a = Math.min(Math.max(0, a), comprimentoM - largura);
+  return { de: Math.round(a), ate: Math.round(a + largura) };
+}
+
+/** Valor num ponto da grelha (o mais perto do metro pedido). */
+export const indiceEm = (d: number, passo: number, n: number) => Math.min(Math.max(Math.round(d / passo), 0), n - 1);
+
+/** Caminho SVG de uma série: x em metros, y de 0 (topo) a 100 (fundo) entre `max` e `min`. Onde
+ *  não há dados a linha corta (não se liga o que não se mediu). `degraus`: para a mudança. */
+export function linha(s: Serie, passo: number, min: number, max: number, j?: Janela, degraus = false): string {
+  const y = (v: number) => Math.round((1 - (v - min) / (max - min)) * 1000) / 10;
+  const [i0, i1] = j ? [Math.max(0, Math.floor(j.de / passo) - 1), Math.min(s.length - 1, Math.ceil(j.ate / passo) + 1)] : [0, s.length - 1];
+  let out = "";
+  let antes: number | null = null;
+  for (let i = i0; i <= i1; i++) {
+    const v = s[i];
+    if (v === null) {
+      antes = null;
+      continue;
+    }
+    if (antes === null) out += `M${i * passo},${y(v)}`;
+    else if (degraus) out += v === antes ? `H${i * passo}` : `H${i * passo}V${y(v)}`;
+    else out += `L${i * passo},${y(v)}`;
+    antes = v;
+  }
+  return out;
+}
+
+/** Área entre a série e uma base (para encher por baixo do traço). */
+export function area(s: Serie, passo: number, min: number, max: number, base: number, j?: Janela): string {
+  const y = (v: number) => Math.round((1 - (v - min) / (max - min)) * 1000) / 10;
+  const [i0, i1] = j ? [Math.max(0, Math.floor(j.de / passo) - 1), Math.min(s.length - 1, Math.ceil(j.ate / passo) + 1)] : [0, s.length - 1];
+  let out = "";
+  let inicio: number | null = null;
+  for (let i = i0; i <= i1 + 1; i++) {
+    const v = i <= i1 ? s[i] : null;
+    if (v === null) {
+      if (inicio !== null) out += `L${(i - 1) * passo},${y(base)}Z`;
+      inicio = null;
+      continue;
+    }
+    if (inicio === null) {
+      out += `M${i * passo},${y(base)}`;
+      inicio = i;
+    }
+    out += `L${i * passo},${y(v)}`;
+  }
+  return out;
+}
+
+/** A diferença vista a partir de um metro: aí fica a zero, e vê-se só o que se perde dali para
+ *  a frente. Sem dados nesse ponto, o primeiro a seguir. */
+export function difDesde(dif: Serie, passo: number, desde: number): Serie {
+  const i0 = indiceEm(desde, passo, dif.length);
+  let base = 0;
+  for (let i = i0; i < dif.length; i++) {
+    if (dif[i] !== null) {
+      base = dif[i] as number;
+      break;
+    }
+  }
+  return dif.map((v) => (v === null ? null : v - base));
+}
+
+/** Escala da diferença (ms): simétrica não é preciso, mas o zero está sempre à vista e há sempre
+ *  pelo menos 0,1 s de altura (uma diferença de milésimos não parece uma montanha). */
+export function escalaDif(dif: Serie, passo: number, j: Janela): { min: number; max: number } {
+  let [min, max] = [0, 0];
+  const n = dif.length;
+  for (let i = indiceEm(j.de, passo, n); i <= indiceEm(j.ate, passo, n); i++) {
+    const v = dif[i];
+    if (v === null) continue;
+    if (v < min) min = v;
+    if (v > max) max = v;
+  }
+  const folga = Math.max((max - min) * 0.12, 5);
+  max += folga;
+  min -= folga;
+  if (max - min < 100) {
+    const falta = (100 - (max - min)) / 2;
+    max += falta;
+    min -= falta;
+  }
+  return { min, max };
+}
+
+/** Marcas redondas do eixo dentro da janela (no máximo umas seis). */
+export function marcas(j: Janela, maximo = 6): number[] {
+  const largura = Math.max(j.ate - j.de, 1);
+  const passos = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000];
+  const p = passos.find((x) => largura / x <= maximo) ?? 20_000;
+  const out: number[] = [];
+  for (let d = Math.ceil(j.de / p) * p; d <= j.ate; d += p) out.push(d);
+  return out;
+}
+
+/** Onde está o metro `d` no desenho do mapa. O contorno é fechado: antes do primeiro ponto e
+ *  depois do último, o caminho é o que passa pela meta. */
+export function noMapa(m: MapaAvancado, d: number, comprimentoM: number): [number, number] {
+  const n = m.pts.length;
+  let lo = 0;
+  let hi = n;
+  while (lo < hi) {
+    const k = (lo + hi) >> 1;
+    if (m.d[k] >= d) hi = k;
+    else lo = k + 1;
+  }
+  const i1 = lo % n;
+  const i0 = (lo - 1 + n) % n;
+  const d0 = lo === 0 ? m.d[i0] - comprimentoM : m.d[i0];
+  const d1 = lo === n ? m.d[0] + comprimentoM : m.d[i1];
+  const k = d1 > d0 ? Math.min(Math.max((d - d0) / (d1 - d0), 0), 1) : 0;
+  const [p, q] = [m.pts[i0], m.pts[i1]];
+  return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+}
+
+/** Os pontos do contorno entre dois metros (para realçar o troço ampliado). */
+export function trocoNoMapa(m: MapaAvancado, j: Janela, comprimentoM: number): [number, number][] {
+  const meio = m.pts.filter((_, i) => m.d[i] > j.de && m.d[i] < j.ate);
+  return [noMapa(m, j.de, comprimentoM), ...meio, noMapa(m, j.ate, comprimentoM)];
+}
+
+/** A curva onde está este metro, ou null (reta). */
+export const curvaEm = (curvas: CurvaAvancada[], d: number): CurvaAvancada | null =>
+  curvas.find((c) => d >= c.w0 && d <= c.w1) ?? null;
+
+/** A curva seguinte (+1) ou a anterior (−1) a partir de um metro; dá a volta na meta. */
+export function curvaVizinha(curvas: CurvaAvancada[], d: number, sentido: 1 | -1): CurvaAvancada | null {
+  if (curvas.length === 0) return null;
+  const aqui = curvaEm(curvas, d);
+  if (sentido === 1) return curvas.find((c) => c.w0 > (aqui ? aqui.w0 : d)) ?? curvas[0];
+  return [...curvas].reverse().find((c) => c.w0 < (aqui ? aqui.w0 : d)) ?? curvas[curvas.length - 1];
+}

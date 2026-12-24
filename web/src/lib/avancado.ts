@@ -1,0 +1,324 @@
+/** Modo avançado da sessão: duas voltas lado a lado, por distância na pista. Contas feitas com
+ *  as amostras todas do ficheiro (a grelha é só para desenhar); os troços das curvas e as medidas
+ *  são os do Duelo (`duelo.ts`). Funções puras, com testes. */
+import type { Canais, CurvaAvancada, LadoCurva, MapaAvancado, NumerosVolta, Serie } from "./avancado-grafico.ts";
+import { ACEL_FUNDO, medir, TRAVAO, trocosDasMedidas, trocosDetetados, type Troco } from "./duelo.ts";
+import { desenho, type Mapa } from "./mapa.ts";
+import { primeiroIndice, tempoEm, velocidadeEm, type Amostra } from "./volta-ficheiro.ts";
+
+/** Mais do que isto sem amostras é uma falha: não se liga nem se mede por cima. */
+export const FALHA_M = 50;
+/** Uma volta com menos do que isto da pista medida está incompleta: sem totais nem frases. */
+const COBERTURA_MIN = 0.98;
+/** Pistas (ou versões da pista) com comprimentos diferentes não se comparam metro a metro. */
+const DIF_COMPRIMENTO = 0.01;
+/** O tempo no fim dos dois ficheiros tem de bater com os tempos oficiais até aqui (ms). */
+const FOLGA_OFICIAL_MS = 100;
+/** Só voltas de ritmo por defeito (a regra dos Pedais): fora as de saída e as de trânsito. */
+const RITMO = 1.05;
+
+export const mesmaPista = (a: number, b: number) => Math.abs(a - b) <= Math.max(a, b) * DIF_COMPRIMENTO;
+
+/** 5 m até 7,5 km de pista; acima disso o que der uns 1500 pontos (o desenho não ganha nada). */
+export const passoDaGrelha = (comprimentoM: number) => (comprimentoM <= 7500 ? 5 : Math.ceil(comprimentoM / 1500));
+
+type Grelha = Canais & { t: Serie };
+
+/** A volta em pontos à mesma distância (inteiros). A mudança é a da amostra anterior. */
+export function amostrar(s: Amostra[], comprimentoM: number, passo: number): Grelha {
+  const g: Grelha = { t: [], v: [], ac: [], tr: [], mu: [], vo: [] };
+  const vo: Serie = [];
+  const n = Math.floor(comprimentoM / passo) + 1;
+  let i = 0;
+  for (let k = 0; k < n; k++) {
+    const d = k * passo;
+    while (i < s.length && s[i].d < d) i++;
+    const q = s[i];
+    // Uma amostra mesmo ali vale por si; antes da primeira (a menos de um passo da meta), ela.
+    const p = q?.d === d ? q : i > 0 ? s[i - 1] : q && q.d <= passo ? q : undefined;
+    if (!p || !q || q.d - p.d > FALHA_M) {
+      for (const c of [g.t, g.v, g.ac, g.tr, g.mu, vo]) c.push(null);
+      continue;
+    }
+    const f = q.d > p.d ? Math.min(Math.max((d - p.d) / (q.d - p.d), 0), 1) : 0;
+    const entre = (a: number, b: number) => Math.round(a + (b - a) * f);
+    g.t.push(entre(p.t, q.t));
+    g.v.push(entre(p.kmh, q.kmh));
+    g.ac.push(entre(p.acel * 100, q.acel * 100));
+    g.tr.push(entre(p.trav * 100, q.trav * 100));
+    g.mu.push(p.mudanca);
+    vo.push(entre(p.vol * 100, q.vol * 100));
+  }
+  // Um volante sempre a zero não foi medido (há jogos que não o enviam): não se desenha.
+  g.vo = vo.some((v) => v !== null && v !== 0) ? vo : null;
+  return g;
+}
+
+/** Diferença acumulada: tempo da escolhida menos o da comparação, no mesmo metro de pista. */
+export const diferencaAcumulada = (a: Serie, b: Serie): Serie =>
+  a.map((x, i) => (x === null || b[i] == null ? null : x - (b[i] as number)));
+
+/** Os bocados da pista sem amostras (m), incluindo o princípio e o fim. */
+export function falhas(s: Amostra[], comprimentoM: number): [number, number][] {
+  if (s.length === 0) return [[0, Math.round(comprimentoM)]];
+  const out: [number, number][] = [];
+  const junta = (a: number, b: number) => b - a > FALHA_M && out.push([Math.round(a), Math.round(b)]);
+  junta(0, s[0].d);
+  for (let i = 1; i < s.length; i++) junta(s[i - 1].d, s[i].d);
+  junta(s[s.length - 1].d, comprimentoM);
+  return out;
+}
+
+export const completa = (s: Amostra[], comprimentoM: number) =>
+  falhas(s, comprimentoM).reduce((x, [a, b]) => x - (b - a), comprimentoM) >= comprimentoM * COBERTURA_MIN;
+
+/** Há amostras em todo o troço, sem falhas? */
+function coberto(s: Amostra[], de: number, ate: number): boolean {
+  if (s.length < 2 || s[0].d > de || s[s.length - 1].d < ate) return false;
+  for (let i = Math.max(1, primeiroIndice(s, (x) => x.d >= de)); i < s.length; i++) {
+    if (s[i].d - s[i - 1].d > FALHA_M) return false;
+    if (s[i].d >= ate) break;
+  }
+  return true;
+}
+
+/** Sem espalhar a lista em argumentos: uma volta pode ter 100 000 amostras. */
+const extremo = (l: number[], f: (a: number, b: number) => number): number | null => (l.length ? l.reduce((a, b) => f(a, b)) : null);
+
+const noTroco = (s: Amostra[], de: number, ate: number) =>
+  s.slice(primeiroIndice(s, (x) => x.d >= de), primeiroIndice(s, (x) => x.d > ate));
+
+/** O ponto mais lento do troço (m), ou null sem amostras. */
+export function apiceNoTroco(s: Amostra[], t: { w0: number; w1: number }): number | null {
+  const seg = noTroco(s, t.w0, t.w1);
+  return seg.length ? seg.reduce((a, b) => (b.kmh < a.kmh ? b : a)).d : null;
+}
+
+const SEM_MEDIDA: LadoCurva = { travagemM: null, entradaKmh: null, vminKmh: null, saidaKmh: null, aceleracaoM: null, mudanca: null, ms: null };
+
+/** Mede uma volta no troço de uma curva, com as contas do Duelo (`medir`), nos mesmos metros para
+ *  as duas voltas. Cada medida vale por si: numa chicane pode não se chegar a fundo antes da curva
+ *  seguinte (sem ponto de aceleração), mas a travagem mediu-se na mesma. */
+export function medirLado(s: Amostra[], t: Troco): LadoCurva {
+  if (!coberto(s, t.w0, t.w1)) return SEM_MEDIDA;
+  const seg = noTroco(s, t.w0 - 100, t.w1);
+  let apice = -1;
+  seg.forEach((x, i) => {
+    if (x.d >= t.w0 && (apice < 0 || x.kmh < seg[apice].kmh)) apice = i;
+  });
+  if (apice < 0) return SEM_MEDIDA;
+  const m = medir(seg, apice);
+  const mudancas = noTroco(s, t.w0, t.w1).map((x) => x.mudanca).filter((x) => x > 0);
+  const r = (v: number | null) => (v === null ? null : Math.round(v));
+  return {
+    travagemM: m.travagemM > seg[0].d + 0.5 ? r(m.travagemM) : null,
+    entradaKmh: r(velocidadeEm(s, t.w0)),
+    vminKmh: r(m.vminKmh),
+    saidaKmh: r(velocidadeEm(s, t.w1)),
+    aceleracaoM: m.aceleracaoM < seg[seg.length - 1].d - 0.5 ? r(m.aceleracaoM) : null,
+    mudanca: extremo(mudancas, Math.min),
+    ms: tempoNoTroco(s, t.w0, t.w1),
+  };
+}
+
+/** Tempo entre dois metros da pista (ms), ou null se faltarem amostras. */
+export function tempoNoTroco(s: Amostra[], de: number, ate: number): number | null {
+  if (!coberto(s, de, ate)) return null;
+  const [t0, t1] = [tempoEm(s, de), tempoEm(s, ate)];
+  return t0 === null || t1 === null ? null : Math.round(t1 - t0);
+}
+
+/** As curvas das duas voltas, pela ordem na pista. */
+export function curvasLadoALado(a: Amostra[], b: Amostra[] | null, trocos: Troco[]): CurvaAvancada[] {
+  return [...trocos].sort((x, y) => x.w0 - y.w0).map((t) => {
+    const la = medirLado(a, t);
+    const lb = b && medirLado(b, t);
+    return {
+      curva: t.curva, w0: Math.round(t.w0), w1: Math.round(t.w1),
+      apice: Math.round(apiceNoTroco(a, t) ?? (b && apiceNoTroco(b, t)) ?? (t.w0 + t.w1) / 2),
+      a: la, b: lb, difMs: lb && la.ms !== null && lb.ms !== null ? la.ms - lb.ms : null,
+    };
+  });
+}
+
+/** Números da volta toda, em percentagem do tempo. `null` numa volta incompleta (um total sobre
+ *  metade da pista enganava). Passagens de caixa: cada troca de mudança, sem contar o ponto morto
+ *  a meio. */
+export function numerosDaVolta(s: Amostra[], comprimentoM: number): NumerosVolta | null {
+  if (s.length < 2 || !completa(s, comprimentoM)) return null;
+  let [total, fundo, travar, sem, passagens] = [0, 0, 0, 0, 0];
+  let mudanca = 0;
+  for (let i = 0; i < s.length; i++) {
+    if (s[i].mudanca !== 0 && s[i].mudanca !== mudanca) {
+      if (mudanca !== 0) passagens++;
+      mudanca = s[i].mudanca;
+    }
+    if (i + 1 === s.length || s[i + 1].d - s[i].d > FALHA_M) continue;
+    const dt = s[i + 1].t - s[i].t;
+    total += dt;
+    if (s[i].acel >= ACEL_FUNDO) fundo += dt;
+    if (s[i].trav >= TRAVAO) travar += dt;
+    if (s[i].acel < TRAVAO && s[i].trav < TRAVAO) sem += dt;
+  }
+  if (total <= 0) return null;
+  const pct = (x: number) => Math.round((x / total) * 100);
+  return { vmaxKmh: Math.round(extremo(s.map((x) => x.kmh), Math.max) as number), aFundoPct: pct(fundo), aTravarPct: pct(travar), semPedaisPct: pct(sem), passagens };
+}
+
+type VoltaComMedidas = {
+  valida: boolean; tempo_ms: number | null;
+  corner_metrics: { curva: number; travagem_m: number | null; aceleracao_m: number | null }[];
+};
+
+/** Os troços das curvas da sessão, os mesmos para qualquer par de voltas: assim a curva 8 é
+ *  sempre o mesmo bocado de pista. São os da volta com mais curvas medidas (empate: a válida mais
+ *  rápida). A volta que serviu de referência ao engenheiro, muitas vezes a melhor, não as tem. */
+export function trocosComuns(voltas: VoltaComMedidas[], comprimentoM: number): Troco[] {
+  const ritmo = (v: VoltaComMedidas) => (v.valida && v.tempo_ms ? v.tempo_ms : Infinity);
+  return [...voltas]
+    .sort((a, b) => (ritmo(a) === ritmo(b) ? 0 : ritmo(a) - ritmo(b)))
+    .map((v) => trocosDasMedidas(v.corner_metrics, comprimentoM))
+    .reduce<Troco[]>((a, b) => (b.length > a.length ? b : a), []);
+}
+
+/** O contorno do mapa com o metro de pista de cada ponto. A app não o guarda: os pontos estão a
+ *  uns 10 m uns dos outros e o primeiro pode vir até 80 m depois da meta. Mede-se ao longo do
+ *  contorno, à escala do comprimento da pista, e acerta-se pelas curvas, que têm lugar no mapa e
+ *  metro medido (`apices`: número da curva → m). */
+export function mapaPorDistancia(mapa: Mapa, comprimentoM: number, apices: Map<number, number>): MapaAvancado {
+  const { largura, altura, contorno } = desenho(mapa);
+  const pts = contorno.split(" ").map((p) => p.split(",").map(Number) as [number, number]);
+  const { acc, escala } = aoLongo(mapa, comprimentoM);
+  const desvios = mapa.curvas
+    .flatMap(([n, x, z]) => {
+      const apice = apices.get(n);
+      return apice === undefined ? [] : [volta(apice - metroNoContorno(mapa, acc, escala, x, z), comprimentoM)];
+    })
+    .sort((a, b) => a - b);
+  const desvio = desvios.length ? desvios[desvios.length >> 1] : 0;
+  const d = acc.map((s) => (((s * escala + desvio) % comprimentoM) + comprimentoM) % comprimentoM);
+  // Começa no ponto mais perto da meta, para os metros crescerem sempre.
+  const i0 = d.indexOf(Math.min(...d));
+  const roda = <T>(l: T[]) => [...l.slice(i0), ...l.slice(0, i0)];
+  return { largura, altura, pts: roda(pts), d: roda(d).map((x) => Math.round(x)) };
+}
+
+/** Uma distância à volta da pista, entre menos meia pista e meia pista. */
+const volta = (d: number, L: number) => d - L * Math.round(d / L);
+
+function aoLongo(mapa: Mapa, comprimentoM: number) {
+  const acc = [0];
+  const seg = (i: number, j: number) => Math.hypot(mapa.pts[j][0] - mapa.pts[i][0], mapa.pts[j][1] - mapa.pts[i][1]);
+  for (let i = 1; i < mapa.pts.length; i++) acc.push(acc[i - 1] + seg(i - 1, i));
+  const perimetro = acc[acc.length - 1] + seg(mapa.pts.length - 1, 0);
+  return { acc, escala: perimetro > 0 ? comprimentoM / perimetro : 1 };
+}
+
+function metroNoContorno(mapa: Mapa, acc: number[], escala: number, x: number, z: number): number {
+  let i = 0;
+  let melhor = Infinity;
+  mapa.pts.forEach((p, k) => {
+    const q = Math.hypot(p[0] - x, p[1] - z);
+    if (q < melhor) [melhor, i] = [q, k];
+  });
+  return acc[i] * escala;
+}
+
+/** Sem medidas por curva na sessão, as curvas encontram-se na própria volta. Se cada uma calhar
+ *  em cima de uma só curva do mapa (a menos de 120 m), fica com o número dela; senão contam-se
+ *  1, 2, 3… e diz-se que não são os números do mapa. */
+export function trocosDaVolta(s: Amostra[], comprimentoM: number, mapa: Mapa | null): { trocos: Troco[]; daSessao: boolean } {
+  const trocos = trocosDetetados(s, comprimentoM);
+  if (!mapa || mapa.curvas.length === 0 || trocos.length === 0) return { trocos, daSessao: false };
+  const { acc, escala } = aoLongo(mapa, comprimentoM);
+  const doMapa = mapa.curvas.map(([n, x, z]) => ({ n, d: metroNoContorno(mapa, acc, escala, x, z) }));
+  const numeros = trocos.map((t) => {
+    const a = apiceNoTroco(s, t) ?? t.w0;
+    const perto = doMapa
+      .map((c) => ({ n: c.n, longe: Math.abs(volta(c.d - a, comprimentoM)) }))
+      .sort((x, y) => x.longe - y.longe)[0];
+    return perto.longe <= 120 ? perto.n : null;
+  });
+  if (numeros.some((n) => n === null) || new Set(numeros).size !== numeros.length) return { trocos, daSessao: false };
+  return { trocos: trocos.map((t, i) => ({ ...t, curva: numeros[i] as number })), daSessao: true };
+}
+
+/** As duas telemetrias acabam com a mesma diferença que os tempos oficiais? Se não, alguma
+ *  coisa ficou por gravar: não se tiram conclusões. Sem os dois tempos oficiais não se verifica. */
+export function bateCerto(dif: Serie, totalMs: number | null): boolean {
+  if (totalMs === null) return true;
+  for (let i = dif.length - 1; i >= Math.floor(dif.length * COBERTURA_MIN); i--) {
+    const v = dif[i];
+    if (v !== null) return Math.abs(v - totalMs) <= FOLGA_OFICIAL_MS;
+  }
+  return false;
+}
+
+export type VoltaDaLista = { id: string; numero: number; tempo_ms: number | null; valida: boolean; ficheiro_storage: string | null };
+
+const comTempo = (v: VoltaDaLista) => v.valida && !!v.tempo_ms && v.tempo_ms > 0 && !!v.ficheiro_storage;
+
+/** Voltas da sessão que servem de comparação (válidas, com tempo e telemetria), as mais rápidas
+ *  primeiro; empate: a que fez o tempo primeiro. */
+export const servemDeComparacao = (voltas: VoltaDaLista[]) =>
+  voltas.filter(comTempo).sort((a, b) => (a.tempo_ms as number) - (b.tempo_ms as number) || a.numero - b.numero);
+
+/** O par que abre: a volta mais recente que não seja a melhor contra a melhor. Prefere voltas de
+ *  ritmo; sem elas, outra válida; sem elas, qualquer uma com telemetria. Uma só volta: ela sozinha
+ *  (`b` a null; quem chama procura noutra sessão). */
+export function parPorDefeito(voltas: VoltaDaLista[]): { a: string; b: string | null } | null {
+  const [melhor] = servemDeComparacao(voltas);
+  const recentes = voltas.filter((v) => v.ficheiro_storage && v.id !== melhor?.id).sort((x, y) => y.numero - x.numero);
+  if (!melhor) return recentes.length ? { a: recentes[0].id, b: null } : null;
+  const validas = recentes.filter(comTempo);
+  const a = validas.find((v) => (v.tempo_ms as number) <= (melhor.tempo_ms as number) * RITMO) ?? validas[0] ?? recentes[0];
+  return a ? { a: a.id, b: melhor.id } : { a: melhor.id, b: null };
+}
+
+/** A condição da sessão como a base de dados a compara (`duelo_opcoes`). `null`: não se sabe. */
+export function condicaoCrua(condicoes: unknown): { campo: "condicao" | "inicio"; valor: string } | null {
+  if (!condicoes || typeof condicoes !== "object" || Array.isArray(condicoes)) return null;
+  for (const campo of ["condicao", "inicio"] as const) {
+    const v = (condicoes as Record<string, unknown>)[campo];
+    if (typeof v === "string" && v !== "") return { campo, valor: v.toLowerCase().slice(0, 30) };
+  }
+  return null;
+}
+
+/** Média de combustível e de desgaste por volta, por composto (só com o que foi medido). */
+export type Consumo = { lap_id: string; combustivel_kg: number | null; desgaste_pct: number | null; composto: number | null };
+export function mediasPorComposto(linhas: Consumo[]): { composto: number | null; voltas: number; kg: number | null; pct: number | null }[] {
+  const grupos = new Map<number | null, Consumo[]>();
+  for (const l of linhas) grupos.set(l.composto, [...(grupos.get(l.composto) ?? []), l]);
+  const media = (v: (number | null)[]) => {
+    const ok = v.filter((x): x is number => x !== null);
+    return ok.length ? ok.reduce((a, b) => a + b, 0) / ok.length : null;
+  };
+  return [...grupos].map(([composto, g]) => ({
+    composto, voltas: g.length, kg: media(g.map((x) => x.combustivel_kg)), pct: media(g.map((x) => x.desgaste_pct)),
+  }));
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const idDeVolta = (v: string | null): string | null => (v && UUID.test(v.toLowerCase()) ? v.toLowerCase() : null);
+
+/** "s:<uuid>" do pedido, ou null. */
+export function lerReferencia(v: string | null): { origem: "s" | "m" | "e" | "o"; id: string } | null {
+  const [, origem, id] = /^([smeo]):([0-9a-f-]{36})$/i.exec(v ?? "") ?? [];
+  const ok = idDeVolta(id ?? null);
+  return ok ? { origem: origem.toLowerCase() as "s" | "m" | "e" | "o", id: ok } : null;
+}
+
+/** No máximo `maximo` pedidos por `janelaMs` a cada piloto. Na memória desta instância do
+ *  servidor: trava quem carrega sem parar; não é um limite global. */
+export function criarLimite(maximo: number, janelaMs: number, agora: () => number = Date.now) {
+  const pedidos = new Map<string, number[]>();
+  return (quem: string): boolean => {
+    const t = agora();
+    if (pedidos.size > 5000) for (const [k, v] of pedidos) if (v[v.length - 1] <= t - janelaMs) pedidos.delete(k);
+    const meus = (pedidos.get(quem) ?? []).filter((x) => x > t - janelaMs);
+    if (meus.length >= maximo) return false;
+    pedidos.set(quem, [...meus, t]);
+    return true;
+  };
+}

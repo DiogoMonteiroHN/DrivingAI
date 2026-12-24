@@ -1551,6 +1551,192 @@
       "regionalAviso": "Você está no campeonato regional \"{campeonato}\" ({regiao}). Se mudar a região do endereço, deixa de pontuar nas rodadas abertas e não pode voltar a entrar com outra região.",
       "regiaoLimite": "Para os campeonatos regionais serem justos, a região só pode ser mudada uma vez a cada 30 dias, e quem muda depois que um campeonato regional começou não entra nesse campeonato. Mudar só a forma de escrever (por exemplo, \"Estado de São Paulo\" ou \"SP\") não conta.",
       "regiaoProxima": "Você mudou a região há pouco: só pode mudar de novo a partir de {data}."
+    },
+    "avancado": {
+      "modo": {
+        "rotulo": "Modo da página",
+        "simples": "Simples",
+        "avancado": "Avançado",
+        "aCarregar": "Carregando a telemetria…",
+        "falhou": "Não foi possível carregar o modo avançado.",
+        "limite": "Muitos pedidos seguidos. Espere um minuto e tente de novo.",
+        "sessao": "Sua sessão terminou. Atualize a página para entrar de novo.",
+        "tentar": "Tentar de novo"
+      },
+      "comparar": {
+        "titulo": "Comparação",
+        "volta": "Volta",
+        "com": "Comparar com",
+        "grupos": {
+          "s": "Nesta sessão",
+          "m": "Suas outras sessões",
+          "e": "Colegas de equipe",
+          "o": "Voltas abertas para estudo"
+        },
+        "opcaoVolta": "Volta {n}: {tempo}",
+        "opcao": "{nome}: {tempo}",
+        "melhor": "a melhor da sessão",
+        "minhaMelhor": "sua melhor aqui",
+        "anulada": "anulada",
+        "semTempo": "sem tempo oficial",
+        "semTelemetria": "sem telemetria",
+        "ninguem": "Sem comparação",
+        "iguais": "Mesma pista, mesmo carro e mesma condição no início da sessão ({c}).",
+        "semCondicao": "O app não registrou a condição desta sessão. Por isso você só compara voltas desta sessão.",
+        "semNinguem": "Você ainda não tem outra volta válida com telemetria nesta pista, com este carro e esta condição. Dê mais voltas e compare aqui.",
+        "semOutros": "Ainda não há voltas de outros pilotos nesta pista com este carro e esta condição. Compartilhe as voltas com {equipa} ou procure {abertas}.",
+        "equipa": "sua equipe",
+        "abertas": "voltas abertas para estudo",
+        "falhaOutros": "Não foi possível ver as voltas de outros pilotos. As suas estão todas aqui.",
+        "semVoltas": "Nenhuma volta desta sessão tem telemetria salva. Sem ela não há gráficos.",
+        "semFicheiro": "Não foi possível ler a telemetria de uma das voltas. Escolha outra ou tente mais tarde.",
+        "outraPista": "As duas voltas são de versões diferentes desta pista. Não dá para as comparar metro a metro.",
+        "naoEncontrada": "Essa volta não está mais disponível. Escolha outra."
+      },
+      "nomes": {
+        "s": "Volta {n}",
+        "m": "Você, {data}",
+        "naFrase": {
+          "s": "a volta {n}",
+          "m": "sua volta de {data}",
+          "outro": "a volta de {nome}"
+        }
+      },
+      "avisos": {
+        "anulada": "O jogo anulou {v}: o tempo não conta.",
+        "boxes": "{v} passou pelas boxes.",
+        "incompleta": "{v}: falta telemetria em {m} m de pista. Aí os gráficos ficam vazios.",
+        "oficial": "A telemetria e os tempos oficiais destas voltas não batem certo. O engenheiro não tira conclusões.",
+        "pneus": "Pneus diferentes: {a} com {ca}, {b} com {cb}.",
+        "longe": "Há {n} voltas entre as duas: o combustível e os pneus já podiam não ser os mesmos.",
+        "semCurvas": "Não foi possível encontrar curvas nesta volta."
+      },
+      "engenheiro": {
+        "titulo": "O que o engenheiro vê",
+        "ver": "Ver nos gráficos",
+        "nota": "Regras fixas sobre o que foi medido nas duas voltas, sem IA.",
+        "sozinha": "Com outra volta ao lado, o engenheiro diz onde você perde tempo e quanto.",
+        "escolhe": "Escolha com quem comparar e o engenheiro diz onde você perde tempo e quanto.",
+        "semConclusao": "Falta telemetria numa das voltas. O engenheiro não tira conclusões."
+      },
+      "resumo": {
+        "mais": "{a} foi {s} s mais lenta do que {b}.",
+        "menos": "{a} foi {s} s mais rápida do que {b}.",
+        "igual": "{a} fez o mesmo tempo que {b}.",
+        "semPerda": "Não há nenhuma perda clara numa curva ou reta.",
+        "ganho": "Onde você mais ganha: curva {n}, {s} s."
+      },
+      "frases": {
+        "curva": "Curva {n}: {provas}. Custa {s} s.",
+        "reta": "Reta depois da curva {n}: {provas}. Custa {s} s.",
+        "retaMeta": "Reta de largada: {provas}. Custa {s} s.",
+        "e": " e ",
+        "travagem": {
+          "menos": "você freia {x} m mais cedo",
+          "mais": "você freia {x} m mais tarde"
+        },
+        "vmin": {
+          "menos": "você leva {x} km/h a menos no meio da curva",
+          "mais": "você leva {x} km/h a mais no meio da curva"
+        },
+        "saida": {
+          "menos": "você sai {x} km/h mais devagar",
+          "mais": "você sai {x} km/h mais rápido"
+        },
+        "aceleracao": {
+          "menos": "você acelera tudo {x} m mais cedo",
+          "mais": "você acelera tudo {x} m mais tarde"
+        },
+        "entradaReta": {
+          "menos": "você entra {x} km/h mais devagar",
+          "mais": "você entra {x} km/h mais rápido"
+        },
+        "vmax": {
+          "menos": "sua velocidade máxima é {x} km/h mais baixa",
+          "mais": "sua velocidade máxima é {x} km/h mais alta"
+        }
+      },
+      "graficos": {
+        "titulo": "Telemetria ao longo da volta",
+        "texto": "Passe o dedo ou o mouse pelos gráficos para ler os valores. Toque em uma curva para ampliar.",
+        "dif": "Diferença de tempo",
+        "v": "Velocidade",
+        "ac": "Acelerador",
+        "tr": "Freio",
+        "mu": "Marcha",
+        "vo": "Volante",
+        "atras": "atrás",
+        "frente": "à frente",
+        "igual": "igual",
+        "desdeAqui": "desde o início do trecho",
+        "voltaToda": "Volta toda",
+        "curva": "Curva {n}",
+        "reta": "Reta",
+        "anterior": "Curva anterior",
+        "seguinte": "Próxima curva",
+        "ampliar": "Ampliar aqui",
+        "posicao": "Posição na pista",
+        "metros": "{m} m",
+        "meta": "metros desde a linha de chegada",
+        "curvas": "Escolher uma curva",
+        "neutro": "N",
+        "marchaAtras": "R",
+        "semVolante": "O jogo não enviou o volante.",
+        "teclado": "No teclado: setas para andar, Page Up e Page Down para mudar de curva, Enter para ampliar, Esc para a volta toda.",
+        "mapa": "Mapa da pista com o ponto onde você está"
+      },
+      "curvas": {
+        "titulo": "Curva a curva em detalhe",
+        "ordem": "Ordenar",
+        "perda": "Maior perda",
+        "pista": "Ordem na pista",
+        "curva": "Curva",
+        "travagem": "Frenagem",
+        "entrada": "Entrada",
+        "vmin": "Mínima",
+        "saida": "Saída",
+        "aceleracao": "No fundo",
+        "mudanca": "Marcha",
+        "tempo": "Tempo",
+        "diferenca": "Diferença",
+        "entre": "Entre as curvas",
+        "total": "Volta toda",
+        "ver": "Ver a curva {n} nos gráficos",
+        "detalhe": "Medidas da curva {n}",
+        "perdes": "você perde tempo",
+        "ganhas": "você ganha tempo",
+        "igual": "igual",
+        "nota": "Frenagem e acelerador no fundo: metros desde a linha de chegada. Entrada e saída: km/h no primeiro e no último metro do trecho, iguais para as duas voltas. Marcha: a mais baixa. Um traço quer dizer sem medida.",
+        "numeracao": "Esta sessão não tem medidas por curva: as curvas são contadas 1, 2, 3… e podem não ser as do mapa.",
+        "nenhuma": "Sem curvas para mostrar nesta volta."
+      },
+      "numeros": {
+        "titulo": "Números da volta",
+        "medida": "Medida",
+        "tempo": "Tempo",
+        "setor": "Setor {n}",
+        "vmax": "Velocidade máxima",
+        "aFundo": "Acelerador no fundo",
+        "aTravar": "Freando",
+        "semPedais": "Sem pedais",
+        "passagens": "Trocas de marcha",
+        "pct": "{x}%",
+        "nota": "Em porcentagem do tempo da volta. No fundo: acelerador em 90% ou mais. Freando: freio em 10% ou mais. Sem pedais: os dois abaixo de 10%.",
+        "incompleta": "Sem totais numa volta com falhas na telemetria."
+      },
+      "consumo": {
+        "titulo": "Pneus e combustível",
+        "volta": "Volta",
+        "pneu": "Pneu",
+        "combustivel": "Combustível",
+        "desgaste": "Desgaste",
+        "kg": "{x} kg",
+        "pontos": "+{x}%",
+        "media": "Média",
+        "nota": "O que cada volta gastou. Desgaste: quanto subiu na volta, no pneu mais gasto. Só voltas feitas todas em pista.",
+        "sem": "Esta sessão não tem consumo de combustível nem desgaste dos pneus por volta."
+      },
+      "falta": "Esta sessão não tem por volta: temperaturas e pressões dos pneus, desgaste do motor e do câmbio."
     }
   },
   "painel": {

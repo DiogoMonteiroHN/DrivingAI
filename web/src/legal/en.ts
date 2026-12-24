@@ -235,6 +235,7 @@ export const en: TextosLegais = {
             "Session (\"sb-…\" cookies): keep you signed in after you sign in. They last until you sign out or, at most, 400 days.",
             "Language (\"lapsmate-lingua\"): remembers the language of the last page you opened. Lasts 1 year.",
             "Theme (\"lapsmate-tema\"): remembers whether you chose the light or dark theme. Lasts 1 year.",
+            "Session page mode (\"lapsmate-analise\"): remembers whether you chose the simple or the advanced mode. Lasts 1 year.",
             "Browser local storage: remembers whether you collapsed the dashboard sidebar and whether you turned on \"read aloud\" in the debrief. It stays in your browser until you clear it.",
             "Cloudflare Turnstile: on the sign-in and sign-up pages, Cloudflare's anti-bot check may use cookies or technical browser data to tell people from automated programs.",
             "Pixel choice (\"lapsmate-consentimento\"): remembers whether you accepted or declined the pixels in section 2. It also records which pixels were enabled when you accepted. Lasts 6 months; after that, or if we enable a new pixel, we ask again.",

@@ -25,6 +25,10 @@ export const COOKIE_TEMA = "lapsmate-tema";
 export const COOKIE_LINGUA = "lapsmate-lingua";
 export type Tema = "claro" | "escuro";
 export const temaValido = (v: string | undefined): Tema => (v === "escuro" ? "escuro" : "claro");
+/** Página de uma sessão: simples (o que se vê primeiro) ou avançado, se o piloto o escolher. */
+export const COOKIE_ANALISE = "lapsmate-analise";
+export type Analise = "simples" | "avancado";
+export const analiseValida = (v: string | undefined): Analise => (v === "avancado" ? "avancado" : "simples");
 
 export const hasLocale = (l: string | undefined): l is Locale =>
   l !== undefined && (LOCALES as readonly string[]).includes(l);
