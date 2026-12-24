@@ -460,12 +460,16 @@ await passo("exportar", "Exportar os meus dados (JSON e CSV)", async () => {
   nota(`descarregado: ${d2.suggestedFilename()} (${linhas.length} linhas)`);
 }, { depende: ["registo"] });
 
-/** Uma sessão de Sakhir com a telemetria das voltas no Storage, como a app a envia (SINTÉTICA). */
-async function sessaoComTelemetria(ctx, simulacoes) {
+/** Uma sessão de Sakhir com a telemetria das voltas no Storage, como a app a envia (SINTÉTICA).
+ *  `oficiais`: como a app 0.2.2, com os números oficiais das curvas, medidas em todas as voltas
+ *  menos a primeira (a de referência). `anulada`: { numero, m }, a volta que o jogo anulou e onde. */
+async function sessaoComTelemetria(ctx, simulacoes, { carro = "E2E sintético", oficiais = false, anulada = null } = {}) {
   const { token, user } = await tokenDaSessao(ctx);
   const [s] = await rest(token, "POST", "sessions", {
-    jogo: "f1-25", ano_regras: 2025, pista: "pista:3", carro: "E2E sintético", tipo_sessao: "corrida", condicoes: { inicio: "seco", sintetico: true },
+    jogo: "f1-25", ano_regras: 2025, pista: "pista:3", carro, tipo_sessao: "corrida",
+    condicoes: { inicio: "seco", sintetico: true, ...(oficiais ? { curvas: "oficiais" } : {}) },
   });
+  const medidas = [];
   const linhas = [];
   for (const [i, opcoes] of simulacoes.entries()) {
     const volta = simular(opcoes);
@@ -474,9 +478,17 @@ async function sessaoComTelemetria(ctx, simulacoes) {
       method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${token}`, "Content-Type": "application/octet-stream" }, body: ficheiro(volta, { numero: i + 1 }),
     });
     if (!r.ok) throw new Error(`Storage: ${r.status} ${await r.text()}`);
-    linhas.push({ session_id: s.id, numero: i + 1, tempo_ms: volta.tempoMs, valida: true, ficheiro_storage: caminho, mapa: i === 0 ? mapa() : null });
+    medidas.push(volta.medidas);
+    linhas.push({
+      session_id: s.id, numero: i + 1, tempo_ms: volta.tempoMs, valida: anulada?.numero !== i + 1, anulada_m: anulada?.numero === i + 1 ? anulada.m : null,
+      ficheiro_storage: caminho, mapa: i > 0 ? null : oficiais ? mapa({ todas: true, inicio: 3 }) : mapa(),
+    });
   }
   const voltas = await rest(token, "POST", "laps", linhas);
+  if (oficiais && voltas.length > 1) {
+    const porNumero = [...voltas].sort((a, b) => a.numero - b.numero);
+    await rest(token, "POST", "corner_metrics", porNumero.slice(1).flatMap((v, i) => medidas[i + 1].map((m) => ({ lap_id: v.id, ...m, delta_ms: 0 }))), { Prefer: "return=minimal" });
+  }
   return { id: s.id, token, voltas };
 }
 
@@ -556,6 +568,43 @@ await passo("avancado", "Modo avançado da sessão: gráficos, engenheiro, compa
   verifica(await estado(anonimo, dados) === 401, "sem sessão não devia haver dados");
   await anonimo.close();
 }, { depende: ["registo", "registo-b"] });
+
+await passo("avancado-oficiais", "Modo avançado com os números oficiais das curvas (sessão da app 0.2.2)", async () => {
+  // Volta 3: anulada na curva 12, que se faz a fundo e por isso só o mapa a tem.
+  const s = await sessaoComTelemetria(ctxA, [{}, { mexer: { 8: { antes: 14, kmh: -4, tarde: 16 } } }, { motor: 0.99 }], { carro: "f1", oficiais: true, anulada: { numero: 3, m: 3700 } });
+  const f1 = await sessaoComTelemetria(ctxA, [{ motor: 1.01 }], { carro: "f1", oficiais: true });
+  const f2 = await sessaoComTelemetria(ctxA, [{ motor: 1.01 }], { carro: "f2", oficiais: true });
+  await abrir(pa, `/pt/conta/sessoes/${s.id}`);
+  verifica((await pa.locator("h1").innerText()).includes("F1 2026"), "o título não diz a categoria do carro");
+  verifica(await pa.getByText("Anulada na curva 12", { exact: true }).isVisible(), "a tabela das voltas não diz onde foi anulada");
+  await pa.getByRole("button", { name: "Avançado", exact: true }).click();
+  const engenheiro = pa.locator("section[aria-labelledby=avancado-engenheiro]");
+  await engenheiro.getByText(/^Curva 8: travas 1\d\sm mais cedo/).waitFor({ timeout: 20_000 });
+  const curvas = pa.locator("section[aria-labelledby=avancado-curvas]");
+  await curvas.getByRole("button", { name: "Ordem na pista" }).click();
+  const numeros = await curvas.locator("tbody th").allInnerTexts();
+  verifica(numeros.map((x) => x.trim()).join(",") === "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15", `faltam curvas do circuito: ${numeros}`);
+  verifica(await pa.getByRole("link", { name: "posições das curvas (ODbL)" }).filter({ visible: true }).count() === 1, "falta a atribuição das posições das curvas");
+  await captura(pa, "sessao-avancado-oficiais");
+
+  // Só o mesmo carro: a outra sessão de F1 aparece, a de F2 não (nem pedida à mão).
+  const comparar = pa.locator("section[aria-labelledby=avancado-comparar]");
+  verifica(await comparar.getByText("mesma categoria (F1 2026)").isVisible(), "não diz com que carro se compara");
+  verifica(await comparar.locator(`option[value="m:${f1.voltas[0].id}"]`).count() === 1, "falta a minha outra sessão de F1");
+  verifica(await comparar.locator(`option[value="m:${f2.voltas[0].id}"]`).count() === 0, "uma volta de F2 aparece para comparar com F1");
+  const dados = `${SITE}/pt/conta/sessoes/${s.id}/avancado?a=${s.voltas[1].id}&b=m:`;
+  verifica((await ctxA.request.get(dados + f1.voltas[0].id)).status() === 200, "não abre a minha outra volta de F1");
+  verifica((await ctxA.request.get(dados + f2.voltas[0].id)).status() === 404, "comparou F1 com F2");
+
+  await comparar.locator("select").first().selectOption(s.voltas[2].id);
+  await engenheiro.getByText("Anulada na curva 12.").waitFor({ timeout: 20_000 });
+  await pa.setViewportSize({ width: 390, height: 844 });
+  const [conteudo, ecra] = await pa.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+  verifica(conteudo <= ecra, `a página anda para o lado a 390 px (${conteudo} > ${ecra})`);
+  await captura(pa, "sessao-avancado-oficiais-390");
+  await pa.setViewportSize({ width: 1280, height: 900 });
+  await pa.getByRole("button", { name: "Simples", exact: true }).click();
+}, { depende: ["registo"] });
 
 await passo("legais", "Páginas públicas e legais nas 4 línguas", async () => {
   const ctx = await novoContexto();

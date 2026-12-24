@@ -8,7 +8,7 @@ import { exigirConta } from "@/lib/conta";
 import { CircleCheck, Flag, Trophy } from "lucide-react";
 import { Cartao, CartaoResumo, Resumo } from "../../../_painel/blocos";
 import { condicaoDaSessao, temperaturaDaSessao, tipoDaSessao } from "@/lib/biblioteca";
-import { ondeAnulada, quilometros, zonasDaSessao } from "@/lib/anulada";
+import { ondeAnulada, textoAnulada, zonasDaSessao } from "@/lib/anulada";
 import { lerAnuladas } from "@/lib/anulada-dados";
 import { escolherMapa, numerosOficiais } from "@/lib/mapa";
 import { emPreparacao, tracadoDaPista } from "@/lib/pista-real";
@@ -111,12 +111,6 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   const zonas = zonasDaSessao(voltas);
   const onde = new Map(voltas.filter((v) => !v.valida).map((v) => [v.numero, ondeAnulada(anuladas.get(v.numero), zonas)]));
   const tiposOnde = new Set([...onde.values()].map((o) => o?.tipo));
-  const invalida = (n: number) => {
-    const o = onde.get(n);
-    if (!o) return t.invalida;
-    if (o.tipo === "inicio") return t.anulada.inicio;
-    return o.tipo === "curva" ? t.anulada.curva.replace("{n}", String(o.n)) : t.anulada.km.replace("{km}", quilometros(o.m, sep));
-  };
   // Simples ou avançado (modo.tsx): o avançado só se carrega a quem o liga.
   const analise = analiseValida((await cookies()).get(COOKIE_ANALISE)?.value);
   return (
@@ -164,7 +158,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
                       </td>
                       <td className="p-2 text-right tabular-nums">{v.valida ? diferenca(v.tempo_ms, melhor, sep) : "—"}</td>
                       <td className="p-2">
-                        {eMelhor ? t.aMelhor : v.valida ? (v.tempo_ms ? t.valida : t.semTempo) : invalida(v.numero)}
+                        {eMelhor ? t.aMelhor : v.valida ? (v.tempo_ms ? t.valida : t.semTempo) : textoAnulada(onde.get(v.numero), t.anulada, sep) ?? t.invalida}
                       </td>
                     </tr>
                   );

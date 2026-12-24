@@ -4,14 +4,17 @@ import type { Dictionary } from "@/i18n/dictionaries";
 import { FUSO, HTML_LANG, SEP_DECIMAL, type Locale } from "@/i18n/config";
 import {
   amostrar, bateCerto, completa, condicaoCrua, curvasLadoALado, diferencaAcumulada, falhas, mapaPorDistancia, mediasPorComposto,
-  mesmaPista, numerosDaVolta, parPorDefeito, passoDaGrelha, trocosComuns, trocosDaVolta, type Consumo,
+  mesmaPista, numerosDaVolta, parPorDefeito, passoDaGrelha, trocosDoPar, type Consumo,
 } from "./avancado";
+import { ondeAnulada, textoAnulada, zonasDaSessao } from "./anulada";
+import { lerAnuladas } from "./anulada-dados";
 import {
   comprimirPar, type Arranque, type Canais, type ErroPar, type LadoVolta, type MapaAvancado, type OpcaoFora, type Par, type Referencia, type RespostaPar,
 } from "./avancado-grafico";
+import { carroConhecido, rotuloCarro } from "./carros";
 import { lerFicheiro, type OpcaoDuelo } from "./duelo-dados";
 import { analisar, claros, fecho, frases, resumo } from "./engenheiro-ve";
-import { escolherMapa } from "./mapa";
+import { escolherMapa, numerosOficiais } from "./mapa";
 import { ficheiroDaVoltaAberta, type VoltaAberta } from "./voltas-abertas-dados";
 
 // Modo avançado de uma sessão: as leituras. Tudo com a sessão do piloto (RLS), nunca com
@@ -26,7 +29,11 @@ type Volta = {
 export type Contexto = {
   supabase: SupabaseClient; userId: string; lang: Locale; d: Dictionary;
   sessao: { id: string; jogo: string; pista: string; carro: string };
+  /** A condição com que se procuram voltas fora desta sessão. `null`: não se sabe a condição ou
+   *  o carro, e só se comparam voltas desta (podia ser seco contra chuva, ou F1 contra F2). */
   condicao: ReturnType<typeof condicaoCrua>;
+  /** As curvas têm os números oficiais do circuito. */
+  oficiais: boolean;
   voltas: Volta[];
 };
 type Ficheiro = NonNullable<Awaited<ReturnType<typeof lerFicheiro>>>;
@@ -53,11 +60,16 @@ export async function lerContexto(supabase: SupabaseClient, userId: string, id: 
   if (error) return "erro";
   if (!data) return null;
   const { laps, condicoes, ...sessao } = data as unknown as Contexto["sessao"] & { laps: Volta[]; condicoes: unknown };
-  return { supabase, userId, lang, d, sessao, condicao: condicaoCrua(condicoes), voltas: [...laps].sort((a, b) => a.numero - b.numero) };
+  return {
+    supabase, userId, lang, d, sessao, condicao: carroConhecido(sessao.carro) ? condicaoCrua(condicoes) : null,
+    oficiais: numerosOficiais(sessao.jogo, condicoes), voltas: [...laps].sort((a, b) => a.numero - b.numero),
+  };
 }
 
-/** Só a sessão atual tem a certeza do mesmo carro: no F1 25 a app não regista a equipa. */
+/** Só a sessão atual tem a certeza do mesmo carro: no F1 25 a app sabe a categoria (F1 2026,
+ *  F2…), mas não a equipa. */
 const semEquipa = (c: Contexto) => c.sessao.jogo === "f1-25";
+const nomeDoCarro = (c: Contexto) => rotuloCarro(c.sessao.carro, c.lang, c.sessao.jogo);
 
 type MinhaSessao = { id: string; created_at: string; condicoes: unknown; laps: (Omit<Volta, "mapa" | "corner_metrics">)[] };
 
@@ -168,7 +180,6 @@ async function lerComparada(c: Contexto, a: Volta, ref: Referencia): Promise<Com
       tempoMs: v.tempo_ms as number, setores: setoresDe(v), numero: v.numero, minha: true, ficheiro,
     } : "semFicheiro";
   }
-  // Fora desta sessão, sem saber a condição não se compara: podia ser seco contra chuva.
   if (!c.condicao) return "naoEncontrada";
   if (ref.origem === "m") {
     const { data } = await c.supabase
@@ -209,12 +220,13 @@ export async function carregarPar(c: Contexto, idA: string, ref: Referencia | nu
   const sep = SEP_DECIMAL[c.lang];
   const a = c.voltas.find((v) => v.id === idA);
   if (!a) return falha("naoEncontrada");
-  const [fa, b, compostos] = await Promise.all([
+  const [fa, b, compostos, anuladas] = await Promise.all([
     lerFicheiro(c.supabase, a.ficheiro_storage),
     ref ? lerComparada(c, a, ref) : null,
     ref?.origem === "s" || ref?.origem === "m"
       ? c.supabase.from("lap_consumo").select("lap_id, composto").in("lap_id", [a.id, ref.id]).then((r) => (r.data ?? []) as { lap_id: string; composto: number | null }[])
       : [],
+    a.valida ? null : lerAnuladas(c.supabase, c.sessao.id),
   ]);
   if (typeof b === "string") return falha(b);
   if (!fa || fa.amostras.length < 2 || (b && b.ficheiro.amostras.length < 2)) return falha("semFicheiro");
@@ -225,8 +237,7 @@ export async function carregarPar(c: Contexto, idA: string, ref: Referencia | nu
   const [sa, sb] = [fa.amostras, fb?.amostras ?? null];
 
   const escolhido = escolherMapa(c.voltas)?.mapa ?? null;
-  const daSessao = trocosComuns(c.voltas, comprimentoM);
-  const { trocos, daSessao: numeracaoDaSessao } = daSessao.length ? { trocos: daSessao, daSessao: true } : trocosDaVolta(sb ?? sa, comprimentoM, escolhido);
+  const { trocos, daSessao: numeracaoDaSessao } = trocosDoPar(c.voltas, sb ?? sa, comprimentoM, c.oficiais);
   const curvas = curvasLadoALado(sa, sb, trocos);
 
   const canais = (g: Canais): Canais => ({ v: g.v, ac: g.ac, tr: g.tr, mu: g.mu, vo: g.vo });
@@ -248,14 +259,16 @@ export async function carregarPar(c: Contexto, idA: string, ref: Referencia | nu
     const m = falhas(s, comprimentoM).reduce((x, [p, q]) => x + q - p, 0);
     return m > 0 ? [t.avisos.incompleta.replace("{v}", () => maiuscula(quem)).replace("{m}", String(m))] : [];
   };
+  // Onde o jogo anulou a volta, dito como na tabela das voltas (e com as mesmas curvas).
+  const onde = anuladas && textoAnulada(ondeAnulada(anuladas.get(a.numero), zonasDaSessao(c.voltas)), c.d.conta.sessoes.anulada, sep);
   const avisos = [
-    ...(a.valida ? [] : [t.avisos.anulada.replace("{v}", fraseA)]),
+    ...(a.valida ? [] : [`${t.avisos.anulada.replace("{v}", fraseA)}${onde ? ` ${onde}.` : ""}`]),
     ...(fa.boxes ? [t.avisos.boxes.replace("{v}", maiuscula(fraseA))] : []),
     ...(b && fb?.boxes ? [t.avisos.boxes.replace("{v}", () => maiuscula(b.naFrase))] : []),
     ...semFalhas(fraseA, sa),
     ...(b && sb ? semFalhas(b.naFrase, sb) : []),
     ...(bate ? [] : [t.avisos.oficial]),
-    ...(b && b.numero === null && semEquipa(c) ? [t.avisos.equipa] : []),
+    ...(b && b.numero === null && semEquipa(c) ? [t.avisos.equipa.replace("{carro}", nomeDoCarro(c))] : []),
     ...(b && pa?.nome && pb?.nome && pa.x !== pb.x
       ? [t.avisos.pneus.replace("{a}", fraseA).replace("{b}", b.naFrase).replace("{ca}", pa.nome.toLocaleLowerCase()).replace("{cb}", pb.nome.toLocaleLowerCase())] : []),
     ...(b?.numero != null && Math.abs(a.numero - b.numero) >= VOLTAS_LONGE
@@ -280,7 +293,7 @@ export async function carregarPar(c: Contexto, idA: string, ref: Referencia | nu
     resumo: [cabeca, fim].filter(Boolean).join(" ") || null, frases: frases(ditos, t.frases, sep), avisos,
   };
   const mapa: MapaAvancado | null = escolhido
-    && mapaPorDistancia(escolhido, comprimentoM, new Map(numeracaoDaSessao ? curvas.map((x) => [x.curva, x.apice]) : []));
+    && mapaPorDistancia(escolhido, comprimentoM, new Map(numeracaoDaSessao ? curvas.filter((x) => !x.soNoMapa).map((x) => [x.curva, x.apice]) : []));
   return { par: comprimirPar(par), erro: null, mapa };
 }
 
@@ -305,18 +318,21 @@ export async function carregarArranque(c: Contexto): Promise<Arranque> {
   const numero = new Map(c.voltas.map((v) => [v.id, v.numero]));
   const condicoes = c.d.conta.progresso.condicoes as Record<string, string>;
   const { comparar, engenheiro, graficos, curvas, numeros, consumo: tConsumo, falta } = t;
+  const osm = c.d.conta.sessoes.mapa.real;
   return {
     textos: { comparar, engenheiro, graficos, curvas, numeros, consumo: tConsumo, falta },
     compostos: consumo?.length ? (c.d.conta.estilo.compostos as Record<string, string>) : {},
     voltas: c.voltas.map((v) => ({ id: v.id, n: v.numero, ms: v.tempo_ms, valida: v.valida, tele: !!v.ficheiro_storage })),
     fora: { m: m ?? [], e: e ?? [], o: o?.lista ?? [] },
     contexto: c.condicao
-      ? (semEquipa(c) ? comparar.iguaisSemEquipa : comparar.iguais).replace("{c}", (condicoes[c.condicao.valor] ?? c.condicao.valor).toLocaleLowerCase())
-      : comparar.semCondicao,
+      ? (semEquipa(c) ? comparar.iguaisSemEquipa.replace("{carro}", nomeDoCarro(c)) : comparar.iguais)
+        .replace("{c}", (condicoes[c.condicao.valor] ?? c.condicao.valor).toLocaleLowerCase())
+      : carroConhecido(c.sessao.carro) ? comparar.semCondicao : comparar.semCarro,
     condicaoConhecida: !!c.condicao,
     falhaMinhas: m === null,
     falhaOutros: e === null || o === null,
     abertasCortadas: o?.cortada ?? false,
+    osm: c.oficiais ? { contribuidores: osm.contribuidores, dados: osm.dados, dadosCurvas: osm.dadosCurvas } : null,
     consumo: consumo && {
       linhas: consumo.map((x) => ({ n: numero.get(x.lap_id) ?? 0, composto: x.composto, kg: x.combustivel_kg, pct: x.desgaste_pct })).sort((x, y) => x.n - y.n),
       medias: mediasPorComposto(consumo),

@@ -35,6 +35,22 @@
   - a numeração das curvas nas outras pistas (só Sakhir foi conferida com voltas reais) e a orientação do mapa nelas;
   - as línguas por rever: textos novos em pt-BR, es-ES e en-GB (botão, painel, categorias, voltas anuladas) e as frases das vozes com os tempos por extenso.
 
+## Modo avançado na página da sessão (no ar desde 24/12/2026, #462)
+
+- **O que mostra:** um interruptor Simples/Avançado na página da sessão (fica lembrado no browser). O avançado compara duas voltas: uma da sessão com outra dela, das outras sessões do piloto, dos colegas de equipa ou das voltas abertas, sempre na mesma pista, com o mesmo carro e a mesma condição no início. Traz os gráficos por distância (diferença de tempo, velocidade, acelerador, travão, mudança e volante), o mapa com o ponto da pista, as medidas curva a curva, os números da volta, pneus e combustível por volta, e "O que o engenheiro vê": até 3 frases, por regras e sem IA, só com perda clara e prova medida.
+- **Com a 0.2.2** (ramo `passo/app-0.2.2-junta`, por publicar com ela):
+  - nas sessões com os números oficiais entram todas as curvas do circuito, com as zonas e os números da tabela simples e do debrief. As que se fazem a fundo só existem no mapa: medem-se no bocado de pista que sobra entre as outras, e para as frases são reta, a não ser que uma das voltas levante o pé ou trave ali. Quando não há lugar entre duas, medem-se juntas ("1+2", "14+15" em Sakhir);
+  - as sessões antigas e os outros jogos ficam como estavam, só com as curvas que a app mediu;
+  - fora da sessão, F1 só se compara com F1 e F2 com F2 (a chave nova do carro); no F1 25 a app sabe a categoria mas não a equipa, e a página di-lo. Sem carro registado, só se comparam voltas da mesma sessão;
+  - uma volta anulada diz também onde ("Anulada na curva N"), com o texto da tabela das voltas.
+- **Limites provisórios:** os das frases (0,05 s no troço; 5 m na travagem; 3 km/h na mínima, na saída e na velocidade máxima; 10 m no acelerador a fundo) e os dos troços das curvas a fundo (de 50 m antes a 100 m depois do meio; junta-se a uma curva medida a menos de 20 m) são escolhas do Claude, por afinar com voltas reais (os testes usam voltas simuladas).
+- **Voltas abertas:** só entram as 100 mais rápidas da pista, de todos os carros; quando nenhuma delas serve, a página diz que pode haver outras.
+- **Colegas de equipa:** quem partilha as voltas no Duelo passa a mostrar a volta inteira aos colegas (o texto da partilha diz isso). A 24/12 não havia nenhuma partilha em produção.
+- **O que falta:**
+  - a app ainda não guarda por volta as temperaturas e as pressões dos pneus nem o desgaste do motor e da caixa (a página di-lo);
+  - as sessões de F1 25 gravadas antes da 0.2.2 ficaram todas como F1 de 2026, mesmo que fossem de F2 ou do carro de 2025: aí a comparação com sessões novas pode juntar carros diferentes, e nada na sessão permite sabê-lo;
+  - ver com voltas reais as frases, os troços juntos e as curvas feitas a fundo.
+
 ## Produção (20/12/2026)
 
 - **Supabase:** projeto `lapsmate` (ref `qudkjkowzydkkswdezxt`, Paris, plano grátis) na organização pessoal DMCAD. As 25 migrações estão aplicadas e conferidas contra a base de testes local (funções, tabelas, políticas, permissões, triggers e buckets iguais). Vault e `config_voz_servidor()` fechados a `anon`/`authenticated`, todas as tabelas com RLS, pg_cron com `apagar-relatorios`.

@@ -1,6 +1,8 @@
 "use client";
 
-import { type CurvaAvancada, IGUAL_MS, type Janela, type MapaAvancado, noMapa, trocoNoMapa } from "@/lib/avancado-grafico";
+import { useMemo } from "react";
+import { type CurvaAvancada, IGUAL_MS, type Janela, type MapaAvancado, noMapa, numerosNaPista, trocoNoMapa } from "@/lib/avancado-grafico";
+import { colocarNumeros, type TamanhoNumeros } from "@/lib/mapa";
 import { type Cursor, useCursor } from "./cursor";
 
 const linha = (pts: [number, number][]) => pts.map(([x, y]) => `${Math.round(x)},${Math.round(y)}`).join(" ");
@@ -24,34 +26,32 @@ export function MapaCursor({ mapa, comprimentoM, curvas, janela, cursor, rotulo,
           strokeWidth={pequeno ? 26 : 34} strokeOpacity={pequeno ? 1 : 0.22} strokeLinecap="round" strokeLinejoin="round" />
       )}
       {!pequeno && <Meta mapa={mapa} comprimentoM={comprimentoM} />}
-      {!pequeno && numeros(mapa, curvas, comprimentoM).map(({ n, x, y }) => (
-        <text key={n} x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize={40} fontWeight={600} fill="var(--texto-2)"
-          stroke="var(--superficie)" strokeWidth={10} paintOrder="stroke" className="font-titulo">
-          {n}
-        </text>
-      ))}
+      {!pequeno && <Numeros mapa={mapa} curvas={curvas} comprimentoM={comprimentoM} />}
       <Ponto mapa={mapa} comprimentoM={comprimentoM} cursor={cursor} raio={pequeno ? 52 : 22} />
     </svg>
   );
 }
 
-/** Onde pôr os números das curvas: do lado de fora da pista (a partir do meio do desenho), mais
- *  longe quando ficavam em cima de outro. */
-function numeros(mapa: MapaAvancado, curvas: CurvaAvancada[], comprimentoM: number) {
-  const [cx, cy] = mapa.pts.reduce(([x, y], p) => [x + p[0] / mapa.pts.length, y + p[1] / mapa.pts.length], [0, 0]);
-  const postos: { n: number; x: number; y: number }[] = [];
-  for (const c of curvas) {
-    const [x, y] = noMapa(mapa, c.apice, comprimentoM);
-    const r = Math.hypot(x - cx, y - cy) || 1;
-    const em = (longe: number) => ({
-      n: c.curva,
-      x: Math.min(Math.max(x + ((x - cx) / r) * longe, 24), mapa.largura - 24),
-      y: Math.min(Math.max(y + ((y - cy) / r) * longe, 24), mapa.altura - 24),
-    });
-    const livre = [46, -46, 90, -90].map(em).find((p) => postos.every((q) => Math.hypot(p.x - q.x, p.y - q.y) > 48));
-    postos.push(livre ?? em(46));
-  }
-  return postos;
+/** O mapa ocupa uns 300 px: números maiores do que no da página simples. Nenhum fica em cima da
+ *  pista, onde estão as cores e o cursor. */
+const TAMANHO: TamanhoNumeros = { caixa: 56, letra: 42, outra: 56, letraOutra: 36 };
+
+/** Os números das curvas ao lado da pista, sem se taparem; as que só o mapa tem, mais discretas. */
+function Numeros({ mapa, curvas, comprimentoM }: { mapa: MapaAvancado; curvas: CurvaAvancada[]; comprimentoM: number }) {
+  const numeros = useMemo(() => {
+    const daPista = numerosNaPista(curvas);
+    const d = { largura: mapa.largura, altura: mapa.altura, pontos: mapa.pts, curvas: daPista.map((c) => ({ n: c.n, xy: noMapa(mapa, c.em, comprimentoM) })) };
+    return colocarNumeros(d, () => false, TAMANHO).map((c) => ({ ...c, forte: !!daPista.find((x) => x.n === c.n)?.forte }));
+  }, [mapa, curvas, comprimentoM]);
+  return numeros.map(({ n, xy, em, forte }) => (
+    <g key={n}>
+      <line x1={xy[0]} y1={xy[1]} x2={em[0]} y2={em[1]} stroke="var(--texto-3)" strokeWidth={3} />
+      <text x={em[0]} y={em[1]} textAnchor="middle" dominantBaseline="central" fontSize={forte ? TAMANHO.letra : TAMANHO.letraOutra}
+        fontWeight={forte ? 600 : 400} fill={forte ? "var(--texto-2)" : "var(--texto-3)"} stroke="var(--superficie)" strokeWidth={12} paintOrder="stroke" className="font-titulo">
+        {n}
+      </text>
+    </g>
+  ));
 }
 
 /** A meta: um risco atravessado na pista. */

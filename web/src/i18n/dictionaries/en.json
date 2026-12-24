@@ -1604,6 +1604,7 @@
         "ninguem": "No comparison",
         "iguais": "Same track, same car and same conditions at the start of the session ({c}).",
         "semCondicao": "The app did not record the conditions of this session, so you can only compare laps from this session.",
+        "semCarro": "The app did not record the car of this session, so you can only compare laps from this session.",
         "semNinguem": "You have no other valid lap with telemetry on this track with this car in these conditions yet. Do more laps and compare them here.",
         "semOutros": "No other drivers have laps on this track with this car in these conditions yet. Share laps with {equipa} or look for {abertas}.",
         "equipa": "your team",
@@ -1613,7 +1614,7 @@
         "semFicheiro": "The telemetry of one of the laps could not be read. Pick another lap or try later.",
         "outraPista": "The two laps are from different versions of this track. They cannot be compared metre by metre.",
         "naoEncontrada": "That lap is no longer available. Pick another one.",
-        "iguaisSemEquipa": "Outside this session: same track and same conditions at the start of the session ({c}). In F1 25 the app does not record the team: the car may be a different one.",
+        "iguaisSemEquipa": "Outside this session: same track, same category ({carro}) and same conditions at the start of the session ({c}). The app does not record the team: the car may be another team's.",
         "falhaMinhas": "Your other sessions could not be loaded. Refresh the page to try again.",
         "semOutrosCortada": "None of the 100 fastest open laps on this track is with this car in these conditions. There may be others: look for {abertas} or share laps with {equipa}.",
         "espera": "Too many requests in a row: this comparison opens by itself in {s} s. Until then you see the previous one."
@@ -1635,7 +1636,7 @@
         "pneus": "Different tyres: {a} on {ca}, {b} on {cb}.",
         "longe": "The two laps are {n} laps apart: fuel and tyres may not have been the same.",
         "semCurvas": "No corners could be found in this lap.",
-        "equipa": "In F1 25 the app does not record the team: the two laps may be from different cars."
+        "equipa": "Both laps are {carro}, but the app does not record the team: the cars may be different."
       },
       "engenheiro": {
         "titulo": "What the engineer sees",
@@ -1762,6 +1763,8 @@
         "igual": "level",
         "nota": "Braking and full throttle: metres from the finish line. Lifts: came off the throttle without braking. Entry and exit: km/h at the first and last metre of the section, the same for both laps. Gear: the lowest. A dash means no clear measurement.",
         "numeracao": "This session has no corner measurements: corners are counted 1, 2, 3… and may not match the map.",
+        "oficiais": "Turn numbers are the circuit's official ones. For a turn taken flat out, the section is what is left between the others: at most from 50 m before to 100 m after its middle.",
+        "juntas": "Turns with a + (such as 1+2) are measured together: the second comes before the throttle is back to full, or right after.",
         "nenhuma": "No corners to show in this lap.",
         "levanta": "lifts {m}",
         "sempre": "always"

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   amostrar, bateCerto, completa, condicaoCrua, criarLimite, curvasLadoALado, diferencaAcumulada, falhas, idDeVolta,
   lerReferencia, mapaPorDistancia, mediasPorComposto, medirLado, mesmaPista, numerosDaVolta, semCurva, parPorDefeito, passoDaGrelha,
-  servemDeComparacao, tempoNoTroco, trocosComuns, trocosDaVolta, type VoltaDaLista,
+  servemDeComparacao, tempoNoTroco, trocosComuns, trocosDasZonas, trocosDaVolta, trocosDoPar, type VoltaDaLista,
 } from "./avancado.ts";
 import { medirNoTroco } from "./duelo.ts";
 import type { Amostra } from "./volta-ficheiro.ts";
@@ -172,6 +172,74 @@ test("troços: os da volta com mais curvas medidas, para todas as voltas da sess
   ], 1000);
   assert.deepEqual(t, [{ curva: 1, w0: 160, w1: 410 }, { curva: 2, w0: 550, w1: 800 }]);
   assert.deepEqual(trocosComuns([], 1000), []);
+});
+
+test("números oficiais: todas as curvas do circuito, sem cortar as medidas nem repetir metros", () => {
+  // Sakhir (5412 m): as travagens de 24/12 e as posições oficiais; o acelerador a fundo é inventado.
+  const medidas: Record<number, [number, number]> = {
+    1: [584, 850], 4: [1403, 1620], 6: [1826, 1960], 8: [2161, 2360], 10: [2678, 2860], 11: [3346, 3560], 13: [4001, 4200], 14: [4793, 4992],
+  };
+  const oficiais = [726, 829, 940, 1526, 1795, 1892, 2014, 2263, 2634, 2733, 3460, 3835, 4130, 4923, 5008];
+  const t = trocosDasZonas(oficiais.map((v, i) => (medidas[i + 1]
+    ? { n: i + 1, de: medidas[i + 1][0], ate: medidas[i + 1][1] } : { n: i + 1, de: v - 50, ate: v + 100, vertice: v })), 5412);
+  // A 2 faz-se antes de a 1 voltar a fundo; a 15, a 16 m de a 14 lá chegar.
+  assert.deepEqual(t.flatMap((x) => (x.com ? [[x.curva, ...x.com.map((c) => c.curva)]] : [])), [[1, 2], [14, 15]]);
+  assert.deepEqual(t.map((x) => x.curva), [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+  for (const [i, x] of t.entries()) {
+    assert.ok(i === 0 || x.w0 >= t[i - 1].w1, `a ${x.curva} começa antes de acabar a anterior`);
+    if (x.vertice === undefined) assert.ok(x.w0 <= medidas[x.curva][0] && x.w1 >= medidas[x.curva][1], `cortou a ${x.curva}`);
+    else assert.ok(x.w0 <= x.vertice - 10 && x.w1 >= x.vertice + 10, `sem lugar para a ${x.curva}`);
+  }
+  // Longe das outras: 50 m antes e 100 m depois do meio, e os pedais desde 100 m antes.
+  assert.deepEqual(t.find((x) => x.curva === 12), { curva: 12, w0: 3785, w1: 3935, vertice: 3835, pedais: [3685, 3935] });
+  // Encostada à 6: o troço da 5 acaba 10 m depois do meio dela, e a 6 procura a travagem onde sempre.
+  assert.deepEqual([t[3].w1, t[4].w0, t[4].pedais], [1805, 1805, [1676, 2060]]);
+  assert.deepEqual(trocosDasZonas([], 5412), []);
+});
+
+test("curva só no mapa: a fundo, a levantar o pé, ou a travagem da curva seguinte", () => {
+  const troco = { curva: 12, w0: 350, w1: 500, vertice: 400, pedais: [250, 500] as [number, number] };
+  const m = (s: Amostra[]) => {
+    const x = medirLado(s, troco);
+    return [x.pedal, x.travagemM, x.aceleracaoM, x.ms];
+  };
+  const reta = volta(2000, 2000, 180);
+  assert.deepEqual(m(reta), ["fundo", null, null, 3000]);
+  assert.deepEqual(m(reta.map((x) => (x.d >= 380 && x.d < 420 ? { ...x, acel: 0.5 } : x))), ["levanta", 380, 420, 3000]);
+  // Já a travar para a curva a seguir, ou ainda a sair da anterior: não é desta.
+  assert.deepEqual(m(reta.map((x) => (x.d >= 480 ? { ...x, acel: 0, trav: 0.9 } : x))).slice(0, 3), [null, null, null]);
+  assert.deepEqual(m(reta.map((x) => (x.d < 360 ? { ...x, acel: 0.6 } : x))).slice(0, 3), [null, null, null]);
+  // O número e o cursor ficam no meio da curva, não no ponto mais lento do troço.
+  const [c] = curvasLadoALado(volta(480, 600, 90), null, [troco]);
+  assert.deepEqual([c.apice, c.soNoMapa], [400, true]);
+});
+
+test("curva medida com outra logo a seguir: o acelerador a fundo pode vir já no troço dela", () => {
+  const a = volta(400, 500, 90);
+  assert.equal(medirLado(a, { curva: 1, w0: 350, w1: 480 }).aceleracaoM, null);
+  const m = medirLado(a, { curva: 1, w0: 350, w1: 480, pedais: [250, 580] });
+  assert.deepEqual([m.travagemM, m.aceleracaoM, m.ms], [400, 500, 5000 - 20 * 50 + 80 * 40 - 4000 + 1000]);
+});
+
+test("par: com números oficiais entram todas as curvas; sem eles fica tudo como estava", () => {
+  // Ida e volta em 1000 m, com um ponto a cada 10: a 1 (450 m) medida e a 2 (800 m) só no mapa.
+  const mapa: Mapa = { pts: Array.from({ length: 100 }, (_, i) => (i < 50 ? [i * 10, 0] : [990 - i * 10, 10])), curvas: [[1, 450, 0], [2, 190, 10]] };
+  const s = volta(400, 500, 90);
+  const comMedidas = [
+    { numero: 1, valida: true, tempo_ms: 80_000, mapa, corner_metrics: [] },
+    { numero: 2, valida: true, tempo_ms: 81_000, mapa: null, corner_metrics: [{ curva: 1, travagem_m: 400, aceleracao_m: 500 }] },
+  ];
+  const antiga = trocosDoPar(comMedidas, s, 1000, false);
+  assert.deepEqual(antiga, { trocos: trocosComuns(comMedidas, 1000), daSessao: true });
+  const oficial = trocosDoPar(comMedidas, s, 1000, true);
+  assert.equal(oficial.daSessao, true);
+  assert.deepEqual(oficial.trocos.map(({ curva, w0, w1, vertice }) => [curva, w0, w1, vertice]), [[1, 350, 600, undefined], [2, 750, 900, 800]]);
+  // Só a volta de referência, sem medidas: as desta volta, com os números do mapa.
+  const so = trocosDoPar(comMedidas.slice(0, 1), s, 1000, true);
+  assert.deepEqual([so.daSessao, so.trocos.map((t) => t.curva)], [true, [1, 2]]);
+  assert.deepEqual([so.trocos[0].w0, so.trocos[0].w1], [350, 600]);
+  // Sem mapa não há de onde tirar números: contam-se 1, 2, 3…
+  assert.equal(trocosDoPar([{ ...comMedidas[0], mapa: null }], s, 1000, true).daSessao, false);
 });
 
 /** Um quadrado de 400 de perímetro com um ponto a cada 25 (16 pontos) numa pista de 4000 m. */

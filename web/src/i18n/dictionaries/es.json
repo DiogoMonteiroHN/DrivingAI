@@ -1604,6 +1604,7 @@
         "ninguem": "Sin comparación",
         "iguais": "Misma pista, mismo coche y misma condición al inicio de la sesión ({c}).",
         "semCondicao": "La app no registró la condición de esta sesión. Por eso solo comparas vueltas de esta sesión.",
+        "semCarro": "La app no registró el coche de esta sesión. Por eso solo comparas vueltas de esta sesión.",
         "semNinguem": "Aún no tienes otra vuelta válida con telemetría en este circuito, con este coche y estas condiciones. Da más vueltas y compara aquí.",
         "semOutros": "Todavía no hay vueltas de otros pilotos en esta pista con este coche y esta condición. Comparte las vueltas con {equipa} o busca {abertas}.",
         "equipa": "tu equipo",
@@ -1613,7 +1614,7 @@
         "semFicheiro": "No se ha podido leer la telemetría de una de las vueltas. Elige otra o inténtalo más tarde.",
         "outraPista": "Las dos vueltas son de versiones distintas de esta pista. No se pueden comparar metro a metro.",
         "naoEncontrada": "Esa vuelta ya no está disponible. Elige otra.",
-        "iguaisSemEquipa": "Fuera de esta sesión: misma pista y misma condición al inicio de la sesión ({c}). En F1 25 la app no registra el equipo: el coche puede ser otro.",
+        "iguaisSemEquipa": "Fuera de esta sesión: misma pista, misma categoría ({carro}) y misma condición al inicio de la sesión ({c}). La app no registra el equipo: el coche puede ser de otro.",
         "falhaMinhas": "No se han podido ver tus otras sesiones. Actualiza la página para volver a intentarlo.",
         "semOutrosCortada": "Ninguna de las 100 vueltas abiertas más rápidas de esta pista es de este coche y esta condición. Puede haber otras: busca en las {abertas} o comparte las vueltas con {equipa}.",
         "espera": "Demasiadas peticiones seguidas: esta comparación se abre sola en {s} s. Hasta entonces ves la anterior."
@@ -1635,7 +1636,7 @@
         "pneus": "Neumáticos distintos: {a} con {ca}, {b} con {cb}.",
         "longe": "Hay {n} vueltas entre las dos: el combustible y los neumáticos podían no ser ya los mismos.",
         "semCurvas": "No se han podido encontrar curvas en esta vuelta.",
-        "equipa": "En F1 25 la app no registra el equipo: las dos vueltas pueden ser de coches distintos."
+        "equipa": "Las dos vueltas son de {carro}, pero la app no registra el equipo: los coches pueden ser distintos."
       },
       "engenheiro": {
         "titulo": "Lo que ve el ingeniero",
@@ -1762,6 +1763,8 @@
         "igual": "igual",
         "nota": "Frenada y acelerador a fondo: metros desde la meta. Levanta: soltó el acelerador sin frenar. Entrada y salida: km/h en el primer y el último metro del tramo, iguales para las dos vueltas. Marcha: la más baja. Una raya significa sin medida clara.",
         "numeracao": "Esta sesión no tiene medidas por curva: las curvas se cuentan 1, 2, 3… y pueden no ser las del mapa.",
+        "oficiais": "Los números de las curvas son los oficiales del circuito. En una curva a fondo, el tramo es lo que queda entre las demás: como máximo, de 50 m antes a 100 m después de su centro.",
+        "juntas": "Las curvas con + (como 1+2) se miden juntas: la segunda llega antes de que el acelerador vuelva a fondo, o justo después.",
         "nenhuma": "No hay curvas que mostrar en esta vuelta.",
         "levanta": "levanta {m}",
         "sempre": "siempre"

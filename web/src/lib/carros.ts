@@ -22,11 +22,14 @@ const TEXTOS: Readonly<Record<string, { classico: string; generico: string; cate
   en: { classico: "F1 Classic", generico: "F1 Generic", categoria: "Category {n}", desconhecido: "Unknown car" },
 };
 
+/** A app soube que carro era? Com "carro:?" duas sessões iguais podem ser de carros diferentes. */
+export const carroConhecido = (carro: string): boolean => carro !== "carro:?";
+
 /** Nome da categoria do F1 25 na língua do site; null se não for um carro do F1 25. */
 export function nomeCarro(carro: string, lang = "en", jogo = "f1-25"): string | null {
   if (jogo !== "f1-25") return null;
   const t = TEXTOS[lang] ?? TEXTOS.en;
-  if (carro === "carro:?") return t.desconhecido;
+  if (!carroConhecido(carro)) return t.desconhecido;
   if (carro === "formula-1") return t.classico;
   if (carro === "formula-3") return t.generico;
   if (Object.hasOwn(F1_25, carro)) return F1_25[carro];

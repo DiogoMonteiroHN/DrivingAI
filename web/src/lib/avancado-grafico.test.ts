@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  area, centesimas, comprimir, curvaEm, curvaVizinha, difCurta, difDesde, escalaDif, expandir, fimDoTroco, indiceEm, janela, janelaDoTroco, linha, marcas, noMapa, trocoNoMapa, valorEm,
+  area, centesimas, comprimir, curvaEm, curvaVizinha, difCurta, difDesde, escalaDif, expandir, fimDoTroco, indiceEm, janela, janelaDoTroco, linha, marcas, noMapa, nomeDaCurva, numerosNaPista, trocoNoMapa, valorEm,
   type CurvaAvancada, type MapaAvancado,
 } from "./avancado-grafico.ts";
 
@@ -9,6 +9,13 @@ test("comprimir e expandir: ida e volta, com os buracos no sítio", () => {
   const s = [100, 104, null, null, 98, 98, 0];
   assert.deepEqual(comprimir(s), [100, 4, null, null, -6, 0, -98]);
   assert.deepEqual(expandir(comprimir(s)), s);
+});
+
+test("números das curvas: o nome diz as que se fazem juntas; as medidas vêm primeiro", () => {
+  const c = (curva: number, apice: number, soNoMapa: boolean, com: CurvaAvancada["com"] = []) => ({ curva, apice, soNoMapa, com }) as CurvaAvancada;
+  const curvas = [c(1, 736, false, [{ curva: 2, em: 829 }]), c(3, 940, true), c(10, 2747, false, [{ curva: 9, em: 2634 }])];
+  assert.deepEqual(curvas.map(nomeDaCurva), ["1+2", "3", "9+10"]);
+  assert.deepEqual(numerosNaPista(curvas).map((x) => [x.n, x.em, x.forte]), [[1, 736, true], [10, 2747, true], [2, 829, false], [3, 940, false], [9, 2634, false]]);
 });
 
 test("linha: metros no eixo, corta onde não há dados, degraus na mudança", () => {

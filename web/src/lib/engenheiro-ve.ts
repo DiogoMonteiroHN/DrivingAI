@@ -76,8 +76,14 @@ function provaDosPedais(a: LadoCurva, b: LadoCurva, ruido: (x: number | null, y:
   return a.pedal === "fundo" ? [] : prova(a.pedal === "trava" ? "travagem" : "levanta", a.travagemM, b.travagemM, ruido(a.travagemM, b.travagemM));
 }
 
+/** Uma curva que só o mapa tem conta como curva se alguém lá travou ou levantou o pé; feita a
+ *  fundo, faz parte da reta. */
+const contaComoCurva = (c: CurvaAvancada) =>
+  !c.soNoMapa || [c.a, c.b].some((l) => l?.pedal === "trava" || l?.pedal === "levanta");
+
 /** A volta toda em troços, pela ordem na pista, com o que cada um custou e as provas claras. */
-export function analisar(a: Amostra[], b: Amostra[], curvas: CurvaAvancada[], comprimentoM: number): Facto[] {
+export function analisar(a: Amostra[], b: Amostra[], todas: CurvaAvancada[], comprimentoM: number): Facto[] {
+  const curvas = todas.filter(contaComoCurva);
   const out: Facto[] = [];
   const ruido = (x: number | null, y: number | null) => (x === null || y === null ? 0 : malha(a, x) + malha(b, y));
   const entre = (antes: CurvaAvancada | null, depois: CurvaAvancada | null) => {

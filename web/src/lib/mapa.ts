@@ -30,6 +30,23 @@ export function escolherMapa(voltas: VoltaMapa[]): { mapa: Mapa; volta: number }
   return { mapa: v.mapa as Mapa, volta: v.numero };
 }
 
+/** Metros ao longo do contorno, do primeiro ponto até cada um (a app põe um a cada 10 m de volta). */
+export function aoLongo(pts: Mapa["pts"]): number[] {
+  const acc = [0];
+  for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return acc;
+}
+
+/** O ponto do contorno mais perto de um sítio da pista (o índice). */
+export function pontoPerto(pts: Mapa["pts"], x: number, z: number): number {
+  let [menor, perto] = [Infinity, 0];
+  pts.forEach((p, i) => {
+    const d = Math.hypot(p[0] - x, p[1] - z);
+    if (d < menor) [menor, perto] = [d, i];
+  });
+  return perto;
+}
+
 /** A app numerou as curvas desta sessão com os números oficiais do circuito? Só ela o sabe:
  *  escreve `condicoes.curvas = "oficiais"` nas sessões do F1 25 em pistas com tabela
  *  (`scripts/curvas_oficiais.py`). As sessões antigas, os outros jogos e tudo o que não for

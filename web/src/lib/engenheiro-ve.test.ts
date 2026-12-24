@@ -17,7 +17,7 @@ const IGUAL = volta(() => 180);
 const lado = (x: Partial<LadoCurva> = {}): LadoCurva =>
   ({ pedal: "trava", travagemM: 1000, entradaKmh: 300, vminKmh: 100, saidaKmh: 160, aceleracaoM: 1150, mudanca: 3, ms: 5000, ...x });
 const curva = (n: number, w0: number, a: Partial<LadoCurva>, difMs: number | null): CurvaAvancada =>
-  ({ curva: n, w0, w1: w0 + 200, apice: w0 + 100, a: lado(a), b: lado(), difMs });
+  ({ curva: n, w0, w1: w0 + 200, apice: w0 + 100, soNoMapa: false, com: [], a: lado(a), b: lado(), difMs });
 const T = pt.conta.avancado.frases as TextosFrases;
 const R = pt.conta.avancado.resumo as TextosResumo;
 const factos = (a: Amostra[], b: Amostra[], curvas: CurvaAvancada[]) => claros(analisar(a, b, curvas, 2000));
@@ -67,6 +67,17 @@ test("retas: só com velocidade medida a menos", () => {
   // Da meta à primeira curva.
   const c = volta((d) => (d < 600 ? 200 : 180));
   assert.match(frases(factos(IGUAL, c, [curva(1, 1000, {}, 0)]), T, ",")[0].texto, /^Reta da meta: /);
+});
+
+test("uma curva só do mapa, feita a fundo, é um bocado da reta; se alguém levanta o pé, é uma curva", () => {
+  const b = volta((d) => (d >= 1200 && d < 1800 ? 200 : 180));
+  const fundo = { pedal: "fundo", travagemM: null, aceleracaoM: null } as const;
+  const doze = { ...curva(12, 1400, fundo, 400), b: lado(fundo), soNoMapa: true };
+  const [f, ...mais] = factos(IGUAL, b, [curva(11, 1000, {}, 0), doze]);
+  assert.deepEqual([f.tipo, f.curva, f.de, f.ate, f.difMs, mais.length], ["reta", 11, 1200, 2000, 1200, 0]);
+  const levanta = { ...doze, a: lado({ pedal: "levanta", travagemM: 1420, saidaKmh: 150 }) };
+  assert.equal(frases(factos(IGUAL, IGUAL, [curva(11, 1000, {}, 0), levanta]), T, ",")[0].texto,
+    "Curva 12: levantas o pé onde a outra volta vai a fundo e sais 10 km/h mais devagar. Custa 0,40 s.");
 });
 
 test("só é reta o que as duas voltas fazem a direito", () => {

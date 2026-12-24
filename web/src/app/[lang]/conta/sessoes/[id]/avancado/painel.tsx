@@ -8,6 +8,7 @@ import {
   expandirPar, fimDoTroco, janelaDoTroco, type Arranque, type CurvaAvancada, type Janela, type MapaAvancado, type Par, type Referencia, type RespostaPar, type TextosAvancado,
 } from "@/lib/avancado-grafico";
 import { deltaMs, tempoVolta } from "@/lib/tempos";
+import { AtribuicaoOsm } from "../../../../_painel/atribuicao-osm";
 import { Cartao } from "../../../../_painel/blocos";
 import type { Peca, TextosModo } from "../modo";
 import { criarCursor } from "./cursor";
@@ -263,9 +264,10 @@ function Aberto({ base, url, lang, modo, avisar }: {
               </aside>
             </div>
             <p id="avancado-teclado" className="hidden text-sm text-texto-3 @4xl:block">{t.graficos.teclado}</p>
+            {base.osm && <AtribuicaoOsm t={base.osm} curvas />}
           </Cartao>
           <Cartao titulo={t.curvas.titulo} idTitulo="avancado-curvas">
-            <CurvasDetalhe par={par} t={t.curvas} sep={sep} ver={(c) => mostrar(janelaDoTroco(c, par.comprimentoM), c.apice)} />
+            <CurvasDetalhe par={par} oficiais={!!base.osm} t={t.curvas} sep={sep} ver={(c) => mostrar(janelaDoTroco(c, par.comprimentoM), c.apice)} />
           </Cartao>
         </div>
       )}

@@ -39,6 +39,10 @@ export type LadoCurva = {
 
 export type CurvaAvancada = {
   curva: number;
+  /** Só o mapa a tem: nenhuma volta da sessão a mediu (faz-se quase sempre a fundo). */
+  soNoMapa: boolean;
+  /** As outras curvas do circuito que se fazem dentro desta, e onde estão (m). */
+  com: { curva: number; em: number }[];
   /** O troço (m desde a meta) e o ponto mais lento (para o número e para o cursor). */
   w0: number;
   w1: number;
@@ -124,6 +128,9 @@ export type Arranque = {
   falhaOutros: boolean;
   /** Só se viram as voltas abertas mais rápidas da pista: pode haver outras que sirvam. */
   abertasCortadas: boolean;
+  /** Os números das curvas são os oficiais do circuito: a atribuição das posições delas (ODbL),
+   *  que tem de se ver. `null`: sessão com a numeração da app. */
+  osm: { contribuidores: string; dados: string; dadosCurvas: string } | null;
   /** `null`: não foi possível ler (não quer dizer que não haja). */
   consumo: { linhas: LinhaConsumo[]; medias: { composto: number | null; voltas: number; kg: number | null; pct: number | null }[] } | null;
 } & RespostaPar;
@@ -308,6 +315,16 @@ export function trocoNoMapa(m: MapaAvancado, j: Janela, comprimentoM: number): [
   const meio = m.pts.filter((_, i) => m.d[i] > j.de && m.d[i] < j.ate);
   return [noMapa(m, j.de, comprimentoM), ...meio, noMapa(m, j.ate, comprimentoM)];
 }
+
+/** "1" ou, com outras curvas dentro dela, "1+2". */
+export const nomeDaCurva = (c: Pick<CurvaAvancada, "curva" | "com">): string =>
+  [c.curva, ...c.com.map((x) => x.curva)].sort((a, b) => a - b).join("+");
+
+/** O número de cada curva e o metro dela, para o mapa e para cima dos gráficos. As que a sessão
+ *  mediu primeiro: se não couberem todas, ficam essas. */
+export const numerosNaPista = (curvas: CurvaAvancada[]): { n: number; em: number; forte: boolean }[] =>
+  curvas.flatMap((c) => [{ n: c.curva, em: c.apice, forte: !c.soNoMapa }, ...c.com.map((x) => ({ n: x.curva, em: x.em, forte: false }))])
+    .sort((a, b) => Number(b.forte) - Number(a.forte));
 
 /** A curva onde está este metro, ou null (reta). */
 export const curvaEm = (curvas: CurvaAvancada[], d: number): CurvaAvancada | null =>

@@ -2,7 +2,7 @@
 
 import { Fragment, useState, type ReactNode } from "react";
 import { ChevronDown, LineChart } from "lucide-react";
-import { type Arranque, type CurvaAvancada, IGUAL_MS, type LadoCurva, type NumerosVolta, type Par, type TextosAvancado } from "@/lib/avancado-grafico";
+import { type Arranque, type CurvaAvancada, IGUAL_MS, type LadoCurva, nomeDaCurva, type NumerosVolta, type Par, type TextosAvancado } from "@/lib/avancado-grafico";
 import { deltaMs, segundosSemSinal, tempoVolta, type Sep } from "@/lib/tempos";
 import { Marca, Traco } from "./graficos";
 
@@ -23,8 +23,8 @@ function Diferenca({ ms, sep, t }: { ms: number | null; sep: Sep; t: TextosAvanc
 }
 
 /** As medidas de cada curva nas duas voltas, ordenáveis pela perda. No telemóvel ficam a curva e
- *  a diferença; o resto abre por baixo. */
-export function CurvasDetalhe({ par, t, sep, ver }: { par: Par; t: TextosAvancado["curvas"]; ver: (c: CurvaAvancada) => void } & Comum) {
+ *  a diferença; o resto abre por baixo. `oficiais`: os números são os do circuito. */
+export function CurvasDetalhe({ par, oficiais, t, sep, ver }: { par: Par; oficiais: boolean; t: TextosAvancado["curvas"]; ver: (c: CurvaAvancada) => void } & Comum) {
   const [ordem, setOrdem] = useState<"perda" | "pista">("perda");
   const [aberta, setAberta] = useState<number | null>(null);
   const comB = !!par.b;
@@ -46,6 +46,7 @@ export function CurvasDetalhe({ par, t, sep, ver }: { par: Par; t: TextosAvancad
   // O que falta às curvas para dar a volta toda: só com tempos oficiais e todas as curvas medidas.
   const todas = comB && par.totalMs !== null && par.curvas.every((c) => c.difMs !== null);
   const entre = todas ? (par.totalMs as number) - par.curvas.reduce((x, c) => x + (c.difMs as number), 0) : null;
+  const juntas = par.curvas.some((c) => c.com.length > 0);
   const botao = "min-h-11 cursor-pointer rounded-lg border px-4 text-sm";
   return (
     <>
@@ -74,9 +75,9 @@ export function CurvasDetalhe({ par, t, sep, ver }: { par: Par; t: TextosAvancad
               <Fragment key={c.curva}>
                 <tr className="border-b border-linha">
                   <th scope="row" className="py-1 pr-2 font-normal">
-                    <button type="button" onClick={() => ver(c)} title={t.ver.replace("{n}", String(c.curva))} aria-label={t.ver.replace("{n}", String(c.curva))}
+                    <button type="button" onClick={() => ver(c)} title={t.ver.replace("{n}", nomeDaCurva(c))} aria-label={t.ver.replace("{n}", nomeDaCurva(c))}
                       className="inline-flex min-h-11 min-w-16 cursor-pointer items-center gap-2 rounded-lg px-2 hover:bg-superficie-2">
-                      <span className="font-titulo text-xl font-bold">{c.curva}</span>
+                      <span className="font-titulo text-xl font-bold">{nomeDaCurva(c)}</span>
                       <LineChart aria-hidden size={16} strokeWidth={1.75} className="text-texto-3" />
                     </button>
                   </th>
@@ -88,7 +89,7 @@ export function CurvasDetalhe({ par, t, sep, ver }: { par: Par; t: TextosAvancad
                     </td>
                   ))}
                   <td className="text-right @4xl:hidden">
-                    <button type="button" aria-expanded={aberta === c.curva} aria-label={t.detalhe.replace("{n}", String(c.curva))}
+                    <button type="button" aria-expanded={aberta === c.curva} aria-label={t.detalhe.replace("{n}", nomeDaCurva(c))}
                       onClick={() => setAberta(aberta === c.curva ? null : c.curva)}
                       className="inline-grid size-11 cursor-pointer place-items-center rounded-lg text-texto-2 hover:bg-superficie-2">
                       <ChevronDown aria-hidden size={20} strokeWidth={1.75} className={aberta === c.curva ? "rotate-180" : ""} />
@@ -131,7 +132,7 @@ export function CurvasDetalhe({ par, t, sep, ver }: { par: Par; t: TextosAvancad
           )}
         </table>
       </div>
-      <p className="max-w-prose text-sm text-texto-3">{t.nota}{!par.numeracaoDaSessao && ` ${t.numeracao}`}</p>
+      <p className="max-w-prose text-sm text-texto-3">{t.nota}{par.numeracaoDaSessao ? (oficiais && ` ${t.oficiais}`) : ` ${t.numeracao}`}{juntas && ` ${t.juntas}`}</p>
     </>
   );
 }

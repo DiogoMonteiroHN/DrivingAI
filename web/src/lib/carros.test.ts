@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { carroF1Valido, carrosF1, dizerCarro, nomeCarro, rotuloCarro } from "./carros.ts";
+import { carroConhecido, carroF1Valido, carrosF1, dizerCarro, nomeCarro, rotuloCarro } from "./carros.ts";
 
 test("F1 e F2 têm nomes diferentes nas 4 línguas", () => {
   for (const lang of ["pt", "br", "es", "en"]) {
@@ -36,6 +36,10 @@ test("quando a tabela diz o carro", () => {
   assert.equal(dizerCarro(["carro:132"]), false, "um só carro do iRacing: como antes");
   assert.equal(dizerCarro(["f1", "f2"]), true);
   assert.equal(dizerCarro(["f2", "f2"]), true, "só F2: tem de se ver que é F2");
+});
+
+test("sem saber o carro, não se diz que dois são iguais", () => {
+  assert.deepEqual(["f1", "f2", "formula-8", "carro:?"].map(carroConhecido), [true, true, true, false]);
 });
 
 test("só as chaves da app são válidas num endereço", () => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ondeAnulada, quilometros, zonasDasCurvas } from "./anulada.ts";
+import { ondeAnulada, quilometros, textoAnulada, zonasDasCurvas } from "./anulada.ts";
 import type { Mapa } from "./mapa.ts";
 
 const c = (curva: number, travagem_m: number | null, aceleracao_m: number | null) => ({ curva, travagem_m, aceleracao_m });
@@ -49,13 +49,21 @@ test("onde: uma curva só com o vértice no mapa também conta", () => {
     curvas: [[1, 685, 3], [2, 760, 0], [3, 2500, 0]],
   };
   const z = zonasDasCurvas(voltas.slice(0, 1).map(() => ({ corner_metrics: [c(1, 580, 780)] })), mapa);
-  assert.deepEqual(z.map((x) => x.n), [1, 2, 3]);
+  assert.deepEqual(z.map((x) => [x.n, x.vertice]), [[1, undefined], [2, 760], [3, 2500]]);
   // A 1 está medida (580 a 780); a 2, logo a seguir, só tem vértice (710 a 860).
   assert.deepEqual(ondeAnulada(650, z), curva(1));
   assert.deepEqual(ondeAnulada(770, z), curva(2));
   assert.deepEqual(ondeAnulada(850, z), curva(2));
   assert.deepEqual(ondeAnulada(2520, z), curva(3));
   assert.deepEqual(ondeAnulada(1700, z), { tipo: "km", m: 1700 });
+});
+
+test("onde, em texto: o mesmo na tabela das voltas e no modo avançado", () => {
+  const t = { inicio: "Já começou anulada", curva: "Anulada na curva {n}", km: "Anulada aos {km} km" };
+  assert.equal(textoAnulada({ tipo: "curva", n: 8 }, t, ","), "Anulada na curva 8");
+  assert.equal(textoAnulada({ tipo: "km", m: 2310 }, t, "."), "Anulada aos 2.3 km");
+  assert.equal(textoAnulada({ tipo: "inicio" }, t, ","), "Já começou anulada");
+  assert.equal(textoAnulada(null, t, ","), null);
 });
 
 test("quilómetros com o separador da língua", () => {

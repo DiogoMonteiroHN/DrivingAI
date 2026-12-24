@@ -2,8 +2,9 @@
  *  as amostras todas do ficheiro (a grelha é só para desenhar); os troços das curvas e as medidas
  *  são os do Duelo (`duelo.ts`). Funções puras, com testes. */
 import type { Canais, CurvaAvancada, LadoCurva, MapaAvancado, NumerosVolta, Pedal, Serie } from "./avancado-grafico.ts";
-import { ACEL_FUNDO, QUEDA_KMH, TRAVAO, trocosDasMedidas, trocosDetetados, type Troco } from "./duelo.ts";
-import { desenho, type Mapa } from "./mapa.ts";
+import { zonasDasCurvas, zonasDaSessao, type ZonaCurva } from "./anulada.ts";
+import { ACEL_FUNDO, MARGEM_FIM_M, QUEDA_KMH, TRAVAO, trocosDaSessao, trocosDasMedidas, trocosDetetados, type MedidaTroco, type Troco } from "./duelo.ts";
+import { aoLongo, desenho, escolherMapa, pontoPerto, type Mapa } from "./mapa.ts";
 import { primeiroIndice, tempoEm, velocidadeEm, type Amostra } from "./volta-ficheiro.ts";
 
 /** Mais do que isto sem amostras é uma falha: não se liga nem se mede por cima. */
@@ -134,6 +135,29 @@ function entrada(antes: Amostra[], troco: Amostra[]): { pedal: Pedal | null; em:
   return { pedal: troco.every(aFundo) ? "fundo" : null, em: null };
 }
 
+/** Numa curva que só o mapa tem, só conta o que começou e acabou ali: um pedal que já vinha assim
+ *  é a saída da curva anterior, e um que assim continua é a travagem da seguinte. `fim`: a última
+ *  amostra com o pedal assim. */
+function passagem(seg: Amostra[], troco: Amostra[]): { pedal: Pedal | null; em: number | null; fim: number | null } {
+  if (troco.every(aFundo)) return { pedal: "fundo", em: null, fim: null };
+  const daqui = (sim: (x: Amostra) => boolean) =>
+    zonas(seg, sim, true).filter((z) => z.de > 0 && z.ate < seg.length - 1 && seg[z.ate].d >= troco[0].d);
+  for (const [pedal, bocados] of [["trava", daqui(aTravar)], ["levanta", daqui((x) => !aFundo(x))]] as const) {
+    if (bocados.length) return { pedal, em: bocados.length === 1 ? seg[bocados[0].de].d : null, fim: bocados[bocados.length - 1].ate };
+  }
+  return { pedal: null, em: null, fim: null };
+}
+
+/** O troço de uma curva numa sessão com os números oficiais (`trocosDasZonas`). */
+export type TrocoMapa = Troco & {
+  /** Só o mapa tem esta curva: o meio dela (m). */
+  vertice?: number;
+  /** De onde até onde os pedais são desta curva (m). Sem isto: de 100 m antes ao fim do troço. */
+  pedais?: [number, number];
+  /** As curvas do mapa que se fazem dentro desta. */
+  com?: { curva: number; em: number }[];
+};
+
 const SEM_MEDIDA: LadoCurva = { pedal: null, travagemM: null, entradaKmh: null, vminKmh: null, saidaKmh: null, aceleracaoM: null, mudanca: null, ms: null };
 
 /** Mede uma volta no troço de uma curva, nos mesmos metros para as duas voltas. As regras são as
@@ -141,17 +165,18 @@ const SEM_MEDIDA: LadoCurva = { pedal: null, travagemM: null, entradaKmh: null, 
  *  frases: um toque ou uma pausa de um instante não mudam o ponto, e separa-se travar de só
  *  levantar o pé. Cada medida vale por si: numa chicane pode não se chegar a fundo antes da curva
  *  seguinte (sem ponto de aceleração), mas a travagem mediu-se na mesma. */
-export function medirLado(s: Amostra[], t: Troco): LadoCurva {
+export function medirLado(s: Amostra[], t: TrocoMapa): LadoCurva {
   if (!coberto(s, t.w0, t.w1)) return SEM_MEDIDA;
-  const seg = noTroco(s, t.w0 - 100, t.w1);
+  const [p0, p1] = t.pedais ?? [t.w0 - 100, t.w1];
+  const seg = noTroco(s, p0, coberto(s, t.w1, p1) ? p1 : t.w1);
   const troco = noTroco(s, t.w0, t.w1);
   let apice = -1;
   seg.forEach((x, i) => {
-    if (x.d >= t.w0 && (apice < 0 || x.kmh < seg[apice].kmh)) apice = i;
+    if (x.d >= t.w0 && x.d <= t.w1 && (apice < 0 || x.kmh < seg[apice].kmh)) apice = i;
   });
   if (apice < 0) return SEM_MEDIDA;
-  const { pedal, em } = entrada(seg.slice(0, apice + 1), troco);
-  const saida = seg.slice(apice);
+  const { pedal, em, fim } = t.vertice === undefined ? { ...entrada(seg.slice(0, apice + 1), troco), fim: apice } : passagem(seg, troco);
+  const saida = fim === null ? [] : seg.slice(fim);
   const [fundo] = zonas(saida, aFundo, false);
   const mudancas = troco.map((x) => x.mudanca).filter((x) => x > 0);
   const r = (v: number | null) => (v === null ? null : Math.round(v));
@@ -183,13 +208,13 @@ export function tempoNoTroco(s: Amostra[], de: number, ate: number): number | nu
 }
 
 /** As curvas das duas voltas, pela ordem na pista. */
-export function curvasLadoALado(a: Amostra[], b: Amostra[] | null, trocos: Troco[]): CurvaAvancada[] {
+export function curvasLadoALado(a: Amostra[], b: Amostra[] | null, trocos: TrocoMapa[]): CurvaAvancada[] {
   return [...trocos].sort((x, y) => x.w0 - y.w0).map((t) => {
     const la = medirLado(a, t);
     const lb = b && medirLado(b, t);
     return {
-      curva: t.curva, w0: Math.round(t.w0), w1: Math.round(t.w1),
-      apice: Math.round(apiceNoTroco(a, t) ?? (b && apiceNoTroco(b, t)) ?? (t.w0 + t.w1) / 2),
+      curva: t.curva, w0: Math.round(t.w0), w1: Math.round(t.w1), soNoMapa: t.vertice !== undefined, com: t.com ?? [],
+      apice: Math.round(t.vertice ?? apiceNoTroco(a, t) ?? (b && apiceNoTroco(b, t)) ?? (t.w0 + t.w1) / 2),
       a: la, b: lb, difMs: lb && la.ms !== null && lb.ms !== null ? la.ms - lb.ms : null,
     };
   });
@@ -219,20 +244,83 @@ export function numerosDaVolta(s: Amostra[], comprimentoM: number): NumerosVolta
   return { vmaxKmh: Math.round(extremo(s.map((x) => x.kmh), Math.max) as number), aFundoPct: pct(fundo), aTravarPct: pct(travar), semPedaisPct: pct(sem), passagens };
 }
 
-type VoltaComMedidas = {
-  valida: boolean; tempo_ms: number | null;
-  corner_metrics: { curva: number; travagem_m: number | null; aceleracao_m: number | null }[];
-};
+type VoltaComMedidas = { valida: boolean; tempo_ms: number | null; corner_metrics: MedidaTroco[] };
 
 /** Os troços das curvas da sessão, os mesmos para qualquer par de voltas: assim a curva 8 é
  *  sempre o mesmo bocado de pista. São os da volta com mais curvas medidas (empate: a válida mais
  *  rápida). A volta que serviu de referência ao engenheiro, muitas vezes a melhor, não as tem. */
 export function trocosComuns(voltas: VoltaComMedidas[], comprimentoM: number): Troco[] {
   const ritmo = (v: VoltaComMedidas) => (v.valida && v.tempo_ms ? v.tempo_ms : Infinity);
-  return [...voltas]
-    .sort((a, b) => (ritmo(a) === ritmo(b) ? 0 : ritmo(a) - ritmo(b)))
-    .map((v) => trocosDasMedidas(v.corner_metrics, comprimentoM))
-    .reduce<Troco[]>((a, b) => (b.length > a.length ? b : a), []);
+  const ordenadas = [...voltas].sort((a, b) => (ritmo(a) === ritmo(b) ? 0 : ritmo(a) - ritmo(b)));
+  return trocosDaSessao([], ordenadas.map((v) => v.corner_metrics), comprimentoM);
+}
+
+/** Uma curva que só o mapa tem conta de 50 m antes a 100 m depois do meio dela, como em
+ *  `zonasDaSessao`, e nunca com menos de 10 m para cada lado. */
+const ANTES_M = 50;
+const DEPOIS_M = 100;
+const MEIO_M = 10;
+/** A menos disto de uma curva medida (ou dentro dela), faz-se com ela. */
+const JUNTO_M = 20;
+
+/** Os troços de uma sessão com os números oficiais, a partir das zonas que a página simples e o
+ *  debrief usam (`zonasDaSessao`): todas as curvas do circuito, pela ordem na pista e sem contar
+ *  o mesmo metro duas vezes. As medidas ficam com o troço do Duelo; as que só o mapa tem, com a
+ *  pista que sobra à volta delas. Sem lugar, vão juntas com a vizinha (na 1 de Sakhir o
+ *  acelerador costuma só chegar ao fundo já depois da 2). */
+export function trocosDasZonas(zonasM: ZonaCurva[], comprimentoM: number): TrocoMapa[] {
+  const medidas = zonasM.filter((z) => z.vertice === undefined);
+  const com = new Map<number, { curva: number; em: number }[]>();
+  const soltas: { curva: number; v: number }[] = [];
+  for (const { n, vertice: v } of zonasM) {
+    if (v === undefined) continue;
+    const longe = (m: ZonaCurva) => Math.max(m.de - v, v - m.ate, 0);
+    const vizinha = medidas.reduce<ZonaCurva | null>((a, m) => (!a || longe(m) < longe(a) ? m : a), null);
+    if (vizinha && longe(vizinha) < JUNTO_M) com.set(vizinha.n, [...(com.get(vizinha.n) ?? []), { curva: n, em: Math.round(v) }]);
+    else soltas.push({ curva: n, v });
+  }
+  soltas.sort((a, b) => a.v - b.v);
+  const doDuelo = trocosDasMedidas(medidas.map((z) => ({ curva: z.n, travagem_m: z.de, aceleracao_m: z.ate })), comprimentoM);
+  const daSessao = doDuelo.map((t): TrocoMapa => {
+    const zona = medidas.find((z) => z.n === t.curva) as ZonaCurva;
+    return {
+      ...t,
+      w0: Math.max(t.w0, ...soltas.filter((x) => x.v < zona.de).map((x) => x.v + MEIO_M)),
+      w1: Math.min(t.w1, ...soltas.filter((x) => x.v > zona.ate).map((x) => x.v - MEIO_M)),
+      // Os pedais procuram-se onde sempre: o acelerador a fundo desta curva pode vir já na outra.
+      pedais: [t.w0 - 100, t.w1],
+      ...(com.has(t.curva) ? { com: com.get(t.curva) } : {}),
+    };
+  });
+  const doMapa = soltas.map(({ curva, v }, i): TrocoMapa => {
+    const antes = Math.max(0, i > 0 ? (soltas[i - 1].v + v) / 2 : 0, ...daSessao.filter((t) => t.w1 <= v).map((t) => t.w1));
+    const depois = Math.min(comprimentoM - MARGEM_FIM_M, i + 1 < soltas.length ? (v + soltas[i + 1].v) / 2 : Infinity, ...daSessao.filter((t) => t.w0 >= v).map((t) => t.w0));
+    const w0 = Math.max(antes, v - ANTES_M);
+    return { curva, w0, w1: Math.min(depois, v + DEPOIS_M), vertice: v, pedais: [Math.max(antes, w0 - 100), Math.min(depois, v + DEPOIS_M)] };
+  });
+  return [...daSessao, ...doMapa].filter((t) => t.w1 > t.w0).sort((a, b) => a.w0 - b.w0);
+}
+
+/** Os troços para um par de voltas, e se os números são os da sessão (os do mapa). `s`: a volta
+ *  onde se procuram as curvas se a sessão não tiver medidas. Sem os números oficiais (sessões
+ *  antigas, outros jogos), só as curvas que a app mediu. */
+export function trocosDoPar(
+  voltas: (VoltaComMedidas & Parameters<typeof escolherMapa>[0][number])[], s: Amostra[], comprimentoM: number, oficiais: boolean,
+): { trocos: TrocoMapa[]; daSessao: boolean } {
+  const mapa = escolherMapa(voltas)?.mapa ?? null;
+  const daSessao = trocosComuns(voltas, comprimentoM);
+  const base = daSessao.length ? { trocos: daSessao, daSessao: true } : trocosDaVolta(s, comprimentoM, mapa);
+  if (!oficiais || !base.daSessao) return base;
+  // Uma sessão só com a volta de referência não tem medidas: valem as desta volta (sem um ponto
+  // claro, o troço todo).
+  const zonasM = daSessao.length ? zonasDaSessao(voltas) : zonasDasCurvas([{
+    corner_metrics: base.trocos.map((t) => {
+      const m = medirLado(s, t);
+      return { curva: t.curva, travagem_m: m.travagemM ?? t.w0, aceleracao_m: m.aceleracaoM ?? t.w1 };
+    }),
+  }], mapa);
+  const trocos = trocosDasZonas(zonasM, comprimentoM);
+  return trocos.length ? { trocos, daSessao: true } : base;
 }
 
 /** O contorno do mapa com o metro de pista de cada ponto. A app não o guarda: os pontos estão a
@@ -242,15 +330,15 @@ export function trocosComuns(voltas: VoltaComMedidas[], comprimentoM: number): T
 export function mapaPorDistancia(mapa: Mapa, comprimentoM: number, apices: Map<number, number>): MapaAvancado {
   const { largura, altura, contorno } = desenho(mapa);
   const pts = contorno.split(" ").map((p) => p.split(",").map(Number) as [number, number]);
-  const { acc, escala } = aoLongo(mapa, comprimentoM);
+  const m = metrosDoContorno(mapa, comprimentoM);
   const desvios = mapa.curvas
     .flatMap(([n, x, z]) => {
       const apice = apices.get(n);
-      return apice === undefined ? [] : [volta(apice - metroNoContorno(mapa, acc, escala, x, z), comprimentoM)];
+      return apice === undefined ? [] : [volta(apice - m[pontoPerto(mapa.pts, x, z)], comprimentoM)];
     })
     .sort((a, b) => a - b);
   const desvio = desvios.length ? desvios[desvios.length >> 1] : 0;
-  const d = acc.map((s) => (((s * escala + desvio) % comprimentoM) + comprimentoM) % comprimentoM);
+  const d = m.map((x) => (((x + desvio) % comprimentoM) + comprimentoM) % comprimentoM);
   // Começa no ponto mais perto da meta, para os metros crescerem sempre.
   const i0 = d.indexOf(Math.min(...d));
   const roda = <T>(l: T[]) => [...l.slice(i0), ...l.slice(0, i0)];
@@ -260,22 +348,11 @@ export function mapaPorDistancia(mapa: Mapa, comprimentoM: number, apices: Map<n
 /** Uma distância à volta da pista, entre menos meia pista e meia pista. */
 const volta = (d: number, L: number) => d - L * Math.round(d / L);
 
-function aoLongo(mapa: Mapa, comprimentoM: number) {
-  const acc = [0];
-  const seg = (i: number, j: number) => Math.hypot(mapa.pts[j][0] - mapa.pts[i][0], mapa.pts[j][1] - mapa.pts[i][1]);
-  for (let i = 1; i < mapa.pts.length; i++) acc.push(acc[i - 1] + seg(i - 1, i));
-  const perimetro = acc[acc.length - 1] + seg(mapa.pts.length - 1, 0);
-  return { acc, escala: perimetro > 0 ? comprimentoM / perimetro : 1 };
-}
-
-function metroNoContorno(mapa: Mapa, acc: number[], escala: number, x: number, z: number): number {
-  let i = 0;
-  let melhor = Infinity;
-  mapa.pts.forEach((p, k) => {
-    const q = Math.hypot(p[0] - x, p[1] - z);
-    if (q < melhor) [melhor, i] = [q, k];
-  });
-  return acc[i] * escala;
+/** Cada ponto do contorno em metros de pista, à escala do comprimento dela (o contorno é fechado). */
+function metrosDoContorno({ pts }: Mapa, comprimentoM: number): number[] {
+  const acc = aoLongo([...pts, pts[0]]);
+  const perimetro = acc.pop() as number;
+  return acc.map((x) => (perimetro > 0 ? (x * comprimentoM) / perimetro : x));
 }
 
 /** Sem medidas por curva na sessão, as curvas encontram-se na própria volta. Se cada uma calhar
@@ -284,8 +361,8 @@ function metroNoContorno(mapa: Mapa, acc: number[], escala: number, x: number, z
 export function trocosDaVolta(s: Amostra[], comprimentoM: number, mapa: Mapa | null): { trocos: Troco[]; daSessao: boolean } {
   const trocos = trocosDetetados(s, comprimentoM);
   if (!mapa || mapa.curvas.length === 0 || trocos.length === 0) return { trocos, daSessao: false };
-  const { acc, escala } = aoLongo(mapa, comprimentoM);
-  const doMapa = mapa.curvas.map(([n, x, z]) => ({ n, d: metroNoContorno(mapa, acc, escala, x, z) }));
+  const m = metrosDoContorno(mapa, comprimentoM);
+  const doMapa = mapa.curvas.map(([n, x, z]) => ({ n, d: m[pontoPerto(mapa.pts, x, z)] }));
   const numeros = trocos.map((t) => {
     const a = apiceNoTroco(s, t) ?? t.w0;
     const perto = doMapa

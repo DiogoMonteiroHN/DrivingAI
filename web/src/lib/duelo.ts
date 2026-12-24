@@ -12,7 +12,8 @@ export const ACEL_FUNDO = 0.9;
 /** Uma curva é uma queda de velocidade destas. */
 export const QUEDA_KMH = 20;
 const MAX_CURVAS = 40;
-const MARGEM_FIM_M = 30;
+/** O último troço acaba antes da meta: a volta em curso pode acabar uns metros antes. */
+export const MARGEM_FIM_M = 30;
 /** Abaixo disto (ms, para um lado ou outro) conta como igual. O mesmo da tabela curva a curva. */
 export const IGUAL_MS = 20;
 

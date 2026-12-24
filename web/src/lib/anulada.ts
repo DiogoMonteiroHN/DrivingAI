@@ -1,12 +1,13 @@
 /** Onde o jogo anulou uma volta (`laps.anulada_m`, metros desde a meta) dito em curvas.
  *  Sem rede e sem Supabase (testado com node --test). */
-import { escolherMapa, type Mapa } from "./mapa.ts";
+import { aoLongo, escolherMapa, pontoPerto, type Mapa } from "./mapa.ts";
 
 /** `inicio`: já começou anulada (a falta foi antes da meta ou logo a seguir). */
 export type OndeAnulada = { tipo: "inicio" } | { tipo: "curva"; n: number } | { tipo: "km"; m: number };
 
-/** O troço de uma curva na pista (m desde a meta): da travagem ao acelerador a fundo. */
-export type ZonaCurva = { n: number; de: number; ate: number };
+/** O troço de uma curva na pista (m desde a meta): da travagem ao acelerador a fundo. Com
+ *  `vertice`, só o mapa a tem (nenhuma volta da sessão a mediu): um bocado à volta do meio dela. */
+export type ZonaCurva = { n: number; de: number; ate: number; vertice?: number };
 
 type VoltaMedida = { corner_metrics: { curva: number; travagem_m?: number | null; aceleracao_m?: number | null }[] | null };
 
@@ -40,22 +41,14 @@ export function zonasDasCurvas(voltas: VoltaMedida[], mapa: Mapa | null): ZonaCu
       medidas.set(c.curva, z);
     }
   }
-  const zonas = [...medidas].map(([n, z]) => ({ n, de: mediana(z.de), ate: mediana(z.ate) }));
+  const zonas: ZonaCurva[] = [...medidas].map(([n, z]) => ({ n, de: mediana(z.de), ate: mediana(z.ate) }));
   if (mapa) {
     // O contorno tem um ponto a cada 10 m de volta: a distância ao longo dele é a da volta.
-    const ao = [0];
-    for (let i = 1; i < mapa.pts.length; i++) {
-      ao.push(ao[i - 1] + Math.hypot(mapa.pts[i][0] - mapa.pts[i - 1][0], mapa.pts[i][1] - mapa.pts[i - 1][1]));
-    }
+    const ao = aoLongo(mapa.pts);
     for (const [n, x, z] of mapa.curvas) {
       if (medidas.has(n)) continue;
-      let perto = 0;
-      let menor = Infinity;
-      mapa.pts.forEach((p, i) => {
-        const d = Math.hypot(p[0] - x, p[1] - z);
-        if (d < menor) [menor, perto] = [d, i];
-      });
-      zonas.push({ n, de: Math.max(ao[perto] - VERTICE_ANTES_M, 0), ate: ao[perto] + VERTICE_DEPOIS_M });
+      const vertice = ao[pontoPerto(mapa.pts, x, z)];
+      zonas.push({ n, de: Math.max(vertice - VERTICE_ANTES_M, 0), ate: vertice + VERTICE_DEPOIS_M, vertice });
     }
   }
   return zonas.sort((a, b) => a.de - b.de);
@@ -80,6 +73,13 @@ export function ondeAnulada(m: number | null | undefined, zonas: ZonaCurva[]): O
   const aSeguir = zonas.filter((z) => z.de > m && z.de - m <= ANTES_M).sort((a, b) => a.de - b.de)[0];
   const perto = passou ?? aSeguir;
   return perto ? { tipo: "curva", n: perto.n } : { tipo: "km", m };
+}
+
+/** Onde foi anulada, em texto ("Anulada na curva 4"), ou `null` se não se sabe. */
+export function textoAnulada(o: OndeAnulada | null | undefined, t: { inicio: string; curva: string; km: string }, sep: "," | "."): string | null {
+  if (!o) return null;
+  if (o.tipo === "inicio") return t.inicio;
+  return o.tipo === "curva" ? t.curva.replace("{n}", String(o.n)) : t.km.replace("{km}", quilometros(o.m, sep));
 }
 
 /** Quilómetros com uma casa: 2310 → "2,3" (nunca "0,0": perto da meta a volta já começou anulada). */
