@@ -30,6 +30,15 @@ export function escolherMapa(voltas: VoltaMapa[]): { mapa: Mapa; volta: number }
   return { mapa: v.mapa as Mapa, volta: v.numero };
 }
 
+/** A app numerou as curvas desta sessão com os números oficiais do circuito? Só ela o sabe:
+ *  escreve `condicoes.curvas = "oficiais"` nas sessões do F1 25 em pistas com tabela
+ *  (`scripts/curvas_oficiais.py`). As sessões antigas, os outros jogos e tudo o que não for
+ *  exatamente isso contam as curvas que a app encontrou (1, 2, 3… pela ordem na volta). */
+export function numerosOficiais(jogo: unknown, condicoes: unknown): boolean {
+  if (jogo !== "f1-25" || typeof condicoes !== "object" || condicoes === null || Array.isArray(condicoes)) return false;
+  return Object.hasOwn(condicoes, "curvas") && (condicoes as { curvas?: unknown }).curvas === "oficiais";
+}
+
 /** Coordenadas do desenho (0 a `lado`, com margem), x para a direita e z para baixo, como
  *  no ecrã ao vivo. Mantém a proporção da pista. `extras` (ex.: o contorno real alinhado)
  *  entram no enquadramento; `linha` passa qualquer lista de pontos para o desenho. */
@@ -49,9 +58,73 @@ export function desenho(m: Mapa, lado = 1000, margem = 60, extras: [number, numb
   return {
     largura,
     altura,
+    pontos: m.pts.map((p) => P(p[0], p[1])),
     linha,
     contorno: linha(m.pts),
     partida: P(m.pts[0][0], m.pts[0][1]),
     curvas: [...m.curvas].sort((a, b) => a[0] - b[0]).map((c) => ({ n: c[0], xy: P(c[1], c[2]) })),
   };
+}
+
+/** Tamanhos dos números no desenho (unidades do viewBox, 1000 de lado): a caixa das curvas em
+ *  destaque, o lugar que ocupa cada uma das outras e as letras. */
+export type TamanhoNumeros = { caixa: number; letra: number; outra: number; letraOutra: number };
+/** No computador, onde o desenho tem até 672 px de largura. */
+export const NUMEROS_LARGO: TamanhoNumeros = { caixa: 44, letra: 26, outra: 34, letraOutra: 22 };
+/** No telemóvel (390 px) o desenho fica com uns 324 px de largura e no máximo 576 de altura:
+ *  caixas de 23 px no ecrã, para se lerem. Numa pista alta e estreita já não encolhe tanto. */
+export function numerosEstreito(d: { largura: number; altura: number }): TamanhoNumeros {
+  const caixa = Math.round(23 / Math.min(324 / d.largura, 576 / d.altura));
+  return { caixa, letra: caixa * 0.63, outra: caixa * 0.8, letraOutra: caixa * 0.58 };
+}
+
+export type NumeroNoMapa = {
+  n: number;
+  /** A curva, em cima do traçado. */
+  xy: [number, number];
+  /** O centro do número: em cima da curva ou, se não couber, ao lado (com um traço até lá). */
+  em: [number, number];
+  destaque: boolean;
+};
+
+/** Onde pôr o número de cada curva sem os sobrepor (a 1 e a 2 podem estar a 30 m). As curvas em
+ *  destaque ficam em cima do traçado, com caixa; as outras ao lado, para não o taparem. Quem já
+ *  não couber em cima vai para o sítio livre mais perto, de preferência fora do traçado. */
+export function colocarNumeros(
+  d: { largura: number; altura: number; pontos: [number, number][]; curvas: { n: number; xy: [number, number] }[] },
+  destaque: (n: number) => boolean,
+  t: TamanhoNumeros,
+): NumeroNoMapa[] {
+  const postos: { x: number; y: number; m: number }[] = [];
+  const pontos = d.curvas.map((c) => c.xy);
+  const livre = (x: number, y: number, m: number) =>
+    x >= m && y >= m && x <= d.largura - m && y <= d.altura - m
+    && postos.every((p) => Math.abs(p.x - x) >= p.m + m || Math.abs(p.y - y) >= p.m + m);
+  const tapa = (lista: [number, number][], x: number, y: number, m: number) =>
+    lista.filter((p) => Math.abs(p[0] - x) < m && Math.abs(p[1] - y) < m).length;
+  const lugar = ([cx, cy]: [number, number], emCima: boolean, m: number): [number, number] => {
+    if (emCima && livre(cx, cy, m)) return [cx, cy];
+    let melhor: { x: number; y: number; custo: number } | null = null;
+    for (let r = m + 6; r <= m * 6; r += m / 3) {
+      for (let i = 0; i < 24; i++) {
+        const x = cx + r * Math.cos((i * Math.PI) / 12);
+        const y = cy + r * Math.sin((i * Math.PI) / 12);
+        if (!livre(x, y, m)) continue;
+        // Tapar o traçado custa como ficar mais longe; tapar outra curva, ainda mais.
+        const custo = r + (tapa(d.pontos, x, y, m + 6) > 0 ? 3 * m : 0) + 4 * m * tapa(pontos, x, y, m);
+        if (!melhor || custo < melhor.custo) melhor = { x, y, custo };
+      }
+    }
+    return melhor ? [Math.round(melhor.x * 10) / 10, Math.round(melhor.y * 10) / 10] : [cx, cy];
+  };
+  const out = [...d.curvas]
+    .sort((a, b) => Number(destaque(b.n)) - Number(destaque(a.n)) || a.n - b.n)
+    .map((c) => {
+      const forte = destaque(c.n);
+      const m = (forte ? t.caixa : t.outra) / 2;
+      const em = lugar(c.xy, forte, m);
+      postos.push({ x: em[0], y: em[1], m });
+      return { n: c.n, xy: c.xy, em, destaque: forte };
+    });
+  return out.sort((a, b) => a.n - b.n);
 }

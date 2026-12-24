@@ -7,7 +7,7 @@ import { exigirConta } from "@/lib/conta";
 import { CircleCheck, Flag, Trophy } from "lucide-react";
 import { Cartao, CartaoResumo, Resumo } from "../../../_painel/blocos";
 import { condicaoDaSessao, temperaturaDaSessao, tipoDaSessao } from "@/lib/biblioteca";
-import { escolherMapa } from "@/lib/mapa";
+import { escolherMapa, numerosOficiais } from "@/lib/mapa";
 import { emPreparacao, tracadoDaPista } from "@/lib/pista-real";
 import pistasOsm from "../../../../../../public/dados/pistas-osm.json";
 import { grelhaMicrosetores } from "@/lib/microsetores";
@@ -98,6 +98,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   // Pedais e volante (3.14): se a leitura falhar, a sessão mostra-se sem o cartão.
   const comSetup = await voltasComSetup(conta.supabase, voltas);
   const mapa = escolherMapa(voltas);
+  const oficiais = numerosOficiais(s.jogo, s.condicoes);
   return (
     <>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
@@ -150,12 +151,13 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
           </Cartao>
         )}
         <MapaPista escolhido={mapa} real={tracadoDaPista(pistasOsm, s.jogo, pid)} preparar={emPreparacao(pistasOsm, s.jogo, pid)}
-          travagens={voltas.find((v) => v.numero === mapa?.volta)?.corner_metrics ?? []} t={t.mapa} />
+          travagens={voltas.find((v) => v.numero === mapa?.volta)?.corner_metrics ?? []}
+          oficiais={oficiais ? new Set(voltas.flatMap((v) => (v.corner_metrics ?? []).map((m) => m.curva))) : null} t={t.mapa} />
         <GrelhaMicrosetores g={grelhaMicrosetores(voltas)} t={t.microsetores} sep={sep} />
         <TabelaCurvas voltas={voltas.map((v) => ({ ...v, corner_metrics: v.corner_metrics ?? [] }))} t={t.curvas} sep={sep} />
         {/* Pedais e volante (3.14): à parte, a página não espera pelos downloads. */}
         <Suspense fallback={<p className="text-texto-3" role="status">{t.pedais.aCarregar}</p>}>
-          <PedaisVolante supabase={conta.supabase} voltas={voltas} t={t.pedais as unknown as Record<string, string>}
+          <PedaisVolante supabase={conta.supabase} voltas={voltas} oficiais={oficiais} t={t.pedais as unknown as Record<string, string>}
             chuva={/chuva/.test(condicaoTexto(s.condicoes))} lang={HTML_LANG[lang]} sep={sep} />
         </Suspense>
         {/* A tua equipa (3.5): o que cada especialista viu; à parte, como os pedais. */}
@@ -223,7 +225,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
             lang={lang} sep={sep} t={t.recomendado} ver={d.biblioteca.ver} semTempo={d.biblioteca.semTempo}
             niveis={d.conta.licenca.niveis as Record<string, string>} />
         </Suspense>
-        <p className="text-sm text-texto-3">{t.notaDetalhe}</p>
+        <p className="text-sm text-texto-3">{oficiais ? t.notaDetalheOficial : t.notaDetalhe}</p>
       </div>
     </>
   );

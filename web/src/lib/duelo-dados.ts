@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { compararCurvas, tracos, trocosDasMedidas, trocosDetetados, type CurvaDuelo } from "./duelo";
-import { escolherMapa, type Mapa } from "./mapa";
+import { escolherMapa, numerosOficiais, type Mapa } from "./mapa";
 import { lerVolta, MAX_FICHEIRO } from "./volta-ficheiro";
 
 /** Um duelo possível, como o devolve `duelo_opcoes` (ids de voltas e o nome público). */
@@ -17,6 +17,8 @@ export type Duelo = {
   comprimentoM: number;
   /** Troços com a numeração da minha sessão (a do mapa); senão encontrados na volta. */
   numeracaoDaSessao: boolean;
+  /** Essa numeração é a oficial da pista (o mapa traz todas as curvas, mesmo sem medidas). */
+  oficiais: boolean;
   mapa: { mapa: Mapa; volta: number } | null;
 };
 
@@ -29,6 +31,12 @@ export async function lerFicheiro(supabase: SupabaseClient, caminho: string | nu
   const { data, error } = await supabase.storage.from("laps").download(caminho.slice("laps/".length));
   if (error || !data || data.size > MAX_FICHEIRO) return null;
   return lerVolta(new Uint8Array(await data.arrayBuffer()));
+}
+
+/** A sessão destas voltas (todas da mesma) tem os números oficiais das curvas? */
+export function oficiaisDaSessao(voltas: unknown[] | null): boolean {
+  const s = (voltas?.[0] as { sessions?: { jogo?: unknown; condicoes?: unknown } } | undefined)?.sessions;
+  return numerosOficiais(s?.jogo, s?.condicoes);
 }
 
 /** O duelo escolhido: só um par que a função devolveu (nunca ids vindos só do endereço).
@@ -46,7 +54,7 @@ export async function carregarDuelo(supabase: SupabaseClient, opcao: OpcaoDuelo)
     lerFicheiro(supabase, minha.ficheiro_storage),
     lerFicheiro(supabase, dela.ficheiro_storage),
     supabase.from("corner_metrics").select("curva, travagem_m, aceleracao_m").eq("lap_id", minha.id),
-    supabase.from("laps").select("numero, valida, tempo_ms, mapa").eq("session_id", minha.session_id).not("mapa", "is", null),
+    supabase.from("laps").select("numero, valida, tempo_ms, mapa, sessions!inner(jogo, condicoes)").eq("session_id", minha.session_id).not("mapa", "is", null),
   ]);
   if (!eu || !colega || eu.amostras.length < 2 || colega.amostras.length < 2) return null;
   const comprimentoM = Math.min(eu.comprimentoM, colega.comprimentoM);
@@ -59,6 +67,7 @@ export async function carregarDuelo(supabase: SupabaseClient, opcao: OpcaoDuelo)
     pontos: tracos(eu.amostras, colega.amostras, comprimentoM),
     comprimentoM,
     numeracaoDaSessao,
+    oficiais: numeracaoDaSessao && oficiaisDaSessao(sessao.data),
     // O mapa só com a numeração da sessão (senão os números não batiam certo).
     mapa: numeracaoDaSessao && !sessao.error ? escolherMapa(sessao.data ?? []) : null,
   };

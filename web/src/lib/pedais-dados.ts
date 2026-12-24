@@ -17,8 +17,12 @@ export type ResultadoPedais =
   | { tipo: "falhou" };
 
 /** Pedais e volante nas voltas válidas mais rápidas desta sessão (com o ficheiro da
- *  telemetria, sem boxes nem flashbacks). As curvas são as da melhor (a numeração da sessão). */
-export async function carregarPedais(supabase: SupabaseClient, voltas: Volta[], chuva: boolean): Promise<ResultadoPedais> {
+ *  telemetria, sem boxes nem flashbacks). As curvas são as da melhor (a numeração da sessão).
+ *  Sem medidas por curva contam-se 1, 2, 3… na própria volta, menos com os números oficiais
+ *  (`oficiais`): aí ficam sem número, para não chamar 2 à curva 4. */
+export async function carregarPedais(
+  supabase: SupabaseClient, voltas: Volta[], chuva: boolean, oficiais: boolean,
+): Promise<ResultadoPedais> {
   const validas = voltas.filter((v) => v.valida && v.tempo_ms && v.tempo_ms > 0);
   if (validas.length === 0) return { tipo: "semVoltas" };
   const melhor = Math.min(...validas.map((v) => v.tempo_ms as number));
@@ -40,6 +44,6 @@ export async function carregarPedais(supabase: SupabaseClient, voltas: Volta[], 
   const comprimento = Math.min(...ok.map((v) => v.comprimentoM));
   if (medidas.error) console.error("pedais: corner_metrics", medidas.error.message);
   const doMapa = medidas.error ? [] : trocosDasMedidas((medidas.data ?? []) as never[], comprimento);
-  const curvas = doMapa.length ? doMapa : trocosDetetados(ok[0].amostras, comprimento);
+  const curvas = doMapa.length || oficiais ? doMapa : trocosDetetados(ok[0].amostras, comprimento);
   return { tipo: "ok", analise: analisarPedais(ok.map((v) => v.amostras), curvas, chuva) };
 }

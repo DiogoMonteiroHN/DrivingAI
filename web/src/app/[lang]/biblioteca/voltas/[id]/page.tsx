@@ -74,7 +74,7 @@ export default async function VoltaAbertaPage({ params }: PageProps<"/[lang]/bib
             </Cartao>
             {r.mapa && (
               <Cartao titulo={td.mapaTitulo} idTitulo="aberta-mapa">
-                <MapaDuelo mapa={r.mapa.mapa} curvas={r.curvas} colega={autor} sep={sep} t={td} curvaLonga={curvaLonga}
+                <MapaDuelo mapa={r.mapa.mapa} curvas={r.curvas} colega={autor} sep={sep} t={td} curvaLonga={curvaLonga} oficiais={r.oficiais}
                   real={tracadoDaPista(pistasOsm, aberta.jogo, idPista(aberta.pista))} osm={d.conta.sessoes.mapa.real} />
               </Cartao>
             )}

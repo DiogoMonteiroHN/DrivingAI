@@ -152,7 +152,7 @@ export default async function DueloPage({ params, searchParams }: PageProps<"/[l
               </Cartao>
               {duelo.mapa && (
                 <Cartao titulo={t.mapaTitulo} idTitulo="duelo-mapa">
-                  <MapaDuelo mapa={duelo.mapa.mapa} curvas={duelo.curvas} colega={escolhida.colega} sep={sep} t={t} curvaLonga={curvaLonga}
+                  <MapaDuelo mapa={duelo.mapa.mapa} curvas={duelo.curvas} colega={escolhida.colega} sep={sep} t={t} curvaLonga={curvaLonga} oficiais={duelo.oficiais}
                     real={tracadoDaPista(pistasOsm, escolhida.jogo, idPista(escolhida.pista))} osm={d.conta.sessoes.mapa.real} />
                 </Cartao>
               )}

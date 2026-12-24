@@ -10,14 +10,15 @@ const troca = (s: string, v: Record<string, string | number>) =>
 
 type Props = {
   supabase: SupabaseClient; voltas: { id: string; valida: boolean; tempo_ms: number | null; ficheiro_storage: string | null }[];
-  chuva: boolean; t: T; lang: string; sep: Sep;
+  /** A sessão tem os números oficiais das curvas (`numerosOficiais`). */
+  oficiais: boolean; chuva: boolean; t: T; lang: string; sep: Sep;
 };
 
 /** Pedais e volante (passo 3.14): cinco verificações pela telemetria do jogo, cada uma com o
  *  estado escrito (não só a cor) e o que fazer. Carrega à parte (dentro de um Suspense): a
  *  página da sessão não espera pelos downloads. */
-export async function PedaisVolante({ supabase, voltas, chuva, t, lang, sep }: Props) {
-  const r = await carregarPedais(supabase, voltas, chuva).catch((e) => {
+export async function PedaisVolante({ supabase, voltas, oficiais, chuva, t, lang, sep }: Props) {
+  const r = await carregarPedais(supabase, voltas, chuva, oficiais).catch((e) => {
     console.error("pedais:", e instanceof Error ? e.message : e);
     return { tipo: "falhou" as const };
   });

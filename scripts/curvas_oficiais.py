@@ -16,12 +16,12 @@ PROVENIÊNCIA
     (© contribuidores do OpenStreetMap, ODbL 1.0). A tabela é por isso uma base de dados
     derivada do OSM, publicada sob a mesma licença (docs/legal/marcas-e-licencas.md).
   - O NÚMERO, a ORDEM, o LADO e a CONTAGEM vêm do mapa oficial do circuito em formula1.com
-    (`fonte` de cada pista), lido por uma pessoa/agente ao lado do nosso traçado a 24/12/2026.
+    (`fonte` de cada pista), lido pelo Claude ao lado do nosso traçado a 24/12/2026.
     São factos; o desenho não se guarda nem se copia.
   - Segunda conferência, a 24/12/2026: contagem, ordem e posição contra os marcadores da
     MultiViewer (api.multiviewer.app), alinhados ao nosso traçado (desvio médio 1 a 6 m). Os
     dados deles não têm licença publicada e por isso NÃO estão aqui: serviram só para conferir.
-  - A META vem do mesmo alinhamento (24 pistas) e, nas 16 que também existem na base de dados
+  - A META vem desse mesmo alinhamento (24 pistas) e, nas 16 que também existem na base de dados
     de circuitos da TUM (TUMFTM/racetrack-database), da média das duas (diferença até 44 m; no
     México usa-se só a primeira, porque a da TUM é a linha de partida). Incerteza: ±25 m.
 
