@@ -77,7 +77,7 @@ export default async function Auditoria({ params, searchParams }: PageProps<"/[l
       {!error && linhas.length === 0 && <p>{t.vazio}</p>}
       {linhas.length > 0 && (
         <Cartao>
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
+          <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
             <table className="w-full text-left text-sm" aria-labelledby="titulo">
               <thead>
                 <tr className="border-b border-linha-forte">

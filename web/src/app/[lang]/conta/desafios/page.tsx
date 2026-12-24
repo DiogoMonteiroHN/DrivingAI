@@ -69,7 +69,7 @@ export default async function Desafios({ params }: PageProps<"/[lang]/conta/desa
               </section>
             )}
             <Cartao>
-            <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
+            <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
               <table className="w-full text-left">
                 <caption className="sr-only">{t.titulo}</caption>
                 <thead>

@@ -214,7 +214,7 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
               poucos ? null :
               <p className="text-texto-2">{t.vazia}</p>
             ) : (
-              <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="classificacao">
+              <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-labelledby="classificacao">
                 <table className="w-full text-left">
                   <caption className="sr-only">{t.classificacao}</caption>
                   <thead>

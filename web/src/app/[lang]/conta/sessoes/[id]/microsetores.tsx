@@ -19,7 +19,7 @@ export function GrelhaMicrosetores({ g, t, sep }: { g: Grelha | null; t: Textos;
         {t.ideal}: <span className="font-titulo text-2xl tabular-nums text-roxo">{tempoVolta(g.ideal, sep)}</span>
         <span className="block text-base text-texto-2">{t.idealTexto.replace("{d}", deltaMs(g.ideal - g.melhorVolta, sep))}</span>
       </p>
-      <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="micro-titulo">
+      <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-labelledby="micro-titulo">
         <table className="text-sm tabular-nums">
           <caption className="sr-only">{t.titulo}</caption>
           <thead>

@@ -111,7 +111,7 @@ export function TabelaDuelo({ curvas, colega, sep, t, curvaLonga }: {
   const m = (v: number | undefined) => (v === undefined ? "—" : troca(t.metros, { m: Math.round(v) }));
   const k = (v: number | undefined) => (v === undefined ? "—" : troca(t.kmh, { v: Math.round(v) }));
   return (
-    <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="duelo-tabela">
+    <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-labelledby="duelo-tabela">
       <table className="w-full text-sm tabular-nums">
         <caption className="sr-only">{t.tabelaTitulo}</caption>
         <thead>
