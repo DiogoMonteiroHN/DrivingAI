@@ -38,7 +38,8 @@ on conflict (id) do update set
 -- Quanto espaço podem ocupar os extras de TODOS os pilotos juntos. No plano grátis há 1 GB para
 -- tudo e as voltas normais não podem ficar sem lugar: quando isto enche, são os extras que esperam
 -- na app. Ao mudar de plano, uma migração muda só este número (com ele muito alto, a soma feita em
--- cada envio deixa de servir e passa a ser um contador).
+-- cada envio deixa de servir e passa a ser um contador). Cada piloto fica no máximo com um décimo:
+-- com 30 MB cabem perto de 3000 voltas dele, e ninguém enche sozinho o lugar de todos.
 create function public.telemetria_teto_global() returns bigint
 language sql immutable set search_path = '' as $$ select 300::bigint * 1024 * 1024 $$;
 revoke execute on function public.telemetria_teto_global() from public, anon, authenticated;
@@ -81,7 +82,8 @@ begin
                -- Sem tamanho conta pelo máximo.
                case when o.metadata ->> 'size' ~ '^[0-9]{1,15}$' then (o.metadata ->> 'size')::numeric else 512 * 1024 end as b
         from storage.objects o where o.bucket_id = 'telemetria') x;
-  if n >= 3000 or dia >= 60.0 * 1024 * 1024 or total >= 2.0 * 1024 * 1024 * 1024
+  if n >= 3000 or dia >= 60.0 * 1024 * 1024
+     or total >= least(2.0 * 1024 * 1024 * 1024, public.telemetria_teto_global() / 10)
      or todos >= public.telemetria_teto_global() then
     raise exception 'limite_envio' using errcode = 'PT429';
   end if;
@@ -296,11 +298,13 @@ create policy "concorrentes: o próprio apaga" on public.sessao_concorrentes for
 
 create trigger lap_extras_limite_diario before insert on public.lap_extras
   for each row execute function public.limite_diario('extras', '3000');
+-- Um quadro por sessão (200 por dia), e o dobro para os que voltam a ir quando o piloto regressa à
+-- sessão: até 256 KB cada, aqui 3000 por dia enchiam a base de dados. (Um "upsert" conta nos dois.)
 create trigger sessao_concorrentes_limite_diario before insert on public.sessao_concorrentes
-  for each row execute function public.limite_diario('concorrentes', '3000');
+  for each row execute function public.limite_diario('concorrentes', '400');
 -- Mudar também conta, à parte: sem isto, um PATCH direto passava ao lado do teto.
 create trigger sessao_concorrentes_limite_mudar before update on public.sessao_concorrentes
-  for each row execute function public.limite_diario('concorrentes-mudar', '3000');
+  for each row execute function public.limite_diario('concorrentes-mudar', '400');
 
 -- ---------------------------------------------------------------------------------------
 -- 4. Apagar a conta: igual à 20261220023000, mais o bucket `telemetria`.

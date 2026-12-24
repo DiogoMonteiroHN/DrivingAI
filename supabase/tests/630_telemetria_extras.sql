@@ -385,13 +385,14 @@ declare
   ontem constant timestamptz := now() - interval '2 days';
 begin
   assert pg_temp.manda() = 'ok', pg_temp.manda();
-  -- 60 MB em 24 h (menos os 20 000 bytes da volta 1).
-  perform pg_temp.peso(format('{"size": %s}', 60 * mb - 20001));
-  assert pg_temp.manda() = 'ok', 'por baixo do dia: ' || pg_temp.manda();
-  perform pg_temp.peso(format('{"size": %s}', 60 * mb - 20000));
-  assert pg_temp.manda() = 'PT429 limite_envio', 'o dia: ' || pg_temp.manda();
-  perform pg_temp.peso(format('{"size": %s}', 60 * mb), ontem);
-  assert pg_temp.manda() = 'ok', 'no dia seguinte: ' || pg_temp.manda();
+  -- Um piloto: um décimo do teto de todos, 30 MB (menos os 20 000 bytes da volta 1).
+  perform pg_temp.peso(format('{"size": %s}', 30 * mb - 20001), ontem);
+  assert pg_temp.manda() = 'ok', 'por baixo do de um piloto: ' || pg_temp.manda();
+  perform pg_temp.peso(format('{"size": %s}', 30 * mb - 20000), ontem);
+  assert pg_temp.manda() = 'PT429 limite_envio', 'o de um piloto: ' || pg_temp.manda();
+  -- Quem encheu o seu lugar não tira o dos outros.
+  perform pg_temp.peso(format('{"size": %s}', 30 * mb), ontem, 'a0');
+  assert pg_temp.manda() = 'ok', 'um piloto no máximo parou os outros: ' || pg_temp.manda();
   -- 300 MB de todos: a conta é de todos, não só do próprio.
   perform pg_temp.peso(format('{"size": %s}', 300 * mb - 20001), ontem, 'a0');
   assert pg_temp.manda() = 'ok', 'por baixo de todos: ' || pg_temp.manda();
@@ -404,12 +405,21 @@ begin
   assert pg_temp.envia('00000000-0000-4000-8000-0000000630b0/00000000-0000-4000-8000-0000000630b1/9.zst') like '42501%', 'volta que não existe, com tudo cheio';
   reset role;
 end $$;
--- Com o teto de todos alto (plano pago): 2 GB por piloto; sem tamanho conta 512 KB; 3000 por dia.
+-- Com o teto de todos alto (plano pago): 2 GB por piloto; 60 MB e 3000 ficheiros por dia; sem
+-- tamanho conta 512 KB.
 create or replace function public.telemetria_teto_global() returns bigint
 language sql immutable set search_path = '' as $$ select 100::bigint * 1024 * 1024 * 1024 $$;
 do $$
-declare ontem constant timestamptz := now() - interval '2 days';
+declare
+  mb constant bigint := 1024 * 1024;
+  ontem constant timestamptz := now() - interval '2 days';
 begin
+  perform pg_temp.peso(format('{"size": %s}', 60 * mb - 20001));
+  assert pg_temp.manda() = 'ok', 'por baixo do dia: ' || pg_temp.manda();
+  perform pg_temp.peso(format('{"size": %s}', 60 * mb - 20000));
+  assert pg_temp.manda() = 'PT429 limite_envio', 'o dia: ' || pg_temp.manda();
+  perform pg_temp.peso(format('{"size": %s}', 60 * mb), ontem);
+  assert pg_temp.manda() = 'ok', 'no dia seguinte: ' || pg_temp.manda();
   perform pg_temp.peso('{"size": 2147463647}', ontem);
   assert pg_temp.manda() = 'ok', 'por baixo do total: ' || pg_temp.manda();
   perform pg_temp.peso('{"size": 2147463648}', ontem);
@@ -434,8 +444,26 @@ create or replace function public.telemetria_teto_global() returns bigint
 language sql immutable set search_path = '' as $$ select 300::bigint * 1024 * 1024 $$;
 select pg_temp.peso('{"size": 30000}');
 
--- Linhas: 3000 por dia, por piloto; mudar o quadro conta à parte; as voltas não são afetadas.
-update public.limites_pedidos set n = 3000 where chave like any (array['extras:%0630b0', 'concorrentes:%0630b0', 'concorrentes-mudar:%0630b0']);
+-- Por dia e por piloto: 3000 linhas e 400 quadros; mudar o quadro conta à parte; as voltas não são
+-- afetadas.
+create function pg_temp.cabe(q text) returns text language plpgsql as $$
+begin
+  execute q;
+  raise exception 'desfazer' using errcode = 'UNDO0';
+exception
+  when sqlstate 'UNDO0' then return 'ok';
+  when others then return sqlstate || ' ' || sqlerrm;
+end $$;
+grant execute on function pg_temp.cabe(text) to public;
+update public.limites_pedidos set n = 399 where chave like any (array['concorrentes:%0630b0', 'concorrentes-mudar:%0630b0']);
+select pg_temp.como('00000000-0000-4000-8000-0000000630b0');
+do $$ begin
+  assert pg_temp.cabe($q$insert into public.sessao_concorrentes (session_id, dados) values ('00000000-0000-4000-8000-0000000630b2', '{"v":1,"final":true,"carros":[{"carro":0,"ia":false}]}')$q$) = 'ok', 'o quadro 400 do dia';
+  assert pg_temp.cabe($q$update public.sessao_concorrentes set dados = '{"v":1,"final":false,"carros":[{"carro":0,"ia":false}]}'$q$) = 'ok', 'a mudança 400 do dia';
+end $$;
+reset role;
+update public.limites_pedidos set n = case when chave like 'extras:%' then 3000 else 400 end
+  where chave like any (array['extras:%0630b0', 'concorrentes:%0630b0', 'concorrentes-mudar:%0630b0']);
 select pg_temp.como('00000000-0000-4000-8000-0000000630b0');
 do $$ begin
   assert pg_temp.codigo($q$insert into public.lap_extras (session_id, numero, carro) values ('00000000-0000-4000-8000-0000000630b1', 3, '{"v":1,"boxes":false}')$q$) = 'PT429 limite diário';
