@@ -1,11 +1,13 @@
 ---
 name: equipa-virtual
-description: Arquitetura da "equipa virtual" — uma só voz (o engenheiro de corrida) alimentada por especialistas (performance, spotter, diretor desportivo, pneus, energia, estratega, meteorologia, setup, sistemas). Usar ao adicionar um novo tipo de aviso, um especialista ou ao decidir quem fala e quando.
+description: Arquitetura da "equipa virtual" — uma só voz em pista (o engenheiro de corrida) alimentada por especialistas (performance, spotter, diretor desportivo, pneus, energia, estratega, meteorologia, setup, sistemas). Usar ao adicionar um novo tipo de aviso, um especialista ou ao decidir quem fala e quando.
 ---
 
 # Equipa virtual
 
 Como numa equipa real de F1: **só o engenheiro de corrida fala com o piloto**. Os especialistas trabalham em silêncio e entregam-lhe mensagens candidatas.
+
+**Exceção: o debrief por voz.** Em pista fala só o engenheiro, sempre. No debrief por voz, depois da sessão, os especialistas falam com voz própria, mas só quando ele lhes passa a palavra (ver `docs/CHAMADA.md`).
 
 ## Especialistas
 | Especialista | Responsabilidade | Corre em |

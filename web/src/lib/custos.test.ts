@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { euros, intervalo, lerPreco, periodo, tamanho } from "./custos.ts";
+import { duracao, euros, intervalo, lerPreco, periodo, somar, tamanho } from "./custos.ts";
 
 test("preços do formulário", () => {
   assert.equal(lerPreco(""), null);
@@ -26,4 +26,11 @@ test("formatos", () => {
   assert.equal(euros("0.45"), "0,45 €");
   assert.equal(euros(0.0001), "0,0001 €");
   assert.equal(euros(0), "0,00 €");
+});
+
+test("tempo de conversa e somas", () => {
+  assert.deepEqual([0, 45, 60, 750, -3, 59.6].map(duracao), ["0 min", "45 s", "1 min", "12 min 30 s", "0 min", "1 min"]);
+  assert.equal(somar([null, null]), null);
+  assert.equal(somar([null, 0.4, 0.1]), 0.5);
+  assert.equal(somar([0]), 0);
 });
