@@ -285,7 +285,11 @@ impl Corrida {
         for i in 0..self.o.em_pista {
             let ruido = self.acaso();
             let (t, ritmo) = (self.t, self.o.ritmo[i]);
-            let para = self.o.paragens.iter().any(|&(k, n)| k == i && n == self.carros[i].volta);
+            let para = self
+                .o
+                .paragens
+                .iter()
+                .any(|&(k, n)| k == i && n == self.carros[i].volta);
             let desiste = self
                 .o
                 .desistencias
@@ -362,11 +366,7 @@ impl Corrida {
                 // O instante exato da meta, entre os dois passos.
                 let fim = t - (na_volta - pista) / c.v.max(1.0);
                 let ms = ((fim - c.inicio_volta) * 1000.0).round() as u32;
-                let s = [
-                    c.setores[0],
-                    c.setores[1],
-                    ms - c.setores[0] - c.setores[1],
-                ];
+                let s = [c.setores[0], c.setores[1], ms - c.setores[0] - c.setores[1]];
                 c.feitas.push(VoltaFeita { ms, s });
                 c.ultima_ms = ms;
                 c.setores = [0; 3];
@@ -378,7 +378,6 @@ impl Corrida {
                 }
             }
         }
-        let antes = self.posicoes;
         self.ordenar();
         let lider = (0..self.o.em_pista)
             .map(|i| self.carros[i].volta)
@@ -387,10 +386,10 @@ impl Corrida {
         while self.por_volta.len() < usize::from(lider) {
             self.por_volta.push([0; CARROS]);
         }
-        for i in 0..self.o.em_pista {
-            let n = usize::from(self.carros[i].volta) - 1;
-            if self.por_volta[n][i] == 0 {
-                self.por_volta[n][i] = self.posicoes[i].max(antes[i].min(1));
+        for (i, &p) in self.posicoes.iter().enumerate().take(self.o.em_pista) {
+            let linha = &mut self.por_volta[usize::from(self.carros[i].volta) - 1];
+            if linha[i] == 0 {
+                linha[i] = p;
             }
         }
     }
@@ -411,7 +410,10 @@ impl Corrida {
     pub fn passo(&mut self, saida: &mut Vec<Vec<u8>>) {
         let dt = 1.0 / self.o.hz;
         self.avancar(dt);
-        let cada = |hz: f64| self.frame as usize % ((self.o.hz / hz).round() as usize).max(1) == 0;
+        let cada = |hz: f64| {
+            self.frame
+                .is_multiple_of(((self.o.hz / hz).round() as u32).max(1))
+        };
         let (h2, h1, h20, h10, h02) = (cada(2.0), cada(1.0), cada(20.0), cada(10.0), cada(0.2));
         saida.push(self.movimento());
         if h2 || self.frame == 1 {
@@ -541,7 +543,10 @@ impl Corrida {
             } else {
                 (4_000.0 + 9_000.0 * (kmh / (f64::from(g.max(1)) * 42.0)).min(1.0)) + 40.0 * r
             };
-            b.u16(kmh as u16).f32(c.acelerador).f32(0.1 * r).f32(c.travao);
+            b.u16(kmh as u16)
+                .f32(c.acelerador)
+                .f32(0.1 * r)
+                .f32(c.travao);
             b.u8(0).u8(g as u8).u16(rpm as u16).u8(0);
             b.u8(60).u16(0x3fff);
             for k in 0..4 {
@@ -582,7 +587,10 @@ impl Corrida {
             b.f32(ve * (120_000.0 * c.acelerador - 100_000.0 * c.travao));
             b.f32(ve * c.ers_j).u8(if ve > 0.0 { 1 } else { 0 });
             let gasto = (self.t - c.inicio_volta).max(0.0) * 30_000.0;
-            b.f32(ve * gasto * 0.8).f32(0.0).f32(ve * 8.5e6).f32(ve * gasto);
+            b.f32(ve * gasto * 0.8)
+                .f32(0.0)
+                .f32(ve * 8.5e6)
+                .f32(ve * gasto);
             b.u8(0);
         }
         b.0
