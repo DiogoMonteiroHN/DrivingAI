@@ -7,13 +7,22 @@
 // - Texto validado e limpo (tamanho, caracteres de controlo); línguas e vozes só as
 //   configuradas no servidor (nada vem do cliente): as línguas em beta ou ativas do registo
 //   (`public.linguas`, passo 6.7) com uma voz escolhida no Super Admin.
+// - Os números dizem-se por palavras (falado.ts): a voz baralha os algarismos. É esse texto que
+//   vai para a ElevenLabs, que se conta nos limites e que dá a chave da cache (os sons feitos
+//   com algarismos nunca voltam a sair).
 // - Cache partilhada (a mesma frase na mesma voz não se paga duas vezes).
 // - Limites que o cliente não escolhe: pedidos por minuto (todos) e caracteres por dia e
 //   por hora (só os que custam).
 
+import { textoFalado } from "./falado.ts";
+
 /** Código de língua com país (pt-PT). */
 export const CODIGO_LINGUA = /^[a-z]{2}-[A-Z]{2}$/;
+/** Do texto recebido (o do ecrã, com algarismos). */
 export const MAX_CHARS = 600;
+/** Do texto por palavras: o máximo de cada pedido em public.gastar_voz. A 13–18 caracteres
+ *  por segundo (medido) são até ≈ 76 s, 3,7 MB: cabe nos 4 MB que a app aceita. */
+export const MAX_FALADO = 1000;
 /** O som que a ElevenLabs devolve e a app toca: PCM 16 bits, mono, 24 kHz. */
 export const FORMATO = "pcm_24000";
 
@@ -68,11 +77,12 @@ export async function handle(body: unknown, cfg: Config, deps: Deps): Promise<Re
   const pedido = await deps.pedir(user);
   if (pedido === "plano") return { status: 403, erro: "só nos planos pagos" };
   if (pedido === "limite") return { status: 429, erro: "limite" };
-  const chave = `${lingua}/${await deps.sha256(`${voz}|${cfg.modelo}|${FORMATO}|${t}`)}.pcm`;
+  const falado = textoFalado(t, lingua, MAX_FALADO);
+  const chave = `${lingua}/${await deps.sha256(`${voz}|${cfg.modelo}|${FORMATO}|${falado}`)}.pcm`;
   const guardado = await deps.cacheLer(chave);
   if (guardado && guardado.byteLength > 0) return { status: 200, som: guardado, cache: true };
-  if ((await deps.gastar(user, t.length)) === "limite") return { status: 429, erro: "limite" };
-  const som = await deps.sintetizar(voz, cfg.modelo, t);
+  if ((await deps.gastar(user, falado.length)) === "limite") return { status: 429, erro: "limite" };
+  const som = await deps.sintetizar(voz, cfg.modelo, falado);
   if (som.byteLength === 0 || som.byteLength % 2 !== 0) return { status: 502, erro: "som inválido" };
   // Guardar na cache não pode estragar a resposta (fica para a próxima).
   await deps.cacheGuardar(chave, som).catch(() => {});
