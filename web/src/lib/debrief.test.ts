@@ -73,9 +73,87 @@ test("volta inválida com curvas: diz onde se estragou, sem ideal de uma só vol
   ];
   const c = contextoSessao({ ...sessao, laps }, "Sakhir", [], grelhaMicrosetores(laps));
   assert.match(c, /in the valid laps yet/);
-  assert.match(c, /3 \| T4 \+10999 ms, min 24 km\/h; T1 \+139 ms, min 74 km\/h/);
-  assert.doesNotMatch(c, /T3 |Ideal lap/);
+  // A T3 é a melhor das medidas (−20 ms), mesmo abaixo dos 100 ms.
+  assert.match(c, /^3 \| T4 \+10999 ms, min 24 km\/h; T1 \+139 ms, min 74 km\/h \| T3 -20 ms, min 151 km\/h$/m);
+  assert.doesNotMatch(c, /Ideal lap/);
+  // Falta a T2: diz que pode faltar uma curva, e que pode ser a da saída de pista.
+  assert.match(c, /A turn may be missing because it was not measured, and it can be the one where the driver went off/);
   assert.match(c, /official numbers/);
+});
+
+test("voltas anuladas: diz onde se ganhou, quantas curvas se mediram e o que é a referência", () => {
+  // Deltas (voltas 4 e 5) e mínimas (volta 5) de uma sessão real; os tempos são de exemplo.
+  const curvas = (deltas: number[], minimas: number[] = []) => deltas.map((delta_ms, i) => ({
+    curva: i + 1, travagem_m: null, vmin_kmh: minimas[i] ?? null, aceleracao_m: null, delta_ms,
+  }));
+  const laps = [
+    volta(3, 100_000),
+    volta(4, 99_000, false, null, curvas([26, -78, 271, -340, -1232, -130, 370, -260])),
+    volta(5, 98_000, false, null, curvas([-254, -60, 42, -699, -1065, -158, 37, -205], [65, 108, 188, 76, 74, 155, 144, 119])),
+  ];
+  const c = contextoSessao({ ...sessao, laps }, "Spa", [], grelhaMicrosetores(laps));
+  // As perdas como antes e, agora, os 3 maiores ganhos (do maior para o menor).
+  assert.match(c, /^4 \| T7 \+370 ms, min — km\/h; T3 \+271 ms, min — km\/h \| T5 -1232 ms, min — km\/h; T4 -340 ms, min — km\/h; T8 -260 ms, min — km\/h$/m);
+  // Sem perdas de 100 ms ou mais, a volta 5 desaparecia; agora fica com a pior e os ganhos.
+  assert.match(c, /^5 \| T3 \+42 ms, min 188 km\/h \| T5 -1065 ms, min 74 km\/h; T4 -699 ms, min 76 km\/h; T1 -254 ms, min 65 km\/h$/m);
+  // Lista de voltas: as 8 curvas medidas de cada uma, e a mais rápida mesmo anulada.
+  assert.match(c, /^3 \| 1:40\.000 \| yes \| — \| — \| — \| 0$/m);
+  assert.match(c, /^4 \| 1:39\.000 \| no \| — \| — \| — \| 8$/m);
+  assert.match(c, /^5 \| 1:38\.000 \| no \| — \| — \| — \| 8$/m);
+  assert.match(c, /Best valid lap: lap 3, 1:40\.000/);
+  assert.match(c, /Reference lap: for each lap, the best valid complete lap driven before it/);
+  assert.match(c, /- = time gained/);
+});
+
+const comDeltas = (...deltas: (number | null)[]) => deltas.map((delta_ms, i) => ({
+  curva: i + 1, travagem_m: null, vmin_kmh: 90, aceleracao_m: null, delta_ms,
+}));
+
+test("voltas anuladas: a pior e a melhor curva vão sempre; as outras só com 100 ms ou mais", () => {
+  const laps = [
+    volta(3, 100_000),
+    // Nenhuma chega aos 100 ms: a volta desaparecia, com 8 curvas medidas na lista.
+    volta(4, 100_100, false, null, comDeltas(20, -90, 95, 30, -40, 10, 20, -10)),
+    // Só perdas: a melhor é a que menos perdeu (T4), não a última da lista das piores.
+    volta(5, 103_000, false, null, comDeltas(400, 300, 200, 5, 100)),
+    volta(6, 101_000, false, null, comDeltas(100, 99, -99, -100)),
+  ];
+  const c = contextoSessao({ ...sessao, laps }, "Spa", [], grelhaMicrosetores(laps));
+  assert.match(c, /^4 \| T3 \+95 ms, min 90 km\/h \| T2 -90 ms, min 90 km\/h$/m);
+  assert.match(c, /^5 \| T1 \+400 ms, min 90 km\/h; T2 \+300 ms, min 90 km\/h; T3 \+200 ms, min 90 km\/h \| T4 \+5 ms, min 90 km\/h$/m);
+  assert.match(c, /^6 \| T1 \+100 ms, min 90 km\/h \| T4 -100 ms, min 90 km\/h$/m);
+  assert.match(c, /Last 3 of 3 invalid laps with measured turns/);
+});
+
+test("voltas anuladas: no máximo as últimas 10, e diz quantas ficaram de fora", () => {
+  const laps = [
+    ...Array.from({ length: 12 }, (_, i) => volta(i + 1, 100_000, false, null, comDeltas(150, -120))),
+    volta(13, 100_000, false, null, comDeltas(null)),
+  ];
+  const c = contextoSessao({ ...sessao, laps }, "Spa", [], grelhaMicrosetores(laps));
+  assert.deepEqual(c.match(/^\d+(?= \| T1 \+150 ms)/gm), ["3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]);
+  assert.match(c, /Last 10 of 12 invalid laps with measured turns/);
+  // Curva sem delta não conta como medida face à referência.
+  assert.match(c, /^13 \| 1:40\.000 \| no \| — \| — \| — \| 0$/m);
+  assert.doesNotMatch(c, /T1 —/);
+});
+
+test("volta válida sem tempo oficial: as curvas medidas entram nas medianas", () => {
+  const laps = [volta(3, 100_000), volta(4, null, true, null, comDeltas(-500, 300, 20))];
+  const c = contextoSessao({ ...sessao, laps }, "Spa", [], grelhaMicrosetores(laps));
+  assert.match(c, /Laps: 2 in total, 1 valid with an official time/);
+  assert.match(c, /^4 \| — \| yes \| — \| — \| — \| 3$/m);
+  assert.match(c, /^T1 \| -500 \| — \| — \| —$/m);
+  assert.match(c, /^T2 \| 300 \| /m);
+  assert.doesNotMatch(c, /no per-corner measurements/);
+});
+
+test("instruções: a melhor curva responde-se com os dados, com cuidado nas voltas anuladas", () => {
+  for (const l of ["pt-PT", "pt-BR", "es-ES", "en-GB"] as const) {
+    assert.match(instrucoes(l), /best corner, name the turn with the most time gained/);
+    assert.match(instrucoes(l), /invalid lap may come from exceeding track limits/);
+    assert.match(instrucoes(l), /Never make up why/);
+  }
 });
 
 test("curvas: os metros são posições na pista, não distância à curva", () => {
