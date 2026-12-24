@@ -1718,9 +1718,9 @@
           "menos": "reach full throttle {x} m earlier",
           "mais": "reach full throttle {x} m later"
         },
-        "peLevantado": {
-          "menos": "lift for {x} m less before braking",
-          "mais": "lift for {x} m more before braking"
+        "semFundo": {
+          "menos": "spend {x} m less off full throttle before braking",
+          "mais": "spend {x} m more off full throttle before braking"
         },
         "entrada": {
           "menos": "enter {x} km/h slower",
@@ -1787,6 +1787,7 @@
         "pista": "Track order",
         "curva": "Turn",
         "travagem": "Braking",
+        "semFundo": "Off full throttle before",
         "entrada": "Entry",
         "vmin": "Minimum",
         "saida": "Exit",
@@ -1801,7 +1802,7 @@
         "perdes": "you lose time",
         "ganhas": "you gain time",
         "igual": "level",
-        "nota": "Braking and full throttle: metres from the finish line. Lifts: came off the throttle without braking. Entry and exit: km/h at the first and last metre of the section, the same for both laps. Gear: the lowest. A dash means no clear measurement.",
+        "nota": "Braking and full throttle: metres from the finish line. Off full throttle before: how many metres it went like that until braking. Lifts: came off full throttle without braking. Entry and exit: km/h at the first and last metre of the section, the same for both laps. Gear: the lowest. A dash means no clear measurement.",
         "numeracao": "This session has no corner measurements: corners are counted 1, 2, 3… and may not match the map.",
         "oficiais": "Turn numbers are the circuit's official ones. For a turn taken flat out, the section is what is left between the others: at most from 50 m before to 100 m after its middle.",
         "juntas": "Turns with a + (such as 1+2) are measured together: the second comes before the throttle is back to full, or right after.",

@@ -1,4 +1,5 @@
 import { hasLocale } from "@/i18n/config";
+import { voltasDeCategoriaCerta } from "@/lib/carros-dados";
 import { erroExportar, ficheirosDoPiloto, nomeFicheiro, origemDoSite, pedidoExportar, VALIDADE_LINKS_S, voltasCsv } from "@/lib/exportar";
 import { supabaseServidor } from "@/lib/supabase";
 
@@ -36,7 +37,9 @@ export async function POST(pedido: Request, ctx: RouteContext<"/[lang]/conta/exp
     corpo = JSON.stringify(tudo, null, 1);
     tipo = "application/json; charset=utf-8";
   } else if (p.formato === "csv") {
-    corpo = voltasCsv(tudo);
+    // A função não diz de que versão da app é cada sessão: vê-se nas próprias voltas.
+    const voltas = (Array.isArray(tudo.laps) ? tudo.laps : []) as { id: string }[];
+    corpo = voltasCsv(tudo, await voltasDeCategoriaCerta(supabase, voltas.map((l) => l.id)));
     tipo = "text/csv; charset=utf-8";
   } else {
     // Links curtos com a sessão do piloto (o Storage só os dá para ficheiros que ele lê).

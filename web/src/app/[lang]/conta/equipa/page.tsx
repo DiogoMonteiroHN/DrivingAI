@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import { type CategoriaCerta, dizerCarro } from "@/lib/carros";
+import { lerCategoriaCerta } from "@/lib/carros-dados";
 import { exigirConta } from "@/lib/conta";
 import { Cartao, Separadores } from "../../_painel/blocos";
 import { idValido, inicioAtual, type LinhaEquipa } from "@/lib/equipa";
@@ -25,6 +27,7 @@ export default async function EquipaPage({ params, searchParams }: PageProps<"/[
   let falhou = false;
   let incompleta = false;
   let equipa: Equipa | null = null;
+  let certa: CategoriaCerta = () => false;
   const inicio = inicioAtual(periodo, new Date());
   if (conta) {
     // As equipas de que é membro agora (a RLS só deixa ver essas).
@@ -50,6 +53,8 @@ export default async function EquipaPage({ params, searchParams }: PageProps<"/[
       // A função devolve no máximo 2001: com tantas, mostram-se 2000 e avisa-se.
       incompleta = linhas.length > 2000;
       linhas = linhas.slice(0, 2000);
+      // As sessões da equipa neste período, as mesmas que a função juntou.
+      if (dizerCarro(linhas.map((l) => l.carro))) certa = await lerCategoriaCerta(conta.supabase, { desde: inicio });
     }
   }
   const link = (p: string, e: string | undefined) => `/${lang}/conta/equipa?periodo=${p}${e ? `&equipa=${e}` : ""}`;
@@ -74,7 +79,7 @@ export default async function EquipaPage({ params, searchParams }: PageProps<"/[
               itens={PERIODOS.map((p) => ({ href: link(p, equipa?.id), texto: t.periodos[p], atual: p === periodo }))} />
             {incompleta && <p role="status" className="text-texto-2">{t.incompleta}</p>}
             <Cartao titulo={equipa.nome} idTitulo="equipa-nome">
-              <TabelaEquipa linhas={linhas} periodo={periodo} inicio={inicio} lang={lang} d={d} />
+              <TabelaEquipa linhas={linhas} certa={certa} periodo={periodo} inicio={inicio} lang={lang} d={d} />
             </Cartao>
           </>
         )}

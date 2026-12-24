@@ -4,13 +4,13 @@ import { notFound } from "next/navigation";
 import { FUSO, hasLocale, HTML_LANG, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
-import { nomeCarro } from "@/lib/carros";
+import { nomeCarroDaSessao } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { Cartao, CartaoResumo, Resumo, Separadores } from "../../_painel/blocos";
 import { idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
 
 type Volta = { numero: number; tempo_ms: number | null; valida: boolean };
-type Sessao = { id: string; created_at: string; jogo: string; pista: string; carro: string; tipo_sessao: string; laps: Volta[] };
+type Sessao = { id: string; created_at: string; jogo: string; pista: string; carro: string; tipo_sessao: string; condicoes: unknown; laps: Volta[] };
 
 const JOGOS: Record<string, string> = { "f1-25": "F1 25", iracing: "iRacing", acc: "ACC", lmu: "Le Mans Ultimate" };
 
@@ -31,7 +31,7 @@ export default async function Sessoes({ params, searchParams }: PageProps<"/[lan
     // Só as do próprio (a RLS também deixa ver as dos colegas de equipa: essas vão noutra página).
     const { data, error } = await conta.supabase
       .from("sessions")
-      .select("id, created_at, jogo, pista, carro, tipo_sessao, laps(numero, tempo_ms, valida)")
+      .select("id, created_at, jogo, pista, carro, tipo_sessao, condicoes, laps(numero, tempo_ms, valida)")
       .eq("user_id", conta.user.id)
       .order("created_at", { ascending: false })
       .limit(50);
@@ -86,8 +86,8 @@ export default async function Sessoes({ params, searchParams }: PageProps<"/[lan
               <tbody>
                 {lista.map((s) => {
                   const id = idPista(s.pista);
-                  // Só as categorias do F1 25: nos outros jogos o carro é um código.
-                  const carro = nomeCarro(s.carro, lang, s.jogo);
+                  // Só as categorias do F1 25, quando se sabem: nos outros jogos o carro é um código.
+                  const carro = nomeCarroDaSessao(s, lang);
                   const validas = s.laps.filter((v) => v.valida).length;
                   return (
                     <tr key={s.id} className="border-b border-linha">

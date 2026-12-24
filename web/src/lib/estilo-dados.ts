@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { type CategoriaCerta, categoriaCertaPor, categoriaConfirmada } from "./carros";
 import { trocosDasMedidas, trocosDetetados } from "./duelo";
 import { lerFicheiro } from "./duelo-dados";
 import {
@@ -20,7 +21,12 @@ type Sessao = Omit<SessaoAlvo, "laps"> & { id: string; created_at: string; tipo_
 export type DadosEstilo = {
   estilo: Estilo; voltasEscolhidas: number; voltasLidas: number; jogo: string | null;
   /** O carro das voltas do perfil (null: nenhuma volta). */
-  carro: string | null; alvos: Alvo[]; nivel: string | null;
+  carro: string | null;
+  /** Sabe-se a categoria desse carro em todas as sessões do perfil. */
+  carroCerto: boolean;
+  /** O mesmo para cada linha das tabelas. */
+  certa: CategoriaCerta;
+  alvos: Alvo[]; nivel: string | null;
   /** Pneus e combustível por pista, carro e composto (null: não foi possível ler o consumo). */
   pneus: LinhaPneus[] | null;
   /** Comparação anónima com pilotos parecidos (null: não foi possível ler). */
@@ -96,7 +102,8 @@ export async function carregarEstilo(supabase: SupabaseClient, userId: string): 
     : null;
   return {
     estilo: perfilEstilo(medidas, temposConsistencia(jogo, carro, sessoes)), voltasEscolhidas: escolhidas.length, voltasLidas, jogo,
-    carro,
+    carro, carroCerto: sessoes.every((s) => s.jogo !== jogo || s.carro !== carro || categoriaConfirmada(s.jogo, s.carro, s.condicoes)),
+    certa: categoriaCertaPor(sessoes),
     alvos: alvos(sessoes, nivel), nivel, pneus, parecidos,
   };
 }

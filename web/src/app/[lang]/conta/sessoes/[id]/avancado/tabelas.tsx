@@ -33,6 +33,7 @@ export function CurvasDetalhe({ par, oficiais, t, sep, ver }: { par: Par; oficia
     ? [...par.curvas].sort((a, b) => (b.difMs ?? -Infinity) - (a.difMs ?? -Infinity)) : par.curvas;
   const colunas: [string, (l: LadoCurva) => string][] = [
     [`${t.travagem} (m)`, (l) => (l.pedal === "levanta" ? t.levanta.replace("{m}", l.travagemM === null ? "" : String(l.travagemM)).trim() : valor(l.travagemM))],
+    [`${t.semFundo} (m)`, (l) => valor(l.semFundoM)],
     [`${t.entrada} (km/h)`, (l) => valor(l.entradaKmh)],
     [`${t.vmin} (km/h)`, (l) => valor(l.vminKmh)],
     [`${t.saida} (km/h)`, (l) => valor(l.saidaKmh)],
@@ -83,7 +84,7 @@ export function CurvasDetalhe({ par, oficiais, t, sep, ver }: { par: Par; oficia
                   </th>
                   {comB && <td className="p-2 text-right font-titulo text-lg"><Diferenca ms={c.difMs} sep={sep} t={t} /></td>}
                   {colunas.map(([nome, f]) => (
-                    <td key={nome} className={`p-2 text-right leading-snug ${largo(nome)}`}>
+                    <td key={nome} className={`p-2 text-right leading-snug whitespace-nowrap ${largo(nome)}`}>
                       <span className="block">{daVolta(par.a.nome)}{f(c.a)}</span>
                       {c.b && <span className="block text-sm text-cobre">{daVolta(par.b?.nome)}{f(c.b)}</span>}
                     </td>
@@ -120,13 +121,13 @@ export function CurvasDetalhe({ par, oficiais, t, sep, ver }: { par: Par; oficia
                 <tr className="border-b border-linha">
                   <th scope="row" className="p-2 font-normal">{t.entre}</th>
                   <td className="p-2 text-right font-titulo text-lg"><Diferenca ms={entre} sep={sep} t={t} /></td>
-                  <td colSpan={8} />
+                  <td colSpan={colunas.length + 1} />
                 </tr>
               )}
               <tr>
                 <th scope="row" className="p-2 font-semibold text-texto">{t.total}</th>
                 <td className="p-2 text-right font-titulo text-lg"><Diferenca ms={par.totalMs} sep={sep} t={t} /></td>
-                <td colSpan={8} />
+                <td colSpan={colunas.length + 1} />
               </tr>
             </tfoot>
           )}

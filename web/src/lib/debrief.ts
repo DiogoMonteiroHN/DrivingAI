@@ -2,7 +2,7 @@
  *  validação do que ele devolve. Sem rede e sem Supabase (testado com node --test). */
 import { type CodigoLingua, REGISTO_LINGUAS } from "../i18n/linguas.ts";
 import { ondeAnulada, zonasDaSessao } from "./anulada.ts";
-import { rotuloCarro } from "./carros.ts";
+import { carroConhecido, categoriaConfirmada, rotuloCarro } from "./carros.ts";
 import { numerosOficiais } from "./mapa.ts";
 import type { Grelha } from "./microsetores.ts";
 
@@ -142,8 +142,11 @@ export function contextoSessao(
   const voltas = [...s.laps].sort((a, b) => a.numero - b.numero).slice(0, 200);
   const validas = voltas.filter((v) => v.valida && typeof v.tempo_ms === "number");
   const melhor = validas.reduce<VoltaDebrief | null>((m, v) => (m === null || v.tempo_ms! < m.tempo_ms! ? v : m), null);
+  // Um "f1" de antes da app 0.2.2 pode ter sido de F2: diz-se que não se sabe.
+  const carro = carroConhecido(s.carro) && !categoriaConfirmada(s.jogo, s.carro, s.condicoes)
+    ? "F1 25 car, category not recorded (F1 2026, F1 2025 or F2)" : rotuloCarro(s.carro, "en", s.jogo);
   const linhas: string[] = [];
-  linhas.push(`Game: ${s.jogo}. Track: ${nomePista}. Car: ${rotuloCarro(s.carro, "en", s.jogo)}. Session type: ${s.tipo_sessao}. Date: ${s.created_at.slice(0, 10)}.`);
+  linhas.push(`Game: ${s.jogo}. Track: ${nomePista}. Car: ${carro}. Session type: ${s.tipo_sessao}. Date: ${s.created_at.slice(0, 10)}.`);
   linhas.push(`Conditions: ${condicoesTexto(s.condicoes)}.`);
   linhas.push(`Laps: ${voltas.length} in total, ${validas.length} valid with an official time (count for best lap).`);
   linhas.push("Lap times are written m:ss.mmm, as the driver sees them on screen; sector times in seconds.");

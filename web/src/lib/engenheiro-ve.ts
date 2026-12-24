@@ -15,7 +15,7 @@ const MAX_PROVAS = 2;
 /** A partir daqui a diferença conta como clara (o mesmo ponto de travagem do Duelo: 5 m). Uma
  *  volta travar onde a outra não trava é sempre clara. */
 const LIMITE = {
-  travagem: 5, levanta: 5, peLevantado: 10, entrada: 5, vmin: 3, saida: 3, aceleracao: 10, entradaReta: 3, vmax: 3, pedal: 0.25,
+  travagem: 5, levanta: 5, semFundo: 10, entrada: 5, vmin: 3, saida: 3, aceleracao: 10, entradaReta: 3, vmax: 3, pedal: 0.25,
 };
 /** Uma reta mais curta do que isto não diz nada por si. */
 const RETA_MIN_M = 100;
@@ -44,8 +44,8 @@ export type Facto = {
 };
 
 /** Travar mais cedo, levar menos velocidade e acelerar mais tarde: o lado que custa tempo. */
-const custa = (p: Prova) => (p.tipo === "aceleracao" || p.tipo === "peLevantado" ? p.valor > 0 : p.valor < 0);
-const ORDEM: Prova["tipo"][] = ["pedal", "peLevantado", "entrada", "travagem", "levanta", "vmin", "aceleracao", "saida", "entradaReta", "vmax"];
+const custa = (p: Prova) => (p.tipo === "aceleracao" || p.tipo === "semFundo" ? p.valor > 0 : p.valor < 0);
+const ORDEM: Prova["tipo"][] = ["pedal", "semFundo", "entrada", "travagem", "levanta", "vmin", "aceleracao", "saida", "entradaReta", "vmax"];
 const FORCA: Record<Pedal, number> = { fundo: 0, levanta: 1, trava: 2 };
 
 /** Metros entre a amostra onde algo começou e a anterior: com o jogo a 20 pacotes por segundo são
@@ -87,7 +87,7 @@ function provaDosPedais(a: LadoCurva, b: LadoCurva, ruido: (x: number | null, y:
   const r = ruido(a.travagemM, b.travagemM);
   return a.pedal === "fundo" ? [] : [
     ...prova(a.pedal === "trava" ? "travagem" : "levanta", a.travagemM, b.travagemM, r),
-    ...prova("peLevantado", a.peLevantadoM, b.peLevantadoM, r),
+    ...prova("semFundo", a.semFundoM, b.semFundoM, r),
   ];
 }
 
@@ -167,7 +167,7 @@ export const claros = (todos: Facto[]): Medido[] =>
 type Par = { menos: string; mais: string };
 export type TextosFrases = {
   curva: string; reta: string; retaMeta: string; e: string;
-  travagem: Par; levanta: Par; peLevantado: Par; entrada: Par; vmin: Par; saida: Par; aceleracao: Par; entradaReta: Par; vmax: Par;
+  travagem: Par; levanta: Par; semFundo: Par; entrada: Par; vmin: Par; saida: Par; aceleracao: Par; entradaReta: Par; vmax: Par;
   pedal: { tu: Record<Pedal, string>; outra: Record<Pedal, string> };
 };
 
@@ -197,7 +197,8 @@ export type TextosResumo = {
 export function resumo(totalMs: number, a: string, b: string, t: TextosResumo, sep: Sep): string {
   const modelo = totalMs > 0 ? t.mais : totalMs < 0 ? t.menos : t.igual;
   const texto = modelo.replace("{a}", () => a).replace("{b}", () => b).replace("{s}", segundosSemSinal(totalMs, sep));
-  return texto.charAt(0).toLocaleUpperCase() + texto.slice(1);
+  // Em pt-BR a data já acaba em ponto ("23 de dez."): não se põe outro.
+  return texto.charAt(0).toLocaleUpperCase() + texto.slice(1).replace(/\.\.$/, ".");
 }
 
 function lugar(f: Facto, t: TextosResumo["lugares"]): string {
