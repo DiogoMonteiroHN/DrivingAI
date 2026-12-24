@@ -9,7 +9,8 @@ import { primeiroIndice, tempoEm, velocidadeEm, type Amostra } from "./volta-fic
 /** Conta como travar e como acelerador a fundo (também no modo avançado da sessão). */
 export const TRAVAO = 0.1;
 export const ACEL_FUNDO = 0.9;
-const QUEDA_KMH = 20;
+/** Uma curva é uma queda de velocidade destas. */
+export const QUEDA_KMH = 20;
 const MAX_CURVAS = 40;
 const MARGEM_FIM_M = 30;
 /** Abaixo disto (ms, para um lado ou outro) conta como igual. O mesmo da tabela curva a curva. */

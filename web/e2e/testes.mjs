@@ -489,7 +489,17 @@ await passo("avancado", "Modo avançado da sessão: gráficos, engenheiro, compa
 
   await abrir(pa, url);
   verifica(await engenheiro.count() === 0, "o modo simples já traz o avançado");
+  // O ficheiro do modo avançado não chega (rede, ou versão nova do site): a sessão continua à
+  // vista, com o mapa da pista, e tentar outra vez abre-o. A página já tem os outros todos.
+  const ficheiros = "**/_next/static/chunks/**";
+  await pa.route(ficheiros, (r) => r.abort());
   await pa.getByRole("button", { name: "Avançado", exact: true }).click();
+  const outraVez = pa.getByRole("button", { name: "Tentar outra vez" });
+  await outraVez.waitFor({ timeout: 10_000 });
+  verifica(await pa.getByRole("heading", { name: "Mapa da pista", exact: true }).isVisible(), "sem o modo avançado perdeu-se a página simples");
+  await captura(pa, "sessao-avancado-falhou");
+  await pa.unroute(ficheiros);
+  await outraVez.click();
   await engenheiro.getByText(/^Curva 8: travas 1\d\sm mais cedo/).waitFor({ timeout: 20_000 });
   await captura(pa, "sessao-avancado");
   await engenheiro.getByRole("button", { name: /Curva 8/ }).click();
@@ -501,6 +511,29 @@ await passo("avancado", "Modo avançado da sessão: gráficos, engenheiro, compa
   await com.selectOption(`o:${outra.voltas[0].id}`);
   await engenheiro.getByText(PILOTO_B.nome_publico).first().waitFor({ timeout: 20_000 });
   await captura(pa, "sessao-avancado-volta-aberta");
+
+  // Pedidos a mais: os gráficos ficam, com o aviso, e a comparação abre sozinha.
+  let pedidos = 0;
+  await pa.route("**/avancado?a=*", (r) => (pedidos++ ? r.continue() : r.fulfill({ status: 429, headers: { "Retry-After": "1" }, json: { erro: "limite" } })));
+  await com.selectOption("");
+  await pa.getByText("Demasiados pedidos seguidos").waitFor({ timeout: 5_000 });
+  verifica(await pa.locator("#avancado-graficos").isVisible(), "com pedidos a mais desapareceram os gráficos");
+  await engenheiro.getByText("Escolhe com quem comparar").waitFor({ timeout: 10_000 });
+  verifica(pedidos === 2, `pedidos: ${pedidos} (esperados 2)`);
+  await pa.unroute("**/avancado?a=*");
+
+  // A leitura em cima dos gráficos tem sempre a mesma altura: ao andar com o cursor nada salta.
+  await pa.setViewportSize({ width: 1024, height: 900 });
+  await com.selectOption(`s:${minha.voltas[0].id}`);
+  await engenheiro.getByText(/^Curva 8/).waitFor({ timeout: 10_000 });
+  await pa.getByRole("slider").focus();
+  const sitios = new Set();
+  for (let i = 0; i < 60; i++) {
+    await pa.keyboard.press("Shift+ArrowRight");
+    await pa.waitForTimeout(20);
+    sitios.add(await pa.getByRole("slider").evaluate((e) => Math.round(e.getBoundingClientRect().top + scrollY)));
+  }
+  verifica(sitios.size === 1, `os gráficos saltam ao andar com o cursor: ${[...sitios]}`);
 
   await pa.setViewportSize({ width: 390, height: 844 });
   await pa.reload({ waitUntil: "networkidle" });

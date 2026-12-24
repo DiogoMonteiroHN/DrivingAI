@@ -1,8 +1,8 @@
 /** Modo avançado da sessão: duas voltas lado a lado, por distância na pista. Contas feitas com
  *  as amostras todas do ficheiro (a grelha é só para desenhar); os troços das curvas e as medidas
  *  são os do Duelo (`duelo.ts`). Funções puras, com testes. */
-import type { Canais, CurvaAvancada, LadoCurva, MapaAvancado, NumerosVolta, Serie } from "./avancado-grafico.ts";
-import { ACEL_FUNDO, medir, TRAVAO, trocosDasMedidas, trocosDetetados, type Troco } from "./duelo.ts";
+import type { Canais, CurvaAvancada, LadoCurva, MapaAvancado, NumerosVolta, Pedal, Serie } from "./avancado-grafico.ts";
+import { ACEL_FUNDO, QUEDA_KMH, TRAVAO, trocosDasMedidas, trocosDetetados, type Troco } from "./duelo.ts";
 import { desenho, type Mapa } from "./mapa.ts";
 import { primeiroIndice, tempoEm, velocidadeEm, type Amostra } from "./volta-ficheiro.ts";
 
@@ -14,6 +14,11 @@ const COBERTURA_MIN = 0.98;
 const DIF_COMPRIMENTO = 0.01;
 /** O tempo no fim dos dois ficheiros tem de bater com os tempos oficiais até aqui (ms). */
 const FOLGA_OFICIAL_MS = 100;
+/** Um pedal tocado menos do que isto (ms) não conta: é um toque, não uma travagem. */
+const TOQUE_MS = 100;
+/** Um pedal largado por menos do que isto (ms ou m) não acaba a travagem: é a mesma. */
+const PAUSA_MS = 300;
+const PAUSA_M = 20;
 /** Só voltas de ritmo por defeito (a regra dos Pedais): fora as de saída e as de trânsito. */
 const RITMO = 1.05;
 
@@ -24,7 +29,9 @@ export const passoDaGrelha = (comprimentoM: number) => (comprimentoM <= 7500 ? 5
 
 type Grelha = Canais & { t: Serie };
 
-/** A volta em pontos à mesma distância (inteiros). A mudança é a da amostra anterior. */
+/** A volta em pontos à mesma distância (inteiros). A mudança é a da amostra anterior. A menos de
+ *  um passo da primeira ou da última amostra vale essa, com o tempo acertado pela velocidade: a
+ *  primeira pode vir metros depois da meta, e o tempo dela não é o da meta. */
 export function amostrar(s: Amostra[], comprimentoM: number, passo: number): Grelha {
   const g: Grelha = { t: [], v: [], ac: [], tr: [], mu: [], vo: [] };
   const vo: Serie = [];
@@ -33,8 +40,8 @@ export function amostrar(s: Amostra[], comprimentoM: number, passo: number): Gre
   for (let k = 0; k < n; k++) {
     const d = k * passo;
     while (i < s.length && s[i].d < d) i++;
-    const q = s[i];
-    // Uma amostra mesmo ali vale por si; antes da primeira (a menos de um passo da meta), ela.
+    const q = s[i] ?? (i > 0 && d - s[i - 1].d <= passo ? s[i - 1] : undefined);
+    // Uma amostra mesmo ali vale por si.
     const p = q?.d === d ? q : i > 0 ? s[i - 1] : q && q.d <= passo ? q : undefined;
     if (!p || !q || q.d - p.d > FALHA_M) {
       for (const c of [g.t, g.v, g.ac, g.tr, g.mu, vo]) c.push(null);
@@ -42,7 +49,7 @@ export function amostrar(s: Amostra[], comprimentoM: number, passo: number): Gre
     }
     const f = q.d > p.d ? Math.min(Math.max((d - p.d) / (q.d - p.d), 0), 1) : 0;
     const entre = (a: number, b: number) => Math.round(a + (b - a) * f);
-    g.t.push(entre(p.t, q.t));
+    g.t.push(p === q && p.kmh > 0 ? Math.round(p.t + ((d - p.d) * 3600) / p.kmh) : entre(p.t, q.t));
     g.v.push(entre(p.kmh, q.kmh));
     g.ac.push(entre(p.acel * 100, q.acel * 100));
     g.tr.push(entre(p.trav * 100, q.trav * 100));
@@ -94,31 +101,78 @@ export function apiceNoTroco(s: Amostra[], t: { w0: number; w1: number }): numbe
   return seg.length ? seg.reduce((a, b) => (b.kmh < a.kmh ? b : a)).d : null;
 }
 
-const SEM_MEDIDA: LadoCurva = { travagemM: null, entradaKmh: null, vminKmh: null, saidaKmh: null, aceleracaoM: null, mudanca: null, ms: null };
+type Zona = { de: number; ate: number };
 
-/** Mede uma volta no troço de uma curva, com as contas do Duelo (`medir`), nos mesmos metros para
- *  as duas voltas. Cada medida vale por si: numa chicane pode não se chegar a fundo antes da curva
+/** Os bocados seguidos em que `sim` (índices), sem os que não passam de um toque. `juntar`: uma
+ *  pausa de um instante não acaba o bocado (uma amostra com o travão a 5 % não é outra travagem). */
+function zonas(s: Amostra[], sim: (x: Amostra) => boolean, juntar: boolean): Zona[] {
+  const out: Zona[] = [];
+  s.forEach((x, i) => {
+    if (!sim(x)) return;
+    const z = out[out.length - 1];
+    const pausa = z && s[z.ate];
+    if (z && (i === z.ate + 1 || (juntar && (x.t - pausa.t < PAUSA_MS || x.d - pausa.d < PAUSA_M)))) z.ate = i;
+    else out.push({ de: i, ate: i });
+  });
+  return out.filter((z) => (s[z.ate + 1] ?? s[z.ate]).t - s[z.de].t >= TOQUE_MS);
+}
+const aTravar = (x: Amostra) => x.trav >= TRAVAO;
+const aFundo = (x: Amostra) => x.acel >= ACEL_FUNDO;
+
+/** O que se fez aos pedais à entrada da curva e onde. `antes`: de 100 m antes do troço ao ponto
+ *  mais lento. Só conta o que chega ao troço (o resto é da curva anterior); com mais do que uma
+ *  travagem, ou começada ainda antes, não há um ponto que a diga. */
+function entrada(antes: Amostra[], troco: Amostra[]): { pedal: Pedal | null; em: number | null } {
+  const doTroco = (sim: (x: Amostra) => boolean) => zonas(antes, sim, true).filter((z) => antes[z.ate].d >= troco[0].d);
+  const onde = ([z, ...mais]: Zona[]) => (mais.length === 0 && z.de > 0 ? antes[z.de].d : null);
+  const travagens = doTroco(aTravar);
+  if (travagens.length) return { pedal: "trava", em: onde(travagens) };
+  // Um toque no travão não é uma travagem, mas também não é só levantar o pé.
+  if (antes.some((x) => x.d >= troco[0].d && aTravar(x))) return { pedal: null, em: null };
+  const levanta = doTroco((x) => !aFundo(x));
+  if (levanta.length) return { pedal: "levanta", em: onde(levanta) };
+  return { pedal: troco.every(aFundo) ? "fundo" : null, em: null };
+}
+
+const SEM_MEDIDA: LadoCurva = { pedal: null, travagemM: null, entradaKmh: null, vminKmh: null, saidaKmh: null, aceleracaoM: null, mudanca: null, ms: null };
+
+/** Mede uma volta no troço de uma curva, nos mesmos metros para as duas voltas. As regras são as
+ *  do Duelo e da app (travão a 10 %, a fundo a 90 %), com duas diferenças, porque daqui saem
+ *  frases: um toque ou uma pausa de um instante não mudam o ponto, e separa-se travar de só
+ *  levantar o pé. Cada medida vale por si: numa chicane pode não se chegar a fundo antes da curva
  *  seguinte (sem ponto de aceleração), mas a travagem mediu-se na mesma. */
 export function medirLado(s: Amostra[], t: Troco): LadoCurva {
   if (!coberto(s, t.w0, t.w1)) return SEM_MEDIDA;
   const seg = noTroco(s, t.w0 - 100, t.w1);
+  const troco = noTroco(s, t.w0, t.w1);
   let apice = -1;
   seg.forEach((x, i) => {
     if (x.d >= t.w0 && (apice < 0 || x.kmh < seg[apice].kmh)) apice = i;
   });
   if (apice < 0) return SEM_MEDIDA;
-  const m = medir(seg, apice);
-  const mudancas = noTroco(s, t.w0, t.w1).map((x) => x.mudanca).filter((x) => x > 0);
+  const { pedal, em } = entrada(seg.slice(0, apice + 1), troco);
+  const saida = seg.slice(apice);
+  const [fundo] = zonas(saida, aFundo, false);
+  const mudancas = troco.map((x) => x.mudanca).filter((x) => x > 0);
   const r = (v: number | null) => (v === null ? null : Math.round(v));
   return {
-    travagemM: m.travagemM > seg[0].d + 0.5 ? r(m.travagemM) : null,
+    pedal,
+    travagemM: r(em),
     entradaKmh: r(velocidadeEm(s, t.w0)),
-    vminKmh: r(m.vminKmh),
+    vminKmh: r(seg[apice].kmh),
     saidaKmh: r(velocidadeEm(s, t.w1)),
-    aceleracaoM: m.aceleracaoM < seg[seg.length - 1].d - 0.5 ? r(m.aceleracaoM) : null,
+    aceleracaoM: fundo && pedal !== "fundo" ? r(saida[fundo.de].d) : null,
     mudanca: extremo(mudancas, Math.min),
     ms: tempoNoTroco(s, t.w0, t.w1),
   };
+}
+
+/** Só reta: ninguém trava nem perde 20 km/h (o que faz uma curva para a app). Sem isto, uma curva
+ *  sem medidas no meio passava por reta e ficava com as culpas dela. */
+export function semCurva(s: Amostra[], de: number, ate: number): boolean {
+  const seg = noTroco(s, de, ate);
+  let pico = 0;
+  return zonas(seg, aTravar, true).length === 0 && seg.every((x) => x.kmh >= (pico = Math.max(pico, x.kmh)) - QUEDA_KMH);
 }
 
 /** Tempo entre dois metros da pista (ms), ou null se faltarem amostras. */
@@ -309,16 +363,17 @@ export function lerReferencia(v: string | null): { origem: "s" | "m" | "e" | "o"
   return ok ? { origem: origem.toLowerCase() as "s" | "m" | "e" | "o", id: ok } : null;
 }
 
-/** No máximo `maximo` pedidos por `janelaMs` a cada piloto. Na memória desta instância do
- *  servidor: trava quem carrega sem parar; não é um limite global. */
+/** No máximo `maximo` pedidos por `janelaMs` a cada piloto: devolve 0 se pode, ou quantos ms
+ *  faltam para poder outra vez. Na memória desta instância do servidor: trava quem carrega sem
+ *  parar; não é um limite global. */
 export function criarLimite(maximo: number, janelaMs: number, agora: () => number = Date.now) {
   const pedidos = new Map<string, number[]>();
-  return (quem: string): boolean => {
+  return (quem: string): number => {
     const t = agora();
     if (pedidos.size > 5000) for (const [k, v] of pedidos) if (v[v.length - 1] <= t - janelaMs) pedidos.delete(k);
     const meus = (pedidos.get(quem) ?? []).filter((x) => x > t - janelaMs);
-    if (meus.length >= maximo) return false;
+    if (meus.length >= maximo) return meus[0] + janelaMs - t;
     pedidos.set(quem, [...meus, t]);
-    return true;
+    return 0;
   };
 }

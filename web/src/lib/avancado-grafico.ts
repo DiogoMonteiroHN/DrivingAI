@@ -18,8 +18,14 @@ export type Canais = {
   vo: Serie | null;
 };
 
-/** O que se mede de uma volta no troço de uma curva; `null` = sem medida. */
+/** O que se fez aos pedais à entrada de uma curva: travou (10 % ou mais), só largou o acelerador,
+ *  ou nem isso. */
+export type Pedal = "trava" | "levanta" | "fundo";
+
+/** O que se mede de uma volta no troço de uma curva; `null` = sem medida clara. */
 export type LadoCurva = {
+  pedal: Pedal | null;
+  /** Onde começa a travar ou, com `pedal` "levanta", onde larga o acelerador. */
   travagemM: number | null;
   /** Velocidade no início e no fim do troço: o mesmo metro de pista para as duas voltas. */
   entradaKmh: number | null;
@@ -113,8 +119,13 @@ export type Arranque = {
   /** Com que condição se compara, ou porque é que só há esta sessão (frase pronta). */
   contexto: string;
   condicaoConhecida: boolean;
+  /** Não se conseguiu ler: as minhas outras sessões, os outros pilotos. */
+  falhaMinhas: boolean;
   falhaOutros: boolean;
-  consumo: { linhas: LinhaConsumo[]; medias: { composto: number | null; voltas: number; kg: number | null; pct: number | null }[] };
+  /** Só se viram as voltas abertas mais rápidas da pista: pode haver outras que sirvam. */
+  abertasCortadas: boolean;
+  /** `null`: não foi possível ler (não quer dizer que não haja). */
+  consumo: { linhas: LinhaConsumo[]; medias: { composto: number | null; voltas: number; kg: number | null; pct: number | null }[] } | null;
 } & RespostaPar;
 export type RespostaPar = { par: Par | null; erro: ErroPar | null; mapa: MapaAvancado | null };
 
@@ -152,11 +163,13 @@ export const expandirPar = (p: Par): Par => ({
   ...p, canaisA: emTodas(p.canaisA, expandir), canaisB: p.canaisB && emTodas(p.canaisB, expandir), dif: p.dif && expandir(p.dif),
 });
 
-export type Janela = { de: number; ate: number };
+/** O que se vê dos gráficos. `desde`: o metro onde a diferença começa a contar, se não for o
+ *  princípio da janela (as janelas abrem um pouco antes do troço). */
+export type Janela = { de: number; ate: number; desde?: number };
 
 const JANELA_MIN_M = 40;
-/** Margem à volta de uma curva ampliada e meia largura ao ampliar no cursor. */
-export const MARGEM_CURVA_M = 50;
+/** Margem à volta de um troço ampliado e meia largura ao ampliar no cursor. */
+const MARGEM_CURVA_M = 50;
 export const MEIA_JANELA_M = 250;
 
 /** Uma janela dentro da pista, com pelo menos 40 m. */
@@ -171,8 +184,22 @@ export function janela(de: number, ate: number, comprimentoM: number): Janela {
   return { de: Math.round(a), ate: Math.round(a + largura) };
 }
 
+/** O troço ampliado, com um bocado de pista antes e depois. A diferença conta desde o princípio
+ *  dele: no fim lê-se o que a tabela e a frase dizem que custou. */
+export const janelaDoTroco = (t: { w0: number; w1: number }, comprimentoM: number): Janela =>
+  ({ ...janela(t.w0 - MARGEM_CURVA_M, t.w1 + MARGEM_CURVA_M, comprimentoM), desde: t.w0 });
+
 /** Valor num ponto da grelha (o mais perto do metro pedido). */
 export const indiceEm = (d: number, passo: number, n: number) => Math.min(Math.max(Math.round(d / passo), 0), n - 1);
+
+/** O valor no próprio metro, entre os dois pontos da grelha: a perder 40 km/h, os 5 m da grelha
+ *  são 0,04 s, e a leitura já não batia com a tabela. Ao lado de um buraco, o ponto mais perto. */
+export function valorEm(s: Serie, passo: number, d: number): number | null {
+  const x = Math.min(Math.max(d / passo, 0), s.length - 1);
+  const i = Math.floor(x);
+  const [a, b] = [s[i], s[Math.min(i + 1, s.length - 1)]];
+  return a === null || b === null ? s[indiceEm(d, passo, s.length)] : Math.round(a + (b - a) * (x - i));
+}
 
 /** Caminho SVG de uma série: x em metros, y de 0 (topo) a 100 (fundo) entre `max` e `min`. Onde
  *  não há dados a linha corta (não se liga o que não se mediu). `degraus`: para a mudança. */
@@ -220,14 +247,7 @@ export function area(s: Serie, passo: number, min: number, max: number, base: nu
 /** A diferença vista a partir de um metro: aí fica a zero, e vê-se só o que se perde dali para
  *  a frente. Sem dados nesse ponto, o primeiro a seguir. */
 export function difDesde(dif: Serie, passo: number, desde: number): Serie {
-  const i0 = indiceEm(desde, passo, dif.length);
-  let base = 0;
-  for (let i = i0; i < dif.length; i++) {
-    if (dif[i] !== null) {
-      base = dif[i] as number;
-      break;
-    }
-  }
+  const base = valorEm(dif, passo, desde) ?? dif.find((v, i) => i * passo >= desde && v !== null) ?? 0;
   return dif.map((v) => (v === null ? null : v - base));
 }
 
@@ -292,6 +312,11 @@ export function trocoNoMapa(m: MapaAvancado, j: Janela, comprimentoM: number): [
 /** A curva onde está este metro, ou null (reta). */
 export const curvaEm = (curvas: CurvaAvancada[], d: number): CurvaAvancada | null =>
   curvas.find((c) => d >= c.w0 && d <= c.w1) ?? null;
+
+/** Onde ler o que um troço custou: no último metro dele que ainda tem o nome dele (o fim de uma
+ *  reta já é a curva seguinte). */
+export const fimDoTroco = (curvas: CurvaAvancada[], ate: number): number =>
+  curvaEm(curvas, ate)?.w1 === ate ? ate : ate - 1;
 
 /** A curva seguinte (+1) ou a anterior (−1) a partir de um metro; dá a volta na meta. */
 export function curvaVizinha(curvas: CurvaAvancada[], d: number, sentido: 1 | -1): CurvaAvancada | null {

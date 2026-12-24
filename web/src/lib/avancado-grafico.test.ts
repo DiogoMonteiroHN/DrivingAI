@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  area, centesimas, comprimir, curvaEm, curvaVizinha, difCurta, difDesde, escalaDif, expandir, indiceEm, janela, linha, marcas, noMapa, trocoNoMapa,
+  area, centesimas, comprimir, curvaEm, curvaVizinha, difCurta, difDesde, escalaDif, expandir, fimDoTroco, indiceEm, janela, janelaDoTroco, linha, marcas, noMapa, trocoNoMapa, valorEm,
   type CurvaAvancada, type MapaAvancado,
 } from "./avancado-grafico.ts";
 
@@ -36,6 +36,36 @@ test("diferença desde um metro e a escala com o zero à vista", () => {
   // Diferenças de milésimas: 0,1 s de altura à mesma.
   const p = escalaDif([0, 4, 2], 5, { de: 0, ate: 10 });
   assert.ok(p.max - p.min >= 100 && p.min < 0 && p.max > 4);
+});
+
+test("troço ampliado: a diferença conta desde o princípio dele, não da margem", () => {
+  // Uma reta dos 100 aos 300 m que custa 1 ms por metro, a seguir a uma curva que custou 3.
+  const dif = Array.from({ length: 101 }, (_, i) => (i * 5 <= 100 ? i * 15 : 300 + (i * 5 - 100)));
+  const j = janelaDoTroco({ w0: 100, w1: 300 }, 500);
+  assert.deepEqual(j, { de: 50, ate: 350, desde: 100 });
+  const vista = difDesde(dif, 5, j.desde ?? j.de);
+  assert.deepEqual([vista[indiceEm(100, 5, 101)], vista[indiceEm(300, 5, 101)]], [0, 200]);
+  // Encostado à meta a janela não sai da pista e o princípio do troço fica o mesmo.
+  assert.deepEqual(janelaDoTroco({ w0: 20, w1: 120 }, 500), { de: 0, ate: 200, desde: 20 });
+});
+
+test("a diferença lê-se no metro exato, não no ponto mais perto da grelha", () => {
+  // 10 ms por metro, com um troço dos 12 aos 33 m: custou 210 ms (na grelha de 5 m davam 200 ou 250).
+  const dif = [0, 50, 100, 150, 200, 250, 300, 350];
+  assert.equal(valorEm(dif, 5, 33), 330);
+  assert.equal(valorEm(difDesde(dif, 5, 12), 5, 33), 210);
+  // Fora da grelha vale a ponta; ao lado de um buraco, o ponto mais perto (que pode ser o buraco).
+  assert.deepEqual([valorEm(dif, 5, -3), valorEm(dif, 5, 99)], [0, 350]);
+  assert.deepEqual([valorEm([0, null, 100], 5, 1), valorEm([0, null, 100], 5, 4), valorEm([0, null, 100], 5, 9)], [0, null, 100]);
+});
+
+test("onde se lê o custo: o fim da curva é da curva, o fim da reta já não é da reta", () => {
+  const curva = (n: number, w0: number, w1: number) => ({ curva: n, w0, w1 }) as CurvaAvancada;
+  const curvas = [curva(1, 100, 200), curva(2, 200, 300), curva(3, 600, 700)];
+  assert.equal(fimDoTroco(curvas, 200), 200);
+  assert.equal(curvaEm(curvas, 200)?.curva, 1);
+  assert.equal(fimDoTroco(curvas, 600), 599);
+  assert.equal(curvaEm(curvas, 599), null);
 });
 
 test("marcas redondas e índice na grelha", () => {

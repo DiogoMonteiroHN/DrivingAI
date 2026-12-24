@@ -11,10 +11,11 @@ import { supabaseServidor } from "@/lib/supabase";
 // piloto e a RLS; o que não é dele, não existe ou não se pode comparar responde igual (404).
 
 const CABECALHOS = { "Cache-Control": "private, no-store" };
-const erro = (status: number, motivo: string) => NextResponse.json({ erro: motivo }, { status, headers: CABECALHOS });
+const erro = (status: number, motivo: string, mais: Record<string, string> = {}) =>
+  NextResponse.json({ erro: motivo }, { status, headers: { ...CABECALHOS, ...mais } });
 
 /** Uma pessoa a trocar de volta não chega aqui; um programa a varrer voltas sim. */
-const deixa = criarLimite(40, 60_000);
+const limite = criarLimite(40, 60_000);
 
 export async function GET(req: Request, ctx: RouteContext<"/[lang]/conta/sessoes/[id]/avancado">) {
   const origem = req.headers.get("sec-fetch-site");
@@ -32,7 +33,8 @@ export async function GET(req: Request, ctx: RouteContext<"/[lang]/conta/sessoes
   // Quem tem 2FA tem de o ter passado, como nas páginas da conta (exigirConta).
   const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (nivel?.currentLevel === "aal1" && nivel.nextLevel === "aal2") return erro(403, "2fa");
-  if (!deixa(u.user.id)) return erro(429, "limite");
+  const espera = limite(u.user.id);
+  if (espera > 0) return erro(429, "limite", { "Retry-After": String(Math.ceil(espera / 1000)) });
 
   const c = await lerContexto(supabase, u.user.id, id, lang, await getDictionary(lang));
   if (c === "erro") return erro(502, "falhou");

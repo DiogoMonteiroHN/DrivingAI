@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   amostrar, bateCerto, completa, condicaoCrua, criarLimite, curvasLadoALado, diferencaAcumulada, falhas, idDeVolta,
-  lerReferencia, mapaPorDistancia, mediasPorComposto, medirLado, mesmaPista, numerosDaVolta, parPorDefeito, passoDaGrelha,
+  lerReferencia, mapaPorDistancia, mediasPorComposto, medirLado, mesmaPista, numerosDaVolta, semCurva, parPorDefeito, passoDaGrelha,
   servemDeComparacao, tempoNoTroco, trocosComuns, trocosDaVolta, type VoltaDaLista,
 } from "./avancado.ts";
 import { medirNoTroco } from "./duelo.ts";
@@ -27,6 +27,16 @@ test("grelha: uma falha de mais de 50 m fica vazia; volante sempre a zero não s
   assert.equal(g.vo, null);
   // A primeira amostra muito depois da meta: o princípio fica vazio.
   assert.deepEqual(amostrar([am(60, 0), am(80, 400), am(100, 800)], 100, 20).t, [null, null, null, 0, 400, 800]);
+});
+
+test("grelha: na meta vale a amostra mais perto, com o tempo acertado pela velocidade", () => {
+  // 180 km/h = 20 ms por metro. A 1.ª amostra vem a 4 m (80 ms) e a última a 97 m (1940 ms).
+  const a = amostrar([am(4, 80), am(50, 1000), am(97, 1940)], 100, 5);
+  assert.deepEqual([a.t[0], a.t[1], a.t[19], a.t[20]], [0, 100, 1900, 2000]);
+  assert.deepEqual([a.v[0], a.v[20]], [180, 180]);
+  // A mesma volta com outras amostras: diferença zero de uma ponta à outra.
+  const b = amostrar([am(0, 0), am(48, 960), am(96, 1920)], 100, 5);
+  assert.deepEqual(diferencaAcumulada(a.t, b.t), Array(21).fill(0));
 });
 
 test("grelha: 5 m até 7,5 km; Nordschleife (20 832 m) a 14 m", () => {
@@ -83,7 +93,7 @@ test("curva a curva: as duas voltas no mesmo troço, contas à mão", () => {
   const troco = { curva: 8, w0: 350, w1: 600 };
   // A (90 km/h = 40 ms/m): trava aos 400, acelera aos 500 → 50 m a 20 + 100 a 40 + 100 a 20 = 7000 ms.
   const a = volta(400, 500, 90);
-  assert.deepEqual(medirLado(a, troco), { travagemM: 400, entradaKmh: 180, vminKmh: 88, saidaKmh: 180, aceleracaoM: 500, mudanca: 3, ms: 7000 });
+  assert.deepEqual(medirLado(a, troco), { pedal: "trava", travagemM: 400, entradaKmh: 180, vminKmh: 88, saidaKmh: 180, aceleracaoM: 500, mudanca: 3, ms: 7000 });
   // B: trava aos 410 e acelera aos 490 → 80 m a 40 e 170 m a 20 = 6600 ms.
   const [c] = curvasLadoALado(a, volta(410, 490, 90), [troco]);
   assert.equal(c.b?.travagemM, 410);
@@ -100,6 +110,46 @@ test("curva a curva: sem chegar a fundo no troço, a travagem mede-se na mesma",
   // O troço acaba aos 480 m e só se acelera aos 500 (a curva seguinte vem logo a seguir).
   const m = medirLado(volta(400, 500, 90), { curva: 14, w0: 350, w1: 480 });
   assert.deepEqual([m.travagemM, m.aceleracaoM, m.vminKmh], [400, null, 88]);
+});
+
+test("curva a curva: um pacote com o travão a 5 % não é uma travagem nova", () => {
+  const troco = { curva: 8, w0: 350, w1: 600 };
+  const a = volta(400, 500, 90);
+  assert.equal(medirLado(a.map((x) => (x.d === 440 ? { ...x, trav: 0.05 } : x)), troco).travagemM, 400);
+  // Nem um toque de 40 ms (2 m) no travão muito antes é o ponto de travagem.
+  assert.equal(medirLado(a.map((x) => (x.d === 360 || x.d === 361 ? { ...x, trav: 0.3 } : x)), troco).travagemM, 400);
+  // E um toque no acelerador a meio da curva (40 ms) não é acelerar a fundo.
+  assert.equal(medirLado(a.map((x) => (x.d === 460 ? { ...x, acel: 1 } : x)), troco).aceleracaoM, 500);
+});
+
+test("curva a curva: duas travagens no mesmo troço não têm um ponto só", () => {
+  // Trava dos 360 aos 380, larga 40 m (800 ms) e trava outra vez dos 420 em diante.
+  const s = volta(420, 500, 90).map((x) => (x.d >= 360 && x.d < 380 ? { ...x, trav: 0.8, acel: 0 } : x));
+  const m = medirLado(s, { curva: 8, w0: 350, w1: 600 });
+  assert.deepEqual([m.pedal, m.travagemM], ["trava", null]);
+  // Já a travar 100 m antes do troço (vem da curva anterior): também não.
+  assert.deepEqual([medirLado(volta(200, 500, 90), { curva: 8, w0: 350, w1: 600 })].map((x) => [x.pedal, x.travagemM]), [["trava", null]]);
+});
+
+test("curva a curva: levantar o pé não é travar", () => {
+  const troco = { curva: 11, w0: 350, w1: 600 };
+  const semTravao = volta(400, 500, 150).map((x) => ({ ...x, trav: 0 }));
+  const m = medirLado(semTravao, troco);
+  assert.deepEqual([m.pedal, m.travagemM, m.aceleracaoM], ["levanta", 400, 500]);
+  // Com um toque no travão não se sabe: nem uma coisa nem outra.
+  const toque = semTravao.map((x) => (x.d === 420 ? { ...x, trav: 0.3 } : x));
+  assert.deepEqual([medirLado(toque, troco).pedal, medirLado(toque, troco).travagemM], [null, null]);
+  // Sem largar o acelerador: a fundo, e sem ponto onde volta a acelerar.
+  const f = medirLado(semTravao.map((x) => ({ ...x, acel: 1 })), troco);
+  assert.deepEqual([f.pedal, f.travagemM, f.aceleracaoM], ["fundo", null, null]);
+});
+
+test("só reta: sem travar e sem perder 20 km/h", () => {
+  const a = volta(400, 500, 170); // trava, e perde 12 km/h
+  assert.equal(semCurva(a, 0, 390), true);
+  assert.equal(semCurva(a, 0, 600), false, "travou");
+  assert.equal(semCurva(a.map((x) => ({ ...x, trav: 0 })), 0, 600), true);
+  assert.equal(semCurva(volta(400, 500, 150).map((x) => ({ ...x, trav: 0 })), 0, 600), false, "perdeu 32 km/h");
 });
 
 test("curva a curva: sem amostras no troço não há medida nem diferença", () => {
@@ -211,10 +261,12 @@ test("pedidos: ids validados", () => {
   for (const x of [null, "", id, `x:${id}`, `s:${id}0`, `s:${id.slice(1)}`]) assert.equal(lerReferencia(x), null);
 });
 
-test("limite: 2 pedidos por segundo a cada piloto", () => {
+test("limite: 2 pedidos por segundo a cada piloto, e quanto falta para o seguinte", () => {
   let agora = 0;
-  const deixa = criarLimite(2, 1000, () => agora);
-  assert.deepEqual([deixa("a"), deixa("a"), deixa("a"), deixa("b")], [true, true, false, true]);
+  const espera = criarLimite(2, 1000, () => agora);
+  assert.equal(espera("a"), 0);
+  agora = 300;
+  assert.deepEqual([espera("a"), espera("a"), espera("b")], [0, 700, 0]);
   agora = 1001;
-  assert.equal(deixa("a"), true);
+  assert.deepEqual([espera("a"), espera("a")], [0, 299]);
 });

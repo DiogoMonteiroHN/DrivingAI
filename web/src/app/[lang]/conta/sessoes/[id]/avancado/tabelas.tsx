@@ -4,17 +4,18 @@ import { Fragment, useState, type ReactNode } from "react";
 import { ChevronDown, LineChart } from "lucide-react";
 import { type Arranque, type CurvaAvancada, IGUAL_MS, type LadoCurva, type NumerosVolta, type Par, type TextosAvancado } from "@/lib/avancado-grafico";
 import { deltaMs, segundosSemSinal, tempoVolta, type Sep } from "@/lib/tempos";
-import { corDif, Traco } from "./graficos";
+import { Marca, Traco } from "./graficos";
 
 type Comum = { sep: Sep };
 const valor = (v: number | null, f: (x: number) => string = String) => (v === null ? "—" : f(v));
 
-/** Diferença com sinal e cor; quem não vê a cor lê o sinal e, no leitor de ecrã, a palavra. */
+/** Diferença com sinal e uma marca de cor; o leitor de ecrã diz a palavra. */
 function Diferenca({ ms, sep, t }: { ms: number | null; sep: Sep; t: TextosAvancado["curvas"] }) {
   if (ms === null) return <>—</>;
   const igual = Math.abs(ms) < IGUAL_MS;
   return (
-    <span className={`font-semibold ${corDif(ms)}`}>
+    <span className="inline-flex items-center gap-2 font-semibold whitespace-nowrap text-texto">
+      <Marca ms={ms} />
       {igual ? `±${segundosSemSinal(ms, sep)}` : deltaMs(ms, sep)}
       <span className="sr-only"> ({igual ? t.igual : ms > 0 ? t.perdes : t.ganhas})</span>
     </span>
@@ -31,14 +32,17 @@ export function CurvasDetalhe({ par, t, sep, ver }: { par: Par; t: TextosAvancad
   const curvas = ordem === "perda" && comB
     ? [...par.curvas].sort((a, b) => (b.difMs ?? -Infinity) - (a.difMs ?? -Infinity)) : par.curvas;
   const colunas: [string, (l: LadoCurva) => string][] = [
-    [`${t.travagem} (m)`, (l) => valor(l.travagemM)],
+    [`${t.travagem} (m)`, (l) => (l.pedal === "levanta" ? t.levanta.replace("{m}", l.travagemM === null ? "" : String(l.travagemM)).trim() : valor(l.travagemM))],
     [`${t.entrada} (km/h)`, (l) => valor(l.entradaKmh)],
     [`${t.vmin} (km/h)`, (l) => valor(l.vminKmh)],
     [`${t.saida} (km/h)`, (l) => valor(l.saidaKmh)],
-    [`${t.aceleracao} (m)`, (l) => valor(l.aceleracaoM)],
+    [`${t.aceleracao} (m)`, (l) => (l.pedal === "fundo" ? t.sempre : valor(l.aceleracaoM))],
     [t.mudanca, (l) => valor(l.mudanca)],
     [`${t.tempo} (s)`, (l) => valor(l.ms, (x) => segundosSemSinal(x, sep))],
   ];
+  // No telemóvel, sem comparação, fica à vista a velocidade mínima em vez da diferença.
+  const largo = (nome: string) => (!comB && nome.startsWith(t.vmin) ? "" : "hidden @4xl:table-cell");
+  const daVolta = (nome: string | undefined) => <span className="sr-only">{nome}: </span>;
   // O que falta às curvas para dar a volta toda: só com tempos oficiais e todas as curvas medidas.
   const todas = comB && par.totalMs !== null && par.curvas.every((c) => c.difMs !== null);
   const entre = todas ? (par.totalMs as number) - par.curvas.reduce((x, c) => x + (c.difMs as number), 0) : null;
@@ -54,15 +58,15 @@ export function CurvasDetalhe({ par, t, sep, ver }: { par: Par; t: TextosAvancad
           <span className="ml-auto"><Legenda par={par} /></span>
         </div>
       )}
-      <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-labelledby="avancado-curvas">
+      <div className="relative overflow-x-auto" tabIndex={0} role="group" aria-labelledby="avancado-curvas">
         <table className="w-full text-left tabular-nums">
           <caption className="sr-only">{t.titulo}</caption>
           <thead>
             <tr className="border-b border-linha-forte text-sm text-texto-3">
               <th scope="col" className="py-2 pr-2">{t.curva}</th>
               {comB && <th scope="col" className="p-2 text-right">{t.diferenca} (s)</th>}
-              {colunas.map(([nome]) => <th key={nome} scope="col" className="hidden p-2 text-right lg:table-cell">{nome}</th>)}
-              <th scope="col" className="w-11 lg:hidden"><span className="sr-only">{t.titulo}</span></th>
+              {colunas.map(([nome]) => <th key={nome} scope="col" className={`p-2 text-right ${largo(nome)}`}>{nome}</th>)}
+              <th scope="col" className="w-11 @4xl:hidden"><span className="sr-only">{t.titulo}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -78,12 +82,12 @@ export function CurvasDetalhe({ par, t, sep, ver }: { par: Par; t: TextosAvancad
                   </th>
                   {comB && <td className="p-2 text-right font-titulo text-lg"><Diferenca ms={c.difMs} sep={sep} t={t} /></td>}
                   {colunas.map(([nome, f]) => (
-                    <td key={nome} className="hidden p-2 text-right leading-snug lg:table-cell">
-                      <span className="block">{f(c.a)}</span>
-                      {c.b && <span className="block text-sm text-cobre">{f(c.b)}</span>}
+                    <td key={nome} className={`p-2 text-right leading-snug ${largo(nome)}`}>
+                      <span className="block">{daVolta(par.a.nome)}{f(c.a)}</span>
+                      {c.b && <span className="block text-sm text-cobre">{daVolta(par.b?.nome)}{f(c.b)}</span>}
                     </td>
                   ))}
-                  <td className="text-right lg:hidden">
+                  <td className="text-right @4xl:hidden">
                     <button type="button" aria-expanded={aberta === c.curva} aria-label={t.detalhe.replace("{n}", String(c.curva))}
                       onClick={() => setAberta(aberta === c.curva ? null : c.curva)}
                       className="inline-grid size-11 cursor-pointer place-items-center rounded-lg text-texto-2 hover:bg-superficie-2">
@@ -92,14 +96,14 @@ export function CurvasDetalhe({ par, t, sep, ver }: { par: Par; t: TextosAvancad
                   </td>
                 </tr>
                 {aberta === c.curva && (
-                  <tr className="border-b border-linha lg:hidden">
-                    <td colSpan={comB ? 3 : 2} className="pb-3">
+                  <tr className="border-b border-linha @4xl:hidden">
+                    <td colSpan={3} className="pb-3">
                       <dl className="grid grid-cols-[1fr_auto_auto] gap-x-5 gap-y-1 rounded-lg bg-superficie-2 p-3 text-sm">
                         {colunas.map(([nome, f]) => (
                           <div key={nome} className="contents">
                             <dt className="text-texto-2">{nome}</dt>
-                            <dd className="text-right font-semibold">{f(c.a)}</dd>
-                            <dd className="min-w-12 text-right text-cobre">{c.b ? f(c.b) : ""}</dd>
+                            <dd className="text-right font-semibold">{daVolta(par.a.nome)}{f(c.a)}</dd>
+                            <dd className="min-w-12 text-right text-cobre">{c.b && <>{daVolta(par.b?.nome)}{f(c.b)}</>}</dd>
                           </div>
                         ))}
                       </dl>
@@ -191,6 +195,7 @@ export function NumerosVoltas({ par, t, sep }: { par: Par; t: TextosAvancado["nu
 
 /** Combustível e desgaste de cada volta, com a média de cada pneu. */
 export function Consumo({ consumo, compostos, t, sep }: { consumo: Arranque["consumo"]; compostos: Record<string, string>; t: TextosAvancado["consumo"]; sep: Sep }) {
+  if (!consumo) return <p>{t.falhou}</p>;
   const { linhas, medias } = consumo;
   if (linhas.length === 0) return <p>{t.sem}</p>;
   const n = (x: number, casas: number) => x.toFixed(casas).replace(".", sep);
@@ -198,7 +203,7 @@ export function Consumo({ consumo, compostos, t, sep }: { consumo: Arranque["con
   const [maxKg, maxPct] = [maximo((l) => l.kg), maximo((l) => l.pct)];
   const pneu = (c: number | null) => (c === null ? "—" : compostos[String(c)] ?? "—");
   const celula = (v: number | null, max: number, texto: (x: number) => string, cor: string): ReactNode => (
-    <td className="p-2">
+    <td className="px-[3px] py-2 first:pl-0 last:pr-0 @2xl:px-2">
       <span className="flex items-center justify-end gap-3">
         {v !== null && <span aria-hidden className="hidden h-2 w-28 sm:block"><span className={`block h-full ${cor}`} style={{ width: `${(v / max) * 100}%` }} /></span>}
         <span className="min-w-16 text-right">{valor(v, texto)}</span>
@@ -208,22 +213,22 @@ export function Consumo({ consumo, compostos, t, sep }: { consumo: Arranque["con
   const [kg, pct] = [(x: number) => t.kg.replace("{x}", n(x, 2)), (x: number) => t.pontos.replace("{x}", n(x, 1))];
   return (
     <>
-      <div className="relative max-h-96 overflow-auto" tabIndex={0} role="region" aria-labelledby="avancado-consumo">
+      <div className="relative max-h-96 overflow-auto" tabIndex={0} role="group" aria-labelledby="avancado-consumo">
         <table className="w-full max-w-3xl text-left text-sm tabular-nums">
           <caption className="sr-only">{t.titulo}</caption>
           <thead className="sticky top-0 bg-superficie text-texto-3 shadow-[0_1px_0_var(--linha-forte)]">
             <tr>
-              <th scope="col" className="p-2">{t.volta}</th>
-              <th scope="col" className="p-2">{t.pneu}</th>
-              <th scope="col" className="p-2 text-right">{t.combustivel}</th>
-              <th scope="col" className="p-2 text-right">{t.desgaste}</th>
+              <th scope="col" className="px-[3px] py-2 first:pl-0 last:pr-0 @2xl:px-2">{t.volta}</th>
+              <th scope="col" className="px-[3px] py-2 first:pl-0 last:pr-0 @2xl:px-2">{t.pneu}</th>
+              <th scope="col" className="px-[3px] py-2 first:pl-0 last:pr-0 @2xl:px-2 text-right">{t.combustivel}</th>
+              <th scope="col" className="px-[3px] py-2 first:pl-0 last:pr-0 @2xl:px-2 text-right">{t.desgaste}</th>
             </tr>
           </thead>
           <tbody>
             {linhas.map((l) => (
               <tr key={l.n} className="border-b border-linha">
-                <th scope="row" className="p-2 font-normal">{l.n}</th>
-                <td className="p-2">{pneu(l.composto)}</td>
+                <th scope="row" className="px-[3px] py-2 first:pl-0 last:pr-0 @2xl:px-2 font-normal">{l.n}</th>
+                <td className="px-[3px] py-2 first:pl-0 last:pr-0 @2xl:px-2">{pneu(l.composto)}</td>
                 {celula(l.kg, maxKg, kg, "bg-linha-forte")}
                 {celula(l.pct, maxPct, pct, "bg-cobre")}
               </tr>
@@ -233,10 +238,10 @@ export function Consumo({ consumo, compostos, t, sep }: { consumo: Arranque["con
             <tfoot>
               {medias.map((m) => (
                 <tr key={String(m.composto)} className="border-b border-linha font-semibold">
-                  <th scope="row" className="p-2">{t.media}</th>
-                  <td className="p-2">{pneu(m.composto)}</td>
-                  <td className="p-2 text-right">{valor(m.kg, kg)}</td>
-                  <td className="p-2 text-right">{valor(m.pct, pct)}</td>
+                  <th scope="row" className="px-[3px] py-2 first:pl-0 last:pr-0 @2xl:px-2">{t.media}</th>
+                  <td className="px-[3px] py-2 first:pl-0 last:pr-0 @2xl:px-2">{pneu(m.composto)}</td>
+                  <td className="px-[3px] py-2 first:pl-0 last:pr-0 @2xl:px-2 text-right">{valor(m.kg, kg)}</td>
+                  <td className="px-[3px] py-2 first:pl-0 last:pr-0 @2xl:px-2 text-right">{valor(m.pct, pct)}</td>
                 </tr>
               ))}
             </tfoot>

@@ -10,7 +10,7 @@ import {
   comprimirPar, type Arranque, type Canais, type ErroPar, type LadoVolta, type MapaAvancado, type OpcaoFora, type Par, type Referencia, type RespostaPar,
 } from "./avancado-grafico";
 import { lerFicheiro, type OpcaoDuelo } from "./duelo-dados";
-import { factos, frases, resumo, semFrases } from "./engenheiro-ve";
+import { analisar, claros, fecho, frases, resumo } from "./engenheiro-ve";
 import { escolherMapa } from "./mapa";
 import { ficheiroDaVoltaAberta, type VoltaAberta } from "./voltas-abertas-dados";
 
@@ -35,6 +35,9 @@ type Ficheiro = NonNullable<Awaited<ReturnType<typeof lerFicheiro>>>;
 const MAX_SESSOES = 100;
 const MAX_MINHAS = 8;
 const MAX_ABERTAS = 10;
+/** O máximo que `voltas_abertas` devolve: as mais rápidas da pista, de todos os carros e
+ *  condições. Cheia e sem nenhuma que sirva, não se sabe se há outras. */
+const ABERTAS_LIDAS = 100;
 /** Voltas da mesma sessão tão longe uma da outra que o carro já não é o mesmo (aviso). */
 const VOLTAS_LONGE = 5;
 const CAMPOS_VOLTA = "id, numero, tempo_ms, valida, ficheiro_storage, s1_ms, s2_ms, s3_ms";
@@ -53,13 +56,17 @@ export async function lerContexto(supabase: SupabaseClient, userId: string, id: 
   return { supabase, userId, lang, d, sessao, condicao: condicaoCrua(condicoes), voltas: [...laps].sort((a, b) => a.numero - b.numero) };
 }
 
+/** Só a sessão atual tem a certeza do mesmo carro: no F1 25 a app não regista a equipa. */
+const semEquipa = (c: Contexto) => c.sessao.jogo === "f1-25";
+
 type MinhaSessao = { id: string; created_at: string; condicoes: unknown; laps: (Omit<Volta, "mapa" | "corner_metrics">)[] };
 
 const servem = (l: { valida: boolean; tempo_ms: number | null; ficheiro_storage: string | null }) =>
   l.valida && !!l.tempo_ms && l.tempo_ms > 0 && !!l.ficheiro_storage;
 
-/** A minha melhor volta válida em cada outra sessão igual (jogo, pista, carro e condição). */
-async function minhasOutras(c: Contexto): Promise<OpcaoFora[]> {
+/** A minha melhor volta válida em cada outra sessão igual (jogo, pista, carro e condição).
+ *  `null`: falhou. */
+async function minhasOutras(c: Contexto): Promise<OpcaoFora[] | null> {
   if (!c.condicao) return [];
   const { data, error } = await c.supabase
     .from("sessions")
@@ -76,7 +83,7 @@ async function minhasOutras(c: Contexto): Promise<OpcaoFora[]> {
     .order("tempo_ms", { referencedTable: "laps", ascending: true })
     .limit(1, { referencedTable: "laps" })
     .limit(MAX_SESSOES);
-  if (error) return [];
+  if (error) return null;
   return ((data ?? []) as unknown as MinhaSessao[])
     .filter((s) => condicaoCrua(s.condicoes)?.valor === c.condicao?.valor && s.laps[0] && servem(s.laps[0]))
     .map((s) => ({ id: s.laps[0].id, nome: dataCurta(c.lang, s.created_at, true), ms: s.laps[0].tempo_ms as number }))
@@ -104,17 +111,35 @@ const igualAMinha = (c: Contexto, v: VoltaAberta) =>
   !v.minha && v.jogo === c.sessao.jogo && v.pista === c.sessao.pista && v.carro === c.sessao.carro
   && !!c.condicao && condicaoCrua({ inicio: v.condicao })?.valor === c.condicao.valor;
 
-/** Voltas abertas para estudo de outros pilotos, as de tempo mais perto do meu. `null`: falhou. */
-async function abertas(c: Contexto, meuMs: number | null): Promise<OpcaoFora[] | null> {
-  if (!c.condicao) return [];
-  const { data, error } = await c.supabase.rpc("voltas_abertas", { p_jogo: c.sessao.jogo, p_pista: c.sessao.pista, p_limite: 100 });
+/** Voltas abertas para estudo de outros pilotos, as de tempo mais perto do meu. `null`: falhou.
+ *  `cortada`: a lista da pista veio cheia (podia haver mais). */
+async function abertas(c: Contexto, meuMs: number | null): Promise<{ lista: OpcaoFora[]; cortada: boolean } | null> {
+  if (!c.condicao) return { lista: [], cortada: false };
+  const { data, error } = await c.supabase.rpc("voltas_abertas", { p_jogo: c.sessao.jogo, p_pista: c.sessao.pista, p_limite: ABERTAS_LIDAS });
   if (error) return null;
-  return ((data ?? []) as VoltaAberta[])
+  const todas = (data ?? []) as VoltaAberta[];
+  const lista = todas
     .filter((v) => igualAMinha(c, v))
     .sort((a, b) => (meuMs ? Math.abs(a.tempo_ms - meuMs) - Math.abs(b.tempo_ms - meuMs) : a.tempo_ms - b.tempo_ms))
     .slice(0, MAX_ABERTAS)
     .map((v) => ({ id: v.id, nome: v.autor, ms: v.tempo_ms }))
     .sort((a, b) => a.ms - b.ms);
+  return { lista, cortada: todas.length >= ABERTAS_LIDAS };
+}
+
+/** O consumo das voltas da sessão, lido pela sessão: com os ids de 200 voltas no endereço, o
+ *  pedido era recusado. `null`: falhou (não é o mesmo que não haver). */
+async function lerConsumo(c: Contexto): Promise<Consumo[] | null> {
+  const { data, error } = await c.supabase
+    .from("laps")
+    .select("id, lap_consumo(combustivel_kg, desgaste_pct, composto)")
+    .eq("session_id", c.sessao.id);
+  if (error) return null;
+  type Linha = { id: string; lap_consumo: Omit<Consumo, "lap_id"> | Omit<Consumo, "lap_id">[] | null };
+  return ((data ?? []) as unknown as Linha[]).flatMap((l) => {
+    const x = Array.isArray(l.lap_consumo) ? l.lap_consumo[0] : l.lap_consumo;
+    return x ? [{ lap_id: l.id, ...x }] : [];
+  });
 }
 
 function dataCurta(lang: Locale, iso: string, comHora = false): string {
@@ -230,6 +255,7 @@ export async function carregarPar(c: Contexto, idA: string, ref: Referencia | nu
     ...semFalhas(fraseA, sa),
     ...(b && sb ? semFalhas(b.naFrase, sb) : []),
     ...(bate ? [] : [t.avisos.oficial]),
+    ...(b && b.numero === null && semEquipa(c) ? [t.avisos.equipa] : []),
     ...(b && pa?.nome && pb?.nome && pa.x !== pb.x
       ? [t.avisos.pneus.replace("{a}", fraseA).replace("{b}", b.naFrase).replace("{ca}", pa.nome.toLocaleLowerCase()).replace("{cb}", pb.nome.toLocaleLowerCase())] : []),
     ...(b?.numero != null && Math.abs(a.numero - b.numero) >= VOLTAS_LONGE
@@ -239,9 +265,10 @@ export async function carregarPar(c: Contexto, idA: string, ref: Referencia | nu
 
   // Frases só com as duas voltas inteiras, sem passagem pelas boxes e a bater com o tempo oficial.
   const conclui = !!sb && inteiras && bate && !fa.boxes && !fb?.boxes;
-  const lista = conclui && sb ? frases(factos(sa, sb, curvas, comprimentoM), t.frases, sep) : [];
+  const todos = conclui && sb ? analisar(sa, sb, curvas, comprimentoM) : [];
+  const ditos = claros(todos);
   const cabeca = b && totalMs !== null ? resumo(totalMs, fraseA, b.naFrase, t.resumo, sep) : null;
-  const fecho = !b ? null : conclui ? (lista.length ? null : semFrases(curvas, t.resumo, sep)) : bate ? t.engenheiro.semConclusao : null;
+  const fim = !b ? null : conclui ? fecho(todos, ditos, t.resumo, sep) : bate ? t.engenheiro.semConclusao : null;
 
   const lado = (nome: string, tempoMs: number | null, setores: Setores | null, s: typeof sa): LadoVolta =>
     ({ nome, tempoMs, setores, numeros: numerosDaVolta(s, comprimentoM) });
@@ -250,7 +277,7 @@ export async function carregarPar(c: Contexto, idA: string, ref: Referencia | nu
     b: b && ref && sb ? { ref, ...lado(b.nome, b.tempoMs, b.setores, sb) } : null,
     passo, comprimentoM: Math.round(comprimentoM),
     canaisA: canais(ga), canaisB: gb && canais(gb), dif, totalMs, curvas, numeracaoDaSessao,
-    resumo: [cabeca, fecho].filter(Boolean).join(" ") || null, frases: lista, avisos,
+    resumo: [cabeca, fim].filter(Boolean).join(" ") || null, frases: frases(ditos, t.frases, sep), avisos,
   };
   const mapa: MapaAvancado | null = escolhido
     && mapaPorDistancia(escolhido, comprimentoM, new Map(numeracaoDaSessao ? curvas.map((x) => [x.curva, x.apice]) : []));
@@ -263,13 +290,10 @@ export async function carregarArranque(c: Contexto): Promise<Arranque> {
   const minhas = c.voltas.filter(servem).map((v) => v.tempo_ms as number);
   const [m, e, o, consumo] = await Promise.all([
     minhasOutras(c), dosColegas(c), abertas(c, minhas.length ? Math.min(...minhas) : null),
-    c.voltas.length
-      ? c.supabase.from("lap_consumo").select("lap_id, combustivel_kg, desgaste_pct, composto").in("lap_id", c.voltas.map((v) => v.id))
-        .then((r) => (r.data ?? []) as Consumo[])
-      : [],
+    lerConsumo(c),
   ]);
   const defeito = parPorDefeito(c.voltas);
-  const ref: Referencia | null = defeito?.b ? { origem: "s", id: defeito.b } : m[0] ? { origem: "m", id: m[0].id } : null;
+  const ref: Referencia | null = defeito?.b ? { origem: "s", id: defeito.b } : m?.[0] ? { origem: "m", id: m[0].id } : null;
   let par: RespostaPar = defeito ? await carregarPar(c, defeito.a, ref) : { par: null, erro: null, mapa: null };
   if (defeito && par.erro === "semFicheiro") {
     // Um dos dois ficheiros não se lê: abre com o que se ler, sozinho, e diz porquê.
@@ -283,15 +307,17 @@ export async function carregarArranque(c: Contexto): Promise<Arranque> {
   const { comparar, engenheiro, graficos, curvas, numeros, consumo: tConsumo, falta } = t;
   return {
     textos: { comparar, engenheiro, graficos, curvas, numeros, consumo: tConsumo, falta },
-    compostos: consumo.length ? (c.d.conta.estilo.compostos as Record<string, string>) : {},
+    compostos: consumo?.length ? (c.d.conta.estilo.compostos as Record<string, string>) : {},
     voltas: c.voltas.map((v) => ({ id: v.id, n: v.numero, ms: v.tempo_ms, valida: v.valida, tele: !!v.ficheiro_storage })),
-    fora: { m, e: e ?? [], o: o ?? [] },
+    fora: { m: m ?? [], e: e ?? [], o: o?.lista ?? [] },
     contexto: c.condicao
-      ? comparar.iguais.replace("{c}", (condicoes[c.condicao.valor] ?? c.condicao.valor).toLocaleLowerCase())
+      ? (semEquipa(c) ? comparar.iguaisSemEquipa : comparar.iguais).replace("{c}", (condicoes[c.condicao.valor] ?? c.condicao.valor).toLocaleLowerCase())
       : comparar.semCondicao,
     condicaoConhecida: !!c.condicao,
+    falhaMinhas: m === null,
     falhaOutros: e === null || o === null,
-    consumo: {
+    abertasCortadas: o?.cortada ?? false,
+    consumo: consumo && {
       linhas: consumo.map((x) => ({ n: numero.get(x.lap_id) ?? 0, composto: x.composto, kg: x.combustivel_kg, pct: x.desgaste_pct })).sort((x, y) => x.n - y.n),
       medias: mediasPorComposto(consumo),
     },

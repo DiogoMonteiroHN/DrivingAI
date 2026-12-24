@@ -157,12 +157,12 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
           </div>
           </Cartao>
         )}
-        <SoNoSimples>
+        <SoNoSimples o="mapa">
         <MapaPista escolhido={mapa} real={tracadoDaPista(pistasOsm, s.jogo, pid)} preparar={emPreparacao(pistasOsm, s.jogo, pid)}
           travagens={voltas.find((v) => v.numero === mapa?.volta)?.corner_metrics ?? []} t={t.mapa} />
         </SoNoSimples>
         <GrelhaMicrosetores g={grelhaMicrosetores(voltas)} t={t.microsetores} sep={sep} />
-        <SoNoSimples>
+        <SoNoSimples o="curvas">
         <TabelaCurvas voltas={voltas.map((v) => ({ ...v, corner_metrics: v.corner_metrics ?? [] }))} t={t.curvas} sep={sep} />
         </SoNoSimples>
         {/* Pedais e volante (3.14): à parte, a página não espera pelos downloads. */}
