@@ -5,6 +5,13 @@
 //! cloud) e, por volta, `volta-<n>.zst` (o ficheiro do `lapfile`) + `volta-<n>.json` (tempos);
 //! `curvas-<n>.json` são medidas por curva feitas só depois de a volta sair.
 //! Escreve-se sempre num `.tmp` e troca-se: uma queda a meio nunca deixa um ficheiro a meio.
+//! Marcas na pasta da sessão (ficheiros vazios):
+//! - `fechada`: acabou de vez (sessão nova, app fechada): manda o resumo e sai da fila;
+//! - `parada`: o jogo está parado há muito: conta como acabada e o resumo segue, mas a pasta
+//!   fica, porque o piloto pode voltar à mesma sessão (as voltas vão para a mesma da cloud);
+//! - `resumo-enviado`: o servidor já tem o resumo da licença (só aceita um por sessão);
+//! - `desfeita-<n>`: um flashback apagou a volta `n` depois de ela seguir: tira-se da cloud
+//!   antes de enviar a que a substitui.
 //!
 //! Envio (pode repetir-se sem duplicar nada): cria a sessão (guarda o id), envia cada volta
 //! para o Storage (`laps/<piloto>/<sessão>/<n>.zst`) e regista-a na tabela `laps`; "já
@@ -14,6 +21,7 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde_json::{Value, json};
 
@@ -425,6 +433,20 @@ fn curvas_de_json(v: &Value) -> Vec<MetricaCurva> {
         .unwrap_or_default()
 }
 
+/// Marcas na pasta da sessão (ver o topo).
+const FECHADA: &str = "fechada";
+const PARADA: &str = "parada";
+const RESUMO_ENVIADO: &str = "resumo-enviado";
+const DESFEITA: &str = "desfeita-";
+
+/// Duas threads mexem na fila (a que guarda e a que envia): cada "ver e mudar" faz-se com
+/// isto trancado. Nunca durante um pedido à rede.
+static DISCO: Mutex<()> = Mutex::new(());
+
+fn trancar_disco() -> MutexGuard<'static, ()> {
+    DISCO.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// Escreve num `.tmp` e troca (nunca fica um ficheiro a meio).
 fn escrever(path: &Path, dados: &[u8]) -> io::Result<()> {
     let tmp = path.with_extension("tmp");
@@ -452,6 +474,8 @@ pub fn guardar_sessao(
         ));
     }
     let pasta = fila.join(id_local);
+    // O envio deita fora uma pasta sem `sessao.json`: nunca a pode ver a meio.
+    let _disco = trancar_disco();
     fs::create_dir_all(&pasta)?;
     let doc = json!({ "sessao": s.json(), "remota": null, "piloto": piloto });
     escrever(&pasta.join("sessao.json"), doc.to_string().as_bytes())?;
@@ -515,7 +539,8 @@ impl ResumoSessao {
 }
 
 /// Guarda (ou atualiza) o resumo da sessão na fila. Vai para o servidor quando a sessão
-/// acabar e as voltas estiverem todas enviadas (o servidor confere-o com elas).
+/// acabar e as voltas estiverem todas enviadas (o servidor confere-o com elas). Se já seguiu
+/// um ([`resumo_ja_seguiu`]), este não se guarda: o servidor só aceita um por sessão.
 pub fn guardar_resumo(pasta_sessao: &Path, r: &ResumoSessao) -> io::Result<()> {
     let Some(r) = r.ajustado() else {
         return Err(io::Error::new(
@@ -526,10 +551,20 @@ pub fn guardar_resumo(pasta_sessao: &Path, r: &ResumoSessao) -> io::Result<()> {
     if !pasta_sessao.is_dir() {
         return Err(io::Error::new(io::ErrorKind::NotFound, "sessão sem pasta"));
     }
+    let _disco = trancar_disco();
+    if resumo_ja_seguiu(pasta_sessao) {
+        return Ok(());
+    }
     escrever(
         &pasta_sessao.join("resumo.json"),
         r.json().to_string().as_bytes(),
     )
+}
+
+/// O servidor já tem o resumo da licença desta sessão: o que acontecer daqui para a frente já
+/// não entra nele.
+pub fn resumo_ja_seguiu(pasta_sessao: &Path) -> bool {
+    pasta_sessao.join(RESUMO_ENVIADO).is_file()
 }
 
 /// Um especialista da equipa virtual na sessão: quantas observações entregou, quantas o
@@ -616,6 +651,7 @@ pub fn guardar_equipa(pasta_sessao: &Path, linhas: &[LinhaEquipa]) -> io::Result
     if !pasta_sessao.is_dir() {
         return Err(io::Error::new(io::ErrorKind::NotFound, "sessão sem pasta"));
     }
+    let _disco = trancar_disco();
     escrever(&pasta_sessao.join("equipa.json"), v.to_string().as_bytes())
 }
 
@@ -623,8 +659,32 @@ pub fn guardar_equipa(pasta_sessao: &Path, linhas: &[LinhaEquipa]) -> io::Result
 /// (uma sessão a decorrer nunca perde a pasta).
 pub fn fechar_sessao(pasta_sessao: &Path) -> io::Result<()> {
     if pasta_sessao.is_dir() {
-        escrever(&pasta_sessao.join("fechada"), b"")?;
+        escrever(&pasta_sessao.join(FECHADA), b"")?;
     }
+    Ok(())
+}
+
+/// O jogo está parado há tanto tempo que a sessão conta como acabada: o resumo pode seguir.
+/// A pasta fica na fila; se o piloto voltar à mesma sessão, a volta seguinte
+/// ([`guardar_volta`]) reabre-a e vai para a mesma sessão da cloud.
+pub fn parar_sessao(pasta_sessao: &Path) -> io::Result<()> {
+    if pasta_sessao.is_dir() {
+        escrever(&pasta_sessao.join(PARADA), b"")?;
+    }
+    Ok(())
+}
+
+/// Um flashback apagou a volta `numero` depois de ela seguir para a fila: sai daqui e, no
+/// envio seguinte, da cloud (se lá chegou). A mesma volta pode voltar a ser guardada a seguir.
+pub fn desfazer_volta(pasta_sessao: &Path, numero: u16) -> io::Result<()> {
+    if !pasta_sessao.join("sessao.json").is_file() {
+        return Ok(());
+    }
+    let _disco = trancar_disco();
+    escrever(&pasta_sessao.join(format!("{DESFEITA}{numero}")), b"")?;
+    apagar_volta(pasta_sessao, numero);
+    // As medidas que chegaram depois dela também não são da que a substitui.
+    apagar_curvas(pasta_sessao, numero);
     Ok(())
 }
 
@@ -697,18 +757,21 @@ pub fn guardar_volta(pasta_sessao: &Path, m: &MetaVolta, ficheiro: &[u8]) -> io:
         anulada_m: m.anulada_m.filter(|&a| anulada_ok(a)),
         ..m.clone()
     };
-    if !pasta_sessao.join("sessao.json").is_file() {
-        return Err(io::Error::new(
-            io::ErrorKind::NotFound,
-            "sessão já não está na fila",
-        ));
-    }
     if !m.valida() || ficheiro.is_empty() || ficheiro.len() as u64 > MAX_VOLTA {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "volta inválida",
         ));
     }
+    let _disco = trancar_disco();
+    if !pasta_sessao.join("sessao.json").is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            "sessão já não está na fila",
+        ));
+    }
+    // O piloto voltou à sessão que se tinha dado por acabada.
+    let _ = fs::remove_file(pasta_sessao.join(PARADA));
     escrever(
         &pasta_sessao.join(format!("volta-{}.zst", m.numero)),
         ficheiro,
@@ -735,6 +798,7 @@ pub fn guardar_curvas(pasta_sessao: &Path, numero: u16, curvas: &[MetricaCurva])
             "medidas inválidas",
         ));
     }
+    let _disco = trancar_disco();
     if !pasta_sessao.join("sessao.json").is_file() {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
@@ -811,6 +875,9 @@ pub struct ResumoVoltas {
     pub sessao_expirada: bool,
     /// Parou para tentar mais tarde (limite, servidor em baixo, sem rede).
     pub adiado: Option<String>,
+    /// Parou com voltas por enviar: convém esperar mais antes de insistir. (Um resumo que
+    /// ficou para depois não conta: não atrasa as voltas seguintes.)
+    pub parou: bool,
     /// Voltas enviadas cujas medidas por curva não chegaram (são um extra: não travam nada).
     pub curvas_falhadas: usize,
     /// Voltas cujas medidas por curva seguiram depois delas ([`guardar_curvas`]).
@@ -994,6 +1061,118 @@ fn enviar_curvas(
     .0
 }
 
+/// Tira da fila a volta `n` que acabou de seguir (`enviada` = o `.json` lido antes do envio),
+/// se ainda for a mesma: um flashback pode ter posto outra no lugar durante o envio.
+fn volta_seguiu(pasta: &Path, n: u16, enviada: &[u8]) {
+    let _disco = trancar_disco();
+    if !desfeita(pasta, n)
+        && fs::read(pasta.join(format!("volta-{n}.json"))).is_ok_and(|b| b == enviada)
+    {
+        apagar_volta(pasta, n);
+    }
+}
+
+fn apagar_curvas(pasta: &Path, n: u16) {
+    let _ = fs::remove_file(pasta.join(format!("curvas-{n}.json")));
+}
+
+/// As medidas tardias da volta `n` para enviar: o ficheiro tal como está e as medidas (sem
+/// nenhuma, está estragado). `None`: ainda não é a vez delas (a volta está por enviar, ou um
+/// flashback apagou a que está na cloud).
+fn ler_curvas(pasta: &Path, n: u16) -> Option<(Vec<u8>, Vec<MetricaCurva>)> {
+    let _disco = trancar_disco();
+    if desfeita(pasta, n) || pasta.join(format!("volta-{n}.json")).is_file() {
+        return None;
+    }
+    let lido = fs::read(pasta.join(format!("curvas-{n}.json"))).unwrap_or_default();
+    let curvas = serde_json::from_slice::<Value>(&lido)
+        .map(|v| curvas_de_json(&v))
+        .unwrap_or_default();
+    Some((lido, curvas))
+}
+
+/// Tira da fila as medidas tardias que acabaram de seguir, se ainda forem as mesmas: um
+/// flashback pode ter posto outra volta no lugar durante o envio.
+fn curvas_seguiram(pasta: &Path, n: u16, enviadas: &[u8]) {
+    let _disco = trancar_disco();
+    if !desfeita(pasta, n)
+        && fs::read(pasta.join(format!("curvas-{n}.json"))).is_ok_and(|b| b == enviadas)
+    {
+        apagar_curvas(pasta, n);
+    }
+}
+
+fn desfeita(pasta: &Path, n: u16) -> bool {
+    pasta.join(format!("{DESFEITA}{n}")).is_file()
+}
+
+/// Voltas por tirar da cloud (ver [`desfazer_volta`]).
+fn desfeitas(pasta: &Path) -> Vec<u16> {
+    let Ok(rd) = fs::read_dir(pasta) else {
+        return Vec::new();
+    };
+    rd.filter_map(|e| e.ok()?.file_name().into_string().ok())
+        .filter_map(|n| n.strip_prefix(DESFEITA)?.parse().ok())
+        .collect()
+}
+
+/// Uma volta lida do disco para enviar.
+enum Lida {
+    /// Já não está cá, ou um flashback apagou-a entretanto: não há nada a fazer agora.
+    Saiu,
+    Estragada,
+    Pronta {
+        meta: Box<MetaVolta>,
+        zst: Vec<u8>,
+        /// O `.json` tal como estava (para saber se mudou durante o envio).
+        json: Vec<u8>,
+    },
+}
+
+fn ler_volta(pasta: &Path, n: u16) -> Lida {
+    let _disco = trancar_disco();
+    let (jf, zf) = (
+        pasta.join(format!("volta-{n}.json")),
+        pasta.join(format!("volta-{n}.zst")),
+    );
+    if desfeita(pasta, n) || !jf.exists() {
+        return Lida::Saiu;
+    }
+    let json = fs::read(jf).unwrap_or_default();
+    let meta = serde_json::from_slice::<Value>(&json)
+        .ok()
+        .as_ref()
+        .and_then(MetaVolta::de_json)
+        .filter(|m| m.numero == n);
+    let zst = fs::metadata(&zf)
+        .ok()
+        .filter(|m| m.len() > 0 && m.len() <= MAX_VOLTA)
+        .and_then(|_| fs::read(&zf).ok());
+    match (meta, zst) {
+        (Some(meta), Some(zst)) => Lida::Pronta {
+            meta: Box::new(meta),
+            zst,
+            json,
+        },
+        _ => {
+            apagar_volta(pasta, n);
+            Lida::Estragada
+        }
+    }
+}
+
+/// Um DELETE que não encontra nada conta como feito (a volta podia não ter chegado lá).
+fn classificar_apagar(r: Result<(u16, String), String>) -> Passo {
+    match r {
+        Ok((400 | 404, c))
+            if c.contains("\"404\"") || c.to_ascii_lowercase().contains("not found") =>
+        {
+            Passo::Feito
+        }
+        outra => classificar_storage(outra),
+    }
+}
+
 /// Envia até `max` voltas da fila com a sessão do piloto (`access_token`).
 pub fn enviar_fila(
     fila: &Path,
@@ -1008,12 +1187,14 @@ pub fn enviar_fila(
         return r;
     };
     let rest = |tabela: &str| format!("{}/rest/v1/{tabela}", cfg.url());
+    let mut sem_resumos = false;
     for pasta in sessoes(fila) {
         if r.enviadas + r.recusadas >= max {
             break;
         }
         // 1. A sessão na cloud (uma vez; o id fica guardado).
         let doc_path = pasta.join("sessao.json");
+        let disco = trancar_disco();
         let doc: Option<Value> = fs::read(&doc_path)
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok());
@@ -1029,6 +1210,7 @@ pub fn enviar_fila(
             r.recusadas += 1;
             continue;
         };
+        drop(disco);
         let remota = doc
             .get("remota")
             .and_then(Value::as_str)
@@ -1058,11 +1240,13 @@ pub fn enviar_fila(
                             .filter(|s| uuid_ok(s));
                         let Some(id) = id else {
                             r.adiado = Some("resposta inválida ao criar a sessão".into());
+                            r.parou = true;
                             return r;
                         };
                         doc["remota"] = Value::String(id.clone());
                         if escrever(&doc_path, doc.to_string().as_bytes()).is_err() {
                             r.adiado = Some("não foi possível guardar o id da sessão".into());
+                            r.parou = true;
                             return r;
                         }
                         id
@@ -1078,31 +1262,71 @@ pub fn enviar_fila(
                     }
                     Passo::Parar(m) => {
                         r.adiado = Some(m);
+                        r.parou = true;
                         return r;
                     }
                 }
             }
         };
 
-        // 2. As voltas: ficheiro no Storage, depois a linha na tabela.
+        // 2. As voltas que um flashback apagou depois de seguirem: saem da cloud (a linha, com
+        //    as medidas, e o ficheiro) antes de ir a que as substitui.
+        for n in desfeitas(&pasta) {
+            let apagar = |url: &str| {
+                classificar_apagar(t.enviar(&Pedido {
+                    metodo: "DELETE",
+                    url,
+                    bearer: Some(access_token),
+                    apikey: cfg.anon_key(),
+                    tipo: "application/json",
+                    cabecalhos: &[],
+                    corpo: b"",
+                }))
+            };
+            let mut passo = apagar(&format!(
+                "{}?session_id=eq.{sessao_id}&numero=eq.{n}",
+                rest("laps")
+            ));
+            if matches!(passo, Passo::Feito) {
+                passo = apagar(&format!(
+                    "{}/storage/v1/object/laps/{piloto}/{sessao_id}/{n}.zst",
+                    cfg.url()
+                ));
+            }
+            match passo {
+                Passo::Feito => {}
+                // Fica a que lá está: a que a substituía também não entraria.
+                Passo::Recusado => {
+                    let _disco = trancar_disco();
+                    apagar_volta(&pasta, n);
+                    apagar_curvas(&pasta, n);
+                    r.recusadas += 1;
+                }
+                Passo::Expirada => {
+                    r.sessao_expirada = true;
+                    return r;
+                }
+                Passo::Parar(m) => {
+                    r.adiado = Some(m);
+                    r.parou = true;
+                    return r;
+                }
+            }
+            let _ = fs::remove_file(pasta.join(format!("{DESFEITA}{n}")));
+        }
+
+        // 3. As voltas: ficheiro no Storage, depois a linha na tabela.
         for n in voltas(&pasta) {
             if r.enviadas + r.recusadas >= max {
                 return r;
             }
-            let meta = fs::read(pasta.join(format!("volta-{n}.json")))
-                .ok()
-                .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-                .as_ref()
-                .and_then(MetaVolta::de_json)
-                .filter(|m| m.numero == n);
-            let zst = fs::metadata(pasta.join(format!("volta-{n}.zst")))
-                .ok()
-                .filter(|m| m.len() > 0 && m.len() <= MAX_VOLTA)
-                .and_then(|_| fs::read(pasta.join(format!("volta-{n}.zst"))).ok());
-            let (Some(meta), Some(zst)) = (meta, zst) else {
-                apagar_volta(&pasta, n);
-                r.recusadas += 1;
-                continue;
+            let (meta, zst, lida) = match ler_volta(&pasta, n) {
+                Lida::Pronta { meta, zst, json } => (meta, zst, json),
+                Lida::Saiu => continue,
+                Lida::Estragada => {
+                    r.recusadas += 1;
+                    continue;
+                }
             };
             let caminho = format!("{piloto}/{sessao_id}/{n}.zst");
             let passo = classificar_storage(t.enviar(&Pedido {
@@ -1186,6 +1410,7 @@ pub fn enviar_fila(
                             }
                             Passo::Parar(m) => {
                                 r.adiado = Some(m);
+                                r.parou = true;
                                 return r;
                             }
                         }
@@ -1196,11 +1421,11 @@ pub fn enviar_fila(
             };
             match passo {
                 Passo::Feito => {
-                    apagar_volta(&pasta, n);
+                    volta_seguiu(&pasta, n, &lida);
                     r.enviadas += 1;
                 }
                 Passo::Recusado => {
-                    apagar_volta(&pasta, n);
+                    volta_seguiu(&pasta, n, &lida);
                     r.recusadas += 1;
                 }
                 Passo::Expirada => {
@@ -1209,27 +1434,21 @@ pub fn enviar_fila(
                 }
                 Passo::Parar(m) => {
                     r.adiado = Some(m);
+                    r.parou = true;
                     return r;
                 }
             }
         }
-        // Antes de olhar para o que falta: o que é da sessão escreve-se antes de a fechar.
-        let fechada = pasta.join("fechada").is_file();
-        // 2b. Medidas por curva que só se fizeram depois de a volta sair (as voltas antes da
-        //     primeira referência). São um extra: uma recusa definitiva não trava nada.
+        // 4. Medidas por curva que só se fizeram depois de a volta sair (as voltas antes da
+        //    primeira referência). São um extra: nem uma recusa nem uma falha passageira
+        //    atrasam as voltas das outras sessões ou o resumo desta.
         for n in voltas_com_curvas(&pasta) {
-            if pasta.join(format!("volta-{n}.json")).is_file() {
-                continue;
-            }
             if r.enviadas + r.recusadas + r.curvas_tarde >= max {
                 return r;
             }
-            let ficheiro = pasta.join(format!("curvas-{n}.json"));
-            let curvas = fs::read(&ficheiro)
-                .ok()
-                .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-                .map(|v| curvas_de_json(&v))
-                .unwrap_or_default();
+            let Some((lido, curvas)) = ler_curvas(&pasta, n) else {
+                continue;
+            };
             let passo = if curvas.is_empty() {
                 Passo::Recusado
             } else {
@@ -1244,103 +1463,126 @@ pub fn enviar_fila(
                 }
                 Passo::Parar(m) => {
                     r.adiado = Some(m);
-                    return r;
+                    break;
                 }
             }
-            let _ = fs::remove_file(&ficheiro);
+            curvas_seguiram(&pasta, n, &lido);
         }
-        // 3. Sessão acabada, criada e sem nada por enviar: o resumo para a licença (se
-        //    houver) e depois sai da fila.
-        if fechada && voltas(&pasta).is_empty() && voltas_com_curvas(&pasta).is_empty() {
-            let resumo = pasta.join("resumo.json");
-            if resumo.exists() {
-                let corpo = fs::read(&resumo)
-                    .ok()
-                    .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
-                if let Some(corpo) = corpo {
-                    let pedido = json!({ "session_id": sessao_id, "resumo": corpo });
-                    let resposta = t.enviar(&Pedido {
-                        metodo: "POST",
-                        url: &format!("{}/functions/v1/resumo-sessao", cfg.url()),
-                        bearer: Some(access_token),
-                        apikey: cfg.anon_key(),
-                        tipo: "application/json",
-                        cabecalhos: &[],
-                        corpo: pedido.to_string().as_bytes(),
-                    });
-                    match resposta {
-                        Ok((200..=299, _)) => r.resumos += 1,
-                        Ok((401, _)) => {
-                            r.sessao_expirada = true;
-                            return r;
-                        }
-                        // Recusa definitiva: resumo inválido, sessão antiga, não bate com as voltas,
-                        // ou a sessão não existe (só quando é a função que o diz: um 404 sem isso é a
-                        // função por publicar, e aí espera-se).
-                        Ok((400 | 410 | 422, _)) => r.resumos_recusados += 1,
-                        Ok((404, c)) if c.contains("sessão desconhecida") => {
-                            r.resumos_recusados += 1
-                        }
-                        // Limite do dia (429), função em falta, servidor em baixo, sem rede: fica
-                        // na fila e passa à sessão seguinte (as voltas das outras não esperam).
-                        Ok((code, _)) => {
-                            r.adiado = Some(format!("o resumo da sessão teve resposta {code}"));
-                            continue;
-                        }
-                        Err(e) => {
-                            r.adiado = Some(e);
-                            continue;
-                        }
-                    }
-                } else {
-                    // Estragado no PC: não há o que enviar.
-                    r.resumos_recusados += 1;
-                }
-                let _ = fs::remove_file(&resumo);
+
+        // 5. Sem voltas por enviar. Sessão acabada (ou parada há muito): o resumo para a
+        //    licença, se houver; o servidor só aceita um por sessão, por isso só nessa altura.
+        if !voltas(&pasta).is_empty() || !desfeitas(&pasta).is_empty() {
+            continue;
+        }
+        let resumo = pasta.join("resumo.json");
+        let tem = |marca: &str| pasta.join(marca).is_file();
+        if resumo.exists() && (tem(FECHADA) || tem(PARADA)) {
+            if sem_resumos {
+                continue;
             }
-            // O resumo da equipa virtual, depois do da licença (é um extra: nunca o atrasa). Recusa
-            // definitiva ou 404 (tabela ainda por criar em produção): deita-o fora, a fila não
-            // fica presa à espera dele.
-            let equipa = pasta.join("equipa.json");
-            if equipa.exists() {
-                let corpo = fs::read(&equipa)
-                    .ok()
-                    .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
-                let resposta = corpo.map(|c| {
-                    let pedido = json!({ "session_id": sessao_id, "resumo": c });
-                    t.enviar(&Pedido {
-                        metodo: "POST",
-                        url: &format!("{}/rest/v1/sessao_equipa?on_conflict=session_id", cfg.url()),
-                        bearer: Some(access_token),
-                        apikey: cfg.anon_key(),
-                        tipo: "application/json",
-                        cabecalhos: &[("Prefer", "resolution=merge-duplicates,return=minimal")],
-                        corpo: pedido.to_string().as_bytes(),
-                    })
+            let corpo = fs::read(&resumo)
+                .ok()
+                .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+            if let Some(corpo) = corpo {
+                let pedido = json!({ "session_id": sessao_id, "resumo": corpo });
+                let resposta = t.enviar(&Pedido {
+                    metodo: "POST",
+                    url: &format!("{}/functions/v1/resumo-sessao", cfg.url()),
+                    bearer: Some(access_token),
+                    apikey: cfg.anon_key(),
+                    tipo: "application/json",
+                    cabecalhos: &[],
+                    corpo: pedido.to_string().as_bytes(),
                 });
                 match resposta {
-                    // Enviado, estragado no PC, ou recusado de vez: sai.
-                    None | Some(Ok((200..=299 | 400 | 402..=407 | 409..=428 | 430..=499, _))) => {
-                        if matches!(resposta, Some(Ok((200..=299, _)))) {
-                            r.equipas += 1;
-                        }
-                        let _ = fs::remove_file(&equipa);
+                    Ok((200..=299, _)) => {
+                        r.resumos += 1;
+                        let _disco = trancar_disco();
+                        let _ = escrever(&pasta.join(RESUMO_ENVIADO), b"");
                     }
-                    Some(Ok((401, _))) => {
+                    Ok((401, _)) => {
                         r.sessao_expirada = true;
                         return r;
                     }
-                    // 408/429, servidor em baixo, sem rede: tenta depois (o resumo da licença já foi).
-                    Some(Ok((code, _))) => {
-                        r.adiado = Some(format!("a equipa da sessão teve resposta {code}"));
+                    // Recusa definitiva: resumo inválido, sessão antiga, não bate com as voltas,
+                    // ou a sessão não existe (só quando é a função que o diz: um 404 sem isso é a
+                    // função por publicar, e aí espera-se).
+                    Ok((400 | 410 | 422, _)) => r.resumos_recusados += 1,
+                    Ok((404, c)) if c.contains("sessão desconhecida") => r.resumos_recusados += 1,
+                    // Limite do dia (429), função em falta, servidor em baixo, sem rede: fica
+                    // na fila e passa à sessão seguinte (as voltas das outras não esperam).
+                    Ok((code, _)) => {
+                        r.adiado = Some(format!("o resumo da sessão teve resposta {code}"));
+                        // O limite é da conta: os das outras sessões também não entravam.
+                        sem_resumos |= code == 429;
                         continue;
                     }
-                    Some(Err(e)) => {
+                    Err(e) => {
                         r.adiado = Some(e);
                         continue;
                     }
                 }
+            } else {
+                // Estragado no PC: não há o que enviar.
+                r.resumos_recusados += 1;
             }
+            let _ = fs::remove_file(&resumo);
+        }
+        // O resumo da equipa virtual, depois do da licença (é um extra: nunca o atrasa). Vai
+        // logo que o jogo pára, mesmo com a sessão por acabar: o servidor fica com o mais
+        // recente. Recusa definitiva ou 404 (tabela ainda por criar em produção): deita-o
+        // fora, a fila não fica presa à espera dele.
+        let equipa = pasta.join("equipa.json");
+        if equipa.exists() {
+            let lido = fs::read(&equipa).unwrap_or_default();
+            let corpo = serde_json::from_slice::<Value>(&lido).ok();
+            let resposta = corpo.map(|c| {
+                let pedido = json!({ "session_id": sessao_id, "resumo": c });
+                t.enviar(&Pedido {
+                    metodo: "POST",
+                    url: &format!("{}/rest/v1/sessao_equipa?on_conflict=session_id", cfg.url()),
+                    bearer: Some(access_token),
+                    apikey: cfg.anon_key(),
+                    tipo: "application/json",
+                    cabecalhos: &[("Prefer", "resolution=merge-duplicates,return=minimal")],
+                    corpo: pedido.to_string().as_bytes(),
+                })
+            });
+            match resposta {
+                // Enviado, estragado no PC, ou recusado de vez: sai.
+                None | Some(Ok((200..=299 | 400 | 402..=407 | 409..=428 | 430..=499, _))) => {
+                    if matches!(resposta, Some(Ok((200..=299, _)))) {
+                        r.equipas += 1;
+                    }
+                    // Só se não chegou outro mais novo durante o envio.
+                    let _disco = trancar_disco();
+                    if fs::read(&equipa).is_ok_and(|b| b == lido) {
+                        let _ = fs::remove_file(&equipa);
+                    }
+                }
+                Some(Ok((401, _))) => {
+                    r.sessao_expirada = true;
+                    return r;
+                }
+                // 408/429, servidor em baixo, sem rede: tenta depois (o resumo da licença já foi).
+                Some(Ok((code, _))) => {
+                    r.adiado = Some(format!("a equipa da sessão teve resposta {code}"));
+                    continue;
+                }
+                Some(Err(e)) => {
+                    r.adiado = Some(e);
+                    continue;
+                }
+            }
+        }
+        // 6. Acabou de vez e não há mais nada por enviar: sai da fila. (Primeiro a marca: o que é
+        //    da sessão escreve-se antes de a fechar.)
+        let _disco = trancar_disco();
+        if tem(FECHADA)
+            && voltas(&pasta).is_empty()
+            && voltas_com_curvas(&pasta).is_empty()
+            && !resumo.exists()
+        {
             let _ = fs::remove_dir_all(&pasta);
         }
     }
@@ -2397,6 +2639,502 @@ mod tests {
         assert_eq!((r2.enviadas, r2.curvas_falhadas), (1, 1));
     }
 
+    type Resposta = Result<(u16, String), String>;
+    type Entretanto = (usize, Box<dyn Fn()>);
+    /// Uma cloud de mentira com memória: as mesmas regras de "já existe" da verdadeira.
+    #[derive(Default)]
+    struct Nuvem {
+        /// Sessões criadas (o id da n-ésima é `sid(n)`).
+        sessoes: RefCell<Vec<Value>>,
+        /// Ficheiros no Storage: caminho → conteúdo.
+        ficheiros: RefCell<std::collections::BTreeMap<String, Vec<u8>>>,
+        /// Linhas de `laps` (com o `id`) e quantas já houve.
+        linhas: RefCell<Vec<Value>>,
+        ids: std::cell::Cell<usize>,
+        /// Linhas de `corner_metrics`.
+        curvas: RefCell<Vec<Value>>,
+        /// Resumos da licença aceites (um por sessão) e pedidos recebidos.
+        resumos: RefCell<Vec<Value>>,
+        pedidos_resumo: std::cell::Cell<usize>,
+        /// O último resumo da equipa de cada sessão.
+        equipas: RefCell<std::collections::BTreeMap<String, Value>>,
+        /// O pedido n (a contar de 0) recebe esta resposta em vez da normal.
+        falhas: RefCell<std::collections::BTreeMap<usize, Resposta>>,
+        /// O pedido n é feito, mas a resposta perde-se.
+        perdidas: RefCell<Vec<usize>>,
+        /// Corre depois do pedido n (o que a outra thread faz entretanto).
+        entretanto: RefCell<Option<Entretanto>>,
+        n: std::cell::Cell<usize>,
+    }
+    fn sid(n: usize) -> String {
+        format!("11111111-2222-3333-4444-{n:012}")
+    }
+    fn lid(n: usize) -> String {
+        format!("66666666-7777-8888-9999-{n:012}")
+    }
+    /// Uma medida que se reconhece pela velocidade mínima.
+    fn com_vmin(vmin_kmh: f32) -> Vec<MetricaCurva> {
+        vec![MetricaCurva {
+            vmin_kmh,
+            ..metrica()
+        }]
+    }
+    impl Nuvem {
+        /// As velocidades mínimas guardadas de cada volta: (tempo da volta, vmin).
+        fn medidas(&self) -> Vec<(u64, f64)> {
+            let linhas = self.linhas.borrow();
+            self.curvas
+                .borrow()
+                .iter()
+                .map(|c| {
+                    let l = linhas.iter().find(|l| l["id"] == c["lap_id"]).unwrap();
+                    (
+                        l["tempo_ms"].as_u64().unwrap(),
+                        c["vmin_kmh"].as_f64().unwrap(),
+                    )
+                })
+                .collect()
+        }
+        fn numeros(&self) -> Vec<(String, u64, u64)> {
+            let mut v: Vec<_> = self
+                .linhas
+                .borrow()
+                .iter()
+                .map(|l| {
+                    (
+                        l["session_id"].as_str().unwrap().to_string(),
+                        l["numero"].as_u64().unwrap(),
+                        l["tempo_ms"].as_u64().unwrap(),
+                    )
+                })
+                .collect();
+            v.sort();
+            v
+        }
+        fn fazer(&self, p: &Pedido<'_>) -> (u16, String) {
+            let caminho = p.url.split("/v1/").nth(1).unwrap().to_string();
+            let corpo: Value = serde_json::from_slice(p.corpo).unwrap_or(Value::Null);
+            let mut linhas = self.linhas.borrow_mut();
+            match (p.metodo, caminho.as_str()) {
+                ("POST", "sessions") => {
+                    self.sessoes.borrow_mut().push(corpo);
+                    let id = sid(self.sessoes.borrow().len());
+                    (201, format!(r#"[{{"id":"{id}"}}]"#))
+                }
+                ("POST", c) if c.starts_with("object/laps/") => {
+                    let mut f = self.ficheiros.borrow_mut();
+                    if f.contains_key(c) {
+                        return (400, r#"{"statusCode":"409","error":"Duplicate"}"#.into());
+                    }
+                    f.insert(c.to_string(), p.corpo.to_vec());
+                    (200, "{}".into())
+                }
+                ("DELETE", c) if c.starts_with("object/laps/") => {
+                    match self.ficheiros.borrow_mut().remove(c) {
+                        Some(_) => (200, "{}".into()),
+                        None => (
+                            400,
+                            r#"{"statusCode":"404","error":"not_found","message":"Object not found"}"#
+                                .into(),
+                        ),
+                    }
+                }
+                ("POST", "laps?select=id") => {
+                    if linhas.iter().any(|l| {
+                        l["session_id"] == corpo["session_id"] && l["numero"] == corpo["numero"]
+                    }) {
+                        return (409, r#"{"code":"23505"}"#.into());
+                    }
+                    let id = lid(self.ids.replace(self.ids.get() + 1) + 1);
+                    let mut linha = corpo;
+                    linha["id"] = json!(id);
+                    linhas.push(linha);
+                    (201, format!(r#"[{{"id":"{id}"}}]"#))
+                }
+                ("DELETE", c) if c.starts_with("laps?") => {
+                    linhas.retain(|l| {
+                        let filtro = format!(
+                            "laps?session_id=eq.{}&numero=eq.{}",
+                            l["session_id"].as_str().unwrap(),
+                            l["numero"]
+                        );
+                        filtro != c
+                    });
+                    // `on delete cascade`.
+                    self.curvas
+                        .borrow_mut()
+                        .retain(|c| linhas.iter().any(|l| l["id"] == c["lap_id"]));
+                    (204, String::new())
+                }
+                ("POST", "rpc/id_da_volta") => {
+                    let volta = linhas.iter().find(|l| {
+                        l["session_id"] == corpo["p_session"] && l["numero"] == corpo["p_numero"]
+                    });
+                    (
+                        200,
+                        volta.map_or(Value::Null, |l| l["id"].clone()).to_string(),
+                    )
+                }
+                ("POST", "corner_metrics?on_conflict=lap_id,curva") => {
+                    let mut curvas = self.curvas.borrow_mut();
+                    for c in corpo.as_array().unwrap() {
+                        if !linhas.iter().any(|l| l["id"] == c["lap_id"]) {
+                            return (409, r#"{"code":"23503"}"#.into());
+                        }
+                        // `ignore-duplicates`: a que lá está não muda.
+                        if !curvas
+                            .iter()
+                            .any(|x| x["lap_id"] == c["lap_id"] && x["curva"] == c["curva"])
+                        {
+                            curvas.push(c.clone());
+                        }
+                    }
+                    (201, String::new())
+                }
+                ("POST", "resumo-sessao") => {
+                    self.pedidos_resumo.set(self.pedidos_resumo.get() + 1);
+                    let mut r = self.resumos.borrow_mut();
+                    if r.iter().any(|x| x["session_id"] == corpo["session_id"]) {
+                        return (200, r#"{"ok":true,"repetido":true}"#.into());
+                    }
+                    r.push(corpo);
+                    (201, r#"{"ok":true}"#.into())
+                }
+                ("POST", c) if c.starts_with("sessao_equipa") => {
+                    self.equipas.borrow_mut().insert(
+                        corpo["session_id"].as_str().unwrap().into(),
+                        corpo["resumo"].clone(),
+                    );
+                    (201, String::new())
+                }
+                outro => panic!("pedido inesperado: {outro:?}"),
+            }
+        }
+    }
+    impl Transport for Nuvem {
+        fn enviar(&self, p: &Pedido<'_>) -> Result<(u16, String), String> {
+            let n = self.n.replace(self.n.get() + 1);
+            let r = match self.falhas.borrow_mut().remove(&n) {
+                Some(r) => r,
+                None => Ok(self.fazer(p)),
+            };
+            if let Some((quando, f)) = &*self.entretanto.borrow()
+                && *quando == n
+            {
+                f();
+            }
+            if self.perdidas.borrow().contains(&n) {
+                return Err("tempo esgotado".into());
+            }
+            r
+        }
+    }
+
+    fn enviar_tudo(d: &Path, t: &dyn Transport) -> ResumoVoltas {
+        enviar_fila(d, &cfg(), t, &token(), 30)
+    }
+
+    #[test]
+    fn cada_volta_segue_assim_que_chega_para_a_mesma_sessao() {
+        let d = fila("logo");
+        let n = Nuvem::default();
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        assert_eq!(enviar_tudo(&d, &n).enviadas, 1);
+        // Várias de uma vez (chegaram durante o envio).
+        guardar_volta(&p, &meta(2), b"b").unwrap();
+        guardar_volta(&p, &meta(3), b"c").unwrap();
+        assert_eq!(enviar_tudo(&d, &n).enviadas, 2);
+        assert_eq!(n.sessoes.borrow().len(), 1, "uma só sessão na cloud");
+        assert_eq!(n.numeros().len(), 3);
+        // Acordar sem nada de novo não faz nenhum pedido.
+        let antes = n.n.get();
+        assert_eq!(enviar_tudo(&d, &n), ResumoVoltas::default());
+        assert_eq!(n.n.get(), antes);
+        assert!(p.is_dir(), "a sessão continua a decorrer");
+    }
+
+    #[test]
+    fn falha_ou_sessao_expirada_a_meio_e_depois_recupera_sem_duplicar() {
+        // Cada um dos 5 pedidos (sessão, 2× ficheiro e linha) falha à vez; e em cada um a
+        // resposta pode perder-se depois de feito.
+        for i in 0..5 {
+            for modo in ["rede", "expirada", "servidor", "perdida"] {
+                let d = fila(&format!("meio-{i}-{modo}"));
+                let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+                guardar_volta(&p, &meta(1), b"a").unwrap();
+                guardar_volta(&p, &meta(2), b"b").unwrap();
+                let n = Nuvem::default();
+                let falha = match modo {
+                    "rede" => Some(Err("sem ligação".into())),
+                    "expirada" => Some(Ok((401, r#"{"message":"jwt expired"}"#.into()))),
+                    "servidor" => Some(Ok((503, String::new()))),
+                    _ => None,
+                };
+                match falha {
+                    Some(f) => drop(n.falhas.borrow_mut().insert(i, f)),
+                    // A sessão criada sem se saber o id é o único caso que repete.
+                    None if i > 0 => n.perdidas.borrow_mut().push(i),
+                    None => continue,
+                }
+                let r = enviar_tudo(&d, &n);
+                assert_eq!(r.recusadas, 0, "{i} {modo}");
+                assert_eq!(r.sessao_expirada, modo == "expirada", "{i} {modo}");
+                assert_eq!(r.parou, modo != "expirada", "{i} {modo}: espera mais");
+                let r2 = enviar_tudo(&d, &n);
+                assert_eq!(r.enviadas + r2.enviadas, 2, "{i} {modo}");
+                assert!(!r2.parou && r2.adiado.is_none());
+                assert_eq!(n.sessoes.borrow().len(), 1, "{i} {modo}");
+                assert_eq!(n.numeros().len(), 2, "{i} {modo}");
+                assert_eq!(n.ficheiros.borrow().len(), 2, "{i} {modo}");
+            }
+        }
+    }
+
+    #[test]
+    fn um_resumo_que_fica_para_depois_nao_atrasa_as_voltas() {
+        let d = fila("resumo429");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        guardar_resumo(&p, &resumo()).unwrap();
+        fechar_sessao(&p).unwrap();
+        let n = Nuvem::default();
+        n.falhas.borrow_mut().insert(3, Ok((429, String::new())));
+        let r = enviar_tudo(&d, &n);
+        assert!(r.adiado.is_some());
+        assert!(!r.parou, "as voltas seguintes continuam a seguir logo");
+        // Com o limite do dia, um pedido por envio chega: não um por cada sessão na fila.
+        let p2 = guardar_sessao(&d, "s2", UID, &sessao()).unwrap();
+        guardar_volta(&p2, &meta(1), b"b").unwrap();
+        guardar_resumo(&p2, &resumo()).unwrap();
+        fechar_sessao(&p2).unwrap();
+        n.falhas
+            .borrow_mut()
+            .insert(n.n.get(), Ok((429, String::new())));
+        let r = enviar_tudo(&d, &n);
+        assert_eq!((r.enviadas, r.resumos), (1, 0), "a volta da outra segue");
+        assert_eq!(n.pedidos_resumo.get(), 0);
+        // Passado o limite, seguem os dois.
+        assert_eq!(enviar_tudo(&d, &n).resumos, 2);
+        assert!(!p.exists() && !p2.exists());
+    }
+
+    #[test]
+    fn com_o_jogo_parado_ha_muito_o_resumo_segue_e_a_pasta_fica() {
+        let d = fila("parada");
+        let n = Nuvem::default();
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        guardar_resumo(&p, &resumo()).unwrap();
+        guardar_equipa(&p, &[linha("spotter")]).unwrap();
+        // O jogo acabou de parar: seguem as voltas e a equipa, não o resumo da licença.
+        let r = enviar_tudo(&d, &n);
+        assert_eq!((r.enviadas, r.resumos, r.equipas), (1, 0, 1));
+        assert_eq!(n.pedidos_resumo.get(), 0);
+        // Parado há muito: segue o resumo. A pasta fica (o piloto pode voltar).
+        parar_sessao(&p).unwrap();
+        assert!(!resumo_ja_seguiu(&p));
+        assert_eq!(enviar_tudo(&d, &n).resumos, 1);
+        assert!(resumo_ja_seguiu(&p) && p.is_dir());
+        // Não se repete a cada envio.
+        let antes = n.n.get();
+        enviar_tudo(&d, &n);
+        assert_eq!(n.n.get(), antes);
+        // Sessão nova ou app fechada: a pasta sai, sem mais nenhum pedido.
+        fechar_sessao(&p).unwrap();
+        enviar_tudo(&d, &n);
+        assert!(!p.exists());
+        assert_eq!(n.n.get(), antes);
+    }
+
+    #[test]
+    fn voltar_depois_de_uma_pausa_longa_continua_a_mesma_sessao() {
+        let d = fila("retoma");
+        let n = Nuvem::default();
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        guardar_resumo(&p, &resumo()).unwrap();
+        parar_sessao(&p).unwrap();
+        enviar_tudo(&d, &n);
+        assert_eq!(n.resumos.borrow().len(), 1);
+        // O piloto volta: a volta 2 não se perde, nem abre outra sessão na cloud.
+        guardar_volta(&p, &meta(2), b"b").unwrap();
+        guardar_resumo(&p, &resumo()).unwrap();
+        guardar_equipa(&p, &[linha("spotter"), linha("pneus")]).unwrap();
+        assert!(resumo_ja_seguiu(&p), "a app sabe que o resumo não a conta");
+        assert_eq!(enviar_tudo(&d, &n).enviadas, 1);
+        fechar_sessao(&p).unwrap();
+        enviar_tudo(&d, &n);
+        assert_eq!(n.sessoes.borrow().len(), 1);
+        assert_eq!(n.numeros().len(), 2);
+        assert_eq!(n.pedidos_resumo.get(), 1, "o resumo não se repete");
+        let e = n.equipas.borrow()[&sid(1)]["especialistas"].clone();
+        assert_eq!(e.as_array().unwrap().len(), 2, "a equipa fica com tudo");
+        assert!(!p.exists());
+    }
+
+    #[test]
+    fn voltar_antes_de_o_resumo_seguir_nao_o_trunca() {
+        let d = fila("retoma-cedo");
+        let n = Nuvem::default();
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        guardar_resumo(&p, &resumo()).unwrap();
+        parar_sessao(&p).unwrap();
+        // Sem rede na altura: o resumo ainda não seguiu quando o piloto volta.
+        n.falhas.borrow_mut().insert(0, Err("sem ligação".into()));
+        enviar_tudo(&d, &n);
+        guardar_volta(&p, &meta(2), b"b").unwrap();
+        let mut mais = resumo();
+        mais.km += 5.0;
+        guardar_resumo(&p, &mais).unwrap();
+        let r = enviar_tudo(&d, &n);
+        assert_eq!((r.enviadas, r.resumos), (2, 0), "a sessão reabriu");
+        parar_sessao(&p).unwrap();
+        assert_eq!(enviar_tudo(&d, &n).resumos, 1);
+        assert_eq!(n.resumos.borrow()[0]["resumo"], mais.json(), "completo");
+    }
+
+    #[test]
+    fn volta_desfeita_por_um_flashback_sai_da_cloud_e_fica_so_a_refeita() {
+        // O flashback chega: antes de a volta seguir; depois de estar na cloud; e em cada
+        // pedido do envio dela (2.º = ficheiro, 3.º = linha).
+        for quando in ["antes", "depois", "1", "2"] {
+            let d = fila(&format!("desfeita-{quando}"));
+            let n = Nuvem::default();
+            let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+            guardar_volta(&p, &meta(2), b"velha").unwrap();
+            let refeita = MetaVolta {
+                tempo_ms: Some(70_000),
+                ..meta(2)
+            };
+            let trocar = {
+                let (p, m) = (p.clone(), refeita.clone());
+                move || {
+                    desfazer_volta(&p, 2).unwrap();
+                    guardar_volta(&p, &m, b"nova").unwrap();
+                }
+            };
+            match quando {
+                "antes" => trocar(),
+                "depois" => {
+                    enviar_tudo(&d, &n);
+                    trocar();
+                }
+                i => *n.entretanto.borrow_mut() = Some((i.parse().unwrap(), Box::new(trocar))),
+            }
+            for _ in 0..2 {
+                let r = enviar_tudo(&d, &n);
+                assert_eq!(r.recusadas, 0, "{quando}");
+            }
+            assert_eq!(n.numeros(), vec![(sid(1), 2, 70_000)], "{quando}");
+            assert_eq!(
+                n.ficheiros.borrow().values().collect::<Vec<_>>(),
+                vec![b"nova"],
+                "{quando}: o ficheiro é o da volta refeita"
+            );
+            assert!(voltas(&p).is_empty() && desfeitas(&p).is_empty());
+        }
+    }
+
+    #[test]
+    fn volta_desfeita_e_nunca_refeita_desaparece() {
+        let d = fila("desfeita-so");
+        let n = Nuvem::default();
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        guardar_volta(&p, &meta(2), b"b").unwrap();
+        enviar_tudo(&d, &n);
+        desfazer_volta(&p, 2).unwrap();
+        fechar_sessao(&p).unwrap();
+        // Sem rede a meio: a pasta espera (não perde a ordem de apagar).
+        n.falhas
+            .borrow_mut()
+            .insert(n.n.get() + 1, Ok((503, String::new())));
+        assert!(enviar_tudo(&d, &n).parou);
+        assert!(p.is_dir());
+        enviar_tudo(&d, &n);
+        assert_eq!(n.numeros(), vec![(sid(1), 1, 80_001)]);
+        assert_eq!(n.ficheiros.borrow().len(), 1);
+        assert!(!p.exists());
+        // Sessão que já saiu da fila: não há nada a desfazer, nem se cria a pasta.
+        desfazer_volta(&p, 1).unwrap();
+        assert!(!p.exists());
+    }
+
+    #[test]
+    fn conta_trocada_com_o_resumo_por_seguir_nao_mistura_nada() {
+        let d = fila("trocada");
+        let n = Nuvem::default();
+        const OUTRO: &str = "00000000-0000-0000-0000-0000000000c9";
+        let p = guardar_sessao(&d, "s1", OUTRO, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        guardar_resumo(&p, &resumo()).unwrap();
+        parar_sessao(&p).unwrap();
+        let p2 = guardar_sessao(&d, "s2", UID, &sessao()).unwrap();
+        guardar_volta(&p2, &meta(1), b"b").unwrap();
+        let r = enviar_tudo(&d, &n);
+        assert_eq!((r.enviadas, r.recusadas, r.resumos), (1, 1, 0));
+        assert!(!p.exists() && p2.is_dir());
+        assert_eq!(n.sessoes.borrow().len(), 1);
+        assert!(
+            n.ficheiros
+                .borrow()
+                .keys()
+                .all(|c| c.starts_with(&format!("object/laps/{UID}/")))
+        );
+    }
+
+    #[test]
+    fn fechar_a_app_a_meio_do_ultimo_envio_nao_perde_nem_duplica() {
+        use crate::envio::AoSair;
+        // A app fecha antes do pedido 0, 1, 2… do último envio (5: cabem todos).
+        for corta in 0..=5 {
+            let d = fila(&format!("sair-{corta}"));
+            let n = Nuvem::default();
+            let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+            guardar_volta(&p, &meta(1), b"a").unwrap();
+            enviar_tudo(&d, &n);
+            guardar_volta(&p, &meta(2), b"b").unwrap();
+            guardar_volta(&p, &meta(3), b"c").unwrap();
+            guardar_resumo(&p, &resumo()).unwrap();
+            fechar_todas(&d);
+            let inicio = n.n.get();
+            let sair = AoSair {
+                transporte: &n,
+                acabou: &|| n.n.get() >= inicio + corta,
+            };
+            enviar_tudo(&d, &sair);
+            assert_eq!(n.n.get(), inicio + corta, "não começa mais pedidos");
+            assert_eq!(p.is_dir(), corta < 5, "só sai da fila com tudo enviado");
+            // Arranque seguinte.
+            fechar_todas(&d);
+            enviar_tudo(&d, &n);
+            assert_eq!(n.sessoes.borrow().len(), 1);
+            assert_eq!(n.numeros().len(), 3);
+            assert_eq!(n.resumos.borrow().len(), 1);
+            assert!(!p.exists());
+        }
+    }
+
+    #[test]
+    fn ao_sair_nunca_cria_uma_sessao_na_cloud() {
+        use crate::envio::AoSair;
+        let d = fila("sair-nova");
+        let n = Nuvem::default();
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        fechar_todas(&d);
+        let sair = AoSair {
+            transporte: &n,
+            acabou: &|| false,
+        };
+        assert!(enviar_tudo(&d, &sair).parou);
+        assert!(p.is_dir() && n.sessoes.borrow().is_empty());
+        enviar_tudo(&d, &n);
+        assert_eq!((n.sessoes.borrow().len(), n.numeros().len()), (1, 1));
+    }
+
     #[test]
     fn medidas_tardias_seguem_depois_da_volta_e_antes_de_a_sessao_sair() {
         let d = fila("curvastarde");
@@ -2522,5 +3260,201 @@ mod tests {
         assert!(corpos[1].get("anulada_m").is_none());
         assert_eq!(corpos[1]["combustivel_kg"], 1.5, "os outros extras ficam");
         assert_eq!(corpos[1]["valida"], false);
+    }
+
+    #[test]
+    fn a_volta_que_seguiu_cedo_recebe_as_medidas_mais_tarde_e_uma_so_vez() {
+        let d = fila("tarde");
+        let n = Nuvem::default();
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        assert_eq!(enviar_tudo(&d, &n).enviadas, 1);
+        assert!(n.medidas().is_empty());
+        // As medidas da 1 chegam com a volta 2 (que leva as dela) já na fila.
+        let mut m2 = meta(2);
+        m2.curvas = com_vmin(80.0);
+        guardar_volta(&p, &m2, b"b").unwrap();
+        guardar_curvas(&p, 1, &com_vmin(70.0)).unwrap();
+        // A resposta perde-se depois de feito: repete-se sem duplicar. (Pedidos da volta 2:
+        // ficheiro, linha e medidas; da volta 1: id e medidas.)
+        let i = n.n.get();
+        n.perdidas.borrow_mut().push(i + 4);
+        let r = enviar_tudo(&d, &n);
+        assert_eq!((r.enviadas, r.curvas_tarde), (1, 0), "{r:?}");
+        assert!(r.adiado.is_some());
+        assert!(!r.parou, "um extra não atrasa as voltas seguintes");
+        assert_eq!(enviar_tudo(&d, &n).curvas_tarde, 1);
+        assert_eq!(n.medidas(), vec![(80_002, 80.0), (80_001, 70.0)]);
+        let antes = n.n.get();
+        assert_eq!(enviar_tudo(&d, &n), ResumoVoltas::default());
+        assert_eq!(n.n.get(), antes, "sem nada de novo não pede nada");
+    }
+
+    #[test]
+    fn medidas_que_chegam_a_meio_do_envio_da_propria_volta_seguem_no_mesmo_envio() {
+        for i in 0..3 {
+            let d = fila(&format!("tarde-meio-{i}"));
+            let n = Nuvem::default();
+            let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+            guardar_volta(&p, &meta(1), b"a").unwrap();
+            let p2 = p.clone();
+            *n.entretanto.borrow_mut() = Some((
+                i,
+                Box::new(move || guardar_curvas(&p2, 1, &com_vmin(70.0)).unwrap()),
+            ));
+            let r = enviar_tudo(&d, &n);
+            assert_eq!((r.enviadas, r.curvas_tarde), (1, 1), "{i}");
+            assert_eq!(n.medidas(), vec![(80_001, 70.0)], "{i}");
+        }
+    }
+
+    #[test]
+    fn a_volta_refeita_depois_de_um_flashback_nunca_fica_com_as_medidas_da_antiga() {
+        // A volta 2 antiga já está na cloud e as medidas dela chegaram depois. O flashback
+        // vem: antes de elas seguirem; depois; e em cada pedido do envio delas (0 = id, 1 =
+        // medidas). A volta refeita tem as suas: tardias, com ela, ou nenhumas.
+        for quando in ["antes", "depois", "0", "1"] {
+            for novas in ["tarde", "com a volta", "sem"] {
+                let caso = format!("{quando}, {novas}");
+                let d = fila(&format!("medida-{}", caso.replace([',', ' '], "-")));
+                let n = Nuvem::default();
+                let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+                guardar_volta(&p, &meta(2), b"velha").unwrap();
+                enviar_tudo(&d, &n);
+                guardar_curvas(&p, 2, &com_vmin(50.0)).unwrap();
+                let trocar = {
+                    let (p, mut m) = (p.clone(), meta(2));
+                    m.tempo_ms = Some(70_000);
+                    if novas == "com a volta" {
+                        m.curvas = com_vmin(99.0);
+                    }
+                    move || {
+                        desfazer_volta(&p, 2).unwrap();
+                        assert!(voltas_com_curvas(&p).is_empty(), "as antigas saem logo");
+                        guardar_volta(&p, &m, b"nova").unwrap();
+                        if novas == "tarde" {
+                            guardar_curvas(&p, 2, &com_vmin(99.0)).unwrap();
+                        }
+                    }
+                };
+                match quando {
+                    "antes" => trocar(),
+                    "depois" => {
+                        assert_eq!(enviar_tudo(&d, &n).curvas_tarde, 1);
+                        assert_eq!(n.medidas(), vec![(80_002, 50.0)]);
+                        trocar();
+                    }
+                    i => {
+                        let i: usize = i.parse().unwrap();
+                        *n.entretanto.borrow_mut() = Some((n.n.get() + i, Box::new(trocar)));
+                    }
+                }
+                for _ in 0..2 {
+                    let r = enviar_tudo(&d, &n);
+                    assert_eq!((r.recusadas, r.curvas_falhadas), (0, 0), "{caso}");
+                }
+                assert_eq!(n.numeros(), vec![(sid(1), 2, 70_000)], "{caso}");
+                let esperado = if novas == "sem" {
+                    vec![]
+                } else {
+                    vec![(70_000, 99.0)]
+                };
+                assert_eq!(n.medidas(), esperado, "{caso}");
+                assert!(voltas_com_curvas(&p).is_empty(), "{caso}: nada por enviar");
+            }
+        }
+    }
+
+    #[test]
+    fn um_flashback_durante_o_envio_de_outra_volta_nao_manda_as_medidas_novas_para_a_antiga() {
+        let d = fila("medida-outra");
+        let n = Nuvem::default();
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(2), b"velha").unwrap();
+        enviar_tudo(&d, &n);
+        // A volta 1 (que tinha ficado para trás) está a seguir quando a 2 é desfeita e refeita.
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        let (p2, mut m) = (p.clone(), meta(2));
+        m.tempo_ms = Some(70_000);
+        *n.entretanto.borrow_mut() = Some((
+            n.n.get() + 1,
+            Box::new(move || {
+                desfazer_volta(&p2, 2).unwrap();
+                guardar_volta(&p2, &m, b"nova").unwrap();
+                guardar_curvas(&p2, 2, &com_vmin(99.0)).unwrap();
+            }),
+        ));
+        let r = enviar_tudo(&d, &n);
+        assert_eq!((r.enviadas, r.curvas_tarde), (1, 0), "esperam pela volta 2");
+        enviar_tudo(&d, &n);
+        assert_eq!(n.medidas(), vec![(70_000, 99.0)]);
+        assert_eq!(n.numeros().len(), 2);
+    }
+
+    #[test]
+    fn se_a_cloud_nao_deixa_tirar_a_volta_antiga_as_medidas_da_nova_nao_vao_para_ela() {
+        let d = fila("medida-recusa");
+        let n = Nuvem::default();
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(2), b"velha").unwrap();
+        enviar_tudo(&d, &n);
+        desfazer_volta(&p, 2).unwrap();
+        guardar_volta(&p, &meta(2), b"nova").unwrap();
+        guardar_curvas(&p, 2, &com_vmin(99.0)).unwrap();
+        n.falhas
+            .borrow_mut()
+            .insert(n.n.get(), Ok((403, String::new())));
+        assert_eq!(enviar_tudo(&d, &n).recusadas, 1);
+        enviar_tudo(&d, &n);
+        assert!(n.medidas().is_empty());
+        assert!(voltas(&p).is_empty() && voltas_com_curvas(&p).is_empty());
+    }
+
+    #[test]
+    fn medidas_tardias_que_nao_seguem_nao_atrasam_o_resumo_nem_as_outras_sessoes() {
+        let d = fila("tarde-503");
+        let n = Nuvem::default();
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        guardar_curvas(&p, 1, &com_vmin(70.0)).unwrap();
+        guardar_resumo(&p, &resumo()).unwrap();
+        parar_sessao(&p).unwrap();
+        let p2 = guardar_sessao(&d, "s2", UID, &sessao()).unwrap();
+        guardar_volta(&p2, &meta(1), b"b").unwrap();
+        // Sessão, ficheiro, linha, id e medidas (o 4): só as medidas falham.
+        n.falhas.borrow_mut().insert(4, Ok((503, String::new())));
+        let r = enviar_tudo(&d, &n);
+        assert_eq!((r.enviadas, r.resumos, r.curvas_tarde), (2, 1, 0));
+        assert!(r.adiado.is_some() && !r.parou);
+        // A sessão fechada só sai da fila com as medidas entregues.
+        fechar_sessao(&p).unwrap();
+        assert!(p.is_dir());
+        assert_eq!(enviar_tudo(&d, &n).curvas_tarde, 1);
+        assert_eq!(n.medidas(), vec![(80_001, 70.0)]);
+        assert!(!p.exists() && p2.is_dir());
+    }
+
+    #[test]
+    fn medidas_feitas_com_o_jogo_parado_ha_muito_seguem_e_nao_reabrem_a_sessao() {
+        let d = fila("tarde-parada");
+        let n = Nuvem::default();
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        guardar_volta(&p, &meta(1), b"a").unwrap();
+        guardar_resumo(&p, &resumo()).unwrap();
+        enviar_tudo(&d, &n);
+        // A ordem da app: as medidas, e só depois "acabou".
+        guardar_curvas(&p, 1, &com_vmin(70.0)).unwrap();
+        parar_sessao(&p).unwrap();
+        let r = enviar_tudo(&d, &n);
+        assert_eq!((r.curvas_tarde, r.resumos), (1, 1));
+        assert!(p.join(PARADA).is_file() && p.is_dir());
+        // Ao voltar, a volta nova e as medidas dela vão para a mesma sessão.
+        guardar_volta(&p, &meta(2), b"b").unwrap();
+        guardar_curvas(&p, 2, &com_vmin(80.0)).unwrap();
+        fechar_sessao(&p).unwrap();
+        enviar_tudo(&d, &n);
+        assert_eq!(n.sessoes.borrow().len(), 1);
+        assert_eq!(n.medidas(), vec![(80_001, 70.0), (80_002, 80.0)]);
+        assert!(!p.exists());
     }
 }

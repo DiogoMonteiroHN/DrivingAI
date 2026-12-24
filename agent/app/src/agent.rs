@@ -20,6 +20,8 @@ use drivingai_telemetry_iracing::{IracingSource, SourceState};
 use drivingai_telemetry_lmu::LmuSource;
 use drivingai_voice::{Library, Speech};
 
+use crate::paragem::{Fazer, Paragem};
+
 /// Margem para a voz gerada na hora (arranque e ritmo estimado).
 const GENERATED_MARGIN: Duration = Duration::from_millis(1_500);
 
@@ -101,8 +103,9 @@ impl ShmGames {
 
 /// Sem pacotes há mais do que isto: o jogo não está a enviar.
 const GAME_TIMEOUT: Duration = Duration::from_secs(2);
-/// Sem pacotes do jogo há tanto tempo: a última volta fechada segue para a fila.
-const FLUSH_LAPS_AFTER: Duration = Duration::from_secs(60);
+/// Quem fecha a app e a abre logo a seguir: a anterior ainda tem a porta do jogo durante o
+/// último envio (até 3,3 s, ver `voltas::ultimo_envio`). Só depois disto se diz que é outra app.
+const PORTA_OCUPADA: Duration = Duration::from_secs(6);
 
 pub struct Agent {
     inner: Mutex<Inner>,
@@ -242,27 +245,106 @@ impl Agent {
     /// Nunca espera: se a fila estiver cheia, perde-se. `fim`: a app vai mesmo fechar, e as
     /// voltas ainda sem medidas por curva medem-se já (numa pausa, não).
     pub fn flush_laps(&self, fim: bool) {
-        let (fechadas, curvas, resumos, equipas) = {
-            let mut s = self.lock();
-            s.pipe.flush_closed_laps();
-            if fim {
-                s.pipe.finish_corner_metrics();
+        let mut s = self.lock();
+        s.pipe.flush_closed_laps();
+        if fim {
+            s.pipe.finish_corner_metrics();
+        }
+        self.entregar_voltas(&mut s, false);
+    }
+
+    /// O jogo está parado há muito (ver `paragem`): a sessão conta como acabada e o resumo
+    /// dela pode seguir para a cloud. As voltas ainda sem medidas por curva medem-se já: é
+    /// agora que o piloto vai ver a sessão ao site, e numa em que nenhuma volta contou elas não
+    /// chegavam lá antes de fechar a app. Se ele voltar à mesma sessão, as voltas novas
+    /// medem-se como sempre, com os mesmos números de curva; estas só ficam sem a diferença
+    /// para uma referência feita depois da pausa.
+    fn close_session(&self) {
+        let mut s = self.lock();
+        s.pipe.flush_closed_laps();
+        s.pipe.finish_corner_metrics();
+        self.entregar_voltas(&mut s, true);
+        self.log.info(
+            "voltas",
+            "jogo parado há muito: a sessão conta como acabada",
+        );
+    }
+
+    /// Passa à fila das voltas (outra thread: comprimir, guardar e enviar nunca atrasam a
+    /// telemetria nem a voz) e aos clips o que saiu do pipeline. Nunca espera: com a fila
+    /// cheia, perde-se. `acabou`: a sessão em curso conta como acabada.
+    fn entregar_voltas(&self, s: &mut Inner, acabou: bool) {
+        use crate::voltas::Entrega;
+        // Primeiro as que um flashback apagou: a mesma volta pode vir outra vez a seguir.
+        let desfeitas = s.pipe.take_undone_laps();
+        let fechadas = s.pipe.take_closed_laps();
+        // Medidas por curva de voltas que já seguiram (só agora houve com que as medir).
+        let curvas = s.pipe.take_late_corners();
+        let resumos = s.pipe.take_licence_summaries();
+        let equipas = s.pipe.take_team_summaries();
+        // Os clips só leem um resumo de cada volta (a volta segue inteira para a fila).
+        if !fechadas.is_empty()
+            && let Some(c) = self
+                .clips
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .as_ref()
+        {
+            for v in &fechadas {
+                c.volta(crate::clips::resumo(v), v.lap.number);
             }
-            (
-                s.pipe.take_closed_laps(),
-                s.pipe.take_late_corners(),
-                s.pipe.take_licence_summaries(),
-                s.pipe.take_team_summaries(),
+        }
+        if desfeitas.is_empty()
+            && fechadas.is_empty()
+            && curvas.is_empty()
+            && resumos.is_empty()
+            && equipas.is_empty()
+            && !acabou
+        {
+            return;
+        }
+        // O resumo de uma sessão que já não é a de agora: essa acabou.
+        let atual = s.pipe.generation();
+        let mut acabadas: Vec<u32> = resumos.iter().map(|r| r.0).collect();
+        acabadas.retain(|g| *g != atual);
+        acabadas.extend(acabou.then_some(atual));
+        // Voltas, depois as medidas tardias, os resumos finais da licença e os da equipa virtual.
+        let entregas = desfeitas
+            .into_iter()
+            .map(|(geracao, numero)| Entrega::Desfeita { geracao, numero })
+            .chain(fechadas.into_iter().map(|v| Entrega::Volta(Box::new(v))))
+            .chain(
+                curvas
+                    .into_iter()
+                    .map(|(geracao, voltas)| Entrega::Curvas { geracao, voltas }),
             )
-        };
+            .chain(
+                resumos
+                    .into_iter()
+                    .map(|(geracao, resumo)| Entrega::Resumo { geracao, resumo }),
+            )
+            .chain(
+                equipas
+                    .into_iter()
+                    .map(|(geracao, linhas)| Entrega::Equipa { geracao, linhas }),
+            )
+            .chain(
+                acabadas
+                    .into_iter()
+                    .map(|geracao| Entrega::Acabou { geracao }),
+            );
         if let Some(tx) = self
             .voltas
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .as_ref()
         {
-            for e in entregas(fechadas, curvas, resumos, equipas) {
-                crate::voltas::entregar(tx, e);
+            for e in entregas {
+                if !crate::voltas::entregar(tx, e) {
+                    self.log
+                        .warn("voltas", "a fila de voltas parou: as voltas não se guardam");
+                    break;
+                }
             }
         }
     }
@@ -562,7 +644,7 @@ impl Agent {
     }
 
     fn run(&self) {
-        let socket = match UdpSocket::bind(("127.0.0.1", DEFAULT_UDP_PORT)) {
+        let socket = match abrir_porta(DEFAULT_UDP_PORT, PORTA_OCUPADA) {
             Ok(s) => s,
             Err(e) => {
                 let msg = format!(
@@ -583,8 +665,7 @@ impl Agent {
         let mut buf = vec![0u8; 64 * 1024];
         let mut connected = false;
         let mut shm = ShmGames::new();
-        // Último pacote para o qual já se fez o "jogo parado há 1 min".
-        let mut flushed_for: Option<Instant> = None;
+        let mut paragem = Paragem::default();
         loop {
             self.poll_shm(&mut shm, &socket);
             let got = socket.recv_from(&mut buf);
@@ -639,30 +720,32 @@ impl Agent {
                         connected = false;
                         self.log.info("telemetria", "o jogo deixou de enviar dados");
                     }
-                    // Jogo parado há 1 min (fim da sessão, menus, jogo fechado): a última
-                    // volta fechada já não volta atrás com um flashback; segue para a fila.
-                    // (Não aos 2 s: no menu do flashback o jogo pode parar de enviar.)
-                    // Uma vez por paragem (com o iRacing aberto, o ciclo acorda a cada 10 ms).
-                    if s.last_packet
-                        .is_some_and(|t| t.elapsed() > FLUSH_LAPS_AFTER)
-                        && s.last_packet != flushed_for
-                    {
-                        flushed_for = s.last_packet;
+                    // Jogo parado (fim da sessão, menus, jogo fechado): ver `paragem`.
+                    let fase = s.pipe.session_phase();
+                    match paragem.ver(s.last_packet, Instant::now(), fase) {
+                        None => {}
+                        Some(Fazer::Voltas) => {
+                            drop(s);
+                            self.flush_laps(false);
+                        }
                         // O jogo parou de enviar (fim da sessão ou pausa longa): "resumo até
                         // agora", uma vez (numa só mensagem). Se o jogo voltar a meio, a
                         // primeira mensagem nova corta-o: é o que se quer.
-                        let resumo = s.pipe.session_summary(false);
-                        // Escrito na língua da voz (ver `tradutor`).
-                        if !resumo.is_empty() {
-                            let texto = resumo.join(" ");
-                            let said = self.plan_conversation(&mut s, &texto);
-                            self.speaker.say(said);
-                            self.log.info("engenheiro", "resumo do fim da sessão");
-                            s.last_radio = texto;
+                        Some(Fazer::Resumo) => {
+                            let resumo = s.pipe.session_summary(false);
+                            // Escrito na língua da voz (ver `tradutor`).
+                            if !resumo.is_empty() {
+                                let texto = resumo.join(" ");
+                                let said = self.plan_conversation(&mut s, &texto);
+                                self.speaker.say(said);
+                                self.log.info("engenheiro", "resumo do fim da sessão");
+                                s.last_radio = texto;
+                            }
                         }
-                        drop(s);
-                        self.flush_laps(false);
-                        continue;
+                        Some(Fazer::Fechar) => {
+                            drop(s);
+                            self.close_session();
+                        }
                     }
                 }
             }
@@ -736,39 +819,7 @@ impl Agent {
             self.log.info("engenheiro", "plano de corrida");
             s.last_radio = texto;
         }
-        // Voltas fechadas: seguem para outra thread (comprimir e guardar nunca
-        // atrasa a telemetria nem a voz). Fila cheia: perde-se essa volta.
-        let fechadas = s.pipe.take_closed_laps();
-        let resumos = s.pipe.take_licence_summaries();
-        // Os clips só leem um resumo de cada volta (a volta segue inteira para a fila).
-        if !fechadas.is_empty()
-            && let Some(c) = self
-                .clips
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .as_ref()
-        {
-            for v in &fechadas {
-                c.volta(crate::clips::resumo(v), v.lap.number);
-            }
-        }
-        let equipas = s.pipe.take_team_summaries();
-        let curvas = s.pipe.take_late_corners();
-        if !(fechadas.is_empty() && curvas.is_empty() && resumos.is_empty() && equipas.is_empty())
-            && let Some(tx) = self
-                .voltas
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .as_ref()
-        {
-            for e in entregas(fechadas, curvas, resumos, equipas) {
-                if !crate::voltas::entregar(tx, e) {
-                    self.log
-                        .warn("voltas", "a fila de voltas parou: as voltas não se guardam");
-                    break;
-                }
-            }
-        }
+        self.entregar_voltas(s, false);
         let talk = s.pipe.take_talk_events();
         self.sync_listener(s, &talk, now_ms);
         for ev in talk {
@@ -1469,31 +1520,32 @@ fn load_library(dir: Option<PathBuf>, lang: &str, log: &Log) -> (Option<Library>
     }
 }
 
-/// Voltas primeiro, depois as medidas que chegaram tarde, os resumos finais da licença e os da
-/// equipa virtual (a ordem em que a fila as guarda).
-fn entregas(
-    fechadas: Vec<drivingai_pipeline::ClosedLap>,
-    curvas: Vec<(u32, drivingai_pipeline::MedidasTardias)>,
-    resumos: Vec<(u32, drivingai_pipeline::ResumoLicenca)>,
-    equipas: Vec<(u32, Vec<drivingai_engineer::TeamSummary>)>,
-) -> impl Iterator<Item = crate::voltas::Entrega> {
-    use crate::voltas::Entrega;
-    fechadas
-        .into_iter()
-        .map(|v| Entrega::Volta(Box::new(v)))
-        .chain(
-            curvas
-                .into_iter()
-                .map(|(geracao, voltas)| Entrega::Curvas { geracao, voltas }),
-        )
-        .chain(
-            resumos
-                .into_iter()
-                .map(|(geracao, resumo)| Entrega::Resumo { geracao, resumo }),
-        )
-        .chain(
-            equipas
-                .into_iter()
-                .map(|(geracao, linhas)| Entrega::Equipa { geracao, linhas }),
-        )
+/// Abre a porta do jogo no próprio PC; ocupada, insiste até `prazo`.
+fn abrir_porta(porta: u16, prazo: Duration) -> std::io::Result<UdpSocket> {
+    let inicio = Instant::now();
+    loop {
+        match UdpSocket::bind(("127.0.0.1", porta)) {
+            Err(_) if inicio.elapsed() < prazo => thread::sleep(Duration::from_millis(100)),
+            r => return r,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn abrir_a_app_logo_depois_de_a_fechar_espera_pela_porta_do_jogo() {
+        // A app anterior ainda está no último envio, com a porta aberta.
+        let anterior = UdpSocket::bind(("127.0.0.1", 0)).unwrap();
+        let porta = anterior.local_addr().unwrap().port();
+        assert!(abrir_porta(porta, Duration::ZERO).is_err(), "ocupada");
+        let fecha = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(300));
+            drop(anterior);
+        });
+        assert!(abrir_porta(porta, Duration::from_secs(30)).is_ok());
+        fecha.join().unwrap();
+    }
 }

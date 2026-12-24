@@ -108,8 +108,18 @@ pub struct Pipeline {
     /// Voltas fechadas por ler (para guardar e enviar para a cloud).
     closed_laps: std::collections::VecDeque<ClosedLap>,
     /// Última volta fechada, ainda à espera: um flashback para trás da meta apaga-a. Sai
-    /// quando a volta seguinte passa de [`EMIT_AFTER_M`] ou a sessão muda.
+    /// quando a volta seguinte passa de [`EMIT_AFTER_M`], ao fim de [`EMIT_AFTER_MS`] com o
+    /// jogo a enviar, ou quando a sessão muda.
     held_lap: Option<ClosedLap>,
+    /// Quando (ms) essa volta fechou.
+    held_since_ms: u64,
+    /// F1 25: a última volta que já saiu (número, tempo em ms). Se um flashback voltar para
+    /// dentro dela, a app tem de a desfazer.
+    emitida: Option<(u8, u32)>,
+    /// Voltas que já tinham saído e que um flashback apagou, por ler: (geração, número).
+    desfeitas: Vec<(u32, u8)>,
+    /// O jogo disse que esta sessão acabou.
+    acabou: bool,
     /// As voltas da sessão quando se deu o último resumo (para não o repetir).
     summary_key: Option<(usize, Option<(u8, u32)>)>,
     /// Resumo pronto quando o jogo diz que a sessão acabou (antes de as voltas se perderem).
@@ -150,6 +160,9 @@ pub struct Pipeline {
     /// Voltas fechadas sem referência com que as medir (número, condição): medem-se quando
     /// houver uma, ou no fim da sessão. As voltas em si estão no tracker.
     sem_medidas: Vec<(u8, Condition)>,
+    /// Medidas tardias feitas contra a última volta que saiu: até fechar a seguinte, um
+    /// flashback ainda a pode apagar e ficam aqui (volta, condição, curvas). A cloud não deixa mudar medidas já enviadas.
+    por_confirmar: Vec<(u8, Condition, Vec<drivingai_engineer::CornerMetric>)>,
     /// Medidas por curva de voltas que já saíram, por ler: (geração, medidas de cada volta).
     curvas_tarde: Vec<(u32, MedidasTardias)>,
     /// Contagens para a licença do piloto nesta sessão.
@@ -217,6 +230,22 @@ const CAR_STATE_WAIT_MS: u64 = 1_000;
 /// Distância (m) na volta seguinte a partir da qual a volta fechada já não volta atrás
 /// (os flashbacks do jogo só recuam alguns segundos).
 const EMIT_AFTER_M: f32 = 800.0;
+
+/// O mesmo em tempo, com o jogo a enviar: quem pára logo a seguir à meta, ou vai para a
+/// garagem, nunca chega aos [`EMIT_AFTER_M`] e a volta ficava à espera sem fim. Um pouco mais
+/// do que os 800 m demoram em andamento.
+const EMIT_AFTER_MS: u64 = 20_000;
+
+/// Em que ponto está a sessão, para a app saber quanto esperar com o jogo parado antes de a
+/// dar por acabada.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionPhase {
+    /// O jogo disse que acabou, ou o piloto terminou a corrida.
+    Over,
+    /// Corrida por terminar (pausa ou abandono: o jogo não distingue).
+    RaceUnfinished,
+    Open,
+}
 
 /// O jogo de onde vêm os pacotes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -476,9 +505,14 @@ impl Pipeline {
             garagem: (None, 0, 0),
             closed_laps: std::collections::VecDeque::new(),
             held_lap: None,
+            held_since_ms: 0,
+            emitida: None,
+            desfeitas: Vec::new(),
+            acabou: false,
             session_corners: Vec::new(),
             curvas_decididas: false,
             sem_medidas: Vec::new(),
+            por_confirmar: Vec::new(),
             curvas_tarde: Vec::new(),
             licenca: ContagemLicenca::new(),
             licenca_fim: Vec::new(),
@@ -1018,6 +1052,7 @@ impl Pipeline {
         {
             self.flush_closed_laps();
             self.end_summary = self.session_summary(true);
+            self.acabou = true;
             // Depois do resumo: a voz não muda com as medidas que só se fazem agora.
             self.finish_corner_metrics();
         }
@@ -1027,6 +1062,7 @@ impl Pipeline {
         }
         self.licenca.on_packet(packet);
         if let Some(fb) = self.tracker.take_flashback() {
+            self.undo_emitted(&fb);
             self.undo_until(fb.lap, fb.distance_m);
         }
         if let Some(lap) = closed {
@@ -1040,6 +1076,8 @@ impl Pipeline {
             {
                 self.emit_closed(h);
             }
+            // Com mais uma volta inteira feita, um flashback já não chega à anterior.
+            self.confirm_waiting();
             // Medidas por curva face à referência em vigor (antes de a volta poder passar a
             // ser a referência nova).
             let sem_referencia = self.coach.reference().is_none();
@@ -1051,6 +1089,7 @@ impl Pipeline {
                 None => Vec::new(),
             };
             self.curvas_decididas = true;
+            self.held_since_ms = now_ms;
             self.held_lap = Some(ClosedLap {
                 game: self.source.game,
                 track_key: self.track_key(),
@@ -1097,11 +1136,16 @@ impl Pipeline {
             self.check_duel(&lap, now_ms);
             self.check_target_beaten(&lap, now_ms);
         }
+        // Só com o pacote das voltas: é ele que diz se houve um flashback (já tratado acima).
         if matches!(packet, Packet::LapData(_))
             && let Some(h) = &self.held_lap
-            && let Some(last) = self.tracker.current_samples().last()
-            && last.distance_m > EMIT_AFTER_M
-            && self.tracker.current_lap() == Some(h.lap.number.wrapping_add(1))
+            && (now_ms.saturating_sub(self.held_since_ms) >= EMIT_AFTER_MS
+                || (self
+                    .tracker
+                    .current_samples()
+                    .last()
+                    .is_some_and(|s| s.distance_m > EMIT_AFTER_M)
+                    && self.tracker.current_lap() == Some(h.lap.number.wrapping_add(1))))
         {
             let h = self.held_lap.take().expect("existe");
             self.emit_closed(h);
@@ -1581,11 +1625,11 @@ impl Pipeline {
     /// referência, curvas, mapa, rádio e transcrição.
     fn emit_closed(&mut self, mut c: ClosedLap) {
         c.licenca = self.licenca.resumo();
+        self.emitida = (c.game == Game::F1_25).then_some((c.lap.number, c.lap.time_ms));
         if self.closed_laps.len() >= MAX_CLOSED_LAPS {
             self.closed_laps.pop_front();
         }
         self.closed_laps.push_back(c);
-        // Uma volta que sai já não volta atrás: se há uma referência, é definitiva.
         self.measure_waiting(None, false);
     }
 
@@ -1603,11 +1647,16 @@ impl Pipeline {
     }
 
     /// Mede as voltas que saíram sem medidas: contra a referência da condição delas, se já
-    /// existe. No fim da sessão (`fim`), as que sobram medem-se sem diferença, com as curvas
-    /// da sessão; sem nenhuma volta que conte, a mais rápida completa (mesmo anulada) serve só
-    /// para saber onde são as curvas: nunca passa a melhor volta nem a referência do treinador.
+    /// existe. Se essa é a última volta que saiu, só seguem quando um flashback já não a puder
+    /// apagar (ver [`Self::confirm_waiting`]). No fim da sessão (`fim`), as que sobram medem-se
+    /// sem diferença, com as curvas da sessão; sem nenhuma volta que conte, a mais rápida
+    /// completa (mesmo anulada) serve só para saber onde são as curvas: nunca passa a melhor
+    /// volta nem a referência do treinador.
     /// `anteriores`: as voltas da sessão que acabou, se o tracker já as esqueceu.
     fn measure_waiting(&mut self, anteriores: Option<&drivingai_core::SessionLaps>, fim: bool) {
+        if fim {
+            self.confirm_waiting();
+        }
         if self.sem_medidas.is_empty() {
             return;
         }
@@ -1623,6 +1672,9 @@ impl Pipeline {
                 .unwrap_or_default();
         }
         let mut medidas = MedidasTardias::new();
+        // A última volta que saiu ainda pode desaparecer com um flashback (só no F1 25).
+        let incerta = self.emitida.map(|(n, _)| n).filter(|_| !fim);
+        let por_confirmar = &mut self.por_confirmar;
         let (coach, fixas) = (&self.coach, &mut self.session_corners);
         let oficiais = !coach.official().is_empty();
         self.sem_medidas.retain(|&(n, condition)| {
@@ -1631,16 +1683,34 @@ impl Pipeline {
             };
             let curvas = match coach.reference_for(condition) {
                 Some((r, k)) => {
-                    drivingai_engineer::lap_metrics(lap, r, &numeradas(oficiais, fixas, k))
+                    let curvas =
+                        drivingai_engineer::lap_metrics(lap, r, &numeradas(oficiais, fixas, k));
+                    if incerta == Some(r.number) {
+                        por_confirmar.push((n, condition, curvas));
+                        return false;
+                    }
+                    curvas
                 }
                 None if fim => drivingai_engineer::lap_measures(lap, fixas),
                 None => return true,
             };
-            if !curvas.is_empty() {
-                medidas.push((n, curvas));
-            }
+            medidas.push((n, curvas));
             false
         });
+        self.push_late(medidas);
+    }
+
+    /// Medidas tardias feitas contra uma referência que já não pode desaparecer: seguem.
+    fn confirm_waiting(&mut self) {
+        let medidas = std::mem::take(&mut self.por_confirmar)
+            .into_iter()
+            .map(|(n, _, curvas)| (n, curvas))
+            .collect();
+        self.push_late(medidas);
+    }
+
+    fn push_late(&mut self, mut medidas: MedidasTardias) {
+        medidas.retain(|(_, curvas)| !curvas.is_empty());
         if medidas.is_empty() {
             return;
         }
@@ -1650,8 +1720,9 @@ impl Pipeline {
         self.curvas_tarde.push((self.generation, medidas));
     }
 
-    /// A sessão acabou, ou a app vai fechar: mede as voltas que ficaram sem medidas. Não se usa
-    /// numa pausa (ainda pode vir uma volta que conte).
+    /// A sessão acabou (ou o jogo está parado há tanto tempo que conta como acabada), ou a app
+    /// vai fechar: mede as voltas que ficaram sem medidas. Não se usa numa pausa (ainda pode vir
+    /// uma volta que conte). Se a sessão continuar, a numeração das curvas não muda.
     pub fn finish_corner_metrics(&mut self) {
         self.measure_waiting(None, true);
     }
@@ -2051,6 +2122,29 @@ impl Pipeline {
         std::mem::take(&mut self.curvas_tarde)
     }
 
+    /// Voltas que já tinham saído em [`Self::take_closed_laps`] e que um flashback apagou
+    /// (geração, número): a app tira-as da fila e da cloud. Ler antes das voltas fechadas (a
+    /// mesma volta pode fechar outra vez).
+    pub fn take_undone_laps(&mut self) -> Vec<(u32, u8)> {
+        std::mem::take(&mut self.desfeitas)
+    }
+
+    /// A sessão em curso (a mesma de [`ClosedLap::generation`]).
+    pub fn generation(&self) -> u32 {
+        self.generation
+    }
+
+    /// Em que ponto está a sessão em curso.
+    pub fn session_phase(&self) -> SessionPhase {
+        if self.acabou || (self.is_race() && self.licenca.resumo().terminou) {
+            SessionPhase::Over
+        } else if self.is_race() {
+            SessionPhase::RaceUnfinished
+        } else {
+            SessionPhase::Open
+        }
+    }
+
     fn new_session(&mut self) {
         // A última volta da sessão anterior já não volta atrás.
         self.flush_closed_laps();
@@ -2059,6 +2153,9 @@ impl Pipeline {
             self.measure_waiting(Some(&anteriores), true);
         }
         self.sem_medidas.clear();
+        self.por_confirmar.clear();
+        self.emitida = None;
+        self.acabou = false;
         // O desgaste aprendido fica; a volta seguinte não se compara com a da outra sessão.
         self.desgaste.break_stint();
         self.inicio_volta = None;
@@ -2123,6 +2220,38 @@ impl Pipeline {
         self.talk_events.clear();
         self.hub.publish_map(&TrackMap::default());
         self.map_version = self.map_version.wrapping_add(1);
+    }
+
+    /// Flashback para dentro da última volta que já tinha saído (o jogo esteve parado no
+    /// ecrã do flashback mais do que a app espera, ou o carro já ia longe): fica por desfazer.
+    /// Só com um recuo a sério (segunda metade da volta, com o relógio a condizer): recomeçar
+    /// uma volta ou a sessão nunca apaga nada do que já foi guardado.
+    fn undo_emitted(&mut self, fb: &drivingai_session::Flashback) {
+        let Some((n, time_ms)) = self.emitida else {
+            return;
+        };
+        let meia = self.tracker.track_length_m().unwrap_or(f32::INFINITY) / 2.0;
+        if fb.lap != n || fb.distance_m < meia || fb.lap_time_ms < time_ms / 2 {
+            return;
+        }
+        self.emitida = None;
+        let (g, antes) = (self.generation, self.closed_laps.len());
+        self.closed_laps
+            .retain(|c| c.generation != g || c.lap.number != n);
+        // Ainda por ler: chega tirá-la daqui.
+        if self.closed_laps.len() == antes {
+            self.desfeitas.push((g, n));
+        }
+        // As medidas tardias dela não são da volta que a substitui; as de outras voltas feitas
+        // contra ela fazem-se outra vez, quando houver outra referência.
+        for (geracao, voltas) in &mut self.curvas_tarde {
+            if *geracao == g {
+                voltas.retain(|(v, _)| *v != n);
+            }
+        }
+        self.curvas_tarde.retain(|(_, voltas)| !voltas.is_empty());
+        self.sem_medidas
+            .extend(self.por_confirmar.drain(..).map(|(v, c, _)| (v, c)));
     }
 
     /// Flashback para (`lap`, `distance_m`): tudo o que aconteceu depois deixa de existir.

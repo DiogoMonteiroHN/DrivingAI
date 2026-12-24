@@ -15,6 +15,7 @@ mod conta;
 mod desafio_semanal;
 mod desafios;
 mod duelo;
+mod paragem;
 mod preferencias;
 mod sobre;
 mod volante;
@@ -543,7 +544,13 @@ fn main() {
                         let agent = app.state::<Arc<Agent>>();
                         let _ = open_live(app, &agent);
                     }
-                    "sair" => app.exit(0),
+                    "sair" => {
+                        // Ao sair há um último envio (até 2,5 s): a janela fecha já.
+                        if let Some(w) = app.get_webview_window("principal") {
+                            let _ = w.hide();
+                        }
+                        app.exit(0);
+                    }
                     _ => {}
                 });
             if let Some(icon) = app.default_window_icon() {
@@ -576,6 +583,7 @@ fn main() {
                     agent_exit.flush_laps(true);
                     agent_exit.save_prefs_now();
                     voltas::esperar_fila(Duration::from_millis(800));
+                    voltas::ultimo_envio();
                     log_exit.info("app", "saída");
                     let _ = log_exit.flush_to_disk(&data_dir());
                     // Sai já: o que o Windows ainda mandasse à janela depois deste evento
