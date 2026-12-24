@@ -19,10 +19,15 @@ pub use packets::{
     car_setups::{CarSetup, PacketCarSetups},
     car_status::{CarStatus, PacketCarStatus},
     car_telemetry::{CarTelemetry, PacketCarTelemetry},
+    car_telemetry_2::{CarTelemetry2, PacketCarTelemetry2},
     event::{Event, PacketEvent, buttons},
+    final_classification::{FinalClassification, PacketFinalClassification},
     lap_data::{LapData, PacketLapData},
+    lap_positions::{POSITIONS_LAPS, PacketLapPositions},
     motion::{CarMotion, PacketMotion},
+    participants::{AiDriver, PacketParticipants, Participant},
     session::{AeroZone, Formula, MarshalZone, PacketSession, SessionKind, WeatherForecast},
+    session_history::{HISTORY_LAPS, HISTORY_STINTS, LapHistory, PacketSessionHistory, TyreStint},
 };
 
 /// Porta UDP por defeito onde o jogo envia a telemetria.
@@ -133,11 +138,18 @@ impl PacketId {
             PacketId::Session => Some(926),
             PacketId::LapData => Some(1399),
             PacketId::Event => Some(45),
+            PacketId::Participants => Some(1470),
             PacketId::CarTelemetry => Some(1448),
             PacketId::CarSetups => Some(1233),
             PacketId::CarStatus => Some(1445),
+            PacketId::FinalClassification => Some(1134),
             PacketId::CarDamage => Some(1133),
-            _ => None,
+            PacketId::SessionHistory => Some(1460),
+            PacketId::LapPositions => Some(1231),
+            PacketId::CarTelemetry2 => Some(269),
+            PacketId::LobbyInfo | PacketId::TyreSets | PacketId::MotionEx | PacketId::TimeTrial => {
+                None
+            }
         }
     }
 }
@@ -191,10 +203,15 @@ pub enum Packet {
     Session(Box<PacketSession>),
     LapData(Box<PacketLapData>),
     Event(PacketEvent),
+    Participants(Box<PacketParticipants>),
     CarTelemetry(Box<PacketCarTelemetry>),
     CarSetups(Box<PacketCarSetups>),
     CarStatus(Box<PacketCarStatus>),
+    FinalClassification(Box<PacketFinalClassification>),
     CarDamage(Box<PacketCarDamage>),
+    SessionHistory(Box<PacketSessionHistory>),
+    LapPositions(Box<PacketLapPositions>),
+    CarTelemetry2(Box<PacketCarTelemetry2>),
     /// Condições da pista de outro jogo (nunca vem do F1 25: ver [`Ambiente`]).
     Ambiente(Ambiente),
     Other {
@@ -232,6 +249,9 @@ pub fn parse(buf: &[u8]) -> Result<Packet, ParseError> {
         PacketId::Session => Packet::Session(Box::new(packets::session::read(header, &mut r)?)),
         PacketId::LapData => Packet::LapData(Box::new(packets::lap_data::read(header, &mut r)?)),
         PacketId::Event => Packet::Event(packets::event::read(header, &mut r)?),
+        PacketId::Participants => {
+            Packet::Participants(Box::new(packets::participants::read(header, &mut r)?))
+        }
         PacketId::CarTelemetry => {
             Packet::CarTelemetry(Box::new(packets::car_telemetry::read(header, &mut r)?))
         }
@@ -243,6 +263,18 @@ pub fn parse(buf: &[u8]) -> Result<Packet, ParseError> {
         }
         PacketId::CarDamage => {
             Packet::CarDamage(Box::new(packets::car_damage::read(header, &mut r)?))
+        }
+        PacketId::FinalClassification => Packet::FinalClassification(Box::new(
+            packets::final_classification::read(header, &mut r)?,
+        )),
+        PacketId::SessionHistory => {
+            Packet::SessionHistory(Box::new(packets::session_history::read(header, &mut r)?))
+        }
+        PacketId::LapPositions => {
+            Packet::LapPositions(Box::new(packets::lap_positions::read(header, &mut r)?))
+        }
+        PacketId::CarTelemetry2 => {
+            Packet::CarTelemetry2(Box::new(packets::car_telemetry_2::read(header, &mut r)?))
         }
         other => Packet::Other { header, id: other },
     })
@@ -349,9 +381,9 @@ mod tests {
     #[test]
     fn other_packets_are_passed_through() {
         let mut w = Writer::default();
-        w.header(PacketId::SessionHistory as u8, 0);
+        w.header(PacketId::TyreSets as u8, 0);
         match parse(w.bytes()).unwrap() {
-            Packet::Other { id, .. } => assert_eq!(id, PacketId::SessionHistory),
+            Packet::Other { id, .. } => assert_eq!(id, PacketId::TyreSets),
             p => panic!("esperado Other, veio {p:?}"),
         }
     }
