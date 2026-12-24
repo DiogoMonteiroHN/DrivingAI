@@ -102,6 +102,19 @@ export function sessoesDoPerfil<S extends { carro: string }>(jogo: string | null
   return jogo === "f1-25" ? sessoes.filter((s) => s.carro === sessoes[0].carro) : sessoes;
 }
 
+/** Tempos para a consistência: os da sessão mais recente com 3 ou mais voltas que contam, no
+ *  jogo do perfil e, no F1 25, com o carro dele (`carro` null: ainda não há perfil, serve
+ *  qualquer um). Senão, a página dizia o carro do perfil com a consistência de outro. */
+export function temposConsistencia(
+  jogo: string | null, carro: string | null,
+  sessoes: { jogo: string; carro: string; laps: { valida: boolean; tempo_ms: number | null }[] }[],
+): number[] {
+  return sessoes
+    .filter((s) => s.jogo === jogo && (jogo !== "f1-25" || carro === null || s.carro === carro))
+    .map((s) => s.laps.filter((l) => l.valida && l.tempo_ms && l.tempo_ms > 0).map((l) => l.tempo_ms as number))
+    .find((t) => consistencia(t).desvioMs !== null) ?? [];
+}
+
 /** Junta as medidas de várias voltas (todas as curvas) num perfil. Com menos de 5 medidas,
  *  um traço fica sem valor (não se tira conclusões de 1 ou 2 curvas). */
 export function perfilEstilo(medidas: MedidaEstilo[], temposVoltasMs: number[]): Estilo {

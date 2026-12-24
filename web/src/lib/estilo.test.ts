@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { Amostra } from "./volta-ficheiro.ts";
-import { alvos, consistencia, idealDeVoltas, lerParecidos, medirEstilo, perfilEstilo, pneusEstilo, quarto, sessoesDoPerfil, voltaAlvo } from "./estilo.ts";
+import { alvos, consistencia, idealDeVoltas, lerParecidos, medirEstilo, perfilEstilo, pneusEstilo, quarto, sessoesDoPerfil, temposConsistencia, voltaAlvo } from "./estilo.ts";
 
 /** 1000 m, uma curva com ápice em 450 m. `meio` = metros à velocidade mínima; `ataque` =
  *  metros até ao travão a fundo; `virar` = metros a travar com o volante virado. */
@@ -205,6 +205,25 @@ test("o perfil do F1 25 não junta a F2 com o F1", () => {
   assert.deepEqual(sessoesDoPerfil("f1-25", s).map((x) => x.n), [1, 3], "só o carro da mais recente");
   assert.deepEqual(sessoesDoPerfil("iracing", s).map((x) => x.n), [1, 2, 3], "os outros jogos como antes");
   assert.deepEqual(sessoesDoPerfil("f1-25", []), []);
+});
+
+test("a consistência é do mesmo jogo e carro do perfil", () => {
+  const sessao = (jogo: string, carro: string, ...tempos: number[]) =>
+    ({ jogo, carro, laps: tempos.map((tempo_ms) => ({ valida: true, tempo_ms })) });
+  const f2 = sessao("f1-25", "f2", 100000, 100100, 100200);
+  const f1 = sessao("f1-25", "f1", 90000, 90500, 91000);
+  const poucas = sessao("f1-25", "f1", 89000);
+  const gt3 = sessao("iracing", "gt3", 80000, 80010, 80020);
+  // O perfil é do F1: a F2 e o outro jogo, mais recentes, não contam.
+  assert.deepEqual(temposConsistencia("f1-25", "f1", [poucas, gt3, f2, f1]), [90000, 90500, 91000]);
+  assert.deepEqual(temposConsistencia("f1-25", "f2", [f1, f2]), [100000, 100100, 100200]);
+  assert.deepEqual(temposConsistencia("f1-25", "f1", [poucas, f2]), [], "antes ficar sem valor do que usar outro carro");
+  assert.deepEqual(temposConsistencia("f1-25", null, [f2, f1]), [100000, 100100, 100200], "sem perfil");
+  assert.deepEqual(temposConsistencia("iracing", "outro", [f1, gt3]), [80000, 80010, 80020], "os outros jogos juntam os carros");
+  assert.deepEqual(temposConsistencia(null, null, []), []);
+  // Uma volta que não conta não faz a terceira.
+  const anulada = { ...f1, laps: f1.laps.map((l, i) => ({ ...l, valida: i > 0 })) };
+  assert.deepEqual(temposConsistencia("f1-25", "f1", [anulada, f1]), [90000, 90500, 91000]);
 });
 
 test("os pneus da F2 têm nome nas 4 línguas (senão o consumo medido não aparecia)", () => {

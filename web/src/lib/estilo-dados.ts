@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { trocosDasMedidas, trocosDetetados } from "./duelo";
 import { lerFicheiro } from "./duelo-dados";
 import {
-  alvos, consistencia, lerParecidos, medirEstilo, perfilEstilo, pneusEstilo, sessoesDoPerfil, type Alvo, type ConsumoVolta, type Estilo,
+  alvos, lerParecidos, medirEstilo, perfilEstilo, pneusEstilo, sessoesDoPerfil, temposConsistencia, type Alvo, type ConsumoVolta, type Estilo,
   type LinhaParecidos, type LinhaPneus,
   type MedidaEstilo, type SessaoAlvo,
 } from "./estilo";
@@ -83,10 +83,7 @@ export async function carregarEstilo(supabase: SupabaseClient, userId: string): 
       if (m) medidas.push(m);
     }
   }));
-  // Consistência: a sessão mais recente com 3 ou mais voltas que contam.
-  const comVoltas = sessoes
-    .map((s) => s.laps.filter((l) => l.valida && l.tempo_ms && l.tempo_ms > 0).map((l) => l.tempo_ms as number))
-    .find((t) => consistencia(t).desvioMs !== null) ?? [];
+  const carro = comVolta[0]?.carro ?? null;
   if (escolhidas.length > 0 && voltasLidas === 0) console.error("estilo: não foi possível ler nenhuma volta");
   const pneus = comConsumo
     ? pneusEstilo(sessoes.map((s) => ({
@@ -98,8 +95,8 @@ export async function carregarEstilo(supabase: SupabaseClient, userId: string): 
     })))
     : null;
   return {
-    estilo: perfilEstilo(medidas, comVoltas), voltasEscolhidas: escolhidas.length, voltasLidas, jogo,
-    carro: comVolta[0]?.carro ?? null,
+    estilo: perfilEstilo(medidas, temposConsistencia(jogo, carro, sessoes)), voltasEscolhidas: escolhidas.length, voltasLidas, jogo,
+    carro,
     alvos: alvos(sessoes, nivel), nivel, pneus, parecidos,
   };
 }
