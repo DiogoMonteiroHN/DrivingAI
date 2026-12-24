@@ -21,6 +21,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 ## Conta A (produto: agente, cloud, site)
 
 - **Modo avançado do engenheiro na página da sessão** (gráficos por distância, comparação de voltas, curva a curva) — ramo `passo/modo-avancado-site`.
+- **Extras da volta e concorrentes (0.2.3): o contrato** entre a app, o servidor e o site ([`formatos/EXTRAS-DA-VOLTA.md`](formatos/EXTRAS-DA-VOLTA.md)) — ramo `passo/extras-contrato`.
 
 ## Conta B (línguas, vozes, marketing)
 
