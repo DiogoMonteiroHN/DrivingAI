@@ -5,6 +5,7 @@ import { hasLocale } from "@/i18n/config";
 import { exigirSuperAdmin } from "@/lib/admin";
 import { type Campeonato, estadoCampeonato, MINIMO_REGIONAL, type Regiao, type Ronda } from "@/lib/campeonatos";
 import { NIVEIS } from "@/lib/licenca";
+import { carrosF1, rotuloCarro } from "@/lib/carros";
 import { pistasF1, rotuloPista } from "@/lib/pistas";
 import { tempoVolta } from "@/lib/tempos";
 import { rotuloMotivos } from "@/lib/voltas-suspeitas";
@@ -25,7 +26,7 @@ const ESTADOS: Record<string, string> = {
 const ERROS: Record<string, string> = {
   nome: "Nome com 3 a 80 caracteres.",
   jogo: "Jogo inválido.",
-  carro: "Carro com 1 a 60 caracteres, como a app o envia (no F1 25: f1).",
+  carro: "Escolhe o carro.",
   paises: "Países: códigos de 2 letras separados por vírgulas (ex.: PT, ES).",
   regiao: "Num campeonato regional escreve só um país, o da região escolhida.",
   nivel: "Nível de licença inválido.",
@@ -129,7 +130,7 @@ export default async function CampeonatosAdmin({ params, searchParams }: PagePro
           <Cartao titulo={atual.nome} idTitulo="atual">
             <p>
               {ESTADOS[estadoCampeonato(rondasAtual, agora)]} · {atual.paises.join(", ")}
-              {atual.regiao && <> · região {nomeRegiao(atual.paises[0], atual.regiao)}</>} · carro {atual.carro}
+              {atual.regiao && <> · região {nomeRegiao(atual.paises[0], atual.regiao)}</>} · carro {rotuloCarro(atual.carro, "pt", atual.jogo)}
               {atual.nivel && <> · só {atual.nivel}</>}
               {atual.seguranca_minima !== null && <> · segurança mínima {atual.seguranca_minima}</>}
               {" "}· pontos {atual.pontos.join(", ")} · {atual.pilotos_por_pais} por país
@@ -240,7 +241,9 @@ export default async function CampeonatosAdmin({ params, searchParams }: PagePro
                   </select>
                 </label>
                 <label className="flex flex-col gap-1">Carro
-                  <input name="carro" required defaultValue="f1" maxLength={60} className={campo} />
+                  <select name="carro" required defaultValue="f1" className={campo}>
+                    {carrosF1("pt").map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                  </select>
                 </label>
                 <label className="flex flex-col gap-1">Nível de licença
                   <select name="nivel" defaultValue="" className={campo}>

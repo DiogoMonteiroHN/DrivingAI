@@ -373,7 +373,7 @@
           "plano": "Setup suggestions from your engineer are still in the works. They will be part of the Pro and Team plans.",
           "limite": "Request limit reached for now. Try again later.",
           "configurar": "Setup suggestions aren't available yet. Try again later.",
-          "semRegras": "There are no rules for this game or season yet, so your engineer can't suggest anything.",
+          "semRegras": "There are no rules for this game, car or season yet, so your engineer can't suggest anything.",
           "demorado": "Your engineer is taking a while. Reload the page in a minute; if the suggestion doesn't show up, ask again.",
           "falhou": "Couldn't reach your engineer. Try again."
         }
@@ -1192,7 +1192,7 @@
     },
     "estilo": {
       "titulo": "My style",
-      "texto": "How you drive, measured on your own laps: the best lap with telemetry from each of your most recent sessions in your latest session's game ({n} of at most {max}). Only corners with braking count. It changes as you drive.",
+      "texto": "How you drive, measured on your own laps: the best lap with telemetry from each of your most recent sessions in your latest session's game and, in F1 25, with the same car ({n} of at most {max}). Only corners with braking count. It changes as you drive.",
       "erro": "Couldn't show your style. Please try again.",
       "perfilTitulo": "Style profile",
       "semVoltas": "No laps with telemetry in the cloud yet: link the app to your account and drive.",
@@ -1231,7 +1231,12 @@
         "17": "Mediums",
         "18": "Hards",
         "7": "Inters",
-        "8": "Wets"
+        "8": "Wets",
+        "15": "Wets",
+        "19": "Super softs",
+        "20": "Softs",
+        "21": "Mediums",
+        "22": "Hards"
       },
       "poucasMedidas": "Not enough measurements yet (at least 5 measured corners with braking are needed).",
       "notaPerfil": "Game telemetry only. Provisional limits, still being tuned: aggressive braking up to 0.15 s from start to 80% of peak and progressive from 0.4 s; trail braking from 20 m; V-shaped corner up to 40 m near minimum speed (within 5 km/h) and U-shaped from 80 m; quick throttle up to 0.4 s and smooth from 1 s.",
@@ -1255,7 +1260,7 @@
       "parecidosQuarto3": "You're below the median, but outside the slowest 25%.",
       "parecidosQuarto4": "You're in the slowest 25% of the group.",
       "parecidosPoucos": "Not enough drivers yet (at least 20 are needed).",
-      "notaParecidos": "Only drivers who already show that best lap and their level publicly are included (the same rules as the leaderboards), and only with 20 or more per track, condition and level. Public F1 25 tracks only. Other drivers' times are updated every hour.",
+      "notaParecidos": "Only drivers who already show that best lap and their level publicly are included (the same rules as the leaderboards), and only with 20 or more per track, car, condition and level. Public F1 25 tracks only. Other drivers' times are updated every hour.",
       "falhouLeitura": "Couldn't read your laps' telemetry. Please try again later.",
       "alvoTextoSemNivel": "For each track, car and conditions: your best lap minus part of the gap to your ideal lap (the sum of your best mini-sectors). With no licence yet, we use the first level's share: the target moves up slowly. When you beat the target, it moves up.",
       "alvoMais": "Showing the 30 with the most laps, out of {n}."
@@ -1886,7 +1891,7 @@
     },
     "classificacoes": {
       "titulo": "Leaderboards",
-      "intro": "The best lap of each driver who chose to show it, by game, track and conditions.",
+      "intro": "The best lap of each driver who chose to show it, by game, car, track and conditions.",
       "jogo": "Game",
       "pista": "Track",
       "condicao": "Conditions",
@@ -1894,7 +1899,7 @@
       "escolher": "Choose a track",
       "ver": "Show",
       "escolhaPista": "Choose a track to see the leaderboard.",
-      "semPistas": "No driver shows their laps in this game yet.",
+      "semPistas": "No driver shows their laps in this game with this car yet.",
       "vazio": "No driver shows laps at this track in these conditions.",
       "posicao": "Pos.",
       "piloto": "Driver",

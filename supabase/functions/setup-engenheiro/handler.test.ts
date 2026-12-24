@@ -80,6 +80,16 @@ test("plano, limites e sessão de outro piloto", async () => {
   assert.equal(o.n.ia, 0);
 });
 
+test("F2 e outras categorias do F1 25: 422, nunca as regras da F1", async () => {
+  for (const carro of ["f2", "formula-1", "formula-8", "carro:?", ""]) {
+    const x = deps({ dados: async () => sessao({ carro }) });
+    assert.equal((await handle({ session_id: S, para: "treino" }, x.d)).status, 422, carro);
+    assert.equal(x.n.ia, 0);
+    assert.equal(x.n.gastar, 0);
+  }
+  assert.equal((await handle({ session_id: S, para: "treino" }, deps().d)).status, 201);
+});
+
 test("sem regras para o jogo ou o ano: 422, sem IA", async () => {
   for (const s of [sessao({ jogo: "iracing" }), sessao({ ano_regras: 2030 }), sessao({ tipo_sessao: "final" })]) {
     const x = deps({ dados: async () => s });

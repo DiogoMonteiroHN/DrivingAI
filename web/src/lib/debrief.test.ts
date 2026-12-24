@@ -69,6 +69,13 @@ test("decisões de sessões com outra numeração vão marcadas, nos dois sentid
   assert.doesNotMatch(contextoSessao(sessao, "Spa", [antiga], g), /other turn numbers/);
 });
 
+test("contexto: o engenheiro sabe a categoria do carro (F1 ou F2)", () => {
+  const carro = (c: string, jogo = "f1-25") => /Car: ([^.]*)\./.exec(contextoSessao({ ...sessao, jogo, carro: c }, "Sakhir", [], null))?.[1];
+  assert.equal(carro("f2"), "F2");
+  assert.equal(carro("f1"), "F1 2026");
+  assert.equal(carro("carro:132", "iracing"), "carro:132");
+});
+
 test("ideal: a contagem de microssetores mais comum, como a grelha da página", () => {
   const laps = [
     volta(1, 100_000, true, [100_000]),
@@ -226,6 +233,31 @@ test("volta anulada com curvas e sítio: ganhos, sítio e motivo ditos uma só v
   // A primeira referência tem medidas mas não diferenças: não conta como comparada.
   assert.match(c, /^2 \| 1:35\.306 \| yes \| — \| — \| — \| 0$/m);
   assert.match(c, /the first reference lap has no deltas/);
+});
+
+test("ganhos, números oficiais, sítio da anulação e categoria do carro: tudo no mesmo contexto, uma vez", () => {
+  const curvas = [
+    { curva: 1, travagem_m: 580, vmin_kmh: 74, aceleracao_m: 780, delta_ms: 139 },
+    { curva: 4, travagem_m: 1800, vmin_kmh: 151, aceleracao_m: 2030, delta_ms: -300 },
+  ];
+  const c = contextoSessao({
+    ...sessao, jogo: "f1-25", carro: "f2", condicoes: { inicio: "seco", curvas: "oficiais" },
+    laps: [volta(2, 95_306, true, null, curvas), { ...volta(3, 96_000, false, null, curvas), anulada_m: 2075 }],
+  }, "Sakhir", [
+    { tipo: "treino", texto: "Curva 4 mais tarde", created_at: "2026-12-23T09:00:00Z", condicoes: { curvas: "oficiais" } },
+    { tipo: "treino", texto: "Curva 2 mais tarde", created_at: "2026-12-20T09:00:00Z", condicoes: { inicio: "seco" } },
+  ], null);
+  const uma = (re: RegExp) => assert.equal((c.match(new RegExp(re, "g")) ?? []).length, 1, `${re}\n${c}`);
+  uma(/Car: F2\./);
+  uma(/Turn numbers are the circuit's official numbers\./);
+  uma(/around T4, 2075 m from the start line/);
+  uma(/Decisions from previous debriefs at this track with this car/);
+  uma(/\[treino\] Curva 4 mais tarde/);
+  uma(/\[treino\] \[other turn numbers\] Curva 2 mais tarde/);
+  uma(/\bwhy\b/);
+  assert.match(c, /^T4 \| -300 \| 1800 \| 151 \| 2030$/m);
+  assert.match(c, /^3 \| T1 \+139 ms, min 74 km\/h \| T4 -300 ms, min 151 km\/h$/m);
+  assert.doesNotMatch(c, /the app found on this track|F1 2026/);
 });
 
 test("instruções: a melhor curva responde-se com os dados, com cuidado nas voltas anuladas", () => {

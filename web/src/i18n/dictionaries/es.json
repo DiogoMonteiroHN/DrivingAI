@@ -373,7 +373,7 @@
           "plano": "Las sugerencias de reglaje del ingeniero aún están en preparación. Formarán parte de los planes Pro y Equipo.",
           "limite": "Límite de peticiones alcanzado por ahora. Inténtalo más tarde.",
           "configurar": "Las sugerencias de reglaje aún no están disponibles. Inténtalo más tarde.",
-          "semRegras": "Todavía no hay reglas para este juego o esta temporada, así que el ingeniero no sugiere nada.",
+          "semRegras": "Todavía no hay reglas para este juego, este coche o esta temporada, así que el ingeniero no sugiere nada.",
           "demorado": "El ingeniero está tardando. Recarga la página dentro de un minuto; si la sugerencia no aparece, pídela otra vez.",
           "falhou": "No se ha podido hablar con el ingeniero. Inténtalo de nuevo."
         }
@@ -1192,7 +1192,7 @@
     },
     "estilo": {
       "titulo": "Mi estilo",
-      "texto": "Cómo conduces, medido en tus propias vueltas: la mejor vuelta con telemetría de cada una de tus sesiones más recientes en el juego de la última sesión ({n} de un máximo de {max}). Solo cuentan curvas con frenada. Cambia a medida que conduces.",
+      "texto": "Cómo conduces, medido en tus propias vueltas: la mejor vuelta con telemetría de cada una de tus sesiones más recientes en el juego de la última sesión y, en F1 25, con el mismo coche ({n} de un máximo de {max}). Solo cuentan curvas con frenada. Cambia a medida que conduces.",
       "erro": "No se ha podido mostrar tu estilo. Inténtalo de nuevo.",
       "perfilTitulo": "Perfil de estilo",
       "semVoltas": "Todavía no hay vueltas con telemetría en la nube: vincula la app a tu cuenta y conduce.",
@@ -1231,7 +1231,12 @@
         "17": "Medios",
         "18": "Duros",
         "7": "Intermedios",
-        "8": "Lluvia"
+        "8": "Lluvia",
+        "15": "Lluvia",
+        "19": "Superblandos",
+        "20": "Blandos",
+        "21": "Medios",
+        "22": "Duros"
       },
       "poucasMedidas": "Todavía hay pocas medidas (hacen falta al menos 5 curvas con frenada medidas).",
       "notaPerfil": "Solo con la telemetría del juego. Límites provisionales, aún por ajustar: frenada agresiva hasta 0,15 s del inicio al 80 % del pico y progresiva desde 0,4 s; frenar girando desde 20 m; curva en V hasta 40 m cerca de la velocidad mínima (a menos de 5 km/h) y en U desde 80 m; acelerador rápido hasta 0,4 s y suave desde 1 s.",
@@ -1255,7 +1260,7 @@
       "parecidosQuarto3": "Estás por debajo de la mediana, pero fuera del 25 % más lento.",
       "parecidosQuarto4": "Estás en el 25 % más lento del grupo.",
       "parecidosPoucos": "Aún no hay suficientes pilotos (hacen falta al menos 20).",
-      "notaParecidos": "Solo entran pilotos que ya muestran en público esa mejor vuelta y su nivel (las mismas reglas que las clasificaciones), y solo con 20 o más por circuito, condición y nivel. Solo circuitos públicos de F1 25. Los tiempos de los demás pilotos se actualizan cada hora.",
+      "notaParecidos": "Solo entran pilotos que ya muestran en público esa mejor vuelta y su nivel (las mismas reglas que las clasificaciones), y solo con 20 o más por circuito, coche, condición y nivel. Solo circuitos públicos de F1 25. Los tiempos de los demás pilotos se actualizan cada hora.",
       "falhouLeitura": "No se ha podido leer la telemetría de tus vueltas. Inténtalo de nuevo más tarde.",
       "alvoTextoSemNivel": "En cada circuito, coche y condiciones: tu mejor vuelta menos una parte de lo que falta para tu vuelta ideal (la suma de tus mejores microsectores). Sin licencia todavía, usamos la parte del primer nivel: el objetivo sube despacio. Cuando lo superas, el objetivo sube.",
       "alvoMais": "Mostramos las 30 con más vueltas, de {n}."
@@ -1886,7 +1891,7 @@
     },
     "classificacoes": {
       "titulo": "Clasificaciones",
-      "intro": "La mejor vuelta de cada piloto que ha elegido mostrarla, por juego, circuito y condición.",
+      "intro": "La mejor vuelta de cada piloto que ha elegido mostrarla, por juego, coche, circuito y condición.",
       "jogo": "Juego",
       "pista": "Circuito",
       "condicao": "Condición",
@@ -1894,7 +1899,7 @@
       "escolher": "Elige un circuito",
       "ver": "Ver",
       "escolhaPista": "Elige un circuito para ver la clasificación.",
-      "semPistas": "Todavía ningún piloto muestra sus vueltas en este juego.",
+      "semPistas": "Todavía ningún piloto muestra sus vueltas en este juego con este coche.",
       "vazio": "Ningún piloto muestra vueltas en este circuito con esta condición.",
       "posicao": "Pos.",
       "piloto": "Piloto",

@@ -2,6 +2,7 @@
  *  validação do que ele devolve. Sem rede e sem Supabase (testado com node --test). */
 import { type CodigoLingua, REGISTO_LINGUAS } from "../i18n/linguas.ts";
 import { ondeAnulada, zonasDasCurvas } from "./anulada.ts";
+import { rotuloCarro } from "./carros.ts";
 import { numerosOficiais } from "./mapa.ts";
 import type { Grelha } from "./microsetores.ts";
 
@@ -124,7 +125,7 @@ export function contextoSessao(
   const validas = voltas.filter((v) => v.valida && typeof v.tempo_ms === "number");
   const melhor = validas.reduce<VoltaDebrief | null>((m, v) => (m === null || v.tempo_ms! < m.tempo_ms! ? v : m), null);
   const linhas: string[] = [];
-  linhas.push(`Game: ${s.jogo}. Track: ${nomePista}. Car: ${s.carro}. Session type: ${s.tipo_sessao}. Date: ${s.created_at.slice(0, 10)}.`);
+  linhas.push(`Game: ${s.jogo}. Track: ${nomePista}. Car: ${rotuloCarro(s.carro, "en", s.jogo)}. Session type: ${s.tipo_sessao}. Date: ${s.created_at.slice(0, 10)}.`);
   linhas.push(`Conditions: ${condicoesTexto(s.condicoes)}.`);
   linhas.push(`Laps: ${voltas.length} in total, ${validas.length} valid with an official time (count for best lap).`);
   linhas.push("Lap times are written m:ss.mmm, as the driver sees them on screen; sector times in seconds.");
@@ -215,7 +216,7 @@ export function contextoSessao(
   }
 
   if (anteriores.length > 0) {
-    linhas.push("", "Decisions from previous debriefs at this track (newest first):");
+    linhas.push("", "Decisions from previous debriefs at this track with this car (newest first):");
     // Sessões de antes dos números oficiais contam as curvas de outra maneira: a curva 2 de
     // uma não é a 2 da outra.
     const outra = (d: DecisaoAnterior) => numerosOficiais(s.jogo, d.condicoes) !== oficiais;

@@ -5,6 +5,7 @@ import { hasLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { lerTipo } from "@/lib/biblioteca";
 import { exigirConta } from "@/lib/conta";
+import { rotuloCarro } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { ehSto, erroDoServidor, ficheiroDoSetup, TAMANHO_MAX, textoDoFicheiro, triarFicheiro, triarTexto } from "@/lib/setup-ficheiro";
 
@@ -62,7 +63,7 @@ async function lerUm(
   const t = d.biblioteca;
   const condicoes = d.conta.progresso.condicoes as Record<string, string>;
   const descricao = [
-    r.carro,
+    rotuloCarro(r.carro, lang, r.jogo),
     rotuloPista(r.pista, d.conta.sessoes.pistaId, lang, r.jogo),
     condicoes[r.condicao] ?? r.condicao,
     r.tipo ? (t.tipos as Record<string, string>)[r.tipo] ?? r.tipo : null,

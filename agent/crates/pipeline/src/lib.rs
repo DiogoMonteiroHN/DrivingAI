@@ -22,7 +22,7 @@ use drivingai_engineer::{
 };
 use drivingai_live::{LiveHub, LiveSnapshot, SectorColor, TeamEntry, TrackMap};
 use drivingai_session::F1SessionTracker;
-use drivingai_telemetry_f1::{Event, Packet, SessionKind, buttons, parse};
+use drivingai_telemetry_f1::{Event, Formula, Packet, SessionKind, buttons, parse};
 
 pub mod licenca;
 pub use licenca::{ContagemLicenca, ResumoLicenca};
@@ -196,6 +196,8 @@ pub struct Pipeline {
     /// medidos nos treinos e na qualificação (3.13): fica
     /// enquanto a app está aberta (um fim de semana inteiro), não muda com a sessão.
     desgaste: drivingai_engineer::WearLearner,
+    /// Sessão e categoria já entregues por [`Self::take_category`].
+    categoria_lida: Option<(u32, Formula)>,
     /// O estado do carro no início da volta atual (para o consumo da volta, 3.4).
     inicio_volta: Option<InicioVolta>,
     /// Setores 1 e 2 (ms) da volta em curso, lidos no terceiro setor: (volta, s1, s2).
@@ -297,8 +299,11 @@ pub struct ClosedLap {
     pub game: Game,
     /// Pista para a cloud (`pista:<id do jogo>`), se se sabe.
     pub track_key: Option<String>,
-    /// Carro para a cloud (`f1` no F1 25; `carro:<id do jogo>` nos outros), se se sabe.
+    /// Carro para a cloud, se se sabe: no F1 25 a categoria (`f1`, `f2`…, ver
+    /// [`drivingai_telemetry_f1::Formula::car_key`]); `carro:<id do jogo>` nos outros.
     pub car_key: Option<String>,
+    /// Categoria do carro no F1 25, se o jogo já a disse.
+    pub formula: Option<Formula>,
     /// Muda a cada sessão nova: as voltas com a mesma geração são da mesma sessão.
     pub generation: u32,
     pub lap: drivingai_core::Lap,
@@ -527,6 +532,7 @@ impl Pipeline {
             cortar_conversa: false,
             setup: None,
             desgaste: drivingai_engineer::WearLearner::new(),
+            categoria_lida: None,
             inicio_volta: None,
             setores: None,
             car_status: None,
@@ -691,11 +697,33 @@ impl Pipeline {
         }
     }
 
-    fn car_key(&self) -> Option<String> {
+    /// Carro para a cloud: no F1 25, a categoria do pacote de sessão (`None` enquanto o jogo
+    /// não a disser: nunca "f1" à sorte); nos outros jogos, o da fonte.
+    pub fn car_key(&self) -> Option<String> {
         match self.source.game {
-            Game::F1_25 => Some("f1".to_string()),
+            Game::F1_25 => self.formula().map(Formula::car_key),
             _ => self.source.car.clone(),
         }
+    }
+
+    /// Categoria do carro nesta sessão do F1 25 (`m_formula`), se o jogo já a disse.
+    fn formula(&self) -> Option<Formula> {
+        (self.source.game == Game::F1_25)
+            .then(|| self.tracker.formula().map(Formula))
+            .flatten()
+    }
+
+    /// O carro tem os pneus do F1 atual: os limites de temperatura e os intermédios só servem
+    /// para esses (no F1 25, só depois de se saber a categoria).
+    fn f1_tyres(&self) -> bool {
+        self.source.game != Game::F1_25 || self.formula().is_some_and(Formula::f1_tyres)
+    }
+
+    /// A categoria e a pista de cada sessão do F1 25, uma vez, para o registo da app.
+    pub fn take_category(&mut self) -> Option<(Formula, i8)> {
+        let agora = (self.generation, self.formula()?);
+        let pista = self.track_id?;
+        (self.categoria_lida.replace(agora) != Some(agora)).then_some((agora.1, pista))
     }
 
     /// A sessão em curso (muda a cada sessão nova do jogo) e a pista dela, se já se sabe
@@ -887,10 +915,13 @@ impl Pipeline {
                     ) || self
                         .car_status()
                         .is_some_and(|c| matches!(c.visual_tyre_compound, 7 | 8));
+                    // Os limites são os dos pneus do F1: com outro carro (F2, clássicos) não
+                    // se sabe quais são, e não se diz nada, como com chuva.
+                    let sem_limites = chuva || !self.f1_tyres();
                     if let Some(text) = self.tyres.on_telemetry(
                         t.cars[i].tyres_inner_temperature,
                         nas_boxes,
-                        chuva,
+                        sem_limites,
                         now_ms,
                     ) {
                         let msg = Message::new(
@@ -1094,6 +1125,7 @@ impl Pipeline {
                 game: self.source.game,
                 track_key: self.track_key(),
                 car_key: self.car_key(),
+                formula: self.formula(),
                 generation: self.generation,
                 corners,
                 official_corners: !self.coach.official().is_empty(),
@@ -1343,6 +1375,7 @@ impl Pipeline {
         };
         self.plano_feito = true;
         self.plano_espera_desde = None;
+        info.no_inters = !self.f1_tyres();
         self.fill_tyres_and_fuel(&mut info);
         if let Some(t) = drivingai_engineer::race_plan(&info, self.lingua) {
             self.briefing.push(t);
@@ -1372,7 +1405,7 @@ impl Pipeline {
 
     /// Fim de uma volta do F1 25 em treinos ou qualificação: o desgaste dos pneus e o
     /// combustível gasto nessa volta ensinam o ritmo de desgaste do composto e o consumo
-    /// nesta pista (para o plano de corrida, que diz "nos treinos"). Só voltas sem boxes e
+    /// nesta pista com este carro (para o plano de corrida, que diz "nos treinos"). Só voltas sem boxes e
     /// sem flashbacks; sem estado ou danos do carro desta sessão, nada.
     fn learn_wear(&mut self, lap: &drivingai_core::Lap) {
         if self.source.game != Game::F1_25
@@ -1383,12 +1416,16 @@ impl Pipeline {
         {
             return;
         }
-        let (Some(track), Some(st), Some(dmg)) =
-            (self.track_id, self.car_status(), self.car_damage())
-        else {
+        let (Some(track), Some(Formula(formula)), Some(st), Some(dmg)) = (
+            self.track_id,
+            self.formula(),
+            self.car_status(),
+            self.car_damage(),
+        ) else {
             return;
         };
         let sample = drivingai_engineer::TyreSample {
+            formula,
             track,
             compound: st.visual_tyre_compound,
             age_laps: st.tyres_age_laps,
@@ -1451,7 +1488,9 @@ impl Pipeline {
         let Some(st) = self.car_status() else {
             return;
         };
-        if let Some(kg) = self.track_id.and_then(|t| self.desgaste.fuel_rate(t))
+        // Só o que se mediu com este carro (a F2 e o F1 gastam de maneira diferente).
+        let medida = self.formula().zip(self.track_id);
+        if let Some(kg) = medida.and_then(|(f, t)| self.desgaste.fuel_rate(f.0, t))
             && st.fuel_in_tank.is_finite()
             && st.fuel_in_tank > 0.0
         {
@@ -1469,9 +1508,8 @@ impl Pipeline {
             age_laps: st.tyres_age_laps,
             wear_pct,
         });
-        info.practice_wear = self
-            .track_id
-            .and_then(|t| self.desgaste.rate(t, st.visual_tyre_compound));
+        info.practice_wear =
+            medida.and_then(|(f, t)| self.desgaste.rate(f.0, t, st.visual_tyre_compound));
     }
 
     /// A partida começou (semáforos, ou o carro a andar) com o plano ainda a falar: corta-o.
@@ -2052,6 +2090,10 @@ impl Pipeline {
         for text in self.seguir_plano.update(&self.corrida) {
             // Uma chave por frase (o árbitro troca mensagens com a mesma chave).
             use drivingai_engineer::race_follow as rf;
+            // A F2 e os clássicos não têm intermédios.
+            if text == rf::RAIN_INTERS && !self.f1_tyres() {
+                continue;
+            }
             let (id, priority) = match text {
                 rf::WINDOW_LAST => ("plano-ultima-volta", Priority::High),
                 rf::SC_PIT => ("plano-safety-car", Priority::High),

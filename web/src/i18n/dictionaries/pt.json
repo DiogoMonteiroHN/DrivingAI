@@ -373,7 +373,7 @@
           "plano": "As sugestões de setup do engenheiro ainda estão em preparação. Vão fazer parte dos planos Pro e Equipa.",
           "limite": "Limite de pedidos atingido por agora. Tenta mais tarde.",
           "configurar": "As sugestões de setup ainda não estão disponíveis. Tenta mais tarde.",
-          "semRegras": "Ainda não há regras para este jogo ou esta época, por isso o engenheiro não sugere nada.",
+          "semRegras": "Ainda não há regras para este jogo, este carro ou esta época, por isso o engenheiro não sugere nada.",
           "demorado": "O engenheiro está a demorar. Recarrega a página daqui a um minuto; se a sugestão não aparecer, pede outra vez.",
           "falhou": "Não foi possível falar com o engenheiro. Tenta de novo."
         }
@@ -1192,7 +1192,7 @@
     },
     "estilo": {
       "titulo": "O meu estilo",
-      "texto": "Como conduzes, medido nas tuas próprias voltas: a melhor volta com telemetria de cada uma das tuas sessões mais recentes no jogo da última sessão ({n} de no máximo {max}). Só contam curvas com travagem. Muda à medida que conduzes.",
+      "texto": "Como conduzes, medido nas tuas próprias voltas: a melhor volta com telemetria de cada uma das tuas sessões mais recentes no jogo da última sessão e, no F1 25, com o mesmo carro ({n} de no máximo {max}). Só contam curvas com travagem. Muda à medida que conduzes.",
       "erro": "Não foi possível mostrar o teu estilo. Tenta outra vez.",
       "perfilTitulo": "Perfil de estilo",
       "semVoltas": "Ainda não há voltas com telemetria na cloud: liga a app à tua conta e corre.",
@@ -1231,7 +1231,12 @@
         "17": "Médios",
         "18": "Duros",
         "7": "Intermédios",
-        "8": "Chuva"
+        "8": "Chuva",
+        "15": "Chuva",
+        "19": "Supermacios",
+        "20": "Macios",
+        "21": "Médios",
+        "22": "Duros"
       },
       "poucasMedidas": "Ainda há poucas medidas (são precisas pelo menos 5 curvas com travagem medidas).",
       "notaPerfil": "Só com a telemetria do jogo. Limites provisórios, ainda por afinar: travagem agressiva até 0,15 s do início a 80 % do pico e progressiva a partir de 0,4 s; travar a virar a partir de 20 m; curva em V até 40 m perto da velocidade mínima (a menos de 5 km/h) e em U a partir de 80 m; acelerador rápido até 0,4 s e suave a partir de 1 s.",
@@ -1255,7 +1260,7 @@
       "parecidosQuarto3": "Estás abaixo da mediana, mas fora dos 25 % mais lentos.",
       "parecidosQuarto4": "Estás nos 25 % mais lentos do grupo.",
       "parecidosPoucos": "Ainda não há pilotos suficientes (são precisos pelo menos 20).",
-      "notaParecidos": "Só entram pilotos que já mostram em público essa melhor volta e o nível (as mesmas regras das classificações), e só com 20 ou mais por pista, condição e nível. Só pistas públicas do F1 25. Os tempos dos outros pilotos atualizam-se de hora a hora.",
+      "notaParecidos": "Só entram pilotos que já mostram em público essa melhor volta e o nível (as mesmas regras das classificações), e só com 20 ou mais por pista, carro, condição e nível. Só pistas públicas do F1 25. Os tempos dos outros pilotos atualizam-se de hora a hora.",
       "falhouLeitura": "Não foi possível ler a telemetria das tuas voltas. Tenta outra vez mais tarde.",
       "alvoTextoSemNivel": "Em cada pista, carro e condição: a tua melhor volta menos uma parte do que falta para a tua volta ideal (a soma dos teus melhores microssetores). Sem licença ainda, usamos a parte do primeiro nível: o alvo sobe devagar. Quando bates o alvo, ele sobe.",
       "alvoMais": "Mostramos as 30 com mais voltas, de {n}."
@@ -1886,7 +1891,7 @@
     },
     "classificacoes": {
       "titulo": "Classificações",
-      "intro": "A melhor volta de cada piloto que escolheu mostrá-la, por jogo, pista e condição.",
+      "intro": "A melhor volta de cada piloto que escolheu mostrá-la, por jogo, carro, pista e condição.",
       "jogo": "Jogo",
       "pista": "Pista",
       "condicao": "Condição",
@@ -1894,7 +1899,7 @@
       "escolher": "Escolhe uma pista",
       "ver": "Ver",
       "escolhaPista": "Escolhe uma pista para ver a classificação.",
-      "semPistas": "Ainda nenhum piloto mostra as suas voltas neste jogo.",
+      "semPistas": "Ainda nenhum piloto mostra as suas voltas neste jogo com este carro.",
       "vazio": "Nenhum piloto mostra voltas nesta pista com esta condição.",
       "posicao": "Pos.",
       "piloto": "Piloto",

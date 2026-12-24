@@ -5,6 +5,7 @@ import { hasLocale, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { condicaoDaSessao } from "@/lib/biblioteca";
 import { exigirConta } from "@/lib/conta";
+import { rotuloCarro } from "@/lib/carros";
 import { pistasF1, rotuloPista } from "@/lib/pistas";
 import { tempoVolta } from "@/lib/tempos";
 import type { VoltaAberta } from "@/lib/voltas-abertas-dados";
@@ -80,7 +81,7 @@ export default async function VoltasAbertas({ params, searchParams }: PageProps<
                   return (
                     <tr key={v.id} className="border-b border-linha">
                       <th scope="row" className="p-2 font-normal">{rotuloPista(v.pista, d.conta.sessoes.pistaId, lang, v.jogo)}</th>
-                      <td className="p-2">{v.carro}</td>
+                      <td className="p-2">{rotuloCarro(v.carro, lang, v.jogo)}</td>
                       <td className="p-2">{c ? condicoes[c] ?? c : "—"}</td>
                       <td className="p-2 text-right tabular-nums">{tempoVolta(v.tempo_ms, sep)}</td>
                       <td className="p-2">{v.minha ? t.tua.replace("{autor}", v.autor) : v.autor}</td>

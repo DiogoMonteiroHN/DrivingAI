@@ -4,6 +4,7 @@ import { hasLocale, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
 import { Cartao } from "../../_painel/blocos";
+import { dizerCarro, rotuloCarro } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { deltaMs, segundosSemSinal, tempoVolta } from "@/lib/tempos";
 
@@ -39,7 +40,7 @@ export default async function Desafios({ params }: PageProps<"/[lang]/conta/desa
   const pista = (p: string) => rotuloPista(p, d.conta.sessoes.pistaId, lang);
   // Como nas tabelas do site: segundos com milésimas ("0,700" / "0.700").
   const segundos = (ms: number) => segundosSemSinal(ms, sep);
-  const comCarro = new Set(lista.map((x) => x.carro)).size > 1;
+  const comCarro = dizerCarro(lista.map((x) => x.carro));
   const UUID = /^[0-9a-f-]{36}$/;
   const topo = lista.find((x) => x.margem_ms !== null && x.margem_ms > 0) ?? null;
   return (
@@ -60,7 +61,7 @@ export default async function Desafios({ params }: PageProps<"/[lang]/conta/desa
                 <h2 id="topo" className="text-texto-3">{t.maiorEspaco}</h2>
                 <p className="mt-1 text-xl">
                   {t.frase
-                    .replace("{pista}", `${pista(topo.pista)} (${(condicoes[topo.condicao] ?? topo.condicao).toLowerCase()})`)
+                    .replace("{pista}", `${pista(topo.pista)} (${[comCarro ? rotuloCarro(topo.carro, lang) : null, (condicoes[topo.condicao] ?? topo.condicao).toLowerCase()].filter(Boolean).join(", ")})`)
                     .replace("{s}", segundos(topo.margem_ms ?? 0))}
                   {topo.curva !== null && topo.curva_perda_ms !== null && (
                     <> {t.fraseCurva.replace("{n}", String(topo.curva)).replace("{s}", segundos(topo.curva_perda_ms))}</>
@@ -88,7 +89,7 @@ export default async function Desafios({ params }: PageProps<"/[lang]/conta/desa
                   {lista.map((x) => (
                     <tr key={`${x.pista}|${x.carro}|${x.condicao}`} className="border-b border-linha">
                       <th scope="row" className="p-2 font-normal">{pista(x.pista)}</th>
-                      {comCarro && <td className="p-2">{x.carro}</td>}
+                      {comCarro && <td className="p-2 whitespace-nowrap">{rotuloCarro(x.carro, lang)}</td>}
                       <td className="p-2">{condicoes[x.condicao] ?? x.condicao}</td>
                       <td className="p-2 text-right font-titulo tabular-nums">{tempoVolta(x.melhor_ms, sep)}</td>
                       <td className="p-2 text-right font-titulo tabular-nums text-roxo">{tempoVolta(x.ideal_ms, sep)}</td>

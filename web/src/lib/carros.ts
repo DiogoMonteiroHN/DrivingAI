@@ -1,0 +1,57 @@
+/** Nome do carro para mostrar ao piloto. No F1 25 a app envia a categoria do jogo
+ *  (`m_formula`, agent/crates/telemetry-f1/src/packets/session.rs, `Formula::car_key`): "f1" são
+ *  os carros de 2026, "f1-2025" os de 2025, "f2" a F2 e "formula-<n>" o resto. Fonte dos nomes:
+ *  especificação oficial da EA "Data Output from F1 25: 2026 Season Pack", v1.2. */
+const F1_25: Readonly<Record<string, string>> = {
+  f1: "F1 2026",
+  f2: "F2",
+  "f1-2025": "F1 2025",
+  "formula-1": "F1 Classic",
+  "formula-3": "F1 Generic",
+  "formula-4": "Beta",
+  "formula-6": "F1 Esports",
+  "formula-8": "F1 World",
+  "formula-9": "F1 Elimination",
+};
+
+/** O que muda com a língua do site (o resto são nomes do jogo). */
+const TEXTOS: Readonly<Record<string, { classico: string; generico: string; categoria: string; desconhecido: string }>> = {
+  pt: { classico: "F1 clássico", generico: "F1 genérico", categoria: "Categoria {n}", desconhecido: "Carro desconhecido" },
+  br: { classico: "F1 clássico", generico: "F1 genérico", categoria: "Categoria {n}", desconhecido: "Carro desconhecido" },
+  es: { classico: "F1 clásico", generico: "F1 genérico", categoria: "Categoría {n}", desconhecido: "Coche desconocido" },
+  en: { classico: "F1 Classic", generico: "F1 Generic", categoria: "Category {n}", desconhecido: "Unknown car" },
+};
+
+/** Nome da categoria do F1 25 na língua do site; null se não for um carro do F1 25. */
+export function nomeCarro(carro: string, lang = "en", jogo = "f1-25"): string | null {
+  if (jogo !== "f1-25") return null;
+  const t = TEXTOS[lang] ?? TEXTOS.en;
+  if (carro === "carro:?") return t.desconhecido;
+  if (carro === "formula-1") return t.classico;
+  if (carro === "formula-3") return t.generico;
+  if (Object.hasOwn(F1_25, carro)) return F1_25[carro];
+  const m = /^formula-(\d{1,3})$/.exec(carro);
+  return m ? t.categoria.replace("{n}", m[1]) : null;
+}
+
+/** "f2" → "F2"; o carro dos outros jogos fica como a app o envia. */
+export function rotuloCarro(carro: string, lang = "en", jogo = "f1-25"): string {
+  return nomeCarro(carro, lang, jogo) ?? carro;
+}
+
+/** Se uma tabela tem de dizer o carro: há mais de um, ou o único é uma categoria do F1 25 que
+ *  não é o F1 de 2026 (quem só anda de F2 tem de o ver escrito). */
+export function dizerCarro(carros: string[]): boolean {
+  const unicos = new Set(carros);
+  return unicos.size > 1 || [...unicos].some((c) => c !== "f1" && nomeCarro(c) !== null);
+}
+
+/** Um carro do F1 25 com as chaves da app (as mesmas de `carro_publico` na base de dados). */
+export function carroF1Valido(v: unknown): v is string {
+  return typeof v === "string" && /^(f1|f1-2025|f2|formula-(0|[1-9]\d{0,2}))$/.test(v);
+}
+
+/** As categorias do F1 25 com nome (para as listas de escolha), o F1 de 2026 primeiro. */
+export function carrosF1(lang = "en"): { id: string; nome: string }[] {
+  return Object.keys(F1_25).map((id) => ({ id, nome: rotuloCarro(id, lang) }));
+}

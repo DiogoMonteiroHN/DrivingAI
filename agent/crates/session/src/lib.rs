@@ -106,6 +106,8 @@ pub struct F1SessionTracker {
     generation: u32,
     /// As voltas da sessão que acabou de ser esquecida, até alguém as ler.
     previous: Option<SessionLaps>,
+    /// Categoria do carro (`m_formula` do pacote Session), quando o jogo já a disse.
+    formula: Option<u8>,
 }
 
 impl F1SessionTracker {
@@ -141,6 +143,12 @@ impl F1SessionTracker {
         self.previous.take()
     }
 
+    /// Categoria do carro nesta sessão (`m_formula`: F1 2026, F2…). `None` enquanto o jogo não
+    /// a disser. Se mudar, é outra sessão: os tempos de dois carros nunca se comparam.
+    pub fn formula(&self) -> Option<u8> {
+        self.formula
+    }
+
     /// Devolve (e esquece) o último flashback, para o rádio, a transcrição, os clips e o ecrã
     /// ao vivo apagarem o que ficou "no futuro".
     pub fn take_flashback(&mut self) -> Option<Flashback> {
@@ -173,6 +181,7 @@ impl F1SessionTracker {
         match packet {
             Packet::Session(s) => {
                 self.check_session(s.header.session_uid);
+                self.check_formula(s.header.session_uid, s.formula);
                 if s.track_length_m > 0 {
                     self.track_length_m = Some(f32::from(s.track_length_m));
                 }
@@ -214,6 +223,18 @@ impl F1SessionTracker {
             }
             self.session_uid = Some(uid);
         }
+    }
+
+    /// Outra categoria com o mesmo id de sessão: começa uma sessão nova. Com o id a 0 os
+    /// campos do pacote podem vir a 0 (bug do F1 25): não dizem a categoria.
+    fn check_formula(&mut self, uid: u64, formula: u8) {
+        if uid == 0 {
+            return;
+        }
+        if self.formula.is_some_and(|f| f != formula) {
+            self.reset();
+        }
+        self.formula = Some(formula);
     }
 
     /// Nova sessão: esquece tudo, incluindo a pista e a última telemetria.

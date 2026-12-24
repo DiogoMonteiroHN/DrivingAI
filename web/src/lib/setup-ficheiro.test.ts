@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  ehSto, erroDoServidor, ficheiroDoSetup, FORMATO, importavel, ladoALado, nomeDoFicheiro, TAMANHO_MAX, textoDoFicheiro, triarFicheiro, triarTexto, VERSAO,
+  descarregavel, ehSto, erroDoServidor, ficheiroDoSetup, FORMATO, importavel, ladoALado, nomeDoFicheiro, TAMANHO_MAX, textoDoFicheiro, triarFicheiro, triarTexto, VERSAO,
 } from "./setup-ficheiro.ts";
 
 const base = {
@@ -108,6 +108,14 @@ test("códigos do servidor", () => {
 test("só se exporta o que se pode voltar a importar", () => {
   assert.equal(importavel({ jogo: "f1-25", carro: "f1", pista: "pista:9" }), true);
   assert.equal(importavel({ jogo: "f1-25", carro: "carro:?", pista: "pista:9" }), false);
+  assert.equal(importavel({ jogo: "f1-25", carro: "f2", pista: "pista:9" }), false, "o servidor só aceita o F1 de 2026");
   assert.equal(importavel({ jogo: "f1-25", carro: "f1", pista: "pista:-1" }), false);
   assert.equal(importavel({ jogo: "iracing", carro: "f1", pista: "pista:9" }), false);
+});
+
+test("a biblioteca não oferece um ficheiro do F1 25 que o servidor recusa", () => {
+  assert.equal(descarregavel({ jogo: "f1-25", carro: "f1", pista: "pista:3" }), true);
+  assert.equal(descarregavel({ jogo: "f1-25", carro: "f2", pista: "pista:3" }), false, "F2");
+  assert.equal(descarregavel({ jogo: "f1-25", carro: "f1-2025", pista: "pista:3" }), false, "F1 de 2025");
+  assert.equal(descarregavel({ jogo: "iracing", carro: "carro:12", pista: "Spa" }), true, "os outros jogos como antes");
 });

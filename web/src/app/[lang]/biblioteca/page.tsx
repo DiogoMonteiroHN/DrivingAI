@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { hasLocale, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { CONDICOES, lerFiltros, lerNivel, ORDENS, TIPOS } from "@/lib/biblioteca";
+import { nomeCarro } from "@/lib/carros";
 import { pistasF1, rotuloPista } from "@/lib/pistas";
 import { supabaseServidor } from "@/lib/supabase";
 import { tempoVolta } from "@/lib/tempos";
@@ -11,7 +12,7 @@ import { tempoVolta } from "@/lib/tempos";
 // Biblioteca de setups da comunidade (passo 2.8, PLANO §4.12): página pública, sem conta.
 // O autor aparece só pelo nome público; o tempo vem sempre da volta ligada.
 type Linha = {
-  id: string; autor: string; pista: string; condicao: string; temperatura_pista: number | null;
+  id: string; autor: string; carro?: string; pista: string; condicao: string; temperatura_pista: number | null;
   tipo: string; tempo_ms: number | null; avaliacao_media: number | string; avaliacoes: number; copias: number;
   /** Só com a migração 20261220022000: de onde vem a temperatura e a licença do autor (se pública). */
   temperatura_origem?: string | null; autor_licenca?: string | null;
@@ -147,6 +148,8 @@ export default async function Biblioteca({ params, searchParams }: PageProps<"/[
                 <tr key={l.id} className="border-b border-linha">
                   <th scope="row" className="p-2 font-normal">
                     <Link href={`/${lang}/biblioteca/${l.id}`} className="underline">{rotuloPista(l.pista, d.conta.sessoes.pistaId, lang)}</Link>
+                    {/* Só as categorias conhecidas: o carro é texto da app e a página é pública. */}
+                    {l.carro && nomeCarro(l.carro, lang) && <span className="text-texto-3"> · {nomeCarro(l.carro, lang)}</span>}
                   </th>
                   <td className="p-2">{condicoes[l.condicao] ?? l.condicao}</td>
                   <td className="p-2">{t.tipos[l.tipo as keyof typeof t.tipos] ?? l.tipo}</td>

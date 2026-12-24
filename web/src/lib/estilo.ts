@@ -95,6 +95,13 @@ export type Estilo = {
   consistencia: { desvioMs: number | null; voltas: number };
 };
 
+/** As sessões que entram no mesmo perfil (da mais recente para a mais antiga, já só de um jogo).
+ *  No F1 25, só as do carro da mais recente: um F2 e um F1 travam e saem das curvas de maneira
+ *  diferente, e juntos davam um estilo que não é de nenhum. Nos outros jogos ficam todas. */
+export function sessoesDoPerfil<S extends { carro: string }>(jogo: string | null, sessoes: S[]): S[] {
+  return jogo === "f1-25" ? sessoes.filter((s) => s.carro === sessoes[0].carro) : sessoes;
+}
+
 /** Junta as medidas de várias voltas (todas as curvas) num perfil. Com menos de 5 medidas,
  *  um traço fica sem valor (não se tira conclusões de 1 ou 2 curvas). */
 export function perfilEstilo(medidas: MedidaEstilo[], temposVoltasMs: number[]): Estilo {
@@ -217,12 +224,12 @@ export function alvos(sessoes: SessaoAlvo[], nivel: string | null): Alvo[] {
 /** Consumo de cada volta (tabela lap_consumo, só o dono lê): combustível (kg), subida do
  *  desgaste do pneu mais gasto (pontos %) e composto visual do jogo. */
 export type ConsumoVolta = { combustivel_kg: number | null; desgaste_pct: number | null; composto: number | null };
-export type SessaoPneus = { created_at: string; jogo: string; pista: string; tipo_sessao?: string; laps: ConsumoVolta[] };
+export type SessaoPneus = { created_at: string; jogo: string; pista: string; carro: string; tipo_sessao?: string; laps: ConsumoVolta[] };
 
-/** Pneus e combustível de uma pista e composto: mediana por volta na sessão mais recente com
+/** Pneus e combustível de uma pista, carro e composto: mediana por volta na sessão mais recente com
  *  esse composto e, para comparar com o próprio piloto, nas sessões anteriores. */
 export type LinhaPneus = {
-  jogo: string; pista: string; composto: number; quando: string; voltas: number;
+  jogo: string; pista: string; carro: string; composto: number; quando: string; voltas: number;
   desgaste: number | null; desgasteAntes: number | null; combustivel: number | null; combustivelAntes: number | null;
 };
 
@@ -249,7 +256,7 @@ const medianaReal = (xs: number[]): number | null => {
  *  primeiro. */
 export function pneusEstilo(sessoes: SessaoPneus[]): LinhaPneus[] {
   const porData = [...sessoes].sort((a, b) => b.created_at.localeCompare(a.created_at));
-  type G = { jogo: string; pista: string; composto: number; sessoes: { quando: string; kg: number[]; pct: number[] }[] };
+  type G = { jogo: string; pista: string; carro: string; composto: number; sessoes: { quando: string; kg: number[]; pct: number[] }[] };
   const g = new Map<string, G>();
   for (const s of porData) {
     if (s.tipo_sessao === "contra-relogio") continue;
@@ -265,8 +272,8 @@ export function pneusEstilo(sessoes: SessaoPneus[]): LinhaPneus[] {
       doComposto.set(c, e);
     }
     for (const [c, e] of doComposto) {
-      const k = JSON.stringify([s.jogo, s.pista, c]);
-      const x = g.get(k) ?? { jogo: s.jogo, pista: s.pista, composto: c, sessoes: [] };
+      const k = JSON.stringify([s.jogo, s.pista, s.carro, c]);
+      const x = g.get(k) ?? { jogo: s.jogo, pista: s.pista, carro: s.carro, composto: c, sessoes: [] };
       x.sessoes.push({ quando: s.created_at, ...e });
       g.set(k, x);
     }
@@ -278,7 +285,7 @@ export function pneusEstilo(sessoes: SessaoPneus[]): LinhaPneus[] {
     const ultima = x.sessoes[i];
     const antes = x.sessoes.slice(i + 1);
     const linha: LinhaPneus = {
-      jogo: x.jogo, pista: x.pista, composto: x.composto, quando: ultima.quando,
+      jogo: x.jogo, pista: x.pista, carro: x.carro, composto: x.composto, quando: ultima.quando,
       voltas: Math.max(ultima.kg.length, ultima.pct.length),
       desgaste: medianaReal(ultima.pct), desgasteAntes: medianaReal(antes.flatMap((a) => a.pct)),
       combustivel: medianaReal(ultima.kg), combustivelAntes: medianaReal(antes.flatMap((a) => a.kg)),
@@ -291,7 +298,9 @@ export function pneusEstilo(sessoes: SessaoPneus[]): LinhaPneus[] {
 /** Uma linha de `comparar_pilotos_parecidos()` (só agregados; os do grupo a null com menos de
  *  20 pilotos). */
 export type LinhaParecidos = {
-  jogo: string; pista: string; condicao: string; nivel: string; minhaMelhorMs: number;
+  jogo: string; pista: string;
+  /** null sem a migração 20261220056000 (o grupo ainda junta os carros todos). */
+  carro: string | null; condicao: string; nivel: string; minhaMelhorMs: number;
   pilotos: number | null; medianaMs: number | null; p25Ms: number | null; p75Ms: number | null;
 };
 
@@ -324,7 +333,7 @@ export function lerParecidos(data: unknown): LinhaParecidos[] {
     // Quartis por ordem (q1 ≤ mediana ≤ q3); senão o grupo não se mostra.
     const completo = n !== null && med !== null && q1 !== null && q3 !== null && q1 <= med && med <= q3;
     out.push({
-      jogo, pista, condicao, nivel, minhaMelhorMs: minha,
+      jogo, pista, carro: texto(o.carro), condicao, nivel, minhaMelhorMs: minha,
       pilotos: completo ? n : null, medianaMs: completo ? med : null, p25Ms: completo ? q1 : null,
       p75Ms: completo ? q3 : null,
     });

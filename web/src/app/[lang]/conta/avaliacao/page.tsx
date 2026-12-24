@@ -4,6 +4,7 @@ import { hasLocale, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { lerEstadoSite, lerMinhaAvaliacao, type EstadoSite, type MinhaAvaliacao } from "@/lib/avaliacao";
 import { exigirConta } from "@/lib/conta";
+import { rotuloCarro } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { segundosSemSinal, tempoVolta } from "@/lib/tempos";
 import { Cartao } from "../../_painel/blocos";
@@ -57,7 +58,7 @@ export default async function Avaliacao({ params, searchParams }: PageProps<"/[l
             <Cartao titulo={t.osTeusNumeros} idTitulo="numeros">
               <p className="text-lg">
                 {t.melhoria
-                  .replace("{pista}", `${rotuloPista(m.pista, d.conta.sessoes.pistaId, lang)} (${(condicoes[m.condicao] ?? m.condicao).toLowerCase()})`)
+                  .replace("{pista}", `${rotuloPista(m.pista, d.conta.sessoes.pistaId, lang)} (${rotuloCarro(m.carro, lang, m.jogo)}, ${(condicoes[m.condicao] ?? m.condicao).toLowerCase()})`)
                   .replace("{antes}", tempoVolta(m.antes_ms, sep))
                   .replace("{agora}", tempoVolta(m.agora_ms, sep))
                   .replace("{s}", segundosSemSinal(m.antes_ms - m.agora_ms, sep))}
