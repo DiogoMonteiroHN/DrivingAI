@@ -115,22 +115,25 @@ export function apiceNoTroco(s: Amostra[], t: { w0: number; w1: number }): numbe
   return seg.length ? seg.reduce((a, b) => (b.kmh < a.kmh ? b : a)).d : null;
 }
 
-type Zona = { de: number; ate: number };
+type Zona = { de: number; ate: number; firme: number };
 
-/** Os bocados seguidos em que `sim` (índices), sem os que não passam de um toque. `juntar`: uma
- *  pausa de um instante não acaba o bocado (uma amostra com o travão a 5 % não é outra travagem). */
-function zonas(s: Amostra[], sim: (x: Amostra) => boolean, juntar: boolean): Zona[] {
+/** Os bocados seguidos em que `sim` (índices). Uma pausa de um instante não acaba o bocado (uma
+ *  amostra com o travão a 5 % não é outra travagem). `firme`: onde começa a sério, depois dos
+ *  toques que houver no princípio. Um bocado que não passa de toques não conta. */
+function zonas(s: Amostra[], sim: (x: Amostra) => boolean): Zona[] {
   const out: Zona[] = [];
+  // Até à amostra seguinte, mas nunca por cima de um buraco.
+  const fim = ({ ate }: Zona) => (s[ate + 1] && !buraco(s[ate], s[ate + 1]) ? s[ate + 1] : s[ate]);
+  const durou = (z: Zona) => fim(z).t - s[z.firme].t >= TOQUE_MS;
   s.forEach((x, i) => {
     if (!sim(x)) return;
     const z = out[out.length - 1];
-    const pausa = z && s[z.ate];
-    if (z && (i === z.ate + 1 || (juntar && (x.t - pausa.t < PAUSA_MS || x.d - pausa.d < PAUSA_M)))) z.ate = i;
-    else out.push({ de: i, ate: i });
+    if (z && (i === z.ate + 1 || x.t - s[z.ate].t < PAUSA_MS || x.d - s[z.ate].d < PAUSA_M)) {
+      if (i > z.ate + 1 && !durou(z)) z.firme = i;
+      z.ate = i;
+    } else out.push({ de: i, ate: i, firme: i });
   });
-  // Até à amostra seguinte, mas nunca por cima de um buraco.
-  const fim = ({ ate }: Zona) => (s[ate + 1] && !buraco(s[ate], s[ate + 1]) ? s[ate + 1] : s[ate]);
-  return out.filter((z) => fim(z).t - s[z.de].t >= TOQUE_MS);
+  return out.filter(durou);
 }
 const aTravar = (x: Amostra) => x.trav >= TRAVAO;
 const aFundo = (x: Amostra) => x.acel >= ACEL_FUNDO;
@@ -140,10 +143,11 @@ const semFundo = (x: Amostra) => !aFundo(x);
 const soLevantou = (l: Amostra[]) => seguidas(l) && !l.some(aTravar);
 /** Entre dois metros viu-se tudo e nunca `sim` (mais do que um toque). */
 const nunca = (s: Amostra[], de: number, ate: number, sim: (x: Amostra) => boolean) =>
-  semBuracos(s, de, ate) && zonas(noTroco(s, de, ate), sim, false).length === 0;
+  semBuracos(s, de, ate) && zonas(noTroco(s, de, ate), sim).length === 0;
 
-/** O metro onde o bocado começa, ou null se não se viu começar. */
-const comeco = (s: Amostra[], z: Zona) => (z.de > 0 && !buraco(s[z.de - 1], s[z.de]) ? s[z.de].d : null);
+/** O metro onde o bocado começa, ou null se não se viu começar. Com um toque colado ao princípio também
+ *  não se diz: tanto pode ser já a travagem como não ser nada. */
+const comeco = (s: Amostra[], z: Zona) => (z.de > 0 && z.firme === z.de && !buraco(s[z.de - 1], s[z.de]) ? s[z.de].d : null);
 
 /** Quantos metros antes da travagem já não se ia a fundo (0: o travão veio logo a seguir ao
  *  acelerador). `null`: não se viu tudo, ou já vinha assim da curva anterior. */
@@ -160,7 +164,7 @@ type Entrada = { pedal: Pedal | null; em: number | null; pe: number | null };
  *  anterior); com mais do que uma travagem, ou começada ainda antes, não há um ponto que a diga.
  *  `tudo`: não há buracos no troço (com eles, só uma travagem que se viu é certa). */
 function entrada(seg: Amostra[], troco: Amostra[], ate: number, tudo: boolean): Entrada {
-  const daqui = (sim: (x: Amostra) => boolean) => zonas(seg, sim, true).filter((z) => seg[z.ate].d >= troco[0].d && seg[z.de].d <= ate);
+  const daqui = (sim: (x: Amostra) => boolean) => zonas(seg, sim).filter((z) => seg[z.ate].d >= troco[0].d && seg[z.de].d <= ate);
   const onde = ([z, ...mais]: Zona[]) => (mais.length === 0 ? comeco(seg, z) : null);
   const travagens = daqui(aTravar);
   if (travagens.length) {
@@ -185,7 +189,7 @@ function entrada(seg: Amostra[], troco: Amostra[], ate: number, tudo: boolean): 
 function passagem(seg: Amostra[], troco: Amostra[], tudo: boolean): Entrada & { fim: number | null; continua?: true } {
   const nada = { pedal: null, em: null, pe: null, fim: null };
   if (tudo && troco.every(aFundo)) return { ...nada, pedal: "fundo" };
-  const daqui = (sim: (x: Amostra) => boolean) => zonas(seg, sim, true).filter((z) => z.de > 0 && seg[z.ate].d >= troco[0].d);
+  const daqui = (sim: (x: Amostra) => boolean) => zonas(seg, sim).filter((z) => z.de > 0 && seg[z.ate].d >= troco[0].d);
   const largou = daqui(semFundo);
   const acabou = (z: Zona) => z.ate < seg.length - 1;
   const [travou, levantou] = [daqui(aTravar).filter(acabou), largou.filter(acabou)];
@@ -210,8 +214,8 @@ const SEM_MEDIDA: LadoCurva = { pedal: null, travagemM: null, semFundoM: null, e
 
 /** Mede uma volta no troço de uma curva, nos mesmos metros para as duas voltas. As regras são as
  *  do Duelo e da app (travão a 10 %, a fundo a 90 %), com três diferenças, porque daqui saem
- *  frases: um toque ou uma pausa de um instante não mudam o ponto, separa-se travar de só levantar
- *  o pé, e o que calha num buraco fica por medir. Cada medida vale por si: numa chicane pode não se
+ *  frases: uma pausa de um instante não muda o ponto e um toque nunca o é, separa-se travar de só
+ *  levantar o pé, e o que calha num buraco fica por medir. Cada medida vale por si: numa chicane pode não se
  *  chegar a fundo antes da curva seguinte (sem ponto de aceleração), mas a travagem mediu-se na
  *  mesma. `ate`: a entrada começa antes deste metro. `desde`: o acelerador a fundo que conta é o
  *  que ainda lá está neste metro, ou o seguinte. */
@@ -228,9 +232,9 @@ export function medirLado(s: Amostra[], t: TrocoMapa, ate?: number, desde = ate)
   // Num buraco antes da travagem cabe outra: a que se vê já não é de certeza a primeira.
   const visto = em !== null && semBuracos(s, Math.min(t.w0, em), em);
   // Só há ponto de aceleração se se viu tudo até lá, e passar de não ir a fundo para ir.
-  const fundo = fim === null ? undefined : zonas(seg.slice(fim), aFundo, false).map((z) => ({ de: fim + z.de, ate: fim + z.ate }))
+  const fundo = fim === null ? undefined : zonas(seg.slice(fim), aFundo).map((z) => ({ de: fim + z.de, ate: fim + z.ate, firme: fim + z.firme }))
     .find((z) => seg[z.ate].d >= (desde ?? 0));
-  const acelera = fundo && fundo.de > 0 && semFundo(seg[fundo.de - 1]) && seguidas(seg.slice(Math.min(fim as number, fundo.de - 1), fundo.de + 1));
+  const acelera = fundo && comeco(seg, fundo) !== null && semFundo(seg[fundo.de - 1]) && seguidas(seg.slice(Math.min(fim as number, fundo.de - 1), fundo.de + 1));
   const mudancas = troco.map((x) => x.mudanca).filter((x) => x > 0);
   const r = (v: number | null) => (v === null ? null : Math.round(v));
   return {
@@ -252,7 +256,7 @@ export function medirLado(s: Amostra[], t: TrocoMapa, ate?: number, desde = ate)
 export function semCurva(s: Amostra[], de: number, ate: number): boolean {
   const seg = noTroco(s, de, ate);
   let pico = 0;
-  return zonas(seg, aTravar, true).length === 0 && seg.every((x) => x.kmh >= (pico = Math.max(pico, x.kmh)) - QUEDA_KMH);
+  return zonas(seg, aTravar).length === 0 && seg.every((x) => x.kmh >= (pico = Math.max(pico, x.kmh)) - QUEDA_KMH);
 }
 
 /** Tempo entre dois metros da pista (ms), ou null se faltarem amostras. */
@@ -271,20 +275,30 @@ function medirPar(a: Amostra[], b: Amostra[], t: TrocoMapa): [LadoCurva, LadoCur
   for (;;) {
     const [la, lb] = [medirLado(a, t, ate, desde), medirLado(b, t, ate, desde)];
     const mais = Math.max(la.aceleracaoM ?? 0, lb.aceleracaoM ?? 0);
-    if (mais <= desde) return soComparaveis(a, b, la, lb);
+    if (mais <= desde) return soComparaveis(a, b, la, lb, t);
     desde = mais;
   }
 }
 
+/** Antes deste metro e depois do ponto mais lento dela, a volta já tinha ido a fundo? Se nesse ponto já
+ *  lá ia, isso ainda era a reta antes da curva. */
+function jaFoiAFundo(s: Amostra[], t: TrocoMapa, ate: number): boolean {
+  const lento = primeiroIndice(s, (x) => x.d >= (apiceNoTroco(s, t) ?? ate));
+  return zonas(s.slice(Math.max(lento - 1, 0), primeiroIndice(s, (x) => x.d >= ate)), aFundo).some((z) => z.de > 0);
+}
+
 /** "X m mais cedo" ou "mais tarde" só é verdade se, nesses X metros, uma das voltas já o fazia e a
  *  outra ainda não. Quem trava para os dois vértices de uma chicane e quem trava uma só vez não se
- *  comparam pelo segundo: aí nenhuma das duas fica com o metro. */
-function soComparaveis(a: Amostra[], b: Amostra[], la: LadoCurva, lb: LadoCurva): [LadoCurva, LadoCurva] {
+ *  comparam pelo segundo: aí nenhuma das duas fica com o metro. Nem quem foi a fundo cedo de mais,
+ *  levantou e só voltou a fundo depois da outra: não acelerou mais tarde do que ela. */
+function soComparaveis(a: Amostra[], b: Amostra[], la: LadoCurva, lb: LadoCurva, t: TrocoMapa): [LadoCurva, LadoCurva] {
   const sao = (x: number | null, y: number | null, certo: (primeiro: Amostra[], segundo: Amostra[], de: number, ate: number) => boolean) =>
     x === null || y === null || x === y || (x < y ? certo(a, b, x, y) : certo(b, a, y, x));
   const pedal = la.pedal === "trava" ? aTravar : semFundo;
   const entrada = la.pedal !== lb.pedal || sao(la.travagemM, lb.travagemM, (_, segundo, de, ate) => nunca(segundo, de, ate, pedal));
-  const saida = sao(la.aceleracaoM, lb.aceleracaoM, (primeiro, segundo, de, ate) => nunca(primeiro, de, ate, semFundo) && nunca(segundo, de, ate, aFundo));
+  // A primeira ainda vai a fundo quando a outra lá chega: é o ponto que `medirPar` escolhe.
+  const saida = sao(la.aceleracaoM, lb.aceleracaoM, (primeiro, segundo, de, ate) =>
+    semBuracos(primeiro, de, ate) && nunca(segundo, de, ate, aFundo) && !jaFoiAFundo(segundo, t, ate));
   const so = (l: LadoCurva): LadoCurva =>
     ({ ...l, ...(entrada ? {} : { travagemM: null, semFundoM: null }), ...(saida ? {} : { aceleracaoM: null }) });
   return [so(la), so(lb)];

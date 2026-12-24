@@ -314,6 +314,60 @@ test("curva simples: quem é mais lento muito mais à frente não perde medidas"
   assert.deepEqual([d.b?.pedal, d.b?.travagemM, d.b?.aceleracaoM], ["levanta", 400, 511]);
 });
 
+/** A mesma volta com uma amostra a cada `ms` (17: 60 por segundo; 50: 20 por segundo). */
+const aCada = (s: Amostra[], ms: number): Amostra[] => {
+  let ultima = -Infinity;
+  return s.filter((x) => x.t - ultima >= ms && ((ultima = x.t), true));
+};
+
+test("acelerador: um descuido de um instante não muda o ponto a fundo", () => {
+  const troco = { curva: 1, w0: 350, w1: 650 };
+  const aos = (ponto: number) => pedais([[400, ponto]], [[400, 450]], 460);
+  // A outra vai a fundo desde os 505 m e alivia 3 m para 86 %, em vários sítios até a escolhida lá chegar (570).
+  for (const onde of [515, 530, 543, 558, 563]) {
+    const outra = aos(505).map((x) => (x.d >= onde && x.d < onde + 3 ? { ...x, acel: 0.86 } : x));
+    for (const ms of [17, 50]) {
+      const [a, b] = [aCada(aos(570), ms), aCada(outra, ms)];
+      const limpa = medirLado(aCada(aos(505), ms), troco).aceleracaoM as number;
+      assert.ok(limpa >= 505 && limpa <= 508);
+      assert.equal(medirLado(b, troco).aceleracaoM, limpa, `aos ${onde} m, uma amostra a cada ${ms} ms`);
+      const c = par(a, b, 350, 650);
+      assert.deepEqual([c.a.aceleracaoM, c.b?.aceleracaoM], [medirLado(a, troco).aceleracaoM, limpa]);
+    }
+  }
+});
+
+test("curva simples: quem foi a fundo cedo de mais e levantou não \"acelera mais tarde\"", () => {
+  // A escolhida vai a fundo dos 505 aos 535 m, levanta e volta aos 565; a outra só lá chega aos 545.
+  const cedo = pedais([[400, 505], [535, 565]], [[400, 450]], 460);
+  const outra = (ponto: number) => pedais([[400, ponto]], [[400, 450]], 460);
+  for (const c of [par(cedo, outra(545), 350, 650), par(outra(545), cedo, 350, 650)]) {
+    assert.deepEqual([c.a.aceleracaoM, c.b?.aceleracaoM], [null, null]);
+    // A travagem mediu-se na mesma.
+    assert.deepEqual([c.a.travagemM, c.b?.travagemM], [400, 400]);
+  }
+  // Se a outra já ia a fundo antes dela, é mesmo mais tarde.
+  const d = par(outra(565), outra(545), 350, 650);
+  assert.deepEqual([d.a.aceleracaoM, d.b?.aceleracaoM], [565, 545]);
+});
+
+test("um toque colado à travagem, ou ao \"a fundo\", não é onde começa", () => {
+  const troco = { curva: 1, w0: 350, w1: 650 };
+  const m = (...travoes: Metros[]) => {
+    const { pedal, travagemM, semFundoM } = medirLado(pedais([[400, 500]], travoes, 460), troco);
+    return [pedal, travagemM, semFundoM];
+  };
+  // 3 m (60 ms) a menos de 20 m da travagem: tanto pode ser já ela como não ser nada, por isso não se diz.
+  assert.deepEqual(m([385, 388], [400, 450]), ["trava", null, null]);
+  // Longe dela não conta.
+  assert.deepEqual(m([360, 363], [400, 450]), ["trava", 400, 0]);
+  // E 6 m (120 ms) já é travar.
+  assert.deepEqual(m([385, 391], [400, 450]), ["trava", 385, 0]);
+  // O mesmo no acelerador: 3 m a fundo e 10 m sem ele antes de lá ficar.
+  const toque = (de: number) => medirLado(pedais([[400, de], [de + 3, 500]], [[400, 450]], 460), troco).aceleracaoM;
+  assert.deepEqual([toque(487), toque(470)], [null, 500]);
+});
+
 test("curva a curva: o que pode estar escondido num buraco não se diz", () => {
   const troco = { curva: 1, w0: 350, w1: 650 };
   const m = (...x: Parameters<typeof pedais>) => {

@@ -45,6 +45,7 @@
   - as frases dizem os nomes dos botões e da tabela ("Curva 1+2", "Reta a seguir à curva 3"), e o maior ganho pode ser numa reta;
   - um buraco na telemetria (mais de 150 ms entre duas amostras) deixa de dar medidas: o que lá calhar aparece "—" na tabela e não serve de prova. O mesmo a um ponto que se vê depois de um buraco, quando podia haver outro igual lá dentro (uma travagem, voltar a fundo). O tempo do troço continua a medir-se;
   - "trava X m mais cedo" e "a fundo X m mais tarde" só se dizem se, nesses metros, uma das voltas já o fazia e a outra ainda não. Numa chicane medida como uma só curva, travagens para vértices diferentes ficam "—" nas duas voltas, e o "a fundo" é o primeiro em que as duas vão a fundo nos mesmos metros;
+  - um descuido de um instante no acelerador (menos de 300 ms ou de 20 m) não muda o ponto "a fundo". Quem foi a fundo cedo de mais, levantou e só voltou a ele depois da outra volta não "acelerou mais tarde": fica "—" nas duas. Um toque (menos de 100 ms) colado ao princípio da travagem ou do "a fundo" deixa esse metro em "—", porque tanto pode ser já ele como não ser nada;
   - "levanta" só se diz de uma volta que não tocou no travão em todo o bocado sem ir a fundo, mesmo antes do troço. Senão, o pedal fica "—";
   - à entrada das curvas entram mais duas provas: a velocidade a que se entra e os metros sem ir a fundo (acelerador abaixo de 90 %) antes de travar, que têm coluna na tabela;
   - uma volta anulada diz também onde ("Anulada na curva N"), com o texto da tabela das voltas.
