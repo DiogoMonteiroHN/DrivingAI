@@ -1,7 +1,14 @@
 "use client";
 
+import { Mic } from "lucide-react";
 import { useActionState, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { HTML_LANG, type Locale } from "@/i18n/config";
+import { PARAMETRO_FALAR } from "@/lib/conversa-pagina";
+import type { MotivoIndisponivel } from "@/lib/conversa-tipos";
+import type { Mensagem } from "@/lib/debrief";
+import { TRACO } from "../../../_painel/icones";
+import type { TextosConversa } from "./debrief/conversa";
+import { useConversa } from "./debrief/usar-conversa";
 import { type EstadoDebrief, falarComEngenheiro } from "./debrief-acoes";
 
 type Textos = {
@@ -15,6 +22,16 @@ type Textos = {
     erros: Record<string, string>;
   };
 };
+
+/** Os textos da conversa por voz: na página normal só os do botão; todos na aberta para falar. */
+export type TextosBotao = {
+  falar: string;
+  /** Porque é que não se pode falar agora (só os motivos que vale a pena dizer). */
+  motivos: Partial<Record<MotivoIndisponivel, string>>;
+  aberta: TextosConversa | null;
+};
+/** Uma mensagem do fio. As da conversa por voz podem ser de um especialista. */
+type NoFio = Mensagem & { especialista?: string | null };
 
 /** O mínimo do reconhecimento de voz do browser (Web Speech API; não está em todos). */
 type Reconhecimento = {
@@ -116,17 +133,47 @@ function useVoz(lang: string, sessao: string) {
 const botao = "min-h-11 w-fit cursor-pointer rounded-lg bg-botao px-4 text-white disabled:cursor-wait disabled:opacity-60";
 
 /** A conversa do debrief: o engenheiro começa, o piloto responde, as decisões ficam. */
-export function Debrief({ lang, sessao, inicial, semPlano, t }: {
+export function Debrief({ lang, sessao, inicial, semPlano, t, conversa, nomes }: {
   lang: string; sessao: string; inicial: EstadoDebrief; semPlano: boolean; t: Textos;
+  conversa: TextosBotao; nomes: Record<string, string>;
 }) {
   const [estado, acao, aEnviar] = useActionState<EstadoDebrief, FormData>(falarComEngenheiro, inicial);
   const caixa = useRef<HTMLTextAreaElement>(null);
+  // Conversa por voz: os textos ficam os da abertura (no fim, o endereço já não os pede).
+  const [tv] = useState(conversa.aberta);
+  const porVoz = useConversa({ lang, sessao, falar: tv !== null, ativa: !semPlano });
+  const { Painel } = porVoz.aberta ?? {};
+  const { disponivel } = porVoz;
+  const podeFalar = disponivel?.disponivel || disponivel?.motivo === "em_curso";
+  const emVoz = porVoz.estado !== null && porVoz.estado.fase !== "acabada";
+  // Depois de uma conversa por voz a página volta a ler o debrief: vale a leitura mais recente.
+  const daPagina = inicial.mensagens.length > estado.mensagens.length;
+  const { mensagens, decisoes } = daPagina ? inicial : estado;
+  // As falas da conversa ficam depois do que já lá estava, até virem no debrief lido.
+  const [antes] = useState(inicial.mensagens.length);
+  const faladas = porVoz.estado?.falas ?? [];
+  const novas = mensagens.slice(antes);
+  const guardadas = faladas.length > 0 && novas.some((m) => m.texto === faladas[0].texto);
+  const quem = (m: NoFio) => m.especialista ?? faladas.find((f) => f.papel === m.papel && f.texto === m.texto)?.especialista;
+  const fio: NoFio[] = guardadas
+    ? mensagens.map((m, i) => (i < antes ? m : { ...m, especialista: quem(m) }))
+    : [...mensagens.slice(0, antes), ...faladas, ...novas];
+  const combinado = guardadas ? decisoes : [...decisoes, ...(porVoz.estado?.decisoes ?? [])];
   const n = estado.mensagens.length;
   const nAntes = useRef(n);
+  // "Prefiro escrever": o foco passa para onde se escreve.
+  const comecar = useRef<HTMLButtonElement>(null);
+  const focar = useRef(false);
+  useEffect(() => {
+    if (!focar.current || porVoz.aberta) return;
+    focar.current = false;
+    (caixa.current ?? comecar.current)?.focus();
+  }, [porVoz.aberta]);
   const voz = useVoz(lang, sessao);
   // Só no browser (no servidor: desligado e sem microfone; sem diferenças ao montar).
   const lerAlto = useSyncExternalStore(subscreverLerAlto, lerLerAlto, () => false);
-  const temMic = useSyncExternalStore(semSubscricao, () => construtorReconhecimento() !== null, () => false);
+  // Ditar uma mensagem só faz falta a quem não pode falar com o engenheiro: dois botões "Falar" confundem.
+  const temMic = useSyncExternalStore(semSubscricao, () => construtorReconhecimento() !== null, () => false) && !podeFalar;
   const [aOuvir, setAOuvir] = useState(false);
   const [erroMic, setErroMic] = useState<string | null>(null);
   const rec = useRef<Reconhecimento | null>(null);
@@ -205,7 +252,26 @@ export function Debrief({ lang, sessao, inicial, semPlano, t }: {
   const erro = estado.erro ? <p role="alert" className="border-l-4 border-vermelho-dado p-3">{t.erros[estado.erro] ?? t.erros.falhou}</p> : null;
   const estadoVivo = <p role="status" className="text-texto-2">{aEnviar ? t.aPensar : ""}</p>;
 
-  if (n === 0 && semPlano) {
+  // Um endereço normal, com carregamento completo: só assim a página vem com a CSP da conversa.
+  const botaoFalar = !emVoz && podeFalar ? (
+    <a href={`?${PARAMETRO_FALAR}=1#debrief-conversa`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-lg border border-linha-forte px-4">
+      <Mic aria-hidden size={20} strokeWidth={TRACO} />
+      {conversa.falar}
+    </a>
+  ) : null;
+  const motivo = disponivel?.motivo && conversa.motivos[disponivel.motivo];
+  const semVoz = motivo ? <p className="text-sm text-texto-3">{motivo}</p> : null;
+  const painel = Painel && tv && porVoz.aberta && porVoz.estado && disponivel ? (
+    <Painel conversa={porVoz.aberta.conversa} estado={porVoz.estado} estaSessao={porVoz.aberta.estaSessao} disponivel={disponivel}
+      t={tv} nomes={nomes} engenheiro={t.engenheiro}
+      preferirEscrever={() => {
+        focar.current = true;
+        porVoz.preferirEscrever();
+      }} />
+  ) : porVoz.aPreparar && tv ? <p role="status" className="text-texto-2">{tv.aPreparar}</p> : null;
+  const ocupado = emVoz || porVoz.aPreparar;
+
+  if (fio.length === 0 && semPlano) {
     return (
       <div className="flex flex-col gap-3">
         <p className="text-texto-2">{t.texto}</p>
@@ -214,14 +280,19 @@ export function Debrief({ lang, sessao, inicial, semPlano, t }: {
     );
   }
 
-  if (n === 0) {
+  if (fio.length === 0 && !ocupado) {
     return (
       <form action={acao} className="flex flex-col gap-3">
         {ocultos}
         <p className="text-texto-2">{t.texto}</p>
+        {painel}
         {erro}
-        <button type="submit" disabled={aEnviar} className={botao}>{t.comecar}</button>
+        <div className="flex flex-wrap gap-3">
+          <button ref={comecar} type="submit" disabled={aEnviar} className={botao}>{t.comecar}</button>
+          {botaoFalar}
+        </div>
         {estadoVivo}
+        {semVoz}
         <p className="text-sm text-texto-3">{t.aviso}</p>
       </form>
     );
@@ -229,78 +300,88 @@ export function Debrief({ lang, sessao, inicial, semPlano, t }: {
 
   return (
     <div className="flex flex-col gap-4">
-      <ol className="flex flex-col gap-3" aria-live="polite" aria-relevant="additions">
-        {estado.mensagens.map((m, i, todas) => (
-          <li
-            key={i}
-            className={`max-w-prose rounded-lg p-3 ${m.papel === "engenheiro" ? "bg-fundo" : "self-end border border-linha"}`}
-          >
-            <p className="text-sm font-semibold text-texto-3">{m.papel === "engenheiro" ? t.engenheiro : t.piloto}</p>
-            <p className="whitespace-pre-line">{m.texto}</p>
-            {!semPlano && m.papel === "engenheiro" && typeof m.id === "number" && (
-              <button
-                type="button"
-                onClick={() => (voz.aTocar === m.id || voz.aCarregar === m.id ? voz.parar() : void voz.ouvir(m.id!))}
-                aria-label={voz.aTocar === m.id || voz.aCarregar === m.id
-                  ? undefined
-                  : t.voz.ouvirRotulo.replace("{n}", String(todas.slice(0, i + 1).filter((x) => x.papel === "engenheiro").length))}
-                className="mt-1 min-h-11 cursor-pointer underline"
-              >
-                {voz.aCarregar === m.id ? t.voz.aCarregar : voz.aTocar === m.id ? t.voz.parar : t.voz.ouvir}
-              </button>
-            )}
-          </li>
-        ))}
-      </ol>
+      {fio.length === 0 ? <p className="text-texto-2">{t.texto}</p> : (
+        // Durante a conversa as falas ouvem-se: o leitor de ecrã não as repete.
+        <ol className="flex flex-col gap-3" aria-live={emVoz ? "off" : "polite"} aria-relevant="additions">
+          {fio.map((m, i, todas) => (
+            <li
+              key={i}
+              className={`max-w-prose rounded-lg p-3 ${m.papel === "engenheiro" ? "bg-fundo" : "self-end border border-linha"}`}
+            >
+              <p className="text-sm font-semibold text-texto-3">
+                {m.papel === "engenheiro" ? (m.especialista && nomes[m.especialista]) || t.engenheiro : t.piloto}
+              </p>
+              <p className="whitespace-pre-line">{m.texto}</p>
+              {!semPlano && !ocupado && m.papel === "engenheiro" && typeof m.id === "number" && (
+                <button
+                  type="button"
+                  onClick={() => (voz.aTocar === m.id || voz.aCarregar === m.id ? voz.parar() : void voz.ouvir(m.id!))}
+                  aria-label={voz.aTocar === m.id || voz.aCarregar === m.id
+                    ? undefined
+                    : t.voz.ouvirRotulo.replace("{n}", String(todas.slice(0, i + 1).filter((x) => x.papel === "engenheiro").length))}
+                  className="mt-1 min-h-11 cursor-pointer underline"
+                >
+                  {voz.aCarregar === m.id ? t.voz.aCarregar : voz.aTocar === m.id ? t.voz.parar : t.voz.ouvir}
+                </button>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
       {voz.erro && <p role="alert" className="border-l-4 border-vermelho-dado p-3">{t.voz.erros[voz.erro] ?? t.voz.erros.falhou}</p>}
-      {!semPlano && (
+      {!semPlano && !ocupado && (
         <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2">
           <input type="checkbox" checked={lerAlto} onChange={(e) => mudarLerAlto(e.target.checked)} className="size-5" />
           {t.voz.lerAlto}
         </label>
       )}
-      {estado.decisoes.length > 0 && (
+      {combinado.length > 0 && (
         <div>
           <h3 className="font-titulo text-xl font-bold">{t.decisoes}</h3>
           <ul className="list-disc pl-5">
-            {estado.decisoes.map((d, i) => (
+            {combinado.map((d, i) => (
               <li key={i}><span className="font-semibold">{t.tipos[d.tipo] ?? d.tipo}:</span> {d.texto}</li>
             ))}
           </ul>
         </div>
       )}
-      <form action={acao} className="flex flex-col gap-2">
-        {ocultos}
-        <label htmlFor="debrief-texto" className="font-semibold">{t.mensagem}</label>
-        <textarea
-          id="debrief-texto"
-          ref={caixa}
-          name="texto"
-          required
-          maxLength={1000}
-          rows={3}
-          defaultValue={estado.rascunho ?? ""}
-          key={`${n}-${estado.erro ?? ""}`}
-          placeholder={t.exemplo}
-          className="w-full rounded-lg border border-linha-forte bg-fundo p-3"
-        />
-        {erro}
-        {erroMic && <p role="alert" className="border-l-4 border-vermelho-dado p-3">{t.voz.erros[erroMic]}</p>}
-        <div className="flex flex-wrap gap-3">
-          <button type="submit" disabled={aEnviar} className={botao}>{t.enviar}</button>
-          {temMic && (
-            <button
-              type="button"
-              onClick={falar}
-              className="min-h-11 w-fit cursor-pointer rounded-lg border border-linha-forte px-4"
-            >
-              {aOuvir ? t.voz.aOuvir : t.voz.falar}
-            </button>
-          )}
-        </div>
-        {estadoVivo}
-        {temMic && <p className="text-sm text-texto-3">{t.voz.notaMic}</p>}
-      </form>
+      {painel}
+      {!ocupado && (
+        <form action={acao} className="flex flex-col gap-2">
+          {ocultos}
+          <label htmlFor="debrief-texto" className="font-semibold">{t.mensagem}</label>
+          <textarea
+            id="debrief-texto"
+            ref={caixa}
+            name="texto"
+            required
+            maxLength={1000}
+            rows={3}
+            defaultValue={estado.rascunho ?? ""}
+            key={`${n}-${estado.erro ?? ""}`}
+            placeholder={t.exemplo}
+            className="w-full rounded-lg border border-linha-forte bg-fundo p-3"
+          />
+          {erro}
+          {erroMic && <p role="alert" className="border-l-4 border-vermelho-dado p-3">{t.voz.erros[erroMic]}</p>}
+          <div className="flex flex-wrap gap-3">
+            <button type="submit" disabled={aEnviar} className={botao}>{t.enviar}</button>
+            {botaoFalar}
+            {temMic && (
+              <button
+                type="button"
+                onClick={falar}
+                className="min-h-11 w-fit cursor-pointer rounded-lg border border-linha-forte px-4"
+              >
+                {aOuvir ? t.voz.aOuvir : t.voz.falar}
+              </button>
+            )}
+          </div>
+          {estadoVivo}
+          {semVoz}
+          {temMic && <p className="text-sm text-texto-3">{t.voz.notaMic}</p>}
+        </form>
+      )}
       <p className="text-sm text-texto-3">{t.aviso}</p>
     </div>
   );

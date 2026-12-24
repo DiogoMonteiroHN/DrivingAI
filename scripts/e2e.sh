@@ -173,7 +173,8 @@ echo $! >> "$E2E/pids"
 cd "$RAIZ/web"
 [ -d node_modules ] || npm ci --no-audit --no-fund >/dev/null
 echo "a compilar o site (next build)"
-env -u GOOGLE_TAG_ID -u META_PIXEL_ID -u TIKTOK_PIXEL_ID npm run build >"$LOGS/build.log" 2>&1 || { tail -30 "$LOGS/build.log"; exit 1; }
+# CONVERSA_SIMULADA: a conversa por voz com uma voz a fingir (o next.config.ts recusa-a na Vercel).
+env -u GOOGLE_TAG_ID -u META_PIXEL_ID -u TIKTOK_PIXEL_ID -u VERCEL CONVERSA_SIMULADA=1 npm run build >"$LOGS/build.log" 2>&1 || { tail -30 "$LOGS/build.log"; exit 1; }
 # PROTECAO_LINK=desligada: sem CAPTCHA (não há Turnstile local); os limites por IP/e-mail
 # ficam ligados (IP_HASH_SECRET + site-servidor).
 # Sem chaves nem pixels do ambiente de quem corre (nada sai para serviços reais).

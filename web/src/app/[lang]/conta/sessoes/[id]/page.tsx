@@ -27,6 +27,7 @@ import { PartilharSetup, type VoltaComSetup } from "./partilhar";
 import { ExportarSetup } from "./exportar";
 import { importavel } from "@/lib/setup-ficheiro";
 import { Debrief } from "./debrief";
+import { PARAMETRO_FALAR } from "@/lib/conversa-pagina";
 import { lerDebrief } from "@/lib/debrief-dados";
 import { lerResultado, SETUP_IA_ABERTO } from "@/lib/setup-ia";
 import { SetupIa } from "./setup-ia";
@@ -115,6 +116,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   const onde = new Map(voltas.filter((v) => !v.valida).map((v) => [v.numero, ondeAnulada(anuladas.get(v.numero), zonas)]));
   const tiposOnde = new Set([...onde.values()].map((o) => o?.tipo));
   // Simples ou avançado (modo.tsx): o avançado só se carrega a quem o liga.
+  const { idade, tentativas, limite_piloto, teto } = t.conversa.erros;
   const analise = analiseValida((await cookies()).get(COOKIE_ANALISE)?.value);
   return (
     <>
@@ -142,7 +144,8 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
           t={t.equipa} compostos={d.conta.estilo.compostos} campos={d.biblioteca.nomesValores} />
         {debrief && (
           <Cartao titulo={t.debrief.titulo} idTitulo="debrief-titulo">
-            <Debrief lang={lang} sessao={id} inicial={debrief} semPlano={comPlano === false} t={t.debrief} />
+            <Debrief lang={lang} sessao={id} inicial={debrief} semPlano={comPlano === false} t={t.debrief} nomes={t.equipa.nomes}
+              conversa={{ falar: t.conversa.falar, motivos: { idade, tentativas, limite_piloto, teto }, aberta: q[PARAMETRO_FALAR] === "1" ? t.conversa : null }} />
           </Cartao>
         )}
         {voltas.length === 0 ? (

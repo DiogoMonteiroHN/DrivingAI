@@ -1,42 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { COOKIE_LINGUA, hasLocale, pickLocale } from "./i18n/config";
 import { type CookieNovo, criarCliente } from "./lib/supabase-cliente";
-import { cspPixeis, idsDoAmbiente } from "./lib/consentimento";
-import { origemMedia } from "./lib/clips";
-
-/** CSP estrita com um nonce novo em cada pedido: só correm os scripts do próprio Next.js
- *  (com o nonce) e os que eles carregam ('strict-dynamic'); nada de scripts injetados.
- *  Os estilos em atributos (ex.: next/image) precisam de 'unsafe-inline' nos estilos.
- *  CAPTCHA (Cloudflare Turnstile, em /entrar e /registo): o script é inserido pelo nosso código
- *  (aceite por 'strict-dynamic'; o domínio no script-src só serve browsers sem CSP 3) e o
- *  desafio corre num iframe desse domínio (frame-src). */
-const TURNSTILE = "https://challenges.cloudflare.com";
-
-function csp(nonce: string): string {
-  const dev = process.env.NODE_ENV === "development";
-  // Pixels (4.2): as origens só entram se houver ids configurados; os scripts só carregam
-  // depois de o visitante aceitar (decidido no layout).
-  const px = cspPixeis(idsDoAmbiente());
-  const mais = (l: string[]) => (l.length ? ` ${l.join(" ")}` : "");
-  const supabaseMedia = origemMedia(process.env.SUPABASE_URL);
-  return [
-    "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${TURNSTILE}${mais(px.script)}${dev ? " 'unsafe-eval'" : ""}`,
-    "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' blob: data:${mais(px.img)}`,
-    "font-src 'self'",
-    // A voz do debrief toca-se a partir de um blob: (o WAV vem da própria rota do site). Os
-    // clips (1.14) tocam-se de links assinados do Storage do Supabase (só essa origem).
-    `media-src 'self' blob:${supabaseMedia ? ` ${supabaseMedia}` : ""}`,
-    `connect-src 'self'${mais(px.connect)}`,
-    `frame-src ${TURNSTILE}${mais(px.frame)}`,
-    "object-src 'none'",
-    "base-uri 'none'",
-    "form-action 'self'",
-    "frame-ancestors 'none'",
-    "upgrade-insecure-requests",
-  ].join("; ");
-}
+import { paginaDaConversa } from "./lib/conversa-pagina";
+import { csp } from "./lib/csp";
 
 const UM_ANO = 60 * 60 * 24 * 365;
 
@@ -81,7 +47,8 @@ export async function proxy(request: NextRequest) {
   }
   const sessao = await renovarSessao(request);
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  const politica = csp(nonce);
+  // Os servidores de voz só entram na página da sessão aberta para falar com o engenheiro.
+  const politica = csp(nonce, { voz: paginaDaConversa(request.nextUrl) });
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
   // Há sessão válida? Decidido aqui (as páginas não voltam a perguntar ao Auth). O valor
@@ -105,7 +72,7 @@ export const config = {
   // Nada interno do Next nem ficheiros estáticos conhecidos; nem pré-carregamentos de links.
   matcher: [
     {
-      source: "/((?!_next/|.*\\.(?:png|jpe?g|gif|svg|ico|webp|avif|txt|xml|webmanifest|woff2?)$)(?!vozes/amostras/[a-zA-Z-]+\\.ogg$)(?!dados/pistas-osm\\.json$).*)",
+      source: "/((?!_next/|.*\\.(?:png|jpe?g|gif|svg|ico|webp|avif|txt|xml|webmanifest|woff2?)$)(?!vozes/amostras/[a-zA-Z-]+\\.ogg$)(?!dados/pistas-osm\\.json$)(?!vendor/elevenlabs/[a-zA-Z]+\\.js$).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },
