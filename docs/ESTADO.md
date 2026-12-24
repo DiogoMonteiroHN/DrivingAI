@@ -8,6 +8,27 @@
 - **Artefactos (maquetes, apresentação, painel de progresso):** fontes em `docs/artefactos/` (ver o README de lá para os recriar noutra conta).
 - **Skills do projeto:** `.claude/skills/`.
 
+## App 0.2.2 (24/12/2026, ramo `passo/app-0.2.2-integracao`): por publicar
+
+- **Antes de publicar a app, por esta ordem:** aplicar em produção as migrações `20261220056000_categoria_carro` (classificações, página do piloto e comparação por carro) e `20261220057000_onde_foi_anulada` (`laps.anulada_m`); só depois o `main` (sem elas o site abre na mesma, mas as classificações juntam F1 e F2 e não diz onde a volta foi anulada) e, no fim, o release da app. A função `voz` não muda: a que está no ar já é a do `main`. A `setup-engenheiro` muda (só dá as regras da F1 a carros de F1), mas não está publicada em produção.
+- **O que entra:**
+  - cada volta segue para o site logo que acaba, com os setores; o resumo da última sessão já não espera pela seguinte; um flashback desfaz a volta que já tinha seguido, com as medidas dela;
+  - números oficiais das curvas em 24 pistas do F1 25, medidas por curva em todas as voltas e o sítio onde a volta foi anulada;
+  - F1 e F2 são carros diferentes: mudar de categoria começa outra sessão, com referência, numeração e classificação próprias;
+  - o botão para falar escolhe-se na app em todos os jogos, também no F1 25; a UDP Action fica como alternativa;
+  - a voz diz os tempos por extenso e às décimas (o ecrã mantém as milésimas); painel "Pneus e condições" no ecrã ao vivo;
+  - a app fecha sem o erro do `tao` e os relatórios dizem a versão certa.
+- **Medidas por curva feitas tarde** (decisões do Claude, o Diogo pode mudar): seguem à parte, já com a volta na cloud. Uma pausa de 10 s não as fecha; o jogo parado há muito (1 min depois de a sessão acabar, 30 min num treino, 3 h numa corrida a meio) conta como sessão acabada e mede as que faltam, porque é então que o piloto vai ver a sessão ao site. Se ele voltar, as voltas novas medem-se com a mesma numeração. As que se compararam com a última volta só seguem quando um flashback já não a pode apagar: a cloud não deixa corrigir medidas já enviadas.
+- **Orientação do mapa do F1 25 confirmada em Sakhir** com as voltas reais de 24/12: x = este, z = sul, sem rodar nem espelhar (erro médio de 5 a 8 m contra o traçado do OpenStreetMap; na junção mediu-se também a distância média à linha: 3 m, contra 41 a 63 m com qualquer outra orientação). Com os mesmos pontos, as 8 travagens dão as curvas 1, 4, 6, 8, 10, 11, 13 e 14.
+- **⚠️ Por confirmar no jogo:**
+  - o `m_formula` que fica no registo de cada sessão ("sessão: m_formula …"): 13 no F1 de 2026, 2 na F2, e se o 0 é sempre o carro de 2025;
+  - o botão do volante com o F1 25 em primeiro plano (lido diretamente pela app, com a janela do LapsMate por trás);
+  - o combustível em voltas do painel: em corrida a margem até ao fim, em treino o que o depósito aguenta; na qualificação só vão os kg;
+  - o instante da anulação: se o sítio dito ("Anulada na curva N") é o da falta;
+  - os tempos de envio: a volta fechada segue quando a seguinte passa dos 800 m, 20 s depois da meta com o carro parado, ou 10 s depois de o jogo parar; o envio junta 2 s e deixa pelo menos 10 s entre pedidos;
+  - a numeração das curvas nas outras pistas (só Sakhir foi conferida com voltas reais) e a orientação do mapa nelas;
+  - as línguas por rever: textos novos em pt-BR, es-ES e en-GB (botão, painel, categorias, voltas anuladas) e as frases das vozes com os tempos por extenso.
+
 ## Produção (20/12/2026)
 
 - **Supabase:** projeto `lapsmate` (ref `qudkjkowzydkkswdezxt`, Paris, plano grátis) na organização pessoal DMCAD. As 25 migrações estão aplicadas e conferidas contra a base de testes local (funções, tabelas, políticas, permissões, triggers e buckets iguais). Vault e `config_voz_servidor()` fechados a `anon`/`authenticated`, todas as tabelas com RLS, pg_cron com `apagar-relatorios`.
@@ -106,8 +127,8 @@
   - **Por testar em produção (decisão do Diogo, 21:50: fica para o fim, com as voltas de reconhecimento; não bloqueia):** um primeiro debrief com resposta do engenheiro. **Feito a 24/12 (linha seguinte).**
   - **24/12, primeiro teste real no F1 25 (0.2.1, contrarrelógio em Sakhir, 4 voltas):** as voltas, os microsetores (a soma dá o tempo da volta), o setup e as curvas chegaram à cloud, sem erros da app nem do servidor; o debrief respondeu.
     - **Corrigido no site:** o debrief não via as curvas das voltas inválidas, dava uma "volta ideal" com uma só volta e lia os metros desde a meta como distância à curva.
-    - **Por fazer na app (0.2.2):** enviar os setores (`s1_ms`, `s2_ms` e `s3_ms` vão sempre vazios); erro do `tao` ao fechar ("cannot move state from Destroyed", 3 relatórios de 22/12); os relatórios e o `User-Agent` dizem 0.1.0 (versão do workspace) em vez da versão da app.
-    - **Por decidir:** a numeração das curvas. A app encontrou 8 em Sakhir, que tem 15 oficiais; diz "curva 4" onde o piloto conhece outro número.
+    - **Feito na app 0.2.2 (por publicar):** os setores (`s1_ms`, `s2_ms` e `s3_ms` iam sempre vazios); o erro do `tao` ao fechar ("cannot move state from Destroyed", 3 relatórios de 22/12); a versão certa nos relatórios e no `User-Agent` (diziam 0.1.0, a versão do workspace).
+    - **Decidido na 0.2.2:** as curvas têm a numeração oficial do circuito (a app encontrava 8 em Sakhir, que tem 15, e dizia "curva 4" onde o piloto conhece outro número).
   - Se der erro, os registos da Vercel têm uma linha começada por `debrief:`.
   - A voz do debrief precisa também da chave e das vozes da ElevenLabs no Super Admin → Voz.
   - **Para experimentar:** o debrief é só dos planos pagos e ainda não há Stripe; dá para pôr uma subscrição `teste` à mão em `public.subscriptions`.
@@ -174,7 +195,7 @@
 - **3.13 no `main` (#311):** o plano de corrida na grelha diz também os pneus da partida ("Partimos com médios novos."), até onde chegam ao ritmo de desgaste medido nos treinos/qualificação dessa pista (≥3 voltas medidas com esse composto: volta ideal da janela, fim da corrida ou a volta dos 100 %) e se o combustível chega (depósito na grelha ÷ consumo por volta medido nos mesmos treinos − voltas). Textos nas 4 línguas em `docs/localizacao/textos-motor.md` (#300, #309). Usa o leitor dos pacotes 7/10 do #299. O aprendido fica em memória enquanto a app está aberta (não vai para a cloud).
 - **3.4 (#321):** a app mede e envia por volta o combustível gasto, a subida do desgaste do pneu mais gasto e o composto; ficam em `lap_consumo`, só o dono lê (migração `20261220019000_consumo_da_volta.sql`, aplicada em produção pela coordenadora a 21/12 e conferida por ela: md5 da função igual ao ficheiro, RLS e grants como no ficheiro; não verificado pela sessão A9). O programa "Gestão de pneus e combustível" fica medido no site.
 - **Decisões:**
-  - o valor de combustível do MFD (`m_fuelRemainingLaps`) **não se usa**: a especificação só diz "value on MFD" e não está confirmado se é a margem ou as voltas totais;
+  - o valor de combustível do MFD (`m_fuelRemainingLaps`) **não se usa na voz nem no plano de corrida**, que só usam o consumo medido: a especificação só diz "value on MFD". **Atualizado na 0.2.2 (24/12):** o painel do ecrã ao vivo mostra-o, porque pacotes reais publicados (testes do projeto aberto Pits n' Giggles) mostram que em corrida é a margem até ao fim e nos treinos as voltas que o depósito aguenta; o ecrã diz qual dos dois é, e na qualificação, sem prova, só mostra os kg. ⚠️ Por confirmar no nosso jogo;
   - combustível: ≥ +0,5 voltas "chega", entre −0,05 e +0,5 "à justa", ≤ −0,05 "faltam"; margens acima de 10 voltas não se dizem; idade de pneus acima de 60 não se diz;
   - desgaste e consumo para o plano só se aprendem em treinos e qualificação (a frase diz "Nos treinos"); a coordenadora sugeriu "Até agora" se a qualificação não contar como treino — ficou "Nos treinos";
   - o plano espera até 1 s na grelha pelos pacotes 7 e 10; sem eles, sai como antes;
@@ -334,9 +355,9 @@
   - **Formato:** `web/public/dados/pistas-osm.json` (contorno em longitude/latitude, simplificado a 1,5 m, 10 a 2000 pontos; curvas só se o OSM as numerar por nome, "Turn 3", "Curva 3"…). O site lê-o no build e nunca pede nada ao OSM.
   - **No site, já hoje:** o mapa da sessão mostra as **zonas de travagem** da volta do mapa (de `corner_metrics.travagem_m` até à curva, medidas ao longo do contorno, aproximadas) e, só nas pistas da lista do script ainda sem traçado (campo `em_preparacao` do ficheiro; hoje só Madrid), a frase "Traçado real desta pista (OpenStreetMap): em preparação". Nas outras pistas e jogos não se promete nada. A zona vai da travagem (ou de onde larga o acelerador, se só levanta o pé) até à curva; fica mais curta o desvio do primeiro ponto do mapa depois da meta (normalmente < 5 m, até 80 m).
   - **Quando houver traçado:** aparece por baixo do traçado do jogo, alinhado automaticamente (rotação, escala perto de 1, espelho, partida e sentido); se não encaixar (erro > 4 % do tamanho ou escala fora de 0,8–1,25, p. ex. outra configuração da pista), mostra-se só o do jogo e diz-se porquê. Sessões sem nenhuma volta com mapa passam a mostrar o traçado real sozinho.
-  - **Numeração das curvas:** a do jogo continua a ser a única nas tabelas, no mapa e na voz. Quando o OSM numerar curvas, o título de cada curva no mapa diz também a real ("Curva 3 (no traçado real: curva 4)"), só com par único a menos de 60 m. Mudar a numeração das tabelas e da voz para a real fica por decidir.
+  - **Numeração das curvas** (mudou na 0.2.2: no F1 25, com tabela confirmada, é a oficial do circuito nas tabelas, no mapa e na voz; o que se segue vale para as sessões antigas e os outros jogos): a do jogo continua a ser a única nas tabelas, no mapa e na voz. Quando o OSM numerar curvas, o título de cada curva no mapa diz também a real ("Curva 3 (no traçado real: curva 4)"), só com par único a menos de 60 m. Mudar a numeração das tabelas e da voz para a real fica por decidir.
   - **Licença (ODbL 1.0):** atribuição "© contribuidores do OpenStreetMap" visível sempre que o traçado real aparece; o ficheiro derivado é público em `/dados/pistas-osm.json` e fica sob a ODbL (não sob a FSL); parágrafo novo na §10 dos Termos nas 4 línguas e em `docs/legal/marcas-e-licencas.md`. **A versão dos textos legais não mudou** (é informação sobre dados de terceiros; não obriga a aceitar de novo). **O texto da ODbL não foi lido** (a rede não chega a opendatacommons.org): as citações de secções feitas de memória foram trocadas por ligações para a licença (https://opendatacommons.org/licenses/odbl/1-0/); confirmar o resumo antes de vender.
-  - **Espelho dos eixos:** aceita-se o traçado do jogo espelhado ou não (não está confirmado como o F1 25 orienta x/z face ao norte). Fixar por jogo quando houver dados reais: numa pista quase simétrica o espelho errado trocaria a numeração real.
+  - **Espelho dos eixos:** aceita-se o traçado do jogo espelhado ou não (no F1 25 ficou confirmado em Sakhir a 24/12: x = este, z = sul; falta ver noutras pistas e jogos). Por fixar no código do site: numa pista quase simétrica o espelho errado trocaria a numeração real.
   - **Por fazer:** o ecrã ao vivo da app (`agent/crates/live`) com o traçado real; o mapa do Duelo também com o traçado real; ver o mapa com dados reais no tema escuro (verificado só no claro, com uma forma sintética, a 1280 e 390 px).
   - **Chaves novas** (4 dicionários, para a Conta B rever): `conta.sessoes.mapa.travagem`, `.curvaReal`, `.descricaoReal`, `.real.{sobreposto, naoAlinha, emPreparacao, semVoltas, numeracaoOsm, contribuidores, dados}`.
 
