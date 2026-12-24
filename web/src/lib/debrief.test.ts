@@ -60,6 +60,30 @@ test("contexto sem voltas nem curvas não inventa nada", () => {
   assert.match(c, /no per-corner measurements/);
 });
 
+test("volta inválida com curvas: diz onde se estragou, sem ideal de uma só volta", () => {
+  // A forma da primeira sessão real (Sakhir, contrarrelógio): só a volta inválida tinha curvas.
+  const laps = [
+    volta(1, 105_645),
+    volta(2, 104_420, true, [50_000, 54_420]),
+    volta(3, 116_345, false, [61_000, 55_345], [
+      { curva: 1, travagem_m: 583.996, vmin_kmh: 74, aceleracao_m: 781.247, delta_ms: 139 },
+      { curva: 3, travagem_m: 1825.52, vmin_kmh: 151, aceleracao_m: 2034.73, delta_ms: -20 },
+      { curva: 4, travagem_m: 2161.28, vmin_kmh: 24, aceleracao_m: 2345.32, delta_ms: 10_999 },
+    ]),
+  ];
+  const c = contextoSessao({ ...sessao, laps }, "Sakhir", [], grelhaMicrosetores(laps));
+  assert.match(c, /in the valid laps yet/);
+  assert.match(c, /3 \| T4 \+10999 ms, min 24 km\/h; T1 \+139 ms, min 74 km\/h/);
+  assert.doesNotMatch(c, /T3 |Ideal lap/);
+  assert.match(c, /official numbers/);
+});
+
+test("curvas: os metros são posições na pista, não distância à curva", () => {
+  const c = contextoSessao(sessao, "Spa", [], grelhaMicrosetores(sessao.laps));
+  assert.match(c, /from the start line, not distances to the corner/);
+  assert.doesNotMatch(c, /from corner start|Last invalid laps/);
+});
+
 test("instruções na língua certa", () => {
   assert.match(instrucoes("pt-PT"), /European Portuguese/);
   assert.match(instrucoes("pt-BR"), /você/);
