@@ -730,12 +730,7 @@ pub fn install_panic_hook(log: std::sync::Arc<Log>, dir: PathBuf, pc: String) {
         }
         previous(info);
     }));
-
-    #[test]
-    fn reports_say_the_app_version() {
-        set_app_version("9.8.7");
-        set_app_version("1.1.1");
-        let r = Report::new("pc", "erro", "app", "x", &Log::new());
-        assert_eq!(r.app_version, "9.8.7");
-    }
 }
+
+#[cfg(test)]
+mod tests;

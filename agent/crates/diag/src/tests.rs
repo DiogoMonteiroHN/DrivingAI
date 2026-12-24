@@ -252,3 +252,11 @@ fn the_crash_log_never_waits_for_the_lock() {
     assert!(log.try_snapshot().is_empty());
     drop(g);
 }
+
+#[test]
+fn reports_say_the_app_version() {
+    set_app_version("9.8.7");
+    set_app_version("1.1.1");
+    let r = Report::new("pc", "erro", "app", "x", &Log::new());
+    assert_eq!(r.app_version, "9.8.7");
+}
