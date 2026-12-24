@@ -27,6 +27,8 @@ export type LadoCurva = {
   pedal: Pedal | null;
   /** Onde começa a travar ou, com `pedal` "levanta", onde larga o acelerador. */
   travagemM: number | null;
+  /** Metros que andou sem ir a fundo antes de travar (0: travou logo ao largar o acelerador). */
+  peLevantadoM: number | null;
   /** Velocidade no início e no fim do troço: o mesmo metro de pista para as duas voltas. */
   entradaKmh: number | null;
   vminKmh: number | null;
@@ -35,6 +37,9 @@ export type LadoCurva = {
   /** Mudança mais baixa (sem ponto morto nem marcha-atrás). */
   mudanca: number | null;
   ms: number | null;
+  /** Numa curva que só o mapa tem: largou o acelerador ali e no fim ainda não tinha voltado a
+   *  fundo. Pode ser já para a curva seguinte, por isso o `pedal` fica por saber. */
+  continua?: true;
 };
 
 export type CurvaAvancada = {

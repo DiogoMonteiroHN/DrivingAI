@@ -1651,7 +1651,7 @@
         "menos": "{a} was {s} s faster than {b}.",
         "igual": "{a} had the same time as {b}.",
         "semPerda": "There is no clear loss in any corner or straight.",
-        "ganho": "Your biggest gain: turn {n}, {s} s.",
+        "ganho": "Your biggest gain: {lugar}, {s} s.",
         "semProva": "Your biggest loss: {lugar}, {s} s. No measurement shows a clear difference there.",
         "semCurvas": "Your biggest loss: {lugar}, {s} s. There are no measured corners there.",
         "semMedida": "Telemetry is missing for part of the lap ({lugares}): there is no way to know what you lose or gain there.",
@@ -1685,6 +1685,14 @@
         "aceleracao": {
           "menos": "reach full throttle {x} m earlier",
           "mais": "reach full throttle {x} m later"
+        },
+        "peLevantado": {
+          "menos": "lift for {x} m less before braking",
+          "mais": "lift for {x} m more before braking"
+        },
+        "entrada": {
+          "menos": "enter {x} km/h slower",
+          "mais": "enter {x} km/h faster"
         },
         "entradaReta": {
           "menos": "start it {x} km/h slower",

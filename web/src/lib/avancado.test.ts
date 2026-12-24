@@ -93,7 +93,7 @@ test("curva a curva: as duas voltas no mesmo troço, contas à mão", () => {
   const troco = { curva: 8, w0: 350, w1: 600 };
   // A (90 km/h = 40 ms/m): trava aos 400, acelera aos 500 → 50 m a 20 + 100 a 40 + 100 a 20 = 7000 ms.
   const a = volta(400, 500, 90);
-  assert.deepEqual(medirLado(a, troco), { pedal: "trava", travagemM: 400, entradaKmh: 180, vminKmh: 88, saidaKmh: 180, aceleracaoM: 500, mudanca: 3, ms: 7000 });
+  assert.deepEqual(medirLado(a, troco), { pedal: "trava", travagemM: 400, peLevantadoM: 0, entradaKmh: 180, vminKmh: 88, saidaKmh: 180, aceleracaoM: 500, mudanca: 3, ms: 7000 });
   // B: trava aos 410 e acelera aos 490 → 80 m a 40 e 170 m a 20 = 6600 ms.
   const [c] = curvasLadoALado(a, volta(410, 490, 90), [troco]);
   assert.equal(c.b?.travagemM, 410);
@@ -163,6 +163,73 @@ test("curva a curva: sem amostras no troço não há medida nem diferença", () 
   assert.equal(curvasLadoALado(a, null, [troco])[0].b, null);
 });
 
+test("curva a curva: um buraco de telemetria não dá medidas", () => {
+  const troco = { curva: 8, w0: 350, w1: 600 };
+  // A perder velocidade até ao meio da curva, como numa travagem a sério.
+  const a = volta(400, 500, 90).map((x) => (x.d >= 400 && x.d < 450 ? { ...x, kmh: 140 - (x.d - 400) } : x));
+  const com = (de: number, ate: number) => medirLado(a.filter((x) => x.d <= de || x.d >= ate), troco);
+  const inteira = medirLado(a, troco);
+  for (const m of [20, 34, 48]) {
+    // A travagem (aos 400 m) calha no buraco: sabe-se que travou, mas não onde.
+    const travagem = com(399 - m / 2, 399 + m / 2);
+    assert.deepEqual([travagem.pedal, travagem.travagemM, travagem.vminKmh], ["trava", null, null], `${m} m`);
+    // O ponto mais lento (aos 450 m): a travagem, antes dele, viu-se.
+    const meio = com(450 - m / 2, 450 + m / 2);
+    assert.deepEqual([meio.travagemM, meio.vminKmh, meio.mudanca], [400, null, null], `${m} m`);
+    // Onde volta a fundo (aos 500 m) e à saída do troço (aos 600 m).
+    assert.equal(com(499 - m / 2, 499 + m / 2).aceleracaoM, null, `${m} m`);
+    assert.equal(com(600 - m / 2, 600 + m / 2).saidaKmh, null, `${m} m`);
+    assert.equal(com(350 - m / 2, 350 + m / 2).entradaKmh, null, `${m} m`);
+    // O tempo não depende das amostras do meio.
+    assert.equal(meio.ms, inteira.ms);
+  }
+  // Sem travar, um buraco no troço também não deixa dizer que se foi a fundo.
+  const reta = volta(2000, 2000, 180);
+  assert.equal(medirLado(reta, troco).pedal, "fundo");
+  assert.equal(medirLado(reta.filter((x) => x.d <= 430 || x.d >= 460), troco).pedal, null);
+  // Com o jogo a 10 pacotes por segundo (uma amostra a cada 100 ms) mede-se tudo na mesma.
+  let ultima = -Infinity;
+  const rala = medirLado(a.filter((x) => x.t - ultima >= 100 && ((ultima = x.t), true)), troco);
+  assert.ok([rala.travagemM, rala.vminKmh, rala.aceleracaoM, rala.entradaKmh, rala.saidaKmh].every((x) => x !== null));
+});
+
+test("curva a curva: quantos metros andou com o pé levantado antes de travar", () => {
+  const troco = { curva: 8, w0: 350, w1: 600 };
+  const a = volta(400, 500, 90);
+  const larga = (de: number) => a.map((x) => (x.d >= de && x.d < 400 ? { ...x, acel: 0 } : x));
+  assert.deepEqual([medirLado(a, troco), medirLado(larga(330), troco)].map((x) => [x.travagemM, x.peLevantadoM]), [[400, 0], [400, 70]]);
+  // Já vinha assim 100 m antes do troço: não se viu onde largou.
+  assert.equal(medirLado(larga(200), troco).peLevantadoM, null);
+});
+
+/** Uma chicane medida como uma só curva: dois vértices (390 e 440 m), com os mesmos pedais. */
+const chicane = (v1: number, v2: number, trava1: boolean, trava2: boolean): Amostra[] => {
+  let t = 0;
+  return Array.from({ length: 1001 }, (_, d) => {
+    const [um, dois] = [d >= 300 && d < 398, d >= 416 && d < 490];
+    const kmh = d === 390 ? v1 : d === 440 ? v2 : um || dois ? Math.max(v1, v2) + 5 : 180;
+    const x = am(d, Math.round(t), { kmh, acel: um || dois ? 0.2 : 1, trav: (um && trava1 && d < 380) || (dois && trava2 && d < 435) ? 0.8 : 0 });
+    t += 3600 / kmh;
+    return x;
+  });
+};
+
+test("chicane numa curva só: as duas voltas medem-se nos mesmos sítios", () => {
+  const troco = { curva: 1, w0: 250, w1: 500 };
+  // A mais lenta no segundo vértice, a outra no primeiro. Os pedais são iguais ao metro.
+  for (const [x, y] of [[[84, 78], [82, 84]], [[76, 82], [83, 80]]] as const) {
+    const [c] = curvasLadoALado(chicane(x[0], x[1], true, false), chicane(y[0], y[1], true, false), [troco]);
+    assert.deepEqual([c.a.travagemM, c.a.aceleracaoM], [300, 490]);
+    assert.deepEqual([c.b?.travagemM, c.b?.aceleracaoM], [300, 490]);
+  }
+  // Levantam na primeira e travam na segunda: as duas fizeram o mesmo.
+  const [c] = curvasLadoALado(chicane(152, 142, false, true), chicane(150, 151, false, true), [troco]);
+  assert.deepEqual([c.a.pedal, c.a.travagemM, c.b?.pedal, c.b?.travagemM], ["levanta", 300, "levanta", 300]);
+  // Com o mesmo vértice, cada medida continua a contar a partir dele.
+  const [d] = curvasLadoALado(chicane(76, 82, true, false), chicane(78, 84, true, false), [troco]);
+  assert.deepEqual([d.a.aceleracaoM, d.b?.aceleracaoM], [398, 398]);
+});
+
 test("troços: os da volta com mais curvas medidas, para todas as voltas da sessão", () => {
   const m = (curva: number, d: number) => ({ curva, travagem_m: d, aceleracao_m: d + 100 });
   const t = trocosComuns([
@@ -209,6 +276,9 @@ test("curva só no mapa: a fundo, a levantar o pé, ou a travagem da curva segui
   // Já a travar para a curva a seguir, ou ainda a sair da anterior: não é desta.
   assert.deepEqual(m(reta.map((x) => (x.d >= 480 ? { ...x, acel: 0, trav: 0.9 } : x))).slice(0, 3), [null, null, null]);
   assert.deepEqual(m(reta.map((x) => (x.d < 360 ? { ...x, acel: 0.6 } : x))).slice(0, 3), [null, null, null]);
+  // Levanta o pé ali e só volta a fundo depois do troço: pode ser já para a seguinte, mas largou.
+  const longo = medirLado(reta.map((x) => (x.d >= 380 && x.d < 520 ? { ...x, acel: 0.5 } : x)), troco);
+  assert.deepEqual([longo.pedal, longo.continua, medirLado(reta, troco).continua], [null, true, undefined]);
   // O número e o cursor ficam no meio da curva, não no ponto mais lento do troço.
   const [c] = curvasLadoALado(volta(480, 600, 90), null, [troco]);
   assert.deepEqual([c.apice, c.soNoMapa], [400, true]);

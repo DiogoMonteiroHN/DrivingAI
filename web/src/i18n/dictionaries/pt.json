@@ -1651,7 +1651,7 @@
         "menos": "{a} foi {s} s mais rápida do que {b}.",
         "igual": "{a} fez o mesmo tempo do que {b}.",
         "semPerda": "Não há nenhuma perda clara numa curva ou reta.",
-        "ganho": "Onde mais ganhas: curva {n}, {s} s.",
+        "ganho": "Onde mais ganhas: {lugar}, {s} s.",
         "semProva": "Onde mais perdes: {lugar}, {s} s. Aí nenhuma medida mostra uma diferença clara.",
         "semCurvas": "Onde mais perdes: {lugar}, {s} s. Aí não há nenhuma curva medida.",
         "semMedida": "Falta telemetria numa parte da volta ({lugares}): aí não se sabe quanto perdes ou ganhas.",
@@ -1685,6 +1685,14 @@
         "aceleracao": {
           "menos": "aceleras a fundo {x} m mais cedo",
           "mais": "aceleras a fundo {x} m mais tarde"
+        },
+        "peLevantado": {
+          "menos": "andas menos {x} m com o pé levantado antes de travar",
+          "mais": "andas mais {x} m com o pé levantado antes de travar"
+        },
+        "entrada": {
+          "menos": "entras {x} km/h mais devagar",
+          "mais": "entras {x} km/h mais depressa"
         },
         "entradaReta": {
           "menos": "entras {x} km/h mais devagar",
