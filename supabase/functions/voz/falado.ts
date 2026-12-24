@@ -35,14 +35,24 @@ interface Lingua {
   decima: Unidade;
   centesima: Unidade;
   milesima: Unidade;
+  /** Em minúsculas (é assim que se procuram). */
   unidades: Record<string, Unidade>;
+  /** "1/2" etc.; antes de um nome feminino, `meia`; antes de "de", `metade`. */
+  fracoes: Record<string, string>;
+  meia: string;
+  metade: string;
   /** Nomes femininos a seguir ao número ("duas voltas"). */
   feminino: RegExp;
+  /** Outras palavras no feminino: dizem o género ("duas inválidas"), menos numa lista com
+   *  etiqueta ("curvas um e dois seguidas"). */
+  concorda: RegExp;
   /** Nomes masculinos a seguir ao número (ES: "un", "veintiún"); com os femininos, dizem que
    *  "2.678 metros" são milhares. */
   masculino: RegExp;
   /** Antes do número, é um nome e não uma conta: "volta dois", "curva vinte e um". */
   etiqueta: RegExp;
+  /** ES: palavras que não são o que se conta ("uno es…"); antes de qualquer outra, "un". */
+  isolado?: RegExp;
   /** Artigo masculino que concordava com "segundos" e passa a concordar com "décimas". */
   artigos: Record<string, string>;
 }
@@ -161,9 +171,21 @@ const PORTUGUES: Lingua = {
     "°": ["grau", "graus", "m"],
     "%": ["por cento", "por cento", "n"],
     x: ["vez", "vezes", "f"],
+    mph: ["milha por hora", "milhas por hora", "f"],
+    rpm: ["rpm", "rpm", "f"],
+    psi: ["psi", "psi", "m"],
+    bar: ["bar", "bar", "m"],
+    kpa: ["quilopascal", "quilopascais", "m"],
+    nm: ["newton-metro", "newton-metros", "m"],
+    g: ["G", "G", "m"],
   },
+  fracoes: { "1/2": "meio", "1/3": "um terço", "2/3": "dois terços", "1/4": "um quarto", "3/4": "três quartos" },
+  meia: "meia",
+  metade: "metade",
   feminino:
-    /^(?:voltas?|curvas?|d[ée]cimas?|cent[ée]simas?|mil[ée]simas?|vez(?:es)?|horas?|corridas?|paradas?|sa[íi]das?|freadas?|pessoas?|pistas?|tentativas?|semanas?|rodas?|mudanças?|marchas?|coisas?|retas?|v[áa]lidas?|inv[áa]lidas?|últimas?|primeiras?|boas?|novas?|rpm|das|contam?|placas?|referências?|equipas?|equipes?|bandeiras?|zonas?|vitórias?|medidas?|\p{L}{2,20}(?:ção|ções|são|sões|gem|gens|dades?))$/iu,
+    /^(?:voltas?|curvas?|d[ée]cimas?|cent[ée]simas?|mil[ée]simas?|vez(?:es)?|horas?|corridas?|paradas?|sa[íi]das?|freadas?|pessoas?|pistas?|tentativas?|semanas?|rodas?|mudanças?|marchas?|coisas?|retas?|rpm|placas?|referências?|equipas?|equipes?|bandeiras?|zonas?|vitórias?|medidas?|s[ée]ries?|chicanes?|tarefas?|asas?|linhas?|trajet[óo]rias?|falhas?|zebras?|chances?|largadas?|rondas?|etapas?|partes?|provas?|perguntas?|dicas?|diferenças?|\p{L}{2,20}(?:ção|ções|são|sões|gem|gens|dades?))$/iu,
+  concorda:
+    /^(?:v[áa]lidas?|inv[áa]lidas?|últimas?|primeiras?|boas?|novas?|outras?|[úu]nicas?|limpas?|r[áa]pidas?|lentas?|das|contam?|\p{L}{3,20}(?:adas?|idas?))$/iu,
   masculino: /^(?:metros?|quil[óôo]metros?|quilos?|litros?|graus?|pontos?|caracteres|euros?)$/iu,
   etiqueta: /(?<!\p{L})(?:voltas?|curvas?|setor(?:es)?|lugar|posição|mudança|marcha|placas?|mapa|modo|nível|número|plano)\s$/iu,
   artigos: { os: "as", dos: "das", nos: "nas", aos: "às", uns: "umas", esses: "essas", estes: "estas", pelos: "pelas" },
@@ -216,12 +238,26 @@ const LINGUAS: Record<string, Lingua> = {
       "°": ["grado", "grados", "m"],
       "%": ["por ciento", "por ciento", "n"],
       x: ["vez", "veces", "f"],
+      mph: ["milla por hora", "millas por hora", "f"],
+      rpm: ["rpm", "rpm", "f"],
+      psi: ["psi", "psi", "m"],
+      bar: ["bar", "bar", "m"],
+      kpa: ["kilopascal", "kilopascales", "m"],
+      nm: ["newton metro", "newton metros", "m"],
+      g: ["G", "G", "m"],
     },
+    fracoes: { "1/2": "medio", "1/3": "un tercio", "2/3": "dos tercios", "1/4": "un cuarto", "3/4": "tres cuartos" },
+    meia: "media",
+    metade: "la mitad",
     feminino:
-      /^(?:vueltas?|curvas?|d[ée]cimas?|cent[ée]simas?|mil[ée]simas?|vez|veces|horas?|carreras?|paradas?|salidas?|frenadas?|personas?|pistas?|semanas?|ruedas?|marchas?|cosas?|rectas?|v[áa]lidas?|inv[áa]lidas?|últimas?|primeras?|buenas?|nuevas?|rpm|las|cuentan?|placas?|referencias?|banderas?|zonas?|victorias?|\p{L}{2,20}(?:ci[óo]n|ciones|si[óo]n|siones|dad|dades))$/iu,
+      /^(?:vueltas?|curvas?|d[ée]cimas?|cent[ée]simas?|mil[ée]simas?|vez|veces|horas?|carreras?|paradas?|salidas?|frenadas?|personas?|pistas?|semanas?|ruedas?|marchas?|cosas?|rectas?|rpm|placas?|referencias?|banderas?|zonas?|victorias?|series?|tandas?|tareas?|trazadas?|l[íi]neas?|trayectorias?|pruebas?|chicanes?|rondas?|etapas?|partes?|preguntas?|diferencias?|\p{L}{2,20}(?:ci[óo]n|ciones|si[óo]n|siones|dad|dades))$/iu,
+    concorda:
+      /^(?:v[áa]lidas?|inv[áa]lidas?|últimas?|primeras?|buenas?|nuevas?|otras?|solas?|[úu]nicas?|limpias?|r[áa]pidas?|lentas?|las|cuentan?|\p{L}{3,20}(?:adas?|idas?))$/iu,
     masculino:
       /^(?:segundos?|minutos?|metros?|kil[óo]metros?|kilos?|litros?|grados?|puntos?|coches?|sector(?:es)?|avisos?|intentos?|puestos?|neum[áa]ticos?|juegos?|d[íi]as?|clics?|stints?|pilotos?|rival(?:es)?|bar(?:es)?|psi)$/iu,
     etiqueta: /(?<!\p{L})(?:vueltas?|curvas?|sector(?:es)?|puesto|posición|marcha|placas?|mapa|modo|nivel|número|plan)\s$/iu,
+    isolado:
+      /^(?:al?|del?|y|e|o|u|en|con|sin|por|para|entre|hasta|desde|sobre|seg[úu]n|que|si|se|no|ni|ya|m[áa]s|menos|cada|como|pero|porque|cuando|mientras|donde|antes|despu[ée]s|luego|hoy|ahora|sólo|tambi[ée]n|muy|la|las|el|los|lo|te|me|le|tu|su|es|son|era|eran|fue|fueron|est[áa]|est[áa]n|ha|han|hay|tiene|queda|quedan|vale|valen|sale|llega|sigue|\p{L}{1,20}ó)$/iu,
     artigos: { los: "las", unos: "unas", esos: "esas", estos: "estas" },
   },
   "en-GB": {
@@ -255,10 +291,21 @@ const LINGUAS: Record<string, Lingua> = {
       "°": ["degree", "degrees", "n"],
       "%": ["per cent", "per cent", "n"],
       x: ["time", "times", "n"],
+      mph: ["mile an hour", "miles an hour", "n"],
+      rpm: ["rpm", "rpm", "n"],
+      psi: ["psi", "psi", "n"],
+      bar: ["bar", "bar", "n"],
+      kpa: ["kilopascal", "kilopascals", "n"],
+      nm: ["newton metre", "newton metres", "n"],
+      g: ["G", "G", "n"],
     },
+    fracoes: { "1/2": "half", "1/3": "one third", "2/3": "two thirds", "1/4": "one quarter", "3/4": "three quarters" },
+    meia: "half",
+    metade: "half",
     feminino: /^$/,
+    concorda: /^$/,
     masculino: /^$/,
-    etiqueta: /^$/,
+    etiqueta: /(?<!\p{L})(?:laps?|turns?|corners?|sectors?|gear|position|map|mode|level|number)\s$/iu,
     artigos: {},
   },
 };
@@ -334,58 +381,105 @@ function dizerSegundos(int: string, dec: string | undefined, l: Lingua): { texto
 
 // ---- Expressões -------------------------------------------------------------------------
 
-const NUM = String.raw`\d{1,12}(?:[.,]\d{1,12}){0,4}(?!\d)`;
+const NUM = String.raw`\d{1,12}(?:[.,]\d{1,12}){0,11}(?!\d)`;
 /** Não a meio de uma palavra, de um código ("B1.6.3a") nem de outro número. */
 const INICIO = String.raw`(?<![\p{L}\p{N}_]|\p{N}[.,])`;
 const FIM = String.raw`(?![\p{L}\p{N}_])`;
 /** Sinal colado ao número ("-0,3"); com espaço, só + ± − (o "- " é um travessão), ou "- 0,3"
- *  no princípio, depois de dois pontos ou de um parêntese. */
-const SINAL = String.raw`(?<![\p{L}_])[+±−]\s?|(?<![\p{L}\p{N}_])[-–](?=\d)|(?<=(?:^|[:(])\s?)[-–]\s(?=\d{1,3}[.,]\d)`;
+ *  depois de um parêntese ou de uma curva ou setor ("T6: - 0,271 s"). */
+const SINAL = String.raw`(?<![\p{L}_])[+±−]\s?|(?<![\p{L}\p{N}_])[-–](?=\d)|` +
+  String.raw`(?<=\(\s?|(?<!\p{L})(?:[TS]|[Cc]urva|[Ss]ec?tor|[Tt]urn|[Cc]orner)\s?\d{1,2}[A-Z]?\s?:\s?|(?<![\p{L}\p{N}])\d{1,2}[A-Z]\s?:\s?)[-–]\s(?=\d{1,3}[.,]\d)`;
 const SEGUNDOS = "segundos?|seconds?|segs?|secs?|s";
 const RE_SEGUNDOS = new RegExp(`^(?:${SEGUNDOS})$`);
-const UNIDADES = String.raw`km\/h|kmh|kph|m\/s|km|cm|mm|ms|min|kg|m|h|[lL]|x|[°º]\s?C|°|%|${SEGUNDOS}`;
+/** "º" só são graus com decimais ("-3,5º"); sem elas, é a RE_ORDINAL que decide. */
+const UNIDADES = String.raw`[Kk][Mm]\/[Hh]|[Kk][Mm][Hh]|[Kk][Pp][Hh]|[Mm][Pp][Hh]|m\/s|km|cm|mm|ms|min|kg|m|h|[lL]|x|` +
+  String.raw`[Rr][Pp][Mm]|[Pp][Ss][Ii]|[Bb][Aa][Rr]|[Kk][Pp][Aa]|N[mM]|[gG]|[°º]\s?C|°|(?<=[.,]\d{1,3})º|%|${SEGUNDOS}`;
 
 const RE_BARRA = /(?<![\p{L}\p{N}.,/:])(\d{1,4})\/(\d{1,4})(?:\/(\d{1,4}))?(?![\p{L}\p{N}/]|[.,]\d)/gu;
 const RE_SIGLAS_SEGUIDAS = /(?<=\p{L}\p{N}{1,3})[-–/](?=\p{L}{1,3}\p{N})/gu;
+const LIGACAO = "(?:e|a|o|u|y|ou|de|para|até|hasta|and|or|to|of)";
+/** "1 486 m", "10 000 voltas": milhares com espaço (só com unidade ou nome a seguir). */
+const RE_MILHARES = new RegExp(
+  `(?<![\\p{L}\\p{N}_.,:/]|\\d{3}\\s)([1-9]\\d?\\s\\d{3}|[1-9]\\d{2}\\s000)(?=(?:(?:[-–]|\\s${LIGACAO}\\s)\\d{1,3}\\s\\d{3})?(?:[.,]\\d{1,3})?(?:\\s?(?:m|km|ms|kg|[Rr][Pp][Mm])${FIM}|\\s(\\p{L}{2,30})))`,
+  "gu",
+);
+/** "20m-30m": a unidade repetida diz-se uma vez, no fim. */
+const RE_UNIDADE_REPETIDA = new RegExp(`(?<=\\d)\\s?(${UNIDADES})(?=[-–]${NUM}\\s?\\1${FIM})`, "gu");
 const RE_HORAS = new RegExp(`${INICIO}(\\d{1,2}):([0-5]\\d):([0-5]\\d)(?:[.,](\\d{1,3}))?(?!\\p{N}|[:.,]\\p{N})`, "gu");
-const RE_VOLTA = new RegExp(`(${SINAL})?${INICIO}(\\d{1,3}):([0-5]\\d)(?:[.,](\\d{1,3}))?(?!\\p{N}|[:.,]\\p{N})(?:\\s?(${SEGUNDOS})${FIM})?`, "gu");
+const RE_VOLTA = new RegExp(`(${SINAL})?${INICIO}(\\d{1,3}):([0-5]\\d)(?:[.,](\\d{1,3}))?(?!\\p{N}|[:.,]\\p{N})(?:(\\s?)(${SEGUNDOS})${FIM})?`, "gu");
+/** Em inglês, "the low 58s" são os tempos de 58, não segundos. */
+const RE_CASA_EN = /(?<=(?<!\p{L})(?:in(?:to)?\sthe|low|mid|high)[\s-])([5-9]\d)s(?![\p{L}\p{N}_])/gu;
 const RE_MIN_SEG = new RegExp(`(${SINAL})?${INICIO}(\\d{1,2})(?:m|'|\\s?min)\\s?([0-5]\\d)(?:[.,](\\d{1,3}))?\\s?(?:${SEGUNDOS})${FIM}`, "gu");
 const RE_ORDINAL = /(?<![\p{L}\p{N}_]|\p{N}[.,])(\d{1,3})(?:(\.?)([ªº])(?!\s?C(?!\p{L}))|(\.?er|st|nd|rd|th)(?![\p{L}\p{N}]))/gu;
+/** Inteiro ou nada: com uma unidade desconhecida colada, "24,5xyz" não se parte em "24" e ",5xyz". */
 const RE_NUMERO = new RegExp(
-  `(?:(?<!\\p{L})(\\p{L}{2,12})\\s)?(${SINAL})?${INICIO}(${NUM})((?:[-–]${NUM}){0,11})(?:\\s?(${UNIDADES})${FIM})?(?![\\p{L}\\p{N}_]|[-–]\\d)`,
+  `(?:(?<!\\p{L})(\\p{L}{2,12})\\s)?(${SINAL})?${INICIO}(${NUM})((?:[-–]${NUM}){0,11})(?:\\s?(${UNIDADES})${FIM}|(?![\\p{L}\\p{N}_]|[-–.,]\\d))`,
   "gu",
 );
 const RE_SIGLA = new RegExp(`${INICIO}(\\p{L}{1,10})(\\d{1,4})(\\p{L}?)(?![\\p{L}\\p{N}_]|[.,]\\d)`, "gu");
 const RE_NUMERO_LETRA = new RegExp(`${INICIO}(\\d{1,4})(\\p{L}{1,2})(?![\\p{L}\\p{N}_]|[.,]\\d)`, "gu");
 
-const LIGACAO = "(?:e|a|o|u|y|ou|de|and|or|to|of)";
 /** O número sem unidade é o primeiro de uma lista que acaba em segundos ("entre 0,2 e 0,3 s"). */
 const RE_LISTA_SEGUNDOS = new RegExp(`^(?:(?:,|\\s${LIGACAO})\\s[+\\-−–]?\\d{1,3}[.,]\\d{1,3}){1,6}\\s?(?:${SEGUNDOS})${FIM}`, "u");
-const RE_NOME = new RegExp(`^(?:[-–/\\s]${LIGACAO}\\s\\d{1,4})?\\s(\\p{L}{1,30})(?:\\s(\\p{L}{1,30}))?`, "iu");
+const RE_NOME = new RegExp(`^([-–/\\s]${LIGACAO}\\s\\d{1,4})?\\s(\\p{L}{1,30})(?:\\s(\\p{L}{1,30}))?(?:\\s(\\p{L}{1,30}))?`, "iu");
 const RE_LISTA_ANTES = new RegExp(`\\s\\d{1,4}(?:(?:,|\\s${LIGACAO})\\s\\d{1,4}){0,8}(?:,|\\s${LIGACAO})\\s$`, "iu");
-/** Entre o número e o nome, não dizem o género ("as 2 melhores voltas", "2 de las 12"). */
-const NEUTROS = /^(?:de|melhores|piores|seguintes|restantes|mejores|peores|siguientes)$/iu;
+/** Entre o número e o nome, não dizem o género ("as 2 melhores voltas", "2 foram invalidadas"). */
+const NEUTROS =
+  /^(?:só|mais|m[áa]s|melhores|piores|seguintes|restantes|mejores|peores|siguientes|são|foram|eram|estão|ficaram|son|fueron|eran|est[áa]n|quedaron)$/iu;
+/** O mesmo, mas depois de um artigo é a volta ou a curva com esse número ("a 2 foi boa"). */
+const VERBOS_UM = /^(?:é|foi|era|está|ficou|es|fue|quedó)$/iu;
+const RE_ARTIGO_UM = /(?<!\p{L})(?:[aà]|na|da|la|el|del|al)\s$/iu;
+/** Outras coisas com número ("série 1/3", "la tanda 1"), nas 4 línguas. */
+const RE_NUMERADO =
+  /(?<!\p{L})(?:s[ée]ries?|tandas?|etapas?|rondas?|partes?|fases?|stints?|grupos?|sess(?:ão|ões)|sesi(?:ón|ones)|objetivos?|pass?os?|tare(?:f?a)s?|pilotos?|equip[aeo]s?|carros?|coches?|sets?|stages?|rounds?|parts?|steps?|sessions?|goals?)\s$/iu;
 
-/** O género de um número sem unidade, pelo nome que se segue; uma etiqueta antes ("volta 2",
- *  "voltas 1, 2") ganha. */
+/** O número é um de uma lista com etiqueta ("voltas 1, 2"). */
+const naLista = (antes: string, l: Lingua) => l.etiqueta.test(antes.slice(-80).replace(RE_LISTA_ANTES, " "));
+
+/** O género de um número sem unidade, pelo nome que se segue. A etiqueta logo antes ("volta 2")
+ *  ganha; a de uma lista perde para o nome ("na curva 6 e 2 décimas na curva 9"). */
 function generoDe(antes: string, depois: string, l: Lingua): Genero {
   const a = antes.slice(-80);
-  if (l.etiqueta.test(a) || l.etiqueta.test(a.replace(RE_LISTA_ANTES, " "))) return "n";
-  const m = RE_NOME.exec(depois.slice(0, 80));
-  for (const p of m ? [m[1], m[2]] : []) {
+  if (l.etiqueta.test(a)) return "n";
+  const m = RE_NOME.exec(depois.slice(0, 120));
+  if (!m) return "n";
+  const lista = naLista(a, l);
+  if (lista && m[1]) return "n";
+  for (const [i, p] of [m[2], m[3], m[4]].entries()) {
     if (!p) break;
-    if (l.feminino.test(p)) return "f";
-    if (l.masculino.test(p)) return "m";
-    if (!NEUTROS.test(p)) break;
+    if (l.feminino.test(p) || (!lista && l.concorda.test(p))) return "f";
+    // "uno o dos metros", mas "un metro".
+    if (l.masculino.test(p)) return m[1] ? "n" : "m";
+    if (lista) return "n";
+    // "1 de las 12", mas não "a 200 de entrada".
+    if (i === 0 && p.toLowerCase() === "de" && m[3]?.toLowerCase() === "las") continue;
+    if (!NEUTROS.test(p) && !(VERBOS_UM.test(p) && !RE_ARTIGO_UM.test(a))) break;
   }
-  return "n";
+  return !l.isolado || m[1] || l.isolado.test(m[2]) || /(?<!\p{L})(?:el|la|del|al)\s$/iu.test(a) || RE_NUMERADO.test(a) ? "n" : "m";
+}
+
+/** O que se mede em frações, a seguir a "3/4" ("de acelerador", "volta", "a tenth"). */
+const RE_FRACAO_DE =
+  /^\s(d[aeo]s?|del|of|the|an?(?=\s(?:second|tenth|lap)(?!\p{L}))|voltas?|vueltas?|laps?|curva|segundo|second|d[ée]cim[ao]|tenth|acelerador|travão|travagem|freio|freno|brakes?|braking|throttle|gas|pedal|pista|reta|recta|straight)(?!\p{L})/iu;
+const RE_FRACAO_A = /(?<!\p{L})(?:a|ao|até|al|hasta|at|to)\s$/iu;
+const RE_FRACAO_ATE = /^\s(?:a|to)\s[123]\/[234](?!\d)/u;
+
+/** "3/4 de acelerador" → "três quartos"; null se for uma contagem ("3/4 voltas", "curvas 3/4"). */
+function dizerFracao(f: string, antes: string, depois: string, l: Lingua): string | null {
+  const dita = l.fracoes[f];
+  if (!dita || naLista(antes, l) || l.etiqueta.test(antes.slice(-80)) || RE_NUMERADO.test(antes.slice(-40))) return null;
+  const nome = RE_FRACAO_DE.exec(depois.slice(0, 40))?.[1].toLowerCase();
+  if (nome === undefined ? !RE_FRACAO_A.test(antes.slice(-10)) && !RE_FRACAO_ATE.test(depois) : /^(?:voltas|vueltas|laps)$/.test(nome)) return null;
+  const de = nome !== undefined && /^d/.test(nome) && !/^d[ée]c/.test(nome);
+  if (f === "1/2") return de ? l.metade : nome !== undefined && l.feminino.test(nome) ? l.meia : dita;
+  return nome === undefined || de || l === LINGUAS["en-GB"] ? dita : `${dita} de`;
 }
 
 function unidadeDe(un: string, l: Lingua): Unidade {
   if (RE_SEGUNDOS.test(un)) return l.segundo;
   if (/^[°º]/.test(un)) return l.unidades["°"];
-  const outras: Record<string, Unidade> = { min: l.minuto, h: l.hora, ms: l.milesima, L: l.unidades.l, kmh: l.unidades["km/h"], kph: l.unidades["km/h"] };
-  return outras[un] ?? l.unidades[un];
+  const outras: Record<string, Unidade> = { min: l.minuto, h: l.hora, ms: l.milesima, kmh: l.unidades["km/h"], kph: l.unidades["km/h"] };
+  return outras[un.toLowerCase()] ?? l.unidades[un.toLowerCase()];
 }
 
 function sinalDe(s: string | undefined, l: Lingua): string {
@@ -403,6 +497,9 @@ function dizerVolta(min: string, seg: string, dec: string | undefined, l: Lingua
   if (zeros(dec)) return Number(seg) === 0 ? minutos : `${minutos}${l.e}${dizerSegundos(seg, undefined, l).texto}`;
   return `${minutos}${l.e}${l.inteiro(Number(seg), "n")} ${l.virgula} ${algarismos(dec, l)}`;
 }
+
+/** "the 1:44s" → "the one forty-fours". */
+const pluralEn = (s: string) => (s.endsWith("y") ? `${s.slice(0, -1)}ies` : s.endsWith("x") ? `${s}es` : `${s}s`);
 
 /** Anos em inglês: "twenty twenty-six". */
 function ano(n: number): string | null {
@@ -462,9 +559,9 @@ function dizerQuantidade(q: Quantidade, l: Lingua): string | null {
 
   const u = q.un === undefined ? undefined : unidadeDe(q.un, l);
   const g = u ? u[2] : generoDe(q.antes, q.depois, l);
-  const ditos = nums.map((x) => {
+  const ditos = nums.map((x, i) => {
     const n = u || "partes" in x || x.dec !== undefined || x.int.length !== 4 ? null : Number(x.int);
-    return (n !== null && l === LINGUAS["en-GB"] && !RE_CONTAGEM_EN.test(q.depois) && ano(n)) || dizerNumero(x, l, g);
+    return (n !== null && l === LINGUAS["en-GB"] && !RE_CONTAGEM_EN.test(q.depois) && ano(n)) || dizerNumero(x, l, g === "m" && i < nums.length - 1 ? "n" : g);
   });
   const ultimo = nums[nums.length - 1];
   const unidade = !u ? "" : ` ${"partes" in ultimo || ultimo.dec !== undefined ? u[1] : comUnidade(Number(ultimo.int), u)}`;
@@ -474,34 +571,49 @@ function dizerQuantidade(q: Quantidade, l: Lingua): string | null {
 // ---- Texto ------------------------------------------------------------------------------
 
 function converter(texto: string, l: Lingua): string {
+  const en = l === LINGUAS["en-GB"];
   return texto
     .replace(/(^|[\s(+\-−–±])([.,]\d)/g, (_, a: string, b: string) => `${a}0${b}`)
     .replace(/(\d)\s?[x×]\s?(?=\d)/g, "$1 x ")
+    // Em inglês os milhares não levam espaço: "turn 6 126 km/h" são dois números.
+    .replace(RE_MILHARES, (cru: string, n: string, nome: string | undefined, i: number, todo: string) => {
+      const antes = todo.slice(0, i);
+      const sim = !en && !l.etiqueta.test(antes.slice(-80)) && !naLista(antes, l) && (nome === undefined || l.feminino.test(nome) || l.masculino.test(nome));
+      return sim ? n.replace(/\s/, "") : cru;
+    })
     // Dois números seguidos colavam-se: "T9 0,042 s" ouvia-se "T novecentos e quarenta e dois".
     .replace(/(\d[A-Z]?)\s(?=\d)/g, "$1, ")
-    .replace(RE_BARRA, (_, a: string, b: string, c?: string) =>
-      c === undefined && Number(a) >= Number(b) ? `${a}, ${b}` : [a, b, c].filter(Boolean).join(l.de))
+    .replace(RE_UNIDADE_REPETIDA, "")
+    .replace(RE_BARRA, (cru: string, a: string, b: string, c: string | undefined, i: number, todo: string) =>
+      dizerFracao(cru, todo.slice(0, i), todo.slice(i + cru.length), l) ??
+        (c === undefined && Number(a) >= Number(b) ? `${a}, ${b}` : [a, b, c].filter(Boolean).join(l.de)))
     .replace(RE_SIGLAS_SEGUIDAS, ", ")
     .replace(RE_HORAS, (_, h: string, m: string, s: string, dec?: string) =>
       `${l.inteiro(Number(h), l.hora[2])} ${comUnidade(Number(h), l.hora)}, ` +
       `${l.inteiro(Number(m), l.minuto[2])} ${comUnidade(Number(m), l.minuto)}${l.e}${
         dec && !zeros(dec) ? `${l.inteiro(Number(s), "n")} ${l.virgula} ${algarismos(dec, l)}` : dizerSegundos(s, undefined, l).texto
       }`)
-    .replace(RE_VOLTA, (_, sinal: string | undefined, m: string, s: string, dec?: string, un?: string) => {
+    .replace(RE_VOLTA, (_, sinal: string | undefined, m: string, s: string, dec?: string, espaco?: string, un?: string) => {
       const v = dizerVolta(m, s, dec, l);
+      if (en && un === "s" && !espaco && !dec && Number(m) > 0) return `${sinalDe(sinal, l)}${pluralEn(v)}`;
       return `${sinalDe(sinal, l)}${v}${un && !v.endsWith(l.segundo[1]) && Number(m) > 0 ? ` ${l.segundo[1]}` : ""}`;
     })
     .replace(RE_MIN_SEG, (_, sinal: string | undefined, m: string, s: string, dec?: string) =>
       `${sinalDe(sinal, l)}${dizerVolta(m, s, dec ?? "0", l)}`)
-    .replace(RE_ORDINAL, (cru: string, d: string, ponto: string | undefined, genero: string | undefined, sufixo: string | undefined) => {
+    .replace(RE_CASA_EN, (cru: string, n: string) => (en ? pluralEn(l.inteiro(Number(n), "n")) : cru))
+    .replace(RE_ORDINAL, (cru: string, d: string, ponto: string | undefined, genero: string | undefined, sufixo: string | undefined, i: number, todo: string) => {
       const n = Number(d);
+      const primer = l === LINGUAS["es-ES"] ? { 1: "primer", 3: "tercer" }[n] : undefined;
       if (genero) {
-        // "45º" sem ponto são graus mal escritos, não o quadragésimo quinto.
-        if (genero === "º" && !ponto && n > 30) return `${l.inteiro(n, "m")} ${l.unidades["°"][1]}`;
-        return l.ordinal(n, genero === "ª") ?? l.inteiro(n, "n");
+        // "45º" sem ponto e "-3º" são graus mal escritos, não o quadragésimo quinto.
+        if (genero === "º" && !ponto && (n > 30 || /(?<![\p{L}\p{N}ªº])[-–+−±]$/u.test(todo.slice(0, i)))) return `${d}°`;
+        const nome = /^\s(\p{L}{1,30})/u.exec(todo.slice(i + cru.length))?.[1];
+        const contado = l.isolado !== undefined && nome !== undefined && !l.isolado.test(nome);
+        if (genero === "º" && contado && primer) return primer;
+        return l.ordinal(n, genero === "ª") ?? l.inteiro(n, genero === "ª" ? "f" : contado ? "m" : "n");
       }
-      if (sufixo?.endsWith("er")) return l === LINGUAS["es-ES"] && (n === 1 || n === 3) ? (n === 1 ? "primer" : "tercer") : cru;
-      return l === LINGUAS["en-GB"] ? l.ordinal(n, false) ?? cru : cru;
+      if (sufixo?.endsWith("er")) return primer ?? cru;
+      return en ? l.ordinal(n, false) ?? cru : cru;
     })
     .replace(RE_NUMERO, (cru: string, palavra: string | undefined, sinal: string | undefined, num: string, mais: string, un: string | undefined, ...resto) => {
       const todo = resto.at(-1) as string;
@@ -528,7 +640,8 @@ export function textoFalado(texto: string, lingua: string, max = Infinity): stri
   if (tudo.length <= max) return tudo;
   let falta = texto.length;
   let dito = "";
-  for (const parte of texto.split(/(?<=[.!?…;,:]\s)/)) {
+  // Sem separar um número do que vem antes ("T6: - 0,271 s", "voltas 1, 2").
+  for (const parte of texto.split(/(?<=[.!?…;,:]\s)(?![-–+−±\d])/)) {
     falta -= parte.length;
     const p = converter(parte, l);
     dito += dito.length + p.length + falta <= max ? p : parte;
