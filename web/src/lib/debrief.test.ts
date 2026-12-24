@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  contextoSessao, conversaParaModelo, instrucoes, limparTexto, type SessaoDebrief, validarResposta,
+  contextoSessao, conversaParaModelo, instrucoes, limparTexto, type Mensagem, notaDaVoz, type SessaoDebrief, validarResposta,
 } from "./debrief.ts";
 import { ondeAnulada, zonasDaSessao } from "./anulada.ts";
 import { grelhaMicrosetores } from "./microsetores.ts";
@@ -361,4 +361,26 @@ test("conversa alterna papéis e começa pelo piloto", () => {
     { role: "assistant", content: "Resumo" },
     { role: "user", content: "a\n\nb\n\nc" },
   ]);
+});
+
+test("continuar por escrito o que se disse por voz: marcado, com quem o disse", () => {
+  const escrito: Mensagem[] = [{ papel: "engenheiro", texto: "Resumo" }, { papel: "piloto", texto: "ok" }];
+  assert.equal(notaDaVoz(escrito), "", "sem voz, as instruções ficam como sempre");
+  const tudo: Mensagem[] = [
+    ...escrito,
+    { papel: "engenheiro", texto: "Vamos aos pneus.", origem: "voz", especialista: null },
+    { papel: "engenheiro", texto: "médios: 2,10% de desgaste por volta.", origem: "voz", especialista: "pneus" },
+    { papel: "piloto", texto: "senti-os a cair", origem: "voz", especialista: null },
+  ];
+  assert.deepEqual(conversaParaModelo(tudo, "e agora por escrito", "Começa"), [
+    { role: "user", content: "Começa" },
+    { role: "assistant", content: "Resumo" },
+    { role: "user", content: "ok" },
+    { role: "assistant", content: "[spoken] Vamos aos pneus.\n\n[spoken by the tyre specialist] médios: 2,10% de desgaste por volta." },
+    { role: "user", content: "[spoken] senti-os a cair\n\ne agora por escrito" },
+  ]);
+  assert.match(notaDaVoz(tudo), /carry on from what was said/);
+  // Se o modelo copiar uma marca, o piloto não a vê.
+  assert.equal(validarResposta({ resposta: "[spoken by the fuel and energy specialist] Vamos. [spoken] Ok." })?.resposta, "Vamos. Ok.");
+  assert.equal(validarResposta({ resposta: "[spoken] " }), null);
 });

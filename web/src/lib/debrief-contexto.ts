@@ -1,11 +1,11 @@
-/** A montagem do que o engenheiro sabe de uma sessão, num só sítio: hoje usa-a o debrief escrito,
- *  depois também a chamada por voz. Todas as leituras são com a sessão do piloto (RLS). O que
- *  vem de módulos só do servidor (programas, dicionário, frases) entra por `dep`: assim este
+/** A montagem do que o engenheiro sabe de uma sessão, num só sítio: usam-na o debrief escrito e a
+ *  conversa por voz (lib/chamada-valores). Todas as leituras são com a sessão do piloto (RLS). O
+ *  que vem de módulos só do servidor (programas, dicionário, frases) entra por `dep`: assim este
  *  ficheiro corre nos testes (node --test). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { lerAnuladas } from "./anulada-dados.ts";
-import { contextoSessao, type DecisaoAnterior, type SessaoDebrief } from "./debrief.ts";
-import { type FactosEquipa, factosEquipa, factosParaModelo } from "./equipa-factos.ts";
+import { contextoSessao, type DecisaoAnterior, type SessaoDebrief, type VoltaDebrief } from "./debrief.ts";
+import { type FactosEquipa, factosEquipa, factosParaModelo, type LeiturasEquipa } from "./equipa-factos.ts";
 import { lerLeiturasEquipa } from "./equipa-factos-dados.ts";
 import { grelhaMicrosetores } from "./microsetores.ts";
 import { rotuloPista } from "./pistas.ts";
@@ -28,7 +28,11 @@ export type DependenciasContexto = {
   frases: () => Promise<Record<string, string>>;
   campos: Record<string, string>;
 };
-export type ContextoDebrief = { contexto: string; equipa: FactosEquipa; pista: string };
+export type ContextoDebrief = {
+  contexto: string; equipa: FactosEquipa; pista: string;
+  /** O que se leu para o montar: a conversa por voz faz daqui os valores e as notas. */
+  voltas: VoltaDebrief[]; leituras: LeiturasEquipa; anteriores: DecisaoAnterior[]; programas: string;
+};
 
 /** O contexto completo: a sessão, os factos da equipa, as decisões anteriores e os programas. */
 export async function montarContexto(
@@ -57,16 +61,15 @@ export async function montarContexto(
   const equipa = factosEquipa({
     jogo: s.jogo, tipo_sessao: s.tipo_sessao, condicoes: s.condicoes, voltas: laps, frases, ...leituras,
   });
+  const decisoes = ((anteriores ?? []) as unknown as (DecisaoAnterior & { sessions: { condicoes: unknown } })[])
+    .map((d) => ({ tipo: d.tipo, texto: d.texto, created_at: d.created_at, condicoes: d.sessions.condicoes }));
   const partes = [
-    contextoSessao(
-      { ...s, laps },
-      pista,
-      ((anteriores ?? []) as unknown as (DecisaoAnterior & { sessions: { condicoes: unknown } })[])
-        .map((d) => ({ tipo: d.tipo, texto: d.texto, created_at: d.created_at, condicoes: d.sessions.condicoes })),
-      grelhaMicrosetores(laps),
-    ),
+    contextoSessao({ ...s, laps }, pista, decisoes, grelhaMicrosetores(laps)),
     factosParaModelo(equipa, dep.campos),
     programas,
   ];
-  return { contexto: partes.filter((p) => p !== "").join("\n\n"), equipa, pista };
+  return {
+    contexto: partes.filter((p) => p !== "").join("\n\n"), equipa, pista,
+    voltas: laps, leituras, anteriores: decisoes, programas,
+  };
 }

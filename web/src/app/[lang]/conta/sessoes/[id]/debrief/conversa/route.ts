@@ -1,0 +1,85 @@
+import { NextResponse } from "next/server";
+import { hasLocale, HTML_LANG, LOCALES, SEP_DECIMAL } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
+import { criarLimite } from "@/lib/avancado";
+import { montarConversa } from "@/lib/chamada-valores";
+import { type Deps, doProprioSite, type Resposta, responderGet, responderPost } from "@/lib/conversa-servidor";
+import { lerSessaoDebrief, montarContexto } from "@/lib/debrief-contexto";
+import { lerDebrief } from "@/lib/debrief-dados";
+import { dependenciasContexto } from "@/lib/debrief-dependencias";
+import { origemDoSite } from "@/lib/exportar";
+import { supabaseServidor } from "@/lib/supabase";
+
+// Falar com o engenheiro, no debrief. GET: se pode falar agora ou, com `?chamada=`, a conversa até
+// aqui. POST: ligar, religar e fechar. O browser só escolhe a ação e a língua; o que o engenheiro
+// sabe da sessão monta-se aqui, com a sessão do piloto (RLS). A lógica está em
+// lib/conversa-servidor.ts e o que se diz em lib/chamada-valores.ts.
+
+export const maxDuration = 60;
+
+/** Quem olha para o ecrã não chega aqui; um programa a repetir pedidos sim. */
+const LIMITE = { ler: criarLimite(120, 60_000), abrir: criarLimite(10, 60_000) };
+
+const responder = ({ status, corpo }: Resposta) => NextResponse.json(corpo, { status, headers: { "Cache-Control": "private, no-store" } });
+const recusar = (status: number, erro: string) => responder({ status, corpo: { ok: false, erro } });
+
+const doSite = (req: Request) => doProprioSite(req.headers, (o) => origemDoSite(o, req.url, process.env.SITE_URL));
+
+async function dependencias(): Promise<Deps> {
+  const supabase = await supabaseServidor();
+  return {
+    async piloto() {
+      if (!supabase) return null;
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) return "sessao";
+      // Quem tem 2FA tem de o ter passado, como nas páginas da conta (exigirConta).
+      const [{ data: nivel }, { data: s }] = await Promise.all([supabase.auth.mfa.getAuthenticatorAssuranceLevel(), supabase.auth.getSession()]);
+      if (nivel?.currentLevel === "aal1" && nivel.nextLevel === "aal2") return "sessao";
+      return s.session?.access_token ? { id: u.user.id, jwt: s.session.access_token } : "sessao";
+    },
+    async estado(chamada, lingua) {
+      const { data, error } = await supabase!.rpc("estado_chamada", { p_chamada: chamada, p_lingua: lingua });
+      return { data, codigo: error ? error.code || "rede" : null };
+    },
+    async preparar(piloto, sessao, lingua) {
+      const lang = LOCALES.find((l) => HTML_LANG[l] === lingua)!;
+      const [s, debrief, dic, dep] = await Promise.all([
+        lerSessaoDebrief(supabase!, piloto.id, sessao), lerDebrief(supabase!, sessao), getDictionary(lang), dependenciasContexto(supabase!, piloto.id, lang),
+      ]);
+      if (!s || !debrief) return "falhou";
+      return montarConversa({ sessao: s, contexto: await montarContexto(supabase!, piloto.id, sessao, s, dep), ...debrief }, {
+        ...dic.conta.sessoes.conversaDados,
+        compostos: { ...dic.conta.estilo.compostos, ...dic.conta.sessoes.equipa.compostos },
+        campos: dic.biblioteca.nomesValores, lingua, sep: SEP_DECIMAL[lang],
+      });
+    },
+    espera: (piloto, que) => LIMITE[que](piloto),
+    env: process.env,
+    pedir: fetch,
+  };
+}
+
+/** Uma falha que não se previu (a base de dados sem resposta, por exemplo) não mostra nada de dentro. */
+async function comRede(fazer: () => Promise<Resposta>) {
+  try {
+    return responder(await fazer());
+  } catch (e) {
+    console.error("conversa: falhou", e instanceof Error ? e.name : "erro");
+    return recusar(502, "falhou");
+  }
+}
+
+export async function GET(req: Request, ctx: RouteContext<"/[lang]/conta/sessoes/[id]/debrief/conversa">) {
+  if (!doSite(req)) return recusar(403, "sem_permissao");
+  const { lang } = await ctx.params;
+  if (!hasLocale(lang)) return recusar(400, "pedido");
+  const chamada = new URL(req.url).searchParams.get("chamada");
+  return comRede(async () => responderGet(chamada, HTML_LANG[lang], await dependencias()));
+}
+
+export async function POST(req: Request, ctx: RouteContext<"/[lang]/conta/sessoes/[id]/debrief/conversa">) {
+  if (!doSite(req)) return recusar(403, "sem_permissao");
+  const { lang, id } = await ctx.params;
+  if (!hasLocale(lang)) return recusar(400, "pedido");
+  return comRede(async () => responderPost(req, id.toLowerCase(), await dependencias()));
+}

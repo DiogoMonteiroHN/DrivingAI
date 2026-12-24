@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { lerNovidades, textoAviso } from "./novidades.ts";
 
 const modelos = {
@@ -17,6 +18,7 @@ const modelos = {
   plano_acaba: "O teu {plano} acaba a {data}.",
   plano_equipa: "plano Equipa",
   livre_resolucao: "Pedido de livre resolução.",
+  chamada_teto: "As conversas por voz já gastaram {pct}%.",
 };
 
 test("lê a resposta de minhas_novidades()", () => {
@@ -79,4 +81,17 @@ test("plano pago por referência e plano a acabar", () => {
   assert.equal(textoAviso(aviso("plano_pago", { plano: "pro", ate: "2027-01-22T10:00:00+00:00" }), modelos, {}), "Tens o Pro até 2027-01-22.");
   assert.equal(textoAviso(aviso("plano_acaba", { plano: "equipa", ate: "2027-01-22T10:00:00Z" }), modelos, {}, () => "22 de janeiro"), "O teu plano Equipa acaba a 22 de janeiro.");
   assert.equal(textoAviso(aviso("plano_acaba", { plano: "pro" }), modelos, {}), "O teu Pro acaba a .");
+});
+
+test("teto das conversas por voz: a percentagem vem do aviso, com texto nas 4 línguas", () => {
+  const [a] = lerNovidades({
+    modulos: { admin: 1 }, por_ler: 1,
+    avisos: [{ id: 1, tipo: "chamada_teto", modulo: "admin", dados: { pct: 70 }, criado_em: "2026-12-24T10:00:00Z", lido: false }],
+  }).avisos;
+  assert.equal(textoAviso(a, modelos, {}), "As conversas por voz já gastaram 70%.");
+  for (const l of ["pt", "br", "es", "en"]) {
+    const t = JSON.parse(readFileSync(new URL(`../i18n/dictionaries/${l}.json`, import.meta.url), "utf8")).painel.avisosTipos;
+    assert.match(textoAviso(a, t, {}), /70\s?%/, l);
+    assert.doesNotMatch(t.chamada_teto, /chamada|llamada|\bcall/i, l);
+  }
 });
