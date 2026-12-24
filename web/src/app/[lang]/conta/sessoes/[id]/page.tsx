@@ -125,7 +125,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
           <p>{t.semVoltas}</p>
         ) : (
           <Cartao>
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
+          <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
             <table className="w-full text-left">
               <caption className="sr-only">{t.voltas}</caption>
               <thead>
