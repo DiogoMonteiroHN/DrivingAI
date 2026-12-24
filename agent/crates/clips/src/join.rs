@@ -16,6 +16,11 @@ use mp4::{
 /// Margem para as caixas do MP4 (índices) além das amostras, ao aplicar o limite.
 const MARGEM_CAIXAS: u64 = 256 * 1024;
 
+/// Imagens num só ficheiro, no máximo (mais de 5 minutos a 30 por segundo): um pedaço tem até
+/// ~450 e um clip até 900. Um número maior é um ficheiro estragado, e lê-lo até ao fim podia
+/// demorar horas.
+const MAX_IMAGENS: u32 = 10_000;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum JoinError {
     /// Nenhum pedaço para juntar.
@@ -57,9 +62,99 @@ fn ler(mp4: &[u8]) -> Result<Pedaco, JoinError> {
         .unwrap_or_else(|_| Err(JoinError::PedacoInvalido("MP4 ilegível".into())))
 }
 
+/// Uma caixa de um MP4: tipo, onde começa, onde começa o conteúdo e onde acaba.
+struct Caixa {
+    tipo: [u8; 4],
+    inicio: usize,
+    corpo: usize,
+    fim: usize,
+}
+
+/// As caixas seguidas entre `de` e `ate` (pára na primeira que não faça sentido, ou com
+/// tamanho 0: "até ao fim do ficheiro", que só pode ser a última de todas).
+fn caixas(b: &[u8], mut de: usize, ate: usize) -> Vec<Caixa> {
+    let mut v = Vec::new();
+    while de + 8 <= ate {
+        let (Some(t), Some(tipo)) = (
+            b.get(de..de + 4).and_then(|x| x.try_into().ok()),
+            b.get(de + 4..de + 8).and_then(|x| x.try_into().ok()),
+        ) else {
+            break;
+        };
+        let (tamanho, corpo) = match u32::from_be_bytes(t) {
+            0 => break,
+            // Tamanho de 64 bits a seguir ao tipo.
+            1 => {
+                let Some(g) = b.get(de + 8..de + 16).and_then(|x| x.try_into().ok()) else {
+                    break;
+                };
+                (
+                    usize::try_from(u64::from_be_bytes(g)).unwrap_or(usize::MAX),
+                    de + 16,
+                )
+            }
+            n => (n as usize, de + 8),
+        };
+        let Some(fim) = de.checked_add(tamanho).filter(|f| *f <= ate && *f >= corpo) else {
+            break;
+        };
+        v.push(Caixa {
+            tipo,
+            inicio: de,
+            corpo,
+            fim,
+        });
+        de = fim;
+    }
+    v
+}
+
+/// O leitor do crate `mp4` recusa o ficheiro inteiro por coisas que não interessam ao vídeo:
+/// metadados (`udta`/`meta`) escritos de outra forma, e uma descrição do vídeo (`avc1`) em
+/// que a configuração (`avcC`) não vem em primeiro. O MP4 é escrito pelo Windows, não por
+/// nós, e um clip não se pode perder por isso: os metadados passam a espaço livre e a `avcC`
+/// passa para a frente. Nada muda de tamanho nem de sítio no resto do ficheiro.
+///
+/// `None` se o índice estiver estragado (as caixas de dentro não enchem a de fora): o leitor
+/// ficaria preso para sempre numa caixa de tamanho 0.
+fn arrumar(mp4: &[u8]) -> Option<Vec<u8>> {
+    let mut b = mp4.to_vec();
+    // Onde ver, e se as caixas têm de encher o espaço todo.
+    let mut ver = vec![(0, b.len(), false)];
+    while let Some((de, ate, cheio)) = ver.pop() {
+        let dentro = caixas(&b, de, ate);
+        if cheio && dentro.last().map_or(de, |c| c.fim) != ate {
+            return None;
+        }
+        for c in dentro {
+            match &c.tipo {
+                b"moov" | b"trak" | b"mdia" | b"minf" | b"stbl" | b"dinf" | b"edts" | b"mvex" => {
+                    ver.push((c.corpo, c.fim, true));
+                }
+                b"udta" | b"meta" => b[c.inicio + 4..c.inicio + 8].copy_from_slice(b"free"),
+                // Versão e número de entradas (8 bytes) e depois as descrições.
+                b"stsd" => ver.push((c.corpo + 8, c.fim, false)),
+                // Campos fixos (78 bytes) e depois as caixas da descrição.
+                b"avc1" => {
+                    let dentro = caixas(&b, c.corpo + 78, c.fim);
+                    if let (Some(primeira), Some(cfg)) =
+                        (dentro.first(), dentro.iter().find(|d| &d.tipo == b"avcC"))
+                    {
+                        let (inicio, meio, fim) = (primeira.inicio, cfg.inicio, cfg.fim);
+                        b[inicio..fim].rotate_left(meio - inicio);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    Some(b)
+}
+
 fn ler_sem_panico(mp4: &[u8]) -> Result<Pedaco, JoinError> {
     let inv = |e: mp4::Error| JoinError::PedacoInvalido(e.to_string());
-    let mut r = Mp4Reader::read_header(Cursor::new(mp4), mp4.len() as u64).map_err(inv)?;
+    let mp4 = arrumar(mp4).ok_or_else(|| JoinError::PedacoInvalido("índice estragado".into()))?;
+    let mut r = Mp4Reader::read_header(Cursor::new(&mp4), mp4.len() as u64).map_err(inv)?;
     let track = r
         .tracks()
         .values()
@@ -78,6 +173,9 @@ fn ler_sem_panico(mp4: &[u8]) -> Result<Pedaco, JoinError> {
         return Err(JoinError::PedacoInvalido("escala de tempo 0".into()));
     }
     let n = r.sample_count(id).map_err(inv)?;
+    if n > MAX_IMAGENS {
+        return Err(JoinError::PedacoInvalido(format!("{n} imagens")));
+    }
     let mut samples = Vec::with_capacity(n as usize);
     let mut bytes = 0u64;
     for i in 1..=n {
@@ -111,7 +209,8 @@ fn ler_sem_panico(mp4: &[u8]) -> Result<Pedaco, JoinError> {
 
 /// Junta `segments` (por ordem, do mais antigo para o mais recente) num só MP4 até
 /// `max_bytes`. Se não cabe tudo, larga os pedaços mais antigos (o momento está no fim).
-/// Pedaços que não se leem são ignorados; a configuração que vale é a do último legível.
+/// Pedaços que não se leem são ignorados; a configuração que vale é a do último legível. Se
+/// nenhum se lê, diz porquê (o erro do mais recente).
 ///
 /// Devolve o MP4 e os índices (em `segments`) do primeiro e do último pedaço que entraram
 /// (entram sempre todos os do meio).
@@ -119,12 +218,15 @@ pub fn join_segments(
     segments: &[&[u8]],
     max_bytes: u64,
 ) -> Result<(Vec<u8>, std::ops::RangeInclusive<usize>), JoinError> {
-    let mut lidos: Vec<Option<Pedaco>> = segments.iter().map(|s| ler(s).ok()).collect();
-    // A configuração do último pedaço legível manda; os anteriores diferentes saem.
-    let ultimo = lidos
+    let mut erro = JoinError::Vazio;
+    let mut lidos: Vec<Option<Pedaco>> = segments
         .iter()
-        .rposition(Option::is_some)
-        .ok_or(JoinError::Vazio)?;
+        .map(|s| ler(s).map_err(|e| erro = e).ok())
+        .collect();
+    // A configuração do último pedaço legível manda; os anteriores diferentes saem.
+    let Some(ultimo) = lidos.iter().rposition(Option::is_some) else {
+        return Err(erro);
+    };
     let cfg = lidos[ultimo]
         .as_ref()
         .map(|p| p.cfg.clone())

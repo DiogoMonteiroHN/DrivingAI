@@ -6,6 +6,9 @@
 //!   no tamanho da janela e o Windows reduz para 720p e codifica em H.264, com o codificador
 //!   da placa gráfica quando existe (aceleração por hardware ligada) e o de software quando
 //!   não. Sem áudio.
+//! - A janela do jogo encontra-se sem abrir o processo dele (ver `processos`). Do
+//!   `windows-capture` **nunca** se usa `Window::process_name()`: abre o processo com leitura
+//!   de memória.
 //! - Pedaços: cada codificador vive ~5 s e escreve um MP4 completo em memória; o seguinte já
 //!   está preparado noutra thread para a troca ser rápida. Os pedaços vão para o anel.
 //!
@@ -16,6 +19,7 @@
 //! espera e não haveria clips, mas a captura e o jogo não param); a superfície da captura
 //! enviada sem cópia (ver `Pedaco::enviar`).
 
+use std::collections::HashSet;
 use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -47,7 +51,7 @@ use windows_capture::settings::{
 use windows_capture::window::Window;
 
 use crate::gravador::{Erro, FonteSegmentos, Ritmo};
-use crate::janela::{JanelaInfo, escolher};
+use crate::janela::{JanelaInfo, MIN_ALTURA, MIN_LARGURA, escolher};
 use crate::ring::Segment;
 use crate::{FPS, Perfil, tamanho_saida};
 
@@ -85,9 +89,6 @@ const TAMANHO_ESTAVEL: Duration = Duration::from_secs(1);
 const MAX_FALHAS: u32 = 3;
 /// Um pedaço pode esticar até este número de vezes a sua duração à espera do seguinte.
 const MAX_ESTICAR: u64 = 3;
-/// Abaixo disto (janela minimizada ou minúscula) não se grava.
-const MIN_LARGURA: u32 = 640;
-const MIN_ALTURA: u32 = 360;
 
 /// O que a thread de fecho recebe, por ordem: pedaços a fechar e, no fim, o aviso de que a
 /// captura acabou (depois do último pedaço, para ele ainda entrar nos clips).
@@ -105,10 +106,11 @@ pub(crate) struct Captura {
 impl Captura {
     pub(crate) fn iniciar(
         perfil: Perfil,
+        jogos: &[&'static str],
         fonte: FonteSegmentos,
         inicio: Instant,
     ) -> Result<Self, Erro> {
-        let janela = janela_do_jogo()?;
+        let janela = janela_do_jogo(jogos)?;
         let (fechar, rx_fechar) = mpsc::sync_channel::<Fecho>(MAX_POR_FECHAR);
         let (tx_acabou, fecho_acabou) = mpsc::channel::<()>();
         std::thread::Builder::new()
@@ -117,11 +119,14 @@ impl Captura {
                 // Acaba quando a captura larga o seu lado do canal.
                 for f in rx_fechar {
                     match f {
-                        Fecho::Pedaco(p) => {
-                            if let Some(seg) = p.acabar() {
+                        Fecho::Pedaco(p) => match p.acabar() {
+                            Ok(Some(seg)) => {
                                 fonte.enviar(seg);
                             }
-                        }
+                            // Sem imagens: nada se perdeu.
+                            Ok(None) => {}
+                            Err(e) => fonte.falhou(e.0),
+                        },
                         Fecho::Fim(erro) => fonte.fim(erro),
                     }
                 }
@@ -160,6 +165,17 @@ impl Captura {
                 )) if cursor != CursorCaptureSettings::Default => {
                     cursor = CursorCaptureSettings::Default
                 }
+                // Outra recusa: pode ser do cursor ou da moldura (o Windows pode ter a opção
+                // e não a deixar mudar). Tenta-se uma vez sem pedir nada; antes um clip com a
+                // moldura do que nenhum.
+                Err(GraphicsCaptureApiError::GraphicsCaptureApiError(
+                    graphics_capture_api::Error::WindowsError(_),
+                )) if borda != DrawBorderSettings::Default
+                    || cursor != CursorCaptureSettings::Default =>
+                {
+                    borda = DrawBorderSettings::Default;
+                    cursor = CursorCaptureSettings::Default;
+                }
                 r => break r,
             }
         }
@@ -181,18 +197,27 @@ impl Captura {
     }
 }
 
-fn janela_do_jogo() -> Result<Window, Erro> {
+fn janela_do_jogo(jogos: &[&'static str]) -> Result<Window, Erro> {
     let janelas = Window::enumerate().map_err(|e| Erro::Captura(e.to_string()))?;
-    let infos: Vec<JanelaInfo> = janelas
-        .iter()
-        .map(|w| JanelaInfo {
-            processo: w.process_name().unwrap_or_default(),
-            largura: w.width().unwrap_or(0),
-            altura: w.height().unwrap_or(0),
+    // Uma janela que fechou entretanto (sem dono) nunca é a do jogo.
+    let (janelas, infos): (Vec<Window>, Vec<JanelaInfo>) = janelas
+        .into_iter()
+        .filter_map(|w| {
+            let info = JanelaInfo {
+                dono: w.process_id().ok()?,
+                largura: w.width().unwrap_or(0),
+                altura: w.height().unwrap_or(0),
+            };
+            Some((w, info))
         })
-        .collect();
-    let i = escolher(&infos).ok_or(Erro::SemJanela)?;
-    janelas.into_iter().nth(i).ok_or(Erro::SemJanela)
+        .unzip();
+    let donos: HashSet<u32> = infos.iter().map(|j| j.dono).collect();
+    let abertos = crate::processos::jogos_abertos(donos, jogos).map_err(Erro::Captura)?;
+    let i = escolher(&infos, &abertos).map_err(Erro::SemJanela)?;
+    janelas
+        .into_iter()
+        .nth(i)
+        .ok_or_else(|| Erro::SemJanela(Default::default()))
 }
 
 pub(crate) struct Flags {
@@ -423,7 +448,7 @@ struct Pedaco {
     mss: MediaStreamSource,
     tokens: (i64, i64),
     /// Recebe o resultado da codificação quando acaba.
-    transcode: Receiver<bool>,
+    transcode: Receiver<windows::core::Result<()>>,
     /// Primeiro e último instante enviados (relógio do gravador) e o carimbo do Windows da
     /// primeira imagem.
     primeiro: Option<(Duration, TimeSpan)>,
@@ -475,15 +500,18 @@ impl Pedaco {
             ThreadPool::RunWithPriorityAndOptionsAsync(
                 &WorkItemHandler::new(move |_| {
                     let amostra = rx.lock().map_or(None, |r| r.recv().ok().flatten());
-                    match amostra {
+                    let r = match amostra {
                         Some((surface, t)) => {
-                            let s = MediaStreamSample::CreateFromDirect3D11Surface(&surface.0, t)?;
-                            request.SetSample(&s)?;
+                            MediaStreamSample::CreateFromDirect3D11Surface(&surface.0, t)
+                                .and_then(|s| request.SetSample(&s))
                         }
-                        None => request.SetSample(None)?,
-                    }
-                    deferral.Complete()?;
-                    Ok(())
+                        None => request.SetSample(None),
+                    };
+                    // O pedido fecha-se sempre, mesmo com erro: sem isto o codificador ficava
+                    // à espera para sempre desta imagem e o pedaço perdia-se. Um pedido
+                    // fechado sem imagem é o fim do vídeo deste pedaço.
+                    let fim = deferral.Complete();
+                    r.and(fim)
                 }),
                 WorkItemPriority::Normal,
                 WorkItemOptions::None,
@@ -505,13 +533,13 @@ impl Pedaco {
                 preparado.FailureReason()?
             )));
         }
-        let (tx_fim, transcode) = mpsc::channel::<bool>();
+        let (tx_fim, transcode) = mpsc::channel();
         std::thread::Builder::new()
             .name("clips-codificar".into())
             .spawn(move || {
-                let ok = preparado.TranscodeAsync().and_then(|a| a.join()).is_ok();
+                let r = preparado.TranscodeAsync().and_then(|a| a.join());
                 drop(transcoder);
-                let _ = tx_fim.send(ok);
+                let _ = tx_fim.send(r);
             })
             .map_err(|e| ErroCaptura(e.to_string()))?;
         Ok(Self {
@@ -552,28 +580,28 @@ impl Pedaco {
         }
     }
 
-    /// Fecha o pedaço e devolve-o (`None` se não teve imagens ou o Windows falhou).
-    fn acabar(mut self) -> Option<Segment> {
+    /// Fecha o pedaço e devolve-o (`None` se não teve imagens). O erro diz porque se perdeu.
+    fn acabar(mut self) -> Result<Option<Segment>, ErroCaptura> {
         // Largar o canal: o codificador recebe as imagens que faltam e depois o fim.
         drop(self.tx.take());
         // Com prazo: se o Windows encravar, o pedaço perde-se (a thread fica para trás).
-        let ok = self.transcode.recv_timeout(PRAZO_FECHO).unwrap_or(false);
+        let r = self.transcode.recv_timeout(PRAZO_FECHO);
         let _ = self.mss.RemoveStarting(self.tokens.0);
         let _ = self.mss.RemoveSampleRequested(self.tokens.1);
-        let (t0, _) = self.primeiro?;
-        if !ok {
-            return None;
+        let Some((t0, _)) = self.primeiro else {
+            return Ok(None);
+        };
+        match r {
+            Ok(r) => r.map_err(|e| ErroCaptura(format!("o Windows não codificou o vídeo: {e}")))?,
+            Err(_) => return Err(ErroCaptura("o codificador do Windows não acabou".into())),
         }
-        let mp4 = ler_stream(&self.stream).ok()?;
-        let start_ms = u64::try_from(t0.as_millis()).ok()?;
-        let end_ms =
-            u64::try_from((self.ultimo + Duration::from_millis(1000 / u64::from(FPS))).as_millis())
-                .ok()?;
-        Some(Segment {
-            start_ms,
-            end_ms,
+        let mp4 = ler_stream(&self.stream)?;
+        let ms = |d: Duration| u64::try_from(d.as_millis()).unwrap_or(u64::MAX);
+        Ok(Some(Segment {
+            start_ms: ms(t0),
+            end_ms: ms(self.ultimo + Duration::from_millis(1000 / u64::from(FPS))),
             mp4,
-        })
+        }))
     }
 }
 

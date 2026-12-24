@@ -6,7 +6,7 @@ use mp4::{
 
 use crate::clipper::{Clipper, MAX_PEDIDOS, Resultado};
 use crate::gravador::{Evento, Gravador, Ritmo};
-use crate::janela::{JanelaInfo, e_jogo, escolher};
+use crate::janela::{JOGOS, JanelaInfo, SemJanela, escolher, qual_jogo};
 use crate::join::{JoinError, join_segments, probe};
 use crate::nome::{caminho_cloud, e_ficheiro_valido, e_uuid, ficheiro, tipo_do_ficheiro};
 use crate::ring::{Ring, Segment};
@@ -160,10 +160,11 @@ fn juntar_ignora_pedacos_estragados_e_nunca_rebenta() {
     let (_, n) = join_segments(&[&a, &a, &estragado], MAX_CLIP_BYTES).unwrap();
     assert_eq!(n, 0..=1);
     assert_eq!(probe(&mp4).unwrap().1, 150);
-    assert_eq!(
+    // Havia vídeo mas nenhum pedaço se lê: diz isso, e não que não havia vídeo.
+    assert!(matches!(
         join_segments(&[&lixo], MAX_CLIP_BYTES),
-        Err(JoinError::Vazio)
-    );
+        Err(JoinError::PedacoInvalido(_))
+    ));
     assert_eq!(join_segments(&[], MAX_CLIP_BYTES), Err(JoinError::Vazio));
 }
 
@@ -176,6 +177,93 @@ fn juntar_comeca_numa_imagem_chave() {
     let mut r = mp4::Mp4Reader::read_header(Cursor::new(&mp4), mp4.len() as u64).unwrap();
     let s = r.read_sample(1, 1).unwrap().unwrap();
     assert!(s.is_sync);
+}
+
+/// Junta `extra` no fim da caixa a que `caminho` leva (os tamanhos por cima crescem).
+fn acrescentar(mp4: &mut Vec<u8>, caminho: &[&[u8; 4]], extra: &[u8]) {
+    let (mut de, mut tamanhos) = (0, Vec::new());
+    for tipo in caminho {
+        loop {
+            let n = u32::from_be_bytes(mp4[de..de + 4].try_into().unwrap()) as usize;
+            if &mp4[de + 4..de + 8] == *tipo {
+                break;
+            }
+            de += n;
+        }
+        tamanhos.push(de);
+        // Onde começam as caixas de dentro.
+        de += match *tipo {
+            b"stsd" => 16,
+            b"avc1" => 8 + 78,
+            _ => 8,
+        };
+    }
+    let ultima = *tamanhos.last().unwrap();
+    let n = u32::from_be_bytes(mp4[ultima..ultima + 4].try_into().unwrap()) as usize;
+    mp4.splice(ultima + n..ultima + n, extra.iter().copied());
+    for t in tamanhos {
+        let n = u32::from_be_bytes(mp4[t..t + 4].try_into().unwrap()) + extra.len() as u32;
+        mp4[t..t + 4].copy_from_slice(&n.to_be_bytes());
+    }
+}
+
+/// O MP4 dos pedaços é escrito pelo Windows, com as caixas à maneira dele: metadados que o
+/// nosso leitor não percebe não podem deitar fora o clip.
+#[test]
+fn juntar_le_mp4_com_metadados_que_nao_percebe() {
+    let mut a = pedaco_mp4(150, 100, SPS);
+    // Um `udta` com um `meta` sem `hdlr` (o crate `mp4` recusa o ficheiro inteiro).
+    let meta = [&12u32.to_be_bytes()[..], b"meta", &[0; 4]].concat();
+    let udta = [&20u32.to_be_bytes()[..], b"udta", &meta].concat();
+    acrescentar(&mut a, &[b"moov"], &udta);
+    assert!(
+        mp4::Mp4Reader::read_header(Cursor::new(&a), a.len() as u64).is_err(),
+        "se o crate já lê isto, `arrumar` deixou de ser preciso"
+    );
+    let (clip, _) = join_segments(&[&a, &a], MAX_CLIP_BYTES).unwrap();
+    assert_eq!(probe(&clip).unwrap(), (10_000, 300));
+}
+
+#[test]
+fn juntar_le_mp4_com_a_configuracao_do_video_fora_do_primeiro_lugar() {
+    let avc1: [&[u8; 4]; 7] = [
+        b"moov", b"trak", b"mdia", b"minf", b"stbl", b"stsd", b"avc1",
+    ];
+    let mut a = pedaco_mp4(150, 100, SPS);
+    // Proporção dos pixéis (`pasp`) depois da `avcC`: lê-se sem mexer em nada.
+    let pasp = [
+        &16u32.to_be_bytes()[..],
+        b"pasp",
+        &1u32.to_be_bytes(),
+        &1u32.to_be_bytes(),
+    ]
+    .concat();
+    acrescentar(&mut a, &avc1, &pasp);
+    assert_eq!(probe(&a).unwrap(), (5_000, 150));
+    // A mesma caixa antes da `avcC`.
+    let p = a.windows(4).position(|w| w == b"avcC").unwrap() - 4;
+    let fim = a.windows(4).position(|w| w == b"pasp").unwrap() + 12;
+    a[p..fim].rotate_right(16);
+    assert!(
+        mp4::Mp4Reader::read_header(Cursor::new(&a), a.len() as u64).is_err(),
+        "se o crate já lê isto, `arrumar` deixou de ser preciso"
+    );
+    let (clip, _) = join_segments(&[&a, &a], MAX_CLIP_BYTES).unwrap();
+    assert_eq!(probe(&clip).unwrap(), (10_000, 300));
+}
+
+#[test]
+fn arrumar_nunca_rebenta_com_tamanhos_estragados() {
+    let a = pedaco_mp4(30, 20, SPS);
+    // Cada byte do índice estragado, um de cada vez: ou se lê ou se recusa.
+    let moov = a.windows(4).position(|w| w == b"moov").unwrap();
+    for i in moov..a.len() {
+        for v in [0, 1, 0xff] {
+            let mut b = a.clone();
+            b[i] = v;
+            let _ = probe(&b);
+        }
+    }
 }
 
 // ---------- pedidos ----------
@@ -311,6 +399,47 @@ fn gravador_sem_captura_entrega_clips_pela_thread() {
     );
 }
 
+/// "A gravar" só com vídeo a chegar e que se leia; uma captura que acaba fica dita.
+#[test]
+fn a_saude_do_gravador_diz_a_verdade() {
+    let (g, fonte) = Gravador::sem_captura(Perfil::normal()).unwrap();
+    let espera = |ok: &dyn Fn(&crate::gravador::Saude) -> bool| {
+        for _ in 0..200 {
+            if ok(&g.saude()) {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        false
+    };
+    assert_eq!(g.saude(), crate::gravador::Saude::default());
+    // Um pedaço que não se lê não é vídeo.
+    fonte.enviar(seg(0, 5_000, vec![0xff; 64]));
+    assert!(espera(&|s| s.falha.is_some()));
+    assert_eq!(g.saude().ultimo_pedaco, None);
+    fonte.falhou("o Windows não codificou".into());
+    assert!(espera(
+        &|s| s.falha.as_deref() == Some("o Windows não codificou")
+    ));
+    fonte.enviar(seg5(0));
+    assert!(espera(&|s| s.ultimo_pedaco.is_some()));
+    assert!(!g.saude().parou);
+    // O fim nunca se perde, mesmo com a fila de eventos cheia (ninguém a lê aqui).
+    for i in 0..2 * crate::gravador::MAX_EVENTOS as u64 {
+        g.momento(Momento {
+            tipo: TipoMomento::VoltaRecorde,
+            quando_ms: 6_000 + i * 60_000,
+        });
+        fonte.enviar(seg5(10_000 + i * 60_000));
+    }
+    fonte.fim(Some("a placa gráfica reiniciou".into()));
+    assert!(espera(&|s| s.parou));
+    assert_eq!(
+        g.saude().falha.as_deref(),
+        Some("a placa gráfica reiniciou")
+    );
+}
+
 #[cfg(not(windows))]
 #[test]
 fn fora_do_windows_nao_ha_captura() {
@@ -347,23 +476,150 @@ fn tamanho_cabe_em_720p_sem_deformar() {
     assert_eq!(tamanho_saida(0, 0), (1280, 720));
 }
 
+/// Os programas a correr, como a lista do Windows os dá (só o nome do ficheiro).
+fn processos() -> Vec<(u32, String)> {
+    [
+        (4, "System"),
+        (10, "chrome.exe"),
+        (20, "F1_25.exe"),
+        (30, "explorer.exe"),
+        (40, "Le Mans Ultimate.exe"),
+    ]
+    .map(|(id, n)| (id, n.to_string()))
+    .to_vec()
+}
+
+fn janela(dono: u32, largura: i32, altura: i32) -> JanelaInfo {
+    JanelaInfo {
+        dono,
+        largura,
+        altura,
+    }
+}
+
 #[test]
-fn escolhe_a_maior_janela_de_um_jogo() {
-    let j = |p: &str, w, h| JanelaInfo {
-        processo: p.into(),
-        largura: w,
-        altura: h,
-    };
+fn a_janela_do_jogo_encontra_se_pelo_numero_do_processo() {
     let janelas = [
-        j("C:\\Program Files\\Chrome\\chrome.exe", 2560, 1440),
-        j("F1_25.exe", 320, 200),
-        j("C:\\Games\\F1 25\\F1_25.exe", 1920, 1080),
-        j("explorer.exe", 1920, 1080),
+        janela(10, 2560, 1440),
+        janela(20, 320, 200),
+        janela(20, 1920, 1080),
+        janela(30, 1920, 1080),
     ];
-    assert_eq!(escolher(&janelas), Some(2));
-    assert_eq!(escolher(&janelas[..2]), None);
-    assert!(e_jogo("AC2-Win64-Shipping.exe"));
-    assert!(!e_jogo("notepad.exe"));
+    let donos = janelas.iter().map(|j| j.dono).collect();
+    let abertos = crate::processos::cruzar(processos().into_iter(), donos, JOGOS);
+    // Só o jogo sai daqui, com o nome da nossa lista (nunca os outros programas).
+    assert_eq!(abertos, vec![(20, "f1_25.exe")]);
+    assert_eq!(escolher(&janelas, &abertos), Ok(2));
+    // Só a janela pequena (a de arranque, ou o jogo minimizado): não serve, e diz qual é.
+    assert_eq!(
+        escolher(&janelas[..2], &abertos),
+        Err(SemJanela {
+            pequenas: vec![("f1_25.exe", 320, 200)]
+        })
+    );
+    // Sem o jogo: nenhuma janela, por maior que seja.
+    assert_eq!(escolher(&janelas, &[]), Err(SemJanela::default()));
+}
+
+#[test]
+fn a_lista_de_programas_para_no_ultimo_dono_de_uma_janela() {
+    // Ir até ao fim deixaria a lista do Windows por fechar (ver `processos`).
+    let mut vistos = 0;
+    let lista = processos().into_iter().inspect(|_| vistos += 1);
+    let abertos = crate::processos::cruzar(lista, [10, 20].into(), JOGOS);
+    assert_eq!(abertos.len(), 1);
+    assert_eq!(vistos, 3);
+    // Sem janelas nenhumas, nem se começa.
+    assert!(crate::processos::cruzar(processos().into_iter(), [].into(), JOGOS).is_empty());
+}
+
+#[test]
+fn nomes_dos_jogos_sem_maiusculas_nem_caminho() {
+    assert_eq!(
+        qual_jogo("C:\\Games\\F1 25\\F1_25.exe", JOGOS),
+        Some("f1_25.exe")
+    );
+    assert!(qual_jogo("AC2-Win64-Shipping.exe", JOGOS).is_some());
+    assert!(qual_jogo("notepad.exe", JOGOS).is_none());
+    assert!(qual_jogo("", JOGOS).is_none());
+}
+
+#[test]
+fn o_aviso_de_janela_por_encontrar_so_fala_de_jogos_conhecidos() {
+    let nada = SemJanela::default().to_string();
+    assert!(nada.contains("f1_25.exe"), "{nada}");
+    let pequena = SemJanela {
+        pequenas: vec![("f1_25.exe", 160, 28)],
+    }
+    .to_string();
+    assert!(pequena.contains("f1_25.exe 160×28"), "{pequena}");
+}
+
+/// O antitrapaça da EA protege o processo do jogo, e a regra do projeto é nunca lhe tocar.
+/// Este teste lê o nosso código e falha se alguém voltar a usar uma chamada que abra o
+/// processo de outro programa (foi o que deixou o F1 25 sem clips na 0.2.1).
+#[test]
+fn nunca_se_abre_o_processo_de_outro_programa() {
+    // Partidos ao meio para este ficheiro não se apanhar a si próprio.
+    let proibidos = [
+        concat!("process_", "name("),
+        concat!("Open", "Process"),
+        concat!("PROCESS_", "VM_READ"),
+        concat!("PROCESS_", "QUERY"),
+        concat!("GetModule", "BaseName"),
+        concat!("GetModule", "FileNameEx"),
+        concat!("ReadProcess", "Memory"),
+        concat!("EnumProcess", "Modules"),
+        concat!("QueryFullProcess", "ImageName"),
+        concat!("SetWindows", "Hook"),
+        // `winsafe`: abrir processos, e as listas (módulos, memória) que os abrem.
+        concat!("HPRO", "CESS::"),
+        concat!("SNAP", "MODULE"),
+        concat!("SNAP", "HEAPLIST"),
+        concat!("SNAP", "ALL"),
+        // `sysinfo`: abre todos os processos que atualiza (só damos o nosso).
+        concat!("ProcessesToUpdate", "::All"),
+        concat!("new_", "all("),
+        concat!("refresh_", "all("),
+    ];
+    let agente = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut pastas = vec![agente.join("app/src")];
+    for c in std::fs::read_dir(agente.join("crates")).unwrap() {
+        let c = c.unwrap().path();
+        pastas.extend(["src", "tests", "examples"].map(|p| c.join(p)));
+    }
+    let (mut lidos, mut maus) = (0, Vec::new());
+    while let Some(p) = pastas.pop() {
+        let Ok(entradas) = std::fs::read_dir(&p) else {
+            continue;
+        };
+        for e in entradas {
+            let e = e.unwrap().path();
+            if e.is_dir() {
+                pastas.push(e);
+                continue;
+            }
+            if e.extension().is_none_or(|x| x != "rs") {
+                continue;
+            }
+            lidos += 1;
+            let texto = std::fs::read_to_string(&e).unwrap();
+            for (n, linha) in texto.lines().enumerate() {
+                // Os comentários podem dizer o que não se usa.
+                let codigo = linha.split("//").next().unwrap_or("");
+                for m in proibidos.iter().filter(|m| codigo.contains(*m)) {
+                    maus.push(format!("{}:{}: {m}", e.display(), n + 1));
+                }
+            }
+        }
+    }
+    // Se as pastas mudarem de sítio, o teste não pode passar sem ter lido nada.
+    assert!(lidos > 100, "só li {lidos} ficheiros");
+    assert!(
+        maus.is_empty(),
+        "abre o processo de outro programa:\n{}",
+        maus.join("\n")
+    );
 }
 
 #[test]
@@ -424,6 +680,9 @@ fn o_pior_caso_de_cada_perfil_cabe_num_clip() {
         assert!(ms <= crate::MAX_CLIP_MS, "{p:?}");
         // O anel tem de ter o "antes" quando o pedido se resolve (até um pedaço depois).
         assert!(p.anel_ms >= janela + p.segmento_ms, "{p:?}");
+        // E quando a volta chega à app: até ~20 s depois da meta (com 30 s de anel, o modo
+        // leve nunca gravava uma volta que chegasse aos 20 s).
+        assert!(p.max_atras_ms() >= crate::VOLTA_CHEGA_ATE_MS, "{p:?}");
         assert!(
             p.anel_max_bytes >= u64::from(p.bitrate) / 8 * p.anel_ms / 1000,
             "{p:?}"
@@ -577,6 +836,31 @@ fn desafio_e_teto_por_sessao() {
         total += d.volta(&v, 300_000 + i * 90_000, 13_000, |_| true).len() as u32;
     }
     assert_eq!(total, MAX_POR_SESSAO);
+}
+
+#[test]
+fn diz_porque_uma_volta_nao_deu_clip() {
+    use crate::momentos::SemClip;
+    let mut d = Detetor::new();
+    assert_eq!(d.sem_clip(), None);
+    let mut da = |v: &VoltaResumo, ha_video: bool| {
+        let n = d.volta(v, 100_000, 13_000, |_| ha_video).len();
+        (n, d.sem_clip())
+    };
+    let mut anulada = volta(1, 80_000);
+    anulada.conta = false;
+    assert_eq!(da(&anulada, true), (0, Some(SemClip::NaoConta)));
+    assert_eq!(
+        da(&volta(1, 90_000), true),
+        (0, Some(SemClip::PrimeiraVolta))
+    );
+    assert_eq!(da(&volta(1, 91_000), true), (0, Some(SemClip::NaoMelhorou)));
+    assert_eq!(da(&volta(1, 89_000), false), (0, Some(SemClip::SemVideo)));
+    assert_eq!(da(&volta(1, 88_000), true), (1, None));
+    for i in 1..MAX_POR_SESSAO {
+        assert_eq!(da(&volta(1, 88_000 - i), true), (1, None));
+    }
+    assert_eq!(da(&volta(1, 80_000), true), (0, Some(SemClip::Teto)));
 }
 
 // ---------- regras ----------
@@ -752,4 +1036,198 @@ fn clip_so_e_do_piloto_que_o_gravou() {
     apagar(&d, &nomes[0]).unwrap();
     assert!(!d.join(format!("{}.dono", nomes[0])).exists());
     let _ = std::fs::remove_dir_all(&d);
+}
+
+// ---------- vigia ----------
+
+use crate::gravador::{Erro, Saude};
+use crate::momentos::SemClip;
+use crate::vigia::{Linhas, OUTRA_JANELA, Passo, SEM_VIDEO, Situacao, Ultimo, Vigia};
+use std::time::{Duration, Instant};
+
+fn s(n: u64) -> Duration {
+    Duration::from_secs(n)
+}
+
+/// Uma captura que o Windows recusa sempre: tenta-se outra vez, cada vez com mais calma, e
+/// a janela diz que foi recusada (nunca "a gravar").
+#[test]
+fn captura_recusada_volta_a_tentar_com_calma() {
+    let t0 = Instant::now();
+    let mut v = Vigia::default();
+    let mut tentativas = Vec::new();
+    for i in 0..400 {
+        if v.passo(t0 + s(i), true, None) == Passo::Comecar {
+            tentativas.push(i);
+            v.arrancou(t0 + s(i), Err(&Erro::Captura("não".into())));
+            assert_eq!(v.situacao(None), Situacao::Recusada);
+        }
+    }
+    assert_eq!(tentativas, [0, 5, 20, 50, 110, 170, 230, 290, 350]);
+}
+
+#[test]
+fn jogo_sem_janela_procura_de_15_em_15_segundos() {
+    let t0 = Instant::now();
+    let mut v = Vigia::default();
+    let mut tentativas = Vec::new();
+    for i in 0..60 {
+        if v.passo(t0 + s(i), true, None) == Passo::Comecar {
+            tentativas.push(i);
+            v.arrancou(t0 + s(i), Err(&Erro::SemJanela(SemJanela::default())));
+        }
+        assert_eq!(v.situacao(None), Situacao::SemJanela);
+    }
+    assert_eq!(tentativas, [0, 15, 30, 45]);
+    // Encontrou: a preparar, e só "a gravar" com o primeiro vídeo.
+    let t = t0 + s(60) + OUTRA_JANELA;
+    assert_eq!(v.passo(t, true, None), Passo::Comecar);
+    v.arrancou(t, Ok(()));
+    let mut saude = Saude::default();
+    assert_eq!(v.situacao(Some(&saude)), Situacao::AArrancar);
+    saude.ultimo_pedaco = Some(s(1));
+    assert_eq!(v.situacao(Some(&saude)), Situacao::AGravar);
+}
+
+/// Era o que acontecia na 0.2.1: a captura parava e a janela dizia "a gravar" até ao fim.
+#[test]
+fn captura_que_para_recomeca() {
+    let t0 = Instant::now();
+    let mut v = Vigia::default();
+    assert_eq!(v.passo(t0, true, None), Passo::Comecar);
+    v.arrancou(t0, Ok(()));
+    let bem = Saude {
+        ultimo_pedaco: Some(s(2)),
+        ..Saude::default()
+    };
+    for i in 1..70 {
+        assert_eq!(v.passo(t0 + s(i), true, Some(&bem)), Passo::Nada);
+    }
+    // A placa gráfica reiniciou.
+    let morto = Saude {
+        parou: true,
+        falha: Some("dispositivo perdido".into()),
+        ..bem.clone()
+    };
+    assert_ne!(v.situacao(Some(&morto)), Situacao::AGravar);
+    let t = t0 + s(70);
+    assert_eq!(
+        v.passo(t, true, Some(&morto)),
+        Passo::Largar(Some("dispositivo perdido".into()))
+    );
+    assert_eq!(v.situacao(None), Situacao::Recusada);
+    assert_eq!(v.passo(t + s(4), true, None), Passo::Nada);
+    assert_eq!(v.passo(t + s(5), true, None), Passo::Comecar);
+    v.arrancou(t + s(5), Ok(()));
+    // Só volta a dizer que está bem quando sai vídeo.
+    assert_eq!(v.situacao(Some(&Saude::default())), Situacao::Recusada);
+    assert_eq!(v.situacao(Some(&bem)), Situacao::AGravar);
+    // A janela fechou sem erro (mudou de modo de ecrã): espera curta, e não é uma falha.
+    let mut v = Vigia::default();
+    v.arrancou(t0, Ok(()));
+    let fechou = Saude {
+        parou: true,
+        ..Saude::default()
+    };
+    assert_eq!(v.passo(t0, true, Some(&fechou)), Passo::Largar(None));
+    assert_eq!(v.situacao(None), Situacao::AArrancar);
+    assert_eq!(v.passo(t0 + s(5), true, None), Passo::Comecar);
+}
+
+/// A captura corre mas não sai vídeo (janela protegida, codificador encravado): não é gravar.
+#[test]
+fn gravador_sem_video_larga_se_mas_so_com_o_jogo_a_enviar() {
+    let t0 = Instant::now();
+    let mut v = Vigia::default();
+    v.arrancou(t0, Ok(()));
+    let nada = Saude::default();
+    // Em pausa (sem dados) pode não haver imagens novas: não conta.
+    for i in 0..120 {
+        assert_eq!(v.passo(t0 + s(i), false, Some(&nada)), Passo::Nada);
+    }
+    let volta = t0 + s(119);
+    assert_eq!(
+        v.passo(volta + SEM_VIDEO - s(1), true, Some(&nada)),
+        Passo::Nada
+    );
+    let Passo::Largar(Some(porque)) = v.passo(volta + SEM_VIDEO, true, Some(&nada)) else {
+        panic!("continuou com um gravador que não grava")
+    };
+    assert!(porque.contains("sem vídeo"), "{porque}");
+    // Saiu vídeo e deixou de sair: o mesmo, com o motivo que se souber.
+    let mut v = Vigia::default();
+    v.arrancou(t0, Ok(()));
+    let velho = Saude {
+        ultimo_pedaco: Some(SEM_VIDEO),
+        falha: Some("o codificador do Windows não acabou".into()),
+        parou: false,
+    };
+    let r = v.passo(t0 + s(100), true, Some(&velho));
+    assert!(
+        matches!(&r, Passo::Largar(Some(p)) if p.contains("não acabou")),
+        "{r:?}"
+    );
+}
+
+#[test]
+fn a_hora_da_meta_sobrevive_a_uma_pausa() {
+    let t0 = Instant::now();
+    let mut l = Linhas::default();
+    let tempo = s(90);
+    l.ver(Some(4), t0);
+    l.ver(Some(5), t0 + s(90));
+    // Pausa de 10 s logo depois da meta, antes de a volta 4 chegar à app (0.2.1: perdia-se a
+    // hora, ou ficava a de depois da pausa, e não havia clip).
+    for i in 93..103 {
+        l.ver(None, t0 + s(i));
+    }
+    l.ver(Some(5), t0 + s(103));
+    assert_eq!(l.fim(4, tempo, t0 + s(110)), Some(t0 + s(90)));
+    // A volta 5 mudou durante uma pausa: não se sabe a hora certa, não se inventa.
+    l.ver(None, t0 + s(180));
+    l.ver(Some(6), t0 + s(300));
+    assert_eq!(l.fim(5, tempo, t0 + s(310)), None);
+}
+
+#[test]
+fn a_ultima_volta_da_corrida_acaba_no_tempo_dela() {
+    let t0 = Instant::now();
+    let mut l = Linhas::default();
+    // A volta já ia a meio quando a app abriu: não se sabe quando começou.
+    l.ver(Some(9), t0);
+    assert_eq!(l.fim(9, s(90), t0 + s(200)), None);
+    l.ver(Some(10), t0 + s(30));
+    // Não há volta 11.
+    assert_eq!(l.fim(10, s(90), t0 + s(125)), Some(t0 + s(120)));
+    // Ainda não podia ter acabado, ou houve uma pausa a meio: não se sabe.
+    assert_eq!(l.fim(10, s(90), t0 + s(100)), None);
+    l.ver(None, t0 + s(60));
+    l.ver(Some(10), t0 + s(65));
+    assert_eq!(l.fim(10, s(90), t0 + s(125)), None);
+    // Outra sessão: a volta 1 nova não usa a passagem antiga de uma volta 2.
+    let mut l = Linhas::default();
+    for (i, n) in [1, 2, 3, 1].into_iter().enumerate() {
+        l.ver(Some(n), t0 + s(100 * i as u64));
+    }
+    assert_eq!(l.fim(1, s(90), t0 + s(395)), Some(t0 + s(390)));
+}
+
+#[test]
+fn o_ultimo_clip_fica_a_vista_ate_haver_outro_ou_um_problema() {
+    let clip = Ultimo::Guardado {
+        tipo: TipoMomento::VoltaRecorde,
+        unix_s: 1,
+    };
+    let normal = Ultimo::Sem(SemClip::NaoMelhorou);
+    assert_eq!(normal.depois_de(None), normal);
+    assert_eq!(normal.depois_de(Some(clip)), clip);
+    for problema in [
+        Ultimo::Sem(SemClip::SemVideo),
+        Ultimo::Sem(SemClip::Teto),
+        Ultimo::Perdido,
+        Ultimo::Cheia,
+    ] {
+        assert_eq!(problema.depois_de(Some(clip)), problema);
+        assert_eq!(clip.depois_de(Some(problema)), clip);
+    }
 }

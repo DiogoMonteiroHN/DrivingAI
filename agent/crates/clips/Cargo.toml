@@ -17,9 +17,13 @@ mp4 = "0.14"
 
 # Captura da janela do jogo (Windows.Graphics.Capture) e codificação pelo Windows (Media
 # Foundation, através das APIs WinRT de transcodificação). APIs seguras: sem `unsafe` no
-# nosso código. Nunca se lê a memória do jogo.
+# nosso código. Nunca se lê a memória do jogo nem se abre o processo dele: do
+# `windows-capture` nunca se usa `Window::process_name()`, que o abre (o teste
+# `nunca_se_abre_o_processo_de_outro_programa` falha se voltar a aparecer).
 [target.'cfg(windows)'.dependencies]
 windows-capture = "2.0.1"
+# Nomes dos programas a correr pela lista do Windows (Toolhelp32), sem abrir nenhum.
+winsafe = { version = "0.0.29", default-features = false, features = ["kernel"] }
 windows = { version = "0.62.2", features = [
     "Foundation",
     "Graphics_DirectX_Direct3D11",

@@ -44,6 +44,21 @@ pub struct VoltaResumo {
     pub desafio: bool,
 }
 
+/// Porque a última volta não deu clip (para o dizer ao piloto).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SemClip {
+    /// A volta não conta: anulada, incompleta, com boxes ou com flashback.
+    NaoConta,
+    /// A primeira volta válida nesta condição: ainda não há nada para bater.
+    PrimeiraVolta,
+    /// Não bateu a melhor volta da sessão.
+    NaoMelhorou,
+    /// Bateu, mas não havia vídeo dela (o gravador não estava a gravar, ou já o largou).
+    SemVideo,
+    /// Já se gravaram os clips todos desta sessão ([`MAX_POR_SESSAO`]).
+    Teto,
+}
+
 #[derive(Debug, Default)]
 pub struct Detetor {
     sessao: Option<u32>,
@@ -52,6 +67,7 @@ pub struct Detetor {
     melhor_desafio: Option<u32>,
     voltas_desde_curva: u32,
     clips: u32,
+    sem_clip: Option<SemClip>,
 }
 
 impl Detetor {
@@ -60,6 +76,12 @@ impl Detetor {
             voltas_desde_curva: CURVA_A_CADA,
             ..Self::default()
         }
+    }
+
+    /// Porque a última volta dada não pediu nenhum clip (`None`: pediu, ou ainda não houve
+    /// voltas).
+    pub fn sem_clip(&self) -> Option<SemClip> {
+        self.sem_clip
     }
 
     /// Momentos de uma volta que fechou em `fechou_ms` (relógio do gravador).
@@ -82,6 +104,7 @@ impl Detetor {
         self.voltas_desde_curva = self.voltas_desde_curva.saturating_add(1);
         let mut out = Vec::new();
         if !v.conta || v.tempo_ms == 0 {
+            self.sem_clip = Some(SemClip::NaoConta);
             return out;
         }
         let em = |tipo| Momento {
@@ -131,12 +154,24 @@ impl Detetor {
             }
         }
 
+        // Se nada sair, foi por esta ordem: não havia momento, não havia vídeo, ou o teto.
+        self.sem_clip = Some(match (out.is_empty(), anterior) {
+            (false, _) => SemClip::SemVideo,
+            (true, None) => SemClip::PrimeiraVolta,
+            (true, Some(_)) => SemClip::NaoMelhorou,
+        });
         out.retain(|m| aceita(m));
+        if !out.is_empty() {
+            self.sem_clip = Some(SemClip::Teto);
+        }
         // Teto por sessão (os mais importantes primeiro).
         out.sort_by_key(|m| std::cmp::Reverse(importancia(m.tipo)));
         let cabe = MAX_POR_SESSAO.saturating_sub(self.clips) as usize;
         out.truncate(cabe);
         self.clips += out.len() as u32;
+        if !out.is_empty() {
+            self.sem_clip = None;
+        }
         out
     }
 }

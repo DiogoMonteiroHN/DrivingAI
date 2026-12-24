@@ -3,10 +3,12 @@
 //! [`Erro::SoWindows`]); os testes usam [`Gravador::sem_captura`] e dão-lhe os pedaços.
 
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use crate::clipper::{Clipper, Resultado};
+use crate::janela::SemJanela;
 use crate::ring::Segment;
 use crate::{Momento, Perfil, TipoMomento};
 
@@ -14,8 +16,8 @@ use crate::{Momento, Perfil, TipoMomento};
 pub enum Erro {
     /// Os clips só existem no Windows.
     SoWindows,
-    /// O jogo não está aberto (nenhuma janela de um jogo suportado).
-    SemJanela,
+    /// Nenhuma janela de um jogo suportado que se possa gravar (e o que se viu).
+    SemJanela(SemJanela),
     /// O Windows recusou a captura ou o codificador.
     Captura(String),
 }
@@ -24,7 +26,7 @@ impl std::fmt::Display for Erro {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::SoWindows => write!(f, "os clips só existem no Windows"),
-            Self::SemJanela => write!(f, "não encontrei a janela do jogo"),
+            Self::SemJanela(s) => write!(f, "{s}"),
             Self::Captura(e) => write!(f, "o Windows recusou a captura: {e}"),
         }
     }
@@ -34,9 +36,10 @@ impl std::error::Error for Erro {}
 
 pub(crate) enum Cmd {
     Segmento(Segment),
+    /// Um pedaço que se perdeu (o Windows não o codificou) e porquê.
+    Falha(String),
     Pedido(Momento),
     /// A captura acabou (o jogo fechou ou houve um erro); a mensagem vai para os registos.
-    #[cfg_attr(not(windows), allow(dead_code))]
     FimCaptura(Option<String>),
     Parar,
 }
@@ -53,8 +56,13 @@ impl FonteSegmentos {
         self.tx.send(Cmd::Segmento(seg)).is_ok()
     }
 
-    #[cfg_attr(not(windows), allow(dead_code))]
-    pub(crate) fn fim(&self, erro: Option<String>) {
+    /// Diz que um pedaço se perdeu, e porquê (não pára nada: o seguinte pode sair bem).
+    pub fn falhou(&self, motivo: String) {
+        let _ = self.tx.send(Cmd::Falha(motivo));
+    }
+
+    /// Diz que a captura acabou (`None`: a janela do jogo fechou).
+    pub fn fim(&self, erro: Option<String>) {
         let _ = self.tx.send(Cmd::FimCaptura(erro));
     }
 }
@@ -67,6 +75,26 @@ pub enum Evento {
     CapturaParou(Option<String>),
 }
 
+/// Como vai a gravação: só há vídeo se chegarem pedaços que se leem. Uma captura "a correr"
+/// de onde não sai nada não está a gravar.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Saude {
+    /// Há quanto tempo chegou o último pedaço que se lê (`None`: ainda nenhum).
+    pub ultimo_pedaco: Option<Duration>,
+    /// A captura acabou sozinha: este gravador já não grava mais nada (deitar fora e
+    /// começar outro).
+    pub parou: bool,
+    /// O último erro (da captura ou de um pedaço perdido), se houve.
+    pub falha: Option<String>,
+}
+
+#[derive(Debug, Default)]
+struct SaudeInterna {
+    ultimo: Option<Instant>,
+    parou: bool,
+    falha: Option<String>,
+}
+
 /// Gravador de clips a correr.
 pub struct Gravador {
     tx: Sender<Cmd>,
@@ -74,6 +102,7 @@ pub struct Gravador {
     thread: Option<JoinHandle<()>>,
     inicio: Instant,
     perfil: Perfil,
+    saude: Arc<Mutex<SaudeInterna>>,
     #[cfg(windows)]
     captura: Option<crate::windows_capture::Captura>,
 }
@@ -81,16 +110,22 @@ pub struct Gravador {
 impl Gravador {
     /// Começa a gravar a janela do jogo (só no Windows).
     pub fn iniciar(perfil: Perfil) -> Result<Self, Erro> {
+        Self::iniciar_com(perfil, crate::janela::JOGOS)
+    }
+
+    /// O mesmo, à procura de uma janela de um destes programas. A app usa sempre
+    /// [`crate::janela::JOGOS`]; só o teste no Windows troca a lista (pela janela dele).
+    pub(crate) fn iniciar_com(perfil: Perfil, jogos: &[&'static str]) -> Result<Self, Erro> {
         #[cfg(windows)]
         {
             let (mut g, fonte) = Self::sem_captura(perfil)?;
-            let captura = crate::windows_capture::Captura::iniciar(perfil, fonte, g.inicio)?;
+            let captura = crate::windows_capture::Captura::iniciar(perfil, jogos, fonte, g.inicio)?;
             g.captura = Some(captura);
             Ok(g)
         }
         #[cfg(not(windows))]
         {
-            let _ = perfil;
+            let _ = (perfil, jogos);
             Err(Erro::SoWindows)
         }
     }
@@ -100,9 +135,11 @@ impl Gravador {
         let (tx, rx_cmd) = mpsc::channel::<Cmd>();
         let (tx_ev, rx) = mpsc::sync_channel::<Evento>(MAX_EVENTOS);
         let inicio = Instant::now();
+        let saude = Arc::new(Mutex::new(SaudeInterna::default()));
+        let s = saude.clone();
         let thread = std::thread::Builder::new()
             .name("clips".into())
-            .spawn(move || correr(Clipper::new(perfil), rx_cmd, tx_ev, inicio))
+            .spawn(move || correr(Clipper::new(perfil), rx_cmd, tx_ev, inicio, &s))
             .map_err(|e| Erro::Captura(e.to_string()))?;
         let g = Self {
             tx: tx.clone(),
@@ -110,6 +147,7 @@ impl Gravador {
             thread: Some(thread),
             inicio,
             perfil,
+            saude,
             #[cfg(windows)]
             captura: None,
         };
@@ -136,6 +174,16 @@ impl Gravador {
     /// Pede um clip de um momento (no relógio do gravador).
     pub fn momento(&self, momento: Momento) {
         let _ = self.tx.send(Cmd::Pedido(momento));
+    }
+
+    /// Como vai a gravação neste momento.
+    pub fn saude(&self) -> Saude {
+        let s = self.saude.lock().unwrap_or_else(PoisonError::into_inner);
+        Saude {
+            ultimo_pedaco: s.ultimo.map(|t| t.elapsed()),
+            parou: s.parou,
+            falha: s.falha.clone(),
+        }
     }
 
     /// Clips prontos e outros eventos desde a última chamada (não espera).
@@ -176,10 +224,20 @@ pub const MAX_EVENTOS: usize = 8;
 /// ecrã parado: o Windows não manda imagens) fecha com o que houver.
 pub const ESPERA_MAX_MS: u64 = 15_000;
 
-fn correr(mut clipper: Clipper, rx: Receiver<Cmd>, tx: SyncSender<Evento>, inicio: Instant) {
+fn correr(
+    mut clipper: Clipper,
+    rx: Receiver<Cmd>,
+    tx: SyncSender<Evento>,
+    inicio: Instant,
+    saude: &Mutex<SaudeInterna>,
+) {
     let enviar = |ev: Evento| {
         // Cheio: perde-se este evento (a app não está a ler).
         let _ = tx.try_send(ev);
+    };
+    // Fica fora da fila de eventos: um fim da captura nunca se pode perder.
+    let anotar = |f: &dyn Fn(&mut SaudeInterna)| {
+        f(&mut saude.lock().unwrap_or_else(PoisonError::into_inner));
     };
     loop {
         let cmd = match rx.recv_timeout(Duration::from_secs(1)) {
@@ -199,11 +257,18 @@ fn correr(mut clipper: Clipper, rx: Receiver<Cmd>, tx: SyncSender<Evento>, inici
             enviar(Evento::Clip(r));
         }
         match cmd {
-            Cmd::Segmento(seg) => {
-                for r in clipper.push(seg) {
-                    enviar(Evento::Clip(r));
+            // Só conta como vídeo o que se consegue ler: um MP4 que o Windows escreveu de uma
+            // forma que não percebemos não dá clip, e tem de se saber.
+            Cmd::Segmento(seg) => match crate::join::probe(&seg.mp4) {
+                Ok(_) => {
+                    anotar(&|s| s.ultimo = Some(Instant::now()));
+                    for r in clipper.push(seg) {
+                        enviar(Evento::Clip(r));
+                    }
                 }
-            }
+                Err(e) => anotar(&|s| s.falha = Some(e.to_string())),
+            },
+            Cmd::Falha(motivo) => anotar(&|s| s.falha = Some(motivo.clone())),
             Cmd::Pedido(m) => {
                 clipper.pedir(m);
             }
@@ -212,6 +277,11 @@ fn correr(mut clipper: Clipper, rx: Receiver<Cmd>, tx: SyncSender<Evento>, inici
                     enviar(Evento::Clip(r));
                 }
                 clipper.clear();
+                anotar(&|s| {
+                    s.parou = true;
+                    // Sem erro (a janela fechou), um pedaço perdido antes já não interessa.
+                    s.falha = erro.clone();
+                });
                 enviar(Evento::CapturaParou(erro));
             }
             Cmd::Parar => {
