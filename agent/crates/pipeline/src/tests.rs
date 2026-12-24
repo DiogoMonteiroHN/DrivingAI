@@ -2676,3 +2676,43 @@ fn the_numbering_is_decided_before_the_first_lap_and_never_changes() {
     assert!(!closed.is_empty());
     assert!(closed.iter().all(|l| !l.official_corners));
 }
+
+#[test]
+fn a_new_session_on_another_track_decides_its_own_numbering() {
+    // Duas sessões seguidas com a app aberta: a numeração de uma não fica presa na outra, nem
+    // de uma pista sem tabela (40) para Sakhir (3), nem ao contrário.
+    let oficiais = vec![1u8, 4, 6, 8, 10, 11, 13, 14];
+    let da_app: Vec<u8> = (1..=8).collect();
+    for pistas in [[40i8, 3], [3, 40]] {
+        let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        let mut now = 0u64;
+        for (uid, pista) in (42u64..).zip(pistas) {
+            // O jogo repete o pacote da sessão várias vezes por segundo.
+            for _ in 0..2 {
+                p.on_datagram(&with_uid(session_at(pista, SAKHIR_LEN), uid), now);
+                now += 20;
+            }
+            let mut last = 0u32;
+            for n in 1..=2u8 {
+                let (packets, t) = lap_of(SAKHIR_LEN, n, &SAKHIR, last, now);
+                for (ts, b) in packets {
+                    p.on_datagram(&with_uid(b, uid), ts);
+                    now = ts;
+                }
+                last = t + u32::from(n);
+            }
+            p.on_datagram(&with_uid(lap_data(3, 0.0, 0, last), uid), now + 20);
+            now += 40;
+            p.flush_closed_laps();
+            let closed = p.take_closed_laps();
+            assert_eq!(closed.len(), 2, "pista {pista}");
+            let tabela = pista == 3;
+            assert!(
+                closed.iter().all(|l| l.official_corners == tabela),
+                "pista {pista}, em {pistas:?}"
+            );
+            let n: Vec<u8> = closed[1].corners.iter().map(|m| m.corner).collect();
+            assert_eq!(&n, if tabela { &oficiais } else { &da_app }, "{pistas:?}");
+        }
+    }
+}
