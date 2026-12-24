@@ -37,6 +37,7 @@ O supabase CLI e o Deno (versões fixas no script) instalam-se em `.e2e/ferramen
 | `equipa` | sem plano; com plano Equipa (escrito na base de dados, ver limites); criar equipa, convite, o piloto B entra; comparação da equipa com sessões novas dos dois |
 | `pcs` | Os meus PCs e `/ligar` (sem PC ligado) |
 | `exportar` | descarrega a conta em JSON (com o e-mail e o nome público do piloto A, sem o do B) e as voltas em CSV (as 12 do piloto A, nenhuma do B) |
+| `conversa` | falar com o engenheiro, com a rota do site e a voz a fingir (`CONVERSA_SIMULADA=1`, só nesta compilação): sem botão quando não há função; CSP da voz só na sessão aberta para falar; aviso antes do microfone; falas que se trocam pelo texto do servidor; especialista com o nome aceso; interromper, escrever, silenciar, último minuto, cair e continuar, terminar, sair a meio, conversa aberta noutro separador, recusas, microfone recusado; 390 e 1280 px e as 4 línguas |
 | `avancado` | modo avançado da sessão com voltas simuladas de Sakhir (`volta-sintetica.mjs`, ficheiros LMLAP no Storage): o ficheiro do modo que não chega (a sessão fica à vista e tenta-se outra vez), a frase da curva 8, ampliar, comparar com a volta aberta do piloto B, pedidos a mais (espera e abre sozinho), a leitura que não faz saltar os gráficos, lembrar ao recarregar, 390 px sem scroll horizontal; outro piloto 404, sem sessão 401, ids errados 400 ou 404 |
 | `avancado-oficiais` | o mesmo com uma sessão como a app 0.2.2 a manda: todas as curvas do circuito com o número oficial e a atribuição do OpenStreetMap, "Anulada na curva 12" igual na tabela das voltas e no modo avançado, comparar só com o mesmo carro (F1 com F1, nunca com F2) |
 | `legais` | início, termos, privacidade e cookies em pt, br, es, en (título, `lang` do HTML, sem texto por preencher) |
@@ -58,6 +59,8 @@ O supabase CLI e o Deno (versões fixas no script) instalam-se em `.e2e/ferramen
 - **HTTPS local:** um proxy (`proxy-tls.mjs`) põe HTTPS à frente do `next start`. Como o
   `next start` dá às rotas um `request.url` com a sua porta, o proxy ajusta o `Origin` das
   rotas (não das server actions) e os redirecionamentos absolutos. Na Vercel isto não existe.
+- **Conversa por voz:** a rota e a voz são a fingir; a base de dados, a função `chamada` e a
+  ElevenLabs a sério ficam de fora.
 - **App do Windows, PCs ligados, clips, voz, debrief com IA,
   campeonatos/desafios com dados:** fora destes testes.
 - O passo `admin` cria o primeiro Super Admin: só passa numa base limpa (corrida completa).

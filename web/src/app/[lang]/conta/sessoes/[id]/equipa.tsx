@@ -1,6 +1,3 @@
-import {
-  CloudRain, Disc3, Eye, Fuel, Gavel, type LucideIcon, Route, SlidersHorizontal, Timer, Wrench,
-} from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { factosEquipa, fraseFacto, type VoltaFactos } from "@/lib/equipa-factos";
 import { lerLeiturasEquipa } from "@/lib/equipa-factos-dados";
@@ -9,14 +6,11 @@ import { frasesVoz } from "@/lib/frases-voz";
 import type { Sep } from "@/lib/tempos";
 import { Cartao } from "../../../_painel/blocos";
 import { TRACO } from "../../../_painel/icones";
+import { ICONE_ESPECIALISTA } from "./icones-equipa";
 
 type T = {
   titulo: string; texto: string; semNada: string; semDados: string; nota: string;
   factos: Record<string, string>; compostos: Record<string, string>; nomes: Record<string, string>;
-};
-const ICONES: Record<IdEspecialista, LucideIcon> = {
-  performance: Timer, spotter: Eye, diretor: Gavel, pneus: Disc3, energia: Fuel, estratega: Route,
-  meteorologia: CloudRain, setup: SlidersHorizontal, sistemas: Wrench,
 };
 
 /** "A tua equipa" (passo 3.5): o que cada especialista mediu na sessão, com o número de voltas
@@ -43,7 +37,7 @@ export async function EquipaSessao({ supabase, userId, sessao, voltas, codigo, s
         {ESPECIALISTAS.map((id) => {
           const meus = factos.filter((f) => f.especialista === id);
           if (meus.length === 0) return null;
-          const Icone = ICONES[id];
+          const Icone = ICONE_ESPECIALISTA[id];
           return (
             <li key={id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-b border-linha py-3">
               <Icone aria-hidden size={20} strokeWidth={TRACO} className="mt-0.5 text-texto-3" />
