@@ -20,7 +20,8 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
-- **App 0.2.2 (correções do teste real de 24/12)** — ramo `passo/app-0.2.2-correcoes`, que junta: `passo/voz-tempos` (tempos ditos com clareza), `passo/categoria-carro` (F1 e F2 separados), `passo/botao-volante-f1` ("Escolher botão" também no F1 25), `passo/curvas-oficiais` (numeração oficial das curvas), `passo/medidas-da-volta` (medidas por curva em todas as voltas e onde a volta foi anulada) e `passo/envio-rapido` (voltas e resumo enviados logo).
+- **App 0.2.2 (correções do teste real de 24/12)** — ramo `passo/app-0.2.2-correcoes`, que junta: `passo/voz-tempos` (tempos ditos com clareza), `passo/categoria-carro` (F1 e F2 separados), `passo/botao-volante-f1` ("Escolher botão" também no F1 25), `passo/curvas-oficiais` (numeração oficial das curvas), `passo/medidas-da-volta` (medidas por curva em todas as voltas e onde a volta foi anulada) `passo/envio-rapido` (voltas e resumo enviados logo) e `passo/painel-pneus-tempo` (pneus, tempo, combustível e danos no ecrã ao vivo).
+- **Voz natural com os números por palavras** (função `voz`) e **debrief com as curvas onde se ganhou tempo** — ramos `passo/voz-numeros` e `passo/debrief-ganhos` (site, antes da 0.2.2).
 
 ## Conta B (línguas, vozes, marketing)
 
