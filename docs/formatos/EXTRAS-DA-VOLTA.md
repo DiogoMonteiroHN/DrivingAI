@@ -506,6 +506,23 @@ primeira linha que servir:
 
 - No Storage o código verdadeiro vem muitas vezes em `statusCode`, dentro de um HTTP 400: usa-se
   esse, como o `classificar_storage` já faz.
+- O teto do bucket chega como **HTTP 500** e **sem** a palavra `limite_envio`: o Storage esconde a
+  mensagem da base de dados. Vale a linha dos 5xx, que dá o mesmo (guardar). Respostas vistas num
+  Supabase local (Storage 1.84.19, PostgREST 16.5, Postgres 17), pedido a pedido:
+
+  | Pedido | HTTP | Corpo |
+  |---|---|---|
+  | linha ou quadro, novo ou repetido | 201 ou 200 | — |
+  | JSON recusado | 400 | `23514` |
+  | volta ou sessão que não existe, ou de outro piloto | 403 | `42501` |
+  | teto por dia das linhas | 429 | `PT429`, `limite diário` |
+  | ficheiro repetido | 400 | `statusCode` 409, `The resource already exists` |
+  | ficheiro recusado pela política (volta que não existe, pasta de outro, `x-upsert: true` num que existe) | 400 | `statusCode` 403 |
+  | ficheiro com outro tipo; grande demais | 400 | `statusCode` 415; 413 |
+  | teto do bucket | 500 | `statusCode` 500, `database error, code: PT429` |
+  | bucket que não existe | 400 | `statusCode` 404, `Bucket not found` |
+  | apagar um ficheiro que não existe | 400 | `statusCode` 404 |
+  | tabela que não existe | 404 | `PGRST205` |
 - Um erro dos extras **nunca** marca `parou`, nem conta como volta recusada, nem muda a espera
   entre envios. O contador deles é à parte, no registo.
 - **A corrigir na 0.2.3, na volta normal:** o `classificar_storage` trata um **402** (projeto sem
@@ -581,7 +598,7 @@ create table public.sessao_concorrentes (
 | `anon` | nada | nada |
 | RLS para ler e apagar | `user_id = auth.uid()` | `user_id = auth.uid()` |
 | RLS para escrever | o mesmo, e a volta existe e é dele | o mesmo, e a sessão existe e é dele |
-| Teto por dia (`limite_diario`) | `'extras', '3000'` | `'concorrentes', '3000'` |
+| Teto por dia (`limite_diario`) | `'extras', '3000'` | `'concorrentes', '3000'`; mudar conta à parte: `'concorrentes-mudar', '3000'` |
 | Tamanho máximo do JSON como texto | 4096 | 262 144 |
 
 As funções `extras_carro_ok` e `sessao_concorrentes_ok` conferem as secções 3 e 4 à letra: lista
@@ -589,9 +606,14 @@ As funções `extras_carro_ok` e `sessao_concorrentes_ok` conferem as secções 
 diz inteiro, no máximo um `eu`, carros sem repetir, e `piloto`/`numero` recusados se `ia` não for
 verdadeiro. São `immutable` e devolvem falso, nunca erro.
 
+O que o servidor **não** recusa, para a app não contar com isso: mais casas decimais do que as
+desta página (só o limite e o tamanho do JSON contam), `5.0` onde se pede um inteiro (é inteiro), e
+um `ini`, `fim` ou `voltas` vazio. O tamanho conta-se no texto que o Postgres escreve (com um espaço
+depois de cada `:` e `,`), não no que a app enviou: 22 carros e 57 voltas dão perto de 77 000.
+
 Para as listas grandes usa-se `jsonb_path_exists` em modo **`strict`**: em `lax` o jsonpath abre
-as listas de dentro e aceita `[1,[2]]`. Medido no Postgres local com 22 carros e 57 voltas: 46 ms,
-contra 205 ms elemento a elemento.
+as listas de dentro e aceita `[1,[2]]`. Medido no Postgres local com 22 carros e 57 voltas: 16 a
+46 ms, contra 205 ms elemento a elemento.
 
 ### O que mais tem de saber do bucket e das tabelas
 
@@ -599,8 +621,8 @@ contra 205 ms elemento a elemento.
 |---|---|
 | `supabase/functions/apagar-conta/handler.ts` | aceitar o bucket `telemetria` e apagar também a pasta dele. **Publicar antes da migração** |
 | `ficheiros_da_conta` | juntar `telemetria` |
-| `exportar_meus_dados` | `lap_extras` na parte `voltas`; `sessao_concorrentes` na parte `conversas` (vai por páginas de 20 sessões); nomes em `telemetria` na parte `ficheiros` |
-| `exportar_resumo`, `web/src/lib/exportar.ts` e a rota de exportar | o bucket novo |
+| `exportar_meus_dados` | `lap_extras` na parte `voltas`; `sessao_concorrentes` na parte `conversas` (vai por páginas de 20 sessões); nomes na lista `telemetria` da parte `ficheiros`, com o bucket à frente (`telemetria/<uid>/…`) como os de `laps`. Vêm do Storage e não de `laps`: assim sai também o ficheiro que ficou de uma volta apagada |
+| `exportar_resumo`, `web/src/lib/exportar.ts` e a rota de exportar | o bucket novo; as páginas de `ficheiros` são as da lista maior. Com um número por linha, 20 corridas de 78 voltas davam 5,2 MB e a Vercel só responde até 4,5 MB: acima de 4 MB o JSON vai sem espaços (1,7 MB) |
 | `custos_por_piloto`, `admin_metricas` | somar os bytes de `telemetria` aos de `laps` |
 
 Ordem de lançamento: função `apagar-conta` → migração → app 0.2.3 → site.
@@ -628,9 +650,12 @@ registo.
 ## 9. Como o site lê
 
 - **Só no servidor do site**, com a sessão de quem pede: a RLS decide, sem chave de serviço.
-- Confere o tamanho comprimido (≤ 512 KB) e descomprime com `zstdDecompressSync` e
-  `maxOutputLength` de 349 627. Um ficheiro recusado conta como «sem telemetria completa».
-- Usa o ficheiro só se `volta` = `laps.numero` **e** `tempo` = `laps.tempo_ms` (0 para `null`).
+- Quem lê o ficheiro é `web/src/lib/extras-ficheiro.ts` (`lerExtras`). Confere o tamanho comprimido
+  (≤ 512 KB) e o que o cabeçalho do zstd declara, e só depois descomprime com `zstdDecompressSync` e
+  `maxOutputLength` de 349 627. Um ficheiro recusado conta como «sem telemetria completa». Bytes que
+  venham **depois** do zstd não se leem e não o recusam.
+- Usa o ficheiro só se `volta` = `laps.numero` **e** `tempo` = `laps.tempo_ms` (0 para `null`):
+  é o `saoDaVolta`.
   Assim, um ficheiro que ficou de uma volta desfeita nunca aparece na que a substituiu.
 - Ausente mostra-se como falta de dado (linha interrompida, «—»), nunca como 0.
 - A tabela de nomes das equipas (id → nome) é do site; um id desconhecido mostra só «Carro 7».
@@ -695,9 +720,9 @@ Nada disto está provado com o F1 25 ligado. Para cada linha: o que fazer e o qu
 | 14 | Fim da corrida | ordem do pacote 8 e do último 11; se o 8 vem uma ou várias vezes; `final` verdadeiro |
 | 15 | iRacing, ACC e LMU | só `rpm`; as voltas normais continuam a chegar ao site |
 
-A confirmar no servidor verdadeiro (não no jogo): os códigos com que o Storage responde ao
-`limite_envio`, a uma recusa da política e a um bucket que não existe. Aqui segue-se o que a app
-já trata hoje.
+Os códigos com que o Storage responde ao teto, a uma recusa da política e a um bucket que não
+existe já se viram num Supabase local (secção 6). A confirmar em produção, que pode ter outra
+versão do Storage.
 
 ## Ainda não
 

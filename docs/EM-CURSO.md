@@ -22,6 +22,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 - **Modo avançado do engenheiro na página da sessão** (gráficos por distância, comparação de voltas, curva a curva) — ramo `passo/modo-avancado-site`.
 - **Extras da volta e concorrentes (0.2.3): o contrato** entre a app, o servidor e o site ([`formatos/EXTRAS-DA-VOLTA.md`](formatos/EXTRAS-DA-VOLTA.md)) — ramo `passo/extras-contrato`.
+- **Extras da volta e concorrentes (0.2.3): o servidor** (migração `20261220058000`, bucket `telemetria`, apagar a conta, exportar e o leitor do ficheiro no site) — ramo `passo/extras-servidor`.
 
 ## Conta B (línguas, vozes, marketing)
 
