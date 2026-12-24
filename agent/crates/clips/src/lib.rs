@@ -4,9 +4,10 @@
 //! - No Windows, a app captura **só a janela do jogo** pela API oficial de captura de ecrã
 //!   (Windows.Graphics.Capture) e o próprio Windows codifica-a em H.264 720p a 30 imagens/s
 //!   (Media Foundation: reduz a imagem e usa o codificador da placa gráfica, ou o de software
-//!   se a placa não tiver). Nunca se lê a memória do jogo.
+//!   se a placa não tiver). Nunca se lê a memória do jogo nem se abre o processo dele: a
+//!   janela encontra-se pela lista de programas do Windows (`processos`).
 //! - O vídeo codificado sai em **pedaços de ~5 s** (cada um um MP4 completo, a começar numa
-//!   imagem-chave) que ficam num **anel em memória** com os últimos 15–30 s ([`ring::Ring`]).
+//!   imagem-chave) que ficam num **anel em memória** com os últimos 40 s ([`ring::Ring`]).
 //!   Nunca se guardam imagens soltas (30 s de imagens 720p seriam ~2,7 GB).
 //! - Quando a telemetria deteta um bom momento, pede-se um clip ([`clipper::Clipper`]): os
 //!   pedaços que cobrem o momento juntam-se num só MP4 ([`join::join_segments`]), com limite
@@ -21,8 +22,10 @@ pub mod join;
 pub mod momentos;
 pub mod nome;
 pub mod pasta;
+mod processos;
 pub mod regras;
 pub mod ring;
+pub mod vigia;
 
 #[cfg(windows)]
 mod windows_capture;
@@ -32,12 +35,27 @@ pub mod gravador;
 #[cfg(test)]
 mod tests;
 
+#[cfg(all(test, windows))]
+mod teste_windows;
+
 /// Tamanho máximo de um clip (bytes). É também o limite por ficheiro no plano Grátis
 /// (verificado no servidor); os planos pagos usam o mesmo, para os clips serem iguais.
 pub const MAX_CLIP_BYTES: u64 = 10 * 1024 * 1024;
 
 /// Duração máxima de um clip (ms): os clips são de 20–30 s, nunca a corrida toda.
 pub const MAX_CLIP_MS: u64 = 30_000;
+
+/// O mais tarde que uma volta pode chegar à app depois da meta (ms), com o jogo a correr: sai
+/// quando a seguinte passa dos ~800 m, ou 20 s depois da meta com o carro parado ou lento
+/// (`EMIT_AFTER_MS` em `drivingai-pipeline`), mais uma folga para as threads. O anel tem de
+/// ainda ter o "antes" do momento nessa altura (ver [`Perfil::max_atras_ms`]).
+pub const VOLTA_CHEGA_ATE_MS: u64 = 22_000;
+
+/// Um clip com menos débito do que isto (kbit/s) quase não tem imagem: um momento é sempre com
+/// o carro a andar, e o débito pedido ao codificador é de 2500 ou 3500. Medido com o x264 no
+/// mesmo débito: preto 13, uma imagem parada com detalhe 180. ⚠️ Por confirmar com os
+/// codificadores do Windows: um que encha o débito mesmo sem imagem escapa a isto.
+pub const MIN_KBITS: u64 = 100;
 
 /// Largura e altura dos clips (720p).
 pub const LARGURA: u32 = 1280;
@@ -73,7 +91,7 @@ pub fn tamanho_saida(w: u32, h: u32) -> (u32, u32) {
 pub enum Modo {
     /// PC normal ou forte: ≈ 3,5 Mbit/s, anel de 40 s, todos os momentos.
     Normal,
-    /// PC fraco (o piloto ligou-os à mão): ≈ 2,5 Mbit/s, anel de 30 s, só os momentos
+    /// PC fraco (o piloto ligou-os à mão): ≈ 2,5 Mbit/s, anel de 40 s, só os momentos
     /// principais (volta recorde e desafio semanal).
     Leve,
 }
@@ -106,7 +124,8 @@ impl Perfil {
             bitrate: 3_500_000,
             segmento_ms: 5_000,
             // 40 s (o PLANO diz 20–30 s): a volta fechada só chega à app ~800 m depois da
-            // linha (10–15 s), e o "antes" do clip ainda tem de estar no anel.
+            // linha (10–15 s, ou 20 s com o carro lento), e o "antes" do clip ainda tem de
+            // estar no anel.
             // 40 s a 3,5 Mbit/s são ~17 MB; folga para picos do débito variável.
             anel_ms: 40_000,
             anel_max_bytes: 24 * 1024 * 1024,
@@ -120,9 +139,11 @@ impl Perfil {
             modo: Modo::Leve,
             bitrate: 2_500_000,
             segmento_ms: 5_000,
-            // 30 s (o PLANO diz 15 s), pela mesma razão do modo normal.
-            anel_ms: 30_000,
-            anel_max_bytes: 12 * 1024 * 1024,
+            // 40 s (o PLANO diz 15 s), pela mesma razão do modo normal. Com 30 s só havia
+            // vídeo de voltas que chegassem até 15 s depois da meta: as que saem aos 20 s
+            // nunca davam clip. 40 s a 2,5 Mbit/s são ~12 MB; folga para picos do débito.
+            anel_ms: 40_000,
+            anel_max_bytes: 16 * 1024 * 1024,
             antes_ms: 10_000,
             depois_ms: 3_000,
         }
@@ -190,5 +211,11 @@ pub struct ClipPronto {
 impl ClipPronto {
     pub fn duracao_ms(&self) -> u64 {
         self.ate_ms.saturating_sub(self.de_ms)
+    }
+
+    /// O vídeo ocupa tão pouco que quase não tem imagem: preto ou parado.
+    pub fn quase_sem_imagem(&self) -> bool {
+        // bit/ms = kbit/s
+        self.mp4.len() as u64 * 8 < MIN_KBITS * self.duracao_ms()
     }
 }

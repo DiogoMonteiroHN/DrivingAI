@@ -460,6 +460,46 @@
 
   // ---- Clips dos melhores momentos (desligados por defeito) ----
   var CLIPS_MOTIVOS = ["so_windows", "sem_codificador", "placa_por_verificar", "disco"];
+  // O que se passa com a gravação, e o último clip ou porque não o houve (códigos do Rust).
+  var CLIPS_SITUACAO = {
+    espera_jogo: "clips.estado.esperaJogo",
+    sem_janela: "clips.estado.semJanela",
+    a_arrancar: "clips.estado.aArrancar",
+    a_gravar: "clips.estado.aGravar",
+    recusada: "clips.estado.recusada",
+  };
+  // Com a pasta cheia já há um aviso próprio (`clips-cheia`).
+  var CLIPS_ULTIMO = {
+    primeira: "clips.ultimo.primeira",
+    primeira_condicao: "clips.ultimo.primeiraCondicao",
+    nao_melhorou: "clips.ultimo.naoMelhorou",
+    nao_conta: "clips.ultimo.naoConta",
+    sem_video: "clips.ultimo.semVideo",
+    teto: "clips.ultimo.teto",
+    sem_imagem: "clips.ultimo.semImagem",
+    perdido: "clips.ultimo.perdido",
+  };
+  var CLIPS_MOMENTO = {
+    "volta-recorde": "clips.momento.voltaRecorde",
+    "melhor-curva": "clips.momento.melhorCurva",
+    "desafio-semanal": "clips.momento.desafioSemanal",
+  };
+  function clipsUltimo(v) {
+    if (!v.situacao) return "";
+    var u = v.ultimo;
+    if (!u) return v.situacao === "a_gravar" ? t("clips.ultimo.ainda") : "";
+    if (u.que !== "guardado") return t(CLIPS_ULTIMO[u.que]);
+    return t("clips.ultimo.guardado", {
+      m: t(CLIPS_MOMENTO[u.momento]),
+      h: new Date(u.quando * 1000).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" }),
+    });
+  }
+  function clipsLinha(id, texto) {
+    var p = $(id);
+    // Só muda quando é preciso: um leitor de ecrã não repete a mesma frase de 5 em 5 s.
+    if (p.textContent !== (texto || "")) p.textContent = texto || "";
+    p.hidden = !texto;
+  }
   function clips(v) {
     $("clips-ligado").checked = v.ligado;
     // Num PC fraco grava sempre em leve: mostra o modo que vale.
@@ -472,7 +512,8 @@
     $("clips-so_leve").hidden = bloqueado || !v.so_leve;
     $("clips-cheia").hidden = !v.cheia;
     $("clips-cloud_cheia").hidden = !v.cloud_cheia;
-    $("clips-a_gravar").hidden = !v.a_gravar;
+    clipsLinha("clips-situacao", v.situacao && t(CLIPS_SITUACAO[v.situacao]));
+    clipsLinha("clips-ultimo", clipsUltimo(v));
     var modelo = tOuNada("clips.guardados") || "Clips guardados neste PC: {n}";
     $("clips-guardados").textContent = modelo.split("{n}").join(String(v.guardados));
   }
