@@ -8,7 +8,7 @@
 - **Artefactos (maquetes, apresentação, painel de progresso):** fontes em `docs/artefactos/` (ver o README de lá para os recriar noutra conta).
 - **Skills do projeto:** `.claude/skills/`.
 
-## App 0.2.2 (24/12/2026, ramo `passo/app-0.2.2-final`, junto com o modo avançado em `passo/app-0.2.2-junta`): por publicar
+## App 0.2.2 (24/12/2026, ramo `passo/app-0.2.2-final`, junto com o modo avançado em `passo/app-0.2.2-junta` e `passo/app-0.2.2-junta-final`): por publicar
 
 - **Antes de publicar a app, por esta ordem:** aplicar em produção as migrações `20261220056000_categoria_carro` (classificações, página do piloto e comparação por carro) e `20261220057000_onde_foi_anulada` (`laps.anulada_m`); só depois o `main` (sem elas o site abre na mesma, mas as classificações juntam F1 e F2 e não diz onde a volta foi anulada) e, no fim, o release da app. Falta também **voltar a publicar a função `volta-aberta`** (precisa da autorização do Diogo; pode ir a qualquer momento): a que está no ar conta com 18 bytes por amostra, a app escreve 14, e por isso recusa os ficheiros a sério e as voltas abertas não se comparam. A função `voz` não muda: a que está no ar (versão 11, publicada a 24/12, com os números por palavras) já é a do `main`. Um tempo por palavras gasta cerca do dobro dos caracteres; os tetos ficaram como estavam (1000 por pedido e 10 000 por dia e piloto). O Diogo ouviu quatro vozes para o português de Portugal e escolheu manter a atual (Chris). A `setup-engenheiro` muda (só dá as regras da F1 a carros de F1), mas não está publicada em produção.
 - **O que entra:**
@@ -38,17 +38,22 @@
 ## Modo avançado na página da sessão (no ar desde 24/12/2026, #462)
 
 - **O que mostra:** um interruptor Simples/Avançado na página da sessão (fica lembrado no browser). O avançado compara duas voltas: uma da sessão com outra dela, das outras sessões do piloto, dos colegas de equipa ou das voltas abertas, sempre na mesma pista, com o mesmo carro e a mesma condição no início. Traz os gráficos por distância (diferença de tempo, velocidade, acelerador, travão, mudança e volante), o mapa com o ponto da pista, as medidas curva a curva, os números da volta, pneus e combustível por volta, e "O que o engenheiro vê": até 3 frases, por regras e sem IA, só com perda clara e prova medida.
-- **Com a 0.2.2** (ramo `passo/app-0.2.2-junta`, por publicar com ela):
+- **Com a 0.2.2** (ramo `passo/app-0.2.2-junta-final`, por publicar com ela):
   - nas sessões com os números oficiais entram todas as curvas do circuito, com as zonas e os números da tabela simples e do debrief. As que se fazem a fundo só existem no mapa: medem-se no bocado de pista que sobra entre as outras, e para as frases são reta, a não ser que uma das voltas levante o pé ou trave ali. Quando não há lugar entre duas, medem-se juntas ("1+2", "14+15" em Sakhir);
   - as sessões antigas e os outros jogos ficam como estavam, só com as curvas que a app mediu;
-  - fora da sessão, F1 só se compara com F1 e F2 com F2 (a chave nova do carro); no F1 25 a app sabe a categoria mas não a equipa, e a página di-lo. Sem carro registado, só se comparam voltas da mesma sessão;
+  - fora da sessão, F1 só se compara com F1 e F2 com F2 (a chave nova do carro); no F1 25 a app sabe a categoria mas não a equipa, e a página di-lo. Sem carro registado, só se comparam voltas da mesma sessão. A categoria só é certa a partir da 0.2.2 (ver "O que falta");
+  - as frases dizem os nomes dos botões e da tabela ("Curva 1+2", "Reta a seguir à curva 3"), e o maior ganho pode ser numa reta;
+  - um buraco na telemetria (mais de 150 ms entre duas amostras) deixa de dar medidas: o que lá calhar aparece "—" na tabela e não serve de prova. O tempo do troço continua a medir-se;
+  - numa chicane medida como uma só curva, se as duas voltas forem mais lentas em vértices diferentes, os pedais medem-se nos mesmos sítios nas duas;
+  - à entrada das curvas entram mais duas provas: a velocidade a que se entra e os metros com o pé levantado antes de travar;
   - uma volta anulada diz também onde ("Anulada na curva N"), com o texto da tabela das voltas.
-- **Limites provisórios:** os das frases (0,05 s no troço; 5 m na travagem; 3 km/h na mínima, na saída e na velocidade máxima; 10 m no acelerador a fundo) e os dos troços das curvas a fundo (de 50 m antes a 100 m depois do meio; junta-se a uma curva medida a menos de 20 m) são escolhas do Claude, por afinar com voltas reais (os testes usam voltas simuladas).
+- **Limites provisórios:** os das frases (0,05 s no troço; 5 m na travagem; 3 km/h na mínima, na saída e na velocidade máxima; 5 km/h à entrada de uma curva; 10 m no acelerador a fundo e no pé levantado antes de travar) e os dos troços das curvas a fundo (de 50 m antes a 100 m depois do meio; junta-se a uma curva medida a menos de 20 m), os 150 ms de um buraco e os 30 m entre vértices de uma chicane são escolhas do Claude, por afinar com voltas reais (os testes usam voltas simuladas).
 - **Voltas abertas:** só entram as 100 mais rápidas da pista, de todos os carros; quando nenhuma delas serve, a página diz que pode haver outras.
 - **Colegas de equipa:** quem partilha as voltas no Duelo passa a mostrar a volta inteira aos colegas (o texto da partilha diz isso). A 24/12 não havia nenhuma partilha em produção.
 - **O que falta:**
   - a app ainda não guarda por volta as temperaturas e as pressões dos pneus nem o desgaste do motor e da caixa (a página di-lo);
-  - as sessões de F1 25 gravadas antes da 0.2.2 ficaram todas como F1 de 2026, mesmo que fossem de F2 ou do carro de 2025: aí a comparação com sessões novas pode juntar carros diferentes, e nada na sessão permite sabê-lo;
+  - as sessões de F1 25 gravadas antes da 0.2.2 ficaram todas como F1 de 2026, mesmo que fossem de F2 ou do carro de 2025. Não se sabe que carro foi, mas sabe-se que a categoria não está confirmada: falta-lhes a marca dos números oficiais (`condicoes.curvas = "oficiais"`), que só existe desde a 0.2.2. A comparação com elas continua possível, com o aviso de que o carro pode ser outro, e nunca é a que abre sozinha se houver uma confirmada. As voltas abertas de F1 levam sempre esse aviso, porque a função `voltas_abertas` não devolve a marca (juntá-la pede uma migração), e o mesmo acontece numa pista sem tabela de números oficiais;
+  - o título e as listas do site continuam a dizer "F1 2026" nessas sessões antigas (só o modo avançado distingue);
   - ver com voltas reais as frases, os troços juntos e as curvas feitas a fundo.
 
 ## Produção (20/12/2026)
