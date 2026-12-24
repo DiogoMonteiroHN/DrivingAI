@@ -1,8 +1,9 @@
 //! O gravador dos extras: lê os pacotes à medida que chegam e, quando uma volta do piloto sai
 //! para a app, entrega os extras dela.
 //!
-//! Corre no caminho da telemetria. A memória reserva-se **uma vez** por sessão, quando se sabe o
-//! comprimento da pista; por pacote só se escrevem números em grelhas que já existem.
+//! Corre no caminho da telemetria. A memória reserva-se quando se sabe o comprimento da pista, numa
+//! sessão normal uma só vez (e nunca mais de `MAX_RESERVAS`); por pacote só se escrevem números em
+//! grelhas que já existem.
 
 use std::collections::VecDeque;
 
@@ -25,6 +26,10 @@ const MAX_IDADE_S: f32 = 1.0;
 /// Voltas do piloto já fechadas que se guardam: a que está à espera de sair e a que saiu há
 /// pouco (um flashback pode reabri-la).
 const FECHADAS: usize = 2;
+/// Vezes que se reservam as grelhas numa sessão. Só mudam com o tipo dela ou com a pista: um jogo
+/// (ou outro programa a mandar pacotes) que os mude sem parar não põe a app a reservar memória a
+/// cada pacote; a sessão fica sem extras.
+const MAX_RESERVAS: u8 = 8;
 
 /// Os extras de uma volta do piloto, ainda por comprimir.
 #[derive(Debug, Clone, PartialEq)]
@@ -66,7 +71,7 @@ struct Vistos {
     desgaste: bool,
 }
 
-/// As grelhas de uma sessão, reservadas uma vez.
+/// As grelhas de uma sessão, do tamanho da pista.
 #[derive(Debug)]
 struct Grelhas {
     pista_m: u16,
@@ -95,6 +100,8 @@ pub struct Gravador {
     eu: Option<usize>,
     vistos: Vistos,
     grelhas: Option<Box<Grelhas>>,
+    /// Quantas vezes já se reservaram nesta sessão.
+    reservas: u8,
     quadro: Option<Box<Quadro>>,
     quadro_mudou: bool,
     /// Último LapData: instante (s) e os dois contadores do jogo.
@@ -123,7 +130,7 @@ fn lim(v: f32, min: f32, max: f32) -> f32 {
     }
 }
 
-fn nas_boxes(l: &LapData) -> bool {
+pub(crate) fn nas_boxes(l: &LapData) -> bool {
     l.pit_status != 0 || l.pit_lane_timer_active || l.driver_status == 0
 }
 
@@ -339,17 +346,26 @@ impl Gravador {
         self.a_assistir = s.is_spectating;
         let mudou_tipo = self.tipo.replace(tipo) != Some(tipo);
         let com_quadro = self.f1 && !matches!(tipo, SessionKind::TimeTrial | SessionKind::Unknown);
-        if mudou_tipo {
-            self.quadro = com_quadro.then(|| Box::new(Quadro::novo(tipo == SessionKind::Race)));
-            self.quadro_mudou = false;
-        }
         let pista_m = if s.track_length_m <= MAX_COMPRIMENTO_M {
             s.track_length_m
         } else {
             0
         };
-        if mudou_tipo || self.grelhas.as_ref().is_none_or(|g| g.pista_m != pista_m) {
-            self.grelhas = Some(Box::new(Grelhas::reservar(pista_m, com_quadro)));
+        if !mudou_tipo && self.grelhas.as_ref().is_some_and(|g| g.pista_m == pista_m) {
+            return;
+        }
+        // Largam-se as de antes primeiro: nunca há duas ao mesmo tempo.
+        self.grelhas = None;
+        if self.reservas == MAX_RESERVAS {
+            self.quadro = None;
+            self.quadro_mudou = false;
+            return;
+        }
+        self.reservas += 1;
+        self.grelhas = Some(Box::new(Grelhas::reservar(pista_m, com_quadro)));
+        if mudou_tipo {
+            self.quadro = com_quadro.then(|| Box::new(Quadro::novo(tipo == SessionKind::Race)));
+            self.quadro_mudou = false;
         }
     }
 

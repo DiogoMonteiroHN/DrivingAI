@@ -12,9 +12,10 @@ use drivingai_telemetry_f1::{MAX_CARS, Packet, parse};
 use serde_json::Value;
 use simulador::{Corrida, Opcoes};
 
-/// Bytes de um carro no LapData e no CarTelemetry, a seguir aos 29 do cabeçalho.
+/// Bytes de um carro no LapData, no CarTelemetry e no CarStatus, a seguir aos 29 do cabeçalho.
 pub const LAP_DATA_CARRO: usize = 57;
 pub const TELEMETRIA_CARRO: usize = 59;
+pub const ESTADO_CARRO: usize = 59;
 
 /// Corre a simulação pelo mesmo caminho da app: o `F1SessionTracker` diz quando a volta fecha e
 /// quando houve um flashback, e a volta sai 800 m depois da meta.

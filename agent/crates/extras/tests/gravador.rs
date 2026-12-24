@@ -4,7 +4,7 @@
 mod comum;
 
 use comum::simulador::Opcoes;
-use comum::{Banco, LAP_DATA_CARRO, TELEMETRIA_CARRO, conferir_carro, id};
+use comum::{Banco, ESTADO_CARRO, LAP_DATA_CARRO, TELEMETRIA_CARRO, conferir_carro, id};
 use drivingai_extras::formato::{
     ESTADO_BOXES, Ficheiro, PAPEL_FRENTE, PAPEL_LIDER, PAPEL_RAPIDA, PAPEL_TRAS, Valor, comprimir,
     ler,
@@ -257,6 +257,37 @@ fn um_flashback_para_a_volta_anterior_reabre_a_volta_e_o_quadro_volta_atras() {
 }
 
 #[test]
+fn um_flashback_na_volta_1_com_a_app_aberta_desde_a_grelha_apaga_o_que_os_rivais_desfizeram() {
+    // Na grelha o relógio da sessão já anda e o da volta de cada carro ainda está a zero.
+    let mut b = Banco::novo(curta());
+    b.ate_volta(1, 700.0);
+    let antes = b.sim.clone();
+    // O sinal do que se desfez: os rivais a 499 km/h (na simulação nunca passam de 325).
+    let mut desfeito = |d: &mut Vec<u8>| {
+        if id(d) == 6 {
+            for i in 1..22 {
+                let o = HEADER_SIZE + i * TELEMETRIA_CARRO;
+                d[o..o + 2].copy_from_slice(&499u16.to_le_bytes());
+            }
+        }
+        true
+    };
+    b.ate(&mut desfeito, |s| s.onde(0) >= (1, 1_400.0));
+    b.sim.voltar_a(&antes);
+    b.ate_volta(2, 900.0);
+    let f = ficheiro(&b, 1);
+    let da_volta_1: Vec<_> = f.rivais.iter().filter(|r| r.volta == 1).collect();
+    assert!(!da_volta_1.is_empty());
+    for r in da_volta_1 {
+        // O ponto da costura fica entre a última amostra que vale e a primeira desfeita.
+        let restos = r.v.iter().filter(|&&v| !v.ausente() && v > 330).count();
+        assert!(restos <= 1, "carro {}: {restos} pontos desfeitos", r.carro);
+        assert_eq!(sem(&r.v), 0, "carro {}", r.carro);
+        assert!(r.t.windows(2).all(|w| w[0] <= w[1]), "carro {}", r.carro);
+    }
+}
+
+#[test]
 fn varios_flashbacks_seguidos_nao_deixam_restos_nem_gastam_memoria() {
     let mut b = Banco::novo(curta());
     b.ate_volta(2, 100.0);
@@ -294,6 +325,33 @@ fn com_uma_paragem_o_fim_tem_os_pneus_velhos_e_o_inicio_os_novos() {
     let gasto = |l: &Value| l["desg"][0].as_f64().unwrap();
     assert!(gasto(&saida["ini"]) < 0.3 && gasto(&entrada["fim"]) > 1.0);
     assert_eq!(b.extras(2).carro.json().unwrap()["boxes"], false);
+}
+
+#[test]
+fn com_o_lugar_das_boxes_antes_da_meta_a_volta_fica_com_a_idade_dos_pneus_velhos() {
+    let mut b = Banco::novo(curta());
+    // O carro 6 para dentro da volta 2: na via das boxes dos 95 % até aos 100 m da seguinte, já
+    // com pneus novos (idade 0) desde que lá entra.
+    let mut na_via = false;
+    let mut parar = |d: &mut Vec<u8>| {
+        match id(d) {
+            2 => {
+                let c = &mut d[HEADER_SIZE + 6 * LAP_DATA_CARRO..][..LAP_DATA_CARRO];
+                let m = f32::from_le_bytes([c[20], c[21], c[22], c[23]]);
+                na_via = (c[33] == 2 && m > 1_900.0) || (c[33] == 3 && m < 100.0);
+                c[34] = u8::from(na_via);
+            }
+            7 if na_via => d[HEADER_SIZE + 6 * ESTADO_CARRO + 27] = 0,
+            _ => {}
+        }
+        true
+    };
+    b.ate(&mut parar, |s| s.onde(6) >= (4, 200.0));
+    let q = b.quadro();
+    let v = &carro(&q, 6)["voltas"];
+    // Cada volta com a idade dos pneus que fizeram a volta, como o composto dela.
+    assert_eq!(numeros(&v["idade"])[..3], [0, 1, 2].map(Some));
+    assert_eq!(numeros(&v["comp"])[1], Some(17));
 }
 
 #[test]
@@ -723,6 +781,45 @@ fn a_memoria_nao_cresce_e_cabe_nos_5_mb() {
         let mut b = Banco::novo(o);
         b.passo(&mut |_| true);
         assert!(b.g.bytes() <= max, "{pista_m} m: {} bytes", b.g.bytes());
+    }
+}
+
+#[test]
+fn uma_pista_ou_um_tipo_que_nao_param_de_mudar_nao_reservam_memoria_sem_fim() {
+    // `m_trackLength` é o byte 4 do pacote de sessão, a seguir ao cabeçalho; `m_sessionType`, o 6.
+    let com = |b: &Banco, pista_m: u16, tipo: u8| {
+        let mut s = b.sim.sessao();
+        s[HEADER_SIZE + 4..HEADER_SIZE + 6].copy_from_slice(&pista_m.to_le_bytes());
+        s[HEADER_SIZE + 6] = tipo;
+        parse(&s).unwrap()
+    };
+    for (outra_pista, outro_tipo) in [(29_999, 15), (30_000, 10)] {
+        let mut b = Banco::novo(curta());
+        b.passo(&mut |_| true);
+        let sem_nada = Banco::novo(curta()).g.bytes();
+        let mut com_grelhas = 0;
+        for k in 0..200 {
+            let (pista_m, tipo) = if k % 2 == 0 {
+                (30_000, 15)
+            } else {
+                (outra_pista, outro_tipo)
+            };
+            let p = com(&b, pista_m, tipo);
+            b.g.ler(true, &p, None);
+            com_grelhas += usize::from(b.g.bytes() > 1_000_000);
+        }
+        // Uma já se gastou na pista da simulação.
+        assert_eq!(com_grelhas, 7, "e depois a sessão fica sem extras");
+        assert_eq!(b.g.bytes(), sem_nada);
+        // As voltas seguem na mesma, sem extras; a sessão seguinte volta ao normal.
+        b.ate_volta(3, 900.0);
+        assert!(b.saidas.len() == 2 && b.saidas.iter().all(|(_, x)| x.is_none()));
+        assert!(b.g.quadro().is_none());
+        let mut o = curta();
+        o.uid = 43;
+        b.sim = comum::simulador::Corrida::nova(o);
+        b.ate_volta(3, 900.0);
+        assert_eq!(sem(&ficheiro(&b, 2).canais.rpm), 0);
     }
 }
 

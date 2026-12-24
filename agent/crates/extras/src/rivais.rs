@@ -298,7 +298,9 @@ impl Pista {
         let mut completou = false;
         let inicio_ms = agora_ms - f64::from(p.tempo_ms);
         match c.atual.volta {
-            Some(n) if n == p.volta => {}
+            // Na grelha o relógio da sessão já anda e o da volta ainda não: o princípio da volta 1 só
+            // se sabe depois de os carros partirem.
+            Some(n) if n == p.volta => c.atual.inicio_ms = inicio_ms,
             Some(n) if p.volta == n.wrapping_add(1) => {
                 c.atual.acabar(inicio_ms);
                 if c.atual.completa(pista_m) {

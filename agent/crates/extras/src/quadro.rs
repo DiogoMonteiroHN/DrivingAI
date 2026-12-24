@@ -11,6 +11,7 @@ use drivingai_telemetry_f1::{
 use serde_json::{Map, Value, json};
 
 use crate::formato::MAX_TEMPO_MS;
+use crate::gravador::nas_boxes;
 
 pub const MAX_VOLTAS: usize = 100;
 /// Tamanho máximo do JSON (o servidor recusa mais do que isto).
@@ -66,8 +67,10 @@ struct Carro {
     avisos: Option<u8>,
     /// Volta em curso.
     atual: Option<u8>,
-    /// Idade dos pneus na última amostra, e a volta em que se leu.
+    /// Idade dos pneus na última amostra fora das boxes, e a volta em que se leu.
     idade: Option<(u8, u8)>,
+    /// Está na via das boxes ou na garagem.
+    nas_boxes: bool,
 }
 
 const LUGAR: Carro = Carro {
@@ -83,6 +86,7 @@ const LUGAR: Carro = Carro {
     avisos: None,
     atual: None,
     idade: None,
+    nas_boxes: false,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -168,9 +172,13 @@ impl Quadro {
         mudou
     }
 
-    /// Idade dos pneus do carro (CarStatus).
+    /// Idade dos pneus do carro (CarStatus). Nas boxes não conta: se o lugar dele for antes da meta,
+    /// os pneus novos não são os da volta que está a acabar.
     pub(crate) fn idade(&mut self, carro: usize, idade: u8) {
         let c = &mut self.carros[carro];
+        if c.nas_boxes {
+            return;
+        }
         c.idade = c.atual.filter(|_| idade <= 200).map(|n| (n, idade));
     }
 
@@ -200,6 +208,7 @@ impl Quadro {
                 mudou |= mudar(&mut c.pen_s, Some(l.penalties_s));
             }
             mudou |= mudar(&mut c.avisos, Some(l.total_warnings));
+            c.nas_boxes = nas_boxes(l);
             let antes = c.atual.replace(l.current_lap_num);
             let idade = c.idade;
             // A volta acabou à nossa frente: é o único momento em que se sabe a meta.
@@ -319,6 +328,7 @@ impl Quadro {
             let c = &mut self.carros[i];
             c.atual = None;
             c.idade = None;
+            c.nas_boxes = false;
         }
     }
 
