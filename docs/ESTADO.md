@@ -61,6 +61,24 @@
   - **ainda dizem "F1 2026" sem o confirmar**, porque o que o site lê da base de dados não traz a marca e juntá-la pede uma migração: voltas abertas, biblioteca de setups, classificações, página do piloto e a lista de avaliações do Super Admin. No desafio semanal e nos campeonatos o nome é o da categoria pedida, mas uma sessão antiga de F2 pode ter contado como F1;
   - ver com voltas reais as frases, os troços juntos e as curvas feitas a fundo.
 
+## Chamada de voz (desligada) (24/12/2026, ramo `passo/chamada`): só o servidor
+
+Conversar seguido com o engenheiro no debrief, por voz: o piloto fala, ele responde logo e pode ser interrompido. Contrato completo em
+[`CHAMADA.md`](CHAMADA.md). **Nada está em produção, nada foi publicado e não se gastou nenhum crédito.**
+
+- **Feito:** a base de dados (`20261220059000_chamada_debrief`: limites, reservas, acertos), as funções `chamada`, `chamada-modelo` e
+  `chamada-fim`, e um ensaio completo com a ElevenLabs e a IA a fingir. Nasce desligada, só para o Super Admin e com 15 minutos por mês para todos.
+  Duas revisões independentes; o que provaram está corrigido, com teste.
+- **Falta, por esta ordem:**
+  1. **Ensaio a sério** com a ElevenLabs, em pt-PT e só com dados inventados: responde às dúvidas da secção 5 do contrato.
+  2. **Página:** o botão "Falar com o engenheiro" no debrief, os valores (cada um com o assunto no texto) e a leitura das 100 mensagens mais recentes. Nos textos diz-se sempre "conversa".
+  3. **Super Admin:** ligar e desligar, limites, segredos, vozes, aplicar o agente e ver o gasto.
+  4. **Textos legais** nas 4 línguas: a voz passa pela ElevenLabs e a conversa pela IA, o que se guarda e quando se apaga (também com a conta apagada). Todos voltam a aceitar.
+  5. **Abertura:** migração e funções em produção, Diogo primeiro, depois os pilotos.
+- **Só o Diogo pode:** ouvir e aprovar a voz do engenheiro e as três dos especialistas; dar o OK ao ensaio a sério e a cada publicação (gastam
+  créditos ou mexem em produção); pôr a chave da ElevenLabs no Super Admin, com o 2FA (nunca no chat); mandar rever os textos legais por um jurista;
+  decidir quantos minutos e euros por mês na abertura.
+
 ## Produção (20/12/2026)
 
 - **Supabase:** projeto `lapsmate` (ref `qudkjkowzydkkswdezxt`, Paris, plano grátis) na organização pessoal DMCAD. As 25 migrações estão aplicadas e conferidas contra a base de testes local (funções, tabelas, políticas, permissões, triggers e buckets iguais). Vault e `config_voz_servidor()` fechados a `anon`/`authenticated`, todas as tabelas com RLS, pg_cron com `apagar-relatorios`.

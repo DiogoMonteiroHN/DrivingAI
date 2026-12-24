@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { textoFalado } from "../voz/falado.ts";
-import { FRASES, temNumero } from "./chamada-frases.ts";
+import { FRASES, numerosDitos, temNumero } from "./chamada-frases.ts";
 import { type Lingua, LINGUAS } from "./chamada-tipos.ts";
 
 const DUAS_DO_PT: Lingua[] = ["pt-PT", "pt-BR"];
@@ -29,6 +29,41 @@ test("todos os números que a voz sabe dizer por palavras são apanhados (0 e 2 
     for (const x of [`1:31${sep}400`, `+0${sep}001 s`, `0${sep}1 s`, `1${sep}1%`, "3/4 de volta", "50%"]) assert.ok(temNumero(dito(x), l), `${l}: ${x}`);
     assert.equal(temNumero(dito("1"), l), false);
   }
+});
+
+test("um número por palavras noutra língua também cai, em qualquer conversa", () => {
+  // O que na língua da conversa quer dizer outra coisa (a frase é nessa língua, passa).
+  const outraCoisa: Record<Lingua, string> = { "pt-PT": "dos", "pt-BR": "dos", "es-ES": "ten", "en-GB": "once" };
+  for (const conversa of LINGUAS) {
+    for (const l of LINGUAS) {
+      for (let n = 2; n <= 99; n++) {
+        for (const x of [String(n), l === "en-GB" ? `${n}th` : `${n}.ª`]) {
+          const dito = textoFalado(x, l);
+          assert.equal(temNumero(dito, conversa), dito !== outraCoisa[conversa], `${conversa}: ${dito} (${l})`);
+        }
+      }
+    }
+  }
+  ver(DUAS_DO_PT, true, ["Sure. You lost three tenths in turn eight because you braked too late.", "Perdiste cuatro décimas.", "Half the race."]);
+  ver(["es-ES"], true, ["Perdeste duas décimas.", "You had two penalties.", "Meia volta."]);
+  ver(["en-GB"], true, ["Perdeste três décimas.", "Pierdes tres décimas.", "Media vuelta."]);
+  ver(DUAS_DO_PT, false, ["Tens de travar mais cedo.", "A frente dos carros.", "Segundo os dados, foi a traseira."]);
+});
+
+test("os números que escapavam: metades juntas, coletivos, partes e pares", () => {
+  ver(DUAS_DO_PT, true, [
+    "Foram , e meia.", "Perdeste minuto e meio nas boxes.", "Gastaste quilo e meio por volta.", "Fizeste uma volta e meia com eles.",
+    "Uma quinzena de voltas.", "Uma vintena de voltas.", "Uma trintena de voltas.", "Uma terça parte da corrida.", "Meia-hora.", "Meia‑volta mais tarde.",
+    "Tiveste ambas as penalizações ali.", "Ambos os contactos.", "Levaste uma dupla penalização.", "Um ponto um.",
+  ]);
+  ver(["es-ES"], true, [
+    "Fueron , y media.", "Gastaste kilo y medio.", "Perdiste minuto y medio.", "Una veintena de vueltas.", "Una quincena de vueltas.",
+    "Uno punto uno.", "Ambas penalizaciones.", "Media-hora.",
+  ]);
+  ver(["en-GB"], true, ["A twofold increase.", "Threefold wear.", "You took both penalties there.", "One meter later.", "A liter of fuel.", "A kilometer."]);
+  ver(DUAS_DO_PT, false, ["No início e meio da reta.", "É meio arriscado.", "O exaustor e o manifold.", "Na terça treinas isso."]);
+  ver(["es-ES"], false, ["Al principio y medio de la recta."]);
+  ver(["en-GB"], false, ["Unfold it slowly.", "Miles better."]);
 });
 
 test("português: os números por palavras, de dois para cima", () => {
@@ -117,6 +152,37 @@ test("inglês", () => {
   ]);
 });
 
+test("numerosDitos: o mesmo número, escrito ou dito; outro número, ou parte dele, não serve", () => {
+  const sim: [Lingua, string, string][] = [
+    ["pt-PT", "Baixar de 1:30", "Quero baixar do um e trinta"],
+    ["pt-PT", "Baixar de 1:30", "um minuto e trinta segundos"],
+    ["pt-PT", "Fazer 1:29,4", "um minuto e vinte e nove vírgula quatro"],
+    ["pt-PT", "10 voltas a 1:30", "dez voltas, todas em um e trinta"],
+    ["pt-PT", "Ganhar 0,3 s", "quero ganhar três décimas"],
+    ["pt-PT", "Travar 1 metro antes", "travo um metro antes"],
+    ["pt-PT", "Sair melhor da curva 1", "é a curva um que me custa"],
+    ["pt-PT", "Travar meia volta mais tarde", "meia volta mais tarde, pode ser"],
+    ["pt-PT", "Rever uma volta", "Vamos a isso."],
+    ["pt-BR", "Fazer 14 voltas", "faço quatorze"],
+    ["es-ES", "Bajar de 1:30", "quiero bajar del uno treinta"],
+    ["en-GB", "Below 1:21", "a one twenty-one"],
+  ];
+  for (const [l, texto, fala] of sim) assert.equal(numerosDitos(texto, ["Olá.", fala], l), true, `${texto} / ${fala}`);
+  const nao: [string, string][] = [
+    ["Fazer 20 voltas", "faço vinte e duas"],
+    ["Baixar de 1:20", "quero o um vinte e nove"],
+    ["Baixar de 1:20", "faço vinte voltas"],
+    ["10 voltas a 1:30", "dez voltas"],
+    ["Travar 1 metro antes", "uma coisa de cada vez, um segundo"],
+    ["Sair melhor da curva 1", "travei uma vez mais tarde"],
+    ["Travar meia volta mais tarde", "no meio da curva"],
+    ["Um par de voltas a 1:30", "quero o um e trinta"],
+    ["Uma terça parte das voltas a 1:30", "quero o um e trinta"],
+    ["Fase II a 1:30", "quero o um e trinta"],
+  ];
+  for (const [texto, fala] of nao) assert.equal(numerosDitos(texto, [fala], "pt-PT"), false, `${texto} / ${fala}`);
+});
+
 test("frases fixas: as 4 línguas completas, sem números e sem falar de telefone", () => {
   const telefone = /chamada|desliga|\bliga[rs]?(?!\p{L})|llamada|colgar|\bcall\b|hang up|phone/iu;
   for (const l of LINGUAS) {
@@ -125,6 +191,8 @@ test("frases fixas: as 4 línguas completas, sem números e sem falar de telefon
       assert.ok(f.trim() && f.length < 160, `${l}: ${f}`);
       assert.doesNotMatch(f, telefone);
       assert.doesNotMatch(f, /[\p{N}<>[\]]/u);
+      // O aviso do minuto é o único com uma medida, e é nosso.
+      assert.equal(temNumero(f, l), f === outras.minuto, f);
     }
     assert.deepEqual(Object.keys(despedida).sort(), ["despedida", "falhas", "interruptor", "prazo", "respostas", "silencio"]);
   }

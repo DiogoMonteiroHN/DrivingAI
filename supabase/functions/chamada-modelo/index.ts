@@ -53,8 +53,8 @@ const deps: Deps = {
   config,
   turno: async (conversa, posicao, chave, piloto, ouvido) =>
     await rpc("turno_chamada", { p_conversa: conversa, p_posicao: posicao, p_chave: chave, p_piloto: piloto, p_ouvido: ouvido }) as ResultadoTurno,
-  async guardar(turno, tipo, frases, decisoes, uso, fim) {
-    await rpc("guardar_turno", { p_turno: turno, p_tipo: tipo, p_frases: frases, p_decisoes: decisoes, p_uso: uso, p_fim: fim });
+  async guardar(turno, tipo, frases, decisoes, uso, fim, ouvidas) {
+    await rpc("guardar_turno", { p_turno: turno, p_tipo: tipo, p_frases: frases, p_decisoes: decisoes, p_uso: uso, p_fim: fim, p_ouvidas: ouvidas });
   },
   async *ia(pedido, sinal) {
     const { cliente } = await config();
