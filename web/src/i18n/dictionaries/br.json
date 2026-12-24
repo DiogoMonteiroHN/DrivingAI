@@ -1615,6 +1615,7 @@
         "outraPista": "As duas voltas são de versões diferentes desta pista. Não dá para as comparar metro a metro.",
         "naoEncontrada": "Essa volta não está mais disponível. Escolha outra.",
         "iguaisSemEquipa": "Fora desta sessão: mesma pista, mesma categoria ({carro}) e mesma condição no início da sessão ({c}). O app não registra a equipe: o carro pode ser de outra.",
+        "iguaisSemCategoria": "Fora desta sessão: mesma pista e mesma condição no início da sessão ({c}). O carro pode ser outro: o app não registra a equipe e, nas sessões mais antigas, nem a categoria.",
         "falhaMinhas": "Não foi possível ver suas outras sessões. Atualize a página para tentar de novo.",
         "semOutrosCortada": "Nenhuma das 100 voltas abertas mais rápidas desta pista é deste carro e desta condição. Pode haver outras: procure nas {abertas} ou compartilhe as voltas com {equipa}.",
         "espera": "Muitos pedidos seguidos: esta comparação abre sozinha em {s} s. Até lá você vê a anterior."
@@ -1636,7 +1637,8 @@
         "pneus": "Pneus diferentes: {a} com {ca}, {b} com {cb}.",
         "longe": "Há {n} voltas entre as duas: o combustível e os pneus já podiam não ser os mesmos.",
         "semCurvas": "Não foi possível encontrar curvas nesta volta.",
-        "equipa": "As duas voltas são de {carro}, mas o app não registra a equipe: os carros podem ser diferentes."
+        "equipa": "As duas voltas são de {carro}, mas o app não registra a equipe: os carros podem ser diferentes.",
+        "categoria": "As duas voltas podem ser de carros diferentes: o app não registra a equipe e, nas sessões mais antigas, nem a categoria (F1 2026, F1 2025 ou F2)."
       },
       "engenheiro": {
         "titulo": "O que o engenheiro vê",

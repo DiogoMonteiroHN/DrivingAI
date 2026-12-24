@@ -113,7 +113,11 @@ export type MapaAvancado = {
 /** Uma volta desta sessão, para escolher. `tele`: tem a telemetria guardada. */
 export type VoltaOpcao = { id: string; n: number; ms: number | null; valida: boolean; tele: boolean };
 /** Uma volta de fora desta sessão: a data (minha) ou o nome público (de outro piloto). */
-export type OpcaoFora = { id: string; nome: string; ms: number };
+export type OpcaoFora = {
+  id: string; nome: string; ms: number;
+  /** Sabe-se que é da mesma categoria de carro que esta sessão (`categoriaConfirmada`). */
+  mesmaCategoria: boolean;
+};
 export type LinhaConsumo = { n: number; composto: number | null; kg: number | null; pct: number | null };
 
 /** O que falhou ao comparar (a chave do texto em `comparar`). */

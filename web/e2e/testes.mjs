@@ -599,6 +599,8 @@ await passo("avancado-oficiais", "Modo avançado com os números oficiais das cu
   const dados = `${SITE}/pt/conta/sessoes/${s.id}/avancado?a=${s.voltas[1].id}&b=m:`;
   verifica((await ctxA.request.get(dados + f1.voltas[0].id)).status() === 200, "não abre a minha outra volta de F1");
   verifica((await ctxA.request.get(dados + f2.voltas[0].id)).status() === 404, "comparou F1 com F2");
+  const aviso = async (id) => (await (await ctxA.request.get(dados + id)).json()).par.avisos.join(" ");
+  verifica((await aviso(f1.voltas[0].id)).includes("As duas voltas são de F1 2026"), "não diz a categoria das duas voltas");
 
   await comparar.locator("select").first().selectOption(s.voltas[2].id);
   await engenheiro.getByText("Anulada na curva 12.").waitFor({ timeout: 20_000 });
@@ -607,6 +609,16 @@ await passo("avancado-oficiais", "Modo avançado com os números oficiais das cu
   verifica(conteudo <= ecra, `a página anda para o lado a 390 px (${conteudo} > ${ecra})`);
   await captura(pa, "sessao-avancado-oficiais-390");
   await pa.setViewportSize({ width: 1280, height: 900 });
+
+  // Uma sessão da app 0.2.1: ficou "f1" mesmo que fosse de F2. Compara-se, mas sem afirmar a categoria.
+  const antiga = await sessaoComTelemetria(ctxA, [{ motor: 0.95 }], { carro: "f1" });
+  const semCerteza = "nas sessões mais antigas, nem a categoria";
+  verifica((await aviso(antiga.voltas[0].id)).includes(semCerteza), "afirma a categoria de uma sessão antiga");
+  await pa.reload({ waitUntil: "networkidle" });
+  await comparar.locator(`option[value="m:${antiga.voltas[0].id}"]`).waitFor({ state: "attached", timeout: 20_000 });
+  verifica(await comparar.getByText(semCerteza).isVisible(), "não avisa que o carro pode ser outro");
+  verifica(await comparar.getByText("mesma categoria (F1 2026)").count() === 0, "afirma a categoria com sessões antigas na lista");
+  await captura(pa, "sessao-avancado-categoria-por-confirmar");
   await pa.getByRole("button", { name: "Simples", exact: true }).click();
 }, { depende: ["registo"] });
 

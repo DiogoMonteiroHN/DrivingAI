@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { carroConhecido, carroF1Valido, carrosF1, dizerCarro, nomeCarro, rotuloCarro } from "./carros.ts";
+import { carroConhecido, carroF1Valido, carrosF1, categoriaConfirmada, dizerCarro, nomeCarro, rotuloCarro } from "./carros.ts";
 
 test("F1 e F2 têm nomes diferentes nas 4 línguas", () => {
   for (const lang of ["pt", "br", "es", "en"]) {
@@ -40,6 +40,18 @@ test("quando a tabela diz o carro", () => {
 
 test("sem saber o carro, não se diz que dois são iguais", () => {
   assert.deepEqual(["f1", "f2", "formula-8", "carro:?"].map(carroConhecido), [true, true, true, false]);
+});
+
+test("a categoria só é certa a partir da app 0.2.2", () => {
+  const nova = { inicio: "seco", curvas: "oficiais" };
+  assert.equal(categoriaConfirmada("f1-25", "f1", nova), true);
+  // Até à 0.2.1, F2 e F1 de 2025 também ficavam como "f1".
+  for (const c of [{ inicio: "seco" }, {}, null, "oficiais", { curvas: "outra" }]) assert.equal(categoriaConfirmada("f1-25", "f1", c), false, JSON.stringify(c));
+  // As outras chaves nasceram com a 0.2.2.
+  for (const c of ["f2", "f1-2025", "formula-8"]) assert.equal(categoriaConfirmada("f1-25", c, null), true, c);
+  assert.equal(categoriaConfirmada("f1-25", "carro:?", nova), false);
+  // Nos outros jogos a app sempre mandou o carro.
+  assert.equal(categoriaConfirmada("iracing", "carro:132", null), true);
 });
 
 test("só as chaves da app são válidas num endereço", () => {

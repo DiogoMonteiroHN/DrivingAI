@@ -1615,6 +1615,7 @@
         "outraPista": "Las dos vueltas son de versiones distintas de esta pista. No se pueden comparar metro a metro.",
         "naoEncontrada": "Esa vuelta ya no está disponible. Elige otra.",
         "iguaisSemEquipa": "Fuera de esta sesión: misma pista, misma categoría ({carro}) y misma condición al inicio de la sesión ({c}). La app no registra el equipo: el coche puede ser de otro.",
+        "iguaisSemCategoria": "Fuera de esta sesión: misma pista y misma condición al inicio de la sesión ({c}). El coche puede ser otro: la app no registra el equipo y, en las sesiones más antiguas, tampoco la categoría.",
         "falhaMinhas": "No se han podido ver tus otras sesiones. Actualiza la página para volver a intentarlo.",
         "semOutrosCortada": "Ninguna de las 100 vueltas abiertas más rápidas de esta pista es de este coche y esta condición. Puede haber otras: busca en las {abertas} o comparte las vueltas con {equipa}.",
         "espera": "Demasiadas peticiones seguidas: esta comparación se abre sola en {s} s. Hasta entonces ves la anterior."
@@ -1636,7 +1637,8 @@
         "pneus": "Neumáticos distintos: {a} con {ca}, {b} con {cb}.",
         "longe": "Hay {n} vueltas entre las dos: el combustible y los neumáticos podían no ser ya los mismos.",
         "semCurvas": "No se han podido encontrar curvas en esta vuelta.",
-        "equipa": "Las dos vueltas son de {carro}, pero la app no registra el equipo: los coches pueden ser distintos."
+        "equipa": "Las dos vueltas son de {carro}, pero la app no registra el equipo: los coches pueden ser distintos.",
+        "categoria": "Las dos vueltas pueden ser de coches distintos: la app no registra el equipo y, en las sesiones más antiguas, tampoco la categoría (F1 2026, F1 2025 o F2)."
       },
       "engenheiro": {
         "titulo": "Lo que ve el ingeniero",

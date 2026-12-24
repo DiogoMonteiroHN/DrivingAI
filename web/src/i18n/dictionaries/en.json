@@ -1615,6 +1615,7 @@
         "outraPista": "The two laps are from different versions of this track. They cannot be compared metre by metre.",
         "naoEncontrada": "That lap is no longer available. Pick another one.",
         "iguaisSemEquipa": "Outside this session: same track, same category ({carro}) and same conditions at the start of the session ({c}). The app does not record the team: the car may be another team's.",
+        "iguaisSemCategoria": "Outside this session: same track and same conditions at the start of the session ({c}). The car may be a different one: the app does not record the team and, in older sessions, not even the category.",
         "falhaMinhas": "Your other sessions could not be loaded. Refresh the page to try again.",
         "semOutrosCortada": "None of the 100 fastest open laps on this track is with this car in these conditions. There may be others: look for {abertas} or share laps with {equipa}.",
         "espera": "Too many requests in a row: this comparison opens by itself in {s} s. Until then you see the previous one."
@@ -1636,7 +1637,8 @@
         "pneus": "Different tyres: {a} on {ca}, {b} on {cb}.",
         "longe": "The two laps are {n} laps apart: fuel and tyres may not have been the same.",
         "semCurvas": "No corners could be found in this lap.",
-        "equipa": "Both laps are {carro}, but the app does not record the team: the cars may be different."
+        "equipa": "Both laps are {carro}, but the app does not record the team: the cars may be different.",
+        "categoria": "The two laps may be from different cars: the app does not record the team and, in older sessions, not even the category (F1 2026, F1 2025 or F2)."
       },
       "engenheiro": {
         "titulo": "What the engineer sees",

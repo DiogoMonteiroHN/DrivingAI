@@ -1,3 +1,5 @@
+import { numerosOficiais } from "./mapa.ts";
+
 /** Nome do carro para mostrar ao piloto. No F1 25 a app envia a categoria do jogo
  *  (`m_formula`, agent/crates/telemetry-f1/src/packets/session.rs, `Formula::car_key`): "f1" são
  *  os carros de 2026, "f1-2025" os de 2025, "f2" a F2 e "formula-<n>" o resto. Fonte dos nomes:
@@ -24,6 +26,12 @@ const TEXTOS: Readonly<Record<string, { classico: string; generico: string; cate
 
 /** A app soube que carro era? Com "carro:?" duas sessões iguais podem ser de carros diferentes. */
 export const carroConhecido = (carro: string): boolean => carro !== "carro:?";
+
+/** Sabe-se a categoria do carro? No F1 25, até à app 0.2.1 todas as sessões ficaram como "f1", mesmo
+ *  as de F2 ou do carro de 2025. As outras chaves só existem desde a 0.2.2; um "f1" da 0.2.2
+ *  reconhece-se pela marca dos números oficiais das curvas, que nasceu com ela. */
+export const categoriaConfirmada = (jogo: string, carro: string, condicoes: unknown): boolean =>
+  jogo !== "f1-25" || (carroConhecido(carro) && (carro !== "f1" || numerosOficiais(jogo, condicoes)));
 
 /** Nome da categoria do F1 25 na língua do site; null se não for um carro do F1 25. */
 export function nomeCarro(carro: string, lang = "en", jogo = "f1-25"): string | null {
