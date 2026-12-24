@@ -635,6 +635,13 @@ fn an_invalid_lap_does_not_count() {
     let t = drive(&[(110.0, false), (100.0, true), (109.0, false)]);
     let laps = t.laps().laps();
     assert!(laps[0].valid && !laps[1].valid);
+    // Onde o jogo a anulou: a meio da volta, com a folga de uma ou duas amostras.
+    assert_eq!(laps[0].invalidated_m, None);
+    assert!(
+        laps[1]
+            .invalidated_m
+            .is_some_and(|m| (m - LEN / 2.0).abs() < 5.0)
+    );
     assert_eq!(t.laps().best_lap().unwrap().number, 1);
 }
 

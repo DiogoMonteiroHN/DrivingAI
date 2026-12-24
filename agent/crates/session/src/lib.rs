@@ -13,6 +13,14 @@ use drivingai_telemetry_f1::{CarTelemetry, Event, LapData, Packet, parse};
 pub const MAX_SAMPLES_PER_LAP: usize = 20_000;
 /// Avanço mínimo (m) entre amostras: parado nas boxes não gasta memória.
 pub const MIN_STEP_M: f32 = 0.1;
+/// Até esta distância (m) da meta, uma volta anulada conta como "já começou anulada": a falta
+/// foi no fim da volta anterior ou à saída da última curva, e alguns jogos só o dizem até 1 s
+/// depois da meta (no LMU, contado desde a pontuação, que chega até 0,2 s depois: 107 m a
+/// 320 km/h).
+pub const INVALID_START_M: f32 = 120.0;
+/// Distância máxima (m) entre dois pacotes para se saber onde a volta foi anulada: com mais do
+/// que isto (pacotes perdidos) não se diz um sítio.
+pub const INVALID_MAX_GAP_M: f32 = 50.0;
 /// Pacotes Lap Data a esperar pelo tempo oficial da volta antes de o estimar.
 pub const LAP_TIME_WAIT_PACKETS: u32 = 60;
 
@@ -29,11 +37,43 @@ pub struct Flashback {
     pub lap_time_ms: u32,
 }
 
+/// A volta em curso foi anulada pelo jogo? E onde?
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+enum Invalidation {
+    /// Válida no último pacote.
+    #[default]
+    No,
+    /// Passou a anulada aqui (m desde a meta); 0 = já começou anulada.
+    At(f32),
+    /// Anulada, mas não se viu onde.
+    Unknown,
+}
+
+impl Invalidation {
+    /// Depois de um flashback para `to` metros: um sítio que ficou "no futuro" já não vale. O
+    /// pacote seguinte diz se a volta continua anulada.
+    fn rewound_to(self, to: f32) -> Self {
+        match self {
+            Self::At(m) if m <= to => self,
+            _ => Self::Unknown,
+        }
+    }
+
+    /// O sítio, se se sabe. Numa volta de saída das boxes, "já começou anulada" não é uma
+    /// falta: não se diz.
+    fn place(self, pit: bool) -> Option<f32> {
+        match self {
+            Self::At(m) if !(pit && m == 0.0) => Some(m),
+            _ => None,
+        }
+    }
+}
+
 /// Volta já terminada à espera de que o jogo mande o tempo oficial.
 #[derive(Debug)]
 struct Pending {
     number: u8,
-    valid: bool,
+    invalidation: Invalidation,
     pit: bool,
     samples: Vec<Sample>,
     /// Valor de "última volta" que o jogo mandava durante esta volta (desatualizado).
@@ -47,7 +87,9 @@ pub struct F1SessionTracker {
     session_uid: Option<u64>,
     track_length_m: Option<f32>,
     current_lap: Option<u8>,
-    current_invalid: bool,
+    invalidation: Invalidation,
+    /// Distância (m) do pacote anterior desta volta (`None` no primeiro).
+    seen_m: Option<f32>,
     current_pit: bool,
     /// "Última volta" que o jogo manda durante a volta atual (é a volta anterior).
     stale_last_ms: u32,
@@ -62,6 +104,8 @@ pub struct F1SessionTracker {
     flashback: Option<Flashback>,
     /// Muda a cada sessão nova (outra pista, reinício): quem usa o tracker esquece tudo.
     generation: u32,
+    /// As voltas da sessão que acabou de ser esquecida, até alguém as ler.
+    previous: Option<SessionLaps>,
 }
 
 impl F1SessionTracker {
@@ -89,6 +133,12 @@ impl F1SessionTracker {
     /// "reiniciar sessão"), para as outras partes esquecerem o que era da anterior.
     pub fn session_generation(&self) -> u32 {
         self.generation
+    }
+
+    /// As voltas da sessão anterior, uma vez: quem ainda tinha contas a fazer com elas (as
+    /// medidas por curva) lê-as quando vê a geração mudar.
+    pub fn take_previous_laps(&mut self) -> Option<SessionLaps> {
+        self.previous.take()
     }
 
     /// Devolve (e esquece) o último flashback, para o rádio, a transcrição, os clips e o ecrã
@@ -171,7 +221,14 @@ impl F1SessionTracker {
         let uid = self.session_uid;
         let ignored = self.ignored;
         let generation = self.generation.wrapping_add(1);
+        // Dois reinícios seguidos: ficam as da última sessão que teve voltas.
+        let previous = if self.laps.laps().is_empty() {
+            self.previous.take()
+        } else {
+            Some(std::mem::take(&mut self.laps))
+        };
         *self = Self::new();
+        self.previous = previous;
         self.session_uid = uid;
         self.ignored = ignored;
         self.generation = generation;
@@ -190,7 +247,7 @@ impl F1SessionTracker {
                 closed |= self.try_close_pending(car.last_lap_time_ms, true);
                 self.pending = Some(Pending {
                     number: cur,
-                    valid: !self.current_invalid,
+                    invalidation: std::mem::take(&mut self.invalidation),
                     pit: self.current_pit,
                     samples: std::mem::take(&mut self.samples),
                     stale_last_ms: self.stale_last_ms,
@@ -200,11 +257,16 @@ impl F1SessionTracker {
                 self.current_flashbacks = 0;
                 closed |= self.try_close_pending(car.last_lap_time_ms, false);
                 self.current_pit = false;
+                self.seen_m = None;
             }
             Some(cur) if lap_num != cur => {
                 // Flashback para uma volta anterior: o jogo deitou fora as voltas seguintes.
                 self.samples.clear();
                 self.current_pit = false;
+                // Um salto (pacotes perdidos, ou o contador do jogo voltou atrás): não se viu
+                // esta volta começar. Se já vier anulada, não se sabe onde foi.
+                self.invalidation = Invalidation::Unknown;
+                self.seen_m = None;
                 if lap_num.wrapping_sub(cur) > 128 {
                     let to = car.lap_distance_m.max(0.0);
                     self.flashback = Some(Flashback {
@@ -216,7 +278,7 @@ impl F1SessionTracker {
                     // ponto do flashback (e os flashbacks dela), em vez de começar do nada.
                     let back = match &self.pending {
                         Some(p) if p.number == lap_num => {
-                            Some((p.samples.as_slice(), p.flashbacks, p.pit))
+                            Some((p.samples.as_slice(), p.flashbacks, p.pit, p.invalidation))
                         }
                         _ => self
                             .laps
@@ -224,10 +286,16 @@ impl F1SessionTracker {
                             .iter()
                             .rev()
                             .find(|l| l.number == lap_num)
-                            .map(|l| (l.samples(), l.flashbacks, l.pit)),
+                            .map(|l| {
+                                let inv = l
+                                    .invalidated_m
+                                    .map_or(Invalidation::Unknown, Invalidation::At);
+                                (l.samples(), l.flashbacks, l.pit, inv)
+                            }),
                     };
-                    let (kept, flashbacks, pit) =
-                        back.map_or((Vec::new(), 0, false), |(s, f, p)| {
+                    let (kept, flashbacks, pit, invalidation) = back.map_or(
+                        (Vec::new(), 0, false, Invalidation::Unknown),
+                        |(s, f, p, inv)| {
                             (
                                 s.iter()
                                     .take_while(|x| x.distance_m < to)
@@ -235,10 +303,13 @@ impl F1SessionTracker {
                                     .collect(),
                                 f,
                                 p,
+                                inv.rewound_to(to),
                             )
-                        });
+                        },
+                    );
                     self.samples = kept;
                     self.current_pit = pit;
+                    self.invalidation = invalidation;
                     self.current_flashbacks = flashbacks.saturating_add(1);
                     self.laps.truncate_from(lap_num);
                     if self
@@ -253,17 +324,39 @@ impl F1SessionTracker {
             _ => {}
         }
         self.current_lap = Some(lap_num);
-        // O jogo mantém a volta inválida até ao fim; depois de um flashback volta a válida.
-        self.current_invalid = car.current_lap_invalid;
         self.current_pit |= in_pit;
         self.stale_last_ms = car.last_lap_time_ms;
         self.add_sample(car.lap_distance_m, car.current_lap_time_ms);
+        self.track_invalidation(car.current_lap_invalid, car.lap_distance_m);
 
         if closed {
             self.laps.laps().last()
         } else {
             None
         }
+    }
+
+    /// Guarda onde a volta passou de válida a anulada. O jogo mantém-na anulada até ao fim;
+    /// depois de um flashback volta a válida. Corre depois de [`Self::add_sample`].
+    fn track_invalidation(&mut self, invalid: bool, distance: f32) {
+        // Nunca antes da última amostra: no fim da volta a distância pode já ser a da volta
+        // seguinte (ou -1, "não se sabe"). Antes da meta conta como 0.
+        let last = self.samples.last().map_or(0.0, |s| s.distance_m);
+        let d = if distance.is_finite() {
+            last.max(distance)
+        } else {
+            last
+        };
+        self.invalidation = match (invalid, self.invalidation) {
+            (false, _) => Invalidation::No,
+            (true, Invalidation::No) if d <= INVALID_START_M => Invalidation::At(0.0),
+            (true, Invalidation::No) if self.seen_m.is_some_and(|p| d - p <= INVALID_MAX_GAP_M) => {
+                Invalidation::At(d)
+            }
+            (true, Invalidation::No) => Invalidation::Unknown,
+            (true, known) => known,
+        };
+        self.seen_m = Some(d);
     }
 
     fn add_sample(&mut self, distance: f32, lap_time_ms: u32) {
@@ -278,6 +371,8 @@ impl F1SessionTracker {
                 if lap_time_ms < last.time_ms {
                     let keep = self.samples.partition_point(|s| s.distance_m < distance);
                     self.samples.truncate(keep);
+                    self.invalidation = self.invalidation.rewound_to(distance);
+                    self.seen_m = None;
                     self.current_flashbacks = self.current_flashbacks.saturating_add(1);
                     self.flashback = Some(Flashback {
                         lap: self.current_lap.unwrap_or(0),
@@ -332,7 +427,9 @@ impl F1SessionTracker {
             estimate_lap_ms(&p.samples, len)
         };
         let p = self.pending.take().expect("pendente existe");
-        let mut lap = Lap::new(p.number, time_ms, p.valid, len, p.samples);
+        let valid = p.invalidation == Invalidation::No;
+        let mut lap = Lap::new(p.number, time_ms, valid, len, p.samples);
+        lap.invalidated_m = p.invalidation.place(p.pit);
         lap.pit = p.pit;
         lap.flashbacks = p.flashbacks;
         lap.time_estimated = !official;

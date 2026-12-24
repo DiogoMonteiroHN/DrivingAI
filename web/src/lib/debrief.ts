@@ -1,6 +1,7 @@
 /** Debrief com o engenheiro (passo 3.3, PLANO §4.8): o que se manda ao modelo de IA e a
  *  validação do que ele devolve. Sem rede e sem Supabase (testado com node --test). */
 import { type CodigoLingua, REGISTO_LINGUAS } from "../i18n/linguas.ts";
+import { ondeAnulada, zonasDasCurvas } from "./anulada.ts";
 import { numerosOficiais } from "./mapa.ts";
 import type { Grelha } from "./microsetores.ts";
 
@@ -39,6 +40,8 @@ export type VoltaDebrief = {
   s3_ms: number | null;
   microsetores_ms: number[] | null;
   corner_metrics: MedidaCurva[] | null;
+  /** Onde o jogo a anulou (m desde a meta; 0 = já começou anulada), se se sabe. */
+  anulada_m?: number | null;
 };
 export type SessaoDebrief = {
   jogo: string;
@@ -174,6 +177,23 @@ export function contextoSessao(
   if (estragadas.length > 0) {
     linhas.push("", "Last invalid laps, measured corners with most time lost vs the reference lap (lap | up to 3 turns, 100 ms or more). A corner may be missing if it was not measured, and why the lap was invalidated is not known:", ...estragadas);
     if (curvas.length === 0) linhas.push(nota);
+  }
+
+  // Onde o jogo anulou cada volta, quando a app o viu (o motivo, o jogo não o diz).
+  const invalidas = voltas.filter((v) => !v.valida);
+  const zonas = zonasDasCurvas(voltas, null);
+  const sitios = invalidas.flatMap((v) => {
+    const o = ondeAnulada(v.anulada_m, zonas);
+    if (!o) return [];
+    if (o.tipo === "inicio") return [`${v.numero} | already invalid when it started: the mistake was at the end of the previous lap or just after the line`];
+    return [`${v.numero} | ${o.tipo === "curva" ? `around T${o.n}` : "not near a measured corner"}, ${num(v.anulada_m)} m from the start line`];
+  });
+  if (sitios.length > 0) {
+    linhas.push("", "Where the game invalidated the lap (lap | place). The game does not say why:", ...sitios.slice(-20));
+    if (curvas.length === 0 && estragadas.length === 0) linhas.push(nota);
+  }
+  if (sitios.length < invalidas.length) {
+    linhas.push("", `${sitios.length > 0 ? "Other invalid laps" : "Invalid laps"}: where the game invalidated them is not known.`);
   }
 
   if (anteriores.length > 0) {

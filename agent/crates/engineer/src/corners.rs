@@ -229,8 +229,8 @@ pub struct CornerMetric {
     pub min_speed_kmh: f32,
     /// Onde volta ao acelerador a fundo (m).
     pub throttle_m: f32,
-    /// Tempo no troço da curva face à referência (ms; positivo = mais lento). `None` se a
-    /// volta ou a referência não cobrirem o troço.
+    /// Tempo no troço da curva face à referência (ms; positivo = mais lento). `None` se não
+    /// havia referência com que comparar ([`lap_measures`]).
     pub delta_ms: Option<i32>,
 }
 
@@ -240,7 +240,18 @@ pub struct CornerMetric {
 /// se a travagem começar dentro do troço e se houver acelerador a fundo antes do fim. Voltas
 /// de saída, de entrada nas boxes ou cortadas por um flashback ficam sem essas curvas.
 pub fn lap_metrics(lap: &Lap, reference: &Lap, corners: &[Corner]) -> Vec<CornerMetric> {
-    let (mine, refs) = (lap.samples(), reference.samples());
+    measure_all(lap, Some(reference), corners)
+}
+
+/// As mesmas medidas sem referência com que comparar (a volta que é ela própria a referência,
+/// ou uma sessão sem nenhuma volta válida): `delta_ms` fica `None`, nunca um zero inventado.
+pub fn lap_measures(lap: &Lap, corners: &[Corner]) -> Vec<CornerMetric> {
+    measure_all(lap, None, corners)
+}
+
+fn measure_all(lap: &Lap, reference: Option<&Lap>, corners: &[Corner]) -> Vec<CornerMetric> {
+    let mine = lap.samples();
+    let refs = reference.map(Lap::samples);
     let cobre = |s: &[Sample], w0: f32, w1: f32| {
         s.first().is_some_and(|f| f.distance_m <= w0 - 100.0)
             && s.last().is_some_and(|l| l.distance_m >= w1)
@@ -250,7 +261,7 @@ pub fn lap_metrics(lap: &Lap, reference: &Lap, corners: &[Corner]) -> Vec<Corner
         .take(MAX_CORNERS)
         .filter_map(|c| {
             let (w0, w1) = c.window_m;
-            if !cobre(mine, w0, w1) || !cobre(refs, w0, w1) {
+            if !cobre(mine, w0, w1) || refs.is_some_and(|r| !cobre(r, w0, w1)) {
                 return None;
             }
             let m = measure_like(lap, c)?;
@@ -265,18 +276,23 @@ pub fn lap_metrics(lap: &Lap, reference: &Lap, corners: &[Corner]) -> Vec<Corner
                 return None;
             }
             let troco = |s: &[Sample]| Some(time_on(s, w1)? - time_on(s, w0)?);
-            let delta_ms = troco(mine)
-                .zip(troco(refs))
-                .map(|(a, b)| (a - b).round())
-                .filter(|d| d.is_finite() && d.abs() <= 60_000.0)
-                .map(|d| d as i32)?;
+            let delta_ms = match refs {
+                None => None,
+                Some(refs) => Some(
+                    troco(mine)
+                        .zip(troco(refs))
+                        .map(|(a, b)| (a - b).round())
+                        .filter(|d| d.is_finite() && d.abs() <= 60_000.0)
+                        .map(|d| d as i32)?,
+                ),
+            };
             let ok = |v: f32| v.is_finite() && v >= 0.0;
             (ok(m.brake_m) && ok(m.min_speed_kmh) && ok(m.throttle_m)).then_some(CornerMetric {
                 corner: c.number,
                 brake_m: m.brake_m,
                 min_speed_kmh: m.min_speed_kmh,
                 throttle_m: m.throttle_m,
-                delta_ms: Some(delta_ms),
+                delta_ms,
             })
         })
         .collect()

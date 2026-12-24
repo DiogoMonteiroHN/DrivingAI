@@ -25,6 +25,10 @@ pub struct Lap {
     pub time_ms: u32,
     /// `false` se o jogo a invalidou (ex.: limites de pista).
     pub valid: bool,
+    /// Onde o jogo a anulou (m desde a meta), se se viu: `Some(0.0)` = já começou anulada (a
+    /// falta foi antes da meta ou logo a seguir). `None` numa volta válida ou quando não se
+    /// sabe onde foi (app ligada a meio da volta, pacotes perdidos).
+    pub invalidated_m: Option<f32>,
     pub track_length_m: f32,
     /// `true` se o carro passou pelas boxes nesta volta (volta de entrada ou saída).
     /// Estas voltas não contam para a melhor volta nem para a volta ideal: o pit lane pode
@@ -79,6 +83,7 @@ impl Lap {
             number,
             time_ms,
             valid,
+            invalidated_m: None,
             track_length_m,
             pit: false,
             flashbacks: 0,

@@ -557,3 +557,154 @@ fn packets_with_session_uid_zero_do_not_reset_the_session() {
     assert_eq!(tr.session_generation(), g);
     assert_eq!(tr.current_lap(), Some(1));
 }
+
+/// Fecha a volta 1 (1000 m) com o que `packets` mandar e devolve-a.
+fn close_first(packets: &[Packet]) -> Lap {
+    let mut tr = F1SessionTracker::new();
+    tr.push(&session(1000, UID));
+    for p in packets {
+        tr.push(p);
+    }
+    tr.push(&lap_data(2, 0.0, 0, false, 16_001))
+        .expect("a volta 1 fecha")
+        .clone()
+}
+
+/// A volta `lap` de `from` a `to` metros, de 5 em 5 m, anulada onde `invalid` o disser.
+fn stretch(lap: u8, from: u32, to: u32, last: u32, invalid: impl Fn(f32) -> bool) -> Vec<Packet> {
+    (from / 5..to / 5)
+        .map(|k| {
+            let d = k as f32 * 5.0;
+            lap_data(lap, d, (d * 16.0) as u32, invalid(d), last)
+        })
+        .collect()
+}
+
+#[test]
+fn the_place_where_the_game_invalidated_the_lap_is_kept() {
+    let lap = close_first(&stretch(1, 0, 1000, 0, |d| d >= 600.0));
+    assert!(!lap.valid);
+    assert_eq!(lap.invalidated_m, Some(600.0));
+    let ok = close_first(&stretch(1, 0, 1000, 0, |_| false));
+    assert!(ok.valid);
+    assert_eq!(ok.invalidated_m, None);
+    // No fim da volta, com a distância já a zeros antes de mudar o número da volta.
+    let mut fim = stretch(1, 0, 1000, 0, |_| false);
+    fim.push(lap_data(1, 0.5, 16_000, true, 0));
+    assert_eq!(close_first(&fim).invalidated_m, Some(995.0));
+}
+
+#[test]
+fn a_lap_that_starts_invalid_is_told_apart_from_a_fault_in_the_first_corner() {
+    // A falta foi no fim da volta 1: a 2 já começa anulada.
+    let mut tr = F1SessionTracker::new();
+    tr.push(&session(1000, UID));
+    for p in stretch(1, 0, 1000, 0, |d| d >= 900.0) {
+        tr.push(&p);
+    }
+    for p in stretch(2, 0, 1000, 16_001, |_| true) {
+        tr.push(&p);
+    }
+    tr.push(&lap_data(3, 0.0, 0, false, 16_002));
+    let laps = tr.laps().laps();
+    assert_eq!(laps[0].invalidated_m, Some(900.0));
+    assert_eq!(laps[1].invalidated_m, Some(0.0));
+    assert!(!laps[1].valid);
+    // Alguns jogos só o dizem até 1 s depois da meta.
+    let tarde = close_first(&stretch(1, 0, 1000, 0, |d| d >= 110.0));
+    assert_eq!(tarde.invalidated_m, Some(0.0));
+}
+
+#[test]
+fn an_out_lap_that_starts_invalid_is_not_a_fault() {
+    let mut out = stretch(1, 0, 1000, 0, |_| true);
+    if let Packet::LapData(l) = &mut out[0] {
+        l.cars[0].pit_status = 1;
+    }
+    let lap = close_first(&out);
+    assert!(!lap.valid && lap.pit);
+    assert_eq!(lap.invalidated_m, None);
+}
+
+#[test]
+fn the_place_is_unknown_when_the_app_did_not_see_it() {
+    // Ligada a meio de uma volta já anulada.
+    let meio = close_first(&stretch(1, 400, 1000, 0, |_| true));
+    assert!(!meio.valid);
+    assert_eq!(meio.invalidated_m, None);
+    // Ligada a meio de uma volta ainda válida: vê-se.
+    let viu = close_first(&stretch(1, 400, 1000, 0, |d| d >= 700.0));
+    assert_eq!(viu.invalidated_m, Some(700.0));
+    // Pacotes perdidos entre os 495 e os 600 m.
+    let mut perdidos = stretch(1, 0, 500, 0, |_| false);
+    perdidos.extend(stretch(1, 600, 1000, 0, |_| true));
+    let lap = close_first(&perdidos);
+    assert!(!lap.valid);
+    assert_eq!(lap.invalidated_m, None);
+}
+
+#[test]
+fn a_lap_that_was_not_seen_starting_has_no_place() {
+    // O contador do jogo voltou atrás (iRacing, ACC e LMU: o número salta e a volta não conta);
+    // a posição só chega a meio da volta. Não é uma falta no fim da volta anterior.
+    let volta = |invalid: bool| {
+        let mut tr = F1SessionTracker::new();
+        tr.push(&session(1000, UID));
+        for p in stretch(1, 0, 500, 0, |_| false) {
+            tr.push(&p);
+        }
+        tr.push(&lap_data(3, -1.0, 0, invalid, 0));
+        for p in stretch(3, 400, 1000, 0, |_| invalid) {
+            tr.push(&p);
+        }
+        let lap = tr.push(&lap_data(4, 0.0, 0, false, 16_001)).unwrap();
+        (lap.number, lap.valid, lap.invalidated_m)
+    };
+    assert_eq!(volta(true), (3, false, None));
+    assert_eq!(volta(false), (3, true, None));
+}
+
+#[test]
+fn a_flashback_erases_the_place_where_the_lap_was_invalidated() {
+    // Anulada aos 500; flashback para os 300, válida outra vez, e anulada de novo aos 800.
+    let mut p = stretch(1, 0, 600, 0, |d| d >= 500.0);
+    p.extend(stretch(1, 300, 1000, 0, |d| d >= 800.0));
+    assert_eq!(close_first(&p).invalidated_m, Some(800.0));
+    // Sem segunda falta: válida, sem sítio.
+    let mut p = stretch(1, 0, 600, 0, |d| d >= 500.0);
+    p.extend(stretch(1, 300, 1000, 0, |_| false));
+    let lap = close_first(&p);
+    assert!(lap.valid);
+    assert_eq!(lap.invalidated_m, None);
+    // Flashback para depois da falta: continua anulada no mesmo sítio.
+    let mut p = stretch(1, 0, 900, 0, |d| d >= 500.0);
+    p.extend(stretch(1, 700, 1000, 0, |_| true));
+    assert_eq!(close_first(&p).invalidated_m, Some(500.0));
+    // O jogo não a pôs válida ao voltar atrás da falta: já não se sabe o sítio.
+    let mut p = stretch(1, 0, 600, 0, |d| d >= 500.0);
+    p.extend(stretch(1, 300, 1000, 0, |_| true));
+    let lap = close_first(&p);
+    assert!(!lap.valid);
+    assert_eq!(lap.invalidated_m, None);
+}
+
+#[test]
+fn a_flashback_into_the_previous_lap_keeps_its_fault_only_if_it_still_happened() {
+    let volta = |to: u32, invalid: bool| {
+        let mut tr = F1SessionTracker::new();
+        tr.push(&session(1000, UID));
+        for p in stretch(1, 0, 1000, 0, |d| d >= 800.0) {
+            tr.push(&p);
+        }
+        for p in stretch(2, 0, 100, 16_001, |_| false) {
+            tr.push(&p);
+        }
+        for p in stretch(1, to, 1000, 0, |_| invalid) {
+            tr.push(&p);
+        }
+        let lap = tr.push(&lap_data(2, 0.0, 0, false, 16_005)).unwrap();
+        (lap.valid, lap.invalidated_m)
+    };
+    assert_eq!(volta(900, true), (false, Some(800.0)));
+    assert_eq!(volta(700, false), (true, None));
+}

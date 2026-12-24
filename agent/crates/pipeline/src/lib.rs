@@ -147,6 +147,11 @@ pub struct Pipeline {
     /// Já fechou uma volta nesta sessão: a numeração das curvas (oficial ou da app) está
     /// decidida e guardada com a sessão, já não muda.
     curvas_decididas: bool,
+    /// Voltas fechadas sem referência com que as medir (número, condição): medem-se quando
+    /// houver uma, ou no fim da sessão. As voltas em si estão no tracker.
+    sem_medidas: Vec<(u8, Condition)>,
+    /// Medidas por curva de voltas que já saíram, por ler: (geração, medidas de cada volta).
+    curvas_tarde: Vec<(u32, MedidasTardias)>,
     /// Contagens para a licença do piloto nesta sessão.
     licenca: ContagemLicenca,
     /// Resumos finais da licença por ler: (geração, contagens). Saem no fim da sessão, na
@@ -274,7 +279,8 @@ pub struct ClosedLap {
     pub track_temp_c: Option<i8>,
     pub session_kind: SessionKind,
     pub condition: Condition,
-    /// Cada curva da referência medida nesta volta (vazio sem referência).
+    /// Cada curva da referência medida nesta volta. A primeira referência da sessão mede-se a
+    /// ela própria (sem diferença); vazio antes dela (ver [`Pipeline::take_late_corners`]).
     pub corners: Vec<drivingai_engineer::CornerMetric>,
     /// As curvas desta sessão têm os números oficiais da pista (nas medidas e no mapa). Igual
     /// em todas as voltas da sessão. `false`: numeração da app, pela ordem das travagens.
@@ -296,6 +302,9 @@ pub struct ClosedLap {
     pub setores_ms: Option<[u32; 3]>,
 }
 
+/// Medidas por curva de voltas que saíram antes de haver com que as medir: (volta, curvas).
+pub type MedidasTardias = Vec<(u8, Vec<drivingai_engineer::CornerMetric>)>;
+
 /// Consumo de uma volta; `None` = não medido.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Consumo {
@@ -306,25 +315,34 @@ pub struct Consumo {
     pub composto: Option<u8>,
 }
 
-/// As curvas da referência atual com a numeração fixa da sessão (`sessao`, que se preenche
-/// aqui). Com números oficiais o treinador já os mantém: só se juntam as zonas novas.
-fn curvas_da_sessao(
-    coach: &LiveCoach,
+/// As curvas de uma referência com a numeração da sessão (`sessao`, que se preenche aqui): as
+/// medidas de todas as voltas, o mapa guardado e o resumo falam das mesmas curvas. Com números
+/// oficiais (`oficiais`) o treinador já os mantém: só se juntam as zonas novas.
+fn numeradas(
+    oficiais: bool,
     sessao: &mut Vec<drivingai_engineer::Corner>,
+    curvas: &[drivingai_engineer::Corner],
 ) -> Vec<drivingai_engineer::Corner> {
-    let atuais = coach.corners();
-    if coach.official().is_empty() {
+    if !oficiais {
         if sessao.is_empty() {
-            *sessao = atuais.to_vec();
+            *sessao = curvas.to_vec();
         }
-        return drivingai_engineer::renumber_like(sessao, atuais);
+        return drivingai_engineer::renumber_like(sessao, curvas);
     }
-    for c in atuais {
+    for c in curvas {
         if !sessao.iter().any(|s| s.number == c.number) {
             sessao.push(*c);
         }
     }
-    atuais.to_vec()
+    curvas.to_vec()
+}
+
+/// As curvas da referência em vigor, com a numeração da sessão.
+fn curvas_da_sessao(
+    coach: &LiveCoach,
+    sessao: &mut Vec<drivingai_engineer::Corner>,
+) -> Vec<drivingai_engineer::Corner> {
+    numeradas(!coach.official().is_empty(), sessao, coach.corners())
 }
 
 /// Os três setores de uma volta fechada: só com o tempo oficial e os setores dessa volta.
@@ -460,6 +478,8 @@ impl Pipeline {
             held_lap: None,
             session_corners: Vec::new(),
             curvas_decididas: false,
+            sem_medidas: Vec::new(),
+            curvas_tarde: Vec::new(),
             licenca: ContagemLicenca::new(),
             licenca_fim: Vec::new(),
             equipa_fim: Vec::new(),
@@ -998,6 +1018,8 @@ impl Pipeline {
         {
             self.flush_closed_laps();
             self.end_summary = self.session_summary(true);
+            // Depois do resumo: a voz não muda com as medidas que só se fazem agora.
+            self.finish_corner_metrics();
         }
         let closed = self.tracker.push(packet).cloned();
         if self.tracker.session_generation() != self.generation {
@@ -1020,6 +1042,7 @@ impl Pipeline {
             }
             // Medidas por curva face à referência em vigor (antes de a volta poder passar a
             // ser a referência nova).
+            let sem_referencia = self.coach.reference().is_none();
             let corners = match self.coach.reference() {
                 Some(r) => {
                     let fixas = curvas_da_sessao(&self.coach, &mut self.session_corners);
@@ -1065,6 +1088,9 @@ impl Pipeline {
                     self.arbiter
                         .push(Message::from_call(call, now_ms), &self.prefs);
                 }
+            }
+            if sem_referencia {
+                self.measure_first_reference(&lap);
             }
             self.maybe_update_map(&lap);
             self.check_fatigue(now_ms);
@@ -1559,6 +1585,75 @@ impl Pipeline {
             self.closed_laps.pop_front();
         }
         self.closed_laps.push_back(c);
+        // Uma volta que sai já não volta atrás: se há uma referência, é definitiva.
+        self.measure_waiting(None, false);
+    }
+
+    /// Fechou uma volta sem haver referência. Se passou a sê-lo, mede-se a ela própria (sem
+    /// diferença: não há com que comparar); senão fica à espera de uma referência.
+    fn measure_first_reference(&mut self, lap: &Lap) {
+        if self.coach.reference().is_some() {
+            let fixas = curvas_da_sessao(&self.coach, &mut self.session_corners);
+            if let Some(h) = self.held_lap.as_mut() {
+                h.corners = drivingai_engineer::lap_measures(lap, &fixas);
+            }
+        } else {
+            self.sem_medidas.push((lap.number, self.coach.condition()));
+        }
+    }
+
+    /// Mede as voltas que saíram sem medidas: contra a referência da condição delas, se já
+    /// existe. No fim da sessão (`fim`), as que sobram medem-se sem diferença, com as curvas
+    /// da sessão; sem nenhuma volta que conte, a mais rápida completa (mesmo anulada) serve só
+    /// para saber onde são as curvas: nunca passa a melhor volta nem a referência do treinador.
+    /// `anteriores`: as voltas da sessão que acabou, se o tracker já as esqueceu.
+    fn measure_waiting(&mut self, anteriores: Option<&drivingai_core::SessionLaps>, fim: bool) {
+        if self.sem_medidas.is_empty() {
+            return;
+        }
+        let laps = anteriores.unwrap_or(self.tracker.laps()).laps();
+        if fim && self.session_corners.is_empty() {
+            self.session_corners = laps
+                .iter()
+                .filter(|l| l.is_complete() && !l.pit)
+                .min_by_key(|l| l.time_ms)
+                .map(drivingai_engineer::detect_corners)
+                // Com números oficiais, também aqui: a sessão foi guardada como "oficiais".
+                .map(|c| drivingai_engineer::number_corners(self.coach.official(), &[], &c))
+                .unwrap_or_default();
+        }
+        let mut medidas = MedidasTardias::new();
+        let (coach, fixas) = (&self.coach, &mut self.session_corners);
+        let oficiais = !coach.official().is_empty();
+        self.sem_medidas.retain(|&(n, condition)| {
+            let Some(lap) = laps.iter().rev().find(|l| l.number == n) else {
+                return !fim;
+            };
+            let curvas = match coach.reference_for(condition) {
+                Some((r, k)) => {
+                    drivingai_engineer::lap_metrics(lap, r, &numeradas(oficiais, fixas, k))
+                }
+                None if fim => drivingai_engineer::lap_measures(lap, fixas),
+                None => return true,
+            };
+            if !curvas.is_empty() {
+                medidas.push((n, curvas));
+            }
+            false
+        });
+        if medidas.is_empty() {
+            return;
+        }
+        if self.curvas_tarde.len() >= 16 {
+            self.curvas_tarde.remove(0);
+        }
+        self.curvas_tarde.push((self.generation, medidas));
+    }
+
+    /// A sessão acabou, ou a app vai fechar: mede as voltas que ficaram sem medidas. Não se usa
+    /// numa pausa (ainda pode vir uma volta que conte).
+    pub fn finish_corner_metrics(&mut self) {
+        self.measure_waiting(None, true);
     }
 
     /// A língua da voz do resumo e do plano de corrida, e como dizer nela os conselhos de
@@ -1950,9 +2045,20 @@ impl Pipeline {
         std::mem::take(&mut self.equipa_fim)
     }
 
+    /// Medidas por curva, por ler, de voltas que já saíram (geração, voltas). Ler depois de
+    /// [`Self::take_closed_laps`]: as voltas vão primeiro.
+    pub fn take_late_corners(&mut self) -> Vec<(u32, MedidasTardias)> {
+        std::mem::take(&mut self.curvas_tarde)
+    }
+
     fn new_session(&mut self) {
         // A última volta da sessão anterior já não volta atrás.
         self.flush_closed_laps();
+        // As voltas dela já saíram do tracker: as que ficaram sem medidas medem-se agora.
+        if let Some(anteriores) = self.tracker.take_previous_laps() {
+            self.measure_waiting(Some(&anteriores), true);
+        }
+        self.sem_medidas.clear();
         // O desgaste aprendido fica; a volta seguinte não se compara com a da outra sessão.
         self.desgaste.break_stint();
         self.inicio_volta = None;
@@ -2064,6 +2170,7 @@ impl Pipeline {
         // Se a referência era uma volta apagada, passa para a melhor que sobra (na mesma
         // condição); sem nenhuma, fica sem referência até haver outra.
         self.lap_condition.retain(|&(n, _)| lap_before(n, lap));
+        self.sem_medidas.retain(|&(n, _)| lap_before(n, lap));
         if self.coach.forget_laps_from(lap) {
             let condition = self.coach.condition();
             let best = self

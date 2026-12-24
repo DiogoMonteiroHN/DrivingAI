@@ -210,6 +210,13 @@
       "aMelhor": "A melhor",
       "valida": "Válida",
       "invalida": "Inválida (o jogo anulou-a)",
+      "anulada": {
+        "curva": "Anulada na curva\u00a0{n}",
+        "km": "Anulada aos {km}\u00a0km",
+        "inicio": "Já começou anulada",
+        "notaCurva": "A curva é aproximada: onde o carro ia, ou a que tinha acabado de passar, quando o jogo anulou a volta.",
+        "notaInicio": "“Já começou anulada”: a falta foi no fim da volta anterior ou logo a seguir à linha de meta."
+      },
       "semTempo": "Sem tempo oficial",
       "notaDetalhe": "Só contam as voltas válidas com o tempo oficial do jogo. As curvas são numeradas pela ordem na volta.",
       "notaDetalheOficial": "Só contam as voltas válidas com o tempo oficial do jogo. Os números das curvas são os oficiais do circuito; na tabela só entram as que têm medidas.",
@@ -221,6 +228,7 @@
         "ganhou": "ganhou tempo",
         "perdeu": "perdeu tempo",
         "igual": "igual",
+        "semReferencia": "Sem comparação: ainda não havia volta de referência nestas condições.",
         "curvaLonga": "Curva {n}"
       },
       "microsetores": {

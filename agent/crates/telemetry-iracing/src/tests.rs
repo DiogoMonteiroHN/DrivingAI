@@ -387,6 +387,12 @@ fn an_incident_makes_the_lap_not_count() {
     let laps = tracker.laps().laps();
     assert!(laps[0].valid);
     assert!(!laps[1].valid, "incidente a meio da volta 2");
+    assert_eq!(laps[0].invalidated_m, None);
+    assert!(
+        laps[1]
+            .invalidated_m
+            .is_some_and(|m| (m - 2325.0).abs() < 5.0)
+    );
     assert_eq!(tracker.laps().best_lap().unwrap().number, 1);
 }
 

@@ -7,6 +7,8 @@ import { exigirConta } from "@/lib/conta";
 import { CircleCheck, Flag, Trophy } from "lucide-react";
 import { Cartao, CartaoResumo, Resumo } from "../../../_painel/blocos";
 import { condicaoDaSessao, temperaturaDaSessao, tipoDaSessao } from "@/lib/biblioteca";
+import { ondeAnulada, quilometros, zonasDasCurvas } from "@/lib/anulada";
+import { lerAnuladas } from "@/lib/anulada-dados";
 import { escolherMapa, numerosOficiais } from "@/lib/mapa";
 import { emPreparacao, tracadoDaPista } from "@/lib/pista-real";
 import pistasOsm from "../../../../../../public/dados/pistas-osm.json";
@@ -78,9 +80,10 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   if (!data) notFound();
   const s = data as Sessao;
   // Sem a conversa (erro a ler), a página mostra-se na mesma, sem o debrief.
-  const [debrief, { data: comPlano }] = await Promise.all([
+  const [debrief, { data: comPlano }, anuladas] = await Promise.all([
     lerDebrief(conta.supabase, id),
     conta.supabase.rpc("tenho_debrief"),
+    lerAnuladas(conta.supabase, id),
   ]);
   // A última sugestão de setup desta sessão (só o dono a lê; erro a ler: começa vazia).
   const { data: sugestao } = await conta.supabase
@@ -99,6 +102,16 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   const comSetup = await voltasComSetup(conta.supabase, voltas);
   const mapa = escolherMapa(voltas);
   const oficiais = numerosOficiais(s.jogo, s.condicoes);
+  // Onde cada volta foi anulada, com a mesma numeração das curvas do mapa e das medidas.
+  const zonas = zonasDasCurvas(voltas, mapa?.mapa ?? null);
+  const onde = new Map(voltas.filter((v) => !v.valida).map((v) => [v.numero, ondeAnulada(anuladas.get(v.numero), zonas)]));
+  const tiposOnde = new Set([...onde.values()].map((o) => o?.tipo));
+  const invalida = (n: number) => {
+    const o = onde.get(n);
+    if (!o) return t.invalida;
+    if (o.tipo === "inicio") return t.anulada.inicio;
+    return o.tipo === "curva" ? t.anulada.curva.replace("{n}", String(o.n)) : t.anulada.km.replace("{km}", quilometros(o.m, sep));
+  };
   return (
     <>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
@@ -140,7 +153,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
                       </td>
                       <td className="p-2 text-right tabular-nums">{v.valida ? diferenca(v.tempo_ms, melhor, sep) : "—"}</td>
                       <td className="p-2">
-                        {eMelhor ? t.aMelhor : v.valida ? (v.tempo_ms ? t.valida : t.semTempo) : t.invalida}
+                        {eMelhor ? t.aMelhor : v.valida ? (v.tempo_ms ? t.valida : t.semTempo) : invalida(v.numero)}
                       </td>
                     </tr>
                   );
@@ -148,6 +161,8 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
               </tbody>
             </table>
           </div>
+          {tiposOnde.has("curva") && <p className="text-sm text-texto-3">{t.anulada.notaCurva}</p>}
+          {tiposOnde.has("inicio") && <p className="text-sm text-texto-3">{t.anulada.notaInicio}</p>}
           </Cartao>
         )}
         <MapaPista escolhido={mapa} real={tracadoDaPista(pistasOsm, s.jogo, pid)} preparar={emPreparacao(pistasOsm, s.jogo, pid)}

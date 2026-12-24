@@ -294,6 +294,22 @@ fn lap_metrics_faster_lap_has_a_negative_delta() {
 }
 
 #[test]
+fn lap_measures_are_the_same_without_a_made_up_delta() {
+    let reference = make_lap(1, &track());
+    let corners = detect_corners(&reference);
+    let com = lap_metrics(&reference, &reference, &corners);
+    let sem = lap_measures(&reference, &corners);
+    assert_eq!(sem.len(), 3);
+    assert!(sem.iter().all(|m| m.delta_ms.is_none()), "{sem:?}");
+    for (a, b) in com.iter().zip(&sem) {
+        assert_eq!(
+            (a.corner, a.brake_m, a.min_speed_kmh, a.throttle_m),
+            (b.corner, b.brake_m, b.min_speed_kmh, b.throttle_m)
+        );
+    }
+}
+
+#[test]
 fn renumber_keeps_the_session_numbering() {
     let fixed = detect_corners(&make_lap(1, &track()));
     // Referência nova com uma curva rápida a mais no início (antes da curva 1).
