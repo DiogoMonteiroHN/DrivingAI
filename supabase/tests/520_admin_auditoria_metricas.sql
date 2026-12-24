@@ -467,11 +467,12 @@ end $$;
 
 -- Todas as tabelas do Super Admin têm o trigger.
 do $$ begin
-  assert (select count(*) from pg_trigger t where t.tgfoid = 'public.auditar_alteracao_admin()'::regprocedure) = 19,
+  assert (select count(*) from pg_trigger t where t.tgfoid = 'public.auditar_alteracao_admin()'::regprocedure) = 20,
     'número de tabelas auditadas: ' || (select count(*) from pg_trigger t where t.tgfoid = 'public.auditar_alteracao_admin()'::regprocedure);
   assert exists (select 1 from pg_trigger where tgrelid = 'public.empresa'::regclass and tgname = 'auditoria_empresa'), 'empresa sem trigger';
   assert exists (select 1 from pg_trigger where tgrelid = 'public.super_admins'::regclass and tgname = 'auditoria_super_admins'), 'super_admins sem trigger';
   assert exists (select 1 from pg_trigger where tgrelid = 'public.debrief_config'::regclass and tgname = 'auditoria_ia'), 'ia sem trigger';
+  assert exists (select 1 from pg_trigger where tgrelid = 'public.chamada_config'::regclass and tgname = 'auditoria_chamada'), 'conversa por voz sem trigger';
   assert exists (select 1 from pg_trigger where tgrelid = 'public.recompensas_config'::regclass and tgname = 'auditoria_recompensas'), 'recompensas sem trigger';
 end $$;
 
@@ -513,6 +514,12 @@ insert into public.uso_voz (user_id, dia, caracteres) values
   ('00000000-0000-0000-0000-0000000520b1', (now() at time zone 'utc')::date, 1000),
   ('00000000-0000-0000-0000-0000000520b1', (now() at time zone 'utc')::date - 40, 5000);
 insert into public.crash_reports (device_id, versao, relatorio) values (repeat('a', 32), '1.0', '{}');
+-- Conversas por voz: este mês, uma por acertar e uma que não chegou a ser; a do mês passado não conta.
+insert into public.debrief_chamadas (user_id, lingua, estado, mes, prazo, segundos_reservados, eur_reservados, aviso_versao, aviso_em)
+select '00000000-0000-0000-0000-0000000520b1', 'pt-PT', estado, (date_trunc('month', now() at time zone 'utc') - atras)::date, now(), 600, 1.1, '1', now()
+from (values ('terminada', interval '0'), ('sem_efeito', interval '0'), ('liquidada', interval '1 month')) x (estado, atras);
+insert into public.uso_chamada_total (mes, segundos, eur)
+select (date_trunc('month', now() at time zone 'utc') - atras)::date, segundos, eur from (values (interval '0', 600, 1.1), (interval '1 month', 300, 0.5)) x (atras, segundos, eur);
 
 select pg_temp.as_user('00000000-0000-0000-0000-0000000520a1');
 create temp table m1 as select public.admin_metricas() as m;
@@ -550,6 +557,9 @@ do $$ begin
   assert pg_temp.dif('{custos_30_dias,caracteres_voz}') = 1000, 'caracteres de voz (30 dias)';
   assert (select (a #>> '{custos_30_dias,eur_voz}')::numeric - coalesce((b #>> '{custos_30_dias,eur_voz}')::numeric, 0) from d) = 0.30,
     'custo da voz';
+  -- Conversas por voz: segundos, euros e tetos deste mês.
+  assert (select b -> 'chamadas_mes' from d) = '{"segundos": 0, "eur": 0, "chamadas": 0, "teto_segundos": 900, "teto_eur": 25.00}', (select b ->> 'chamadas_mes' from d);
+  assert (select a -> 'chamadas_mes' from d) = '{"segundos": 600, "eur": 1.1, "chamadas": 1, "teto_segundos": 900, "teto_eur": 25.00}', (select a ->> 'chamadas_mes' from d);
   -- Saúde.
   assert pg_temp.dif('{saude,relatorios_erro_7_dias}') = 1, 'relatórios de erro';
   assert pg_temp.dif('{saude,anomalias_pagamento_abertas}') = 0, 'anomalias abertas (a do teste está resolvida)';

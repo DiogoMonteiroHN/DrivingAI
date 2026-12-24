@@ -1,0 +1,1154 @@
+-- Conversa por voz no debrief (20261220059000, contrato em docs/CHAMADA.md, secção 1): nasce
+-- desligada; cada motivo de recusa; reserva e acerto em qualquer ordem; turnos repetidos, atrasados
+-- e interrompidos; retomar com o tempo que resta; o aviso final que nunca chega; apagar a sessão e
+-- a conta; quem lê o quê; e, no fim, pedidos ao mesmo tempo com várias ligações a sério (dblink).
+--
+-- Tudo aqui é SINTÉTICO: tempos, frases, ids e segredos inventados.
+\set ON_ERROR_STOP on
+
+create function pg_temp.como(u uuid, aal text default 'aal1') returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claim.sub', coalesce(u::text, ''), true);
+  perform set_config('request.jwt.claims', json_build_object('sub', u, 'aal', aal, 'session_id', u,
+    'amr', json_build_array(json_build_object('method', 'otp', 'timestamp', extract(epoch from now())::bigint - 5)))::text, true);
+  execute 'set local role ' || case when u is null then 'anon' else 'authenticated' end;
+end $$;
+create function pg_temp.codigo(q text) returns text language plpgsql as $$
+begin
+  execute q;
+  return 'ok';
+exception when others then
+  return sqlstate;
+end $$;
+grant execute on function pg_temp.como(uuid, text), pg_temp.codigo(text) to public;
+
+-- Atalhos do servidor (as funções a testar, com o que não interessa já preenchido).
+create function pg_temp.valores() returns jsonb language sql as $$
+  select '[{"ref": "volta_7", "texto": "volta 7: 1:31,400", "especialista": null},
+           {"ref": "desgaste_medios", "texto": "2,1% por volta", "especialista": "pneus"}]'::jsonb $$;
+create function pg_temp.pede(u uuid, s uuid, l text default 'pt-PT') returns jsonb language sql as $$
+  select public.pedir_chamada(u, s, l, pg_temp.valores(), 'Pista seca.', '["pneus", "estratega"]',
+    'Olá. A tua melhor foi a [[volta_7]].', '2026-12-24') $$;
+create function pg_temp.turno(conversa text, posicao int, fala text default null, ouvido text default null) returns jsonb language sql as $$
+  select public.turno_chamada(conversa, posicao, encode(sha256(convert_to(coalesce(fala, ''), 'UTF8')), 'hex'), fala, ouvido) $$;
+create function pg_temp.frase(t text, quem text default null) returns jsonb language sql as $$
+  select jsonb_build_object('fonte', t, 'texto', t, 'falado', t, 'especialista', quem) $$;
+create function pg_temp.diz(turno jsonb, frases jsonb, fim text default null, decisoes jsonb default '[]', tipo text default null) returns jsonb language sql as $$
+  select public.guardar_turno((turno ->> 'turno')::bigint,
+    coalesce(tipo, case turno ->> 'acao' when 'responder' then 'resposta' when 'despedir' then 'fim' else turno ->> 'acao' end),
+    frases, decisoes, '{"entrada": 1000, "escrita": 2000, "leitura": 3000, "saida": 400}', fim) $$;
+-- Uma chamada já aberta, com a abertura dita, na conversa `conversa`.
+create function pg_temp.abre(u uuid, s uuid, conversa text) returns uuid language plpgsql as $$
+declare r jsonb := pg_temp.pede(u, s);
+begin
+  assert (r ->> 'ok')::boolean, 'abre: ' || r::text;
+  assert public.ligar_conversa((r ->> 'chamada')::uuid, conversa) = '{"ok": true}';
+  assert pg_temp.diz(pg_temp.turno(conversa, 0), jsonb_build_array(pg_temp.frase('Olá.'), pg_temp.frase('Começamos pelos pneus?'))) = '{"guardado": true}';
+  return (r ->> 'chamada')::uuid;
+end $$;
+-- Passa tempo por uma chamada (numa transação o now() não anda).
+create function pg_temp.passa(p uuid, i interval) returns void language sql as $$
+  update public.debrief_chamadas set criada_em = criada_em - i, prazo = prazo - i, aberta_em = aberta_em - i, fim = fim - i where id = p;
+  update public.chamada_conversas set criada_em = criada_em - i, primeira_em = primeira_em - i, ultima_em = ultima_em - i, lida_em = lida_em - i where chamada_id = p;
+  update public.chamada_turnos set pedido_em = pedido_em - i, feito_em = feito_em - i where chamada_id = p;
+$$;
+create function pg_temp.c(p uuid) returns public.debrief_chamadas language sql as $$ select * from public.debrief_chamadas where id = p $$;
+-- "segundos euros" do piloto e de todos, este mês.
+create function pg_temp.uso(u uuid) returns text language sql as $$
+  select coalesce((select segundos || ' ' || eur from public.uso_chamada where user_id = u), '-') || ' | '
+      || coalesce((select segundos || ' ' || eur from public.uso_chamada_total), '-') $$;
+create function pg_temp.mensagens(p uuid) returns jsonb language sql as $$
+  select coalesce(jsonb_agg(jsonb_build_array(papel, especialista, texto) order by id), '[]') from public.debrief_mensagens where chamada_id = p $$;
+
+begin;
+insert into auth.users (id, email)
+select ('00000000-0000-4000-8000-0000006400' || x)::uuid, 'chamada' || x || '@exemplo.pt' from unnest(array['a0', 'b0', 'c0', 'd0', 'e0', 'f0']) x;
+insert into public.profiles (id, nome, apelido, data_nascimento, nome_publico) values
+  ('00000000-0000-4000-8000-0000006400a0', 'Ana', 'Admin', '1990-01-01', 'chamada_admin'),
+  ('00000000-0000-4000-8000-0000006400b0', 'Bruno', 'Paga', '1990-01-01', 'chamada_paga'),
+  ('00000000-0000-4000-8000-0000006400c0', 'Carla', 'Beta', '1990-01-01', 'chamada_beta'),
+  ('00000000-0000-4000-8000-0000006400d0', 'Duarte', 'Livre', '1990-01-01', 'chamada_gratis'),
+  ('00000000-0000-4000-8000-0000006400e0', 'Eva', 'Jovem', current_date - interval '17 years', 'chamada_menor'),
+  ('00000000-0000-4000-8000-0000006400f0', 'Fred', 'Outro', '1990-01-01', 'chamada_outro');
+insert into public.super_admins (user_id) values ('00000000-0000-4000-8000-0000006400a0');
+insert into public.subscriptions (user_id, fornecedor, estado, plano)
+select id, 'stripe', 'ativa', 'pro' from public.profiles
+ where nome_publico in ('chamada_admin', 'chamada_paga', 'chamada_menor', 'chamada_outro');
+insert into public.beta_inscricoes (user_id, jogos, motivo, estado, acesso_ate, consentimento_em)
+values ('00000000-0000-4000-8000-0000006400c0', '{f1-25}', 'teste', 'ativo', now() + interval '10 days', now());
+insert into public.sessions (id, user_id, jogo, ano_regras, pista, carro, tipo_sessao)
+select ('00000000-0000-4000-8000-0000006401' || right(id::text, 2))::uuid, id, 'f1-25', 2026, 'pista:5', 'f1', 'treino'
+  from public.profiles where nome_publico like 'chamada\_%';
+
+-- ---------------------------------------------------------------------------------------
+-- 1. Nada nasce aberto.
+do $$
+declare
+  f record;
+  tabela text;
+  papel text;
+  cfg public.chamada_config;
+begin
+  select * into strict cfg from public.chamada_config;
+  assert not cfg.ligada and cfg.so_admin and cfg.linguas = '{pt-PT}' and cfg.treino_excluido_em is null, 'devia nascer desligada';
+  assert (cfg.minutos_piloto_mes, cfg.minutos_beta_mes, cfg.max_segundos, cfg.max_respostas, cfg.teto_minutos_mes, cfg.teto_eur_mes, cfg.teto_eur_piloto, cfg.creditos_reserva)
+       = (30, 10, 600, 30, 15, 25.00, 4.00, 6000), cfg::text;
+
+  -- Só o servidor.
+  foreach tabela in array array['pedir_chamada(uuid,uuid,text,jsonb,text,jsonb,text,text)', 'retomar_chamada(uuid,uuid)',
+    'ligar_conversa(uuid,text)', 'turno_chamada(text,int,text,text,text)', 'guardar_turno(bigint,text,jsonb,jsonb,jsonb,text)',
+    'terminar_chamada(uuid,uuid,text)', 'liquidar_conversa(text,int,numeric,text)', 'conversa_apagada(text)', 'chamadas_por_acertar()',
+    'config_chamada_servidor()', 'guardar_endereco_chamada(text)', 'rever_chamadas()'] loop
+    assert has_function_privilege('service_role', 'public.' || tabela, 'execute'), tabela;
+    assert not has_function_privilege('authenticated', 'public.' || tabela, 'execute'), 'authenticated chama ' || tabela;
+    assert not has_function_privilege('anon', 'public.' || tabela, 'execute'), 'anon chama ' || tabela;
+  end loop;
+  -- Ninguém.
+  foreach tabela in array array['chamada_falta()', 'chamada_disponivel(uuid,text)', 'frases_ouvidas(jsonb,text)', 'chamada_falas(jsonb,int)',
+    'fechar_chamada(uuid,text)', 'acertar_chamada(uuid)', 'chamadas_a_fechar()', 'conversas_a_ver()'] loop
+    foreach papel in array array['anon', 'authenticated', 'service_role'] loop
+      assert not has_function_privilege(papel, 'public.' || tabela, 'execute'), papel || ' chama ' || tabela;
+    end loop;
+  end loop;
+  -- O piloto e o Super Admin, mas nunca o anónimo.
+  foreach tabela in array array['estado_chamada(uuid,text)', 'definir_chamada_config(jsonb)', 'guardar_segredo_chamada(text,text)', 'admin_chamada()',
+    'custos_por_piloto(date,date)', 'admin_metricas()', 'pedir_debrief(uuid)', 'guardar_debrief(uuid,text,text,jsonb)', 'exportar_meus_dados(text,int)'] loop
+    assert has_function_privilege('authenticated', 'public.' || tabela, 'execute'), tabela;
+    assert not has_function_privilege('anon', 'public.' || tabela, 'execute'), 'anon chama ' || tabela;
+  end loop;
+  -- search_path fixo em todas; e nenhum update ou delete sem where (o Supabase recusa-os pela API).
+  for f in select p.oid::regprocedure as nome, p.prosrc, p.proconfig from pg_proc p
+            where p.pronamespace = 'public'::regnamespace and p.proname ~ '(chamada|ligar_conversa|liquidar_conversa|conversa_apagada|conversas_a_ver|guardar_turno|frases_ouvidas)' loop
+    assert f.proconfig = array['search_path=""'], f.nome || ' sem search_path fixo';
+    assert not exists (select 1 from regexp_split_to_table(f.prosrc, ';') s
+                       where s ~* '\m(update|delete from)\s+public\.' and s !~* '\mwhere\M'), f.nome || ' tem um update sem where';
+  end loop;
+
+  foreach tabela in array array['chamada_config', 'debrief_chamadas', 'chamada_conversas', 'chamada_turnos', 'uso_chamada', 'uso_chamada_total'] loop
+    assert (select relrowsecurity from pg_class where oid = ('public.' || tabela)::regclass), 'sem RLS: ' || tabela;
+    foreach papel in array array['anon', 'authenticated'] loop
+      assert not has_table_privilege(papel, 'public.' || tabela, 'insert,update,delete,truncate'), papel || ' escreve em ' || tabela;
+      assert not has_any_column_privilege(papel, 'public.' || tabela, 'insert,update'), papel || ' escreve em colunas de ' || tabela;
+    end loop;
+    assert not has_any_column_privilege('anon', 'public.' || tabela, 'select'), 'anon lê ' || tabela;
+  end loop;
+  foreach tabela in array array['chamada_conversas', 'chamada_turnos', 'uso_chamada'] loop
+    assert not has_any_column_privilege('authenticated', 'public.' || tabela, 'select'), 'authenticated lê ' || tabela;
+  end loop;
+  assert (select string_agg(a.attname, ',' order by a.attnum) from pg_attribute a
+          where a.attrelid = 'public.debrief_chamadas'::regclass and a.attnum > 0
+            and has_column_privilege('authenticated', a.attrelid, a.attnum, 'select'))
+       = 'id,session_id,lingua,estado,criada_em,aberta_em,fim,segundos,motivo_fim', 'colunas que o piloto lê';
+  assert not has_table_privilege('service_role', 'public.chamada_config', 'truncate'), 'a configuração é auditada: ninguém a trunca';
+end $$;
+
+-- ---------------------------------------------------------------------------------------
+-- 2. Super Admin: configuração e segredos.
+select pg_temp.como('00000000-0000-4000-8000-0000006400b0');
+do $$ begin
+  assert pg_temp.codigo($q$select public.definir_chamada_config('{"so_admin": false}')$q$) = '42501', 'piloto muda a configuração';
+  assert pg_temp.codigo($q$select public.guardar_segredo_chamada('elevenlabs', 'chave_sintetica_000000000')$q$) = '42501', 'piloto guarda segredos';
+  assert pg_temp.codigo('select public.admin_chamada()') = '42501', 'piloto lê o painel';
+  assert (select count(*) from public.chamada_config) = 0 and (select count(*) from public.uso_chamada_total) = 0, 'piloto lê a configuração';
+end $$;
+reset role;
+select pg_temp.como('00000000-0000-4000-8000-0000006400a0', 'aal1');
+do $$ begin
+  assert pg_temp.codigo($q$select public.definir_chamada_config('{"so_admin": false}')$q$) = '42501', 'sem 2FA';
+  assert pg_temp.codigo('select public.admin_chamada()') = '42501' and (select count(*) from public.chamada_config) = 0, 'sem 2FA lê';
+end $$;
+reset role;
+
+select pg_temp.como('00000000-0000-4000-8000-0000006400a0', 'aal2');
+do $$
+declare
+  mau text;
+  r jsonb := public.admin_chamada();
+begin
+  assert r -> 'segredos' = '{"elevenlabs": false, "modelo": false, "webhook": false}' and r -> 'config' ->> 'ligada' = 'false'
+     and r -> 'falta' = '["treino", "segredos", "agentes", "vozes", "ronda"]'
+     and r -> 'mes' = '{"segundos": 0, "eur": 0, "chamadas": 0, "pct": 0}', r::text;
+  foreach mau in array array['null', '[]', '"x"', '{"ligadaa": true}', '{"id": false}', '{"endereco": "https://x.pt/functions/v1/chamada"}',
+    '{"ronda_em": "2026-12-24"}', '{"ligada": null}', '{"ligada": "talvez"}', '{"linguas": []}', '{"linguas": ["pt-PT", "fr-FR"]}', '{"linguas": [null]}',
+    '{"minutos_piloto_mes": 601}', '{"minutos_beta_mes": -1}', '{"max_segundos": 59}', '{"max_segundos": 601}', '{"max_segundos": 90.5}', '{"max_respostas": 0}',
+    '{"teto_minutos_mes": -1}', '{"teto_eur_mes": 10001}', '{"teto_eur_piloto": -1}', '{"usd_por_eur": 0}', '{"usd_por_eur": "NaN"}',
+    '{"precos_modelo": {"entrada": 2}}', '{"precos_modelo": {"entrada": 2, "escrita": 2, "leitura": 1, "saida": "10"}}',
+    '{"precos_modelo": {"entrada": 2, "escrita": 2, "leitura": 1, "saida": 10, "outro": 1}}', '{"treino_excluido_em": "ontem à tarde"}',
+    '{"modelo": "outro-modelo"}', '{"modelo_voz": "v4"}', '{"agentes": {"pt-PT": "curto"}}', '{"agentes": {"fr-FR": "agent_sintetico01"}}',
+    '{"agentes": {"pt-PT": 12345678}}', '{"agentes": {"pt-PT": ["agent_sintetico01"]}}', '{"agentes": []}', '{"vozes": []}', '{"vozes": {"pt-PT": "vozSintetica00"}}',
+    '{"vozes": {"pt-PT": {"engenheiro": "vozSintetica00", "voz1": "vozSintetica01", "voz2": "vozSintetica02"}}}',
+    '{"vozes": {"pt-PT": {"engenheiro": "vozSintetica00", "voz1": "vozSintetica01", "voz2": "vozSintetica02", "voz4": "vozSintetica03"}}}',
+    '{"vozes": {"pt-PT": {"engenheiro": "vozSintetica00", "voz1": "vozSintetica01", "voz2": "vozSintetica02", "voz3": 1234567890}}}',
+    '{"webhook_id": "a b c d"}', '{"eur_por_minuto_chamada": 11}', '{"eur_por_minuto_chamada": null}'] loop
+    assert pg_temp.codigo(format('select public.definir_chamada_config(%L)', mau)) = '22023',
+      mau || ': ' || pg_temp.codigo(format('select public.definir_chamada_config(%L)', mau));
+  end loop;
+  foreach mau in array array['elevenlabs, curta', 'elevenlabs,chave sintetica com espacos 000', 'modelo,chave_sintetica_000000000', 'webhook,curto', 'outro,chave_sintetica_000000000'] loop
+    assert pg_temp.codigo(format('select public.guardar_segredo_chamada(%L, %L)', split_part(mau, ',', 1), split_part(mau, ',', 2))) = '22023', mau;
+  end loop;
+  assert pg_temp.codigo('select public.guardar_segredo_chamada(null, null)') = '22023';
+
+  perform public.guardar_segredo_chamada('elevenlabs', 'chave_sintetica_000000000');
+  perform public.guardar_segredo_chamada('modelo', repeat('m', 43));
+  perform public.guardar_segredo_chamada('webhook', 'whsec_sintetico_0001');
+  perform public.definir_chamada_config('{"max_segundos": 300, "eur_por_minuto_chamada": 0.2}');
+  perform public.definir_chamada_config('{"max_segundos": 600, "eur_por_minuto_chamada": 0.11, "agentes": {"pt-PT": "agent_sintetico01"},
+    "vozes": {"pt-PT": {"engenheiro": "vozSintetica00", "voz1": "vozSintetica01", "voz2": "vozSintetica02", "voz3": "vozSintetica03"}}}');
+  -- Sem a data da exclusão do treino e sem a ronda a correr, não liga (e nada muda).
+  assert pg_temp.codigo($q$select public.definir_chamada_config('{"ligada": true, "max_respostas": 7}')$q$) = 'P0001', 'liga com coisas por fazer';
+  r := public.admin_chamada();
+  assert r -> 'falta' = '["treino", "ronda"]' and r #>> '{config,max_respostas}' = '30' and r #>> '{config,ligada}' = 'false', r::text;
+  assert r -> 'segredos' = '{"elevenlabs": true, "modelo": true, "webhook": true}' and (r #> '{config,segredos_em}') ?& array['elevenlabs', 'modelo', 'webhook'];
+  assert position('sintetica_0' in r::text) = 0 and position('mmmm' in r::text) = 0 and position('whsec' in r::text) = 0, 'um segredo saiu';
+  assert (select max_segundos from public.chamada_config) = 600, 'o Super Admin lê a configuração';
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from public.admin_auditoria where area = 'chamada' and feito_por = '00000000-0000-4000-8000-0000006400a0') = 5, 'alterações por registar';
+  assert not exists (select 1 from public.admin_auditoria where area = 'chamada' and (antes::text || depois::text) ~ '(sintetica_0|mmmm|whsec)'), 'segredo na auditoria';
+end $$;
+
+-- A ronda (um pg_net a fingir): sem endereço não faz nada; com ele, marca a passagem e só chama se houver trabalho.
+create schema if not exists net;
+create temp table pedidos_http (url text);
+create function net.http_post(url text, body jsonb, timeout_milliseconds integer) returns bigint language sql as $$
+  insert into pg_temp.pedidos_http values (url); select 1::bigint $$;
+do $$ begin
+  assert not public.rever_chamadas() and (select ronda_em is null from public.chamada_config), 'sem endereço';
+  assert pg_temp.codigo($q$select public.guardar_endereco_chamada('http://x.supabase.co/functions/v1/chamada')$q$) = '22023'
+     and pg_temp.codigo($q$select public.guardar_endereco_chamada('https://x.supabase.co/functions/v1/chamada/ronda')$q$) = '22023'
+     and pg_temp.codigo('select public.guardar_endereco_chamada(null)') = '22023';
+  perform public.guardar_endereco_chamada('https://x.supabase.co/functions/v1/chamada');
+  assert not public.rever_chamadas(), 'nada a rever';
+  assert (select ronda_em = now() from public.chamada_config) and not exists (select 1 from pedidos_http);
+end $$;
+select pg_temp.como('00000000-0000-4000-8000-0000006400a0', 'aal2');
+do $$ begin
+  assert pg_temp.codigo($q$select public.definir_chamada_config('{"ligada": true}')$q$) = 'P0001', 'liga sem a exclusão do treino';
+  perform public.definir_chamada_config('{"ligada": true, "treino_excluido_em": "2026-01-01T00:00:00Z"}');
+  assert (public.admin_chamada() ->> 'falta') = '[]';
+end $$;
+reset role;
+set local role service_role;
+do $$
+declare r jsonb := public.config_chamada_servidor();
+begin
+  assert r ->> 'chave_elevenlabs' = 'chave_sintetica_000000000' and r ->> 'segredo_modelo' = repeat('m', 43)
+     and r ->> 'segredo_webhook' = 'whsec_sintetico_0001' and r -> 'ligada' = 'true' and r #>> '{agentes,pt-PT}' = 'agent_sintetico01', r::text;
+  assert (select string_agg(k, ',' order by k) from jsonb_object_keys(r) k)
+    = 'agentes,chave_elevenlabs,creditos_reserva,ligada,max_segundos,modelo,modelo_voz,segredo_modelo,segredo_modelo_id,segredo_webhook,vozes,webhook_id';
+end $$;
+reset role;
+
+-- ---------------------------------------------------------------------------------------
+-- 3. Cada motivo de recusa, pela ordem do contrato. O teto de todos fica largo, salvo onde se testa.
+update public.chamada_config set teto_minutos_mes = 1000, teto_eur_mes = 1000 where id;
+savepoint recusas;
+do $$
+declare
+  a constant uuid := '00000000-0000-4000-8000-0000006400a0';
+  b constant uuid := '00000000-0000-4000-8000-0000006400b0';
+  c constant uuid := '00000000-0000-4000-8000-0000006400c0';
+  d constant uuid := '00000000-0000-4000-8000-0000006400d0';
+  e constant uuid := '00000000-0000-4000-8000-0000006400e0';
+  sa constant uuid := '00000000-0000-4000-8000-0000006401a0';
+  sb constant uuid := '00000000-0000-4000-8000-0000006401b0';
+  sc constant uuid := '00000000-0000-4000-8000-0000006401c0';
+  sd constant uuid := '00000000-0000-4000-8000-0000006401d0';
+  se constant uuid := '00000000-0000-4000-8000-0000006401e0';
+  ficha constant text := '[{"ref": "volta_7", "texto": "volta 7: 1:31,400", "especialista": null}]';
+  r jsonb;
+  m text;
+begin
+  -- Só Super Admin (de origem): o piloto não, o Super Admin sim.
+  assert pg_temp.pede(b, sb) = '{"ok": false, "erro": "desligada"}', 'so_admin';
+  assert (pg_temp.pede(a, sa) ->> 'ok')::boolean, 'o Super Admin devia poder';
+  update public.chamada_config set so_admin = false where id;
+  -- desligada: interruptor, treino, língua, agente e vozes.
+  foreach m in array array['ligada = false', 'treino_excluido_em = null', 'linguas = ''{en-GB}''', 'agentes = ''{}''', 'vozes = ''{}'''] loop
+    begin
+      execute 'update public.chamada_config set ' || m || ' where id';
+      assert pg_temp.pede(b, sb) = '{"ok": false, "erro": "desligada"}', m;
+      raise exception 'desfazer' using errcode = 'UNDO0';
+    exception when sqlstate 'UNDO0' then null;
+    end;
+  end loop;
+  assert pg_temp.pede(b, sb, 'en-GB') = '{"ok": false, "erro": "desligada"}', 'língua por abrir';
+  assert pg_temp.pede(d, sd) = '{"ok": false, "erro": "plano"}', 'plano grátis';
+  assert pg_temp.pede(e, se) = '{"ok": false, "erro": "idade"}', '17 anos';
+  update public.profiles set data_nascimento = current_date - interval '18 years' where id = e;
+  assert (pg_temp.pede(e, se) ->> 'ok')::boolean, '18 anos feitos hoje';
+  assert public.pedir_chamada(b, sb, 'pt-PT', '[]', '', '[]', 'Olá.', '1') = '{"ok": false, "erro": "sem_dados"}', 'sem valores';
+
+  -- Pedidos mal formados e sessão de outro.
+  assert pg_temp.codigo(format('select pg_temp.pede(%L, %L)', b, sa)) = '42501', 'sessão de outro piloto';
+  assert pg_temp.codigo(format('select pg_temp.pede(%L, %L)', b, gen_random_uuid())) = '42501', 'sessão que não existe';
+  foreach m in array array[
+    $q$'fr-FR', '$F', '', '[]', 'Olá.', '1'$q$, $q$null, '$F', '', '[]', 'Olá.', '1'$q$, $q$'pt-PT', '{}', '', '[]', 'Olá.', '1'$q$, $q$'pt-PT', null, '', '[]', 'Olá.', '1'$q$,
+    $q$'pt-PT', '[{"ref": "Volta 7", "texto": "x"}]', '', '[]', 'Olá.', '1'$q$, $q$'pt-PT', '[{"ref": "a", "texto": ""}]', '', '[]', 'Olá.', '1'$q$,
+    $q$'pt-PT', '[{"ref": "a"}]', '', '[]', 'Olá.', '1'$q$, $q$'pt-PT', '[{"ref": 7, "texto": "x"}]', '', '[]', 'Olá.', '1'$q$, $q$'pt-PT', '["a"]', '', '[]', 'Olá.', '1'$q$,
+    $q$'pt-PT', '[{"ref": "a", "texto": "x"}, {"ref": "a", "texto": "y"}]', '', '[]', 'Olá.', '1'$q$,
+    $q$'pt-PT', '[{"ref": "a", "texto": "x", "especialista": "mecanico"}]', '', '[]', 'Olá.', '1'$q$,
+    $q$'pt-PT', jsonb_build_array(jsonb_build_object('ref', 'a', 'texto', repeat('x', 161))), '', '[]', 'Olá.', '1'$q$,
+    $q$'pt-PT', (select jsonb_agg(jsonb_build_object('ref', 'v' || i, 'texto', 'x')) from generate_series(1, 251) i), '', '[]', 'Olá.', '1'$q$,
+    $q$'pt-PT', '$F', repeat('n', 12001), '[]', 'Olá.', '1'$q$,
+    $q$'pt-PT', '$F', '', '["pneus", "pneus"]', 'Olá.', '1'$q$, $q$'pt-PT', '$F', '', '["mecanico"]', 'Olá.', '1'$q$, $q$'pt-PT', '$F', '', '{}', 'Olá.', '1'$q$,
+    $q$'pt-PT', '$F', '', '[null]', 'Olá.', '1'$q$, $q$'pt-PT', '$F', '', '["pneus", "energia", "setup", "spotter"]', 'Olá.', '1'$q$,
+    $q$'pt-PT', '$F', '', '[]', '', '1'$q$, $q$'pt-PT', '$F', '', '[]', null, '1'$q$, $q$'pt-PT', '$F', '', '[]', repeat('a', 601), '1'$q$,
+    $q$'pt-PT', '$F', '', '[]', 'Olá.', 'versão 1'$q$, $q$'pt-PT', '$F', '', '[]', 'Olá.', null$q$] loop
+    m := format('select public.pedir_chamada(%L, %L, %s)', b, sb, replace(m, '$F', ficha));
+    assert pg_temp.codigo(m) = '22023', pg_temp.codigo(m) || ': ' || m;
+  end loop;
+  assert not exists (select 1 from public.uso_chamada where user_id = b), 'uma recusa não gasta nada';
+
+  -- Aceite: reserva o tempo e o custo, conta a tentativa e devolve o contrato.
+  r := pg_temp.pede(b, sb);
+  assert r - 'chamada' = '{"ok": true, "lingua": "pt-PT", "max_s": 600, "agente": "agent_sintetico01", "participantes": ["pneus", "estratega"],
+    "vozes": {"engenheiro": "vozSintetica00", "voz1": "vozSintetica01", "voz2": "vozSintetica02", "voz3": "vozSintetica03"}}', r::text;
+  assert (select (segundos, eur, tentativas) = (600, 1.1, 1) from public.uso_chamada where user_id = b), pg_temp.uso(b);
+  assert (select estado = 'a_tocar' and prazo = now() + interval '2 minutes' and aviso_em = now() and aviso_versao = '2026-12-24'
+                 and valores = pg_temp.valores() and mes = date_trunc('month', now() at time zone 'utc')::date
+          from public.debrief_chamadas where id = (r ->> 'chamada')::uuid);
+  -- em_curso, com a que está por terminar.
+  assert pg_temp.pede(b, sb) = jsonb_build_object('ok', false, 'erro', 'em_curso', 'chamada', r ->> 'chamada'), 'em curso';
+  -- Canceladas contam: a 4.ª na mesma hora não passa, e a 7.ª em 24 h também não.
+  assert public.terminar_chamada(b, (r ->> 'chamada')::uuid, 'piloto') = '{"estado": "sem_efeito"}';
+  for i in 2..3 loop
+    r := pg_temp.pede(b, sb);
+    assert public.terminar_chamada(b, (r ->> 'chamada')::uuid, 'piloto') = '{"estado": "sem_efeito"}', 'tentativa ' || i;
+  end loop;
+  assert pg_temp.pede(b, sb) = '{"ok": false, "erro": "tentativas"}', 'a 4.ª na mesma hora';
+  assert (select (segundos, eur, tentativas) = (0, 0, 3) from public.uso_chamada where user_id = b), 'a reserva voltou e as tentativas ficaram: ' || pg_temp.uso(b);
+  perform pg_temp.passa(x.id, interval '2 hours') from public.debrief_chamadas x where x.user_id = b;
+  for i in 4..6 loop
+    r := pg_temp.pede(b, sb);
+    assert public.terminar_chamada(b, (r ->> 'chamada')::uuid, 'piloto') = '{"estado": "sem_efeito"}', 'tentativa ' || i || ': ' || r::text;
+    perform pg_temp.passa((r ->> 'chamada')::uuid, interval '2 hours');
+  end loop;
+  assert pg_temp.pede(b, sb) = '{"ok": false, "erro": "tentativas"}', 'a 7.ª em 24 h';
+  perform pg_temp.passa(x.id, interval '24 hours') from public.debrief_chamadas x where x.user_id = b;
+  -- As que falham por nossa causa não contam.
+  for i in 1..4 loop
+    r := pg_temp.pede(b, sb);
+    assert public.terminar_chamada(b, (r ->> 'chamada')::uuid, case when i % 2 = 0 then 'falhou' else 'sem_creditos' end) = '{"estado": "sem_efeito"}', i || ': ' || r::text;
+  end loop;
+  -- Uma por acabar com o prazo passado fecha-se sozinha e não impede a seguinte.
+  r := pg_temp.pede(b, sb);
+  perform pg_temp.passa((r ->> 'chamada')::uuid, interval '2 minutes');
+  assert (pg_temp.pede(b, sb) ->> 'ok')::boolean, 'a anterior já tinha acabado';
+  assert (pg_temp.c((r ->> 'chamada')::uuid)).estado = 'sem_efeito' and (pg_temp.c((r ->> 'chamada')::uuid)).motivo_fim = 'sem_resposta';
+end $$;
+rollback to savepoint recusas;
+
+-- Minutos e euros, do piloto e de todos. `max_s` é o menor dos cinco limites.
+update public.chamada_config set so_admin = false where id;
+savepoint limites;
+do $$
+declare
+  b constant uuid := '00000000-0000-4000-8000-0000006400b0';
+  c constant uuid := '00000000-0000-4000-8000-0000006400c0';
+  sb constant uuid := '00000000-0000-4000-8000-0000006401b0';
+  sc constant uuid := '00000000-0000-4000-8000-0000006401c0';
+  mes constant date := date_trunc('month', now() at time zone 'utc')::date;
+  t record;
+  r jsonb;
+begin
+  for t in select * from (values
+    -- piloto, já gasto por ele (s, €), já gasto por todos (s, €), o que se espera
+    (b, 0, 0.0, 0, 0.0, '600'),
+    (b, 1500, 0.0, 1500, 0.0, '300'),              -- faltam 5 dos 30 minutos
+    (b, 1740, 0.0, 1740, 0.0, '60'),               -- falta 1 minuto certo
+    (b, 1741, 0.0, 1741, 0.0, 'limite_piloto'),    -- faltam 59 s
+    (c, 0, 0.0, 0, 0.0, '600'),                    -- beta: 10 minutos
+    (c, 541, 0.0, 541, 0.0, 'limite_piloto'),
+    (b, 600, 3.78, 600, 3.78, '120'),              -- faltam 0,22 € dos 4 €: 120 s a 0,11 €/min
+    (b, 600, 3.9, 600, 3.9, 'limite_piloto'),
+    (b, 0, 0.0, 59700, 0.0, '300'),                -- de todos: faltam 5 dos 1000 minutos
+    (b, 0, 0.0, 59941, 0.0, 'teto'),
+    (b, 0, 0.0, 600, 999.67, '180'),               -- de todos: faltam 0,33 €
+    (b, 0, 0.0, 600, 999.9, 'teto')
+  ) v (quem, s, eur, ts, teur, espero) loop
+    begin
+      insert into public.uso_chamada (user_id, mes, segundos, eur) values (t.quem, mes, t.s, t.eur);
+      insert into public.uso_chamada_total (mes, segundos, eur) values (mes, t.ts, t.teur);
+      -- O que se gastou noutro mês não conta.
+      insert into public.uso_chamada (user_id, mes, segundos, eur) values (t.quem, mes - interval '1 month', 99999, 999);
+      insert into public.uso_chamada_total (mes, segundos, eur) values (mes - interval '1 month', 9999999, 99999);
+      r := pg_temp.pede(t.quem, case t.quem when b then sb else sc end);
+      assert coalesce(r ->> 'max_s', r ->> 'erro') = t.espero, t::text || ' deu ' || r::text;
+      assert (select sum(segundos) from public.uso_chamada_total where uso_chamada_total.mes = date_trunc('month', now() at time zone 'utc')::date) <= 60000;
+      raise exception 'desfazer' using errcode = 'UNDO0';
+    exception when sqlstate 'UNDO0' then null;
+    end;
+  end loop;
+  -- Sem preço por minuto, só contam os minutos.
+  update public.custos_precos set eur_por_minuto_chamada = 0 where id;
+  assert pg_temp.pede(b, sb) ->> 'max_s' = '600', 'preço a zero';
+end $$;
+rollback to savepoint limites;
+
+-- ---------------------------------------------------------------------------------------
+-- 4. A mesma chamada vista pelo piloto (estado_chamada): só a dele, com os motivos.
+savepoint estado;
+do $$ begin perform pg_temp.pede('00000000-0000-4000-8000-0000006400f0', '00000000-0000-4000-8000-0000006401f0'); end $$;
+select pg_temp.como('00000000-0000-4000-8000-0000006400b0');
+do $$ begin
+  assert public.estado_chamada() = '{"disponivel": true, "minutos_restantes": 30, "max_s": 600}', public.estado_chamada()::text;
+  assert public.estado_chamada(null, 'en-GB') = '{"disponivel": false, "motivo": "desligada", "minutos_restantes": 0, "max_s": 0}';
+  assert pg_temp.codigo($q$select public.estado_chamada(null, 'xx')$q$) = '22023';
+  assert public.estado_chamada(gen_random_uuid()) is null, 'chamada que não existe';
+end $$;
+reset role;
+select pg_temp.como('00000000-0000-4000-8000-0000006400d0');
+do $$ begin assert public.estado_chamada() ->> 'motivo' = 'plano'; end $$;
+reset role;
+select pg_temp.como('00000000-0000-4000-8000-0000006400e0');
+do $$ begin assert public.estado_chamada() ->> 'motivo' = 'idade'; end $$;
+reset role;
+select pg_temp.como('00000000-0000-4000-8000-0000006400f0');
+do $$
+declare r jsonb := public.estado_chamada();
+begin
+  assert r - 'chamada_por_terminar' = '{"disponivel": false, "motivo": "em_curso", "minutos_restantes": 20, "max_s": 0}', r::text;
+  assert public.estado_chamada((r ->> 'chamada_por_terminar')::uuid) = '{"estado": "a_tocar", "resta_s": 600, "falas": [], "decisoes": []}';
+end $$;
+reset role;
+select pg_temp.como(null);
+do $$ begin assert pg_temp.codigo('select public.estado_chamada()') = '42501', 'anónimo'; end $$;
+reset role;
+insert into public.uso_chamada (user_id, mes, segundos) values ('00000000-0000-4000-8000-0000006400b0', date_trunc('month', now() at time zone 'utc')::date, 1800);
+select pg_temp.como('00000000-0000-4000-8000-0000006400b0');
+do $$ begin assert public.estado_chamada() = '{"disponivel": false, "motivo": "limite_piloto", "minutos_restantes": 0, "max_s": 0}'; end $$;
+reset role;
+rollback to savepoint estado;
+
+-- ---------------------------------------------------------------------------------------
+-- 5. Quantas frases se ouviram, e as falas juntas por quem fala.
+do $$
+declare
+  f constant jsonb := jsonb_build_array(pg_temp.frase('Perdeste tempo na sétima volta.'), pg_temp.frase('<Pneus>Os médios gastaram-se.</Pneus>', 'pneus'),
+                                        pg_temp.frase('Ouve isto.', 'pneus'), pg_temp.frase('Como sentiste?'));
+begin
+  assert public.frases_ouvidas(f, 'Perdeste tempo na sétima volta. Os médios gastaram-se. Ouve isto. Como sentiste?') = 4, 'todas';
+  assert public.frases_ouvidas(f, 'PERDESTE tempo, na sétima volta… <Pneus>Os médios') = 1, 'a segunda ficou a meio';
+  assert public.frases_ouvidas(f, 'perdeste tem') = 0 and public.frases_ouvidas(f, '…') = 0, 'nenhuma inteira';
+  assert public.frases_ouvidas(f, 'Outra coisa qualquer.') is null, 'não é o início do que se disse';
+  assert public.frases_ouvidas(f, 'Perdeste tempo na sétima volta. Os médios gastaram-se. Ouve isto. Como sentiste? E mais.') is null, 'mais do que se disse';
+  assert (select array_agg(coalesce(especialista, '-') || ':' || texto || ':' || de || '-' || ate) from public.chamada_falas(f, null))
+    = array['-:Perdeste tempo na sétima volta.:1-1', 'pneus:<Pneus>Os médios gastaram-se.</Pneus> Ouve isto.:2-3', '-:Como sentiste?:4-4'];
+  assert (select count(*) from public.chamada_falas(f, 2)) = 2 and (select count(*) from public.chamada_falas(f, 0)) = 0;
+end $$;
+
+-- ---------------------------------------------------------------------------------------
+-- 6. Uma conversa inteira: abertura, resposta, piloto que continua a falar, pedidos repetidos e
+--    atrasados, silêncios, fim, cópia para o debrief e acerto.
+savepoint conversa;
+do $$
+declare
+  b constant uuid := '00000000-0000-4000-8000-0000006400b0';
+  sb constant uuid := '00000000-0000-4000-8000-0000006401b0';
+  k constant text := 'conv_sintetica0001';
+  p jsonb := pg_temp.pede(b, sb);
+  ch uuid := (p ->> 'chamada')::uuid;
+  r jsonb;
+  velho jsonb;
+  n bigint;
+begin
+  assert pg_temp.turno(k, 0) = '{"acao": "fim", "motivo": "desconhecida"}', 'antes de ligar';
+  assert public.ligar_conversa(ch, k) = '{"ok": true}' and public.ligar_conversa(ch, k) = '{"ok": true}', 'repetir não faz nada';
+  assert pg_temp.codigo($q$select public.ligar_conversa(null, 'a b')$q$) = '22023';
+  assert public.ligar_conversa(gen_random_uuid(), 'conv_sintetica0002') = '{"ok": false, "motivo": "desconhecida"}';
+
+  -- Abertura: abre a chamada e o prazo começa a contar.
+  r := pg_temp.turno(k, 0);
+  assert r - array['turno', 'valores'] = '{"acao": "abertura", "ordem": 1, "motivo": null, "lingua": "pt-PT", "resta_s": 600, "avisar_fim": false, "falhas": 0,
+    "silencios": 1, "participantes": ["pneus", "estratega"], "notas": "Pista seca.", "abertura": "Olá. A tua melhor foi a [[volta_7]].", "historico": []}', r::text;
+  assert r -> 'valores' = pg_temp.valores();
+  assert (select (estado, aberta_em, prazo, respostas) = ('aberta', now(), now() + interval '600 seconds', 0) from public.debrief_chamadas x where x.id = ch);
+  assert pg_temp.turno(k, 0) = '{"acao": "esperar"}', 'ainda a ser feita';
+  assert pg_temp.diz(r, jsonb_build_array(pg_temp.frase('Olá.'), pg_temp.frase('Começamos pelos pneus?'))) = '{"guardado": true}';
+  assert pg_temp.turno(k, 0) -> 'fim' = 'null' and jsonb_array_length(pg_temp.turno(k, 0) -> 'frases') = 2, 'repetir a mesma resposta';
+
+  -- O piloto interrompeu a abertura e respondeu; depois continuou a falar (a mesma posição).
+  velho := pg_temp.turno(k, 2, 'Sim, acho que', 'Olá. Come');
+  assert velho ->> 'acao' = 'responder' and velho #>> '{historico,0,frases}' like '%Olá.%' and jsonb_array_length(velho #> '{historico,0,frases}') = 1, 'só o que ele ouviu: ' || velho::text;
+  r := pg_temp.turno(k, 2, 'Sim, acho que perdi aderência no fim.', 'Olá. Come');
+  assert r ->> 'acao' = 'responder' and r ->> 'ordem' = '3' and jsonb_array_length(r -> 'historico') = 1;
+  assert (pg_temp.c(ch)).respostas = 2, 'cada pedido ao modelo conta';
+  assert pg_temp.diz(velho, jsonb_build_array(pg_temp.frase('Não chegou a ser dita.'))) = '{"guardado": false, "motivo": "substituido"}';
+  assert pg_temp.diz(r, jsonb_build_array(pg_temp.frase('Isso bate certo.'), pg_temp.frase('Os médios gastaram 2,1% por volta.', 'pneus'), pg_temp.frase('Passamos a gerir.')),
+    null, '[{"tipo": "treino", "texto": "Gerir os pneus na entrada."}]') = '{"guardado": true}';
+  assert pg_temp.diz(r, jsonb_build_array(pg_temp.frase('Outra vez.'))) = '{"guardado": false, "motivo": "repetido"}';
+  assert (pg_temp.c(ch)).tokens = '{"entrada": 4000, "escrita": 8000, "leitura": 12000, "saida": 1600}', 'os tokens contam sempre: ' || (pg_temp.c(ch)).tokens::text;
+  assert jsonb_array_length(pg_temp.turno(k, 1, 'Pedido antigo') -> 'frases') = 3, 'um pedido atrasado repete a última resposta';
+
+  -- Calado: duas vezes fala-se, à terceira despede-se. Uma resposta pelo meio recomeça a conta.
+  r := pg_temp.turno(k, 4);
+  assert r ->> 'acao' = 'silencio' and r ->> 'silencios' = '1' and r -> 'historico' -> 1 -> 'decisoes' = '[{"tipo": "treino", "texto": "Gerir os pneus na entrada."}]', r::text;
+  perform pg_temp.diz(r, jsonb_build_array(pg_temp.frase('Estou aqui, quando quiseres.')));
+  r := pg_temp.turno(k, 6, 'Diz lá.');
+  assert r ->> 'silencios' = '0' and r ->> 'falhas' = '0';
+  perform pg_temp.diz(r, jsonb_build_array(pg_temp.frase('Perdi a ligação aos dados, repete.')), null, 'null', 'falha');
+  for i in 1..2 loop
+    r := pg_temp.turno(k, 6 + i);
+    assert r ->> 'acao' = 'silencio' and r ->> 'silencios' = i::text and r ->> 'falhas' = '1', r::text;
+    perform pg_temp.diz(r, jsonb_build_array(pg_temp.frase('Continuo aqui.')));
+  end loop;
+  r := pg_temp.turno(k, 9);
+  assert r ->> 'acao' = 'despedir' and r ->> 'motivo' = 'silencio' and r ->> 'silencios' = '3', r::text;
+
+  -- O que o piloto vê a meio: a fala dele aparece logo, mesmo com a resposta por fazer.
+  velho := pg_temp.turno(k, 10, 'Desculpa, estava ao telefone.');
+  perform set_config('request.jwt.claim.sub', b::text, true);
+  r := public.estado_chamada(ch);
+  assert r ->> 'estado' = 'aberta' and r ->> 'resta_s' = '600' and r -> 'decisoes' = '[{"tipo": "treino", "texto": "Gerir os pneus na entrada."}]', r::text;
+  assert r -> 'falas' -> 0 = '{"papel": "engenheiro", "especialista": null, "texto": "Olá."}', r::text;
+  assert r -> 'falas' -> 3 = '{"papel": "engenheiro", "especialista": "pneus", "texto": "Os médios gastaram 2,1% por volta."}', r::text;
+  assert r -> 'falas' -> -1 = '{"papel": "piloto", "especialista": null, "texto": "Desculpa, estava ao telefone."}', r::text;
+  assert not exists (select 1 from public.debrief_mensagens x where x.session_id = sb), 'só se copia quando acaba';
+
+  -- Uma resposta que ninguém acabou caduca em 20 s; a repetição faz-se de novo.
+  update public.chamada_turnos set pedido_em = now() - interval '21 seconds' where chamada_turnos.id = (velho ->> 'turno')::bigint;
+  r := pg_temp.turno(k, 10, 'Desculpa, estava ao telefone.');
+  assert r ->> 'acao' = 'responder' and r ->> 'turno' <> velho ->> 'turno', r::text;
+  -- O fim fecha a chamada na mesma transação, com a cópia para o debrief.
+  assert pg_temp.diz(r, jsonb_build_array(pg_temp.frase('Bom trabalho.'), pg_temp.frase('Até à próxima.')), 'despedida',
+    '[{"tipo": "alvo", "texto": "Mais constância."}, {"tipo": "nota", "texto": "Nota."}]') = '{"guardado": true}';
+  assert (pg_temp.c(ch)).estado = 'terminada' and (pg_temp.c(ch)).motivo_fim = 'despedida' and (pg_temp.c(ch)).fim = now();
+  assert pg_temp.mensagens(ch) = '[["engenheiro", null, "Olá."], ["piloto", null, "Sim, acho que perdi aderência no fim."], ["engenheiro", null, "Isso bate certo."],
+    ["engenheiro", "pneus", "Os médios gastaram 2,1% por volta."], ["engenheiro", null, "Passamos a gerir."], ["engenheiro", null, "Estou aqui, quando quiseres."],
+    ["piloto", null, "Diz lá."], ["engenheiro", null, "Perdi a ligação aos dados, repete."], ["engenheiro", null, "Continuo aqui."], ["engenheiro", null, "Continuo aqui."],
+    ["piloto", null, "Desculpa, estava ao telefone."], ["engenheiro", null, "Bom trabalho. Até à próxima."]]', pg_temp.mensagens(ch)::text;
+  assert (select bool_and(origem = 'voz' and user_id = b) from public.debrief_mensagens where session_id = sb);
+  assert (select string_agg(tipo, ',' order by debrief_decisoes.id) from public.debrief_decisoes where session_id = sb) = 'treino,alvo,nota';
+  -- Depois de acabar: a mesma resposta repete-se (com o fim e sem ids internos); outra coisa é o fim.
+  r := pg_temp.turno(k, 10, 'Desculpa, estava ao telefone.');
+  assert r ->> 'acao' = 'repetir' and r ->> 'fim' = 'despedida' and r #> '{frases,1}' = pg_temp.frase('Até à próxima.'), r::text;
+  assert pg_temp.turno(k, 12, 'Olá?') = '{"acao": "fim", "motivo": "terminada"}';
+  assert public.ligar_conversa(ch, 'conv_sintetica0003') = '{"ok": false, "motivo": "terminada"}' and public.ligar_conversa(ch, k) = '{"ok": true}';
+  assert public.retomar_chamada(b, ch) = '{"ok": false, "erro": "terminada"}';
+  assert public.terminar_chamada(b, ch, 'piloto') = '{"estado": "terminada"}' and (pg_temp.c(ch)).motivo_fim = 'despedida', 'terminar outra vez não muda nada';
+  assert pg_temp.uso(b) = '600 1.1000 | 600 1.1000', 'até ao acerto fica a reserva';
+
+  -- O aviso final: a última fala foi interrompida e o debrief corrige-se.
+  assert public.liquidar_conversa(k, 312, 0.416, 'Bom trabalho. Até à') = '{"ok": true, "repetida": false, "estado": "liquidada"}';
+  assert pg_temp.mensagens(ch) -> -1 = '["engenheiro", null, "Bom trabalho."]', pg_temp.mensagens(ch)::text;
+  -- 0,416 USD de voz + os tokens dos 9 pedidos ao modelo (0,0113 USD cada), a 1,0695 USD por euro.
+  assert (pg_temp.c(ch)).tokens ->> 'entrada' = '9000';
+  assert (select (estado, segundos, custo_eur, estimado) = ('liquidada', 312, round((0.416 + 9 * 0.0113) / 1.0695, 4), false)
+                 and valores is null and notas is null and abertura is null from public.debrief_chamadas x where x.id = ch), pg_temp.c(ch)::text;
+  assert pg_temp.uso(b) = format('312 %s | 312 %s', (pg_temp.c(ch)).custo_eur, (pg_temp.c(ch)).custo_eur), pg_temp.uso(b);
+  assert not exists (select 1 from public.chamada_turnos where chamada_id = ch), 'os turnos apagam-se no acerto';
+  -- Repetidos e fora de horas: sem efeito.
+  assert public.liquidar_conversa(k, 999, 9, null) = '{"ok": true, "repetida": true, "estado": "liquidada"}';
+  assert public.terminar_chamada(b, ch, 'piloto') = '{"estado": "liquidada"}' and (pg_temp.c(ch)).segundos = 312;
+  assert pg_temp.turno(k, 12, 'Olá?') = '{"acao": "fim", "motivo": "terminada"}';
+  assert public.guardar_turno((velho ->> 'turno')::bigint, 'resposta', jsonb_build_array(pg_temp.frase('x')), '[]',
+    '{"entrada": 1, "escrita": 0, "leitura": 0, "saida": 0}', null) = '{"guardado": false, "motivo": "desconhecido"}';
+  r := public.estado_chamada(ch);
+  assert r ->> 'estado' = 'liquidada' and r ->> 'resta_s' = '0' and jsonb_array_length(r -> 'falas') = 12 and r -> 'decisoes' = '[]', r::text;
+  perform public.conversa_apagada(k);
+  assert (select apagada_em = now() from public.chamada_conversas where conversa_id = k);
+  assert public.liquidar_conversa('conv_de_outro_sitio', 10, 0.1, null) = '{"ok": false, "motivo": "desconhecida"}';
+
+  -- O limite de 10 decisões por sessão é o mesmo do debrief escrito.
+  ch := pg_temp.abre(b, sb, 'conv_sintetica0004');
+  for i in 1..3 loop
+    perform pg_temp.diz(pg_temp.turno('conv_sintetica0004', i * 2, 'Fala ' || i), jsonb_build_array(pg_temp.frase('Fica registado.')), null,
+      (select jsonb_agg(jsonb_build_object('tipo', 'nota', 'texto', 'Decisão ' || i || '.' || j)) from generate_series(1, 3) j));
+  end loop;
+  assert public.terminar_chamada(b, ch, 'piloto') = '{"estado": "terminada"}';
+  assert (select count(*) from public.debrief_decisoes where session_id = sb) = 10;
+end $$;
+rollback to savepoint conversa;
+
+-- O que guardar_turno e turno_chamada recusam.
+savepoint validar;
+do $$
+declare
+  b constant uuid := '00000000-0000-4000-8000-0000006400b0';
+  ch uuid := pg_temp.abre(b, '00000000-0000-4000-8000-0000006401b0', 'conv_sintetica0010');
+  t text := pg_temp.turno('conv_sintetica0010', 2, 'Olá') ->> 'turno';
+  uso constant text := $q$'{"entrada": 0, "escrita": 0, "leitura": 0, "saida": 0}'$q$;
+  uma constant text := $q$jsonb_build_array(pg_temp.frase('Uma.'))$q$;
+  m text;
+begin
+  foreach m in array array[
+    $q$'conversa', $1, '[]', $U, null$q$, $q$null, $1, '[]', $U, null$q$, $q$'resposta', '[]', '[]', $U, null$q$, $q$'resposta', null, '[]', $U, null$q$, $q$'resposta', '{}', '[]', $U, null$q$,
+    $q$'resposta', (select jsonb_agg(pg_temp.frase('x')) from generate_series(1, 11)), '[]', $U, null$q$,
+    $q$'resposta', jsonb_build_array(pg_temp.frase(repeat('x', 1201))), '[]', $U, null$q$,
+    $q$'resposta', jsonb_build_array(pg_temp.frase(repeat('x', 1001)), pg_temp.frase(repeat('x', 1000))), '[]', $U, null$q$,
+    $q$'resposta', '[{"fonte": "x", "texto": "x"}]', '[]', $U, null$q$, $q$'resposta', '["x"]', '[]', $U, null$q$, $q$'resposta', '[{"fonte": "x", "texto": 5, "falado": "x"}]', '[]', $U, null$q$,
+    $q$'resposta', jsonb_build_array(pg_temp.frase('x', 'spotter')), '[]', $U, null$q$,
+    $q$'resposta', $1, '{}', $U, null$q$, $q$'resposta', $1, '[{"tipo": "ordem", "texto": "x"}]', $U, null$q$, $q$'resposta', $1, '[{"tipo": "nota", "texto": ""}]', $U, null$q$,
+    $q$'resposta', $1, '["x"]', $U, null$q$, $q$'resposta', $1, (select jsonb_agg('{"tipo": "nota", "texto": "x"}'::jsonb) from generate_series(1, 4)), $U, null$q$,
+    $q$'resposta', $1, '[]', '{"entrada": 1}', null$q$, $q$'resposta', $1, '[]', null, null$q$,
+    $q$'resposta', $1, '[]', '{"entrada": -1, "escrita": 0, "leitura": 0, "saida": 0}', null$q$, $q$'resposta', $1, '[]', '{"entrada": 1.5, "escrita": 0, "leitura": 0, "saida": 0}', null$q$,
+    $q$'resposta', $1, '[]', $U, 'piloto'$q$] loop
+    m := format('select public.guardar_turno(%s, %s)', t, replace(replace(m, '$1', uma), '$U', uso));
+    assert pg_temp.codigo(m) = '22023', pg_temp.codigo(m) || ': ' || m;
+  end loop;
+  foreach m in array array[$q$-1, '$K', 'x', null$q$, $q$null, '$K', 'x', null$q$, $q$4, 'abc', 'x', null$q$, $q$4, null, 'x', null$q$, $q$4, '$K', '', null$q$, $q$4, '$K', repeat('x', 1001), null$q$] loop
+    m := format('select public.turno_chamada(''conv_sintetica0010'', %s)', replace(m, '$K', repeat('a', 64)));
+    assert pg_temp.codigo(m) = '22023', pg_temp.codigo(m) || ': ' || m;
+  end loop;
+  foreach m in array array['-1, 0.1', '3601, 0.1', 'null, 0.1', '10, -0.1', '10, 51', $q$10, 'NaN'$q$] loop
+    assert pg_temp.codigo(format('select public.liquidar_conversa(''conv_sintetica0010'', %s, null)', m)) = '22023', m;
+  end loop;
+  assert pg_temp.codigo(format('select public.terminar_chamada(%L, %L, %L)', b, ch, 'despedida')) = '22023', 'motivo que não é daqui';
+  assert (pg_temp.c(ch)).estado = 'aberta' and (select estado = 'em_curso' from public.chamada_turnos where chamada_turnos.id = t::bigint), 'nada mudou';
+  -- Outro piloto não termina nem retoma.
+  assert public.terminar_chamada('00000000-0000-4000-8000-0000006400f0', ch, 'piloto') = '{"estado": "desconhecida"}' and (pg_temp.c(ch)).estado = 'aberta';
+  assert public.retomar_chamada('00000000-0000-4000-8000-0000006400f0', ch) = '{"ok": false, "erro": "terminada"}';
+  -- Uma conversa que já é de outra chamada.
+  assert pg_temp.codigo(format('select public.ligar_conversa(%L, %L)', pg_temp.pede('00000000-0000-4000-8000-0000006400f0', '00000000-0000-4000-8000-0000006401f0') ->> 'chamada',
+    'conv_sintetica0010')) = '22023';
+end $$;
+rollback to savepoint validar;
+
+-- ---------------------------------------------------------------------------------------
+-- 7. O servidor é que acaba: prazo, interruptor, n.º de respostas; o aviso do minuto uma só vez.
+savepoint fins;
+do $$
+declare
+  b constant uuid := '00000000-0000-4000-8000-0000006400b0';
+  sb constant uuid := '00000000-0000-4000-8000-0000006401b0';
+  ch uuid := pg_temp.abre(b, sb, 'conv_sintetica0020');
+  r jsonb;
+begin
+  r := pg_temp.turno('conv_sintetica0020', 2, 'Fala um.');
+  assert r -> 'avisar_fim' = 'false';
+  perform pg_temp.diz(r, jsonb_build_array(pg_temp.frase('Resposta.')));
+  perform pg_temp.passa(ch, interval '545 seconds');
+  r := pg_temp.turno('conv_sintetica0020', 4, 'Fala dois.');
+  assert r ->> 'acao' = 'responder' and r ->> 'resta_s' = '55' and r -> 'avisar_fim' = 'true', r::text;
+  perform pg_temp.diz(r, jsonb_build_array(pg_temp.frase('Falta um minuto.')));
+  r := pg_temp.turno('conv_sintetica0020', 5);
+  assert r ->> 'acao' = 'silencio' and r -> 'avisar_fim' = 'false', 'só se avisa uma vez';
+  perform pg_temp.diz(r, jsonb_build_array(pg_temp.frase('Estou aqui.')));
+  -- Interruptor desligado a meio: a resposta seguinte despede-se e a chamada acaba.
+  update public.chamada_config set ligada = false where chamada_config.id;
+  begin
+    r := pg_temp.turno('conv_sintetica0020', 8, 'Fala três.');
+    assert r ->> 'acao' = 'despedir' and r ->> 'motivo' = 'interruptor', r::text;
+    assert pg_temp.diz(r, jsonb_build_array(pg_temp.frase('Ficamos por aqui.')), 'interruptor') = '{"guardado": true}';
+    assert (pg_temp.c(ch)).estado = 'terminada' and (pg_temp.c(ch)).motivo_fim = 'interruptor' and (pg_temp.c(ch)).respostas = 2;
+    assert public.retomar_chamada(b, ch) ->> 'ok' = 'false' and pg_temp.pede(b, sb) ->> 'erro' = 'desligada';
+    raise exception 'desfazer' using errcode = 'UNDO0';
+  exception when sqlstate 'UNDO0' then null;
+  end;
+  assert public.retomar_chamada(b, ch) = '{"ok": false, "erro": "desligada"}';
+  update public.chamada_config set ligada = true, max_respostas = 3 where chamada_config.id;
+  r := pg_temp.turno('conv_sintetica0020', 8, 'Fala três.');
+  assert r ->> 'acao' = 'despedir' and r ->> 'motivo' = 'respostas', 'a 3.ª de 3 é a despedida: ' || r::text;
+  update public.chamada_config set max_respostas = 30 where chamada_config.id;
+  perform pg_temp.passa(ch, interval '55 seconds');
+  r := pg_temp.turno('conv_sintetica0020', 10, 'Fala quatro.');
+  assert r ->> 'acao' = 'despedir' and r ->> 'motivo' = 'prazo' and r ->> 'resta_s' = '0', r::text;
+  perform pg_temp.diz(r, jsonb_build_array(pg_temp.frase('O nosso tempo acabou.')), 'prazo');
+  assert (pg_temp.c(ch)).motivo_fim = 'prazo';
+end $$;
+rollback to savepoint fins;
+
+-- ---------------------------------------------------------------------------------------
+-- 8. Retomar: a mesma chamada, com o tempo que resta.
+savepoint retomar;
+do $$
+declare
+  b constant uuid := '00000000-0000-4000-8000-0000006400b0';
+  sb constant uuid := '00000000-0000-4000-8000-0000006401b0';
+  ch uuid := pg_temp.abre(b, sb, 'conv_sintetica0030');
+  r jsonb;
+begin
+  perform pg_temp.passa(ch, interval '4 minutes');
+  -- A primeira conversa acaba e é acertada: a chamada, parada há mais de 2 minutos, fechava-se.
+  begin
+    assert public.liquidar_conversa('conv_sintetica0030', 30, 0.04, null) ->> 'estado' = 'liquidada' and (pg_temp.c(ch)).motivo_fim = 'caiu';
+    raise exception 'desfazer' using errcode = 'UNDO0';
+  exception when sqlstate 'UNDO0' then null;
+  end;
+  r := public.retomar_chamada(b, ch);
+  assert r ->> 'max_s' = '360' and r ->> 'chamada' = ch::text and r ->> 'agente' = 'agent_sintetico01' and r -> 'participantes' = '["pneus", "estratega"]', r::text;
+  assert public.ligar_conversa(ch, 'conv_sintetica0031') = '{"ok": true}';
+  assert (select estado from public.chamada_conversas where conversa_id = 'conv_sintetica0030') = 'substituida';
+  assert pg_temp.turno('conv_sintetica0030', 2, 'Estás aí?') = '{"acao": "fim", "motivo": "substituida"}';
+  -- Agora o acerto da primeira chega com a segunda viva: a chamada continua aberta.
+  assert public.liquidar_conversa('conv_sintetica0030', 30, 0.04, null) = '{"ok": true, "repetida": false, "estado": "aberta"}';
+  r := pg_temp.turno('conv_sintetica0031', 0);
+  assert r ->> 'acao' = 'retomar' and r ->> 'resta_s' = '360' and r ->> 'ordem' = '2' and jsonb_array_length(r -> 'historico') = 1, r::text;
+  perform pg_temp.diz(r, jsonb_build_array(pg_temp.frase('Voltámos.')));
+  assert pg_temp.uso(b) = '600 1.1000 | 600 1.1000', 'retomar não reserva outra vez';
+  perform pg_temp.passa(ch, interval '346 seconds');
+  assert public.retomar_chamada(b, ch) = '{"ok": false, "erro": "terminada"}', 'faltam 14 s';
+  assert public.terminar_chamada(b, ch, 'piloto') = '{"estado": "terminada"}';
+  assert public.liquidar_conversa('conv_sintetica0031', 340, 0.45, null) ->> 'estado' = 'liquidada';
+  assert (pg_temp.c(ch)).segundos = 370, 'a soma das duas conversas';
+  assert pg_temp.mensagens(ch) = '[["engenheiro", null, "Olá. Começamos pelos pneus?"], ["engenheiro", null, "Voltámos."]]';
+
+  -- Antes de abrir: aceita e dá mais 2 minutos para ligar. No máximo 5 conversas por chamada.
+  ch := (pg_temp.pede(b, sb) ->> 'chamada')::uuid;
+  perform pg_temp.passa(ch, interval '100 seconds');
+  assert public.retomar_chamada(b, ch) ->> 'max_s' = '600' and (pg_temp.c(ch)).prazo = now() + interval '2 minutes';
+  for i in 1..5 loop
+    assert public.retomar_chamada(b, ch) ->> 'ok' = 'true' and public.ligar_conversa(ch, 'conv_sintetica004' || i) = '{"ok": true}';
+  end loop;
+  assert public.retomar_chamada(b, ch) = '{"ok": false, "erro": "tentativas"}';
+  assert (select string_agg(estado, ',' order by conversa_id) from public.chamada_conversas where chamada_id = ch) = 'substituida,substituida,substituida,substituida,a_tocar';
+
+  -- Caiu antes de se dizer alguma coisa: na conversa nova ainda é a abertura.
+  ch := (pg_temp.pede('00000000-0000-4000-8000-0000006400f0', '00000000-0000-4000-8000-0000006401f0') ->> 'chamada')::uuid;
+  perform public.ligar_conversa(ch, 'conv_sintetica0046');
+  assert pg_temp.turno('conv_sintetica0046', 0) ->> 'acao' = 'abertura';
+  perform pg_temp.passa(ch, interval '21 seconds');
+  perform public.ligar_conversa(ch, 'conv_sintetica0047');
+  r := pg_temp.turno('conv_sintetica0047', 0);
+  assert r ->> 'acao' = 'abertura' and r ->> 'resta_s' = '579', r::text;
+end $$;
+rollback to savepoint retomar;
+
+-- ---------------------------------------------------------------------------------------
+-- 9. Terminar e liquidar em qualquer ordem, e repetidos, dão sempre o mesmo.
+savepoint ordem;
+do $$
+declare
+  b constant uuid := '00000000-0000-4000-8000-0000006400b0';
+  sb constant uuid := '00000000-0000-4000-8000-0000006401b0';
+  ordem text[];
+  passo text;
+  ordens constant text[] := array['terminar,liquidar', 'liquidar,terminar', 'terminar,terminar,liquidar,liquidar', 'liquidar,liquidar,terminar,terminar',
+    'fim,liquidar,terminar', 'fim,terminar,liquidar', 'liquidar,fim,ronda', 'liquidar,fim,terminar', 'terminar,liquidar,ronda,terminar,liquidar', 'liquidar,ronda,terminar,ronda'];
+  o text;
+  ch uuid;
+  t jsonb;
+  resultado text;
+  primeiro text;
+begin
+  foreach o in array ordens loop
+    begin
+      ch := pg_temp.abre(b, sb, 'conv_sintetica0050');
+      t := pg_temp.turno('conv_sintetica0050', 2, 'Vamos a isso.');
+      if position('fim' in o) = 0 then
+        perform pg_temp.diz(t, jsonb_build_array(pg_temp.frase('Combinado.'), pg_temp.frase('Isto já não ouviste.')));
+      end if;
+      foreach passo in array string_to_array(o, ',') loop
+        case passo
+          when 'terminar' then perform public.terminar_chamada(b, ch, 'piloto');
+          when 'liquidar' then perform public.liquidar_conversa('conv_sintetica0050', 200, 0.27, case when position('fim' in o) = 0 or t is null then 'Combinado. Isto' end);
+          when 'ronda' then perform public.chamadas_por_acertar();
+          when 'fim' then
+            perform pg_temp.diz(t, jsonb_build_array(pg_temp.frase('Combinado.')), 'despedida');
+        end case;
+      end loop;
+      resultado := (select jsonb_build_array(estado, segundos, custo_eur, estimado) from public.debrief_chamadas x where x.id = ch)::text
+        || pg_temp.mensagens(ch)::text || pg_temp.uso(b) || (select count(*) from public.chamada_turnos);
+      raise exception 'desfazer' using errcode = 'UNDO0';
+    exception when sqlstate 'UNDO0' then null;
+    end;
+    primeiro := coalesce(primeiro, resultado);
+    assert resultado = primeiro, o || ': ' || resultado || ' em vez de ' || primeiro;
+  end loop;
+  assert primeiro like '["liquidada", 200, %false][["engenheiro", null, "Olá. Começamos pelos pneus?"], ["piloto", null, "Vamos a isso."], ["engenheiro", null, "Combinado."]]200 % | 200 %0', primeiro;
+end $$;
+rollback to savepoint ordem;
+
+-- Sem custo da ElevenLabs: calcula-se e fica marcado. A última fala que ninguém ouviu sai do debrief.
+savepoint sem_custo;
+do $$
+declare
+  b constant uuid := '00000000-0000-4000-8000-0000006400b0';
+  ch uuid := pg_temp.abre(b, '00000000-0000-4000-8000-0000006401b0', 'conv_sintetica0060');
+  t jsonb := pg_temp.turno('conv_sintetica0060', 2, 'E os pneus?');
+begin
+  perform public.guardar_turno((t ->> 'turno')::bigint, 'resposta', jsonb_build_array(pg_temp.frase('Já te digo.'), pg_temp.frase('Gastaram-se.', 'pneus')), '[]',
+    '{"entrada": 0, "escrita": 0, "leitura": 0, "saida": 0}', null);
+  update public.debrief_chamadas set tokens = '{"entrada": 0, "escrita": 0, "leitura": 0, "saida": 0}' where debrief_chamadas.id = ch;
+  perform public.terminar_chamada(b, ch, 'piloto');
+  assert jsonb_array_length(pg_temp.mensagens(ch)) = 4;
+  assert public.liquidar_conversa('conv_sintetica0060', 120, null, 'Já te') ->> 'estado' = 'liquidada';
+  assert pg_temp.mensagens(ch) = '[["engenheiro", null, "Olá. Começamos pelos pneus?"], ["piloto", null, "E os pneus?"]]', pg_temp.mensagens(ch)::text;
+  assert (pg_temp.c(ch)).estimado and (pg_temp.c(ch)).custo_eur = 0.22 and pg_temp.uso(b) = '120 0.2200 | 120 0.2200', pg_temp.uso(b);
+end $$;
+rollback to savepoint sem_custo;
+
+-- ---------------------------------------------------------------------------------------
+-- 10. A ronda e o aviso final que nunca chega.
+savepoint ronda;
+do $$
+declare
+  b constant uuid := '00000000-0000-4000-8000-0000006400b0';
+  c constant uuid := '00000000-0000-4000-8000-0000006400c0';
+  f constant uuid := '00000000-0000-4000-8000-0000006400f0';
+  aberta uuid := pg_temp.abre(b, '00000000-0000-4000-8000-0000006401b0', 'conv_sintetica0070');
+  nunca uuid := (pg_temp.pede(c, '00000000-0000-4000-8000-0000006401c0') ->> 'chamada')::uuid;
+  caida uuid := pg_temp.abre(f, '00000000-0000-4000-8000-0000006401f0', 'conv_sintetica0072');
+  ch uuid;
+  antes text;
+  t jsonb;
+  r jsonb;
+begin
+  perform public.ligar_conversa(nunca, 'conv_sintetica0071');
+  assert public.chamadas_por_acertar() = '[]' and not public.rever_chamadas(), 'nada a fazer com tudo vivo';
+  -- 3 minutos entre a primeira e a última fala; depois ninguém diz mais nada.
+  perform pg_temp.passa(aberta, interval '3 minutes');
+  t := pg_temp.turno('conv_sintetica0070', 2, 'Até já.');
+  perform pg_temp.diz(t, jsonb_build_array(pg_temp.frase('Até já.')));
+  assert public.liquidar_conversa('conv_sintetica0072', 60, 0.08, null) ->> 'estado' = 'aberta', 'falou há pouco: pode retomar';
+  perform pg_temp.passa(caida, interval '121 seconds');
+  perform pg_temp.passa(nunca, interval '3 minutes');
+  assert public.rever_chamadas(), 'há que rever';
+  assert (select array_agg(url) from pedidos_http) = array['https://x.supabase.co/functions/v1/chamada/ronda'];
+  r := public.chamadas_por_acertar();
+  assert (pg_temp.c(aberta)).estado = 'aberta', 'ainda tem tempo';
+  assert (pg_temp.c(caida)).estado = 'liquidada' and (pg_temp.c(caida)).motivo_fim = 'caiu' and (pg_temp.c(caida)).segundos = 60, 'sem conversa viva e parada há 2 minutos';
+  assert (pg_temp.c(nunca)).estado = 'terminada' and (pg_temp.c(nunca)).motivo_fim = 'sem_resposta', 'nunca abriu';
+  assert r = '[{"conversa": "conv_sintetica0071", "acao": "ler", "idade_s": 180, "com_falas": false}, {"conversa": "conv_sintetica0072", "acao": "apagar", "idade_s": 121, "com_falas": true}]', r::text;
+  assert public.chamadas_por_acertar() = '[]', 'repetir logo a seguir não devolve nada';
+  -- A ElevenLabs confirma que nunca houve conversa: volta a reserva toda.
+  assert public.liquidar_conversa('conv_sintetica0071', 0, 0, null) ->> 'estado' = 'sem_efeito';
+  assert (select (segundos, eur, tentativas) = (0, 0, 1) from public.uso_chamada where user_id = c) and (pg_temp.c(nunca)).valores is null;
+  perform public.conversa_apagada('conv_sintetica0072');
+  perform pg_temp.passa(caida, interval '3 minutes');
+  perform pg_temp.passa(nunca, interval '3 days');
+  assert public.chamadas_por_acertar() = '[]', 'apagada, e com mais de 3 dias, não se pede outra vez';
+
+  -- Prazo passado há mais de 60 s: fecha. Continua a perguntar-se, no máximo 1 vez em 2 minutos.
+  perform pg_temp.passa(aberta, interval '8 minutes 1 second');
+  r := public.chamadas_por_acertar();
+  assert (pg_temp.c(aberta)).estado = 'terminada' and (pg_temp.c(aberta)).motivo_fim = 'prazo' and r #>> '{0,acao}' = 'ler' and r #> '{0,com_falas}' = 'true', r::text;
+  perform pg_temp.passa(aberta, interval '3 minutes');
+  assert jsonb_array_length(public.chamadas_por_acertar()) = 1;
+  assert (select segundos = 600 from public.uso_chamada where user_id = b), 'por enquanto, a reserva';
+
+  -- Ao fim de 24 h sem resposta: ao piloto contam os 3 minutos falados, nunca os 10 reservados; no
+  -- total de todos fica a reserva.
+  perform pg_temp.passa(aberta, interval '24 hours');
+  r := public.chamadas_por_acertar();
+  assert (select (estado, segundos, estimado) = ('liquidada', 180, true) from public.debrief_chamadas where id = aberta), pg_temp.c(aberta)::text;
+  assert (select segundos = 180 and eur = (pg_temp.c(aberta)).custo_eur and eur between 0.33 and 0.37 from public.uso_chamada where user_id = b), pg_temp.uso(b);
+  assert (select segundos = 660 from public.uso_chamada_total), 'total: a reserva desta (600) e os 60 s da outra: ' || pg_temp.uso(b);
+  assert r #>> '{0,acao}' = 'apagar', 'pede-se à mesma que a apaguem: ' || r::text;
+  assert public.liquidar_conversa('conv_sintetica0070', 550, 0.7, null) ->> 'repetida' = 'true' and (pg_temp.c(aberta)).segundos = 180, 'o aviso atrasado já não muda nada';
+
+  -- Falou mais do que o reservado e gastou muitos tokens: ao piloto, nunca mais do que a reserva.
+  update public.debrief_chamadas set criada_em = criada_em - interval '2 days' where user_id = f;
+  ch := pg_temp.abre(f, '00000000-0000-4000-8000-0000006401f0', 'conv_sintetica0074');
+  update public.debrief_chamadas set tokens = '{"entrada": 9000000, "escrita": 0, "leitura": 0, "saida": 0}' where id = ch;
+  perform pg_temp.passa(ch, interval '25 hours');
+  update public.chamada_conversas set ultima_em = primeira_em + interval '11 minutes' where conversa_id = 'conv_sintetica0074';
+  antes := pg_temp.uso(f);
+  perform public.chamadas_por_acertar();
+  assert (select (estado, segundos, custo_eur, estimado) = ('liquidada', 600, 1.1, true) from public.debrief_chamadas where id = ch), pg_temp.c(ch)::text;
+  assert pg_temp.uso(f) = antes, 'fica a reserva inteira, nem mais nem menos: ' || antes || ' e depois ' || pg_temp.uso(f);
+
+  -- Nunca abriu e a ElevenLabs nunca respondeu: ao piloto, zero; no total, a reserva.
+  update public.debrief_chamadas set criada_em = criada_em - interval '2 days' where user_id = c;
+  nunca := (pg_temp.pede(c, '00000000-0000-4000-8000-0000006401c0') ->> 'chamada')::uuid;
+  perform public.ligar_conversa(nunca, 'conv_sintetica0073');
+  perform pg_temp.passa(nunca, interval '25 hours');
+  perform public.chamadas_por_acertar();
+  assert (pg_temp.c(nunca)).estado = 'liquidada' and (select segundos = 0 and eur = 0 from public.uso_chamada where user_id = c) and (select segundos = 1860 from public.uso_chamada_total), pg_temp.uso(c);
+end $$;
+rollback to savepoint ronda;
+
+-- No máximo 10 de cada vez, e as que já se viram não tapam as outras.
+savepoint fila;
+do $$
+declare ch uuid := (pg_temp.pede('00000000-0000-4000-8000-0000006400b0', '00000000-0000-4000-8000-0000006401b0') ->> 'chamada')::uuid;
+begin
+  insert into public.chamada_conversas (conversa_id, chamada_id, estado, segundos, custo_usd, criada_em)
+  select 'conv_fila_' || lpad(i::text, 2, '0'), ch, 'liquidada', 0, 0, now() - make_interval(mins => 120 - i) from generate_series(1, 12) i;
+  assert (select string_agg(right(x ->> 'conversa', 2), ',') from jsonb_array_elements(public.chamadas_por_acertar()) x) = '01,02,03,04,05,06,07,08,09,10';
+  perform pg_temp.passa(ch, interval '3 minutes');
+  update public.debrief_chamadas set prazo = now() + interval '1 minute' where debrief_chamadas.id = ch;
+  assert (select string_agg(right(x ->> 'conversa', 2), ',') from jsonb_array_elements(public.chamadas_por_acertar()) x) = '11,12,01,02,03,04,05,06,07,08';
+end $$;
+rollback to savepoint fila;
+
+-- Ao passar 70% do teto, um aviso no sino do Super Admin, uma vez por mês.
+savepoint aviso;
+do $$
+declare
+  a constant uuid := '00000000-0000-4000-8000-0000006400a0';
+  b constant uuid := '00000000-0000-4000-8000-0000006400b0';
+  f constant uuid := '00000000-0000-4000-8000-0000006400f0';
+begin
+  update public.chamada_config set teto_minutos_mes = 10 where chamada_config.id;
+  perform public.terminar_chamada(b, pg_temp.abre(b, '00000000-0000-4000-8000-0000006401b0', 'conv_sintetica0080'), 'piloto');
+  perform public.liquidar_conversa('conv_sintetica0080', 419, 0.5, null);
+  assert not exists (select 1 from public.avisos where tipo = 'chamada_teto'), '419 de 600 s ainda não são 70%';
+  perform public.terminar_chamada(f, pg_temp.abre(f, '00000000-0000-4000-8000-0000006401f0', 'conv_sintetica0081'), 'piloto');
+  perform public.liquidar_conversa('conv_sintetica0081', 1, 0, null);
+  perform public.terminar_chamada(f, pg_temp.abre(f, '00000000-0000-4000-8000-0000006401f0', 'conv_sintetica0082'), 'piloto');
+  perform public.liquidar_conversa('conv_sintetica0082', 100, 0.1, null);
+  assert (select array_agg(user_id || modulo || dados::text) from public.avisos where tipo = 'chamada_teto') = array[a || 'admin{"pct": 70}'];
+end $$;
+select pg_temp.como('00000000-0000-4000-8000-0000006400a0', 'aal2');
+do $$
+declare r jsonb := public.admin_chamada() -> 'mes';
+begin
+  assert r - 'eur' = '{"segundos": 520, "chamadas": 3, "pct": 87}' and (r ->> 'eur')::numeric between 0.55 and 0.65, r::text;
+  assert (select segundos from public.uso_chamada_total) = 520, 'o Super Admin lê o total';
+end $$;
+reset role;
+rollback to savepoint aviso;
+
+-- ---------------------------------------------------------------------------------------
+-- 11. Quem lê o quê. O piloto só as suas, só as colunas dele; não escreve nem apaga.
+savepoint leitura;
+do $$ begin
+  perform public.terminar_chamada('00000000-0000-4000-8000-0000006400b0',
+    pg_temp.abre('00000000-0000-4000-8000-0000006400b0', '00000000-0000-4000-8000-0000006401b0', 'conv_sintetica0090'), 'piloto');
+end $$;
+select pg_temp.como('00000000-0000-4000-8000-0000006400b0');
+do $$ begin
+  assert (select count(*) from public.debrief_chamadas) = 1 and (select estado from public.debrief_chamadas) = 'terminada', 'a sua';
+  assert (select count(*) from public.debrief_mensagens where origem = 'voz') = 1;
+  assert pg_temp.codigo('select valores from public.debrief_chamadas') = '42501' and pg_temp.codigo('select custo_eur from public.debrief_chamadas') = '42501', 'dados internos';
+  assert pg_temp.codigo('delete from public.debrief_chamadas') = '42501' and pg_temp.codigo($q$update public.debrief_chamadas set segundos = 0$q$) = '42501';
+  assert pg_temp.codigo('select * from public.uso_chamada') = '42501' and pg_temp.codigo('select * from public.chamada_turnos') = '42501' and pg_temp.codigo('select * from public.chamada_conversas') = '42501';
+  assert pg_temp.codigo('select public.chamadas_por_acertar()') = '42501' and pg_temp.codigo('select public.config_chamada_servidor()') = '42501';
+end $$;
+reset role;
+select set_config('teste.chamada', (select id::text from public.debrief_chamadas where user_id = '00000000-0000-4000-8000-0000006400b0'), true);
+-- Outro piloto e o Super Admin não veem nada dele.
+select pg_temp.como('00000000-0000-4000-8000-0000006400f0');
+do $$ begin
+  assert (select count(*) from public.debrief_chamadas) = 0 and (select count(*) from public.debrief_mensagens) = 0, 'outro piloto lê';
+  assert public.estado_chamada(current_setting('teste.chamada')::uuid) is null, 'outro piloto lê a conversa';
+end $$;
+reset role;
+select pg_temp.como('00000000-0000-4000-8000-0000006400a0', 'aal2');
+do $$ begin
+  assert (select count(*) from public.debrief_chamadas) = 0 and public.estado_chamada(current_setting('teste.chamada')::uuid) is null, 'nem o Super Admin';
+end $$;
+reset role;
+select pg_temp.como(null);
+do $$ begin
+  assert pg_temp.codigo('select id from public.debrief_chamadas') = '42501' and pg_temp.codigo('select * from public.chamada_config') = '42501', 'anónimo';
+end $$;
+reset role;
+rollback to savepoint leitura;
+
+-- ---------------------------------------------------------------------------------------
+-- 12. Apagar a sessão ou a conta não devolve minutos.
+savepoint apagar;
+do $$
+declare
+  b constant uuid := '00000000-0000-4000-8000-0000006400b0';
+  sb constant uuid := '00000000-0000-4000-8000-0000006401b0';
+  ch uuid := pg_temp.abre(b, sb, 'conv_sintetica0100');
+  outra uuid;
+begin
+  perform public.terminar_chamada(b, ch, 'piloto');
+  perform public.liquidar_conversa('conv_sintetica0100', 500, 0.6, null);
+  outra := pg_temp.abre(b, sb, 'conv_sintetica0101');
+  -- Com uma a meio: a sessão desaparece, a chamada fica sem sessão e acaba na mesma.
+  delete from public.sessions where sessions.id = sb;
+  assert (select count(*) from public.debrief_chamadas where user_id = b and session_id is null) = 2 and not exists (select 1 from public.debrief_mensagens where user_id = b);
+  assert (select segundos = 1100 and tentativas = 2 from public.uso_chamada where user_id = b), 'apagar a sessão devolveu minutos: ' || pg_temp.uso(b);
+  perform pg_temp.diz(pg_temp.turno('conv_sintetica0101', 2, 'Ainda aí estás?'), jsonb_build_array(pg_temp.frase('Estou.')), 'despedida');
+  assert public.liquidar_conversa('conv_sintetica0101', 100, 0.1, 'Est') ->> 'estado' = 'liquidada';
+  assert (select segundos = 600 from public.uso_chamada where user_id = b) and (select segundos = 600 from public.uso_chamada_total);
+  assert not exists (select 1 from public.debrief_mensagens where user_id = b), 'nada se escreve numa sessão apagada';
+
+  -- A conta, com uma conversa aberta: sai tudo o que é dele; o total de todos fica.
+  insert into public.sessions (id, user_id, jogo, ano_regras, pista, carro, tipo_sessao) values (sb, b, 'f1-25', 2026, 'pista:5', 'f1', 'treino');
+  update public.debrief_chamadas set criada_em = criada_em - interval '1 day' where user_id = b;
+  ch := pg_temp.abre(b, sb, 'conv_sintetica0102');
+  delete from auth.users where users.id = b;
+  assert not exists (select 1 from public.debrief_chamadas where user_id = b) and not exists (select 1 from public.uso_chamada where user_id = b)
+     and not exists (select 1 from public.chamada_conversas where conversa_id like 'conv\_sintetica01%') and not exists (select 1 from public.chamada_turnos), 'ficou alguma coisa dele';
+  assert (select segundos = 1200 from public.uso_chamada_total), 'apagar a conta devolveu minutos';
+  assert pg_temp.turno('conv_sintetica0102', 2, 'Olá?') = '{"acao": "fim", "motivo": "desconhecida"}'
+     and public.liquidar_conversa('conv_sintetica0102', 10, 0.1, null) = '{"ok": false, "motivo": "desconhecida"}';
+end $$;
+rollback to savepoint apagar;
+
+-- ---------------------------------------------------------------------------------------
+-- 13. O debrief escrito: as falas por voz não gastam as 20 mensagens da sessão.
+savepoint escrito;
+insert into public.debrief_mensagens (session_id, user_id, papel, texto, origem)
+select '00000000-0000-4000-8000-0000006401b0', '00000000-0000-4000-8000-0000006400b0', 'piloto', 'Fala ' || i, 'voz' from generate_series(1, 25) i;
+insert into public.debrief_mensagens (session_id, user_id, papel, texto)
+select '00000000-0000-4000-8000-0000006401b0', '00000000-0000-4000-8000-0000006400b0', 'piloto', 'Escrita ' || i from generate_series(1, 19) i;
+select pg_temp.como('00000000-0000-4000-8000-0000006400b0');
+do $$ begin
+  assert public.pedir_debrief('00000000-0000-4000-8000-0000006401b0') = 'ok', 'as falas por voz contaram';
+  assert pg_temp.codigo($q$select public.guardar_debrief('00000000-0000-4000-8000-0000006401b0', 'A vigésima.', 'Certo.', null)$q$) = 'ok';
+  assert public.pedir_debrief('00000000-0000-4000-8000-0000006401b0') = 'cheio', 'as 20 escritas continuam a ser o limite';
+  assert (select count(*) from public.debrief_mensagens where origem = 'texto' and especialista is null and chamada_id is null) = 21, 'o que se escreve nasce como texto';
+end $$;
+reset role;
+rollback to savepoint escrito;
+
+-- ---------------------------------------------------------------------------------------
+-- 14. Exportação, custos por piloto e métricas.
+savepoint contas;
+do $$ begin
+  perform public.terminar_chamada('00000000-0000-4000-8000-0000006400b0',
+    pg_temp.abre('00000000-0000-4000-8000-0000006400b0', '00000000-0000-4000-8000-0000006401b0', 'conv_sintetica0110'), 'piloto');
+  perform public.liquidar_conversa('conv_sintetica0110', 240, 0.32, null);
+  -- De outro piloto, ainda por acertar: conta no mês (reserva), não nos custos por piloto.
+  perform pg_temp.pede('00000000-0000-4000-8000-0000006400f0', '00000000-0000-4000-8000-0000006401f0');
+end $$;
+-- A exportação pede uma entrada recente (a sessão existe no Auth) e estas colunas do auth.users.
+insert into auth.sessions (id, user_id) values ('00000000-0000-4000-8000-0000006400b0', '00000000-0000-4000-8000-0000006400b0') on conflict do nothing;
+alter table auth.users add column if not exists created_at timestamptz default now();
+alter table auth.users add column if not exists last_sign_in_at timestamptz;
+select pg_temp.como('00000000-0000-4000-8000-0000006400b0');
+do $$
+declare
+  r jsonb := public.exportar_meus_dados();
+  k jsonb := public.exportar_meus_dados('conversas', 0);
+begin
+  assert jsonb_array_length(r -> 'debrief_chamadas') = 1 and r #>> '{debrief_chamadas,0,segundos}' = '240' and r #>> '{debrief_chamadas,0,aviso_versao}' = '2026-12-24', r -> 'debrief_chamadas';
+  assert not (r -> 'debrief_chamadas' -> 0) ?| array['user_id', 'valores', 'notas', 'abertura'];
+  assert r #>> '{uso_chamada,0,segundos}' = '240' and not (r #> '{uso_chamada,0}') ? 'user_id';
+  assert k #>> '{debrief_mensagens,0,origem}' = 'voz' and k #>> '{debrief_mensagens,0,texto}' = 'Olá. Começamos pelos pneus?', k::text;
+  -- Nada do que já se exportava se perde (o que a 058000 e as de antes acrescentaram).
+  assert r ?& array['uso_voz', 'lugares_compras', 'pagamentos_referencia', 'recompensas', 'avisos', 'debrief_decisoes'] and k ?& array['sessao_concorrentes', 'radio_messages']
+     and public.exportar_meus_dados('voltas', 0) ?& array['lap_extras', 'lap_consumo', 'laps'] and public.exportar_meus_dados('ficheiros', 0) ? 'telemetria';
+end $$;
+reset role;
+select pg_temp.como('00000000-0000-4000-8000-0000006400a0', 'aal2');
+do $$
+declare
+  r record;
+  m jsonb := public.admin_metricas() -> 'chamadas_mes';
+begin
+  select * into strict r from public.custos_por_piloto(current_date - 1, current_date + 1) where user_id = '00000000-0000-4000-8000-0000006400b0';
+  assert r.segundos_chamada = 240 and r.eur_chamada = round((0.32 + 0.0113) / 1.0695, 4), r::text;
+  assert (select segundos_chamada = 0 and eur_chamada = 0 from public.custos_por_piloto(current_date - 1, current_date + 1) where user_id = '00000000-0000-4000-8000-0000006400f0');
+  assert m - 'eur' = '{"segundos": 840, "chamadas": 2, "teto_segundos": 60000, "teto_eur": 1000.00}' and (m ->> 'eur')::numeric = r.eur_chamada + 1.1, m::text;
+end $$;
+reset role;
+rollback;
+
+-- ---------------------------------------------------------------------------------------
+-- 15. Ao mesmo tempo, com ligações a sério. Precisa de dados gravados: no fim apaga-se tudo.
+create schema teste_dblink;
+create extension dblink schema teste_dblink;
+begin;
+insert into auth.users (id) select ('00000000-0000-4000-8000-00000064a0' || lpad(i::text, 2, '0'))::uuid from generate_series(1, 8) i;
+insert into public.profiles (id, nome, apelido, data_nascimento, nome_publico)
+select id, 'Par', 'Alelo', '1990-01-01', 'paralelo_' || right(id::text, 2) from auth.users where id::text like '%-00000064a0__';
+insert into public.addresses (user_id, rua, numero, codigo_postal, localidade, regiao, pais)
+select id, 'Rua', '1', '8500-000', 'Portimão', 'Faro', 'PT' from public.profiles where nome_publico like 'paralelo\_%';
+insert into public.subscriptions (user_id, fornecedor, estado, plano) select id, 'stripe', 'ativa', 'pro' from public.profiles where nome_publico like 'paralelo\_%';
+insert into public.sessions (id, user_id, jogo, ano_regras, pista, carro, tipo_sessao)
+select replace(id::text, '64a0', '64b0')::uuid, id, 'f1-25', 2026, 'pista:5', 'f1', 'treino' from public.profiles where nome_publico like 'paralelo\_%';
+update public.chamada_config set ligada = true, so_admin = false, treino_excluido_em = '2026-01-01', max_segundos = 60, teto_minutos_mes = 1,
+  agentes = '{"pt-PT": "agent_sintetico01"}',
+  vozes = '{"pt-PT": {"engenheiro": "vozSintetica00", "voz1": "vozSintetica01", "voz2": "vozSintetica02", "voz3": "vozSintetica03"}}' where id;
+commit;
+
+create function pg_temp.pedido(i int) returns text language sql as $$
+  select format('select public.pedir_chamada(%L, %L, ''pt-PT'', ''[{"ref": "a", "texto": "x"}]'', '''', ''[]'', ''Olá.'', ''1'')::text',
+    '00000000-0000-4000-8000-00000064a0' || lpad(i::text, 2, '0'), '00000000-0000-4000-8000-00000064b0' || lpad(i::text, 2, '0')) $$;
+create function pg_temp.agora(ligacao text, q text) returns jsonb language sql as $$
+  select r::jsonb from teste_dblink.dblink(ligacao, q) x (r text) $$;
+create function pg_temp.resposta(ligacao text) returns jsonb language plpgsql as $$
+declare r jsonb;
+begin
+  select x.r::jsonb into r from teste_dblink.dblink_get_result(ligacao) x (r text);
+  perform * from teste_dblink.dblink_get_result(ligacao) x (r text);  -- o fim do pedido
+  return r;
+end $$;
+-- Aqui a sessão principal só lê: um trinco dela ficava preso até ao fim do bloco e parava as outras.
+-- Manda `q` pela ligação `b` e só volta quando ela estiver parada num trinco da ligação `a`.
+create function pg_temp.espera_por(b text, q text) returns void language plpgsql as $$
+declare pid_b int := (pg_temp.agora(b, 'select pg_backend_pid()::text'))::int;
+begin
+  perform teste_dblink.dblink_send_query(b, q);
+  for i in 1..500 loop
+    if exists (select 1 from pg_locks where pid = pid_b and not granted) then return; end if;
+    perform pg_sleep(0.01);
+  end loop;
+  raise exception 'a segunda ligação não esperou pela primeira';
+end $$;
+
+do $$
+declare
+  r jsonb;
+  p jsonb;
+begin
+  for i in 1..8 loop
+    perform teste_dblink.dblink_connect('l' || i, format('host=%s port=%s dbname=%s user=postgres',
+      current_setting('unix_socket_directories'), current_setting('port'), current_database()));
+    perform teste_dblink.dblink_exec('l' || i, 'set role service_role; set lock_timeout = ''20s''');
+  end loop;
+
+  -- a) Dois pilotos e lugar só para um: o segundo espera pelo primeiro e recebe a recusa.
+  perform teste_dblink.dblink_exec('l1', 'begin');
+  p := pg_temp.agora('l1', pg_temp.pedido(1));
+  assert p ->> 'max_s' = '60', p::text;
+  perform pg_temp.espera_por('l2', pg_temp.pedido(2));
+  perform teste_dblink.dblink_exec('l1', 'commit');
+  r := pg_temp.resposta('l2');
+  assert r = '{"ok": false, "erro": "teto"}', 'o teto passou: ' || r::text;
+  assert (select segundos from public.uso_chamada_total) = 60;
+
+  -- b) O mesmo piloto em dois separadores: uma só chamada, e o segundo fica a saber qual é.
+  assert pg_temp.agora('l3', format('select public.terminar_chamada(%L, %L, ''falhou'')::text', '00000000-0000-4000-8000-00000064a001', p ->> 'chamada')) = '{"estado": "sem_efeito"}';
+  perform teste_dblink.dblink_exec('l1', 'begin');
+  p := pg_temp.agora('l1', pg_temp.pedido(1));
+  perform pg_temp.espera_por('l2', pg_temp.pedido(1));
+  perform teste_dblink.dblink_exec('l1', 'commit');
+  r := pg_temp.resposta('l2');
+  assert r = jsonb_build_object('ok', false, 'erro', 'em_curso', 'chamada', p ->> 'chamada'), r::text;
+
+  -- c) O mesmo pedido de resposta duas vezes ao mesmo tempo: só um fala.
+  assert pg_temp.agora('l3', format('select public.ligar_conversa(%L, ''conv_paralela0001'')::text', p ->> 'chamada')) ->> 'ok' = 'true';
+end $$;
+do $$
+declare
+  c uuid := (select id from public.debrief_chamadas where estado = 'a_tocar');
+  t constant text := format('select public.turno_chamada(''conv_paralela0001'', 0, %L, null, null)::text', repeat('a', 64));
+  r jsonb;
+begin
+  perform teste_dblink.dblink_exec('l1', 'begin');
+  assert pg_temp.agora('l1', t) ->> 'acao' = 'abertura';
+  perform pg_temp.espera_por('l2', t);
+  perform teste_dblink.dblink_exec('l1', 'commit');
+  r := pg_temp.resposta('l2');
+  assert r = '{"acao": "esperar"}', r::text;
+
+  -- d) O piloto termina no mesmo instante em que chega o aviso final, e outro aviso igual: acerta-se uma vez.
+  perform teste_dblink.dblink_exec('l1', 'begin');
+  assert pg_temp.agora('l1', format('select public.terminar_chamada(%L, %L, ''piloto'')::text', '00000000-0000-4000-8000-00000064a001', c)) ->> 'estado' = 'terminada';
+  perform pg_temp.espera_por('l2', 'select public.liquidar_conversa(''conv_paralela0001'', 40, 0.05, null)::text');
+  perform pg_temp.espera_por('l3', 'select public.liquidar_conversa(''conv_paralela0001'', 40, 0.05, null)::text');
+  perform teste_dblink.dblink_exec('l1', 'commit');
+  assert (select array_agg(x order by x) from unnest(array[pg_temp.resposta('l2') ->> 'repetida', pg_temp.resposta('l3') ->> 'repetida']) x) = '{false,true}';
+  assert (select estado from public.debrief_chamadas where id = c) = 'liquidada' and (select segundos from public.uso_chamada_total) = 40
+     and (select segundos from public.uso_chamada where user_id = '00000000-0000-4000-8000-00000064a001') = 40;
+end $$;
+-- e) Oito pilotos de uma vez, sem ordem combinada, com lugar para três.
+update public.chamada_config set teto_minutos_mes = 4 where id;
+do $$
+declare
+  r jsonb;
+  aceites int := 0;
+begin
+  for i in 1..8 loop perform teste_dblink.dblink_send_query('l' || i, pg_temp.pedido(i)); end loop;
+  for i in 1..8 loop
+    r := pg_temp.resposta('l' || i);
+    aceites := aceites + (r ->> 'ok')::boolean::int;
+    assert (r ->> 'ok')::boolean or r ->> 'erro' = 'teto', r::text;
+  end loop;
+  assert aceites = 3 and (select segundos from public.uso_chamada_total) = 220, format('%s aceites, %s s', aceites, (select segundos from public.uso_chamada_total));
+  for i in 1..8 loop perform teste_dblink.dblink_disconnect('l' || i); end loop;
+end $$;
+
+-- Arrumar: os testes seguintes encontram a base como estava.
+delete from auth.users where id::text like '%-00000064a0__';
+delete from public.uso_chamada_total where mes is not null;
+delete from public.chamada_config where id;
+insert into public.chamada_config (id) values (true);
+drop extension dblink;
+drop schema teste_dblink;
+do $$ begin
+  assert not exists (select 1 from public.debrief_chamadas) and not exists (select 1 from public.uso_chamada) and not exists (select 1 from public.chamada_conversas);
+end $$;
+
+select 'Conversa por voz no debrief: todos os testes passaram' as resultado;
