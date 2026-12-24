@@ -33,6 +33,7 @@ drivingai-pipeline = { path = "../crates/pipeline" }
 drivingai-lapfile = { path = "../crates/lapfile" }
 drivingai-live = { path = "../crates/live" }
 drivingai-engineer = { path = "../crates/engineer" }
+drivingai-extras = { path = "../crates/extras" }
 drivingai-diag = { path = "../crates/diag" }
 drivingai-syscheck = { path = "../crates/syscheck" }
 drivingai-telemetry-f1 = { path = "../crates/telemetry-f1" }
