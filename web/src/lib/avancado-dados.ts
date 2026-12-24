@@ -9,7 +9,7 @@ import {
 import { ondeAnulada, textoAnulada, zonasDaSessao } from "./anulada";
 import { lerAnuladas } from "./anulada-dados";
 import {
-  comprimirPar, type Arranque, type Canais, type ErroPar, type LadoVolta, type MapaAvancado, type OpcaoFora, type Par, type Referencia, type RespostaPar,
+  aQueAbre, comprimirPar, maisRapidas, type Arranque, type Canais, type ErroPar, type LadoVolta, type MapaAvancado, type OpcaoFora, type Par, type Referencia, type RespostaPar,
 } from "./avancado-grafico";
 import { carroConhecido, categoriaConfirmada, rotuloCarro } from "./carros";
 import { lerFicheiro, type OpcaoDuelo } from "./duelo-dados";
@@ -82,8 +82,8 @@ type MinhaSessao = { id: string; created_at: string; condicoes: unknown; laps: (
 const servem = (l: { valida: boolean; tempo_ms: number | null; ficheiro_storage: string | null }) =>
   l.valida && !!l.tempo_ms && l.tempo_ms > 0 && !!l.ficheiro_storage;
 
-/** A minha melhor volta válida em cada outra sessão igual (jogo, pista, carro e condição): primeiro
- *  as da mesma categoria de certeza (a primeira é a que abre sozinha). `null`: falhou. */
+/** A minha melhor volta válida em cada outra sessão igual (jogo, pista, carro e condição), da mais
+ *  rápida para a mais lenta. `null`: falhou. */
 async function minhasOutras(c: Contexto): Promise<OpcaoFora[] | null> {
   if (!c.condicao) return [];
   const { data, error } = await c.supabase
@@ -102,13 +102,12 @@ async function minhasOutras(c: Contexto): Promise<OpcaoFora[] | null> {
     .limit(1, { referencedTable: "laps" })
     .limit(MAX_SESSOES);
   if (error) return null;
-  return ((data ?? []) as unknown as MinhaSessao[])
+  const minhas = ((data ?? []) as unknown as MinhaSessao[])
     .filter((s) => condicaoCrua(s.condicoes)?.valor === c.condicao?.valor && s.laps[0] && servem(s.laps[0]))
     .map((s) => ({
       id: s.laps[0].id, nome: dataCurta(c.lang, s.created_at, true), ms: s.laps[0].tempo_ms as number, mesmaCategoria: mesmaCategoria(c, s.condicoes),
-    }))
-    .sort((a, b) => Number(b.mesmaCategoria) - Number(a.mesmaCategoria) || a.ms - b.ms)
-    .slice(0, MAX_MINHAS);
+    }));
+  return maisRapidas(minhas, MAX_MINHAS);
 }
 
 /** As voltas dos colegas que o Duelo já me deixa ver, iguais a esta sessão. `null`: falhou. */
@@ -327,7 +326,8 @@ export async function carregarArranque(c: Contexto): Promise<Arranque> {
     lerConsumo(c),
   ]);
   const defeito = parPorDefeito(c.voltas);
-  const ref: Referencia | null = defeito?.b ? { origem: "s", id: defeito.b } : m?.[0] ? { origem: "m", id: m[0].id } : null;
+  const minha = aQueAbre(m ?? []);
+  const ref: Referencia | null = defeito?.b ? { origem: "s", id: defeito.b } : minha ? { origem: "m", id: minha.id } : null;
   let par: RespostaPar = defeito ? await carregarPar(c, defeito.a, ref) : { par: null, erro: null, mapa: null };
   if (defeito && par.erro === "semFicheiro") {
     // Um dos dois ficheiros não se lê: abre com o que se ler, sozinho, e diz porquê.

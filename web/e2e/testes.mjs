@@ -611,15 +611,27 @@ await passo("avancado-oficiais", "Modo avançado com os números oficiais das cu
   await pa.setViewportSize({ width: 1280, height: 900 });
 
   // Uma sessão da app 0.2.1: ficou "f1" mesmo que fosse de F2. Compara-se, mas sem afirmar a categoria.
-  const antiga = await sessaoComTelemetria(ctxA, [{ motor: 0.95 }], { carro: "f1" });
+  const antiga = await sessaoComTelemetria(ctxA, [{ motor: 1.03 }], { carro: "f1" });
   const semCerteza = "nas sessões mais antigas, nem a categoria";
   verifica((await aviso(antiga.voltas[0].id)).includes(semCerteza), "afirma a categoria de uma sessão antiga");
   await pa.reload({ waitUntil: "networkidle" });
   await comparar.locator(`option[value="m:${antiga.voltas[0].id}"]`).waitFor({ state: "attached", timeout: 20_000 });
   verifica(await comparar.getByText(semCerteza).isVisible(), "não avisa que o carro pode ser outro");
   verifica(await comparar.getByText("mesma categoria (F1 2026)").count() === 0, "afirma a categoria com sessões antigas na lista");
+  // É a mais rápida: leva "a tua melhor", mas a que abre sozinha é a da categoria confirmada.
+  const melhores = await comparar.locator("option", { hasText: "a tua melhor" }).evaluateAll((l) => l.map((x) => x.value));
+  verifica(melhores.join() === `m:${antiga.voltas[0].id}`, `"a tua melhor" na volta errada: ${melhores}`);
+  const arranque = await (await ctxA.request.get(`${SITE}/pt/conta/sessoes/${f1.id}/avancado`)).json();
+  verifica(arranque.par.b?.ref.id === s.voltas[0].id, "não abriu com a melhor da mesma categoria");
   await captura(pa, "sessao-avancado-categoria-por-confirmar");
   await pa.getByRole("button", { name: "Simples", exact: true }).click();
+  await abrir(pa, `/pt/conta/sessoes/${antiga.id}`);
+  const titulo = await pa.locator("h1").innerText();
+  verifica(titulo.includes("Sakhir") && !titulo.includes("F1 2026"), `o título de uma sessão antiga diz a categoria: ${titulo}`);
+  await abrir(pa, "/pt/conta/sessoes");
+  const linha = (id) => pa.locator("tr", { has: pa.locator(`a[href="/pt/conta/sessoes/${id}"]`) }).innerText();
+  verifica((await linha(s.id)).includes("F1 2026"), "a lista não diz a categoria do carro");
+  verifica(!(await linha(antiga.id)).includes("F1 2026"), "a lista diz F1 2026 numa sessão antiga");
 }, { depende: ["registo"] });
 
 await passo("legais", "Páginas públicas e legais nas 4 línguas", async () => {

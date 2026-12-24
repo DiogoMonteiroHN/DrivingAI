@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { carroConhecido, carroF1Valido, carrosF1, categoriaConfirmada, dizerCarro, nomeCarro, rotuloCarro } from "./carros.ts";
+import { carroConhecido, carroF1Valido, carrosF1, categoriaConfirmada, dizerCarro, nomeCarro, nomeCarroDaSessao, rotuloCarro } from "./carros.ts";
 
 test("F1 e F2 têm nomes diferentes nas 4 línguas", () => {
   for (const lang of ["pt", "br", "es", "en"]) {
@@ -52,6 +52,15 @@ test("a categoria só é certa a partir da app 0.2.2", () => {
   assert.equal(categoriaConfirmada("f1-25", "carro:?", nova), false);
   // Nos outros jogos a app sempre mandou o carro.
   assert.equal(categoriaConfirmada("iracing", "carro:132", null), true);
+});
+
+test("título e lista das sessões: uma sessão antiga não diz F1 2026", () => {
+  const s = (carro: string, condicoes: unknown, jogo = "f1-25") => nomeCarroDaSessao({ jogo, carro, condicoes }, "pt");
+  assert.equal(s("f1", { inicio: "seco" }), null);
+  assert.equal(s("f1", { inicio: "seco", curvas: "oficiais" }), "F1 2026");
+  assert.equal(s("f2", { inicio: "seco" }), "F2");
+  assert.equal(s("carro:?", null), "Carro desconhecido");
+  assert.equal(s("carro:132", null, "iracing"), null);
 });
 
 test("só as chaves da app são válidas num endereço", () => {

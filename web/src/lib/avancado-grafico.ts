@@ -28,7 +28,7 @@ export type LadoCurva = {
   /** Onde começa a travar ou, com `pedal` "levanta", onde larga o acelerador. */
   travagemM: number | null;
   /** Metros que andou sem ir a fundo antes de travar (0: travou logo ao largar o acelerador). */
-  peLevantadoM: number | null;
+  semFundoM: number | null;
   /** Velocidade no início e no fim do troço: o mesmo metro de pista para as duas voltas. */
   entradaKmh: number | null;
   vminKmh: number | null;
@@ -118,6 +118,18 @@ export type OpcaoFora = {
   /** Sabe-se que é da mesma categoria de carro que esta sessão (`categoriaConfirmada`). */
   mesmaCategoria: boolean;
 };
+/** Das minhas outras sessões (por tempo), a que abre sozinha: a mais rápida das que são de certeza da
+ *  mesma categoria ou, sem nenhuma, a mais rápida. */
+export const aQueAbre = (minhas: OpcaoFora[]): OpcaoFora | undefined => minhas.find((x) => x.mesmaCategoria) ?? minhas[0];
+
+/** As `max` mais rápidas, por tempo: a primeira é mesmo a melhor. A que abre sozinha entra sempre,
+ *  mesmo com `max` mais rápidas do que ela. */
+export function maisRapidas(minhas: OpcaoFora[], max: number): OpcaoFora[] {
+  const porTempo = [...minhas].sort((a, b) => a.ms - b.ms);
+  const [lista, abre] = [porTempo.slice(0, max), aQueAbre(porTempo)];
+  return !abre || lista.includes(abre) ? lista : [...lista.slice(0, max - 1), abre];
+}
+
 export type LinhaConsumo = { n: number; composto: number | null; kg: number | null; pct: number | null };
 
 /** O que falhou ao comparar (a chave do texto em `comparar`). */

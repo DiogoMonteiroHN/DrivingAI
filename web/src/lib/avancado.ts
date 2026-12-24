@@ -14,9 +14,7 @@ export const FALHA_M = 50;
  *  por segundo; são uns 12 m a 300 km/h e 3 m a 70 km/h. */
 const BURACO_MS = 150;
 const buraco = (p: Amostra, q: Amostra) => q.t - p.t > BURACO_MS;
-/** Se os pontos mais lentos das duas voltas ficam mais longe um do outro do que isto, são duas
- *  curvas diferentes (uma chicane que a app mede como uma só). */
-const OUTRA_CURVA_M = 30;
+const seguidas = (l: Amostra[]) => l.every((x, i) => i === 0 || !buraco(l[i - 1], x));
 /** Uma volta com menos do que isto da pista medida está incompleta: sem totais nem frases. */
 const COBERTURA_MIN = 0.98;
 /** Pistas (ou versões da pista) com comprimentos diferentes não se comparam metro a metro. */
@@ -39,19 +37,22 @@ export const passoDaGrelha = (comprimentoM: number) => (comprimentoM <= 7500 ? 5
 type Grelha = Canais & { t: Serie };
 
 /** A volta em pontos à mesma distância (inteiros). A mudança é a da amostra anterior. A menos de
- *  um passo da primeira ou da última amostra vale essa, com o tempo acertado pela velocidade: a
- *  primeira pode vir metros depois da meta, e o tempo dela não é o da meta. */
+ *  um passo da primeira ou da última amostra (ou dos metros feitos num intervalo normal entre duas:
+ *  a 300 km/h, com 10 pacotes por segundo, são mais do que um passo) vale essa, com o tempo
+ *  acertado pela velocidade: a primeira pode vir metros depois da meta, e o tempo dela não é o da
+ *  meta. */
 export function amostrar(s: Amostra[], comprimentoM: number, passo: number): Grelha {
   const g: Grelha = { t: [], v: [], ac: [], tr: [], mu: [], vo: [] };
   const vo: Serie = [];
   const n = Math.floor(comprimentoM / passo) + 1;
+  const folga = (x: Amostra) => Math.max(passo, (x.kmh / 3600) * BURACO_MS);
   let i = 0;
   for (let k = 0; k < n; k++) {
     const d = k * passo;
     while (i < s.length && s[i].d < d) i++;
-    const q = s[i] ?? (i > 0 && d - s[i - 1].d <= passo ? s[i - 1] : undefined);
+    const q = s[i] ?? (i > 0 && d - s[i - 1].d <= folga(s[i - 1]) ? s[i - 1] : undefined);
     // Uma amostra mesmo ali vale por si.
-    const p = q?.d === d ? q : i > 0 ? s[i - 1] : q && q.d <= passo ? q : undefined;
+    const p = q?.d === d ? q : i > 0 ? s[i - 1] : q && q.d <= folga(q) ? q : undefined;
     if (!p || !q || q.d - p.d > FALHA_M) {
       for (const c of [g.t, g.v, g.ac, g.tr, g.mu, vo]) c.push(null);
       continue;
@@ -133,37 +134,45 @@ function zonas(s: Amostra[], sim: (x: Amostra) => boolean, juntar: boolean): Zon
 }
 const aTravar = (x: Amostra) => x.trav >= TRAVAO;
 const aFundo = (x: Amostra) => x.acel >= ACEL_FUNDO;
+const semFundo = (x: Amostra) => !aFundo(x);
+/** Entre dois metros viu-se tudo e nunca `sim` (mais do que um toque). */
+const nunca = (s: Amostra[], de: number, ate: number, sim: (x: Amostra) => boolean) =>
+  semBuracos(s, de, ate) && zonas(noTroco(s, de, ate), sim, false).length === 0;
 
 /** O metro onde o bocado começa, ou null se não se viu começar. */
 const comeco = (s: Amostra[], z: Zona) => (z.de > 0 && !buraco(s[z.de - 1], s[z.de]) ? s[z.de].d : null);
 
 /** Quantos metros antes da travagem já não se ia a fundo (0: o travão veio logo a seguir ao
- *  acelerador). `null`: não se viu levantar o pé, ou foi ainda na curva anterior. */
-function peLevantado(s: Amostra[], trava: number): number | null {
+ *  acelerador). `null`: não se viu tudo, ou já vinha assim da curva anterior. */
+function semIrAFundo(s: Amostra[], trava: number): number | null {
   let i = trava;
-  while (i > 0 && !aFundo(s[i - 1]) && !aTravar(s[i - 1])) i--;
+  while (i > 0 && semFundo(s[i - 1]) && !aTravar(s[i - 1]) && !buraco(s[i - 1], s[i])) i--;
   return i > 0 && aFundo(s[i - 1]) && !buraco(s[i - 1], s[i]) ? s[trava].d - s[i].d : null;
 }
 
 type Entrada = { pedal: Pedal | null; em: number | null; pe: number | null };
 
-/** O que se fez aos pedais à entrada da curva e onde. `antes`: de 100 m antes do troço ao ponto
- *  mais lento. Só conta o que chega ao troço (o resto é da curva anterior); com mais do que uma
- *  travagem, ou começada ainda antes, não há um ponto que a diga. `tudo`: não há buracos no troço
- *  (com eles, só uma travagem que se viu é certa). */
-function entrada(antes: Amostra[], troco: Amostra[], tudo: boolean): Entrada {
-  const doTroco = (sim: (x: Amostra) => boolean) => zonas(antes, sim, true).filter((z) => antes[z.ate].d >= troco[0].d);
-  const onde = ([z, ...mais]: Zona[]) => (mais.length === 0 ? comeco(antes, z) : null);
-  const travagens = doTroco(aTravar);
+/** O que se fez aos pedais à entrada da curva e onde. `seg`: desde 100 m antes do troço; `ate`: o
+ *  metro até onde a entrada pode começar. Só conta o que chega ao troço (o resto é da curva
+ *  anterior); com mais do que uma travagem, ou começada ainda antes, não há um ponto que a diga.
+ *  `tudo`: não há buracos no troço (com eles, só uma travagem que se viu é certa). */
+function entrada(seg: Amostra[], troco: Amostra[], ate: number, tudo: boolean): Entrada {
+  const daqui = (sim: (x: Amostra) => boolean) => zonas(seg, sim, true).filter((z) => seg[z.ate].d >= troco[0].d && seg[z.de].d <= ate);
+  const onde = ([z, ...mais]: Zona[]) => (mais.length === 0 ? comeco(seg, z) : null);
+  const travagens = daqui(aTravar);
   if (travagens.length) {
     const em = onde(travagens);
-    return { pedal: "trava", em, pe: em === null ? null : peLevantado(antes, travagens[0].de) };
+    return { pedal: "trava", em, pe: em === null ? null : semIrAFundo(seg, travagens[0].de) };
   }
-  // Um toque no travão não é uma travagem, mas também não é só levantar o pé.
-  if (!tudo || antes.some((x) => x.d >= troco[0].d && aTravar(x))) return { pedal: null, em: null, pe: null };
-  const levanta = doTroco((x) => !aFundo(x));
-  if (levanta.length) return { pedal: "levanta", em: onde(levanta), pe: null };
-  return { pedal: troco.every(aFundo) ? "fundo" : null, em: null, pe: null };
+  const nada = { pedal: null, em: null, pe: null };
+  // Só levantou o pé se não tocou no travão em todo esse bocado, também antes do troço e depois do
+  // ponto mais lento: numa chicane pode ter travado para o outro vértice.
+  const levanta = daqui(semFundo);
+  const de = Math.min(primeiroIndice(seg, (x) => x.d >= troco[0].d), ...levanta.map((z) => z.de));
+  const fim = Math.max(primeiroIndice(seg, (x) => x.d > ate), ...levanta.map((z) => z.ate + 1));
+  if (!tudo || !seguidas(seg.slice(de, fim)) || seg.slice(de, fim).some(aTravar)) return nada;
+  if (levanta.length) return { ...nada, pedal: "levanta", em: onde(levanta) };
+  return { ...nada, pedal: troco.every(aFundo) ? "fundo" : null };
 }
 
 /** Numa curva que só o mapa tem, só conta o que começou e acabou ali: um pedal que já vinha assim
@@ -191,40 +200,41 @@ export type TrocoMapa = Troco & {
   com?: { curva: number; em: number }[];
 };
 
-const SEM_MEDIDA: LadoCurva = { pedal: null, travagemM: null, peLevantadoM: null, entradaKmh: null, vminKmh: null, saidaKmh: null, aceleracaoM: null, mudanca: null, ms: null };
+const SEM_MEDIDA: LadoCurva = { pedal: null, travagemM: null, semFundoM: null, entradaKmh: null, vminKmh: null, saidaKmh: null, aceleracaoM: null, mudanca: null, ms: null };
 
 /** Mede uma volta no troço de uma curva, nos mesmos metros para as duas voltas. As regras são as
  *  do Duelo e da app (travão a 10 %, a fundo a 90 %), com três diferenças, porque daqui saem
  *  frases: um toque ou uma pausa de um instante não mudam o ponto, separa-se travar de só levantar
  *  o pé, e o que calha num buraco fica por medir. Cada medida vale por si: numa chicane pode não se
  *  chegar a fundo antes da curva seguinte (sem ponto de aceleração), mas a travagem mediu-se na
- *  mesma. `entre`: até onde se procura a entrada e a partir de onde se procura o acelerador (m), em
- *  vez do ponto mais lento desta volta. */
-export function medirLado(s: Amostra[], t: TrocoMapa, entre?: [number, number]): LadoCurva {
-  if (!coberto(s, t.w0, t.w1)) return SEM_MEDIDA;
+ *  mesma. `ate`: a entrada começa antes deste metro. `desde`: o acelerador a fundo que conta é o
+ *  que ainda lá está neste metro, ou o seguinte. */
+export function medirLado(s: Amostra[], t: TrocoMapa, ate?: number, desde = ate): LadoCurva {
+  const lento = apiceNoTroco(s, t);
+  if (lento === null || !coberto(s, t.w0, t.w1)) return SEM_MEDIDA;
   const [p0, p1] = t.pedais ?? [t.w0 - 100, t.w1];
   const seg = noTroco(s, p0, coberto(s, t.w1, p1) ? p1 : t.w1);
   const troco = noTroco(s, t.w0, t.w1);
-  const lento = apiceNoTroco(s, t);
-  if (lento === null) return SEM_MEDIDA;
   const tudo = semBuracos(s, t.w0, t.w1);
-  const [ate, desde] = entre ?? [lento, lento];
   const { pedal, em, pe, fim, continua } = t.vertice === undefined
-    ? { ...entrada(seg.slice(0, primeiroIndice(seg, (x) => x.d > ate)), troco, tudo), fim: primeiroIndice(seg, (x) => x.d >= desde), continua: undefined }
+    ? { ...entrada(seg, troco, ate ?? lento, tudo), fim: primeiroIndice(seg, (x) => x.d >= lento), continua: undefined }
     : passagem(seg, troco, tudo);
-  // Só há ponto de aceleração se se viu passar de não ir a fundo para ir.
-  const [fundo] = fim === null ? [] : zonas(seg.slice(fim), aFundo, false).map((z) => fim + z.de);
-  const acelera = fundo > 0 && !aFundo(seg[fundo - 1]) && !buraco(seg[fundo - 1], seg[fundo]);
+  // Num buraco antes da travagem cabe outra: a que se vê já não é de certeza a primeira.
+  const visto = em !== null && semBuracos(s, Math.min(t.w0, em), em);
+  // Só há ponto de aceleração se se viu tudo até lá, e passar de não ir a fundo para ir.
+  const fundo = fim === null ? undefined : zonas(seg.slice(fim), aFundo, false).map((z) => ({ de: fim + z.de, ate: fim + z.ate }))
+    .find((z) => seg[z.ate].d >= (desde ?? 0));
+  const acelera = fundo && fundo.de > 0 && semFundo(seg[fundo.de - 1]) && seguidas(seg.slice(Math.min(fim as number, fundo.de - 1), fundo.de + 1));
   const mudancas = troco.map((x) => x.mudanca).filter((x) => x > 0);
   const r = (v: number | null) => (v === null ? null : Math.round(v));
   return {
     pedal,
-    travagemM: r(em),
-    peLevantadoM: r(pe),
+    travagemM: visto ? r(em) : null,
+    semFundoM: visto ? r(pe) : null,
     entradaKmh: r(velocidadeVista(s, t.w0)),
     vminKmh: tudo ? r(extremo(troco.map((x) => x.kmh), Math.min)) : null,
     saidaKmh: r(velocidadeVista(s, t.w1)),
-    aceleracaoM: acelera && pedal !== "fundo" ? r(seg[fundo].d) : null,
+    aceleracaoM: acelera && pedal !== "fundo" ? r(seg[fundo.de].d) : null,
     mudanca: tudo ? extremo(mudancas, Math.min) : null,
     ms: tempoNoTroco(s, t.w0, t.w1),
     ...(continua ? { continua } : {}),
@@ -246,19 +256,41 @@ export function tempoNoTroco(s: Amostra[], de: number, ate: number): number | nu
   return t0 === null || t1 === null ? null : Math.round(t1 - t0);
 }
 
-/** As curvas das duas voltas, pela ordem na pista. Numa chicane medida como uma só curva, uma
- *  volta pode ser mais lenta no primeiro vértice e a outra no segundo: aí a entrada mede-se até ao
- *  primeiro e o acelerador a partir do segundo nas duas, senão comparavam-se sítios diferentes. */
+/** As duas voltas no mesmo troço. Numa chicane medida como uma só curva, uma pode ser mais lenta no
+ *  primeiro vértice e a outra no segundo: a entrada das duas vai até ao mais adiantado, e o
+ *  acelerador que conta é o primeiro em que vão as duas a fundo nos mesmos metros. */
+function medirPar(a: Amostra[], b: Amostra[], t: TrocoMapa): [LadoCurva, LadoCurva] {
+  const ate = Math.max(apiceNoTroco(a, t) ?? 0, apiceNoTroco(b, t) ?? 0);
+  let desde = t.vertice === undefined ? ate : 0;
+  for (;;) {
+    const [la, lb] = [medirLado(a, t, ate, desde), medirLado(b, t, ate, desde)];
+    const mais = Math.max(la.aceleracaoM ?? 0, lb.aceleracaoM ?? 0);
+    if (mais <= desde) return soComparaveis(a, b, la, lb);
+    desde = mais;
+  }
+}
+
+/** "X m mais cedo" ou "mais tarde" só é verdade se, nesses X metros, uma das voltas já o fazia e a
+ *  outra ainda não. Quem trava para os dois vértices de uma chicane e quem trava uma só vez não se
+ *  comparam pelo segundo: aí nenhuma das duas fica com o metro. */
+function soComparaveis(a: Amostra[], b: Amostra[], la: LadoCurva, lb: LadoCurva): [LadoCurva, LadoCurva] {
+  const sao = (x: number | null, y: number | null, certo: (primeiro: Amostra[], segundo: Amostra[], de: number, ate: number) => boolean) =>
+    x === null || y === null || x === y || (x < y ? certo(a, b, x, y) : certo(b, a, y, x));
+  const pedal = la.pedal === "trava" ? aTravar : semFundo;
+  const entrada = la.pedal !== lb.pedal || sao(la.travagemM, lb.travagemM, (_, segundo, de, ate) => nunca(segundo, de, ate, pedal));
+  const saida = sao(la.aceleracaoM, lb.aceleracaoM, (primeiro, segundo, de, ate) => nunca(primeiro, de, ate, semFundo) && nunca(segundo, de, ate, aFundo));
+  const so = (l: LadoCurva): LadoCurva =>
+    ({ ...l, ...(entrada ? {} : { travagemM: null, semFundoM: null }), ...(saida ? {} : { aceleracaoM: null }) });
+  return [so(la), so(lb)];
+}
+
+/** As curvas das duas voltas, pela ordem na pista. */
 export function curvasLadoALado(a: Amostra[], b: Amostra[] | null, trocos: TrocoMapa[]): CurvaAvancada[] {
   return [...trocos].sort((x, y) => x.w0 - y.w0).map((t) => {
-    const [pa, pb] = [apiceNoTroco(a, t), b && apiceNoTroco(b, t)];
-    const entre: [number, number] | undefined = pa !== null && pb !== null && Math.abs(pa - pb) > OUTRA_CURVA_M
-      ? [Math.min(pa, pb), Math.max(pa, pb)] : undefined;
-    const la = medirLado(a, t, entre);
-    const lb = b && medirLado(b, t, entre);
+    const [la, lb] = b ? medirPar(a, b, t) : [medirLado(a, t), null];
     return {
       curva: t.curva, w0: Math.round(t.w0), w1: Math.round(t.w1), soNoMapa: t.vertice !== undefined, com: t.com ?? [],
-      apice: Math.round(t.vertice ?? pa ?? pb ?? (t.w0 + t.w1) / 2),
+      apice: Math.round(t.vertice ?? apiceNoTroco(a, t) ?? (b && apiceNoTroco(b, t)) ?? (t.w0 + t.w1) / 2),
       a: la, b: lb, difMs: lb && la.ms !== null && lb.ms !== null ? la.ms - lb.ms : null,
     };
   });

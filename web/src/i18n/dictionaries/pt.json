@@ -1688,9 +1688,9 @@
           "menos": "aceleras a fundo {x} m mais cedo",
           "mais": "aceleras a fundo {x} m mais tarde"
         },
-        "peLevantado": {
-          "menos": "andas menos {x} m com o pé levantado antes de travar",
-          "mais": "andas mais {x} m com o pé levantado antes de travar"
+        "semFundo": {
+          "menos": "andas menos {x} m sem ir a fundo antes de travar",
+          "mais": "andas mais {x} m sem ir a fundo antes de travar"
         },
         "entrada": {
           "menos": "entras {x} km/h mais devagar",
@@ -1757,6 +1757,7 @@
         "pista": "Ordem na pista",
         "curva": "Curva",
         "travagem": "Travagem",
+        "semFundo": "Sem ir a fundo antes",
         "entrada": "Entrada",
         "vmin": "Mínima",
         "saida": "Saída",
@@ -1771,7 +1772,7 @@
         "perdes": "perdes tempo",
         "ganhas": "ganhas tempo",
         "igual": "igual",
-        "nota": "Travagem e acelerador a fundo: metros desde a meta. Levanta: largou o acelerador sem travar. Entrada e saída: km/h no primeiro e no último metro do troço, iguais para as duas voltas. Mudança: a mais baixa. Um traço quer dizer sem medida clara.",
+        "nota": "Travagem e acelerador a fundo: metros desde a meta. Sem ir a fundo antes: quantos metros andou assim até travar. Levanta: deixou de ir a fundo, sem travar. Entrada e saída: km/h no primeiro e no último metro do troço, iguais para as duas voltas. Mudança: a mais baixa. Um traço quer dizer sem medida clara.",
         "numeracao": "Esta sessão não tem medidas por curva: as curvas contam-se 1, 2, 3… e podem não ser as do mapa.",
         "oficiais": "Os números das curvas são os oficiais do circuito. Numa curva feita a fundo, o troço é o que sobra entre as outras: no máximo de 50 m antes a 100 m depois do meio dela.",
         "juntas": "Curvas com + (como 1+2) medem-se juntas: a segunda vem antes de o acelerador voltar ao fundo, ou logo a seguir.",

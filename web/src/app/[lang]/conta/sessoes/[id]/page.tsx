@@ -14,7 +14,7 @@ import { escolherMapa, numerosOficiais } from "@/lib/mapa";
 import { emPreparacao, tracadoDaPista } from "@/lib/pista-real";
 import pistasOsm from "../../../../../../public/dados/pistas-osm.json";
 import { grelhaMicrosetores } from "@/lib/microsetores";
-import { nomeCarro } from "@/lib/carros";
+import { nomeCarroDaSessao } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { diferenca, idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
 import { PedaisVolante } from "./pedais";
@@ -99,8 +99,9 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   // Empate: a melhor é a primeira a fazer o tempo (como na F1).
   const nMelhor = voltas.find((v) => v.valida && melhor !== null && v.tempo_ms === melhor)?.numero ?? null;
   const pid = idPista(s.pista);
-  // A categoria no F1 25 (F1 2026, F2…); nos outros jogos o carro é um código e não se mostra.
-  const carro = nomeCarro(s.carro, lang, s.jogo);
+  // A categoria no F1 25 (F1 2026, F2…), quando se sabe; nos outros jogos o carro é um código e não
+  // se mostra.
+  const carro = nomeCarroDaSessao(s, lang);
   const fmtData = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeStyle: "short", timeZone: FUSO[lang] });
   const tipos = t.tipos as Record<string, string>;
   // Pedais e volante (3.14): se a leitura falhar, a sessão mostra-se sem o cartão.

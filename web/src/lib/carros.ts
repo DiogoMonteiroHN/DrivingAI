@@ -45,6 +45,12 @@ export function nomeCarro(carro: string, lang = "en", jogo = "f1-25"): string | 
   return m ? t.categoria.replace("{n}", m[1]) : null;
 }
 
+/** O mesmo para uma sessão do piloto: null quando não se sabe a categoria (`categoriaConfirmada`), para
+ *  não chamar "F1 2026" a uma sessão antiga que pode ter sido de F2. */
+export function nomeCarroDaSessao(s: { jogo: string; carro: string; condicoes: unknown }, lang = "en"): string | null {
+  return carroConhecido(s.carro) && !categoriaConfirmada(s.jogo, s.carro, s.condicoes) ? null : nomeCarro(s.carro, lang, s.jogo);
+}
+
 /** "f2" → "F2"; o carro dos outros jogos fica como a app o envia. */
 export function rotuloCarro(carro: string, lang = "en", jogo = "f1-25"): string {
   return nomeCarro(carro, lang, jogo) ?? carro;

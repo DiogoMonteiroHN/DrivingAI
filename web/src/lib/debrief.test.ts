@@ -71,10 +71,14 @@ test("decisões de sessões com outra numeração vão marcadas, nos dois sentid
 });
 
 test("contexto: o engenheiro sabe a categoria do carro (F1 ou F2)", () => {
-  const carro = (c: string, jogo = "f1-25") => /Car: ([^.]*)\./.exec(contextoSessao({ ...sessao, jogo, carro: c }, "Sakhir", [], null))?.[1];
+  const carro = (c: string, jogo = "f1-25", condicoes: unknown = { inicio: "seco" }) =>
+    /Car: ([^.]*)\./.exec(contextoSessao({ ...sessao, jogo, carro: c, condicoes }, "Sakhir", [], null))?.[1];
   assert.equal(carro("f2"), "F2");
-  assert.equal(carro("f1"), "F1 2026");
+  assert.equal(carro("f1", "f1-25", { inicio: "seco", curvas: "oficiais" }), "F1 2026");
   assert.equal(carro("carro:132", "iracing"), "carro:132");
+  assert.equal(carro("carro:?"), "Unknown car");
+  // Até à app 0.2.1, a F2 também ficava como "f1".
+  assert.equal(carro("f1"), "F1 25 car, category not recorded (F1 2026, F1 2025 or F2)");
 });
 
 test("ideal: a contagem de microssetores mais comum, como a grelha da página", () => {

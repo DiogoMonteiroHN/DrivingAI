@@ -1688,9 +1688,9 @@
           "menos": "aceleras a fondo {x} m antes",
           "mais": "aceleras a fondo {x} m más tarde"
         },
-        "peLevantado": {
-          "menos": "vas {x} m menos con el pie levantado antes de frenar",
-          "mais": "vas {x} m más con el pie levantado antes de frenar"
+        "semFundo": {
+          "menos": "vas {x} m menos sin ir a fondo antes de frenar",
+          "mais": "vas {x} m más sin ir a fondo antes de frenar"
         },
         "entrada": {
           "menos": "entras {x} km/h más lento",
@@ -1757,6 +1757,7 @@
         "pista": "Orden en la pista",
         "curva": "Curva",
         "travagem": "Frenada",
+        "semFundo": "Sin ir a fondo antes",
         "entrada": "Entrada",
         "vmin": "Mínima",
         "saida": "Salida",
@@ -1771,7 +1772,7 @@
         "perdes": "pierdes tiempo",
         "ganhas": "ganas tiempo",
         "igual": "igual",
-        "nota": "Frenada y acelerador a fondo: metros desde la meta. Levanta: soltó el acelerador sin frenar. Entrada y salida: km/h en el primer y el último metro del tramo, iguales para las dos vueltas. Marcha: la más baja. Una raya significa sin medida clara.",
+        "nota": "Frenada y acelerador a fondo: metros desde la meta. Sin ir a fondo antes: cuántos metros fue así hasta frenar. Levanta: dejó de ir a fondo, sin frenar. Entrada y salida: km/h en el primer y el último metro del tramo, iguales para las dos vueltas. Marcha: la más baja. Una raya significa sin medida clara.",
         "numeracao": "Esta sesión no tiene medidas por curva: las curvas se cuentan 1, 2, 3… y pueden no ser las del mapa.",
         "oficiais": "Los números de las curvas son los oficiales del circuito. En una curva a fondo, el tramo es lo que queda entre las demás: como máximo, de 50 m antes a 100 m después de su centro.",
         "juntas": "Las curvas con + (como 1+2) se miden juntas: la segunda llega antes de que el acelerador vuelva a fondo, o justo después.",
