@@ -2,7 +2,7 @@
 
 export type Mapa = { pts: [number, number][]; curvas: [number, number, number][] };
 
-type VoltaMapa = { numero: number; valida: boolean; tempo_ms: number | null; mapa: unknown };
+type VoltaMapa = { numero: number; valida: boolean; tempo_ms: number | null; mapa?: unknown };
 
 const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 100_000;
 

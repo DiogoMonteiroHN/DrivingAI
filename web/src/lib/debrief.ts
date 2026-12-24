@@ -1,7 +1,7 @@
 /** Debrief com o engenheiro (passo 3.3, PLANO §4.8): o que se manda ao modelo de IA e a
  *  validação do que ele devolve. Sem rede e sem Supabase (testado com node --test). */
 import { type CodigoLingua, REGISTO_LINGUAS } from "../i18n/linguas.ts";
-import { ondeAnulada, zonasDasCurvas } from "./anulada.ts";
+import { ondeAnulada, zonasDaSessao } from "./anulada.ts";
 import { rotuloCarro } from "./carros.ts";
 import { numerosOficiais } from "./mapa.ts";
 import type { Grelha } from "./microsetores.ts";
@@ -41,6 +41,8 @@ export type VoltaDebrief = {
   s3_ms: number | null;
   microsetores_ms: number[] | null;
   corner_metrics: MedidaCurva[] | null;
+  /** O contorno e as curvas (o da volta que a página mostra diz onde foram as anulações). */
+  mapa?: unknown;
   /** Onde o jogo a anulou (m desde a meta; 0 = já começou anulada), se se sabe. */
   anulada_m?: number | null;
 };
@@ -174,7 +176,7 @@ export function contextoSessao(
   // Os pontos são metros desde a meta (corner_metrics), não a distância até à curva.
   const oficiais = numerosOficiais(s.jogo, s.condicoes);
   const nota = oficiais
-    ? "Turn numbers are the circuit's official numbers. Turns of the circuit that are not listed were not measured in these laps: say nothing about them."
+    ? "Turn numbers are the circuit's official numbers. Turns of the circuit that are not listed were not measured in these laps: say nothing about the time or the driving there, only that a lap was invalidated around one of them if the data says so."
     : "Turn numbers count the corners the app found on this track, in order: they may differ from the circuit's official numbers.";
   if (curvas.length > 0) {
     linhas.push(`${nota} The metres are track positions from the start line, not distances to the corner: never tell the driver to brake at that distance.`);
@@ -198,12 +200,12 @@ export function contextoSessao(
 
   // Onde o jogo anulou cada volta, quando a app o viu. O motivo, o jogo não o diz: diz-se aqui,
   // uma só vez, haja ou não curvas medidas e sítios.
-  const zonas = zonasDasCurvas(voltas, null);
+  const zonas = zonasDaSessao(voltas);
   const sitios = invalidas.flatMap((v) => {
     const o = ondeAnulada(v.anulada_m, zonas);
     if (!o) return [];
     if (o.tipo === "inicio") return [`${v.numero} | already invalid when it started: the mistake was at the end of the previous lap or just after the line`];
-    return [`${v.numero} | ${o.tipo === "curva" ? `around T${o.n}` : "not near a measured corner"}, ${num(v.anulada_m)} m from the start line`];
+    return [`${v.numero} | ${o.tipo === "curva" ? `around T${o.n}` : "not near a known corner"}, ${num(v.anulada_m)} m from the start line`];
   });
   if (sitios.length > 0) {
     linhas.push("", "Where the game invalidated the lap (lap | place). The game does not say why:", ...sitios.slice(-20));

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   contextoSessao, conversaParaModelo, instrucoes, limparTexto, type SessaoDebrief, validarResposta,
 } from "./debrief.ts";
+import { ondeAnulada, zonasDaSessao } from "./anulada.ts";
 import { grelhaMicrosetores } from "./microsetores.ts";
 
 const volta = (numero: number, tempo_ms: number | null, valida = true, micro: number[] | null = null, curvas: SessaoDebrief["laps"][0]["corner_metrics"] = []) => ({
@@ -131,7 +132,7 @@ test("volta anulada: diz ao engenheiro onde, sem inventar o motivo nem o sítio"
   const c = contextoSessao({ ...sessao, laps }, "Sakhir", [], grelhaMicrosetores(laps));
   assert.match(c, /\n1 \| around T4, 2075 m from the start line/);
   assert.match(c, /\n2 \| already invalid when it started/);
-  assert.match(c, /\n4 \| not near a measured corner, 1200 m from the start line/);
+  assert.match(c, /\n4 \| not near a known corner, 1200 m from the start line/);
   assert.match(c, /Other invalid laps: where the game invalidated them is not known/);
   assert.match(c, /The game does not say why/);
   // A melhor volta foi a referência: as medidas dela estão lá, sem uma diferença inventada.
@@ -233,6 +234,33 @@ test("volta anulada com curvas e sítio: ganhos, sítio e motivo ditos uma só v
   // A primeira referência tem medidas mas não diferenças: não conta como comparada.
   assert.match(c, /^2 \| 1:35\.306 \| yes \| — \| — \| — \| 0$/m);
   assert.match(c, /the first reference lap has no deltas/);
+});
+
+test("o debrief diz a mesma curva que a tabela da página para cada volta anulada", () => {
+  // 5,4 km a direito, um ponto a cada 10 m; a 14 está medida e a 15 só no mapa.
+  const mapa = { pts: Array.from({ length: 541 }, (_, i) => [i * 10, 0]), curvas: [[1, 680, 0], [14, 4850, 0], [15, 5030, 0]] };
+  const curvas = [
+    { curva: 1, travagem_m: 580, vmin_kmh: 74, aceleracao_m: 780, delta_ms: 139 },
+    { curva: 14, travagem_m: 4760, vmin_kmh: 120, aceleracao_m: 4960, delta_ms: -300 },
+  ];
+  const laps = [
+    { ...volta(2, 95_306, true, null, curvas), mapa },
+    ...[5012.4, 4900, 690, 2500, 0].map((anulada_m, i) => ({ ...volta(i + 3, 96_000, false, null, curvas), anulada_m, mapa: null })),
+  ];
+  const c = contextoSessao({ ...sessao, condicoes: { curvas: "oficiais" }, laps }, "Sakhir", [], null);
+  // O que a tabela da página diz.
+  const zonas = zonasDaSessao(laps);
+  assert.deepEqual(laps.slice(1).map((v) => ondeAnulada("anulada_m" in v ? v.anulada_m : null, zonas)), [
+    { tipo: "curva", n: 15 }, { tipo: "curva", n: 14 }, { tipo: "curva", n: 1 }, { tipo: "km", m: 2500 }, { tipo: "inicio" },
+  ]);
+  assert.match(c, /^3 \| around T15, 5012 m from the start line$/m);
+  assert.match(c, /^4 \| around T14, 4900 m/m);
+  assert.match(c, /^5 \| around T1, 690 m/m);
+  assert.match(c, /^6 \| not near a known corner, 2500 m/m);
+  assert.match(c, /^7 \| already invalid when it started/m);
+  // A 15 não foi medida: pode dizer-se que foi lá, sem falar do tempo nem da condução.
+  assert.doesNotMatch(c, /^T15 \|/m);
+  assert.match(c, /say nothing about the time or the driving there, only that a lap was invalidated around one of them/);
 });
 
 test("ganhos, números oficiais, sítio da anulação e categoria do carro: tudo no mesmo contexto, uma vez", () => {

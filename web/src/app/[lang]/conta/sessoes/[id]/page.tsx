@@ -7,7 +7,7 @@ import { exigirConta } from "@/lib/conta";
 import { CircleCheck, Flag, Trophy } from "lucide-react";
 import { Cartao, CartaoResumo, Resumo } from "../../../_painel/blocos";
 import { condicaoDaSessao, temperaturaDaSessao, tipoDaSessao } from "@/lib/biblioteca";
-import { ondeAnulada, quilometros, zonasDasCurvas } from "@/lib/anulada";
+import { ondeAnulada, quilometros, zonasDaSessao } from "@/lib/anulada";
 import { lerAnuladas } from "@/lib/anulada-dados";
 import { escolherMapa, numerosOficiais } from "@/lib/mapa";
 import { emPreparacao, tracadoDaPista } from "@/lib/pista-real";
@@ -106,7 +106,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   const mapa = escolherMapa(voltas);
   const oficiais = numerosOficiais(s.jogo, s.condicoes);
   // Onde cada volta foi anulada, com a mesma numeração das curvas do mapa e das medidas.
-  const zonas = zonasDasCurvas(voltas, mapa?.mapa ?? null);
+  const zonas = zonasDaSessao(voltas);
   const onde = new Map(voltas.filter((v) => !v.valida).map((v) => [v.numero, ondeAnulada(anuladas.get(v.numero), zonas)]));
   const tiposOnde = new Set([...onde.values()].map((o) => o?.tipo));
   const invalida = (n: number) => {

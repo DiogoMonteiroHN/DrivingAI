@@ -39,7 +39,7 @@ export async function falarComEngenheiro(anterior: EstadoDebrief, dados: FormDat
 
   const { data: s, error } = await supabase
     .from("sessions")
-    .select("jogo, pista, carro, tipo_sessao, condicoes, created_at, laps(numero, tempo_ms, valida, s1_ms, s2_ms, s3_ms, microsetores_ms, corner_metrics(curva, travagem_m, vmin_kmh, aceleracao_m, delta_ms))")
+    .select("jogo, pista, carro, tipo_sessao, condicoes, created_at, laps(numero, tempo_ms, valida, s1_ms, s2_ms, s3_ms, microsetores_ms, mapa, corner_metrics(curva, travagem_m, vmin_kmh, aceleracao_m, delta_ms))")
     .eq("id", sessao)
     .eq("user_id", user.id)
     .maybeSingle();

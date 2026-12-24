@@ -1,6 +1,6 @@
 /** Onde o jogo anulou uma volta (`laps.anulada_m`, metros desde a meta) dito em curvas.
  *  Sem rede e sem Supabase (testado com node --test). */
-import type { Mapa } from "./mapa";
+import { escolherMapa, type Mapa } from "./mapa.ts";
 
 /** `inicio`: já começou anulada (a falta foi antes da meta ou logo a seguir). */
 export type OndeAnulada = { tipo: "inicio" } | { tipo: "curva"; n: number } | { tipo: "km"; m: number };
@@ -59,6 +59,12 @@ export function zonasDasCurvas(voltas: VoltaMedida[], mapa: Mapa | null): ZonaCu
     }
   }
   return zonas.sort((a, b) => a.de - b.de);
+}
+
+/** As zonas de uma sessão, com o mapa que a página dela mostra. A tabela das voltas e o debrief
+ *  usam as mesmas: senão, davam curvas diferentes para a mesma volta anulada. */
+export function zonasDaSessao(voltas: (VoltaMedida & Parameters<typeof escolherMapa>[0][number])[]): ZonaCurva[] {
+  return zonasDasCurvas(voltas, escolherMapa(voltas)?.mapa ?? null);
 }
 
 /** Onde foi anulada, ou `null` se não se sabe (voltas antigas, app ligada a meio…). Dentro de
