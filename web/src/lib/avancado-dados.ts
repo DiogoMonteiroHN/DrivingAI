@@ -12,6 +12,7 @@ import {
   aQueAbre, comprimirPar, maisRapidas, type Arranque, type Canais, type ErroPar, type LadoVolta, type MapaAvancado, type OpcaoFora, type Par, type Referencia, type RespostaPar,
 } from "./avancado-grafico";
 import { carroConhecido, categoriaConfirmada, rotuloCarro } from "./carros";
+import { voltasDeCategoriaCerta } from "./carros-dados";
 import { lerFicheiro, type OpcaoDuelo } from "./duelo-dados";
 import { analisar, claros, fecho, frases, resumo } from "./engenheiro-ve";
 import { escolherMapa, numerosOficiais } from "./mapa";
@@ -126,13 +127,8 @@ async function dosColegas(c: Contexto): Promise<OpcaoFora[] | null> {
   // O Duelo não diz se a categoria é certa: vê-se na sessão do colega, que a RLS deixa ler. Se
   // falhar, fica por confirmar.
   const porSaber = c.categoria ? [...vistas.values()].filter((o) => !o.mesmaCategoria) : [];
-  if (porSaber.length) {
-    const { data } = await c.supabase.from("laps").select("id, sessions!inner(condicoes)").in("id", porSaber.map((o) => o.id));
-    for (const l of (data ?? []) as unknown as { id: string; sessions: { condicoes: unknown } }[]) {
-      const o = vistas.get(l.id);
-      if (o) o.mesmaCategoria = mesmaCategoria(c, l.sessions.condicoes);
-    }
-  }
+  const certas = await voltasDeCategoriaCerta(c.supabase, porSaber.map((o) => o.id));
+  for (const o of porSaber) o.mesmaCategoria = certas.has(o.id);
   return [...vistas.values()].sort((a, b) => a.ms - b.ms);
 }
 

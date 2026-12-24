@@ -1,14 +1,14 @@
 import { HTML_LANG, type Locale, SEP_DECIMAL } from "@/i18n/config";
 import type { getDictionary } from "@/i18n/dictionaries";
 import { type Linha, nomePeriodo, type Periodo } from "@/lib/progresso";
-import { dizerCarro, rotuloCarro } from "@/lib/carros";
+import { type CategoriaCerta, dizerCarro, nomeCarroCerto } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { diferenca, tempoVolta } from "@/lib/tempos";
 
 type Dic = Awaited<ReturnType<typeof getDictionary>>;
 
-/** Tabela do progresso: uma linha por pista, carro e condição. */
-export function TabelaProgresso({ linhas, periodo, lang, d }: { linhas: Linha[]; periodo: Periodo; lang: Locale; d: Dic }) {
+/** Tabela do progresso: uma linha por pista, carro e condição. `certa`: sabe-se a categoria do carro. */
+export function TabelaProgresso({ linhas, certa, periodo, lang, d }: { linhas: Linha[]; certa: CategoriaCerta; periodo: Periodo; lang: Locale; d: Dic }) {
   const t = d.conta.progresso;
   const sep = SEP_DECIMAL[lang];
   const condicoes = t.condicoes as Record<string, string>;
@@ -39,7 +39,7 @@ export function TabelaProgresso({ linhas, periodo, lang, d }: { linhas: Linha[];
             return (
               <tr key={`${l.pista}|${l.carro}|${l.condicao}`} className="border-b border-linha">
                 <th scope="row" className="p-2 font-normal">{pista(l.pista)}</th>
-                {comCarro && <td className="p-2 whitespace-nowrap">{rotuloCarro(l.carro, lang)}</td>}
+                {comCarro && <td className="p-2 whitespace-nowrap">{nomeCarroCerto(l.carro, certa({ ...l, desde: (l.anterior ?? l.atual).inicio }), lang) ?? l.carro}</td>}
                 <td className="p-2">{condicoes[l.condicao] ?? l.condicao}</td>
                 <td className="p-2 whitespace-nowrap">{quando(l.atual.inicio)}</td>
                 <td className="p-2 text-right font-titulo tabular-nums">{tempoVolta(l.atual.melhor_ms, sep)}</td>

@@ -2,15 +2,15 @@ import { HTML_LANG, type Locale, SEP_DECIMAL } from "@/i18n/config";
 import type { getDictionary } from "@/i18n/dictionaries";
 import { gruposEquipa, type LinhaEquipa } from "@/lib/equipa";
 import { nomePeriodo, type Periodo } from "@/lib/progresso";
-import { dizerCarro, rotuloCarro } from "@/lib/carros";
+import { type CategoriaCerta, dizerCarro, nomeCarroCerto } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { deltaMs, tempoVolta } from "@/lib/tempos";
 
 type Dic = Awaited<ReturnType<typeof getDictionary>>;
 
 /** Uma tabela por pista, carro e condição: os colegas pela melhor volta do período. */
-export function TabelaEquipa({ linhas, periodo, inicio, lang, d }: {
-  linhas: LinhaEquipa[]; periodo: Periodo; inicio: string; lang: Locale; d: Dic;
+export function TabelaEquipa({ linhas, certa, periodo, inicio, lang, d }: {
+  linhas: LinhaEquipa[]; certa: CategoriaCerta; periodo: Periodo; inicio: string; lang: Locale; d: Dic;
 }) {
   const sep = SEP_DECIMAL[lang];
   const t = d.conta.equipa;
@@ -25,7 +25,7 @@ export function TabelaEquipa({ linhas, periodo, inicio, lang, d }: {
       {grupos.map((g, i) => {
         const titulo = [
           rotuloPista(g.pista, d.conta.sessoes.pistaId, lang),
-          comCarro ? rotuloCarro(g.carro, lang) : null,
+          comCarro ? nomeCarroCerto(g.carro, certa(g), lang) ?? g.carro : null,
           condicoes[g.condicao] ?? g.condicao,
         ].filter(Boolean).join(" · ");
         return (

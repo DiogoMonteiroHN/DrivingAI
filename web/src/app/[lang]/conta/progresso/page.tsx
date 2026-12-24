@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { hasLocale, HTML_LANG } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import { dizerCarro } from "@/lib/carros";
+import { lerCategoriaCerta } from "@/lib/carros-dados";
 import { exigirConta } from "@/lib/conta";
 import { inicioAtual } from "@/lib/equipa";
 import { Flag, MapPin, TrendingUp } from "lucide-react";
@@ -29,6 +31,8 @@ export default async function Progresso({ params, searchParams }: PageProps<"/[l
     resumos = (data ?? []) as Resumo[];
   }
   const linhas = linhasProgresso(resumos);
+  // Só se diz o carro com mais do que um (ou só com F2): só aí é preciso saber se a categoria é certa.
+  const certa = conta && dizerCarro(linhas.map((l) => l.carro)) ? await lerCategoriaCerta(conta.supabase, { userId: conta.user.id }) : () => false;
   const num = new Intl.NumberFormat(HTML_LANG[lang]);
   // O resumo conta só o período escolhido que está a decorrer (a tabela mostra também o
   // último período de pistas onde não andaste agora).
@@ -60,7 +64,7 @@ export default async function Progresso({ params, searchParams }: PageProps<"/[l
             {atrasado && <p role="status" className="text-texto-2">{t.atrasado}</p>}
             {linhas.length > 0 && (
               <Cartao>
-                <TabelaProgresso linhas={linhas} periodo={periodo} lang={lang} d={d} />
+                <TabelaProgresso linhas={linhas} certa={certa} periodo={periodo} lang={lang} d={d} />
               </Cartao>
             )}
           </>

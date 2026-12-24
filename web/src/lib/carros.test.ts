@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { carroConhecido, carroF1Valido, carrosF1, categoriaConfirmada, dizerCarro, nomeCarro, nomeCarroDaSessao, rotuloCarro } from "./carros.ts";
+import {
+  carroConhecido, carroF1Valido, carrosF1, categoriaCertaPor, categoriaConfirmada, dizerCarro, nomeCarro, nomeCarroCerto, nomeCarroDaSessao, rotuloCarro,
+} from "./carros.ts";
 
 test("F1 e F2 têm nomes diferentes nas 4 línguas", () => {
   for (const lang of ["pt", "br", "es", "en"]) {
@@ -61,6 +63,34 @@ test("título e lista das sessões: uma sessão antiga não diz F1 2026", () => 
   assert.equal(s("f2", { inicio: "seco" }), "F2");
   assert.equal(s("carro:?", null), "Carro desconhecido");
   assert.equal(s("carro:132", null, "iracing"), null);
+});
+
+test("tabelas: um F1 sem a categoria confirmada não diz F1 2026", () => {
+  assert.equal(nomeCarroCerto("f1", true, "pt"), "F1 2026");
+  assert.deepEqual(["pt", "br", "es", "en"].map((l) => nomeCarroCerto("f1", false, l)),
+    ["Categoria por confirmar", "Categoria não confirmada", "Categoría sin confirmar", "Category not confirmed"]);
+  // Estas chaves só existem desde a 0.2.2; nos outros jogos fica como estava.
+  assert.equal(nomeCarroCerto("f2", false, "pt"), "F2");
+  assert.equal(nomeCarroCerto("carro:?", false, "pt"), "Carro desconhecido");
+  assert.equal(nomeCarroCerto("carro:132", false, "pt", "iracing"), null);
+});
+
+test("uma linha de várias sessões só tem a categoria certa se todas a tiverem", () => {
+  const s = (pista: string, condicoes: unknown, carro = "f1", dia = "20") => ({ created_at: `2026-12-${dia}T10:00:00+00:00`, jogo: "f1-25", pista, carro, condicoes });
+  const certa = categoriaCertaPor([
+    s("pista:3", { inicio: "Seco", curvas: "oficiais" }), s("pista:3", { inicio: "chuva" }),
+    s("pista:5", { inicio: "seco", curvas: "oficiais" }), s("pista:5", { condicao: "SECO" }), s("pista:7", {}), s("pista:9", { inicio: "seco" }, "f2"), s("pista:7", {}, "f1", "12"),
+  ]);
+  const linha = (pista: string, condicao?: string, carro = "f1") => certa({ pista, carro, condicao });
+  assert.equal(linha("pista:3", "seco"), true);
+  assert.equal(linha("pista:3", "chuva"), false);
+  assert.equal(linha("pista:3"), false, "sem condição: conta a sessão de chuva");
+  assert.equal(linha("pista:5", "seco"), false, "a condição compara-se como a base de dados a escreve");
+  assert.equal(linha("pista:7", "desconhecida"), false);
+  assert.equal(linha("pista:9", "seco", "f2"), true);
+  assert.equal(certa({ jogo: "iracing", pista: "pista:7", carro: "f1", condicao: "desconhecida" }), true, "outro jogo: outra linha");
+  // Uma linha só das últimas semanas não perde o nome por uma sessão mais antiga.
+  assert.deepEqual(["2026-12-14", "2026-12-20", "2026-12-21"].map((desde) => certa({ pista: "pista:7", carro: "f1", desde })), [false, false, true]);
 });
 
 test("só as chaves da app são válidas num endereço", () => {

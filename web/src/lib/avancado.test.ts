@@ -267,6 +267,24 @@ test("chicane: quem travou para o outro vértice não \"só levantou o pé\"", (
   assert.deepEqual(medirLado(pedais([[380, 490]], [], 470), { curva: 1, w0: 400, w1: 650 }).pedal, "levanta");
 });
 
+test("curva só do mapa: quem travou nesse pé levantado também não \"só levantou\"", () => {
+  const t = { curva: 5, w0: 400, w1: 500, vertice: 440, pedais: [300, 560] as [number, number] };
+  const m = (...x: Parameters<typeof pedais>) => {
+    const { pedal, travagemM, continua } = medirLado(pedais(...x), t);
+    // Sem pedal, fica dito que não foi a fundo: a curva não passa por reta.
+    assert.equal(continua, pedal ? undefined : true);
+    return [pedal, travagemM];
+  };
+  assert.deepEqual(m([[380, 450]], [], 440), ["levanta", 380]);
+  // Travou dos 320 aos 380 m e chegou ao troço ainda sem acelerar; ou só tocou no travão.
+  assert.deepEqual(m([[320, 450]], [[320, 380]], 440), [null, null]);
+  assert.deepEqual(m([[410, 430]], [[415, 418]], 440), [null, null]);
+  // Num buraco antes do troço, dentro do mesmo pé levantado, cabia uma travagem.
+  assert.deepEqual(m([[320, 450]], [], 440, [330, 370]), [null, null]);
+  // Travar já para a curva seguinte não muda o que se fez nesta.
+  assert.deepEqual(m([[420, 450], [520, 700]], [[530, 600]], 440), ["levanta", 420]);
+});
+
 test("chicane: travagens de vértices diferentes não se comparam", () => {
   // As duas são mais lentas no 2.º vértice. A outra trava aos 320 m e outra vez aos 450; a escolhida
   // uma só vez, aos 332: travou 12 m mais tarde, não 118 m mais cedo.

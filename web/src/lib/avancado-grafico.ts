@@ -37,8 +37,8 @@ export type LadoCurva = {
   /** Mudança mais baixa (sem ponto morto nem marcha-atrás). */
   mudanca: number | null;
   ms: number | null;
-  /** Numa curva que só o mapa tem: largou o acelerador ali e no fim ainda não tinha voltado a
-   *  fundo. Pode ser já para a curva seguinte, por isso o `pedal` fica por saber. */
+  /** Numa curva que só o mapa tem: não foi a fundo, mas o `pedal` fica por saber. No fim ainda não
+   *  tinha voltado a fundo (pode ser já para a curva seguinte), ou não se viu se só levantou o pé. */
   continua?: true;
 };
 

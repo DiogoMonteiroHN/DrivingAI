@@ -135,6 +135,9 @@ function zonas(s: Amostra[], sim: (x: Amostra) => boolean, juntar: boolean): Zon
 const aTravar = (x: Amostra) => x.trav >= TRAVAO;
 const aFundo = (x: Amostra) => x.acel >= ACEL_FUNDO;
 const semFundo = (x: Amostra) => !aFundo(x);
+/** Só levantou o pé se se viu tudo e não tocou no travão: um toque não é uma travagem, mas também não
+ *  é só levantar o pé. */
+const soLevantou = (l: Amostra[]) => seguidas(l) && !l.some(aTravar);
 /** Entre dois metros viu-se tudo e nunca `sim` (mais do que um toque). */
 const nunca = (s: Amostra[], de: number, ate: number, sim: (x: Amostra) => boolean) =>
   semBuracos(s, de, ate) && zonas(noTroco(s, de, ate), sim, false).length === 0;
@@ -170,24 +173,27 @@ function entrada(seg: Amostra[], troco: Amostra[], ate: number, tudo: boolean): 
   const levanta = daqui(semFundo);
   const de = Math.min(primeiroIndice(seg, (x) => x.d >= troco[0].d), ...levanta.map((z) => z.de));
   const fim = Math.max(primeiroIndice(seg, (x) => x.d > ate), ...levanta.map((z) => z.ate + 1));
-  if (!tudo || !seguidas(seg.slice(de, fim)) || seg.slice(de, fim).some(aTravar)) return nada;
+  if (!tudo || !soLevantou(seg.slice(de, fim))) return nada;
   if (levanta.length) return { ...nada, pedal: "levanta", em: onde(levanta) };
   return { ...nada, pedal: troco.every(aFundo) ? "fundo" : null };
 }
 
 /** Numa curva que só o mapa tem, só conta o que começou e acabou ali: um pedal que já vinha assim
- *  é a saída da curva anterior, e um que assim continua pode ser a travagem da seguinte
- *  (`continua`). `fim`: a última amostra com o pedal assim. */
+ *  é a saída da curva anterior, e um que assim continua pode ser a travagem da seguinte. Quem
+ *  travou nesse pé levantado, mesmo antes do troço, não "só levantou". Nos dois casos não se diz o
+ *  que fez, mas não foi a fundo (`continua`). `fim`: a última amostra com o pedal assim. */
 function passagem(seg: Amostra[], troco: Amostra[], tudo: boolean): Entrada & { fim: number | null; continua?: true } {
   const nada = { pedal: null, em: null, pe: null, fim: null };
   if (tudo && troco.every(aFundo)) return { ...nada, pedal: "fundo" };
   const daqui = (sim: (x: Amostra) => boolean) => zonas(seg, sim, true).filter((z) => z.de > 0 && seg[z.ate].d >= troco[0].d);
-  const largou = daqui((x) => !aFundo(x));
-  for (const [pedal, todos] of [["trava", daqui(aTravar)], ["levanta", tudo ? largou : []]] as const) {
-    const bocados = todos.filter((z) => z.ate < seg.length - 1);
+  const largou = daqui(semFundo);
+  const acabou = (z: Zona) => z.ate < seg.length - 1;
+  const [travou, levantou] = [daqui(aTravar).filter(acabou), largou.filter(acabou)];
+  const levanta = tudo && levantou.every((z) => soLevantou(seg.slice(z.de, z.ate + 1)));
+  for (const [pedal, bocados] of [["trava", travou], ["levanta", levanta ? levantou : []]] as const) {
     if (bocados.length) return { ...nada, pedal, em: bocados.length === 1 ? comeco(seg, bocados[0]) : null, fim: bocados[bocados.length - 1].ate };
   }
-  return largou.some((z) => z.ate === seg.length - 1) ? { ...nada, continua: true } : nada;
+  return largou.length ? { ...nada, continua: true } : nada;
 }
 
 /** O troço de uma curva numa sessão com os números oficiais (`trocosDasZonas`). */
