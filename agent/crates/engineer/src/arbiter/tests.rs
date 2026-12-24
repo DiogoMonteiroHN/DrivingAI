@@ -253,3 +253,32 @@ fn waits_while_the_driver_is_talking_except_for_danger() {
     a.finished_speaking(200);
     assert_eq!(said(a.poll(st(5_000), &p)).as_deref(), Some("tip"));
 }
+
+#[test]
+fn a_phrase_that_is_not_recorded_is_not_said_and_does_not_take_the_turn() {
+    let p = DriverPrefs::default();
+    let mut a = Arbiter::new();
+    a.set_recorded(Recorded::new(|t| t != "texto sem"));
+    a.push(msg("sem", Topic::Braking, Priority::High, 0), &p);
+    a.push(msg("com", Topic::Braking, Priority::Normal, 0), &p);
+    // A de prioridade mais alta não se diz: a outra não espera por ela.
+    assert_eq!(said(a.poll(st(100), &p)).as_deref(), Some("com"));
+    assert_eq!(a.poll(st(5_000), &p), None);
+    assert_eq!(a.dropped(), 1);
+    // A equipa observou as duas; só uma foi dita.
+    let s = a.team_summary();
+    assert_eq!((s[0].observed, s[0].said), (2, 1), "{s:?}");
+    // Nem um aviso crítico por gravar interrompe a voz, e não deixa ficar o que substituía.
+    a.push(msg("aviso", Topic::Safety, Priority::High, 5_000), &p);
+    let novo = Message::new(
+        "aviso",
+        Topic::Safety,
+        Priority::Critical,
+        "texto sem",
+        5_100,
+        9_000,
+    );
+    a.push(novo, &p);
+    assert!(a.pending().is_empty());
+    assert_eq!(a.poll(st(5_200), &p), None);
+}

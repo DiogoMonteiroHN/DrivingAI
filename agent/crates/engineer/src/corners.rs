@@ -25,6 +25,9 @@ pub const BOARDS_M: [f32; 4] = [200.0, 150.0, 100.0, 50.0];
 const BOARD_SNAP_M: f32 = 20.0;
 /// Distância máxima (m) dita ao piloto antes da curva.
 const MAX_SPOKEN_M: f32 = 250.0;
+/// Diferença (m) de travagem ou de acelerador a partir da qual não se diz o conselho: é má medição
+/// ou outra maneira de fazer a curva. É também o maior número de metros que a voz tem gravado.
+const MAX_GAP_ADVICE_M: f32 = 100.0;
 /// Margem (m) antes da meta para o fim da janela da última curva.
 const END_MARGIN_M: f32 = 30.0;
 /// Máximo de curvas por volta (proteção contra dados estranhos).
@@ -356,7 +359,8 @@ pub fn renumber_like(fixed: &[Corner], current: &[Corner]) -> Vec<Corner> {
 }
 
 /// Conselho para uma curva, a partir das amostras do piloto (volta completa ou em curso)
-/// e da volta de referência. `None` se não perder pelo menos `min_loss_ms`.
+/// e da volta de referência. `None` se não perder pelo menos `min_loss_ms`, ou se o que há a
+/// corrigir são só metros a mais para se dizerem ([`MAX_GAP_ADVICE_M`]).
 pub fn advise(
     mine: &[Sample],
     reference: &Lap,
@@ -370,7 +374,12 @@ pub fn advise(
         return None;
     }
     let m = measure_like_samples(mine, corner)?;
-    let findings = findings(&m, corner);
+    let mut findings = findings(&m, corner);
+    let found = !findings.is_empty();
+    findings.retain(can_be_told);
+    if found && findings.is_empty() {
+        return None;
+    }
     let messages: Vec<String> = if findings.is_empty() {
         vec![message(corner, &m, None)]
     } else {
@@ -431,6 +440,16 @@ fn findings(mine: &Corner, target: &Corner) -> Vec<Finding> {
         });
     }
     f
+}
+
+/// Os metros deste problema cabem num conselho ([`MAX_GAP_ADVICE_M`])?
+fn can_be_told(f: &Finding) -> bool {
+    match f {
+        Finding::BrakesEarly { by_m }
+        | Finding::BrakesLate { by_m }
+        | Finding::LateThrottle { by_m } => *by_m <= MAX_GAP_ADVICE_M,
+        Finding::SlowApex { .. } | Finding::Gear { .. } => true,
+    }
 }
 
 /// Distância até à curva (m) dita como placa ("placa dos 100") ou em metros.

@@ -3,6 +3,7 @@
 use super::*;
 use drivingai_telemetry_f1::{Header, LapData, PacketCarTelemetry, PacketLapData, PacketSession};
 
+mod flashback;
 mod meta;
 
 const UID: u64 = 42;

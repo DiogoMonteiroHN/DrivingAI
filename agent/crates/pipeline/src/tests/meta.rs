@@ -54,6 +54,7 @@ struct Jogo {
     idade: u8,
     voltas: Vec<ClosedLap>,
     desfeitas: Vec<u8>,
+    outro_jogo: bool,
 }
 
 impl Jogo {
@@ -71,11 +72,28 @@ impl Jogo {
             idade: 0,
             voltas: Vec::new(),
             desfeitas: Vec::new(),
+            outro_jogo: false,
         }
     }
 
+    /// Outro jogo, com os pacotes já traduzidos pelo crate dele.
+    fn de(game: Game) -> Self {
+        let mut j = Self::novo(1);
+        let (track, car) = (Some("pista:9".into()), Some("carro:7".into()));
+        j.p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        j.p.set_source(Source { game, track, car });
+        j.outro_jogo = true;
+        j.manda(&session_of_type(1));
+        j
+    }
+
     fn manda(&mut self, b: &[u8]) {
-        self.p.on_datagram(b, self.agora as u64);
+        if self.outro_jogo {
+            let packet = drivingai_telemetry_f1::parse(b).unwrap();
+            self.p.on_packet(&packet, self.agora as u64);
+        } else {
+            self.p.on_datagram(b, self.agora as u64);
+        }
         self.desfeitas
             .extend(self.p.take_undone_laps().iter().map(|d| d.1));
         self.voltas.extend(self.p.take_closed_laps());
@@ -298,4 +316,90 @@ fn an_estimated_time_is_never_the_best_lap_the_target_or_the_ideal() {
         "{dito:?}"
     );
     assert_eq!(j.p.snapshot().target_ms, Some(j.tempos[1]));
+}
+
+const OUTROS_JOGOS: [Game; 3] = [Game::IRacing, Game::Acc, Game::Lmu];
+
+#[test]
+fn in_the_other_games_the_last_lap_waits_for_its_time_after_the_session_ends() {
+    // O fim da sessão entre a meta e o tempo oficial (no iRacing, o cool-down): o jogo continua a
+    // mandar amostras, e a volta fecha com o tempo dele.
+    for game in OUTROS_JOGOS {
+        let mut j = Jogo::de(game);
+        j.volta(1, 0.0, Meta::Certa);
+        j.volta(2, 9.0, Meta::SoNoHistorico);
+        j.segue(3, 10.0);
+        j.acaba();
+        assert_eq!(j.numeros(), [1], "{game:?}: a volta 2 continua à espera");
+        j.ultima = j.tempos[1];
+        j.segue(3, 900.0);
+        assert_eq!(j.numeros(), [1, 2], "{game:?}");
+        assert!(j.desfeitas.is_empty(), "{game:?}");
+        com_tempo(&j.voltas[1], j.tempos[1]);
+    }
+}
+
+#[test]
+fn in_the_other_games_a_time_that_takes_more_than_a_second_still_counts() {
+    // O tempo oficial chega depois de a volta fechar com a estimativa: ainda à espera (aos 500 m)
+    // ou já entregue (aos 900 m).
+    for game in OUTROS_JOGOS {
+        for (metros, desfeitas) in [(500.0, vec![]), (900.0, vec![1])] {
+            let mut j = Jogo::de(game);
+            j.volta(1, 0.0, Meta::SoNoHistorico);
+            j.segue(2, metros);
+            let ecra = j.p.snapshot();
+            assert_eq!((ecra.target_ms, ecra.ideal_ms), (None, None), "{game:?}");
+            assert!(j.voltas.iter().all(|c| c.lap.time_estimated));
+            j.ultima = j.tempos[0];
+            j.segue(2, 1_000.0);
+            let ecra = j.p.snapshot();
+            assert_eq!(ecra.target_ms, Some(j.tempos[0]), "{game:?}");
+            assert!(ecra.ideal_ms.is_some());
+            let dito = j.p.on_driver_said("qual é a minha melhor volta", 0);
+            assert!(dito.is_some_and(|t| t.contains("volta 1")), "{game:?}");
+            assert_eq!(j.desfeitas, desfeitas, "{game:?}: a de antes sai da cloud");
+            com_tempo(j.voltas.last().expect("volta 1"), j.tempos[0]);
+        }
+    }
+}
+
+#[test]
+fn a_first_packet_with_the_old_distance_does_not_cost_the_microsectors_or_the_map() {
+    let mut j = Jogo::novo(15);
+    j.volta(1, 300.0, Meta::Certa);
+    // O número já é o da volta 2, a distância ainda é a do fim da 1.
+    j.quadro(2, LEN - 1.0, 0.0, true);
+    j.volta(2, 0.0, Meta::Certa);
+    j.segue(3, 900.0);
+    assert_eq!(j.numeros(), [1, 2]);
+    com_tempo(&j.voltas[1], j.tempos[1]);
+    assert_eq!(j.voltas[1].corners.len(), 3);
+    assert!(j.voltas[1].map.is_some(), "a melhor volta traz o mapa");
+}
+
+#[test]
+fn a_flashback_into_the_last_metres_keeps_the_target_right() {
+    let mut j = Jogo::novo(15);
+    j.volta(1, 1_500.0, Meta::Certa);
+    j.volta(2, 0.0, Meta::Certa);
+    let (anterior, desfeita) = (j.tempos[0], j.tempos[1]);
+    j.segue(3, 300.0);
+    // Para os 3850 m de 4000: o jogo só repõe a "última volta" 3 pacotes depois.
+    let fim = desfeita as f32 - (LEN - 3_850.0) / VMAX * 1000.0;
+    j.inicio = (3_850.0, fim);
+    j.segue(2, 3_853.0);
+    j.ultima = anterior;
+    j.tempos.pop();
+    j.volta(2, 35.0, Meta::SoNoHistorico);
+    let refeita = j.tempos[1];
+    assert_ne!(refeita, desfeita);
+    // O tempo oficial chega uns pacotes depois da meta.
+    j.segue(3, 10.0);
+    j.ultima = refeita;
+    j.segue(3, 900.0);
+    assert_eq!(j.numeros(), [1, 2]);
+    let l = &j.voltas[1].lap;
+    assert_eq!((l.time_ms, l.time_estimated), (refeita, false));
+    assert_eq!(j.p.snapshot().target_ms, Some(refeita));
 }

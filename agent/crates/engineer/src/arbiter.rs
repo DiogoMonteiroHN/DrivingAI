@@ -12,6 +12,7 @@
 use crate::corners::Corner;
 use crate::live::Call;
 use crate::prefs::{DriverPrefs, Topic};
+use crate::speech::Recorded;
 use crate::team::{Specialist, TeamBoard, TeamLine};
 
 /// Importância de uma mensagem (menor = mais importante).
@@ -126,11 +127,17 @@ pub struct Arbiter {
     dropped: u64,
     /// Última observação de cada especialista (painel "Ver equipa").
     team: TeamBoard,
+    recorded: Recorded,
 }
 
 impl Arbiter {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// As frases que a voz tem gravadas: em pista só se dizem essas.
+    pub fn set_recorded(&mut self, recorded: Recorded) {
+        self.recorded = recorded;
     }
 
     /// Prioridade do que está a ser dito agora (se a voz está a falar).
@@ -142,7 +149,7 @@ impl Arbiter {
         &self.queue
     }
 
-    /// Mensagens descartadas (caducadas, silenciadas ou por falta de espaço).
+    /// Mensagens descartadas (caducadas, silenciadas, por gravar ou por falta de espaço).
     pub fn dropped(&self) -> u64 {
         self.dropped
     }
@@ -164,11 +171,18 @@ impl Arbiter {
     }
 
     /// Entrega uma mensagem. Uma mensagem com o mesmo `key` substitui a anterior.
-    /// Fica sempre no painel da equipa, mesmo que o tema esteja silenciado.
+    /// Fica sempre no painel da equipa, mesmo que o tema esteja silenciado ou que a frase não
+    /// esteja gravada (nesse caso não se diz: não entra na fila).
     pub fn push(&mut self, msg: Message, prefs: &DriverPrefs) {
         self.team
             .observe(msg.from, msg.priority, &msg.text, msg.created_ms);
         if prefs.is_muted(msg.topic) || msg.text.trim().is_empty() {
+            self.dropped += 1;
+            return;
+        }
+        if !self.recorded.has(&msg.text) {
+            // A que esta vinha substituir já não vale.
+            self.queue.retain(|m| m.key != msg.key);
             self.dropped += 1;
             return;
         }

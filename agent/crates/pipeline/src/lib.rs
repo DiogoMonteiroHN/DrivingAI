@@ -13,6 +13,7 @@ use drivingai_core::{Lap, Sample};
 use drivingai_engineer::car_health::{CarHealth, HealthCall};
 use drivingai_engineer::conditions::{Aviso, Condicoes, Previsao};
 use drivingai_engineer::learn::{Suggestion, UsageLog};
+use drivingai_engineer::speech::Recorded;
 use drivingai_engineer::spotter::{CarLap, CarPose, SpotCall, Spotter};
 use drivingai_engineer::steward::{Counters, Steward, StewardCall};
 use drivingai_engineer::tyres::TyreWatch;
@@ -119,7 +120,7 @@ pub struct Pipeline {
     /// F1 25: a última volta que já saiu (número, tempo em ms). Se um flashback voltar para
     /// dentro dela, a app tem de a desfazer.
     emitida: Option<(u8, u32)>,
-    /// F1 25: essa volta, se saiu sem o tempo oficial. Se ele chegar, sai outra vez, completa.
+    /// A última volta que saiu, se foi sem o tempo oficial. Se ele chegar, sai outra vez, completa.
     sem_tempo: Option<ClosedLap>,
     /// Voltas que já tinham saído e que um flashback apagou, ou cujo tempo oficial só chegou
     /// depois, por ler: (geração, número).
@@ -134,6 +135,8 @@ pub struct Pipeline {
     lingua: drivingai_engineer::Lingua,
     /// Conselho de curva (escrito em PT-PT) na língua da voz; `None`: não se diz.
     traduzir: Traduzir,
+    /// As frases que a voz tem gravadas (ver [`Self::set_recorded`]).
+    gravadas: Recorded,
     /// Voltas que contavam quando se sugeriu a última pausa (para não insistir).
     fatigue_at: Option<usize>,
     /// Saídas de pista por volta (3.11): (volta, teve saída), só voltas sem boxes nem
@@ -519,6 +522,7 @@ impl Pipeline {
             end_summary: Vec::new(),
             lingua: drivingai_engineer::Lingua::PtPt,
             traduzir: Arc::new(|m: &str| Some(m.to_string())),
+            gravadas: Recorded::default(),
             fatigue_at: None,
             saidas: Vec::new(),
             avisos_limites: None,
@@ -1159,8 +1163,8 @@ impl Pipeline {
         if let Packet::Event(e) = packet
             && matches!(e.event, Event::SessionEnded)
         {
-            // A última volta pode ainda estar à espera do tempo oficial: entra no resumo.
-            self.close_waiting_lap(true);
+            // F1 25: a última volta pode ainda estar à espera do tempo oficial, e entra no resumo.
+            self.close_waiting_lap();
             self.flush_closed_laps();
             self.end_summary = self.session_summary(true);
             self.acabou = true;
@@ -1765,8 +1769,8 @@ impl Pipeline {
 
     /// Fecha já a volta que ainda esperava pelo tempo oficial (ver
     /// [`F1SessionTracker::close_pending`]).
-    fn close_waiting_lap(&mut self, ended: bool) {
-        if let Some(lap) = self.tracker.close_pending(ended).cloned() {
+    fn close_waiting_lap(&mut self) {
+        if let Some(lap) = self.tracker.close_pending().cloned() {
             self.lap_closed(lap, self.clock_ms);
         }
     }
@@ -1847,7 +1851,7 @@ impl Pipeline {
     fn emit_closed(&mut self, mut c: ClosedLap) {
         c.licenca = self.licenca.resumo();
         self.emitida = (c.game == Game::F1_25).then_some((c.lap.number, c.lap.time_ms));
-        self.sem_tempo = (c.game == Game::F1_25 && c.lap.time_estimated).then(|| c.clone());
+        self.sem_tempo = c.lap.time_estimated.then(|| c.clone());
         if self.closed_laps.len() >= MAX_CLOSED_LAPS {
             self.closed_laps.pop_front();
         }
@@ -1960,6 +1964,14 @@ impl Pipeline {
     pub fn set_language(&mut self, lingua: drivingai_engineer::Lingua, traduzir: Traduzir) {
         self.lingua = lingua;
         self.traduzir = traduzir;
+    }
+
+    /// As frases que a voz tem gravadas. Em pista só se dizem essas: as outras não gastam a vez
+    /// nem contam como ditas. Por defeito (sem voz ligada), todas servem.
+    pub fn set_recorded(&mut self, gravadas: Recorded) {
+        self.coach.set_recorded(gravadas.clone());
+        self.arbiter.set_recorded(gravadas.clone());
+        self.gravadas = gravadas;
     }
 
     /// Uma frase do motor (escrita em PT-PT) na língua da voz, para mostrar: o texto dos
@@ -2303,10 +2315,10 @@ impl Pipeline {
         std::mem::take(&mut self.end_summary)
     }
 
-    /// A volta à espera sai já (fim da sessão ou da app), mesmo que ainda esperasse pelo tempo
-    /// oficial. Também deixa pronto o resumo da licença da sessão até agora.
+    /// A volta à espera sai já (fim da sessão ou da app); no F1 25, mesmo que ainda esperasse
+    /// pelo tempo oficial. Também deixa pronto o resumo da licença da sessão até agora.
     pub fn flush_closed_laps(&mut self) {
-        self.close_waiting_lap(false);
+        self.close_waiting_lap();
         if let Some(h) = self.held_lap.take() {
             self.emit_closed(h);
         }
@@ -2430,6 +2442,7 @@ impl Pipeline {
         self.spot_laps.clear();
         self.corrida_formacao = false;
         self.coach = LiveCoach::new();
+        self.coach.set_recorded(self.gravadas.clone());
         self.coach.set_condition(condition);
         self.arbiter.clear();
         self.arbiter.clear_team();
@@ -2577,6 +2590,15 @@ impl Pipeline {
         let (Some((x, z)), true) = (self.pos, d.is_finite() && d >= 0.0) else {
             return;
         };
+        // O primeiro ponto ainda era o do fim da volta anterior (o tracker também o deita fora).
+        if let [only] = self.path[..]
+            && self
+                .tracker
+                .track_length_m()
+                .is_some_and(|len| only.0 - d > len / 2.0)
+        {
+            self.path.clear();
+        }
         if self.path.len() < MAX_PATH && self.path.last().is_none_or(|p| d >= p.0 + PATH_STEP_M) {
             self.path.push((d, x, z));
         }

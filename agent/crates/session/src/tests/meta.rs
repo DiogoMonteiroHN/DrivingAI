@@ -131,7 +131,7 @@ fn after_a_flashback_no_sample_carries_the_telemetry_of_before() {
 
 /// O histórico do carro `car`: as voltas com tempo `times` e, se `running`, mais uma a decorrer
 /// (com um tempo já a contar, para se ver que nunca é usado).
-fn history(car: u8, times: &[u32], running: bool) -> Packet {
+pub(super) fn history(car: u8, times: &[u32], running: bool) -> Packet {
     let mut laps = [LapHistory::default(); MAX_HISTORY_LAPS];
     for (l, &t) in laps.iter_mut().zip(times) {
         *l = LapHistory {
@@ -177,7 +177,7 @@ fn espera(tr: &mut F1SessionTracker, pacotes: std::ops::Range<u32>) {
     }
 }
 
-fn ultima(tr: &F1SessionTracker) -> (u8, u32, bool) {
+pub(super) fn ultima(tr: &F1SessionTracker) -> (u8, u32, bool) {
     let l = tr.laps().laps().last().expect("volta");
     (l.number, l.time_ms, l.time_estimated)
 }
@@ -255,11 +255,30 @@ fn the_official_time_is_waited_for_and_can_still_come_later() {
     tr.push(&lap_data(3, 700.0, 11_200, false, 16_005));
     assert_eq!(tr.take_completed(), None);
     assert!(ultima(&tr).2);
-    // Nos outros jogos espera-se o mesmo de sempre e não se completa nada.
-    let mut tr = volta_2_sem_tempo(false, LAP_TIME_WAIT_PACKETS);
-    assert!(ultima(&tr).2);
-    tr.push(&lap_data(3, 100.0, 1_600, false, 16_005));
-    assert_eq!((tr.take_completed(), ultima(&tr).2), (None, true));
+}
+
+#[test]
+fn in_the_other_games_a_late_official_time_also_completes_the_lap() {
+    // iRacing, ACC e LMU: espera-se o mesmo de sempre (cerca de 1 s) e fecha com a estimativa,
+    // que não é a melhor volta de ninguém.
+    let mut tr = volta_2_sem_tempo(false, LAP_TIME_WAIT_PACKETS - 1);
+    assert_eq!(ultima(&tr).0, 1, "à espera");
+    espera(&mut tr, 59..90);
+    assert_eq!((ultima(&tr).0, ultima(&tr).2), (2, true));
+    // O tempo que chega 1,5 s depois da meta é o dela.
+    assert!(
+        tr.push(&lap_data(3, 90.0, 1_440, false, 15_990)).is_none(),
+        "não fecha outra vez"
+    );
+    assert_eq!(tr.take_completed(), Some(2));
+    assert_eq!(ultima(&tr), (2, 15_990, false));
+    assert_eq!(tr.laps().best_lap().map(|l| l.number), Some(2));
+    // Um tempo que não pode ser o desta volta, ou já na segunda metade da seguinte, não serve.
+    for (d, ms) in [(90.0, 15_900), (90.0, 0), (700.0, 15_990)] {
+        let mut tr = volta_2_sem_tempo(false, 90);
+        tr.push(&lap_data(3, d, 11_200, false, ms));
+        assert_eq!((tr.take_completed(), ultima(&tr).2), (None, true));
+    }
 }
 
 #[test]
@@ -321,18 +340,149 @@ fn a_whole_lap_lost_in_the_network_never_gives_its_time_to_the_one_before() {
 #[test]
 fn the_waiting_lap_closes_when_the_session_ends() {
     let mut tr = volta_2_sem_tempo(true, 5);
-    let l = tr.close_pending(true).expect("a volta 2 fecha");
+    let l = tr.close_pending().expect("a volta 2 fecha");
     assert_eq!((l.number, l.time_estimated), (2, true));
-    assert!(tr.close_pending(true).is_none());
+    assert!(tr.close_pending().is_none());
     // O jogo ainda manda os históricos todos a seguir à classificação.
     tr.push(&history(0, &[16_000, 16_002], false));
     tr.push(&history(0, &[16_000, 16_002], false));
     assert_eq!(tr.take_completed(), Some(2));
     assert_eq!(ultima(&tr), (2, 16_002, false));
-    // Noutro jogo, uma pausa não é o fim: continua à espera do tempo.
+    // Nos outros jogos o tempo ainda chega depois do fim da sessão: continua à espera.
     let mut tr = volta_2_sem_tempo(false, 5);
-    assert!(tr.close_pending(false).is_none());
-    assert!(tr.close_pending(true).is_some());
+    assert!(tr.close_pending().is_none());
+    let l = tr.push(&lap_data(3, 6.0, 96, false, 16_003)).unwrap();
+    assert_eq!((l.number, l.time_ms, l.time_estimated), (2, 16_003, false));
+}
+
+#[test]
+fn a_jump_in_the_lap_number_never_loses_the_lap_that_waits_for_its_time() {
+    // O número salta da volta 3 para a 5 logo a seguir à meta (o jogo voltou às boxes, ou
+    // perderam-se pacotes): a volta 2 sai nesse pacote, marcada como estimada.
+    let salta = |prompt: bool, ultima_volta: u32| {
+        let mut tr = volta_2_sem_tempo(prompt, 5);
+        let l = tr
+            .push(&lap_data(5, 6.0, 96, false, ultima_volta))
+            .expect("a volta 2 fecha já");
+        assert_eq!((l.number, l.time_estimated), (2, true));
+        tr
+    };
+    for prompt in [true, false] {
+        // O tempo dela chega depois do salto.
+        let mut tr = salta(prompt, 16_000);
+        assert!(tr.push(&lap_data(5, 20.0, 320, false, 16_004)).is_none());
+        assert_eq!(tr.take_completed(), Some(2));
+        assert_eq!(ultima(&tr), (2, 16_004, false));
+        // Com a "última volta" já outra no próprio salto, pode ser a de uma volta que não se viu.
+        let mut tr = salta(prompt, 16_700);
+        tr.push(&lap_data(5, 20.0, 320, false, 16_700));
+        tr.push(&lap_data(5, 21.0, 336, false, 16_800));
+        assert_eq!((tr.take_completed(), ultima(&tr).2), (None, true));
+        // A volta seguinte fecha sozinha, no pacote dela.
+        for d in 22..1000 {
+            assert!(
+                tr.push(&lap_data(5, d as f32, d * 16, false, 16_700))
+                    .is_none()
+            );
+        }
+        let l = tr.push(&lap_data(6, 0.0, 0, false, 16_005)).unwrap();
+        assert_eq!((l.number, l.time_ms, l.time_estimated), (5, 16_005, false));
+    }
+    // Salto já a meio da volta 3, com a 2 fechada há muito: o tempo que aparecer a seguir pode ser
+    // o da 3 (rebocada para as boxes), nunca o da 2.
+    for prompt in [true, false] {
+        let mut tr = volta_2_sem_tempo(prompt, 900);
+        assert_eq!(ultima(&tr), (2, 16_000, true));
+        tr.push(&lap_data(5, 6.0, 96, false, 16_000));
+        tr.push(&lap_data(5, 20.0, 320, false, 95_000));
+        assert_eq!(
+            (tr.take_completed(), ultima(&tr)),
+            (None, (2, 16_000, true))
+        );
+    }
+    // No F1 25, o histórico diz o tempo de cada volta pelo número: serve mesmo depois do salto.
+    let mut tr = salta(true, 16_700);
+    tr.push(&history(0, &[16_000, 16_004, 16_500, 16_700], true));
+    assert_eq!(tr.take_completed(), Some(2));
+    assert_eq!(ultima(&tr), (2, 16_004, false));
+}
+
+#[test]
+fn two_laps_never_close_in_the_same_packet() {
+    // Uma volta de poucos metros (o número mudou duas vezes seguidas): só se devolve uma volta
+    // por pacote, e nenhuma se perde.
+    for prompt in [true, false] {
+        let mut tr = volta_2_sem_tempo(prompt, 5);
+        let mut saem = Vec::new();
+        for (n, d) in [(4, 1), (4, 2), (4, 3)] {
+            let l = tr.push(&lap_data(n, d as f32, d * 16, false, 16_300));
+            saem.extend(l.map(|l| l.number));
+        }
+        assert_eq!(saem, [2, 3], "{prompt}");
+    }
+}
+
+#[test]
+fn the_first_packet_of_a_lap_with_the_old_distance_does_not_cost_the_samples() {
+    // O número da volta muda, mas a distância (e às vezes o relógio) ainda é a do fim da volta.
+    for (n, d, relogio) in [
+        (1, 999.5, 0),
+        (3, 999.9, 20),
+        (1, 999.5, 15_995),
+        (1, 0.5, 15_995),
+    ] {
+        for prompt in [true, false] {
+            let mut tr = F1SessionTracker::new();
+            tr.set_prompt_lap_times(prompt);
+            tr.push(&session(1000, UID));
+            full_lap(&mut tr, 1, 1000.0, 16.0, 0, None);
+            for _ in 0..n {
+                tr.push(&lap_data(2, d, relogio, false, 16_000));
+            }
+            for i in 1..1000 {
+                tr.push(&lap_data(2, i as f32, i * 16, false, 16_000));
+            }
+            assert_eq!(tr.take_flashback(), None, "não houve flashback nenhum");
+            let l = tr.push(&lap_data(3, 0.0, 0, false, 16_002)).unwrap();
+            let caso = format!("{n} pacotes aos {d} m e {relogio} ms");
+            assert_eq!((l.time_ms, l.time_estimated), (16_002, false), "{caso}");
+            assert!(l.samples().len() >= 999, "{caso}: {}", l.samples().len());
+            assert!(l.measured_microsectors_ms(24).is_some(), "{caso}");
+            assert!(l.valid && l.flashbacks == 0);
+        }
+    }
+    // Uma volta anulada na última curva já começa anulada, mesmo com esse pacote.
+    let mut tr = F1SessionTracker::new();
+    tr.push(&session(1000, UID));
+    full_lap(&mut tr, 1, 1000.0, 16.0, 0, Some(900.0));
+    tr.push(&lap_data(2, 999.5, 0, true, 16_000));
+    for i in 1..1000 {
+        tr.push(&lap_data(2, i as f32, i * 16, true, 16_000));
+    }
+    let l = tr.push(&lap_data(3, 0.0, 0, false, 16_002)).unwrap();
+    assert_eq!((l.valid, l.invalidated_m), (false, Some(0.0)));
+}
+
+#[test]
+fn the_notes_say_how_many_samples_a_lap_without_microsectors_had() {
+    let mut tr = F1SessionTracker::new();
+    tr.set_prompt_lap_times(true);
+    tr.push(&session(1000, UID));
+    full_lap(&mut tr, 1, 1000.0, 16.0, 0, None);
+    tr.push(&lap_data(2, 0.0, 0, false, 16_000));
+    assert_eq!(notas(&mut tr), Vec::<String>::new(), "com microssetores");
+    // Pacotes perdidos dos 300 aos 700 m.
+    for d in (1..300).chain(700..1000) {
+        tr.push(&lap_data(2, d as f32, d * 16, false, 16_000));
+    }
+    tr.push(&lap_data(3, 0.0, 0, false, 16_002));
+    assert_eq!(
+        notas(&mut tr),
+        [
+            "volta 2 sem microssetores: 600 amostras aproveitadas de 600, dos 0.0 aos 999.0 m de \
+             1000, a maior falha com 401 m; boxes: não"
+        ]
+    );
 }
 
 #[test]
@@ -346,7 +496,7 @@ fn the_notes_say_what_was_missing_in_each_lap_without_a_time() {
     for parte in [
         "volta 2 sem tempo oficial",
         "era 16000 ms e ficou 16000 ms",
-        "15984 ms e 999.0 m de 1000",
+        "1000 amostras, a última aos 15984 ms e 999.0 m de 1000",
         "histórico: 2 voltas, sem o tempo desta",
     ] {
         assert!(n[0].contains(parte), "falta \"{parte}\": {}", n[0]);
