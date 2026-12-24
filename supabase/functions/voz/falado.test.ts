@@ -339,6 +339,19 @@ test("teto do texto falado: nunca passa nem perde texto", () => {
   assert.ok(textoFalado(listas, "pt-PT", 1000).startsWith("T seis: menos duzentas e setenta e uma milésimas. "));
 });
 
+test("artigo antes do tempo: nunca \"um um minuto\" (soa a gago)", () => {
+  casos("pt-PT", [
+    ["Fizeste um 1:44,420 na volta 3.", "Fizeste um minuto e quarenta e quatro vírgula quatrocentos e vinte na volta três."],
+    ["Ficaste num 1:33,017.", "Ficaste num minuto e trinta e três vírgula zero dezassete."],
+    ["Um 1:45 é possível.", "Um minuto e quarenta e cinco segundos é possível."],
+    ["Num 2:03,045 bem feito", "Em dois minutos e três vírgula zero quarenta e cinco bem feito"],
+    ["fizeste um 58,204", "fizeste um cinquenta e oito vírgula duzentos e quatro"],
+    ["algum 1:44,420", "algum um minuto e quarenta e quatro vírgula quatrocentos e vinte"],
+  ]);
+  casos("pt-BR", [["Fez um 1:44,420.", "Fez um minuto e quarenta e quatro vírgula quatrocentos e vinte."]]);
+  casos("es-ES", [["Hiciste un 1:44,420.", "Hiciste un minuto y cuarenta y cuatro coma cuatrocientos veinte."]]);
+});
+
 test("texto estranho: não rebenta, não demora e nunca passa do teto", () => {
   const pecas = "0123456789:,.+-−–±/ªº°%xXhmsSTk\u00a0 \n'\"()ñé😀\ud800\u0301".split("");
   let semente = 7;

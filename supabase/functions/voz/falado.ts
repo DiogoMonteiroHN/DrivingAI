@@ -406,7 +406,8 @@ const RE_MILHARES = new RegExp(
 /** "20m-30m": a unidade repetida diz-se uma vez, no fim. */
 const RE_UNIDADE_REPETIDA = new RegExp(`(?<=\\d)\\s?(${UNIDADES})(?=[-–]${NUM}\\s?\\1${FIM})`, "gu");
 const RE_HORAS = new RegExp(`${INICIO}(\\d{1,2}):([0-5]\\d):([0-5]\\d)(?:[.,](\\d{1,3}))?(?!\\p{N}|[:.,]\\p{N})`, "gu");
-const RE_VOLTA = new RegExp(`(${SINAL})?${INICIO}(\\d{1,3}):([0-5]\\d)(?:[.,](\\d{1,3}))?(?!\\p{N}|[:.,]\\p{N})(?:(\\s?)(${SEGUNDOS})${FIM})?`, "gu");
+/** Com o artigo antes ("um 1:44,420", "num 1:44"), que não se pode somar ao "um" do minuto. */
+const RE_VOLTA = new RegExp(`(?:(?<![\\p{L}\\p{N}])([Uu][mn]|[Nn]um)\\s)?(${SINAL})?${INICIO}(\\d{1,3}):([0-5]\\d)(?:[.,](\\d{1,3}))?(?!\\p{N}|[:.,]\\p{N})(?:(\\s?)(${SEGUNDOS})${FIM})?`, "gu");
 /** Em inglês, "the low 58s" são os tempos de 58, não segundos. */
 const RE_CASA_EN = /(?<=(?<!\p{L})(?:in(?:to)?\sthe|low|mid|high)[\s-])([5-9]\d)s(?![\p{L}\p{N}_])/gu;
 const RE_MIN_SEG = new RegExp(`(${SINAL})?${INICIO}(\\d{1,2})(?:m|'|\\s?min)\\s?([0-5]\\d)(?:[.,](\\d{1,3}))?\\s?(?:${SEGUNDOS})${FIM}`, "gu");
@@ -501,6 +502,19 @@ function dizerVolta(min: string, seg: string, dec: string | undefined, l: Lingua
 /** "the 1:44s" → "the one forty-fours". */
 const pluralEn = (s: string) => (s.endsWith("y") ? `${s.slice(0, -1)}ies` : s.endsWith("x") ? `${s}es` : `${s}s`);
 
+/** "um 1:44,420" é "um minuto e…" e "num 1:44" é "num minuto e…": com o artigo e o número,
+ *  a voz dizia "um um minuto", que soa a gago. Com mais minutos o artigo cai ("dois minutos
+ *  e…", "em dois minutos e…"). */
+function comArtigo(artigo: string, tempo: string, sinal: string): string {
+  if (sinal) return `${artigo} ${sinal}${tempo}`;
+  if (/^u[mn] minuto(?!\p{L})/u.test(tempo)) return artigo + tempo.slice(2);
+  if (/^\p{L}+(?: e \p{L}+| y \p{L}+)? minutos(?!\p{L})/u.test(tempo)) {
+    const t = artigo.length === 3 ? `em ${tempo}` : tempo;
+    return /^\p{Lu}/u.test(artigo) ? t[0].toUpperCase() + t.slice(1) : t;
+  }
+  return `${artigo} ${tempo}`;
+}
+
 /** Anos em inglês: "twenty twenty-six". */
 function ano(n: number): string | null {
   if (n < 1900 || n > 2099 || (n >= 2000 && n < 2010) || n === 1900) return null;
@@ -593,7 +607,8 @@ function converter(texto: string, l: Lingua): string {
       `${l.inteiro(Number(m), l.minuto[2])} ${comUnidade(Number(m), l.minuto)}${l.e}${
         dec && !zeros(dec) ? `${l.inteiro(Number(s), "n")} ${l.virgula} ${algarismos(dec, l)}` : dizerSegundos(s, undefined, l).texto
       }`)
-    .replace(RE_VOLTA, (_, sinal: string | undefined, m: string, s: string, dec?: string, espaco?: string, un?: string) => {
+    .replace(RE_VOLTA, (_, artigo: string | undefined, sinal: string | undefined, m: string, s: string, dec?: string, espaco?: string, un?: string) => {
+      if (artigo) return comArtigo(artigo, dizerVolta(m, s, dec ?? "0", l), sinalDe(sinal, l));
       const v = dizerVolta(m, s, dec, l);
       if (en && un === "s" && !espaco && !dec && Number(m) > 0) return `${sinalDe(sinal, l)}${pluralEn(v)}`;
       return `${sinalDe(sinal, l)}${v}${un && !v.endsWith(l.segundo[1]) && Number(m) > 0 ? ` ${l.segundo[1]}` : ""}`;
