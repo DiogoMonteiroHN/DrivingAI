@@ -14,6 +14,9 @@
 //! - `desfeita-<n>`: um flashback apagou a volta `n` depois de ela seguir: tira-se da cloud
 //!   antes de enviar a que a substitui.
 //!
+//! Os extras da volta (`extras-*`, `concorrentes.json`) são de [`crate::extras`]: seguem depois,
+//! à parte, e aqui só saem do disco com a volta deles.
+//!
 //! Envio (pode repetir-se sem duplicar nada): cria a sessão (guarda o id), envia cada volta
 //! para o Storage (`laps/<piloto>/<sessão>/<n>.zst`) e regista-a na tabela `laps`; "já
 //! existe" (409) conta como feito. Recusa definitiva (4xx) deita fora só aquela volta ou
@@ -26,7 +29,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde_json::{Value, json};
 
-use crate::{Config, Pedido, Transport};
+use crate::{Config, Pedido, Transport, extras};
 
 /// A sessão, como vai para a tabela `sessions`.
 #[derive(Debug, Clone, PartialEq)]
@@ -444,12 +447,12 @@ const DESFEITA: &str = "desfeita-";
 /// isto trancado. Nunca durante um pedido à rede.
 static DISCO: Mutex<()> = Mutex::new(());
 
-fn trancar_disco() -> MutexGuard<'static, ()> {
+pub(crate) fn trancar_disco() -> MutexGuard<'static, ()> {
     DISCO.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Escreve num `.tmp` e troca (nunca fica um ficheiro a meio).
-fn escrever(path: &Path, dados: &[u8]) -> io::Result<()> {
+pub(crate) fn escrever(path: &Path, dados: &[u8]) -> io::Result<()> {
     let tmp = path.with_extension("tmp");
     fs::write(&tmp, dados)?;
     fs::rename(&tmp, path)
@@ -684,6 +687,8 @@ pub fn desfazer_volta(pasta_sessao: &Path, numero: u16) -> io::Result<()> {
     let _disco = trancar_disco();
     escrever(&pasta_sessao.join(format!("{DESFEITA}{numero}")), b"")?;
     apagar_volta(pasta_sessao, numero);
+    // Nem os extras: saem também do servidor. (Uma falha aí não prende a volta.)
+    let _ = extras::desfazer(pasta_sessao, numero);
     // As medidas que chegaram depois dela também não são da que a substitui.
     apagar_curvas(pasta_sessao, numero);
     Ok(())
@@ -696,20 +701,28 @@ pub fn fechar_todas(fila: &Path) {
     }
 }
 
-/// Mantém a fila dentro de `max_bytes` e de [`MAX_IDADE_DIAS`]: saem primeiro as sessões
-/// mais antigas. Devolve quantas sessões saíram.
+/// O que uma pasta da fila ocupa.
+fn tamanho(pasta: &Path) -> u64 {
+    fs::read_dir(pasta)
+        .map(|rd| {
+            rd.filter_map(|e| e.ok()?.metadata().ok())
+                .map(|m| m.len())
+                .sum()
+        })
+        .unwrap_or(0)
+}
+
+/// Mantém a fila dentro de `max_bytes` e de [`MAX_IDADE_DIAS`]: saem primeiro os extras das
+/// voltas (que têm também o seu próprio limite, [`extras::MAX_BYTES`]) e depois as sessões mais
+/// antigas. Devolve quantas sessões saíram.
 pub fn podar_fila(fila: &Path, max_bytes: u64) -> usize {
     let agora = std::time::SystemTime::now();
+    let ocupa: u64 = sessoes(fila).iter().map(|p| tamanho(p)).sum();
+    extras::podar(fila, extras::MAX_BYTES, ocupa, max_bytes);
     let mut lista: Vec<(PathBuf, u64, bool)> = sessoes(fila)
         .into_iter()
         .map(|p| {
-            let tamanho: u64 = fs::read_dir(&p)
-                .map(|rd| {
-                    rd.filter_map(|e| e.ok()?.metadata().ok())
-                        .map(|m| m.len())
-                        .sum()
-                })
-                .unwrap_or(0);
+            let tamanho = tamanho(&p);
             let velha = fs::metadata(p.join("sessao.json"))
                 .and_then(|m| m.modified())
                 .ok()
@@ -773,6 +786,8 @@ pub fn guardar_volta(pasta_sessao: &Path, m: &MetaVolta, ficheiro: &[u8]) -> io:
     }
     // O piloto voltou à sessão que se tinha dado por acabada.
     let _ = fs::remove_file(pasta_sessao.join(PARADA));
+    // Os extras que lá estejam são de outra volta com este número.
+    extras::apagar(pasta_sessao, m.numero);
     escrever(
         &pasta_sessao.join(format!("volta-{}.zst", m.numero)),
         ficheiro,
@@ -947,10 +962,13 @@ fn classificar_storage(r: Result<(u16, String), String>) -> Passo {
                 || codigo == "404"
                 || codigo == "429"
                 || codigo.starts_with('5')
+                || matches!(code, 402 | 408)
+                || matches!(codigo.as_str(), "402" | "408")
                 || c.contains("limite_envio")
             {
-                // Bucket em falta (configuração), limite de envio ou falha do servidor (que o
-                // Storage pode mandar com HTTP 400): nunca deita nada fora.
+                // Bucket em falta (configuração), limite de envio, projeto sem quota (402), tempo
+                // esgotado (408) ou falha do servidor (que o Storage pode mandar com HTTP 400):
+                // nunca deita nada fora.
                 Passo::Parar(format!("o Storage respondeu {code}"))
             } else {
                 Passo::Recusado
@@ -962,7 +980,7 @@ fn classificar_storage(r: Result<(u16, String), String>) -> Passo {
 }
 
 /// Sessões na fila, da mais antiga para a mais nova (o id local começa pela hora).
-fn sessoes(fila: &Path) -> Vec<PathBuf> {
+pub(crate) fn sessoes(fila: &Path) -> Vec<PathBuf> {
     let Ok(rd) = fs::read_dir(fila) else {
         return Vec::new();
     };
@@ -975,23 +993,23 @@ fn sessoes(fila: &Path) -> Vec<PathBuf> {
 }
 
 /// Voltas prontas de uma sessão (as que têm o `.json`), por número.
-fn voltas(pasta: &Path) -> Vec<u16> {
-    numerados(pasta, "volta-")
+pub(crate) fn voltas(pasta: &Path) -> Vec<u16> {
+    numerados(pasta, "volta-", ".json")
 }
 
 /// Voltas com medidas por curva que chegaram depois delas (ver [`guardar_curvas`]).
 fn voltas_com_curvas(pasta: &Path) -> Vec<u16> {
-    numerados(pasta, "curvas-")
+    numerados(pasta, "curvas-", ".json")
 }
 
-/// Os `<prefixo><número>.json` de uma pasta, por número.
-fn numerados(pasta: &Path, prefixo: &str) -> Vec<u16> {
+/// Os `<prefixo><número><sufixo>` de uma pasta, por número.
+pub(crate) fn numerados(pasta: &Path, prefixo: &str, sufixo: &str) -> Vec<u16> {
     let Ok(rd) = fs::read_dir(pasta) else {
         return Vec::new();
     };
     let mut v: Vec<u16> = rd
         .filter_map(|e| e.ok()?.file_name().into_string().ok())
-        .filter_map(|n| n.strip_prefix(prefixo)?.strip_suffix(".json")?.parse().ok())
+        .filter_map(|n| n.strip_prefix(prefixo)?.strip_suffix(sufixo)?.parse().ok())
         .collect();
     v.sort_unstable();
     v
@@ -1066,11 +1084,23 @@ fn enviar_curvas(
 /// se ainda for a mesma: um flashback pode ter posto outra no lugar durante o envio.
 fn volta_seguiu(pasta: &Path, n: u16, enviada: &[u8]) {
     let _disco = trancar_disco();
-    if !desfeita(pasta, n)
-        && fs::read(pasta.join(format!("volta-{n}.json"))).is_ok_and(|b| b == enviada)
-    {
+    if ainda_e(pasta, n, enviada) {
         apagar_volta(pasta, n);
     }
+}
+
+/// O mesmo para uma recusada: os extras dela saem também (não têm a que se prender).
+fn volta_recusada(pasta: &Path, n: u16, enviada: &[u8]) {
+    let _disco = trancar_disco();
+    if ainda_e(pasta, n, enviada) {
+        apagar_volta(pasta, n);
+        extras::apagar(pasta, n);
+    }
+}
+
+/// Com o disco trancado: a volta `n` na fila ainda é a que se leu.
+fn ainda_e(pasta: &Path, n: u16, lida: &[u8]) -> bool {
+    !desfeita(pasta, n) && fs::read(pasta.join(format!("volta-{n}.json"))).is_ok_and(|b| b == lida)
 }
 
 fn apagar_curvas(pasta: &Path, n: u16) {
@@ -1103,12 +1133,12 @@ fn curvas_seguiram(pasta: &Path, n: u16, enviadas: &[u8]) {
     }
 }
 
-fn desfeita(pasta: &Path, n: u16) -> bool {
+pub(crate) fn desfeita(pasta: &Path, n: u16) -> bool {
     pasta.join(format!("{DESFEITA}{n}")).is_file()
 }
 
 /// Voltas por tirar da cloud (ver [`desfazer_volta`]).
-fn desfeitas(pasta: &Path) -> Vec<u16> {
+pub(crate) fn desfeitas(pasta: &Path) -> Vec<u16> {
     let Ok(rd) = fs::read_dir(pasta) else {
         return Vec::new();
     };
@@ -1157,6 +1187,7 @@ fn ler_volta(pasta: &Path, n: u16) -> Lida {
         },
         _ => {
             apagar_volta(pasta, n);
+            extras::apagar(pasta, n);
             Lida::Estragada
         }
     }
@@ -1301,6 +1332,8 @@ pub fn enviar_fila(
                     let _disco = trancar_disco();
                     apagar_volta(&pasta, n);
                     apagar_curvas(&pasta, n);
+                    extras::apagar(&pasta, n);
+                    extras::afinal_fica(&pasta, n);
                     r.recusadas += 1;
                 }
                 Passo::Expirada => {
@@ -1426,7 +1459,7 @@ pub fn enviar_fila(
                     r.enviadas += 1;
                 }
                 Passo::Recusado => {
-                    volta_seguiu(&pasta, n, &lida);
+                    volta_recusada(&pasta, n, &lida);
                     r.recusadas += 1;
                 }
                 Passo::Expirada => {
@@ -1578,25 +1611,34 @@ pub fn enviar_fila(
         }
         // 6. Acabou de vez e não há mais nada por enviar: sai da fila. (Primeiro a marca: o que é
         //    da sessão escreve-se antes de a fechar.)
-        let _disco = trancar_disco();
-        if tem(FECHADA)
-            && voltas(&pasta).is_empty()
-            && voltas_com_curvas(&pasta).is_empty()
-            && !resumo.exists()
-        {
-            let _ = fs::remove_dir_all(&pasta);
-        }
+        acabar_pasta(&pasta);
     }
     r
 }
 
+/// Tira da fila a pasta de uma sessão acabada, se já não há mesmo nada dela por enviar.
+pub(crate) fn acabar_pasta(pasta: &Path) {
+    let _disco = trancar_disco();
+    let tem = |nome: &str| pasta.join(nome).is_file();
+    if tem(FECHADA)
+        && voltas(pasta).is_empty()
+        && voltas_com_curvas(pasta).is_empty()
+        && desfeitas(pasta).is_empty()
+        && !tem("resumo.json")
+        && !tem("equipa.json")
+        && !extras::ha(pasta)
+    {
+        let _ = fs::remove_dir_all(pasta);
+    }
+}
+
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::cell::RefCell;
 
-    const UID: &str = "00000000-0000-0000-0000-0000000000c1";
-    const SID: &str = "11111111-2222-3333-4444-555555555555";
+    pub(crate) const UID: &str = "00000000-0000-0000-0000-0000000000c1";
+    pub(crate) const SID: &str = "11111111-2222-3333-4444-555555555555";
     const LID: &str = "66666666-7777-8888-9999-aaaaaaaaaaaa";
 
     /// Um pedido visto: URL, tipo, cabeçalhos extra e tamanho do corpo.
@@ -1670,7 +1712,7 @@ mod tests {
         }
     }
 
-    fn token() -> String {
+    pub(crate) fn token() -> String {
         // Cabeçalho e assinatura de mentira; só o "sub" importa aqui.
         let payload = format!(r#"{{"sub":"{UID}","role":"authenticated"}}"#);
         let b64: String = {
@@ -1690,11 +1732,11 @@ mod tests {
         format!("eyJhbGciOiJIUzI1NiJ9.{b64}.assinatura")
     }
 
-    fn cfg() -> Config {
+    pub(crate) fn cfg() -> Config {
         Config::new("https://abc.supabase.co", "chave").unwrap()
     }
 
-    fn sessao() -> NovaSessao {
+    pub(crate) fn sessao() -> NovaSessao {
         NovaSessao {
             jogo: "f1-25".into(),
             ano_regras: 2026,
@@ -1705,7 +1747,7 @@ mod tests {
         }
     }
 
-    fn meta(n: u16) -> MetaVolta {
+    pub(crate) fn meta(n: u16) -> MetaVolta {
         MetaVolta {
             numero: n,
             tempo_ms: Some(80_000 + u32::from(n)),
@@ -2740,6 +2782,11 @@ mod tests {
                         ),
                     }
                 }
+                // Um servidor de antes dos extras: não tem este bucket.
+                ("DELETE", c) if c.starts_with("object/telemetria/") => (
+                    400,
+                    r#"{"statusCode":"404","error":"Bucket not found"}"#.into(),
+                ),
                 ("POST", "laps?select=id") => {
                     if linhas.iter().any(|l| {
                         l["session_id"] == corpo["session_id"] && l["numero"] == corpo["numero"]
@@ -3056,6 +3103,10 @@ mod tests {
         assert!(p.is_dir());
         enviar_tudo(&d, &n);
         assert_eq!(n.numeros(), vec![(sid(1), 1, 80_001)]);
+        assert_eq!(n.ficheiros.borrow().len(), 1);
+        // Falta só tirar do servidor os extras dela, que são de outra passagem.
+        assert!(p.join("extras-desfeita-2").is_file());
+        extras::enviar_extras(&d, &cfg(), &n, &token(), &|| false);
         assert_eq!(n.ficheiros.borrow().len(), 1);
         assert!(!p.exists());
         // Sessão que já saiu da fila: não há nada a desfazer, nem se cria a pasta.

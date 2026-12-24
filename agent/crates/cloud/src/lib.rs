@@ -435,6 +435,7 @@ pub mod desafio_semanal;
 pub mod desafios;
 pub mod duelo;
 pub mod envio;
+pub mod extras;
 /// Línguas ativas (geradas de `agent/voice/locales.yaml` por `scripts/linguas-app.py`).
 pub mod linguas;
 pub mod preferencias;
