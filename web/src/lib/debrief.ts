@@ -79,9 +79,10 @@ function mediana(xs: number[]): number | null {
   return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
 }
 
+type Comparada = MedidaCurva & { delta_ms: number };
 /** Curvas de uma volta comparadas com a volta de referência (com delta medido). */
 const comparadas = (v: VoltaDebrief) =>
-  (v.corner_metrics ?? []).filter((m): m is MedidaCurva & { delta_ms: number } => typeof m.delta_ms === "number" && Number.isFinite(m.delta_ms));
+  (v.corner_metrics ?? []).filter((m): m is Comparada => typeof m.delta_ms === "number" && Number.isFinite(m.delta_ms));
 
 /** Texto das condições (só chaves e valores simples; o resto ignora-se). */
 function condicoesTexto(c: unknown): string {
@@ -116,7 +117,7 @@ export function contextoSessao(
   const linhas: string[] = [];
   linhas.push(`Game: ${s.jogo}. Track: ${nomePista}. Car: ${s.carro}. Session type: ${s.tipo_sessao}. Date: ${s.created_at.slice(0, 10)}.`);
   linhas.push(`Conditions: ${condicoesTexto(s.condicoes)}.`);
-  linhas.push(`Laps: ${voltas.length} in total, ${validas.length} valid (count for best lap).`);
+  linhas.push(`Laps: ${voltas.length} in total, ${validas.length} valid with an official time (count for best lap).`);
   linhas.push("Lap times are written m:ss.mmm, as the driver sees them on screen; sector times in seconds.");
   if (melhor) linhas.push(`Best valid lap: lap ${melhor.numero}, ${volta(melhor.tempo_ms)}.`);
 
@@ -136,9 +137,10 @@ export function contextoSessao(
   }
 
   // Curva a curva: delta mediano nas voltas válidas (face à volta de referência do
-  // engenheiro naquele momento; + = perdido) e as medidas da melhor volta.
+  // engenheiro naquele momento; + = perdido) e as medidas da melhor volta. Uma volta válida
+  // sem tempo oficial também conta, como na tabela da página: o delta não depende dele.
   const porCurva = new Map<number, number[]>();
-  for (const v of validas) {
+  for (const v of voltas.filter((v) => v.valida)) {
     for (const m of v.corner_metrics ?? []) {
       if (typeof m.delta_ms === "number") porCurva.set(m.curva, [...(porCurva.get(m.curva) ?? []), m.delta_ms]);
     }
@@ -164,17 +166,18 @@ export function contextoSessao(
     linhas.push(`${nota} The metres are track positions from the start line, not distances to the corner: never tell the driver to brake at that distance.`);
   }
 
-  // Voltas inválidas: não entram nas medianas, mas dizem onde se perdeu e onde se ganhou.
-  const lista = (ms: (MedidaCurva & { delta_ms: number })[]) =>
-    ms.slice(0, 3).map((m) => `T${m.curva} ${m.delta_ms > 0 ? "+" : ""}${num(m.delta_ms)} ms, min ${num(m.vmin_kmh)} km/h`).join("; ") || "none";
+  // Voltas inválidas: não entram nas medianas, mas dizem as piores e as melhores curvas. A pior e
+  // a melhor vão sempre, seja qual for a diferença; as outras só com 100 ms ou mais.
+  const lista = (ms: Comparada[], sinal: 1 | -1) =>
+    ms.slice(0, 3).filter((m, i) => i === 0 || sinal * m.delta_ms >= 100)
+      .map((m) => `T${m.curva} ${m.delta_ms > 0 ? "+" : ""}${num(m.delta_ms)} ms, min ${num(m.vmin_kmh)} km/h`).join("; ");
   const invalidas = voltas.filter((v) => !v.valida).flatMap((v) => {
-    const grandes = comparadas(v).filter((m) => Math.abs(m.delta_ms) >= 100).sort((a, b) => b.delta_ms - a.delta_ms);
-    const perdas = grandes.filter((m) => m.delta_ms > 0);
-    const ganhos = grandes.filter((m) => m.delta_ms < 0).reverse();
-    return grandes.length ? [`${v.numero} | ${lista(perdas)} | ${lista(ganhos)}`] : [];
-  }).slice(-10);
-  if (invalidas.length > 0) {
-    linhas.push("", "Last invalid laps, turns with most time lost and most time gained vs the reference lap (lap | lost | gained; only the top 3 of each, 100 ms or more: the lap list says how many turns were measured). Why the lap was invalidated is not known:", ...invalidas);
+    const cs = comparadas(v).sort((a, b) => b.delta_ms - a.delta_ms);
+    return cs.length ? [`${v.numero} | ${lista(cs, 1)} | ${lista(cs.reverse(), -1)}`] : [];
+  });
+  const ultimas = invalidas.slice(-10);
+  if (ultimas.length > 0) {
+    linhas.push("", `Last ${ultimas.length} of ${invalidas.length} invalid laps with measured turns, vs the reference lap (lap | worst turn, then up to 2 more that lost 100 ms or more | best turn, then up to 2 more that gained 100 ms or more). A turn may be missing because it was not measured, and it can be the one where the driver went off. Why the lap was invalidated is not known:`, ...ultimas);
     if (curvas.length === 0) linhas.push(nota);
   }
 
