@@ -9,16 +9,18 @@ use drivingai_core::{DEFAULT_MICROSECTORS, Lap};
 use crate::corners::{Corner, CornerAdvice, compare, detect_corners, renumber_like};
 use crate::lingua::Lingua;
 use crate::live::{Condition, MIN_LOSS_MS};
+use crate::para_voz::decimas;
 
 /// Máximo de coisas a melhorar no resumo.
 pub const MAX_TIPS: usize = 3;
 
-/// Tempo dito pelo engenheiro: "1 minuto e 23,456 segundos", "58,031 segundos".
+/// Tempo como se escreve nas frases da voz da conversa: "1 minuto e 23,456 segundos",
+/// "58,031 segundos". O ecrã mostra-o assim; a voz di-lo às décimas ([`crate::para_voz`]).
 pub fn spoken_time(ms: u32) -> String {
     spoken_time_in(ms, Lingua::PtPt)
 }
 
-/// Tempo dito na língua da voz ("1 minute 23.456" em EN, como na rádio britânica).
+/// [`spoken_time`] na língua da voz ("1 minute 23.456" em EN, como na rádio britânica).
 pub fn spoken_time_in(ms: u32, l: Lingua) -> String {
     let min = ms / 60_000;
     let s = format!("{}{}{:03}", (ms % 60_000) / 1000, l.decimal(), ms % 1000);
@@ -36,7 +38,7 @@ pub fn spoken_time_in(ms: u32, l: Lingua) -> String {
 
 /// Segundos com décimas: "0,4" ("0.4" em EN).
 fn tenths(ms: u32, l: Lingua) -> String {
-    let d = (ms + 50) / 100;
+    let d = decimas(ms);
     format!("{}{}{}", d / 10, l.decimal(), d % 10)
 }
 
@@ -107,11 +109,16 @@ pub fn session_summary(
     if let Some(ideal) = ideal
         && ideal + 50 <= best.time_ms
     {
-        out.push(t::ideal(
-            l,
-            &spoken_time_in(ideal, l),
-            &tenths(best.time_ms - ideal, l),
-        ));
+        // O que falta é a diferença entre os dois tempos como a voz os diz (às décimas):
+        // "35,3 … 34,9 … quatro décimas". Iguais às décimas: não se diz.
+        let ganho = decimas(best.time_ms) - decimas(ideal);
+        if ganho > 0 {
+            out.push(t::ideal(
+                l,
+                &spoken_time_in(ideal, l),
+                &tenths(ganho * 100, l),
+            ));
+        }
     }
     let mudou = oficiais.len() < contam_todas.len();
     if let Some(bem) = went_well(&oficiais, best, race, mudou, l) {
@@ -391,6 +398,35 @@ mod tests {
             "{r:?}"
         );
         assert!(r.iter().any(|l| l.contains("a ganhar")), "{r:?}");
+    }
+
+    /// O que falta para a volta ideal bate certo com os dois tempos como a voz os diz (às
+    /// décimas): nunca "35,3 … 34,9 … cinco décimas".
+    #[test]
+    fn the_ideal_gain_matches_the_two_times_as_said() {
+        // "…: 58,031 segundos" → 580 décimas (as voltas de teste têm menos de um minuto).
+        let tempo = |l: &str| {
+            let (antes, _) = l.split_once(" segundos").unwrap();
+            let s = antes.rsplit(' ').next().unwrap();
+            decimas(s.replace(',', "").parse().unwrap())
+        };
+        let mut vistos = 0;
+        for k in 0u8..30 {
+            let mut a = track();
+            a[2] = spec(3000.0, 100.0, 3);
+            let mut b = track();
+            b[0] = spec(700.0, 75.0 + f32::from(k) * 0.7, 2);
+            let laps = [make_lap(1, &a), make_lap(2, &b)];
+            let r = session_summary(&laps, &[], &[], true, false, PT, &igual);
+            let Some(ideal) = r.iter().find(|l| l.starts_with("A volta ideal seria ")) else {
+                continue;
+            };
+            let ganho = tempo(&r[1]) - tempo(ideal);
+            let dito = format!("ainda há {},{} segundos", ganho / 10, ganho % 10);
+            assert!(ideal.contains(&dito), "{:?} {ideal}", r[1]);
+            vistos += 1;
+        }
+        assert!(vistos >= 10, "{vistos}");
     }
 
     #[test]
@@ -1070,7 +1106,7 @@ mod t {
         match l {
             PtPt => format!("A volta ideal seria {tempo}: ainda há {d} segundos a ganhar."),
             PtBr => format!("A volta ideal seria {tempo}: ainda dá para ganhar {d} segundos."),
-            EsEs => format!("La vuelta ideal sería {tempo}: aún quedan {d} segundos por ganar."),
+            EsEs => format!("La vuelta ideal sería {tempo}: aún hay {d} segundos por ganar."),
             EnGb => format!("Your ideal lap would be {tempo}: there's still {d} seconds to find."),
         }
     }

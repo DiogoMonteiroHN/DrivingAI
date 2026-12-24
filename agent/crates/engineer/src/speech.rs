@@ -24,7 +24,8 @@ pub fn translated(text: &str, texto_de: &dyn Fn(&str) -> Option<String>) -> Opti
 /// Um conselho (escrito em PT-PT) na língua da voz: em PT-PT tal como está; nas outras, os
 /// textos dos pedaços gravados nessa língua ([`translated`]). Sem pedaços (ou sem o texto de
 /// algum): uma voz que lê português (`voz_le_pt`, PT-BR) diz o texto original; ES e EN não
-/// dizem nada (nunca uma voz estrangeira a ler português).
+/// dizem nada (nunca uma voz estrangeira a ler português). Um tempo de volta fica com as
+/// milésimas, como em PT-PT ("Target lap for today: 1:23.456."): os pedaços só dizem a décima.
 pub fn advice_in(
     text: &str,
     lingua: crate::Lingua,
@@ -34,7 +35,23 @@ pub fn advice_in(
     if lingua == crate::Lingua::PtPt {
         return Some(text.to_string());
     }
-    translated(text, texto_de).or_else(|| voz_le_pt.then(|| text.to_string()))
+    com_tempo(text, lingua, texto_de)
+        .or_else(|| translated(text, texto_de))
+        .or_else(|| voz_le_pt.then(|| text.to_string()))
+}
+
+/// Uma frase que acaba num tempo de volta (volta-alvo, melhor volta): o texto gravado do início
+/// e o tempo tal como foi escrito, com o separador decimal da língua.
+fn com_tempo(
+    text: &str,
+    lingua: crate::Lingua,
+    texto_de: &dyn Fn(&str) -> Option<String>,
+) -> Option<String> {
+    let ids = pieces(text)?;
+    ids.last().filter(|id| id.starts_with("time."))?;
+    let (_, tempo) = text.trim().rsplit_once(' ')?;
+    let tempo = tempo.replace(',', &lingua.decimal().to_string());
+    Some(format!("{} {tempo}", texto_de(&ids[0])?.trim()))
 }
 
 /// Ids dos pedaços de voz que dizem esta frase, ou `None` se não for uma frase conhecida

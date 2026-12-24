@@ -369,3 +369,39 @@ test("texto estranho: não rebenta, não demora e nunca passa do teto", () => {
   }
   assert.ok(performance.now() - t0 < 15_000, "demorou demais");
 });
+
+test("o que a app já manda por palavras passa sem mudar, nas 4 línguas", () => {
+  const ler = (f: string) => JSON.parse(readFileSync(new URL(`../../../${f}`, import.meta.url), "utf8"));
+  // Os textos que a app manda mesmo: o teste em Rust (para_voz.rs) usa o mesmo ficheiro.
+  const app = ler("docs/localizacao/tempos-ditos.json").app as Record<string, [string, string][]>;
+  const tres = { "pt-PT": "três", "pt-BR": "três", "es-ES": "tres", "en-GB": "three" } as Record<string, string>;
+  assert.deepEqual(Object.keys(app), Object.keys(tres));
+  for (const [lingua, lista] of Object.entries(app)) {
+    let iguais = 0;
+    for (const [, dito] of lista) {
+      // Os inteiros soltos ("a volta 3") a app deixa-os em algarismos: só esses mudam.
+      const esperado = dito.replace(/(?<=\s)3(?=[:,.\s])/g, tres[lingua]);
+      assert.doesNotMatch(esperado, /\d/, dito);
+      assert.equal(textoFalado(dito, lingua), esperado);
+      if (esperado === dito) iguais++;
+    }
+    assert.ok(iguais >= 5, `${lingua}: ${iguais}`);
+
+    // Todos os tempos de volta que a app diz (as palavras dos pedaços gravados, que o teste em
+    // Rust confirma serem as da voz gerada) e as diferenças até 3 s.
+    const frases = ler(`agent/voice/${lingua}/manifest.json`).frases as Record<string, { texto: string }>;
+    const texto = (id: string) => frases[id].texto;
+    let tempos = 0;
+    for (let min = 0; min <= 9; min++) {
+      for (let s = 0; s < 60; s++) {
+        for (let d = 0; d <= 9; d++) {
+          const t = [...(min ? [texto(`time.min.${min}`)] : []), texto(`time.sec.${s}`), texto(`time.end.${d}`)].join(" ");
+          assert.equal(textoFalado(t, lingua), t);
+          tempos++;
+        }
+      }
+    }
+    assert.equal(tempos, 6000);
+    for (let d = 1; d <= 30; d++) assert.equal(textoFalado(texto(`duel.gain.${d}`), lingua), texto(`duel.gain.${d}`));
+  }
+});
