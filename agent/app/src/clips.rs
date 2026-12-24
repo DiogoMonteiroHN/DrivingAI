@@ -17,12 +17,12 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use drivingai_clips::clipper::Resultado;
-use drivingai_clips::gravador::{Erro, Evento, Gravador};
+use drivingai_clips::gravador::{Erro, Evento, Gravador, quem_filmou};
 use drivingai_clips::momentos::{Detetor, SemClip, VoltaResumo};
 use drivingai_clips::pasta::{self, ErroPasta, MAX_PASTA_BYTES};
 use drivingai_clips::regras::{self, Elegibilidade, Motivo, Pc};
 use drivingai_clips::vigia::{Linhas, Passo, Situacao, Ultimo, Vigia};
-use drivingai_clips::{Modo, Perfil};
+use drivingai_clips::{ClipPronto, Modo, Perfil, VOLTA_CHEGA_ATE_MS};
 
 use drivingai_cloud::clips::{ClipParaEnviar, FalhaClip, Reserva};
 
@@ -34,6 +34,9 @@ const SEM_JOGO: Duration = Duration::from_secs(30);
 /// Os dados do jogo estão a chegar neste momento (fora disto pode estar em pausa, sem
 /// imagens novas).
 const A_CHEGAR: Duration = Duration::from_secs(2);
+/// Quanto tempo se guarda o vídeo de um gravador que parou: uma volta que acabou mesmo antes
+/// disso ainda pode chegar (com folga para o passo de um segundo desta thread).
+const GUARDAR_PARADO: Duration = Duration::from_millis(VOLTA_CHEGA_ATE_MS + 3_000);
 /// Voltas à espera da thread dos clips (se encher, perdem-se: nunca atrasa a telemetria).
 const MAX_VOLTAS: usize = 16;
 
@@ -121,8 +124,8 @@ pub struct Vista {
 /// O último clip, ou porque não o houve (ver [`Ultimo`]).
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct VistaUltimo {
-    /// "guardado", ou o motivo: "nao_conta", "primeira", "nao_melhorou", "sem_video", "teto",
-    /// "perdido", "cheia".
+    /// "guardado", ou o motivo: "nao_conta", "primeira", "primeira_condicao", "nao_melhorou",
+    /// "sem_video", "teto", "sem_imagem", "perdido", "cheia".
     pub que: &'static str,
     /// Do clip guardado: o momento e quando (segundos desde 1970).
     pub momento: Option<&'static str>,
@@ -366,6 +369,8 @@ fn correr(
     }
     let mut opcao = None;
     let mut gravador: Option<Gravador> = None;
+    // O último gravador que parou, e quando: já não grava, mas ainda tem os últimos segundos.
+    let mut parado: Option<(Gravador, Instant)> = None;
     let mut vigia = Vigia::default();
     let mut avisos = Avisos::default();
     // Recebe todas as voltas da sessão, mesmo sem gravar (o recorde é o da sessão).
@@ -408,18 +413,24 @@ fn correr(
             .as_ref()
             .is_some_and(|g| !jogo || modo != Some(g.perfil().modo));
         if parar && let Some(g) = gravador.take() {
-            for ev in g.parar() {
-                tratar(clips, conta, log, ev);
-            }
+            let evs = encostar(&mut parado, g);
+            tratar(clips, conta, log, &mut detetor, evs);
             vigia = Vigia::default();
+        }
+        if parado
+            .as_ref()
+            .is_some_and(|(_, t)| modo.is_none() || t.elapsed() >= GUARDAR_PARADO)
+            && let Some((g, _)) = parado.take()
+        {
+            tratar(clips, conta, log, &mut detetor, g.parar());
         }
         if !jogo {
             // Na próxima vez que o jogo abrir, começa tudo de novo.
             vigia = Vigia::default();
             avisos = Avisos::default();
         }
+        let a_chegar = idade.is_some_and(|t| t <= A_CHEGAR);
         if jogo && let Some(m) = modo {
-            let a_chegar = idade.is_some_and(|t| t <= A_CHEGAR);
             let saude = gravador.as_ref().map(Gravador::saude);
             match vigia.passo(Instant::now(), a_chegar, saude.as_ref()) {
                 Passo::Nada => {}
@@ -444,19 +455,14 @@ fn correr(
                         None => log.info("clips", "a janela do jogo fechou"),
                     }
                     if let Some(g) = gravador.take() {
-                        for ev in g.parar() {
-                            tratar(clips, conta, log, ev);
-                        }
+                        let evs = encostar(&mut parado, g);
+                        tratar(clips, conta, log, &mut detetor, evs);
                     }
                 }
             }
         }
         let saude = gravador.as_ref().map(Gravador::saude);
-        let situacao = if jogo {
-            vigia.situacao(saude.as_ref())
-        } else {
-            Situacao::EsperaJogo
-        };
+        let situacao = vigia.situacao(a_chegar, saude.as_ref());
         let antes = std::mem::replace(&mut clips.lock().situacao, situacao);
         if situacao == Situacao::AGravar && antes != situacao {
             log.info("clips", "a gravar a janela do jogo");
@@ -467,28 +473,19 @@ fn correr(
                 sessao = Some(v.sessao);
                 clips.lock().ultimo = None;
             }
-            let agora = Instant::now();
-            let fim = linhas.fim(*numero, Duration::from_millis(v.tempo_ms.into()), agora);
-            match (&gravador, fim) {
-                (Some(g), Some(fim)) => {
-                    let p = g.perfil();
-                    let agora = g.agora_ms();
-                    let atras = u64::try_from(fim.elapsed().as_millis()).unwrap_or(u64::MAX);
-                    let fechou = agora.saturating_sub(atras);
-                    let aceita = |m: &drivingai_clips::Momento| {
-                        // O "antes" ainda no anel, e o gravador já gravava nessa altura.
-                        agora.saturating_sub(m.quando_ms) <= p.max_atras_ms()
-                            && m.quando_ms >= p.antes_ms
-                            && (p.modo == Modo::Normal || m.tipo.no_modo_leve())
-                    };
-                    let max_curva = p.max_atras_ms().saturating_sub(atras);
-                    for m in detetor.volta(v, fechou, max_curva, aceita) {
+            let tempo = Duration::from_millis(v.tempo_ms.into());
+            let fim = linhas.fim(*numero, tempo, Instant::now());
+            let gravadores = gravador.iter().chain(parado.iter().map(|(g, _)| g));
+            match fim.and_then(|t| quem_filmou(gravadores, t)) {
+                Some((g, fechou, depois)) => {
+                    let max_curva = g.perfil().max_atras_ms().saturating_sub(depois);
+                    for m in detetor.volta(v, fechou, max_curva, |m| g.da_clip(m)) {
                         g.momento(m);
                     }
                 }
-                // Sem gravar, ou sem saber quando passou a linha: conta para a melhor volta
+                // Sem vídeo da meta, ou sem saber quando a passou: conta para a melhor volta
                 // da sessão, mas não pede clips.
-                _ => {
+                None => {
                     let _ = detetor.volta(v, 0, 0, |_| false);
                 }
             }
@@ -499,17 +496,22 @@ fn correr(
                 }
             }
         }
-        if let Some(g) = &gravador {
-            for ev in g.eventos() {
-                tratar(clips, conta, log, ev);
-            }
+        for g in gravador.iter().chain(parado.iter().map(|(g, _)| g)) {
+            tratar(clips, conta, log, &mut detetor, g.eventos());
         }
     }
-    if let Some(g) = gravador.take() {
-        for ev in g.parar() {
-            tratar(clips, conta, log, ev);
-        }
+    for g in gravador.into_iter().chain(parado.map(|(g, _)| g)) {
+        tratar(clips, conta, log, &mut detetor, g.parar());
     }
+}
+
+/// Pára a captura deste gravador e guarda-lhe o vídeo mais um pouco ([`GUARDAR_PARADO`]).
+/// Devolve o que o anterior ainda tinha a dizer: só se guarda um.
+fn encostar(parado: &mut Option<(Gravador, Instant)>, mut g: Gravador) -> Vec<Evento> {
+    g.parar_captura();
+    parado
+        .replace((g, Instant::now()))
+        .map_or_else(Vec::new, |(velho, _)| velho.parar())
 }
 
 /// Porque uma volta recorde ficou sem vídeo, para os registos.
@@ -633,48 +635,68 @@ fn enviar_um(clips: &Clips, conta: &Conta, log: &drivingai_diag::Log, envio: &mu
     }
 }
 
-fn tratar(clips: &Clips, conta: &Conta, log: &drivingai_diag::Log, ev: Evento) {
-    match ev {
-        Evento::Clip(Resultado::Pronto(c)) => {
-            let unix_s = agora_unix();
-            let tipo = c.momento.tipo;
-            match pasta::guardar(&clips.dir, &c.mp4, unix_s, tipo, MAX_PASTA_BYTES) {
-                Ok(caminho) => {
-                    if let Some(p) = conta.piloto()
-                        && pasta::marcar_dono(&caminho, &p).is_err()
-                    {
-                        log.warn("clips", "clip sem dono guardado: fica só no PC");
-                    }
-                    clips.anotar(Ultimo::Guardado { tipo, unix_s });
-                    log.info(
-                        "clips",
-                        format!(
-                            "clip guardado ({}, {} s)",
-                            tipo.slug(),
-                            c.duracao_ms() / 1000
-                        ),
-                    );
-                }
-                Err(ErroPasta::Cheia { .. }) => {
-                    clips.anotar(Ultimo::Cheia);
-                    log.warn("clips", "pasta dos clips cheia: o clip não foi guardado");
-                }
-                Err(e) => {
-                    clips.anotar(Ultimo::Perdido);
-                    log.warn("clips", format!("clip não guardado: {e}"));
-                }
+/// O que o gravador disse. Um clip pedido que não fica guardado não gasta o teto da sessão.
+fn tratar(
+    clips: &Clips,
+    conta: &Conta,
+    log: &drivingai_diag::Log,
+    detetor: &mut Detetor,
+    eventos: Vec<Evento>,
+) {
+    for ev in eventos {
+        let u = match ev {
+            Evento::Clip(Resultado::Pronto(c)) => guardar(clips, conta, log, &c),
+            Evento::Clip(Resultado::Falhou { momento, erro }) => {
+                let tipo = momento.tipo.slug();
+                log.warn("clips", format!("sem clip de {tipo}: {erro}"));
+                Ultimo::Perdido
             }
+            // A saúde do gravador diz o mesmo e não se perde (ver `correr`).
+            Evento::CapturaParou(_) => continue,
+        };
+        if matches!(u, Ultimo::Perdido | Ultimo::Cheia) {
+            detetor.perdeu_se();
         }
-        Evento::Clip(Resultado::Falhou { momento, erro }) => {
-            clips.anotar(Ultimo::Perdido);
-            log.warn(
-                "clips",
-                format!("sem clip de {}: {erro}", momento.tipo.slug()),
-            );
-        }
-        // A saúde do gravador diz o mesmo e não se perde (ver `correr`).
-        Evento::CapturaParou(_) => {}
+        clips.anotar(u);
     }
+}
+
+/// Guarda um clip na pasta do PC e diz o que aconteceu.
+fn guardar(clips: &Clips, conta: &Conta, log: &drivingai_diag::Log, c: &ClipPronto) -> Ultimo {
+    let unix_s = agora_unix();
+    let tipo = c.momento.tipo;
+    let caminho = match pasta::guardar(&clips.dir, &c.mp4, unix_s, tipo, MAX_PASTA_BYTES) {
+        Ok(caminho) => caminho,
+        Err(ErroPasta::Cheia { .. }) => {
+            log.warn("clips", "pasta dos clips cheia: o clip não foi guardado");
+            return Ultimo::Cheia;
+        }
+        Err(e) => {
+            log.warn("clips", format!("clip não guardado: {e}"));
+            return Ultimo::Perdido;
+        }
+    };
+    if let Some(p) = conta.piloto()
+        && pasta::marcar_dono(&caminho, &p).is_err()
+    {
+        log.warn("clips", "clip sem dono guardado: fica só no PC");
+    }
+    let qual = format!(
+        "{}, {} s, {} KB",
+        tipo.slug(),
+        c.duracao_ms() / 1000,
+        c.mp4.len() / 1024
+    );
+    // Guarda-se na mesma: o piloto pode ver o que saiu.
+    if c.quase_sem_imagem() {
+        log.warn(
+            "clips",
+            format!("clip guardado quase sem imagem, pode estar preto ({qual})"),
+        );
+        return Ultimo::SemImagem;
+    }
+    log.info("clips", format!("clip guardado ({qual})"));
+    Ultimo::Guardado { tipo, unix_s }
 }
 
 /// Resumo de uma volta fechada para o detetor de momentos.
@@ -685,7 +707,7 @@ pub fn resumo(v: &drivingai_pipeline::ClosedLap) -> VoltaResumo {
         lap.valid && lap.is_complete() && !lap.pit && lap.flashbacks == 0 && !lap.time_estimated;
     VoltaResumo {
         sessao: v.generation,
-        condicao: format!("{:?}", v.condition),
+        condicao: condicao(v.condition).into(),
         conta,
         tempo_ms: lap.time_ms,
         curvas: v
@@ -703,6 +725,13 @@ pub fn resumo(v: &drivingai_pipeline::ClosedLap) -> VoltaResumo {
         // ⚠️ Em preparação: a app ainda não sabe o desafio semanal desta semana.
         desafio: false,
     }
+}
+
+/// Para os clips só há pista seca e pista molhada. O engenheiro separa mais (acima e abaixo de
+/// 35 °C, chuva fraca e forte), mas uma volta mais rápida é um recorde na mesma: a pista a
+/// passar de 35 para 34 °C não pode fazer da volta seguinte outra "primeira volta", sem clip.
+fn condicao(c: drivingai_engineer::Condition) -> &'static str {
+    if c.is_wet() { "molhado" } else { "seco" }
 }
 
 #[cfg(test)]
@@ -748,6 +777,7 @@ mod tests {
         for m in [
             SemClip::NaoConta,
             SemClip::PrimeiraVolta,
+            SemClip::PrimeiraNaCondicao,
             SemClip::NaoMelhorou,
             SemClip::SemVideo,
             SemClip::Teto,
@@ -756,6 +786,7 @@ mod tests {
         }
         // `Ultimo::Cheia` tem o aviso próprio da pasta cheia.
         frase(Ultimo::Perdido.slug());
+        frase(Ultimo::SemImagem.slug());
         for t in [
             drivingai_clips::TipoMomento::VoltaRecorde,
             drivingai_clips::TipoMomento::MelhorCurva,
@@ -767,6 +798,35 @@ mod tests {
             let chave = format!("\"clips.ultimo.{chave}\"");
             assert_eq!(textos.matches(&chave).count(), 4, "{chave}");
         }
+    }
+
+    /// O que aconteceu numa simulação com os tempos de um piloto: a pista a descer de 35 para
+    /// 34 °C fazia da melhor volta da sessão outra "primeira volta", sem clip.
+    #[test]
+    fn a_pista_a_arrefecer_nao_apaga_o_recorde() {
+        use drivingai_engineer::Condition;
+        let mut d = Detetor::new();
+        let mut da = |c: Condition, tempo_ms| {
+            let v = VoltaResumo {
+                sessao: 1,
+                condicao: condicao(c).into(),
+                conta: true,
+                tempo_ms,
+                curvas: Vec::new(),
+                desafio: false,
+            };
+            let n = d.volta(&v, 100_000, 0, |_| true).len();
+            (n, d.sem_clip())
+        };
+        let (quente, fresca) = (Condition::from_f1(0, 35), Condition::from_f1(0, 34));
+        assert_ne!(quente, fresca);
+        assert_eq!(da(quente, 96_591), (0, Some(SemClip::PrimeiraVolta)));
+        assert_eq!(da(fresca, 93_017), (1, None));
+        assert_eq!(da(quente, 94_663), (0, Some(SemClip::NaoMelhorou)));
+        // À chuva a melhor volta é outra, com chuva fraca ou forte.
+        let (fraca, forte) = (Condition::LightRain, Condition::HeavyRain);
+        assert_eq!(da(fraca, 109_000), (0, Some(SemClip::PrimeiraNaCondicao)));
+        assert_eq!(da(forte, 108_000), (1, None));
     }
 
     /// O texto do teto diz quantos são.

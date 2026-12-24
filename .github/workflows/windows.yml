@@ -88,6 +88,14 @@ jobs:
         if: steps.clips.outputs.pode == 'true'
         timeout-minutes: 5
         run: |
+          # A janela de teste tranca o próprio processo, como um jogo com antitrapaça. O runner é
+          # administrador e o .NET (este PowerShell também) liga a permissão de depuração, que
+          # abre tudo na mesma: desliga-se aqui, e o que se arranca a seguir fica sem ela. O
+          # `Get-Process` vem primeiro porque é o primeiro uso que a liga. Se ficar ligada, a
+          # janela sai com o código 4 e o teste fica vermelho.
+          Get-Process -Id $PID | Out-Null
+          try { [System.Diagnostics.Process]::LeaveDebugMode() }
+          catch { Write-Host "Sem permissão de depuração para desligar: $_" }
           cargo test --workspace --lib -- --ignored --nocapture clip_a_serio_no_windows | Tee-Object -Variable saida
           if ($LASTEXITCODE) { exit 1 }
           # Um nome trocado corria 0 testes e "passava".

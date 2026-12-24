@@ -1,9 +1,14 @@
 //! O caminho verdadeiro dos clips, do princípio ao fim, no Windows: encontrar a janela pelo
 //! nome do programa, capturar, codificar, juntar e guardar. É o que os outros testes não
-//! veem (só há captura no Windows) e o que falhou na 0.2.1 sem ninguém dar por isso.
+//! veem (só há captura no Windows).
+//!
+//! A janela de teste não deixa abrir o próprio processo, como um jogo com antitrapaça: foi o
+//! que deixou a 0.2.1 sem clips com o F1 25. Se nós ou uma dependência voltarmos a abrir
+//! processos para encontrar a janela, este teste não a encontra. Não prova que o antitrapaça a
+//! sério deixa capturar a imagem: isso só se vê com o jogo.
 //!
 //! Precisa de um ambiente de trabalho aberto e do codificador H.264 do Windows: corre num
-//! passo próprio do `windows.yml`. Num PC:
+//! passo próprio do `windows.yml`. Num PC, sem ser como administrador:
 //! `cargo test -p drivingai-clips --lib -- --ignored --nocapture clip_a_serio_no_windows`
 
 use std::path::{Path, PathBuf};
@@ -15,7 +20,7 @@ use windows::Graphics::Imaging::BitmapDecoder;
 use windows::Media::Editing::{MediaClip, MediaComposition, VideoFramePrecision};
 use windows::Storage::StorageFile;
 use windows::Storage::Streams::IRandomAccessStream;
-use windows::core::{HSTRING, Interface};
+use windows::core::{HRESULT, HSTRING, Interface};
 
 use crate::clipper::Resultado;
 use crate::gravador::{Erro, Evento, Gravador};
@@ -45,6 +50,17 @@ impl Janela {
                 .spawn()
                 .expect("a janela de teste não abriu"),
         )
+    }
+
+    /// Continua aberta? Só acaba sozinha se não se conseguiu trancar.
+    fn confirmar(&mut self) {
+        if let Some(fim) = self.0.try_wait().expect("a janela de teste") {
+            panic!(
+                "a janela de teste não ficou como a de um jogo protegido ({fim}): com o código 4, \
+                 corre isto sem ser administrador, ou desliga antes a permissão de depuração \
+                 (como no `windows.yml`)"
+            );
+        }
     }
 }
 
@@ -85,9 +101,10 @@ fn clip_a_serio_no_windows() {
     let antes = Gravador::iniciar_com(Perfil::normal(), JOGO_DE_TESTE).err();
     assert!(matches!(&antes, Some(Erro::SemJanela(_))), "{antes:?}");
 
-    let _janela = Janela::abrir(&dir);
+    let mut janela = Janela::abrir(&dir);
     let mut ultimo = None;
     let g = esperar(Duration::from_secs(20), || {
+        janela.confirmar();
         match Gravador::iniciar_com(Perfil::normal(), JOGO_DE_TESTE) {
             Ok(g) => Some(g),
             Err(e) => {
@@ -97,7 +114,7 @@ fn clip_a_serio_no_windows() {
         }
     })
     .unwrap_or_else(|| panic!("não comecei a gravar: {ultimo:?}"));
-    println!("janela encontrada, a capturar");
+    println!("janela encontrada sem abrir o processo dela, a capturar");
 
     let primeiro = esperar(Duration::from_secs(30), || {
         let s = g.saude();
@@ -122,7 +139,10 @@ fn clip_a_serio_no_windows() {
         r => panic!("não saiu clip: {r:?}; {:?}", g.saude()),
     };
     let saude = g.saude();
+    // Fechar o último pedaço é rápido: 12 s é o prazo de quem ficou à espera em vão.
+    let t = Instant::now();
     g.parar();
+    assert!(t.elapsed() < Duration::from_secs(11), "parar encravou");
 
     // Lido pelo nosso leitor, como a app antes de enviar.
     let (ms, imagens) = join::probe(&clip.mp4).expect("clip ilegível");
@@ -142,6 +162,7 @@ fn clip_a_serio_no_windows() {
     assert!(clip.mp4.len() as u64 <= MAX_CLIP_BYTES);
     // Uma imagem preta ou parada quase não gasta: ~15 s pretos não chegam a 100 KB.
     assert!(clip.mp4.len() > 300_000, "{} bytes", clip.mp4.len());
+    assert!(!clip.quase_sem_imagem());
 
     // Guardado na pasta como a app o guarda.
     let ficheiro = pasta::guardar(
@@ -168,11 +189,21 @@ fn clip_a_serio_no_windows() {
             assert_ne!(a, b, "a imagem não mexe");
         }
         // Um Windows Server pode não ter esta API: diz-se, e valem as verificações de cima.
-        Err(e) => println!("::warning::o clip não foi aberto pelo Windows neste runner: {e}"),
+        Err(e) if API_QUE_FALTA.contains(&e.code()) => {
+            println!("::warning::este Windows não tem com que abrir o clip, ficou por ver: {e}");
+        }
+        Err(e) => panic!("o Windows não conseguiu abrir o clip: {e}"),
     }
     // O passo do `windows.yml` exige esta linha: um filtro errado (0 testes) não passa.
     println!("CLIP-A-SERIO: OK");
 }
+
+/// A classe não existe neste Windows (`REGDB_E_CLASSNOTREG`) ou não faz nada (`E_NOTIMPL`).
+/// Qualquer outro erro é do nosso ficheiro.
+const API_QUE_FALTA: [HRESULT; 2] = [
+    HRESULT(0x8004_0154_u32 as i32),
+    HRESULT(0x8000_4001_u32 as i32),
+];
 
 struct Visto {
     largura: u32,

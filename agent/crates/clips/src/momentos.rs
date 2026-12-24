@@ -8,7 +8,8 @@
 //!   anel. No máximo uma a cada [`CURVA_A_CADA`] voltas.
 //! - **Desafio semanal:** a volta é do desafio (a app sabe a pista e o carro) e é a melhor
 //!   da sessão nele.
-//! - No máximo [`MAX_POR_SESSAO`] clips por sessão.
+//! - No máximo [`MAX_POR_SESSAO`] clips por sessão. Os momentos de uma volta juntam-se num
+//!   só clip e contam como um.
 
 use crate::{Momento, TipoMomento};
 
@@ -34,7 +35,8 @@ pub struct CurvaResumo {
 pub struct VoltaResumo {
     /// Muda a cada sessão nova.
     pub sessao: u32,
-    /// Condição da pista (seco/molhado…), como texto estável: recordes não se misturam.
+    /// Condição da pista, como texto estável: recordes não se misturam. Só o que muda mesmo o
+    /// que é uma volta boa (seco ou molhado): cada condição tem a sua primeira volta, sem clip.
     pub condicao: String,
     /// Válida, completa, sem boxes, sem flashback.
     pub conta: bool,
@@ -49,8 +51,10 @@ pub struct VoltaResumo {
 pub enum SemClip {
     /// A volta não conta: anulada, incompleta, com boxes ou com flashback.
     NaoConta,
-    /// A primeira volta válida nesta condição: ainda não há nada para bater.
+    /// A primeira volta válida da sessão: ainda não há nada para bater.
     PrimeiraVolta,
+    /// O mesmo com a pista neste estado, depois de voltas com ela noutro (seca ou molhada).
+    PrimeiraNaCondicao,
     /// Não bateu a melhor volta da sessão.
     NaoMelhorou,
     /// Bateu, mas não havia vídeo dela (o gravador não estava a gravar, ou já o largou).
@@ -118,6 +122,7 @@ impl Detetor {
             .iter()
             .find(|(c, _)| *c == v.condicao)
             .map(|(_, t)| *t);
+        let outra_condicao = anterior.is_none() && !self.melhores.is_empty();
         match anterior {
             Some(t) if v.tempo_ms < t => out.push(em(TipoMomento::VoltaRecorde)),
             _ => {}
@@ -157,6 +162,7 @@ impl Detetor {
         // Se nada sair, foi por esta ordem: não havia momento, não havia vídeo, ou o teto.
         self.sem_clip = Some(match (out.is_empty(), anterior) {
             (false, _) => SemClip::SemVideo,
+            (true, None) if outra_condicao => SemClip::PrimeiraNaCondicao,
             (true, None) => SemClip::PrimeiraVolta,
             (true, Some(_)) => SemClip::NaoMelhorou,
         });
@@ -164,15 +170,22 @@ impl Detetor {
         if !out.is_empty() {
             self.sem_clip = Some(SemClip::Teto);
         }
-        // Teto por sessão (os mais importantes primeiro).
+        // Teto por sessão. O clip dos momentos todos desta volta é um só (ver
+        // `Clipper::pedir`), com o nome do mais importante, que vai primeiro.
         out.sort_by_key(|m| std::cmp::Reverse(importancia(m.tipo)));
-        let cabe = MAX_POR_SESSAO.saturating_sub(self.clips) as usize;
-        out.truncate(cabe);
-        self.clips += out.len() as u32;
+        if self.clips >= MAX_POR_SESSAO {
+            out.clear();
+        }
         if !out.is_empty() {
+            self.clips += 1;
             self.sem_clip = None;
         }
         out
+    }
+
+    /// Um clip pedido não ficou guardado: não conta para o teto.
+    pub fn perdeu_se(&mut self) {
+        self.clips = self.clips.saturating_sub(1);
     }
 }
 

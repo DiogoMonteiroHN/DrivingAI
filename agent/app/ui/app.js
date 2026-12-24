@@ -471,10 +471,12 @@
   // Com a pasta cheia já há um aviso próprio (`clips-cheia`).
   var CLIPS_ULTIMO = {
     primeira: "clips.ultimo.primeira",
+    primeira_condicao: "clips.ultimo.primeiraCondicao",
     nao_melhorou: "clips.ultimo.naoMelhorou",
     nao_conta: "clips.ultimo.naoConta",
     sem_video: "clips.ultimo.semVideo",
     teto: "clips.ultimo.teto",
+    sem_imagem: "clips.ultimo.semImagem",
     perdido: "clips.ultimo.perdido",
   };
   var CLIPS_MOMENTO = {

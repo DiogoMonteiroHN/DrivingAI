@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use crate::clipper::{Clipper, Resultado};
 use crate::janela::SemJanela;
 use crate::ring::Segment;
-use crate::{Momento, Perfil, TipoMomento};
+use crate::{Modo, Momento, Perfil, TipoMomento};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Erro {
@@ -91,6 +91,8 @@ pub struct Saude {
 #[derive(Debug, Default)]
 struct SaudeInterna {
     ultimo: Option<Instant>,
+    /// Fim do vídeo que há no anel (ms, relógio do gravador).
+    video_ate_ms: u64,
     parou: bool,
     falha: Option<String>,
 }
@@ -163,6 +165,34 @@ impl Gravador {
         u64::try_from(self.inicio.elapsed().as_millis()).unwrap_or(u64::MAX)
     }
 
+    /// Este instante no relógio do gravador (`None`: ainda não tinha começado).
+    fn relogio_ms(&self, t: Instant) -> Option<u64> {
+        let d = t.checked_duration_since(self.inicio)?;
+        Some(u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+    }
+
+    /// Quanto vídeo há no anel depois deste instante (ms), contando com o que ainda está a
+    /// ser gravado. `None`: a captura parou antes dele.
+    pub(crate) fn video_depois_ms(&self, quando_ms: u64) -> Option<u64> {
+        let s = self.saude.lock().unwrap_or_else(PoisonError::into_inner);
+        if s.parou {
+            s.video_ate_ms.checked_sub(quando_ms)
+        } else {
+            Some(self.agora_ms().saturating_sub(quando_ms))
+        }
+    }
+
+    /// Um momento que ainda pode dar um clip: o modo grava-o, já se gravava no "antes" dele e
+    /// esse vídeo ainda está no anel. Com a captura parada, o anel fica como estava.
+    pub fn da_clip(&self, m: &Momento) -> bool {
+        let p = self.perfil;
+        m.quando_ms >= p.antes_ms
+            && (p.modo == Modo::Normal || m.tipo.no_modo_leve())
+            && self
+                .video_depois_ms(m.quando_ms)
+                .is_some_and(|ms| ms <= p.max_atras_ms())
+    }
+
     /// Pede um clip de um momento que acabou de acontecer.
     pub fn momento_agora(&self, tipo: TipoMomento) {
         self.momento(Momento {
@@ -191,13 +221,24 @@ impl Gravador {
         self.rx.try_iter().collect()
     }
 
-    /// Pára a captura, fecha os pedidos à espera com o vídeo que houver e devolve os
-    /// últimos eventos.
-    pub fn parar(mut self) -> Vec<Evento> {
+    /// Pára só a captura. O vídeo fica no anel: ainda se podem pedir clips do que já foi
+    /// filmado (a volta fechada chega à app muito depois da meta), até [`Gravador::parar`].
+    pub fn parar_captura(&mut self) {
+        self.largar_captura();
+        let _ = self.tx.send(Cmd::FimCaptura(None));
+    }
+
+    fn largar_captura(&mut self) {
         #[cfg(windows)]
         if let Some(c) = self.captura.take() {
             c.parar();
         }
+    }
+
+    /// Pára a captura, fecha os pedidos à espera com o vídeo que houver e devolve os
+    /// últimos eventos.
+    pub fn parar(mut self) -> Vec<Evento> {
+        self.largar_captura();
         let _ = self.tx.send(Cmd::Parar);
         if let Some(t) = self.thread.take() {
             let _ = t.join();
@@ -206,12 +247,27 @@ impl Gravador {
     }
 }
 
+/// O gravador que tem o vídeo da meta passada em `fim`, por ordem: o de agora, ou o que parou
+/// há pouco (a janela fechou, ou a captura morreu, antes de a volta chegar à app). Com o
+/// instante da meta no relógio dele e quanto vídeo há depois dela (ms).
+pub fn quem_filmou<'a>(
+    gravadores: impl IntoIterator<Item = &'a Gravador>,
+    fim: Instant,
+) -> Option<(&'a Gravador, u64, u64)> {
+    gravadores.into_iter().find_map(|g| {
+        let quando_ms = g.relogio_ms(fim)?;
+        let depois_ms = g.video_depois_ms(quando_ms)?;
+        g.da_clip(&Momento {
+            tipo: TipoMomento::VoltaRecorde,
+            quando_ms,
+        })
+        .then_some((g, quando_ms, depois_ms))
+    })
+}
+
 impl Drop for Gravador {
     fn drop(&mut self) {
-        #[cfg(windows)]
-        if let Some(c) = self.captura.take() {
-            c.parar();
-        }
+        self.largar_captura();
         let _ = self.tx.send(Cmd::Parar);
     }
 }
@@ -239,6 +295,8 @@ fn correr(
     let anotar = |f: &dyn Fn(&mut SaudeInterna)| {
         f(&mut saude.lock().unwrap_or_else(PoisonError::into_inner));
     };
+    // A captura acabou: não chega mais vídeo.
+    let mut acabou = false;
     loop {
         let cmd = match rx.recv_timeout(Duration::from_secs(1)) {
             Ok(cmd) => cmd,
@@ -261,7 +319,10 @@ fn correr(
             // forma que não percebemos não dá clip, e tem de se saber.
             Cmd::Segmento(seg) => match crate::join::probe(&seg.mp4) {
                 Ok(_) => {
-                    anotar(&|s| s.ultimo = Some(Instant::now()));
+                    anotar(&|s| {
+                        s.ultimo = Some(Instant::now());
+                        s.video_ate_ms = s.video_ate_ms.max(seg.end_ms);
+                    });
                     for r in clipper.push(seg) {
                         enviar(Evento::Clip(r));
                     }
@@ -271,12 +332,18 @@ fn correr(
             Cmd::Falha(motivo) => anotar(&|s| s.falha = Some(motivo.clone())),
             Cmd::Pedido(m) => {
                 clipper.pedir(m);
+                if acabou {
+                    for r in clipper.flush() {
+                        enviar(Evento::Clip(r));
+                    }
+                }
             }
+            // O anel fica: a volta que acabou mesmo antes disto ainda pode estar a caminho.
             Cmd::FimCaptura(erro) => {
+                acabou = true;
                 for r in clipper.flush() {
                     enviar(Evento::Clip(r));
                 }
-                clipper.clear();
                 anotar(&|s| {
                     s.parou = true;
                     // Sem erro (a janela fechou), um pedaço perdido antes já não interessa.

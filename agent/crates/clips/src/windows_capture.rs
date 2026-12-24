@@ -20,6 +20,7 @@
 //! enviada sem cópia (ver `Pedaco::enviar`).
 
 use std::collections::HashSet;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -90,6 +91,12 @@ const MAX_FALHAS: u32 = 3;
 /// Um pedaço pode esticar até este número de vezes a sua duração à espera do seguinte.
 const MAX_ESTICAR: u64 = 3;
 
+/// O Windows recusou uma captura sem cursor e sem moldura: nesta execução não se volta a pedir.
+/// Se a recusa foi dessas opções, o `windows-capture` 2.0.1 sai sem tirar o aviso de imagens
+/// novas, e o que a tentativa criou (placa gráfica, texturas, `Handler`) fica preso até a app
+/// fechar. Uma vez não faz mal; a cada nova tentativa, sim.
+static SEM_PEDIR: AtomicBool = AtomicBool::new(false);
+
 /// O que a thread de fecho recebe, por ordem: pedaços a fechar e, no fim, o aviso de que a
 /// captura acabou (depois do último pedaço, para ele ainda entrar nos clips).
 enum Fecho {
@@ -100,6 +107,7 @@ enum Fecho {
 /// A captura a correr (numa thread do `windows-capture`) e a thread que fecha os pedaços.
 pub(crate) struct Captura {
     control: CaptureControl<Handler, ErroCaptura>,
+    fechar: SyncSender<Fecho>,
     fecho_acabou: Receiver<()>,
 }
 
@@ -116,8 +124,9 @@ impl Captura {
         std::thread::Builder::new()
             .name("clips-fechar".into())
             .spawn(move || {
-                // Acaba quando a captura larga o seu lado do canal.
-                for f in rx_fechar {
+                // Acaba no fim da captura, e não quando todos largam o outro lado do canal:
+                // uma tentativa que o Windows recusou pode ficar com ele (ver `SEM_PEDIR`).
+                while let Ok(f) = rx_fechar.recv() {
                     match f {
                         Fecho::Pedaco(p) => match p.acabar() {
                             Ok(Some(seg)) => {
@@ -127,7 +136,10 @@ impl Captura {
                             Ok(None) => {}
                             Err(e) => fonte.falhou(e.0),
                         },
-                        Fecho::Fim(erro) => fonte.fim(erro),
+                        Fecho::Fim(erro) => {
+                            fonte.fim(erro);
+                            break;
+                        }
                     }
                 }
                 let _ = tx_acabou.send(());
@@ -155,6 +167,10 @@ impl Captura {
         // versões mais antigas não têm estas opções).
         let mut cursor = CursorCaptureSettings::WithoutCursor;
         let mut borda = DrawBorderSettings::WithoutBorder;
+        if SEM_PEDIR.load(Ordering::Relaxed) {
+            cursor = CursorCaptureSettings::Default;
+            borda = DrawBorderSettings::Default;
+        }
         let control = loop {
             match Handler::start_free_threaded(settings(cursor, borda)) {
                 Err(GraphicsCaptureApiError::GraphicsCaptureApiError(
@@ -173,6 +189,7 @@ impl Captura {
                 )) if borda != DrawBorderSettings::Default
                     || cursor != CursorCaptureSettings::Default =>
                 {
+                    SEM_PEDIR.store(true, Ordering::Relaxed);
                     borda = DrawBorderSettings::Default;
                     cursor = CursorCaptureSettings::Default;
                 }
@@ -182,6 +199,7 @@ impl Captura {
         .map_err(|e| Erro::Captura(e.to_string()))?;
         Ok(Self {
             control,
+            fechar,
             fecho_acabou,
         })
     }
@@ -191,6 +209,8 @@ impl Captura {
         // Pára a thread da captura; o `Drop` do `Handler` manda o pedaço atual e o fim para
         // a thread de fecho, que acaba quando os despachar.
         let _ = self.control.stop();
+        // Se nunca chegou nenhuma imagem, o `Handler` não disse nada.
+        let _ = self.fechar.try_send(Fecho::Fim(None));
         let _ = self
             .fecho_acabou
             .recv_timeout(PRAZO_FECHO + Duration::from_secs(2));

@@ -104,8 +104,6 @@ fn anel_ignora_pedacos_invalidos() {
     assert_eq!(r.window(14_999, 15_000)[0].start_ms, 10_000);
     // Acaba antes do fim do anterior: o relógio não anda para trás.
     assert!(!r.push(seg(9_000, 14_000, vec![1])));
-    r.clear();
-    assert!(r.is_empty() && r.bytes() == 0);
 }
 
 // ---------- junção ----------
@@ -440,6 +438,111 @@ fn a_saude_do_gravador_diz_a_verdade() {
     );
 }
 
+/// A janela fechou logo a seguir à meta, e a volta só chega à app muito depois: o vídeo ainda
+/// lá está, e o clip sai. Do que não ficou filmado não se promete clip nenhum.
+#[test]
+fn o_video_fica_depois_de_a_captura_parar() {
+    let em = |quando_ms| Momento {
+        tipo: TipoMomento::VoltaRecorde,
+        quando_ms,
+    };
+    let (mut g, fonte) = Gravador::sem_captura(Perfil::normal()).unwrap();
+    for i in 0..8 {
+        fonte.enviar(seg5(i * 5_000));
+    }
+    // A gravar, o pedaço da meta ainda pode estar por fechar.
+    assert!(g.da_clip(&em(50_000)));
+    fonte.fim(None);
+    g.parar_captura();
+    for _ in 0..200 {
+        if g.saude().parou {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(g.saude().parou);
+    // 40 s de vídeo: a meta tem de lá estar, com o "antes" todo ainda no anel.
+    assert_eq!(g.video_depois_ms(38_000), Some(2_000));
+    let da: Vec<_> = [11_000, 16_000, 17_000, 38_000, 40_000, 41_000]
+        .into_iter()
+        .filter(|ms| g.da_clip(&em(*ms)))
+        .collect();
+    assert_eq!(da, [17_000, 38_000, 40_000]);
+    // Não se espera por vídeo que já não vem.
+    g.momento(em(38_000));
+    let mut evs = Vec::new();
+    for _ in 0..300 {
+        evs.extend(g.eventos());
+        if evs.iter().any(|e| matches!(e, Evento::Clip(_))) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let clip = evs.iter().find_map(|e| match e {
+        Evento::Clip(Resultado::Pronto(c)) => Some(c),
+        _ => None,
+    });
+    let clip = clip.unwrap_or_else(|| panic!("{evs:?}"));
+    assert_eq!((clip.de_ms, clip.ate_ms), (25_000, 40_000));
+    // O modo leve não grava curvas, com a captura parada ou não.
+    let (g, _fonte) = Gravador::sem_captura(Perfil::leve()).unwrap();
+    assert!(g.da_clip(&em(20_000)));
+    assert!(!g.da_clip(&Momento {
+        tipo: TipoMomento::MelhorCurva,
+        quando_ms: 20_000
+    }));
+}
+
+/// Uma volta que chega tarde usa o vídeo de quem a filmou, e não o gravador que começou depois.
+#[test]
+fn a_meta_e_de_quem_a_filmou() {
+    use crate::gravador::quem_filmou;
+    let t0 = std::time::Instant::now();
+    let parado = |pedacos: u64| {
+        let (mut g, fonte) = Gravador::sem_captura(Perfil::normal()).unwrap();
+        for i in 0..pedacos {
+            fonte.enviar(seg5(i * 5_000));
+        }
+        g.parar_captura();
+        for _ in 0..500 {
+            if g.saude().parou {
+                return g;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("a captura não parou");
+    };
+    let (velho, novo) = (parado(8), parado(0));
+    let quem = |s| {
+        let meta = t0 + std::time::Duration::from_secs(s);
+        quem_filmou([&novo, &velho], meta).map(|(g, _, _)| std::ptr::eq(g, &velho))
+    };
+    assert_eq!(quem(38), Some(true));
+    // Uma meta depois de a captura parar, ou que já saiu do anel: não há vídeo dela.
+    assert_eq!(quem(45), None);
+    assert_eq!(quem(13), None);
+}
+
+/// Um clip preto lê-se e junta-se como os outros: só o tamanho o denuncia.
+#[test]
+fn um_clip_preto_nao_passa_por_bom() {
+    let clip = |bytes: usize| crate::ClipPronto {
+        momento: Momento {
+            tipo: TipoMomento::VoltaRecorde,
+            quando_ms: 12_000,
+        },
+        de_ms: 0,
+        ate_ms: 15_000,
+        mp4: vec![0; bytes],
+    };
+    // 15 s a 1280×720 e 30 imagens/s com o x264 a 3500 kbit/s: preto 25 KB; imagem a mexer
+    // 6,5 MB.
+    assert!(clip(25_092).quase_sem_imagem());
+    assert!(!clip(6_544_573).quase_sem_imagem());
+    // Longe dos dois: um terço do que se pede no modo leve ainda é um clip bom.
+    assert!(!clip(15 * 2_500_000 / 8 / 3).quase_sem_imagem());
+}
+
 #[cfg(not(windows))]
 #[test]
 fn fora_do_windows_nao_ha_captura() {
@@ -562,7 +665,7 @@ fn o_aviso_de_janela_por_encontrar_so_fala_de_jogos_conhecidos() {
 fn nunca_se_abre_o_processo_de_outro_programa() {
     // Partidos ao meio para este ficheiro não se apanhar a si próprio.
     let proibidos = [
-        concat!("process_", "name("),
+        concat!("process_", "name"),
         concat!("Open", "Process"),
         concat!("PROCESS_", "VM_READ"),
         concat!("PROCESS_", "QUERY"),
@@ -830,12 +933,54 @@ fn desafio_e_teto_por_sessao() {
         tipos(&d.volta(&v, 190_000, 13_000, |_| true)),
         vec![TipoMomento::DesafioSemanal, TipoMomento::VoltaRecorde]
     );
-    let mut total = 3;
+    // Dois momentos na mesma volta são um só clip.
+    let mut com_clip = 2;
     for i in 0..30 {
         v.tempo_ms -= 10;
-        total += d.volta(&v, 300_000 + i * 90_000, 13_000, |_| true).len() as u32;
+        let m = d.volta(&v, 300_000 + i * 90_000, 13_000, |_| true);
+        com_clip += u32::from(!m.is_empty());
     }
-    assert_eq!(total, MAX_POR_SESSAO);
+    assert_eq!(com_clip, MAX_POR_SESSAO);
+}
+
+/// "Já gravei os 10 clips desta sessão" só com 10 clips feitos: quando a melhor curva cai na
+/// volta recorde, os dois momentos dão um só. Com o detetor e o anel verdadeiros.
+#[test]
+fn o_teto_conta_clips_e_nao_momentos() {
+    let mut d = Detetor::new();
+    let mut c = Clipper::new(Perfil::normal());
+    let (mut feitos, mut com_curva, mut teto_a) = (0, 0, None);
+    for n in 0..14u32 {
+        let meta = 40_000 + u64::from(n) * 60_000;
+        let mut v = volta(1, 90_000 - n * 100);
+        v.curvas = vec![CurvaResumo {
+            curva: 9,
+            delta_ms: Some(-200),
+            saida_antes_do_fim_ms: Some(3_000),
+        }];
+        for i in 0..8 {
+            assert!(c.push(seg5(meta - 38_000 + i * 5_000)).is_empty());
+        }
+        let m = d.volta(&v, meta, 13_000, |_| true);
+        com_curva += usize::from(m.len() == 2);
+        for m in m {
+            c.pedir(m);
+        }
+        let prontos = c.push(seg5(meta + 2_000));
+        assert!(prontos.iter().all(|r| matches!(r, Resultado::Pronto(_))));
+        feitos += prontos.len() as u32;
+        if d.sem_clip() == Some(SemClip::Teto) {
+            teto_a.get_or_insert((n, feitos));
+        }
+    }
+    assert!(com_curva >= 2, "o teste não juntou momentos");
+    // A primeira volta só dá clip por causa da curva; 10 voltas, 10 clips.
+    assert_eq!(teto_a, Some((10, MAX_POR_SESSAO)));
+    assert_eq!(feitos, MAX_POR_SESSAO);
+    // Um que se perdeu (disco, pasta cheia) dá lugar a outro.
+    d.perdeu_se();
+    let m = d.volta(&volta(1, 80_000), 2_000_000, 13_000, |_| true);
+    assert_eq!(tipos(&m), vec![TipoMomento::VoltaRecorde]);
 }
 
 #[test]
@@ -861,6 +1006,12 @@ fn diz_porque_uma_volta_nao_deu_clip() {
         assert_eq!(da(&volta(1, 88_000 - i), true), (1, None));
     }
     assert_eq!(da(&volta(1, 80_000), true), (0, Some(SemClip::Teto)));
+    // A primeira volta à chuva, depois de voltas em seco, não é a primeira da sessão.
+    let mut chuva = volta(1, 99_000);
+    chuva.condicao = "molhado".into();
+    assert_eq!(da(&chuva, true), (0, Some(SemClip::PrimeiraNaCondicao)));
+    chuva.sessao = 2;
+    assert_eq!(da(&chuva, true), (0, Some(SemClip::PrimeiraVolta)));
 }
 
 // ---------- regras ----------
@@ -1060,7 +1211,7 @@ fn captura_recusada_volta_a_tentar_com_calma() {
         if v.passo(t0 + s(i), true, None) == Passo::Comecar {
             tentativas.push(i);
             v.arrancou(t0 + s(i), Err(&Erro::Captura("não".into())));
-            assert_eq!(v.situacao(None), Situacao::Recusada);
+            assert_eq!(v.situacao(true, None), Situacao::Recusada);
         }
     }
     assert_eq!(tentativas, [0, 5, 20, 50, 110, 170, 230, 290, 350]);
@@ -1076,7 +1227,7 @@ fn jogo_sem_janela_procura_de_15_em_15_segundos() {
             tentativas.push(i);
             v.arrancou(t0 + s(i), Err(&Erro::SemJanela(SemJanela::default())));
         }
-        assert_eq!(v.situacao(None), Situacao::SemJanela);
+        assert_eq!(v.situacao(true, None), Situacao::SemJanela);
     }
     assert_eq!(tentativas, [0, 15, 30, 45]);
     // Encontrou: a preparar, e só "a gravar" com o primeiro vídeo.
@@ -1084,9 +1235,9 @@ fn jogo_sem_janela_procura_de_15_em_15_segundos() {
     assert_eq!(v.passo(t, true, None), Passo::Comecar);
     v.arrancou(t, Ok(()));
     let mut saude = Saude::default();
-    assert_eq!(v.situacao(Some(&saude)), Situacao::AArrancar);
+    assert_eq!(v.situacao(true, Some(&saude)), Situacao::AArrancar);
     saude.ultimo_pedaco = Some(s(1));
-    assert_eq!(v.situacao(Some(&saude)), Situacao::AGravar);
+    assert_eq!(v.situacao(true, Some(&saude)), Situacao::AGravar);
 }
 
 /// Era o que acontecia na 0.2.1: a captura parava e a janela dizia "a gravar" até ao fim.
@@ -1109,19 +1260,22 @@ fn captura_que_para_recomeca() {
         falha: Some("dispositivo perdido".into()),
         ..bem.clone()
     };
-    assert_ne!(v.situacao(Some(&morto)), Situacao::AGravar);
+    assert_ne!(v.situacao(true, Some(&morto)), Situacao::AGravar);
     let t = t0 + s(70);
     assert_eq!(
         v.passo(t, true, Some(&morto)),
         Passo::Largar(Some("dispositivo perdido".into()))
     );
-    assert_eq!(v.situacao(None), Situacao::Recusada);
+    assert_eq!(v.situacao(true, None), Situacao::Recusada);
     assert_eq!(v.passo(t + s(4), true, None), Passo::Nada);
     assert_eq!(v.passo(t + s(5), true, None), Passo::Comecar);
     v.arrancou(t + s(5), Ok(()));
     // Só volta a dizer que está bem quando sai vídeo.
-    assert_eq!(v.situacao(Some(&Saude::default())), Situacao::Recusada);
-    assert_eq!(v.situacao(Some(&bem)), Situacao::AGravar);
+    assert_eq!(
+        v.situacao(true, Some(&Saude::default())),
+        Situacao::Recusada
+    );
+    assert_eq!(v.situacao(true, Some(&bem)), Situacao::AGravar);
     // A janela fechou sem erro (mudou de modo de ecrã): espera curta, e não é uma falha.
     let mut v = Vigia::default();
     v.arrancou(t0, Ok(()));
@@ -1130,8 +1284,43 @@ fn captura_que_para_recomeca() {
         ..Saude::default()
     };
     assert_eq!(v.passo(t0, true, Some(&fechou)), Passo::Largar(None));
-    assert_eq!(v.situacao(None), Situacao::AArrancar);
+    assert_eq!(v.situacao(true, None), Situacao::AArrancar);
     assert_eq!(v.passo(t0 + s(5), true, None), Passo::Comecar);
+}
+
+/// O piloto fechou o jogo a meio (ou ele foi abaixo): não é um jogo a enviar dados sem janela,
+/// a linha dos registos que diz porque é que a 0.2.1 não gravava. Os números são de uma
+/// simulação: o último pacote aos 101 s, a janela a fechar aos 102 s.
+#[test]
+fn fechar_o_jogo_nao_passa_por_janela_que_falta() {
+    let t0 = Instant::now();
+    let mut v = Vigia::default();
+    v.arrancou(t0, Ok(()));
+    let fechou = Saude {
+        ultimo_pedaco: Some(s(0)),
+        parou: true,
+        falha: None,
+    };
+    let a_chegar = |i: u64| i <= 103;
+    assert_eq!(
+        v.passo(t0 + s(102), a_chegar(102), Some(&fechou)),
+        Passo::Largar(None)
+    );
+    assert_eq!(v.situacao(a_chegar(102), None), Situacao::AArrancar);
+    for i in 103..132 {
+        assert_eq!(v.passo(t0 + s(i), a_chegar(i), None), Passo::Nada, "{i} s");
+        if !a_chegar(i) {
+            assert_eq!(v.situacao(false, None), Situacao::EsperaJogo, "{i} s");
+        }
+    }
+    // Era só uma pausa com a janela a mudar: com dados outra vez, grava-se logo.
+    assert_eq!(v.passo(t0 + s(132), true, None), Passo::Comecar);
+    // Em pausa com o gravador a correr, continua a gravar.
+    let bem = Saude {
+        ultimo_pedaco: Some(s(4)),
+        ..Saude::default()
+    };
+    assert_eq!(v.situacao(false, Some(&bem)), Situacao::AGravar);
 }
 
 /// A captura corre mas não sai vídeo (janela protegida, codificador encravado): não é gravar.
@@ -1218,12 +1407,21 @@ fn o_ultimo_clip_fica_a_vista_ate_haver_outro_ou_um_problema() {
         tipo: TipoMomento::VoltaRecorde,
         unix_s: 1,
     };
-    let normal = Ultimo::Sem(SemClip::NaoMelhorou);
-    assert_eq!(normal.depois_de(None), normal);
-    assert_eq!(normal.depois_de(Some(clip)), clip);
+    for m in [
+        SemClip::NaoConta,
+        SemClip::PrimeiraVolta,
+        SemClip::PrimeiraNaCondicao,
+        SemClip::NaoMelhorou,
+    ] {
+        let normal = Ultimo::Sem(m);
+        assert_eq!(normal.depois_de(None), normal);
+        assert_eq!(normal.depois_de(Some(clip)), clip);
+        assert_eq!(normal.depois_de(Some(Ultimo::SemImagem)), Ultimo::SemImagem);
+    }
     for problema in [
         Ultimo::Sem(SemClip::SemVideo),
         Ultimo::Sem(SemClip::Teto),
+        Ultimo::SemImagem,
         Ultimo::Perdido,
         Ultimo::Cheia,
     ] {

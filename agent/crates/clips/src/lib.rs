@@ -51,6 +51,12 @@ pub const MAX_CLIP_MS: u64 = 30_000;
 /// ainda ter o "antes" do momento nessa altura (ver [`Perfil::max_atras_ms`]).
 pub const VOLTA_CHEGA_ATE_MS: u64 = 22_000;
 
+/// Um clip com menos débito do que isto (kbit/s) quase não tem imagem: um momento é sempre com
+/// o carro a andar, e o débito pedido ao codificador é de 2500 ou 3500. Medido com o x264 no
+/// mesmo débito: preto 13, uma imagem parada com detalhe 180. ⚠️ Por confirmar com os
+/// codificadores do Windows: um que encha o débito mesmo sem imagem escapa a isto.
+pub const MIN_KBITS: u64 = 100;
+
 /// Largura e altura dos clips (720p).
 pub const LARGURA: u32 = 1280;
 pub const ALTURA: u32 = 720;
@@ -205,5 +211,11 @@ pub struct ClipPronto {
 impl ClipPronto {
     pub fn duracao_ms(&self) -> u64 {
         self.ate_ms.saturating_sub(self.de_ms)
+    }
+
+    /// O vídeo ocupa tão pouco que quase não tem imagem: preto ou parado.
+    pub fn quase_sem_imagem(&self) -> bool {
+        // bit/ms = kbit/s
+        self.mp4.len() as u64 * 8 < MIN_KBITS * self.duracao_ms()
     }
 }

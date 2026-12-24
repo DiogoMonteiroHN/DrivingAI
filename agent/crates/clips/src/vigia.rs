@@ -77,13 +77,14 @@ pub struct Vigia {
 
 impl Vigia {
     /// Um passo, com o jogo aberto e os clips ligados. `a_chegar`: chegam dados do jogo neste
-    /// momento. `saude`: a do gravador, se houver um.
+    /// momento. `saude`: a do gravador, se houver um. Só se começa a gravar com dados a
+    /// chegar: sem eles o jogo pode já ter fechado, e a janela que falta não é uma falha.
     pub fn passo(&mut self, agora: Instant, a_chegar: bool, saude: Option<&Saude>) -> Passo {
         if !a_chegar {
             self.sem_dados = Some(agora);
         }
         let Some(s) = saude else {
-            return if self.proxima.is_none_or(|t| agora >= t) {
+            return if a_chegar && self.proxima.is_none_or(|t| agora >= t) {
                 Passo::Comecar
             } else {
                 Passo::Nada
@@ -138,10 +139,11 @@ impl Vigia {
         self.falhas = self.falhas.saturating_add(1);
     }
 
-    /// O que dizer ao piloto, com o jogo a enviar dados.
-    pub fn situacao(&self, saude: Option<&Saude>) -> Situacao {
+    /// O que dizer ao piloto. `a_chegar`: chegam dados do jogo neste momento.
+    pub fn situacao(&self, a_chegar: bool, saude: Option<&Saude>) -> Situacao {
         match saude {
             Some(s) if s.ultimo_pedaco.is_some() && !s.parou => Situacao::AGravar,
+            None if !a_chegar => Situacao::EsperaJogo,
             None if self.sem_janela => Situacao::SemJanela,
             // Depois de uma falha, só volta a dizer que está bem quando sair vídeo.
             _ if self.falhas > 0 => Situacao::Recusada,
@@ -228,6 +230,8 @@ pub enum Ultimo {
         unix_s: u64,
     },
     Sem(SemClip),
+    /// Guardou-se, mas quase sem imagem ([`crate::ClipPronto::quase_sem_imagem`]).
+    SemImagem,
     /// Pediu-se o clip, mas não se conseguiu juntar ou guardar.
     Perdido,
     /// A pasta dos clips está cheia.
@@ -240,21 +244,28 @@ impl Ultimo {
             Self::Guardado { .. } => "guardado",
             Self::Sem(SemClip::NaoConta) => "nao_conta",
             Self::Sem(SemClip::PrimeiraVolta) => "primeira",
+            Self::Sem(SemClip::PrimeiraNaCondicao) => "primeira_condicao",
             Self::Sem(SemClip::NaoMelhorou) => "nao_melhorou",
             Self::Sem(SemClip::SemVideo) => "sem_video",
             Self::Sem(SemClip::Teto) => "teto",
+            Self::SemImagem => "sem_imagem",
             Self::Perdido => "perdido",
             Self::Cheia => "cheia",
         }
     }
 
-    /// O que fica à vista depois disto: um clip guardado nesta sessão não sai por uma volta
-    /// normal a seguir, só por outro clip ou por um problema.
+    /// O que fica à vista depois disto: um clip guardado nesta sessão (ou o aviso de que saiu
+    /// sem imagem) não sai por uma volta normal a seguir, só por outro clip ou por um problema.
     pub fn depois_de(self, antes: Option<Self>) -> Self {
         match (self, antes) {
             (
-                Self::Sem(SemClip::NaoConta | SemClip::PrimeiraVolta | SemClip::NaoMelhorou),
-                Some(clip @ Self::Guardado { .. }),
+                Self::Sem(
+                    SemClip::NaoConta
+                    | SemClip::PrimeiraVolta
+                    | SemClip::PrimeiraNaCondicao
+                    | SemClip::NaoMelhorou,
+                ),
+                Some(clip @ (Self::Guardado { .. } | Self::SemImagem)),
             ) => clip,
             _ => self,
         }
