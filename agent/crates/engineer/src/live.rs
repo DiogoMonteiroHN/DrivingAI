@@ -150,14 +150,21 @@ impl LiveCoach {
     }
 
     /// Um flashback apagou as voltas com número `>= n`: esquece as referências que eram
-    /// dessas voltas (nesta condição e nas outras). Devolve `true` se a referência atual
-    /// foi esquecida (fica sem conselhos de curva até haver outra).
-    pub fn forget_laps_from(&mut self, n: u8) -> bool {
+    /// dessas voltas (nesta condição e nas outras). Devolve as condições que ficaram sem
+    /// referência (sem conselhos de curva até haver outra: ver [`Self::set_reference_for`]).
+    pub fn forget_laps_from(&mut self, n: u8) -> Vec<Condition> {
         let gone = |l: &Lap| l.number.wrapping_sub(n) < 100;
-        self.others.retain(|_, (r, _)| !gone(r));
+        let mut forgotten = Vec::new();
+        self.others.retain(|c, (r, _)| {
+            if gone(r) {
+                forgotten.push(*c);
+            }
+            !gone(r)
+        });
         if !self.reference.as_ref().is_some_and(gone) {
-            return false;
+            return forgotten;
         }
+        forgotten.push(self.condition);
         self.reference = None;
         self.corners.clear();
         self.zones.clear();
@@ -165,7 +172,7 @@ impl LiveCoach {
         self.pending_before.clear();
         self.next = 0;
         self.calls_this_lap = 0;
-        true
+        forgotten
     }
 
     /// Depois de um flashback para `d` metros da volta (às vezes da volta anterior, com as
@@ -192,21 +199,43 @@ impl LiveCoach {
         self.install(lap, false)
     }
 
+    /// Como [`Self::set_reference`], para qualquer condição: a de agora ou outra, que fica
+    /// guardada para quando o tempo voltar.
+    pub fn set_reference_for(&mut self, c: Condition, lap: Lap) -> bool {
+        if c == self.condition {
+            return self.set_reference(lap);
+        }
+        if !lap.usable() {
+            return false;
+        }
+        let zones = detect_corners(&lap);
+        let corners = self.number(&zones);
+        self.others.insert(c, (lap, corners));
+        true
+    }
+
+    /// As curvas destas travagens: com os números oficiais (uma zona que já tem número nesta
+    /// sessão mantém-no) ou, sem tabela, pela ordem.
+    fn number(&mut self, zones: &[Corner]) -> Vec<Corner> {
+        if self.official.is_empty() {
+            return zones.to_vec();
+        }
+        let corners = number_corners(&self.official, &self.numbered, zones);
+        for c in &corners {
+            if !self.numbered.iter().any(|n| n.number == c.number) {
+                self.numbered.push(*c);
+            }
+        }
+        corners
+    }
+
     fn install(&mut self, lap: Lap, keep_pending: bool) -> bool {
         if !lap.usable() {
             return false;
         }
-        self.zones = detect_corners(&lap);
-        if self.official.is_empty() {
-            self.corners = self.zones.clone();
-        } else {
-            self.corners = number_corners(&self.official, &self.numbered, &self.zones);
-            for c in &self.corners {
-                if !self.numbered.iter().any(|n| n.number == c.number) {
-                    self.numbered.push(*c);
-                }
-            }
-        }
+        let zones = detect_corners(&lap);
+        self.corners = self.number(&zones);
+        self.zones = zones;
         self.reference = Some(lap);
         self.said_before = vec![false; self.corners.len()];
         self.next = 0;

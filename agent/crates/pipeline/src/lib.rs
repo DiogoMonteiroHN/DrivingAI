@@ -476,9 +476,12 @@ const PATH_STEP_M: f32 = 5.0;
 
 impl Pipeline {
     pub fn new(hub: Arc<LiveHub>, prefs: DriverPrefs, hz: u32) -> Self {
+        let source = Source::default();
+        let mut tracker = F1SessionTracker::new();
+        tracker.set_prompt_lap_times(source.game == Game::F1_25);
         Self {
-            source: Source::default(),
-            tracker: F1SessionTracker::new(),
+            source,
+            tracker,
             coach: LiveCoach::new(),
             conditions: Condicoes::new(),
             spotter: Spotter::new(),
@@ -787,6 +790,8 @@ impl Pipeline {
                 self.ptt.reset();
             }
         }
+        self.tracker
+            .set_prompt_lap_times(source.game == Game::F1_25);
         self.source = source;
     }
 
@@ -1701,8 +1706,8 @@ impl Pipeline {
         self.talk_events.push_back(ev);
     }
 
-    /// Sessão nova (outra pista, reinício): esquece tudo o que era da anterior —
-    /// referência, curvas, mapa, rádio e transcrição.
+    /// Uma volta fechada, já definitiva: segue para quem a guarda (ver
+    /// [`Self::take_closed_laps`]).
     fn emit_closed(&mut self, mut c: ClosedLap) {
         c.licenca = self.licenca.resumo();
         self.emitida = (c.game == Game::F1_25).then_some((c.lap.number, c.lap.time_ms));
@@ -2229,6 +2234,8 @@ impl Pipeline {
         }
     }
 
+    /// Sessão nova (outra pista, reinício): esquece tudo o que era da anterior —
+    /// referência, curvas, mapa, rádio e transcrição.
     fn new_session(&mut self) {
         // A última volta da sessão anterior já não volta atrás.
         self.flush_closed_laps();
@@ -2381,12 +2388,11 @@ impl Pipeline {
         self.car_health.on_flashback();
         self.speaking_until_ms = 0;
         self.speaking_topic = None;
-        // Se a referência era uma volta apagada, passa para a melhor que sobra (na mesma
-        // condição); sem nenhuma, fica sem referência até haver outra.
+        // Se a referência (de agora ou de outra condição) era uma volta apagada, passa para a
+        // melhor que sobra nessa condição; sem nenhuma, fica sem referência até haver outra.
         self.lap_condition.retain(|&(n, _)| lap_before(n, lap));
         self.sem_medidas.retain(|&(n, _)| lap_before(n, lap));
-        if self.coach.forget_laps_from(lap) {
-            let condition = self.coach.condition();
+        for condition in self.coach.forget_laps_from(lap) {
             let best = self
                 .tracker
                 .laps()
@@ -2402,7 +2408,7 @@ impl Pipeline {
                 .min_by_key(|l| l.time_ms)
                 .cloned();
             if let Some(best) = best {
-                self.coach.set_reference(best);
+                self.coach.set_reference_for(condition, best);
             }
         }
         // Retoma o treinador no ponto do flashback: nada sobre curvas já passadas.

@@ -23,6 +23,9 @@ pub const INVALID_START_M: f32 = 120.0;
 pub const INVALID_MAX_GAP_M: f32 = 50.0;
 /// Pacotes Lap Data a esperar pelo tempo oficial da volta antes de o estimar.
 pub const LAP_TIME_WAIT_PACKETS: u32 = 60;
+/// Diferença máxima (ms) entre a estimativa e a "última volta" do jogo para, acabada a espera, se
+/// aceitar que a volta fez exatamente o tempo da anterior.
+pub const SAME_TIME_MAX_DIFF_MS: u32 = 100;
 
 /// O jogo voltou atrás (flashback). Tudo o que aconteceu depois deste ponto deixa de
 /// existir: as outras partes (rádio, transcrição, clips, ecrã ao vivo) devem apagá-lo, para
@@ -108,6 +111,8 @@ pub struct F1SessionTracker {
     previous: Option<SessionLaps>,
     /// Categoria do carro (`m_formula` do pacote Session), quando o jogo já a disse.
     formula: Option<u8>,
+    /// Ver [`Self::set_prompt_lap_times`].
+    prompt_lap_times: bool,
 }
 
 impl F1SessionTracker {
@@ -116,6 +121,13 @@ impl F1SessionTracker {
             laps: SessionLaps::new(DEFAULT_MICROSECTORS),
             ..Default::default()
         }
+    }
+
+    /// O jogo manda o tempo oficial logo depois da meta (o F1 25). Se ao fim da espera o valor
+    /// ainda for o da volta anterior, e a estimativa o confirmar, a volta fez o mesmo tempo ao
+    /// milésimo. Nos outros jogos não se sabe quanto demora: podia ser só o tempo antigo.
+    pub fn set_prompt_lap_times(&mut self, prompt: bool) {
+        self.prompt_lap_times = prompt;
     }
 
     pub fn laps(&self) -> &SessionLaps {
@@ -242,6 +254,7 @@ impl F1SessionTracker {
         let uid = self.session_uid;
         let ignored = self.ignored;
         let generation = self.generation.wrapping_add(1);
+        let prompt_lap_times = self.prompt_lap_times;
         // Dois reinícios seguidos: ficam as da última sessão que teve voltas.
         let previous = if self.laps.laps().is_empty() {
             self.previous.take()
@@ -253,6 +266,7 @@ impl F1SessionTracker {
         self.session_uid = uid;
         self.ignored = ignored;
         self.generation = generation;
+        self.prompt_lap_times = prompt_lap_times;
     }
 
     fn on_lap_data(&mut self, car: &LapData) -> Option<&Lap> {
@@ -427,7 +441,8 @@ impl F1SessionTracker {
     }
 
     /// Fecha a volta pendente quando o jogo já mandou o tempo oficial dela. Com `force`, ou
-    /// depois de esperar demasiado, usa uma estimativa a partir das amostras.
+    /// depois de esperar demasiado, usa uma estimativa a partir das amostras (ou o tempo da volta
+    /// anterior, se foi o mesmo: ver [`Self::set_prompt_lap_times`]).
     fn try_close_pending(&mut self, last_lap_ms: u32, force: bool) -> bool {
         let Some(p) = self.pending.as_mut() else {
             return false;
@@ -437,15 +452,25 @@ impl F1SessionTracker {
             return false;
         };
         let last_sample_ms = p.samples.last().map_or(0, |s| s.time_ms);
-        let official = last_lap_ms != p.stale_last_ms && last_lap_ms >= last_sample_ms;
-        let time_ms = if official {
-            last_lap_ms
+        let possible = last_lap_ms >= last_sample_ms;
+        let (time_ms, official) = if possible && last_lap_ms != p.stale_last_ms {
+            (last_lap_ms, true)
         } else {
             p.waited += 1;
-            if !force && p.waited < LAP_TIME_WAIT_PACKETS {
+            let waited_enough = p.waited >= LAP_TIME_WAIT_PACKETS;
+            if !force && !waited_enough {
                 return false;
             }
-            estimate_lap_ms(&p.samples, len)
+            let estimate = estimate_lap_ms(&p.samples, len);
+            if self.prompt_lap_times
+                && waited_enough
+                && possible
+                && last_lap_ms.abs_diff(estimate) <= SAME_TIME_MAX_DIFF_MS
+            {
+                (last_lap_ms, true)
+            } else {
+                (estimate, false)
+            }
         };
         let p = self.pending.take().expect("pendente existe");
         let valid = p.invalidation == Invalidation::No;

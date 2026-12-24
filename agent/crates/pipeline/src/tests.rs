@@ -1237,6 +1237,35 @@ fn closed_laps_carry_the_game_sectors() {
 }
 
 #[test]
+fn two_laps_with_exactly_the_same_time_are_both_official() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    let (mut now, mut last) = (0, 0);
+    for n in 1..=2 {
+        let (v, t) = lap(n, &TRACK, last, now);
+        for (ts, b) in v {
+            p.on_datagram(&com_setores(b, 20_000, 21_500), ts);
+            now = ts;
+        }
+        assert!(last == 0 || last == t, "as duas voltas têm o mesmo tempo");
+        last = t;
+    }
+    // O jogo manda sempre o mesmo valor: não há como ver que mudou, só que já teve tempo.
+    for k in 0..70u32 {
+        now += 17;
+        p.on_datagram(&lap_data(3, k as f32, k * 17, last), now);
+    }
+    p.flush_closed_laps();
+    let voltas = p.take_closed_laps();
+    let v: Vec<_> = voltas
+        .iter()
+        .map(|c| (c.lap.number, c.lap.time_ms, c.lap.time_estimated))
+        .collect();
+    assert_eq!(v, vec![(1, last, false), (2, last, false)]);
+    assert_eq!(voltas[1].setores_ms, Some([20_000, 21_500, last - 41_500]));
+}
+
+#[test]
 fn sectors_need_the_official_time_of_the_same_lap() {
     let mut v = drivingai_core::Lap::new(5, 90_000, true, 4000.0, Vec::new());
     assert_eq!(
@@ -1514,6 +1543,33 @@ fn late_corners_are_never_measured_against_a_lap_a_flashback_erased() {
     }
     p.finish_corner_metrics();
     assert!(p.take_late_corners().is_empty());
+}
+
+#[test]
+fn a_flashback_in_the_rain_does_not_lose_the_dry_reference_that_is_left() {
+    let mut lenta = TRACK;
+    lenta[0].1 = 75.0;
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    // Seco: a volta 2 é a melhor. Começa a chover na 3, e o piloto volta atrás para a 2, que
+    // acaba à chuva.
+    let (now, last) = conduz(&mut p, 1, &[(lenta, None), (TRACK, None)], 0, 0);
+    p.on_datagram(&session(4, 22), now + 10);
+    let (now, last) = refaz_o_fim(&mut p, 2, &TRACK, false, now + 20, last);
+    assert_eq!(p.condition(), Condition::HeavyRain);
+    // Volta o seco: a volta 1 continua a existir e é com ela que a 3 se compara.
+    p.on_datagram(&session(0, 30), now + 10);
+    assert_eq!(p.condition(), Condition::Dry);
+    assert!(p.snapshot().target_ms.is_some(), "a volta 1 é o alvo");
+    let mut rapida = TRACK;
+    rapida[0].1 = 95.0;
+    conduz(&mut p, 3, &[(rapida, None)], now + 20, last);
+    p.flush_closed_laps();
+    let voltas = p.take_closed_laps();
+    let v3 = voltas.last().expect("volta 3");
+    assert_eq!((v3.lap.number, numeros(&v3.corners)), (3, vec![1, 2, 3]));
+    let d1 = v3.corners[0].delta_ms;
+    assert!(d1.is_some_and(|d| d < -50), "{d1:?}");
 }
 
 #[test]

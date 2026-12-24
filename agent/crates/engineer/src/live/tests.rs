@@ -256,12 +256,39 @@ fn muting_the_first_problem_still_says_the_next_one() {
 fn a_flashback_forgets_references_from_erased_laps() {
     let mut coach = LiveCoach::new();
     assert!(coach.set_reference(make_lap(3, &track())));
-    assert!(!coach.forget_laps_from(4), "a volta 3 continua a existir");
+    assert!(
+        coach.forget_laps_from(4).is_empty(),
+        "a volta 3 continua a existir"
+    );
     assert!(coach.reference().is_some());
-    assert!(coach.forget_laps_from(3));
+    assert_eq!(coach.forget_laps_from(3), [Condition::Dry]);
     assert!(coach.reference().is_none() && coach.corners().is_empty());
     // Sem referência, nada a dizer (e nada rebenta).
     assert!(drive(&mut coach, &slow_turn1(), &DriverPrefs::default()).is_empty());
+}
+
+#[test]
+fn a_reference_of_another_condition_can_be_put_back_after_a_flashback() {
+    let mut coach = LiveCoach::new();
+    let official = [(1, 700.0), (2, 3000.0)].map(|(number, at_m)| OfficialCorner { number, at_m });
+    coach.set_official(official.to_vec());
+    assert!(coach.set_reference(make_lap(2, &track())));
+    coach.set_condition(Condition::LightRain);
+    assert!(coach.set_reference(make_lap(3, &track())));
+    // As duas eram de voltas apagadas: diz de que condições.
+    let mut sem = coach.forget_laps_from(2);
+    sem.sort();
+    assert_eq!(sem, [Condition::Dry, Condition::LightRain]);
+    // A do seco fica guardada, com os números oficiais, sem mexer na de agora (chuva).
+    assert!(coach.set_reference_for(Condition::Dry, make_lap(1, &track())));
+    assert!(coach.reference().is_none() && coach.corners().is_empty());
+    let numeros = |k: &[Corner]| k.iter().map(|c| c.number).collect::<Vec<_>>();
+    let (r, k) = coach.reference_for(Condition::Dry).expect("seco");
+    assert_eq!((r.number, numeros(k)), (1, vec![1, 2]));
+    // Volta o seco: é ela a referência em vigor.
+    coach.set_condition(Condition::Dry);
+    assert_eq!(coach.reference().map(|r| r.number), Some(1));
+    assert_eq!(numeros(coach.corners()), [1, 2]);
 }
 
 #[test]
@@ -338,6 +365,6 @@ fn a_braking_zone_without_an_official_number_is_still_a_corner_for_the_voice() {
     coach.set_condition(Condition::Dry);
     assert!(meio(&coach));
     // A referência apagada por um flashback não deixa travagens para trás.
-    assert!(coach.forget_laps_from(1));
+    assert_eq!(coach.forget_laps_from(1), [Condition::Dry]);
     assert!(!meio(&coach));
 }

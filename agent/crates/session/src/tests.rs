@@ -364,6 +364,42 @@ fn stale_last_lap_time_waits_for_the_real_one() {
     assert!(lap.time_ms >= lap.samples().last().unwrap().time_ms);
 }
 
+/// Duas voltas a 16 ms/m (a segunda com `ms_por_m2`), o jogo sempre com 16 000 ms na "última
+/// volta". Devolve a segunda.
+fn volta_com_o_tempo_da_anterior(prompt: bool, ms_por_m2: f32) -> Lap {
+    let mut tr = F1SessionTracker::new();
+    tr.set_prompt_lap_times(prompt);
+    // A sessão que começa não esquece o que se sabe do jogo.
+    tr.push(&session(1000, UID + 1));
+    tr.push(&session(1000, UID));
+    tr.push(&telemetry(225, 6));
+    full_lap(&mut tr, 1, 1000.0, 16.0, 0, None);
+    tr.push(&lap_data(2, 0.0, 0, false, 16_000));
+    full_lap(&mut tr, 2, 1000.0, ms_por_m2, 16_000, None);
+    for i in 0..LAP_TIME_WAIT_PACKETS {
+        assert_eq!(tr.laps().laps().len(), 1, "ainda à espera do tempo oficial");
+        if let Some(l) = tr.push(&lap_data(3, i as f32, i * 16, false, 16_000)) {
+            return l.clone();
+        }
+    }
+    panic!("a volta 2 não fechou");
+}
+
+#[test]
+fn a_lap_with_exactly_the_previous_time_keeps_its_official_time() {
+    let l = volta_com_o_tempo_da_anterior(true, 16.0);
+    assert_eq!((l.number, l.time_ms, l.time_estimated), (2, 16_000, false));
+    // O jogo não mandou outro tempo, mas a volta foi claramente mais lenta ou mais rápida: não é
+    // o dela.
+    for ms_por_m in [15.0, 16.3] {
+        let l = volta_com_o_tempo_da_anterior(true, ms_por_m);
+        assert!(l.time_estimated, "{ms_por_m}: {}", l.time_ms);
+        assert_ne!(l.time_ms, 16_000);
+    }
+    // Num jogo que pode demorar a dar o tempo, não se sabe: fica a estimativa, marcada.
+    assert!(volta_com_o_tempo_da_anterior(false, 16.0).time_estimated);
+}
+
 #[test]
 fn first_lap_with_zero_last_time_is_estimated_not_lost() {
     let mut tr = F1SessionTracker::new();
