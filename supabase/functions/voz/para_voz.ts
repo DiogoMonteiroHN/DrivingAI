@@ -144,6 +144,8 @@ export function paraVoz(texto: string, lingua: string): string {
   const ini = "(?<![\\p{L}\\p{N}.,:+\\-−–])";
   const fim = "(?![\\p{L}\\p{N}]|[.,:]\\d)";
   const seg = "\\s?(?:s|segs?|secs?|segundos?|seconds?)";
+  /** As palavras antes de "0,3 s" que passam para o feminino com "décimas". */
+  const concorda = "(?:[Tt]odos )?(?:[Oo]s|[dn]os|aos|pelos|[Ll]os|[Oo]utros|[Oo]tros|[Ee]sos|[Ee]stos|[Aa]quellos|[Ee]sses|[Ee]stes|[Aa]queles|[dn](?:esses|estes|aqueles))";
   const re = (r: string) => new RegExp(r, "gu");
 
   return texto
@@ -152,14 +154,25 @@ export function paraVoz(texto: string, lingua: string): string {
       re(`${ini}(\\d{1,2}${dec}\\d{1,3})(?:\\s?[-–]\\s?|( (?:a|e|ou|y|o|to|and|or) ))(\\d{1,2}${dec}\\d{1,3})(${seg})${fim}`),
       (_, a: string, meio: string | undefined, b: string, u: string) => `${a}${u}${meio ?? ` ${p.a} `}${b}${u}`,
     )
-    // "1:44,420", "1:44.420" e, até 9 minutos, "1:44".
-    .replace(re(`${ini}(\\d{1,2}):([0-5]\\d)(?:[.,](\\d{1,3}))?${fim}`), (tudo, m: string, s: string, d?: string) => {
-      const ms = (Number(m) * 60 + Number(s)) * 1000;
-      if (Number(m) > 59) return tudo;
-      if (d !== undefined) return volta(ms + fracao(d));
-      if (Number(m) < 1 || m.length > 1) return tudo;
-      return p.minuto(extenso(Number(m)), m === "1", Number(s) ? extenso(Number(s)) : "");
-    })
+    // "1:45,1-1:44,4": de um tempo ao outro.
+    .replace(re("(:[0-5]\\d[.,]\\d{1,3})\\s?[-–]\\s?(?=\\d{1,2}:[0-5]\\d[.,]\\d)"), `$1 ${p.a} `)
+    // "1:44,420", "1:44.420", "1:44,420 s" e, até 9 minutos, "1:44".
+    .replace(
+      re(`(?:(?<![\\p{L}\\p{N}])([Uu][mn]|[Nn]um) )?${ini}(\\d{1,2}):([0-5]\\d)(?:[.,](\\d{1,3}))?(?:${seg})?${fim}`),
+      (tudo, artigo: string | undefined, m: string, s: string, d?: string) => {
+        const ms = (Number(m) * 60 + Number(s)) * 1000;
+        if (Number(m) > 59) return tudo;
+        if (d === undefined && (Number(m) < 1 || m.length > 1)) return tudo;
+        const dito = d !== undefined
+          ? volta(ms + fracao(d))
+          : p.minuto(extenso(Number(m)), m === "1", Number(s) ? extenso(Number(s)) : "");
+        if (!artigo) return dito;
+        // "um 1:44,420" é "um minuto e…" e "num 1:44" é "num minuto e…": com o artigo e o
+        // número, a voz dizia "um um minuto", que soa a gago.
+        if (/^u[mn] minuto /.test(dito)) return artigo + dito.slice(2);
+        return (artigo.length === 3 ? "em " : "") + dito;
+      },
+    )
     // "1 minuto e 35,306 segundos", "1 minute 35.306".
     .replace(
       re(`${ini}(\\d{1,2}) (?:minutos? [ey]|minutes?) ([0-5]?\\d)${dec}(\\d{1,3})(?:${seg})?${fim}`),
@@ -168,15 +181,15 @@ export function paraVoz(texto: string, lingua: string): string {
     // "120 ms", "1,225 s", "+0,3 segundos", "unos 0,2 segundos".
     .replace(re(`(?<![\\p{L}\\p{N}.,:])([+\\-−])?(\\d{1,4})\\s?ms${fim}`), (_, s: string | undefined, n: string) => sinal(s) + comUnidade(Number(n)))
     .replace(
-      re(`(\\b(?:uns|unos|outros|otros) )?(?<![\\p{L}\\p{N}.,:])([+\\-−])?(\\d{1,3})[.,](\\d{1,3})${seg}${fim}`),
+      re(`((?<![\\p{L}\\p{N}])(?:[Uu]ns|[Uu]nos|${concorda}) )?(?<![\\p{L}\\p{N}.,:])([+\\-−])?(\\d{1,3})[.,](\\d{1,3})${seg}${fim}`),
       (_, antes: string | undefined, s: string | undefined, n: string, d: string) => {
         const ms = Number(n) * 1000 + fracao(d);
         // As palavras que concordavam com "segundos": "unos 0,2 s" → "cerca de dos décimas",
-        // "outros 0,3 s" → "outras três décimas".
-        const liga = antes?.startsWith("un")
-          ? "cerca de "
+        // "outros 0,3 s" → "outras três décimas", "os 0,3 s" → "as três décimas".
+        const liga = antes && /^un/i.test(antes)
+          ? antes[0] === "U" ? "Cerca de " : "cerca de "
           : antes && ms < 950 && p.partesFemininas
-            ? antes.replace("os ", "as ")
+            ? antes.replace("aos ", "às ").replace("Os ", "As ").replace(/os /g, "as ").replace("es ", "as ")
             : antes ?? "";
         return liga + sinal(s) + comUnidade(ms);
       },
@@ -189,7 +202,9 @@ export function paraVoz(texto: string, lingua: string): string {
       (_, s: string | undefined, n: string, d: string, voltas?: string) => {
         if (d.length === 3) return sinal(s) + volta(Number(n) * 1000 + fracao(d));
         const palavra = voltas ? feminino : extenso;
-        const casas = d.length === 2 && d[0] === "0" ? `${extenso(0)} ${palavra(Number(d[1]))}` : palavra(Number(d));
+        // "2,05" → "dois vírgula zero cinco"; em inglês, sempre um a um ("one point two five").
+        const umAUm = d.length === 2 && (d[0] === "0" || !p.juntaDecimas);
+        const casas = umAUm ? `${extenso(Number(d[0]))} ${palavra(Number(d[1]))}` : palavra(Number(d));
         return `${sinal(s)}${palavra(Number(n))} ${p.virgula} ${casas}`;
       },
     );

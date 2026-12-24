@@ -62,21 +62,30 @@
       ["O setor 2 foi 32,145.", "O setor 2 foi trinta e dois vírgula um."],
       ["Ficaste a 10 s, com 102 km/h na curva 6 e 2,05 graus.", "Ficaste a 10 segundos, com 102 km/h na curva 6 e dois vírgula zero cinco graus."],
       ["Perdes uns 0,2 s na curva 8 e outros 0,3 s na 11.", "Perdes cerca de duas décimas na curva 8 e outras três décimas na 11."],
+      ["Fizeste um 1:44,420. Um 1:43,9 é possível, num 1:44 calmo.", "Fizeste um minuto e quarenta e quatro vírgula quatro. Um minuto e quarenta e três vírgula nove é possível, num minuto e quarenta e quatro calmo."],
+      ["Em Spa, um 2:05,3 ou num 2:06,1.", "Em Spa, dois minutos e cinco vírgula três ou em dois minutos e seis vírgula um."],
+      ["Baixaste de 1:45,1-1:44,9 para 1:44,420 s.", "Baixaste de um minuto e quarenta e cinco vírgula um a um minuto e quarenta e quatro vírgula nove para um minuto e quarenta e quatro vírgula quatro."],
+      ["Os 0,3 s da curva 8, mais esses 0,2 s, dão os 0,5 s que faltam aos 0,8 s.", "As três décimas da curva 8, mais essas duas décimas, dão as cinco décimas que faltam às oito décimas."],
+      ["Perdes todos os 0,4 s aí, dos 1,2 s da volta.", "Perdes todas as quatro décimas aí, dos um segundo e duas décimas da volta."],
       ["No F1 25, versão 1.23, às 14:30, 1.250 metros e 0:00.", "No F1 25, versão 1.23, às 14:30, 1.250 metros e 0:00."]
     ],
     "pt-BR": [
       ["Você fez 1:44,420 e perdeu 0,3 s na curva 8.", "Você fez um minuto e quarenta e quatro vírgula quatro e perdeu três décimos na curva 8."],
       ["Perdeu uns 0,2 s na curva 8 e outros 0,3 s na 11.", "Perdeu cerca de dois décimos na curva 8 e outros três décimos na 11."],
+      ["Você fez um 1:44,420 e os 0,3 s estão na curva 8.", "Você fez um minuto e quarenta e quatro vírgula quatro e os três décimos estão na curva 8."],
       ["Perdeu 45 ms.", "Perdeu cinco centésimos."]
     ],
     "es-ES": [
       ["Has hecho 1:44,420 y pierdes unos 0,2 s en la curva 8.", "Has hecho un minuto y cuarenta y cuatro coma cuatro y pierdes cerca de dos décimas en la curva 8."],
       ["Pierdes otros 0,3 s en la 11.", "Pierdes otras tres décimas en la 11."],
+      ["Has hecho un 1:44,420 y los 0,3 s están en la curva 8.", "Has hecho un minuto y cuarenta y cuatro coma cuatro y las tres décimas están en la curva 8."],
+      ["Los 0,3 s de la curva 7. Unos 0,2 s en la 8.", "Las tres décimas de la curva 7. Cerca de dos décimas en la 8."],
       ["Curva 6: +1,225 s.", "Curva 6: más un segundo y dos décimas."]
     ],
     "en-GB": [
       ["You did a 1:44.420 and lost 1.225 s in turn 8.", "You did a one minute forty-four point four and lost one point two seconds in turn 8."],
       ["You lost 0.2-0.3s a lap, 45 ms of it in turn 1.", "You lost two tenths to three tenths a lap, five hundredths of it in turn 1."],
+      ["Those 0.3 s are worth 1.25 bar.", "Those three tenths are worth one point two five bar."],
       ["Aim for 1:44, 3,000 metres, turn 6 at 102 km/h.", "Aim for one minute forty-four, 3,000 metres, turn 6 at 102 km/h."]
     ]
   }
