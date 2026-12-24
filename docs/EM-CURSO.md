@@ -20,7 +20,6 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
-- Correção: a página da sessão desliza para o lado no telemóvel (tabelas largas com texto `sr-only`) — ramo `diogomonteiro/inspiring-knuth-1kgq5y` (24/12)
 
 ## Conta B (línguas, vozes, marketing)
 
