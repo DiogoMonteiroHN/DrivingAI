@@ -385,6 +385,8 @@ desconhecida faz recusar. Com só `v` e `boxes`, a app não envia a linha.
 
 - `ini` = primeira leitura do CarStatus e do CarDamage entre 0 e **300 m** da volta. Se não
   chegar até aí, sem `ini`. `fim` = última leitura antes da meta.
+- `ers_mguh_mj` só vai depois de se ver o MGU-H a dar energia nesta sessão: o carro de 2026 não o
+  tem, e um 0 aí seria inventado.
 - `m_tyresDamage` não se guarda: o desgaste já diz o que interessa.
 - O gasto na volta é `fim − ini`; não se guarda. A volta já tem
   `combustivel_kg` e `desgaste_pct` (em `lap_consumo`): onde o site já os usa, continuam a ser esses.
@@ -396,13 +398,15 @@ desconhecida faz recusar. Com só `v` e `boxes`, a app não envia a linha.
 | **Volta que não fecha** (a app não a guarda hoje) | não há ficheiro nem linha. Os extras só existem para uma volta que segue para a fila |
 | **Volta incompleta mas guardada** (a app abriu a meio) | seguem, com ausente nos pontos que faltam e sem `ini` |
 | **Volta anulada** | seguem como nas outras; a validade está em `laps.valida` |
+| **Volta que volta a sair sem ter sido desfeita** (um flashback que a app não conta como desfazer a que já seguiu) | a segunda vai **sem** extras e tira do disco os da primeira: não se sabe qual das duas fica no servidor |
 | **Volta com boxes** | `boxes` verdadeiro. Se entrou nas boxes nesta volta, `fim` é a última leitura **antes** de entrar; se saiu nesta volta, `ini` é a primeira **depois** de sair (`m_pitStatus` volta a 0), sem o limite dos 300 m. Se entrou e saiu na mesma volta: `ini` normal e `fim` no fim da volta |
 | **Volta 1** | normal; o `t` do rival conta desde o `m_currentLapTimeInMS` do jogo |
 | **Última volta** | sai como a volta normal: ao fim de 20 s ou no fim da sessão. O de trás leva a última completa que tiver |
 | **Fim da sessão** | o quadro continua a atualizar-se com os pacotes 11 e 8 até mudar o `m_sessionUID`. O pacote 8 pode vir repetido ou antes do último 11: aplicam-se todos, e o resultado é o mesmo |
 | **Sessão reiniciada ou outro UID** | é outra sessão: tudo começa do zero e nada passa de uma para a outra |
 | **App fechada a meio** | o que está em disco segue no arranque seguinte. **Ao fechar não se enviam extras** (há 2,5 s, que são para as voltas) |
-| **Mudou o índice do piloto, ou passou a assistir** | deita-se fora a volta em curso dos extras |
+| **Mudou o índice do piloto, ou passou a assistir** | deita-se fora a volta em curso dos extras. A assistir, o quadro continua a atualizar-se; canais e traçado não |
+| **Contrarrelógio ou tipo de sessão desconhecido** | sem rivais e sem quadro |
 
 ### Flashback
 
@@ -436,7 +440,7 @@ O mesmo carro pode ter ficado mais lento ou ter-se despistado na parte desfeita:
 | `extras-<n>.json` | corpo de `carro` da volta *n* |
 | `extras-<n>.zst` | ficheiro `LMEXT` da volta *n* |
 | `extras-desfeita-<n>` | marca: apagar do servidor o ficheiro da volta *n* antes de enviar o novo |
-| `concorrentes.json` | corpo de `dados`; reescreve-se a cada volta do piloto e no fim |
+| `concorrentes.json` | corpo de `dados`; reescreve-se a cada volta do piloto e no fim (depois do pacote 8, no máximo de 2 em 2 s, enquanto mudar) |
 
 Escrevem-se como os outros (`.tmp` e mudar o nome, com o disco trancado), **depois** da volta
 normal, e comprimem-se na thread da fila, nunca na da telemetria. A 0.2.2 não conhece estes nomes
@@ -446,7 +450,10 @@ e ignora-os. Se a volta *n* for recusada ou apagada, os `extras-<n>.*` saem com 
 
 Só depois de **toda** a fila normal (voltas, medidas, resumos, equipa de todas as sessões) ter
 corrido sem ficar parada nem com a sessão expirada, numa segunda passagem pelas sessões, da mais
-antiga para a mais nova. Por ronda, até **10 voltas** de extras. Em cada sessão que já tenha o id
+antiga para a mais nova. Por ronda, até **10 voltas** de extras; se houver mais, a ronda seguinte
+vem logo que o envio o permite (10 s). A ronda acaba antes do pedido seguinte se chegar uma volta
+normal à fila ou se a app for fechar, e cada pedido tem um prazo de **10 s**: é o máximo que uma
+volta normal pode esperar por um pedido dos extras já a caminho. Em cada sessão que já tenha o id
 do servidor (`remota`), por esta ordem:
 
 1. **Desfeitas.** `DELETE {url}/storage/v1/object/telemetria/{piloto}/{sessao}/{n}.zst`. A linha
@@ -507,9 +514,11 @@ primeira linha que servir:
 - No Storage o código verdadeiro vem muitas vezes em `statusCode`, dentro de um HTTP 400: usa-se
   esse, como o `classificar_storage` já faz.
 - Um erro dos extras **nunca** marca `parou`, nem conta como volta recusada, nem muda a espera
-  entre envios. O contador deles é à parte, no registo.
-- **A corrigir na 0.2.3, na volta normal:** o `classificar_storage` trata um **402** (projeto sem
-  quota) como recusa e deita fora a volta. Tem de passar a esperar, como um 5xx.
+  entre envios. O contador deles é à parte, no registo; o mesmo motivo de espera só se escreve uma
+  vez (um servidor antigo responde igual a cada ronda).
+- **Corrigido na 0.2.3, na volta normal:** o `classificar_storage` tratava um **402** (projeto sem
+  quota) e um **408** (tempo esgotado) como recusa e deitava fora a volta. Passam a esperar, como um
+  5xx.
 
 ### Servidor antigo, app antiga
 
@@ -613,6 +622,7 @@ Ordem de lançamento: função `apagar-conta` → migração → app 0.2.3 → s
 | Memória da app para os extras | 5 MB no pior caso (pista de 30 km); perto de 1 MB numa pista normal | reservada **uma vez** por sessão, quando se sabe o comprimento da pista |
 | Por carro em pista | 2 voltas de traçado (a que vai a meio e a última completa), mais uma cópia da mais rápida | a mais velha é substituída |
 | Voltas fechadas à espera com extras | 4 | a mais antiga perde os extras; a volta fica |
+| Voltas com extras a caminho do disco (fila em memória da app) | 4 | a nova segue sem extras; com essa fila a meio, o quadro espera pela vez seguinte |
 | Extras em disco | 100 MB | 1.º ficheiros `.zst` mais antigos, 2.º linhas `.json` mais antigas, 3.º quadros mais antigos |
 | Fila toda em disco | 500 MB (já existe) | saem **todos** os extras antes de sair a primeira volta |
 | Idade na fila | 14 dias (já existe) | sai com a sessão |
@@ -624,6 +634,12 @@ registo.
 **Tamanhos esperados** (medidos com voltas **sintéticas**, com ruído; falta medir com o jogo): 7 a
 16 KB por volta só com o piloto, 10 a 25 KB com 4 rivais, ou seja 0,6 a 1,4 MB numa corrida de
 57 voltas. A linha do carro ocupa 0,6 KB; o quadro de 22 carros e 57 voltas, 45 KB na base de dados.
+
+**Medido na app** com a corrida sintética de 24 carros a 60 Hz (`corrida_24`, em
+`agent/crates/pipeline/examples`; os sinais dela são mais lisos do que os do jogo, por isso os
+ficheiros verdadeiros podem ser maiores). 57 voltas de 5 km: ficheiros de 6,5 a 10,4 KB, com até 4
+rivais; linha de 0,7 KB; quadro de 65 KB em texto; 0,6 MB de memória reservada. Pista de 30 km:
+ficheiros de 24 a 32 KB e 3,2 MB de memória.
 
 ## 9. Como o site lê
 
