@@ -39,7 +39,7 @@ O supabase CLI e o Deno (versões fixas no script) instalam-se em `.e2e/ferramen
 | `exportar` | descarrega a conta em JSON (com o e-mail e o nome público do piloto A, sem o do B) e as voltas em CSV (as 12 do piloto A, nenhuma do B) |
 | `legais` | início, termos, privacidade e cookies em pt, br, es, en (título, `lang` do HTML, sem texto por preencher) |
 | `admin` | `/admin/primeiro`: ativar o 2FA (TOTP calculado no teste), código de arranque → Super Admin; entrar outra vez: Super Admin escondido (404) sem 2FA, código errado recusado com mensagem, código certo entra; 11 páginas do Super Admin; o piloto B recebe 404 |
-| `telemovel` | 4 páginas a 390 px sem scroll horizontal |
+| `telemovel` | 9 páginas a 390 px sem scroll horizontal, com uma sessão de 25 microssetores (a tabela desliza, a página não) |
 
 ## Limites (o que **não** está coberto, e porquê)
 

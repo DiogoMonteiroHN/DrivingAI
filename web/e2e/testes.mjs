@@ -257,8 +257,9 @@ const SETUP = {
   lastro: 6, combustivel: 10,
 };
 
-/** Uma sessão sintética com voltas e curvas, enviada como a app (token do piloto). */
-async function criarSessao(token, tempos, comSetup = false) {
+/** Uma sessão sintética com voltas e curvas, enviada como a app (token do piloto). `micro`:
+ *  quantos microssetores tem cada volta (0: nenhum). */
+async function criarSessao(token, tempos, comSetup = false, micro = 0) {
   const [s] = await rest(token, "POST", "sessions", {
     jogo: "f1-25", ano_regras: 2025, pista: "pista:11", carro: "E2E sintético", tipo_sessao: "treino",
     condicoes: { sintetico: true, origem: "testes-e2e" },
@@ -268,6 +269,7 @@ async function criarSessao(token, tempos, comSetup = false) {
     s3_ms: t - Math.round(t * 0.31) - Math.round(t * 0.36), valida: i !== 4,
     // PostgREST pede as mesmas chaves em todas as linhas: setup só na volta 3.
     setup: comSetup && i === 2 ? SETUP : null,
+    microsetores_ms: micro ? Array.from({ length: micro }, (_, k) => Math.floor(t / micro) + (k === i ? t % micro : 0)) : null,
   })));
   const curvas = [];
   for (const v of voltas) {
@@ -552,8 +554,17 @@ await passo("telemovel", "Algumas páginas em telemóvel (390 px)", async () => 
   await ctx.addCookies(await ctxB.cookies());
   const p = await ctx.newPage();
   vigiar(p);
-  for (const c of ["/pt", "/pt/conta", "/pt/biblioteca", "/pt/conta/plano"]) {
+  // Com tabelas mais largas do que o ecrã (a dos microssetores): deslizam elas, não a página.
+  const sessao = await criarSessao((await tokenDaSessao(ctxB)).token, [83_100, 82_950, 83_400, 83_000], false, 25);
+  for (const c of [
+    "/pt", "/pt/conta", "/pt/biblioteca", "/pt/conta/plano", `/pt/conta/sessoes/${sessao}`, "/pt/conta/sessoes",
+    "/pt/conta/progresso", "/pt/conta/estilo", "/pt/conta/licenca",
+  ]) {
     await abrir(p, c);
+    if (c.endsWith(sessao)) {
+      const tabela = await p.locator("[aria-labelledby=micro-titulo] table").boundingBox();
+      verifica(tabela && tabela.width > 390, "a tabela dos microssetores devia ser mais larga que o ecrã");
+    }
     const largura = await p.evaluate(() => document.documentElement.scrollWidth);
     verifica(largura <= 391, `${c}: a página é mais larga que o ecrã (${largura} px)`);
     await captura(p, `telemovel${c.replaceAll("/", "-")}`);
