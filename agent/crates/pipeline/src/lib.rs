@@ -108,8 +108,18 @@ pub struct Pipeline {
     /// Voltas fechadas por ler (para guardar e enviar para a cloud).
     closed_laps: std::collections::VecDeque<ClosedLap>,
     /// Última volta fechada, ainda à espera: um flashback para trás da meta apaga-a. Sai
-    /// quando a volta seguinte passa de [`EMIT_AFTER_M`] ou a sessão muda.
+    /// quando a volta seguinte passa de [`EMIT_AFTER_M`], ao fim de [`EMIT_AFTER_MS`] com o
+    /// jogo a enviar, ou quando a sessão muda.
     held_lap: Option<ClosedLap>,
+    /// Quando (ms) essa volta fechou.
+    held_since_ms: u64,
+    /// F1 25: a última volta que já saiu (número, tempo em ms). Se um flashback voltar para
+    /// dentro dela, a app tem de a desfazer.
+    emitida: Option<(u8, u32)>,
+    /// Voltas que já tinham saído e que um flashback apagou, por ler: (geração, número).
+    desfeitas: Vec<(u32, u8)>,
+    /// O jogo disse que esta sessão acabou.
+    acabou: bool,
     /// As voltas da sessão quando se deu o último resumo (para não o repetir).
     summary_key: Option<(usize, Option<(u8, u32)>)>,
     /// Resumo pronto quando o jogo diz que a sessão acabou (antes de as voltas se perderem).
@@ -208,6 +218,22 @@ const CAR_STATE_WAIT_MS: u64 = 1_000;
 /// Distância (m) na volta seguinte a partir da qual a volta fechada já não volta atrás
 /// (os flashbacks do jogo só recuam alguns segundos).
 const EMIT_AFTER_M: f32 = 800.0;
+
+/// O mesmo em tempo, com o jogo a enviar: quem pára logo a seguir à meta, ou vai para a
+/// garagem, nunca chega aos [`EMIT_AFTER_M`] e a volta ficava à espera sem fim. Um pouco mais
+/// do que os 800 m demoram em andamento.
+const EMIT_AFTER_MS: u64 = 20_000;
+
+/// Em que ponto está a sessão, para a app saber quanto esperar com o jogo parado antes de a
+/// dar por acabada.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionPhase {
+    /// O jogo disse que acabou, ou o piloto terminou a corrida.
+    Over,
+    /// Corrida por terminar (pausa ou abandono: o jogo não distingue).
+    RaceUnfinished,
+    Open,
+}
 
 /// O jogo de onde vêm os pacotes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -430,6 +456,10 @@ impl Pipeline {
             garagem: (None, 0, 0),
             closed_laps: std::collections::VecDeque::new(),
             held_lap: None,
+            held_since_ms: 0,
+            emitida: None,
+            desfeitas: Vec::new(),
+            acabou: false,
             session_corners: Vec::new(),
             licenca: ContagemLicenca::new(),
             licenca_fim: Vec::new(),
@@ -961,6 +991,7 @@ impl Pipeline {
         {
             self.flush_closed_laps();
             self.end_summary = self.session_summary(true);
+            self.acabou = true;
         }
         let closed = self.tracker.push(packet).cloned();
         if self.tracker.session_generation() != self.generation {
@@ -968,6 +999,7 @@ impl Pipeline {
         }
         self.licenca.on_packet(packet);
         if let Some(fb) = self.tracker.take_flashback() {
+            self.undo_emitted(&fb);
             self.undo_until(fb.lap, fb.distance_m);
         }
         if let Some(lap) = closed {
@@ -996,6 +1028,7 @@ impl Pipeline {
                 }
                 None => Vec::new(),
             };
+            self.held_since_ms = now_ms;
             self.held_lap = Some(ClosedLap {
                 game: self.source.game,
                 track_key: self.track_key(),
@@ -1038,11 +1071,16 @@ impl Pipeline {
             self.check_duel(&lap, now_ms);
             self.check_target_beaten(&lap, now_ms);
         }
+        // Só com o pacote das voltas: é ele que diz se houve um flashback (já tratado acima).
         if matches!(packet, Packet::LapData(_))
             && let Some(h) = &self.held_lap
-            && let Some(last) = self.tracker.current_samples().last()
-            && last.distance_m > EMIT_AFTER_M
-            && self.tracker.current_lap() == Some(h.lap.number.wrapping_add(1))
+            && (now_ms.saturating_sub(self.held_since_ms) >= EMIT_AFTER_MS
+                || (self
+                    .tracker
+                    .current_samples()
+                    .last()
+                    .is_some_and(|s| s.distance_m > EMIT_AFTER_M)
+                    && self.tracker.current_lap() == Some(h.lap.number.wrapping_add(1))))
         {
             let h = self.held_lap.take().expect("existe");
             self.emit_closed(h);
@@ -1522,6 +1560,7 @@ impl Pipeline {
     /// referência, curvas, mapa, rádio e transcrição.
     fn emit_closed(&mut self, mut c: ClosedLap) {
         c.licenca = self.licenca.resumo();
+        self.emitida = (c.game == Game::F1_25).then_some((c.lap.number, c.lap.time_ms));
         if self.closed_laps.len() >= MAX_CLOSED_LAPS {
             self.closed_laps.pop_front();
         }
@@ -1916,9 +1955,34 @@ impl Pipeline {
         std::mem::take(&mut self.equipa_fim)
     }
 
+    /// Voltas que já tinham saído em [`Self::take_closed_laps`] e que um flashback apagou
+    /// (geração, número): a app tira-as da fila e da cloud. Ler antes das voltas fechadas (a
+    /// mesma volta pode fechar outra vez).
+    pub fn take_undone_laps(&mut self) -> Vec<(u32, u8)> {
+        std::mem::take(&mut self.desfeitas)
+    }
+
+    /// A sessão em curso (a mesma de [`ClosedLap::generation`]).
+    pub fn generation(&self) -> u32 {
+        self.generation
+    }
+
+    /// Em que ponto está a sessão em curso.
+    pub fn session_phase(&self) -> SessionPhase {
+        if self.acabou || (self.is_race() && self.licenca.resumo().terminou) {
+            SessionPhase::Over
+        } else if self.is_race() {
+            SessionPhase::RaceUnfinished
+        } else {
+            SessionPhase::Open
+        }
+    }
+
     fn new_session(&mut self) {
         // A última volta da sessão anterior já não volta atrás.
         self.flush_closed_laps();
+        self.emitida = None;
+        self.acabou = false;
         // O desgaste aprendido fica; a volta seguinte não se compara com a da outra sessão.
         self.desgaste.break_stint();
         self.inicio_volta = None;
@@ -1982,6 +2046,28 @@ impl Pipeline {
         self.talk_events.clear();
         self.hub.publish_map(&TrackMap::default());
         self.map_version = self.map_version.wrapping_add(1);
+    }
+
+    /// Flashback para dentro da última volta que já tinha saído (o jogo esteve parado no
+    /// ecrã do flashback mais do que a app espera, ou o carro já ia longe): fica por desfazer.
+    /// Só com um recuo a sério (segunda metade da volta, com o relógio a condizer): recomeçar
+    /// uma volta ou a sessão nunca apaga nada do que já foi guardado.
+    fn undo_emitted(&mut self, fb: &drivingai_session::Flashback) {
+        let Some((n, time_ms)) = self.emitida else {
+            return;
+        };
+        let meia = self.tracker.track_length_m().unwrap_or(f32::INFINITY) / 2.0;
+        if fb.lap != n || fb.distance_m < meia || fb.lap_time_ms < time_ms / 2 {
+            return;
+        }
+        self.emitida = None;
+        let (g, antes) = (self.generation, self.closed_laps.len());
+        self.closed_laps
+            .retain(|c| c.generation != g || c.lap.number != n);
+        // Ainda por ler: chega tirá-la daqui.
+        if self.closed_laps.len() == antes {
+            self.desfeitas.push((g, n));
+        }
     }
 
     /// Flashback para (`lap`, `distance_m`): tudo o que aconteceu depois deixa de existir.
