@@ -1116,7 +1116,7 @@ impl Pipeline {
         if let Some(dec) = self.arbiter.poll(
             DrivingState {
                 now_ms,
-                in_corner: in_corner(self.coach.corners(), d),
+                in_corner: in_corner(self.coach.braking_zones(), d),
                 speaking,
                 // Botão carregado (mesmo que ainda possa ser um toque): não começa a falar.
                 driver_talking: self.ptt.blocks_engineer(),

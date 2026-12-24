@@ -62,6 +62,9 @@ pub struct LiveCoach {
     condition: Condition,
     reference: Option<Lap>,
     corners: Vec<Corner>,
+    /// Todas as travagens da referência, também as que ficaram sem número oficial: em nenhuma
+    /// delas se fala.
+    zones: Vec<Corner>,
     /// Curvas oficiais da pista (vazio: numeração da app, pela ordem das travagens).
     official: Vec<OfficialCorner>,
     /// Zonas já numeradas nesta sessão com números oficiais: uma zona não muda de número.
@@ -102,6 +105,7 @@ impl LiveCoach {
             .others
             .remove(&c)
             .map_or((None, Vec::new()), |(r, k)| (Some(r), k));
+        self.zones = r.as_ref().map(detect_corners).unwrap_or_default();
         self.reference = r;
         self.corners = corners;
         self.next = 0;
@@ -116,6 +120,12 @@ impl LiveCoach {
 
     pub fn corners(&self) -> &[Corner] {
         &self.corners
+    }
+
+    /// Todas as travagens da referência, com ou sem número (para saber se o carro está numa
+    /// curva; os números são os de [`Self::corners`]).
+    pub fn braking_zones(&self) -> &[Corner] {
+        &self.zones
     }
 
     /// A pista tem numeração oficial: daqui em diante as curvas levam esses números. Só
@@ -142,6 +152,7 @@ impl LiveCoach {
         }
         self.reference = None;
         self.corners.clear();
+        self.zones.clear();
         self.said_before.clear();
         self.pending_before.clear();
         self.next = 0;
@@ -177,11 +188,11 @@ impl LiveCoach {
         if !lap.usable() {
             return false;
         }
-        let zones = detect_corners(&lap);
+        self.zones = detect_corners(&lap);
         if self.official.is_empty() {
-            self.corners = zones;
+            self.corners = self.zones.clone();
         } else {
-            self.corners = number_corners(&self.official, &self.numbered, &zones);
+            self.corners = number_corners(&self.official, &self.numbered, &self.zones);
             for c in &self.corners {
                 if !self.numbered.iter().any(|n| n.number == c.number) {
                     self.numbered.push(*c);

@@ -78,6 +78,29 @@ fn sakhir_braking_zones_get_the_official_numbers() {
     assert_eq!(n, [10]);
 }
 
+/// Ponto mais lento (m) de cada travagem em quatro voltas reais de Sakhir no F1 25 (24/12/2026,
+/// F2 e F1), medido no contorno que o jogo enviou, com um ponto a cada 10 m.
+const SAKHIR_APEXES_M: [&[f32]; 4] = [
+    &[736., 1526., 1925., 2264., 2747., 3442., 4092., 4902.],
+    // Nesta volta não foi medida a travagem da curva 4.
+    &[739., 1905., 2261., 2735., 3447., 4114., 4925.],
+    &[740., 1513., 1884., 2263., 2741., 3503., 4131., 4907.],
+    &[743., 1542., 1905., 2256., 2718., 3437., 4101., 4892.],
+];
+
+#[test]
+fn real_laps_of_sakhir_get_the_official_numbers() {
+    let official = official_corners(3, SAKHIR_M);
+    for apexes in SAKHIR_APEXES_M {
+        let n = numbers(&number_corners(&official, &[], &zones(apexes)));
+        let mut esperado = vec![1, 4, 6, 8, 10, 11, 13, 14];
+        if apexes.len() == 7 {
+            esperado.remove(1);
+        }
+        assert_eq!(n, esperado, "{apexes:?}");
+    }
+}
+
 #[test]
 fn numbers_scale_with_the_length_the_game_reports() {
     let a = official_corners(3, 5414.0);

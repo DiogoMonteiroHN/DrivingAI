@@ -314,3 +314,30 @@ fn race_mode_ignores_small_losses() {
     );
     assert!(race.len() <= quali.len());
 }
+
+#[test]
+fn a_braking_zone_without_an_official_number_is_still_a_corner_for_the_voice() {
+    // A travagem dos 1800 m não tem curva oficial por perto: fica sem número (e sem
+    // conselhos), mas o engenheiro continua a não falar a meio dela.
+    let mut coach = LiveCoach::new();
+    let official = [(1, 700.0), (2, 3000.0)];
+    coach.set_official(
+        official
+            .map(|(number, at_m)| OfficialCorner { number, at_m })
+            .to_vec(),
+    );
+    assert!(coach.set_reference(make_lap(1, &track())));
+    let n: Vec<u8> = coach.corners().iter().map(|c| c.number).collect();
+    assert_eq!(n, [1, 2]);
+    let meio = |c: &LiveCoach| crate::in_corner(c.braking_zones(), 1790.0);
+    assert!(meio(&coach));
+    assert!(!crate::in_corner(coach.braking_zones(), 1200.0), "na reta");
+    // Muda a condição e volta: as travagens são as da referência que está em vigor.
+    coach.set_condition(Condition::HeavyRain);
+    assert!(!meio(&coach));
+    coach.set_condition(Condition::Dry);
+    assert!(meio(&coach));
+    // A referência apagada por um flashback não deixa travagens para trás.
+    assert!(coach.forget_laps_from(1));
+    assert!(!meio(&coach));
+}
