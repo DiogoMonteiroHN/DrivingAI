@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { FUSO, hasLocale, HTML_LANG, SEP_DECIMAL } from "@/i18n/config";
+import { cookies } from "next/headers";
+import { analiseValida, COOKIE_ANALISE, FUSO, hasLocale, HTML_LANG, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
 import { CircleCheck, Flag, Trophy } from "lucide-react";
@@ -27,6 +28,7 @@ import { lerDebrief } from "@/lib/debrief-dados";
 import { lerResultado } from "@/lib/setup-ia";
 import { SetupIa } from "./setup-ia";
 import { SetupRecomendado } from "./recomendado";
+import { AreaAnalise, Interruptor, PainelAvancado, SoNoSimples } from "./modo";
 
 type Volta = {
   id: string;
@@ -98,12 +100,17 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   // Pedais e volante (3.14): se a leitura falhar, a sessão mostra-se sem o cartão.
   const comSetup = await voltasComSetup(conta.supabase, voltas);
   const mapa = escolherMapa(voltas);
+  // Simples ou avançado (modo.tsx): o avançado só se carrega a quem o liga.
+  const analise = analiseValida((await cookies()).get(COOKIE_ANALISE)?.value);
   return (
     <>
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
-        <h1 id="titulo" className="font-titulo text-4xl font-bold">
-          {JOGOS[s.jogo] ?? s.jogo} · {pid === null ? t.pistaDesconhecida : rotuloPista(s.pista, t.pistaId, lang, s.jogo)}
-        </h1>
+      <AreaAnalise inicial={analise} lang={lang} sessao={s.id} t={d.conta.avancado.modo}>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <h1 id="titulo" className="font-titulo text-4xl font-bold">
+            {JOGOS[s.jogo] ?? s.jogo} · {pid === null ? t.pistaDesconhecida : rotuloPista(s.pista, t.pistaId, lang, s.jogo)}
+          </h1>
+          {voltas.length > 0 && <Interruptor />}
+        </div>
         <Link href={`/${lang}/conta/sessoes`} className="inline-flex min-h-11 w-fit items-center underline">{t.voltar}</Link>
         <p className="text-texto-2">
           {tipos[s.tipo_sessao] ?? s.tipo_sessao} · {t.quando}: {fmtData.format(new Date(s.created_at))}
@@ -113,6 +120,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
           <CartaoResumo icone={Flag} cor="texto-2" rotulo={t.resumo.voltas} valor={String(voltas.length)} />
           <CartaoResumo icone={CircleCheck} cor="verde" rotulo={t.resumo.validas} valor={String(voltas.filter((v) => v.valida).length)} />
         </Resumo>
+        {voltas.length > 0 && <PainelAvancado />}
         {voltas.length === 0 ? (
           <p>{t.semVoltas}</p>
         ) : (
@@ -149,10 +157,14 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
           </div>
           </Cartao>
         )}
+        <SoNoSimples o="mapa">
         <MapaPista escolhido={mapa} real={tracadoDaPista(pistasOsm, s.jogo, pid)} preparar={emPreparacao(pistasOsm, s.jogo, pid)}
           travagens={voltas.find((v) => v.numero === mapa?.volta)?.corner_metrics ?? []} t={t.mapa} />
+        </SoNoSimples>
         <GrelhaMicrosetores g={grelhaMicrosetores(voltas)} t={t.microsetores} sep={sep} />
+        <SoNoSimples o="curvas">
         <TabelaCurvas voltas={voltas.map((v) => ({ ...v, corner_metrics: v.corner_metrics ?? [] }))} t={t.curvas} sep={sep} />
+        </SoNoSimples>
         {/* Pedais e volante (3.14): à parte, a página não espera pelos downloads. */}
         <Suspense fallback={<p className="text-texto-3" role="status">{t.pedais.aCarregar}</p>}>
           <PedaisVolante supabase={conta.supabase} voltas={voltas} t={t.pedais as unknown as Record<string, string>}
@@ -224,7 +236,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
             niveis={d.conta.licenca.niveis as Record<string, string>} />
         </Suspense>
         <p className="text-sm text-texto-3">{t.notaDetalhe}</p>
-      </div>
+      </AreaAnalise>
     </>
   );
 }
