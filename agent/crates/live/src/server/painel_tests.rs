@@ -64,7 +64,7 @@ fn com_combustivel(decimos: i16) -> Painel {
     Painel {
         combustivel: Some(Combustivel {
             voltas_d: Some(decimos),
-            kg_d: None,
+            ..Default::default()
         }),
         ..Default::default()
     }
@@ -125,6 +125,50 @@ fn ficheiros_do_painel_vem_com_a_pagina() {
     // Sem efeitos que gastem a placa gráfica de quem está a jogar.
     for efeito in ["animation", "transition", "box-shadow", "filter:"] {
         assert!(!PAINEL_CSS.contains(efeito), "{efeito}");
+    }
+}
+
+/// Um aviso que aparece e desaparece não pode mexer os números: o lugar dele está na página,
+/// com a palavra já escrita, e só muda se se vê ou não.
+#[test]
+fn os_avisos_dos_pneus_tem_lugar_reservado() {
+    for (aviso, quantos) in [("gasto", 4), ("quente", 4), ("frios", 1)] {
+        let com_texto: Vec<&str> = INDEX_HTML
+            .split("<span ")
+            .filter(|t| t.contains(&format!("data-t=\"painel.{aviso}\"")))
+            .collect();
+        assert_eq!(com_texto.len(), quantos, "{aviso}");
+        for t in com_texto {
+            let abre = &t[..t.find('>').unwrap()];
+            assert!(abre.contains("class=\"aviso"), "{abre}");
+            // "hidden" tira o lugar; a visibilidade não.
+            assert!(!abre.contains("hidden"), "{abre}");
+        }
+    }
+    for regra in [
+        ".nome .aviso{visibility:hidden}",
+        ".aviso.apagado{visibility:hidden}",
+    ] {
+        assert!(PAINEL_CSS.contains(regra), "{regra}");
+    }
+}
+
+/// O ecrã usa o que o agente manda para dizer o que o número mede e o que falta.
+#[test]
+fn a_pagina_le_a_margem_e_os_jogos_sem_pneus() {
+    let json = Painel {
+        combustivel: Some(Combustivel {
+            voltas_d: Some(13),
+            margem: true,
+            ..Default::default()
+        }),
+        sem_pneus: true,
+        ..Default::default()
+    }
+    .to_json();
+    for (chave, uso) in [("margem", "c.margem"), ("semPneus", "s.semPneus")] {
+        assert!(json.contains(&format!("\"{chave}\":1")), "{json}");
+        assert!(PAINEL_JS.contains(uso), "{uso}");
     }
 }
 

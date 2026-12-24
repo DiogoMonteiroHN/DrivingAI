@@ -93,8 +93,26 @@ fn telemetria(uid: u64, interior: [u8; 4]) -> PacketCarTelemetry {
 }
 
 fn ler(r: &mut Recolha, p: Packet) {
-    r.ler(Game::F1_25, &p);
+    ler_em(r, p, 0);
 }
+
+fn ler_em(r: &mut Recolha, p: Packet, ms: u64) {
+    r.ler(Game::F1_25, &p, ms);
+}
+
+/// Telemetria com estas temperaturas interiores de `de` a `ate` (ms), 10 vezes por segundo.
+fn rolar(r: &mut Recolha, interior: [u8; 4], de: u64, ate: u64) {
+    for ms in (de..=ate).step_by(100) {
+        ler_em(
+            r,
+            Packet::CarTelemetry(Box::new(telemetria(1, interior))),
+            ms,
+        );
+    }
+}
+
+const TREINO: u8 = 1;
+const QUALIFICACAO: u8 = 5;
 
 const CORRIDA: u8 = 15;
 const CONTRARRELOGIO: u8 = 18;
@@ -143,8 +161,6 @@ fn a_race_shows_everything_the_game_says() {
         pn.rodas.map(|r| r.pressao_dpsi),
         [Some(234), Some(235), Some(210), Some(212)]
     );
-    // Só a da frente direita passa o limite do engenheiro (115 °C).
-    assert_eq!(pn.rodas.map(|r| r.quente), [false, true, false, false]);
     assert_eq!(
         (pn.composto, pn.c, pn.voltas),
         (Some("medio"), Some(3), Some(7))
@@ -161,7 +177,7 @@ fn a_race_shows_everything_the_game_says() {
     assert_eq!(m, [(10, 3, 60), (30, 4, 90)], "só as mudanças");
     assert_eq!((pv.ate_min, pv.chuva_max_pct), (30, 90));
     let c = p.combustivel.expect("há combustível");
-    assert_eq!((c.voltas_d, c.kg_d), (Some(13), Some(124)));
+    assert_eq!((c.voltas_d, c.margem, c.kg_d), (Some(13), true, Some(124)));
     let b = p.bateria.expect("há bateria");
     assert_eq!((b.pct, b.mj_d, b.modo), (Some(63), 25, Some(2)));
     assert!(p.danos.iter().all(Option::is_none));
@@ -319,10 +335,7 @@ fn temperature_limits_only_on_dry_tyres_and_dry_weather() {
             Packet::Session(Box::new(sessao_com(1, CORRIDA, 0, ceu))),
         );
         ler(&mut r, Packet::CarStatus(Box::new(estado(1, 18, visual))));
-        ler(
-            &mut r,
-            Packet::CarTelemetry(Box::new(telemetria(1, [graus; 4]))),
-        );
+        rolar(&mut r, [graus; 4], 0, HOT_HOLD_MS);
         let pn = r.painel().pneus.expect("há pneus");
         (pn.frios, pn.rodas[0].quente)
     };
@@ -332,8 +345,81 @@ fn temperature_limits_only_on_dry_tyres_and_dry_weather() {
     assert_eq!(com(3, 17, 65), (false, false), "a chover");
     assert_eq!(com(0, 7, 65), (false, false), "intermédios");
     assert_eq!(com(0, 99, 65), (false, false), "composto desconhecido");
-    // Sem temperaturas (zeros) não são "frios".
+    // Sem temperaturas (zeros) não são "frios"; um valor impossível não é "quente".
     assert_eq!(com(0, 17, 0), (false, false));
+    assert_eq!(com(0, 17, 255), (false, false));
+}
+
+/// "Quente" pede o mesmo tempo seguido que o aviso de voz: à volta do limite não acende e
+/// apaga o aviso (nem o painel mexe).
+#[test]
+fn a_tyre_around_the_limit_does_not_flicker() {
+    let quentes = |r: &Recolha| r.painel().pneus.expect("há pneus").rodas.map(|r| r.quente);
+    let mut r = corrida();
+    // Ordem do jogo: trás primeiro. A da frente direita (a última) oscila entre 115 e 116.
+    let mut ms = 0;
+    for _ in 0..20 {
+        for graus in [115, 116] {
+            rolar(&mut r, [88, 90, 94, graus], ms, ms + 1_400);
+            assert_eq!(quentes(&r), [false; 4], "aos {ms} ms");
+            ms += 1_500;
+        }
+    }
+    // Sempre acima: ao fim de 10 s diz-se, só nesse pneu.
+    rolar(&mut r, [88, 90, 94, 115], ms, ms);
+    ms += 100;
+    rolar(&mut r, [88, 90, 94, 116], ms, ms + HOT_HOLD_MS - 100);
+    assert_eq!(quentes(&r), [false; 4]);
+    ms += HOT_HOLD_MS;
+    rolar(&mut r, [88, 90, 94, 116], ms, ms);
+    assert_eq!(quentes(&r), [false, true, false, false]);
+    // Arrefeceu: deixa de se dizer logo.
+    rolar(&mut r, [88, 90, 94, 115], ms + 100, ms + 100);
+    assert_eq!(quentes(&r), [false; 4]);
+}
+
+#[test]
+fn cold_tyres_around_the_limit_do_not_flicker() {
+    let frios = |r: &Recolha| r.painel().pneus.expect("há pneus").frios;
+    let mut r = corrida();
+    let mut ms = 0;
+    for _ in 0..10 {
+        rolar(&mut r, [69; 4], ms, ms + 400);
+        assert!(frios(&r));
+        rolar(&mut r, [70; 4], ms + 500, ms + 900);
+        assert!(frios(&r), "à volta do limite continua a dizer-se");
+        ms += 1_000;
+    }
+    rolar(&mut r, [71; 4], ms, ms + FRIOS_FICA_MS);
+    assert!(!frios(&r));
+}
+
+/// O mesmo campo do jogo tem dois significados: margem em corrida, depósito nos treinos.
+#[test]
+fn fuel_laps_say_what_they_measure() {
+    let com = |tipo: u8, voltas: f32| {
+        let mut r = Recolha::default();
+        ler(&mut r, Packet::Session(Box::new(sessao_com(1, tipo, 0, 0))));
+        let mut e = estado(1, 18, 17);
+        e.cars[0].fuel_in_tank = 39.57;
+        e.cars[0].fuel_remaining_laps = voltas;
+        ler(&mut r, Packet::CarStatus(Box::new(e)));
+        let c = r.painel().combustivel.expect("há combustível");
+        assert_eq!(c.kg_d, Some(396));
+        (c.voltas_d, c.margem)
+    };
+    assert_eq!(com(CORRIDA, 2.63), (Some(26), true));
+    assert_eq!(com(CORRIDA, -0.4), (Some(-4), true), "falta combustível");
+    assert_eq!(com(TREINO, 15.19), (Some(152), false));
+    assert_eq!(
+        com(TREINO, -0.4),
+        (None, false),
+        "o depósito não é negativo"
+    );
+    // Qualificação e sessões desconhecidas: não se sabe o que mede, só os kg.
+    assert_eq!(com(QUALIFICACAO, 15.19), (None, false));
+    assert_eq!(com(10, 15.19), (None, false));
+    assert_eq!(com(77, 15.19), (None, false));
 }
 
 #[test]
@@ -438,8 +524,13 @@ fn other_games_show_only_what_they_publish() {
         r.ler(
             jogo,
             &Packet::Session(Box::new(sessao_com(9, CORRIDA, 0, 0))),
+            0,
         );
-        r.ler(jogo, &Packet::CarTelemetry(Box::new(telemetria(9, [0; 4]))));
+        r.ler(
+            jogo,
+            &Packet::CarTelemetry(Box::new(telemetria(9, [0; 4]))),
+            0,
+        );
         assert_eq!(r.painel(), Painel::default());
         r.ler(
             jogo,
@@ -451,10 +542,12 @@ fn other_games_show_only_what_they_publish() {
                 ar_c: None,
                 vento_ms: Some(5.0),
             }),
+            0,
         );
+        // Sem pneus, e a página diz porquê.
         assert_eq!(
             r.painel().to_json(),
-            "{\"chuva\":1,\"piso\":\"humida\",\"pista\":24,\"vento\":18}"
+            "{\"semPneus\":1,\"chuva\":1,\"piso\":\"humida\",\"pista\":24,\"vento\":18}"
         );
         // Valores estragados.
         r.ler(
@@ -466,8 +559,9 @@ fn other_games_show_only_what_they_publish() {
                 vento_ms: Some(900.0),
                 ..Ambiente::default()
             }),
+            0,
         );
-        assert_eq!(r.painel().to_json(), "{}");
+        assert_eq!(r.painel().to_json(), "{\"semPneus\":1}");
     }
     // Um "Ambiente" nunca vem do F1 25.
     let mut r = Recolha::default();
@@ -555,4 +649,84 @@ fn the_pipeline_publishes_the_panel_and_clears_it() {
     });
     p.on_datagram(&crate::tests::car_damage(22.0), 90_000);
     assert_eq!(&*hub.painel_json().1, "{}");
+}
+
+/// Um pacote do jogo que não fala do carro nem da sessão.
+fn outro(uid: u64, id: PacketId, tamanho: usize) -> Vec<u8> {
+    let mut b = Vec::new();
+    b.extend(PACKET_FORMAT_2026.to_le_bytes());
+    b.extend([25, 1, 0, 1, id as u8]);
+    b.extend(uid.to_le_bytes());
+    b.resize(27, 0);
+    b.extend([0u8, 255]);
+    b.resize(tamanho, 0);
+    b
+}
+
+/// Depois da corrida, no lobby online, o jogo continua a mandar pacotes (Lobby Info duas
+/// vezes por segundo, botões), mas nenhum fala do carro: os valores da corrida saem do ecrã.
+#[test]
+fn packets_that_say_nothing_about_the_car_do_not_keep_old_values() {
+    use drivingai_engineer::DriverPrefs;
+    for (uid, id, tamanho) in [
+        (42, PacketId::LobbyInfo, 1062),
+        (77, PacketId::LobbyInfo, 1062),
+        (0, PacketId::Event, 45),
+    ] {
+        let hub = LiveHub::new();
+        let mut p = crate::Pipeline::new(hub.clone(), DriverPrefs::default(), 25);
+        let mut b = outro(uid, id, tamanho);
+        if id == PacketId::Event {
+            b[29..33].copy_from_slice(b"BUTN");
+        }
+        assert!(drivingai_telemetry_f1::parse(&b).is_ok(), "pacote de teste");
+        for (i, d) in [
+            crate::tests::session(0, 31),
+            crate::tests::car_status(17, 4, 110.0, 1.5),
+            crate::tests::car_damage(22.0),
+            crate::tests::lap_data(3, 100.0, 5_000, 0),
+        ]
+        .iter()
+        .enumerate()
+        {
+            p.on_datagram(d, i as u64 * 600);
+        }
+        assert!(hub.painel_json().1.contains("\"desg\":22"));
+        for t in (2_000..=8_000).step_by(500) {
+            p.on_datagram(&b, t);
+        }
+        assert_eq!(&*hub.painel_json().1, "{}", "{uid} {id:?}");
+    }
+}
+
+/// Cada parte esquece-se sozinha: se só a sessão continua a vir, ficam só as condições.
+#[test]
+fn each_part_expires_on_its_own() {
+    let hub = LiveHub::new();
+    let mut r = corrida();
+    r.publicar(&hub, 0);
+    for ms in (500..=4_500).step_by(500) {
+        ler_em(
+            &mut r,
+            Packet::Session(Box::new(sessao_com(1, CORRIDA, 0, 1))),
+            ms,
+        );
+        r.publicar(&hub, ms);
+    }
+    assert!(hub.painel_json().1.contains("\"pneus\""), "ainda recente");
+    ler_em(
+        &mut r,
+        Packet::Session(Box::new(sessao_com(1, CORRIDA, 0, 1))),
+        5_000,
+    );
+    r.publicar(&hub, 5_000);
+    assert_eq!(&*hub.painel_json().1, "{\"ceu\":1,\"pista\":31,\"ar\":24}");
+    // Volta a vir: volta a aparecer.
+    ler_em(
+        &mut r,
+        Packet::CarStatus(Box::new(estado(1, 18, 17))),
+        5_500,
+    );
+    r.publicar(&hub, 5_500);
+    assert!(hub.painel_json().1.contains("\"comp\":\"medio\""));
 }

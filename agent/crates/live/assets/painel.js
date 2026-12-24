@@ -16,6 +16,7 @@
   }
   function pct(v) { return Math.round(v) + (lang === "pt-BR" || lang === "en-GB" ? "%" : "\u00a0%"); }
   function graus(v) { return dec(v, 0) + "\u00a0°C"; }
+  function sinal(v, casas) { return (Number(v.toFixed(casas)) > 0 ? "+" : "") + dec(v, casas); }
 
   function texto(el, t) { if (el.textContent !== t) el.textContent = t; }
   function ver(el, sim) { if (el.hidden === !!sim) el.hidden = !sim; }
@@ -33,18 +34,16 @@
     var nome = p.comp ? T("composto." + p.comp) : "";
     texto($("pnl-comp"), nome ? nome + (num(p.c) ? " · C" + p.c : "") : "—");
     linha($("pnl-voltas"), num(p.voltas) ? (p.voltas === 1 ? T("volta") : T("voltas").replace("{n}", p.voltas)) : "");
-    ver($("pnl-frios"), p.frios);
+    classe($("pnl-frios"), p.frios ? "aviso frio" : "aviso frio apagado");
     var rodas = Array.isArray(p.rodas) ? p.rodas : [];
     for (var i = 0; i < 4; i++) {
       var r = rodas[i] || {}, q = !!r.quente, g = !!r.gasto && !cr;
       texto($("pnl-d" + i), num(r.desg) ? pct(r.desg) : "—");
       texto($("pnl-i" + i), num(r.int) ? graus(r.int) : "—");
-      classe($("pnl-d" + i), g ? "n gasto" : "n");
-      classe($("pnl-i" + i), q ? "n quente" : "n");
-      classe($("pnl-r" + i), q || g ? "roda alerta" : "roda");
+      // O aviso toma o lugar da legenda do número: nada muda de sítio.
+      classe($("pnl-r" + i), "roda" + (g ? " gasto" : "") + (q ? " quente" : ""));
       linha($("pnl-s" + i), num(r.sup) ? T("superficie") + " " + graus(r.sup) : "");
       linha($("pnl-p" + i), num(r.psi) ? dec(r.psi, 1) + "\u00a0psi" : "");
-      linha($("pnl-a" + i), [q ? T("quente") : "", g ? T("gasto") : ""].filter(Boolean).join(" · "));
     }
   }
 
@@ -99,8 +98,18 @@
   function combustivel(c) {
     ver($("pnl-comb"), c);
     if (!c) return;
-    texto($("pnl-cv"), num(c.voltas) ? dec(c.voltas, 1) : "—");
-    texto($("pnl-kg"), (num(c.kg) ? dec(c.kg, 1) + "\u00a0kg · " : "") + T("doJogo"));
+    var kg = num(c.kg) ? dec(c.kg, 1) : "";
+    if (!num(c.voltas)) {
+      // Não se sabe o que as voltas do jogo medem nesta sessão: só os kg.
+      texto($("pnl-cv"), kg || "—");
+      texto($("pnl-cu"), "kg");
+      linha($("pnl-kg"), "");
+      return;
+    }
+    // Em corrida o jogo dá a margem até ao fim (com sinal); nos treinos, o que há no depósito.
+    texto($("pnl-cv"), c.margem ? sinal(c.voltas, 1) : dec(c.voltas, 1));
+    texto($("pnl-cu"), !c.margem ? T("voltasDeposito") : c.voltas < 0 ? T("voltasFalta") : T("voltasSobra"));
+    linha($("pnl-kg"), [c.margem ? T("fimCorrida") : "", kg && kg + "\u00a0kg"].filter(Boolean).join(" · "));
   }
 
   function bateria(b) {
@@ -127,7 +136,9 @@
     ver($("pnl-vazio"), !ha);
     ver($("pnl-corpo"), ha);
     ver($("pnl-cr"), s.cr);
-    classe($("painel"), s.cr ? "painel cr" : "painel");
+    ver($("pnl-sp"), s.semPneus);
+    // "cheio": há pneus e nada a explicar (no ecrã largo, o título deixa de fazer falta).
+    classe($("painel"), "painel" + (s.cr ? " cr" : s.pneus ? " cheio" : ""));
     pneus(s.pneus, s.cr);
     tempo(s);
     combustivel(s.comb);

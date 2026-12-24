@@ -39,8 +39,10 @@
   // Contextos 2D criados uma vez; `willReadFrequently` obriga o Chrome/Edge a desenhar no CPU.
   var ctxs = {};
   function fit(c) {
-    var w = c.clientWidth;
+    var w = c.clientWidth, h = c.clientHeight;
     if (w > 0 && c.width !== w) c.width = w;
+    // A altura é a da página (o mapa encolhe numa janela baixa): sem isto ficava esticado.
+    if (h > 0 && c.height !== h) c.height = h;
     if (!ctxs[c.id]) ctxs[c.id] = c.getContext("2d", { willReadFrequently: true });
     return ctxs[c.id];
   }

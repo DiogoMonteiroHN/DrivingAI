@@ -8,56 +8,107 @@ main{flex:0 0 auto}
 .pnl-corpo ul{list-style:none;margin:0;padding:0}
 .pnl-corpo .linha{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}
 .pnl-corpo .par:not([hidden]){display:inline-flex;align-items:baseline;gap:6px}
-.pnl-corpo .bloco{display:block;margin-top:4px}
+.pnl-corpo .bloco:not([hidden]){display:block;margin-top:4px}
 /* Pneus: como se vê o carro de cima (frente em cima, trás em baixo). */
 .pnl-pneus{flex:3 1 520px;min-width:0}
 .rodas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px!important;border-top:1px solid var(--ln);border-left:1px solid var(--ln)}
-.roda{display:grid;grid-template-columns:auto auto 1fr;gap:4px 24px;align-items:baseline;align-content:start;padding:8px 14px 10px;border:1px solid var(--ln);border-width:0 1px 1px 0;min-width:0}
-.roda .lbl{grid-column:1}
-.roda .par{grid-row:2;grid-column:2}.roda .desg{grid-column:1}
-.roda .aviso{grid-column:2/-1;grid-row:1;justify-self:end;white-space:nowrap}
-.roda .n{font-size:44px}
-.roda .extra{grid-column:1/-1;grid-row:3;display:flex;flex-wrap:wrap;gap:0 16px;font-variant-numeric:tabular-nums}
+.roda{display:grid;grid-template-columns:auto 1fr;gap:4px 24px;align-items:baseline;align-content:start;padding:8px 14px 10px;border:1px solid var(--ln);border-width:0 1px 1px 0;min-width:0}
+.roda .extra{grid-row:1;grid-column:2;justify-self:end;display:flex;flex-wrap:wrap;gap:0 16px;font-variant-numeric:tabular-nums}
+.roda .desg{grid-row:2;grid-column:1}.roda .temp{grid-row:2;grid-column:2}
+.roda .n{font-size:44px;white-space:nowrap}
+/* Com 1 ou 2 algarismos, a temperatura fica sempre no mesmo sítio. */
+.roda .desg .n{min-width:2.3em}
 /* O aviso diz a palavra; a cor só reforça. */
-.aviso:not([hidden]){display:inline-block;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:1;padding:3px 6px;border:2px solid currentColor;color:var(--re)}
+.aviso{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;line-height:1;padding:3px 5px;border:2px solid currentColor;color:var(--re);white-space:nowrap}
 .aviso.frio{color:var(--ye)}
-.alerta .n.quente,.alerta .n.gasto{color:var(--re)}
-.cr .desg{display:none!important}.cr .roda .par{grid-column:1/3}
+/* O sítio dos avisos está sempre reservado: quando aparecem, nada se mexe. "Gasto" e "quente"
+   tomam o lugar da legenda do número. */
+.aviso.apagado{visibility:hidden}
+.nome{display:inline-grid;align-items:baseline;justify-items:start}
+.nome>*{grid-area:1/1}
+.nome .aviso{visibility:hidden}
+.gasto .desg .aviso,.quente .temp .aviso{visibility:visible}
+.gasto .desg .unit,.quente .temp .unit{visibility:hidden}
+.gasto .desg .n,.quente .temp .n{color:var(--re)}
+.cr .desg{display:none!important}.cr .roda .temp{grid-column:1/-1}
 /* Tempo, combustível, bateria e danos. */
 .pnl-lado{flex:2 1 360px;display:flex;flex-wrap:wrap;align-content:flex-start;min-width:0;border-left:1px solid var(--ln)}
 .pnl-lado .cell{flex:1 1 160px;min-width:0;border-bottom:1px solid var(--ln);margin-bottom:-1px}
 .pnl-lado .larga{flex:1 1 100%}
 .pnl-lado .linha .n{font-size:26px}
 .ceu:not([hidden]){display:block;margin:2px 0 6px}
+/* Sem espaço, "voltas de sobra" passa inteiro para baixo do número. */
+#pnl-comb .par{flex-wrap:wrap;gap:0 6px}#pnl-cu{white-space:nowrap}
 .prev{margin-top:8px}
 .prev li,#pnl-dl li{display:flex;gap:12px;align-items:baseline;font-size:16px;padding:2px 0}
 .prev .q,#pnl-dl .q{font-size:20px;min-width:3.6em}
 #pnl-dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:0 20px}
 /* O rádio fica sempre à vista, mesmo quando a página é mais alta do que o ecrã. */
 @media (min-width:700px){footer{position:sticky;bottom:0}}
-/* Portátil e tablet deitado: a unidade passa para baixo do número. */
-@media (max-width:1500px){
-  .roda{column-gap:20px}.roda .n{font-size:38px}
+/* Computador e tablet deitado: duas colunas independentes. Os pneus ficam por baixo do mapa e
+   o resto logo por baixo dos pedais; o mapa encolhe até caber tudo na janela do browser. */
+@media (min-width:1001px){
+  body{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-rows:auto auto auto 1fr repeat(4,auto)}
+  main,.painel,.pnl-corpo:not([hidden]){display:contents}
+  header,.ms,.team,footer{grid-column:1/-1}
+  .ms{flex-wrap:nowrap}.ms canvas{min-width:0}
+  .map{grid-area:3/1/5/2;display:flex;flex-direction:column}
+  .map canvas{flex:1 1 0;min-height:150px;max-height:420px;height:auto}
+  .side{grid-area:3/2/4/3}
+  .pnl-topo{grid-area:5/1/6/2;border-top:1px solid var(--ln);border-bottom:0;border-right:1px solid var(--ln)}
+  .pnl-pneus{grid-area:6/1/7/2;border-top:1px solid var(--ln)}
+  .pnl-lado{grid-area:4/2/7/3}
+  .team{grid-row:7}footer{grid-row:8}
+  .cheio .pnl-topo{position:absolute;width:1px;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%)}
+}
+/* Colunas mais estreitas: a legenda passa para baixo do número. */
+@media (max-width:1700px){
+  .roda{column-gap:16px}.roda .n{font-size:40px}
   .roda .par{flex-direction:column;gap:0}
 }
-/* Tablet ao alto: o mapa e a velocidade ficam lado a lado, para o painel caber no ecrã, e o
-   aviso vai para baixo do pneu. */
-@media (max-width:1000px){
+/* Janela baixa (portátil): menos espaço à volta, e o traço fica ao lado da velocidade. */
+@media (min-width:1001px) and (max-height:860px){
+  .map,.side .cell,.pnl-pneus,.pnl-lado .cell{padding-top:8px;padding-bottom:8px}
+  .side .huge{font-size:64px}
+  .side .wide{flex:1 1 200px;min-width:0}
+  #trace{height:44px}
+  .roda{padding:6px 14px}
+  .ceu:not([hidden]){margin:0 0 2px}
+}
+/* Muito baixa (1366x768 ou 1080p a 150 %, com as barras do browser e do Windows). */
+@media (min-width:1001px) and (max-height:680px){
+  header .cell{padding-top:6px;padding-bottom:6px}header .big{font-size:34px}
+  .ms{padding:5px 20px}.team{padding:4px 20px}footer{padding:7px 20px}
+  .map canvas{min-height:120px}
+}
+/* Rodas estreitas: a superfície e a pressão vão para baixo dos números. */
+@media (max-width:1250px){
   .roda{column-gap:14px;padding:8px 9px}.roda .n{font-size:30px}
   .roda .lbl{grid-column:1/-1}
-  .roda .aviso{grid-column:1/-1;grid-row:4;justify-self:start}
-  .prev li{gap:8px}
+  .roda .extra{grid-row:3;grid-column:1/-1;justify-self:start}
 }
+/* Tablet ao alto: o mapa e a velocidade ficam lado a lado, para o painel caber no ecrã. */
 @media (min-width:700px) and (max-width:1000px){
+  .prev li{gap:8px}
+  .pnl-lado .cell{padding-top:9px;padding-bottom:9px}
   .map{flex-basis:380px}.side{flex-basis:290px}
+  .map canvas{height:clamp(240px,calc(100vh - 760px),420px)}
   .pnl-pneus{flex-basis:380px}.pnl-lado{flex-basis:290px}
 }
+@media (max-width:1000px){
+  .pnl-pneus{padding-left:12px;padding-right:12px}
+  .aviso{font-size:11px;letter-spacing:.02em;padding:2px 3px}
+}
+@media (min-width:700px) and (max-width:800px){.side .huge{font-size:68px}}
 /* Telemóvel: o painel vem depois do rádio, para nada do que já lá estava mudar de sítio. */
 @media (max-width:699px){
   .painel{order:1;flex:0 0 auto}
   footer{border-bottom:1px solid var(--ln)}
-  .pnl-pneus{padding:10px 12px;border-right:0;flex-basis:100%}
+  .pnl-pneus{padding-top:10px;padding-bottom:10px;border-right:0;flex-basis:100%}
   .pnl-lado{border-left:0;border-top:1px solid var(--ln);flex-basis:100%}
   .roda{column-gap:10px}.roda .n{font-size:28px}
+  /* O título, logo acima, já diz "Pneus". */
+  .pnl-pneus .linha{column-gap:10px}.pnl-pneus .linha .lbl{display:none}
+  .prev li{gap:8px}
 }
-@media (max-width:380px){.roda{column-gap:8px;padding:8px 6px}.roda .n{font-size:24px}.roda .aviso{white-space:normal}}
+@media (max-width:380px){.roda{column-gap:6px;padding:8px 6px}.roda .n{font-size:23px}}

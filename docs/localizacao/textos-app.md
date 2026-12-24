@@ -264,6 +264,7 @@ Ainda só os testes as usam; aparecem quando o rádio estiver ligado. São ditas
 | `aoVivo.painel.titulo` | Pneus e condições | Pneus e condições | Neumáticos y condiciones | Tyres and conditions |
 | `aoVivo.painel.vazio` | Aparece quando o jogo mandar dados. | Aparece quando o jogo enviar dados. | Aparece cuando el juego envíe datos. | Shows up once the game sends data. |
 | `aoVivo.painel.contrarrelogio` | No contrarrelógio o jogo não conta desgaste nem combustível. | No contrarrelógio o jogo não conta desgaste nem combustível. | En contrarreloj el juego no cuenta desgaste ni combustible. | In time trial the game doesn't count wear or fuel. |
+| `aoVivo.painel.semPneus` | Neste jogo ainda não lemos os pneus nem o combustível. | Neste jogo ainda não lemos os pneus nem o combustível. | En este juego todavía no leemos los neumáticos ni el combustible. | We don't read tyres or fuel in this game yet. |
 | `aoVivo.painel.pneus` | Pneus | Pneus | Neumáticos | Tyres |
 | `aoVivo.painel.frenteEsq` | Frente esq. | Diant. esq. | Del. izq. | Front left |
 | `aoVivo.painel.frenteDir` | Frente dir. | Diant. dir. | Del. der. | Front right |
@@ -305,8 +306,10 @@ Ainda só os testes as usam; aparecem quando o rádio estiver ligado. São ditas
 | `aoVivo.painel.probChuva` | {n} % de chuva | {n}% de chuva | {n} % de lluvia | {n}% rain |
 | `aoVivo.painel.ateChuva` | chuva: {n} % no máximo | chuva: {n}% no máximo | lluvia: {n} % como máximo | rain: {n}% at most |
 | `aoVivo.painel.combustivel` | Combustível | Combustível | Combustible | Fuel |
-| `aoVivo.painel.emVoltas` | voltas | voltas | vueltas | laps |
-| `aoVivo.painel.doJogo` | como o jogo mostra | como o jogo mostra | como lo muestra el juego | as shown in the game |
+| `aoVivo.painel.voltasSobra` | voltas de sobra | voltas de sobra | vueltas de sobra | laps to spare |
+| `aoVivo.painel.voltasFalta` | voltas em falta | voltas faltando | vueltas de menos | laps short |
+| `aoVivo.painel.fimCorrida` | no fim da corrida | no fim da corrida | al final de la carrera | at the finish |
+| `aoVivo.painel.voltasDeposito` | voltas no depósito | voltas no tanque | vueltas en el depósito | laps in the tank |
 | `aoVivo.painel.bateria` | Bateria | Bateria | Batería | Battery |
 | `aoVivo.painel.deMj` | {n} de 4 MJ | {n} de 4 MJ | {n} de 4 MJ | {n} of 4 MJ |
 | `aoVivo.painel.ers.nenhum` | modo: nenhum | modo: nenhum | modo: ninguno | mode: none |

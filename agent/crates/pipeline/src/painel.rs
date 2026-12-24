@@ -3,7 +3,9 @@
 //! quando muda (ver `drivingai_live::painel`).
 //!
 //! Regra: só o que o jogo disse mesmo. Um valor que falta, não é finito ou é impossível fica
-//! `None`, e tudo se esquece ao mudar de sessão, de carro ou de jogo.
+//! `None`, e tudo se esquece ao mudar de sessão, de carro ou de jogo. Cada parte esquece-se
+//! também sozinha se o seu pacote deixa de vir ([`SEM_SINAL`]), mesmo que cheguem outros: no
+//! lobby online, o jogo continua a mandar pacotes, mas nenhum fala do carro.
 //!
 //! **F1 25** (especificação oficial "Data Output from F1 25: 2026 Season Pack" v1.2):
 //! - Contrarrelógio (sessão 18): o jogo não conta desgaste nem combustível; não se mostram.
@@ -12,8 +14,13 @@
 //! - Composto: o nome vem da tabela da categoria (`m_formula`). O mesmo número quer dizer
 //!   coisas diferentes: 20 é o C1 na F1 e o macio na F2. Categoria ou número desconhecidos:
 //!   sem nome.
-//! - Combustível em voltas: `m_fuelRemainingLaps`, "value on MFD", mostrado como o jogo o dá
-//!   (a especificação não diz se são as voltas que restam ou a margem para o fim).
+//! - Combustível em voltas: `m_fuelRemainingLaps`. A especificação só diz "value on MFD", mas
+//!   os pacotes reais publicados nos testes do Pits n' Giggles (`tests/f1_types`, projeto
+//!   aberto) mostram dois significados. Em **corrida** é a margem até ao fim: numa corrida de
+//!   25 voltas, 39,6 kg dão 2,6 (e não 28), e no F1 25 um carro com 0 kg dá −1,4. Nos
+//!   **treinos** é o que o depósito aguenta: 20,0 kg dão 15,2. O ecrã diz qual dos dois é. Na
+//!   qualificação não há pacotes que o mostrem: aí só vão os kg. ⚠️ POR CONFIRMAR no jogo; a
+//!   voz continua a usar só o consumo que mede (`car_health`).
 //! - Bateria: `m_ersStoreEnergy` em joules; a especificação não dá o máximo. A percentagem é
 //!   sobre os 4 MJ que o regulamento da F1 deixa usar (FIA 2026, artigo C5.2.9: "the
 //!   difference between the maximum and the minimum state of charge of the ES may not exceed
@@ -25,13 +32,18 @@
 //!
 //! **Outros jogos:** só o que vem em [`Ambiente`]; o resto fica escondido.
 //!
-//! Os limites de "frio", "quente" e "gasto" são os do engenheiro (`tyres`, `car_health`), que
-//! os avisos de voz já usam: o ecrã e a voz nunca se contradizem.
+//! Os limites de "frio", "quente" e "gasto" são os do engenheiro (`tyres`, `car_health`), e
+//! "quente" pede o mesmo tempo seguido acima do limite que o aviso de voz: um pneu a oscilar
+//! entre 115 e 116 °C não acende e apaga o aviso.
 
-use drivingai_engineer::{car_health::WORN_PCT, tyres::COLD_C, tyres::HOT_C};
+use drivingai_engineer::{
+    car_health::WORN_PCT,
+    tyres::{COLD_C, HOT_C, HOT_HOLD_MS},
+};
 use drivingai_live::LiveHub;
 use drivingai_live::painel::{
     Bateria, Combustivel, MAX_DANOS, MAX_MUDANCAS, Mudanca, Painel, Pneus, Previsao, Roda,
+    SEM_SINAL,
 };
 use drivingai_telemetry_f1::{
     Ambiente, CarDamage, CarStatus, Header, Packet, PacketSession, SessionKind,
@@ -45,6 +57,16 @@ pub(crate) const INTERVALO_MS: u64 = 500;
 const BATERIA_J: f32 = 4.0e6;
 /// Tempo do F1 a partir do qual está a chover.
 const CHUVA: u8 = 3;
+/// "Frios" fica no ecrã este tempo depois da última vez abaixo do limite, para não piscar
+/// enquanto a média anda à volta dele.
+const FRIOS_FICA_MS: u64 = 3_000;
+
+/// O que se leu de um tipo de pacote, e quando.
+#[derive(Debug, Clone, Copy)]
+struct Lido<T> {
+    v: T,
+    ms: u64,
+}
 
 /// O que interessa do pacote de sessão do F1 25.
 #[derive(Debug, Clone, Copy)]
@@ -63,6 +85,10 @@ struct Temperaturas {
     interior: [u8; 4],
     superficie: [u8; 4],
     pressao: [f32; 4],
+    /// Acima do limite do engenheiro há [`HOT_HOLD_MS`] seguidos.
+    quente: [bool; 4],
+    /// A média dos quatro está (ou esteve há instantes) abaixo do limite do engenheiro.
+    frios: bool,
 }
 
 #[derive(Debug, Default)]
@@ -73,11 +99,15 @@ pub(crate) struct Recolha {
     carro: Option<usize>,
     /// A assistir: os pacotes do carro são de outra pessoa.
     a_assistir: bool,
-    sessao: Option<Sessao>,
-    estado: Option<CarStatus>,
-    danos: Option<CarDamage>,
-    temperaturas: Option<Temperaturas>,
-    ambiente: Option<Ambiente>,
+    sessao: Option<Lido<Sessao>>,
+    estado: Option<Lido<CarStatus>>,
+    danos: Option<Lido<CarDamage>>,
+    temperaturas: Option<Lido<Temperaturas>>,
+    ambiente: Option<Lido<Ambiente>>,
+    /// Desde quando cada pneu está acima do limite de temperatura (pela ordem do jogo).
+    quente_desde: [Option<u64>; 4],
+    /// Última vez que a média dos quatro esteve abaixo do limite de temperatura.
+    frio_ms: Option<u64>,
     /// A bateria já teve carga nesta sessão: um zero é mesmo zero, e não "não há ERS".
     bateria_vista: bool,
     /// Último painel publicado e quando se viu se mudou.
@@ -96,13 +126,13 @@ impl Recolha {
     }
 
     /// Lê um pacote. Barato: só copia uns números.
-    pub(crate) fn ler(&mut self, jogo: Game, packet: &Packet) {
+    pub(crate) fn ler(&mut self, jogo: Game, packet: &Packet, ms: u64) {
         if jogo != Game::F1_25 {
             // Os pacotes do F1 traduzidos de outro jogo trazem zeros onde ele não diz nada.
             if let Packet::Ambiente(a) = packet
                 && self.na_sessao(a.session_uid)
             {
-                self.ambiente = Some(*a);
+                self.ambiente = Some(Lido { v: *a, ms });
             }
             return;
         }
@@ -113,32 +143,60 @@ impl Recolha {
                         self.sem_carro();
                         self.a_assistir = s.is_spectating;
                     }
-                    self.sessao = Some(sessao(s));
+                    self.sessao = Some(Lido { v: sessao(s), ms });
                 }
             }
             Packet::CarStatus(c) => {
                 if let Some(i) = self.do_piloto(&c.header) {
                     self.bateria_vista |= c.cars[i].ers_store_energy > 0.0;
-                    self.estado = Some(c.cars[i]);
+                    self.estado = Some(Lido { v: c.cars[i], ms });
                 }
             }
             Packet::CarDamage(c) => {
                 if let Some(i) = self.do_piloto(&c.header) {
-                    self.danos = Some(c.cars[i]);
+                    self.danos = Some(Lido { v: c.cars[i], ms });
                 }
             }
             Packet::CarTelemetry(t) => {
                 if let Some(i) = self.do_piloto(&t.header) {
                     let c = &t.cars[i];
-                    self.temperaturas = Some(Temperaturas {
-                        interior: c.tyres_inner_temperature,
+                    let interior = c.tyres_inner_temperature;
+                    let v = Temperaturas {
+                        interior,
                         superficie: c.tyres_surface_temperature,
                         pressao: c.tyres_pressure_psi,
-                    });
+                        quente: self.quentes(interior, ms),
+                        frios: self.frios(interior, ms),
+                    };
+                    self.temperaturas = Some(Lido { v, ms });
                 }
             }
             _ => {}
         }
+    }
+
+    /// Os pneus que estão quentes há tempo suficiente para se dizer.
+    fn quentes(&mut self, interior: [u8; 4], ms: u64) -> [bool; 4] {
+        std::array::from_fn(|i| {
+            if temperatura(interior[i]).is_some_and(|t| f32::from(t) > HOT_C) {
+                let desde = *self.quente_desde[i].get_or_insert(ms);
+                ms.saturating_sub(desde) >= HOT_HOLD_MS
+            } else {
+                self.quente_desde[i] = None;
+                false
+            }
+        })
+    }
+
+    /// A mesma conta do aviso de voz: a média dos quatro.
+    fn frios(&mut self, interior: [u8; 4], ms: u64) -> bool {
+        if interior.iter().any(|&t| temperatura(t).is_none()) {
+            self.frio_ms = None;
+        } else if interior.iter().map(|&t| f32::from(t)).sum::<f32>() / 4.0 < COLD_C {
+            self.frio_ms = Some(ms);
+        }
+        self.frio_ms
+            .is_some_and(|t| ms.saturating_sub(t) < FRIOS_FICA_MS)
     }
 
     /// O pacote é de uma sessão a sério? Se for de outra, esquece a anterior.
@@ -170,8 +228,26 @@ impl Recolha {
     fn sem_carro(&mut self) {
         self.estado = None;
         self.danos = None;
-        self.temperaturas = None;
+        self.sem_temperaturas();
         self.bateria_vista = false;
+    }
+
+    fn sem_temperaturas(&mut self) {
+        self.temperaturas = None;
+        self.quente_desde = [None; 4];
+        self.frio_ms = None;
+    }
+
+    /// Esquece o que o jogo já não manda.
+    fn esquecer_velhos(&mut self, now_ms: u64) {
+        let velho = |ms: u64| u128::from(now_ms.abs_diff(ms)) >= SEM_SINAL.as_millis();
+        self.sessao.take_if(|l| velho(l.ms));
+        self.estado.take_if(|l| velho(l.ms));
+        self.danos.take_if(|l| velho(l.ms));
+        self.ambiente.take_if(|l| velho(l.ms));
+        if self.temperaturas.is_some_and(|l| velho(l.ms)) {
+            self.sem_temperaturas();
+        }
     }
 
     /// Publica o painel, se já passou o intervalo e mudou alguma coisa.
@@ -183,6 +259,7 @@ impl Recolha {
             return;
         }
         self.ultimo_ms = Some(now_ms);
+        self.esquecer_velhos(now_ms);
         let p = self.painel();
         if self.ultimo == Some(p) {
             hub.painel_vivo();
@@ -193,8 +270,9 @@ impl Recolha {
     }
 
     pub(crate) fn painel(&self) -> Painel {
-        if let Some(a) = &self.ambiente {
+        if let Some(Lido { v: a, .. }) = &self.ambiente {
             return Painel {
+                sem_pneus: true,
                 chuva: a.chuva,
                 piso: a.piso.map(|p| p.id()),
                 pista_c: graus(a.pista_c),
@@ -206,11 +284,11 @@ impl Recolha {
                 ..Painel::default()
             };
         }
-        let s = self.sessao;
+        let s = self.sessao.map(|l| l.v);
         let formula = s.map(|s| s.formula);
         // Antes do pacote de sessão não se sabe se é contrarrelógio nem a categoria.
         let conta = s.is_some_and(|s| s.tipo != SessionKind::TimeTrial);
-        let estado = self.estado.as_ref();
+        let estado = self.estado.as_ref().map(|l| &l.v);
         let f1 = formula.is_some_and(formula_1);
         Painel {
             pneus: self.pneus(conta, formula),
@@ -219,14 +297,17 @@ impl Recolha {
             pista_c: s.and_then(|s| s.pista_c),
             ar_c: s.and_then(|s| s.ar_c),
             previsao: s.and_then(|s| s.previsao),
-            combustivel: estado.filter(|_| conta).and_then(combustivel),
+            combustivel: s
+                .zip(estado)
+                .filter(|_| conta)
+                .and_then(|(s, e)| combustivel(e, s.tipo)),
             bateria: estado
                 .filter(|_| f1)
                 .and_then(|e| bateria(e, self.bateria_vista)),
             danos: self
                 .danos
                 .as_ref()
-                .map_or([None; MAX_DANOS], lista_de_danos),
+                .map_or([None; MAX_DANOS], |l| lista_de_danos(&l.v)),
             ..Painel::default()
         }
     }
@@ -236,7 +317,9 @@ impl Recolha {
             return None;
         }
         let (composto, c) = match (self.estado, formula) {
-            (Some(e), Some(f)) => composto(f, e.actual_tyre_compound, e.visual_tyre_compound),
+            (Some(Lido { v: e, .. }), Some(f)) => {
+                composto(f, e.actual_tyre_compound, e.visual_tyre_compound)
+            }
             _ => (None, None),
         };
         // Os limites de temperatura são de pneus secos da F1, sem chuva.
@@ -244,30 +327,28 @@ impl Recolha {
             && formula.is_some_and(formula_1)
             && self
                 .sessao
-                .and_then(|s| s.ceu)
+                .and_then(|s| s.v.ceu)
                 .is_some_and(|ceu| ceu < CHUVA);
-        let interior = self.temperaturas.map_or([0; 4], |t| t.interior);
+        let temperaturas = self.temperaturas.map(|l| l.v);
         let desgaste = self
             .danos
             .filter(|_| conta)
-            .map(|d| d.tyres_wear)
+            .map(|d| d.v.tyres_wear)
             // Zero nos quatro: o jogo não conta o desgaste, ou ainda não começou.
             .filter(|w| w.iter().any(|&w| w > 0.0));
         let roda = |i: usize| {
             let gasto = desgaste.map(|w| w[i]).filter(|w| (0.0..=100.0).contains(w));
             Roda {
                 desgaste_pct: gasto.map(|w| w.round() as u8),
-                interior_c: Some(interior[i]).filter(|t| (1..=200).contains(t)),
-                superficie_c: self
-                    .temperaturas
+                interior_c: temperaturas.and_then(|t| temperatura(t.interior[i])),
+                superficie_c: temperaturas
                     .map(|t| t.superficie[i])
                     .filter(|t| (1..=250).contains(t)),
-                pressao_dpsi: self
-                    .temperaturas
+                pressao_dpsi: temperaturas
                     .map(|t| t.pressao[i])
                     .filter(|p| (1.0..=100.0).contains(p))
                     .map(|p| (p * 10.0).round() as u16),
-                quente: seco && f32::from(interior[i]) > HOT_C,
+                quente: seco && temperaturas.is_some_and(|t| t.quente[i]),
                 gasto: gasto.is_some_and(|w| w >= WORN_PCT),
             }
         };
@@ -276,13 +357,15 @@ impl Recolha {
             rodas: [roda(2), roda(3), roda(0), roda(1)],
             composto,
             c,
-            voltas: self.estado.filter(|_| conta).map(|e| e.tyres_age_laps),
-            // A mesma conta do aviso de voz: a média dos quatro.
-            frios: seco
-                && interior.iter().all(|&t| t > 0)
-                && interior.iter().map(|&t| f32::from(t)).sum::<f32>() / 4.0 < COLD_C,
+            voltas: self.estado.filter(|_| conta).map(|e| e.v.tyres_age_laps),
+            frios: seco && temperaturas.is_some_and(|t| t.frios),
         })
     }
+}
+
+/// Uma temperatura interior possível (zero = o jogo ainda não a mandou).
+fn temperatura(c: u8) -> Option<u8> {
+    Some(c).filter(|t| (1..=200).contains(t))
 }
 
 fn graus(v: Option<f32>) -> Option<i8> {
@@ -346,13 +429,19 @@ fn composto(formula: u8, real: u8, visual: u8) -> (Option<&'static str>, Option<
     }
 }
 
-fn combustivel(e: &CarStatus) -> Option<Combustivel> {
+fn combustivel(e: &CarStatus, tipo: SessionKind) -> Option<Combustivel> {
     // Sem massa no depósito, o jogo não está a contar o combustível.
     let kg = Some(e.fuel_in_tank).filter(|k| *k > 0.0 && *k <= 500.0)?;
+    // O mesmo campo tem dois significados, conforme a sessão: ver o topo do ficheiro.
+    let margem = tipo == SessionKind::Race;
+    let voltas = Some(e.fuel_remaining_laps).filter(|v| match tipo {
+        SessionKind::Race => v.abs() <= 200.0,
+        SessionKind::Practice => (0.0..=200.0).contains(v),
+        _ => false,
+    });
     Some(Combustivel {
-        voltas_d: Some(e.fuel_remaining_laps)
-            .filter(|v| v.abs() <= 200.0)
-            .map(|v| (v * 10.0).round() as i16),
+        voltas_d: voltas.map(|v| (v * 10.0).round() as i16),
+        margem,
         kg_d: Some((kg * 10.0).round() as u16),
     })
 }

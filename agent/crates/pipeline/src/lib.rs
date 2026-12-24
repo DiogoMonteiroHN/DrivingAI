@@ -1136,7 +1136,7 @@ impl Pipeline {
             self.last_publish_ms = Some(now_ms);
             self.hub.publish(&self.snapshot());
         }
-        self.painel.ler(self.source.game, packet);
+        self.painel.ler(self.source.game, packet, now_ms);
         self.painel.publicar(&self.hub, now_ms);
         if out.is_empty() {
             self.maybe_race_plan(now_ms);

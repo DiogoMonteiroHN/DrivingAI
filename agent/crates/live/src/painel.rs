@@ -5,7 +5,7 @@
 //! painel no máximo duas vezes por segundo, só o publica quando muda, e o servidor manda-o a
 //! cada ecrã num evento à parte (`event: painel`). Um ecrã que se liga a meio recebe logo o
 //! último. Se o jogo deixa de dar sinal durante [`SEM_SINAL`], vai um painel vazio: o ecrã
-//! nunca fica com um valor velho.
+//! nunca fica com um valor velho. (Se só deixar de vir uma parte, é o pipeline que a tira.)
 //!
 //! Aqui só há números já arredondados e verificados por quem os lê (`None` = o jogo não o
 //! disse): o que falta não vai no JSON e a página esconde-o ou mostra "—".
@@ -73,8 +73,11 @@ pub struct Previsao {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Combustivel {
-    /// Voltas, em décimas, como o jogo as mostra (pode ser negativo).
+    /// Voltas, em décimas: as que o depósito aguenta ou, com [`Self::margem`], as que sobram
+    /// (+) ou faltam (−) no fim da corrida.
     pub voltas_d: Option<i16>,
+    /// As voltas são a margem até ao fim da corrida, e não o que há no depósito.
+    pub margem: bool,
     /// Massa em décimas de kg.
     pub kg_d: Option<u16>,
 }
@@ -95,6 +98,8 @@ pub struct Painel {
     pub pneus: Option<Pneus>,
     /// Contrarrelógio: o jogo não conta desgaste nem combustível.
     pub contrarrelogio: bool,
+    /// Outro jogo, de que ainda só se leem as condições da pista: a página di-lo.
+    pub sem_pneus: bool,
     /// Tempo que faz, no código do F1 (0 limpo … 5 tempestade).
     pub ceu: Option<u8>,
     /// Está a chover (jogos sem o código do F1).
@@ -186,6 +191,7 @@ impl Painel {
             pn.fim();
         }
         c.sinal("cr", self.contrarrelogio);
+        c.sinal("semPneus", self.sem_pneus);
         c.inteiro("ceu", self.ceu);
         c.inteiro("chuva", self.chuva.map(u8::from));
         c.id("piso", self.piso);
@@ -208,6 +214,7 @@ impl Painel {
         if let Some(f) = &self.combustivel {
             let mut cb = Campos::novo(c.chave("comb"));
             cb.decimas("voltas", f.voltas_d);
+            cb.sinal("margem", f.margem && f.voltas_d.is_some());
             cb.decimas("kg", f.kg_d);
             cb.fim();
         }
@@ -332,6 +339,7 @@ mod tests {
             }),
             combustivel: Some(Combustivel {
                 voltas_d: Some(-4),
+                margem: true,
                 kg_d: Some(124),
             }),
             bateria: Some(Bateria {
@@ -362,7 +370,7 @@ mod tests {
              \"comp\":\"medio\",\"c\":3,\"voltas\":7},\
              \"ceu\":1,\"pista\":31,\"ar\":-2,\
              \"prev\":{\"muda\":[[5,3,60],[15,4,90]],\"ate\":30,\"chuva\":90},\
-             \"comb\":{\"voltas\":-0.4,\"kg\":12.4},\
+             \"comb\":{\"voltas\":-0.4,\"margem\":1,\"kg\":12.4},\
              \"bat\":{\"pct\":63,\"mj\":2.5,\"modo\":2},\
              \"danos\":[[\"asaEsq\",30],[\"drs\",null]]}"
         );
@@ -381,13 +389,17 @@ mod tests {
         assert_eq!(j, "{\"pneus\":{\"rodas\":[{},{},{},{}]},\"cr\":1}");
         // Outro jogo: só condições.
         let j = Painel {
+            sem_pneus: true,
             chuva: Some(false),
             piso: Some("humida"),
             vento_kmh: Some(12),
             ..Default::default()
         }
         .to_json();
-        assert_eq!(j, "{\"chuva\":0,\"piso\":\"humida\",\"vento\":12}");
+        assert_eq!(
+            j,
+            "{\"semPneus\":1,\"chuva\":0,\"piso\":\"humida\",\"vento\":12}"
+        );
     }
 
     #[test]

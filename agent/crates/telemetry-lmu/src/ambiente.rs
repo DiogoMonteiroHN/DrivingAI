@@ -10,15 +10,20 @@ use drivingai_telemetry_f1::{Ambiente, Piso};
 
 use crate::layout::ScoringInfo;
 
-/// Água média no traçado (0–1) → piso, com os limiares de [`crate::translate::weather`]
-/// (nossos, a afinar no jogo).
-pub fn piso(agua: f64) -> Piso {
+/// Água média no traçado (0–1) → piso. "Molhada" e "muito molhada" com os limiares de
+/// [`crate::translate::weather`] (nossos, a afinar no jogo); abaixo deles há água, mas pouca:
+/// "húmida". Seca, só sem água nenhuma.
+pub fn piso(agua: f64) -> Option<Piso> {
     if agua >= 0.5 {
-        Piso::MuitoMolhado
+        Some(Piso::MuitoMolhado)
     } else if agua >= 0.15 {
-        Piso::Molhado
+        Some(Piso::Molhado)
+    } else if agua > 0.0 {
+        Some(Piso::Humido)
+    } else if agua == 0.0 {
+        Some(Piso::Seco)
     } else {
-        Piso::Seco
+        None
     }
 }
 
@@ -27,8 +32,10 @@ pub fn ambiente(session_uid: u64, sc: &ScoringInfo) -> Ambiente {
     let ha_temperaturas = sc.ambient_temp != 0.0 || sc.track_temp != 0.0;
     Ambiente {
         session_uid,
-        piso: Some(piso(sc.avg_path_wetness)),
-        chuva: Some(sc.raining >= 0.1),
+        piso: piso(sc.avg_path_wetness),
+        // Chove com qualquer valor acima de zero. Os limiares do engenheiro (0,1 e 0,5) são
+        // para a aderência, não para dizer que não chove.
+        chuva: (sc.raining >= 0.0).then_some(sc.raining > 0.0),
         pista_c: ha_temperaturas.then_some(sc.track_temp as f32),
         ar_c: ha_temperaturas.then_some(sc.ambient_temp as f32),
         vento_ms: None,
