@@ -34,6 +34,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
   - `volante.agora` — "Carrega agora no botão do volante…"
   - `volante.escolhido` — "Botão {botao} de {nome}" · `volante.nenhum` — "Nenhum botão escolhido."
   - Mensagens do código (`agent/app/src/volante.rs`, em PT-PT): "Não encontrei nenhum volante ligado.", "Não carregaste em nenhum botão a tempo."
+  — *Feito pela Conta A (24/12, ramo `passo/botao-volante-f1`) com textos novos: "Escolher botão" passou a servir também para o F1 25 e a UDP Action ficou como alternativa. Estão nas 4 línguas em `textos-app.md` (`volante.*`, `udp.*`); a Conta B pode rever.*
 
 - **Da Conta A para a Conta B (21/12) — frase `programa.travagem`:** o programa só conta depois de 3 voltas normais nessa curva (é a base de comparação), e o site já o diz; a frase gravada não. Rever o texto nas 4 línguas e, se mudar, regravar e verificar com o Whisper (ids no `main` desde o #394; usada pelo #398). — *Feito pela coordenadora (#402): a frase diz "três voltas válidas normais" primeiro; em pt-BR "calibração da freada", como o site; Whisper 0 suspeitos nas 4 línguas.*
 

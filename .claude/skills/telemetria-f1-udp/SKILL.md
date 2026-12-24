@@ -17,7 +17,7 @@ description: Ler e interpretar a telemetria UDP dos jogos EA SPORTS F1 (F1 24, F
 - Escutar em `127.0.0.1:20777` (configurável). O jogo escolhe o formato UDP (ex.: 2025) no menu de telemetria: ler `packetFormat` e `gameYear` do cabeçalho e recusar formatos desconhecidos com um aviso claro.
 - Frequência: o jogo envia até 60 Hz. O parser não pode alocar memória por pacote; reutilizar buffers.
 - Pacotes essenciais: Motion, Session, Lap Data, Event, Car Setups, Car Telemetry, Car Status, Car Damage, Session History, Tyre Sets.
-- Eventos (`Event`): tratar `BUTN` (botões) — `uint32 buttonStatus` com bit flags, incluindo "UDP Action 1–12" = `0x00100000` … `0x80000000` (cada uma o dobro da anterior; confirmado na especificação oficial). O utilizador associa uma UDP Action a um botão livre do volante nos controlos do jogo; o agente usa-a como push-to-talk.
+- Eventos (`Event`): tratar `BUTN` (botões) — `uint32 buttonStatus` com bit flags, incluindo "UDP Action 1–12" = `0x00100000` … `0x80000000` (cada uma o dobro da anterior; confirmado na especificação oficial). O botão para falar escolhe-se na app e lê-se do volante, como nos outros jogos (skill `telemetria-iracing-acc`, "Botões do volante"); a UDP Action, associada pelo piloto nos controlos do jogo, é a alternativa: só conta sem botão escolhido ou com esse volante desligado (`TalkSource` no pipeline).
 - Session: `m_parcFermeRules` (0 desligado, 1 ligado) e `m_ruleSet` dizem se o parc fermé está ativo. Infração ID 49 = "Parc Fermé change".
 - Car Setups (ID 5): só o próprio carro em multijogador.
 - Bug conhecido (F1 25): pacotes de botão antes do início da corrida podem vir com `gameYear`, `frameIdentifier` e `overallFrameIdentifier` a 0 — não usar esses campos para validar eventos de botão.
