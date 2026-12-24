@@ -48,7 +48,7 @@ indicadas.
 | voltas, várias contam | {cabeca}: {total} voltas, {v} contam para a melhor volta. | {cabeca}: {total} voltas, {v} contam para a melhor volta. | {cabeca}: {total} vueltas, {v} cuentan para la mejor vuelta. | {cabeca}: {total} laps, {v} count towards your best lap. |
 | "voltas" com `{total}` = 1 | volta | volta | vuelta | lap |
 | melhor volta | A tua melhor volta foi a volta {n}: {tempo}. | Sua melhor volta foi a volta {n}: {tempo}. | Tu mejor vuelta ha sido la vuelta {n}: {tempo}. | Your best lap was lap {n}: {tempo}. |
-| volta ideal | A volta ideal seria {tempo}: ainda há {d} segundos a ganhar. | A volta ideal seria {tempo}: ainda dá para ganhar {d} segundos. | La vuelta ideal sería {tempo}: aún quedan {d} segundos por ganar. | Your ideal lap would be {tempo}: there's still {d} seconds to find. |
+| volta ideal | A volta ideal seria {tempo}: ainda há {d} segundos a ganhar. | A volta ideal seria {tempo}: ainda dá para ganhar {d} segundos. | La vuelta ideal sería {tempo}: aún hay {d} segundos por ganar. | Your ideal lap would be {tempo}: there's still {d} seconds to find. |
 | correu bem (melhoria) | Correu bem: melhoraste {d} segundos {desde}. | Foi bem: você melhorou {d} segundos {desde}. | Ha ido bien: has mejorado {d} segundos {desde}. | What went well: you improved by {d} seconds {desde}. |
 | `{desde}` com a condição a mudar | desde a primeira volta nestas condições | desde a primeira volta nessas condições | desde la primera vuelta en estas condiciones | since your first lap in these conditions |
 | `{desde}` normal | desde a primeira volta que contou | desde a primeira volta que contou | desde la primera vuelta que ha contado | since your first valid lap |
@@ -141,6 +141,13 @@ Sem ordinais falados ("3.º"): a voz podia lê-los mal; por isso "no lugar {p} d
 | menos de 1 minuto | {s} segundos | {s} segundos | {s} segundos | {s} seconds |
 | 1 minuto | 1 minuto e {s} segundos | 1 minuto e {s} segundos | 1 minuto y {s} segundos | 1 minute {s} |
 | vários minutos | {min} minutos e {s} segundos | {min} minutos e {s} segundos | {min} minutos y {s} segundos | {min} minutes {s} |
+
+Isto é o que se **escreve** (no ecrã ficam as milésimas). A voz diz os tempos por extenso e às
+décimas ("um minuto e vinte e três vírgula cinco", "quatro décimas"): faz a troca
+`para_voz` (`agent/crates/engineer/src/para_voz.rs` e, no servidor,
+`supabase/functions/voz/para_voz.ts`), com os exemplos das 4 línguas em
+[`tempos-ditos.json`](tempos-ditos.json). Por causa disso a volta ideal em es-ES usa "hay" e
+não "quedan" ("aún hay una décima por ganar").
 
 Nota EN: na rádio britânica diz-se "one minute twenty-three point four" sem "seconds" a seguir
 aos minutos. Abaixo de 1 minuto fica "seconds" para não soar a um número solto.

@@ -287,9 +287,9 @@ pub fn interpret(heard: &str, lingua: Lingua) -> VoiceRequest {
 
 /// "A tua melhor volta foi a volta 3: 1:23,456." — dita com pedaços gravados
 /// (`summary.best_lap.N` e o tempo em `time.*`). `None` se a volta ou o tempo não se puderem
-/// dizer com o que está gravado (volta 1 a 120, tempo até 9:59,999).
+/// dizer com o que está gravado (volta 1 a 120, tempo até 9:59,949).
 pub fn best_lap_call(lap: u8, time_ms: u32) -> Option<String> {
-    if !(1..=120).contains(&lap) || time_ms == 0 || time_ms >= 10 * 60 * 1000 {
+    if !(1..=120).contains(&lap) || time_ms == 0 || time_ms > crate::target::MAX_MS {
         return None;
     }
     let (min, resto) = (time_ms / 60_000, time_ms % 60_000);
@@ -502,26 +502,21 @@ mod tests {
                 "summary.best_lap.3",
                 "time.min.1",
                 "time.sec.23",
-                "time.dig.4",
-                "time.dig.5",
-                "time.end.6"
+                "time.end.5"
             ]
         );
         let t = best_lap_call(12, 58_031).unwrap();
         assert_eq!(
             best_lap_pieces(&t).unwrap(),
-            [
-                "summary.best_lap.12",
-                "time.sec.58",
-                "time.dig.0",
-                "time.dig.3",
-                "time.end.1"
-            ]
+            ["summary.best_lap.12", "time.sec.58", "time.end.0"]
         );
         assert_eq!(best_lap_call(0, 83_456), None);
         assert_eq!(best_lap_call(121, 83_456), None);
         assert_eq!(best_lap_call(3, 0), None);
         assert_eq!(best_lap_call(3, 600_000), None);
+        // Tudo o que se escreve tem pedaços: até ao último tempo, e nenhum depois.
+        assert!(best_lap_pieces(&best_lap_call(3, 599_949).unwrap()).is_some());
+        assert_eq!(best_lap_call(3, 599_950), None);
         assert_eq!(
             best_lap_pieces("A tua melhor volta foi a volta 03: 1:23,456."),
             None

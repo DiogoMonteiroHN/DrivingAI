@@ -1,0 +1,83 @@
+{
+  "_": "O que a voz gerada na hora diz (texto mostrado -> texto dito). Testado na app (agent/crates/engineer/src/para_voz.rs) e no servidor (supabase/functions/voz/para_voz.ts); 'so_servidor' são formas que só o debrief do site escreve.",
+  "app_e_servidor": {
+    "pt-PT": [
+      ["A tua melhor volta foi a volta 3: 1 minuto e 35,306 segundos.", "A tua melhor volta foi a volta 3: um minuto e trinta e cinco vírgula três."],
+      ["A volta ideal seria 1 minuto e 34,851 segundos: ainda há 0,4 segundos a ganhar.", "A volta ideal seria um minuto e trinta e quatro vírgula nove: ainda há quatro décimas a ganhar."],
+      ["Volta-alvo para hoje: 1:23,456.", "Volta-alvo para hoje: um minuto e vinte e três vírgula cinco."],
+      ["Objetivo para a próxima sessão: 58,031 segundos.", "Objetivo para a próxima sessão: cinquenta e oito vírgula zero segundos."],
+      ["2 minutos e 5,005 segundos", "dois minutos e cinco vírgula zero"],
+      ["1 minuto e 59,960 segundos", "dois minutos e zero vírgula zero"],
+      ["59,960 segundos", "um minuto e zero vírgula zero"],
+      ["1:23,949", "um minuto e vinte e três vírgula nove"],
+      ["1:23,950", "um minuto e vinte e quatro vírgula zero"],
+      ["Correu bem: melhoraste 1,2 segundos desde a primeira volta que contou.", "Correu bem: melhoraste um segundo e duas décimas desde a primeira volta que contou."],
+      ["0,1 segundos, 1,0 segundos, 2,0 segundos e 9,9 segundos", "uma décima, um segundo, dois segundos e nove segundos e nove décimas"],
+      ["12,4 segundos", "doze vírgula quatro segundos"],
+      ["os médios gastaram 2,3 por cento por volta", "os médios gastaram dois vírgula três por cento por volta"],
+      ["com 1,2 voltas de margem", "com uma vírgula duas voltas de margem"]
+    ],
+    "pt-BR": [
+      ["Sua melhor volta foi a volta 3: 1 minuto e 16,306 segundos.", "Sua melhor volta foi a volta 3: um minuto e dezesseis vírgula três."],
+      ["A volta ideal seria 1 minuto e 14,851 segundos: ainda dá para ganhar 0,5 segundos.", "A volta ideal seria um minuto e quatorze vírgula nove: ainda dá para ganhar cinco décimos."],
+      ["Foi bem: você melhorou 1,1 segundos desde a primeira volta que contou.", "Foi bem: você melhorou um segundo e um décimo desde a primeira volta que contou."],
+      ["Volta-alvo para hoje: 1:19,960.", "Volta-alvo para hoje: um minuto e vinte vírgula zero."],
+      ["58,031 segundos", "cinquenta e oito vírgula zero segundos"],
+      ["1 minuto e 59,999 segundos", "dois minutos e zero vírgula zero"],
+      ["com 2,1 voltas de folga", "com duas vírgula uma voltas de folga"]
+    ],
+    "es-ES": [
+      ["Tu mejor vuelta ha sido la vuelta 3: 1 minuto y 35,306 segundos.", "Tu mejor vuelta ha sido la vuelta 3: un minuto y treinta y cinco coma tres."],
+      ["La vuelta ideal sería 1 minuto y 21,851 segundos: aún hay 0,1 segundos por ganar.", "La vuelta ideal sería un minuto y veintiuno coma nueve: aún hay una décima por ganar."],
+      ["Ha ido bien: has mejorado 1,2 segundos desde la primera vuelta que ha contado.", "Ha ido bien: has mejorado un segundo y dos décimas desde la primera vuelta que ha contado."],
+      ["donde más pierdes es la curva 3, unos 0,4 segundos por vuelta.", "donde más pierdes es la curva 3, cerca de cuatro décimas por vuelta."],
+      ["1:23,456", "un minuto y veintitrés coma cinco"],
+      ["58,031 segundos", "cincuenta y ocho coma cero segundos"],
+      ["2 minutos y 59,970 segundos", "tres minutos y cero coma cero"],
+      ["un 2,3 por ciento por vuelta", "un dos coma tres por ciento por vuelta"],
+      ["con 1,4 vueltas de margen", "con una coma cuatro vueltas de margen"]
+    ],
+    "en-GB": [
+      ["Your best lap was lap 3: 1 minute 35.306.", "Your best lap was lap 3: one minute thirty-five point three."],
+      ["Your ideal lap would be 1 minute 34.851: there's still 0.5 seconds to find.", "Your ideal lap would be one minute thirty-four point nine: there's still five tenths to find."],
+      ["Your ideal lap is 0.1 seconds quicker than your best.", "Your ideal lap is one tenth quicker than your best."],
+      ["you improved by 1.2 seconds since your first valid lap", "you improved by one point two seconds since your first valid lap"],
+      ["Target for your next session: 58.031 seconds.", "Target for your next session: fifty-eight point zero seconds."],
+      ["2 minutes 5.005", "two minutes five point zero"],
+      ["1 minute 59.960", "two minutes zero point zero"],
+      ["1:23.456", "one minute twenty-three point five"],
+      ["wearing 2.3 per cent a lap", "wearing two point three per cent a lap"],
+      ["with 1.4 laps in hand", "with one point four laps in hand"]
+    ]
+  },
+  "so_servidor": {
+    "pt-PT": [
+      ["A tua melhor volta foi a 3, com 1:44,420, e perdeste 1,225 s na curva 8.", "A tua melhor volta foi a 3, com um minuto e quarenta e quatro vírgula quatro, e perdeste um segundo e duas décimas na curva 8."],
+      ["Fizeste 1:44.420 e a ideal é 1:43.980.", "Fizeste um minuto e quarenta e quatro vírgula quatro e a ideal é um minuto e quarenta e quatro vírgula zero."],
+      ["Vamos baixar de 1:44?", "Vamos baixar de um minuto e quarenta e quatro?"],
+      ["Curva 6: +0,3 s; curva 9: -0,12 s.", "Curva 6: mais três décimas; curva 9: menos uma décima."],
+      ["Perdes 0,2-0,3 s por volta, entre 0,1 e 0,2 s na curva 1.", "Perdes duas décimas a três décimas por volta, entre uma décima e duas décimas na curva 1."],
+      ["Perdes 120 ms aqui, 45 ms ali e 0,004 s no fim.", "Perdes uma décima aqui, cinco centésimas ali e quatro milésimas no fim."],
+      ["O setor 2 foi 32,145 s, contra 31,96 s.", "O setor 2 foi trinta e dois vírgula um segundos, contra trinta e dois vírgula zero segundos."],
+      ["O setor 2 foi 32,145.", "O setor 2 foi trinta e dois vírgula um."],
+      ["Ficaste a 10 s, com 102 km/h na curva 6 e 2,05 graus.", "Ficaste a 10 segundos, com 102 km/h na curva 6 e dois vírgula zero cinco graus."],
+      ["Perdes uns 0,2 s na curva 8 e outros 0,3 s na 11.", "Perdes cerca de duas décimas na curva 8 e outras três décimas na 11."],
+      ["No F1 25, versão 1.23, às 14:30, 1.250 metros e 0:00.", "No F1 25, versão 1.23, às 14:30, 1.250 metros e 0:00."]
+    ],
+    "pt-BR": [
+      ["Você fez 1:44,420 e perdeu 0,3 s na curva 8.", "Você fez um minuto e quarenta e quatro vírgula quatro e perdeu três décimos na curva 8."],
+      ["Perdeu uns 0,2 s na curva 8 e outros 0,3 s na 11.", "Perdeu cerca de dois décimos na curva 8 e outros três décimos na 11."],
+      ["Perdeu 45 ms.", "Perdeu cinco centésimos."]
+    ],
+    "es-ES": [
+      ["Has hecho 1:44,420 y pierdes unos 0,2 s en la curva 8.", "Has hecho un minuto y cuarenta y cuatro coma cuatro y pierdes cerca de dos décimas en la curva 8."],
+      ["Pierdes otros 0,3 s en la 11.", "Pierdes otras tres décimas en la 11."],
+      ["Curva 6: +1,225 s.", "Curva 6: más un segundo y dos décimas."]
+    ],
+    "en-GB": [
+      ["You did a 1:44.420 and lost 1.225 s in turn 8.", "You did a one minute forty-four point four and lost one point two seconds in turn 8."],
+      ["You lost 0.2-0.3s a lap, 45 ms of it in turn 1.", "You lost two tenths to three tenths a lap, five hundredths of it in turn 1."],
+      ["Aim for 1:44, 3,000 metres, turn 6 at 102 km/h.", "Aim for one minute forty-four, 3,000 metres, turn 6 at 102 km/h."]
+    ]
+  }
+}

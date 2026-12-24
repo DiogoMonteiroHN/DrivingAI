@@ -166,8 +166,9 @@ def frases(lingua: str) -> list[tuple[str, str]]:
             out.append((f"limits.count.{a}", _f(t["limits.count"], lg, a)))
 
     # Resumo no fim da sessão. Ex.: "Sessão terminada:" + summary.laps.14 + summary.valid.12;
-    # tempo 1:23,456 = time.min.1 + time.sec.23 + time.dig.4 + time.dig.5 + time.end.6
-    # (time.end_m.6 quando a frase continua: "A volta ideal seria … nove, tens …").
+    # tempo 1:23,456 = time.min.1 + time.sec.23 + time.end.5: a app diz só a décima mais próxima
+    # (time.dig, para os três algarismos, já não se usa; time.end_m.5 quando a frase continua:
+    # "A volta ideal seria … nove, tens …").
     def plural(chave: str, v: int, um: str, zero: str | None = None) -> None:
         if v == 0 and zero:
             out.append((f"{chave}.{v}", t[zero]))

@@ -926,17 +926,11 @@ impl Agent {
         match s.library.as_mut() {
             Some(lib) => lib.plan(
                 pieces.as_deref(),
-                text,
+                &drivingai_engineer::para_voz(text, self.lingua),
                 u16::from(prefs.voice_rate_pct),
                 prefs.voice_volume_pct,
             ),
-            None => Speech::Generated {
-                text: text.to_string(),
-                speed: (f32::from(prefs.voice_rate_pct) / 100.0)
-                    .clamp(drivingai_voice::MIN_SPEED, drivingai_voice::MAX_SPEED),
-                volume: f32::from(prefs.voice_volume_pct.min(100)) / 100.0,
-                conversation: false,
-            },
+            None => voz_gerada(text, self.lingua, &prefs, false),
         }
     }
 
@@ -1055,14 +1049,7 @@ impl Agent {
     /// O que não é tempo real (resumo do fim da sessão, conversa): voz gerada, que pode ir
     /// à cloud (ElevenLabs pelo nosso servidor). Nunca para o que se diz em pista.
     fn plan_conversation(&self, s: &mut Inner, text: &str) -> Speech {
-        let prefs = s.pipe.prefs_mut().clone();
-        Speech::Generated {
-            text: text.to_string(),
-            speed: (f32::from(prefs.voice_rate_pct) / 100.0)
-                .clamp(drivingai_voice::MIN_SPEED, drivingai_voice::MAX_SPEED),
-            volume: f32::from(prefs.voice_volume_pct.min(100)) / 100.0,
-            conversation: true,
-        }
+        voz_gerada(text, self.lingua, s.pipe.prefs_mut(), true)
     }
 
     fn voice_note(&self, library_note: &str) -> String {
@@ -1410,6 +1397,24 @@ impl Agent {
     }
 }
 
+/// Uma frase para a voz gerada na hora. O `text` é o que a janela mostra ("1 minuto e 35,306
+/// segundos"); a voz recebe-o com os tempos por extenso e às décimas ("um minuto e trinta e
+/// cinco vírgula três"): em algarismos saíam gaguejados.
+fn voz_gerada(
+    text: &str,
+    lingua: drivingai_engineer::Lingua,
+    prefs: &drivingai_engineer::DriverPrefs,
+    conversation: bool,
+) -> Speech {
+    Speech::Generated {
+        text: drivingai_engineer::para_voz(text, lingua),
+        speed: (f32::from(prefs.voice_rate_pct) / 100.0)
+            .clamp(drivingai_voice::MIN_SPEED, drivingai_voice::MAX_SPEED),
+        volume: f32::from(prefs.voice_volume_pct.min(100)) / 100.0,
+        conversation,
+    }
+}
+
 /// Como dizer na língua da voz um conselho de curva (o motor escreve-os em PT-PT): ver
 /// `speech::advice_in`, com os textos dos pedaços desta biblioteca (só os que têm `.ogg`).
 fn tradutor(
@@ -1484,4 +1489,26 @@ fn entregas(
                 .into_iter()
                 .map(|(geracao, linhas)| Entrega::Equipa { geracao, linhas }),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_generated_voice_gets_the_times_in_words_and_tenths() {
+        let prefs = drivingai_engineer::DriverPrefs::default();
+        let mostrado = "A tua melhor volta foi a volta 3: 1 minuto e 35,306 segundos.";
+        let Speech::Generated {
+            text, conversation, ..
+        } = voz_gerada(mostrado, drivingai_engineer::Lingua::PtPt, &prefs, true)
+        else {
+            panic!("não é voz gerada");
+        };
+        assert!(conversation);
+        assert_eq!(
+            text,
+            "A tua melhor volta foi a volta 3: um minuto e trinta e cinco vírgula três."
+        );
+    }
 }
