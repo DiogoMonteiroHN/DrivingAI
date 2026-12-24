@@ -1239,6 +1239,7 @@
         "22": "Hards"
       },
       "poucasMedidas": "Not enough measurements yet (at least 5 measured corners with braking are needed).",
+      "poucasVoltas": "Not enough laps yet (at least 3 valid laps in the same session are needed).",
       "notaPerfil": "Game telemetry only. Provisional limits, still being tuned: aggressive braking up to 0.15 s from start to 80% of peak and progressive from 0.4 s; trail braking from 20 m; V-shaped corner up to 40 m near minimum speed (within 5 km/h) and U-shaped from 80 m; quick throttle up to 0.4 s and smooth from 1 s.",
       "alvoTitulo": "Target lap",
       "alvoTexto": "For each track, car and conditions: your best lap minus part of the gap to your ideal lap (the sum of your best mini-sectors). How much depends on your level ({nivel}): beginners move up slowly; at the top, the target is the ideal lap itself. When you beat the target, it moves up.",

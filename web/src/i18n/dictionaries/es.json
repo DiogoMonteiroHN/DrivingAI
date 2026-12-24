@@ -1239,6 +1239,7 @@
         "22": "Duros"
       },
       "poucasMedidas": "Todavía hay pocas medidas (hacen falta al menos 5 curvas con frenada medidas).",
+      "poucasVoltas": "Todavía hay pocas vueltas (hacen falta al menos 3 válidas en la misma sesión).",
       "notaPerfil": "Solo con la telemetría del juego. Límites provisionales, aún por ajustar: frenada agresiva hasta 0,15 s del inicio al 80 % del pico y progresiva desde 0,4 s; frenar girando desde 20 m; curva en V hasta 40 m cerca de la velocidad mínima (a menos de 5 km/h) y en U desde 80 m; acelerador rápido hasta 0,4 s y suave desde 1 s.",
       "alvoTitulo": "Vuelta objetivo",
       "alvoTexto": "En cada circuito, coche y condiciones: tu mejor vuelta menos una parte de lo que falta para tu vuelta ideal (la suma de tus mejores microsectores). La parte depende de tu nivel ({nivel}): quien empieza sube despacio; en lo más alto, el objetivo es la propia vuelta ideal. Cuando lo superas, el objetivo sube.",

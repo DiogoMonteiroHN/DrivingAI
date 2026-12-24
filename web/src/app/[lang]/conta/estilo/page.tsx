@@ -42,7 +42,8 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
     { titulo: t.acelerador, valor: e.acelerador.valor ? t[`acelerador_${e.acelerador.valor}`] : null,
       numero: e.acelerador.numero === null ? null : troca(t.aceleradorNum, { s: s(e.acelerador.numero) }), n: e.acelerador.medidas },
     { titulo: t.consistencia, valor: e.consistencia.desvioMs === null ? null : troca(t.consistenciaValor, { s: s(e.consistencia.desvioMs) }),
-      numero: e.consistencia.desvioMs === null ? null : troca(t.consistenciaNum, { n: e.consistencia.voltas }), n: e.consistencia.voltas },
+      numero: e.consistencia.desvioMs === null ? null : troca(t.consistenciaNum, { n: e.consistencia.voltas }), n: e.consistencia.voltas,
+      vazio: t.poucasVoltas },
   ] : [];
   const compostos = (d.conta.estilo as unknown as { compostos: Record<string, string> }).compostos;
   // Combustível com 2 casas (as diferenças típicas são de centésimas), desgaste com 1.
@@ -75,7 +76,7 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
                   <span className="font-semibold">{x.titulo}</span>
                   <span>
                     {x.valor ? <>{x.valor}{x.numero && <span className="text-texto-3"> · {x.numero}</span>}</>
-                      : <span className="text-texto-3">{t.poucasMedidas}</span>}
+                      : <span className="text-texto-3">{x.vazio ?? t.poucasMedidas}</span>}
                   </span>
                 </li>
               ))}

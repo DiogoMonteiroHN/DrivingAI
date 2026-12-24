@@ -1239,6 +1239,7 @@
         "22": "Duros"
       },
       "poucasMedidas": "Ainda há poucas medidas (são precisas pelo menos 5 curvas com travagem medidas).",
+      "poucasVoltas": "Ainda há poucas voltas (são precisas pelo menos 3 válidas na mesma sessão).",
       "notaPerfil": "Só com a telemetria do jogo. Limites provisórios, ainda por afinar: travagem agressiva até 0,15 s do início a 80 % do pico e progressiva a partir de 0,4 s; travar a virar a partir de 20 m; curva em V até 40 m perto da velocidade mínima (a menos de 5 km/h) e em U a partir de 80 m; acelerador rápido até 0,4 s e suave a partir de 1 s.",
       "alvoTitulo": "Volta-alvo",
       "alvoTexto": "Em cada pista, carro e condição: a tua melhor volta menos uma parte do que falta para a tua volta ideal (a soma dos teus melhores microssetores). A parte depende do teu nível ({nivel}): quem começa sobe devagar; no topo, o alvo é a própria volta ideal. Quando bates o alvo, ele sobe.",
