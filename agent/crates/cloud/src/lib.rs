@@ -202,6 +202,9 @@ impl Https {
 
     /// Envia e devolve a resposta por ler.
     fn pedir(&self, p: &Pedido<'_>) -> Result<ureq::http::Response<ureq::Body>, String> {
+        if p.metodo == "DELETE" {
+            return self.pedir_sem_corpo(p, self.agent.delete(p.url));
+        }
         // 20 s, mais 1 s por cada 50 KB (uma volta grande numa ligação lenta também passa).
         let normal = Duration::from_secs(20 + (p.corpo.len() as u64) / 50_000);
         let prazo = self.max.map_or(normal, |m| m.min(normal));
@@ -235,14 +238,17 @@ impl Https {
 }
 
 impl Https {
-    /// GET (sem corpo): só para descarregar ficheiros (ex.: a volta do colega no duelo).
-    fn pedir_get(&self, p: &Pedido<'_>) -> Result<ureq::http::Response<ureq::Body>, String> {
+    /// GET (descarregar ficheiros, ex.: a volta do colega no duelo) e DELETE: sem corpo e sem
+    /// dizer o tipo dele (o servidor não fica à espera de um JSON que não vem).
+    fn pedir_sem_corpo(
+        &self,
+        p: &Pedido<'_>,
+        pedido: ureq::RequestBuilder<ureq::typestate::WithoutBody>,
+    ) -> Result<ureq::http::Response<ureq::Body>, String> {
         let prazo = self
             .max
             .map_or(Duration::from_secs(20), |m| m.min(Duration::from_secs(20)));
-        let mut pedido = self
-            .agent
-            .get(p.url)
+        let mut pedido = pedido
             .config()
             .timeout_global(Some(prazo))
             .build()
@@ -275,7 +281,7 @@ impl Transport for Https {
 
     fn enviar_bytes(&self, p: &Pedido<'_>, max: u64) -> Result<(u16, Vec<u8>), String> {
         let mut r = if p.metodo == "GET" {
-            self.pedir_get(p)?
+            self.pedir_sem_corpo(p, self.agent.get(p.url))?
         } else {
             self.pedir(p)?
         };
@@ -428,6 +434,7 @@ pub mod conta;
 pub mod desafio_semanal;
 pub mod desafios;
 pub mod duelo;
+pub mod envio;
 /// Línguas ativas (geradas de `agent/voice/locales.yaml` por `scripts/linguas-app.py`).
 pub mod linguas;
 pub mod preferencias;
