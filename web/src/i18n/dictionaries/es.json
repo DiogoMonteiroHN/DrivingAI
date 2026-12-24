@@ -1177,7 +1177,7 @@
       "semMedida": "sin medida",
       "semCurvas": "No se han podido encontrar curvas en esta vuelta.",
       "numeracao": "La numeración de las curvas es la de tu sesión (la misma del mapa). En cada celda, arriba tu medida y abajo la de tu compañero.",
-      "numeracaoPropria": "Esta vuelta no tiene medidas por curva: las curvas se han encontrado en la propia vuelta y el mapa no aparece. En cada celda, arriba tu medida y abajo la de tu compañero.",
+      "numeracaoPropria": "Esta vuelta no tiene medidas por curva: las curvas se han encontrado en la propia vuelta y se cuentan por orden (pueden no tener el número oficial), y el mapa no aparece. En cada celda, arriba tu medida y abajo la de tu compañero.",
       "nota": "Cada curva se mide en el mismo tramo para los dos: desde 50 m antes de tu frenada hasta 100 m después de que aceleres a fondo. Frenada y aceleración en metros desde la línea de meta. Solo medidas de la telemetría del juego: lo que no se ha medido aparece como —.",
       "escala": "Parte superior del gráfico: {v} km/h",
       "resumoSemMedidas": "No se ha podido medir ninguna curva en las dos vueltas: mira las trazas de abajo."
@@ -1792,7 +1792,7 @@
       "semMinha": "Todavía no tienes una vuelta válida en este circuito y coche, con la telemetría enviada por la app, para comparar.",
       "tuMelhor": "Tu mejor vuelta",
       "numeracao": "La numeración de las curvas es la de tu sesión (la misma del mapa). En cada celda, arriba tu medida y abajo la de la vuelta abierta.",
-      "numeracaoPropria": "Tu vuelta no tiene medidas por curva: las curvas se han encontrado en la propia vuelta y el mapa no aparece. En cada celda, arriba tu medida y abajo la de la vuelta abierta.",
+      "numeracaoPropria": "Tu vuelta no tiene medidas por curva: las curvas se han encontrado en la propia vuelta y se cuentan por orden (pueden no tener el número oficial), y el mapa no aparece. En cada celda, arriba tu medida y abajo la de la vuelta abierta.",
       "jogo": "Juego",
       "carro": "Coche"
     },

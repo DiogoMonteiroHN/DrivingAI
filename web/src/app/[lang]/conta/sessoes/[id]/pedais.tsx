@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { MedidaTroco } from "@/lib/duelo";
 import type { Estado } from "@/lib/pedais";
 import { carregarPedais } from "@/lib/pedais-dados";
 import type { Sep } from "@/lib/tempos";
@@ -9,7 +10,8 @@ const troca = (s: string, v: Record<string, string | number>) =>
   Object.entries(v).reduce((a, [k, x]) => a.replaceAll(`{${k}}`, String(x)), s);
 
 type Props = {
-  supabase: SupabaseClient; voltas: { id: string; valida: boolean; tempo_ms: number | null; ficheiro_storage: string | null }[];
+  supabase: SupabaseClient;
+  voltas: { id: string; valida: boolean; tempo_ms: number | null; ficheiro_storage: string | null; corner_metrics: MedidaTroco[] | null }[];
   /** A sessão tem os números oficiais das curvas (`numerosOficiais`). */
   oficiais: boolean; chuva: boolean; t: T; lang: string; sep: Sep;
 };

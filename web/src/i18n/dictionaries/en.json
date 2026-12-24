@@ -1177,7 +1177,7 @@
       "semMedida": "not measured",
       "semCurvas": "Couldn't find any corners on this lap.",
       "numeracao": "The corner numbers are your session's (the same as the map). In each cell, your figure on top and your teammate's below.",
-      "numeracaoPropria": "This lap has no corner measurements: the corners were found on the lap itself and the map isn't shown. In each cell, your figure on top and your teammate's below.",
+      "numeracaoPropria": "This lap has no corner measurements: the corners were found on the lap itself and counted in order (they may not have the official number), and the map isn't shown. In each cell, your figure on top and your teammate's below.",
       "nota": "Each corner is measured over the same stretch for both of you: from 50 m before your braking point to 100 m after you're back on full throttle. Braking and throttle in metres from the start/finish line. Only measurements from the game's telemetry: anything not measured shows as —.",
       "escala": "Top of chart: {v} km/h",
       "resumoSemMedidas": "Couldn't measure any corner on the two laps: see the traces below."
@@ -1792,7 +1792,7 @@
       "semMinha": "You don't have a valid lap on this track and car yet, with telemetry sent by the app, to compare with.",
       "tuMelhor": "Your best lap",
       "numeracao": "Corner numbers are from your session (the same as the map). In each cell, your measurement on top and the open lap's below.",
-      "numeracaoPropria": "Your lap has no per-corner measurements: the corners were found in the lap itself and the map isn't shown. In each cell, your measurement on top and the open lap's below.",
+      "numeracaoPropria": "Your lap has no per-corner measurements: the corners were found in the lap itself and counted in order (they may not have the official number), and the map isn't shown. In each cell, your measurement on top and the open lap's below.",
       "jogo": "Game",
       "carro": "Car"
     },

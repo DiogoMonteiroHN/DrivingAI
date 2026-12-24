@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { compararCurvas, tracos, trocosDasMedidas, trocosDetetados, type CurvaDuelo } from "./duelo";
-import { lerFicheiro, oficiaisDaSessao } from "./duelo-dados";
+import { compararCurvas, tracos, trocosDaSessao, trocosDetetados, type CurvaDuelo } from "./duelo";
+import { lerFicheiro, medidasDaSessao, oficiaisDaSessao } from "./duelo-dados";
 import { escolherMapa, type Mapa } from "./mapa";
 import { supabaseConfigurado } from "./supabase";
 import { lerVoltaDescomprimida } from "./volta-ficheiro";
@@ -83,12 +83,12 @@ export async function carregarComparacao(
   const [eu, dela, medidas, sessao] = await Promise.all([
     lerFicheiro(supabase, minha.ficheiro_storage),
     ficheiroDaVoltaAberta(supabase, aberta.id),
-    supabase.from("corner_metrics").select("curva, travagem_m, aceleracao_m").eq("lap_id", minha.id),
+    medidasDaSessao(supabase, minha),
     supabase.from("laps").select("numero, valida, tempo_ms, mapa, sessions!inner(jogo, condicoes)").eq("session_id", minha.session_id).not("mapa", "is", null),
   ]);
   if (!eu || !dela || eu.amostras.length < 2 || dela.amostras.length < 2) return "indisponivel";
   const comprimentoM = Math.min(eu.comprimentoM, dela.comprimentoM);
-  const doMapa = medidas.error ? [] : trocosDasMedidas((medidas.data ?? []) as never[], comprimentoM);
+  const doMapa = trocosDaSessao(medidas.proprias, medidas.outras, comprimentoM);
   const numeracaoDaSessao = doMapa.length > 0;
   const trocos = numeracaoDaSessao ? doMapa : trocosDetetados(eu.amostras, comprimentoM);
   return {

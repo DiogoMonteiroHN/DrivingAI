@@ -1177,7 +1177,7 @@
       "semMedida": "sem medida",
       "semCurvas": "Não foi possível encontrar curvas nesta volta.",
       "numeracao": "A numeração das curvas é a da tua sessão (a mesma do mapa). Em cada célula, em cima a tua medida e em baixo a do colega.",
-      "numeracaoPropria": "Esta volta não tem medidas por curva: as curvas foram encontradas na própria volta e o mapa não aparece. Em cada célula, em cima a tua medida e em baixo a do colega.",
+      "numeracaoPropria": "Esta volta não tem medidas por curva: as curvas foram encontradas na própria volta e contam-se por ordem (podem não ter o número oficial), e o mapa não aparece. Em cada célula, em cima a tua medida e em baixo a do colega.",
       "nota": "Cada curva mede-se no mesmo troço para os dois: de 50 m antes da tua travagem até 100 m depois de voltares a acelerar a fundo. Travagem e aceleração em metros desde a linha de meta. Só medidas da telemetria do jogo: o que não se mediu aparece como —.",
       "escala": "Topo do gráfico: {v} km/h",
       "resumoSemMedidas": "Não foi possível medir nenhuma curva nas duas voltas: vê os traços abaixo."
@@ -1792,7 +1792,7 @@
       "semMinha": "Ainda não tens uma volta válida nesta pista e carro, com a telemetria enviada pela app, para comparar.",
       "tuMelhor": "A tua melhor volta",
       "numeracao": "A numeração das curvas é a da tua sessão (a mesma do mapa). Em cada célula, em cima a tua medida e em baixo a da volta aberta.",
-      "numeracaoPropria": "A tua volta não tem medidas por curva: as curvas foram encontradas na própria volta e o mapa não aparece. Em cada célula, em cima a tua medida e em baixo a da volta aberta.",
+      "numeracaoPropria": "A tua volta não tem medidas por curva: as curvas foram encontradas na própria volta e contam-se por ordem (podem não ter o número oficial), e o mapa não aparece. Em cada célula, em cima a tua medida e em baixo a da volta aberta.",
       "jogo": "Jogo",
       "carro": "Carro"
     },

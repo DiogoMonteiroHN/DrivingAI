@@ -1,7 +1,7 @@
 import { deltaMs, segundosSemSinal, type Sep } from "@/lib/tempos";
 import { Cartao } from "../../../_painel/blocos";
 
-export type Medida = { curva: number; delta_ms: number | null; travagem_m?: number | null };
+export type Medida = { curva: number; delta_ms: number | null; travagem_m?: number | null; aceleracao_m?: number | null };
 export type VoltaCurvas = { numero: number; valida: boolean; corner_metrics: Medida[] };
 
 type Textos = {
