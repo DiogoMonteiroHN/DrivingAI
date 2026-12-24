@@ -21,6 +21,8 @@ export type Metricas = {
     bytes_voltas: number; caracteres_voz: number;
     eur_armazenamento_mes: number | string | null; eur_voz: number | string | null;
   };
+  /** Conversa por voz, este mês (já com o reservado). Sem a migração 059000 não vem. */
+  chamadas_mes?: { segundos: number; eur: number; chamadas: number; teto_segundos: number; teto_eur: number };
   saude: { relatorios_erro_7_dias: number; anomalias_pagamento_abertas: number; eventos_stripe_7_dias: Record<string, number> };
 };
 

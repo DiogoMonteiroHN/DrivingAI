@@ -6,7 +6,7 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { exigirSuperAdmin } from "@/lib/admin";
 import { chamarPagamentos } from "@/lib/pagamentos";
 import { alturas, custoTotal, diaCurto, porEstado, taxa, temDados, type Metricas } from "@/lib/admin-metricas";
-import { euros, tamanho } from "@/lib/custos";
+import { duracao, euros, tamanho } from "@/lib/custos";
 import { Cartao, CartaoResumo, Resumo } from "../../_painel/blocos";
 
 // Super Admin → Métricas (PLANO §7E): só contagens que a base de dados tem (admin_metricas,
@@ -71,6 +71,7 @@ export default async function MetricasPagina({ params }: PageProps<"/[lang]/admi
   const totaisSubs = porEstado(subs);
   const conversao = taxa(Number(m.beta.convertidos), Number(m.beta.passaram));
   const custo = custoTotal(m.custos_30_dias);
+  const conversa = m.chamadas_mes;
   const eventos = Object.entries(m.saude.eventos_stripe_7_dias ?? {});
   const linhaNum = "flex justify-between gap-4 border-b border-linha py-2 last:border-b-0";
 
@@ -186,6 +187,18 @@ export default async function MetricasPagina({ params }: PageProps<"/[lang]/admi
           </dl>
           <p className="text-sm text-texto-3">{t.custosNota}</p>
         </Cartao>
+        {conversa && (
+          <Cartao titulo={t.conversa} idTitulo="conversa">
+            {Number(conversa.chamadas) === 0 && Number(conversa.segundos) === 0 ? semDados : (
+              <dl>
+                <div className={linhaNum}><dt>{t.conversas}</dt><dd className="tabular-nums">{nf.format(Number(conversa.chamadas))}</dd></div>
+                <div className={linhaNum}><dt>{t.conversaTempo}</dt><dd className="tabular-nums">{t.deTeto.replace("{valor}", duracao(Number(conversa.segundos))).replace("{teto}", duracao(Number(conversa.teto_segundos)))}</dd></div>
+                <div className={linhaNum}><dt>{t.conversaCusto}</dt><dd className="tabular-nums">{t.deTeto.replace("{valor}", euros(conversa.eur)).replace("{teto}", euros(conversa.teto_eur))}</dd></div>
+              </dl>
+            )}
+            <p className="text-sm text-texto-3">{t.conversaNota}</p>
+          </Cartao>
+        )}
         <Cartao titulo={t.saude} idTitulo="saude">
           <dl>
             <div className={linhaNum}><dt>{t.relatorios}</dt><dd className="tabular-nums">{nf.format(Number(m.saude.relatorios_erro_7_dias))}</dd></div>

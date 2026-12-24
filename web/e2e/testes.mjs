@@ -780,7 +780,7 @@ await passo("admin", "Super Admin: 2FA (TOTP), código de arranque e páginas do
   await captura(pa, "admin-2fa-errado");
   await pa.fill("input[name=codigo]", totp(segredo));
   await Promise.all([pa.waitForURL((u) => !u.pathname.includes("/2fa"), { timeout: 15_000 }), pa.click("form button[type=submit]")]);
-  for (const pg of ["relatorios", "pagamentos", "empresa", "custos", "linguas", "desafios", "campeonatos", "avaliacoes", "beta", "voz", "ia"]) {
+  for (const pg of ["relatorios", "pagamentos", "empresa", "custos", "linguas", "desafios", "campeonatos", "avaliacoes", "beta", "voz", "ia", "conversa"]) {
     await abrir(pa, `/pt/admin/${pg}`);
     verifica(pa.url().includes(`/admin/${pg}`), `/admin/${pg}: foi para ${pa.url()}`);
     await captura(pa, `admin-${pg}`);
