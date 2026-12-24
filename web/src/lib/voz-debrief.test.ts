@@ -13,7 +13,7 @@ test("partirTexto: frases inteiras até ao máximo", () => {
   // Nunca passa do máximo e não perde texto.
   const longo = "A curva 6 foi onde perdeste mais tempo, quase três décimas por volta. ".repeat(20);
   const p = partirTexto(longo);
-  assert.ok(p.every((x) => x.length <= 600));
+  assert.ok(p.every((x) => x.length <= 400)); // por palavras cabe nos 1 000 da função voz
   assert.equal(p.join(" "), longo.trim());
 });
 

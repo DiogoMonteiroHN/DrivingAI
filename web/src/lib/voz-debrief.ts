@@ -1,8 +1,10 @@
 /** Voz do debrief (3.3, parte 2): a resposta do engenheiro dita pela ElevenLabs, através da
- *  função `voz` do Supabase (a mesma da app; até 600 caracteres por pedido, PCM 16 bits mono
- *  24 kHz). Sem rede (testado com node --test). */
+ *  função `voz` do Supabase (a mesma da app; PCM 16 bits mono 24 kHz). Sem rede (testado com
+ *  node --test). */
 
-export const MAX_PEDACO = 600;
+/** A função aceita 600, mas diz os números por palavras, até 1 000 caracteres: uma resposta
+ *  cheia de tempos cresce ≈ 2,1 a 2,5 vezes (medido), por isso vai em pedaços mais pequenos. */
+export const MAX_PEDACO = 400;
 export const TAXA = 24_000;
 
 /** Parte o texto em pedaços de até `max` caracteres, sem cortar frases quando dá (depois

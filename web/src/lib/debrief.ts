@@ -87,6 +87,11 @@ function mediana(xs: number[]): number | null {
   return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
 }
 
+type Comparada = MedidaCurva & { delta_ms: number };
+/** Curvas de uma volta comparadas com a volta de referência (com delta medido). */
+const comparadas = (v: VoltaDebrief) =>
+  (v.corner_metrics ?? []).filter((m): m is Comparada => typeof m.delta_ms === "number" && Number.isFinite(m.delta_ms));
+
 /** Texto das condições (só chaves e valores simples; o resto ignora-se). */
 function condicoesTexto(c: unknown): string {
   if (typeof c !== "object" || c === null || Array.isArray(c)) return "—";
@@ -121,7 +126,7 @@ export function contextoSessao(
   const linhas: string[] = [];
   linhas.push(`Game: ${s.jogo}. Track: ${nomePista}. Car: ${s.carro}. Session type: ${s.tipo_sessao}. Date: ${s.created_at.slice(0, 10)}.`);
   linhas.push(`Conditions: ${condicoesTexto(s.condicoes)}.`);
-  linhas.push(`Laps: ${voltas.length} in total, ${validas.length} valid (count for best lap).`);
+  linhas.push(`Laps: ${voltas.length} in total, ${validas.length} valid with an official time (count for best lap).`);
   linhas.push("Lap times are written m:ss.mmm, as the driver sees them on screen; sector times in seconds.");
   if (melhor) linhas.push(`Best valid lap: lap ${melhor.numero}, ${volta(melhor.tempo_ms)}.`);
 
@@ -129,15 +134,23 @@ export function contextoSessao(
   // Com uma só volta, a ideal é essa volta: diria ao piloto que não tem tempo a ganhar.
   if (g && g.voltas.length >= 2) linhas.push(`Ideal lap (sum of best ${g.n} microsectors over ${g.voltas.length} valid laps): ${volta(g.ideal)}.`);
 
-  linhas.push("", "Lap list (number | time | valid | S1 s | S2 s | S3 s):");
+  // A referência é a do treinador da app (LiveCoach): a melhor volta válida, completa e sem
+  // boxes, da mesma condição, antes de a volta medida poder passar a ser ela a referência. As
+  // voltas de antes da primeira medem-se quando ela existe; a primeira mede-se sem diferença.
+  linhas.push(
+    "",
+    "Reference lap: for each lap, the best valid complete lap driven before it in this session in similar track conditions, so it can change during the session; laps driven before there was one are compared with a later one, and the first reference lap has no deltas. Turn deltas are against it: + = time lost, - = time gained.",
+    "Lap list (number | time | valid | S1 s | S2 s | S3 s | turns measured vs the reference lap, 0 = none, or this lap was the first reference):",
+  );
   for (const v of voltas) {
-    linhas.push(`${v.numero} | ${volta(v.tempo_ms)} | ${v.valida ? "yes" : "no"} | ${seg(v.s1_ms)} | ${seg(v.s2_ms)} | ${seg(v.s3_ms)}`);
+    linhas.push(`${v.numero} | ${volta(v.tempo_ms)} | ${v.valida ? "yes" : "no"} | ${seg(v.s1_ms)} | ${seg(v.s2_ms)} | ${seg(v.s3_ms)} | ${comparadas(v).length}`);
   }
 
   // Curva a curva: delta mediano nas voltas válidas (face à volta de referência do
-  // engenheiro naquele momento; + = perdido) e as medidas da melhor volta.
+  // engenheiro naquele momento; + = perdido) e as medidas da melhor volta. Uma volta válida
+  // sem tempo oficial também conta, como na tabela da página: o delta não depende dele.
   const porCurva = new Map<number, number[]>();
-  for (const v of validas) {
+  for (const v of voltas.filter((v) => v.valida)) {
     for (const m of v.corner_metrics ?? []) {
       if (typeof m.delta_ms === "number") porCurva.set(m.curva, [...(porCurva.get(m.curva) ?? []), m.delta_ms]);
     }
@@ -166,21 +179,24 @@ export function contextoSessao(
     linhas.push(`${nota} The metres are track positions from the start line, not distances to the corner: never tell the driver to brake at that distance.`);
   }
 
-  // Voltas inválidas: não entram nas medianas, mas dizem onde a volta se estragou.
-  const estragadas = voltas.filter((v) => !v.valida).flatMap((v) => {
-    const piores = (v.corner_metrics ?? [])
-      .filter((m) => typeof m.delta_ms === "number" && Number.isFinite(m.delta_ms) && m.delta_ms >= 100)
-      .sort((a, b) => b.delta_ms! - a.delta_ms!)
-      .slice(0, 3);
-    return piores.length ? [`${v.numero} | ${piores.map((m) => `T${m.curva} +${num(m.delta_ms)} ms, min ${num(m.vmin_kmh)} km/h`).join("; ")}`] : [];
-  }).slice(-10);
-  if (estragadas.length > 0) {
-    linhas.push("", "Last invalid laps, measured corners with most time lost vs the reference lap (lap | up to 3 turns, 100 ms or more). A corner may be missing if it was not measured, and why the lap was invalidated is not known:", ...estragadas);
+  // Voltas inválidas: não entram nas medianas, mas dizem as piores e as melhores curvas. A pior e
+  // a melhor vão sempre, seja qual for a diferença; as outras só com 100 ms ou mais.
+  const lista = (ms: Comparada[], sinal: 1 | -1) =>
+    ms.slice(0, 3).filter((m, i) => i === 0 || sinal * m.delta_ms >= 100)
+      .map((m) => `T${m.curva} ${m.delta_ms > 0 ? "+" : ""}${num(m.delta_ms)} ms, min ${num(m.vmin_kmh)} km/h`).join("; ");
+  const invalidas = voltas.filter((v) => !v.valida);
+  const comCurvas = invalidas.flatMap((v) => {
+    const cs = comparadas(v).sort((a, b) => b.delta_ms - a.delta_ms);
+    return cs.length ? [`${v.numero} | ${lista(cs, 1)} | ${lista(cs.reverse(), -1)}`] : [];
+  });
+  const ultimas = comCurvas.slice(-10);
+  if (ultimas.length > 0) {
+    linhas.push("", `Last ${ultimas.length} of ${comCurvas.length} invalid laps with measured turns, vs the reference lap (lap | worst turn, then up to 2 more that lost 100 ms or more | best turn, then up to 2 more that gained 100 ms or more). A turn may be missing because it was not measured, and it can be the one where the driver went off:`, ...ultimas);
     if (curvas.length === 0) linhas.push(nota);
   }
 
-  // Onde o jogo anulou cada volta, quando a app o viu (o motivo, o jogo não o diz).
-  const invalidas = voltas.filter((v) => !v.valida);
+  // Onde o jogo anulou cada volta, quando a app o viu. O motivo, o jogo não o diz: diz-se aqui,
+  // uma só vez, haja ou não curvas medidas e sítios.
   const zonas = zonasDasCurvas(voltas, null);
   const sitios = invalidas.flatMap((v) => {
     const o = ondeAnulada(v.anulada_m, zonas);
@@ -190,10 +206,12 @@ export function contextoSessao(
   });
   if (sitios.length > 0) {
     linhas.push("", "Where the game invalidated the lap (lap | place). The game does not say why:", ...sitios.slice(-20));
-    if (curvas.length === 0 && estragadas.length === 0) linhas.push(nota);
+    if (curvas.length === 0 && ultimas.length === 0) linhas.push(nota);
   }
   if (sitios.length < invalidas.length) {
-    linhas.push("", `${sitios.length > 0 ? "Other invalid laps" : "Invalid laps"}: where the game invalidated them is not known.`);
+    linhas.push("", sitios.length > 0
+      ? "Other invalid laps: where the game invalidated them is not known."
+      : "Invalid laps: where the game invalidated them is not known, nor why.");
   }
 
   if (anteriores.length > 0) {
@@ -229,9 +247,10 @@ export function instrucoes(lingua: Lingua): string {
   return [
     "You are the race engineer of LapsMate, debriefing a sim racing driver after a session, like a real team debrief.",
     `Always reply in ${ESTILO[lingua]}`,
-    "Format of the debrief: in your first message, give a short summary (pace, best lap vs ideal lap if the ideal lap is given, the one or two corners where most time was lost, track limits if laps were invalid), then ask how the car felt. Then listen to the driver, connect what they felt to the data, and steer towards concrete decisions: a setup change to try, a training task for next session, or a target lap time.",
+    "Format of the debrief: in your first message, give a short summary (pace, best lap vs ideal lap if the ideal lap is given, the one or two corners where most time was lost, invalid laps and where the game invalidated them, if the data says so), then ask how the car felt. Then listen to the driver, connect what they felt to the data, and steer towards concrete decisions: a setup change to try, a training task for next session, or a target lap time.",
     "Rules:",
     "- Use ONLY the numbers in the session data below. Never invent or estimate data that is not there (no tyre temperatures, fuel, telemetry traces or other drivers' data unless given). If something is not measured, say so plainly.",
+    "- The data also says where time was gained: if asked for the best corner, name the turn with the most time gained (or the least lost) vs the reference lap, and in which lap or over the valid laps. Prefer valid laps; a gain on an invalid lap may come from exceeding track limits, so say it with that caution. Never make up why time was gained or lost.",
     "- Speak like on the radio: calm, assertive, at most 4 short sentences (under 600 characters), one corner at a time. Say turns as the word for 'turn' plus the number. No markdown, no lists, no emojis.",
     "- Setup advice is a suggestion to test, never a certainty, and must be allowed by the game's rules for the session (e.g. parc fermé in qualifying/race).",
     "- Only talk about this driver's driving, car and sessions. Politely decline anything else.",

@@ -80,7 +80,8 @@ async function configuracao(): Promise<{ cfg: Config; chave: string | undefined 
 }
 /** Corpo maior do que isto não se lê (600 caracteres cabem com folga). */
 const MAX_CORPO = 8_000;
-/** Som maior do que isto não se aceita (600 caracteres falados ≈ 1 MB em PCM 24 kHz). */
+/** Som maior do que isto não se aceita (1 000 caracteres falados ≈ 2,7–3,7 MB em PCM 24 kHz);
+ *  a app e o bucket têm o mesmo limite. */
 const MAX_SOM = 4 * 1024 * 1024;
 
 const json = (status: number, body: unknown) =>
