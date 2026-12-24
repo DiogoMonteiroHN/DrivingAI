@@ -368,3 +368,37 @@ fn a_braking_zone_without_an_official_number_is_still_a_corner_for_the_voice() {
     assert_eq!(coach.forget_laps_from(1), [Condition::Dry]);
     assert!(!meio(&coach));
 }
+
+#[test]
+fn an_estimated_lap_is_a_reference_only_until_there_is_an_official_one() {
+    let mut coach = LiveCoach::new();
+    let prefs = DriverPrefs::default();
+    let sem_tempo = |n: u8, menos_ms: u32| {
+        let mut l = make_lap(n, &track());
+        l.time_estimated = true;
+        l.time_ms -= menos_ms;
+        l
+    };
+    // Sem mais nenhuma, serve para mostrar as curvas ao piloto.
+    coach.on_lap_closed(&sem_tempo(1, 0), &prefs);
+    assert_eq!(coach.reference().map(|r| r.number), Some(1));
+    // Com tempo oficial, mesmo mais lenta, substitui a estimada.
+    coach.on_lap_closed(&slow_turn1(), &prefs);
+    assert_eq!(coach.reference().map(|r| r.number), Some(2));
+    // Uma estimada nunca tira o lugar a uma oficial, por mais rápida que pareça.
+    coach.on_lap_closed(&sem_tempo(3, 1), &prefs);
+    assert_eq!(coach.reference().map(|r| r.number), Some(2));
+    // Quando o tempo oficial dela chega, já conta como as outras.
+    assert!(coach.on_lap_completed(&make_lap(3, &track())));
+    assert_eq!(coach.reference().map(|r| r.number), Some(3));
+    // A estimada que já era a referência fica só com o tempo certo.
+    let mut coach = LiveCoach::new();
+    coach.on_lap_closed(&sem_tempo(1, 0), &prefs);
+    let mut certa = make_lap(1, &track());
+    certa.time_ms += 7;
+    assert!(!coach.on_lap_completed(&certa));
+    assert_eq!(
+        coach.reference().map(|r| (r.time_ms, r.time_estimated)),
+        Some((certa.time_ms, false))
+    );
+}

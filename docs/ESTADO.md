@@ -20,13 +20,23 @@
   - a app fecha sem o erro do `tao` e os relatórios dizem a versão certa.
 - **Corrigido na revisão independente** (sobre a integração):
   - `volta-aberta` lê os ficheiros da app; um ficheiro de exemplo escrito pela app (`agent/crates/lapfile/exemplo.zst`) entra nos testes dos dois lados, para o formato não voltar a separar-se;
-  - F1 25: duas voltas com o mesmo tempo ao milésimo ficam as duas com o tempo oficial (só depois da espera de 60 pacotes e se a estimativa o confirmar até 100 ms). Nos outros jogos a segunda continua estimada: não está confirmado quanto demoram a atualizar a última volta;
+  - F1 25: duas voltas com o mesmo tempo ao milésimo ficam as duas com o tempo oficial, porque o histórico da sessão diz o tempo de cada uma (a regra anterior, pela estimativa, saiu: podia dar a uma volta o tempo da anterior). Nos outros jogos a segunda continua estimada: não está confirmado quanto demoram a atualizar a última volta;
   - um flashback que apaga a volta de referência do seco ou da chuva repõe a melhor que sobra em cada condição;
   - fechar para instalar uma atualização também envia a última volta;
   - o debrief e a tabela da sessão dizem a mesma curva para a mesma volta anulada; a consistência de "O meu estilo" é do jogo e do carro do perfil; no telemóvel, as tabelas largas deslizam sem levar a página atrás.
+- **Voltas sem tempo na corrida de Monza** (24/12, 18 voltas no F1 25, versão de teste; ramo `passo/voltas-sem-tempo`). Seis voltas ficaram sem o tempo oficial e quatro sem o desgaste. A causa mais provável reproduz-se em simulação, mas **não está provada**: falta um registo dos pacotes do jogo na passagem pela meta. Cada correção tem um teste que falhava com o código anterior:
+  - o tempo oficial era recusado quando chegava um pacote com o número da volta antiga poucos ms depois da meta. Agora aceita-se até 100 ms de diferença, e essas amostras saem da volta;
+  - a app lê também o histórico da sessão (pacote 11), onde o jogo publica o tempo de cada volta acabada, e espera pelo tempo oficial até aos 3 s da volta seguinte (antes, 60 pacotes, cerca de 1 s a 60 Hz). Se ele só chegar depois, a volta que já tinha seguido desfaz-se e segue outra vez, completa, sem ficar a dobrar;
+  - a última volta de uma corrida já não se perde quando a sessão acaba antes de chegar o tempo dela;
+  - um tempo estimado nunca é a melhor volta, a volta ideal nem o "Alvo", e só serve de referência enquanto não houver uma volta com o tempo oficial;
+  - o combustível e o desgaste medem-se na meta, e não quando a volta fecha;
+  - numa corrida, só o pit lane ou a garagem fazem uma volta de boxes (antes bastava um pacote com o estado "volta de entrada" ou "volta de saída");
+  - dois toques no travão para a mesma curva contam como uma só travagem, a começar no primeiro; depois de um flashback, a primeira amostra já não leva a velocidade nem os pedais de antes dele;
+  - os registos da app dizem, em cada volta sem tempo oficial, o que faltou para a fechar, e as mudanças do estado do piloto. São só números da telemetria.
 - **Medidas por curva feitas tarde** (decisões do Claude, o Diogo pode mudar): seguem à parte, já com a volta na cloud. Uma pausa de 10 s não as fecha; o jogo parado há muito (1 min depois de a sessão acabar, 30 min num treino, 3 h numa corrida a meio) conta como sessão acabada e mede as que faltam, porque é então que o piloto vai ver a sessão ao site. Se ele voltar, as voltas novas medem-se com a mesma numeração. As que se compararam com a última volta só seguem quando um flashback já não a pode apagar: a cloud não deixa corrigir medidas já enviadas.
 - **Orientação do mapa do F1 25 confirmada em Sakhir** com as voltas reais de 24/12: x = este, z = sul, sem rodar nem espelhar (erro médio de 5 a 8 m contra o traçado do OpenStreetMap; na junção mediu-se também a distância média à linha: 3 m, contra 41 a 63 m com qualquer outra orientação). Com os mesmos pontos, as 8 travagens dão as curvas 1, 4, 6, 8, 10, 11, 13 e 14.
 - **⚠️ Por confirmar no jogo:**
+  - as voltas sem tempo: numa corrida inteira, ver no site se todas têm tempo e enviar "Reportar problema" com os registos (linhas "voltas"). É o que diz se a causa era esta, e se o histórico da sessão chega como a especificação diz (1460 bytes, cerca de uma vez por segundo);
   - o `m_formula` que fica no registo de cada sessão ("sessão: m_formula …"): 13 no F1 de 2026, 2 na F2, e se o 0 é sempre o carro de 2025;
   - o botão do volante com o F1 25 em primeiro plano (lido diretamente pela app, com a janela do LapsMate por trás);
   - o combustível em voltas do painel: em corrida a margem até ao fim, em treino o que o depósito aguenta; na qualificação só vão os kg;

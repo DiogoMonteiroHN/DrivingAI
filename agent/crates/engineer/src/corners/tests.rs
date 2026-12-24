@@ -339,3 +339,45 @@ fn renumber_never_gives_two_corners_the_same_number() {
     nums.dedup();
     assert_eq!(nums.len(), antes, "{r:?}");
 }
+
+/// A volta com o travão largado entre `de` e `ate` metros (a velocidade continua a cair).
+fn com_dois_toques(lap: &Lap, de: f32, ate: f32) -> Lap {
+    let mut s = lap.samples().to_vec();
+    for x in &mut s {
+        if (de..ate).contains(&x.distance_m) {
+            x.brake = 0.0;
+        }
+    }
+    Lap::new(lap.number, lap.time_ms, true, LEN, s)
+}
+
+#[test]
+fn a_second_tap_on_the_brake_is_not_where_the_braking_starts() {
+    let seguida = make_lap(1, &track());
+    let normal = detect_corners(&seguida);
+    let dois = com_dois_toques(&make_lap(2, &track()), 640.0, 665.0);
+    let c = detect_corners(&dois);
+    assert_eq!(c.len(), 3);
+    assert!(
+        (c[0].brake_m - normal[0].brake_m).abs() < 2.0,
+        "começa a travar aos {} m, não aos {}",
+        normal[0].brake_m,
+        c[0].brake_m
+    );
+    // Com ela por referência, as outras voltas continuam a ter a curva 1 medida.
+    assert_eq!(lap_measures(&seguida, &c).len(), 3);
+    assert_eq!(lap_measures(&dois, &normal), lap_measures(&dois, &c));
+}
+
+#[test]
+fn braking_for_two_corners_close_together_stays_two_brakings() {
+    // Chicane: a segunda travagem começa a menos de 60 m da primeira, mas já a acelerar.
+    let mut t = track();
+    t[0] = spec(680.0, 90.0, 2);
+    t.insert(1, spec(750.0, 60.0, 1));
+    let lap = make_lap(1, &t);
+    let c = detect_corners(&lap);
+    assert_eq!(c.len(), 4, "{c:?}");
+    assert!(c[1].brake_m > c[0].apex_m, "{c:?}");
+    assert!(c[1].brake_m - c[0].apex_m < 60.0, "{c:?}");
+}

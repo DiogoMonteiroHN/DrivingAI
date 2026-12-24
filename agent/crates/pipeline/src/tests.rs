@@ -4,6 +4,8 @@ use super::*;
 use drivingai_engineer::PttEvent;
 use std::time::Duration;
 
+mod meta;
+
 const LEN: f32 = 4000.0;
 const VMAX: f32 = 300.0 / 3.6;
 
@@ -1250,11 +1252,12 @@ fn two_laps_with_exactly_the_same_time_are_both_official() {
         assert!(last == 0 || last == t, "as duas voltas têm o mesmo tempo");
         last = t;
     }
-    // O jogo manda sempre o mesmo valor: não há como ver que mudou, só que já teve tempo.
+    // O jogo manda sempre o mesmo valor: não há como ver que mudou. Diz-o o histórico da sessão.
     for k in 0..70u32 {
         now += 17;
         p.on_datagram(&lap_data(3, k as f32, k * 17, last), now);
     }
+    p.on_datagram(&meta::historico(0, &[last, last]), now);
     p.flush_closed_laps();
     let voltas = p.take_closed_laps();
     let v: Vec<_> = voltas

@@ -278,12 +278,7 @@ impl LiveCoach {
             }
             _ => Vec::new(),
         };
-        let better = lap.usable()
-            && self
-                .reference
-                .as_ref()
-                .is_none_or(|r| lap.time_ms < r.time_ms);
-        if better {
+        if self.is_better(lap) {
             self.install(lap.clone(), true);
         }
         summary
@@ -291,6 +286,32 @@ impl LiveCoach {
             .filter_map(|a| to_call(a, prefs))
             .take(prefs.max_corner_calls_per_lap())
             .collect()
+    }
+
+    /// O tempo oficial da última volta chegou já depois de ela fechar com uma estimativa
+    /// ([`Self::on_lap_closed`]). Se ela era a referência, fica com o tempo certo; senão passa a
+    /// sê-lo, se for a melhor. Devolve se a referência passou a ser outra (quem chama retoma a
+    /// volta em curso com [`Self::resume_at`]).
+    pub fn on_lap_completed(&mut self, lap: &Lap) -> bool {
+        if let Some(r) = self
+            .reference
+            .as_mut()
+            .filter(|r| r.number == lap.number && r.time_estimated)
+        {
+            *r = lap.clone();
+            return false;
+        }
+        self.is_better(lap) && self.install(lap.clone(), true)
+    }
+
+    /// Melhor do que a referência de agora? Um tempo estimado só serve de referência enquanto
+    /// não houver um oficial.
+    fn is_better(&self, lap: &Lap) -> bool {
+        lap.usable()
+            && self
+                .reference
+                .as_ref()
+                .is_none_or(|r| (lap.time_estimated, lap.time_ms) < (r.time_estimated, r.time_ms))
     }
 
     /// Durante a volta, com as amostras até agora. Devolve o que dizer neste momento.

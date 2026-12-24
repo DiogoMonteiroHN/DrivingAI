@@ -6,7 +6,9 @@
 //! inválidos e limites de memória.
 
 use drivingai_core::{DEFAULT_MICROSECTORS, Lap, Sample, SessionLaps};
-use drivingai_telemetry_f1::{CarTelemetry, Event, LapData, Packet, parse};
+use drivingai_telemetry_f1::{
+    CarTelemetry, Event, LapData, Packet, PacketSessionHistory, SessionKind, parse,
+};
 
 /// Máximo de amostras por volta. Só se guarda uma amostra quando o carro avança pelo menos
 /// [`MIN_STEP_M`], por isso uma volta normal fica muito abaixo disto.
@@ -23,9 +25,25 @@ pub const INVALID_START_M: f32 = 120.0;
 pub const INVALID_MAX_GAP_M: f32 = 50.0;
 /// Pacotes Lap Data a esperar pelo tempo oficial da volta antes de o estimar.
 pub const LAP_TIME_WAIT_PACKETS: u32 = 60;
-/// Diferença máxima (ms) entre a estimativa e a "última volta" do jogo para, acabada a espera, se
-/// aceitar que a volta fez exatamente o tempo da anterior.
-pub const SAME_TIME_MAX_DIFF_MS: u32 = 100;
+/// F1 25: espera-se também até este tempo (ms) da volta nova. O histórico da sessão, que diz o
+/// tempo de todas as voltas, chega para cada carro cerca de uma vez por segundo.
+pub const LAP_TIME_WAIT_MS: u32 = 3_000;
+/// F1 25: com o relógio da volta parado, não se espera mais do que estes pacotes.
+pub const LAP_TIME_MAX_WAIT_PACKETS: u32 = 300;
+/// F1 25: quanto (ms) o relógio da última amostra pode ir à frente do tempo oficial. O jogo pode
+/// mandar um pacote já depois da meta ainda com o número da volta que acabou.
+pub const CLOCK_AHEAD_MAX_MS: u32 = 100;
+/// F1 25: a "última volta" que muda a menos disto (m) da meta é já a da volta que está a acabar.
+const LAST_LAP_EARLY_M: f32 = 200.0;
+/// Pacotes das voltas sem amostra, no máximo, à espera de telemetria nova depois de um flashback.
+const TELEMETRY_WAIT_PACKETS: u8 = 3;
+/// Notas para os registos da app: guardadas à espera de serem lidas e mudanças de estado do
+/// piloto apontadas em cada volta.
+const MAX_NOTES: usize = 32;
+const MAX_STATUS_NOTES: u8 = 4;
+/// De onde veio o tempo oficial de uma volta (nas notas).
+const LAST_LAP: &str = "da última volta do jogo";
+const HISTORY: &str = "do histórico da sessão";
 
 /// O jogo voltou atrás (flashback). Tudo o que aconteceu depois deste ponto deixa de
 /// existir: as outras partes (rádio, transcrição, clips, ecrã ao vivo) devem apagá-lo, para
@@ -85,6 +103,13 @@ struct Pending {
     flashbacks: u16,
 }
 
+/// A última volta fechada, se fechou sem o tempo oficial: ainda pode chegar.
+#[derive(Debug, Clone, Copy)]
+struct Late {
+    number: u8,
+    stale_last_ms: u32,
+}
+
 #[derive(Debug, Default)]
 pub struct F1SessionTracker {
     session_uid: Option<u64>,
@@ -99,6 +124,9 @@ pub struct F1SessionTracker {
     samples: Vec<Sample>,
     pending: Option<Pending>,
     last_telemetry: Option<CarTelemetry>,
+    /// Houve um flashback e a última telemetria ainda é a de antes dele: pacotes das voltas que
+    /// ainda se podem deixar sem amostra à espera da nova.
+    telemetry_wait: u8,
     laps: SessionLaps,
     ignored: u64,
     /// Flashbacks na volta atual (só para regras de competição; nunca se mostra).
@@ -113,6 +141,18 @@ pub struct F1SessionTracker {
     formula: Option<u8>,
     /// Ver [`Self::set_prompt_lap_times`].
     prompt_lap_times: bool,
+    /// A sessão é uma corrida.
+    race: bool,
+    late: Option<Late>,
+    /// Volta que recebeu o tempo oficial depois de fechada, até alguém a ler.
+    completed: Option<u8>,
+    /// O que o último histórico disse da volta à espera do tempo: voltas que trazia e o tempo
+    /// dela (0 = sem tempo).
+    history: Option<(u8, u32)>,
+    /// Estado do piloto e das boxes no último pacote, e quantas mudanças já se apontaram.
+    status: Option<(u8, u8)>,
+    status_notes: u8,
+    notes: std::collections::VecDeque<String>,
 }
 
 impl F1SessionTracker {
@@ -123,9 +163,10 @@ impl F1SessionTracker {
         }
     }
 
-    /// O jogo manda o tempo oficial logo depois da meta (o F1 25). Se ao fim da espera o valor
-    /// ainda for o da volta anterior, e a estimativa o confirmar, a volta fez o mesmo tempo ao
-    /// milésimo. Nos outros jogos não se sabe quanto demora: podia ser só o tempo antigo.
+    /// O jogo manda o tempo oficial logo depois da meta e o histórico da sessão (o F1 25): o
+    /// tempo aceita-se com o relógio da última amostra uns ms à frente
+    /// ([`CLOCK_AHEAD_MAX_MS`]), espera-se mais por ele antes de o estimar, e completa-se a
+    /// última volta se ele chegar depois. Nos outros jogos nada disto se sabe.
     pub fn set_prompt_lap_times(&mut self, prompt: bool) {
         self.prompt_lap_times = prompt;
     }
@@ -167,6 +208,24 @@ impl F1SessionTracker {
         self.flashback.take()
     }
 
+    /// O número da última volta, se o tempo oficial dela chegou só agora, já depois de fechada
+    /// com uma estimativa (uma vez). A volta completa é a última de [`Self::laps`].
+    pub fn take_completed(&mut self) -> Option<u8> {
+        self.completed.take()
+    }
+
+    /// A próxima nota para os registos da app (F1 25): o que faltou para fechar uma volta com o
+    /// tempo oficial e as mudanças do estado do piloto. Só números da telemetria.
+    pub fn take_note(&mut self) -> Option<String> {
+        self.notes.pop_front()
+    }
+
+    fn note(&mut self, text: String) {
+        if self.prompt_lap_times && self.notes.len() < MAX_NOTES {
+            self.notes.push_back(text);
+        }
+    }
+
     /// Amostras da volta em curso (para o treinador ao vivo e o ecrã).
     pub fn current_samples(&self) -> &[Sample] {
         &self.samples
@@ -194,6 +253,9 @@ impl F1SessionTracker {
             Packet::Session(s) => {
                 self.check_session(s.header.session_uid);
                 self.check_formula(s.header.session_uid, s.formula);
+                if s.header.session_uid != 0 {
+                    self.race = SessionKind::from_f1(s.session_type) == SessionKind::Race;
+                }
                 if s.track_length_m > 0 {
                     self.track_length_m = Some(f32::from(s.track_length_m));
                 }
@@ -203,6 +265,7 @@ impl F1SessionTracker {
                 self.check_session(t.header.session_uid);
                 if let Some(i) = t.header.player_index() {
                     self.last_telemetry = Some(t.cars[i]);
+                    self.telemetry_wait = 0;
                 }
                 None
             }
@@ -218,6 +281,14 @@ impl F1SessionTracker {
                 let i = l.header.player_index()?;
                 let car = l.cars[i];
                 self.on_lap_data(&car)
+            }
+            Packet::SessionHistory(h) => {
+                self.check_session(h.header.session_uid);
+                let i = h.header.player_index()?;
+                if !self.prompt_lap_times || usize::from(h.car_idx) != i {
+                    return None;
+                }
+                self.on_history(h)
             }
             _ => None,
         }
@@ -255,6 +326,8 @@ impl F1SessionTracker {
         let ignored = self.ignored;
         let generation = self.generation.wrapping_add(1);
         let prompt_lap_times = self.prompt_lap_times;
+        let notes = std::mem::take(&mut self.notes);
+        let race = self.race;
         // Dois reinícios seguidos: ficam as da última sessão que teve voltas.
         let previous = if self.laps.laps().is_empty() {
             self.previous.take()
@@ -267,19 +340,36 @@ impl F1SessionTracker {
         self.ignored = ignored;
         self.generation = generation;
         self.prompt_lap_times = prompt_lap_times;
+        self.notes = notes;
+        // O mesmo tipo de sessão até o jogo dizer outro.
+        self.race = race;
     }
 
     fn on_lap_data(&mut self, car: &LapData) -> Option<&Lap> {
         let lap_num = car.current_lap_num;
+        // Voltas de entrada (2) e de saída (3): nos treinos e na qualificação não contam. Numa
+        // corrida são voltas normais, a não ser que passem mesmo pelo pit lane.
         let in_pit = car.pit_status != 0
             || car.pit_lane_timer_active
-            || matches!(car.driver_status, 0 | 2 | 3);
-        let mut closed = self.try_close_pending(car.last_lap_time_ms, false);
+            || car.driver_status == 0
+            || (!self.race && matches!(car.driver_status, 2 | 3));
+        let clock = car.current_lap_time_ms;
+        // Só na volta a seguir à que espera: noutra, a "última volta" já não é a dela.
+        let next = |n: u8| n.wrapping_add(1) == lap_num;
+        let mut closed = self.pending.as_ref().is_some_and(|p| next(p.number))
+            && self.try_close_pending(car.last_lap_time_ms, clock);
+        if !closed {
+            self.late_last_lap(car);
+        }
+        let new_number = self.current_lap != Some(lap_num);
 
         match self.current_lap {
             Some(cur) if lap_num == cur.wrapping_add(1) => {
                 // Se ainda havia uma volta à espera, fecha-a já com uma estimativa.
-                closed |= self.try_close_pending(car.last_lap_time_ms, true);
+                if self.pending.is_some() {
+                    closed |= self.close_estimated(car.last_lap_time_ms);
+                }
+                self.late = None;
                 self.pending = Some(Pending {
                     number: cur,
                     invalidation: std::mem::take(&mut self.invalidation),
@@ -290,7 +380,8 @@ impl F1SessionTracker {
                     flashbacks: self.current_flashbacks,
                 });
                 self.current_flashbacks = 0;
-                closed |= self.try_close_pending(car.last_lap_time_ms, false);
+                self.history = None;
+                closed |= self.try_close_pending(car.last_lap_time_ms, clock);
                 self.current_pit = false;
                 self.seen_m = None;
             }
@@ -302,8 +393,11 @@ impl F1SessionTracker {
                 // esta volta começar. Se já vier anulada, não se sabe onde foi.
                 self.invalidation = Invalidation::Unknown;
                 self.seen_m = None;
+                self.late = None;
+                self.completed = None;
                 if lap_num.wrapping_sub(cur) > 128 {
                     let to = car.lap_distance_m.max(0.0);
+                    self.wait_for_telemetry();
                     self.flashback = Some(Flashback {
                         lap: lap_num,
                         distance_m: to,
@@ -360,7 +454,12 @@ impl F1SessionTracker {
         }
         self.current_lap = Some(lap_num);
         self.current_pit |= in_pit;
-        self.stale_last_ms = car.last_lap_time_ms;
+        // Se a "última volta" muda mesmo antes da meta, já é a desta volta: o valor antigo fica,
+        // para a reconhecer quando o número da volta mudar.
+        if new_number || !self.near_the_line() {
+            self.stale_last_ms = car.last_lap_time_ms;
+        }
+        self.note_status(car, new_number);
         self.add_sample(car.lap_distance_m, car.current_lap_time_ms);
         self.track_invalidation(car.current_lap_invalid, car.lap_distance_m);
 
@@ -369,6 +468,108 @@ impl F1SessionTracker {
         } else {
             None
         }
+    }
+
+    /// F1 25: a volta em curso está mesmo a acabar.
+    fn near_the_line(&self) -> bool {
+        self.prompt_lap_times
+            && self
+                .samples
+                .last()
+                .zip(self.track_length_m)
+                .is_some_and(|(s, len)| s.distance_m > len - LAST_LAP_EARLY_M)
+    }
+
+    /// Aponta as mudanças do estado do piloto e das boxes: é o que decide se uma volta conta
+    /// como volta de boxes.
+    fn note_status(&mut self, car: &LapData, new_lap: bool) {
+        if new_lap {
+            self.status_notes = 0;
+        }
+        let now = (car.driver_status, car.pit_status);
+        let before = self.status.replace(now);
+        if let Some((d, p)) = before
+            && (d, p) != now
+            && self.status_notes < MAX_STATUS_NOTES
+        {
+            self.status_notes += 1;
+            self.note(format!(
+                "volta {} aos {:.0} m: estado do piloto {d} para {}, boxes {p} para {}",
+                car.current_lap_num, car.lap_distance_m, now.0, now.1
+            ));
+        }
+    }
+
+    /// O histórico da sessão do carro do piloto: o jogo diz lá o tempo de cada volta acabada.
+    /// Só se lê para a volta que está à espera do tempo, ou para a última se fechou sem ele.
+    fn on_history(&mut self, h: &PacketSessionHistory) -> Option<&Lap> {
+        let number = match (&self.pending, self.late) {
+            (Some(p), _) => p.number,
+            (None, Some(l)) => l.number,
+            _ => return None,
+        };
+        let Some(ms) = h.finished_lap(number).map(|l| l.time_ms) else {
+            self.history = Some((h.num_laps, 0));
+            return None;
+        };
+        // Sem uma volta a seguir no histórico, o tempo tem de vir igual duas vezes: assim nunca
+        // é o de uma volta ainda a contar.
+        let before = self.history.replace((h.num_laps, ms));
+        if number == h.num_laps && before != self.history {
+            return None;
+        }
+        if self.pending.is_none() {
+            self.complete_late(ms, HISTORY);
+            return None;
+        }
+        if self.close_official(ms, HISTORY) {
+            self.laps.laps().last()
+        } else {
+            None
+        }
+    }
+
+    /// A "última volta" do jogo mudou já depois de a volta fechar com uma estimativa. Só na
+    /// primeira metade da volta seguinte: mais tarde já pode ser o tempo dessa.
+    fn late_last_lap(&mut self, car: &LapData) {
+        let Some(l) = self.late else { return };
+        let early = self
+            .track_length_m
+            .is_some_and(|len| car.lap_distance_m < len / 2.0);
+        if early
+            && car.current_lap_num == l.number.wrapping_add(1)
+            && car.last_lap_time_ms != l.stale_last_ms
+        {
+            self.complete_late(car.last_lap_time_ms, LAST_LAP);
+        }
+    }
+
+    /// Completa a última volta, que fechou com uma estimativa, com o tempo oficial.
+    fn complete_late(&mut self, ms: u32, origin: &str) {
+        let Some(l) = self.late else { return };
+        let fits = self
+            .laps
+            .laps()
+            .last()
+            .is_some_and(|x| self.is_possible(x.samples(), ms));
+        if fits && self.laps.complete_last(l.number, ms).is_some() {
+            self.late = None;
+            self.completed = Some(l.number);
+            self.note(format!(
+                "volta {}: tempo oficial {ms} ms {origin}, já depois de fechada",
+                l.number
+            ));
+        }
+    }
+
+    /// `ms` pode ser o tempo oficial de uma volta com estas amostras?
+    fn is_possible(&self, samples: &[Sample], ms: u32) -> bool {
+        let ahead = if self.prompt_lap_times {
+            CLOCK_AHEAD_MAX_MS
+        } else {
+            0
+        };
+        ms.saturating_add(ahead) >= samples.last().map_or(0, |s| s.time_ms)
     }
 
     /// Guarda onde a volta passou de válida a anulada. O jogo mantém-na anulada até ao fim;
@@ -394,6 +595,17 @@ impl F1SessionTracker {
         self.seen_m = Some(d);
     }
 
+    /// Flashback: a última telemetria já não é deste sítio. O jogo manda a nova no mesmo quadro,
+    /// a seguir ao pacote das voltas; se se perder, não se espera mais do que
+    /// [`TELEMETRY_WAIT_PACKETS`].
+    fn wait_for_telemetry(&mut self) {
+        self.telemetry_wait = if self.last_telemetry.is_some() {
+            TELEMETRY_WAIT_PACKETS
+        } else {
+            0
+        };
+    }
+
     fn add_sample(&mut self, distance: f32, lap_time_ms: u32) {
         if !distance.is_finite() || distance < 0.0 {
             return;
@@ -408,6 +620,7 @@ impl F1SessionTracker {
                     self.samples.truncate(keep);
                     self.invalidation = self.invalidation.rewound_to(distance);
                     self.seen_m = None;
+                    self.wait_for_telemetry();
                     self.current_flashbacks = self.current_flashbacks.saturating_add(1);
                     self.flashback = Some(Flashback {
                         lap: self.current_lap.unwrap_or(0),
@@ -422,6 +635,11 @@ impl F1SessionTracker {
             }
         }
         if self.samples.len() >= MAX_SAMPLES_PER_LAP {
+            return;
+        }
+        // Logo a seguir a um flashback, a velocidade e os pedais ainda são os de antes dele.
+        if self.telemetry_wait > 0 {
+            self.telemetry_wait -= 1;
             return;
         }
         let t = self.last_telemetry.unwrap_or_default();
@@ -440,47 +658,102 @@ impl F1SessionTracker {
         });
     }
 
-    /// Fecha a volta pendente quando o jogo já mandou o tempo oficial dela. Com `force`, ou
-    /// depois de esperar demasiado, usa uma estimativa a partir das amostras (ou o tempo da volta
-    /// anterior, se foi o mesmo: ver [`Self::set_prompt_lap_times`]).
-    fn try_close_pending(&mut self, last_lap_ms: u32, force: bool) -> bool {
-        let Some(p) = self.pending.as_mut() else {
+    /// Fecha a volta pendente quando o jogo já mandou o tempo oficial dela. Depois de esperar
+    /// demasiado (`clock_ms`: o relógio da volta nova), fecha-a com uma estimativa.
+    fn try_close_pending(&mut self, last_lap_ms: u32, clock_ms: u32) -> bool {
+        let Some(p) = &self.pending else {
             return false;
         };
-        let Some(len) = self.track_length_m else {
+        if last_lap_ms != p.stale_last_ms && self.close_official(last_lap_ms, LAST_LAP) {
+            return true;
+        }
+        let prompt = self.prompt_lap_times;
+        let Some(p) = &mut self.pending else {
+            return false;
+        };
+        p.waited += 1;
+        let waited_enough = p.waited >= LAP_TIME_WAIT_PACKETS
+            && (!prompt || clock_ms >= LAP_TIME_WAIT_MS || p.waited >= LAP_TIME_MAX_WAIT_PACKETS);
+        waited_enough && self.close_estimated(last_lap_ms)
+    }
+
+    /// Fecha a volta pendente com o tempo que o jogo disse, se pode ser o dela.
+    fn close_official(&mut self, ms: u32, origin: &str) -> bool {
+        let Some(p) = self
+            .pending
+            .as_ref()
+            .filter(|p| self.is_possible(&p.samples, ms))
+        else {
+            return false;
+        };
+        let last = p.samples.last().copied().unwrap_or_default();
+        if last.time_ms > ms || origin == HISTORY {
+            let note = format!(
+                "volta {}: tempo oficial {ms} ms {origin} (última amostra aos {} ms e {:.1} m, {} \
+                 pacotes à espera)",
+                p.number, last.time_ms, last.distance_m, p.waited
+            );
+            self.note(note);
+        }
+        self.close(ms, true)
+    }
+
+    /// Fecha a volta pendente sem o tempo oficial, com uma estimativa a partir das amostras,
+    /// marcada como tal. Aponta o que faltou.
+    fn close_estimated(&mut self, last_lap_ms: u32) -> bool {
+        let (Some(p), Some(len)) = (&self.pending, self.track_length_m) else {
             self.pending = None;
             return false;
         };
-        let last_sample_ms = p.samples.last().map_or(0, |s| s.time_ms);
-        let possible = last_lap_ms >= last_sample_ms;
-        let (time_ms, official) = if possible && last_lap_ms != p.stale_last_ms {
-            (last_lap_ms, true)
-        } else {
-            p.waited += 1;
-            let waited_enough = p.waited >= LAP_TIME_WAIT_PACKETS;
-            if !force && !waited_enough {
-                return false;
-            }
-            let estimate = estimate_lap_ms(&p.samples, len);
-            if self.prompt_lap_times
-                && waited_enough
-                && possible
-                && last_lap_ms.abs_diff(estimate) <= SAME_TIME_MAX_DIFF_MS
-            {
-                (last_lap_ms, true)
-            } else {
-                (estimate, false)
-            }
+        let estimate = estimate_lap_ms(&p.samples, len);
+        let last = p.samples.last().copied().unwrap_or_default();
+        let history = match self.history {
+            None => "não chegou".to_string(),
+            Some((n, 0)) => format!("{n} voltas, sem o tempo desta"),
+            Some((n, ms)) => format!("{n} voltas, esta com {ms} ms"),
         };
-        let p = self.pending.take().expect("pendente existe");
+        let note = format!(
+            "volta {} sem tempo oficial: a última volta do jogo era {} ms e ficou {last_lap_ms} \
+             ms; última amostra aos {} ms e {:.1} m de {len:.0}; estimativa {estimate} ms; {} \
+             pacotes à espera; histórico: {history}",
+            p.number, p.stale_last_ms, last.time_ms, last.distance_m, p.waited
+        );
+        self.note(note);
+        self.close(estimate, false)
+    }
+
+    fn close(&mut self, time_ms: u32, official: bool) -> bool {
+        let (Some(p), Some(len)) = (self.pending.take(), self.track_length_m) else {
+            return false;
+        };
         let valid = p.invalidation == Invalidation::No;
         let mut lap = Lap::new(p.number, time_ms, valid, len, p.samples);
         lap.invalidated_m = p.invalidation.place(p.pit);
         lap.pit = p.pit;
         lap.flashbacks = p.flashbacks;
-        lap.time_estimated = !official;
+        if official {
+            lap.set_official_time(time_ms);
+        } else {
+            lap.time_estimated = true;
+        }
+        self.late = (!official && self.prompt_lap_times).then_some(Late {
+            number: p.number,
+            stale_last_ms: p.stale_last_ms,
+        });
         self.laps.push(lap);
         true
+    }
+
+    /// Fecha já, com uma estimativa, a volta que ainda esperava pelo tempo oficial: a sessão
+    /// acabou (`ended`) ou o jogo calou-se. No F1 25 o tempo ainda a pode completar depois; nos
+    /// outros jogos, numa pausa, continua à espera dele.
+    pub fn close_pending(&mut self, ended: bool) -> Option<&Lap> {
+        let now = ended || self.prompt_lap_times;
+        if now && self.close_estimated(self.stale_last_ms) {
+            self.laps.laps().last()
+        } else {
+            None
+        }
     }
 }
 

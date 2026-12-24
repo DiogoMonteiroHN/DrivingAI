@@ -58,6 +58,13 @@ impl<'a> Reader<'a> {
     pub(crate) fn f32(&mut self) -> Result<f32, ParseError> {
         Ok(f32::from_le_bytes(self.take::<4>()?))
     }
+    /// Um tempo em ms partido como o jogo o manda: `u16` com os ms e `u8` com os minutos.
+    pub(crate) fn min_ms(&mut self) -> Result<u32, ParseError> {
+        let ms = u32::from(self.u16()?);
+        let min = u32::from(self.u8()?);
+        Ok(min * 60_000 + ms)
+    }
+
     pub(crate) fn bytes4(&mut self) -> Result<[u8; 4], ParseError> {
         self.take::<4>()
     }

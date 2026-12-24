@@ -12,6 +12,11 @@ const MIN_DROP_KMH: f32 = 20.0;
 const BRAKE_ON: f32 = 0.10;
 /// Acelerador a partir do qual se considera aceleração total (0–1).
 const THROTTLE_FULL: f32 = 0.90;
+/// Dois toques no travão até esta distância (m) um do outro, sem o carro ganhar velocidade
+/// entre eles, são a mesma travagem.
+const SAME_BRAKING_GAP_M: f32 = 60.0;
+/// Quanto a velocidade (km/h) pode oscilar entre os dois toques (o jogo dá-a em inteiros).
+const SAME_BRAKING_KMH: f32 = 1.0;
 /// Volante a partir do qual o carro já está a virar (−1–1).
 const STEER_ON: f32 = 0.10;
 /// Placas de travagem habituais (m antes da curva).
@@ -141,17 +146,25 @@ fn measure(seg: &[Sample], apex: usize) -> Corner {
     // o acelerador.
     let mut brake = apex;
     let braking = seg[..=apex].iter().any(|x| x.brake >= BRAKE_ON);
-    while brake > 0 {
-        let p = seg[brake - 1];
-        let still = if braking {
-            p.brake >= BRAKE_ON || seg[brake].brake < BRAKE_ON
-        } else {
-            p.throttle < THROTTLE_FULL
-        };
-        if !still {
-            break;
+    loop {
+        while brake > 0 {
+            let p = seg[brake - 1];
+            let still = if braking {
+                p.brake >= BRAKE_ON || seg[brake].brake < BRAKE_ON
+            } else {
+                p.throttle < THROTTLE_FULL
+            };
+            if !still {
+                break;
+            }
+            brake -= 1;
         }
-        brake -= 1;
+        // O piloto pode largar o travão a meio e voltar a travar: a travagem começa no
+        // primeiro toque.
+        match braking.then(|| earlier_tap(&seg[..=brake])).flatten() {
+            Some(i) => brake = i,
+            None => break,
+        }
     }
     let mut turn = apex;
     while turn > brake && seg[turn - 1].steer.abs() >= STEER_ON {
@@ -171,6 +184,22 @@ fn measure(seg: &[Sample], apex: usize) -> Corner {
         throttle_m: throttle.distance_m,
         window_m: (0.0, 0.0),
     }
+}
+
+/// O fim do toque no travão antes do que começa na última amostra, se for a mesma travagem (ver
+/// [`SAME_BRAKING_GAP_M`]).
+fn earlier_tap(seg: &[Sample]) -> Option<usize> {
+    let (now, before) = seg.split_last()?;
+    before
+        .iter()
+        .enumerate()
+        .rev()
+        .take_while(|(_, x)| {
+            now.distance_m - x.distance_m <= SAME_BRAKING_GAP_M
+                && x.speed_kmh >= now.speed_kmh - SAME_BRAKING_KMH
+        })
+        .find(|(_, x)| x.brake >= BRAKE_ON)
+        .map(|(i, _)| i)
 }
 
 /// Mede, noutra volta, a mesma curva da referência (procura perto do ápice de referência).

@@ -251,6 +251,7 @@ impl Agent {
     pub fn flush_laps(&self, fim: bool) {
         let mut s = self.lock();
         s.pipe.flush_closed_laps();
+        self.registar_tempos(&mut s);
         if fim {
             s.pipe.finish_corner_metrics();
         }
@@ -266,12 +267,21 @@ impl Agent {
     fn close_session(&self) {
         let mut s = self.lock();
         s.pipe.flush_closed_laps();
+        self.registar_tempos(&mut s);
         s.pipe.finish_corner_metrics();
         self.entregar_voltas(&mut s, true);
         self.log.info(
             "voltas",
             "jogo parado há muito: a sessão conta como acabada",
         );
+    }
+
+    /// O que faltou para fechar cada volta sem o tempo oficial, nos registos (poucas linhas por
+    /// volta e só com números da telemetria).
+    fn registar_tempos(&self, s: &mut Inner) {
+        while let Some(nota) = s.pipe.take_lap_note() {
+            self.log.info("voltas", nota);
+        }
     }
 
     /// Passa à fila das voltas (outra thread: comprimir, guardar e enviar nunca atrasam a
@@ -761,6 +771,7 @@ impl Agent {
         if let Some((f, pista)) = s.pipe.take_category() {
             self.log.info("telemetria", nota_categoria(f, pista));
         }
+        self.registar_tempos(s);
         // A partida começou com o plano de corrida ainda a falar: cala-o antes
         // de dizer o que vem a seguir (um aviso da partida não se corta).
         if s.pipe.take_cut_conversation() {
