@@ -9,6 +9,7 @@ import { createRequire } from "node:module";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createHmac } from "node:crypto";
 import path from "node:path";
+import { ficheiro, mapa, simular } from "./volta-sintetica.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -458,6 +459,103 @@ await passo("exportar", "Exportar os meus dados (JSON e CSV)", async () => {
   verifica(!linhas.some((l) => l.includes("83100") || l.includes("1:23,100")), "o CSV tem voltas do piloto B");
   nota(`descarregado: ${d2.suggestedFilename()} (${linhas.length} linhas)`);
 }, { depende: ["registo"] });
+
+/** Uma sessão de Sakhir com a telemetria das voltas no Storage, como a app a envia (SINTÉTICA). */
+async function sessaoComTelemetria(ctx, simulacoes) {
+  const { token, user } = await tokenDaSessao(ctx);
+  const [s] = await rest(token, "POST", "sessions", {
+    jogo: "f1-25", ano_regras: 2025, pista: "pista:3", carro: "E2E sintético", tipo_sessao: "corrida", condicoes: { inicio: "seco", sintetico: true },
+  });
+  const linhas = [];
+  for (const [i, opcoes] of simulacoes.entries()) {
+    const volta = simular(opcoes);
+    const caminho = `laps/${user.id}/${s.id}/${i + 1}.zst`;
+    const r = await fetch(`${SB}/storage/v1/object/${caminho}`, {
+      method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${token}`, "Content-Type": "application/octet-stream" }, body: ficheiro(volta, { numero: i + 1 }),
+    });
+    if (!r.ok) throw new Error(`Storage: ${r.status} ${await r.text()}`);
+    linhas.push({ session_id: s.id, numero: i + 1, tempo_ms: volta.tempoMs, valida: true, ficheiro_storage: caminho, mapa: i === 0 ? mapa() : null });
+  }
+  const voltas = await rest(token, "POST", "laps", linhas);
+  return { id: s.id, token, voltas };
+}
+
+await passo("avancado", "Modo avançado da sessão: gráficos, engenheiro, comparar com uma volta aberta", async () => {
+  // Volta 1: a melhor. Volta 2: trava 14 m mais cedo na curva 8 e sai mais devagar.
+  const minha = await sessaoComTelemetria(ctxA, [{}, { mexer: { 8: { antes: 14, kmh: -4, tarde: 16 } } }]);
+  const outra = await sessaoComTelemetria(ctxB, [{ motor: 1.02 }]);
+  await rest(outra.token, "PATCH", `laps?id=eq.${outra.voltas[0].id}`, { partilhada: true });
+  const url = `/pt/conta/sessoes/${minha.id}`;
+  const dados = `${SITE}${url}/avancado`;
+  const engenheiro = pa.locator("section[aria-labelledby=avancado-engenheiro]");
+
+  await abrir(pa, url);
+  verifica(await engenheiro.count() === 0, "o modo simples já traz o avançado");
+  // O ficheiro do modo avançado não chega (rede, ou versão nova do site): a sessão continua à
+  // vista, com o mapa da pista, e tentar outra vez abre-o. A página já tem os outros todos.
+  const ficheiros = "**/_next/static/chunks/**";
+  await pa.route(ficheiros, (r) => r.abort());
+  await pa.getByRole("button", { name: "Avançado", exact: true }).click();
+  const outraVez = pa.getByRole("button", { name: "Tentar outra vez" });
+  await outraVez.waitFor({ timeout: 10_000 });
+  verifica(await pa.getByRole("heading", { name: "Mapa da pista", exact: true }).isVisible(), "sem o modo avançado perdeu-se a página simples");
+  await captura(pa, "sessao-avancado-falhou");
+  await pa.unroute(ficheiros);
+  await outraVez.click();
+  await engenheiro.getByText(/^Curva 8: travas 1\d\sm mais cedo/).waitFor({ timeout: 20_000 });
+  await captura(pa, "sessao-avancado");
+  await engenheiro.getByRole("button", { name: /Curva 8/ }).click();
+  verifica(await pa.getByRole("button", { name: "Volta toda" }).count() === 2, "a frase não amplia a curva nos gráficos");
+  await pa.keyboard.press("Escape");
+  await pa.getByRole("button", { name: "Ampliar aqui" }).waitFor({ timeout: 5_000 });
+
+  const com = pa.locator("section[aria-labelledby=avancado-comparar] select").nth(1);
+  await com.selectOption(`o:${outra.voltas[0].id}`);
+  await engenheiro.getByText(PILOTO_B.nome_publico).first().waitFor({ timeout: 20_000 });
+  await captura(pa, "sessao-avancado-volta-aberta");
+
+  // Pedidos a mais: os gráficos ficam, com o aviso, e a comparação abre sozinha.
+  let pedidos = 0;
+  await pa.route("**/avancado?a=*", (r) => (pedidos++ ? r.continue() : r.fulfill({ status: 429, headers: { "Retry-After": "1" }, json: { erro: "limite" } })));
+  await com.selectOption("");
+  await pa.getByText("Demasiados pedidos seguidos").waitFor({ timeout: 5_000 });
+  verifica(await pa.locator("#avancado-graficos").isVisible(), "com pedidos a mais desapareceram os gráficos");
+  await engenheiro.getByText("Escolhe com quem comparar").waitFor({ timeout: 10_000 });
+  verifica(pedidos === 2, `pedidos: ${pedidos} (esperados 2)`);
+  await pa.unroute("**/avancado?a=*");
+
+  // A leitura em cima dos gráficos tem sempre a mesma altura: ao andar com o cursor nada salta.
+  await pa.setViewportSize({ width: 1024, height: 900 });
+  await com.selectOption(`s:${minha.voltas[0].id}`);
+  await engenheiro.getByText(/^Curva 8/).waitFor({ timeout: 10_000 });
+  await pa.getByRole("slider").focus();
+  const sitios = new Set();
+  for (let i = 0; i < 60; i++) {
+    await pa.keyboard.press("Shift+ArrowRight");
+    await pa.waitForTimeout(20);
+    sitios.add(await pa.getByRole("slider").evaluate((e) => Math.round(e.getBoundingClientRect().top + scrollY)));
+  }
+  verifica(sitios.size === 1, `os gráficos saltam ao andar com o cursor: ${[...sitios]}`);
+
+  await pa.setViewportSize({ width: 390, height: 844 });
+  await pa.reload({ waitUntil: "networkidle" });
+  verifica(await engenheiro.isVisible(), "ao recarregar perdeu-se o modo avançado");
+  const [conteudo, ecra] = await pa.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+  verifica(conteudo <= ecra, `a página anda para o lado a 390 px (${conteudo} > ${ecra})`);
+  await captura(pa, "sessao-avancado-390");
+  await pa.setViewportSize({ width: 1280, height: 900 });
+  await pa.getByRole("button", { name: "Simples", exact: true }).click();
+
+  // Só o dono, com sessão iniciada e com ids a sério.
+  const estado = async (ctx, u) => (await ctx.request.get(u)).status();
+  verifica(await estado(ctxA, dados) === 200, "o dono não lê os dados");
+  verifica(await estado(ctxB, dados) === 404, "outro piloto não devia ler esta sessão");
+  verifica(await estado(ctxA, `${dados}?a=${minha.voltas[0].id}&b=m:${outra.voltas[0].id}`) === 404, "a volta de outro piloto passou por minha");
+  verifica(await estado(ctxA, `${dados}?a=x`) === 400, "id inventado aceite");
+  const anonimo = await browser.newContext({ ignoreHTTPSErrors: true });
+  verifica(await estado(anonimo, dados) === 401, "sem sessão não devia haver dados");
+  await anonimo.close();
+}, { depende: ["registo", "registo-b"] });
 
 await passo("legais", "Páginas públicas e legais nas 4 línguas", async () => {
   const ctx = await novoContexto();

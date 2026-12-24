@@ -1145,7 +1145,7 @@
       "partilhaTitulo": "What you share",
       "partilhaSim": "You're sharing your laps in this team's duel.",
       "partilhaNao": "You're not sharing your laps in this team's duel. To see your teammates' laps, share yours too.",
-      "partilhaExplica": "Teammates who also share see your best lap here on each track, car and conditions: the time, speed, braking and throttle in each corner. Only laps driven since you've both been on the team. Never the radio. You can stop sharing at any time; if you leave the team and come back, sharing is switched off. This applies to the duel: under the team rule (see the Privacy Policy), teammates can already see the sessions and laps driven as a team.",
+      "partilhaExplica": "Teammates who also share see your best lap here on each track, car and conditions: the time, speed, braking and throttle in each corner. The same lap also opens in the advanced mode of their sessions, with speed, pedals, steering and gears along the track. Only laps driven since you've both been on the team. Never the radio. You can stop sharing at any time; if you leave the team and come back, sharing is switched off. This applies to the duel: under the team rule (see the Privacy Policy), teammates can already see the sessions and laps driven as a team.",
       "ligar": "Share my laps",
       "desligar": "Stop sharing",
       "guardado": "Saved.",
@@ -1571,6 +1571,229 @@
       "regionalAviso": "You're in the regional championship “{campeonato}” ({regiao}). If you change the region in your address, you stop scoring in open rounds and can't rejoin with another region.",
       "regiaoLimite": "To keep regional championships fair, the region can only be changed once every 30 days, and anyone who changes it after a regional championship has started can't join that championship. Only changing how it's written (for example, “Distrito de Braga”) doesn't count.",
       "regiaoProxima": "You changed your region recently: you can only change it again from {data}."
+    },
+    "avancado": {
+      "modo": {
+        "rotulo": "Page mode",
+        "simples": "Simple",
+        "avancado": "Advanced",
+        "aCarregar": "Loading the telemetry…",
+        "falhou": "The advanced mode could not be loaded.",
+        "limite": "Too many requests in a row. Wait a minute and try again.",
+        "sessao": "You have been signed out. Refresh the page to sign in again.",
+        "tentar": "Try again",
+        "painel": "Advanced mode"
+      },
+      "comparar": {
+        "titulo": "Comparison",
+        "volta": "Lap",
+        "com": "Compare with",
+        "grupos": {
+          "s": "In this session",
+          "m": "Your other sessions",
+          "e": "Teammates",
+          "o": "Laps open to study"
+        },
+        "opcaoVolta": "Lap {n}: {tempo}",
+        "opcao": "{nome}: {tempo}",
+        "melhor": "best",
+        "minhaMelhor": "your best",
+        "anulada": "deleted",
+        "semTempo": "no official time",
+        "semTelemetria": "no telemetry",
+        "ninguem": "No comparison",
+        "iguais": "Same track, same car and same conditions at the start of the session ({c}).",
+        "semCondicao": "The app did not record the conditions of this session, so you can only compare laps from this session.",
+        "semNinguem": "You have no other valid lap with telemetry on this track with this car in these conditions yet. Do more laps and compare them here.",
+        "semOutros": "No other drivers have laps on this track with this car in these conditions yet. Share laps with {equipa} or look for {abertas}.",
+        "equipa": "your team",
+        "abertas": "laps open to study",
+        "falhaOutros": "Other drivers' laps could not be loaded. All of yours are here.",
+        "semVoltas": "No lap in this session has saved telemetry. Without it there are no charts.",
+        "semFicheiro": "The telemetry of one of the laps could not be read. Pick another lap or try later.",
+        "outraPista": "The two laps are from different versions of this track. They cannot be compared metre by metre.",
+        "naoEncontrada": "That lap is no longer available. Pick another one.",
+        "iguaisSemEquipa": "Outside this session: same track and same conditions at the start of the session ({c}). In F1 25 the app does not record the team: the car may be a different one.",
+        "falhaMinhas": "Your other sessions could not be loaded. Refresh the page to try again.",
+        "semOutrosCortada": "None of the 100 fastest open laps on this track is with this car in these conditions. There may be others: look for {abertas} or share laps with {equipa}.",
+        "espera": "Too many requests in a row: this comparison opens by itself in {s} s. Until then you see the previous one."
+      },
+      "nomes": {
+        "s": "Lap {n}",
+        "m": "You, {data}",
+        "naFrase": {
+          "s": "lap {n}",
+          "m": "your lap from {data}",
+          "outro": "{nome}'s lap"
+        }
+      },
+      "avisos": {
+        "anulada": "The game deleted {v}: the time does not count.",
+        "boxes": "{v} went through the pits.",
+        "incompleta": "{v}: telemetry is missing for {m} m of track. The charts are blank there.",
+        "oficial": "The telemetry and the official times of these laps do not match. The engineer draws no conclusions.",
+        "pneus": "Different tyres: {a} on {ca}, {b} on {cb}.",
+        "longe": "The two laps are {n} laps apart: fuel and tyres may not have been the same.",
+        "semCurvas": "No corners could be found in this lap.",
+        "equipa": "In F1 25 the app does not record the team: the two laps may be from different cars."
+      },
+      "engenheiro": {
+        "titulo": "What the engineer sees",
+        "ver": "See it on the charts",
+        "nota": "Fixed rules on what was measured in the two laps, no AI.",
+        "sozinha": "With another lap next to it, the engineer tells you where you lose time and how much.",
+        "escolhe": "Pick who to compare with and the engineer tells you where you lose time and how much.",
+        "semConclusao": "Telemetry is missing in one of the laps. The engineer draws no conclusions."
+      },
+      "resumo": {
+        "mais": "{a} was {s} s slower than {b}.",
+        "menos": "{a} was {s} s faster than {b}.",
+        "igual": "{a} had the same time as {b}.",
+        "semPerda": "There is no clear loss in any corner or straight.",
+        "ganho": "Your biggest gain: turn {n}, {s} s.",
+        "semProva": "Your biggest loss: {lugar}, {s} s. No measurement shows a clear difference there.",
+        "semCurvas": "Your biggest loss: {lugar}, {s} s. There are no measured corners there.",
+        "semMedida": "Telemetry is missing for part of the lap ({lugares}): there is no way to know what you lose or gain there.",
+        "resto": "There is no clear loss in the rest of the lap.",
+        "lugares": {
+          "curva": "turn {n}",
+          "reta": "straight after turn {n}",
+          "retaMeta": "start straight",
+          "entre": "between turn {n} and turn {m}",
+          "daMeta": "from the finish line to turn {m}",
+          "ateMeta": "from turn {n} to the finish line"
+        }
+      },
+      "frases": {
+        "curva": "Turn {n}: you {provas}. Costs {s} s.",
+        "reta": "Straight after turn {n}: you {provas}. Costs {s} s.",
+        "retaMeta": "Start straight: you {provas}. Costs {s} s.",
+        "e": " and ",
+        "travagem": {
+          "menos": "brake {x} m earlier",
+          "mais": "brake {x} m later"
+        },
+        "vmin": {
+          "menos": "carry {x} km/h less mid-corner",
+          "mais": "carry {x} km/h more mid-corner"
+        },
+        "saida": {
+          "menos": "exit {x} km/h slower",
+          "mais": "exit {x} km/h faster"
+        },
+        "aceleracao": {
+          "menos": "reach full throttle {x} m earlier",
+          "mais": "reach full throttle {x} m later"
+        },
+        "entradaReta": {
+          "menos": "start it {x} km/h slower",
+          "mais": "start it {x} km/h faster"
+        },
+        "vmax": {
+          "menos": "reach a top speed {x} km/h lower",
+          "mais": "reach a top speed {x} km/h higher"
+        },
+        "levanta": {
+          "menos": "lift {x} m earlier",
+          "mais": "lift {x} m later"
+        },
+        "pedal": {
+          "tu": {
+            "trava": "brake",
+            "levanta": "lift",
+            "fundo": "stay flat out"
+          },
+          "outra": {
+            "trava": "where the other lap brakes",
+            "levanta": "where the other lap only lifts",
+            "fundo": "where the other lap stays flat out"
+          }
+        }
+      },
+      "graficos": {
+        "titulo": "Telemetry along the lap",
+        "texto": "Move your finger or mouse over the charts to read the values. Pick a corner below to zoom in.",
+        "dif": "Time difference",
+        "v": "Speed",
+        "ac": "Throttle",
+        "tr": "Brake",
+        "mu": "Gear",
+        "vo": "Steering",
+        "atras": "behind",
+        "frente": "ahead",
+        "igual": "level",
+        "desdeAqui": "in this section",
+        "voltaToda": "Whole lap",
+        "curva": "Turn {n}",
+        "reta": "Straight",
+        "anterior": "Previous corner",
+        "seguinte": "Next corner",
+        "ampliar": "Zoom in here",
+        "posicao": "Position on track",
+        "metros": "{m} m",
+        "meta": "metres from the finish line",
+        "curvas": "Pick a corner",
+        "neutro": "N",
+        "marchaAtras": "R",
+        "semVolante": "The game did not send the steering.",
+        "teclado": "On the keyboard: arrows to move, Page Up and Page Down to change corner, Enter to zoom in, Esc for the whole lap.",
+        "mapa": "Track map with your current position"
+      },
+      "curvas": {
+        "titulo": "Corner by corner in detail",
+        "ordem": "Sort by",
+        "perda": "Biggest loss",
+        "pista": "Track order",
+        "curva": "Turn",
+        "travagem": "Braking",
+        "entrada": "Entry",
+        "vmin": "Minimum",
+        "saida": "Exit",
+        "aceleracao": "Full throttle",
+        "mudanca": "Gear",
+        "tempo": "Time",
+        "diferenca": "Difference",
+        "entre": "Between corners",
+        "total": "Whole lap",
+        "ver": "See turn {n} on the charts",
+        "detalhe": "Measurements for turn {n}",
+        "perdes": "you lose time",
+        "ganhas": "you gain time",
+        "igual": "level",
+        "nota": "Braking and full throttle: metres from the finish line. Lifts: came off the throttle without braking. Entry and exit: km/h at the first and last metre of the section, the same for both laps. Gear: the lowest. A dash means no clear measurement.",
+        "numeracao": "This session has no corner measurements: corners are counted 1, 2, 3… and may not match the map.",
+        "nenhuma": "No corners to show in this lap.",
+        "levanta": "lifts {m}",
+        "sempre": "always"
+      },
+      "numeros": {
+        "titulo": "Lap numbers",
+        "medida": "Measure",
+        "tempo": "Time",
+        "setor": "Sector {n}",
+        "vmax": "Top speed",
+        "aFundo": "Full throttle",
+        "aTravar": "Braking",
+        "semPedais": "No pedals",
+        "passagens": "Gear changes",
+        "pct": "{x}%",
+        "nota": "As a percentage of the lap time. Full throttle: 90% or more. Braking: brake at 10% or more. No pedals: both under 10%.",
+        "incompleta": "No totals for a lap with gaps in the telemetry."
+      },
+      "consumo": {
+        "titulo": "Tyres and fuel",
+        "volta": "Lap",
+        "pneu": "Tyre",
+        "combustivel": "Fuel",
+        "desgaste": "Wear",
+        "kg": "{x} kg",
+        "pontos": "+{x}%",
+        "media": "Average",
+        "nota": "What each lap used. Wear: how much it went up during the lap, on the most worn tyre. Only laps driven entirely on track.",
+        "sem": "This session has no fuel use or tyre wear per lap.",
+        "falhou": "The fuel use and tyre wear of this session could not be read. Try again later."
+      },
+      "falta": "This session does not have, per lap: tyre temperatures and pressures, engine and gearbox wear."
     }
   },
   "painel": {

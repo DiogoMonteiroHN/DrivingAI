@@ -31,7 +31,7 @@ const PRAZO_MS = 10_000;
 /** A telemetria de uma volta aberta, pela função `volta-aberta` do Supabase (o caminho do
  *  ficheiro nunca sai do servidor; vem descomprimida e sem o número de flashbacks). null se
  *  falhar ou a volta estiver fechada. */
-async function ficheiroDaVoltaAberta(supabase: SupabaseClient, volta: string) {
+export async function ficheiroDaVoltaAberta(supabase: SupabaseClient, volta: string) {
   const cfg = supabaseConfigurado();
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
