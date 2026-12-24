@@ -111,7 +111,6 @@ create table public.debrief_chamadas (
   custo_eur numeric(10, 4) check (custo_eur >= 0),
   estimado boolean not null default false,
   respostas int not null default 0 check (respostas >= 0),
-  fim_avisado boolean not null default false,
   motivo_fim text check (motivo_fim in ('despedida', 'prazo', 'respostas', 'interruptor', 'falhas', 'silencio',
     'piloto', 'caiu', 'sem_resposta', 'sem_creditos', 'falhou')),
   participantes jsonb not null default '[]',
@@ -699,10 +698,15 @@ begin
     when v_na_conversa = 0 then 'retomar'
     when p_piloto is null then 'silencio'
     else 'responder' end;
-  v_avisar := v_acao in ('responder', 'silencio') and v_resta <= 60 and not c.fim_avisado;
+  -- O aviso do último minuto: uma vez, contando só as respostas que valeram. Se a que o levava foi
+  -- substituída (o piloto continuou a falar), vai na seguinte.
+  v_avisar := v_acao in ('responder', 'silencio') and v_resta <= 60 and not exists (
+    select 1 from public.chamada_turnos x
+    where x.chamada_id = c.id and x.estado = 'feito' and x.tipo in ('resposta', 'silencio', 'falha')
+      and x.pedido_em > c.prazo - interval '61 seconds');
   update public.debrief_chamadas x
      set estado = c.estado, aberta_em = c.aberta_em, prazo = c.prazo,
-         respostas = x.respostas + (v_acao = 'responder')::int, fim_avisado = x.fim_avisado or v_avisar
+         respostas = x.respostas + (v_acao = 'responder')::int
    where x.id = c.id;
 
   select coalesce(jsonb_agg(jsonb_build_object('tipo', h.tipo, 'piloto', h.piloto, 'decisoes', h.decisoes,
@@ -1067,7 +1071,10 @@ begin
   end if;
   perform public.guardar_segredo_debrief('chamada_' || p_nome, p_valor, 'Conversa por voz no debrief: ' || p_nome);
   update public.chamada_config
-     set segredos_em = segredos_em || jsonb_build_object(p_nome, now()), atualizado_em = now(), atualizado_por = (select auth.uid())
+     set segredos_em = segredos_em || jsonb_build_object(p_nome, now()),
+         -- Um segredo novo do modelo precisa de outro registo na ElevenLabs: aplicar_agente cria-o.
+         segredo_modelo_id = case when p_nome <> 'modelo' then segredo_modelo_id end,
+         atualizado_em = now(), atualizado_por = (select auth.uid())
    where id;
 end $$;
 

@@ -188,8 +188,11 @@ begin
   end loop;
   assert pg_temp.codigo('select public.guardar_segredo_chamada(null, null)') = '22023';
 
+  perform public.definir_chamada_config('{"segredo_modelo_id": "secret_sintetico01"}');
   perform public.guardar_segredo_chamada('elevenlabs', 'chave_sintetica_000000000');
+  assert (select segredo_modelo_id from public.chamada_config) = 'secret_sintetico01';
   perform public.guardar_segredo_chamada('modelo', repeat('m', 43));
+  assert (select segredo_modelo_id is null from public.chamada_config), 'um segredo novo do modelo não fica com o registo do antigo';
   perform public.guardar_segredo_chamada('webhook', 'whsec_sintetico_0001');
   perform public.definir_chamada_config('{"max_segundos": 300, "eur_por_minuto_chamada": 0.2}');
   perform public.definir_chamada_config('{"max_segundos": 600, "eur_por_minuto_chamada": 0.11, "agentes": {"pt-PT": "agent_sintetico01"},
@@ -204,7 +207,7 @@ begin
 end $$;
 reset role;
 do $$ begin
-  assert (select count(*) from public.admin_auditoria where area = 'chamada' and feito_por = '00000000-0000-4000-8000-0000006400a0') = 5, 'alterações por registar';
+  assert (select count(*) from public.admin_auditoria where area = 'chamada' and feito_por = '00000000-0000-4000-8000-0000006400a0') = 6, 'alterações por registar';
   assert not exists (select 1 from public.admin_auditoria where area = 'chamada' and (antes::text || depois::text) ~ '(sintetica_0|mmmm|whsec)'), 'segredo na auditoria';
 end $$;
 
@@ -622,6 +625,8 @@ begin
   perform pg_temp.passa(ch, interval '545 seconds');
   r := pg_temp.turno('conv_sintetica0020', 4, 'Fala dois.');
   assert r ->> 'acao' = 'responder' and r ->> 'resta_s' = '55' and r -> 'avisar_fim' = 'true', r::text;
+  r := pg_temp.turno('conv_sintetica0020', 4, 'Fala dois, e mais isto.');
+  assert r -> 'avisar_fim' = 'true', 'a resposta que levava o aviso foi substituída: vai nesta';
   perform pg_temp.diz(r, jsonb_build_array(pg_temp.frase('Falta um minuto.')));
   r := pg_temp.turno('conv_sintetica0020', 5);
   assert r ->> 'acao' = 'silencio' and r -> 'avisar_fim' = 'false', 'só se avisa uma vez';
@@ -632,15 +637,15 @@ begin
     r := pg_temp.turno('conv_sintetica0020', 8, 'Fala três.');
     assert r ->> 'acao' = 'despedir' and r ->> 'motivo' = 'interruptor', r::text;
     assert pg_temp.diz(r, jsonb_build_array(pg_temp.frase('Ficamos por aqui.')), 'interruptor') = '{"guardado": true}';
-    assert (pg_temp.c(ch)).estado = 'terminada' and (pg_temp.c(ch)).motivo_fim = 'interruptor' and (pg_temp.c(ch)).respostas = 2;
+    assert (pg_temp.c(ch)).estado = 'terminada' and (pg_temp.c(ch)).motivo_fim = 'interruptor' and (pg_temp.c(ch)).respostas = 3;
     assert public.retomar_chamada(b, ch) ->> 'ok' = 'false' and pg_temp.pede(b, sb) ->> 'erro' = 'desligada';
     raise exception 'desfazer' using errcode = 'UNDO0';
   exception when sqlstate 'UNDO0' then null;
   end;
   assert public.retomar_chamada(b, ch) = '{"ok": false, "erro": "desligada"}';
-  update public.chamada_config set ligada = true, max_respostas = 3 where chamada_config.id;
+  update public.chamada_config set ligada = true, max_respostas = 4 where chamada_config.id;
   r := pg_temp.turno('conv_sintetica0020', 8, 'Fala três.');
-  assert r ->> 'acao' = 'despedir' and r ->> 'motivo' = 'respostas', 'a 3.ª de 3 é a despedida: ' || r::text;
+  assert r ->> 'acao' = 'despedir' and r ->> 'motivo' = 'respostas', 'a 4.ª de 4 é a despedida: ' || r::text;
   update public.chamada_config set max_respostas = 30 where chamada_config.id;
   perform pg_temp.passa(ch, interval '55 seconds');
   r := pg_temp.turno('conv_sintetica0020', 10, 'Fala quatro.');
