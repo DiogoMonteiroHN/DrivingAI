@@ -460,6 +460,9 @@ await passo("exportar", "Exportar os meus dados (JSON e CSV)", async () => {
   nota(`descarregado: ${d2.suggestedFilename()} (${linhas.length} linhas)`);
 }, { depende: ["registo"] });
 
+/** As curvas que a app mediu nas voltas reais de Sakhir (24/12): as que têm travagem própria. */
+const TRAVAGENS = [1, 4, 6, 8, 10, 11, 13, 14];
+
 /** Uma sessão de Sakhir com a telemetria das voltas no Storage, como a app a envia (SINTÉTICA).
  *  `oficiais`: como a app 0.2.2, com os números oficiais das curvas, medidas em todas as voltas
  *  menos a primeira (a de referência). `anulada`: { numero, m }, a volta que o jogo anulou e onde. */
@@ -487,7 +490,7 @@ async function sessaoComTelemetria(ctx, simulacoes, { carro = "E2E sintético", 
   const voltas = await rest(token, "POST", "laps", linhas);
   if (oficiais && voltas.length > 1) {
     const porNumero = [...voltas].sort((a, b) => a.numero - b.numero);
-    await rest(token, "POST", "corner_metrics", porNumero.slice(1).flatMap((v, i) => medidas[i + 1].map((m) => ({ lap_id: v.id, ...m, delta_ms: 0 }))), { Prefer: "return=minimal" });
+    await rest(token, "POST", "corner_metrics", porNumero.slice(1).flatMap((v, i) => medidas[i + 1].filter((m) => TRAVAGENS.includes(m.curva)).map((m) => ({ lap_id: v.id, ...m, delta_ms: 0 }))), { Prefer: "return=minimal" });
   }
   return { id: s.id, token, voltas };
 }
@@ -585,6 +588,7 @@ await passo("avancado-oficiais", "Modo avançado com os números oficiais das cu
   const numeros = await curvas.locator("tbody th").allInnerTexts();
   verifica(numeros.map((x) => x.trim()).join(",") === "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15", `faltam curvas do circuito: ${numeros}`);
   verifica(await pa.getByRole("link", { name: "posições das curvas (ODbL)" }).filter({ visible: true }).count() === 1, "falta a atribuição das posições das curvas");
+  await pa.setViewportSize({ width: 1440, height: 900 });
   await captura(pa, "sessao-avancado-oficiais");
 
   // Só o mesmo carro: a outra sessão de F1 aparece, a de F2 não (nem pedida à mão).
