@@ -1,3 +1,4 @@
+import { condicaoDe } from "./estilo.ts";
 import { numerosOficiais } from "./mapa.ts";
 
 /** Nome do carro para mostrar ao piloto. No F1 25 a app envia a categoria do jogo
@@ -17,11 +18,11 @@ const F1_25: Readonly<Record<string, string>> = {
 };
 
 /** O que muda com a língua do site (o resto são nomes do jogo). */
-const TEXTOS: Readonly<Record<string, { classico: string; generico: string; categoria: string; desconhecido: string }>> = {
-  pt: { classico: "F1 clássico", generico: "F1 genérico", categoria: "Categoria {n}", desconhecido: "Carro desconhecido" },
-  br: { classico: "F1 clássico", generico: "F1 genérico", categoria: "Categoria {n}", desconhecido: "Carro desconhecido" },
-  es: { classico: "F1 clásico", generico: "F1 genérico", categoria: "Categoría {n}", desconhecido: "Coche desconocido" },
-  en: { classico: "F1 Classic", generico: "F1 Generic", categoria: "Category {n}", desconhecido: "Unknown car" },
+const TEXTOS: Readonly<Record<string, { classico: string; generico: string; categoria: string; desconhecido: string; porConfirmar: string }>> = {
+  pt: { classico: "F1 clássico", generico: "F1 genérico", categoria: "Categoria {n}", desconhecido: "Carro desconhecido", porConfirmar: "Categoria por confirmar" },
+  br: { classico: "F1 clássico", generico: "F1 genérico", categoria: "Categoria {n}", desconhecido: "Carro desconhecido", porConfirmar: "Categoria não confirmada" },
+  es: { classico: "F1 clásico", generico: "F1 genérico", categoria: "Categoría {n}", desconhecido: "Coche desconocido", porConfirmar: "Categoría sin confirmar" },
+  en: { classico: "F1 Classic", generico: "F1 Generic", categoria: "Category {n}", desconhecido: "Unknown car", porConfirmar: "Category not confirmed" },
 };
 
 /** A app soube que carro era? Com "carro:?" duas sessões iguais podem ser de carros diferentes. */
@@ -45,9 +46,46 @@ export function nomeCarro(carro: string, lang = "en", jogo = "f1-25"): string | 
   return m ? t.categoria.replace("{n}", m[1]) : null;
 }
 
+/** O mesmo para uma sessão do piloto: null quando não se sabe a categoria (`categoriaConfirmada`), para
+ *  não chamar "F1 2026" a uma sessão antiga que pode ter sido de F2. */
+export function nomeCarroDaSessao(s: { jogo: string; carro: string; condicoes: unknown }, lang = "en"): string | null {
+  return carroConhecido(s.carro) && !categoriaConfirmada(s.jogo, s.carro, s.condicoes) ? null : nomeCarro(s.carro, lang, s.jogo);
+}
+
 /** "f2" → "F2"; o carro dos outros jogos fica como a app o envia. */
 export function rotuloCarro(carro: string, lang = "en", jogo = "f1-25"): string {
   return nomeCarro(carro, lang, jogo) ?? carro;
+}
+
+/** O carro numa tabela que os separa: um "f1" sem a categoria confirmada (`certa`) di-lo, em vez de
+ *  "F1 2026". Null como em `nomeCarro` (outros jogos). */
+export function nomeCarroCerto(carro: string, certa: boolean, lang = "en", jogo = "f1-25"): string | null {
+  const porConfirmar = !certa && carroConhecido(carro) && !categoriaConfirmada(jogo, carro, null);
+  return porConfirmar ? (TEXTOS[lang] ?? TEXTOS.en).porConfirmar : nomeCarro(carro, lang, jogo);
+}
+
+type SessaoCarro = { created_at: string; jogo: string; pista: string; carro: string; condicoes: unknown };
+/** Uma linha que junta várias sessões. Sem `condicao`: as de todas as condições. `desde`: só conta as
+ *  sessões a partir desse dia. */
+type LinhaCarro = { jogo?: string; pista: string; carro: string; condicao?: string; desde?: string };
+export type CategoriaCerta = (l: LinhaCarro) => boolean;
+
+/** A categoria de uma linha só é certa se o for em todas as sessões dela. `sessoes`: pelo menos todas as
+ *  que não têm a categoria confirmada. */
+export function categoriaCertaPor(sessoes: SessaoCarro[]): CategoriaCerta {
+  const chave = (l: LinhaCarro) => JSON.stringify([l.jogo ?? "f1-25", l.pista, l.carro, l.condicao ?? null]);
+  // De cada linha, a data da última sessão por confirmar.
+  const ultima = new Map<string, string>();
+  for (const s of sessoes) {
+    if (categoriaConfirmada(s.jogo, s.carro, s.condicoes)) continue;
+    for (const k of [chave({ ...s, condicao: undefined }), chave({ ...s, condicao: condicaoDe(s.condicoes) ?? "desconhecida" })]) {
+      if (s.created_at > (ultima.get(k) ?? "")) ultima.set(k, s.created_at);
+    }
+  }
+  return (l) => {
+    const u = ultima.get(chave(l));
+    return !u || (!!l.desde && u < l.desde);
+  };
 }
 
 /** Se uma tabela tem de dizer o carro: há mais de um, ou o único é uma categoria do F1 25 que

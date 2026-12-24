@@ -4,6 +4,7 @@ import { analisar, claros, fecho, frases, resumo, type TextosFrases, type Textos
 import type { CurvaAvancada, LadoCurva } from "./avancado-grafico.ts";
 import type { Amostra } from "./volta-ficheiro.ts";
 import pt from "../i18n/dictionaries/pt.json" with { type: "json" };
+import br from "../i18n/dictionaries/br.json" with { type: "json" };
 
 /** 2000 m, uma amostra por metro; `kmh(d)` manda na velocidade e no tempo. */
 function volta(kmh: (d: number) => number): Amostra[] {
@@ -15,7 +16,7 @@ function volta(kmh: (d: number) => number): Amostra[] {
 }
 const IGUAL = volta(() => 180);
 const lado = (x: Partial<LadoCurva> = {}): LadoCurva =>
-  ({ pedal: "trava", travagemM: 1000, peLevantadoM: 0, entradaKmh: 300, vminKmh: 100, saidaKmh: 160, aceleracaoM: 1150, mudanca: 3, ms: 5000, ...x });
+  ({ pedal: "trava", travagemM: 1000, semFundoM: 0, entradaKmh: 300, vminKmh: 100, saidaKmh: 160, aceleracaoM: 1150, mudanca: 3, ms: 5000, ...x });
 const curva = (n: number, w0: number, a: Partial<LadoCurva>, difMs: number | null): CurvaAvancada =>
   ({ curva: n, w0, w1: w0 + 200, apice: w0 + 100, soNoMapa: false, com: [], a: lado(a), b: lado(), difMs });
 const T = pt.conta.avancado.frases as TextosFrases;
@@ -78,11 +79,11 @@ test("retas: um buraco não esconde nem inventa a velocidade máxima", () => {
 
 test("quem larga o acelerador muito antes de travar: diz-se, e a velocidade a que entra também", () => {
   const um = (a: Partial<LadoCurva>) => frases(factos(IGUAL, IGUAL, [curva(14, 950, a, 350)]), T, ",")[0]?.texto;
-  assert.equal(um({ peLevantadoM: 79, entradaKmh: 287 }), "Curva 14: andas mais 79 m com o pé levantado antes de travar e entras 13 km/h mais devagar. Custa 0,35 s.");
+  assert.equal(um({ semFundoM: 79, entradaKmh: 287 }), "Curva 14: andas mais 79 m sem ir a fundo antes de travar e entras 13 km/h mais devagar. Custa 0,35 s.");
   // Sem se saber onde largou, fica a velocidade.
-  assert.equal(um({ peLevantadoM: null, entradaKmh: 287 }), "Curva 14: entras 13 km/h mais devagar. Custa 0,35 s.");
+  assert.equal(um({ semFundoM: null, entradaKmh: 287 }), "Curva 14: entras 13 km/h mais devagar. Custa 0,35 s.");
   // 4 km/h e 9 m não chegam, e entrar mais depressa não explica uma perda.
-  assert.equal(um({ peLevantadoM: 9, entradaKmh: 296 }), undefined);
+  assert.equal(um({ semFundoM: 9, entradaKmh: 296 }), undefined);
   assert.equal(um({ entradaKmh: 320 }), undefined);
 });
 
@@ -109,7 +110,7 @@ test("uma curva só do mapa, feita a fundo, é um bocado da reta; se alguém lev
 });
 
 /** Uma curva que só o mapa tem, feita a fundo pelas duas voltas. */
-const FUNDO = { pedal: "fundo", travagemM: null, peLevantadoM: null, aceleracaoM: null } as const;
+const FUNDO = { pedal: "fundo", travagemM: null, semFundoM: null, aceleracaoM: null } as const;
 const doMapa = (n: number, w0: number, w1: number, difMs: number | null = 0): CurvaAvancada =>
   ({ ...curva(n, w0, FUNDO, difMs), w1, apice: w0 + 40, b: lado(FUNDO), soNoMapa: true });
 
@@ -187,6 +188,9 @@ test("resumo pelos tempos oficiais", () => {
   assert.equal(resumo(506, "a volta 4", "a volta 2", R, ","), "A volta 4 foi 0,506 s mais lenta do que a volta 2.");
   assert.equal(resumo(-80, "a volta 4", "a volta 2", R, ","), "A volta 4 foi 0,080 s mais rápida do que a volta 2.");
   assert.match(resumo(0, "a volta 4", "a volta 2", R, ","), /mesmo tempo/);
+  // Em pt-BR a data acaba em ponto: a frase não leva dois.
+  assert.equal(resumo(2151, "a volta 1", "sua volta de 23 de dez.", br.conta.avancado.resumo as TextosResumo, ","),
+    "A volta 1 foi 2,151 s mais lenta do que sua volta de 23 de dez.");
 });
 
 test("sem perda clara só com tudo medido; senão diz onde se perde ou onde não se sabe", () => {
@@ -212,7 +216,7 @@ test("sem perda clara só com tudo medido; senão diz onde se perde ou onde não
 test("as mesmas regras nas quatro línguas, sem marcadores por preencher", async () => {
   for (const lang of ["pt", "br", "es", "en"]) {
     const d = (await import(`../i18n/dictionaries/${lang}.json`, { with: { type: "json" } })).default.conta.avancado as { frases: TextosFrases; resumo: TextosResumo };
-    const larga = frases(factos(IGUAL, IGUAL, [curva(14, 950, { peLevantadoM: 79, entradaKmh: 287 }, 350)]), d.frases, ",")[0].texto;
+    const larga = frases(factos(IGUAL, IGUAL, [curva(14, 950, { semFundoM: 79, entradaKmh: 287 }, 350)]), d.frases, ",")[0].texto;
     for (const x of ["14", "79", "13", "0,35"]) assert.ok(larga.includes(x), `${lang}: ${larga}`);
     const ganho = fecho(analisar(IGUAL, IGUAL, [{ ...curva(1, 1000, {}, -90), com: [{ curva: 2, em: 1150 }] }], 2000), [], d.resumo, ",") ?? "";
     assert.ok(ganho.includes("1+2, 0,09 s."), `${lang}: ${ganho}`);

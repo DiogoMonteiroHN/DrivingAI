@@ -14,7 +14,7 @@ import { escolherMapa, numerosOficiais } from "@/lib/mapa";
 import { emPreparacao, tracadoDaPista } from "@/lib/pista-real";
 import pistasOsm from "../../../../../../public/dados/pistas-osm.json";
 import { grelhaMicrosetores } from "@/lib/microsetores";
-import { nomeCarro } from "@/lib/carros";
+import { nomeCarroDaSessao } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { diferenca, idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
 import { PedaisVolante } from "./pedais";
@@ -38,6 +38,8 @@ type Volta = {
   numero: number;
   tempo_ms: number | null;
   valida: boolean;
+  s1_ms: number | null;
+  s3_ms: number | null;
   microsetores_ms: number[] | null;
   mapa: unknown;
   ficheiro_storage: string | null;
@@ -67,7 +69,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   if (!conta) notFound();
   const { data, error } = await conta.supabase
     .from("sessions")
-    .select("id, created_at, jogo, pista, carro, tipo_sessao, condicoes, laps(id, numero, tempo_ms, valida, microsetores_ms, mapa, ficheiro_storage, partilhada, corner_metrics(curva, delta_ms, travagem_m, aceleracao_m))")
+    .select("id, created_at, jogo, pista, carro, tipo_sessao, condicoes, laps(id, numero, tempo_ms, valida, s1_ms, s3_ms, microsetores_ms, mapa, ficheiro_storage, partilhada, corner_metrics(curva, delta_ms, travagem_m, aceleracao_m))")
     .eq("id", id)
     .eq("user_id", conta.user.id)
     .maybeSingle();
@@ -99,8 +101,9 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   // Empate: a melhor é a primeira a fazer o tempo (como na F1).
   const nMelhor = voltas.find((v) => v.valida && melhor !== null && v.tempo_ms === melhor)?.numero ?? null;
   const pid = idPista(s.pista);
-  // A categoria no F1 25 (F1 2026, F2…); nos outros jogos o carro é um código e não se mostra.
-  const carro = nomeCarro(s.carro, lang, s.jogo);
+  // A categoria no F1 25 (F1 2026, F2…), quando se sabe; nos outros jogos o carro é um código e não
+  // se mostra.
+  const carro = nomeCarroDaSessao(s, lang);
   const fmtData = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeStyle: "short", timeZone: FUSO[lang] });
   const tipos = t.tipos as Record<string, string>;
   // Pedais e volante (3.14): se a leitura falhar, a sessão mostra-se sem o cartão.
@@ -132,6 +135,16 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
           <CartaoResumo icone={CircleCheck} cor="verde" rotulo={t.resumo.validas} valor={String(voltas.filter((v) => v.valida).length)} />
         </Resumo>
         {voltas.length > 0 && <PainelAvancado />}
+        {/* A tua equipa (3.5) e o debrief, colados e logo no topo: são estes os factos que o
+            engenheiro recebe. A página espera por eles (leituras curtas): a entrar depois,
+            empurravam o resto para baixo. */}
+        <EquipaSessao supabase={conta.supabase} userId={conta.user.id} sessao={s} voltas={voltas} codigo={HTML_LANG[lang]} sep={sep}
+          t={t.equipa} compostos={d.conta.estilo.compostos} campos={d.biblioteca.nomesValores} />
+        {debrief && (
+          <Cartao titulo={t.debrief.titulo} idTitulo="debrief-titulo">
+            <Debrief lang={lang} sessao={id} inicial={debrief} semPlano={comPlano === false} t={t.debrief} />
+          </Cartao>
+        )}
         {voltas.length === 0 ? (
           <p>{t.semVoltas}</p>
         ) : (
@@ -184,10 +197,6 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
           <PedaisVolante supabase={conta.supabase} voltas={voltas} oficiais={oficiais} t={t.pedais as unknown as Record<string, string>}
             chuva={/chuva/.test(condicaoTexto(s.condicoes))} lang={HTML_LANG[lang]} sep={sep} />
         </Suspense>
-        {/* A tua equipa (3.5): o que cada especialista viu; à parte, como os pedais. */}
-        <Suspense fallback={null}>
-          <EquipaSessao supabase={conta.supabase} sessao={id} codigo={HTML_LANG[lang]} t={t.equipa} />
-        </Suspense>
         {/* Voltas abertas para estudar (2.8): só válidas, com tempo e com a telemetria enviada. */}
         <AbrirVoltas lang={lang} sessao={s.id} sep={sep} t={t.abrir}
           voltas={voltas.filter((v) => v.valida && v.tempo_ms && v.ficheiro_storage)
@@ -222,11 +231,6 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
           tipos={d.biblioteca.tipos as Record<string, string>}
           sep={sep}
         />}
-        {debrief && (
-          <Cartao titulo={t.debrief.titulo} idTitulo="debrief-titulo">
-            <Debrief lang={lang} sessao={id} inicial={debrief} semPlano={comPlano === false} t={t.debrief} />
-          </Cartao>
-        )}
         <Cartao titulo={SETUP_IA_ABERTO ? t.setupIa.titulo : `${t.setupIa.titulo} (${d.painel.emBreve})`} idTitulo="setup-ia-titulo">
           <SetupIa
             lang={lang}
