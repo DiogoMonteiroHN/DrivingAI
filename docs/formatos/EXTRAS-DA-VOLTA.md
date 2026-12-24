@@ -429,9 +429,10 @@ pacote depois dele (`T`).
    volta normal **não** é desfeita também não desfaz os extras.
 4. **Rivais, traçado:** na volta em curso de cada carro, apagam-se os pontos com
    `início da volta + t > T`. O início (`m_sessionTime` − `m_currentLapTimeInMS`) refaz-se a cada
-   pacote: na grelha o relógio da sessão já anda e o da volta 1 ainda está a zero. Se `T` for antes do início dessa volta, deitam-se fora as voltas em
-   memória que acabaram depois de `T`, e a que ele retoma fica sem traçado (incompleta). Se a
-   volta mais rápida acabou depois de `T`, deita-se fora também.
+   pacote: na grelha o relógio da sessão já anda e o da volta 1 ainda está a zero. Se `T` for antes
+   do início dessa volta, deitam-se fora as voltas em memória que acabaram depois de `T`, e a que ele
+   retoma fica sem traçado (incompleta). Se a volta mais rápida acabou depois de `T`, deita-se fora
+   também.
 5. **Quadro:** em todos os carros apagam-se as voltas com `meta > T`; o pacote 11 volta a escrever o
    resto (cada carro vem mais ou menos uma vez por segundo). Voltas sem `meta` cujo número seja maior
    do que o da última volta acabada desse carro apagam-se também. `final` volta a falso.
@@ -508,8 +509,8 @@ A pasta da sessão só se apaga quando, além do que já se exige hoje, não hou
 **Feito** = sai do disco. **Fora** = sai do disco, com uma linha no registo. **Guardar** = fica, e
 param os extras **desta ronda**; se foi um pedido ao Storage (enviar ou apagar um ficheiro), param
 só os **ficheiros** dela, e as linhas das outras voltas e os quadros seguem: com o bucket cheio, os
-números não esperam por ele. Sem rede pára tudo. **Renovar** = o mesmo caminho de sessão expirada de hoje. Vale a
-primeira linha que servir:
+números não esperam por ele. Sem rede pára tudo. **Renovar** = o mesmo caminho de sessão expirada
+de hoje. Vale a primeira linha que servir:
 
 | Resposta | Tabelas | Storage: enviar | Storage: apagar |
 |---|---|---|---|
@@ -589,8 +590,8 @@ Políticas em `storage.objects`, só para `authenticated`:
 
 O teto de todos está numa função à parte para se mudar com uma migração de uma linha. Ele protege
 as voltas normais: quando enche, são os extras que esperam. O décimo por piloto é para que ninguém
-o encha sozinho: quem chega ao seu máximo espera, os outros continuam. Com ele alto (plano pago), a soma por
-envio deixa de servir e passa a contador.
+o encha sozinho: quem chega ao seu máximo espera, os outros continuam. Com o teto alto (plano pago),
+a soma por envio deixa de servir e passa a contador.
 
 ### Tabelas
 
