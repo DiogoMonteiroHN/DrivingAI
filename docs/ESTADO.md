@@ -8,9 +8,9 @@
 - **Artefactos (maquetes, apresentação, painel de progresso):** fontes em `docs/artefactos/` (ver o README de lá para os recriar noutra conta).
 - **Skills do projeto:** `.claude/skills/`.
 
-## App 0.2.2 (24/12/2026, ramo `passo/app-0.2.2-integracao`): por publicar
+## App 0.2.2 (24/12/2026, ramo `passo/app-0.2.2-final`): por publicar
 
-- **Antes de publicar a app, por esta ordem:** aplicar em produção as migrações `20261220056000_categoria_carro` (classificações, página do piloto e comparação por carro) e `20261220057000_onde_foi_anulada` (`laps.anulada_m`); só depois o `main` (sem elas o site abre na mesma, mas as classificações juntam F1 e F2 e não diz onde a volta foi anulada) e, no fim, o release da app. A função `voz` não muda: a que está no ar já é a do `main`. A `setup-engenheiro` muda (só dá as regras da F1 a carros de F1), mas não está publicada em produção.
+- **Antes de publicar a app, por esta ordem:** aplicar em produção as migrações `20261220056000_categoria_carro` (classificações, página do piloto e comparação por carro) e `20261220057000_onde_foi_anulada` (`laps.anulada_m`); só depois o `main` (sem elas o site abre na mesma, mas as classificações juntam F1 e F2 e não diz onde a volta foi anulada) e, no fim, o release da app. Falta também **voltar a publicar a função `volta-aberta`** (precisa da autorização do Diogo; pode ir a qualquer momento): a que está no ar conta com 18 bytes por amostra, a app escreve 14, e por isso recusa os ficheiros a sério e as voltas abertas não se comparam. A função `voz` não muda: a que está no ar já é a do `main`. A `setup-engenheiro` muda (só dá as regras da F1 a carros de F1), mas não está publicada em produção.
 - **O que entra:**
   - cada volta segue para o site logo que acaba, com os setores; o resumo da última sessão já não espera pela seguinte; um flashback desfaz a volta que já tinha seguido, com as medidas dela;
   - números oficiais das curvas em 24 pistas do F1 25, medidas por curva em todas as voltas e o sítio onde a volta foi anulada;
@@ -18,6 +18,12 @@
   - o botão para falar escolhe-se na app em todos os jogos, também no F1 25; a UDP Action fica como alternativa;
   - a voz diz os tempos por extenso e às décimas (o ecrã mantém as milésimas); painel "Pneus e condições" no ecrã ao vivo;
   - a app fecha sem o erro do `tao` e os relatórios dizem a versão certa.
+- **Corrigido na revisão independente** (sobre a integração):
+  - `volta-aberta` lê os ficheiros da app; um ficheiro de exemplo escrito pela app (`agent/crates/lapfile/exemplo.zst`) entra nos testes dos dois lados, para o formato não voltar a separar-se;
+  - F1 25: duas voltas com o mesmo tempo ao milésimo ficam as duas com o tempo oficial (só depois da espera de 60 pacotes e se a estimativa o confirmar até 100 ms). Nos outros jogos a segunda continua estimada: não está confirmado quanto demoram a atualizar a última volta;
+  - um flashback que apaga a volta de referência do seco ou da chuva repõe a melhor que sobra em cada condição;
+  - fechar para instalar uma atualização também envia a última volta;
+  - o debrief e a tabela da sessão dizem a mesma curva para a mesma volta anulada; a consistência de "O meu estilo" é do jogo e do carro do perfil; no telemóvel, as tabelas largas deslizam sem levar a página atrás.
 - **Medidas por curva feitas tarde** (decisões do Claude, o Diogo pode mudar): seguem à parte, já com a volta na cloud. Uma pausa de 10 s não as fecha; o jogo parado há muito (1 min depois de a sessão acabar, 30 min num treino, 3 h numa corrida a meio) conta como sessão acabada e mede as que faltam, porque é então que o piloto vai ver a sessão ao site. Se ele voltar, as voltas novas medem-se com a mesma numeração. As que se compararam com a última volta só seguem quando um flashback já não a pode apagar: a cloud não deixa corrigir medidas já enviadas.
 - **Orientação do mapa do F1 25 confirmada em Sakhir** com as voltas reais de 24/12: x = este, z = sul, sem rodar nem espelhar (erro médio de 5 a 8 m contra o traçado do OpenStreetMap; na junção mediu-se também a distância média à linha: 3 m, contra 41 a 63 m com qualquer outra orientação). Com os mesmos pontos, as 8 travagens dão as curvas 1, 4, 6, 8, 10, 11, 13 e 14.
 - **⚠️ Por confirmar no jogo:**
