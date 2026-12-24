@@ -64,7 +64,7 @@ export function Importar({
       </div>
       {a && (
         <>
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-left">
               <caption className="sr-only">{b ? (nDif === 0 ? t.iguais : t.diferentes.replace("{n}", String(nDif))) : t.soUm}</caption>
               <thead>

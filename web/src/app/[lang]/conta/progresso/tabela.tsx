@@ -17,7 +17,7 @@ export function TabelaProgresso({ linhas, periodo, lang, d }: { linhas: Linha[];
   const comCarro = dizerCarro(linhas.map((l) => l.carro));
   const quando = (inicio: string) => nomePeriodo(periodo, inicio, HTML_LANG[lang], t.semanaDe);
   return (
-    <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
+    <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
       <table className="w-full text-left">
         <caption className="sr-only">{t.periodos[periodo]}</caption>
         <thead>

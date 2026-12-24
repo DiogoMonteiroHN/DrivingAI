@@ -63,7 +63,7 @@ export default async function VoltasAbertas({ params, searchParams }: PageProps<
       </form>
       {error ? <p role="alert" className="text-vermelho-dado">{d.conta.indisponivel}</p>
         : voltas.length === 0 ? <p className="text-texto-2">{t.vazio}</p> : (
-          <div className="overflow-x-auto rounded-cartao border border-linha bg-superficie p-4 shadow-cartao" tabIndex={0} role="region" aria-labelledby="titulo">
+          <div className="relative overflow-x-auto rounded-cartao border border-linha bg-superficie p-4 shadow-cartao" tabIndex={0} role="region" aria-labelledby="titulo">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-linha-forte">

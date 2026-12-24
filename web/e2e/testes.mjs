@@ -258,9 +258,11 @@ const SETUP = {
   lastro: 6, combustivel: 10,
 };
 
-/** Uma sessão sintética com voltas e curvas, enviada como a app (token do piloto). `micro`:
- *  quantos microssetores tem cada volta (0: nenhum). */
-async function criarSessao(token, tempos, comSetup = false, micro = 0) {
+/** Um tempo partido em n microssetores que somam o tempo exato (a base de dados confere). */
+const emMicrossetores = (ms, n) => Array.from({ length: n }, (_, i) => Math.floor((ms * (i + 1)) / n) - Math.floor((ms * i) / n));
+
+/** Uma sessão sintética com voltas e curvas, enviada como a app (token do piloto). */
+async function criarSessao(token, tempos, { comSetup = false, micro = 0 } = {}) {
   const [s] = await rest(token, "POST", "sessions", {
     jogo: "f1-25", ano_regras: 2025, pista: "pista:11", carro: "E2E sintético", tipo_sessao: "treino",
     condicoes: { sintetico: true, origem: "testes-e2e" },
@@ -270,7 +272,7 @@ async function criarSessao(token, tempos, comSetup = false, micro = 0) {
     s3_ms: t - Math.round(t * 0.31) - Math.round(t * 0.36), valida: i !== 4,
     // PostgREST pede as mesmas chaves em todas as linhas: setup só na volta 3.
     setup: comSetup && i === 2 ? SETUP : null,
-    microsetores_ms: micro ? Array.from({ length: micro }, (_, k) => Math.floor(t / micro) + (k === i ? t % micro : 0)) : null,
+    microsetores_ms: micro ? emMicrossetores(t, micro) : null,
   })));
   const curvas = [];
   for (const v of voltas) {
@@ -284,7 +286,7 @@ async function criarSessao(token, tempos, comSetup = false, micro = 0) {
 let sessaoA = null;
 await passo("sessao", "Sessão com voltas (dados SINTÉTICOS) e páginas da sessão", async () => {
   const { token } = await tokenDaSessao(ctxA);
-  const s = { id: await criarSessao(token, [84_512, 83_207, 82_455, 82_901, 85_330, 82_610], true) };
+  const s = { id: await criarSessao(token, [84_512, 83_207, 82_455, 82_901, 85_330, 82_610], { comSetup: true }) };
   sessaoA = s.id;
   nota(`sessão ${s.id}: 6 voltas sintéticas (1 inválida), 11 curvas por volta, setup na volta 3`);
   await abrir(pa, "/pt/conta/sessoes");
@@ -717,20 +719,31 @@ await passo("telemovel", "Algumas páginas em telemóvel (390 px)", async () => 
   await ctx.addCookies(await ctxB.cookies());
   const p = await ctx.newPage();
   vigiar(p);
-  // Com tabelas mais largas do que o ecrã (a dos microssetores): deslizam elas, não a página.
-  const sessao = await criarSessao((await tokenDaSessao(ctxB)).token, [83_100, 82_950, 83_400, 83_000], false, 25);
   for (const c of [
-    "/pt", "/pt/conta", "/pt/biblioteca", "/pt/conta/plano", `/pt/conta/sessoes/${sessao}`, "/pt/conta/sessoes",
+    "/pt", "/pt/conta", "/pt/biblioteca", "/pt/biblioteca/voltas", "/pt/conta/plano", "/pt/conta/sessoes",
     "/pt/conta/progresso", "/pt/conta/estilo", "/pt/conta/licenca",
   ]) {
     await abrir(p, c);
-    if (c.endsWith(sessao)) {
-      const tabela = await p.locator("[aria-labelledby=micro-titulo] table").boundingBox();
-      verifica(tabela && tabela.width > 390, "a tabela dos microssetores devia ser mais larga que o ecrã");
-    }
     const largura = await p.evaluate(() => document.documentElement.scrollWidth);
     verifica(largura <= 391, `${c}: a página é mais larga que o ecrã (${largura} px)`);
     await captura(p, `telemovel${c.replaceAll("/", "-")}`);
+  }
+  // Sessão com 24 microssetores: a tabela é muito mais larga do que o ecrã. Desliza dentro da
+  // sua caixa, até à última coluna, e a página não (os textos sr-only das células contam).
+  const { token } = await tokenDaSessao(ctxB);
+  await abrir(p, `/pt/conta/sessoes/${await criarSessao(token, [84_512, 83_207, 82_455], { micro: 24 })}`);
+  const [conteudo, ecra] = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+  await captura(p, "telemovel-sessao-microssetores");
+  verifica(conteudo <= ecra, `sessão com microssetores: a página anda para o lado a 390 px (${conteudo} > ${ecra})`);
+  for (const id of ["micro-titulo", "curvas-titulo"]) {
+    const caixa = p.locator(`[role=region][aria-labelledby=${id}]`);
+    const ultima = caixa.locator("thead th").last();
+    // "auto": com "hidden" o scrollTo também andava, mas o piloto não conseguia deslizar.
+    verifica(await caixa.evaluate((e) => e.scrollWidth > e.clientWidth && getComputedStyle(e).overflowX === "auto"),
+      `${id}: a tabela devia ser mais larga do que a caixa e deslizar dentro dela`);
+    await caixa.evaluate((e) => e.scrollTo(e.scrollWidth, 0));
+    const [daCaixa, daColuna] = [await caixa.boundingBox(), await ultima.boundingBox()];
+    verifica(daColuna.x + daColuna.width <= daCaixa.x + daCaixa.width + 1, `${id}: a tabela não desliza até à última coluna`);
   }
   await ctx.close();
 }, { depende: ["registo-b"] });

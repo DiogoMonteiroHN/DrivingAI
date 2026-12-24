@@ -86,7 +86,7 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
           <Cartao titulo={t.pneus} idTitulo="estilo-pneus">
             {dados.pneus === null ? <p role="alert">{t.pneusErro}</p>
               : linhasPneus.length === 0 ? <p className="text-texto-2">{t.emPreparacao}</p> : (
-                <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="estilo-pneus">
+                <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-labelledby="estilo-pneus">
                   <table className="w-full text-left tabular-nums">
                     <caption className="sr-only">{t.pneus}</caption>
                     <thead>
@@ -119,7 +119,7 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
             <p className="text-texto-2">{dados.nivel && niveis[dados.nivel]
               ? troca(t.alvoTexto, { nivel: niveis[dados.nivel] }) : t.alvoTextoSemNivel}</p>
             {dados.alvos.length === 0 ? <p className="text-texto-2">{t.alvoNenhum}</p> : (
-              <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="estilo-alvo">
+              <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-labelledby="estilo-alvo">
                 <table className="w-full text-left tabular-nums">
                   <caption className="sr-only">{t.alvoTitulo}</caption>
                   <thead>
@@ -154,7 +154,7 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
               : dados.parecidos.length === 0 ? <p className="text-texto-2">{t.parecidosNenhuma}</p> : (
                 <>
                   <p className="text-texto-2">{troca(t.parecidosTexto, { nivel: niveis[dados.nivel] ?? dados.nivel })}</p>
-                  <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="estilo-parecidos">
+                  <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-labelledby="estilo-parecidos">
                     <table className="w-full text-left tabular-nums">
                       <caption className="sr-only">{t.parecidosTitulo}</caption>
                       <thead>

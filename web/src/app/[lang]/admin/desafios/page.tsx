@@ -118,7 +118,7 @@ export default async function DesafiosAdmin({ params, searchParams }: PageProps<
         {lista.length === 0 ? (
           <p>Ainda não há desafios.</p>
         ) : (
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="lista">
+          <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-labelledby="lista">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-linha-forte">
