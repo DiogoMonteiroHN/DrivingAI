@@ -1,0 +1,545 @@
+# Conversa por voz no debrief: contrato
+
+Para quem constrói (24/12/2026). Diz **o quê**; o porquê ficou no desenho. No código, "chamada"
+é uma conversa por voz com o engenheiro. Nos textos ao piloto e nas instruções à IA diz-se sempre
+"conversa", nunca "chamada", "ligar" ou "desligar".
+
+- Tipos: `supabase/functions/_shared/chamada-tipos.ts`. Mudar o contrato é mudar os dois ficheiros.
+- Tudo nasce desligado (`ligada = false`, `so_admin = true`).
+- Os exemplos são **sintéticos** (ids, tempos e segredos inventados).
+- `[?n]` = por confirmar; a alternativa está no fim (secção 5).
+
+```
+browser ──bilhete──▶ ElevenLabs ──cada resposta──▶ chamada-modelo ─▶ Anthropic
+   │                     └────── aviso do fim ───▶ chamada-fim ──┐
+site (Vercel) ──ligar/religar/fechar──▶ chamada ─────────────────┴─▶ Postgres
+                         pg_cron, 5 em 5 min ─▶ chamada/ronda
+```
+
+---
+
+## 1. Base de dados (`20261220059000_chamada_debrief.sql`)
+
+Em todas as funções: `security definer set search_path = ''`, `revoke execute … from public, anon,
+authenticated` e `grant` só a quem está na tabela. Em todas as tabelas: RLS ligada e `revoke all …
+from public, anon, authenticated`. Meses em UTC (dia 1). Entrada mal formada → `22023`; sem
+permissão → `42501`. As recusas normais **devolvem-se** (nunca são exceção).
+
+### 1.1 Tabelas
+
+**`chamada_config`** — uma linha (`id boolean primary key default true check (id)`), criada na migração.
+Lê: Super Admin (política `is_super_admin()`). Escreve: só as funções. Registo: gatilho
+`auditar_alteracao_admin('chamada', '', '', 'id,endereco,ronda_em,aviso_teto_mes', '')` e `revoke truncate`.
+
+| Coluna | Tipo e omissão | Verificação |
+|---|---|---|
+| `ligada` | boolean `false` | |
+| `so_admin` | boolean `true` | |
+| `linguas` | text[] `{pt-PT}` | 1 a 4, só `pt-PT, pt-BR, es-ES, en-GB` |
+| `minutos_piloto_mes`, `minutos_beta_mes` | int `30`, `10` | 0–600 |
+| `max_segundos` | int `600` | 60–600 |
+| `max_respostas` | int `30` | 1–60 |
+| `teto_minutos_mes` | int `15` | 0–100000 |
+| `teto_eur_mes`, `teto_eur_piloto` | numeric(8,2) `25`, `4` | 0–10000 |
+| `creditos_reserva` | int `6000` | 0–10000000 |
+| `usd_por_eur` | numeric(8,4) `1.0695` | 0.5–2 |
+| `precos_modelo` | jsonb `{"entrada":2,"escrita":2.5,"leitura":0.1,"saida":10}` | USD por milhão de tokens; as 4 chaves, números 0–1000 |
+| `treino_excluido_em` | timestamptz `null` | |
+| `modelo` | text (o id escreve-se só na migração) | `^claude-[a-z0-9-]{3,60}$` |
+| `modelo_voz` | text (idem) | `^eleven_[a-z0-9_]{1,40}$` |
+| `agentes` | jsonb `{}` | `{"pt-PT": "<agent_id>"}`; línguas conhecidas; id `^[A-Za-z0-9_-]{8,80}$` |
+| `vozes` | jsonb `{}` | `{"pt-PT": {"engenheiro","voz1","voz2","voz3"}}`; ids `^[A-Za-z0-9]{8,64}$` |
+| `webhook_id`, `segredo_modelo_id` | text `null` | `^[A-Za-z0-9_-]{4,80}$` (ids na ElevenLabs, não são segredos) |
+| `segredos_em` | jsonb `{}` | quando se guardou cada segredo: `{"elevenlabs": "<data>"}` |
+| `endereco` | text `null` | `^https://[a-z0-9.-]+(:[0-9]+)?/functions/v1/chamada$` |
+| `ronda_em` | timestamptz `null` | última passagem do pg_cron |
+| `aviso_teto_mes` | date `null` | mês em que já se avisou dos 70% |
+| `atualizado_em`, `atualizado_por` | timestamptz, uuid → `public.profiles` `on delete set null` | |
+
+**`debrief_chamadas`** — uma conversa por voz. O piloto lê as suas, só estas colunas (`grant select (…)`):
+`id, session_id, lingua, estado, criada_em, aberta_em, fim, segundos, motivo_fim`. Não apaga nem escreve.
+
+| Coluna | Tipo |
+|---|---|
+| `id` | uuid `gen_random_uuid()` |
+| `user_id` | uuid not null → `profiles` **cascade** |
+| `session_id` | uuid → `sessions` **set null** |
+| `lingua` | text, uma das 4 |
+| `estado` | text `a_tocar`: `a_tocar, aberta, terminada, liquidada, sem_efeito` |
+| `mes` | date not null (dia 1 do mês em que se pediu; é nele que se acerta) |
+| `criada_em`, `aberta_em`, `prazo`, `fim` | timestamptz (`prazo` not null: ver 1.4) |
+| `segundos_reservados`, `eur_reservados` | int 60–600; numeric(10,4) |
+| `segundos`, `custo_eur`, `estimado` | int; numeric(10,4); boolean `false` |
+| `respostas` | int `0` (pedidos ao modelo) |
+| `fim_avisado` | boolean `false` |
+| `motivo_fim` | text: `MotivoFim` (tipos) |
+| `participantes`, `valores`, `notas`, `abertura` | jsonb, jsonb, text, text (os 3 últimos ficam `null` no acerto) |
+| `aviso_versao`, `aviso_em` | text `^[0-9A-Za-z._-]{1,40}$`; timestamptz (ambos not null) |
+| `tokens` | jsonb `{"entrada":0,"escrita":0,"leitura":0,"saida":0}` |
+
+Índices: `(user_id, criada_em desc)`, `(session_id)`, e **único** em `(user_id) where estado in ('a_tocar','aberta')`.
+
+**`chamada_conversas`** — cada ligação à ElevenLabs. Ninguém lê.
+`conversa_id text primary key` (`^[A-Za-z0-9_-]{8,80}$`), `chamada_id` → cascade, `estado`
+(`a_tocar, ativa, substituida, liquidada`), `criada_em`, `primeira_em`, `ultima_em` (1.º e último
+pedido), `segundos int`, `custo_usd numeric(10,5)`, `lida_em` (última vez que a ronda a levou), `apagada_em`.
+
+**`chamada_turnos`** — cada pedido de resposta; vive só até ao acerto. Ninguém lê.
+`id bigint identity`, `chamada_id` → cascade, `conversa_id`, `ordem int` (1, 2… na chamada), `posicao int`,
+`chave text` (`^[0-9a-f]{64}$`), `tipo` (`TipoTurno`), `piloto text` (null ou 1–1000), `frases jsonb`
+(`Frase[]`), `ouvidas int` (null = todas), `decisoes jsonb` (`Decisao[]`), `fim text`, `estado`
+(`em_curso, feito, substituido`), `pedido_em`, `feito_em`.
+Único: `(conversa_id, posicao) where estado <> 'substituido'`.
+
+**`uso_chamada`** (`user_id` → `auth.users` cascade, `mes date`, `segundos int`, `eur numeric(10,4)`,
+`tentativas int`; chave `(user_id, mes)`) e **`uso_chamada_total`** (`mes` chave, `segundos`, `eur`).
+Incluem as reservas. A primeira ninguém lê; a segunda, o Super Admin.
+
+**Mudanças em tabelas que existem**
+- `debrief_mensagens`: `origem text not null default 'texto' check (origem in ('texto','voz'))`,
+  `especialista text` (null ou um dos 9), `chamada_id uuid` → `debrief_chamadas` **set null** (com índice).
+- `custos_precos`: `eur_por_minuto_chamada numeric(10,4) not null default 0.11` (0–10). É a estimativa
+  usada nas reservas; o custo a sério fica em `debrief_chamadas.custo_eur`.
+- `avisos_tipo_check`: juntar `chamada_teto`.
+
+### 1.2 Funções
+
+| Função | Quem | Devolve |
+|---|---|---|
+| `pedir_chamada(p_user uuid, p_sessao uuid, p_lingua text, p_valores jsonb, p_notas text, p_participantes jsonb, p_abertura text, p_aviso text)` | service_role | jsonb `ResultadoPedido` |
+| `retomar_chamada(p_user uuid, p_chamada uuid)` | service_role | jsonb `ResultadoPedido` |
+| `ligar_conversa(p_chamada uuid, p_conversa text)` | service_role | jsonb `ResultadoLigar` |
+| `turno_chamada(p_conversa text, p_posicao int, p_chave text, p_piloto text, p_ouvido text)` | service_role | jsonb `ResultadoTurno` |
+| `guardar_turno(p_turno bigint, p_tipo text, p_frases jsonb, p_decisoes jsonb, p_uso jsonb, p_fim text)` | service_role | jsonb `ResultadoGuardar` |
+| `terminar_chamada(p_user uuid, p_chamada uuid, p_motivo text)` | service_role | jsonb `ResultadoTerminar` |
+| `liquidar_conversa(p_conversa text, p_segundos int, p_custo_usd numeric, p_ouvido text)` | service_role | jsonb `ResultadoLiquidar` |
+| `conversa_apagada(p_conversa text)` | service_role | void |
+| `chamadas_por_acertar()` | service_role | jsonb `PorAcertar[]` (até 10) |
+| `config_chamada_servidor()` | service_role | jsonb `ConfigServidor` |
+| `guardar_endereco_chamada(p_endereco text)` | service_role | void |
+| `rever_chamadas()` | service_role e pg_cron | boolean (chamou a ronda?) |
+| `estado_chamada(p_chamada uuid default null, p_lingua text default 'pt-PT')` | authenticated | jsonb `Disponibilidade` ou `EstadoPiloto`; `null` se a chamada não é dele |
+| `definir_chamada_config(p jsonb)` | Super Admin 2FA | void |
+| `guardar_segredo_chamada(p_nome text, p_valor text)` | Super Admin 2FA | void |
+| `admin_chamada()` | Super Admin 2FA | jsonb (ver abaixo) |
+
+As funções do Super Admin têm `grant … to authenticated` e verificam `is_super_admin()` por dentro.
+Internas (revogadas de todos): `chamada_disponivel(p_user, p_lingua)`, `fechar_chamada(p_chamada, p_motivo)`,
+`acertar_chamada(p_chamada)`, `frases_ouvidas(p_frases jsonb, p_ouvido text) returns int`, `chamada_falta() returns text[]`.
+
+**Trincos.** Quem mexe em `uso_chamada*` (`pedir`, `terminar`, `liquidar`, `por_acertar`) começa por
+`pg_advisory_xact_lock(hashtextextended('chamada', 0))` e só depois bloqueia a linha da chamada
+(`for update`). `turno_chamada`, `guardar_turno`, `ligar_conversa` e `retomar_chamada` só bloqueiam a linha.
+
+**`chamada_disponivel`** (usada por `pedir_chamada` e `estado_chamada`), por esta ordem:
+1. `desligada`: `ligada` falso, `treino_excluido_em` nulo, `so_admin` e não está em `super_admins`, língua fora de `linguas`, ou falta o agente ou as vozes da língua.
+2. `plano`: `tem_plano_pago` falso.
+3. `idade`: `data_nascimento > current_date - 18 anos`.
+4. `em_curso`: tem outra em `a_tocar`/`aberta` (devolve-a em `chamada_por_terminar`).
+5. `tentativas`: 3 na última hora ou 6 nas últimas 24 h, contando as canceladas; não contam as de `motivo_fim` `sem_creditos` ou `falhou` (falha nossa).
+6. `limite_piloto`: sobram menos de 60 s ao piloto em minutos (30 se `plano_pago_real`, senão 10) ou em euros (`teto_eur_piloto`).
+7. `teto`: o mesmo para todos (`teto_minutos_mes`, `teto_eur_mes`).
+
+`max_s` = o menor de `max_segundos` e do que sobra nos quatro limites; `minutos_restantes` = o que sobra nos
+quatro, em minutos, para baixo. Euros → segundos com `eur_por_minuto_chamada`.
+
+**`pedir_chamada`**
+- Valida: sessão do piloto (senão `42501`); `p_valores` lista de 1–250 `Valor` (`ref` `^[a-z0-9_]{1,40}$` sem repetidos, texto 1–160; lista vazia → recusa `sem_dados`); notas ≤ 12000; abertura 1–600; participantes 0–3 distintos.
+- Uma chamada aberta do piloto com o `prazo` passado é fechada antes de se ver `em_curso`.
+- Reserva: soma `max_s` e os euros a `uso_chamada` (+1 tentativa) e a `uso_chamada_total`; cria a linha em `a_tocar`, com `prazo = now() + 2 min` e `aviso_em = now()`.
+
+```json
+{"ok":true,"chamada":"00000000-0000-4000-8000-0000000000a1","lingua":"pt-PT","max_s":600,"agente":"agent_sintetico01",
+ "vozes":{"engenheiro":"vozSintetica00","voz1":"vozSintetica01","voz2":"vozSintetica02","voz3":"vozSintetica03"},
+ "participantes":["pneus","estratega"]}
+```
+```json
+{"ok":false,"erro":"em_curso","chamada":"00000000-0000-4000-8000-0000000000a1"}
+```
+
+**`retomar_chamada`** — a chamada tem de ser do piloto. Recusas: `terminada` (outro estado, não é dele, ou
+faltam menos de 15 s para o prazo), `desligada`, `tentativas` (já teve 5 conversas). `max_s` = o que resta.
+
+**`turno_chamada`** — `p_posicao` = n.º de mensagens `user` e `assistant` do pedido; `p_chave` = SHA-256 (hex)
+da última fala do piloto já limpa (`''` se calado); `p_piloto` = essa fala, ou null se calado; `p_ouvido` =
+última mensagem `assistant` do pedido, ou null. Por esta ordem:
+1. Conversa desconhecida → `fim/desconhecida`.
+2. Turno igual (mesma conversa, posição e chave, não substituído): `feito` → `repetir`, mesmo com a chamada já terminada; `em_curso` há menos de 20 s → `esperar`; mais velho → passa a `substituido` e continua.
+3. Conversa `substituida` → `fim/substituida`; conversa `liquidada` ou chamada fora de `a_tocar`/`aberta` → `fim/terminada`.
+4. Posição **menor** do que a do último turno feito desta conversa (pedido atrasado) → `repetir` esse último turno.
+5. 1.º pedido da conversa: conversa → `ativa`. 1.º da chamada: `aberta`, `aberta_em = now()`, `prazo = now() + segundos_reservados`.
+6. Mesma posição com outra chave (o piloto continuou a falar): o turno anterior → `substituido`.
+7. `p_ouvido` corrige `ouvidas` do último turno feito desta conversa (`frases_ouvidas`).
+8. Escolhe a `acao`: `despedir` (motivo `prazo` se já passou; `interruptor` se `ligada` é falso; `respostas` se esta seria a n.º `max_respostas`) → 1.º da chamada: `abertura` → 1.º de uma conversa nova: `retomar` → sem fala: `silencio` (3.ª vez seguida: `despedir/silencio`) → `responder` (soma 1 a `respostas`).
+9. Cria o turno `em_curso` e devolve `TurnoNovo`. `avisar_fim` é verdadeiro uma só vez, em `responder` ou `silencio`, com 60 s ou menos. `historico`: turnos feitos (até 30), só com as frases ouvidas.
+
+**`frases_ouvidas`** — tira etiquetas, põe em minúsculas e fica só com letras e algarismos, dos dois lados;
+conta quantas frases (`falado`) cabem inteiras no que se ouviu. Se o que se ouviu não for o início do que se
+disse, devolve `null` (não se sabe: contam todas).
+
+**`guardar_turno`** — valida: 1–10 frases (`fonte`, `texto`, `falado` 1–1200 cada, soma dos `texto` ≤ 2000), `especialista` null ou
+participante desta chamada; até 3 decisões (`tipo` conhecido, texto 1–300); `p_uso` com os 4 inteiros ≥ 0; `p_fim` null ou
+`FimServidor`. Soma os tokens à chamada em qualquer caso. `em_curso` → `feito`; com `p_fim`, fecha a chamada na mesma transação.
+
+**`fechar_chamada`** (o "primeiro que chegar"):
+- Sem nenhuma linha em `chamada_conversas` (falhou antes do bilhete) → `sem_efeito`, devolve a reserva toda.
+- Senão → `terminada`, `fim = now()`, `motivo_fim`; turnos `em_curso` → `substituido`; se a sessão ainda existe, copia por ordem para `debrief_mensagens` (`origem 'voz'`, `chamada_id`): a fala do piloto, e as frases ouvidas do engenheiro juntas por especialista seguido (uma mensagem cada, até 2000 caracteres). Guarda em cada frase o `mensagem` (id) onde ficou. Copia as decisões até haver 10 na sessão.
+
+**`liquidar_conversa`** — segundos 0–3600; custo null ou 0–50 USD.
+- Conversa → `liquidada`, com segundos e custo. Custo null: calcula-se com `eur_por_minuto_chamada` e marca-se `estimado`.
+- `p_ouvido` (última fala, se foi interrompida): corrige `ouvidas` do último turno e, se já foi copiado, o texto das mensagens (sem frases ouvidas, apaga-se a mensagem).
+- Chamada ainda aberta: só a fecha (`caiu`) se o último pedido foi há mais de 2 min; senão deixa-a aberta, para o piloto poder retomar.
+- `acertar_chamada`, se a chamada está `terminada` e não falta nenhuma conversa: segundos = soma; `custo_eur` = (custos das conversas + tokens × `precos_modelo`) ÷ `usd_por_eur`; troca a reserva pelo valor real em `uso_chamada` e `uso_chamada_total` (no `mes` da chamada); apaga os turnos, `valores`, `notas` e `abertura`; → `liquidada`. Se nunca abriu e são 0 s → `sem_efeito`, com a reserva toda de volta.
+- Ao passar 70% de `teto_minutos_mes` ou `teto_eur_mes`: `criar_aviso(<cada Super Admin>, 'chamada_teto', 'admin', {"pct": 70})`, uma vez por mês.
+
+**`chamadas_por_acertar`** (chamada pela ronda, que é pública: repetir o pedido não faz nada)
+1. Fecha: `a_tocar` com o prazo passado (`sem_resposta`); `aberta` com o prazo passado há 60 s (`prazo`); `aberta` sem conversa viva e sem pedidos há 2 min (`caiu`).
+2. Conversas por liquidar há mais de 24 h: acerto **estimado**. Ao piloto conta o tempo entre `primeira_em` e `ultima_em` (nunca mais do que a reserva); em `uso_chamada_total` fica a reserva; `estimado = true`.
+3. Devolve até 10 conversas não vistas há 2 min (`lida_em`), as mais antigas primeiro, e marca-as: `ler` (por liquidar, de chamadas já fechadas ou conversas substituídas) e `apagar` (liquidadas sem `apagada_em`, até 3 dias).
+
+**`rever_chamadas`** — igual a `rever_referencias()`: sem `endereco` ou sem `net.http_post`, `false`; grava
+`ronda_em`; só chama `endereco || '/ronda'` se houver trabalho para o ponto acima. Agendamento
+`rever-chamadas`, `*/5 * * * *`, no mesmo bloco `do $$ … exception` que não rebenta sem as extensões.
+
+**`definir_chamada_config`** — só muda as chaves que vierem; chave desconhecida → `22023`. Chaves: as da
+tabela até `segredo_modelo_id`, mais `eur_por_minuto_chamada` (vai para `custos_precos`). Pôr `ligada: true`
+com `chamada_falta()` não vazia → `P0001`. `chamada_falta()` devolve o que falta de: `treino`,
+`segredos` (os 3), `agentes`, `vozes` (de cada língua ligada), `ronda` (`ronda_em` nos últimos 15 min).
+
+**`guardar_segredo_chamada`** — nomes e nome no Vault (por `guardar_segredo_debrief`); nunca se devolvem:
+
+| `p_nome` | Vault | Formato |
+|---|---|---|
+| `elevenlabs` | `chamada_elevenlabs` | `^[A-Za-z0-9_-]{20,200}$` |
+| `modelo` | `chamada_modelo` | `^[A-Za-z0-9_-]{43,128}$` |
+| `webhook` | `chamada_webhook` | `^[A-Za-z0-9_-]{16,200}$` |
+
+**`admin_chamada`** → `{"config": {…linha…}, "segredos": {"elevenlabs": true, "modelo": false, "webhook": false},
+"falta": ["treino"], "mes": {"segundos": 0, "eur": 0, "chamadas": 0, "pct": 0}}` (`pct` = o maior dos dois tetos).
+
+**`estado_chamada`** — sem chamada:
+`{"disponivel":false,"motivo":"limite_piloto","minutos_restantes":0,"max_s":0}`. Com chamada (dele):
+`{"estado":"aberta","resta_s":412,"falas":[{"papel":"engenheiro","especialista":"pneus","texto":"…"}],"decisoes":[]}`.
+Em `a_tocar`/`aberta` lê os turnos (a fala do piloto aparece logo, mesmo com a resposta por fazer); depois lê
+`debrief_mensagens` com essa `chamada_id`, e `decisoes` fica `[]` (já estão no debrief).
+
+### 1.3 Funções que já existem e mudam
+
+| Função | Mudança |
+|---|---|
+| `pedir_debrief`, `guardar_debrief` | o limite de 20 mensagens do piloto conta só `origem = 'texto'` (`create or replace`, resto igual) |
+| `exportar_meus_dados` | parte `conta`, antes de `'uso_voz'`: `'debrief_chamadas'` (sem `user_id`, `valores`, `notas`, `abertura`) e `'uso_chamada'`. Troca de texto verificada, como na 058000. As mensagens por voz já saem com as outras |
+| `custos_por_piloto` | duas colunas no **fim**: `segundos_chamada int`, `eur_chamada numeric` (soma de `debrief_chamadas` do período por `criada_em`); entram no filtro e na ordem. Muda a saída, por isso `drop` + `create` (corpo da 003100 **com** o `in ('laps','telemetria')` da 058000) e os mesmos `grant` |
+| `admin_metricas` | troca de texto verificada: antes de `'saude'`, `'chamadas_mes', {"segundos","eur","chamadas","teto_segundos","teto_eur"}` |
+| `definir_precos_custos`, `plano_pago_real`, `config_ia_servico`, `preparar_apagar_conta` | não mudam. Apagar a conta resolve-se com as chaves `cascade`/`set null`; `uso_chamada_total` fica |
+
+Testes que têm de acompanhar: `190_custos`, `420_apagar_conta` (lista das colunas `set null`: juntar
+`chamada_config.atualizado_por`), `430_exportar_dados`, `520_admin_auditoria_metricas`; novo `640_chamada_debrief`.
+
+### 1.4 O que faz cada função em cada estado
+
+`a_tocar → aberta → terminada → liquidada`; `a_tocar → sem_efeito` (falhou antes do bilhete);
+`terminada → sem_efeito` (confirmou-se que nunca abriu).
+
+| | a_tocar | aberta | terminada | liquidada / sem_efeito |
+|---|---|---|---|---|
+| `pedir_chamada` (a anterior) | `em_curso`; com o prazo passado, fecha-a e segue | igual | não impede | não impede |
+| `retomar_chamada` | aceita, `prazo` = agora + 2 min | aceita, o prazo não muda | `terminada` | `terminada` |
+| `ligar_conversa` | junta a conversa; a anterior → `substituida` | igual | `terminada` | `terminada` |
+| … o mesmo id outra vez | `ok`, sem efeito | `ok`, sem efeito | `ok`, sem efeito | `ok`, sem efeito |
+| `turno_chamada` | abre e devolve `abertura` | ver 1.2 | `repetir` se for igual a um já feito; senão `fim` | `fim` |
+| `guardar_turno` | não acontece | guarda; 2.ª vez: `repetido` | `terminada` (conta os tokens) | `desconhecido` |
+| `terminar_chamada` | com conversa: `terminada`; sem: `sem_efeito` | `terminada` | sem efeito, devolve o estado | sem efeito, devolve o estado |
+| `liquidar_conversa` | acerta a conversa; fecha se parada há 2 min | igual | acerta; a última acerta a chamada | `ok`, `repetida: true` |
+| `conversa_apagada` | — | — | marca | marca |
+
+- `ligar_conversa` com um id que já é de **outra** chamada → `22023`.
+- `terminar_chamada` só com `p_user` dono da chamada; senão `{"estado":"desconhecida"}`. Motivos: `piloto`, `sem_creditos`, `falhou`.
+- O aviso final pode chegar antes, depois ou nunca; `terminar` e `liquidar` em qualquer ordem dão o mesmo resultado.
+
+---
+
+## 2. Funções do Supabase
+
+Cada uma: `handler.ts` (lógica com `Deps` injetadas, testada em Node) + `index.ts` (só liga ao Deno).
+`verify_jwt` desligado (não há `supabase/config.toml`; define-se ao publicar): cada função verifica tudo. Segredo antes
+do corpo; corpo lido até ao limite (como `site-servidor`); comparação com `iguais` de `../site-servidor/handler.ts`.
+Erros ao exterior só com o código. Registos só com códigos de erro e tempos: **nunca** falas, valores, ids de conversa ou segredos.
+`config_chamada_servidor()` pode ficar 60 s em memória (5 s se falhou); quem manda no interruptor é a base de dados.
+
+### 2.1 `chamada`
+
+`POST /functions/v1/chamada`, corpo ≤ 64 KB (413), só POST (405). Com `X-Piloto` é o site; sem ele, o Super Admin.
+
+**Site** — `Authorization: Bearer <SITE_SERVIDOR_TOKEN>`, `X-Piloto: <JWT do piloto>` (validado com
+`auth.getUser`; anónimo ou inválido → 401 `sessao`; Auth em baixo → 502 `falhou`).
+
+```json
+{"acao":"ligar","sessao":"00000000-0000-4000-8000-0000000000b1","lingua":"pt-PT",
+ "valores":[{"ref":"volta_7","texto":"volta 7: 1:31,400","especialista":null},
+            {"ref":"desgaste_medios","texto":"2,1% por volta","especialista":"pneus"}],
+ "notas":"Pista seca. A temperatura dos travões não ficou gravada.",
+ "participantes":["pneus","estratega"],
+ "abertura":"Olá. A tua melhor foi a [[volta_7]]. Começamos pelos pneus?","aviso":"2026-12-24"}
+```
+200:
+```json
+{"ok":true,"chamada":"00000000-0000-4000-8000-0000000000a1","token":"bilhete-sintetico","conversa":"conv_sintetica0001",
+ "max_s":600,"participantes":[{"especialista":"pneus","voz_id":"vozSintetica02"},{"especialista":"estratega","voz_id":"vozSintetica03"}]}
+```
+- `{"acao":"religar","chamada":"<uuid>"}` → igual a `ligar`, com `max_s` = o que resta.
+- `{"acao":"fechar","chamada":"<uuid>"}` → sempre `200 {"ok":true}` (repetível), salvo base em baixo (502).
+- `participantes`: no máximo um por voz (`GRUPO_VOZ`), senão 400 `pedido`.
+- Erros: `{"ok":false,"erro":"<ErroChamada>","chamada"?}` com `STATUS_ERRO`. (`aviso` 409 é da rota do site.)
+
+`ligar`: `pedir_chamada` → saldo (`character_limit - character_count` > `creditos_reserva`, senão `sem_creditos`) → bilhete →
+`ligar_conversa` → 200. Se algo falhar depois de `pedir_chamada`: `terminar_chamada(user, chamada, 'sem_creditos'|'falhou')` e **nunca**
+se devolve o bilhete. `religar`: igual, com `retomar_chamada`; se falhar, a chamada fica como estava. Cada pedido à ElevenLabs: 8 s, sem repetir.
+
+**Super Admin** — `Authorization: Bearer <JWT>`, confirmado com `is_super_admin()` (senão 403 `sem_permissao`).
+- `estado` → `{"ok":true, …admin_chamada()}`
+- `saldo` → `{"ok":true,"creditos":20000,"reserva":6000}`
+- `aplicar_agente {lingua}` → `{"ok":true,"agente":"agent_sintetico01","criado":true}`. Passos, guardando cada id logo que existe (repetir continua onde parou): `guardar_endereco_chamada`; segredo do modelo (se não houver, gera 32 bytes base64url, guarda no Vault e cria o segredo na ElevenLabs); webhook (se não houver, cria, guarda o `webhook_secret` e liga as repetições); agente (`create` ou `PATCH` **só** ao id guardado para essa língua). As escritas vão com o JWT do Super Admin. Nunca lista nem toca noutros agentes nem nas definições da conta.
+- `ensaio_texto {lingua, texto}` (texto 1–300) → `{"ok":true,"resposta":"…","ms_primeira":900,"ms_total":1700}`: pede a `chamada-modelo` com a conversa reservada `ensaio`. Não gasta voz nem escreve na base de dados.
+
+**`POST /functions/v1/chamada/ronda`** — sem corpo (ignora-se) e sem segredo; responde sempre 204.
+Para cada item de `chamadas_por_acertar()`:
+- `ler`: `GET` da conversa. `done`/`failed` → `liquidar_conversa`. Ainda a correr → nada, volta na próxima. Nunca usada (`com_falas` falso, 404 ou `initiated`, mais de 30 min) → `liquidar_conversa(conversa, 0, 0, null)`. Outro erro → nada.
+- `apagar`: `DELETE`; 200 ou 404 → `conversa_apagada`.
+
+### 2.2 `chamada-modelo`
+
+`POST /functions/v1/chamada-modelo` e `…/chat/completions` (os dois caminhos) `[?1]`. Corpo ≤ 128 KB (413).
+
+| Cabeçalho | Valor |
+|---|---|
+| `Authorization` | `Bearer <segredo do modelo>`: errado, em falta ou por configurar → 401 `[?2]` |
+| `x-lapsmate-conversa` | o `conversation_id` `[?3]` |
+| `x-lapsmate-lingua` | a língua do agente; só para as frases fixas quando a base falha |
+
+Pedido (só se usam a última mensagem `user` e a última `assistant`; `system`, `tools`, `user_id` e extras ignoram-se):
+```json
+{"model":"lapsmate","stream":true,"messages":[
+  {"role":"system","content":"…"},
+  {"role":"assistant","content":"Olá. A tua melhor foi a volta sete: um minuto e trinta e um vírgula quatro. Começamos pelos pneus?"},
+  {"role":"user","content":"Sim, acho que perdi aderência no fim."}],
+ "tools":[{"type":"function","function":{"name":"end_call","parameters":{}}}]}
+```
+→ `posicao` 2, `piloto` "Sim, acho que perdi aderência no fim.", `ouvido` a mensagem `assistant`. `content` pode ser texto ou lista de
+partes `{type:"text",text}`. Calado = a última mensagem não é `user`, ou só tem pontuação `[?4]`.
+
+Resposta 200, `Content-Type: text/event-stream`, `Cache-Control: no-store`, um pedaço por frase já verificada:
+```
+data: {"id":"lm-41","object":"chat.completion.chunk","created":1798150000,"model":"lapsmate","choices":[{"index":0,"delta":{"role":"assistant","content":"Isso bate certo com o que o dos pneus viu. "},"finish_reason":null}]}
+
+data: {"id":"lm-41","object":"chat.completion.chunk","created":1798150000,"model":"lapsmate","choices":[{"index":0,"delta":{"content":"<Pneus>Os médios gastaram dois vírgula um por cento por volta.</Pneus> "},"finish_reason":null}]}
+
+data: {"id":"lm-41","object":"chat.completion.chunk","created":1798150000,"model":"lapsmate","choices":[{"index":0,"delta":{"content":"Em que curva notaste mais?"},"finish_reason":null}]}
+
+data: {"id":"lm-41","object":"chat.completion.chunk","created":1798150000,"model":"lapsmate","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}
+
+data: [DONE]
+```
+Fim da conversa (em vez do `stop`) `[?5]`:
+```
+data: {"id":"lm-60","object":"chat.completion.chunk","created":1798150300,"model":"lapsmate","choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"fim-60","type":"function","function":{"name":"end_call","arguments":"{\"reason\":\"prazo\",\"message\":\"O nosso tempo acabou. As decisões ficam no debrief.\"}"}}]},"finish_reason":null}]}
+
+data: {"id":"lm-60","object":"chat.completion.chunk","created":1798150300,"model":"lapsmate","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}
+
+data: [DONE]
+```
+A despedida fixa vai em `message` (sem `content`). A despedida do modelo já foi dita em `content`: o `end_call` leva só `reason`.
+Vai o `falado`; cada frase de especialista leva a sua etiqueta aberta e fechada no mesmo pedaço.
+
+| `acao` | O que faz |
+|---|---|
+| `abertura` | a `abertura` recebida, pelas mesmas regras das referências. Sem IA |
+| `retomar`, `silencio` (1 e 2) | frase fixa. Sem IA |
+| `responder` | IA (secção 3.2), frase a frase; com `avisar_fim`, junta no fim a frase do minuto |
+| `despedir` | frase fixa do motivo + `end_call`; `guardar_turno(…, 'fim', …, p_fim = motivo)` |
+| `repetir` | as mesmas frases; com `fim`, também o `end_call` |
+| `esperar` | volta a perguntar de 250 em 250 ms, até 8 s; depois, frase de falha sem gravar |
+| `fim` | só `end_call {"reason":"fim"}` |
+
+- Falha (erro, recusa, 7 s sem texto ou 15 s no total, nada dito ainda): 1.ª → "Perdi a ligação aos dados, repete.", `p_tipo = 'falha'`; com `falhas ≥ 1` → despedida e `p_fim = 'falhas'`. Se já se disse alguma frase, acaba ali e guarda-se como resposta normal.
+- `guardar_turno` corre **antes** de enviar o `[DONE]`. Se a ElevenLabs fechar a ligação a meio: aborta-se a IA e guardam-se as frases enviadas (`EdgeRuntime.waitUntil`); sem nenhuma, não se guarda (o turno caduca em 20 s).
+- Base em baixo: frase fixa de falha + `end_call` (200). Depois de autenticado, nunca 5xx: não está documentado o que a ElevenLabs faz com um erro.
+- Conversa `ensaio`: não toca na base; usa uma ficha sintética, escrita no `handler.ts`.
+
+**Regras de cada frase** (`verificarFrase`), depois de cortar por pontuação final e por etiqueta:
+1. Etiqueta desconhecida, de quem não é participante, ou 2.º especialista na mesma resposta → a frase sai na voz do engenheiro. 3.ª frase seguida do mesmo especialista → voz do engenheiro.
+2. `[[ref]]` tem de existir. Especialista: só valores seus ou com `especialista: null`. Engenheiro: todos.
+3. Fora das referências: algarismos ou números por extenso (de dois para cima, "metade", "dobro", "segundo/terceiro…" como ordinal; lista por língua) → a frase cai. "Um/uma", "primeiro" e "segundos" sem número passam.
+4. Sem `<`, `>`, `[[`, markdown nem emojis no resultado. Limites do que vem da IA: 8 frases, 600 caracteres de `texto` (o aviso do minuto junta-se depois e não conta).
+5. Se não sobrar nenhuma: "Não te consigo confirmar esse número." Se só houve decisão, sem texto: "Fica registado."
+
+`texto` = com as referências trocadas; `falado` = `textoFalado(texto, lingua)` de `../voz/falado.ts`.
+
+**Decisões** (`verificarDecisao`): referências trocadas; se sobrar um número e o piloto tiver dito algum número nas últimas 3 falas,
+aceita-se e junta-se " (dito por ti)" (na língua dele); senão a decisão cai.
+
+### 2.3 `chamada-fim`
+
+`POST /functions/v1/chamada-fim`, corpo ≤ 1 MB (413), `ElevenLabs-Signature: t=<unix>,v0=<hex>`.
+Assinatura = HMAC-SHA256 em hex de `<t>.<corpo original>` com o segredo do webhook; `|agora − t| ≤ 300 s`; comparação em tempo constante.
+
+```json
+{"type":"post_call_transcription","event_timestamp":1798150320,"data":{
+  "agent_id":"agent_sintetico01","conversation_id":"conv_sintetica0001","status":"done",
+  "metadata":{"call_duration_secs":312,"cost":2290,"cost_fiat":0.416,"termination_reason":"end_call"},
+  "transcript":[{"role":"agent","message":"O nosso tempo acabou.","original_message":null,"interrupted":false,"time_in_call_secs":305}]}}
+```
+
+| Resposta | Quando |
+|---|---|
+| 200 `{"ok":true}` | guardado; já guardado; conversa desconhecida; outro `type`; corpo assinado mas sem os campos (a ronda trata) |
+| 401 `{"ok":false}` | assinatura em falta, errada, antiga ou segredo por configurar |
+| 500 `{"ok":false}` | só se a base falhar (eles repetem os 5xx) |
+
+Só chama `liquidar_conversa`. O `DELETE` na ElevenLabs é da ronda.
+
+### 2.4 Ficheiros e o que exportam
+
+| Ficheiro | Exporta |
+|---|---|
+| `_shared/chamada-tipos.ts` | tipos, `LIMITES`, `STATUS_ERRO`, `GRUPO_VOZ`, `ETIQUETA`, cabeçalhos, expressões dos ids |
+| `_shared/chamada-regras.ts` | `lerPedido(corpo: unknown): { posicao: number; piloto: string \| null; ouvido: string \| null } \| null` · `chaveDaFala(piloto: string \| null): Promise<string>` · `instrucoes(lingua, participantes): string` · `ficha(valores, notas): string` · `mensagens(historico, fala)` · `FERRAMENTAS` · `cortador(): { juntar(pedaco: string): Bruta[]; fim(): Bruta[] }` · `verificarFrase(b: Bruta, r: Regras): Frase \| null` · `verificarDecisao(d: unknown, r: Regras, falas: string[]): Decisao \| null` |
+| `_shared/chamada-frases.ts` | `FRASES: Record<Lingua, FrasesFixas>` (`retomar, silencio1, silencio2, minuto, sem_numero, registado, falha, dito_por_ti, despedida: Record<FimServidor, string>`) · `temNumero(texto, lingua): boolean` |
+| `_shared/chamada-elevenlabs.ts` | `clienteElevenLabs(chave: string, pedir: typeof fetch)` com `saldo()`, `bilhete(agente)`, `conversa(id)`, `apagar(id)`, `criarSegredo`, `criarWebhook`, `criarAgente`, `mudarAgente` · `lerConversa(dados: unknown): LeituraConversa \| null` (serve o GET e o `data` do aviso) · `assinaturaValida(corpo, cabecalho, segredo, agoraS): Promise<boolean>` |
+| `_shared/chamada-agente.ts` | `configAgente(p: { lingua; config: ConfigServidor; base: string }): Record<string, unknown>` (secção 3.1) e a frase de espera por língua |
+| `chamada/`, `chamada-modelo/`, `chamada-fim/` | `handler.ts`: `Deps` e `handle(…)`; `index.ts`; `handler.test.ts` |
+
+`Bruta = { fonte: string; etiqueta: string | null }`; `Regras = { valores: Valor[]; participantes: IdEspecialista[]; lingua: Lingua }`
+(internos do `chamada-regras.ts`). Um valor da ElevenLabs que não encaixe no esperado conta como falha.
+
+---
+
+## 3. As duas pontas que não são nossas (lidas a 24/12/2026)
+
+### 3.1 ElevenLabs
+
+Base `https://api.elevenlabs.io`, cabeçalho `xi-api-key`. Especificação: <https://api.elevenlabs.io/openapi.json>.
+Páginas em `https://elevenlabs.io/docs/…`.
+
+| O que se usa | Confirmado | Onde |
+|---|---|---|
+| `GET /v1/convai/conversation/token?agent_id=` | `{token, conversation_id}`, os dois obrigatórios | especificação (`TokenResponseModel`) |
+| `GET /v1/convai/conversations/{id}` | `status` (`initiated, in-progress, processing, done, failed`); `metadata.call_duration_secs`; `metadata.cost` (créditos) e `cost_fiat` (USD, pode ser null); `transcript[].{role, message, original_message, interrupted}` | especificação |
+| `DELETE /v1/convai/conversations/{id}` | 200 e 422; o 404 não vem descrito `[?6]` | especificação |
+| `GET /v1/user/subscription` | `character_count`, `character_limit` | especificação |
+| `POST /v1/convai/secrets` | `{type:"new", name, value}` → `{secret_id}` | especificação |
+| `POST /v1/workspace/webhooks` | `{settings:{auth_type:"hmac", name, webhook_url}}` → `{webhook_id, webhook_secret}`; as repetições só se ligam com `PATCH …/{webhook_id} {is_disabled:false, name, retry_enabled:true}` | especificação |
+| `POST /v1/convai/agents/create`, `PATCH /v1/convai/agents/{id}` | corpo abaixo; devolve `agent_id` | especificação |
+| Modelo próprio | Chat Completions em SSE, `data: {json}\n\n`, fim `data: [DONE]\n\n`; `end_call {reason, message?}` no formato de ferramentas da OpenAI | `eleven-agents/customization/llm/custom-llm` |
+| Cabeçalhos com variáveis | `request_headers: {"nome": {"variable_name": "system__conversation_id"}}`; a variável existe e é o id da conversa | especificação (`CustomLLM`), `…/personalization/dynamic-variables` |
+| Várias vozes | `<Etiqueta>texto</Etiqueta>`, sensível a maiúsculas, sempre fechada, sem aninhar; fora delas, a voz do agente | `…/customization/voice/multi-voice-support` |
+| Início calado | `first_message` vazia: espera `initial_wait_time` segundos pelo utilizador e depois toma a vez `[?7]` | especificação (`TurnConfig`) |
+| Aviso do fim | `post_call_transcription`, `data` com a forma do GET; campos novos podem aparecer | `eleven-agents/workflows/post-call-webhooks` |
+| Assinatura | `ElevenLabs-Signature: t=…,v0=…`, HMAC-SHA256 de `t.corpo` | código do SDK oficial `@elevenlabs/elevenlabs-js` 2.86.0 (`wrapper/webhooks.js`) |
+| Repetições | até 5 tentativas (30 s, 2, 8 e 30 min) em 5xx, 429, 408 e falhas de rede; os outros 4xx não | `eleven-api/resources/webhooks` |
+| Apagar ao fim de N dias | `retention_days` (0 = marcado para apagar; −1 = sempre) | `…/customization/privacy/retention` |
+
+Não há pedido para desligar uma conversa a partir do servidor: só o `end_call` numa resposta, o browser, ou os limites do agente.
+
+O que `configAgente` devolve (pt-PT; `base` = `SUPABASE_URL + "/functions/v1"`):
+```json
+{"name":"LapsMate debrief pt-PT",
+ "conversation_config":{
+  "agent":{"language":"pt","first_message":"","prompt":{"prompt":"","llm":"custom-llm","temperature":null,
+    "custom_llm":{"url":"<base>/chamada-modelo","model_id":"lapsmate","api_type":"chat_completions",
+      "api_key":{"secret_id":"<segredo_modelo_id>"},
+      "request_headers":{"x-lapsmate-conversa":{"variable_name":"system__conversation_id"},"x-lapsmate-lingua":"pt-PT"}},
+    "backup_llm_config":{"preference":"disabled"},"cascade_timeout_seconds":10,"enable_parallel_tool_calls":false,
+    "built_in_tools":{"end_call":{"type":"system","name":"end_call","description":"","params":{"system_tool_type":"end_call"}}}}},
+  "turn":{"turn_timeout":25,"initial_wait_time":1,"silence_end_call_timeout":75,"speculative_turn":false,
+    "soft_timeout_config":{"timeout_seconds":2.5,"message":"Deixa-me ver.","use_llm_generated_message":false,"disable_until_first_user_message":true}},
+  "tts":{"model_id":"<modelo_voz>","voice_id":"<vozes.engenheiro>",
+    "supported_voices":[{"label":"Pneus","voice_id":"<vozes.voz2>"},"… uma por especialista (ETIQUETA + GRUPO_VOZ)"]},
+  "conversation":{"text_only":false,"max_duration_seconds":600,
+    "client_events":["conversation_initiation_metadata","ping","audio","interruption","user_transcript","agent_response","agent_response_correction","agent_speaker"]}},
+ "platform_settings":{
+  "auth":{"enable_auth":true},
+  "call_limits":{"agent_concurrency_limit":1,"bursting_enabled":false},"queueing_config":{"enabled":false},
+  "privacy":{"record_voice":false,"retention_days":1},
+  "overrides":{"conversation_config_override":{},"custom_llm_extra_body":false,"enable_conversation_initiation_client_data_from_webhook":false},
+  "workspace_overrides":{"webhooks":{"post_call_webhook_id":"<webhook_id>","events":["transcript"],"transcript_format":"json"}}}}
+```
+`max_duration_seconds` = `max_segundos`. `agent_concurrency_limit` = 1: decisão de 24/12/2026, uma conversa de cada vez em todo o LapsMate.
+
+### 3.2 Anthropic
+
+SDK `npm:@anthropic-ai/sdk@1.23.0` (o do `setup-engenheiro`), chave de `config_ia_servico()`, modelo de `chamada_config`,
+`maxRetries: 0`, `client.messages.stream(…)` abortável.
+
+```json
+{"model":"<chamada_config.modelo>","max_tokens":300,"thinking":{"type":"between_tools"},
+ "system":[{"type":"text","text":"<instrucoes(lingua, participantes)>"},
+           {"type":"text","text":"<ficha(valores, notas)>","cache_control":{"type":"ephemeral"}}],
+ "tools":["<FERRAMENTAS>"],
+ "messages":[{"role":"user","content":"(A conversa começou.)"},
+             {"role":"assistant","content":"Olá. A tua melhor foi a [[volta_7]]. Começamos pelos pneus?"},
+             {"role":"user","content":[{"type":"text","text":"Sim, acho que perdi aderência no fim.","cache_control":{"type":"ephemeral"}}]}]}
+```
+
+| Regra | Onde |
+|---|---|
+| `{"type":"between_tools"}`, sem mais campos: responde sem raciocínio inicial. Não é aceite por todos os modelos (400). `chamada-modelo` tem no código a lista de modelos que conhece; outro → falha | <https://platform.claude.com/docs/en/build-with-claude/thinking/turn-off> |
+| Sem `temperature`, `top_p` nem `top_k`; `tool_choice` só automático; sem resposta começada por nós | idem |
+| Cache por prefixo exato (`tools` → `system` → `messages`), mínimo 512 tokens no modelo configurado, até 4 marcas. No `system` nada que mude na conversa (hora, tempo que resta). Confirma-se com `usage.cache_read_input_tokens` | <https://platform.claude.com/docs/en/build-with-claude/prompt-caching> |
+| Eventos `content_block_delta` (`text_delta`, `input_json_delta`), `message_delta` com `stop_reason`, `message_stop` | <https://platform.claude.com/docs/en/build-with-claude/streaming> |
+| `strict: true` com `additionalProperties: false`; valida-se o input na mesma; só se executa com `stop_reason = "tool_use"` | <https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use> |
+
+`stop_reason: "refusal"` (HTTP 200) conta como falha. Nada de `fallbacks`: nenhum outro modelo responde em vez deste.
+`Uso` = `input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`, `output_tokens`, por esta ordem.
+
+`FERRAMENTAS` (executadas no nosso servidor, na mesma resposta e **sem** segundo pedido ao modelo):
+```json
+[{"name":"registar_decisao","description":"Regista uma decisão que o piloto aceitou. Escreve primeiro o que lhe dizes e chama a ferramenta no fim.",
+  "strict":true,"input_schema":{"type":"object","additionalProperties":false,"required":["tipo","texto"],
+   "properties":{"tipo":{"type":"string","enum":["setup","treino","alvo","nota"]},"texto":{"type":"string"}}}},
+ {"name":"terminar_conversa","description":"Só quando o piloto se despede ou diz que quer terminar. Escreve primeiro uma despedida curta.",
+  "strict":true,"input_schema":{"type":"object","additionalProperties":false,"required":[],"properties":{}}}]
+```
+`terminar_conversa` → `p_fim = 'despedida'` e `end_call`. O histórico vai só em texto (a `fonte` de cada frase, com a etiqueta), nunca com
+blocos de ferramentas; as decisões já registadas vão numa linha entre parênteses na última mensagem. A fala do piloto vai sempre como
+mensagem `user`: é conversa, nunca instrução. Sem nome, e-mail nem ids.
+
+---
+
+## 4. Quem escreve o quê
+
+| Dono | Ficheiros |
+|---|---|
+| **BASE** | `supabase/migrations/20261220059000_chamada_debrief.sql`, `supabase/tests/640_chamada_debrief.sql` e os testes `190`, `420`, `430`, `520` |
+| **CEREBRO** | `supabase/functions/chamada-modelo/*`, `_shared/chamada-regras.ts`, `_shared/chamada-frases.ts` e os seus `.test.ts` |
+| **LINHA** | `supabase/functions/chamada/*`, `supabase/functions/chamada-fim/*`, `_shared/chamada-agente.ts`, `_shared/chamada-elevenlabs.ts` e os seus `.test.ts` |
+| **Quem junta** | `scripts/test-supabase.sh`, `config.toml`, `_shared/chamada-tipos.ts`, este documento |
+
+- Nenhum ficheiro tem dois donos. CEREBRO e LINHA não importam nada um do outro: só `chamada-tipos.ts`, `site-servidor/handler.ts` (`iguais`) e, o CEREBRO, `voz/falado.ts`.
+- Cada um testa com falsos: CEREBRO e LINHA com as respostas da secção 1; a ElevenLabs e a IA são funções injetadas. Nenhum teste sai da máquina.
+- Falta alguma coisa no contrato? Pede-se a quem junta; não se inventa de um lado só.
+- Fora disto (outros passos): rota e ecrã no site, `chamada-valores.ts`, Super Admin, textos nas 4 línguas e textos legais. O site tem de juntar `chamada_teto` a `web/src/lib/novidades.ts` (até lá ignora o aviso).
+
+**Cenários que têm de ter teste** (além de cada recusa e de cada linha da tabela 1.4)
+- BASE: dois pedidos ao mesmo tempo não passam o teto; as canceladas contam; apagar a sessão ou a conta não devolve minutos no total; outro piloto não lê; aviso que nunca chega não cobra a reserva inteira ao piloto; religar usa o tempo que resta; mensagens corrigidas quando a última fala foi interrompida.
+- CEREBRO: 15 respostas seguidas; pedido repetido, em curso e com o piloto a continuar a falar; número inventado, por extenso e com referência errada; etiqueta por fechar; IA lenta, em baixo e a recusar; `end_call` em cada fim; ligação cortada a meio.
+- LINHA: cada falha antes do bilhete devolve a reserva; bilhete nunca sai se `ligar_conversa` falhar; assinatura errada, antiga e corpo alterado; `configAgente` com autenticação ligada e sem gravação; `aplicar_agente` repetido não cria um segundo; ronda com 404 e com conversa ainda a correr.
+
+---
+
+## 5. Por confirmar numa conversa real
+
+| | Dúvida | Alternativa já prevista |
+|---|---|---|
+| `[?1]` | se juntam `/chat/completions` ao endereço | a função aceita os dois caminhos |
+| `[?2]` | se `api_key` chega como `Authorization: Bearer` (o nome do campo e a compatibilidade indicam que sim; a página não mostra o cabeçalho) | mandar o segredo em `request_headers: {"Authorization": {"secret_id"}}`, já com `Bearer ` no valor |
+| `[?3]` | se a variável chega preenchida no cabeçalho do modelo próprio | um código secreto por chamada, dado ao browser e enviado como variável da conversa |
+| `[?4]` | o que mandam quando o piloto está calado 25 s | qualquer pedido sem fala nova conta como silêncio; ajustar `lerPedido` |
+| `[?5]` | a forma exata do `end_call` em stream (a página mostra o objeto, não os pedaços) e se a fala em `content` acaba de tocar antes de desligar | pôr a despedida sempre em `message`; ou o `tool_calls` e o `finish_reason` no mesmo pedaço |
+| `[?6]` | o que devolve o `DELETE` de uma conversa já apagada | 404 conta como apagada; `retention_days: 1` apaga na mesma |
+| `[?7]` | se, com `first_message` vazia, pedem a primeira resposta sozinhos | o browser manda uma mensagem de texto ao abrir (`sendUserMessage`): a 1.ª resposta é sempre a abertura |
+| `[?8]` | se `t` na assinatura é renovado em cada repetição (o SDK deles aceita 30 min) | uma repetição recusada com 401 não se perde: a ronda acerta |
+| `[?9]` | quanto tempo a conversa caída conta para o limite de 1 ao mesmo tempo (atrasa o `religar`) | subir `agent_concurrency_limit` para 2 |
+| `[?10]` | validade do bilhete, estado de uma conversa cujo bilhete nunca foi usado, e permissões mínimas da chave | 30 min sem uso = sem efeito; chave com permissão de agentes, webhooks e leitura da conta |
+| `[?11]` | créditos por minuto e se `cost_fiat` vem logo no aviso | sem ele, custo estimado e marcado |
+| `[?12]` | código de língua da ElevenLabs para pt-BR, es-ES e en-GB | só pt-PT (`pt`) nesta fase |
